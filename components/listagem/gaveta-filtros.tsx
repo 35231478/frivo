@@ -8,6 +8,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { chaveFiltros, lerFiltrosFavoritos, MAX_FILTROS_SALVOS, type FiltroSalvo, type FiltrosFavoritos } from "@/lib/preferencias";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 type Navegar = (m: Record<string, string | null>) => void;
 
@@ -168,7 +169,7 @@ export function GavetaFiltros({ tela, filtros, navegar, aviso, paramsExtras = []
             </form>
           )}
           {aba === "salvos" ? (
-            salvos.length === 0 ? <p className="text-sm text-ink-muted px-1" data-sem-salvos>Nenhum filtro salvo.</p> : (
+            salvos.length === 0 ? <PrimeiraVez compacto frase="Nenhum filtro salvo." data-sem-salvos /> : (
               <ul className="space-y-2" data-filtros-salvos>
                 {salvos.map((s) => (
                   <li key={s.nome} className="flex items-center gap-1 rounded-xl border border-surface-border bg-white pr-2" data-filtro-salvo={s.nome}>
@@ -198,7 +199,7 @@ export function GavetaFiltros({ tela, filtros, navegar, aviso, paramsExtras = []
                   className="w-full h-10 pl-9 pr-3 text-sm rounded-lg border border-surface-border bg-white focus:outline-none focus:ring-2 focus:ring-primary-200"
                 />
               </label>
-              {!mostrados.length && <p className="text-sm text-ink-muted px-1" data-sem-filtro>Nenhum filtro com “{pesquisa}”.</p>}
+              {!mostrados.length && <SemResultado compacto busca={pesquisa} rotulo="Limpar pesquisa" onLimpar={() => setPesquisa("")} data-sem-filtro />}
               {mostrados.map((f) => {
                 const fav = favoritos.includes(f.id);
                 const recolhido = recolhidos.includes(f.id);

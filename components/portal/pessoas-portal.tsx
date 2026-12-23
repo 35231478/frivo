@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Copy, MapPin, Send, UserPlus, Users } from "lucide-react";
+import { Copy, MapPin, Send, UserPlus } from "lucide-react";
 import { FormField } from "@/components/ui/form-field";
 import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
 import { Input } from "@/components/ui/input";
 import { WhatsAppInput } from "@/components/ui/whatsapp-input";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
-import { PortalSecao, PortalVazio } from "@/components/portal/portal-ui";
+import { PortalSecao } from "@/components/portal/portal-ui";
 import { mensagemDoConvite } from "@/lib/portal/pessoas";
 import { whatsappLink } from "@/lib/utils";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 type Situacao = "ATIVO" | "CONVITE" | "INATIVO" | "BLOQUEADO";
 export interface PessoaTela {
@@ -121,7 +122,7 @@ export function PessoasPortal({ inicial, outros = [], locais, limite, quemConvid
 
       <PortalSecao titulo="Usuários de local" apoio={pessoas.length || undefined} corpo="lista" data-pessoas-lista>
         {!pessoas.length ? (
-          <PortalVazio icone={Users} titulo="Nenhum usuário de local" texto="Convide quem cuida de cada local: a pessoa entra e vê só o que é do local dela." compacto />
+          <PrimeiraVez compacto frase="Nenhum usuário de local." texto="Convide quem cuida de cada local: a pessoa entra e vê só o que é do local dela." />
         ) : pessoas.map((p) => (
           <div key={p.id} className="border-b border-surface-linha last:border-0 px-5 py-3 space-y-2" data-pessoa={p.id}>
             <div className="flex items-start justify-between gap-3 flex-wrap">

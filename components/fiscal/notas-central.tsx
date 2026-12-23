@@ -20,7 +20,7 @@ import { Dica } from "@/components/ui/dica";
 import { StatusPill } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
-import { Paginacao, ListaVazia } from "@/components/listagem/listagem-ui";
+import { Paginacao } from "@/components/listagem/listagem-ui";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { AcaoSelecao, BarraSelecao } from "@/components/listagem/barra-selecao";
@@ -52,6 +52,7 @@ import { SituacaoEmissao } from "@/components/fiscal/situacao-emissao";
 import { abrirCancelamentoNfse, CancelarNfse } from "@/components/fiscal/cancelar-nfse";
 import { MSG_CANCELAR, pedidoEmAndamento, rotuloDoPedido } from "@/lib/nfse/cancelamento";
 import type { SituacaoEmissaoTela } from "@/lib/nfse/situacao-emissao-server";
+import { SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * Tela central "Notas fiscais de serviço" (Financeiro › Fiscal): período (mês com ‹ › ou
@@ -242,7 +243,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
         {dados.emAberto ? (
           <EmAbertoNfseLista dados={dados.emAberto} hrefFaturas={hrefMedicoesEmAberto(searchParams, filtros.periodo.mes)} onVoltar={() => navegar({ situacao: null })} />
         ) : dados.notas.length === 0 ? (
-          <ListaVazia mensagem={`Nenhuma nota em ${filtros.periodo.tipo === "mes" ? filtros.periodo.rotulo.toLowerCase() : "o período"}`} busca={filtros.q || undefined} onLimpar={() => { setBusca(""); navegar({ q: null }); }} />
+          filtros.q ? <SemResultado periodo={filtros.periodo.tipo !== "todos"} busca={filtros.q} rotulo="Limpar pesquisa" onLimpar={() => { setBusca(""); navegar({ q: null }); }} /> : <SemResultado periodo frase={`Nenhuma nota em ${filtros.periodo.tipo === "mes" ? filtros.periodo.rotulo.toLowerCase() : "o período"}.`} />
         ) : (
           <>
             {/* Desktop: a tabela profissional (components/listagem/tabela-pro — colunas redimensionáveis, menu "Colunas", preferência por usuário) */}
@@ -431,6 +432,7 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, onExcluir, consultand
   id: string | null; versao: number; onFechar: () => void; onReconsultar: (id: string) => void; onExcluir: (id: string) => void; consultando: boolean;
 }) {
   const [nota, setNota] = useState<DetalheNota | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
   useEffect(() => {
     if (!id) { setNota(null); setErro(null); return; }
@@ -440,7 +442,7 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, onExcluir, consultand
       .then(async (r) => { const d = await r.json().catch(() => ({})); if (!vivo) return; if (r.ok) setNota(d); else setErro(d.erro ?? "Não foi possível carregar a nota. Tente de novo."); })
       .catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
-  }, [id, versao]);
+  }, [id, versao, tentativa]);
 
   const n = nota && nota.id === id ? nota : null;
   const { somenteLeitura, pode } = usePermissoes();
@@ -449,7 +451,7 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, onExcluir, consultand
   const desc = n ? descricaoLc116(n.codigoLc116) : null;
   return (
     <Modal aberto={!!id} onFechar={onFechar} tamanho="2xl" titulo={n ? `Nota fiscal de serviço${n.numero ? ` · NFS-e ${n.numero}` : ""}` : "Nota fiscal de serviço"}>
-      {erro ? <p role="alert" className="text-sm text-atrasado" data-gaveta-erro>{erro}</p>
+      {erro ? <ErroAoCarregar oque="a nota" motivo={erro} onTentar={() => { setErro(null); setTentativa((n) => n + 1); }} data-gaveta-erro />
         : !n ? <div className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</div>
         : (
           <div className="space-y-4 text-sm" data-gaveta-nota={n.id}>

@@ -11,6 +11,7 @@ import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { serieNumero } from "@/lib/notas-recebidas/regras";
 import type { ContaParecida } from "@/lib/notas-recebidas/lancar-server";
 import type { NotaRecebidaLinha } from "@/lib/notas-recebidas/servidor";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const hrefConta = (id: string) => `/financeiro/contas-pagar/${id}`;
 const hrefCompra = (id: string) => `/estoque/notas/${id}`;
@@ -261,6 +262,7 @@ export function VincularConta({ nota, onFechar }: { nota: NotaRecebidaLinha; onF
   const router = useRouter();
   const [q, setQ] = useState("");
   const [contas, setContas] = useState<ContaOpcao[] | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const [erro, setErro] = useState("");
   const [escolhida, setEscolhida] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -277,7 +279,7 @@ export function VincularConta({ nota, onFechar }: { nota: NotaRecebidaLinha; onF
       setEscolhida((atual) => (atual && lista.some((c) => c.id === atual) ? atual : lista.find((c) => c.parecida)?.id ?? null));
     }, q ? 300 : 0);
     return () => { vivo = false; clearTimeout(t); };
-  }, [nota.id, q]);
+  }, [nota.id, q, tentativa]);
 
   async function vincular() {
     if (!escolhida) return;
@@ -307,9 +309,9 @@ export function VincularConta({ nota, onFechar }: { nota: NotaRecebidaLinha; onF
         {contas === null ? (
           <p className="flex items-center gap-2 text-sm text-ink-muted py-6 justify-center"><Loader2 className="w-4 h-4 animate-spin" aria-hidden />Carregando contas</p>
         ) : contas.length === 0 ? (
-          <p className="text-sm text-ink-muted py-6 text-center" data-sem-contas>
-            {q ? "Nenhuma conta encontrada." : "Nenhuma conta deste fornecedor. Pesquise pelo número ou pela descrição."}
-          </p>
+          erro ? <ErroAoCarregar compacto oque="as contas" motivo={erro} onTentar={() => { setErro(""); setTentativa((n) => n + 1); }} />
+          : q.trim() ? <SemResultado compacto busca={q.trim()} onLimpar={() => setQ("")} data-sem-contas />
+          : <PrimeiraVez compacto frase="Nenhuma conta deste fornecedor." texto="Pesquise pelo número ou pela descrição." data-sem-contas />
         ) : (
           <ul className="divide-y divide-surface-border border border-surface-border rounded-lg max-h-80 overflow-y-auto" role="radiogroup" aria-label="Contas a pagar">
             {contas.map((c) => (
@@ -332,7 +334,7 @@ export function VincularConta({ nota, onFechar }: { nota: NotaRecebidaLinha; onF
             ))}
           </ul>
         )}
-        {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
+        {erro && !!contas?.length && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" className="btn-secondary" onClick={onFechar}>Cancelar</button>
           <button type="button" className="btn-primary" disabled={!escolhida || salvando} onClick={vincular} data-confirmar-vinculo>

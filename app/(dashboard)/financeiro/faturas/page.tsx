@@ -29,6 +29,8 @@ import { ORIGEM_OBRA, whereMedicoes } from "@/lib/listas/filtros";
 import { obrasDasMedicoesAntigas } from "@/lib/projetos/medicao-antiga-server";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
+import { temFiltro } from "@/lib/listagem/tem-filtro";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /** A situação na lista: "A emitir" (avulsa) e "Liberada" (cliente sem aprovação) como no detalhe */
 const situacao = (m: Parameters<typeof faturaSemAprovacao>[0] & { cliente: { tipoFaturamento: string | null } }) =>
@@ -123,10 +125,9 @@ export default async function MedicoesPage({
       <div className="card overflow-hidden">
         <ConteudoUrl>
           {medicoes.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-              <p className="text-sm text-ink-subtle">Nenhuma fatura encontrada</p>
-              <AcaoVazio rotulo="Nova fatura" href="/financeiro/faturas/nova" />
-            </div>
+            temFiltro(sp) || periodo.tipo !== "todos"
+              ? <SemResultado busca={busca} periodo={periodo.tipo !== "todos"} />
+              : <PrimeiraVez frase="Nenhuma fatura emitida." acao={<AcaoVazio rotulo="Nova fatura" href="/financeiro/faturas/nova" />} />
           ) : (
             <TabelaProUrl
               tela="medicoes"

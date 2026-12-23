@@ -17,6 +17,7 @@ import {
   nomeDoRelatorio, tamanhoLegivel, textoDoPeriodo, textoFrequencia,
   type AgendamentoTela, type DadosAgendamento, type EnvioAgendadoTela, type RelatorioAgendavel, type SituacaoEnvioAgendado,
 } from "@/lib/relatorios/agendador";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const TOM: Record<SituacaoEnvioAgendado, TomStatus> = { ENVIANDO: "previsto", ENVIADO: "ok", PARCIAL: "atencao", FALHOU: "atrasado" };
 
@@ -51,7 +52,7 @@ function detalheEnvio(e: EnvioAgendadoTela): string {
 }
 
 function Historico({ envios }: { envios: EnvioAgendadoTela[] }) {
-  if (!envios.length) return <p className="text-sm text-ink-muted px-4 py-3" data-historico-vazio>Nenhum envio ainda.</p>;
+  if (!envios.length) return <PrimeiraVez compacto frase="Nenhum envio feito." data-historico-vazio />;
   return (
     <ul className="divide-y divide-surface-border" data-historico>
       {envios.map((e) => (

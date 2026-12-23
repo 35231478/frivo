@@ -247,7 +247,7 @@ describe("Calendário — a gaveta em LEITURA (quem não edita vê, não muda)",
     servidor.getStatus = 404;
     await abrirCalendario();
     await clicar(cartao("2026-11-17"));
-    expect(txt($("[data-erro-gaveta-os]"))).toBe("Registro não encontrado. Atualize a página.");
+    expect(txt($("[data-erro-gaveta-os]"))).toBe("Não foi possível carregar a OS.Registro não encontrado. Tentar de novo");
     expect(gaveta()).toBeNull();
     expect($("[data-abrir-os-completa]")).toBeTruthy();
   });

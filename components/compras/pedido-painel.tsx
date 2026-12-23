@@ -21,6 +21,7 @@ import {
   motivoSemNfValido, pedidoEncerrado, totalEstimadoPedido,
   type CanalEnvioPedido, type PedidoTela,
 } from "@/lib/compras/pedido";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const qtd = (n: number) => String(Math.round(n * 1000) / 1000).replace(".", ",");
 
@@ -344,7 +345,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
       <section data-historico-pedido>
         <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted flex items-center gap-1.5 mb-2"><History className="w-3.5 h-3.5" /> Histórico</h4>
         {pedido.eventos.length === 0 ? (
-          <p className="text-xs text-ink-subtle">Sem registros.</p>
+          <PrimeiraVez compacto frase="Nenhum registro." />
         ) : (
           <ol className="space-y-2 border-l-2 border-surface-border pl-3">
             {pedido.eventos.map((e) => (

@@ -6,7 +6,7 @@ import { toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { Select } from "@/components/ui/select";
-import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 import { erroDaResposta } from "@/components/config/permissao-config";
 import { SkeletonLista } from "@/components/listagem/listagem-ui";
 import { PreviaCelular } from "@/components/config/formularios/construtor";
@@ -97,7 +97,7 @@ export function BibliotecaFormularios<F extends Copia>({ aberto, onFechar, ativo
           {botaoEditar(vendo) ?? botaoImportar(vendo)}
         </>
       ) : <Button type="button" variant="secondary" onClick={onFechar}>Fechar</Button>}>
-      {erro ? <ErroAoCarregar mensagem="Não foi possível carregar a biblioteca." onTentar={carregar} />
+      {erro ? <ErroAoCarregar oque="a biblioteca" onTentar={carregar} />
         : !lib ? <SkeletonLista linhas={6} />
         : vendo ? (aba === "previa"
           ? <PreviaCelular key={vendo.id} perguntas={vendo.perguntas.map((p) => ({ ...p, _k: p.chave }))} nome={vendo.nome} />

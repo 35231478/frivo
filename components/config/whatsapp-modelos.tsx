@@ -15,6 +15,7 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { cn } from "@/lib/utils";
 import { Contador } from "@/components/config/variaveis-mensagem";
 import { CATEGORIAS, CORPO_MAX, ROTULO_CATEGORIA, preencher, variaveisDoCorpo, type CategoriaModelo, type ModeloTela } from "@/lib/whatsapp/modelos";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Rascunho { nome: string; idioma: string; categoria: CategoriaModelo; corpo: string; ativo: boolean }
 const NOVO: Rascunho = { nome: "", idioma: "pt_BR", categoria: "UTILITY", corpo: "", ativo: true };
@@ -45,12 +46,15 @@ export function WhatsappModelos() {
   const [vendo, setVendo] = useState<ModeloTela | null>(null);
   const [mudando, setMudando] = useState(false);
 
+  const [falhou, setFalhou] = useState(false);
   async function carregar() {
+    setFalhou(false);
     try {
       const r = await fetch("/api/configuracoes/whatsapp/modelos");
-      if (r.status === 404 || !r.ok) { setSemConta(true); return; }
+      if (r.status === 404) { setSemConta(true); return; }
+      if (!r.ok) { setFalhou(true); return; }
       setModelos((await r.json()).modelos);
-    } catch { setSemConta(true); }
+    } catch { setFalhou(true); }
   }
   useEffect(() => { void carregar(); }, []);
 
@@ -85,6 +89,7 @@ export function WhatsappModelos() {
     setVendo(null); toast("Modelo excluído."); await carregar();
   }
 
+  if (falhou && modelos === null) return <ErroAoCarregar compacto oque="os modelos de mensagem" onTentar={() => void carregar()} />;
   if (semConta || modelos === null) return null;
   const campo = <K extends keyof Rascunho>(k: K, v: Rascunho[K]) => setForm((f) => (f ? { ...f, [k]: v } : f));
 
@@ -102,7 +107,7 @@ export function WhatsappModelos() {
       </div>
 
       {modelos.length === 0 ? (
-        <p className="text-sm text-ink-muted rounded-lg border border-dashed border-surface-border px-3 py-4 text-center" data-sem-modelos>Nenhum modelo cadastrado.</p>
+        <PrimeiraVez compacto frase="Nenhum modelo cadastrado." data-sem-modelos />
       ) : (
         <div className="rounded-lg border border-surface-border overflow-hidden">
           <div className={cn("hidden px-4 py-2 bg-surface-alt text-xs font-medium text-ink-muted", COLUNAS)} aria-hidden>

@@ -10,12 +10,12 @@ import { Select } from "@/components/ui/select";
 import { StatusPill } from "@/components/ui/status-pill";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { Campo, type Pessoa } from "@/components/licitacoes/form-licitacao";
 import {
   DIAS_UTEIS_RECURSO, ROTULO_TIPO_DATA, TIPOS_DATA, camposDoQuando, nomeDaData, situacaoData, somarDiasUteis,
 } from "@/lib/licitacoes/datas";
 import type { DataLinha, DocumentoAntes, ItemData } from "@/lib/licitacoes/datas-servidor";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export interface Cartao { id: string; numero: string; orgao: string }
 interface ValoresData { tipo: string; descricao: string; dia: string; hora: string; responsavelId: string }
@@ -150,7 +150,7 @@ export function DatasDoCartao({ licitacaoId, podeEditar, onMudou }: { licitacaoI
     toast("Data excluída."); await mudou();
   }
 
-  if (erro) return <ErroAoCarregar mensagem={erro} onTentar={() => void carregar()} />;
+  if (erro) return <ErroAoCarregar oque="as datas" motivo={erro} onTentar={() => void carregar()} />;
   if (!dados) return <p className="text-sm text-ink-muted">Carregando…</p>;
   if (form) {
     return <FormDataCritica licitacaoId={licitacaoId} inicial={form.inicial} pessoas={dados.pessoas}
@@ -195,7 +195,7 @@ export function DatasDoCartao({ licitacaoId, podeEditar, onMudou }: { licitacaoI
             </li>
           );
         })}
-        {!sessao && !dados.datas.length && <li className="px-3 py-2 text-sm text-ink-muted">Nenhuma data.</li>}
+        {!sessao && !dados.datas.length && <li><PrimeiraVez compacto frase="Nenhuma data cadastrada." /></li>}
       </ul>
       {dados.documentos.length > 0 && (
         <div data-documentos-antes>

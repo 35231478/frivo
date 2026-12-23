@@ -9,6 +9,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { horaBR } from "@/lib/fuso";
 import { textoQuantidade } from "@/lib/tecnico/materiais";
 import type { LinhaEscritorio } from "@/lib/execucao/materiais-campo";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const quando = (iso: string) => `${formatarData(iso)} ${horaBR(iso)}`;
 const lerQtd = (t: string) => { const s = t.trim().replace(/\./g, "").replace(",", "."); return /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN; };
@@ -20,10 +21,12 @@ const lerQtd = (t: string) => { const s = t.trim().replace(/\./g, "").replace(",
  */
 export function MateriaisCampo({ osId, podeCorrigir, onMudou }: { osId: string; podeCorrigir: boolean; onMudou?: () => void }) {
   const [linhas, setLinhas] = useState<LinhaEscritorio[] | null>(null);
+  const [falhou, setFalhou] = useState(false);
   const [editando, setEditando] = useState<LinhaEscritorio | null>(null);
   const carregar = useCallback(async () => {
-    const r = await fetch(`/api/ordens/${osId}/materiais-campo`, { cache: "no-store" });
-    setLinhas(r.ok ? (await r.json()).linhas : []);
+    setFalhou(false);
+    const r = await fetch(`/api/ordens/${osId}/materiais-campo`, { cache: "no-store" }).catch(() => null);
+    if (r?.ok) setLinhas((await r.json()).linhas); else setFalhou(true);
   }, [osId]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -37,6 +40,7 @@ export function MateriaisCampo({ osId, podeCorrigir, onMudou }: { osId: string; 
     await carregar(); onMudou?.();
   }
 
+  if (falhou && linhas === null) return <ErroAoCarregar compacto oque="os materiais usados em campo" onTentar={() => void carregar()} />;
   if (linhas === null) return <div className="py-4 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-ink-subtle" /></div>;
   if (!linhas.length) return null;
   return (

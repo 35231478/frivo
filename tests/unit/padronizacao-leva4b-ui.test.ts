@@ -230,7 +230,7 @@ describe("checklists preenchidos (Detalhe, Editar, Inativar)", () => {
     expect(txt($("[data-contagem-checklists]"))).toBe("1 checklist");
     await digitar($('[data-checklists-preenchidos] input[aria-label="Pesquisar checklists"]'), "kombi");
     expect(linhas()).toEqual([]);
-    expect(txt($("[data-checklists-preenchidos]"))).toContain("Nenhum checklist encontrado");
+    expect(txt($("[data-checklists-preenchidos]"))).toContain("Nenhum resultado para “kombi”.Limpar filtros");
   });
 
   it("na ficha do veículo lista só os dele (sem a coluna Veículo) e avisa a ficha quando muda", async () => {
@@ -383,7 +383,7 @@ describe("checklists preenchidos (Detalhe, Editar, Inativar)", () => {
     const { ChecklistsPreenchidos } = await import("@/components/veiculos/checklists-preenchidos");
     respostas["GET /api/checklists"] = RECUSA;
     await montar(createElement(ChecklistsPreenchidos, { colaboradores: [] }), V([]));
-    expect(txt($("[data-erro-checklists]"))).toBe("Sem permissão para esta ação");
+    expect(txt($("[data-erro-checklists]"))).toBe("Sem permissão para ver os checklists.O administrador da empresa libera o acesso em Configurações.");
   });
 });
 

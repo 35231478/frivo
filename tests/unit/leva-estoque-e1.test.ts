@@ -624,7 +624,7 @@ describe("telas", () => {
     expect(await lista()).not.toContain("data-contador=");
     const v = await lista("busca=zzz");
     expect(v).toContain("data-lista-vazia");
-    expect(v).toContain("Nada combina com “zzz”");
+    expect(v).toContain("Nenhum resultado para “zzz”.");
   });
 
   it("extrato: cabeçalho com saldo e mínimo, linhas na ordem, aviso de negativo; outra empresa = 404", async () => {

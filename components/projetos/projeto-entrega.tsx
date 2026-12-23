@@ -27,6 +27,7 @@ import {
 } from "@/lib/projetos/entrega";
 import type { EntregaTela } from "@/lib/projetos/entrega-server";
 import type { OpcoesProjeto, ProjetoTela } from "@/lib/projetos/servidor";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Pendencia = EntregaTela["pendencias"][number];
 const TOM_PENDENCIA: Record<string, "atencao" | "ok" | "previsto"> = { ABERTA: "atencao", RESOLVIDA: "ok", JUSTIFICADA: "previsto" };
@@ -84,7 +85,7 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
 
   if (!dados) {
     return erro
-      ? <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2" data-erro-entrega>{erro}</p>
+      ? <ErroAoCarregar oque="a entrega" motivo={erro} onTentar={() => void carregar()} data-erro-entrega />
       : <p className="text-sm text-ink-muted">Carregando…</p>;
   }
   const podeCadastrar = podeEditar && pode("equipamentos", "criar");
@@ -116,7 +117,7 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
           )}
         </div>
         {dados.equipamentos.length ? <ListaEquipamentos equipamentos={dados.equipamentos} aoRemover={podeEditar ? removerEquipamento : null} /> : !cadastrando && (
-          <p className="text-sm text-ink-muted" data-sem-equipamentos>Nenhum equipamento na obra.{dados.doCampo.length ? ` ${dados.doCampo.length} ${dados.doCampo.length === 1 ? "cadastrado" : "cadastrados"} em campo nas OS da obra.` : ""}</p>
+          <PrimeiraVez compacto frase="Nenhum equipamento na obra." texto={dados.doCampo.length ? `${dados.doCampo.length} ${dados.doCampo.length === 1 ? "cadastrado" : "cadastrados"} em campo nas OS da obra.` : undefined} data-sem-equipamentos />
         )}
         {cadastrando && <CadastroLote projetoId={projeto.id} dados={dados} onFechar={() => setCadastrando(false)} onSalvo={() => { setCadastrando(false); atualizar(); }} />}
       </section>
@@ -138,7 +139,7 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
               </li>
             ))}
           </ul>
-        ) : <p className="text-sm text-ink-muted">Sem equipamentos para o start-up.</p>}
+        ) : <PrimeiraVez compacto frase="Nenhum equipamento para o start-up." />}
       </section>
 
       {/* ───── as pendências (punch list) ───── */}
@@ -176,7 +177,7 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
               </li>
             ))}
           </ul>
-        ) : <p className="text-sm text-ink-muted" data-sem-pendencias-obra>Nenhuma pendência.</p>}
+        ) : <PrimeiraVez compacto frase="Nenhuma pendência." data-sem-pendencias-obra />}
       </section>
 
       {/* ───── o termo de entrega e a garantia ───── */}

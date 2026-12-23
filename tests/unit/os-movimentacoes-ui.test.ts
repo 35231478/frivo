@@ -106,7 +106,7 @@ describe("aba Movimentações (igual ao Field)", () => {
     await digitar($("[data-busca-movimentacoes]"), "fita");
     expect($$("[data-movimentacao]").length).toBe(1);
     await digitar($("[data-busca-movimentacoes]"), "compressor");
-    expect(txt($("[data-movimentacoes-vazio]"))).toContain("0Nenhuma movimentação com essa busca.");
+    expect(txt($("[data-movimentacoes-vazio]"))).toContain("Nenhum resultado para “compressor”.Limpar filtros");
   });
 
   it("sem nenhuma: o vazio do Field com o 0, e o texto do filtro", async () => {

@@ -8,6 +8,7 @@ import { AtendimentoCliente } from "@/components/forms/atendimento-cliente";
 import { cn, formatarData } from "@/lib/utils";
 import { porDia } from "@/lib/clientes/atendimentos";
 import { fraseDaAlteracao, type AcaoCliente, type AlteracaoCampo } from "@/lib/clientes/alteracoes";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Registro { id: string; acao: AcaoCliente; quem: string | null; em: string; alteracoes: AlteracaoCampo[] }
 
@@ -65,9 +66,10 @@ function Cadastro({ clienteId, ativo }: { clienteId: string; ativo: boolean }) {
   }, [ativo, registros, clienteId, tentativa]);
 
   if (erro) return (
-    <p className="text-sm text-perigo-texto">Não foi possível carregar o histórico. <button type="button" className="underline" onClick={() => setTentativa((t) => t + 1)}>Tentar de novo</button></p>
+    <ErroAoCarregar compacto oque="o histórico" onTentar={() => setTentativa((t) => t + 1)} />
   );
   if (!registros) return <p className="text-sm text-ink-muted">Carregando o histórico…</p>;
+  if (!registros.length) return <PrimeiraVez compacto frase="Nenhuma alteração registrada." />;
   return (
     <div className="space-y-5" data-historico-cadastro>
       {porDia(registros.map((r) => ({ ...r, quando: r.em })), (iso) => formatarData(iso)).map((d) => (

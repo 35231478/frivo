@@ -5,6 +5,7 @@ import { Check, Loader2, Pencil, Plus, X } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { camposAlterados } from "@/lib/edicao-contexto";
 import { cn } from "@/lib/utils";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Contato { id: string; nome: string; cargo: string | null; telefone: string | null; email: string | null; principal?: boolean }
 type Form = { nome: string; cargo: string; telefone: string; email: string };
@@ -27,13 +28,14 @@ export function ContatosNoContexto({ clienteId, aoMudar }: { clienteId: string; 
   const [form, setForm] = useState<Form>(VAZIO);
   const [salvando, setSalvando] = useState(false);
 
+  const [erroCarga, setErroCarga] = useState<string | null>(null);
   const carregar = useCallback(async () => {
     try {
       const r = await fetch(`/api/clientes/${clienteId}/contatos`, { cache: "no-store" });
       const d = await r.json().catch(() => null);
-      if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os contatos. Tente de novo."); setContatos([]); return; }
-      setContatos(d);
-    } catch { setErro("Sem conexão. Tente de novo."); setContatos([]); }
+      if (!r.ok || !Array.isArray(d)) { setErroCarga(d?.erro ?? "Não foi possível carregar os contatos. Tente de novo."); setContatos([]); return; }
+      setContatos(d); setErroCarga(null);
+    } catch { setErroCarga("Sem conexão. Tente de novo."); setContatos([]); }
   }, [clienteId]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -72,7 +74,9 @@ export function ContatosNoContexto({ clienteId, aoMudar }: { clienteId: string; 
       </div>
 
       {contatos === null && <p className="flex items-center gap-2 text-xs text-ink-muted"><Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden /> Carregando…</p>}
-      {contatos?.length === 0 && aberto === null && !erro && <p className="text-xs text-ink-muted" data-sem-contatos>Nenhum contato cadastrado.</p>}
+      {contatos?.length === 0 && aberto === null && !erro && ((erroCarga
+        ? <ErroAoCarregar compacto oque="os contatos" motivo={erroCarga} onTentar={() => void carregar()} />
+        : <PrimeiraVez compacto frase="Nenhum contato cadastrado." data-sem-contatos />))}
 
       {aberto === null && !!contatos?.length && (
         <ul className="divide-y divide-surface-linha rounded-lg border border-surface-border">

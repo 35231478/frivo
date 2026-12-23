@@ -8,6 +8,7 @@ import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { cn, formatarDataHora, formatarPrazoHoras, LABELS_RESPONSAVEL_PRAZO, LABELS_STATUS_OS_PRAZO } from "@/lib/utils";
 import { Plus, CheckCircle2, AlertTriangle, Circle, ChevronLeft, ChevronRight, RotateCcw, Trash2, Timer } from "lucide-react";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Etapa {
   id: string; nome: string; prazoHoras: number; prazoLimite: string;
@@ -26,10 +27,12 @@ export function OsPrazos({ osId }: { osId: string }) {
   const [adicionando, setAdicionando] = useState(false);
   const [templateId, setTemplateId] = useState("");
   const [erro, setErro] = useState("");
+  const [falhou, setFalhou] = useState(false);
   const [acao, setAcao] = useState<string | null>(null);
 
   function carregar() {
-    fetch(`/api/ordens/${osId}/prazos`).then((r) => r.json()).then((d) => setPrazos(Array.isArray(d) ? d : [])).catch(() => {}).finally(() => setLoading(false));
+    setFalhou(false);
+    fetch(`/api/ordens/${osId}/prazos`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => setPrazos(Array.isArray(d) ? d : [])).catch(() => setFalhou(true)).finally(() => setLoading(false));
   }
 
   useEffect(() => {
@@ -87,6 +90,7 @@ export function OsPrazos({ osId }: { osId: string }) {
   }
 
   if (loading) return <p className="text-sm text-ink-subtle text-center py-8">Carregando…</p>;
+  if (falhou && !prazos.length) return <ErroAoCarregar compacto oque="as etapas" onTentar={() => { setLoading(true); carregar(); }} />;
 
   return (
     <div className="space-y-4">
@@ -115,7 +119,7 @@ export function OsPrazos({ osId }: { osId: string }) {
       )}
 
       {prazos.length === 0 ? (
-        <p className="text-sm text-ink-subtle text-center py-6">Nenhuma etapa com prazo nesta OS.</p>
+        <PrimeiraVez compacto frase="Nenhuma etapa com prazo nesta OS." />
       ) : (
         <div className="space-y-4">
           {prazos.map((p) => {

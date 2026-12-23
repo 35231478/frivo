@@ -183,7 +183,7 @@ describe("lista de OS igual ao Field", () => {
     await digitar($<HTMLInputElement>("[data-pesquisar-filtros]"), "estado");
     expect($$("[data-cartao-filtro]").map((c) => c.getAttribute("data-cartao-filtro"))).toEqual(["uf"]);
     await digitar($<HTMLInputElement>("[data-pesquisar-filtros]"), "nada disso");
-    expect(txt($("[data-sem-filtro]"))).toContain("Nenhum filtro");
+    expect(txt($("[data-sem-filtro]"))).toContain("Nenhum resultado para “nada disso”.Limpar pesquisa");
     await digitar($<HTMLInputElement>("[data-pesquisar-filtros]"), "");
     await clicar($("[data-filtro-uf=GO]"));
     expect(ultimaUrl()).toBe("/ordens?uf=GO");

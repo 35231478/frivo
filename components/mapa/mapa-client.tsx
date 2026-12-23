@@ -19,6 +19,7 @@ import { frescor, ordenarParaLista, textoBateria, textoVisto, type Frescor, type
 import { ROTULO_SITUACAO, SITUACOES, estiloSituacao } from "@/lib/operacao/situacao";
 import type { AtividadeDoDia, EquipeDaOperacao, TecnicoDaOperacao } from "@/lib/operacao/atividades-do-dia-server";
 import { ordenarPorDistancia, textoDistancia, type PontoDaOs } from "@/lib/operacao/mais-perto";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /**
  * De quanto em quanto tempo a tela busca as posições de novo. Hoje as posições chegam em momentos-chave
@@ -245,7 +246,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
               </p>
             )}
             {dados.rastreio && noMapa.length === 0 && (
-              <p className="px-4 pb-4 text-sm text-ink-muted" data-sem-posicoes>Nenhuma posição recebida ainda. Ela chega quando o colaborador abre o app.</p>
+              <PrimeiraVez compacto frase="Nenhuma posição recebida." texto="Ela chega quando o colaborador abre o app." data-sem-posicoes />
             )}
             <ul className="divide-y divide-surface-border">
               {noMapa.map((t) => {
@@ -304,7 +305,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
                 Atividades do dia <span className="font-medium text-ink-muted" data-total-atividades>· {atividadesFiltradas.length}</span>
                 {pinos.length !== atividadesFiltradas.length && <span className="font-medium text-ink-muted"> ({pinos.length} no mapa)</span>}
               </h2>
-              {atividadesFiltradas.length === 0 && <p className="px-4 pb-3 text-sm text-ink-muted" data-sem-atividades>Nenhuma atividade neste dia.</p>}
+              {atividadesFiltradas.length === 0 && <SemResultado compacto periodo frase="Nenhuma atividade neste dia." texto="Escolha outro dia." data-sem-atividades />}
               {semEndereco.length > 0 && (
                 <>
                   <h3 className="px-4 pb-1 text-xs font-semibold text-ink-muted uppercase tracking-wider flex items-center gap-1">Sem endereço no mapa · {semEndereco.length} <Dica texto={AJUDA_SEM_ENDERECO} rotulo="Sem endereço no mapa" lado="esquerda" /></h3>

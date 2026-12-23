@@ -479,7 +479,7 @@ describe("painel do detalhe (PR A; era a gaveta) e a lista", () => {
     respostas["GET /api/contas-receber/cr1"] = { status: 404, corpo: { erro: "Registro não encontrado. Atualize a página." } };
     const { ContasReceberView } = await import("@/components/financeiro/contas-receber-view");
     await montar(createElement(ContasReceberView, { ...props, filtros: { ...props.filtros, conta: "cr1" } } as any));
-    expect(txt($("[data-detalhes-conta] [role=alert]"))).toBe("Conta não encontrada ou excluída. Atualize a página.");
+    expect(txt($("[data-detalhes-conta] [role=alert]"))).toBe("Não foi possível carregar a conta.Conta não encontrada ou excluída. Tentar de novo");
   });
 });
 

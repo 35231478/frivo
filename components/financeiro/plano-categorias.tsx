@@ -23,6 +23,7 @@ import {
   aClassificar, arvoreDoTipo, contagemSituacao, deTipo, grupoPadraoDoNome, ROTULO_SUGESTAO, ROTULO_TIPO, rotuloGrupo, sugestaoDeUso,
   type CategoriaPlano, type SituacaoCategoria, type TipoCategoria, type UsoCategoria,
 } from "@/lib/financeiro/plano-categorias";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Item = CategoriaPlano & { cor: string; ativo: boolean };
 type Aba = TipoCategoria | "CLASSIFICAR";
@@ -203,14 +204,14 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
         {() => carregando ? (
           <p className="text-sm text-ink-muted py-6 text-center">Carregando…</p>
         ) : erro ? (
-          <p className="text-sm text-atrasado py-6 text-center">{erro}</p>
+          <ErroAoCarregar oque="as categorias" motivo={erro} onTentar={() => { setCarregando(true); void carregar(); }} />
         ) : aba === "CLASSIFICAR" ? (
-          <AbaClassificar itens={itens} pendentes={pendentes} uso={uso} busca={busca} podeEditar={podeEditar} aoAplicar={carregar} />
+          <AbaClassificar itens={itens} pendentes={pendentes} uso={uso} busca={busca} podeEditar={podeEditar} aoAplicar={carregar} limparBusca={() => setBusca("")} />
         ) : (
           <Arvore
             tipo={aba} itens={itens} busca={busca} situacao={situacao} fechados={fechados} alternar={alternar}
             podeCriar={podeCriar} podeEditar={podeEditar} semGrupos={!temGrupo} criandoPlano={criandoPlano} criarPlano={criarPlano}
-            novo={(grupoId) => abrirNovo(aba, false, grupoId)} editar={abrirEditar} excluir={excluir} reativar={reativar} usadas={usadas}
+            novo={(grupoId) => abrirNovo(aba, false, grupoId)} editar={abrirEditar} excluir={excluir} reativar={reativar} usadas={usadas} limparFiltros={() => { setBusca(""); setSituacao("ativas"); }}
           />
         )}
       </Tabs>
@@ -234,8 +235,8 @@ function BotaoIcone({ rotulo, onClick, children, perigo, dados }: { rotulo: stri
   );
 }
 
-function Arvore({ tipo, itens, busca, situacao, fechados, alternar, podeCriar, podeEditar, semGrupos, criandoPlano, criarPlano, novo, editar, excluir, reativar, usadas }: {
-  tipo: TipoCategoria; itens: Item[]; busca: string; situacao: SituacaoCategoria; fechados: Set<string>; alternar: (id: string) => void;
+function Arvore({ tipo, itens, busca, situacao, fechados, alternar, podeCriar, podeEditar, semGrupos, criandoPlano, criarPlano, novo, editar, excluir, reativar, usadas, limparFiltros }: {
+  limparFiltros: () => void; tipo: TipoCategoria; itens: Item[]; busca: string; situacao: SituacaoCategoria; fechados: Set<string>; alternar: (id: string) => void;
   podeCriar: boolean; podeEditar: boolean; semGrupos: boolean; criandoPlano: boolean; criarPlano: () => void;
   novo: (grupoId: string) => void; editar: (c: Item) => void; excluir: (c: Item) => void; reativar: (c: Item) => void;
   /** Categorias já usadas: o botão é "Inativar" (o DELETE inativa), não "Excluir" */
@@ -276,10 +277,9 @@ function Arvore({ tipo, itens, busca, situacao, fechados, alternar, podeCriar, p
   if (vazio) {
     return (
       <div className="border border-dashed border-surface-border rounded-lg p-6 text-center space-y-3" data-plano-vazio>
-        <p className="text-sm text-ink-muted">
-          {busca ? `Nenhuma categoria ${deTipo(tipo)}${situacao === "inativas" ? " inativa" : ""} com “${busca}”.`
-            : situacao === "inativas" ? `Nenhuma categoria ${deTipo(tipo)} inativa.` : `Nenhuma categoria ${deTipo(tipo)} ainda.`}
-        </p>
+        {busca || situacao === "inativas"
+          ? <SemResultado compacto busca={busca} frase={busca ? undefined : `Nenhuma categoria ${deTipo(tipo)} inativa.`} onLimpar={limparFiltros} />
+          : <PrimeiraVez compacto frase={`Nenhuma categoria ${deTipo(tipo)}.`} />}
         {!busca && situacao !== "inativas" && semGrupos && podeCriar && (
           <Button onClick={criarPlano} loading={criandoPlano} data-criar-plano>
             <Sparkles className="w-4 h-4" /> Criar o plano padrão
@@ -335,7 +335,8 @@ function Arvore({ tipo, itens, busca, situacao, fechados, alternar, podeCriar, p
 
 interface Escolha { marcada: boolean; tipo: TipoCategoria | ""; grupoId: string }
 
-function AbaClassificar({ itens, pendentes, uso, busca, podeEditar, aoAplicar }: {
+function AbaClassificar({ itens, pendentes, uso, busca, podeEditar, aoAplicar, limparBusca }: {
+  limparBusca: () => void;
   itens: Item[]; pendentes: Item[]; uso: Record<string, UsoCategoria>; busca: string; podeEditar: boolean; aoAplicar: () => Promise<void>;
 }) {
   const grupos = useMemo(() => itens.filter((c) => c.grupo && c.ativo !== false), [itens]);
@@ -418,7 +419,7 @@ function AbaClassificar({ itens, pendentes, uso, busca, podeEditar, aoAplicar }:
               </li>
             );
           })}
-          {!visiveis.length && <li className="p-6 text-center text-sm text-ink-muted">Nenhuma categoria com “{busca}”.</li>}
+          {!visiveis.length && <li><SemResultado compacto busca={busca} rotulo="Limpar pesquisa" onLimpar={limparBusca} /></li>}
         </ul>
       </div>
       {podeEditar && (

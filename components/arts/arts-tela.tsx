@@ -16,12 +16,13 @@ import { TabelaPro, type ColunaPro, type LinhaPro } from "@/components/listagem/
 import { StatusPill } from "@/components/ui/status-pill";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { toast } from "@/components/ui/avisos";
-import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { ART_VAZIA, FormArt, type OpcaoSimples, type RtOpcao } from "@/components/arts/form-art";
 import { GavetaArt, TOM_SITUACAO_ART, dataBr } from "@/components/arts/gaveta-art";
 import { ROTULO_SITUACAO_ART, ROTULO_TIPO_ART, textoDias, type TipoArt } from "@/lib/arts/art";
 import type { ArtTela } from "@/lib/arts/art-server";
 import { plural } from "@/lib/texto/plural";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const AJUDA = "O cadastro das ARTs de todos os clientes: o vencimento, os itens da ART múltipla e a renovação pelo responsável técnico. As mais urgentes vêm primeiro.";
 const DICA_RENOVACAO = "Ligado: o responsável técnico recebe por e-mail os dados para emitir a ART nova e um link seguro (sem login) para mandá-la; o escritório vai em cópia. Desligado: só o aviso nas Pendências e o botão do WhatsApp.";
@@ -124,8 +125,12 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
       />
       <FiltrosAplicados filtros={filtros} navegar={navegar} />
 
-      {erroLista !== null && <ErroAoCarregar mensagem={erroLista} onTentar={() => void carregar()} />}
-      {lista && !filtradas.length && <p className="text-sm text-ink-muted" data-sem-arts>Nenhuma ART cadastrada.</p>}
+      {erroLista !== null && <ErroAoCarregar oque="as ARTs" motivo={erroLista} onTentar={() => void carregar()} />}
+      {lista && !filtradas.length && <div className="card">
+          {lista.length > 0 || clienteId
+            ? <SemResultado busca={texto.trim()} onLimpar={() => { setTexto(""); roteador.replace(encerradas ? `${caminho}?encerradas=1` : caminho, { scroll: false }); }} data-sem-arts />
+            : <PrimeiraVez frase="Nenhuma ART cadastrada." acao={podeCriar && <AcaoVazio rotulo="Nova ART" onClick={() => setNova(true)} />} data-sem-arts />}
+        </div>}
       {filtradas.length > 0 && (
         <TabelaPro
           tela="arts" colunas={COLUNAS_ARTS} atributos={{ "data-tabela-arts": true }}

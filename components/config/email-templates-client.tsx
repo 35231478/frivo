@@ -5,12 +5,12 @@ import { Eye, Pencil, Plus } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
-import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { EditorModeloEmail, type ModeloEmail, type RemetenteDaEmpresa } from "@/components/config/editor-modelo-email";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { TEMPLATES_PARA_CARREGAR } from "@/lib/email-templates";
 import { tipoDoModelo, ultimaEdicao } from "@/lib/email-modelo";
 import { cn } from "@/lib/utils";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const AJUDA = "Remetente, assunto e corpo de cada e-mail automático. Sem modelo próprio, o sistema usa o texto padrão. Modelo inativo: aquele e-mail não é enviado.";
 const COLUNAS = "sm:grid sm:grid-cols-[minmax(0,1fr)_9rem_9.5rem_4.5rem_5rem] sm:items-center sm:gap-3";
@@ -82,15 +82,13 @@ export function EmailTemplatesClient() {
   );
 
   if (carregando) return <p className="text-sm text-ink-subtle text-center py-8">Carregando…</p>;
-  if (erroCarga) return <ErroAoCarregar mensagem={erroCarga} onTentar={() => void carregar()} />;
+  if (erroCarga) return <ErroAoCarregar oque="os modelos de e-mail" motivo={erroCarga} onTentar={() => void carregar()} />;
 
   return (
     <div className="space-y-4" data-modelos-email>
       {templates.length === 0 ? (
-        <div className="text-center py-10 border border-dashed border-surface-border rounded-xl space-y-3" data-sem-modelos>
-          <p className="text-sm text-ink-muted">Nenhum modelo próprio: os e-mails saem com o texto padrão.</p>
-          {podeEditar ? <Button onClick={carregarPadroes} data-carregar-padroes><Plus className="w-4 h-4" aria-hidden /> Carregar modelos padrão</Button> : <SomenteLeitura className="justify-center" />}
-        </div>
+        <PrimeiraVez frase="Nenhum modelo próprio." texto="Os e-mails saem com o texto padrão."
+          acao={podeEditar ? <Button onClick={carregarPadroes} data-carregar-padroes><Plus className="w-4 h-4" aria-hidden /> Carregar modelos padrão</Button> : <SomenteLeitura className="justify-center" />} data-sem-modelos />
       ) : (
         <>
           <div className="flex items-center justify-between gap-2 flex-wrap">

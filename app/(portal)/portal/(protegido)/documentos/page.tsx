@@ -8,8 +8,8 @@ import { cn, formatarData, nomeMes, COR_STATUS_CONTRATO, LABELS_STATUS_CONTRATO,
 
 /** "dezembro/2026": no meio da frase, o mês em caixa baixa */
 const mesMinusculo = (m: number | null | undefined) => nomeMes(m).toLocaleLowerCase("pt-BR");
-import { FileText, FileSignature, ExternalLink, AlertTriangle } from "lucide-react";
-import { PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
+import { ExternalLink, AlertTriangle } from "lucide-react";
+import { PortalLinha, PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
 import { laudosSemPlanoDoPortal, planosDoPortal } from "@/lib/pmoc-portal-server";
 import { PmocDoPortal } from "@/components/portal/pmoc-portal";
 import { modulosDoPortal } from "@/lib/portal/modulos-server";
@@ -20,6 +20,7 @@ import { diasAteDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { servicoParaOCliente } from "@/lib/portal/inicio";
 import { FiltroLocalPortal } from "@/components/portal/filtro-local-portal";
 import { linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const LIMITE_RELATORIOS = 100;
 
@@ -94,7 +95,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
       {modulos.pmoc && (planos.length > 0 || locaisSemPlano.length > 0) && <PmocDoPortal planos={planos} locaisSemPlano={locaisSemPlano} />}
 
       <PortalSecao titulo="Relatórios" apoio={relatorios.length || undefined} corpo="lista" data-documentos-relatorios>
-        {relatorios.length === 0 ? <PortalVazio compacto icone={FileText} titulo={nomeDoLocal ? `Nenhum relatório de ${nomeDoLocal}` : "Nenhum relatório disponível"} /> : relatorios.map((r) => {
+        {relatorios.length === 0 ? <PrimeiraVez compacto frase={nomeDoLocal ? `Nenhum relatório de ${nomeDoLocal}.` : "Nenhum relatório disponível."} /> : relatorios.map((r) => {
           const os = r.ordemServico;
           // PC-16: o título é o serviço (o mesmo dos Chamados); o número, o local e o dia ficam de apoio, sem "·"
           const servico = os ? servicoParaOCliente({ tipos: os.atividades.map((a) => a.tipoOs?.nome), tipoProblema: os.tipoProblema?.nome, descricao: os.descricao }) : null;
@@ -134,7 +135,7 @@ export default async function PortalDocumentos(props: { searchParams?: Promise<R
         )}
 
         <PortalSecao titulo="Contratos" corpo="lista" data-documentos-contratos>
-          {contratos.length === 0 ? <PortalVazio compacto icone={FileSignature} titulo="Nenhum contrato disponível" /> : contratos.map((c) => (
+          {contratos.length === 0 ? <PrimeiraVez compacto frase="Nenhum contrato disponível." /> : contratos.map((c) => (
             <PortalLinha key={c.id} principal={`Contrato ${c.numero}`} apoio={`Vigência ${formatarData(c.dataInicio)} a ${c.dataFim ? formatarData(c.dataFim) : "indeterminado"}`}
               href={c.documento || undefined} externo data-status-contrato={c.status}
               direita={<>

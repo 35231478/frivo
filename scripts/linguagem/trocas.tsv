@@ -338,13 +338,13 @@ nomes	Não dá para usar o app neste navegador	Este navegador não abre o app	*
 nomes	Não deu para copiar: toque e segure o código	Código não copiado: toque nele e segure para copiar	*
 nomes	Não. O Frivo funciona na nuvem — você acessa pelo navegador, no computador ou no celular. O técnico usa um aplicativo que se instala na tela inicial do celular, sem passar por loja.	Não. O Frivo abre no navegador, no computador ou no celular. O técnico usa um aplicativo que se instala na tela inicial do celular, sem passar por loja.	*
 nomes	Nas opções, a primeira é o estado saudável; as demais geram alerta. Ex.: “Cheio, Médio, Baixo” (e não “Baixo, Médio, Cheio”). Sem opções, vale “OK, NOK”. A ordem daqui é a ordem do preenchimento.	A primeira opção é o estado saudável e as demais geram alerta (ex.: “Cheio, Médio, Baixo”). Sem opções, vale “OK, NOK”.	*
-nomes	Nenhum documento cadastrado.	Nenhum documento cadastrado. Use Novo documento para incluir.	*
+nomes	Nenhum documento cadastrado.	Nenhum documento cadastrado. Use Novo documento para incluir.	*	components/documentos-empresa/documentos-tela.tsx
 nomes	Nenhum envio.	Nenhum envio. Use Novo envio para mandar os documentos da equipe a um cliente.	*
 nomes	Nenhum fornecedor ativo cadastrado.	Nenhum fornecedor ativo. Cadastre em Financeiro › Fornecedores.	*
-nomes	Nenhum grupo do ranking cadastrado.	Nenhum grupo do ranking. Use Novo grupo do ranking para começar.	*
+nomes	Nenhum grupo do ranking cadastrado.	Nenhum grupo do ranking. Use Novo grupo do ranking para começar.	*	components/desempenho/configuracao-client.tsx
 nomes	Nenhum item com preço próprio: vale a regra automática para todo o catálogo.	Nenhum item com preço próprio: vale a regra de ajuste para todo o catálogo.	*
 nomes	Nenhum modelo de checklist cadastrado	Nenhum modelo de checklist. Use Novo modelo para criar o primeiro.	*
-nomes	Nenhuma conta cadastrada.	Nenhuma conta cadastrada. Use Nova conta financeira para incluir.	*	components/dashboard/secoes.tsx
+nomes	Nenhuma conta cadastrada.	Nenhuma conta cadastrada. Use Nova conta financeira para incluir.	*	components/dashboard/secoes.tsx components/financeiro/contas-financeiras-view.tsx
 nomes	Nenhuma contagem ainda.	Nenhuma contagem. Use Nova contagem para conferir o estoque.	*
 nomes	Nenhuma etapa com prazo encontrada	Nenhuma etapa com prazo. As etapas entram pela OS, em Adicionar etapas.	*
 nomes	NFS-e aguardando a prefeitura	NFS-e em transmissão	*
@@ -1068,7 +1068,7 @@ erros	Não foi possível buscar os colaboradores.	Não foi possível buscar os c
 erros	Não foi possível buscar.	Não foi possível buscar. Tente de novo.	*
 erros	Não foi possível cadastrar o local do cliente.	Não foi possível cadastrar o local do cliente. Tente de novo.	*
 erros	Não foi possível cadastrar.	Não foi possível cadastrar. Tente de novo.	*
-erros	Não foi possível calcular a prévia.	Não foi possível calcular a prévia. Tente de novo.	*
+erros	Não foi possível calcular a prévia.	Não foi possível calcular a prévia. Tente de novo.	*	components/contratos/previa-cobranca.tsx
 erros	Não foi possível cancelar a conta.	Não foi possível cancelar a conta. Tente de novo.	*
 erros	Não foi possível cancelar as etapas.	Não foi possível cancelar as etapas. Tente de novo.	*
 erros	Não foi possível cancelar as OS.	Não foi possível cancelar as OS. Tente de novo.	*
@@ -1152,7 +1152,7 @@ erros	Não foi possível carregar os reajustes.	Não foi possível carregar os r
 erros	Não foi possível carregar os tipos de equipamento.	Não foi possível carregar os tipos de equipamento. Tente de novo.	*
 erros	Não foi possível carregar os tipos de OS.	Não foi possível carregar os tipos de OS. Tente de novo.	*
 erros	Não foi possível carregar os vínculos.	Não foi possível carregar os vínculos. Tente de novo.	*
-erros	Não foi possível carregar.	Não foi possível carregar. Tente de novo.	*	components/atendimento/painel-os.tsx components/clientes/proxima-manutencao.tsx
+erros	Não foi possível carregar.	Não foi possível carregar. Tente de novo.	*	components/atendimento/painel-os.tsx components/clientes/proxima-manutencao.tsx components/projetos/projeto-os.tsx components/ui/inativar-registro.tsx
 erros	Não foi possível classificar.	Não foi possível classificar. Tente de novo.	*
 erros	Não foi possível combinar a próxima manutenção.	Não foi possível combinar a próxima manutenção. Tente de novo.	*
 erros	Não foi possível compartilhar.	Não foi possível compartilhar. Tente de novo.	*
@@ -1325,7 +1325,7 @@ erros	Não foi possível pedir a cotação.	Não foi possível pedir a cotação
 erros	Não foi possível pedir a exportação.	Não foi possível pedir a exportação. Tente de novo.	*
 erros	Não foi possível pedir o reprocessamento.	Não foi possível pedir o reprocessamento. Tente de novo.	*
 erros	Não foi possível pesquisar os clientes.	Não foi possível pesquisar os clientes. Tente de novo.	*
-erros	Não foi possível pesquisar.	Não foi possível pesquisar. Tente de novo.	*
+erros	Não foi possível pesquisar.	Não foi possível pesquisar. Tente de novo.	*	components/layout/busca-global.tsx
 erros	Não foi possível preencher.	Não foi possível preencher. Tente de novo.	*
 erros	Não foi possível preparar a emissão.	Não foi possível preparar a emissão. Tente de novo.	*
 erros	Não foi possível preparar a mensagem.	Não foi possível preparar a mensagem. Tente de novo.	*

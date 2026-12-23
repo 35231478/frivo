@@ -18,6 +18,7 @@ import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { GraficoMensal } from "@/components/relatorios/grafico-mensal";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface CategoriasMensalViewProps {
   periodo: PeriodoTela;
@@ -108,7 +109,7 @@ export function CategoriasMensalView(p: CategoriasMensalViewProps) {
       </div>
 
       {p.linhas.length === 0 ? (
-        <div className="card px-3 py-8 text-sm text-ink-muted text-center" data-vazio>Nenhum lançamento no período.</div>
+        <div className="card"><SemResultado periodo frase="Nenhum lançamento no período." data-vazio /></div>
       ) : (
         <>
           <section className="card py-3" data-grafico-categorias-mes>

@@ -15,6 +15,7 @@ import { rotuloCompetencia } from "@/lib/folha/calculo";
 import { fimDaCompetencia, TIPO_LANCAMENTO_LABEL, TIPOS_LANCAMENTO, valorDoLancamento, type TipoLancamento } from "@/lib/folha/lancamentos";
 import { chaveHojeBR } from "@/lib/fuso";
 import { cn, formatarMoeda } from "@/lib/utils";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * LANÇAMENTOS DO MÊS — o componente único (anotação do dono, 30/11): hora extra, bônus e desconto de UM colaborador na
@@ -129,7 +130,7 @@ export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, aoMudar 
     } catch { toast("Sem conexão. Tente de novo.", "erro"); }
   }
 
-  if (erroCarga) return <p className="text-sm text-atrasado" role="alert">{erroCarga}</p>;
+  if (erroCarga) return <ErroAoCarregar compacto oque="os lançamentos" motivo={erroCarga} onTentar={() => void carregar()} />;
   if (!estado) return <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando lançamentos…</p>;
 
   const validos = estado.lancamentos.filter((l) => !l.excluidoEm);
@@ -204,7 +205,7 @@ export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, aoMudar 
           </span>
         </div>
         {estado.lancamentos.length === 0 ? (
-          <p className="text-sm text-ink-muted" data-sem-lancamentos>Nenhum lançamento neste mês.</p>
+          <PrimeiraVez compacto frase="Nenhum lançamento neste mês." data-sem-lancamentos />
         ) : (
           <ul className="divide-y divide-surface-border border border-surface-border rounded-lg">
             {estado.lancamentos.map((l) => (

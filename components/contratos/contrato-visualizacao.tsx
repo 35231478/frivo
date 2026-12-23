@@ -39,6 +39,7 @@ import type { ContaResumo } from "@/lib/financeiro/conta-receber-server";
 import type { TomStatus } from "@/components/ui/status-pill";
 import { nomeComFormacao, registroCompletoRt } from "@/lib/rt/registro";
 import { itensDaCobranca, subtotalDoItem, totaisDoContrato } from "@/lib/contratos/itens";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 type Data = Date | string;
 
@@ -278,7 +279,7 @@ function PainelEscopo({ contrato: c, locais, limiteEquipamentos, horarioComercia
       </FormSection>
       <FormSection title="Locais cobertos e equipamentos" icon={<MapPin className="w-3.5 h-3.5" />}>
         {locais.length === 0 ? (
-          <p className="text-sm text-ink-muted" data-sem-locais>Nenhum local cadastrado neste contrato.</p>
+          <PrimeiraVez compacto frase="Nenhum local neste contrato." data-sem-locais />
         ) : (
           <ul className="space-y-3" data-locais-contrato>
             {locais.map((l) => (
@@ -375,7 +376,7 @@ function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamen
       {cobrancas && (
         <FormSection title="Cobranças do contrato" icon={<Receipt className="w-3.5 h-3.5" />}>
           <div className="space-y-4" data-cobrancas-contrato>
-            {cobrancas.total === 0 && <p className="text-sm text-ink-muted" data-sem-cobrancas>Nenhuma cobrança gerada para este contrato ainda.</p>}
+            {cobrancas.total === 0 && <PrimeiraVez compacto frase="Nenhuma cobrança gerada." data-sem-cobrancas />}
             {cobrancas.proximas.length > 0 && (
               <div data-cobrancas-proximas>
                 <p className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-2">Próximas</p>
@@ -462,7 +463,7 @@ function PainelRt({ contrato: c, art, veClientes, podeEditar }: ContratoVisualiz
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p className="text-sm text-ink-muted" data-sem-art>Nenhuma ART ligada a este contrato.</p>
+            <PrimeiraVez compacto frase="Nenhuma ART ligada a este contrato." data-sem-art />
             {escolher}
           </div>
         )}
@@ -484,7 +485,7 @@ function PainelHistorico({ contrato: c, podeEditar, anoReajusteDesfazivel }: Con
         <div className="space-y-3">
           {c.reajustes.length > 0
             ? <HistoricoReajustes reajustes={c.reajustes} desfazer={podeEditar && anoReajusteDesfazivel ? { contratoId: c.id, ano: anoReajusteDesfazivel } : null} dispensaDe={podeEditar ? c.id : null} />
-            : <p className="text-sm text-ink-muted" data-sem-reajustes>Nenhum reajuste decidido.</p>}
+            : <PrimeiraVez compacto frase="Nenhum reajuste decidido." data-sem-reajustes />}
           {/* Não existe "aditivo de contrato" como registro: o termo assinado vai nos anexos; valor e situação ficam aqui */}
           <p className="text-xs text-ink-muted" data-nota-aditivos>O termo aditivo assinado fica nos anexos, em “RT, ART e documentos”.</p>
         </div>
@@ -521,7 +522,7 @@ function ItensDaVisualizacao({ c }: { c: ContratoParaVer }) {
   return (
     <FormSection title="Itens" icon={<ClipboardList className="w-3.5 h-3.5" />}>
       {linhas.length === 0 ? (
-        <p className="text-sm text-ink-muted" data-sem-itens>Sem itens: o contrato não gera cobrança.</p>
+        <PrimeiraVez compacto frase="Nenhum item neste contrato." texto="Sem itens, o contrato não gera cobrança." data-sem-itens />
       ) : (
         <div className="space-y-3" data-itens-visualizacao>
           <div className="overflow-x-auto">
@@ -584,7 +585,7 @@ function Secao({ id, titulo, icone, linhas }: { id: string; titulo: string; icon
 /** O prazo prometido por prioridade do chamado, como texto ("Normal: comparecer em 24 h · resolver em 72 h") */
 function PrazosDoContrato({ regras, horarioComercial }: { regras: RegraAtendimento[]; horarioComercial: string }) {
   const ordenadas = [...regras].sort((a, b) => (PRIORIDADES as readonly string[]).indexOf(a.prioridade) - (PRIORIDADES as readonly string[]).indexOf(b.prioridade));
-  if (!ordenadas.length) return <p className="text-sm text-ink-muted" data-sem-prazos>Sem prazo de atendimento definido.</p>;
+  if (!ordenadas.length) return <PrimeiraVez compacto frase="Nenhum prazo de atendimento definido." data-sem-prazos />;
   return (
     <ul className="space-y-1 text-sm" data-prazos-contrato>
       {ordenadas.map((r) => (

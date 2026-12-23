@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { nomeComFabricante } from "@/lib/equipamento-descricao";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export interface EquipLista {
   id: string; nome?: string | null; marca: string; modelo: string; localizacao?: string | null; patrimonio?: string | null; ativo?: boolean;
@@ -23,13 +24,15 @@ export function SeletorEquipamentos({ clienteId, unidadeId, excluir = [], marcad
 }) {
   const [lista, setLista] = useState<EquipLista[] | null>(null);
   const [busca, setBusca] = useState("");
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     if (!clienteId) { setLista([]); return; }
     let vivo = true;
     const qs = unidadeId ? `unidadeId=${unidadeId}` : `clienteId=${clienteId}`;
-    fetch(`/api/equipamentos?${qs}`).then((r) => r.json()).then((d) => { if (vivo) setLista(Array.isArray(d) ? d : []); }).catch(() => { if (vivo) setLista([]); });
+    fetch(`/api/equipamentos?${qs}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { if (vivo) { setLista(Array.isArray(d) ? d : []); setFalhou(false); } }).catch(() => { if (vivo) { setLista([]); setFalhou(true); } });
     return () => { vivo = false; };
-  }, [clienteId, unidadeId, versao]);
+  }, [clienteId, unidadeId, versao, tentativa]);
 
   const fora = new Set(excluir);
   const termo = busca.trim().toLowerCase();
@@ -48,10 +51,9 @@ export function SeletorEquipamentos({ clienteId, unidadeId, excluir = [], marcad
       {disponiveis.length > 5 && <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar por nome, TAG, local, tipo…" aria-label="Pesquisar equipamento" />}
       {lista === null && <div className="flex justify-center py-4"><Loader2 className="w-5 h-5 animate-spin text-ink-subtle" /></div>}
       {lista !== null && candidatos.length === 0 && (
-        <p className="text-xs text-ink-muted py-2" data-seletor-vazio>
-          {termo ? "Nenhum equipamento encontrado." : disponiveis.length || (lista ?? []).length ? "Todos os equipamentos deste local já estão na atividade." : "Nenhum equipamento cadastrado neste local."}
-          {!termo && vazio}
-        </p>
+        falhou ? <ErroAoCarregar compacto oque="os equipamentos" onTentar={() => setTentativa((n) => n + 1)} />
+          : termo ? <SemResultado compacto busca={busca.trim()} onLimpar={() => setBusca("")} data-seletor-vazio />
+          : <PrimeiraVez compacto frase={disponiveis.length || (lista ?? []).length ? "Todos os equipamentos deste local já estão na atividade." : "Nenhum equipamento cadastrado neste local."} acao={vazio} data-seletor-vazio />
       )}
       <div className="max-h-64 overflow-y-auto space-y-1.5">
         {candidatos.map((e) => (

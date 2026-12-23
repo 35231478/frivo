@@ -10,6 +10,7 @@ import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { chaveHojeBR, horaBR } from "@/lib/fuso";
 import type { RotaColaborador } from "@/lib/atividades/otimizador";
 import { htmlDaRotaImpressa } from "@/lib/atividades/rota-impressa";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const COMO_FUNCIONA = "As visitas do dia ainda por fazer (agendadas ou em andamento). A primeira do dia fica onde está, porque é onde o colaborador começa; as outras vão na ordem que anda menos, em linha reta. A rota no Google Maps segue as ruas. Reagendar é na Agenda ou na OS.";
 
@@ -78,9 +79,9 @@ export function OtimizadorRotas({ colaboradores, aberto, onFechar, diaInicial }:
           </div>
 
           {carregando && <p className="text-sm text-ink-muted" aria-live="polite">Montando as rotas…</p>}
-          {erro && <p className="text-sm text-atrasado-texto" role="alert">{erro}</p>}
+          {erro && <ErroAoCarregar compacto oque="as rotas" motivo={erro} onTentar={() => void carregar()} />}
           {!carregando && !erro && rotas?.length === 0 && (
-            <p className="text-sm text-ink-muted" data-otimizador-vazio>Nenhuma visita por fazer neste dia.</p>
+            <PrimeiraVez compacto frase="Nenhuma visita por fazer neste dia." texto="Escolha outro dia." data-otimizador-vazio />
           )}
 
           {!carregando && rotas?.map((r) => {

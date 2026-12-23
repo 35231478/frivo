@@ -15,6 +15,7 @@ import {
   MEIOS_COBRANCA, MSG_COBRANCAS, ROTULO_MEIO_COBRANCA, avisosLegais, lerPercentual, motivoNaoSalvarEncargos,
   type EncargosPorMeio, type MeioCobranca,
 } from "@/lib/financeiro/cobranca-encargos";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Textos = Record<MeioCobranca, { multa: string; juros: string }>;
 const VAZIO: Textos = { BOLETO: { multa: "", juros: "" }, PIX: { multa: "", juros: "" } };
@@ -52,6 +53,8 @@ function useCobrancas(aoSalvar?: () => void) {
   const [erro, setErro] = useState("");
   const [leitura, setLeitura] = useState<"lendo" | "ok" | "falhou">("lendo");
   const [mudou, setMudou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
+  const lerDeNovo = () => { setLeitura("lendo"); setTentativa((n) => n + 1); };
 
   useEffect(() => {
     fetch("/api/configuracoes/cobrancas").then((r) => (r.ok ? r.json() : null)).then((d: EncargosPorMeio | null) => {
@@ -59,7 +62,7 @@ function useCobrancas(aoSalvar?: () => void) {
       setTextos(deEncargos(d));
       setLeitura("ok");
     }).catch(() => setLeitura("falhou"));
-  }, []);
+  }, [tentativa]);
 
   const mudar = (m: MeioCobranca, campo: "multa" | "juros", v: string) => { setMudou(true); setTextos((t) => ({ ...t, [m]: { ...t[m], [campo]: v } })); };
 
@@ -87,10 +90,10 @@ function useCobrancas(aoSalvar?: () => void) {
     setErro("");
   }
 
-  return { podeEditar, textos, salvando, erro, leitura, mudou, mudar, salvar, voltarAoPadrao };
+  return { podeEditar, textos, salvando, erro, leitura, lerDeNovo, mudou, mudar, salvar, voltarAoPadrao };
 }
 
-function CamposCobrancas({ podeEditar, textos, mudar, leitura, erro }: ReturnType<typeof useCobrancas>) {
+function CamposCobrancas({ podeEditar, textos, mudar, leitura, lerDeNovo, erro }: ReturnType<typeof useCobrancas>) {
   return (
     <div className="space-y-4" data-config-cobrancas>
       <fieldset disabled={!podeEditar} className="min-w-0 space-y-4">
@@ -127,7 +130,7 @@ function CamposCobrancas({ podeEditar, textos, mudar, leitura, erro }: ReturnTyp
       <p className="flex items-start gap-2 rounded-lg bg-atencao-claro border border-atencao px-3 py-2.5 text-sm text-atencao-texto" data-limites-legais>
         <Scale className="w-4 h-4 mt-0.5 shrink-0" /> {MSG_COBRANCAS.limites}
       </p>
-      {leitura === "falhou" && <p role="alert" className="text-sm text-atrasado-texto" data-encargos-falha-leitura>{MSG_COBRANCAS.falhaLeitura}</p>}
+      {leitura === "falhou" && <ErroAoCarregar compacto oque="a multa e os juros" onTentar={lerDeNovo} data-encargos-falha-leitura />}
       {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
     </div>
   );

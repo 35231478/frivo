@@ -10,6 +10,7 @@ import { FormField } from "@/components/ui/form-field";
 import { toast } from "@/components/ui/avisos";
 import { reais } from "@/lib/pedido-cliente/regra";
 import { MSG_MOTIVO_RECUSA, MSG_PEDIDO_RESOLVIDO, MSG_PEDIDO_RETIRADO, limparMotivoRecusa } from "@/lib/pedido-cliente/lembretes";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface PedidoConferir {
   id: string; numero: string; data: string; valor: number | null; observacao: string | null; situacao: string;
@@ -30,6 +31,7 @@ export function GavetaConferir({ aberto, onFechar, pedidoId }: { aberto: boolean
   const router = useRouter();
   const [p, setP] = useState<PedidoConferir | null>(null);
   const [erroCarga, setErroCarga] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const [recusando, setRecusando] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [tentou, setTentou] = useState(false);
@@ -44,7 +46,7 @@ export function GavetaConferir({ aberto, onFechar, pedidoId }: { aberto: boolean
       .then((j) => { if (vivo) setP(j); })
       .catch(() => { if (vivo) setErroCarga("Não foi possível carregar. Tente de novo."); });
     return () => { vivo = false; };
-  }, [aberto, pedidoId]);
+  }, [aberto, pedidoId, tentativa]);
 
   async function enviar(acao: "confirmar" | "recusar") {
     setTentou(true); setErro(null);
@@ -85,7 +87,7 @@ export function GavetaConferir({ aberto, onFechar, pedidoId }: { aberto: boolean
       )}>
       <div className="space-y-4" data-gaveta-conferir>
         {!p && !erroCarga && <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando…</p>}
-        {erroCarga && <p role="alert" className="text-sm text-atrasado-texto">{erroCarga}</p>}
+        {erroCarga && <ErroAoCarregar oque="o pedido" motivo={erroCarga} onTentar={() => setTentativa((n) => n + 1)} />}
         {p && (
           <>
             <p className="text-sm text-ink-muted">

@@ -16,12 +16,13 @@ import { toast } from "@/components/ui/avisos";
 import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
 import { instanteBR } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/rotulo";
-import { ROTULO_SITUACAO, SITUACOES, estiloSituacao, type Situacao } from "@/lib/operacao/situacao";
+import { ROTULO_SITUACAO, SITUACOES, estiloSituacao } from "@/lib/operacao/situacao";
 import type { AtividadeDoDia, EquipeDaOperacao, TecnicoDaOperacao } from "@/lib/operacao/atividades-do-dia-server";
 import {
   NIVEIS_ZOOM, conflitosNoHorario, encaixar, faixaDeHoras, faixasDaLinha, horaDe, intervaloDaBarra, intervaloDoDeslocamento,
   minutosNoDia, somarDia, textoDoConflito, type Intervalo, type VisitaMarcada,
 } from "@/lib/linha-do-tempo/regras";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /** A linha das atividades ainda sem quem execute */
 const SEM_TECNICO = "__sem_tecnico__";
@@ -284,7 +285,11 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
           </div>
 
           {linhas.length === 0 && (
-            <div className="col-span-2 px-4 py-8 text-center text-sm text-ink-muted" data-sem-linhas>Nenhum colaborador com este filtro.</div>
+            <div className="col-span-2">
+              {tecnicos.length === 0
+                ? <PrimeiraVez frase="Nenhum colaborador com atividade." acao={<Link href="/colaboradores" className="btn-secondary">Ver colaboradores</Link>} data-sem-linhas />
+                : <SemResultado frase="Nenhum colaborador com estes filtros." onLimpar={() => setFiltros(SEM_FILTRO_ATIVIDADES)} data-sem-linhas />}
+            </div>
           )}
           {linhas.map((l) => {
             const doTecnico = daLinha(l.id);

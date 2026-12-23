@@ -31,6 +31,7 @@ import { TextoComentario } from "@/components/portal/texto-comentario";
 import { dentroDoPrazoDoComentario } from "@/lib/portal/voltas";
 import { bloqueioDoChamado } from "@/lib/portal/voltas-server";
 import { linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Portal · Chamado" };
 export const dynamic = "force-dynamic";
@@ -215,7 +216,7 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
           {/* Parte 16: a seção fica sempre (menos na OS cancelada), com o "Responder" do cliente embaixo */}
           {(comentarios.length > 0 || os.status !== "CANCELADA") && (
             <PortalSecao titulo="Comentários" apoio={comentarios.length}>
-              {comentarios.length === 0 && <p className="text-sm text-ink-muted" data-comentarios-vazio>Nenhum comentário. Escreva para falar com a equipe sobre este chamado.</p>}
+              {comentarios.length === 0 && <PrimeiraVez compacto frase="Nenhum comentário." texto="Escreva para falar com a equipe sobre este chamado." data-comentarios-vazio />}
               <ol className="space-y-3" data-comentarios-chamado>
                 {comentarios.map((c) => (
                   <li key={c.id} className={c.doCliente ? "rounded-lg border border-acento/30 bg-acento-claro p-3 ml-6" : "rounded-lg border border-surface-border p-3 mr-6"} data-comentario-chamado data-de={c.doCliente ? "cliente" : "equipe"}>

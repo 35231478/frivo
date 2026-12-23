@@ -25,6 +25,7 @@ import { VEICULO_AVISO_DIAS_PADRAO } from "@/lib/veiculos/despesas";
 import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
 import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/permissoes-exportacao";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export type VeiculoLinha = {
   id: string;
@@ -124,13 +125,9 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
         {itens.length === 0 ? (
           <div className="bg-white border border-surface-border rounded-card overflow-hidden">
             <BarraDaLista esquerda={contadoresUi} />
-            <div className="text-center py-16">
-            <Truck className="w-10 h-10 text-ink-subtle mx-auto mb-3" />
-            <p className="text-ink font-medium">{f.q ? `Nenhum veículo encontrado para “${f.q}”` : filtrosAtivos > 0 ? "Nenhum veículo encontrado" : "Nenhum veículo cadastrado"}</p>
-            <p className="text-sm text-ink-muted mt-1">{filtrosAtivos > 0 ? "Ajuste a busca ou os filtros." : "Cadastre o primeiro veículo da frota."}</p>
-            {filtrosAtivos > 0 && <button onClick={limpar} className="mt-4 text-sm font-medium text-primary-600 hover:text-primary-700">Limpar filtros</button>}
-            {filtrosAtivos === 0 && podeGerenciar && <div className="mt-3"><AcaoVazio rotulo="Novo veículo" href="/veiculos/novo" /></div>}
-            </div>
+            {filtrosAtivos > 0
+              ? <SemResultado busca={f.q} onLimpar={limpar} />
+              : <PrimeiraVez frase="Nenhum veículo cadastrado." acao={podeGerenciar && <AcaoVazio rotulo="Novo veículo" href="/veiculos/novo" />} />}
           </div>
         ) : (
           <>

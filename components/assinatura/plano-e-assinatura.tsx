@@ -23,6 +23,7 @@ import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { ABAS_PLANO, type AbaPlano } from "@/lib/assinatura/abas";
 import { HistoricoPagamento, RECORRENCIA, periodoBR } from "@/components/assinatura/historico-pagamento";
 import { DadosFaturamento } from "@/components/assinatura/dados-faturamento";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const TOM_FASE: Record<FaseAcesso, TomStatus> = {
   SEM_ASSINATURA: "previsto", ISENTA: "acento", TESTE: "previsto", EM_DIA: "ok", CARENCIA: "atencao", LEITURA: "atrasado",

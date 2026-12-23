@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { ROTULO_SITUACAO, SITUACOES_EQUIPAMENTO, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import type { DadosHigienizacao } from "@/lib/relatorio-os/modelos";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface EquipamentoConteudo { equipamentoId: string; titulo: string; ambiente: string | null; situacao: SituacaoEquipamento | null; necessidade: string | null }
 interface ConteudoRelatorio {
@@ -127,7 +128,8 @@ export function ConteudoRelatorioAtividade({ osId, atividadeId }: { osId: string
       </Button>
       <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo="Conteúdo do relatório" tamanho="lg">
         <div className="space-y-5" data-modal-conteudo-relatorio>
-          {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 flex items-center gap-2"><AlertCircle className="w-4 h-4" />{erro}</div>}
+          {erro && !dados && !carregando && <ErroAoCarregar oque="o relatório desta atividade" motivo={erro} onTentar={() => void abrir()} />}
+          {erro && dados && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 flex items-center gap-2"><AlertCircle className="w-4 h-4" />{erro}</div>}
           {carregando && <p className="text-sm text-ink-subtle">Carregando…</p>}
           {dados && (
             <>

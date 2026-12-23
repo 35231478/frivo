@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, History, Loader2 } from "lucide-react";
 import type { LinhaHistorico } from "@/lib/pmoc-documento-server";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const quando = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)).replace(",", " às");
 
@@ -11,6 +12,7 @@ const quando = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: "Am
 export function PmocHistorico({ pmocId }: { pmocId: string }) {
   const [linhas, setLinhas] = useState<LinhaHistorico[] | null>(null);
   const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let vivo = true;
@@ -21,7 +23,7 @@ export function PmocHistorico({ pmocId }: { pmocId: string }) {
       else setLinhas(Array.isArray(d.historico) ? d.historico : []);
     }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
-  }, [pmocId]);
+  }, [pmocId, tentativa]);
 
   return (
     <div className="bg-white border border-surface-border rounded-xl" data-historico-pmoc>
@@ -29,9 +31,9 @@ export function PmocHistorico({ pmocId }: { pmocId: string }) {
         <h2 className="font-semibold text-ink">Histórico do plano</h2>
         <p className="text-xs text-ink-muted">Envios ao cliente, avisos de vencimento, ART, publicação e renovação.</p>
       </div>
-      {erro ? <p role="alert" className="text-sm text-atrasado-texto px-4 py-6" data-erro-historico>{erro}</p>
+      {erro ? <ErroAoCarregar compacto oque="o histórico" motivo={erro} onTentar={() => { setErro(""); setTentativa((n) => n + 1); }} data-erro-historico />
         : !linhas ? <p className="text-sm text-ink-muted px-4 py-6 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>
-        : linhas.length === 0 ? <p className="text-sm text-ink-muted text-center px-4 py-8" data-sem-historico>Nada registrado ainda.</p> : (
+        : linhas.length === 0 ? <PrimeiraVez compacto frase="Nenhum registro." data-sem-historico /> : (
           <ul className="divide-y divide-surface-border">
             {linhas.map((h) => (
               <li key={h.id} className="px-4 py-3 flex items-start gap-3" data-linha-historico>

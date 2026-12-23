@@ -14,8 +14,7 @@ import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { Drawer } from "@/components/ui/drawer";
 import { TelaCadastroApoio } from "@/components/config/tela-cadastro-apoio";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
-import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
-import { CampoBusca, ListaVazia, Paginacao, SkeletonLista } from "@/components/listagem/listagem-ui";
+import { CampoBusca, Paginacao, SkeletonLista } from "@/components/listagem/listagem-ui";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { AbasSituacao, type AbaAtivosInativos } from "@/components/listagem/abas-situacao";
@@ -34,6 +33,7 @@ import {
   Archive, ArchiveRestore, Plus, Pencil, Check, Copy, FilePlus2,
   ListChecks, Link2, History, Upload, FileDown, FileSpreadsheet, BookOpen,
 } from "lucide-react";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const AJUDA = "Perguntas que o técnico responde no celular, por equipamento. Os tipos de equipamento e de OS que pedem cada formulário ficam na aba Vínculos. Arquivar tira o formulário das próximas OS; as respostas já dadas continuam no histórico.";
 
@@ -386,13 +386,15 @@ export function TelaFormularios() {
         </div>
 
         {erroLista ? (
-          <ErroAoCarregar mensagem={erroLista} onTentar={() => void carregarLista()} />
+          <ErroAoCarregar oque="os formulários" motivo={erroLista} onTentar={() => void carregarLista()} />
         ) : daAba === null ? (
           <div className="border border-surface-border rounded-lg"><SkeletonLista linhas={4} /></div>
         ) : filtrados.length === 0 ? (
           <div className="border border-surface-border rounded-lg">
-            <ListaVazia mensagem={comFiltro ? "Nenhum formulário encontrado" : aba === "inativos" ? "Nenhum formulário arquivado" : "Nenhum formulário cadastrado"} busca={q ? busca.trim() : undefined} onLimpar={() => { setBusca(""); setFiltroVisibilidade(""); }} 
+            {comFiltro
+              ? <SemResultado busca={q ? busca.trim() : undefined} onLimpar={() => { setBusca(""); setFiltroVisibilidade(""); }} 
               acao={podeGerenciar && !comFiltro && aba === "ativos" ? <Button type="button" onClick={() => setBiblioteca(true)} data-biblioteca-vazio><BookOpen className="w-4 h-4" aria-hidden /> Abrir a biblioteca</Button> : undefined} />
+              : <PrimeiraVez frase={aba === "inativos" ? "Nenhum formulário arquivado." : "Nenhum formulário cadastrado."} />}
           </div>
         ) : (
           <SelecaoLinhasProvider idsPagina={idsDaPagina}>

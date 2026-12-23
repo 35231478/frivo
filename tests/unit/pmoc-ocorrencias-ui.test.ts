@@ -205,7 +205,7 @@ describe("PMOC › Ocorrências: a lista", () => {
     expect(($("[data-nova-ocorrencia]") as HTMLButtonElement).disabled).toBe(false);
     responder(`GET ${URL_L}`, { erro: "Sem permissão para esta ação. Fale com o administrador." }, 403);
     await abrir();
-    expect(texto($("[data-erro-ocorrencias]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
+    expect(texto($("[data-erro-ocorrencias]"))).toBe("Sem permissão para ver as ocorrências.O administrador da empresa libera o acesso em Configurações.");
     expect(naLista()).toEqual([]);
     expect(($("[data-nova-ocorrencia]") as HTMLButtonElement).disabled).toBe(true); // sem a lista não dá para registrar
   });
@@ -228,7 +228,7 @@ describe("PMOC › Ocorrências: a lista", () => {
     await digitar("[data-filtro-gravidade]", "CRITICA");
     expect(naLista()).toEqual([]);
     expect(texto($("[data-sem-ocorrencias]"))).toBe("Nenhuma ocorrência com estes filtros.Limpar filtros");
-    await clicar($("[data-limpar-filtros]"));
+    await clicar($("[data-limpar-sem-resultado]"));
     expect(naLista()).toEqual(["vazamento", "ruido", "filtro", "corrosao"]);
     expect([valor("[data-busca-ocorrencias]"), valor("[data-filtro-situacao]"), valor("[data-filtro-gravidade]")]).toEqual(["", "", ""]);
     // As excluídas: só com o filtro, marcadas, e só com "Restaurar"
@@ -640,7 +640,7 @@ describe("ocorrências automáticas: de onde veio, a nova e o Trazer do período
     // de novo, nada a trazer
     respostas["GET /api/pmocs/p1/ocorrencias/periodo"] = { status: 200, corpo: { de: "2026-06-01", ate: "2026-11-12", itens: [] } };
     await clicar($("[data-trazer-periodo]"));
-    expect(texto($("[data-trazer-vazio]"))).toBe("Nada a trazer: tudo do período já está nas ocorrências.");
+    expect(texto($("[data-trazer-vazio]"))).toBe("Nada a trazer.Tudo do período já está nas ocorrências.");
     expect(($("[data-confirmar-trazer]") as HTMLButtonElement).disabled).toBe(true);
   });
 

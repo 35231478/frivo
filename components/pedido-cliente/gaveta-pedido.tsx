@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { toast } from "@/components/ui/avisos";
 import { alertaValorPedido, limparMotivo, limparNumeroPedido, MSG_MOTIVO, reais } from "@/lib/pedido-cliente/regra";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export interface AlvoPedido { osIds?: string[]; orcamentoIds?: string[]; /** A fatura: as OS e orçamentos dela (e ela mesma, a de contrato) */ medicaoId?: string }
 
@@ -35,6 +36,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
   const router = useRouter();
   const [alvos, setAlvos] = useState<Alvos | null>(null);
   const [erroCarga, setErroCarga] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const [numero, setNumero] = useState("");
   const [data, setData] = useState(hoje());
   const [valor, setValor] = useState("");
@@ -69,7 +71,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
       setCompartilhado(p?.podeEditar === false);
     }).catch(() => { if (vivo) setErroCarga("Não foi possível carregar. Tente de novo."); });
     return () => { vivo = false; };
-  }, [aberto, chaveAlvo, pedidoId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [aberto, chaveAlvo, pedidoId, tentativa]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const valorNum = lerValorPedido(valor);
   const alerta = useMemo(() => (alvos && typeof valorNum === "number" && !Number.isNaN(valorNum) ? alertaValorPedido(valorNum, alvos.total) : null), [alvos, valorNum]);
@@ -136,7 +138,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
       )}>
       <div className="space-y-4" data-gaveta-pedido>
         {!alvos && !erroCarga && <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando…</p>}
-        {erroCarga && <p role="alert" className="text-sm text-atrasado-texto">{erroCarga}</p>}
+        {erroCarga && <ErroAoCarregar oque="o pedido" motivo={erroCarga} onTentar={() => setTentativa((n) => n + 1)} />}
         {alvos && (
           <>
             <div className="rounded-lg bg-surface-page px-3 py-2.5 text-sm space-y-1" data-pedido-cobre>

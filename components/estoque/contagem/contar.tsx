@@ -12,6 +12,7 @@ import {
 } from "@/lib/estoque/contagem-fila";
 import { LeitorCodigo } from "@/components/estoque/contagem/leitor-codigo";
 import { CancelarContagem } from "@/components/estoque/contagem/acoes-contagem";
+import { SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Dados { numero: string; local: string; categoria: string | null; situacao: string; recontagem: boolean; itens: ItemParaContar[] }
 interface ProdutoBusca { id: string; nome: string; codigo: number | null; gtin: string | null; unidade: string }
@@ -39,6 +40,7 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
   const [paraIncluir, setParaIncluir] = useState<ProdutoBusca[] | null>(null);
   const [soFaltam, setSoFaltam] = useState(true);
   const [falhaCarga, setFalhaCarga] = useState("");
+  const [tentativa, setTentativa] = useState(0);
   const entrada = useRef<HTMLInputElement>(null);
   const filaRef = useRef(fila);
   filaRef.current = fila;
@@ -55,7 +57,7 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
         setDados(j); gravar(chaveDados(contagemId), j);
       })
       .catch(() => { if (!copia) setFalhaCarga("Sem sinal e sem cópia desta contagem no aparelho."); });
-  }, [contagemId]);
+  }, [contagemId, tentativa]);
 
   const mudarFila = useCallback((f: Fila) => { setFila(f); gravar(chaveFila(contagemId), f); }, [contagemId]);
 
@@ -150,7 +152,7 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
     router.refresh();
   }
 
-  if (falhaCarga && !dados) return <div className="p-4 text-sm text-atrasado" role="alert">{falhaCarga}</div>;
+  if (falhaCarga && !dados) return <ErroAoCarregar onde="app" oque="a contagem" motivo={falhaCarga} onTentar={() => { setFalhaCarga(""); setTentativa((n) => n + 1); }} />;
   if (!dados) return <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-ink-muted" /></div>;
   const aberta = dados.situacao === "ABERTA";
 
@@ -240,7 +242,9 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
       {paraIncluir && (
         <div className="card p-3 space-y-2" data-incluir>
           <p className="text-xs font-semibold text-ink-muted">Fora da lista</p>
-          {paraIncluir.length === 0 && <p className="text-sm text-ink-muted">{online ? "Nenhum produto com esse nome ou código." : "Sem sinal para buscar fora da lista."}</p>}
+          {paraIncluir.length === 0 && ((online
+            ? <SemResultado compacto busca={busca} rotulo="Limpar pesquisa" onLimpar={() => { setBusca(""); setParaIncluir(null); }} />
+            : <p className="px-4 py-3 text-sm text-ink-muted">Sem sinal para buscar fora da lista.</p>))}
           {paraIncluir.map((p) => (
             <button key={p.id} type="button" data-incluir-produto={p.id}
               onClick={() => abrirItem({ produtoId: p.id, nome: p.nome, codigo: p.codigo, gtin: p.gtin, unidade: p.unidade, quantidade: null, incluido: true })}

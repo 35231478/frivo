@@ -17,6 +17,7 @@ import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { Dica } from "@/components/ui/dica";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface MargemViewProps {
   periodo: PeriodoTela;
@@ -125,7 +126,7 @@ export function MargemView(p: MargemViewProps) {
           {!vazio && <p className="text-xs text-ink-muted max-sm:text-right" data-aviso-linha><span className="lg:hidden">Toque</span><span className="max-lg:hidden">Clique</span> na linha para ver o mês a mês</p>}
         </div>
         {vazio ? (
-          <p className="px-3 py-6 text-sm text-ink-muted text-center" data-vazio>Nenhuma receita nem custo neste período.</p>
+          <SemResultado periodo frase="Nenhuma receita nem custo neste período." data-vazio />
         ) : (
           <>
           {quadro.barra}

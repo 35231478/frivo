@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertCircle, ChevronDown, Plus, RefreshCw, ShoppingCart, X } from "lucide-react";
+import { ChevronDown, Plus, ShoppingCart, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/avisos";
 import { EditorPedido } from "@/components/compras/editor-pedido";
@@ -11,6 +11,7 @@ import type { PedidoTela, StatusPedido } from "@/lib/compras/pedido";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { CompraFaltantes } from "@/components/orcamento/compra-faltantes";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface PedidoLinha {
   id: string; numero: string; status: StatusPedido; statusEm?: string | null; prazoNecessario?: string | null;
@@ -114,12 +115,9 @@ export function ComprasSecao({ ordemServicoId, orcamentoId, projetoId, versaoExt
       )}
 
       {erroLista ? (
-        <div className="flex flex-col items-center gap-2 py-6 text-sm text-atrasado-texto" data-erro-pedidos>
-          <span className="flex items-center gap-2"><AlertCircle className="w-4 h-4" /> {erroLista}</span>
-          <Button type="button" variant="secondary" size="sm" onClick={() => void carregar()}><RefreshCw className="w-4 h-4" /> Tentar de novo</Button>
-        </div>
+        <ErroAoCarregar compacto oque="os pedidos de compra" motivo={erroLista} onTentar={() => void carregar()} data-erro-pedidos />
       ) : pedidos.length === 0 ? (
-        semVazio ? null : <p className="text-sm text-ink-subtle text-center py-6">Nenhum pedido de compra para este registro.</p>
+        semVazio ? null : <PrimeiraVez compacto frase="Nenhum pedido de compra." />
       ) : (
         <div className="divide-y divide-surface-border border border-surface-border rounded-lg">
           {pedidos.map((p) => (

@@ -32,6 +32,7 @@ import { hrefDetalhePagar } from "@/lib/financeiro/movimentos";
 import type { ControlePainel } from "@/components/financeiro/conta-receber-acoes";
 import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
 import { hrefReciboPagar, MSG_RECIBO_PAGAR, motivoReciboNoPagamento } from "@/lib/financeiro/recibo-pagamento";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export interface ContaPagarAcao {
   id: string; numero: string; fornecedor: string;
@@ -436,13 +437,11 @@ function Historico({ contaId }: { contaId: string }) {
 
   if (erro) {
     return (
-      <p className="text-sm text-atrasado-texto text-center py-6" role="alert" data-erro-historico-pagamentos>
-        {erro} <button type="button" onClick={() => void carregar()} className="font-semibold underline">Tentar de novo</button>
-      </p>
+      <ErroAoCarregar compacto oque="os pagamentos" motivo={erro} onTentar={() => void carregar()} data-erro-historico-pagamentos />
     );
   }
   if (pagamentos === null) return <p className="text-sm text-ink-subtle text-center py-6">Carregando…</p>;
-  if (pagamentos.length === 0) return <p className="text-sm text-ink-subtle text-center py-6" data-historico-vazio>Nenhum pagamento registrado.</p>;
+  if (pagamentos.length === 0) return <PrimeiraVez compacto frase="Nenhum pagamento registrado." data-historico-vazio />;
   return (
     <ul className="divide-y divide-surface-border">
       {pagamentos.map((p, i) => (
@@ -555,7 +554,7 @@ function EstornarPagamento({ conta, inicial, onPronto, onCancelar }: { conta: Co
               </label>
             </li>
           ))}
-          {lista.length === 0 && <li className="px-3 py-2 text-sm text-ink-muted">Nenhum pagamento para estornar.</li>}
+          {lista.length === 0 && <li><PrimeiraVez compacto frase="Nenhum pagamento para estornar." /></li>}
         </ul>
       )}
       <FormField label="Motivo" required>

@@ -374,7 +374,7 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
     try {
       await abrirMeuDia(undefined, 0);
       await esperarAte(() => !!$("[data-dia-vazio]"), "estado vazio");
-      expect($("[data-dia-vazio] p")!.textContent).toBe("Nada agendado hoje");
+      expect($("[data-dia-vazio] p")!.textContent).toBe("Nada agendado hoje.");
       expect($("[data-resumo-dia]")).toBeNull();
       expect($("[data-destaque]")).toBeNull();
       const atalho = $("[data-dia-vazio] button")!;
@@ -434,7 +434,7 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
     agenda = { tecnico: meuDia.tecnico, dias: [], anteriores: [] };
     await montar(createElement(Agenda));
     await esperarAte(() => !!$("[data-agenda-vazia]"), "agenda vazia");
-    expect($("[data-agenda-vazia]")!.textContent).toBe("Nenhuma OS agendada");
+    expect($("[data-agenda-vazia]")!.textContent).toBe("Nenhuma OS agendada.");
     expect($("[data-agenda-anteriores]")).toBeNull();
   });
 

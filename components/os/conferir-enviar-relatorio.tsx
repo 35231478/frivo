@@ -12,6 +12,7 @@ import { copiarTexto } from "@/lib/ui/copiar";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { Destinatario, ResultadoEnvio } from "@/lib/relatorio-envio/server";
 import { plural } from "@/lib/texto/plural";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Conferencia {
   concluida: boolean; titulo: string; clienteId: string; clienteNome: string; recebeEmail: boolean; emailAtivo: boolean;
@@ -112,7 +113,7 @@ export function ConferirEnviarRelatorio({ osId, atividadeId, onFechar, onEnviado
   return (
     <Modal aberto onFechar={onFechar} titulo="Revisar e enviar" tamanho="xl" folha>
       {erro ? (
-        <p role="alert" className="text-sm text-atrasado-texto flex items-center gap-2"><AlertCircle className="w-4 h-4" aria-hidden /> {erro}</p>
+        <ErroAoCarregar oque="o relatório" motivo={erro} onTentar={() => { setErro(""); setVersaoDados((n) => n + 1); }} />
       ) : !dados ? (
         <p className="text-sm text-ink-subtle py-6 text-center">Carregando…</p>
       ) : (

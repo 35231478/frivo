@@ -22,6 +22,7 @@ import { ordemNoApp } from "@/lib/tecnico/equipamento-na-lista";
 import { PerguntaDesvincularOs, RemovidosDaAtividade, oQueExisteNoEscritorio } from "@/components/os/desvincular-equipamento";
 import { nadaLancado, type OQueExiste } from "@/lib/tecnico/desvincular";
 import type { RemovidoNaTela } from "@/lib/execucao/desvincular-equipamento";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Props {
   osId: string;
@@ -48,6 +49,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [busca, setBusca] = useState("");
+  const [falhou, setFalhou] = useState(false);
   const { pode } = usePermissoes();
   // Campo-ponte: sem o módulo Equipamentos some o vínculo (adicionar, lista da unidade, cadastro
   // rápido) — mas o que JÁ está vinculado continua aqui, com checklist e fotos. Razão é razão.
@@ -61,7 +63,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
 
   const base = `/api/ordens/${osId}/atividades/${atividadeId}`;
   const carregar = useCallback(() => {
-    fetch(`${base}/execucao`).then((r) => (r.ok ? r.json() : null)).then((d) => d && setExecucao(d)).catch(() => {});
+    fetch(`${base}/execucao`).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { setFalhou(false); setExecucao(d); }).catch(() => setFalhou(true));
   }, [base]);
   useEffect(() => { carregar(); }, [carregar]);
 
@@ -189,6 +191,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
         </div>
       )}
 
+      {falhou && !execucao && <ErroAoCarregar compacto oque="os equipamentos da atividade" onTentar={carregar} />}
       {execucao && equipamentos.length === 0 && !mostraAdd && temEquipamentos && (
         <p className="text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-2.5 py-2 flex items-start gap-1.5" data-sem-equipamento>
           <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />

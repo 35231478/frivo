@@ -19,6 +19,7 @@ import {
   REGUA_PADRAO,
 } from "@/lib/financeiro/regua-cobranca";
 import { preencher } from "@/lib/whatsapp/modelos";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface ClienteFora { id: string; nome: string; nomeFantasia: string | null }
 interface ModeloRegua { id: string; nome: string; idioma: string; corpo: string; variaveis: number }
@@ -65,14 +66,16 @@ export function ReguaCobrancaConfig() {
   const [wa, setWa] = useState<ConfigReguaWhatsapp>(WHATSAPP_DESLIGADO);
   const [situacao, setSituacao] = useState<SituacaoWhatsapp>(SITUACAO_VAZIA);
   const [lendoPrevia, setLendoPrevia] = useState(false);
+  const [falhouPrevia, setFalhouPrevia] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
 
   const carregarPrevia = useCallback(async () => {
-    setLendoPrevia(true);
+    setLendoPrevia(true); setFalhouPrevia(false);
     try {
       const r = await fetch("/api/configuracoes/regua-cobranca/previa", { cache: "no-store" });
       const d = r.ok ? await r.json() : null;
-      setPrevia(Array.isArray(d?.itens) ? d.itens : []);
-    } catch { setPrevia([]); } finally { setLendoPrevia(false); }
+      if (Array.isArray(d?.itens)) setPrevia(d.itens); else setFalhouPrevia(true);
+    } catch { setFalhouPrevia(true); } finally { setLendoPrevia(false); }
   }, []);
 
   useEffect(() => {
@@ -83,7 +86,7 @@ export function ReguaCobrancaConfig() {
       setLeitura("ok");
     }).catch(() => setLeitura("falhou"));
     void carregarPrevia();
-  }, [carregarPrevia]);
+  }, [carregarPrevia, tentativa]);
 
   function adicionarEtapa() {
     const n = Number(novoN);
@@ -219,7 +222,7 @@ export function ReguaCobrancaConfig() {
         </section>
       </fieldset>
 
-      {leitura === "falhou" && <p role="alert" className="text-sm text-atrasado-texto" data-regua-falha-leitura>{MSG_REGUA.falhaLeitura}</p>}
+      {leitura === "falhou" && <ErroAoCarregar compacto oque="a régua de cobrança" onTentar={() => { setLeitura("lendo"); setTentativa((n) => n + 1); }} data-regua-falha-leitura />}
       {erro && <p role="alert" className="text-sm text-atrasado-texto" data-regua-erro>{erro}</p>}
       {podeEditar && (
         <div className="flex flex-wrap justify-end gap-2">
@@ -264,7 +267,7 @@ export function ReguaCobrancaConfig() {
         </div>
         {!ativa && !wa.ativo && leitura === "ok" && <p className="text-xs text-ink-muted" data-previa-desligada>A régua está desligada: nada sai até ligar e salvar.</p>}
         {!ativa && wa.ativo && leitura === "ok" && <p className="text-xs text-ink-muted" data-previa-so-whatsapp>O e-mail da régua está desligado: sai só o WhatsApp.</p>}
-        {previa === null ? <p className="text-sm text-ink-muted">Carregando...</p> : previa.length === 0 ? <p className="text-sm text-ink-muted" data-previa-vazia>{MSG_REGUA.vazioPrevia}</p> : (
+        {falhouPrevia ? <ErroAoCarregar compacto oque="os lembretes de hoje" onTentar={() => void carregarPrevia()} /> : previa === null ? <p className="text-sm text-ink-muted">Carregando...</p> : previa.length === 0 ? <PrimeiraVez compacto frase={MSG_REGUA.vazioPrevia} data-previa-vazia /> : (
           <>
             <table className="hidden sm:table w-full text-sm">
               <thead><tr className="text-left text-xs text-ink-muted border-b border-surface-border">

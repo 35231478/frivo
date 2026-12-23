@@ -46,6 +46,7 @@ import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import type { EstadoSync } from "@/lib/tecnico/offline/motor";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { horaBR } from "@/lib/fuso";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** Prioridades que merecem destaque no cartão (texto simples, sem cor de alerta) */
 const PRIORIDADE: Record<string, string> = { ALTA: "Prioridade alta", URGENTE: "Urgente", CRITICO: "Crítica" };
@@ -445,9 +446,9 @@ export function NadaMaisHoje({ vazio }: { vazio: boolean }) {
   // Dia vazio: um cartão com o aviso e o "Ver agenda" ao lado. Depois dos cartões: a linha discreta, com o "Ver agenda"
   // embaixo (como no desenho)
   if (vazio) return (
-    <div className={cn(CARTAO, "flex items-center gap-2 pl-4 pr-1 py-1 min-h-[64px]")} data-nada-mais data-dia-vazio>
-      <p className="min-w-0 flex-1 text-sm font-semibold text-ink">Nada agendado hoje</p>
-      <button type="button" onClick={() => irPara({ ver: "agenda" })} className="shrink-0 px-3 text-sm font-semibold text-primary-700 touch-target" data-ver-agenda>Ver agenda</button>
+    <div className={CARTAO} data-nada-mais data-dia-vazio>
+      <PrimeiraVez compacto frase="Nada agendado hoje."
+        acao={<button type="button" onClick={() => irPara({ ver: "agenda" })} className="px-3 text-sm font-semibold text-primary-700 touch-target" data-ver-agenda>Ver agenda</button>} />
     </div>
   );
   return (

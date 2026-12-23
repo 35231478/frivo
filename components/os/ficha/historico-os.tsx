@@ -20,6 +20,7 @@ import {
 } from "@/lib/os/historico";
 import { ALVO_OS, atividadesComRegistro, dadoTecnico, filtrarPorAlvo, lerAlteracoes, porDia, tipoDoRegistro, type TipoDoRegistro } from "@/lib/os/ficha/historico-field";
 import { cn, formatarDataHora } from "@/lib/utils";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 const hora = (d: Date | string) => new Date(d).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
@@ -57,7 +58,7 @@ export function HistoricoOs({ historico: tudo, numero, atividades = [] }: {
     () => (modo === "resumo" ? contarPorFiltro(todasLinhas, categoriaDaLinha) : contarPorFiltro(historico, doEvento)),
     [modo, todasLinhas, historico],
   );
-  if (tudo.length === 0) return <p className="text-sm text-ink-muted">Nenhum registro.</p>;
+  if (tudo.length === 0) return <PrimeiraVez compacto frase="Nenhum registro." />;
 
   // O filtro vale nas duas leituras: no resumo pela linha, no registro completo por registro
   const linhas = filtrar(todasLinhas, filtro, categoriaDaLinha);
@@ -98,7 +99,7 @@ export function HistoricoOs({ historico: tudo, numero, atividades = [] }: {
           </button>
         ))}
       </div>
-      {vazio && <p className="text-sm text-ink-muted" data-historico-vazio>Nada neste filtro.</p>}
+      {vazio && <SemResultado compacto frase="Nenhum registro neste filtro." onLimpar={() => { setFiltro("tudo"); setAlvo(ALVO_OS); }} data-historico-vazio />}
       <ol className={cn("relative ml-1 border-l border-surface-border", modo !== "resumo" && "hidden")}>
         {modo === "resumo"
           ? (todo ? linhas : linhas.slice(0, LINHAS_HISTORICO)).map((l) => (

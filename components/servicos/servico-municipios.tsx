@@ -9,6 +9,7 @@ import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { UFS } from "@/lib/admissao/admissao";
 import { resumoRegraServico, rotuloMunicipio, type RegraServicoMunicipio } from "@/lib/fiscal/iss-municipio";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const AJUDA = "A regra deste serviço numa cidade. Vale quando o ISS é devido nela: no município do prestador (a regra geral) ou no local da prestação (exceção marcada). Ordem: a cidade aqui, depois a cidade em ISS por município, depois o cadastro acima. Campo vazio usa a regra seguinte.";
 const AJUDA_LOCAL = "Quando esta cidade for o local da prestação, o ISS deste serviço é devido aqui, e não no município do prestador. Só para as exceções da LC 116, art. 3º.";
@@ -30,12 +31,13 @@ export function ServicoMunicipios({ servicoId }: { servicoId: string | null }) {
   const [form, setForm] = useState<Rascunho | null>(null);
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const [falhou, setFalhou] = useState(false);
   const base = servicoId ? `/api/servicos/${servicoId}/municipios` : null;
 
   const carregar = useCallback(async () => {
     if (!base) return;
     const r = await fetch(base).catch(() => null);
-    setLista(r?.ok ? await r.json() : []);
+    if (r?.ok) { setLista(await r.json()); setFalhou(false); } else setFalhou(true);
   }, [base]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -88,8 +90,9 @@ export function ServicoMunicipios({ servicoId }: { servicoId: string | null }) {
         )}
       </div>
 
+      {falhou && !lista && <ErroAoCarregar compacto oque="as cidades" onTentar={() => void carregar()} />}
       {lista && lista.length === 0 && !form && (
-        <p data-sem-cidades-servico className="text-xs text-ink-muted">Nenhuma cidade com regra própria: vale o cadastro acima.</p>
+        <PrimeiraVez compacto frase="Nenhuma cidade com regra própria." texto="Vale o cadastro acima." data-sem-cidades-servico />
       )}
       {lista && lista.length > 0 && (
         <ul className="divide-y divide-surface-border rounded-lg border border-surface-border" data-lista-cidades-servico>

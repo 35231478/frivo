@@ -43,6 +43,7 @@ import { hrefAnexoReceber, type AnexoReceberView } from "@/lib/financeiro/anexos
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { rotuloBancoDoBoleto } from "@/lib/bancos/registro";
 import { ROTULOS_LANCAMENTO, quadroDeValores, tipoDeReceita, tituloDoDetalhe, type PainelEmpilhado } from "@/lib/financeiro/detalhe-lancamento";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** O que GET /api/contas-receber/[id] devolve (datas em texto). */
 export interface DetalheConta {
@@ -244,7 +245,7 @@ export function DetalheContaReceber({ id, onFechar, onAbrirConta, contaDaLista, 
       rodape={d && conta ? <Rodape d={d} acoes={acoes} onFechar={onFechar} onAbrirConta={onAbrirConta} abrirSecao={(s, editar) => abrirSecaoRef.current?.(s, editar)} /> : (
         <Button variant="secondary" onClick={onFechar} data-detalhes-voltar>Voltar</Button>
       )}>
-      {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-detalhe>{erro}</p>}
+      {erro && <ErroAoCarregar oque="a conta" motivo={erro} onTentar={() => { setErro(""); recarregar(); }} data-erro-detalhe />}
       {!d && !erro && <p className="flex items-center gap-2 text-sm text-ink-muted" data-carregando-detalhe><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>}
       {d && conta && (
         <Corpo d={d} conta={conta} acoes={acoes} podeEditar={podeEditar} temNfse={temNfse} categorias={listaCategorias}
@@ -497,7 +498,7 @@ function Corpo({ d, conta, acoes, podeEditar, temNfse, categorias, onAbrirConta,
             ? <FormObservacao inicial={d.observacao ?? ""} onCancelar={() => setEditandoObs(false)}
                 onSalvar={async (texto) => { const e = await gravar({ observacao: texto.trim() || null }, "Observação salva."); if (!e) setEditandoObs(false); return e; }} />
             : d.observacao ? <p className="text-sm text-ink whitespace-pre-wrap" data-detalhe-obs>{d.observacao}</p>
-            : <p className="text-sm text-ink-muted" data-sem-observacao>Nenhuma observação.</p>}
+            : <PrimeiraVez compacto frase="Nenhuma observação." data-sem-observacao />}
         </Recolhivel>
       </div>
 
@@ -522,7 +523,7 @@ function Corpo({ d, conta, acoes, podeEditar, temNfse, categorias, onAbrirConta,
                 chave: a.id, nome: a.nome, tamanho: a.tamanho, tipo: a.tipo, href: hrefAnexoReceber(a.contaId, a.id), doLancamento: a.doLancamento,
               }))} />
             </div>
-          ) : <p className="text-sm text-ink-muted" data-sem-anexos>Nenhum anexo.</p>}
+          ) : <PrimeiraVez compacto frase="Nenhum anexo." data-sem-anexos />}
         </Recolhivel>
       </div>
 

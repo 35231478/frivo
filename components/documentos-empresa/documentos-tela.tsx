@@ -9,7 +9,6 @@ import { Modal } from "@/components/ui/modal";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { BotaoNovo, CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
 import { FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { MaisFiltros } from "@/components/listagem/mais-filtros";
@@ -19,6 +18,8 @@ import { FormDocumento, documentoVazio, type Pessoa, type ValoresDocumento } fro
 import { ROTULO_SITUACAO, textoValidade, type SituacaoDocumento } from "@/lib/documentos-empresa/regras";
 import { GRUPOS_DOCUMENTO, ROTULO_GRUPO, TIPOS_COM_SITE, TIPOS_DOCUMENTO, tipoDocumento } from "@/lib/documentos-empresa/tipos";
 import type { ConfigDocumentos, DocumentoLinha } from "@/lib/documentos-empresa/servidor";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export const TOM_SITUACAO: Record<SituacaoDocumento, TomStatus> = { VALIDO: "ok", VENCENDO: "atencao", VENCIDO: "atrasado", SEM_VALIDADE: "previsto", ANTERIOR: "previsto" };
 export const dataBr = (iso: string | null | undefined) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "");
@@ -142,8 +143,12 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
         </div>
       )}
 
-      {erroLista !== null && <ErroAoCarregar mensagem={erroLista} onTentar={() => void carregar()} />}
-      {dados && !filtrados.length && <p className="text-sm text-ink-muted" data-sem-documentos>{texto ? "Nada encontrado." : "Nenhum documento cadastrado. Use Novo documento para incluir."}</p>}
+      {erroLista !== null && <ErroAoCarregar oque="os documentos" motivo={erroLista} onTentar={() => void carregar()} />}
+      {dados && !filtrados.length && <div className="card">
+          {dados.documentos.length > 0
+            ? <SemResultado busca={texto.trim()} onLimpar={() => { setTexto(""); navegar(Object.fromEntries(filtros.flatMap((x) => x.params).map((k) => [k, null]))); }} data-sem-documentos />
+            : <PrimeiraVez frase="Nenhum documento cadastrado." acao={podeCriar && <AcaoVazio rotulo="Novo documento" onClick={() => novo()} />} data-sem-documentos />}
+        </div>}
 
       {GRUPOS_DOCUMENTO.map((g) => {
         const doGrupo = filtrados.filter((d) => d.grupo === g);

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { ChevronLeft, Loader2 } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
@@ -14,10 +13,11 @@ import {
   type SituacaoPenalidade, type TipoPenalidade,
 } from "@/lib/desempenho/regras";
 import type { FichaDoColaborador } from "@/lib/desempenho/servidor";
-import { BarraEscore, Erro, SeletorDeMes, SeloFaixa, posicaoTexto } from "./comum";
+import { BarraEscore, SeletorDeMes, SeloFaixa, posicaoTexto } from "./comum";
 import { PremioEmDisputa } from "./painel-client";
 import { ListaDeAtrasos, SemAtrasosJustificados, separarAtrasos } from "./atrasos";
 import { textoHoras } from "@/lib/colaborador/jornada";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const TOM_SITUACAO: Record<SituacaoPenalidade, TomStatus> = { A_REVISAR: "atencao", CONTA: "atrasado", NAO_CONTA: "previsto" };
 const AJUDA_COMPOSICAO = "Cada métrica vale um peso dentro do escore. Métrica sem medição no mês não vira zero: o peso dela é repartido entre as outras. Penalidades marcadas \"Conta\" na revisão descontam pontos do total.";
@@ -36,6 +36,7 @@ export function FichaDesempenho({ tecnicoId, mesInicial, mesAtual }: { tecnicoId
   const [mes, setMes] = useState(mesInicial);
   const [ficha, setFicha] = useState<FichaDoColaborador | null>(null);
   const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let vivo = true;
@@ -47,7 +48,7 @@ export function FichaDesempenho({ tecnicoId, mesInicial, mesAtual }: { tecnicoId
       setFicha(d);
     }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
-  }, [tecnicoId, mes]);
+  }, [tecnicoId, mes, tentativa]);
 
   return (
     <div className="space-y-4" data-ficha-desempenho data-mes={mes}>
@@ -61,8 +62,9 @@ export function FichaDesempenho({ tecnicoId, mesInicial, mesAtual }: { tecnicoId
         </div>
         <SeletorDeMes mes={mes} aoMudar={setMes} max={mesAtual} />
       </header>
-      <Erro texto={erro} data-erro-ficha="" />
-      {!ficha ? (!erro && <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>) : <Conteudo ficha={ficha} />}
+      {!ficha ? (erro ? <div className="bg-white border border-surface-border rounded-xl">{/não participa do Desempenho/.test(erro)
+        ? <PrimeiraVez frase={erro} data-erro-ficha="" />
+        : <ErroAoCarregar oque="a ficha" motivo={erro} onTentar={() => setTentativa((n) => n + 1)} data-erro-ficha="" />}</div> : <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>) : <Conteudo ficha={ficha} />}
     </div>
   );
 }
@@ -183,7 +185,7 @@ function Conteudo({ ficha }: { ficha: FichaDoColaborador }) {
         <div className="px-4 py-3 border-b border-surface-border">
           <h2 className="font-semibold text-ink flex items-center gap-1.5">Retornos e reclamações do mês <Dica texto={AJUDA_PENALIDADES} rotulo="Retornos e reclamações" /></h2>
         </div>
-        {ficha.penalidades.length === 0 ? <ListaVazia mensagem={`Nada registrado em ${competenciaCurta(ficha.competencia)}.`} /> : (
+        {ficha.penalidades.length === 0 ? <PrimeiraVez compacto frase={`Nada registrado em ${competenciaCurta(ficha.competencia)}.`} /> : (
           <ul className="divide-y divide-surface-border">
             {ficha.penalidades.map((p) => (
               <li key={p.id} className="px-4 py-3 flex flex-wrap items-start gap-x-4 gap-y-1" data-penalidade-ficha={p.situacao}>

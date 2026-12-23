@@ -22,6 +22,7 @@ import { CamposEmail, SeletorValidade } from "@/components/documentacao/campos-e
 import { PreviaPacote } from "@/components/documentacao/previa-pacote";
 import { SeletorColaboradores, type ColaboradorDoPacote } from "@/components/documentacao/seletor-colaboradores";
 import { ResultadoEnvio, type Resultado } from "@/components/documentacao/resultado-envio";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** Um cliente do envio: quem vai no pacote dele, a prévia dele e os destinatários dele. */
 interface Destino {
@@ -278,7 +279,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
   /** O bloco de um cliente no passo 1: contrato e colaboradores. */
   const blocoQuem = (d: Destino) => (
     <div className="space-y-3" data-destino-quem={d.clienteId}>
-      {d.erro && <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2" data-erro-sugestao>{d.erro}</p>}
+      {d.erro && <ErroAoCarregar compacto oque="os colaboradores" motivo={d.erro} onTentar={() => void sugerir(d.clienteId, d.contratoId)} data-erro-sugestao />}
       {d.contratos.length > 0 && (
         <FormField label="Contrato" dica="Deixe em todos para sugerir quem atende o cliente em qualquer contrato ativo. Escolher um contrato estreita a sugestão.">
           <Select

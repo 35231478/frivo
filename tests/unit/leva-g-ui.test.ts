@@ -303,7 +303,7 @@ describe("pronto-janeiro-3: editor da tabela de preço sem o catálogo", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify({ erro: "x" }), { status: String(url).startsWith("/api/cadastros/tabelas-preco") ? 200 : 500, headers: { "Content-Type": "application/json" } })));
     const { EditorTabelaPreco } = await import("@/components/cadastros/editores/editor-tabela-preco");
     await montar(createElement(EditorTabelaPreco, { item: null, aberto: true, onFechar: () => {}, onSalvo: () => {} } as any));
-    expect($("[data-erro-catalogo]")!.textContent).toBe("Não foi possível carregar o catálogo. Feche e abra a tabela de novo.");
+    expect($("[data-erro-catalogo]")!.textContent).toBe("Não foi possível carregar o catálogo. Tentar de novo");
     expect(document.body.textContent).not.toContain("Nada para adicionar com este filtro");
   });
 });

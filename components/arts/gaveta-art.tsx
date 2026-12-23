@@ -16,6 +16,7 @@ import { ROTULO_SITUACAO_ART, ROTULO_TIPO_ART, textoDias, type SituacaoArt, type
 import type { ArtDetalhe, ItemArtTela } from "@/lib/arts/art-server";
 import { registroCompletoRt } from "@/lib/rt/registro";
 import { plural } from "@/lib/texto/plural";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export const TOM_SITUACAO_ART: Record<SituacaoArt, TomStatus> = { VIGENTE: "ok", VENCENDO: "atencao", VENCIDA: "atrasado", ENCERRADA: "previsto", SEM_TERMINO: "previsto" };
 export const dataBr = (iso: string | null | undefined) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
@@ -124,7 +125,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
   return (
     <Drawer aberto={!!artId} onFechar={onFechar} titulo={art ? `ART ${art.numero}` : "ART"} largura="w-full sm:w-[640px]">
       <div className="space-y-5" data-gaveta-art>
-        {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
+        {erro && (art ? <p role="alert" className="text-sm text-atrasado">{erro}</p> : <ErroAoCarregar oque="a ART" motivo={erro} onTentar={() => void carregar()} />)}
         {!art && !erro && <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</p>}
         {art && editando && (
           <FormArt clientes={clientes} rts={rts} clienteFixo={clienteFixo}
@@ -163,7 +164,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
                   <Button size="sm" variant="secondary" className="ml-auto" onClick={() => { setErrosItem({}); setItem({ ...ITEM_VAZIO }); }} data-incluir-item-art><Plus className="h-3.5 w-3.5" /> Incluir</Button>
                 )}
               </div>
-              {!abertos.length && !item && <p className="text-xs text-ink-muted">Nenhum local ou contrato ligado ainda.</p>}
+              {!abertos.length && !item && <PrimeiraVez compacto frase="Nenhum local ou contrato ligado." />}
               <ul className="divide-y divide-surface-border rounded-lg border border-surface-border">
                 {abertos.map((i) => (
                   <li key={i.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm" data-item-art={i.id}>
@@ -231,7 +232,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
 
             <section className="space-y-1" data-envios-art>
               <h3 className="text-sm font-semibold text-ink">Histórico de envios</h3>
-              {!art.envios.length && <p className="text-xs text-ink-muted">Nada enviado ainda.</p>}
+              {!art.envios.length && <PrimeiraVez compacto frase="Nenhum envio feito." />}
               <ul className="space-y-1 text-xs">
                 {art.envios.map((e) => (
                   <li key={e.id} data-envio-art={e.etapa} className={e.ok ? "text-ink" : "text-atrasado-texto"}>

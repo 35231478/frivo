@@ -7,6 +7,7 @@ import { mesPadraoDoRelatorio, tituloDoMes } from "@/lib/contratos/relatorio-men
 import { registroCompletoRt } from "@/lib/rt/registro";
 import { LABEL_SITUACAO_PORTAL, type LocalComLaudos, type PlanoPortal, type SituacaoPlanoPortal } from "@/lib/pmoc-portal-server";
 import { linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const TOM: Record<SituacaoPlanoPortal, TomStatus> = { VIGENTE: "ok", A_INICIAR: "previsto", ENCERRADO: "atrasado", PAUSADO: "atencao", CONTRATO_ENCERRADO: "previsto" };
 const botao = "btn-secondary touch-target";
@@ -23,7 +24,7 @@ export function PmocDoPortal({ planos, locaisSemPlano = [] }: { planos: PlanoPor
         <h2 className="text-sm font-semibold text-ink">PMOC</h2>
       </div>
       {planos.length === 0 ? (
-        <p className="px-4 py-6 text-sm text-ink-muted text-center" data-pmoc-vazio>Nenhum plano de manutenção (PMOC) publicado para os seus locais.</p>
+        <PrimeiraVez compacto frase="Nenhum plano de manutenção (PMOC) publicado para os seus locais." data-pmoc-vazio />
       ) : (
         <div className="divide-y divide-surface-linha">{planos.map((p) => (planos.length > PLANOS_ABERTOS ? <PlanoRecolhido key={p.id} p={p} /> : <CartaoPlano key={p.id} p={p} />))}</div>
       )}
@@ -142,7 +143,7 @@ function CartaoPlano({ p }: { p: PlanoPortal }) {
         <div className="grid gap-4 md:grid-cols-2">
           <div data-os-feitas>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1.5 inline-flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" aria-hidden /> Manutenções feitas</h3>
-            {p.feitas.length === 0 ? <p className="text-sm text-ink-muted">Nenhuma ainda.</p> : (
+            {p.feitas.length === 0 ? <PrimeiraVez compacto frase="Nenhuma manutenção feita." /> : (
               <ul className="space-y-1">
                 {p.feitas.map((o) => (
                   <li key={o.id} className="text-sm text-ink flex flex-wrap items-center gap-x-2" data-os-feita={o.numero}>
@@ -155,7 +156,7 @@ function CartaoPlano({ p }: { p: PlanoPortal }) {
           </div>
           <div data-os-proximas>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-1.5 inline-flex items-center gap-1"><CalendarClock className="w-3.5 h-3.5" aria-hidden /> Próximas manutenções</h3>
-            {p.proximas.length === 0 ? <p className="text-sm text-ink-muted">Nenhuma prevista.</p> : (
+            {p.proximas.length === 0 ? <PrimeiraVez compacto frase="Nenhuma manutenção prevista." /> : (
               <ul className="space-y-1">
                 {p.proximas.map((o) => <li key={`${o.data}-${o.numero ?? ""}`} className="text-sm text-ink" data-proxima={o.data}>{dataBR(o.data)} · {o.numero ?? "a agendar"}</li>)}
               </ul>

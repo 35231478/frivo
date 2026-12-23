@@ -25,6 +25,7 @@ import {
   aplicarEdicao, grauDoPar, idsDaSelecao, rascunhoInicial, rascunhoPronto, ROTULO_SELECAO, textoSelecionados,
   type EdicaoEmLote, type RascunhoLinha, type SelecaoPendentes,
 } from "@/lib/financeiro/conciliacao-selecao";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export type { ContaOpcao, ParTela } from "@/components/financeiro/conciliacao/par-conciliacao";
 
@@ -268,9 +269,9 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
         </div>
 
         {visiveis.length === 0 ? (
-          <p className="py-8 text-center text-sm text-ink-muted" data-sem-pendentes>
-            {pares.length ? "Nenhum lançamento do banco com esses filtros." : "Nenhum lançamento do banco pendente neste mês."}
-          </p>
+          pares.length
+            ? <SemResultado frase="Nenhum lançamento do banco com estes filtros." onLimpar={() => { setQ(""); setTipo("TODOS"); }} data-sem-pendentes />
+            : <PrimeiraVez frase="Nenhum lançamento do banco pendente neste mês." data-sem-pendentes />
         ) : (
           <div className="space-y-4">
             <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1.25fr)] gap-4 text-sm font-semibold text-ink">

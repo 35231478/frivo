@@ -10,6 +10,7 @@ import { EditarOs, type VisitaDaGaveta } from "@/components/os/central/editar-os
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { CardOs } from "@/components/calendario/calendario-grid";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * CLIQUE NO CARTÃO → A GAVETA "EDITAR OS", sem sair do calendário.
@@ -44,6 +45,7 @@ export function GavetaOsCalendario({ card, onFechar, onReagendado }: {
   const podeEditar = pode("ordens", "editar");
   const [os, setOs] = useState<any>(null);
   const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let ativo = true;
@@ -57,7 +59,7 @@ export function GavetaOsCalendario({ card, onFechar, onReagendado }: {
       .then((d) => { if (ativo) setOs(d); })
       .catch((e: Error) => { if (ativo) setErro(e.message || "Não foi possível abrir a OS. Tente de novo."); });
     return () => { ativo = false; };
-  }, [card.id]);
+  }, [card.id, tentativa]);
 
   // A visita só existe quando o cartão vem de uma atividade agendada (OS pela data prevista não tem)
   const visita: VisitaDaGaveta | undefined = card.atividadeId
@@ -83,7 +85,7 @@ export function GavetaOsCalendario({ card, onFechar, onReagendado }: {
         rodape={<div className="flex items-center justify-between gap-2 w-full">{abrirCompleta}<Button variant="secondary" onClick={onFechar}>Fechar</Button></div>}
       >
         {erro
-          ? <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2" data-erro-gaveta-os>{erro}</p>
+          ? <ErroAoCarregar oque="a OS" motivo={erro} onTentar={() => setTentativa((n) => n + 1)} data-erro-gaveta-os />
           : <p className="text-sm text-ink-muted" data-carregando-os>Carregando a OS…</p>}
       </Drawer>
 

@@ -9,7 +9,7 @@ import { Select } from "@/components/ui/select";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { CampoBusca, ListaVazia } from "@/components/listagem/listagem-ui";
+import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { useFiltroUrl, useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { CheckboxLinha, CheckboxPagina, SelecaoMassaProvider, useSelecaoMassa } from "@/components/acoes-massa/selecao";
@@ -24,6 +24,8 @@ import { cn, formatarData } from "@/lib/utils";
 import { ALVO_TOQUE, ENTRE_ALVOS } from "@/lib/listas/alvo-toque";
 import type { AcaoItem } from "@/lib/acoes-massa/acoes";
 import { filtrarQrcodes, FILTROS_STATUS_QR, previaAcaoQr, type LinhaQr } from "@/lib/qrcodes/lista";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 type QrItem = LinhaQr;
 
@@ -222,10 +224,9 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
 
       <div className="card overflow-hidden">
         {filtrada.length === 0 ? (
-          <ListaVazia
-            mensagem={lista.length === 0 ? "Nenhum QR Code gerado" : filtroStatus === "cancelado" && universo === 0 ? "Nenhuma etiqueta cancelada" : "Nenhum QR Code encontrado"}
-            busca={q ? busca.trim() : undefined} onLimpar={() => setBusca("")}
-          />
+          lista.length === 0
+              ? <PrimeiraVez frase="Nenhum QR Code gerado." acao={podeGerenciar && <AcaoVazio rotulo="Gerar QR Codes" onClick={() => setModalGerar(true)} />} />
+              : <SemResultado busca={q ? busca.trim() : undefined} onLimpar={() => { setBusca(""); navegar({ q: null, vinculo: null, status: null }); }} />
         ) : (
           <>
             {/* Celular: um cartão por etiqueta */}
@@ -365,13 +366,13 @@ function ModalVincular({ item, equipamentos, onFechar, onPronto }: { item: QrIte
       <div className="space-y-4" data-modal-vincular>
         {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-2.5" data-erro-vincular>{erro}</div>}
         {equipamentos.length === 0 ? (
-          <p className="text-sm text-ink-muted" data-sem-equipamentos>Não há equipamento sem QR Code.</p>
+          <PrimeiraVez compacto frase="Nenhum equipamento sem QR Code." data-sem-equipamentos />
         ) : (
           // Lista dentro do próprio diálogo (um seletor suspenso ficava cortado pela moldura no celular)
           <div>
             <Input value={pesquisa} onChange={(e) => setPesquisa(e.target.value)} placeholder="Pesquisar equipamento sem QR Code" aria-label="Pesquisar equipamento sem QR Code" data-pesquisa-equipamento />
             <ul role="listbox" aria-label="Equipamentos sem QR Code" className="mt-2 max-h-56 overflow-y-auto border border-surface-border rounded-lg divide-y divide-surface-border" data-opcoes-equipamento>
-              {achados.length === 0 && <li className="px-3 py-3 text-xs text-ink-subtle">Nenhum equipamento encontrado.</li>}
+              {achados.length === 0 && <li><SemResultado compacto busca={pesquisa.trim()} rotulo="Limpar pesquisa" onLimpar={() => setPesquisa("")} /></li>}
               {achados.slice(0, LIMITE_OPCOES).map((e) => (
                 <li key={e.id}>
                   <button type="button" role="option" aria-selected={e.id === equipamentoId} onClick={() => { setEquipamentoId(e.id); setErro(""); }} data-opcao-equipamento={e.id}

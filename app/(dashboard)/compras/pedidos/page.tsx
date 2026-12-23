@@ -9,13 +9,16 @@ import { cn, formatarData } from "@/lib/utils";
 import type { StatusPedido } from "@/lib/compras/pedido";
 import { origemDoPedidoCompleto } from "@/lib/compras/pedido-server";
 import { OrigemPedido, StatusPedidoBadge } from "@/components/compras/pedido-painel";
-import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { TopoListaPedidos } from "@/components/compras/topo-lista-pedidos";
 import { Dica } from "@/components/ui/dica";
 import { PLANILHA } from "@/lib/planilha";
 import { semDecimal } from "@/lib/decimal";
 import { AbasDaTela } from "@/components/layout/abas-da-tela";
 import { ABAS_COMPRAS } from "@/lib/compras/abas";
+import { temFiltro } from "@/lib/listagem/tem-filtro";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Pedidos de compra" };
 
@@ -75,12 +78,10 @@ export default async function PedidosCompraPage({ searchParams }: { searchParams
         <div className="card overflow-hidden">
           <ConteudoUrl>
             {linhas.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-                <p className="text-sm font-medium text-ink">Nenhum pedido de compra encontrado</p>
-                {busca ? <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>
-                  : <p className="text-xs text-ink-muted">Os pedidos nascem na OS, no orçamento ou aqui, como pedido avulso.</p>}
-                <LimparBuscaUrl />
-              </div>
+              temFiltro(sp)
+                ? <SemResultado busca={busca} />
+                : <PrimeiraVez frase="Nenhum pedido de compra cadastrado." texto="O pedido também nasce na OS e no orçamento."
+                    acao={podeCriar && <AcaoVazio rotulo="Novo pedido avulso" href="/compras/pedidos/novo" />} />
             ) : (
               <TabelaProUrl
                 tela="pedidos-compra" quebra="md"

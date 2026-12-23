@@ -10,6 +10,7 @@ import { formatarData, formatarMoeda, cn, LABELS_STATUS_ORCAMENTO, CLASSE_STATUS
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { OsNovoOrcamento } from "@/components/os/os-novo-orcamento";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface OrcamentoVinculado {
   id: string; // OrcamentoOs.id (relação)
@@ -58,16 +59,18 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
   const [carregando, setCarregando] = useState(false);
   const [salvando, setSalvando] = useState<string | null>(null);
   const [erro, setErro] = useState("");
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     if (!mostraVincular) return;
-    setCarregando(true);
+    setCarregando(true); setFalhou(false);
     fetch(`/api/ordens/${osId}/orcamentos`)
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then(setDisponiveis)
-      .catch(() => {})
+      .catch(() => setFalhou(true))
       .finally(() => setCarregando(false));
-  }, [mostraVincular, osId]);
+  }, [mostraVincular, osId, tentativa]);
 
   async function vincular(orcamentoId: string) {
     setSalvando(orcamentoId); setErro("");
@@ -134,12 +137,8 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
         </div>
       )}
       {vinculados.length === 0 && !mostraVincular && (
-        <div className="flex flex-col items-center text-center gap-2 py-8" data-orcamentos-vazio>
-          <span className="w-12 h-12 rounded-full bg-surface-page border border-surface-border flex items-center justify-center text-lg font-semibold text-ink-muted">0</span>
-          <p className="text-sm font-medium text-ink">Nenhum orçamento adicionado.</p>
-          <p className="text-xs text-ink-muted">Os orçamentos ligados a esta OS aparecem aqui.</p>
-          {(adicionar || vincularExistente) && <div className="mt-2 flex flex-wrap justify-center gap-2">{adicionar}{vincularExistente}</div>}
-        </div>
+        <PrimeiraVez zero frase="Nenhum orçamento adicionado." texto="Os orçamentos ligados a esta OS aparecem aqui."
+          acao={(adicionar || vincularExistente) && <div className="flex flex-wrap justify-center gap-2">{adicionar}{vincularExistente}</div>} data-orcamentos-vazio />
       )}
 
       {mostraVincular && (
@@ -155,10 +154,9 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
             </button>
           </div>
           {carregando && <p className="text-sm text-ink-subtle">Carregando...</p>}
-          {!carregando && disponiveis.length === 0 && (
-            <p className="text-sm text-ink-subtle italic">
-              Nenhum orçamento em rascunho ou enviado deste cliente.
-            </p>
+          {!carregando && falhou && <ErroAoCarregar compacto oque="os orçamentos" onTentar={() => setTentativa((n) => n + 1)} />}
+          {!carregando && !falhou && disponiveis.length === 0 && (
+            <PrimeiraVez compacto frase="Nenhum orçamento em rascunho ou enviado deste cliente." />
           )}
           {!carregando && disponiveis.length > 0 && (
             <div className="divide-y divide-surface-border bg-white rounded-lg border border-surface-border max-h-64 overflow-y-auto">

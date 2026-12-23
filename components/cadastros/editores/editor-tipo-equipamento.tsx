@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { Check, X, Search, FileText, Settings2, AlertTriangle, Loader2, Boxes, ListChecks } from "lucide-react";
+import { Check, X, Search, FileText, Settings2, AlertTriangle, Loader2, ListChecks } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -15,6 +15,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { IconeEquipamento } from "@/components/equipamento/icone-equipamento";
 import { ICONES_EQUIPAMENTO, ICONES_NA_TELA, iconeDoTipoBase, iconeValido, type IconeEquipamento as Icone } from "@/lib/equipamento/icones";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface FormOpt { id: string; nome: string; ativo?: boolean; campos?: { id: string }[] }
 interface TipoOsOpt { id: string; nome: string; cor: string; ativo?: boolean }
@@ -170,6 +171,8 @@ function EscolhaIcone({ valor, automatico, onChange }: { valor: Icone | ""; auto
 // ─────────────────────────────────────────────
 function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string; formOpts: FormOpt[]; tiposOs: TipoOsOpt[] }) {
   const [vinculos, setVinculos] = useState<Vinculo[] | null>(null);
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [busca, setBusca] = useState("");
   const [erro, setErro] = useState("");
 
@@ -177,11 +180,11 @@ function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string
     let cancelado = false;
     setVinculos(null);
     fetch(`/api/tipos-equipamento/${equipId}/formularios`)
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d) => { if (!cancelado) setVinculos(Array.isArray(d) ? d : []); })
-      .catch(() => { if (!cancelado) setVinculos([]); });
+      .catch(() => { if (!cancelado) setFalhou(true); });
     return () => { cancelado = true; };
-  }, [equipId]);
+  }, [equipId, tentativa]);
 
   const base = `/api/tipos-equipamento/${equipId}/formularios`;
   const keyOf = (v: Vinculo) => v.id ?? v._tempId!;
@@ -264,6 +267,7 @@ function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string
     ? formOpts.filter((o) => o.nome.toLowerCase().includes(busca.trim().toLowerCase())).slice(0, 8)
     : [];
 
+  if (falhou && vinculos === null) return <ErroAoCarregar oque="os formulários" onTentar={() => { setFalhou(false); setTentativa((n) => n + 1); }} />;
   if (vinculos === null) {
     return <div className="flex items-center gap-2 text-sm text-ink-muted py-3"><Loader2 className="w-4 h-4 animate-spin" /> Carregando formulários…</div>;
   }
@@ -296,10 +300,7 @@ function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string
 
       {/* Formulários vinculados */}
       {vinculos.length === 0 ? (
-        <div className="text-center py-8 border border-dashed border-surface-border rounded-card">
-          <Boxes className="w-6 h-6 text-ink-subtle mx-auto mb-2" />
-          <p className="text-sm text-ink-muted">Nenhum formulário vinculado. Pesquise acima para adicionar.</p>
-        </div>
+        <PrimeiraVez compacto frase="Nenhum formulário vinculado." texto="Pesquise acima para adicionar." />
       ) : (
         <div className="space-y-2">
           {vinculos.map((v) => (

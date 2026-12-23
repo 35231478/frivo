@@ -21,6 +21,7 @@ import { enviosDoLote, escolhaDaFoto, msgFotosDeFora, vagasNaFila, type EnvioMen
 import { confirmar } from "@/components/ui/avisos";
 import { dataUrlParaArquivo } from "@/lib/imagem-cliente";
 import type { ComentarioTela } from "@/lib/tecnico/comentarios";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export type { EnvioMensagem } from "@/lib/chat/lote-fotos";
 
@@ -39,7 +40,7 @@ const chave = (m: Pick<ComentarioTela, "clientId" | "id">) => m.clientId ?? m.id
  * teclado físico e Shift+Enter quebra a linha). Quem envia de fato é a tela (`onEnviar`): o escritório pela rota; o app pela fila do aparelho.
  */
 export function ConversaChat({
-  mensagens, carregando, erro, semTextoVazio = false, somenteLeitura, podeEscrever = true, semPermissao, onEnviar, urlFoto, onTentarDeNovo, className, placeholder = "Mensagem",
+  mensagens, carregando, erro, onTentarCarga, semTextoVazio = false, somenteLeitura, podeEscrever = true, semPermissao, onEnviar, urlFoto, onTentarDeNovo, className, placeholder = "Mensagem",
   mostrarOs = false, abrirOs, podeAbrirOs, acimaDoTexto, onCitar, carregarAte,
   origem = "ESCRITORIO", osDaMensagem, rotuloDaOs, onFiltrarOs, equipamentosDaOs, lerQr, resolverQr, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio, avisos, onCancelar,
   origemFotos, urlFotoEquipamento, filtroInicial, ditar, onApagar, comentario,
@@ -92,6 +93,8 @@ export function ConversaChat({
   mensagens: ComentarioTela[];
   carregando?: boolean;
   erro?: string | null;
+  /** Lê a conversa de novo (o "Tentar de novo" da falha) */
+  onTentarCarga?: () => void;
   /** Varredura do chat: sem a conversa (nem guardada), o aviso de cima já diz por quê — sem "Nenhuma mensagem ainda" embaixo */
   semTextoVazio?: boolean;
   /** Motivo de a conversa ser só leitura (OS cancelada) */
@@ -341,11 +344,11 @@ export function ConversaChat({
         {carregando && !mensagens.length ? (
           <p className="flex justify-center py-8 text-ink-muted"><Loader2 className="w-5 h-5 animate-spin" aria-label="Carregando" /></p>
         ) : erro ? (
-          <p className="text-sm text-atrasado text-center py-8" role="alert">{erro}</p>
+          <ErroAoCarregar compacto oque="a conversa" motivo={erro} onTentar={onTentarCarga ?? (() => window.location.reload())} />
         ) : filtroOs && !visiveis.length ? (
-          <p className="text-sm text-ink-muted text-center py-8" data-sem-mensagens-os>{MSG_SEM_MENSAGENS_NA_OS}</p>
+          <PrimeiraVez compacto frase={MSG_SEM_MENSAGENS_NA_OS} data-sem-mensagens-os />
         ) : !mensagens.length && !avisos?.length ? (semTextoVazio ? null :
-          <p className="text-sm text-ink-muted text-center py-8" data-sem-mensagens>Nenhuma mensagem ainda. A conversa é interna: o cliente não vê.</p>
+          <PrimeiraVez compacto frase="Nenhuma mensagem." texto="A conversa é interna: o cliente não vê." data-sem-mensagens />
         ) : (
           // A28: um trecho por dia e OS; o título dele fica preso no topo ao rolar e o do trecho seguinte empurra o anterior
           // (cada título é `sticky` dentro do próprio trecho — nada fixo na tela: o iPhone não prende nada no rodapé)

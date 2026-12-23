@@ -11,6 +11,7 @@ import { Check, Plus, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { PALETA_MARCADOR, pesquisarPorNome, nomeDoCadastro } from "@/lib/os/ficha/dados-novos-field";
 import { cn } from "@/lib/utils";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export interface Marcador { id: string; nome: string; cor: string }
 
@@ -39,12 +40,13 @@ export function MarcadoresOs({ osId, rota = osId ? `/api/ordens/${osId}/marcador
   const [cor, setCor] = useState(PALETA_MARCADOR[0]);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
+  const [falhou, setFalhou] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
   const botao = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!aberto || lista) return;
-    fetch("/api/os-marcadores").then((r) => r.json()).then((l) => setLista(Array.isArray(l) ? l : [])).catch(() => setLista([]));
+    fetch("/api/os-marcadores").then((r) => (r.ok ? r.json() : Promise.reject())).then((l) => setLista(Array.isArray(l) ? l : [])).catch(() => { setLista([]); setFalhou(true); });
   }, [aberto, lista]);
   // Fecha ao clicar fora ou com Esc
   useEffect(() => {
@@ -104,7 +106,9 @@ export function MarcadoresOs({ osId, rota = osId ? `/api/ordens/${osId}/marcador
               onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
             <ul className="mt-2 max-h-56 overflow-y-auto">
               {lista === null && <li className="px-2 py-1.5 text-sm text-ink-muted">Carregando…</li>}
-              {lista !== null && !achados.length && !podeCriar && <li className="px-2 py-1.5 text-sm text-ink-muted">{podeCadastrar ? "Nenhum marcador. Digite um nome para criar." : "Nenhum marcador encontrado."}</li>}
+              {lista !== null && !achados.length && (falhou || !podeCriar) && <li>{falhou ? <ErroAoCarregar compacto oque="os marcadores" onTentar={() => { setFalhou(false); setLista(null); }} />
+                : busca.trim() ? <SemResultado compacto busca={busca.trim()} onLimpar={() => setBusca("")} />
+                : <PrimeiraVez compacto frase="Nenhum marcador cadastrado." texto={podeCadastrar ? "Digite um nome para criar." : undefined} />}</li>}
               {achados.map((m) => {
                 const marcado = marcados.some((x) => x.id === m.id);
                 return (

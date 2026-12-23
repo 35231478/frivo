@@ -12,6 +12,7 @@ import { LABELS_STATUS_OS } from "@/lib/utils";
 import { dataDaOsNaConversa } from "@/lib/whatsapp/os";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import type { PainelCliente, PedidoVinculo } from "@/lib/whatsapp/cliente-server";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const Titulo = ({ children }: { children: React.ReactNode }) => (
   <h3 className="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">{children}</h3>
@@ -64,7 +65,7 @@ export function PainelDoCliente({ conversaId, clienteId, aoMudar }: {
       <section className="space-y-1.5" data-secao-cliente>
         <Titulo>Cliente</Titulo>
         {erro
-          ? <p className="text-sm text-ink-muted">Não foi possível carregar o cliente. <button type="button" className="underline" onClick={() => void carregar()}>Tentar de novo</button></p>
+          ? <ErroAoCarregar compacto oque="o cliente" onTentar={() => void carregar()} />
           : <p className="text-sm text-ink-muted inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" aria-hidden />Carregando</p>}
       </section>
     );

@@ -18,6 +18,7 @@ import {
 } from "@/lib/financeiro/conciliacao";
 import { avisoOutraConta, deOutraConta, MSG_TRAZER, ordenarBusca, proximaOrdem, rotulosSituacaoBusca, type ColunaBusca, type OrdemBusca, type SituacaoBusca } from "@/lib/financeiro/conciliacao-buscar";
 import { contaDaRevisao, revisaoInicial, revisaoMexida, REVISAO_VAZIA, type CamposRevisao } from "@/lib/financeiro/conciliacao-revisar";
+import { SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const br = (dia: string | null | undefined) => (dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : "—");
 const semMoeda = (v: number) => formatarMoeda(v).replace("R$", "").trim();
@@ -163,7 +164,9 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
   const colunas: { id: ColunaBusca; rotulo: string }[] = [
     { id: "vencimento", rotulo: "Vencimento" }, { id: "baixadoEm", rotulo: baixado }, { id: "descricao", rotulo: "Descrição" }, { id: "conta", rotulo: "Conta" },
   ];
-  const vazio = lista === null ? "Carregando…" : "Nenhum lançamento do Frivo com esses filtros.";
+  const vazio = lista === null
+    ? !erro && <p className="px-3 py-6 text-center text-sm text-ink-muted">Carregando…</p>
+    : <SemResultado compacto periodo frase="Nenhum lançamento do Frivo com estes filtros." />;
   const nomeDaConta = (c: CandidatoFrivo) => (c.origem === "TRANSFERENCIA" ? conta.nome : c.contaNome ?? (c.contaBancariaId === conta.id ? conta.nome : "(Em branco)"));
   const seloOutra = (c: CandidatoFrivo) => outra(c) && !!c.contaBancariaId && <span className="ml-1.5 rounded bg-atencao-claro px-1.5 py-0.5 text-[11px] font-medium text-atencao-texto" data-outra-conta>Outra conta</span>;
   const titulo = (id: ColunaBusca, rotulo: string, classe?: string) => {
@@ -232,11 +235,11 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
               ))}
             </div>
           )}
-          {erro && <p className="px-4 pb-3 text-sm text-atrasado" role="alert">{erro}</p>}
+          {erro && <ErroAoCarregar compacto oque="os lançamentos" motivo={erro} onTentar={() => setVersao((n) => n + 1)} />}
 
           {/* Celular: um cartão por lançamento, com a caixa, as datas, a situação e o valor à vista */}
           <ul className="sm:hidden border-t border-surface-border divide-y divide-surface-border" data-lista-buscar-celular>
-            {!vistos.length ? <li className="px-3 py-6 text-center text-sm text-ink-muted">{vazio}</li>
+            {!vistos.length ? <li>{vazio}</li>
               : vistos.map((c) => {
                 const s = situacaoDoCandidato(c, hoje);
                 const marcado = sel.has(c.chave), nao = motivo(c);
@@ -270,7 +273,7 @@ export function BuscarLancamento({ linha, conta, contas = [], hoje, escolher = n
               </thead>
               <tbody>
                 {!vistos.length ? (
-                  <tr><td colSpan={7} className="px-3 py-8 text-center text-ink-muted" data-buscar-vazio>{vazio}</td></tr>
+                  <tr><td colSpan={7} data-buscar-vazio>{vazio}</td></tr>
                 ) : vistos.map((c) => {
                   const s = situacaoDoCandidato(c, hoje);
                   const marcado = sel.has(c.chave), nao = motivo(c);

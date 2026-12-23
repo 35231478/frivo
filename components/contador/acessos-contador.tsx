@@ -13,6 +13,7 @@ import {
 } from "@/lib/contador/acessos";
 import type { ContadorTela } from "@/lib/contador/acessos-server";
 import { formatarData, formatarDataHora, whatsappLink } from "@/lib/utils";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const TOM: Record<SituacaoContador, TomStatus> = { ATIVO: "ok", PENDENTE: "atencao", EXPIRADO: "atrasado", REVOGADO: "previsto" };
 
@@ -106,11 +107,7 @@ export function AcessosContador({ inicial, limiteInicial, empresaNome, exigeDois
 
       <section className="rounded-card border border-surface-border" data-contadores-lista>
         {!contadores.length ? (
-          <div className="px-5 py-8 text-center" data-contadores-vazio>
-            <Users className="w-8 h-8 mx-auto text-ink-muted" aria-hidden />
-            <p className="mt-2 text-sm font-medium text-ink">Nenhum contador com acesso</p>
-            <p className="text-sm text-ink-muted">Convide o contador da empresa pelo e-mail dele.</p>
-          </div>
+          <PrimeiraVez icone={Users} frase="Nenhum contador com acesso." texto="Convide o contador da empresa pelo e-mail dele." data-contadores-vazio />
         ) : contadores.map((c) => {
           const pode = acoesDoContador(c);
           return (

@@ -5,7 +5,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
 import { cn } from "@/lib/utils";
-import { contarCobertos, dataBR, lerFiltrosPmoc, mensagemListaVazia, wherePmoc, LABELS_STATUS_PMOC } from "@/lib/pmoc";
+import { contarCobertos, dataBR, lerFiltrosPmoc, wherePmoc, LABELS_STATUS_PMOC } from "@/lib/pmoc";
 import { PmocStatusSelo } from "@/components/pmoc/pmoc-status-selo";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { TopoListaPmoc } from "@/components/pmoc/topo-lista-pmoc";
@@ -16,10 +16,13 @@ import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, TAMANHO_OPER
 import { ORDEM_PMOC, ORDEM_PADRAO_PMOC } from "@/lib/listas/ordenacao";
 import { ALVO_TOQUE, ENTRE_ALVOS } from "@/lib/listas/alvo-toque";
 import {
-  ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl,
+  ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl,
 } from "@/components/listagem/lista-url";
 import { PLANILHA } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
+import { temFiltro } from "@/lib/listagem/tem-filtro";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "PMOC" };
 
@@ -86,11 +89,9 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
       <div className="card overflow-hidden">
         <ConteudoUrl>
         {pmocs.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-            <p className="text-sm font-medium text-ink">Nenhum PMOC encontrado</p>
-            <p className="text-xs text-ink-muted">{mensagemListaVazia(f, podeCriar)}</p>
-            <LimparBuscaUrl />
-          </div>
+          temFiltro(sp)
+            ? <SemResultado busca={f.busca} frase={!f.busca && f.atrasadas ? "Nenhum plano com OS atrasada." : undefined} />
+            : <PrimeiraVez frase="Nenhum PMOC cadastrado." acao={podeCriar && <AcaoVazio rotulo="Novo PMOC" href="/pmoc/novo" />} />
         ) : (
         <>
         {/* Celular: um cartão por plano */}

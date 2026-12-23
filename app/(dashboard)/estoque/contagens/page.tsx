@@ -16,6 +16,7 @@ import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { Dica } from "@/components/ui/dica";
 import { CancelarContagem, ExcluirContagem, TrocarQuemConta } from "@/components/estoque/contagem/acoes-contagem";
 import { prisma } from "@/lib/prisma";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Contagens de estoque" };
 export const dynamic = "force-dynamic";
@@ -55,7 +56,7 @@ export default async function ContagensPage({ searchParams }: { searchParams: Pr
       />
 
       {contagens.length === 0 ? (
-        <div className="card py-12 text-center text-sm text-ink-muted" data-lista-vazia>{gestor ? "Nenhuma contagem. Use Nova contagem para conferir o estoque." : "Nenhuma contagem a fazer."}</div>
+        <div className="card"><PrimeiraVez frase={gestor ? "Nenhuma contagem feita." : "Nenhuma contagem a fazer."} acao={gestor && <NovaContagem pessoas={pessoas} veiculos={veiculos.map((v) => ({ id: v.id, nome: `${v.placa} · ${v.modelo}` }))} categorias={categorias} />} /></div>
       ) : (
         <ul className="card divide-y divide-surface-border overflow-hidden">
           {contagens.map((c) => {

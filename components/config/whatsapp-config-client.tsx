@@ -10,6 +10,7 @@ import { erroDaResposta } from "@/components/config/permissao-config";
 import { formatarDataHora } from "@/lib/utils";
 import type { ContaTela } from "@/lib/whatsapp/conta-server";
 import { ConectarWhatsapp } from "@/components/config/whatsapp-conectar";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Passo = { passo: string; ok: boolean; detalhe?: string };
 
@@ -23,6 +24,8 @@ const COMO_OBTER =
  */
 export function WhatsappConfigClient() {
   const [carregando, setCarregando] = useState(true);
+  const [falhouCarga, setFalhouCarga] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [conta, setConta] = useState<ContaTela | null>(null);
   const [appDoFrivo, setAppDoFrivo] = useState(false);
   /** PR 5: os ids públicos do Embedded Signup (null = o botão "Conectar WhatsApp" não aparece) */
@@ -49,13 +52,14 @@ export function WhatsappConfigClient() {
   }
 
   useEffect(() => {
-    fetch("/api/configuracoes/whatsapp").then((r) => r.json()).then((d) => {
+    setCarregando(true); setFalhouCarga(false);
+    fetch("/api/configuracoes/whatsapp").then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => {
       setAppDoFrivo(!!d.appDoFrivo);
       setEs(d.embeddedSignup ?? null);
       aplicar(d.conta ?? null);
       if (!d.conta) setUsarAppDoFrivo(false);
-    }).catch(() => setMsg("Não foi possível carregar. Tente de novo.")).finally(() => setCarregando(false));
-  }, []);
+    }).catch(() => setFalhouCarga(true)).finally(() => setCarregando(false));
+  }, [tentativa]);
 
   async function salvar(gerarVerifyToken = false) {
     setSalvando(true); setMsg(""); setErros({});
@@ -111,6 +115,7 @@ export function WhatsappConfigClient() {
   const copiar = (texto: string, o: string) => { navigator.clipboard?.writeText(texto).then(() => toast(`${o} copiado.`)).catch(() => {}); };
 
   if (carregando) return <p className="text-sm text-ink-subtle text-center py-8">Carregando…</p>;
+  if (falhouCarga) return <ErroAoCarregar oque="a conexão do WhatsApp" onTentar={() => setTentativa((n) => n + 1)} />;
 
   const conectada = !!conta?.ativo;
   const appProprioNaTela = !(appDoFrivo && usarAppDoFrivo);

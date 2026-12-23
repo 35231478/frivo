@@ -155,7 +155,7 @@ describe("a tela", () => {
 
   it("sem valor no período, o aviso", async () => {
     await montar(null, { linhas: [], total: { receita: 0, material: 0, maoDeObra: 0, despesaCampo: 0, terceiros: 0, custo: 0, lucro: 0, margem: null } });
-    expect(txt($("[data-vazio]"))).toBe("Nenhuma receita nem custo neste período.");
+    expect(txt($("[data-vazio]"))).toBe("Nenhuma receita nem custo neste período.Escolha outro período.");
     expect($("[data-mes-a-mes]")).toBeNull();
   });
 });

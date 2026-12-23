@@ -38,7 +38,6 @@ export const MSG_COBRANCAS = {
   descricao: "Multa e juros padrão de cada meio de pagamento",
   dica: "O que a empresa cobra de quem paga depois do vencimento. O boleto leva estes valores ao banco na emissão; no Pix, o Frivo sugere a multa e os juros no recebimento informado com atraso.",
   limites: "Limites legais: multa de até 2% da parcela quando o cliente é consumidor (Código de Defesa do Consumidor, art. 52, § 1º). Juros: até 1% ao mês é o usual; sem taxa no contrato, vale a taxa legal do Código Civil (art. 406, Lei 14.905/2024). Na dúvida, confirme com o contador.",
-  falhaLeitura: "Não foi possível ler a multa e os juros. Recarregue a página.",
   vazio: "Preencha a multa e os juros de cada meio. Para não cobrar, use 0.",
   salvo: "Multa e juros salvos.",
   bancoInter: "A multa e os juros que o boleto leva ficam em Configurações › Cobrança, junto com os do Pix.",

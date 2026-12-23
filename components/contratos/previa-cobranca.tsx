@@ -5,6 +5,7 @@ import { AlertTriangle, ReceiptText } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { formatarMoeda } from "@/lib/utils";
 import { resumoRetencoes, type LinhaRetencao } from "@/lib/financeiro/retencoes";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export interface PreviaCobranca {
   servico: { id: string; nome: string; codigo: string | null; ativo: boolean };
@@ -28,6 +29,7 @@ export function PreviaCobrancaContrato({ servicoId, valor, clienteId, unidadeIds
   const locais = (unidadeIds ?? []).join(",");
   const [previa, setPrevia] = useState<PreviaCobranca | null>(null);
   const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
   const temValor = typeof valor === "number" && Number.isFinite(valor) && valor > 0;
 
   useEffect(() => {
@@ -46,7 +48,7 @@ export function PreviaCobrancaContrato({ servicoId, valor, clienteId, unidadeIds
         .catch(() => { if (vivo) { setPrevia(null); setErro("Não foi possível calcular a prévia. Tente de novo."); } });
     }, 250);
     return () => { vivo = false; clearTimeout(t); };
-  }, [servicoId, valor, temValor, clienteId, locais]);
+  }, [servicoId, valor, temValor, clienteId, locais, tentativa]);
 
   if (!servicoId) {
     return (
@@ -58,7 +60,7 @@ export function PreviaCobrancaContrato({ servicoId, valor, clienteId, unidadeIds
     );
   }
   if (!temValor) return <p data-previa-sem-valor className="text-xs text-ink-muted">Informe os itens para ver quanto entra de fato.</p>;
-  if (erro) return <p data-previa-erro className="text-xs text-atrasado-texto">{erro}</p>;
+  if (erro) return <ErroAoCarregar compacto mensagem="Não foi possível calcular a prévia." motivo={erro === "Não foi possível calcular a prévia. Tente de novo." ? null : erro} onTentar={() => setTentativa((n) => n + 1)} data-previa-erro />;
   if (!previa) return <p className="text-xs text-ink-muted">Calculando…</p>;
 
   const comRetencao = previa.total > 0;

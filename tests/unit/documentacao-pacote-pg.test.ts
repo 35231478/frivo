@@ -908,14 +908,14 @@ describe.skipIf(!URL_PG)("Documentação da equipe para o cliente (PostgreSQL re
     expect(linhas(await paginaHistorico({ q: "hospital" }))).toEqual([b.json.envio.id]);
     expect(linhas(await paginaHistorico({ situacao: "ATIVO" }))).toEqual([a.json.envio.id]);
     expect(linhas(await paginaHistorico({ situacao: "SEM_LINK" }))).toEqual([b.json.envio.id]);
-    expect(await paginaHistorico({ situacao: "REVOGADO" })).toContain("Nenhum envio com esse filtro.");
+    expect(await paginaHistorico({ situacao: "REVOGADO" })).toContain("Nenhum resultado com estes filtros.");
     expect(linhas(await paginaHistorico({ situacao: "qualquer-coisa" })), "filtro desconhecido é ignorado, não erro").toHaveLength(2);
 
     como(permissoesTotais(), "e2");
     const outra = await paginaHistorico();
     expect(linhas(outra)).toEqual([]);
     expect(outra).not.toMatch(/Shopping|Hospital/);
-    expect(outra).toContain("Nenhum envio.");
+    expect(outra).toContain("Nenhum envio feito.");
   });
 
   it("a página do cliente abre SEM login, mostra só o pacote e registra o acesso", async () => {

@@ -180,7 +180,7 @@ describe("F4: a tela no lugar das abas", () => {
     expect(tela).toContain('<h1 className="page-title">Fluxo de caixa diário</h1>');
     expect(tela).toContain('id="exportar-planilha"');
     expect(tela).toContain('id="exportar-pdf"');
-    expect(tela).toContain("Nenhuma movimentação em {nomeMes}.");
+    expect(tela).toContain("Nenhuma movimentação em ${nomeMes}.");
     expect(tela).toContain("<MenuNovoLancamento podeReceber={p.podeReceber}");
     expect(tela).toContain("<SeletorContas");
     expect(tela).toContain("somenteMes");

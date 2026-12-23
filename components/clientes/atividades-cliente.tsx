@@ -6,6 +6,7 @@ import { CheckCircle2, CircleDashed, Clock, ExternalLink, XCircle } from "lucide
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { cn, formatarData } from "@/lib/utils";
 import { porDia, ROTULO_SITUACAO, type AtividadeDoCliente, type SituacaoAtendimento } from "@/lib/clientes/atendimentos";
+import { PrimeiraVez, SemPermissao, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const COR: Record<SituacaoAtendimento, string> = {
   CONCLUIDA: "text-ok-texto", AGENDADA: "text-acento", EM_ANDAMENTO: "text-atencao-texto", CANCELADA: "text-atrasado-texto",
@@ -35,14 +36,12 @@ export function AtividadesDoCliente({ clienteId, ativo }: { clienteId: string; a
   }, [ativo, dados, clienteId, tentativa]);
 
   if (erro) return (
-    <p className="text-sm text-perigo-texto" data-atendimento-erro>
-      Não foi possível carregar o atendimento. <button type="button" className="underline" onClick={() => setTentativa((t) => t + 1)}>Tentar de novo</button>
-    </p>
+    <ErroAoCarregar compacto oque="o atendimento" onTentar={() => setTentativa((t) => t + 1)} data-atendimento-erro />
   );
   if (!dados) return <p className="text-sm text-ink-muted">Carregando o atendimento…</p>;
-  if (dados.semPermissao) return <p className="text-sm text-ink-muted">Sem permissão para ver as ordens de serviço.</p>;
+  if (dados.semPermissao) return <SemPermissao compacto oque="as ordens de serviço" />;
   const atividades = dados.atividades ?? [];
-  if (!atividades.length) return <p className="text-sm text-ink-muted" data-atendimento-vazio>Nenhuma atividade para este cliente.</p>;
+  if (!atividades.length) return <PrimeiraVez compacto frase="Nenhuma atividade para este cliente." data-atendimento-vazio />;
 
   const dias = porDia(atividades, (iso) => formatarData(iso));
   return (

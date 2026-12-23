@@ -26,6 +26,7 @@ import {
 import type { EtapaTela, ModeloTela, OpcoesProjeto, ProjetoTela } from "@/lib/projetos/servidor";
 import { BarraAvanco } from "@/components/projetos/barra-avanco";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const numTexto = (v: number | null) => (v === null ? "" : String(v).replace(".", ","));
 
@@ -91,10 +92,7 @@ export function ProjetoEtapas({ projeto, opcoes, podeEditar }: { projeto: Projet
       </div>
 
       {!etapas.length ? (
-        <div className="card py-10 text-center space-y-1" data-etapas-vazio>
-          <p className="text-sm font-medium text-ink">Nenhuma etapa</p>
-          {podeEditar && <p className="text-xs text-ink-muted">Crie a primeira etapa ou aplique um modelo.</p>}
-        </div>
+        <div className="card"><PrimeiraVez frase="Nenhuma etapa cadastrada." texto={podeEditar ? "Crie a primeira etapa ou aplique um modelo." : undefined} data-etapas-vazio /></div>
       ) : (
         <ol className="card divide-y divide-surface-border" data-lista-etapas>
           {etapas.map((e, i) => (
@@ -310,8 +308,8 @@ function AplicarModelo({ projeto, onFechar }: { projeto: ProjetoTela; onFechar: 
   return (
     <Modal aberto onFechar={onFechar} titulo="Aplicar modelo de etapas" tamanho="md">
       <div className="space-y-4" data-aplicar-modelo>
-        {modelos === null ? <p className="text-sm text-ink-muted">Carregando…</p> : !modelos.length ? (
-          <p className="text-sm text-ink-muted" data-sem-modelos>Nenhum modelo. Monte as etapas de uma obra e use Salvar como modelo.</p>
+        {erro && modelos === null ? <ErroAoCarregar compacto oque="os modelos" motivo={erro} onTentar={() => { setErro(""); void carregar(); }} /> : modelos === null ? <p className="text-sm text-ink-muted">Carregando…</p> : !modelos.length ? (
+          <PrimeiraVez compacto frase="Nenhum modelo cadastrado." texto="O modelo sai de uma obra, em Salvar como modelo." data-sem-modelos />
         ) : (
           <ul className="space-y-2" role="radiogroup" aria-label="Modelos">
             {modelos.map((m) => (
@@ -340,7 +338,7 @@ function AplicarModelo({ projeto, onFechar }: { projeto: ProjetoTela; onFechar: 
         )}
         {projeto.etapas.length > 0 && escolhido && <p className="text-xs text-ink-muted" data-aviso-depois>As etapas do modelo entram depois das {projeto.etapas.length} atuais.</p>}
         {!projeto.dataInicio && escolhido && <p className="text-xs text-atencao-texto" data-aviso-sem-inicio>A obra não tem início previsto: as etapas entram sem datas.</p>}
-        {erro && <p className="text-sm text-atrasado-texto" role="alert" data-erro-modelo>{erro}</p>}
+        {erro && modelos !== null && <p className="text-sm text-atrasado-texto" role="alert" data-erro-modelo>{erro}</p>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
           <Button onClick={aplicar} loading={aplicando} disabled={!modelos?.length} data-confirmar-modelo><BookCopy className="w-4 h-4" aria-hidden /> Aplicar</Button>

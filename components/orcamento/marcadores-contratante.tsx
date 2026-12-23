@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { toast } from "@/components/ui/avisos";
 import { pesquisarPorNome } from "@/lib/os/ficha/dados-novos-field";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export interface MarcadorOrc { id: string; nome: string; cor: string }
 
@@ -80,9 +81,7 @@ export function MarcadoresOrcamento({ orcamentoId, iniciais, opcoes, podeEditar 
             <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar" aria-label="Pesquisar marcadores" autoFocus />
             <ul className="mt-2 max-h-56 overflow-y-auto">
               {!achados.length && (
-                <li className="px-2 py-1.5 text-sm text-ink-muted" data-sem-marcador>
-                  {opcoes.length ? "Nenhum com esse nome." : "Nenhum marcador cadastrado."}
-                </li>
+                <li>{opcoes.length ? <SemResultado compacto frase="Nenhum marcador com esse nome." onLimpar={() => setBusca("")} data-sem-marcador /> : <PrimeiraVez compacto frase="Nenhum marcador cadastrado." data-sem-marcador />}</li>
               )}
               {achados.map((m) => {
                 const marcado = marcados.some((x) => x.id === m.id);

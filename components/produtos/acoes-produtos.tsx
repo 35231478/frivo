@@ -15,6 +15,7 @@ import { usePainelGaveta } from "@/components/ui/drawer";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { hrefEtiquetasProduto, MAX_ETIQUETAS_PRODUTO } from "@/lib/produtos/etiqueta";
 import type { TipoReajuste } from "@/lib/produtos/reajuste";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * Frente F (item 4): as ações próprias da lista de produtos.
@@ -244,9 +245,9 @@ export function HistoricoReajustes({ recarregar }: { recarregar: () => void }) {
       </button>
       <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo="Reajustes de preço" tamanho="lg">
         <div data-lista-reajustes>
-          {erro && <p className="text-sm text-atrasado">{erro}</p>}
+          {erro && (lista ? <p role="alert" className="text-sm text-atrasado-texto">{erro}</p> : <ErroAoCarregar compacto oque="os reajustes" motivo={erro} onTentar={() => void carregar()} />)}
           {!erro && !lista && <p className="text-sm text-ink-muted">Carregando…</p>}
-          {lista && !lista.length && <p className="text-sm text-ink-muted">Nenhum reajuste ainda. Selecione produtos na lista e use “Atualizar preço de venda”.</p>}
+          {lista && !lista.length && <PrimeiraVez compacto frase="Nenhum reajuste feito." texto="O reajuste sai da seleção de produtos na lista, em Atualizar preço de venda." />}
           {lista && lista.length > 0 && (
             <ul className="divide-y divide-surface-linha">
               {lista.map((r) => (

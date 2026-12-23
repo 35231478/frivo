@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, Circle, Info, ListChecks, RefreshCw } from
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { EstadoPasso, PassoAPassoCidade } from "@/lib/nfse/cidade";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Resposta = PassoAPassoCidade & { codigo: string; cidade: { nome: string | null; uf: string | null } | null };
 
@@ -64,7 +65,7 @@ export function PassoAPassoCidade({ codigo, versao, nomeInicial }: { codigo: str
           {!carregando && <RefreshCw className="w-3.5 h-3.5" aria-hidden />} Atualizar
         </Button>
       </div>
-      {erro && <p className="text-xs text-atrasado-texto" role="alert" data-erro-cidade>{erro}</p>}
+      {erro && <ErroAoCarregar compacto oque="o passo a passo" motivo={erro} onTentar={() => void carregar(codigo!)} data-erro-cidade />}
       {!dados && !erro && <p className="text-xs text-ink-muted">Consultando a prefeitura no emissor…</p>}
       {dados && (
         <ol className="space-y-1.5">

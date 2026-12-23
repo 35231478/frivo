@@ -8,6 +8,7 @@ import type { DescontoContrato, ItemContrato } from "@/lib/contratos/itens";
 import type { HistoricoStatusItem } from "@/components/contratos/status-contrato";
 import { DesfazerReajuste } from "@/components/contratos/desfazer-reajuste";
 import { tituloDoHistoricoSemTroca } from "@/lib/contratos/valor-contrato";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export type ReajusteItem = {
   id: string; data: string | Date; indice: string; percentual: unknown; valorAnterior: unknown; valorNovo: unknown;
@@ -86,7 +87,7 @@ export function HistoricoReajustes({ reajustes, desfazer = null, dispensaDe = nu
 }
 
 export function HistoricoStatusContrato({ historico }: { historico: HistoricoStatusItem[] }) {
-  if (historico.length === 0) return <p className="text-sm text-ink-muted py-1" data-historico-status-vazio>Nenhuma mudança de situação registrada.</p>;
+  if (historico.length === 0) return <PrimeiraVez compacto frase="Nenhuma mudança de situação registrada." data-historico-status-vazio />;
   return (
     <div className="space-y-2" data-historico-status>
       {historico.map((h) => (

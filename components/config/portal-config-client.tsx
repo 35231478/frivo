@@ -14,6 +14,7 @@ import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/compon
 import { Check, Upload, X } from "lucide-react";
 import { TOLERANCIA_MAXIMA_DIAS } from "@/lib/portal/conformidade";
 import { erroDoArquivoDeLogo } from "@/lib/portal/logo";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * Configurações › Portal do cliente. Só quem tem Configurações › gerenciar grava (o servidor recusa de qualquer
@@ -31,6 +32,7 @@ export function PortalConfigClient() {
   const [salvando, setSalvando] = useState(false);
   const [carregado, setCarregado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     fetch("/api/configuracoes").then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).then((c) => {
@@ -40,8 +42,8 @@ export function PortalConfigClient() {
       setAceiteObrigatorio(!!c?.portalAceiteObrigatorio);
       setTolerancia(String(c?.preventivaToleranciaDias ?? 0));
       setCarregado(true);
-    }).catch(() => setErro("Não foi possível carregar a configuração do portal. Recarregue a página."));
-  }, []);
+    }).catch(() => setErro("Não foi possível carregar a configuração do portal. Tente de novo."));
+  }, [tentativa]);
 
   async function carregarLogo(file: File | undefined) {
     if (!file) return;
@@ -70,7 +72,9 @@ export function PortalConfigClient() {
 
   return (
     <div className="space-y-4" data-portal-config>
-      {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro-portal>{erro}</div>}
+      {erro && (carregado
+        ? <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro-portal>{erro}</div>
+        : <ErroAoCarregar oque="a configuração do portal" onTentar={() => { setErro(null); setTentativa((n) => n + 1); }} data-erro-portal />)}
       <fieldset disabled={!podeEditar || !carregado} className="space-y-4 min-w-0">
       <FormGrid cols={2}>
         <FormField label="Cor primária do portal">

@@ -14,7 +14,8 @@ Quem escreve texto de tela lê este guia antes. Termo novo entra aqui antes de e
 - **Ajuda no ícone.** Explicação, regra de preenchimento e "como funciona" vão na ⓘ (`components/ui/dica.tsx`), nunca num parágrafo na tela.
 - **Aviso com o problema e a ação.** Primeiro o que está errado, depois o que fazer, em uma ou duas frases curtas: "Cliente sem e-mail. Preencha o e-mail no cadastro para enviar o orçamento."
 - Mensagem de sucesso: frase curta com ponto: "Salvo.", "Cliente criado.", "Link copiado."
-- Sem permissão: "Somente leitura: requer a permissão Módulo › ação."
+- Sem permissão para alterar: "Somente leitura: requer a permissão Módulo › ação."
+- **Tela sem dado.** Quatro casos, cada um com o seu componente de `components/ui/sem-dado.tsx`: vazia pela primeira vez, sem resultado, sem permissão e erro ou sem internet. As frases e a tabela tela por tela estão em `docs/linguagem/telas-sem-dado.md`.
 
 ## Limite de texto por tela
 

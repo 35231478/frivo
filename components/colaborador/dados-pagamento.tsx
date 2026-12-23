@@ -14,6 +14,7 @@ import {
   normalizarChavePix, MSG_CHAVE, ROTULO_TIPO_CHAVE, ROTULO_TIPO_CONTA, TIPOS_CHAVE_PIX, TIPOS_CONTA, type TipoChavePix,
 } from "@/lib/reembolso/pagamento";
 import type { ErrosDeCampo } from "@/lib/forms/erros";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Dados {
   pixTipo: string | null; pixChave: string | null; banco: string | null; agencia: string | null; conta: string | null; contaTipo: string | null;
@@ -88,7 +89,7 @@ export function DadosPagamento({ colaboradorId }: { colaboradorId: string }) {
         <Landmark className="w-4 h-4 text-primary-600" aria-hidden /> Dados de pagamento
         <Dica rotulo="Dados de pagamento" texto="Para onde vai o reembolso. Só o financeiro e o RH veem; o colaborador vê os dele no app." />
       </h2>
-      {falhou && <p className="text-sm text-atrasado-texto" role="alert" data-dados-pagamento-erro>Não foi possível carregar os dados de pagamento.</p>}
+      {falhou && <ErroAoCarregar compacto oque="os dados de pagamento" onTentar={() => void carregar()} data-dados-pagamento-erro />}
       {!form && !falhou && <Loader2 className="w-5 h-5 animate-spin text-ink-subtle" aria-label="Carregando" />}
       {form && (
         <ErrosDoFormulario valor={erros}>

@@ -19,6 +19,7 @@ import { formatarQtd } from "@/lib/estoque/regras";
 import { comprimentoDoKit, quantidadeDoItemNoKit } from "@/lib/orcamentos/metros-linha";
 import { QuantidadeUso } from "@/components/estoque/quantidade-uso";
 import { numeroDigitado } from "@/lib/forms/erros";
+import { ErroAoCarregar, PrimeiraVez } from "@/components/ui/sem-dado";
 
 type ProdutoLista = ItemCadastro & ProdutoDaComposicao;
 type KitLista = ItemCadastro & KitDaComposicao;
@@ -52,6 +53,7 @@ export function SecaoMateriaisServico({ campos, mudar, item, copiaDe }: GrupoFor
   const [linhas, setLinhas] = useState<LinhaEdit[]>([]);
   const [carregando, setCarregando] = useState(!!(item ?? copiaDe));
   const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
   const produtos = useCadastro<ProdutoLista>("produtos");
   const kits = useCadastro<KitLista>("kits-material");
 
@@ -65,7 +67,7 @@ export function SecaoMateriaisServico({ campos, mudar, item, copiaDe }: GrupoFor
       .finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item, copiaDe]);
+  }, [item, copiaDe, tentativa]);
 
   const produtoDe = (id: string) => produtos.itens.find((p) => p.id === id) ?? null;
   const kitDe = (id: string) => kits.itens.find((k) => k.id === id) ?? null;
@@ -87,10 +89,10 @@ export function SecaoMateriaisServico({ campos, mudar, item, copiaDe }: GrupoFor
 
   return (
     <div className="space-y-3" data-secao-materiais data-linhas={linhas.length}>
-      {erro && <p role="alert" className="text-sm bg-atrasado-claro border border-atrasado/20 text-atrasado-texto rounded-lg px-3 py-2">{erro} A composição não será alterada ao salvar.</p>}
+      {erro && <ErroAoCarregar compacto oque="os materiais padrão" texto="A composição não será alterada ao salvar." onTentar={() => { setErro(""); setCarregando(true); setTentativa((n) => n + 1); }} />}
       {carregando && <p className="text-sm text-ink-subtle">Carregando materiais padrão…</p>}
       {!carregando && !erro && linhas.length === 0 && (
-        <p className="text-sm text-ink-subtle italic" data-sem-materiais>Sem materiais padrão: o serviço funciona como sempre. Produtos ou kit aqui pré-preenchem orçamento/OS.</p>
+        <PrimeiraVez compacto frase="Nenhum material padrão." texto="Produtos ou kit daqui preenchem o orçamento e a OS." data-sem-materiais />
       )}
 
       <div className="space-y-2">

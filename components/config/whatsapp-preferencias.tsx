@@ -12,6 +12,7 @@ import { FormField, FormGrid } from "@/components/ui/form-field";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Dica } from "@/components/ui/dica";
 import { ALARME_MAX, ALARME_MIN, PREFERENCIAS_PADRAO, TEXTO_AUTOMATICO_MAX, type PreferenciasAtendimento } from "@/lib/whatsapp/preferencias";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const minutosDe = (v: string) => (v.trim() === "" ? null : Number(v));
 
@@ -21,7 +22,7 @@ const minutosDe = (v: string) => (v.trim() === "" ? null : Number(v));
  * Sem número conectado, não aparece (a rota responde 404).
  */
 export function WhatsappPreferencias() {
-  const [carregado, setCarregado] = useState<"sim" | "nao" | "sem-conta">("nao");
+  const [carregado, setCarregado] = useState<"sim" | "nao" | "sem-conta" | "falhou">("nao");
   const [horario, setHorario] = useState("");
   const [sugerido, setSugerido] = useState("");
   const [semResposta, setSemResposta] = useState("");
@@ -30,6 +31,7 @@ export function WhatsappPreferencias() {
   const [texto, setTexto] = useState("");
   const [erros, setErros] = useState<Record<string, string>>({});
   const [salvando, setSalvando] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
 
   function aplicar(d: { preferencias: PreferenciasAtendimento; textoSugerido: string; horario: string }) {
     setHorario(d.horario); setSugerido(d.textoSugerido);
@@ -44,8 +46,8 @@ export function WhatsappPreferencias() {
       if (r.status === 404) { setCarregado("sem-conta"); return; }
       if (!r.ok) throw new Error();
       aplicar(await r.json()); setCarregado("sim");
-    }).catch(() => setCarregado("sem-conta"));
-  }, []);
+    }).catch(() => setCarregado("falhou"));
+  }, [tentativa]);
 
   async function salvar() {
     setSalvando(true); setErros({});
@@ -58,6 +60,7 @@ export function WhatsappPreferencias() {
     } catch { setErros({ geral: "Sem conexão. Tente de novo." }); } finally { setSalvando(false); }
   }
 
+  if (carregado === "falhou") return <ErroAoCarregar compacto oque="as preferências do WhatsApp" onTentar={() => setTentativa((n) => n + 1)} />;
   if (carregado !== "sim") return null;
 
   return (

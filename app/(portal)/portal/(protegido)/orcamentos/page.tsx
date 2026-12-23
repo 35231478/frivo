@@ -5,12 +5,13 @@ import { requirePortalSession, locaisDoPortal } from "@/lib/portal-server";
 import { modulosDoPortal, permissoesComModulos } from "@/lib/portal/modulos-server";
 import { orcamentosDoHistorico } from "@/lib/portal/orcamento-local-server";
 import { GRUPOS_HISTORICO, historicoDeOrcamentos } from "@/lib/portal/orcamentos-portal";
-import { PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
+import { PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
 import { FiltroLocalPortal } from "@/components/portal/filtro-local-portal";
 import { PortalDesligado } from "@/components/portal/portal-desligado";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { StatusPill } from "@/components/ui/status-pill";
 import { formatarMoeda } from "@/lib/utils";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Portal · Orçamentos" };
 export const dynamic = "force-dynamic";
@@ -51,7 +52,7 @@ export default async function PortalOrcamentos(props: { searchParams?: Promise<R
       <PortalTitulo titulo="Orçamentos" acoes={<FiltroLocalPortal locais={locais} valor={local ?? ""} />} />
       {total === 0 ? (
         <div className="bg-white rounded-card border border-surface-border shadow-card" data-orcamentos-vazio>
-          <PortalVazio icone={FileText} titulo="Nenhum orçamento" />
+          {local ? <SemResultado frase="Nenhum orçamento neste local." /> : <PrimeiraVez icone={FileText} frase="Nenhum orçamento." />}
         </div>
       ) : GRUPOS_HISTORICO.filter((g) => grupos[g.id].length > 0).map((g) => (
         <PortalSecao key={g.id} titulo={g.titulo} apoio={grupos[g.id].length} corpo="lista" data-grupo-orcamentos={g.id}>

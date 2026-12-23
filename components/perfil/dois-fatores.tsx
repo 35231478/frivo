@@ -10,6 +10,7 @@ import { toast } from "@/components/ui/avisos";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { formatarData } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * Meu perfil › Segurança › Verificação em duas etapas (lib/acesso/dois-fatores). Ligada, o login pede, além da senha, o
@@ -45,6 +46,7 @@ async function postar(corpo: Record<string, string>) {
 export function DoisFatores({ aoConcluir }: { aoConcluir?: () => void } = {}) {
   const [estado, setEstado] = useState<Estado | null>(null);
   const [falhaAoCarregar, setFalhaAoCarregar] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [etapa, setEtapa] = useState<Etapa | null>(null);
   const [senha, setSenha] = useState("");
   const [codigo, setCodigo] = useState("");
@@ -58,7 +60,7 @@ export function DoisFatores({ aoConcluir }: { aoConcluir?: () => void } = {}) {
       .then((d: Estado) => { if (vivo) setEstado(d); })
       .catch(() => { if (vivo) setFalhaAoCarregar(true); });
     return () => { vivo = false; };
-  }, []);
+  }, [tentativa]);
 
   function abrir(acao: "iniciar" | "desativar" | "codigos") {
     erros.limparTudo();
@@ -118,7 +120,7 @@ export function DoisFatores({ aoConcluir }: { aoConcluir?: () => void } = {}) {
     URL.revokeObjectURL(url);
   }
 
-  if (falhaAoCarregar) return <p className="text-sm text-ink-muted">Não foi possível carregar. Recarregue a página.</p>;
+  if (falhaAoCarregar) return <ErroAoCarregar compacto oque="a verificação em duas etapas" onTentar={() => { setFalhaAoCarregar(false); setTentativa((n) => n + 1); }} />;
   if (!estado) return <p className="text-sm text-ink-muted">Carregando…</p>;
 
   const tituloModal = !etapa ? "" : etapa.tipo === "senha" ? TITULOS[etapa.acao] : etapa.tipo === "qr" ? TITULOS.iniciar : "Códigos de recuperação";

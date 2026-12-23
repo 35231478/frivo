@@ -19,6 +19,7 @@ import {
   ehPausa, linhaPausada, medidos, textoDaContagem, textoPercentual,
   type Contagem, type EstadoCumprimento, type LinhaCumprimento, type PrazoRelatado, type ResumoCumprimento,
 } from "@/lib/prazos/cumprimento";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 /**
  * A cor diz o estado; a palavra, sozinha, já basta (a cor reforça, não substitui).
@@ -145,13 +146,9 @@ export function CumprimentoClient({ periodo, resumo, linhas, semPrazo, opcoes, p
       </div>
 
       {linhas.length === 0 ? (
-        <div className="card flex flex-col items-center gap-2 py-12 text-center mt-3" data-lista-vazia>
-          <p className="text-sm font-medium text-ink">Nenhum prazo a relatar no período</p>
-          <p className="text-xs text-ink-muted">
-            {semPrazo > 0
-              ? `${semPrazo === 1 ? "A OS aberta" : `As ${semPrazo} OS abertas`} no período ainda não ${semPrazo === 1 ? "tem" : "têm"} prazo decidido: sem prazo definido, ou com o prazo ainda correndo.`
-              : "Nenhuma OS ou chamado foi aberto neste período."}
-          </p>
+        <div className="card mt-3">
+          <SemResultado periodo frase="Nenhum prazo a relatar no período."
+            texto={semPrazo > 0 ? `${semPrazo === 1 ? "1 OS aberta" : `${semPrazo} OS abertas`} no período sem prazo definido ou com o prazo correndo.` : "Nenhuma OS aberta neste período."} />
         </div>
       ) : (
         <div className="mt-3">

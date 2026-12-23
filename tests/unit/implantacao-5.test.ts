@@ -160,7 +160,7 @@ describe("tela: importações na Implantação", () => {
   it("vazia: diz que não há importações", async () => {
     await render([]);
     expect($("[data-lotes]")!.dataset.lotes).toBe("0");
-    expect($("[data-lotes-vazio]")!.textContent).toBe("Nenhuma importação ainda.");
+    expect($("[data-lotes-vazio]")!.textContent).toBe("Nenhuma importação feita.");
   });
 
   it("cada lote: planilha, arquivo, quem, contagens e situação; o botão conforme a situação", async () => {

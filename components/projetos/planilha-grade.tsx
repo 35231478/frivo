@@ -23,6 +23,7 @@ import { ResultadoPrevistoCartao } from "@/components/projetos/resultado-previst
 import {
   AdicionarDoCatalogo, AplicarModelo, ModelosDeComposicao, SalvarCapituloComoModelo, useApoioCusto, type ApoioCusto,
 } from "@/components/projetos/planilha-custo";
+import { ErroAoCarregar, PrimeiraVez } from "@/components/ui/sem-dado";
 
 /* ───────── o estado da grade (texto do jeito que a pessoa digita) ───────── */
 
@@ -294,7 +295,8 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
     toast("Capítulos padrão da empresa salvos."); void apoio.recarregar();
   }
 
-  if (!caps) return <p className="text-sm text-ink-muted py-8 text-center" data-planilha-carregando>{erroGeral || "Carregando…"}</p>;
+  if (!caps && erroGeral) return <ErroAoCarregar oque="a planilha" motivo={erroGeral} onTentar={() => { setErroGeral(""); void carregar(); }} />;
+  if (!caps) return <p className="text-sm text-ink-muted py-8 text-center" data-planilha-carregando>Carregando…</p>;
 
   const celula = "w-full bg-transparent px-2 py-1.5 text-sm text-ink outline-none focus:bg-white focus:ring-2 focus:ring-primary-500/40 rounded";
   const comErro = (k: string) => (erros[k] ? "ring-2 ring-atrasado/60 bg-atrasado-claro/40" : "");
@@ -673,11 +675,12 @@ function ImportarPlanilhaObra({ base, temItens, onFechar, onAplicar }: { base: s
 function CopiarPlanilha({ base, planilha, temItens, onFechar, onCopiado }: { base: string; planilha: Planilha; temItens: boolean; onFechar: () => void; onCopiado: () => void }) {
   const [obras, setObras] = useState<{ id: string; numero: string; titulo: string; itens: number }[] | null>(null);
   const [origem, setOrigem] = useState("");
+  const [tentativa, setTentativa] = useState(0);
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
   useEffect(() => {
     fetch(`${base}?origens=1`, { cache: "no-store" }).then((r) => r.json()).then((d) => setObras(d.obras ?? [])).catch(() => setErro("Sem conexão. Tente de novo."));
-  }, [base]);
+  }, [base, tentativa]);
   async function copiar() {
     if (!origem) { setErro("Escolha a obra."); return; }
     if (temItens && !(await confirmar({ titulo: "Substituir a planilha?", mensagem: `A ${LABEL_PLANILHA[planilha].toLowerCase()} atual sai e entra a da obra escolhida.`, confirmarTexto: "Substituir", perigo: true }))) return;
@@ -692,7 +695,7 @@ function CopiarPlanilha({ base, planilha, temItens, onFechar, onCopiado }: { bas
   return (
     <Modal aberto onFechar={onFechar} titulo="Copiar de outra obra" tamanho="sm">
       <div className="space-y-4" data-copiar-planilha>
-        {obras === null ? <p className="text-sm text-ink-muted">Carregando…</p> : !obras.length ? <p className="text-sm text-ink-muted" data-sem-origens>Nenhuma outra obra tem esta planilha.</p> : (
+        {erro && obras === null ? <ErroAoCarregar compacto oque="as outras obras" motivo={erro} onTentar={() => { setErro(""); setTentativa((n) => n + 1); }} /> : obras === null ? <p className="text-sm text-ink-muted">Carregando…</p> : !obras.length ? <PrimeiraVez compacto frase="Nenhuma outra obra tem esta planilha." data-sem-origens /> : (
           <FormField label="Obra" required name="origemId" error={erro || undefined}>
             <Select value={origem} onChange={(e) => { setOrigem(e.target.value); setErro(""); }} aria-label="Obra de onde copiar" data-origem-planilha>
               <option value="">Escolha a obra</option>

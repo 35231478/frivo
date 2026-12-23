@@ -10,7 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { SuaSemana, MSG_SEMANA_OFFLINE } from "@/components/ia/sua-semana";
+import { SuaSemana } from "@/components/ia/sua-semana";
 import { NiveisAutonomia } from "@/components/ia/niveis-autonomia";
 import { MAPA_PADRAO, TIPOS_AUTONOMIA } from "@/lib/ia/autonomia";
 import type { CartaoSemana } from "@/lib/ia/semana";
@@ -129,7 +129,7 @@ describe("Sua semana", () => {
     Object.defineProperty(navigator, "onLine", { value: false, configurable: true });
     act(() => root.render(createElement(SuaSemana)));
     await esperar();
-    expect(q("[data-semana-erro]")!.textContent).toContain(MSG_SEMANA_OFFLINE);
+    expect(q("[data-semana-erro]")!.textContent).toContain("Sem conexão com a internet.");
     expect(chamadas).toHaveLength(0);
     Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
     await act(async () => { window.dispatchEvent(new Event("online")); });
@@ -143,7 +143,7 @@ describe("Sua semana", () => {
     await esperar();
     expect(q("[data-semana-erro]")).not.toBeNull();
     resposta = { status: 200, corpo: { cartoes: SEMANA } };
-    await clicar(q("[data-semana-tentar]"));
+    await clicar(q("[data-semana-erro] [data-tentar-de-novo]"));
     expect(qs("[data-cartao-semana]")).toHaveLength(5);
   });
 

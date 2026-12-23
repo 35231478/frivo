@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { FileText, ImageOff } from "lucide-react";
 import { formatarData } from "@/lib/utils";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Foto { id: string; legenda: string | null; momento: string | null; em: string; mini: string; grande: string; os: { id: string; numero: string } }
 interface Anexo { id: string; nome: string; tipo: string; tamanho: number; legenda: string | null; em: string; href: string; os: { id: string; numero: string } }
@@ -33,17 +34,14 @@ export function AnexosEquipamento({ equipamentoId, ativo }: { equipamentoId: str
   }, [ativo, dados, equipamentoId, tentativa]);
 
   if (erro) return (
-    <p className="text-sm text-perigo-texto" data-anexos-erro>Não foi possível carregar os anexos. <button type="button" className="underline" onClick={() => setTentativa((t) => t + 1)}>Tentar de novo</button></p>
+    <ErroAoCarregar compacto oque="os anexos" onTentar={() => setTentativa((t) => t + 1)} data-anexos-erro />
   );
   if (!dados) return <p className="text-sm text-ink-muted">Carregando os anexos…</p>;
   const vazio = !dados.cadastro.length && !dados.fotos.length && !dados.anexos.length;
   return (
     <div className="space-y-6" data-anexos-equipamento>
       {vazio && (
-        <div className="rounded-card border border-dashed border-surface-border bg-white p-6 text-center text-sm text-ink-muted" data-anexos-vazio>
-          <ImageOff className="w-6 h-6 mx-auto mb-2 text-ink-subtle" aria-hidden />
-          Nenhum anexo ainda. As fotos do cadastro entram pelo Editar; as dos atendimentos, pelo app do colaborador.
-        </div>
+        <PrimeiraVez icone={ImageOff} frase="Nenhum anexo neste equipamento." texto="As fotos do cadastro entram pelo Editar; as dos atendimentos, pelo app do colaborador." data-anexos-vazio />
       )}
       {dados.cadastro.length > 0 && (
         <section data-anexos-cadastro>

@@ -383,11 +383,6 @@ export const ROTULO_EM_ANDAMENTO = "Em andamento (aprovada, em execução ou pau
 export const filtrouProjetos = (f: FiltrosProjetos, outrosFiltros = false) =>
   !!(f.busca || f.situacao || f.responsavel || f.de || f.ate || f.atrasadas || outrosFiltros);
 
-export function mensagemListaVazia(f: FiltrosProjetos, podeCriar: boolean, outrosFiltros = false): string {
-  if (filtrouProjetos(f, outrosFiltros)) return "Nenhuma obra com estes filtros.";
-  return podeCriar ? "Cadastre a primeira obra em Nova obra." : "Nenhuma obra cadastrada.";
-}
-
 /* ───────── a trilha ───────── */
 
 export const ACOES_HISTORICO = {

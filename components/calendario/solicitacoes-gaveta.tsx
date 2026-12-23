@@ -11,6 +11,7 @@ import { URL_SOLICITACOES } from "@/lib/solicitacoes";
 import { maisRecente } from "@/lib/solicitacoes-vigia";
 import { gravarUltimoVisto, useVigiaDeSolicitacoes } from "@/components/calendario/vigia-solicitacoes";
 import { AceitarNaGaveta } from "@/components/calendario/aceitar-na-gaveta";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Solicitacao {
   id: string; numero: string; canal: string; prioridade: string; descricao: string; criadoEm: string;
@@ -257,19 +258,13 @@ export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, tiposO
             ) : (<>
             <div className="flex-1 overflow-y-auto p-3 space-y-3 bg-surface-alt/40">
               {erro && (
-                <div className="flex items-start gap-2 text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> {erro}
-                </div>
+                itens?.length ? <p role="alert" className="text-sm text-atrasado-texto">{erro}</p> : <ErroAoCarregar oque="as solicitações" motivo={erro} onTentar={() => void carregar()} />
               )}
               {itens === null && !erro && (
                 <p className="flex items-center justify-center gap-2 text-sm text-ink-muted py-10"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>
               )}
               {itens?.length === 0 && (
-                <div className="text-center py-12 px-4">
-                  <Check className="w-8 h-8 mx-auto text-ok" />
-                  <p className="mt-2 text-sm font-medium text-ink">Nenhuma solicitação pendente</p>
-                  <p className="text-xs text-ink-muted">O que os clientes mandarem pelo {canais} aparece aqui.</p>
-                </div>
+                <PrimeiraVez icone={Check} frase="Nenhuma solicitação pendente." texto={`O que os clientes mandam pelo ${canais} aparece aqui.`} />
               )}
               {itens?.map((item) => item.tipo === "whatsapp" ? <CartaoWhatsapp key={`wa:${item.c.id}`} c={item.c} /> : cartaoOs(item.s))}
             </div>

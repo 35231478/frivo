@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { CancelarContagem, TrocarQuemConta } from "@/components/estoque/contagem/acoes-contagem";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 interface Diferenca {
   id: string; nome: string; codigo: number | null; unidade: string; quantidade: number | null; saldoSistema: number | null;
@@ -100,7 +101,7 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
       )}
 
       {dados.diferencas.length === 0 ? (
-        <div className="card py-10 text-center text-sm text-ink-muted" data-sem-diferencas>{r.contados ? "Nenhuma diferença." : "Nada contado ainda."}</div>
+        <PrimeiraVez frase={r.contados ? "Nenhuma diferença." : "Nada contado."} data-sem-diferencas />
       ) : (
         <ul className="card divide-y divide-surface-border overflow-hidden" data-diferencas>
           {dados.diferencas.map((d) => {

@@ -52,6 +52,7 @@ import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { MSG_CANCELADO } from "@/lib/ia/orcamento/rota";
 import { MSG_SO_RASCUNHO } from "@/lib/ia/orcamento/itens";
 import { NfeDaOrigem } from "@/components/fiscal/emitir-nfe";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Orçamento" };
 
@@ -366,10 +367,7 @@ export default async function OrcamentoDetalhePage({
           </div>
         )}
       {!osDoOrcamento && orcamento.status !== "APROVADO" && (
-        <div className="card-padded space-y-3 text-sm text-ink-muted" data-os-vazio>
-          <p>Nenhuma OS ainda. Ela nasce sozinha quando o orçamento é aprovado.</p>
-          <RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />
-        </div>
+        <PrimeiraVez compacto frase="Nenhuma OS gerada." texto="A OS nasce na aprovação do orçamento." acao={<RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />} data-os-vazio />
       )}
     </div>
   );
@@ -400,10 +398,7 @@ export default async function OrcamentoDetalhePage({
           </div>
         )}
       {contasReceber.length === 0 && !temFaturas && (
-        <div className="card-padded space-y-3 text-sm text-ink-muted" data-cobranca-vazio>
-          <p>Nenhuma cobrança ainda. A conta a receber nasce sozinha na aprovação.</p>
-          <RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />
-        </div>
+        <PrimeiraVez compacto frase="Nenhuma cobrança gerada." texto="A conta a receber nasce na aprovação do orçamento." acao={<RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />} data-cobranca-vazio />
       )}
     </div>
   );

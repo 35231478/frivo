@@ -9,6 +9,7 @@ import { ehParte, ROTULO_PARTE, PARTES, type Parte } from "@/lib/exportacao/arqu
 import { tamanhoLegivel } from "@/lib/contador/pacote";
 import { ExportacaoCompleta } from "@/components/config/exportacao-completa";
 import { emAndamento, MSG_SO_QUEM_GEROU, PARTE_COMPLETA, ROTULO_COMPLETA, ROTULO_SITUACAO, VALIDADE_DIAS, type ExportacaoTela, type SituacaoNaTela } from "@/lib/exportacao/segundo-plano-regras";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const URL_LISTA = "/api/configuracoes/exportar-dados";
 export const hrefArquivo = (id: string) => `${URL_LISTA}/${id}/arquivo`;
@@ -126,7 +127,7 @@ export function ExportarDadosClient({ inicial, usuarioId, confirmarCom }: { inic
       <div className="card p-0 overflow-hidden" data-exportar-historico>
         <p className="text-sm font-semibold text-ink px-4 pt-4 pb-2">Exportações</p>
         {lista.length === 0 ? (
-          <p className="text-sm text-ink-muted px-4 pb-4" data-exportar-vazio>Nenhuma exportação ainda.</p>
+          <PrimeiraVez frase="Nenhuma exportação feita." data-exportar-vazio />
         ) : (
           <ul className="divide-y divide-surface-linha">
             {lista.map((e) => {

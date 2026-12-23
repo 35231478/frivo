@@ -2,7 +2,7 @@
 
 import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { toast } from "@/components/ui/avisos";
-import { useState, useEffect, useMemo } from "react";
+import { useCallback, useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,15 +12,16 @@ import { Dica } from "@/components/ui/dica";
 import { Drawer } from "@/components/ui/drawer";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SomenteLeitura, erroDaResposta } from "@/components/config/permissao-config";
-import { CampoBusca, ListaVazia, SkeletonLista } from "@/components/listagem/listagem-ui";
+import { CampoBusca, SkeletonLista } from "@/components/listagem/listagem-ui";
 import { ABAS_ATIVOS_INATIVOS, AbasSituacao, type AbaAtivosInativos } from "@/components/listagem/abas-situacao";
-import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
 import { Plus, Pencil, Trash2, Check, ArrowUp, Copy, ListChecks } from "lucide-react";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { opcoesDoItem } from "@/lib/veiculos/checklist";
 import { EXPLICACAO_FREQUENCIA, FREQUENCIAS_CHECKLIST, ROTULO_FREQUENCIA, frequenciaValida, rotuloFrequencia } from "@/lib/veiculos/frequencia-checklist";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const TIPOS_ITEM = [
   { v: "OK_NOK", l: "OK / NOK" },
@@ -84,13 +85,14 @@ export function ChecklistTemplatesClient() {
   const [frequencia, setFrequencia] = useState("DIARIO");
   const [itens, setItens] = useState<ItemForm[]>([]);
 
-  // Falha de leitura não é "nenhum cadastrado": mensagem e Tentar de novo
-  const [falhou, setFalhou] = useState(false);
-  const carregar = () => {
-    setFalhou(false);
-    fetch("/api/checklist-templates").then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => setModelos(Array.isArray(d) ? d : [])).catch(() => setFalhou(true));
-  };
-  useEffect(carregar, []);
+  const [erroLista, setErroLista] = useState<string | null>(null);
+  const carregar = useCallback(async () => {
+    setErroLista(null);
+    const r = await fetch("/api/checklist-templates").catch(() => null);
+    const d = await r?.json().catch(() => null);
+    if (r?.ok && Array.isArray(d)) setModelos(d); else setErroLista(d?.erro ?? "");
+  }, []);
+  useEffect(() => { void carregar(); }, [carregar]);
 
   function abrirNovo() {
     setNome(""); setDescricao(""); setFrequencia("DIARIO"); setItens([{ ...ITEM_VAZIO }]);
@@ -192,11 +194,15 @@ export function ChecklistTemplatesClient() {
         )}
       </div>
 
-      {falhou ? <ErroAoCarregar mensagem="Não foi possível carregar os modelos." onTentar={carregar} /> : modelos === null ? (
+      {erroLista !== null ? (
+        <div className="border border-surface-border rounded-lg"><ErroAoCarregar oque="os modelos" motivo={erroLista} onTentar={() => void carregar()} /></div>
+      ) : modelos === null ? (
         <div className="border border-surface-border rounded-lg"><SkeletonLista linhas={3} /></div>
       ) : filtrados.length === 0 ? (
         <div className="border border-surface-border rounded-lg">
-          <ListaVazia mensagem={q ? "Nenhum modelo encontrado" : aba === "inativos" ? "Nenhum modelo inativo" : "Nenhum modelo de checklist. Use Novo modelo para criar o primeiro."} busca={q ? busca.trim() : undefined} onLimpar={() => setBusca("")} />
+          {q
+            ? <SemResultado busca={busca.trim()} onLimpar={() => setBusca("")} />
+            : <PrimeiraVez frase={aba === "inativos" ? "Nenhum modelo inativo." : "Nenhum modelo de checklist cadastrado."} acao={podeGerenciar && aba !== "inativos" && <AcaoVazio rotulo="Novo modelo" onClick={abrirNovo} />} />}
         </div>
       ) : (
         <>

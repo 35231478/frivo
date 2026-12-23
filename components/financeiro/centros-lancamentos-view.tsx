@@ -16,6 +16,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { Paginacao } from "@/components/listagem/listagem-ui";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 /** A troca entre o resumo da Análise por centros de custo e a lista dos lançamentos (o período e o centro ficam) */
 export function VisoesCentros({ visao, navegar }: { visao: "resumo" | "lancamentos"; navegar: (m: Record<string, string | null>) => void }) {
@@ -119,7 +120,7 @@ export function CentrosLancamentosView(p: CentrosLancamentosViewProps) {
       </div>
 
       {p.linhasTotal === 0 ? (
-        <div className="card px-3 py-8 text-sm text-ink-muted text-center" data-vazio>Nenhum lançamento neste período.</div>
+        <div className="card"><SemResultado periodo frase="Nenhum lançamento neste período." data-vazio /></div>
       ) : (
         <>
           <section className="card overflow-hidden" data-grupos-lancamentos>

@@ -68,6 +68,7 @@ import { CONTRATO_OPCOES_ATIVAS, semCamposSemRotina } from "@/lib/contratos/opco
 import { STATUS_CONTRATO_NOVO } from "@/lib/contratos/vigencia";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { OPCOES_DIA_DO_MES } from "@/lib/orcamentos/recorrencia";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 // Endereço novo no contrato: campos do cadastro rápido de unidade + bairro/complemento (o painel antigo os tinha)
 const CAMPOS_UNIDADE_CONTRATO: CampoRapido[] = [
@@ -1139,7 +1140,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                   </div>
                 ))}
                 {!localPendente && unidadeIdsAtuais.length === 0 && (
-                  <p className="text-sm text-ink-muted">Nenhum local coberto ainda.</p>
+                  <PrimeiraVez compacto frase="Nenhum local coberto." />
                 )}
               </div>
 

@@ -19,6 +19,7 @@ import {
   type Base, type Divisao, type Papel, type Quando, type QuandoExecutor, type Quem, type RegraComissao, type Sobre, type VencimentoFechamento, type VencimentoTipo,
 } from "@/lib/comissoes/regras";
 import { fraseDaRegra, resumoDoPagamento } from "@/lib/comissoes/frase";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export interface RegraNaTela extends RegraComissao { ativo: boolean; nomes: { pessoa: string | null; cargo: string | null; servico: string | null } }
 export interface TetoNaTela { id: string; quemTipo: "PESSOA" | "CARGO"; usuarioId: string | null; cargoId: string | null; valor: number; ativo: boolean; nome: string }
@@ -254,7 +255,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
         </div>
 
         {dados.regras.length === 0 ? (
-          <p className="text-sm text-ink-muted py-2" data-sem-regras>Nenhuma regra. Sem regra, ninguém ganha comissão e nada de comissão aparece no sistema.</p>
+          <PrimeiraVez frase="Nenhuma regra cadastrada." texto="Sem regra, ninguém ganha comissão e nada de comissão aparece no sistema." data-sem-regras />
         ) : (
           <ul className="divide-y divide-surface-border -mx-1" data-lista-regras>
             {dados.regras.map((r) => (
@@ -371,7 +372,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
               <legend className="text-xs font-medium text-ink-muted flex items-center gap-1">Tipos de OS que contam como retorno
                 <Dica rotulo="Tipos de OS de retorno" texto="A mesma lista do Desempenho: mudar aqui muda lá." />
               </legend>
-              {dados.opcoes.tiposOs.length === 0 ? <p className="text-xs text-ink-muted">Nenhum tipo de OS cadastrado.</p> : (
+              {dados.opcoes.tiposOs.length === 0 ? <PrimeiraVez compacto frase="Nenhum tipo de OS cadastrado." /> : (
                 <div className="flex flex-wrap gap-2">
                   {dados.opcoes.tiposOs.map((t) => {
                     const sel = config.tiposRetorno.includes(t.id);
@@ -415,7 +416,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
                 </Button>
               )}
             </div>
-            {dados.tetos.length === 0 ? <p className="text-sm text-ink-muted" data-sem-tetos>Sem teto: a comissão do mês é paga inteira.</p> : (
+            {dados.tetos.length === 0 ? <PrimeiraVez compacto frase="Nenhum teto cadastrado." texto="Sem teto, a comissão do mês é paga inteira." data-sem-tetos /> : (
               <ul className="divide-y divide-surface-border border border-surface-border rounded-lg" data-lista-tetos>
                 {dados.tetos.map((t) => (
                   <li key={t.id} className="px-3 py-1.5 flex items-center justify-between gap-2" data-teto={t.id}>

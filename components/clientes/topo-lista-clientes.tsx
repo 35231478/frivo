@@ -20,6 +20,7 @@ import { MaisFiltros } from "@/components/listagem/mais-filtros";
 import { FiltroMarcadores, nomesEscolhidos } from "@/components/listagem/marcadores-lista";
 import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/permissoes-exportacao";
 import type { MapaDeClientes } from "@/lib/clientes/mapa";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const MapaClientesLeaflet = dynamic(() => import("@/components/clientes/mapa-clientes-leaflet").then((m) => m.MapaClientesLeaflet), {
   ssr: false, loading: () => <p className="p-6 text-sm text-ink-muted">Carregando o mapa…</p>,
@@ -142,6 +143,7 @@ export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "cl
 function MapaClientes({ aberto, onFechar, consulta }: { aberto: boolean; onFechar: () => void; consulta: string }) {
   const [dados, setDados] = useState<MapaDeClientes | null>(null);
   const [erro, setErro] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     if (!aberto) return;
     let vivo = true;
@@ -151,11 +153,11 @@ function MapaClientes({ aberto, onFechar, consulta }: { aberto: boolean; onFecha
       .then((j: MapaDeClientes) => { if (vivo) setDados(j); })
       .catch(() => { if (vivo) setErro(true); });
     return () => { vivo = false; };
-  }, [aberto, consulta]);
+  }, [aberto, consulta, tentativa]);
   return (
     <Modal aberto={aberto} onFechar={onFechar} titulo="Mapa dos clientes" tamanho="xl">
       <div className="space-y-2" data-janela-mapa-clientes>
-        {erro && <p className="text-sm text-perigo-texto">Não foi possível carregar o mapa. Tente de novo.</p>}
+        {erro && <ErroAoCarregar oque="o mapa" onTentar={() => setTentativa((n) => n + 1)} />}
         {!erro && !dados && <p className="text-sm text-ink-muted">Carregando os locais…</p>}
         {dados && (
           <>

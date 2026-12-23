@@ -18,6 +18,7 @@ import { useState } from "react";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { rotuloRt } from "@/lib/rt/registro";
 import { OPCOES_DIA_DO_MES, dataPrimeiraVenda, dataTermino, textoVigencia, maxOcorrencias, mesesDasOcorrencias, ocorrenciasDosMeses } from "@/lib/orcamentos/recorrencia";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export interface PropostaState {
   valorMensal: string;

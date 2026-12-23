@@ -111,7 +111,7 @@ describe("Análise de inadimplentes: a tela", () => {
     await digitar($("[data-busca-inadimplentes]"), "beta");
     expect(clientes()).toEqual(["b"]);
     await digitar($("[data-busca-inadimplentes]"), "ninguém");
-    expect(txt($("[data-sem-inadimplentes]"))).toBe("Nenhuma conta vencida com esse filtro.");
+    expect(txt($("[data-sem-inadimplentes]"))).toBe("Nenhuma conta vencida com estes filtros.Limpar filtros");
     await clicar($("[data-limpar-filtro]"));
     expect(clientes()).toEqual(["b", "a"]);
     expect(($("[data-busca-inadimplentes]") as HTMLInputElement).value).toBe("");
@@ -125,7 +125,7 @@ describe("Análise de inadimplentes: a tela", () => {
 
   it("sem vencidas: o aviso e o Exportar apagado", async () => {
     await montar({ analise: analisarInadimplentes([], AGORA) });
-    expect(txt($("[data-sem-inadimplentes]"))).toBe("Nenhuma conta a receber vencida em aberto.");
+    expect(txt($("[data-sem-inadimplentes]"))).toBe("Nenhuma conta a receber vencida.");
     expect(($("[data-exportar-inadimplentes]") as HTMLButtonElement).disabled).toBe(true);
   });
 

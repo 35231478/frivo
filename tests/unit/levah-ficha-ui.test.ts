@@ -235,7 +235,7 @@ describe("abas e histórico automático", () => {
     rotas["GET /api/clientes/cl1/historico"] = { corpo: { eventos: [] } };
     await montar({ initialData: CLIENTE, consulta: true, abaInicial: "historico" });
     await clicar($('[data-vista-historico="tudo"]')); // o histórico de sempre, ao lado das Atividades e do Cadastro
-    expect(txt($("[data-historico-vazio]"))).toBe("Nada registrado ainda para este cliente.");
+    expect(txt($("[data-historico-vazio]"))).toBe("Nada registrado para este cliente.");
     await act(async () => root.unmount()); caixa.remove();
     rotas["GET /api/clientes/cl1/historico"] = { status: 500, corpo: {} };
     await montar({ initialData: CLIENTE, consulta: true, abaInicial: "historico" });
@@ -257,7 +257,7 @@ describe("abas e histórico automático", () => {
     const ate = () => $("[data-periodo-ate] input[data-input-data]");
     await digitar(de(), "01/12/2026");
     expect(chamadas.at(-1)!.url).toBe("/api/clientes/cl1/historico?periodoDe=2026-12-01");
-    expect(txt($("[data-historico-vazio-periodo]"))).toBe("Nada registrado neste período.");
+    expect(txt($("[data-historico-vazio-periodo]"))).toContain("Nada registrado neste período.");
     expect($("[data-historico-vazio]")).toBeNull();
     expect($("[data-periodo-historico]")).toBeTruthy();
 

@@ -13,6 +13,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { ACCEPT_ANEXO } from "@/lib/anexos";
 import { dataBR, LABEL_TIPO_DOCUMENTO, labelTipoDocumento, MSG_ARQUIVO_OBRIGATORIO, TAMANHO_MAX_DOCUMENTO, TIPOS_DOCUMENTO } from "@/lib/projetos/regras";
 import type { DocumentoTela, ProjetoTela } from "@/lib/projetos/servidor";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Versao = { id: string; arquivoNome: string; enviadoPorNome: string; criadoEm: string };
 const tamanho = (b: number) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
@@ -24,14 +25,16 @@ export function ProjetoDocumentos({ projeto, podeEditar }: { projeto: ProjetoTel
   const [enviando, setEnviando] = useState(false);
   const [versoes, setVersoes] = useState<Record<string, Versao[]>>({});
   const [abertas, setAbertas] = useState<string | null>(null);
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [trocando, setTrocando] = useState<string | null>(null);
   const arquivoTroca = useRef<HTMLInputElement>(null);
   const alvoTroca = useRef<DocumentoTela | null>(null);
   const base = `/api/projetos/${projeto.id}/documentos`;
 
   useEffect(() => {
-    fetch(base, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => setVersoes(d?.versoes ?? {})).catch(() => {});
-  }, [base, projeto.documentos.length]);
+    fetch(base, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { setVersoes(d?.versoes ?? {}); setFalhou(false); }).catch(() => setFalhou(true));
+  }, [base, projeto.documentos.length, tentativa]);
 
   async function excluir(d: DocumentoTela) {
     const sim = await confirmar({ titulo: `Excluir ${d.arquivoNome}?`, mensagem: "O documento sai da obra. A trilha registra a exclusão.", confirmarTexto: "Excluir", perigo: true });
@@ -75,8 +78,9 @@ export function ProjetoDocumentos({ projeto, podeEditar }: { projeto: ProjetoTel
           <Button onClick={() => setEnviando(true)} className="w-full sm:w-auto" data-enviar-documento><Upload className="w-4 h-4" aria-hidden /> Enviar documento</Button>
         </div>
       )}
+      {falhou && <ErroAoCarregar compacto oque="as versões anteriores" onTentar={() => { setFalhou(false); setTentativa((n) => n + 1); }} />}
       {!docs.length ? (
-        <div className="card py-10 text-center" data-documentos-vazio><p className="text-sm font-medium text-ink">Nenhum documento</p></div>
+        <div className="card"><PrimeiraVez frase="Nenhum documento anexado." data-documentos-vazio /></div>
       ) : (
         <ul className="card divide-y divide-surface-border" data-lista-documentos>
           {docs.map((d) => (

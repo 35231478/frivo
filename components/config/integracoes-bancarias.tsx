@@ -52,7 +52,7 @@ export function IntegracoesBancarias() {
     await carregar();
   }
 
-  if (erroCarga) return <ErroAoCarregar mensagem={erroCarga} onTentar={() => void carregar()} />;
+  if (erroCarga) return <ErroAoCarregar oque="as integrações bancárias" motivo={erroCarga} onTentar={() => void carregar()} />;
   if (!bancos) return <p className="text-sm text-ink-subtle text-center py-8">Carregando…</p>;
 
   return (
