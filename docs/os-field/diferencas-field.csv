@@ -18,22 +18,22 @@
 17,Notificações,"Sino, favoritos","Estrela em cada aviso e aba ""Favoritas""",Não existe,detalhe,corrigir
 18,Notificações,"Sino, por dia","Avisos agrupados por ""Ontem"" e pela data",Sem data nenhuma,incomoda,corrigir
 19,Notificações,Central,"""Ir para a central de notificações"", com a tela completa","Só ""Ver pendências de hoje""; não há tela com os avisos passados",muda o trabalho,corrigir
-20,"Ordens de serviço, lista",Período,"Abre com as OS ativas criadas nos últimos três meses, da mais nova para a mais antiga",Abre só com o mês atual; a OS de outro mês não aparece até mudar o período,muda o trabalho,em PR #XXXX
-21,"Ordens de serviço, lista",Ordem das colunas,"Identificador, Tipo, Cliente, Localização","Número, Cliente, Status, Tipo de OS, Abertura, Prevista, Prioridade, Equipe",incomoda,em PR #XXXX
-22,"Ordens de serviço, lista",Coluna Localização,À vista logo depois do Cliente,"Some sozinha a 1440 por falta de espaço, sem aviso",muda o trabalho,em PR #XXXX
-23,"Ordens de serviço, lista",Coluna Responsável,Rolagem para o lado mostra as colunas que não cabem,"Colunas ligadas saem da tabela quando falta espaço (Responsável, Localização, Prevista e Abertura)",incomoda,em PR #XXXX
-24,"Ordens de serviço, lista",Ordenar,Ordena pelas primeiras colunas,Tipo de OS e Localização não ordenam,incomoda,em PR #XXXX
+20,"Ordens de serviço, lista",Período,"Abre com as OS ativas criadas nos últimos três meses, da mais nova para a mais antiga",Abre só com o mês atual; a OS de outro mês não aparece até mudar o período,muda o trabalho,em PR #1509
+21,"Ordens de serviço, lista",Ordem das colunas,"Identificador, Tipo, Cliente, Localização","Número, Cliente, Status, Tipo de OS, Abertura, Prevista, Prioridade, Equipe",incomoda,em PR #1509
+22,"Ordens de serviço, lista",Coluna Localização,À vista logo depois do Cliente,"Some sozinha a 1440 por falta de espaço, sem aviso",muda o trabalho,em PR #1509
+23,"Ordens de serviço, lista",Coluna Responsável,Rolagem para o lado mostra as colunas que não cabem,"Colunas ligadas saem da tabela quando falta espaço (Responsável, Localização, Prevista e Abertura)",incomoda,em PR #1509
+24,"Ordens de serviço, lista",Ordenar,Ordena pelas primeiras colunas,Tipo de OS e Localização não ordenam,incomoda,em PR #1509
 25,"Ordens de serviço, lista",Nome da coluna,"""Identificador"" em OS e Atividades","""Número"" em OS e ""Identificador"" em Atividades",detalhe,em PR #1454
 26,"Ordens de serviço, lista",Menu Colunas,Territórios e Subterritórios,Não existem no Frivo,detalhe,"fica por decisão do Edione: territórios não entram, de 23/12"
-27,"Ordens de serviço, lista",Menu Colunas,Só o Identificador fica travado,Número e Cliente travados,detalhe,em PR #XXXX
-28,"Ordens de serviço, lista",Caixa do cabeçalho,Setinha ao lado com opções de seleção,"Só marca a página; ""Selecionar todos"" aparece depois, na barra de baixo",detalhe,em PR #XXXX
+27,"Ordens de serviço, lista",Menu Colunas,Só o Identificador fica travado,Número e Cliente travados,detalhe,em PR #1509
+28,"Ordens de serviço, lista",Caixa do cabeçalho,Setinha ao lado com opções de seleção,"Só marca a página; ""Selecionar todos"" aparece depois, na barra de baixo",detalhe,em PR #1509
 29,"Ordens de serviço, lista",Seleção em lote,A conferir (falta print),"O botão dizia ""Cancelar (inativar)"", dois nomes para a mesma ação",incomoda,"aprovado no #1450, entra pelo pacote"
 30,"Ordens de serviço, lista",Botões do topo,"Colunas, Filtrar, Atualizar e planilha soltos","Filtros e Mais ações no topo, Colunas na barra da tabela, sem Atualizar",detalhe,fica por decisão do Edione: listas de 12/12
 31,"Ordens de serviço, lista",Contadores,Não tem,"""Sem agendamento"" e ""OS a conferir"" na faixa do período",detalhe,"fica por decisão do Edione: a mais que o Field e ajuda, de 23/12"
-32,"Ordens de serviço, filtros",Aviso,Frase azul diz que as atividades pendentes aparecem com qualquer data,Sem aviso; e o período do mês esconde as pendentes antigas,incomoda,em PR #XXXX
-33,"Ordens de serviço, filtros",Por tipo de OS,Cartão com busca dentro e várias escolhas,"Lista de uma escolha só, sem busca",incomoda,em PR #XXXX
-34,"Ordens de serviço, filtros",Marcador vazio,Filtro sem opções não ocupa espaço com instrução,Três linhas explicando onde criar o marcador,detalhe,em PR #XXXX
-35,"Ordens de serviço, 390",Cartão da OS,Falta print do celular,A caixa de marcar corta a borda do cartão,detalhe,em PR #XXXX
+32,"Ordens de serviço, filtros",Aviso,Frase azul diz que as atividades pendentes aparecem com qualquer data,Sem aviso; e o período do mês esconde as pendentes antigas,incomoda,em PR #1509
+33,"Ordens de serviço, filtros",Por tipo de OS,Cartão com busca dentro e várias escolhas,"Lista de uma escolha só, sem busca",incomoda,em PR #1509
+34,"Ordens de serviço, filtros",Marcador vazio,Filtro sem opções não ocupa espaço com instrução,Três linhas explicando onde criar o marcador,detalhe,em PR #1509
+35,"Ordens de serviço, 390",Cartão da OS,Falta print do celular,A caixa de marcar corta a borda do cartão,detalhe,em PR #1509
 36,OS aberta,Faixa da situação,Não tem; a situação está no cartão da atividade,"Faixa com situação, trilha e próxima ação repetida em todas as abas",incomoda,fica por decisão do Edione: extras da OS de 10/12
 37,OS aberta,Mais opções,Tem Imprimir,Não tem; imprimir só pelo PDF ou pelo relatório,incomoda,corrigir
 38,OS aberta,Mais opções,Quatro itens,"Oito itens: também Faturar, Emitir NFS-e, Reabrir, Ajustar a situação e Cancelar a OS",detalhe,fica por decisão do Edione: extras da OS de 10/12
@@ -51,7 +51,7 @@
 50,"OS aberta, Despesas",Observação da despesa,"Até 5000 letras, com contador","Até 200 letras, sem contador",incomoda,corrigir
 51,"OS aberta, Movimentações",Blocos a mais,Só a lista e a paginação,"A mais: Materiais da OS, Compras, Conferir materiais e Solicitar compra",detalhe,fica por decisão do Edione: extras da OS de 10/12
 52,"OS aberta, Movimentações",Vazio,Título e uma frase,Só o título,detalhe,corrigir
-53,"OS aberta, Anexos",Tamanho,Documentos até 10 MB; imagens e vídeos até 50 MB,Fotos até 3 MB e documentos até 5 MB; o escritório não tem opção de enviar vídeo,muda o trabalho,em PR #XXXX
+53,"OS aberta, Anexos",Tamanho,Documentos até 10 MB; imagens e vídeos até 50 MB,Fotos até 3 MB e documentos até 5 MB; o escritório não tem opção de enviar vídeo,muda o trabalho,em PR #1509
 54,"OS aberta, Anexos",Blocos a mais,Só a lista de anexos,"A mais: ""Fotos por equipamento e documentos"" e ""Relatórios do cliente""; as mesmas fotos em dois lugares",incomoda,"corrigir: uma lista só, com filtro Fotos, Documentos e Relatórios e agrupar por equipamento"
 55,"OS aberta, Comentários",Comunicação interna,"Mesmo campo da externa: ""Digite aqui"", ""Comentar para"", ""Adicionar anexo"" e ""Responder""","Conversa em balões, com câmera e avião; sem escolher para quem",incomoda,corrigir
 56,"OS aberta, Comentários",Terceira conversa,Só interna e externa,"A mais: ""Entre as equipes""",detalhe,fica por decisão do Edione: extras da OS de 10/12
@@ -62,18 +62,18 @@
 61,"OS aberta, Histórico",Filtros,Só a escolha do registro,"A mais: Por dia, Resumo e Tudo, Atendimento, Valores, Sistema",detalhe,"fica por decisão do Edione: a mais que o Field e ajuda, de 23/12"
 62,"OS aberta, Compartilhar",Enquanto carrega,Abre com os botões prontos,"Dizia por um instante ""O pedido de assinatura sai quando a OS é concluída"", mesmo na OS concluída",incomoda,"aprovado no #1450, entra pelo pacote"
 63,"OS aberta, Compartilhar",Opções a mais,Dois blocos: OS e assinatura,"A mais: ""Colher a assinatura na hora"" e ""Relatórios de cada atividade""",detalhe,"fica por decisão do Edione: a mais que o Field e ajuda, de 23/12"
-64,Editar atividade,Responsável,"Cartão próprio com foto, nome, e-mail e botão de trocar","Etiqueta pequena com ""Responsável""; para mudar, ""Tornar responsável"" na outra pessoa",muda o trabalho,em PR #XXXX
-65,Editar atividade,Outros colaboradores,"Bloco separado com contagem (0/10) e ""Adicionar colaboradores""","Mesmo campo da equipe, sem contagem nem limite à vista",incomoda,em PR #XXXX
-66,Editar atividade,Avisos de competência,Não tem,Dois textos e um campo para habilitar competência no meio da escolha de equipe,incomoda,em PR #XXXX
-67,Editar atividade,Enquanto carrega,Não mostra nada errado,"Mostra etiquetas ""? Técnico"", que parecem erro",incomoda,em PR #XXXX
-68,Editar atividade,Botão de salvar,"Preso no rodapé, à direita, só ""Salvar e continuar""","Solto no fim da coluna, com Cancelar ao lado; no celular fica no fim da página",incomoda,em PR #XXXX
-69,Editar atividade,Situação,"Todas as situações, com a cor de cada uma","Só Agendada, Em execução, Concluída e Cancelada, sem cor",incomoda,em PR #XXXX
+64,Editar atividade,Responsável,"Cartão próprio com foto, nome, e-mail e botão de trocar","Etiqueta pequena com ""Responsável""; para mudar, ""Tornar responsável"" na outra pessoa",muda o trabalho,em PR #1509
+65,Editar atividade,Outros colaboradores,"Bloco separado com contagem (0/10) e ""Adicionar colaboradores""","Mesmo campo da equipe, sem contagem nem limite à vista",incomoda,em PR #1509
+66,Editar atividade,Avisos de competência,Não tem,Dois textos e um campo para habilitar competência no meio da escolha de equipe,incomoda,em PR #1509
+67,Editar atividade,Enquanto carrega,Não mostra nada errado,"Mostra etiquetas ""? Técnico"", que parecem erro",incomoda,em PR #1509
+68,Editar atividade,Botão de salvar,"Preso no rodapé, à direita, só ""Salvar e continuar""","Solto no fim da coluna, com Cancelar ao lado; no celular fica no fim da página",incomoda,em PR #1509
+69,Editar atividade,Situação,"Todas as situações, com a cor de cada uma","Só Agendada, Em execução, Concluída e Cancelada, sem cor",incomoda,em PR #1509
 70,Editar atividade,Descrição da conclusão,"Até 6000 letras; a observação, até 5000",Até 10000 nas duas,detalhe,"fica por decisão do Edione: limites só como contador, de 10/12"
-71,Editar atividade,Hora diferente do esperado,"Borda laranja só no campo que difere e ""Ajuste se necessário""","""Ajuste se necessário"" aparece sempre, nos dois campos, sem a borda",detalhe,em PR #XXXX
+71,Editar atividade,Hora diferente do esperado,"Borda laranja só no campo que difere e ""Ajuste se necessário""","""Ajuste se necessário"" aparece sempre, nos dois campos, sem a borda",detalhe,em PR #1509
 72,"Atividades, lista",Data do agendamento,Só a data,"Data com a hora, ou ""(sem horário)"" em cada linha",detalhe,"fica por decisão do Edione: a mais que o Field e ajuda, de 23/12"
-73,"Atividades, lista",Situação e colaborador,Rolagem para o lado mostra mais colunas,Situação e Colaborador escondidos até ligar em Colunas,muda o trabalho,em PR #XXXX
-74,"Atividades, lista",Busca,Busca geral,Só acha pelo número da OS; não acha por cliente,muda o trabalho,em PR #XXXX
-75,"Atividades, 390",Cartão,Falta print do celular,O cartão não mostra a situação nem o técnico,muda o trabalho,em PR #XXXX
+73,"Atividades, lista",Situação e colaborador,Rolagem para o lado mostra mais colunas,Situação e Colaborador escondidos até ligar em Colunas,muda o trabalho,em PR #1509
+74,"Atividades, lista",Busca,Busca geral,Só acha pelo número da OS; não acha por cliente,muda o trabalho,em PR #1509
+75,"Atividades, 390",Cartão,Falta print do celular,O cartão não mostra a situação nem o técnico,muda o trabalho,em PR #1509
 76,"Orçamentos, lista",Período,Abre com todos,Abre só com o mês atual,muda o trabalho,"fica por decisão do Edione: Orçamentos e vendas segue o Conta Azul e abre no mês atual, de 23/12"
 77,"Orçamentos, lista",Colunas,"Identificador, Cliente, Contratante, Nome, Etiquetas, Ordem de serviço","Sem Contratante nem Marcadores, nem no menu Colunas; OS escondida e só com a quantidade",incomoda,corrigir
 78,"Orçamentos, lista",Cliente,Logo ao lado do nome,Só o nome,detalhe,corrigir
