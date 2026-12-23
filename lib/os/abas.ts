@@ -151,6 +151,12 @@ export function abasComPendencia(falta: { chave: string; aba: string }[]): Set<A
   return abas;
 }
 
+/** O que o ponto da aba quer dizer: "Pendente: Conferir o material; …" (o texto de cada pendência que aponta para ela) */
+export function faltaNaAba(falta: { chave: string; aba: string; texto: string }[], aba: AbaOs): string {
+  const textos = falta.filter((p) => abasComPendencia([p]).has(aba)).map((p) => p.texto);
+  return textos.length ? `Pendente: ${textos.join("; ")}` : "";
+}
+
 export interface ContagemAbas {
   /** Os formulários da OS (lib/os/formularios-server › contarFormulariosDaOs) */
   formularios: number;

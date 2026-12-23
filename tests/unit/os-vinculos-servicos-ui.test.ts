@@ -35,6 +35,9 @@ beforeEach(() => {
     if (url.startsWith("/api/ordens/os1/vinculos?buscar=")) return json({ opcoes: [{ id: "os9", numero: "OS-1180", status: "CONCLUIDA", titulo: null, cliente: null }, { id: "os7", numero: "OS-1201", status: "ABERTA", titulo: "Vazamento", cliente: "Hospital" }] });
     if (url === "/api/ordens/os1/vinculos" && metodo === "POST") return json({ ligada: { vinculoId: "v2", id: corpo.vinculadaId, numero: "OS-1201", status: "ABERTA", titulo: "Vazamento", cliente: "Hospital" } }, 201);
     if (url.startsWith("/api/ordens/os1/vinculos?vinculoId=") && metodo === "DELETE") return json({ ok: true });
+    if (url === "/api/ordens/os1/orcamentos" && metodo === "GET") return json([{ id: "orc7", codigo: "ORC-0151", nome: "Troca do compressor", status: "ENVIADO", totalGeral: 1200 }]);
+    if (url === "/api/ordens/os1/orcamentos" && metodo === "POST") return json({ ok: true });
+    if (url === "/api/ordens/osV/vinculos") return json({ ligadas: [] });
     if (url.startsWith("/api/cadastros/")) return json([]);
     return json({});
   }));
@@ -94,6 +97,24 @@ describe("aba Vínculos (igual ao Field)", () => {
     expect(avisos.confirmar).toHaveBeenCalled();
     expect(chamadas.some((c) => c.metodo === "DELETE" && c.url === "/api/ordens/os1/vinculos?vinculoId=v1")).toBe(true);
     expect($$("[data-vinculo='os']")).toHaveLength(1);
+  });
+  it("Adicionar vínculo: escolhe o tipo; o orçamento do mesmo cliente entra pela rota dele", async () => {
+    await montarVinculos();
+    await clicar($("[data-adicionar-vinculo]"));
+    expect($$("[data-tipo-vinculo]").map(txt)).toEqual(["Ordem de serviço", "Orçamento"]);
+    await clicar($("[data-tipo-vinculo='orcamento']"));
+    expect(txt($("[data-opcao-orcamento-vinculo='ORC-0151']"))).toContain("Troca do compressor · Enviado");
+    await clicar($("[data-opcao-orcamento-vinculo='ORC-0151']"));
+    expect(chamadas.find((c) => c.metodo === "POST")).toMatchObject({ url: "/api/ordens/os1/orcamentos", corpo: { orcamentoId: "orc7" } });
+  });
+  it("vazio: o ícone, a frase e o botão no meio (um botão só)", async () => {
+    const { VinculosAba } = await import("@/components/os/ficha/vinculos-aba");
+    caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+    await act(async () => { root.render(createElement(VinculosAba, { osId: "osV", os: {}, podeEditar: true })); });
+    await esperar();
+    expect(txt($("[data-vinculos-vazio]"))).toContain("Nenhum vínculo.");
+    expect($$("[data-adicionar-vinculo]")).toHaveLength(1);
+    expect($("[data-vinculos-vazio] [data-adicionar-vinculo]")).not.toBeNull();
   });
   it("sem editar: só olha (sem adicionar nem desfazer)", async () => {
     await montarVinculos(false);

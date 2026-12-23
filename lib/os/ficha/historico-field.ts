@@ -78,6 +78,34 @@ export function porDia<R extends RegistroHistorico>(registros: readonly R[]): Di
   return [...dias].map(([dia, lista]) => ({ dia, titulo: tituloDoDia(dia), registros: lista }));
 }
 
+/**
+ * O DADO TÉCNICO de um registro (o botão "<>" do Field): o registro como foi gravado, para o suporte e a auditoria.
+ * Só o que já aparece na linha, com os identificadores: nada que a tela não mostre a quem vê o Histórico.
+ */
+export function dadoTecnico(r: RegistroHistorico & { usuarioId?: string | null }): string {
+  return JSON.stringify({
+    id: r.id, acao: r.acao, detalhes: r.detalhes ?? null, usuarioId: r.usuarioId ?? null, usuario: r.usuario?.nome ?? null,
+    criadoEm: new Date(r.criadoEm).toISOString(), alteracoes: r.alteracoes ?? null,
+  }, null, 2);
+}
+
+/** O tipo do registro, para o ícone da linha (components/os/ficha/historico-os) */
+export type TipoDoRegistro = "criacao" | "anexo" | "envio" | "exclusao" | "conclusao" | "agenda" | "material" | "valor" | "vinculo" | "edicao";
+const semAcentos = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export function tipoDoRegistro(acao: string): TipoDoRegistro {
+  const a = semAcentos(acao);
+  if (/exclui|remov|cancel|desfeit|estorn/.test(a)) return "exclusao";
+  if (/vincul/.test(a)) return "vinculo";
+  if (/foto|video|anexo|documento|arquivo/.test(a)) return "anexo";
+  if (/enviad|compartilh|e-mail|whatsapp|aviso|avisad/.test(a)) return "envio";
+  if (/conclu|aceite|confirmad|assinatura/.test(a)) return "conclusao";
+  if (/agend|remarc|prazo|data/.test(a)) return "agenda";
+  if (/material|materiais|produto|separa|estoque|consumo|devolu/.test(a)) return "material";
+  if (/fatur|medicao|orcamento|despesa|nota|valor|servico/.test(a)) return "valor";
+  if (/criad|abert|adicionad/.test(a)) return "criacao";
+  return "edicao";
+}
+
 /** O filtro "Ordem de serviço n": a OS inteira ("os") ou só os registros de uma atividade */
 export const ALVO_OS = "os";
 export function filtrarPorAlvo<R extends RegistroHistorico>(registros: readonly R[], alvo: string): R[] {

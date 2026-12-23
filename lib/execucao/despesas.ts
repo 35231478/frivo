@@ -140,8 +140,8 @@ export async function lancarDespesa(
  * O ESCRITÓRIO lança a despesa pela OS (aba Despesas, "Adicionar despesa", como no Field): na atividade desta OS, em
  * nome do colaborador que gastou. Entra "a aprovar", como a do app, e segue o mesmo caminho: a aprovação em Despesas de
  * campo gera o reembolso (do bolso) ou a conta já paga (paga pela empresa). Nada vai ao financeiro aqui, então
- * não há lançamento em dobro. A política "exige foto" da empresa vale também aqui; "Lançar despesas pelo app" não
- * (é do app). O colaborador vê a despesa no app, mas não corrige nem exclui (quem lançou foi o escritório).
+ * não há lançamento em dobro. O comprovante é opcional aqui (decisão de 23/12, como no Field): sem ele, a despesa leva a
+ * etiqueta "Sem comprovante". A política "exige foto" e "Lançar despesas pelo app" são do app. O colaborador vê a despesa no app, mas não corrige nem exclui (quem lançou foi o escritório).
  */
 export async function lancarDespesaEscritorio(
   empresaId: string, usuarioId: string, osId: string, d: DadosDespesaEscritorio, hoje: string = chaveHojeBR(),
@@ -150,16 +150,14 @@ export async function lancarDespesaEscritorio(
   if (invalida) return erro(422, invalida);
   // "Quem pagou: Empresa" com a conta ou o cartão: só uma conta ativa desta empresa (vira a sugerida na aprovação)
   const contaId = d.pagamento === "EMPRESA" ? d.contaBancariaId ?? null : null;
-  const [atividade, tecnico, politica, conta] = await Promise.all([
+  const [atividade, tecnico, conta] = await Promise.all([
     prisma.atividadeOs.findFirst({ where: { id: d.atividadeId, empresaId, ordemServicoId: osId }, select: { id: true } }),
     prisma.tecnico.findFirst({ where: { id: d.tecnicoId, empresaId, ativo: true }, select: { id: true } }),
-    configDaEmpresa(empresaId),
     contaId ? prisma.contaBancaria.findFirst({ where: { id: contaId, empresaId, ativo: true }, select: { id: true, tipo: true } }) : null,
   ]);
   if (!atividade) return erro(422, "Escolha uma atividade desta OS.");
   if (!tecnico) return erro(422, "Escolha um colaborador ativo da empresa.");
   if (contaId && !conta) return erro(422, MSG_CONTA_INVALIDA);
-  if (politica.exigeFoto && !d.foto) return erro(422, "A empresa pede o comprovante em toda despesa: anexe a foto do cupom.");
   if (d.foto) {
     const v = validarDataUrl(d.foto, "cupom.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_CUPOM, mensagemTipo: "Anexe a foto do cupom (JPG, PNG, WEBP ou HEIC)." });
     if (!v.ok) return erro(400, v.erro);
@@ -179,7 +177,7 @@ export async function lancarDespesaEscritorio(
   // O mesmo aviso "Despesa para aprovar" da despesa do app (menos para quem lançou)
   agendarPush(() => notificarDespesa({
     empresaId, despesaId: criada.id, situacao: "ENVIADA", autorUsuarioId: usuarioId,
-    descricao: descricao || NOME_CATEGORIA[d.categoria], valor: d.valor, url: URL_DESPESAS_ESCRITORIO,
+    descricao: descricao?.slice(0, 200) || NOME_CATEGORIA[d.categoria], valor: d.valor, url: URL_DESPESAS_ESCRITORIO,
   }));
   return { ok: true, status: 201, dados: { id: criada.id } };
 }
@@ -389,6 +387,8 @@ export interface DespesaEscritorio {
   decididoPor: string | null; decididoEm: string | null; contaPagar: { id: string; numero: string; status: string } | null; criadoEm: string;
   /** Paga pela empresa: como o técnico disse que pagou (DINHEIRO | CARTAO) e a conta ou o cartão que pagou */
   meio: string | null; contaQuePagou: string | null;
+  /** Sem a foto do cupom, a lista mostra "Sem comprovante" */
+  temFoto?: boolean;
   /** D7 — o que o colaborador corrigiu pelo app antes da decisão (a mais recente primeiro) */
   correcoes: { em: string; detalhes: string }[];
   /** REEMBOLSO — a conta do reembolso (do grupo, antecipada ou avulsa) e a antecipação */
@@ -495,7 +495,7 @@ export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {})
     orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }], skip: f.skip, take: f.take ?? 500,
     select: {
       id: true, categoria: true, valor: true, data: true, pagamento: true, descricao: true, status: true, motivoRecusa: true, decididoPorId: true, decididoEm: true, criadoEm: true,
-      antecipadaEm: true, antecipacaoMotivo: true, pagamentoMeio: true, contaBancaria: { select: { nome: true } },
+      antecipadaEm: true, antecipacaoMotivo: true, pagamentoMeio: true, contaBancaria: { select: { nome: true } }, foto: { select: { despesaId: true } },
       tecnico: { select: { nome: true } }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true } }, contaPagar: { select: { id: true, numero: true, status: true } },
       reembolsoConta: { select: { id: true, numero: true, status: true, reembolsoTipo: true, dataVencimento: true, dadosPagamentoPendentes: true } },
     },
@@ -516,7 +516,7 @@ export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {})
       os: d.ordemServico ? { id: d.ordemServico.id, numero: d.ordemServico.chamadoNumero ?? d.ordemServico.numero } : null,
       status: d.status as StatusDespesa, motivoRecusa: d.motivoRecusa, decididoPor: d.decididoPorId ? nomes.get(d.decididoPorId) ?? null : null,
       decididoEm: d.decididoEm?.toISOString() ?? null, contaPagar: d.contaPagar, criadoEm: d.criadoEm.toISOString(),
-      meio: d.pagamentoMeio, contaQuePagou: d.contaBancaria?.nome ?? null,
+      meio: d.pagamentoMeio, contaQuePagou: d.contaBancaria?.nome ?? null, temFoto: !!d.foto,
       correcoes: correcoes.get(d.id) ?? [],
       reembolso: r ? { id: r.id, numero: r.numero, status: r.status, tipo: r.reembolsoTipo, dia: r.dataVencimento ? chaveDiaCivil(r.dataVencimento) : null, dadosPendentes: r.dadosPagamentoPendentes } : null,
       antecipacao: d.antecipadaEm ? { em: d.antecipadaEm.toISOString(), motivo: d.antecipacaoMotivo } : null,

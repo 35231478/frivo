@@ -17,6 +17,7 @@ import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { InputData } from "@/components/ui/input-data";
 import { toast } from "@/components/ui/avisos";
 import { chaveHojeBR } from "@/lib/fuso";
+import { OBSERVACAO_MAX_ESCRITORIO } from "@/lib/execucao/despesa-escritorio";
 import { CATEGORIAS_DESPESA, type CategoriaDespesa, type Pagamento } from "@/lib/tecnico/despesas";
 import { contaSugerida, gruposDoSeletor, type ContaDaEmpresa } from "@/lib/financeiro/despesa-campo-conta";
 
@@ -45,7 +46,7 @@ export function colaboradorDaAtividade(a: AtividadeDaDespesa | undefined): strin
 }
 
 /** O que falta para lançar, na ordem da tela (vazio = pode lançar) */
-export function faltaNaDespesaDoEscritorio(f: FormDespesa, exigeFoto = false, temContas = false): string[] {
+export function faltaNaDespesaDoEscritorio(f: FormDespesa, temContas = false): string[] {
   const falta: string[] = [];
   if (!f.atividadeId) falta.push("a atividade");
   if (!f.categoria) falta.push("o tipo");
@@ -56,7 +57,6 @@ export function faltaNaDespesaDoEscritorio(f: FormDespesa, exigeFoto = false, te
   // Sem conta cadastrada, a empresa ainda lança: a conta é escolhida (ou cadastrada) na aprovação
   if (f.pagamento === "EMPRESA" && temContas && !f.contaBancariaId) falta.push("a conta ou o cartão que pagou");
   if (f.categoria === "OUTROS" && f.descricao.trim().length < 3) falta.push("a observação (em Outros, descreva a despesa)");
-  if (exigeFoto && !f.foto) falta.push("o comprovante");
   return falta;
 }
 
@@ -78,8 +78,6 @@ export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
   const [colaboradores, setColaboradores] = useState<Colaborador[] | null>(null);
   // As contas ativas da empresa para "Quem pagou: Empresa" (null = carregando; a falha vira lista vazia)
   const [contas, setContas] = useState<ContaDaEmpresa[] | null>(null);
-  // O padrão da empresa é exigir a foto do cupom (lib/reembolso/config); a política lida abaixo pode liberar
-  const [exigeFoto, setExigeFoto] = useState(true);
   const [nomeArquivo, setNomeArquivo] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -90,10 +88,6 @@ export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
     fetch("/api/tecnicos", { cache: "no-store" })
       .then(async (r) => (r.ok ? r.json() : []))
       .then((l) => { if (vivo) setColaboradores(Array.isArray(l) ? l.map((t: Colaborador) => ({ id: t.id, nome: t.nome })) : []); }, () => { if (vivo) setColaboradores([]); });
-    // A política da empresa ("exige foto"): quem não vê o financeiro fica com o padrão (exige), e o servidor confere de todo jeito
-    fetch("/api/despesas-campo/politica", { cache: "no-store" })
-      .then(async (r) => (r.ok ? (await r.json())?.config : null))
-      .then((c) => { if (vivo && c) setExigeFoto(!!c.exigeFoto); }, () => {});
     fetch("/api/despesas-campo/contas", { cache: "no-store" })
       .then(async (r) => (r.ok ? (await r.json())?.contas : []))
       .then((l) => {
@@ -123,7 +117,7 @@ export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
     try { muda("foto", await lerArquivo(arq)); setNomeArquivo(arq.name); setErro(null); } catch { setErro("Não foi possível ler o arquivo."); }
   }
 
-  const falta = faltaNaDespesaDoEscritorio(f, exigeFoto, !!contas?.length);
+  const falta = faltaNaDespesaDoEscritorio(f, !!contas?.length);
   async function lancar() {
     if (falta.length) return;
     setSalvando(true); setErro(null);
@@ -202,10 +196,11 @@ export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
           ))}
         </fieldset>
         <FormField label="Observação" required={f.categoria === "OUTROS"}>
-          <Textarea value={f.descricao} onChange={(e) => muda("descricao", e.target.value)} maxLength={200} rows={2} data-campo-despesa="observacao" />
+          <Textarea value={f.descricao} onChange={(e) => muda("descricao", e.target.value)} maxLength={OBSERVACAO_MAX_ESCRITORIO} rows={3} data-campo-despesa="observacao" />
+          <p className="mt-1 text-right text-xs text-ink-muted tabular-nums" data-contador-observacao>{f.descricao.length}/{OBSERVACAO_MAX_ESCRITORIO}</p>
         </FormField>
         <div className="space-y-1.5">
-          <p className="text-sm font-medium text-ink">Comprovante{exigeFoto && <span className="text-atrasado ml-0.5" aria-hidden>*</span>}</p>
+          <p className="text-sm font-medium text-ink">Comprovante <span className="font-normal text-ink-muted">(opcional)</span></p>
           {f.foto ? (
             <div className="flex items-center gap-2 text-sm" data-comprovante-anexado>
               <Paperclip className="w-4 h-4 text-ink-muted" aria-hidden />

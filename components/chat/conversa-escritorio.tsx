@@ -48,7 +48,9 @@ async function buscarOs(q: string): Promise<OsDoDia[]> {
 const comAbrir = (t: { texto: string; abrir: string | null }, abrir?: (chave: string) => void, pode?: (chave: string) => boolean) =>
   ({ texto: t.texto, ...(t.abrir && abrir && (pode?.(t.abrir) ?? true) && { rotuloAbrir: "Abrir", onAbrir: () => abrir(t.abrir!) }) });
 
-export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, semPermissao, abrirOs, podeCorrigirFoto = false, abrirConversa, podeAbrirConversa, podeVerOs = true }: {
+export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, semPermissao, abrirOs, podeCorrigirFoto = false, abrirConversa, podeAbrirConversa, podeVerOs = true, comentario }: {
+  /** Aba Comentários da OS: o campo como no Field, com o "Comentar para" (ver ConversaChat) */
+  comentario?: React.ReactNode;
   /** Varredura do chat: sem "OS › Visualizar", não há "Outra OS" (a pesquisa de OS pede essa permissão) */
   podeVerOs?: boolean;
   /** Só oferece "Abrir" no aviso quando quem vê tem acesso à conversa de destino (o setor que atende, ou a principal) */
@@ -201,7 +203,7 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
   // A OS herdada de uma citada que não é do dia entra como opção do seletor
   const opcoes = osEscolhida?.os && !osDoDia.some((o) => o.osId === osEscolhida.os!.osId) ? [...osDoDia, osEscolhida.os] : osDoDia;
   return (
-    <ConversaChat className={className} mensagens={juntarComFila(servidor, locais)} carregando={carregando} erro={erro && !servidor.length ? erro : null}
+    <ConversaChat className={className} comentario={comentario} mensagens={juntarComFila(servidor, locais)} carregando={carregando} erro={erro && !servidor.length ? erro : null}
       somenteLeitura={conversaOsFechada ? MSG_CONVERSA_OS_FECHADA : !daPessoa && somenteLeitura(status) ? MSG_OS_CANCELADA : setorInativo ? MSG_SETOR_INATIVO : null} podeEscrever={podeEscrever}
       avisos={avisos.map((a) => ({ id: a.id, criadoEm: a.criadoEm, ...comAbrir(textoDoAviso(a, setorId ? `setor:${setorId}` : "principal", true), abrirConversa, podeAbrirConversa) }))}
       semPermissao={semPermissao ?? "Para escrever nesta conversa é preciso poder editar a OS."}

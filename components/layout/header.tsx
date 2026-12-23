@@ -206,7 +206,8 @@ export function gerarBreadcrumb(pathname: string, nomes: ReadonlyMap<string, str
     acc += "/" + seg;
     const label =
       ROTULOS_ROTA[seg] ??
-      (ehIdDeRegistro(seg) ? nomes.get(seg) ?? "Detalhes" : seg.charAt(0).toUpperCase() + seg.slice(1));
+      // Endereço que não é pasta do painel (um código que não existe): nunca o código como nome
+      (ehIdDeRegistro(seg) || !temPaginaNoPainel(acc, ehIdDeRegistro) ? nomes.get(seg) ?? "Detalhes" : seg.charAt(0).toUpperCase() + seg.slice(1));
     itens.push({ label, href: acc, temPagina: temPaginaNoPainel(acc, ehIdDeRegistro) });
   }
   // Os modelos de checklist da frota moram em /configuracoes, mas são da Frota (o portão pede Veículos, não

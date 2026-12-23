@@ -60,6 +60,14 @@ export function cartoesDeAnexos(galeria: { fotos: FotoGaleria[]; documentos: Doc
   return todos;
 }
 
+/** Os filtros da lista (decisão de 23/12: uma lista só). A assinatura do cliente conta como documento */
+export type FiltroAnexos = "todos" | "fotos" | "documentos" | "relatorios";
+const cabe = (c: Pick<CartaoAnexo, "tipo">, f: FiltroAnexos) => f === "todos" || (f === "fotos" ? c.tipo === "foto" : f === "documentos" ? c.tipo !== "foto" : false);
+export const filtrarPorTipo = (cartoes: readonly CartaoAnexo[], f: FiltroAnexos): CartaoAnexo[] => cartoes.filter((c) => cabe(c, f));
+export const contarAnexos = (cartoes: readonly CartaoAnexo[]) => ({
+  todos: cartoes.length, fotos: filtrarPorTipo(cartoes, "fotos").length, documentos: filtrarPorTipo(cartoes, "documentos").length,
+});
+
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export function filtrarAnexos(cartoes: readonly CartaoAnexo[], busca: string): CartaoAnexo[] {
