@@ -19,6 +19,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR } from "@/lib/fuso";
 import { nomeDaEmpresa } from "@/lib/empresa/nome";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { emailConfigAtiva, enviarEmail } from "@/lib/email";
 import { emailContatoPrincipal, whatsappContatoPrincipal } from "@/lib/cliente/cobranca-destino";
 import { whatsappLink } from "@/lib/utils";
@@ -507,7 +508,7 @@ export async function enviarAditivo(empresaId: string, projetoId: string, aditiv
       if (!email) throw new ErroProjeto(null, "O cliente não tem e-mail no cadastro. Cadastre o e-mail ou envie por WhatsApp.", 422);
       const r = await enviarEmail(empresaId, {
         tipo: "PROJETO_ADITIVO", para: email, referenciaId: a.id, referenciaTipo: "ProjetoAditivo",
-        variaveis: { cliente_nome: obra.cliente.nomeFantasia ?? obra.cliente.nome, aditivo: tituloAditivo(a.numero), obra: nomeObra, valor: reais(Number(a.valor)), link_documento: publicUrl },
+        variaveis: { cliente_nome: nomeExibido(obra.cliente), aditivo: tituloAditivo(a.numero), obra: nomeObra, valor: reais(Number(a.valor)), link_documento: publicUrl },
       }).catch(() => ({ ok: false, erro: "Erro no envio." }));
       emailEnviado = r.ok;
       if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail.";

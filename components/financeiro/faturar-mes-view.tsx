@@ -197,7 +197,7 @@ function ResumoGerado({ resumo, onFechar }: { resumo: ResumoFaturamento; onFecha
 /** "1.248 clientes": a contagem com o ponto de milhar (a tela em páginas mostra o total de todas) */
 const qtd = (n: number, um: string, varios: string) => plural(n, um, varios).replace(/^\d+/, n.toLocaleString("pt-BR"));
 
-export function FaturarMesView({ dados }: { dados: AFaturar }) {
+export function FaturarMesView({ dados, notaJunto = false }: { dados: AFaturar; /** "Gerar faturas" também emite a NFS-e (módulo fiscal e permissão) */ notaJunto?: boolean }) {
   const router = useRouter();
   const [marcadas, setMarcadas] = useState<Set<string>>(() => marcacaoInicial(dados));
   // Depois do "Gerar faturas" (ou outra competência) a lista é outra: tudo o que pode ser cobrado volta marcado
@@ -231,10 +231,12 @@ export function FaturarMesView({ dados }: { dados: AFaturar }) {
 
   async function gerar() {
     if (!t.clientes || gerando) return;
+    // A nota não tem volta simples: a confirmação diz que ela também sai
+    const avisoNota = notaJunto ? " As NFS-e são emitidas junto." : "";
     const ok = await confirmar({
       titulo: "Gerar faturas",
       // Quem tem "Com aprovação" recebe o boletim de medição; os outros, a nota (a etiqueta e a dica do cliente dizem)
-      mensagem: `Faturas de ${plural(t.clientes, "cliente", "clientes")}, total de ${formatarMoeda(t.bruto)}.`,
+      mensagem: `Faturas de ${plural(t.clientes, "cliente", "clientes")}, total de ${formatarMoeda(t.bruto)}.${avisoNota}`,
       confirmarTexto: "Gerar faturas",
     });
     if (!ok) return;

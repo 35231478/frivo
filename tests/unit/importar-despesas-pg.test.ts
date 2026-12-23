@@ -15,6 +15,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 import { gerarCsv } from "@/lib/folha/planilha";
+import { corrigindoErros } from "../util/importacao-corrigida";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_importar_despesas_${process.pid}`;
@@ -37,7 +38,7 @@ const L = (o: Partial<Record<(typeof CAB)[number], string>> = {}) => {
   return CAB.map((k) => b[k] ?? "");
 };
 
-async function importar(arquivo: File, etapa: "previa" | "confirmar" = "confirmar") {
+async function enviarPlanilha(arquivo: File, etapa: "previa" | "confirmar" = "confirmar") {
   const fd = new FormData();
   fd.append("arquivo", arquivo);
   fd.append("etapa", etapa);
@@ -45,6 +46,7 @@ async function importar(arquivo: File, etapa: "previa" | "confirmar" = "confirma
   const res: Response = await mod.POST(new NextRequest("http://localhost/api/importacao/despesas", { method: "POST", body: fd }), { params: Promise.resolve({ entidade: "despesas" }) });
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
+const importar = corrigindoErros(enviarPlanilha);
 async function previaDesfazer(id: string) {
   const mod = await import("@/app/api/importacao/lotes/[id]/route");
   const res: Response = await mod.GET(new Request(`http://localhost/api/importacao/lotes/${id}`), { params: Promise.resolve({ id }) });

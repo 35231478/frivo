@@ -1,0 +1,45 @@
+"use client";
+
+import Link from "next/link";
+import { FileUp } from "lucide-react";
+import { ImportarFotosEquipamentos } from "@/components/implantacao/importar-fotos-equipamentos";
+import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
+import { useModulos } from "@/components/providers/modulos-provider";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { planilhasDaCentral } from "@/lib/importacao/central";
+import { IMPORTACOES } from "@/lib/importacao/entidades";
+
+/** Uma linha por planilha, com o botão que abre o assistente (modelo, conferência e importação) de cada uma */
+export function ImportarDadosClient() {
+  const { pode } = usePermissoes();
+  const modulos = useModulos();
+  const grupos = planilhasDaCentral(pode, modulos.tem);
+  const fotos = pode("equipamentos", "editar") && modulos.tem("equipamentos");
+  if (!grupos.length) return <p className="card p-4 text-sm text-ink-muted" data-sem-planilha>Nenhuma planilha liberada para este perfil de acesso.</p>;
+  const linha = "flex items-center justify-between gap-3 px-4 py-3";
+  return (
+    <div className="space-y-5" data-importar-dados>
+      {grupos.map((g) => (
+        <section key={g.titulo}>
+          <h2 className="text-sm font-semibold text-ink mb-2">{g.titulo}</h2>
+          <ul className="bg-white rounded-card border border-surface-border divide-y divide-surface-linha">
+            {g.planilhas.map((p) => {
+              const nome = IMPORTACOES[p.entidade].plural;
+              return (
+                <li key={p.entidade} className={linha} data-planilha={p.entidade}>
+                  <span className="text-sm text-ink first-letter:uppercase">{nome}</span>
+                  {p.href
+                    ? <Link href={p.href} className="btn-secondary inline-flex items-center gap-2 text-sm shrink-0" aria-label={`Importar ${nome}`} data-importar={p.entidade}><FileUp className="w-4 h-4" aria-hidden /> Importar</Link>
+                    : <ImportarPlanilha entidade={p.entidade} rotulo="Importar" />}
+                </li>
+              );
+            })}
+            {fotos && g.planilhas.some((p) => p.entidade === "equipamentos") && (
+              <li className={linha} data-planilha="fotos"><span className="text-sm text-ink">Fotos dos equipamentos</span><ImportarFotosEquipamentos rotulo="Importar" /></li>
+            )}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}

@@ -5,6 +5,7 @@ import { ConteudoUrl, FiltroSelectUrl, ListaUrl, PaginacaoUrl } from "@/componen
 import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { Dica } from "@/components/ui/dica";
 import Link from "next/link";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { prisma } from "@/lib/prisma";
 import { marcarPrazosVencidos, whereEtapaVenceHoje } from "@/lib/prazo-server";
@@ -102,7 +103,7 @@ export default async function EtapasComPrazoPage({
                         <span className="font-mono text-primary-600">{p.ordemServico.numero}</span> · {p.nome}
                       </p>
                       <p className="text-xs text-ink-muted truncate">
-                        {p.ordemServico.cliente.nomeFantasia ?? p.ordemServico.cliente.nome}
+                        {nomeExibido(p.ordemServico.cliente)}
                         {atual && ` · Etapa atual: ${atual.nome} (${LABELS_RESPONSAVEL_PRAZO[atual.responsavel]})`}
                       </p>
                     </div>

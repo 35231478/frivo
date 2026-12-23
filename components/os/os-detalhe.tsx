@@ -8,6 +8,7 @@ import { totalDeAnexos } from "@/lib/os/ficha/anexos-field";
 import { OsSeparacao, materiaisDaOs } from "@/components/os/os-separacao";
 import { PainelConferir } from "@/components/os/conferir/painel-conferir";
 import { conferirEFaturar } from "@/lib/os/painel-conferir";
+import { tudoFaturado } from "@/lib/faturamento/fatura";
 import { produtosForaDaSeparacao, resumoSeparacao } from "@/lib/estoque/separacao";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { OsAdicionais } from "@/components/os/os-adicionais";
@@ -18,6 +19,7 @@ import { DadosDaOs, DadosDoCliente, RecolhidoFrivo, ResumoDaOs } from "@/compone
 import { EditarAtividadePagina, TrilhaEditarAtividade } from "@/components/os/ficha/editar-atividade";
 import { toast } from "@/components/ui/avisos";
 import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import type { DestinoAcao } from "@/lib/os/ficha/proxima-acao";
 import { AtendimentoOs, visitaComAtendimento } from "@/components/os/ficha/atendimento";
 import { FichaOs } from "@/components/os/ficha/ficha-os";
@@ -151,6 +153,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const painelRef = useRef<HTMLElement>(null);
   const [painelDestacado, setPainelDestacado] = useState(false);
   const destaqueTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Cada "Agendar visita" da OS sem atividade abre o formulário da nova (o número muda a cada pedido) */
+  const [pedirNova, setPedirNova] = useState(0);
   function irAoPainel() {
     painelRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
     painelRef.current?.focus?.({ preventScroll: true });
@@ -229,6 +233,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
       // "Agendar visita" com a atividade já criada e sem data: abre a atividade, onde a data se escolhe
       const semData = d.agendar ? (os.atividades ?? []).find((a: any) => a.status === "AGENDADA" && !a.dataAgendada) : null;
       if (semData) { setEditandoAtividade(semData); return; }
+      // OS sem atividade: "Agendar visita" já abre o formulário da nova atividade no painel
+      if (d.nova) setPedirNova((v) => v + 1);
       setTimeout(irAoPainel, 0); return;
     }
     if (d.tipo === "conferir") { abrirConferir(); return; }
@@ -263,7 +269,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
 
   const conteudo: Record<Exclude<AbaOs, "geral">, () => React.ReactNode> = {
     formularios: () => (
-      <FormulariosAba osId={os.id} fotos={os.galeria?.fotos ?? []} podeEditar={pode("ordens", "editar")} onContagem={setFormulariosQtd}
+      <FormulariosAba osId={os.id} fotos={os.galeria?.fotos ?? []} podeEditar={pode("ordens", "editar")} onContagem={setFormulariosQtd} onMudou={() => router.refresh()}
         onVerVisita={(atividadeId) => {
           trocarAba("geral");
           setAbrirVisita((v) => ({ id: atividadeId, vez: (v?.vez ?? 0) + 1 }));
@@ -408,7 +414,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
           {/* Parte 5c: o painel Conferir (o que foi lançado e o que vai para a fatura, numa lista só), logo abaixo */}
           {conferindo && (
             <PainelConferir ref={conferirRef} os={os} verValores={verValores} podeEditar={pode("ordens", "editar")}
-              faturarJunto={conferirEFaturar({ conferir: pode("ordens", "conferirMateriais"), faturar: temFinanceiro && pode("financeiro", "medicoes"), concluir: pode("ordens", "concluir") }, { contrato: !!os.contrato, nadaACobrar: !!os.nadaACobrar })}
+              faturarJunto={conferirEFaturar({ conferir: pode("ordens", "conferirMateriais"), faturar: temFinanceiro && pode("financeiro", "medicoes"), concluir: pode("ordens", "concluir") }, { contrato: !!os.contrato, nadaACobrar: !!os.nadaACobrar, jaFaturada: tudoFaturado(os.faturamento) })}
               onFechar={() => setConferindo(false)} onMudou={() => { setVersaoMateriais((v) => v + 1); router.refresh(); }}
               onDecidir={() => irAoDestino({ tipo: "bloco", bloco: "adicionais" })} />
           )}
@@ -440,12 +446,12 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
           <ForaDoPlanoOs osId={os.id} itens={os.foraDoPlano ?? []} />
 
           {/* O ATENDIMENTO NA FRENTE (parte 2): as visitas, com os equipamentos atendidos */}
-          <AtendimentoOs ref={painelRef} os={os} destacado={painelDestacado} onMudou={() => router.refresh()} onVerRelatorio={() => irPara("relatorios")} abrirVisita={abrirVisita}
+          <AtendimentoOs ref={painelRef} os={os} destacado={painelDestacado} onMudou={() => router.refresh()} onVerRelatorio={() => irPara("relatorios")} abrirVisita={abrirVisita} abrirNova={pedirNova}
             onEditarAtividade={(a) => { setEditandoAtividade(a); document.querySelector("[data-os-central]")?.scrollIntoView?.({ block: "start" }); }}
             rodape={
               /* Aceite do cliente: a prova de quem confirmou fecha o atendimento. Aguardando, sem faixa: o status está na frase
                  do topo e enviar, copiar o link e colher a assinatura estão no botão "Pedir a confirmação do cliente" ou no Compartilhar */
-              <AceiteNaOs controle={pedidoAceite} numero={os.numero} cliente={os.cliente?.nomeFantasia ?? os.cliente?.nome ?? ""} />
+              <AceiteNaOs controle={pedidoAceite} numero={os.numero} cliente={os.cliente ? nomeExibido(os.cliente) : ""} />
             } />
 
           {/* Serviços adicionais pedidos na visita: os das visitas que já começaram aparecem no equipamento, dentro do

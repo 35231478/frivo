@@ -201,6 +201,19 @@ describe("limite da Vercel", () => {
     expect(fonte).toContain(`["orcamentos/[id]", () => import("@/app/api/orcamentos/[id]/rota")],`);
   });
 
+  it("tempo do grupo: rota que não declara maxDuration nunca fica com menos que os 300 s do projeto na Vercel", () => {
+    const tempo = (...duracoes: (number | null)[]) =>
+      planejar(duracoes.map((maxDuration, i) => ({ padrao: `x/[id]/r${i}`, prefixo: "x", arquivo: `app/api/x/[id]/r${i}/route.ts`, fora: null, maxDuration })))[0].maxDuration;
+    expect(tempo(60, null)).toBe(300); // alguma não declara: o maior entre o declarado e 300
+    expect(tempo(60, 800, null)).toBe(800);
+    expect(tempo(60, 30)).toBe(60); // todas declaram: o maior delas
+    expect(tempo(null, null)).toBeNull(); // nenhuma declara: o grupo também não, e vale o padrão do projeto
+    for (const g of grupos.filter((x) => x.maxDuration !== null)) {
+      const piso = g.rotas.map((r) => r.maxDuration ?? 300);
+      expect(g.maxDuration, g.prefixo).toBe(Math.max(...piso));
+    }
+  });
+
   it("só com VERCEL, CI ou FRIVO_AGRUPAR_ROTAS=1", () => {
     expect([{ VERCEL: "1" }, { CI: "true" }, { FRIVO_AGRUPAR_ROTAS: "1" }].map(deveAgrupar)).toEqual([true, true, true]);
     expect([{}, { VERCEL: "" }, { CI: "" }, { FRIVO_AGRUPAR_ROTAS: "0" }].map(deveAgrupar)).toEqual([false, false, false, false]);

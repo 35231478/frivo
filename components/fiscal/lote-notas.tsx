@@ -2,11 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Download, MoreHorizontal, Settings } from "lucide-react";
+import Link from "next/link";
+import { Building2, Download, FileArchive, MoreHorizontal, Plus, Printer, Settings } from "lucide-react";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { PARAMS_PERIODO } from "@/lib/periodo";
+import { MSG_LOTE_VAZIO } from "@/lib/nfse/lote";
+import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
+import { cn } from "@/lib/utils";
 
 /** Os parâmetros de período da URL da tela (o lote é do mesmo período que a lista mostra) */
 export function paramsDoPeriodo(sp: Pick<URLSearchParams, "get">): Record<string, string> {
@@ -19,6 +23,27 @@ export function paramsDoPeriodo(sp: Pick<URLSearchParams, "get">): Record<string
 }
 
 const BOTAO_MAIS = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt whitespace-nowrap";
+const imprimir = () => window.print();
+/** O CSV sai com os filtros e a ordem da tela (a rota lê os mesmos parâmetros da URL) */
+const exportar = () => { window.location.href = `/api/fiscal/notas/exportar${window.location.search}`; };
+
+/**
+ * Os botões do topo, na ordem do Conta Azul: Nova venda, Exportar, Imprimir (e Mais ações, ao lado). "Nova venda" abre a
+ * nova fatura, para quem fatura (Financeiro › Faturas). No celular, Exportar e Imprimir vão para o Mais ações.
+ */
+export function BotoesTopoNotas() {
+  const { pode } = usePermissoes();
+  return (
+    <div className="ml-auto flex items-center gap-2 print:hidden" data-topo-notas>
+      {pode("financeiro", "medicoes") && (
+        <Link href="/financeiro/faturas/nova" className="btn-primary shrink-0 h-9 py-0" data-nova-venda><Plus className="w-4 h-4" aria-hidden /> Nova venda</Link>
+      )}
+      <button type="button" onClick={exportar} className={cn(BOTAO_MAIS, "hidden md:inline-flex")} data-exportar><Download className="w-4 h-4" aria-hidden /> Exportar</button>
+      <button type="button" onClick={imprimir} className={cn(BOTAO_MAIS, "hidden md:inline-flex")} data-imprimir><Printer className="w-4 h-4" aria-hidden /> Imprimir</button>
+    </div>
+  );
+}
+
 const notas = (q: number) => (q === 1 ? "1 nota" : `${q} notas`);
 
 /**
@@ -29,7 +54,7 @@ const notas = (q: number) => (q === 1 ? "1 nota" : `${q} notas`);
 export function LoteNotas({ vazio = false }: { vazio?: boolean } = {}) {
   const searchParams = useSearchParams();
   const qs = useMemo(() => new URLSearchParams(paramsDoPeriodo(searchParams)).toString(), [searchParams]);
-  const { somenteLeitura } = usePermissoes();
+  const { somenteLeitura, pode } = usePermissoes();
   const [baixando, setBaixando] = useState(false);
 
   async function baixar() {
@@ -50,19 +75,28 @@ export function LoteNotas({ vazio = false }: { vazio?: boolean } = {}) {
   }
 
   return (
-    <div className="ml-auto shrink-0">
+    <div className="shrink-0 print:hidden">
       <MenuAcoes rotulo="Mais ações" largura="min-w-64" ocupado={baixando}
         gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /> Mais ações</>}
         classeGatilho={BOTAO_MAIS} dadosGatilho={{ "data-mais-acoes-notas": "" }}>
         {(fechar) => (
           <>
-            <ItemMenu id="baixar-periodo" icone={Download} dados={{ "data-lote-baixar": "" }} desabilitado={baixando || vazio} motivo={baixando ? "Montando o zip…" : vazio ? "O período não tem nota." : null}
+            <div className="md:hidden" role="none">
+              <ItemMenu id="exportar" icone={Download} onClick={() => { fechar(); exportar(); }}>Exportar</ItemMenu>
+              <ItemMenu id="imprimir" icone={Printer} onClick={() => { fechar(); imprimir(); }}>Imprimir</ItemMenu>
+            </div>
+            <ItemMenu id="baixar-periodo" icone={FileArchive} dados={{ "data-lote-baixar": "" }} desabilitado={baixando || vazio} motivo={baixando ? "Montando o zip…" : vazio ? MSG_LOTE_VAZIO : null}
               onClick={() => { fechar(); void baixar(); }}>
               Baixar as NFS-e do período
             </ItemMenu>
             {!somenteLeitura && (
               <ItemMenu id="dados-fiscais" icone={Settings} href="/financeiro/fiscal" onClick={fechar} dados={{ "data-dados-fiscais": "" }}>
                 Dados fiscais e certificado
+              </ItemMenu>
+            )}
+            {!somenteLeitura && pode("configuracoes", "visualizar") && (
+              <ItemMenu id="dados-empresa" icone={Building2} href={hrefSecaoConfig("empresa")} onClick={fechar} dados={{ "data-dados-empresa": "" }}>
+                Dados da empresa
               </ItemMenu>
             )}
           </>

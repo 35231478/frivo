@@ -8,12 +8,16 @@ import { modulosDesligados } from "@/lib/modulos/servidor";
 import { pode } from "@/lib/permissoes";
 import { carregarImplantacao } from "@/lib/implantacao/servidor";
 import { HREF_IMPLANTACAO } from "@/lib/implantacao/etapas";
+import { carregarPrimeirosPassos, empresaComecouAgora } from "@/lib/implantacao/primeiros-passos-servidor";
 import {
   CHAVE_PREFERENCIA_INICIO, CONTEXTOS_INICIO, PADRAO_EMPRESA, aplicarPreferenciaInicio, contextoDoUsuario, lerPreferenciaInicio,
   opcoesVisiveis, resolverTelaInicial, rotaDeSempre, rotuloTelaInicial,
   type AlteracaoPreferenciaInicio, type ContextoInicio, type PreferenciaInicio, type QuemInicia, type TelaInicialEmpresa,
   type TelaInicialResolvida,
 } from "./tela-inicial";
+
+/** Empresa criada agora: o Início, com os Primeiros passos (6 itens), e não as 11 etapas da Implantação. */
+export const ROTA_PRIMEIROS_PASSOS = "/dashboard";
 
 /** A escolha da empresa (sem a linha de configurações: o padrão, igual ao DEFAULT das colunas). */
 export async function telaInicialDaEmpresa(empresaId: string): Promise<{ [C in keyof TelaInicialEmpresa]-?: string }> {
@@ -52,7 +56,11 @@ export async function resolverTelaInicialDoUsuario(u: UsuarioDaSessao): Promise<
 export async function rotaInicialDoUsuario(u: UsuarioDaSessao): Promise<string> {
   try {
     const tela = await resolverTelaInicialDoUsuario(u);
-    if (tela.origem !== "usuario" && tela.contexto === "escritorio" && (await implantacaoPrimeiro(u))) return HREF_IMPLANTACAO;
+    if (tela.origem !== "usuario" && tela.contexto === "escritorio" && (await implantacaoPrimeiro(u))) {
+      if (!(await empresaComecouAgora(u.empresaId))) return HREF_IMPLANTACAO;
+      // Fechou o cartão (ou terminou): a tela inicial de sempre
+      if (await carregarPrimeirosPassos(u)) return ROTA_PRIMEIROS_PASSOS;
+    }
     return tela.rota;
   } catch {
     return rotaDeSempre(u);

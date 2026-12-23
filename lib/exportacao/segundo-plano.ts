@@ -56,7 +56,7 @@ export async function pedirExportacao(o: { empresaId: string; usuario: { id: str
   // Sem o registro no histórico, a completa não é pedida: os dois gravam juntos
   return prisma.$transaction(async (tx) => {
     const e = await tx.exportacaoDados.create({ data: dados, select: { id: true } });
-    await historicoDaCompleta(tx, { empresaId: o.empresaId, usuarioId: o.usuario.id, acao: "Pediu a exportação completa dos dados", mudancas: [`Fotos: ${o.comFotos ? "Sim" : "Não"}`] });
+    await historicoDaCompleta(tx, { empresaId: o.empresaId, usuarioId: o.usuario.id, acao: "Pediu o Backup da conta", mudancas: [`Fotos: ${o.comFotos ? "Sim" : "Não"}`] });
     return e;
   });
 }
@@ -290,7 +290,7 @@ export async function abrirDownload(o: {
     await tx.exportacaoDadosDownload.create({
       data: { exportacaoId: e.id, empresaId: o.empresaId, usuarioId: o.usuario.id, usuarioNome: o.usuario.nome, ip: o.ip?.slice(0, 64) ?? null, navegador: o.navegador?.slice(0, 300) ?? null, criadoEm: agora },
     });
-    if (completa) await historicoDaCompleta(tx, { empresaId: o.empresaId, usuarioId: o.usuario.id, acao: "Baixou a exportação completa dos dados" });
+    if (completa) await historicoDaCompleta(tx, { empresaId: o.empresaId, usuarioId: o.usuario.id, acao: "Baixou o Backup da conta" });
   });
   const a = await armazenamento();
   let i = 0;

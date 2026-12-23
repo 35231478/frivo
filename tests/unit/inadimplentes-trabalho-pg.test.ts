@@ -123,6 +123,16 @@ describe.skipIf(!URL_PG)("Inadimplentes, tela de trabalho (PostgreSQL real)", ()
     expect((await GET(req("/api/financeiro/inadimplentes/historico?clienteId=c1"))).status).toBe(403);
   });
 
+  it("Enviar lembrete pelo Frivo: o e-mail que não sai volta com o motivo e nada fica no histórico", async () => {
+    const { POST } = await import("@/app/api/financeiro/inadimplentes/lembrete/route");
+    logar();
+    const antes = await prisma.contaReceberEvento.count({ where: { contaReceberId: "cr1" } });
+    const r = await POST(req("/api/financeiro/inadimplentes/lembrete", { clienteId: "c1", contas: ["cr1"], canal: "email", enviar: true }));
+    expect(r.status).toBe(422);
+    expect((await r.json()).erro).toBeTruthy();
+    expect(await prisma.contaReceberEvento.count({ where: { contaReceberId: "cr1" } })).toBe(antes);
+  });
+
   it("Enviar lembrete: registra a cobrança só nas contas em aberto do cliente e da empresa; a conta passa para Em andamento", async () => {
     const { POST } = await import("@/app/api/financeiro/inadimplentes/lembrete/route");
     logar();
@@ -159,7 +169,7 @@ describe.skipIf(!URL_PG)("Inadimplentes, tela de trabalho (PostgreSQL real)", ()
       const el: any = await Pagina({ searchParams: Promise.resolve({ aba: "resolvidas" }) });
       expect(el.props.abaInicial).toBe("resolvidas");
       expect(el.props.resolvidas.map((c: any) => c.numero)).toEqual(["CR-9", "CR-7", "CR-5"]);
-      expect(el.props.remetente).toEqual({ empresa: "Clima Fictício", pix: "12345678000190" });
+      expect(el.props.remetente).toEqual({ empresa: "Clima Fictício", pix: "12345678000190", emailAtivo: false });
       expect((await Pagina({ searchParams: Promise.resolve({ aba: "x" }) }) as any).props.abaInicial).toBe("atrasadas");
     } finally {
       vi.useRealTimers();

@@ -14,6 +14,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 
 export interface VendasClientesViewProps {
   visao: VisaoClientes;
@@ -78,6 +79,7 @@ export function VendasClientesView(p: VendasClientesViewProps) {
 
 function Maiores({ linhas, total, maiorPct: maiorDeTodas, pagina }: NonNullable<VendasClientesViewProps["maiores"]> & { pagina?: VendasClientesViewProps["pagina"] }) {
   const maiorPct = maiorDeTodas ?? Math.max(1, ...linhas.map((l) => l.percentual));
+  const quadro = useQuadroRelatorio({ titulo: "Maiores clientes" });
   return (
     <>
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-vendas-clientes>
@@ -89,7 +91,7 @@ function Maiores({ linhas, total, maiorPct: maiorDeTodas, pagina }: NonNullable<
       {linhas.length === 0 ? (
         <div className="card px-3 py-6 text-sm text-ink-muted text-center" data-vazio>Nenhuma venda no período.</div>
       ) : (
-        <div className="card overflow-hidden" data-tabela-maiores-clientes>
+        <div {...quadro.cartao} data-tabela-maiores-clientes>
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
               Maiores clientes
@@ -97,7 +99,8 @@ function Maiores({ linhas, total, maiorPct: maiorDeTodas, pagina }: NonNullable<
             </h2>
             <span className="text-xs text-ink-muted">{qtd(pagina?.total ?? linhas.length, "cliente", "clientes")}</span>
           </div>
-          <div className="overflow-x-auto">
+          {quadro.barra}
+          <div {...quadro.rolagem}>
             <table className="min-w-full text-sm">
               <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                 <tr>
@@ -118,7 +121,7 @@ function Maiores({ linhas, total, maiorPct: maiorDeTodas, pagina }: NonNullable<
                   <tr key={l.clienteId} className="hover:bg-surface-alt/40" data-cliente-vendas={l.clienteId}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal max-sm:text-xs">
                       <span className="text-ink-muted tabular-nums mr-1.5">{l.posicao}.</span>
-                      <Link href={`/clientes/${l.clienteId}`} className="font-medium text-ink hover:text-acento hover:underline">{l.nome}</Link>
+                      {l.clienteId ? <Link href={`/clientes/${l.clienteId}`} className="font-medium text-ink hover:text-acento hover:underline">{l.nome}</Link> : l.nome}
                     </th>
                     <td className={cn(celula, "text-ink-muted")}>{l.vendas}</td>
                     <td className={cn(celula, "text-ink font-medium")}>{valor(l.valor)}</td>
@@ -161,6 +164,7 @@ function Maiores({ linhas, total, maiorPct: maiorDeTodas, pagina }: NonNullable<
 }
 
 function SemComprar({ linhas, resumo, minimo, pagina }: NonNullable<VendasClientesViewProps["semComprar"]> & { minimo: number | null; pagina?: VendasClientesViewProps["pagina"] }) {
+  const quadro = useQuadroRelatorio({ titulo: "Sem comprar" });
   return (
     <>
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-sem-comprar>
@@ -172,7 +176,7 @@ function SemComprar({ linhas, resumo, minimo, pagina }: NonNullable<VendasClient
       {linhas.length === 0 ? (
         <div className="card px-3 py-6 text-sm text-ink-muted text-center" data-vazio>Nenhum cliente nesta faixa.</div>
       ) : (
-        <div className="card overflow-hidden" data-tabela-sem-comprar>
+        <div {...quadro.cartao} data-tabela-sem-comprar>
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
               {minimo ? `Sem comprar há mais de ${minimo} dias` : "Clientes pela última compra"}
@@ -180,7 +184,8 @@ function SemComprar({ linhas, resumo, minimo, pagina }: NonNullable<VendasClient
             </h2>
             <span className="text-xs text-ink-muted">{qtd(pagina?.total ?? linhas.length, "cliente", "clientes")}</span>
           </div>
-          <div className="overflow-x-auto">
+          {quadro.barra}
+          <div {...quadro.rolagem}>
             <table className="min-w-full text-sm">
               <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                 <tr>
@@ -195,7 +200,7 @@ function SemComprar({ linhas, resumo, minimo, pagina }: NonNullable<VendasClient
                 {linhas.map((l) => (
                   <tr key={l.clienteId} className="hover:bg-surface-alt/40" data-cliente-sem-comprar={l.clienteId}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal max-sm:text-xs">
-                      <Link href={`/clientes/${l.clienteId}`} className="font-medium text-ink hover:text-acento hover:underline">{l.nome}</Link>
+                      {l.clienteId ? <Link href={`/clientes/${l.clienteId}`} className="font-medium text-ink hover:text-acento hover:underline">{l.nome}</Link> : l.nome}
                     </th>
                     <td className={cn(celula, "text-ink-muted")}>{l.ultima ? dataBr(l.ultima) : "Nunca comprou"}</td>
                     <td className={cn(celula, l.dias != null && l.dias > 90 ? "text-atrasado font-medium" : "text-ink")}>{l.dias == null ? "–" : l.dias}</td>

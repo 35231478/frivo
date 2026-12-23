@@ -85,26 +85,35 @@ export function regraValePara(aplicaEm: string | null | undefined, tipo: TipoIte
 
 const centavos = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-/** O preço pela regra: catálogo + percentual, nunca negativo */
-export function precoPelaRegra(valorCatalogo: number, percentual: number): number {
+/**
+ * O preço pela regra: catálogo + percentual, ou catálogo + reais, nunca negativo. Item sem preço no catálogo continua
+ * sem preço: somar reais a zero inventaria um valor de venda.
+ */
+export function precoPelaRegra(valorCatalogo: number, percentual: number, valor: number | null = null): number {
+  if (valor != null) return valorCatalogo > 0 ? Math.max(0, centavos(valorCatalogo + valor)) : 0;
   return Math.max(0, centavos(valorCatalogo * (1 + percentual / 100)));
 }
 
-export interface RegraTabela { percentual: number; aplicaEm: AplicaEm }
+/** `valor` preenchido = regra em reais (o percentual fica 0) */
+export interface RegraTabela { percentual: number; valor?: number | null; aplicaEm: AplicaEm }
 
 /** A regra da tabela (null = sem regra) a partir das colunas gravadas */
-export function regraDaTabela(t: { regraPercentual?: unknown; regraAplicaEm?: string | null }): RegraTabela | null {
+export function regraDaTabela(t: { regraPercentual?: unknown; regraValor?: unknown; regraAplicaEm?: string | null }): RegraTabela | null {
+  const v = t.regraValor == null || t.regraValor === "" ? 0 : Number(t.regraValor);
+  if (Number.isFinite(v) && v !== 0) return { percentual: 0, valor: v, aplicaEm: aplicaDaRegra(t.regraAplicaEm) };
   if (t.regraPercentual == null || t.regraPercentual === "") return null;
   const p = Number(t.regraPercentual);
   if (!Number.isFinite(p) || p === 0) return null;
-  const a = t.regraAplicaEm === "SERVICOS" || t.regraAplicaEm === "PRODUTOS" ? t.regraAplicaEm : "TODOS";
-  return { percentual: p, aplicaEm: a };
+  return { percentual: p, aplicaEm: aplicaDaRegra(t.regraAplicaEm) };
 }
+const aplicaDaRegra = (a: string | null | undefined): AplicaEm => (a === "SERVICOS" || a === "PRODUTOS" ? a : "TODOS");
+const reais = (n: number) => `R$ ${Math.abs(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** "20% de desconto em serviços e produtos" / "10% acima em produtos" */
 export function textoDaRegra(r: RegraTabela): string {
   const n = Math.abs(r.percentual).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
   const onde = { TODOS: "serviços e produtos", SERVICOS: "serviços", PRODUTOS: "produtos" }[r.aplicaEm];
+  if (r.valor != null) return r.valor < 0 ? `${reais(r.valor)} de desconto em ${onde}` : `${reais(r.valor)} a mais em ${onde}`;
   return r.percentual < 0 ? `${n}% de desconto em ${onde}` : `${n}% acima em ${onde}`;
 }
 
@@ -134,7 +143,7 @@ export function precoNaTabela(
     };
   }
   if (regra && regraValePara(regra.aplicaEm, item.tipo)) {
-    return { valorFinal: precoPelaRegra(item.valorCatalogo, regra.percentual), tipoPreco: "REGRA", descontoPercent: regra.percentual < 0 ? -regra.percentual : null };
+    return { valorFinal: precoPelaRegra(item.valorCatalogo, regra.percentual, regra.valor ?? null), tipoPreco: "REGRA", descontoPercent: regra.percentual < 0 ? -regra.percentual : null };
   }
   return null;
 }
@@ -186,5 +195,6 @@ export function metodoDeAjuste(r: RegraTabela | null): string {
   if (!r) return "Manual";
   const n = Math.abs(r.percentual).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
   const onde = { TODOS: "serviços e produtos", SERVICOS: "serviços", PRODUTOS: "produtos" }[r.aplicaEm];
+  if (r.valor != null) return `${r.valor < 0 ? "−" : "+"}${reais(r.valor)} em ${onde}`;
   return `${r.percentual < 0 ? "−" : "+"}${n}% em ${onde}`;
 }

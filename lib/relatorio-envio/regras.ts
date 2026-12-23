@@ -101,6 +101,17 @@ export const CAMPOS_MENSAGEM = [
 export type CampoMensagem = (typeof CAMPOS_MENSAGEM)[number]["campo"];
 export type DadosMensagem = Record<CampoMensagem, string>;
 
+/** De onde vem cada campo (a gaveta "Variáveis disponíveis") */
+export const ORIGEM_CAMPO: Record<CampoMensagem, string> = {
+  contato_nome: "Nome do contato que recebe, no cadastro do cliente",
+  servico: "Serviço da OS",
+  quantidade_equipamentos: "Quantidade de equipamentos atendidos na visita",
+  localizacao: "Local da OS",
+  numero_os: "Número da OS",
+  link_relatorio: "Link do relatório, gerado no envio. Obrigatório na mensagem",
+  empresa_nome: "Nome fantasia ou nome, em Configurações › Dados da empresa",
+};
+
 export const MENSAGEM_PADRAO = [
   "Olá, {{contato_nome}}.",
   "Segue o relatório do serviço de {{empresa_nome}}.",

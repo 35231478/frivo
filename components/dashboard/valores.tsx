@@ -3,11 +3,14 @@
 import { createContext, useContext, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
+import { ValorQueCabe } from "@/components/ui/valor-que-cabe";
+import { guardarPreferenciaPainel } from "@/lib/dashboard/preferencia-painel";
 import { alternarOcultos, COOKIE_OCULTAR_VALORES, VALOR_OCULTO } from "@/lib/dashboard/visao-geral";
 
 /**
  * "Ocultar valores" do Painel (o olho do Conta Azul): um contexto que todo R$ da página lê. O servidor manda o estado
- * lido do cookie (por usuário, neste navegador), então a página já nasce escondida, sem piscar o número.
+ * guardado na conta da pessoa (vale em qualquer computador), então a página já nasce escondida, sem piscar o número. O
+ * cookie deste navegador continua gravado: é a reserva de quem escolheu antes e de quando a rede falha.
  */
 const Ctx = createContext<{ ocultos: boolean; alternar: () => void }>({ ocultos: false, alternar: () => {} });
 
@@ -25,6 +28,7 @@ export function ValoresDoPainel({ usuarioId, iniciais, children }: { usuarioId: 
     setOcultos(novo);
     const umAno = 60 * 60 * 24 * 365;
     document.cookie = `${COOKIE_OCULTAR_VALORES}=${alternarOcultos(lerCookie(), usuarioId, novo)}; path=/; max-age=${umAno}; samesite=lax`;
+    void guardarPreferenciaPainel({ ocultarValores: novo });
   }
   return (
     <Ctx.Provider value={{ ocultos, alternar }}>
@@ -52,8 +56,11 @@ export function Rs({ valor, className, prefixoMenor }: { valor: number; classNam
   if (!prefixoMenor) return <span className={cn("tabular-nums whitespace-nowrap", className)} data-rs>{texto}</span>;
   const [rs, ...resto] = texto.split(/\s/);
   return (
-    <span className={cn("tabular-nums whitespace-nowrap", className)} data-rs>
-      <span className="text-[0.55em] font-medium mr-1 align-[0.15em]">{rs}</span>{resto.join(" ")}
+    <span className={cn("tabular-nums block", className)} data-rs>
+      {/* O "R$" pequeno vale mais ou menos dois traços na medida: valor de nove dígitos não passa do cartão no celular */}
+      <ValorQueCabe texto={`--${resto.join(" ")}`}>
+        <span className="text-[0.55em] font-medium mr-1 align-[0.15em]">{rs}</span>{resto.join(" ")}
+      </ValorQueCabe>
     </span>
   );
 }

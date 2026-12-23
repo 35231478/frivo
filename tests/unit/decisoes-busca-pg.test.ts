@@ -99,6 +99,20 @@ describe.skipIf(!URL_PG)("D1 — busca do topo (PostgreSQL real)", () => {
       os("osCancelada", "e1", "c1", "uGestor", { status: "CANCELADA" }),
       os("osE2", "e2", "c2", "uOutra"),
     ] });
+    // Prova de 22/12: contas a receber, contas a pagar e fornecedores (e as telas) também são achados
+    await prisma.contaReceber.createMany({ data: [
+      { id: "cr1", empresaId: "e1", clienteId: "c1", numero: "CR-501", descricao: "Manutenção Gelo", valor: 450, dataVencimento: hoje },
+      { id: "crExcl", empresaId: "e1", clienteId: "c1", numero: "CR-502", descricao: "Manutenção Gelo excluída", valor: 10, excluidaEm: hoje },
+      { id: "crE2", empresaId: "e2", clienteId: "c2", numero: "CR-501", descricao: "Manutenção Gelo", valor: 99 },
+    ] });
+    await prisma.contaPagar.createMany({ data: [
+      { id: "cp1", empresaId: "e1", numero: "CP-77", fornecedor: "Gelo Peças", descricao: "Gás R-410A", valorTotal: 300, saldoRestante: 300 },
+      { id: "cpE2", empresaId: "e2", numero: "CP-77", fornecedor: "Gelo Peças", descricao: "Gás", valorTotal: 1, saldoRestante: 1 },
+    ] });
+    await prisma.fornecedor.createMany({ data: [
+      { id: "f1", empresaId: "e1", nome: "Gelo Peças", documento: "11444777000161" },
+      { id: "fE2", empresaId: "e2", nome: "Gelo Peças da Outra" },
+    ] });
   }, 300_000);
 
   afterAll(async () => {
@@ -208,5 +222,35 @@ describe.skipIf(!URL_PG)("D1 — busca do topo (PostgreSQL real)", () => {
     expect(json.grupos[0].itens).toHaveLength(LIMITE_POR_GRUPO);
     expect((await buscar("p")).json).toEqual({ grupos: [] });
     expect((await buscar("  ")).json).toEqual({ grupos: [] });
+  });
+
+  it("contas a receber, contas a pagar e fornecedores da empresa, cada grupo com a permissão da tela (prova de 22/12)", async () => {
+    logar("uAdm");
+    const r = (await buscar("gelo")).json;
+    expect(porGrupo(r)).toEqual({ receber: ["cr1"], pagar: ["cp1"], fornecedores: ["f1"] });
+    const itens = Object.fromEntries(r.grupos.flatMap((g: any) => g.itens.map((i: any) => [i.id, i])));
+    expect(itens.cr1.href).toBe("/financeiro/contas-receber?conta=cr1");
+    expect(itens.cr1.rotulo).toBe("CR-501 · Manutenção Gelo");
+    expect(itens.cp1.href).toBe("/financeiro/contas-pagar?conta=cp1");
+    expect(itens.f1.href).toBe("/financeiro/fornecedores?q=Gelo+Pe%C3%A7as");
+    expect(porGrupo((await buscar("CP-77")).json)).toEqual({ pagar: ["cp1"] });
+    expect(porGrupo((await buscar("11.444.777/0001-61")).json)).toEqual({ fornecedores: ["f1"] });
+    // Financeiro › Visualizar sem Contas a receber: as despesas e os fornecedores, sem as receitas
+    logar("uNada");
+    expect(porGrupo((await buscar("gelo")).json)).toEqual({ pagar: ["cp1"], fornecedores: ["f1"] });
+    // Sem o financeiro: nada disso
+    logar("uGestor");
+    expect((await buscar("gelo")).json).toEqual({ grupos: [] });
+    logar("uOutra");
+    expect(porGrupo((await buscar("gelo")).json)).toEqual({ receber: ["crE2"], pagar: ["cpE2"], fornecedores: ["fE2"] });
+  });
+
+  it("as telas vêm primeiro, só as que a pessoa pode abrir (a busca de funcionalidades)", async () => {
+    logar("uNada");
+    const r = (await buscar("conciliação")).json;
+    expect(r.grupos[0].id).toBe("telas");
+    expect(r.grupos[0].itens.map((i: any) => i.href)).toContain("/financeiro/contas-financeiras");
+    logar("uSoCli");
+    expect(JSON.stringify((await buscar("conciliação")).json)).not.toContain("/financeiro/");
   });
 });

@@ -4,8 +4,8 @@
  *  - contas financeiras com o saldo inicial (banco pelo código, a padrão é uma só), o plano de categorias e os centros
  *    entram pela planilha e saem pelo desfazer;
  *  - a planilha de pessoas: quem é só fornecedor não vira cliente; quem é só cliente não vira fornecedor;
- *  - a planilha grande grava em partes: o que entrou está no lote (pode ser desfeito), enviar de novo grava o resto e
- *    o que já entrou fica de fora (não é erro); o desfazer também anda em partes e só marca o lote no fim.
+ *  - a planilha entra inteira ou não entra: sem tempo para terminar, nada fica; o desfazer anda em partes e só marca o
+ *    lote no fim.
  *   PG_TESTE_URL="postgresql://postgres:postgres@localhost:5432/postgres" npx vitest run tests/unit/mudanca-sistema-pg
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,6 +14,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { permissoesTotais } from "@/lib/permissoes";
 import { gerarCsv } from "@/lib/folha/planilha";
+import { corrigindoErros } from "../util/importacao-corrigida";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_mudanca_sistema_${process.pid}`;
@@ -29,7 +30,7 @@ const fmt = (d: string) => d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$
 const CNPJ_A = "11222333000181", CNPJ_F = "11444777000161", CNPJ_AMBOS = "45723174000110";
 
 const csv = (linhas: (string | number)[][], nome = "planilha.csv") => new File([gerarCsv(linhas.map((l) => l.map(String)))], nome, { type: "text/csv" });
-async function importar(entidade: string, arquivo: File, etapa: "previa" | "confirmar" = "confirmar") {
+async function enviarPlanilha(entidade: string, arquivo: File, etapa: "previa" | "confirmar" = "confirmar") {
   const fd = new FormData();
   fd.append("arquivo", arquivo);
   fd.append("etapa", etapa);
@@ -37,6 +38,7 @@ async function importar(entidade: string, arquivo: File, etapa: "previa" | "conf
   const res: Response = await mod.POST(new NextRequest(`http://localhost/api/importacao/${entidade}`, { method: "POST", body: fd }), { params: Promise.resolve({ entidade }) });
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
+const importar = corrigindoErros(enviarPlanilha);
 async function desfazer(id: string) {
   const mod = await import("@/app/api/importacao/lotes/[id]/desfazer/route");
   const res: Response = await mod.POST(new Request(`http://localhost/api/importacao/lotes/${id}/desfazer`, { method: "POST" }), { params: Promise.resolve({ id }) });
@@ -125,7 +127,7 @@ describe.skipIf(!URL_PG)("mudança de sistema (PostgreSQL real)", () => {
     expect(f.json).toMatchObject({ criados: 2, comErro: 0 });
     const c = await importar("clientes", pessoas());
     expect(c.json).toMatchObject({ criados: 2, comErro: 0 });
-    expect(c.json.fora).toEqual([{ linha: 3, rotulo: "Gás Frio (fictício)", erros: ["Só fornecedor na coluna perfil: não entra como cliente. Importe a mesma planilha em Fornecedores."] }]);
+    expect(c.json.fora).toEqual([{ linha: 3, rotulo: "Gás Frio (fictício)", erros: ["A coluna perfil diz Fornecedor: não entra como cliente. Importe a mesma planilha em Fornecedores."] }]);
     expect((await prisma.cliente.findMany({ where: { empresaId: "e1" }, orderBy: { nome: "asc" } })).map((x: any) => x.nome)).toEqual(["Clínica Alfa (fictícia)", "Elétrica Volt (fictícia)"]);
     expect((await prisma.fornecedor.findMany({ where: { empresaId: "e1" }, orderBy: { nome: "asc" } })).map((x: any) => x.nome)).toEqual(["Elétrica Volt (fictícia)", "Gás Frio (fictício)"]);
 
@@ -145,23 +147,31 @@ describe.skipIf(!URL_PG)("mudança de sistema (PostgreSQL real)", () => {
     expect(semPermissao.json.analise.linhas[0].erros.join(" ")).toMatch(/é do fornecedor “Gás Frio \(fictício\)”/);
   });
 
-  it("planilha grande: grava em partes (o que entrou fica no lote), enviar de novo grava o resto sem duplicar; o desfazer anda em partes", async () => {
+  it("planilha grande: sem tempo para terminar, nada entra; com tempo, entra inteira; enviar de novo não duplica; o desfazer anda em partes", async () => {
     await prisma.cliente.create({ data: { id: "cA", empresaId: "e1", nome: "Clínica Alfa (fictícia)", cpfCnpj: fmt(CNPJ_A), tipoPessoa: "JURIDICA" } });
     const servidor = await import("@/lib/importacao/servidor");
     const { analisar } = await import("@/lib/importacao/motor");
     const { IMPORTACOES } = await import("@/lib/importacao/entidades");
     const linhas = [["cnpj_cpf", "descricao", "valor", "vencimento", "categoria"], ...Array.from({ length: 60 }, (_, i) => [fmt(CNPJ_A), `Mensalidade ${i + 1}`, "150,00", "10/01/2027", "Receitas de Serviços"])];
-    // 1ª ida sem tempo: só o 1º bloco entra (cada ida anda), o resto fica pendente
     const ctx = await servidor.carregarContexto("receitas", "e1", false, () => true);
-    const r1 = await servidor.gravarImportacao("receitas", analisar(linhas, IMPORTACOES.receitas, ctx), "e1", { usuarioId: "u1", arquivo: "contas_a_receber.csv", orcamentoMs: 0 });
-    expect(r1).toMatchObject({ criados: servidor.TAMANHO_LOTE, pendentes: 60 - servidor.TAMANHO_LOTE });
-    const lote1 = await prisma.importacaoLote.findUnique({ where: { id: r1.loteId }, include: { _count: { select: { itens: true } } } });
-    expect(lote1).toMatchObject({ criados: 50, _count: { itens: 50 } });
+    const analise = analisar(linhas, IMPORTACOES.receitas, ctx);
+    // Sem tempo: a transação inteira volta, sem conta, sem evento e sem lote
+    await prisma.$executeRawUnsafe(`CREATE OR REPLACE FUNCTION ${SCHEMA}.demora() RETURNS trigger AS $$ BEGIN PERFORM pg_sleep(0.05); RETURN NEW; END $$ LANGUAGE plpgsql`);
+    await prisma.$executeRawUnsafe(`CREATE TRIGGER demora BEFORE INSERT ON ${SCHEMA}.contas_receber FOR EACH ROW EXECUTE FUNCTION ${SCHEMA}.demora()`);
+    await expect(servidor.gravarImportacao("receitas", analise, "e1", { usuarioId: "u1", arquivo: "contas_a_receber.csv", tempoMs: 1 })).rejects.toThrow(/não terminou a tempo\. Nada foi gravado\./);
+    await prisma.$executeRawUnsafe(`DROP TRIGGER demora ON ${SCHEMA}.contas_receber`);
+    expect([await prisma.contaReceber.count(), await prisma.contaReceberEvento.count(), await prisma.importacaoLote.count()]).toEqual([0, 0, 0]);
 
-    // 2ª ida pela rota: o resto entra; o que já entrou fica de fora (não é erro)
-    const r2 = await importar("receitas", csv(linhas));
-    expect(r2.json).toMatchObject({ criados: 10, comErro: 0, pendentes: 0 });
-    expect(r2.json.fora).toHaveLength(50);
+    const r1 = await servidor.gravarImportacao("receitas", analise, "e1", { usuarioId: "u1", arquivo: "contas_a_receber.csv" });
+    expect(r1.criados).toBe(60);
+    const lote1 = await prisma.importacaoLote.findUnique({ where: { id: r1.loteId }, include: { _count: { select: { itens: true } } } });
+    expect(lote1).toMatchObject({ criados: 60, _count: { itens: 60 } });
+    expect(new Set((await prisma.contaReceber.findMany({ select: { numero: true } })).map((c: any) => c.numero)).size).toBe(60);
+
+    // O mesmo arquivo de novo: tudo fica de fora, nada duplica
+    const r2 = await importar("receitas", csv(linhas), "previa");
+    r2.json.fora = r2.json.analise.linhas.filter((l: any) => l.status === "fora");
+    expect(r2.json.fora).toHaveLength(60);
     expect(r2.json.fora[0].erros[0]).toMatch(/^Já lançada: CR-/);
     expect(await prisma.contaReceber.count({ where: { empresaId: "e1", excluidaEm: null } })).toBe(60);
 
@@ -169,11 +179,11 @@ describe.skipIf(!URL_PG)("mudança de sistema (PostgreSQL real)", () => {
     const { desfazerLote } = await import("@/lib/importacao/lotes");
     const dctx = { empresaId: "e1", pode: () => true, temModulo: () => true, usuarioId: "u1" };
     const d1 = await desfazerLote(r1.loteId!, { ...dctx, orcamentoMs: 0 });
-    expect(d1).toMatchObject({ apagados: 1, restantes: 49 });
+    expect(d1).toMatchObject({ apagados: 1, restantes: 59 });
     expect((await prisma.importacaoLote.findUnique({ where: { id: r1.loteId } })).desfeitoEm).toBeNull();
     const d2 = await desfazer(r1.loteId!);
-    expect(d2.json).toMatchObject({ ok: true, apagados: 49, restantes: 0 });
+    expect(d2.json).toMatchObject({ ok: true, apagados: 59, restantes: 0 });
     expect((await prisma.importacaoLote.findUnique({ where: { id: r1.loteId } })).desfeitoEm).not.toBeNull();
-    expect(await prisma.contaReceber.count({ where: { empresaId: "e1", excluidaEm: null } })).toBe(10);
+    expect(await prisma.contaReceber.count({ where: { empresaId: "e1", excluidaEm: null } })).toBe(0);
   });
 });

@@ -1,18 +1,19 @@
 import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
 import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/components/acoes-massa/selecao";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
-import { temAcaoMassa } from "@/lib/acoes-massa/acoes";
+import { temAcaoMassa, type AcaoItem } from "@/lib/acoes-massa/acoes";
 import type { Metadata } from "next";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
-import { whereClientes } from "@/lib/listas/filtros";
+import { whereClientes, whereFornecedoresAvulsos } from "@/lib/listas/filtros";
 import { formatarCpfCnpj, formatarData, formatarTelefone, cn, LABELS_SEGMENTO } from "@/lib/utils";
 import { calcularStatusFinanceiroEmLote, COR_STATUS_FINANCEIRO_CALC } from "@/lib/status-financeiro";
 import { Prisma } from "@prisma/client";
 import Link from "next/link";
 import { filtroOrdens, ordemSemVolumeDosOutros } from "@/lib/escopo/proprios";
 import { Plus, FileCheck, Phone, MessageCircle } from "lucide-react";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { TopoListaClientes } from "@/components/clientes/topo-lista-clientes";
 import { etiquetasEmUso } from "@/lib/clientes/etiquetas-server";
 import { visitasDosClientes } from "@/lib/clientes/visitas-server";
@@ -20,17 +21,17 @@ import { ehOrdemDeVisita, ordenarPorVisita, SEM_VISITAS } from "@/lib/clientes/v
 import { ordenarPorNomeExibido } from "@/lib/clientes/nome-exibido";
 
 import { ClienteAcoes } from "@/components/clientes/cliente-acoes";
-import { abaPerfil, abasVisiveis, NAVEGACAO_CLIENTES, abaTemFornecedoresAvulsos, hrefFornecedorAvulso, perfisDoCliente, textoDoTipo, perfisDoFornecedor, podePerfilFornecedor, podeVerClientes, podeVerFornecedores, whereClientesDaAba, type AbaPerfil, type Perfis } from "@/lib/clientes/perfis";
+import { abaPerfil, abasVisiveis, NAVEGACAO_CLIENTES, abaTemFornecedoresAvulsos, chaveDoAvulso, hrefFornecedorAvulso, perfisDoCliente, situacaoDaLista, textoDoTipo, perfisDoFornecedor, podePerfilFornecedor, podeVerClientes, podeVerFornecedores, whereClientesDaAba, type AbaPerfil, type Perfis } from "@/lib/clientes/perfis";
 import { PerfisEmLote } from "@/components/clientes/etiquetas-perfil";
 import { redirect } from "next/navigation";
-import { digitos } from "@/lib/documento";
-import { Pencil } from "lucide-react";
+import { AcoesComBotao } from "@/components/ui/menu-acoes";
 import { CopiarDocumento } from "@/components/clientes/copiar-documento";
 import { telefoneDaLista, type TelefoneDaLista } from "@/lib/clientes/lista";
 import { hrefOsDoCliente } from "@/lib/navegacao/links-os";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
 import { ORDEM_CLIENTES, ORDEM_PADRAO_CLIENTES } from "@/lib/listas/ordenacao";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { PLANILHA } from "@/lib/planilha";
 import { satisfacaoDosClientes } from "@/lib/clientes/satisfacao-server";
@@ -61,7 +62,7 @@ export default async function ClientesPage({
   const orderBy = ordemPrisma(ordem, ORDEM_CLIENTES, ORDEM_PADRAO_CLIENTES) as Prisma.ClienteOrderByWithRelationInput[];
 
   // "Só inadimplentes" (e o status financeiro dos links antigos) filtra no banco: a lista não lê todos os clientes
-  // para calcular um por um. "Mostrar inativos" mostra só os inativos.
+  // para calcular um por um. A situação (?inativos=) é a parte da faixa: Ativo (o padrão), Inativo ou Todos.
   // "clinica" também acha "Clínica" (lib/busca-sem-acento)
   const semAcento = busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, busca) : [];
   const filtroSp = { busca, status, segmento, inativos, inadimplentes, etiqueta, perfil };
@@ -70,17 +71,10 @@ export default async function ClientesPage({
   const { where: whereSemAba } = whereClientes(empresaId, { ...filtroSp, perfil: "todos" }, semAcento, { clientes: true, fornecedores: true });
   // Quem existe só como fornecedor (sem cliente ligado) entra nas abas Todos e Fornecedores. Os filtros que só
   // existem no cliente (segmento, etiqueta, situação financeira) deixam esses de fora.
-  const soFiltrosComuns = !segmento && !status && !inadimplentes && !etiqueta;
-  const buscaDig = digitos(busca);
-  const whereAvulsos = {
-    empresaId, clienteId: null, perfilFornecedor: true, ativo: inativos !== "1",
-    ...(busca.trim() && { OR: [
-      { nome: { contains: busca.trim(), mode: "insensitive" as const } },
-      { email: { contains: busca.trim(), mode: "insensitive" as const } },
-      ...(buscaDig.length >= 3 ? [{ documento: { contains: buscaDig } }, { telefone: { contains: buscaDig } }] : []),
-    ] }),
-  };
-  const contarAvulsos = ve.fornecedores && soFiltrosComuns;
+  const whereAvulsos = ve.fornecedores ? whereFornecedoresAvulsos(empresaId, filtroSp) : null;
+  // A faixa Ativo, Inativo e Todos: a aba e os filtros de agora, nas duas situações
+  const { where: whereSituacoes } = whereClientes(empresaId, { ...filtroSp, inativos: "todos" }, semAcento, ve);
+  const avulsosSituacoes = ve.fornecedores && abaTemFornecedoresAvulsos(aba, ve) ? whereFornecedoresAvulsos(empresaId, { ...filtroSp, inativos: "todos" }) : null;
 
   const incluir = {
     // COM-1.1: com "Ver só os próprios", a contagem de OS é só a das OS da pessoa (nada que revele o volume dos outros)
@@ -95,15 +89,19 @@ export default async function ClientesPage({
   // Abertura em duas ondas (docs/performance-abertura-telas.md): 1ª as contagens e as etiquetas; depois os nomes
   // (para ordenar) e, por fim, numa onda só, o que depende só das linhas da página.
   const contarClientes = (recorte: Record<string, unknown>) => prisma.cliente.count({ where: { AND: [whereSemAba, recorte] } });
-  const [nClientes, nFornecedoresLigados, nTodosClientes, nAvulsos, etiquetas] = await Promise.all([
+  const [nClientes, nFornecedoresLigados, nTodosClientes, nAvulsos, etiquetas, porSituacao, avulsosPorSituacao] = await Promise.all([
     ve.clientes ? contarClientes(whereClientesDaAba("clientes", ve)) : 0,
     ve.fornecedores ? contarClientes(whereClientesDaAba("fornecedores", ve)) : 0,
     contarClientes(whereClientesDaAba("todos", ve)),
-    contarAvulsos ? prisma.fornecedor.count({ where: whereAvulsos }) : 0,
+    whereAvulsos ? prisma.fornecedor.count({ where: whereAvulsos }) : 0,
     etiquetasEmUso(empresaId),
+    prisma.cliente.groupBy({ by: ["ativo"], where: whereSituacoes, _count: { _all: true } }),
+    avulsosSituacoes ? prisma.fornecedor.groupBy({ by: ["ativo"], where: avulsosSituacoes, _count: { _all: true } }) : [],
   ]);
   const contagem: Record<AbaPerfil, number> = { clientes: nClientes, fornecedores: nFornecedoresLigados + nAvulsos, todos: nTodosClientes + nAvulsos };
   const abas = abasVisiveis(ve).map((id) => ({ id, n: contagem[id] }));
+  const naSituacao = (ativo: boolean) => [...porSituacao, ...avulsosPorSituacao].reduce((s, g) => s + (g.ativo === ativo ? g._count._all : 0), 0);
+  const situacoes = { ativo: naSituacao(true), inativo: naSituacao(false) };
   const comAvulsos = abaTemFornecedoresAvulsos(aba, ve) && nAvulsos > 0;
   const totalClientes = aba === "clientes" ? nClientes : aba === "fornecedores" ? nFornecedoresLigados : nTodosClientes;
   const total = totalClientes + (comAvulsos ? nAvulsos : 0);
@@ -122,7 +120,7 @@ export default async function ClientesPage({
   if (total && (porNome || ehOrdemDeVisita(ordem.campo) || comAvulsos)) {
     const [todos, todosAvulsos] = await Promise.all([
       totalClientes ? prisma.cliente.findMany({ where, select: { id: true, nome: true, nomeFantasia: true }, ...(porNome || ehOrdemDeVisita(ordem.campo) ? {} : { orderBy }) }) : [],
-      comAvulsos ? prisma.fornecedor.findMany({ where: whereAvulsos, select: { id: true, nome: true } }) : [],
+      comAvulsos && whereAvulsos ? prisma.fornecedor.findMany({ where: whereAvulsos, select: { id: true, nome: true } }) : [],
     ]);
     const dir = ordem.campo === "nome" ? ordem.dir : "asc";
     let ids = porNome || ehOrdemDeVisita(ordem.campo) ? ordenarPorNomeExibido(todos, dir).map((c) => c.id) : todos.map((c) => c.id);
@@ -163,7 +161,7 @@ export default async function ClientesPage({
     const f = avulsoPorId.get(x.id); return f ? [{ tipo: "fornecedor", f, perfis: perfisDoFornecedor(f) }] : [];
   });
   // A seleção em massa: o id do cliente; quem é só fornecedor vai como "f:<id>" (só a troca de etiqueta o usa)
-  const chaveSel = (l: Linha) => (l.tipo === "cliente" ? l.c.id : `f:${l.f.id}`);
+  const chaveSel = (l: Linha) => (l.tipo === "cliente" ? l.c.id : chaveDoAvulso(l.f.id));
   const idsDaPagina = clientes.map((c) => c.id);
   const [visitas, statusFinanceiroMap, satisfacao] = await Promise.all([
     visitasDeTodos ?? visitasDosClientes(empresaId, idsDaPagina, session.user),
@@ -174,6 +172,9 @@ export default async function ClientesPage({
     satisfacaoDosClientes(empresaId, idsDaPagina, session.user),
   ]);
   const podeEtiqueta = { cliente: p("clientes", "editar"), clienteCriar: podeCriar, fornecedor: podeFornecedor };
+  // Na lista de ativos a barra não oferece Reativar; na de inativos, não oferece Inativar
+  const situacao = situacaoDaLista(inativos);
+  const foraDaBarra: AcaoItem[] = situacao === "ativo" ? ["reativar"] : situacao === "inativo" ? ["inativar"] : [];
   const visitasDe = (id: string) => visitas.get(id) ?? SEM_VISITAS;
   const inadimplente = (id: string) => statusFinanceiroMap[id] === "INADIMPLENTE";
   const telefones = new Map(clientes.map((c) => [c.id, telefoneDaLista(c.contatosCliente[0], c)]));
@@ -183,7 +184,7 @@ export default async function ClientesPage({
     <SelecaoMassaProvider entidade="clientes" idsPagina={linhasLista.map(chaveSel)} total={total}>
     <ListaUrl chave="clientes" paramBusca="busca" qAtual={busca} rota="/clientes" navegacao={NAVEGACAO_CLIENTES}>
     <div className="space-y-3">
-      <TopoListaClientes podeCriar={podeCriar} etiquetas={etiquetas} total={total} aba={aba} abas={abas} podeNovoCadastro={podeCriar || podeFornecedor} />
+      <TopoListaClientes podeCriar={podeCriar} etiquetas={etiquetas} total={total} aba={aba} abas={abas} podeNovoCadastro={podeCriar || podeFornecedor} situacoes={situacoes} />
       <div className="card overflow-hidden">
         <ConteudoUrl>
         {linhasLista.length === 0 ? (
@@ -201,6 +202,7 @@ export default async function ClientesPage({
         ) : (
         <>
         {/* Celular: um cartão por cliente */}
+        <LugarBarraCartoes tela="clientes" className="md:hidden" />
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
           {linhasLista.map((l) => {
             if (l.tipo === "fornecedor") return <CartaoFornecedor key={`f:${l.f.id}`} f={l.f} perfis={l.perfis} massa={massa} />;
@@ -208,9 +210,9 @@ export default async function ClientesPage({
             const fone = telefones.get(c.id);
             return (
               <li key={c.id} data-cartao={c.id} className={cn("flex items-start gap-3 px-4 py-3", !c.ativo && "opacity-60")}>
-                {massa && <span className="pt-0.5"><CheckboxLinha id={c.id} rotulo={c.nomeFantasia ?? c.nome} /></span>}
+                {massa && <span className="pt-0.5"><CheckboxLinha id={c.id} rotulo={nomeExibido(c)} /></span>}
                 <div className="min-w-0 flex-1">
-                  <Link prefetch={false} href={`/clientes/${c.id}`} className="font-semibold text-ink hover:text-primary-600 block truncate" title={c.nomeFantasia ?? c.nome}>{c.nomeFantasia ?? c.nome}</Link>
+                  <Link prefetch={false} href={`/clientes/${c.id}`} className="font-semibold text-ink hover:text-primary-600 block truncate" title={nomeExibido(c)}>{nomeExibido(c)}</Link>
                   <p className="text-xs text-ink-muted truncate" data-tipo-cadastro>{textoDoTipo(l.perfis)}</p>
                   <p className="text-xs text-ink-muted truncate">{formatarCpfCnpj(c.cpfCnpj)}{c.segmento ? ` · ${LABELS_SEGMENTO[c.segmento] ?? c.segmento}` : ""}</p>
                   {fone && <p className="mt-0.5 text-xs"><LinkTelefone fone={fone} /></p>}
@@ -222,13 +224,14 @@ export default async function ClientesPage({
                     {!c.ativo && <span className="font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativo</span>}
                   </div>
                 </div>
-                <ClienteAcoes id={c.id} nome={c.nomeFantasia ?? c.nome} />
+                <ClienteAcoes id={c.id} nome={nomeExibido(c)} ativo={c.ativo} />
               </li>
             );
           })}
         </ul>
         <TabelaProUrl
           tela="clientes" padrao="nome" atributos={{ "data-tabela-clientes": true }}
+          barra={massa ? <BarraAcoesMassa lugar="tabela" esconder={foraDaBarra} extra={<PerfisEmLote key="perfis" pode={podeEtiqueta} />} /> : undefined}
           colunas={[
             ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
             { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 220 },
@@ -236,23 +239,25 @@ export default async function ClientesPage({
             // Cliente e fornecedor). Marcar ou desmarcar fica no cadastro aberto e, em lote, em Mais ações da seleção
             { id: "perfis", titulo: "Tipo", largura: 150, classe: "truncate" },
             { id: "documento", titulo: "CPF/CNPJ", largura: 178, ordenar: "documento" },
-            // Como no Field: as visitas (atividades concluídas) e a média de avaliação (as notas do aceite das OS)
-            { id: "primeiraVisita", titulo: "Primeira visita", largura: 132, ordenar: "primeiraVisita", oculta: true }, // tela única: some do padrão (espaço da coluna Tipo)
-            { id: "ultimaVisita", titulo: "Última visita", largura: 124, ordenar: "ultimaVisita" },
-            { id: "visitas", titulo: "Total de visitas", largura: 132, alinhar: "centro", ordenar: "visitas" },
-            { id: "satisfacao", titulo: "Média de avaliação", largura: 150 },
-            // Só o Frivo: o telefone fica no padrão; segmento, locais e OS ligam em "Colunas"
+            { id: "email", titulo: "E-mail", largura: 230, ordenar: "email", classe: "truncate" },
             { id: "telefone", titulo: "Telefone", largura: 156 },
+            { id: "situacao", titulo: "Situação", largura: 104, ordenar: "situacao" },
+            // Do Field e só do Frivo, em "Colunas" (23/12: no padrão ficam as colunas do Conta Azul): as visitas
+            // (atividades concluídas), a média de avaliação (as notas do aceite das OS), segmento, locais e OS
+            { id: "primeiraVisita", titulo: "Primeira visita", largura: 132, ordenar: "primeiraVisita", oculta: true },
+            { id: "ultimaVisita", titulo: "Última visita", largura: 124, ordenar: "ultimaVisita", oculta: true },
+            { id: "visitas", titulo: "Total de visitas", largura: 132, alinhar: "centro", ordenar: "visitas", oculta: true },
+            { id: "satisfacao", titulo: "Média de avaliação", largura: 150, oculta: true },
             { id: "segmento", titulo: "Segmento", largura: 140, ordenar: "segmento", classe: "truncate", oculta: true },
             { id: "etiquetas", titulo: "Etiquetas", largura: 180, classe: "truncate", oculta: true },
             { id: "unidades", titulo: "Locais", largura: 96, alinhar: "centro", ordenar: "unidades", oculta: true },
             { id: "os", titulo: "OS", largura: 60, alinhar: "centro", ordenar: "os", oculta: true },
-            { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 56, alinhar: "direita", classe: "py-0.5" },
+            { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 96, alinhar: "direita", classe: "py-0.5" },
           ]}
           linhas={linhasLista.map((l) => {
             if (l.tipo === "fornecedor") return linhaFornecedor(l.f, l.perfis, massa);
             const c = l.c;
-            const nome = c.nomeFantasia ?? c.nome;
+            const nome = nomeExibido(c);
             const fone = telefones.get(c.id);
             return {
               id: c.id, atributos: { "data-cliente": c.id }, classe: c.ativo ? undefined : "opacity-60", href: `/clientes/${c.id}`, // a ficha em consulta; "Editar" é ação dela (e o lápis da linha)
@@ -263,7 +268,6 @@ export default async function ClientesPage({
                 nome: (
                   <span className="flex items-center gap-2 min-w-0">
                     <Link prefetch={false} href={`/clientes/${c.id}`} className={cn(PLANILHA.nome, "truncate min-w-[6rem] hover:text-primary-600")}>{nome}</Link>
-                    {!c.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
                     {inadimplente(c.id) && <SeloInadimplente />}
                     {/* Tela única: o contrato só como ícone (a coluna Tipo tomou o espaço do selo) */}
                     {c._count.contratos > 0 && (
@@ -275,7 +279,9 @@ export default async function ClientesPage({
                 ),
                 perfis: <span className={PLANILHA.apagado} data-tipo-cadastro>{textoDoTipo(l.perfis)}</span>,
                 documento: <CopiarDocumento documento={c.cpfCnpj} className={cn(PLANILHA.apagado, "inline-flex items-center gap-1 min-w-0")} />,
+                email: <EmailDaLinha email={c.email} />,
                 telefone: fone ? <LinkTelefone fone={fone} /> : null,
+                situacao: <Situacao ativo={c.ativo} />,
                 primeiraVisita: <DiaDaVisita dia={visitasDe(c.id).primeira} />,
                 ultimaVisita: <DiaDaVisita dia={visitasDe(c.id).ultima} />,
                 visitas: <span className={cn(PLANILHA.apagado, "tabular-nums")} data-total-visitas={visitasDe(c.id).total}>{visitasDe(c.id).total}</span>,
@@ -285,7 +291,7 @@ export default async function ClientesPage({
                 unidades: <span className={cn(PLANILHA.apagado, "tabular-nums")}>{c._count.unidades}</span>,
                 // O número abre as OS do cliente (a lista de OS já filtrada)
                 os: <Link prefetch={false} href={hrefOsDoCliente(c.id)} className={cn(PLANILHA.apagado, "tabular-nums hover:text-primary-600 hover:underline")} title={`Ver as OS de ${nome}`} data-os-cliente>{c._count.ordensServico}</Link>,
-                acoes: <ClienteAcoes id={c.id} nome={nome} />,
+                acoes: <AcoesComBotao><ClienteAcoes id={c.id} nome={nome} ativo={c.ativo} /></AcoesComBotao>,
               },
             };
           })}
@@ -299,7 +305,7 @@ export default async function ClientesPage({
       </div>
     </div>
     </ListaUrl>
-    <BarraAcoesMassa extra={<PerfisEmLote pode={podeEtiqueta} />} />
+    <BarraAcoesMassa lugar="celular" esconder={foraDaBarra} extra={<PerfisEmLote key="perfis" pode={podeEtiqueta} />} />
     </SelecaoMassaProvider>
   );
 }
@@ -323,18 +329,15 @@ function linhaFornecedor(f: Avulso, perfis: Perfis, massa: boolean) {
       nome: (
         <span className="flex items-center gap-2 min-w-0">
           <Link prefetch={false} href={href} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{f.nome}</Link>
-          {!f.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
         </span>
       ),
       perfis: <span className={PLANILHA.apagado} data-tipo-cadastro>{textoDoTipo(perfis)}</span>,
       documento: f.documento ? <CopiarDocumento documento={f.documento} className={cn(PLANILHA.apagado, "inline-flex items-center gap-1 min-w-0")} /> : VAZIO,
+      email: <EmailDaLinha email={f.email} />,
+      situacao: <Situacao ativo={f.ativo} />,
       telefone: f.telefone ? <span className={cn(PLANILHA.apagado, "tabular-nums whitespace-nowrap")}>{formatarTelefone(f.telefone)}</span> : null,
       primeiraVisita: VAZIO, ultimaVisita: VAZIO, visitas: VAZIO, segmento: VAZIO, etiquetas: VAZIO, satisfacao: VAZIO, unidades: VAZIO, os: VAZIO,
-      acoes: (
-        <Link prefetch={false} href={href} className={cn(ALVO_TOQUE, "p-1.5 rounded text-ink-muted hover:text-primary-600 hover:bg-primary-50 transition-colors")} aria-label={`Editar ${f.nome}`} title="Editar" data-editar-fornecedor={f.id}>
-          <Pencil className="w-4 h-4" aria-hidden />
-        </Link>
-      ),
+      acoes: <AcoesComBotao><ClienteAcoes id={f.id} nome={f.nome} ativo={f.ativo} avulso /></AcoesComBotao>,
     },
   };
 }
@@ -345,7 +348,7 @@ function CartaoFornecedor({ f, perfis, massa }: { f: Avulso; perfis: Perfis; mas
     <li data-cartao={`f:${f.id}`} data-fornecedor-avulso={f.id} className={cn("flex items-start gap-3 px-4 py-3", !f.ativo && "opacity-60")}>
       {massa && <span className="pt-0.5"><CheckboxLinha id={`f:${f.id}`} rotulo={f.nome} /></span>}
       <div className="min-w-0 flex-1">
-        <Link prefetch={false} href={href} className="font-semibold text-ink hover:text-primary-600 block truncate">{f.nome}</Link>
+        <Link prefetch={false} href={href} className="font-semibold text-ink hover:text-primary-600 block truncate" title={f.nome}>{f.nome}</Link>
         <p className="text-xs text-ink-muted truncate" data-tipo-cadastro>{textoDoTipo(perfis)}</p>
         {f.documento && <p className="text-xs text-ink-muted truncate">{formatarCpfCnpj(f.documento)}</p>}
         {f.telefone && <p className="mt-0.5 text-xs text-ink-muted tabular-nums">{formatarTelefone(f.telefone)}</p>}
@@ -355,12 +358,13 @@ function CartaoFornecedor({ f, perfis, massa }: { f: Avulso; perfis: Perfis; mas
           </div>
         )}
       </div>
-      <Link prefetch={false} href={href} className="inline-flex items-center justify-center w-11 h-11 rounded-lg text-ink-muted hover:text-primary-600" aria-label={`Editar ${f.nome}`}>
-        <Pencil className="w-4 h-4" aria-hidden />
-      </Link>
+      <ClienteAcoes id={f.id} nome={f.nome} ativo={f.ativo} avulso />
     </li>
   );
 }
+
+const EmailDaLinha = ({ email }: { email: string | null }) => (email ? <span className={PLANILHA.apagado} title={email}>{email}</span> : VAZIO);
+const Situacao = ({ ativo }: { ativo: boolean }) => <span className={ativo ? "pill-ok" : "pill-previsto"} data-situacao-cadastro>{ativo ? "Ativo" : "Inativo"}</span>;
 
 /** O status financeiro na lista é só o aviso: aparece quando há parcela vencida em aberto */
 function SeloInadimplente() {

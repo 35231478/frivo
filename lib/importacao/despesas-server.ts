@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { chaveNome, tipoChave, type LinhaAnalisada, type OpcaoRef } from "@/lib/importacao/motor";
 import { ErroLinha } from "@/lib/importacao/erro-linha";
 import { chaveDespesa, chavesDaDespesa, MOTIVO_DESFAZER_DESPESA, OBS_PAGAMENTO_IMPORTADO } from "@/lib/importacao/despesas";
-import { porNome } from "@/lib/importacao/receitas-server";
+import { lerUmaVez, porNome } from "@/lib/importacao/receitas-server";
 import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, fornecedorParaGravar } from "@/lib/ref-empresa";
 import { criarDespesa } from "@/lib/financeiro/nova-despesa-server";
 import { estornarPagamentoPagar, registrarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
@@ -101,15 +101,26 @@ export async function carregarContextoDespesas(
   }
 }
 
-/** A despesa da empresa (não cancelada) que já tem esta chave, entre as do mesmo fornecedor no dia do vencimento */
-async function despesaComAChave(db: Tx | typeof prisma, empresaId: string, fornecedorId: string | null, vencimento: string, chave: string) {
-  const ini = new Date(`${vencimento}T00:00:00.000Z`);
-  const fim = new Date(ini.getTime() + 86_400_000);
-  const cs = await db.contaPagar.findMany({
-    where: { empresaId, fornecedorId, status: { not: "CANCELADO" }, dataVencimento: { gte: ini, lt: fim } },
+/** O que vale para a planilha inteira: lido uma vez, e não a cada linha */
+export interface PreparoDespesas {
+  empresaId: string; autor: string | null; numeros: string[];
+  /** Chave → número das despesas que já existem */
+  chaves: Map<string, string>;
+  /** Quem importa pode marcar a etiqueta que falta no cadastro único */
+  marcar?: MarcarSemCampo | null;
+  ref: ReturnType<typeof lerUmaVez>;
+}
+export async function prepararDespesas(tx: Tx, p: { empresaId: string; usuarioId: string | null; numeros: string[]; marcar?: MarcarSemCampo | null }): Promise<PreparoDespesas> {
+  // Relidas com a trava da importação: a despesa lançada depois da prévia também conta
+  const contas = await tx.contaPagar.findMany({
+    where: { empresaId: p.empresaId, status: { not: "CANCELADO" }, dataVencimento: { not: null } },
     select: { numero: true, fornecedorId: true, codigoReferencia: true, descricao: true, valorTotal: true, dataVencimento: true },
   });
-  return cs.find((c) => chavesDaDespesa(c).includes(chave)) ?? null;
+  return {
+    empresaId: p.empresaId, numeros: [...p.numeros], marcar: p.marcar, ref: lerUmaVez(),
+    autor: p.usuarioId && (await tx.usuario.count({ where: { id: p.usuarioId, empresaId: p.empresaId } })) ? p.usuarioId : null,
+    chaves: new Map(contas.flatMap((c) => chavesDaDespesa(c).map((k) => [k, c.numero] as [string, string]))),
+  };
 }
 
 interface DadosLinhaDespesa {
@@ -119,57 +130,51 @@ interface DadosLinhaDespesa {
 }
 
 /**
- * Grava UMA linha: confere de novo as referências na empresa (as mesmas funções da rota da Nova despesa), trava o
- * fornecedor no dia do vencimento (duas rodadas ao mesmo tempo esperam uma pela outra), confere de novo que a despesa
- * não existe e cria pelo caminho da Nova despesa (criarDespesa). Com data do pagamento, registra o pagamento TOTAL
- * pela função do "Informar pagamento" da linha, na mesma transação.
+ * Grava UMA linha, na transação da planilha: confere de novo as referências na empresa (as mesmas funções da rota da
+ * Nova despesa) e que a despesa não existe, e cria pelo caminho da Nova despesa (criarDespesa). Com data do pagamento,
+ * registra o pagamento TOTAL pela função do "Informar pagamento" da linha.
  */
-export async function gravarDespesa(_l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, usuarioId: string | null, marcar?: MarcarSemCampo | null) {
+export async function gravarDespesa(tx: Tx, _l: LinhaAnalisada, dados: Record<string, unknown>, p: PreparoDespesas) {
   const d = dados as unknown as DadosLinhaDespesa;
+  const { empresaId, autor, marcar } = p;
   // Cadastro único, fase 2: quem é só Cliente ganha a etiqueta Fornecedor (com a linha no Histórico) antes da despesa
   if (d.fornecedorId?.startsWith(PREFIXO_CADASTRO_CLIENTE)) {
     if (!marcar?.podeFornecedor) throw new ErroLinha("fornecedor: o cadastro é só Cliente e falta permissão para marcar a etiqueta Fornecedor (Financeiro › Fluxo de caixa).");
     const clienteId = d.fornecedorId.slice(PREFIXO_CADASTRO_CLIENTE.length);
-    const r = await prisma.$transaction((tx) => marcarFornecedorAoLancar(tx, { empresaId, usuarioId: marcar.usuarioId, usuarioNome: marcar.usuarioNome }, clienteId, true));
+    const r = await marcarFornecedorAoLancar(tx, { empresaId, usuarioId: marcar.usuarioId, usuarioNome: marcar.usuarioNome }, clienteId, true);
     if (!r.ok) throw new ErroLinha(`fornecedor: ${r.motivo}`);
     d.fornecedorId = r.fornecedorId;
   }
-  const fornecedor = await fornecedorParaGravar(d.fornecedorId ?? null, empresaId)
-    .catch(() => { throw new ErroLinha("fornecedor: o fornecedor não foi encontrado (ou ficou inativo) nesta empresa. Gere a prévia de novo."); });
-  const categoria = await categoriaParaGravar(d.categoriaId ?? null, empresaId, null, "DESPESA");
-  const centro = await centroCustoParaGravar(d.centroCustoId ?? null, empresaId);
-  const conta = await contaBancariaParaGravar(d.contaBancariaId ?? null, empresaId);
+  const fornecedor = await p.ref(`for:${d.fornecedorId}`, () => fornecedorParaGravar(d.fornecedorId ?? null, empresaId, null, tx)
+    .catch(() => { throw new ErroLinha("fornecedor: o fornecedor não foi encontrado (ou ficou inativo) nesta empresa. Gere a prévia de novo."); }));
+  const categoria = await p.ref(`cat:${d.categoriaId}`, () => categoriaParaGravar(d.categoriaId ?? null, empresaId, null, "DESPESA", tx));
+  const centro = await p.ref(`cen:${d.centroCustoId}`, () => centroCustoParaGravar(d.centroCustoId ?? null, empresaId, null, tx));
+  const conta = await p.ref(`con:${d.contaBancariaId}`, () => contaBancariaParaGravar(d.contaBancariaId ?? null, empresaId, null, tx));
   if (d.dataPagamento && motivoSemConta("pagar", conta.contaBancariaId))
     throw new ErroLinha("conta_de_pagamento: a despesa já paga precisa da conta de pagamento.");
-  const autor = usuarioId && (await prisma.usuario.count({ where: { id: usuarioId, empresaId } })) ? usuarioId : null;
   const fornecedorId = fornecedor.fornecedorId ?? null;
   const chave = chaveDespesa({ fornecedorId, codigoReferencia: d.codigoReferencia, descricao: d.descricao, vencimento: d.vencimento, valor: d.valor });
-
-  return prisma.$transaction(async (tx) => {
-    // Toda chave leva o fornecedor e o vencimento: a trava por fornecedor e dia cobre as duas (com código e sem)
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`despesa-importada:${empresaId}:${fornecedorId ?? "-"}:${d.vencimento}`}))`;
-    const ja = await despesaComAChave(tx, empresaId, fornecedorId, d.vencimento, chave);
-    if (ja) throw new ErroLinha(`Já lançada: ${ja.numero} (mesmo ${tipoChave(chave)}), enquanto você importava. A planilha só lança despesas novas.`);
-    const c = await criarDespesa(tx, {
-      empresaId,
-      entrada: {
-        fornecedorId, favorecido: fornecedor.nome ?? "", fornecedorCnpj: fornecedor.documento ?? null,
-        descricao: d.descricao, valor: d.valor, dataVencimento: d.vencimento, dataCompetencia: d.competencia ?? d.vencimento,
-        formaPagamento: d.formaPagamento ?? null, contaBancariaId: conta.contaBancariaId ?? null,
-        categoriaId: categoria.categoriaId ?? null, centroCustoId: centro.centroCustoId ?? null,
-        codigoReferencia: d.codigoReferencia ?? null, observacao: d.observacao ?? null, criadoPorId: autor,
+  const ja = p.chaves.get(chave);
+  if (ja) throw new ErroLinha(`Já lançada: ${ja} (mesmo ${tipoChave(chave)}). A planilha só lança despesas novas. Gere a prévia de novo.`);
+  const c = await criarDespesa(tx, {
+    empresaId, numero: p.numeros.shift(),
+    entrada: {
+      fornecedorId, favorecido: fornecedor.nome ?? "", fornecedorCnpj: fornecedor.documento ?? null,
+      descricao: d.descricao, valor: d.valor, dataVencimento: d.vencimento, dataCompetencia: d.competencia ?? d.vencimento,
+      formaPagamento: d.formaPagamento ?? null, contaBancariaId: conta.contaBancariaId ?? null,
+      categoriaId: categoria.categoriaId ?? null, centroCustoId: centro.centroCustoId ?? null,
+      codigoReferencia: d.codigoReferencia ?? null, observacao: d.observacao ?? null, criadoPorId: autor,
+    },
+  });
+  if (d.dataPagamento)
+    await registrarPagamentoPagar(tx, {
+      empresaId, contaId: c.id,
+      pagamento: {
+        valor: d.valor, dataPagamento: new Date(d.dataPagamento), formaPagamento: d.formaPagamento ?? null,
+        contaBancariaId: conta.contaBancariaId ?? null, banco: conta.banco ?? null, observacao: OBS_PAGAMENTO_IMPORTADO, usuarioId: autor,
       },
     });
-    if (d.dataPagamento)
-      await registrarPagamentoPagar(tx, {
-        empresaId, contaId: c.id,
-        pagamento: {
-          valor: d.valor, dataPagamento: new Date(d.dataPagamento), formaPagamento: d.formaPagamento ?? null,
-          contaBancariaId: conta.contaBancariaId ?? null, banco: conta.banco ?? null, observacao: OBS_PAGAMENTO_IMPORTADO, usuarioId: autor,
-        },
-      });
-    return { id: c.id, paga: !!d.dataPagamento };
-  }, { timeout: 20_000 });
+  return { id: c.id, paga: !!d.dataPagamento };
 }
 
 /* ───────────────────────── Desfazer o lote ───────────────────────── */
