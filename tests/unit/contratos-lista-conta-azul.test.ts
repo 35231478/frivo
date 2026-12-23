@@ -97,6 +97,11 @@ describe("Atualizar contratos: o plano de cada um", () => {
     expect(p.linhas).toEqual([["a", "2027-12-31", null, null], ["b", "2028-01-31", null, null], ["d", "2027-08-31", null, null]]);
     expect(p.fora).toEqual([["c", "Vigência indeterminada: não há o que renovar"]]);
   });
+  it("a vigência que termina no último dia do mês continua terminando no último dia", () => {
+    const p = plano({ vigencias: [vig("a", "2027-02-28"), vig("b", "2027-04-30")], renovarMeses: 12, reajustar: false });
+    expect(JSON.stringify(p)).toContain("2028-02-29");
+    expect(JSON.stringify(plano({ vigencias: [vig("b", "2027-04-30")], renovarMeses: 6, reajustar: false }))).toContain("2027-10-31");
+  });
   it("os dois: a renovação destrava o reajuste que terminava antes; o que falta vira aviso e não segura a renovação", () => {
     const p = plano({ renovarMeses: 1 });
     expect(p.linhas).toEqual([["a", "2027-01-31", 105, null], ["b", "2027-02-28", 105, null], ["d", "2026-09-30", null, "Falta informar o percentual do reajuste"]]);
