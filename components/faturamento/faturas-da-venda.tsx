@@ -27,7 +27,7 @@ export function ResumoFaturamento({ f }: { f: FaturamentoOrigem }) {
           ? <><strong className="tabular-nums">{formatarMoeda(f.faturado)}</strong> de {formatarMoeda(f.total)} · a faturar <strong className="tabular-nums">{formatarMoeda(f.saldo)}</strong></>
           : <>Total <strong className="tabular-nums">{formatarMoeda(f.total)}</strong></>}
         <Dica rotulo="Faturamento" lado="direita"
-          texto="Cada fatura tem número, nota e conta a receber próprios; retenções saem proporcionais à parte. Cancelar uma fatura devolve o valor dela ao saldo. Parcelado: uma cobrança por mês, cada uma com seu boleto." />
+          texto="Cada fatura tem número, nota e conta a receber próprios, com retenções proporcionais. Cancelar uma fatura devolve o valor dela ao saldo." />
       </p>
     </>
   );

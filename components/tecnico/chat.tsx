@@ -193,7 +193,7 @@ function ListaConversas({ conversas, origem }: { conversas: ConversaDoApp[]; ori
 }
 
 /** g4-13: o (i) da lista de conversas, curto */
-export const DICA_CONVERSAS = "Escritório, setores e encarregado (o líder da equipe). Cada conversa só é lida por quem atende e pelo administrador. O líder vê também a de cada pessoa da equipe.";
+export const DICA_CONVERSAS = "Cada conversa só é lida por quem atende e pelo administrador. O líder da equipe vê também a de cada pessoa dela.";
 /** g4-13: o (i) de cada conversa, curto. "O cliente não vê" fica aqui, e não no meio da conversa */
 export function dicaDaConversa(chave: ChaveConversa): string {
   const semSinal = "Sem sinal, a mensagem sobe quando o sinal voltar.";

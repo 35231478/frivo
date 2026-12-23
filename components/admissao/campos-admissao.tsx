@@ -33,7 +33,7 @@ export function CamposDados({ form, set }: CamposProps) {
         <Input value={form.nome} onChange={(e) => set("nome", e.target.value)} caixa="nome" data-campo="nome" autoComplete="name" />
       </FormField>
       <FormGrid>
-        <FormField label="CPF" required dica="Digite o seu CPF: ele é conferido com o do convite que o RH abriu.">
+        <FormField label="CPF" required dica="O CPF é conferido com o do convite aberto pelo RH.">
           <Input value={formatarDocumento(form.cpf)} onChange={(e) => set("cpf", digitos(e.target.value).slice(0, 11))}
             inputMode="numeric" data-campo="cpf" placeholder="000.000.000-00" />
         </FormField>
@@ -156,7 +156,7 @@ export function VerificarEmail({ form, set, token, verificado, onVerificado, sem
       if (!d.enviado) { setAviso(MSG_CODIGO_NAO_ENVIADO); return; }
       setPedido(true);
       setAviso(`Código enviado para ${d.para}. Vale por alguns minutos.`);
-    } catch { setErro("Erro de conexão. Tente de novo."); } finally { setPedindo(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setPedindo(false); }
   }
 
   async function conferir() {
@@ -169,7 +169,7 @@ export function VerificarEmail({ form, set, token, verificado, onVerificado, sem
       if (!res.ok) { setErro(d?.erro ?? "Código incorreto."); return; }
       onVerificado(d.email);
       setPedido(false); setCodigo(""); setAviso("");
-    } catch { setErro("Erro de conexão. Tente de novo."); } finally { setConferindo(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setConferindo(false); }
   }
 
   // PJ4.2 (decisão 9): "Não tenho e-mail" — sem o campo e sem o código; o RH confirma antes do contrato
@@ -412,7 +412,7 @@ export function CamposDocumentos({ token, pedidos, enviados, onMudou }: {
       const res = await fetch(`/api/publico/admissao/${token}/documentos/${id}`, { method: "DELETE" });
       if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d?.erro ?? "Não foi possível apagar."); return; }
       onMudou();
-    } catch { setErro("Erro de conexão. Tente de novo."); } finally { setOcupado(null); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupado(null); }
   }
 
   return (

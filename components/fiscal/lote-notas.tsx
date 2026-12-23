@@ -46,7 +46,7 @@ export function LoteNotas() {
       const q = Number(r.headers.get("X-Notas") ?? 0);
       const faltando = Number(r.headers.get("X-Arquivos-Faltando") ?? 0);
       toast(faltando ? `${notas(q)} no zip. Faltou ${faltando === 1 ? "1 arquivo" : `${faltando} arquivos`}: veja o resumo.csv.` : `${notas(q)} no zip.`, faltando ? "info" : "sucesso");
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setBaixando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setBaixando(false); }
   }
 
   return (

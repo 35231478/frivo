@@ -9,7 +9,7 @@ export function TelaMotivosPausa() {
     <TelaCadastroApoio titulo="Motivos de pausa" descricao="O que o técnico escolhe ao pausar uma atividade no app">
       <CadastroPadrao
         entidade="motivos-pausa"
-        ajuda="Impedimento avisa o escritório (sino e push) e permite encerrar a visita como “Não concluída — precisa voltar”. Intervalo (almoço) só para o relógio: o tempo pausado não conta como execução. Inativar tira o motivo do app; as pausas já feitas não mudam."
+        ajuda="Impedimento avisa o escritório e permite encerrar a visita como “Não concluída — precisa voltar”. Intervalo (almoço) só para o relógio, sem contar como execução."
       />
     </TelaCadastroApoio>
   );

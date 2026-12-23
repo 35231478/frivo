@@ -114,7 +114,7 @@ export function RecadoAtividade({ osId, atividade, podeEditar, onSalvo }: {
       if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar o recado."); return; }
       onSalvo?.({ recadoProxima: d.recado ?? null, recadoProximaEm: d.recadoEm ?? null });
       setEditando(false);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (

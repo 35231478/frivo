@@ -129,7 +129,7 @@ const PARAMS_RAPIDOS_OS = ["pedido", "material", "conferencia", "faturar", "orca
 
 /** Princípio 7: o que a lista mostra fica no ⓘ do título, não num parágrafo acima da tabela. É o único lugar
  * com essa explicação (17/12, OP M8: a gaveta Filtros e o ⓘ do período a repetiam). */
-const AJUDA = "As OS do período, pela data agendada ou de execução das atividades e pela data prevista (não pela abertura). OS sem data ficam em Sem agendamento. Status é o estágio da OS e avisa quando vence hoje ou atrasou. Canceladas ficam fora até o filtro de status pedir.";
+const AJUDA = "As OS do período, pela data agendada ou de execução e pela prevista, não pela abertura. Canceladas ficam fora até o filtro de status pedir.";
 
 
 /** A situação do prazo que merece destaque na lista: só o que pede ação (o resto não ganha selo) */

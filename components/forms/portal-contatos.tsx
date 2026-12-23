@@ -215,7 +215,7 @@ function LimiteDeAcessos({ clienteId, acessos, onSalvo }: { clienteId: string; a
       const r = await fetch(`/api/clientes/${clienteId}/portal-acessos`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ limite }) });
       if (!r.ok) { const e = await r.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar o limite."); return; }
       onSalvo();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (
@@ -255,9 +255,9 @@ function Autogestao({ clienteId, ligada, onSalvo }: { clienteId: string; ligada:
     setSalvando(true); setErro(null);
     try {
       const r = await fetch(`/api/clientes/${clienteId}/portal-acessos`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ autogestao: v }) });
-      if (!r.ok) { const e = await r.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { const e = await r.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       onSalvo(v);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (

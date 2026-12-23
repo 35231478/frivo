@@ -623,7 +623,7 @@ function MiniCadastro({
       const limpos = Object.fromEntries(modo === "editar" ? campos.map((c) => [c.nome, (valores[c.nome] ?? "").trim()]) : aparados.filter(([, v]) => v));
       onCriado(await criar(limpos));
     } catch (e) {
-      setErro(e instanceof Error && e.message ? e.message : "Não foi possível salvar. Tente novamente.");
+      setErro(e instanceof Error && e.message ? e.message : "Não foi possível salvar. Tente de novo.");
     } finally {
       setSalvando(false);
     }

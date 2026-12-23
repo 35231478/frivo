@@ -222,7 +222,7 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
       // Fase 9: a pergunta feita por voz tem a resposta lida em voz alta (o começo; a lista fica na tela)
       if (porVoz && res.ok && d.resposta && falar(textoParaFalar(d.resposta), () => setFalando(false))) setFalando(true);
     } catch {
-      setMensagens((m) => [...m, { papel: "assistente", texto: "Erro de conexão. Tente de novo.", erro: true }]);
+      setMensagens((m) => [...m, { papel: "assistente", texto: "Sem conexão. Tente de novo.", erro: true }]);
     } finally {
       setEnviando(false);
     }
@@ -251,7 +251,7 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
       const resumo = resumoDaLeitura(d as LeituraCompleta, guardarDocumento(d as LeituraCompleta, arquivo));
       setMensagens((m) => [...m, { papel: "assistente", texto: resumo.titulo, documento: resumo }]);
     } catch {
-      setMensagens((m) => [...m, { papel: "assistente", texto: "Erro de conexão. Tente de novo.", erro: true }]);
+      setMensagens((m) => [...m, { papel: "assistente", texto: "Sem conexão. Tente de novo.", erro: true }]);
     } finally {
       setEnviando(false); setLendoDocumento(false);
     }

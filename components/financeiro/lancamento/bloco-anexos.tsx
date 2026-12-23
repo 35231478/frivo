@@ -178,7 +178,7 @@ export function AnexosDaConta({ contaId, onQuantidade, rota = ROTA_RECEBER }: { 
     let vivo = true;
     fetch(`${rota}/${contaId}/anexos`)
       .then(async (r) => { const j = await r.json().catch(() => null); if (!vivo) return; if (r.ok && Array.isArray(j)) setAnexos(j); else { setAnexos([]); setErro(j?.erro ?? "Não foi possível carregar os anexos."); } })
-      .catch(() => { if (vivo) { setAnexos([]); setErro("Sem conexão. Tente novamente."); } });
+      .catch(() => { if (vivo) { setAnexos([]); setErro("Sem conexão. Tente de novo."); } });
     return () => { vivo = false; };
   }, [contaId, rota]);
 
@@ -195,13 +195,13 @@ export function AnexosDaConta({ contaId, onQuantidade, rota = ROTA_RECEBER }: { 
 
   async function remover(id: string) {
     const a = anexos?.find((x) => x.id === id);
-    if (!a || !(await confirmar({ titulo: "Remover anexo", mensagem: `Remover “${a.nome}” desta conta?`, confirmarTexto: "Remover", perigo: true }))) return;
+    if (!a || !(await confirmar({ titulo: "Remover o anexo?", mensagem: `“${a.nome}” sai desta conta. Esta ação não pode ser desfeita.`, confirmarTexto: "Remover", perigo: true }))) return;
     setRemovendo(id);
     try {
       const res = await fetch(hrefAnexo(rota, contaId, id), { method: "DELETE" });
       if (res.ok) { setAnexos((xs) => (xs ?? []).filter((x) => x.id !== id)); setErro(null); }
       else setErro((await res.json().catch(() => null))?.erro ?? "Não foi possível remover o anexo.");
-    } catch { setErro("Sem conexão. Tente novamente."); } finally { setRemovendo(null); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setRemovendo(null); }
   }
 
   return (

@@ -115,7 +115,7 @@ export async function redistribuirRateioDaConta(db: Db, p: { empresaId: string; 
   if (!temRateio(linhas)) return null;
   const novas = distribuirRateio(linhas, p.novoTotal);
   const motivo = motivoRateioInvalido(p.novoTotal, novas);
-  if (motivo) return `O valor novo não dá para dividir no rateio: ${motivo}`;
+  if (motivo) return `O valor novo não pode ser dividido no rateio: ${motivo}`;
   if (p.gravar === false) return null;
   await gravarRateio(db, { empresaId: p.empresaId, contaId: p.contaId, linhas: novas });
   await db.contaReceber.update({ where: { id: p.contaId }, data: await camposDoPrincipal(db, novas) });

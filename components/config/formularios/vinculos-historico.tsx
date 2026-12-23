@@ -19,7 +19,7 @@ import { cn, formatarData } from "@/lib/utils";
 
 async function lerLista<T>(url: string, reserva: string): Promise<T[]> {
   const r = await fetch(url).catch(() => null);
-  if (!r) throw new Error("Erro de conexão ao carregar. Tente de novo.");
+  if (!r) throw new Error("Sem conexão: a lista não carregou. Tente de novo.");
   if (!r.ok) throw new Error(await erroDaResposta(r, reserva));
   const d = await r.json().catch(() => null);
   if (!Array.isArray(d)) throw new Error(reserva);
@@ -86,7 +86,7 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
     setGravando(null);
     if (!r?.ok) {
       setVinculos((l) => (l ?? []).map((x) => (x.id === v.id ? v : x)));
-      toast(r ? await erroDaResposta(r, "Não foi possível alterar o vínculo.") : "Erro de conexão. Tente de novo.", "erro");
+      toast(r ? await erroDaResposta(r, "Não foi possível alterar o vínculo.") : "Sem conexão. Tente de novo.", "erro");
       return false;
     }
     const m = await r.json();
@@ -107,7 +107,7 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
     setGravando(v.id);
     const r = await fetch(url(v, v.id), { method: "DELETE" }).catch(() => null);
     setGravando(null);
-    if (!r?.ok) { toast(r ? await erroDaResposta(r, "Não foi possível desvincular.") : "Erro de conexão. Tente de novo.", "erro"); return; }
+    if (!r?.ok) { toast(r ? await erroDaResposta(r, "Não foi possível desvincular.") : "Sem conexão. Tente de novo.", "erro"); return; }
     setVinculos((l) => (l ?? []).filter((x) => x.id !== v.id));
     toast("Tipo de equipamento desvinculado.");
   }
@@ -120,7 +120,7 @@ export function FormularioVinculos({ formId, podeGerenciar }: { formId: string; 
       body: JSON.stringify({ formularioTemplateId: formId, tipoOsId: novo.tipoOsId }),
     }).catch(() => null);
     setGravando(null);
-    if (!r?.ok) { toast(r ? await erroDaResposta(r, "Não foi possível vincular.") : "Erro de conexão. Tente de novo.", "erro"); return; }
+    if (!r?.ok) { toast(r ? await erroDaResposta(r, "Não foi possível vincular.") : "Sem conexão. Tente de novo.", "erro"); return; }
     const m = await r.json();
     const te = tiposEq.find((t) => t.id === novo.tipoEquipamentoId)!;
     setVinculos((l) => [...(l ?? []), { id: m.id, tipoEquipamento: { id: te.id, nome: te.nome }, tipoOs: m.tipoOs, obrigatorioConcluir: m.obrigatorioConcluir, obrigatorioImpedimento: m.obrigatorioImpedimento }]

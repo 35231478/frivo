@@ -104,7 +104,7 @@ export const MSG_AREA_ESCRITORIO = "Essa área é só do escritório.";
 function SemArmazenamento() {
   return (
     <div className="flex flex-col items-center text-center gap-3 py-16 px-4" data-sem-armazenamento>
-      <h2 className="text-lg font-bold text-ink">Não dá para usar o app neste navegador</h2>
+      <h2 className="text-lg font-bold text-ink">Este navegador não abre o app</h2>
       <p className="text-base text-ink-muted max-w-sm">{MSG_SEM_ARMAZENAMENTO}</p>
       <button type="button" onClick={() => window.location.reload()} className="mt-1 w-full max-w-sm rounded-card bg-acento text-white py-3 text-base font-semibold touch-target">
         Tentar de novo

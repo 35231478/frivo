@@ -118,7 +118,7 @@ function DialogoRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; 
       onFechar();
       router.refresh();
     } catch {
-      toast("Erro de conexão: o contrato não foi renovado.", "erro");
+      toast("Sem conexão: o contrato não foi renovado. Tente de novo.", "erro");
     } finally {
       setSalvando(false);
     }

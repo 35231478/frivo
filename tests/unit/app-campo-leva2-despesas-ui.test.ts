@@ -479,7 +479,7 @@ describe("D7: técnico corrige ou exclui a despesa que o escritório não decidi
     // g4-24: a pergunta em frase, sem "·"
     expect(conf.mock.calls[0][0]).toMatchObject({ perigo: true, confirmarTexto: "Excluir" });
     expect((conf.mock.calls[0][0] as any).titulo.replace(/\s/g, " ")).toBe("Excluir a despesa de R$ 12,50 (Pedágio)?");
-    expect((conf.mock.calls[0][0] as any).mensagem).toBe("Do dia 10/11/2026.");
+    expect((conf.mock.calls[0][0] as any).mensagem).toBe("Do dia 10/11/2026. A despesa sai da lista e da aprovação do escritório.");
     await esperarAte(() => $$("[data-despesa]").length === 1, "sumiu");
     expect((await banco.fila()).map((o) => [o.tipo, (o as any).dados.clientId])).toEqual([["despesaExcluir", "b"]]);
     online = true;

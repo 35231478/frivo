@@ -250,7 +250,7 @@ export function moverEquipamentos(visitas: VisitaAtual[], equipamentoIds: string
   const mover = new Set(equipamentoIds);
   if (!mover.size) return falha("Escolha os equipamentos a mover.");
   const nasPendentes = new Set(pendentes.flatMap((v) => v.equipamentos.map((e) => e.id)));
-  if ([...mover].some((id) => !nasPendentes.has(id))) return falha("Só dá para mover equipamento de uma visita pendente.");
+  if ([...mover].some((id) => !nasPendentes.has(id))) return falha("Só a visita pendente permite mover equipamento.");
   const remover: string[] = [];
   const novas: VisitaPlanejada[] = [];
   for (const v of pendentes) {

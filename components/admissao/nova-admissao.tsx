@@ -104,7 +104,7 @@ export function NovaAdmissao({ cargos, colaborador, validadePadrao, rotulo = "No
       limpar();
       router.refresh();
     } catch {
-      setErro("Erro de conexão. Tente de novo.");
+      setErro("Sem conexão. Tente de novo.");
     } finally { setSalvando(false); }
   }
 

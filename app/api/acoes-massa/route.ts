@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
   const permissoes = user.permissoes as Permissoes;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Requisição inválida", detalhes: parsed.error.flatten() }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Pedido inválido. Atualize a página e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
   const { entidade, acao, motivo, lote } = parsed.data;
   const empresaId = user.empresaId;
   const quem = { usuarioId: user.id, usuario: user.name ?? user.email, empresaId };

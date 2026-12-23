@@ -19,7 +19,7 @@ export function ComentariosOs({ osId, podeResponder, altura = "h-[28rem]" }: { o
     <section className="space-y-3" data-comentarios-os id="comentarios">
       <div className="flex items-center justify-between gap-2">
         <h3 className="section-title inline-flex items-center gap-1.5"><MessageCircle className="w-4 h-4 text-ink-subtle" /> Conversa
-          <Dica rotulo="Conversa" texto="Chat interno com o técnico pelo app, de todas as atividades da OS. Atualiza sozinha. O cliente não vê. A mesma conversa aparece em Conversas, no menu." lado="direita" />
+          <Dica rotulo="Conversa" texto="Chat interno com o técnico, de todas as atividades da OS; o cliente não vê. A mesma conversa aparece em Conversas, no menu." lado="direita" />
         </h3>
         <Link href={urlConversaEscritorio(osId)} className="text-sm font-semibold text-primary-700 hover:underline" data-abrir-em-conversas>Abrir na tela de conversas</Link>
       </div>
@@ -37,7 +37,7 @@ export function ConversaEntreEquipes({ osId, podeResponder, altura = "h-[24rem]"
   return (
     <section className="space-y-3" data-conversa-entre-equipes id="conversa-os">
       <h3 className="section-title inline-flex items-center gap-1.5"><Users className="w-4 h-4 text-ink-subtle" /> Conversa entre as equipes
-        <Dica rotulo="Conversa entre as equipes" texto="Todos que tiveram atividade nesta OS e o escritório, numa conversa só. Quem entra numa atividade passa a participar. Depois de concluída a OS, fica só para leitura." lado="direita" />
+        <Dica rotulo="Conversa entre as equipes" texto="O escritório e todos que tiveram atividade nesta OS, numa conversa só. Depois de concluída a OS, fica só para leitura." lado="direita" />
       </h3>
       <ConversaEscritorio alvo={{ tipo: "conversaOs", osId }} podeEscrever={podeResponder} className={`${altura} ${CAIXA}`} />
     </section>

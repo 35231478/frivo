@@ -96,7 +96,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
           <h2 className="text-sm font-semibold text-ink">Resultado por centro de custo</h2>
           <p className="flex items-center gap-1.5 text-xs text-ink-muted" data-legenda-rateio>
             {p.comRateio > 0 ? `${p.comRateio} ${p.comRateio === 1 ? "conta dividida" : "contas divididas"} pelo rateio` : "Pelo centro de custo de cada conta"}
-            <Dica rotulo="Como cada conta entra" texto="A conta com rateio entra dividida entre as categorias e os centros de custo do rateio, na proporção gravada. As retenções na fonte seguem os centros da fatura. As margens são sobre a receita líquida." />
+            <Dica rotulo="Como cada conta entra" texto="A conta com rateio entra dividida entre as categorias e os centros de custo do rateio, na proporção salva. As margens são sobre a receita líquida." />
           </p>
         </div>
         {vazio ? (

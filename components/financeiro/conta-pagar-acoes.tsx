@@ -89,11 +89,11 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
       const r = await fetch("/api/contas-pagar/lote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao, ids: [conta.id] }) });
       const d = await r.json().catch(() => ({}));
       const ignorada = d.ignoradas?.[0]?.motivo as string | undefined;
-      if (!r.ok || ignorada) { toast(d.erro ?? ignorada ?? "Não foi possível concluir.", "erro"); return; }
+      if (!r.ok || ignorada) { toast(d.erro ?? ignorada ?? "Não foi possível concluir. Tente de novo.", "erro"); return; }
       toast(acao === "agendar" ? `Conta ${conta.numero} agendada.` : `Conta ${conta.numero} sem agendamento.`);
       router.refresh(); onAlterada?.();
     } catch {
-      toast("Erro de conexão: nada foi alterado.", "erro");
+      toast("Sem conexão: nada foi alterado. Tente de novo.", "erro");
     } finally { setAgendando(false); }
   };
 
@@ -216,7 +216,7 @@ function CancelarConta({ conta, onPronto, onCancelar }: { conta: ContaPagarAcao;
       if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível cancelar a conta."); return; }
       toast(`Conta ${conta.numero} cancelada.`);
       onPronto();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
   return (
     <div className="space-y-4" data-cancelar-conta-avulsa>
@@ -255,7 +255,7 @@ function EditarLancamentoPagar({ id, numero, onCancelar, onPronto, onSalvoInform
         if (!vivo) return;
         if (r.ok) setDados(j); else setErro(j.erro === "Não encontrada" ? "Conta não encontrada." : j.erro ?? "Não foi possível abrir a edição.");
       })
-      .catch(() => vivo && setErro("Sem conexão. Tente novamente."));
+      .catch(() => vivo && setErro("Sem conexão. Tente de novo."));
     return () => { vivo = false; };
   }, [id]);
   // Com alteração não salva, Esc, X e Voltar perguntam "Descartar edições?" (Conta Azul); sem, fecham direto
@@ -314,7 +314,7 @@ function InformarPagamento({ conta, contaPadraoId, aberto, onCancelar, onPronto 
         : `Pagamento de ${formatarMoeda(corpo.valor)} registrado${comEncargos}. Conta quitada.`);
       onPronto();
       return null;
-    } catch { return "Erro de conexão."; }
+    } catch { return "Sem conexão. Tente de novo."; }
   }
 
   return (
@@ -384,7 +384,7 @@ export async function baixarComprovante(contaId: string, pagamentoId: string): P
     a.href = p.comprovante; a.download = arquivoDoComprovante(p.comprovante, "comprovante"); a.rel = "noreferrer";
     document.body.appendChild(a); a.click(); a.remove();
     return null;
-  } catch { return "Erro de conexão. Não foi possível carregar o comprovante."; }
+  } catch { return "Sem conexão: o comprovante não foi carregado. Tente de novo."; }
 }
 
 function Historico({ contaId }: { contaId: string }) {
@@ -399,7 +399,7 @@ function Historico({ contaId }: { contaId: string }) {
       const d = await r.json().catch(() => null);
       if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os pagamentos."); return; }
       setPagamentos(d);
-    } catch { setErro("Erro de conexão. Não foi possível carregar os pagamentos."); }
+    } catch { setErro("Sem conexão: os pagamentos não foram carregados. Tente de novo."); }
   }, [contaId]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -468,7 +468,7 @@ function EstornarPagamento({ conta, inicial, onPronto, onCancelar }: { conta: Co
         // Um só, ou o da linha do painel: já vem escolhido
         if (inicial && valendo.some((p) => p.id === inicial)) setEscolhido(inicial);
         else if (valendo.length === 1) setEscolhido(valendo[0].id);
-      } catch { if (vivo) { setErro("Erro de conexão. Não foi possível carregar os pagamentos."); setLista([]); } }
+      } catch { if (vivo) { setErro("Sem conexão: os pagamentos não foram carregados. Tente de novo."); setLista([]); } }
     })();
     return () => { vivo = false; };
   }, [conta.id, inicial]);
@@ -495,7 +495,7 @@ function EstornarPagamento({ conta, inicial, onPronto, onCancelar }: { conta: Co
       const voltou = desfazerConciliacao ? MSG_LINHA_VOLTOU : "";
       toast(`Estorno de ${formatarMoeda(sel.valor)} em ${conta.numero}.${voltou} O valor volta a faltar.`);
       onPronto();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (

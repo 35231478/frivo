@@ -112,7 +112,7 @@ export function MargemView(p: MargemViewProps) {
         <div className="flex items-center justify-between gap-3 px-3 py-2 border-b border-surface-border">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink" data-legenda-margem>
             Margem {visaoNaFrase(p.visao)}
-            <Dica rotulo="De onde vem cada valor" texto="Receita: as contas a receber do período pela competência, com as retenções na fonte (a fatura vai às OS dos itens, na proporção de cada um). Material: as saídas do estoque pelo custo de compra na data, as compras em campo e, na obra, as notas de compra que não passaram pelo estoque. Mão de obra: as horas das atividades concluídas × o custo por hora de quem trabalhou. Despesa de campo: as aprovadas. Terceiros: as contas a pagar com a obra." />
+            <Dica rotulo="De onde vem cada valor" texto="Receita pela competência e material pelo custo de compra na data; mão de obra são as horas concluídas × o custo por hora de quem trabalhou. Despesa de campo entra quando aprovada, e terceiros, pelas contas a pagar da obra." />
           </h2>
           <p className="text-xs text-ink-muted max-sm:hidden">Clique na linha para ver o mês a mês</p>
         </div>

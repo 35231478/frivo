@@ -169,7 +169,8 @@ export function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: 
   }
   async function remover() {
     if (!linha) return;
-    const okExcluir = await confirmar({ titulo: "Excluir material?", mensagem: `${linha.descricao} · ${textoQuantidade(linha.quantidade, linha.unidade)}`, perigo: true, confirmarTexto: "Excluir" });
+    const fim = "Sai desta OS; para voltar, lance de novo.";
+    const okExcluir = await confirmar({ titulo: "Excluir material?", mensagem: `${linha.descricao} · ${textoQuantidade(linha.quantidade, linha.unidade)}. ${fim}`, perigo: true, confirmarTexto: "Excluir" });
     if (!okExcluir) return;
     await registrar([{ tipo: "materialRemover", atividadeId, dados: linha.id && !linha.pendente ? { id: linha.id } : { clientId: linha.clientId } }]);
     toast("Material excluído.");

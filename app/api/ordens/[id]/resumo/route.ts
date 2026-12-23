@@ -63,7 +63,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (refazer) await prisma.osHistorico.create({ data: { ordemServicoId: id, usuarioId: ator.usuarioId, acao: "Resumo da OS refeito", detalhes: "Pela IA" } });
     return NextResponse.json(corpo(gravado), { headers: SEM_CACHE });
   } catch (e) {
-    const erro = e instanceof ErroIA ? e : new ErroIA("A IA está indisponível no momento.", 502);
+    const erro = e instanceof ErroIA ? e : new ErroIA("A IA está indisponível no momento. Tente de novo em alguns minutos.", 502);
     if (!(e instanceof ErroIA)) console.error("[os-resumo-ia] erro inesperado:", e);
     await registrarUso({ ctx, pergunta, erro: erro.message, duracaoMs: Date.now() - inicio });
     // Ao abrir, a tela continua com o que houver (o resumo de antes ou a descrição); no Refazer, o erro aparece

@@ -119,7 +119,7 @@ describe.skipIf(!URL_PG)("REABRIR OS (PostgreSQL real)", () => {
     const r = await reabrir(c.os);
     expect(r.status).toBe(409);
     expect(r.json.impedimentos.map((i: any) => i.codigo)).toContain(codigo);
-    expect(r.json.erro).toMatch(/^Não dá para reabrir esta OS:/);
+    expect(r.json.erro).toMatch(/^Esta OS não pode ser reaberta:/);
     await intacta(c);
     return r.json.impedimentos.find((i: any) => i.codigo === codigo);
   }

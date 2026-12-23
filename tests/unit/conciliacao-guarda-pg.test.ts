@@ -252,7 +252,7 @@ describe.skipIf(!URL_PG)("Conciliação: guarda de integridade (PostgreSQL real)
       ] },
     } });
     const p = await previaDesfazer("lote1", ctx);
-    expect(p!.bloqueio).toBe("Não dá para desfazer: a conta R-1 tem baixa conciliada com o extrato do banco. Desfaça a conciliação antes, na conta financeira (Conciliação bancária), e desfaça a importação depois.");
+    expect(p!.bloqueio).toBe("A importação não pode ser desfeita: a conta R-1 tem baixa conciliada com o extrato do banco. Desfaça a conciliação antes, na conta financeira (Conciliação bancária), e desfaça a importação depois.");
     await expect(desfazerLote("lote1", { ...ctx, usuarioId: "u1" })).rejects.toBeInstanceOf(ErroDesfazerConciliado);
     const r = await chamar("importacao/lotes/[id]/desfazer", "POST", { id: "lote1" });
     expect(r).toMatchObject({ status: 409, json: { codigo: "CONCILIADO", erro: p!.bloqueio } });

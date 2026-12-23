@@ -109,7 +109,7 @@ export function EditarDespesaOrcamento({ orcamentoId, despesa, travado }: { orca
     acaoSecundaria: () => ({
       rotulo: "Remover despesa",
       onClick: async () => {
-        if (!(await confirmar({ titulo: "Remover despesa", mensagem: `Remover "${despesa.descricao}" do orçamento?`, confirmarTexto: "Remover", perigo: true }))) return;
+        if (!(await confirmar({ titulo: `Remover "${despesa.descricao}"?`, mensagem: "A despesa sai do orçamento e do total. Para voltar, lance de novo.", confirmarTexto: "Remover", perigo: true }))) return;
         try { await enviar(url, "DELETE"); toast("Despesa removida."); router.refresh(); } catch (e) { toast((e as Error).message, "erro"); }
       },
     }),

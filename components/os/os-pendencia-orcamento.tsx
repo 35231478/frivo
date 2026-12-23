@@ -157,7 +157,7 @@ function FormDispensa({ osId, aoCancelar, aoDispensar }: { osId: string; aoCance
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível dispensar."); return; }
       await aoDispensar();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (

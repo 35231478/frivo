@@ -220,7 +220,7 @@ export function FaturarMesView({ dados }: { dados: AFaturar }) {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível gerar as faturas.", "erro"); return; }
       setResumo(d as ResumoFaturamento);
-    } catch { toast("Erro de conexão.", "erro"); } finally { setGerando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setGerando(false); }
   }
 
   return (
@@ -228,7 +228,7 @@ export function FaturarMesView({ dados }: { dados: AFaturar }) {
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h1 className="page-title">Faturar o mês</h1>
-          <Dica rotulo="Faturar o mês" texto="Tudo o que há para cobrar na competência, por cliente: a mensalidade dos contratos, as OS concluídas e os orçamentos já executados. Desmarque o que fica para depois. Cada cliente recebe uma fatura." />
+          <Dica rotulo="Faturar o mês" texto="Mensalidades, OS concluídas e orçamentos executados da competência, com uma fatura por cliente. Desmarque o que fica para depois." />
         </div>
         <Link href="/financeiro/contas-receber" className="btn-secondary" data-voltar-receber>Contas a receber</Link>
       </div>

@@ -64,7 +64,7 @@ function Conteudo({ osId, atividadeFixa, onFechar, onReaberto }: {
         setPrevia(d);
         if (!escolhida && d.atividade) setEscolhida(d.atividade.id);
       })
-      .catch(() => { if (vivo) setErroCarga("Erro de conexão."); });
+      .catch(() => { if (vivo) setErroCarga("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [osId, escolhida]);
 
@@ -88,7 +88,7 @@ function Conteudo({ osId, atividadeFixa, onFechar, onReaberto }: {
       onReaberto?.({ atividadeId: escolhida, status: d.status ?? null });
       onFechar();
       router.refresh();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   if (erroCarga) {

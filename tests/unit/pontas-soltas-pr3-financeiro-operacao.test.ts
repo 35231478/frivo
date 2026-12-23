@@ -69,7 +69,7 @@ describe("F19: os textos da medição dizem o que o sistema faz", () => {
   it("nova medição: o desconto entra no formulário (nos totais); as retenções, na ficha", () => {
     const form = ler("components/medicao/medicao-form.tsx");
     const ajuda = form.match(/^const AJUDA_NOVA = "(.*)";$/m)![1];
-    expect(ajuda).toContain("O desconto entra aqui, nos totais; as retenções entram depois, na ficha.");
+    expect(ajuda).toContain("o desconto entra aqui, e as retenções, depois, na ficha.");
     expect(ajuda).not.toContain("O desconto e as retenções entram depois");
     // o formulário tem mesmo os campos de desconto
     expect(form).toContain('<FormField label="Desconto (R$)">');
@@ -158,7 +158,7 @@ describe("O13: a ajuda da lista de orçamentos", () => {
     const ajuda = ler("app/(dashboard)/orcamentos/page.tsx").match(/^const AJUDA = "(.*)";$/m)![1];
     expect(ajuda).not.toContain("pelas ações da linha");
     // CO-10: o orçamento comum vira contrato em "Gerar contrato"; "Converter em contrato" é só da proposta de contrato
-    expect(ajuda).toContain("Aprovado vira OS ou contrato na página do orçamento, em Gerar OS ou Gerar contrato.");
+    expect(ajuda).toContain("Aprovado vira OS ou contrato em Gerar OS ou Gerar contrato.");
     expect(ajuda).not.toContain("Converter em contrato");
     // os botões existem com esses nomes na página do orçamento, e não nas ações da linha
     expect(ler("components/orcamento/gerar-os.tsx")).toContain("Gerar OS");

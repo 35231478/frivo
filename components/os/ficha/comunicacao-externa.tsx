@@ -67,7 +67,7 @@ export function ComunicacaoExterna({ osId, podeResponder, inicial = null }: {
       if (d?.email?.enviado) toast("Comentário enviado ao cliente.");
       else toast(`Comentário gravado; o cliente vê no portal. O e-mail não saiu${d?.email?.erro ? `: ${d.email.erro}` : "."}`, "erro");
     } catch {
-      toast("Erro de conexão. Tente novamente.", "erro");
+      toast("Sem conexão. Tente de novo.", "erro");
     } finally {
       setEnviando(false);
     }

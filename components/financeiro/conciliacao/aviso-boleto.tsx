@@ -34,7 +34,7 @@ export function AvisoBoletoConciliar({ contaReceberId, aoMudar }: { contaReceber
       toast(d.erro ?? "Não foi possível cancelar o boleto.", "erro");
       // 409: o banco disse que já foi pago e a conta foi baixada; a lista muda
       if (res.status === 409) aoMudar();
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setOcupado(""); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(""); }
   }
 
   const titulo = pode ? undefined : MSG.semPermissao;
