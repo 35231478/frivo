@@ -27,7 +27,7 @@ import { temPaginaNoPainel } from "@/lib/navegacao/paginas-painel";
 import { gruposDaBusca } from "@/lib/busca/global";
 import { BuscaGlobal } from "@/components/layout/busca-global";
 import { NovoDoTopo } from "@/components/dashboard/novo-registro";
-import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
+import { MenuPessoa } from "@/components/layout/menu-pessoa";
 import { hrefBoletosPagosHoje } from "@/lib/financeiro/boleto-problema";
 
 /**
@@ -466,11 +466,7 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
 
         {/* Avatar / usuário */}
         <div className="flex items-center gap-2.5">
-          <div className="text-right hidden sm:block">
-            <p className="text-sm font-semibold text-ink leading-tight">{usuario.name}</p>
-            <p className="text-xs text-ink-muted leading-tight">{usuario.email}</p>
-          </div>
-          <AvatarTecnico nome={usuario.name} fotoUrl={avatarUrl} size={36} title="" />
+          <MenuPessoa nome={usuario.name} email={usuario.email} avatarUrl={avatarUrl} />
           <button
             onClick={() => void sair()}
             className="text-ink-muted hover:text-atrasado hover:bg-atrasado-claro transition-colors p-2 rounded-lg max-lg:min-w-11 max-lg:min-h-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center"

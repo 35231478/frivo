@@ -814,7 +814,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "nome", label: "Nome", obrigatorio: true, caixa: "nome" },
       { key: "email", label: "E-mail", tipo: "email", obrigatorio: true },
     ],
-    colunas: [{ key: "nome", label: "Usuário", ordenar: "nome" }, { key: "perfil", label: "Perfil de acesso", ordenar: (dir) => ({ perfilAcesso: { nome: dir } }) }, { key: "ultimoAcesso", label: "Último acesso", ordenar: (dir) => ({ ultimoAcesso: { sort: dir, nulls: "last" } }) }],
+    colunas: [{ key: "nome", label: "Usuário", ordenar: "nome" }, { key: "perfil", label: "Perfil de acesso", largura: 250, ordenar: (dir) => ({ perfilAcesso: { nome: dir } }) }, { key: "ultimoAcesso", label: "Último acesso", ordenar: (dir) => ({ ultimoAcesso: { sort: dir, nulls: "last" } }) }],
     ...schemas({
       nome: z.string().trim().min(2, "Informe o nome (mín. 2 letras).").max(120).transform(padronizarNome),
       email: z.string().trim().toLowerCase().email("E-mail inválido.").max(160),
@@ -1407,16 +1407,17 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
 
 /**
  * Excluir de vez, como no Conta Azul (Ações: Editar, Excluir, Inativar): o cadastro digitado errado, que nada usa, sai
- * da lista. Em uso, a rota recusa e diz onde (lib/cadastros/vinculos). Fora: usuários e contas financeiras (têm
- * histórico próprio), naturezas e séries da NF-e e categorias financeiras (o plano delas decide). Fornecedores, centros
- * de custo e modelos de encargos também se excluem, pelo ExcluirSemUso da tela: aqui, a lixeira sairia repetida na linha.
+ * da lista. Em uso, a rota recusa e diz onde (lib/cadastros/vinculos). O usuário, só o que nunca entrou no sistema
+ * (lib/cadastros/especificos). Fora: contas financeiras (têm histórico próprio), naturezas e séries da NF-e e categorias
+ * financeiras (o plano delas decide). Fornecedores, centros de custo e modelos de encargos também se excluem, pelo
+ * ExcluirSemUso da tela: aqui, a lixeira sairia repetida na linha.
  */
 /** "Salvar e criar outro" (como no Conta Azul) nos cadastros curtos, que se preenchem em sequência */
 for (const e of ["cargos", "categorias-produto", "tipos-problema", "motivos-pausa", "motivos-urgencia"] as const) CADASTROS[e].criarOutro = true;
 
 const EXCLUIVEIS: EntidadeCadastro[] = [
   "produtos", "servicos", "cargos", "perfis-acesso", "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo",
-  "categorias-produto", "kits-material", "tipos-os", "tipos-problema", "motivos-pausa", "motivos-urgencia", "modelos-documento",
+  "categorias-produto", "kits-material", "tipos-os", "tipos-problema", "motivos-pausa", "motivos-urgencia", "modelos-documento", "usuarios",
 ];
 for (const e of EXCLUIVEIS) CADASTROS[e].excluivel = true;
 

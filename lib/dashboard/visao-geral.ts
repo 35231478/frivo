@@ -88,8 +88,9 @@ export function dataVencimento(data: string, hoje: string): string {
 /* ───────── Ocultar valores ───────── */
 
 /**
- * "Ocultar valores" (o olho do Conta Azul): esconde todo R$ da página. Guardado por usuário NESTE navegador, num cookie
- * (o servidor já desenha a página escondida, sem piscar o número): o valor é a lista dos usuários que esconderam.
+ * "Ocultar valores" (o olho do Conta Azul): esconde todo R$ da página. A escolha fica na conta da pessoa
+ * (lib/dashboard/preferencia-painel); este cookie é a reserva de quem escolheu antes: a lista dos usuários que
+ * esconderam neste navegador.
  */
 export const COOKIE_OCULTAR_VALORES = "frivo_ocultar_valores";
 export const VALOR_OCULTO = "R$ •••••";

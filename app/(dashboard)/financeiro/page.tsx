@@ -9,6 +9,11 @@ import { modulosDesligados } from "@/lib/modulos/servidor";
 import { aplicarPreferencia, blocosPermitidos, COOKIE_PAINEL, larguraNaGrade, lerPreferencia, type BlocoId } from "@/lib/dashboard/blocos";
 import { carregarBlocos, type DadosBloco } from "@/lib/dashboard/visao-geral-server";
 import { COOKIE_OCULTAR_VALORES, HREF_NOVO, valoresOcultos, type ItemNovo } from "@/lib/dashboard/visao-geral";
+import { CHAVE_PREFERENCIA_PAINEL, lerPreferenciaPainel } from "@/lib/dashboard/preferencia-painel";
+import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
+import { TITULO_VENDAS_CLIENTES, TITULO_VENDAS_VENDEDORES, URL_VENDAS_CLIENTES, URL_VENDAS_VENDEDORES } from "@/lib/financeiro/vendas-relatorios";
+import { prisma } from "@/lib/prisma";
+import { hojeBR } from "@/lib/periodo";
 import { PersonalizarDashboard } from "@/components/dashboard/personalizar-dashboard";
 import { BlocoComErro } from "@/components/dashboard/ui";
 import { BotaoOcultarValores, ValoresDoPainel } from "@/components/dashboard/valores";
@@ -30,7 +35,12 @@ export default async function FinanceiroDashboardPage() {
   const permissoes = user.permissoes as Permissoes;
   if (!pode(permissoes, "financeiro", "visualizar", user.role)) redirect("/sem-permissao");
   const podeVer = (modulo: string, acao: string = "visualizar") => pode(permissoes, modulo, acao as never, user.role);
-  const [jar, desligados] = await Promise.all([cookies(), modulosDesligados(user.empresaId)]);
+  const [jar, desligados, daConta] = await Promise.all([
+    cookies(), modulosDesligados(user.empresaId),
+    // As escolhas guardadas na conta (valores ocultos e lado); se a leitura falhar, vale o padrão
+    prisma.preferenciaUsuario.findUnique({ where: { usuarioId_chave: { usuarioId: user.id, chave: CHAVE_PREFERENCIA_PAINEL } }, select: { valor: true } }).catch(() => null),
+  ]);
+  const escolhas = lerPreferenciaPainel(daConta?.valor);
 
   // Seções que o perfil pode ver, na ordem/visibilidade escolhidas pelo usuário (cookie deste navegador)
   const pref = lerPreferencia(jar.get(COOKIE_PAINEL.financeiro)?.value);
@@ -51,6 +61,18 @@ export default async function FinanceiroDashboardPage() {
   // O A faturar abre a lista de orçamentos: só com a permissão dela e o módulo ligado
   const verOrcamentos = podeVer("orcamentos") && empresaTemModulo(desligados, "orcamentos");
 
+  // O menu ⋮ dos gráficos: os relatórios que detalham cada um, com a mesma permissão da tela de Relatórios
+  const relatorios = {
+    fluxo: podeVer("financeiro", "fluxoCaixa") ? [
+      { id: "fluxo-diario", rotulo: "Ver relatório", href: "/financeiro/fluxo-caixa" },
+      { id: "fluxo-mensal", rotulo: "Fluxo de caixa mensal", href: hrefFluxoMensal(Number(hojeBR().slice(0, 4))) },
+    ] : [],
+    vendas: podeVer("financeiro", "contasReceber") ? [
+      { id: "vendas-clientes", rotulo: TITULO_VENDAS_CLIENTES, href: URL_VENDAS_CLIENTES },
+      { id: "vendas-vendedores", rotulo: TITULO_VENDAS_VENDEDORES, href: URL_VENDAS_VENDEDORES },
+    ] : [],
+  };
+
   function renderizar(id: BlocoId) {
     const d = dados[id];
     const titulo = todos.find((b) => b.id === id)!.titulo;
@@ -65,19 +87,19 @@ export default async function FinanceiroDashboardPage() {
               Relação de contas a receber/pagar
             </Link>
           </div>
-          <SecaoReceberPagar d={d as DadosBloco["receber-pagar"]} novaReceita={acao("receber", "Nova receita")} novaDespesa={acao("pagar", "Nova despesa")} verOrcamentos={verOrcamentos} />
+          <SecaoReceberPagar d={d as DadosBloco["receber-pagar"]} novaReceita={acao("receber", "Nova receita")} novaDespesa={acao("pagar", "Nova despesa")} verOrcamentos={verOrcamentos} lado={escolhas.lado} />
         </>
       );
       case "saldo": return <SecaoSaldo d={d as DadosBloco["saldo"]} verExtrato={podeVer("financeiro", "fluxoCaixa")} />;
-      case "fluxo": return <SecaoFluxo d={d as DadosBloco["fluxo"]} />;
+      case "fluxo": return <SecaoFluxo d={d as DadosBloco["fluxo"]} menu={relatorios.fluxo} />;
       // A barra abre a Visão de competência (a mesma soma) para quem a vê: Financeiro › Fluxo de caixa
-      case "faturamento": return <SecaoFaturamento d={d as DadosBloco["faturamento"]} naCompetencia={podeVer("financeiro", "fluxoCaixa")} novaFatura={novaFatura} />;
+      case "faturamento": return <SecaoFaturamento d={d as DadosBloco["faturamento"]} naCompetencia={podeVer("financeiro", "fluxoCaixa")} novaFatura={novaFatura} menu={relatorios.vendas} />;
       default: return null;
     }
   }
 
   return (
-    <ValoresDoPainel usuarioId={user.id} iniciais={valoresOcultos(jar.get(COOKIE_OCULTAR_VALORES)?.value, user.id)}>
+    <ValoresDoPainel usuarioId={user.id} iniciais={escolhas.ocultarValores ?? valoresOcultos(jar.get(COOKIE_OCULTAR_VALORES)?.value, user.id)}>
       <div className="space-y-6" data-visao-geral data-painel="financeiro">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-xl font-medium text-ink" data-painel-titulo>Painel financeiro</h1>

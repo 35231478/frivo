@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import { MenuPainel, type ItemMenuPainel } from "@/components/dashboard/menu-painel";
 import { cn } from "@/lib/utils";
 
 /**
@@ -46,10 +47,12 @@ export function CartaoNumero({ id, valor, rotulo, href, extra, tom = "neutro" }:
 }
 
 /** Painel da linha de três (Contas financeiras, Fluxo de caixa diário, Gráfico de vendas) e da linha de baixo */
-export function Painel({ id, titulo, children, className, link }: {
+export function Painel({ id, titulo, children, className, link, menu = [] }: {
   id: string; titulo: string; children: React.ReactNode; className?: string;
   /** Um link à direita do título ("Ver no calendário") */
   link?: { rotulo: string; href: string } | null;
+  /** O menu ⋮ do canto, com os relatórios do cartão (só os que o perfil abre) */
+  menu?: ItemMenuPainel[];
 }) {
   return (
     <section data-bloco={id} aria-labelledby={`secao-${id}`}
@@ -57,6 +60,7 @@ export function Painel({ id, titulo, children, className, link }: {
       <header className="px-5 py-3.5 border-b border-surface-linha flex items-center justify-between gap-3">
         <h2 id={`secao-${id}`} className="text-[15px] font-medium text-ink">{titulo}</h2>
         {link && <Link href={link.href} className="text-[13px] text-acento hover:underline shrink-0" data-link-secao={id}>{link.rotulo}</Link>}
+        <MenuPainel id={id} titulo={titulo} itens={menu} />
       </header>
       <div className="p-5 flex-1 min-w-0">{children}</div>
     </section>
