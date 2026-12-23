@@ -21,8 +21,10 @@ import { lerFotoEquipamento } from "@/lib/arquivos/foto-equipamento";
 import { zipEmStream, type ArquivoStream } from "@/lib/zip-stream";
 import { arquivosDoPacote, emLotes, type Contagem } from "@/lib/exportacao/servidor";
 import { nomeDoZip, type ArquivoId, type Parte } from "@/lib/exportacao/arquivos";
+import { pacoteCompleto } from "@/lib/exportacao/completa-server";
+import { historicoDaCompleta } from "@/lib/exportacao/completa-avisos";
 import {
-  ARQUIVOS_MAX, MSG_CAIU, MSG_FOTOS_DEMAIS, MSG_JA_GERANDO, MSG_NAO_PRONTA, MSG_VENCIDA, PRAZO_GERANDO_MS, TAMANHO_PARTE,
+  ARQUIVOS_MAX, PARTE_COMPLETA, VALIDADE_COMPLETA_HORAS, MSG_CAIU, MSG_FOTOS_DEMAIS, MSG_JA_GERANDO, MSG_NAO_PRONTA, MSG_SO_QUEM_GEROU, MSG_VENCIDA, PRAZO_GERANDO_MS, TAMANHO_PARTE,
   emAndamento, extensaoDaFoto, situacaoNaTela, trechoDeNome, venceEm, type ExportacaoTela,
 } from "@/lib/exportacao/segundo-plano-regras";
 
@@ -35,7 +37,10 @@ const so = async function* (bytes: Uint8Array) { yield bytes; };
 
 /* ───────── o pedido ───────── */
 
-export async function pedirExportacao(o: { empresaId: string; usuario: { id: string; nome: string }; parte: Parte; comFotos: boolean; agora?: Date }) {
+/** A completa (LGPD, lib/exportacao/completa) só entra pela rota dela, que pede a senha de novo */
+export type ParteDoPedido = Parte | typeof PARTE_COMPLETA;
+
+export async function pedirExportacao(o: { empresaId: string; usuario: { id: string; nome: string }; parte: ParteDoPedido; comFotos: boolean; agora?: Date }) {
   const agora = o.agora ?? new Date();
   const abertas = await prisma.exportacaoDados.findMany({
     where: { empresaId: o.empresaId, situacao: { in: ["NA_FILA", "GERANDO"] } },
@@ -46,9 +51,13 @@ export async function pedirExportacao(o: { empresaId: string; usuario: { id: str
     // A que caiu no meio (passou do prazo): marca como falha e libera
     await prisma.exportacaoDados.updateMany({ where: { id: a.id, empresaId: o.empresaId, situacao: a.situacao }, data: { situacao: "FALHOU", erro: MSG_CAIU } });
   }
-  return prisma.exportacaoDados.create({
-    data: { empresaId: o.empresaId, usuarioId: o.usuario.id, usuarioNome: o.usuario.nome, parte: o.parte, comFotos: o.comFotos, situacao: "NA_FILA", criadoEm: agora },
-    select: { id: true },
+  const dados = { empresaId: o.empresaId, usuarioId: o.usuario.id, usuarioNome: o.usuario.nome, parte: o.parte, comFotos: o.comFotos, situacao: "NA_FILA", criadoEm: agora };
+  if (o.parte !== PARTE_COMPLETA) return prisma.exportacaoDados.create({ data: dados, select: { id: true } });
+  // Sem o registro no histórico, a completa não é pedida: os dois gravam juntos
+  return prisma.$transaction(async (tx) => {
+    const e = await tx.exportacaoDados.create({ data: dados, select: { id: true } });
+    await historicoDaCompleta(tx, { empresaId: o.empresaId, usuarioId: o.usuario.id, acao: "Pediu a exportação completa dos dados", mudancas: [`Fotos: ${o.comFotos ? "Sim" : "Não"}`] });
+    return e;
   });
 }
 
@@ -151,10 +160,15 @@ async function guardarParte(e: { id: string; empresaId: string }, ordem: number,
 }
 
 async function apagarPartes(exportacaoId: string, empresaId: string) {
-  const partes = await prisma.exportacaoDadosParte.findMany({ where: { exportacaoId, empresaId, chaveArquivo: { not: null } }, select: { chaveArquivo: true } });
+  const partes = await prisma.exportacaoDadosParte.findMany({ where: { exportacaoId, empresaId, chaveArquivo: { not: null } }, select: { id: true, chaveArquivo: true } });
   const a = partes.length ? await armazenamento() : null;
-  if (a) for (const p of partes) await a.apagar(p.chaveArquivo!).catch(() => undefined);
-  await prisma.exportacaoDadosParte.deleteMany({ where: { exportacaoId, empresaId } });
+  // A parte que o armazenamento não apagou continua no banco, para a próxima limpeza tentar de novo (nada fica órfão lá)
+  const ficaram: string[] = [];
+  for (const p of partes) {
+    try { if (!a) throw new Error("armazenamento desligado"); await a.apagar(p.chaveArquivo!); } catch { ficaram.push(p.id); }
+  }
+  if (ficaram.length) console.error("[exportacao-segundo-plano] partes a apagar depois", exportacaoId, ficaram.length);
+  await prisma.exportacaoDadosParte.deleteMany({ where: { exportacaoId, empresaId, id: { notIn: ficaram } } });
 }
 
 /**
@@ -167,9 +181,11 @@ export async function gerarExportacao(id: string, empresaId: string, agora: Date
   const e = await prisma.exportacaoDados.findFirstOrThrow({ where: { id, empresaId }, select: { id: true, empresaId: true, parte: true, comFotos: true, usuarioNome: true } });
   try {
     const empresa = await prisma.empresa.findUniqueOrThrow({ where: { id: empresaId }, select: { nome: true, cnpj: true } });
+    const completa = e.parte === PARTE_COMPLETA
+      ? pacoteCompleto({ empresaId, comFotos: e.comFotos, empresa: empresa.nome, cnpj: empresa.cnpj, geradoEm: agora, geradoPor: e.usuarioNome }) : null;
     const contagens = new Map<ArquivoId, Contagem>();
-    const arquivos = arquivosDoPacote(empresaId, e.parte as Parte, { empresa: empresa.nome, cnpj: empresa.cnpj, geradoEm: agora, geradoPor: e.usuarioNome }, contagens);
-    const fotos = e.comFotos ? await fotosDaEmpresa(empresaId) : { arquivos: [], avisos: [] };
+    const arquivos = completa ? [] : arquivosDoPacote(empresaId, e.parte as Parte, { empresa: empresa.nome, cnpj: empresa.cnpj, geradoEm: agora, geradoPor: e.usuarioNome }, contagens);
+    const fotos = e.comFotos && !completa ? await fotosDaEmpresa(empresaId) : { arquivos: [], avisos: [] };
     if (arquivos.length + fotos.arquivos.length > ARQUIVOS_MAX) throw new ErroExportacao(MSG_FOTOS_DEMAIS);
 
     let buffer: Uint8Array[] = [];
@@ -180,15 +196,15 @@ export async function gerarExportacao(id: string, empresaId: string, agora: Date
       buffer = []; noBuffer = 0;
       await guardarParte(e, ++ordem, parte);
     };
-    for await (const pedaco of zipEmStream([...arquivos, ...fotos.arquivos], { agora, aoTerminar: (r) => { nArquivos = r.arquivos.length; } })) {
+    for await (const pedaco of zipEmStream(completa?.arquivos ?? [...arquivos, ...fotos.arquivos], { agora, aoTerminar: (r) => { nArquivos = r.arquivos.length; } })) {
       buffer.push(pedaco); noBuffer += pedaco.length; total += pedaco.length;
       if (noBuffer >= TAMANHO_PARTE) await despejar();
     }
     await despejar();
-    const linhas = [...contagens.values()].reduce((s, c) => s + c.linhas, 0);
+    const linhas = completa ? completa.resumo().linhas : [...contagens.values()].reduce((s, c) => s + c.linhas, 0);
     await prisma.exportacaoDados.updateMany({
       where: { id, empresaId, situacao: "GERANDO" },
-      data: { situacao: "PRONTA", concluidaEm: new Date(), expiraEm: venceEm(new Date()), tamanhoBytes: BigInt(total), arquivos: nArquivos, linhas, avisos: fotos.avisos },
+      data: { situacao: "PRONTA", concluidaEm: new Date(), expiraEm: completa ? venceEm(new Date(), VALIDADE_COMPLETA_HORAS) : venceEm(new Date()), tamanhoBytes: BigInt(total), arquivos: nArquivos, linhas, avisos: completa ? completa.resumo().avisos : fotos.avisos },
     });
   } catch (err) {
     console.error("[exportacao-segundo-plano] falhou", err);
@@ -202,14 +218,31 @@ export async function gerarExportacao(id: string, empresaId: string, agora: Date
 
 /* ───────── a lista, o vencimento e o download ───────── */
 
+/** O que já não serve para baixar e ainda tem arquivo guardado: a vencida e a que falhou */
+const paraApagar = (agora: Date) => ({ partes: { some: {} }, OR: [{ situacao: "PRONTA", expiraEm: { lte: agora } }, { situacao: "FALHOU" }] });
+
 /** Apaga as partes das exportações vencidas e marca como falha as que caíram no meio */
 export async function limparVencidas(empresaId: string, agora: Date = new Date()): Promise<void> {
-  const vencidas = await prisma.exportacaoDados.findMany({
-    where: { empresaId, situacao: "PRONTA", expiraEm: { lte: agora }, partes: { some: {} } }, select: { id: true },
-  });
+  await marcarQueCairam(empresaId, agora);
+  const vencidas = await prisma.exportacaoDados.findMany({ where: { empresaId, ...paraApagar(agora) }, select: { id: true } });
   for (const v of vencidas) await apagarPartes(v.id, empresaId);
+}
+
+/**
+ * A limpeza de TODAS as empresas, uma vez por dia (junto da rotina /api/cron/arts): o arquivo vencido sai mesmo que
+ * ninguém abra a tela de novo. A exportação completa leva salário e documento pessoal.
+ */
+export async function limparVencidasDeTodas(agora: Date = new Date()): Promise<number> {
+  await marcarQueCairam(null, agora);
+  const vencidas = await prisma.exportacaoDados.findMany({ where: paraApagar(agora), select: { id: true, empresaId: true }, take: 500 });
+  for (const v of vencidas) await apagarPartes(v.id, v.empresaId);
+  return vencidas.length;
+}
+
+/** null = todas as empresas (a rotina diária) */
+async function marcarQueCairam(empresaId: string | null, agora: Date): Promise<void> {
   await prisma.exportacaoDados.updateMany({
-    where: { empresaId, situacao: { in: ["NA_FILA", "GERANDO"] }, criadoEm: { lt: new Date(agora.getTime() - PRAZO_GERANDO_MS) }, OR: [{ iniciadaEm: null }, { iniciadaEm: { lt: new Date(agora.getTime() - PRAZO_GERANDO_MS) } }] },
+    where: { ...(empresaId ? { empresaId } : {}), situacao: { in: ["NA_FILA", "GERANDO"] }, criadoEm: { lt: new Date(agora.getTime() - PRAZO_GERANDO_MS) }, OR: [{ iniciadaEm: null }, { iniciadaEm: { lt: new Date(agora.getTime() - PRAZO_GERANDO_MS) } }] },
     data: { situacao: "FALHOU", erro: MSG_CAIU },
   });
 }
@@ -218,13 +251,13 @@ export async function listarExportacoes(empresaId: string, agora: Date = new Dat
   const ls = await prisma.exportacaoDados.findMany({
     where: { empresaId }, orderBy: { criadoEm: "desc" }, take,
     select: {
-      id: true, parte: true, comFotos: true, situacao: true, usuarioNome: true, criadoEm: true, iniciadaEm: true, concluidaEm: true,
+      id: true, usuarioId: true, parte: true, comFotos: true, situacao: true, usuarioNome: true, criadoEm: true, iniciadaEm: true, concluidaEm: true,
       expiraEm: true, tamanhoBytes: true, arquivos: true, linhas: true, erro: true, avisos: true,
       downloads: { orderBy: { criadoEm: "desc" }, take: 10, select: { usuarioNome: true, criadoEm: true } },
     },
   });
   return ls.map((e) => ({
-    id: e.id, parte: e.parte, comFotos: e.comFotos, situacao: situacaoNaTela(e, agora), usuarioNome: e.usuarioNome,
+    id: e.id, usuarioId: e.usuarioId, parte: e.parte, comFotos: e.comFotos, situacao: situacaoNaTela(e, agora), usuarioNome: e.usuarioNome,
     criadoEm: e.criadoEm.toISOString(), concluidaEm: e.concluidaEm?.toISOString() ?? null, expiraEm: e.expiraEm?.toISOString() ?? null,
     tamanhoBytes: e.tamanhoBytes === null ? null : Number(e.tamanhoBytes), arquivos: e.arquivos, linhas: e.linhas,
     erro: e.erro ?? (situacaoNaTela(e, agora) === "FALHOU" && e.situacao !== "FALHOU" ? MSG_CAIU : null), avisos: e.avisos,
@@ -242,16 +275,22 @@ export async function abrirDownload(o: {
   const agora = o.agora ?? new Date();
   const e = await prisma.exportacaoDados.findFirst({
     where: { id: o.id, empresaId: o.empresaId },
-    select: { id: true, situacao: true, criadoEm: true, iniciadaEm: true, expiraEm: true, parte: true, empresa: { select: { nome: true, nomeFantasia: true } } },
+    select: { id: true, situacao: true, criadoEm: true, iniciadaEm: true, expiraEm: true, parte: true, usuarioId: true, empresa: { select: { nome: true, nomeFantasia: true } } },
   });
   if (!e) throw new ErroExportacao("Exportação não encontrada.", 404);
+  const completa = e.parte === PARTE_COMPLETA;
+  // Quem gerou confirmou a senha; outro administrador gera a dele
+  if (completa && e.usuarioId !== o.usuario.id) throw new ErroExportacao(MSG_SO_QUEM_GEROU, 403);
   const s = situacaoNaTela(e, agora);
   if (s === "VENCIDA") throw new ErroExportacao(MSG_VENCIDA, 410);
   if (s !== "PRONTA") throw new ErroExportacao(MSG_NAO_PRONTA, 409);
   const partes = await prisma.exportacaoDadosParte.findMany({ where: { exportacaoId: e.id, empresaId: o.empresaId }, orderBy: { ordem: "asc" }, select: { id: true, tamanho: true, chaveArquivo: true } });
   if (!partes.length) throw new ErroExportacao(MSG_VENCIDA, 410);
-  await prisma.exportacaoDadosDownload.create({
-    data: { exportacaoId: e.id, empresaId: o.empresaId, usuarioId: o.usuario.id, usuarioNome: o.usuario.nome, ip: o.ip?.slice(0, 64) ?? null, navegador: o.navegador?.slice(0, 300) ?? null, criadoEm: agora },
+  await prisma.$transaction(async (tx) => {
+    await tx.exportacaoDadosDownload.create({
+      data: { exportacaoId: e.id, empresaId: o.empresaId, usuarioId: o.usuario.id, usuarioNome: o.usuario.nome, ip: o.ip?.slice(0, 64) ?? null, navegador: o.navegador?.slice(0, 300) ?? null, criadoEm: agora },
+    });
+    if (completa) await historicoDaCompleta(tx, { empresaId: o.empresaId, usuarioId: o.usuario.id, acao: "Baixou a exportação completa dos dados" });
   });
   const a = await armazenamento();
   let i = 0;
@@ -267,5 +306,5 @@ export async function abrirDownload(o: {
     },
   });
   const tamanho = partes.reduce((s, p) => s + p.tamanho, 0);
-  return { corpo, tamanho, nome: nomeDoZip(e.empresa.nomeFantasia || e.empresa.nome, e.parte as Parte, e.criadoEm) };
+  return { corpo, tamanho, nome: nomeDoZip(e.empresa.nomeFantasia || e.empresa.nome, e.parte as ParteDoPedido, e.criadoEm) };
 }

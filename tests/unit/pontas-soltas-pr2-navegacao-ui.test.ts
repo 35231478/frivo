@@ -126,7 +126,7 @@ describe("N6: avisos de NFS-e no sino", () => {
     await clicar($("[data-botao-sino]"));
     await clicar($("[data-aba-sino=pendencias]"));
     const link = (rotulo: string) => $$("[data-sino-menu] a").find((a) => txt(a).startsWith(rotulo))?.getAttribute("href");
-    return { rejeitadas: link("NFS-e não aceitas"), aguardando: link("NFS-e aguardando a prefeitura"), autorizadas: link("NFS-e autorizadas") };
+    return { rejeitadas: link("NFS-e com falha"), aguardando: link("NFS-e em transmissão"), autorizadas: link("NFS-e emitidas") };
   }
 
   it("só Fiscal: as Notas fiscais, no grupo do aviso e em todo o período", async () => {

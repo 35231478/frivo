@@ -75,7 +75,7 @@ export async function historicoDeConfiguracoes(empresaId: string, f: FiltroHisto
   ]);
   const pagina = Math.min(Math.max(1, f.pagina), Math.max(1, Math.ceil(total / f.porPagina)));
   const eventos = await prisma.empresaEvento.findMany({
-    where, orderBy: [{ criadoEm: f.dir }, { id: "asc" }], skip: (pagina - 1) * f.porPagina, take: f.porPagina, select: SELECT,
+    where, orderBy: [{ criadoEm: f.dir }, { id: f.dir }], skip: (pagina - 1) * f.porPagina, take: f.porPagina, select: SELECT,
   });
   return {
     linhas: eventos.map((t) => linhaDaTrilha(t, nomes)), total, pagina,
@@ -94,10 +94,10 @@ export async function historicoDePreco(empresaId: string, entidade: "produtos" |
   const onde = { where: { id, empresaId }, select: { id: true } };
   if (!(entidade === "produtos" ? await prisma.produto.findFirst(onde) : await prisma.servico.findFirst(onde))) return null;
   const [eventos, reajustes] = await Promise.all([
-    prisma.empresaEvento.findMany({ where: { empresaId, tipo: tipoDoPreco(id) }, orderBy: { criadoEm: "desc" }, take: LIMITE_PRECOS, select: SELECT }),
+    prisma.empresaEvento.findMany({ where: { empresaId, tipo: tipoDoPreco(id) }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: LIMITE_PRECOS, select: SELECT }),
     // O reajuste em lote já guardava o antes e o depois de cada produto, inclusive os de antes desta tela
     entidade === "produtos" ? prisma.produtoReajustePreco.findMany({
-      where: { empresaId, itens: { array_contains: [{ produtoId: id }] } }, orderBy: { criadoEm: "desc" }, take: LIMITE_PRECOS,
+      where: { empresaId, itens: { array_contains: [{ produtoId: id }] } }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: LIMITE_PRECOS,
     }) : [],
   ]);
   const nomes = await nomesDaEmpresa(empresaId, [...eventos, ...reajustes].map((x) => x.usuarioId));

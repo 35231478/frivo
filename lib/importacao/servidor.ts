@@ -29,6 +29,7 @@ import { ErroLinha } from "@/lib/importacao/erro-linha";
 import { conferirTrocaEmailDoLogin, MSG_EMAIL_DO_LOGIN_SEM_PERMISSAO, recusaEmailDoPainelNaFicha } from "@/lib/colaborador/perfil-do-login";
 import { camposExigidos, faltandoNoCliente, SELECT_PREFERENCIAS_CLIENTE } from "@/lib/clientes/campos-obrigatorios";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
+import { resumoLigadasAContrato } from "@/lib/importacao/receitas";
 import { carregarContextoReceitas, gravarReceita } from "@/lib/importacao/receitas-server";
 import { carregarContextoDespesas, gravarDespesa } from "@/lib/importacao/despesas-server";
 import { registrarPrecos } from "@/lib/auditoria/trilha-server";
@@ -87,6 +88,9 @@ export async function carregarContexto(
       for (const c of cs) if (c.cpfCnpj) existentes.set(`doc:${c.cpfCnpj.replace(/\D/g, "")}`, c.id);
       // Linha sem documento: vale o nome, desde que seja de um cliente só
       unicas(cs.map((c) => [`nome:${chaveNome(c.nome)}`, c.id]));
+      // O mesmo nome com outro documento: o CPF/CNPJ corrigido no sistema anterior duplicaria o cliente
+      mapas.clientesPorNome = new Map();
+      for (const c of cs) if (c.cpfCnpj) { const k = chaveNome(c.nome); if (!mapas.clientesPorNome.has(k)) mapas.clientesPorNome.set(k, `${c.nome}|${c.cpfCnpj}`); }
       refs.tabela_preco = tabelas.map((t) => ({ valor: t.id, rotulo: t.nome }));
       break;
     }
@@ -175,11 +179,15 @@ export async function carregarContexto(
     }
     case "estoque": {
       const [ps, movs] = await Promise.all([
-        prisma.produto.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true, saldo: true, controlaEstoque: true, ativo: true } }),
+        prisma.produto.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true, codigoOrigem: true, saldo: true, controlaEstoque: true, ativo: true } }),
         prisma.movimentacaoEstoque.groupBy({ by: ["produtoId"], where: { empresaId }, _count: { _all: true } }),
       ]);
       porId(ps); porCodigo(ps);
-      unicas(ps.map((p) => [`nome:${chaveNome(p.nome)}`, p.id]));
+      // Virada: o código do sistema anterior (guardado pela planilha de produtos) também acha o produto; repetido = não casa
+      unicas([
+        ...ps.map((p): [string, string] => [`nome:${chaveNome(p.nome)}`, p.id]),
+        ...ps.filter((p) => p.codigoOrigem).map((p): [string, string] => [`orig:${chaveNome(p.codigoOrigem!)}`, p.id]),
+      ]);
       mapas.saldos = new Map(ps.map((p) => [p.id, String(arred(Number(p.saldo)))]));
       mapas.semControle = new Map(ps.filter((p) => !p.controlaEstoque).map((p) => [p.id, "1"]));
       mapas.inativos = new Map(ps.filter((p) => !p.ativo).map((p) => [p.id, "1"]));
@@ -216,9 +224,22 @@ export async function carregarContexto(
       }
       if (entidade === "contratos") {
         // A planilha só cadastra: o número que já existe vira erro na linha
-        const cs = await prisma.contrato.findMany({ where: { empresaId }, select: { id: true, numero: true, clienteId: true, tipo: true, dataInicio: true } });
-        for (const c of cs) existentes.set(`num:${c.numero.trim().toUpperCase()}`, c.id);
+        const cs = await prisma.contrato.findMany({
+          where: { empresaId },
+          select: { id: true, numero: true, clienteId: true, tipo: true, status: true, periodicidade: true, valorMensal: true, dataInicio: true, dataFim: true, diaVencimento: true },
+        });
+        // O contrato como está no Frivo: a linha igual fica de fora, a diferente diz o que mudou (lib/importacao/comparar)
+        mapas.contratosNoFrivo = new Map();
         mapas.contratosParecidos = new Map(cs.map((c) => [`${c.clienteId}|${c.tipo}|${c.dataInicio.toISOString().slice(0, 10)}`, c.numero]));
+        for (const c of cs) {
+          const k = `num:${c.numero.trim().toUpperCase()}`;
+          existentes.set(k, c.id);
+          mapas.contratosNoFrivo.set(k, JSON.stringify({
+            clienteId: c.clienteId, tipo: c.tipo, status: c.status, periodicidade: c.periodicidade,
+            valorMensal: c.valorMensal === null ? null : Number(c.valorMensal), dataInicio: c.dataInicio.toISOString().slice(0, 10),
+            dataFim: c.dataFim ? c.dataFim.toISOString().slice(0, 10) : null, diaVencimento: c.diaVencimento,
+          }));
+        }
       } else {
         const [ps, eqs] = await Promise.all([
           prisma.pmoc.findMany({ where: { empresaId }, select: { id: true, nome: true, unidadeId: true } }),
@@ -502,7 +523,7 @@ export { ErroLinha };
 type Feito = { r: "criado" | "atualizado" | "igual"; id?: string; extras?: { entidade: string; id: string }[] };
 
 /** O que a gravação fez além de criar/atualizar a linha (vira uma frase no resultado). */
-interface Efeitos { unidadesPrincipais: number; principaisTrocados: number; saldosIguais: number; contratosSuspensos: number; receitasRecebidas: number; despesasPagas: number }
+interface Efeitos { unidadesPrincipais: number; principaisTrocados: number; saldosIguais: number; contratosSuspensos: number; receitasRecebidas: number; despesasPagas: number; ligadasAContrato?: { refAno: number; refMes: number }[] }
 
 /** Endereço do cliente → a unidade "Principal" (mesmos campos da unidade). */
 function unidadePrincipalDe(c: Record<string, unknown>, empresaId: string, clienteId: string) {
@@ -806,6 +827,7 @@ async function gravarLinha(entidade: EntidadeImportacao, l: LinhaAnalisada, empr
     if (l.status !== "criar") throw new ErroLinha("A planilha só lança receitas novas.");
     const r = await gravarReceita(l, dados, empresaId, usuarioId, arquivo, marcar);
     if (r.recebida) ef.receitasRecebidas++;
+    if (r.refAno && r.refMes) (ef.ligadasAContrato ??= []).push({ refAno: r.refAno, refMes: r.refMes });
     return { r: "criado", id: r.id };
   }
   // Despesas: só lançam, pelo caminho da Nova despesa (lib/importacao/despesas-server)
@@ -1040,6 +1062,8 @@ export async function gravarImportacao(
     res.observacoes.push(`${ef.contratosSuspensos === 1 ? "1 contrato ativo entrou SUSPENSO" : `${ef.contratosSuspensos} contratos ativos entraram SUSPENSOS`}: faturamento automático, NFS-e, boleto, recorrência de OS, renovação automática e reajuste estão desligados. Revise cada um e ative pela tela do contrato — só então a cobrança começa.`);
   if (ef.receitasRecebidas)
     res.observacoes.push(`${ef.receitasRecebidas === 1 ? "1 receita entrou recebida" : `${ef.receitasRecebidas} receitas entraram recebidas`}, com o recebimento na data da planilha (sem e-mail de confirmação ao cliente).`);
+  const ligadas = resumoLigadasAContrato(ef.ligadasAContrato ?? []);
+  if (ligadas) res.observacoes.push(ligadas);
   if (ef.despesasPagas)
     res.observacoes.push(`${ef.despesasPagas === 1 ? "1 despesa entrou paga" : `${ef.despesasPagas} despesas entraram pagas`}, com o pagamento na data da planilha.`);
   if (ef.unidadesPrincipais)

@@ -56,7 +56,7 @@ export function PagamentoSimulado({ cobranca }: { cobranca: { asaasCobrancaId: s
       ) : (
         <p className="flex items-center gap-1.5 text-sm text-ok-texto"><CheckCircle2 className="w-4 h-4" aria-hidden /> Fatura {ROTULO_COBRANCA[situacao].toLowerCase()}.</p>
       )}
-      <Link href="/configuracoes/assinatura" className="inline-block text-sm text-acento hover:underline">Voltar para Plano e assinatura</Link>
+      <Link href="/configuracoes/assinatura" className="inline-block text-sm text-acento hover:underline">Voltar para Plano e faturamento</Link>
     </div>
   );
 }

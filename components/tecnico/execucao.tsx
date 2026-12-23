@@ -73,6 +73,7 @@ import { AcoesDaBarraOs, FaixaDaOs, FIM_SOBRE_O_RODAPE, MenuOs, RodapeOs, TopoOs
 import { AtividadeConcluida } from "@/components/tecnico/atividade-concluida";
 import { destinoDoProximo, ordemNoApp, rotuloCurtoEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { OrcamentoNaConclusao, escolhaInicial, orcamentoDaConclusao } from "@/components/tecnico/precisa-orcamento";
+import { MedidasDaVistoria } from "@/components/tecnico/medidas-vistoria";
 import type { PrecisaOrcamento } from "@/lib/tecnico/precisa-orcamento";
 import { guardarDesmarcouOrcamento } from "@/lib/tecnico/orcamento-situacao";
 import { AcompanhanteNaConclusao } from "@/components/tecnico/acompanhante-concluir";
@@ -167,7 +168,7 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   const { retrato, tela, fila, aEnviar, registrar, carregando } = useAtividade(atividadeId);
   // Equipamento no centro: depois do "Cheguei", a OS vai direto ao primeiro equipamento a fazer. A OS fica no
   // histórico (o "voltar" do celular volta a ela); sem equipamento a fazer, fica na OS.
-  const pronta = !!tela && podeEntrar(tela.atividade.status, tela.avisos);
+  const pronta = !!tela && podeEntrar(tela.atividade.status, tela.avisos, Date.now(), retrato?.cartao.dia ?? null);
   useEffect(() => {
     if (!primeiro || !tela || !pronta) return;
     const id = proximoEquipamento(tela, null);
@@ -188,9 +189,9 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
       </div>
     );
   }
-  // A porta da EXECUÇÃO é o "Cheguei": agendada e sem chegada hoje, a OS abre só para leitura (por qualquer
+  // A porta da EXECUÇÃO é o "Cheguei": agendada e sem chegada, a OS abre só para leitura (por qualquer
   // caminho: link direto, atalho da câmera, QR, voltar do navegador) e o botão principal é "A caminho"/"Cheguei".
-  if (!podeEntrar(tela.atividade.status, tela.avisos)) {
+  if (!podeEntrar(tela.atividade.status, tela.avisos, Date.now(), retrato?.cartao.dia ?? null)) {
     return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} previa depoisDeChegar={{ e: equipamentoId, inc: incluir }} />;
   }
   const e = equipamentoId ? tela.equipamentos.find((q) => q.equipamento.id === equipamentoId) : null;
@@ -485,6 +486,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
         </section>
       ) : (
         <>
+          {/* Vistoria: as medidas e a observação que o orçamento já recebe prontas */}
+          <MedidasDaVistoria x={x} so={so} registrar={registrar} />
           <AbasOs ativa={aba} onTrocar={setAba} abas={abas} contadores={contadoresDaOs({
             completos: andamentoEq.completos, equipamentos: x.equipamentos.length, materiais: x.materiais?.length ?? 0,
             fotos: x.fotosServico?.length ?? 0, extras: x.adicionais.length,

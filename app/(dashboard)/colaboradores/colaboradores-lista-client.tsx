@@ -267,9 +267,9 @@ function filtrosColaboradores({ f, opcoes, navegar }: {
   return [
     {
       // "?inativos=1" é o endereço antigo de "todos": a etiqueta e o X valem para ele também
-      id: "status", label: "Status", params: ["status", "inativos"], etiqueta: () => `Status: ${ROTULO_STATUS[f.status] ?? f.status}`,
+      id: "status", label: "Situação", params: ["status", "inativos"], etiqueta: () => `Situação: ${ROTULO_STATUS[f.status] ?? f.status}`,
       render: () => (
-        <SelectFiltro valor={f.status === "ativo" ? "" : f.status} onChange={(v) => navegar({ status: v || null, inativos: null })} vazio="Ativos" rotulo="Status" className={largo}
+        <SelectFiltro valor={f.status === "ativo" ? "" : f.status} onChange={(v) => navegar({ status: v || null, inativos: null })} vazio="Ativos" rotulo="Situação" className={largo}
           opcoes={[{ value: "inativo", label: "Inativos" }, { value: "demitido", label: "Demitidos" }, { value: "todos", label: "Todos" }]} />
       ),
     },
@@ -298,9 +298,9 @@ function filtrosColaboradores({ f, opcoes, navegar }: {
     } satisfies FiltroDef] : []),
     {
       // Os atalhos dos contadores (Sem equipe, Férias / afastados, documentos, notificações)
-      id: "aviso", label: "Situação", params: ["aviso"], etiqueta: () => `Situação: ${AVISOS.find((a) => a.value === f.aviso)?.label ?? f.aviso}`,
+      id: "aviso", label: "Avisos", params: ["aviso"], etiqueta: () => `Avisos: ${AVISOS.find((a) => a.value === f.aviso)?.label ?? f.aviso}`,
       render: () => (
-        <SelectFiltro rotulo="Situação" valor={f.aviso} onChange={(v) => navegar({ aviso: v || null, ...(v && f.status === "inativo" ? { status: null } : {}) })} vazio="Todas" className={largo} opcoes={AVISOS.filter((a) => !f.semDadosPessoais || !a.value.startsWith("doc_"))} />
+        <SelectFiltro rotulo="Avisos" valor={f.aviso} onChange={(v) => navegar({ aviso: v || null, ...(v && f.status === "inativo" ? { status: null } : {}) })} vazio="Todas" className={largo} opcoes={AVISOS.filter((a) => !f.semDadosPessoais || !a.value.startsWith("doc_"))} />
       ),
     },
   ];
@@ -367,7 +367,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "contato", titulo: "Telefone", largura: 124, classe: "truncate" },
   { id: "email", titulo: "E-mail", ordenar: "email", largura: 176 },
   { id: "avisos", titulo: "Avisos", largura: 148 },
-  { id: "status", titulo: "Status", ordenar: "status", largura: 92 },
+  { id: "status", titulo: "Situação", ordenar: "status", largura: 92 },
   { id: "localizacao", titulo: "Localização", largura: 118 },
   // As colunas do Field que o Frivo mostra sob pedido (Colunas): escondidas por padrão
   { id: "cpf", titulo: "CPF", ordenar: "cpf", largura: 130, classe: "truncate", oculta: true },

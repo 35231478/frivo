@@ -22,7 +22,8 @@ import { createHash, randomBytes } from "node:crypto";
 /** Contas a receber, PR 5: "conta-receber-anexo" — o PDF ou a imagem anexada à receita (conta_receber_anexos) */
 /** Contas a pagar, P5: "conta-pagar-anexo" — o PDF ou a imagem anexada à despesa (conta_pagar_anexos) */
 /** Cadastro do fornecedor: "fornecedor-anexo" — contrato, tabela de preços, certidão… (fornecedor_anexos) */
-export type TipoArquivo = "chat" | "chat-miniatura" | "os-anexo" | "pmoc-laudo" | "projeto-doc" | "art" | "equipamento-foto" | "anotacao" | "whatsapp" | "atendimento-foto" | "atendimento-miniatura" | "relatorio-pdf" | "assinatura-tecnico" | "documento-empresa" | "licitacao-edital" | "orcamento-anexo" | "despesa-cupom" | "conta-receber-anexo" | "conta-pagar-anexo" | "fornecedor-anexo" | "exportacao";
+/** Frivo IA › manuais: "manual-equipamento" — o PDF do manual ou o CSV de códigos de erro (manuais_equipamento) */
+export type TipoArquivo = "chat" | "chat-miniatura" | "os-anexo" | "pmoc-laudo" | "projeto-doc" | "art" | "equipamento-foto" | "anotacao" | "whatsapp" | "atendimento-foto" | "atendimento-miniatura" | "relatorio-pdf" | "assinatura-tecnico" | "documento-empresa" | "licitacao-edital" | "orcamento-anexo" | "despesa-cupom" | "conta-receber-anexo" | "conta-pagar-anexo" | "fornecedor-anexo" | "exportacao" | "manual-equipamento";
 
 const EXTENSOES: Record<string, string> = {
   "image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "image/heif": "heif",

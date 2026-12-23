@@ -27,7 +27,7 @@ function LinhaAtividade({ a }: { a: AtividadePainel }) {
         className="flex items-stretch gap-3 py-2 -mx-2 px-2 rounded-md hover:bg-surface-alt">
         <span aria-hidden className="w-1 shrink-0 rounded-full" style={{ background: COR_SITUACAO[situacao].borda }} />
         <span className="w-12 shrink-0 text-xs tabular-nums text-ink-muted pt-0.5">
-          {a.inicio && !a.semHorario ? horaBR(a.inicio) : "—"}
+          {a.desde ? `desde ${a.desde}` : a.inicio && !a.semHorario ? horaBR(a.inicio) : "—"}
           {fim && <span className="block">{`~${fim}`}</span>}
         </span>
         <span className="min-w-0 flex-1">

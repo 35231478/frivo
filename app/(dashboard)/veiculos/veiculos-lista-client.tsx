@@ -219,9 +219,9 @@ function filtrosVeiculos({ f, tipos, navegar, diasAviso, usaChecklist }: {
     },
     {
       // Os atalhos dos indicadores (documentos, revisão, checklist)
-      id: "aviso", label: "Situação", params: ["aviso"], etiqueta: () => `Situação: ${avisos.find((a) => a.value === f.aviso)?.label ?? f.aviso}`,
+      id: "aviso", label: "Avisos", params: ["aviso"], etiqueta: () => `Avisos: ${avisos.find((a) => a.value === f.aviso)?.label ?? f.aviso}`,
       render: () => (
-        <SelectFiltro rotulo="Situação" valor={f.aviso} onChange={(v) => navegar({ aviso: v || null, ...(v && f.status === "inativo" ? { status: null } : {}) })} vazio="Todas" className={largo} opcoes={avisos} />
+        <SelectFiltro rotulo="Avisos" valor={f.aviso} onChange={(v) => navegar({ aviso: v || null, ...(v && f.status === "inativo" ? { status: null } : {}) })} vazio="Todas" className={largo} opcoes={avisos} />
       ),
     },
   ];
@@ -257,7 +257,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "combustivel", titulo: "Combustível", largura: 120, classe: "truncate", oculta: true },
   { id: "cor", titulo: "Cor", largura: 96, classe: "truncate", oculta: true },
   { id: "renavam", titulo: "RENAVAM", ordenar: "renavam", largura: 130, oculta: true },
-  { id: "criadoEm", titulo: "Cadastrado em", ordenar: "criadoEm", largura: 124, oculta: true },
+  { id: "criadoEm", titulo: "Criado em", ordenar: "criadoEm", largura: 124, oculta: true },
   // 3 ícones de 28px + respiro
   { id: "acoes", titulo: "Editar", fixa: true, largura: 84, alinhar: "direita", classe: "py-0.5" },
 ];

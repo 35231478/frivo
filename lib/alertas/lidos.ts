@@ -38,6 +38,7 @@ export const AVISOS_DO_NUMERO = {
   ocorrenciasComigo: "ocorrenciaComigoId",
   whatsappSemResposta: "whatsappSemRespostaId", whatsappSemOs: "whatsappSemOsId",
   orcamentosAFazer: "orcamentoAFazerOsId", orcamentosAFazerVencidos: "orcamentoAFazerVencidoOsId",
+  exportacoesCompletas: "exportacaoCompletaId",
   licitacaoDatasAtrasadas: "licitacaoDataAtrasadaId", licitacaoDatasProximas: "licitacaoDataProximaId",
 } as const;
 
