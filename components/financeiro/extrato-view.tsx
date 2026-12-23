@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import { baixarPeloLink } from "@/lib/baixar-cliente";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BarChart3, ChevronDown, Copy, Download, Eye, FileSpreadsheet, FileText, FileUp, Link2, Paperclip, Pencil, Printer, Trash2, Unlink, Wallet, X } from "lucide-react";
@@ -169,7 +170,7 @@ function ExtratoTela(p: ExtratoViewProps) {
     sp.set("contas", travada);
     return `?${sp.toString()}`;
   };
-  const exportar = () => { window.location.href = `/api/financeiro/extrato/exportar${query()}`; };
+  const exportar = () => { baixarPeloLink(`/api/financeiro/extrato/exportar${query()}`); };
   const imprimir = () => { window.open(`/financeiro/extrato/imprimir${query()}`, "_blank", "noopener"); };
 
   const nomeCentro = (id: string | null) => (id ? centros.find((c) => c.id === id)?.nome ?? "" : "");
@@ -305,6 +306,21 @@ function ExtratoTela(p: ExtratoViewProps) {
         )}
         <div className="flex flex-wrap items-center justify-end gap-2">
           <MenuNovoLancamento podeReceber={p.podeReceber} onTransferencia={novaTransferencia} />
+          {/* Celular: o Nova à vista e o resto no ⋮, como no Contas a receber (eram três linhas de botões) */}
+          <div className="md:hidden" data-menu-topo-celular>
+            <MenuAcoes rotulo="Mais opções" largura="min-w-64">
+              {(f) => (
+                <>
+                  <ItemMenu id="fluxo-mensal" icone={BarChart3} href={hrefFluxoMensal(Number(p.hoje.slice(0, 4)))}>Fluxo de caixa mensal</ItemMenu>
+                  <ItemMenu id="relatorios-financeiros" icone={FileText} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
+                  <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>
+                  <ItemMenu id="imprimir" icone={Printer} onClick={() => { f(); imprimir(); }}>Imprimir</ItemMenu>
+                  {p.podeReceber && !somenteLeitura && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={hrefImportarReceitas("extrato")}>Importar por planilha</ItemMenu>}
+                </>
+              )}
+            </MenuAcoes>
+          </div>
+          <div className="hidden md:contents" data-botoes-topo>
           <MenuAcoes rotulo="Relatórios" largura="min-w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
             gatilho={<><BarChart3 className="w-4 h-4" /> Relatórios <ChevronDown className="w-4 h-4" /></>}>
             {/* Os dois do Conta Azul, na ordem dele (conferido em 11/12) */}
@@ -326,6 +342,7 @@ function ExtratoTela(p: ExtratoViewProps) {
               {() => <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={hrefImportarReceitas("extrato")}>Por planilha manualmente</ItemMenu>}
             </MenuAcoes>
           )}
+          </div>
         </div>
       </div>
 

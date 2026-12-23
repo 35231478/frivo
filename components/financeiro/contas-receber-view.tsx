@@ -1,6 +1,7 @@
 "use client";
 
 import { Tabs } from "@/components/ui/tabs";
+import { baixarPeloLink } from "@/lib/baixar-cliente";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
@@ -236,7 +237,7 @@ function ContasReceberCorpo({
   }
   /** Exporta o FILTRO inteiro (o servidor monta o CSV com o mesmo where da tela). */
   function exportar() {
-    window.location.href = `/api/contas-receber/exportar${window.location.search}`;
+    baixarPeloLink(`/api/contas-receber/exportar${window.location.search}`);
   }
   // Relatórios ▾ › Relação de contas a receber/pagar: a tela da relação (a do CA), só do receber, no mês da lista
   const hrefRelacao = hrefRelacaoDaTela({ lado: "receber", periodo });

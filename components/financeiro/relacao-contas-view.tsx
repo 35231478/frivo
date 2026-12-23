@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { QUADRO_NA_TELA_TODA, ehCelular, useTelaCheiaCelular } from "@/components/relatorios/quadro-relatorio";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import {
   chavesQueAbrem, CHIPS, COLUNAS_VALOR, FILTROS_PERIODO, hrefExportarRelacao, hrefRelacaoContas, LADOS, mesMais, ROTULO_FILTRO_PERIODO, ROTULO_LADO,
@@ -42,7 +43,9 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
   const [carregando, iniciar] = useTransition();
   const [abertos, setAbertos] = useState<Set<string>>(() => new Set());
   const [telaCheia, setTelaCheia] = useState(false);
-  const quadro = useRef<HTMLElement>(null);
+  // No celular a tela cheia é uma camada da página: o iPhone não tem a do navegador, e o botão não fazia nada
+  const { quadro, cheia: cheiaCelular, alternar: alternarCelular } = useTelaCheiaCelular<HTMLElement>();
+  const naTelaToda = telaCheia || cheiaCelular;
   const ir = (p: Partial<ParamsRelacao>) => iniciar(() => router.push(hrefRelacaoContas({ ...params, ...p }, hoje)));
 
   // Novo filtro, novo relatório: tudo recolhido
@@ -66,7 +69,7 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
     document.addEventListener("fullscreenchange", aoMudar);
     window.addEventListener("keydown", tecla);
     return () => { document.removeEventListener("fullscreenchange", aoMudar); window.removeEventListener("keydown", tecla); };
-  }, []);
+  }, [quadro]);
 
   const todasQueAbrem = useMemo(() => chavesQueAbrem(relacao.linhas), [relacao]);
   const tudoAberto = todasQueAbrem.length > 0 && todasQueAbrem.every((k) => abertos.has(k));
@@ -88,6 +91,7 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
 
   const telaCheiaAlternar = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
+    else if (ehCelular()) alternarCelular();
     else void quadro.current?.requestFullscreen?.();
   };
   const icone = "p-2 rounded-lg text-primary-700 hover:bg-surface-alt disabled:opacity-40 disabled:pointer-events-none";
@@ -115,7 +119,8 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
         </button>
       </div>
 
-      <section ref={quadro} className={cn("card overflow-hidden flex flex-col", telaCheia && "bg-white h-full rounded-none")} data-quadro-relacao>
+      <section ref={quadro} className={cn("card overflow-hidden flex flex-col", telaCheia && "bg-white h-full rounded-none", cheiaCelular && QUADRO_NA_TELA_TODA)} data-quadro-relacao
+        {...(cheiaCelular && { role: "dialog", "aria-modal": true, "aria-label": TITULO_RELACAO_CONTAS })}>
         <header className="flex items-start justify-between gap-3 flex-wrap px-4 pt-3 pb-2">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
@@ -124,7 +129,7 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
               </TituloComEstrela>
               <span className="text-xs px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted">Financeiro</span>
             </div>
-            <div className="flex items-center gap-4 text-sm mt-1">
+            <div className={cn("flex items-center gap-4 text-sm mt-1", cheiaCelular && "max-lg:hidden")}>
               <Link prefetch={false} href={URL_RELATORIOS} className="inline-flex items-center gap-1 text-primary-700 hover:underline" data-voltar-relatorios>
                 <ArrowLeft className="w-4 h-4" /> Relatórios
               </Link>
@@ -147,15 +152,16 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
               className={icone} aria-label={tudoAberto ? "Recolher tudo" : "Expandir tudo"} title={tudoAberto ? "Recolher tudo" : "Expandir tudo"} data-expandir-tudo>
               {tudoAberto ? <ChevronsDownUp className="w-5 h-5" /> : <ChevronsUpDown className="w-5 h-5" />}
             </button>
-            <button type="button" onClick={telaCheiaAlternar} className={icone} aria-label={telaCheia ? "Sair da tela cheia" : "Tela cheia"}
-              title={telaCheia ? "Sair da tela cheia" : "Tela cheia"} data-tela-cheia>
-              {telaCheia ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
+            <button type="button" onClick={telaCheiaAlternar} className={icone} aria-label={naTelaToda ? "Sair da tela cheia" : "Tela cheia"}
+              title={naTelaToda ? "Sair da tela cheia" : "Tela cheia"} data-tela-cheia>
+              {naTelaToda ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
             </button>
           </div>
         </header>
 
-        <div className={cn("mx-4 mb-4 border border-surface-border rounded flex flex-col min-h-0", telaCheia && "flex-1")}>
-          <div className="flex items-center gap-2 flex-wrap px-2 py-2 bg-surface-alt border-b border-surface-border" data-chips-relacao>
+        <div className={cn("mx-4 mb-4 border border-surface-border rounded flex flex-col min-h-0", naTelaToda && "flex-1", cheiaCelular && "max-lg:mx-0 max-lg:mb-0 max-lg:rounded-none max-lg:border-x-0")}>
+          {/* Na tela cheia do celular, só a tabela: os filtros ficam na página */}
+          <div className={cn("flex items-center gap-2 flex-wrap px-2 py-2 bg-surface-alt border-b border-surface-border", cheiaCelular && "max-lg:hidden")} data-chips-relacao>
             <ChipLista id="lados" titulo="A pagar ou a receber" opcoes={LADOS.filter((l) => permitidos.includes(l)).map((l) => ({ valor: l, rotulo: ROTULO_LADO[l] }))}
               marcados={params.lados} pesquisar={false}
               rotulo={LADOS.filter((l) => permitidos.includes(l)).every((l) => params.lados.includes(l)) ? "Todos" : params.lados.map((l) => ROTULO_LADO[l]).join(", ")}
@@ -170,12 +176,12 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
               );
             })}
           </div>
-          <div className={cn("overflow-auto", telaCheia ? "flex-1" : "max-h-[60vh]", carregando && "opacity-60")} data-tabela-relacao>
+          <div className={cn("overflow-auto", naTelaToda ? "flex-1 max-lg:min-h-0" : "max-h-[60vh]", carregando && "opacity-60")} data-tabela-relacao>
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-10 bg-white text-xs font-semibold text-ink">
                 <tr className="border-b border-surface-border">
                   {titulos.map((t, i) => (
-                    <th key={t} className={cn("px-2 py-2 text-left whitespace-nowrap", i === 1 && "min-w-[18rem]")} data-titulo-nivel={i}>
+                    <th key={t} className={cn("px-2 py-2 text-left sm:whitespace-nowrap", i === 0 && cn(PRESA, "bg-white max-sm:min-w-28"), i === 1 && "min-w-[12rem] sm:min-w-[18rem]", i > 1 && "max-sm:min-w-[14rem]")} data-titulo-nivel={i}>
                       {/* A engrenagem do nível, logo depois do título (prints r01 a r03 do CA) */}
                       <span className="inline-flex items-center gap-1.5">
                         {t}
@@ -197,11 +203,11 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
                   <tr key={l.chave} className="hover:bg-surface-alt/50" data-linha-relacao={l.chave}>
                     {Array.from({ length: niveis }, (_, i) => {
                       const n = l.celulas[i];
-                      if (!n) return <td key={i} className="px-2 py-2" />;
+                      if (!n) return <td key={i} className={cn("px-2 py-2", i === 0 && cn(PRESA, "max-lg:bg-white"))} />;
                       const abre = n.filhos.length > 0;
                       const aberto = abertos.has(n.chave);
                       return (
-                        <td key={i} className="px-2 py-2 whitespace-nowrap max-w-[28rem]" data-nivel={i}>
+                        <td key={i} className={cn("px-2 py-2 sm:whitespace-nowrap max-w-[28rem]", i === 0 && cn(PRESA, "max-lg:bg-white"))} data-nivel={i}>
                           <div className="flex items-center gap-1 min-w-0">
                             {abre ? (
                               <button type="button" onClick={() => alternar(n.chave)} aria-expanded={aberto}
@@ -210,8 +216,8 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
                               </button>
                             ) : <span className="w-3.5" aria-hidden />}
                             {n.href
-                              ? <Link prefetch={false} href={n.href} className="truncate text-ink hover:text-primary-700 hover:underline" title="Abrir a conta" data-abrir-conta>{n.rotulo}</Link>
-                              : <span className="truncate" title={n.rotulo}>{n.rotulo}</span>}
+                              ? <Link prefetch={false} href={n.href} className="sm:truncate text-ink hover:text-primary-700 hover:underline" title="Abrir a conta" data-abrir-conta>{n.rotulo}</Link>
+                              : <span className="sm:truncate" title={n.rotulo}>{n.rotulo}</span>}
                           </div>
                         </td>
                       );
@@ -221,9 +227,10 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
                 ))}
               </tbody>
               {linhas.length > 0 && (
-                <tfoot className="sticky bottom-0 bg-surface-alt font-semibold border-t border-surface-border" data-total-geral>
+                <tfoot className="sticky bottom-0 max-lg:z-[2] bg-surface-alt font-semibold border-t border-surface-border" data-total-geral>
                   <tr>
-                    <td colSpan={niveis} className="px-2 py-2">Total geral</td>
+                    <td className={cn("px-2 py-2 whitespace-nowrap", PRESA, "max-lg:bg-surface-alt")}>Total geral</td>
+                    {niveis > 1 && <td colSpan={niveis - 1} />}
                     {COLUNAS_VALOR.map((c) => <Valor key={c.chave} chave={c.chave} centavos={relacao.total[c.chave]} />)}
                   </tr>
                 </tfoot>
@@ -235,6 +242,9 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
     </div>
   );
 }
+
+/** A primeira coluna fica à vista quando a tabela rola para o lado (celular e tablet) */
+const PRESA = "max-lg:sticky max-lg:left-0 max-lg:z-[1]";
 
 /** O vencido em vermelho, como no CA */
 function Valor({ chave, centavos }: { chave: keyof ValoresRelacao; centavos: number }) {
@@ -285,11 +295,11 @@ function PainelLista({ id, titulo, opcoes, marcados: iniciais, pesquisar = true,
   });
   const caixa = "w-4 h-4 accent-primary-600";
   return (
-    <div role="dialog" aria-label={titulo} className={cn("z-30 w-80 rounded-lg border border-surface-border bg-white shadow-lg p-4 space-y-3 text-left font-normal", className)}
+    <div role="dialog" aria-label={titulo} className={cn("z-30 w-80 max-sm:w-[17.5rem] rounded-lg border border-surface-border bg-white shadow-lg p-4 space-y-3 text-left font-normal", className)}
       style={style} data-painel-chip={id} {...dados.painel}>
-      <div className="flex items-center justify-between gap-2">
-        <p className="font-semibold text-ink truncate" title={titulo}>{titulo}</p>
-        <div className="flex gap-2 shrink-0">
+      <div className="flex items-center justify-between gap-2 max-sm:flex-wrap">
+        <p className="font-semibold text-ink sm:truncate max-sm:w-full" title={titulo}>{titulo}</p>
+        <div className="flex gap-2 shrink-0 max-sm:ml-auto">
           <button type="button" onClick={aoCancelar} className="px-3 py-1.5 rounded-lg border border-surface-border text-sm" data-cancelar-chip {...dados.cancelar}>Cancelar</button>
           <button type="button" disabled={marcados.size === 0} onClick={() => aoAplicar(opcoes.filter((o) => marcados.has(o.valor)).map((o) => o.valor))}
             className="px-3 py-1.5 rounded-lg bg-primary-600 text-white text-sm disabled:opacity-50" data-aplicar-chip {...dados.aplicar}>Aplicar</button>
@@ -361,6 +371,11 @@ function ChipLista({ id, titulo, opcoes, marcados, rotulo, pesquisar = true, aoA
   );
 }
 
+/** A lista do nível com o título em cima dos botões e a ordem em duas linhas (celular) */
+const ALTURA_LISTA_NIVEL = 490;
+/** A barra de baixo do celular com a barra de início do iPhone, e uma folga */
+const ALTURA_BARRA_CELULAR = 100;
+
 /**
  * A engrenagem do título de cada nível (prints r01 a r03 do CA): a ordem (de A a Z ou de Z a A; na data, do mais antigo
  * ao mais novo ou o contrário) e a lista dos valores do nível para filtrar, com Cancelar e Aplicar. A lista abre por
@@ -386,7 +401,10 @@ function EngrenagemNivel({ nivel, titulo, opcoes, ordem, ocultos, aoAplicar }: {
   const abrir = () => {
     const r = botao.current?.getBoundingClientRect();
     setEscolhida(ordem);
-    setPos({ top: (r?.bottom ?? 0) + 4, left: Math.max(8, Math.min((r?.left ?? 0) - 8, window.innerWidth - 400)) });
+    // No celular a lista sobe o que precisar para caber acima da barra de baixo (antes saía da tela, com as opções)
+    const embaixo = (r?.bottom ?? 0) + 4;
+    const top = window.innerWidth < 640 ? Math.max(8, Math.min(embaixo, window.innerHeight - ALTURA_LISTA_NIVEL - ALTURA_BARRA_CELULAR)) : embaixo;
+    setPos({ top, left: Math.max(8, Math.min((r?.left ?? 0) - 8, window.innerWidth - 400)) });
   };
   const filtrado = ocultos.some((v) => opcoes.some((o) => o.valor === v));
   const textoOrdem = nivel === 0 ? (["Do mais antigo ao mais novo (A-Z)", "Do mais novo ao mais antigo (Z-A)"] as const) : (["De A a Z", "De Z a A"] as const);
@@ -399,7 +417,7 @@ function EngrenagemNivel({ nivel, titulo, opcoes, ordem, ocultos, aoAplicar }: {
       </button>
       {pos && (
         <PainelLista id={`nivel-${nivel}`} titulo={titulo} opcoes={opcoes} marcados={opcoes.map((o) => o.valor).filter((v) => !ocultos.includes(v))}
-          className="fixed w-96" style={{ top: pos.top, left: pos.left }}
+          className="fixed w-96 max-sm:w-[calc(100vw-1rem)] max-sm:max-h-[calc(100dvh-1rem)] max-sm:overflow-y-auto" style={{ top: pos.top, left: pos.left }}
           topo={(
             <div className="flex gap-2" role="radiogroup" aria-label="Ordenar" data-ordem-nivel={nivel}>
               {(["az", "za"] as const).map((o, i) => (

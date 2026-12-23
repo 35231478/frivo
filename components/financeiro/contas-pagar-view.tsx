@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, type ReactNode } from "react";
+import { baixarPeloLink } from "@/lib/baixar-cliente";
 import Link from "next/link";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -181,7 +182,7 @@ function ContasPagarCorpo({
   const comFiltro = temFiltroAlemDoPeriodo(filtros, CHAVES_FILTRO);
   /** Exporta o FILTRO inteiro (FIN-32: o servidor monta o CSV com o mesmo where da tela) */
   function exportar() {
-    window.location.href = `/api/contas-pagar/exportar${window.location.search}`;
+    baixarPeloLink(`/api/contas-pagar/exportar${window.location.search}`);
   }
   const params = useSearchParams();
   // Relatórios ▾ › Relação de contas a receber/pagar: a tela da relação (a do CA), só do pagar, no mês da lista

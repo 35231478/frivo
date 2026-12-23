@@ -13,6 +13,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 
 export interface VendasClientesViewProps {
   visao: VisaoClientes;
@@ -74,6 +75,8 @@ export function VendasClientesView(p: VendasClientesViewProps) {
 
 function Maiores({ linhas, total }: NonNullable<VendasClientesViewProps["maiores"]>) {
   const maiorPct = Math.max(1, ...linhas.map((l) => l.percentual));
+
+  const quadro = useQuadroRelatorio({ titulo: "Maiores clientes" });
   return (
     <>
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-vendas-clientes>
@@ -85,7 +88,7 @@ function Maiores({ linhas, total }: NonNullable<VendasClientesViewProps["maiores
       {linhas.length === 0 ? (
         <div className="card px-3 py-6 text-sm text-ink-muted text-center" data-vazio>Nenhuma venda no período.</div>
       ) : (
-        <div className="card overflow-hidden" data-tabela-maiores-clientes>
+        <div {...quadro.cartao} data-tabela-maiores-clientes>
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
               Maiores clientes
@@ -93,7 +96,8 @@ function Maiores({ linhas, total }: NonNullable<VendasClientesViewProps["maiores
             </h2>
             <span className="text-xs text-ink-muted">{qtd(linhas.length, "cliente", "clientes")}</span>
           </div>
-          <div className="overflow-x-auto">
+          {quadro.barra}
+          <div {...quadro.rolagem}>
             <table className="min-w-full text-sm">
               <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                 <tr>
@@ -147,6 +151,7 @@ function Maiores({ linhas, total }: NonNullable<VendasClientesViewProps["maiores
 }
 
 function SemComprar({ linhas, resumo, minimo }: NonNullable<VendasClientesViewProps["semComprar"]> & { minimo: number | null }) {
+  const quadro = useQuadroRelatorio({ titulo: "Sem comprar" });
   return (
     <>
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-sem-comprar>
@@ -158,7 +163,7 @@ function SemComprar({ linhas, resumo, minimo }: NonNullable<VendasClientesViewPr
       {linhas.length === 0 ? (
         <div className="card px-3 py-6 text-sm text-ink-muted text-center" data-vazio>Nenhum cliente nesta faixa.</div>
       ) : (
-        <div className="card overflow-hidden" data-tabela-sem-comprar>
+        <div {...quadro.cartao} data-tabela-sem-comprar>
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
               {minimo ? `Sem comprar há mais de ${minimo} dias` : "Clientes pela última compra"}
@@ -166,7 +171,8 @@ function SemComprar({ linhas, resumo, minimo }: NonNullable<VendasClientesViewPr
             </h2>
             <span className="text-xs text-ink-muted">{qtd(linhas.length, "cliente", "clientes")}</span>
           </div>
-          <div className="overflow-x-auto">
+          {quadro.barra}
+          <div {...quadro.rolagem}>
             <table className="min-w-full text-sm">
               <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                 <tr>

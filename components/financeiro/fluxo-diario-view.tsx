@@ -96,7 +96,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
           gatilho={<><Download className="w-4 h-4" /> Exportar <ChevronDown className="w-4 h-4" /></>}>
           {(fechar) => (
             <>
-              <ItemMenu id="exportar-planilha" icone={FileSpreadsheet} href={`/api/financeiro/fluxo-caixa/exportar${query()}`}>Planilha</ItemMenu>
+              <ItemMenu id="exportar-planilha" icone={FileSpreadsheet} href={`/api/financeiro/fluxo-caixa/exportar${query()}`} download>Planilha</ItemMenu>
               <ItemMenu id="exportar-pdf" icone={FileText} onClick={() => { fechar(); window.open(`/financeiro/fluxo-caixa/imprimir${query()}`, "_blank", "noopener"); }}>PDF</ItemMenu>
             </>
           )}
@@ -156,11 +156,12 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
                           <span className={cn("text-sm tabular-nums", corDia(b.d))}>{formatarData(b.d.dia)}{b.d.ehHoje && " · hoje"}</span>
                           <span className={cn("text-base font-bold tabular-nums", corSaldo(b.d))}>{formatarMoeda(b.d.saldoFinal)}</span>
                         </div>
-                        <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs">
-                          {COLUNAS.map((c) => (
+                        {/* Uma linha por valor, com o rótulo inteiro; a coluna sem valor não aparece (na tabela, fica em branco) */}
+                        <dl className="space-y-0.5 text-xs">
+                          {COLUNAS.filter((c) => b.d[c.id]).map((c) => (
                             <div key={c.id} className="flex items-center justify-between gap-2">
-                              <dt className="text-ink-muted truncate" title={c.titulo.replace(" (R$)", "")}>{c.titulo.replace(" (R$)", "")}</dt>
-                              <dd className={cn("tabular-nums", b.d.futuro ? "text-ink-subtle" : c.saida && b.d[c.id] ? "text-atrasado" : "text-ink")}>{numero(b.d[c.id], c.saida) || "0,00"}</dd>
+                              <dt className="text-ink-muted">{c.titulo.replace(" (R$)", "")}</dt>
+                              <dd className={cn("tabular-nums", b.d.futuro ? "text-ink-subtle" : c.saida ? "text-atrasado" : "text-ink")}>{numero(b.d[c.id], c.saida)}</dd>
                             </div>
                           ))}
                         </dl>

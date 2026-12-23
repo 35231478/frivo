@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import { baixarPeloLink } from "@/lib/baixar-cliente";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BarChart3, CalendarRange, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Pencil, Printer, Repeat, Trash2, X } from "lucide-react";
@@ -82,7 +83,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   const faixa = periodo.dias?.de && periodo.dias?.ate ? `${formatarData(periodo.dias.de)} a ${formatarData(periodo.dias.ate)}` : periodo.rotulo;
 
   const query = () => (typeof window === "undefined" ? "" : window.location.search);
-  const exportar = () => { window.location.href = `/api/financeiro/competencia/exportar${query()}`; };
+  const exportar = () => { baixarPeloLink(`/api/financeiro/competencia/exportar${query()}`); };
   const imprimir = () => { window.open(`/financeiro/competencia/imprimir${query()}`, "_blank", "noopener"); };
   const ordenar = (k: string) => navegar({ ordenar: k === "competencia" ? null : k, dir: k === p.ordem && p.dir === "asc" ? "desc" : null });
 
