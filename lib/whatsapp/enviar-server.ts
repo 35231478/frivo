@@ -27,7 +27,9 @@ export type Conteudo =
 
 export type ResultadoEnvio =
   | { ok: true; mensagemId: string; wamid: string }
-  | { ok: false; erro: string; codigo: "NAO_ENCONTRADA" | "DESCONECTADA" | "JANELA_FECHADA" | "INVALIDO" | "META"; mensagemId?: string };
+  | { ok: false; erro: string; codigo: "NAO_ENCONTRADA" | "DESCONECTADA" | "JANELA_FECHADA" | "INVALIDO" | "META"; mensagemId?: string;
+      /** A conexão caiu sem resposta da Meta: a mensagem pode ter saído (quem não pode repetir não tenta de novo) */
+      incerto?: boolean };
 
 export interface PedidoEnvio {
   empresaId: string;
@@ -98,8 +100,8 @@ export async function enviarNaConversa(p: PedidoEnvio): Promise<ResultadoEnvio> 
   }));
 
   // 2) chama a Meta
+  let wamid: string | null = null;
   try {
-    let wamid: string;
     if (c.tipo === "texto") wamid = await enviarTexto(cred, conversa.telefone, texto!, p.respostaAWamid);
     else if (c.tipo === "midia") {
       const midiaId = await subirMidia(cred, c.bytes, c.mime, nomeArquivo!);
@@ -117,8 +119,14 @@ export async function enviarNaConversa(p: PedidoEnvio): Promise<ResultadoEnvio> 
       WHERE "id" = ${conversa.id}`;
     return { ok: true, mensagemId: criada.id, wamid };
   } catch (e) {
+    // A Meta já aceitou: a falha foi só ao gravar. Marcar FALHOU faria quem chama mandar a mensagem outra vez
+    if (wamid) {
+      console.error("[whatsapp] registro do envio", (e as Error)?.message);
+      await prisma.whatsappMensagem.update({ where: { id: criada.id }, data: { wamid, status: "ENVIADA" } }).catch(() => undefined);
+      return { ok: true, mensagemId: criada.id, wamid };
+    }
     const erro = e instanceof ErroMeta ? e.message : "Não foi possível enviar agora. Tente de novo.";
     await prisma.whatsappMensagem.update({ where: { id: criada.id }, data: { status: "FALHOU", erro } });
-    return { ok: false, codigo: "META", erro, mensagemId: criada.id };
+    return { ok: false, codigo: "META", erro, mensagemId: criada.id, incerto: e instanceof ErroMeta && (e.status === 0 || e.status === 200) };
   }
 }

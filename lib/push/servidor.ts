@@ -9,8 +9,11 @@
  *  4. manda para cada aparelho da pessoa e ESPERA a resposta do serviço de push; o resultado de cada aparelho (status
  *     e motivo) fica no envio (push_envios.resultados/falhas). O que não vai funcionar nunca mais (404/410, ou a
  *     inscrição feita com outra chave VAPID) é apagado na hora — lib/push/diagnostico.
+ *  5. muitos avisos juntos viram um RESUMO (lib/push/resumo): dentro de `comResumoDePush` (ação em massa, rotina, plano de
+ *     visitas) os avisos do lote esperam o fim e cada pessoa recebe um só; soltos, o limite por janela faz o mesmo.
  * Nunca lança: falha de push não pode derrubar quem gravou a OS (o erro vai para o log).
  */
+import { AsyncLocalStorage } from "node:async_hooks";
 import webpush from "web-push";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -21,6 +24,7 @@ import { chavesVapid } from "@/lib/push/config";
 import { apagarInscricao, motivoDaResposta, servicoDoEndpoint, situacaoDaResposta, trechoDoCorpo, type ResultadoAparelho } from "@/lib/push/diagnostico";
 import { CHAVE_PREFERENCIA_PUSH, deveReceber, lerPreferenciaPush, type MensagemPush, type QuemRecebe, type TipoPush } from "@/lib/push/tipos";
 import { lerRegrasApp } from "@/lib/push/regras-app";
+import { JANELA_RESUMO_MS, decidirEnvio, msgResumo } from "@/lib/push/resumo";
 import { temModulo } from "@/lib/modulos/servidor";
 
 /** "pessoal": é destas pessoas (os técnicos da atividade, quem enviou a despesa); "escritorio": da empresa (sem o modo técnico) */
@@ -33,8 +37,8 @@ export interface PedidoPush {
   usuarios: string[];
   /** Identifica o evento (ex.: "os-nova:<atividade>"): a mesma chave não vai duas vezes para a mesma pessoa */
   chave: string;
-  /** A mensagem; pode depender de quem recebe (o técnico abre o app, o escritório abre a OS) */
-  mensagem: MensagemPush | ((q: QuemRecebe) => MensagemPush);
+  /** A mensagem; pode depender de quem recebe (o técnico abre o app na atividade DELE, o escritório abre a OS) */
+  mensagem: MensagemPush | ((q: QuemRecebe, usuarioId: string) => MensagemPush);
   /**
    * Do que o aviso fala: no alcance "escritorio", quem tem "Ver só os próprios" só recebe o do próprio escopo (a mesma
    * regra da lista, da busca e do sino: o aviso leva o nome do cliente e abriria um "Não encontrado").
@@ -68,38 +72,54 @@ export const MAX_FALHAS_APARELHO = 5;
 /** Quanto tempo o serviço de push guarda a notificação se o aparelho estiver desligado */
 const TTL_SEGUNDOS = 12 * 60 * 60;
 
-/** Quem é cada pessoa para o push (permissões, modo técnico e técnico ligado). */
+/**
+ * Quem é cada pessoa para o push (permissões, modo técnico e técnico ligado). Fica de fora quem não recebe mais nada: o
+ * usuário inativo, o de empresa inativa e o EX-COLABORADOR (o login do app cuja ficha está inativa: inativar a ficha não
+ * inativa o login, e o aviso continuava chegando no celular de quem saiu).
+ */
 export async function quemSao(empresaId: string, usuarioIds: string[]): Promise<Map<string, QuemRecebe>> {
   const ids = [...new Set(usuarioIds.filter(Boolean))];
   if (!ids.length) return new Map();
   const usuarios = await prisma.usuario.findMany({
-    where: { id: { in: ids }, empresaId, ativo: true },
+    where: { id: { in: ids }, empresaId, ativo: true, empresa: { ativo: true } },
     select: { id: true, email: true, role: true, perfilAcesso: { select: { permissoes: true, ativo: true } } },
   });
   const emails = usuarios.map((u) => u.email.trim().toLowerCase());
   const tecnicos = emails.length ? await prisma.tecnico.findMany({
-    where: { empresaId, ativo: true, email: { in: emails, mode: "insensitive" } }, select: { id: true, email: true },
+    where: { empresaId, email: { in: emails, mode: "insensitive" } }, select: { id: true, email: true, ativo: true },
   }) : [];
-  const tecnicoDe = new Map(tecnicos.map((t) => [(t.email ?? "").trim().toLowerCase(), t.id]));
-  return new Map(usuarios.map((u) => {
+  const daFicha = (t: { email: string | null }) => (t.email ?? "").trim().toLowerCase();
+  const tecnicoDe = new Map(tecnicos.filter((t) => t.ativo).map((t) => [daFicha(t), t.id]));
+  const comFicha = new Set(tecnicos.map(daFicha));
+  const exColaborador = (u: { email: string; role: string }) => {
+    const e = u.email.trim().toLowerCase();
+    return u.role === "TECNICO" && comFicha.has(e) && !tecnicoDe.has(e);
+  };
+  return new Map(usuarios.filter((u) => !exColaborador(u)).map((u) => {
     const permissoes = permissoesDoUsuario(u);
     const tecnicoId = tecnicoDe.get(u.email.trim().toLowerCase()) ?? null;
     return [u.id, { permissoes, role: u.role, restrito: emModoTecnico({ role: u.role, permissoes, tecnicoId }), temTecnico: !!tecnicoId }];
   }));
 }
 
-/** Os usuários ligados a estes técnicos (mesmo e-mail, ativos, da empresa) — o "para você" do técnico. */
-export async function usuariosDosTecnicos(empresaId: string, tecnicoIds: string[]): Promise<string[]> {
+/** O usuário de cada técnico (mesmo e-mail, os dois ativos, da empresa): o ex-colaborador não tem. */
+export async function usuarioDeCadaTecnico(empresaId: string, tecnicoIds: string[]): Promise<Map<string, string>> {
   const ids = [...new Set(tecnicoIds.filter(Boolean))];
-  if (!ids.length) return [];
-  const tecnicos = await prisma.tecnico.findMany({ where: { id: { in: ids }, empresaId }, select: { email: true } });
-  const emails = tecnicos.map((t) => (t.email ?? "").trim()).filter(Boolean);
-  if (!emails.length) return [];
+  if (!ids.length) return new Map();
+  const tecnicos = (await prisma.tecnico.findMany({ where: { id: { in: ids }, empresaId, ativo: true }, select: { id: true, email: true } }))
+    .map((t) => ({ id: t.id, email: (t.email ?? "").trim().toLowerCase() })).filter((t) => t.email);
+  if (!tecnicos.length) return new Map();
   const usuarios = await prisma.usuario.findMany({
-    where: { empresaId, ativo: true, OR: emails.map((e) => ({ email: { equals: e, mode: "insensitive" as const } })) },
-    select: { id: true },
+    where: { empresaId, ativo: true, OR: tecnicos.map((t) => ({ email: { equals: t.email, mode: "insensitive" as const } })) },
+    select: { id: true, email: true },
   });
-  return usuarios.map((u) => u.id);
+  const porEmail = new Map(usuarios.map((u) => [u.email.trim().toLowerCase(), u.id]));
+  return new Map(tecnicos.flatMap((t) => { const u = porEmail.get(t.email); return u ? [[t.id, u] as const] : []; }));
+}
+
+/** Os usuários ligados a estes técnicos — o "para você" do técnico. */
+export async function usuariosDosTecnicos(empresaId: string, tecnicoIds: string[]): Promise<string[]> {
+  return [...new Set((await usuarioDeCadaTecnico(empresaId, tecnicoIds)).values())];
 }
 
 /** Todos os usuários ativos da empresa que têm algum aparelho inscrito (o filtro de permissão vem depois). */
@@ -153,6 +173,58 @@ export async function mandarParaAparelhos(usuarioId: string, mensagem: MensagemP
   }));
 }
 
+/* ───────── O lote: os avisos de uma ação só esperam o fim e viram resumo ───────── */
+
+interface AvisoRegistrado { envioId: string; empresaId: string; usuarioId: string; tipo: TipoPush; q: QuemRecebe; msg: MensagemPush }
+const lote = new AsyncLocalStorage<AvisoRegistrado[]>();
+
+/**
+ * Tudo o que `fn` avisar sai junto no fim: até o limite, um por um; acima dele, um resumo por pessoa e tipo. Um lote
+ * dentro de outro usa o de fora. Os avisos registrados saem mesmo que `fn` falhe no meio.
+ */
+export async function comResumoDePush<T>(fn: () => Promise<T>): Promise<T> {
+  if (lote.getStore()) return fn();
+  const avisos: AvisoRegistrado[] = [];
+  try { return await lote.run(avisos, fn); }
+  finally {
+    const grupos = new Map<string, AvisoRegistrado[]>();
+    for (const a of avisos) { const k = `${a.usuarioId}|${a.tipo}`; grupos.set(k, [...(grupos.get(k) ?? []), a]); }
+    for (const g of grupos.values()) await mandarRegistrados(g).catch((e) => console.error("[push] lote", (e as Error)?.message));
+  }
+}
+
+/** Manda os avisos (já registrados) de UMA pessoa e UM tipo: um por um, ou o resumo de tudo o que chegou na janela */
+async function mandarRegistrados(avisos: AvisoRegistrado[]): Promise<{ aparelhos: number; falhas: number }> {
+  const { usuarioId, empresaId, tipo, q } = avisos[0];
+  const meus = avisos.map((a) => a.envioId);
+  const primeiro = await prisma.pushEnvio.findFirst({ where: { id: { in: meus } }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { id: true, criadoEm: true } });
+  // Só os de ANTES dos meus: em envios ao mesmo tempo, cada um sabe a sua vez e só um deles é o primeiro resumo
+  const anteriores = !primeiro || tipo === "TESTE" ? [] : await prisma.pushEnvio.findMany({
+    where: {
+      usuarioId, empresaId, tipo, id: { notIn: meus }, criadoEm: { gte: new Date(primeiro.criadoEm.getTime() - JANELA_RESUMO_MS) },
+      OR: [{ criadoEm: { lt: primeiro.criadoEm } }, { criadoEm: primeiro.criadoEm, id: { lt: primeiro.id } }],
+    },
+    orderBy: { criadoEm: "asc" }, take: 500, select: { url: true, titulo: true },
+  });
+  const decisao = decidirEnvio(tipo, anteriores.map((a) => a.url), avisos.map((a) => a.msg.url));
+  const gravar = async (ids: string[], msg: MensagemPush) => {
+    const resultados = await mandarParaAparelhos(usuarioId, msg);
+    const aparelhos = resultados.filter((x) => x.ok).length, falhas = resultados.length - aparelhos;
+    await prisma.pushEnvio.updateMany({
+      where: { id: { in: ids } },
+      data: { aparelhos, falhas, resultados: resultados.map(({ aparelho, servico, ok, status, motivo }) => ({ aparelho, servico, ok, status, motivo })) },
+    });
+    return { aparelhos, falhas };
+  };
+  if (decisao.modo === "resumo") {
+    const titulos = [...avisos.map((a) => a.msg.titulo), ...anteriores.map((a) => a.titulo)];
+    return gravar(meus, msgResumo(tipo, decisao.total, titulos, q, decisao.silencioso));
+  }
+  let r = { aparelhos: 0, falhas: 0 };
+  for (const a of avisos) r = await gravar([a.envioId], a.msg);
+  return r;
+}
+
 export async function enviarPush(pedido: PedidoPush): Promise<ResultadoPush> {
   try {
     if (!configurar()) return { ...VAZIO, desligado: true };
@@ -176,7 +248,7 @@ export async function enviarPush(pedido: PedidoPush): Promise<ResultadoPush> {
       if (semApp && q.restrito) { r.pulados++; continue; }
       if (!deveReceber(q, prefDe.get(usuarioId) ?? {}, pedido.tipo, regras)) { r.pulados++; continue; }
       if (pedido.alcance === "escritorio" && !(await registroNoEscopo(usuarioId, q, pedido))) { r.pulados++; continue; }
-      const msg = typeof pedido.mensagem === "function" ? pedido.mensagem(q) : pedido.mensagem;
+      const msg = typeof pedido.mensagem === "function" ? pedido.mensagem(q, usuarioId) : pedido.mensagem;
       // Registra antes de mandar: a chave única barra a repetição (P2002 = já foi)
       let envioId: string;
       try {
@@ -188,14 +260,12 @@ export async function enviarPush(pedido: PedidoPush): Promise<ResultadoPush> {
         if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") { r.pulados++; continue; }
         throw e;
       }
+      const aviso: AvisoRegistrado = { envioId, empresaId: pedido.empresaId, usuarioId, tipo: pedido.tipo, q, msg };
+      // Dentro de um lote, espera o fim dele (o resumo); `aparelhos` do resultado fica 0 e o do envio é gravado no fim
+      const doLote = lote.getStore();
+      if (doLote) { doLote.push(aviso); r.enviados.push({ usuarioId, aparelhos: 0, falhas: 0 }); continue; }
       // O envio termina AQUI (await): na Vercel nada fica rodando depois que a função responde
-      const resultados = await mandarParaAparelhos(usuarioId, msg);
-      const aparelhos = resultados.filter((x) => x.ok).length;
-      await prisma.pushEnvio.update({
-        where: { id: envioId },
-        data: { aparelhos, falhas: resultados.length - aparelhos, resultados: resultados.map(({ aparelho, servico, ok, status, motivo }) => ({ aparelho, servico, ok, status, motivo })) },
-      });
-      r.enviados.push({ usuarioId, aparelhos, falhas: resultados.length - aparelhos });
+      r.enviados.push({ usuarioId, ...(await mandarRegistrados([aviso])) });
     }
     return r;
   } catch (e) {

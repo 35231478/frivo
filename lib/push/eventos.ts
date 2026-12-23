@@ -10,13 +10,14 @@
  * ressalva/comentário/nota baixa, chamado do portal e do QR Code, resposta de orçamento, fatura e relatório aprovados, saldo negativo em campo, comentário
  * na OS e despesa de campo (enviada, aprovada, recusada).
  */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { urlConversaApp, urlConversaEscritorio, urlConversaPessoa, urlConversaSetor } from "@/lib/chat/regras";
 import { atendentesDoSetor, identidadeDoSetor, setorDaEmpresa } from "@/lib/chat/setores-dados";
 import { after } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { whereAtividadesEsquecidas } from "@/lib/execucao/andamento-server";
-import { enviarPush, quemSao, usuariosComAparelho, usuariosDosTecnicos } from "@/lib/push/servidor";
+import { comResumoDePush, enviarPush, quemSao, usuarioDeCadaTecnico, usuariosComAparelho, usuariosDosTecnicos } from "@/lib/push/servidor";
 import { pode } from "@/lib/permissoes";
 import {
   aceiteMereceAviso, msgAceite, msgComentario, msgConversaOs, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgImpedimento, msgOsCancelada, msgOsNova,
@@ -30,14 +31,35 @@ import { encarregadosDoTecnico, tecnicoDoLogin } from "@/lib/chat/encarregado-se
 import { NOME_ENCARREGADO } from "@/lib/chat/canais";
 import { alarmesAbertos } from "@/lib/whatsapp/alarmes-server";
 
+const agendados = new AsyncLocalStorage<(() => Promise<unknown>)[]>();
+
 /**
- * Roda o envio depois da resposta (Next `after`); fora de uma requisição (rotina, teste), roda já.
- * Nunca lança.
+ * Roda o envio depois da resposta (Next `after`); fora de uma requisição (rotina, teste), roda já. Dentro de
+ * `comLoteDePush`, espera o fim do lote. Nunca lança.
  */
 export function agendarPush(fn: () => Promise<unknown>): void {
   const seguro = () => fn().catch((e) => console.error("[push] evento", (e as Error)?.message));
+  const doLote = agendados.getStore();
+  if (doLote) { doLote.push(seguro); return; }
   try { after(seguro); } catch { void seguro(); }
 }
+
+/**
+ * Uma ação que mexe em muitos registros (ação em massa, plano de visitas, fila do app que subiu de uma vez): os avisos
+ * agendados dentro de `fn` saem juntos, depois da resposta, e cada pessoa recebe um resumo em vez de um por registro.
+ */
+export async function comLoteDePush<T>(fn: () => Promise<T>): Promise<T> {
+  if (agendados.getStore()) return fn();
+  const fila: (() => Promise<unknown>)[] = [];
+  try { return await agendados.run(fila, fn); }
+  finally {
+    if (fila.length === 1) agendarPush(fila[0]);
+    else if (fila.length) agendarPush(() => comResumoDePush(async () => { for (const enviar of fila) await enviar(); }));
+  }
+}
+
+/** Os avisos juntados durante uma transação, soltos depois dela (gravação desfeita não avisa ninguém) */
+export const agendarLote = (avisos: (() => Promise<unknown>)[]) => comLoteDePush(async () => { for (const a of avisos) agendarPush(a); });
 
 const nomeCliente = (c: { nome: string; nomeFantasia: string | null } | null | undefined) => (c ? c.nomeFantasia || c.nome : null);
 /** O técnico (modo técnico) abre a atividade no app; quem está no sistema inteiro abre a OS */
@@ -69,25 +91,49 @@ export async function notificarAtribuicao(atividadeId: string, tecnicoIdsNovos: 
     // visita "sem horário": o aviso leva só o dia (nunca "às 12:00")
     titulo: a.titulo, quando: a.dataAgendada, soDia: !!a.dataAgendada && (a.semHorario || ehDiaCivil(a.dataAgendada)),
   });
-  return enviarPush({ empresaId, tipo: "OS_NOVA", alcance: "pessoal", usuarios, chave: `os-nova:${a.id}`, mensagem: (q) => paraQuem(q, msg, a.ordemServico.id) });
+  return enviarPush({ empresaId, tipo: "OS_NOVA", alcance: "pessoal", usuarios,
+    // a data entra na chave: quem saiu da atividade e voltou a ela em outra data recebe de novo
+    chave: `os-nova:${a.id}:${a.dataAgendada?.toISOString() ?? "sem-data"}`, mensagem: (q) => paraQuem(q, msg, a.ordemServico.id) });
 }
 
-/** A data/hora de uma atividade mudou: avisa os técnicos dela (uma vez por nova data). */
-export async function notificarReagendamento(empresaId: string, atividadeId: string, antes: Date | null) {
+/**
+ * A chave do reagendamento: a mesma data não avisa duas vezes seguidas, mas a visita que foi para outro dia e VOLTOU
+ * avisa de novo (antes a chave era só a data, e a volta não avisava ninguém). null = o último aviso já dizia esta data.
+ */
+async function chaveDoReagendamento(atividadeId: string, depois: Date | null): Promise<string | null> {
+  const prefixo = `reagendada:${atividadeId}:`, data = depois?.toISOString() ?? "sem-data";
+  const feitos = await prisma.pushEnvio.findMany({ where: { chave: { startsWith: prefixo } }, orderBy: { criadoEm: "asc" }, distinct: ["chave"], select: { chave: true } });
+  const ultimo = feitos.at(-1)?.chave;
+  if (ultimo === `${prefixo}${data}` || ultimo?.startsWith(`${prefixo}${data}#`)) return null;
+  return feitos.length ? `${prefixo}${data}#${feitos.length}` : `${prefixo}${data}`;
+}
+
+/**
+ * A data/hora de uma atividade mudou: avisa os técnicos dela (uma vez por mudança). `novos`: quem entrou na atividade na
+ * mesma gravação (já recebe "Nova OS" com a data certa, e não um segundo aviso dizendo que mudou).
+ */
+export async function notificarReagendamento(empresaId: string, atividadeId: string, antes: Date | null, novos: string[] = []) {
   const a = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: SELECT_ATIVIDADE });
   if (!a || a.status === "CONCLUIDA" || a.status === "CANCELADA") return null;
   const depois = a.dataAgendada;
   if ((antes?.getTime() ?? null) === (depois?.getTime() ?? null)) return null;
-  const usuarios = await usuariosDosTecnicos(empresaId, tecnicosDaAtividade(a));
+  const usuarios = await usuariosDosTecnicos(empresaId, tecnicosDaAtividade(a).filter((t) => !novos.includes(t)));
+  if (!usuarios.length) return null;
+  const chave = await chaveDoReagendamento(a.id, depois);
+  if (!chave) return null;
   const msg = msgOsReagendada({
     atividadeId: a.id, osId: a.ordemServico.id, osNumero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente),
     quando: depois, antes, soDia: !!depois && (a.semHorario || ehDiaCivil(depois)),
   });
-  return enviarPush({ empresaId, tipo: "OS_REAGENDADA", alcance: "pessoal", usuarios, chave: `reagendada:${a.id}:${depois?.toISOString() ?? "sem-data"}`, mensagem: (q) => paraQuem(q, msg, a.ordemServico.id) });
+  return enviarPush({ empresaId, tipo: "OS_REAGENDADA", alcance: "pessoal", usuarios, chave, mensagem: (q) => paraQuem(q, msg, a.ordemServico.id) });
 }
 
-/** A OS foi cancelada: avisa os técnicos das atividades que ainda não tinham terminado. */
-export async function notificarOsCancelada(empresaId: string, osId: string, motivo?: string | null) {
+/**
+ * A OS foi cancelada: avisa os técnicos das atividades que ainda não tinham terminado. Relê a OS (cancelamento desfeito
+ * não avisa) e leva o dia na chave: a OS reaberta e cancelada de novo em outro dia avisa outra vez.
+ */
+export async function notificarOsCancelada(empresaId: string, osId: string, motivo?: string | null, agora: Date = new Date()) {
+  if (!(await prisma.ordemServico.count({ where: { id: osId, empresaId, status: "CANCELADA" } }))) return [];
   const atividades = await prisma.atividadeOs.findMany({
     where: { ordemServicoId: osId, empresaId, status: { not: "CONCLUIDA" } }, select: SELECT_ATIVIDADE, orderBy: { dataAgendada: "asc" },
   });
@@ -96,38 +142,51 @@ export async function notificarOsCancelada(empresaId: string, osId: string, moti
     const usuarios = await usuariosDosTecnicos(empresaId, tecnicosDaAtividade(a));
     const msg = msgOsCancelada({ osNumero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente), atividadeId: a.id, motivo });
     // a chave é da OS: quem está em mais de uma atividade dela recebe um aviso só
-    enviados.push(await enviarPush({ empresaId, tipo: "OS_CANCELADA", alcance: "pessoal", usuarios, chave: `cancelada:${osId}`, mensagem: (q) => paraQuem(q, msg, osId) }));
+    enviados.push(await enviarPush({ empresaId, tipo: "OS_CANCELADA", alcance: "pessoal", usuarios, chave: `cancelada:${osId}:${chaveDiaBR(agora)}`, mensagem: (q) => paraQuem(q, msg, osId) }));
   }
   return enviados;
 }
 
 /* ───────── Atividade esquecida em andamento (o sino e o agendador conferem; a chave não repete) ───────── */
 
+/** Máximo de avisos novos por conferência (o resto vai na próxima; o sino e as Pendências mostram todos) */
+export const MAX_AVISOS_CONFERENCIA = 50;
+
+/**
+ * Os que ninguém recebeu ainda, primeiro. Sem isto, os 50 mais antigos ocupavam toda conferência e o 51º nunca avisava
+ * enquanto um deles não fosse resolvido.
+ */
+async function aindaNaoAvisados<T extends { chave: string }>(empresaId: string, itens: T[]): Promise<T[]> {
+  if (itens.length <= MAX_AVISOS_CONFERENCIA) return itens;
+  const feitos = new Set((await prisma.pushEnvio.findMany({ where: { empresaId, chave: { in: itens.map((i) => i.chave) } }, distinct: ["chave"], select: { chave: true } })).map((e) => e.chave));
+  return itens.filter((i) => !feitos.has(i.chave)).slice(0, MAX_AVISOS_CONFERENCIA);
+}
+
 /** Confere as atividades esquecidas da empresa e avisa: o técnico da atividade e o escritório. */
 export async function verificarEsquecidas(empresaId: string, agora: Date = new Date()) {
   const where = await whereAtividadesEsquecidas(empresaId, agora);
   const atividades = await prisma.atividadeOs.findMany({
-    where, take: 50, orderBy: [{ iniciadaEm: { sort: "asc", nulls: "first" } }, { dataAgendada: "asc" }],
+    where, take: 500, orderBy: [{ iniciadaEm: { sort: "asc", nulls: "first" } }, { dataAgendada: "asc" }],
     select: { ...SELECT_ATIVIDADE, tecnico: { select: { nome: true } } },
   });
   if (!atividades.length) return 0;
   const escritorio = await usuariosComAparelho(empresaId);
-  let n = 0;
-  for (const a of atividades) {
+  const hoje = chaveDiaBR(agora);
+  const itens = atividades.map((a) => {
     const desde = a.iniciadaEm ?? a.dataAgendada ?? agora;
     // Leva campo (item 18): a que passou a noite em andamento avisa de novo, uma vez por dia (técnico e escritório); no
     // dia em que começou, um aviso só
-    const hoje = chaveDiaBR(agora);
-    const chave = `esquecida:${a.id}:${desde.toISOString()}${chaveDiaBR(desde) !== hoje ? `:dia:${hoje}` : ""}`;
+    return { a, desde, chave: `esquecida:${a.id}:${desde.toISOString()}${chaveDiaBR(desde) !== hoje ? `:dia:${hoje}` : ""}` };
+  });
+  await comResumoDePush(async () => { for (const { a, desde, chave } of await aindaNaoAvisados(empresaId, itens)) {
     const base = { osNumero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente), desde, tecnico: a.tecnico?.nome ?? null };
     const tecnicos = await usuariosDosTecnicos(empresaId, tecnicosDaAtividade(a));
     await enviarPush({ empresaId, tipo: "ATIVIDADE_ESQUECIDA", alcance: "pessoal", usuarios: tecnicos, chave,
       mensagem: (q) => paraQuem(q, msgEsquecida(base, true, urlAppAtividade(a.id)), a.ordemServico.id) });
     await enviarPush({ empresaId, tipo: "ATIVIDADE_ESQUECIDA", alcance: "escritorio", registro: { tipo: "ordem", id: a.ordemServico.id }, usuarios: escritorio.filter((u) => !tecnicos.includes(u)), chave,
       mensagem: msgEsquecida(base, false, urlOs(a.ordemServico.id)) });
-    n++;
-  }
-  return n;
+  } });
+  return atividades.length;
 }
 
 /** O sino atualiza a cada 2 min por pessoa: no máximo uma conferência a cada 5 min por empresa. */
@@ -143,26 +202,24 @@ export function conferirEsquecidasPeloSino(empresaId: string, agora = Date.now()
 
 /* ───────── Atendimento WhatsApp (PR 5): conversa em alarme (o sino confere; a chave não repete) ───────── */
 
-/** Máximo de avisos por conferência (o resto vai na próxima; as Pendências mostram todos) */
-export const MAX_AVISOS_WHATSAPP = 50;
-
 /**
  * Confere os alarmes do WhatsApp da empresa e avisa: o DONO da conversa; sem dono, quem atende (o envio filtra pela
  * permissão Atendimento › Atender e pela preferência de cada um). Um aviso por alarme: a chave leva o instante de onde
  * ele conta (a mensagem do cliente, ou a abertura do atendimento) — a mesma situação não avisa de novo.
  */
 export async function verificarAlarmesWhatsapp(empresaId: string, agora: Date = new Date()) {
-  const alarmes = (await alarmesAbertos(empresaId, agora)).slice(0, MAX_AVISOS_WHATSAPP);
-  if (!alarmes.length) return 0;
+  const abertos = (await alarmesAbertos(empresaId, agora)).map((a) => ({ ...a, chave: `whatsapp-${a.tipo === "SEM_RESPOSTA" ? "sem-resposta" : "sem-os"}:${a.conversaId}:${a.desde.toISOString()}` }));
+  const alarmes = await aindaNaoAvisados(empresaId, abertos);
+  if (!alarmes.length) return abertos.length;
   const fila = alarmes.some((a) => !a.atendenteId) ? await usuariosComAparelho(empresaId) : [];
-  for (const a of alarmes) {
+  await comResumoDePush(async () => { for (const a of alarmes) {
     await enviarPush({
       empresaId, tipo: "WHATSAPP_ALARME", alcance: "escritorio", usuarios: a.atendenteId ? [a.atendenteId] : fila,
-      chave: `whatsapp-${a.tipo === "SEM_RESPOSTA" ? "sem-resposta" : "sem-os"}:${a.conversaId}:${a.desde.toISOString()}`,
+      chave: a.chave,
       mensagem: msgAlarmeWhatsapp({ conversaId: a.conversaId, tipo: a.tipo, titulo: a.titulo, minutos: a.minutos }),
     });
-  }
-  return alarmes.length;
+  } });
+  return abertos.length;
 }
 
 /** Como as esquecidas: o sino de qualquer pessoa da empresa dispara a conferência, no máximo uma a cada 5 min */
@@ -177,22 +234,29 @@ export function conferirAlarmesWhatsappPeloSino(empresaId: string, agora = Date.
 
 /* ───────── Técnico + escritório: aceite, comentário (pronto), despesa (pronta) ───────── */
 
-/** Os usuários técnicos da OS e a atividade que o app abre (a mais recente: o app só abre por atividade) */
-async function tecnicosDaOs(empresaId: string, osId: string): Promise<{ usuarios: string[]; urlApp: string | null }> {
+/**
+ * Os usuários técnicos da OS e a atividade que o app abre para CADA um: a mais recente em que ele está (o app só abre a
+ * atividade da própria pessoa; a da outra equipe dava "não encontrada").
+ */
+async function tecnicosDaOs(empresaId: string, osId: string): Promise<{ usuarios: string[]; urlApp: Map<string, string> }> {
   const atividades = await prisma.atividadeOs.findMany({
     where: { ordemServicoId: osId, empresaId }, orderBy: [{ dataAgendada: { sort: "desc", nulls: "last" } }, { criadoEm: "desc" }],
     select: { id: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } } },
   });
-  return { usuarios: await usuariosDosTecnicos(empresaId, atividades.flatMap(tecnicosDaAtividade)), urlApp: atividades[0] ? urlAppAtividade(atividades[0].id) : null };
+  const usuarioDe = await usuarioDeCadaTecnico(empresaId, atividades.flatMap(tecnicosDaAtividade));
+  const urlApp = new Map<string, string>();
+  for (const a of atividades) for (const t of tecnicosDaAtividade(a)) {
+    const u = usuarioDe.get(t);
+    if (u && !urlApp.has(u)) urlApp.set(u, urlAppAtividade(a.id));
+  }
+  return { usuarios: [...urlApp.keys()], urlApp };
 }
-/** O técnico abre a atividade no app; o resto, a OS */
-const urlPara = (q: QuemRecebe, urlApp: string | null, osId: string) => (q.restrito && urlApp ? urlApp : urlOs(osId));
 
 /** O cliente confirmou com ressalva, comentário ou nota baixa: o técnico da OS e o escritório (menos quem colheu). */
 export async function notificarAceite(empresaId: string, osId: string) {
   const aceite = await prisma.osAceite.findFirst({
     where: { ordemServicoId: osId, empresaId, situacao: "CONFIRMADO" },
-    select: { avaliacao: true, ressalva: true, avaliacaoComentario: true, colhidoPorId: true, ordemServico: { select: { numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } } },
+    select: { avaliacao: true, ressalva: true, avaliacaoComentario: true, colhidoPorId: true, confirmadoEm: true, ordemServico: { select: { numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } } },
   });
   if (!aceite) return null;
   const resumo = { osNumero: aceite.ordemServico.numero, cliente: nomeCliente(aceite.ordemServico.cliente), avaliacao: aceite.avaliacao, ressalva: aceite.ressalva, comentario: aceite.avaliacaoComentario };
@@ -200,8 +264,9 @@ export async function notificarAceite(empresaId: string, osId: string) {
   const sem = (xs: string[]) => xs.filter((u) => u !== aceite.colhidoPorId);
   const daOs = await tecnicosDaOs(empresaId, osId);
   const tecnicos = sem(daOs.usuarios);
-  const chave = `aceite:${osId}`;
-  await enviarPush({ empresaId, tipo: "ACEITE", alcance: "pessoal", usuarios: tecnicos, chave, mensagem: (q) => msgAceite(resumo, urlPara(q, daOs.urlApp, osId)) });
+  // o instante da confirmação entra na chave: a OS reaberta e confirmada de novo pelo cliente avisa outra vez
+  const chave = `aceite:${osId}:${aceite.confirmadoEm?.toISOString() ?? ""}`;
+  await enviarPush({ empresaId, tipo: "ACEITE", alcance: "pessoal", usuarios: tecnicos, chave, mensagem: (q, u) => msgAceite(resumo, (q.restrito && daOs.urlApp.get(u)) || urlOs(osId)) });
   return enviarPush({ empresaId, tipo: "ACEITE", alcance: "escritorio", registro: { tipo: "ordem", id: osId }, usuarios: sem(await usuariosComAparelho(empresaId)).filter((u) => !tecnicos.includes(u)), chave, mensagem: msgAceite(resumo, urlOs(osId)) });
 }
 
@@ -440,7 +505,9 @@ export async function notificarDespesa(e: EventoDespesa) {
     const usuarios = (await usuariosComAparelho(e.empresaId)).filter((u) => u !== e.autorUsuarioId);
     return enviarPush({ empresaId: e.empresaId, tipo: "DESPESA", alcance: "escritorio", usuarios, chave, mensagem: msgDespesa({ ...e, autor: autor?.nome }, e.url) });
   }
-  return enviarPush({ empresaId: e.empresaId, tipo: "DESPESA", alcance: "pessoal", usuarios: [e.autorUsuarioId], chave, mensagem: msgDespesa(e, e.url) });
+  return enviarPush({ empresaId: e.empresaId, tipo: "DESPESA", alcance: "pessoal", usuarios: [e.autorUsuarioId], chave,
+    // quem lançou pelo escritório, sem ser colaborador do app, acompanha em Despesas de campo (o app não abre para ele)
+    mensagem: (q) => msgDespesa(e, q.restrito || q.temTecnico ? e.url : URL_DESPESAS_ESCRITORIO) });
 }
 
 /* ───────── Escritório: chamado do portal, resposta de orçamento, saldo negativo ───────── */
@@ -479,7 +546,9 @@ export async function notificarRelatorioAprovado(empresaId: string, relatorioId:
 export async function notificarRespostaOrcamento(empresaId: string, orcamentoId: string) {
   const o = await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: { id: true, codigo: true, status: true, cliente: { select: { nome: true, nomeFantasia: true } } } });
   if (!o || (o.status !== "APROVADO" && o.status !== "REPROVADO")) return null;
-  return enviarPush({ empresaId, tipo: "ORCAMENTO_RESPOSTA", alcance: "escritorio", registro: { tipo: "orcamento", id: o.id }, usuarios: await usuariosComAparelho(empresaId), chave: `orcamento:${o.id}:${o.status}`,
+  // O evento da resposta entra na chave: o orçamento revisto, enviado e respondido outra vez avisa outra vez
+  const resposta = await prisma.orcamentoEvento.findFirst({ where: { orcamentoId: o.id, empresaId, tipo: o.status === "APROVADO" ? "APROVADO" : "RECUSADO" }, orderBy: { criadoEm: "desc" }, select: { id: true } });
+  return enviarPush({ empresaId, tipo: "ORCAMENTO_RESPOSTA", alcance: "escritorio", registro: { tipo: "orcamento", id: o.id }, usuarios: await usuariosComAparelho(empresaId), chave: `orcamento:${o.id}:${o.status}${resposta ? `:${resposta.id}` : ""}`,
     mensagem: msgRespostaOrcamento({ id: o.id, codigo: o.codigo, cliente: nomeCliente(o.cliente), aprovado: o.status === "APROVADO" }) });
 }
 

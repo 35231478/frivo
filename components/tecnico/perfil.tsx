@@ -2,7 +2,7 @@
 
 import { confirmar } from "@/components/ui/avisos";
 import { useEffect, useState } from "react";
-import { signOut } from "next-auth/react";
+import { sair } from "@/lib/sair";
 import { MSG_ENTRAR_DE_NOVO, URL_ENTRAR_DE_NOVO } from "@/lib/acesso/sem-sessao";
 import { AlertTriangle, Bell, ChevronDown, ClipboardCheck, Landmark, ListChecks, LogIn, LogOut, MapPin, MapPinOff, Navigation, PenLine, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
 import { DetalhesLocalizacao } from "@/components/tecnico/indicador-localizacao";
@@ -455,7 +455,7 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
         {estado.situacao === "sessao" ? (
           <>
             <p className={LEGENDA} data-explica-entrar>{MSG_ENTRAR_DE_NOVO}</p>
-            <button type="button" data-entrar-de-novo onClick={() => void signOut({ callbackUrl: URL_ENTRAR_DE_NOVO })}
+            <button type="button" data-entrar-de-novo onClick={() => void sair(URL_ENTRAR_DE_NOVO)}
               className="w-full rounded-card bg-primary-600 text-white py-3 font-semibold inline-flex items-center justify-center gap-2 touch-target">
               <LogIn className="w-4 h-4" aria-hidden /> Entrar de novo
             </button>
