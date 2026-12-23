@@ -131,9 +131,9 @@ describe.skipIf(!URL_PG)("Rateio das contas a receber (PostgreSQL real)", () => 
     expect(despesa.status).toBe(400);
     expect(despesa.json.campos.rateio).toMatch(/^Rateio, linha 2: .*despesa/i);
     const outra = await tentar([L("serv", 60), L("daOutra", 40)]);
-    expect(outra).toMatchObject({ status: 400, json: { campos: { rateio: "Rateio, linha 2: Categoria financeira inválido(a)." } } });
+    expect(outra).toMatchObject({ status: 400, json: { campos: { rateio: "Rateio, linha 2: Categoria financeira: opção inválida. Escolha de novo." } } });
     const centro = await tentar([L("serv", 60, [["centroOutra", 60]]), L("pecas", 40)]);
-    expect(centro).toMatchObject({ status: 400, json: { campos: { rateio: "Rateio, linha 1: Centro de custo inválido(a)." } } });
+    expect(centro).toMatchObject({ status: 400, json: { campos: { rateio: "Rateio, linha 1: Centro de custo: opção inválida. Escolha de novo." } } });
     expect(await prisma.contaReceber.count()).toBe(antes);
   });
 

@@ -6,6 +6,7 @@ import { filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { janela, lerPaginacao, paginaValida, type ParamsUrl, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { linhaAtividade, orderByAtividades, whereAtividades, type LinhaAtividade } from "@/lib/atividades/lista";
 import { opcoesDeClientes } from "@/lib/clientes/opcoes";
+import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 
 export const SELECT_ATIVIDADE_LISTA = {
   id: true, titulo: true, status: true, dataAgendada: true, semHorario: true, arquivadaEm: true, tecnicoId: true,
@@ -51,6 +52,6 @@ export async function carregarAtividades(empresaId: string, sp: ParamsUrl, agora
 /** A planilha: as mesmas linhas, com os mesmos filtros e a mesma ordem (até 5000) */
 export async function atividadesParaPlanilha(empresaId: string, sp: ParamsUrl, agora: Date, quem: QuemVe | null | undefined): Promise<LinhaAtividade[]> {
   const where = whereAtividades(empresaId, sp, agora, filtroOrdens(quem));
-  const atividades = await prisma.atividadeOs.findMany({ where, orderBy: orderByAtividades(sp), select: SELECT_ATIVIDADE_LISTA, take: 5000 });
+  const atividades = await lerListaInteira((janela) => prisma.atividadeOs.findMany({ where, orderBy: orderByAtividades(sp), select: SELECT_ATIVIDADE_LISTA, ...janela }));
   return atividades.map(linhaAtividade);
 }

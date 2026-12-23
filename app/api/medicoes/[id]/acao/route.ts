@@ -61,10 +61,10 @@ export async function POST(req: NextRequest, { params }: Params) {
       const emailDestino = await emailCobranca(cliente);
       const whatsappDestino = await whatsappCobranca(cliente);
       if (canal === "email" && !emailDestino) {
-        return NextResponse.json({ erro: "Cliente sem e-mail de faturamento cadastrado. Nada foi enviado." }, { status: 400 });
+        return NextResponse.json({ erro: "Cliente sem e-mail de faturamento. Preencha no cadastro do cliente para enviar a medição." }, { status: 400 });
       }
       if (canal === "whatsapp" && !whatsappDestino) {
-        return NextResponse.json({ erro: "Cliente sem WhatsApp de faturamento cadastrado. Nada foi enviado." }, { status: 400 });
+        return NextResponse.json({ erro: "Cliente sem WhatsApp de faturamento. Preencha no cadastro do cliente para enviar a medição." }, { status: 400 });
       }
       if (!(await marcarEnviada(id))) return NextResponse.json({ erro: "Medição não pode ser enviada neste status" }, { status: 409 });
       const publicUrl = buildMedicaoPublicUrl(medicao.tokenPublico, origin);

@@ -107,7 +107,7 @@ describe("DOC-14: o mesmo texto de aprovação", () => {
   it("relatório e medição", () => {
     for (const f of ["components/relatorio/aprovacao-relatorio.tsx", "components/medicao/aprovacao-medicao.tsx"]) {
       const s = ler(f);
-      expect(s, f).toContain("A aprovação leva o seu nome, CPF e assinatura.");
+      expect(s, f).toContain("A aprovação leva nome, CPF e assinatura de quem aprova.");
       expect(s, f).not.toContain(">cancelar<");
       expect(s, f).not.toContain("Tente de novo");
     }

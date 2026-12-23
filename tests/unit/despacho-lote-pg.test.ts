@@ -190,6 +190,17 @@ describe.skipIf(!URL_PG)("Dia do despachante — ação em lote da lista de Ativ
     } finally { vi.useRealTimers(); }
   });
 
+  it("dois gestores ao mesmo tempo: só uma troca vale, e a visita fica com um técnico só; a Linha do tempo velha é recusada", async () => {
+    const { moverAtividade } = await import("@/lib/despacho/mover-server");
+    const v = await visita({ tecnicoId: "tAna", dataAgendada: br("09:00"), duracaoMin: 60 });
+    const [um, outro] = await Promise.all([1, 2].map(() => lote({ acao: "trocar-tecnico", ids: [v], de: "tAna", para: "tBia" })));
+    expect([um, outro].map((r) => r.json.itens[0].ok).sort()).toEqual([false, true]);
+    const a = await prisma.atividadeOs.findUnique({ where: { id: v }, select: { tecnicoId: true, tecnicosEquipe: true } });
+    expect([a.tecnicoId, a.tecnicosEquipe.length]).toEqual(["tBia", 0]);
+    const velha = await moverAtividade({ empresaId: "e1", usuarioId: "uA" }, { atividadeId: v, dia: DIA, hora: "10:00", troca: { de: "tAna", para: "tBia" }, conferirTela: true, origem: "na Linha do tempo" });
+    expect(velha).toMatchObject({ ok: false, status: 409, codigo: "MUDOU" });
+  });
+
   it("a competência no tipo de OS vale; quem entra de outra empresa não existe; o mesmo técnico nos dois lados é recusado", async () => {
     const v = await visita({ tecnicoId: "tAna", dataAgendada: br("09:00") });
     const semCompetencia = await lote({ acao: "trocar-tecnico", ids: [v], de: "tAna", para: "tCaio" });

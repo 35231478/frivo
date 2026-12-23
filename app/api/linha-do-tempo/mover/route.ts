@@ -47,10 +47,10 @@ export async function POST(req: NextRequest) {
   if (hh > 23 || mm > 59) return NextResponse.json({ erro: "Hora inválida." }, { status: 400 });
   if (!para) return NextResponse.json({ erro: MSG_SEM_TECNICO }, { status: 400 });
 
-  const r = await moverAtividade({ empresaId, usuarioId }, { atividadeId, dia, hora, troca: { de, para }, confirmarConflito, origem: "na Linha do tempo" });
+  const r = await moverAtividade({ empresaId, usuarioId }, { atividadeId, dia, hora, troca: { de, para }, confirmarConflito, conferirTela: true, origem: "na Linha do tempo" });
   if (!r.ok) {
     if (r.resposta) return r.resposta;
-    return NextResponse.json(r.conflitos ? { erro: r.erro, conflitos: r.conflitos } : { erro: r.erro }, { status: r.status });
+    return NextResponse.json({ erro: r.erro, ...(r.conflitos && { conflitos: r.conflitos }), ...(r.codigo && { codigo: r.codigo }) }, { status: r.status });
   }
   return NextResponse.json({ ok: true });
 }

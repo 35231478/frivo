@@ -51,7 +51,8 @@ export type TomSessao = "atrasado" | "atencao" | "previsto";
 export function sessaoNoCartao(sessaoEm: Date | string | null | undefined, agora = new Date()): { texto: string; tom: TomSessao; dias: number } | null {
   if (!sessaoEm) return null;
   const quando = new Date(sessaoEm);
-  const dias = diasAteDiaCivil(quando, agora) ?? 0;
+  // O dia de Brasília: a sessão das 21h é meia-noite UTC e passaria por dia civil, no dia seguinte
+  const dias = diasAteDiaCivil(chaveDiaBR(quando), agora) ?? 0;
   const hora = quando.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
   const data = chaveDiaBR(quando).slice(5).split("-").reverse().join("/");
   if (dias < 0) return { texto: `Passou ${data}`, tom: "atrasado", dias };

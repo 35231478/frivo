@@ -171,7 +171,7 @@ describe.skipIf(!URL_PG)("Relação de contas a receber/pagar (PostgreSQL real)"
     const descricoes = async (f: Record<string, string[]>) =>
       (await relacaoContasDaEmpresa("e1", { ...base, ...f }, AGORA)).linhas.flatMap((l) => l.filhos.map((x) => x.rotulo));
     expect(await descricoes({ origens: ["DESPESA_CAMPO", "RENEGOCIACAO"] })).toEqual(["Reembolso", "Renegociação"]);
-    // A categoria do rateio leva a conta inteira; a lista do chip continua a do mês
+    // A conta aparece por qualquer categoria do rateio, com a parte dela (400,00 de 1.000,00); a lista do chip continua a do mês
     expect(await descricoes({ categorias: ["catInst"] })).toEqual(["Renegociação"]);
     expect(await descricoes({ categorias: ["sem"] })).toEqual(["Avulsa"]);
     expect(await descricoes({ centros: ["ccObras"] })).toEqual(["Reembolso", "Renegociação"]);
@@ -179,7 +179,7 @@ describe.skipIf(!URL_PG)("Relação de contas a receber/pagar (PostgreSQL real)"
     // O id de outra empresa na URL não traz nada dela
     expect(await descricoes({ categorias: ["catOutra"] })).toEqual([]);
     const filtrada = await relacaoContasDaEmpresa("e1", { ...base, categorias: ["catInst"] }, AGORA);
-    expect(filtrada.total.emAberto).toBe(100000);
+    expect(filtrada.total.emAberto).toBe(40000);
     expect(filtrada.opcoes.categorias).toHaveLength(4);
     // A outra empresa só vê o dela
     const outra = await relacaoContasDaEmpresa("e2", base, AGORA);

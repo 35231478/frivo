@@ -74,7 +74,7 @@ Em `docs/os-field/prints/auditoria/`:
 
 ## Testes
 
-- `tests/unit/despacho-lote-pg.test.ts` (9, com banco): aviso a quem saiu, falta, chuva, conflito, sem hora, sem dia, permissão, outra empresa.
+- `tests/unit/despacho-lote-pg.test.ts` (10, com banco): aviso a quem saiu, dois gestores ao mesmo tempo, falta, chuva, conflito, sem hora, sem dia, permissão, outra empresa.
 - `tests/unit/despacho-lote-ui.test.ts` (5): barra, janelas, resultado e filtro.
 - `tests/unit/linha-do-tempo-pg.test.ts` (13): a Linha do tempo segue igual depois de dividir o código.
 - O envio real de e-mail não foi testado: nos testes ele é simulado.

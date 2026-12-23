@@ -20,6 +20,8 @@ export const MAX_LOTE_ATIVIDADES = 50;
 
 export const MSG_SEM_HORARIO = "Sem horário marcado: informe a hora.";
 export const MSG_SEM_AGENDAMENTO = "Sem agendamento: informe o dia.";
+/** Outra pessoa mudou a visita enquanto o lote rodava */
+export const MSG_VISITA_MUDOU = "Visita alterada por outra pessoa. Atualize a lista e tente de novo.";
 export const MSG_NAO_E_DO_TECNICO = "A visita não é deste técnico.";
 export const MSG_MESMO_TECNICO = "Escolha outro técnico para cobrir.";
 
