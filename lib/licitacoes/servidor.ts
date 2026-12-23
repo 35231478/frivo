@@ -53,6 +53,8 @@ export interface LicitacaoLinha {
   criadoEm: string;
   /** PR C: a data que o cartão mostra (a não concluída mais cedo, ou a sessão) */
   proxima: DataDoCartao | null;
+  /** O nosso menor lance (null sem lance nosso): o Encerrar como ganha da lista sugere este valor, não o da planilha */
+  menorLance?: number | null;
 }
 
 const SELECT_LINHA = {
@@ -75,15 +77,20 @@ const paraLinha = (l: Linha): Omit<LicitacaoLinha, "proxima"> => ({
 
 /** A próxima data de cada cartão: as datas não concluídas (PR C) e a sessão */
 async function comProxima(empresaId: string, linhas: Linha[], agora = new Date()): Promise<LicitacaoLinha[]> {
-  const datas = linhas.length ? await prisma.licitacaoData.findMany({
-    where: { empresaId, licitacaoId: { in: linhas.map((l) => l.id) }, concluidaEm: null },
-    select: { licitacaoId: true, tipo: true, descricao: true, quando: true, temHora: true },
-  }) : [];
+  const ids = linhas.map((l) => l.id);
+  const [datas, lances] = linhas.length ? await Promise.all([
+    prisma.licitacaoData.findMany({
+      where: { empresaId, licitacaoId: { in: ids }, concluidaEm: null },
+      select: { licitacaoId: true, tipo: true, descricao: true, quando: true, temHora: true },
+    }),
+    prisma.licitacaoLance.groupBy({ by: ["licitacaoId"], where: { empresaId, licitacaoId: { in: ids }, nosso: true, valor: { gt: 0 } }, _min: { valor: true } }),
+  ]) : [[], []];
+  const menorLance = new Map(lances.map((x) => [x.licitacaoId, num(x._min.valor)]));
   return linhas.map((l) => {
     const daqui = datas.filter((d) => d.licitacaoId === l.id).map((d) => ({ ...d, concluida: false }));
     // encerrada: sem a sessão; Ganha mantém as datas (os prazos do contrato), Perdida e Desistida não mostram nenhuma
     const aberta = ehAberta(l.etapa);
-    return { ...paraLinha(l), proxima: proximaDoCartao(aberta && l.sessaoEm ? l.sessaoEm.toISOString() : null, aberta || l.etapa === "GANHA" ? daqui : [], agora) };
+    return { ...paraLinha(l), menorLance: menorLance.get(l.id) ?? null, proxima: proximaDoCartao(aberta && l.sessaoEm ? l.sessaoEm.toISOString() : null, aberta || l.etapa === "GANHA" ? daqui : [], agora) };
   });
 }
 

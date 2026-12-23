@@ -10,6 +10,7 @@ import { faltaPermissaoAutomacao } from "@/lib/contratos/automacao";
 import { semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
 import { contratoSchema } from "@/lib/validations";
 import { ErroOrcamentoDoContrato, orcamentoParaContrato, type ContratoDoOrcamento } from "@/lib/contratos/do-orcamento-server";
+import { licitacaoParaLigar, ligarContratoNaLicitacao } from "@/lib/licitacoes/contrato-server";
 import { contratoGeraFinanceiro, gerarPrevisaoContratoContasReceber } from "@/lib/financeiro-server";
 import { ErroItensContrato, gravarItensDoContrato, itensParaGravar } from "@/lib/contratos/itens-server";
 import { itensDaCobranca } from "@/lib/contratos/itens";
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
   // PR3-A/B: a automação do faturamento fatura sem ninguém olhar — pede Financeiro › Medições (+ Fiscal / Contas a receber)
   const faltaAutomacao = faltaPermissaoAutomacao(parsed.data, {}, session.user!);
   if (faltaAutomacao) return NextResponse.json({ erro: faltaAutomacao }, { status: 403 });
-  const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal, valorTotal: _valorTotalDigitado, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, artId, origemOrcamentoId, categoriaId, centroCustoId, contaBancariaId, formaPagamento, primeiroVencimento, observacoesPagamento, observacaoNota, itens: itensDaTela, descontoTipo, desconto, servicoId: servicoDaTela, ...resto } = parsed.data;
+  const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal, valorTotal: _valorTotalDigitado, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, artId, origemOrcamentoId, origemLicitacaoId, categoriaId, centroCustoId, contaBancariaId, formaPagamento, primeiroVencimento, observacoesPagamento, observacaoNota, itens: itensDaTela, descontoTipo, desconto, servicoId: servicoDaTela, ...resto } = parsed.data;
   void _valorTotalDigitado; // derivado: valor da cobrança × cobranças na vigência (abaixo)
   // OR-07: o contrato do orçamento aprovado (da empresa, no escopo, comum, aprovado, do mesmo cliente e ainda sem contrato)
   let doOrcamento: ContratoDoOrcamento | null = null;
@@ -66,6 +67,10 @@ export async function POST(req: NextRequest) {
       return e.campo ? erroNoCampo(e.campo, e.message, e.status) : NextResponse.json({ erro: e.message }, { status: e.status });
     }
   }
+  // Licitações › Execução › Gerar contrato: a licitação ganha de origem (do mesmo cliente e ainda sem contrato)
+  let licitacaoId: string | null = null;
+  try { licitacaoId = await licitacaoParaLigar(session.user!, origemLicitacaoId, resto.clienteId); }
+  catch (e) { return NextResponse.json({ erro: (e as Error).message }, { status: 409 }); }
   // A recorrência de OS por local NÃO é mais gravada (anotação do dono, 30/11: a OS periódica vem do plano de
   // manutenção). O campo ainda é aceito (tela aberta antes da atualização) e ignorado; as linhas antigas ficam como estão.
   void _recorrenciaAntiga;
@@ -125,6 +130,8 @@ export async function POST(req: NextRequest) {
   });
 
   await gravarItensDoContrato(prisma, contrato.id, itensGravar.itens);
+  // A licitação de origem passa a mostrar este contrato na aba Execução
+  if (licitacaoId) await ligarContratoNaLicitacao(empresaId, licitacaoId, contrato.id);
   // Prazo de atendimento prometido, por prioridade do chamado
   if (prazosAtendimento?.length) await salvarRegrasDoContrato(prisma, empresaId, contrato.id, prazosAtendimento);
   // A ART do contrato: o item da ART que aponta para ele (e o espelho do número/vencimento)

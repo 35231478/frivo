@@ -309,6 +309,8 @@ export const contratoSchema = z.object({
   clienteId: z.string({ required_error: "Cliente é obrigatório" }).min(1, "Cliente é obrigatório"),
   /** OR-07: só ao criar, o orçamento aprovado de onde o contrato nasce (a edição ignora; lib/contratos/do-orcamento-server) */
   origemOrcamentoId: z.string().trim().optional().nullable().transform((v) => v || null),
+  /** Só ao criar: a licitação ganha de onde o contrato nasce (lib/licitacoes/contrato-server) */
+  origemLicitacaoId: z.string().trim().optional().nullable().transform((v) => v || null),
   numero: z.string().min(1, "Número é obrigatório"),
   tipo: z.nativeEnum(TipoContrato),
   status: z.nativeEnum(StatusContrato).default(StatusContrato.ATIVO),
