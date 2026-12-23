@@ -158,18 +158,21 @@ export async function estadoDosModulos(empresaId: string, ids: string[]) {
  * Das empresas pedidas, as que TÊM o módulo. É o filtro dos crons: a rotina que fatura contrato,
  * cobra boleto ou manda lembrete não roda para quem desligou o módulo — e, quando religar, volta
  * a rodar do ponto em que está, sem gerar retroativo do que não aconteceu enquanto estava fora.
+ * Empresa INATIVA (inclusive a conta em encerramento) também fica de fora, em qualquer módulo: a rotina para.
  */
 export async function empresasComModulo(empresaIds: string[], modulo: string): Promise<string[]> {
-  if (ehModuloNucleo(modulo) || !empresaIds.length) return empresaIds;
-  let candidatas = empresaIds;
+  if (!empresaIds.length) return empresaIds;
+  const ativas = new Set((await prisma.empresa.findMany({ where: { id: { in: empresaIds }, ativo: true }, select: { id: true } })).map((e) => e.id));
+  let candidatas = empresaIds.filter((id) => ativas.has(id));
+  if (ehModuloNucleo(modulo) || !candidatas.length) return candidatas;
   if (!ligadoSemLinha(modulo)) {
     // Padrão desligado: só quem ligou de propósito
     const ligadas = await prisma.empresaModulo.findMany({
-      where: { empresaId: { in: empresaIds }, modulo, ativo: true },
+      where: { empresaId: { in: candidatas }, modulo, ativo: true },
       select: { empresaId: true },
     });
     const dentro = new Set(ligadas.map((l) => l.empresaId));
-    candidatas = empresaIds.filter((id) => dentro.has(id));
+    candidatas = candidatas.filter((id) => dentro.has(id));
     if (!candidatas.length) return [];
   }
   // o módulo OU uma dependência dele desligada (a base desligada antes de o dependente ter gate)
