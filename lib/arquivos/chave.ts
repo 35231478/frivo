@@ -61,7 +61,7 @@ export function novaChave(empresaId: string, tipo: TipoArquivo, mime: string, ag
 export function chaveDaEmpresa(chave: string | null | undefined, empresaId: string): boolean {
   if (!chave || !ID_SEGURO.test(empresaId)) return false;
   if (chave.includes("..") || chave.includes("//") || chave.includes("\\") || /[\s?#%]/.test(chave)) return false;
-  return /^[A-Za-z0-9_-]+\/(chat|chat-miniatura|os-anexo|pmoc-laudo|projeto-doc|art|equipamento-foto|anotacao|whatsapp|atendimento-foto|atendimento-miniatura|relatorio-pdf|assinatura-tecnico|documento-empresa|licitacao-edital|orcamento-anexo|despesa-cupom|conta-receber-anexo|conta-pagar-anexo|fornecedor-anexo)\/\d{4}\/\d{2}\/[0-9a-f]{32}\.[a-z0-9]{1,5}$/.test(chave) && chave.startsWith(`${empresaId}/`);
+  return /^[A-Za-z0-9_-]+\/(chat|chat-miniatura|os-anexo|pmoc-laudo|projeto-doc|art|equipamento-foto|anotacao|whatsapp|atendimento-foto|atendimento-miniatura|relatorio-pdf|assinatura-tecnico|documento-empresa|licitacao-edital|orcamento-anexo|despesa-cupom|conta-receber-anexo|conta-pagar-anexo|fornecedor-anexo|manual-equipamento)\/\d{4}\/\d{2}\/[0-9a-f]{32}\.[a-z0-9]{1,5}$/.test(chave) && chave.startsWith(`${empresaId}/`);
 }
 
 /** sha256 em hexadecimal */

@@ -10,9 +10,16 @@
 
 /* ───────── Limites ───────── */
 
-/** O PDF passa pelo servidor (limite de corpo da hospedagem, 4,5 MB): 4 MB com folga */
-export const MAX_BYTES_PDF = 4 * 1024 * 1024;
-export const MAX_PAGINAS = 300;
+/** Manual de VRF e de chiller passa de 20 MB: até 50 MB, enviado em partes ao armazenamento (lib/arquivos/partes) */
+export const MAX_BYTES_PDF = 50 * 1024 * 1024;
+/** Cada parte: a hospedagem recusa corpo acima de 4,5 MB. O arquivo que cabe numa parte vai num pedido só. */
+export const BYTES_PARTE = 3 * 1024 * 1024;
+export const MAX_PARTES = Math.ceil(MAX_BYTES_PDF / BYTES_PARTE);
+/** Com o armazenamento desligado ou fora do ar, o arquivo fica no banco só até este tamanho */
+export const MAX_BYTES_NO_BANCO = 4 * 1024 * 1024;
+/** O id do envio, criado no aparelho: reenviar a mesma parte não duplica */
+export const ENVIO_VALIDO = /^[A-Za-z0-9-]{16,64}$/;
+export const MAX_PAGINAS = 1000;
 export const MAX_BYTES_TABELA = 512 * 1024;
 export const MAX_LINHAS_TABELA = 5000;
 /** Leitura pela IA: no máximo estes caracteres de páginas com códigos (o custo de cada leitura fica limitado) */
@@ -22,7 +29,12 @@ export const MAX_PERGUNTA = 300;
 /* ───────── Mensagens (problema e ação; menos de 110 caracteres) ───────── */
 
 export const MSG = {
-  pdfGrande: "Manual acima de 4 MB. Envie só o capítulo de códigos de erro ou a tabela em CSV.",
+  pdfGrande: "Manual acima de 50 MB. Envie só o capítulo de códigos de erro ou a tabela em CSV.",
+  semArmazenamento: "Arquivo acima de 4 MB não gravado: armazenamento fora do ar. Tente de novo em instantes.",
+  incompleto: "O arquivo chegou incompleto. Envie de novo.",
+  parou: "O envio parou no meio. Confira a internet e toque em Tentar de novo.",
+  naoGravado: "Manual não gravado. Tente de novo.",
+  escolha: "Escolha o arquivo do manual.",
   paginasDemais: `Manual acima de ${MAX_PAGINAS} páginas. Envie só o capítulo de códigos de erro.`,
   semTexto: "PDF sem texto (digitalizado). Envie o PDF original do fabricante ou a tabela em CSV.",
   pdfInvalido: "Arquivo não abre como PDF. Envie o PDF do manual ou a tabela em CSV.",
@@ -96,6 +108,24 @@ export function paginaComCodigos(texto: string): boolean {
     if (achados.size >= 2) return true;
   }
   return false;
+}
+
+/** A página fala de erro (o cabeçalho da tabela, nas línguas dos manuais que chegam) */
+const FALA_DE_ERRO = /codigos? de (erro|falha|avaria|defeito)|(error|fault|failure|alarm|malfunction) codes?|codigos? de error|autodiagnostico|self.?diagnos|tabela de erros/;
+
+/**
+ * O quanto a página parece a tabela de códigos: códigos diferentes que ela traz (até 40), com peso para a que se diz de
+ * erro. Num manual de 600 páginas, a leitura pela IA tem limite: vão primeiro as páginas com mais cara de tabela, e não
+ * as primeiras do arquivo (que trazem modelo e especificação).
+ */
+export function pontosDeTabela(texto: string): number {
+  const t = semAcento(texto);
+  const achados = new Set<string>();
+  for (const m of t.matchAll(/(?<![a-z0-9])([a-z]{1,3})[\s-]?(\d{1,3})(?![a-z0-9])/g)) {
+    const c = normalizarCodigo(`${m[1]}${m[2]}`);
+    if (!NAO_CODIGO.test(c)) achados.add(c);
+  }
+  return Math.min(achados.size, 40) + (FALA_DE_ERRO.test(t) ? 50 : 0);
 }
 
 /* ───────── O código lido pela IA só entra se estiver escrito na página ───────── */

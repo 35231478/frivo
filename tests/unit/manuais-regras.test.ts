@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MSG, assuntoPerigoso, codigoNoTexto, codigosDaPergunta, conferirCodigo, cortarTrecho, forcaDoModelo, hrefDaFonte, lerTabelaCsv,
-  marcaCombina, normalizarCodigo, paginaComCodigos, pontosDaPagina, posicaoDoCodigo, rotuloDaFonte, termosDaPergunta, textoDaTabela, trechoDaPagina,
+  marcaCombina, normalizarCodigo, paginaComCodigos, pontosDaPagina, pontosDeTabela, posicaoDoCodigo, rotuloDaFonte, termosDaPergunta, textoDaTabela, trechoDaPagina,
 } from "@/lib/manuais/regras";
 
 describe("códigos de erro", () => {
@@ -28,6 +28,10 @@ describe("códigos de erro", () => {
     expect(posicaoDoCodigo("CH05", "Tabela\nCH05 Erro")).toBe(7);
     expect(paginaComCodigos("E1 erro; E2 erro")).toBe(true);
     expect(paginaComCodigos("Use R410A no lugar do R22")).toBe(false);
+    // no manual grande, a tabela de erro passa na frente da especificação cheia de modelos
+    const especificacao = Array.from({ length: 60 }, (_, i) => `A${i + 1} 7,1 kW`).join("; ");
+    expect(pontosDeTabela("Códigos de erro\nE1 sensor\nE2 placa")).toBeGreaterThan(pontosDeTabela(especificacao));
+    expect(pontosDeTabela("Error codes: U4")).toBeGreaterThan(pontosDeTabela("U4 na página 9"));
   });
 
   it("o código lido pela IA só entra se estiver escrito na página; o que não está escrito fica vazio", () => {

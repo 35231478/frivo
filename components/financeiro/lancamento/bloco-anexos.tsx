@@ -51,14 +51,19 @@ export async function enviarAnexos(contaId: string, arquivos: readonly File[], r
 /** O servidor põe o nome na frente ("“x.pdf”: …"); no aviso o nome já vem antes */
 const semNome = (m: string) => String(m).replace(/^“[^”]*”:\s*/, "");
 
-/** Escolher ou arrastar PDF e imagem, mais de um. Um <label>: tocar abre o seletor do aparelho. */
-export function EscolherAnexos({ onEscolher, ocupado = false }: { onEscolher: (arquivos: File[]) => void; ocupado?: boolean }) {
+/**
+ * Escolher ou arrastar PDF e imagem, mais de um. Um <label>: tocar abre o seletor do aparelho. `um`: um arquivo só;
+ * `aceita` e `legenda`: outros tipos e limite (o manual do equipamento).
+ */
+export function EscolherAnexos({ onEscolher, ocupado = false, um = false, aceita = ACCEPT_ANEXO_RECEBER, legenda = `PDF ou imagem, até ${LIMITE_MB} MB cada` }: {
+  onEscolher: (arquivos: File[]) => void; ocupado?: boolean; um?: boolean; aceita?: string; legenda?: string;
+}) {
   const [arrastando, setArrastando] = useState(false);
   const soltar = (e: DragEvent) => {
     e.preventDefault();
     setArrastando(false);
     const fs = [...(e.dataTransfer?.files ?? [])];
-    if (fs.length && !ocupado) onEscolher(fs);
+    if (fs.length && !ocupado) onEscolher(um ? fs.slice(0, 1) : fs);
   };
   return (
     <label data-escolher-anexos
@@ -68,7 +73,7 @@ export function EscolherAnexos({ onEscolher, ocupado = false }: { onEscolher: (a
         arrastando ? "border-acento bg-acento-claro" : "border-surface-border hover:border-acento/60 hover:bg-surface-alt/40",
         ocupado && "opacity-60 cursor-wait",
       )}>
-      <input type="file" multiple accept={ACCEPT_ANEXO_RECEBER} className="sr-only" disabled={ocupado} data-input-anexos
+      <input type="file" multiple={!um} accept={aceita} className="sr-only" disabled={ocupado} data-input-anexos
         // O FormField de fora limpa o erro a cada "digitação"; aqui quem decide o erro é a conferência dos arquivos
         onInput={(e) => e.stopPropagation()}
         onChange={(e) => { e.stopPropagation(); const fs = [...(e.target.files ?? [])]; e.target.value = ""; if (fs.length) onEscolher(fs); }} />
@@ -76,8 +81,8 @@ export function EscolherAnexos({ onEscolher, ocupado = false }: { onEscolher: (a
         {ocupado ? <Loader2 className="w-4 h-4 animate-spin" /> : <Paperclip className="w-4 h-4" />}
       </span>
       <span className="min-w-0 text-sm">
-        <span className="block font-medium text-ink">Arraste os arquivos aqui ou clique para escolher</span>
-        <span className="block text-xs text-ink-muted">PDF ou imagem, até {LIMITE_MB} MB cada</span>
+        <span className="block font-medium text-ink">{um ? "Arraste o arquivo aqui ou clique para escolher" : "Arraste os arquivos aqui ou clique para escolher"}</span>
+        <span className="block text-xs text-ink-muted">{legenda}</span>
       </span>
     </label>
   );

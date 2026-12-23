@@ -12,7 +12,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { custoUsd } from "@/lib/ia/assistente";
 import { tipoDaFalha, type TipoFalha } from "@/lib/ia/falhas";
 import {
-  MAX_CARACTERES_LEITURA, MAX_PAGINAS, MSG, conferirCodigo, paginaComCodigos, type CodigoLido,
+  MAX_CARACTERES_LEITURA, MAX_PAGINAS, MSG, conferirCodigo, paginaComCodigos, pontosDeTabela, type CodigoLido,
 } from "@/lib/manuais/regras";
 
 export const MODELO_LEITURA = "claude-opus-5-5";
@@ -100,14 +100,18 @@ export async function lerManualPdf(bytes: Uint8Array, op: { cliente?: ClienteLei
   if (!op.cliente && !process.env.ANTHROPIC_API_KEY) return { ...vazio, semIa: true };
   const client = op.cliente ?? new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 1 });
 
-  // as páginas com códigos, em lotes, até o limite de caracteres da leitura
+  // até o limite de caracteres da leitura, as páginas com mais cara de tabela; depois, em lotes, na ordem do manual
+  let total = 0;
+  const escolhidas = candidatas
+    .map((p) => ({ pagina: p.pagina, texto: p.texto.slice(0, 8000), pontos: pontosDeTabela(p.texto) }))
+    .sort((a, b) => b.pontos - a.pontos || a.pagina - b.pagina)
+    .filter((p) => { if (total + p.texto.length > MAX_CARACTERES_LEITURA) return false; total += p.texto.length; return true; })
+    .sort((a, b) => a.pagina - b.pagina);
   const lotes: PaginaLida[][] = [];
-  let total = 0; let atual: PaginaLida[] = []; let tamanho = 0;
-  for (const p of candidatas) {
-    const t = p.texto.slice(0, 8000);
-    if (total + t.length > MAX_CARACTERES_LEITURA) break;
+  let atual: PaginaLida[] = []; let tamanho = 0;
+  for (const { pagina, texto: t } of escolhidas) {
     if (tamanho + t.length > CARACTERES_POR_CHAMADA && atual.length) { lotes.push(atual); atual = []; tamanho = 0; }
-    atual.push({ pagina: p.pagina, texto: t }); tamanho += t.length; total += t.length;
+    atual.push({ pagina, texto: t }); tamanho += t.length;
   }
   if (atual.length) lotes.push(atual);
 
@@ -116,23 +120,20 @@ export async function lerManualPdf(bytes: Uint8Array, op: { cliente?: ClienteLei
   let descartados = 0;
   let modelo: string | null = null;
   let falha: TipoFalha | null = null;
-  for (const lote of lotes) {
-    let resp: Anthropic.Beta.BetaMessage;
-    try {
-      resp = await client.beta.messages.create({
-        model: MODELO_LEITURA,
-        max_tokens: 16_000,
-        output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA as unknown as Record<string, unknown> } },
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-        system: PROMPT,
-        messages: [{ role: "user", content: lote.map((p) => `<pagina n="${p.pagina}">\n${p.texto}\n</pagina>`).join("\n") }],
-      });
-    } catch (e) {
-      // a IA falhou: o manual entra com as páginas (buscáveis); o que já foi lido e medido fica
-      falha = tipoDaFalha(e) ?? "fora_do_ar";
-      break;
-    }
+  // os lotes ao mesmo tempo (três no máximo): em fila, o manual grande passaria do tempo da hospedagem
+  const respostas = await Promise.all(lotes.map((lote) => client.beta.messages.create({
+    model: MODELO_LEITURA,
+    max_tokens: 16_000,
+    output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA as unknown as Record<string, unknown> } },
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    system: PROMPT,
+    messages: [{ role: "user", content: lote.map((p) => `<pagina n="${p.pagina}">\n${p.texto}\n</pagina>`).join("\n") }],
+  }).then((resp: Anthropic.Beta.BetaMessage) => ({ resp }), (e: unknown) => ({ falhou: tipoDaFalha(e) ?? ("fora_do_ar" as const) }))));
+  for (const r of respostas) {
+    // a IA falhou num lote: o manual entra com as páginas (buscáveis); o que foi lido e medido nos outros fica
+    if ("falhou" in r) { falha ??= r.falhou; continue; }
+    const { resp } = r;
     modelo = resp.model || MODELO_LEITURA;
     uso.entrada += resp.usage?.input_tokens ?? 0;
     uso.saida += resp.usage?.output_tokens ?? 0;
