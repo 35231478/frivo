@@ -302,6 +302,94 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
     expect([edicao.status, edicao.json.erro]).toEqual([409, "Esta despesa recorrente já foi encerrada."]);
   });
 
+  /* ───────── caçada da recorrência (24ª volta) ───────── */
+
+  const contaEm = (recorrenciaId: string, ano: number, mes: number) => prisma.contaPagar.findFirst({ where: { recorrenciaId, refAno: ano, refMes: mes } });
+
+  it("R1: repetir uma conta de mês que já passou: ela é a 1/N e a próxima não repete o número", async () => {
+    const c = await prisma.contaPagar.create({ data: {
+      empresaId: "e1", numero: "CP-900", descricao: "Internet", fornecedor: "Provedor", valorTotal: 200, saldoRestante: 200, status: "VENCIDO", dataVencimento: new Date("2026-10-10"),
+    } });
+    const antes = await prisma.contaPagar.count();
+    const r = await chamar("contas-pagar/[id]/tornar-recorrente", "POST", { id: c.id }, { passoMeses: 1, diaVencimento: 10, ocorrencias: 4 });
+    expect(r.status, JSON.stringify(r.json)).toBe(201);
+    const contas = await prisma.contaPagar.findMany({ where: { recorrenciaId: r.json.regra.id }, orderBy: { dataVencimento: "asc" } });
+    expect(contas.map((x: any) => [x.refMes, x.recorrenciaNumero])).toEqual([[10, 1], [11, 2], [12, 3], [1, 4]]);
+    expect(contas[0].id).toBe(c.id);
+    expect(await prisma.contaPagar.count()).toBe(antes + 3);
+    const { numerosDaRepeticao } = await import("@/lib/financeiro/conta-pagar-recorrencia-server");
+    const mapa = await numerosDaRepeticao("e1", contas);
+    expect(contas.map((x: any) => `${mapa.get(x.id)!.numero}/${mapa.get(x.id)!.total}`)).toEqual(["1/4", "2/4", "3/4", "4/4"]);
+  });
+
+  it("R2: cancelar 'esta e as próximas' a partir de fevereiro não cancela dezembro e janeiro", async () => {
+    const regra = await criar({ ocorrencias: 5 });
+    const fev = await contaEm(regra.id, 2027, 2);
+    const corpo = { acao: "ENCERRAR", contaId: fev.id, motivo: "Encerrada ao cancelar a conta." };
+    // sem o motivo digitado não vai
+    expect((await chamar(R.acao, "POST", { id: regra.id }, corpo)).status).toBe(400);
+    const r = await chamar(R.acao, "POST", { id: regra.id }, { ...corpo, motivoCancelamento: "Mudamos de galpão" });
+    expect([r.status, r.json.canceladas]).toEqual([200, 2]);
+    expect(await contasDa(regra.id)).toEqual([
+      "2026-11|PENDENTE|2500|2026-11-10", "2026-12|PENDENTE|2500|2026-12-10", "2027-01|PENDENTE|2500|2027-01-10",
+      "2027-02|CANCELADO|2500|2027-02-10", "2027-03|CANCELADO|2500|2027-03-10",
+    ]);
+    expect((await contaEm(regra.id, 2027, 3)).motivoCancelamento).toBe("Mudamos de galpão");
+    expect((await prisma.contaPagarRecorrencia.findUnique({ where: { id: regra.id } })).situacao).toBe("ENCERRADA");
+  });
+
+  it("R2: a partir de uma conta vencida, saem também as seguintes vencidas e a do mês; a paga recusa tudo", async () => {
+    const regra = await criar({ ocorrencias: 5 });
+    vi.setSystemTime(new Date("2027-01-20T15:00:00Z"));
+    const nov = await contaEm(regra.id, 2026, 11), dez = await contaEm(regra.id, 2026, 12);
+    await chamar(R.pagamentos, "POST", { id: nov.id }, { valor: 2500, dataPagamento: "2026-11-10", contaBancariaId: "cbE1" });
+    const pedir = (contaId: string) => chamar(R.acao, "POST", { id: regra.id }, { acao: "ENCERRAR", contaId, motivoCancelamento: "Mudamos de galpão" });
+    expect((await pedir(nov.id)).status).toBe(409);
+    expect((await prisma.contaPagarRecorrencia.findUnique({ where: { id: regra.id } })).situacao).toBe("ATIVA");
+    expect((await pedir(dez.id)).json.canceladas).toBe(4);
+    expect((await contasDa(regra.id)).map((c: string) => c.split("|")[1])).toEqual(["PAGO_TOTAL", "CANCELADO", "CANCELADO", "CANCELADO", "CANCELADO"]);
+    // conta que não é desta repetição não serve
+    const outra = await criar({ ocorrencias: 2, inicioAno: 2027, inicioMes: 2 });
+    const alheia = await prisma.contaPagar.findFirst({ where: { recorrenciaId: outra.id } });
+    expect((await pedir(alheia.id)).status).toBe(404);
+  });
+
+  it("R3: mudar 'esta e as próximas' com a repetição pausada vale para as que voltam ao retomar", async () => {
+    const regra = await criar({ ocorrencias: 4 });
+    const jan = await contaEm(regra.id, 2027, 1);
+    // ajuste só de janeiro, antes da pausa, e a pulada à mão
+    await chamar(R.pular, "POST", { id: jan.id });
+    await chamar(R.acao, "POST", { id: regra.id }, { acao: "PAUSAR" });
+    const nov = await contaEm(regra.id, 2026, 11);
+    expect((await chamar(R.conta, "PUT", { id: nov.id }, { valorTotal: 3000, dataVencimento: "2026-11-20", escopo: "ESTA_E_PROXIMAS" })).status).toBe(200);
+    // continuam canceladas até retomar
+    expect((await contasDa(regra.id)).map((c: string) => c.split("|")[1])).toEqual(["PENDENTE", "CANCELADO", "CANCELADO", "CANCELADO"]);
+    expect((await chamar(R.acao, "POST", { id: regra.id }, { acao: "RETOMAR" })).json).toMatchObject({ reabertas: 2, contas: 0 });
+    expect(await contasDa(regra.id)).toEqual([
+      "2026-11|PENDENTE|3000|2026-11-20", "2026-12|PENDENTE|3000|2026-12-20", "2027-01|CANCELADO|2500|2027-01-10", "2027-02|PENDENTE|3000|2027-02-20",
+    ]);
+  });
+
+  it("R3: a que ficou depois do término, mudado com a repetição pausada, não volta ao retomar", async () => {
+    const regra = await criar({ ocorrencias: 5 });
+    await chamar(R.acao, "POST", { id: regra.id }, { acao: "PAUSAR" });
+    expect((await chamar(R.regra, "PUT", { id: regra.id }, { ocorrencias: 3 })).status).toBe(200);
+    expect((await chamar(R.acao, "POST", { id: regra.id }, { acao: "RETOMAR" })).json).toMatchObject({ reabertas: 2 });
+    expect((await contasDa(regra.id)).map((c: string) => c.split("|")[1])).toEqual(["PENDENTE", "PENDENTE", "PENDENTE", "CANCELADO", "CANCELADO"]);
+  });
+
+  it("R4: dar término a uma repetição antiga a partir de fevereiro não cancela dezembro e janeiro", async () => {
+    const regra = await antiga();
+    const fev = await contaEm(regra.id, 2027, 2);
+    expect((await chamar(R.conta, "PUT", { id: fev.id }, { valorTotal: 2600, escopo: "ESTA_E_PROXIMAS", ocorrencias: 2 })).status).toBe(200);
+    const contas = await contasDa(regra.id);
+    expect(contas.slice(0, 5)).toEqual([
+      "2026-11|PENDENTE|2500|2026-11-10", "2026-12|PENDENTE|2500|2026-12-10", "2027-01|PENDENTE|2500|2027-01-10",
+      "2027-02|PENDENTE|2600|2027-02-10", "2027-03|PENDENTE|2600|2027-03-10",
+    ]);
+    expect(contas.slice(5).every((c: string) => c.includes("|CANCELADO|"))).toBe(true);
+  });
+
   it("VF-31: cancelar pela repetição não apaga a observação; o porquê do sistema vai depois dela", async () => {
     const regra = await criar({ ocorrencias: 3, observacao: "Nota da pessoa" });
     const dez = await prisma.contaPagar.findFirst({ where: { recorrenciaId: regra.id, refMes: 12 } });
