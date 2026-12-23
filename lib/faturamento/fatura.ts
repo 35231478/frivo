@@ -6,6 +6,7 @@
 import { textoPedidoNaNota } from "@/lib/pedido-cliente/regra";
 import { round2, versaoCliente, type EntradaCalculo } from "@/lib/orcamentos/calculo";
 import { medicaoJaAprovada } from "@/lib/faturamento/rotina-contratos";
+import { MSG_OS_GARANTIA_NAO_COBRA } from "@/lib/garantia/regras";
 
 /** "MED-21" → "21" (formato novo); "MED-2026-0012" → "2026-0012" (antigo) */
 export const numeroFatura = (numero: string) => numero.replace(/^MED-/, "");
@@ -41,8 +42,10 @@ export function motivoNaoFaturarOrcamento(o: { status: string; tipo: string }): 
 }
 
 /** Por que a OS não pode ser faturada pelo botão (null = pode) */
-export function motivoNaoFaturarOs(os: { status: string; contratoId?: string | null }): string | null {
+export function motivoNaoFaturarOs(os: { status: string; contratoId?: string | null; emGarantia?: boolean }): string | null {
   if (os.contratoId) return "OS de contrato: fature pela medição do contrato.";
+  // Lote 8: a OS de garantia não gera cobrança (lib/garantia/regras)
+  if (os.emGarantia) return MSG_OS_GARANTIA_NAO_COBRA;
   if (os.status !== "CONCLUIDA") return "Conclua a OS antes de faturar.";
   return null;
 }

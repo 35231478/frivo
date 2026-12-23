@@ -51,7 +51,8 @@ export async function sincronizarPenalidades(empresaId: string, agora: Date = ne
   const participantes = new Set((await prisma.desempenhoParticipante.findMany({ where: { empresaId }, select: { tecnicoId: true } })).map((p) => p.tecnicoId));
   if (!participantes.size) return 0;
 
-  const novos = [...await ressalvas(empresaId, desde, participantes), ...await retornos(empresaId, desde, config.retornoDias, participantes)];
+  const pelosTipos = await retornos(empresaId, desde, config.retornoDias, participantes);
+  const novos = [...await ressalvas(empresaId, desde, participantes), ...pelosTipos, ...await retornosDeGarantia(empresaId, desde, participantes, pelosTipos)];
   if (!novos.length) return 0;
   // Mês fechado não recebe item novo (o escore dele já é definitivo)
   const fechadas = await competenciasFechadas(empresaId);
@@ -149,7 +150,12 @@ async function retornos(empresaId: string, desde: Date, dias: number, participan
     prisma.checklistResposta.findMany({ where: { atividadeId: { in: atividadeIds }, status: "ATENCAO" }, select: { atividadeId: true, equipamentoId: true } }),
     prisma.pmocOcorrencia.findMany({
       // A ocorrência automática da OS ("OS") é o problema RELATADO pelo cliente, não algo que o técnico registrou
-      where: { empresaId, ativo: true, origem: { not: "OS" }, OR: [{ atividadeId: { in: atividadeIds } }, { ordemServicoId: { in: osIds } }] },
+      // Lote 8: a RECLAMAÇÃO do cliente ligada à OS (portal, WhatsApp) também não: quem reclamou foi o cliente
+      // (tipo vazio é ocorrência antiga, que continua contando: `not` sozinho deixaria o vazio de fora)
+      where: {
+        empresaId, ativo: true, origem: { not: "OS" },
+        AND: [{ OR: [{ tipo: null }, { tipo: { not: "RECLAMACAO" } }] }, { OR: [{ atividadeId: { in: atividadeIds } }, { ordemServicoId: { in: osIds } }] }],
+      },
       select: { atividadeId: true, ordemServicoId: true, equipamentoId: true },
     }),
     prisma.servicoAdicional.findMany({ where: { empresaId, atividadeId: { in: atividadeIds } }, select: { atividadeId: true, equipamentoId: true } }),
@@ -174,6 +180,42 @@ async function retornos(empresaId: string, desde: Date, dias: number, participan
       novos.push({
         tecnicoId, tipo: "RETORNO", chave: `RETORNO:${alvo.os.id}:${alvo.equipamentoId}:${tecnicoId}`,
         ordemServicoId: origem.atividade.ordemServicoId, osRetornoId: alvo.os.id, equipamentoId: alvo.equipamentoId, dataFato: alvo.os.criadoEm, descricao,
+      });
+    }
+  }
+  return novos;
+}
+
+/**
+ * Lote 8: a OS de GARANTIA é retrabalho de quem fez o serviço original, mesmo sem tipo de OS marcado como corretiva.
+ * Um item por OS de garantia e por colaborador que contou no serviço original. Se a detecção pelos tipos já trouxe
+ * (ou já gravou) o retorno desta OS para o colaborador, não entra de novo.
+ */
+async function retornosDeGarantia(empresaId: string, desde: Date, participantes: Set<string>, jaVindos: Novo[]): Promise<Novo[]> {
+  const oss = await prisma.ordemServico.findMany({
+    where: { empresaId, emGarantia: true, garantiaDeOsId: { not: null }, status: { not: "CANCELADA" }, criadoEm: { gte: desde } },
+    select: {
+      id: true, numero: true, criadoEm: true,
+      garantiaDeOs: { select: { id: true, numero: true, status: true, dataConclusao: true, atividades: { where: { status: "CONCLUIDA" }, select: SELECT_QUEM_CONTA } } },
+    },
+  });
+  if (!oss.length) return [];
+  const existentes = await prisma.desempenhoPenalidade.findMany({
+    where: { empresaId, tipo: "RETORNO", osRetornoId: { in: oss.map((o) => o.id) } }, select: { osRetornoId: true, tecnicoId: true },
+  });
+  const ja = new Set([...existentes, ...jaVindos.filter((n) => n.tipo === "RETORNO")].map((n) => `${n.osRetornoId}:${n.tecnicoId}`));
+  const novos: Novo[] = [];
+  for (const os of oss) {
+    const origem = os.garantiaDeOs;
+    if (!origem || origem.status === "CANCELADA") continue;
+    const dias = origem.dataConclusao ? Math.max(0, Math.round((os.criadoEm.getTime() - origem.dataConclusao.getTime()) / DIA_MS)) : null;
+    const quando = dias === null ? "" : ` aberta ${dias === 1 ? "1 dia" : `${dias} dias`} depois`;
+    const descricao = curto(`${os.numero} (garantia)${quando} do serviço da ${origem.numero}`);
+    for (const tecnicoId of new Set(origem.atividades.flatMap(quemConta))) {
+      if (!participantes.has(tecnicoId) || ja.has(`${os.id}:${tecnicoId}`)) continue;
+      novos.push({
+        tecnicoId, tipo: "RETORNO", chave: `RETORNO:${os.id}:garantia:${tecnicoId}`,
+        ordemServicoId: origem.id, osRetornoId: os.id, equipamentoId: null, dataFato: os.criadoEm, descricao,
       });
     }
   }

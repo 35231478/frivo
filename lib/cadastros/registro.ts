@@ -1,4 +1,5 @@
 import "@/lib/forms/zod-ptbr";
+import { GARANTIA_PECA_MESES_MAX } from "@/lib/garantia/regras";
 import { z } from "zod";
 import { diaIsoExiste } from "@/lib/datas/dia-existe";
 import { corDado } from "@/lib/ui/tokens";
@@ -579,6 +580,11 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "codigoOrigem", label: "Código de origem", placeholder: "Ex.: 004512", ajuda: "O código deste produto no sistema anterior, para achar pela busca. O código do Frivo continua sendo o número gerado." },
       // A17: opcionais. Com registro, o produto lançado na OS vira o "Produto aplicado" do relatório da atividade (R12)
       { key: "fabricante", label: "Fabricante", placeholder: "Ex.: Fabricante do produto" },
+      // Lote 8: a garantia da peça aparece no topo da OS quando o defeito volta (lib/garantia)
+      {
+        key: "garantiaFabricanteMeses", label: "Garantia do fabricante (meses)", tipo: "inteiro", placeholder: "Ex.: 12",
+        ajuda: "Opcional. Conta do dia em que a OS que usou a peça foi concluída. Se o defeito voltar, a garantia da peça aparece no topo da nova OS.",
+      },
       {
         key: "registro", label: "Registro (Anvisa/MAPA)", placeholder: "Ex.: 3.0000.0000.000-0",
         ajuda: "Opcional. Produto com registro lançado na OS aparece em \"Produto aplicado\" no relatório da atividade, com fabricante e registro. Na higienização, sem nenhum lançado, vale o padrão de Configurações › Impressão da OS.",
@@ -628,6 +634,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       valorPadrao: numero(), estoqueMinimo: numero({ inteiro: true }), controlaEstoque: booleanoPadraoVerdadeiro, variacaoAtributos: gravadoPorRotaPropria,
       localEstoque: textoOpcional(120), codigoOrigem: textoOpcional(60),
       fabricante: textoOpcional(120), registro: textoOpcional(60),
+      garantiaFabricanteMeses: numero({ inteiro: true }).refine((v) => v === null || v <= GARANTIA_PECA_MESES_MAX, `No máximo ${GARANTIA_PECA_MESES_MAX} meses.`),
       // Vínculo por id (da empresa e ativa — regra em especificos.ts); vazio = sem categoria
       categoriaProdutoId: textoOpcional(40),
       // Anotações 03/12: tabela de preço da empresa (regra em especificos.ts); vazio = todos os clientes
@@ -636,7 +643,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       uso: z.preprocess((v) => (vazio(v) ? undefined : v), z.enum(USOS, { errorMap: () => ({ message: "Uso inválido: Material ou Peça." }) }).optional()),
       // NF-e de produto (PR1): normalizados (só dígitos; EAN com o dígito verificador)
       ncm: ncmProduto, cest: cestProduto, origemMercadoria, unidadeTributavel, gtin: gtinProduto,
-    }, { descricao: null, unidade: "un", unidadeUso: null, fatorUso: null, valorPadrao: null, estoqueMinimo: null, controlaEstoque: true, categoriaProdutoId: null, localEstoque: null, codigoOrigem: null, fabricante: null, registro: null, tabelaExclusivaId: null, uso: USO_PADRAO, ncm: null, cest: null, origemMercadoria: null, unidadeTributavel: null, gtin: null }),
+    }, { descricao: null, unidade: "un", unidadeUso: null, fatorUso: null, valorPadrao: null, estoqueMinimo: null, controlaEstoque: true, categoriaProdutoId: null, localEstoque: null, codigoOrigem: null, fabricante: null, registro: null, garantiaFabricanteMeses: null, tabelaExclusivaId: null, uso: USO_PADRAO, ncm: null, cest: null, origemMercadoria: null, unidadeTributavel: null, gtin: null }),
   },
   servicos: {
     entidade: "servicos", modelo: "servico", massa: true, singular: "serviço", plural: "serviços", perguntarAoFechar: true,

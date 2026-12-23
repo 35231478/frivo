@@ -31,6 +31,7 @@ import { usePainelOs } from "@/components/os/ficha/painel-os";
 import { ReabrirOs } from "@/components/os/reabrir-os";
 import { CompartilharOs } from "@/components/os/ficha/compartilhar-os";
 import { ArquivarAtividades } from "@/components/os/ficha/arquivar-atividades";
+import { LinhaGarantiaOs, SeloGarantiaOs } from "@/components/os/ficha/garantia-os";
 
 /**
  * O TOPO DA OS na ficha do atendimento (docs/os-redesenho, parte 1): responde em 3 segundos em que pé está a OS
@@ -171,6 +172,8 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
             )}
             <div className="min-w-0 flex items-center gap-x-2.5 gap-y-0.5 flex-wrap self-center">
               <h1 className="font-display text-xl sm:text-[22px] font-bold text-ink tracking-tight tabular-nums">{tituloDaOs(os.chamadoNumero ?? os.numero)}</h1>
+              {/* Lote 8: "Em garantia" de cara, ao lado do número */}
+              <SeloGarantiaOs garantia={os.garantia} />
               {atualizadoEm && <span className="hidden sm:inline text-xs text-ink-muted" data-atualizado-em>Atualizado em {atualizadoEm}</span>}
             </div>
           </div>
@@ -224,6 +227,7 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
       </header>
 
       <div data-cabecalho-os-andamento className="space-y-3 empty:hidden">
+        <LinhaGarantiaOs osId={os.id} garantia={os.garantia} abertaEm={os.criadoEm} podeEditar={podeEditar && !cancelada} />
         {status.divergente && <AvisoStatusManual os={os} automatico={status.automatico} onAtualizado={onAtualizado} podeEditar={podeEditar && !concluidaTravada} />}
         {ajustando && <PainelAjusteStatus os={os} manual={status.manual} onAtualizado={onAtualizado} onFechar={() => setAjustando(false)} />}
       </div>
