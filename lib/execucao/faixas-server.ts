@@ -2,6 +2,7 @@
  * FAIXA ESPERADA no servidor: a foto da faixa na resposta (para o relatório continuar fiel) e o ΔT calculado.
  * As regras são as de lib/checklist/faixas.ts (as mesmas do app).
  */
+import { guardaPrimeiro } from "@/lib/execucao/primeiro-autor";
 import { filtroItensDosModelos, modelosDaAtividade, SELECT_ATIVIDADE_MODELO } from "@/lib/checklist/modelos-server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -43,7 +44,7 @@ export async function recalcularCalculadas(p: { empresaId: string; atividadeId: 
   if (!calculadas.length) return [];
   const respostas = await prisma.checklistResposta.findMany({
     where: { atividadeId: p.atividadeId, equipamentoId: p.equipamentoId, itemId: { in: itens.map((i) => i.id) } },
-    select: { itemId: true, valor: true, unidade: true, status: true },
+    select: { itemId: true, valor: true, unidade: true, status: true, respondidoPorId: true, primeiroPorId: true },
   });
   const leituras: Partial<Record<Grandeza, LeituraGrandeza>> = {};
   for (const it of itens) {
@@ -65,7 +66,7 @@ export async function recalcularCalculadas(p: { empresaId: string; atividadeId: 
     await prisma.checklistResposta.upsert({
       where: { atividadeId_equipamentoId_itemId: { atividadeId: p.atividadeId, equipamentoId: p.equipamentoId, itemId: it.id } },
       create: { empresaId: p.empresaId, atividadeId: p.atividadeId, equipamentoId: p.equipamentoId, itemId: it.id, textoItem: it.texto, ...dados, respondidoPorId: p.usuarioId, respondidoEm: agora },
-      update: { ...dados, textoItem: it.texto, respondidoPorId: p.usuarioId, respondidoEm: agora },
+      update: { ...dados, textoItem: it.texto, respondidoPorId: p.usuarioId, respondidoEm: agora, ...guardaPrimeiro(atual, p.usuarioId) },
     });
     feitas.push({ itemId: it.id, valor: dados.valor, unidade: dados.unidade, status: dados.status });
   }

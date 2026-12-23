@@ -351,7 +351,7 @@ describe.skipIf(!URL_PG)("Cadastro de equipamento em campo (PostgreSQL real)", (
     ocr.lerEtiqueta.mockResolvedValue({ legivel: true, campos: { numero_serie: "ABC123" }, duvidosos: [] });
     const etiqueta = () => chamar("tecnico/atividades/[atividadeId]/etiqueta", "POST", { atividadeId: "a1" }, { imagem: FOTO });
     expect((await etiqueta()).json.campos.numero_serie).toBe("ABC123");
-    expect(ocr.lerEtiqueta).toHaveBeenCalledWith(FOTO);
+    expect(ocr.lerEtiqueta).toHaveBeenCalledWith(FOTO, "e1");
     comoTecnico("t2", "uT2"); // outro técnico
     expect((await etiqueta()).status).toBe(403);
     expect((await serie("LG24K8891X")).status).toBe(403);

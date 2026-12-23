@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { conferirCatalogoDoCliente } from "@/lib/precos/catalogo-cliente-server";
 import { orcamentoSchema } from "@/lib/validations";
+import { camposDaVenda, conferirVenda } from "@/lib/orcamentos/venda-server";
 import { camposCondicoes, montarValoresOrcamento, montarCamposProposta } from "@/lib/orcamento-helpers";
 import { nomeDoOrcamento } from "@/lib/orcamentos/nome-server";
 import { validarDestinatario } from "@/lib/orcamentos/padroes-server";
@@ -154,6 +155,7 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
   try {
     await Promise.all([
       validarRefEmpresa("cliente", data.clienteId || null, empresaId, "Cliente"),
+      conferirVenda(empresaId, data, existente),
       validarRefEmpresa("tecnico", data.responsavelTecnicoId, empresaId, "Responsável técnico"),
       validarRefsEmpresa("servico", data.servicos.map((s) => s.catalogoId), empresaId, "Serviço do catálogo"),
       validarRefsEmpresa("produto", data.produtos.map((p) => p.catalogoId), empresaId, "Produto do catálogo"),
@@ -253,6 +255,7 @@ async function editar(req: NextRequest, { params }: { params: Promise<{ id: stri
         observacao: data.observacao ?? null,
         validadeEm: data.validadeEm === undefined ? existente.validadeEm : data.validadeEm ? new Date(data.validadeEm) : null,
         ...valores.campos,
+        ...camposDaVenda(data, valores.totais.totalGeral),
         ...proposta,
         ordensServico: {
           create: data.ordensServicoIds.map((osId) => ({ ordemServicoId: osId })),

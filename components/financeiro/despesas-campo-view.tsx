@@ -195,7 +195,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
           <MenuAcoes rotulo="Mais ações" dadosGatilho={{ "data-menu-despesas": "" }}>
             {() => (
               <>
-                {filtro !== "EXCLUIDAS" && <ItemMenu id="exportar" icone={FileSpreadsheet} href={`/api/despesas-campo/exportar?${consulta}`}>Exportar planilha</ItemMenu>}
+                {filtro !== "EXCLUIDAS" && <ItemMenu id="exportar" icone={FileSpreadsheet} href={`/api/despesas-campo/exportar?${consulta}`} download>Exportar planilha</ItemMenu>}
                 {podeDecidir && <ItemMenu id="politica" icone={ScrollText} href="/configuracoes?aba=financeiras&secao=despesas-reembolso">Política e reembolso</ItemMenu>}
                 {podeDecidir && <ItemMenu id="categorias" icone={Tags} onClick={() => setMapaAberto(true)}>Categorias</ItemMenu>}
               </>

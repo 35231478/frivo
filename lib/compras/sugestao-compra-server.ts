@@ -18,13 +18,13 @@ import {
 export async function sugestoesDoEstoque(empresaId: string, agora: Date = new Date()): Promise<SugestaoCompra[]> {
   const candidatos = await prisma.produto.findMany({
     where: { empresaId, ativo: true, controlaEstoque: true, OR: [{ estoqueMinimo: { not: null } }, { saldo: { lt: 0 } }] },
-    select: { id: true, nome: true, unidade: true, saldo: true, estoqueMinimo: true },
+    select: { id: true, nome: true, unidade: true, saldo: true, estoqueMinimo: true, estoqueMaximo: true },
   });
   const emFalta: ProdutoEmFalta[] = candidatos
     .filter((p) => situacaoEstoque(Number(p.saldo), p.estoqueMinimo) !== "ok")
     .map((p) => ({
       produtoId: p.id, nome: p.nome, unidade: p.unidade,
-      saldo: Number(p.saldo), estoqueMinimo: p.estoqueMinimo ?? 0,
+      saldo: Number(p.saldo), estoqueMinimo: p.estoqueMinimo ?? 0, estoqueMaximo: p.estoqueMaximo,
     }));
   if (!emFalta.length) return [];
 
