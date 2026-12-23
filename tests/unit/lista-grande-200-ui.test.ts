@@ -94,6 +94,10 @@ describe("portal", () => {
     expect(linhas).toHaveLength(25);
     expect(linhas.slice(0, 2)).toEqual(["o142", "o141"]);
     expect(d.textContent).toContain("Mostrando 25 de 143");
+    // Todas na mesma hora: pelo local, com o número em ordem
+    const mesmaHora = [10, 2, 1].map((n) => ({ ...visita(0), id: `l${n}`, onde: [`Loja ${n}`] }));
+    const e = await montar(createElement(ChamadosPortal, { chamados: mesmaHora as never, podeAbrir: true }));
+    expect(todos(e, "ul [data-chamado-portal]").map((l) => l.dataset.chamadoPortal)).toEqual(["l1", "l2", "l10"]);
   });
   const plano = (n: number) => ({
     id: `p${n}`, nome: `PMOC Loja ${n}`, unidadeNome: `Loja ${n}`, situacao: "VIGENTE", dataInicio: "2026-12-23", dataExpiracao: "2027-12-22", rtNome: null, rtCrea: null, rtRegistroUf: null, rtRnp: null,

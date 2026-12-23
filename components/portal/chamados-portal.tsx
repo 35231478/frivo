@@ -35,6 +35,11 @@ const COLUNAS: ColunaPro[] = [
 
 /** Sem data marcada, no fim */
 const dataDaVisita = (c: OsDoPortal) => (c.visita ? new Date(c.visita).getTime() : Infinity);
+/** A próxima primeiro; na mesma hora, pelo nome do local ("Loja 2" antes de "Loja 10") */
+const porVisita = (a: OsDoPortal, b: OsDoPortal) => {
+  const da = dataDaVisita(a), db = dataDaVisita(b);
+  return da === db ? (a.onde[0] ?? "").localeCompare(b.onde[0] ?? "", "pt-BR", { numeric: true }) : da - db;
+};
 const normalizar = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const ehAba = (v: string | undefined): v is Aba => ABAS.some((a) => a.id === v);
 /** O último filtro da lista na sessão do navegador: o "Chamados" do detalhe e do menu volta para ele */
@@ -100,7 +105,7 @@ export function ChamadosPortal({ chamados, podeAbrir, locais = [], inicial = {},
     const f = ABAS.find((a) => a.id === aba)!.filtro;
     const achados = doLocal.filter((c) => f(c) && (!termo || normalizar([c.numero, c.servico, c.descricao, ...c.onde].filter(Boolean).join(" ")).includes(termo)));
     // As visitas programadas vêm pela data, a próxima primeiro (a lista é pela OS mais nova, que é a visita mais distante)
-    return aba === "visitas" ? [...achados].sort((a, b) => dataDaVisita(a) - dataDaVisita(b)) : achados;
+    return aba === "visitas" ? [...achados].sort(porVisita) : achados;
   }, [doLocal, aba, busca]);
   const lotes = useLotes(lista.length, `${aba}|${local}|${busca.trim()}`);
   const visiveis = lista.slice(0, lotes.mostrados);
