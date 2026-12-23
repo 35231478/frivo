@@ -19,6 +19,7 @@ import {
 } from "@/lib/orcamentos/documento-opcoes";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { registroCompletoRt } from "@/lib/rt/registro";
+import { formaPagamentoDoDocumento } from "@/lib/orcamentos/condicao-pagamento";
 
 export interface ItemDoc {
   /** Presentes quando o documento vem do banco (a edição da linha no detalhe do orçamento usa) */
@@ -91,6 +92,8 @@ export interface OrcamentoDocumentoProps {
     /** Prazo de execução dos serviços e forma de pagamento (texto curto); vazios não aparecem */
     prazoExecucao?: string | null;
     formaPagamento?: string | null;
+    /** Venda avulsa em parcelas: a forma de pagamento do documento diz as parcelas */
+    parcelas?: number | null;
     /** Garantias, "não incluso" e normas (proposta corporativa); vazios = o bloco não aparece */
     garantiaServico?: string | null;
     garantiaPecas?: string | null;
@@ -232,7 +235,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
 
   const para = destinatarioOrcamento(cliente, orcamento.unidade, orcamento.contatoCliente, FORMATOS);
   const condicoes = linhasCondicoes({
-    prazoExecucao: orcamento.prazoExecucao, formaPagamento: orcamento.formaPagamento,
+    prazoExecucao: orcamento.prazoExecucao, formaPagamento: formaPagamentoDoDocumento(orcamento.formaPagamento, orcamento.parcelas),
     garantiaServico: orcamento.garantiaServico, garantiaPecas: orcamento.garantiaPecas,
     validadeEm: orcamento.validadeEm ? formatarData(orcamento.validadeEm) : null,
   });

@@ -325,6 +325,9 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           reajusteExigeAceite: base.reajusteExigeAceite ?? false,
           reajusteNotificar: base.reajusteNotificar ?? false,
           reajusteNotificarDias: base.reajusteNotificarDias ?? undefined,
+          // D5: a multa de rescisão (o Encerrar sugere)
+          multaRescisaoTipo: (base as any).multaRescisaoTipo ?? "",
+          multaRescisao: (base as any).multaRescisao != null ? Number((base as any).multaRescisao) : undefined,
           // CT-08: renovação automática e alertas por contrato saíram do formulário; a gravação não mexe nessas colunas
           // Duplicar: o que é só do contrato de origem não vem (número novo, datas, ART e status do novo); a recorrência
           // antiga de OS também não (o contrato não gera OS: decisão de 30/11)
@@ -377,6 +380,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const reajusteIndiceVal = watch("reajusteIndice");
   const reajusteNotificarVal = watch("reajusteNotificar");
   const reajusteExigeAceiteVal = watch("reajusteExigeAceite");
+  const multaTipoVal = watch("multaRescisaoTipo");
   const reajustePercentualVal = watch("reajustePercentual");
   const reajusteMesVal = watch("reajusteMesAniversario");
   const reajusteNotificarDiasVal = watch("reajusteNotificarDias");
@@ -1132,6 +1136,29 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           </div>
         )}
         {isEditing && !!initialData?.reajustes?.length && <div className="mt-3"><HistoricoReajustes reajustes={initialData.reajustes} /></div>}
+      </BlocoRecolhido>
+
+      <BlocoRecolhido titulo="Multa de rescisão" aberto={!!base?.multaRescisaoTipo} dado="multa" resumo={multaTipoVal ? "Ligada" : "Sem multa"}>
+        {/* D5: só a sugestão do Encerrar a usa; nada é cobrado sozinho */}
+        <FormGrid cols={3}>
+          <FormField label="Multa" name="multaRescisaoTipo" dica="Ao encerrar, o Frivo sugere a multa e o proporcional dos dias do mês. Só viram cobrança quando alguém confirma.">
+            <Select {...register("multaRescisaoTipo", { onChange: (e) => { if (!e.target.value) setValue("multaRescisao", null as any, { shouldDirty: true }); } })} data-multa-rescisao-tipo>
+              <option value="">Sem multa</option>
+              <option value="PERCENTUAL">% do que falta da vigência</option>
+              <option value="VALOR">Valor fixo</option>
+            </Select>
+          </FormField>
+          {multaTipoVal === "PERCENTUAL" && (
+            <FormField label="Percentual (%)" name="multaRescisao" hint="Sobre as cobranças que o encerramento cancela.">
+              <Input {...register("multaRescisao")} type="number" step="0.01" min={0} placeholder="20" data-multa-rescisao />
+            </FormField>
+          )}
+          {multaTipoVal === "VALOR" && (
+            <FormField label="Valor (R$)" name="multaRescisao">
+              <Input {...register("multaRescisao")} type="number" step="0.01" min={0} placeholder="0,00" data-multa-rescisao />
+            </FormField>
+          )}
+        </FormGrid>
       </BlocoRecolhido>
 
       <BlocoRecolhido titulo="Descrição e observações" aberto={!!(base?.descricaoServicos || base?.observacoes || watch("descricaoServicos"))} dado="descricao">

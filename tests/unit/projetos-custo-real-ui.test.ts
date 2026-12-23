@@ -288,6 +288,8 @@ describe("o campo Obra na conta a pagar", () => {
     expect(aceitaObraNoEditar({ notaCompraId: "n1" }, true, true)).toBe(false);
     expect(aceitaObraNoEditar({ reembolsoTipo: "AGRUPADO" }, true, true)).toBe(false);
     expect(aceitaObraNoEditar({ tecnicoId: "t1" }, true, true)).toBe(false);
+    // a conta da despesa de campo paga pela empresa já entra no custo da obra pela despesa (varredura 22/12)
+    expect(aceitaObraNoEditar({ despesaCampo: { id: "d1" } }, true, true)).toBe(false);
     expect(aceitaObraNoEditar({}, false, true)).toBe(false);
     expect(aceitaObraNoEditar({}, true, false)).toBe(false);
   });

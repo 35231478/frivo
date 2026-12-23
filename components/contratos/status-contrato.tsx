@@ -8,6 +8,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { AvisosImpacto } from "@/components/ui/inativar-registro";
+import { Dica } from "@/components/ui/dica";
+import { InputDinheiro } from "@/components/ui/input-dinheiro";
+import { InputData } from "@/components/ui/input-data";
+import type { SugestaoEncerramento } from "@/lib/contratos/encerramento";
 import { COR_STATUS_CONTRATO, LABELS_STATUS_CONTRATO, cn } from "@/lib/utils";
 
 /** Uma linha do histórico de status do contrato (a troca de vendedor também mora aqui, com o status igual) */
@@ -122,7 +126,8 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
 
 /**
  * A confirmação da mudança de status, comum ao menu da pílula e ao "Outras ações" do contrato (Encerrar, Cancelar): o
- * que a troca faria agora (OS agendadas e previsões canceladas) e o motivo. Quem grava é PATCH /api/contratos/[id]/status.
+ * que a troca faria agora (OS agendadas e previsões canceladas), o motivo e, ao Encerrar, o proporcional e a multa
+ * sugeridos (D5: editáveis; só viram cobrança no Confirmar). Quem grava é PATCH /api/contratos/[id]/status.
  */
 export function JanelaStatusContrato({ contratoId, alvo, onFechar, onMudou, titulo, confirmar: textoConfirmar = "Confirmar" }: {
   contratoId: string; alvo: string; onFechar: () => void; onMudou?: (status: string) => void; titulo?: string; confirmar?: string;
@@ -130,13 +135,19 @@ export function JanelaStatusContrato({ contratoId, alvo, onFechar, onMudou, titu
   const router = useRouter();
   const [motivo, setMotivo] = useState("");
   // O que a troca faria agora (saída de Ativo: OS agendadas e previsões canceladas), antes de confirmar
-  const [impacto, setImpacto] = useState<{ avisos: string[] } | "carregando" | null>("carregando");
+  const [impacto, setImpacto] = useState<{ avisos: string[]; sugestao?: SugestaoEncerramento } | "carregando" | null>("carregando");
+  const [cobrar, setCobrar] = useState<CobrarAoEncerrar>(SEM_COBRAR);
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
     let vivo = true;
     fetch(`/api/contratos/${contratoId}/impacto?status=${encodeURIComponent(alvo)}`, { cache: "no-store" })
-      .then(async (r) => { const d = await r.json().catch(() => null); if (vivo) setImpacto(r.ok && d ? { avisos: d.avisos ?? [] } : { avisos: [] }); })
+      .then(async (r) => {
+        const d = await r.json().catch(() => null);
+        if (!vivo) return;
+        setImpacto(r.ok && d ? { avisos: d.avisos ?? [], sugestao: d.sugestao } : { avisos: [] });
+        setCobrar(cobrarDaSugestao(r.ok ? d?.sugestao : null));
+      })
       .catch(() => { if (vivo) setImpacto({ avisos: [] }); });
     return () => { vivo = false; };
   }, [contratoId, alvo]);
@@ -146,15 +157,15 @@ export function JanelaStatusContrato({ contratoId, alvo, onFechar, onMudou, titu
     try {
       const res = await fetch(`/api/contratos/${contratoId}/status`, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: alvo, motivo: motivo || undefined }),
+        body: JSON.stringify({ status: alvo, motivo: motivo || undefined, ...corpoDoCobrar(alvo, impacto, cobrar) }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d?.erro ?? "Erro ao alterar status.", "erro"); onFechar(); return; }
+      if (!res.ok) { toast(d?.erro ?? "Não foi possível mudar a situação.", "erro"); onFechar(); return; }
       onMudou?.(alvo);
       router.refresh();
-      toast(`Status alterado para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”.`);
+      toast(d?.multa ? `Contrato encerrado. Multa lançada: ${d.multa.numero}.` : `Status alterado para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”.`);
       onFechar();
-    } catch { toast("Erro de conexão: o status não mudou.", "erro"); } finally { setSalvando(false); }
+    } catch { toast("Erro de conexão: a situação não mudou.", "erro"); } finally { setSalvando(false); }
   }
 
   return (
@@ -164,15 +175,95 @@ export function JanelaStatusContrato({ contratoId, alvo, onFechar, onMudou, titu
         {impacto === "carregando"
           ? <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Verificando o que muda…</p>
           : <AvisosImpacto avisos={impacto?.avisos} />}
+        {alvo === "ENCERRADO" && impacto !== "carregando" && impacto?.sugestao && (
+          <CobrarAoEncerrarCampos sugestao={impacto.sugestao} valor={cobrar} onChange={setCobrar} />
+        )}
         <div>
           <label className="text-xs font-semibold text-ink">Motivo (opcional)</label>
           <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} placeholder="Ex: distrato solicitado pelo cliente, pausa por inadimplência…" />
         </div>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onFechar} disabled={salvando}>Voltar</Button>
-          <Button type="button" variant="primary" loading={salvando} disabled={impacto === "carregando"} onClick={confirmar}>{textoConfirmar}</Button>
+          <Button type="button" variant="primary" loading={salvando} disabled={impacto === "carregando" || !cobrarValido(cobrar)} onClick={confirmar}>{textoConfirmar}</Button>
         </div>
       </div>
     </Modal>
+  );
+}
+
+/* ───────── D5: o proporcional e a multa sugeridos ao Encerrar ───────── */
+
+type CobrarAoEncerrar = { prop: boolean; valorProp: number | null; multa: boolean; valorMulta: number | null; vencMulta: string };
+const SEM_COBRAR: CobrarAoEncerrar = { prop: false, valorProp: null, multa: false, valorMulta: null, vencMulta: "" };
+
+/** A sugestão vem marcada e preenchida; a pessoa desmarca ou edita antes de confirmar */
+function cobrarDaSugestao(s: SugestaoEncerramento | null | undefined): CobrarAoEncerrar {
+  if (!s) return SEM_COBRAR;
+  return {
+    prop: !!s.proporcional, valorProp: s.proporcional?.proporcional ?? null,
+    multa: !!s.multa, valorMulta: s.multa?.valor ?? null, vencMulta: s.multa?.vencimento ?? "",
+  };
+}
+
+/** Marcado tem de ter valor maior que zero (e a multa, vencimento) */
+function cobrarValido(c: CobrarAoEncerrar) {
+  if (c.prop && !(c.valorProp && c.valorProp > 0)) return false;
+  if (c.multa && (!(c.valorMulta && c.valorMulta > 0) || !c.vencMulta)) return false;
+  return true;
+}
+
+function corpoDoCobrar(alvo: string, impacto: { sugestao?: SugestaoEncerramento } | "carregando" | null, c: CobrarAoEncerrar) {
+  if (alvo !== "ENCERRADO" || !impacto || impacto === "carregando" || !impacto.sugestao) return {};
+  const s = impacto.sugestao;
+  return {
+    ...(c.prop && s.proporcional ? { proporcional: { contaId: s.proporcional.contaId, valor: c.valorProp } } : {}),
+    ...(c.multa && s.multa ? { multa: { valor: c.valorMulta, vencimento: c.vencMulta } } : {}),
+  };
+}
+
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+function CobrarAoEncerrarCampos({ sugestao, valor, onChange }: { sugestao: SugestaoEncerramento; valor: CobrarAoEncerrar; onChange: (v: CobrarAoEncerrar) => void }) {
+  const { proporcional: p, multa: m } = sugestao;
+  if (!p && !m) return null;
+  const caixa = "mt-0.5 w-4 h-4 rounded border-surface-border text-primary-600 focus:ring-primary-500";
+  return (
+    <div className="rounded-lg border border-surface-border p-3 space-y-3" data-cobrar-ao-encerrar>
+      <p className="text-xs font-semibold text-ink">Ao encerrar, cobrar (sugestão: confira os valores)</p>
+      {p && (
+        <div className="space-y-1.5" data-sugestao-proporcional>
+          <label className="flex items-start gap-2 text-sm text-ink cursor-pointer">
+            <input type="checkbox" className={caixa} checked={valor.prop} onChange={(e) => onChange({ ...valor, prop: e.target.checked })} />
+            <span>
+              Proporcional de {MESES[p.refMes - 1]}: {p.dias} de {p.diasNoMes} dias
+              <Dica rotulo="Conta do proporcional" texto={`${p.conta}. Só esta cobrança muda; as seguintes saem.`} className="ml-1" />
+            </span>
+          </label>
+          {valor.prop && (
+            <InputDinheiro valor={valor.valorProp} onChange={(v) => onChange({ ...valor, valorProp: v })} aria-label="Valor proporcional" className="ml-6 max-w-[11rem]" />
+          )}
+        </div>
+      )}
+      {m && (
+        <div className="space-y-1.5" data-sugestao-multa>
+          <label className="flex items-start gap-2 text-sm text-ink cursor-pointer">
+            <input type="checkbox" className={caixa} checked={valor.multa} onChange={(e) => onChange({ ...valor, multa: e.target.checked })} />
+            <span>
+              Multa de rescisão
+              <Dica rotulo="Conta da multa" texto={`${m.conta}. Vira uma conta a receber avulsa do cliente.`} className="ml-1" />
+            </span>
+          </label>
+          {valor.multa && (
+            <div className="ml-6 flex flex-wrap gap-2">
+              <InputDinheiro valor={valor.valorMulta} onChange={(v) => onChange({ ...valor, valorMulta: v })} aria-label="Valor da multa" className="max-w-[11rem]" />
+              <div className="flex items-center gap-1.5 text-xs text-ink-muted">
+                Vencimento
+                <InputData value={valor.vencMulta} onChange={(v) => onChange({ ...valor, vencMulta: v })} aria-label="Vencimento da multa" className="w-36" />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

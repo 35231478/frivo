@@ -60,9 +60,12 @@ describe("Situação dos contratos", () => {
     { id: "k3", numero: "3", cliente: "C", status: "ENCERRADO", valorMensal: null },
   ];
   it("vencido manda; depois o que falta receber (a faturar ou a vencer); senão pago; contrato de fora não entra", () => {
-    expect(situacaoDe({ cobrancas: 1, aFaturar: 0, aVencer: 0, vencido: 1, recebido: 0, perda: 0 })).toBe("vencido");
-    expect(situacaoDe({ cobrancas: 1, aFaturar: 1, aVencer: 0, vencido: 0, recebido: 9, perda: 0 })).toBe("aberto");
-    expect(situacaoDe({ cobrancas: 1, aFaturar: 0, aVencer: 0, vencido: 0, recebido: 0, perda: 0 })).toBe("pago");
+    expect(situacaoDe({ cobrancas: 1, aFaturar: 0, aVencer: 0, vencido: 1, recebido: 0, perda: 0, renegociado: 0 })).toBe("vencido");
+    expect(situacaoDe({ cobrancas: 1, aFaturar: 1, aVencer: 0, vencido: 0, recebido: 9, perda: 0, renegociado: 0 })).toBe("aberto");
+    expect(situacaoDe({ cobrancas: 1, aFaturar: 0, aVencer: 0, vencido: 0, recebido: 0, perda: 0, renegociado: 0 })).toBe("pago");
+    // caçada FC3-6: o que não entrou foi dado como perda ou renegociado para outra conta: não é Pago
+    expect(situacaoDe({ cobrancas: 1, aFaturar: 0, aVencer: 0, vencido: 0, recebido: 0, perda: 1, renegociado: 0 })).toBe("perda");
+    expect(situacaoDe({ cobrancas: 1, aFaturar: 0, aVencer: 0, vencido: 0, recebido: 0, perda: 0, renegociado: 1 })).toBe("perda");
     const s = montarSituacaoContratos({
       contratos, hoje: HOJE,
       cobrancas: [
@@ -76,7 +79,7 @@ describe("Situação dos contratos", () => {
     expect(s.linhas.map((l) => [l.numero, l.situacao, l.aFaturar, l.aVencer, l.vencido, l.recebido, l.maiorAtraso])).toEqual([
       ["12", "vencido", 0, 7, 0.01, 0, 1], ["7", "aberto", 50, 0, 0, 0, null], ["3", "pago", 0, 0, 0, 300, null],
     ]);
-    expect(s.porSituacao).toEqual({ vencido: { contratos: 1, valor: 0.01 }, aberto: { contratos: 1, valor: 50 }, pago: { contratos: 1, valor: 300 } });
+    expect(s.porSituacao).toEqual({ vencido: { contratos: 1, valor: 0.01 }, aberto: { contratos: 1, valor: 50 }, perda: { contratos: 0, valor: 0 }, pago: { contratos: 1, valor: 300 } });
     const t = tabelaSituacaoContratos(montarSituacaoContratos({ contratos, hoje: HOJE, cobrancas: [], situacao: "pago" }), { rotuloPeriodo: "2026", arquivo: "x" });
     expect(t.filtros).toEqual(["Vencimento: 2026", "Situação: Pago"]);
     expect(t.secoes[0].linhas).toEqual([]);

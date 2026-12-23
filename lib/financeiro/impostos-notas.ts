@@ -138,12 +138,19 @@ export function montarImpostosNotas(notas: readonly NotaImpostosEntrada[], filtr
 
 /* ── Endereços e arquivos ── */
 
-export interface ParamsImpostos { iss?: string | null; mes?: string | null; de?: string | null; ate?: string | null; periodo?: string | null; ref?: string | null }
+/** "Situação da nota fiscal" (como no Conta Azul): as autorizadas (o padrão) ou as canceladas, com o que levavam */
+export const SITUACOES_NOTA = ["autorizadas", "canceladas"] as const;
+export type SituacaoNota = (typeof SITUACOES_NOTA)[number];
+export const ROTULO_SITUACAO_NOTA: Record<SituacaoNota, string> = { autorizadas: "Autorizadas", canceladas: "Canceladas" };
+export const situacaoNotaDaUrl = (v: string | null | undefined): SituacaoNota => (v === "canceladas" ? "canceladas" : "autorizadas");
+
+export interface ParamsImpostos { iss?: string | null; situacao?: string | null; cliente?: string | null; mes?: string | null; de?: string | null; ate?: string | null; periodo?: string | null; ref?: string | null }
 
 export function hrefImpostosNotas(p: ParamsImpostos = {}, formato?: string) {
   const q = new URLSearchParams();
   if (formato) q.set("formato", formato);
-  for (const k of ["iss", "mes", "de", "ate", "periodo", "ref"] as const) { const v = p[k]; if (v) q.set(k, v); }
+  for (const k of ["iss", "cliente", "mes", "de", "ate", "periodo", "ref"] as const) { const v = p[k]; if (v) q.set(k, v); }
+  if (p.situacao === "canceladas") q.set("situacao", "canceladas");
   const s = q.toString();
   return `${formato ? API_IMPOSTOS_NOTAS : URL_IMPOSTOS_NOTAS}${s ? `?${s}` : ""}`;
 }
@@ -164,11 +171,17 @@ export const rotuloNota = (numero: string | null) => (numero ? `NFS-e ${numero}`
 
 /* ── O Exportar ── */
 
-export function tabelaImpostosNotas(r: ReturnType<typeof montarImpostosNotas>, o: { rotuloPeriodo: string; filtro: FiltroIss | null; arquivo: string }): RelatorioTabela {
+export function tabelaImpostosNotas(
+  r: ReturnType<typeof montarImpostosNotas>,
+  o: { rotuloPeriodo: string; filtro: FiltroIss | null; arquivo: string; situacao?: SituacaoNota; cliente?: string | null },
+): RelatorioTabela {
   const t = r.total;
   return {
     titulo: TITULO_IMPOSTOS_NOTAS,
-    filtros: [`Autorização: ${o.rotuloPeriodo}`, ...(o.filtro ? [ROTULO_FILTRO_ISS[o.filtro]] : [])],
+    filtros: [
+      `Autorização: ${o.rotuloPeriodo}`, ...(o.filtro ? [ROTULO_FILTRO_ISS[o.filtro]] : []),
+      ...(o.situacao === "canceladas" ? ["Situação da nota fiscal: Canceladas"] : []), ...(o.cliente ? [`Cliente: ${o.cliente}`] : []),
+    ],
     secoes: [
       {
         titulo: "Notas",
