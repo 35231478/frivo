@@ -10,6 +10,7 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { StatusPill } from "@/components/ui/status-pill";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
+import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -420,7 +421,6 @@ function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => voi
   const podeConc = usePermissoes().pode("financeiro", "conciliar");
   const router = useRouter();
   const categorias = useCadastro("categorias-financeiras");
-  const fornecedores = useCadastro("fornecedores");
   const centros = useCadastro("centros-custo");
   const [lista, setLista] = useState<Automacao[] | null>(null);
   const [erro, setErro] = useState("");
@@ -504,8 +504,9 @@ function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => voi
           <div>
             <span className="block text-sm font-medium text-ink mb-1">{receita ? "Cliente" : "Fornecedor"}</span>
             {receita
-              ? <ClienteCombobox value={form.contraparteId} onChange={(v) => setForm({ ...form, contraparteId: v })} />
-              : <SeletorCadastro entidade="fornecedores" valor={form.contraparteId} itens={fornecedores.itens} vazio="Opcional" onChange={(v) => setForm({ ...form, contraparteId: v })} nome="fornecedorId" />}
+              // A regra só guarda quem já tem o tipo: a etiqueta que falta é marcada no lançamento, não na regra
+              ? <ClienteCombobox value={form.contraparteId} onChange={(v) => setForm({ ...form, contraparteId: v })} soDoTipo />
+              : <CampoCadastro papel="fornecedor" value={form.contraparteId} onChange={(v) => setForm({ ...form, contraparteId: v })} placeholder="Opcional" soDoTipo nome="fornecedorId" />}
             {msg("contraparteId")}
           </div>
           <div>

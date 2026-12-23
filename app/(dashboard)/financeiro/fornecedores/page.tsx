@@ -1,17 +1,9 @@
-import type { Metadata } from "next";
-import { PageHeader } from "@/components/ui/page-header";
-import { FornecedoresTela } from "@/components/cadastros/telas/fornecedores";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Fornecedores" };
-
-/** Cadastro padronizado (lib/cadastros): permissões em registro.ts (ver: financeiro; gravar: contas a pagar ou configurações). */
+/**
+ * Tela única (22/12, decisão do Edione): Fornecedores é a lista Clientes e fornecedores já na aba Fornecedores. O
+ * endereço antigo continua valendo (menus, favoritos e links de outras telas).
+ */
 export default function FornecedoresPage() {
-  return (
-    <div>
-      <PageHeader title="Fornecedores" dica="Quem a empresa paga: cada conta a pagar se liga a um fornecedor."backHref="/financeiro/contas-pagar" />
-      <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6">
-        <FornecedoresTela />
-      </div>
-    </div>
-  );
+  redirect("/clientes?perfil=fornecedores");
 }

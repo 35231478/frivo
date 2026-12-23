@@ -154,8 +154,12 @@ export const clienteSchema = z.object({
   // Em branco grava nulo, como no cadastro rápido: "" no lugar do nome deixava o cliente sem nome nas listas e seletores
   nomeFantasia: z.string().max(NOME_CLIENTE_MAX, `Use até ${NOME_CLIENTE_MAX} caracteres`).nullish()
     .transform((v) => (v === undefined ? v : caixaNome(v) || null)),
-  // 22/12: opcional (como no Conta Azul); vazio = nulo. O informado é conferido em lib/clientes/documento-server
-  cpfCnpj: z.string().trim().refine((v) => !v || v.length >= 11, "CPF/CNPJ inválido").nullish().transform((v) => v || null),
+  // Frente F, item 5: o cadastro estrangeiro tem documento livre (o CPF/CNPJ é conferido em lib/clientes/documento-server).
+  // Tela única (22/12): não é obrigatório; vazio grava sem documento (a nota e o boleto pedem na hora de emitir)
+  cpfCnpj: z.string().trim().max(40, "Documento longo demais").nullish().transform((v) => v || null),
+  pais: z.string().trim().max(60).optional().nullable(),
+  /** Frente F, item 5: o perfil Transportadora do cadastro único (o Fornecedor vem à parte: `perfilFornecedor`) */
+  perfilTransportadora: z.boolean().optional(),
   inscricaoEstadual: z.string().optional(),
   // Informações fiscais (todas opcionais/nulas; alimentam a NFS-e). Salvas no create e no edit.
   optanteSimples: z.boolean().optional().nullable(),

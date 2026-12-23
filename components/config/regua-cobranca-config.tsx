@@ -237,7 +237,7 @@ export function ReguaCobrancaConfig() {
         </div>
         {podeEditar && (
           <div className="flex flex-col sm:flex-row gap-2">
-            <div className="flex-1 min-w-0"><ClienteCombobox semCriar value={clienteId} onChange={(id) => setClienteId(id)} /></div>
+            <div className="flex-1 min-w-0"><ClienteCombobox semCriar soDoTipo value={clienteId} onChange={(id) => setClienteId(id)} /></div>
             <Button type="button" variant="outline" disabled={!clienteId || !!mexendo} loading={!!mexendo && mexendo === clienteId}
               onClick={() => mudarCliente(clienteId, false)} data-tirar-cliente>Tirar da régua</Button>
           </div>
