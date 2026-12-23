@@ -36,20 +36,19 @@ describe("QA-62: alvo de toque dos ícones de linha", () => {
     expect(ENTRE_ALVOS).toContain("gap-1");
   });
 
-  it("Clientes: Visualização rápida e Editar com o alvo de 44 px, e espaço entre os ícones", async () => {
+  // 23/12 (como no Conta Azul): o menu Ações da linha; no cartão do celular é o ⋮
+  it("Clientes: o menu da linha com o alvo de 44 px (o único botão da linha)", async () => {
     const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
     const { ClienteAcoes } = await import("@/components/clientes/cliente-acoes");
     caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
     await act(async () => {
       root!.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: montarPermissoes({ clientes: ["visualizar", "editar", "excluir"] }),
-        children: createElement(ClienteAcoes, { id: "c1", nome: "Cliente Fictício" }) }));
+        children: createElement(ClienteAcoes, { id: "c1", nome: "Cliente Fictício", ativo: true }) }));
     });
     const linha = document.querySelector("[data-acoes-cliente='c1']")!;
-    for (const cls of ENTRE_ALVOS.split(" ")) expect(linha.className).toContain(cls);
-    for (const sel of ["[data-visualizacao-rapida]", "[data-abrir-cliente]"]) {
-      const el = document.querySelector(sel)!;
-      for (const cls of ALVO_TOQUE.split(" ")) expect(el.className, sel).toContain(cls);
-    }
+    expect(linha.querySelectorAll("a, button")).toHaveLength(1);
+    const el = linha.querySelector('[data-acao="menu"]')!;
+    for (const cls of ALVO_TOQUE.split(" ")) expect(el.className).toContain(cls);
   });
 
   it("PMOC, QR Codes e Orçamentos usam as mesmas classes (sem tamanho repetido)", () => {

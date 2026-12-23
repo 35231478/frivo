@@ -10,6 +10,7 @@ import {
 } from "@/lib/acoes-massa/acoes";
 import { EXECUTORES, gerarCsvExportacao, idsDoFiltro, linhasExportacao, rotulos } from "@/lib/acoes-massa/server";
 import type { ResultadoItem } from "@/lib/acoes-massa/regras";
+import { idDoAvulso, podeVerFornecedores } from "@/lib/clientes/perfis";
 import { chaveHojeBR } from "@/lib/fuso";
 import { camposParaAplicar } from "@/lib/nfse/aplicar-fiscal";
 import { prepararDefinirCategoria } from "@/lib/acoes-massa/categoria-produtos";
@@ -71,7 +72,9 @@ export async function POST(req: NextRequest) {
   }
 
   // COM-1: "Ver só os próprios" — id de outro vendedor some da seleção (não exporta nem altera)
-  const ids = await idsNoEscopo(user, entidade, [...new Set(parsed.data.ids ?? [])]);
+  let ids = await idsNoEscopo(user, entidade, [...new Set(parsed.data.ids ?? [])]);
+  // Tela única: quem não vê fornecedores não mexe nem exporta quem é só fornecedor ("f:<id>")
+  if (entidade === "clientes" && !podeVerFornecedores((m, a) => pode(permissoes, m, a, user.role))) ids = ids.filter((x) => !idDoAvulso(x));
   if (ids.length === 0) return NextResponse.json({ erro: "Nenhum registro selecionado" }, { status: 400 });
 
   // ── Exportar ──

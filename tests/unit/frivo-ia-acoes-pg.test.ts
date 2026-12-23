@@ -109,7 +109,7 @@ describe.skipIf(!URL_PG)("Frivo IA, Fase 5: ações pelo chat (PostgreSQL real)"
 
     it("nome com mais de um cliente volta como opções; sem técnico, pede quem executa; data sem hora, pede a hora", async () => {
       const r = await preparar("preparar_os", { cliente: "Mercado", descricao: "Câmara fria parada", tecnico: "Rafael" });
-      expect(r.dados).toEqual({ escolher: "cliente", opcoes: ["Mercado Bom Preço", "Mercado Bom Preço Filial"] });
+      expect(r.dados).toEqual({ escolher: "cliente", opcoes: ["Mercado Bom Preço (Cliente)", "Mercado Bom Preço Filial (Cliente)"] });
       expect((await preparar("preparar_os", { cliente: "Padaria", descricao: "Câmara fria parada" })).dados.faltando).toMatch(/quem executa/);
       expect((await preparar("preparar_os", { cliente: "Padaria", descricao: "Câmara fria", tecnico: "Rafael", data: AMANHA })).dados.faltando).toMatch(/horário/);
     });

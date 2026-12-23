@@ -66,26 +66,28 @@ describe("Mapa dos clientes", () => {
 describe("alto e colunas da lista de clientes como no Field", () => {
   const topo = readFileSync("components/clientes/topo-lista-clientes.tsx", "utf8");
   const pagina = readFileSync("app/(dashboard)/clientes/page.tsx", "utf8");
-  it("cabeçalho padrão: Filtros, Mais ações (Importar, Exportar, Mapa) e Novo cliente; sem Atualizar", () => {
-    const ordem = ['rotulo: "Importar planilha"', "data-exportar-clientes", "data-mapa-clientes", "<CabecalhoLista", "<BotaoFiltros", "<MaisAcoes", 'rotulo="Novo cliente"'];
+  it("cabeçalho como no Conta Azul (23/12): Importar, Imprimir, Exportar, Mais ações e Novo cadastro; Mais filtros e a faixa; sem Atualizar", () => {
+    const ordem = ['rotulo: "Importar planilha"', 'rotulo: "Importar"', 'rotulo: "Imprimir"', "data-exportar-clientes", "data-mapa-clientes", "<CabecalhoLista", "<BotoesTopo", "<MaisAcoes", 'rotulo="Novo cadastro"', 'rotulo="Mais filtros"', "<FaixaQuantidade"];
     const pos = ordem.map((t) => topo.indexOf(t));
     expect(pos.every((p) => p >= 0)).toBe(true);
     expect([...pos].sort((a, b) => a - b)).toEqual(pos);
     expect(topo).not.toContain("data-atualizar-lista");
     expect(topo).toContain("<FiltrosAplicados");
   });
-  it("os filtros vão para a gaveta, com Inativos (IN-20: os inativos voltam por ele)", () => {
-    expect(topo).toMatch(/label: "Inativos", params: \["inativos"\]/);
-    expect(topo).toContain("Mostrar só os inativos");
+  it("os filtros vão para a gaveta; a situação é a faixa Ativo, Inativo e Todos (IN-20: os inativos voltam por ela)", () => {
+    expect([...topo.matchAll(/id: "(ativo|inativo|todos)", rotulo: "(\w+)"/g)].map((m) => m[2])).toEqual(["Ativo", "Inativo", "Todos"]);
+    expect(topo).not.toContain("Mostrar só os inativos");
     expect(topo).not.toMatch(/rquivad/);
     expect(pagina).not.toMatch(/FiltroCheckUrl|FiltroSelectUrl/);
   });
-  it("colunas Primeira visita, Última visita, Total de visitas e Média de avaliação no padrão", () => {
-    const ordem = ['titulo: "Nome"', 'titulo: "CPF/CNPJ"', 'titulo: "Primeira visita"', 'titulo: "Última visita"', 'titulo: "Total de visitas"', 'titulo: "Média de avaliação"'];
+  it("no padrão, as colunas do Conta Azul com o Tipo; as visitas e a avaliação ficam no menu Colunas", () => {
+    const ordem = ['titulo: "Nome"', 'titulo: "Tipo"', 'titulo: "CPF/CNPJ"', 'titulo: "E-mail"', 'titulo: "Telefone"', 'titulo: "Situação"', 'titulo: "Primeira visita"', 'titulo: "Última visita"', 'titulo: "Total de visitas"', 'titulo: "Média de avaliação"'];
     const pos = ordem.map((t) => pagina.indexOf(t));
     expect(pos.every((p) => p >= 0)).toBe(true);
     expect([...pos].sort((a, b) => a - b)).toEqual(pos);
-    expect(pagina).toMatch(/titulo: "Média de avaliação", largura: 150 \}/);
+    expect(pagina).toMatch(/titulo: "Média de avaliação", largura: 150, oculta: true \}/);
+    for (const id of ["primeiraVisita", "ultimaVisita", "visitas"]) expect(pagina).toMatch(new RegExp(`id: "${id}"[^\\n]*oculta: true`));
+    for (const id of ["email", "telefone", "situacao"]) expect(pagina).not.toMatch(new RegExp(`id: "${id}"[^\\n]*oculta: true`));
     // Colunas fica na barra da própria tabela (não no alto da tela)
     expect(pagina).not.toContain("slotColunas");
   });

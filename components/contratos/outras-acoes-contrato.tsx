@@ -1,0 +1,72 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { ChevronDown, Copy, FileCheck, FolderOutput, Printer, TrendingUp, XCircle } from "lucide-react";
+import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { hrefNovoEnvio } from "@/components/documentacao/atalho-documentacao";
+import { JanelaStatusContrato } from "@/components/contratos/status-contrato";
+import { limparAcaoDaUrl } from "@/lib/contratos/acoes-linha";
+import { JanelaAtualizarContratos } from "@/components/contratos/atualizar-contratos";
+
+/**
+ * "Outras ações" do contrato aberto (pedido do Edione, 23/12, como no Conta Azul): Atualizar contrato (o reajuste anual),
+ * Encerrar contrato e, no lugar do Excluir, Cancelar contrato (o contrato nunca é apagado). Duplicar, Enviar documentação
+ * e Imprimir, antes botões soltos, ficam aqui também. Cada item só aparece para quem tem a permissão dele.
+ */
+export function OutrasAcoesContrato({ contrato, podeEditar, podeCancelar, duplicarHref, abrirEncerrar = false }: {
+  contrato: { id: string; numero: string; status: string; cliente: string; clienteId: string };
+  podeEditar: boolean; podeCancelar: boolean; duplicarHref: string | null;
+  /** O "Encerrar" da linha da lista abre o contrato já na confirmação (`?acao=encerrar`) */
+  abrirEncerrar?: boolean;
+}) {
+  const { pode } = usePermissoes();
+  const [status, setStatus] = useState<"ENCERRADO" | "CANCELADO" | null>(null);
+  const [atualizando, setAtualizando] = useState(false);
+  const terminado = contrato.status === "ENCERRADO" || contrato.status === "CANCELADO";
+  const motivo = contrato.status === "CANCELADO" ? "O contrato está cancelado." : contrato.status === "ENCERRADO" ? "O contrato está encerrado." : null;
+  useEffect(() => {
+    if (!abrirEncerrar) return;
+    limparAcaoDaUrl();
+    if (podeEditar && !terminado) setStatus("ENCERRADO");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abrirEncerrar]);
+
+  return (
+    <>
+      <MenuAcoes rotulo="Outras ações" largura="min-w-60" classeGatilho="btn-secondary min-h-[44px]" dadosGatilho={{ "data-outras-acoes-contrato": "" }}
+        gatilho={<>Outras ações <ChevronDown className="w-4 h-4" aria-hidden /></>}>
+        {(fechar) => (
+          <>
+            {podeEditar && (
+              <>
+                <ItemMenu id="atualizar" icone={TrendingUp} desabilitado={terminado} motivo={motivo} onClick={() => { fechar(); setAtualizando(true); }}>Atualizar contrato</ItemMenu>
+                <ItemMenu id="encerrar" icone={FileCheck} desabilitado={terminado} motivo={motivo} onClick={() => { fechar(); setStatus("ENCERRADO"); }}>Encerrar contrato</ItemMenu>
+                {podeCancelar && (
+                  <ItemMenu id="cancelar" icone={XCircle} perigo desabilitado={contrato.status === "CANCELADO"} motivo={contrato.status === "CANCELADO" ? motivo : null}
+                    onClick={() => { fechar(); setStatus("CANCELADO"); }}>Cancelar contrato</ItemMenu>
+                )}
+                <SeparadorMenu />
+              </>
+            )}
+            {duplicarHref && <ItemMenu id="duplicar" icone={Copy} href={duplicarHref} onClick={fechar} dados={{ "data-duplicar-contrato": "" }}>Duplicar</ItemMenu>}
+            {/* O contrato vai junto do envio só quando está ativo: é dos ativos que a tela de envio tira "quem atende" */}
+            {pode("documentos", "enviar") && (
+              <ItemMenu id="documentacao" icone={FolderOutput} href={hrefNovoEnvio(contrato.clienteId, contrato.status === "ATIVO" ? contrato.id : null)} onClick={fechar} dados={{ "data-atalho-documentacao": "" }}>
+                Enviar documentação da equipe
+              </ItemMenu>
+            )}
+            <ItemMenu id="imprimir" icone={Printer} onClick={() => { fechar(); window.setTimeout(() => window.print(), 0); }}>Imprimir</ItemMenu>
+          </>
+        )}
+      </MenuAcoes>
+      {status && createPortal(
+        <JanelaStatusContrato contratoId={contrato.id} alvo={status} onFechar={() => setStatus(null)}
+          titulo={`${status === "ENCERRADO" ? "Encerrar" : "Cancelar"} o contrato ${contrato.numero}?`} confirmar={status === "ENCERRADO" ? "Encerrar contrato" : "Cancelar contrato"} />,
+        document.body,
+      )}
+      {atualizando && createPortal(<JanelaAtualizarContratos contratos={[{ id: contrato.id, numero: contrato.numero, cliente: contrato.cliente }]} onFechar={() => setAtualizando(false)} />, document.body)}
+    </>
+  );
+}

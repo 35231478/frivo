@@ -128,7 +128,7 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
     expect($("[data-ir-reajustes]")).toBeNull();
   });
 
-  it("o alto é o cabeçalho padrão: título, total, busca, Filtros, Mais ações (Relatório e Reajustes) e Novo contrato", async () => {
+  it("o alto é o cabeçalho padrão: título, total, busca, Mais filtros, Imprimir, Mais ações (Relatório e Reajustes) e Novo contrato", async () => {
     await abrirLista(permissoesTotais());
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt(topo.querySelector("h1"))).toContain("Contratos");
@@ -136,10 +136,12 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
     expect(topo.querySelector("[data-busca-lista] input")).toBeTruthy();
     expect(topo.querySelector("[data-abrir-filtros]")).toBeTruthy();
     expect(topo.querySelector("[data-novo-contrato]")!.getAttribute("href")).toBe("/contratos/novo");
-    // os cartões de resumo e a faixa "Mais filtros" saíram do alto
+    // os cartões de resumo saíram do alto; o botão dos filtros leva o nome do Conta Azul (23/12)
     expect($("[data-card-resumo]")).toBeNull();
-    expect(caixa.textContent).not.toContain("Mais filtros");
+    expect(txt(topo.querySelector("[data-abrir-filtros]"))).toContain("Mais filtros");
+    expect(topo.querySelector('[data-botao-topo="imprimir"]')).toBeTruthy();
     await clicar(topo.querySelector("[data-mais-acoes]"));
+    expect($('[data-item="imprimir"]')).toBeTruthy(); // o menu do celular leva os botões do topo
     expect($("[data-ir-relatorio]")!.getAttribute("href")).toBe("/contratos/relatorio");
     expect($("[data-ir-reajustes]")!.getAttribute("href")).toBe("/contratos/reajustes");
   });
@@ -356,11 +358,12 @@ describe("Leva 6A — a edição do contrato (quem só visualiza abre a visualiz
   });
 
   it("o cliente escolhido pode ser editado no contexto (sem sair do contrato)", async () => {
-    respostas["GET /api/clientes"] = { status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Clara", cpfCnpj: "1", ativo: true }] };
+    // Cadastro único, fase 2: o cliente é o campo único (busca em todos os cadastros); o lápis fica ao lado dele
+    respostas["GET /api/escolha-cadastro"] = { status: 200, corpo: [{ valor: "c1", nome: "Hospital Santa Clara", cpfCnpj: "1", tipo: "Cliente", falta: false }] };
     await abrirFicha(permissoesTotais());
     const painel = $("[data-painel-contrato='contrato']")!;
-    expect($("[data-select-com-edicao]", painel), "o seletor de cliente vem com o lápis").toBeTruthy();
     const lapis = $("[data-editar-no-contexto]", painel);
+    expect(lapis, "o seletor de cliente vem com o lápis").toBeTruthy();
     expect(lapis!.getAttribute("aria-label")).toBe("Editar o cliente selecionado");
 
     // abre o painel de edição e lê os valores do cadastro do cliente (sem sair da ficha)

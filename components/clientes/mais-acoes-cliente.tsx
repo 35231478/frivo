@@ -1,0 +1,72 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Ban, Calculator, MoreHorizontal, Printer, Receipt, RotateCcw, Trash2 } from "lucide-react";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { InativarRegistro } from "@/components/ui/inativar-registro";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
+import { useExcluirCliente } from "@/components/clientes/excluir-cliente";
+import { TEXTO_INATIVAR_CLIENTE, TEXTO_REATIVAR_CLIENTE, atalhosDaLinha } from "@/lib/clientes/cabecalho";
+
+const ICONE_ATALHO = { orcar: Calculator, vender: Receipt } as const;
+
+/**
+ * "Mais ações" do cadastro aberto (tela única, 22/12, decisão do Edione: na linha da lista fica só Editar).
+ * Orçar e Vender (já com o cadastro escolhido), Imprimir, Inativar ou Reativar (a mesma confirmação de antes) e
+ * Excluir (só no cadastro sem nenhum histórico: o servidor calcula e confere de novo ao apagar). Cada item só aparece
+ * para quem tem a permissão dele.
+ */
+export function MaisAcoesCliente({ id, nome, ativo, excluivel, aoMudarAtivo }: {
+  id: string; nome: string; ativo: boolean; excluivel: boolean; aoMudarAtivo: (ativo: boolean) => void;
+}) {
+  const router = useRouter();
+  const { pode } = usePermissoes();
+  const { tem } = useModulos();
+  const [inativando, setInativando] = useState(false);
+  const { excluir, ocupado } = useExcluirCliente(id, nome, () => router.push("/clientes"));
+  const atalhos = atalhosDaLinha(id, ativo, pode, tem);
+  const podeInativar = ativo ? pode("clientes", "excluir") : pode("clientes", "editar");
+  const podeExcluir = excluivel && pode("clientes", "excluir");
+
+  return (
+    <>
+      <MenuAcoes ocupado={ocupado} largura="min-w-56" dadosGatilho={{ "data-mais-acoes-cliente": id }}
+        classeGatilho="btn-secondary min-h-[44px] print:hidden" gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /> Mais ações</>}>
+        {(fechar) => (
+          <>
+            {atalhos.map((a) => (
+              <ItemMenu key={a.id} id={`mais-${a.id}`} icone={ICONE_ATALHO[a.id]} href={a.href} onClick={fechar} dados={{ "data-atalho-cliente": a.id }}>
+                {a.rotulo}
+              </ItemMenu>
+            ))}
+            <ItemMenu id="mais-imprimir" icone={Printer} onClick={() => { fechar(); setTimeout(() => window.print(), 0); }} dados={{ "data-exportar-cliente": "" }}>
+              Imprimir
+            </ItemMenu>
+            {podeInativar && (
+              <ItemMenu id="mais-inativar" icone={ativo ? Ban : RotateCcw} onClick={() => { fechar(); setInativando(true); }} dados={{ "data-inativar-cliente": "" }}>
+                {ativo ? "Inativar" : "Reativar"}
+              </ItemMenu>
+            )}
+            {podeExcluir && (
+              <ItemMenu id="mais-excluir" icone={Trash2} perigo onClick={() => { fechar(); void excluir(); }} dados={{ "data-excluir-cliente": id }}>
+                Excluir
+              </ItemMenu>
+            )}
+          </>
+        )}
+      </MenuAcoes>
+      {inativando && (
+        <InativarRegistro
+          url={`/api/clientes/${id}`} modulo="clientes" acaoReativar="editar" variante="oculto" abrirAoMontar
+          ativo={ativo} nome={nome} entidade="cliente" comMotivo={false}
+          // IN-20: Inativar/Reativar, como os locais e os contatos (sai da lista e volta pelo filtro Inativos; nada é apagado)
+          textoInativar={TEXTO_INATIVAR_CLIENTE} textoReativar={TEXTO_REATIVAR_CLIENTE}
+          aoConcluir={(novo) => { aoMudarAtivo(novo); router.refresh(); }}
+          onFechar={() => setInativando(false)}
+        />
+      )}
+    </>
+  );
+}

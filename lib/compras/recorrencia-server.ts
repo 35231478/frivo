@@ -52,7 +52,11 @@ export async function listarRecorrencias(empresaId: string): Promise<Recorrencia
 }
 
 /** Cria (sem id) ou edita a regra. Devolve a regra para a tela. */
-export async function salvarRecorrencia(empresaId: string, usuarioId: string, d: DadosRecorrencia, id?: string): Promise<RecorrenciaTela> {
+export async function salvarRecorrencia(
+  empresaId: string, usuarioId: string, d: DadosRecorrencia, id?: string,
+  /** Cadastro único, fase 2: marca a etiqueta Fornecedor de quem era só Cliente, depois das conferências; devolve o id */
+  fornecedorAoGravar?: () => Promise<string | null>,
+): Promise<RecorrenciaTela> {
   try {
     await validarRefsEmpresa("produto", d.itens.map((i) => i.produtoId), empresaId, "Produto", { novoAtivo: true });
     await validarRefEmpresa("fornecedor", d.fornecedorId || null, empresaId, "Fornecedor", { novoAtivo: true });
@@ -62,6 +66,7 @@ export async function salvarRecorrencia(empresaId: string, usuarioId: string, d:
     throw e;
   }
   if (!(await compradorValido(empresaId, d.compradorId))) throw new ErroRecorrencia(400, "O comprador precisa ser um usuário ativo com acesso a Compras.");
+  if (fornecedorAoGravar) d = { ...d, fornecedorId: await fornecedorAoGravar() };
   const dados = {
     nome: d.nome, fornecedorId: d.fornecedorId || null, compradorId: d.compradorId || null, motivo: d.motivo?.trim() || null, observacao: d.observacao?.trim() || null,
     frequencia: d.frequencia, intervalo: d.intervalo, proximaEm: diaCivilDeChave(d.proximaEm)!, fimEm: diaCivilDeChave(d.fimEm ?? null), ativo: d.ativo,

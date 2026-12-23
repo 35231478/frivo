@@ -28,6 +28,7 @@ import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 /** As OS com material de campo esperando a conferência do escritório (PJ4.2, item 17) */
 export const WHERE_MATERIAL_A_CONFERIR = { itensOrcamento: { some: { conferirCampo: true, materialCampoId: { not: null } } } } as const;
 import { FILTRO_SEM_TECNICO, whereOsSemTecnico } from "@/lib/os/sem-tecnico";
+import { abaPerfil, whereClientesDaAba } from "@/lib/clientes/perfis";
 
 type SP = Record<string, string | undefined>;
 
@@ -173,11 +174,11 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
  * "Só inadimplentes" (anotação do Edione: o status aparece só como aviso de inadimplente); ?status= dos links antigos
  * continua valendo.
  */
-export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = []) {
+export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], ve: { clientes: boolean; fornecedores: boolean } = { clientes: true, fornecedores: true }) {
   const statusFiltro = sp.inadimplentes === "1" ? "INADIMPLENTE" as const
     : (["SEM_HISTORICO", "ADIMPLENTE", "INADIMPLENTE"] as const).find((s) => s === sp.status);
-  // Por padrão lista só os ativos; "Mostrar inativos" mostra só os inativos (anotação do Edione)
-  const where: any = { empresaId, ativo: sp.inativos !== "1" };
+  // Por padrão lista só os ativos; Inativo (?inativos=1) mostra só os inativos e Todos (?inativos=todos), os dois
+  const where: any = { empresaId, ...situacaoDoCadastro(sp.inativos) };
   if (statusFiltro) Object.assign(where, whereStatusFinanceiroCliente(statusFiltro));
   if (sp.busca) {
     where.OR = [
@@ -193,7 +194,30 @@ export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = []) 
   if (sp.segmento) where.segmento = sp.segmento;
   // Etiqueta do cliente (Geral › Adicionar etiquetas): a grafia é a da empresa (a rota de gravar unifica)
   if (sp.etiqueta?.trim()) where.etiquetas = { has: sp.etiqueta.trim() };
+  // Tela única (22/12): a aba Todos, Clientes (o padrão) ou Fornecedores, dentro do que a pessoa vê (lib/clientes/perfis)
+  where.AND = [...(where.AND ?? []), whereClientesDaAba(abaPerfil(sp.perfil, ve), ve)];
   return { where };
+}
+
+/** A situação da lista de clientes e fornecedores (?inativos=): Ativo (o padrão), Inativo ou Todos */
+export const situacaoDoCadastro = (inativos: string | undefined) => (inativos === "todos" ? {} : { ativo: inativos !== "1" });
+
+/**
+ * Quem existe só como fornecedor (sem cliente ligado), com a mesma busca e situação da lista. Os filtros que só existem
+ * no cliente (segmento, etiqueta, situação financeira) deixam esses de fora: null.
+ */
+export function whereFornecedoresAvulsos(empresaId: string, sp: SP) {
+  if (sp.segmento || sp.status || sp.inadimplentes || sp.etiqueta) return null;
+  const busca = (sp.busca ?? "").trim();
+  const dig = busca.replace(/\D/g, "");
+  return {
+    empresaId, clienteId: null, perfilFornecedor: true, ...situacaoDoCadastro(sp.inativos),
+    ...(busca && { OR: [
+      { nome: { contains: busca, mode: "insensitive" as const } },
+      { email: { contains: busca, mode: "insensitive" as const } },
+      ...(dig.length >= 3 ? [{ documento: { contains: dig } }, { telefone: { contains: dig } }] : []),
+    ] }),
+  };
 }
 
 /** Status gravado antigo na URL → etapa do ciclo (links antigos continuam funcionando) */

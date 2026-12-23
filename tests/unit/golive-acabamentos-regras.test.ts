@@ -92,7 +92,7 @@ describe("b) satisfação = média do aceite das OS", () => {
   it("a coluna mostra a média do aceite de cada cliente e não ordena pelo campo manual antigo", () => {
     expect(fonte("lib/listas/ordenacao.ts")).not.toContain("satisfacao");
     const lista = fonte("app/(dashboard)/clientes/page.tsx");
-    expect(lista).toContain('{ id: "satisfacao", titulo: "Média de avaliação", largura: 150 }');
+    expect(lista).toContain('{ id: "satisfacao", titulo: "Média de avaliação", largura: 150, oculta: true }');
     // PJ4.2 (decisão 14): com o usuário (o "Ver só os próprios" em OS conta só as OS dele)
     // (na 2ª onda da abertura, junto com as visitas e o status financeiro: docs/performance-abertura-telas.md)
     expect(lista).toContain("const idsDaPagina = clientes.map((c) => c.id);");
@@ -223,7 +223,7 @@ describe("f) trilha do topo: o nome do registro, não o id", () => {
   it("com o nome informado pela página, o id vira o nome; sem nome, \"Detalhes\"", () => {
     const nomes = new Map([[OS, "OS-2024-0001"], [CLI, "Clínica Vida Plena"], [ORC, "ORC-L3-001"]]);
     expect(gerarBreadcrumb(`/ordens/${OS}`, nomes).map((i) => i.label)).toEqual(["Ordens de serviço", "OS-2024-0001"]);
-    expect(gerarBreadcrumb(`/clientes/${CLI}/editar`, nomes).map((i) => i.label)).toEqual(["Clientes", "Clínica Vida Plena", "Editar"]);
+    expect(gerarBreadcrumb(`/clientes/${CLI}/editar`, nomes).map((i) => i.label)).toEqual(["Clientes e fornecedores", "Clínica Vida Plena", "Editar"]);
     expect(gerarBreadcrumb(`/orcamentos/${ORC}`, nomes).map((i) => i.label)).toEqual(["Orçamentos", "ORC-L3-001"]);
     expect(gerarBreadcrumb(`/ordens/${OS}`).map((i) => i.label)).toEqual(["Ordens de serviço", "Detalhes"]);
     // o link do item continua sendo o endereço do registro
@@ -233,9 +233,9 @@ describe("f) trilha do topo: o nome do registro, não o id", () => {
   it("só id vira nome: palavra da rota nunca é trocada", () => {
     expect(ehIdDeRegistro(OS)).toBe(true);
     expect(ehIdDeRegistro("editar")).toBe(false);
-    expect(gerarBreadcrumb("/clientes/novo", new Map([["novo", "x"]])).map((i) => i.label)).toEqual(["Clientes", "Novo"]);
+    expect(gerarBreadcrumb("/clientes/novo", new Map([["novo", "x"]])).map((i) => i.label)).toEqual(["Clientes e fornecedores", "Novo"]);
     // palavra sem rótulo fixo também não: só segmento com cara de id troca pelo nome
-    expect(gerarBreadcrumb("/clientes/importados", new Map([["importados", "x"]])).map((i) => i.label)).toEqual(["Clientes", "Importados"]);
+    expect(gerarBreadcrumb("/clientes/importados", new Map([["importados", "x"]])).map((i) => i.label)).toEqual(["Clientes e fornecedores", "Importados"]);
   });
 
   it("as três telas informam o nome; o registro do nome é só no navegador (efeito, não render)", () => {

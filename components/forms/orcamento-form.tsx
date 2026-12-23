@@ -15,7 +15,9 @@ import { ItensTabela, type ItemTabela, type CatalogoItem, type CadastroCatalogo 
 import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
 import { itemDisponivelParaCliente } from "@/lib/precos/catalogo-cliente";
 import { SugestoesItens, useSugestoesItens, type ItemSugerido } from "@/components/orcamento/sugestoes-itens";
-import { EditarNoContexto, SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
+import { EditarNoContexto } from "@/components/ui/select-cadastro-rapido";
+import { ClienteCombobox } from "@/components/ui/cliente-combobox";
+import { clienteDaEscolha } from "@/lib/clientes/escolha";
 import { CLIENTE, CONTATO, PRODUTO, SERVICO, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { OsVinculadas } from "@/components/orcamento/os-vinculadas";
 import { TotaisBloco, type DescontoGrupoState } from "@/components/orcamento/totais-bloco";
@@ -300,7 +302,7 @@ export function OrcamentoForm({
   const idForm = useId();
 
   // Listas locais: itens criados no cadastro rápido entram aqui sem recarregar a página
-  const [clientes, setClientes] = useState<ClienteOpt[]>(clientesIniciais);
+  const [clientes] = useState<ClienteOpt[]>(clientesIniciais);
   const [catalogoServicos, setCatalogoServicos] = useState<CatalogoItem[]>(servicosIniciais);
   const [catalogoProdutos, setCatalogoProdutos] = useState<CatalogoItem[]>(produtosIniciais);
   const cadastroServico: CadastroCatalogo = {
@@ -359,7 +361,11 @@ export function OrcamentoForm({
   const patchProposta = (patch: Partial<PropostaState>) => setProposta((p) => ({ ...p, ...patch }));
 
   const [nome, setNome] = useState(inicial?.nome ?? nomeInicial ?? "");
-  const [clienteId, setClienteId] = useState(inicial?.clienteId ?? clienteIdInicial ?? "");
+  // Cadastro único, fase 2: o valor do campo (pode vir com prefixo de quem ainda não é Cliente) e o cliente que já
+  // existe por trás dele, para buscar locais, contatos e a tabela de preço
+  const [escolhaCliente, setClienteId] = useState(inicial?.clienteId ?? clienteIdInicial ?? "");
+  const clienteId = clienteDaEscolha(escolhaCliente);
+  const [nomeEscolhido, setNomeEscolhido] = useState<string | null>(null);
   // Anotações 01/12 (D): trocou o cliente — a ART escolhida era do outro (o efeito fica depois do estado da proposta)
   const clienteDaArt = useRef(clienteId);
   useEffect(() => {
@@ -569,7 +575,7 @@ export function OrcamentoForm({
   }, []);
 
   // Prévia do nome automático: tipo da OS, equipamento, cliente/unidade ou os itens
-  const clienteSel = clientes.find((c) => c.id === clienteId);
+  const clienteSel = clientes.find((c) => c.id === clienteId) ?? (nomeEscolhido ? { nome: nomeEscolhido, nomeFantasia: null } : undefined);
   const nomeAuto = nomeAutomaticoOrcamento({
     ...contextoNome,
     cliente: clienteSel ? (clienteSel.nomeFantasia || clienteSel.nome) : null,
@@ -624,7 +630,7 @@ export function OrcamentoForm({
 
     // Tudo o que falta de uma vez, cada um no campo dele; o primeiro recebe o foco
     const faltando: ErrosDeCampo = {};
-    if (!clienteId) faltando.clienteId = "Selecione um cliente.";
+    if (!escolhaCliente) faltando.clienteId = "Selecione um cliente.";
     if (servicos.length === 0 && produtos.length === 0) faltando.servicos = "Adicione ao menos um serviço ou produto.";
     // Linha com descrição e sem quantidade: o servidor recusaria sem dizer qual
     servicos.forEach((s, i) => { if (s.descricao.trim() && !(Number(s.quantidade) > 0)) faltando[`servicos.${i}.quantidade`] = "Quantidade maior que zero."; });
@@ -687,7 +693,7 @@ export function OrcamentoForm({
       responsavelTecnicoId: proposta.responsavelTecnicoId || null,
       artNumero: proposta.artNumero?.trim() || null,
       artId: proposta.artId || null,
-      clienteId,
+      clienteId: escolhaCliente,
       tipo,
       descricao: descricao?.trim() || null,
       observacao: observacao?.trim() || null,
@@ -826,7 +832,7 @@ export function OrcamentoForm({
   );
   const blocoOs = (
     <OsVinculadas
-      clienteId={clienteId || null}
+      clienteId={clienteId || null} semCadastroCliente={!clienteId && !!escolhaCliente}
       selecionadas={ordensIds}
       onChange={setOrdensIds}
       osPreCarregadas={osPreCarregadas}
@@ -955,28 +961,24 @@ export function OrcamentoForm({
             <FormField label={ehAvulsa || ehRecorrente ? "Nome da venda" : "Nome do orçamento"} dica="Gerado automaticamente a partir do tipo da OS, do equipamento, do cliente ou dos itens. Pode ser editado; apague o texto para voltar ao nome automático.">
               <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder={nomeAuto} data-nome-orcamento />
             </FormField>
-            <FormField label="Cliente" required name="clienteId" valor={clienteId}>
-              <SelectCadastroRapido
-                value={clienteId}
-                onChange={setClienteId}
-                disabled={!!embutido}
-                textoDesabilitado={embutido ? clientes.filter((c) => c.id === clienteId).map((c) => CLIENTE.opcao(c).label)[0] ?? "Cliente da OS" : undefined}
-                opcoes={clientes.map(CLIENTE.opcao)}
-                entidade={CLIENTE.entidade}
-                placeholder="Selecione..."
-                campos={CLIENTE.campos}
-                valoresIniciais={CLIENTE.valoresIniciais}
-                campoBusca="nome"
-                permissao={CLIENTE.permissao}
-                linkCadastroCompleto={CLIENTE.link}
-                criar={async (v) => {
-                  const c = await CLIENTE.criar(v);
-                  setClientes((l) => [...l, c]);
-                  return CLIENTE.opcao(c);
-                }}
-                // Referência: corrige o CADASTRO do cliente (telefone, e-mail, contatos) sem sair do orçamento
-                edicao={CLIENTE.edicao({ aoMudarContatos: recarregarDestinos })}
-              />
+            <FormField label="Cliente" required name="clienteId" valor={escolhaCliente}>
+              {/* Cadastro único, fase 2: o campo único busca em todos os cadastros e mostra o tipo ao lado do nome */}
+              <div className="flex gap-2">
+                <div className="flex-1 min-w-0">
+                  <ClienteCombobox
+                    value={escolhaCliente}
+                    onChange={(v, c) => { setClienteId(v); setNomeEscolhido(c ? (c.nomeFantasia || c.nome) : null); }}
+                    disabled={!!embutido}
+                    initialLabel={clientes.filter((c) => c.id === clienteId).map((c) => CLIENTE.opcao(c).label)[0] ?? (embutido ? "Cliente da OS" : undefined)}
+                    placeholder="Selecione..."
+                    nome="clienteId"
+                  />
+                </div>
+                {/* Referência: corrige o CADASTRO do cliente (telefone, e-mail, contatos) sem sair do orçamento */}
+                {!embutido && clienteId === escolhaCliente && clienteId && (
+                  <EditarNoContexto comMoldura id={clienteId} rotulo="Editar o cliente selecionado" edicao={CLIENTE.edicao({ aoMudarContatos: recarregarDestinos })} />
+                )}
+              </div>
             </FormField>
             {temValidade && <FormField label="Validade" name="validadeEm" valor={validadeEm} dica={`Padrão: ${diasValidade} dias após a data do orçamento (Configurações › Orçamentos). Após a validade, o orçamento não pode ser aprovado.`}>
               <InputData value={validadeEm} onChange={setValidadeEm} aria-label="Validade" />

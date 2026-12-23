@@ -372,36 +372,47 @@ describe("QR Codes (impressão)", () => {
 // e a reativação também confirmada. Antes eram dois botões próprios com um confirmar() e um texto só dele.
 // IN-20 (decisão do Edione, 17/12): na linha, como na ficha, nos locais e nos contatos: Inativar e Reativar,
 // com o texto do filtro Inativos.
-describe("Clientes: ações da linha", () => {
+// 23/12 (pedido do Edione, como no Conta Azul): a linha da lista tem o menu Ações (Editar, Inativar, Vender, Orçar e
+// Excluir); o cadastro aberto continua com Mais ações. A confirmação é a mesma nos dois (InativarRegistro).
+describe("Clientes: ações da linha e Mais ações do cadastro aberto", () => {
+  let daLinha: [string, string | null][] = [];
   async function abrir(permissoes: Permissoes, ativo = true) {
     const { ClienteAcoes } = await import("@/components/clientes/cliente-acoes");
-    await montar(createElement(ClienteAcoes, { id: "c1", nome: "Padaria Pão Quente", ativo }), permissoes);
+    const { MaisAcoesCliente } = await import("@/components/clientes/mais-acoes-cliente");
+    await montar(createElement("div", null,
+      createElement(ClienteAcoes, { id: "c1", nome: "Padaria Pão Quente", ativo }),
+      createElement(MaisAcoesCliente, { id: "c1", nome: "Padaria Pão Quente", ativo, excluivel: false, aoMudarAtivo: () => {} }),
+    ), permissoes);
+    // A linha: o menu Ações, com os itens de quem está logado
+    await clicar($('[data-acoes-cliente="c1"] [data-acao="menu"]'));
+    daLinha = [...document.querySelectorAll("[data-menu-acoes] [data-item]")].map((i) => [i.getAttribute("data-item")!, i.getAttribute("href")]);
+    await clicar(document.querySelector("[data-menu-acoes]")!.previousElementSibling);
+    await clicar($('[data-mais-acoes-cliente="c1"]'));
   }
   const P = (acoes: ("visualizar" | "criar" | "editar" | "excluir")[]) => montarPermissoes({ clientes: acoes });
-  const inativarBtn = () => $('[data-acoes-cliente="c1"] [data-inativar-registro="inativar"]');
-  const reativarBtn = () => $('[data-acoes-cliente="c1"] [data-inativar-registro="reativar"]');
+  const itemMenu = (rotulo: string) => [...document.querySelectorAll<HTMLElement>("[data-inativar-cliente]")].find((b) => b.textContent?.trim() === rotulo) ?? null;
+  const inativarBtn = () => itemMenu("Inativar");
+  const reativarBtn = () => itemMenu("Reativar");
   const dialogo = () => $('[role="dialog"]');
   beforeEach(() => { respostas["GET /api/clientes/c1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: [] } }; });
 
-  it("quem só visualiza: abre a ficha para ver (olho), sem Inativar nem Reativar", async () => {
+  it("quem só visualiza: abre a ficha para ver, sem Inativar nem Reativar", async () => {
     await abrir(P(["visualizar"]));
-    expect($("[data-abrir-cliente]")!.getAttribute("aria-label")).toBe("Ver Padaria Pão Quente");
-    // (leva 2) o olho abre a FICHA em consulta, não o formulário de edição
-    expect($("[data-abrir-cliente]")!.getAttribute("href")).toBe("/clientes/c1");
+    // (leva 2) abre a FICHA em consulta, não o formulário de edição
+    expect(daLinha).toEqual([["visualizar", "/clientes/c1"]]);
     expect(inativarBtn()).toBeNull();
     expect(reativarBtn()).toBeNull();
   });
 
-  it("editar sem excluir: lápis, sem Inativar; excluir sem editar: Inativar, e a ficha abre para ver", async () => {
+  it("editar sem excluir: Editar, sem Inativar; excluir sem editar: Inativar, e a ficha abre para ver", async () => {
     await abrir(P(["visualizar", "editar"]));
-    expect($("[data-abrir-cliente]")!.getAttribute("aria-label")).toBe("Editar Padaria Pão Quente");
-    expect($("[data-abrir-cliente]")!.getAttribute("href")).toBe("/clientes/c1/editar"); // o lápis vai direto para a edição
+    expect(daLinha).toEqual([["editar", "/clientes/c1/editar"]]); // Editar vai direto para a edição
     expect(inativarBtn()).toBeNull();
     expect(reativarBtn()).toBeNull(); // cliente ativo não tem o que reativar
     act(() => root.unmount());
     await abrir(P(["visualizar", "excluir"]));
-    expect($("[data-abrir-cliente]")!.getAttribute("aria-label")).toBe("Ver Padaria Pão Quente");
-    expect(inativarBtn()!.getAttribute("aria-label")).toBe("Inativar cliente Padaria Pão Quente"); // com o nome da linha, como o "Ver"
+    expect(daLinha).toEqual([["visualizar", "/clientes/c1"], ["inativar", null], ["excluir", null]]);
+    expect(inativarBtn()).toBeTruthy();
   });
 
   it("cliente inativo: Reativar com editar (sem Inativar); sem editar, nada", async () => {
@@ -419,7 +430,7 @@ describe("Clientes: ações da linha", () => {
     await abrir(P(["visualizar", "editar", "excluir"]));
     await clicar(inativarBtn());
     expect(txt(dialogo())).toContain("Inativar cliente Padaria Pão Quente?");
-    expect(txt(dialogo())).toContain("O cliente sai da lista e volta pelo filtro Inativos. Nada é apagado");
+    expect(txt(dialogo())).toContain("O cadastro sai da lista e fica na situação Inativo. Nada é apagado");
     expect(txt($("[data-avisos]"))).toContain("Tem 1 contrato ativo (CT-1)");
     // sem campo de motivo: o cliente não tem onde guardar (e o servidor não lê)
     expect($("textarea", dialogo()!)).toBeNull();
@@ -447,7 +458,6 @@ describe("Clientes: ações da linha", () => {
     expect(txt(dialogo())).toContain("Sem permissão");
     expect(await toasts()).toEqual([]);
     expect(nav.refresh).not.toHaveBeenCalled();
-    expect(inativarBtn()).toBeTruthy();
   });
 
   it("reativar: confirma, grava { ativo: true }, avisa e atualiza; recusado, não atualiza", async () => {
@@ -880,11 +890,13 @@ describe("as telas da leva seguem o padrão (varredura)", () => {
     expect(pagina).toContain('<TabelaProUrl');
     expect(pagina).toContain('tela="clientes"');
     expect(pagina).toContain("data-cartoes");
-    expect(pagina).toContain("Novo cliente");
-    expect(pagina).not.toContain("Novo Cliente");
+    // Tela única (22/12): "Novo cadastro" (cliente e/ou fornecedor)
+    expect(pagina).toContain("Novo cadastro");
+    expect(pagina).not.toContain("Novo Cadastro");
     // o botão de criar continua atrás da permissão (cadastros iguais ao Field: o alto da lista está em TopoListaClientes)
-    expect(pagina).toMatch(/<TopoListaClientes podeCriar=\{podeCriar\} etiquetas=\{etiquetas\} total=\{total\} \/>/);
-    expect(fonte("components/clientes/topo-lista-clientes.tsx")).toMatch(/novo=\{podeCriar \? <BotaoNovo rotulo="Novo cliente" href="\/clientes\/novo"/);
+    // (quem cria cliente ou grava fornecedor: o formulário único decide a etiqueta)
+    expect(pagina).toMatch(/<TopoListaClientes podeCriar=\{podeCriar\} etiquetas=\{etiquetas\} total=\{total\} aba=\{aba\} abas=\{abas\} podeNovoCadastro=\{podeCriar \|\| podeFornecedor\} situacoes=\{situacoes\} \/>/);
+    expect(fonte("components/clientes/topo-lista-clientes.tsx")).toMatch(/novo=\{podeNovoCadastro \? <BotaoNovo rotulo="Novo cadastro" href=\{hrefNovoCadastro\(aba\)\}/);
   });
 
   it("QR Codes: toda ação que grava está atrás de QR Codes › gerenciar, e a tela não oferece excluir de vez", () => {
@@ -895,7 +907,7 @@ describe("as telas da leva seguem o padrão (varredura)", () => {
   });
 
   it("gravações das telas de equipamento avisam (toast) e os seletores editam no contexto", () => {
-    for (const f of ["components/forms/equipamento-form.tsx", "components/equipamentos/cadastro-por-foto.tsx", "components/forms/equipamento-qr-section.tsx", "components/equipamentos/equipamento-ativo-botao.tsx", "components/clientes/cliente-acoes.tsx"]) {
+    for (const f of ["components/forms/equipamento-form.tsx", "components/equipamentos/cadastro-por-foto.tsx", "components/forms/equipamento-qr-section.tsx", "components/equipamentos/equipamento-ativo-botao.tsx", "components/clientes/mais-acoes-cliente.tsx"]) {
       // (leva 4 de cadastros) as ações do cliente usam o InativarRegistro, que avisa por dentro
       expect([f, /\btoast\(|<InativarRegistro\b/.test(fonte(f))]).toEqual([f, true]);
     }

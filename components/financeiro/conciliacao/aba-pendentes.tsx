@@ -10,6 +10,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/avisos";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
+import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
@@ -83,7 +84,6 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
   const [tipo, setTipo] = useState<FiltroTipoPendente>("TODOS");
   const [ordem, setOrdem] = useState<OrdemPendentes>("DATA_ASC");
   const categorias = useCadastro("categorias-financeiras");
-  const fornecedores = useCadastro("fornecedores");
   const centros = useCadastro("centros-custo");
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [dispensados, setDispensados] = useState<Set<string>>(new Set());
@@ -228,7 +228,7 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
             </div>
             {visiveis.map((p) => (
               <ParConciliacao key={p.linha.id} conta={conta} par={{ linha: p.linha, par: parDe(p) }} hoje={hoje} outras={outras}
-                categorias={categorias.itens} fornecedores={fornecedores.itens} centros={centros.itens} aoMudar={atualizar}
+                categorias={categorias.itens} centros={centros.itens} aoMudar={atualizar}
                 sugestao={sugestoes[p.linha.id] ?? null} podeConc={podeConc} podeLancar={podeLancar} selecionado={sel.has(p.linha.id)} onSelecionar={() => alternar(p.linha.id)}
                 onBuscar={() => setBuscando(p.linha)} onDesvincular={() => setDispensados((d) => new Set(d).add(p.linha.id))} />
             ))}
@@ -240,13 +240,12 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
   );
 }
 
-function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, centros, aoMudar, sugestao, podeConc, podeLancar, selecionado, onSelecionar, onBuscar, onDesvincular }: {
+function ParConciliacao({ conta, par, hoje, outras, categorias, centros, aoMudar, sugestao, podeConc, podeLancar, selecionado, onSelecionar, onBuscar, onDesvincular }: {
   conta: { id: string; nome: string; ativo: boolean };
   par: ParTela;
   hoje: string;
   outras: ContaOpcao[];
   categorias: ItemCadastro[];
-  fornecedores: ItemCadastro[];
   centros: ItemCadastro[];
   aoMudar: () => void;
   sugestao: SugestaoLancamento | null;
@@ -404,7 +403,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
                   <span className="block text-sm font-medium text-ink mb-1">{entrada ? <>Cliente <span className="text-atrasado">*</span></> : "Fornecedor"}</span>
                   {entrada
                     ? <ClienteCombobox value={contraparteId} onChange={(v) => setContraparteId(v)} error={!!erros.clienteId} />
-                    : <SeletorCadastro entidade="fornecedores" valor={contraparteId} itens={fornecedores} vazio="Opcional" onChange={(v) => setContraparteId(v)} nome="fornecedorId" />}
+                    : <CampoCadastro papel="fornecedor" value={contraparteId} onChange={(v) => setContraparteId(v)} placeholder="Opcional" nome="fornecedorId" />}
                   {erro(entrada ? "clienteId" : "fornecedorId")}
                 </div>
                 <div>
