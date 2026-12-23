@@ -117,6 +117,15 @@ describe("Encerrar com proporcional e multa (D5)", () => {
     expect(chamadas.at(-1)!.corpo.multa).toBeUndefined();
   });
 
+  it("Outras ações › Excluir confere o uso antes: em uso, só avisa o motivo e nada é apagado", async () => {
+    stubFetch(() => [200, { podeExcluir: false, motivo: "O contrato tem 3 cobranças." }]);
+    const { OutrasAcoesContrato } = await import("@/components/contratos/outras-acoes-contrato");
+    await montar(createElement(OutrasAcoesContrato, { contrato: { id: "ct-1", numero: "CT-1", status: "ATIVO", cliente: "Hotel Serra Azul", clienteId: "c1" }, podeEditar: true, podeCancelar: true, duplicarHref: null }));
+    await clicar($("[data-outras-acoes-contrato]"));
+    await clicar($("[data-excluir-registro=contrato]"));
+    expect(chamadas.map((c) => [c.metodo, c.url])).toEqual([["GET", "/api/exclusao/contrato/ct-1"]]);
+  });
+
   it("desmarcado não vai: nada é cobrado sozinho", async () => {
     await abrirEncerrar(SUGESTAO);
     await clicar(caixaDe("[data-sugestao-proporcional]"));
