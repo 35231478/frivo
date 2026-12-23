@@ -33,7 +33,6 @@ import { respostaPortaoPrestacao } from "@/lib/estoque/devolucao-server";
 import { respostaPortaoConferencia } from "@/lib/materiais/conferencia-server";
 import { prepararExecucao } from "@/lib/os/abertura";
 import { temModulo } from "@/lib/modulos/servidor";
-import { configDaEmpresa } from "@/lib/reembolso/servidor";
 import { CATEGORIAS_DESPESA, dataDespesaEscritorioValida, NOME_CATEGORIA, type CategoriaDespesa } from "@/lib/tecnico/despesas";
 import { MESES_RENOVACAO_PADRAO, erroDoFimNovo, fimMaisMeses, podeRenovar } from "@/lib/contratos/renovacao";
 import { STATUS_CONTRATO_ATIVO } from "@/lib/contratos/vigencia";
@@ -96,14 +95,11 @@ async function prepararDespesaOs(i: z.infer<typeof entradaDespesa>, ctx: Context
     } else if (todas.length === 1) conta = todas[0];
     else if (todas.length) return { faltando: `a conta ou o cartão que pagou (${todas.map((c) => c.nome).slice(0, 6).join(", ")})` };
   }
-  const [politica, repetidas] = await Promise.all([
-    configDaEmpresa(ctx.empresaId),
-    prisma.despesaCampo.findMany({
-      where: { empresaId: ctx.empresaId, ordemServicoId: os.id, categoria: i.categoria, data: new Date(`${data}T00:00:00.000Z`), status: { not: "RECUSADA" } }, take: 3, select: { valor: true, tecnico: { select: { nome: true } } },
-    }),
-  ]);
+  const repetidas = await prisma.despesaCampo.findMany({
+    where: { empresaId: ctx.empresaId, ordemServicoId: os.id, categoria: i.categoria, data: new Date(`${data}T00:00:00.000Z`), status: { not: "RECUSADA" } }, take: 3, select: { valor: true, tecnico: { select: { nome: true } } },
+  });
   const r = selar(ctx, "despesa_os", {
-    ordemServicoId: os.id, exigeFoto: politica.exigeFoto, corpo: {
+    ordemServicoId: os.id, corpo: {
       atividadeId: visita.id, tecnicoId: quem.id, categoria: i.categoria, valor: i.valor, data, pagamento: PAGOU[i.quemPagou],
       ...(conta && { contaBancariaId: conta.id }), ...(i.descricao && { descricao: i.descricao }),
     },
@@ -120,7 +116,8 @@ async function prepararDespesaOs(i: z.infer<typeof entradaDespesa>, ctx: Context
     ...repetidas.map((x) => `A OS já tem ${NOME_CATEGORIA[i.categoria].toLowerCase()} de ${formatarMoeda(Number(x.valor))} nesse dia, de ${x.tecnico.nome}.`),
     "Entra como a aprovar, em Despesas de campo.",
   ], registroDaOs(os));
-  return "proposta" in r ? { proposta: { ...r.proposta, comprovante: politica.exigeFoto ? "obrigatorio" : "opcional" } } : r;
+  // Lançada pelo escritório, a despesa entra sem o comprovante e leva a etiqueta (lib/execucao/despesa-escritorio)
+  return "proposta" in r ? { proposta: { ...r.proposta, comprovante: "opcional" } } : r;
 }
 
 /* ───────── novo orçamento ───────── */

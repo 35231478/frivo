@@ -183,7 +183,7 @@ export function ListaPorBloco<T extends { equipamento: InfoDoCartao }>({ itens, 
   );
 }
 
-/** Uma seção do seletor ("Nesta OS", "Outros da unidade"); sem rótulo, a lista vai direto */
+/** Uma seção do seletor ("Nesta OS", "Outros do local"); sem rótulo, a lista vai direto */
 export interface SecaoDoSeletor { rotulo?: string; equipamentos: readonly InfoDoCartao[] }
 
 /**

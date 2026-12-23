@@ -40,7 +40,8 @@ export default async function NotasRecebidasPage({ searchParams }: { searchParam
       <div className="space-y-3" data-notas-recebidas>
         <AbasDaTela abas={abasNotasDeCompra(u, { estoque: temEstoque, fiscal: true })} />
         <TopoRecebidas total={dados.total} podeAtualizar={podeAtivar && dados.busca.ativa} ajuda={<Dica texto={AJUDA} rotulo="Notas recebidas" lado="direita" />}
-          podeReprocessar={podeAtivar && dados.busca.ativa && dados.nfeLigada} podeChave={podeAtivar} podeXml={podeGerarCompra} />
+          podeReprocessar={podeAtivar && dados.busca.ativa && dados.nfeLigada} podeChave={podeAtivar} podeXml={podeGerarCompra}
+          podeContador={grava && pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />
         <PainelBusca busca={dados.busca} podeAtivar={podeAtivar} />
         <RecebidasLista
           notas={dados.notas} periodo={dados.filtros.periodo} podeLancar={podeLancar} podeManifestar={podeAtivar} podeGerarCompra={podeGerarCompra}

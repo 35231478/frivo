@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { ATALHOS_NOVO, ESPERA_ATALHO_MS, focoEmCampoDeTexto, itensNovoPermitidos, lerTecla, textoAtalho, textoAtalhoDoisToques } from "@/lib/atalhos/novo";
+import { ATALHOS_NOVO, ESPERA_ATALHO_MS, focoEmCampoDeTexto, itensNovoPermitidos, lerTecla, letraComAlt, teclaDaTela, textoAtalho, textoAtalhoDoisToques } from "@/lib/atalhos/novo";
 import { HREF_NOVO } from "@/lib/dashboard/visao-geral";
 
 const TODOS = ATALHOS_NOVO.map((a) => a.item);
@@ -94,5 +94,21 @@ describe("atalhos do Novo", () => {
     expect(textoAtalhoDoisToques("os")).toBe("N S");
     expect(readFileSync("components/dashboard/novo-registro.tsx", "utf8")).toMatch(/textoAtalho\(id\)/);
     expect(readFileSync("app/(dashboard)/layout.tsx", "utf8")).toMatch(/<AtalhosTeclado \/>/);
+  });
+
+  it("o Nova ▾ do extrato segue as mesmas travas (prova de 22/12: Alt+R na busca abria a Nova receita)", () => {
+    const doc = (activeElement: unknown, modal = false) => ({ activeElement, querySelector: () => (modal ? {} : null) }) as unknown as Pick<Document, "activeElement" | "querySelector">;
+    const busca = { tagName: "INPUT", type: "search" };
+    expect(teclaDaTela({}, doc(busca))).toBe(true);
+    expect(teclaDaTela({}, doc({ tagName: "BUTTON" }))).toBe(false);
+    expect(teclaDaTela({}, doc({ tagName: "BODY" }, true))).toBe(true);
+    expect(teclaDaTela({ repeat: true }, doc({ tagName: "BODY" }))).toBe(true);
+    // Pela tecla física: Option+R no Mac digita ®
+    expect(letraComAlt({ key: "®", code: "KeyR", altKey: true })).toBe("r");
+    expect(letraComAlt({ key: "r", code: "KeyR", altKey: true, ctrlKey: true })).toBe("");
+    expect(letraComAlt({ key: "r", code: "KeyR" })).toBe("");
+    const menu = readFileSync("components/financeiro/menu-novo-lancamento.tsx", "utf8");
+    expect(menu).toMatch(/const k = letraComAlt\(e\);\s*if \(!k \|\| teclaDaTela\(e, document\)\) return;/);
+    expect(readFileSync("components/layout/atalhos-teclado.tsx", "utf8")).toMatch(/if \(teclaDaTela\(e, document\)\) return;/);
   });
 });

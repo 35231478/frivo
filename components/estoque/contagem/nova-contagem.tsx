@@ -90,7 +90,7 @@ export function NovaContagem({ pessoas, veiculos, categorias }: { pessoas: Opcao
   };
 
   async function criarPelaPlanilha() {
-    if (!previa?.contadas.length) return;
+    if (!previa?.contadas.length || previa.erros.length) return;
     setEnviando(true); setErro(null);
     try {
       const j = await enviarPlanilha("confirmar");
@@ -193,7 +193,7 @@ export function NovaContagem({ pessoas, veiculos, categorias }: { pessoas: Opcao
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setAberto(false)}>Cancelar</Button>
             {modo === "PLANILHA"
-              ? <Button type="submit" loading={enviando} disabled={!previa?.contadas.length || lendo} data-criar-inventario>Criar inventário</Button>
+              ? <Button type="submit" loading={enviando} disabled={!previa?.contadas.length || previa.erros.length > 0 || lendo} data-criar-inventario>Criar inventário</Button>
               : <Button type="submit" loading={enviando}>Abrir contagem</Button>}
           </div>
         </form>
@@ -220,7 +220,8 @@ function PreviaInventario({ previa }: { previa: Previa }) {
           ))}
         </ul>
       )}
-      {n === 0 && <p className="px-3 py-2 text-atrasado" role="alert">Nenhuma linha com quantidade: preencha a coluna quantidade_contada.</p>}
+      {previa.erros.length > 0 && <p className="px-3 py-2 text-atrasado border-t border-surface-border" role="alert" data-bloqueada>Nenhuma linha entra enquanto houver erro. Corrija a planilha e envie de novo.</p>}
+      {n === 0 && previa.erros.length === 0 && <p className="px-3 py-2 text-atrasado" role="alert">Nenhuma linha com quantidade: preencha a coluna quantidade_contada.</p>}
     </div>
   );
 }

@@ -55,7 +55,7 @@ Em segundos, antes → depois.
 | Etapa | Antes | Agora |
 |---|---|---|
 | Primeira tela | Implantação com 11 etapas, várias só para quem vem de outro sistema | Início com **Primeiros passos**: até 6 itens, some ao terminar ou ao fechar |
-| Dados da empresa | Endereço vazio, embora a consulta do CNPJ já o trouxesse | Botão "Consultar CNPJ" preenche só o que está vazio |
+| Dados da empresa | Endereço vazio, embora a consulta do CNPJ já o trouxesse | Botão "Consultar", ao lado do CNPJ: razão social, CNAE e fundação vêm da Receita; o resto só preenche o que está vazio |
 | Primeiro cliente | Cadastro rápido sem endereço: a OS e o app ficavam sem saber onde é a visita | A consulta do CNPJ ou do CEP traz o endereço e cria o local principal |
 | Aprovação | O botão estava em Mais ações; as abas OS e Cobrança só diziam "Nenhuma" | "Cliente aprovou" no topo e "Registrar aprovação" nas abas vazias; no celular, também na aba Geral |
 | Quem trabalha sozinho | Nada avisava que o e-mail do colaborador precisa ser o do login | "Eu atendo em campo" abre o cadastro com nome e e-mail preenchidos |
@@ -100,7 +100,7 @@ Registrado, sem correção neste PR:
 - Resto da equipe: cadastrar um a um leva cerca de 50 s por técnico. Com 15 técnicos, a planilha de colaboradores é o caminho mais curto.
 - Fluxo de caixa em 1440: o rótulo do topo do eixo aparece cortado.
 - Cadastro rápido do cliente em 390: com o endereço, a janela ganhou rolagem até o Salvar. O endereço é opcional.
-- Depois do cadastro público, o endereço da consulta do CNPJ não é gravado; hoje um clique em "Consultar CNPJ" resolve. Cabe no #1431.
+- Depois do cadastro público, o endereço da consulta do CNPJ não é gravado; hoje um clique em "Consultar" resolve. Cabe no #1431.
 - App com login de administrador: a consulta de novidades das conversas responde 403, sem efeito na tela.
 
 ## 6. Comparação com o primeiro acesso do Conta Azul

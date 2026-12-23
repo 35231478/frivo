@@ -190,7 +190,7 @@ describe("rastreamento LIGADO: o técnico vê que a localização é compartilha
     await clicar(i);
     expect(window.location.search).toBe("?ver=perfil&sec=localizacao");
     const d = $("[data-detalhes-localizacao]")!;
-    expect(texto(d)).toContain("A empresa vê no mapa a última posição deste aparelho, com o horário e o nível da bateria.");
+    expect(texto(d)).toContain("A empresa vê no mapa a última posição deste celular, com o horário e o nível da bateria.");
     expect(texto(d)).toContain("A leitura só acontece com o app aberto. Com o app fechado, nada é lido.");
     expect(texto(d.querySelector("[data-quando-le]"))).toBe("Quando: ao abrir, no “Cheguei”, ao iniciar e concluir a OS e a cada 5 minutos.");
     expect(texto(d.querySelector("[data-ultima-leitura]"))).toBe("12:00");
@@ -317,7 +317,7 @@ describe("sem sinal e sem permissão", () => {
     // T1 (3): GPS sem posição também traz a faixa de volta
     expect(texto($("[data-faixa-localizacao]"))).toBe("GPS sem posição Ver");
     await clicar(indicador());
-    expect(texto($("[data-localizacao-sem-gps]"))).toContain("O aparelho não informou a posição na última tentativa.");
+    expect(texto($("[data-localizacao-sem-gps]"))).toContain("O celular não informou a posição na última tentativa.");
     expect(posicoes).toEqual([]);
   });
 });

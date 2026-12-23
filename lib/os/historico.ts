@@ -61,6 +61,7 @@ const TITULO_ATIVIDADE: Record<string, string> = {
 const PLURAL: Record<string, (n: number) => string> = {
   "Foto adicionada": (n) => `${n} fotos adicionadas`,
   "Foto excluída": (n) => `${n} fotos excluídas`,
+  "Vídeo adicionado": (n) => `${n} vídeos adicionados`,
   "Documento adicionado": (n) => `${n} documentos adicionados`,
   "Documento excluído": (n) => `${n} documentos excluídos`,
   "Item executado": (n) => `${n} itens executados`,
@@ -81,6 +82,10 @@ export function textoStatusOs(alvo: string | null): string | null {
   const r = ROTULO_STATUS_OS[alvo];
   return r ? `OS ${r.charAt(0).toLowerCase()}${r.slice(1)}` : null;
 }
+
+/** O detalhe do "Por dia" sem código interno: "EM_ANDAMENTO → CONCLUIDA" vira "Em execução → Concluída" */
+const nomeDoCodigo = (c: string) => (Object.hasOwn(ROTULO_STATUS_OS, c) ? ROTULO_STATUS_OS[c] : c);
+export const semCodigoDeStatus = (t: string) => t.replace(/([A-Z_]+) → ([A-Z_]+)/g, (_, de: string, para: string) => `${nomeDoCodigo(de)} → ${nomeDoCodigo(para)}`);
 
 /** Um evento como o gestor lê: título sem código, detalhe sem o rabicho técnico. */
 export function traduzir(e: EventoHistorico): { titulo: string; detalhe: string | null } {

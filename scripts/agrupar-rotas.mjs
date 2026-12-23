@@ -52,6 +52,16 @@ function maxDurationDe(arquivo, fonte) {
   return Number(m[1]);
 }
 
+/** O tempo da função que não declara nada: functionDefaultTimeout do projeto na Vercel */
+const TEMPO_PADRAO = 300;
+
+/** Alguma rota sem maxDuration: o maior entre o declarado e o padrão. Todas declaram: o maior. Nenhuma: nada no grupo */
+function tempoDoGrupo(rotas) {
+  const declaradas = rotas.map((r) => r.maxDuration).filter((d) => d !== null);
+  if (!declaradas.length) return null;
+  return Math.max(...declaradas, ...(declaradas.length < rotas.length ? [TEMPO_PADRAO] : []));
+}
+
 /** As rotas dinâmicas de app/api no disco: { arquivo, padrao ("ordens/[id]/faturar"), prefixo ("ordens"), fora, maxDuration } */
 export function lerRotas(raiz) {
   const rotas = [];
@@ -91,8 +101,7 @@ export function planejar(rotas) {
     if (!prefixo || proprias.length < 2 || proprias.some((r) => r.fora)) continue;
     const deCima = rotas.filter((r) => r.prefixo !== prefixo && !r.fora && `${prefixo}/`.startsWith(r.prefixo ? `${r.prefixo}/` : "") && alcanca(r.padrao, prefixo));
     const todas = [...proprias, ...deCima];
-    const duracoes = todas.map((r) => r.maxDuration).filter((d) => d !== null);
-    grupos.push({ prefixo, arquivo: `${API}/${prefixo}/[...rota]/route.ts`, proprias, rotas: todas, maxDuration: duracoes.length ? Math.max(...duracoes) : null });
+    grupos.push({ prefixo, arquivo: `${API}/${prefixo}/[...rota]/route.ts`, proprias, rotas: todas, maxDuration: tempoDoGrupo(todas) });
   }
   return grupos.sort((a, b) => (a.prefixo < b.prefixo ? -1 : 1));
 }

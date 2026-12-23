@@ -44,7 +44,8 @@ describe("(c) avatar com foto", () => {
 
   it("menu e cabeçalho usam o mesmo avatar; o layout manda o endereço da foto (com o colaborador de reserva), não o base64", () => {
     expect(ler("components/layout/sidebar.tsx")).toContain("<AvatarTecnico nome={usuario.name} fotoUrl={avatarUrl ?? usuario.image}");
-    expect(ler("components/layout/header.tsx")).toContain("<AvatarTecnico nome={usuario.name} fotoUrl={avatarUrl}");
+    expect(ler("components/layout/header.tsx")).toContain("<MenuPessoa nome={usuario.name} email={usuario.email} avatarUrl={avatarUrl}");
+    expect(ler("components/layout/menu-pessoa.tsx")).toContain("<AvatarTecnico nome={nome} fotoUrl={avatarUrl}");
     const layout = ler("app/(dashboard)/layout.tsx");
     expect(layout).toContain("fotoDoUsuarioPorEndereco(session.user.empresaId, session.user.id)");
     expect(layout).not.toMatch(/select: \{ avatar: true \}/);

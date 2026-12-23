@@ -169,7 +169,7 @@ describe("Perfil novo (PR B): faixa, grupos e linhas que abrem a sua tela", () =
     expect(texto($("[data-topo-subtela] h1"))).toBe("App de rota");
     expect(texto($("[data-voltar-subtela]"))).toBe("Perfil");
     const pref = $("[data-preferencia-rota]")!;
-    expect(texto(pref)).toContain("App que abre em “Como chegar”, neste aparelho.");
+    expect(texto(pref)).toContain("App que abre em “Como chegar”, neste celular.");
     const opcoes = [...pref.querySelectorAll("[data-opcao-rota]")] as HTMLElement[];
     expect(opcoes.map((o) => [o.getAttribute("data-opcao-rota"), texto(o), o.className.includes("touch-target")])).toEqual([
       ["perguntar", "Perguntar", true], ["google", "Google Maps", true], ["waze", "Waze", true],
@@ -224,7 +224,7 @@ describe("Perfil novo (PR B): faixa, grupos e linhas que abrem a sua tela", () =
     expect(window.location.search).toBe("?ver=perfil&sec=sincronizacao");
     // "Sincronizar agora" só daria 401 de novo: no lugar, a saída de verdade
     expect($("[data-sincronizar]")).toBeNull();
-    expect(texto($("[data-explica-entrar]"))).toBe("Nada se perde: o que está no aparelho continua guardado e sobe depois que você entrar.");
+    expect(texto($("[data-explica-entrar]"))).toBe("Nada se perde: o que está no celular continua guardado e sobe depois que você entrar.");
     await clicar($("[data-entrar-de-novo]"));
     expect(signOut).toHaveBeenCalledWith({ callbackUrl: "/login?callbackUrl=%2Ftecnico&motivo=expirou" });
   });
@@ -271,7 +271,7 @@ describe("botão de rota das OS: igual a antes", () => {
     await clicar($("[data-rota]"));
     // A18: o aviso no (i), embaixo dos apps (fora do meio da tela)
     const dica = $("[data-escolher-rota] [data-dica]")!;
-    expect(texto(document.getElementById(dica.getAttribute("aria-describedby")!))).toBe("O app escolhido fica lembrado neste aparelho. Troque em Perfil › App de rota.");
+    expect(texto(document.getElementById(dica.getAttribute("aria-describedby")!))).toBe("O app escolhido fica lembrado neste celular. Troque em Perfil › App de rota.");
     expect(texto($("[data-escolher-rota]"))).toBe("Google Maps Waze");
     await clicar($('[data-abrir-rota="waze"]'));
     expect(window.localStorage.getItem("frivo:app-rota")).toBe("waze");

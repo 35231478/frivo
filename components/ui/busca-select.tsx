@@ -8,6 +8,8 @@ import { Search, X, ChevronDown, Plus } from "lucide-react";
 export interface OpcaoBusca {
   value: string;
   label: string;
+  /** Outro texto que acha a opção e não aparece (ex.: o CNAE só com os números) */
+  busca?: string;
   /** Marcado como inativo (fica na lista porque é o valor atual do registro) */
   inativo?: boolean;
   /** Texto do `title` (o rótulo inteiro quando a linha é cortada) */
@@ -89,7 +91,7 @@ export function BuscaSelect({
 
   const selecionada = options.find((o) => o.value === value);
   const q = semAcento(query.trim());
-  const filtradas = q ? options.filter((o) => semAcento(o.label).includes(q)) : options;
+  const filtradas = q ? options.filter((o) => semAcento(o.busca ? `${o.label} ${o.busca}` : o.label).includes(q)) : options;
   const visiveis = filtradas.slice(0, TETO);
   const escondidas = filtradas.length - visiveis.length;
 

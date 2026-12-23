@@ -2,7 +2,7 @@
 /**
  * R1 (teste de campo 05/12) — as fotos do relatório na TELA e na impressão, num DOM de verdade:
  *  - revisão do relatório ao cliente (REL-4453): a célula em retrato 3:4 PREENCHIDA (object-cover, encostada embaixo,
- *    onde fica a marca d'água), sem faixas laterais; 3 por linha no celular, 4 a partir do tablet;
+ *    onde fica a marca d'água), sem faixas laterais; 3 por linha, na tela e no papel;
  *  - faixas "Antes do serviço", "Depois do serviço" (com a quantidade) e as demais por último; a legenda que só repete
  *    a faixa sai;
  *  - impressão: linhas de 4 fotos, cada uma um bloco com break-inside/page-break-inside avoid (na tela as linhas somem
@@ -64,8 +64,8 @@ describe("célula em retrato preenchida", () => {
       expect(img.parentElement!.className).toContain("aspect-[3/4]");
       expect(img.parentElement!.className).toContain("bg-surface-alt");
     }
-    // 3 por linha no celular, 4 a partir do tablet (uma grade só para todas as faixas: DOC-05)
-    for (const f of $$("[data-fotos] > div")) expect(f.className).toContain("grid grid-cols-3 sm:grid-cols-4");
+    // 3 por linha em todas as telas, como no Field (uma grade só para todas as faixas: DOC-05)
+    for (const f of $$("[data-fotos] > div")) expect(f.className).toContain("grid grid-cols-3 gap-2");
     expect(el.innerHTML).not.toMatch(/#[0-9a-f]{3,6}\b/i); // nenhuma cor escrita à mão
   });
 
@@ -119,11 +119,11 @@ describe("faixas Antes / Depois / demais", () => {
 });
 
 describe("quebra de página que o Safari respeita", () => {
-  it("na impressão, fotos em LINHAS de 4, cada linha um bloco (não grade) que não se parte", () => {
+  it("na impressão, fotos em LINHAS de 3, cada linha um bloco (não grade) que não se parte", () => {
     estatico(createElement(BlocoEquip, { b: bloco(), checklist: true, fotos: true }));
     const linhas = $$("[data-linha-fotos]");
-    // DOC-05: as faixas seguem nas mesmas linhas (antes 4 | depois 3 + outras 1), sem uma linha meio vazia por faixa
-    expect(linhas.map((l) => $$("figure", l).length)).toEqual([4, 4]);
+    // DOC-05: as faixas seguem nas mesmas linhas (antes 3 | antes 1 + depois 2 | depois 1 + outras 1), sem uma linha meio vazia por faixa
+    expect(linhas.map((l) => $$("figure", l).length)).toEqual([3, 3, 2]);
     for (const l of linhas) {
       expect(l.tagName).toBe("DIV");
       expect(naoParte(l)).toBe(true);
@@ -132,7 +132,7 @@ describe("quebra de página que o Safari respeita", () => {
       expect(l.className).not.toContain("grid");
       expect($$("div", l).some((d) => d.className.includes("print:flex"))).toBe(true);
     }
-    for (const f of $$("figure")) expect(f.className).toContain("print:w-[calc((100%-1.5rem)/4)]");
+    for (const f of $$("figure")) expect(f.className).toContain("print:w-[calc((100%-1rem)/3)]");
     // nenhum avoid em figura solta dentro de grade (o que o Safari ignorava)
     expect($$("figure").some((f) => estilo(f).includes("break-inside"))).toBe(false);
   });
@@ -158,7 +158,7 @@ describe("quebra de página que o Safari respeita", () => {
     const primeira = $("[data-linha-fotos]")!;
     expect($("[data-cabecalho-equipamento]", primeira)).not.toBeNull();
     expect($("[data-titulo-faixa]", primeira)!.textContent).toBe("Antes do serviço");
-    expect($$("figure", primeira)).toHaveLength(4);
+    expect($$("figure", primeira)).toHaveLength(3);
     expect($("[data-inicio-equipamento]")).toBeNull();
   });
 
@@ -169,9 +169,9 @@ describe("quebra de página que o Safari respeita", () => {
       expect(figura.getAttribute("data-faixa")).toBeTruthy();
       expect(naoParte(figura.closest("[data-linha-fotos]")!)).toBe(true);
     }
-    // a segunda linha começa com "Depois do serviço" e termina com "Outras fotos", cada título na sua primeira foto
+    // a segunda linha termina o "Antes" e começa o "Depois do serviço"; cada título na sua primeira foto
     const segunda = $$("[data-linha-fotos]")[1];
-    expect($$("figure", segunda).map((f) => f.getAttribute("data-faixa"))).toEqual(["depois", null, null, "outras"]);
+    expect($$("figure", segunda).map((f) => f.getAttribute("data-faixa"))).toEqual([null, "depois", null]);
     // as células sem título guardam a mesma altura (as fotos da linha alinhadas)
     expect($$("figure > p", segunda).every((p) => p.className.includes("h-7"))).toBe(true);
   });

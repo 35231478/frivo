@@ -28,6 +28,7 @@ import {
 } from "@/lib/ia/semana";
 import { carregarCronograma } from "@/lib/pmoc-cronograma-server";
 import { planejarCronograma } from "@/lib/pmoc-cronograma";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { condContratoVencendo } from "@/lib/contratos/vigencia";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { fimMaisMeses } from "@/lib/contratos/renovacao";
@@ -191,7 +192,7 @@ async function cartaoDevendo(ctx: ContextoIA): Promise<Montado | null> {
     preparar: async () => {
       if (!alvo) return { acao: null, semAcao: a.clientes.length ? "Nenhum cliente devendo tem WhatsApp ou e-mail de cobrança." : null };
       const empresa = await prisma.empresa.findUnique({ where: { id: ctx.empresaId }, select: { nome: true, nomeFantasia: true, pixChave: true } });
-      const msg = mensagemLembreteCliente({ parcelas: alvo.parcelas, formatar: formatarMoeda, pix: empresa?.pixChave, empresa: empresa?.nomeFantasia ?? empresa?.nome });
+      const msg = mensagemLembreteCliente({ parcelas: alvo.parcelas, formatar: formatarMoeda, pix: empresa?.pixChave, empresa: empresa ? nomeExibido(empresa) : undefined });
       const canal = alvo.whatsapp ? "whatsapp" : "email";
       const url = canal === "whatsapp"
         ? whatsappLink(alvo.whatsapp!, msg)
@@ -325,18 +326,21 @@ async function cartaoRepetido(ctx: ContextoIA): Promise<Montado | null> {
     preparar: alvo ? async () => {
       const e = porId.get(alvo.equipamentoId)!;
       if (!e.unidade) return { acao: null, semAcao: "O equipamento não tem local." };
-      const ultima = await prisma.atividadeOs.findUnique({ where: { id: alvo.ultimaAtividadeId }, select: { tecnico: { select: { id: true, nome: true, ativo: true } } } });
+      const ultima = await prisma.atividadeOs.findUnique({ where: { id: alvo.ultimaAtividadeId }, select: { tecnico: { select: { id: true, nome: true, ativo: true } }, tipoOs: { select: { id: true, nome: true, ativo: true } } } });
       const tec = ultima?.tecnico?.ativo ? ultima.tecnico : null;
       if (!tec) return { acao: null, semAcao: "A última visita não tem técnico ativo para propor." };
-      const prep = await prepararExecucao(ctx.empresaId, { tecnicoId: tec.id });
+      const tipo = ultima?.tipoOs?.ativo ? ultima.tipoOs : null;
+      if (!tipo) return { acao: null, semAcao: "A última visita não tem tipo de OS ativo para propor." };
+      const prep = await prepararExecucao(ctx.empresaId, { tipoOsId: tipo.id, tecnicoId: tec.id });
       if ("erro" in prep) return { acao: null, semAcao: prep.erro };
       const descricao = `Verificar ${nomeEq(e)}: Atenção em ${alvo.visitas} visitas nos últimos ${JANELA_REPETIDO_DIAS} dias (${alvo.itens.slice(0, 3).join(", ")}).`;
       return selar(ctx, "criar_os", {
-        clienteId: e.unidade.clienteId, unidadeId: e.unidade.id, descricao, prioridade: "ALTA", execucao: { tecnicoId: tec.id }, equipamentoIds: [e.id],
+        clienteId: e.unidade.clienteId, unidadeId: e.unidade.id, descricao, prioridade: "ALTA", execucao: { tipoOsId: tipo.id, tecnicoId: tec.id }, equipamentoIds: [e.id],
       }, "Nova OS", [
         `Cliente: ${nomeCli(e.unidade.cliente)}`,
         `Local: ${e.unidade.nome}`,
         `Equipamento: ${nomeEq(e)}${e.patrimonio ? ` (${e.patrimonio})` : ""}`,
+        `Tipo de OS: ${tipo.nome}`,
         `Serviço: ${t(descricao, 160)}`,
         `Quem executa: ${tec.nome} (a última visita)`,
         "Quando: sem data (agendar depois)",

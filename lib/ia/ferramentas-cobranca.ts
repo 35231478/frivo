@@ -18,6 +18,7 @@ import {
   acharBanco, busca, BUSCA, DATA, dia, dividir, nomeDoBanco, objeto, PREPARA, registros, ROTULO_FORMA, semPermissao, separar, UM_LADO, valorZ,
 } from "@/lib/ia/ferramentas-contas";
 import { bancoDeEmissao } from "@/lib/bancos";
+import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 import { motivoSemBoleto } from "@/lib/financeiro/boleto-motivo";
 import { faltasDoPagador, textoFaltasDoPagador } from "@/lib/financeiro/boleto-situacao";
 import { emailConfigAtiva, getEmailsCobranca, montarDestinatarios } from "@/lib/email";
@@ -60,21 +61,23 @@ const avisoDeOutro = (c: ContaAchada, quem?: string) =>
 
 const entradaBoleto = z.object({ ...umaConta, reenviar: z.boolean().optional(), enviar: z.boolean().optional(), vencimento: dia.optional() }).strict();
 
-/** Para onde vai o boleto por e-mail e, quando não vai, por quê (as regras do envio da tela) */
+/** Para onde vai o boleto por e-mail e, quando não vai, por quê (as regras do envio da tela). Conta sem cliente: null */
 async function destinoDoBoleto(contaId: string, ctx: ContextoIA) {
   const conta = await prisma.contaReceber.findFirstOrThrow({
     where: { id: contaId, empresaId: ctx.empresaId }, select: { boletoId: true, boletoStatus: true, boletoVencimento: true, clienteCnpj: true, status: true, contaBancariaId: true, cliente: true },
   });
+  const cliente = conta.cliente;
+  if (!cliente) return null;
   const [ligado, cfg, emails] = await Promise.all([
     emailConfigAtiva(ctx.empresaId),
     prisma.emailConfig.findUnique({ where: { empresaId: ctx.empresaId }, select: { notifBoletoEmitido: true } }),
-    getEmailsCobranca(conta.cliente),
+    getEmailsCobranca(cliente),
   ]);
-  const dest = montarDestinatarios(emails, conta.cliente);
+  const dest = montarDestinatarios(emails, cliente);
   const motivo = !ligado ? "O e-mail da empresa não está configurado: Configurações › E-mail."
-    : !conta.cliente.emailReceberBoletos ? "O cliente não recebe boletos por e-mail (cadastro do cliente)."
+    : !cliente.emailReceberBoletos ? "O cliente não recebe boletos por e-mail (cadastro do cliente)."
       : !dest ? "O cliente está sem e-mail de cobrança no cadastro." : null;
-  return { conta, motivo, para: motivo ? null : [dest!.para, ...dest!.cc].join(", "), automatico: !motivo && !!cfg?.notifBoletoEmitido };
+  return { conta, cliente, motivo, para: motivo ? null : [dest!.para, ...dest!.cc].join(", "), automatico: !motivo && !!cfg?.notifBoletoEmitido };
 }
 
 async function prepararBoleto(i: z.infer<typeof entradaBoleto>, ctx: ContextoIA): Promise<ResultadoAcao> {
@@ -82,7 +85,9 @@ async function prepararBoleto(i: z.infer<typeof entradaBoleto>, ctx: ContextoIA)
   if (!("c" in a)) return a;
   const { c } = a;
   const citada = [listaDeContas("Conta citada", [c])];
-  const { conta, motivo, para, automatico } = await destinoDoBoleto(c.id, ctx);
+  const destino = await destinoDoBoleto(c.id, ctx);
+  if (!destino) return { erro: `${c.numero}: ${MSG_SEM_CLIENTE}`, listas: citada };
+  const { conta, cliente: cli, motivo, para, automatico } = destino;
   const avisos = avisoDeOutro(c, i.quem);
 
   if (c.boletoEmitido) {
@@ -97,7 +102,6 @@ async function prepararBoleto(i: z.infer<typeof entradaBoleto>, ctx: ContextoIA)
 
   const semBoleto = motivoSemBoleto(conta);
   if (semBoleto) return { erro: `${c.numero}: ${semBoleto}`, listas: citada };
-  const cli = conta.cliente;
   const faltas = faltasDoPagador({ nome: cli.nomeFantasia ?? cli.nome, cpfCnpj: conta.clienteCnpj ?? cli.cpfCnpj ?? "", cep: cli.cep, endereco: cli.endereco, cidade: cli.cidade, uf: cli.estado });
   if (faltas.length) return { erro: textoFaltasDoPagador(faltas), listas: citada };
   const banco = await bancoDeEmissao(ctx.empresaId, conta.contaBancariaId);
@@ -174,6 +178,8 @@ async function prepararAcordo(i: z.infer<typeof entradaAcordo>, ctx: ContextoIA)
       contas = atrasadas;
     }
   }
+  const semCliente = contas.find((c) => !c.quem);
+  if (semCliente) return { erro: `${semCliente.numero}: ${MSG_SEM_CLIENTE}`, listas: [listaDeContas("Contas citadas", contas)] };
   const quem = [...new Set(contas.map((c) => c.quem))];
   if (quem.length > 1) return { escolher: "cliente", opcoes: quem.slice(0, 6), listas: [listaDeContas("Contas citadas", contas)] };
   const s = separar(contas, (c) => motivoNaoRenegociar(c.regra as Parameters<typeof motivoNaoRenegociar>[0]));

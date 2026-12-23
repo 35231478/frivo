@@ -81,7 +81,7 @@ export function candidatosPorDados(r: RetratoAtividade, naOs: readonly NaOs[], d
 /**
  * A leitura da foto → o resultado. As séries candidatas (a do texto, depois os códigos de barras da mesma foto) vêm
  * primeiro; sem nenhuma que bata, a marca/modelo/capacidade. Um candidato só abre direto. `serie` = a série lida
- * (para o cadastro novo e para "Gravar a série no cadastro").
+ * (para o cadastro novo e para "Salvar a série no cadastro").
  */
 export function porEtiqueta(r: RetratoAtividade, naOs: readonly NaOs[], campos: Record<string, unknown>, series: readonly string[] = []): ResultadoLeitura & { serie: string | null } {
   const lido = (k: string) => (typeof campos[k] === "string" ? (campos[k] as string).trim() : "");
@@ -108,7 +108,7 @@ export function textoCandidatos(n: number, onde: "os" | "localizacao"): string {
 }
 
 /**
- * Pode oferecer "Gravar a série no cadastro"? Só quando a etiqueta trouxe série e o cadastro escolhido está SEM série
+ * Pode oferecer "Salvar a série no cadastro"? Só quando a etiqueta trouxe série e o cadastro escolhido está SEM série
  * (nunca troca uma série que já existe). A série que já é da unidade externa do mesmo cadastro não vai para o
  * equipamento. A MESMA regra no aparelho (oferecer e aplicar sem sinal) e no servidor (gravar).
  */

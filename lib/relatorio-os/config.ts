@@ -86,6 +86,13 @@ export const CONFIG_RELATORIO_PADRAO: ConfigRelatorioOs = {
   higienizacaoMetodo: { ativo: true, cliente: true },
 };
 
+/**
+ * O que a empresa NOVA já nasce com (lib/empresa/criar-empresa): "Horários e duração" ligado, para o cliente ver a data, o
+ * início, o fim e a duração de cada visita, como no Field. As empresas que já existem não mudam: sem nada gravado, vale
+ * CONFIG_RELATORIO_PADRAO; com a configuração gravada, vale a delas.
+ */
+export const CONFIG_RELATORIO_EMPRESA_NOVA: Pick<ConfigRelatorioOs, "tempos"> = { tempos: { ativo: true, cliente: true } };
+
 const ehSecao = (k: string): k is SecaoRelatorioId => TODAS.some((s) => s.id === k);
 
 /** Valor salvo (JSON qualquer) + padrões = config completa. Chaves desconhecidas são ignoradas. */

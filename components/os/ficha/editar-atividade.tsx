@@ -7,8 +7,8 @@
  *    Observação da atividade (com o contador), Data e Hora de início e de conclusão ("Ajuste se necessário"), a
  *    Descrição da conclusão e, no pé, o "Visualizado em" (parte 7). Do Frivo, recolhido no fim, "Mais campos": título,
  *    tipo de OS e prazo;
- *  - "Atribuição de equipe": quem executa (a equipe, o responsável, os outros colaboradores e o veículo) e
- *    "Salvar e continuar".
+ *  - "Atribuição de equipe": a equipe, o cartão do responsável, os outros colaboradores e o veículo.
+ * "Salvar e continuar" fica fixo no rodapé; para sair sem salvar, a seta "‹ Geral".
  * Salva num PUT só (a mesma rota de antes, que confere as permissões, as travas da conclusão e os horários).
  */
 
@@ -22,21 +22,25 @@ import { FormField } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
 import { InputDataHora } from "@/components/ui/input-data-hora";
 import { SeletorExecucao, corpoExecucao, temExecutor, useExecutorUnico, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { conhecidosDaAtividade } from "@/components/os/seletor-tecnicos";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { chaveDiaCivil } from "@/lib/os/prazos";
-import { CONCLUSAO_MAX, OBSERVACAO_MAX, textoContador } from "@/lib/os/ficha/editar-atividade";
+import { CONCLUSAO_MAX, OBSERVACAO_MAX, horariosForaDoPrevisto, textoContador } from "@/lib/os/ficha/editar-atividade";
 import { CLASSIFICACAO_NOME_MAX, nomeDoCadastro, textoVisualizado } from "@/lib/os/ficha/dados-novos-field";
 import { cn } from "@/lib/utils";
 import { MSG_USE_REABRIR } from "@/lib/os/reabrir";
 
+/** Cada situação com a cor dela, a mesma dos cartões da atividade */
 const SITUACOES = [
-  { valor: "AGENDADA", rotulo: "Agendada" },
-  { valor: "EM_ANDAMENTO", rotulo: "Em execução" },
-  { valor: "CONCLUIDA", rotulo: "Concluída" },
-  { valor: "CANCELADA", rotulo: "Cancelada" },
+  { valor: "AGENDADA", rotulo: "Agendada", ponto: "bg-acento", campo: "border-acento/40 bg-acento-claro disabled:bg-acento-claro" },
+  { valor: "EM_ANDAMENTO", rotulo: "Em andamento", ponto: "bg-atencao", campo: "border-atencao/50 bg-atencao-claro disabled:bg-atencao-claro" },
+  { valor: "CONCLUIDA", rotulo: "Concluída", ponto: "bg-ok", campo: "border-ok/40 bg-ok-claro disabled:bg-ok-claro" },
+  { valor: "CANCELADA", rotulo: "Cancelada", ponto: "bg-ink-subtle", campo: "bg-surface-alt disabled:bg-surface-alt" },
 ];
+/** O horário que foge do previsto: a borda laranja nos campos e a orientação embaixo */
+const FORA_DO_PREVISTO = "[&_input]:border-atencao [&_p]:text-atencao-texto";
 
 const iso = (d: string | Date | null | undefined) => (d ? new Date(d).toISOString() : "");
 
@@ -62,8 +66,8 @@ function Cartao({ titulo, children, className, dados }: { titulo: string; childr
   );
 }
 
-export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }: {
-  osId: string; atividade: any; onFechar: () => void; onSalvo: () => void;
+export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
+  osId: string; atividade: any; onSalvo: () => void;
 }) {
   const { pode } = usePermissoes();
   const podeEditar = pode("ordens", "editar");
@@ -115,6 +119,9 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
 
   const iniciada = f.status === "EM_ANDAMENTO" || f.status === "CONCLUIDA";
   const concluida = f.status === "CONCLUIDA";
+  const situacao = SITUACOES.find((s) => s.valor === f.status) ?? SITUACOES[0];
+  const fora = horariosForaDoPrevisto(f);
+  const [conhecidos] = useState(() => conhecidosDaAtividade(a));
 
   async function salvar() {
     if (!f.titulo.trim()) { setMaisCampos(true); setErro("O título é obrigatório."); return; }
@@ -149,15 +156,19 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
   }
 
   return (
+    <>
     <div className="os-editar-atividade" data-editar-atividade-pagina={a.id}>
       <Cartao titulo="Informações gerais" dados="informacoes">
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Situação" required>
             {/* REABRIR OS: a concluída sai de Concluída só pelo "Reabrir" do "..." da atividade (pede o motivo) */}
-            <Select value={f.status} onChange={(e) => mudar({ status: e.target.value })} disabled={!podeStatus || a.status === "CONCLUIDA"}
-              title={a.status === "CONCLUIDA" ? MSG_USE_REABRIR : undefined} aria-label="Situação" data-situacao-atividade>
-              {SITUACOES.map((s) => <option key={s.valor} value={s.valor}>{s.rotulo}</option>)}
-            </Select>
+            <div className="relative" data-cor-situacao={f.status}>
+              <span className={cn("absolute left-3 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full pointer-events-none", situacao.ponto)} aria-hidden />
+              <Select value={f.status} onChange={(e) => mudar({ status: e.target.value })} disabled={!podeStatus || a.status === "CONCLUIDA"}
+                title={a.status === "CONCLUIDA" ? MSG_USE_REABRIR : undefined} className={cn("pl-7 font-medium", situacao.campo)} aria-label="Situação" data-situacao-atividade>
+                {SITUACOES.map((s) => <option key={s.valor} value={s.valor}>{s.rotulo}</option>)}
+              </Select>
+            </div>
           </FormField>
           <FormField label="Classificação">
             {novaClassificacao === null ? (
@@ -190,11 +201,11 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
         </FormField>
         {iniciada && (
           <div className="grid gap-4 sm:grid-cols-2" data-horarios-atividade>
-            <FormField label="Data e hora de início" hint="Ajuste se necessário">
+            <FormField label="Data e hora de início" hint={fora.inicio ? "Ajuste se necessário" : undefined} className={fora.inicio ? FORA_DO_PREVISTO : undefined}>
               <InputDataHora value={f.iniciadaEm} onChange={(v) => mudar({ iniciadaEm: v })} aria-label="Data e hora de início" horaPadrao={horaPadrao} onProblema={setHoraRuim} />
             </FormField>
             {concluida && (
-              <FormField label="Data e hora de conclusão" hint="Ajuste se necessário">
+              <FormField label="Data e hora de conclusão" hint={fora.conclusao ? "Ajuste se necessário" : undefined} className={fora.conclusao ? FORA_DO_PREVISTO : undefined}>
                 <InputDataHora value={f.concluidaEm} onChange={(v) => mudar({ concluidaEm: v })} aria-label="Data e hora de conclusão" horaPadrao={horaPadrao} onProblema={setHoraRuim} />
               </FormField>
             )}
@@ -235,19 +246,20 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
 
       <div className="space-y-4">
         <Cartao titulo="Atribuição de equipe" dados="equipe">
-          <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={f.tipoOsId} valor={execucao} erro={faltaExecutor}
+          <SeletorExecucao opcoes={opcoesExecucao} tipoOsId={f.tipoOsId} valor={execucao} erro={faltaExecutor} cartoes conhecidos={conhecidos}
             onChange={(v) => { setExecucao(v); if (temExecutor(v)) { setFaltaExecutor(false); setErro((e) => (e === MSG_SEM_EXECUTOR_TELA ? "" : e)); } }} />
         </Cartao>
-        {erro && (
-          <div role="alert" className="flex items-start gap-2 text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2" data-erro-editar-atividade>
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden /> <span>{erro}</span>
-          </div>
-        )}
-        <div className="flex gap-2 justify-end">
-          <Button type="button" variant="secondary" onClick={onFechar}>Cancelar</Button>
-          <Button type="button" loading={salvando} onClick={salvar} disabled={!podeEditar} data-salvar-atividade>Salvar e continuar</Button>
-        </div>
       </div>
     </div>
+    {/* Fixo no pé da janela, como no Field: salvar sem rolar até o fim. As margens descontam as do painel (painel-os: p-4 sm:p-6 e a área segura) para encostar na borda */}
+    <div className="sticky bottom-[calc(-1rem-var(--area-segura-baixo))] sm:bottom-[calc(-1.5rem-var(--area-segura-baixo))] z-20 mt-5 -mx-4 sm:-mx-6 -mb-[calc(1rem+var(--area-segura-baixo))] sm:-mb-[calc(1.5rem+var(--area-segura-baixo))] px-4 sm:px-6 pt-3 pb-[calc(0.75rem+var(--area-segura-baixo))] bg-white border-t border-surface-border flex flex-col sm:flex-row sm:items-center gap-3" data-rodape-editar-atividade>
+      {erro && (
+        <div role="alert" className="flex items-start gap-2 text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2 min-w-0" data-erro-editar-atividade>
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden /> <span>{erro}</span>
+        </div>
+      )}
+      <Button type="button" className="sm:ml-auto shrink-0" loading={salvando} onClick={salvar} disabled={!podeEditar} data-salvar-atividade>Salvar e continuar</Button>
+    </div>
+    </>
   );
 }

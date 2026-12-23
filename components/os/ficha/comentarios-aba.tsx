@@ -56,8 +56,21 @@ export function ComentariosAba({ osId, podeResponder, equipesAtiva, conversa, na
   useEffect(() => { setCanal(canalInicial(conversa, equipesAtiva)); }, [conversa, equipesAtiva]);
   const canais: CanalComentarios[] = equipesAtiva ? ["interna", "externa", "equipes"] : ["interna", "externa"];
   const ponto = (c: CanalComentarios) => (c === "interna" ? naoLidas?.tecnico ?? 0 : c === "equipes" ? naoLidas?.equipes ?? 0 : 0);
+  // "Comentar para", como no Field: com a conversa entre as equipes ligada, a pessoa troca o destino sem subir a tela
+  const comentarPara = (
+    <label className="inline-flex min-w-0 items-center gap-2 text-sm text-ink-muted" data-comentar-para>
+      Comentar para:
+      {equipesAtiva ? (
+        <select value={canal} onChange={(e) => setCanal(e.target.value as CanalComentarios)} aria-label="Comentar para"
+          className="min-w-0 rounded bg-transparent text-sm font-semibold text-acento focus:outline-none focus-visible:ring-2 focus-visible:ring-acento cursor-pointer">
+          <option value="interna">Técnicos da OS</option>
+          <option value="equipes">Todas as equipes da OS</option>
+        </select>
+      ) : <span className="font-semibold text-ink">Técnicos da OS</span>}
+    </label>
+  );
   return (
-    <div /* largura-propria: texto corrido: os comentários da OS são leitura (lib/layout/largura-conteudo.ts) */ className="max-w-4xl space-y-3" data-aba-comentarios data-conversa-pedida={conversa ?? ""} data-canal-comentarios={canal}>
+    <div className="space-y-3" data-aba-comentarios data-conversa-pedida={conversa ?? ""} data-canal-comentarios={canal}>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Qual comunicação" data-canais-comentarios>
         {canais.map((c) => (
           <button key={c} type="button" onClick={() => setCanal(c)} aria-pressed={canal === c} data-canal-comentario={c}
@@ -68,11 +81,11 @@ export function ComentariosAba({ osId, podeResponder, equipesAtiva, conversa, na
           </button>
         ))}
       </div>
-      {canal === "interna" && <div className="min-w-0" data-secao-conversa><ComentariosOs osId={osId} podeResponder={podeResponder} altura={ALTURA_CONVERSA} /></div>}
+      {canal === "interna" && <div className="min-w-0" data-secao-conversa><ComentariosOs osId={osId} podeResponder={podeResponder} altura={ALTURA_CONVERSA} comentario={comentarPara} /></div>}
       {canal === "externa" && <div className="min-w-0" data-secao-comunicacao-externa><ComunicacaoExterna osId={osId} podeResponder={podeResponder} /></div>}
       {canal === "equipes" && equipesAtiva && (
         <div className="min-w-0" data-conversa-equipes>
-          <ConversaEntreEquipes osId={osId} podeResponder={podeResponder} altura={ALTURA_CONVERSA} />
+          <ConversaEntreEquipes osId={osId} podeResponder={podeResponder} altura={ALTURA_CONVERSA} comentario={comentarPara} />
         </div>
       )}
     </div>

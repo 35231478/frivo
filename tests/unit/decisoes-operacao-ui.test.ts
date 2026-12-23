@@ -168,7 +168,7 @@ describe("D17: OS aberta do equipamento já nasce com ele como atendido", () => 
     "/api/clientes": { status: 200, corpo: [{ id: "c1", nome: "Hospital Fictício" }] },
     "/api/unidades": { status: 200, corpo: [{ id: "un1", nome: "Matriz" }] },
     "/api/equipamentos": { status: 200, corpo: EQUIPAMENTOS },
-    "/api/tecnicos": { status: 200, corpo: [{ id: "t1", nome: "João Fictício", competencias: [] }] },
+    "/api/tecnicos": { status: 200, corpo: [{ id: "t1", nome: "João Fictício", competencias: [{ id: "tp1" }] }] },
     "/api/equipes": { status: 200, corpo: [{ id: "eq1", nome: "Alfa", cor: null, liderId: "t1", membroIds: ["t1"] }] },
     "POST /api/ordens": { status: 201, corpo: { id: "osNova" } },
   } as Record<string, Resp>);
@@ -197,7 +197,7 @@ describe("D17: OS aberta do equipamento já nasce com ele como atendido", () => 
   it("Nova OS com o equipamento na URL: já vem marcado como atendido e vai no POST", async () => {
     respostas = base();
     const { default: NovaOrdemPage } = await import("@/app/(dashboard)/ordens/nova/page");
-    await montar(createElement(NovaOrdemPage), "/ordens/nova?clienteId=c1&unidadeId=un1&equipamentoId=eqA&descricao=Atendimento%20ao%20equipamento");
+    await montar(createElement(NovaOrdemPage), "/ordens/nova?clienteId=c1&unidadeId=un1&equipamentoId=eqA&tipoOsId=tp1&descricao=Atendimento%20ao%20equipamento");
     // a mesma lista da gaveta, do cliente e do endereço da OS
     expect(chamadas.some((c) => c.url === "/api/equipamentos?resumo=1&clienteId=c1&unidadeId=un1")).toBe(true);
     expect(escolhidos()).toEqual(["eqA"]);

@@ -17,6 +17,7 @@ import { AGORA, PESSOAS, ctxDe, semear, type Persona } from "./helpers/prova-ia/
 import { semearFinanceiro } from "./helpers/prova-ia/semente-financeiro";
 import { semearBanco } from "./helpers/prova-ia/semente-banco";
 import { criptografar } from "@/lib/crypto";
+import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 import { modeloSimulado } from "./helpers/prova-ia/modelo-simulado";
 import { ler, numero, tarefasDoCsv, trecho } from "./helpers/prova-ia/falas";
 
@@ -226,7 +227,7 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: banco, boleto, nota e con
     // Cliente sem conta nesse valor: diz o que tem, sem conciliar com outro
     const x = await perguntar("concilia a entrada de 1200 com a Padaria", "preparar_extrato", { acao: "conciliar", valor: 1200, quem: "Padaria São João" });
     expect(x.propostas ?? []).toEqual([]);
-    expect(x.texto).toContain("tem o valor do banco. Mais perto: CR-r9, Padaria São João, R$ 450,00, em 06/11/2026; CR-r3, Padaria São João, R$ 450,00, vence 01/12/2026.");
+    expect(x.texto).toContain("tem o valor do banco. Mais perto: CR-r3, Padaria São João, R$ 450,00, vence 01/12/2026; CR-r9, Padaria São João, R$ 450,00, em 06/11/2026.");
     const r = await confirmar(p.token);
     expect(r.status, r.texto).toBe(200);
     const c = await receber("r5");
@@ -296,6 +297,14 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: banco, boleto, nota e con
     expect((await receber("r7")).boletoStatus).not.toBe("EMITIDO");
     inter.ativo = false; inter.falha = null;
     expect(await texto("gera o boleto da CR-r7", { conta: "CR-r7" })).toContain("Banco Inter");
+  });
+
+  it("20 e 23: conta sem cliente não tem boleto nem acordo", async () => {
+    await prisma.contaReceber.update({ where: { id: "r6" }, data: { clienteId: null } });
+    const b = await perguntar("gera o boleto da CR-r6", "preparar_boleto", { conta: "CR-r6" });
+    expect([b.propostas ?? [], b.texto]).toEqual([[], `Não deu para preparar: CR-r6: ${MSG_SEM_CLIENTE}`]);
+    const a = await perguntar("renegocia a CR-r6 em 2x", "preparar_acordo", { contas: ["CR-r6"], vezes: 2, primeiro: "2027-01-10" }, "dono");
+    expect([a.propostas ?? [], a.texto]).toEqual([[], `Não deu para preparar: CR-r6: ${MSG_SEM_CLIENTE}`]);
   });
 
   it("21: manda de novo o boleto que já existe, sem emitir outro", async () => {

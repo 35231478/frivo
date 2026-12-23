@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { calcularCusto, MODELOS_PADRAO, type Regime } from "@/lib/folha/calculo";
 import { dadosDoColaborador, listarModelos, modeloAplicado, type ModeloResumo } from "@/lib/folha/server";
 import { tempoDeExecucaoMs } from "@/lib/pausas/regras";
+import { custosNaObra } from "@/lib/compras/custo-na-obra-server";
 import { custoReal, horasDaAtividade, type ContaObra, type CustoReal, type FontesCustoReal, type HorasPessoa } from "@/lib/projetos/custo-real";
 import { movimentosDasOs } from "@/lib/estoque/custo-os-server";
 import { horasSemDobra } from "@/lib/projetos/horas-simultaneas-server";
@@ -94,8 +95,8 @@ export async function fontesDasObras(empresaId: string, ids: readonly string[], 
     // O consumo que saiu do estoque para as OS da obra, cada saída (e estorno) com o custo dela (a mesma regra da Margem)
     movimentosDasOs(db, empresaId, { osIds }),
     // Os itens das notas lançadas ligados às obras; "passou pelo estoque" = a nota deu entrada deste produto no razão
-    db.$queryRaw<{ id: string; projeto_id: string; produto_id: string | null; descricao: string; valor: Prisma.Decimal; nota: string; passou: boolean }[]>`
-      SELECT i.id, i.projeto_id, i.produto_id, i.descricao_fornecedor AS descricao, i.valor_total AS valor, n.numero || '/' || n.serie AS nota,
+    db.$queryRaw<{ id: string; projeto_id: string; produto_id: string | null; descricao: string; valor: Prisma.Decimal; nota: string; nota_id: string; numero_item: number; passou: boolean }[]>`
+      SELECT i.id, i.projeto_id, i.produto_id, i.descricao_fornecedor AS descricao, i.valor_total AS valor, n.numero || '/' || n.serie AS nota, n.id AS nota_id, i.numero_item,
         (i.produto_id IS NOT NULL AND EXISTS (
           SELECT 1 FROM movimentacoes_estoque e WHERE e.empresa_id = ${empresaId} AND e.origem = 'COMPRA' AND e.tipo = 'ENTRADA' AND e.ref_id = n.id AND e.produto_id = i.produto_id
         )) AS passou
@@ -130,7 +131,8 @@ export async function fontesDasObras(empresaId: string, ids: readonly string[], 
     const p = produtos.get(x.produtoId);
     if (p) empurrar(obraDaOs.get(x.osId), "saidas", { produtoId: p.id, descricao: p.nome, unidade: p.unidade, quantidade: x.quantidade, custoUnitario: x.valor === null ? null : x.valor / x.quantidade });
   }
-  for (const n of notas) empurrar(n.projeto_id, "notas", { id: n.id, produtoId: n.produto_id, descricao: n.descricao, valor: Number(n.valor), passouPeloEstoque: n.passou, nota: n.nota });
+  const custoDosItens = await custosNaObra(empresaId, notas.map((n) => ({ notaId: n.nota_id, numeroItem: n.numero_item, valor: n.valor })), db);
+  for (const [k, n] of notas.entries()) empurrar(n.projeto_id, "notas", { id: n.id, produtoId: n.produto_id, descricao: n.descricao, valor: custoDosItens[k], passouPeloEstoque: n.passou, nota: n.nota });
   for (const { atividade, horas } of await horasComCusto(db, empresaId, atividades)) {
     for (const h of horas) empurrar(obraDaOs.get(atividade.ordemServicoId), "horas", h);
   }

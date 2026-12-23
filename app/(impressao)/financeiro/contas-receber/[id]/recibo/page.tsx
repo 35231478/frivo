@@ -6,6 +6,7 @@ import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 import { CorpoTabela, Dado, DOC, EstiloFolha, LinhaAssinatura, LinhaTotal, ValorTotal } from "@/components/documento/estilo-documento";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { BotaoImprimir } from "@/components/compras/botao-imprimir";
 import { valorSemMoeda } from "@/lib/planilha";
 import { cn, formatarCpfCnpj, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
@@ -15,6 +16,7 @@ import { descricaoSemPagador, hrefContaReceber, origemComLink, valorPorExtenso }
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { auth } from "@/lib/auth";
 import { metadataImpressaoRecibo } from "@/lib/impressao/titulo-arquivo-server";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 export const dynamic = "force-dynamic";
 /** O título é o nome do arquivo ao salvar em PDF */
@@ -65,8 +67,8 @@ export default async function ReciboPage({ params }: { params: Promise<{ id: str
   const pago = valoresDoRecibo(conta);
   const valor = pago.total;
   const origem = origemComLink({ ...conta, medicaoNumero: conta.medicao?.numero, medicaoAvulsa: conta.medicao?.avulsa, orcamentoCodigo: conta.orcamento?.codigo, contratoNumero: conta.contrato?.numero, projetoNumero: conta.projeto?.numero, projetoMedicaoNumero: conta.projetoMedicao?.numero ?? null });
-  const pagador = conta.cliente.nomeFantasia ?? conta.cliente.nome;
-  const doc = conta.clienteCnpj ?? conta.cliente.cpfCnpj;
+  const pagador = conta.cliente ? nomeDoCliente(conta.cliente) : null;
+  const doc = conta.clienteCnpj ?? conta.cliente?.cpfCnpj;
   const recebidoEm = conta.dataRecebimento ?? conta.atualizadoEm;
   const cidade = empresa.cidade ? `${empresa.cidade}${empresa.estado ? `/${empresa.estado}` : ""}, ` : "";
 
@@ -99,9 +101,9 @@ export default async function ReciboPage({ params }: { params: Promise<{ id: str
               <ValorTotal rotulo="Valor recebido" valor={formatarMoeda(valor)} atributos={{ "data-recibo-valor": "" }} />
             </div>
             <p className="text-base print:text-sm leading-relaxed whitespace-pre-line [overflow-wrap:anywhere] [orphans:3] [widows:3]" data-recibo-texto>
-              Recebemos de <strong>{pagador}</strong>{doc ? <>, <span className="whitespace-nowrap">{rotuloDocumento(doc)} {formatarCpfCnpj(doc)}</span>,</> : ","} a importância de{" "}
+              Recebemos{pagador && <> de <strong>{pagador}</strong></>}{!pagador ? "" : doc ? <>, <span className="whitespace-nowrap">{rotuloDocumento(doc)} {formatarCpfCnpj(doc)}</span>,</> : ","} a importância de{" "}
               {/* DOC-62: "referente a: {descrição}", sem repetir o pagador no fim da descrição */}
-              <strong>{formatarMoeda(valor)}</strong> ({valorPorExtenso(valor)}), referente a: {descricaoSemPagador(conta.descricao, [pagador, conta.cliente.nome])}
+              <strong>{formatarMoeda(valor)}</strong> ({valorPorExtenso(valor)}), referente a: {descricaoSemPagador(conta.descricao, [pagador ?? "", conta.cliente?.nome ?? ""].filter(Boolean))}
               {origem ? ` (${origem.rotulo})` : ""}.
             </p>
             {pago.pagamentos.length > 1 ? (

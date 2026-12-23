@@ -564,6 +564,7 @@ html:has(.app-tecnico-rolagem) body {
   [data-tabela-planilha] td.truncate { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
   /* O título que na tela quebra em até duas linhas, no papel mostra tudo */
   [data-tabela-planilha] th .line-clamp-2 { -webkit-line-clamp: unset !important; overflow: visible !important; }
+  [data-tabela-planilha] td .line-clamp-2 { -webkit-line-clamp: unset !important; overflow: visible !important; }
 }
 /* Formulário largo (components/ui/form-field.tsx, FormSection e FormGrid): alargar não é esticar campo. Com a seção
    acima de 60rem, como no Conta Azul, as linhas de campos ocupam 75% do cartão numa grade de 12 colunas:
@@ -656,6 +657,8 @@ html:has(.app-tecnico-rolagem) body {
   [data-confirmacao] [data-rodape-janela] { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
   [data-confirmacao] [data-rodape-janela] > [data-cancelar-janela] { order: 1; margin-right: 0; }
 }
+/* Na gaveta com os botões num bloco próprio, o bloco ocupa a largura do rodapé: sem isso o Cancelar fica colado ao Salvar */
+[data-rodape-acoes] > [data-rodape-janela] { flex: 1 1 auto; }
 [data-corpo-janela] [data-rodape-janela] {
   position: sticky;
   bottom: 0;
@@ -676,3 +679,23 @@ html:has(.app-tecnico-rolagem) body {
 /* Splash do app instalado (components/pwa/splash-screen.tsx): no navegador comum não aparece nem antes de hidratar */
 .splash-app { display: none; }
 @media (display-mode: standalone) { .splash-app { display: flex; } }
+
+/* --- A linha fina no alto enquanto a tela escolhida no menu não chega (components/layout/link-menu) --- */
+@keyframes andamentoTela {
+  from { transform: scaleX(0.05); }
+  to { transform: scaleX(0.9); }
+}
+.andamento-tela {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 3px;
+  z-index: 100;
+  pointer-events: none;
+  transform-origin: left;
+  background: currentColor;
+  animation: andamentoTela 6s cubic-bezier(0.1, 0.7, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .andamento-tela { animation: none; }
+}
+@media print { .andamento-tela { display: none; } }

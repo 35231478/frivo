@@ -59,6 +59,11 @@ describe("SQL de produção: formulários, modelo único (texto)", () => {
     const comandos = fs.readFileSync(BIBLIOTECA, "utf8").replace(/^--.*$/gm, "").split(";").map((c) => c.trim()).filter(Boolean);
     expect(comandos).toEqual([`ALTER TABLE "formulario_templates" ADD COLUMN IF NOT EXISTS "origem_biblioteca" TEXT`]);
   });
+  it("o de 05/07 só acrescenta a coluna primeiro_por_id, com IF NOT EXISTS", () => {
+    const texto = fs.readFileSync(path.join(RAIZ, "prisma/sql/2027-07-05_checklist_primeiro_autor.sql"), "utf8");
+    expect(texto.replace(/^--.*$/gm, "").split(";").map((c) => c.trim()).filter(Boolean))
+      .toEqual([`ALTER TABLE "checklist_respostas" ADD COLUMN IF NOT EXISTS "primeiro_por_id" TEXT`]);
+  });
 });
 
 describe.skipIf(!URL)("SQL de produção: formulários, modelo único (PostgreSQL real)", () => {

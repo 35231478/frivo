@@ -142,7 +142,7 @@ describe("toda gravação confirma por toast", () => {
     expect(ler(FORM)).toMatch(/const ocorrencias = outras === 1 \? "ocorrência" : "ocorrências";/);
     expect(ler(FORM)).toMatch(/A regra e \$\{outras\} \$\{ocorrencias\} em aberto acompanharam\./);
     // Nova receita e Nova despesa (Conta Azul), no formulário comum: "Receita criada." / "Despesa criada." ou "N parcelas criadas."
-    expect(ler(COBRANCA_FORM)).toMatch(/toast\(parcelado \? avisoParcelas\(plano\.length\) : cfg\.avisoUma\)/);
+    expect(ler(COBRANCA_FORM)).toMatch(/toast\(parcelado \? avisoParcelas\(plano\.length\) : avisoUma\)/);
     expect(ler("lib/financeiro/lancamento.ts")).toMatch(/avisoUma: "Receita criada\."/);
     expect(ler("lib/financeiro/lancamento.ts")).toMatch(/avisoUma: "Despesa criada\."/);
   });

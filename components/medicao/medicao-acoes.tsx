@@ -50,6 +50,8 @@ interface MedicaoAcoesProps {
   proximo?: ChavePasso | null;
   /** CE-07: o passo que se desfaz agora (envio, nota ou boleto registrados à mão) e por que não dá */
   desfazer?: { acao: AcaoDesfazer; motivo: string | null } | null;
+  /** Boletos ainda válidos no banco: receber por fora não cancela o boleto, e a tela avisa */
+  boletosEmAberto?: number;
   /** Emite NFS-e aqui (módulo fiscal e permissão): o "Emitir nota" abre a emissão no quadro da NFS-e */
   emiteNota?: boolean;
 }
@@ -102,7 +104,7 @@ const FEITO = (acao: string, doc: string): string => ({
   DESFAZER_BOLETO: "Registro do boleto desfeito.",
 }[acao] ?? "Pronto.");
 
-export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, status, motivoNaoExcluir, bancoAtivo, formaSugerida, contaSugerida, proximo, emiteNota, desfazer }: MedicaoAcoesProps) {
+export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, status, motivoNaoExcluir, bancoAtivo, formaSugerida, contaSugerida, proximo, emiteNota, desfazer, boletosEmAberto = 0 }: MedicaoAcoesProps) {
   const router = useRouter();
   // Enviar, aprovar, registrar PC/NF/boleto/pagamento e cancelar mexem no faturamento: só para quem
   // tem Financeiro › medições (a mesma permissão que a rota da ação exige). Ver a página do cliente
@@ -438,6 +440,11 @@ export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, statu
             </FormField>
             <CampoContaBancaria lado="receber" valor={contaBancariaId} onChange={setContaBancariaId} />
           </FormGrid>
+          {boletosEmAberto > 0 && (
+            <p className="text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2" data-aviso-boleto-aberto>
+              {boletosEmAberto === 1 ? "O boleto emitido continua válido no banco." : `Os ${boletosEmAberto} boletos emitidos continuam válidos no banco.`} Recebido por outro meio, cancele o boleto na conta a receber.
+            </p>
+          )}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setPainel(null)}>Cancelar</Button>
             <Button variant="success" onClick={() => executar("REGISTRAR_PAGAMENTO", { dataPagamento, formaPagamento, contaBancariaId: contaBancariaId || null })} loading={carregando === "REGISTRAR_PAGAMENTO"}

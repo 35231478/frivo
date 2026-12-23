@@ -48,10 +48,10 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: OS e agenda (PostgreSQL r
     prisma.ordemServico.findMany({ orderBy: { id: "asc" } }), prisma.atividadeOs.findMany({ orderBy: { id: "asc" } }), prisma.atividadeTecnico.findMany({ orderBy: [{ atividadeId: "asc" }, { tecnicoId: "asc" }] }),
     prisma.osComentario.findMany({ orderBy: { id: "asc" } }), prisma.osHistorico.findMany({ orderBy: { id: "asc" } }), prisma.pmocExecucao.findMany({ orderBy: { id: "asc" } }),
   ]));
-  async function perguntar(pergunta: string, ferramenta: string, entrada: Record<string, unknown>, quem: Persona = "gestor", ctx = ctxDe(quem)) {
+  async function perguntar(pergunta: string, ferramenta: string, entrada: Record<string, unknown>, quem: Persona = "gestor", ctx = ctxDe(quem), historico: { papel: "usuario" | "assistente"; texto: string }[] = []) {
     const { responderPergunta } = await import("@/lib/ia/assistente");
     const { cliente, pedidos } = modeloSimulado([{ ferramenta, entrada }]);
-    const r = await responderPergunta({ pergunta, ctx, cliente });
+    const r = await responderPergunta({ pergunta, ctx, cliente, historico });
     expect(JSON.stringify(r)).not.toContain("SIGILOSO");
     return { ...r, texto: limpa(r.resposta), pedidos };
   }
@@ -118,12 +118,18 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: OS e agenda (PostgreSQL r
 
   /* ───────── o que grava, pelo cartão ───────── */
 
-  it("31: abrir uma OS com técnico, dia e hora", async () => {
-    const p = await preparar("31", "preparar_os", (f) => ({
+  it("31: abrir uma OS com técnico, dia e hora; o tipo de OS é perguntado quando a empresa tem mais de um", async () => {
+    const entrada = (f: string) => ({
       cliente: trecho(f, /para a (padaria sao joao)|(?:pra) (padaria sao joao)/.test(f) ? /(padaria sao joao)/ : /(padaria sao joao)/), descricao: "Câmara fria sem gelar",
       tecnico: trecho(f, /o (rafael lima) vai/), data: quando(f), hora: horas(f),
-    }), "Nova OS");
-    expect(p.linhas).toEqual(["Cliente: Padaria São João", "Local: Loja Centro", "Serviço: Câmara fria sem gelar", "Quem executa: Rafael Lima", "Quando: 16/12 às 09:00", "Prioridade: Normal"]);
+    });
+    const qual = await consultar("31", "preparar_os", entrada);
+    expect(qual.texto).toBe("Há mais de um tipo de OS parecido: Corretiva; Preventiva PMOC. Qual deles?");
+    const fala = falas("31")[0].texto;
+    const c = await perguntar("corretiva", "preparar_os", { ...entrada(fala), tipo: "corretiva" }, "gestor", undefined, [{ papel: "usuario", texto: fala }, { papel: "assistente", texto: qual.texto }]);
+    expect(c.texto).toBe("Preparei: Nova OS. O cartão está abaixo para conferir e confirmar.");
+    const p = c.propostas![0];
+    expect(p.linhas).toEqual(["Cliente: Padaria São João", "Local: Loja Centro", "Tipo de OS: Corretiva", "Serviço: Câmara fria sem gelar", "Quem executa: Rafael Lima", "Quando: 16/12 às 09:00", "Prioridade: Normal"]);
     const r = await confirmar(p.token);
     expect(r.status, r.texto).toBe(200);
     const nova = await prisma.ordemServico.findFirst({ where: { empresaId: "e1", descricao: "Câmara fria sem gelar" }, include: { atividades: true } });

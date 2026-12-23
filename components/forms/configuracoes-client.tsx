@@ -7,8 +7,6 @@ import type { SemDecimal } from "@/lib/decimal";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 import { enderecoDoCep } from "@/lib/cep";
-import { cnpjCompleto, completarVazios } from "@/lib/cadastros/autofill-cnpj";
-import { enderecoDaConsulta, temEndereco } from "@/lib/clientes/endereco-principal";
 import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { useState, useRef, useCallback, useEffect } from "react";
@@ -31,6 +29,13 @@ import { QUAIS_CONFERIR, ROTULO_QUAIS_CONFERIR } from "@/lib/os/conferencia";
 import type { Empresa, Configuracao } from "@prisma/client";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { formatarCnae } from "@/lib/nfse/servico";
+import { LABEL_REGIME, type Regime } from "@/lib/nfse/regras";
+import { enderecoDaConsulta } from "@/lib/clientes/endereco-principal";
+import { InputData } from "@/components/ui/input-data";
+import { CampoCnae } from "@/components/fiscal/campo-cnae";
+import { CampoInscricaoEstadual } from "@/components/config/campo-inscricao-estadual";
+import { Ancora, IndiceEmpresa } from "@/components/config/indice-empresa";
+import { RecortarLogo } from "@/components/config/recortar-logo";
 import { Upload, Trash2, ImageIcon, Building2, SlidersHorizontal } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { SomenteLeitura, erroDaResposta } from "@/components/config/permissao-config";
@@ -39,6 +44,9 @@ import type { ResponsavelTecnicoItem } from "@/lib/rt/registro";
 
 /** A lista de responsáveis técnicos: o que o principal faz e o que cada documento escolhe (no ⓘ) */
 const DICA_RTS = "O principal já vem escolhido em todo orçamento, contrato, PMOC e ART novos; em cada documento dá para escolher outro da lista. Nome, formação e registro saem impressos. Remover tira só a função de responsável técnico: o colaborador continua, e o que já foi emitido não muda.";
+
+/** O mesmo motivo que o servidor devolve (lib/empresa/cnpj-travado) */
+const AVISO_CNPJ_TRAVADO = "A edição do CNPJ está bloqueada: já há nota fiscal autorizada com ele. Para outro CNPJ, cadastre outra empresa.";
 
 const ESTADOS_BR = [
   "AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG",
@@ -74,9 +82,13 @@ interface Props {
   parte: ParteConfig;
   /** A lista de responsáveis técnicos da empresa (o principal marcado) */
   tecnicosRt?: ResponsavelTecnicoItem[];
+  /** O regime gravado em Dados fiscais (aqui só aparece) */
+  regimeTributario?: string | null;
+  /** Já há nota autorizada: o CNPJ fica só para leitura */
+  cnpjTravado?: boolean;
 }
 
-export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialConfig, parte, tecnicosRt = [] }: Props) {
+export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialConfig, parte, tecnicosRt = [], regimeTributario = null, cnpjTravado = false }: Props) {
   const router = useRouter();
   // CNAE principal é dado fiscal: sem Financeiro › Fiscal fica só para leitura (o servidor confere)
   const permissoes = usePermissoes();
@@ -89,9 +101,9 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
   const errosEmpresa = useErrosDoFormulario();
   const errosConfig = useErrosDoFormulario();
   const [logo, setLogo] = useState<string | null>(initialEmpresa.logo);
-  const [consultandoCnpj, setConsultandoCnpj] = useState(false);
-  const [notaCnpj, setNotaCnpj] = useState<string | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  // A imagem escolhida passa pelo recorte; só o Salvar da janela grava
+  const [logoEscolhida, setLogoEscolhida] = useState<File | null>(null);
   const logoInputRef = useRef<HTMLInputElement>(null);
   // Sair sem salvar (lib/ui/sair-sem-salvar): o aviso de toda tela de edição
   const raizRef = useRef<HTMLDivElement>(null);
@@ -105,7 +117,8 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     const t = setTimeout(() => { campoPix.current?.focus({ preventScroll: true }); campoPix.current?.scrollIntoView?.({ block: "center" }); }, 400);
     return () => clearTimeout(t);
   }, []);
-  const [emp, setEmp] = useState({
+  // Os dados gravados na forma do formulário: o começo da tela e o que o Cancelar devolve
+  const gravados = () => ({
     nome: initialEmpresa.nome,
     nomeFantasia: initialEmpresa.nomeFantasia ?? "",
     cnpj: initialEmpresa.cnpj,
@@ -130,7 +143,10 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     pixChave: initialEmpresa.pixChave ?? "",
     inscricaoEstadual: initialEmpresa.inscricaoEstadual ?? "",
     cnaePrincipal: formatarCnae(initialEmpresa.cnaePrincipal),
+    dataFundacao: initialEmpresa.dataFundacao ? new Date(initialEmpresa.dataFundacao).toISOString().slice(0, 10) : "",
   });
+  const [emp, setEmp] = useState(gravados);
+  const [buscandoCnpj, setBuscandoCnpj] = useState(false);
 
   const [cfg, setCfg] = useState<ConfigTela>(initialConfig);
 
@@ -159,21 +175,21 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     }));
   }
 
-  async function handleLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  function escolherLogo(e: React.ChangeEvent<HTMLInputElement>) {
+    setLogoEscolhida(e.target.files?.[0] ?? null);
+    e.target.value = "";
+  }
+
+  async function gravarLogo(file: File) {
     setUploadingLogo(true);
     const fd = new FormData();
     fd.append("logo", file);
     try {
       const res = await fetch("/api/empresa/logo", { method: "PUT", body: fd });
       if (!res.ok) { toast(await erroDaResposta(res, "Não foi possível enviar a logo."), "erro"); return; }
-      const d = await res.json(); setLogo(d.logo);
+      const d = await res.json(); setLogo(d.logo); setLogoEscolhida(null);
       toast(d.aviso ?? "Logo atualizada.", d.aviso ? "info" : undefined);
-    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally {
-      setUploadingLogo(false);
-      if (logoInputRef.current) logoInputRef.current.value = "";
-    }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setUploadingLogo(false); }
   }
 
   async function removerLogo() {
@@ -187,17 +203,26 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
     } catch { toast("Sem conexão. Tente de novo.", "erro"); }
   }
 
-  /** CNPJ da empresa na Receita: completa só o que está vazio (o endereço, tudo ou nada). Nada é gravado antes do Salvar */
-  async function consultarCnpj() {
-    setConsultandoCnpj(true); setNotaCnpj(null);
+  /**
+   * "Buscar dados" (como no Conta Azul): a Receita devolve razão social, fantasia, CNAE, fundação, contato e endereço.
+   * Razão social, CNAE e fundação são os oficiais; o resto só entra onde está em branco. Nada grava antes do Salvar.
+   */
+  async function buscarDadosDoCnpj() {
+    const m = validarFormato("cnpj", emp.cnpj);
+    if (m || !digitos(emp.cnpj ?? "")) { errosEmpresa.validar({ cnpj: m || "Informe o CNPJ." }); return; }
+    setBuscandoCnpj(true);
     try {
-      const r = await fetch(`/api/cnpj/${digitos(emp.cnpj ?? "")}`);
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setNotaCnpj(d.erro ?? "Não foi possível consultar o CNPJ. Preencha manualmente."); return; }
-      const novo = { ...completarVazios(emp, d, ["nome", "nomeFantasia", "telefone", "email"]), ...enderecoDaConsulta(d, emp) };
-      setEmp((e) => ({ ...e, ...novo }));
-      setNotaCnpj(Object.keys(novo).length ? "Campos vazios preenchidos com os dados da Receita. Confira antes de salvar." : "Nada a preencher: os campos já têm dados.");
-    } catch { setNotaCnpj("Sem conexão. Tente de novo."); } finally { setConsultandoCnpj(false); }
+      const res = await fetch(`/api/cnpj/${digitos(emp.cnpj)}`);
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { errosEmpresa.validar({ cnpj: d.erro ?? "Não foi possível consultar o CNPJ." }); return; }
+      setEmp((e) => ({
+        ...e, ...enderecoDaConsulta(d, e),
+        nome: d.nome || e.nome, nomeFantasia: e.nomeFantasia || d.nomeFantasia || "",
+        ...(podeFiscal && d.cnae && { cnaePrincipal: formatarCnae(d.cnae) }),
+        dataFundacao: d.dataAbertura || e.dataFundacao, email: e.email || d.email || "", telefone: e.telefone || d.telefone || "",
+      }));
+      toast("Dados do CNPJ preenchidos. Confira e salve.");
+    } catch { errosEmpresa.validar({ cnpj: "Sem conexão. Tente de novo." }); } finally { setBuscandoCnpj(false); }
   }
 
   /** O que a tela já sabe antes de mandar: razão social, e-mail e o formato do que foi trocado */
@@ -258,14 +283,17 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           <h2 className="text-lg font-semibold text-ink">Dados da empresa</h2>
         </div>
 
+        <IndiceEmpresa />
         <ResumoDeErros />
         {!podeEditar && <SomenteLeitura />}
         <fieldset disabled={!podeEditar} className="space-y-6 min-w-0">
 
         {/* Logo */}
         <FormSection title="Logomarca">
-          {/* A logo grava sozinha no envio: não arma o "Sair sem salvar?" */}
-          <input ref={logoInputRef} type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" data-sem-aviso />
+          {/* A logo grava no Salvar do recorte: não arma o "Sair sem salvar?" */}
+          <input ref={logoInputRef} type="file" accept="image/*" onChange={escolherLogo} className="hidden" data-sem-aviso />
+          {/* Fora do espaçamento entre os blocos: a margem empurraria o fundo da janela */}
+          <div className="contents"><RecortarLogo arquivo={logoEscolhida} salvando={uploadingLogo} onCancelar={() => setLogoEscolhida(null)} onSalvar={(f) => void gravarLogo(f)} /></div>
           {logo ? (
             <div className="flex items-center gap-4">
               <img src={logo} alt="Logo" className="w-20 h-20 object-contain rounded-lg border border-surface-border bg-white p-1" />
@@ -287,7 +315,18 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           )}
         </FormSection>
 
+        <Ancora id="empresa-dados" />
         <FormSection title="Informações">
+          {/* A ordem do Conta Azul: o CNPJ primeiro (com Buscar dados), depois os nomes, o CNAE, a fundação e o regime */}
+          <FormGrid>
+            <FormField label="CNPJ" name="cnpj" formato="cnpj">
+              <div className="flex gap-2">
+                <Input value={emp.cnpj} onChange={(e) => updateEmp("cnpj", e.target.value)} disabled={cnpjTravado} className="flex-1 min-w-0" />
+                <Button type="button" variant="secondary" onClick={() => void buscarDadosDoCnpj()} loading={buscandoCnpj} className="shrink-0" data-buscar-cnpj>Consultar</Button>
+              </div>
+            </FormField>
+          </FormGrid>
+          {cnpjTravado && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2" data-cnpj-travado>{AVISO_CNPJ_TRAVADO}</p>}
           <FormGrid>
             <FormField label="Razão social" name="nome" required>
               <Input caixa="nome" value={emp.nome} onChange={(e) => updateEmp("nome", e.target.value)} />
@@ -297,24 +336,33 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             </FormField>
           </FormGrid>
           <FormGrid>
-            <FormField label="CNPJ" name="cnpj" formato="cnpj">
-              <Input value={emp.cnpj} onChange={(e) => updateEmp("cnpj", e.target.value)} />
+            <FormField
+              label="CNAE principal" name="cnaePrincipal"
+              dica="Usado na NFS-e dos serviços que não têm CNAE próprio. Formato: 0000-0/00."
+              hint={podeFiscal ? undefined : "Somente leitura: requer a permissão Financeiro › Fiscal."}
+            >
+              <CampoCnae value={emp.cnaePrincipal} onChange={(v) => updateEmp("cnaePrincipal", v)} disabled={!podeFiscal || !podeEditar} />
+            </FormField>
+            <FormField label="Data de fundação" name="dataFundacao" valor={emp.dataFundacao}>
+              <InputData value={emp.dataFundacao} onChange={(iso) => updateEmp("dataFundacao", iso)} disabled={!podeEditar} />
+            </FormField>
+          </FormGrid>
+          <FormGrid>
+            {/* Como a inscrição municipal: o regime se muda só em Dados fiscais, porque vale para as notas */}
+            <FormField label="Regime de tributação">
+              <p className="min-h-[42px] flex items-center gap-3 flex-wrap text-sm" data-regime-tributario>
+                <span className={regimeTributario ? "text-ink" : "text-ink-subtle"}>{regimeTributario ? LABEL_REGIME[regimeTributario as Regime] ?? regimeTributario : "Não informado"}</span>
+                {podeFiscal && <Link href={hrefSecaoConfig("dados-fiscais")} className="font-medium text-primary-600 hover:text-primary-700">Editar em Dados fiscais</Link>}
+              </p>
             </FormField>
             <FormField label="E-mail" name="email" formato="email" required>
               <Input value={emp.email} onChange={(e) => updateEmp("email", e.target.value)} type="email" />
             </FormField>
           </FormGrid>
-          {/* Sem endereço (empresa nova, pelo cadastro público): a Receita preenche o que falta */}
-          {cnpjCompleto(emp.cnpj) && !temEndereco(emp) && (
-            <div className="flex flex-wrap items-center gap-3">
-              <Button type="button" variant="secondary" onClick={() => void consultarCnpj()} loading={consultandoCnpj} data-consultar-cnpj-empresa>Consultar CNPJ</Button>
-            </div>
-          )}
-          {notaCnpj && <p role="status" className="text-sm text-ink-muted" data-nota-cnpj-empresa>{notaCnpj}</p>}
           <div data-campos-timbre>
             <FormGrid>
-              <FormField label="Inscrição estadual" name="inscricaoEstadual" dica="Impressa no cabeçalho do orçamento. Em branco, não é exibida. Informe “Isento” quando for o caso.">
-                <Input value={emp.inscricaoEstadual} onChange={(e) => updateEmp("inscricaoEstadual", e.target.value)} maxLength={30} placeholder="Ex.: 123.456.789.110" />
+              <FormField label="Inscrição estadual" name="inscricaoEstadual" dica="Impressa no cabeçalho do orçamento. Em branco, não é exibida.">
+                <CampoInscricaoEstadual value={emp.inscricaoEstadual} onChange={(v) => updateEmp("inscricaoEstadual", v)} />
               </FormField>
               {/* CF-08 (Edione, 17/12): a inscrição municipal se edita só em Dados fiscais; aqui ela só aparece */}
               <FormField label="Inscrição municipal" dica="Impressa no cabeçalho do orçamento. Em branco, não é exibida.">
@@ -325,18 +373,6 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
               </FormField>
             </FormGrid>
           </div>
-          <FormGrid>
-            <FormField
-              label="CNAE principal" name="cnaePrincipal"
-              dica="Usado na NFS-e dos serviços que não têm CNAE próprio. Formato: 0000-0/00."
-              hint={podeFiscal ? undefined : "Somente leitura: requer a permissão Financeiro › Fiscal."}
-            >
-              <Input
-                value={emp.cnaePrincipal} onChange={(e) => updateEmp("cnaePrincipal", e.target.value)}
-                disabled={!podeFiscal} maxLength={12} inputMode="numeric" placeholder="Ex.: 4322-3/02" data-campo="cnae-principal"
-              />
-            </FormField>
-          </FormGrid>
           <FormGrid cols={3}>
             <FormField label="Telefone" name="telefone" formato="telefone">
               <PhoneInput value={emp.telefone} onChange={(e: any) => updateEmp("telefone", e.target.value)} placeholder="(00) 0000-0000" />
@@ -350,6 +386,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           </FormGrid>
         </FormSection>
 
+        <Ancora id="empresa-endereco" />
         <FormSection title="Endereço" dica="Usado no cálculo da distância até os clientes e na busca do município da NFS-e.">
           <CampoCep nome="cep" valor={emp.cep} onValor={(v) => updateEmp("cep", v)}
             onEndereco={(d) => setEmp((e) => ({ ...e, ...enderecoDoCep(e, d, { logradouro: "endereco", bairro: "bairro", cidade: "cidade", estado: "estado" }) }))} />
@@ -381,6 +418,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           )}
         </FormSection>
 
+        <Ancora id="empresa-banco" />
         <FormSection title="Dados bancários" dica="Exibidos no orçamento enviado ao cliente (link e impressão). Campos em branco não são exibidos.">
           <FormGrid cols={3}>
             <FormField label="Banco"><Input value={emp.bancoNome} onChange={(e) => updateEmp("bancoNome", e.target.value)} placeholder="Ex.: Banco Inter (077)" maxLength={80} /></FormField>
@@ -401,12 +439,15 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
         </fieldset>
 
         {podeEditar && (
-          <div className="flex justify-end pt-2 border-t border-surface-linha">
+          <div className="flex justify-end py-3 -mx-6 px-6 border-t border-surface-linha sticky -bottom-5 z-20 bg-white" data-rodape-empresa>
+            <Button type="button" variant="secondary" className="mr-auto" disabled={salvandoEmpresa} data-cancelar-empresa
+              onClick={() => { setEmp(gravados()); errosEmpresa.limparTudo(); marcarFormularioSalvo(); }}>Cancelar</Button>
             <Button onClick={salvarEmpresa} loading={salvandoEmpresa} data-salvar-empresa>Salvar dados da empresa</Button>
           </div>
         )}
 
         {/* A lista grava cada ação na hora (fora do "Salvar dados da empresa") */}
+        <Ancora id="empresa-rt" />
         <FormSection title="Responsáveis técnicos" dica={DICA_RTS}>
           <ResponsaveisTecnicos inicial={tecnicosRt} podeEditar={permissoes.pode("equipes", "gerenciar")} podePrincipal={podeEditar} />
         </FormSection>
