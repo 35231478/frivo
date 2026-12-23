@@ -359,11 +359,13 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   const encerradaEm = pmoc ? vigenciaEncerradaEm(pmoc) : null;
   // PMOC C4: os meses que já têm relatório mensal (do início do plano até o mês atual)
   const mesesRelatorio = pmoc ? mesesDoRelatorio(pmoc, hojeISO()) : [];
-  const principal: "publicar" | "enviar" | "renovar" | "reativar" | null = !pmoc ? null
+  // Enviar ao cliente pede "Editar"; quem só visualiza vê e baixa
+  const podeEnviar = pode("pmoc", "editar");
+  const principal: "publicar" | "enviar" | "ver" | "renovar" | "reativar" | null = !pmoc ? null
     : !pmoc.ativo ? (pode("pmoc", "editar") ? "reativar" : null)
     : pmoc.status === "RASCUNHO" ? (somenteLeitura ? null : "publicar")
     : situacaoPmoc(pmoc).status === "EXPIRADO" && pode("pmoc", "criar") ? "renovar"
-    : "enviar";
+    : podeEnviar ? "enviar" : "ver";
   const temArt = !removerArt && !!pmoc?.artArquivoNome;
   // Anotações 01/12 (D): com a ART do cadastro, o arquivo é o dela (o anexo antigo do plano só aparece sem ART do cadastro)
   const arquivoDoCadastro = form.artId ? (pmoc?.artId === form.artId ? pmoc?.art?.arquivoNome ?? null : null) : null;
@@ -400,6 +402,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               </button>
             )}
             {principal === "enviar" && <PmocEnviar pmocId={pmoc.id} bloqueio={bloqueioEnvio(pmoc)} destino={destino} encerradaEm={encerradaEm} meses={mesesRelatorio} aoEnviar={() => setHistoricoVersao((v) => v + 1)} />}
+            {principal === "ver" && <PmocEnviar pmocId={pmoc.id} bloqueio={null} meses={mesesRelatorio} soVer />}
             {principal === "renovar" && <PmocRenovar pmocId={pmoc.id} principal />}
             {principal === "reativar" && (
               <InativarRegistro url={`/api/pmocs/${pmoc.id}`} modulo="pmoc" acaoReativar="editar" variante="botao" ativo={false} nome={pmoc.nome} entidade="PMOC" comMotivo={false}
@@ -411,7 +414,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               {(fechar) => (
                 <>
                   <ItemMenu id="baixar" icone={Download} href={`/api/pmocs/${pmoc.id}/documento`}>Baixar documento</ItemMenu>
-                  {principal !== "enviar" && <ItemMenu id="enviar" icone={Send} onClick={() => { fechar(); setAcaoMenu("enviar"); }}>Enviar ao cliente</ItemMenu>}
+                  {podeEnviar && principal !== "enviar" && <ItemMenu id="enviar" icone={Send} onClick={() => { fechar(); setAcaoMenu("enviar"); }}>Enviar ao cliente</ItemMenu>}
                   {!somenteLeitura && pmoc.status === "PUBLICADO" && (
                     <ItemMenu id="rascunho" icone={Undo2} onClick={() => { fechar(); salvar("RASCUNHO"); }}>Voltar para rascunho</ItemMenu>
                   )}
