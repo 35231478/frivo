@@ -35,6 +35,7 @@ describe("resumo da faixa do topo", () => {
   });
   it("o \"Dados inválidos\" genérico (ou a mesma frase do campo) não vira faixa à parte", () => {
     expect(resumoDosErros({ geral: "Dados inválidos. Confira os campos e tente de novo.", campos: { nome: "Informe o nome." } })!.texto).toBe("Informe o nome.");
+    expect(resumoDosErros({ geral: "Dados inválidos", campos: { nome: "Informe o nome." } })!.texto).toBe("Informe o nome.");
     expect(resumoDosErros({ geral: "Informe o nome.", campos: { nome: "Informe o nome." } })!.quantos).toBeNull();
   });
   it("plural e singular", () => {

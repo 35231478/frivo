@@ -88,7 +88,7 @@ function Assistente({ onConcluido }: { onConcluido: () => void }) {
       for (let t = 0; t < 2 && !r; t++) { try { r = await fetch("/api/importacao/fotos-equipamentos", { method: "POST", body: fd }); } catch { r = null; } }
       const d = await r?.json().catch(() => ({})) ?? {};
       if (!r?.ok) {
-        todos.push(...pedaco.map((linha) => ({ linha, ok: false, erro: d.erro ?? "erro de conexão" })));
+        todos.push(...pedaco.map((linha) => ({ linha, ok: false, erro: d.erro ?? "sem conexão" })));
         if (r && r.status < 500) { setErro(d.erro ?? "A importação parou."); break; }
       } else {
         loteId = d.loteId || loteId;

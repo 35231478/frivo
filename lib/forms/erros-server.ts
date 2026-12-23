@@ -24,6 +24,6 @@ export function errosNosCampos(campos: ErrosDeCampo, erro?: string, status = 400
  * A validação do zod que falhou: o mesmo `{ erro: "Dados inválidos", detalhes: flatten() }` de antes (não quebra
  * ninguém) + `campos` com o caminho de cada erro ("itens.2.quantidade" numa tabela).
  */
-export function erroDeValidacao(error: ZodError, erro = "Dados inválidos", status = 400) {
+export function erroDeValidacao(error: ZodError, erro = "Dados inválidos. Confira os campos e tente de novo.", status = 400) {
   return NextResponse.json({ erro, detalhes: error.flatten(), campos: camposDoZod(error.issues) }, { status });
 }
