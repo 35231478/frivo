@@ -184,7 +184,7 @@ describe("EML-12 e 13: botão certo, valores escapados e a lista de variáveis",
     expect(substituirVariaveisHtml("<p>{{cliente_nome}}</p>{{lista_pendencias}}", vars)).toBe("<p>Clima &amp; &lt;Cia&gt; &quot;SA&quot;</p><ul><li>OS-1</li></ul>");
     expect(substituirVariaveis("{{cliente_nome}}", vars)).toBe('Clima & <Cia> "SA"');
     expect(montarEmailHtml({ empresa: EMPRESA, corpoHtml: "" })).toContain("Clima &amp; Cia");
-    expect(ler("lib/email.ts")).toContain("const corpoHtml = substituirVariaveisHtml(corpoBase, vars);");
+    expect(ler("lib/email.ts")).toContain("const corpoHtml = substituirVariaveisHtml(corpoBase, vars) + quadroDeValores(p.valores);");
   });
 
   it("toda variável usada num modelo de fábrica está na lista do editor", () => {
@@ -200,7 +200,7 @@ describe("ROBO-03: o assunto do PMOC não repete \"PMOC\"", () => {
 
   it("o plano que já se chama \"PMOC …\" não ganha outro do modelo", () => {
     expect(substituirVariaveis(modelo.assunto, vars)).toBe("PMOC 2026/2027 — Clínica Vitta — Polar Climatização");
-    expect(substituirVariaveis(mensal.assunto, vars)).toBe("Relatório de maio de 2026 — PMOC 2026/2027 — Clínica Vitta");
+    expect(substituirVariaveis(mensal.assunto, vars)).toBe("Relatório de maio de 2026 — PMOC 2026/2027 — Clínica Vitta — Polar Climatização");
     expect(substituirVariaveisHtml("<p>Segue o PMOC <strong>{{pmoc_nome}}</strong>.</p>", vars)).not.toMatch(/PMOC\s+<strong>PMOC/);
     expect(substituirVariaveisHtml("<p>Segue o PMOC {{pmoc_nome}}.</p>", vars)).toBe("<p>Segue o PMOC 2026/2027 — Clínica Vitta.</p>");
   });

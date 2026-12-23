@@ -188,7 +188,7 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
             <input type="checkbox" checked={proposta.exigePcAntesNf}
               onChange={(e) => onChange({ exigePcAntesNf: e.target.checked })}
               className="w-4 h-4 rounded border-surface-border text-primary-600 focus:ring-primary-500" />
-            Exige Pedido de Compra (PC) antes da emissão da NF
+            Exige pedido de compra (PC) antes da emissão da NF
           </label>
         </FormSection>
       </div>

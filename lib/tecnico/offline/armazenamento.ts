@@ -17,4 +17,4 @@ export async function protegerArmazenamento(nav: Pick<Navigator, "storage"> | un
   }
 }
 
-export const MSG_SEM_ESPACO = "Não deu para guardar no aparelho (sem espaço?). Libere espaço e toque de novo.";
+export const MSG_SEM_ESPACO = "Não foi possível guardar no aparelho. Libere espaço e toque de novo.";

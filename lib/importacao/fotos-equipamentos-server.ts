@@ -218,7 +218,7 @@ export async function desfazerLoteFotos(loteId: string, ctx: CtxLote & { usuario
     const agora = new Date();
     if (fechar.length) await tx.importacaoLoteItem.updateMany({ where: { loteId, empresaId: ctx.empresaId, registroId: { in: fechar } }, data: { desfeitoEm: agora } });
     await tx.importacaoLote.update({ where: { id: loteId }, data: { desfeitoEm: agora, desfeitoPorId: usuarioId, apagados: { increment: p.apagar.length } } });
-    return { apagados: p.apagar.length, ficam: p.ficam, atualizados: 0 };
+    return { apagados: p.apagar.length, ficam: p.ficam, atualizados: 0, restantes: 0 };
   }, { timeout: 60_000, maxWait: 10_000 });
 }
 

@@ -31,16 +31,16 @@ const ctx = (o: Partial<ContextoImportacao> = {}): ContextoImportacao => ({
 
 /* ═════════════ Motor ═════════════ */
 describe("ligar colunas (motor)", () => {
-  const cab = ["Nome do Cliente", "CPF/CNPJ", "Cidade", "Telefone principal", "linha_original", null, "Obs"];
+  const cab = ["Denominação", "CPF/CNPJ", "Cidade", "Telefone principal", "linha_original", null, "Obs"];
 
   it("o que a pessoa ligou vence o automático; null desliga; uma coluna da planilha liga a uma só; o resto segue automático", () => {
     const auto = mapearCabecalho(cab, COLS);
     expect(auto.mapa.has("nome")).toBe(false);
     expect(auto.mapa.get("cnpj_cpf")).toBe(1);
     expect(auto.mapa.get("cidade")).toBe(2);
-    expect(auto.ignoradas).toEqual(["Nome do Cliente", "Telefone principal"]); // "Obs" casa o apelido de observações
+    expect(auto.ignoradas).toEqual(["Denominação", "Telefone principal"]); // "Obs" casa o apelido de observações
 
-    const m = mapearCabecalho(cab, COLS, { nome: "Nome do Cliente", telefone: " Telefone principal ", cidade: null, celular: "Telefone principal" });
+    const m = mapearCabecalho(cab, COLS, { nome: "Denominação", telefone: " Telefone principal ", cidade: null, celular: "Telefone principal" });
     expect(m.mapa.get("nome")).toBe(0);
     expect(m.mapa.get("telefone")).toBe(3);
     expect(m.mapa.has("cidade")).toBe(false); // "não importar" vence o reconhecimento automático
@@ -60,7 +60,7 @@ describe("ligar colunas (motor)", () => {
   it("ligacaoColunas: cabeçalho sem vazios nem colunas de serviço; o que ficou ligado; as obrigatórias que faltam", () => {
     const { mapa } = mapearCabecalho(cab, COLS);
     expect(ligacaoColunas(cab, COLS, mapa)).toMatchObject({
-      cabecalho: ["Nome do Cliente", "CPF/CNPJ", "Cidade", "Telefone principal", "Obs"],
+      cabecalho: ["Denominação", "CPF/CNPJ", "Cidade", "Telefone principal", "Obs"],
       ligadas: { nome: null, cnpj_cpf: "CPF/CNPJ", cidade: "Cidade", observacoes: "Obs", telefone: null },
       faltando: ["nome"],
     });
@@ -74,9 +74,9 @@ describe("ligar colunas (motor)", () => {
     expect(erro).toBeInstanceOf(ErroImportacao);
     expect((erro as ErroColunas).message).toMatch(/^Faltam colunas obrigatórias: nome\. Ligue cada uma/);
     expect((erro as ErroColunas).ligar.faltando).toEqual(["nome"]);
-    const a = analisar(tabela, IMPORTACOES.clientes, ctx(), { nome: "Nome do Cliente" });
+    const a = analisar(tabela, IMPORTACOES.clientes, ctx(), { nome: "Denominação" });
     expect(a.resumo).toMatchObject({ criar: 1, erros: 0 });
-    expect(a.colunas.ligadas.nome).toBe("Nome do Cliente");
+    expect(a.colunas.ligadas.nome).toBe("Denominação");
   });
 
   it("lerLigacoes: vazio = nada; só colunas do modelo, texto até 200 ou null; JSON quebrado, lista, número → erro", () => {
@@ -203,7 +203,7 @@ function rede(respostas: { status: number; json: unknown }[]) {
   }));
   return enviados;
 }
-const LIGAR = { cabecalho: ["Nome do Cliente", "CPF/CNPJ", "Telefone principal"], ligadas: { ...Object.fromEntries(COLS.map((c) => [c.chave, null])), cnpj_cpf: "CPF/CNPJ" }, faltando: ["nome"] };
+const LIGAR = { cabecalho: ["Denominação", "CPF/CNPJ", "Telefone principal"], ligadas: { ...Object.fromEntries(COLS.map((c) => [c.chave, null])), cnpj_cpf: "CPF/CNPJ" }, faltando: ["nome"] };
 const PREVIA = (ligadas = LIGAR.ligadas) => ({
   podeAtualizar: true,
   analise: { linhas: [{ linha: 2, status: "criar", rotulo: "Hospital", erros: [], valores: {} }], resumo: { total: 1, criar: 1, atualizar: 0, erros: 0, avisos: 0 }, colunasIgnoradas: [], colunas: { ...LIGAR, ligadas, faltando: [] } },
@@ -233,7 +233,7 @@ describe("tela de importação: clientes → unidades → contatos", () => {
   });
 
   it("falta coluna: abre o 'Ligar colunas'; aplicar só com as obrigatórias; o mapa vai na prévia e na confirmação; observações no resultado", async () => {
-    const ligadas = { ...LIGAR.ligadas, nome: "Nome do Cliente", telefone: "Telefone principal" };
+    const ligadas = { ...LIGAR.ligadas, nome: "Denominação", telefone: "Telefone principal" };
     const enviados = rede([
       { status: 400, json: { erro: "Faltam colunas obrigatórias: nome.", ligar: LIGAR } },
       { status: 200, json: PREVIA(ligadas) },
@@ -246,7 +246,7 @@ describe("tela de importação: clientes → unidades → contatos", () => {
     expect(enviados[0].get("ligacoes")).toBeNull();
     expect($("[data-ligar-colunas]")!.textContent).toMatch(/A planilha não tem a coluna nome com esse nome/);
     expect(($("[data-acao='aplicar-ligacao']") as HTMLButtonElement).disabled).toBe(true);
-    expect($$("[data-ligacao='nome'] option").map((o) => o.textContent)).toEqual(["— não importar —", "Nome do Cliente", "CPF/CNPJ", "Telefone principal"]);
+    expect($$("[data-ligacao='nome'] option").map((o) => o.textContent)).toEqual(["— não importar —", "Denominação", "CPF/CNPJ", "Telefone principal"]);
     expect(($("[data-ligacao='cnpj_cpf']") as HTMLSelectElement).value).toBe("CPF/CNPJ");
 
     // a mesma coluna da planilha não liga duas vezes: escolher de novo tira da anterior
@@ -255,7 +255,7 @@ describe("tela de importação: clientes → unidades → contatos", () => {
     expect(($("[data-ligacao='nome']") as HTMLSelectElement).value).toBe("");
     expect(($("[data-acao='aplicar-ligacao']") as HTMLButtonElement).disabled).toBe(true);
     expect($("[data-ligar-colunas]")!.textContent).toMatch(/Falta ligar: nome\./);
-    await escolher("[data-ligacao='nome']", "Nome do Cliente");
+    await escolher("[data-ligacao='nome']", "Denominação");
     expect(($("[data-acao='aplicar-ligacao']") as HTMLButtonElement).disabled).toBe(false);
 
     await clicar("[data-acao='aplicar-ligacao']");
@@ -272,7 +272,7 @@ describe("tela de importação: clientes → unidades → contatos", () => {
   });
 
   it("'Conferir como as colunas foram ligadas' reabre o painel; um arquivo novo começa sem a ligação anterior", async () => {
-    const ligadas = { ...LIGAR.ligadas, nome: "Nome do Cliente" };
+    const ligadas = { ...LIGAR.ligadas, nome: "Denominação" };
     const enviados = rede([
       { status: 200, json: PREVIA(ligadas) },
       { status: 200, json: PREVIA(ligadas) },
@@ -281,7 +281,7 @@ describe("tela de importação: clientes → unidades → contatos", () => {
     await montar();
     await escolherArquivo();
     await clicar("[data-acao='abrir-ligacao']");
-    expect(($("[data-ligacao='nome']") as HTMLSelectElement).value).toBe("Nome do Cliente");
+    expect(($("[data-ligacao='nome']") as HTMLSelectElement).value).toBe("Denominação");
     await escolher("[data-ligacao='telefone']", "Telefone principal");
     await clicar("[data-acao='aplicar-ligacao']");
     expect(JSON.parse(String(enviados[1].get("ligacoes"))).telefone).toBe("Telefone principal");
