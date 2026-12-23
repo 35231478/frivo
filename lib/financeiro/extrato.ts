@@ -36,7 +36,7 @@ export const CONTA_EM_BRANCO = "branco";
 export interface ReceberEmAberto extends ContaDaSerie {
   id: string; numero: string; descricao: string; nome: string;
   valor: unknown; valorRecebido: unknown; status: string;
-  dataVencimento: Date | string | null; excluidaEm?: Date | string | null;
+  dataVencimento: Date | string | null; previsaoRecebimento?: Date | string | null; excluidaEm?: Date | string | null;
   contaBancariaId: string | null;
   categoriaId?: string | null; categoria?: string | null; centroCustoId?: string | null;
 }
@@ -44,7 +44,7 @@ export interface ReceberEmAberto extends ContaDaSerie {
 export interface PagarEmAberto {
   id: string; numero: string; descricao: string; nome: string;
   valorTotal: unknown; saldoRestante: unknown; status: string;
-  dataVencimento: Date | string | null;
+  dataVencimento: Date | string | null; previsaoPagamento?: Date | string | null;
   /** A conta de onde vai sair (o P0 do contas a pagar cria; até lá, sem conta) */
   contaBancariaId?: string | null;
   categoriaId?: string | null; centroCustoId?: string | null;
@@ -82,6 +82,10 @@ export interface LinhaExtrato extends Omit<Movimento, "origem"> {
   situacao: SituacaoExtrato;
   /** O status gravado da conta em aberto (o selo da lista de cada uma) */
   status: string | null;
+  /** Em aberto: o vencimento ("AAAA-MM-DD"), quando o dia da linha é a data de previsão e não ele */
+  vencimento?: string;
+  /** Em aberto, com a previsão já passada e o vencimento ainda por vir: não está vencida, mas não entra no saldo de um dia que já foi */
+  previsaoPassada?: true;
   /** O saldo depois desta linha (só das contas escolhidas) */
   saldo: number;
   /** A linha mexeu no saldo (montarExtrato marca): a vencida em aberto e o movimento de antes do saldo inicial não */
@@ -128,6 +132,17 @@ export const ROTULO_AGENDAMENTO_EXTRATO = { AGENDADO: "Agendado", NAO_AGENDADO: 
 /** Recorrência (Mais filtros): a conta veio de uma repetição ou não */
 export const ROTULO_RECORRENCIA_EXTRATO = { SIM: "Com recorrência", NAO: "Sem recorrência" } as const;
 
+/**
+ * O dia e a situação da conta em aberto (23/12/2026, como o Previsto do Fluxo mensal e o Conta Azul): a data de previsão;
+ * sem ela, o vencimento. A vencida com previsão de hoje em diante volta à projeção, no dia previsto. A que ainda não
+ * venceu nunca aparece como Vencido, mesmo com a previsão já passada.
+ */
+export function diaEmAberto(vencimento: Date | string, previsao: Date | string | null | undefined, hoje: string): Pick<LinhaExtrato, "dia" | "situacao" | "vencimento" | "previsaoPassada"> {
+  const vence = chaveDiaCivil(vencimento), dia = previsao ? chaveDiaCivil(previsao) : vence;
+  const passada = dia < hoje && vence >= hoje;
+  return { dia, situacao: passada ? "EM_ABERTO" : situacaoEmAberto(dia, hoje), ...(dia !== vence && { vencimento: vence }), ...(passada && { previsaoPassada: true as const }) };
+}
+
 /** A situação de uma linha em aberto pelo dia: Vencido (antes de hoje) ou Em aberto */
 export const situacaoEmAberto = (dia: string, hoje: string): SituacaoExtrato => (dia < hoje ? "VENCIDO" : "EM_ABERTO");
 
@@ -135,29 +150,27 @@ export const situacaoEmAberto = (dia: string, hoje: string): SituacaoExtrato => 
  * A linha mexe no saldo? Realizada sim; em aberto só se não venceu (o Conta Azul não conta o que está em aberto de
  * parcela vencida). Se a regra mudar, muda aqui.
  */
-export const entraNoSaldo = (l: Pick<LinhaExtrato, "realizada" | "situacao">) => l.realizada || l.situacao !== "VENCIDO";
+export const entraNoSaldo = (l: Pick<LinhaExtrato, "realizada" | "situacao" | "previsaoPassada">) => l.realizada || (l.situacao !== "VENCIDO" && !l.previsaoPassada);
 
 /** As linhas em aberto (sem saldo ainda), de todas as datas */
 export function linhasEmAberto(e: { receber: ReceberEmAberto[]; pagar: PagarEmAberto[] }, hoje: string): LinhaExtrato[] {
   const lista: LinhaExtrato[] = [];
   for (const c of e.receber) {
     if (!receberEmAbertoValendo(c)) continue;
-    const dia = chaveDiaCivil(c.dataVencimento!);
     lista.push({
-      id: `ar-${c.id}`, origem: "RECEBER", tipo: "ENTRADA", dia, valor: reais(saldoReceber(c)),
+      id: `ar-${c.id}`, origem: "RECEBER", tipo: "ENTRADA", ...diaEmAberto(c.dataVencimento!, c.previsaoRecebimento, hoje), valor: reais(saldoReceber(c)),
       contaBancariaId: c.contaBancariaId ?? null, parcial: cent(c.valorRecebido) > 0, realizada: false,
-      situacao: situacaoEmAberto(dia, hoje), status: c.status, parcela: parcelaDe(c),
+      status: c.status, parcela: parcelaDe(c),
       contaId: c.id, numero: c.numero, descricao: c.descricao, nome: c.nome, href: hrefContaReceber(c.id),
       categoriaId: c.categoriaId ?? null, categoria: c.categoria ?? null, centroCustoId: c.centroCustoId ?? null, saldo: 0,
     });
   }
   for (const c of e.pagar) {
     if (!pagarEmAbertoValendo(c)) continue;
-    const dia = chaveDiaCivil(c.dataVencimento!);
     lista.push({
-      id: `ap-${c.id}`, origem: "PAGAR", tipo: "SAIDA", dia, valor: reais(cent(c.saldoRestante)), parcela: null,
+      id: `ap-${c.id}`, origem: "PAGAR", tipo: "SAIDA", ...diaEmAberto(c.dataVencimento!, c.previsaoPagamento, hoje), valor: reais(cent(c.saldoRestante)), parcela: null,
       contaBancariaId: c.contaBancariaId ?? null, parcial: cent(c.saldoRestante) < cent(c.valorTotal), realizada: false,
-      situacao: situacaoEmAberto(dia, hoje), status: c.status,
+      status: c.status,
       contaId: c.id, numero: c.numero, descricao: c.descricao, nome: c.nome, href: hrefContaPagar(c.id),
       categoriaId: c.categoriaId ?? null, categoria: null, centroCustoId: c.centroCustoId ?? null, saldo: 0,
     });
