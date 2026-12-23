@@ -26,7 +26,7 @@ const MAX_CONTAS = 20;
 const soFora = async (empresaId: string, semFolha: boolean): Promise<Prisma.ContaPagarWhereInput[]> => (semFolha ? [(await condicoesDaFolha(empresaId)).semFolha] : []);
 
 export async function contasParaDocumento(empresaId: string, docId: string, q: string, semFolha: boolean): Promise<ContaDoDocumento[]> {
-  const d = await detalheDoDocumento(empresaId, docId);
+  const d = await detalheDoDocumento(empresaId, docId, semFolha);
   if (!d) throw new ErroFila("Documento não encontrado.", 404);
   const texto = q.trim().slice(0, 100);
   const cnpj = d.leitura?.fornecedorDocumento?.replace(/\D/g, "") || null;

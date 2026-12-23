@@ -3,6 +3,7 @@ import { FormaPagamento } from "@prisma/client";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { ErroFila, lancarDocumento } from "@/lib/importacoes/servidor";
 
 type Params = { params: Promise<{ id: string }> };
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return erroDeValidacao(parsed.error);
   try {
-    return NextResponse.json(await lancarDocumento(u.empresaId, u.id ?? null, id, parsed.data), { status: 201 });
+    return NextResponse.json(await lancarDocumento(u.empresaId, u.id ?? null, id, parsed.data, semFolhaPara(u)), { status: 201 });
   } catch (e) {
     if (e instanceof ErroFila) return NextResponse.json({ erro: e.message }, { status: e.status });
     throw e;
