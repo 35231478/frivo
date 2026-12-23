@@ -30,6 +30,7 @@ import { LABELS_STATUS_CONTRATO, LABELS_TIPO_CONTRATO } from "@/lib/utils";
 import { FERRAMENTAS_ACOES } from "@/lib/ia/ferramentas-acoes";
 import { FERRAMENTAS_SEMANA } from "@/lib/ia/ferramentas-semana";
 import { FERRAMENTAS_FORMULARIOS } from "@/lib/ia/ferramentas-formularios";
+import { FERRAMENTAS_RELATORIO } from "@/lib/ia/ferramentas-relatorio";
 
 export type { ContextoIA, Ferramenta, ItemListaIA, ListaIA } from "@/lib/ia/base";
 
@@ -425,6 +426,8 @@ export const FERRAMENTAS: Ferramenta[] = [
   ...FERRAMENTAS_ACOES,
   // Fase 6: Sua semana (consulta e regra; as ações vêm preparadas como as da Fase 5)
   ...FERRAMENTAS_SEMANA,
+  // Achar um relatório pela descrição: só o link com o período, sem valor
+  ...FERRAMENTAS_RELATORIO,
 ];
 
 const POR_NOME = new Map(FERRAMENTAS.map((f) => [f.nome, f]));
@@ -439,8 +442,9 @@ export function podeUsar(f: Pick<Ferramenta, "exige" | "mostraValores">, ctx: Co
 /** Ferramentas que este usuário pode usar (só elas são oferecidas à IA). */
 export function ferramentasDisponiveis(ctx: ContextoIA) {
   const fs = FERRAMENTAS.filter((f) => podeUsar(f, ctx));
-  // Sua semana (Fase 6) serve vários assuntos e não pede permissão própria: sozinha, não abre o Frivo IA para o perfil
-  return fs.some((f) => f.nome !== "sua_semana") ? fs : [];
+  // Sem permissão própria (servem vários assuntos): sozinhas, não abrem o Frivo IA para o perfil. O técnico não abre relatório
+  const abrem = fs.some((f) => f.exige.length > 0);
+  return abrem ? fs.filter((f) => f.nome !== "abrir_relatorio" || !ehTecnico(ctx)) : [];
 }
 
 /** O id do módulo Frivo IA no catálogo (lib/modulos/catalogo): vendido à parte, nasce desligado. */
