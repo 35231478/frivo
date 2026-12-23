@@ -5,7 +5,8 @@ import { AVISO_SEM_CATEGORIA_CONTRATO, HREF_CATEGORIAS_PADRAO, vazioCategoriaDoC
 import { DICA_PRAZO_ATENDIMENTO, PrazosAtendimento } from "@/components/contratos/prazos-atendimento";
 import { JORNADA_PADRAO, regrasAtendimentoSchema, rotuloDaJornada, type RegraAtendimento } from "@/lib/atendimento/prazo";
 import { prazosDoFormulario, prazosParaOFormulario, type PrazosDoFormulario } from "@/lib/atendimento/formulario";
-import { useState, useEffect, useId, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { useIdDoForm } from "@/components/ui/use-id-do-form";
 import { useForm, Controller } from "react-hook-form";
 import { SelectCadastroRapido, CadastroRapidoModal, EditarNoContexto, usePodeCriar, type CampoRapido, type PermissaoCriar } from "@/components/ui/select-cadastro-rapido";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
@@ -163,7 +164,7 @@ interface ContratoFormProps {
 export function ContratoForm({ initialData, versao, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, novo, naVenda, aplicar = null, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null, daLicitacao: daLicitacaoProp }: ContratoFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const idForm = useId();
+  const idForm = useIdDoForm();
   const isEditing = !!initialData;
   // Editar só a próxima cobrança: a tela mostra só os itens e o valor dela (o contrato fica como está)
   const soProxima = isEditing && aplicar === "PROXIMA" && !!proximaParcela;
