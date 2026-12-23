@@ -425,11 +425,11 @@ describe.skipIf(!URL_PG)("conferência do estoque e da frota (PostgreSQL real)",
     expect(await lista("doc_vencendo")).toEqual(["D30", "HOJE"]);
     expect(await lista("revisao_vencida")).toEqual(["KM", "PASSOU"]);
     expect(await lista("revisao_proxima")).toEqual(["DATA", "KMFALTA"]); // o KM já está vencido (o selo dele diz isso)
-    // O sino conta os mesmos da lista que ele abre (com os inativos)
+    // O sino conta os mesmos da lista que ele abre: o veículo inativo (vendido, devolvido) não avisa mais
     const { contarAlertasVeiculos } = await import("@/lib/veiculo-server");
-    const noSino = await lista("documentos", "todos");
-    expect(noSino).toEqual(["D30", "HOJE", "INAT", "ONTEM"]);
-    expect((await contarAlertasVeiculos("e2")).documentosVencendo).toBe(4);
+    const noSino = await lista("documentos");
+    expect(noSino).toEqual(["D30", "HOJE", "ONTEM"]);
+    expect((await contarAlertasVeiculos("e2")).documentosVencendo).toBe(3);
     expect((await contarAlertasVeiculos("e1")).documentosVencendo).toBe(0);
     // Painel, "Próximos vencimentos": de hoje a 30 dias, sem o inativo; cada linha abre a ficha (a página é /editar)
     const { dadosVencimentos } = await import("@/lib/dashboard/visao-geral-server");
