@@ -15,6 +15,7 @@ import { POST as renovarContratoRota } from "@/app/api/contratos/[id]/renovacao/
 import { POST as lembreteRota } from "@/app/api/financeiro/inadimplentes/lembrete/route";
 import { POST as faturarMesRota } from "@/app/api/faturar-mes/route";
 import { executarCronograma } from "@/lib/pmoc-cronograma-server";
+import { executarContas } from "@/app/api/ia/acoes/executar-contas";
 import { REQUISITOS_ACAO } from "@/lib/ia/requisitos-acao";
 import { AUTONOMIA_DA_ACAO, MSG_NIVEL_SEM_PREPARO } from "@/lib/ia/autonomia";
 import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
@@ -41,8 +42,11 @@ const corpoSchema = z.object({ token: z.string().min(10).max(8000) }).strict();
 const ROTULO: Record<TipoAcao, string> = {
   criar_os: "Nova OS", agendar_visita: "Agendar visita", criar_cobranca: "Nova cobrança",
   gerar_os_pmoc: "Gerar as OS do PMOC", renovar_contrato: "Renovar contrato", lembrete_cobranca: "Lembrete de cobrança", faturar_mes: "Gerar as faturas do mês",
+  criar_despesa: "Nova despesa", baixar_pagar: "Informar pagamento", baixar_receber: "Informar recebimento", estornar_pagar: "Estornar pagamento", estornar_receber: "Estornar recebimento",
+  vencimento_pagar: "Alterar vencimento (a pagar)", vencimento_receber: "Alterar vencimento (a receber)",
 };
 const NOTA_HISTORICO = "Pelo chat do Frivo IA, com confirmação na tela.";
+const OBSERVACAO = `Lançada ${NOTA_HISTORICO.charAt(0).toLowerCase()}${NOTA_HISTORICO.slice(1)}`;
 
 const pedido = (base: string, caminho: string, metodo: string, dados: unknown) =>
   new NextRequest(new URL(caminho, base), { method: metodo, body: JSON.stringify(dados), headers: { "content-type": "application/json" } });
@@ -114,6 +118,8 @@ async function executarSemana(c: ConteudoProposta, ctx: ContextoIA, base: string
 async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string): Promise<Execucao> {
   const semana = await executarSemana(c, ctx, base);
   if (semana) return semana;
+  const contas = await executarContas(c, ctx, { pedido: (caminho, dados) => pedido(base, caminho, "POST", dados), erroDa, nota: OBSERVACAO });
+  if (contas) return contas;
   const d = c.dados as Record<string, any>;
   if (c.tipo === "criar_os") {
     const r = await criarOs(pedido(base, "/api/ordens", "POST", d));
@@ -136,14 +142,15 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string): Pro
     await prisma.osHistorico.create({ data: { ordemServicoId: os.id, usuarioId: ctx.usuarioId, acao: "Frivo IA", detalhes: `${texto} ${NOTA_HISTORICO}` } });
     return { ok: true, feito: { texto, href: `/ordens/${os.id}` }, registro: String(d.atividadeId) };
   }
-  const r = await criarContaReceber(pedido(base, "/api/contas-receber", "POST", { ...d, observacao: `Lançada ${NOTA_HISTORICO.charAt(0).toLowerCase()}${NOTA_HISTORICO.slice(1)}` }));
+  const r = await criarContaReceber(pedido(base, "/api/contas-receber", "POST", { ...d, observacao: OBSERVACAO }));
   if (!r.ok) return { ok: false, erro: await erroDa(r), status: r.status };
-  const conta = await r.json() as { id: string; numero?: string | null };
+  const conta = await r.json() as { id: string; numero?: string | null; parcelas?: unknown[] };
   const venc = String(d.dataVencimento).split("-").reverse().join("/");
+  const vezes = Array.isArray(d.parcelas) ? d.parcelas.length : 0;
   return {
     ok: true,
     feito: {
-      texto: `Cobrança${conta.numero ? ` ${conta.numero}` : ""} de ${formatarMoeda(Number(d.valor))} lançada, vencimento ${venc}.`,
+      texto: `Cobrança${conta.numero ? ` ${conta.numero}` : ""} de ${formatarMoeda(Number(d.valor))} lançada${vezes ? ` em ${vezes} parcelas, a primeira em ${venc}` : `, vencimento ${venc}`}.`,
       href: conta.numero ? `/financeiro/contas-receber?q=${encodeURIComponent(conta.numero)}&periodo=todos` : "/financeiro/contas-receber",
     },
     registro: conta.id,

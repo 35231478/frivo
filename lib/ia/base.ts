@@ -29,6 +29,8 @@ export interface Ferramenta<S extends z.ZodTypeAny = z.ZodTypeAny> {
   schema: Record<string, unknown>;
   /** Todas as permissões exigidas (E lógico). */
   exige: Requisito[];
+  /** Além de `exige`, ao menos uma destas (a ferramenta que serve dois lados confere o lado ao executar) */
+  exigeUma?: Requisito[];
   /** A resposta É valor em reais (contas, fluxo): o perfil técnico nunca recebe, nem com a permissão marcada */
   mostraValores?: boolean;
   executar: (input: z.infer<S>, ctx: ContextoIA) => Promise<unknown>;
