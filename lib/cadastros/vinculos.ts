@@ -8,19 +8,24 @@ import type { ModeloCadastro } from "@/lib/cadastros/registro";
  * histórico, porque excluir apagaria ou soltaria o vínculo. Tabela nova com chave para o cadastro entra sozinha.
  */
 
+/** Os cadastros do motor e o local do cliente */
+type ModeloComVinculo = ModeloCadastro | "unidade";
+
 /** As linhas que são do próprio cadastro (itens do kit, etapas do modelo): saem junto com ele e não contam como uso */
-const PROPRIAS: Partial<Record<ModeloCadastro, readonly string[]>> = {
+const PROPRIAS: Partial<Record<ModeloComVinculo, readonly string[]>> = {
   servico: ["ServicoMaterial", "ServicoMaterialEquipamento"],
   tabelaPreco: ["TabelaPrecoItem"],
   prazoTemplate: ["PrazoEtapaTemplate"],
   kitMaterial: ["KitMaterialItem"],
+  unidade: ["ContatoClienteLocal"],
 };
 /** Colunas que guardam o id sem chave estrangeira no banco */
-const SEM_CHAVE: Partial<Record<ModeloCadastro, readonly [modelo: string, campo: string, lista?: boolean][]>> = {
+const SEM_CHAVE: Partial<Record<ModeloComVinculo, readonly [modelo: string, campo: string, lista?: boolean][]>> = {
   produto: [["OrcamentoIaItem", "produtoId"]],
   servico: [["OrcamentoIaItem", "servicoId"], ["Contrato", "servicosNFSeIds", true]],
   categoriaProduto: [["ContagemEstoque", "categoriaProdutoId"]],
   tipoOs: [["ContratoRecorrenciaLocal", "tipoOsId"]],
+  unidade: [["ContratoRecorrenciaLocal", "unidadeId"]],
 };
 
 /** Nome de cada tabela para quem lê o aviso: [um, vários]. O que não estiver aqui soma em "outro registro" */
@@ -74,6 +79,8 @@ const NOMES: Record<string, [string, string]> = {
   OrcamentoEvento: ["envio ao cliente", "envios ao cliente"], ComissaoRevisao: ["comissão", "comissões"], ServicoAdicional: ["serviço adicional", "serviços adicionais"], OsAnexo: ["anexo de OS", "anexos de OS"],
   PedidoCompraEvento: ["envio ao fornecedor", "envios ao fornecedor"], DesempenhoPenalidade: ["penalidade", "penalidades"], DesempenhoFechamentoLinha: ["fechamento de desempenho", "fechamentos de desempenho"],
   PedidoCompraVinculo: ["nota de compra vinculada", "notas de compra vinculadas"],
+  // As que apontam para o local do cliente
+  ContratoUnidade: ["contrato", "contratos"], LaudoQualidadeAr: ["laudo da qualidade do ar", "laudos da qualidade do ar"],
   TipoProblema: ["tipo de problema", "tipos de problema"], Usuario: ["usuário", "usuários"],
 };
 const OUTRO: [string, string] = ["outro registro", "outros registros"];
@@ -86,7 +93,7 @@ export type ConsultaVinculo = { modelo: string; where: (id: string) => object };
 type SemChave = readonly (readonly [modelo: string, campo: string, lista?: boolean])[];
 
 /** As consultas que respondem "alguém usa este registro?" para um modelo */
-export const consultasDeVinculo = (modelo: ModeloCadastro) => consultasPara(modelo, PROPRIAS[modelo], SEM_CHAVE[modelo]);
+export const consultasDeVinculo = (modelo: ModeloComVinculo) => consultasPara(modelo, PROPRIAS[modelo], SEM_CHAVE[modelo]);
 
 /** O mesmo para qualquer modelo do banco (lib/exclusao: contrato, obra, equipamento…), com as partes e os ids soltos dele */
 export function consultasPara(modelo: string, proprias: readonly string[] = [], semChave: SemChave = []): ConsultaVinculo[] {
@@ -110,7 +117,7 @@ export function consultasPara(modelo: string, proprias: readonly string[] = [], 
 }
 
 /** Onde o registro está ligado, em qualquer situação (ativo, cancelado, histórico). Vazio = nada usa */
-export async function vinculosDoRegistro(modelo: ModeloCadastro, id: string): Promise<{ rotulo: string; total: number }[]> {
+export async function vinculosDoRegistro(modelo: ModeloComVinculo, id: string): Promise<{ rotulo: string; total: number }[]> {
   return contarVinculos(consultasDeVinculo(modelo), id);
 }
 

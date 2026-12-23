@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { idsManter } from "@/lib/cadastros/manter";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { perfilDoDestinatario } from "@/lib/nfe/natureza-sugerida";
@@ -16,12 +17,13 @@ export async function GET(req: NextRequest) {
   const clienteId = req.nextUrl.searchParams.get("clienteId") ?? "";
   if (!clienteId) return NextResponse.json({ unidades: [], contatos: [], cliente: null });
 
+  const manter = idsManter(req.nextUrl.searchParams);
   // A cidade do cadastro do cliente: o local do ISS do orçamento quando não há unidade escolhida (iss-orcamento)
   // Só SE há atraso (sem valor): quem vende precisa saber, e o valor continua com quem vê o financeiro
   const [unidades, contatos, cliente, atrasado] = await Promise.all([
     prisma.unidade.findMany({
-      where: { empresaId, clienteId, ativo: true },
-      select: { id: true, nome: true, principal: true, cidade: true, estado: true },
+      where: { empresaId, clienteId, ...(manter.length ? { OR: [{ ativo: true }, { id: { in: manter } }] } : { ativo: true }) },
+      select: { id: true, nome: true, principal: true, cidade: true, estado: true, ativo: true },
       orderBy: [{ principal: "desc" }, { nome: "asc" }],
     }),
     prisma.contatoCliente.findMany({

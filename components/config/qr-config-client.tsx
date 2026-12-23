@@ -1,5 +1,6 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,7 +9,7 @@ import { FormField } from "@/components/ui/form-field";
 import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
 import { toast } from "@/components/ui/avisos";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
-import type { ContatoQr, QrConfig } from "@/lib/qr-config";
+import { QR_CONFIG_PADRAO, type ContatoQr, type QrConfig } from "@/lib/qr-config";
 
 type BoolKey = { [K in keyof QrConfig]: QrConfig[K] extends boolean ? K : never }[keyof QrConfig];
 const SEM_CONTATO: ContatoQr = { whatsapp: "", site: "" };
@@ -50,18 +51,18 @@ export function QrConfigClient({ inicial, contatoEmpresa = SEM_CONTATO }: { inic
 
       <ToggleGroup title="Acesso público" dica="Informações exibidas na página aberta pelo QR Code.">
         <ToggleSwitch label="Página pública ativa" dica="Desativada, a página pública fica inacessível." checked={cfg.paginaPublicaAtiva} onChange={() => toggle("paginaPublicaAtiva")} />
-        <ToggleSwitch label="Mostrar histórico de manutenções" checked={cfg.mostrarHistorico} onChange={() => toggle("mostrarHistorico")} />
-        <ToggleSwitch label="Mostrar próxima manutenção agendada" checked={cfg.mostrarProximaManutencao} onChange={() => toggle("mostrarProximaManutencao")} />
+        <ToggleSwitch label="Mostrar histórico de manutenções" dica="As manutenções já feitas no equipamento, com a data." checked={cfg.mostrarHistorico} onChange={() => toggle("mostrarHistorico")} />
+        <ToggleSwitch label="Mostrar próxima manutenção agendada" dica="A data da próxima visita marcada para o equipamento." checked={cfg.mostrarProximaManutencao} onChange={() => toggle("mostrarProximaManutencao")} />
         <ToggleSwitch label="Mostrar dados do equipamento" dica="Modelo, marca e número de série." checked={cfg.mostrarDadosEquipamento} onChange={() => toggle("mostrarDadosEquipamento")} />
-        <ToggleSwitch label="Mostrar localização do equipamento" checked={cfg.mostrarLocalizacao} onChange={() => toggle("mostrarLocalizacao")} />
+        <ToggleSwitch label="Mostrar localização do equipamento" dica="O local e a unidade em que o equipamento está instalado." checked={cfg.mostrarLocalizacao} onChange={() => toggle("mostrarLocalizacao")} />
         <ToggleSwitch label="Mostrar a situação do PMOC" dica="Coberto pelo plano até quando, o responsável técnico e o registro, a última e a próxima manutenção do plano para o equipamento. Sem valores e sem o nome do plano. Sem plano em vigor, não aparece."
           checked={cfg.mostrarPmoc} onChange={() => toggle("mostrarPmoc")} />
       </ToggleGroup>
 
       <ToggleGroup title="Botões de contato" dica="Ações disponíveis para quem acessa o QR Code.">
-        <ToggleSwitch label='Botão "Falar conosco" via WhatsApp' checked={cfg.botaoWhatsapp} onChange={() => toggle("botaoWhatsapp")} />
-        <ToggleSwitch label='Botão "Solicitar orçamento"' checked={cfg.botaoOrcamento} onChange={() => toggle("botaoOrcamento")} />
-        <ToggleSwitch label='Botão "Abrir chamado"' checked={cfg.botaoChamado} onChange={() => toggle("botaoChamado")} />
+        <ToggleSwitch label='Botão "Falar conosco" via WhatsApp' dica="Abre a conversa com o WhatsApp para contato, informado abaixo." checked={cfg.botaoWhatsapp} onChange={() => toggle("botaoWhatsapp")} />
+        <ToggleSwitch label='Botão "Solicitar orçamento"' dica="O pedido entra no Frivo com o equipamento já identificado." checked={cfg.botaoOrcamento} onChange={() => toggle("botaoOrcamento")} />
+        <ToggleSwitch label='Botão "Abrir chamado"' dica="O chamado entra no Frivo com o equipamento já identificado." checked={cfg.botaoChamado} onChange={() => toggle("botaoChamado")} />
       </ToggleGroup>
 
       {/* D5 (05/12): vazio = o celular e o site dos Dados da empresa (o valor da empresa aparece como padrão) */}
@@ -78,16 +79,17 @@ export function QrConfigClient({ inicial, contatoEmpresa = SEM_CONTATO }: { inic
       </FormField>
 
       <ToggleGroup title="Restrições" dica="Ações que exigem login no portal do cliente.">
-        <ToggleSwitch label="Chamado somente para clientes logados no portal" checked={cfg.chamadoSomenteLogado} onChange={() => toggle("chamadoSomenteLogado")} />
-        <ToggleSwitch label="Histórico completo somente para clientes logados" checked={cfg.historicoSomenteLogado} onChange={() => toggle("historicoSomenteLogado")} />
-        <ToggleSwitch label="Formulário de orçamento somente para clientes logados" checked={cfg.orcamentoSomenteLogado} onChange={() => toggle("orcamentoSomenteLogado")} />
+        <ToggleSwitch label="Chamado somente para clientes logados no portal" dica="Ligado: quem lê o QR sem entrar no portal não abre chamado." checked={cfg.chamadoSomenteLogado} onChange={() => toggle("chamadoSomenteLogado")} />
+        <ToggleSwitch label="Histórico completo somente para clientes logados" dica="Ligado: quem lê o QR sem entrar no portal não vê o histórico completo." checked={cfg.historicoSomenteLogado} onChange={() => toggle("historicoSomenteLogado")} />
+        <ToggleSwitch label="Formulário de orçamento somente para clientes logados" dica="Ligado: quem lê o QR sem entrar no portal não pede orçamento." checked={cfg.orcamentoSomenteLogado} onChange={() => toggle("orcamentoSomenteLogado")} />
       </ToggleGroup>
 
       </fieldset>
 
       {podeEditar ? (
-        <div className="flex justify-end pt-2 border-t border-surface-linha">
-          <Button onClick={salvar} loading={salvando} data-salvar-qr>Salvar configurações</Button>
+        <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-surface-linha">
+          <VoltarAoPadrao aplicar={() => setCfg({ ...QR_CONFIG_PADRAO })} />
+          <Button onClick={salvar} loading={salvando} data-salvar-qr>Salvar</Button>
         </div>
       ) : (
         <SomenteLeitura />

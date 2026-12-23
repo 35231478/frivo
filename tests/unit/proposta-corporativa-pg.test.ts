@@ -270,7 +270,7 @@ describe.skipIf(!URL_PG)("Proposta corporativa: numeração, padrões, destinat�
     logar();
     // Limite
     const extra = await chamar("orcamentos", "POST", { clienteId: "c1", servicos: [ITEM], produtos: [] });
-    for (let i = 0; i < 12; i++) expect((await enviarArquivo(extra.json.id, `f${i}.pdf`, PDF, "application/pdf")).status).toBe(201);
+    for (let i = 0; i < 12; i++) expect((await enviarArquivo(extra.json.id, `f${i}.pdf`, new Uint8Array([...PDF, i]), "application/pdf")).status).toBe(201);
     expect((await enviarArquivo(extra.json.id, "f13.pdf", PDF, "application/pdf")).json.erro).toBe("A proposta aceita até 12 anexos (fotos e arquivos).");
     // Enviado: não muda mais
     await prisma.orcamento.update({ where: { id: extra.json.id }, data: { status: "ENVIADO" } });
@@ -308,7 +308,7 @@ describe.skipIf(!URL_PG)("Proposta corporativa: numeração, padrões, destinat�
     definirArmazenamento(mem);
     const criados: string[] = [];
     try {
-      const r = await enviarArquivo(orcId, "foto-fora.png", PNG, "image/png");
+      const r = await enviarArquivo(orcId, "foto-fora.png", new Uint8Array([...PNG, 0]), "image/png");
       expect(r.status).toBe(201);
       expect(r.json).not.toHaveProperty("conteudo");
       criados.push(r.json.id);
@@ -319,13 +319,14 @@ describe.skipIf(!URL_PG)("Proposta corporativa: numeração, padrões, destinat�
         const l = await prisma.orcamentoAnexo.findUnique({ where: { id } });
         expect([l.conteudo, l.arquivoPendente]).toEqual(["", false]);
         expect(l.chaveArquivo).toMatch(/^e1\/orcamento-anexo\//);
-        expect(Buffer.from(mem.arquivos.get(l.chaveArquivo)!.bytes).equals(Buffer.from(PNG))).toBe(true);
+        const esperado = Buffer.from(id === criados[0] ? [...PNG, 0] : PNG);
+        expect(Buffer.from(mem.arquivos.get(l.chaveArquivo)!.bytes).equals(esperado)).toBe(true);
         // a tela interna e o link público servem a mesma imagem, com cache
         const interna = await chamar("orcamentos/[id]/anexos/[anexoId]", "GET", undefined, { id: orcId, anexoId: id });
         expect([interna.status, interna.json, interna.res.headers.get("cache-control")]).toEqual([200, null, "private, max-age=2592000, immutable"]);
         const pub = await baixarPublico(token, id);
         expect([pub.status, pub.headers.get("content-type")]).toEqual([200, "image/png"]);
-        expect(Buffer.from(await pub.arrayBuffer()).equals(Buffer.from(PNG))).toBe(true);
+        expect(Buffer.from(await pub.arrayBuffer()).equals(esperado)).toBe(true);
       }
       // linha adulterada com chave de outra empresa: nunca é servida
       await prisma.orcamentoAnexo.update({ where: { id: criados[0] }, data: { chaveArquivo: "e2/orcamento-anexo/2027/05/x.png" }, select: { id: true } });
@@ -335,9 +336,9 @@ describe.skipIf(!URL_PG)("Proposta corporativa: numeração, padrões, destinat�
       await prisma.orcamentoAnexo.deleteMany({ where: { id: { in: criados } } });
     }
     // Sem armazenamento: fica no banco, marcado para migrar (o teste de cima)
-    const r = await enviarArquivo(orcId, "foto-banco.png", PNG, "image/png");
+    const r = await enviarArquivo(orcId, "foto-banco.png", new Uint8Array([...PNG, 1]), "image/png");
     const l = await prisma.orcamentoAnexo.findUnique({ where: { id: r.json.id } });
-    expect([l.conteudo, l.chaveArquivo, l.arquivoPendente]).toEqual([PNG_URL, null, true]);
+    expect([l.conteudo, l.chaveArquivo, l.arquivoPendente]).toEqual([`data:image/png;base64,${Buffer.from([...PNG, 1]).toString("base64")}`, null, true]);
     await prisma.orcamentoAnexo.delete({ where: { id: l.id } });
   });
 

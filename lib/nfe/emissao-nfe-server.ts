@@ -47,7 +47,7 @@ const SELECT_PRODUTO = {
 } as const;
 const SELECT_LINHA_ORCAMENTO = { id: true, produtoId: true, descricao: true, quantidade: true, valorUnitario: true, ordem: true } as const;
 
-type ClienteCarga = { id: string; nome: string; cpfCnpj: string; inscricaoEstadual: string | null; indicadorInscricaoEstadual: string | null;
+type ClienteCarga = { id: string; nome: string; cpfCnpj: string | null; inscricaoEstadual: string | null; indicadorInscricaoEstadual: string | null;
   orgaoPublico: boolean; email: string | null; emailsFaturamento: string[]; endereco: string | null; numero: string | null;
   complemento: string | null; bairro: string | null; cidade: string | null; estado: string | null; cep: string | null; codigoIbge: string | null };
 type LinhaOrcamento = { id: string; produtoId: string | null; descricao: string; quantidade: unknown; valorUnitario: unknown; ordem: number };
@@ -299,7 +299,7 @@ export async function propostaNfe(empresaId: string, e: EntradaNfe) {
     origem: { ...e.origem, rotulo: m.carga.rotulo, link: m.carga.link, linhasDaOrigem: m.carga.linhasDaOrigem, valorReceita: m.carga.valorReceita },
     notaExistente: ocupante,
     destinatario: {
-      id: m.destinatario.id, nome: m.destinatario.nome, cpfCnpj: m.destinatario.cpfCnpj, uf: (m.destinatario.estado ?? "").toUpperCase(),
+      id: m.destinatario.id, nome: m.destinatario.nome, cpfCnpj: m.destinatario.cpfCnpj ?? "", uf: (m.destinatario.estado ?? "").toUpperCase(),
       email: m.destinatario.email ?? null, indicadorIe: indicadorIe(m.destinatario), orgaoPublico: !!m.destinatario.orgaoPublico,
     },
     naturezas: m.naturezasTodas.map((n) => ({ id: n.id, nome: n.nome, tipo: n.tipo })),
@@ -362,7 +362,7 @@ export async function emitirNfeProduto(empresaId: string, usuarioId: string | nu
         ambiente: r.ambiente, status: "ENVIANDO", naturezaId: natureza.id, naturezaNome: natureza.nome,
         finalidade: finalidadeDaNatureza(natureza.tipo), consumidorFinal: natureza.consumidorFinal || indicadorIe(d) === 9,
         serieId: serie.id, serie: r.serie, numero: r.numero,
-        destCpfCnpj: digitos(d.cpfCnpj), destNome: d.nome.trim(), destInscricaoEstadual: d.inscricaoEstadual?.trim() || null,
+        destCpfCnpj: digitos(d.cpfCnpj ?? ""), destNome: d.nome.trim(), destInscricaoEstadual: d.inscricaoEstadual?.trim() || null,
         destIndicadorIe: indicadorIe(d), destEmail: d.email?.trim() || null, destUf: (d.estado ?? "").trim().toUpperCase(),
         valorProdutos: m.valores.valorProdutos, valorFrete: m.valores.valorFrete, valorDesconto: m.valores.valorDesconto, valorTotal: m.valores.valorTotal,
         modalidadeFrete: t.modalidadeFrete, transpNome: t.transpNome?.trim() || null, transpCpfCnpj: digitos(t.transpCpfCnpj ?? "") || null,
@@ -536,7 +536,7 @@ export async function reenviarNfeProduto(empresaId: string, notaId: string, usua
       data: {
         status: "ENVIANDO", motivo: null, plugnotasId: null, protocolo: null, chave: null, tentativa: { increment: 1 }, naturezaId: natureza.id, naturezaNome: natureza.nome,
         finalidade: finalidadeDaNatureza(natureza.tipo), consumidorFinal: natureza.consumidorFinal || indicadorIe(d) === 9,
-        destCpfCnpj: digitos(d.cpfCnpj), destNome: d.nome.trim(), destInscricaoEstadual: d.inscricaoEstadual?.trim() || null,
+        destCpfCnpj: digitos(d.cpfCnpj ?? ""), destNome: d.nome.trim(), destInscricaoEstadual: d.inscricaoEstadual?.trim() || null,
         destIndicadorIe: indicadorIe(d), destEmail: d.email?.trim() || null, destUf: (d.estado ?? "").trim().toUpperCase(),
         valorProdutos: m.valores.valorProdutos, valorFrete: m.valores.valorFrete, valorDesconto: m.valores.valorDesconto, valorTotal: m.valores.valorTotal,
         modalidadeFrete: t.modalidadeFrete, transpNome: t.transpNome?.trim() || null, transpCpfCnpj: digitos(t.transpCpfCnpj ?? "") || null,

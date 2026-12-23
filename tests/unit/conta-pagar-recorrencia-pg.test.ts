@@ -260,7 +260,7 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
     expect(await prisma.contaPagar.count({ where: { recorrenciaId: regra.id } })).toBe(3);
   });
 
-  it("pausar cancela as futuras em aberto e para de gerar; retomar regera do mês corrente", async () => {
+  it("pausar cancela as futuras em aberto e para de gerar; retomar traz de volta as que a pausa cancelou", async () => {
     const regra = await criar({ ocorrencias: 3 });
     expect((await chamar(R.acao, "POST", { id: regra.id }, { acao: "PAUSAR" })).json).toMatchObject({ ok: true, canceladas: 2 });
     expect(await contasDa(regra.id)).toEqual([
@@ -269,8 +269,15 @@ describe.skipIf(!URL_PG)("Despesa recorrente (contas a pagar) — PostgreSQL rea
     ]);
     // pausada não gera
     expect((await chamar(R.acao, "POST", { id: regra.id }, { acao: "GERAR" })).json.contas).toBe(0);
-    // retomar: as competências canceladas continuam canceladas (não ressuscitam), e nada é duplicado
-    expect((await chamar(R.acao, "POST", { id: regra.id }, { acao: "RETOMAR" })).json).toMatchObject({ ok: true, contas: 0 });
+    // CE-19: retomar reabre as que a PAUSA cancelou (a pulada à mão fica cancelada), e nada é duplicado
+    await prisma.contaPagar.updateMany({ where: { recorrenciaId: regra.id, refMes: 1 }, data: { observacao: "Ocorrência pulada: a despesa recorrente continua valendo." } });
+    expect((await chamar(R.acao, "POST", { id: regra.id }, { acao: "RETOMAR" })).json).toMatchObject({ ok: true, contas: 0, reabertas: 1 });
+    expect(await contasDa(regra.id)).toEqual([
+      "2026-11|PENDENTE|2500|2026-11-10", "2026-12|PENDENTE|2500|2026-12-10", "2027-01|CANCELADO|2500|2027-01-10",
+    ]);
+    expect((await prisma.contaPagar.findFirst({ where: { recorrenciaId: regra.id, refMes: 12 } })).observacao ?? "").not.toContain("pausada");
+    // retomar de novo (dois cliques): nada muda
+    expect((await chamar(R.acao, "POST", { id: regra.id }, { acao: "RETOMAR" })).json).toMatchObject({ ok: true, contas: 0, reabertas: 0 });
     expect((await prisma.contaPagarRecorrencia.findUnique({ where: { id: regra.id } })).situacao).toBe("ATIVA");
     expect(await prisma.contaPagar.count({ where: { recorrenciaId: regra.id } })).toBe(3);
   });

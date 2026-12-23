@@ -1,4 +1,4 @@
-import type { StatusContrato } from "@prisma/client";
+import type { Prisma, StatusContrato } from "@prisma/client";
 import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
 import { registrarAlteracaoEquipamento } from "@/lib/equipamento/historico-cadastro-server";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
@@ -67,18 +67,27 @@ export function statusHttp(r: ResultadoItem) {
 const sufixoMassa = (ctx: ContextoItem) => (ctx.origem === "massa" ? " (ação em massa)" : "");
 
 /* ───────── Ordem de serviço: inativar = CANCELADA (não cancela OS que entrou no financeiro) ───────── */
-export async function cancelarOs(id: string, ctx: ContextoItem, opts: { recusa?: boolean } = {}): Promise<ResultadoItem> {
+export async function cancelarOs(id: string, ctx: ContextoItem, opts: {
+  recusa?: boolean;
+  /** Só cancela se a OS ainda atende isto na hora de gravar (o portal: ninguém saiu para atender); senão, `motivo` */
+  enquanto?: { where: Prisma.OrdemServicoWhereInput; motivo: string };
+} = {}): Promise<ResultadoItem> {
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { id: true, status: true } });
   if (!os) return NAO_ENCONTRADO;
   if (os.status === "CANCELADA") return ok("Já estava cancelada");
   if (concluidaTravada(os.status, ctx.permissoes, ctx.role)) return falha("sem_permissao", MSG_CONCLUIDA_PEDE_REABRIR);
   const bloqueio = await motivoBloqueioInativacao(id);
   if (bloqueio) return falha("bloqueado", bloqueio);
-  await prisma.$transaction(async (tx) => {
-    await tx.ordemServico.update({ where: { id }, data: { status: "CANCELADA" } });
+  const cancelou = await prisma.$transaction(async (tx) => {
+    if (opts.enquanto) {
+      const { count } = await tx.ordemServico.updateMany({ where: { AND: [{ id, empresaId: ctx.empresaId }, opts.enquanto.where] }, data: { status: "CANCELADA" } });
+      if (!count) return false;
+    } else await tx.ordemServico.update({ where: { id }, data: { status: "CANCELADA" } });
     await acertarVendaDaOs(tx, { empresaId: ctx.empresaId, usuarioId: ctx.usuarioId }, id);
     await reabrirRetornosDe(tx, ctx.empresaId, { osId: id });
+    return true;
   });
+  if (!cancelou) return falha("bloqueado", opts.enquanto!.motivo);
   // Os técnicos das atividades em aberto recebem o push "OS cancelada" (depois da resposta)
   agendarPush(() => notificarOsCancelada(ctx.empresaId, id, ctx.motivo));
   await prisma.osHistorico.create({

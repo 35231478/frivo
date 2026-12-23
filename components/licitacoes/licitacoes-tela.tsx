@@ -337,7 +337,8 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
       </Modal>
 
       <Modal aberto={!!encerrar} onFechar={() => setEncerrar(null)} titulo={`Encerrar ${encerrar?.numero ?? ""}`} tamanho="md">
-        {encerrar && <FormEncerrar l={encerrar} onCancelar={() => setEncerrar(null)} onFeito={(msg) => { setEncerrar(null); toast(msg); void carregar(); }} />}
+        {/* Ganha: sugere o nosso menor lance (o valor com que a disputa terminou), não o total da planilha */}
+        {encerrar && <FormEncerrar l={{ ...encerrar, valorProposta: encerrar.menorLance ?? encerrar.valorProposta }} onCancelar={() => setEncerrar(null)} onFeito={(msg) => { setEncerrar(null); toast(msg); void carregar(); }} />}
       </Modal>
     </div>
   );

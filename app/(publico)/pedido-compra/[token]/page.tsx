@@ -34,7 +34,7 @@ export default async function PedidoCompraPublicoPage({ params, searchParams }: 
         nome: true, nomeFantasia: true, cnpj: true, inscricaoEstadual: true, inscricaoMunicipal: true, telefone: true, celular: true,
         email: true, site: true, logo: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true,
       } },
-      itens: { orderBy: { id: "asc" }, include: { produto: { select: { nome: true } } } },
+      itens: { orderBy: { id: "asc" } },
       fornecedor: { select: { nome: true, documento: true, email: true, telefone: true } },
       comprador: { select: { nome: true, email: true, telefone: true } },
       ordemServico: { select: { id: true, numero: true } },
@@ -60,7 +60,7 @@ export default async function PedidoCompraPublicoPage({ params, searchParams }: 
             pedido={{
               numero: p.numero, emitidoEm: p.criadoEm, prazoNecessario: p.prazoNecessario, observacao: p.observacao, motivo: p.motivo,
               origem: origemDoPedidoCompleto(p), comprador: p.comprador, fornecedor: p.fornecedor,
-              itens: p.itens.map((i) => ({ descricao: i.descricao, produtoNome: i.produto?.nome ?? null, quantidade: Number(i.quantidade), unidade: i.unidade })),
+              itens: p.itens.map((i) => ({ descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade })),
             }}
           />
         </div>
