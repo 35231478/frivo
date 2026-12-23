@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, ClipboardCheck, FileText, FileUp, MinusCircle, PackageX, Sheet } from "lucide-react";
 import { BarraFiltros, type FiltroDef } from "@/components/listagem/barra-filtros";
@@ -10,17 +9,20 @@ import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-ca
 import { CampoBusca, type Opcao } from "@/components/listagem/listagem-ui";
 import { CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
+import { NovaMovimentacao } from "@/components/estoque/nova-movimentacao";
 import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 
 /**
  * O ALTO DA TELA ESTOQUE (o cabeçalho padrão das listas): título com o ⓘ, total e busca por produto numa linha; à
  * direita Filtros (situação, uso, inativos), Mais ações (Importar planilha; Exportar para o Excel; Notas de compra para quem não lança) e,
- * para quem lança, o primário Importar NF de compra. Os filtros aplicados viram etiquetas logo abaixo. A busca acha
+ * para quem lança, o primário Nova movimentação, com o tipo na seta. Os filtros aplicados viram etiquetas logo abaixo. A busca acha
  * pelo nome, descrição, código (número), código de origem e local (lib/estoque/servidor › whereEstoque).
  */
-export function TopoListaEstoque({ total, ajuda, podeLancar, podeExportar = false, podeInventario = false, situacoes, usos }: {
+export function TopoListaEstoque({ total, ajuda, podeLancar, veCusto, podeExportar = false, podeInventario = false, situacoes, usos }: {
   total: number; ajuda?: ReactNode; podeLancar: boolean;
+  /** Quem vê custo de compra tem o ajuste de custo médio em Nova movimentação */
+  veCusto: boolean;
   /** Frente F (item 5): "Novo inventário" (Estoque › Aprovar contagem) abre a Nova contagem, pelo celular ou por planilha */
   podeInventario?: boolean;
   /** Exportar para o Excel: os saldos (o custo só sai para quem vê custo; quem decide é a rota da planilha) */
@@ -49,7 +51,9 @@ export function TopoListaEstoque({ total, ajuda, podeLancar, podeExportar = fals
     ...(podeLancar ? [{ id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "estoque" } } satisfies AcaoLista] : []),
     // VO-05: a planilha dos saldos já existia no servidor, sem o item na tela
     ...(podeExportar ? [{ id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "/api/importacao/estoque/exportar", download: true, dados: { "data-exportar-estoque": "" } } satisfies AcaoLista] : []),
-    ...(!podeLancar ? [{ id: "notas", rotulo: "Notas de compra", icone: FileText, href: "/estoque/notas", dados: { "data-ir-notas": "" } } satisfies AcaoLista] : []),
+    podeLancar
+      ? { id: "notas", rotulo: "Importar NF de compra", icone: FileText, href: "/estoque/notas?importar=1", dados: { "data-ir-notas": "" } }
+      : { id: "notas", rotulo: "Notas de compra", icone: FileText, href: "/estoque/notas", dados: { "data-ir-notas": "" } },
   ];
   return (
     <>
@@ -58,13 +62,9 @@ export function TopoListaEstoque({ total, ajuda, podeLancar, podeExportar = fals
         busca={<BuscaUrl lista="estoque" placeholder="Pesquisar produtos" rotulo="Pesquisar produtos no estoque (nome, código, código de origem ou local)" />}
         filtros={<BotaoFiltros tela="estoque" filtros={filtros} navegar={navegar} />}
         maisAcoes={<MaisAcoes acoes={maisAcoes} />}
-        // Quem lança tem a NF de compra como ação principal (a entrada do estoque); quem só vê acha as notas no Mais ações.
+        // A movimentação é a ação principal de quem lança; as notas de compra ficam no Mais ações.
         // `?importar=1`: as Notas de compra abrem já com a gaveta de importação (TopoListaNotas)
-        novo={podeLancar ? (
-          <Link href="/estoque/notas?importar=1" data-ir-notas title="Importar NF de compra" className="btn-primary shrink-0 h-9 py-0">
-            <FileUp className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">Importar NF de compra</span><span className="sm:hidden">NF de compra</span>
-          </Link>
-        ) : null}
+        novo={podeLancar ? <NovaMovimentacao veCusto={veCusto} /> : null}
       />
       {podeLancar && <GavetaImportacao entidade="estoque" aberto={importando} onFechar={() => setImportando(false)} />}
       <FiltrosAplicados filtros={filtros} navegar={navegar} />

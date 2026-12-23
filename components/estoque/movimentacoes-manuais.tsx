@@ -2,9 +2,9 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, CircleDollarSign, Eye, Pencil, Scale, Trash2 } from "lucide-react";
+import { Eye, Pencil, Trash2 } from "lucide-react";
 import { BarraFiltros } from "@/components/listagem/barra-filtros";
-import { BotaoNovo, CabecalhoLista, type AcaoLista } from "@/components/listagem/cabecalho-lista";
+import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { BuscaSimplesUrl, ConteudoUrl, FiltroSelectUrl, ListaUrl, PaginacaoUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { ListaVazia } from "@/components/listagem/listagem-ui";
@@ -15,6 +15,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { Drawer } from "@/components/ui/drawer";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { NovaMovimentacao } from "@/components/estoque/nova-movimentacao";
 import type { LocalDaEmpresa } from "@/lib/estoque/locais";
 import type { LinhaManual } from "@/lib/estoque/movimentacoes-lista-server";
 import { ABAS_MANUAIS, LABEL_TIPO_MANUAL, type AbaManual, type TipoManual } from "@/lib/estoque/movimentacao-manual";
@@ -25,18 +26,6 @@ import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
 
 const AJUDA = "Entradas, saídas, transferências e ajustes lançados à mão. O que vem de compra, venda, OS e inventário fica no histórico do produto.";
 const COR: Record<AbaManual, string> = { entradas: "text-ok-texto", saidas: "text-atrasado", transferencias: "text-acento", custo: "text-ink", todos: "text-ink" };
-const NOVA = "/estoque/movimentacoes/nova?tipo=";
-
-/** Nova movimentação ▾: os tipos do Conta Azul, com a transferência e o ajuste de saldo do Frivo. `sufixo`: o produto da linha */
-export function opcoesNovaMovimentacao(veCusto: boolean, sufixo = ""): AcaoLista[] {
-  return [
-    { id: "entrada", rotulo: "Entrada", icone: ArrowDownToLine, href: `${NOVA}ENTRADA${sufixo}` },
-    { id: "saida", rotulo: "Saída", icone: ArrowUpFromLine, href: `${NOVA}SAIDA${sufixo}` },
-    { id: "transferencia", rotulo: "Transferência", icone: ArrowLeftRight, href: `${NOVA}TRANSFERENCIA${sufixo}` },
-    ...(veCusto ? [{ id: "custo", rotulo: "Ajuste de custo médio", icone: CircleDollarSign, href: `${NOVA}CUSTO_MEDIO${sufixo}` }] : []),
-    { id: "ajuste", rotulo: "Ajuste de saldo", icone: Scale, href: `${NOVA}AJUSTE${sufixo}` },
-  ];
-}
 
 export interface MovimentacoesManuaisProps {
   linhas: LinhaManual[]; contagem: Record<AbaManual, number>; aba: AbaManual; total: number; pagina: number; porPagina: number;
@@ -88,7 +77,7 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, produ
   return (
     <div className="space-y-3" data-movimentacoes-manuais>
       <CabecalhoLista titulo="Movimentações manuais" total={total} carregando={pendente} ajuda={<Dica texto={AJUDA} rotulo="Movimentações manuais" lado="direita" />}
-        novo={podeLancar ? <BotaoNovo rotulo="Nova movimentação" href="/estoque/movimentacoes/nova" opcoes={opcoesNovaMovimentacao(veCusto)} dados={{ "data-nova-movimentacao": "" }} /> : null} />
+        novo={podeLancar ? <NovaMovimentacao veCusto={veCusto} /> : null} />
       <BarraFiltros
         periodo={<BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos dica="Pela data da movimentação." />}
         busca={<BuscaSimplesUrl placeholder="Pesquisar no período selecionado" rotulo="Pesquisar produto ou observação no período selecionado" />}

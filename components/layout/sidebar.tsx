@@ -13,7 +13,7 @@ import { ROTAS_PAGINA_CONFIG, secoesVisiveis as secoesVisiveisConfig } from "@/l
 import { useModulos } from "@/components/providers/modulos-provider";
 import { veAreaDeEmpresas } from "@/lib/empresa/area-frivo";
 import type { Session } from "next-auth";
-import { Stamp,
+import { Stamp, ArrowLeftRight,
   LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
   Truck, UsersRound, ClipboardCheck, Smartphone, Building2, RefreshCw, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
@@ -133,6 +133,7 @@ const OPERACIONAL: Secao[] = [
           { href: "/estoque/separacao", icone: PackageOpen, label: "Separar e devolver", modulo: "estoque", acao: "separar", somenteAcao: true, abas: [
             { href: "/estoque/devolucao", modulo: "estoque", acao: "separar", somenteAcao: true },
           ] },
+          { href: "/estoque/movimentacoes", icone: ArrowLeftRight, label: "Movimentações manuais", modulo: "estoque" },
           { href: "/estoque/contagens", icone: ClipboardCheck, label: "Contagens", modulo: "estoque", qualquer: [["estoque", "contar"], ["estoque", "aprovarContagem"]] },
           { href: "/compras/pedidos", icone: ShoppingCart, label: "Pedidos de compra", modulo: "compras" },
         ],

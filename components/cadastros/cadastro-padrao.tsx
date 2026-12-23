@@ -43,6 +43,7 @@ import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/componen
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { opcoesCadastro } from "@/lib/cadastros/opcoes";
+import { opcoesDeUnidade } from "@/lib/estoque/unidades-medida";
 
 /**
  * Tela padrão de um cadastro (lib/cadastros/registro.ts): abas Ativos / Inativos / Todos com busca
@@ -941,6 +942,7 @@ function CampoForm({ campo: c, valor, disabled, id, onChange }: {
       </div>
     );
   }
+  if (c.tipo === "select" && c.unidadeDaEmpresa) return <CampoUnidade campo={c} valor={valor} disabled={disabled} id={id} onChange={onChange} />;
   if (c.tipo === "select") {
     // Valor antigo fora da lista continua aparecendo (não some ao editar)
     const opcoes = c.opcoes ?? [];
@@ -958,6 +960,18 @@ function CampoForm({ campo: c, valor, disabled, id, onChange }: {
       value={valor} onChange={(e) => onChange(e.target.value)} placeholder={c.placeholder} disabled={disabled}
       caixa={numerico ? undefined : c.caixa}
     />
+  );
+}
+
+/** Unidade do produto: as unidades de medida da empresa. Enquanto carregam (ou sem conexão), valem as padrão do registro. */
+function CampoUnidade({ campo: c, valor, disabled, id, onChange }: { campo: CampoCadastro; valor: string; disabled?: boolean; id?: string; onChange: (v: string) => void }) {
+  const { itens } = useCadastro<{ id: string; nome: string; sigla: string; ativo?: boolean | null }>("unidades-medida");
+  const vazia = (c.opcoes ?? []).filter((o) => o.value === "");
+  const opcoes = itens.length ? [...vazia, ...opcoesDeUnidade(itens, valor || null)] : opcoesDeUnidade([], valor || null).filter((o) => !c.opcoes?.some((x) => x.value === o.value)).concat(c.opcoes ?? []);
+  return (
+    <SelectDoCadastro id={id} value={valor} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+      {opcoes.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </SelectDoCadastro>
   );
 }
 

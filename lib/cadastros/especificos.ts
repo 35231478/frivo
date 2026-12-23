@@ -1,3 +1,6 @@
+import { garantirLocalPrincipal, saldosPorLocal } from "@/lib/estoque/locais-server";
+import { chaveSigla } from "@/lib/estoque/unidades-medida";
+import { garantirUnidades, produtosComUnidade } from "@/lib/estoque/unidades-medida-server";
 import { erroVigencia } from "@/lib/precos/tabela-vigente";
 import { prisma } from "@/lib/prisma";
 import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
@@ -876,6 +879,75 @@ const categoriasProduto: RegrasCadastro = {
   },
 };
 
+/* ───────── Estoque: unidades de medida e locais de estoque ───────── */
+async function unidadeRepetida(empresaId: string, sigla: string, exceto?: string): Promise<string | null> {
+  const todas = await prisma.unidadeMedida.findMany({ where: { empresaId, ...(exceto && { id: { not: exceto } }) }, select: { sigla: true, nome: true, ativo: true } });
+  const u = todas.find((x) => chaveSigla(x.sigla) === chaveSigla(sigla));
+  return u ? `A sigla ${u.sigla} já é da unidade “${u.nome}”${u.ativo ? "" : " (inativa: reative-a)"}.` : null;
+}
+const unidadesMedida: RegrasCadastro = {
+  antesDeListar: async (empresaId) => { await garantirUnidades(empresaId); },
+  async criar(dados, ator) {
+    await garantirUnidades(ator.empresaId);
+    const rep = await unidadeRepetida(ator.empresaId, String(dados.sigla));
+    if (rep) return falha(409, rep, "sigla");
+    return { ok: true, item: await prisma.unidadeMedida.create({ data: { nome: String(dados.nome), sigla: String(dados.sigla), empresaId: ator.empresaId } }) };
+  },
+  async editar(existente, dados, ator) {
+    if (typeof dados.sigla === "string" && dados.sigla !== existente.sigla) {
+      const rep = await unidadeRepetida(ator.empresaId, dados.sigla, existente.id);
+      if (rep) return falha(409, rep, "sigla");
+      // O produto e os documentos guardam a sigla: mudar aqui deixaria os produtos com uma unidade que não existe
+      const n = await produtosComUnidade(ator.empresaId, String(existente.sigla));
+      if (n) return falha(409, `A sigla ${existente.sigla} está em ${pl(n, "produto", "produtos")}. Cadastre outra unidade e troque nos produtos.`, "sigla");
+    }
+    return { ok: true, item: await prisma.unidadeMedida.update({ where: { id: existente.id }, data: dados as { nome?: string; sigla?: string } }) };
+  },
+  async impacto(u, empresaId) {
+    const n = await produtosComUnidade(empresaId, String(u.sigla));
+    return { usos: [{ rotulo: pl(n, "produto", "produtos"), total: n }], avisos: n ? [`Usada em ${pl(n, "produto", "produtos")}. Eles continuam com esta unidade; ela só sai das novas escolhas.`] : [] };
+  },
+};
+
+const localComNome = (empresaId: string, nome: string, exceto?: string) => prisma.localEstoque.findFirst({
+  where: { empresaId, nome: { equals: nome.trim(), mode: "insensitive" }, ...(exceto && { id: { not: exceto } }) }, select: { nome: true, ativo: true },
+});
+const msgLocal = (l: { nome: string; ativo: boolean }) => `Já existe o local de estoque “${l.nome}”${l.ativo ? "" : " (inativo: reative-o)"}.`;
+const locaisEstoque: RegrasCadastro = {
+  antesDeListar: async (empresaId) => { await garantirLocalPrincipal(empresaId); },
+  async criar(dados, ator) {
+    await garantirLocalPrincipal(ator.empresaId);
+    const dup = await localComNome(ator.empresaId, String(dados.nome));
+    if (dup) return falha(409, msgLocal(dup), "nome");
+    const item = await prisma.$transaction(async (tx) => {
+      if (dados.padrao) await tx.localEstoque.updateMany({ where: { empresaId: ator.empresaId, padrao: true }, data: { padrao: false } });
+      return tx.localEstoque.create({ data: { nome: String(dados.nome).trim(), descricao: (dados.descricao as string | null) ?? null, padrao: !!dados.padrao, empresaId: ator.empresaId } });
+    });
+    return { ok: true, item };
+  },
+  async editar(existente, dados, ator) {
+    if (typeof dados.nome === "string") {
+      const dup = await localComNome(ator.empresaId, dados.nome, existente.id);
+      if (dup) return falha(409, msgLocal(dup), "nome");
+    }
+    if (dados.padrao === false && existente.padrao) return falha(409, "Para trocar o local padrão, marque outro local como padrão.", "padrao");
+    if (dados.padrao === true && !existente.ativo) return falha(409, "Reative o local antes de marcá-lo como padrão.", "padrao");
+    const item = await prisma.$transaction(async (tx) => {
+      if (dados.padrao) await tx.localEstoque.updateMany({ where: { empresaId: ator.empresaId, padrao: true, id: { not: existente.id } }, data: { padrao: false } });
+      return tx.localEstoque.update({ where: { id: existente.id }, data: dados as { nome?: string; descricao?: string | null; padrao?: boolean } });
+    });
+    return { ok: true, item };
+  },
+  async bloqueioAtivo(l, ativo, ator) {
+    if (ativo) return null;
+    if (l.principal) return `“${l.nome}” guarda o estoque sem local informado e não pode ser inativado.`;
+    if (l.padrao) return "O local padrão não pode ser inativado. Marque outro local como padrão.";
+    const saldos = await saldosPorLocal(ator.empresaId, null);
+    const n = [...saldos.values()].filter((s) => s.some((x) => x.localId === l.id && x.quantidade !== 0)).length;
+    return n ? `Há saldo de ${pl(n, "produto", "produtos")} neste local. Transfira o saldo antes de inativar.` : null;
+  },
+};
+
 /** O código do centro não se repete na empresa (sem diferença de maiúsculas); vazio não conta */
 async function erroCodigoCentro(empresaId: string, codigo: unknown, exceto?: string): Promise<string | null> {
   if (typeof codigo !== "string" || !codigo.trim()) return null;
@@ -1170,5 +1242,7 @@ export const REGRAS: Partial<Record<EntidadeCadastro, RegrasCadastro>> = {
   "centros-custo": centrosCusto,
   "contas-bancarias": contasBancarias,
   "categorias-produto": categoriasProduto,
+  "unidades-medida": unidadesMedida,
+  "locais-estoque": locaisEstoque,
   "kits-material": kitsMaterial,
 };

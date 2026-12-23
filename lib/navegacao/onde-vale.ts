@@ -40,6 +40,8 @@ export const ONDE_VALE: Record<string, readonly LugarQueVale[]> = {
   prazos: [OS],
   "kits-material": [{ rotulo: "Materiais do serviço" }],
   "categorias-produto": [ESTOQUE],
+  "unidades-medida": [{ rotulo: "Produtos" }, ESTOQUE, { rotulo: "NF-e" }],
+  "locais-estoque": [ESTOQUE, { rotulo: "Compras", href: "/compras/pedidos" }],
   orcamento: [ORC, OS],
   comissoes: [{ rotulo: "Desempenho", href: "/desempenho" }, PAGAR],
   "categorias-financeiras": [RECEBER, PAGAR],

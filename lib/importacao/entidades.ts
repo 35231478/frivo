@@ -3,6 +3,7 @@
  * Produtos, serviços e fornecedores validam pelos MESMOS schemas do cadastro padronizado
  * (lib/cadastros/registro.ts): o que a tela recusa, a planilha também recusa.
  */
+import { chaveSigla, rotuloUnidade } from "@/lib/estoque/unidades-medida";
 import { avisoMarcarTipo, PREFIXO_CADASTRO_CLIENTE, PREFIXO_SO_FORNECEDOR } from "@/lib/clientes/escolha";
 import type { Celula } from "@/lib/folha/planilha";
 import { CADASTROS, camposSemPermissao, mensagemValidacao, type DefCadastro, type Requisito } from "@/lib/cadastros/registro";
@@ -75,12 +76,16 @@ const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "
 const opcoesDeLabels = (m: Record<string, string>): OpcaoRef[] => Object.entries(m).map(([valor, rotulo]) => ({ valor, rotulo }));
 /** Apelidos de unidade que as pessoas digitam */
 const APELIDOS_UNIDADE: Record<string, string[]> = {
-  un: ["und", "unid", "unidade", "pc", "peca", "peça"], kg: ["quilo", "quilograma", "kilo"],
+  un: ["und", "unid", "unidade"], kg: ["quilo", "quilograma", "kilo"],
+  pc: ["pç", "peca", "peça"], cx: ["caixa"], rl: ["rolo"], l: ["litro", "lts"], br: ["barra"],
   m: ["metro", "metro linear", "mt"], m2: ["m²", "metro quadrado"], hora: ["h", "horas", "hr"],
 };
 const unidadesDe = (def: DefCadastro): OpcaoRef[] =>
   (def.campos.find((c) => c.key === "unidade")?.opcoes ?? []).map((o) => ({ valor: o.value, rotulo: o.label, aceitos: APELIDOS_UNIDADE[o.value] ?? [] }));
 export const UNIDADES_PRODUTO = unidadesDe(CADASTROS.produtos);
+/** As unidades de medida da empresa como opções da planilha: a sigla, o nome e os apelidos de cada uma */
+export const refsDeUnidades = (unidades: readonly { sigla: string; nome: string }[]): OpcaoRef[] =>
+  unidades.map((u) => ({ valor: u.sigla, rotulo: rotuloUnidade(u), aceitos: [u.nome, ...(APELIDOS_UNIDADE[chaveSigla(u.sigla)] ?? [])] }));
 export const UNIDADES_SERVICO = unidadesDe(CADASTROS.servicos);
 
 /** Número de uma coluna: vazio = não informado; texto que não é número = erro (nunca vira zero). */
@@ -758,8 +763,8 @@ const produtos: DefImportacao = {
   chavesQueExistem: [chaveIdQueExiste("produto"), {
     prefixo: "cod:", erro: (c) => `codigo: não há produto com o código ${c} nesta empresa. Para um produto novo, deixe o código vazio (o sistema gera).`,
   }],
-  exportar: (p) => ({
-    codigo: txt(p.codigo), nome: txt(p.nome), descricao: txt(p.descricao), unidade: rotuloDe(UNIDADES_PRODUTO, p.unidade),
+  exportar: (p, refs) => ({
+    codigo: txt(p.codigo), nome: txt(p.nome), descricao: txt(p.descricao), unidade: rotuloDe(refs.unidade ?? UNIDADES_PRODUTO, p.unidade),
     valor_padrao: num(p.valorPadrao, 2), estoque_minimo: num(p.estoqueMinimo), estoque_maximo: num(p.estoqueMaximo), uso: rotuloDe(OPCOES_USO_PRODUTO, p.uso),
     local_estoque: txt(p.localEstoque), codigo_origem: txt(p.codigoOrigem),
     ncm: txt(formatarNcm(p.ncm as string | null)), cest: txt(formatarCest(p.cest as string | null)), origem: txt(p.origemMercadoria),
@@ -779,7 +784,7 @@ const produtos: DefImportacao = {
     if (cod.erro) erros.push(`codigo: ${cod.erro}`);
     const origem = doSistemaAnterior ? codTxt : texto(v.codigo_origem);
     const avisos = doSistemaAnterior && !ctx.existentes.has(`orig:${chaveNome(codTxt)}`) ? [`codigo: “${codTxt}” é do sistema anterior: fica como código de origem, e o Frivo dá o número.`] : [];
-    const un = opcao(v.unidade, UNIDADES_PRODUTO, "unidade");
+    const un = opcao(v.unidade, ctx.refs.unidade ?? UNIDADES_PRODUTO, "unidade");
     if (un.erro) erros.push(un.erro);
     const valor = lerNumero(v.valor_padrao, "valor_padrao", erros);
     const estoque = lerNumero(v.estoque_minimo, "estoque_minimo", erros, { inteiro: true });
