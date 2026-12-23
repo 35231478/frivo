@@ -69,7 +69,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { p
     include: {
       // Sem o comprovante (arquivo embutido, pesado): quem tem comprovante vem na consulta de baixo
       pagamentos: {
-        orderBy: [{ dataPagamento: "desc" }, { criadoEm: "desc" }],
+        orderBy: [{ dataPagamento: "desc" }, { criadoEm: "desc" }, { id: "desc" }],
         select: {
           id: true, valor: true, jurosMulta: true, multa: true, desconto: true, dataPagamento: true, formaPagamento: true, banco: true, observacao: true, criadoEm: true,
           estornadoEm: true, motivoEstorno: true,
@@ -89,7 +89,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { p
       contaBancaria: { select: { nome: true, ativo: true } },
       despesaCampo: { select: { id: true } },
       _count: { select: { despesasReembolso: true, fechamentoLinhas: true } },
-      eventos: { orderBy: { criadoEm: "desc" }, select: { id: true, tipo: true, detalhe: true, criadoEm: true, usuario: { select: { nome: true } } } },
+      eventos: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true, tipo: true, detalhe: true, criadoEm: true, usuario: { select: { nome: true } } } },
       rateios: {
         orderBy: [{ ordem: "asc" }, { id: "asc" }],
         select: {

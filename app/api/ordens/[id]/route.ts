@@ -66,22 +66,22 @@ export async function GET(_: NextRequest, { params }: Params) {
           tipoOs: { select: { id: true, nome: true, cor: true } },
           tecnico: { select: { id: true, nome: true } },
           equipe: { select: { id: true, nome: true, cor: true } },
-          tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true } } }, orderBy: { criadoEm: "asc" } },
+          tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true } } }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] },
           // A9: todas as equipes escolhidas e quem estava (informado pelo app)
-          equipes: { select: { equipe: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } },
+          equipes: { select: { equipe: { select: { id: true, nome: true, cor: true } } }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] },
           presentes: { select: { tecnicoId: true } },
           veiculo: { select: { id: true, placa: true, modelo: true, marca: true } },
           respostas: { include: { campo: true } },
           // A gaveta do calendário lista os equipamentos da OS (só leitura; o lote de cada visita é editado na central)
           equipamentos: { select: { equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true } } } },
         },
-        orderBy: { criadoEm: "asc" },
+        orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
       },
       itensOrcamento: { orderBy: [{ ordem: "asc" }, { id: "asc" }], include: { materiais: { orderBy: { ordem: "asc" }, include: { separadoPor: { select: { nome: true } }, consumidoPor: { select: { nome: true } }, devolvidoPor: { select: { nome: true } } } }, material: { select: { osItemId: true } } } },
       // Medições OFICIAIS em que a OS entrou (a medição interna OsMedicao saiu do sistema)
       medicaoItens: { select: { medicao: { select: { id: true, numero: true, status: true, valorTotal: true, criadoEm: true } } } },
-      anexos: { select: { id: true, nome: true, tipo: true, tamanho: true, criadoEm: true }, orderBy: { criadoEm: "desc" } },
-      historico: { include: { usuario: { select: { nome: true } } }, orderBy: { criadoEm: "desc" } },
+      anexos: { select: { id: true, nome: true, tipo: true, tamanho: true, criadoEm: true }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }] },
+      historico: { include: { usuario: { select: { nome: true } } }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }] },
       orcamentos: {
         include: {
           orcamento: {

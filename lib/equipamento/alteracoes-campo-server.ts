@@ -173,7 +173,7 @@ async function nomesDosTipos(empresaId: string, ids: (string | null)[]): Promise
 export async function listarAlteracoes(empresaId: string, f: { situacao?: "pendentes" | "todas"; equipamentoId?: string } = {}): Promise<AlteracaoNaLista[]> {
   const linhas = await prisma.equipamentoAlteracaoCampo.findMany({
     where: { empresaId, ...(f.situacao !== "todas" && { situacao: "PENDENTE" }), ...(f.equipamentoId && { equipamentoId: f.equipamentoId }) },
-    orderBy: [{ criadoEm: "desc" }, { id: "asc" }],
+    orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
     select: {
       id: true, campo: true, valorAntes: true, valorDepois: true, origem: true, aplicada: true, situacao: true, criadoEm: true, decididoEm: true,
       por: { select: { nome: true } }, decididoPor: { select: { nome: true } },

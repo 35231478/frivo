@@ -98,7 +98,7 @@ const INCLUDE_ORIGEM = {
       contrato: { select: { id: true, numero: true, dataInicio: true, dataFim: true, periodicidade: true } },
       projeto: { select: { id: true, numero: true, titulo: true } },
       projetoMedicao: { select: { numero: true } },
-      notasFiscais: { select: { id: true, numero: true, status: true }, orderBy: { criadoEm: "asc" } },
+      notasFiscais: { select: { id: true, numero: true, status: true }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] },
 } satisfies Prisma.ContaReceberInclude;
 
 /** Detalhes para a gaveta: origem com links, OS ligadas, boleto, notas, parcelas, recebimentos e a linha do tempo. */
@@ -117,9 +117,9 @@ export async function detalhesDaConta(empresaId: string, id: string) {
       categoriaFinanceira: { select: { id: true, nome: true, cor: true, ativo: true } },
       centroCusto: { select: { id: true, nome: true, ativo: true } },
       contaBancaria: { select: { id: true, nome: true, ativo: true } },
-      eventos: { orderBy: { criadoEm: "desc" }, select: { id: true, tipo: true, detalhe: true, criadoEm: true, usuario: { select: { nome: true } } } },
+      eventos: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true, tipo: true, detalhe: true, criadoEm: true, usuario: { select: { nome: true } } } },
       recebimentos: {
-        orderBy: [{ data: "asc" }, { criadoEm: "asc" }],
+        orderBy: [{ data: "asc" }, { criadoEm: "asc" }, { id: "asc" }],
         select: {
           id: true, valor: true, jurosMulta: true, desconto: true, multa: true, tarifa: true, data: true, formaPagamento: true, origem: true, observacao: true, contaBancaria: { select: { nome: true } }, usuario: { select: { nome: true } },
           estornadoEm: true, motivoEstorno: true, estornadoPor: { select: { nome: true } },
@@ -344,8 +344,8 @@ export type CobrancasDoContrato = { proximas: ContaResumo[]; ultimas: ContaResum
 /** Contas a receber de um orçamento, de uma medição ou de uma OS (pela medição ou pelo orçamento ligado). */
 export async function contasVinculadas(empresaId: string, de: { orcamentoId?: string; medicaoId?: string; ordemServicoId?: string }): Promise<ContaResumo[]> {
   const base = { empresaId, excluidaEm: null };
-  if (de.orcamentoId) return await resumir(await prisma.contaReceber.findMany({ where: { ...base, orcamentoId: de.orcamentoId }, select: RESUMO, orderBy: { criadoEm: "asc" } }));
-  if (de.medicaoId) return await resumir(await prisma.contaReceber.findMany({ where: { ...base, medicaoId: de.medicaoId }, select: RESUMO, orderBy: { criadoEm: "asc" } }));
+  if (de.orcamentoId) return await resumir(await prisma.contaReceber.findMany({ where: { ...base, orcamentoId: de.orcamentoId }, select: RESUMO, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] }));
+  if (de.medicaoId) return await resumir(await prisma.contaReceber.findMany({ where: { ...base, medicaoId: de.medicaoId }, select: RESUMO, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] }));
   if (de.ordemServicoId) {
     const os = de.ordemServicoId;
     return await resumir(await prisma.contaReceber.findMany({
@@ -358,7 +358,7 @@ export async function contasVinculadas(empresaId: string, de: { orcamentoId?: st
           { orcamento: { osGerada: { id: os } } },
         ],
       },
-      select: RESUMO, orderBy: { criadoEm: "asc" },
+      select: RESUMO, orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
     }));
   }
   return [];

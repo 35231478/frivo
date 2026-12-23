@@ -75,7 +75,7 @@ export default async function OrcamentoDetalhePage({
         criadoPor: { select: { id: true, nome: true } },
         vendedor: { select: { id: true, nome: true } },
         // Parte 18e: marcadores e contratante (as "Etiquetas" e o "Contratante" do Field)
-        marcadores: { select: { marcador: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } },
+        marcadores: { select: { marcador: { select: { id: true, nome: true, cor: true } } }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] },
         contratante: { select: { id: true, nome: true, nomeFantasia: true } },
         contratoGerado: { select: { id: true, numero: true } },
         osGerada: { select: { id: true, numero: true, status: true } },
@@ -97,7 +97,7 @@ export default async function OrcamentoDetalhePage({
   await marcarRespostaVista(orcamento, empresaId);
   const eventos = await prisma.orcamentoEvento.findMany({
     where: { orcamentoId: id, empresaId },
-    orderBy: { criadoEm: "desc" },
+    orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
     select: { id: true, tipo: true, detalhe: true, ip: true, criadoEm: true, usuario: { select: { nome: true } } },
   });
   // Acessos por local (#607, item f): o acesso do portal com que o cliente aprovou (vazio = aprovado sem login)

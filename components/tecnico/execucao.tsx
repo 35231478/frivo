@@ -168,7 +168,7 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   const { retrato, tela, fila, aEnviar, registrar, carregando } = useAtividade(atividadeId);
   // Equipamento no centro: depois do "Cheguei", a OS vai direto ao primeiro equipamento a fazer. A OS fica no
   // histórico (o "voltar" do celular volta a ela); sem equipamento a fazer, fica na OS.
-  const pronta = !!tela && podeEntrar(tela.atividade.status, tela.avisos);
+  const pronta = !!tela && podeEntrar(tela.atividade.status, tela.avisos, Date.now(), retrato?.cartao.dia ?? null);
   useEffect(() => {
     if (!primeiro || !tela || !pronta) return;
     const id = proximoEquipamento(tela, null);
@@ -189,9 +189,9 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
       </div>
     );
   }
-  // A porta da EXECUÇÃO é o "Cheguei": agendada e sem chegada hoje, a OS abre só para leitura (por qualquer
+  // A porta da EXECUÇÃO é o "Cheguei": agendada e sem chegada, a OS abre só para leitura (por qualquer
   // caminho: link direto, atalho da câmera, QR, voltar do navegador) e o botão principal é "A caminho"/"Cheguei".
-  if (!podeEntrar(tela.atividade.status, tela.avisos)) {
+  if (!podeEntrar(tela.atividade.status, tela.avisos, Date.now(), retrato?.cartao.dia ?? null)) {
     return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} previa depoisDeChegar={{ e: equipamentoId, inc: incluir }} />;
   }
   const e = equipamentoId ? tela.equipamentos.find((q) => q.equipamento.id === equipamentoId) : null;
