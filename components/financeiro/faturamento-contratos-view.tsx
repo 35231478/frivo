@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ExportarDaTela } from "@/components/relatorios/exportar-da-tela";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CalendarClock, CheckCircle2, FileSignature, Hourglass, RotateCw } from "lucide-react";
@@ -166,6 +167,7 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
           <Dica rotulo="Faturamento de contratos" texto="No dia de faturamento, a rotina da manhã cria a medição e segue para a aprovação; se falhar, tenta de novo por 2 dias e avisa no sino. Os contratos sem faturamento automático ficam no fim, para o “Faturar o mês”." />
         </div>
         <div className="flex items-center gap-2">
+          <ExportarDaTela id="faturamento-contratos" />
           <Link href="/financeiro/contas-receber?fatura=1" className="btn-secondary" data-ver-medicoes>Ver faturas</Link>
           {/* Faturar o mês (docs/faturar-o-mes.md): na competência desta tela */}
           <Link prefetch={false} href={competencia ? `/financeiro/faturar?competencia=${chaveCompetencia(competencia)}` : "/financeiro/faturar"} className="btn-primary" data-faturar-mes>Faturar o mês</Link>

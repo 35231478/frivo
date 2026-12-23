@@ -3,7 +3,9 @@ import { redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { mapaDeModulos } from "@/lib/modulos/servidor";
 import { anoBR } from "@/lib/fuso";
-import { modulosDoCatalogo, relatoriosVisiveis } from "@/lib/financeiro/relatorios";
+import { podeConfigurarDre } from "@/lib/financeiro/dre-config-server";
+import { TIPOS_PERSONALIZADO } from "@/lib/relatorios/tipos-personalizado";
+import { modulosDoCatalogo, podeAbrirRelatorio, relatoriosVisiveis } from "@/lib/financeiro/relatorios";
 import { RelatoriosView } from "@/components/financeiro/relatorios-view";
 import { agendaveisDe } from "@/lib/relatorios/agendador-server";
 import { relatoriosPersonalizaveis } from "@/lib/financeiro/relatorios-personalizados";
@@ -31,6 +33,8 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
     <RelatoriosView
       grupos={grupos}
       agendador={agendador}
+      novo={TIPOS_PERSONALIZADO.some((t) => podeAbrirRelatorio(t.id, u, (m) => modulos[m] !== false))}
+      configura={podeConfigurarDre(u)}
       personalizados={personalizados}
       abaInicial={aba === "personalizados" || aba === "favoritos" ? aba : "padrao"}
     />

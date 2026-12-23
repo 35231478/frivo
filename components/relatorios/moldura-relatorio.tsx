@@ -26,6 +26,10 @@ export interface MolduraRelatorioProps {
   exportar?: (formato: FormatoTabela) => string;
   /** A tabela com níveis: um ícone só, que abre ou fecha todos */
   niveis?: { tudoAberto: boolean; alternar: () => void; vazio?: boolean };
+  /** O endereço do Editar; false: não aparece (a edição já está aberta). Sem nada, o do relatório (lib/relatorios/editar) */
+  editar?: string | false;
+  /** O id da estrela, quando não é o do catálogo (o relatório personalizado) */
+  estrela?: string;
   /** Botões do relatório, antes do Exportar */
   acoes?: ReactNode;
   /** As pílulas de filtro, na faixa em cima da tabela */
@@ -59,7 +63,7 @@ export const TOTAL_PRESO = { "data-total-preso": "" } as const;
  * "Acessar outro relatório" embaixo dele, o Exportar em menu, abrir ou fechar os níveis, a tela cheia, as pílulas e a
  * tabela que rola por dentro.
  */
-export function MolduraRelatorio({ id, titulo, grupo, sub, exportar, niveis, acoes, pilulas, grafico, carregando, children }: MolduraRelatorioProps) {
+export function MolduraRelatorio({ id, titulo, grupo, sub, exportar, niveis, acoes, pilulas, grafico, carregando, editar, estrela, children }: MolduraRelatorioProps) {
   const quadro = useRef<HTMLElement>(null);
   const { cheia, alternar } = useTelaCheia(() => quadro.current);
   const icone = "p-2 rounded-lg text-primary-700 hover:bg-surface-alt disabled:opacity-40 disabled:pointer-events-none";
@@ -69,7 +73,7 @@ export function MolduraRelatorio({ id, titulo, grupo, sub, exportar, niveis, aco
       <header className="flex items-start justify-between gap-3 flex-wrap px-4 pt-3 pb-2">
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <TituloComEstrela id={id} nome={titulo}><h1 className="text-lg font-semibold text-ink">{titulo}</h1></TituloComEstrela>
+            <TituloComEstrela id={estrela ?? id} nome={titulo} editar={editar}><h1 className="text-lg font-semibold text-ink">{titulo}</h1></TituloComEstrela>
             <span className="text-xs px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted" data-grupo-relatorio>{grupo}</span>
           </div>
           {sub && <p className="text-sm text-ink-muted">{sub}</p>}

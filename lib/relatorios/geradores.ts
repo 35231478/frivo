@@ -45,7 +45,7 @@ import { ROTULO_SITUACAO, tabelaItensVendidos, tabelaRelacaoVendas } from "@/lib
 import { arquivoVendas, tabelaMaioresClientes, tabelaSemComprar, tabelaVendedores } from "@/lib/financeiro/vendas-relatorios";
 import { itensVendidosDaEmpresa, relacaoVendasDaEmpresa, vendasClientesDaEmpresa, vendasVendedoresDaEmpresa } from "@/lib/financeiro/vendas-relatorios-server";
 import type { Permissoes } from "@/lib/permissoes";
-import { MODELOS } from "@/lib/relatorios/modelos";
+import { LIVRES, MODELOS } from "@/lib/relatorios/modelos";
 import { relatorioMontado, tabelaDoMontado } from "@/lib/relatorios/montado-server";
 import { filtrosEmTexto } from "@/lib/relatorios/montador";
 import type { RelatorioTabela } from "@/lib/relatorios/tabela";
@@ -160,7 +160,7 @@ const GERADORES: Record<string, Gerador> = {
   },
 };
 
-for (const m of MODELOS) GERADORES[m.id] = async ({ empresaId, sp, quem, agora }) => [tabelaDoMontado(await relatorioMontado(empresaId, m, sp, quem, agora))];
+for (const m of [...MODELOS, ...LIVRES]) GERADORES[m.id] = async ({ empresaId, sp, quem, agora }) => [tabelaDoMontado(await relatorioMontado(empresaId, m, sp, quem, agora))];
 
 async function itensVendidos({ empresaId, sp, agora }: PedidoTabela, tipo: "servico" | "produto"): Promise<RelatorioTabela[]> {
   const r = await itensVendidosDaEmpresa(empresaId, { ...sp, tipo }, agora);

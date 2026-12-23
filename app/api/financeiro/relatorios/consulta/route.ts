@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { mapaDeModulos } from "@/lib/modulos/servidor";
 import { modulosDoCatalogo, podeAbrirRelatorio } from "@/lib/financeiro/relatorios";
+import { personalizadoAberto } from "@/lib/financeiro/relatorios-personalizados-server";
 import { modeloPorId } from "@/lib/relatorios/modelos";
 import { relatorioMontado, tabelaDoMontado } from "@/lib/relatorios/montado-server";
 import { exportarTabela } from "@/lib/relatorios/rota";
@@ -22,5 +23,6 @@ export async function GET(req: NextRequest) {
   const modulos = await mapaDeModulos(u.empresaId, modulosDoCatalogo());
   if (!podeAbrirRelatorio(modelo.id, u, (m) => modulos[m] !== false)) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
   const agora = new Date();
-  return exportarTabela(formatoTabelaDaUrl(sp.formato), tabelaDoMontado(await relatorioMontado(u.empresaId, modelo, sp, u, agora)), u, agora);
+  const [r, personalizado] = await Promise.all([relatorioMontado(u.empresaId, modelo, sp, u, agora), personalizadoAberto(u, sp.personalizado, modelo.id)]);
+  return exportarTabela(formatoTabelaDaUrl(sp.formato), tabelaDoMontado(r, personalizado?.nome), u, agora);
 }

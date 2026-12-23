@@ -2,11 +2,14 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import type { PeriodoTela } from "@/lib/periodo";
 import { serieGrafico } from "@/lib/ui/tokens";
+import { EditorRelatorio } from "@/components/relatorios/editor-relatorio";
+import { chavePersonalizado, type PersonalizadoAberto } from "@/lib/financeiro/relatorios-personalizados";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { Dica } from "@/components/ui/dica";
 import { paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
@@ -31,6 +34,9 @@ export interface MontadoViewProps {
   quadro: QuadroMontado;
   avisos: string[];
   pagina: { pagina: number; porPagina: number; total: number };
+  /** O relatório personalizado aberto: o nome no título e quem pode gravar */
+  personalizado?: PersonalizadoAberto | null;
+  editando?: boolean;
 }
 
 /** O valor de uma célula como a tela mostra */
@@ -49,8 +55,10 @@ const celula = "px-3 py-2 border-l border-surface-border whitespace-nowrap";
  * Um relatório do montador (lib/relatorios/montador.ts): o período, os jeitos de agrupar, as pílulas, o gráfico e a tabela
  * com os níveis que abrem e fecham, a primeira coluna presa e o total no fim. Clicar no título de uma coluna ordena.
  */
-export function MontadoView({ modelo, base, campos, receita, periodo, filtros, quadro, avisos, pagina }: MontadoViewProps) {
+export function MontadoView({ modelo, base, campos, receita, periodo, filtros, quadro, avisos, pagina, personalizado = null, editando = false }: MontadoViewProps) {
   const navegar = useNavegarRelatorio(URL_MONTADO);
+  const sp = useSearchParams();
+  const nome = personalizado?.nome ?? modelo.nome;
   const [abertos, setAbertos] = useState<ReadonlySet<string>>(new Set());
   const chaves = useMemo(() => todasAsChaves(quadro.linhas), [quadro.linhas]);
   const tudoAberto = chaves.length > 0 && chaves.every((c) => abertos.has(c));
@@ -58,11 +66,12 @@ export function MontadoView({ modelo, base, campos, receita, periodo, filtros, q
   const lancamentos = modelo.fonte === "lancamentos";
   const parametros: Record<string, string | null | undefined> = {
     modelo: modelo.id, ...(lancamentos && base !== "vencimento" && { base }), ...paramsDoPeriodo(periodo), ...receitaParaUrl(receita, modelo.receita),
-    ...filtrosParaUrl(filtros),
+    ...filtrosParaUrl(filtros), personalizado: personalizado?.id,
   };
+  const hrefEdicao = () => { const q = new URLSearchParams(sp?.toString() ?? ""); q.set("modelo", modelo.id); q.set("editar", "1"); return `${URL_MONTADO}?${q.toString()}`; };
   const exportar = (formato: string) => {
     const q = new URLSearchParams({ formato });
-    for (const [k, v] of Object.entries(parametros)) if (v !== null && v !== undefined && (v !== "" || k === "por")) q.set(k, v);
+    for (const [k, v] of Object.entries(parametros)) if (v !== null && v !== undefined && (v !== "" || k === "coluna")) q.set(k, v);
     return `${API_MONTADO}?${q.toString()}`;
   };
   const alternar = (chave: string) => setAbertos((a) => { const n = new Set(a); if (n.has(chave)) n.delete(chave); else n.add(chave); return n; });
@@ -145,12 +154,15 @@ export function MontadoView({ modelo, base, campos, receita, periodo, filtros, q
         )}
       </div>
 
-      <MolduraRelatorio id={modelo.id} titulo={modelo.nome} grupo={modelo.grupo} sub={modelo.sub} acoes={modelo.ajuda ? <Dica texto={modelo.ajuda} /> : undefined}
+      {editando && <EditorRelatorio campos={campos} receita={receita} padrao={modelo.receita} personalizado={personalizado} nome={nome} />}
+
+      <MolduraRelatorio id={modelo.id} titulo={nome} grupo={personalizado ? "Personalizado" : modelo.grupo} sub={personalizado ? modelo.nome : modelo.sub}
+        editar={editando ? false : hrefEdicao()} estrela={personalizado ? chavePersonalizado(personalizado.id) : undefined} acoes={modelo.ajuda ? <Dica texto={modelo.ajuda} /> : undefined}
         exportar={exportar} pilulas={pilulas || undefined}
         niveis={chaves.length ? { tudoAberto, alternar: () => setAbertos(new Set(tudoAberto ? [] : chaves)) } : undefined}
         grafico={g && (
           <>
-            <GraficoMensal tipo={g.tipo} titulo={modelo.nome} numero={quadro.colunas.find((c) => c.id === g.series[0].id)?.tipo === "numero"}
+            <GraficoMensal tipo={g.tipo} titulo={nome} numero={quadro.colunas.find((c) => c.id === g.series[0].id)?.tipo === "numero"}
               meses={g.pontos.map((p, i) => ({ mes: String(i), rotulo: /^\d{2}\/\d{2}\/\d{4}$/.test(p.rotulo) ? p.rotulo.slice(0, 5) : p.rotulo }))}
               series={g.series.map((s, i) => ({ id: s.id, nome: s.titulo, cor: cores[i], valores: g.pontos.map((p) => p.valores[i]) }))} />
             {g.cortado > 0 && <p className="text-xs text-ink-muted text-center mt-1" data-grafico-cortado>Os {g.pontos.length} primeiros de {g.pontos.length + g.cortado}.</p>}

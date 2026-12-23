@@ -169,6 +169,19 @@ export function receitaValida(campos: readonly Campo[], r: Receita): Receita {
   return { linhas, colunas, colunaPor, detalhe: !!linhas.length && r.detalhe && !colunaPor, totais: r.totais, grafico: temMedida ? r.grafico : null, ordem };
 }
 
+/**
+ * A receita com o que mostrar: sem agrupamento, a lista precisa de um texto ou uma data na frente dos valores; sem coluna
+ * nenhuma, voltam as do modelo.
+ */
+export function ajustarReceita(campos: readonly Campo[], r: Receita, padrao: Receita): Receita {
+  const porId = new Map(campos.map((c) => [c.id, c]));
+  let v = receitaValida(campos, r);
+  if (!v.colunas.length) v = receitaValida(campos, { ...v, colunas: padrao.colunas });
+  if (v.linhas.length || v.colunas.some((id) => ehGrupo(porId.get(id)))) return v;
+  const data = campos.find((c) => ehGrupo(c) && c.tipo === "data"), texto = campos.find((c) => ehGrupo(c) && c.tipo === "texto" && (c.largura ?? 0) >= 24);
+  return receitaValida(campos, { ...v, colunas: [...[data, texto].filter((c) => !!c).map((c) => c!.id), ...v.colunas] });
+}
+
 const comparar = (a: string | number | null, b: string | number | null) =>
   a === null || a === "" ? (b === null || b === "" ? 0 : 1) : b === null || b === "" ? -1
     : typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), "pt-BR", { numeric: true });
@@ -344,7 +357,7 @@ export function receitaDaUrl(sp: Sp, padrao: Receita): Receita {
   return {
     linhas: sp.linhas !== undefined ? lista(sp.linhas) : padrao.linhas,
     colunas: sp.colunas !== undefined ? lista(sp.colunas) : padrao.colunas,
-    colunaPor: sp.por !== undefined ? sp.por || null : padrao.colunaPor,
+    colunaPor: sp.coluna !== undefined ? sp.coluna || null : padrao.colunaPor,
     detalhe: sp.detalhe !== undefined ? sp.detalhe === "1" : padrao.detalhe,
     totais: sp.totais !== undefined ? sp.totais === "1" : padrao.totais,
     grafico: sp.grafico !== undefined ? (sp.grafico === "barras" || sp.grafico === "linhas" ? sp.grafico : null) : padrao.grafico,
@@ -356,7 +369,7 @@ export function receitaParaUrl(r: Receita, padrao: Receita): Record<string, stri
   return {
     linhas: mudou(r.linhas, padrao.linhas) ? r.linhas.join(",") : null,
     colunas: mudou(r.colunas, padrao.colunas) ? r.colunas.join(",") : null,
-    por: r.colunaPor !== padrao.colunaPor ? r.colunaPor ?? "" : null,
+    coluna: r.colunaPor !== padrao.colunaPor ? r.colunaPor ?? "" : null,
     detalhe: r.detalhe !== padrao.detalhe ? (r.detalhe ? "1" : "0") : null,
     totais: r.totais !== padrao.totais ? (r.totais ? "1" : "0") : null,
     grafico: r.grafico !== padrao.grafico ? r.grafico ?? "nao" : null,
@@ -371,6 +384,9 @@ export const marcadosParaUrl = (valores: readonly string[] | null) => (valores?.
 /** Os filtros marcados como parâmetros da URL (null tira) */
 export const filtrosParaUrl = (filtros: readonly FiltroMontado[]): Record<string, string | null> =>
   Object.fromEntries(filtros.map((f) => [PREFIXO_FILTRO + f.id, marcadosParaUrl(f.marcados)]));
+
+/** Os parâmetros da receita no endereço: campos do relatório, não filtros */
+export const PARAMS_RECEITA = ["linhas", "colunas", "coluna", "detalhe", "totais", "grafico", "ordem"] as const;
 
 /* ───────── O Exportar ───────── */
 

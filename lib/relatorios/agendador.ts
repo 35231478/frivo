@@ -15,7 +15,8 @@ import type { LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import {
   diasDoPeriodo, ehPeriodo, periodoPadrao, type AlcanceRelatorio, type PeriodoEnvio, type PeriodoEscolhido,
 } from "@/lib/relatorios/agendador-periodos";
-import { modeloPorId } from "@/lib/relatorios/modelos";
+import { chavePersonalizado, idDoPersonalizado } from "@/lib/financeiro/relatorios-personalizados";
+import { LIVRES, modeloPorId } from "@/lib/relatorios/modelos";
 import { lerRecorrencia, regraDaRecorrencia, type Frequencia, type Quando } from "@/lib/relatorios/agendador-recorrencia";
 
 export type { PeriodoEnvio } from "@/lib/relatorios/agendador-periodos";
@@ -81,14 +82,14 @@ export const RELATORIOS_AGENDAVEIS: readonly RelatorioAgendavel[] = [
   { id: "curva-abc", nome: "Curva ABC", grupo: ESTOQUE, alcance: "periodo" },
   { id: "movimentacoes-estoque", nome: "Movimentações de estoque", grupo: ESTOQUE, alcance: "periodo" },
 ];
+/** Os que só entram num agendamento como base de um relatório personalizado (não aparecem na lista) */
+export const BASES_DE_PERSONALIZADO: readonly string[] = LIVRES.map((m) => m.id);
 const IDS = new Set(RELATORIOS_AGENDAVEIS.map((r) => r.id));
 export const alcanceDoRelatorio = (id: string): AlcanceRelatorio => RELATORIOS_AGENDAVEIS.find((r) => r.id === id)?.alcance ?? "periodo";
-export const nomeDoRelatorio = (id: string) => RELATORIOS_AGENDAVEIS.find((r) => r.id === id)?.nome ?? (idDoPersonalizado(id) ? "Relatório personalizado" : id);
+export const nomeDoRelatorio = (id: string) => RELATORIOS_AGENDAVEIS.find((r) => r.id === id)?.nome ?? modeloPorId(id)?.nome ?? (idDoPersonalizado(id) ? "Relatório personalizado" : id);
 
 /** O relatório personalizado (Relatórios › Personalizados) entra com o id dele: "personalizado:<id>" */
-const PREFIXO = "personalizado:";
-export const chavePersonalizado = (id: string) => `${PREFIXO}${id}`;
-export const idDoPersonalizado = (id: string): string | null => (id.startsWith(PREFIXO) && /^[\w-]{1,60}$/.test(id.slice(PREFIXO.length)) ? id.slice(PREFIXO.length) : null);
+export { chavePersonalizado, idDoPersonalizado };
 
 /** Um relatório do agendamento com o período dele */
 export interface ItemAgendado { relatorio: string; periodo: PeriodoEscolhido }

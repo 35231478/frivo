@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { mapaDeModulos } from "@/lib/modulos/servidor";
 import { modulosDoCatalogo, podeAbrirRelatorio } from "@/lib/financeiro/relatorios";
+import { personalizadoAberto } from "@/lib/financeiro/relatorios-personalizados-server";
 import { modeloPorId } from "@/lib/relatorios/modelos";
 import { relatorioMontado } from "@/lib/relatorios/montado-server";
 import { paginaDoRelatorio } from "@/lib/relatorios/pagina";
@@ -22,8 +23,8 @@ export default async function RelatorioMontadoPage({ searchParams }: Busca) {
   if (!modelo) notFound();
   const modulos = await mapaDeModulos(u.empresaId, modulosDoCatalogo());
   if (!podeAbrirRelatorio(modelo.id, u, (m) => modulos[m] !== false)) redirect("/sem-permissao");
-  const { quadro, modelo: _m, hoje: _h, ...r } = await relatorioMontado(u.empresaId, modelo, sp, u);
+  const [{ quadro, modelo: _m, hoje: _h, ...r }, personalizado] = await Promise.all([relatorioMontado(u.empresaId, modelo, sp, u), personalizadoAberto(u, sp.personalizado, modelo.id)]);
   // A tela recebe só a página do primeiro nível; os totais e o Exportar são de tudo
   const { linhas, ...pagina } = paginaDoRelatorio(quadro.linhas, sp);
-  return <MontadoView key={modelo.id} modelo={modelo} {...r} quadro={{ ...quadro, linhas }} pagina={pagina} />;
+  return <MontadoView key={`${modelo.id}|${personalizado?.id ?? ""}`} modelo={modelo} {...r} personalizado={personalizado} editando={sp.editar === "1"} quadro={{ ...quadro, linhas }} pagina={pagina} />;
 }

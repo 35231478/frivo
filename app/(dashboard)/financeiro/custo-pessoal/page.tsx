@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Dica } from "@/components/ui/dica";
+import { ExportarDaTela } from "@/components/relatorios/exportar-da-tela";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
@@ -75,6 +76,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {!semDadosNoMes && <ExportarDaTela id="custo-pessoal" />}
           <Link href="/financeiro/custo-pessoal/encargos" className="btn-secondary inline-flex items-center gap-1.5 text-sm">
             <Settings2 className="w-4 h-4" /> Encargos
           </Link>

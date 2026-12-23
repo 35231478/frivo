@@ -17,7 +17,7 @@ import { TITULO_LANCAMENTOS_CENTROS } from "@/lib/financeiro/centros-lancamentos
 import { TITULO_CATEGORIAS_MES, URL_CATEGORIAS_MES } from "@/lib/financeiro/categorias-mensal";
 import { URL_RETENCOES } from "@/lib/financeiro/relatorio-retencoes";
 import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
-import { hrefModelo, modeloPorId } from "@/lib/relatorios/modelos";
+import { hrefModelo, LIVRES, modeloPorId } from "@/lib/relatorios/modelos";
 import { TITULO_POSICAO, URL_POSICAO } from "@/lib/financeiro/posicao-contas";
 import { TITULO_SITUACAO_CONTRATOS, URL_SITUACAO_CONTRATOS } from "@/lib/financeiro/situacao-contratos";
 import { TITULO_SITUACAO_ORCAMENTOS, URL_SITUACAO_ORCAMENTOS } from "@/lib/financeiro/situacao-orcamentos";
@@ -216,14 +216,6 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
       ],
     },
     {
-      // 16/12: saiu do menu do Financeiro e abre por aqui (a mesma porta de antes: módulo Custo de pessoal e Financeiro › Folha)
-      id: "pessoal", nome: "Pessoal", relatorios: [
-        { id: "custo-pessoal", nome: "Custo de pessoal", href: "/financeiro/custo-pessoal", modo: "pagina",
-          exige: { modulo: "folha", permissao: ["financeiro", "folha"] },
-          descricao: "Salários, encargos e benefícios de cada colaborador no mês, com o custo por hora." },
-      ],
-    },
-    {
       // Frente E, item 11: a compra é a nota de compra lançada (a NF-e do fornecedor que deu entrada e virou conta a pagar)
       id: "compras", nome: "Compras", relatorios: [
         { id: "compras-categorias", nome: TITULO_COMPRAS, href: URL_COMPRAS, modo: "pagina", exige: PAGAR,
@@ -252,7 +244,15 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
       ],
     },
     {
-      // Os do operacional (decisão 2): o CA não tem; vêm depois dos grupos dele
+      // 16/12: saiu do menu do Financeiro e abre por aqui (a mesma porta de antes: módulo Custo de pessoal e Financeiro › Folha)
+      id: "pessoal", nome: "Pessoal", relatorios: [
+        { id: "custo-pessoal", nome: "Custo de pessoal", href: "/financeiro/custo-pessoal", modo: "pagina",
+          exige: { modulo: "folha", permissao: ["financeiro", "folha"] },
+          descricao: "Salários, encargos e benefícios de cada colaborador no mês, com o custo por hora." },
+      ],
+    },
+    {
+      // Os do operacional (decisão 2): o CA não tem; vêm depois dos grupos dele, como o Pessoal
       id: "servicos", nome: "Serviços", relatorios: [
         { id: "manutencoes", nome: "Manutenções de contratos", href: hrefManutencoes({ deRelatorios: true }), modo: "pagina",
           exige: { modulo: "contratos", permissao: ["contratos", "visualizar"] },
@@ -263,6 +263,16 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
       ],
     },
   ];
+}
+
+/** Os pontos de partida do relatório personalizado: valem para abrir, salvar e agendar, e não aparecem na lista */
+const PORTA_DO_LIVRE: Record<string, { grupo: string; exige: Exige }> = {
+  "livre-vendas": { grupo: "vendas", exige: RECEBER }, "livre-itens-venda": { grupo: "vendas", exige: RECEBER },
+  "livre-lancamentos": { grupo: "analise-financeira", exige: CONTAS }, "livre-caixa": { grupo: "fluxo-caixa", exige: FLUXO },
+  "livre-compras": { grupo: "compras", exige: PAGAR }, "livre-itens-compra": { grupo: "compras", exige: PAGAR },
+};
+export function catalogoComLivres(ano: number): ReturnType<typeof catalogoRelatorios> {
+  return catalogoRelatorios(ano).map((g) => ({ ...g, relatorios: [...g.relatorios, ...LIVRES.filter((m) => PORTA_DO_LIVRE[m.id].grupo === g.id).map((m) => doModelo(m.id, PORTA_DO_LIVRE[m.id].exige))] }));
 }
 
 /**
@@ -289,8 +299,10 @@ export function relatoriosVisiveis(
   ano: number,
   u: QuemAbre,
   moduloLigado: (modulo: string) => boolean,
+  /** Também os pontos de partida do relatório personalizado */
+  { livres = false }: { livres?: boolean } = {},
 ): GrupoRelatorios[] {
-  return catalogoRelatorios(ano)
+  return (livres ? catalogoComLivres(ano) : catalogoRelatorios(ano))
     .map((g) => ({
       id: g.id, nome: g.nome,
       relatorios: g.relatorios.filter((r) => abre(r.lista ?? r.exige, u, moduloLigado)).map(({ exige: _exige, lista: _lista, ...r }) => r),
@@ -311,7 +323,7 @@ export function modulosDoCatalogo(): string[] {
  * cada um pode agendar e o que o responsável ainda pode enviar). Id fora do catálogo: não.
  */
 export function podeAbrirRelatorio(id: string, u: QuemAbre, moduloLigado: (modulo: string) => boolean): boolean {
-  const r = catalogoRelatorios(2000).flatMap((g) => g.relatorios).find((x) => x.id === id);
+  const r = catalogoComLivres(2000).flatMap((g) => g.relatorios).find((x) => x.id === id);
   return !!r && abre(r.exige, u, moduloLigado);
 }
 

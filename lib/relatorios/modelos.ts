@@ -27,6 +27,8 @@ export interface ModeloRelatorio {
   /** Os jeitos de agrupar que a tela oferece; o primeiro é o padrão da receita */
   agrupamentos?: { id: string; nome: string; linhas: string[] }[];
   receita: Receita;
+  /** O ponto de partida do relatório que a empresa monta: não aparece na lista da página Relatórios */
+  livre?: true;
 }
 
 const receita = (r: Partial<Receita> & Pick<Receita, "colunas">): Receita => ({
@@ -106,7 +108,45 @@ export const MODELOS: readonly ModeloRelatorio[] = [
   },
 ];
 
-const POR_ID = new Map(MODELOS.map((m) => [m.id, m]));
+const LISTA_LANCAMENTOS = ["dia", "descricao", "pessoa", "categoria", "centro", "aberto", "baixado", "total"];
+/**
+ * Os pontos de partida do relatório personalizado, um por tipo de registro. A empresa escolhe as linhas, as colunas, os
+ * totais e o gráfico (components/relatorios/editor-relatorio.tsx) e salva com um nome.
+ */
+export const LIVRES: readonly ModeloRelatorio[] = [
+  {
+    id: "livre-vendas", nome: "Relatório de vendas", grupo: "Vendas", fonte: "vendas", periodo: "ano", livre: true,
+    sub: "Cada venda com o cliente, o vendedor, a nota fiscal, a negociação e a situação.", ajuda: AJUDA_VENDAS,
+    receita: receita({ colunas: ["dia", "venda", "cliente", "vendedor", "nota", "situacao", "bruto", "desconto", "liquido"] }),
+  },
+  {
+    id: "livre-itens-venda", nome: "Relatório de serviços e produtos vendidos", grupo: "Vendas", fonte: "itens-venda", periodo: "ano", livre: true,
+    sub: "Cada serviço ou produto vendido, com a quantidade e os valores.", ajuda: AJUDA_ITENS,
+    receita: receita({ colunas: ["dia", "venda", "cliente", "tipo", "item", "quantidade", "unitario", "liquido"] }),
+  },
+  {
+    id: "livre-lancamentos", nome: "Relatório de contas a pagar e a receber", grupo: "Análise financeira", fonte: "lancamentos", periodo: "mes", livre: true,
+    sub: "Cada conta com a categoria, o centro de custo e o que está em aberto, vencido e baixado.", ajuda: AJUDA_LANCAMENTOS,
+    receita: receita({ colunas: LISTA_LANCAMENTOS }),
+  },
+  {
+    id: "livre-caixa", nome: "Relatório de lançamentos no caixa", grupo: "Fluxo de caixa", fonte: "caixa", periodo: "mes", livre: true,
+    sub: "Cada entrada e saída das contas, com a categoria, o centro de custo e o saldo.", rotuloPeriodo: "Data",
+    receita: receita({ colunas: ["dia", "descricao", "pessoa", "categoria", "conta", "entradas", "saidas"] }),
+  },
+  {
+    id: "livre-compras", nome: "Relatório de compras", grupo: "Compras", fonte: "compras", periodo: "ano", livre: true,
+    sub: "Cada nota de compra com o fornecedor, a categoria e o valor.", rotuloPeriodo: "Emissão",
+    receita: receita({ colunas: ["dia", "nota", "fornecedor", "categoria", "liquido"] }),
+  },
+  {
+    id: "livre-itens-compra", nome: "Relatório de produtos comprados", grupo: "Compras", fonte: "itens-compra", periodo: "ano", livre: true,
+    sub: "Cada produto das notas de compra, com a quantidade, o valor unitário e o desconto.", rotuloPeriodo: "Emissão",
+    receita: receita({ colunas: ["dia", "nota", "fornecedor", "item", "quantidade", "unitario", "desconto", "liquido"] }),
+  },
+];
+
+const POR_ID = new Map([...MODELOS, ...LIVRES].map((m) => [m.id, m]));
 export const modeloPorId = (id: string | null | undefined): ModeloRelatorio | null => POR_ID.get(id ?? "") ?? null;
 export const hrefModelo = (id: string) => `${URL_MONTADO}?modelo=${id}`;
 export const baseDaUrl = (v: string | null | undefined, padrao: Base = "vencimento"): Base => ((BASES as readonly string[]).includes(v ?? "") ? (v as Base) : padrao);

@@ -11,6 +11,7 @@ import { FiltroSelectUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import type { Opcao } from "@/components/listagem/listagem-ui";
 import { Dica } from "@/components/ui/dica";
+import { acoesDeExportar } from "@/components/relatorios/exportar-da-tela";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { PLANILHA } from "@/lib/planilha";
 import { cn, formatarData } from "@/lib/utils";
@@ -113,7 +114,7 @@ export function CumprimentoClient({ periodo, resumo, linhas, semPrazo, opcoes, p
       <CabecalhoLista
         titulo="Cumprimento de prazos" ajuda={ajuda ? <Dica texto={ajuda} rotulo="Cumprimento de prazos" lado="direita" /> : null} total={linhas.length}
         filtros={<BotaoFiltros tela="cumprimento-prazos" filtros={filtros} navegar={navegar} />}
-        maisAcoes={exportar ? <MaisAcoes acoes={[{ id: "pdf", rotulo: "PDF do cliente", icone: Download, href: urlPdf, dados: { "data-baixar-pdf": "" } }]} /> : null}
+        maisAcoes={exportar ? <MaisAcoes acoes={[{ id: "pdf", rotulo: "PDF do cliente", icone: Download, href: urlPdf, dados: { "data-baixar-pdf": "" } }, ...acoesDeExportar("cumprimento-prazos", sp, ["xlsx", "csv"])]} /> : null}
       />
       <FiltrosAplicados filtros={filtros} navegar={navegar} />
       <div className="mt-2" data-barra-periodo>

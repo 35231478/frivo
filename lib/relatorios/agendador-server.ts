@@ -30,7 +30,7 @@ import { tabelasDoRelatorio, temGerador } from "@/lib/relatorios/geradores";
 import { diasDoPeriodo, paramsDoPeriodo, periodoDoConjunto } from "@/lib/relatorios/agendador-periodos";
 import type { Quando } from "@/lib/relatorios/agendador-recorrencia";
 import {
-  GRUPO_PERSONALIZADOS, HISTORICO_POR_AGENDAMENTO, LIMITE_ANEXOS_BYTES, MAX_AGENDAMENTOS, MSG_LIMITE, MSG_SEM_EMAIL, MSG_SEM_PERMISSAO, RELATORIOS_AGENDAVEIS,
+  BASES_DE_PERSONALIZADO, GRUPO_PERSONALIZADOS, HISTORICO_POR_AGENDAMENTO, LIMITE_ANEXOS_BYTES, MAX_AGENDAMENTOS, MSG_LIMITE, MSG_SEM_EMAIL, MSG_SEM_PERMISSAO, RELATORIOS_AGENDAVEIS,
   alcanceDoRelatorio, chaveAutomatica, chavePersonalizado, diasDeEnvio, idDoPersonalizado, itensDoAgendamento, lerAgendamento, listaDoEmail, mensagemDoEmail,
   nomeDoRelatorio, proximaRotina, proximoEnvio, relatoriosDosItens, situacaoDosEnvios, tabelaDre, tamanhoLegivel,
   type AgendamentoTela, type DadosAgendamento, type EnvioAgendadoTela, type FormatoAgendamento, type ItemAgendado, type PeriodoEnvio, type RelatorioAgendavel,
@@ -75,7 +75,7 @@ const nomeDoItem = (relatorio: string, ps: Personalizados) => ps.get(idDoPersona
 
 /** Os personalizados que a pessoa pode agendar: o relatório de base é agendável e ela o abre */
 export async function personalizadosAgendaveis(empresaId: string, quem: Quem, ligado: (m: string) => boolean): Promise<RelatorioAgendavel[]> {
-  const podem = new Set(agendaveisDe(quem, ligado).map((r) => r.id));
+  const podem = new Set([...agendaveisDe(quem, ligado).map((r) => r.id), ...BASES_DE_PERSONALIZADO.filter((id) => podeAbrirRelatorio(id, quem, ligado))]);
   return [...(await personalizadosDaEmpresa(empresaId))].filter(([, p]) => podem.has(p.relatorioId))
     .map(([id, p]) => ({ id: chavePersonalizado(id), nome: p.nome, grupo: GRUPO_PERSONALIZADOS, alcance: alcanceDoRelatorio(p.relatorioId) }));
 }

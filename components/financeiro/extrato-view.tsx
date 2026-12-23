@@ -57,6 +57,8 @@ export type LinhaExtratoTela = Pick<LinhaExtrato,
   rateio: LinhaExtrato["rateio"];
   /** Obrigatório pelo mesmo motivo: sem ele a linha filtrada mostraria o valor cheio, e o total, a parte */
   parte: LinhaExtrato["parte"];
+  /** Conta em aberto cujo dia da linha é a data de previsão: o vencimento ("AAAA-MM-DD"), quando é outro */
+  vencimento?: string;
 };
 
 export interface FiltrosExtratoTela {
@@ -98,12 +100,18 @@ export interface ExtratoViewProps {
   contaTravada?: { id: string };
 }
 
+/** O dia da linha; na conta com data de previsão, também o vencimento */
+function DiaDaLinha({ l }: { l: Pick<LinhaExtratoTela, "dia" | "vencimento"> }) {
+  if (!l.vencimento || l.vencimento === l.dia) return <>{formatarData(l.dia)}</>;
+  return <span title="Data de previsão" data-dia-previsto>{formatarData(l.dia)}<span className="block text-[11px] leading-tight" data-vencimento-linha>vence {formatarData(l.vencimento)}</span></span>;
+}
+
 /** Selo e cor da situação (as cores das listas de receber e pagar) */
-function selo(l: Pick<LinhaExtratoTela, "situacao" | "dia" | "tipo">) {
+function selo(l: Pick<LinhaExtratoTela, "situacao" | "dia" | "tipo" | "vencimento">) {
   if (l.situacao === "SALDO_INICIAL") return null;
   if (l.situacao === "RECEBIDO") return statusVisualReceber("RECEBIDO", null);
   if (l.situacao === "PAGO") return statusVisualPagar("PAGO_TOTAL", null);
-  if (l.situacao === "VENCIDO") return statusVisualPagar("PENDENTE", l.dia);
+  if (l.situacao === "VENCIDO") return statusVisualPagar("PENDENTE", l.vencimento ?? l.dia);
   if (l.situacao === "TRANSFERIDO") return { label: ROTULO_SITUACAO_EXTRATO.TRANSFERIDO, classe: "bg-acento-claro text-acento" };
   return { label: ROTULO_SITUACAO_EXTRATO.EM_ABERTO, classe: "bg-atencao-claro text-atencao-texto" };
 }
@@ -469,7 +477,7 @@ function ExtratoTela(p: ExtratoViewProps) {
                   const corpo = (
                     <>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs text-ink-muted tabular-nums">{formatarData(l.dia)}</span>
+                        <span className="text-xs text-ink-muted tabular-nums"><DiaDaLinha l={l} /></span>
                         <Situacao l={l} />
                       </div>
                       <Resumo l={l} />
@@ -501,7 +509,7 @@ function ExtratoTela(p: ExtratoViewProps) {
               classe: selecionados.has(l.id) ? "bg-primary-50" : l.situacao === "VENCIDO" ? "even:bg-atrasado-claro bg-atrasado-claro hover:bg-atrasado-claro/70" : undefined,
               celulas: {
                 sel: selecionavel(l.id) ? <CheckboxSelecao id={l.id} rotulo={l.numero || l.descricao} /> : null,
-                data: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(l.dia)}</span>,
+                data: <span className={cn(PLANILHA.data, PLANILHA.apagado)}><DiaDaLinha l={l} /></span>,
                 resumo: <Resumo l={l} />,
                 situacao: <Situacao l={l} />,
                 valor: <span className={cn(PLANILHA.numero, "font-semibold", valorCls(l))} data-valor title={dicaDaParte(l.parte, l.valor)}>{valorTexto(l)}</span>,

@@ -278,12 +278,12 @@ function Editor({ base, config, plano }: ConfigurarDreProps) {
 
       <JanelaNome pedido={pedido} fechar={() => setPedido(null)} />
       <RodapeTelaCheia>
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-x-3 gap-y-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
             <SairDaTela aoSairFora={() => {}} />
             <Button type="button" variant="ghost" onClick={() => mudar(configPadrao())} data-restaurar-padrao><RotateCcw className="w-4 h-4" /> Restaurar padrão</Button>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 max-sm:ml-auto">
             {erro && <p className="text-sm text-atrasado" role="alert" data-erro-configurar>{erro}</p>}
             <Button type="submit" form="configurar-dre" disabled={salvando} data-salvar-configuracao>{salvando ? "Salvando…" : "Salvar"}</Button>
           </div>

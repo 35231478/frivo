@@ -1,5 +1,6 @@
 "use client";
 
+import { acoesDeExportar } from "@/components/relatorios/exportar-da-tela";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -48,7 +49,8 @@ export function TopoListaEstoque({ total, ajuda, podeLancar, podeExportar = fals
     ...(podeInventario ? [{ id: "inventario", rotulo: "Novo inventário", icone: ClipboardCheck, href: "/estoque/contagens?nova=1", dados: { "data-novo-inventario": "" } } satisfies AcaoLista] : []),
     ...(podeLancar ? [{ id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "estoque" } } satisfies AcaoLista] : []),
     // VO-05: a planilha dos saldos já existia no servidor, sem o item na tela
-    ...(podeExportar ? [{ id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "/api/importacao/estoque/exportar", download: true, dados: { "data-exportar-estoque": "" } } satisfies AcaoLista] : []),
+    ...(podeExportar ? acoesDeExportar("posicao-estoque", sp) : []),
+    ...(podeExportar ? [{ id: "exportar", rotulo: "Planilha de saldos para importação", icone: Sheet, href: "/api/importacao/estoque/exportar", download: true, dados: { "data-exportar-estoque": "" } } satisfies AcaoLista] : []),
     ...(!podeLancar ? [{ id: "notas", rotulo: "Notas de compra", icone: FileText, href: "/estoque/notas", dados: { "data-ir-notas": "" } } satisfies AcaoLista] : []),
   ];
   return (

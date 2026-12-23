@@ -8,14 +8,14 @@ import { camposDaFonte, CAMPOS_DE_CUSTO } from "@/lib/relatorios/fontes";
 import { registrosDaFonte, type QuemPede } from "@/lib/relatorios/fontes-server";
 import { baseDaUrl, ROTULO_BASE, type ModeloRelatorio } from "@/lib/relatorios/modelos";
 import {
-  chaveDoGrupo, ehGrupo, filtrar, filtrosEmTexto, marcadosDaUrl, montarQuadro, receitaDaUrl, receitaValida, tabelaDoQuadro,
+  ajustarReceita, chaveDoGrupo, ehGrupo, filtrar, filtrosEmTexto, marcadosDaUrl, montarQuadro, receitaDaUrl, tabelaDoQuadro,
 } from "@/lib/relatorios/montador";
 import type { RelatorioTabela } from "@/lib/relatorios/tabela";
 
 export async function relatorioMontado(empresaId: string, modelo: ModeloRelatorio, sp: Record<string, string | undefined>, quem: QuemPede, agora: Date = new Date()) {
   const base = baseDaUrl(sp.base);
   const campos = camposDaFonte(modelo.fonte, usuarioVeCustoDeCompra(quem));
-  const receita = receitaValida(campos, receitaDaUrl(sp, modelo.receita));
+  const receita = ajustarReceita(campos, receitaDaUrl(sp, modelo.receita), modelo.receita);
   const f = await registrosDaFonte(modelo.fonte, { empresaId, sp, quem, agora, base, periodoPadrao: modelo.periodo });
   // O recorte do próprio relatório (só serviços, só produtos) não vira pílula
   const fixos = Object.entries(modelo.fixos ?? {});
@@ -36,10 +36,11 @@ export function arquivoMontado(nome: string, dias: { de: string | null; ate: str
   if (!dias?.de || !dias.ate) return base;
   return dias.de.endsWith("-01-01") && dias.ate === `${dias.de.slice(0, 4)}-12-31` ? `${base}-${dias.de.slice(0, 4)}` : `${base}-${dias.de}-a-${dias.ate}`;
 }
-export function tabelaDoMontado(r: RelatorioMontado): RelatorioTabela {
+/** `nome`: o do relatório personalizado, no título e no arquivo */
+export function tabelaDoMontado(r: RelatorioMontado, nome: string = r.modelo.nome): RelatorioTabela {
   const rotulo = r.modelo.fonte === "lancamentos" ? ROTULO_BASE[r.base] : r.modelo.rotuloPeriodo ?? "Competência";
   return tabelaDoQuadro(r.quadro, {
-    titulo: r.modelo.nome, filtros: [`${rotulo}: ${r.periodo.rotulo}`, ...filtrosEmTexto(r.filtros), ...r.avisos],
-    arquivo: arquivoMontado(r.modelo.nome, r.periodo.dias, r.periodo.mes),
+    titulo: nome, filtros: [`${rotulo}: ${r.periodo.rotulo}`, ...filtrosEmTexto(r.filtros), ...r.avisos],
+    arquivo: arquivoMontado(nome, r.periodo.dias, r.periodo.mes),
   });
 }
