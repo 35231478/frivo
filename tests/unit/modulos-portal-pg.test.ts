@@ -121,6 +121,26 @@ describe.skipIf(!URL_PG)("Loja de Módulos — Portal do cliente (PostgreSQL rea
       expect(await layout()).toContain("data-tela-do-portal");
     });
 
+    it("caçada P4-3: cada página confere o módulo (não só o layout, que não roda de novo na navegação pelo menu)", async () => {
+      const { requirePortalSession } = await vi.importActual<typeof import("@/lib/portal-server")>("@/lib/portal-server");
+      comoContato();
+      expect((await requirePortalSession()).user.id).toBe("ct1");
+      await desligar(prisma, "e1", "portal");
+      await expect(requirePortalSession()).rejects.toThrow("REDIRECT /portal/indisponivel");
+      // a página do portal indisponível: a mensagem e o Sair; a outra empresa segue
+      const Pagina = (await import("@/app/(portal)/portal/indisponivel/page")).default;
+      const fora = renderToStaticMarkup(await Pagina());
+      expect(fora).toContain("O portal do cliente não está disponível no momento.");
+      expect(fora).toContain("data-portal-sair");
+      comoContato("e2", "c2");
+      expect((await requirePortalSession()).user.id).toBe("ct2");
+      await expect(Pagina()).rejects.toThrow("REDIRECT /portal/dashboard");
+      // religado, a página volta ao Início
+      comoContato();
+      await religarTudo(prisma);
+      await expect(Pagina()).rejects.toThrow("REDIRECT /portal/dashboard");
+    });
+
     it("as APIs do portal respondem 403 com o módulo e nada é gravado; a outra empresa segue", async () => {
       await desligar(prisma, "e1", "portal");
       comoContato();

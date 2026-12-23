@@ -1,5 +1,6 @@
 "use client";
 
+import { GARANTIA_SERVICO_DIAS_MAX, GARANTIA_SERVICO_DIAS_PADRAO } from "@/lib/garantia/regras";
 import type { SemDecimal } from "@/lib/decimal";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { CampoMunicipio } from "@/components/municipios/campo-municipio";
@@ -401,6 +402,14 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             <ToggleSwitch label="Preencher os equipamentos previstos pelo orçamento" dica={DICA_PREVISTO_ORCAMENTO}
               checked={cfg.osPrevistoDoOrcamento} onChange={() => toggleCfg("osPrevistoDoOrcamento")} />
           </div>
+          {/* Lote 8: o prazo da garantia do serviço (a OS de garantia não cobra; fora do prazo, cobra) */}
+          <div className="max-w-xs pt-2" data-cfg-garantia-servico>
+            <FormField label="Garantia do serviço (dias)" name="garantiaServicoDias"
+              dica="Conta do dia em que a OS foi concluída. Se o defeito voltar dentro do prazo, a nova OS pode ser aberta como garantia, sem cobrar. Fora do prazo, a OS é cobrada.">
+              <Input inputMode="numeric" value={String(cfg.garantiaServicoDias ?? GARANTIA_SERVICO_DIAS_PADRAO)}
+                onChange={(e) => { const n = e.target.value.replace(/\D/g, ""); setCfg((c) => ({ ...c, garantiaServicoDias: n === "" ? 0 : Math.min(GARANTIA_SERVICO_DIAS_MAX, Number(n)) })); }} />
+            </FormField>
+          </div>
         </ToggleGroup>
 
         {/* A17: a conferência do material do campo e o estoque do veículo */}
@@ -433,7 +442,7 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
             </FormField>
           )}
           <div data-cfg-estoque-veiculo>
-            <ToggleSwitch label="Controlar estoque do veículo" dica="Ligue depois da primeira contagem de cada veículo (Estoque › Contagens). Ligado: o app mostra o saldo do veículo e avisa quando vai faltar, o “Carregado” do O que levar passa do estoque da empresa para o veículo e a contagem do veículo compara com o saldo dele. Desligado: o app não mostra saldo nem aviso de estoque."
+            <ToggleSwitch label="Controlar estoque do veículo" dica="Ligue depois da primeira contagem de cada veículo (Estoque › Contagens). Ligado: o app mostra o saldo do veículo e avisa quando vai faltar, o “Carregado” do O que levar passa do estoque da empresa para o veículo e cada contagem compara com o saldo do próprio local (almoxarifado: empresa menos veículos). Desligado: o app não mostra saldo nem aviso de estoque."
               checked={cfg.controlarEstoqueVeiculo} onChange={() => toggleCfg("controlarEstoqueVeiculo")} />
           </div>
           <div data-cfg-bloquear-negativo>

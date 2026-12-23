@@ -49,6 +49,14 @@ export async function metadataImpressaoMedicao(token: string, comoFatura = false
 }
 
 /** "Recibo CR-900 - Pagador", só da empresa de quem está logado */
+/** O recibo do pagamento (Contas a pagar): "Recibo CP-12 - Fornecedor" */
+export async function metadataImpressaoReciboPagar(id: string, empresaId: string | undefined): Promise<Metadata> {
+  const c = empresaId
+    ? await prisma.contaPagar.findFirst({ where: { id, empresaId }, select: { numero: true, fornecedor: true, fornecedorCadastro: { select: { nome: true } } } })
+    : null;
+  return tituloDeArquivo(c ? [`Recibo ${c.numero}`, c.fornecedorCadastro?.nome ?? c.fornecedor] : [], "Recibo");
+}
+
 export async function metadataImpressaoRecibo(id: string, empresaId: string | undefined): Promise<Metadata> {
   const c = empresaId
     ? await prisma.contaReceber.findFirst({ where: { id, empresaId }, select: { numero: true, cliente: { select: { nome: true } } } })

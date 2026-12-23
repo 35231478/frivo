@@ -25,10 +25,24 @@ import { LABEL_DOCUMENTO } from "@/lib/projetos/recebimento";
 import {
   acumuladoAtual, DIAS_VENCIMENTO_PADRAO, LABEL_PERIODICIDADE, LABEL_SITUACAO_MEDICAO, MSG_QUANTIDADE_MEDICAO, msgPassaDe100, percentualDe, PERIODICIDADES, quantidadeDoPercentual,
   textoPeriodo, TOM_SITUACAO_MEDICAO, valorContratadoLinha, valorPeriodoLinha, valoresDaMedicao, type CanalEnvioMedicao, type Periodicidade,
+  avisoPeriodoFuturo,
 } from "@/lib/projetos/medicao";
+import { hojeISO } from "@/lib/projetos/regras";
+
+/** D-24: o período ainda não começou — avisa e deixa seguir */
+function AvisoPeriodoFuturo({ inicio }: { inicio: string | null | undefined }) {
+  const aviso = avisoPeriodoFuturo(inicio, hojeISO());
+  if (!aviso) return null;
+  return (
+    <p role="status" className="flex items-start gap-2 text-sm text-atencao-texto bg-atencao-claro rounded-lg px-3 py-2" data-aviso-periodo-futuro>
+      <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> {aviso}
+    </p>
+  );
+}
 import type { MedicaoTela, MedicoesTela } from "@/lib/projetos/medicao-server";
 import type { FinanceiroMedicoes } from "@/lib/projetos/medicao-financeiro-server";
 import type { ProjetoTela } from "@/lib/projetos/servidor";
+import { chaveHojeBR } from "@/lib/fuso";
 
 type Linha = MedicaoTela["linhas"][number];
 type Modo = "QTD" | "PCT";
@@ -175,6 +189,7 @@ function NovaMedicao({ base, sugerido, onFechar, onCriada }: { base: string; sug
             <FormField label="Início" required name="periodoInicio" valor={inicio}><InputData value={inicio} onChange={setInicio} aria-label="Início do período" /></FormField>
             <FormField label="Fim" required name="periodoFim" valor={fim}><InputData value={fim} onChange={setFim} aria-label="Fim do período" /></FormField>
           </div>
+          <AvisoPeriodoFuturo inicio={inicio} />
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
             <Button onClick={criar} loading={salvando} data-criar-medicao>Criar com a proposta</Button>
@@ -209,7 +224,7 @@ function ConfigMedicoes({ base, inicial, onFechar, onSalvo }: { base: string; in
     try {
       const res = await fetch(`${base}/config`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ periodicidade, diasVencimento: dias.trim() || null, retencao, retencaoPercentual: retencao ? retPct : null, assinatura, diasAlerta: alerta.trim() }) });
       const r = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(r ?? {}, "Não foi possível salvar."); return; }
+      if (!res.ok) { erros.erroDaApi(r ?? {}, "Não foi possível salvar. Tente de novo."); return; }
       toast("Configuração das medições salva.");
       onSalvo();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -316,7 +331,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
     try {
       const res = await fetch(caminho, init);
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível concluir."); return false; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível concluir. Tente de novo."); return false; }
       if (sucesso) toast(sucesso);
       return true;
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); return false; } finally { setOcupado(null); }
@@ -350,6 +365,9 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
   }
   const depois = async () => { setModal(null); await carregar(modo); onMudou(); router.refresh(); };
   async function faturar() {
+    // D-24: faturar antes de o período começar avisa e deixa seguir
+    const aviso = avisoPeriodoFuturo(m!.periodoInicio, hojeISO());
+    if (aviso && !(await confirmar({ titulo: `Faturar a ${m!.titulo.toLowerCase()}?`, mensagem: aviso, confirmarTexto: "Faturar" }))) return;
     if (await chamar("faturar", `${url}/faturar`, { method: "POST" }, `${m!.titulo} faturada.`)) await depois();
   }
 
@@ -399,6 +417,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
           </p>
         )}
 
+        {s !== "CANCELADA" && <AvisoPeriodoFuturo inicio={editar ? inicio : m.periodoInicio} />}
         <section className="card p-4 space-y-3">
           <div className="flex flex-wrap items-end justify-between gap-3">
             {editar ? (
@@ -498,7 +517,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
         </section>
 
         {modal === "enviar" && <EnviarMedicao url={url} pdf={pdf} reenvio={s === "ENVIADA"} onFechar={() => setModal(null)} onEnviado={depois} />}
-        {modal === "aprovar" && <AprovarMedicao url={url} titulo={m.titulo} onFechar={() => setModal(null)} onAprovada={depois} />}
+        {modal === "aprovar" && <AprovarMedicao url={url} titulo={m.titulo} aviso={avisoPeriodoFuturo(m.periodoInicio, hojeISO())} onFechar={() => setModal(null)} onAprovada={depois} />}
         {modal === "recusar" && <MotivoMedicao url={`${url}/recusar`} titulo="Registrar recusa do cliente" botao="Voltar a rascunho" rotulo="Motivo da recusa" sucesso={`${m.titulo} voltou a rascunho.`} onFechar={() => setModal(null)} onFeito={depois} />}
         {modal === "cancelar" && <MotivoMedicao url={`${url}/cancelar`} titulo={`Cancelar a ${m.titulo.toLowerCase()}`} botao="Cancelar medição" rotulo="Motivo do cancelamento" sucesso={`${m.titulo} cancelada.`} perigo onFechar={() => setModal(null)} onFeito={depois} />}
       </div>
@@ -527,7 +546,7 @@ function EnviarMedicao({ url, pdf, reenvio, onFechar, onEnviado }: { url: string
     try {
       const res = await fetch(`${url}/enviar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canal, ...(diario ? { diario: true, anotacoes } : {}) }) });
       const d: RespostaEnvio = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível enviar."); return null; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível enviar. Tente de novo."); return null; }
       return d;
     } catch { setErro("Sem conexão. Tente de novo."); return null; } finally { setEnviando(null); }
   }
@@ -584,7 +603,7 @@ function EnviarMedicao({ url, pdf, reenvio, onFechar, onEnviado }: { url: string
 /* ───────── aprovar no escritório ───────── */
 
 /** O-6: o aditivo usa o mesmo diálogo (`sucesso` troca o aviso) */
-export function AprovarMedicao({ url, titulo, sucesso, onFechar, onAprovada }: { url: string; titulo: string; sucesso?: string; onFechar: () => void; onAprovada: () => void }) {
+export function AprovarMedicao({ url, titulo, sucesso, aviso, onFechar, onAprovada }: { url: string; titulo: string; sucesso?: string; aviso?: string | null; onFechar: () => void; onAprovada: () => void }) {
   const [nome, setNome] = useState("");
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -610,6 +629,7 @@ export function AprovarMedicao({ url, titulo, sucesso, onFechar, onAprovada }: {
       <ErrosDoFormulario valor={erros}>
         <div ref={erros.ref} className="space-y-3" data-aprovar-dialogo>
           {erros.temErros && <ResumoDeErros />}
+          {aviso && <p role="status" className="flex items-start gap-2 text-sm text-atencao-texto bg-atencao-claro rounded-lg px-3 py-2" data-aviso-periodo-futuro><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> {aviso}</p>}
           <FormField label="Aprovado por" required name="nome">
             <Input value={nome} onChange={(e) => { setNome(e.target.value); erros.limpar("nome"); }} maxLength={120} data-campo-aprovado-por />
           </FormField>
@@ -640,7 +660,7 @@ export function MotivoMedicao({ url, titulo, botao, rotulo, sucesso, perigo, onF
     try {
       const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivo.trim() }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível concluir."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível concluir. Tente de novo."); return; }
       toast(sucesso);
       onFeito();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -666,8 +686,7 @@ export function MotivoMedicao({ url, titulo, botao, rotulo, sucesso, perigo, onF
 /* ───────── liberar a retenção ───────── */
 
 function LiberarRetencao({ base, valor, diasVencimento, onFechar, onLiberada }: { base: string; valor: number; diasVencimento: number | null; onFechar: () => void; onLiberada: () => void }) {
-  const hoje = new Date().toISOString().slice(0, 10);
-  const [vencimento, setVencimento] = useState(new Date(Date.parse(`${hoje}T00:00:00Z`) + (diasVencimento ?? DIAS_VENCIMENTO_PADRAO) * 86_400_000).toISOString().slice(0, 10));
+  const [vencimento, setVencimento] = useState(chaveHojeBR(diasVencimento ?? DIAS_VENCIMENTO_PADRAO));
   const [salvando, setSalvando] = useState(false);
   const erros = useErrosDoFormulario();
   async function liberar() {

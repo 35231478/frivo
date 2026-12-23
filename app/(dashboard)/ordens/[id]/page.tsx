@@ -17,6 +17,7 @@ import { pedidoDasOs } from "@/lib/pedido-cliente/server";
 import { contasVinculadas } from "@/lib/financeiro/conta-receber-server";
 import { pode } from "@/lib/permissoes";
 import { itensFaturaveisDaOs, osJaFaturada } from "@/lib/faturamento-os";
+import { garantiaNaOs } from "@/lib/garantia/servidor";
 import { osTemNotaEmitida } from "@/lib/os/trava-edicao-server";
 import { faturamentoDaOs } from "@/lib/faturamento/faturar-server";
 import { competenciasDosAtrasos } from "@/lib/os/prazo-execucao";
@@ -90,7 +91,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
           // D1: as pausas (a aberta vira "Pausada — motivo — há X h"; todas descontam do tempo de execução)
           pausas: { orderBy: { inicio: "asc" }, select: { id: true, motivo: true, impedimento: true, inicio: true, fim: true, observacao: true, naoConcluida: true } },
         },
-        orderBy: { criadoEm: "asc" },
+        orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
       },
       itensOrcamento: { orderBy: [{ ordem: "asc" }, { id: "asc" }], include: { materiais: { orderBy: { ordem: "asc" }, include: { separadoPor: { select: { nome: true } }, consumidoPor: { select: { nome: true } }, devolvidoPor: { select: { nome: true } } } }, material: { select: { osItemId: true } }, produto: { select: { controlaEstoque: true, unidade: true } } } },
       // Medições OFICIAIS em que a OS entrou (itens de medição → Medicao); a antiga
@@ -109,16 +110,16 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
       // Serviços adicionais pedidos na visita (app do técnico): destacados para o escritório decidir a cobrança
       servicosAdicionais: {
         where: { atividade: { status: { not: "CANCELADA" } } },
-        orderBy: { criadoEm: "asc" },
+        orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
         select: {
           id: true, descricao: true, statusCobranca: true, valor: true, criadoEm: true, atividade: { select: { titulo: true } },
           // Ficha da OS (parte 2): o adicional aparece no equipamento da visita
           atividadeId: true, equipamentoId: true,
           equipamento: { select: { nome: true, marca: true, modelo: true, patrimonio: true } }, criadoPor: { select: { nome: true } },
-          fotos: { orderBy: { criadoEm: "asc" }, select: { id: true } },
+          fotos: { orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { id: true } },
         },
       },
-      historico: { include: { usuario: { select: { nome: true } } }, orderBy: { criadoEm: "desc" } },
+      historico: { include: { usuario: { select: { nome: true } } }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }] },
       // Etapas com prazo (modelos de etapas): o Resumo conta as atrasadas e traz a gestão (cartão "Etapas com prazo")
       prazos: { select: { id: true, status: true } },
       orcamentos: {
@@ -157,7 +158,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   // antes (o mesmo filtro, a mesma tolerância com .catch); só não espera mais a anterior terminar.
   const [
     [galeria, pedidos], contasReceber, despesasQtd, formulariosQtd, cobranca, cfg, comissaoExecutor, conferencia, pmoc,
-    foraDoPlano, obra, vinculosQtd, mesesFechadosDoAtraso, materiaisAFaturar, conversasWhatsapp, avisosChegada, podeFaturarMateriais,
+    foraDoPlano, obra, vinculosQtd, mesesFechadosDoAtraso, materiaisAFaturar, conversasWhatsapp, avisosChegada, podeFaturarMateriais, garantia,
   ] = await Promise.all([
     // Fotos & anexos do serviço (só metadados; as imagens são servidas à parte)
     Promise.all([carregarGaleria(empresaId, os.id), pedidoDasOs(empresaId, [os.id])]),
@@ -182,10 +183,11 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
       const faturamento = faturamentoOs && !faturamentoOs.outra ? { total: faturamentoOs.total, faturado: faturamentoOs.faturado, saldo: faturamentoOs.saldo, faturas: faturamentoOs.faturas } : null;
       // QA-04: OS concluída sem nada a cobrar (nenhum item executado nem adicional "Cobrar" com preço; a de contrato de
       // R$ 0, por exemplo): a tela não oferece "Gerar medição" nem "Emitir NFS-e", que a rota recusaria ("Nada a faturar")
-      const nadaACobrar = os.status === "CONCLUIDA" && !fatura && (
+      // Lote 8: a OS de garantia também não tem nada a cobrar
+      const nadaACobrar = os.status === "CONCLUIDA" && !fatura && (os.emGarantia || (
         faturamento ? faturamento.total <= 0 && faturamento.faturas.length === 0
-          : !!os.contrato && (await itensFaturaveisDaOs(os.id).then(({ itens, adicionais }) => itens.length === 0 && adicionais.length === 0)));
-      return { fatura, notaEmitida, faturamento, nadaACobrar };
+          : !!os.contrato && (await itensFaturaveisDaOs(os.id).then(({ itens, adicionais }) => itens.length === 0 && adicionais.length === 0))));
+      return { fatura: veCobranca ? fatura : faturaSemValor(fatura), notaEmitida, faturamento, nadaACobrar };
     })(),
     // E4.2: a amarra da empresa (a central mostra "não conclui sem isso" quando ligada)
     prisma.configuracao.findUnique({ where: { empresaId }, select: { osExigirPrestacaoMaterial: true, orcamentoCobrancaMateriais: true, conversaOsAtiva: true, osAndamentoAoVivo: true } }),
@@ -226,6 +228,8 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
     // Pedido da sessão App: o "Cheguei" que não avisou o cliente por algo que o escritório resolve (lib/os/aviso-chegada)
     avisosChegadaDaOs(empresaId, os.id).catch(() => []),
     pode(u.permissoes, "financeiro", "medicoes", u.role) ? temModulo(empresaId, "financeiro") : false,
+    // Lote 8: a garantia no topo da OS (OS de garantia, serviço anterior em garantia, equipamento e peças). Tolerante
+    osJaFaturada(os.id).then((f) => garantiaNaOs(empresaId, os, { verCusto: usuarioVeCustoDeCompra(u), temFatura: !!f })).catch(() => null),
   ]);
   const { fatura, notaEmitida, faturamento, nadaACobrar } = cobranca;
   // A19: o "Em andamento" ao vivo no cabeçalho (a atividade correndo sem pausa; chave da empresa, padrão ligada)
@@ -238,7 +242,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const itensOrcamento = verCusto ? os.itensOrcamento : semCustoNosItensOs(os.itensOrcamento);
   // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
   // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
-  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, conferencia, notaEmitida, pmoc, foraDoPlano, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
+  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, garantia, conferencia, notaEmitida, pmoc, foraDoPlano, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // A26: a conversa da OS entre as equipes (Equipes › App do colaborador; padrão ligada)
     conversaOsAtiva: cfg?.conversaOsAtiva ?? true,
     aoVivoDesde,

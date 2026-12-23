@@ -134,7 +134,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
       setPainel(null);
       router.refresh();
     } catch {
-      setFeedback({ tipo: "erro", msg: "Sem conexão. Tente novamente." });
+      setFeedback({ tipo: "erro", msg: "Sem conexão. Tente de novo." });
     } finally {
       setCarregando(null);
     }
@@ -161,18 +161,18 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
           })) return executar("CANCELAR", { notaCancelada: true });
           return false;
         }
-        setFeedback({ tipo: "erro", msg: err.erro ?? "Erro ao processar ação." });
+        setFeedback({ tipo: "erro", msg: err.erro ?? "Não foi possível processar a ação. Tente de novo." });
         return false;
       }
       const data = await res.json();
 
       // Sucesso é toast (padrão da casa); o erro de validação fica na tela, onde a pessoa está olhando
       if (viaAposta === "mailto") {
-        if (!data.mailtoUrl) { setFeedback({ tipo: "erro", msg: "Cliente sem e-mail de faturamento cadastrado." }); return false; }
+        if (!data.mailtoUrl) { setFeedback({ tipo: "erro", msg: "Cliente sem e-mail de faturamento. Preencha no cadastro do cliente para enviar a medição." }); return false; }
         toast(FEITO(acao, doc));
         window.location.href = data.mailtoUrl;
       } else if (viaAposta === "whatsapp") {
-        if (!data.whatsappUrl) { setFeedback({ tipo: "erro", msg: "Cliente sem WhatsApp de faturamento cadastrado." }); return false; }
+        if (!data.whatsappUrl) { setFeedback({ tipo: "erro", msg: "Cliente sem WhatsApp de faturamento. Preencha no cadastro do cliente para enviar a medição." }); return false; }
         toast(FEITO(acao, doc));
         window.open(data.whatsappUrl, "_blank", "noopener");
       } else if (viaAposta === "copiar") {
@@ -185,7 +185,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
       router.refresh();
       return true;
     } catch {
-      setFeedback({ tipo: "erro", msg: "Erro de conexão." });
+      setFeedback({ tipo: "erro", msg: "Sem conexão. Tente de novo." });
       return false;
     } finally {
       setCarregando(null);
@@ -226,14 +226,14 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, motivoNa
       const res = await fetch(`/api/medicoes/${medicaoId}`, { method: "DELETE" });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        setFeedback({ tipo: "erro", msg: err.erro ?? "Erro ao excluir." });
+        setFeedback({ tipo: "erro", msg: err.erro ?? "Não foi possível excluir. Tente de novo." });
         return;
       }
       toast("Rascunho excluído.");
       router.push("/financeiro/faturas");
       router.refresh();
     } catch {
-      setFeedback({ tipo: "erro", msg: "Erro de conexão." });
+      setFeedback({ tipo: "erro", msg: "Sem conexão. Tente de novo." });
     } finally {
       setCarregando(null);
     }

@@ -528,18 +528,19 @@ describe("Tipos de OS no padrão", () => {
     await montar(createElement(TelaTiposOs), permissoes);
   }
 
-  it("esqueleto: cabeçalho, cartão, abas com contagem, busca e a explicação no ⓘ (nenhum parágrafo de instrução)", async () => {
+  it("esqueleto: cabeçalho de lista numa linha (como no Field), abas com contagem, busca e a explicação no ⓘ (nenhum parágrafo de instrução)", async () => {
     await abrir();
-    const tela = $("[data-tela-cadastro-apoio]")!;
-    expect(txt(tela.querySelector("h1"))).toBe("Tipos de OS");
-    expect(txt(tela)).toContain("Cada tipo de OS com seu prazo, o que exige e o que o app mostra");
-    expect(tela.querySelector("[data-voltar]")!.getAttribute("href")).toBe("/configuracoes");
+    const tela = $("[data-tela-cadastro-lista]")!;
+    expect(txt(tela.querySelector("[data-cabecalho-lista] h1"))).toBe("Tipos de OS");
+    // Sem o cabeçalho de página antigo (voltar e descrição) nem o cartão em volta: a gaveta de Configurações já tem o caminho e o X
+    expect(tela.querySelector("[data-voltar]")).toBeNull();
+    expect(tela.querySelector(".rounded-card.p-4")).toBeNull();
     expect(tela.querySelector("[data-cadastro='tipos-os']")).not.toBeNull();
     expect($$("[role='tab']").map(txt)).toEqual(["Ativos (2)", "Inativos (1)", "Todos (3)"]);
     expect($("[role='tab'][aria-selected='true']")!.getAttribute("data-aba")).toBe("ativos");
     expect($("input[placeholder='Pesquisar tipos de OS…']")).not.toBeNull();
     // a explicação fica no ⓘ, não solta na tela
-    expect(dica("Sobre tipos de OS")).toContain("Inativar um tipo o retira das novas escolhas");
+    expect(dica("Sobre tipos de OS")).toContain("Inativar retira o tipo das novas escolhas");
     const naTela = txt(tela);
     expect(naTela).not.toContain("retira das novas escolhas");
     for (const p of tela.querySelectorAll("p")) if (!p.closest("[role='tooltip']")) expect(txt(p).length, txt(p)).toBeLessThan(110);
@@ -564,9 +565,9 @@ describe("Tipos de OS no padrão", () => {
     expect(cartoes[1].querySelector("[data-exige-equipamento='nao']")).not.toBeNull();
     // os cartões são só do celular e a tabela só do desktop
     expect($("[data-cartoes]")!.className).toContain("sm:hidden");
-    // as ações existem nos dois
+    // nos dois, só o Editar (como no Field): Inativar fica no rodapé do registro aberto
     expect(cartoes[0].querySelector("button[aria-label='Editar Manutenção preventiva']")).not.toBeNull();
-    expect(cartoes[0].querySelector("button[aria-label^='Inativar tipo de OS ']")).not.toBeNull();
+    expect(cartoes[0].querySelector("button[aria-label^='Inativar tipo de OS ']")).toBeNull();
   });
 
   it("prazo padrão: a lista diz \"3 dias\" / \"No dia agendado\" / \"—\"; o formulário tem o campo com a explicação e manda o valor digitado", async () => {
@@ -589,11 +590,18 @@ describe("Tipos de OS no padrão", () => {
     expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toMatchObject({ nome: "Corretiva", prazoExecucaoDias: "5" });
   });
 
-  it("com permissão: Novo, Editar e Inativar à vista; sem Configurações › gerenciar, a lista aparece sem nenhum deles", async () => {
+  it("com permissão: Novo e Editar à vista, Inativar no Mais ações do registro aberto; sem Configurações › gerenciar, a lista aparece sem nenhum deles", async () => {
     await abrir();
-    expect(txt($("[data-acao='novo-cadastro']"))).toBe("Novo tipo de OS");
+    expect($("[data-acao='novo-cadastro'] .sm\\:inline")?.textContent).toBe("Novo tipo de OS");
     expect($$("table button[aria-label^='Editar ']")).toHaveLength(2);
-    expect($$("table button[aria-label^='Inativar tipo de OS ']")).toHaveLength(2);
+    expect($$("table button[aria-label^='Inativar tipo de OS ']")).toHaveLength(0);
+    expect($$("table thead th").map(txt)).not.toContain("Ações");
+    await clicar($("table button[aria-label='Editar Visita técnica']"));
+    // Decisão do Edione (#1347 com #1344): rodapé com Fechar à esquerda e Salvar à direita; o resto no Mais ações
+    expect(painel()!.querySelector("[data-situacao-no-rodape]")).toBeNull();
+    await clicar(painel()!.querySelector("[data-mais-acoes-registro='t2']"));
+    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Inativar", "Excluir"]);
+    await clicar(botao("Fechar"));
     act(() => root.unmount()); caixa.remove();
     await abrir(SEM_CONFIG);
     expect(linhas()).toHaveLength(2);
@@ -644,7 +652,9 @@ describe("Tipos de OS no padrão", () => {
   it("inativar: mostra o impacto antes, só inativa ao confirmar e avisa; inativo oferece Reativar", async () => {
     await abrir(undefined, [T1, T3]);
     respostas["GET /api/cadastros/tipos-os/t1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: ["Em uso: 3 atividades de OS."], usos: [{ rotulo: "3 atividades de OS", total: 3 }] } };
-    await clicar($("table tr[data-linha='t1'] button[aria-label^='Inativar tipo de OS ']"));
+    await clicar($("table tr[data-linha='t1'] button[aria-label='Editar Manutenção preventiva']"));
+    await clicar(painel()!.querySelector("[data-mais-acoes-registro='t1']"));
+    await clicar($("[role='menu'] [data-situacao-registro='t1']"));
     expect(tituloDoPainel()).toBe("Inativar tipo de OS Manutenção preventiva?");
     expect(txt(painel()!.querySelector("[data-avisos]"))).toContain("Em uso: 3 atividades de OS.");
     expect(chamadas.some((c) => c.metodo === "DELETE")).toBe(false);
@@ -652,11 +662,12 @@ describe("Tipos de OS no padrão", () => {
     await clicar(botao("Sim, inativar"));
     expect(chamadas.filter((c) => c.metodo === "DELETE").map((c) => c.url)).toEqual(["/api/cadastros/tipos-os/t1"]);
     expect(await toasts()).toEqual(["Tipo de OS inativado."]);
-    // o inativo: sem "Inativar", com "Reativar"
-    const inativo = $("table tr[data-linha='t3']")!;
-    expect(inativo.querySelector("button[aria-label^='Inativar tipo de OS ']")).toBeNull();
+    // o inativo: no Mais ações do editor, sem "Inativar", com "Reativar"
+    await clicar($("table tr[data-linha='t3'] button[aria-label='Editar Instalação antiga']"));
+    await clicar(painel()!.querySelector("[data-mais-acoes-registro='t3']"));
+    expect($$("[role='menu'] [role='menuitem']").map(txt)).toEqual(["Reativar", "Excluir"]);
     respostas["PATCH /api/cadastros/tipos-os/t3"] = { status: 200, corpo: { ...T3, ativo: true } };
-    await clicar(inativo.querySelector("button[aria-label^='Reativar tipo de OS ']"));
+    await clicar($("[role='menu'] [data-situacao-registro='t3']"));
     await clicar(botao("Reativar"));
     expect(chamadas.filter((c) => c.metodo === "PATCH")).toEqual([{ url: "/api/cadastros/tipos-os/t3", metodo: "PATCH", corpo: { ativo: true } }]);
     expect(await toasts()).toEqual(["Tipo de OS inativado.", "Tipo de OS reativado."]);
@@ -665,10 +676,14 @@ describe("Tipos de OS no padrão", () => {
   it("desistir de inativar não grava nem avisa", async () => {
     await abrir();
     respostas["GET /api/cadastros/tipos-os/t1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: ["Não está em uso em nenhum registro."], usos: [] } };
-    await clicar($("table tr[data-linha='t1'] button[aria-label^='Inativar tipo de OS ']"));
+    await clicar($("table tr[data-linha='t1'] button[aria-label='Editar Manutenção preventiva']"));
+    await clicar(painel()!.querySelector("[data-mais-acoes-registro='t1']"));
+    await clicar($("[role='menu'] [data-situacao-registro='t1']"));
     expect(txt(painel())).toContain("Não está em uso em nenhum registro.");
     await clicar(botao("Voltar"));
-    expect(painel()).toBeNull();
+    // volta ao editor do tipo, ainda aberto
+    expect(txt(painel())).not.toContain("Não está em uso em nenhum registro.");
+    expect(painel()!.querySelector("[data-mais-acoes-registro='t1']")).not.toBeNull();
     expect(chamadas.some((c) => c.metodo === "DELETE")).toBe(false);
     expect(await toasts()).toEqual([]);
   });
@@ -689,7 +704,7 @@ describe("Tipos de problema (portal) no padrão", () => {
     // Rodada 2 (B): a urgência pelo rótulo e o tipo de OS sugerido pelo NOME (a relação vem inteira do servidor)
     expect(linhas().map((l) => [...l.querySelectorAll("td")].slice(1, 3).map(txt))).toEqual([["—", "—"], ["Urgente", "Corretiva"]]);
     expect($$("[role='tab']").map(txt)).toEqual(["Ativos (2)", "Inativos (0)", "Todos (2)"]);
-    expect(dica("Sobre tipos de problema")).toContain("As opções que o cliente escolhe ao abrir um chamado pelo portal");
+    expect(dica("Sobre tipos de problema")).toContain("Opções que o cliente escolhe ao abrir um chamado no portal");
     expect(txt($("[data-acao='novo-cadastro']"))).toBe("Novo tipo de problema");
     expect($$("table button[aria-label^='Editar ']")).toHaveLength(2);
     expect($$("table button[aria-label^='Inativar tipo de problema ']")).toHaveLength(2);
@@ -731,8 +746,6 @@ describe("Tipos de problema (portal) no padrão", () => {
 
 describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
   const TELAS = [
-    ["tipos-os", "TelaTiposOs", "Tipos de OS", "tipos-os", "/configuracoes"],
-    ["tipos-equipamento", "TelaTiposEquipamento", "Tipos de equipamento", "tipos-equipamento", "/configuracoes"],
     ["categorias-produto", "TelaCategoriasProduto", "Categorias de produto", "categorias-produto", "/configuracoes"],
     ["centros-custo", "TelaCentrosCusto", "Centros de custo", "centros-custo", "/configuracoes/financeiras"],
     ["cargos", "TelaCargos", "Cargos", "cargos", "/configuracoes"],
@@ -864,5 +877,27 @@ describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
       expect(src, f).toMatch(new RegExp(`rotas(Colecao|Item)\\("${entidade}"`));
       expect(src, f).not.toMatch(/prisma\./);
     }
+  });
+});
+
+describe("cadastros do operacional no cabeçalho de lista (auditoria Field, B7)", () => {
+  it("Produtos, Serviços, Tipos de OS e Tipos de equipamento passam o título ao cadastro e não usam mais o cabeçalho de página com cartão", () => {
+    const ler = (a: string) => readFileSync(path.join(RAIZ, a), "utf8");
+    for (const a of ["components/config/telas/produtos.tsx", "components/config/telas/servicos.tsx", "components/config/telas/tipos-os.tsx", "components/config/telas/tipos-equipamento.tsx"]) {
+      const s = ler(a);
+      expect(s, a).toContain("data-tela-cadastro-lista");
+      expect(s, a).toMatch(/titulo=("|\{)/);
+      expect(s, a).not.toContain("PageHeader");
+      expect(s, a).not.toContain("TelaCadastroApoio");
+    }
+  });
+
+  it("no cabeçalho de lista, Baixar e Importar planilha ficam no Mais ações e não ao lado do Novo", () => {
+    const s = readFileSync(path.join(RAIZ, "components/cadastros/cadastro-padrao.tsx"), "utf8");
+    const alto = s.slice(s.indexOf("<AltoPaginaCadastro"), s.indexOf(") : (", s.indexOf("<AltoPaginaCadastro")));
+    expect(alto).not.toContain("<BaixarPlanilha");
+    expect(alto).not.toContain("<ImportarPlanilha");
+    expect(s).toContain('id: "baixar-planilha"');
+    expect(s).toContain('id: "importar-planilha"');
   });
 });

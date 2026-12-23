@@ -18,8 +18,8 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { chaveHojeBR, hojeDiaCivil } from "@/lib/fuso";
 import { comContaDaBaixa } from "../util/conta-da-baixa";
-import { hojeDiaCivil } from "@/lib/fuso";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_com12_pg_${process.pid}`;
@@ -46,11 +46,11 @@ async function chamar(rota: string, metodo: string, params: Record<string, strin
   const res: Response = metodo === "GET" && mod.GET.length === 0 ? await mod.GET() : await mod[metodo](req, { params: Promise.resolve(params) });
   return { status: res.status, json: await res.json().catch(() => null) };
 }
-const agora = new Date();
-// Dia e mês civis de Brasília, como o sistema: entre 21h e meia-noite o UTC já está no dia seguinte (e a baixa seria "futura")
-const diaBR = hojeDiaCivil(agora);
-const COMP = (n = 0) => { const t = diaBR.getUTCFullYear() * 12 + diaBR.getUTCMonth() + n; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`; };
-const hoje = () => diaBR.toISOString().slice(0, 10);
+// O dia de hoje em Brasília: das 21h à meia-noite, o dia universal já é amanhã e o recebimento futuro é recusado
+const agoraReal = new Date();
+const agora = hojeDiaCivil(agoraReal);
+const COMP = (n = 0) => { const t = agora.getUTCFullYear() * 12 + agora.getUTCMonth() + n; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`; };
+const hoje = () => chaveHojeBR(0, agoraReal);
 const diaDoMes = (n: number, dia = 1) => { const t = agora.getUTCFullYear() * 12 + agora.getUTCMonth() + n; return new Date(Date.UTC(Math.floor(t / 12), t % 12, dia)).toISOString().slice(0, 10); };
 
 describe.skipIf(!URL_PG)("COM-1.2 — comissão sobre contrato (PostgreSQL real)", () => {
@@ -370,7 +370,7 @@ describe.skipIf(!URL_PG)("COM-1.2 — comissão sobre contrato (PostgreSQL real)
   });
 
   it("contrato de antes (sem vendedor) não gera nada, nem ao reativar; isolamento entre empresas", async () => {
-    const antigo = await prisma.contrato.create({ data: { empresaId: "e1", clienteId: "c1", numero: "CT-ANTIGO", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", valorMensal: 900, dataInicio: new Date() } });
+    const antigo = await prisma.contrato.create({ data: { empresaId: "e1", clienteId: "c1", numero: "CT-ANTIGO", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", valorMensal: 900, dataInicio: agora } });
     await ct.comissoesDoContratoNoStatus("e1", antigo.id, null, "ATIVO");
     logar("uAdm");
     expect((await status(antigo.id, "SUSPENSO")).status).toBe(200);

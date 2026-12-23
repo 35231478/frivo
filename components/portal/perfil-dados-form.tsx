@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
@@ -25,7 +26,7 @@ export function PerfilDadosForm({ inicial }: { inicial: DadosIniciais }) {
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
     setSalvo(false);
-    if (!erros.validar(nome.trim().length < 3 ? { nome: "Informe o seu nome." } : {})) return;
+    if (!erros.validar(nome.trim().length < 3 ? { nome: "Informe o nome." } : {})) return;
     setSalvando(true);
     try {
       const r = await fetch(API_PERFIL_PORTAL, {
@@ -36,7 +37,7 @@ export function PerfilDadosForm({ inicial }: { inicial: DadosIniciais }) {
       if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar."); return; }
       setSalvo(true);
       router.refresh();
-    } catch { erros.definirGeral("Erro de conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
+    } catch { erros.definirGeral(MSG_SEM_CONEXAO); erros.focar(); } finally { setSalvando(false); }
   }
 
   return (

@@ -136,7 +136,10 @@ describe("clientes (dedup por CNPJ/CPF)", () => {
   });
 
   it("CSV com ; e cabeçalho por apelido (CPF/CNPJ, Razão Social) também funciona", async () => {
-    const arq = new File([`Razão Social;CPF/CNPJ;UF\nPadaria Pão Quente;${formatarDocumento(CNPJ_B)};mg\n`], "x.csv");
+    // O CNPJ_B é também do fornecedor Frigelar desta empresa: sem a coluna perfil, não vira cliente (mudança de sistema)
+    const soCliente = await previa("clientes", new File([`Razão Social;CPF/CNPJ;UF\nPadaria Pão Quente;${formatarDocumento(CNPJ_B)};mg\n`], "x.csv"));
+    expect(soCliente.json.analise.linhas[0].erros).toEqual(["cnpj_cpf: é do fornecedor “Frigelar”, que não é cliente. Se ele também é cliente, acrescente a coluna perfil com “Cliente e fornecedor”."]);
+    const arq = new File([`Razão Social;CPF/CNPJ;UF;Perfil\nPadaria Pão Quente;${formatarDocumento(CNPJ_B)};mg;Cliente e fornecedor\n`], "x.csv");
     const p = await previa("clientes", arq);
     expect(p.status).toBe(200);
     // CNPJ_B existe só na OUTRA empresa: aqui vira "criar", nunca "atualizar" o cadastro dela
@@ -320,7 +323,7 @@ describe("permissão por cadastro", () => {
     const arq = xlsx([["nome", "cnpj_cpf"], ["Hospital Renomeado", CNPJ_A], ["Novo", CPF_A]]);
     const p = await previa("clientes", arq);
     expect(p.json.podeAtualizar).toBe(false);
-    expect(statusDa(p, 2).erros[0]).toBe("Já existe cliente com este CNPJ/CPF e você não tem permissão para editar — não dá para atualizar.");
+    expect(statusDa(p, 2).erros[0]).toBe("Já existe cliente com este CNPJ/CPF e o perfil não tem permissão para editar: a atualização não é possível. Peça a permissão ou importe só os novos.");
     const c = await confirmar("clientes", arq);
     expect(c.json).toMatchObject({ criados: 1, atualizados: 0, comErro: 1 });
     expect(linha("cliente", "c-hosp").nome).toBe("Hospital Antigo");

@@ -57,14 +57,15 @@ describe("estrutura: 6 grupos com cartões; cada item tem id, tela e a rota anti
     // O cartão "NF-e de produto" tem o teste próprio logo abaixo
     const sub = (id: string) => SECOES_CONFIGURACOES.find((s) => s.id === id)!.subgrupos.map((g) => [g.titulo, !!g.avancado, g.itens.filter((i) => i.id !== "nfe-produto").map((i) => i.label)]);
     expect(sub("empresa")).toEqual([
-      ["", false, ["Dados da empresa", "Documentos da empresa", "Horário comercial", "Módulos", "Frivo IA", "Tela inicial", "Plano e assinatura", "Implantação"]],
+      ["", false, ["Dados da empresa", "Documentos da empresa", "Horário comercial", "Módulos", "Frivo IA", "Tela inicial", "Plano e faturamento", "Implantação"]],
       // O que quase ninguém muda fica atrás de "Mostrar avançado"
       // A Padronização de digitação saiu (08/12): a correção é na hora, ligada em Preferências
       ["Avançado", true, ["Numeração de documentos", "Exportar dados"]],
     ]);
     // Usuário é quem administra o sistema; a equipe de campo (colaborador) tem a configuração dela
     // Acesso e contador, PR 4: o convite do contador fica junto de Usuários e Perfis
-    expect(sub("pessoas")).toEqual([["", false, ["Usuários", "Perfis de acesso", "Contador"]]]);
+    // Histórico (22/12): quem mudou usuário, perfil e cadastro; só para o administrador
+    expect(sub("pessoas")).toEqual([["", false, ["Usuários", "Perfis de acesso", "Contador", "Histórico"]]]);
     expect(sub("equipe")).toEqual([["", false, ["App do colaborador", "Cargos", "Admissão digital", "Modelos de documento"]]]);
     expect(sub("operacao")).toEqual([
       ["Ordens de serviço", false, ["Tipos de OS", "Formulários", "Preferências", "Impressão da OS", "Envio do relatório", "Marcadores", "Classificações da atividade", "Motivos de pausa", "Etapas com prazo", "Pendências técnicas", "Retorno programado"]],
@@ -174,7 +175,7 @@ describe("página /configuracoes: aba, gaveta e permissão conferida no servidor
     const semModuloDesligado = ITENS_CONFIGURACOES.filter((i) => i.id !== "whatsapp" && i.id !== "documentos-empresa" && i.id !== "frivo-ia");
     expect(el.props.visiveis).toEqual(semModuloDesligado.filter((i) => !i.soAdmin).map((i) => i.id));
     logar(permissoesTotais(), "ADMIN");
-    // Plano e assinatura: só para a empresa cuja cobrança o Frivo ligou (aqui, sem linha de assinatura: não aparece)
+    // Plano e faturamento: só para a empresa cuja cobrança o Frivo ligou (aqui, sem linha de assinatura: não aparece)
     expect((await pagina({})).props.visiveis).toEqual(semModuloDesligado.filter((i) => i.id !== "assinatura").map((i) => i.id));
   }, 60_000);
 

@@ -90,16 +90,16 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
   equipamentos: {
     modulo: "equipamentos", singular: "equipamento", plural: "equipamentos",
     acoes: {
-      inativar: { rotulo: "Inativar", feito: "inativados", permissao: [["equipamentos", "excluir"]], perigo: true, impacto: "Os equipamentos saem das listas e seletores. O histórico de atendimentos fica guardado e dá para reativar depois." },
+      inativar: { rotulo: "Inativar", feito: "inativados", permissao: [["equipamentos", "excluir"]], perigo: true, impacto: "Os equipamentos saem das listas e seletores. O histórico de atendimentos fica guardado, e eles podem ser reativados depois." },
       reativar: { rotulo: "Reativar", feito: "reativados", permissao: [["equipamentos", "editar"]], impacto: "Os equipamentos voltam às listas e seletores." },
-      "gerar-qr": { rotulo: "Gerar QR Code", feito: "com QR", permissao: [["equipamentos", "editar"], ["equipamentos", "criar"]], impacto: "Cada equipamento sem QR ganha um QR novo já vinculado. Quem já tem QR fica como está. No fim, dá para imprimir as etiquetas." },
+      "gerar-qr": { rotulo: "Gerar QR Code", feito: "com QR", permissao: [["equipamentos", "editar"], ["equipamentos", "criar"]], impacto: "Cada equipamento sem QR ganha um QR novo já vinculado. Quem já tem QR fica como está. No fim, as etiquetas podem ser impressas." },
     },
   },
   clientes: {
     modulo: "clientes", singular: "cliente", plural: "clientes",
     acoes: {
       // IN-20: Inativar e Reativar, como na ficha, nos locais e nos contatos (volta pelo filtro Inativos)
-      inativar: { rotulo: "Inativar", feito: "inativados", permissao: [["clientes", "excluir"]], perigo: true, impacto: "Os clientes saem da lista padrão e dos seletores e voltam pelo filtro Inativos. Nada é apagado (OS, contratos e financeiro ficam) e dá para reativar depois." },
+      inativar: { rotulo: "Inativar", feito: "inativados", permissao: [["clientes", "excluir"]], perigo: true, impacto: "Os clientes saem da lista padrão e dos seletores e voltam pelo filtro Inativos. OS, contratos e financeiro ficam, e eles podem ser reativados depois." },
       reativar: { rotulo: "Reativar", feito: "reativados", permissao: [["clientes", "editar"]], impacto: "Os clientes voltam à lista e aos seletores." },
     },
   },
@@ -118,7 +118,7 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
     acoes: {
       inativar: {
         rotulo: "Suspender", feito: "suspensos", permissao: [["contratos", "editar"]], perigo: true, comMotivo: true,
-        impacto: "Os contratos passam para Suspenso (a mudança entra no histórico de status de cada um). Encerrados e cancelados não mudam. Dá para reativar depois.",
+        impacto: "Os contratos passam para Suspenso (a mudança entra no histórico de status de cada um). Encerrados e cancelados não mudam. Eles podem ser reativados depois.",
       },
       reativar: { rotulo: "Reativar", feito: "reativados", permissao: [["contratos", "editar"]], impacto: "Contratos suspensos voltam para Ativo (com registro no histórico). Encerrados ou cancelados só pela tela do contrato." },
     },
@@ -183,7 +183,7 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
       inativar: {
         rotulo: "Inativar", feito: "inativadas", permissao: [["qrcodes", "gerenciar"]], perigo: true, comMotivo: true, motivoObrigatorio: true,
         resultado: ["inativada", "inativadas"],
-        impacto: "A leitura das etiquetas deixa de abrir a página do equipamento (e o app do colaborador não as reconhece). O vínculo fica e dá para reativar depois.",
+        impacto: "A leitura das etiquetas deixa de abrir a página do equipamento (e o app do colaborador não as reconhece). O vínculo fica, e elas podem ser reativadas depois.",
       },
       reativar: {
         rotulo: "Reativar", feito: "reativadas", permissao: [["qrcodes", "gerenciar"]], resultado: ["reativada", "reativadas"],

@@ -4,7 +4,7 @@ import { motivosDaEmpresa, naoConcluidaParaRetrato, pausaParaRetrato } from "@/l
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
-import { itensDoChecklist } from "@/lib/formularios/checklist-novo";
+import { itensDoChecklist, itensNaConclusao, respostasDoChecklist } from "@/lib/formularios/checklist-novo";
 import { apresentarEquipamento, carregarExecucao, SELECT_EQUIP_EXECUCAO } from "@/lib/execucao/dados";
 import { itensDoPerfil, perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { tipoDoItem, type TipoRespostaItem } from "@/lib/checklist/tipo";
@@ -97,7 +97,10 @@ export async function GET(_: NextRequest, { params }: Params) {
   const modelos = atividadeModelo ? await modelosDaAtividade(atividadeModelo, tipoIds) : new Map<string, string | null>();
   // T2 (8): o mesmo recorte da execução — com as abas Antes/Depois, sem os itens "Foto antes"/"Foto depois"
   // Formulários, modelo único: os itens do modelo novo quando a cópia foi feita; senão, os de hoje (mesmos campos)
-  const itens = itensDoPerfil(tipoIds.length ? (await itensDoChecklist(empresaId, modelos)).map(
+  // atividade concluída: os itens como estavam ao concluir (o mesmo que a execução)
+  const concluidaEm = execucao.atividade.status === "CONCLUIDA" && execucao.atividade.concluidaEm ? new Date(execucao.atividade.concluidaEm) : null;
+  const itensDosModelos = tipoIds.length ? await itensDoChecklist(empresaId, modelos) : [];
+  const itens = itensDoPerfil(tipoIds.length ? itensNaConclusao(itensDosModelos, concluidaEm ? await respostasDoChecklist(empresaId, { atividadeId }) : [], concluidaEm).map(
     ({ id, tipoEquipamentoId, texto, pedirFoto, pedirObservacao, ativo, ordem, tipoResposta, formatoResposta, unidade, grandeza, valorMin, valorMax }) =>
       ({ id, tipoEquipamentoId, texto, pedirFoto, pedirObservacao, ativo, ordem, tipoResposta, formatoResposta, unidade, grandeza, valorMin, valorMax }),
   ) : [], perfilDoTipoOs(execucao.atividade.tipoOs));
@@ -152,13 +155,41 @@ export async function GET(_: NextRequest, { params }: Params) {
   // conversa da OS (ligada na empresa e se ainda aceita mensagem; a chave abre em /api/tecnico/conversas?c=). g2-59:
   // `souEu` diz se a anterior (ou o recado) foi de quem está com o aparelho. P-08: sem anterior na OS, a de outra OS
   // da mesma unidade (90 dias, mesmos equipamentos), se a empresa não desligou
-  const presentes = await presentesDaAtividade(empresaId, atividadeId);
-  const continuidade = await continuidadeParaRetrato(empresaId, cartao.osId, atividadeId, { usuarioId: guard.session.user.id, tecnicoId: escopo.tecnicoId }, { outrasOs: config.anteriorOutrasOs });
   // Frivo IA: o "Antes de começar" (até 3 linhas dos registros do local; módulo desligado ou nada a dizer = null). A
   // linha da última visita aponta para o "Atendimento anterior" quando ele existe (não repete). Falhou: a OS abre sem ele
-  const antes = await antesDeComecarParaRetrato(empresaId, cartao.osId, atividadeId, {
-    anterior: continuidade.anterior, naoConcluidaAgora: !!naoConcluida, quem: { permissoes, role },
-  }).catch(() => null);
+  // Velocidade (empresa grande): estas leituras não dependem umas das outras e só leem; saem juntas (antes, uma por
+  // vez: ~1 s no app com o banco a 2 ms). A comissão, que grava, continua depois delas, como antes
+  const [[continuidade, antes], pausa, orcamento, semMaterial, acompanhante, motivos, correcao, relatorio, modEquipamentos, modQrcodes, modFrivoIa] = await Promise.all([
+    continuidadeParaRetrato(empresaId, cartao.osId, atividadeId, { usuarioId: guard.session.user.id, tecnicoId: escopo.tecnicoId }, { outrasOs: config.anteriorOutrasOs })
+      .then(async (c) => [c, await antesDeComecarParaRetrato(empresaId, cartao.osId, atividadeId, {
+        anterior: c.anterior, naoConcluidaAgora: !!naoConcluida, quem: { permissoes, role },
+      }).catch(() => null)] as const),
+    pausaParaRetrato(atividadeId),
+    orcamentoParaRetrato(empresaId, atividadeId),
+    semMaterialParaRetrato(empresaId, atividadeId),
+    acompanhanteParaRetrato(empresaId, atividadeId, config),
+    motivosDaEmpresa(empresaId),
+    correcaoParaRetrato(empresaId, modoCorrecaoEfetivo(config.corrigirEquipamento, permEquip.editar), cadastro).catch(() => null),
+    relatorioParaRetrato(empresaId, atividadeId),
+    temModulo(empresaId, "equipamentos"), temModulo(empresaId, "qrcodes"), temModulo(empresaId, "frivoIa"),
+  ]);
+  // COM-2B: a comissão de quem está com o aparelho, por equipamento (só o valor dele; a conta é do servidor).
+  // Antes, a conta desta OS é refeita: o que o app acabou de enviar já volta "Prevista" (confirmada) no retrato.
+  // Com o Desempenho desligado (Loja de Módulos) a conta continua — é fato da OS, como o material consumido
+  // — mas o app não mostra comissão nenhuma
+  const comissao = await sincronizarExecutor(empresaId, { osIds: [cartao.osId] })
+    .then(async () => ((await temModulo(empresaId, "desempenho")) ? comissaoParaRetrato(empresaId, atividadeId, guard.session.user.id) : null))
+    .catch(() => null);
+  // Leva campo (item 16): o material padrão por equipamento dos serviços da OS (sem preço nem custo) e a capacidade
+  // de cada equipamento da OS e da unidade: o app monta a lista pronta ao concluir, sem sinal também
+  // Item 7 (2ª rodada): a ficha de cada equipamento DA OS (cadastro, selos, histórico), guardada no aparelho. O
+  // histórico só com Equipamentos › Visualizar; o valor das peças só sem "Esconder valores". Falhou: a OS abre sem ela
+  // A9: "Quem está com você hoje?" (se pergunta, se já informou e as pessoas da atividade), sem sinal também
+  const [materialPadrao, fichas, presentes] = await Promise.all([
+    materialPadraoParaRetrato(empresaId, cartao.osId, [...execucao.equipamentos.map((q) => q.equipamento.id), ...daUnidade.map((e) => e.id)]),
+    fichasParaRetrato(empresaId, atividadeId, execucao.equipamentos.map((q) => q.equipamento.id), config, { permissoes, role }).catch(() => null),
+    presentesDaAtividade(empresaId, atividadeId),
+  ]);
   const comFotosExterna = <T extends { id: string }>(e: T): T => ({
     ...e, ...(fotosExterna.has(e.id) && { fotosExterna: fotosExterna.get(e.id) }), ...(sugeridas.has(e.id) && { externaSugerida: sugeridas.get(e.id) }),
   });
@@ -186,25 +217,25 @@ export async function GET(_: NextRequest, { params }: Params) {
       // A28: sem "Exibir dados do cliente", o cliente e a unidade da OS não saem nas mensagens
       comentarios: config.exibirDadosCliente ? comentarios : comentarios.map((m) => (m.os ? { ...m, os: { ...m.os, cliente: "", local: "" } } : m)),
       // D1: a pausa aberta (o app mostra "Pausada — motivo" e Retomar)
-      pausa: await pausaParaRetrato(atividadeId),
+      pausa,
       // Leva campo (item 23): "Precisa de orçamento" (a marca e se o tipo da OS já pede ao concluir)
-      orcamento: await orcamentoParaRetrato(empresaId, atividadeId),
+      orcamento,
       // A17: "Não usei material" (quem e quando), para o passo Materiais do Concluir
-      ...await semMaterialParaRetrato(empresaId, atividadeId).then((semMaterial) => (semMaterial ? { semMaterial } : {})),
+      ...(semMaterial ? { semMaterial } : {}),
       // Item 4 (2ª rodada): "Acompanhado por" no Concluir (o modo do tipo, o gravado e a sugestão, sem chamada nova)
-      ...await acompanhanteParaRetrato(empresaId, atividadeId, config).then((acompanhante) => (acompanhante ? { acompanhante } : {})),
+      ...(acompanhante ? { acompanhante } : {}),
       // Item 9 (2ª rodada, A22+A33): como a empresa usa a Situação (o app calcula o que falta com elas, sem sinal também)
       regrasSituacao: config.situacaoEquipamento,
     },
     // D1: os motivos de pausa da empresa (o técnico pausa sem sinal também)
-    motivosPausa: await motivosDaEmpresa(empresaId).then((ms) => ms.map(({ id, nome, tipo, pedeTexto }) => ({ id, nome, tipo, pedeTexto }))),
+    motivosPausa: motivos.map(({ id, nome, tipo, pedeTexto }) => ({ id, nome, tipo, pedeTexto })),
     equipamentosUnidade: daUnidade.map(({ qrcode, ...e }) => ({ ...comFotosExterna(semUnidade(apresentarEquipamento(e))), tipoEquipamentoId: e.tipoEquipamentoId, qr: qrcode })),
     checklistsPorTipo,
     // app-07: a sala e o setor de cada equipamento do local, com quando e se foi cadastrado nesta OS (as sugestões)
     cadastro: cadastro && { ...cadastro, usos: usosParaRetrato(daUnidade, meusCadastros) },
     // A24: o "Corrigir" da ficha (o modo da empresa; null = desligado). Os tipos só vão aqui sem o cadastro em campo.
     // P-05: sem "Equipamentos › Editar", "com conferência" vira "só sugere"
-    correcao: await correcaoParaRetrato(empresaId, modoCorrecaoEfetivo(config.corrigirEquipamento, permEquip.editar), cadastro).catch(() => null),
+    correcao,
     // T5: desligado na empresa = null (o app não oferece o desvincular)
     desvincular: desvincular && { lider: desvincular.lider },
     avisoCliente,
@@ -213,28 +244,18 @@ export async function GET(_: NextRequest, { params }: Params) {
     andamento,
     whatsapp,
     // O relatório da visita (link com token): o técnico manda ao cliente pelo WhatsApp ao concluir
-    relatorio: await relatorioParaRetrato(empresaId, atividadeId),
+    relatorio,
     // Fase 4: frivoIa = o Concluir pede o rascunho à IA (desligado: só o texto de base, sem pedido)
-    modulos: { equipamentos: await temModulo(empresaId, "equipamentos"), qrcodes: await temModulo(empresaId, "qrcodes"), frivoIa: await temModulo(empresaId, "frivoIa") },
-    // COM-2B: a comissão de quem está com o aparelho, por equipamento (só o valor dele; a conta é do servidor).
-    // Antes, a conta desta OS é refeita: o que o app acabou de enviar já volta "Prevista" (confirmada) no retrato.
-    // Com o Desempenho desligado (Loja de Módulos) a conta continua — é fato da OS, como o material consumido
-    // — mas o app não mostra comissão nenhuma
-    comissao: await sincronizarExecutor(empresaId, { osIds: [cartao.osId] })
-      .then(async () => ((await temModulo(empresaId, "desempenho")) ? comissaoParaRetrato(empresaId, atividadeId, guard.session.user.id) : null))
-      .catch(() => null),
-    // Leva campo (item 16): o material padrão por equipamento dos serviços da OS (sem preço nem custo) e a capacidade
-    // de cada equipamento da OS e da unidade: o app monta a lista pronta ao concluir, sem sinal também
-    materialPadrao: await materialPadraoParaRetrato(empresaId, cartao.osId, [...execucao.equipamentos.map((q) => q.equipamento.id), ...daUnidade.map((e) => e.id)]),
+    modulos: { equipamentos: modEquipamentos, qrcodes: modQrcodes, frivoIa: modFrivoIa },
+    comissao,
+    materialPadrao,
     continuidade,
     antes,
     // Frivo IA: "Contar o que foi feito" (módulo ligado e permissão de responder o checklist; null = o botão some) e se a
     // OS é do PMOC (todo item pede confirmação um a um). Falhou: a OS abre sem o botão
     contar: await contarParaRetrato(empresaId, cartao.osId, { permissoes, role }).catch(() => null),
-    // Item 7 (2ª rodada): a ficha de cada equipamento DA OS (cadastro, selos, histórico), guardada no aparelho. O
-    // histórico só com Equipamentos › Visualizar; o valor das peças só sem "Esconder valores". Falhou: a OS abre sem ela
-    fichas: await fichasParaRetrato(empresaId, atividadeId, execucao.equipamentos.map((q) => q.equipamento.id), config, { permissoes, role }).catch(() => null),
-    // A9: "Quem está com você hoje?" (se pergunta, se já informou e as pessoas da atividade), sem sinal também
+    fichas,
+    // A9: "Quem está com você hoje?" (lido junto com o material padrão e as fichas): `eu` é quem está com o aparelho
     presentes: presentes && { ...presentes, eu: presentes.pessoas.find((t) => t.id === escopo.tecnicoId)?.id ?? null },
     geradoEm: new Date().toISOString(),
   }, { headers: { "Cache-Control": "private, no-store" } });

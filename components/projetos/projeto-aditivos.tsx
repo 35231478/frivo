@@ -211,7 +211,7 @@ function AditivoAberto({ base, dados, aditivoId, etapas, podeEditar, verCusto, o
     try {
       const res = await fetch(`${url}/${caminho}`, { method: "POST" });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { toast(d?.erro ?? "Não foi possível concluir.", "erro"); return; }
+      if (!res.ok) { toast(d?.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return; }
       toast(sucesso); await depois();
     } finally { setOcupado(false); }
   }
@@ -221,7 +221,7 @@ function AditivoAberto({ base, dados, aditivoId, etapas, podeEditar, verCusto, o
     try {
       const res = await fetch(url!, { method: "DELETE" });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { toast(d?.erro ?? "Não foi possível excluir.", "erro"); return; }
+      if (!res.ok) { toast(d?.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
       toast(`${titulo} excluído.`); router.refresh(); onVoltar();
     } finally { setOcupado(false); }
   }
@@ -459,7 +459,7 @@ function EnviarAditivo({ url, pdf, reenvio, onFechar, onEnviado }: { url: string
     try {
       const res = await fetch(`${url}/enviar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canal }) });
       const d: RespostaEnvio = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível enviar."); return null; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível enviar. Tente de novo."); return null; }
       return d;
     } catch { setErro("Sem conexão. Tente de novo."); return null; } finally { setEnviando(null); }
   }

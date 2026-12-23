@@ -1,6 +1,6 @@
 "use client";
 
-import { signOut } from "next-auth/react";
+import { sair as sairDoFrivo } from "@/lib/sair";
 import { LogOut, RefreshCw } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { irPara } from "@/components/tecnico/contexto";
@@ -20,7 +20,7 @@ export function textoSairComGravacoes(n: number): string {
 
 /**
  * O "Sair" do app, um jeito só (Perfil e as travas — N3): sem sinal, avisa e não sai; com gravações no aparelho
- * (as da fila e as do checklist do veículo, em `estado.pendentes`), pergunta antes; o resto é o signOut de sempre.
+ * (as da fila e as do checklist do veículo, em `estado.pendentes`), pergunta antes; o resto é o Sair de sempre (lib/sair).
  */
 export function useSair(estado: Pick<EstadoSync, "situacao" | "pendentes">): () => Promise<void> {
   return async function sair() {
@@ -31,7 +31,7 @@ export function useSair(estado: Pick<EstadoSync, "situacao" | "pendentes">): () 
       mensagem: textoSairComGravacoes(estado.pendentes),
       confirmarTexto: "Sair mesmo assim", cancelarTexto: "Ficar",
     }))) return;
-    try { await signOut({ callbackUrl: "/login" }); }
+    try { await sairDoFrivo(); }
     catch { toast(MSG_SAIR_SEM_SINAL, "info"); }
   };
 }

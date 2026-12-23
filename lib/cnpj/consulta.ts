@@ -111,7 +111,7 @@ export async function consultarCnpj(cnpj: string): Promise<ResultadoCnpj> {
     return { ok: true, dados: resultado as DadosCnpj };
   } catch (err) {
     const msg = err instanceof Error ? `${err.name} ${err.message}` : "";
-    if (msg.includes("TimeoutError") || msg.includes("abort")) return { ok: false, status: 504, erro: "A consulta do CNPJ demorou demais. Tente novamente." };
-    return { ok: false, status: 500, erro: "Erro inesperado ao consultar CNPJ. Tente novamente." };
+    if (msg.includes("TimeoutError") || msg.includes("abort")) return { ok: false, status: 504, erro: "A consulta do CNPJ demorou demais. Tente de novo." };
+    return { ok: false, status: 500, erro: "Erro inesperado ao consultar CNPJ. Tente de novo." };
   }
 }

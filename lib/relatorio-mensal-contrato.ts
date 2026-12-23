@@ -1,4 +1,8 @@
 import { prisma } from "@/lib/prisma";
+import { inicioDiaBR, inicioHojeBR } from "@/lib/fuso";
+import { mensalidadesDaFatura } from "@/lib/contratos/itens";
+import { round2 } from "@/lib/orcamentos/calculo";
+import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
 
 /**
  * D1 — Relatório mensal consolidado do contrato: a medição mensal leva junto, para o
@@ -27,7 +31,10 @@ export interface ResumoOsDoMes {
 
 export interface RelatorioMensalContrato {
   contratoNumero: string;
+  /** O que a fatura cobrou do contrato, e não o valor de hoje: o reajuste depois dela não muda o documento */
   valorMensal: number | null;
+  /** O contrato cobra a cada N meses: o valor é o da cobrança, não o do mês */
+  cobrancaPeriodica: boolean;
   mes: number;
   ano: number;
   /** tokens dos relatórios completos do mês (embutidos no documento, preventiva primeiro) */
@@ -36,24 +43,49 @@ export interface RelatorioMensalContrato {
   proximaPreventiva: { data: Date; tipo: string | null } | null;
 }
 
+/**
+ * O que a fatura cobrou deste contrato: as linhas da mensalidade dele menos o desconto dele. Sem as linhas (texto mudado
+ * à mão), o valor do contrato.
+ */
+async function cobradoNaFatura(m: { id: string; empresaId: string; clienteId: string; mes: number; ano: number; valorTotal: unknown; valorLiquido: unknown }, contratoId: string): Promise<number | null> {
+  const [itens, contratos, contas] = await Promise.all([
+    prisma.medicaoItem.findMany({ where: { medicaoId: m.id, ordemServicoId: null, orcamentoId: null, osItemId: null }, orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorTotal: true } }),
+    prisma.contrato.findMany({
+      where: { empresaId: m.empresaId, clienteId: m.clienteId },
+      select: { id: true, numero: true, periodicidade: true, nfseReferencia: true, valorMensal: true, servicoId: true, descontoTipo: true, desconto: true, itens: { orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }] } },
+    }),
+    prisma.contaReceber.findMany({ where: { medicaoId: m.id, excluidaEm: null, contratoId: { not: null } }, select: { contratoId: true } }),
+  ]);
+  const atual = contratos.find((c) => c.id === contratoId);
+  const linhas = itens.map((i) => ({ descricao: i.descricao, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal) }));
+  const { contratoDa, desconto } = mensalidadesDaFatura(linhas, contratos, [...new Set([contratoId, ...contas.map((c) => c.contratoId!)])], m.ano, m.mes);
+  const bruto = round2(linhas.reduce((s, l, k) => (contratoDa[k] === contratoId ? s + l.valorTotal : s), 0));
+  if (bruto <= 0) return atual?.valorMensal != null ? Number(atual.valorMensal) : null;
+  // Um contrato só na fatura: o desconto gravado nela. Com vários (ou com outro desconto por cima), a parte deste contrato
+  const daFatura = round2(Number(m.valorTotal) - Number(m.valorLiquido)), doContrato = desconto.get(contratoId) ?? 0;
+  return round2(bruto - (Math.abs(daFatura - doContrato) <= 0.05 ? daFatura : doContrato));
+}
+
 export async function dadosRelatorioMensalContrato(medicaoId: string): Promise<RelatorioMensalContrato | null> {
   const med = await prisma.medicao.findUnique({
     where: { id: medicaoId },
-    select: { id: true, empresaId: true, contratoId: true, mes: true, ano: true },
+    select: { id: true, empresaId: true, clienteId: true, contratoId: true, mes: true, ano: true, valorTotal: true, valorLiquido: true },
   });
   if (!med?.contratoId || !med.mes || !med.ano) return null;
 
-  const inicioMes = new Date(med.ano, med.mes - 1, 1);
-  const fimMes = new Date(med.ano, med.mes, 0, 23, 59, 59, 999);
+  // O mês é o de Brasília: a OS concluída às 23h30 do último dia é dele
+  const inicioMes = inicioDiaBR(med.ano, med.mes - 1, 1);
+  const fimMes = inicioDiaBR(med.ano, med.mes, 1);
 
   // DOC-44: o contrato, as OS do mês e a próxima manutenção não dependem uma da outra: em paralelo
-  const [contrato, oss, proxima] = await Promise.all([
+  const [contrato, valorMensal, oss, proxima] = await Promise.all([
     prisma.contrato.findFirst({
       where: { id: med.contratoId, empresaId: med.empresaId },
-      select: { numero: true, valorMensal: true },
+      select: { numero: true, periodicidade: true },
     }),
+    cobradoNaFatura({ ...med, mes: med.mes, ano: med.ano }, med.contratoId),
     prisma.ordemServico.findMany({
-      where: { empresaId: med.empresaId, contratoId: med.contratoId, status: "CONCLUIDA", dataConclusao: { gte: inicioMes, lte: fimMes } },
+      where: { empresaId: med.empresaId, contratoId: med.contratoId, status: "CONCLUIDA", dataConclusao: { gte: inicioMes, lt: fimMes } },
       orderBy: { dataConclusao: "asc" },
       include: {
         itensOrcamento: { where: { executado: true }, orderBy: { id: "asc" } },
@@ -74,7 +106,7 @@ export async function dadosRelatorioMensalContrato(medicaoId: string): Promise<R
       where: {
         ordemServico: { empresaId: med.empresaId, contratoId: med.contratoId, status: { in: ["AGENDADA", "EM_ANDAMENTO"] } },
         status: "AGENDADA",
-        dataAgendada: { gte: new Date() },
+        dataAgendada: { gte: inicioHojeBR() }, // a visita de hoje continua sendo a próxima, mesmo depois da hora
       },
       orderBy: { dataAgendada: "asc" },
       select: { dataAgendada: true, tipoOs: { select: { nome: true } } },
@@ -116,7 +148,8 @@ export async function dadosRelatorioMensalContrato(medicaoId: string): Promise<R
 
   return {
     contratoNumero: contrato.numero,
-    valorMensal: contrato.valorMensal ? Number(contrato.valorMensal) : null,
+    valorMensal,
+    cobrancaPeriodica: passoCobranca(contrato.periodicidade) > 1,
     mes: med.mes,
     ano: med.ano,
     relatoriosDoMes: ossDoMes.map((o) => o.relatorioToken).filter((t): t is string => !!t).slice(0, 3),

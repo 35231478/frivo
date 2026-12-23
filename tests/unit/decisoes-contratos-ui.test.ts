@@ -57,7 +57,7 @@ async function abrirLista(contratos: (ReturnType<typeof linha> & Record<string, 
   await montar(createElement(SelecaoMassaProvider, {
     entidade: "contratos", idsPagina: contratos.map((c) => c.id), total: contratos.length,
     children: createElement(ContratosListaClient, {
-      contratos, total: contratos.length, pagina: 1, porPagina: 25, somaMensalFiltrada: 2000, resumo, opcoesClientes: [], hoje,
+      contratos, total: contratos.length, pagina: 1, porPagina: 25, somaMensalFiltrada: 2000, somaAnualFiltrada: 24000, resumo, opcoesClientes: [], hoje,
     }),
   }));
 }
@@ -98,7 +98,7 @@ describe("D14 na lista /contratos", () => {
     const b = $(`[data-dica][aria-label="Ajuda: Contratos"]`);
     expect(b).toBeTruthy();
     const ajuda = txt(document.getElementById(b!.getAttribute("aria-describedby") ?? ""));
-    expect(ajuda).toContain("Ativos são os contratos com status Ativo ou Em renovação");
+    expect(ajuda).toContain("ativos são os contratos com situação Ativo ou Em renovação");
     expect(ajuda).toContain("continua ativo e não encerra sozinho");
   });
 });

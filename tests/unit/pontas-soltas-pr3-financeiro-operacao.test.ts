@@ -23,6 +23,9 @@ const ficha = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/clientes/ficha-server", () => ({ carregarFichaCliente: vi.fn(async () => ficha.atual) }));
 const whats = vi.hoisted(() => ({ conversas: vi.fn(async (..._a: unknown[]) => [] as unknown[]) }));
 vi.mock("@/lib/whatsapp/os-server", () => ({ conversasDoCliente: (...a: unknown[]) => whats.conversas(...a) }));
+// O histórico do cadastro (Excluir) tem o teste dele em cadastro-unico-pg: aqui não há banco
+const exclusao = vi.hoisted(() => ({ atual: new Set<string>() as Set<string> | null }));
+vi.mock("@/lib/clientes/exclusao-server", () => ({ clientesExcluiveis: vi.fn(async () => exclusao.atual) }));
 const banco = vi.hoisted(() => ({ conta: null as any }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
@@ -69,7 +72,7 @@ describe("F19: os textos da medição dizem o que o sistema faz", () => {
   it("nova medição: o desconto entra no formulário (nos totais); as retenções, na ficha", () => {
     const form = ler("components/medicao/medicao-form.tsx");
     const ajuda = form.match(/^const AJUDA_NOVA = "(.*)";$/m)![1];
-    expect(ajuda).toContain("O desconto entra aqui, nos totais; as retenções entram depois, na ficha.");
+    expect(ajuda).toContain("o desconto entra aqui, e as retenções, depois, na ficha.");
     expect(ajuda).not.toContain("O desconto e as retenções entram depois");
     // o formulário tem mesmo os campos de desconto
     expect(form).toContain('<FormField label="Desconto (R$)">');
@@ -158,7 +161,7 @@ describe("O13: a ajuda da lista de orçamentos", () => {
     const ajuda = ler("app/(dashboard)/orcamentos/page.tsx").match(/^const AJUDA = "(.*)";$/m)![1];
     expect(ajuda).not.toContain("pelas ações da linha");
     // CO-10: o orçamento comum vira contrato em "Gerar contrato"; "Converter em contrato" é só da proposta de contrato
-    expect(ajuda).toContain("Aprovado vira OS ou contrato na página do orçamento, em Gerar OS ou Gerar contrato.");
+    expect(ajuda).toContain("Aprovado vira OS ou contrato em Gerar OS ou Gerar contrato.");
     expect(ajuda).not.toContain("Converter em contrato");
     // os botões existem com esses nomes na página do orçamento, e não nas ações da linha
     expect(ler("components/orcamento/gerar-os.tsx")).toContain("Gerar OS");
@@ -190,6 +193,16 @@ describe("O14: a aba Atendimento da edição do cliente traz as conversas do Wha
     expect(whats.conversas.mock.calls[1].slice(1)).toEqual(["e1", "c1"]);
   });
 
+  it("Excluir na ficha: com histórico não aparece, sem histórico aparece, e sem resposta da consulta confere no clique", async () => {
+    whats.conversas.mockImplementation(async () => []);
+    const ficha$ = (await import("@/app/(dashboard)/clientes/[id]/page")).default;
+    const excluivel = async (r: Set<string> | null) => { exclusao.atual = r; return propsDe(await ficha$(args)).excluivel; };
+    expect(await excluivel(new Set())).toBe(false);
+    expect(await excluivel(new Set(["c1"]))).toBe(true);
+    expect(await excluivel(null)).toBe("conferir");
+    exclusao.atual = new Set();
+  });
+
   it("sem o módulo ou sem permissão do atendimento (a conferência devolve vazio): a edição também não mostra nada", async () => {
     sessao.atual = { user: { id: "u2", empresaId: "e1", role: "OPERADOR", permissoes: montarPermissoes({ clientes: ["visualizar", "editar"] }) } };
     whats.conversas.mockImplementation(async () => []);
@@ -209,7 +222,7 @@ describe("O14: a aba Atendimento da edição do cliente traz as conversas do Wha
     expect(fn).toMatch(/if \(!\(await temModulo\(empresaId, "whatsapp"\)\)\) return \[\];/);
     expect(fn).toMatch(/if \(!papel\.atender && !papel\.verTodas\) return \[\];/);
     for (const arq of ["app/(dashboard)/clientes/[id]/page.tsx", "app/(dashboard)/clientes/[id]/editar/page.tsx"]) {
-      expect(ler(arq), arq).toContain("await conversasDoCliente(u, u.empresaId, id).catch(() => [])");
+      expect(ler(arq), arq).toContain("conversasDoCliente(u, u.empresaId, id).catch(() => [])");
     }
   });
 });

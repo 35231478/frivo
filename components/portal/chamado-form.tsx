@@ -4,7 +4,10 @@ import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { reduzirImagem, FOTO_GALERIA } from "@/lib/imagem-cliente";
-import { Siren, Upload, X, Send, Clock } from "lucide-react";
+import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
+import { MSG_VIDEO_DESLIGADO, pareceVideo } from "@/lib/portal/video";
+import { enviarVideo, novoEnvio, problemaDoVideo } from "@/lib/portal/enviar-video";
+import { Siren, Upload, X, Send, Clock, Video } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
 import { URGENCIAS, URGENCIA_INFO, pedeMotivo, type UrgenciaCliente } from "@/lib/portal/chamado-urgencia";
@@ -18,7 +21,7 @@ interface Unidade { id: string; nome: string }
 interface Equip { id: string; nome: string; unidadeId: string }
 interface Foto { nome: string; tipo: string; tamanho: number; conteudo: string }
 
-export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [], prazos = {}, confirmacoesPendentes = 0, inicial }: {
+export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [], prazos = {}, confirmacoesPendentes = 0, inicial, aceitaVideo = false }: {
   unidades: Unidade[]; equipamentos: Equip[]; tiposProblema: TipoProblemaPortal[];
   /** Rodada 2 (C): os motivos de Urgente e Crítico (um toque) */
   motivos?: MotivoUrgenciaPortal[];
@@ -28,6 +31,8 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
   inicial?: { unidadeId: string; equipamentoId?: string };
   /** A empresa pede a confirmação dos serviços antes de um novo chamado e há N pendentes (0 = livre) */
   confirmacoesPendentes?: number;
+  /** A empresa recebe vídeo (armazenamento de arquivos ligado) */
+  aceitaVideo?: boolean;
 }) {
   const router = useRouter();
   // Saída de emergência: existe sempre — climatização parada não espera a confirmação de um serviço antigo
@@ -42,6 +47,9 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
   const [urgenciaEscolhida, setUrgenciaEscolhida] = useState(false);
   const [motivoId, setMotivoId] = useState("");
   const [fotos, setFotos] = useState<Foto[]>([]);
+  // O vídeo sobe depois de o chamado existir: se a internet cair no meio, o chamado já está aberto
+  const [video, setVideo] = useState<File | null>(null);
+  const [andamento, setAndamento] = useState<number | null>(null);
   // ERRO NO CAMPO: descrição curta, foto ilegível, unidade/equipamento recusados pelo servidor: cada um no seu campo
   const erros = useErrosDoFormulario();
   const [enviando, setEnviando] = useState(false);
@@ -81,7 +89,12 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
     if (!files) return;
     erros.limpar("fotos");
     const novas: Foto[] = [];
-    for (const f of Array.from(files).slice(0, 6)) {
+    for (const f of Array.from(files).slice(0, 7)) {
+      if (pareceVideo(f)) {
+        const problema = aceitaVideo ? await problemaDoVideo(f) : MSG_VIDEO_DESLIGADO;
+        if (problema) erros.definirCampo("fotos", problema); else setVideo(f);
+        continue;
+      }
       try {
         // Foto do celular sai com vários MB: reduz e recomprime antes de enviar (o servidor limita o tamanho)
         const { imagem } = await reduzirImagem(f, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade);
@@ -114,9 +127,14 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao abrir chamado."); return; }
       const data = await res.json();
       foi = true;
+      if (video) {
+        setAndamento(0);
+        const falhou = await enviarVideo(data.id, novoEnvio(video), setAndamento).catch(() => MSG_VIDEO_DESLIGADO);
+        if (falhou) { router.push(`/portal/chamados/${data.id}?video=faltou`); router.refresh(); return; }
+      }
       router.push(`/portal/chamados/${data.id}`);
       router.refresh();
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { if (!foi) { gravando.current = false; setEnviando(false); } }
+    } catch { erros.definirGeral(MSG_SEM_CONEXAO); erros.focar(); } finally { if (!foi) { gravando.current = false; setEnviando(false); } }
   }
 
 
@@ -218,20 +236,27 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
         <Textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={4} placeholder="Descreva o que está acontecendo…" />
       </FormField>
 
-      <FormField label="Fotos (opcional)" name="fotos">
+      <FormField label={aceitaVideo ? "Fotos e vídeo (opcional)" : "Fotos (opcional)"} name="fotos">
         <div className="flex flex-wrap gap-2">
           {fotos.map((f, i) => (
             <div key={i} className="relative w-20 h-20 rounded-lg overflow-hidden border border-surface-border">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={f.conteudo} alt={f.nome} className="w-full h-full object-cover" />
-              <button type="button" onClick={() => setFotos((p) => p.filter((_, j) => j !== i))} className="absolute top-0.5 right-0.5 bg-black/50 text-white rounded-full p-0.5"><X className="w-3 h-3" /></button>
+              <button type="button" onClick={() => setFotos((p) => p.filter((_, j) => j !== i))} aria-label={`Excluir foto ${f.nome}`} className="absolute top-0 right-0 w-9 h-9 flex items-start justify-end p-1"><span className="bg-black/60 text-white rounded-full p-1"><X className="w-3.5 h-3.5" /></span></button>
             </div>
           ))}
+          {video && (
+            <div className="relative w-20 h-20 rounded-lg border border-surface-border bg-surface-page flex flex-col items-center justify-center text-ink-muted" data-video-escolhido>
+              <Video className="w-5 h-5" aria-hidden />
+              <span className="text-[10px]">{(video.size / 1024 / 1024).toFixed(1).replace(".", ",")} MB</span>
+              <button type="button" onClick={() => setVideo(null)} disabled={enviando} aria-label={`Excluir vídeo ${video.name}`} className="absolute top-0 right-0 w-9 h-9 flex items-start justify-end p-1"><span className="bg-black/60 text-white rounded-full p-1"><X className="w-3.5 h-3.5" /></span></button>
+            </div>
+          )}
           {fotos.length < 6 && (
             <label className="w-20 h-20 rounded-lg border-2 border-dashed border-surface-border flex flex-col items-center justify-center text-ink-subtle cursor-pointer hover:border-primary-300">
               <Upload className="w-5 h-5" />
               <span className="text-[10px]">Adicionar</span>
-              <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => addFotos(e.target.files)} aria-label="Adicionar fotos" />
+              <input type="file" accept={aceitaVideo ? "image/*,video/*" : "image/*"} multiple className="hidden" onChange={(e) => addFotos(e.target.files)} aria-label={aceitaVideo ? "Adicionar fotos ou vídeo" : "Adicionar fotos"} />
             </label>
           )}
         </div>
@@ -239,7 +264,7 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
 
       <div className="flex justify-end">
         <button type="submit" disabled={enviando} className="btn-primary min-h-[44px] w-full sm:w-auto" data-enviar-chamado>
-          <Send className="w-4 h-4" /> {enviando ? "Enviando…" : "Enviar chamado"}
+          <Send className="w-4 h-4" /> {andamento !== null ? `Enviando o vídeo: ${andamento}%` : enviando ? "Enviando…" : "Enviar chamado"}
         </button>
       </div>
     </form>

@@ -16,6 +16,6 @@ export async function valoresPrevistos(db: Db, contratoIds: string[], ano: numbe
 
 /** O valor próprio da parcela (combinado só para ela), lido da linha do tempo da conta. null = segue o contrato */
 export async function valorProprioDaConta(db: Db, contaReceberId: string): Promise<number | null> {
-  const ev = await db.contaReceberEvento.findMany({ where: { contaReceberId, tipo: "EDITADA" }, orderBy: { criadoEm: "desc" }, select: { detalhe: true } });
+  const ev = await db.contaReceberEvento.findMany({ where: { contaReceberId, tipo: "EDITADA" }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { detalhe: true } });
   return valorProprioDaParcela(ev.map((e) => e.detalhe));
 }

@@ -12,7 +12,7 @@ import { motivoNaoEnviar, motivoNaoRegistrarPagamento, numeroFatura, referenciaN
 import { z } from "zod";
 import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 import { MEDICAO_APROVADA } from "@/lib/faturamento/rotina-contratos";
-import { whatsappLink } from "@/lib/utils";
+import { formatarMoeda, LABELS_STATUS_MEDICAO, whatsappLink } from "@/lib/utils";
 import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
 import { ErroConta, cobrancasDaMedicao, cobrancasQueTravamMedicao, liberarCobrancasDaMedicao, registrarRecebimento, travarMedicaoComCobrancas } from "@/lib/financeiro/parcelas-server";
 
@@ -20,6 +20,8 @@ import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
 import { contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { chaveHojeBR } from "@/lib/fuso";
 import { saudacao } from "@/lib/mensagens/saudacao";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import type { Prisma } from "@prisma/client";
 type Params = { params: Promise<{ id: string }> };
 
 const CANAL_ENVIO = z.enum(["email", "whatsapp", "copiar"]);
@@ -49,6 +51,11 @@ export async function POST(req: NextRequest, { params }: Params) {
   const cliente = medicao.cliente;
   const origin = req.nextUrl.origin;
 
+  const trilha = (acao: string, mudancas: string[] = [], tx?: Prisma.TransactionClient) => registrarTrilha({
+    empresaId, usuarioId: session.user!.id, grupo: "FATURA", acao,
+    mudancas: [`Cliente: ${cliente.nome}`, `Valor: ${formatarMoeda(Number(medicao.valorLiquido))}`, ...mudancas],
+  }, tx);
+
   switch (a.acao) {
     case "ENVIAR": {
       if (medicao.status !== "RASCUNHO" && medicao.status !== "AGUARDANDO_APROVACAO") {
@@ -61,10 +68,10 @@ export async function POST(req: NextRequest, { params }: Params) {
       const emailDestino = await emailCobranca(cliente);
       const whatsappDestino = await whatsappCobranca(cliente);
       if (canal === "email" && !emailDestino) {
-        return NextResponse.json({ erro: "Cliente sem e-mail de faturamento cadastrado. Nada foi enviado." }, { status: 400 });
+        return NextResponse.json({ erro: "Cliente sem e-mail de faturamento. Preencha no cadastro do cliente para enviar a medição." }, { status: 400 });
       }
       if (canal === "whatsapp" && !whatsappDestino) {
-        return NextResponse.json({ erro: "Cliente sem WhatsApp de faturamento cadastrado. Nada foi enviado." }, { status: 400 });
+        return NextResponse.json({ erro: "Cliente sem WhatsApp de faturamento. Preencha no cadastro do cliente para enviar a medição." }, { status: 400 });
       }
       if (!(await marcarEnviada(id))) return NextResponse.json({ erro: "Medição não pode ser enviada neste status" }, { status: 409 });
       const publicUrl = buildMedicaoPublicUrl(medicao.tokenPublico, origin);
@@ -94,6 +101,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       });
       if (aprovada && "erro" in aprovada) return NextResponse.json({ erro: aprovada.erro }, { status: 409 });
       if (!aprovada) return NextResponse.json({ erro: "Medição não está aguardando aprovação" }, { status: 409 });
+      await trilha(`Aprovou a ${rotuloMedicao(medicao)}`);
       return NextResponse.json({ ok: true, status: aprovada.status });
     }
 
@@ -248,6 +256,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         await desfazerContasDaMedicao({ id, numero: medicao.numero, empresaId }, session.user!.id, tx);
         // QA-38: o que a venda sem OS tinha baixado volta ao estoque
         await acertarVendaDaFatura(tx, { empresaId, usuarioId: session.user!.id }, id);
+        await trilha(`Cancelou a ${rotuloMedicao(medicao)}`, [`Situação anterior: ${LABELS_STATUS_MEDICAO[agora.status] ?? agora.status}`], tx);
         return null;
       }, { timeout: 20_000 });
       if (recusa) return NextResponse.json(recusa, { status: 409 });

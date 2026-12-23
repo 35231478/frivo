@@ -41,7 +41,7 @@ export function ConversaConfigSecao({ valor, onValor, onErro, children }: {
       <div className="flex items-center gap-2 mb-4">
         <MessageCircle className="w-5 h-5 text-frivo-600" />
         <h2 className="text-lg font-semibold text-ink flex items-center gap-1.5">Conversas
-          <Dica rotulo="Conversas" texto="O nome e a imagem da conversa com o escritório, como o técnico vê no Chat do app e nas notificações. Sem imagem, vale a logo da empresa; sem logo, o ícone de sempre. O balão continua mostrando quem respondeu." />
+          <Dica rotulo="Conversas" texto="O nome e a imagem da conversa com o escritório no Chat do app e nas notificações. Sem imagem, vale a logo da empresa." />
         </h2>
       </div>
       <div className="flex flex-col sm:flex-row gap-5 sm:items-center">

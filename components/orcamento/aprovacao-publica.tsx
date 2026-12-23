@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import SignatureCanvas from "react-signature-canvas";
 import { useAssinaturaPreservada } from "@/lib/assinatura-quadro";
 import { Button } from "@/components/ui/button";
 import { AlertCircle, CheckCircle2, Eraser, PenLine } from "lucide-react";
+import { MSG_SEM_CONEXAO, foiRespondido } from "@/lib/publico/ja-respondido";
 import { neutro } from "@/lib/ui/tokens";
 
 const TEXTO_TRES_CAMINHOS = "Para aprovar, assine abaixo. Para recusar, informe o motivo. Para mudar algo, peça ajuste.";
@@ -25,6 +26,7 @@ function mascararCpf(v: string): string {
  */
 export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: string; onRecusar?: () => void; onPedirAjuste?: () => void }) {
   const router = useRouter();
+  const campoId = useId();
   const sigRef = useRef<SignatureCanvas | null>(null);
   useAssinaturaPreservada(sigRef);
   const [aberto, setAberto] = useState(false);
@@ -39,7 +41,7 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
 
   async function confirmar() {
     setErro("");
-    if (nome.trim().length < 3) return setErro("Informe seu nome completo.");
+    if (nome.trim().length < 3) return setErro("Informe o nome completo.");
     if (cpf.replace(/\D/g, "").length !== 11) return setErro("CPF inválido.");
     if (!sigRef.current || sigRef.current.isEmpty()) {
       return setErro("Assine no quadro para confirmar.");
@@ -55,12 +57,13 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
+        if (foiRespondido(err)) router.refresh(); // a resposta de antes se perdeu: a página mostra o que vale
         setErro(err.erro ?? "Não foi possível registrar a aprovação.");
         return;
       }
       router.refresh();
     } catch {
-      setErro("Erro de conexão. Tente novamente.");
+      setErro(MSG_SEM_CONEXAO);
     } finally {
       setEnviando(false);
     }
@@ -118,14 +121,14 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
         <button
           type="button"
           onClick={() => setAberto(false)}
-          className="text-xs text-ink-muted hover:text-ink"
+          className="-my-2 -mr-2 min-h-[44px] px-2 text-sm text-ink-muted hover:text-ink"
         >
-          cancelar
+          Cancelar
         </button>
       </div>
 
       {erro && (
-        <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 flex items-center gap-2">
+        <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           {erro}
         </div>
@@ -133,18 +136,18 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
 
       <div className="space-y-3">
         <div>
-          <label className="text-sm font-semibold text-ink">Nome completo</label>
-          <input
+          <label htmlFor={`${campoId}-nome`} className="text-sm font-semibold text-ink">Nome completo</label>
+          <input id={`${campoId}-nome`} autoComplete="name"
             value={nome}
             onChange={(e) => setNome(e.target.value)}
-            placeholder="Como aparece no seu documento"
+            placeholder="Como no documento de identidade"
             className="mt-1 w-full bg-white border border-surface-border rounded-lg px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 transition-all"
             disabled={enviando}
           />
         </div>
         <div>
-          <label className="text-sm font-semibold text-ink">CPF</label>
-          <input
+          <label htmlFor={`${campoId}-cpf`} className="text-sm font-semibold text-ink">CPF</label>
+          <input id={`${campoId}-cpf`}
             value={cpf}
             onChange={(e) => setCpf(mascararCpf(e.target.value))}
             placeholder="000.000.000-00"
@@ -159,7 +162,7 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
             <button
               type="button"
               onClick={limparAssinatura}
-              className="text-xs text-ink-muted hover:text-primary-600 inline-flex items-center gap-1"
+              className="-my-2 -mr-2 min-h-[44px] px-2 text-sm text-ink-muted hover:text-primary-600 inline-flex items-center gap-1"
             >
               <Eraser className="w-3 h-3" /> Limpar
             </button>
@@ -179,7 +182,7 @@ export function AprovacaoPublica({ token, onRecusar, onPedirAjuste }: { token: s
       </div>
 
       <p className="text-xs text-ink-muted" data-aviso-registro>
-        Ao confirmar, registramos seu nome, CPF, a data e a hora e o endereço IP desta aprovação.
+        A aprovação registra nome, CPF, data, hora e endereço IP.
       </p>
 
       <Button

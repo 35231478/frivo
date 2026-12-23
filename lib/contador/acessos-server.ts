@@ -22,6 +22,7 @@ import {
   LIMITE_CONTADORES, MSG_JA_E_CONTADOR, MSG_LIMITE_CONTADORES, MSG_LOGIN_DE_OUTRO_PERFIL, MSG_NAO_E_CONTADOR,
   PERFIL_CONTADOR_PADRAO, situacaoDoContador, situacaoDoLimite, type SituacaoContador, type SituacaoDoLimite,
 } from "@/lib/contador/acessos";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 type Falha = { ok: false; status: number; erro: string; campo?: "email" | "nome" };
@@ -147,6 +148,7 @@ export async function convidarContador(p: {
       return true;
     });
     if (!reativou) return { ok: false, status: 409, erro: MSG_LIMITE_CONTADORES };
+    await registrarTrilha({ empresaId: ator.empresaId, usuarioId: ator.id, grupo: "ACESSO", acao: "Liberou o acesso do contador", nome: outro.nome, mudancas: ["Situação: Inativo → Ativo"] });
     if (!podeReceberLink(outro, convites)) return { ok: true, contador: (await contadorDaTela(ator.empresaId, outro.id))!, reativado: true };
     const r = await criarConvite({ usuario: outro, enviadoPorId: ator.id, baseUrl: p.baseUrl, porEmail: true });
     // O login já voltou (e já ocupa a vaga): o convite que falhou (limite de envios) se reenvia pela lista, como no
@@ -173,6 +175,7 @@ export async function convidarContador(p: {
     throw e;
   }
   if (!criado) return { ok: false, status: 409, erro: MSG_LIMITE_CONTADORES };
+  await registrarTrilha({ empresaId: ator.empresaId, usuarioId: ator.id, grupo: "ACESSO", acao: "Liberou o acesso do contador", nome, mudancas: [`E-mail de login: ${email}`] });
   const r = await criarConvite({ usuario: criado, enviadoPorId: ator.id, baseUrl: p.baseUrl, porEmail: true });
   const contador = (await contadorDaTela(ator.empresaId, criado.id))!;
   if (!r.ok) return { ok: true, contador, reativado: false };
@@ -214,6 +217,7 @@ export async function revogarContador(p: { ator: Ator; id: string }) {
   await prisma.$transaction(async (tx) => {
     await tx.usuario.update({ where: { id: login.id }, data: { ativo: false } });
     await encerrarConvitesAbertos(login.id, "BLOQUEADO", tx as typeof prisma);
+    await registrarTrilha({ empresaId: p.ator.empresaId, usuarioId: p.ator.id, grupo: "ACESSO", acao: "Revogou o acesso do contador", nome: login.nome, mudancas: ["Situação: Ativo → Inativo"] }, tx);
   });
   return { ok: true as const, id: login.id };
 }

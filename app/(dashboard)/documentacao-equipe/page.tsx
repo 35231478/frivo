@@ -126,7 +126,7 @@ export default async function DocumentacaoEquipePage({ searchParams }: { searchP
           {envios.length === 0 ? (
             <div className="bg-white rounded-card shadow-card border border-surface-border">
               <ListaVazia
-                mensagem={busca || situacao ? "Nenhum envio com esse filtro." : "Nenhum envio."}
+                mensagem={busca || situacao ? "Nenhum envio com esse filtro." : "Nenhum envio. Use Novo envio para mandar os documentos da equipe a um cliente."}
                 busca={busca}
               />
             </div>

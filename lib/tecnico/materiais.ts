@@ -165,6 +165,15 @@ export function buscarNoCatalogo(catalogo: ProdutoCatalogo[], termo: string, lim
   return achados.sort((a, b) => peso(a) - peso(b) || a.nome.localeCompare(b.nome, "pt-BR")).slice(0, limite);
 }
 
+/**
+ * Menos toques (22/12): a busca abre com o que está no veículo do técnico (saldo positivo), por nome. Vazio quando a
+ * empresa não controla o estoque do veículo (o catálogo vem sem saldo): a busca abre em branco, como antes.
+ */
+export function estoqueDoVeiculo(catalogo: readonly ProdutoCatalogo[], limite = 30): ProdutoCatalogo[] {
+  return catalogo.filter((p) => typeof p.saldo === "number" && p.saldo > 0)
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).slice(0, limite);
+}
+
 /** A17: o produto do código lido (leitor de código de barras ou QR, ou digitado): pelo GTIN, ou pelo código do produto */
 export function produtoDoCodigo(catalogo: readonly ProdutoCatalogo[], lido: string): ProdutoCatalogo | null {
   const t = lido.trim();

@@ -43,7 +43,7 @@ Nada é criado antes da confirmação: o pedido fica em `cadastros_publicos`, co
   que ele já tem acesso, com o caminho do login.
 - **Dois cliques ao criar a senha:** o link é marcado como usado antes de criar a empresa; só uma nasce.
 - **O teste não começa** (plano tirado do ar, cupom que acabou): sem o cupom, tenta o teste do plano; se nem assim, a
-  empresa fica com a cobrança ligada e escolhe o plano em Plano e assinatura. Nunca fica com uso livre.
+  empresa fica com a cobrança ligada e escolhe o plano em Plano e faturamento. Nunca fica com uso livre.
 
 ## SQL
 

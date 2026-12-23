@@ -131,7 +131,7 @@ describe("motor: chave que precisa existir, conflito e mensagens", () => {
     const a = analisar(tab(linhaP({ codigo: "1", nome: "A" }), linhaP({ codigo: "1", nome: "B" })), IMPORTACOES.produtos, ctx({ "cod:1": ID_P }));
     expect(a.linhas[1].erros).toEqual(["Repete a linha 2 (mesmo código)."]);
     const b = analisar(tab(linhaP({ codigo: "1", nome: "A" })), IMPORTACOES.produtos, ctx({ "cod:1": ID_P }, {}, false));
-    expect(b.linhas[0].erros).toEqual(["Já existe produto com este código e você não tem permissão para editar — não dá para atualizar."]);
+    expect(b.linhas[0].erros).toEqual(["Já existe produto com este código e o perfil não tem permissão para editar: a atualização não é possível. Peça a permissão ou importe só os novos."]);
     expect(tipoChave("doc:1")).toBe("CNPJ/CPF");
     expect(tipoChave("nome:x")).toBe("nome");
     expect(tipoChave("zz:1")).toBe("identificador");
@@ -260,6 +260,9 @@ describe("exportação = mesmas colunas, lidas de volta (round-trip)", () => {
       receitas: [["financeiro", "contasReceber"]],
       // Contas a pagar: as despesas (a planilha só lança; a permissão da Nova despesa)
       despesas: [["financeiro", "fluxoCaixa"]],
+      // Mudança de sistema: o plano de categorias e os centros seguem a lista (qualquer usuário vê); as contas
+      // financeiras, ver o financeiro ou as configurações
+      "categorias-financeiras": null, "centros-custo": null, "contas-bancarias": [["financeiro", "visualizar"], ["configuracoes", "visualizar"]],
     });
   });
 });

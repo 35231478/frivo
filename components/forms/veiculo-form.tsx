@@ -33,7 +33,7 @@ import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
 import { mostrarOpcaoInativo } from "@/lib/cadastros/regras-arquivar";
 import { proximaRevisaoAposManutencao } from "@/lib/veiculos/revisao";
 import { DICA_RESPONSAVEL_DO_VEICULO } from "@/lib/veiculos/responsavel-padrao";
-import { VEICULO_AVISO_DIAS_PADRAO, avisoDoVencimento, rotuloVencendo, tipoTemDespesa } from "@/lib/veiculos/despesas";
+import { VEICULO_AVISO_DIAS_PADRAO, avisoDoVencimento, diasParaVencer, rotuloVencendo, tipoTemDespesa } from "@/lib/veiculos/despesas";
 import { chaveHojeBR } from "@/lib/fuso";
 import { equipesDoMotorista, type EquipeResumo } from "@/lib/veiculos/equipe-do-motorista";
 
@@ -318,7 +318,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                       </button>
                     )}
                     {vencido && <span className="text-xs font-semibold bg-atrasado-claro text-atrasado-texto px-2 py-0.5 rounded-full">Vencido</span>}
-                    {alerta && <span className="text-xs font-semibold bg-atencao-claro text-atencao-texto px-2 py-0.5 rounded-full">{rotuloVencendo(diasAviso)}</span>}
+                    {alerta && <span className="text-xs font-semibold bg-atencao-claro text-atencao-texto px-2 py-0.5 rounded-full">{rotuloVencendo(diasParaVencer(doc.dataVencimento!, chaveHojeBR()))}</span>}
                     {conta && (
                       <Link href={`/financeiro/contas-pagar/${doc.contaPagarId}`} target="_blank" className="text-xs text-acento hover:underline inline-flex items-center gap-1" data-conta-despesa>
                         Conta a pagar {conta.numero} <ExternalLink className="w-3 h-3" />
@@ -499,13 +499,9 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
         <fieldset disabled={somenteLeitura} className={cn("p-5 sm:p-6 lg:p-8 space-y-8 min-w-0", aba === "checklists" && "hidden")}>
           {/* ABA 1 — Identificação */}
           <div className={cn("space-y-8", aba !== "identificacao" && "hidden")}>
-            {!somenteLeitura && <CrlvPorFoto compacto onAplicar={aplicarCrlv} onConferindo={setConferindo} />}
-            <div className={cn("space-y-8", conferindo && "hidden")}>
-            {/* Anotação do Edione (17/12): pedir as fotos ao responsável pelo app fica junto do CRLV */}
-            {veiculoId && <PedirFotosVeiculo veiculoId={veiculoId} className="" />}
-            <FormSection title="Fotos do veículo">
-              <FotosVeiculo fotos={fotos} rotulos={fotosRotulos} onChange={mudarFotos} somenteLeitura={somenteLeitura} />
-            </FormSection>
+            {/* Os dados primeiro (a primeira linha visível sem rolar, como no Field); o leitor do CRLV, o pedido de fotos
+                ao responsável e as fotos vêm juntos logo abaixo (anotação do Edione, 17/12) */}
+            <div className={cn(conferindo && "hidden")}>
             <FormSection title="Dados do veículo">
               <FormGrid cols={3}>
                 <FormField label="Placa" required>
@@ -540,6 +536,13 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                 <FormField label="RENAVAM"><Input aria-label="RENAVAM" value={form.renavam} onChange={(e) => upd("renavam", e.target.value.replace(/\D/g, ""))} inputMode="numeric" /></FormField>
               </FormGrid>
               <FormField label="Observações"><Textarea value={form.observacoes} onChange={(e) => upd("observacoes", e.target.value)} rows={2} /></FormField>
+            </FormSection>
+            </div>
+            {!somenteLeitura && <CrlvPorFoto compacto onAplicar={aplicarCrlv} onConferindo={setConferindo} />}
+            <div className={cn("space-y-8", conferindo && "hidden")}>
+            {veiculoId && <PedirFotosVeiculo veiculoId={veiculoId} className="" />}
+            <FormSection title="Fotos do veículo">
+              <FotosVeiculo fotos={fotos} rotulos={fotosRotulos} onChange={mudarFotos} somenteLeitura={somenteLeitura} />
             </FormSection>
             </div>
           </div>
@@ -703,7 +706,7 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
   }
 
   async function remover(id: string) {
-    if (!(await confirmar({ titulo: "Excluir esta manutenção?", mensagem: "O registro sai do histórico do veículo. Não dá para desfazer.", perigo: true, confirmarTexto: "Excluir" }))) return;
+    if (!(await confirmar({ titulo: "Excluir esta manutenção?", mensagem: "O registro sai do histórico do veículo. Esta ação não pode ser desfeita.", perigo: true, confirmarTexto: "Excluir" }))) return;
     try {
       const res = await fetch(`/api/veiculos/${veiculoId}/manutencoes?manutencaoId=${id}`, { method: "DELETE" });
       // Recusado (sem permissão…): a manutenção continua na lista

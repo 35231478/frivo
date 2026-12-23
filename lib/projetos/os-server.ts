@@ -10,6 +10,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { agendarLote, notificarOsCancelada, notificarReagendamento } from "@/lib/push/eventos";
 import { comEscopo, daOs } from "@/lib/escopo/proprios";
 import { temModulo } from "@/lib/modulos/servidor";
 import { reservarNumeros } from "@/lib/numeracao-server";
@@ -33,6 +34,9 @@ type Db = Tx | typeof prisma;
 const contarOs = (n: number, um: string, varios: string) => `${n} OS ${n === 1 ? um : varios}`;
 
 /** `escopoOrdens`: "Ver só os próprios" (COM-1); vale para ligar e desligar OS da obra */
+/** O que avisar aos técnicos depois de gravar (muitas OS juntas: um resumo por pessoa) */
+type Avisos = (() => Promise<unknown>)[];
+
 export interface AtorObra extends QuemFez { empresaId: string; podeCancelarOs: boolean; escopoOrdens?: Prisma.OrdemServicoWhereInput }
 
 const travar = (tx: Tx, projetoId: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`projeto-os:${projetoId}`}))`;
@@ -41,7 +45,7 @@ const meioDia = (dia: string) => { const [a, m, d] = dia.split("-").map(Number);
 
 /* ───────── leitura do estado ───────── */
 
-async function carregarObra(db: Db, empresaId: string, projetoId: string) {
+export async function carregarObra(db: Db, empresaId: string, projetoId: string) {
   const p = await db.projeto.findFirst({
     where: { id: projetoId, empresaId },
     select: {
@@ -164,7 +168,8 @@ export async function gerarOs(projetoId: string, ator: AtorObra, d: { etapas: Aj
 
 /** "Reagendar": deixa a agenda igual às etapas (prévia sem gravar; com confirmar, move, cria e cancela com o motivo) */
 export async function reagendar(projetoId: string, ator: AtorObra, d: { confirmar: boolean; motivo?: string | null }, agora = new Date()) {
-  return prisma.$transaction(async (tx) => {
+  const avisos: Avisos = [];
+  const resultado = await prisma.$transaction(async (tx) => {
     await travar(tx, projetoId);
     const o = await obraOuErro(tx, ator.empresaId, projetoId);
     const plano = planoReagendar(o.etapasGerar, o.dias, o.existentes, hojeISO(agora));
@@ -181,17 +186,21 @@ export async function reagendar(projetoId: string, ator: AtorObra, d: { confirma
         // o novo dia com a hora que a visita já tinha; a antiga "sem horário" recebe a hora padrão (17/12)
         const atual = await tx.atividadeOs.findUnique({ where: { id: m.atividadeId }, select: { dataAgendada: true, semHorario: true } });
         await tx.atividadeOs.update({ where: { id: m.atividadeId }, data: { dataAgendada: naHora(m.para, horaAoRemarcar(atual, horaPadrao)), semHorario: false } });
+        const atividadeId = m.atividadeId;
+        avisos.push(() => notificarReagendamento(ator.empresaId, atividadeId, atual?.dataAgendada ?? null));
       }
       await tx.ordemServico.update({ where: { id: m.osId }, data: { previsaoConclusao: para, prazoExecucao: paraData(m.prazo) } });
       await tx.projetoOs.update({ where: { id: m.vinculoId }, data: { dataPrevista: para } });
       await tx.osHistorico.create({ data: { ordemServicoId: m.osId, usuarioId: ator.usuarioId, acao: "OS reagendada pela obra", detalhes: `${o.numero}: de ${dataBR(m.de)} para ${dataBR(m.para)}.` } });
     }
-    const canceladas = await cancelar(tx, o, plano.cancelar, ator, d.motivo ?? "", "reagendamento");
+    const canceladas = await cancelar(tx, o, plano.cancelar, ator, d.motivo ?? "", "reagendamento", avisos);
     const criadas = await criarOs(tx, o, plano.criar, ator);
     const partes = [plano.mover.length && contarOs(plano.mover.length, "movida", "movidas"), criadas.length && contarOs(criadas.length, "criada", "criadas"), canceladas.canceladas.length && contarOs(canceladas.canceladas.length, "cancelada", "canceladas")].filter(Boolean);
     if (partes.length) await registrar(tx, ator.empresaId, projetoId, ator, "OS_REAGENDADAS", `${partes.join(", ")}${canceladas.canceladas.length ? ` — Motivo: ${d.motivo}` : ""}${canceladas.travadas.length ? `. Ficaram: ${canceladas.travadas.map((t) => t.numero).join(", ")}` : ""}`);
     return { ...resumo, feito: { movidas: plano.mover.length, criadas: criadas.length, canceladas: canceladas.canceladas, travadas: canceladas.travadas } };
   }, { timeout: 120_000, maxWait: 20_000 });
+  await agendarLote(avisos);
+  return resultado;
 }
 
 /**
@@ -199,7 +208,7 @@ export async function reagendar(projetoId: string, ator: AtorObra, d: { confirma
  * novo pode recriar aquele dia (cancelar pela obra tira da agenda, não proíbe para sempre). A OS cancelada continua ligada
  * à obra. Sem a permissão de cancelar OS, ou com a OS numa medição, ela fica e o motivo volta.
  */
-async function cancelar(tx: Tx, o: Obra, lista: { vinculoId: string; osId: string; numero: string }[], ator: AtorObra, motivo: string, como: string) {
+async function cancelar(tx: Tx, o: Obra, lista: { vinculoId: string; osId: string; numero: string }[], ator: AtorObra, motivo: string, como: string, avisos: Avisos) {
   const r = { canceladas: [] as string[], travadas: [] as { numero: string; motivo: string }[] };
   for (const c of lista) {
     const bloqueio = ator.podeCancelarOs ? await motivoBloqueioInativacao(c.osId) : "sem permissão para cancelar OS";
@@ -209,6 +218,7 @@ async function cancelar(tx: Tx, o: Obra, lista: { vinculoId: string; osId: strin
     if (!n.count) continue;
     await tx.projetoOs.update({ where: { id: c.vinculoId }, data: { chave: null } });
     await tx.osHistorico.create({ data: { ordemServicoId: c.osId, usuarioId: ator.usuarioId, acao: "OS inativada (cancelada)", detalhes: `AGENDADA → CANCELADA — Motivo: ${motivo} (${como} da obra ${o.numero}).` } });
+    avisos.push(() => notificarOsCancelada(ator.empresaId, c.osId, motivo));
     r.canceladas.push(c.numero);
   }
   return r;
@@ -218,16 +228,19 @@ async function cancelar(tx: Tx, o: Obra, lista: { vinculoId: string; osId: strin
 
 /** As OS futuras não iniciadas da obra (ou da etapa): o impacto antes de cancelar em lote; com confirmar, cancela */
 export async function cancelarFuturas(projetoId: string, ator: AtorObra, d: { motivo: string; etapaId: string | null; confirmar: boolean }, agora = new Date()) {
-  return prisma.$transaction(async (tx) => {
+  const avisos: Avisos = [];
+  const resultado = await prisma.$transaction(async (tx) => {
     await travar(tx, projetoId);
     const o = await obraOuErro(tx, ator.empresaId, projetoId, false);
     const lista = futurasNaoIniciadas(o.existentes, hojeISO(agora), d.etapaId);
     const impacto = lista.map((x) => ({ numero: x.numero, dia: x.dia, etapa: o.etapasGerar.find((e) => e.id === x.etapaId)?.nome ?? null }));
     if (!d.confirmar) return { impacto, feito: null };
-    const r = await cancelar(tx, o, lista, ator, d.motivo, "cancelamento em lote");
+    const r = await cancelar(tx, o, lista, ator, d.motivo, "cancelamento em lote", avisos);
     if (r.canceladas.length) await registrar(tx, ator.empresaId, projetoId, ator, "OS_CANCELADAS", `${contarOs(r.canceladas.length, "futura", "futuras")}: ${r.canceladas.join(", ")} — Motivo: ${d.motivo}${r.travadas.length ? `. Ficaram: ${r.travadas.map((t) => `${t.numero} (${t.motivo})`).join(", ")}` : ""}`);
     return { impacto, feito: r };
   }, { timeout: 120_000, maxWait: 20_000 });
+  await agendarLote(avisos);
+  return resultado;
 }
 
 /** Só quantas (o cabeçalho oferece o cancelamento depois de pausar ou cancelar a obra) */

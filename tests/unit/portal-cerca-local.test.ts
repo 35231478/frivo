@@ -27,6 +27,7 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/(portal)/portal/(protegido)/chamados/[id]/page.tsx": { usa: ["...escopoDasOs(user)"], por: "o chamado de outro local é 404" },
   "app/(portal)/portal/(protegido)/chamados/novo/page.tsx": { usa: ["locaisDoPortal(user", "locaisDoContato(user)", "escopoDasOs(user)", "user.localPadrao"], por: "os locais e equipamentos do formulário e o local padrão" },
   "app/(portal)/portal/(protegido)/agenda/page.tsx": { usa: ["locaisDoPortal(user", "...escopoDoLocal(user)"], por: "as visitas e o filtro de local" },
+  "app/api/portal/chamados/[id]/video/route.ts": { usa: ["...escopoDasOs(sessao.user)"], por: "enviar e assistir ao vídeo: o chamado de outro local é 404" },
   "app/(portal)/portal/(protegido)/documentos/page.tsx": { usa: ["locaisDoPortal(user", "...escopoDoLocal(user)", "...escopoDoContrato(user)", "locais: meusLocais", "meusLocais, agora"], por: "relatórios, contratos e ARTs, planos e laudos" },
   "app/(portal)/portal/(protegido)/equipamentos/page.tsx": { usa: ["equipamentosDoPortal(sessao.user)", "equipamentosQuePrecisamDeAtencao(sessao.user)"], por: "a sessão leva o papel e os locais" },
   "app/(portal)/portal/(protegido)/equipamentos/[id]/page.tsx": { usa: ["equipamentoDoPortal(sessao.user", "escopoDasOs(sessao.user)", "equipamentosQuePrecisamDeAtencao(sessao.user)"], por: "o equipamento de outro local é 404" },
@@ -44,6 +45,7 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/(portal)/portal/login/page.tsx": { usa: [], por: "entrada, sem dados do cliente" },
   "app/(portal)/portal/page.tsx": { usa: [], por: "só redireciona" },
   "app/(portal)/portal/trocar-senha/page.tsx": { usa: [], por: "a senha do próprio contato" },
+  "app/(portal)/portal/indisponivel/page.tsx": { usa: [], por: "o aviso do portal desligado, sem dados do cliente (caçada P4-3)" },
   "app/(portal)/portal/(protegido)/pessoas/page.tsx": { usa: ["podeGerirPessoas(sessao.user)", "pessoasDoCliente(sessao.user)"], por: "só o Administrador do cliente, com a autogestão ligada" },
   // ── APIs e arquivos ──
   "app/api/portal/chamados/route.ts": { usa: ["locaisDoContato(sessao.user)", "escopoDasOs(sessao.user)", "sessao.user.localPadrao"], por: "abre só nos locais do contato" },
@@ -54,6 +56,7 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/api/portal/ocorrencias/[id]/foto/route.ts": { usa: ["ondeAtencaoDoCliente(sessao.user)"], por: "a ocorrência de outro local é 404" },
   "app/api/portal/pmocs/[id]/art/route.ts": { usa: ["g.locais"], por: "o plano de outro local é 404" },
   "app/api/portal/pmocs/[id]/documento/route.ts": { usa: ["g.locais"], por: "o plano de outro local é 404" },
+  "app/api/portal/pmocs/[id]/relatorio-mensal/route.ts": { usa: ["g.locais"], por: "o plano de outro local é 404 (o registro do mês, fiscalização)" },
   "app/api/portal/laudos/[id]/arquivo/route.ts": { usa: ["g.locais"], por: "o laudo de outro local é 404" },
   "app/api/portal/contratos/[id]/relatorio-mensal/route.ts": { usa: ["escopoDoContrato(g.contato)"], por: "o contrato que cobre outro local é 404 (decisão 7)" },
   "app/api/portal/obras/[id]/relatorio/route.ts": { usa: ["obraDoPortal(g.acesso"], por: "guardaPortalObras leva o papel e os locais" },

@@ -81,7 +81,7 @@ describe("validarParcial", () => {
   it("não passa do saldo: 1 centavo de folga arredonda ao saldo; mais que isso é recusado", () => {
     expect(validarParcial(f, { valor: 600 })).toEqual({ ok: true, valor: 600, percentual: 60 });
     expect(validarParcial(f, { valor: 600.01 })).toEqual({ ok: true, valor: 600, percentual: 60 });
-    expect(validarParcial(f, { valor: 600.02 })).toEqual({ ok: false, erro: "A parte (600.02) passa do saldo a faturar (600.00)." });
+    expect(validarParcial(f, { valor: 600.02 })).toEqual({ ok: false, erro: "A parte (R$ 600,02) passa do saldo a faturar (R$ 600,00)." });
     expect(validarParcial(f, { percentual: 60.01 })).toMatchObject({ ok: false });
     expect(validarParcial(f, { percentual: 100 })).toMatchObject({ ok: false, erro: expect.stringMatching(/passa do saldo/) });
     // 60% de 1000 = 600 = o saldo: fecha a origem

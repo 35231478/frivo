@@ -175,4 +175,25 @@ describe.skipIf(!URL_PG)("F9: Contas financeiras (PostgreSQL real)", () => {
     const outra = await extratoDaEmpresa("e1", sp, AGORA, undefined, { contaTravada: "outra" });
     expect([[...outra.escolhidas], outra.linhas.length]).toEqual([[], 0]);
   });
+
+  it("caçada FI4-4: Exportar e Imprimir da aba Movimentações da conta inativa (contas=<id>, sem trava) trazem as linhas dela", async () => {
+    const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
+    const e = await extratoDaEmpresa("e1", { de: "2026-12-01", ate: "2026-12-31", contas: ids.caixa }, AGORA);
+    expect([...e.escolhidas]).toEqual([ids.caixa]);
+    expect(e.linhas.map((l) => [l.situacao, l.valor])).toEqual([["TRANSFERIDO", 200]]);
+  });
+
+  it("caçada FI4-3: o padrão é só da conta corrente: trocar para cartão tira o padrão, e o PATCH sem tipo num cartão é recusado", async () => {
+    const semTipo = await editar(ids.cartao, { padrao: true });
+    expect([semTipo.status, semTipo.json.campos?.padrao]).toEqual([400, "Só a conta corrente pode ser a padrão."]);
+    const itau = await criar({ ...CORRENTE, nome: "Itaú PJ", codigoBanco: "341" });
+    expect(itau.status).toBe(201);
+    expect((await prisma.contaBancaria.findUnique({ where: { id: itau.json.id } })).padrao).toBe(true);
+    const virouCartao = await editar(itau.json.id, {
+      tipo: "CARTAO_CREDITO", nome: "Itaú cartão", cartaoFinal: "1111", cartaoBandeira: "VISA", codigoBanco: "341", diaFechamento: 5, diaVencimento: 12,
+      contaPagamentoId: ids.inter, padrao: true, ...SALDO,
+    });
+    expect(virouCartao.status).toBe(200);
+    expect((await prisma.contaBancaria.findUnique({ where: { id: itau.json.id } })).padrao).toBe(false);
+  });
 });

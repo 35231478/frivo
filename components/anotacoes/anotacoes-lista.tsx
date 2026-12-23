@@ -108,7 +108,7 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
     setOcupado(a.id);
     const r = await fetch(`/api/anotacoes/${a.id}`, { method: "DELETE" }).catch(() => null);
     setOcupado(null);
-    if (!r?.ok) { toast("Não foi possível excluir.", "erro"); return; }
+    if (!r?.ok) { toast("Não foi possível excluir. Tente de novo.", "erro"); return; }
     toast("Anotação excluída.");
     router.refresh();
   }
@@ -123,7 +123,7 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
       await navigator.clipboard.writeText(markdown());
       toast("Anotações copiadas.");
     } catch {
-      toast("Não foi possível copiar.", "erro");
+      toast("Não foi possível copiar. Tente de novo.", "erro");
     }
   }
 

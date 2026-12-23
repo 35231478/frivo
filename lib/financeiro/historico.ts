@@ -10,7 +10,9 @@
 export type FonteHistorico =
   | "receita-criada" | "receita-evento" | "recebimento" | "recebimento-estorno"
   | "despesa-criada" | "despesa-evento" | "pagamento" | "pagamento-estorno"
-  | "conciliacao" | "conciliacao-desfeita" | "transferencia" | "transferencia-excluida";
+  | "conciliacao" | "conciliacao-desfeita" | "transferencia" | "transferencia-excluida"
+  // As ações sensíveis sem histórico próprio (lib/auditoria/trilha): perfil, usuário, preço, comissão, exportação…
+  | "trilha";
 
 export interface LinhaHistorico {
   /** `${fonte}:${id do registro}`: única na página */
@@ -24,6 +26,8 @@ export interface LinhaHistorico {
   acao: string;
   /** Um complemento curto (o que mudou, o motivo), embaixo da ação */
   detalhe: string | null;
+  /** Na trilha: o que mudou, um por linha ("Campo: antes → depois"); o `detalhe` é o mesmo texto junto, para a busca */
+  mudancas?: string[];
   /** Valor da coluna Valor (R$), sempre positivo; nulo quando a ação não tem valor */
   valor: number | null;
   /** ENTRADA, SAIDA ou nada (transferência): a cor do valor */
@@ -93,8 +97,10 @@ export function filtrarHistorico(linhas: LinhaHistorico[], q: string): LinhaHist
   return linhas.filter((l) => simples([l.usuario ?? USUARIO_FRIVO, l.acao, l.detalhe ?? ""].join(" ")).includes(t));
 }
 
-/** A ordem da coluna Data e hora: a mais recente primeiro (padrão) ou a mais antiga; empate pela chave, estável */
+const porId = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** A ordem da coluna Data e hora: a mais recente primeiro (padrão) ou a mais antiga; no empate, o id na mesma direção */
 export function ordenarHistorico(linhas: LinhaHistorico[], dir: "asc" | "desc" = "desc"): LinhaHistorico[] {
   const s = dir === "asc" ? 1 : -1;
-  return [...linhas].sort((a, b) => (a.quando === b.quando ? a.id.localeCompare(b.id) : (a.quando < b.quando ? -1 : 1) * s));
+  return [...linhas].sort((a, b) => (a.quando === b.quando ? porId(a.id, b.id) : a.quando < b.quando ? -1 : 1) * s);
 }

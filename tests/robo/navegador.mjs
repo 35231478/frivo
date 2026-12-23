@@ -46,9 +46,22 @@ export async function novoContexto(browser, { tela, storageState, base, controle
       controle.aoAbortar?.(acao);
       return route.abort("blockedbyclient");
     }
+    // internet lenta (cenário rede-lenta): cada pedido ao servidor espera antes de sair
+    if (controle.rede?.atrasoMs) await new Promise((r) => setTimeout(r, controle.rede.atrasoMs));
     return route.continue();
   });
   return ctx;
+}
+
+/** Internet lenta: o atraso de cada pedido (no `controle.rede` do contexto) e a banda de um 3G fraco na aba. */
+export const REDE_LENTA = { atrasoMs: 400, baixarKbps: 1500, subirKbps: 750 };
+
+export async function aplicarRedeLenta(page, rede = REDE_LENTA) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Network.enable");
+  await cdp.send("Network.emulateNetworkConditions", {
+    offline: false, latency: 0, downloadThroughput: (rede.baixarKbps * 1024) / 8, uploadThroughput: (rede.subirKbps * 1024) / 8,
+  });
 }
 
 /** Os Set-Cookie com `Secure` de uma resposta: [{ name, value, path, expires, httpOnly, sameSite }]. */

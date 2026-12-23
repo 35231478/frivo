@@ -40,6 +40,7 @@ const PADRAO: typeof respostas = {
   "GET /api/cadastros/contas-bancarias": () => ({ status: 200, corpo: [{ id: "cb1", nome: "Conta principal", ativo: true }] }),
   "GET /api/cadastros/centros-custo": () => ({ status: 200, corpo: [] }),
   "GET /api/cadastros/categorias-financeiras": () => ({ status: 200, corpo: CATEGORIAS }),
+  "GET /api/escolha-cadastro?papel=cliente": () => ({ status: 200, corpo: [{ valor: "c1", nome: "Hospital Santa Luzia", tipo: "Cliente", falta: false }] }),
   "GET /api/clientes": () => ({ status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Luzia" }] }),
   "POST /api/contas-receber": () => ({ status: 201, corpo: { id: "cr9", numero: "CR-2026-0099" } }),
   "POST /api/contas-pagar": () => ({ status: 201, corpo: { id: "cp1" } }),
@@ -308,7 +309,7 @@ describe("Editar: os anexos da conta", () => {
     expect(nomesNaLista(m)).toEqual(["pedido-4471.pdf", "foto.png"]);
 
     await clicar($(`${m} [data-remover-anexo="a1"]`));
-    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ mensagem: "Remover “pedido-4471.pdf” desta conta?", perigo: true }));
+    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ mensagem: "“pedido-4471.pdf” sai desta conta. Esta ação não pode ser desfeita.", perigo: true }));
     expect(chamadas.filter((c) => c.metodo === "DELETE").map((c) => c.url)).toEqual(["/api/contas-receber/cr1/anexos/a1"]);
     expect(nomesNaLista(m)).toEqual(["foto.png"]);
     expect(txt($(`${m} [data-aba="anexo"]`))).toBe("Anexo1");

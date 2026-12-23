@@ -105,8 +105,9 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
       </div>
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-fluxo>
-        <AlternarVisaoFluxo visao="diario" hrefDiario={hrefFluxoDiario(p.mes, p.contasParam || null)} hrefMensal={hrefFluxoMensal(Number(p.mes.slice(0, 4)), p.contasParam || null)} />
+        {/* A ordem do Conta Azul: o mês, Diário|Mensal e a conta (docs/financeiro/auditoria-padrao-ca.md) */}
         <BarraPeriodo rotulo="Mês" periodo={p.periodo} navegar={navegar} somenteMes />
+        <AlternarVisaoFluxo visao="diario" hrefDiario={hrefFluxoDiario(p.mes, p.contasParam || null)} hrefMensal={hrefFluxoMensal(Number(p.mes.slice(0, 4)), p.contasParam || null)} />
         <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />
       </div>
 
@@ -159,7 +160,7 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
                         <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs">
                           {COLUNAS.map((c) => (
                             <div key={c.id} className="flex items-center justify-between gap-2">
-                              <dt className="text-ink-muted truncate">{c.titulo.replace(" (R$)", "")}</dt>
+                              <dt className="text-ink-muted truncate" title={c.titulo.replace(" (R$)", "")}>{c.titulo.replace(" (R$)", "")}</dt>
                               <dd className={cn("tabular-nums", b.d.futuro ? "text-ink-subtle" : c.saida && b.d[c.id] ? "text-atrasado" : "text-ink")}>{numero(b.d[c.id], c.saida) || "0,00"}</dd>
                             </div>
                           ))}

@@ -208,7 +208,9 @@ const OPCIONAIS: ModuloCatalogo[] = [
     // Fornecedores mora em /financeiro, mas é de quem compra também (Compras, Estoque, OS)
     foraDoGate: ["/financeiro/fornecedores"],
     // "Antecipar reembolso" gera conta a pagar: é do módulo. Fiscal e folha são os módulos NFS-e e Custo de pessoal.
-    permissoes: [["financeiro", "visualizar"], ["financeiro", "medicoes"], ["financeiro", "contasReceber"], ["financeiro", "fluxoCaixa"], ["financeiro", "conciliar"], ["financeiro", "perdas"], ["financeiro", "anteciparReembolso"], ["financeiro", "encargosBoleto"]],
+    // Caçada NF-e N-3: "emitirNfe" (NF-e de produto) também é do módulo, como o botão do orçamento já conferia; antes as
+    // rotas /api/fiscal/nfe emitiam com o Financeiro desligado (nenhum módulo era dono da permissão)
+    permissoes: [["financeiro", "visualizar"], ["financeiro", "medicoes"], ["financeiro", "contasReceber"], ["financeiro", "fluxoCaixa"], ["financeiro", "conciliar"], ["financeiro", "perdas"], ["financeiro", "anteciparReembolso"], ["financeiro", "encargosBoleto"], ["financeiro", "emitirNfe"]],
   },
   {
     id: "fiscal", nome: "NFS-e", icone: "FileBadge", categoria: "financeiro", gateAtivo: true,
@@ -278,8 +280,9 @@ const OPCIONAIS: ModuloCatalogo[] = [
     // com o App desligado ela mostra o aviso no lugar das opções do app.
     rotas: ["/tecnico", "/api/tecnico"], permissoes: [],
     // NUNCA barradas: a fila do aparelho (concluir a OS não pode se perder), a fila do checklist do veículo (Frota) e
-    // a posição (responde "rastreio desligado" para o app parar de capturar, como faz quando a empresa desliga o rastreio).
-    foraDoGate: ["/api/tecnico/sync", "/api/tecnico/checklist-diario", "/api/tecnico/posicao"],
+    // a posição (responde "rastreio desligado" para o app parar de capturar, como faz quando a empresa desliga o rastreio). A rota
+    // da sessão diz ao aparelho se o acesso foi encerrado.
+    foraDoGate: ["/api/tecnico/sync", "/api/tecnico/checklist-diario", "/api/tecnico/posicao", "/api/tecnico/sessao"],
   },
   {
     id: "mapa", nome: "Mapa da equipe", icone: "MapPinned", categoria: "campo", gateAtivo: true,

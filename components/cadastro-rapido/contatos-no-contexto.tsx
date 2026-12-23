@@ -33,7 +33,7 @@ export function ContatosNoContexto({ clienteId, aoMudar }: { clienteId: string; 
       const d = await r.json().catch(() => null);
       if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os contatos."); setContatos([]); return; }
       setContatos(d);
-    } catch { setErro("Erro de conexão."); setContatos([]); }
+    } catch { setErro("Sem conexão. Tente de novo."); setContatos([]); }
   }, [clienteId]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -57,7 +57,7 @@ export function ContatosNoContexto({ clienteId, aoMudar }: { clienteId: string; 
       toast(atual ? "Contato atualizado." : "Contato adicionado.");
       setAberto(null);
       aoMudar?.();
-    } catch { setErro("Erro de conexão: nada foi salvo."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão: nada foi salvo. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (

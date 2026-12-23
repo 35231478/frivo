@@ -14,6 +14,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn, formatarDataHora } from "@/lib/utils";
 import { podeVisualizarInline } from "@/lib/anexos";
+import { ehVideo } from "@/lib/portal/video";
 import {
   agruparGaleria, LEGENDA_MAX, limparLegenda, MSG_LEGENDA, MSG_REFERENCIA, nomeArquivoFoto, podeRestaurarLegenda, REFERENCIA_GERAL,
   textoDaGaleria, type DocumentoGaleria, type FotoGaleria, type Galeria, type SecaoGaleria,
@@ -121,7 +122,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
     if (!ok) return;
     const res = await fetch(`/api/ordens/${osId}/anexos/${d.id}`, { method: "DELETE" }).catch(() => null);
     const data = await res?.json().catch(() => ({}));
-    if (!res?.ok) { toast(data?.erro ?? "Não foi possível excluir o documento.", "erro"); return; }
+    if (!res?.ok) { toast(data?.erro ?? "Não foi possível excluir o documento. Tente de novo.", "erro"); return; }
     setGaleria((g) => ({ ...g, documentos: g.documentos.filter((x) => x.id !== d.id) }));
     router.refresh();
     toast("Anexo excluído.");
@@ -140,7 +141,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
       if (!res.ok) { toast(data.erro ?? "Não foi possível enviar o documento.", "erro"); return; }
       if (data.tipo === "documento") setGaleria((g) => ({ ...g, documentos: [data.documento, ...g.documentos] }));
       toast(`Documento “${file.name}” adicionado.`);
-    } catch { toast("Erro de conexão. Tente de novo.", "erro"); } finally { setEnviandoDoc(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviandoDoc(false); }
   }
 
   const cabecalho = (
@@ -206,7 +207,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
                   <p className="text-xs text-ink-muted truncate">{[d.legenda, tamanhoLegivel(d.tamanho), quemQuando(d)].filter(Boolean).join(" · ")}</p>
                 </div>
                 <div className="flex items-center gap-0.5 shrink-0">
-                  {podeVisualizarInline(d.tipo) && (
+                  {(podeVisualizarInline(d.tipo) || ehVideo(d.tipo)) && (
                     <a href={d.src} target="_blank" rel="noreferrer" aria-label={`Ver ${d.nome}`} title="Ver"
                       className="p-2 rounded-md text-ink-muted hover:text-acento hover:bg-surface-page"><Eye className="w-4 h-4" aria-hidden="true" /></a>
                   )}
@@ -349,7 +350,7 @@ function SecaoFotos({ secao: s, podeEditar, onAbrir, onAdicionar, onExcluir, onE
                 {podeEditar && (
                   <button
                     type="button" onClick={() => !trava && onExcluir(f)} disabled={!!trava} title={trava ?? "Excluir foto"}
-                    aria-label={trava ? `Não dá para excluir “${f.legenda}”: ${trava}` : `Excluir foto: ${f.legenda}`} data-excluir-foto
+                    aria-label={trava ? `Exclusão de “${f.legenda}” não permitida: ${trava}` : `Excluir foto: ${f.legenda}`} data-excluir-foto
                     className="absolute right-1.5 top-1.5 rounded-full bg-white/90 p-1.5 text-ink-muted shadow-sm hover:text-atrasado hover:bg-white disabled:opacity-50 disabled:hover:text-ink-muted"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -426,7 +427,7 @@ function ModalEnviarFoto({ osId, equipamentos, referenciaInicial, onFechar, onEn
       if (!res.ok || data.tipo !== "foto") { setErro(data.erro ?? "Não foi possível enviar a foto."); toast(data.erro ?? "Não foi possível enviar a foto.", "erro"); return; }
       onEnviada(data.foto);
     } catch {
-      setErro("Erro de conexão. Tente de novo.");
+      setErro("Sem conexão. Tente de novo.");
     } finally { setEnviando(false); }
   }
 

@@ -2,7 +2,7 @@
 
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { SecaoInativos } from "@/components/forms/secao-inativos";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField, FormGrid } from "@/components/ui/form-field";
@@ -40,9 +40,11 @@ interface ContatosManagerProps {
   prefillNonce?: number;
   /** Avisa a ficha a cada mudança nos contatos ativos: o título "Contatos (N)" e o "Contato responsável" dos locais. */
   onContatos?: (ativos: Contato[]) => void;
+  /** Ficha do cliente (como no Field): o título vem na mesma linha do "Novo contato"; sem contatos, só o aviso curto */
+  titulo?: ReactNode;
 }
 
-export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais = [], sugestao, prefillNonce, onContatos }: ContatosManagerProps) {
+export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais = [], sugestao, prefillNonce, onContatos, titulo }: ContatosManagerProps) {
   const [contatos, setContatos] = useState<Contato[]>(contatosIniciais);
   const avisar = useRef(onContatos);
   avisar.current = onContatos;
@@ -108,19 +110,19 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
         const res = await fetch(`/api/clientes/${clienteId}/contatos`, {
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form),
         });
-        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao criar contato."); return; }
+        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível criar o contato. Tente de novo."); return; }
         const novo = await res.json();
         setContatos((prev) => [...prev, novo]);
       } else {
         const res = await fetch(`/api/clientes/${clienteId}/contatos/${editando}`, {
           method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form),
         });
-        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao atualizar."); return; }
+        if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível atualizar. Tente de novo."); return; }
         const atualizado = await res.json();
         setContatos((prev) => prev.map((c) => (c.id === editando ? atualizado : c)));
       }
       setEditando(null);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   // "Tornar principal" (como nos locais): o servidor tira o principal anterior na mesma transação
@@ -132,7 +134,7 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
       });
       if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível tornar este contato o principal."); return; }
       setContatos((prev) => prev.map((c) => ({ ...c, principal: c.id === id })));
-    } catch { setErro("Erro de conexão."); }
+    } catch { setErro("Sem conexão. Tente de novo."); }
   }
 
   // Inativar e reativar pelo botão padrão dos cadastros (InativarRegistro): o mesmo texto e o impacto
@@ -181,10 +183,20 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
   // Grava sozinho (cada contato na hora): não arma o "Sair sem salvar?" do formulário em volta
   return (
     <div className="space-y-2" data-sem-aviso>
+      {titulo && (
+        <div className="flex items-center justify-between gap-2 pb-1" data-topo-contatos>
+          {titulo}
+          {!editando && (
+            <Button type="button" variant="secondary" size="sm" onClick={abrirNovo} data-novo-contato>
+              <Plus className="w-4 h-4" /> Novo contato
+            </Button>
+          )}
+        </div>
+      )}
       {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
 
       {ordenados.length === 0 && !editando && (
-        <p className="text-sm text-ink-muted py-2">Nenhum contato cadastrado.</p>
+        <p className={titulo ? "text-sm text-ink-muted" : "text-sm text-ink-muted py-2"} data-sem-contatos>Nenhum contato cadastrado.</p>
       )}
 
       {ordenados.map((c) => {
@@ -242,7 +254,7 @@ export function ContatosManager({ clienteId, contatosIniciais, inativosIniciais 
             ativo={false} nome={c.nome} entidade="contato" aoConcluir={(_, dados) => reativado(c, dados)} />
         )} />
 
-      {!editando && (
+      {!editando && !titulo && (
         <Button type="button" variant="secondary" onClick={abrirNovo} className="w-full justify-center border-dashed mt-2">
           <Plus className="w-4 h-4" /> Novo contato
         </Button>

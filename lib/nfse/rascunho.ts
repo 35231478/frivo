@@ -3,6 +3,7 @@
  * O rascunho guarda a descrição de cada nota pela chave do grupo e os e-mails que vão receber a nota. Só guarda: nada vai
  * à prefeitura até o "Emitir".
  */
+import { anoBR, chaveDiaBR, horaBR } from "@/lib/fuso";
 
 /** Teto de cada descrição guardada (o mesmo do POST da emissão); a tela avisa antes, pelo MAX_DISCRIMINACAO */
 export const MAX_TEXTO_RASCUNHO = 4000;
@@ -36,8 +37,7 @@ export function limparDiscriminacoes(
 
 /** "Rascunho salvo em 22/12 às 14:50 por Marina" */
 export function fraseRascunho(r: Pick<Rascunho, "atualizadoEm" | "por">, agora = new Date()): string {
-  const d = new Date(r.atualizadoEm);
-  const doisDigitos = (n: number) => String(n).padStart(2, "0");
-  const dia = `${doisDigitos(d.getDate())}/${doisDigitos(d.getMonth() + 1)}${d.getFullYear() !== agora.getFullYear() ? `/${d.getFullYear()}` : ""}`;
-  return `Rascunho salvo em ${dia} às ${doisDigitos(d.getHours())}:${doisDigitos(d.getMinutes())}${r.por ? ` por ${r.por.split(" ")[0]}` : ""}`;
+  const [ano, mes, d] = chaveDiaBR(r.atualizadoEm).split("-");
+  const dia = `${d}/${mes}${Number(ano) !== anoBR(agora) ? `/${ano}` : ""}`;
+  return `Rascunho salvo em ${dia} às ${horaBR(r.atualizadoEm)}${r.por ? ` por ${r.por.split(" ")[0]}` : ""}`;
 }

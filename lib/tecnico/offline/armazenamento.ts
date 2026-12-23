@@ -17,4 +17,14 @@ export async function protegerArmazenamento(nav: Pick<Navigator, "storage"> | un
   }
 }
 
-export const MSG_SEM_ESPACO = "Não deu para guardar no aparelho (sem espaço?). Libere espaço e toque de novo.";
+export const MSG_SEM_ESPACO = "Não foi possível guardar no aparelho. Libere espaço e toque de novo.";
+
+/**
+ * Celular ruim (memória cheia): a falha de gravar no aparelho já virou o aviso MSG_SEM_ESPACO. A marca deixa quem chamou
+ * (a câmera) sem repetir um segundo aviso para o mesmo problema.
+ */
+export function marcarAvisado<T>(e: T): T {
+  if (e && typeof e === "object") { try { Object.defineProperty(e, "avisado", { value: true, configurable: true }); } catch { /* objeto congelado */ } }
+  return e;
+}
+export const jaAvisado = (e: unknown) => !!e && typeof e === "object" && (e as { avisado?: unknown }).avisado === true;

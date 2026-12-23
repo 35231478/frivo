@@ -12,7 +12,7 @@ import { useTecnico } from "@/components/tecnico/contexto";
 import { lerNumero } from "@/components/tecnico/equipamento";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { arred } from "@/lib/estoque/regras";
-import { avisoSemSaldo, buscarNoCatalogo, disponivelParaUso, QTD_MAX, textoQuantidade, textoSaldo, type MaterialTela, type ProdutoCatalogo } from "@/lib/tecnico/materiais";
+import { avisoSemSaldo, buscarNoCatalogo, disponivelParaUso, estoqueDoVeiculo, QTD_MAX, textoQuantidade, textoSaldo, type MaterialTela, type ProdutoCatalogo } from "@/lib/tecnico/materiais";
 import type { ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
 
 type Registrar = (ops: NovaOperacao[]) => Promise<void>;
@@ -137,6 +137,9 @@ export function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: 
   const [doCliente, setDoCliente] = useState(!!linha?.doCliente);
   const [gravando, setGravando] = useState(false);
   const achados = useMemo(() => buscarNoCatalogo(catalogo ?? [], busca), [catalogo, busca]);
+  // Sem nada digitado, a lista é o que está no veículo (um toque para escolher)
+  const noVeiculo = useMemo(() => (busca.trim() ? [] : estoqueDoVeiculo(catalogo ?? [])), [catalogo, busca]);
+  const lista = busca.trim() ? achados : noVeiculo;
   const escolhido = !!linha || !!produto || (avulso && descricao.trim().length >= 2);
   const n = lerNumero(qtd);
   const qtdOk = n !== null && Number.isFinite(n) && n > 0 && n <= QTD_MAX;
@@ -169,7 +172,8 @@ export function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: 
   }
   async function remover() {
     if (!linha) return;
-    const okExcluir = await confirmar({ titulo: "Excluir material?", mensagem: `${linha.descricao} · ${textoQuantidade(linha.quantidade, linha.unidade)}`, perigo: true, confirmarTexto: "Excluir" });
+    const fim = "Sai desta OS; para voltar, lance de novo.";
+    const okExcluir = await confirmar({ titulo: "Excluir material?", mensagem: `${linha.descricao} · ${textoQuantidade(linha.quantidade, linha.unidade)}. ${fim}`, perigo: true, confirmarTexto: "Excluir" });
     if (!okExcluir) return;
     await registrar([{ tipo: "materialRemover", atividadeId, dados: linha.id && !linha.pendente ? { id: linha.id } : { clientId: linha.clientId } }]);
     toast("Material excluído.");
@@ -189,13 +193,15 @@ export function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: 
             {catalogo === null && <p className="text-sm text-ink-muted">Carregando o catálogo…</p>}
             {catalogo !== null && !catalogo.length && <p className="text-sm text-ink-muted" data-catalogo-vazio>Catálogo indisponível no aparelho. Abra com sinal uma vez ou descreva o material.</p>}
             {busca.trim() && catalogo !== null && !achados.length && <p className="text-sm text-ink-muted">Nada encontrado.</p>}
+            {noVeiculo.length > 0 && <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted" data-titulo-no-veiculo>No veículo</p>}
             <ul className="divide-y divide-surface-border max-h-[45vh] overflow-y-auto" data-resultados-material>
-              {achados.map((p) => (
+              {lista.map((p) => (
                 <li key={p.id}>
                   <button type="button" onClick={() => setProduto(p)} data-produto={p.id} className="w-full text-left py-3 flex items-center gap-3 active:bg-surface-alt touch-target">
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold text-ink">{p.nome}</span>
                       <span className="block text-xs text-ink-muted">{[p.codigo != null && `Cód. ${p.codigo}`, p.unidade].filter(Boolean).join(" · ")}</span>
+                      {!busca.trim() && typeof p.saldo === "number" && <span className="block text-xs text-ink-muted tabular-nums" data-saldo-veiculo>{textoQuantidade(p.saldo, p.unidade)} no veículo</span>}
                     </span>
                     <ChevronRight className="w-5 h-5 text-ink-subtle shrink-0" />
                   </button>

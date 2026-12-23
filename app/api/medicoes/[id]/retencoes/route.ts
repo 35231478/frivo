@@ -4,6 +4,9 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { valorACobrarDaMedicao } from "@/lib/financeiro-server";
 import { baseRetencoes, bloqueioRetencoesPorNota, calcularRetencoes, camposDaMedicao, motivoRetencaoInvalida, RETENCOES, type Retencoes } from "@/lib/financeiro/retencoes";
+
+/** Caçada FA-3 */
+const MSG_RETENCAO_COM_RECEBIMENTO = "A conta já tem recebimento: as retenções não mudam mais. Estorne o recebimento antes.";
 import { formatarMoeda } from "@/lib/utils";
 import { reajustarParcelas } from "@/lib/financeiro/parcelas-server";
 import { redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
@@ -39,7 +42,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const medicao = await prisma.medicao.findFirst({
     where: { id, empresaId },
     include: {
-      contasReceber: { where: { status: { not: "CANCELADO" }, excluidaEm: null }, select: { id: true, numero: true, status: true, valor: true, boletoStatus: true } },
+      contasReceber: { where: { status: { not: "CANCELADO" }, excluidaEm: null }, select: { id: true, numero: true, status: true, valor: true, valorRecebido: true, boletoStatus: true } },
       itens: { select: { tipo: true, valorTotal: true } },
       notasFiscais: { select: { status: true } },
     },
@@ -60,6 +63,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (contas.some((c) => c.status === "PERDA")) return NextResponse.json({ erro: "Conta em perda: as retenções não mudam mais." }, { status: 409 });
   if (contas.some((c) => c.status === "RENEGOCIADO")) return NextResponse.json({ erro: "Conta renegociada: as retenções não mudam mais." }, { status: 409 });
   if (contas.some((c) => c.boletoStatus === "EMITIDO")) return NextResponse.json({ erro: "Boleto emitido: cancele o boleto antes de mudar as retenções." }, { status: 409 });
+  // Caçada FA-3: com recebimento parcial, o valor da conta não muda (a mesma trava do Contas a receber). Antes, R$ 900
+  // recebidos de R$ 1.000 e IR de 15% deixavam a conta em R$ 850, com saldo negativo e ainda "A receber"
+  if (contas.some((c) => Number(c.valorRecebido ?? 0) > 0)) return NextResponse.json({ erro: MSG_RETENCAO_COM_RECEBIMENTO }, { status: 409 });
   if (contas.length > 1) return NextResponse.json({ erro: "Esta medição tem várias contas (contratos): retenção não disponível aqui." }, { status: 409 });
 
   const detalhe = calcularRetencoes(base, novas);
@@ -82,7 +88,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
         });
       } else if (conta) {
         const { count } = await tx.contaReceber.updateMany({
-          where: { id: conta.id, status: { notIn: ["RECEBIDO", "CANCELADO", "PERDA", "RENEGOCIADO"] }, OR: [{ boletoStatus: null }, { boletoStatus: { not: "EMITIDO" } }] },
+          where: { id: conta.id, status: { notIn: ["RECEBIDO", "CANCELADO", "PERDA", "RENEGOCIADO"] }, valorRecebido: 0, OR: [{ boletoStatus: null }, { boletoStatus: { not: "EMITIDO" } }] },
           data: { valor: valorNovo },
         });
         if (count !== 1) throw new ConflitoConta();

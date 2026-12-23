@@ -1,16 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { travarParaFaturar } from "@/lib/faturamento-os";
-import { calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
+import { retencoesDaFatura } from "@/lib/financeiro/retencoes";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { medicaoSchema } from "@/lib/validations";
 import { calcularTotaisMedicao } from "@/lib/medicao-helpers";
+import { totalDoUnitario } from "@/lib/orcamentos/calculo";
 import { exclusaoDaMedicao, motivoNaoExcluirMedicao, SELECT_EXCLUSAO_MEDICAO } from "@/lib/cadastros/regras-arquivar";
 import { precosAnterioresDaMedicao, registrarPrecoDeTabelaNaFatura, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 import { itensDaMedicaoParaTrava } from "@/lib/precos/trava-tabela";
 import { competenciaJaCobrada } from "@/lib/faturamento/medicao-contrato-server";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { mudou } from "@/lib/auditoria/trilha";
+import { rotuloMedicao } from "@/lib/faturamento/fatura";
+import { formatarMoeda } from "@/lib/utils";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -81,8 +86,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!trava.veredito.ok) return NextResponse.json({ erro: trava.veredito.erro, precoTabela: true }, { status: trava.veredito.status });
   const motivoPrecoTabela = trava.veredito.motivo;
   const totais = calcularTotaisMedicao(data.itens, data.descontoValor, data.descontoPercent);
-  // Retenções marcadas continuam as mesmas; o valor delas acompanha o novo valor da nota
-  const retencoes = calcularRetencoes(totais.valorLiquido, retencoesDaMedicao(existente));
+  // Retenções marcadas continuam as mesmas; o valor delas acompanha os serviços da nota (produto não entra na base)
+  const retencoes = retencoesDaFatura({ ...existente, ...totais, itens: data.itens.map((i) => ({ tipo: i.tipo, valorTotal: totalDoUnitario(i.quantidade, i.valorUnitario) })) });
   if (retencoes.liquido < 0) return NextResponse.json({ erro: "As retenções passam do novo valor. Ajuste as retenções antes." }, { status: 400 });
 
   // Caçada FA-1: o item que já estava na fatura guarda o vínculo com a OS, o orçamento e o material de campo (a tela não
@@ -115,6 +120,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (motivoPrecoTabela) {
       await registrarPrecoDeTabelaNaFatura(tx, { empresaId, usuarioId: session.user!.id, numero: existente.numero, avulsa: existente.avulsa, alteracoes: trava.alteracoes, motivo: motivoPrecoTabela });
     }
+    const m = mudou("Valor", existente.valorLiquido, totais.valorLiquido, "moeda");
+    if (m) await registrarTrilha({ empresaId, usuarioId: session.user!.id, grupo: "FATURA", acao: `Alterou a ${rotuloMedicao(existente)}`, mudancas: [m] }, tx);
     return { atualizada: await tx.medicao.update({
     where: { id },
     data: {
@@ -177,11 +184,19 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   // Atômico: a mesma regra no DELETE (uma conta ou nota que nasceu neste instante segura a exclusão). Apaga a
   // medição e os itens dela (cascata); nada mais é apagado. Relatório ou execução da rotina que apontavam para
   // este rascunho continuam existindo, só sem o vínculo (a rotina já trata "a medição foi apagada")
-  const r = await prisma.medicao.deleteMany({
-    where: {
-      id, empresaId, status: "RASCUNHO",
-      contasReceber: { none: {} }, notasFiscais: { none: {} }, nfs: { none: {} },
-    },
+  const r = await prisma.$transaction(async (tx) => {
+    const era = await tx.medicao.findFirst({ where: { id, empresaId }, select: { numero: true, avulsa: true, valorLiquido: true, cliente: { select: { nome: true } } } });
+    const apagou = await tx.medicao.deleteMany({
+      where: {
+        id, empresaId, status: "RASCUNHO",
+        contasReceber: { none: {} }, notasFiscais: { none: {} }, nfs: { none: {} },
+      },
+    });
+    if (apagou.count === 1 && era) await registrarTrilha({
+      empresaId, usuarioId: session.user!.id, grupo: "FATURA", acao: `Excluiu a ${rotuloMedicao(era)}`,
+      mudancas: [`Cliente: ${era.cliente.nome}`, `Valor: ${formatarMoeda(Number(era.valorLiquido))}`],
+    }, tx);
+    return apagou;
   });
   if (r.count !== 1) {
     const agora = await prisma.medicao.findFirst({ where: { id, empresaId }, select: SELECT_EXCLUSAO_MEDICAO });

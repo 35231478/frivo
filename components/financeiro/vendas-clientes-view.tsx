@@ -1,11 +1,12 @@
 "use client";
 
+import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
 import Link from "next/link";
 import { Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
-  AJUDA_VENDAS, FAIXAS_SEM_COMPRAR, ROTULO_CURTO_VISAO_CLIENTES, ROTULO_VISAO_CLIENTES, SUB_VENDAS_CLIENTES, TITULO_VENDAS_CLIENTES, URL_VENDAS_CLIENTES, VISOES_CLIENTES,
+  AJUDA_VENDAS, FAIXAS_SEM_COMPRAR, ROTULO_CURTO_VISAO_CLIENTES, ROTULO_VISAO_CLIENTES, SUB_VENDAS_CLIENTES, TITULO_VENDAS_CLIENTES, URL_VENDAS_CLIENTES, VISOES_CLIENTES, type SituacaoGrupo,
   dataBr, hrefVendasClientes, type LinhaClienteVendas, type LinhaSemComprar, type VisaoClientes,
 } from "@/lib/financeiro/vendas-relatorios";
 import type { PeriodoTela } from "@/lib/periodo";
@@ -17,8 +18,11 @@ import { Dica } from "@/components/ui/dica";
 export interface VendasClientesViewProps {
   visao: VisaoClientes;
   periodo: PeriodoTela;
-  maiores: { linhas: LinhaClienteVendas[]; total: { vendas: number; valor: number; clientes: number; ticket: number } } | null;
+  /** `maiorPct`: o maior percentual de todas as linhas (a barra de cada página fica na mesma escala) */
+  maiores: { linhas: LinhaClienteVendas[]; total: { vendas: number; valor: number; clientes: number; ticket: number } & SituacaoGrupo; maiorPct?: number } | null;
   semComprar: { linhas: LinhaSemComprar[]; resumo: { ativos: number; nunca: number; mais90: number; ate30: number } } | null;
+  /** A página da lista (lib/relatorios/pagina.ts): as linhas acima são só as dela; os totais são de todas */
+  pagina?: { pagina: number; porPagina: number; total: number };
   minimo: number | null;
 }
 
@@ -66,14 +70,14 @@ export function VendasClientesView(p: VendasClientesViewProps) {
         <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefVendasClientes(params, f)} /></div>
       </div>
 
-      {p.maiores && <Maiores {...p.maiores} />}
-      {p.semComprar && <SemComprar {...p.semComprar} minimo={p.minimo} />}
+      {p.maiores && <Maiores {...p.maiores} pagina={p.pagina} />}
+      {p.semComprar && <SemComprar {...p.semComprar} minimo={p.minimo} pagina={p.pagina} />}
     </div>
   );
 }
 
-function Maiores({ linhas, total }: NonNullable<VendasClientesViewProps["maiores"]>) {
-  const maiorPct = Math.max(1, ...linhas.map((l) => l.percentual));
+function Maiores({ linhas, total, maiorPct: maiorDeTodas, pagina }: NonNullable<VendasClientesViewProps["maiores"]> & { pagina?: VendasClientesViewProps["pagina"] }) {
+  const maiorPct = maiorDeTodas ?? Math.max(1, ...linhas.map((l) => l.percentual));
   return (
     <>
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-vendas-clientes>
@@ -91,7 +95,7 @@ function Maiores({ linhas, total }: NonNullable<VendasClientesViewProps["maiores
               Maiores clientes
               <Dica rotulo="O que conta como venda" texto={AJUDA_VENDAS} />
             </h2>
-            <span className="text-xs text-ink-muted">{qtd(linhas.length, "cliente", "clientes")}</span>
+            <span className="text-xs text-ink-muted">{qtd(pagina?.total ?? linhas.length, "cliente", "clientes")}</span>
           </div>
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
@@ -104,6 +108,9 @@ function Maiores({ linhas, total }: NonNullable<VendasClientesViewProps["maiores
                   <th className={th}>% acumulado</th>
                   <th className={th}>Ticket médio</th>
                   <th className={th}>Última venda</th>
+                  <th className={th}>Recebido</th>
+                  <th className={th}>Em aberto</th>
+                  <th className={th}>Vencido</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border">
@@ -126,6 +133,9 @@ function Maiores({ linhas, total }: NonNullable<VendasClientesViewProps["maiores
                     <td className={cn(celula, "text-ink-muted")}>{pct(l.acumulado)}</td>
                     <td className={cn(celula, "text-ink-muted")}>{valor(l.ticket)}</td>
                     <td className={cn(celula, "text-ink-muted")}>{dataBr(l.ultima)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{valor(l.recebido)}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{valor(l.aberto)}</td>
+                    <td className={cn(celula, l.vencido ? "text-atrasado font-medium" : "text-ink-muted")}>{valor(l.vencido)}</td>
                   </tr>
                 ))}
                 <tr className="bg-surface-alt/40 font-semibold" data-cliente-vendas="total">
@@ -136,17 +146,21 @@ function Maiores({ linhas, total }: NonNullable<VendasClientesViewProps["maiores
                   <td className={celula} />
                   <td className={celula}>{valor(total.ticket)}</td>
                   <td className={celula} />
+                  <td className={celula}>{valor(total.recebido)}</td>
+                  <td className={celula}>{valor(total.aberto)}</td>
+                  <td className={cn(celula, total.vencido ? "text-atrasado" : "")}>{valor(total.vencido)}</td>
                 </tr>
               </tbody>
             </table>
           </div>
+          {pagina && <PaginacaoRelatorio {...pagina} rotulo="clientes" />}
         </div>
       )}
     </>
   );
 }
 
-function SemComprar({ linhas, resumo, minimo }: NonNullable<VendasClientesViewProps["semComprar"]> & { minimo: number | null }) {
+function SemComprar({ linhas, resumo, minimo, pagina }: NonNullable<VendasClientesViewProps["semComprar"]> & { minimo: number | null; pagina?: VendasClientesViewProps["pagina"] }) {
   return (
     <>
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-sem-comprar>
@@ -164,7 +178,7 @@ function SemComprar({ linhas, resumo, minimo }: NonNullable<VendasClientesViewPr
               {minimo ? `Sem comprar há mais de ${minimo} dias` : "Clientes pela última compra"}
               <Dica rotulo="O que conta como compra" texto={AJUDA_VENDAS} />
             </h2>
-            <span className="text-xs text-ink-muted">{qtd(linhas.length, "cliente", "clientes")}</span>
+            <span className="text-xs text-ink-muted">{qtd(pagina?.total ?? linhas.length, "cliente", "clientes")}</span>
           </div>
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
@@ -192,6 +206,7 @@ function SemComprar({ linhas, resumo, minimo }: NonNullable<VendasClientesViewPr
               </tbody>
             </table>
           </div>
+          {pagina && <PaginacaoRelatorio {...pagina} rotulo="clientes" />}
         </div>
       )}
     </>

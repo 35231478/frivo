@@ -7,6 +7,7 @@
  * (lib/financeiro/movimentos-server), que não precisam disso. A origem segue as regras das listas: origemFiltroDaConta
  * (receber) e origemPagarDaConta (pagar), as mesmas da coluna Origem da planilha e do filtro de cada lista.
  */
+import { emLotesDeIds } from "@/lib/lotes-ids";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil, chaveDiaBR } from "@/lib/fuso";
 import { origemFiltroDaConta } from "@/lib/financeiro/lista-receber";
@@ -59,7 +60,7 @@ export const origemDaContaPagar = (c: {
 /** As contas a pagar (dos ids) que vieram de um documento de veículo (ele guarda o id da conta, sem FK) */
 export async function contasDeVeiculo(empresaId: string, ids: string[], db: Db = prisma): Promise<Set<string>> {
   if (!ids.length) return new Set();
-  const docs = await db.veiculoDocumento.findMany({ where: { veiculo: { empresaId }, contaPagarId: { in: ids } }, select: { contaPagarId: true } });
+  const docs = await emLotesDeIds(ids, (lote) => db.veiculoDocumento.findMany({ where: { veiculo: { empresaId }, contaPagarId: { in: lote } }, select: { contaPagarId: true } }));
   return new Set(docs.flatMap((d) => (d.contaPagarId ? [d.contaPagarId] : [])));
 }
 
@@ -72,23 +73,19 @@ export async function marcarDadosDoLancamento(empresaId: string, todas: LinhaExt
   const idsReceber = [...new Set(linhas.filter((l) => DO_RECEBER.has(l.origem)).map((l) => l.contaId))];
   const idsPagar = [...new Set(linhas.filter((l) => DO_PAGAR.has(l.origem)).map((l) => l.contaId))];
   const [receber, pagar, deVeiculo] = await Promise.all([
-    idsReceber.length
-      ? db.contaReceber.findMany({
-          where: { empresaId, id: { in: idsReceber } },
+    emLotesDeIds(idsReceber, (lote) => db.contaReceber.findMany({
+          where: { empresaId, id: { in: lote } },
           select: {
             id: true, formaPagamento: true, criadoEm: true, previsaoRecebimento: true, dataVencimento: true, vencimentoOriginal: true, ...SELECT_ORIGEM_RECEBER,
           },
-        })
-      : [],
-    idsPagar.length
-      ? db.contaPagar.findMany({
-          where: { empresaId, id: { in: idsPagar } },
+        })),
+    emLotesDeIds(idsPagar, (lote) => db.contaPagar.findMany({
+          where: { empresaId, id: { in: lote } },
           select: {
             id: true, formaPagamento: true, criadoEm: true, previsaoPagamento: true, agendadoEm: true, dataVencimento: true, vencimentoOriginal: true,
             ...SELECT_ORIGEM_PAGAR,
           },
-        })
-      : [],
+        })),
     // O documento do veículo guarda o id da conta (sem FK): a origem "Despesa de veículo"
     contasDeVeiculo(empresaId, idsPagar, db),
   ]);

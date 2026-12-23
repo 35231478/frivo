@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { AlertTriangle, CheckCircle2, Download } from "lucide-react";
+import { CheckCircle2, Download } from "lucide-react";
 import { carregarBoletim } from "@/lib/projetos/medicao-aprovacao-server";
 import { prisma } from "@/lib/prisma";
 import { reais, textoNumero } from "@/lib/projetos/planilha";
@@ -11,6 +11,10 @@ import { AprovacaoMedicaoObra } from "@/components/projetos/aprovacao-medicao-ob
 import { DiarioCliente } from "@/components/projetos/diario-cliente";
 import { caminhoFotoClienteDiario } from "@/lib/projetos/diario";
 import { lerOpcoesDiario } from "@/lib/projetos/opcoes-link";
+import { DocumentoCancelado } from "@/components/public/documento-cancelado";
+import { LinkVencido } from "@/components/public/link-vencido";
+import { medicaoCancelada } from "@/lib/publico/cancelado";
+import { medicaoObraVencidaNoLink } from "@/lib/publico/validade-server";
 import { metadataDaEmpresa } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
@@ -50,6 +54,8 @@ export default async function MedicaoObraPublicaPage({ params, searchParams }: {
   const origem = host ? `${h.get("x-forwarded-proto") ?? "https"}://${host}` : null;
   const b = await carregarBoletim({ token }, origem, new Date(), { diario });
   if (!b) notFound();
+  if (medicaoCancelada(b.situacao)) return <DocumentoCancelado />;
+  if (await medicaoObraVencidaNoLink(token)) return <LinkVencido />;
   const v = b.valores;
   const responde = b.situacao === "ENVIADA" && b.ativo;
   return (
@@ -75,12 +81,7 @@ export default async function MedicaoObraPublicaPage({ params, searchParams }: {
 
       <main className="flex-1 py-6 px-4">
         <div className="max-w-5xl mx-auto space-y-4">
-          {b.situacao === "CANCELADA" && (
-            <p className="flex items-center gap-2 bg-atrasado-claro border border-atrasado/30 text-atrasado-texto rounded-card px-4 py-3 font-semibold" data-aviso-cancelada>
-              <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden /> Medição cancelada pela empresa.
-            </p>
-          )}
-          {b.aprovacao && b.situacao !== "CANCELADA" && (
+          {b.aprovacao && (
             <p className="flex items-center gap-2 bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-4 py-3" data-aviso-aprovada>
               <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden /> Aprovada por {b.aprovacao.nome} em {formatarData(b.aprovacao.em, "dd/MM/yyyy 'às' HH:mm")}.
             </p>
@@ -181,7 +182,7 @@ export default async function MedicaoObraPublicaPage({ params, searchParams }: {
       </main>
       <footer className="bg-white border-t border-surface-border py-5 text-center text-xs text-ink-subtle">
         <p>{b.empresa.nome}{b.empresa.email && ` · ${b.empresa.email}`}</p>
-        <p className="mt-1">Documento eletrônico — Frivo</p>
+        <p className="mt-1">Documento eletrônico</p>
       </footer>
     </div>
   );

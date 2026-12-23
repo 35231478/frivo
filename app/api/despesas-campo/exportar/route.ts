@@ -3,11 +3,10 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { paginaDespesas, soEscritorio } from "@/lib/execucao/despesas";
 import { filtrosDespesasDaUrl } from "@/lib/execucao/despesas-filtros";
 import { PAGAMENTO_ESCRITORIO, ROTULO_SITUACAO, situacaoDespesa } from "@/lib/tecnico/despesas";
+import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { protegerFormula } from "@/lib/exportacao/formula";
 import { formatarData } from "@/lib/utils";
-
-/** Teto do arquivo: o mesmo da lista "com alerta" na prática (a empresa não tem tantas despesas por recorte) */
-const LIMITE = 5000;
+import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
 /**
  * Exportar das despesas de campo: a lista inteira do recorte da tela (situação, colaborador, busca, período, categoria e
@@ -20,7 +19,7 @@ export async function GET(req: NextRequest) {
   if (fora) return fora;
   const empresaId = guard.session.user.empresaId;
   const f = filtrosDespesasDaUrl(new URL(req.url).searchParams);
-  const { despesas } = await paginaDespesas(empresaId, { ...f, contexto: false }, 1, LIMITE);
+  const despesas = await lerListaInteira(async ({ skip, take }) => (await paginaDespesas(empresaId, { ...f, contexto: false }, skip / take + 1, take)).despesas);
 
   const reais = (v: number) => v.toFixed(2).replace(".", ",");
   const linhas = [["Data", "Colaborador", "Categoria", "Descrição", "OS", "Pagamento", "Valor", "Situação", "Decidida por", "Decidida em", "Motivo da recusa", "Conta a pagar"]];
@@ -34,6 +33,7 @@ export async function GET(req: NextRequest) {
     ]);
   }
   const csv = linhas.map((l) => l.map((x) => `"${String(protegerFormula(x)).replace(/"/g, '""')}"`).join(";")).join("\n");
+  await registrarExportacao(guard.session.user, "Despesas de campo", { linhas: linhas.length - 1, formato: "csv" });
   return new NextResponse("\uFEFF" + csv, {
     status: 200,
     headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="despesas-de-campo.csv"', "Cache-Control": "private, no-store" },

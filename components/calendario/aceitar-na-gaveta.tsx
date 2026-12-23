@@ -78,7 +78,7 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
         setContratoId(d.contrato?.contratoId ?? "");
         setObservacoes(d.observacoes ?? "");
       })
-      .catch(() => { if (vivo) setFalhaCarga("Erro de conexão."); });
+      .catch(() => { if (vivo) setFalhaCarga("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [id]);
 
@@ -104,7 +104,7 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
       if (!res.ok) { erros.erroDaApi(d, "Não foi possível aceitar a solicitação."); return; }
       toast(`Solicitação ${dados.numero} aceita e agendada para ${isoParaBr(dia)} às ${hora}.`);
       onAceito(dados.id);
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
 
   const voltar = (

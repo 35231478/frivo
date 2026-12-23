@@ -10,12 +10,15 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { agendarLote, notificarAtribuicao, notificarOsCancelada, notificarReagendamento } from "@/lib/push/eventos";
 import { deslocarPrazo, prazoPadrao } from "@/lib/os/prazo-execucao";
 import { reservarNumeros } from "@/lib/numeracao-server";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
 import { chaveDiaBR, inicioHojeBR } from "@/lib/fuso";
 import { horaAoRemarcar, naHora } from "@/lib/calendario/hora-padrao";
 import { horaPadraoDaEmpresa } from "@/lib/calendario/hora-padrao-server";
+import { lugaresDasVisitas } from "@/lib/calendario/fila-de-visitas-server";
+import { horaDeMinutos } from "@/lib/atendimento/prazo";
 import { STATUS_FINAIS_OS } from "@/lib/os/prazo-execucao";
 import { executorDoItem } from "@/lib/pmoc-executor";
 import { composicaoParaGerar, dadosDaComposicao } from "@/lib/pmoc-executor-server";
@@ -24,7 +27,7 @@ import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { plural } from "@/lib/texto/plural";
 import {
   descricaoDaOs, equipamentoNoItem, equipamentosSemCronograma, execucaoPendente, execucoesDesejadas, periodoDaOs, planejarCronograma,
-  nomeComPmoc, resumirPlano, soCriar, type EstadoCronograma, type ExecucaoExistente, type ItemCronograma, type MotivoSemGerar, type OsDaExecucao,
+  nomeComPmoc, resumirPlano, soCriar, soDoEquipamento, type EstadoCronograma, type ExecucaoExistente, type ItemCronograma, type MotivoSemGerar, type OsDaExecucao,
   type PlanoCronograma, type ResumoPlano,
 } from "@/lib/pmoc-cronograma";
 
@@ -153,13 +156,16 @@ const brDe = (d: Date | string) => dataBR(chaveDiaBR(d));
  *  - "reagendar": o plano completo (cria, muda datas, retira equipamentos e cancela OS vazias).
  * null = plano não existe nesta empresa.
  */
-export async function executarCronograma(pmocId: string, ator: AtorCronograma, modo: "criar" | "reagendar", agora: Date = new Date()): Promise<ResultadoCronograma | null> {
-  return prisma.$transaction(async (tx) => {
+export async function executarCronograma(pmocId: string, ator: AtorCronograma, modo: "criar" | "reagendar", agora: Date = new Date(), soEquipamento?: string): Promise<ResultadoCronograma | null> {
+  // Os técnicos escalados são avisados do que mudou nas OS que já existiam (depois de gravar; muitas juntas, um resumo)
+  const avisos: (() => Promise<unknown>)[] = [];
+  const feito = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`pmoc-cronograma:${pmocId}`}))`;
     const c = await carregarCronograma(tx, pmocId, ator.empresaId);
     if (!c) return null;
     const completo = planejarCronograma(c.estado, agora);
-    const plano: PlanoCronograma = modo === "criar" ? soCriar(completo) : completo;
+    // D-18: `soEquipamento` = só o que falta para esse equipamento (o reativado volta às OS futuras), nada mais do plano
+    const plano: PlanoCronograma = soEquipamento ? soDoEquipamento(soCriar(completo), soEquipamento) : modo === "criar" ? soCriar(completo) : completo;
     // 17/12 ("não pode haver OS sem horário"): a visita gerada ou remarcada fica na hora padrão da agenda da empresa
     const horaPadrao = await horaPadraoDaEmpresa(c.empresaId, tx);
     const r: ResultadoCronograma = { motivo: plano.motivo, criadas: [], incluidos: 0, movidas: 0, retirados: 0, canceladas: 0, mantidas: plano.mantidas.length, aCancelar: 0, atribuidas: 0 };
@@ -179,26 +185,42 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
 
     // 1. OS novas: uma por (item, competência, local), com todos os equipamentos na atividade
     const numeros = await reservarNumeros(tx, c.empresaId, "os", plano.criar.length);
+    // D-20: as visitas do mesmo técnico no mesmo dia entram em fila pela duração, dentro do expediente; o que não cabe
+    // vai para o próximo dia com expediente (a execução guarda o dia do cronograma: o "Reagendar" não a puxa de volta)
+    const nomesUnidade = new Map((plano.criar.length ? await tx.unidade.findMany({ where: { id: { in: [...new Set(plano.criar.map((n) => n.unidadeId))] } }, select: { id: true, nome: true } }) : []).map((u) => [u.id, u.nome]));
+    const naFila: { chave: string; dia: string; tecnicos: string[]; nome: string; local: { id: string } }[] = [];
+    for (const [i, nova] of plano.criar.entries()) {
+      const comp = await composicaoDoItem(nova.itemId);
+      naFila.push({ chave: String(i), dia: chaveDiaBR(nova.data), tecnicos: comp && "responsavel" in comp ? [comp.responsavel, ...comp.outros] : [], nome: nomesUnidade.get(nova.unidadeId) ?? "", local: { id: nova.unidadeId } });
+    }
+    const ordemFila = [...naFila].sort((a, b) => a.dia.localeCompare(b.dia) || a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
+    const lugares = await lugaresDasVisitas(tx, c.empresaId, ordemFila, horaPadrao);
     for (const [i, nova] of plano.criar.entries()) {
       const tipoOsId = itemPorId.get(nova.itemId)!.tipoOsId;
       const titulo = c.tipoOsNome.get(tipoOsId) ?? "Manutenção preventiva";
       const comp = await composicaoDoItem(nova.itemId);
       const executor = comp && "responsavel" in comp ? dadosDaComposicao(comp) : {};
       const semExecutor = comp && "motivo" in comp ? ` Sem técnico: ${comp.motivo}.` : "";
+      const lugar = lugares.get(String(i));
+      const diaVisita = lugar?.dia ?? chaveDiaBR(nova.data);
+      const horaVisita = lugar ? horaDeMinutos(lugar.inicioMin) : horaPadrao;
+      // O dia previsto anda junto quando a fila passou a visita para outro dia
+      const previsto = lugar?.passou ? new Date(nova.data.getTime() + (Date.parse(diaVisita) - Date.parse(chaveDiaBR(nova.data)))) : nova.data;
+      const passou = lugar?.passou ? ` Passou para ${dataBR(diaVisita)}: não cabia na jornada de ${dataBR(chaveDiaBR(nova.data))}.` : "";
       const os = await tx.ordemServico.create({
         data: {
           empresaId: c.empresaId, numero: numeros[i], clienteId: c.clienteId, unidadeId: nova.unidadeId, criadoPorId: ator.usuarioId,
           // O plano ligado a um contrato passa o contrato para a OS (anotação do dono, 30/11 — decisão C.2)
           contratoId: c.contratoId,
           status: "AGENDADA", origem: "RECORRENTE", periodoRecorrencia: periodoDaOs(nova.periodo), prioridade: "NORMAL",
-          descricao: descricaoDaOs(titulo, c.nome, nova.periodo), previsaoConclusao: nova.data,
-          prazoExecucao: prazoPadrao(nova.data, c.tipoOsPrazo.get(tipoOsId)),
+          descricao: descricaoDaOs(titulo, c.nome, nova.periodo), previsaoConclusao: previsto,
+          prazoExecucao: prazoPadrao(previsto, c.tipoOsPrazo.get(tipoOsId)),
           atividades: { create: {
             // A visita nasce no dia do cronograma, na hora padrão da agenda (antes: o meio-dia "sem horário")
-            empresaId: c.empresaId, tipoOsId, titulo, status: "AGENDADA", dataAgendada: naHora(nova.data, horaPadrao), semHorario: false, ...executor,
+            empresaId: c.empresaId, tipoOsId, titulo, status: "AGENDADA", dataAgendada: naHora(diaVisita, horaVisita), semHorario: false, ...executor,
             equipamentos: { create: nova.equipamentoIds.map((equipamentoId) => ({ equipamentoId })) },
           } },
-          historico: { create: { usuarioId: ator.usuarioId, acao: "OS gerada pelo cronograma do PMOC", detalhes: `Plano ${c.nome}, competência ${nova.periodo}: ${plural(nova.equipamentoIds.length, "equipamento", "equipamentos")}.${semExecutor}` } },
+          historico: { create: { usuarioId: ator.usuarioId, acao: "OS gerada pelo cronograma do PMOC", detalhes: `Plano ${c.nome}, competência ${nova.periodo}: ${plural(nova.equipamentoIds.length, "equipamento", "equipamentos")}.${semExecutor}${passou}` } },
         },
         select: { id: true, numero: true },
       });
@@ -223,6 +245,7 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
       // O novo dia com a hora que a visita já tinha; a que não tinha (antiga "sem horário") recebe a hora padrão
       const atual = await tx.atividadeOs.findUnique({ where: { id: m.atividadeId }, select: { dataAgendada: true, semHorario: true } });
       await tx.atividadeOs.update({ where: { id: m.atividadeId }, data: { dataAgendada: naHora(m.para, horaAoRemarcar(atual, horaPadrao)), semHorario: false } });
+      avisos.push(() => notificarReagendamento(c.empresaId, m.atividadeId, atual?.dataAgendada ?? null));
       // a data prevista muda; o prazo próprio (se houver) anda junto, os mesmos dias
       const antes = await tx.ordemServico.findUnique({ where: { id: m.osId }, select: { prazoExecucao: true } });
       await tx.ordemServico.update({ where: { id: m.osId }, data: { previsaoConclusao: m.para, ...(antes?.prazoExecucao ? { prazoExecucao: deslocarPrazo(antes.prazoExecucao, m.de, m.para) } : {}) } });
@@ -242,6 +265,7 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
       if (bloqueio) { naoCanceladas.add(osId); r.aCancelar++; continue; }
       const antes = await tx.ordemServico.findUnique({ where: { id: osId }, select: { status: true } });
       await tx.ordemServico.update({ where: { id: osId }, data: { status: "CANCELADA" } });
+      avisos.push(() => notificarOsCancelada(c.empresaId, osId));
       // Ficou vazia porque TODOS os equipamentos passaram para um serviço de maior intervalo? O motivo diz qual.
       const daOs = plano.retirar.filter((x) => x.osId === osId);
       const porque = daOs.length && daOs.every((x) => x.substituidoPor) ? `substituída por ${servicos(daOs)} nesta competência` : "nenhum equipamento a atender nesta competência";
@@ -269,6 +293,7 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
     }
     // 6. PMOC B-1: OS futuras do plano, ainda não iniciadas e SEM ninguém (nem técnico nem equipe), recebem o executor
     //    do item. Nunca troca quem alguém já escolheu à mão, nem mexe em OS iniciada, passada ou fechada.
+    if (soEquipamento) return r;
     const hoje = inicioHojeBR(agora);
     const execPorAtividade = new Map<string, string>();
     for (const x of c.estado.execucoes) if (x.os?.atividadeId) execPorAtividade.set(x.os.atividadeId, x.cronogramaId);
@@ -285,10 +310,13 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
       await tx.atividadeOs.update({ where: { id: a.id }, data: { tecnicoId: comp.responsavel, equipeId: comp.equipeId } });
       if (comp.outros.length) await tx.atividadeTecnico.createMany({ data: comp.outros.map((tecnicoId) => ({ atividadeId: a.id, tecnicoId })), skipDuplicates: true });
       await historico(a.ordemServicoId, "Executor atribuído pelo cronograma do PMOC", `Plano ${c.nome}: a OS estava sem técnico e recebeu o executor ${comp.equipeId ? "(equipe) " : ""}do plano.`);
+      avisos.push(() => notificarAtribuicao(a.id, [comp.responsavel, ...comp.outros].filter((t): t is string => !!t)));
       r.atribuidas++;
     }
     return r;
   }, { timeout: 120_000, maxWait: 20_000 });
+  await agendarLote(avisos);
+  return feito;
 }
 
 /* ───────── leitura para a aba ───────── */

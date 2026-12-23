@@ -73,6 +73,8 @@ export async function POST(req: NextRequest) {
   const inicio = Date.now();
   try {
     const resultado = await responderPergunta({ pergunta, historico, ctx });
+    // sem inventar (Fase 7): o número que a resposta cita e as ferramentas não trouxeram fica no log do servidor
+    if (resultado.semFonte?.length) console.warn("[frivo-ia] resposta com número sem fonte:", resultado.semFonte.join(", "));
     await registrarUso({ ctx, pergunta, resultado, duracaoMs: Date.now() - inicio });
     return NextResponse.json({ resposta: resultado.resposta, ferramentas: resultado.ferramentas, listas: resultado.listas ?? [], propostas: resultado.propostas ?? [] });
   } catch (e) {

@@ -4,8 +4,9 @@
  * O número interno MED-AAAA-NNNN não muda: na tela vira "Fatura AAAA-NNNN".
  */
 import { textoPedidoNaNota } from "@/lib/pedido-cliente/regra";
-import { round2, versaoCliente, type EntradaCalculo } from "@/lib/orcamentos/calculo";
+import { calcularOrcamento, repartir, round2, unitarioDoTotal, versaoCliente, type EntradaCalculo, type ItemCalculo } from "@/lib/orcamentos/calculo";
 import { medicaoJaAprovada } from "@/lib/faturamento/rotina-contratos";
+import { MSG_OS_GARANTIA_NAO_COBRA } from "@/lib/garantia/regras";
 
 /** "MED-21" → "21" (formato novo); "MED-2026-0012" → "2026-0012" (antigo) */
 export const numeroFatura = (numero: string) => numero.replace(/^MED-/, "");
@@ -41,8 +42,10 @@ export function motivoNaoFaturarOrcamento(o: { status: string; tipo: string }): 
 }
 
 /** Por que a OS não pode ser faturada pelo botão (null = pode) */
-export function motivoNaoFaturarOs(os: { status: string; contratoId?: string | null }): string | null {
+export function motivoNaoFaturarOs(os: { status: string; contratoId?: string | null; emGarantia?: boolean }): string | null {
   if (os.contratoId) return "OS de contrato: fature pela medição do contrato.";
+  // Lote 8: a OS de garantia não gera cobrança (lib/garantia/regras)
+  if (os.emGarantia) return MSG_OS_GARANTIA_NAO_COBRA;
   if (os.status !== "CONCLUIDA") return "Conclua a OS antes de faturar.";
   return null;
 }
@@ -144,9 +147,50 @@ export function faturaDoOrcamento(o: EntradaCalculo & {
   };
 }
 
+/** O orçamento de origem da OS, como o faturamento da OS lê: os itens (o id do serviço liga ao item da OS) e as condições */
+export interface OrcamentoDaOs extends EntradaCalculo {
+  servicos: (ItemCalculo & { id: string; descricao: string; valorTotal: unknown })[];
+  produtos: (ItemCalculo & { descricao: string; valorTotal: unknown; produtoId?: string | null })[];
+}
+
+/**
+ * Orçamento de ponta a ponta (22/12): o "Gerar OS" copia os itens pelo preço de lista; o desconto de cada grupo e o
+ * ISS ficam no orçamento. Na hora de cobrar a OS, cada item que veio do orçamento sai pelo preço que o cliente
+ * aprovou: o serviço pelo total dos serviços (desconto e ISS embutidos, como no documento do cliente), o produto
+ * pelo total dos produtos. O grupo executado inteiro fecha no centavo com o orçamento; a parte executada vai na
+ * proporção. Item lançado só na OS segue pelo preço da OS. Devolve, por item, o preço novo (null = não muda).
+ */
+export function precosAprovadosNaOs(
+  itens: { valorTotal: unknown; quantidade: unknown; descricao: string; orcamentoServicoId?: string | null; tipo?: string | null; produtoId?: string | null }[],
+  orc: OrcamentoDaOs | null,
+): ({ valorTotal: number; valorUnitario: number } | null)[] {
+  const saida: ({ valorTotal: number; valorUnitario: number } | null)[] = itens.map(() => null);
+  if (!orc || !itens.length) return saida;
+  const t = calcularOrcamento(orc);
+  const idsServicos = new Set(orc.servicos.map((s) => s.id));
+  const chaveProduto = (p: { produtoId?: string | null; descricao: string }) => (p.produtoId ? `p:${p.produtoId}` : `d:${p.descricao.trim().toLowerCase()}`);
+  const produtosDoOrcamento = new Set(orc.produtos.map(chaveProduto));
+  const grupos = [
+    { doGrupo: (i: (typeof itens)[number]) => !!i.orcamentoServicoId && idsServicos.has(i.orcamentoServicoId), bruto: t.subtotalServicos, aprovado: t.totalServicos },
+    { doGrupo: (i: (typeof itens)[number]) => i.tipo === "PRODUTO" && !i.orcamentoServicoId && produtosDoOrcamento.has(chaveProduto(i)), bruto: t.subtotalProdutos, aprovado: t.totalProdutos },
+  ];
+  for (const g of grupos) {
+    if (g.bruto <= 0 || g.aprovado === g.bruto) continue;
+    const posicoes = itens.map((it, k) => (g.doGrupo(it) ? k : -1)).filter((k) => k >= 0);
+    if (!posicoes.length) continue;
+    const pesos = posicoes.map((k) => round2(Number(itens[k].valorTotal) || 0));
+    const somaBruta = round2(pesos.reduce((s, p) => s + p, 0));
+    const alvo = somaBruta === g.bruto ? g.aprovado : round2((somaBruta * g.aprovado) / g.bruto);
+    const valores = repartir(alvo, pesos);
+    posicoes.forEach((k, n) => { saida[k] = { valorTotal: valores[n], valorUnitario: unitarioDoTotal(valores[n], itens[k].quantidade) }; });
+  }
+  return saida;
+}
+
 /**
  * Fatura da OS concluída: itens EXECUTADOS (com o serviço do orçamento de origem, quando a OS foi
- * gerada dele) + adicionais marcados "Cobrar" com preço. Sem desconto.
+ * gerada dele) + adicionais marcados "Cobrar" com preço. Sem desconto: o item que veio do orçamento já chega pelo
+ * preço aprovado (precosAprovadosNaOs, aplicado em lib/faturamento-os › itensFaturaveisDaOs).
  */
 export function faturaDaOs(osId: string,
   itens: { descricao: string; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown; servicoId?: string | null; tipo?: string | null; produtoId?: string | null }[],
@@ -217,7 +261,11 @@ export interface FaturaDaOrigem {
   parcial: boolean; percentual: number | null; criadoEm: string; nfNumero: string | null;
 }
 /** Quanto da origem já foi faturado e quanto resta */
-export interface FaturamentoOrigem { total: number; faturado: number; saldo: number; faturas: FaturaDaOrigem[] }
+export interface FaturamentoOrigem {
+  total: number; faturado: number; saldo: number; faturas: FaturaDaOrigem[];
+  /** Só na OS: o valor dos itens pelo preço aprovado no orçamento de origem (todos e os executados) */
+  itensAprovados?: { orcado: number; executado: number } | null;
+}
 
 export type StatusFaturamento = "A_FATURAR" | "PARCIAL" | "FATURADO";
 export const ROTULO_STATUS_FATURAMENTO: Record<StatusFaturamento, string> = { A_FATURAR: "A faturar", PARCIAL: "Parcialmente faturado", FATURADO: "Faturado" };
@@ -252,7 +300,7 @@ export function validarParcial(f: { total: number; saldo: number }, pedido: Pedi
     return { ok: false, erro: "Informe o valor ou o percentual da parte a faturar." };
   }
   if (valor <= 0) return { ok: false, erro: "A parte a faturar precisa ser maior que zero." };
-  if (valor > saldo + 0.01) return { ok: false, erro: `A parte (${valor.toFixed(2)}) passa do saldo a faturar (${saldo.toFixed(2)}).` };
+  if (valor > saldo + 0.01) return { ok: false, erro: `A parte (R$ ${valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}) passa do saldo a faturar (R$ ${saldo.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}).` };
   if (valor > saldo) valor = saldo;
   return { ok: true, valor, percentual: percentualDoTotal(valor, total) };
 }

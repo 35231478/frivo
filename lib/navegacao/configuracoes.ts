@@ -4,7 +4,7 @@ import { ANCORA_IBSCBS } from "@/lib/nfse/ibscbs";
 import {
   Boxes, Building2, CalendarCheck, CalendarClock, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ShieldCheck, Tags,
   Target, Thermometer, UserCog, Wallet, Wrench, type LucideIcon,
-  BadgePercent, BellRing, Calculator, Hash, UserPlus, Blocks, ListTodo, DatabaseBackup, HardHat, Percent, House, MessageCircle, Send, ClipboardCheck,
+  BadgePercent, BellRing, History, Calculator, Hash, UserPlus, Blocks, ListTodo, DatabaseBackup, HardHat, Percent, House, MessageCircle, Send, ClipboardCheck,
 } from "lucide-react";
 import { moduloDaRota, pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
 
@@ -80,7 +80,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           // Implantação: o passo a passo de quem está começando (sempre aqui; no painel, em destaque até 100%).
           // Mesma permissão dos Módulos: quem configura a empresa
           // Assinatura do Frivo: o plano, a forma de pagamento e as faturas (só o administrador da empresa)
-          { id: "assinatura", href: "/configuracoes/assinatura", pagina: true, soAdmin: true, icone: Receipt, label: "Plano e assinatura", dica: "O plano do Frivo, a forma de pagamento e as faturas", termos: ["assinatura", "fatura", "plano", "pagamento", "cartão", "Pix", "boleto", "teste grátis"] },
+          { id: "assinatura", href: "/configuracoes/assinatura", pagina: true, soAdmin: true, icone: Receipt, label: "Plano e faturamento", dica: "O plano do Frivo, a forma de pagamento e as faturas", termos: ["assinatura", "fatura", "plano", "pagamento", "cartão", "Pix", "boleto", "teste grátis"] },
           { id: "implantacao", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: ListTodo, label: "Implantação", dica: "Passo a passo para começar: o que já está cadastrado e as planilhas de importação", termos: ["primeiros passos", "importar", "planilha"] },
         ],
       },
@@ -109,6 +109,8 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "perfis", href: "/configuracoes/perfis", icone: ShieldCheck, label: "Perfis de acesso", dica: "Permissões de cada perfil", termos: ["permissão", "permissões", "papel"] },
           // Acesso e contador, PR 4: o convite do contador (no máximo 2), com a mesma exigência de Usuários
           { id: "contador", href: "/configuracoes/contador", modulo: "configuracoes", acao: "gerenciar", icone: Calculator, label: "Contador", dica: "Acesso do contador ao financeiro e ao fiscal, somente leitura", termos: ["contabilidade", "contábil", "convite", "escritório de contabilidade"] },
+          // 22/12 (Edione): quem mudou acesso e cadastros e o que foi exportado. A página confere o papel no banco
+          { id: "historico", href: "/configuracoes/historico", pagina: true, soAdmin: true, icone: History, label: "Histórico", dica: "Quem mudou usuários, perfis e cadastros, e o que foi exportado", termos: ["auditoria", "log", "registro", "exportação"] },
         ],
       },
     ],
@@ -282,6 +284,9 @@ export function hrefSecaoConfig(id: string) {
 
 /** Dados fiscais já na seção "ISS por município" (o atalho do cadastro de serviço) */
 export const hrefIssPorMunicipio = () => `${hrefSecaoConfig("dados-fiscais")}#${ANCORA_ISS_MUNICIPIOS}`;
+
+/** NF-e de produto já na aba pedida (?nfe=): o ?aba= da página de Configurações é a aba dela (caçada FC3-9) */
+export const hrefAbaNfeProduto = (aba: "regras" | "series") => `${hrefSecaoConfig("nfe-produto")}&nfe=${aba}`;
 /** Reforma tributária: os dados do IBS/CBS nos Dados fiscais (o aviso fino do topo) */
 export const hrefDadosIbsCbs = () => `${hrefSecaoConfig("dados-fiscais")}#${ANCORA_IBSCBS}`;
 /** Reforma tributária: a classificação do IBS/CBS padrão da empresa, nos Dados fiscais (o atalho do cadastro de serviço) */

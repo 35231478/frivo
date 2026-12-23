@@ -230,7 +230,7 @@ export type ResultadoConfirmacao = { ok: true; email: string; destino: string } 
  * grátis do plano (com o cupom do link, se houver). O token é marcado como usado ANTES (dois cliques: um só cria); se a
  * empresa não nasce (CNPJ ou e-mail que ficaram em uso no meio do caminho), a marca volta e o motivo aparece.
  * Se o teste não puder começar (o plano saiu do ar, o cupom acabou), a empresa fica com a cobrança ligada, nunca com
- * uso livre: vê "Plano e assinatura" e escolhe o plano.
+ * uso livre: vê "Plano e faturamento" e escolhe o plano.
  */
 export async function confirmarCadastro(corpo: { token?: unknown; senha?: unknown; confirmar?: unknown }, ip: string | null, agora = new Date()): Promise<ResultadoConfirmacao> {
   const senha = typeof corpo.senha === "string" ? corpo.senha : "";
@@ -269,5 +269,5 @@ async function iniciarTesteDoCadastro(empresaId: string, planoId: string, cupom:
   }
   if (await prisma.assinaturaFrivo.findUnique({ where: { empresaId }, select: { id: true } })) return;
   await prisma.assinaturaFrivo.create({ data: { empresaId, situacao: "ATIVA" } });
-  await registrarEvento(prisma, empresaId, "ASSINATURA", "Cadastro pelo site sem teste grátis (o plano saiu do ar): a empresa escolhe o plano em Plano e assinatura.", autor);
+  await registrarEvento(prisma, empresaId, "ASSINATURA", "Cadastro pelo site sem teste grátis (o plano saiu do ar): a empresa escolhe o plano em Plano e faturamento.", autor);
 }

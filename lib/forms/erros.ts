@@ -86,7 +86,7 @@ export function camposDoZod(issues: { path: (string | number)[]; message: string
  *  - `{ error }` / `{ message }` / texto.
  * Com campos, o "Dados inválidos" genérico (ou a mesma frase do campo) não vira faixa à parte.
  */
-export function lerErroDaApi(corpo: unknown, padrao = "Não foi possível salvar."): EstadoErros {
+export function lerErroDaApi(corpo: unknown, padrao = "Não foi possível salvar. Tente de novo."): EstadoErros {
   if (typeof corpo === "string") return { geral: corpo.trim() || padrao, campos: {} };
   const c = (corpo && typeof corpo === "object" ? corpo : {}) as Record<string, unknown>;
   const detalhes = c.detalhes && typeof c.detalhes === "object" ? (c.detalhes as Record<string, unknown>) : null;

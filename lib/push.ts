@@ -38,6 +38,15 @@ export function mesmaChave(sub: { options?: { applicationServerKey?: ArrayBuffer
   return !!usada && usada === chave.replace(/=+$/, "");
 }
 
+/** Desligado aqui pela pessoa (ou revogado de longe): a conferência automática não religa, só o botão "Ativar" */
+const MARCA_DESATIVADO = "frivo:push-desativado";
+/** De quem é a inscrição já conferida nesta aba (components/push/sincronizar-push) */
+export const MARCA_SINCRONIZADO = "frivo:push-sincronizado";
+const desativadoAqui = () => { try { return localStorage.getItem(MARCA_DESATIVADO) !== null; } catch { return false; } };
+function marcarDesativado(sim: boolean) {
+  try { if (sim) localStorage.setItem(MARCA_DESATIVADO, "1"); else localStorage.removeItem(MARCA_DESATIVADO); } catch { /* sem armazenamento: segue */ }
+}
+
 export type EstadoPush =
   | { situacao: "desligado" }            // o servidor não tem as chaves: nada a oferecer
   | { situacao: "sem-suporte" }          // navegador antigo
@@ -90,11 +99,11 @@ export async function estadoDoAparelho(): Promise<EstadoPush> {
 }
 
 /** Grava a inscrição no servidor (a mesma chamada de ativar; o servidor confere a chave) */
-async function gravarNoServidor(sub: PushSubscription, chave: string): Promise<Response | null> {
+async function gravarNoServidor(sub: PushSubscription, chave: string, automatico = false): Promise<Response | null> {
   const json = sub.toJSON();
   return fetch("/api/push/subscribe", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ endpoint: sub.endpoint, keys: json.keys, userAgent: navigator.userAgent, chave }),
+    body: JSON.stringify({ endpoint: sub.endpoint, keys: json.keys, userAgent: navigator.userAgent, chave, ...(automatico && { automatico }) }),
   }).catch(() => null);
 }
 
@@ -109,18 +118,24 @@ async function inscricaoAtual(reg: ServiceWorkerRegistration, chave: string): Pr
 /**
  * HOTFIX push: ao abrir o app (ou o painel), com a permissão JÁ dada, confere a inscrição deste aparelho e grava de
  * novo no servidor — refaz a que estava com outra chave e devolve ao servidor a que ele apagou (o serviço de push
- * recusou). Nunca pede permissão (isso é só no botão "Ativar"). Devolve o que aconteceu, para os testes.
+ * recusou). Nunca pede permissão (isso é só no botão "Ativar") nem religa o aparelho que a pessoa desligou. Devolve o que aconteceu, para os testes.
  */
-export async function sincronizarAparelho(): Promise<"desligado" | "sem-permissao" | "sincronizado" | "falhou"> {
+export async function sincronizarAparelho(): Promise<"desligado" | "sem-permissao" | "desativado" | "sincronizado" | "falhou"> {
   if (!pushSuportado()) return "sem-permissao";
   if (Notification.permission !== "granted") return "sem-permissao";
+  if (desativadoAqui()) return "desativado";
   const chave = await chaveDoServidor();
   if (!chave) return "desligado";
   const reg = await registro(5000);
   if (!reg) return "falhou";
   try {
     const sub = await inscricaoAtual(reg, chave);
-    const res = await gravarNoServidor(sub, chave);
+    const res = await gravarNoServidor(sub, chave, true);
+    if (res?.status === 409 && (await res.json().catch(() => null))?.revogado) {
+      marcarDesativado(true);
+      await sub.unsubscribe().catch(() => false);
+      return "desativado";
+    }
     return res?.ok ? "sincronizado" : "falhou";
   } catch {
     return "falhou";
@@ -137,16 +152,31 @@ export async function ativarNesteAparelho(chave: string): Promise<string | null>
   const sub = await inscricaoAtual(reg, chave);
   const res = await gravarNoServidor(sub, chave);
   if (!res?.ok) return (await res?.json().catch(() => null))?.erro ?? "Não foi possível ativar. Tente de novo.";
+  marcarDesativado(false);
   return null;
 }
 
 /** Desliga ESTE aparelho: cancela a inscrição no navegador e apaga no servidor. */
 export async function desativarNesteAparelho(): Promise<void> {
+  marcarDesativado(true);
   const reg = pushSuportado() ? await registro(3000) : null;
   const sub = reg ? await reg.pushManager.getSubscription() : null;
   if (!sub) return;
   await fetch("/api/push/subscribe", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => null);
   await sub.unsubscribe().catch(() => false);
+}
+
+/**
+ * O "Sair": a inscrição deste aparelho sai do nome de quem está saindo (a do navegador fica, para quem entrar depois).
+ * Sem permissão dada não há inscrição: sai na hora.
+ */
+export async function soltarAparelho(): Promise<void> {
+  try { sessionStorage.removeItem(MARCA_SINCRONIZADO); } catch { /* ok */ }
+  if (!pushSuportado() || Notification.permission !== "granted") return;
+  const reg = await registro(1000);
+  const sub = reg ? await reg.pushManager.getSubscription() : null;
+  if (!sub) return;
+  await fetch("/api/push/subscribe", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) });
 }
 
 /** Compat do banner de instalação: depois de instalar, já oferece as notificações (sem chave no servidor, nada). */

@@ -242,7 +242,7 @@ export const motivoSemNfValido = (s: string | null | undefined): boolean => {
 
 /** Por que o pedido não pode ser concluído sem NF (null = pode): só o pedido em aberto e sem NF vinculada. */
 export function impedimentoConcluirSemNf(p: { status: string; temNf: boolean }): string | null {
-  if (pedidoEncerrado(p.status)) return `Pedido em "${LABEL_STATUS_PEDIDO[p.status as StatusPedido] ?? p.status}": não dá para concluir sem NF.`;
+  if (pedidoEncerrado(p.status)) return `Pedido em "${LABEL_STATUS_PEDIDO[p.status as StatusPedido] ?? p.status}": só o pedido em aberto conclui sem NF.`;
   if (p.temNf) return "Este pedido tem NF vinculada. Ele conclui pela NF.";
   return null;
 }
@@ -253,7 +253,7 @@ export const podeVincularNf = (user: Pick<UsuarioPedido, "role" | "permissoes">)
 
 /** Mensagem do WhatsApp para o fornecedor (com o link do PC) */
 export function mensagemFornecedor(p: { numero: string; empresa: string; contato?: string | null; prazo?: string | null; link: string }): string {
-  return `${saudacao(p.contato)}\n\nSegue o Pedido de Compra Nº ${p.numero} de ${p.empresa} para cotação${p.prazo ? ` (necessário até ${p.prazo})` : ""}:\n${p.link}\n\nInforme preço, validade e prazo de entrega.`;
+  return `${saudacao(p.contato)}\n\nSegue o pedido de compra Nº ${p.numero} de ${p.empresa} para cotação${p.prazo ? ` (necessário até ${p.prazo})` : ""}:\n${p.link}\n\nInforme o preço, a validade e o prazo de entrega de cada item.`;
 }
 
 // ───────────────────────── O pedido na tela (JSON da API e props da página) ─────────────────────────

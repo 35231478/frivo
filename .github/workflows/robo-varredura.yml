@@ -159,3 +159,58 @@ jobs:
           path: tests/robo/saida
           retention-days: 14
           if-no-files-found: ignore
+
+  # Cenários difíceis (tests/robo/README.md): os quatro perfis numa empresa vazia, numa empresa com os módulos opcionais
+  # desligados e com a internet lenta. Só de madrugada e no manual (completo): cada um numa máquina, ao mesmo tempo.
+  cenarios:
+    name: Robô, cenário ${{ matrix.cenario }}
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.modo == 'completo')
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        cenario: [vazia, modulos, rede-lenta]
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+        id: checkout1
+        continue-on-error: true
+      - if: steps.checkout1.outcome == 'failure'
+        run: sleep 20
+      - uses: actions/checkout@v4
+        if: steps.checkout1.outcome == 'failure'
+      - uses: ./.github/actions/postgres
+      - uses: ./.github/actions/dependencias
+        with:
+          salvar: "false"
+      - name: Banco de QA (schema, demonstração, perfis do robô e as empresas dos cenários)
+        run: |
+          npx prisma db push --skip-generate
+          npx vite-node --config vitest.config.ts scripts/vendas/seed-demo.ts
+          npm run robo:seed
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+            next-${{ runner.os }}-
+      - run: npm run build
+      - name: Playwright (Chromium)
+        run: |
+          npm i --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Robô (cenário ${{ matrix.cenario }})
+        timeout-minutes: 200
+        run: node tests/robo/varredura.mjs --modo completo --cenario "${{ matrix.cenario }}" --prazo 180
+      - name: Relatório e prints
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: robo-cenario-${{ matrix.cenario }}
+          path: tests/robo/saida/${{ matrix.cenario }}
+          retention-days: 14
+          if-no-files-found: ignore

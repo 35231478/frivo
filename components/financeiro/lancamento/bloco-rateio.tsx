@@ -17,7 +17,7 @@ import {
   somaValores, valorDoPercentual, type CentroRateio, type LinhaRateio,
 } from "@/lib/financeiro/rateio";
 
-const AJUDA_RATEIO = "Divida o valor da conta entre categorias. Valor e % andam juntos, e a soma tem que dar o valor da conta. Os centavos que sobram vão para a primeira linha. Rateio de centro de custo divide o valor da linha entre centros.";
+const AJUDA_RATEIO = "Divida o valor entre categorias; a soma precisa dar o valor da conta. Os centavos que sobram vão para a primeira linha.";
 const AJUDA_CENTROS = "O valor da linha dividido entre centros de custo. Valor e % andam juntos, sobre o valor da linha, e a soma tem que dar o valor da linha.";
 
 const cent = (v: number) => Math.round(v * 100);

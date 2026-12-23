@@ -3,9 +3,11 @@
 import { registrarVoltar } from "@/components/ui/camadas";
 import { CAMADA } from "@/lib/ui/camadas";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CLASSE_JANELA } from "@/lib/ui/janela";
+import { textoDeErroParaTela } from "@/lib/ui/erro-generico";
 
 /**
  * Toast e confirmação DA CASA (UX-3/Y1): um jeito só de avisar e de confirmar em todo o
@@ -26,7 +28,9 @@ import { CLASSE_JANELA } from "@/lib/ui/janela";
  */
 
 export type TipoToast = "sucesso" | "erro" | "info";
-interface ItemToast { id: number; mensagem: string; tipo: TipoToast }
+/** Um botão no toast (ex.: "Desfazer"): clicar roda a ação e fecha o toast */
+export interface AcaoToast { rotulo: string; onClick: () => void }
+interface ItemToast { id: number; mensagem: string; tipo: TipoToast; acao?: AcaoToast }
 export interface OpcoesConfirmar {
   mensagem: string;
   titulo?: string;
@@ -60,14 +64,15 @@ let hosts = 0;
 const avisar = () => ouvintes.forEach((f) => f());
 
 /** Mostra um toast no canto da tela (some sozinho; "erro" fica mais tempo). */
-export function toast(mensagem: string, tipo: TipoToast = "sucesso") {
+export function toast(mensagem: string, tipo: TipoToast = "sucesso", acao?: AcaoToast) {
   const id = proximoId++;
-  estado.toasts = [...estado.toasts, { id, mensagem, tipo }];
+  // O erro genérico da API ("Não autorizado", "Dados inválidos") sai com a frase da casa e a ação
+  estado.toasts = [...estado.toasts, { id, mensagem: tipo === "erro" ? textoDeErroParaTela(mensagem) : mensagem, tipo, acao }];
   avisar();
   setTimeout(() => {
     estado.toasts = estado.toasts.filter((t) => t.id !== id);
     avisar();
-  }, tipo === "erro" ? 7000 : 4000);
+  }, tipo === "erro" || acao ? 7000 : 4000);
 }
 
 /** Confirmação no padrão da casa. Resolve true (confirmou) ou false (cancelou/fechou). */
@@ -115,8 +120,17 @@ const COR: Record<TipoToast, string> = {
 export const TOPO_TOAST = "top-[max(1.25rem,calc(var(--area-segura-topo)+0.5rem))]";
 
 /** Host dos toasts e da confirmação — montar UMA vez por layout. */
-export function Avisos() {
+export function Avisos({ noCorpo = false }: {
+  /**
+   * 3ª rodada do app (celular ruim): os avisos vão para o <body>. Na área de rolagem do app do técnico (fixa na tela,
+   * uma camada à parte), ficavam ATRÁS da câmera em tela cheia: com a memória cheia, a foto não era guardada e o técnico
+   * não via o aviso
+   */
+  noCorpo?: boolean;
+}) {
   const [, setTick] = useState(0);
+  const [corpo, setCorpo] = useState<HTMLElement | null>(null);
+  useEffect(() => { if (noCorpo) setCorpo(document.body); }, [noCorpo]);
   useEffect(() => {
     const f = () => setTick((n) => n + 1);
     ouvintes.add(f);
@@ -144,7 +158,7 @@ export function Avisos() {
     return () => document.removeEventListener("keydown", onKey, true);
   }, [c]);
 
-  return (
+  const avisos = (
     <>
       {/* Toasts */}
       {/* G11 (teste de campo de 19/12): abaixo da área segura do celular (relógio e bateria do iPhone). No computador a
@@ -157,6 +171,12 @@ export function Avisos() {
               className={cn("pointer-events-auto flex items-start gap-2 max-w-sm text-sm font-medium rounded-card px-4 py-3 shadow-card-hover animate-in fade-in slide-in-from-top-2", COR[t.tipo])}>
               <Icone className="w-4 h-4 shrink-0 mt-0.5" />
               <span className="whitespace-pre-wrap">{t.mensagem}</span>
+              {t.acao && (
+                <button type="button" data-toast-acao className="shrink-0 font-semibold underline underline-offset-2 hover:opacity-80"
+                  onClick={() => { estado.toasts = estado.toasts.filter((x) => x.id !== t.id); avisar(); t.acao!.onClick(); }}>
+                  {t.acao.rotulo}
+                </button>
+              )}
               <button type="button" aria-label="Fechar" className="opacity-70 hover:opacity-100 shrink-0 relative before:absolute before:-inset-[14px] before:content-['']"
                 onClick={() => { estado.toasts = estado.toasts.filter((x) => x.id !== t.id); avisar(); }}>
                 <X className="w-4 h-4" />
@@ -169,7 +189,8 @@ export function Avisos() {
       {/* Confirmação */}
       {c && (
         // O padrão das janelas (lib/ui/janela.ts), na largura pequena: o título com a linha embaixo, a mensagem, e o
-        // rodapé com a linha em cima, o Cancelar à esquerda e a ação à direita
+        // rodapé com a linha em cima, o Cancelar à esquerda e a ação à direita. No celular, os dois na largura toda, a
+        // ação em cima (app/globals.css, data-confirmacao)
         <div className={`fixed inset-0 ${CAMADA.confirmacao} flex items-center justify-center p-4`} role="dialog" aria-modal="true" aria-label={c.titulo ?? "Confirmar"} data-confirmacao>
           <div className="absolute inset-0 bg-ink/40" onClick={() => responder(false)} />
           <div ref={caixa} className={cn("relative bg-white border border-surface-border rounded-card shadow-elevated w-full text-left whitespace-normal", CLASSE_JANELA.pequena)}>
@@ -196,4 +217,5 @@ export function Avisos() {
       )}
     </>
   );
+  return corpo ? createPortal(avisos, corpo) : avisos;
 }

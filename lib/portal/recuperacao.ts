@@ -74,8 +74,9 @@ export async function verificarTokenPortal(token: string, agora = Date.now()): P
   if (!dados?.u || !dados.e || !dados.f || dados.p !== "pc") return erro("invalido");
   if (agora > dados.e) return erro(dados.c === 1 ? "convite_expirado" : "expirado");
   const c = await prisma.contatoCliente.findFirst({
-    // Bloqueado pela empresa (#607, item e): o link não serve (só a empresa desbloqueia)
-    where: { id: dados.u, ativo: true, senha: { not: null }, acessoBloqueadoEm: null, cliente: { ativo: true, portalAtivo: true } },
+    // Bloqueado pela empresa (#607, item e): o link não serve (só a empresa desbloqueia). Caçada PC3-2: nem com a
+    // empresa desativada (o envio do link já pedia; o link emitido antes da desativação ainda gravava a senha)
+    where: { id: dados.u, ativo: true, senha: { not: null }, acessoBloqueadoEm: null, cliente: { ativo: true, portalAtivo: true, empresa: { ativo: true } } },
     select: { id: true, nome: true, email: true, senha: true },
   });
   if (!c?.email) return erro("invalido");
@@ -85,10 +86,18 @@ export async function verificarTokenPortal(token: string, agora = Date.now()): P
   return { ok: true, contato: { id: c.id, nome: c.nome, email: c.email }, convite: dados.c === 1 };
 }
 
+/** O link já usado (assinatura e prazo conferidos por quem chama) gravou justamente esta senha? */
+async function senhaJaDefinida(token: string, senha: string): Promise<boolean> {
+  const { u } = JSON.parse(Buffer.from(token.split(".")[0], "base64url").toString("utf8")) as { u: string };
+  const c = await prisma.contatoCliente.findUnique({ where: { id: u }, select: { senha: true } });
+  return !!c?.senha && bcrypt.compare(senha, c.senha);
+}
+
 /** Define a senha pelo link: o link morre (impressão muda) e o bloqueio de login do portal zera. */
 export async function definirSenhaPortal(token: string, senha: string) {
   const v = await verificarTokenPortal(token);
-  if (!v.ok) return v;
+  // Internet ruim: a senha foi gravada e só a resposta se perdeu. O segundo toque, com a MESMA senha, confirma
+  if (!v.ok) return v.erro === "usado" && (await senhaJaDefinida(token, senha)) ? { ok: true as const } : v;
   await prisma.contatoCliente.update({
     where: { id: v.contato.id },
     // A senha agora é do próprio contato: a troca obrigatória (se havia) está feita

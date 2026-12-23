@@ -16,7 +16,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const g = await exigirAtendimento();
   if (g.erro) return g.resposta;
   const corpo = schema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) return NextResponse.json({ erro: "Pedido inválido." }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: "Pedido inválido. Atualize a página e tente de novo." }, { status: 400 });
   const { id } = await params;
   const r = await executarAcao(g.empresaId, g.papel, id, corpo.data, g.nome);
   return r.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ erro: r.erro }, { status: r.status });

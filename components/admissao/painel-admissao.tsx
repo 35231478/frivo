@@ -32,7 +32,7 @@ export function PainelAdmissao({ colaborador, admissao, cargos, validadePadrao }
           <span>Um link pessoal: o colaborador preenche a ficha, manda os documentos e assina.</span>
           <Dica
             rotulo="Admissão digital"
-            texto="O link vale por um prazo (configurável) e abre no celular. O colaborador aceita o tratamento dos dados, preenche em etapas com o rascunho salvo, envia os documentos que a empresa pede e assina o contrato com nome, IP, navegador, data e foto. A situação do convite aparece neste painel."
+            texto="O link abre no celular e vale por um prazo configurável. O colaborador preenche, envia os documentos e assina o contrato; a situação aparece neste painel."
           />
         </p>
         <NovaAdmissao

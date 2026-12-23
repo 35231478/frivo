@@ -45,7 +45,7 @@ export function CancelarDocumento({
       toast("Documento cancelado. O registro fica no histórico.");
       onFechar();
     } catch {
-      setErro("Erro de conexão. Tente novamente.");
+      setErro("Sem conexão. Tente de novo.");
     } finally {
       setOcupado(false);
     }

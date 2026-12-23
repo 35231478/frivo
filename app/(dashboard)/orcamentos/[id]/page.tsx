@@ -36,11 +36,12 @@ import { pode } from "@/lib/permissoes";
 import { VendedorDoOrcamento } from "@/components/orcamento/vendedor-orcamento";
 import { ContratanteOrcamento, MarcadoresOrcamento } from "@/components/orcamento/marcadores-contratante";
 import { PainelOrcamento } from "@/components/orcamento/painel-orcamento";
+import { rotuloCondicaoPagamento, rotuloTipoDeVenda } from "@/lib/orcamentos/condicao-pagamento";
 import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
 import { AvisoAjustePedido } from "@/components/orcamento/aviso-ajuste-pedido";
 import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
 import { MOTIVO_REABRA, lerAbaOrcamento, travadoPorVencer } from "@/lib/orcamentos/painel";
-import { LABELS_STATUS_OS, LABELS_TIPO_ORCAMENTO, formatarData } from "@/lib/utils";
+import { LABELS_STATUS_OS, formatarData } from "@/lib/utils";
 import { pedidoDosOrcamentos } from "@/lib/pedido-cliente/server";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { ClipboardList, ExternalLink, CheckCircle2, FileSignature } from "lucide-react";
@@ -96,7 +97,7 @@ export default async function OrcamentoDetalhePage({
   await marcarRespostaVista(orcamento, empresaId);
   const eventos = await prisma.orcamentoEvento.findMany({
     where: { orcamentoId: id, empresaId },
-    orderBy: { criadoEm: "desc" },
+    orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
     take: 50,
     select: { id: true, tipo: true, detalhe: true, ip: true, criadoEm: true, usuario: { select: { nome: true } } },
   });
@@ -184,7 +185,8 @@ export default async function OrcamentoDetalhePage({
             <Campo rotulo="Nome">{orcamento.nome}</Campo>
             <Campo rotulo="Situação"><PilulaEtapa etapa={etapa} desde={dataDaEtapa(orcamento, agora)} /></Campo>
             <Campo rotulo="Validade">{orcamento.validadeEm ? formatarData(orcamento.validadeEm) : "Sem validade"}</Campo>
-            <Campo rotulo="Tipo de venda"><span data-tipo-venda-detalhe>{rotuloTipoDeVenda(orcamento.tipo, orcamento.parcelas)}</span></Campo>
+            <Campo rotulo="Tipo de venda"><span data-tipo-venda-detalhe>{rotuloTipoDeVenda(orcamento.tipo)}</span></Campo>
+            <Campo rotulo="Condição de pagamento"><span data-condicao-pagamento-detalhe>{rotuloCondicaoPagamento(orcamento.tipo, orcamento.parcelas)}</span></Campo>
             <Campo rotulo="Criado por">{orcamento.criadoPor.nome} · {formatarData(orcamento.criadoEm)}</Campo>
             <div className="sm:col-span-2">
               <Campo rotulo="Marcadores">
@@ -250,7 +252,8 @@ export default async function OrcamentoDetalhePage({
           <PlanosDaProposta contratoId={orcamento.contratoGerado.id} locais={locaisDoPlano} podeCriar={pode(u.permissoes, "pmoc", "criar", u.role)} />
         )}
         <div className="card-padded">
-          <ComprasSecao orcamentoId={orcamento.id} />
+          {/* Sem pedidos, uma linha só (título e Solicitar compra): nada de cartão vazio */}
+          <ComprasSecao orcamentoId={orcamento.id} semVazio />
         </div>
       </div>
 
@@ -428,8 +431,3 @@ function enderecoDaUnidade(u: { logradouro: string | null; numero: string | null
   return [rua, u.bairro, cidade, u.cep].filter(Boolean).join(" · ");
 }
 
-/** Tipo de venda (22/12): avulsa (à vista ou em N parcelas mensais na aprovação) ou recorrente (vira contrato) */
-function rotuloTipoDeVenda(tipo: string, parcelas: number | null): string {
-  if (tipo === "PROPOSTA_CONTRATO") return `Venda recorrente (${LABELS_TIPO_ORCAMENTO.PROPOSTA_CONTRATO.toLowerCase()})`;
-  return parcelas && parcelas > 1 ? `Venda avulsa · ${parcelas} parcelas mensais` : "Venda avulsa · à vista";
-}

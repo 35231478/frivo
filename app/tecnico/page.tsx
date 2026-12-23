@@ -96,6 +96,7 @@ export default async function TecnicoPage({ searchParams }: { searchParams: Prom
             avatar, desempenho: noDesempenho, qrcodes, conversa, estoque,
             // P-05: o cadastro em campo é de quem tem Equipamentos › Criar (sem ela, some do app)
             podeCadastrarEquipamento: permEquip.criar,
+            entrouEm: u.entrouEm ?? null,
             // g4-02: o app compara com a do Meu dia; configuração mudada no escritório = a página vem de novo
             configVersao: versaoConfigApp(configApp),
           }}

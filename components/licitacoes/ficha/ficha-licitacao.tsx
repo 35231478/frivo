@@ -89,8 +89,8 @@ function AbaResumo({ f, podeEditar, acao, recarregar }: PropsAba) {
  * Habilitação, Planilha (custos, BDI e proposta), Disputa (lances e resultado) e, na ganha, Execução (cliente,
  * contrato, OS, ata, saldo e pedidos). A aba fica na URL (?aba=).
  */
-export function FichaLicitacaoTela({ id, abaInicial, podeEditar, temIA, podeCriarContrato, podeCriarOS }: {
-  id: string; abaInicial?: string; podeEditar: boolean; temIA: boolean; podeCriarContrato: boolean; podeCriarOS: boolean;
+export function FichaLicitacaoTela({ id, abaInicial, podeEditar, temIA, podeCriarContrato, podeCriarOS, podeCriarObra = false }: {
+  id: string; abaInicial?: string; podeEditar: boolean; temIA: boolean; podeCriarContrato: boolean; podeCriarOS: boolean; podeCriarObra?: boolean;
 }) {
   const [f, setF] = useState<Ficha | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -160,7 +160,7 @@ export function FichaLicitacaoTela({ id, abaInicial, podeEditar, temIA, podeCria
             {a === "habilitacao" && <AbaHabilitacao {...props} />}
             {a === "planilha" && <AbaPlanilha key={`${f.licitacao.id}-${JSON.stringify(f.bdi)}`} {...props} />}
             {a === "disputa" && <AbaDisputa {...props} />}
-            {a === "execucao" && ganha && <AbaExecucao {...props} podeCriarContrato={podeCriarContrato} podeCriarOS={podeCriarOS} />}
+            {a === "execucao" && ganha && <AbaExecucao {...props} podeCriarContrato={podeCriarContrato} podeCriarOS={podeCriarOS} podeCriarObra={podeCriarObra} />}
           </div>
         )}
       </Tabs>

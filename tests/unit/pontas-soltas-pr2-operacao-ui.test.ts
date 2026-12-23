@@ -80,7 +80,7 @@ describe("O2: Avançar / Cancelar etapas com mensagem na falha", () => {
     await abrir();
     respostas["POST /api/os-prazos/pz-1/avancar"] = "rede";
     await clicar(botao("Avançar etapa"));
-    expect(avisos.toast).toHaveBeenCalledWith(expect.stringContaining("Erro de conexão"), "erro");
+    expect(avisos.toast).toHaveBeenCalledWith(expect.stringContaining("Sem conexão"), "erro");
     avisos.toast.mockClear();
     responder("POST /api/os-prazos/pz-1/avancar", { ok: true });
     const antes = pedidos.filter((p) => p.url === "/api/ordens/os-1/prazos").length;
@@ -97,7 +97,7 @@ describe("O2: Avançar / Cancelar etapas com mensagem na falha", () => {
     expect(avisos.toast).toHaveBeenCalledWith("Sem permissão", "erro");
     respostas["DELETE /api/os-prazos/pz-1"] = "rede";
     await clicar(botao("Cancelar etapas"));
-    expect(avisos.toast).toHaveBeenCalledWith(expect.stringContaining("Erro de conexão"), "erro");
+    expect(avisos.toast).toHaveBeenCalledWith(expect.stringContaining("Sem conexão"), "erro");
   });
 });
 
@@ -146,7 +146,7 @@ describe("O6: ficha do cliente › Atendimento", () => {
   it("rede fora: erro de conexão, não lista vazia", async () => {
     respostas[URL_OS] = "rede";
     await abrir();
-    expect(texto()).toContain("Erro de conexão");
+    expect(texto()).toContain("Sem conexão");
     expect(texto()).not.toContain("Nenhuma ordem de serviço");
   });
 
@@ -196,7 +196,7 @@ describe("O12: ARTs, erro separado do vazio", () => {
   it("rede fora: erro de conexão", async () => {
     respostas[URL_ARTS] = "rede";
     await abrir();
-    expect(texto()).toContain("Erro de conexão");
+    expect(texto()).toContain("Sem conexão");
     expect($("[data-sem-arts]")).toBeNull();
   });
   it("leitura certa e vazia: o vazio de sempre", async () => {

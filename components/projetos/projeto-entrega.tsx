@@ -14,6 +14,8 @@ import { FormField } from "@/components/ui/form-field";
 import { StatusPill } from "@/components/ui/status-pill";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario, type ErrosFormulario } from "@/components/ui/formulario-erros";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { CaixaOsFuturas, textoCancelarFuturas, useContagemFuturas } from "@/components/ui/caixa-os-futuras";
+import { cancelarFuturasDaObra, urlFuturasDaObra } from "@/components/projetos/futuras-da-obra";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
 import { cn } from "@/lib/utils";
@@ -68,14 +70,14 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
   async function acao(p: Pendencia, a: "RESOLVER" | "REABRIR") {
     const r = await fetch(`${base}/pendencias/${p.id}`, { method: "POST", ...json({ acao: a }) }).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
-    if (!r?.ok) { toast(d?.erro ?? "Não foi possível salvar.", "erro"); return; }
+    if (!r?.ok) { toast(d?.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
     toast(a === "RESOLVER" ? "Pendência resolvida." : "Pendência reaberta.");
     atualizar();
   }
   async function excluir(p: Pendencia) {
-    if (!(await confirmar({ titulo: "Excluir pendência", mensagem: p.descricao, confirmarTexto: "Excluir", perigo: true }))) return;
+    if (!(await confirmar({ titulo: "Excluir a pendência?", mensagem: `“${p.descricao}” sai da lista de entrega. Esta ação não pode ser desfeita.`, confirmarTexto: "Excluir", perigo: true }))) return;
     const r = await fetch(`${base}/pendencias/${p.id}`, { method: "DELETE" }).catch(() => null);
-    if (!r?.ok) { toast("Não foi possível excluir.", "erro"); return; }
+    if (!r?.ok) { toast("Não foi possível excluir. Tente de novo.", "erro"); return; }
     atualizar();
   }
 
@@ -434,7 +436,7 @@ function PendenciaModal({ projetoId, opcoes, pendencia, onFechar, onSalva }: { p
       const url = `/api/projetos/${projetoId}/entrega/pendencias${pendencia ? `/${pendencia.id}` : ""}`;
       const r = await fetch(url, { method: pendencia ? "PUT" : "POST", ...json({ descricao: descricao.trim(), responsavelId: responsavelId || null, prazo: prazo || null }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar. Tente de novo."); return; }
       toast(pendencia ? "Pendência salva." : "Pendência aberta.");
       onSalva();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -475,7 +477,7 @@ function JustificarModal({ projetoId, pendencia, onFechar, onSalva }: { projetoI
     try {
       const r = await fetch(`/api/projetos/${projetoId}/entrega/pendencias/${pendencia.id}`, { method: "POST", ...json({ acao: "JUSTIFICAR", justificativa: texto.trim() }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar. Tente de novo."); return; }
       toast("Pendência justificada.");
       onSalva();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -513,7 +515,7 @@ function GarantiaObra({ projetoId, meses, ate, podeEditar, onSalvo }: { projetoI
     try {
       const r = await fetch(`/api/projetos/${projetoId}/entrega`, { method: "PUT", ...json({ garantiaMeses: n }) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar."); return; }
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível salvar. Tente de novo."); return; }
       setEditando(false);
       onSalvo();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -567,7 +569,7 @@ function TermoAcoes({ projetoId, modo, temLink, onFeito, onFechar, garantia, err
     try {
       const r = await fetch(`${base}/enviar`, { method: "POST", ...json({ canal, ...ex }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { erros.erroDaApi(d, "Não foi possível enviar."); return null; }
+      if (!r.ok) { erros.erroDaApi(d, "Não foi possível enviar. Tente de novo."); return null; }
       return d;
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); return null; } finally { setEnviando(null); }
   }
@@ -690,6 +692,16 @@ export function EntregaModal({ projetoId, situacao, onFechar }: { projetoId: str
     return { ok: true, meses: n };
   };
   const feito = () => { onFechar(); router.refresh(); };
+  // D-22: entregar pergunta, com a caixa marcada, se as OS futuras não iniciadas saem da agenda (não vale para
+  // "Enviar o termo": a obra só fica entregue quando o cliente assina)
+  const nFuturas = useContagemFuturas(urlFuturasDaObra(projetoId));
+  const [cancelarOs, setCancelarOs] = useState(true);
+  const cancelaAoEntregar = !!nFuturas && cancelarOs && opcao !== "ENVIAR";
+  const motivoEntrega = "Obra entregue.";
+  const feitoEntregue = async () => {
+    if (cancelaAoEntregar) { const c = await cancelarFuturasDaObra(projetoId, motivoEntrega); toast(c.texto, c.ok ? "sucesso" : "erro"); }
+    feito();
+  };
 
   async function entregar() {
     const g = garantia();
@@ -699,7 +711,10 @@ export function EntregaModal({ projetoId, situacao, onFechar }: { projetoId: str
       const r = await fetch(`/api/projetos/${projetoId}/entrega/entregar`, { method: "POST", ...json({ garantiaMeses: g.meses }) });
       const d = await r.json().catch(() => null);
       if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível entregar."); return; }
-      toast("Obra entregue.");
+      if (cancelaAoEntregar) {
+        const c = await cancelarFuturasDaObra(projetoId, motivoEntrega);
+        toast(`Obra entregue. ${c.texto}`, c.ok ? "sucesso" : "erro");
+      } else toast("Obra entregue.");
       feito();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
@@ -720,8 +735,11 @@ export function EntregaModal({ projetoId, situacao, onFechar }: { projetoId: str
               </button>
             ))}
           </div>
+          {opcao && opcao !== "ENVIAR" && (
+            <CaixaOsFuturas id="entregar-obra" n={nFuturas} marcado={cancelarOs} onChange={setCancelarOs} texto={textoCancelarFuturas} detalhe="Saem da Agenda, do app e do portal." />
+          )}
           {opcao === "ENVIAR" && <TermoAcoes projetoId={projetoId} modo="enviar" temLink={temLink} garantia={garantia} errosExternos={erros} onFeito={feito} />}
-          {opcao === "ANEXAR" && <TermoAcoes projetoId={projetoId} modo="anexar" garantia={garantia} errosExternos={erros} onFeito={feito} />}
+          {opcao === "ANEXAR" && <TermoAcoes projetoId={projetoId} modo="anexar" garantia={garantia} errosExternos={erros} onFeito={() => void feitoEntregue()} />}
           <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
             <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
             {opcao === "SEM_TERMO" && <Button onClick={entregar} loading={salvando} data-confirmar-entrega>Entregar</Button>}

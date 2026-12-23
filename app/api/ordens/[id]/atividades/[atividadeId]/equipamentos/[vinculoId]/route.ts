@@ -31,7 +31,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   const texto = await req.text().catch(() => "");
   const corpo = corpoSchema.safeParse(texto.trim() ? (() => { try { return JSON.parse(texto); } catch { return null; } })() : {});
-  if (!corpo.success) return NextResponse.json({ erro: "Pedido inválido." }, { status: 400 });
+  if (!corpo.success) return NextResponse.json({ erro: "Pedido inválido. Atualize a página e tente de novo." }, { status: 400 });
 
   const vinculo = await prisma.atividadeEquipamento.findFirst({
     where: { id: vinculoId, atividadeId, atividade: { ordemServicoId: id, empresaId: session.user!.empresaId } },
@@ -43,7 +43,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const ctx = await carregarContexto(atorDaSessao(session), atividadeId, { osId: id, canal: "escritorio" });
   if (!ctx.ok) return ctx.resposta;
   const pedido = desvincularSchema.safeParse({ equipamentoId: vinculo.equipamentoId, modo: corpo.data.modo ?? "desvincular", destinoId: corpo.data.destinoId });
-  if (!pedido.success) return NextResponse.json({ erro: pedido.error.issues[0]?.message ?? "Pedido inválido." }, { status: 400 });
+  if (!pedido.success) return NextResponse.json({ erro: pedido.error.issues[0]?.message ?? "Pedido inválido. Atualize a página e tente de novo." }, { status: 400 });
   const r = await desvincularEquipamento(ctx, pedido.data);
   if (!r.ok) {
     // Sem modo, com checklist/foto/formulário: a mesma recusa de antes (N6), agora com o que existe para a pergunta

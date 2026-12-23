@@ -123,9 +123,9 @@ describe.skipIf(!URL_PG)("PC2-13: pedir ajuste no orçamento (PostgreSQL real)",
     expect(await pedirAjuste(o.tokenPublico, { comentario: "ok" })).toMatchObject({ status: 400, json: { erro: "Conte o que precisa mudar." } });
     expect((await pedirAjuste(o.tokenPublico, { comentario: "x".repeat(1001) })).status).toBe(400);
     expect((await pedirAjuste(o.tokenPublico, { comentario: "x".repeat(1000) })).status).toBe(200);
-    expect(await pedirAjuste(o.tokenPublico)).toMatchObject({ status: 400, json: { erro: "Este orçamento não está disponível para resposta" } });
-    for (const status of ["APROVADO", "REPROVADO", "RASCUNHO", "CANCELADO"]) {
-      expect((await pedirAjuste((await criar({ status })).tokenPublico)).status, status).toBe(400);
+    expect(await pedirAjuste(o.tokenPublico)).toMatchObject({ status: 409, json: { erro: "Este orçamento está em revisão na empresa.", jaRespondido: true } });
+    for (const [status, resposta] of [["APROVADO", 409], ["REPROVADO", 409], ["RASCUNHO", 409], ["CANCELADO", 400]] as const) {
+      expect((await pedirAjuste((await criar({ status })).tokenPublico)).status, status).toBe(resposta);
     }
     const vencido = await criar({ validadeEm: ONTEM });
     expect((await pedirAjuste(vencido.tokenPublico)).status).toBe(410);
@@ -135,10 +135,10 @@ describe.skipIf(!URL_PG)("PC2-13: pedir ajuste no orçamento (PostgreSQL real)",
     expect(await eventos(vencido.id)).toHaveLength(0);
   });
 
-  it("dois pedidos ao mesmo tempo: um passa, o outro recebe 400 (troca atômica)", async () => {
+  it("dois pedidos ao mesmo tempo: um passa, o outro sabe que já está em revisão, 409 (troca atômica)", async () => {
     const o = await criar();
     const [a, b] = await Promise.all([pedirAjuste(o.tokenPublico), pedirAjuste(o.tokenPublico)]);
-    expect([a.status, b.status].sort()).toEqual([200, 400]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
     expect((await eventos(o.id)).filter((e: any) => e.tipo === "AJUSTE_PEDIDO")).toHaveLength(1);
   });
 

@@ -10,6 +10,7 @@ import { LISTA_LC116 } from "@/lib/nfse/lc116";
 import { opcoesCodigoMunicipal } from "@/lib/nfse/busca-codigo";
 import { formatarCnae } from "@/lib/nfse/servico";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { ServicoMunicipios } from "@/components/servicos/servico-municipios";
 import { hrefIbsCbsPadrao, hrefIssPorMunicipio } from "@/lib/navegacao/configuracoes";
 import { Select } from "@/components/ui/select";
 import { classTribsDoCst, cstDe, nomeCst, rotuloClassTrib, rotuloIndOp, cstComTributacao } from "@/lib/nfse/classificacao-ibscbs";
@@ -132,7 +133,7 @@ function BlocoIbsCbs({ valores, mudar, travado, apoio, podeFiscal }: {
  * - Retenções na fonte: "ISS retido" + "Reter" IR/PIS/COFINS/CSLL/INSS com a alíquota ao lado
  *   (o faturamento herda; Simples Nacional = federais desmarcados).
  */
-export function SecaoFiscalServico({ campos, valores, mudar, bloqueado }: GrupoFormProps) {
+export function SecaoFiscalServico({ campos, valores, mudar, bloqueado, item }: GrupoFormProps) {
   const apoio = useApoioFiscal();
   // Dados fiscais pedem Financeiro › Fiscal: sem ela, o atalho não aparece (a legenda, sim)
   const podeFiscal = usePermissoes().pode("financeiro", "fiscal");
@@ -210,7 +211,7 @@ export function SecaoFiscalServico({ campos, valores, mudar, bloqueado }: GrupoF
         {/* Anotações 01/12 (B): o que está aqui é o PADRÃO; a cidade do local de prestação com regra própria vale por
             cima. A legenda fica à vista, e o atalho leva aos Dados fiscais já na seção (só para quem pode abrir). */}
         <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-3 gap-y-1" data-padrao-municipio>
-          <span>Alíquota e ISS retido: prevalece a cidade onde o ISS é devido, se estiver em ISS por município.</span>
+          <span>Alíquota e ISS retido: prevalece a cidade onde o ISS é devido (abaixo, ou em ISS por município).</span>
           {podeFiscal && (
             <a href={hrefIssPorMunicipio()} target="_blank" rel="noopener" className="font-medium text-primary-700 hover:underline" data-atalho-iss-municipio>
               ISS por município
@@ -254,6 +255,13 @@ export function SecaoFiscalServico({ campos, valores, mudar, bloqueado }: GrupoF
           })}
         </ul>
       </Bloco>
+
+      {/* Frente F, item 7: a regra deste serviço por cidade (Financeiro › Fiscal, como ISS por município) */}
+      {podeFiscal && (
+        <Bloco titulo="Impostos por cidade de prestação">
+          <ServicoMunicipios servicoId={item?.id ?? null} />
+        </Bloco>
+      )}
 
       <BlocoIbsCbs valores={valores} mudar={mudar} travado={travado("ibscbsClassTrib")} apoio={apoio} podeFiscal={podeFiscal} />
 

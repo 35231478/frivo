@@ -23,6 +23,7 @@
  *
  * Empresa SEMPRE a da sessão (quem chama passa); nota/produto/pedido de outra empresa = recusado.
  */
+import { fornecedorDoClienteComDocumento, type MarcarSemCampo } from "@/lib/clientes/escolha-server";
 import { criarProdutoComCodigo } from "@/lib/cadastros/codigos-server";
 import { Prisma, type StatusNotaCompra } from "@prisma/client";
 import { z } from "zod";
@@ -46,6 +47,8 @@ import { lerDanfe, valoresDaNota, type ValoresNota } from "@/lib/compras/danfe";
 import { motivoNaoDescartarNota, motivoNaoRestaurarNota, msgNotaJaImportadaDeNovo } from "@/lib/cadastros/regras-arquivar";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
+import { registrarPrecos } from "@/lib/auditoria/trilha-server";
+import { mudou } from "@/lib/auditoria/trilha";
 
 /** Recusa com status HTTP e dados extras (ex.: a nota que já existe). */
 export { LABEL_STATUS_NOTA };
@@ -58,7 +61,11 @@ const so = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "");
 const dataBr = (d: Date) => formatarData(d); // dia de Brasília
 
 /* ───────── Importar ───────── */
-export async function importarNota({ empresaId, usuarioId, xml }: { empresaId: string; usuarioId: string | null; xml: string }) {
+export async function importarNota({ empresaId, usuarioId, xml, marcar }: {
+  empresaId: string; usuarioId: string | null; xml: string;
+  /** Cadastro único, fase 2: quem importa e se pode marcar Fornecedor (o CNPJ que já é de um cliente liga a ele) */
+  marcar?: MarcarSemCampo | null;
+}) {
   let nfe;
   try { nfe = lerNfe(xml); } catch (e) { if (e instanceof ErroNfe) throw new ErroNota(e.message); throw e; }
 
@@ -76,7 +83,11 @@ export async function importarNota({ empresaId, usuarioId, xml }: { empresaId: s
   // Fornecedor pelo CNPJ (gravado só com dígitos; cadastros antigos podem estar com máscara)
   const docs = [...new Set([nfe.emitente.cnpj, formatarCpfCnpj(nfe.emitente.cnpj)])];
   const padroes = { categoriaPadrao: { select: { id: true, ativo: true } }, centroCustoPadrao: { select: { id: true, ativo: true } } } as const;
-  const fornecedor = await prisma.fornecedor.findFirst({ where: { empresaId, documento: { in: docs } }, select: { id: true, nome: true, ...padroes } })
+  // Cadastro único, fase 2: sem fornecedor com o CNPJ, o cliente com o mesmo CNPJ ganha a etiqueta Fornecedor (quem
+  // importa precisa poder marcar); só sem nenhum cadastro nasce um fornecedor novo
+  const doCliente = await prisma.fornecedor.count({ where: { empresaId, documento: { in: docs } } })
+    ? null : await fornecedorDoClienteComDocumento(empresaId, nfe.emitente.cnpj, marcar);
+  const fornecedor = await prisma.fornecedor.findFirst({ where: { empresaId, ...(doCliente ? { id: doCliente.fornecedorId } : { documento: { in: docs } }) }, select: { id: true, nome: true, ...padroes } })
     ?? await prisma.fornecedor.create({
       data: { empresaId, nome: nfe.emitente.nome || nfe.emitente.fantasia || formatarCpfCnpj(nfe.emitente.cnpj), documento: nfe.emitente.cnpj, telefone: nfe.emitente.telefone, email: nfe.emitente.email },
       select: { id: true, nome: true, ...padroes },
@@ -103,7 +114,7 @@ export async function importarNota({ empresaId, usuarioId, xml }: { empresaId: s
   const avisos: string[] = [];
   const somaDup = arred(nfe.duplicatas.reduce((t, d) => t + d.valor, 0));
   if (nfe.duplicatas.length && Math.abs(somaDup - nfe.totais.nota) > 0.01)
-    avisos.push(`As duplicatas somam ${somaDup.toFixed(2)} e a nota ${nfe.totais.nota.toFixed(2)}: as contas a pagar seguem as duplicatas.`);
+    avisos.push(`As duplicatas somam R$ ${somaDup.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} e a nota R$ ${nfe.totais.nota.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}: as contas a pagar seguem as duplicatas.`);
   if (!nfe.status) avisos.push("XML sem protocolo de autorização da SEFAZ (veio só a NF-e).");
 
   try {
@@ -324,7 +335,7 @@ export async function descartesRecentes(empresaId: string, take = 20) {
  * qual nota voltou (a trilha). Recusa: descarte de outra empresa (404), antigo sem XML ou já restaurado
  * (409), e a nota que já foi importada de novo por alguém (409, com o link dela).
  */
-export async function restaurarNotaDescartada({ empresaId, usuarioId, descarteId }: { empresaId: string; usuarioId: string | null; descarteId: string }) {
+export async function restaurarNotaDescartada({ empresaId, usuarioId, descarteId, marcar }: { empresaId: string; usuarioId: string | null; descarteId: string; marcar?: MarcarSemCampo | null }) {
   const d = await prisma.notaCompraDescarte.findFirst({
     where: { id: descarteId, empresaId }, select: { id: true, xml: true, restauradaEm: true, chaveAcesso: true, numero: true, serie: true },
   });
@@ -336,7 +347,7 @@ export async function restaurarNotaDescartada({ empresaId, usuarioId, descarteId
 
   let r: Awaited<ReturnType<typeof importarNota>>;
   try {
-    r = await importarNota({ empresaId, usuarioId, xml: d.xml! });
+    r = await importarNota({ empresaId, usuarioId, xml: d.xml!, marcar });
   } catch (e) {
     // Importada no meio do caminho (corrida): a mesma mensagem clara
     if (e instanceof ErroNota && e.status === 409 && typeof e.extra.notaId === "string") {
@@ -374,7 +385,7 @@ function precoDoItem(preco: PrecoLinha | null, item: { quantidade: Prisma.Decima
   if (preco.modo === "preco") return { precoVenda: arred2(preco.preco), margemVenda: null };
   const custo = converterItem(Number(item.quantidade), Number(item.valorUnitario), fator).custoUnitario;
   const valor = precoPorMargem(custo, preco.margem);
-  if (valor == null) throw new ErroNota(`${item.descricaoFornecedor}: sem custo nesta nota não dá para calcular pela margem — defina um preço fixo.`);
+  if (valor == null) throw new ErroNota(`${item.descricaoFornecedor}: sem custo nesta nota, o cálculo pela margem não é possível. Defina um preço fixo.`);
   return { precoVenda: valor, margemVenda: arred2(preco.margem) };
 }
 
@@ -404,7 +415,7 @@ async function aplicarEscolhas(tx: Prisma.TransactionClient, empresaId: string, 
   }
   const existentes = [...new Set(escolhas.flatMap((e) => ("produtoId" in e ? [e.produtoId] : [])))];
   if (existentes.length && (await tx.produto.count({ where: { id: { in: existentes }, empresaId } })) !== existentes.length)
-    throw new ErroNota("Produto inválido(a).");
+    throw new ErroNota("Produto: opção inválida. Escolha de novo.");
 
   for (const e of escolhas) {
     const item = doItem.get(e.itemId)!;
@@ -450,6 +461,8 @@ export async function conciliar({ empresaId, notaId, escolhas, financeiro, ...po
   empresaId: string; notaId: string; escolhas: Escolha[]; financeiro?: FinanceiroRascunho;
 } & Poderes) {
   return prisma.$transaction(async (tx) => {
+    // Trava a nota: um lançamento em curso termina antes, e o rascunho não a devolve para "Conciliada" (lançaria de novo)
+    await tx.$queryRaw`SELECT id FROM notas_compra WHERE id = ${notaId} AND empresa_id = ${empresaId} FOR UPDATE`;
     const nota = await tx.notaCompra.findFirst({ where: { id: notaId, empresaId }, select: { id: true, status: true, categoriaId: true, centroCustoId: true } });
     if (!nota) throw new ErroNota("Nota não encontrada.", 404);
     if (nota.status === "LANCADA") throw new ErroNota("Nota já lançada: os vínculos não mudam mais.", 409);
@@ -623,13 +636,15 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
     for (const it of comPreco) {
       const margem = it.margemVenda == null ? null : Number(it.margemVenda);
       const preco = margem != null ? precoPorMargem(custoDoItem.get(it.id), margem) : Number(it.precoVenda);
-      if (preco == null || !(preco > 0)) throw new ErroNota(`${it.produto!.nome}: sem custo nesta nota não dá para calcular pela margem — defina um preço fixo.`);
+      if (preco == null || !(preco > 0)) throw new ErroNota(`${it.produto!.nome}: sem custo nesta nota, o cálculo pela margem não é possível. Defina um preço fixo.`);
       const ja = precosAplicados.find((p) => p.produtoId === it.produtoId);
       if (ja) {
         if (ja.preco !== preco || ja.margem !== margem) throw new ErroNota(`${it.produto!.nome} aparece em mais de um item com preços diferentes: deixe o preço de venda em um só.`);
         continue;
       }
       await tx.produto.update({ where: { id: it.produtoId!, empresaId }, data: { valorPadrao: preco, margemVenda: margem } });
+      const m = mudou("Valor padrão", it.produto!.valorPadrao, preco, "moeda");
+      if (m) await registrarPrecos({ empresaId, usuarioId, acao: "Alterou o preço", itens: [{ itemId: it.produtoId!, mudancas: [m, "Pela nota de compra"] }] }, tx);
       precosAplicados.push({ produtoId: it.produtoId!, produto: it.produto!.nome, precoAnterior: it.produto!.valorPadrao == null ? null : Number(it.produto!.valorPadrao), preco, margem });
     }
 

@@ -5,7 +5,7 @@ import { useState, useEffect, useRef } from "react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { LinkMenu } from "@/components/layout/link-menu";
 import { usePathname, useRouter } from "next/navigation";
-import { signOut } from "next-auth/react";
+import { sair } from "@/lib/sair";
 import { cn } from "@/lib/utils";
 import { moduloDaRota, pode, podeEntrarNoModulo, type Acao } from "@/lib/permissoes";
 import { FrivoLogo, FrivoMark } from "./frivo-logo";
@@ -19,7 +19,7 @@ import { Stamp,
   Truck, UsersRound, ClipboardCheck, Smartphone, Building2, RefreshCw, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge, Tags,
   CalendarClock, PackageOpen, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
-  History, ShieldCheck, FileInput, FolderArchive,
+  History, ShieldCheck, FileInput, FolderArchive, Inbox,
   Target,
   BarChart3,
 } from "lucide-react";
@@ -95,7 +95,7 @@ const OPERACIONAL: Secao[] = [
       { href: "/atendimento", icone: MessagesSquare, label: "Atendimento", abas: [
         { href: "/conversas", qualquer: [["ordens", "visualizar"], ["conversas", "visualizar"]] },
       ] },
-      { href: "/clientes", icone: Users, label: "Clientes" },
+      { href: "/clientes", icone: Users, label: "Clientes e fornecedores" },
     ],
   },
   {
@@ -204,6 +204,8 @@ const FINANCEIRO: Secao[] = [
       { href: "/financeiro/notas-fiscais", icone: FileText, label: "Notas fiscais", modulo: "financeiro", acao: "fiscal" },
       // Notas recebidas (21/12, paridade com o Conta Azul): as NFS-e emitidas contra a empresa, trazidas do PlugNotas
       { href: "/financeiro/notas-recebidas", icone: FileInput, label: "Notas recebidas", modulo: "financeiro" },
+      // Importações (21/12, paridade com o Conta Azul): a fila única dos documentos de despesa (PDF, foto, XML)
+      { href: "/financeiro/importacoes", icone: Inbox, label: "Importações", modulo: "financeiro" },
       // Acesso e contador, PR 3: as notas de compra (NF-e) para quem tem o fiscal sem ver o estoque (o contador);
       // quem vê o estoque já as tem em Estoque › Notas de compra. Mesmo nome da tela que abre (o "Notas recebidas"
       // acima é a busca automática das NFS-e)
@@ -226,7 +228,8 @@ const FINANCEIRO: Secao[] = [
         tipo: "grupo", label: "Cadastros", icone: Tags, itens: [
           { href: "/financeiro/categorias", icone: Tags, label: "Categorias", modulo: "financeiro" },
           { href: "/financeiro/centros-custo", icone: Target, label: "Centros de custo", modulo: "financeiro" },
-          { href: "/financeiro/fornecedores", icone: Truck, label: "Fornecedores", modulo: "financeiro" },
+          // Tela única (22/12): a lista Clientes e fornecedores já na aba Fornecedores
+          { href: "/clientes?perfil=fornecedores", icone: Truck, label: "Fornecedores", modulo: "financeiro" },
           { href: "/financeiro/fiscal", icone: FileBadge, label: "Dados fiscais (NFS-e)", modulo: "financeiro", acao: "fiscal", foraDaLeitura: true },
         ],
       },
@@ -541,7 +544,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
               </LinkMenu>
             )}
             <button
-              onClick={() => signOut({ callbackUrl: "/login" })}
+              onClick={() => void sair()}
               className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-atrasado hover:bg-atrasado-claro"
             >
               <LogOut className="w-4 h-4" /> Sair

@@ -9,7 +9,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { cobrancaDoContrato } from "@/lib/faturamento/medicao-contrato-server";
 import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
-import { descricaoDaRegra, entradasDaFatura, movimentoNecessario, round2, type RegraComissao } from "./regras";
+import { descricaoDaRegra, entradasDaFatura, liberacaoPorMes, movimentoNecessario, round2, type EntradaDaVenda, type RegraComissao } from "./regras";
 import {
   ITEM_FIXO, MOTIVO_ESTORNO_MENSALIDADE, MOTIVO_MENSALIDADE, MOTIVO_TROCA_CONTRATO, alvoDaParte, chaveDoContrato, competencia, competenciaDe,
   competenciasDaJanela, descricaoDaParte, ehFechamento, ehRenovacao, inicioDoCiclo, lerCompetencia, mensalidadeCoberta, mesesDaRegra, naJanela,
@@ -31,8 +31,10 @@ export interface Mensalidade {
   valor: number;
   /** O que já entrou dela (recebimentos não estornados, na proporção do que é do contrato na fatura) */
   recebido: number;
-  /** A data da última entrada (o dia que conta para o fechamento do mês) */
+  /** A data da última entrada */
   ultimaData: Date | null;
+  /** Cada entrada, com a data: a comissão vai para o mês em que cada parte entrou */
+  entradas: EntradaDaVenda[];
   /** Existe cobrança (fatura viva ou previsão) desta mensalidade */
   cobrada: boolean;
 }
@@ -54,14 +56,14 @@ export async function mensalidadeDoContrato(db: Db, empresaId: string, contrato:
   const doContrato = previsao ? num(previsao.valor) : num(contrato.valorMensal);
   if (cobranca) {
     const med = await db.medicao.findFirst({ where: { id: cobranca.id, empresaId }, select: { id: true, valorTotal: true, valorLiquido: true } });
-    if (!med) return { valor: doContrato, recebido: 0, ultimaData: null, cobrada: false };
+    if (!med) return { valor: doContrato, recebido: 0, ultimaData: null, entradas: [], cobrada: false };
     const total = num(med.valorTotal);
     const parte = total > 0 && doContrato > 0 ? Math.min(1, doContrato / total) : 1;
     const { porMed, brutas } = await recebidoDasMedicoes(db, empresaId, [med.id]);
     const r = porMed.get(med.id) ?? { aCobrar: 0, recebido: 0 };
     const f = { daVenda: round2(num(med.valorLiquido) * parte), aCobrar: round2(r.aCobrar), recebido: round2(r.recebido) };
     const entradas = entradasDaFatura(f, brutas.get(med.id) ?? []);
-    return { valor: f.daVenda, recebido: round2(entradas.reduce((s, e) => s + e.valor, 0)), ultimaData: entradas[entradas.length - 1]?.data ?? null, cobrada: true };
+    return { valor: f.daVenda, recebido: round2(entradas.reduce((s, e) => s + e.valor, 0)), ultimaData: entradas[entradas.length - 1]?.data ?? null, entradas, cobrada: true };
   }
   // Sem fatura viva: a previsão recebida direto (sem medição) vale; cancelada/excluída, nada
   if (previsao && !previsao.medicaoId && !previsao.excluidaEm && previsao.status !== "CANCELADO") {
@@ -69,9 +71,9 @@ export async function mensalidadeDoContrato(db: Db, empresaId: string, contrato:
     if (previsao.status === "RECEBIDO" && !entradas.length && previsao.dataRecebimento) entradas.push({ data: previsao.dataRecebimento, valor: num(previsao.valor) });
     entradas.sort((a, b) => a.data.getTime() - b.data.getTime());
     const recebido = Math.min(num(previsao.valor), entradas.reduce((s, e) => s + e.valor, 0));
-    return { valor: num(previsao.valor), recebido: round2(recebido), ultimaData: entradas[entradas.length - 1]?.data ?? null, cobrada: true };
+    return { valor: num(previsao.valor), recebido: round2(recebido), ultimaData: entradas[entradas.length - 1]?.data ?? null, entradas, cobrada: true };
   }
-  return { valor: doContrato, recebido: 0, ultimaData: null, cobrada: false };
+  return { valor: doContrato, recebido: 0, ultimaData: null, entradas: [], cobrada: false };
 }
 
 /** As competências que o contrato já cobra (previsões e faturas mensais) — a janela "enquanto ativo" cresce por elas */
@@ -87,7 +89,7 @@ async function competenciasCobradas(db: Db, empresaId: string, contratoId: strin
 async function paradoDesde(db: Db, c: { id: string; status: string; atualizadoEm: Date }): Promise<string | null> {
   if (c.status === "ATIVO") return null;
   const saida = await db.contratoHistoricoStatus.findFirst({
-    where: { contratoId: c.id, statusAnterior: "ATIVO", statusNovo: { not: "ATIVO" } }, orderBy: { createdAt: "desc" }, select: { createdAt: true },
+    where: { contratoId: c.id, statusAnterior: "ATIVO", statusNovo: { not: "ATIVO" } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { createdAt: true },
   });
   return competenciaDe(saida?.createdAt ?? c.atualizadoEm);
 }
@@ -260,17 +262,24 @@ export async function sincronizarContratosNaTransacao(tx: Tx, empresaId: string,
       const ja = round2(c.lancamentos.reduce((s, l) => s + num(l.valor), 0));
       const substituida = c.papel === PAPEL_SUBSTITUIDO;
       // Nada liberado ainda: o previsto acompanha a mensalidade (reajuste) e zera se o contrato parou antes dela
+      let valor = num(c.valor);
       if (!substituida && !c.lancamentos.length && base === "PERC_MENSALIDADE") {
         const previsto = coberta ? valorDaMensalidade(num(c.taxa), m.valor) : 0;
+        valor = previsto;
         if (Math.abs(previsto - num(c.valor)) >= 0.01) await tx.comissao.update({ where: { id: c.id }, data: { valor: previsto, baseValor: m.valor } });
       }
-      const alvo = substituida ? 0 : alvoDaParte({ base, taxa: num(c.taxa), valor: num(c.valor), recebido: m.recebido, mensalidade: m.valor, coberta, jaLiberado: ja });
+      const alvo = substituida ? 0 : alvoDaParte({ base, taxa: num(c.taxa), valor, recebido: m.recebido, mensalidade: m.valor, coberta, jaLiberado: ja });
       const mov = movimentoNecessario(alvo, ja);
       if (!mov) continue;
+      // Como na venda (PJ4): cada parte da liberação no mês em que o dinheiro entrou
+      if (mov.tipo === "LIBERACAO") {
+        for (const p of liberacaoPorMes({ valorComissao: valor, totalVenda: m.valor, jaLiberado: ja, valor: mov.valor, entradas: m.entradas, reserva: m.ultimaData ?? agora }))
+          lancamentos.push({ empresaId, comissaoId: c.id, usuarioId: c.usuarioId, tipo: mov.tipo, valor: p.valor, data: p.data, motivo: MOTIVO_MENSALIDADE });
+        continue;
+      }
       lancamentos.push({
-        empresaId, comissaoId: c.id, usuarioId: c.usuarioId, tipo: mov.tipo, valor: mov.valor,
-        data: mov.tipo === "ESTORNO" ? agora : m.ultimaData ?? agora,
-        motivo: substituida ? MOTIVO_TROCA_CONTRATO : mov.tipo === "ESTORNO" ? MOTIVO_ESTORNO_MENSALIDADE : MOTIVO_MENSALIDADE,
+        empresaId, comissaoId: c.id, usuarioId: c.usuarioId, tipo: mov.tipo, valor: mov.valor, data: agora,
+        motivo: substituida ? MOTIVO_TROCA_CONTRATO : MOTIVO_ESTORNO_MENSALIDADE,
       });
     }
   }

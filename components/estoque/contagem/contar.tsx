@@ -200,7 +200,7 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
         <form onSubmit={(e) => { e.preventDefault(); void procurar(busca); }} className="flex gap-2">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2" />
-            <input value={busca} onChange={(e) => { setBusca(e.target.value); setParaIncluir(null); }} enterKeyHint="search" placeholder="Nome ou código" aria-label="Procurar produto" data-busca
+            <input value={busca} onChange={(e) => { setBusca(e.target.value); setParaIncluir(null); }} enterKeyHint="search" placeholder="Nome ou código" aria-label="Pesquisar produto" data-busca
               className="w-full h-12 rounded-lg border border-surface-campo pl-9 pr-3 text-base focus:outline-none focus:ring-4 focus:ring-acento/15" />
           </div>
           <button type="button" onClick={() => setLeitor(true)} aria-label="Ler código de barras" className="h-12 w-12 rounded-lg border border-surface-border inline-flex items-center justify-center" data-abrir-leitor>
@@ -252,7 +252,7 @@ export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemI
       )}
 
       {aberta && (
-        <div className="fixed bottom-0 inset-x-0 bg-white border-t border-surface-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="fixed bottom-[calc(4rem+var(--area-segura-baixo))] lg:bottom-0 inset-x-0 z-20 bg-white border-t border-surface-border p-3 lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <button type="button" onClick={concluir} className="w-full max-w-lg mx-auto block rounded-lg bg-primary-500 text-white h-12 font-semibold" data-concluir>
             Concluir contagem
           </button>

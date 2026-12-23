@@ -37,7 +37,7 @@ export function SetoresConfigSecao({ valor, onValor, onErro }: { valor: SetoresC
   return (
     <div className="space-y-3 border-t border-surface-border pt-5 mt-5" data-secao-setores>
       <h3 className="text-base font-semibold text-ink flex items-center gap-1.5">Setores
-        <Dica rotulo="Setores" texto="Cada setor (Financeiro, RH…) vira uma conversa à parte no Chat do app, na ordem desta lista. Só quem atende o setor e o administrador leem; o resto do escritório e o líder da equipe não. Setor não se apaga: inativo, a conversa fica só para leitura." />
+        <Dica rotulo="Setores" texto="Cada setor (Financeiro, RH…) vira uma conversa à parte no Chat do app, lida só por quem atende o setor e pelo administrador. Setor inativo deixa a conversa só para leitura." />
       </h3>
       <input ref={arquivo} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" data-arquivo-setor
         aria-label="Imagem do setor" tabIndex={-1}

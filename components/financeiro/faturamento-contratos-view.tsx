@@ -154,7 +154,7 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
       if (d.execucao?.erro || (s && retentavel(s))) toast(d.execucao?.erro ?? "Ainda não deu certo.", "erro");
       else toast("Cobrança enviada.");
       router.refresh();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
   }
 
   return (
@@ -163,7 +163,7 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
         <div className="flex items-center gap-3">
           <div className="p-2 bg-surface-alt rounded-lg"><CalendarClock className="w-5 h-5 text-ink-muted" /></div>
           <h1 className="page-title">Faturamento de contratos</h1>
-          <Dica rotulo="Faturamento de contratos" texto="Os contratos com “Faturamento automático” ligado. Todo dia de manhã a rotina cria a medição no dia de faturamento e segue para a aprovação. Se algo falhar, ela tenta de novo nos 2 dias seguintes e depois avisa no sino. Os contratos sem faturamento automático aparecem no fim, para cobrar pelo “Faturar o mês”." />
+          <Dica rotulo="Faturamento de contratos" texto="No dia de faturamento, a rotina da manhã cria a medição e segue para a aprovação; se falhar, tenta de novo por 2 dias e avisa no sino. Os contratos sem faturamento automático ficam no fim, para o “Faturar o mês”." />
         </div>
         <div className="flex items-center gap-2">
           <Link href="/financeiro/contas-receber?fatura=1" className="btn-secondary" data-ver-medicoes>Ver faturas</Link>

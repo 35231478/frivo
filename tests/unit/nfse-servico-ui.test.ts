@@ -77,7 +77,8 @@ async function abrir(permissoes: Permissoes, o: { role?: string; novo?: boolean;
   if (o.novo) await clicar(document.querySelector('[data-acao="novo-cadastro"]'));
   else await abrirServico(o.nome ?? "Limpeza de split");
 }
-const fechar = () => clicar([...document.querySelectorAll("button")].find((b) => texto(b) === "Cancelar"));
+// O rodapé do registro: Fechar à esquerda, Salvar à direita (decisão do Edione, #1347 com #1344)
+const fechar = () => clicar([...document.querySelectorAll("button")].find((b) => texto(b) === "Fechar"));
 
 /** O controle do campo pelo rótulo (label ligado por htmlFor) */
 function campo<T extends HTMLElement = HTMLInputElement>(rotulo: string): T {
@@ -115,11 +116,11 @@ async function salvar() {
 }
 
 describe("Layout da seção fiscal", () => {
-  it("cinco blocos na ordem, cada campo no seu bloco, duas colunas onde cabe", async () => {
+  it("seis blocos na ordem (Impostos por cidade de prestação: Frente F, item 7), cada campo no seu bloco, duas colunas onde cabe", async () => {
     await abrir(GESTOR_FISCAL);
     const secao = document.querySelector("[data-secao-fiscal]")!;
     // Reforma tributária (IBS/CBS) entra antes da Discriminação (tests/unit/ibscbs-servico-ui.test.ts)
-    expect([...secao.querySelectorAll("section")].map((s) => s.getAttribute("aria-label"))).toEqual(["Classificação do serviço", "Tributação", "Retenções na fonte", "Reforma tributária (IBS/CBS)", "Discriminação"]);
+    expect([...secao.querySelectorAll("section")].map((s) => s.getAttribute("aria-label"))).toEqual(["Classificação do serviço", "Tributação", "Retenções na fonte", "Impostos por cidade de prestação", "Reforma tributária (IBS/CBS)", "Discriminação"]);
     expect(rotulosEm(bloco("Classificação do serviço"))).toEqual(["Código do serviço (LC 116)", "Código municipal", "CNAE", "Usar o CNAE principal da empresa"]);
     expect(rotulosEm(bloco("Tributação"))).toEqual(["Tributação do ISS", "Alíquota de ISS (%)", "ISS devido no local da prestação"]);
     // Retenções: ISS retido + "Reter" federal com a alíquota ao lado (Simples Nacional: desmarcados)
@@ -132,9 +133,9 @@ describe("Layout da seção fiscal", () => {
     const grade = (rotulo: string) => campo(rotulo).closest(".grid")!.className;
     for (const r of ["Código municipal", "Tributação do ISS", "Alíquota de ISS (%)"]) expect(grade(r)).toContain("grid-cols-1 sm:grid-cols-2");
     expect(campo("Código do serviço (LC 116)").closest(".grid")).toBeNull();
-    // seção abaixo do título; "Outros tributos" (só a observação, na largura toda) logo depois
+    // seção abaixo do título; "Outros tributos" (só a observação, na largura toda) logo depois; o histórico de preço fecha a ficha
     const titulos = [...document.querySelectorAll("h4")].map(texto);
-    expect(titulos.slice(-2)).toEqual(["Dados fiscais (NFS-e)", "Outros tributos"]);
+    expect(titulos.slice(-3)).toEqual(["Dados fiscais (NFS-e)", "Outros tributos", "Histórico de preço"]);
     expect(campo("Observação fiscal").closest("[data-grupo-colunas]")!.className).toContain("sm:grid-cols-2");
     expect(campo("Observação fiscal").closest(".flex-col")!.className).toContain("sm:col-span-2");
   });
@@ -459,7 +460,7 @@ describe("ISS por município: legenda e atalho na seção fiscal", () => {
   it("com o Fiscal: a legenda à vista no bloco Tributação e o atalho para Dados fiscais já na seção (em outra aba)", async () => {
     await abrir(GESTOR_FISCAL);
     expect(bloco("Tributação").contains(legenda())).toBe(true);
-    expect(texto(legenda()!.querySelector("span"))).toBe("Alíquota e ISS retido: prevalece a cidade onde o ISS é devido, se estiver em ISS por município.");
+    expect(texto(legenda()!.querySelector("span"))).toBe("Alíquota e ISS retido: prevalece a cidade onde o ISS é devido (abaixo, ou em ISS por município).");
     expect(texto(atalho())).toBe("ISS por município");
     expect(atalho()!.getAttribute("href")).toBe("/configuracoes?aba=comercial&secao=dados-fiscais#iss-municipios");
     // em outra aba: o serviço aberto (e o que já foi digitado) não se perde
@@ -469,7 +470,7 @@ describe("ISS por município: legenda e atalho na seção fiscal", () => {
 
   it("sem o Fiscal: a legenda fica, o atalho não aparece (Dados fiscais pedem Financeiro › Fiscal)", async () => {
     await abrir(GESTOR);
-    expect(texto(legenda())).toBe("Alíquota e ISS retido: prevalece a cidade onde o ISS é devido, se estiver em ISS por município.");
+    expect(texto(legenda())).toBe("Alíquota e ISS retido: prevalece a cidade onde o ISS é devido (abaixo, ou em ISS por município).");
     expect(atalho()).toBeNull();
   });
 });

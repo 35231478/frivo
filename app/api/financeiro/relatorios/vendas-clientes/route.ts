@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   const u = session.user!;
   if (!pode(u.permissoes, "financeiro", "contasReceber", u.role)) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
-  if (!(await temModulo(u.empresaId, "financeiro"))) return NextResponse.json({ erro: "Módulo desativado" }, { status: 403 });
+  if (!(await temModulo(u.empresaId, "financeiro"))) return NextResponse.json({ erro: "Módulo desligado. Ligue em Configurações › Módulos." }, { status: 403 });
 
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const agora = new Date();
@@ -29,5 +29,5 @@ export async function GET(req: NextRequest) {
   const tabela = r.maiores
     ? tabelaMaioresClientes(r.maiores, { rotuloPeriodo: r.periodo.rotulo, arquivo: arquivoVendas("vendas-por-cliente", r.periodo.dias, r.periodo.mes) })
     : tabelaSemComprar(r.semComprar!.linhas, { minimo: r.minimo, arquivo: r.minimo ? `clientes-sem-comprar-${r.minimo}-dias` : "clientes-sem-comprar" });
-  return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora });
+  return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora, quem: u });
 }

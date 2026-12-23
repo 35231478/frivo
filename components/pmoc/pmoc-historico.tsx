@@ -19,7 +19,7 @@ export function PmocHistorico({ pmocId }: { pmocId: string }) {
       if (!vivo) return;
       if (!r.ok) setErro(d.erro ?? "Não foi possível carregar o histórico.");
       else setLinhas(Array.isArray(d.historico) ? d.historico : []);
-    }).catch(() => { if (vivo) setErro("Erro de conexão."); });
+    }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [pmocId]);
 
