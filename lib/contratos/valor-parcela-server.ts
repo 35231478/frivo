@@ -1,6 +1,8 @@
 /** FX-11: o valor da parcela prevista do contrato, que a fatura cobra e o cancelamento devolve. Regra em lib/contratos/valor-contrato. */
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { valorProprioDaParcela } from "@/lib/contratos/valor-contrato";
+import { desdeDoReajuste } from "@/lib/contratos/reajuste";
+import { partesBR } from "@/lib/fuso";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -18,4 +20,32 @@ export async function valoresPrevistos(db: Db, contratoIds: string[], ano: numbe
 export async function valorProprioDaConta(db: Db, contaReceberId: string): Promise<number | null> {
   const ev = await db.contaReceberEvento.findMany({ where: { contaReceberId, tipo: "EDITADA" }, orderBy: { criadoEm: "desc" }, select: { detalhe: true } });
   return valorProprioDaParcela(ev.map((e) => e.detalhe));
+}
+
+/**
+ * O valor do contrato EM CADA competência: `vigente(id, ano, mes)`, em reais. O reajuste aplicado em dezembro para
+ * janeiro já muda o contrato, mas dezembro ainda é do valor antigo: antes da 1ª cobrança do reajuste vale o valor
+ * anterior dele. Usado onde não há parcela prevista para dizer o valor (previsão nova ou que volta, fatura cancelada).
+ * Valor mudado à mão depois do reajuste: a corrente se quebra e vale o do contrato, como sempre.
+ */
+export async function valoresVigentes(db: Db, contratos: readonly { id: string; valorMensal: unknown }[]): Promise<(id: string, ano: number, mes: number) => number> {
+  const atual = new Map(contratos.map((c) => [c.id, Number(c.valorMensal ?? 0)]));
+  const reajustes = contratos.length ? await db.reajusteContrato.findMany({
+    where: { contratoId: { in: contratos.map((c) => c.id) }, situacao: "APLICADO", desfeitoEm: null, anoReferencia: { not: null }, mesReferencia: { not: null } },
+    select: { contratoId: true, anoReferencia: true, mesReferencia: true, valorAnterior: true, valorNovo: true, data: true, contrato: { select: { periodicidade: true, nfseReferencia: true } } },
+    orderBy: [{ data: "desc" }, { criadoEm: "desc" }],
+  }) : [];
+  const centavos = (v: unknown) => Math.round(Number(v) * 100);
+  return (id, ano, mes) => {
+    let valor = atual.get(id) ?? 0;
+    for (const r of reajustes) {
+      if (r.contratoId !== id) continue;
+      if (centavos(r.valorNovo) !== centavos(valor)) break;
+      const p = partesBR(r.data);
+      const desde = desdeDoReajuste(r.contrato, { ano: r.anoReferencia!, mes: r.mesReferencia! }, { ano: p.ano, mes: p.mes + 1 });
+      if (ano * 12 + mes >= desde.ano * 12 + desde.mes) break;
+      valor = Number(r.valorAnterior);
+    }
+    return valor;
+  };
 }

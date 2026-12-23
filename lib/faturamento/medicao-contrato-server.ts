@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { calcularVencimento } from "@/lib/medicao-helpers";
 import { itensFaturaveisDaOs, orcamentoJaFaturado, osJaFaturada, travarParaFaturar } from "@/lib/faturamento-os";
 import { detalheSoEstaParcela } from "@/lib/contratos/valor-contrato";
-import { valoresPrevistos, valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
+import { valoresPrevistos, valoresVigentes, valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
 import { descricaoDaLinha, itensDaCobranca, itensDaParcela, subtotalDoItem, totaisDoContrato } from "@/lib/contratos/itens";
 import { camposDaCobranca, descricaoDaCobranca, passoCobranca, rotuloReferencia, valorMensalDe, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
 import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
@@ -170,11 +170,14 @@ export async function montarFatura(o: EntradaFatura) {
   let descontoContratos = 0;
   // FX-11: a fatura cobra a parcela prevista. O valor combinado só para ela vale aqui, com os itens na proporção
   const previstos = await valoresPrevistos(prisma, o.contratos.map((c) => c.id), ano, mes);
+  const vigente = await valoresVigentes(prisma, o.contratos); // sem previsão: o valor do contrato naquele mês
   for (const ct of o.contratos) {
     if (valorMensalDe(ct) <= 0) continue;
     const doContrato = itensDaCobranca({ ...ct, itens: itensGravados.filter((i) => i.contratoId === ct.id) });
     const descontoCt = { tipo: ct.descontoTipo, valor: ct.desconto != null ? Number(ct.desconto) : null };
-    const { itens: linhas, desconto } = itensDaParcela(doContrato, descontoCt, previstos.get(ct.id) ?? totaisDoContrato(doContrato, descontoCt).liquido);
+    const noMes = vigente(ct.id, ano, mes);
+    const semPrevisao = noMes !== valorMensalDe(ct) ? noMes : totaisDoContrato(doContrato, descontoCt).liquido;
+    const { itens: linhas, desconto } = itensDaParcela(doContrato, descontoCt, previstos.get(ct.id) ?? semPrevisao);
     descontoContratos += desconto;
     if (desconto) descontoPorGrupo.set(`contrato:${ct.id}`, desconto);
     for (const it of linhas) {
@@ -363,8 +366,9 @@ export async function gerarMedicaoDeContratos(o: EntradaFatura): Promise<Resulta
 
     // C6/D3: a medição É a cobrança da previsão — liga a conta PREVISTO de cada contrato (sem criar
     // conta nova). Competência sem previsão (contrato antigo): cria uma já ligada. Segue PREVISTO até a aprovação/NF.
+    const vigente = await valoresVigentes(tx, o.contratos);
     for (const ct of o.contratos) {
-      const valorCt = valorMensalDe(ct);
+      const valorCt = valorMensalDe(ct) > 0 ? vigente(ct.id, ano, mes) : 0;
       if (valorCt <= 0) continue;
       const previsao = await tx.contaReceber.findFirst({ where: { contratoId: ct.id, refAno: ano, refMes: mes, status: "PREVISTO", medicaoId: null } });
       if (previsao) {

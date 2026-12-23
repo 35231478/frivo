@@ -61,7 +61,7 @@ export interface ContratoParaVer {
   faturamentoAutomatico: boolean; aprovacaoAutomatica: boolean; emitirNfseAuto: boolean; emitirBoletoAuto: boolean; reembolsaDespesas: boolean;
   nfseSoQuandoPago?: boolean; emailDetalhesDia?: number | null;
   reajusteAtivo: boolean; reajusteIndice: string | null; reajustePercentual: number | null; reajusteMesAniversario: number | null;
-  reajusteAdiadoAte: Data | null; reajusteNotificar: boolean; reajusteNotificarDias: number | null;
+  reajusteAdiadoAte: Data | null; reajusteExigeAceite?: boolean; reajusteNotificar: boolean; reajusteNotificarDias: number | null;
   responsavelTecnico: { id: string; nome: string; crea: string | null; formacao?: string | null; registroUf?: string | null; rnp?: string | null } | null; exibirRTPDF: boolean;
   artNumero: string | null; artVencimento: Data | null;
   prazosAtendimento: RegraAtendimento[];
@@ -242,11 +242,12 @@ function PainelContrato({ contrato: c, veClientes, diasAviso, podeEditar }: Cont
               ["Índice", c.reajusteIndice ? LABELS_INDICE_REAJUSTE[c.reajusteIndice] ?? c.reajusteIndice : null],
               ["Percentual ao ano", c.reajusteIndice === "PERCENTUAL_FIXO" && c.reajustePercentual != null ? `${c.reajustePercentual.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}%` : null],
               ["Mês de aniversário", c.reajusteMesAniversario ? LABELS_MES[c.reajusteMesAniversario] : "O mês do início"],
+              ...(c.reajusteExigeAceite ? [["Pede o aceite do cliente", "Sim"] as [string, string]] : []),
               ["Avisar antes do aniversário", c.reajusteNotificar ? `Sim${c.reajusteNotificarDias != null ? `, ${c.reajusteNotificarDias} dias antes` : ""}` : "Não"],
               ["Último reajuste", textoUltimoReajuste(c.reajustes) ?? "Nenhum aplicado ainda"],
             ]} />
             <ProximoReajuste
-              c={c} comSugestao podeDecidir={podeEditar}
+              c={{ ...c, itens: c.itens?.map((i) => ({ ...i, servicoId: null })), desconto: { tipo: c.descontoTipo ?? null, valor: c.desconto ?? null } }} comSugestao podeDecidir={podeEditar}
               decididos={c.reajustes.map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number")}
             />
           </div>

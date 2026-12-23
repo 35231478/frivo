@@ -2398,6 +2398,8 @@ model Contrato {
   reajusteNotificarDias  Int?            @map("reajuste_notificar_dias")
   /// PR4: "Adiar" esconde a sugestão de reajuste até esta data
   reajusteAdiadoAte      DateTime?       @map("reajuste_adiado_ate") @db.Date
+  /// O contrato pede o aceite do cliente: o reajuste só é aplicado com o aceite registrado
+  reajusteExigeAceite    Boolean         @default(false) @map("reajuste_exige_aceite")
 
   // Alertas e renovação
   alertaDias                Int?    @default(30) @map("alerta_dias")
@@ -2480,6 +2482,7 @@ model Contrato {
   relatorios           RelatorioOs[]
   anexos               AnexoContrato[]
   reajustes            ReajusteContrato[]
+  reajustesPreparo     ReajustePreparo[]
   historicoStatus      ContratoHistoricoStatus[]
   recorrenciasLocais   ContratoRecorrenciaLocal[]
   pmocs                Pmoc[]
@@ -2636,6 +2639,8 @@ model ReajusteContrato {
   desfeitoEm      DateTime?      @map("desfeito_em")
   desfeitoPorNome String?        @map("desfeito_por_nome")
   anoDesfeito     Int?           @map("ano_desfeito")
+  /// Os itens e o desconto do contrato antes do reajuste: o Desfazer devolve os mesmos preços (sem sobra de centavo)
+  itensAntes      Json?          @map("itens_antes")
 
   contrato Contrato @relation(fields: [contratoId], references: [id], onDelete: Cascade)
   usuario  Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
@@ -2643,6 +2648,34 @@ model ReajusteContrato {
   @@unique([contratoId, anoReferencia])
   @@index([usuarioId])
   @@map("reajustes_contrato")
+}
+
+/// O preparo do reajuste de um aniversário, antes de aplicar (um por contrato × ano): o índice e o percentual informados,
+/// a carta gerada ou enviada e o aceite do cliente. Carta e aceite guardam o valor novo que mostravam: mudou, não valem mais.
+model ReajustePreparo {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  contratoId      String    @map("contrato_id")
+  anoReferencia   Int       @map("ano_referencia")
+  indice          String?
+  percentual      Decimal?  @db.Decimal(6, 3)
+  cartaEm         DateTime? @map("carta_em")
+  cartaPorNome    String?   @map("carta_por_nome")
+  /// O e-mail para onde a carta foi (nulo: só gerada em PDF)
+  cartaEmail      String?   @map("carta_email")
+  cartaValorNovo  Decimal?  @map("carta_valor_novo") @db.Decimal(10, 2)
+  aceiteEm        DateTime? @map("aceite_em") @db.Date
+  aceiteNome      String?   @map("aceite_nome")
+  aceitePorNome   String?   @map("aceite_por_nome")
+  aceiteValorNovo Decimal?  @map("aceite_valor_novo") @db.Decimal(10, 2)
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  atualizadoEm    DateTime  @default(now()) @updatedAt @map("atualizado_em")
+
+  contrato Contrato @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+
+  @@unique([contratoId, anoReferencia])
+  @@index([empresaId])
+  @@map("reajustes_preparo")
 }
 
 // tabela de junção contrato <-> unidade

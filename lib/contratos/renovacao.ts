@@ -120,12 +120,12 @@ export const motivoDaRenovacao = (fimAnterior: string, fimNovo: string, reajuste
   `Renovação: vigência de ${dataDaChave(fimAnterior)} para ${dataDaChave(fimNovo)}${reajusteTexto ? `. ${reajusteTexto}` : ""}`;
 
 /**
- * O reajuste que vai junto da renovação: o aniversário que já chegou (pendente ou adiado) pode ser aplicado ali; o que
- * ainda vem chegando fica para Contratos › Reajustes no mês dele (o reajuste nunca é antecipado nem automático).
+ * O reajuste que vai junto da renovação: o que já pode ser aplicado (o aniversário chegou ou é no mês que vem, com o
+ * percentual e o aceite que o contrato pede) vai ali, se a pessoa marcar; o resto fica para Contratos › Reajustes.
  */
 export function reajusteNaRenovacao(s: SugestaoReajuste | null): { aplicavel: boolean; sugestao: SugestaoReajuste } | null {
-  if (!s) return null;
-  return { aplicavel: s.situacao === "PENDENTE" || s.situacao === "ADIADO", sugestao: s };
+  if (!s || !s.percentual) return null;
+  return { aplicavel: s.aplicavel, sugestao: s };
 }
 
 /**

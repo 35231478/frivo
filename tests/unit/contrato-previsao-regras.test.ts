@@ -85,7 +85,7 @@ describe("o que mudou na cobrança", () => {
 describe("plano de sincronização das previsões abertas", () => {
   const todas = [prev("out", 2026, 10), prev("nov", 2026, 11), prev("dez", 2026, 12), prev("jan", 2027, 1, 900), prev("abr", 2027, 4)];
   it("nada mudou → nada a fazer", () => {
-    expect(planoSincronizacao(todas, base, { valor: false, vencimento: false }, HOJE)).toEqual({ atualizar: [], cancelar: [] });
+    expect(planoSincronizacao(todas, base, { valor: false, vencimento: false }, HOJE)).toEqual({ atualizar: [], cancelar: [], preservadas: 0 });
   });
   it("valor novo: da competência corrente em diante, com o de → para; o mês passado aberto fica", () => {
     const p = planoSincronizacao(todas, { ...base, valorMensal: 1200 }, { valor: true, vencimento: false }, HOJE);

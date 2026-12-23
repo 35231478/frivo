@@ -572,7 +572,7 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
     expect([corpo.faturamentoAutomatico, corpo.emitirNfseAuto, corpo.emitirBoletoAuto]).toEqual([false, false, false]);
   });
 
-  it("PR4: reajuste anual — sugere no aniversário (com link para decidir), mostra o próximo, histórico com quem decidiu; índice não sugere", async () => {
+  it("PR4: reajuste anual — sugere no aniversário (com link para decidir), mostra o próximo, histórico com quem decidiu; índice mostra o mês", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-15T15:00:00.000Z"));
     try {
@@ -591,12 +591,12 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
       await act(async () => { mes.value = "3"; mes.dispatchEvent(new Event("change", { bubbles: true })); });
       await flush();
       expect(sp($("[data-proximo-reajuste]")!.textContent!)).toBe("Próximo reajuste: mar/2027 · R$ 1.000,00 → R$ 1.050,00");
-      // Índice (IPCA): não sugere
+      // Índice (IPCA): mostra o mês; o percentual é informado em Reajustes
       const ind = $<HTMLSelectElement>('select[name="reajusteIndice"]')!;
       await act(async () => { ind.value = "IPCA"; ind.dispatchEvent(new Event("change", { bubbles: true })); });
       await flush();
-      expect($("[data-proximo-reajuste]")).toBeNull();
-      expect(caixa.textContent).toContain("Só o percentual fixo gera a sugestão.");
+      expect($("[data-proximo-reajuste]")!.textContent).toBe("Próximo reajuste: mar/2027 · IPCA");
+      expect(caixa.textContent).toContain("O percentual é informado em Contratos › Reajustes.");
       await act(async () => root.unmount());
       caixa.remove();
 
