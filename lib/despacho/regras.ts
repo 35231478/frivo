@@ -23,8 +23,6 @@ export const MSG_SEM_AGENDAMENTO = "Sem agendamento: informe o dia.";
 /** Outra pessoa mudou a visita enquanto o lote rodava */
 export const MSG_VISITA_MUDOU = "Visita alterada por outra pessoa. Atualize a lista e tente de novo.";
 export const MSG_NAO_E_DO_TECNICO = "A visita não é deste técnico.";
-/** VO-45: outra pessoa mudou a visita entre a leitura e a gravação */
-export const MSG_ATIVIDADE_MUDOU = "Alterada por outra pessoa. Atualize a lista e tente de novo.";
 export const MSG_MESMO_TECNICO = "Escolha outro técnico para cobrir.";
 
 export const ROTULO_ACAO_LOTE: Record<AcaoLoteAtividades, string> = {
