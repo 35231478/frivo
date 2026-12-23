@@ -61,7 +61,6 @@ export async function horasSemDobra(db: Db, empresaId: string, alvos: readonly A
       ],
     },
     select: { id: true, iniciadaEm: true, concluidaEm: true, ...SELECT_QUEM_CONTA, pausas: { select: { inicio: true, fim: true } } },
-    take: 2000,
   });
   return horasPartilhadas(validas, outras, agora);
 }

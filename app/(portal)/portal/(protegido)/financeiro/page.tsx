@@ -16,6 +16,8 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { valoresDoRecibo } from "@/lib/financeiro/recibo";
 import { semNomeDoCliente } from "@/lib/portal/descricao";
 import { FaturaParaAprovar } from "@/components/portal/fatura-para-aprovar";
+import { ValoresDaFatura } from "@/components/portal/valores-da-fatura";
+import { aPagarDaFatura } from "@/lib/financeiro/retencoes";
 import { resumoDaFatura } from "@/lib/portal/fatura-portal";
 import { notasDoCliente } from "@/lib/portal/notas-portal-server";
 import { linhasDeNotas } from "@/lib/portal/notas-portal";
@@ -39,7 +41,7 @@ export default async function PortalFinanceiro() {
       where: { empresaId: user.empresaId, clienteId: user.clienteId, status: "AGUARDANDO_APROVACAO" },
       // PC2-11: as OS e os itens do que se aprova
       select: {
-        id: true, numero: true, mes: true, ano: true, valorLiquido: true, tokenPublico: true,
+        id: true, numero: true, mes: true, ano: true, valorLiquido: true, valorRetencoes: true, tokenPublico: true,
         itens: { orderBy: { ordem: "asc" }, select: { descricao: true, quantidade: true, valorTotal: true, ordemServico: { select: { numero: true } } } },
       },
       orderBy: { criadoEm: "desc" },
@@ -49,7 +51,7 @@ export default async function PortalFinanceiro() {
       select: {
         id: true, numero: true, descricao: true, valor: true, valorRecebido: true, dataVencimento: true, status: true,
         boletoId: true, boletoStatus: true, boletoPdfUrl: true, boletoUrl: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true, boletoPixCopiaECola: true,
-        medicao: { select: { boletoUrl: true, boletoCodigoBarras: true } },
+        medicao: { select: { boletoUrl: true, boletoCodigoBarras: true, valorLiquido: true, valorRetencoes: true } },
         ...SELECT_SERIE_RECEBER,
       },
       orderBy: { dataVencimento: "asc" },
@@ -73,7 +75,11 @@ export default async function PortalFinanceiro() {
 
   // O cliente vê o que falta pagar (a parte já paga de uma conta não aparece de novo)
   // Boleto cancelado, vencido ou pago no banco não é oferecido (o cliente pagaria um código que não vale)
-  const boletos = boletosBrutos.map((b) => ({ ...b, valor: saldoDaConta(b), boleto: boletoParaOCliente(b) }));
+  // Com impostos retidos, a conta da fatura inteira e ainda sem pagamento abre os três valores (o a pagar é o do boleto)
+  const boletos = boletosBrutos.map((b) => {
+    const valor = saldoDaConta(b), pagar = b.medicao ? aPagarDaFatura(b.medicao) : null;
+    return { ...b, valor, boleto: boletoParaOCliente(b), pagar: pagar && pagar.aPagar === valor ? pagar : null };
+  });
 
   const totalAberto = boletos.reduce((t, b) => t + Number(b.valor), 0);
   const vencidos = boletos.filter((b) => diaCivilPassou(b.dataVencimento)).length;
@@ -92,7 +98,7 @@ export default async function PortalFinanceiro() {
       <PortalSecao titulo="Aguardando aprovação" apoio={medicoes.length} corpo="lista" data-faturas-aprovacao>
           <div className="divide-y divide-surface-linha">
             {medicoes.map((m) => (
-              <FaturaParaAprovar key={m.id} numero={m.numero} mes={m.mes} ano={m.ano} valor={verValores ? Number(m.valorLiquido) : null}
+              <FaturaParaAprovar key={m.id} numero={m.numero} mes={m.mes} ano={m.ano} valor={verValores ? Number(m.valorLiquido) : null} pagar={aPagarDaFatura(m)}
                 token={m.tokenPublico} resumo={resumoDaFatura(m.itens)} podeAprovar={podeAprovar} />
             ))}
           </div>
@@ -120,7 +126,8 @@ export default async function PortalFinanceiro() {
                       <BoletoAcoes boletoUrl={b.boleto.url} codigoBarras={b.boleto.codigo} pix={b.boleto.pix}
                         semBoleto={{ pix: empresa?.pixChave ?? null, telefone: empresa?.telefone ?? null, email: empresa?.email ?? null }} />
                     </div>
-                    {verValores && <p className={cn("text-sm font-semibold tabular-nums shrink-0", vencido ? "text-atrasado-texto" : "text-ink")}>{formatarMoeda(Number(b.valor))}</p>}
+                    {verValores && b.pagar && <div className="shrink-0"><ValoresDaFatura pagar={b.pagar} /></div>}
+                    {verValores && !b.pagar && <p className={cn("text-sm font-semibold tabular-nums shrink-0", vencido ? "text-atrasado-texto" : "text-ink")}>{formatarMoeda(Number(b.valor))}</p>}
                   </div>
                 );
               })}
