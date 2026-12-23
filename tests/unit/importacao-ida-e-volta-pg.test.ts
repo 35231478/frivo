@@ -155,7 +155,8 @@ describe.skipIf(!URL_PG)("exportar, alterar e importar de volta (PostgreSQL real
   /** Uma célula alterada em cada cadastro, como a pessoa digita no Excel brasileiro */
   const ALTERACOES: [string, string, Record<string, string | number>, Record<string, unknown>][] = [
     ["clientes", "cA", { nome: "Padaria São João – Centro", telefone: "(21) 3333-0000" }, { nome: "Padaria São João – Centro", telefone: "(21) 3333-0000" }],
-    ["clientes", "cB", { cnpj_cpf: "11.444.777/0001-61" }, { cpfCnpj: "11.444.777/0001-61" }],
+    // Um CNPJ que não é de ninguém aqui: o do fornecedor f1 é recusado como cliente sem a coluna perfil (#1356)
+    ["clientes", "cB", { cnpj_cpf: "33.344.455/0001-83" }, { cpfCnpj: "33.344.455/0001-83" }],
     ["clientes", "cA", { tabela_preco: "atacado" }, { tabelaPrecoId: "tpA" }],
     ["unidades", "uA3", { nome: "Filial Icaraí" }, { nome: "Filial Icaraí" }],
     ["contatos", "k2", { cargo: "Zeladoria", nome: "Portaria" }, { cargo: "Zeladoria", nome: "Portaria" }],

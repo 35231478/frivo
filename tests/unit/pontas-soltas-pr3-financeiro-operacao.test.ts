@@ -23,6 +23,8 @@ const ficha = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/clientes/ficha-server", () => ({ carregarFichaCliente: vi.fn(async () => ficha.atual) }));
 const whats = vi.hoisted(() => ({ conversas: vi.fn(async (..._a: unknown[]) => [] as unknown[]) }));
 vi.mock("@/lib/whatsapp/os-server", () => ({ conversasDoCliente: (...a: unknown[]) => whats.conversas(...a) }));
+// O histórico do cadastro (Excluir) tem o teste dele em cadastro-unico-pg: aqui não há banco
+vi.mock("@/lib/clientes/exclusao-server", () => ({ clientesExcluiveis: vi.fn(async () => new Set<string>()) }));
 const banco = vi.hoisted(() => ({ conta: null as any }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {

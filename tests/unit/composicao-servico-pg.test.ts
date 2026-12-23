@@ -92,7 +92,7 @@ describe.skipIf(!URL_PG)("Kits + composição do serviço (PostgreSQL real)", ()
     expect((await kits("PATCH", { itens: [{ produtoId: ids.gas, quantidade: 1 }, { produtoId: ids.cap, quantidade: 1 }, { produtoId: ids.sup, quantidade: 4 }] }, ids.kit)).status).toBe(200);
     const itens = await prisma.kitMaterialItem.findMany({ where: { kitId: ids.kit }, orderBy: { ordem: "asc" } });
     expect(itens.map((i: any) => [i.produtoId, Number(i.quantidade), i.ordem])).toEqual([[ids.gas, 1, 0], [ids.cap, 1, 1], [ids.sup, 4, 2]]);
-    expect((await kits("PATCH", { itens: [{ produtoId: ids.outro, quantidade: 1 }] }, ids.kit)).json).toEqual({ erro: "Produto inválido(a)." });
+    expect((await kits("PATCH", { itens: [{ produtoId: ids.outro, quantidade: 1 }] }, ids.kit)).json).toEqual({ erro: "Produto: opção inválida. Escolha de novo." });
     expect(await prisma.kitMaterialItem.count({ where: { kitId: ids.kit } })).toBe(3);
   });
 
@@ -129,7 +129,7 @@ describe.skipIf(!URL_PG)("Kits + composição do serviço (PostgreSQL real)", ()
     expect((await impacto("produtos", ids.gas)).json.usos).toEqual(expect.arrayContaining([{ rotulo: "1 kit de material", total: 1 }, { rotulo: "1 serviço (materiais padrão)", total: 1 }]));
     logar(permissoesTotais(), "e2");
     expect((await impacto("kits-material", ids.kit)).status).toBe(404);
-    expect((await servicos("POST", { nome: "Roubo", materiais: [{ kitId: ids.kit, quantidade: 1 }] })).json).toEqual({ erro: "Kit de material inválido(a)." });
+    expect((await servicos("POST", { nome: "Roubo", materiais: [{ kitId: ids.kit, quantidade: 1 }] })).json).toEqual({ erro: "Kit de material: opção inválida. Escolha de novo." });
     expect((await custos(`${ids.gas},${ids.outro}`)).json).toEqual({ custos: {} }); // produtos da e1 não vazam para a e2
     logar();
     expect((await custos(`${ids.gas},${ids.cap},${ids.sup},${ids.outro}`)).json).toEqual({ custos: { [ids.gas]: 50, [ids.cap]: 30 } });

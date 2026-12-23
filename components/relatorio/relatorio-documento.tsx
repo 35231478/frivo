@@ -214,7 +214,7 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
       </div>
 
       {/* DOC-09: o rodapé único (a emissão já está no cabeçalho) */}
-      <RodapeDocumento empresa={empresa}>Documento eletrônico · Frivo</RodapeDocumento>
+      <RodapeDocumento empresa={empresa}>Documento eletrônico</RodapeDocumento>
     </div>
   );
 }

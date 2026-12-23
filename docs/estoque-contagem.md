@@ -48,6 +48,9 @@ o progresso (contados/itens) e "Recontar N" quando há recontagem pedida.
 - **A diferença aprovada entra sobre o saldo de agora** (operação nova `DIFERENCA_CONTAGEM` em `lib/estoque/regras`):
   o que entrou e saiu entre a contagem e a aprovação continua valendo. Ex.: contado 7,5 kg com o sistema em 10 → −2,5;
   entraram 5 kg depois → o saldo vai de 15 para 12,5.
+- **O mesmo produto em duas contagens abertas do mesmo local:** o ajuste já aprovado numa entra no saldo do sistema da
+  outra (na conferência e na aprovação). Ex.: sistema em 10 e as duas contam 8 → a primeira lança −2 e a segunda fica
+  sem diferença.
 - **Fila do celular:** o mesmo item reenviado não duplica (um item por produto na contagem); o que chega atrasado (contado
   antes do que já está gravado) não sobrescreve o mais novo.
 - **Não contado = fora do ajuste.** Item sem diferença não gera movimento.

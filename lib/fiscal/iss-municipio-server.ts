@@ -12,6 +12,7 @@
  * na cidade do cliente. O local dos equipamentos atendidos passa a valer antes do orçamento e do cliente.
  * O tomador da nota continua com o endereço do cliente (lib/nfse/emissao-server.ts, tomadorDe).
  */
+import { lembrar, type MemoLeituras } from "@/lib/memo-leituras";
 import { prisma } from "@/lib/prisma";
 import {
   chaveMunicipio, localDePrestacao, localUnico, regraDoBanco, regraDoLocal, regraServicoDoBanco, SELECT_REGRA_SERVICO, SEM_MUNICIPIOS,
@@ -154,9 +155,11 @@ export async function municipiosDosLocais(
  */
 export async function municipiosDasLinhas(
   empresaId: string, linhas: readonly OrigemLinha[], ctx: { clienteId: string; contratoId?: string | null },
+  memo?: MemoLeituras,
 ): Promise<MunicipiosDaLinha[]> {
-  const regras = await regrasIssSeHouver(empresaId);
+  // `memo` (lib/memo-leituras): as regras e o município do prestador lidos uma vez por empresa
+  const regras = await lembrar(memo, `regrasIss:${empresaId}`, () => regrasIssSeHouver(empresaId));
   if (!regras) return linhas.map(() => SEM_MUNICIPIOS);
-  const [locais, prestador] = await Promise.all([locaisDasLinhas(empresaId, linhas, ctx), municipioDoPrestador(empresaId)]);
+  const [locais, prestador] = await Promise.all([locaisDasLinhas(empresaId, linhas, ctx), lembrar(memo, `prestador:${empresaId}`, () => municipioDoPrestador(empresaId))]);
   return municipiosDosLocais(regras, locais, prestador);
 }
