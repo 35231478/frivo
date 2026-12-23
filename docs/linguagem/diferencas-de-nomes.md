@@ -139,13 +139,13 @@ Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (C
 | Estoque, operações (doc) | Adicionar entrada, Adicionar saída, Ajuste de custo médio | Entrada, Saída, Ajuste, Custo médio | Fica: são as abas da janela Nova movimentação |
 | Estoque, topo (doc) | Novo inventário, Exportar | Novo inventário, Exportar para o Excel | Igual |
 | Compras: pedidos, recorrentes e notas de compra | Falta print | Pedidos de compra, Recorrentes, Notas de compra | Falta print |
-| Clientes, topo e situação (doc) | Cadastrar cliente; Ativo, Inativo | Novo cliente; Arquivados | Fica: Clientes segue o Field (decisão de 11/12, `docs/os-field/cliques-cadastros.md`) |
+| Clientes, topo e situação (doc) | Cadastrar cliente; Ativo, Inativo | Novo cadastro; Inativos | Fica: a tela agora reúne clientes e fornecedores (cadastro único, 22/12), e o botão vale para os dois |
 
 ## Operacional (Field)
 
 | Tela | Field | Frivo | Resultado |
 |---|---|---|---|
-| Menu (print) | Atividades, Linha do tempo, Mapa, Ordens de serviço, Orçamentos, Contratos, Clientes, Equipamentos, Veículos, Colaboradores, Relatórios | Os mesmos | Igual |
+| Menu (print) | Atividades, Linha do tempo, Mapa, Ordens de serviço, Orçamentos, Contratos, Clientes, Equipamentos, Veículos, Colaboradores, Relatórios | Os mesmos; Clientes virou Clientes e fornecedores (22/12) | Fica: a tela mostra os dois |
 | Menu (print) | Calendário | Agenda | Fica: decisão do guia, repetida em 16/12 |
 | Menu (print) | Localizações | Locais | Fica: Local é o nome do guia |
 | Menu (print) | Estoques, Ativos, Cadastros | Estoque, Equipamentos e Frota, Configurações | Fica: menu aprovado em 16/12 |
@@ -169,7 +169,7 @@ Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (C
 | Equipamentos, colunas (print) | Número de série, Nome do modelo, Fim da garantia | Equipamento, Identificação, Garantia | Fica: três colunas juntam os dados do Field (`docs/os-field/cliques-cadastros.md`) |
 | Equipamentos, campo (print) | Número de série | Nº de série | Fica: abreviação usada em todas as telas, no app e na etiqueta |
 | Equipamentos, filtro (print) | Status | Status | Igual |
-| Clientes, colunas (print) | Nome, CPF/CNPJ, Primeira visita, Última visita, Total de visitas, Média de avaliação | Os mesmos | Igual |
+| Clientes, colunas (print) | Nome, CPF/CNPJ, Primeira visita, Última visita, Total de visitas, Média de avaliação | Os mesmos, mais Tipo (cliente, fornecedor); Primeira visita começa oculta | Igual |
 | Clientes, topo (print) | Customizados, Importar Conta Azul | Não existem | Não é nome: o Frivo não tem os dois |
 | Colaboradores, coluna, filtro e campo (print) | Situação | Status | **Corrigido** |
 | Colaboradores, segundo filtro | Não existe no Field | Situação, para férias e documentos | **Corrigido** para Avisos, o nome da coluna. Dois filtros ficariam com o mesmo nome |
