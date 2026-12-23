@@ -323,7 +323,7 @@ describe("conversa com a IA (laço de ferramentas)", () => {
 
   it("recusa da IA vira mensagem curta", async () => {
     const { cliente } = clienteFalso([() => ({ stop_reason: "refusal", content: [] })]);
-    expect((await responderPergunta({ pergunta: "x", ctx: ctx(PRESETS.TECNICO), cliente })).resposta).toMatch(/Não posso/);
+    expect((await responderPergunta({ pergunta: "x", ctx: ctx(PRESETS.TECNICO), cliente })).resposta).toBe("Pedido fora do que o Frivo IA atende.");
   });
 
   it("sem chave: erro 503 claro (o resto do sistema não é afetado)", async () => {

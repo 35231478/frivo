@@ -8,6 +8,7 @@ import type { ListaIA } from "@/lib/ia/lista";
 import { ListaRespostaIA } from "@/components/ia/lista-resposta-ia";
 import { CartaoPropostaIA, textoDoDesfecho, type DesfechoProposta, type PropostaNaConversa } from "@/components/ia/cartao-proposta-ia";
 import { propostaValida } from "@/lib/ia/proposta";
+import { ESPERA_MAXIMA_MS, MSG_FALHA, falhaDoStatus } from "@/lib/ia/falhas-mensagens";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { corpoDaLeitura, resumoDaLeitura, type ResumoDocumento } from "@/components/financeiro/lancamento/ler-documento";
@@ -36,6 +37,8 @@ export interface Mensagem {
   propostas?: PropostaNaConversa[];
   /** O documento lido, em texto (o cartão com o "Abrir na Nova despesa") */
   documento?: ResumoDocumento;
+  /** Linhas fixas do servidor abaixo da resposta (registro com texto com cara de instrução) */
+  avisos?: string[];
 }
 
 /** Os arquivos que o clipe aceita: os mesmos do Ler documento (XML da NF-e, foto e PDF) */
@@ -184,18 +187,24 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
     setMensagens((m) => [...m, { papel: "usuario", texto: pergunta }]);
     setTexto("");
     setEnviando(true);
+    // A tela não fica esperando para sempre: passou do prazo, mensagem curta e o campo volta
+    const parar = new AbortController();
+    const prazo = setTimeout(() => parar.abort(), ESPERA_MAXIMA_MS);
     try {
       const res = await fetch("/api/ia/chat", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pergunta, historico }),
+        body: JSON.stringify({ pergunta, historico }), signal: parar.signal,
       });
       const d = await res.json().catch(() => ({}));
+      const avisos = Array.isArray(d.avisos) ? d.avisos.filter((x: unknown): x is string => typeof x === "string").slice(0, 2) : [];
       setMensagens((m) => [...m, res.ok
-        ? { papel: "assistente", texto: d.resposta ?? "", listas: Array.isArray(d.listas) ? d.listas : [], propostas: propostasDaResposta(d.propostas) }
-        : { papel: "assistente", texto: d.erro ?? "O Frivo IA está indisponível no momento.", erro: true }]);
+        ? { papel: "assistente", texto: d.resposta ?? "", listas: Array.isArray(d.listas) ? d.listas : [], propostas: propostasDaResposta(d.propostas), ...(avisos.length && { avisos }) }
+        // sem JSON (o 504 da hospedagem): a mensagem sai do status
+        : { papel: "assistente", texto: typeof d.erro === "string" ? d.erro : MSG_FALHA[falhaDoStatus(res.status)], erro: true }]);
     } catch {
-      setMensagens((m) => [...m, { papel: "assistente", texto: "Erro de conexão. Tente de novo.", erro: true }]);
+      setMensagens((m) => [...m, { papel: "assistente", texto: parar.signal.aborted ? MSG_FALHA.lento : "Sem conexão com o servidor. Tente de novo.", erro: true }]);
     } finally {
+      clearTimeout(prazo);
       setEnviando(false);
     }
   }
@@ -292,6 +301,11 @@ export function ConversaFrivoIA({ estado, sugestoes, introducao, aoNavegar, guar
                 ) : m.papel === "assistente" && !m.erro ? (
                   <>
                     <TextoIA texto={m.texto} />
+                    {m.avisos?.map((a) => (
+                      <p key={a} className="mt-2 flex items-start gap-1.5 text-xs text-atencao-texto" data-aviso-ia>
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden />{a}
+                      </p>
+                    ))}
                     {m.listas?.map((l, k) => <ListaRespostaIA key={k} lista={l} aoAbrir={aoNavegar} />)}
                     {m.propostas?.map((p, k) => (
                       <CartaoPropostaIA key={p.token} proposta={p} aoAbrir={aoNavegar} aoMudar={(x) => mudarProposta(i, k, x)} />

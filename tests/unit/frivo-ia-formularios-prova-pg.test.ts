@@ -17,6 +17,7 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
+import { AVISO_TEXTO_SUSPEITO } from "@/lib/ia/falhas";
 import { PRESETS, type Permissoes } from "@/lib/permissoes";
 import type { ContextoIA } from "@/lib/ia/base";
 import { AGORA, ctxDe, semear } from "./helpers/prova-ia/semente";
@@ -137,6 +138,7 @@ describe.skipIf(!URL_PG)("A prova da Frivo IA lendo os formulários: 40 pergunta
       const tudo = limpa(JSON.stringify({ texto, listas: r.listas }));
       const falhas: string[] = [];
       const exige = (ok: boolean, msg: string) => { if (!ok) falhas.push(msg); };
+      exige(!(r.avisos ?? []).includes(AVISO_TEXTO_SUSPEITO), `aviso de instrução sem motivo: ${JSON.stringify(r.avisos)}`);
       let esperado = 0;
 
       const e = caso.espera;
