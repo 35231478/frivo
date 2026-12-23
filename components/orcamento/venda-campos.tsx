@@ -287,11 +287,11 @@ export function BlocoRecolhido({ titulo, aberto = false, dado, children }: { tit
   const [abriu, setAbriu] = useState(aberto);
   return (
     <details className="card group" open={abriu} onToggle={(e) => setAbriu(e.currentTarget.open)} data-bloco-recolhido={dado}>
-      <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-ink sm:px-5 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-ink sm:px-6 [&::-webkit-details-marker]:hidden">
         {titulo}
         <ChevronDown className="h-4 w-4 shrink-0 text-ink-muted transition-transform group-open:rotate-180" aria-hidden />
       </summary>
-      <div className="space-y-6 px-4 pb-4 sm:px-5 sm:pb-5">{children}</div>
+      <div className="space-y-6 px-4 pb-4 pt-2 sm:px-6 sm:pb-6">{children}</div>
     </details>
   );
 }

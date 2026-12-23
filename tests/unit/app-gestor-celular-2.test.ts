@@ -76,12 +76,12 @@ describe("camadas de tela cheia e folhas que sobem, no iPhone instalado", () => 
 });
 
 describe("funil da lista de orçamentos no celular", () => {
-  it("o Aguardando pedido desce para a linha de baixo e os quadros do período rolam, inteiros", () => {
+  it("o Aguardando pedido desce para a linha de baixo e os quatro quadros do período ficam em duas linhas, à vista", () => {
     const c = ler("components/orcamento/orcamentos-periodo.tsx");
     // antes: o período ocupava a faixa e os contadores ficavam com 19 px (cortados, sem como tocar)
     expect(c).toMatch(/<div className="flex items-center gap-2 min-w-0 max-md:flex-wrap" data-faixa-orcamentos>/);
     expect(c).toMatch(/<ContadoresLista className="max-md:basis-full" contadores=/);
-    expect(ler("components/listagem/faixa-quantidade.tsx")).toContain("overflow-x-auto");
+    expect(c).toContain("max-md:[&_[data-cards]]:grid-cols-2");
   });
 });
 

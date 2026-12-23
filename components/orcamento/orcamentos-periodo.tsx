@@ -10,7 +10,7 @@ import type { CARDS_PERIODO_ORCAMENTOS } from "@/lib/listas/filtros";
 import { SeletorNegociacao } from "@/components/orcamento/seletor-negociacao";
 import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
 import { DICA_FILTRO_AGUARDANDO } from "@/lib/pedido-cliente/regra";
-import { formatarMoeda } from "@/lib/utils";
+import { cn, formatarMoeda } from "@/lib/utils";
 
 type CardKey = (typeof CARDS_PERIODO_ORCAMENTOS)[number];
 /** Os quadros do período (lib/listas/filtros: CARDS_PERIODO_ORCAMENTOS): quantidade + R$ */
@@ -53,12 +53,15 @@ export function FaixaOrcamentos({ periodo, resumoPedido = null }: {
   );
 }
 
+/** No celular, dois em cima e dois embaixo: os quatro à vista sem rolar */
+const DOIS_POR_LINHA = "max-md:[&_[data-cards]]:grid max-md:[&_[data-cards]]:min-w-0 max-md:[&_[data-cards]]:grid-cols-2 max-md:[&_[data-card-caixa]]:w-auto max-md:[&_[data-card-caixa]:nth-child(3)]:border-l-0 max-md:[&_[data-card-caixa]:nth-child(n+3)]:border-t";
+
 /** Os quatro quadros do período, como no Conta Azul: sempre à vista, zerados também. O clique filtra a lista; outro clique limpa */
 export function QuadrosOrcamentos({ resumo }: { resumo: ResumoOrcamentos }) {
   const { navegar } = useListaUrl();
   const card = useSearchParams().get("card") ?? "";
   return (
-    <div className="border-b border-surface-border px-3 py-2" data-quadros-orcamentos>
+    <div className={cn("border-b border-surface-border px-3 py-2", DOIS_POR_LINHA)} data-quadros-orcamentos>
       <FaixaQuantidade rotuloAcessivel="Resumo do período" ativa={card} onEscolher={(id) => navegar({ card: card === id ? null : id })}
         partes={QUADROS.map((c) => ({ id: c.key, rotulo: c.rotulo, q: resumo[c.key].q, v: resumo[c.key].v, cor: c.cor, dica: c.dica }))} />
     </div>

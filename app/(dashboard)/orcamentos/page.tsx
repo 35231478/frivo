@@ -289,9 +289,11 @@ export default async function OrcamentosPage({
           <PainelTotaisOrcamentos periodo={periodoTela(periodo)} resumo={resumo}
             itens={orcamentos.map((o) => ({ id: o.id, status: o.status, validadeEm: o.validadeEm ? new Date(o.validadeEm).toISOString() : null, totalGeral: Number(o.totalGeral) }))} />
         )}
-        <div className="px-4 py-3 border-t border-surface-border">
-          <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="orçamentos" estilo="field" padrao={TAMANHO_OPERACIONAL} />
-        </div>
+        {total > 0 && (
+          <div className="px-4 py-3 border-t border-surface-border">
+            <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="orçamentos" estilo="field" padrao={TAMANHO_OPERACIONAL} />
+          </div>
+        )}
       </div>
 
       {vistorias && <IndicadorVistoriasOrcamento dados={vistorias} rotuloPeriodo={periodo.rotulo} />}

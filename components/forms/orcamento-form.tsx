@@ -902,7 +902,7 @@ export function OrcamentoForm({
       // Onde o ISS é devido HOJE: só quando é a alíquota do orçamento (congelada diferente = o aviso "pela regra de hoje")
       issFrase={issAliquota === issHoje.aliquota ? issHoje.frase : null}
       margem={verCusto && situacao ? (
-        <ResumoCustoMargem resumo={resumoMargem(totais.totalGeral - totais.valorIss, custosDoOrcamento({ produtos, servicos }, (id) => situacao.produtos[id]?.custo))} />
+        <ResumoCustoMargem resumo={resumoMargem(totais.totalGeral - totais.valorIss - (comFrete ? frete : 0), custosDoOrcamento({ produtos, servicos }, (id) => situacao.produtos[id]?.custo))} />
       ) : undefined}
     />
   );
@@ -1073,7 +1073,7 @@ export function OrcamentoForm({
           ) : (
             <VendaInformacoes venda={venda} modo={modoVenda} onModo={(m) => { setModoVenda(m); setTipo(m === "RECORRENTE" ? "PROPOSTA_CONTRATO" : "COMUM"); }} tipoTravado={!!aprovada || criarVenda}
               podeVender={podeAprovarVenda} podeContrato={podeCriarContrato} dados={dadosVenda} novo={mode === "novo"} cliente={campoCliente} validade={campoValidade}>
-              <div className={temValidade ? "sm:col-span-2" : "sm:col-span-3"}>{campoNome}</div>
+              <div className={temValidade ? "sm:col-span-2" : "sm:!col-span-full"}>{campoNome}</div>
             </VendaInformacoes>
           )}
           {tipo !== "PROPOSTA_CONTRATO" && clienteId && (
