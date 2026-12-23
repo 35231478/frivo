@@ -26,7 +26,8 @@ import type { GrupoSituacao } from "@/lib/nfse/central";
 import { temPaginaNoPainel } from "@/lib/navegacao/paginas-painel";
 import { gruposDaBusca } from "@/lib/busca/global";
 import { BuscaGlobal } from "@/components/layout/busca-global";
-import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
+import { NovoDoTopo } from "@/components/dashboard/novo-registro";
+import { MenuPessoa } from "@/components/layout/menu-pessoa";
 import { hrefBoletosPagosHoje } from "@/lib/financeiro/boleto-problema";
 
 /**
@@ -45,6 +46,7 @@ interface HeaderProps {
 const ROTULOS_ROTA: Record<string, string> = {
   dashboard: "Painel",
   admin: "Administração",
+  guarda: "Prazos de guarda",
   projetos: "Obras",
   clientes: "Clientes e fornecedores",
   equipamentos: "Equipamentos",
@@ -72,6 +74,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   "contas-bancarias": "Contas bancárias",
   "contas-financeiras": "Contas financeiras",
   historico: "Histórico",
+  compartilhar: "Arquivo recebido",
   importacoes: "Importações",
   faturas: "Faturas",
   perfil: "Meu Perfil",
@@ -155,7 +158,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   "dre-centro-custo": "DRE por centro de custo",
   "visao-de-caixa": "Visão de caixa",
   "impostos-notas": "Impostos por nota fiscal",
-  inadimplentes: "Análise de inadimplentes",
+  inadimplentes: "Inadimplentes",
   "relacao-contas": "Relação de contas a receber/pagar",
   "posicao-contas": "Posição de contas por cliente/fornecedor",
   "situacao-contratos": "Situação dos contratos",
@@ -206,7 +209,8 @@ export function gerarBreadcrumb(pathname: string, nomes: ReadonlyMap<string, str
     acc += "/" + seg;
     const label =
       ROTULOS_ROTA[seg] ??
-      (ehIdDeRegistro(seg) ? nomes.get(seg) ?? "Detalhes" : seg.charAt(0).toUpperCase() + seg.slice(1));
+      // Endereço com número que não é tela do painel (um código que não existe): nunca o código como nome
+      (ehIdDeRegistro(seg) || (/\d/.test(seg) && !temPaginaNoPainel(acc, ehIdDeRegistro)) ? nomes.get(seg) ?? "Detalhes" : seg.charAt(0).toUpperCase() + seg.slice(1));
     itens.push({ label, href: acc, temPagina: temPaginaNoPainel(acc, ehIdDeRegistro) });
   }
   // Os modelos de checklist da frota moram em /configuracoes, mas são da Frota (o portão pede Veículos, não
@@ -311,9 +315,9 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
       {podeVer("ordens") && (alertas?.aceitesConfirmados ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.aceiteConfirmadoOsId)} icone={BadgeCheck} cor="text-ok" label="Serviços confirmados pelo cliente" valor={alertas?.aceitesConfirmados ?? 0} {...toque("aceitesConfirmados")} />}
       {podeVer("admissao", "gerenciar") && (alertas?.admissoesAssinadas ?? 0) > 0 && <AlertaItem href="/admissoes?situacao=ASSINADO" icone={UserPlus} cor="text-ok" label="Admissões assinadas" valor={alertas?.admissoesAssinadas ?? 0} {...toque("admissoesAssinadas")} />}
       {/* NFS-e: só aparece quando há o que ver (resultado não visto ou nota parada) */}
-      {podeVer("financeiro", "fiscal") && (alertas?.nfseRejeitadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseRejeitadaMedicaoId, "falha")} icone={FileX2} cor="text-atrasado" label="NFS-e não aceitas" valor={alertas?.nfseRejeitadas ?? 0} {...toque("nfseRejeitadas")} />}
-      {podeVer("financeiro", "fiscal") && (alertas?.nfseAguardando ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAguardandoMedicaoId, "transmissao")} icone={Hourglass} cor="text-atencao" label="NFS-e aguardando a prefeitura" valor={alertas?.nfseAguardando ?? 0} {...toque("nfseAguardando")} />}
-      {podeVer("financeiro", "fiscal") && (alertas?.nfseAutorizadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAutorizadaMedicaoId, "emitidas")} icone={FileCheck2} cor="text-ok" label="NFS-e autorizadas" valor={alertas?.nfseAutorizadas ?? 0} {...toque("nfseAutorizadas")} />}
+      {podeVer("financeiro", "fiscal") && (alertas?.nfseRejeitadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseRejeitadaMedicaoId, "falha")} icone={FileX2} cor="text-atrasado" label="NFS-e com falha" valor={alertas?.nfseRejeitadas ?? 0} {...toque("nfseRejeitadas")} />}
+      {podeVer("financeiro", "fiscal") && (alertas?.nfseAguardando ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAguardandoMedicaoId, "transmissao")} icone={Hourglass} cor="text-atencao" label="NFS-e em transmissão" valor={alertas?.nfseAguardando ?? 0} {...toque("nfseAguardando")} />}
+      {podeVer("financeiro", "fiscal") && (alertas?.nfseAutorizadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAutorizadaMedicaoId, "emitidas")} icone={FileCheck2} cor="text-ok" label="NFS-e emitidas" valor={alertas?.nfseAutorizadas ?? 0} {...toque("nfseAutorizadas")} />}
       {/* Partes 5c e 5b: a fila de quem confere e a de quem fatura, com o valor (fora do número vermelho) */}
       {doPainel("conferenciaMateriais")}
       {doPainel("osAFaturar")}
@@ -326,6 +330,7 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
       {/* Rotinas: rotina automática com falha, com o que fazer (o administrador) */}
       {doPainel("rotinasComFalha")}
       {podeVer("financeiro", "medicoes") && (alertas?.faturasAprovadas ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.faturasAprovadas, alertas?.faturaAprovadaId, (id) => `/financeiro/faturas/${id}`, "/financeiro/contas-receber?fatura=1")} icone={FileCheck2} cor="text-ok" label="Faturas aprovadas pelo cliente" valor={alertas?.faturasAprovadas ?? 0} {...toque("faturasAprovadas")} />}
+      {doPainel("exportacoesCompletas")}
       {podeVer("financeiro", "medicoes") && (alertas?.faturamentoContratos ?? 0) > 0 && <AlertaItem href="/financeiro/faturamento-contratos?atencao=1" icone={CalendarX2} cor="text-atrasado" label="Faturamento de contrato parado" valor={alertas?.faturamentoContratos ?? 0} {...toque("faturamentoContratos")} />}
       {podeVer("contratos", "editar") && (alertas?.reajustesContrato ?? 0) > 0 && <AlertaItem href="/contratos/reajustes" icone={TrendingUp} cor="text-atencao" label="Reajustes a aplicar" valor={alertas?.reajustesContrato ?? 0} {...toque("reajustesContrato")} />}
       {podeVer("pmoc") && (alertas?.pmocsExpirados ?? 0) > 0 && <AlertaItem href="/pmoc?status=EXPIRADO" icone={ShieldX} cor="text-atrasado" label="PMOC expirados" valor={alertas?.pmocsExpirados ?? 0} {...toque("pmocsExpirados")} />}
@@ -412,9 +417,12 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
         })}
       </nav>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1 sm:gap-3">
         {/* Busca do topo (auditoria 05/12, D1): só para quem vê ao menos um dos grupos (permissão e módulo ligado) */}
         {gruposDaBusca(usuario, new Set(desligados)).length > 0 && <BuscaGlobal />}
+
+        {/* O "Novo" em todas as telas, como no Conta Azul */}
+        <NovoDoTopo />
 
         {/* Frivo IA: um ícone discreto, como o assistente no topo do CA; abre o mesmo painel */}
         {frivoIA && <FrivoIA />}
@@ -457,15 +465,11 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
           )}
         </div>
 
-        <div className="w-px h-8 bg-surface-border" />
+        <div className="hidden sm:block w-px h-8 bg-surface-border" />
 
         {/* Avatar / usuário */}
         <div className="flex items-center gap-2.5">
-          <div className="text-right hidden sm:block">
-            <p className="text-sm font-semibold text-ink leading-tight">{usuario.name}</p>
-            <p className="text-xs text-ink-muted leading-tight">{usuario.email}</p>
-          </div>
-          <AvatarTecnico nome={usuario.name} fotoUrl={avatarUrl} size={36} title="" />
+          <MenuPessoa nome={usuario.name} email={usuario.email} avatarUrl={avatarUrl} />
           <button
             onClick={() => void sair()}
             className="text-ink-muted hover:text-atrasado hover:bg-atrasado-claro transition-colors p-2 rounded-lg max-lg:min-w-11 max-lg:min-h-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center"

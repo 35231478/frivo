@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ erro: "Tipo de leitura inválido.", fallback: true }, { status: 400 });
 
   try {
-    const leitura = tipo === "etiqueta" ? await lerEtiqueta(body.imagem) : await lerPlaca(body.imagem);
+    const leitura = tipo === "etiqueta" ? await lerEtiqueta(body.imagem, guard.session.user.empresaId) : await lerPlaca(body.imagem, guard.session.user.empresaId);
     return NextResponse.json(leitura);
   } catch (e) {
     const erro = e instanceof ErroOcr ? e : new ErroOcr("Não foi possível ler a foto. Tente outra foto ou preencha à mão.", 500);

@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { ErroTecnicos, MSG_SEM_EXECUTOR, gravarTecnicos, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { meioDiaBR } from "@/lib/fuso";
+import { OBSERVACAO_MAX } from "@/lib/os/ficha/editar-atividade";
 import { MSG_AGENDAR_SEM_HORARIO } from "@/lib/calendario/hora-padrao";
 
 /** 1ª atividade da OS — é nela que fica QUEM EXECUTA (obrigatório) e o veículo. */
@@ -23,6 +24,9 @@ export const execucaoSchema = z.object({
    */
   semHorario: z.boolean().optional().nullable(),
   duracaoMin: z.number().int().positive().optional().nullable(),
+  /** Nova OS (como no Field): a observação e a classificação da atividade, já na abertura */
+  observacao: z.string().trim().max(OBSERVACAO_MAX).optional().nullable(),
+  classificacaoId: z.string().optional().nullable(),
 });
 
 /**
@@ -43,6 +47,8 @@ export interface ExecucaoPreparada {
   /** O dia sem hora marcada (a atividade nasce "sem horário"). Ausente = com a hora de `dataAgendada`. */
   semHorario?: boolean;
   duracaoMin: number | null;
+  observacao?: string | null;
+  classificacaoId?: string | null;
   tecnicos: Awaited<ReturnType<typeof resolverTecnicos>>;
   veiculoId: string | null;
 }
@@ -55,6 +61,8 @@ export async function prepararExecucao(empresaId: string, exec: unknown): Promis
   const tipoOsId = parsed.data.tipoOsId || null;
   const tipoOs = tipoOsId ? await prisma.tipoOs.findFirst({ where: { id: tipoOsId, empresaId }, select: { id: true, nome: true, prazoExecucaoDias: true } }) : null;
   if (tipoOsId && !tipoOs) return { erro: "Tipo de OS inválido." };
+  const classificacaoId = parsed.data.classificacaoId || null;
+  if (classificacaoId && !(await prisma.classificacaoAtividade.findFirst({ where: { id: classificacaoId, empresaId, ativo: true }, select: { id: true } }))) return { erro: "Classificação inválida." };
   const lida = parsed.data.dataAgendada ? new Date(parsed.data.dataAgendada) : null;
   if (lida && Number.isNaN(lida.getTime())) return { erro: "Data agendada inválida." };
   if (lida && parsed.data.semHorario) return { erro: MSG_AGENDAR_SEM_HORARIO };
@@ -66,6 +74,7 @@ export async function prepararExecucao(empresaId: string, exec: unknown): Promis
       execucao: {
         titulo: parsed.data.titulo?.trim() || tipoOs?.nome || "Atendimento",
         tipoOsId, prazoExecucaoDias: tipoOs?.prazoExecucaoDias ?? null, dataAgendada, semHorario, duracaoMin: parsed.data.duracaoMin ?? null, tecnicos, veiculoId,
+        observacao: parsed.data.observacao || null, classificacaoId,
       },
     };
   } catch (e) {
@@ -87,6 +96,7 @@ export async function criarPrimeiraAtividade(tx: Prisma.TransactionClient, empre
     data: {
       empresaId, ordemServicoId, tipoOsId: e.tipoOsId, titulo: e.titulo,
       tecnicoId: e.tecnicos.responsavel, veiculoId: e.veiculoId, dataAgendada: e.dataAgendada, duracaoMin: e.duracaoMin,
+      observacao: e.observacao ?? null, classificacaoId: e.classificacaoId ?? null,
       // só o dia, sem hora escolhida: a tela mostra "sem horário" (nunca uma hora inventada)
       semHorario: !!e.semHorario && !!e.dataAgendada,
       status: "AGENDADA",
@@ -94,5 +104,7 @@ export async function criarPrimeiraAtividade(tx: Prisma.TransactionClient, empre
     select: { id: true },
   });
   await gravarTecnicos(tx, atividade.id, e.tecnicos);
+  // A OS leva o tipo da 1ª atividade (orçamento, obra, ocorrência); quem já nasceu com tipo fica como está
+  if (e.tipoOsId) await tx.ordemServico.updateMany({ where: { id: ordemServicoId, empresaId, tipoOsId: null }, data: { tipoOsId: e.tipoOsId } });
   return atividade.id;
 }

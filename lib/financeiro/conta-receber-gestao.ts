@@ -26,6 +26,8 @@ export interface ContaGestao {
   renegociacao?: boolean;
   /** Receita avulsa com retenção na fonte: o valor da nota (o valor da conta é o líquido) */
   valorBruto?: unknown;
+  /** Receita sem cliente (a entrada criada pela conciliação): informar o cliente pode mesmo depois de recebida */
+  semCliente?: boolean;
 }
 
 /** Receita avulsa com retenção na fonte: o valor é o da nota menos as retenções gravadas */
@@ -47,6 +49,10 @@ export const ROTULO_ORIGEM: Record<OrigemConta, string> = {
 /** Nota fiscal que conta como "documento fiscal": em emissão ou autorizada (rejeitada/cancelada não). */
 const STATUS_NOTA_VALIDA = new Set(["ENVIANDO", "PROCESSANDO", "CONCLUIDO"]);
 export const temDocumentoFiscal = (notas: { status: string }[] = []) => notas.some((n) => STATUS_NOTA_VALIDA.has(n.status));
+
+/** Os números das notas fiscais da conta ("1024, 1025"), só das que valem; null = sem nota */
+export const numerosDasNotas = (notas: { status: string; numero?: string | null }[] = []): string | null =>
+  notas.filter((n) => STATUS_NOTA_VALIDA.has(n.status) && n.numero).map((n) => n.numero).join(", ") || null;
 
 /**
  * O "NF N" da linha da lista, como o "Venda N / NF" das parcelas do Conta Azul: o número da nota que vale (emitindo ou
@@ -161,6 +167,7 @@ export const ocorrenciaEmAberto = (c: ContaGestao): boolean => !travasDaConta(c)
 
 /** Cliente só muda na conta manual sem boleto nem nota (nas outras, ele vem da origem). */
 export function motivoNaoTrocarCliente(c: ContaGestao): string | null {
+  if (c.semCliente && origemDaConta(c) === "MANUAL" && c.status !== "CANCELADO") return null;
   if (c.lancamentoId || c.status === "PARCELADO") return "O cliente vem do lançamento parcelado.";
   if (origemDaConta(c) !== "MANUAL") return "O cliente vem da origem da conta.";
   if (boletoAtivo(c.boletoStatus)) return "Boleto emitido para este cliente: cancele o boleto para trocar.";

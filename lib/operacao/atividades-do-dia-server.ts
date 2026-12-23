@@ -8,6 +8,7 @@
  * mesmo que não seja de campo ou tenha sido inativado depois.
  */
 import { prisma } from "@/lib/prisma";
+import { pessoasDaEmpresa } from "@/lib/chat/pessoas-servidor";
 import { comEscopo, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import { chaveDiaBR, diaCivilDeChave, inicioDiaBR } from "@/lib/fuso";
@@ -43,7 +44,11 @@ export interface AtividadeDoDia {
   movel: boolean;
 }
 
-export interface TecnicoDaOperacao { id: string; nome: string; foto: string | null; equipeIds: string[] }
+export interface TecnicoDaOperacao {
+  id: string; nome: string; foto: string | null; equipeIds: string[];
+  /** O último contato do app dele (ISO), para o ponto verde. Só vem para quem vê Conversas, como na lista Pessoas */
+  contatoEm?: string | null;
+}
 export interface EquipeDaOperacao { id: string; nome: string }
 
 /** "AAAA-MM-DD" válido, senão null */
@@ -91,7 +96,6 @@ export async function atividadesDoDia(empresaId: string, quem: QuemVe, dia: stri
       },
     },
     orderBy: [{ dataAgendada: "asc" }, { criadoEm: "asc" }],
-    take: 2000,
   });
 
   return linhas.map((a) => {
@@ -130,23 +134,28 @@ export async function atividadesDoDia(empresaId: string, quem: QuemVe, dia: stri
 
 /**
  * Os técnicos das linhas: os de CAMPO ativos e quem mais tiver atividade no dia (`extras`), com a foto (endereço,
- * não o base64) e as equipes de que faz parte (membro ou líder) para o filtro por equipe.
+ * não o base64) e as equipes de que faz parte (membro ou líder) para o filtro por equipe. `presenca`: também o último
+ * contato do app (o ponto verde); quem chama só pede com a permissão Conversas.
  */
-export async function tecnicosDaOperacao(empresaId: string, extras: string[] = []): Promise<{ tecnicos: TecnicoDaOperacao[]; equipes: EquipeDaOperacao[] }> {
+export async function tecnicosDaOperacao(empresaId: string, extras: string[] = [], presenca = false): Promise<{ tecnicos: TecnicoDaOperacao[]; equipes: EquipeDaOperacao[] }> {
   const [tecnicos, equipes] = await Promise.all([
     prisma.tecnico.findMany({
       where: { empresaId, OR: [{ ativo: true, tipoEquipe: "CAMPO" }, ...(extras.length ? [{ id: { in: extras } }] : [])] },
       select: { id: true, nome: true, equipesMembro: { select: { id: true } } },
       orderBy: { nome: "asc" },
-      take: 1000,
     }),
     prisma.equipe.findMany({ where: { empresaId, status: "ATIVA" }, select: { id: true, nome: true, liderId: true }, orderBy: { nome: "asc" } }),
   ]);
-  const fotos = await fotosDosColaboradores(tecnicos.map((t) => t.id));
+  const [fotos, pessoas] = await Promise.all([
+    fotosDosColaboradores(tecnicos.map((t) => t.id)),
+    presenca ? pessoasDaEmpresa(empresaId) : [],
+  ]);
+  const contatos = new Map(pessoas.map((p) => [p.tecnicoId, p.contatoEm]));
   return {
     tecnicos: tecnicos.map((t) => ({
       id: t.id, nome: t.nome, foto: fotos.get(t.id) ?? null,
       equipeIds: [...new Set([...t.equipesMembro.map((e) => e.id), ...equipes.filter((e) => e.liderId === t.id).map((e) => e.id)])],
+      ...(presenca ? { contatoEm: contatos.get(t.id)?.toISOString() ?? null } : {}),
     })),
     equipes: equipes.map((e) => ({ id: e.id, nome: e.nome })),
   };

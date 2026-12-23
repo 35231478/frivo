@@ -1,5 +1,5 @@
 import { numeroArt } from "@/lib/arts/rotulo";
-import { AlertTriangle, CalendarClock, CheckCircle2, Download, FileText, ScrollText } from "lucide-react";
+import { AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, Download, FileText, ScrollText } from "lucide-react";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { LinhaLaudo } from "@/components/pmoc/laudos-qualidade-ar";
 import { dataBR, hojeISO } from "@/lib/pmoc";
@@ -25,7 +25,7 @@ export function PmocDoPortal({ planos, locaisSemPlano = [] }: { planos: PlanoPor
       {planos.length === 0 ? (
         <p className="px-4 py-6 text-sm text-ink-muted text-center" data-pmoc-vazio>Nenhum plano de manutenção (PMOC) publicado para os seus locais.</p>
       ) : (
-        <div className="divide-y divide-surface-linha">{planos.map((p) => <CartaoPlano key={p.id} p={p} />)}</div>
+        <div className="divide-y divide-surface-linha">{planos.map((p) => (planos.length > PLANOS_ABERTOS ? <PlanoRecolhido key={p.id} p={p} /> : <CartaoPlano key={p.id} p={p} />))}</div>
       )}
       {/* Decisão 4: o laudo do local aparece mesmo sem plano */}
       {locaisSemPlano.map((l) => (
@@ -37,6 +37,43 @@ export function PmocDoPortal({ planos, locaisSemPlano = [] }: { planos: PlanoPor
         </div>
       ))}
     </section>
+  );
+}
+
+/** Até aqui, cada plano aparece inteiro; acima (rede de lojas), a lista mostra uma linha por plano, que abre no toque */
+const PLANOS_ABERTOS = 3;
+
+/** O que pede atenção no plano, à vista mesmo com ele fechado */
+function avisosDoPlano(p: PlanoPortal): string[] {
+  const avisos: string[] = [];
+  if (p.artNumero && !p.temArt) avisos.push("Sem arquivo da ART");
+  if (!p.laudos.length) avisos.push("Sem laudo do ar");
+  else if (p.laudos.find((l) => l.atual)?.situacao === "VENCIDO") avisos.push("Laudo do ar vencido");
+  return avisos;
+}
+
+function PlanoRecolhido({ p }: { p: PlanoPortal }) {
+  const avisos = avisosDoPlano(p);
+  const proxima = p.proximas?.[0]?.data;
+  return (
+    <details className="group" data-plano-recolhido={p.id}>
+      <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer px-5 py-3.5 min-h-[56px] flex items-center gap-3 hover:bg-surface-page">
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold text-ink break-words">{p.unidadeNome}</span>
+            <StatusPill tom={TOM[p.situacao]} tamanho="sm">{LABEL_SITUACAO_PORTAL[p.situacao]}</StatusPill>
+          </span>
+          <span className="block text-xs text-ink-muted">
+            Vigência até {dataBR(p.dataExpiracao)}{proxima && <> · Próxima manutenção {dataBR(proxima)}</>}
+          </span>
+          {avisos.length > 0 && (
+            <span className="flex items-start gap-1 text-xs text-atencao-texto" data-avisos-plano><AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" aria-hidden /> {avisos.join(" · ")}</span>
+          )}
+        </span>
+        <ChevronDown className="w-4 h-4 text-ink-subtle shrink-0 transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <CartaoPlano p={p} />
+    </details>
   );
 }
 

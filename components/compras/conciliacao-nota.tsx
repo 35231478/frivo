@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { formatarQtd } from "@/lib/estoque/regras";
+import { Dica } from "@/components/ui/dica";
 import { avisoCusto, converterItem, formatarFator, lerNumero, mesmaUnidade } from "@/lib/estoque/preco";
 import { formatarNcm } from "@/lib/compras/rotulos";
 import { PrecoVenda, type PrecoDefinido } from "@/components/estoque/preco-venda";
@@ -29,6 +30,8 @@ export interface ProdutoConciliacao {
 export interface ItemConciliacao {
   id: string; numeroItem: number; codigoFornecedor: string; descricaoFornecedor: string;
   unidade: string; quantidade: number; valorUnitario: number; valorTotal: number;
+  /** o custo por unidade da nota, com frete, seguro, outras despesas, IPI, ICMS-ST e desconto */
+  custoUnitario: number;
   fiscal: FiscalProduto;
   /** fator salvo no item: 1 [unidade da nota] = fator [unidade do produto] */
   fator: number;
@@ -291,7 +294,7 @@ function Linha({ item, escolha, fatorTxt, onFator, podePrecificar, preco, onPrec
   const un = unidadeDoProduto(item, escolha)!;
   const igual = mesmaUnidade(item.unidade, un);
   const fator = fatorEfetivo(item, escolha, fatorTxt);
-  const conv = fator ? converterItem(item.quantidade, item.valorUnitario, fator) : null;
+  const conv = fator ? converterItem(item.quantidade, item.custoUnitario, fator) : null;
   const produto = escolha?.modo === "existente" ? escolha.produto : null;
   const aprendido = !igual && item.fatorAprendido && produto?.id === item.produto?.id
     && (item.fatorAprendido.unidade == null || mesmaUnidade(item.fatorAprendido.unidade, item.unidade)) && lerNumero(fatorTxt) === item.fatorAprendido.fator;
@@ -320,7 +323,7 @@ function Linha({ item, escolha, fatorTxt, onFator, podePrecificar, preco, onPrec
         </span>
         {aprendido && <span className="inline-flex items-center gap-0.5 font-semibold text-primary-700" data-fator-aprendido><Sparkles className="w-3 h-3" /> fator aprendido da nota anterior</span>}
         {conv ? (
-          <span className="text-ink-muted tabular-nums" data-entra>Entra <strong className="text-ink">{formatarQtd(conv.quantidade)} {un}</strong> · custo <strong className="text-ink">{moeda4(conv.custoUnitario)}/{un}</strong></span>
+          <span className="text-ink-muted tabular-nums" data-entra>Entra <strong className="text-ink">{formatarQtd(conv.quantidade)} {un}</strong> · custo <strong className="text-ink">{moeda4(conv.custoUnitario)}/{un}</strong>{item.custoUnitario !== item.valorUnitario && <> <Dica texto="Inclui frete, seguro, outras despesas, IPI, ICMS-ST e desconto da nota." /></>}</span>
         ) : (
           <span className="text-atencao-texto font-medium" data-falta-fator>Informe quantos {un} vêm em 1 {item.unidade}.</span>
         )}

@@ -3,14 +3,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Filter, GanttChartSquare, Minus, Plus, RefreshCw, TriangleAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight, Filter, GanttChartSquare, Minus, Plus, RefreshCw, Route, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
 import { InputData } from "@/components/ui/input-data";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
+import { PontoPresenca } from "@/components/chat/situacao-tecnico";
 import { toast } from "@/components/ui/avisos";
+import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
 import { instanteBR } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { ROTULO_SITUACAO, SITUACOES, estiloSituacao, type Situacao } from "@/lib/operacao/situacao";
@@ -26,7 +28,7 @@ const ALTURA_FAIXA = 34;
 const CHAVE_PREFS = "frivo:linha-do-tempo:prefs";
 const INTERVALO_ATUALIZAR_MS = 60_000;
 
-const AJUDA = "Uma linha por técnico, as horas do dia no eixo. Cada barra é uma atividade, na cor da situação; a barra cinza antes dela é o deslocamento (do \"A caminho\" ao \"Cheguei\"). Clique para abrir a OS. Arraste para outro horário ou outro técnico: o sistema pede confirmação e confere a competência e o conflito de horário.";
+const AJUDA = "Uma linha por técnico, as horas do dia no eixo. Cada barra é uma atividade, na cor da situação; a barra cinza antes dela é o deslocamento (do \"A caminho\" ao \"Cheguei\"). Ponto verde: app do colaborador aberto nos últimos 2 minutos. Clique para abrir a OS. Arraste para outro horário ou outro técnico: o sistema pede confirmação e confere a competência e o conflito de horário.";
 
 interface Props {
   dia: string;
@@ -72,6 +74,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
   const [periodico, setPeriodico] = useState(false);
   const [filtros, setFiltros] = useState<Filtros>(SEM_FILTRO);
   const [verFiltros, setVerFiltros] = useState(false);
+  const [otimizador, setOtimizador] = useState(false);
   const [arrasto, setArrasto] = useState<Arrasto | null>(null);
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -108,9 +111,9 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
   // As linhas: os técnicos (todos, com ou sem atividade) que passam no filtro de técnico e de equipe; a linha
   // "Sem técnico" só quando há atividade sem ninguém e nenhum desses dois filtros
   const linhas = useMemo(() => {
-    const lista: { id: string; nome: string; foto: string | null }[] = tecnicos
+    const lista: { id: string; nome: string; foto: string | null; contatoEm?: string | null }[] = tecnicos
       .filter((t) => (!filtros.tecnico || t.id === filtros.tecnico) && (!filtros.equipe || t.equipeIds.includes(filtros.equipe)))
-      .map((t) => ({ id: t.id, nome: t.nome, foto: t.foto }));
+      .map((t) => ({ id: t.id, nome: t.nome, foto: t.foto, contatoEm: t.contatoEm }));
     const semNinguem = visiveis.some((a) => a.tecnicoIds.length === 0);
     if (semNinguem && !filtros.tecnico && !filtros.equipe) lista.unshift({ id: SEM_TECNICO, nome: "Sem técnico", foto: null });
     return lista;
@@ -234,12 +237,15 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
           <Link href={`?dia=${hoje}`} className="inline-flex items-center px-3 py-1 rounded-lg border border-primary-500 text-primary-600 text-xs font-semibold hover:bg-primary-50" data-hoje>Hoje</Link>
           <span className="hidden lg:inline text-sm text-ink-muted" data-dia-semana>{diaDaSemana(dia)}</span>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <div className="flex items-center rounded-lg border border-surface-border" role="group" aria-label="Zoom">
             <button type="button" className="p-1.5 hover:bg-surface-alt disabled:opacity-40" onClick={() => trocarZoom(-1)} disabled={zoom === 0} aria-label="Diminuir zoom" data-zoom-menos><Minus className="w-4 h-4" aria-hidden /></button>
             <span className="px-2 text-xs tabular-nums text-ink-muted" data-zoom>{zoom + 1}</span>
             <button type="button" className="p-1.5 hover:bg-surface-alt disabled:opacity-40" onClick={() => trocarZoom(1)} disabled={zoom === NIVEIS_ZOOM.length - 1} aria-label="Aumentar zoom" data-zoom-mais><Plus className="w-4 h-4" aria-hidden /></button>
           </div>
+          <Button variant="outline" size="sm" onClick={() => setOtimizador(true)} aria-label="Otimizador de rotas" title="Otimizador de rotas" data-otimizador>
+            <Route className="w-4 h-4" aria-hidden /> <span className="hidden xl:inline">Otimizador</span>
+          </Button>
           <Button variant="outline" size="sm" onClick={() => setVerFiltros((v) => !v)} aria-expanded={verFiltros} data-abrir-filtros>
             <Filter className="w-4 h-4" /> Filtros{filtrosAtivos ? ` (${filtrosAtivos})` : ""}
           </Button>
@@ -253,6 +259,8 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
           )}
         </div>
       </div>
+
+      <OtimizadorRotas colaboradores={tecnicos.map((t) => ({ value: t.id, label: t.nome }))} aberto={otimizador} onFechar={() => setOtimizador(false)} diaInicial={dia} />
 
       {/* Opções e filtros */}
       <div className="px-3 sm:px-4 py-2 border-b border-surface-border flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
@@ -303,9 +311,14 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
                 <div className="group sticky left-0 z-10 bg-white border-b border-r border-surface-border px-3 py-1.5 flex items-center gap-2 min-w-0" style={{ minHeight: total * ALTURA_FAIXA + 10 }}>
                   {l.id === SEM_TECNICO
                     ? <span className="w-7 h-7 rounded-full border border-dashed border-ink-subtle shrink-0" aria-hidden />
-                    : <AvatarTecnico nome={l.nome} fotoUrl={l.foto} size={28} />}
+                    : (
+                      <span className="relative shrink-0">
+                        <AvatarTecnico nome={l.nome} fotoUrl={l.foto} size={28} />
+                        <PontoPresenca estado={{ contatoEm: l.contatoEm ?? null }} agora={agora} />
+                      </span>
+                    )}
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm text-ink truncate" title={l.nome} data-nome-tecnico>{l.nome}</span>
+                    <span className="line-clamp-2 break-words text-sm leading-tight text-ink" title={l.nome} data-nome-tecnico>{l.nome}</span>
                     {semHora.length > 0 && (
                       <span className="flex flex-wrap gap-1 mt-0.5" data-sem-horario>
                         {semHora.map((a) => (

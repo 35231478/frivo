@@ -9,11 +9,12 @@
 
 import { ROTULO_STATUS } from "@/lib/execucao/pendencias";
 import { ehEscolha, opcoesDaEscolha, respostasSimNao, valoresMultiplos } from "@/lib/formularios/perguntas";
+import type { EditorDaPergunta } from "@/lib/os/ficha/formularios-editar";
 
 export type OrigemFormulario = "checklist" | "formulario_equipamento" | "formulario_atividade";
 export type SituacaoFormulario = "RESPONDIDO" | "EM_ANDAMENTO" | "NAO_RESPONDIDO";
 export const ROTULO_SITUACAO_FORMULARIO: Record<SituacaoFormulario, string> = {
-  RESPONDIDO: "Respondido", EM_ANDAMENTO: "Em andamento", NAO_RESPONDIDO: "Não respondido",
+  RESPONDIDO: "Concluído", EM_ANDAMENTO: "Em andamento", NAO_RESPONDIDO: "Não respondido",
 };
 
 /** O tipo do checklist no filtro "Tipo de formulário" (os outros usam o nome do formulário) */
@@ -34,6 +35,12 @@ export interface PerguntaDoFormulario {
   alerta: boolean;
   /** Resposta em arquivo (foto ou assinatura do formulário) */
   arquivo: string | null;
+  /** O número dela no formulário (a condicional que não aparece não muda o número das outras); ausente = a posição */
+  numero?: number;
+  /** Condicional que não se aplica às respostas de agora: não aparece e não conta */
+  oculta?: boolean;
+  /** O que a edição na aba precisa (lib/os/ficha/formularios-editar); ausente = só leitura */
+  editor?: EditorDaPergunta;
 }
 
 export interface Quem { nome: string | null; em: string | null }
@@ -57,6 +64,13 @@ export interface FormularioDaOs {
   respondido: Quem | null;
   editado: Quem | null;
   perguntas: PerguntaDoFormulario[];
+  /** Checklist: as fotos do equipamento que não são de uma pergunta (antes, depois e gerais) */
+  fotosGerais?: string[];
+  /** Quantas fotos do equipamento ainda cabem nesta atividade */
+  fotosRestantes?: number;
+  /** As respostas podem ser corrigidas aqui; senão, `motivoTravado` diz por quê (null: não há o que dizer) */
+  editavel?: boolean;
+  motivoTravado?: string | null;
 }
 
 /* ───────── chaves ───────── */
@@ -100,6 +114,10 @@ export function pontosParaGravar(opcoes: string[], pontos: Record<string, number
 
 /** "(0 pts.)", "(1 pt.)", "(5 pts.)" */
 export const textoPontos = (n: number) => `(${n} ${Math.abs(n) === 1 ? "pt." : "pts."})`;
+
+/** O formulário pontua? Alguma opção de alguma pergunta vale ponto. O checklist e o formulário sem pontos não mostram "(0 pts.)". */
+export const formularioAvaliado = (perguntas: readonly PerguntaDoFormulario[]) =>
+  perguntas.some((p) => (p.opcoes ?? []).some((o) => o.pontos !== 0));
 
 export const somaDosPontos = (perguntas: readonly PerguntaDoFormulario[]) =>
   perguntas.reduce((t, p) => t + (p.opcoes ?? []).filter((o) => o.marcada).reduce((s, o) => s + o.pontos, 0), 0);
@@ -152,8 +170,12 @@ export function perguntaDoFormulario(campo: { id: string; label: string; tipo: s
   };
 }
 
-/** Respondido: todas as perguntas; em andamento: alguma; não respondido: nenhuma */
-export function situacaoDoFormulario(perguntas: readonly PerguntaDoFormulario[]): SituacaoFormulario {
+/** As perguntas que aparecem (sem as condicionais que não se aplicam) */
+export const perguntasVisiveis = (perguntas: readonly PerguntaDoFormulario[]) => perguntas.filter((p) => !p.oculta);
+
+/** Concluído: todas as perguntas que aparecem; em andamento: alguma; não respondido: nenhuma */
+export function situacaoDoFormulario(todas: readonly PerguntaDoFormulario[]): SituacaoFormulario {
+  const perguntas = perguntasVisiveis(todas);
   const feitas = perguntas.filter((p) => p.resposta !== null).length;
   return perguntas.length && feitas === perguntas.length ? "RESPONDIDO" : feitas ? "EM_ANDAMENTO" : "NAO_RESPONDIDO";
 }
@@ -178,4 +200,4 @@ export function filtrarFormularios(lista: readonly FormularioDaOs[], f: { tipo: 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 /** "Respostas (12)" */
-export const tituloRespostas = (f: Pick<FormularioDaOs, "perguntas">) => `Respostas (${f.perguntas.length})`;
+export const tituloRespostas = (f: Pick<FormularioDaOs, "perguntas">) => `Respostas (${perguntasVisiveis(f.perguntas).length})`;

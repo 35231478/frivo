@@ -63,10 +63,10 @@ describe("regras puras", () => {
   it("o que a tela mostra: a do servidor; a da fila com \"No aparelho\"; a recusada com \"Não enviada\" e o motivo", () => {
     expect(assinaturaNaTela(ANTIGA, null)).toEqual({ assinatura: ANTIGA, rotulo: null, motivo: null });
     expect(assinaturaNaTela(null, null)).toEqual({ assinatura: null, rotulo: null, motivo: null });
-    expect(assinaturaNaTela(ANTIGA, { seq: 1, estado: "pendente", assinatura: NOVA, erro: null })).toEqual({ assinatura: NOVA, rotulo: "No aparelho", motivo: null });
+    expect(assinaturaNaTela(ANTIGA, { seq: 1, estado: "pendente", assinatura: NOVA, erro: null })).toEqual({ assinatura: NOVA, rotulo: "No celular", motivo: null });
     expect(assinaturaNaTela(ANTIGA, { seq: 1, estado: "enviada", assinatura: NOVA, erro: null })).toEqual({ assinatura: NOVA, rotulo: null, motivo: null });
     expect(assinaturaNaTela(ANTIGA, { seq: 1, estado: "erro", assinatura: NOVA, erro: "Sem colaborador." })).toEqual({ assinatura: NOVA, rotulo: "Não enviada", motivo: "Sem colaborador." });
-    expect([ROTULO_NO_APARELHO, ROTULO_NAO_ENVIADA]).toEqual(["No aparelho", "Não enviada"]);
+    expect([ROTULO_NO_APARELHO, ROTULO_NAO_ENVIADA]).toEqual(["No celular", "Não enviada"]);
   });
 
   it("a que sumiu da fila: a pendente subiu (vira a gravada); a recusada foi descartada (vale a do servidor)", () => {
@@ -81,7 +81,7 @@ describe("regras puras", () => {
 
   it("os textos", () => {
     expect(MSG_SALVA).toBe("Assinatura salva.");
-    expect(MSG_GUARDADA).toBe("Assinatura guardada no aparelho: sobe quando houver sinal.");
+    expect(MSG_GUARDADA).toBe("Assinatura guardada no celular: sobe quando houver sinal.");
   });
 });
 
@@ -181,10 +181,10 @@ describe("Minha assinatura pela fila do aparelho", () => {
     await assinarNoQuadro();
     await clicar($("[data-salvar-minha-assinatura]"));
     await esperarAte(() => !!$("[data-assinatura-situacao]"), "o estado na tela");
-    expect(texto($("[data-assinatura-situacao]"))).toBe("No aparelho");
+    expect(texto($("[data-assinatura-situacao]"))).toBe("No celular");
     expect($("[data-assinatura-atual]")!.getAttribute("src")).toBe(NOVA);
     expect($("[data-erro-minha-assinatura]")).toBeNull();
-    expect(avisos.toast).toHaveBeenCalledWith("Assinatura guardada no aparelho: sobe quando houver sinal.");
+    expect(avisos.toast).toHaveBeenCalledWith("Assinatura guardada no celular: sobe quando houver sinal.");
     const [op] = await naFila();
     expect(op).toMatchObject({ atividadeId: "sem-os", estado: "pendente", dados: { assinatura: NOVA } });
     expect(enviadas).toHaveLength(0);
@@ -193,7 +193,7 @@ describe("Minha assinatura pela fila do aparelho", () => {
     // Saiu da tela e voltou, ainda sem sinal: continua lá, "No aparelho"
     await reabrir();
     expect($("[data-assinatura-atual]")!.getAttribute("src")).toBe(NOVA);
-    expect(texto($("[data-assinatura-situacao]"))).toBe("No aparelho");
+    expect(texto($("[data-assinatura-situacao]"))).toBe("No celular");
 
     // O sinal volta: sobe sozinha, sai da fila e a tela mostra a gravada (sem rótulo)
     online = true;
@@ -240,7 +240,7 @@ describe("Minha assinatura pela fila do aparelho", () => {
     exportada.valor = OUTRA;
     await assinarNoQuadro();
     await clicar($("[data-salvar-minha-assinatura]"));
-    await esperarAte(() => texto($("[data-assinatura-situacao]")) === "No aparelho", "a nova no aparelho");
+    await esperarAte(() => texto($("[data-assinatura-situacao]")) === "No celular", "a nova no celular");
     expect((await naFila()).map((o) => [o.estado, (o.dados as { assinatura: string }).assinatura])).toEqual([["pendente", OUTRA]]);
     expect($("[data-assinatura-motivo]")).toBeNull();
     expect(motor.atual.erros).toBe(0);
@@ -256,7 +256,7 @@ describe("Minha assinatura pela fila do aparelho", () => {
     await clicar($("[data-refazer-assinatura]"));
     await assinarNoQuadro();
     await clicar($("[data-salvar-minha-assinatura]"));
-    await esperarAte(() => texto($("[data-assinatura-situacao]")) === "No aparelho", "no aparelho");
+    await esperarAte(() => texto($("[data-assinatura-situacao]")) === "No celular", "no celular");
     expect($("[data-assinatura-atual]")!.getAttribute("src")).toBe(NOVA);
 
     // Aparelho novo (nada guardado), sem sinal: "Sem sinal." para ver a atual, e o quadro para assinar agora
@@ -271,7 +271,7 @@ describe("Minha assinatura pela fila do aparelho", () => {
     expect($("[data-quadro-minha-assinatura]")).toBeTruthy();
     await assinarNoQuadro();
     await clicar($("[data-salvar-minha-assinatura]"));
-    await esperarAte(() => texto($("[data-assinatura-situacao]")) === "No aparelho", "no aparelho");
+    await esperarAte(() => texto($("[data-assinatura-situacao]")) === "No celular", "no celular");
     expect($("[data-minha-assinatura-erro]")).toBeNull();
     expect((await naFila()).map((o) => o.estado)).toEqual(["pendente"]);
   });

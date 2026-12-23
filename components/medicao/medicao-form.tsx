@@ -1,7 +1,8 @@
 "use client";
 
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useIdDoForm } from "@/components/ui/use-id-do-form";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +10,7 @@ import { Select } from "@/components/ui/select";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { RodapeTelaCheia, TelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import { ItensTabela, type ItemTabela, type CatalogoItem } from "@/components/orcamento/itens-tabela";
 import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
@@ -78,7 +80,7 @@ export function MedicaoForm({
   obrasPorCliente = {},
 }: MedicaoFormProps) {
   const router = useRouter();
-  const idForm = useId();
+  const idForm = useIdDoForm();
   const agora = new Date();
 
   const [clienteId, setClienteId] = useState(inicial?.clienteId ?? clienteIdInicial ?? "");
@@ -261,7 +263,7 @@ export function MedicaoForm({
           <FormGrid cols={2}>
             <FormField label="Cliente" required>
               <BuscaSelect value={clienteId} onChange={(v) => { setClienteId(v); setContratoId(""); }} rotulo="Cliente"
-                options={clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome }))} />
+                options={clientes.map((c) => ({ value: c.id, label: nomeExibido(c) }))} />
               {(obrasPorCliente[clienteId] ?? []).map((o) => (
                 <a key={o.id} href={o.href} className="mt-1 block text-xs text-acento hover:underline font-medium" data-obra-do-cliente={o.numero}>Medir na obra {o.numero} — {o.titulo}</a>
               ))}
@@ -354,7 +356,7 @@ export function MedicaoForm({
 }
 
 /** O rodapé fixo da tela cheia: Voltar à esquerda e Criar fatura à direita (fora do <form>: o envio vai pelo id dele) */
-function RodapeFatura({ idForm, salvando, jaCobrada, novo }: { idForm: string; salvando: boolean; jaCobrada: boolean; novo: boolean }) {
+function RodapeFatura({ idForm, salvando, jaCobrada, novo }: { idForm: string | undefined; salvando: boolean; jaCobrada: boolean; novo: boolean }) {
   const telaCheia = useTelaCheia();
   return (
     <div className="flex items-center justify-between gap-3" data-rodape-fatura>

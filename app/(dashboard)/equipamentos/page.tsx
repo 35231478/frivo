@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { lerFiltros, montarOrderBy } from "@/lib/equipamento-listagem";
 import { equipamentosComDefeito, whereListaEquipamentos } from "@/lib/equipamento/situacao-atual";
 import { idsDoFiltroSituacao } from "@/lib/equipamento/situacao-filtro";
@@ -121,11 +122,11 @@ export default async function EquipamentosPage({
       : Promise.resolve([]),
     prisma.equipamento.findMany({
       where: { ...escopoLocal, setor: { not: null } },
-      distinct: ["setor"], select: { setor: true }, orderBy: { setor: "asc" }, take: 300,
+      distinct: ["setor"], select: { setor: true }, orderBy: { setor: "asc" },
     }),
     prisma.equipamento.findMany({
       where: { empresaId, fluido: { not: null } },
-      distinct: ["fluido"], select: { fluido: true }, orderBy: { fluido: "asc" }, take: 50,
+      distinct: ["fluido"], select: { fluido: true }, orderBy: { fluido: "asc" },
     }),
   ]);
 
@@ -164,7 +165,7 @@ export default async function EquipamentosPage({
     // Miniatura servida sob demanda, nos dois formatos (o endereço muda quando a capa muda)
     foto: miniatura(e.id),
     clienteId: e.unidade.cliente.id,
-    cliente: e.unidade.cliente.nomeFantasia ?? e.unidade.cliente.nome,
+    cliente: nomeExibido(e.unidade.cliente),
     unidadeId: e.unidade.id,
     unidade: e.unidade.nome,
     ultimoAtendimento: ultimos.get(e.id)?.toISOString() ?? null,

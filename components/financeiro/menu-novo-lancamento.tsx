@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeftRight, ChevronDown, Plus, TrendingDown, TrendingUp } from "lucide-react";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { letraComAlt, teclaDaTela } from "@/lib/atalhos/novo";
 
 export const HREF_NOVA_RECEITA = "/financeiro/contas-receber/nova";
 export const HREF_NOVA_DESPESA = "/financeiro/contas-pagar/nova";
@@ -20,8 +21,9 @@ export function MenuNovoLancamento({ podeReceber, onTransferencia }: { podeReceb
   useEffect(() => {
     if (somenteLeitura) return;
     const onKey = (e: KeyboardEvent) => {
-      if (!e.altKey || e.ctrlKey || e.metaKey) return;
-      const k = e.key.toLowerCase();
+      // Num campo de texto (a busca da tela) ou com uma janela aberta, a tecla é deles: o mesmo do atalho geral
+      const k = letraComAlt(e);
+      if (!k || teclaDaTela(e, document)) return;
       if (k === "r" && podeReceber) { e.preventDefault(); router.push(HREF_NOVA_RECEITA); }
       if (k === "d") { e.preventDefault(); router.push(HREF_NOVA_DESPESA); }
       if (k === "t") { e.preventDefault(); onTransferencia(); }

@@ -27,7 +27,7 @@ import {
 } from "@/lib/tecnico/situacao-equipamento";
 import { ConteudoProximo, FIM_SOBRE_O_RODAPE, ICONE_BARRA, ITEM_MENU_OS, LISTA_MENU_OS, PartesDoEquipamento, RODAPE_SOBRE_A_BARRA, useMedirRodape } from "@/components/tecnico/os-moldura";
 import { ROTULO_PROXIMO_EQUIPAMENTO, ROTULO_VOLTAR_PARA_ATIVIDADE } from "@/lib/tecnico/conferir-conclusao";
-import { destinoDoProximo, linhaDoEquipamento, ordemNoApp, textoDaLinha, textoPosicao } from "@/lib/tecnico/equipamento-na-lista";
+import { destinoDoProximo, linhaDoEquipamento, ordemNoApp, temVariosLocais, textoDaLinha, textoPosicao } from "@/lib/tecnico/equipamento-na-lista";
 import { etapaDasFotos, etapaInicial, etapasDoTipo, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
 import { antesDepoisAutomatico, perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { GruposAntesDepois } from "@/components/tecnico/fotos-antes-depois";
@@ -263,7 +263,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   // App de campo, item 1 (OS-4479, 19/12): dentro do equipamento, o botão nunca conclui a atividade. Sem próximo, ele
   // diz "Voltar para a atividade"; o Concluir atividade só existe na tela da atividade, com o resumo dos equipamentos
   // A18: a identidade do equipamento, a mesma da linha da lista (a sala em letra grande; o bloco, o tipo e a marca)
-  const linha = linhaDoEquipamento(e.equipamento);
+  const linha = linhaDoEquipamento(e.equipamento, { comLocal: temVariosLocais(x.equipamentos) });
   const pular = (id: string) => irPara({ ver: "os", a: atividadeId, e: id }, true);
 
   // T1: UMA conta do que falta (o topo "N de M", o banner e o "Faltam N" do rodapé dizem o mesmo número)
@@ -546,7 +546,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         {(e.equipamento.garantiaAte || (e.pendente && !e.vinculoId)) && (
           <p className="flex flex-wrap gap-x-3 text-sm">
             <SeloGarantia fim={e.equipamento.garantiaAte} texto />
-            {e.pendente && !e.vinculoId && <span className="text-ink-muted" data-equipamento-no-aparelho>No aparelho, sem envio</span>}
+            {e.pendente && !e.vinculoId && <span className="text-ink-muted" data-equipamento-no-aparelho>No celular, sem envio</span>}
           </p>
         )}
         {/* COM-2B: completou o relatório → a comissão dele aparece na hora (o servidor confirma no envio) */}
@@ -573,13 +573,14 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         return <p className={cn("rounded-card border p-3 text-sm", f.tom === "ok" ? "bg-success-50 border-success-200 text-success-800" : "bg-surface-alt border-surface-border text-ink")} data-somente-leitura-faixa={f.tom}>{f.texto}</p>;
       })()}
       {mostrarFaltas && !e.completo && (
-        <div className="rounded-card bg-atrasado-claro border border-atrasado/20 p-3 text-sm text-atrasado-texto" role="alert" data-faltas>
+        <div className="rounded-card bg-surface-alt border border-surface-border p-3 text-sm text-ink" role="alert" data-faltas>
+          {/* O que falta não é erro: neutro, como o "Falta para concluir" da OS (o vermelho é de erro e de recusa) */}
           <p className="font-semibold">Falta:</p>
           <ul className="mt-1 space-y-0.5">
             {pendencias.map((p) => (
               <li key={p.chave}>
                 <button type="button" data-pendencia onClick={() => irAoItem(p.alvo)}
-                  className="w-full text-left py-1 underline underline-offset-2 decoration-atrasado-claro active:text-atrasado-texto touch-target">
+                  className="w-full text-left py-1 underline underline-offset-2 decoration-surface-border active:text-ink-muted touch-target">
                   {p.rotulo}
                 </button>
               </li>
@@ -809,7 +810,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
               <button type="button" onClick={() => { setMenu(false); void desvincular.pedir(e, () => irPara({ ver: "os", a: atividadeId }, true)); }} data-desvincular-equipamento className={ITEM_MENU_OS}>
                 <Unlink className="w-5 h-5 text-ink-muted" aria-hidden />
                 <span className="flex flex-col items-start leading-tight">
-                  Desvincular desta OS<span className="text-sm font-normal text-ink-muted">Continua cadastrado na unidade</span>
+                  Remover desta OS<span className="text-sm font-normal text-ink-muted">Continua cadastrado no local</span>
                 </span>
               </button>
             )}

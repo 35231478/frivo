@@ -154,7 +154,7 @@ export function RecusasDeVinculo({ r, x, fila }: { r: RetratoAtividade; x: Execu
       const deles = fila.filter((q) => q.seq !== o.seq && q.atividadeId === o.atividadeId && q.estado !== "enviada" && "equipamentoId" in q && ids.has(q.equipamentoId as string)).length;
       if (deles && !(await confirmar({
         titulo: "Deixar de fora?", perigo: true, confirmarTexto: "Deixar de fora",
-        mensagem: `${deles === 1 ? "1 gravação" : `${deles} gravações`} neste aparelho não ${deles === 1 ? "vai" : "vão"} entrar.`,
+        mensagem: `${deles === 1 ? "1 gravação" : `${deles} gravações`} neste celular não ${deles === 1 ? "vai" : "vão"} entrar.`,
       }))) return;
     }
     setGravando(true);

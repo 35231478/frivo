@@ -14,12 +14,12 @@ export async function movimentacoesDaOs(empresaId: string, osId: string): Promis
   const [razao, carregado] = await Promise.all([
     prisma.movimentacaoEstoque.findMany({
       where: { empresaId, origem: "OS", refId: osId },
-      orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }], take: 500,
+      orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }],
       select: { id: true, data: true, tipo: true, quantidade: true, observacao: true, localId: true, produto, usuario: { select: { nome: true } } },
     }),
     prisma.estoqueTransferencia.findMany({
       where: { empresaId, ordemServicoId: osId },
-      orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 500,
+      orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
       select: { id: true, criadoEm: true, quantidade: true, veiculoId: true, criadoPorId: true, produto },
     }),
   ]);

@@ -26,7 +26,7 @@ export function MaisAcoesCliente({ id, nome, ativo, excluivel, aoMudarAtivo }: {
   const { pode } = usePermissoes();
   const { tem } = useModulos();
   const [inativando, setInativando] = useState(false);
-  const { excluir, ocupado } = useExcluirCliente(id, nome, () => router.push("/clientes"), excluivel === "conferir");
+  const { excluir, ocupado } = useExcluirCliente(id, nome, () => router.push("/clientes"), { conferirAntes: excluivel === "conferir" });
   const atalhos = atalhosDaLinha(id, ativo, pode, tem);
   const podeInativar = ativo ? pode("clientes", "excluir") : pode("clientes", "editar");
   const podeExcluir = !!excluivel && pode("clientes", "excluir");

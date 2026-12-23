@@ -30,7 +30,11 @@ export const MSG_REFERENCIA = "Escolha a que a foto se refere: um equipamento da
 export const MSG_LEGENDA = `Escreva uma legenda para a foto (de ${LEGENDA_MIN} a ${LEGENDA_MAX} caracteres).`;
 export const MSG_EQUIPAMENTO_FORA = "Este equipamento não é desta OS: escolha um dos equipamentos da OS ou “Geral da OS”.";
 
-export interface EquipamentoGaleria { id: string; titulo: string; detalhe: string | null }
+export interface EquipamentoGaleria {
+  id: string; titulo: string; detalhe: string | null;
+  /** O local (unidade), só na OS com equipamentos em mais de um: a "Sala 01" existe em todas as lojas */
+  unidade?: string | null;
+}
 export interface FotoGaleria {
   /** Única na galeria (o id sozinho pode repetir entre origens) */
   chave: string;
@@ -136,7 +140,7 @@ export function limparLegenda(v: unknown): string | null {
 export function agruparGaleria(g: Pick<Galeria, "equipamentos" | "fotos">): SecaoGaleria[] {
   const ordenadas = [...g.fotos].sort((a, b) => a.enviadoEm.localeCompare(b.enviadoEm) || a.chave.localeCompare(b.chave));
   const secoes = new Map<string, SecaoGaleria>();
-  for (const e of g.equipamentos) secoes.set(e.id, { chave: e.id, titulo: e.titulo, detalhe: e.detalhe, geral: false, fotos: [] });
+  for (const e of g.equipamentos) secoes.set(e.id, { chave: e.id, titulo: e.titulo, detalhe: [e.unidade, e.detalhe].filter(Boolean).join(" · ") || null, geral: false, fotos: [] });
   const geral: SecaoGaleria = { chave: REFERENCIA_GERAL, titulo: "Geral da OS", detalhe: "Fotos que não são de um equipamento específico", geral: true, fotos: [] };
   for (const f of ordenadas) {
     if (!f.equipamentoId) { geral.fotos.push(f); continue; }

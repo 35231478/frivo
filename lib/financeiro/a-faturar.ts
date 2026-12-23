@@ -15,7 +15,8 @@
  */
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil, partesBR } from "@/lib/fuso";
-import { faturamentoDaOrigem } from "@/lib/faturamento-os";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
+import { faturamentoDaOrigem, orcamentosComFatura } from "@/lib/faturamento-os";
 import { FILTRO_A_FATURAR } from "@/lib/orcamentos/ciclo";
 
 export interface ItemAFaturar {
@@ -67,16 +68,18 @@ export async function itensAFaturar(empresaId: string, agora = new Date()): Prom
     },
     orderBy: { codigo: "asc" },
   });
+  // Sem fatura nenhuma, o saldo é o total: só quem tem fatura é conferido um a um
+  const comFatura = await orcamentosComFatura(candidatos.map((o) => o.id));
   const itens: ItemAFaturar[] = [];
   for (const o of candidatos) {
     const total = Number(o.totalGeral);
     if (total <= 0) continue;
     // P5: só o saldo não faturado entra na previsão (zero = já faturado por inteiro)
-    const valor = (await faturamentoDaOrigem(prisma, { orcamentoId: o.id }, total)).saldo;
+    const valor = comFatura.has(o.id) ? (await faturamentoDaOrigem(prisma, { orcamentoId: o.id }, total)).saldo : Math.round(total * 100) / 100;
     if (valor <= 0) continue;
     const { mes, origem } = mesDaPrevisao(o.osGerada, agora);
     itens.push({
-      orcamentoId: o.id, codigo: o.codigo, nome: o.nome, clienteNome: o.cliente.nomeFantasia ?? o.cliente.nome,
+      orcamentoId: o.id, codigo: o.codigo, nome: o.nome, clienteNome: nomeExibido(o.cliente),
       valor, mes, origemMes: origem, osNumero: o.osGerada ? o.osGerada.chamadoNumero ?? o.osGerada.numero : null,
     });
   }

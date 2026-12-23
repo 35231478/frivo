@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
-import type { ClienteDaTabela } from "@/lib/precos/clientes-tabela";
+import { LIMITE_BUSCA_CLIENTES, type ClienteDaTabela } from "@/lib/precos/clientes-tabela";
 
 /**
  * "Clientes desta tabela" no editor da tabela de preços: os ligados (com X para tirar) e a busca para adicionar.
@@ -83,6 +83,9 @@ export function ClientesDaTabela({ tabelaId, clientes, onMudar, podeEditar, carr
                   </button>
                 </li>
               ))}
+              {resultado.length >= LIMITE_BUSCA_CLIENTES && (
+                <li role="presentation" className="px-3 py-2 text-xs text-ink-subtle" data-clientes-limite>{`Primeiros ${LIMITE_BUSCA_CLIENTES}. Continue digitando para achar.`}</li>
+              )}
             </ul>
           )}
         </div>

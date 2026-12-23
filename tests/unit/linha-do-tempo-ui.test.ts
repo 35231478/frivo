@@ -58,6 +58,14 @@ beforeEach(() => { caixa = document.createElement("div"); document.body.appendCh
 afterEach(() => { act(() => root.unmount()); caixa.remove(); });
 
 describe("Linha do tempo — a tela", () => {
+  it("ponto verde só em quem está com o app aberto há no máximo 2 minutos", async () => {
+    await montar({ tecnicos: [{ ...TECNICOS[0], contatoEm: br("09:59") }, { ...TECNICOS[1], contatoEm: br("09:30") }, TECNICOS[2]] });
+    const pontos = [...caixa.querySelectorAll("[data-ponto-presenca]")];
+    expect(pontos).toHaveLength(1);
+    expect(pontos[0].closest("[data-linha]")!.getAttribute("data-linha")).toBe("tAna");
+    expect(pontos[0].getAttribute("aria-label")).toBe("No app agora");
+  });
+
   it("uma linha por técnico (Caio sem atividade também) e a linha Sem técnico no topo", async () => {
     await montar();
     expect(nomes()).toEqual(["Sem técnico", "Ana Campo", "Bia Campo", "Caio Livre"]);

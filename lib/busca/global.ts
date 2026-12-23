@@ -28,6 +28,13 @@ export function gruposDaBusca(quem: QuemBusca, desligados: ModulosDesligados | n
     pode(quem.permissoes, g, "visualizar", quem.role ?? undefined) && !permissaoDeModuloDesligado(desligados, g, "visualizar"));
 }
 
+/**
+ * Os grupos além das listas (prova de 22/12, a "busca de funcionalidades e registros" do Conta Azul): as telas
+ * (lib/busca/telas) antes de tudo, e as contas a receber, as contas a pagar e os fornecedores depois dos registros.
+ */
+export type GrupoExtra = "telas" | "receber" | "pagar" | "fornecedores";
+export const TITULO_EXTRA: Record<GrupoExtra, string> = { telas: "Telas", receber: "Contas a receber", pagar: "Contas a pagar", fornecedores: "Fornecedores" };
+
 /** Um grupo da resposta: só os que acharam algo, cada item com rótulo, detalhe curto e link da ficha */
-export interface GrupoResultado { id: GrupoBusca; titulo: string; itens: (Sugestao & { href: string })[] }
+export interface GrupoResultado { id: GrupoBusca | GrupoExtra; titulo: string; itens: (Sugestao & { href: string })[] }
 export interface RespostaBusca { grupos: GrupoResultado[] }

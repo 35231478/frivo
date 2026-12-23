@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
+import { TEXTO_DESCARTAR_EDICOES } from "@/lib/ui/sair-sem-salvar";
 import { noEscopo } from "@/lib/escopo/proprios-server";
 import { notFound, redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
@@ -15,6 +16,7 @@ import { modulosDesligados } from "@/lib/modulos/servidor";
 import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { linhasParaOEditor } from "@/lib/ia/orcamento/itens-server";
+import { vendaParaOFormulario } from "@/lib/orcamentos/venda-server";
 import { emailConfigAtiva } from "@/lib/email";
 
 export const metadata: Metadata = { title: "Editar orçamento" };
@@ -76,7 +78,7 @@ export default async function EditarOrcamentoPage({
     ? await linhasParaOEditor(empresaId, id) : [];
 
   return (
-    <ProtegerSaida><OrcamentoForm
+    <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><OrcamentoForm
       mode="editar"
       clientes={clientes}
       catalogoServicos={servicos.map(({ _count, ...s }) => ({ ...s, valorPadrao: s.valorPadrao ? Number(s.valorPadrao) : null, temMateriais: _count.materiais > 0 }))}
@@ -84,6 +86,7 @@ export default async function EditarOrcamentoPage({
       tecnicos={tecnicos}
       termoTemplates={termoTemplates}
       inicial={inicial}
+      venda={await vendaParaOFormulario(empresaId, { vendedorId: gravado.vendedorId, podeTrocar: false, codigo: inicial.codigo })}
       issAliquota={regraIss.aliquotaEmpresa}
       regraIss={regraIss}
       iaDisponivel={!!process.env.ANTHROPIC_API_KEY}

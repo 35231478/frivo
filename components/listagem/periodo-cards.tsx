@@ -6,7 +6,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { InputData } from "@/components/ui/input-data";
 import { cn, formatarMoeda } from "@/lib/utils";
-import { ATALHOS, ehAtual, nomeAtalho, PARAMS_PERIODO, urlDoAtalho, urlVizinho, type Periodo, type PeriodoTela, type TipoPeriodo } from "@/lib/periodo";
+import { ATALHO_CRIADAS, ATALHOS, ehAtual, nomeAtalho, PARAMS_PERIODO, urlDoAtalho, urlVizinho, type Periodo, type PeriodoTela, type TipoPeriodo } from "@/lib/periodo";
 
 type Navegar = (m: Record<string, string | null>) => void;
 export type { PeriodoTela } from "@/lib/periodo";
@@ -17,10 +17,12 @@ export type { PeriodoTela } from "@/lib/periodo";
  * Todo o período · Período personalizado) e as setas andam uma unidade do atalho escolhido. Tudo na
  * URL via `navegar` (compartilhável; o "voltar" do navegador funciona). O mês atual não vai para a URL.
  */
-export function BarraPeriodo({ periodo, navegar, permitirTodos, somenteMes, seteDias, dica, className, rotulo = "Período" }: {
+export function BarraPeriodo({ periodo, navegar, permitirTodos, comCriadas, somenteMes, seteDias, dica, className, rotulo = "Período" }: {
   periodo: PeriodoTela; navegar: Navegar;
   /** Mostra "Todo o período" (ex.: Contas a Receber — busca de uma conta antiga) */
   permitirTodos?: boolean;
+  /** Mostra "Criadas nos últimos 3 meses" (o padrão da lista de OS) */
+  comCriadas?: boolean;
   /** Só mês a mês (sem atalhos nem "Período personalizado"): telas por competência */
   somenteMes?: boolean;
   /** Mostra "Últimos 7 dias" (os Relatórios do Operacional, que abrem nele) */
@@ -56,10 +58,10 @@ export function BarraPeriodo({ periodo, navegar, permitirTodos, somenteMes, sete
     navegar(urlDoAtalho(tipo));
   };
   const aplicarIntervalo = () => { setAberto(false); setPersonalizado(false); navegar({ ...PARAMS_PERIODO, de: de || null, ate: ate || null }); };
-  const opcoes = somenteMes ? ATALHOS.filter((a) => a.tipo === "mes") : ATALHOS.filter((a) => (a.tipo !== "todos" || permitirTodos) && (a.tipo !== "7d" || seteDias || periodo.tipo === "7d"));
+  const opcoes = somenteMes ? ATALHOS.filter((a) => a.tipo === "mes") : [...(comCriadas ? [ATALHO_CRIADAS] : []), ...ATALHOS.filter((a) => (a.tipo !== "todos" || permitirTodos) && (a.tipo !== "7d" || seteDias || periodo.tipo === "7d"))];
   const seta = "px-3 self-stretch text-primary-600 hover:bg-primary-50 disabled:opacity-30 disabled:hover:bg-transparent";
   // O que o atalho significa (vai no title do seletor; o rótulo já diz o período)
-  const atalho = periodo.tipo === "intervalo" ? "Período personalizado" : periodo.tipo === "todos" ? "" : atual ? nomeAtalho(periodo.tipo) : `${nomeAtalho(periodo.tipo)} (navegado)`;
+  const atalho = periodo.tipo === "intervalo" ? "Período personalizado" : periodo.tipo === "todos" ? "" : periodo.tipo === "criadas" ? "Pela data de criação" : atual ? nomeAtalho(periodo.tipo) : `${nomeAtalho(periodo.tipo)} (navegado)`;
 
   return (
     <div className={cn("flex flex-col gap-1", className)} data-periodo={periodo.tipo}>
@@ -149,7 +151,7 @@ export function CardResumo({ id, rotulo, icone: Icone, cor, q, v, legenda, unida
     <>
       {/* Tile compacto (estilo Conta Azul): rótulo pequeno + ícone discreto numa linha, valor logo abaixo */}
       <div className="flex items-center justify-between gap-1">
-        <p className="text-[11px] text-ink-muted truncate">{rotulo}</p>
+        <p className="text-[11px] text-ink-muted max-md:leading-tight md:truncate">{rotulo}</p>
         {/* Com ⓘ, o ícone do card abre espaço para ele (o ⓘ fica no canto): senão os dois se sobrepõem */}
         {ativo ? <X className={cn("w-3.5 h-3.5 text-ink-subtle shrink-0", dica && "mr-5")} /> : <Icone className={cn("w-4 h-4 shrink-0 opacity-80", cor, dica && "mr-5")} />}
       </div>

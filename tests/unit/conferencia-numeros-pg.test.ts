@@ -149,7 +149,8 @@ describe.skipIf(!URL_PG)("conferência dos números (PostgreSQL real)", () => {
     const { dreDaEmpresa } = await import("@/lib/financeiro/dre-server");
     // Lançamento pelo valor dele e os encargos no dia da baixa. Outubro: 4.050,00 + 12,34 + 20,00 e 1.200,00 + 50,00 + 2,50;
     // novembro: 11.850,00 + 40,00 e 2.870,50 + 10,00 + 5,00; dezembro: 1.223,45 + 56,00 da renegociação da R9
-    const esperado = [[4082.34, -1252.5], [11890, -2885.5], [1279.45, -3775.4]];
+    // Os 800,00 da R9, de outubro, foram renegociados em dezembro: contam em dezembro, e o ano não muda
+    const esperado = [[3282.34, -1252.5], [11890, -2885.5], [2079.45, -3775.4]];
     for (const [i, mes] of MESES.entries()) {
       const c = await competenciaDaEmpresa("e1", { mes }, agora);
       expect([c.totais.receitas.v, c.totais.despesas.v], mes).toEqual(esperado[i]);
@@ -159,10 +160,10 @@ describe.skipIf(!URL_PG)("conferência dos números (PostgreSQL real)", () => {
     expect(dez.find((l) => l.descricao.startsWith("P5"))?.valor).toBe(400); // 600 menos a 1ª parcela
     const linhas: any[] = (await dreDaEmpresa("e1", "competencia", { ano: "2026" }, agora)).linhas;
     const valores = (id: string) => (linhas.find((l) => (l.secao?.id ?? l.id) === id).secao ?? linhas.find((l) => l.id === id)).valores.slice(9);
-    expect(valores("RECEITA_BRUTA")).toEqual([4050, 12500, 1223.45, 17773.45]);
-    expect(valores("RECEITA_LIQUIDA")).toEqual([4050, 11850, 1223.45, 17123.45]);
+    expect(valores("RECEITA_BRUTA")).toEqual([3250, 12500, 2023.45, 17773.45]);
+    expect(valores("RECEITA_LIQUIDA")).toEqual([3250, 11850, 2023.45, 17123.45]);
     // D-13 (#1324): a perda de 250 (dezembro) entra como despesa, em linha própria; os encargos da baixa (#1348), na data dela
-    expect(valores("RESULTADO_LIQUIDO")).toEqual([2829.84, 9004.5, -2745.95, 9088.39]);
+    expect(valores("RESULTADO_LIQUIDO")).toEqual([2029.84, 9004.5, -1945.95, 9088.39]);
   });
 
   /* ───────── rateio ───────── */
@@ -187,8 +188,8 @@ describe.skipIf(!URL_PG)("conferência dos números (PostgreSQL real)", () => {
     // Receitas 17.773,45 + 88,34 + 40,00; despesas 650,00 + 7.845,90 + 15,00 + 52,50 + a perda de 250,00 (D-13); o saldo é o da DRE
     const ano = await analiseCentrosDaEmpresa("e1", {}, agora);
     expect(ano.total).toMatchObject({ receitas: 17901.79, despesas: 8813.4, saldo: 9088.39 });
-    expect(ano.meses.slice(9).map((m) => m.saldo)).toEqual([2829.84, 9004.5, -2745.95]);
-    expect((await analiseCentrosDaEmpresa("e1", { mes: "2026-12" }, agora)).linhas.map((l) => [l.nome, l.saldo])).toEqual([["Campo", -737.21], ["Sede", -2008.74]]);
+    expect(ano.meses.slice(9).map((m) => m.saldo)).toEqual([2029.84, 9004.5, -1945.95]);
+    expect((await analiseCentrosDaEmpresa("e1", { mes: "2026-12" }, agora)).linhas.map((l) => [l.nome, l.saldo])).toEqual([["Campo", 62.79], ["Sede", -2008.74]]);
     const cat = await categoriasMensalDaEmpresa("e1", { lado: "previsto", tipo: "despesas" }, agora);
     expect(cat.meses.slice(9).map((m) => m.total)).toEqual([1200, 2845.5, 3375.4]);
     expect(cat.linhas.map((l) => [l.nome, l.valores[11]]).filter(([, v]) => v)).toEqual(expect.arrayContaining([["Material", 1785.4], ["Escritório", 390], ["Aluguel", 1200]]));
@@ -299,7 +300,7 @@ describe.skipIf(!URL_PG)("conferência dos números (PostgreSQL real)", () => {
   it("exportados: competência, extrato, contas a pagar e relação de contas com os mesmos totais da tela", async () => {
     const total = (linhas: string[][], titulo: string) => soma(coluna(linhas, titulo).filter(Boolean).map(num));
     const comp = await csv("financeiro/competencia/exportar", "mes=2026-12");
-    expect(total(comp, "Valor")).toBe(-2495.95);
+    expect(total(comp, "Valor")).toBe(-1695.95);
     // Extrato: a última linha é o projetado do mês; as realizadas somam 123,45 - 385,40
     const ext = await csv("financeiro/extrato/exportar", "mes=2026-12");
     expect(num(coluna(ext, "Saldo").at(-1)!)).toBe(19321.72);
@@ -328,7 +329,7 @@ describe.skipIf(!URL_PG)("conferência dos números (PostgreSQL real)", () => {
     expect(await tot("baixas", "lado=receber&mes=2026-10")).toEqual([3000, 32.34, 50, 2.5, 2979.84]);
     expect(await tot("baixas", "lado=pagar&mes=2026-11")).toEqual([2870.5, 15, 40, 2845.5]);
     // D-13 (#1324): a perda de 250 entra na DRE por centro, no centro da conta
-    expect(await tot("dre-centro-custo", "mes=2026-12")).toEqual([-737.21, -2008.74, -2745.95]);
+    expect(await tot("dre-centro-custo", "mes=2026-12")).toEqual([62.79, -2008.74, -1945.95]);
     logar("e2");
     expect(await tot("margem", "visao=os&periodo=ano")).toEqual([999.99, -380, -50, -85.4, -515.4, 484.59, 48.5]);
     expect(await tot("margem", "visao=obra&periodo=ano")).toEqual([999.99, -320, -50, -85.4, 0, -455.4, 544.59, 54.5]);

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { criptografar } from "@/lib/crypto";
 import { motivoCertificadoRecusado, situacaoDoCertificadoPem } from "@/lib/financeiro/certificado-banco";
 import { gerarChaveECsrItau } from "@/lib/bancos/itau-certificado";
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest) {
 
   const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, cidade: true, estado: true } });
   if (!empresa) return NextResponse.json({ erro: "Empresa não encontrada." }, { status: 404 });
-  const { chavePrivada, csr } = gerarChaveECsrItau({ clientId, empresa: empresa.nomeFantasia ?? empresa.nome, cidade: empresa.cidade, uf: empresa.estado });
+  const { chavePrivada, csr } = gerarChaveECsrItau({ clientId, empresa: nomeExibido(empresa), cidade: empresa.cidade, uf: empresa.estado });
 
   let resposta: { clientSecret: string; certificado: string };
   try {

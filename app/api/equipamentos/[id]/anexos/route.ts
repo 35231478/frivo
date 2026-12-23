@@ -5,8 +5,6 @@ import { prisma } from "@/lib/prisma";
 import { filtroOrdens } from "@/lib/escopo/proprios";
 import { ROTA_FOTO, srcsDasFotos } from "@/lib/arquivos/foto-equipamento-ref";
 
-const LIMITE = 200;
-
 /**
  * Os Anexos do equipamento (como no Field), só leitura e dos registros reais: as fotos do cadastro, as fotos tiradas
  * nos atendimentos e os arquivos anexados às OS deste equipamento. As duas últimas respeitam "Ver só os próprios" e,
@@ -25,13 +23,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const [fotos, anexos] = await Promise.all([
     prisma.fotoAtendimento.findMany({
       where: { equipamentoId: id, empresaId: u.empresaId, atividade: { ordemServico: escopo } },
-      orderBy: { criadoEm: "desc" }, take: LIMITE,
+      orderBy: { criadoEm: "desc" },
       select: { id: true, legenda: true, momento: true, criadoEm: true, atividade: { select: { ordemServico: { select: { id: true, numero: true } } } } },
     }),
     veOs
       ? prisma.osAnexo.findMany({
         where: { equipamentoId: id, ordemServico: escopo },
-        orderBy: { criadoEm: "desc" }, take: LIMITE,
+        orderBy: { criadoEm: "desc" },
         select: { id: true, nome: true, tipo: true, tamanho: true, legenda: true, criadoEm: true, ordemServico: { select: { id: true, numero: true } } },
       })
       : Promise.resolve([]),

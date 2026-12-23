@@ -19,6 +19,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 import { gerarCsv, gerarXlsx, lerXlsx } from "@/lib/folha/planilha";
+import { corrigindoErros } from "../util/importacao-corrigida";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_implantacao1_${process.pid}`;
@@ -44,7 +45,7 @@ type Planilha = (string | number | null)[][];
 const csv = (linhas: Planilha) => new File([gerarCsv(linhas.map((l) => l.map((c) => (c == null ? "" : String(c)))))], "dados.csv", { type: "text/csv" });
 const xlsx = (linhas: string[][]) => new File([new Uint8Array(gerarXlsx([{ nome: "Dados", linhas }]))], "dados.xlsx");
 
-async function importar(entidade: string, arquivo: File, etapa: "previa" | "confirmar", ligacoes?: unknown) {
+async function enviarPlanilha(entidade: string, arquivo: File, etapa: "previa" | "confirmar", ligacoes?: unknown) {
   const fd = new FormData();
   fd.append("arquivo", arquivo);
   fd.append("etapa", etapa);
@@ -53,6 +54,7 @@ async function importar(entidade: string, arquivo: File, etapa: "previa" | "conf
   const res: Response = await mod.POST(new NextRequest(`http://localhost/api/importacao/${entidade}`, { method: "POST", body: fd }), { params: Promise.resolve({ entidade }) });
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
+const importar = corrigindoErros(enviarPlanilha);
 const previa = (e: string, a: File, l?: unknown) => importar(e, a, "previa", l);
 const confirmar = (e: string, a: File, l?: unknown) => importar(e, a, "confirmar", l);
 async function baixar(entidade: string, tipo: "exportar" | "modelo") {
@@ -115,11 +117,12 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
 
   it("cliente novo e cliente sem unidade ganham a unidade 'Principal' com o endereço; quem já tem unidade não; reimportar não cria outra", async () => {
     const p = await previa("clientes", csv(CLIENTES));
-    expect(p.json.analise.resumo).toMatchObject({ criar: 2, atualizar: 2, erros: 0 });
+    // A Rede Boa já tem unidade e nada a mudar: fica de fora (já está igual)
+    expect(p.json.analise.resumo).toMatchObject({ criar: 2, atualizar: 1, fora: 1, erros: 0 });
     expect(await prisma.unidade.count()).toBe(3); // prévia não grava
 
     const r = await confirmar("clientes", csv(CLIENTES));
-    expect(r.json).toMatchObject({ criados: 2, atualizados: 2, comErro: 0 });
+    expect(r.json).toMatchObject({ criados: 2, atualizados: 1, comErro: 0 });
     expect(r.json.observacoes).toEqual(["3 clientes ganharam a unidade “Principal” com o endereço do cadastro."]);
 
     const novo = await clientePorDoc(CNPJ_NOVO1);
@@ -139,9 +142,10 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
     expect(await prisma.unidade.count({ where: { clienteId: "c-B2" } })).toBe(0);
     expect((await prisma.cliente.findUnique({ where: { id: "c-B2" } })).nome).toBe("Homônimo da Outra");
 
-    // reimportar a mesma planilha: tudo "atualizar" e nenhuma unidade nova
+    // reimportar a mesma planilha: tudo já está igual, nada a gravar e nenhuma unidade nova
+    expect((await previa("clientes", csv(CLIENTES))).json.analise.resumo).toMatchObject({ criar: 0, atualizar: 0, fora: 4, erros: 0 });
     const r2 = await confirmar("clientes", csv(CLIENTES));
-    expect(r2.json).toMatchObject({ criados: 0, atualizados: 4, observacoes: [] });
+    expect(r2).toMatchObject({ status: 400, json: { erro: "Nada a gravar: tudo já está no Frivo." } });
     expect(await prisma.unidade.count({ where: { empresaId: "e1" } })).toBe(5); // 2 que já existiam + 3 "Principal"
   });
 
@@ -151,7 +155,8 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
     await prisma.$executeRawUnsafe(`CREATE TRIGGER recusa BEFORE INSERT ON ${SCHEMA}.unidades FOR EACH ROW EXECUTE FUNCTION ${SCHEMA}.recusa_unidade()`);
     try {
       const r = await confirmar("clientes", csv([CLIENTES[0], CLIENTES[1]]));
-      expect(r.json).toMatchObject({ criados: 0, comErro: 1 });
+      expect(r.status).toBe(409);
+      expect(r.json.erro).toMatch(/^Linha 2 .*Nada foi gravado\.$/);
       expect(await clientePorDoc(CNPJ_NOVO1)).toBeNull();
     } finally {
       await prisma.$executeRawUnsafe(`DROP TRIGGER recusa ON ${SCHEMA}.unidades`);
@@ -319,8 +324,10 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
   it("linha que casa e não tem nada a mudar não vira erro falso (fornecedor pelo nome; unidade só com o nome)", async () => {
     await prisma.fornecedor.deleteMany({});
     await prisma.fornecedor.create({ data: { id: "f1", empresaId: "e1", nome: "Frigelar", ativo: true } });
-    const f = await confirmar("fornecedores", csv([["nome"], ["frigelar"]]));
-    expect(f.json).toMatchObject({ criados: 0, atualizados: 1, comErro: 0 });
+    // Casou pelo nome e não há o que mudar: fica de fora, sem erro
+    const fp = await previa("fornecedores", csv([["nome"], ["frigelar"]]));
+    expect(fp.json.analise.linhas[0]).toMatchObject({ status: "fora", erros: ["Já está igual no Frivo: nada muda."] });
+    expect(fp.json.analise.resumo).toMatchObject({ erros: 0, fora: 1 });
     expect((await prisma.fornecedor.findUnique({ where: { id: "f1" } })).nome).toBe("Frigelar");
     const u = await confirmar("unidades", csv([["cnpj_cpf", "nome"], [CNPJ_OK, "principal"]]));
     expect(u.json).toMatchObject({ criados: 0, atualizados: 1, comErro: 0 });
@@ -337,9 +344,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
     const { gravarImportacao } = await import("@/lib/importacao/servidor");
     const linha = (n: number, clienteId: string) => ({ linha: n, status: "criar", rotulo: "X", erros: [], valores: {}, dados: { clienteId, nome: "Xavier" } });
     for (const e of ["contatos", "unidades"] as const) {
-      const r = await gravarImportacao(e, { linhas: [linha(2, "c-B"), linha(3, "nao-existe")], resumo: { total: 2, criar: 2, atualizar: 0, erros: 0 }, colunasIgnoradas: [], colunas: { cabecalho: [], ligadas: {}, faltando: [] } } as any, "e1");
-      expect(r.criados).toBe(0);
-      expect(r.erros.map((x) => x.erros.join())).toEqual(["O cliente desta linha não foi encontrado na sua empresa.", "O cliente desta linha não foi encontrado na sua empresa."]);
+      await expect(gravarImportacao(e, { linhas: [linha(2, "c-B"), linha(3, "nao-existe")], resumo: { total: 2, criar: 2, atualizar: 0, erros: 0 }, colunasIgnoradas: [], colunas: { cabecalho: [], ligadas: {}, faltando: [] } } as any, "e1")).rejects.toThrow("Linha 2 (X): O cliente desta linha não foi encontrado na sua empresa. Nada foi gravado.");
     }
     expect(await prisma.contatoCliente.count({ where: { nome: "Xavier" } })).toBe(0);
     expect(await prisma.unidade.count({ where: { nome: "Xavier" } })).toBe(0);

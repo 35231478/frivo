@@ -58,7 +58,7 @@ export async function orcamentoDasOcorrencias(empresaId: string, ids: string[], 
   const [atencao, cliente] = await Promise.all([
     atividades.length && equipIds.length ? prisma.checklistResposta.findMany({
       where: { empresaId, atividadeId: { in: atividades }, equipamentoId: { in: equipIds }, status: "ATENCAO" },
-      orderBy: { respondidoEm: "asc" }, take: 60, select: { textoItem: true, observacao: true, equipamentoId: true },
+      orderBy: { respondidoEm: "asc" }, select: { textoItem: true, observacao: true, equipamentoId: true },
     }) : Promise.resolve([]),
     prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { tabelaPrecoId: true } }),
   ]);

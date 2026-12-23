@@ -1,7 +1,7 @@
 /**
  * Links para a lista de OS que abrem o mesmo recorte do número ao lado (varredura 16/12, IN-03 e IN-04).
- * Sem período no endereço, a lista abre no mês (lib/listas/filtros › periodoOrdens). O nº de OS do cliente e
- * o "OS abertas" do Painel contam desde sempre, então o link leva `periodo=todos`. "Em aberto" são os status
+ * O nº de OS do cliente e o "OS abertas" do Painel contam desde sempre, então o link leva `periodo=todos` (sem ele,
+ * a lista abre só com as criadas nos últimos 3 meses, lib/listas/filtros › periodoOrdens). "Em aberto" são os status
  * que ainda pedem algo (OS_EM_ABERTO): os mesmos que o Painel conta (tudo menos concluída e cancelada).
  */
 import { OS_EM_ABERTO } from "@/lib/whatsapp/cliente";

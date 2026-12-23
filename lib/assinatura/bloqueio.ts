@@ -21,15 +21,15 @@ export const mensagemDoBloqueio = (user: unknown) =>
 
 const METODOS_DE_LEITURA = new Set(["GET", "HEAD", "OPTIONS"]);
 
-/** O que grava mesmo com a assinatura em atraso: a própria conta e a assinatura (para pagar e trocar a forma). */
-export const LIBERADOS_ASSINATURA_BLOQUEADA = [...LIBERADOS_SOMENTE_LEITURA, "/api/assinatura"] as const;
+/** O que grava mesmo com a assinatura em atraso: a própria conta, a assinatura (para pagar e trocar a forma) e encerrar a conta. */
+export const LIBERADOS_ASSINATURA_BLOQUEADA = [...LIBERADOS_SOMENTE_LEITURA, "/api/assinatura", "/api/configuracoes/encerrar-conta"] as const;
 
 /**
  * Exportações que saem por POST (por desenho): o somente leitura é "ler e exportar", então passam. A exportação de dados
  * da empresa inteira (SEG-33: POST com a senha) e, nas ações em massa, só as ações que leem (a ação vem no corpo).
  * A cobrança em lote (boletos) NÃO está aqui: emite cobrança, grava.
  */
-export const EXPORTACOES_POR_POST = ["/api/configuracoes/exportar-dados/baixar"] as const;
+export const EXPORTACOES_POR_POST = ["/api/configuracoes/exportar-dados", "/api/configuracoes/exportar-dados/baixar"] as const;
 export const ACOES_DE_LEITURA_EM_MASSA = { rota: "/api/acoes-massa", acoes: ["exportar", "ids-do-filtro"] } as const;
 
 /** O middleware só lê o corpo quando precisa: bloqueado, gravando, nas ações em massa. */

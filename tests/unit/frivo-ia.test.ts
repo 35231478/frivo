@@ -111,6 +111,9 @@ const EXEMPLO: Record<string, unknown> = {
   // Fase 1 (19/12): as ferramentas novas
   contas_receber: { situacao: "vencidas" }, contas_pagar: { situacao: "a_vencer", periodo: "semana" }, fluxo_mes: { mes: "2026-10" },
   historico_cliente: { cliente: "Escola Horizonte" }, agenda_semana: { semana: "atual" }, pendencias_pmoc: {},
+  // Os formulários dos equipamentos (só leitura): a prova com duas empresas está em tests/unit/frivo-ia-formularios-prova-pg
+  formularios_alertas: { tipo: "todos", de: "2026-10-01", ate: "2026-10-31", cliente: "Hosp", medida: "pressão" },
+  formularios_repeticoes: { equipamento: "LG" },
 };
 
 describe("ferramentas oferecidas conforme a permissão do perfil", () => {
@@ -169,7 +172,9 @@ describe("isolamento por empresa", () => {
     // As preparar_* da Fase 5 (só preparam a proposta) têm o isolamento provado no PostgreSQL real: tests/unit/frivo-ia-acoes-pg
     // sua_semana (Fase 6) roda as consultas das telas (Faturar o mês, Inadimplentes, cronograma do PMOC): o isolamento
     // dela é provado no PostgreSQL real, com duas empresas (tests/unit/frivo-ia-semana-pg)
-    for (const f of FERRAMENTAS.filter((x) => x.nome !== "fluxo_mes" && x.nome !== "sua_semana" && !x.nome.startsWith("preparar_"))) {
+    // procurar_lancamento lê as contas e as baixas inteiras: idem, em tests/unit/frivo-ia-tarefas-contas-pg
+    // abrir_relatorio não consulta o banco: só o catálogo (tests/unit/frivo-ia-pedido-relatorio)
+    for (const f of FERRAMENTAS.filter((x) => !["fluxo_mes", "sua_semana", "procurar_lancamento", "abrir_relatorio"].includes(x.nome) && !x.nome.startsWith("preparar_"))) {
       banco.chamadas.length = 0;
       const r = await executarFerramenta(f.nome, EXEMPLO[f.nome], c);
       expect(r.ok, `${f.nome}: ${JSON.stringify(r)}`).toBe(true);
@@ -320,7 +325,7 @@ describe("conversa com a IA (laço de ferramentas)", () => {
 
   it("recusa da IA vira mensagem curta", async () => {
     const { cliente } = clienteFalso([() => ({ stop_reason: "refusal", content: [] })]);
-    expect((await responderPergunta({ pergunta: "x", ctx: ctx(PRESETS.TECNICO), cliente })).resposta).toMatch(/Não posso/);
+    expect((await responderPergunta({ pergunta: "x", ctx: ctx(PRESETS.TECNICO), cliente })).resposta).toBe("Pedido fora do que o Frivo IA atende.");
   });
 
   it("sem chave: erro 503 claro (o resto do sistema não é afetado)", async () => {

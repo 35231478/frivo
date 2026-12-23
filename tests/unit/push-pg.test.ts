@@ -23,7 +23,7 @@ const RAIZ = path.resolve(__dirname, "../..");
 const h = vi.hoisted(() => ({
   sessao: null as any,
   pendentes: [] as (() => unknown)[],
-  enviados: [] as { endpoint: string; msg: any }[],
+  enviados: [] as { endpoint: string; msg: any; ttl?: number }[],
   falhar: {} as Record<string, number>,
 }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => h.sessao) }));
@@ -31,10 +31,10 @@ vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/ser
 vi.mock("web-push", () => ({
   default: {
     setVapidDetails: vi.fn(),
-    sendNotification: vi.fn(async (sub: { endpoint: string }, corpo: string) => {
+    sendNotification: vi.fn(async (sub: { endpoint: string }, corpo: string, opcoes?: { TTL?: number }) => {
       const status = h.falhar[sub.endpoint];
       if (status) throw Object.assign(new Error("recusado"), { statusCode: status });
-      h.enviados.push({ endpoint: sub.endpoint, msg: JSON.parse(corpo) });
+      h.enviados.push({ endpoint: sub.endpoint, msg: JSON.parse(corpo), ttl: opcoes?.TTL });
     }),
   },
 }));
@@ -189,7 +189,7 @@ describe.skipIf(!URL_PG)("push (PostgreSQL real)", () => {
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appPushRegras: null } });
     como("uAdmin");
     // A34: o administrador trata as ocorrências (ligadas de fábrica)
-    expect((await rota("api/push/preferencias", "GET")).json.map((t: any) => t.id)).toEqual(["IMPEDIMENTO", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "DESPESA", "SOLICITACAO_PORTAL", "ORCAMENTO_RESPOSTA", "FATURA_APROVADA", "PEDIDO_CLIENTE", "OCORRENCIA", "ESTOQUE_NEGATIVO"]);
+    expect((await rota("api/push/preferencias", "GET")).json.map((t: any) => t.id)).toEqual(["IMPEDIMENTO", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "DESPESA", "SOLICITACAO_PORTAL", "ORCAMENTO_RESPOSTA", "FATURA_APROVADA", "PEDIDO_CLIENTE", "PAGAMENTO_RECEBIDO", "CONTA_VENCE", "OCORRENCIA", "ESTOQUE_NEGATIVO"]);
     // Ocorrências desligadas: o tipo some das preferências
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { ocorrenciasLigadas: false } });
     expect((await rota("api/push/preferencias", "GET")).json.map((t: any) => t.id)).not.toContain("OCORRENCIA");
@@ -223,6 +223,24 @@ describe.skipIf(!URL_PG)("push (PostgreSQL real)", () => {
     expect(h.enviados.some((e) => e.endpoint.endsWith("carlos-e2"))).toBe(false);
   });
 
+  it("quem SAIU da visita recebe um aviso, guardado até o fim do dia dela para o aparelho sem internet", async () => {
+    const { gravarTecnicos } = await import("@/lib/atividade-tecnicos");
+    vi.useFakeTimers({ now: new Date("2026-12-10T10:00:00Z"), toFake: ["Date"] });
+    try {
+      await prisma.$transaction((tx: any) => gravarTecnicos(tx, "at3b", { responsavel: "tRosa", outros: [], equipeId: null }));
+      await depoisDaResposta();
+      const saida = h.enviados.filter((e) => e.msg.tag.startsWith("saiu-"));
+      expect(saida.map((e) => e.endpoint).sort()).toEqual(["https://push.exemplo/carlos-cel", "https://push.exemplo/carlos-tab"]);
+      expect(saida[0].msg.titulo).toBe("Visita passou para outro técnico: OS-0003");
+      expect(saida[0].msg.url).toMatch(/^\/tecnico\?ver=dia&aviso=\d+$/);
+      // de 10/12 às 7h até a meia-noite do dia 21/12 (Brasília)
+      expect(saida[0].ttl).toBe((new Date("2026-12-22T03:00:00Z").getTime() - new Date("2026-12-10T10:00:00Z").getTime()) / 1000);
+    } finally {
+      await prisma.$transaction((tx: any) => gravarTecnicos(tx, "at3b", { responsavel: "tCarlos", outros: [], equipeId: null }));
+      h.pendentes.length = 0; vi.useRealTimers();
+    }
+  });
+
   it("isolamento: destinatários só da empresa do evento (o técnico homônimo da outra empresa, nunca)", async () => {
     const { enviarPush, usuariosDosTecnicos } = await import("@/lib/push/servidor");
     expect(await usuariosDosTecnicos("e1", ["tCarlos"])).toEqual(["uCarlos"]);
@@ -236,7 +254,7 @@ describe.skipIf(!URL_PG)("push (PostgreSQL real)", () => {
     const at1 = await prisma.atividadeOs.findUnique({ where: { id: "at1" }, select: { dataAgendada: true } });
     expect(await ev.notificarReagendamento("e1", "at1", at1.dataAgendada)).toBeNull();
     expect(h.enviados).toEqual([]);
-    expect(await prisma.pushEnvio.count({ where: { tipo: "OS_REAGENDADA" } })).toBe(0);
+    expect(await prisma.pushEnvio.count({ where: { tipo: "OS_REAGENDADA", chave: { startsWith: "reagendada:at1:" } } })).toBe(0);
   });
 
   /* ───────── Reagendamento e cancelamento pelas rotas ───────── */

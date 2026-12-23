@@ -8,6 +8,8 @@ import { hojeBR } from "@/lib/periodo";
 import { chaveDiaCivil } from "@/lib/fuso";
 import type { Db } from "@/lib/financeiro/movimentos-server";
 import { dataDepoisDeHoje, errosDasContas, MSG_DATA_FUTURA, type TransferenciaDados } from "@/lib/financeiro/transferencias";
+import { formatarMoeda } from "@/lib/utils";
+import { JANELA_DINHEIRO_MS, msgRepetida, REPETIDA } from "@/lib/ao-mesmo-tempo/repetida";
 import { ligacoesDoAlvo, linhaDoAviso, mensagemConciliado, type AcaoBloqueada } from "@/lib/financeiro/conciliacao-guarda";
 
 /** Transferência conciliada com o extrato do banco: só a descrição muda; excluir pede desfazer a conciliação antes */
@@ -20,7 +22,7 @@ async function bloqueioConciliada(empresaId: string, id: string, acao: AcaoBloqu
 
 export type ResultadoTransferencia =
   | { ok: true; id: string }
-  | { ok: false; status: number; erro: string; campos?: Record<string, string> };
+  | { ok: false; status: number; erro: string; campos?: Record<string, string>; repetida?: true };
 
 const naoEncontrada: ResultadoTransferencia = { ok: false, status: 404, erro: "Transferência não encontrada." };
 
@@ -36,12 +38,30 @@ async function conferir(empresaId: string, d: TransferenciaDados, agora: Date, a
   return Object.keys(campos).length ? campos : null;
 }
 
-/** `opcoes.faturaMes`: C7, a fatura do cartão que esta transferência paga (só o "Pagar fatura" manda) */
+/**
+ * `opcoes.faturaMes`: C7, a fatura do cartão que esta transferência paga (só o "Pagar fatura" manda).
+ * `opcoes.conferirRepetida`: a pessoa lançou na tela; a mesma transferência (contas, valor e data) já registrada hoje é
+ * recusada com quem e a hora. As da mesma empresa entram em fila.
+ */
 export async function criarTransferencia(
-  empresaId: string, usuarioId: string | null, d: TransferenciaDados, agora = new Date(), db: Db = prisma, opcoes: { faturaMes?: string } = {},
+  empresaId: string, usuarioId: string | null, d: TransferenciaDados, agora = new Date(), db: Db = prisma, opcoes: { faturaMes?: string; conferirRepetida?: boolean } = {},
 ): Promise<ResultadoTransferencia> {
   const campos = await conferir(empresaId, d, agora, null, db);
   if (campos) return { ok: false, status: 400, erro: Object.values(campos)[0], campos };
+  if (opcoes.conferirRepetida) {
+    return prisma.$transaction(async (tx): Promise<ResultadoTransferencia> => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`transferencia:${empresaId}`}))`;
+      const igual = await tx.transferenciaConta.findFirst({
+        where: {
+          empresaId, contaOrigemId: d.contaOrigemId, contaDestinoId: d.contaDestinoId, data: diaGravado(d.data), valor: d.valor, excluidaEm: null,
+          criadoEm: { gte: new Date(Date.now() - JANELA_DINHEIRO_MS) },
+        },
+        orderBy: { criadoEm: "desc" }, select: { criadoEm: true, criadoPor: { select: { nome: true } } },
+      });
+      if (igual) return { ok: false, status: 409, erro: msgRepetida(`Transferência de ${formatarMoeda(d.valor)}`, igual.criadoPor?.nome, igual.criadoEm), ...REPETIDA };
+      return criarTransferencia(empresaId, usuarioId, d, agora, tx, { faturaMes: opcoes.faturaMes });
+    }, { timeout: 20_000, maxWait: 10_000 });
+  }
   const t = await db.transferenciaConta.create({
     data: {
       empresaId, contaOrigemId: d.contaOrigemId, contaDestinoId: d.contaDestinoId, data: diaGravado(d.data),

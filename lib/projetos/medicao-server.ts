@@ -227,7 +227,7 @@ export async function carregarMedicao(empresaId: string, projetoId: string, medi
       ...SELECT_LISTA, observacao: true, retencaoPercentual: true, enviadaEm: true, aprovadaEm: true, aprovacaoOrigem: true, aprovadoPorNome: true, recusadaEm: true, recusaMotivo: true,
       canceladaEm: true, cancelamentoMotivo: true, atualizadoEm: true,
       itens: { orderBy: { ordem: "asc" }, select: { id: true, ordem: true, itemId: true, etapaId: true, capitulo: true, codigo: true, descricao: true, unidade: true, quantidadeContratada: true, valorUnitario: true, quantidadeAnterior: true, quantidadePeriodo: true, valorPeriodo: true } },
-      eventos: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 100, select: { id: true, acao: true, usuarioNome: true, detalhes: true, criadoEm: true } },
+      eventos: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true, acao: true, usuarioNome: true, detalhes: true, criadoEm: true } },
     },
   });
   if (!m) throw new ErroProjeto(null, MSG_MEDICAO_NAO_ENCONTRADA, 404);

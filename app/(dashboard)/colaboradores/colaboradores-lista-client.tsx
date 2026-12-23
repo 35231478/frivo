@@ -17,6 +17,7 @@ import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { textoDemitido } from "@/lib/colaborador/demissao";
 import { CadastroRapidoModal, type CampoRapido } from "@/components/ui/select-cadastro-rapido";
 import { TECNICO } from "@/components/cadastro-rapido/definicoes";
+import { BarraCartoes } from "@/components/listagem/barra-cartoes";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AlternarVisao, CampoBusca, sugerirPorUrl, Paginacao, SelectFiltro, type Opcao } from "@/components/listagem/listagem-ui";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
@@ -27,7 +28,7 @@ import { PLANILHA } from "@/lib/planilha";
 import { textoSemNotificacoes } from "@/lib/push/regras-app";
 import { toast } from "@/components/ui/avisos";
 import type { FiltrosColaboradores, OrdemColaboradores } from "@/lib/colaborador-listagem";
-import { GavetaImportacao } from "@/components/importacao/importar-planilha";
+import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
 import { Button } from "@/components/ui/button";
 import { MSG_RT_SEM_CREA, ROTULO_CAMPO, ROTULO_RT, gravarFuncao } from "@/lib/colaborador/funcao";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
@@ -37,7 +38,7 @@ export type ColaboradorLinha = {
   id: string; nome: string; funcao: string; funcaoLabel: string; cargo: string | null;
   telefone: string; email: string | null; ativo: boolean; status: string; demitidoEm?: string | null; especialidades: string[];
   /** Colunas opcionais do Field. O CPF vem nulo para quem não gerencia a equipe */
-  cpf?: string | null; admitidoEm?: string | null;
+  cpf?: string | null; endereco?: string | null; admitidoEm?: string | null;
   foto: string | null; equipes: { id: string; nome: string; cor: string }[]; lider: boolean; semEquipe: boolean;
   atividades: number; documento: { nome: string; data: string; vencido: boolean } | null;
   /** Aviso obrigatório pela empresa e o celular não recebe: há quantos dias (null = recebe, ou nada é obrigatório) */
@@ -174,6 +175,8 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
           <>
             <div className="md:hidden bg-white border border-surface-border rounded-card overflow-hidden">
               <BarraDaLista esquerda={contadoresUi} />
+              <BarraCartoes colunas={[...(massa ? [{ id: "sel", titulo: "Selecionar a página", cabecalho: <CheckboxPagina /> }] : []), ...COLUNAS]}
+                ordenacao={{ ativa: f.ordem, dir: f.dir, onOrdenar: (k) => ordenar(k as OrdemColaboradores) }} />
               <div className="divide-y divide-surface-border" data-visao="mobile">
                 {itens.map((c) => (
                   <div key={c.id} className="flex items-stretch">
@@ -248,9 +251,9 @@ function filtrosColaboradores({ f, opcoes, navegar }: {
   return [
     {
       // "?inativos=1" é o endereço antigo de "todos": a etiqueta e o X valem para ele também
-      id: "status", label: "Status", params: ["status", "inativos"], etiqueta: () => `Status: ${ROTULO_STATUS[f.status] ?? f.status}`,
+      id: "status", label: "Situação", params: ["status", "inativos"], etiqueta: () => `Situação: ${ROTULO_STATUS[f.status] ?? f.status}`,
       render: () => (
-        <SelectFiltro valor={f.status === "ativo" ? "" : f.status} onChange={(v) => navegar({ status: v || null, inativos: null })} vazio="Ativos" rotulo="Status" className={largo}
+        <SelectFiltro valor={f.status === "ativo" ? "" : f.status} onChange={(v) => navegar({ status: v || null, inativos: null })} vazio="Ativos" rotulo="Situação" className={largo}
           opcoes={[{ value: "inativo", label: "Inativos" }, { value: "demitido", label: "Demitidos" }, { value: "todos", label: "Todos" }]} />
       ),
     },
@@ -279,9 +282,9 @@ function filtrosColaboradores({ f, opcoes, navegar }: {
     } satisfies FiltroDef] : []),
     {
       // Os atalhos dos contadores (Sem equipe, Férias / afastados, documentos, notificações)
-      id: "aviso", label: "Situação", params: ["aviso"], etiqueta: () => `Situação: ${AVISOS.find((a) => a.value === f.aviso)?.label ?? f.aviso}`,
+      id: "aviso", label: "Avisos", params: ["aviso"], etiqueta: () => `Avisos: ${AVISOS.find((a) => a.value === f.aviso)?.label ?? f.aviso}`,
       render: () => (
-        <SelectFiltro rotulo="Situação" valor={f.aviso} onChange={(v) => navegar({ aviso: v || null, ...(v && f.status === "inativo" ? { status: null } : {}) })} vazio="Todas" className={largo} opcoes={AVISOS.filter((a) => !f.semDadosPessoais || !a.value.startsWith("doc_"))} />
+        <SelectFiltro rotulo="Avisos" valor={f.aviso} onChange={(v) => navegar({ aviso: v || null, ...(v && f.status === "inativo" ? { status: null } : {}) })} vazio="Todas" className={largo} opcoes={AVISOS.filter((a) => !f.semDadosPessoais || !a.value.startsWith("doc_"))} />
       ),
     },
   ];
@@ -336,10 +339,11 @@ const COLUNAS: ColunaPro[] = [
   { id: "contato", titulo: "Contato", largura: 142, classe: "truncate" },
   { id: "atividades", titulo: "Atividades", largura: 90, alinhar: "direita" },
   { id: "avisos", titulo: "Avisos", largura: 132 },
-  { id: "status", titulo: "Status", largura: 96 },
+  { id: "status", titulo: "Situação", largura: 96 },
   // As colunas do Field que o Frivo mostra sob pedido (Colunas): escondidas por padrão
   { id: "cpf", titulo: "CPF", largura: 130, classe: "truncate", oculta: true },
   { id: "email", titulo: "E-mail", largura: 190, classe: "truncate", oculta: true },
+  { id: "endereco", titulo: "Endereço", largura: 240, classe: "truncate", oculta: true },
   { id: "admissao", titulo: "Admissão", largura: 96, oculta: true },
   { id: "demissao", titulo: "Demissão", largura: 96, oculta: true },
   { id: "acoes", titulo: "Editar", fixa: true, largura: 60, alinhar: "direita", classe: "py-0.5" },
@@ -384,6 +388,7 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, barra, barraDireita
             status: <StatusColaboradorSelo status={c.status} demitidoEm={c.demitidoEm} />,
             cpf: c.cpf ? <span className="tabular-nums" data-cpf>{formatarCpfCnpj(c.cpf)}</span> : <span className="text-ink-subtle">—</span>,
             email: c.email ? <span className={PLANILHA.apagado} title={c.email}>{c.email}</span> : <span className="text-ink-subtle">—</span>,
+            endereco: c.endereco ? <span className={PLANILHA.apagado} title={c.endereco}>{c.endereco}</span> : <span className="text-ink-subtle">—</span>,
             admissao: c.admitidoEm ? <span className={PLANILHA.data}>{formatarData(c.admitidoEm)}</span> : <span className="text-ink-subtle">—</span>,
             demissao: c.demitidoEm ? <span className={PLANILHA.data}>{formatarData(c.demitidoEm)}</span> : <span className="text-ink-subtle">—</span>,
             acoes: (

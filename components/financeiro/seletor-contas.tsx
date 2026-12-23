@@ -21,11 +21,13 @@ export function SeletorContas({ contas, escolhidas, navegar, titulo = "Conta" }:
   titulo?: string;
 }) {
   const opcoes = useMemo(() => [{ id: CONTA_EM_BRANCO, nome: "(Em branco)" }, ...contas], [contas]);
+  // Sem filtro, a tela conta também as contas inativadas; as opções são só as ativas
+  const iniciais = useMemo(() => new Set(opcoes.filter((o) => escolhidas.includes(o.id)).map((o) => o.id)), [opcoes, escolhidas]);
   const [aberto, setAberto] = useState(false);
-  const [marcadas, setMarcadas] = useState<Set<string>>(new Set(escolhidas));
+  const [marcadas, setMarcadas] = useState<Set<string>>(iniciais);
   const [busca, setBusca] = useState("");
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (!aberto) { setMarcadas(new Set(escolhidas)); setBusca(""); } }, [aberto, escolhidas]);
+  useEffect(() => { if (!aberto) { setMarcadas(iniciais); setBusca(""); } }, [aberto, iniciais]);
   useEffect(() => {
     if (!aberto) return;
     const onDoc = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setAberto(false); };
