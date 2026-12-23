@@ -36,7 +36,7 @@ export const SUBROTAS_LISTA = new Set([
   "ordens/conferir-materiais", "ordens/cumprimento", "ordens/etapas",
   "qrcodes/imprimir",
   "retornos/confirmar",
-  "veiculos/checklist",
+  "veiculos/checklist", "veiculos/viagens",
 ]);
 
 /** Sub-rotas fixas que são formulário ou configuração (1606px), além das que acabam em novo, nova ou editar */
