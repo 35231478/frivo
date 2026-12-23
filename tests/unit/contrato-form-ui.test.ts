@@ -201,7 +201,8 @@ describe("uma página só, na ordem da venda", () => {
     expect($<HTMLSelectElement>("[data-termino]")!.value).toBe("12");
     await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
     expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo).toMatchObject({
-      origemLicitacaoId: "lic1", clienteId: "c1", dataInicio: "2027-02-20", dataFim: "2028-02-19", valorMensal: 600,
+      origemLicitacaoId: "lic1", clienteId: "c1", dataInicio: "2027-02-20", dataFim: "2028-02-19",
+      itens: [{ descricao: "Visita mensal", quantidade: 2, valorUnitario: 300 }],
     });
   });
 
