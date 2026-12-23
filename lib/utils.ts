@@ -138,7 +138,7 @@ export const LABELS_TIPO_SERVICO: Record<string, string> = {
   MANUTENCAO_PREVENTIVA: "Manutenção Preventiva",
   MANUTENCAO_CORRETIVA: "Manutenção Corretiva",
   LIMPEZA: "Limpeza",
-  RECARGA_GAS: "Recarga de Gás",
+  RECARGA_GAS: "Recarga de fluido refrigerante",
   VISITA_TECNICA: "Visita Técnica",
   GARANTIA: "Garantia",
   ORCAMENTO: "Orçamento",

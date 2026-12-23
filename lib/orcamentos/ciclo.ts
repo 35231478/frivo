@@ -235,7 +235,7 @@ export const MOTIVOS_RECUSA = [
   "Preço acima do orçado",
   "Prazo não atende",
   "Optamos por outro fornecedor",
-  "Projeto adiado ou cancelado",
+  "Serviço adiado ou cancelado",
 ] as const;
 
 // ───────────────────────── Linha do tempo (eventos) ─────────────────────────

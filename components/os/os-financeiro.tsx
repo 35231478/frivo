@@ -183,7 +183,7 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
           )}
         </div>
       ) : pode("financeiro", "medicoes") && (
-        <p className="text-xs text-ink-muted" data-faturar-depois>Conclua a OS para faturar.</p>
+        <p className="text-xs text-ink-muted" data-faturar-depois>Conclua a OS antes de faturar.</p>
       )}
     </div>
   );

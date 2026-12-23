@@ -184,7 +184,7 @@ describe.skipIf(!URL_PG)("app do técnico: Meu dia, escopo e sincronização off
     await prisma.atividadeOs.delete({ where: { id: "aE2" } });
     // Usuário sem técnico ligado: aviso claro, lista vazia
     comoEscritorio();
-    expect((await chamar("tecnico/meu-dia", "GET")).json).toMatchObject({ tecnico: null, atividades: [], aviso: "Seu usuário não está ligado a um técnico ativo. Fale com o escritório." });
+    expect((await chamar("tecnico/meu-dia", "GET")).json).toMatchObject({ tecnico: null, atividades: [], aviso: "Seu usuário não está ligado a um colaborador ativo. Fale com o escritório." });
   });
 
   it("permissões do app (Equipes › App do colaborador): dado do cliente oculto NEM SAI do servidor — Meu dia, Agenda e a OS", async () => {

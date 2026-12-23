@@ -494,7 +494,7 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
                     ? <p className={LEGENDA} data-recusada-sem-os>Não é de nenhuma OS: o resto sobe normalmente.</p>
                     : NAO_TRAVAM.has(o.tipo)
                     ? <p className={LEGENDA}>O resto do serviço desta OS sobe normalmente.</p>
-                    : <p className={LEGENDA}>As próximas gravações desta OS esperam esta. Reaberta pelo escritório? Toque em “Sincronizar agora”.</p>}
+                    : <p className={LEGENDA}>O resto desta OS espera esta. OS reaberta pelo escritório: Sincronizar agora.</p>}
                   <div className="flex flex-wrap gap-x-3">
                     {/* Item 15 (A26): o equipamento já conta em outra atividade da OS — entra de novo de propósito */}
                     {conflitosDaFila(o) && (
