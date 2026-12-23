@@ -39,6 +39,7 @@ export const TABELAS_FORA: Record<string, string> = {
   RotinaTrava: TECNICO,
   TentativaAcesso: TECNICO,
   Municipio: "tabela pública de municípios",
+  PlataformaConfig: "configuração do próprio Frivo",
   ConversaLeitura: MARCA_DE_LEITURA,
   ConversaLeituraCanal: MARCA_DE_LEITURA,
   OsComentarioLeitura: MARCA_DE_LEITURA,
@@ -132,7 +133,7 @@ export function leiaMeCompleta(i: { empresa: string; cnpj?: string | null; gerad
   const motivos = new Map<string, string[]>();
   for (const [nome, motivo] of Object.entries(TABELAS_FORA)) motivos.set(motivo, [...(motivos.get(motivo) ?? []), nomeTabela(modelo(nome))]);
   return [
-    "FRIVO — EXPORTAÇÃO COMPLETA DOS DADOS DA EMPRESA",
+    "FRIVO — BACKUP DA CONTA",
     "",
     `Empresa: ${i.empresa}${i.cnpj ? ` (CNPJ ${i.cnpj})` : ""}`,
     `Gerado em: ${instante(i.geradoEm)} (horário de Brasília)`,
