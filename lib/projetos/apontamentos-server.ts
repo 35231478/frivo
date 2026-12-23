@@ -8,7 +8,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { tempoDeExecucaoMs } from "@/lib/pausas/regras";
-import { horasDaAtividade } from "@/lib/projetos/custo-real";
+import { custoDasHoras, horasDaAtividade } from "@/lib/projetos/custo-real";
 import { custosPorHora } from "@/lib/projetos/custo-real-server";
 import { horasSemDobra } from "@/lib/projetos/horas-simultaneas-server";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
@@ -51,7 +51,7 @@ async function gravar(db: Db, empresaId: string, projetoId: string, atividades: 
         update: dados,
       });
       horasTotal += horas;
-      valor += r2(horas * custoHora);
+      valor += custoDasHoras(horas, custoHora);
     }
   }
   return { horas: r2(horasTotal), valor: r2(valor) };
@@ -122,7 +122,7 @@ async function gravarSoFaltantes(db: Db, empresaId: string, projetoId: string, a
       const custoHora = r4(custos.get(tecnicoId)?.custoHora ?? 0);
       await db.projetoApontamento.create({ data: { empresaId, projetoId, atividadeId: a.id, tecnicoId, horas: r4(horas), custoHora, origem: "RECALCULO", usuarioId } });
       horasTotal += horas;
-      valor += r2(horas * custoHora);
+      valor += custoDasHoras(horas, custoHora);
     }
   }
   return { horas: r2(horasTotal), valor: r2(valor) };

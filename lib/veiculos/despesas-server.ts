@@ -60,18 +60,31 @@ export async function sincronizarDespesasDoVeiculo(veiculoId: string, empresaId:
       r.atualizadas++;
       continue;
     }
-    const numero = await proximoNumeroContaPagar(empresaId);
-    const nova = await prisma.contaPagar.create({
-      data: {
-        empresaId, numero, fornecedor: despesa.fornecedor, descricao: despesa.descricao,
-        valorTotal: despesa.valor, valorPago: 0, saldoRestante: despesa.valor, status: "PENDENTE", dataVencimento: despesa.vencimento,
-        contaBancariaId: await contaPadraoDaEmpresa(empresaId),
-        // P2 do contas a pagar: a categoria padrão "Despesa de veículo" (sem configuração, sem categoria, como antes)
-        categoriaId: await categoriaPadraoId(prisma, empresaId, "VEICULO"),
-      },
-      select: { id: true },
+    const nova = await prisma.$transaction(async (tx) => {
+      // Um salvar por vez no veículo: cada documento gera uma conta só, mesmo com dois cliques
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`veiculo-despesas:${veiculoId}`}))`;
+      const atual = await tx.veiculoDocumento.findUnique({ where: { id: doc.id }, select: { contaPagarId: true } });
+      if (!atual || atual.contaPagarId !== doc.contaPagarId) return null; // outro salvar regravou o documento ou já gerou a conta
+      // A tela mandou o documento sem a conta que ele já tinha (salva de novo antes de recarregar): religa, não cria outra
+      const iguais = await tx.contaPagar.findMany({
+        where: { empresaId, fornecedor: despesa.fornecedor, descricao: despesa.descricao, valorTotal: despesa.valor, dataVencimento: despesa.vencimento, status: { not: "CANCELADO" } }, select: { id: true },
+      });
+      const ligadas = new Set((await tx.veiculoDocumento.findMany({ where: { contaPagarId: { in: iguais.map((x) => x.id) } }, select: { contaPagarId: true } })).map((d) => d.contaPagarId));
+      const solta = iguais.find((x) => !ligadas.has(x.id));
+      const criada = solta ?? await tx.contaPagar.create({
+        data: {
+          empresaId, numero: await proximoNumeroContaPagar(empresaId, tx), fornecedor: despesa.fornecedor, descricao: despesa.descricao,
+          valorTotal: despesa.valor, valorPago: 0, saldoRestante: despesa.valor, status: "PENDENTE", dataVencimento: despesa.vencimento,
+          contaBancariaId: await contaPadraoDaEmpresa(empresaId, tx),
+          // P2 do contas a pagar: a categoria padrão "Despesa de veículo" (sem configuração, sem categoria, como antes)
+          categoriaId: await categoriaPadraoId(tx, empresaId, "VEICULO"),
+        },
+        select: { id: true },
+      });
+      await tx.veiculoDocumento.updateMany({ where: { id: doc.id }, data: { contaPagarId: criada.id } });
+      return { id: criada.id, nasceu: !solta };
     });
-    await prisma.veiculoDocumento.update({ where: { id: doc.id }, data: { contaPagarId: nova.id } });
+    if (!nova?.nasceu) continue;
     // Vencimento que já passou: o recálculo do Financeiro marca "Vencida"
     await recalcularContaPagar(nova.id);
     r.criadas++;

@@ -6,7 +6,7 @@ import { categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeir
 import { rotuloCategorias } from "@/lib/financeiro/rateio";
 
 export interface ClassificacaoRateio { categorias: string[]; centros: string[] }
-export interface LinhaDeRateio { categoriaId: string; centros: { centroCustoId: string }[] }
+export interface LinhaDeRateio { categoriaId: string; centros: readonly { centroCustoId: string }[] }
 
 export const classificacaoDoRateio = (linhas: readonly LinhaDeRateio[]): ClassificacaoRateio | undefined =>
   linhas.length ? { categorias: linhas.map((l) => l.categoriaId), centros: linhas.flatMap((l) => l.centros.map((c) => c.centroCustoId)) } : undefined;

@@ -298,7 +298,7 @@ describe.skipIf(!URL_PG)("Leva 4B: Veículos, Colaboradores e Equipes — o serv
         ["obrigatório vazio", { itens: [{ itemTemplateId: "i1", valor: "" }] }, 400, "Preencha: Nível do óleo"],
         ["item de outro modelo", { itens: [{ itemTemplateId: "i9", valor: "OK" }] }, 400, "Item de checklist inválido."],
         ["item do modelo que este checklist não tem", { itens: [{ itemTemplateId: "i5", valor: "OK" }] }, 400, "Item de checklist inválido."],
-        ["colaborador de outra empresa", { colaboradorId: "t9", itens: [] }, 400, "Colaborador inválido(a)."],
+        ["colaborador de outra empresa", { colaboradorId: "t9", itens: [] }, 400, "Colaborador: opção inválida. Escolha de novo."],
         ["corpo que não é um checklist", { itens: "tudo" }, 400, "Dados inválidos"],
       ];
       for (const [nome, corpo, status, erro] of casos) {

@@ -153,6 +153,7 @@ const ORDEM_SITUACAO = ["VENCIDO", "VENCE_HOJE", "PARCIAL", "AGENDADO", "A_VENCE
 export interface LinhaOrdemPagar extends LinhaPagamento {
   id: string; saldoRestante: unknown; formaPagamento: string | null;
   agendadoEm?: Date | string | null;
+  valorTotal?: unknown;
 }
 
 /**
@@ -163,6 +164,7 @@ export function ordenarNaRegraPagar<T extends LinhaOrdemPagar>(linhas: T[], o: {
   const sinal = o.dir === "asc" ? 1 : -1;
   const chave = (c: T): number | string | null => {
     if (o.chave === "aPagar") return valorAPagar(c);
+    if (o.chave === "total") return Number(c.valorTotal ?? 0);
     if (o.chave === "forma") return c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento : null;
     if (o.chave === "pagamento") { const d = dataDaColunaPagamento(c).data; return d ? new Date(d).getTime() : null; }
     const sv = situacaoPagar(c.status, c.dataVencimento, c.agendadoEm, agora);

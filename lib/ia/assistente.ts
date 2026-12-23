@@ -4,6 +4,8 @@ import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { executarFerramenta, ferramentasDisponiveis, type ContextoIA } from "@/lib/ia/ferramentas";
 import { listasDosResultados, type ListaIA } from "@/lib/ia/base";
 import { propostasDosResultados, semSelo, type PropostaIA } from "@/lib/ia/proposta";
+import { pistasDaPergunta, textoDasPistas, type Pistas } from "@/lib/ia/pistas-server";
+import { numerosSemFonte } from "@/lib/ia/conferir";
 
 /**
  * Frivo IA — assistente que responde com dados reais do sistema, só lendo.
@@ -52,6 +54,8 @@ Como trabalhar:
 - Para preparar, use só o que o usuário disse e o que as ferramentas acharam. Se faltar algo ou vier "escolher", pergunte ao usuário. Valor de cobrança: só o que o usuário disse, nunca calcule nem sugira.
 - Você só tem as ferramentas que o perfil do usuário permite. Se a pergunta exigir uma informação sem ferramenta disponível, diga que o perfil do usuário não dá acesso a ela — sem tentar contornar.
 - Datas e horas estão no fuso de Brasília. Valores em reais (R$).
+- A mensagem pode trazer [Pistas da regra]: o período já em datas, a OS e os nomes exatos dos clientes e técnicos citados (mesmo com erro de digitação, sem acento ou por apelido). Use essas datas e esses nomes nas ferramentas. Se a pista disser que há parecidos, pergunte qual antes de responder. Se disser que o período é ambíguo, diga na resposta qual período usou.
+- Se a pergunta for sobre algo que o sistema não guarda (previsão do tempo, preço de concorrente, o que vai acontecer no futuro), diga que essa informação não está no Frivo, sem estimar nem chutar.
 - Ao citar uma OS, use o número dela (ex.: OS-107).
 - Quando o resultado trouxer "quantidade" e "total", use exatamente esses números (são os mesmos da tela do sistema) e comece a resposta por eles, em uma frase curta. A lista de registros com os links aparece na tela, abaixo da resposta: não repita a lista inteira no texto.
 
@@ -70,6 +74,10 @@ export interface RespostaIA {
   resposta: string; ferramentas: string[]; uso: Uso; modelo: string; custoUsd: number;
   /** As listas com link que o chat desenha abaixo da resposta: saem dos resultados das ferramentas, não do texto da IA */
   listas?: ListaIA[];
+  /** Fase 7: o que a regra tirou da pergunta antes do modelo (período em datas, OS, nomes exatos) */
+  pistas?: Pistas;
+  /** Fase 7: dinheiro e contagens da resposta que não vieram das ferramentas nem da pergunta (vazio = confere) */
+  semFonte?: string[];
   /** Fase 5: as propostas para confirmar na tela (saem dos resultados das ferramentas preparar_*, com o selo) */
   propostas?: PropostaIA[];
 }
@@ -97,6 +105,12 @@ export async function responderPergunta(opts: {
   const agora = ctx.agora ?? new Date();
 
   const disponiveis = ferramentasDisponiveis(ctx);
+  // Regra antes do modelo: período, OS e nomes citados (nunca derruba o chat)
+  const pistas = await pistasDaPergunta(pergunta, ctx).catch((e) => {
+    console.error("[frivo-ia] pistas da pergunta falharam:", e instanceof Error ? e.message : e);
+    return undefined;
+  });
+  const linhaPistas = pistas ? textoDasPistas(pistas) : "";
   const tools: Anthropic.Beta.BetaTool[] = disponiveis.map((f) => ({
     name: f.nome,
     description: f.descricao,
@@ -111,7 +125,7 @@ export async function responderPergunta(opts: {
   }));
   mensagens.push({
     role: "user",
-    content: `[Agora: ${dataHoje(agora)}. Ferramentas liberadas para este usuário: ${disponiveis.map((f) => f.nome).join(", ") || "nenhuma"}.]\n\n${pergunta}`,
+    content: `[Agora: ${dataHoje(agora)}. Ferramentas liberadas para este usuário: ${disponiveis.map((f) => f.nome).join(", ") || "nenhuma"}.]${linhaPistas ? `\n${linhaPistas}` : ""}\n\n${pergunta}`,
   });
 
   const inicio = Date.now();
@@ -152,7 +166,7 @@ export async function responderPergunta(opts: {
     uso.cacheEscrita += resp.usage.cache_creation_input_tokens ?? 0;
 
     if (resp.stop_reason === "refusal") {
-      return { resposta: "Não posso ajudar com esse pedido.", ferramentas: usadas, uso, modelo, custoUsd: custoUsd(uso, modelo), listas: [] };
+      return { resposta: "Não posso ajudar com esse pedido.", ferramentas: usadas, uso, modelo, custoUsd: custoUsd(uso, modelo), listas: [], pistas };
     }
 
     const chamadas = resp.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
@@ -164,7 +178,9 @@ export async function responderPergunta(opts: {
         .trim();
       return {
         resposta: texto || (resp.stop_reason === "max_tokens" ? "A resposta ficou longa demais. Tente uma pergunta mais específica." : "Não consegui montar uma resposta."),
-        ferramentas: usadas, uso, modelo, custoUsd: custoUsd(uso, modelo),
+        ferramentas: usadas, uso, modelo, custoUsd: custoUsd(uso, modelo), pistas,
+        // sem inventar: o dinheiro e as contagens da resposta têm de ter vindo das ferramentas ou da pergunta
+        semFonte: numerosSemFonte(texto, dados, pergunta),
         listas: listasDosResultados(dados),
         propostas: propostasDosResultados(dados),
       };
@@ -190,7 +206,7 @@ export async function responderPergunta(opts: {
 
   return {
     resposta: "A pergunta exigiu consultas demais ou demorou muito. Tente dividir em perguntas mais específicas.",
-    ferramentas: usadas, uso, modelo, custoUsd: custoUsd(uso, modelo), listas: [],
+    ferramentas: usadas, uso, modelo, custoUsd: custoUsd(uso, modelo), listas: [], pistas,
   };
 }
 

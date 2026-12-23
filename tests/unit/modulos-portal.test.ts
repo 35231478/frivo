@@ -59,7 +59,7 @@ describe("a mensagem", () => {
   it("portal inteiro × uma seção, sem jargão e dizendo que o histórico continua", () => {
     const inteiro = renderToStaticMarkup(createElement(PortalDesligado));
     expect(inteiro).toContain('data-portal-desligado="portal"');
-    expect(inteiro).toContain("O seu histórico continua guardado.");
+    expect(inteiro).toContain("O histórico continua guardado.");
     expect(inteiro).not.toMatch(/módulo|Loja/i);
     const secao = renderToStaticMarkup(createElement(PortalDesligado, { secao: true }));
     expect(secao).toContain('data-portal-desligado="secao"');

@@ -94,8 +94,8 @@ describe("situação do acesso", () => {
 describe("mensagem do convite (WhatsApp)", () => {
   it("leva o primeiro nome, a empresa, o link e a validade — nada de senha", () => {
     const m = mensagemDoConvite({ nome: "João Fictício Silva", empresa: "Clima Fictícia", link: "https://app.exemplo/definir-senha?token=abc", expiraEm: "2026-12-06T15:00:00.000Z" });
-    expect(m).toContain("Olá, João!");
-    expect(m).toContain("Frivo da Clima Fictícia");
+    expect(m).toContain("Olá, João.");
+    expect(m).toContain("sistema de Clima Fictícia");
     expect(m).toContain("https://app.exemplo/definir-senha?token=abc");
     expect(m).toContain("06/12");
     expect(m.toLowerCase()).not.toMatch(/senha:|senha provis/);

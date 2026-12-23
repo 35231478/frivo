@@ -11,11 +11,18 @@
 
 export type TipoDesconto = "VALOR" | "PERCENTUAL";
 
-export const round2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
+/** Centavos com o meio centavo para cima: 0,5 × 4,27 = 2,135 vale 2,14 (em ponto flutuante a conta dá 213,4999…) */
+export const round2 = (v: number) => Math.round(Number((v * 100).toFixed(6))) / 100;
 const num = (v: unknown) => {
   const n = typeof v === "number" ? v : Number(v ?? 0);
   return Number.isFinite(n) ? n : 0;
 };
+
+/**
+ * A quantidade da linha como o banco guarda (2 casas). Arredondar ANTES da conta: 0,333 × 10,01 somava 3,33 no total e o
+ * documento, que lê 0,33 do banco, mostrava 3,30.
+ */
+export const quantidadeDaLinha = (v: number) => (Number.isFinite(v) ? round2(v) : v);
 
 export interface ItemCalculo { quantidade: unknown; valorUnitario: unknown; valorTotal?: unknown }
 
