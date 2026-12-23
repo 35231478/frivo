@@ -19,7 +19,7 @@ import {
   StatusColaborador, TipoVeiculo, StatusVeiculo, StatusEquipe,
   TipoManutencaoVeiculo, TipoDocumentoVeiculo, FrequenciaChecklist, TipoItemChecklist,
   TipoComunicacao, CanalComunicacao,
-} from "@prisma/client";
+} from "@/lib/prisma/enums"; // os mesmos do Prisma, sem o cliente inteiro no navegador (lib/prisma/enums.ts)
 import { anoBR, mesBR } from "@/lib/fuso";
 import { assinaturaPngNoTeto, ehAssinaturaPng, MSG_ASSINATURA_GRANDE_PUBLICA } from "@/lib/assinatura-png";
 import { regrasAtendimentoSchema } from "@/lib/atendimento/prazo";

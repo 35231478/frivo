@@ -157,6 +157,26 @@ export function semCacheDoWebpack(env: Record<string, string | undefined>, dev: 
 }
 
 /**
+ * Abertura no celular (JavaScript que a tela baixa sem usar): no bundle do NAVEGADOR, o código do próprio Frivo é
+ * marcado como sem efeito colateral ao ser importado. Com isso o webpack deixa de levar o módulo que só foi importado
+ * por causa de uma constante que nem é usada: o cabeçalho pegava `FILTRO_SEM_NOTA` em lib/nfse/nota e, junto, a
+ * classificação do IBS/CBS, as tabelas, a admissão e o zod, em toda tela do painel.
+ *
+ * Fora da regra, porque importar já faz algo: os CSS (que o Next trata à parte) e lib/forms/zod-ptbr (põe as mensagens
+ * do zod em português). Quem criar outro arquivo assim (import "x" sem usar nada dele) põe aqui. O servidor não muda.
+ */
+export const SO_PELO_EFEITO = [/[\\/]lib[\\/]forms[\\/]zod-ptbr\.ts$/];
+
+export function regraSemEfeitoColateral(raiz: string) {
+  return {
+    test: /\.(ts|tsx|js|jsx|mjs)$/,
+    include: raiz,
+    exclude: [/[\\/]node_modules[\\/]/, ...SO_PELO_EFEITO],
+    sideEffects: false,
+  };
+}
+
+/**
  * SEG-16 (varredura de segurança 18/12): a política de conteúdo (CSP) dos scripts, estilos, imagens e conexões.
  * Passo 1 (PR 1): foi em Content-Security-Policy-Report-Only, só avisando. Passo 2 (este): VALE — vai no
  * Content-Security-Policy, junto com o frame-ancestors, e o navegador bloqueia o que estiver fora da lista. O
@@ -232,8 +252,9 @@ const nextConfig: NextConfig = {
   eslint: { ignoreDuringBuilds: naVercel },
   experimental: { webpackBuildWorker: true, webpackMemoryOptimizations: true },
   // Na Vercel (produção) sem o cache do webpack: era o que levava a compilação a 5,5 GB e estourava a máquina de 8 GB
-  webpack: (config, { dev }) => {
+  webpack: (config, { dev, isServer }) => {
     if (semCacheDoWebpack(process.env, dev)) config.cache = false;
+    if (!isServer) config.module.rules.push(regraSemEfeitoColateral(process.cwd()));
     return config;
   },
   // A letra de rubrica do bloco "Executado por" é lida do disco ao gerar o PDF (lib/pdf/executado-por.ts):

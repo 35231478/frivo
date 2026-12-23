@@ -116,7 +116,11 @@ describe("o alto da lista (cabeçalho padrão das listas)", () => {
     expect([...document.querySelectorAll("[data-menu-acoes] [data-item]")].map((b) => b.getAttribute("data-item"))).toEqual(["importar", "exportar", "equipes"]);
     expect($<HTMLAnchorElement>("[data-menu-acoes] [data-exportar-colaboradores]")!.getAttribute("href")).toBe("/api/importacao/colaboradores/exportar");
     await clicar($('[data-menu-acoes] [data-item="importar"]'));
-    expect($("[data-gaveta-importacao]")).toBeTruthy();
+    // A gaveta só baixa quando abre
+    await vi.waitFor(async () => {
+      await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+      expect($("[data-gaveta-importacao]")).toBeTruthy();
+    }, { timeout: 30_000 });
   });
 
   it("quem só visualiza: o menu tem só Equipes, sem planilha e sem Novo", async () => {

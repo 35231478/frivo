@@ -6,8 +6,8 @@ import { useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { LABEL_COMPORTAMENTO } from "@/lib/estoque/categoria";
 import type { Comportamento } from "@/lib/estoque/categoria";
 
-export interface FormDefinirCategoria { categoriaProdutoId: string | null | undefined }
-export const FORM_CATEGORIA_VAZIO: FormDefinirCategoria = { categoriaProdutoId: undefined };
+export { FORM_CATEGORIA_VAZIO, type FormDefinirCategoria } from "@/lib/estoque/definir-categoria-form";
+import type { FormDefinirCategoria } from "@/lib/estoque/definir-categoria-form";
 const NADA = "__";
 
 /**
