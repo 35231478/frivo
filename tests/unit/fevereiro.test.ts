@@ -91,9 +91,10 @@ describe("reajuste com aniversário em fevereiro", () => {
   const c = (dataInicio: string): ContratoReajuste => ({ status: "ATIVO", dataInicio: Z(dataInicio), valorMensal: 1000, reajusteAtivo: true,
     reajusteIndice: "PERCENTUAL_FIXO", reajustePercentual: 5, reajusteMesAniversario: null, reajusteNotificar: true, reajusteNotificarDias: 30 });
   it.each(["2026-02-28", "2024-02-29", "2026-02-01"])("início em %s: chega em fevereiro/2027, nem antes nem em março", (inicio) => {
-    const em = (mes: number, dia: number) => sugestaoReajuste(c(inicio), [2025, 2026], { ano: 2027, mes, dia });
-    expect(em(1, 1)).toBeNull();
-    expect(em(1, 31)).toMatchObject({ situacao: "EM_BREVE", aniversario: { ano: 2027, mes: 2 } });
+    const em = (mes: number, dia: number, ano = 2027) => sugestaoReajuste(c(inicio), [2025, 2026], { ano, mes, dia });
+    expect(em(12, 31, 2026)).toBeNull();
+    // o mês anterior inteiro já avisa: dá tempo de mandar a carta
+    for (const dia of [1, 31]) expect(em(1, dia)).toMatchObject({ situacao: "EM_BREVE", aniversario: { ano: 2027, mes: 2 } });
     for (const dia of [1, 2, 28]) expect(em(2, dia)).toMatchObject({ situacao: "PENDENTE", aniversario: { ano: 2027, mes: 2 }, valorNovo: 1050 });
   });
 });
