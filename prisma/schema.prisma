@@ -1290,8 +1290,13 @@ model EmailTemplate {
   tipo         String
   nome         String
   assunto      String
+  /// O HTML que o envio usa; a tela mostra e grava em texto comum (lib/email-texto)
   corpo        String   @db.Text
   ativo        Boolean  @default(true)
+  /// O remetente fixo deste modelo; null = o de Configurações › E-mail
+  remetenteEmail String? @map("remetente_email")
+  /// O corpo de antes de uma troca que perderia formatação (lib/email-modelo-gravar): "Recuperar o texto anterior"
+  corpoAnterior  String? @map("corpo_anterior") @db.Text
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 

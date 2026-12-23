@@ -1,13 +1,15 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, Bell, ChevronDown, ChevronRight, Download, HandCoins, History, Mail, MessageCircle, Repeat, Search, TrendingDown, X,
+  ArrowLeft, BarChart3, Bell, ChevronDown, ChevronRight, Download, FileText, HandCoins, History, Mail, MessageCircle, Repeat, ScrollText, Search, Settings2, TrendingDown, X,
 } from "lucide-react";
 import { cn, formatarMoeda, whatsappLink } from "@/lib/utils";
-import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
+import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
+import { hrefRelacaoDaTela } from "@/lib/financeiro/relacao-contas";
+import { AREA_CAIXA_MARCAR, CAIXA_MARCAR } from "@/lib/listas/alvo-toque";
 import {
   ABAS_INADIMPLENTES, API_INADIMPLENTES, contarAbas, csvInadimplentes, csvResolvidas, filtrarInadimplentes, filtrarResolvidas, hrefInformarRecebimento,
   hrefVencidasDoCliente, mensagemLembreteCliente, MSG_INADIMPLENTES, ROTULO_RESOLVEU, URL_INADIMPLENTES,
@@ -18,7 +20,8 @@ import { motivoNaoMarcarPerda } from "@/lib/financeiro/perda-estorno";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
-import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { GavetaCobrancas } from "@/components/config/cobrancas-config";
 import { toast } from "@/components/ui/avisos";
 import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { MarcarPerda, SEM_PERMISSAO_PERDAS } from "@/components/financeiro/conta-receber-acoes";
@@ -39,25 +42,31 @@ export interface InadimplentesViewProps {
 
 const dia = (iso: string) => iso.split("-").reverse().join("/");
 const dias = (n: number) => `${n} ${n === 1 ? "dia" : "dias"}`;
+const NOME_TELA = "Inadimplentes";
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /**
- * Análise de inadimplentes (docs/financeiro/relatorios.md): o resumo (total vencido, clientes, contas e o atraso médio),
- * as faixas de atraso (cada uma filtra a tabela; clicar de novo tira o filtro), a busca e a tabela por cliente, que
- * abre as contas dele. O nome do cliente leva às vencidas dele no Contas a receber; a conta abre o detalhe dela.
+ * Inadimplentes (docs/financeiro/relatorios.md; no catálogo, "Análise de inadimplentes"): o resumo (total vencido, clientes, contas e o atraso médio),
+ * as faixas de atraso (cada uma filtra a tabela; clicar de novo tira o filtro), a busca e os grupos por cliente. O nome do cliente leva às vencidas dele no Contas a receber; a conta abre o detalhe dela.
  * Exportar baixa a planilha do que está na tela.
  *
  * C4 (tela de trabalho): as abas Atrasadas (vencidas sem cobrança depois do vencimento), Em andamento (cobradas ou com
- * promessa de pagamento) e Resolvidas (lib/financeiro/inadimplentes.ts). No ⋮ do cliente: Enviar lembrete, Renegociar
- * e Histórico de cobranças; no ⋮ da conta: Informar recebimento (o painel da conta) e Marcar como perda.
+ * promessa de pagamento) e Resolvidas (lib/financeiro/inadimplentes.ts).
+ *
+ * 23/12/2026, como no Conta Azul: os clientes já abertos, com o número de contas e o total; as caixas para renegociar só
+ * as marcadas; o histórico na linha; e no Ações da conta, Enviar lembrete, Renegociar, Informar recebimento e Marcar
+ * como perda. No topo, Extrato, Relatórios e Configurar cobranças (a gaveta da multa e dos juros).
  */
 export function InadimplentesView({ analise, resolvidas = [], remetente = null, abaInicial = "atrasadas", hoje, faixaInicial, buscaInicial }: InadimplentesViewProps) {
   const router = useRouter();
-  const podePerdas = usePermissoes().pode("financeiro", "perdas");
+  const { pode } = usePermissoes();
+  const podePerdas = pode("financeiro", "perdas");
   const [aba, setAba] = useState<AbaInadimplentes>(abaInicial);
   const [faixa, setFaixa] = useState<FaixaAtraso | null>(faixaInicial);
   const [busca, setBusca] = useState(buscaInicial);
-  const [abertos, setAbertos] = useState<Set<string>>(() => new Set());
+  const [fechados, setFechados] = useState<Set<string>>(() => new Set());
+  const [marcadas, setMarcadas] = useState<Set<string>>(() => new Set());
+  const [cobrancas, setCobrancas] = useState(false);
   const [acao, setAcao] = useState<Acao | null>(null);
   const emResolvidas = aba === "resolvidas";
   const clientes = useMemo(() => (emResolvidas ? [] : filtrarInadimplentes(analise, { busca, faixa, aba })), [analise, busca, faixa, aba, emResolvidas]);
@@ -69,7 +78,11 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
   const rotuloTotal = filtrando ? "Total do filtro" : aba === "andamento" ? "Total em andamento" : "Total das atrasadas";
   const total = clientes.reduce((s, c) => s + Math.round(c.total * 100), 0) / 100;
   const contas = clientes.reduce((s, c) => s + c.parcelas.length, 0);
-  const todosAbertos = clientes.length > 0 && clientes.every((c) => abertos.has(c.clienteId));
+  const todosAbertos = clientes.every((c) => !fechados.has(c.clienteId));
+  // Só o que está na tela conta como marcado (o filtro pode ter escondido a conta)
+  const marcadasDo = (c: ClienteInadimplente) => c.parcelas.filter((p) => marcadas.has(p.id)).map((p) => p.id);
+  const marcar = (ids: string[], sim: boolean) => setMarcadas((s) => { const n = new Set(s); for (const id of ids) { if (sim) n.add(id); else n.delete(id); } return n; });
+  const hrefRelacao = hrefRelacaoDaTela({ lado: "receber" });
 
   // O filtro fica no endereço (voltar de uma conta reabre a análise filtrada)
   const guardar = (f: FaixaAtraso | null, b: string, ab: AbaInadimplentes = aba) => {
@@ -87,17 +100,21 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
     setFaixa(nova); setAba(ab); guardar(nova, busca, ab);
   };
   const trocarAba = (ab: AbaInadimplentes) => { setAba(ab); guardar(faixa, busca, ab); };
-  const depoisDaAcao = () => { setAcao(null); router.refresh(); };
+  const depoisDaAcao = () => { setAcao(null); setMarcadas(new Set()); router.refresh(); };
 
   // O ⋮ do cliente e o da conta: os mesmos itens na tabela (computador) e nos cartões (celular)
+  const itemLembrete = (c: ClienteInadimplente, fechar: () => void, dados: Record<`data-${string}`, string>, contas?: string[]) => (
+    <ItemMenu id="lembrete" icone={Bell} onClick={() => { fechar(); setAcao({ tipo: "lembrete", cliente: c, contas }); }}
+      desabilitado={!c.whatsapp && !c.email} motivo={!c.whatsapp && !c.email ? MSG_INADIMPLENTES.semContato : null} dados={dados}>Enviar lembrete</ItemMenu>
+  );
+  const itemRenegociar = (c: ClienteInadimplente, fechar: () => void, dados: Record<`data-${string}`, string>, contas?: string[]) => (
+    <ItemMenu id="renegociar" icone={Repeat} onClick={() => { fechar(); setAcao({ tipo: "renegociar", cliente: c, contas }); }}
+      desabilitado={!podePerdas} motivo={podePerdas ? null : SEM_PERMISSAO_PERDAS} dados={dados}>Renegociar</ItemMenu>
+  );
   const itensCliente = (c: ClienteInadimplente) => (fechar: () => void) => (
     <>
-      <ItemMenu id="lembrete" icone={Bell} onClick={() => { fechar(); setAcao({ tipo: "lembrete", cliente: c }); }}
-        desabilitado={!c.whatsapp && !c.email} motivo={!c.whatsapp && !c.email ? MSG_INADIMPLENTES.semContato : null}
-        dados={{ "data-enviar-lembrete": c.clienteId }}>Enviar lembrete</ItemMenu>
-      <ItemMenu id="renegociar" icone={Repeat} onClick={() => { fechar(); setAcao({ tipo: "renegociar", cliente: c }); }}
-        desabilitado={!podePerdas} motivo={podePerdas ? null : SEM_PERMISSAO_PERDAS}
-        dados={{ "data-renegociar-cliente": c.clienteId }}>Renegociar</ItemMenu>
+      {itemLembrete(c, fechar, { "data-enviar-lembrete": c.clienteId })}
+      {itemRenegociar(c, fechar, { "data-renegociar-cliente": c.clienteId })}
       <ItemMenu id="historico" icone={History} onClick={() => { fechar(); setAcao({ tipo: "historico", cliente: c }); }}
         dados={{ "data-historico-cliente": c.clienteId }}>Histórico de cobranças</ItemMenu>
     </>
@@ -106,15 +123,21 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
     const naoPerda = podePerdas ? motivoNaoPerdaDaParcela(p) : SEM_PERMISSAO_PERDAS;
     return (
       <>
+        {itemLembrete(c, fechar, { "data-lembrete-parcela": p.id }, [p.id])}
+        {itemRenegociar(c, fechar, { "data-renegociar-parcela": p.id }, [p.id])}
         <ItemMenu id="informar" icone={HandCoins} href={hrefInformarRecebimento(p.id)} dados={{ "data-informar-recebimento": p.id }}>Informar recebimento</ItemMenu>
         <ItemMenu id="perda" icone={TrendingDown} perigo onClick={() => { fechar(); setAcao({ tipo: "perda", cliente: c, parcela: p }); }}
           desabilitado={!!naoPerda} motivo={naoPerda} dados={{ "data-marcar-perda": p.id }}>Marcar como perda</ItemMenu>
       </>
     );
   };
+  const botaoHistorico = (c: ClienteInadimplente, p: ParcelaVencida) => (
+    <button type="button" onClick={() => setAcao({ tipo: "historico", cliente: c, parcela: p })} aria-label={`Histórico de cobranças de ${p.numero}`} title="Histórico de cobranças"
+      className="p-1.5 -m-1 rounded text-ink-muted hover:text-ink hover:bg-surface-alt" data-historico-parcela={p.id}><History className="w-4 h-4" aria-hidden /></button>
+  );
   const trocarBusca = (b: string) => { setBusca(b); guardar(faixa, b); };
   const limpar = () => { setFaixa(null); setBusca(""); guardar(null, ""); };
-  const alternar = (id: string) => setAbertos((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const alternar = (id: string) => setFechados((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const exportar = () => {
     const blob = new Blob(["﻿" + (emResolvidas ? csvResolvidas(resolvidasNaTela) : csvInadimplentes(clientes))], { type: "text/csv;charset=utf-8" });
@@ -132,14 +155,28 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
         <div className="flex items-center gap-3 min-w-0">
           <Link href={URL_RELATORIOS} className="p-2 bg-surface-alt rounded-lg text-ink-muted hover:text-ink" aria-label="Voltar aos relatórios" data-voltar-relatorios><ArrowLeft className="w-5 h-5" /></Link>
           <div className="min-w-0">
-            <TituloComEstrela id="inadimplentes" nome={"Análise de inadimplentes"}>
-              <h1 className="page-title">Análise de inadimplentes</h1>
+            <TituloComEstrela id="inadimplentes" nome={NOME_TELA}>
+              <h1 className="page-title">{NOME_TELA}</h1>
             </TituloComEstrela>
             <p className="text-sm text-ink-muted" data-posicao>Contas a receber vencidas em aberto em {dia(hoje)}, por cliente</p>
           </div>
         </div>
-        <button type="button" onClick={exportar} disabled={emResolvidas ? resolvidasNaTela.length === 0 : clientes.length === 0} className={botao} data-exportar-inadimplentes><Download className="w-4 h-4" /> Exportar</button>
+        <div className="flex items-center gap-2 flex-wrap" data-botoes-inadimplentes>
+          {pode("financeiro", "fluxoCaixa") && <Link href="/financeiro/extrato" className={botao} data-abrir-extrato><ScrollText className="w-4 h-4" /> Extrato</Link>}
+          <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={botao}
+            gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
+            {(f) => (
+              <>
+                <ItemMenu id="relacao" icone={FileText} href={hrefRelacao} onClick={f}>{ROTULO_RELACAO_MENU}</ItemMenu>
+                <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
+              </>
+            )}
+          </MenuAcoes>
+          <button type="button" onClick={exportar} disabled={emResolvidas ? resolvidasNaTela.length === 0 : clientes.length === 0} className={botao} data-exportar-inadimplentes><Download className="w-4 h-4" /> Exportar</button>
+          <button type="button" onClick={() => setCobrancas(true)} className={botao} data-configurar-cobrancas><Settings2 className="w-4 h-4" /> Configurar cobranças</button>
+        </div>
       </div>
+      <GavetaCobrancas aberta={cobrancas} onFechar={() => setCobrancas(false)} />
 
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4" data-resumo-inadimplentes>
         <Numero rotulo="Total vencido" dado="total" texto={formatarMoeda(analise.total)} destaque />
@@ -171,6 +208,12 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
       </div>
 
       <section className="card overflow-hidden" data-tabela-inadimplentes>
+        {!emResolvidas && clientes.length > 0 && (
+          <div className="flex items-center justify-between gap-3 flex-wrap px-4 pt-3" data-titulo-lancamentos>
+            <h2 className="section-title">{aba === "andamento" ? "Lançamentos em andamento" : "Lançamentos atrasados"}</h2>
+            <p className="text-sm text-ink-muted">Total <span className="text-base font-semibold tabular-nums text-atrasado">{formatarMoeda(total)}</span></p>
+          </div>
+        )}
         <header className="flex items-center gap-3 flex-wrap px-4 py-3 border-b border-surface-border">
           <label className="relative flex-1 min-w-[14rem] max-w-md">
             <span className="sr-only">Pesquisar cliente ou conta</span>
@@ -180,7 +223,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
           </label>
           {filtrando && <button type="button" onClick={limpar} className={botao} data-limpar-filtro><X className="w-4 h-4" /> Limpar filtro</button>}
           {!emResolvidas && (
-            <button type="button" onClick={() => setAbertos(todosAbertos ? new Set() : new Set(clientes.map((c) => c.clienteId)))}
+            <button type="button" onClick={() => setFechados(todosAbertos ? new Set(clientes.map((c) => c.clienteId)) : new Set())}
               disabled={clientes.length === 0} className={cn(botao, "sm:ml-auto")} data-expandir-todos>
               {todosAbertos ? "Recolher tudo" : "Expandir tudo"}
             </button>
@@ -200,72 +243,86 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
             <table className="w-full text-sm">
               <thead className="bg-surface-alt text-xs text-ink-muted">
                 <tr>
-                  <th className="px-4 py-2 text-left font-medium">Cliente</th>
-                  <th className="px-3 py-2 text-right font-medium">Contas</th>
-                  <th className="px-3 py-2 text-right font-medium">Maior atraso</th>
-                  <th className="px-3 py-2 text-right font-medium">% do total</th>
-                  <th className="px-4 py-2 text-right font-medium">Valor vencido</th>
-                  <th className="px-2 py-2"><span className="sr-only">Ações</span></th>
+                  <th className="w-10 px-4 py-2"><span className="sr-only">Marcar</span></th>
+                  <th className="px-3 py-2 text-left font-medium">Descrição</th>
+                  <th className="px-3 py-2 text-left font-medium">Vencimento</th>
+                  <th className="px-3 py-2 text-right font-medium">Valor</th>
+                  <th className="px-3 py-2 text-center font-medium">Histórico</th>
+                  <th className="px-4 py-2 text-right font-medium">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-surface-border">
-                {clientes.map((c) => {
-                  const aberto = abertos.has(c.clienteId);
-                  return (
-                    <Fragment key={c.clienteId}>
-                      <tr data-cliente-inadimplente={c.clienteId}>
-                        <td className="px-4 py-2">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <button type="button" onClick={() => alternar(c.clienteId)} aria-expanded={aberto}
-                              aria-label={aberto ? `Fechar as contas de ${c.nome}` : `Abrir as contas de ${c.nome}`}
-                              className="p-1 -ml-1 rounded text-ink-muted hover:text-ink hover:bg-surface-alt" data-abrir-cliente>
-                              {aberto ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                            </button>
-                            <Link href={hrefVencidasDoCliente(c.clienteId)} className="font-medium text-ink hover:text-primary-700 hover:underline truncate"
-                              title="Ver as vencidas do cliente no Contas a receber" data-vencidas-cliente>{c.nome}</Link>
-                          </div>
-                        </td>
-                        <td className="px-3 py-2 text-right tabular-nums">{c.parcelas.length}</td>
-                        <td className="px-3 py-2 text-right tabular-nums text-atrasado">{dias(c.maiorAtraso)}</td>
-                        <td className="px-3 py-2 text-right tabular-nums text-ink-muted">{c.percentual.toLocaleString("pt-BR")}%</td>
-                        <td className="px-4 py-2 text-right tabular-nums font-semibold">{formatarMoeda(c.total)}</td>
-                        <td className="px-2 py-2 text-right">
+              {clientes.map((c) => {
+                const aberto = !fechados.has(c.clienteId);
+                const doCliente = marcadasDo(c);
+                return (
+                  <tbody key={c.clienteId} className="divide-y divide-surface-border border-t border-surface-border" data-grupo-cliente={c.clienteId}>
+                    <tr data-cliente-inadimplente={c.clienteId} className="bg-surface-alt/40">
+                      <td colSpan={6} className="px-4 py-2.5">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Link href={hrefVencidasDoCliente(c.clienteId)} className="font-semibold text-ink hover:text-primary-700 hover:underline truncate"
+                            title="Ver as vencidas do cliente no Contas a receber" data-vencidas-cliente>{c.nome}</Link>
+                          <span className="shrink-0 rounded-full bg-surface-alt border border-surface-border px-2 text-xs tabular-nums text-ink-muted" title={plural(c.parcelas.length, "conta", "contas")} data-numero-contas>{c.parcelas.length}</span>
+                          <span className="hidden lg:inline text-xs text-ink-muted whitespace-nowrap">maior atraso {dias(c.maiorAtraso)} · {c.percentual.toLocaleString("pt-BR")}% do total</span>
+                          <span className="ml-auto text-sm text-ink-muted whitespace-nowrap">Total: <span className="font-semibold tabular-nums text-atrasado">{formatarMoeda(c.total)}</span></span>
                           <MenuAcoes rotulo={`Ações de ${c.nome}`} dadosGatilho={{ "data-acoes-cliente": c.clienteId }}>
                             {itensCliente(c)}
                           </MenuAcoes>
+                          <button type="button" onClick={() => alternar(c.clienteId)} aria-expanded={aberto}
+                            aria-label={aberto ? `Fechar as contas de ${c.nome}` : `Abrir as contas de ${c.nome}`}
+                            className="p-1 -mr-1 rounded text-ink-muted hover:text-ink hover:bg-surface-alt" data-abrir-cliente>
+                            {aberto ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                    {aberto && podePerdas && (
+                      <tr data-selecao-cliente={c.clienteId}>
+                        <td className="px-4 py-2">
+                          <label className={AREA_CAIXA_MARCAR}>
+                            <input type="checkbox" checked={doCliente.length === c.parcelas.length} onChange={(e) => marcar(c.parcelas.map((p) => p.id), e.target.checked)}
+                              className={CAIXA_MARCAR} aria-label={`Marcar todas as contas de ${c.nome}`} data-marcar-cliente={c.clienteId} />
+                          </label>
+                        </td>
+                        <td colSpan={5} className="px-3 py-2">
+                          <BarraSelecao marcadas={doCliente.length} cliente={c.clienteId} onRenegociar={() => setAcao({ tipo: "renegociar", cliente: c, contas: doCliente })} />
                         </td>
                       </tr>
-                      {aberto && c.parcelas.map((p) => (
-                        <tr key={p.id} className="bg-surface-alt/40" data-parcela-vencida={p.id}>
-                          <td className="pl-12 pr-4 py-1.5">
-                            <Link href={`/financeiro/contas-receber?conta=${p.id}`} className="text-ink hover:text-primary-700 hover:underline" title="Abrir a conta" data-abrir-conta>
-                              <span className="text-ink-muted mr-2">{p.numero}</span>{p.descricao}
-                            </Link>
-                            {p.andamento && <span className="block text-xs text-primary-700" data-andamento={p.andamento.tipo}>{p.andamento.texto}</span>}
-                          </td>
-                          <td className="px-3 py-1.5 text-right tabular-nums text-ink-muted" title="Vencimento">{dia(p.vencimento)}</td>
-                          <td className="px-3 py-1.5 text-right tabular-nums text-atrasado">{dias(p.dias)}</td>
-                          <td className="px-3 py-1.5" />
-                          <td className="px-4 py-1.5 text-right tabular-nums">{formatarMoeda(p.saldo)}</td>
-                          <td className="px-2 py-1.5 text-right">
+                    )}
+                    {aberto && c.parcelas.map((p) => (
+                      <tr key={p.id} data-parcela-vencida={p.id} className={cn(marcadas.has(p.id) && "bg-primary-50")}>
+                        <td className="px-4 py-2">
+                          {podePerdas && (
+                            <label className={AREA_CAIXA_MARCAR}>
+                              <input type="checkbox" checked={marcadas.has(p.id)} onChange={(e) => marcar([p.id], e.target.checked)} className={CAIXA_MARCAR} aria-label={`Marcar ${p.numero}`} data-marcar-parcela={p.id} />
+                            </label>
+                          )}
+                        </td>
+                        <td className="px-3 py-2">
+                          <Link href={`/financeiro/contas-receber?conta=${p.id}`} className="text-ink hover:text-primary-700 hover:underline" title="Abrir a conta" data-abrir-conta>
+                            <span className="text-ink-muted mr-2">{p.numero}</span>{p.descricao}
+                          </Link>
+                          {p.andamento && <span className="block text-xs text-primary-700" data-andamento={p.andamento.tipo}>{p.andamento.texto}</span>}
+                        </td>
+                        <td className="px-3 py-2 whitespace-nowrap tabular-nums">{dia(p.vencimento)} <span className="block text-xs text-atrasado">{dias(p.dias)} de atraso</span></td>
+                        <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{formatarMoeda(p.saldo)}</td>
+                        <td className="px-3 py-2 text-center">{botaoHistorico(c, p)}</td>
+                        <td className="px-4 py-2 text-right">
+                          <AcoesComBotao>
                             <MenuAcoes rotulo={`Ações de ${p.numero}`} dadosGatilho={{ "data-acoes-parcela": p.id }}>
                               {itensParcela(c, p)}
                             </MenuAcoes>
-                          </td>
-                        </tr>
-                      ))}
-                    </Fragment>
-                  );
-                })}
-              </tbody>
+                          </AcoesComBotao>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                );
+              })}
               <tfoot className="border-t border-surface-border bg-surface-alt font-semibold" data-total-inadimplentes>
                 <tr>
-                  <td className="px-4 py-2">{rotuloTotal} · {plural(clientes.length, "cliente", "clientes")}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{contas}</td>
-                  <td className="px-3 py-2" />
-                  <td className="px-3 py-2" />
-                  <td className="px-4 py-2 text-right tabular-nums">{formatarMoeda(total)}</td>
-                  <td className="px-2 py-2" />
+                  <td colSpan={3} className="px-4 py-2">{rotuloTotal} · {plural(clientes.length, "cliente", "clientes")} · {plural(contas, "conta", "contas")}</td>
+                  <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{formatarMoeda(total)}</td>
+                  <td colSpan={2} />
                 </tr>
               </tfoot>
             </table>
@@ -273,7 +330,8 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
           {/* No celular, cartões: o cliente com o ⋮ dele e, aberto, as contas com o ⋮ de cada uma */}
           <ul className="sm:hidden divide-y divide-surface-border" data-cartoes-inadimplentes>
             {clientes.map((c) => {
-              const aberto = abertos.has(c.clienteId);
+              const aberto = !fechados.has(c.clienteId);
+              const doCliente = marcadasDo(c);
               return (
                 <li key={c.clienteId} className="px-4 py-3" data-cartao-cliente={c.clienteId}>
                   <div className="flex items-start gap-2">
@@ -286,21 +344,30 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                         {plural(c.parcelas.length, "conta", "contas")} · maior atraso <span className="text-atrasado whitespace-nowrap">{dias(c.maiorAtraso)}</span>
                       </span>
                     </button>
-                    <span className="pt-0.5 font-semibold tabular-nums whitespace-nowrap">{formatarMoeda(c.total)}</span>
+                    <span className="pt-0.5 font-semibold tabular-nums whitespace-nowrap text-atrasado">{formatarMoeda(c.total)}</span>
                     <MenuAcoes rotulo={`Ações de ${c.nome}`} dadosGatilho={{ "data-acoes-cliente-cartao": c.clienteId }}>{itensCliente(c)}</MenuAcoes>
                   </div>
+                  {aberto && podePerdas && (
+                    <div className="mt-2"><BarraSelecao marcadas={doCliente.length} cliente={`${c.clienteId}-cartao`} onRenegociar={() => setAcao({ tipo: "renegociar", cliente: c, contas: doCliente })} /></div>
+                  )}
                   {aberto && (
-                    <ul className="mt-2 space-y-2 pl-5">
+                    <ul className="mt-2 space-y-2">
                       {c.parcelas.map((p) => (
-                        <li key={p.id} className="flex items-start gap-2 rounded-lg bg-surface-alt/60 px-3 py-2 text-sm" data-cartao-parcela={p.id}>
+                        <li key={p.id} className="flex items-start gap-3 rounded-lg bg-surface-alt/60 px-3 py-2 text-sm" data-cartao-parcela={p.id}>
+                          {podePerdas && (
+                            <label className={AREA_CAIXA_MARCAR}>
+                              <input type="checkbox" checked={marcadas.has(p.id)} onChange={(e) => marcar([p.id], e.target.checked)} className={CAIXA_MARCAR} aria-label={`Marcar ${p.numero}`} data-marcar-cartao={p.id} />
+                            </label>
+                          )}
                           <div className="flex-1 min-w-0">
                             <Link href={`/financeiro/contas-receber?conta=${p.id}`} className="block text-ink hover:text-primary-700 hover:underline">
                               <span className="text-ink-muted mr-1 whitespace-nowrap">{p.numero}</span>{p.descricao}
                             </Link>
                             <span className="block text-xs text-ink-muted">venceu {dia(p.vencimento)} · <span className="text-atrasado whitespace-nowrap">{dias(p.dias)}</span></span>
                             {p.andamento && <span className="block text-xs text-primary-700">{p.andamento.texto}</span>}
+                            <span className="block mt-0.5 font-medium tabular-nums">{formatarMoeda(p.saldo)}</span>
                           </div>
-                          <span className="tabular-nums whitespace-nowrap">{formatarMoeda(p.saldo)}</span>
+                          {botaoHistorico(c, p)}
                           <MenuAcoes rotulo={`Ações de ${p.numero}`} dadosGatilho={{ "data-acoes-parcela-cartao": p.id }}>{itensParcela(c, p)}</MenuAcoes>
                         </li>
                       ))}
@@ -320,12 +387,12 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
 
       {acao?.tipo === "lembrete" && (
         <Modal aberto onFechar={() => setAcao(null)} titulo={`Enviar lembrete — ${acao.cliente.nome}`}>
-          <EnviarLembrete cliente={acao.cliente} remetente={remetente} onPronto={depoisDaAcao} onCancelar={() => setAcao(null)} />
+          <EnviarLembrete cliente={acao.cliente} iniciais={acao.contas} remetente={remetente} onPronto={depoisDaAcao} onCancelar={() => setAcao(null)} />
         </Modal>
       )}
       {acao?.tipo === "renegociar" && (
         <Modal aberto onFechar={() => setAcao(null)} titulo={`Renegociar — ${acao.cliente.nome}`} tamanho="lg">
-          <RenegociarCobrancas clienteId={acao.cliente.clienteId} clienteNome={acao.cliente.nome} iniciais={acao.cliente.parcelas.map((p) => p.id)}
+          <RenegociarCobrancas clienteId={acao.cliente.clienteId} clienteNome={acao.cliente.nome} iniciais={acao.contas ?? acao.cliente.parcelas.map((p) => p.id)}
             onPronto={depoisDaAcao} onCancelar={() => setAcao(null)} />
         </Modal>
       )}
@@ -336,8 +403,8 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
         </Modal>
       )}
       {acao?.tipo === "historico" && (
-        <Modal aberto onFechar={() => setAcao(null)} titulo={`Histórico de cobranças — ${acao.cliente.nome}`}>
-          <HistoricoCobrancas clienteId={acao.cliente.clienteId} />
+        <Modal aberto onFechar={() => setAcao(null)} titulo={`Histórico de cobranças — ${acao.parcela?.numero ?? acao.cliente.nome}`}>
+          <HistoricoCobrancas clienteId={acao.cliente.clienteId} contaId={acao.parcela?.id} />
         </Modal>
       )}
     </div>
@@ -345,21 +412,32 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
 }
 
 type Acao =
-  | { tipo: "lembrete" | "renegociar" | "historico"; cliente: ClienteInadimplente }
+  | { tipo: "lembrete" | "renegociar"; cliente: ClienteInadimplente; /** Só estas contas (sem isso, todas as do cliente) */ contas?: string[] }
+  | { tipo: "historico"; cliente: ClienteInadimplente; parcela?: ParcelaVencida }
   | { tipo: "perda"; cliente: ClienteInadimplente; parcela: ParcelaVencida };
 
 /** As regras do servidor para a perda, com o que a linha sabe (a vencida em aberto, o saldo e o boleto) */
 const motivoNaoPerdaDaParcela = (p: ParcelaVencida) =>
   motivoNaoMarcarPerda({ status: "ATRASADO", valor: p.saldo, valorRecebido: 0, boletoStatus: p.boletoStatus ?? null, excluidaEm: null });
 
+/** Quantas contas do cliente estão marcadas, com o Renegociar só delas */
+function BarraSelecao({ marcadas, cliente, onRenegociar }: { marcadas: number; cliente: string; onRenegociar: () => void }) {
+  return (
+    <div className="flex items-center gap-3 flex-wrap text-sm text-ink-muted" data-barra-selecao={cliente}>
+      <span>{marcadas} {marcadas === 1 ? "registro selecionado" : "registros selecionados"}</span>
+      <Button type="button" size="sm" variant="secondary" disabled={marcadas === 0} title={marcadas === 0 ? "Marque ao menos uma conta" : undefined} onClick={onRenegociar} data-renegociar-marcadas={cliente}>Renegociar</Button>
+    </div>
+  );
+}
+
 /**
- * Enviar lembrete: as vencidas do cliente (todas marcadas; dá para tirar), a prévia da mensagem e o canal. Abre o
+ * Enviar lembrete: as vencidas do cliente (todas marcadas, ou só a da linha; dá para mudar), a prévia da mensagem e o canal. Abre o
  * WhatsApp ou o e-mail com a mensagem, como a cobrança da conta, e registra a cobrança no histórico de cada conta.
  */
-function EnviarLembrete({ cliente, remetente, onPronto, onCancelar }: {
-  cliente: ClienteInadimplente; remetente: { empresa: string; pix: string | null } | null; onPronto: () => void; onCancelar: () => void;
+function EnviarLembrete({ cliente, iniciais, remetente, onPronto, onCancelar }: {
+  cliente: ClienteInadimplente; iniciais?: string[]; remetente: { empresa: string; pix: string | null } | null; onPronto: () => void; onCancelar: () => void;
 }) {
-  const [marcadas, setMarcadas] = useState<Set<string>>(() => new Set(cliente.parcelas.map((p) => p.id)));
+  const [marcadas, setMarcadas] = useState<Set<string>>(() => new Set(iniciais ?? cliente.parcelas.map((p) => p.id)));
   const [erro, setErro] = useState("");
   // Caçada da cobrança K-1: o duplo clique abria duas janelas e gravava duas cobranças em cada conta (a janela só fecha
   // quando o registro volta); a trava é síncrona e só o erro destrava
@@ -422,18 +500,18 @@ function EnviarLembrete({ cliente, remetente, onPronto, onCancelar }: {
 
 const dataHora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
-/** O histórico de cobranças do cliente: lembretes, boletos, recebimentos, renegociações e perdas, o mais novo primeiro */
-function HistoricoCobrancas({ clienteId }: { clienteId: string }) {
+/** O histórico de cobranças do cliente (ou só o da conta): lembretes, boletos, recebimentos, renegociações e perdas, o mais novo primeiro */
+function HistoricoCobrancas({ clienteId, contaId }: { clienteId: string; contaId?: string }) {
   const [lista, setLista] = useState<EventoCobranca[] | null>(null);
   const [falhou, setFalhou] = useState(false);
   useEffect(() => {
     let vivo = true;
     fetch(`${API_INADIMPLENTES}/historico?clienteId=${encodeURIComponent(clienteId)}`)
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d: EventoCobranca[]) => { if (vivo) setLista(d); })
+      .then((d: EventoCobranca[]) => { if (vivo) setLista(contaId ? d.filter((e) => e.contaId === contaId) : d); })
       .catch(() => { if (vivo) setFalhou(true); });
     return () => { vivo = false; };
-  }, [clienteId]);
+  }, [clienteId, contaId]);
   if (falhou) return <p className="text-sm text-atrasado-texto" role="alert" data-historico-falhou>{MSG_INADIMPLENTES.falhaHistorico}</p>;
   if (!lista) return <p className="text-sm text-ink-muted" data-historico-carregando>Carregando…</p>;
   if (!lista.length) return <p className="text-sm text-ink-muted" data-historico-vazio>{MSG_INADIMPLENTES.semHistorico}</p>;
