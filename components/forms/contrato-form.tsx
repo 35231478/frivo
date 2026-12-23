@@ -189,6 +189,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const [maisOpcoes, setMaisOpcoes] = useState(false);
 
   const [clientes, setClientes] = useState<ClienteItem[]>([]);
+  // Enquanto a lista chega, o seletor mostra "carregando" (não "Nenhum cliente cadastrado · Cadastrar agora")
+  const [clientesCarregando, setClientesCarregando] = useState(true);
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [responsaveis, setResponsaveis] = useState<ResponsavelItem[]>([]);
   const [clienteIdSelecionado, setClienteIdSelecionado] = useState(base?.clienteId ?? clienteIdParam);
@@ -388,7 +390,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const descricaoVal = watch("descricaoServicos") ?? "";
 
   useEffect(() => {
-    fetch("/api/clientes").then((r) => r.json()).then((d) => setClientes(Array.isArray(d) ? d : [])).catch(() => {});
+    fetch("/api/clientes").then((r) => r.json()).then((d) => setClientes(Array.isArray(d) ? d : [])).catch(() => {}).finally(() => setClientesCarregando(false));
     fetch("/api/tecnicos?tipo=RESPONSAVEL_TECNICO").then((r) => r.json()).then((d) => {
       const lista: ResponsavelItem[] = Array.isArray(d) ? d : [];
       // O RT deste contrato continua na lista mesmo que tenha saído dela (o gravado não some do seletor)
@@ -640,11 +642,12 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     <ErrosDoFormulario valor={erros}>
     <form ref={erros.ref} onSubmit={salvar} className="min-h-full -m-6 bg-surface-page p-4 sm:p-6" noValidate>
       <div className="space-y-5">
-        {/* Cabeçalho fixo. No celular sobe os 16 px do p-4 do main (-top-4) e gruda rente à barra do topo, sem faixa por onde o formulário aparecia */}
-        <div className="sticky -top-4 sm:top-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-surface-page/90 backdrop-blur border-b border-surface-border">
+        {/* Cabeçalho fixo: encostado no topo da área que rola (-top = o respiro do main) e opaco; antes o conteúdo
+            aparecia na faixa de cima e por trás do fundo translúcido ao rolar (390) */}
+        <div className="sticky -top-4 sm:-top-6 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2.5 sm:py-3 bg-surface-page border-b border-surface-border" data-cabecalho-contrato>
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3 flex-wrap min-w-0">
-              <h1 className="text-xl font-bold text-ink truncate">{titulo}</h1>
+              <h1 className="text-lg sm:text-xl font-bold text-ink truncate">{titulo}</h1>
               {/* O status muda pela visualização do contrato (ação, como o inativar do cliente); aqui é informação */}
               <PilulaStatusContrato status={statusVal} />
               <span className={cn("text-xs font-medium px-2 py-0.5 rounded-full", bv.cls)}>{bv.txt}</span>
@@ -708,6 +711,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                     opcoes={clientes.map(CLIENTE.opcao)}
                     entidade={CLIENTE.entidade}
                     placeholder="Selecione o cliente"
+                    carregando={clientesCarregando}
                     campos={CLIENTE.campos}
                     valoresIniciais={CLIENTE.valoresIniciais}
                     campoBusca="nome"
