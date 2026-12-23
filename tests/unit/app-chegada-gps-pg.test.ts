@@ -143,7 +143,8 @@ describe.skipIf(!URL_PG)("Chegada pelo GPS: a posição da unidade (PostgreSQL r
     expect(await prisma.atividadeAviso.count({ where: { atividadeId: c.at, evento: "CHEGOU" } })).toBe(1);
     // e o Meu dia já traz a unidade com posição (a rota com as coordenadas)
     const dia = await chamar("tecnico/meu-dia", "GET", {});
-    const cartao = (dia.json.atividades as any[]).find((x) => x.atividadeId === c.at);
+    // (à meia-noite, a chegada de "um minuto atrás" foi ontem: a visita vem em "anteriores")
+    const cartao = ([...dia.json.atividades, ...dia.json.anteriores] as any[]).find((x) => x.atividadeId === c.at);
     expect(cartao.localSemPosicao).toBe(false);
     expect(cartao.rota).toContain(encodeURIComponent(`${POS.lat},${POS.lng}`));
   });

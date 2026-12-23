@@ -1,20 +1,23 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
+import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { Select } from "@/components/ui/select";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
 import {
   FREQUENCIAS_RECORRENCIA, LABELS_PERIODICIDADE, LABELS_PERFIL_FATURAMENTO,
-  VARIAVEIS_TERMO, formatarData,
+  VARIAVEIS_TERMO, formatarData, formatarMoeda,
 } from "@/lib/utils";
 import { FileText, Wrench, Clock } from "lucide-react";
 import { InputData } from "@/components/ui/input-data";
+import { CampoArt } from "@/components/arts/campo-art";
+import { EquipamentosCobertos, type EquipamentoDaProposta, type LocalDaProposta } from "@/components/orcamento/equipamentos-cobertos";
 import { useState } from "react";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { rotuloRt } from "@/lib/rt/registro";
-import { OPCOES_DIA_DO_MES, dataPrimeiraVenda, dataTermino, textoVigencia } from "@/lib/orcamentos/recorrencia";
+import { OPCOES_DIA_DO_MES, dataPrimeiraVenda, dataTermino, textoVigencia, maxOcorrencias, mesesDasOcorrencias, ocorrenciasDosMeses } from "@/lib/orcamentos/recorrencia";
 
 export interface PropostaState {
   valorMensal: string;
@@ -53,19 +56,28 @@ interface PropostaCamposProps {
   onChange: (patch: Partial<PropostaState>) => void;
   tecnicos: { id: string; nome: string; crea?: string | null; formacao?: string | null; ativo?: boolean }[];
   termoTemplates: { id: string; nome: string; conteudo: string; ativo?: boolean }[];
-  equipamentos: { id: string; rotulo: string }[];
+  equipamentos: EquipamentoDaProposta[];
+  /** O cliente e os locais dele: o levantamento dos equipamentos e a ART saem daqui */
+  clienteId?: string;
+  locais?: LocalDaProposta[];
+  onCadastrados?: (ids: string[]) => void;
+  /** O total dos serviços e produtos da tabela, para não digitar o valor de novo */
+  totalItens?: number;
 }
 
 const VIGENCIAS = [6, 12, 24, 36];
 /** "Repetir venda a cada" (como no CA): a periodicidade do contrato */
 const REPETIR_A_CADA: Record<string, string> = { MENSAL: "1 mês", BIMESTRAL: "2 meses", TRIMESTRAL: "3 meses", SEMESTRAL: "6 meses", ANUAL: "1 ano" };
 
-export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, equipamentos }: PropostaCamposProps) {
+export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, equipamentos, clienteId = "", locais = [], onCadastrados, totalItens = 0 }: PropostaCamposProps) {
   const temEquipamentos = useModulos().tem("equipamentos");
   // Termos de referência saiu de Configurações (Edione, 07/12): o bloco só aparece na proposta antiga que já tem termo.
   // Fica aberto enquanto a tela estiver montada, mesmo se o texto for apagado durante a edição.
   const [mostrarTermo] = useState(() => !!proposta.termoReferencia?.trim());
   const vigencia = proposta.vigenciaMeses ? Number(proposta.vigenciaMeses) : null;
+  // Vigência fora das opções prontas (18 meses, por exemplo): Término em "Personalizar…", em número de ocorrências
+  const [personalizado, setPersonalizado] = useState(() => !!vigencia && !VIGENCIAS.includes(vigencia));
+  const ocorrencias = ocorrenciasDosMeses(vigencia ?? 12, proposta.frequenciaContrato);
   const termino = dataTermino(proposta.dataInicioContrato, vigencia);
   const primeiraVenda = dataPrimeiraVenda(proposta.dataInicioContrato, proposta.diaFaturamento ? Number(proposta.diaFaturamento) : null);
   const Calculado = ({ valor, attr }: { valor: string; attr: string }) => (
@@ -81,12 +93,6 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
     onChange({ termoReferencia: `${proposta.termoReferencia}${proposta.termoReferencia && !proposta.termoReferencia.endsWith(" ") ? " " : ""}${v}` });
   }
 
-  function toggleEquip(id: string) {
-    const set = new Set(proposta.equipamentosCobertos);
-    if (set.has(id)) set.delete(id); else set.add(id);
-    onChange({ equipamentosCobertos: [...set] });
-  }
-
   return (
     <div className="space-y-6">
       {/* Configurações de recorrência (22/12, como no Conta Azul): a venda recorrente é o contrato; estes campos vão para ele */}
@@ -94,7 +100,7 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
         <FormSection title="Configurações de recorrência">
           <FormGrid cols={3}>
             <FormField label="Repetir venda a cada" dica="De quanto em quanto tempo a venda se repete. No contrato, é o Repetir a cada.">
-              <Select value={proposta.frequenciaContrato} onChange={(e) => onChange({ frequenciaContrato: e.target.value })} data-repetir-a-cada>
+              <Select value={proposta.frequenciaContrato} onChange={(e) => onChange({ frequenciaContrato: e.target.value, ...(personalizado && vigencia ? { vigenciaMeses: String(mesesDasOcorrencias(ocorrencias, e.target.value)) } : {}) })} data-repetir-a-cada>
                 {FREQUENCIAS_RECORRENCIA.map((f) => (
                   <option key={f} value={f}>{REPETIR_A_CADA[f] ?? LABELS_PERIODICIDADE[f]}</option>
                 ))}
@@ -112,12 +118,25 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
             <FormField label="Data da primeira venda" hint="Calculada" dica="O dia da geração no mês do início. Se esse dia já passou quando o contrato começa, a primeira venda sai no próprio dia do início.">
               <Calculado valor={primeiraVenda ? formatarData(primeiraVenda) : "—"} attr="data-primeira-venda" />
             </FormField>
-            <FormField label="Término" dica="Em quantos meses o contrato termina. Indeterminado: sem data de término.">
-              <Select value={proposta.vigenciaMeses} onChange={(e) => onChange({ vigenciaMeses: e.target.value })} data-termino>
+            <FormField label="Término" dica="Em quantos meses o contrato termina. Personalizar: após o número de ocorrências informado. Indeterminado: sem data de término.">
+              <Select value={personalizado ? "PERSONALIZAR" : proposta.vigenciaMeses} data-termino
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setPersonalizado(v === "PERSONALIZAR");
+                  onChange({ vigenciaMeses: v === "PERSONALIZAR" ? String(mesesDasOcorrencias(ocorrencias, proposta.frequenciaContrato)) : v });
+                }}>
                 {VIGENCIAS.map((m) => <option key={m} value={m}>Após {m} meses</option>)}
+                <option value="PERSONALIZAR">Personalizar…</option>
                 <option value="">Indeterminado</option>
               </Select>
             </FormField>
+            {personalizado && (
+              <FormField label="Após quantas ocorrências" required dica={`Quantas vendas o contrato gera, de 1 a ${maxOcorrencias(proposta.frequenciaContrato)} nesta frequência.`}>
+                <Input type="number" inputMode="numeric" min="1" max={maxOcorrencias(proposta.frequenciaContrato)} value={vigencia ? String(ocorrencias) : ""} data-ocorrencias
+                  onChange={(e) => onChange({ vigenciaMeses: e.target.value ? String(mesesDasOcorrencias(Number(e.target.value), proposta.frequenciaContrato)) : "" })}
+                  onBlur={() => { if (!vigencia) onChange({ vigenciaMeses: String(mesesDasOcorrencias(12, proposta.frequenciaContrato)) }); }} />
+              </FormField>
+            )}
             <FormField label="Data de término" hint="Calculada">
               <Calculado valor={termino ? formatarData(termino) : vigencia ? "—" : "Sem término"} attr="data-data-termino" />
             </FormField>
@@ -141,8 +160,13 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
         <FormSection title="Dados do contrato proposto">
           <FormGrid cols={3}>
             <FormField label="Valor mensal (R$)" required name="valorMensal">
-              <Input type="number" step="0.01" min="0" value={proposta.valorMensal}
-                onChange={(e) => onChange({ valorMensal: e.target.value })} placeholder="0,00" />
+              <InputDinheiro semPrefixo className="text-left" valor={proposta.valorMensal === "" ? null : Number(proposta.valorMensal)}
+                onChange={(v) => onChange({ valorMensal: v == null ? "" : String(v) })} />
+              {totalItens > 0 && Number(proposta.valorMensal || 0) !== totalItens && (
+                <button type="button" className="mt-1 text-xs font-medium text-primary-600 hover:underline" onClick={() => onChange({ valorMensal: totalItens.toFixed(2) })} data-usar-total-itens>
+                  Usar o total dos itens: {formatarMoeda(totalItens)}
+                </button>
+              )}
             </FormField>
             <FormField label="Dia de execução" dica="Dia do mês previsto para a visita.">
               <Input type="number" min="1" max="31" value={proposta.diaExecucao}
@@ -165,6 +189,12 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
                   <option key={t.id} value={t.id}>{rotuloRt(t)}</option>
                 ))}
               </Select>
+            </FormField>
+            <FormField label="ART" dica="Do cadastro de ARTs do cliente. Vai para o contrato e para os planos de manutenção. Pode ficar em branco e entrar uma vez só na hora de publicar os planos.">
+              <div data-art-proposta>
+                <CampoArt clienteId={clienteId || null} artId={proposta.artId || null} numeroLegado={proposta.artNumero}
+                  onChange={(id, numero) => onChange({ artId: id ?? "", artNumero: numero ?? "" })} />
+              </div>
             </FormField>
           </FormGrid>
           <label className="flex items-center gap-2 text-sm text-ink cursor-pointer mt-2">
@@ -212,21 +242,9 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
           </FormGrid>
           {/* Campo-ponte: sem o módulo Equipamentos, a empresa não tem parque a cobrir — o campo some */}
           {temEquipamentos && (
-          <FormField label="Equipamentos cobertos">
-            {equipamentos.length === 0 ? (
-              <p className="text-sm text-ink-subtle">Nenhum equipamento cadastrado para este cliente.</p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-52 overflow-y-auto border border-surface-border rounded-lg p-2">
-                {equipamentos.map((eq) => (
-                  <label key={eq.id} className="flex items-center gap-2 text-sm text-ink cursor-pointer hover:bg-surface-alt rounded px-2 py-1">
-                    <input type="checkbox" checked={proposta.equipamentosCobertos.includes(eq.id)}
-                      onChange={() => toggleEquip(eq.id)}
-                      className="w-4 h-4 rounded border-surface-border text-primary-600 focus:ring-primary-500" />
-                    {eq.rotulo}
-                  </label>
-                ))}
-              </div>
-            )}
+          <FormField label="Equipamentos cobertos" className="!max-w-full lg:!max-w-[75%]">
+            <EquipamentosCobertos clienteId={clienteId} equipamentos={equipamentos} locais={locais} selecionados={proposta.equipamentosCobertos}
+              onChange={(ids) => onChange({ equipamentosCobertos: ids })} onCadastrados={onCadastrados} />
           </FormField>
           )}
         </FormSection>

@@ -28,3 +28,13 @@ export async function baixarArquivo(url: string, nomePadrao: string, erroPadrao 
     return { ok: false, erro: "Sem conexão. Tente de novo." };
   }
 }
+
+/**
+ * Baixar por um link com `download` (o nome vem do servidor), e não trocando o endereço da página. No celular, fechar
+ * o menu volta uma entrada no histórico (components/ui/camadas.ts), e isso cancelava a troca de endereço: o Exportar
+ * dentro do menu não baixava nada.
+ */
+export function baixarPeloLink(url: string) {
+  const a = Object.assign(document.createElement("a"), { href: url, download: "" });
+  document.body.appendChild(a); a.click(); a.remove();
+}

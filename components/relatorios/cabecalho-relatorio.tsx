@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
+import { ValorQueCabe } from "@/components/ui/valor-que-cabe";
 import type { PeriodoTela } from "@/lib/periodo";
 import { SalvarPersonalizado } from "@/components/financeiro/relatorios-personalizados";
 
@@ -55,7 +56,7 @@ export function CartaoResumo({ rotulo, valor, sub, forte, ativo, onClick, ...dad
   const corpo = (
     <>
       <p className="text-xs text-ink-muted">{rotulo}</p>
-      <p className={`text-lg font-semibold tabular-nums ${forte ? "text-acento" : "text-ink"}`}>{valor}</p>
+      <p className={`text-lg font-semibold tabular-nums ${forte ? "text-acento" : "text-ink"}`}><ValorQueCabe texto={valor} /></p>
       {sub && <p className="text-xs text-ink-muted">{sub}</p>}
     </>
   );

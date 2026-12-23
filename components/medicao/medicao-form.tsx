@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/select";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { RodapeTelaCheia, TelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import { ItensTabela, type ItemTabela, type CatalogoItem } from "@/components/orcamento/itens-tabela";
 import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
@@ -262,7 +263,7 @@ export function MedicaoForm({
           <FormGrid cols={2}>
             <FormField label="Cliente" required>
               <BuscaSelect value={clienteId} onChange={(v) => { setClienteId(v); setContratoId(""); }} rotulo="Cliente"
-                options={clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome }))} />
+                options={clientes.map((c) => ({ value: c.id, label: nomeExibido(c) }))} />
               {(obrasPorCliente[clienteId] ?? []).map((o) => (
                 <a key={o.id} href={o.href} className="mt-1 block text-xs text-acento hover:underline font-medium" data-obra-do-cliente={o.numero}>Medir na obra {o.numero} — {o.titulo}</a>
               ))}

@@ -74,8 +74,8 @@ describe("a aba Planos de manutenção", () => {
       ],
       novoHref: "/pmoc/novo?clienteId=c1&contratoId=ct1",
     }));
-    expect(html).toMatch(/Plano novo<\/a>[\s\S]*?01\/01\/2027 – 31\/12\/2027 · Rascunho/);
-    expect(html).toMatch(/Plano 2020<\/a>[\s\S]*?· Expirado/);
+    expect(html).toMatch(/Plano novo<\/span>[\s\S]*?01\/01\/2027 – 31\/12\/2027 · Rascunho/);
+    expect(html).toMatch(/Plano 2020<\/span>[\s\S]*?· Expirado/);
     expect(html).toContain('href="/pmoc/novo?clienteId=c1&amp;contratoId=ct1"');
   });
 
@@ -89,7 +89,7 @@ describe("a aba Planos de manutenção", () => {
     expect(html).toContain('data-planos-terminam-antes="1"');
     expect(html).toContain("1 plano termina antes do fim do contrato (30/11/2028).");
     expect(html.match(/data-termina-antes/g)).toHaveLength(1);
-    expect(html).toMatch(/PMOC Torre A<\/a>[\s\S]*?termina antes do contrato/);
+    expect(html).toMatch(/PMOC Torre A<\/span>[\s\S]*?termina antes do contrato/);
     // contrato sem fim, ou com os planos até o fim: nada
     expect(renderToStaticMarkup(createElement(PlanosManutencaoDoContrato, { planos, novoHref: null, contratoFim: null }))).not.toContain("termina");
     expect(renderToStaticMarkup(createElement(PlanosManutencaoDoContrato, { planos, novoHref: null, contratoFim: "2027-11-30" }))).not.toContain("termina");

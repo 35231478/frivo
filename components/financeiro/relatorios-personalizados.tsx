@@ -72,7 +72,7 @@ export function SalvarPersonalizado({ nome }: { nome: string }) {
   return (
     <>
       <button type="button" onClick={() => setAberto(true)} data-abrir-salvar-personalizado title={MSG_PERSONALIZADO.ajuda}
-        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors">
+        className="inline-flex items-center gap-1.5 whitespace-nowrap max-sm:min-h-11 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors">
         <BookmarkPlus className="w-4 h-4" aria-hidden /> {MSG_PERSONALIZADO.botao}
       </button>
       <DialogoNome aberto={aberto} titulo={MSG_PERSONALIZADO.titulo} inicial={nome} ajuda={MSG_PERSONALIZADO.ajuda} comPeriodo onFechar={() => setAberto(false)}

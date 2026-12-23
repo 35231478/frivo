@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { enviarEmail } from "@/lib/email";
+import { ondeVigente } from "@/lib/encerramento/acesso-server";
 import { VALIDADE_RECUPERACAO_MIN, gerarTokenSenha } from "@/lib/usuarios/convite";
 
 /** O que a tela mostra SEMPRE — exista o e-mail ou não. */
@@ -22,7 +23,11 @@ export function urlBasePublica(origemDaRequisicao: string): string {
  */
 export async function enviarRecuperacaoSenha(email: string, baseUrl: string): Promise<number> {
   const usuarios = await prisma.usuario.findMany({
-    where: { email: { equals: email.trim(), mode: "insensitive" }, ativo: true, empresa: { ativo: true } },
+    where: {
+      email: { equals: email.trim(), mode: "insensitive" }, ativo: true,
+      // Conta em encerramento: o administrador ainda entra para consultar, exportar ou reativar (lib/encerramento)
+      OR: [{ empresa: { ativo: true } }, { role: "ADMIN", empresa: { encerramentos: { some: ondeVigente() } } }],
+    },
     select: { id: true, nome: true, email: true, senha: true, empresaId: true },
   });
   let enviados = 0;

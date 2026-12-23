@@ -152,7 +152,7 @@ describe.skipIf(!URL_PG)("Acabamento: ações da lista, forma de pagamento e doc
     const h = renderToStaticMarkup(await Imprimir({ params: Promise.resolve({ token: r.json.tokenPublico }) }));
     expect(texto(h)).toContain("Forma de pagamento Parcelado no boleto em 6x");
     expect(h).toContain("data-tabela-planilha");
-    expect(texto(h)).toContain("Total (R$)");
+    expect(texto(h)).toContain("Valor total (R$)");
     expect(texto(h)).toMatch(/Total geral R\$ 1\.050,00/);
   });
 

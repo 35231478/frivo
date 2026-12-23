@@ -235,9 +235,11 @@ export function entradaDaSituacao(os: OsParaSituacao, ctx: {
   const abertas = ativas.filter((a) => a.status !== "CONCLUIDA");
   const proxima = abertas.filter((a) => a.dataAgendada).sort((a, b) => t(a.dataAgendada) - t(b.dataAgendada))[0]
     ?? abertas.find((a) => quemDa(a)) ?? null;
-  // "A caminho" de hoje sem "Cheguei" (os avisos que a página traz já são só os de hoje)
-  const indo = abertas.find((a) => a.status === "AGENDADA" && (a.avisosCliente ?? []).some((x) => x.evento === "A_CAMINHO") && !(a.avisosCliente ?? []).some((x) => x.evento === "CHEGOU"));
-  const aCaminho = indo ? { desde: (indo.avisosCliente ?? []).find((x) => x.evento === "A_CAMINHO")!.registradoEm, quem: quemDa(indo) } : null;
+  // "A caminho" de hoje sem "Cheguei" depois dele (a página traz os toques de hoje e o "Cheguei" de ontem)
+  const caminhoDe = (a: AtividadeOs) => (a.avisosCliente ?? []).find((x) => x.evento === "A_CAMINHO");
+  const chegouDepois = (a: AtividadeOs, em: Data) => (a.avisosCliente ?? []).some((x) => x.evento === "CHEGOU" && t(x.registradoEm) >= t(em));
+  const indo = abertas.find((a) => a.status === "AGENDADA" && !!caminhoDe(a) && !chegouDepois(a, caminhoDe(a)!.registradoEm));
+  const aCaminho = indo ? { desde: caminhoDe(indo)!.registradoEm, quem: quemDa(indo) } : null;
   const correndo = ativas.find((a) => a.status === "EM_ANDAMENTO" && !(a.pausas ?? []).some((p) => !p.fim));
   const pausada = ativas.filter((a) => a.status === "EM_ANDAMENTO").map((a) => (a.pausas ?? []).find((p) => !p.fim)).find(Boolean);
   const conclusoes = ativas.map((a) => t(a.concluidaEm)).filter(Number.isFinite);

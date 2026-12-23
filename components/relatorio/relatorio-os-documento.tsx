@@ -229,7 +229,7 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
                     <div className="mt-5" style={{ breakInside: "avoid" }} data-parte="assinaturas-visita">
                       <Titulo>{t.assinaturas}</Titulo>
                       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                        {assinaturas.map((x) => <Assinatura key={x.url} a={x} />)}
+                        {assinaturas.map((x) => <Assinatura key={x.url} a={x} idioma={idioma} />)}
                       </div>
                     </div>
                   )}
@@ -308,7 +308,7 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
           <Titulo>{t.assinaturas}</Titulo>
           {assinaturasDaOs.length > 0 && (
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6">
-              {assinaturasDaOs.map((a) => <Assinatura key={a.url} a={a} />)}
+              {assinaturasDaOs.map((a) => <Assinatura key={a.url} a={a} idioma={idioma} />)}
             </div>
           )}
           {(linhaRt || linhaCliente) && (
@@ -338,19 +338,26 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
   );
 }
 
-function Assinatura({ a }: { a: { url: string; rotulo: string; nome: string | null; data: Date | null } }) {
+/** Como no Field: o quadro com a assinatura e, embaixo, "Assinatura de ..." e quando foi assinada */
+function Assinatura({ a, idioma }: { a: { url: string; rotulo: string; nome: string | null; data: Date | null }; idioma: IdiomaRelatorio }) {
+  const p = ASSINADO[idioma];
   return (
-    <figure className="text-center" data-assinatura>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={a.url} alt={a.rotulo} className="h-16 mx-auto object-contain" />
-      <figcaption className="border-t border-ink/40 pt-1 text-xs">
-        <span className="font-semibold">{a.nome ?? a.rotulo}</span>
+    <figure className="min-w-0" data-assinatura>
+      <div className="flex h-24 items-center justify-center rounded-lg border border-surface-border bg-white p-2">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={a.url} alt={a.rotulo} className="max-h-full max-w-full object-contain" />
+      </div>
+      <figcaption className="pt-1.5 text-xs">
+        <span className="block font-semibold text-ink break-words">{a.nome ? `${p.de} ${a.nome}` : a.rotulo}</span>
         {a.nome && <span className="block text-ink-muted">{a.rotulo}</span>}
-        {a.data && <span className="block text-ink-subtle">{formatarDataHora(a.data)}</span>}
+        {a.data && <span className="block text-ink-subtle">{p.em}: {formatarDataHora(a.data)}</span>}
       </figcaption>
     </figure>
   );
 }
+const ASSINADO: Record<IdiomaRelatorio, { de: string; em: string }> = {
+  pt: { de: "Assinatura de", em: "Assinado em" }, en: { de: "Signature of", em: "Signed on" }, es: { de: "Firma de", em: "Firmado el" },
+};
 
 function Titulo({ children, icone }: { children: React.ReactNode; icone?: React.ReactNode }) {
   // O título da seção não fica sozinho no fim da página

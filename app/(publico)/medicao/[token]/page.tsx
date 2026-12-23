@@ -8,6 +8,7 @@ import { RelatoriosDaMedicaoSecoes } from "@/components/medicao/relatorios-da-me
 import { relatoriosDaMedicao } from "@/lib/medicao-relatorios-server";
 import { TopoDaEmpresa } from "@/components/portal/topo-da-empresa";
 import { getPortalBranding } from "@/lib/portal-server";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { LABELS_STATUS_MEDICAO, CLASSE_STATUS_MEDICAO, formatarData, cn } from "@/lib/utils";
 import { CheckCircle2 } from "lucide-react";
 import { referenciaNota } from "@/lib/faturamento/fatura";
@@ -74,7 +75,7 @@ export default async function MedicaoPublicaPage({ params, searchParams }: { par
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-4 flex-wrap">
           {/* O link vai para o cliente: o topo é o da empresa, nunca o do Frivo (PC2-19 fazia só pelo portal) */}
           <TopoDaEmpresa empresaNome={marca.empresaNome} logo={marca.logo} />
-          <MedicaoEnvio token={token} numero={medicao.numero} avulsa={medicao.avulsa} soImprimir={peloPortal} comEnvio={comEnvio} empresaNome={medicao.empresa.nomeFantasia ?? medicao.empresa.nome} emailDestino={comEnvio ? contatos[0] : null} whatsappDestino={comEnvio ? contatos[1] : null} />
+          <MedicaoEnvio token={token} numero={medicao.numero} avulsa={medicao.avulsa} soImprimir={peloPortal} comEnvio={comEnvio} empresaNome={nomeExibido(medicao.empresa)} emailDestino={comEnvio ? contatos[0] : null} whatsappDestino={comEnvio ? contatos[1] : null} />
         </div>
       </header>
 

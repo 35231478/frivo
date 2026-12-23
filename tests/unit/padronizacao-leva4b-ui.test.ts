@@ -677,7 +677,11 @@ describe("lista de veículos", () => {
     expect($$("[data-menu-acoes] [data-item]").map((b) => b.getAttribute("data-item"))).toEqual(["importar", "exportar"]);
     expect($('[data-menu-acoes] [data-item="exportar"]')!.getAttribute("href")).toBe("/api/importacao/veiculos/exportar");
     await clicar($('[data-menu-acoes] [data-item="importar"]'));
-    expect($("[data-gaveta-importacao]")).toBeTruthy();
+    // A gaveta só baixa quando abre
+    await vi.waitFor(async () => {
+      await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+      expect($("[data-gaveta-importacao]")).toBeTruthy();
+    }, { timeout: 30_000 });
     // quem só visualiza: Mais ações só com Exportar (importar é de quem gerencia) e sem Novo
     act(() => root.unmount()); caixa.remove();
     await abrir(V(["visualizar"]));

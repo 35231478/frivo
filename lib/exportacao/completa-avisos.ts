@@ -31,12 +31,12 @@ export async function avisarAdministradores(exportacaoId: string, empresaId: str
     const outros = await prisma.usuario.findMany({ where: { empresaId, ativo: true, role: "ADMIN", id: { not: e.usuarioId } }, select: { email: true } });
     const html = montarEmailHtml({
       empresa: empresaDoEmail(empresa),
-      corpoHtml: `<p><strong>${esc(e.usuarioNome)}</strong> gerou a exportação completa dos dados da empresa em ${instante(e.criadoEm)}.</p>` +
+      corpoHtml: `<p><strong>${esc(e.usuarioNome)}</strong> gerou o Backup da conta em ${instante(e.criadoEm)}.</p>` +
         `<p>O arquivo inclui salário, folha e documentos dos colaboradores. O link vale ${VALIDADE_COMPLETA_HORAS} horas e só quem gerou consegue baixar.</p>` +
-        `<p>Se a exportação não era esperada, desative o acesso dessa pessoa em Configurações › Usuários.</p>`,
+        `<p>Se o backup não era esperado, desative o acesso dessa pessoa em Configurações › Usuários.</p>`,
       botaoLabel: "Abrir Exportar dados", botaoUrl: `${baseUrl()}/configuracoes?secao=exportar-dados`,
     });
-    const r = await Promise.all(outros.filter((u) => u.email.trim()).map((u) => enviarEmailInterno(empresaId, u.email.trim(), "Exportação completa dos dados da empresa", html).catch(() => ({ ok: false }))));
+    const r = await Promise.all(outros.filter((u) => u.email.trim()).map((u) => enviarEmailInterno(empresaId, u.email.trim(), "Backup da conta gerado", html).catch(() => ({ ok: false }))));
     return r.filter((x) => x.ok).length;
   } catch (err) {
     console.error("[exportacao-completa] aviso", (err as Error)?.name);

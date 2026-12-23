@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { janela, lerPaginacao, paginaValida, um, type ParamsUrl } from "@/lib/listagem";
 import { lerPeriodo } from "@/lib/periodo";
 import { wherePeriodo } from "@/lib/nfse/central";
-import { LABEL_STATUS_NFE, type StatusNfe } from "@/lib/nfe/nota-nfe";
+import { LABEL_STATUS_NFE, rotuloSerieNf, type StatusNfe } from "@/lib/nfe/nota-nfe";
 import { atalhoDoMotivo } from "@/lib/nfe/arquivos-nfe";
 import { passosConfigNfe } from "@/lib/nfe/passos-config-nfe";
 import { AMBIENTE_NFE_LIBERADO } from "@/lib/nfe/serie-nfe";
@@ -63,7 +63,13 @@ const SELECT_LINHA = {
   id: true, status: true, serie: true, numero: true, chave: true, autorizadaEm: true, criadoEm: true, destNome: true, destCpfCnpj: true,
   valorTotal: true, motivo: true, origem: true, clienteId: true, orcamentoId: true, contaReceberId: true, plugnotasId: true, ambiente: true,
   cancelamentoStatus: true, cancelamentoMotivo: true, canceladaEm: true, cancelamentoJustificativa: true,
-  naturezaNome: true, protocolo: true, tentativa: true,
+  naturezaNome: true, protocolo: true, tentativa: true, entrada: true, finalidade: true,
+  // A devolução cita a nota devolvida; a nota mostra as devoluções dela que valem
+  notaReferenciada: { select: { serie: true, numero: true } },
+  devolucoes: { where: { status: { in: ["ENVIANDO", "PROCESSANDO", "CONCLUIDO"] as string[] } }, select: { serie: true, numero: true }, orderBy: { criadoEm: "asc" as const } },
+  // O que aconteceu com a venda no "cancelar a nota e a venda"
+  cancelamentoEfeitos: true, cancelamentoEfeitosEm: true,
+  eventos: { where: { tipo: "VENDA" }, select: { status: true, mensagem: true }, orderBy: { criadoEm: "desc" as const }, take: 1 },
   orcamento: { select: { codigo: true } }, contaReceber: { select: { numero: true } },
   // Todas (no máximo 20 por nota): a carta nova começa com o texto da última registrada
   correcoes: { select: { id: true, sequencia: true, correcao: true, status: true, motivo: true, criadoEm: true }, orderBy: { sequencia: "desc" as const } },
@@ -86,9 +92,16 @@ function paraTela(n: LinhaBanco) {
     id: n.id, status: n.status as StatusNfe, statusLabel: LABEL_STATUS_NFE[n.status as StatusNfe] ?? n.status,
     serie: n.serie, numero: n.numero, chave: n.chave, autorizadaEm: n.autorizadaEm?.toISOString() ?? null, criadoEm: n.criadoEm.toISOString(),
     destNome: n.destNome, destCpfCnpj: n.destCpfCnpj, valorTotal: Number(n.valorTotal), ambiente: n.ambiente,
-    motivo: n.motivo, origem,
-    /** Tudo o que o Frivo emite é de saída (a devolução de compra também); a de entrada ainda não sai daqui */
-    tipo: "Saída" as const, naturezaNome: n.naturezaNome, protocolo: n.protocolo, tentativa: n.tentativa,
+    motivo: n.motivo, origem, origemTipo: n.origem,
+    /** A devolução de venda é de entrada; o resto do que o Frivo emite é de saída */
+    tipo: n.entrada ? "Entrada" as const : "Saída" as const, entrada: n.entrada, finalidade: n.finalidade,
+    /** "001 - 12": a nota que esta devolve, e as devoluções desta */
+    devolve: n.notaReferenciada ? rotuloSerieNf(n.notaReferenciada.serie, n.notaReferenciada.numero) : null,
+    devolucoes: n.devolucoes.map((d) => rotuloSerieNf(d.serie, d.numero)),
+    /** Nota cancelada e venda não: o porquê; `vendaPendente` = ainda falta aplicar (a próxima consulta aplica) */
+    vendaMantida: n.eventos[0]?.status === "MANTIDA" ? n.eventos[0].mensagem : null,
+    vendaPendente: n.status === "CANCELADO" && n.cancelamentoEfeitos.length > 0 && !n.cancelamentoEfeitosEm,
+    naturezaNome: n.naturezaNome, protocolo: n.protocolo, tentativa: n.tentativa,
     /** A falha com o atalho para corrigir: o cadastro que o motivo aponta; senão, a origem (onde envia de novo) */
     atalho: falhou ? atalhoDoMotivo(n.motivo, origem, n.clienteId) : null,
     cancelamentoStatus: n.cancelamentoStatus, cancelamentoMotivo: n.cancelamentoMotivo, canceladaEm: n.canceladaEm?.toISOString() ?? null,

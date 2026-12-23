@@ -12,7 +12,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { SuaSemana, MSG_SEMANA_OFFLINE } from "@/components/ia/sua-semana";
 import { NiveisAutonomia } from "@/components/ia/niveis-autonomia";
-import { MAPA_PADRAO } from "@/lib/ia/autonomia";
+import { MAPA_PADRAO, TIPOS_AUTONOMIA } from "@/lib/ia/autonomia";
 import type { CartaoSemana } from "@/lib/ia/semana";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -168,7 +168,7 @@ describe("Níveis de autonomia", () => {
 
   it("uma linha por ação, com um seletor e o rótulo ligado a ele", async () => {
     act(() => root.render(createElement(NiveisAutonomia, { inicial: MAPA_PADRAO, semTabela: false })));
-    expect(qs("[data-tipo-autonomia]")).toHaveLength(7);
+    expect(qs("[data-tipo-autonomia]")).toHaveLength(TIPOS_AUTONOMIA.length);
     expect(qs("[data-tipo-autonomia] button")).toHaveLength(0);
     const s = seletor("abrir_os");
     expect([...s.options].map((o) => o.textContent)).toEqual(["Desligado", "Só mostrar", "Preparar e confirmar", "Fazer e avisar"]);

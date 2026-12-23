@@ -114,6 +114,7 @@ export async function apagarEspelhoVinculo(db: Db, empresaId: string, mappingId:
 export async function espelharResposta(db: Db, empresaId: string, r: {
   id: string; atividadeId: string; equipamentoId: string; formularioId: string; campoId: string;
   resposta: string | null; arquivoUrl: string | null; respondidoEm: Date;
+  /** O usuário que gravou (a tabela de hoje guarda só o técnico da atividade) */ usuarioId?: string | null;
 }) {
   if (!(await modeloNovoAtivo(empresaId, db))) return;
   const origemP = `formulario_equipamento:${r.atividadeId}:${r.equipamentoId}:${r.formularioId}`;
@@ -131,7 +132,7 @@ export async function espelharResposta(db: Db, empresaId: string, r: {
   const fr = idLegado("fr", origemR);
   const dados = {
     valor: r.resposta, arquivos: r.arquivoUrl ? [{ url: r.arquivoUrl }] : Prisma.DbNull,
-    textoPergunta: campo?.label ?? null, respondidoEm: r.respondidoEm,
+    textoPergunta: campo?.label ?? null, respondidoEm: r.respondidoEm, ...(r.usuarioId && { respondidoPorId: r.usuarioId }),
   };
   await db.formularioResposta.upsert({
     where: { id: fr },

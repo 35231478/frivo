@@ -106,7 +106,7 @@ describe("7 dias sem contato com o servidor", () => {
     const antes = await usarEGravarSemSinal();
     expect(antes).toHaveLength(3);
     passar(7); await abrirApp(LOGIN1);
-    expect($("[data-entrada-necessaria]")!.textContent).toContain("4 gravações guardadas no aparelho"); // 3 + o checklist
+    expect($("[data-entrada-necessaria]")!.textContent).toContain("4 gravações guardadas no celular"); // 3 + o checklist
     expect(caixa.textContent).not.toContain("Cliente Sigiloso");
     // Sem internet, o botão avisa e não sai
     await act(async () => { $("[data-entrar]")!.click(); }); await esperar(2);

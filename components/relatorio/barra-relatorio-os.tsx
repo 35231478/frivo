@@ -2,19 +2,21 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { ArrowLeft, ExternalLink, Printer } from "lucide-react";
+import { ArrowLeft, ExternalLink, Loader2, Printer } from "lucide-react";
+import { useImprimirComFotos } from "@/components/relatorio/fotos-na-impressao";
 
 /**
  * Barra da tela logada do relatório: voltar, abrir o link do cliente e imprimir/PDF. Relatório único (21/12): sem as
  * abas de versão; o que a empresa vê aqui é o que o cliente vê.
  */
 export function BarraRelatorioOs({ osId, linkCliente, imprimir = false }: { osId: string; linkCliente: string | null; /** "Imprimir" do Mais opções (parte 6): abre já com a impressão */ imprimir?: boolean }) {
-  // Dá tempo das fotos chegarem antes de abrir a impressão
+  const { fotos, imprimir: abrirImpressao } = useImprimirComFotos();
+  // Espera as fotos chegarem antes de abrir a impressão (um tempo fixo deixava as do relatório grande em branco)
   useEffect(() => {
     if (!imprimir) return;
-    const t = window.setTimeout(() => window.print(), 1200);
+    const t = window.setTimeout(() => void abrirImpressao(), 600);
     return () => window.clearTimeout(t);
-  }, [imprimir]);
+  }, [imprimir, abrirImpressao]);
   return (
     <div /* largura-propria: impressão: o relatório da OS tem a largura da folha (lib/layout/largura-conteudo.ts) */ className="print-hide max-w-4xl mx-auto mb-3 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-0">
       <Link href={`/ordens/${osId}`} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" /> Voltar à OS</Link>
@@ -24,8 +26,9 @@ export function BarraRelatorioOs({ osId, linkCliente, imprimir = false }: { osId
             <ExternalLink className="w-3.5 h-3.5" /> Abrir link do cliente
           </a>
         )}
-        <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-1.5 bg-primary-500 hover:bg-primary-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">
-          <Printer className="w-3.5 h-3.5" /> Imprimir / PDF
+        <button type="button" onClick={() => void abrirImpressao()} disabled={!!fotos} aria-live="polite" data-imprimir-relatorio className="inline-flex items-center gap-1.5 bg-primary-500 hover:bg-primary-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums disabled:opacity-80">
+          {fotos ? <><Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden /> Carregando fotos: {fotos.prontas} de {fotos.total}</>
+            : <><Printer className="w-3.5 h-3.5" aria-hidden /> Imprimir / PDF</>}
         </button>
       </div>
     </div>

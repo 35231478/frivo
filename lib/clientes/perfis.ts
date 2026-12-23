@@ -106,9 +106,16 @@ export const abaTemFornecedoresAvulsos = (aba: AbaPerfil, ve: { fornecedores: bo
 
 /** O endereço da lista na aba (o menu Fornecedores e o endereço antigo /financeiro/fornecedores abrem aqui) */
 export const hrefAba = (aba: AbaPerfil) => (aba === "clientes" ? "/clientes" : `/clientes?perfil=${aba}`);
+/** O id de quem existe só como fornecedor na seleção da tela única ("f:<id>"); null para o id de um cliente */
+export const idDoAvulso = (chave: string) => (chave.startsWith("f:") ? chave.slice(2) : null);
+export const chaveDoAvulso = (id: string) => `f:${id}`;
 /** O cadastro de quem existe só como fornecedor abre no mesmo formulário */
 export const hrefFornecedorAvulso = (id: string) => `/clientes/fornecedor/${id}`;
 /** Novo cadastro já com a etiqueta da aba */
+/** A situação dos cadastros na lista (?inativos=): as partes da faixa, com a contagem de cada uma, como no Conta Azul */
+export type SituacaoCadastro = "ativo" | "inativo" | "todos";
+export const situacaoDaLista = (inativos: string | null | undefined): SituacaoCadastro => (inativos === "1" ? "inativo" : inativos === "todos" ? "todos" : "ativo");
+export const PARAM_SITUACAO: Record<SituacaoCadastro, string | null> = { ativo: null, inativo: "1", todos: "todos" };
 export const hrefNovoCadastro = (aba: AbaPerfil) => (aba === "fornecedores" ? "/clientes/novo?perfil=fornecedor" : "/clientes/novo");
 
 /** O que a tela mostra depois de salvar o perfil Fornecedor */

@@ -17,6 +17,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { GraficoMensal } from "@/components/relatorios/grafico-mensal";
+import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 
 export interface CategoriasMensalViewProps {
   periodo: PeriodoTela;
@@ -67,6 +68,7 @@ export function CategoriasMensalView(p: CategoriasMensalViewProps) {
   };
   const series = seriesCategoriasMes({ tipo: p.tipo, meses: p.meses, linhas: p.linhas, total: p.total });
   const nome = ROTULO_TIPO_CATEGORIAS[p.tipo];
+  const quadro = useQuadroRelatorio({ titulo: TITULO_CATEGORIAS_MES });
   const mesesComValor = p.meses.filter((m) => m.total).length;
 
   return (
@@ -83,7 +85,7 @@ export function CategoriasMensalView(p: CategoriasMensalViewProps) {
       </div>
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-categorias-mes>
-        <BarraPeriodo periodo={p.periodo} navegar={navegar} dica="No realizado, pela data do recebimento ou do pagamento; no previsto, pelo vencimento das contas." />
+        <BarraPeriodo periodo={p.periodo} navegar={navegar} dica="No realizado, pela data do recebimento ou do pagamento; no previsto, pela data de previsão ou de vencimento." />
         <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />
         <Alternar itens={TIPOS_CATEGORIAS_MES} atual={p.tipo} rotulo={(v) => ROTULO_TIPO_CATEGORIAS[v]} aoEscolher={(v) => navegar({ tipo: v === "receitas" ? null : v })} dado="tipo-categorias" />
         <Alternar itens={LADOS_ANALISE} atual={p.lado} rotulo={(v) => ROTULO_LADO[v]} aoEscolher={(v) => navegar({ lado: v === "previsto" ? v : null })} dado="lado-categorias" />
@@ -114,12 +116,13 @@ export function CategoriasMensalView(p: CategoriasMensalViewProps) {
             <GraficoMensal meses={p.meses} series={series} tipo="empilhadas" titulo={`${nome} por categoria, mês a mês`} />
           </section>
 
-          <section className="card overflow-hidden">
-            <div className="overflow-x-auto">
+          <div {...quadro.cartao}>
+            {quadro.barra}
+            <div {...quadro.rolagem}>
               <table className="min-w-full text-sm" data-tabela-categorias-mes>
                 <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                   <tr>
-                    <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 min-w-[11rem]">Categoria</th>
+                    <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-36 sm:w-auto sm:min-w-[11rem]">Categoria</th>
                     {p.meses.map((m) => <th key={m.mes} className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">{m.rotulo}</th>)}
                     <th className="text-right font-semibold px-3 py-2 border-l border-surface-border" data-total-preso="">Total</th>
                     <th className="text-right font-semibold px-3 py-2 border-l border-surface-border">%</th>
@@ -128,7 +131,7 @@ export function CategoriasMensalView(p: CategoriasMensalViewProps) {
                 <tbody className="divide-y divide-surface-border">
                   {p.linhas.map((l) => (
                     <tr key={l.nome} className="hover:bg-surface-alt/40" data-categoria-mes={l.nome}>
-                      <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-medium text-ink whitespace-nowrap">{l.nome}</th>
+                      <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-medium text-ink sm:whitespace-nowrap max-sm:text-xs">{l.nome}</th>
                       {l.valores.map((v, i) => <td key={i} className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border">{valor(v)}</td>)}
                       <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border font-semibold" data-valor="total" data-total-preso="">{valor(l.total)}</td>
                       <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border text-ink-muted">{pct(l.percentual)}</td>
@@ -145,7 +148,7 @@ export function CategoriasMensalView(p: CategoriasMensalViewProps) {
                 </tbody>
               </table>
             </div>
-          </section>
+          </div>
         </>
       )}
     </div>

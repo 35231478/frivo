@@ -11,6 +11,8 @@ import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { cancelarEmAndamento } from "@/lib/encerramento/servidor";
+import { EM_ANDAMENTO } from "@/lib/encerramento/regras";
 import { cnpjValido, digitos } from "@/lib/documento";
 import { problemaSenha } from "@/lib/acesso/senha";
 import { emailDeLoginEmUso, MSG_EMAIL_LOGIN_EM_USO } from "@/lib/acesso/email-unico";
@@ -27,6 +29,8 @@ type Db = Prisma.TransactionClient | typeof prisma;
 export { novaEmpresaSchema, type NovaEmpresa } from "@/lib/empresa/nova-empresa-regras";
 import { novaEmpresaSchema, type NovaEmpresa } from "@/lib/empresa/nova-empresa-regras";
 import { criarPlanoPadrao } from "@/lib/financeiro/plano-categorias-server";
+import { criarFinanceiroPadrao } from "@/lib/empresa/padroes-financeiros";
+import { criarFormulariosPadrao } from "@/lib/empresa/padroes-formularios";
 
 /** CNPJ gravado como no restante do sistema: 00.000.000/0000-00 */
 export const formatarCnpj = (s: string) => digitos(s).replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
@@ -91,6 +95,10 @@ export async function criarEmpresa(d: NovaEmpresa): Promise<ResultadoNovaEmpresa
       // Plano de categorias (Contas a receber, PR 2): a empresa nova nasce com o plano padrão (grupos numerados de
       // receita e de despesa). As que já existem recebem pelo botão "Criar o plano padrão".
       await criarPlanoPadrao(tx, empresa.id);
+      // A conta "Caixa" e a categoria de cada operação: a primeira baixa e o primeiro DRE saem sem configurar nada
+      await criarFinanceiroPadrao(tx, empresa.id);
+      // Os formulários de split da biblioteca de climatização, já como cópias da empresa
+      await criarFormulariosPadrao(tx, empresa.id);
       const perfilAdmin = await tx.perfilAcesso.findFirst({ where: { empresaId: empresa.id, tipo: "ADMINISTRADOR" }, select: { id: true } });
       await tx.usuario.create({
         // trocarSenha: a senha inicial é do super admin; no 1º login o sistema só abre a tela de troca
@@ -109,9 +117,9 @@ export async function criarEmpresa(d: NovaEmpresa): Promise<ResultadoNovaEmpresa
 export async function listarEmpresas() {
   const empresas = await prisma.empresa.findMany({
     orderBy: { criadoEm: "desc" },
-    select: { id: true, nome: true, nomeFantasia: true, cnpj: true, ativo: true, criadoEm: true, _count: { select: { usuarios: true } } },
+    select: { id: true, nome: true, nomeFantasia: true, cnpj: true, ativo: true, criadoEm: true, _count: { select: { usuarios: true } }, encerramentos: { where: { situacao: EM_ANDAMENTO }, select: { reativarAte: true }, take: 1 } },
   });
-  return empresas.map((e) => ({ id: e.id, nome: e.nome, nomeFantasia: e.nomeFantasia, cnpj: e.cnpj, ativo: e.ativo, criadoEm: e.criadoEm.toISOString(), usuarios: e._count.usuarios }));
+  return empresas.map((e) => ({ id: e.id, nome: e.nome, nomeFantasia: e.nomeFantasia, cnpj: e.cnpj, ativo: e.ativo, criadoEm: e.criadoEm.toISOString(), usuarios: e._count.usuarios, encerraEm: e.encerramentos[0]?.reativarAte.toISOString() ?? null }));
 }
 
 export const MSG_NAO_INATIVA_PROPRIA = "A empresa do administrador do Frivo não pode ser inativada por aqui.";
@@ -123,9 +131,15 @@ export const MSG_NAO_INATIVA_PROPRIA = "A empresa do administrador do Frivo não
 export async function alterarSituacaoEmpresa(p: { id: string; ativo: boolean; empresaDoDono: string; autorId?: string | null }):
   Promise<{ ok: true; ativo: boolean } | { ok: false; status: number; erro: string }> {
   if (!p.ativo && p.id === p.empresaDoDono) return { ok: false, status: 409, erro: MSG_NAO_INATIVA_PROPRIA };
-  const r = await prisma.empresa.updateMany({ where: { id: p.id }, data: { ativo: p.ativo } });
-  if (!r.count) return { ok: false, status: 404, erro: "Empresa não encontrada." };
-  await registrarEvento(prisma, { empresaId: p.id, usuarioId: p.autorId, tipo: p.ativo ? "REATIVADA" : "INATIVADA" });
+  const achou = await prisma.$transaction(async (tx) => {
+    const r = await tx.empresa.updateMany({ where: { id: p.id }, data: { ativo: p.ativo } });
+    if (!r.count) return false;
+    await registrarEvento(tx, { empresaId: p.id, usuarioId: p.autorId, tipo: p.ativo ? "REATIVADA" : "INATIVADA" });
+    // Reativar por aqui também encerra o pedido de encerramento da conta, mesmo depois do prazo (lib/encerramento)
+    if (p.ativo) await cancelarEmAndamento(tx, { empresaId: p.id, porId: null, porNome: "Frivo" });
+    return true;
+  });
+  if (!achou) return { ok: false, status: 404, erro: "Empresa não encontrada." };
   return { ok: true, ativo: p.ativo };
 }
 

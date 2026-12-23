@@ -357,11 +357,14 @@ export const API_INADIMPLENTES = "/api/financeiro/inadimplentes";
 export const hrefInformarRecebimento = (contaId: string) => `/financeiro/contas-receber?conta=${encodeURIComponent(contaId)}&painel=receber`;
 
 export const MSG_INADIMPLENTES = {
+  /** O alto da lista, como no Conta Azul ("Recupere seus lançamentos atrasados"), no tom do Frivo */
+  chamada: "Recuperar lançamentos atrasados",
   semContato: "O cliente não tem WhatsApp nem e-mail de cobrança no cadastro.",
   semWhatsapp: "Sem WhatsApp de cobrança no cadastro do cliente.",
   semEmail: "Sem e-mail de cobrança no cadastro do cliente.",
   nadaEscolhido: "Escolha ao menos uma conta.",
   lembreteRegistrado: (n: number) => (n === 1 ? "Lembrete registrado no histórico da conta." : `Lembrete registrado no histórico das ${n} contas.`),
+  lembreteEnviado: (para: string) => `Lembrete enviado para ${para}.`,
   semHistorico: "Nenhuma cobrança registrada para este cliente.",
   falhaHistorico: "Não foi possível ler o histórico. Tente de novo.",
   vazioAndamento: "Nenhuma cobrança em andamento.",

@@ -72,7 +72,7 @@ export async function aoAprovarOrcamento(empresaId: string, orcamentoId: string,
     else {
       // Venda avulsa parcelada (22/12): a conta sai já dividida nas parcelas do orçamento (a 1ª no vencimento de sempre)
       const parcelamento = orc.parcelas && orc.parcelas > 1 ? { quantidade: orc.parcelas } : null;
-      const r = await faturarOrcamento({ empresaId, usuarioId, orcamentoId, parcelamento });
+      const r = await faturarOrcamento({ empresaId, usuarioId, orcamentoId, parcelamento, usarPlano: true });
       if (r.tipo === "criada") cobranca = { feito: "criada", numero: r.fatura.numero, id: r.fatura.id };
       else if (r.tipo === "existente") cobranca = { feito: "existente", numero: r.fatura.numero, id: r.fatura.id };
       else cobranca = { feito: "nao", motivo: r.tipo === "nao-encontrado" ? "Orçamento não encontrado." : r.erro };

@@ -18,7 +18,8 @@ export function formatarDiaCivil(d: Date | string | null | undefined): string {
   return `${dia}/${m}/${a}`;
 }
 
-export type SituacaoPrazo = "SEM_PRAZO" | "NO_PRAZO" | "VENCE_HOJE" | "ATRASADO" | "CUMPRIDO";
+/** EM_ANDAMENTO: o dia passou com a visita já começada — não é atraso (lib/os/comecou) */
+export type SituacaoPrazo = "SEM_PRAZO" | "NO_PRAZO" | "VENCE_HOJE" | "ATRASADO" | "EM_ANDAMENTO" | "CUMPRIDO";
 
 /**
  * Situação de um prazo (dia civil) em relação a hoje em Brasília.
@@ -40,6 +41,7 @@ export function textoPrazo(s: ReturnType<typeof situacaoPrazo>, feminino = true)
     case "ATRASADO": return `${feminino ? "Atrasada" : "Atrasado"} ${s.diasAtraso} dia${s.diasAtraso > 1 ? "s" : ""}`;
     case "VENCE_HOJE": return "Vence hoje";
     case "NO_PRAZO": return s.diasRestantes === 1 ? "Vence amanhã" : `Faltam ${s.diasRestantes} dias`;
+    case "EM_ANDAMENTO": return "Em andamento";
     case "CUMPRIDO": return "Encerrada";
     default: return "Sem prazo";
   }
@@ -48,6 +50,12 @@ export function textoPrazo(s: ReturnType<typeof situacaoPrazo>, feminino = true)
 /** Prazo (dia civil) já vencido hoje em Brasília — para listas e calendário. */
 export const prazoVencido = (prazo: Date | string | null | undefined, agora: Date = new Date()) =>
   situacaoPrazo(prazo, false, agora).situacao === "ATRASADO";
+
+/** O prazo próprio da atividade: a que já começou não está atrasada (a regra de lib/os/comecou) */
+export function situacaoPrazoAtividade(a: { prazo?: Date | string | null; status: string }, agora: Date = new Date()): ReturnType<typeof situacaoPrazo> {
+  const s = situacaoPrazo(a.prazo, atividadeEncerrada(a.status), agora);
+  return s.situacao === "ATRASADO" && a.status === "EM_ANDAMENTO" ? { situacao: "EM_ANDAMENTO", diasAtraso: 0, diasRestantes: 0 } : s;
+}
 
 /** Atividade encerrada para fins de prazo. */
 export const atividadeEncerrada = (status: string) => status === "CONCLUIDA" || status === "CANCELADA";

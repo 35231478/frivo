@@ -61,6 +61,7 @@ const GRAVACOES: [string, string, string, unknown, Record<string, string>][] = [
   ["e-mail: testar envio", "email/config", "POST", {}, {}],
   ["modelos de e-mail: carregar padrões", "email/templates", "POST", { restaurarPadroes: true }, {}],
   ["modelos de e-mail: editar", "email/templates/[id]", "PUT", { assunto: "Invadido", corpo: "x", ativo: false }, { id: "et1" }],
+  ["modelos de e-mail: enviar um teste", "email/templates/[id]/teste", "POST", { assunto: "Invadido", corpo: "x" }, { id: "et1" }],
   ["modelos de e-mail: excluir", "email/templates/[id]", "DELETE", undefined, { id: "et1" }],
   ["empresa: salvar", "empresa", "PUT", { nome: "Invadida" }, {}],
   ["empresa: excluir a logo", "empresa/logo", "DELETE", undefined, {}],

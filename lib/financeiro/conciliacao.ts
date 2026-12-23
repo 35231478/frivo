@@ -67,6 +67,16 @@ export interface CandidatoFrivo {
    * cancelar o boleto pelas rotas que já existem. Só em "r:" e "cr:"; ausente nos outros.
    */
   boletoEmitidoContaId?: string | null;
+  /** O nome da conta bancária gravada (null = "(Em branco)") */
+  contaNome?: string | null;
+  /** O vencimento da conta e o dia da baixa ("AAAA-MM-DD"): as duas colunas do Buscar lançamento */
+  vencimento?: string | null;
+  baixadoEm?: string | null;
+  categoria?: string | null;
+  jurosMulta?: number;
+  desconto?: number;
+  /** O id da conta a receber ou a pagar (o Editar do cartão encontrado abre o painel dela); null = sem painel */
+  lancamentoId?: string | null;
 }
 
 export const ehAberto = (c: Pick<CandidatoFrivo, "origem">) => c.origem === "RECEBER_ABERTA" || c.origem === "PAGAR_ABERTA";
@@ -393,6 +403,7 @@ export function revisaoDaBusca(linha: Pick<LinhaBanco, "valor">, escolhidos: Pic
 export const MSG_REVISAR = {
   umaAberta: "Para revisar valores, escolha uma conta em aberto (a diferença vai para ela).",
   ajusteInvalido: "Este ajuste não fecha a diferença entre o banco e a conta.",
+  soAberta: "Só a conta em aberto se revisa: o que já foi baixado entra pelo valor que tem.",
   semDiferenca: "Os outros lançamentos escolhidos já passam do valor do banco.",
   dica: "Para fechar a diferença com juros, desconto, tarifa ou baixa parcial, escolha uma conta em aberto.",
 } as const;
