@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { GavetaEquipes } from "@/components/equipes/gaveta-equipes";
 import { PARAMS_GAVETA, inicioDaGaveta } from "@/lib/equipes/endereco";
-import { cn, formatarCpfCnpj, formatarData, formatarTelefone } from "@/lib/utils";
+import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarTelefone } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { textoDemitido } from "@/lib/colaborador/demissao";
@@ -23,6 +23,7 @@ import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/componen
 import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
+import { detalheDaLocalizacao, ROTULO_LOCALIZACAO, type SituacaoLocalizacao } from "@/lib/colaborador/localizacao";
 import { PLANILHA } from "@/lib/planilha";
 import { textoSemNotificacoes } from "@/lib/push/regras-app";
 import { toast } from "@/components/ui/avisos";
@@ -42,6 +43,8 @@ export type ColaboradorLinha = {
   atividades: number; documento: { nome: string; data: string; vencido: boolean } | null;
   /** Aviso obrigatório pela empresa e o celular não recebe: há quantos dias (null = recebe, ou nada é obrigatório) */
   semNotificacaoDias?: number | null;
+  /** O celular manda a posição? undefined = quem vê a lista não gerencia a equipe (a coluna some); null = não se aplica */
+  localizacao?: SituacaoLocalizacao | null;
 };
 
 interface Props {
@@ -287,6 +290,18 @@ function filtrosColaboradores({ f, opcoes, navegar }: {
   ];
 }
 
+/* ───────── Localização ───────── */
+/** "Ativa", "Inativa" ou "Desligada" (com o ponto, como no Field); passar o mouse mostra a última posição */
+function LocalizacaoSelo({ s, comNome }: { s: SituacaoLocalizacao | null | undefined; comNome?: boolean }) {
+  if (!s) return <span className="text-ink-subtle">—</span>;
+  return (
+    <span data-localizacao={s.estado} title={detalheDaLocalizacao(s, formatarDataHora)} className="inline-flex items-center gap-1.5 text-[13px] text-ink whitespace-nowrap">
+      <span aria-hidden className={cn("w-1.5 h-1.5 rounded-full", s.estado === "ATIVA" ? "bg-ok" : s.estado === "INATIVA" ? "bg-atencao" : "bg-ink-subtle")} />
+      {comNome ? `Localização ${ROTULO_LOCALIZACAO[s.estado].toLowerCase()}` : ROTULO_LOCALIZACAO[s.estado]}
+    </span>
+  );
+}
+
 /* ───────── Equipes / avisos ───────── */
 function Equipes({ c, max = 2 }: { c: ColaboradorLinha; max?: number }) {
   if (c.semEquipe) return <span data-sem-equipe className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full text-atencao-texto bg-atencao-claro"><UserX className="w-3 h-3" /> Sem equipe</span>;
@@ -337,6 +352,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "atividades", titulo: "Atividades", largura: 90, alinhar: "direita" },
   { id: "avisos", titulo: "Avisos", largura: 132 },
   { id: "status", titulo: "Status", largura: 96 },
+  { id: "localizacao", titulo: "Localização", largura: 118 },
   // As colunas do Field que o Frivo mostra sob pedido (Colunas): escondidas por padrão
   { id: "cpf", titulo: "CPF", largura: 130, classe: "truncate", oculta: true },
   { id: "email", titulo: "E-mail", largura: 190, classe: "truncate", oculta: true },
@@ -360,7 +376,7 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, barra, barraDireita
       barra={barra} barraDireita={barraDireita}
       colunas={[
         ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
-        ...COLUNAS,
+        ...(itens.some((c) => c.localizacao !== undefined) ? COLUNAS : COLUNAS.filter((c) => c.id !== "localizacao")),
       ]}
       linhas={itens.map((c) => {
         const nome = <><AvatarTecnico nome={c.nome} fotoUrl={c.foto} size={26} /><span data-nome className={cn(PLANILHA.nome, "truncate")}>{c.nome}</span></>;
@@ -382,6 +398,7 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, barra, barraDireita
               ? <span className="inline-flex flex-wrap gap-1 max-w-full"><DocSelo c={c} /><SemNotificacaoSelo c={c} compacto /></span>
               : <span className="text-xs text-ink-subtle">—</span>,
             status: <StatusColaboradorSelo status={c.status} demitidoEm={c.demitidoEm} />,
+            localizacao: <LocalizacaoSelo s={c.localizacao} />,
             cpf: c.cpf ? <span className="tabular-nums" data-cpf>{formatarCpfCnpj(c.cpf)}</span> : <span className="text-ink-subtle">—</span>,
             email: c.email ? <span className={PLANILHA.apagado} title={c.email}>{c.email}</span> : <span className="text-ink-subtle">—</span>,
             admissao: c.admitidoEm ? <span className={PLANILHA.data}>{formatarData(c.admitidoEm)}</span> : <span className="text-ink-subtle">—</span>,
@@ -419,6 +436,7 @@ function LinhaMobile({ c, podeGerenciar }: { c: ColaboradorLinha; podeGerenciar:
           {c.status !== "ATIVO" && <StatusColaboradorSelo status={c.status} demitidoEm={c.demitidoEm} />}
           <Equipes c={c} max={1} />
           <DocSelo c={c} /><SemNotificacaoSelo c={c} />
+          {c.localizacao && <LocalizacaoSelo s={c.localizacao} comNome />}
         </div>
       </div>
     </Caixa>

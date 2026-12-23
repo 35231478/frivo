@@ -12,6 +12,7 @@ import { GarantiaSelo, StatusSelo } from "@/components/equipamentos/selos";
 import { VisaoGeralEquipamento } from "@/components/equipamentos/visao-geral-equipamento";
 import type { VisaoGeralEquipamento as DadosVisaoGeral } from "@/lib/equipamento/visao-geral";
 import type { EventoHistorico } from "@/lib/equipamento-historico";
+import { separarAtendimentos, tituloRepetido } from "@/lib/equipamentos/atendimentos";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { situacaoGarantia, diasRestantesGarantia } from "@/lib/equipamento-garantia";
 import {
@@ -497,23 +498,37 @@ function CardFicha({ titulo, icone: Icone, itens, acao, vazio }: {
 function LinhaDoTempo({ eventos, onVerRespostas }: { eventos: EventoHistorico[]; onVerRespostas: () => void }) {
   if (eventos.length === 0) return <Vazio icone={History} texto="Nenhum atendimento registrado para este equipamento." />;
 
+  // Como no Field: primeiro o que já foi feito, da última visita para trás; o que está agendado vem depois, do mais próximo
+  const { visitas, proximos, canceladas } = separarAtendimentos(eventos);
+
   // Agrupa por mês/ano para leitura rápida
-  const grupos: { chave: string; rotulo: string; itens: EventoHistorico[] }[] = [];
-  for (const ev of eventos) {
-    // Mês/ano do atendimento em Brasília
-    const chave = formatarData(ev.data, "yyyy-MM");
-    let g = grupos[grupos.length - 1];
-    if (!g || g.chave !== chave) {
-      const rotulo = formatarData(ev.data, "MMMM 'de' yyyy");
-      g = { chave, rotulo: rotulo.charAt(0).toUpperCase() + rotulo.slice(1), itens: [] };
-      grupos.push(g);
+  const agrupar = (lista: EventoHistorico[]) => {
+    const grupos: { chave: string; rotulo: string; itens: EventoHistorico[] }[] = [];
+    for (const ev of lista) {
+      // Mês/ano do atendimento em Brasília
+      const chave = formatarData(ev.data, "yyyy-MM");
+      let g = grupos[grupos.length - 1];
+      if (!g || g.chave !== chave) {
+        const rotulo = formatarData(ev.data, "MMMM 'de' yyyy");
+        g = { chave, rotulo: rotulo.charAt(0).toUpperCase() + rotulo.slice(1), itens: [] };
+        grupos.push(g);
+      }
+      g.itens.push(ev);
     }
-    g.itens.push(ev);
-  }
+    return grupos;
+  };
+  const secoes = [
+    ...(visitas.length ? [{ id: "visitas", titulo: "Visitas", grupos: agrupar(visitas) }] : []),
+    ...(proximos.length ? [{ id: "proximos", titulo: "Agendados", grupos: agrupar(proximos) }] : []),
+    ...(canceladas.length ? [{ id: "canceladas", titulo: "Cancelados", grupos: agrupar(canceladas) }] : []),
+  ];
 
   return (
-    <div className="space-y-5">
-      {grupos.map((g) => (
+    <div className="space-y-8">
+      {secoes.map((s) => (
+      <section key={s.id} className="space-y-5" data-atendimentos={s.id}>
+      <h3 className="text-sm font-semibold text-ink">{s.titulo}</h3>
+      {s.grupos.map((g) => (
         <div key={g.chave}>
           <p className="text-xs font-semibold text-ink-muted uppercase tracking-wide mb-2">{g.rotulo}</p>
           <ol className="relative ml-2 border-l-2 border-surface-border space-y-3">
@@ -537,7 +552,7 @@ function LinhaDoTempo({ eventos, onVerRespostas }: { eventos: EventoHistorico[];
                                 {ev.tipoServico.nome}
                               </span>
                             )}
-                            {ev.titulo}
+                            {!tituloRepetido(ev) && ev.titulo}
                           </p>
                           <span className={cn("text-[10px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap shrink-0", COR_STATUS[ev.status] ?? "text-ink-muted bg-surface-alt")}>
                             {LABELS_STATUS_OS[ev.status] ?? ev.status}
@@ -655,6 +670,8 @@ function LinhaDoTempo({ eventos, onVerRespostas }: { eventos: EventoHistorico[];
             })}
           </ol>
         </div>
+      ))}
+      </section>
       ))}
     </div>
   );
