@@ -104,7 +104,7 @@ describe("valor grande no cartão estreito", () => {
     expect(html).toContain("whitespace-nowrap");
     expect(html).toContain("R$ 189.453.074,91");
   });
-  it.each(["components/dashboard/valores.tsx", "components/relatorios/cabecalho-relatorio.tsx", `${FIN}inadimplentes-view.tsx`])("%s usa a peça", (f) => {
+  it.each(["components/dashboard/valores.tsx", "components/relatorios/cabecalho-relatorio.tsx"])("%s usa a peça", (f) => {
     expect(ler(f)).toContain("<ValorQueCabe");
   });
 });

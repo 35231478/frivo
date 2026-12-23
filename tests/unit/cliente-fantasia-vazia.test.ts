@@ -60,7 +60,8 @@ describe("as telas onde o dia viu o nome em branco usam o nome exibido", () => {
   ])("%s", (arquivo) => {
     const fonte = readFileSync(arquivo, "utf8");
     expect(fonte).not.toMatch(/nomeFantasia \?\? /);
-    expect(fonte).toContain("nomeExibido(");
+    // nomeDoCliente é o nome exibido, ou "—" na conta sem cliente (lib/financeiro/sem-cliente)
+    expect(fonte).toMatch(/nomeExibido\(|nomeDoCliente\(/);
   });
 });
 

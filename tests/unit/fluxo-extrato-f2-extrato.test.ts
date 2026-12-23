@@ -305,9 +305,9 @@ describe("F2: filtros da lista e seletor de conta", () => {
     for (const id of ["origem", "recorrencia", "forma"]) expect(bloco).toMatch(new RegExp(`\\{ id: "${id}", [^}]*oculta: true`));
   });
 
-  it("sem o parâmetro, as contas ativas e o (Em branco); conta inativa ou de fora não entra", () => {
+  it("sem o parâmetro, todas as contas (a inativada também) e o (Em branco); a de fora não entra", () => {
     const cs = [conta("inter", 0, null), conta("itau", 0, null, false)];
-    expect([...contasEscolhidas(undefined, cs)]).toEqual(["inter", CONTA_EM_BRANCO]);
+    expect([...contasEscolhidas(undefined, cs)]).toEqual(["inter", "itau", CONTA_EM_BRANCO]);
     expect([...contasEscolhidas("itau,inter,outra-empresa", cs)]).toEqual(["inter"]);
     expect([...contasEscolhidas("nenhuma", cs)]).toEqual([]);
     // Caçada FI4-4: a inativa pedida SOZINHA (Exportar/Imprimir da aba Movimentações dela) entra; a de fora, não

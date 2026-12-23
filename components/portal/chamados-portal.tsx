@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Headset } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLotes, VerMaisLote } from "@/components/ui/em-lotes";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { CampoBusca, ListaVazia, SelectFiltro } from "@/components/listagem/listagem-ui";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
@@ -32,6 +33,13 @@ const COLUNAS: ColunaPro[] = [
   { id: "numero", titulo: "Número", largura: 110 },
 ];
 
+/** Sem data marcada, no fim */
+const dataDaVisita = (c: OsDoPortal) => (c.visita ? new Date(c.visita).getTime() : Infinity);
+/** A próxima primeiro; na mesma hora, pelo nome do local ("Loja 2" antes de "Loja 10") */
+const porVisita = (a: OsDoPortal, b: OsDoPortal) => {
+  const da = dataDaVisita(a), db = dataDaVisita(b);
+  return da === db ? (a.onde[0] ?? "").localeCompare(b.onde[0] ?? "", "pt-BR", { numeric: true }) : da - db;
+};
 const normalizar = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const ehAba = (v: string | undefined): v is Aba => ABAS.some((a) => a.id === v);
 /** O último filtro da lista na sessão do navegador: o "Chamados" do detalhe e do menu volta para ele */
@@ -95,8 +103,12 @@ export function ChamadosPortal({ chamados, podeAbrir, locais = [], inicial = {},
   const lista = useMemo(() => {
     const termo = normalizar(busca.trim());
     const f = ABAS.find((a) => a.id === aba)!.filtro;
-    return doLocal.filter((c) => f(c) && (!termo || normalizar([c.numero, c.servico, c.descricao, ...c.onde].filter(Boolean).join(" ")).includes(termo)));
+    const achados = doLocal.filter((c) => f(c) && (!termo || normalizar([c.numero, c.servico, c.descricao, ...c.onde].filter(Boolean).join(" ")).includes(termo)));
+    // As visitas programadas vêm pela data, a próxima primeiro (a lista é pela OS mais nova, que é a visita mais distante)
+    return aba === "visitas" ? [...achados].sort(porVisita) : achados;
   }, [doLocal, aba, busca]);
+  const lotes = useLotes(lista.length, `${aba}|${local}|${busca.trim()}`);
+  const visiveis = lista.slice(0, lotes.mostrados);
   const filtrando = !!(busca.trim() || local);
   function limpar() { setBusca(""); setLocal(""); }
 
@@ -136,7 +148,7 @@ export function ChamadosPortal({ chamados, podeAbrir, locais = [], inicial = {},
       ) : (
         <TabelaPro
           tela="portal-chamados" preferencia="navegador" colunas={COLUNAS} atributos={{ "data-tabela-chamados-portal": true }}
-          linhas={lista.map((c) => ({
+          linhas={visiveis.map((c) => ({
             id: c.id, href: `/portal/chamados/${c.id}`, atributos: { "data-chamado-portal": c.id, "data-linha-os": c.natureza }, titulos: { servico: c.servico ?? c.numero },
             celulas: {
               servico: (
@@ -154,7 +166,7 @@ export function ChamadosPortal({ chamados, podeAbrir, locais = [], inicial = {},
           }))}
           cartoes={
             <ul className="divide-y divide-surface-linha">
-              {lista.map((c) => (
+              {visiveis.map((c) => (
                 <li key={c.id}>
                   <Link href={`/portal/chamados/${c.id}`} className="flex px-4 py-3 active:bg-surface-page" data-chamado-portal={c.id} data-linha-os={c.natureza}>
                     <ConteudoLinhaOs os={c} />
@@ -165,6 +177,7 @@ export function ChamadosPortal({ chamados, podeAbrir, locais = [], inicial = {},
           }
         />
       )}
+      <VerMaisLote {...lotes} className="px-4 py-3 border-t border-surface-border" />
       {limite && (
         <p className="px-4 py-2.5 border-t border-surface-border text-xs text-ink-muted" data-chamados-limite>
           Todos os chamados em aberto e os {limite} encerrados mais recentes.

@@ -8,6 +8,7 @@ import { REGRAS, type Ator, type Registro } from "@/lib/cadastros/especificos";
 import { pode, rotuloPermissao } from "@/lib/permissoes";
 import { AVISO_SEM_USO } from "@/lib/cadastros/impacto-textos";
 import { erroNomeRepetido } from "@/lib/cadastros/nome-repetido";
+import { motivoParaExcluir } from "@/lib/cadastros/texto-excluir";
 import { vinculosDoRegistro } from "@/lib/cadastros/vinculos";
 import { idsSemAcento } from "@/lib/busca-sem-acento";
 import { registrarPrecos, registrarTrilha } from "@/lib/auditoria/trilha-server";
@@ -192,7 +193,7 @@ export async function editarCadastro(def: DefCadastro, ator: Ator, id: string, c
 /* ───────── Impacto: quantos registros usam (para o diálogo de inativar) ───────── */
 export interface Uso { rotulo: string; total: number }
 /** `vinculos` (cadastros `excluivel`): tudo o que aponta para o registro, até o histórico; vazio = dá para excluir */
-export type ImpactoCadastro = Impacto & { usos: Uso[]; vinculos?: Uso[] };
+export type ImpactoCadastro = Impacto & { usos: Uso[]; vinculos?: Uso[]; /** O que impede só o Excluir (o Inativar segue liberado) */ bloqueioExcluir?: string | null };
 
 const pl = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 function juntar(partes: string[]) {
@@ -321,7 +322,9 @@ export async function excluirCadastro(entidade: EntidadeCadastro, id: string, em
   const r = await obterBruto(def, empresaId, id);
   if (!r) return { ok: false, status: 404, erro: "Não encontrado" };
   const bloqueio = ator ? await REGRAS[entidade]?.bloqueioAtivo?.(r as Registro, false, ator) : null;
-  if (bloqueio) return { ok: false, status: 409, erro: bloqueio.replace("ser inativado", "ser excluído").replace("antes de inativar", "antes de excluir") };
+  if (bloqueio) return { ok: false, status: 409, erro: motivoParaExcluir(bloqueio) };
+  const soExcluir = REGRAS[entidade]?.bloqueioExcluir?.(r as Registro);
+  if (soExcluir) return { ok: false, status: 409, erro: soExcluir };
   const usos = await usosParaExcluir(entidade, id, empresaId);
   const o = def.feminino ? "a" : "o";
   if (usos.length) return { ok: false, status: 409, erro: `Em uso: ${juntar(usos.map((u) => u.rotulo))}. Para tirar ${o} ${def.singular} das novas escolhas, inative.` };
@@ -349,7 +352,8 @@ export async function impactoCadastro(entidade: EntidadeCadastro, id: string, em
   const r = await obterBruto(def, empresaId, id);
   if (!r) return null;
   const regras = REGRAS[entidade];
-  const vinculos = def.excluivel ? { vinculos: await usosParaExcluir(entidade, id, empresaId) } : {};
+  const bloqueioExcluir = def.excluivel ? regras?.bloqueioExcluir?.(r as Registro) ?? null : null;
+  const vinculos = bloqueioExcluir ? { bloqueioExcluir } : def.excluivel ? { vinculos: await usosParaExcluir(entidade, id, empresaId) } : {};
   const bloqueio = ator && regras?.bloqueioAtivo ? await regras.bloqueioAtivo(r as Registro, false, ator) : null;
   if (regras?.impacto) {
     const e = await regras.impacto(r as Registro, empresaId);

@@ -9,6 +9,7 @@ import { formatarCpfCnpj, formatarMoeda } from "@/lib/utils";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { nomeLegivel } from "@/lib/financeiro/documento-despesa";
 import { camposDaLeituraReceita, nomeDoDocumentoReceita, type CampoReceita, type LeituraReceita } from "@/lib/financeiro/documento-receita";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 export interface ContaJaLancada {
   id: string;
@@ -52,7 +53,7 @@ export async function completarLeituraReceita(empresaId: string, leitura: Leitur
     const nome = nomeLegivel(leitura.clienteNome);
     avisos.push(`Cliente ${nome ? `${nome} ` : ""}(${formatarCpfCnpj(doc)}) fora do cadastro: cadastre e escolha no campo Cliente.`);
   }
-  if (cliente && !cliente.ativo) avisos.push(`O cliente ${cliente.nomeFantasia ?? cliente.nome} está inativo no cadastro.`);
+  if (cliente && !cliente.ativo) avisos.push(`O cliente ${nomeExibido(cliente)} está inativo no cadastro.`);
   if (leitura.valor != null && leitura.valorLiquido != null && leitura.valorLiquido < leitura.valor - 0.009) {
     avisos.push(`Valor líquido da nota: ${formatarMoeda(leitura.valorLiquido)} (com retenções). Informe as retenções na conta.`);
   }
@@ -61,7 +62,7 @@ export async function completarLeituraReceita(empresaId: string, leitura: Leitur
   const conferir = [...new Set([...CONFERIR, ...leitura.duvidosos])].filter((c) => lidos.includes(c));
   return {
     leitura, lidos, naoLidos, conferir, duplicadas, avisos,
-    cliente: cliente ? { id: cliente.id, nome: cliente.nomeFantasia ?? cliente.nome, ativo: cliente.ativo } : null,
+    cliente: cliente ? { id: cliente.id, nome: nomeExibido(cliente), ativo: cliente.ativo } : null,
   };
 }
 

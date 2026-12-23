@@ -7,6 +7,7 @@ import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import type { Metadata } from "next";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { equivalenteEmMeses } from "@/lib/financeiro/contrato-previsao";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { spDaListaContratos, whereContratos } from "@/lib/listas/filtros";
@@ -122,7 +123,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
     return {
       id: c.id,
       numero: c.numero,
-      cliente: c.cliente.nomeFantasia ?? c.cliente.nome,
+      cliente: nomeExibido(c.cliente),
       clienteLogo: c.cliente.logo ?? null,
       periodicidade: c.periodicidade,
       valorMensal: c.valorMensal ? Number(c.valorMensal) : null,

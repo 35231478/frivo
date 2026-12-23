@@ -5,6 +5,7 @@
  */
 import QRCode from "qrcode";
 import { prisma } from "@/lib/prisma";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { STATUS_CONTA_PORTAL } from "@/lib/portal-server";
 import { contaDoToken, conferirTokenDoBoleto } from "@/lib/financeiro/boleto-link";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
@@ -39,7 +40,7 @@ export async function boletoDoLink(token: string): Promise<BoletoPublico | null>
   if (pix) { try { qrPix = await QRCode.toDataURL(pix, { margin: 1, width: 280, errorCorrectionLevel: "M" }); } catch { qrPix = null; } }
   const saldo = saldoDaConta(c);
   return {
-    empresa: c.empresa.nomeFantasia ?? c.empresa.nome,
+    empresa: nomeExibido(c.empresa),
     numero: c.numero,
     valor: saldo > 0 ? saldo : Number(c.valor),
     vencimento: c.boletoVencimento ?? c.dataVencimento,

@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Download, Smartphone, X } from "lucide-react";
 import { solicitarPermissaoEPush } from "@/lib/push";
+import { precisaInstalarNoIphone } from "@/lib/push/tipos";
 
 const CHAVE_DISMISS = "frivo-install-dismiss";
 const DIAS_7 = 7 * 24 * 60 * 60 * 1000;
+
+const BOTAO = "inline-flex items-center gap-1.5 bg-acento hover:bg-acento-hover text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -15,10 +19,12 @@ interface BeforeInstallPromptEvent extends Event {
 /**
  * Banner discreto no topo (mobile, app ainda não instalado) que aciona o prompt
  * nativo de instalação do PWA. Dispensa fica oculta por 7 dias.
+ * O iPhone não tem esse prompt: a faixa leva ao passo a passo (/instalar).
  */
 export function InstallBanner() {
   const [evento, setEvento] = useState<BeforeInstallPromptEvent | null>(null);
   const [visivel, setVisivel] = useState(false);
+  const [iphone, setIphone] = useState(false);
 
   useEffect(() => {
     // Já instalado (standalone) → nunca mostra
@@ -30,6 +36,8 @@ export function InstallBanner() {
     // Dispensado há menos de 7 dias → não mostra
     const dismiss = Number(localStorage.getItem(CHAVE_DISMISS) || 0);
     if (dismiss && Date.now() - dismiss < DIAS_7) return;
+
+    if (precisaInstalarNoIphone(navigator.userAgent, standalone)) { setIphone(true); setVisivel(true); return; }
 
     function onPrompt(e: Event) {
       e.preventDefault();
@@ -63,13 +71,13 @@ export function InstallBanner() {
   return (
     <div className="lg:hidden print:hidden flex items-center gap-3 bg-acento-claro text-ink border-b border-surface-border px-4 py-2.5">
       <span className="text-sm flex-1 inline-flex items-center gap-2"><Smartphone className="w-4 h-4 text-acento shrink-0" aria-hidden /> Instale o Frivo no seu celular</span>
-      <button
-        type="button"
-        onClick={instalar}
-        className="inline-flex items-center gap-1.5 bg-acento hover:bg-acento-hover text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors"
-      >
-        <Download className="w-3.5 h-3.5" /> Instalar
-      </button>
+      {iphone ? (
+        <Link href="/instalar" className={BOTAO} data-como-instalar>Como instalar</Link>
+      ) : (
+        <button type="button" onClick={instalar} className={BOTAO}>
+          <Download className="w-3.5 h-3.5" /> Instalar
+        </button>
+      )}
       <button
         type="button"
         onClick={dispensar}

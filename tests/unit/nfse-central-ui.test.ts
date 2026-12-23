@@ -11,7 +11,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
+import { montarPermissoes } from "@/lib/permissoes";
 import { MSG_EMITIR_SELECAO } from "@/lib/nfse/central";
 import { PermissoesProvider } from "@/components/providers/permissoes-provider";
 import type { DadosCentral, NotaLinha } from "@/lib/nfse/central-server";
@@ -69,19 +69,19 @@ const NOTAS: NotaLinha[] = [
   linha({ id: "nF", status: "CANCELADO", numero: "2026000100", valorServicos: 40 }),
 ];
 const DADOS = (o: Partial<DadosCentral> = {}): DadosCentral => ({
-  notas: NOTAS, total: NOTAS.length, pagina: 1, porPagina: 50,
+  emAberto: undefined, notas: NOTAS, total: NOTAS.length, pagina: 1, porPagina: 50, temNoLote: true,
   resumo: { aberto: { q: 2, v: 1500 }, transmissao: { q: 1, v: 70 }, emitidas: { q: 2, v: 1630 }, falha: { q: 1, v: 300 }, canceladas: { q: 1, v: 40 }, total: { q: 2, v: 1630 } },
   filtros: { q: "", situacao: "", ambiente: "", ordem: "data", dir: "desc", periodo: { tipo: "mes", mes: "2026-03", de: null, ate: null, rotulo: "Março de 2026" } },
   ...o,
 });
-async function tela(d: DadosCentral = DADOS(), permissoes?: ReturnType<typeof montarPermissoes>) {
+async function tela(d: DadosCentral = DADOS(), permissoes?: ReturnType<typeof montarPermissoes>, role = "OPERADOR") {
   const { NotasCentralView } = await import("@/components/fiscal/notas-central");
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
   root = createRoot(caixa);
   const vista = createElement(NotasCentralView, { dados: d });
-  await act(async () => { root.render(permissoes ? createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: vista }) : vista); });
+  await act(async () => { root.render(permissoes ? createElement(PermissoesProvider, { role, permissoes, children: vista }) : vista); });
   await esperar();
 }
 const linhaTabela = (id: string) => $(`[data-tabela] [data-nota="${id}"]`)!;
@@ -111,8 +111,24 @@ describe("cards e cabeçalho", () => {
     expect($('[data-card="periodo"]')!.getAttribute("aria-pressed")).toBe("true"); // sem filtro de situação, é a parte marcada
     // FIN-70: sem o card "Total emitido", que repetia "Emitidas"
     expect($('[data-card="total"]')).toBeNull();
-    // auditoria 05/12, F10: o link leva o período que a central mostra (sem período na URL: o mês dela)
-    expect($('[data-card="aberto"]')!.getAttribute("href")).toBe("/financeiro/faturas?status=PC_RECEBIDO&nota=sem&mes=2026-03");
+    // Cliques, lote 4: abre a lista aqui mesmo, como no Conta Azul (antes, levava às faturas)
+    await clicar($('[data-card="aberto"]'));
+    expect(ultimaUrl()).toBe("/financeiro/notas-fiscais?situacao=aberto");
+  });
+
+  it("Em aberto: as faturas sem nota com Emitir NFS-e na linha, que abre a emissão da fatura; clicar no card volta às notas", async () => {
+    const linha = { id: "m2", rotulo: "Fatura 10", cliente: "Hospital Santa Clara", valor: 1200, criadoEm: "2026-03-10T12:00:00.000Z", link: "/financeiro/faturas/m2" };
+    nav.sp = "situacao=aberto";
+    await tela(DADOS({ emAberto: { total: 150, linhas: [linha] } }));
+    expect($('[data-card="aberto"]')!.getAttribute("aria-pressed")).toBe("true");
+    expect($("[data-tabela]")).toBeNull();
+    expect(txt($('[data-em-aberto="m2"]'))).toBe("Hospital Santa ClaraFatura 10 · 10/03/2026R$ 1.200,00Emitir NFS-e");
+    // auditoria 05/12, F10: passando do limite da tela, o link leva o período que a central mostra
+    expect($("[data-ver-todas]")!.getAttribute("href")).toBe("/financeiro/faturas?status=PC_RECEBIDO&nota=sem&mes=2026-03");
+    await clicar($('[data-emitir-em-aberto="m2"]'));
+    expect(chamadas.at(-1)!.url).toBe("/api/fiscal/notas?medicaoId=m2&previa=1");
+    await clicar($('[data-card="aberto"]'));
+    expect(ultimaUrl()).toBe("/financeiro/notas-fiscais");
   });
 
   it("clicar num card filtra a situação; clicar de novo tira o filtro", async () => {
@@ -208,7 +224,7 @@ describe("período, busca e filtros (na URL)", () => {
     await clicar($("[data-mais-filtros]")); await clicar($("[data-filtro-opcao=ambiente]"));
     await sel("[data-filtro-ambiente]", "PRODUCAO");
     expect(ultimaUrl()).toContain("ambiente=PRODUCAO");
-    expect($$("[data-filtro-situacao] option").map(txt)).toEqual(["Todas as situações", "Em transmissão", "Emitidas", "Com falha", "Canceladas"]);
+    expect($$("[data-filtro-situacao] option").map(txt)).toEqual(["Todas as situações", "Em aberto", "Em transmissão", "Emitidas", "Com falha", "Canceladas"]);
   });
 
   it("vazio: mensagem do período e 'Limpar busca'", async () => {
@@ -370,7 +386,7 @@ describe("ações por status (menu ⋮)", () => {
 // 23/12: a tela ponto a ponto com o Conta Azul
 describe("como no Conta Azul: seleção, falha na linha, ordem e topo", () => {
   it("a barra fica sempre à vista: 0 registros e Emitir apagado; só a nota com falha volta a sair, pela fatura dela", async () => {
-    await tela(undefined, permissoesTotais());
+    await tela(undefined, montarPermissoes({}), "ADMIN");
     const barra = () => $("[data-barra-selecao]")!;
     const emitir = () => $("[data-emitir-selecionadas]", barra()) as HTMLButtonElement;
     expect(txt($("[data-barra-contagem]", barra()))).toBe("0 registros selecionados");
@@ -385,14 +401,14 @@ describe("como no Conta Azul: seleção, falha na linha, ordem e topo", () => {
   });
 
   it("a linha com falha tem a borda vermelha; as outras não", async () => {
-    await tela(undefined, permissoesTotais());
+    await tela(undefined, montarPermissoes({}), "ADMIN");
     expect($$("[data-tabela] [data-com-falha]").map((l) => l.getAttribute("data-nota"))).toEqual(["nD"]);
     expect(linhaTabela("nD").className).toContain("shadow-atrasado");
     expect(linhaTabela("nA").className).not.toContain("shadow-atrasado");
   });
 
   it("Ações: o botão diz Ações; nota de contrato leva ao contrato para quem o vê", async () => {
-    await tela(DADOS({ notas: [linha({ id: "nD", status: "REJEITADO", contratoId: "ct9" })] }), permissoesTotais());
+    await tela(DADOS({ notas: [linha({ id: "nD", status: "REJEITADO", contratoId: "ct9" })] }), montarPermissoes({}), "ADMIN");
     expect(txt($('[data-acao="menu"]', linhaTabela("nD")))).toBe("Ações");
     const m = await abrirMenu("nD");
     expect(itens(m).map(([i]) => i)).toEqual(["detalhes", "contrato", "origem", "reemitir", "excluir"]);
@@ -401,7 +417,7 @@ describe("como no Conta Azul: seleção, falha na linha, ordem e topo", () => {
   });
 
   it("Data e Valor ordenam na URL; o topo tem Nova venda, Exportar, Imprimir e Mais ações", async () => {
-    await tela(undefined, permissoesTotais());
+    await tela(undefined, montarPermissoes({}), "ADMIN");
     const th = (t: string) => $$("[data-tabela] th").find((h) => txt(h).startsWith(t))!;
     await clicar($("button", th("Valor (R$)")));
     expect(ultimaUrl()).toBe("/financeiro/notas-fiscais?ordem=valor");

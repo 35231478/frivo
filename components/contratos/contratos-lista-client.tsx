@@ -2,6 +2,7 @@
 
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { CampoBusca, ListaVazia, Paginacao, SelectFiltro, sugerirPorUrl } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
@@ -193,8 +194,9 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
       {/* Sem overflow-hidden: o cabeçalho da tabela fica preso no alto ao rolar */}
       <div className="card">
         <div className={cn("transition-opacity", pendente && "opacity-60")} aria-busy={pendente}>
-        {/* Celular: um cartão por contrato */}
+        {/* Celular: Ordenar, Selecionar a página e um cartão por contrato */}
         {vazio && <div className="md:hidden">{vazio}</div>}
+        {!vazio && <LugarBarraCartoes tela="contratos" className="md:hidden" />}
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
           {contratos.map((ct) => (
             <li key={ct.id} data-cartao={ct.id} className={cn("flex items-start gap-3 px-4 py-3", (ct.status === "ENCERRADO" || ct.status === "CANCELADO") && "opacity-60")}>

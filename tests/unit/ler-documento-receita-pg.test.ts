@@ -117,6 +117,7 @@ describe.skipIf(!URL_PG)("Ler documento da Nova receita (PostgreSQL real)", () =
     process.env.NEXTAUTH_SECRET ||= "segredo-de-teste-0123456789abcdef";
     process.env.ANTHROPIC_API_KEY ||= "chave-de-teste";
     (globalThis as any).prisma = undefined;
+    vi.resetModules(); // um import do topo já carrega o prisma, antes de o endereço deste banco existir
     ({ prisma } = await import("@/lib/prisma"));
     await prisma.empresa.createMany({ data: [
       { id: "e1", nome: "Clima Total", cnpj: "12.345.678/0001-90", email: "e1@x.com" },

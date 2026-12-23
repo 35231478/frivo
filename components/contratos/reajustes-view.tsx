@@ -38,7 +38,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "valorAtual", titulo: "Hoje (R$)", largura: 112, alinhar: "direita" },
   { id: "valorNovo", titulo: "Novo (R$)", largura: 112, alinhar: "direita" },
   { id: "situacao", titulo: "Situação", largura: 176 },
-  { id: "decidir", titulo: "Decidir", largura: 216, fixa: true },
+  { id: "decidir", titulo: "Decidir", largura: 240, fixa: true },
 ];
 
 const NOTA = "text-[11px] text-ink-subtle";

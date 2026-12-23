@@ -17,6 +17,7 @@
 import { itensDaCobranca, reajustarItens, type ItemContrato } from "@/lib/contratos/itens";
 import { gravarItensDoContrato, itensDoContrato } from "@/lib/contratos/itens-server";
 import { Prisma } from "@prisma/client";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { prisma } from "@/lib/prisma";
 import { partesBR } from "@/lib/fuso";
 import { sincronizarPrevisoesDoContrato } from "@/lib/financeiro-server";
@@ -119,7 +120,7 @@ export async function listarReajustes(empresaId: string, agora = new Date(), ids
   return contratos
     .map((c) => {
       const s = sugestaoReajuste(contratoDaRegra(c, cobradas.get(c.id)), decididos.get(c.id) ?? [], hoje);
-      return s ? { ...s, contratoId: c.id, numero: c.numero, cliente: c.cliente.nomeFantasia ?? c.cliente.nome } : null;
+      return s ? { ...s, contratoId: c.id, numero: c.numero, cliente: nomeExibido(c.cliente) } : null;
     })
     .filter((l): l is LinhaReajuste => !!l)
     .sort((a, b) => Number(a.semRegra) - Number(b.semRegra) || ordem[a.situacao] - ordem[b.situacao]
@@ -391,7 +392,7 @@ export async function listarAplicados(empresaId: string, agora = new Date()): Pr
     take: 200,
   });
   return Promise.all(xs.map(async (r) => ({
-    contratoId: r.contratoId, numero: r.contrato.numero, cliente: r.contrato.cliente.nomeFantasia ?? r.contrato.cliente.nome,
+    contratoId: r.contratoId, numero: r.contrato.numero, cliente: nomeExibido(r.contrato.cliente),
     ano: r.anoReferencia!, aniversario: r.mesReferencia ? { ano: r.anoReferencia!, mes: r.mesReferencia } : null, indice: r.indice, percentual: Number(r.percentual),
     valorAnterior: Number(r.valorAnterior), valorNovo: Number(r.valorNovo), aplicadoEm: r.data.toISOString(), porNome: r.usuario?.nome ?? null,
     desfazivel: (await reajusteDesfazivel(empresaId, r.contratoId))?.id === r.id,

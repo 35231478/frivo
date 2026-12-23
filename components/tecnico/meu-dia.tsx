@@ -5,7 +5,9 @@ import { baixarMeuDia, type SaidaDoDia } from "@/lib/tecnico/saiu-do-dia";
 import { pausaDoCartao } from "@/lib/pausas/regras";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { HREF_EU_ATENDO } from "@/lib/implantacao/primeiros-passos";
 import { irPara, useRestaurarRolagem, useTecnico } from "@/components/tecnico/contexto";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { dataCurtaDaChave, estadoDaLinha, identidadeDaOs, progressoDoDia, textoPrazoApp } from "@/lib/tecnico/linha-os";
@@ -175,7 +177,18 @@ function useGuardados(ids: string[]): Map<string, Guardado> {
 
 /** Varredura g1-50: o porquê do "não está ligado a um técnico ativo" (o único aviso das listas), no (i) */
 export const PORQUE_SEM_TECNICO = "O app liga o login ao colaborador pelo mesmo e-mail do cadastro de Colaboradores. O escritório confere esse cadastro.";
-function AvisoDaLista({ aviso, ...dados }: { aviso: string } & Record<`data-${string}`, string | boolean | undefined>) {
+function AvisoDaLista({ aviso, euAtendo, ...dados }: { aviso: string; euAtendo?: boolean } & Record<`data-${string}`, string | boolean | undefined>) {
+  // Quem administra e também atende (a empresa de uma pessoa só) não tem escritório com quem falar: faz a própria ficha
+  if (euAtendo) {
+    return (
+      <div className="rounded-card bg-surface-alt border border-surface-border p-4 space-y-3 text-sm text-ink" {...dados}>
+        <p>Este login ainda não é de um colaborador.{" "}<Dica rotulo="Por quê" lado="esquerda" texto={PORQUE_SEM_TECNICO} /></p>
+        <Link href={HREF_EU_ATENDO} className="inline-flex items-center min-h-11 px-4 rounded-lg bg-primary-600 text-white font-semibold" data-eu-atendo>
+          Cadastrar como colaborador
+        </Link>
+      </div>
+    );
+  }
   return (
     <p className="rounded-card bg-surface-alt border border-surface-border p-4 text-sm text-ink" {...dados}>
       {aviso}{" "}<Dica rotulo="Por quê" lado="esquerda" texto={PORQUE_SEM_TECNICO} />
@@ -185,6 +198,8 @@ function AvisoDaLista({ aviso, ...dados }: { aviso: string } & Record<`data-${st
 
 interface RespostaMeuDia {
   tecnico: { id: string; nome: string } | null; aviso?: string; dia: string | null; atividades: CartaoTela[]; anteriores: CartaoTela[];
+  /** Empresa nova: quem administra pode fazer a própria ficha de colaborador (só sem técnico) */
+  euAtendo?: boolean;
   /** Atividade esquecida em andamento: limite da empresa e jornada (ausente em listas antigas) */
   andamento?: DadosAndamento;
   /** D9 — as OS que o escritório tirou do dia (dos ids que o aparelho tinha); ausente em listas antigas */
@@ -391,7 +406,7 @@ export function MeuDia() {
 
       {!r && <EsqueletoInicio />}
       {r && !d && <SemNadaGuardado oQue="o seu dia" erro={r.erro} semSinal={motor?.atual.situacao === "offline"} onTentar={carregar} atualizando={atualizando} />}
-      {d?.aviso && <AvisoDaLista aviso={d.aviso} data-aviso />}
+      {d?.aviso && <AvisoDaLista aviso={d.aviso} euAtendo={d.euAtendo} data-aviso />}
 
       {/* D11: o outro aparelho ainda tem gravação sem enviar · D9: o que o escritório tirou do dia (até "Entendi") */}
       {d && d.tecnico && <AvisoOutroAparelho outro={r?.doAparelho ? null : d.outroAparelho} />}

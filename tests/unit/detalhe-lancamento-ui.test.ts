@@ -724,6 +724,8 @@ describe("PR B2 — Editar lançamento empilhado (?painel=editar)", () => {
     await abrirDetalheEEditar();
     await clicar($("[data-marcar-perda-edicao]"));
     expect($("[data-marcar-perda]")).not.toBeNull();
+    // Fora do detalhe: dentro dele, a janela abria escondida atrás do painel Editar
+    expect($("[data-marcar-perda]")!.closest("[data-painel-detalhe]")).toBeNull();
     await tecla("Escape");
     expect($("[data-marcar-perda]")).toBeNull();
     expect($("[data-painel-editar]")).not.toBeNull();

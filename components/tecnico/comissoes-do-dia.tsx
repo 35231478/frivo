@@ -44,7 +44,7 @@ export function useEnviosConfirmados(): number {
  * abre muitas vezes por dia; a conta do servidor não precisa rodar a cada uma), ou logo depois de um envio confirmado.
  * null = ainda não sabe.
  */
-export function useTotaisComissao(): (TotaisGuardados & { ativo: boolean }) | null {
+export function useTotaisComissao({ sempre = false }: { /** O Perfil pede ao abrir: o envio que saiu com outra tela aberta não espera os 5 minutos */ sempre?: boolean } = {}): (TotaisGuardados & { ativo: boolean }) | null {
   const { usuario } = useTecnico();
   const chave = chaveTotais(usuario.id);
   const envios = useEnviosConfirmados();
@@ -54,7 +54,7 @@ export function useTotaisComissao(): (TotaisGuardados & { ativo: boolean }) | nu
     const depoisDeEnvio = envios !== enviosVistos.current;
     enviosVistos.current = envios;
     const ultimo = lerGuardados(chave);
-    if (!depoisDeEnvio && ultimo && Date.now() - new Date(ultimo.em).getTime() < INTERVALO_EXTRATO_MS) return;
+    if (!sempre && !depoisDeEnvio && ultimo && Date.now() - new Date(ultimo.em).getTime() < INTERVALO_EXTRATO_MS) return;
     let vivo = true;
     // N1: pedido do app — com "Exibir dados do cliente" desligado, o extrato chega ao aparelho sem o cliente
     buscarComPrazo("/api/perfil/comissoes", PEDIDO_DO_APP).then((r) => (r.ok ? r.json() : null)).then((d) => {
@@ -64,7 +64,7 @@ export function useTotaisComissao(): (TotaisGuardados & { ativo: boolean }) | nu
       guardar(chave, t);
     }).catch(() => { /* sem sinal: fica o guardado */ });
     return () => { vivo = false; };
-  }, [chave, envios]);
+  }, [chave, envios, sempre]);
   return totais;
 }
 
