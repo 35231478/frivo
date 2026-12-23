@@ -142,11 +142,13 @@ const CLASSE_DESTAQUE: Record<DestaqueCampo, string> = {
   naoLido: "[&_input]:border-dashed [&_input]:border-atencao [&_select]:border-dashed [&_select]:border-atencao [&_[data-busca-select]]:border-dashed [&_[data-busca-select]]:border-atencao",
 };
 
+/** "À vista" ou o "Nx" das parcelas que já vêm prontas (a nota com duplicatas, o clone do parcelado) */
+const parcelamentoDe = (ps?: readonly ParcelaPlano[]): Form["parcelamento"] => (ps && ps.length >= 2 && OPCOES_PARCELAMENTO.includes(ps.length) ? ps.length : "AVISTA");
+
 /** A tela preenchida pela leitura: os campos lidos por cima da Nova em branco; duplicatas viram o parcelamento */
 function doDocumento(d: PreenchimentoDocumento, contaPadraoId: string | null, categoriaInicial: string): Form {
   const base = vazio(contaPadraoId, categoriaInicial);
   const c = d.campos;
-  const n = d.parcelas?.length ?? 0;
   return {
     ...base,
     contraparteId: c.contraparteId ?? "", competencia: c.competencia ?? base.competencia, descricao: c.descricao ?? "",
@@ -154,7 +156,7 @@ function doDocumento(d: PreenchimentoDocumento, contaPadraoId: string | null, ca
     categoriaId: c.categoriaId || base.categoriaId,
     // Sem vencimento lido, fica vazio para a pessoa informar (nunca o padrão calculado, que pareceria lido)
     vencimento: c.vencimento ?? "",
-    parcelamento: n >= 2 && OPCOES_PARCELAMENTO.includes(n) ? n : "AVISTA",
+    parcelamento: parcelamentoDe(d.parcelas),
   };
 }
 
@@ -209,6 +211,8 @@ export interface CamposDaConta {
   contaBancariaId: string | null;
   observacao: string | null;
   rateio?: LinhaRateio[];
+  /** Só no Clonar de um lançamento parcelado: a cópia abre com os mesmos vencimentos e valores */
+  parcelas?: ParcelaPlano[];
 }
 
 /**
@@ -307,7 +311,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const [versao, setVersao] = useState(0);
   // Clonar: a conta antiga sem competência vale pelo vencimento em todos os relatórios; o clone já nasce com ela preenchida
   const [f, setF] = useState<Form>(() => (edicao ? daConta(edicao.conta)
-    : copia ? { ...daConta(copia), competencia: copia.competencia ?? copia.vencimento ?? chaveHojeBR(), vencimento: copia.vencimento, contaBancariaId: copia.contaBancariaId ?? contaPadraoId ?? "" }
+    : copia ? { ...daConta(copia), competencia: copia.competencia ?? copia.vencimento ?? chaveHojeBR(), vencimento: copia.vencimento, parcelamento: parcelamentoDe(copia.parcelas), contaBancariaId: copia.contaBancariaId ?? contaPadraoId ?? "" }
     : documento ? doDocumento(documento, contaPadraoId, categoriaInicial)
     : vazio(contaPadraoId, categoriaInicial)));
   // O destaque de cada campo (só na Nova aberta pela leitura de um documento): a dica embaixo e a cor do campo
@@ -403,11 +407,13 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   // As parcelas saem do valor, da quantidade, do 1º vencimento e do intervalo; cada linha ainda pode ser ajustada.
   // Mudou qualquer um desses, o ajuste à mão recomeça (como no Parcelar).
   const chavePlano = JSON.stringify([valorConta, qtd, vencimento, f.intervalo, f.dias]);
-  // A nota com duplicatas já abre com os vencimentos e valores delas (o ajuste à mão, com a chave da tela inicial)
+  // A nota com duplicatas e o clone do parcelado já abrem com os vencimentos e valores delas (o ajuste à mão, com a chave da tela inicial)
   const [ajuste, setAjuste] = useState<{ chave: string; plano: ParcelaPlano[] } | null>(() => {
-    const ps = !edicao && !copia ? documento?.parcelas : undefined;
+    if (edicao) return null;
+    const ps = copia ? copia.parcelas : documento?.parcelas;
+    const [valor, venc] = copia ? [copia.valor, copia.vencimento] : [documento?.campos.valor, documento?.campos.vencimento];
     if (!ps || ps.length < 2 || !OPCOES_PARCELAMENTO.includes(ps.length)) return null;
-    return { chave: JSON.stringify([documento?.campos.valor ?? null, ps.length, documento?.campos.vencimento ?? "", "MENSAL", String(DIAS_INTERVALO_PADRAO)]), plano: ps };
+    return { chave: JSON.stringify([valor ?? null, ps.length, venc ?? "", "MENSAL", String(DIAS_INTERVALO_PADRAO)]), plano: ps };
   });
   const planoBase = parcelado && (valorConta ?? 0) > 0 && vencimento && !motivoIntervalo ? dividirEmParcelas(valorConta!, qtd, vencimento, intervalo) : [];
   const plano = ajuste?.chave === chavePlano ? ajuste.plano : planoBase;
