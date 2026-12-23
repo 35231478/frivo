@@ -23,6 +23,7 @@
  *
  * Empresa SEMPRE a da sessão (quem chama passa); nota/produto/pedido de outra empresa = recusado.
  */
+import { fornecedorDoClienteComDocumento, type MarcarSemCampo } from "@/lib/clientes/escolha-server";
 import { criarProdutoComCodigo } from "@/lib/cadastros/codigos-server";
 import { Prisma, type StatusNotaCompra } from "@prisma/client";
 import { z } from "zod";
@@ -59,7 +60,11 @@ const so = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "");
 const dataBr = (d: Date) => formatarData(d); // dia de Brasília
 
 /* ───────── Importar ───────── */
-export async function importarNota({ empresaId, usuarioId, xml }: { empresaId: string; usuarioId: string | null; xml: string }) {
+export async function importarNota({ empresaId, usuarioId, xml, marcar }: {
+  empresaId: string; usuarioId: string | null; xml: string;
+  /** Cadastro único, fase 2: quem importa e se pode marcar Fornecedor (o CNPJ que já é de um cliente liga a ele) */
+  marcar?: MarcarSemCampo | null;
+}) {
   let nfe;
   try { nfe = lerNfe(xml); } catch (e) { if (e instanceof ErroNfe) throw new ErroNota(e.message); throw e; }
 
@@ -77,7 +82,11 @@ export async function importarNota({ empresaId, usuarioId, xml }: { empresaId: s
   // Fornecedor pelo CNPJ (gravado só com dígitos; cadastros antigos podem estar com máscara)
   const docs = [...new Set([nfe.emitente.cnpj, formatarCpfCnpj(nfe.emitente.cnpj)])];
   const padroes = { categoriaPadrao: { select: { id: true, ativo: true } }, centroCustoPadrao: { select: { id: true, ativo: true } } } as const;
-  const fornecedor = await prisma.fornecedor.findFirst({ where: { empresaId, documento: { in: docs } }, select: { id: true, nome: true, ...padroes } })
+  // Cadastro único, fase 2: sem fornecedor com o CNPJ, o cliente com o mesmo CNPJ ganha a etiqueta Fornecedor (quem
+  // importa precisa poder marcar); só sem nenhum cadastro nasce um fornecedor novo
+  const doCliente = await prisma.fornecedor.count({ where: { empresaId, documento: { in: docs } } })
+    ? null : await fornecedorDoClienteComDocumento(empresaId, nfe.emitente.cnpj, marcar);
+  const fornecedor = await prisma.fornecedor.findFirst({ where: { empresaId, ...(doCliente ? { id: doCliente.fornecedorId } : { documento: { in: docs } }) }, select: { id: true, nome: true, ...padroes } })
     ?? await prisma.fornecedor.create({
       data: { empresaId, nome: nfe.emitente.nome || nfe.emitente.fantasia || formatarCpfCnpj(nfe.emitente.cnpj), documento: nfe.emitente.cnpj, telefone: nfe.emitente.telefone, email: nfe.emitente.email },
       select: { id: true, nome: true, ...padroes },
@@ -325,7 +334,7 @@ export async function descartesRecentes(empresaId: string, take = 20) {
  * qual nota voltou (a trilha). Recusa: descarte de outra empresa (404), antigo sem XML ou já restaurado
  * (409), e a nota que já foi importada de novo por alguém (409, com o link dela).
  */
-export async function restaurarNotaDescartada({ empresaId, usuarioId, descarteId }: { empresaId: string; usuarioId: string | null; descarteId: string }) {
+export async function restaurarNotaDescartada({ empresaId, usuarioId, descarteId, marcar }: { empresaId: string; usuarioId: string | null; descarteId: string; marcar?: MarcarSemCampo | null }) {
   const d = await prisma.notaCompraDescarte.findFirst({
     where: { id: descarteId, empresaId }, select: { id: true, xml: true, restauradaEm: true, chaveAcesso: true, numero: true, serie: true },
   });
@@ -337,7 +346,7 @@ export async function restaurarNotaDescartada({ empresaId, usuarioId, descarteId
 
   let r: Awaited<ReturnType<typeof importarNota>>;
   try {
-    r = await importarNota({ empresaId, usuarioId, xml: d.xml! });
+    r = await importarNota({ empresaId, usuarioId, xml: d.xml!, marcar });
   } catch (e) {
     // Importada no meio do caminho (corrida): a mesma mensagem clara
     if (e instanceof ErroNota && e.status === 409 && typeof e.extra.notaId === "string") {

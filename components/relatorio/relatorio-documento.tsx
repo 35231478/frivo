@@ -42,7 +42,7 @@ export interface RelatorioDocumentoProps {
   os: {
     numero: string; descricao: string; criadoEm: Date | string; dataInicio?: Date | string | null; dataConclusao?: Date | string | null;
     cliente: {
-      nome: string; nomeFantasia?: string | null; cpfCnpj: string; logo?: string | null; email?: string | null; telefone?: string | null;
+      nome: string; nomeFantasia?: string | null; cpfCnpj: string | null; logo?: string | null; email?: string | null; telefone?: string | null;
       endereco?: string | null; numero?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null;
     };
     contrato?: { numero: string; artNumero?: string | null; responsavelTecnico?: { nome: string; crea?: string | null } | null } | null;

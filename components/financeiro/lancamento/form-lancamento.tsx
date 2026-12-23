@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
+import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { toast } from "@/components/ui/avisos";
 import { InputData } from "@/components/ui/input-data";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
@@ -600,10 +601,12 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
               hint={edicao?.contraparteTravada ?? destaque("contraparte").hint} className={destaque("contraparte").className}>
               {tipo === "receita"
                 ? <ClienteCombobox value={f.contraparteId} onChange={(v) => upd("contraparteId", v)} />
-                : <SeletorCadastro entidade="fornecedores" valor={f.contraparteId} vazio="Opcional" editavel={!edicao?.contraparteTravada}
-                    disabled={!!edicao?.contraparteTravada} adicionais={opcoesColaboradores(colaboradores, f.contraparteId)}
+                // Cadastro único, fase 2: o campo único busca em todos os cadastros; quem é só Cliente ganha a etiqueta
+                // Fornecedor ao salvar (o aviso aparece ao escolher). Os colaboradores ficam num grupo no fim
+                : <CampoCadastro papel="fornecedor" value={f.contraparteId} placeholder="Opcional" disabled={!!edicao?.contraparteTravada}
+                    semCriar={!!edicao} adicionais={opcoesColaboradores(colaboradores, f.contraparteId).map((o) => ({ valor: o.value, nome: o.label, grupo: o.secao }))}
                     onChange={(v) => upd("contraparteId", v)} nome={cfg.campoContraparte}
-                    cadastroSugerido={!edicao && comDocumento ? cadastroContraparte : null} />}
+                    sugestaoCriar={!edicao && comDocumento ? cadastroContraparte ?? null : null} editavel={!edicao?.contraparteTravada} />}
             </FormField>
           </div>
           <div className="grid grid-cols-2 grid-flow-row-dense lg:grid-flow-row lg:grid-cols-[210px_minmax(0,1fr)_200px] gap-4" data-linha-descricao>
