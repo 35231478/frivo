@@ -171,7 +171,7 @@ export async function opcoesOs(ctx: ContextoOs, id: string): Promise<OpcoesOs | 
       : Promise.resolve([]),
     clienteId && (await temModulo(ctx.empresaId, "equipamentos"))
       ? prisma.equipamento.findMany({
-          where: { empresaId: ctx.empresaId, ativo: true, unidade: { clienteId } }, orderBy: { criadoEm: "asc" }, take: 200,
+          where: { empresaId: ctx.empresaId, ativo: true, unidade: { clienteId } }, orderBy: { criadoEm: "asc" },
           select: { id: true, unidadeId: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, tipoEquipamento: { select: { nome: true } } },
         })
       : Promise.resolve([]),
@@ -431,7 +431,7 @@ export async function conversasDoCliente(u: QuemVe & { id: string }, empresaId: 
   const papel = papelNoAtendimento({ id: u.id, permissoes: u.permissoes, role: u.role });
   if (!papel.atender && !papel.verTodas) return [];
   const cs = await prisma.whatsappConversa.findMany({
-    where: { empresaId, clienteId }, orderBy: { ultimaMensagemEm: { sort: "desc", nulls: "last" } }, take: 20,
+    where: { empresaId, clienteId }, orderBy: { ultimaMensagemEm: { sort: "desc", nulls: "last" } },
     select: { id: true, telefone: true, nomePerfil: true, atendenteId: true, situacao: true, ultimaMensagemEm: true, ultimaPrevia: true },
   });
   return cs.filter((c) => podeVer(papel, c)).map((c) => ({

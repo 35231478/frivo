@@ -57,7 +57,8 @@ describe("vencimento da competência", () => {
     expect(ymd(vencimentoDaCompetencia({ ...base, diasAposVencimento: 5 }, 2026, 12))).toBe("2026-12-15");
     expect(ymd(vencimentoDaCompetencia({ ...base, tipoVencimento: "DIA_FIXO_MES", diaFixoMes: 31 }, 2027, 2))).toBe("2027-02-28");
     expect(ymd(vencimentoDaCompetencia({ ...base, diaFaturamento: null, diaFixoMes: null, diaVencimento: 7 }, 2027, 1))).toBe("2027-01-07");
-    expect(ymd(vencimentoDaCompetencia({ ...base, diaFaturamento: null }, 2027, 1))).toBe("2027-01-01");
+    // sem dia próprio nem dias: 30 dias depois do dia 1 (antes vencia no 1º da competência; anotado O10 do Pacote F)
+    expect(ymd(vencimentoDaCompetencia({ ...base, diaFaturamento: null }, 2027, 1))).toBe("2027-01-31");
     // 10/01/2027 é domingo
     expect(ymd(vencimentoDaCompetencia({ ...base, ajusteFinsDeSemana: "POSTERGAR" }, 2027, 1))).toBe("2027-01-11");
     expect(ymd(vencimentoDaCompetencia({ ...base, ajusteFinsDeSemana: "ADIANTAR" }, 2027, 1))).toBe("2027-01-08");
@@ -85,7 +86,7 @@ describe("o que mudou na cobrança", () => {
 describe("plano de sincronização das previsões abertas", () => {
   const todas = [prev("out", 2026, 10), prev("nov", 2026, 11), prev("dez", 2026, 12), prev("jan", 2027, 1, 900), prev("abr", 2027, 4)];
   it("nada mudou → nada a fazer", () => {
-    expect(planoSincronizacao(todas, base, { valor: false, vencimento: false }, HOJE)).toEqual({ atualizar: [], cancelar: [] });
+    expect(planoSincronizacao(todas, base, { valor: false, vencimento: false }, HOJE)).toEqual({ atualizar: [], cancelar: [], preservadas: 0 });
   });
   it("valor novo: da competência corrente em diante, com o de → para; o mês passado aberto fica", () => {
     const p = planoSincronizacao(todas, { ...base, valorMensal: 1200 }, { valor: true, vencimento: false }, HOJE);

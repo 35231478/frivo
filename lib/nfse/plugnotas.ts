@@ -16,6 +16,8 @@
  *   GET   /nfse/consultar/{id}    situação da nota (id do PlugNotas); sem a rota "consultar", tenta /nfse/{id}
  *   GET   /nfse/consultar/{idIntegracao}/{cnpj}  a mesma consulta pelo NOSSO id (quando o envio ficou sem resposta)
  *   GET   /nfse/pdf/{id}, /nfse/xml/{id}         o DANFSE e o XML (a tela baixa pelo nosso servidor: exigem o token)
+ *   POST  /nfse/cancelar/{id}                   pede o cancelamento da nota autorizada { codigo?, motivo } → { data: { protocol } }
+ *   GET   /nfse/cancelar/status/{protocolo}     situação do pedido: 200 CONCLUIDO/REJEITADO; 201 = ainda processando
  *   POST  /empresa/{cpfCnpj}/webhook  cadastra o aviso automático da empresa (já existe = PUT no mesmo caminho)
  *
  * Segurança: o certificado e a senha só passam por aqui em memória, vão por HTTPS e não são
@@ -200,6 +202,38 @@ export async function consultarNfse(ambiente: Ambiente, ref: { id?: string | nul
     return r.corpo;
   }
   return null;
+}
+
+/** O que o emissor diz do pedido de cancelamento. PROCESSANDO = a prefeitura ainda não respondeu */
+export interface SituacaoCancelamentoNfse { status: "CONCLUIDO" | "REJEITADO" | "PROCESSANDO"; resposta: string | null; data: string | null }
+
+const objeto = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : null);
+const texto = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+
+/**
+ * Pede o cancelamento da NFS-e autorizada. `codigo` só vai quando informado (algumas prefeituras não aceitam o campo).
+ * Devolve o protocolo do pedido (a situação vem depois: consulte). Nesta fase, só em Homologação: Produção fica fechada
+ * até a emissão em Produção ser liberada (NFSE_EMISSAO_PRODUCAO), e quem chama confere antes.
+ */
+export async function cancelarNfse(ambiente: Ambiente, id: string, pedido: { codigo?: string | null; motivo: string }): Promise<{ protocolo: string | null }> {
+  const corpo = { ...(pedido.codigo ? { codigo: pedido.codigo } : {}), motivo: pedido.motivo };
+  const r = await chamar(ambiente, `/nfse/cancelar/${encodeURIComponent(id)}`, { method: "POST", json: corpo });
+  if (!r.ok) throw falha(r);
+  const d = objeto(objeto(r.corpo)?.data);
+  return { protocolo: texto(d?.protocol) || texto(d?.protocolo) || texto(objeto(r.corpo)?.protocol) || null };
+}
+
+/** Situação do pedido de cancelamento pelo protocolo. null = o emissor não tem o pedido (404) */
+export async function situacaoCancelamentoNfse(ambiente: Ambiente, protocolo: string): Promise<SituacaoCancelamentoNfse | null> {
+  const r = await chamar(ambiente, `/nfse/cancelar/status/${encodeURIComponent(protocolo)}`, { method: "GET" });
+  if (r.status === 404) return null;
+  if (!r.ok) throw falha(r);
+  const raiz = objeto(r.corpo);
+  const d = objeto(raiz?.data);
+  const st = texto(d?.status).toUpperCase();
+  const status = r.status === 201 || !st ? "PROCESSANDO" : st === "CONCLUIDO" ? "CONCLUIDO" : st === "REJEITADO" || st === "ERRO" ? "REJEITADO" : "PROCESSANDO";
+  const resposta = texto(d?.response) || texto(d?.mensagem) || texto(raiz?.message);
+  return { status, resposta: resposta ? mensagemLimpa(resposta) : null, data: texto(d?.date) || null };
 }
 
 const TIPOS_ARQUIVO = { pdf: /^application\/pdf/i, xml: /(\/|\+)xml/i } as const;

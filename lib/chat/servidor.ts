@@ -124,8 +124,18 @@ export async function conversaDoEscritorio(u: QuemEscritorio, osId: string, op: 
 
 /** Quantas conversas têm mensagem não lida por esta pessoa (o ícone do topo). */
 export async function conversasNaoLidasDoEscritorio(u: QuemEscritorio): Promise<number> {
-  const { conversas } = await conversasDoEscritorio(u);
-  return conversas.filter((c) => c.naoLidas > 0).length;
+  // Todas as conversas, e não só as da lista: a última mensagem dos outros contra a leitura desta pessoa
+  const [ultimas, leituras] = await Promise.all([
+    prisma.osComentario.groupBy({
+      by: ["ordemServicoId"], where: { empresaId: u.empresaId, canal: "PRINCIPAL", usuarioId: { not: u.id }, ordemServico: osDoEscritorio(u) }, _max: { criadoEm: true },
+    }),
+    prisma.osComentarioLeitura.findMany({ where: { usuarioId: u.id }, select: { ordemServicoId: true, lidoEm: true } }),
+  ]);
+  const lidoEm = new Map(leituras.map((l) => [l.ordemServicoId, l.lidoEm]));
+  return ultimas.filter((g) => {
+    const lido = lidoEm.get(g.ordemServicoId ?? "");
+    return !!g.ordemServicoId && (!lido || g._max.criadoEm! > lido);
+  }).length;
 }
 
 // ── Técnico ─────────────────────────────────────────────────────────────────────────────────
@@ -139,7 +149,6 @@ async function osDoTecnico(empresaId: string, tecnicoId: string, agora: Date): P
       ordemServico: { empresaId, OR: [{ status: { notIn: ["CONCLUIDA", "CANCELADA"] } }, { comentarios: { some: { criadoEm: { gte: desde } } } }] },
     },
     orderBy: [{ dataAgendada: "desc" }, { criadoEm: "desc" }],
-    take: 300,
     select: { id: true, ordemServicoId: true },
   });
   const porOs = new Map<string, string[]>();
@@ -152,7 +161,7 @@ async function osDoTecnico(empresaId: string, tecnicoId: string, agora: Date): P
 /** A marca atual de um conjunto de conversas para esta pessoa (mensagem mais nova, ✓✓ mais novo, a leitura dela). */
 export async function marcaAtual(onde: Prisma.OsComentarioWhereInput, usuarioId: string): Promise<string> {
   const [a, minhaOs, minhaPessoa, meuCanal] = await Promise.all([
-    prisma.osComentario.aggregate({ where: onde, _max: { criadoEm: true, lidaEm: true } }),
+    prisma.osComentario.aggregate({ where: onde, _max: { criadoEm: true, lidaEm: true, apagadaEm: true } }),
     prisma.osComentarioLeitura.aggregate({ where: { usuarioId }, _max: { lidoEm: true } }),
     prisma.conversaLeitura.aggregate({ where: { usuarioId }, _max: { lidoEm: true } }),
     // CHAT-2: ler a conversa do encarregado também muda a marca (o contador da barra se atualiza na hora)
@@ -160,7 +169,9 @@ export async function marcaAtual(onde: Prisma.OsComentarioWhereInput, usuarioId:
   ]);
   // A minha leitura mais nova: pela OS, pela conversa da pessoa ou por uma conversa de canal
   const minha = Math.max(minhaOs._max.lidoEm?.getTime() ?? 0, minhaPessoa._max.lidoEm?.getTime() ?? 0, meuCanal._max.lidoEm?.getTime() ?? 0);
-  return marcaNovidades(a._max.criadoEm, a._max.lidaEm, minha ? new Date(minha) : null);
+  // Apagar uma mensagem também muda a marca (a tela de quem conversa troca o balão na hora)
+  const mudou = Math.max(a._max.lidaEm?.getTime() ?? 0, a._max.apagadaEm?.getTime() ?? 0);
+  return marcaNovidades(a._max.criadoEm, mudou ? new Date(mudou) : null, minha ? new Date(minha) : null);
 }
 
 /** Onde olhar: o escritório olha a empresa toda (só diz "mudou"; quem lê depois filtra); o técnico, as OS dele. */

@@ -186,8 +186,15 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     // CF-01: apagar um campo que a empresa exige é recusado (o que não veio no corpo não é cobrado)
     const recusa = await recusaCamposExigidos(empresaId, dados, true);
     if (recusa) return recusa;
+    // O documento completado na emissão segue a regra do cadastro: válido e sem outro cliente com ele
+    if (dados.cpfCnpj !== undefined && !mesmoDocumento(dados.cpfCnpj, existente.cpfCnpj)) {
+      const erroDoc = erroDocumentoCliente(dados.tipoPessoa ?? existente.tipoPessoa, dados.cpfCnpj);
+      if (erroDoc) return erroNoCampo("cpfCnpj", erroDoc);
+      const dup = dados.cpfCnpj ? await cadastroComMesmoDocumento(empresaId, dados.cpfCnpj, { tipo: "cliente", id }) : null;
+      if (dup) return NextResponse.json({ erro: msgCadastroExistente(dup), campos: { cpfCnpj: msgCadastroExistente(dup) }, existente: dup }, { status: 409 });
+    }
     const atualizado = await prisma.cliente.update({
-      where: { id }, data: dados, select: { id: true, nome: true, nomeFantasia: true, telefone: true, celular: true, email: true },
+      where: { id }, data: await comCodigoIbge(dados, existente), select: { id: true, nome: true, nomeFantasia: true, telefone: true, celular: true, email: true },
     });
     await registrarAlteracaoClienteFora(id, "ATUALIZADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name }, existente, dados);
     return NextResponse.json(atualizado);

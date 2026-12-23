@@ -11,6 +11,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatarCpfCnpj } from "@/lib/utils";
 import { nomeSeguro } from "@/lib/anexos";
+import { sha256Hex } from "@/lib/arquivos/chave";
 import type { ArquivoValidado } from "@/lib/anexos-server";
 import { TAMANHO_MAX_XML, mesmaRaizCnpj } from "@/lib/compras/nfe";
 import { camposDaLeitura, CAMPOS_CONFERIR, lerXmlNfeDespesa, tipoDoArquivo, type CampoDocumento, type LeituraDocumento } from "@/lib/financeiro/documento-despesa";
@@ -69,7 +70,7 @@ export function anexoXmlNfe(bytes: Uint8Array, nomeOriginal: string): ArquivoVal
   const base = nomeSeguro(nomeOriginal);
   const nome = /\.xml$/i.test(base) ? base : `${base.replace(/\.[^.]*$/, "") || "nfe"}.xml`;
   const tipo = "application/xml";
-  return { nome, tipo, tamanho: bytes.length, conteudo: `data:${tipo};base64,${Buffer.from(bytes).toString("base64")}` };
+  return { nome, tipo, tamanho: bytes.length, conteudo: `data:${tipo};base64,${Buffer.from(bytes).toString("base64")}`, sha256: sha256Hex(bytes) };
 }
 
 /** Por que a conta já existente parece ser o mesmo documento */

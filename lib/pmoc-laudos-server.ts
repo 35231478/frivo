@@ -7,10 +7,12 @@ import { prisma } from "@/lib/prisma";
 import { hojeISO, dataISO } from "@/lib/pmoc";
 import { camposDoArquivo, criarComArquivo, guardar, type LinhaArquivo } from "@/lib/arquivos/servidor";
 import { decodificarDataUrl } from "@/lib/anexos-server";
+import { Prisma } from "@prisma/client";
+import { parametrosDoBanco, type ParametrosLaudo } from "@/lib/pmoc-laudos";
 import { diferencasDoLaudo, DIAS_AVISO_LAUDO_PADRAO, laudoAtual, situacaoLaudo, type AcaoLaudo, type LaudoInput, type ResultadoLaudo, type SituacaoLaudo } from "@/lib/pmoc-laudos";
 
 export const SELECT_LAUDO = {
-  id: true, unidadeId: true, dataColeta: true, laboratorio: true, validade: true, resultado: true, observacao: true,
+  id: true, unidadeId: true, dataColeta: true, laboratorio: true, validade: true, resultado: true, observacao: true, parametros: true,
   arquivoNome: true, arquivoTipo: true, arquivoTamanho: true, criadoEm: true,
 } as const;
 
@@ -18,6 +20,8 @@ export const SELECT_LAUDO = {
 export interface LaudoTela {
   id: string; unidadeId: string; dataColeta: string; laboratorio: string; validade: string; resultado: ResultadoLaudo; observacao: string | null;
   arquivoNome: string; arquivoTipo: string; arquivoTamanho: number; criadoEm: string; situacao: SituacaoLaudo; dias: number; atual: boolean;
+  /** D-25: os valores medidos (null = não informados) */
+  parametros?: ParametrosLaudo | null;
   /** Decisão 6: a trilha (só no escritório; o portal não a recebe), a mais nova primeiro — as TRILHA_NA_TELA primeiras */
   historico?: ItemTrilha[];
   /** Decisão B: quantas linhas a trilha tem ao todo (o resto vem pelo "Carregar mais") */
@@ -38,7 +42,7 @@ const ORDEM_TRILHA = [{ criadoEm: "desc" as const }, { id: "desc" as const }];
 const itemTrilha = (h: { id: string; acao: string; usuarioNome: string; detalhes: string | null; criadoEm: Date; arquivoNome: string | null }): ItemTrilha =>
   ({ id: h.id, acao: h.acao as AcaoLaudo, usuarioNome: h.usuarioNome, detalhes: h.detalhes, criadoEm: h.criadoEm.toISOString(), temArquivo: !!h.arquivoNome });
 
-type LinhaLaudo = { id: string; unidadeId: string; dataColeta: Date; laboratorio: string; validade: Date; resultado: string; observacao: string | null;
+type LinhaLaudo = { id: string; unidadeId: string; dataColeta: Date; laboratorio: string; validade: Date; resultado: string; observacao: string | null; parametros?: unknown;
   arquivoNome: string; arquivoTipo: string; arquivoTamanho: number; criadoEm: Date };
 
 /** Os laudos de um local já com a situação; o mais recente primeiro (o atual marcado) */
@@ -48,7 +52,7 @@ export function laudosParaTela(linhas: readonly LinhaLaudo[], agora: Date, diasA
     .sort((a, b) => (dataISO(b.dataColeta)! < dataISO(a.dataColeta)! ? -1 : dataISO(b.dataColeta)! > dataISO(a.dataColeta)! ? 1 : b.criadoEm.getTime() - a.criadoEm.getTime()))
     .map((l) => ({
       id: l.id, unidadeId: l.unidadeId, dataColeta: dataISO(l.dataColeta)!, laboratorio: l.laboratorio, validade: dataISO(l.validade)!, resultado: l.resultado as ResultadoLaudo,
-      observacao: l.observacao, arquivoNome: l.arquivoNome, arquivoTipo: l.arquivoTipo, arquivoTamanho: l.arquivoTamanho, criadoEm: l.criadoEm.toISOString(),
+      observacao: l.observacao, parametros: parametrosDoBanco(l.parametros), arquivoNome: l.arquivoNome, arquivoTipo: l.arquivoTipo, arquivoTamanho: l.arquivoTamanho, criadoEm: l.criadoEm.toISOString(),
       ...situacaoLaudo(l.validade, agora, diasAviso), atual: l.id === atual?.id,
     }));
 }
@@ -112,6 +116,7 @@ export async function registrarLaudo(a: {
     data: {
       empresaId: a.empresaId, unidadeId: a.unidadeId, dataColeta: new Date(`${a.dados.dataColeta}T00:00:00Z`), laboratorio: a.dados.laboratorio,
       validade: new Date(`${a.dados.validade}T00:00:00Z`), resultado: a.dados.resultado, observacao: a.dados.observacao,
+      parametros: a.dados.parametros ?? Prisma.DbNull,
       arquivoNome: a.arquivo.nome, arquivoTipo: a.arquivo.tipo, arquivoTamanho: a.arquivo.tamanho, criadoPorId: a.usuarioId,
       ...camposDoArquivo(g, a.arquivo.conteudo),
       historico: { create: { empresaId: a.empresaId, usuarioId: a.usuarioId, usuarioNome: a.usuarioNome, acao: "REGISTROU", detalhes: a.arquivo.nome } },
@@ -136,14 +141,14 @@ export async function excluirLaudo(empresaId: string, laudoId: string, quem: Que
  */
 export async function editarLaudo(empresaId: string, laudoId: string, dados: LaudoInput, quem: QuemFez): Promise<{ mudou: boolean; detalhes: string[] } | null> {
   const atual = await prisma.laudoQualidadeAr.findFirst({ where: { id: laudoId, empresaId, ativo: true },
-    select: { dataColeta: true, laboratorio: true, validade: true, resultado: true, observacao: true } });
+    select: { dataColeta: true, laboratorio: true, validade: true, resultado: true, observacao: true, parametros: true } });
   if (!atual) return null;
   const detalhes = diferencasDoLaudo(atual, dados);
   if (!detalhes.length) return { mudou: false, detalhes };
   await prisma.$transaction([
     prisma.laudoQualidadeAr.update({ where: { id: laudoId }, data: {
       dataColeta: new Date(`${dados.dataColeta}T00:00:00Z`), laboratorio: dados.laboratorio, validade: new Date(`${dados.validade}T00:00:00Z`),
-      resultado: dados.resultado, observacao: dados.observacao,
+      resultado: dados.resultado, observacao: dados.observacao, parametros: dados.parametros ?? Prisma.DbNull,
     } }),
     prisma.laudoQualidadeArHistorico.create({ data: { empresaId, laudoId, ...quem, acao: "EDITOU", detalhes: detalhes.join("; ") } }),
   ]);

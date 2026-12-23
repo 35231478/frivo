@@ -73,6 +73,27 @@ export async function orcamentoJaFaturado(orcamentoId: string, db: Db = prisma, 
 }
 
 /**
+ * Dos orçamentos dados, os que têm alguma medição viva, pelos mesmos caminhos de `orcamentoJaFaturado` (item do
+ * orçamento, item da OS gerada, relatório integrado da OS gerada). Uma consulta para a lista inteira: quem percorre
+ * centenas de orçamentos só pergunta um a um dos que estão aqui.
+ */
+export async function orcamentosComFatura(orcamentoIds: readonly string[], db: Db = prisma): Promise<Set<string>> {
+  if (!orcamentoIds.length) return new Set();
+  const achados = await db.orcamento.findMany({
+    where: {
+      id: { in: [...orcamentoIds] },
+      OR: [
+        { medicaoItens: { some: { medicao: VIVA } } },
+        { osGerada: { is: { medicaoItens: { some: { medicao: VIVA } } } } },
+        { osGerada: { is: { relatorios: { some: { escopo: "MEDICAO_COMPLETA", medicao: { is: VIVA } } } } } },
+      ],
+    },
+    select: { id: true },
+  });
+  return new Set(achados.map((o) => o.id));
+}
+
+/**
  * Trava (a): dentro de uma transação, tranca as OS e os orçamentos que vão para uma medição (dois
  * cliques/duas abas/dois caminhos ao mesmo tempo esperam na fila) e devolve os que JÁ estão numa
  * medição viva. Quem chama recusa (ou pula) esses e só então cria a medição — na mesma transação.

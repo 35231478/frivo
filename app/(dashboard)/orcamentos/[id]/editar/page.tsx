@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
+import { TEXTO_DESCARTAR_EDICOES } from "@/lib/ui/sair-sem-salvar";
 import { noEscopo } from "@/lib/escopo/proprios-server";
 import { notFound, redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
@@ -76,7 +77,7 @@ export default async function EditarOrcamentoPage({
     ? await linhasParaOEditor(empresaId, id) : [];
 
   return (
-    <ProtegerSaida><OrcamentoForm
+    <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><OrcamentoForm
       mode="editar"
       clientes={clientes}
       catalogoServicos={servicos.map(({ _count, ...s }) => ({ ...s, valorPadrao: s.valorPadrao ? Number(s.valorPadrao) : null, temMateriais: _count.materiais > 0 }))}

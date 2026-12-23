@@ -37,7 +37,7 @@ export async function ligacoesDoEquipamento(empresaId: string, id: string, ligad
   const sel = { id: true, nome: true, tipo: true, capacidade: true, marca: true, modelo: true, localizacao: true, setor: true, patrimonio: true, tipoEquipamento: { select: { nome: true } } } as const;
   const [ligadaA, internas] = await Promise.all([
     ligadaAId ? prisma.equipamento.findFirst({ where: { id: ligadaAId, empresaId }, select: sel }) : null,
-    prisma.equipamento.findMany({ where: { empresaId, ligadaAId: id }, select: sel, orderBy: [{ localizacao: "asc" }, { criadoEm: "asc" }], take: 200 }),
+    prisma.equipamento.findMany({ where: { empresaId, ligadaAId: id }, select: sel, orderBy: [{ localizacao: "asc" }, { criadoEm: "asc" }] }),
   ]);
   return { ligadaA, internas };
 }
@@ -76,7 +76,7 @@ export async function opcoesDeLigacao(empresaId: string, id: string): Promise<{ 
   if (!eq) return null;
   const doCliente = await prisma.equipamento.findMany({
     where: { empresaId, ativo: true, id: { not: id }, unidade: { clienteId: eq.unidade.clienteId } },
-    select: SEL_OPCAO, orderBy: [{ localizacao: "asc" }, { criadoEm: "asc" }], take: 500,
+    select: SEL_OPCAO, orderBy: [{ localizacao: "asc" }, { criadoEm: "asc" }],
   });
   const ehExterno = externo(eq);
   const opcoes = ehExterno

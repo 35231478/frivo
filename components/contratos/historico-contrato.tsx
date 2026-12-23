@@ -3,7 +3,8 @@ import { User } from "lucide-react";
 import { COR_STATUS_CONTRATO, LABELS_INDICE_REAJUSTE, LABELS_STATUS_CONTRATO, cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { partesBR } from "@/lib/fuso";
-import { percentualDe, proximoAniversario, sugestaoReajuste, textoCompetencia, valorReajustado } from "@/lib/contratos/reajuste";
+import { percentualDe, proximoAniversario, sugestaoReajuste, textoCompetencia, textoIndice, valorNovoDe } from "@/lib/contratos/reajuste";
+import type { DescontoContrato, ItemContrato } from "@/lib/contratos/itens";
 import type { HistoricoStatusItem } from "@/components/contratos/status-contrato";
 import { DesfazerReajuste } from "@/components/contratos/desfazer-reajuste";
 import { tituloDoHistoricoSemTroca } from "@/lib/contratos/valor-contrato";
@@ -17,7 +18,7 @@ export type ReajusteItem = {
 
 /** A coluna Decisão: aplicado (com o índice), dispensado (com o motivo) ou aplicado e desfeito (quando e por quem) */
 function textoDecisao(r: ReajusteItem): string {
-  if (r.situacao === "DISPENSADO") return `Dispensado${r.motivo ? ` · ${r.motivo}` : ""}`;
+  if (r.situacao === "DISPENSADO") return `Dispensado${r.motivo ? ` · ${r.motivo}` : ""}${r.desfeitoEm ? ` · desfeito em ${formatarData(r.desfeitoEm)}${r.desfeitoPorNome ? ` por ${r.desfeitoPorNome}` : ""}` : ""}`;
   const aplicado = `Aplicado${r.indice && r.indice !== "PERCENTUAL_FIXO" ? ` · ${LABELS_INDICE_REAJUSTE[r.indice] ?? r.indice}` : ""}`;
   if (!r.desfeitoEm) return aplicado;
   return `${aplicado} · desfeito em ${formatarData(r.desfeitoEm)}${r.desfeitoPorNome ? ` por ${r.desfeitoPorNome}` : ""}`;
@@ -30,12 +31,16 @@ function textoDecisao(r: ReajusteItem): string {
  *  - status: cada mudança (de → para), com o motivo e quem mudou; a troca de vendedor (COM-1.2), a renovação e a mudança
  *    de valor (D2) ficam aqui com o status igual antes e depois, com o título pelo motivo.
  */
-export function HistoricoReajustes({ reajustes, desfazer = null }: {
+export function HistoricoReajustes({ reajustes, desfazer = null, dispensaDe = null }: {
   reajustes: ReajusteItem[];
   /** O reajuste que ainda se desfaz (Contratos › Editar e nenhuma cobrança com o valor novo); null = nenhum */
   desfazer?: { contratoId: string; ano: number } | null;
+  /** CE-11: o contrato em que a última dispensa se desfaz (Contratos › Editar); null = não */
+  dispensaDe?: string | null;
 }) {
   if (!reajustes.length) return null;
+  const ultimoAno = Math.max(...reajustes.map((r) => r.anoReferencia ?? 0));
+  const acoes = !!desfazer || (!!dispensaDe && reajustes.some((r) => r.situacao === "DISPENSADO" && r.anoReferencia === ultimoAno));
   return (
     <div className="overflow-x-auto" data-historico-reajustes>
       <p className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-2">Histórico de reajustes</p>
@@ -49,7 +54,7 @@ export function HistoricoReajustes({ reajustes, desfazer = null }: {
             <th className={cn(PLANILHA.th, "text-right")}>De (R$)</th>
             <th className={cn(PLANILHA.th, "text-right")}>Para (R$)</th>
             <th className={cn(PLANILHA.th, "text-left")}>Por</th>
-            {desfazer && <th className={PLANILHA.th}><span className="sr-only">Ações</span></th>}
+            {acoes && <th className={PLANILHA.th}><span className="sr-only">Ações</span></th>}
           </tr>
         </thead>
         <tbody>
@@ -62,9 +67,12 @@ export function HistoricoReajustes({ reajustes, desfazer = null }: {
               <td className={cn(PLANILHA.td, PLANILHA.numero, "text-ink-muted")}>{valorSemMoeda(Number(r.valorAnterior))}</td>
               <td className={cn(PLANILHA.td, PLANILHA.numero, "font-medium text-ink")}>{valorSemMoeda(Number(r.valorNovo))}</td>
               <td className={PLANILHA.td}>{r.usuario?.nome ?? "—"}</td>
-              {desfazer && (
+              {acoes && (
                 <td className={cn(PLANILHA.td, "text-right")}>
-                  {r.situacao !== "DISPENSADO" && !r.desfeitoEm && r.anoReferencia === desfazer.ano && (
+                  {dispensaDe && r.situacao === "DISPENSADO" && !r.desfeitoEm && r.anoReferencia === ultimoAno && (
+                    <DesfazerReajuste contratoId={dispensaDe} ano={ultimoAno} valorAnterior={Number(r.valorAnterior)} dispensado />
+                  )}
+                  {desfazer && r.situacao !== "DISPENSADO" && !r.desfeitoEm && r.anoReferencia === desfazer.ano && (
                     <DesfazerReajuste contratoId={desfazer.contratoId} ano={desfazer.ano} valorAnterior={Number(r.valorAnterior)} />
                   )}
                 </td>
@@ -113,24 +121,25 @@ export function HistoricoStatusContrato({ historico }: { historico: HistoricoSta
  * `podeDecidir`: Contratos › Editar, o que a tela Reajustes exige; sem ela, o caminho fica em texto, sem link.
  */
 export function ProximoReajuste({ c, decididos, comSugestao, podeDecidir }: {
-  c: { status: string | null | undefined; dataInicio: Date | string | null | undefined; valorMensal: number | null; reajusteIndice: string | null | undefined; reajustePercentual: unknown; reajusteMesAniversario: number | null | undefined; reajusteAdiadoAte?: Date | string | null };
+  c: { status: string | null | undefined; dataInicio: Date | string | null | undefined; valorMensal: number | null; reajusteIndice: string | null | undefined; reajustePercentual: unknown; reajusteMesAniversario: number | null | undefined; reajusteAdiadoAte?: Date | string | null; itens?: readonly ItemContrato[]; desconto?: DescontoContrato };
   decididos: number[];
   comSugestao: boolean;
   podeDecidir: boolean;
 }) {
+  // O índice (IPCA, IGP-M, INPC) não tem percentual no cadastro: mostra o mês; o valor novo sai em Contratos › Reajustes
   const pct = percentualDe({ reajusteIndice: c.reajusteIndice ?? null, reajustePercentual: c.reajustePercentual });
-  if (!c.dataInicio || pct == null || !c.valorMensal) return null;
+  if (!c.dataInicio || !c.valorMensal || !c.reajusteIndice || (c.reajusteIndice === "PERCENTUAL_FIXO" && pct == null)) return null;
   const p = partesBR();
   const hoje = { ano: p.ano, mes: p.mes + 1, dia: p.dia };
   const base = {
-    status: c.status ?? "ATIVO", dataInicio: c.dataInicio, valorMensal: c.valorMensal, reajusteAtivo: true, reajusteIndice: "PERCENTUAL_FIXO",
-    reajustePercentual: pct, reajusteMesAniversario: c.reajusteMesAniversario ? Number(c.reajusteMesAniversario) : null, reajusteAdiadoAte: c.reajusteAdiadoAte ?? null,
+    status: c.status ?? "ATIVO", dataInicio: c.dataInicio, valorMensal: c.valorMensal, reajusteAtivo: true, reajusteIndice: c.reajusteIndice,
+    reajustePercentual: pct, reajusteMesAniversario: c.reajusteMesAniversario ? Number(c.reajusteMesAniversario) : null, reajusteAdiadoAte: c.reajusteAdiadoAte ?? null, itens: c.itens, desconto: c.desconto,
   };
   const s = comSugestao ? sugestaoReajuste(base, decididos, hoje) : null;
   if (s && s.situacao !== "EM_BREVE") {
     return (
       <p className="text-sm text-atencao-texto" data-proximo-reajuste="pendente">
-        Aniversário de {textoCompetencia(s.aniversario)}: {formatarMoeda(s.valorAtual)} → {formatarMoeda(s.valorNovo)}.{" "}
+        Aniversário de {textoCompetencia(s.aniversario)}{pct == null ? ` (${textoIndice(c.reajusteIndice)})` : `: ${formatarMoeda(s.valorAtual)} → ${formatarMoeda(s.valorNovo)}`}.{" "}
         {podeDecidir
           ? <Link href="/contratos/reajustes" className="font-medium text-acento hover:underline" data-link-reajustes>Decidir em Contratos › Reajustes</Link>
           : <span className="font-medium">Decidir em Contratos › Reajustes</span>}
@@ -140,7 +149,7 @@ export function ProximoReajuste({ c, decididos, comSugestao, podeDecidir }: {
   const prox = proximoAniversario(base, hoje); // sempre depois de hoje: nunca um ano já decidido
   return (
     <p className="text-sm text-ink-muted" data-proximo-reajuste="futuro">
-      Próximo reajuste: {textoCompetencia(prox)} · {formatarMoeda(c.valorMensal)} → {formatarMoeda(valorReajustado(c.valorMensal, pct))}
+      Próximo reajuste: {textoCompetencia(prox)} · {pct == null ? textoIndice(c.reajusteIndice) : `${formatarMoeda(c.valorMensal)} → ${formatarMoeda(valorNovoDe({ ...c, valorMensal: c.valorMensal }, pct))}`}
     </p>
   );
 }

@@ -8,8 +8,8 @@ import { corDado } from "@/lib/ui/tokens";
 export type Acao =
   | "visualizar" | "criar" | "editar" | "excluir" | "concluir" | "aprovar"
   | "gerenciar" | "medicoes" | "contasReceber" | "fluxoCaixa" | "folha" | "fiscal" | "perdas" | "checklist" | "exportar"
-  | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso" | "encargosBoleto" | "conciliar" | "emitirNfe"
-  | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais" | "concluirSemFotos" | "reabrir"
+  | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso" | "encargosBoleto" | "conciliar" | "emitirNfe" | "cancelarNfse"
+  | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais" | "concluirSemFotos" | "reabrir" | "garantiaCortesia"
   | "ocultarDadosPessoais" | "tratarParado" | "tratarAtencao" | "tratarReclamacao" | "tratarImpedimento";
 
 export type Permissoes = Record<string, Partial<Record<Acao, boolean>>>;
@@ -52,6 +52,7 @@ export const ACOES_LABEL: Record<Acao, string> = {
   encargosBoleto: "Mudar multa e juros do boleto",
   conciliar: "Conciliar extrato",
   emitirNfe: "Emitir NF-e",
+  cancelarNfse: "Cancelar NFS-e",
   contar: "Contar estoque",
   aprovarContagem: "Aprovar contagem",
   atender: "Atender (sem dono e as suas)",
@@ -60,6 +61,7 @@ export const ACOES_LABEL: Record<Acao, string> = {
   conferirMateriais: "Conferir materiais do campo",
   concluirSemFotos: "Concluir sem as fotos mínimas",
   reabrir: "Reabrir OS",
+  garantiaCortesia: "Dar garantia fora do prazo",
   tratarParado: "Tratar equipamento parado",
   tratarAtencao: "Tratar equipamento em atenção",
   tratarReclamacao: "Tratar reclamação do cliente",
@@ -96,7 +98,10 @@ export const SECOES: SecaoDef[] = [
       // reabrir (REABRIR OS, 19/12): "Reabrir" na OS e na atividade concluídas, com motivo (lib/os/reabrir.ts). O
       // Administrador tem por padrão (o SQL 2027-06-20_ordens_reabrir.sql liga nos perfis Administrador já gravados);
       // os outros perfis o dono liga na tela.
-      { id: "ordens", label: "Ordens de serviço", icone: "ClipboardList", acoes: ["visualizar", "criar", "editar", "concluir", "excluir", "liberarSemPedido", "verSoProprios", "enviarRelatorio", "conferirMateriais", "concluirSemFotos", "reabrir"] },
+      // garantiaCortesia (lote 8, decisão do Edione): "Garantia por cortesia" fora do prazo, com motivo
+      // (lib/garantia/regras). Administrador e Supervisor por padrão (o SQL 2027-07-04_garantia_cortesia.sql liga nos
+      // perfis Administrador e Supervisor já gravados); os outros perfis o dono liga na tela.
+      { id: "ordens", label: "Ordens de serviço", icone: "ClipboardList", acoes: ["visualizar", "criar", "editar", "concluir", "excluir", "liberarSemPedido", "verSoProprios", "enviarRelatorio", "conferirMateriais", "concluirSemFotos", "reabrir", "garantiaCortesia"] },
       // CHAT-1: a tela Conversas por PESSOA (a conversa com cada técnico, com e sem OS): ver e enviar. As mensagens com
       // OS seguem também a permissão de OS e o "Ver só os próprios"; a visão por OS pede só "OS › Visualizar". Perfil
       // gravado antes não a tem (nenhum UPDATE em perfis): o administrador liga na tela; o administrador tem sempre.
@@ -179,7 +184,11 @@ export const SECOES: SecaoDef[] = [
       // "emitirNfe" = NF-e de produto (PR2): emitir, cancelar e corrigir a nota de venda de produto. Separada de "fiscal"
       // (que configura o emitente, as regras e a série). Perfil gravado antes não a tem (nenhum UPDATE em perfis): o
       // dono liga em Configurações › Perfis de acesso; o administrador tem sempre; o Financeiro novo nasce com ela.
-      { id: "financeiro", label: "Financeiro", icone: "Wallet", acoes: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "conciliar", "folha", "fiscal", "perdas", "anteciparReembolso", "encargosBoleto", "emitirNfe"] },
+      // "cancelarNfse" = cancelar (ou substituir) a NFS-e autorizada e registrar o cancelamento feito na prefeitura
+      // (lib/nfse/cancelamento-server). Separada de "fiscal": quem emite não cancela sem o dono ligar. Perfil gravado antes
+      // não a tem (nenhum UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem sempre;
+      // o Financeiro novo nasce com ela.
+      { id: "financeiro", label: "Financeiro", icone: "Wallet", acoes: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "conciliar", "folha", "fiscal", "perdas", "anteciparReembolso", "encargosBoleto", "emitirNfe", "cancelarNfse"] },
     ],
   },
   {
@@ -532,7 +541,7 @@ export const PRESETS: Record<string, Permissoes> = {
   ADMINISTRADOR: permissoesTotais(),
   SUPERVISOR: montarPermissoes({
     dashboard: ["visualizar"],
-    ordens: ["visualizar", "criar", "editar", "concluir", "excluir", "conferirMateriais", "concluirSemFotos"],
+    ordens: ["visualizar", "criar", "editar", "concluir", "excluir", "conferirMateriais", "concluirSemFotos", "garantiaCortesia"],
     clientes: ["visualizar", "criar", "editar"],
     equipamentos: ["visualizar", "criar", "editar"],
     pmoc: ["visualizar", "criar", "editar"],
@@ -554,7 +563,7 @@ export const PRESETS: Record<string, Permissoes> = {
     ordens: ["visualizar"],
     orcamentos: ["visualizar", "criar", "editar", "aprovar"],
     contratos: ["visualizar", "criar", "editar", "excluir"],
-    financeiro: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "conciliar", "folha", "fiscal", "emitirNfe"],
+    financeiro: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "conciliar", "folha", "fiscal", "emitirNfe", "cancelarNfse"],
     compras: ["visualizar", "gerenciar"],
     estoque: ["visualizar"],
     documentosEmpresa: ["visualizar", "criar", "editar", "excluir"],

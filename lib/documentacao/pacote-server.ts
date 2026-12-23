@@ -188,7 +188,6 @@ export async function sugerirColaboradores(
         ordemServico: { empresaId, clienteId: cliente.id, criadoEm: { gte: desde }, ...(filtro.contratoId ? { contratoId: filtro.contratoId } : {}) },
       },
       select: { tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } } },
-      take: 2000,
     });
     for (const a of atividades) {
       marcar(a.tecnicoId, "ATENDEU");
@@ -673,7 +672,7 @@ export async function detalheDoEnvio(id: string, empresaId: string, agora: Date 
   const e = await exigirEnvio(id, empresaId);
   const vivos = await arquivosVivos(e);
   const eventos = await prisma.documentacaoEnvioEvento.findMany({
-    where: { envioId: e.id }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 200,
+    where: { envioId: e.id }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
     select: { id: true, tipo: true, criadoEm: true, ip: true, userAgent: true, detalhe: true, usuario: { select: { nome: true } } },
   });
   return {

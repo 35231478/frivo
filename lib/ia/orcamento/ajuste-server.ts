@@ -39,8 +39,6 @@ const MAX_TOKENS = 4000;
 /** Itens do cadastro que vão à IA como opções de troca */
 const CANDIDATOS_PRODUTO = 80;
 const CANDIDATOS_SERVICO = 30;
-const AJUSTES_NA_TELA = 30;
-const VERSOES_NA_TELA = 50;
 
 export const MSG_SO_RASCUNHO = "Só orçamento em rascunho recebe ajuste. Volte para rascunho para ajustar.";
 export const MSG_MUDOU_DESDE_PREVIA = "O orçamento mudou depois desta prévia. Peça o ajuste de novo.";
@@ -245,7 +243,7 @@ export async function pedirAjuste(op: {
   const texto = resp.content.find((b) => b.type === "text");
   let bruta: unknown = null;
   try { bruta = texto && "text" in texto ? JSON.parse(texto.text) : null; } catch { bruta = null; }
-  if (!bruta) return { ...base, ajuste: null, erro: "Não consegui entender o pedido. Tente de outro jeito." };
+  if (!bruta) return { ...base, ajuste: null, erro: "Não foi possível entender o pedido. Tente de outro jeito." };
   const resposta = conferirResposta(bruta);
 
   // "A margem que costuma fechar": a do histórico da própria empresa (item 7), só com amostra suficiente
@@ -430,8 +428,8 @@ export async function restaurarVersao(empresaId: string, orcamentoId: string, ve
 export async function estadoDosAjustes(empresaId: string, orcamentoId: string) {
   const [o, ajustes, versoes] = await Promise.all([
     prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: { atualizadoEm: true, status: true } }),
-    prisma.orcamentoIaAjuste.findMany({ where: { empresaId, orcamentoId, status: { not: "DESCARTADO" } }, orderBy: { criadoEm: "desc" }, take: AJUSTES_NA_TELA }),
-    prisma.orcamentoVersao.findMany({ where: { empresaId, orcamentoId }, orderBy: { numero: "desc" }, take: VERSOES_NA_TELA,
+    prisma.orcamentoIaAjuste.findMany({ where: { empresaId, orcamentoId, status: { not: "DESCARTADO" } }, orderBy: { criadoEm: "desc" } }),
+    prisma.orcamentoVersao.findMany({ where: { empresaId, orcamentoId }, orderBy: { numero: "desc" },
       select: { id: true, numero: true, nome: true, origem: true, totalGeral: true, criadoEm: true, criadoPorId: true } }),
   ]);
   const autores = new Map((await prisma.usuario.findMany({

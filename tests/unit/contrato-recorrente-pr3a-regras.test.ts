@@ -110,7 +110,9 @@ describe("D2: dia de faturamento do contrato, cliente de reserva", () => {
     expect(diaFaturamentoDe(sem, null)).toBe(1);
     expect(ymd(vencimentoDaCompetencia({ ...base, diaFaturamento: null }, 2026, 12, 15))).toBe("2026-12-15");
     expect(ymd(vencimentoDaCompetencia({ ...base, diaFaturamento: 20 }, 2026, 12, 15))).toBe("2026-12-20");
-    expect(ymd(vencimentoDaCompetencia({ ...base, diaFaturamento: null }, 2026, 12))).toBe("2026-12-01");
+    // sem dia no contrato nem no cliente (o 1 de fábrica): 30 dias depois, não o dia 1 (anotado O10 do Pacote F)
+    expect(ymd(vencimentoDaCompetencia({ ...base, diaFaturamento: null }, 2026, 12))).toBe("2026-12-31");
+    expect(ymd(vencimentoDaCompetencia({ ...base, diaFaturamento: null }, 2026, 12, 1))).toBe("2026-12-31");
   });
 });
 

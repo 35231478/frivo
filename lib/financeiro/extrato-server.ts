@@ -110,6 +110,7 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   const juntar = <T extends Parameters<typeof juntarFolhaDoCaixa>[0][number]>(linhas: readonly T[]): T[] => juntarFolhaDoCaixa(
     separarParteDaFolha(linhas, (l) => (l.origem === "PAGAMENTO" || l.origem === "PAGAR") && folha.has(l.contaId), (l) => rateiosDaFolha.get(`pagar:${l.contaId}`), doFiltro),
     folha, !!doFiltro.centro);
+  // A folha junta por dia, conta e categoria somando os valores: o saldo anterior somado no banco continua o mesmo
   const realizados = juntar(movimentosRealizados(fontes, faixaDetalhe.dias));
   const abertos = [
     ...juntar(linhasEmAberto({

@@ -189,7 +189,7 @@ const paraTela = (as: Avaliacao[]): SugestaoPedidoTela[] =>
 async function pedidosAbertos(empresaId: string) {
   return prisma.pedidoCompraInterno.findMany({
     where: { empresaId, status: { in: [...PEDIDO_ABERTO_PARA_NF] } },
-    select: { id: true, numero: true }, orderBy: { criadoEm: "desc" }, take: 50,
+    select: { id: true, numero: true }, orderBy: { criadoEm: "desc" },
   });
 }
 

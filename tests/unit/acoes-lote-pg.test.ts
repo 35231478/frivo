@@ -273,7 +273,7 @@ describe.skipIf(!URL_PG)("Ações em lote (PostgreSQL real)", () => {
       const r = await lote("pagar", { acao: "cancelar", ids: [a.id, vencida.id, parcial.id, paga.id, jaCancelada.id], motivo: "Pedido cancelado pelo fornecedor" });
       expect(r.json.resumo).toEqual({ pedidas: 5, feitas: 2, ignoradas: 3 });
       expect(r.json.ignoradas.map((i: any) => i.motivo)).toEqual([
-        "Já tem pagamento lançado: estorne o pagamento antes de cancelar.", "Conta paga não pode ser cancelada.", "Esta conta já está cancelada.",
+        "Já tem pagamento lançado: estorne o pagamento antes de cancelar.", "Conta paga: estorne o pagamento antes de cancelar.", "Esta conta já está cancelada.",
       ]);
       expect((await prisma.contaPagar.findUnique({ where: { id: a.id } })).status).toBe("CANCELADO");
       expect((await prisma.contaPagar.findUnique({ where: { id: vencida.id } })).status).toBe("CANCELADO");

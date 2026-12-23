@@ -1,5 +1,6 @@
 "use client";
 
+import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import Link from "next/link";
 import { ChevronLeft, X } from "lucide-react";
 import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
@@ -26,6 +27,7 @@ export function CabecalhoVeiculo({ id, placa, descricao, ativo }: { id: string; 
       </div>
       <div className="flex items-center gap-2 flex-wrap" data-acoes-veiculo-topo>
         <InativarRegistro url={`/api/veiculos/${id}`} modulo="veiculos" acaoReativar="gerenciar" variante="botao" ativo={ativo} nome={placa} entidade="veículo" />
+        <ExcluirRegistro tipo="veiculo" id={id} nome={placa} variante="botao" voltarPara="/veiculos" />
         {painel && (
           <button type="button" onClick={painel.fechar} aria-label="Fechar e voltar à lista" title="Fechar (Esc)" data-fechar-veiculo
             className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-surface-border bg-white text-ink-muted hover:text-ink hover:border-primary-300">
