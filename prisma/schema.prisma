@@ -10570,6 +10570,12 @@ model AssinaturaFrivo {
   /// somente leitura; assinar de novo limpa os dois
   canceladaEm         DateTime? @map("cancelada_em")
   acessoAte           DateTime? @map("acesso_ate") @db.Date
+  /// Quem cancelou: EMPRESA (o administrador, pela tela), FRIVO (o dono, pelo painel) ou ASAAS; e o motivo (opcional,
+  /// só quando a empresa cancela). Assinar de novo limpa os dois
+  canceladaPor        String?   @map("cancelada_por") @db.VarChar(20)
+  cancelamentoMotivo  String?   @map("cancelamento_motivo")
+  /// O e-mail que recebe a cobrança do Asaas (null = o e-mail do cadastro da empresa)
+  emailCobranca       String?   @map("email_cobranca")
   criadoEm          DateTime  @default(now()) @map("criado_em")
   atualizadoEm      DateTime  @updatedAt @map("atualizado_em")
 
@@ -10662,6 +10668,12 @@ model CobrancaFrivo {
   forma           String?
   linkPagamento   String?   @map("link_pagamento")
   pagaEm          DateTime? @map("paga_em")
+  /// O plano e o preço cheio (sem o cupom) desta fatura, como estavam nela
+  planoNome          String? @map("plano_nome")
+  valorCheioCentavos Int?    @map("valor_cheio_centavos")
+  /// Só a bandeira e os 4 últimos dígitos do cartão que pagou (o Asaas não manda o resto, e nada mais é gravado)
+  cartaoBandeira  String?   @map("cartao_bandeira") @db.VarChar(20)
+  cartaoFinal     String?   @map("cartao_final") @db.VarChar(4)
   criadoEm        DateTime  @default(now()) @map("criado_em")
   atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
 

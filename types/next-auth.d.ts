@@ -26,6 +26,8 @@ declare module "next-auth" {
       somenteLeitura?: boolean;
       /** Assinatura do Frivo em atraso depois da carência: nada grava, menos a conta e a assinatura (lib/assinatura/bloqueio) */
       assinaturaBloqueada?: boolean;
+      /** Bloqueada por ter cancelado (a recusa diz "cancelada") */
+      assinaturaCancelada?: boolean;
     };
   }
 
@@ -54,6 +56,7 @@ declare module "next-auth" {
     somenteLeitura?: boolean;
     /** Assinatura do Frivo em atraso depois da carência */
     assinaturaBloqueada?: boolean;
+    assinaturaCancelada?: boolean;
   }
 }
 
@@ -82,6 +85,7 @@ declare module "next-auth/jwt" {
     somenteLeitura?: boolean;
     /** Assinatura do Frivo em atraso depois da carência (lib/assinatura/bloqueio) */
     assinaturaBloqueada?: boolean;
+    assinaturaCancelada?: boolean;
     /** Só no PORTAL do cliente: o papel e os locais do contato (lib/portal/escopo-local) */
     papel?: "ADMINISTRADOR" | "LOCAL" | null;
     locais?: string[];
