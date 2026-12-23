@@ -30,7 +30,7 @@ export function SombraRolagem() {
   }, []);
   return (
     <div ref={ref} className="sticky -bottom-5 z-10 h-0 pointer-events-none" aria-hidden data-sombra-rolagem={visivel ? "visivel" : "fim"}>
-      <div className={cn("absolute bottom-0 -inset-x-5 h-10 bg-gradient-to-t from-ink/25 to-transparent transition-opacity duration-150", visivel ? "opacity-100" : "opacity-0")} />
+      <div className={cn("absolute bottom-0 -inset-x-5 h-px shadow-[0_0_18px_8px] shadow-ink/25 transition-opacity duration-150", visivel ? "opacity-100" : "opacity-0")} />
     </div>
   );
 }

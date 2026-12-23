@@ -43,6 +43,8 @@ export const TABELAS_FORA: Record<string, string> = {
   PlanoFrivo: "catálogo de planos do Frivo",
   CupomFrivo: "catálogo de cupons do Frivo",
   AvisoAsaas: TECNICO,
+  CustoFrivoPreco: "custos do próprio Frivo",
+  CustoFrivoConfig: "custos do próprio Frivo",
   PlataformaConfig: "configuração do próprio Frivo",
   ConversaLeitura: MARCA_DE_LEITURA,
   ConversaLeituraCanal: MARCA_DE_LEITURA,

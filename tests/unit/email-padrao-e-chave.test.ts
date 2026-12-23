@@ -4,6 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement, type ReactNode } from "react";
+import { htmlParaTexto } from "@/lib/email-texto";
 import { TEMPLATES_PADRAO } from "@/lib/email-templates";
 import { createRoot, type Root } from "react-dom/client";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
@@ -72,11 +73,11 @@ describe("modelo de e-mail: Voltar ao padrão", () => {
   it("preenche assunto e corpo de fábrica sem gravar; o Salvar grava, e ativo ou inativo fica como estava", async () => {
     await abrir({});
     await clicar($("[data-voltar-ao-padrao]"));
-    expect($<HTMLTextAreaElement>("textarea")!.value).toBe(PADRAO.corpo);
+    expect($<HTMLTextAreaElement>("textarea")!.value).toBe(htmlParaTexto(PADRAO.corpo).texto); // texto comum na tela (#1460); o gravado é o de fábrica
     expect(chamadas.filter((c) => c.metodo !== "GET")).toEqual([]);
     expect($<HTMLButtonElement>("[data-voltar-ao-padrao]")!.disabled).toBe(true);
     await clicar($("[data-salvar-modelo-email]"));
-    expect(chamadas.at(-1)).toEqual({ url: "/api/email/templates/m1", metodo: "PUT", corpo: { assunto: PADRAO.assunto, corpo: PADRAO.corpo, ativo: false } });
+    expect(chamadas.at(-1)).toEqual({ url: "/api/email/templates/m1", metodo: "PUT", corpo: { assunto: PADRAO.assunto, corpo: PADRAO.corpo, ativo: false, remetenteEmail: null } });
   });
   it("já no padrão, o botão fica desligado; modelo sem texto de fábrica e quem só vê não têm o botão", async () => {
     await abrir({ assunto: PADRAO.assunto, corpo: PADRAO.corpo });
