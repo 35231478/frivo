@@ -114,7 +114,7 @@ export function RelatoriosClient({ aba, abas, periodo, opcoes, conteudo, podeExp
           </button>
         </div>
       </div>
-      <AbasLink rotulo="Relatórios" active={aba} tabs={ABAS.filter((a) => abas.includes(a.id)).map((a) => ({ id: a.id, label: a.label, href: hrefAba(a.id, sp) }))} />
+      <AbasLink compacta rotulo="Relatórios" active={aba} tabs={ABAS.filter((a) => abas.includes(a.id)).map((a) => ({ id: a.id, label: a.label, href: hrefAba(a.id, sp) }))} />
       <div className="flex flex-wrap items-end gap-2" data-barra-periodo>
         <BarraPeriodo periodo={periodo} navegar={trocarPeriodo} permitirTodos seteDias dica={DICA_PERIODO[aba]} className="flex-1 sm:flex-none" />
         <BotaoFiltros tela="relatorios-operacional" filtros={filtros} navegar={navegar} />

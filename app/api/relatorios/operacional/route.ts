@@ -16,9 +16,9 @@ import { painelOrcamentos } from "@/lib/relatorios-operacional/orcamentos-server
 import { painelOrdens } from "@/lib/relatorios-operacional/ordens-server";
 import { painelPrazos } from "@/lib/relatorios-operacional/prazos-server";
 import { painelVeiculos } from "@/lib/relatorios-operacional/veiculos-server";
-import { filtrosPorExtenso, nomesDaListaAberta, nomesDoRelatorio } from "@/lib/relatorios-operacional/opcoes-server";
+import { filtrosPorExtenso, nomesDoRelatorio } from "@/lib/relatorios-operacional/opcoes-server";
 import { listaDoNumero, painelAtividades, painelAvaliacoes, painelColaboradores } from "@/lib/relatorios-operacional/servidor";
-import { relatorioTabela, secaoRespostas, secoesAtividades, secoesAvaliacoes, secoesClimatizacao, secoesColaboradores, secoesDespesas, secoesFormularios, secoesLista, secoesMapa, secoesOrcamentos, secoesOrdens, secoesPontuacao, secoesPrazos, secoesVeiculos, tituloDaLista } from "@/lib/relatorios-operacional/tabelas";
+import { nomesDaListaAberta, relatorioTabela, secaoRespostas, secoesAtividades, secoesAvaliacoes, secoesClimatizacao, secoesColaboradores, secoesDespesas, secoesFormularios, secoesLista, secoesMapa, secoesOrcamentos, secoesOrdens, secoesPontuacao, secoesPrazos, secoesVeiculos, tituloDaLista } from "@/lib/relatorios-operacional/tabelas";
 
 /**
  * O Exportar dos Relatórios do Operacional: a aba (ou a lista de um número) com os filtros da tela, em PDF, planilha ou

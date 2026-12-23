@@ -25,7 +25,7 @@ async function porId<T extends { id: string }>(ids: Iterable<string>, ler: (lote
 
 const lerEquipamentos = (empresaId: string, ids: Iterable<string>) => porId(ids, (lote) => prisma.equipamento.findMany({
   where: { empresaId, id: { in: lote } },
-  select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true, cliente: { select: { nome: true, nomeFantasia: true } }, unidade: { select: { id: true, nome: true } } },
+  select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true, unidade: { select: { id: true, nome: true, cliente: { select: { nome: true, nomeFantasia: true } } } } },
 }));
 type EquipamentoLido = Awaited<ReturnType<typeof lerEquipamentos>> extends Map<string, infer E> ? E : never;
 const nomeCliente = (c: { nome: string; nomeFantasia: string | null } | null | undefined) => (c ? c.nomeFantasia || c.nome : "");
@@ -65,7 +65,7 @@ async function lerManutencoes(ctx: ContextoRelatorio): Promise<ManutencaoLida[]>
 const contagemVazia = (): ContagemPmoc => ({ REALIZADA: 0, ATRASADA: 0, NAO_REALIZADA: 0, PREVISTA: 0 });
 /** O equipamento sem local (não deveria haver) fica numa linha só */
 const SEM_LOCAL_PMOC = "sem";
-const localDe = (e: EquipamentoLido | undefined) => e?.unidade?.id ?? SEM_LOCAL_PMOC;
+const localDe = (e: EquipamentoLido | undefined) => e?.unidade.id ?? SEM_LOCAL_PMOC;
 
 export async function painelPmoc(ctx: ContextoRelatorio): Promise<PainelPmoc> {
   const l = await lerManutencoes(ctx);
@@ -74,7 +74,7 @@ export async function painelPmoc(ctx: ContextoRelatorio): Promise<PainelPmoc> {
   for (const x of l) {
     const e = equipamentos.get(x.equipamentoId), id = localDe(e);
     let local = locais.get(id);
-    if (!local) locais.set(id, local = { id, cliente: nomeCliente(e?.cliente), local: e?.unidade?.nome ?? "Sem local", situacoes: contagemVazia() });
+    if (!local) locais.set(id, local = { id, cliente: nomeCliente(e?.unidade.cliente), local: e?.unidade.nome ?? "Sem local", situacoes: contagemVazia() });
     situacoes[x.situacao]++; local.situacoes[x.situacao]++;
   }
   const vencidas = situacoes.REALIZADA + situacoes.ATRASADA + situacoes.NAO_REALIZADA;
@@ -103,7 +103,7 @@ export async function listaDoPmoc(ctx: ContextoRelatorio, r: RecorteLista): Prom
       return l.map((x) => {
         const e = equipamentos.get(x.equipamentoId), os = x.osId ? ordens.get(x.osId) : null;
         return {
-          id: x.id, pmocId: x.pmocId, osId: os?.id ?? null, numero: os ? os.chamadoNumero ?? os.numero : null, cliente: nomeCliente(e?.cliente), local: e?.unidade?.nome ?? "Sem local", equipamento: e ? rotuloDoEquipamento(e) : "Equipamento",
+          id: x.id, pmocId: x.pmocId, osId: os?.id ?? null, numero: os ? os.chamadoNumero ?? os.numero : null, cliente: nomeCliente(e?.unidade.cliente), local: e?.unidade.nome ?? "Sem local", equipamento: e ? rotuloDoEquipamento(e) : "Equipamento",
           servico: itens.get(x.cronogramaId)?.tipoOs.nome ?? "", dia: x.dia, situacao: x.situacao,
         };
       });
@@ -172,7 +172,7 @@ export async function painelClimatizacao(ctx: ContextoRelatorio, vePmoc: boolean
   ]);
   return {
     pmoc, retornos: retornos.length, garantias: garantias.length, retornoDias, temTipos: tipos > 0,
-    equipamentos: porEquipamento.flatMap(([id, n]) => { const e = equipamentos.get(id); return e ? [{ id, nome: rotuloDoEquipamento(e), cliente: nomeCliente(e.cliente), local: e.unidade?.nome ?? "", retornos: n }] : []; }),
+    equipamentos: porEquipamento.flatMap(([id, n]) => { const e = equipamentos.get(id); return e ? [{ id, nome: rotuloDoEquipamento(e), cliente: nomeCliente(e.unidade.cliente), local: e.unidade.nome, retornos: n }] : []; }),
     tecnicos: porTecnico.map(([id, quantas]) => ({ id, nome: tecnicos.get(id)?.nome ?? "Colaborador", quantas })).sort((a, b) => b.quantas - a.quantas || a.nome.localeCompare(b.nome, "pt-BR")),
   };
 }

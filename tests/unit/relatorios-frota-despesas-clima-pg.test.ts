@@ -70,8 +70,8 @@ describe.skipIf(!URL_PG)("Relatórios: Veículos, Despesas e Climatização (Pos
     await prisma.cliente.createMany({ data: [{ id: "c1", empresaId: "e1", nome: "Hospital Fictício", cpfCnpj: "1" }, { id: "c2", empresaId: "e1", nome: "Escola Fictícia", cpfCnpj: "2" }, { id: "cZ", empresaId: "e2", nome: "Loja Outra", cpfCnpj: "3" }] });
     await prisma.unidade.createMany({ data: [{ id: "l1", empresaId: "e1", clienteId: "c1", nome: "Bloco A" }, { id: "l2", empresaId: "e1", clienteId: "c1", nome: "Bloco B" }, { id: "l3", empresaId: "e1", clienteId: "c2", nome: "Sede" }, { id: "lZ", empresaId: "e2", clienteId: "cZ", nome: "Loja" }] });
     await prisma.tipoOs.createMany({ data: [{ id: "prev", empresaId: "e1", nome: "Preventiva" }, { id: "corr", empresaId: "e1", nome: "Corretiva" }, { id: "prevZ", empresaId: "e2", nome: "Preventiva" }] });
-    const eq = (id: string, unidadeId: string, clienteId: string, empresaId = "e1") => ({ id, empresaId, unidadeId, clienteId, tipo: "SPLIT", marca: "Marca", modelo: "M1", nome: `Split ${id}` });
-    await prisma.equipamento.createMany({ data: [eq("q1", "l1", "c1"), eq("q2", "l1", "c1"), eq("q3", "l2", "c1"), eq("q4", "l3", "c2"), eq("qZ", "lZ", "cZ", "e2")] });
+    const eq = (id: string, unidadeId: string, empresaId = "e1") => ({ id, empresaId, unidadeId, tipo: "AR_CONDICIONADO_SPLIT", marca: "Marca", modelo: "M1", nome: `Split ${id}` });
+    await prisma.equipamento.createMany({ data: [eq("q1", "l1"), eq("q2", "l1"), eq("q3", "l2"), eq("q4", "l3"), eq("qZ", "lZ", "e2")] });
 
     // A frota: v1 é o padrão do João; v4 inativo mas usado; v5 inativo e sem uso (não aparece)
     await prisma.veiculo.createMany({ data: [
@@ -115,7 +115,7 @@ describe.skipIf(!URL_PG)("Relatórios: Veículos, Despesas e Climatização (Pos
     const feito = (atividadeId: string, equipamentoId: string, quando: Date | null) => prisma.atividadeEquipamento.create({ data: { atividadeId, equipamentoId, feito: !!quando, feitoEm: quando } });
     const ex = (id: string, pmocId: string, equipamentoId: string, dataPrevista: Date, ordemServicoId: string | null, periodo = "2026-12") => prisma.pmocExecucao.create({ data: { id, pmocId, cronogramaId: `cr-${pmocId}`, equipamentoId, periodo, dataPrevista, ordemServicoId } });
     await os("oP1", { status: "CONCLUIDA", dataConclusao: dia("10") }); await at("aP1", "oP1", "tC", { dataAgendada: dia("10"), status: "CONCLUIDA", iniciadaEm: dia("10", "09:00"), concluidaEm: dia("10", "11:00") });
-    await feito("aP1", "q1", dia("10", "10:00")); await feito("aP1", "q2", null);
+    await feito("aP1", "q1", dia("10", "10:00"));
     await os("oP2"); await at("aP2", "oP2", "tJ", { dataAgendada: dia("12") }); await feito("aP2", "q3", null);
     await os("oP3", { clienteId: "c2" }); await at("aP3", "oP3", "tJ", { dataAgendada: dia("28") }); await feito("aP3", "q4", null);
     await ex("x1", "pl1", "q1", dia("10"), "oP1"); await ex("x2", "pl1", "q2", dia("10"), "oP1"); await ex("x3", "pl1", "q3", dia("12"), "oP2"); await ex("x4", "pl2", "q4", dia("28"), "oP3");
@@ -123,7 +123,7 @@ describe.skipIf(!URL_PG)("Relatórios: Veículos, Despesas e Climatização (Pos
 
     // Os retornos: a corretiva no q1 dez dias depois do serviço do Carlos (e do João, na equipe)
     await prisma.desempenhoTipoRetorno.create({ data: { empresaId: "e1", tipoOsId: "corr" } });
-    await prisma.atividadeOsTecnico.create({ data: { atividadeId: "aP1", tecnicoId: "tJ" } });
+    await prisma.atividadeTecnico.create({ data: { atividadeId: "aP1", tecnicoId: "tJ" } });
     const corretiva = async (id: string, equipamentoId: string, aberta: Date, extra: Record<string, unknown> = {}) => { await os(id, { criadoEm: aberta, equipamentoId, ...extra }); await at(`a-${id}`, id, "tC", { tipoOsId: "corr", dataAgendada: aberta }); };
     await corretiva("oR1", "q1", dia("20")); await corretiva("oR2", "q1", dia("22"));
     await corretiva("oRorc", "q1", dia("21"), { orcamentoOrigemId: "ocSem" }); // nasceu de orçamento: serviço previsto
@@ -171,7 +171,7 @@ describe.skipIf(!URL_PG)("Relatórios: Veículos, Despesas e Climatização (Pos
     const p = (await cli.painelClimatizacao(c, true)).pmoc!;
     expect(p.meses).toEqual({ de: "2026-12", ate: "2026-12" });
     const da = (sit: string) => ids(c, r("pmoc", { sit }));
-    // q2: a OS foi concluída sem ele
+    // a OS da x2 foi concluída sem o q2
     expect([await da("REALIZADA"), await da("NAO_REALIZADA"), await da("ATRASADA"), await da("PREVISTA")]).toEqual([["x1"], ["x2"], ["x3"], ["x4"]]);
     expect([p.percentual, p.locais.map((l) => l.id)]).toEqual([33, ["l2", "l1", "l3"]]);
     expect((await cli.painelClimatizacao(ctx({ periodo: "todos" }), true)).pmoc!.situacoes).toEqual({ REALIZADA: 1, NAO_REALIZADA: 2, ATRASADA: 1, PREVISTA: 1 });

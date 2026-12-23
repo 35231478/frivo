@@ -26,7 +26,7 @@ export interface Faixa { gte?: Date; lt?: Date }
 interface OsQueVoltou { id: string; numero: string; criadoEm: Date }
 export interface Retorno {
   os: OsQueVoltou; equipamentoId: string;
-  equipamento: { nome: string; marca: string | null; modelo: string | null; patrimonio: string | null };
+  equipamento: { nome: string | null; marca: string | null; modelo: string | null; patrimonio: string | null };
   /** O serviço de onde a OS volta e quem o fez */
   origem: { ordemServicoId: string; numero: string; feitoEm: Date; executores: string[] };
 }

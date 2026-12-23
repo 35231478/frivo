@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, CalendarClock, CheckCircle2, CircleX } from "lucide-react";
 import type { ParamsUrl } from "@/lib/listagem";
@@ -22,7 +23,12 @@ const CARTAO: Record<SituacaoPmoc, { icone: typeof CheckCircle2; dica: string }>
   PREVISTA: { icone: CalendarClock, dica: "A data ainda não chegou." },
 };
 
+/** Os primeiros são os que têm mais atraso */
+const LOCAIS_A_VISTA = 10;
+
 function Pmoc({ pmoc, sp }: { pmoc: PainelPmoc; sp: ParamsUrl }) {
+  const [todos, setTodos] = useState(false);
+  const locais = todos ? pmoc.locais : pmoc.locais.slice(0, LOCAIS_A_VISTA);
   const href = (sit: SituacaoPmoc | null, local?: string) => hrefLista("climatizacao", sp, { lista: "pmoc", sit, local });
   const numero = (l: LocalPmoc, s: SituacaoPmoc) => (l.situacoes[s]
     ? <Link href={href(s, l.id)} prefetch={false} aria-label={`${l.cliente}, ${l.local}, ${ROTULO_PMOC[s]}: ${l.situacoes[s]}. Abrir a lista`} className="tabular-nums text-acento hover:underline">{n(l.situacoes[s])}</Link>
@@ -34,7 +40,7 @@ function Pmoc({ pmoc, sp }: { pmoc: PainelPmoc; sp: ParamsUrl }) {
         {SITUACOES_PMOC.map((s) => <CartaoNumero key={s} id={`pmoc-${s}`} rotulo={ROTULO_PMOC[s]} valor={n(pmoc.situacoes[s])} icone={CARTAO[s].icone} href={href(s)} dica={CARTAO[s].dica} />)}
       </div>
       {pmoc.locais.length > 0 && (
-        <div className="mt-3 -mx-4 -mb-4 border-t border-surface-border max-h-[28rem] overflow-y-auto" data-bloco="pmoc-locais">
+        <div className="mt-3 -mx-4 -mb-4 border-t border-surface-border overflow-hidden rounded-b-[inherit]" data-bloco="pmoc-locais">
           <TabelaPro
             tela="relatorio-pmoc-locais"
             barra={<span className="text-sm text-ink-muted">{pmoc.locais.length === 1 ? "1 local" : `${n(pmoc.locais.length)} locais`}</span>}
@@ -42,13 +48,13 @@ function Pmoc({ pmoc, sp }: { pmoc: PainelPmoc; sp: ParamsUrl }) {
               { id: "cliente", titulo: "Cliente", obrigatoria: true, classe: "truncate" }, { id: "local", titulo: "Local", largura: 240, obrigatoria: true, classe: "truncate" },
               ...SITUACOES_PMOC.map((s) => ({ id: s, titulo: ROTULO_PMOC[s], largura: 130, alinhar: "direita" as const })),
             ]}
-            linhas={pmoc.locais.map((l) => ({
+            linhas={locais.map((l) => ({
               id: l.id, atributos: { "data-local-pmoc": l.id }, titulos: { cliente: l.cliente, local: l.local },
               celulas: { cliente: <span className={PLANILHA.nome}>{l.cliente}</span>, local: <span className={PLANILHA.apagado}>{l.local}</span>, ...Object.fromEntries(SITUACOES_PMOC.map((s) => [s, numero(l, s)])) },
             }))}
             cartoes={
               <div className="p-3 grid grid-cols-1 gap-2">
-                {pmoc.locais.map((l) => (
+                {locais.map((l) => (
                   <div key={l.id} className="card p-3" data-cartao-local={l.id}>
                     <p className="text-sm font-medium text-ink truncate">{l.cliente}</p>
                     <p className="text-xs text-ink-muted truncate">{l.local}</p>
@@ -60,6 +66,11 @@ function Pmoc({ pmoc, sp }: { pmoc: PainelPmoc; sp: ParamsUrl }) {
               </div>
             }
           />
+          {pmoc.locais.length > LOCAIS_A_VISTA && (
+            <button type="button" onClick={() => setTodos(!todos)} aria-expanded={todos} data-todos-locais className="w-full py-2.5 text-sm font-medium text-acento border-t border-surface-border hover:bg-surface-alt">
+              {todos ? "Mostrar menos" : `Mostrar os ${n(pmoc.locais.length)} locais`}
+            </button>
+          )}
         </div>
       )}
     </Bloco>

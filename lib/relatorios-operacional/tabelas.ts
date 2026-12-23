@@ -14,6 +14,7 @@ import type { LinhaPmocRelatorio, LinhaRetornoRelatorio, PainelClimatizacao } fr
 import type { LinhaDespesaRelatorio, PainelDespesasNaTela } from "./despesas-server";
 import type { LinhaFormulario, PainelFormularios, PainelPontuacao } from "./formularios-server";
 import type { PainelMapa } from "./mapa-server";
+import type { NomesRelatorio } from "./opcoes-server";
 import type { LinhaOrcamentoRelatorio, PainelOrcamentos } from "./orcamentos-server";
 import type { LinhaOsRelatorio, PainelOrdens } from "./ordens-server";
 import type { PainelPrazos } from "./prazos-server";
@@ -351,6 +352,11 @@ export function tituloDaLista(r: RecorteLista, nomes: { colab?: string | null; t
   const base = r.lista === "avaliacoes" ? "Avaliações" : r.lista === "periodo" ? "Atividades do período" : `Atividades ${ROTULO_CARTAO[r.lista].toLowerCase()}`;
   return [base, r.nota && `Nota ${r.nota}`, nomes.tipo, nomes.local, nomes.colab, r.em && textoPonto(r.em)].filter(Boolean).join(" · ");
 }
+
+/** Os nomes que vão no título da lista: os do recorte, não os dos filtros da tela */
+export const nomesDaListaAberta = (n: NomesRelatorio) => ({
+  form: n.form, pergunta: n.pergunta, local: n.local, colab: n.listaColab, tipo: n.listaTipo, veiculo: n.listaVeiculo, categoria: n.listaCategoria, equipamento: n.listaEquipamento,
+});
 
 export const TITULO_ABA: Record<AbaRelatorio, string> = {
   atividades: "Relatório de atividades", avaliacoes: "Relatório de avaliações", colaboradores: "Relatório de colaboradores",

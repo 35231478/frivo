@@ -26,7 +26,7 @@ export function AbaVeiculos({ painel, sp }: { painel: PainelVeiculos; sp: Params
         <CartaoNumero id="vei-manutencao" rotulo="Em manutenção" valor={n(painel.manutencao)} icone={Wrench} href={href("vei-manutencao")} dica="Em manutenção hoje e sem uso no período." />
         <CartaoNumero id="vei-todos" rotulo="Total de veículos" valor={n(painel.total)} icone={Car} href={href("vei-todos")} dica="O veículo inativo só conta se foi usado no período." />
         <CartaoNumero id="vei-usos" rotulo="Dias de uso" valor={n(painel.usos)} icone={CalendarDays} href={href("vei-usos")} dica="Cada dia de cada veículo conta uma vez." />
-        <CartaoNumero id="vei-tempo" rotulo="Tempo percorrido" valor={textoHorasMin(painel.horas)} icone={Route} href={href("vei-usos")} dica="Do “A caminho” ao “Cheguei” das atividades com veículo. Deslocamentos simultâneos contam uma vez." />
+        <CartaoNumero longo id="vei-tempo" rotulo="Tempo percorrido" valor={textoHorasMin(painel.horas)} icone={Route} href={href("vei-usos")} dica="Do “A caminho” ao “Cheguei” das atividades com veículo. Deslocamentos simultâneos contam uma vez." />
       </div>
       <Bloco id="veiculos-dia" titulo="Histórico de uso" sub={painel.serie.porMes ? "Dias de uso por mês" : "Veículos usados por dia"} href={href("vei-usos")}>
         <GraficoPontos serie={painel.serie} tipo="barras" nome={painel.serie.porMes ? "Dias de uso" : "Veículos"} formatar={n} hrefDe={(em) => href("vei-usos", { em })} />

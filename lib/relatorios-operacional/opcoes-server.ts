@@ -80,11 +80,6 @@ export async function nomesDoRelatorio(ctx: ContextoRelatorio, r: RecorteLista |
   };
 }
 
-/** Os nomes que vão no título da lista: os do recorte, não os dos filtros da tela */
-export const nomesDaListaAberta = (n: NomesRelatorio) => ({
-  form: n.form, pergunta: n.pergunta, local: n.local, colab: n.listaColab, tipo: n.listaTipo, veiculo: n.listaVeiculo, categoria: n.listaCategoria, equipamento: n.listaEquipamento,
-});
-
 /** O cabeçalho do Exportar: só os filtros que a aba usa */
 export function filtrosPorExtenso(aba: AbaRelatorio, periodo: string, n: NomesRelatorio): string[] {
   const texto: Record<ParamFiltro, string | null> = {

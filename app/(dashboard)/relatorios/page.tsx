@@ -20,9 +20,9 @@ import { painelOrcamentos } from "@/lib/relatorios-operacional/orcamentos-server
 import { painelOrdens } from "@/lib/relatorios-operacional/ordens-server";
 import { painelPrazos } from "@/lib/relatorios-operacional/prazos-server";
 import { painelVeiculos } from "@/lib/relatorios-operacional/veiculos-server";
-import { nomesDaListaAberta, nomesDoRelatorio, opcoesDoRelatorio } from "@/lib/relatorios-operacional/opcoes-server";
+import { nomesDoRelatorio, opcoesDoRelatorio } from "@/lib/relatorios-operacional/opcoes-server";
 import { listaDoNumero, painelAtividades, painelAvaliacoes, painelColaboradores } from "@/lib/relatorios-operacional/servidor";
-import { tituloDaLista } from "@/lib/relatorios-operacional/tabelas";
+import { nomesDaListaAberta, tituloDaLista } from "@/lib/relatorios-operacional/tabelas";
 
 export const metadata: Metadata = { title: "Relatórios" };
 

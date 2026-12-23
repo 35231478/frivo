@@ -237,7 +237,8 @@ export type ListaDoNumero = { pagina: number; total: number } & (
   | { tipo: "usos"; linhas: LinhaUsoRelatorio[]; horas: number }
   | { tipo: "despesas"; linhas: LinhaDespesaRelatorio[]; valor: number }
   | { tipo: "pmoc"; linhas: LinhaPmocRelatorio[] }
-  | { tipo: "retornos" | "garantias"; linhas: LinhaRetornoRelatorio[] }
+  | { tipo: "retornos"; linhas: LinhaRetornoRelatorio[] }
+  | { tipo: "garantias"; linhas: LinhaRetornoRelatorio[] }
 );
 
 const selectLinha = (agora: Date) => ({
