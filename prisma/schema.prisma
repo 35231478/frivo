@@ -8947,6 +8947,8 @@ model Pmoc {
   artId String? @map("art_id")
   art   Art?    @relation(fields: [artId], references: [id], onDelete: SetNull)
 
+  /// D-28: a aprovação de cada mês pelo RT no sistema (opcional)
+  aprovacoesMes PmocAprovacaoMes[]
   @@index([artId])
 
   @@index([empresaId, ativo])
@@ -9098,6 +9100,29 @@ model ArtRenovacao {
 //  - PmocConfiguracao: o padrão da EMPRESA — quantos dias antes avisar e o texto técnico dos planos novos.
 // ─────────────────────────────────────────────
 
+/// D-28: o RT do plano aprova o registro do mês no sistema (opcional; não substitui a assinatura). Desfazer marca
+/// `ativo = false` e guarda quando; aprovar de novo reativa com a data nova.
+model PmocAprovacaoMes {
+  id            String    @id @default(cuid())
+  empresaId     String    @map("empresa_id")
+  pmocId        String    @map("pmoc_id")
+  /// "AAAA-MM"
+  mes           String
+  rtTecnicoId   String?   @map("rt_tecnico_id")
+  rtNome        String    @map("rt_nome")
+  rtRegistro    String?   @map("rt_registro")
+  aprovadoPorId String?   @map("aprovado_por_id")
+  aprovadoEm    DateTime  @default(now()) @map("aprovado_em")
+  ativo         Boolean   @default(true)
+  desfeitoEm    DateTime? @map("desfeito_em")
+
+  pmoc Pmoc @relation(fields: [pmocId], references: [id], onDelete: Cascade)
+
+  @@unique([pmocId, mes])
+  @@index([empresaId])
+  @@map("pmoc_aprovacoes_mes")
+}
+
 model PmocHistorico {
   id        String   @id @default(cuid())
   pmocId    String   @map("pmoc_id")
@@ -9143,6 +9168,8 @@ model LaudoQualidadeAr {
   /// "CONFORME" | "NAO_CONFORME" (texto, sem enum)
   resultado       String
   observacao      String?  @db.Text
+  /// D-25: os valores medidos, opcionais ({ co2, temperatura, umidade, velocidade, aerodispersoides, fungos, relacaoIE })
+  parametros      Json?
   arquivoNome     String   @map("arquivo_nome")
   arquivoTipo     String   @map("arquivo_tipo")
   arquivoTamanho  Int      @map("arquivo_tamanho")
