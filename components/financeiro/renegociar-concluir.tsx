@@ -126,7 +126,7 @@ export function ConcluirRenegociacao({ titulo, passos, clienteId, clienteNome, c
           <Button onClick={onPronto} data-concluir-renegociacao>Concluir</Button>
         </>
       )}>
-      <section className="max-w-3xl mx-auto bg-white border border-surface-border rounded-card p-4 sm:p-5 space-y-4">
+      <section className="bg-white border border-surface-border rounded-card p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center gap-3">
           <CheckCircle2 className="w-6 h-6 text-ok-texto shrink-0" />
           <h3 className="flex-1 min-w-0 font-semibold text-ink">Renegociação {criada.numero} criada</h3>
