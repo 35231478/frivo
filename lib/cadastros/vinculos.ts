@@ -8,12 +8,14 @@ import type { ModeloCadastro } from "@/lib/cadastros/registro";
  * histórico, porque excluir apagaria ou soltaria o vínculo. Tabela nova com chave para o cadastro entra sozinha.
  */
 
-/** As linhas que são do próprio cadastro (itens do kit, etapas do modelo): saem junto com ele e não contam como uso */
+/** As linhas (o modelo, ou "Modelo.campo") que são do próprio cadastro (itens do kit, etapas do modelo): saem junto com ele e não contam como uso */
 const PROPRIAS: Partial<Record<ModeloCadastro, readonly string[]>> = {
   servico: ["ServicoMaterial", "ServicoMaterialEquipamento"],
   tabelaPreco: ["TabelaPrecoItem"],
   prazoTemplate: ["PrazoEtapaTemplate"],
   kitMaterial: ["KitMaterialItem"],
+  // Do próprio acesso da pessoa: o convite dela, as preferências, os aparelhos e o que ela já leu
+  usuario: ["ConviteAcesso.usuarioId", "PreferenciaUsuario", "PushSubscription", "PushEnvio", "AppPrimeiroAcessoRegistro", "WhatsappLeitura", "ConversaLeitura.usuarioId", "ConversaLeituraCanal.usuarioId", "OsComentarioLeitura", "AppMetrica"],
 };
 /** Colunas que guardam o id sem chave estrangeira no banco */
 const SEM_CHAVE: Partial<Record<ModeloCadastro, readonly [modelo: string, campo: string, lista?: boolean][]>> = {
@@ -22,6 +24,20 @@ const SEM_CHAVE: Partial<Record<ModeloCadastro, readonly [modelo: string, campo:
   categoriaProduto: [["ContagemEstoque", "categoriaProdutoId"]],
   tipoOs: [["ContratoRecorrenciaLocal", "tipoOsId"]],
 };
+
+/**
+ * O usuário é citado em mais de cem colunas sem chave (criadoPorId, usuarioId, conferidoPorId…): são achadas pelo nome,
+ * lido do schema, para uma tabela nova entrar sozinha.
+ */
+const COLUNA_DE_USUARIO = /(usuario|autor|por|responsavel|criador|vendedor|solicitante)Id$/i;
+function colunasSemChave(modelo: ModeloCadastro): readonly (readonly [string, string, boolean?])[] {
+  if (modelo !== "usuario") return SEM_CHAVE[modelo] ?? [];
+  return Prisma.dmmf.datamodel.models.flatMap((m) => {
+    const comChave = new Set(m.fields.flatMap((f) => f.relationFromFields ?? []));
+    return m.fields.filter((f) => f.kind === "scalar" && f.type === "String" && !comChave.has(f.name) && COLUNA_DE_USUARIO.test(f.name))
+      .map((f) => [m.name, f.name, f.isList] as const);
+  });
+}
 
 /** Nome de cada tabela para quem lê o aviso: [um, vários]. O que não estiver aqui soma em "outro registro" */
 const NOMES: Record<string, [string, string]> = {
@@ -48,6 +64,8 @@ const NOMES: Record<string, [string, string]> = {
   RegraFiscalProduto: ["regra fiscal", "regras fiscais"], RetornoProgramado: ["retorno programado", "retornos programados"], Servico: ["serviço", "serviços"],
   ServicoMaterial: ["serviço (materiais padrão)", "serviços (materiais padrão)"], ServicoMaterialEquipamento: ["serviço (material por equipamento)", "serviços (material por equipamento)"],
   TabelaPrecoItem: ["tabela de preços", "tabelas de preços"], TabelaPrecoReajuste: ["reajuste registrado", "reajustes registrados"], Tecnico: ["colaborador", "colaboradores"],
+  AgendamentoRelatorio: ["envio de relatório", "envios de relatório"], ComissaoLancamento: ["lançamento de comissão", "lançamentos de comissão"],
+  ConversaSetorAtendente: ["setor de atendimento", "setores de atendimento"], Projeto: ["projeto", "projetos"], ProjetoPendencia: ["pendência de projeto", "pendências de projeto"],
   TipoProblema: ["tipo de problema", "tipos de problema"], Usuario: ["usuário", "usuários"],
 };
 const OUTRO: [string, string] = ["outro registro", "outros registros"];
@@ -66,20 +84,24 @@ export function consultasDeVinculo(modelo: ModeloCadastro): { modelo: string; wh
     for (const f of m.fields) {
       if (f.kind !== "object" || f.type !== alvo.name) continue;
       const fk = f.relationFromFields?.[0];
+      if (fk && PROPRIAS[modelo]?.includes(`${m.name}.${fk}`)) continue;
       if (fk) saida.push({ modelo: m.name, where: (id) => ({ [fk]: id }) });
       // Muitos para muitos (ex.: competências do colaborador): os dois lados são lista
       else if (f.isList && alvo.fields.some((g) => g.relationName === f.relationName && g.type === m.name && g.isList && g !== f))
         saida.push({ modelo: m.name, where: (id) => ({ [f.name]: { some: { id } } }) });
     }
   }
-  for (const [m, campo, lista] of SEM_CHAVE[modelo] ?? []) saida.push({ modelo: m, where: (id) => ({ [campo]: lista ? { has: id } : id }) });
+  for (const [m, campo, lista] of colunasSemChave(modelo)) if (!PROPRIAS[modelo]?.some((p) => p === m || p === `${m}.${campo}`)) saida.push({ modelo: m, where: (id) => ({ [campo]: lista ? { has: id } : id }) });
   return saida;
 }
 
 /** Onde o registro está ligado, em qualquer situação (ativo, cancelado, histórico). Vazio = nada usa */
 export async function vinculosDoRegistro(modelo: ModeloCadastro, id: string): Promise<{ rotulo: string; total: number }[]> {
   const consultas = consultasDeVinculo(modelo);
-  const totais = await Promise.all(consultas.map((c) => contador(c.modelo).count({ where: c.where(id) })));
+  // Em grupos: o usuário tem mais de duzentas consultas, e todas de uma vez esgotariam as conexões do banco
+  const totais: number[] = [];
+  for (let i = 0; i < consultas.length; i += 25)
+    totais.push(...await Promise.all(consultas.slice(i, i + 25).map((c) => contador(c.modelo).count({ where: c.where(id) }))));
   const soma = new Map<[string, string], number>();
   const porNome = new Map<string, [string, string]>();
   consultas.forEach((c, i) => {

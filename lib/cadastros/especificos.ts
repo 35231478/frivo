@@ -67,6 +67,8 @@ export interface RegrasCadastro {
   editar?: (existente: Registro, dados: Record<string, unknown>, ator: Ator) => Promise<Gravacao>;
   /** Motivo que impede inativar (ativo=false) ou reativar (ativo=true); null = pode. */
   bloqueioAtivo?: (registro: Registro, ativo: boolean, ator: Pick<Ator, "id" | "empresaId" | "role" | "permissoes">) => Promise<string | null>;
+  /** Motivo que impede EXCLUIR de vez, além do que impede inativar e de estar em uso; null = pode */
+  bloqueioExcluir?: (registro: Registro) => string | null;
   impacto?: (registro: Registro, empresaId: string) => Promise<ImpactoEspecifico>;
 }
 
@@ -265,7 +267,7 @@ const usuarios: RegrasCadastro = {
   },
   async bloqueioAtivo(u, ativo, ator) {
     if (!ativo && u.id === ator.id) return "Não é possível inativar o próprio usuário.";
-    if (!ativo && u.role === "ADMIN") {
+    if (!ativo && u.ativo && u.role === "ADMIN") {
       const admins = await prisma.usuario.count({ where: { empresaId: ator.empresaId, role: "ADMIN", ativo: true } });
       if (admins <= 1) return "É o último administrador ativo da empresa: inativá-lo deixaria a empresa sem administrador.";
     }
@@ -276,6 +278,8 @@ const usuarios: RegrasCadastro = {
       return MSG_LIMITE_CONTADORES;
     return null;
   },
+  // Quem já entrou deixou registro (acessos, assinaturas, avisos): sai com Inativar, e o histórico continua com o nome
+  bloqueioExcluir: (u) => (u.ultimoAcesso ? "Este usuário já acessou o sistema. Para tirar o acesso, inative." : null),
   async impacto(u, empresaId) {
     const [os, pedidos] = await Promise.all([
       prisma.ordemServico.count({ where: { empresaId, responsavelId: u.id, status: { notIn: ["CONCLUIDA", "CANCELADA"] } } }),
