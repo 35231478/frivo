@@ -67,7 +67,7 @@ const NOTAS: NotaLinha[] = [
   linha({ id: "nF", status: "CANCELADO", numero: "2026000100", valorServicos: 40 }),
 ];
 const DADOS = (o: Partial<DadosCentral> = {}): DadosCentral => ({
-  notas: NOTAS, total: NOTAS.length, pagina: 1, porPagina: 50,
+  emAberto: undefined, notas: NOTAS, total: NOTAS.length, pagina: 1, porPagina: 50,
   resumo: { aberto: { q: 2, v: 1500 }, transmissao: { q: 1, v: 70 }, emitidas: { q: 2, v: 1630 }, falha: { q: 1, v: 300 }, canceladas: { q: 1, v: 40 }, total: { q: 2, v: 1630 } },
   filtros: { q: "", situacao: "", ambiente: "", periodo: { tipo: "mes", mes: "2026-03", de: null, ate: null, rotulo: "Março de 2026" } },
   ...o,
