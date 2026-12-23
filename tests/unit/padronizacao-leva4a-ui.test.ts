@@ -172,7 +172,7 @@ describe("QR Codes (lista)", () => {
         await abrir(GERENCIA);
         expect(linhas(), qs).toEqual(esperadas);
       }
-      expect(txt($("[data-lista-vazia]"))).toContain("Nenhum QR Code encontrado");
+      expect(txt($("[data-lista-vazia]"))).toContain("Nenhum resultado com estes filtros.Limpar filtros");
     } finally { nav.qs = ""; }
   });
 

@@ -212,7 +212,7 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
   it("lista vazia usa o componente da casa e fala da busca", async () => {
     await abrirLista(permissoesTotais(), []);
     expect($("[data-lista-vazia]")).toBeTruthy();
-    expect(txt($("[data-lista-vazia]"))).toContain("Nenhum contrato encontrado");
+    expect(txt($("[data-lista-vazia]"))).toContain("Nenhum contrato cadastrado. Novo contrato");
     expect($("[data-tabela-contratos]")).toBeNull();
   });
 

@@ -227,8 +227,8 @@ describe("busca ao vivo", () => {
     nav.definir("q=zzz");
     await montar();
     expect($("[data-lista-vazia]")).toBeTruthy();
-    expect(texto()).toContain("Nenhum produto encontrado");
-    expect(texto()).toContain("Nada combina com “zzz”");
+    expect(texto()).toContain("Nenhum resultado para “zzz”.");
+    expect($("[data-limpar-sem-resultado]")).toBeTruthy();
     expect($("[data-paginacao]")).toBeNull();
   });
 

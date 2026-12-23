@@ -194,7 +194,7 @@ describe("A tela do relatório: os três estados", () => {
     await montar({ linhas: [], semPrazo: 7 });
     expect($("[data-tabela-cumprimento]")).toBeNull();
     expect(txt($("[data-lista-vazia]"))).toContain("Nenhum prazo a relatar no período");
-    expect(txt($("[data-lista-vazia]"))).toContain("As 7 OS abertas no período ainda não têm prazo decidido: sem prazo definido, ou com o prazo ainda correndo.");
+    expect(txt($("[data-lista-vazia]"))).toContain("Nenhum prazo a relatar no período.7 OS abertas no período sem prazo definido ou com o prazo correndo.");
     await montar({ linhas: [], semPrazo: 1 });
     expect(txt($("[data-lista-vazia]"))).toContain("A OS aberta no período ainda não tem prazo decidido");
     await montar({ linhas: [], semPrazo: 0 });

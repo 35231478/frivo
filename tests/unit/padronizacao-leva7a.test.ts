@@ -61,8 +61,8 @@ describe("as filas na tabela da casa", () => {
       expect(src).toMatch(/<TabelaPro\s/);
       expect(src).toContain(`tela="${tela}"`);
       expect(src).toMatch(/<ul className="divide-y divide-surface-border" data-cartoes>/);
-      expect(src).toContain('import { ListaVazia } from "@/components/listagem/listagem-ui";');
-      expect(src).toContain("<ListaVazia mensagem=");
+      expect(src).toMatch(/import \{[^}]*\bPrimeiraVez\b[^}]*\} from "@\/components\/ui\/sem-dado";/);
+      expect(src).toMatch(/<PrimeiraVez\b[^]{0,60}?frase=/);
       // a tabela escrita à mão saiu
       expect(src).not.toMatch(/<table/);
       expect(src).not.toMatch(/<thead/);

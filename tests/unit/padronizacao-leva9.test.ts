@@ -210,7 +210,7 @@ describe("as listas são as da casa", () => {
 
   it("lista vazia é a da casa em todas as telas", () => {
     for (const arq of [C.painel, C.ficha, C.revisao, C.premiacoes, C.configuracao, C.fechamento]) {
-      expect(ler(arq), arq).toContain("<ListaVazia");
+      expect(ler(arq), arq).toMatch(/<(PrimeiraVez|SemResultado)\b/);
     }
   });
 });

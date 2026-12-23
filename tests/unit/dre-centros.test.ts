@@ -162,6 +162,6 @@ describe("a tela", () => {
     expect($("[data-exportar='pdf']")!.getAttribute("target")).toBe("_blank");
     act(() => root.unmount()); caixa.remove();
     await montar({ quantidade: 0, colunas: [], resumo: [D.resumo[D.resumo.length - 1]] });
-    expect(txt($("[data-vazio]"))).toBe("Nenhum lançamento neste período.");
+    expect(txt($("[data-vazio]"))).toBe("Nenhum lançamento neste período.Escolha outro período.");
   });
 });

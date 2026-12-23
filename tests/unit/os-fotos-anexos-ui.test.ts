@@ -117,7 +117,7 @@ describe("galeria por equipamento", () => {
     expect(txt(secao("eqA"))).toContain("Daikin FTXS · TAG AC-01");
     expect(fotosDa("eqA")).toEqual(["EXECUCAO:f1", "EXECUCAO:f2"]);
     expect(fotosDa("eqB")).toEqual([]);
-    expect(txt($("[data-secao-vazia]", secao("eqB")))).toBe("Nenhuma foto deste equipamento ainda.");
+    expect(txt($("[data-secao-vazia]", secao("eqB")))).toBe("Nenhuma foto deste equipamento.");
     expect(fotosDa("GERAL")).toEqual(["ANEXO:an0", "ANEXO:an1"]);
     expect(txt($("[data-resumo-fotos]"))).toBe("4 fotos em 1 equipamento · 1 documento");
   });

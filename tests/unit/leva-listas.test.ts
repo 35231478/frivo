@@ -355,8 +355,7 @@ describe("listas renderizadas no servidor", () => {
     const h = await html(() => import("@/app/(dashboard)/clientes/page"), "busca=11222330");
     expect(linhasDe(h, "data-cartao")).toEqual(["c31"]);
     const v = await html(() => import("@/app/(dashboard)/clientes/page"), "busca=zzz");
-    expect(v).toContain("Nenhum cadastro encontrado");
-    expect(v).toContain("Nada combina com “zzz”");
+    expect(v).toContain("Nenhum resultado para “zzz”.");
     logar(permissoesTotais(), "e2");
     expect(linhasDe(await html(() => import("@/app/(dashboard)/clientes/page"), ""), "data-cartao")).toEqual(["cB"]);
   });
@@ -390,8 +389,7 @@ describe("listas renderizadas no servidor", () => {
     expect(h).toMatch(/data-total-lista[^>]*>130</); // o total no cabeçalho
     expect(h).toContain("Últimos 12 meses");
     const v = await html(() => import("@/app/(dashboard)/ordens/page"), "de=2000-01-01&ate=2000-01-31");
-    expect(v).toContain("Nenhuma OS encontrada");
-    expect(v).toContain("01/01/2000 a 31/01/2000");
+    expect(v).toContain("Nenhuma OS no período (01/01/2000 a 31/01/2000).");
     expect(v).toContain("Pesquisar ordens de serviço");
   });
 

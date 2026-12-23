@@ -226,7 +226,7 @@ describe("Formulários", () => {
     expect(txt($("[data-total-formularios]"))).toBe("1 formulário");
     await digitar($("[data-formularios] input[placeholder='Pesquisar formulário']"), "zzz");
     expect(linhas()).toEqual([]);
-    expect(txt($("[data-lista-vazia]"))).toContain("Nenhum formulário encontrado");
+    expect(txt($("[data-lista-vazia]"))).toContain("Nenhum resultado para “zzz”.Limpar filtros");
   });
 
   it("sem nenhum formulário: estado vazio próprio (e o botão de criar para quem gerencia)", async () => {
@@ -409,7 +409,7 @@ describe("Modelos de e-mail", () => {
 
   it("sem modelo nenhum e sem a permissão: não oferece carregar (só o aviso)", async () => {
     await abrir(SO_VE, []);
-    expect(txt($("[data-sem-modelos]"))).toContain("Nenhum modelo próprio: os e-mails saem com o texto padrão.");
+    expect(txt($("[data-sem-modelos]"))).toContain("Nenhum modelo próprio.Os e-mails saem com o texto padrão.");
     expect($("[data-carregar-padroes]")).toBeNull();
     expect(somenteLeitura()).toEqual([SOMENTE_LEITURA]);
   });

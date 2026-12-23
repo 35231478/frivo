@@ -153,7 +153,7 @@ describe("Mapa: última posição conhecida de cada técnico", () => {
   it("rastreamento LIGADO e ninguém enviou ainda: mapa vazio com a explicação, todos em 'sem localização'", async () => {
     await abrirMapa(resposta([tecnico("tAna", "Ana Dias", null), tecnico("tZe", "Zé Lima", null)]));
     expect(mapa().getAttribute("data-marcadores")).toBe("");
-    expect(texto($("[data-sem-posicoes]"))).toBe("Nenhuma posição recebida ainda. Ela chega quando o técnico abre o app.");
+    expect(texto($("[data-sem-posicoes]"))).toBe("Nenhuma posição recebida.Ela chega quando o colaborador abre o app.");
     expect($("[data-enquadrar]")).toBeNull();
     expect($("[data-legenda-frescor]")).toBeNull();
     expect($$("[data-tecnico-sem-posicao]")).toHaveLength(2);
@@ -170,7 +170,7 @@ describe("Mapa: última posição conhecida de cada técnico", () => {
     expect($<HTMLAnchorElement>("[data-ir-app-colaborador]")!.getAttribute("href")).toBe("/equipes/app-colaborador");
     expect($("[data-sem-localizacao]")).toBeNull(); // não lista ninguém como "sem localização": não há o que esperar
     expect($("[data-sem-posicoes]")).toBeNull();
-    expect(texto($("[data-aviso-lgpd-mapa]"))).toBe("Localização é dado pessoal: ligue só com o consentimento dos técnicos.");
+    expect(texto($("[data-aviso-lgpd-mapa]"))).toBe("Localização é dado pessoal: ligue só com o consentimento dos colaboradores.");
     act(() => root.unmount()); caixa.remove();
     await abrirMapa(resposta([], false), false);
     expect($("[data-ir-app-colaborador]")).toBeNull();

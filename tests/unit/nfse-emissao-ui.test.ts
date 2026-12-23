@@ -197,7 +197,7 @@ describe("as notas da medição", () => {
   it("erro ao carregar (ou resposta sem a lista): mostra a mensagem, não quebra a tela", async () => {
     lista = { erro: "Sem permissão para esta ação. Fale com o administrador." } as any;
     await montar();
-    expect(texto(caixa)).toBe("Sem permissão para esta ação. Fale com o administrador.");
+    expect(texto(caixa)).toBe("Sem permissão para ver as notas.O administrador da empresa libera o acesso em Configurações.");
     act(() => root.unmount()); caixa.remove();
     lista = {} as any;
     await montar();
@@ -207,7 +207,7 @@ describe("as notas da medição", () => {
   it("medição sem notas: avisa", async () => {
     lista = { ...lista, notas: [] };
     await montar();
-    expect(texto(document.querySelector("[data-nfse-notas]"))).toContain("Nenhuma nota emitida ainda.");
+    expect(texto(document.querySelector("[data-nfse-notas]"))).toContain("Nenhuma nota emitida.");
   });
 });
 

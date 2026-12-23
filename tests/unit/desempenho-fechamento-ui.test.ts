@@ -110,7 +110,7 @@ describe("Fechamento do mês e folha de bônus", () => {
     expect($('[data-folha] [data-dica][aria-label="Ajuda: Folha de bônus"]')).toBeTruthy();
     expect($("[data-exportar]")).toBeNull(); // só mês fechado exporta
     expect($("[data-reabrir]")).toBeNull();
-    expect(texto($("[data-historico] [data-lista-vazia]"))).toContain("Nenhum mês foi fechado ainda.");
+    expect(texto($("[data-historico] [data-lista-vazia]"))).toContain("Nenhum mês fechado.");
   });
 
   it("PREMIAÇÃO: quem ganha e POR QUÊ (o critério do desempate); prêmio dividido tem aviso; sem ninguém acima da meta, sem ganhador", async () => {
@@ -236,7 +236,7 @@ describe("Fechamento do mês e folha de bônus", () => {
     responder(`GET /api/desempenho/fechamentos?mes=${ATUAL}`, { erro: "Sem permissão para esta ação. Fale com o administrador." }, 403);
     await clicar("[data-mes-seguinte]");
     expect(enviados("GET", "/fechamentos?mes=").map((p) => p.url)).toEqual([`/api/desempenho/fechamentos?mes=${MES}`, `/api/desempenho/fechamentos?mes=${ATUAL}`]);
-    expect(texto($("[data-erro-fechamento]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
+    expect(texto($("[data-erro-fechamento]"))).toBe("Sem permissão para ver o fechamento.O administrador da empresa libera o acesso em Configurações.");
     expect(($("[data-mes-seguinte]") as HTMLButtonElement).disabled).toBe(true);
     expect($("[data-folha]")).toBeNull();
   });
@@ -396,7 +396,7 @@ describe("App do técnico: a vista Desempenho", () => {
     expect(texto($("[data-sem-regra]"))).toBe("O perfil Preventiva ainda não tem regra neste mês: não há escore.");
     act(() => root.unmount()); caixa.remove();
     await abrir({ erro: "Sessão encerrada. Entre de novo." }, 401);
-    expect(texto($("[data-erro-desempenho]"))).toBe("Não foi possível carregar o desempenho. Tente de novo.");
+    expect(texto($("[data-erro-desempenho]"))).toBe("Não foi possível carregar o desempenho. Tentar de novo");
     act(() => root.unmount()); caixa.remove();
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
     const { DesempenhoTecnico } = await import("@/components/tecnico/desempenho");

@@ -75,8 +75,8 @@ describe("as telas no padrão da casa", () => {
 
   it("leads: lista vazia e paginação são as da casa", () => {
     const src = ler(LEADS);
-    expect(src).toContain('import { ListaVazia } from "@/components/listagem/listagem-ui";');
-    expect(src).toContain("<ListaVazia mensagem=");
+    expect(src).toContain('import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";');
+    expect(src).toContain("<PrimeiraVez frase=");
     expect(src).toContain("<PaginacaoUrl");
   });
 

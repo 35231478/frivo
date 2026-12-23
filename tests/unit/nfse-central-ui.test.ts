@@ -207,10 +207,10 @@ describe("período, busca e filtros (na URL)", () => {
     expect(ultimaUrl()).toContain("ambiente=PRODUCAO");
   });
 
-  it("vazio: mensagem do período e 'Limpar busca'", async () => {
+  it("pesquisa sem resultado: diz o texto pesquisado e oferece 'Limpar pesquisa'", async () => {
     await tela(DADOS({ notas: [], total: 0, filtros: { ...DADOS().filtros, q: "xyz" } }));
-    expect(txt($("[data-lista-vazia]"))).toContain("Nenhuma nota em março de 2026");
-    await clicar([...caixa.querySelectorAll("button")].find((b) => txt(b) === "Limpar busca")!);
+    expect(txt($("[data-lista-vazia]"))).toContain("Nenhum resultado para “xyz”.Limpar pesquisa");
+    await clicar([...caixa.querySelectorAll("button")].find((b) => txt(b) === "Limpar pesquisa")!);
     expect(ultimaUrl()).toBe("/financeiro/notas-fiscais");
   });
 });
@@ -409,7 +409,7 @@ describe("gaveta de detalhes", () => {
     await act(async () => root.unmount()); caixa.remove();
     await tela();
     await clicar($('[data-acao="detalhes"]', linhaTabela("nC")));
-    expect(txt($("[data-gaveta-erro]", document.body))).toBe("Nota não encontrada. Atualize a página.");
+    expect(txt($("[data-gaveta-erro]", document.body))).toBe("Não foi possível carregar a nota.Nota não encontrada. Tentar de novo");
   });
 
   it("enviando com aviso do envio (sem resposta ainda): não aparece como 'motivo da rejeição'; reconsultar no rodapé", async () => {

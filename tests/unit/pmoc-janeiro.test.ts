@@ -14,7 +14,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import fs from "node:fs";
 import path from "node:path";
 import { pmocDaOs, registroRt, rtDoRelatorio, tipoRelatorioGeral, type PmocDaOs } from "@/lib/pmoc-rt-relatorio";
-import { contarCobertos, cobertoPeloPlano, errosPublicacao, mensagemListaVazia, situacaoNoPlano } from "@/lib/pmoc";
+import { contarCobertos, cobertoPeloPlano, errosPublicacao, situacaoNoPlano } from "@/lib/pmoc";
 import { linhasAssinaturaRt } from "@/lib/pmoc-documento-pdf";
 import { montarRelatorioOs, type OsParaRelatorio } from "@/lib/relatorio-os/dados";
 import { CONFIG_RELATORIO_PADRAO } from "@/lib/relatorio-os/config";
@@ -148,15 +148,10 @@ describe("o equipamento que o plano cobre (lib/pmoc › situacaoNoPlano)", () =>
 });
 
 describe("lista de PMOC: a mensagem do vazio", () => {
-  it("com busca: nada combina; com filtro de situação: troque o filtro; sem filtro: o convite (ou o aviso a quem não cria)", () => {
-    expect(mensagemListaVazia({ busca: "Delta", status: "EXPIRADO" }, true)).toBe("Nada combina com “Delta”.");
-    expect(mensagemListaVazia({ busca: "", status: "EXPIRADO" }, true)).toBe("Nenhum plano nesta situação. Troque o filtro de status para ver os outros.");
-    expect(mensagemListaVazia({ busca: "", status: "" }, true)).toBe("Crie o primeiro plano em “Novo PMOC”.");
-    expect(mensagemListaVazia({ busca: "", status: "" }, false)).toBe("Ainda não há planos cadastrados.");
-  });
   it("a página usa a mensagem, conta só os cobertos e mostra 'Inativo' também no celular", () => {
     const f = fonte("app/(dashboard)/pmoc/page.tsx");
-    expect(f).toMatch(/mensagemListaVazia\(f, podeCriar\)/);
+    expect(f).toMatch(/<SemResultado busca=\{f\.busca\}/);
+    expect(f).toMatch(/<PrimeiraVez\b[^]{0,60}frase="Nenhum PMOC cadastrado/);
     expect(f).toMatch(/contarCobertos\(/);
     expect(f).not.toMatch(/_count: \{ select: \{ equipamentos/);
     expect(f.slice(f.indexOf("data-cartoes"), f.indexOf("TabelaProUrl", f.indexOf("data-cartoes")))).toMatch(/data-selo-inativo/);

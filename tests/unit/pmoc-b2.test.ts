@@ -20,7 +20,7 @@ import {
 import { montarCumprimento, montarDocumento, type DadosDocumento, type EquipamentoDoDocumento } from "@/lib/pmoc-documento";
 import { gerarPdfDocumento } from "@/lib/pmoc-documento-pdf";
 import { itemPendencia, painelDePendencias, type DadosPendencias } from "@/lib/alertas/pendencias";
-import { lerFiltrosPmoc, mensagemListaVazia } from "@/lib/pmoc";
+import { lerFiltrosPmoc } from "@/lib/pmoc";
 
 const HOJE = "2027-03-15";
 const AGORA = new Date("2027-03-15T15:00:00.000Z"); // 15/03/2027, 12:00 em Brasília
@@ -229,8 +229,6 @@ describe("B5: o Painel de Pendências e a lista", () => {
     expect(lerFiltrosPmoc({ atrasadas: "1" }).atrasadas).toBe(true);
     expect(lerFiltrosPmoc({}).atrasadas).toBe(false);
     expect(lerFiltrosPmoc({ atrasadas: "0" }).atrasadas).toBe(false); // só "1" liga
-    expect(mensagemListaVazia({ busca: "", status: "", atrasadas: true }, true)).toBe("Nenhum plano com OS atrasada.");
-    expect(mensagemListaVazia({ busca: "x", status: "", atrasadas: true }, true)).toBe("Nada combina com “x”.");
   });
 
   it("a página da lista: as colunas Cumprido e OS atrasadas (também no cartão do celular), com a regra do servidor, e o filtro", () => {

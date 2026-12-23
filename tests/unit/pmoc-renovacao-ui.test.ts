@@ -227,7 +227,7 @@ describe("PMOC › Renovar: o diálogo", () => {
   it("a prévia não carrega (403, erro): mostra a mensagem do servidor e não deixa confirmar", async () => {
     respostas[`GET ${URL_R}`] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     await abrirDialogo(null);
-    expect(texto($("[data-erro-renovacao]"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
+    expect(texto($("[data-erro-renovacao]"))).toBe("Sem permissão para ver a renovação.O administrador da empresa libera o acesso em Configurações.");
     expect(($("[data-confirmar-renovacao]") as HTMLButtonElement).disabled).toBe(true);
     expect($(NOME)).toBeNull();
   });

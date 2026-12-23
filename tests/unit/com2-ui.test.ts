@@ -169,7 +169,7 @@ describe("Configurações › Comissões (COM-2)", () => {
   it("sem teto: o texto de que a comissão é paga inteira", async () => {
     await abrirConfig({ ...DADOS, tetos: [] });
     await clicar($("[data-alterar-config]"));
-    expect(texto($("[data-sem-tetos]"))).toBe("Sem teto: a comissão do mês é paga inteira.");
+    expect(texto($("[data-sem-tetos]"))).toBe("Nenhum teto cadastrado.Sem teto, a comissão do mês é paga inteira.");
   });
 });
 

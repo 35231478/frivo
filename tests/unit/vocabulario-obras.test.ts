@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { LABEL_SITUACAO, ACOES_HISTORICO, mensagemListaVazia, lerFiltrosProjetos } from "@/lib/projetos/regras";
+import { LABEL_SITUACAO, ACOES_HISTORICO } from "@/lib/projetos/regras";
 import { MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO } from "@/lib/projetos/servidor";
 
 /**
@@ -67,7 +67,7 @@ describe("vocabulário único nas telas de Obras", () => {
     expect(MSG_PROJETO_NAO_ENCONTRADO).toBe("Obra não encontrada. Atualize a página.");
     expect(MSG_PROJETO_INATIVO).toBe("A obra está inativa. Reative para alterar.");
     expect([ACOES_HISTORICO.CRIOU, ACOES_HISTORICO.EDITOU]).toEqual(["Criou a obra", "Editou a obra"]);
-    expect(mensagemListaVazia(lerFiltrosProjetos({}), true)).toBe("Cadastre a primeira obra em Nova obra.");
+    expect(semComentarios("app/(dashboard)/projetos/page.tsx")).toContain('frase="Nenhuma obra cadastrada."');
   });
 
   it("a gaveta, o cabeçalho e a lista", () => {

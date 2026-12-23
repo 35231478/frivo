@@ -160,10 +160,10 @@ describe("Faturamento de contratos", () => {
     act(() => root.unmount());
     root = createRoot(caixa);
     await montar(false, []);
-    // FIN-60: o caminho é um botão para os contratos; a instrução fica na (i)
+    // FIN-60: o caminho é um botão para os contratos, com a instrução numa linha
     expect($("[data-lista-vazia]")!.textContent).toContain("Nenhum contrato com faturamento automático");
     expect($("[data-lista-vazia] [data-abrir-contratos]")!.getAttribute("href")).toBe("/contratos");
-    expect([...document.querySelectorAll('[role="tooltip"]')].map((t) => t.textContent).join(" ")).toContain("Ligue “Faturamento automático” no contrato");
+    expect($("[data-lista-vazia]")!.textContent).toContain("Ligue Faturamento automático no contrato, em Valores e faturamento.");
   });
 
   it("FIN-61: sem contrato automático, nada de cards zerados; 'Ver medições' é botão", async () => {

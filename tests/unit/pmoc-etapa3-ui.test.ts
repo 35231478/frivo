@@ -272,7 +272,7 @@ describe("PMOC › aba Histórico", () => {
     respostas[`POST ${URL_P}/aviso`] = { status: 200, corpo: { ok: true, tipo: "VENCENDO" } };
     await abrirEditor();
     await clicar($("[role=tab][data-aba='historico']"));
-    expect(texto($("[data-sem-historico]"))).toBe("Nada registrado ainda.");
+    expect(texto($("[data-sem-historico]"))).toBe("Nenhum registro.");
     const leituras = () => pedidos.filter((p) => p.url === `${URL_P}/historico`).length;
     expect(leituras()).toBe(1);
     await clicar($("[data-ciente]"));

@@ -79,7 +79,7 @@ describe("lista vazia", () => {
   it("com filtro: 'Limpar filtros', sem o botão de cadastro", async () => {
     await listaVazia({ q: "zzz" });
     expect($("[data-vazio-novo]")).toBeNull();
-    expect(document.body.textContent).toContain("Ajuste a busca ou os filtros.");
+    expect(document.body.textContent).toContain("Nenhum resultado para “zzz”.Limpar filtros");
   });
 
   it("quem só visualiza não vê o botão", async () => {

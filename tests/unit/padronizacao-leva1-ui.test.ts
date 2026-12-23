@@ -852,7 +852,7 @@ describe("o mesmo esqueleto em todas as telas de cadastro de apoio", () => {
     expect($$("[role='tab']").map(txt)).toEqual(["Ativas (1)", "Inativas (0)", "Todas (1)"]);
     expect(categorias()).toEqual(["d1"]);
     await clicar($("[role='tab'][data-aba='inativas']"));
-    expect(txt($("[data-plano-vazio]"))).toBe("Nenhuma categoria de despesa inativa.");
+    expect(txt($("[data-plano-vazio]"))).toBe("Nenhuma categoria de despesa inativa.Limpar filtros");
     expect($("[data-criar-plano]")).toBeNull();
   });
 

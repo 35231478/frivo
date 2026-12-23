@@ -99,7 +99,7 @@ describe("as duas listas na tabela da casa", () => {
       expect(src, arq).not.toMatch(/<table[\s>]/);
       expect(src, arq).not.toMatch(/<thead[\s>]/);
       // lista vazia no padrão (a das notas não tem busca; a de pedidos usa a faixa com Limpar busca)
-      expect(src, arq).toMatch(/<ListaVazia |data-lista-vazia/);
+      expect(src, arq).toMatch(/<(PrimeiraVez|SemResultado)\b/);
     });
   }
 

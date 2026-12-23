@@ -267,7 +267,7 @@ describe("Minha assinatura pela fila do aparelho", () => {
     motor = new MotorSync(banco, { fetch: fetchFalso as unknown as typeof fetch, online: () => online, agora: () => Date.now() });
     quadro.dados = [];
     await montar();
-    expect(texto($("[data-minha-assinatura-erro] p"))).toBe("Sem sinal.");
+    expect(texto($("[data-minha-assinatura-erro]"))).toContain("Sem sinal.");
     expect($("[data-quadro-minha-assinatura]")).toBeTruthy();
     await assinarNoQuadro();
     await clicar($("[data-salvar-minha-assinatura]"));
