@@ -41,6 +41,11 @@ export async function veDocumentos(u: { empresaId: string; permissoes: unknown; 
 }
 
 /** O contrato da licitação ganha aparece e se vincula só com o módulo Contratos ligado e a permissão de ver contratos */
+/** Vê as obras: Obras › Visualizar e o módulo ligado */
+export async function veObras(u: { empresaId: string; permissoes: unknown; role?: string | null }): Promise<boolean> {
+  return pode(u.permissoes as Permissoes, "projetos", "visualizar", u.role ?? undefined) && temModulo(u.empresaId, "projetos");
+}
+
 export async function veContratos(u: { empresaId: string; permissoes: unknown; role?: string | null }): Promise<boolean> {
   return pode(u.permissoes as Permissoes, "contratos", "visualizar", u.role ?? undefined) && temModulo(u.empresaId, "contratos");
 }

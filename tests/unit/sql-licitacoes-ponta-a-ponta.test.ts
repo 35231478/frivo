@@ -13,6 +13,8 @@ const URL = process.env.PG_TESTE_URL;
 const RAIZ = path.resolve(__dirname, "../..");
 const ANTERIORES = ["prisma/sql/2027-05-09_licitacoes.sql", "prisma/sql/2027-05-10_licitacao_datas.sql"].map((f) => path.join(RAIZ, f));
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-07-02_licitacoes_ponta_a_ponta.sql");
+/** A obra da ganha (licitacoes.projeto_id), aditivo, roda depois deste e também 2 vezes */
+const OBRA = path.join(RAIZ, "prisma/sql/2027-07-03_licitacao_obra.sql");
 const SCHEMA = `teste_licit_pap_sql_${process.pid}`;
 const PRISMA = `teste_licit_pap_sql_prisma_${process.pid}`;
 const TABELAS = ["licitacoes", "licitacao_itens", "licitacao_exigencias", "licitacao_lances", "licitacao_achados", "licitacao_pedidos", "licitacao_pedido_itens"];
@@ -50,6 +52,8 @@ describe.skipIf(!URL)("SQL de produção: Licitações de ponta a ponta (Postgre
     psql(["-f", ARQUIVO]);
     psql(["-f", ARQUIVO]); // 2ª e 3ª vez: idempotente
     psql(["-f", ARQUIVO]);
+    psql(["-f", OBRA]);
+    psql(["-f", OBRA]);
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);

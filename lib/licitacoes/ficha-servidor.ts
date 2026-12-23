@@ -68,6 +68,7 @@ export interface FichaLicitacao {
   pedidos: PedidoDaFicha[];
   cliente: { id: string; nome: string } | null;
   contrato: { id: string; numero: string } | null;
+  obra: { id: string; numero: string; titulo: string } | null;
   /** Os documentos atuais da empresa (para ligar à exigência); vazio sem o módulo ou a permissão */
   documentos: { id: string; nome: string; tipo: string; validoAte: string | null }[];
   pessoas: { id: string; nome: string }[];
@@ -95,7 +96,7 @@ export async function fichaDaLicitacao(empresaId: string, id: string, op: { docu
   const [l, itens, exigencias, lances, achados, pedidos, consumo, docs, pessoas] = await Promise.all([
     prisma.licitacao.findFirstOrThrow({
       where: { id, empresaId },
-      select: { clienteId: true, contratoId: true, resumo: true, leituraEm: true, bdi: true, proposta: true, ataNumero: true, ataAssinadaEm: true, ataValidaAte: true },
+      select: { clienteId: true, contratoId: true, projetoId: true, resumo: true, leituraEm: true, bdi: true, proposta: true, ataNumero: true, ataAssinadaEm: true, ataValidaAte: true },
     }),
     prisma.licitacaoItem.findMany({ where: { empresaId, licitacaoId: id }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }] }),
     prisma.licitacaoExigencia.findMany({ where: { empresaId, licitacaoId: id }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }] }),
@@ -116,9 +117,10 @@ export async function fichaDaLicitacao(empresaId: string, id: string, op: { docu
   const docsParaExigencia = docs.map((d) => ({ id: d.id, tipo: d.tipo, nome: d.nome, validoAte: d.validoAte, substituido: !!d.substituidoPorId }));
   const itemPorId = new Map(itens.map((i) => [i.id, i]));
 
-  const [cliente, contrato] = await Promise.all([
+  const [cliente, contrato, obra] = await Promise.all([
     l.clienteId ? prisma.cliente.findFirst({ where: { id: l.clienteId, empresaId }, select: { id: true, nome: true, nomeFantasia: true } }) : null,
     l.contratoId ? prisma.contrato.findFirst({ where: { id: l.contratoId, empresaId }, select: { id: true, numero: true } }) : null,
+    l.projetoId ? prisma.projeto.findFirst({ where: { id: l.projetoId, empresaId }, select: { id: true, numero: true, titulo: true } }) : null,
   ]);
 
   return {
@@ -168,6 +170,7 @@ export async function fichaDaLicitacao(empresaId: string, id: string, op: { docu
     }),
     cliente: cliente ? { id: cliente.id, nome: cliente.nomeFantasia || cliente.nome } : null,
     contrato,
+    obra,
     documentos: docsParaExigencia.filter((d) => !d.substituido).map((d) => ({ id: d.id, nome: d.nome, tipo: d.tipo, validoAte: d.validoAte ? chaveDiaCivil(d.validoAte) : null })),
     pessoas,
   };
@@ -447,14 +450,20 @@ export async function salvarAta(empresaId: string, usuarioId: string, licitacaoI
   });
 }
 
-/** O valor final da disputa repartido pelas linhas (o preço final de cada uma), na proporção da proposta */
+/**
+ * O valor final da disputa repartido pelas linhas (o preço final de cada uma), na proporção da proposta. O valor
+ * fica também como a nossa proposta da ganha: o Resultado, o Valor final e as Encerradas mostram o valor ganho.
+ */
 export async function aplicarValorFinal(empresaId: string, licitacaoId: string, valorFinal: number): Promise<void> {
   const f = await fichaDaLicitacao(empresaId, licitacaoId);
   if (!f) throw new ErroLicitacao("Licitação não encontrada.", 404);
   if (f.licitacao.etapa !== "GANHA") throw new ErroLicitacao(MSG_SO_GANHA, 409);
   const precos = repartirValorFinal(valorFinal, f.itens.map((i) => ({ id: i.id, quantidade: i.quantidade, preco: i.preco })));
   if (!precos.size) throw new ErroLicitacao("Informe o custo das linhas antes.", 409);
-  await prisma.$transaction([...precos].map(([id, precoFinal]) => prisma.licitacaoItem.updateMany({ where: { id, licitacaoId, empresaId }, data: { precoFinal } })));
+  await prisma.$transaction([
+    ...[...precos].map(([id, precoFinal]) => prisma.licitacaoItem.updateMany({ where: { id, licitacaoId, empresaId }, data: { precoFinal } })),
+    prisma.licitacao.updateMany({ where: { id: licitacaoId, empresaId }, data: { valorProposta: valorFinal } }),
+  ]);
 }
 
 export async function criarPedido(empresaId: string, usuarioId: string, licitacaoId: string, d: { numero: string; data: string; observacao: string | null; itens: { itemId: string; quantidade: number }[] }): Promise<{ id: string }> {
@@ -489,17 +498,23 @@ export async function excluirPedido(empresaId: string, usuarioId: string, licita
   });
 }
 
-/** O órgão no cadastro de clientes (null: solta). O contrato ligado a outro cliente é solto junto. */
+/** O órgão no cadastro de clientes (null: solta). O contrato e a obra ligados a outro cliente são soltos junto. */
 export async function vincularCliente(empresaId: string, licitacaoId: string, clienteId: string | null): Promise<void> {
   await cartao(empresaId, licitacaoId);
   if (clienteId && !(await prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { id: true } }))) {
     throw new ErroLicitacao("Cliente não encontrado.", 404, { clienteId: "Escolha um cliente da empresa." });
   }
-  const l = await prisma.licitacao.findFirstOrThrow({ where: { id: licitacaoId, empresaId }, select: { contratoId: true } });
+  const l = await prisma.licitacao.findFirstOrThrow({ where: { id: licitacaoId, empresaId }, select: { contratoId: true, projetoId: true } });
   const contratoDoOutro = l.contratoId && clienteId
     ? !(await prisma.contrato.findFirst({ where: { id: l.contratoId, empresaId, clienteId }, select: { id: true } }))
     : !!l.contratoId && !clienteId;
-  await prisma.licitacao.updateMany({ where: { id: licitacaoId, empresaId }, data: { clienteId, ...(contratoDoOutro ? { contratoId: null } : {}) } });
+  const obraDoOutro = l.projetoId && clienteId
+    ? !(await prisma.projeto.findFirst({ where: { id: l.projetoId, empresaId, clienteId }, select: { id: true } }))
+    : !!l.projetoId && !clienteId;
+  await prisma.licitacao.updateMany({
+    where: { id: licitacaoId, empresaId },
+    data: { clienteId, ...(contratoDoOutro ? { contratoId: null } : {}), ...(obraDoOutro ? { projetoId: null } : {}) },
+  });
 }
 
 /** Os contratos do cliente da licitação (para vincular) */
@@ -518,6 +533,26 @@ export async function vincularContrato(empresaId: string, licitacaoId: string, c
     }
   }
   await prisma.licitacao.updateMany({ where: { id: licitacaoId, empresaId }, data: { contratoId } });
+}
+
+/** As obras do cliente da licitação (para vincular) */
+export async function obrasDoCliente(empresaId: string, licitacaoId: string): Promise<{ id: string; numero: string; titulo: string }[]> {
+  const l = await prisma.licitacao.findFirst({ where: { id: licitacaoId, empresaId }, select: { clienteId: true } });
+  if (!l) throw new ErroLicitacao("Licitação não encontrada.", 404);
+  if (!l.clienteId) return [];
+  return prisma.projeto.findMany({ where: { empresaId, clienteId: l.clienteId }, select: { id: true, numero: true, titulo: true }, orderBy: { criadoEm: "desc" }, take: 50 });
+}
+
+/** A obra da licitação ganha (null: solta). Só obra deste cliente e desta empresa. */
+export async function vincularObra(empresaId: string, licitacaoId: string, projetoId: string | null): Promise<void> {
+  const l = await ganha(empresaId, licitacaoId);
+  if (projetoId) {
+    if (!l.clienteId) throw new ErroLicitacao("Escolha o cliente do órgão antes.", 409);
+    if (!(await prisma.projeto.findFirst({ where: { id: projetoId, empresaId, clienteId: l.clienteId }, select: { id: true } }))) {
+      throw new ErroLicitacao("Obra não encontrada.", 404, { projetoId: "Escolha uma obra deste cliente." });
+    }
+  }
+  await prisma.licitacao.updateMany({ where: { id: licitacaoId, empresaId }, data: { projetoId } });
 }
 
 export async function salvarResumo(empresaId: string, licitacaoId: string, resumo: string | null): Promise<void> {

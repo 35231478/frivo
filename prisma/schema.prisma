@@ -11906,6 +11906,8 @@ model Licitacao {
   clienteId        String?   @map("cliente_id")
   /// O contrato que nasceu da licitação ganha (vinculado na aba Execução). Sem chave estrangeira, como o cliente
   contratoId       String?   @map("contrato_id")
+  /// A obra que nasceu da licitação ganha (vinculada na aba Execução). Sem chave estrangeira, como o contrato
+  projetoId        String?   @map("projeto_id")
   /// O BDI da planilha de custos, em %: lib/licitacoes/planilha.ts › BdiInput
   bdi              Json?
   /// A proposta: validade, prazo e condições (lib/licitacoes/planilha.ts › PropostaInput)
