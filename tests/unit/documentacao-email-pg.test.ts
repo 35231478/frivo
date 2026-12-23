@@ -119,7 +119,7 @@ describe.skipIf(!URL_PG)("E-mail da documentação da equipe (envio real, Resend
       corpo: "<p>Prezados, seguem os documentos de {{quantidade_colaboradores}} técnicos. Válido até {{validade_link}}.</p>",
     } });
     await enviarEmail("e1", { tipo: "DOCUMENTACAO_EQUIPE", para: "rh@shopping.com", variaveis: VARIAVEIS });
-    expect(resend.enviados[0].subject).toBe("Documentos da equipe técnica · Clima Total");
+    expect(resend.enviados[0].subject).toBe("Documentos da equipe técnica — Clima Total");
     expect(resend.enviados[0].html).toContain("seguem os documentos de 3 técnicos");
     expect(resend.enviados[0].html, "o botão com o link continua lá").toContain("https://app.exemplo.com/documentacao/tok-123");
   });
