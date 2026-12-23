@@ -100,9 +100,9 @@ describe("o cabeçalho do plano: a ação principal e o menu 'Mais'", () => {
     const botoes = $$("[data-acoes-plano] > button, [data-acoes-plano] > a");
     expect(botoes.map((b) => texto(b))).toEqual(["Enviar ao cliente", "Mais"]);
   });
-  it("quem só visualiza: Enviar e Baixar; nada de Publicar, rascunho, renovar, copiar ou inativar", async () => {
+  it("quem só visualiza: Ver e Baixar; nada de Enviar, Publicar, rascunho, renovar, copiar ou inativar", async () => {
     await abrirEditor({}, montarPermissoes({ pmoc: ["visualizar"] }));
-    expect(principal()).toBe("enviar");
+    expect(principal()).toBe("ver");
     expect(await itensDoMais()).toEqual(["baixar"]);
   });
   it("o diálogo aberto pelo menu: 'Enviar ao cliente' do rascunho diz por que não dá; 'Inativar' pede confirmação", async () => {

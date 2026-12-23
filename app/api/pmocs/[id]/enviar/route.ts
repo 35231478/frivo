@@ -17,11 +17,11 @@ import { whatsappLink } from "@/lib/utils";
  *  - EMAIL: pelo e-mail da empresa (Resend) ao contato principal; sem o Resend configurado, devolve o
  *    mailto para o programa de e-mail de quem está enviando;
  *  - LINK: só o link, para copiar.
- * Exige "PMOC › Visualizar" (quem vê o plano pode entregá-lo ao cliente) e o plano publicado e ativo.
+ * Exige "PMOC › Editar" (decisão do Edione, 23/12: quem só visualiza vê e baixa) e o plano publicado e ativo.
  * PMOC C4: com `mes` ("AAAA-MM"), o que vai é o RELATÓRIO MENSAL do plano (link próprio, mensagem e e-mail próprios).
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const guard = await exigirPermissao("pmoc", "visualizar");
+  const guard = await exigirPermissao("pmoc", "editar");
   if (guard.erro) return guard.resposta;
   const { session } = guard;
   const empresaId = session.user!.empresaId;
