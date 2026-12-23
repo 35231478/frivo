@@ -1,3 +1,5 @@
+import { agendarPush } from "@/lib/push/eventos";
+import { notificarRecebimento } from "@/lib/push/eventos-financeiro";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { diaQueExiste } from "@/lib/validations";
@@ -87,6 +89,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       // O Frivo grava juros e multa juntos em jurosMulta (relatórios antigos); a multa fica também à parte
       jurosMulta: enc.juros + enc.multa, multa: enc.multa, desconto: enc.desconto, tarifa: enc.tarifa,
     }), { timeout: 20_000 });
+    agendarPush(() => notificarRecebimento(empresaId, r.recebimentoId));
     if (r.quitou) {
       const { enviarConfirmacaoPagamento } = await import("@/lib/email");
       await enviarConfirmacaoPagamento(id).catch(() => {});

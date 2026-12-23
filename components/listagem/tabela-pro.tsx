@@ -9,6 +9,7 @@ import { CAMADA } from "@/lib/ui/camadas";
 import { posicaoFlutuante, type PosicaoFlutuante } from "@/lib/ui/flutuante";
 import { cliqueAbreLinha, destinoDoClique, teclaAbreLinha } from "@/lib/listagem/abrir-linha";
 import { PLANILHA } from "@/lib/planilha";
+import { BarraCartoes } from "@/components/listagem/barra-cartoes";
 import { useLinhasSelecionadas } from "@/components/listagem/selecao-linhas";
 import { ALTURA_BARRA, colunasPresas, deslocamentoBarra, fundoVisivel } from "@/lib/listagem/rolagem-horizontal";
 import { colunasQueSaem } from "@/lib/listagem/caber";
@@ -31,7 +32,8 @@ import {
  *   números tabulares, código com a mesma fonte em todas as telas, nome só em peso.
  * - Preferência POR USUÁRIO (larguras + colunas + ordem) pela rota /api/preferencias/tabela:<tela>, com o
  *   localStorage como reserva enquanto carrega ou se a API falhar.
- * - No celular não há tabela: a tela passa os seus cartões em `cartoes`.
+ * - No celular não há tabela: a tela passa os seus cartões em `cartoes`, e a barra Selecionar a página e Ordenar vem
+ *   em cima deles. Com os cartões fora daqui, ela entra no `<LugarBarraCartoes tela>` que a tela puser acima deles.
  *
  * As células chegam prontas (ReactNode): a página do servidor monta os links e pílulas como sempre fez
  * e o componente cuida só de larguras, colunas visíveis e estilo. Uma coluna SEM `largura` é a
@@ -273,6 +275,8 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
   // O botão "Colunas" no alto da tela (o elemento com o id `slotColunas`), quando a tela pede
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => { setSlot(slotColunas ? document.getElementById(slotColunas) : null); }, [slotColunas]);
+  const [lugarBarra, setLugarBarra] = useState<Element | null>(null);
+  useEffect(() => { setLugarBarra(document.querySelector(`[data-lugar-barra-cartoes="${tela}"]`)); }, [tela]);
   const roteador = useRoteadorSeguro();
   // Linhas marcadas (seleção em massa ou seleção simples da lista em volta): ganham o realce permanente
   const selecionados = useLinhasSelecionadas();
@@ -549,7 +553,8 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
 
   return (
     <div className={className} data-tabela-pro={tela}>
-      {cartoes !== undefined && <div className={esconder}>{cartoes}</div>}
+      {cartoes !== undefined && <div className={esconder}>{linhas.length > 0 && <BarraCartoes colunas={colunas} ordenacao={ordenacao} />}{cartoes}</div>}
+      {cartoes === undefined && lugarBarra && createPortal(<BarraCartoes colunas={colunas} ordenacao={ordenacao} />, lugarBarra)}
       <div className={mostrar}>
         {/* Faixa de cima: o que a tela quiser à esquerda; "Colunas" à direita. Com o "Colunas" no alto da tela
             (slotColunas) e sem nada à esquerda, a faixa some */}

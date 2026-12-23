@@ -116,8 +116,8 @@ export function cadastroDoFornecedor(lc: LeituraCompleta): { rotulo: string; val
  * Enviar XML da NF-e e Colar linha do boleto (lidos sem IA) e Foto ou PDF do documento (lido pela IA, com os dígitos
  * conferidos no servidor). Lê e preenche a tela; quem grava é o Salvar de sempre.
  */
-export function BotaoLerDocumento({ onLido }: { onLido: (l: LeituraCompleta, arquivo: File | null) => void }) {
-  const [aberto, setAberto] = useState(false);
+export function BotaoLerDocumento({ onLido, abertoAoEntrar = false }: { onLido: (l: LeituraCompleta, arquivo: File | null) => void; abertoAoEntrar?: boolean }) {
+  const [aberto, setAberto] = useState(abertoAoEntrar);
   const [colando, setColando] = useState(false);
   const [linha, setLinha] = useState("");
   const [lendo, setLendo] = useState(false);

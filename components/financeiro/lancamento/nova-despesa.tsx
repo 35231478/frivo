@@ -70,11 +70,13 @@ export function CampoObra({ valor, onChange, incluir }: { valor: string; onChang
  * linha digitável abaixo da forma (Boleto, à vista, sem repetir). Repetir lançamento é o bloco comum (P4,
  * lib/financeiro/recorrencia.ts: sempre com fim, com o rateio e o código), o mesmo da receita.
  */
-export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId }: {
+export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, lerAoEntrar }: {
   contaPadraoId?: string | null;
   copia?: CamposDaConta;
   /** O documento lido no chat da Frivo IA (?documento=): a tela abre preenchida com ele (documento-pendente) */
   documentoId?: string | null;
+  /** Veio do atalho do ícone (?ler=1): abre com as opções do Ler documento à vista */
+  lerAoEntrar?: boolean;
   /** O cabeçalho da página (título, ⓘ e voltar): aqui, para levar o botão Ler documento ao lado do título */
   cabecalho?: { titulo: string; dica?: string; voltar: string };
 }) {
@@ -93,9 +95,10 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId }: {
   };
   // Veio do chat da Frivo IA: a leitura já feita lá abre aqui (a mesma do Ler documento); sem ela, a Nova em branco
   useEffect(() => {
-    if (!comLeitura) return;
     const d = documentoPendente(documentoId);
-    if (d) aoLer(d.leitura, d.arquivo);
+    if (d?.leitura && comLeitura) aoLer(d.leitura, d.arquivo);
+    // Compartilhado do celular e não lido (lib/compartilhar): a Nova em branco, com o arquivo no Anexo
+    else if (d?.arquivo && !d.leitura) { setArquivoLido(d.arquivo); setVersaoLeitura((v) => v + 1); }
   }, [documentoId]); // eslint-disable-line react-hooks/exhaustive-deps
   // O PDF lido pode ter até 10 MB; os anexos, até 5 MB (o XML e a foto reduzida sempre cabem)
   const anexoGrande = !!arquivoLido && arquivoLido.size > TAMANHO_MAX_ANEXO_RECEBER;
@@ -115,10 +118,12 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId }: {
     // A leitura troca a tela inteira pelo que foi lido (key): os campos entram preenchidos e marcados
     <FormLancamento key={versaoLeitura} tipo="despesa" contaPadraoId={contaPadraoId} copia={copia}
       documento={leitura ? preenchimentoDaLeitura(leitura, anexoGrande ? null : arquivoLido) : undefined}
+      anexoInicial={!leitura && !anexoGrande ? arquivoLido : null}
       cadastroContraparte={leitura ? cadastroDoFornecedor(leitura) : null}
       aoSalvar={() => { setLeitura(null); setArquivoLido(null); }}
       encaixes={{
-        antesDasInformacoes: leitura ? <AvisoLeitura leitura={leitura} extras={avisoAnexo ? [avisoAnexo] : undefined} /> : null,
+        antesDasInformacoes: leitura ? <AvisoLeitura leitura={leitura} extras={avisoAnexo ? [avisoAnexo] : undefined} />
+          : avisoAnexo ? <p className="text-sm text-atencao-texto" role="status" data-aviso-anexo>{avisoAnexo}</p> : null,
         // Pedido de compra é do fornecedor: com um colaborador escolhido, não há o que buscar
         aoLadoDaContraparte: (e) => <CampoPedidoCompra fornecedorId={contraparteDaDespesa(e.contraparteId).fornecedorId ?? ""} valor={pedidoCompraId} onChange={setPedidoCompraId} />,
         // Obra e, quando a conta vem de uma NF-e lida, a chave dela no campo dela
@@ -164,11 +169,11 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId }: {
   );
   if (!cabecalho) return formulario;
   // Na tela cheia, o título é da barra dela; o Ler documento vai para a direita da barra
-  if (telaCheia) return <>{comLeitura && <AcoesTelaCheia><BotaoLerDocumento onLido={aoLer} /></AcoesTelaCheia>}{formulario}</>;
+  if (telaCheia) return <>{comLeitura && <AcoesTelaCheia><BotaoLerDocumento onLido={aoLer} abertoAoEntrar={lerAoEntrar} /></AcoesTelaCheia>}{formulario}</>;
   return (
     <>
       <PageHeader title={cabecalho.titulo} dica={cabecalho.dica} backHref={cabecalho.voltar}
-        actions={comLeitura ? <BotaoLerDocumento onLido={aoLer} /> : undefined} />
+        actions={comLeitura ? <BotaoLerDocumento onLido={aoLer} abertoAoEntrar={lerAoEntrar} /> : undefined} />
       {formulario}
     </>
   );

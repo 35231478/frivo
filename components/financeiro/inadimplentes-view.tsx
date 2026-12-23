@@ -284,7 +284,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
                         <span className="min-w-0 break-words">{c.nome}</span>
                       </span>
                       <span className="block pl-5 text-xs text-ink-muted">
-                        {plural(c.parcelas.length, "conta", "contas")} · maior atraso <span className="text-atrasado whitespace-nowrap">{dias(c.maiorAtraso)}</span>
+                        {plural(c.parcelas.length, "conta", "contas")} · maior atraso <span className="text-atrasado whitespace-nowrap">{dias(c.maiorAtraso)}</span> · <span className="whitespace-nowrap" data-percentual-cartao>{c.percentual.toLocaleString("pt-BR")}% do total</span>
                       </span>
                     </button>
                     <span className="pt-0.5 font-semibold tabular-nums whitespace-nowrap">{formatarMoeda(c.total)}</span>

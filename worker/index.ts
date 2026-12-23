@@ -3,12 +3,20 @@
  * padrão "worker"). A lógica fica pura em lib/push/sw.ts; aqui só os eventos do navegador.
  *  - push: mostra a notificação (título, texto, ação "Abrir OS");
  *  - toque: foca a janela do Frivo que já está aberta (e navega para o destino) ou abre uma nova;
+ *  - Compartilhar do Android (share_target do manifesto): guarda o arquivo no aparelho e abre "Arquivo recebido";
  *  - pushsubscriptionchange: o navegador trocou a inscrição sozinho — reinscreve com a mesma chave.
  */
+import { receberCompartilhados } from "../lib/compartilhar/guardados";
+import { ehEnvio } from "../lib/compartilhar/regras";
 import { janelaParaFocar, lerPush, urlSegura } from "../lib/push/sw";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const sw = self as any;
+
+// Só o POST do Compartilhar; o resto segue pelas regras de cache do next-pwa
+sw.addEventListener("fetch", (event: any) => {
+  if (ehEnvio(event.request, sw.location.origin)) event.respondWith(receberCompartilhados(event.request));
+});
 
 sw.addEventListener("push", (event: any) => {
   const n = lerPush(event.data ? event.data.text() : null);

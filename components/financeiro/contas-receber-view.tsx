@@ -4,6 +4,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { baixarPeloLink } from "@/lib/baixar-cliente";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/modal";
@@ -559,6 +560,7 @@ function ContasReceberCorpo({
 
         {/* Celular: a seleção em cima (só com alguma marcada) e um cartão por conta (toque abre os detalhes; ações no ⋮) */}
         {n > 0 && <div className="md:hidden print:hidden px-4 py-2 border-b border-surface-border">{barraSelecao(true)}</div>}
+        {comStatus.length > 0 && <LugarBarraCartoes tela={TELA_TABELA_RECEBER} className="md:hidden print:hidden" />}
         <ul className="md:hidden print:hidden divide-y divide-surface-border" data-cartoes-receber>
           {comStatus.length === 0 ? (
             <li><Vazio /></li>

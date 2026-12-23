@@ -16,6 +16,7 @@ import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { GraficoMensal } from "@/components/relatorios/grafico-mensal";
 import { Dica } from "@/components/ui/dica";
 import { VisoesCentros } from "@/components/financeiro/centros-lancamentos-view";
+import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 
 export interface CentrosAnaliseViewProps {
   periodo: PeriodoTela;
@@ -35,6 +36,8 @@ const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
  * escolha), o centro, os totais, o gráfico do saldo mensal de cada centro, a tabela por centro e o saldo mês a mês.
  */
 export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
+  const quadro = useQuadroRelatorio({ titulo: TITULO_CENTROS });
+  const mensal = useQuadroRelatorio({ titulo: "Saldo mês a mês" });
   const router = useRouter();
   const sp = useSearchParams();
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
@@ -101,7 +104,7 @@ export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
             <GraficoMensal meses={p.meses} series={series} tipo="linhas" titulo="Saldo mensal por centro de custo" />
           </section>
 
-          <section className="card overflow-hidden">
+          <div {...quadro.cartao}>
             <div className="flex items-center justify-between gap-3 px-3 py-2 border-b border-surface-border">
               <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
                 Por centro de custo
@@ -109,7 +112,8 @@ export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
               </h2>
               {p.comRateio > 0 && <p className="text-xs text-ink-muted" data-com-rateio>{p.comRateio} {p.comRateio === 1 ? "conta dividida" : "contas divididas"} pelo rateio</p>}
             </div>
-            <div className="overflow-x-auto">
+            {quadro.barra}
+            <div {...quadro.rolagem}>
               <table className="min-w-full text-sm" data-tabela-centros>
                 <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                   <tr>
@@ -136,11 +140,12 @@ export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
                 </tbody>
               </table>
             </div>
-          </section>
+          </div>
 
-          <section className="card overflow-hidden">
+          <div {...mensal.cartao}>
             <h2 className="px-3 py-2 border-b border-surface-border text-sm font-semibold text-ink">Saldo mês a mês</h2>
-            <div className="overflow-x-auto">
+            {mensal.barra}
+            <div {...mensal.rolagem}>
               <table className="min-w-full text-sm" data-tabela-saldo-mensal>
                 <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                   <tr>
@@ -152,7 +157,7 @@ export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
                 <tbody className="divide-y divide-surface-border">
                   {p.linhas.map((l) => (
                     <tr key={l.id} data-saldo-centro={l.id}>
-                      <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-medium text-ink whitespace-nowrap">{l.nome}</th>
+                      <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-medium text-ink sm:whitespace-nowrap">{l.nome}</th>
                       {l.saldoMes.map((v, i) => <td key={i} className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border", v < 0 && "text-atrasado")}>{valor(v)}</td>)}
                       <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border font-semibold", l.saldo < 0 && "text-atrasado")}>{valor(l.saldo)}</td>
                     </tr>
@@ -167,7 +172,7 @@ export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
                 </tbody>
               </table>
             </div>
-          </section>
+          </div>
         </>
       )}
     </div>

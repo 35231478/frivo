@@ -101,6 +101,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
           {/* N + letra cria (o menu Novo) e "?" lista os atalhos: só no painel, não no app do técnico */}
           <AtalhosTeclado />
           <SplashScreen />
+          {/* iPhone instalado: a barra de status é translúcida e o relógio é sempre branco; sobre o cabeçalho branco ele
+              sumia. A faixa na cor do Frivo fica por cima de tudo, só na altura da área segura (0 fora do iPhone) */}
+          <div aria-hidden className="fixed inset-x-0 top-0 h-[var(--area-segura-topo)] bg-acento pointer-events-none z-[110] lg:hidden print:hidden" data-faixa-relogio />
           <RecarregarAoVoltar />
           <Sidebar session={sessao} avatarUrl={avatarUrl} fixacaoInicial={fixacaoDoCookie((await cookies()).get(COOKIE_MENU_LATERAL)?.value, session.user.id)} />
           <MobileShell session={sessao} avatarUrl={avatarUrl} />

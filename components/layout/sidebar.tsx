@@ -4,6 +4,7 @@ import { CHAVE_MENU_ANTIGA, chaveMenuLateral, COOKIE_MENU_LATERAL, ESPERA_ABRIR_
 import { useState, useEffect, useRef } from "react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { LinkMenu } from "@/components/layout/link-menu";
+import { NovoCelular } from "@/components/layout/novo-celular";
 import { usePathname, useRouter } from "next/navigation";
 import { sair } from "@/lib/sair";
 import { cn } from "@/lib/utils";
@@ -576,6 +577,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
 
       {/* Navegação principal */}
       <nav className="flex-1 px-3 py-4 overflow-y-auto overflow-x-hidden">
+        {variant === "mobile" && <NovoCelular />}
         {secoesVisiveis.map((sec, idx) => (
           <div key={sec.titulo} className={cn(idx > 0 && "mt-5")}>
             <div className="space-y-1">

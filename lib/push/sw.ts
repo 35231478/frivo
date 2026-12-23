@@ -8,7 +8,9 @@ export interface NotificacaoParaMostrar {
 }
 
 const ICONE = "/icons/icon-192.png";
-const PADRAO: NotificacaoParaMostrar = { titulo: "Frivo", opcoes: { body: "Há uma novidade no Frivo.", tag: "frivo", icon: ICONE, badge: ICONE, data: { url: "/" } } };
+/** O da barra de status do Android: só o desenho, sem fundo (scripts/gen-pwa-icons.mjs) */
+const ICONE_BARRA = "/icons/aviso-96.png";
+const PADRAO: NotificacaoParaMostrar = { titulo: "Frivo", opcoes: { body: "Há uma novidade no Frivo.", tag: "frivo", icon: ICONE, badge: ICONE_BARRA, data: { url: "/" } } };
 
 /** CHAT-1.3: o ícone que o push pode trocar — só a imagem da conversa ou de um setor (CHAT-2; caminho interno conhecido); o resto, o do Frivo */
 export function iconeSeguro(icone: unknown): string {
@@ -33,7 +35,7 @@ export function lerPush(texto: string | null | undefined): NotificacaoParaMostra
     opcoes: {
       body: typeof m.corpo === "string" ? m.corpo.slice(0, 300) : "",
       tag: typeof m.tag === "string" && m.tag ? m.tag.slice(0, 120) : "frivo",
-      icon: iconeSeguro(m.icone), badge: ICONE, data: { url }, renotify: m.silencioso !== true,
+      icon: iconeSeguro(m.icone), badge: ICONE_BARRA, data: { url }, renotify: m.silencioso !== true,
       ...(acao ? { actions: [{ action: "abrir", title: acao }] } : {}),
     },
   };

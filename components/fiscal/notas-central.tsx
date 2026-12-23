@@ -19,6 +19,7 @@ import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
 import { StatusPill } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { Paginacao, ListaVazia } from "@/components/listagem/listagem-ui";
 import { BarraPeriodo, CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
 import { BarraFiltros, inputFiltro } from "@/components/listagem/barra-filtros";
@@ -225,6 +226,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
             </div>
 
             {/* Celular: cartões (nada de tabela cortada) */}
+            <LugarBarraCartoes tela="notas-fiscais" className="md:hidden" />
             <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
               {dados.notas.map((n) => (
                 <li key={n.id} className={cn("p-3 space-y-2", selecionados.has(n.id) && "bg-primary-50")} data-nota={n.id} data-status={n.status} data-selecionada={selecionados.has(n.id) ? "" : undefined}>

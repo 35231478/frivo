@@ -27,6 +27,8 @@ export function urlDoResumo(tipo: TipoPush, q: Pick<QuemRecebe, "restrito">): st
     case "OS_CANCELADA": return "/ordens?status=CANCELADA&periodo=todos";
     case "OS_COMENTARIO": return "/conversas";
     case "DESPESA": return "/financeiro/despesas-campo";
+    case "PAGAMENTO_RECEBIDO": return "/financeiro/contas-receber";
+    case "CONTA_VENCE": return "/financeiro";
     case "SOLICITACAO_PORTAL": return URL_SOLICITACOES;
     case "ORCAMENTO_RESPOSTA": return "/orcamentos?resposta=nova&periodo=todos";
     case "ESTOQUE_NEGATIVO": return "/estoque?situacao=negativo";
@@ -56,7 +58,7 @@ export function decidirEnvio(tipo: TipoPush, anteriores: (string | null)[], novo
   return { modo: "resumo", total, silencioso: contarAvisos(tipo, anteriores) > LIMITE_AVULSOS };
 }
 
-const ROTULO: Partial<Record<TipoPush, string>> = { OS_COMENTARIO: "conversas com mensagem nova" };
+const ROTULO: Partial<Record<TipoPush, string>> = { OS_COMENTARIO: "conversas com mensagem nova", PAGAMENTO_RECEBIDO: "pagamentos recebidos" };
 
 /** O aviso único: a contagem no título, os primeiros no corpo e a lista no toque */
 export function msgResumo(tipo: TipoPush, total: number, titulos: string[], q: Pick<QuemRecebe, "restrito">, silencioso = false): MensagemPush {
