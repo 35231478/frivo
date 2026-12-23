@@ -196,8 +196,8 @@ describe.skipIf(!URL_PG)("movimentação manual (PostgreSQL real)", () => {
     expect((await cadastro("locais-estoque", "PUT", { padrao: true }, filial)).status).toBe(200);
     expect((await prisma.localEstoque.findMany({ where: { empresaId: "e1", padrao: true } })).map((l: any) => l.id)).toEqual([filial]);
     // Sem local na chamada, vale o padrão
-    await lancar({ tipo: "ENTRADA", itens: [{ produtoId: "fita", quantidade: 1 }] });
-    expect(await noLocal("fita")).toEqual({ principal: 3, filial: 2 });
+    await lancar({ tipo: "ENTRADA", itens: [{ produtoId: "fita", quantidade: 2 }] });
+    expect(await noLocal("fita")).toEqual({ principal: 3, filial: 3 });
   });
 
   it("unidades: a lista padrão nasce sozinha; sigla repetida e sigla em uso não passam; o produto aceita a nova", async () => {
