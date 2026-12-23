@@ -2,7 +2,6 @@ import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/component
 import { comEscopo, filtroOrcamentos, filtroOrdens } from "@/lib/escopo/proprios";
 import { FILTRO_VISTORIAS, contarVistoriasSemOrcamento, vistoriasSemOrcamento } from "@/lib/orcamentos/vistorias-lista-server";
 import { VistoriasSemOrcamento } from "@/components/orcamento/vistorias-sem-orcamento";
-import { etiquetasEmUso } from "@/lib/clientes/etiquetas-server";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { temAcaoMassa } from "@/lib/acoes-massa/acoes";
 import type { Metadata } from "next";
@@ -29,7 +28,7 @@ import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { BarraDaLista } from "@/components/listagem/filtros-lista";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { Dica } from "@/components/ui/dica";
-import { MOEDAS, OPCOES_SITUACOES, valorDaEtiqueta } from "@/lib/orcamentos/filtros-chips";
+import { MOEDAS, OPCOES_SITUACOES } from "@/lib/orcamentos/filtros-chips";
 import type { Prisma } from "@prisma/client";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS } from "@/lib/listas/ordenacao";
@@ -128,7 +127,7 @@ export default async function OrcamentosPage({
   }
   // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido" (uma leitura só)
   const usaPedidoP = usaPedidoCliente(empresaId);
-  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, marcadores, contratantes, tipos, etiquetas] = await Promise.all([
+  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias, autores, marcadores, contratantes, tipos] = await Promise.all([
     prisma.orcamento.count({ where }),
     prisma.cliente.findMany({
       where: { empresaId, ativo: true },
@@ -143,11 +142,10 @@ export default async function OrcamentosPage({
     prisma.usuario.findMany({ where: { empresaId, orcamentosCriados: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     // Parte 18e: chip "Marcadores" (a lista da empresa, a mesma da OS; o desativado ainda em uso continua) e
     // chip "Contratante" (só quem já é contratante de algum orçamento)
-    prisma.osMarcador.findMany({ where: { empresaId, OR: [{ ativo: true }, { vinculosOrcamento: { some: {} } }] }, select: { id: true, nome: true, _count: { select: { vinculosOrcamento: true } } }, orderBy: { nome: "asc" } }),
+    prisma.osMarcador.findMany({ where: { empresaId, OR: [{ ativo: true }, { vinculosOrcamento: { some: {} } }, { vinculosCliente: { some: {} } }] }, select: { id: true, nome: true, _count: { select: { vinculosOrcamento: true } } }, orderBy: { nome: "asc" } }),
     prisma.cliente.findMany({ where: { empresaId, orcamentosContratados: { some: {} } }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
     // CO-21: o filtro e a coluna Tipo só com alguma proposta de contrato na empresa
     tiposDaListaOrcamentos(empresaId),
-    etiquetasEmUso(empresaId),
   ]);
   const resumo = Object.fromEntries(CARDS_PERIODO_ORCAMENTOS.map((k, i) => {
     const a = aggCards[i] as { _sum?: { totalGeral?: unknown }; _count: number };
@@ -195,8 +193,8 @@ export default async function OrcamentosPage({
           { param: "situacoes", rotulo: "Situações", opcoes: OPCOES_SITUACOES },
           { param: "moeda", rotulo: "Moeda", opcoes: [...MOEDAS] },
           { param: "clienteId", rotulo: "Cliente", opcoes: opcoesDeClientes(clientes), busca: true },
-          { param: "etiquetaCliente", rotulo: "Etiquetas do cliente", opcoes: etiquetas.map((e) => ({ value: valorDaEtiqueta(e), label: e })), busca: true, vazio: "Nenhuma etiqueta. Adicione no cadastro do cliente." },
-          { param: "marcadorId", rotulo: "Marcadores do orçamento", opcoes: marcadores.map((m) => ({ value: m.id, label: m.nome })), busca: true, vazio: "Nenhum marcador. Cadastre em Configurações › Marcadores." },
+          { param: "marcadorId", rotulo: "Marcadores", opcoes: marcadores.map((m) => ({ value: m.id, label: m.nome })), busca: true, vazio: "Nenhum marcador. Cadastre em Configurações › Marcadores." },
+          { param: "marcadorClienteId", rotulo: "Marcadores do cliente", opcoes: marcadores.map((m) => ({ value: m.id, label: m.nome })), busca: true, vazio: "Nenhum marcador. Cadastre em Configurações › Marcadores." },
           { param: "contratanteId", rotulo: "Contratante", opcoes: opcoesDeClientes(contratantes), busca: true, vazio: "Nenhum orçamento com contratante ainda." },
           { param: "criadoPorId", rotulo: "Criado por", opcoes: autores.map((a) => ({ value: a.id, label: a.nome })), busca: true },
         ]}

@@ -531,7 +531,8 @@ describe("logout", () => {
       method: "POST", body: new URLSearchParams({ csrfToken, callbackUrl: "http://localhost/login" }),
       headers: { "content-type": "application/x-www-form-urlencoded", "x-auth-return-redirect": "1", cookie: `${cookieCsrf}; ${r.cookie}` },
     }));
-    const apagado = res.headers.getSetCookie().find((x) => x.startsWith(COOKIE))!; // um só ou em pedaços
+    expect(cookieGravado(res).cookie).toBe(""); // nenhum pedaço fica com valor
+    const apagado = cookieGravado(res).setCookie;
     expect(apagado).toMatch(new RegExp(`^${COOKIE.replace(".", "\\.")}(\\.\\d+)?=;`));
     expect(apagado).toMatch(/Max-Age=0|Expires=Thu, 01 Jan 1970/i);
     expect((await res.json()).url).toBe("http://localhost/login");

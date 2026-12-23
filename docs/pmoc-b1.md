@@ -81,7 +81,7 @@ Os prints, com dados fictícios, estão em `docs/prints/pmoc-b1/`, no celular (3
   | Plano | Ação principal |
   |---|---|
   | Rascunho | Publicar |
-  | Vigente | Enviar ao cliente |
+  | Vigente | Enviar ao cliente (quem só visualiza: Ver documento) |
   | Expirado | Renovar |
   | Inativo | Reativar |
 

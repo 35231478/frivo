@@ -7,15 +7,15 @@ import {
   AlertTriangle, Ban, Download, ExternalLink, Eye, FileSignature, FileText,
   Loader2, RefreshCw, Repeat, RotateCcw, Send, Trash2, Undo2,
 } from "lucide-react";
-import { SeloAmbiente, useAcoesNota } from "@/components/fiscal/visualizar-nota";
 import { EmitirNfseModal } from "@/components/fiscal/nfse-notas";
-import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
+import { SeloAmbiente, useAcoesNota } from "@/components/fiscal/visualizar-nota";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { FiltroTexto } from "@/components/fiscal/filtro-texto";
 import { AcoesComBotao, ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
 import { StatusPill } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { Paginacao, ListaVazia } from "@/components/listagem/listagem-ui";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
@@ -87,8 +87,6 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
   const router = useRouter();
   const { reconsultar, excluir, ocupado: consultando } = useAcoesNota();
   const [descartando, setDescartando] = useState<string | null>(null);
-  // "Emitir NFS-e" da linha em aberto: a janela de emissão da fatura, sem sair da lista
-  const [emitindo, setEmitindo] = useState<string | null>(null);
   // A linha em aberto com rascunho: apaga o texto e os e-mails guardados (a fatura continua por emitir)
   const descartar = async (n: NotaLinha) => {
     if (!(await confirmar({ titulo: MSG_DESCARTAR_RASCUNHO.titulo, mensagem: MSG_DESCARTAR_RASCUNHO.pergunta, confirmarTexto: MSG_DESCARTAR_RASCUNHO.confirmar, perigo: true }))) return;
@@ -104,6 +102,8 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
   // A nota abre em tela própria; a linha em aberto abre a emissão na fatura, para quem abre as Faturas
   const abreFatura = !somenteLeitura && pode("financeiro", "medicoes");
   const hrefLinha = (n: NotaLinha) => (n.status !== STATUS_EM_ABERTO ? hrefNota(n.id) : (abreFatura && acoesDaNota(n).emitir) || undefined);
+  // Emitir na linha em aberto: a janela da fatura, sem sair da lista (docs/financeiro/cliques-conta-azul.csv, tarefa 18)
+  const [emitindo, setEmitindo] = useState<string | null>(null);
   const acoesDe = (n: NotaLinha) => (
     <AcoesNota n={n} onReconsultar={() => reconsultar(n.id)} onExcluir={() => excluir(n.id)} onDescartar={() => descartar(n)} onEmitir={() => setEmitindo(n.medicaoId)} consultando={consultando === n.id || descartando === n.id} />
   );
@@ -151,7 +151,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
         {/* Os botões do topo do Conta Azul: Nova venda, Exportar, Imprimir e Mais ações */}
         <BotoesTopoNotas />
         {/* Frente F, item 2: Mais ações com o zip das NFS-e do período (PDF e XML) */}
-        {/* o zip leva as de produção, autorizadas e canceladas, do período inteiro: sem nenhuma, o item fica desligado */}
+        {/* o zip é do período inteiro: só o período sem nota (sem outro filtro) deixa o item desligado */}
         <LoteNotas vazio={!dados.temNoLote} />
       </div>
 
@@ -172,7 +172,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
         paramBusca="q" navegar={navegar}
         filtros={[
           { id: "situacao", label: "Situação", params: ["situacao"], render: () => (
-            <select value={filtros.situacao ?? ""} onChange={(e) => navegar({ situacao: e.target.value || null })} aria-label="Situação" className={inputFiltro(filtros.situacao)} data-filtro-situacao>
+            <select value={filtros.situacao} onChange={(e) => navegar({ situacao: e.target.value || null })} aria-label="Situação" className={inputFiltro(filtros.situacao)} data-filtro-situacao>
               <option value="">Todas as situações</option>
               {(Object.keys(ROTULO_SITUACAO) as SituacaoCentral[]).map((g) => <option key={g} value={g}>{ROTULO_SITUACAO[g]}</option>)}
             </select>
@@ -309,8 +309,8 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
         <BarraAcoesMassa pedido={emitirFaturas ? { acao: "emitir-nfse", ids: emitirFaturas } : null} onPedidoFechado={() => { setEmitirFaturas(null); limpar(); }}
           previa={() => <>{plural(selecionados.size, "nota selecionada", "notas selecionadas")}, {aEmitir} por emitir.{aEmitir < selecionados.size && " As outras ficam como estão."}</>} />
       </SelecaoMassaProvider>
-      {emitindo && <EmitirNfseModal medicaoId={emitindo} origem="MEDICAO" onFechar={() => setEmitindo(null)} onEmitido={() => { setEmitindo(null); router.refresh(); }} />}
       <CancelarNfse />
+      {emitindo && <EmitirNfseModal medicaoId={emitindo} origem="MEDICAO" onFechar={() => setEmitindo(null)} onEmitido={() => { setEmitindo(null); router.refresh(); }} />}
     </div>
   );
 }
@@ -382,7 +382,7 @@ function Origem({ n }: { n: NotaLinha }) {
 }
 
 /* ───────── Ações por nota: o botão "Ações ▾" na tabela, com os itens do Conta Azul (⋮ nos cartões do celular) ───────── */
-function AcoesNota({ n, onReconsultar, onExcluir, onDescartar, onEmitir, consultando }: { n: NotaLinha; onReconsultar: () => void; onExcluir: () => void; onDescartar: () => void; onEmitir: () => void; consultando: boolean }) {
+function AcoesNota({ n, onReconsultar, onExcluir, onDescartar, onEmitir, consultando }: { n: NotaLinha; onEmitir: () => void; onReconsultar: () => void; onExcluir: () => void; onDescartar: () => void; consultando: boolean }) {
   const { somenteLeitura, pode } = usePermissoes();
   const modulos = useModulos();
   const a = somenteLeitura ? acoesDeLeitura(acoesDaNota(n)) : acoesDaNota(n);

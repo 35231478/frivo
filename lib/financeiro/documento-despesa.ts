@@ -15,7 +15,7 @@ import { ErroNfe, TAMANHO_MAX_XML, lerNfe, type EnderecoNfe } from "@/lib/compra
 import { lerBoleto } from "@/lib/financeiro/boleto";
 import { chaveDiaBR } from "@/lib/fuso";
 
-export type OrigemLeitura = "xml_nfe" | "boleto" | "ia";
+export type OrigemLeitura = "xml_nfe" | "xml_nfse" | "boleto" | "ia";
 export type TipoDocumento = "NFE" | "NFSE" | "BOLETO" | "RECIBO" | "OUTRO";
 
 /** Os campos que a leitura procura, na ordem em que a tela os mostra */
@@ -53,6 +53,10 @@ export interface LeituraDocumento {
   chaveNfe: string | null;
   /** Para quem a NF-e foi emitida (só dígitos): a rota avisa quando não é a empresa */
   destinatarioDocumento: string | null;
+  /** Importações: quem recebeu a nota, para o documento da própria empresa virar receita (o cliente é ele) */
+  destinatarioNome?: string | null;
+  /** Importações: o que é (o serviço, a compra da fatura do cartão), como está escrito */
+  descricao?: string | null;
   /** O contato e o endereço do fornecedor (o "Cadastrar fornecedor" da Nova despesa já abre com eles) */
   fornecedorTelefone: string | null;
   fornecedorEmail: string | null;
@@ -120,6 +124,7 @@ export function lerXmlNfeDespesa(xml: string): LeituraDocumento {
     parcelas: parcelas.length > 1 ? parcelas : [],
     chaveNfe: n.chave,
     destinatarioDocumento: n.destinatario.documento,
+    destinatarioNome: n.destinatario.nome || null,
     fornecedorTelefone: n.emitente.telefone,
     fornecedorEmail: n.emitente.email,
     fornecedorEndereco: enderecoLegivel(n.emitente.endereco),
@@ -217,6 +222,8 @@ export function nomeDoDocumento(l: LeituraDocumento): string {
  * ("NF-e 4521 · Frigelar"); sem cadastro, a razão social do documento com as maiúsculas arrumadas.
  */
 export function descricaoDaLeitura(l: LeituraDocumento, nomeCadastro?: string | null): string {
+  // Sem número (a compra de uma fatura de cartão, um recibo), o que está escrito diz mais que "Documento"
+  if (l.descricao && !l.numeroDocumento) return l.descricao.slice(0, 500);
   const quem = nomeCadastro?.trim() || nomeLegivel(l.fornecedorNome);
   return [nomeDoDocumento(l), quem].filter(Boolean).join(" · ").slice(0, 500);
 }

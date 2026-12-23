@@ -188,4 +188,49 @@ describe.skipIf(!URL_PG)("N9: gravação atrasada do colega depois da conclusão
     ]);
     expect(r.map((o) => [o.ok, o.status, o.adiada ?? false])).toEqual([[false, 400, false], [false, 0, true], [false, 0, true]]);
   });
+
+  // Um dia inteiro (23/12): o escritório tira o João e deixa a Maria enquanto ele está sem sinal
+  async function trocarJoaoPelaMaria(a: string) {
+    await prisma.atividadeTecnico.deleteMany({ where: { atividadeId: a } });
+    await prisma.atividadeOs.update({ where: { id: a }, data: { tecnicoId: "t2" } });
+  }
+  const respostas = async (a: string) => (await prisma.checklistResposta.findMany({ where: { atividadeId: a }, orderBy: [{ equipamentoId: "asc" }, { itemId: "asc" }], select: { equipamentoId: true, itemId: true, status: true, respondidoPorId: true } }))
+    .map((r: any) => [r.equipamentoId, r.itemId, r.status, r.respondidoPorId]);
+
+  it("técnico trocado sem sinal: o que ele registrou entra, sem trocar o que a Maria já respondeu; a chegada, a pausa e a conclusão não", async () => {
+    const { a, os } = await osDosDois();
+    joao();
+    expect((await sync([op("visualizada", a)]))[0].ok).toBe(true); // abriu a OS com sinal: era dele
+    await trocarJoaoPelaMaria(a);
+    maria();
+    expect((await sync([op("resposta", a, { equipamentoId: "eqA", itemId: "i1", dados: { status: "ATENCAO", observacao: "Filtro rasgado" } })]))[0].ok).toBe(true);
+    joao();
+    const r = await sync([
+      op("iniciar", a),
+      op("foto", a, { equipamentoId: "eqA", dados: { dataUrl: FOTO, clientId: `foto-troca-${a}` } }),
+      op("resposta", a, { equipamentoId: "eqA", itemId: "i1", dados: { status: "OK" } }),
+      op("tudoOk", a, { equipamentoId: "eqB" }),
+      op("situacaoEquipamento", a, { equipamentoId: "eqB", dados: { situacao: "FUNCIONANDO", antes: { situacao: null, necessidade: null } } }),
+      op("concluir", a, { dados: { resumo: "Feito" } }),
+    ]);
+    expect(r.map((o) => [o.ok, o.status])).toEqual([[false, 423], [true, 201], [true, 200], [true, 200], [true, 200], [false, 0]]);
+    expect(r[0].erro).toBe("OS com outro técnico: o início da atividade não entra mais. Fotos, respostas e medições entram.");
+    expect(await respostas(a)).toEqual([["eqA", "i1", "ATENCAO", "uT2"], ["eqB", "i1", "OK", "uT"], ["eqB", "i2", "OK", "uT"]]);
+    expect(await prisma.fotoAtendimento.count({ where: { atividadeId: a } })).toBe(1);
+    expect((await prisma.atividadeOs.findUnique({ where: { id: a } })).status).toBe("EM_ANDAMENTO");
+    // O material (estoque e cobrança) e a leitura da OS continuam só de quem está com ela
+    expect((await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId: a })).status).toBe(403);
+    expect((await chamar(ITEM, "PUT", { id: os, atividadeId: a, equipamentoId: "eqB", itemId: "i1" }, { status: "ATENCAO" })).status).toBeGreaterThanOrEqual(400);
+  });
+
+  it("quem nunca esteve na OS, ou saiu há mais de 3 dias, continua recusado em tudo", async () => {
+    const { a } = await osDosDois();
+    await trocarJoaoPelaMaria(a);
+    joao();
+    const tentar = () => sync([op("resposta", a, { equipamentoId: "eqA", itemId: "i1", dados: { status: "OK" } })]);
+    expect((await tentar())[0].status).toBe(403);
+    await prisma.syncOperacao.create({ data: { id: randomUUID(), empresaId: "e1", usuarioId: "uT", tipo: "resposta", atividadeId: a, resultado: {}, processadoEm: new Date(Date.now() - 4 * 86_400_000) } });
+    expect((await tentar())[0].status).toBe(403);
+    expect(await respostas(a)).toEqual([]);
+  });
 });

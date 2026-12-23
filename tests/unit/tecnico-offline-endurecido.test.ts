@@ -115,8 +115,8 @@ describe("indicador de estado: o técnico sempre sabe onde está o que ele gravo
 
   it("cada estado tem rótulo e explicação próprios — offline · sincronizando · sincronizado, e os que pedem ação", () => {
     // g4-34: "Sem sinal" (não "Offline"), a contagem entre parênteses e frases sem travessão
-    expect(rotuloSync(e("offline"))).toMatchObject({ texto: "Sem sinal", detalhe: "O que for gravado fica no aparelho" });
-    expect(rotuloSync(e("offline", 3))).toMatchObject({ texto: "Sem sinal (3)", detalhe: "3 gravações no aparelho. Sobe quando o sinal voltar" });
+    expect(rotuloSync(e("offline"))).toMatchObject({ texto: "Sem sinal", detalhe: "O que for gravado fica no celular" });
+    expect(rotuloSync(e("offline", 3))).toMatchObject({ texto: "Sem sinal (3)", detalhe: "3 gravações no celular. Sobe quando o sinal voltar" });
     expect(rotuloSync(e("sincronizando", 2))).toMatchObject({ texto: "Sincronizando…", detalhe: "Enviando 2 gravações" });
     expect(rotuloSync(e("pendente", 1))).toMatchObject({ texto: "1 a enviar", detalhe: "Envia sozinho em instantes" });
     expect(rotuloSync(e("sincronizado"))).toMatchObject({ texto: "Sincronizado", detalhe: "Tudo enviado ao escritório" });

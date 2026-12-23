@@ -39,9 +39,8 @@ afterEach(() => { act(() => root.unmount()); caixa.remove(); document.body.inner
 
 const q = (sel: string) => document.querySelector(sel) as HTMLElement | null;
 async function abrir(inicial: TelaCaixaEmail) {
-  const { BotaoCaixaEmail } = await import("@/components/financeiro/importacoes/caixa-email");
-  await act(async () => { root.render(createElement(BotaoCaixaEmail, { inicial })); });
-  await act(async () => { q("[data-abrir-caixa-email]")!.click(); });
+  const { FormCaixaEmail } = await import("@/components/financeiro/importacoes/caixa-email");
+  await act(async () => { root.render(createElement(FormCaixaEmail, { inicial })); });
 }
 const clicar = (sel: string) => act(async () => { q(sel)!.click(); await new Promise((r) => setTimeout(r, 0)); });
 function digitar(sel: string, valor: string) {

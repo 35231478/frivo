@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil } from "@/lib/fuso";
+import { ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
 import { recalcularReembolso, travarColaborador } from "@/lib/reembolso/servidor";
 import { agendarPush, notificarDespesaCorrigida } from "@/lib/push/eventos";
 import { ACAO_CORRIGIDA, bloqueioDaCorrecao, MSG_CORRIGIR_NADA, type CorrecaoDespesa } from "@/lib/execucao/corrigir-despesa";
@@ -46,6 +47,8 @@ export async function corrigirDespesaEscritorio(empresaId: string, id: string, u
     return { ok: true, status: 200, dados: { id } };
   }, { timeout: 20_000 }).catch((e) => {
     if (e instanceof ErroPaga) return falha(409, MSG_MUDOU);
+    // A conta do reembolso é de um mês fechado: a correção inteira volta, com o motivo
+    if (e instanceof ErroMesFechado) return falha(409, e.message);
     throw e;
   });
   if (r.ok) agendarPush(() => notificarDespesaCorrigida(empresaId, id, trilhaId, c.motivo));

@@ -11,6 +11,8 @@
  *  - Pedido recorrente: o Pedido de compra com Repetir compra ligado.
  * O que falta em cada caso é a regra de lib/compras/movimento › faltaNaCompra, a mesma da rota.
  */
+import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -208,13 +210,10 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
     const aba = !editando && compradorId ? abaPendente() : null;
     setSalvando(true);
     try {
-      const res = await fetch(editando ? `/api/pedidos-compra/${pedido.id}` : "/api/pedidos-compra", {
-        method: editando ? "PUT" : "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...d, ...(editando ? { versao: pedido.versao }
-            : { ordemServicoId: modelo?.origem.os?.id ?? null, orcamentoId: modelo?.origem.os ? null : modelo?.origem.orcamento?.id ?? null, projetoId: modelo?.origem.obra?.id ?? null }),
-        }),
-      });
+      const res = editando ? await gravarConferindoMudanca(`/api/pedidos-compra/${pedido.id}`, { ...d, versao: pedido.versao })
+        : await enviarConferindoRepetida("/api/pedidos-compra", {
+          ...d, ordemServicoId: modelo?.origem.os?.id ?? null, orcamentoId: modelo?.origem.os ? null : modelo?.origem.orcamento?.id ?? null, projetoId: modelo?.origem.obra?.id ?? null,
+        }, "POST", () => aba?.fechar());
       const r = await res.json().catch(() => ({}));
       if (!res.ok) { aba?.fechar(); erros.erroDaApi(r, "Não foi possível salvar a compra."); return; }
       if (r.whatsappUrl) aba?.ir(r.whatsappUrl); else aba?.fechar();

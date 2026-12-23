@@ -14,7 +14,7 @@ import { InputHora } from "@/components/ui/input-hora";
  *  - `obrigatorio`: marca os dois campos com asterisco (o aceite exige dia e hora).
  */
 export function CamposAgendamento({
-  legenda, rotuloDia, rotuloHora, dia, hora, onDia, onHora, desabilitado, dicaDia, dicaHora, placeholderHora,
+  legenda, rotuloDia, rotuloHora, dia, hora, onDia, onHora, desabilitado, abaixoDoDia, dicaDia, dicaHora, placeholderHora,
   nomeDia, nomeHora, obrigatorio, abaixoDaHora, atributos,
 }: {
   legenda: string;
@@ -32,6 +32,7 @@ export function CamposAgendamento({
   nomeHora: string;
   obrigatorio?: boolean;
   abaixoDaHora?: ReactNode;
+  abaixoDoDia?: ReactNode;
   atributos?: Record<string, string | undefined>;
 }) {
   return (
@@ -42,6 +43,7 @@ export function CamposAgendamento({
           <FormField label={rotuloDia} name={nomeDia} valor={dia} dica={dicaDia} required={obrigatorio}>
             <InputData aria-label={rotuloDia} value={dia} onChange={onDia} disabled={desabilitado} />
           </FormField>
+          {abaixoDoDia}
         </div>
         <div data-hora-os>
           <FormField label={rotuloHora} name={nomeHora} valor={hora} dica={dicaHora} required={obrigatorio}>

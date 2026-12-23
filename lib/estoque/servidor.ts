@@ -7,6 +7,7 @@
  * só muda aqui, junto com o lançamento — então saldo = soma do razão, sempre.
  */
 import { Prisma } from "@prisma/client";
+import { JANELA_ESTOQUE_MS, msgRepetida } from "@/lib/ao-mesmo-tempo/repetida";
 import { prisma } from "@/lib/prisma";
 import { ErroRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -23,6 +24,8 @@ export { abaDoProduto, ABAS_ESTOQUE, ehAbaEstoque, type AbaEstoque };
 
 /** Regra de negócio recusada (vira 400 na API). */
 export class ErroEstoque extends Error {}
+/** A mesma entrada ou saída já lançada há instantes (a tela pergunta se é para lançar outra) */
+export class ErroEstoqueRepetido extends ErroEstoque {}
 
 export interface Movimentar {
   empresaId: string;
@@ -49,6 +52,8 @@ export interface Movimentar {
   bloquearNegativo?: boolean;
   /** Quando aconteceu (sem ela, agora). Data passada entra no lugar dela no razão, e os saldos dos lançamentos seguintes acompanham */
   data?: Date | null;
+  /** Lançamento da tela: a mesma entrada ou saída chegando quase junto é recusada com quem lançou e a hora */
+  conferirRepetida?: boolean;
 }
 
 export interface Movimentado {
@@ -106,6 +111,16 @@ async function lancarNaTransacao(tx: Prisma.TransactionClient, m: Movimentar): P
   if (m.operacao === "AJUSTE" && delta === 0) throw new ErroEstoque("O saldo já é esse — não há o que ajustar.");
   // Sem saldo, não há o que valorizar: a próxima entrada com custo já recomeça o custo médio
   if (m.operacao === "CUSTO_MEDIO" && !(saldoAtual > 0)) throw new ErroEstoque("Sem saldo, o custo médio recomeça na próxima entrada com custo.");
+  if (m.conferirRepetida && (m.operacao === "ENTRADA" || m.operacao === "SAIDA")) {
+    const igual = await tx.movimentacaoEstoque.findFirst({
+      where: {
+        empresaId: m.empresaId, produtoId: m.produtoId, tipo, origem: m.origem ?? origem, quantidade: delta, refId: null, localId: m.localId ?? null,
+        criadoEm: { gte: new Date(Date.now() - JANELA_ESTOQUE_MS) },
+      },
+      orderBy: { criadoEm: "desc" }, select: { criadoEm: true, usuario: { select: { nome: true } } },
+    });
+    if (igual) throw new ErroEstoqueRepetido(msgRepetida(`${m.operacao === "ENTRADA" ? "Entrada" : "Saída"} de ${formatarQtd(Math.abs(delta))} ${atual.unidade}`, igual.usuario?.nome, igual.criadoEm));
+  }
   if (m.bloquearNegativo && delta < 0 && arred(saldoAtual + delta) < 0)
     throw new ErroEstoque(`Saldo insuficiente: há ${formatarQtd(saldoAtual)} ${atual.unidade} e a saída é de ${formatarQtd(-delta)} ${atual.unidade}. A empresa bloqueia saída sem estoque.`);
 

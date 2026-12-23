@@ -56,10 +56,23 @@ export async function pausarAtividade(ctx: ContextoExecucao, d: DadosPausar, rel
   const inicio = momentoDaConclusao(relogio);
   let pausa: { id: string };
   try {
-    pausa = await prisma.atividadePausa.create({
-      data: { empresaId: ctx.empresaId, atividadeId: ctx.atividade.id, motivoId: m.motivoId, motivo: m.motivo, impedimento: m.impedimento, observacao, inicio, pausadoPorId: ctx.usuarioId, clientId: d.clientId },
-      select: { id: true },
+    // Uma pausa aberta por vez: com a atividade travada, quem pausa junto recebe a que já abriu
+    const r = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT id FROM atividades_os WHERE id = ${ctx.atividade.id} FOR UPDATE`;
+      const outra = await tx.atividadePausa.findFirst({ where: { atividadeId: ctx.atividade.id, fim: null }, select: { id: true, clientId: true } });
+      if (outra) return { outra };
+      // Concluída ou cancelada enquanto o pedido chegava: não abre pausa numa visita encerrada
+      const agora = await tx.atividadeOs.findUnique({ where: { id: ctx.atividade.id }, select: { status: true } });
+      if (agora?.status !== "EM_ANDAMENTO") return { encerrada: true as const };
+      const nova = await tx.atividadePausa.create({
+        data: { empresaId: ctx.empresaId, atividadeId: ctx.atividade.id, motivoId: m.motivoId, motivo: m.motivo, impedimento: m.impedimento, observacao, inicio, pausadoPorId: ctx.usuarioId, clientId: d.clientId },
+        select: { id: true },
+      });
+      return { nova };
     });
+    if (r.encerrada) return erro(409, MSG_NAO_EM_ANDAMENTO);
+    if (r.outra) return ok(r.outra.clientId === d.clientId ? { pausaId: r.outra.id, repetida: true } : { pausaId: r.outra.id, jaPausada: true, aviso: MSG_JA_PAUSADA });
+    pausa = r.nova;
   } catch (e) {
     if (!ehDuplicado(e)) throw e;
     const r = await prisma.atividadePausa.findUnique({ where: { clientId: d.clientId }, select: { id: true } });

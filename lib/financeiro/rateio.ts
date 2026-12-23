@@ -210,3 +210,45 @@ export interface LinhaRateioView extends LinhaRateio {
   categoriaCor?: string | null;
   centros: (CentroRateio & { nome: string | null })[];
 }
+
+/** O rateio guardado na regra: só os %, da linha sobre o valor e do centro sobre a linha */
+export const rateioEmPercentual = (linhas: readonly LinhaRateio[]) => linhas.map((l) => ({
+  categoriaId: l.categoriaId, percentual: l.percentual,
+  centros: l.centros.map((c) => ({ centroCustoId: c.centroCustoId, percentual: c.percentual })),
+}));
+
+/* ───────────────────────── Trocar uma categoria por outra (Alterar e excluir categoria) ───────────────────────── */
+
+const juntarCentros = (a: readonly CentroRateio[], b: readonly CentroRateio[]): CentroRateio[] => {
+  const m = new Map<string, CentroRateio>();
+  for (const c of [...a, ...b]) {
+    const x = m.get(c.centroCustoId);
+    m.set(c.centroCustoId, x ? { ...x, valor: reais(cent(x.valor ?? 0) + cent(c.valor ?? 0)), percentual: 0 } : { ...c });
+  }
+  return [...m.values()];
+};
+
+/**
+ * O rateio com a categoria `de` trocada por `para`. Se `para` já está no rateio, as duas linhas viram uma, com os
+ * valores e os centros somados. Null = não dá para juntar sem perder a divisão por centro: só uma das duas linhas tem
+ * centro, ou a conta ficaria com uma categoria só e vários centros (o rateio precisa de duas categorias).
+ */
+export function trocarCategoriaNoRateio(linhas: readonly LinhaRateio[], de: string, para: string): LinhaRateio[] | null {
+  const velha = linhas.find((l) => l.categoriaId === de);
+  if (!velha) return linhas.map((l) => ({ ...l }));
+  const nova = linhas.find((l) => l.categoriaId === para);
+  if (!nova) return linhas.map((l) => (l === velha ? { ...l, categoriaId: para } : { ...l }));
+  const cv = velha.centros ?? [], cn = nova.centros ?? [];
+  if (!cv.length !== !cn.length) return null;
+  const valor = reais(cent(velha.valor ?? 0) + cent(nova.valor ?? 0));
+  const percentual = Math.round((Number(velha.percentual) + Number(nova.percentual)) * 10_000) / 10_000;
+  // Regra que se repete guarda só o %: o peso de cada centro é o % da linha dele vezes o % dela
+  const peso = (l: LinhaRateio, c: CentroRateio) => (cent(valor) > 0 ? cent(c.valor) : Number(l.percentual) * Number(c.percentual));
+  const pesos = new Map<string, number>();
+  for (const l of [velha, nova]) for (const c of l.centros ?? []) pesos.set(c.centroCustoId, (pesos.get(c.centroCustoId) ?? 0) + peso(l, c));
+  const total = [...pesos.values()].reduce((s, v) => s + v, 0);
+  const centros = juntarCentros(cv, cn).map((c) => ({ ...c, percentual: total > 0 ? Math.round(((pesos.get(c.centroCustoId) ?? 0) * 1_000_000) / total) / 10_000 : 0 }));
+  const junta: LinhaRateio = { categoriaId: para, valor, percentual, centros };
+  const r = linhas.filter((l) => l !== velha).map((l) => (l === nova ? junta : { ...l }));
+  return r.length < MIN_LINHAS_RATEIO && centros.length > 1 ? null : r;
+}

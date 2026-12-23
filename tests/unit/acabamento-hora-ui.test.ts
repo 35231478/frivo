@@ -248,8 +248,9 @@ describe("trava: todo campo de data e hora avisa o formulário", () => {
         if (!/onProblema=/.test(m[0])) semAviso.push(rel);
       }
       // A hora ruim bloqueia o salvar: na faixa (setErro + return) ou, no padrão ERRO NO CAMPO, no próprio campo
-      // (faltando.x = horaRuim → erros.validar(faltando) devolve false e o salvar para)
-      if (/<InputDataHora\b/.test(fonte)) expect(fonte, rel).toMatch(/if \(horaRuim\w*\) (\{ set\w+\(horaRuim\w*\); return; \}|faltando\.\w+ = horaRuim\w*;[\s\S]*if \(!erros\.validar\(faltando\)\) return;)/);
+      // (faltando.x = horaRuim → erros.validar(faltando) devolve false e o salvar para); nas outras atividades da Nova OS,
+      // erroDaVisita devolve a hora ruim e a OS não é aberta
+      if (/<InputDataHora\b/.test(fonte)) expect(fonte, rel).toMatch(/if \((?:v\.)?horaRuim\w*\) (\{ set\w+\(horaRuim\w*\); return; \}|faltando\.\w+ = horaRuim\w*;[\s\S]*if \(!erros\.validar\(faltando\)\) return;|return v\.horaRuim;)/);
     }
     expect(usos).toBeGreaterThanOrEqual(5);
     expect(semAviso).toEqual([]);

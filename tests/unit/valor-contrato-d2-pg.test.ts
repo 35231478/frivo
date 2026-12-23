@@ -122,11 +122,13 @@ describe.skipIf(!URL_PG)("D2: valor do contrato no meio da vigência, como no CA
   it("sem a resposta (tela antiga ou integração): vale para todas, como sempre foi; valor igual: nenhuma linha no Histórico", async () => {
     const ct = await criar();
     expect((await editar(ct, { observacoes: "só texto" })).status).toBe(200);
-    expect(await historico(ct.id)).toEqual([]);
+    // Mudou só o texto: a linha diz quem editou, sem falar de valor (docs/varredura/ao-mesmo-tempo.md)
+    expect((await historico(ct.id)).map((h: any) => h[2])).toEqual(["Dados do contrato alterados"]);
     expect((await editar(ct, { valorMensal: 900, aplicarValor: "QUALQUER" })).status).toBe(200);
     expect(Number((await prisma.contrato.findUnique({ where: { id: ct.id } })).valorMensal)).toBe(900);
     expect((await valores(ct.id)).every(([, v]: any) => v === 900)).toBe(true);
     expect((await historico(ct.id)).map((h: any) => h[2])).toEqual([
+      "Dados do contrato alterados",
       "Valor: R$ 1.000,00 → R$ 900,00, em todas as próximas parcelas (a partir da parcela 3/8, Ref. 11/2026).",
     ]);
   });

@@ -5,7 +5,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { baterPalavra, normalizarFala, palavrasDoNome, semAcento } from "@/lib/ia/entender";
+import { falaNoNome, semAcento } from "@/lib/ia/entender";
 import { diaBR, lista, nomeCli, t, type ContextoIA, type ItemListaIA, type ListaIA } from "@/lib/ia/base";
 import { condicoesDaFolha, semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { hrefDetalhePagar } from "@/lib/financeiro/movimentos";
@@ -121,17 +121,10 @@ export async function carregarContas(ctx: ContextoIA, lado: Lado, situacao: Situ
 
 /* ───────── o nome falado ───────── */
 
-/** Como a palavra soa: "presso" e "preço", "orizonte" e "horizonte", "wilson" e "vilson" ficam iguais */
-const somDe = (p: string) => p.replace(/ch/g, "x").replace(/ph/g, "f").replace(/[cçsz]+/g, "s").replace(/h/g, "").replace(/y/g, "i").replace(/w/g, "v").replace(/(.)\1+/g, "$1");
-const bate = (fala: string, nome: string) => baterPalavra(fala, nome) || (fala.length >= 4 && nome.length >= 4 && somDe(fala) === somDe(nome) ? 0.75 : 0);
-const plano = (s: string) => semAcento(s.toLowerCase()).replace(/\s+/g, " ").trim();
+// quem acha conta, orçamento e peça usa o mesmo parecido
+export { falaNoNome };
 
-/** Todas as palavras que a pessoa disse estão no nome (com erro de digitação ou de som) */
-export function falaNoNome(fala: string, nome: string): boolean {
-  const ditas = palavrasDoNome(fala);
-  const doNome = normalizarFala(nome).split(" ").filter((p) => p.length > 1);
-  return ditas.length > 0 && ditas.every((d) => doNome.some((n) => bate(d, n) > 0));
-}
+const plano = (s: string) => semAcento(s.toLowerCase()).replace(/\s+/g, " ").trim();
 
 /** Entre vários, os que a pessoa citou: primeiro o nome que contém o texto, depois o parecido */
 export function citados<T>(fala: string, itens: T[], nomes: (x: T) => string[]): T[] {

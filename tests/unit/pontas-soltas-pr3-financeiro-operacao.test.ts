@@ -65,7 +65,7 @@ describe("F19: os textos da medição dizem o que o sistema faz", () => {
     expect(acoes).not.toContain("As contas a receber geradas voltam a previsto");
     // e é o que o servidor faz: contrato e orçamento (com saldo) voltam a PREVISTO; sem contrato nem orçamento, CANCELADO
     const servidor = ler("lib/financeiro-server.ts");
-    const desfazer = servidor.slice(servidor.indexOf("export async function desfazerContasDaMedicao"));
+    const desfazer = servidor.slice(servidor.indexOf("async function desfazerContasDaMedicaoSemTrava"));
     expect(desfazer).toMatch(/if \(c\.contratoId\)[\s\S]*status: "PREVISTO"[\s\S]*else if \(c\.orcamentoId\)[\s\S]*\} else \{[\s\S]*status: "CANCELADO"/);
   });
 

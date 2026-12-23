@@ -8,6 +8,7 @@ export const VIDEO_MAX_PARTES = Math.ceil(VIDEO_MAX_BYTES / VIDEO_PARTE_BYTES);
 
 export const MSG_VIDEO_GRANDE = "O vídeo passa de 40 MB. Envie um mais curto.";
 export const MSG_VIDEO_TIPO = "Formato de vídeo não aceito. Envie MP4, MOV, 3GP ou WEBM.";
+export const MSG_VIDEO_INCOMPLETO = "O vídeo chegou incompleto. Envie de novo.";
 export const MSG_VIDEO_DESLIGADO = "Vídeo não é aceito aqui. Envie fotos do problema.";
 
 /** O id do envio, criado no aparelho: reenviar o mesmo vídeo não duplica */

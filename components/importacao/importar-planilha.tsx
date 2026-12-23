@@ -21,7 +21,7 @@ const textoFora = (n: number) => (n === 1 ? "A linha marcada como de fora não e
 /** Os contadores da prévia (criar, atualizar, com erro, de fora): 4 quebram em 2 + 2 no celular */
 const GRADE_CONTADORES: Record<number, string> = { 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-2 sm:grid-cols-4" };
 /** Tudo ou nada: com uma linha em erro, nenhuma entra */
-const textoErros = (n: number) => `Nenhuma linha entra enquanto houver erro. Corrija ${n === 1 ? "a linha marcada" : `as ${n} linhas marcadas`} e envie a planilha de novo.`;
+export const textoErros = (n: number) => `Nenhuma linha entra enquanto houver erro. Corrija ${n === 1 ? "a linha marcada" : `as ${n} linhas marcadas`} e envie a planilha de novo.`;
 const textoFeitos = (n: number, raiz: string, feminino: boolean) => raiz + (feminino ? "a" : "o") + (n === 1 ? "" : "s");
 /** O rótulo do contador da prévia: "1 será criada", "4 serão criados" (o gênero da planilha) */
 const textoSera = (n: number, raiz: string, feminino: boolean) => `${n === 1 ? "será" : "serão"} ${textoFeitos(n, raiz, feminino)}`;

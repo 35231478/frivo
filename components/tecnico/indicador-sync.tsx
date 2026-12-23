@@ -18,7 +18,7 @@ export function rotuloSync(e: EstadoSync): { texto: string; detalhe: string } {
   const n = e.pendentes;
   const fila = n === 1 ? "1 gravação" : `${n} gravações`;
   switch (e.situacao) {
-    case "offline": return { texto: n ? `Sem sinal (${n})` : "Sem sinal", detalhe: n ? `${fila} no aparelho. Sobe quando o sinal voltar` : "O que for gravado fica no aparelho" };
+    case "offline": return { texto: n ? `Sem sinal (${n})` : "Sem sinal", detalhe: n ? `${fila} no celular. Sobe quando o sinal voltar` : "O que for gravado fica no celular" };
     // Celular ruim: com a fila grande no 3G, quantas já foram de quantas (o número do ícone desce junto)
     case "sincronizando": return { texto: "Sincronizando…", detalhe: e.envio?.total ? `Enviadas ${e.envio.enviadas} de ${e.envio.total}` : n ? `Enviando ${fila}` : "Conferindo com o escritório" };
     case "pendente": return { texto: `${n} a enviar`, detalhe: "Envia sozinho em instantes" };

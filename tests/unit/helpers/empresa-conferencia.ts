@@ -174,11 +174,11 @@ export async function montarEmpresaConferencia(prisma: PrismaClient, p: { empres
 
 /**
  * A operação: OS com material, horas, despesa de campo e comissão, a obra dela, o estoque e o contrato com reajuste.
- * Fica numa empresa à parte para não mudar os totais da de cima.
+ * Fica numa empresa à parte para não mudar os totais da de cima (com `prefixo`, cabe na mesma empresa).
  */
-export async function montarOperacaoConferencia(prisma: PrismaClient, p: { empresaId: string; usuarioId: string }) {
+export async function montarOperacaoConferencia(prisma: PrismaClient, p: { empresaId: string; usuarioId: string; prefixo?: string }) {
   const { empresaId, usuarioId } = p;
-  const id = (s: string) => `${empresaId}-${s}`;
+  const id = (s: string) => `${p.prefixo ?? empresaId}-${s}`;
   await prisma.cliente.create({ data: { id: id("hospital"), empresaId, nome: "Hospital Fictício", cpfCnpj: "33.333.333/0001-33" } });
   await prisma.contaBancaria.create({ data: { id: id("banco"), empresaId, nome: "Banco Fictício", tipo: "CONTA_CORRENTE", padrao: true, saldoInicial: 0, saldoInicialEm: dia("2026-10-01") } });
   // PJ, R$ 4.400,00 por mês, 220 h: R$ 20,00 a hora

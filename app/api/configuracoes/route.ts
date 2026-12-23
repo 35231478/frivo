@@ -18,6 +18,7 @@ import { TIPOS_DO_APP } from "@/lib/push/regras-app";
 import { lerRegrasPrimeiroAcesso, regrasPrimeiroAcessoSchema } from "@/lib/tecnico/primeiro-acesso";
 import { lerLocaisExterna, locaisExternaSchema, locaisNoPadrao } from "@/lib/tecnico/unidade-externa";
 import { lerRegrasSituacao, regrasSituacaoNoPadrao, regrasSituacaoSchema } from "@/lib/tecnico/regras-situacao";
+import { limiteDeVideosSchema } from "@/lib/portal/limite-video";
 import { TOLERANCIA_MAXIMA_DIAS } from "@/lib/portal/conformidade";
 import { DIAS_PENDENCIA_MAX } from "@/lib/orcamentos/pendencia";
 import { DIAS_LEITURA_MAX } from "@/lib/os/continuidade";
@@ -126,6 +127,9 @@ const configuracaoSchema = z.object({
     z.number({ invalid_type_error: "Tolerância inválida" }).int("A tolerância é em dias inteiros")
       .min(0, `A tolerância vai de 0 a ${TOLERANCIA_MAXIMA_DIAS} dias`).max(TOLERANCIA_MAXIMA_DIAS, `A tolerância vai de 0 a ${TOLERANCIA_MAXIMA_DIAS} dias`).optional()
   ),
+  // Portal: quantos vídeos o cliente envia por chamado e por dia
+  portalVideosPorChamado: limiteDeVideosSchema.optional(),
+  portalVideosPorDia: limiteDeVideosSchema.optional(),
   // ISS (%) sobre serviços nos orçamentos — 0 a 100, em centésimos
   issAliquota: z.preprocess(
     (v) => (v === "" || v == null ? undefined : Number(String(v).replace(",", "."))),
@@ -300,6 +304,8 @@ export async function PUT(req: NextRequest) {
     // Faturar o mês (PR4) — dia de corte e geração automática: rota própria (/api/configuracoes/faturar-mes); a tela geral não sobrescreve
     faturarMesCorte: _fmCorte, faturarMesAuto: _fmAuto, faturarMesDia: _fmDia, faturarMesAutoPorId: _fmPor,
     faturarMesUltima: _fmUltima, faturarMesUltimaEm: _fmUltimaEm, faturarMesUltimoResumo: _fmResumo,
+    // Folha no financeiro: rota própria (/api/folha/financeiro/configuracao); a tela geral não sobrescreve
+    folhaFinanceiro: _folhaFin,
     // Frivo IA, Fase 3 — o limite de gasto mensal da IA não tem tela ainda (SQL ou rota própria); a tela geral não sobrescreve
     iaLimiteMensalUsd: _iaLimite,
     ...entrada
@@ -307,7 +313,7 @@ export async function PUT(req: NextRequest) {
   const parsed = configuracaoSchema.safeParse(entrada);
   if (!parsed.success) {
     const campos = parsed.error.flatten().fieldErrors;
-    const msg = campos.issAliquota?.[0] ?? campos.orcamentoValidadeDias?.[0] ?? campos.pedidoClienteDiasAlerta?.[0] ?? campos.orcamentoPendenciaDias?.[0] ?? campos.pedidoLembretesDias?.[0] ?? campos.orcamentoNaoIncluso?.[0] ?? campos.preventivaToleranciaDias?.[0] ?? campos.materiaisToleranciaPct?.[0] ?? campos.portalCorPrimaria?.[0] ?? campos.portalBoasVindas?.[0];
+    const msg = campos.issAliquota?.[0] ?? campos.orcamentoValidadeDias?.[0] ?? campos.pedidoClienteDiasAlerta?.[0] ?? campos.orcamentoPendenciaDias?.[0] ?? campos.pedidoLembretesDias?.[0] ?? campos.orcamentoNaoIncluso?.[0] ?? campos.preventivaToleranciaDias?.[0] ?? campos.portalVideosPorChamado?.[0] ?? campos.portalVideosPorDia?.[0] ?? campos.materiaisToleranciaPct?.[0] ?? campos.portalCorPrimaria?.[0] ?? campos.portalBoasVindas?.[0];
     return erroDeValidacao(parsed.error, msg ?? "Dados inválidos");
   }
   const dados: typeof parsed.data & { conferenciaDesde?: Date } = parsed.data;

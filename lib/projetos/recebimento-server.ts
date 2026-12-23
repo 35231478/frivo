@@ -17,6 +17,7 @@ import {
 } from "@/lib/projetos/recebimento";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, registrar, type QuemFez } from "@/lib/projetos/servidor";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
+import { comMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
 const num = (d: { toString(): string } | number | null | undefined) => (d === null || d === undefined ? null : Number(d));
@@ -79,7 +80,11 @@ export type PlanoTela = Awaited<ReturnType<typeof carregarPlano>>;
 const descricaoDaConta = (tipo: TipoLinha, n: number, de: number, doc: Documento | null, obra: { numero: string; titulo: string }) =>
   `${LABEL_TIPO_LINHA[tipo]}${tipo === "PARCELA" ? ` ${n}/${de}` : ""}${doc ? ` (${LABEL_DOCUMENTO[doc].toLowerCase()})` : ""} — ${obra.numero} ${obra.titulo}`.slice(0, 300);
 
-export async function cancelarConta(tx: Tx, empresaId: string, contaId: string, motivo: string, usuarioId: string) {
+export function cancelarConta(tx: Tx, empresaId: string, contaId: string, motivo: string, usuarioId: string) {
+  return comMesAberto(tx, empresaId, { receber: { id: contaId } }, () => cancelarContaSemTrava(tx, empresaId, contaId, motivo, usuarioId));
+}
+
+async function cancelarContaSemTrava(tx: Tx, empresaId: string, contaId: string, motivo: string, usuarioId: string) {
   await tx.contaReceber.update({ where: { id: contaId }, data: { status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: motivo } });
   await registrarEventoCR({ empresaId, contaReceberId: contaId, tipo: "CANCELADA", detalhe: motivo, usuarioId }, tx);
 }
@@ -88,8 +93,12 @@ export async function cancelarConta(tx: Tx, empresaId: string, contaId: string, 
  * Grava o plano inteiro (o que a tela manda): o plano, a forma de faturamento, as linhas e as contas a receber de cada
  * linha. A linha com conta travada não muda (nem sai); trocar a forma de faturamento com linha travada é recusado.
  */
-export async function salvarPlano(empresaId: string, projetoId: string, d: PlanoEntrada, quem: QuemFez): Promise<PlanoTela> {
-  await prisma.$transaction(async (tx) => {
+export function salvarPlano(empresaId: string, projetoId: string, d: PlanoEntrada, quem: QuemFez): Promise<PlanoTela> {
+  return recusaComo((m) => new ErroProjeto(null, m, 409), () => salvarPlanoSemTrava(empresaId, projetoId, d, quem));
+}
+
+async function salvarPlanoSemTrava(empresaId: string, projetoId: string, d: PlanoEntrada, quem: QuemFez): Promise<PlanoTela> {
+  await prisma.$transaction((tx) => comMesAberto(tx, empresaId, { receber: { projetoId } }, async () => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`projeto-recebimento:${projetoId}`}))`;
     const obra = await tx.projeto.findFirst({
       where: { id: projetoId, empresaId },
@@ -172,6 +181,6 @@ export async function salvarPlano(empresaId: string, projetoId: string, d: Plano
     }
     await tx.projeto.update({ where: { id: projetoId }, data: { planoRecebimento: d.plano, ...forma, recebimentoObs: d.recebimentoObs } });
     if (trilha.length) await registrar(tx, empresaId, projetoId, quem, "RECEBIMENTO", trilha.join("; ").slice(0, 4000));
-  }, { timeout: 60_000, maxWait: 20_000 });
+  }), { timeout: 60_000, maxWait: 20_000 });
   return carregarPlano(empresaId, projetoId);
 }

@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ErroMudouAgora, corpoMudou } from "@/lib/ao-mesmo-tempo/edicao";
+import { quemEditouCompra } from "@/lib/ao-mesmo-tempo/quem-server";
 import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { auth } from "@/lib/auth";
@@ -70,6 +72,14 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const d = parsed.data;
   const compra = daTelaDaCompra(d) ? d : null;
   const recebida = !pedidoEditavel(pedido.status);
+  // Outra pessoa salvou depois que a tela abriu: diz quem e pergunta. Gravar por cima vale sobre o que esta gravação leu
+  const aberta = d.gravarPorCima ? pedido.atualizadoEm.toISOString() : d.versao || null;
+  const mudou = (atualizadoEm: Date) => !!aberta && aberta !== atualizadoEm.toISOString();
+  const recusar = async (e: unknown) => {
+    if (!(e instanceof ErroMudouAgora)) return respostaDaCompra(e);
+    const { quem, oque } = await quemEditouCompra(id);
+    return NextResponse.json(corpoMudou(quem, [], oque), { status: 409 });
+  };
   const modulos = compra ? await modulosDaCompra(empresaId) : { financeiro: false, estoque: false };
   const compradorId = d.compradorId || null;
   // Cadastro único, fase 2: quem é só Cliente vem com prefixo; confere sem gravar e marca a etiqueta Fornecedor
@@ -90,14 +100,14 @@ export async function PUT(req: NextRequest, { params }: Params) {
     try {
       await prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT id FROM pedidos_compra_interno WHERE id = ${id} FOR UPDATE`;
+        const agora = await tx.pedidoCompraInterno.findUniqueOrThrow({ where: { id }, select: { status: true, atualizadoEm: true } });
+        if (agora.status !== pedido.status) throw new ErroRecebimento(409, MSG_PEDIDO_MUDOU);
+        if (mudou(agora.atualizadoEm)) throw new ErroMudouAgora();
         if (recebida) await desfazerRecebimentos(tx, { empresaId, usuarioId: u.id, pedidoId: id, motivo: motivoCancelamento, refaz: false });
-        const { count } = await tx.pedidoCompraInterno.updateMany({
-          where: { id, status: pedido.status, ...(d.versao && { atualizadoEm: new Date(d.versao) }) }, data: { status: "CANCELADO", statusEm: new Date() },
-        });
-        if (!count) throw new ErroRecebimento(409, MSG_PEDIDO_MUDOU);
+        await tx.pedidoCompraInterno.update({ where: { id }, data: { status: "CANCELADO", statusEm: new Date() } });
         await registrarEventoPedido({ empresaId, pedidoId: id, tipo: "CANCELADO", detalhe: motivoCancelamento, usuarioId: u.id }, tx);
       }, { timeout: 30_000 });
-    } catch (e) { return respostaDaCompra(e); }
+    } catch (e) { return recusar(e); }
     return NextResponse.json({ ...pedidoParaTela((await carregarPedido(id, empresaId))!, u), mudancas: [] });
   }
 
@@ -158,7 +168,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
         itens: { select: { id: true, descricao: true, unidade: true, produtoId: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } },
       },
     });
-    if ((recebida ? agora.status !== pedido.status : !pedidoEditavel(agora.status)) || (d.versao && d.versao !== agora.atualizadoEm.toISOString())) return MSG_PEDIDO_MUDOU;
+    if (recebida ? agora.status !== pedido.status : !pedidoEditavel(agora.status)) return MSG_PEDIDO_MUDOU;
+    if (mudou(agora.atualizadoEm)) throw new ErroMudouAgora();
     if (recebida && !relancar) {
       // Só o cabeçalho mudou (código, comprador, motivo, observação): o que entrou no estoque e nas contas fica como está
       await tx.pedidoCompraInterno.update({ where: { id }, data: { compradorId, prazoNecessario: prazo, observacao: depois.observacao, motivo, codigoReferencia: compra!.codigoReferencia?.trim() || null } });
@@ -202,7 +213,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return null;
   }, { timeout: 30_000 });
   let recusa: string | null;
-  try { recusa = await gravar(); } catch (e) { return respostaDaCompra(e); }
+  try { recusa = await gravar(); } catch (e) { return recusar(e); }
   if (recusa) return NextResponse.json({ erro: recusa }, { status: 409 });
 
   const atualizado = await carregarPedido(id, empresaId);

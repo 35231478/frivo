@@ -19,6 +19,28 @@ export const ROTULO_TIPO: Record<TipoConta, string> = {
   POUPANCA: "Conta poupança", RECEBIMENTO: "Conta recebimento", APLICACAO_AUTOMATICA: "Aplicação automática", OUTRAS: "Outras contas",
 };
 
+/** Para que serve cada tipo, embaixo do nome no passo 1 */
+export const FRASE_TIPO: Record<TipoConta, string> = {
+  CORRENTE: "Conta no banco, com extrato e boleto.", CAIXINHA: "O dinheiro em espécie da empresa.", CARTAO_CREDITO: "As compras e as faturas do cartão.",
+  INVESTIMENTO: "CDB, fundos e outros investimentos.", POUPANCA: "Dinheiro guardado na poupança.", RECEBIMENTO: "O que a maquininha ainda vai pagar.",
+  APLICACAO_AUTOMATICA: "O que o banco aplica e resgata sozinho.", OUTRAS: "O que não é nenhum dos outros.",
+};
+
+/** Passo 3, "Defina a forma de cadastro": a conta em banco pode começar pelo extrato (.OFX) */
+export const podeComecarPeloExtrato = (tipo: TipoConta | null) => tipo !== null && tipo !== "CAIXINHA" && tipo !== "CARTAO_CREDITO";
+
+/**
+ * O começo da conta pelo extrato: a data da primeira linha e o saldo do dia anterior (o saldo que o banco informa menos
+ * o que entrou e saiu no arquivo até aquele dia). Sem o saldo no arquivo, só a data.
+ */
+export function inicioPeloExtrato(e: { linhas: { data: string; valor: number }[]; inicio: string | null; saldo: { valor: number; dia: string } | null }): { dia: string | null; saldo: number | null } {
+  const primeira = e.linhas.reduce<string | null>((m, l) => (!m || l.data < m ? l.data : m), null);
+  const dia = primeira ?? e.inicio;
+  if (!e.saldo) return { dia, saldo: null };
+  const centavos = e.linhas.filter((l) => l.data <= e.saldo!.dia).reduce((s, l) => s + Math.round(l.valor * 100), 0);
+  return { dia, saldo: (Math.round(e.saldo.valor * 100) - centavos) / 100 };
+}
+
 /** O nome curto, na coluna "Tipo de conta" da lista (como o Conta Azul: "Corrente", "Cartão de crédito") */
 export const ROTULO_TIPO_LISTA: Record<TipoConta, string> = {
   CORRENTE: "Corrente", CAIXINHA: "Caixinha", CARTAO_CREDITO: "Cartão de crédito", INVESTIMENTO: "Investimento",

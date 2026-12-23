@@ -167,13 +167,13 @@ describe("Modal no padrão", () => {
     await tecla("Escape", {}, $("[data-campo]")!);
     await esperar();
     expect($("[data-confirmacao]")).not.toBeNull();
-    // O Esc na pergunta é "Continuar editando": a janela fica, com o que foi digitado
+    // O Esc na pergunta é "Voltar à edição": a janela fica, com o que foi digitado
     await tecla("Escape");
     await esperar();
     expect($("[data-confirmacao]")).toBeNull();
     expect($("[data-painel-modal]")).not.toBeNull();
     expect($<HTMLInputElement>("[data-campo]")!.value).toBe("Manutenção");
-    // O clique fora também pergunta; "Sair sem salvar" fecha
+    // O clique fora também pergunta; "Descartar edições" fecha
     await act(async () => { $("[data-fundo-janela]")!.click(); });
     await esperar();
     await act(async () => { $("[data-confirmar-sim]")!.click(); });
@@ -181,13 +181,13 @@ describe("Modal no padrão", () => {
     expect($("[data-painel-modal]")).toBeNull();
   });
 
-  it("Sair sem salvar abre com o foco em Continuar editando: um Enter sem querer não perde o que foi digitado", async () => {
+  it("Descartar edições abre com o foco em Voltar à edição: um Enter sem querer não perde o que foi digitado", async () => {
     await abrirModal({ onSalvar: () => {} });
     await digitar($<HTMLInputElement>("[data-campo]")!, "Manutenção");
     await tecla("Escape", {}, $("[data-campo]")!);
     await esperar();
     const nao = $<HTMLButtonElement>("[data-confirmar-nao]")!;
-    expect(nao.textContent).toBe("Continuar editando");
+    expect(nao.textContent).toBe("Voltar à edição");
     expect(document.activeElement).toBe(nao);
     // O Enter no botão em foco é o clique dele: continua editando, com o texto
     await act(async () => { nao.click(); });
@@ -234,7 +234,7 @@ describe("Modal no padrão", () => {
 
 describe("o foco da confirmação", () => {
   it("abre em voltar quando a ação apaga ou perde dado; na ação quando não perde nada", () => {
-    expect(confirmacaoQuePerde({ mensagem: "x", perigo: true, confirmarTexto: "Sair sem salvar" })).toBe(true);
+    expect(confirmacaoQuePerde({ mensagem: "x", perigo: true, confirmarTexto: "Descartar edições" })).toBe(true);
     expect(confirmacaoQuePerde({ mensagem: "x", confirmarTexto: "Excluir" })).toBe(true);
     expect(confirmacaoQuePerde({ mensagem: "x", titulo: "Desfazer o ajuste", confirmarTexto: "Desfazer" })).toBe(true);
     expect(confirmacaoQuePerde({ mensagem: "x", confirmarTexto: "Substituir" })).toBe(true);

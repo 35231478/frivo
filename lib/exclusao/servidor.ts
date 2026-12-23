@@ -5,6 +5,7 @@ import { impactoColaborador } from "@/lib/inativacao-server";
 import { apagarCopiasIaDoOrcamento } from "@/lib/ia/orcamento/documentos-server";
 import { podeEditarPedido, type UsuarioPedido } from "@/lib/compras/pedido";
 import { desfazerRecebimentos, ErroRecebimento, recebimentosValendo } from "@/lib/compras/recebimento-server";
+import { ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { TIPOS_EXCLUIVEIS, type PreviaExclusao, type TipoExcluivel } from "@/lib/exclusao/tipos";
 
@@ -188,7 +189,7 @@ export async function excluirRegistro(tipo: TipoExcluivel, id: string, ator: Ato
     }, { timeout: 20_000 });
   } catch (e) {
     // A conta paga ou a devolução feita impedem desfazer: o motivo vem pronto
-    if (e instanceof ErroRecebimento) return { ok: false, status: e.status, erro: e.message };
+    if (e instanceof ErroRecebimento || e instanceof ErroMesFechado) return { ok: false, status: e.status, erro: e.message };
     if (e instanceof Prisma.PrismaClientKnownRequestError && ["P2003", "P2014"].includes(e.code))
       return { ok: false, status: 409, erro: `Em uso. Para tirar da rotina, ${TIPOS_EXCLUIVEIS[tipo].saida}.` };
     throw e;

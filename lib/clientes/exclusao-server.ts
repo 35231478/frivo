@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 /** Partes do próprio cadastro: saem junto com o cliente (não são histórico) */
-const PARTES_DO_CLIENTE = new Set(["ClienteAlteracao", "ContatoCliente", "ComunicacaoPreferencia", "AnexoCliente", "Unidade", "Fornecedor"]);
+const PARTES_DO_CLIENTE = new Set(["ClienteAlteracao", "ContatoCliente", "ComunicacaoPreferencia", "AnexoCliente", "Unidade", "Fornecedor", "ClienteMarcadorVinculo"]);
 const PARTES_DO_LOCAL = new Set(["ContatoClienteLocal"]);
 /** Os anexos saem junto; as contas, compras, notas e regras aprendidas são histórico do fornecedor */
 const PARTES_DO_FORNECEDOR = new Set(["FornecedorAnexo"]);

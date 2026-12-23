@@ -34,6 +34,8 @@ export interface FiltroCumprimento {
   contratoId?: string | null;
   /** Só os chamados: fora as OS do cronograma do PMOC (o relatório mensal do contrato conta as preventivas à parte) */
   semPmoc?: boolean;
+  /** Os demais filtros da tela (a aba Prazos dos Relatórios: colaborador e tipo de OS) */
+  extra?: Prisma.OrdemServicoWhereInput;
 }
 
 export function whereCumprimento(empresaId: string, f: FiltroCumprimento) {
@@ -53,6 +55,8 @@ export interface RelatorioCumprimento {
   resumo: ResumoCumprimento;
   /** Quantas OS do período não tinham nenhum prazo a relatar (ficaram de fora da tabela) */
   semPrazo: number;
+  /** Todas as OS do período, também as de prazo ainda correndo (a aba Prazos as mostra à parte) */
+  todas: LinhaCumprimento[];
 }
 
 /**
@@ -66,7 +70,7 @@ export async function relatorioCumprimento(
   // O percentual é do período inteiro: lê tudo, em lotes
   const ordens = await lerListaInteira((janela) => prisma.ordemServico.findMany({
     // COM-1: "Ver só os próprios" — o relatório (tela e PDF) só com as OS do escopo de quem pede
-    where: comEscopo(whereCumprimento(empresaId, filtro) as Prisma.OrdemServicoWhereInput, filtroOrdens(quem)),
+    where: comEscopo(comEscopo(whereCumprimento(empresaId, filtro) as Prisma.OrdemServicoWhereInput, filtroOrdens(quem)), filtro.extra ?? {}),
     select: SELECT_CUMPRIMENTO,
     orderBy: [{ chamadoAbertoEm: "asc" }, { criadoEm: "asc" }, { id: "asc" }],
     ...janela,
@@ -77,7 +81,7 @@ export async function relatorioCumprimento(
     contratoNumero: os.contrato?.numero ?? null,
   }, agora));
   const linhas = todas.filter(linhaRelata);
-  return { linhas, resumo: resumoCumprimento(linhas), semPrazo: todas.length - linhas.length };
+  return { linhas, resumo: resumoCumprimento(linhas), semPrazo: todas.length - linhas.length, todas };
 }
 
 /** Cliente e contrato para o nome aparecer no cabeçalho do relatório e do PDF (sempre da empresa). */
