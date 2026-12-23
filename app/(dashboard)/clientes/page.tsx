@@ -31,6 +31,7 @@ import { hrefOsDoCliente } from "@/lib/navegacao/links-os";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
 import { ORDEM_CLIENTES, ORDEM_PADRAO_CLIENTES } from "@/lib/listas/ordenacao";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { PLANILHA } from "@/lib/planilha";
 import { satisfacaoDosClientes } from "@/lib/clientes/satisfacao-server";
@@ -201,6 +202,7 @@ export default async function ClientesPage({
         ) : (
         <>
         {/* Celular: um cartão por cliente */}
+        <LugarBarraCartoes tela="clientes" className="md:hidden" />
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
           {linhasLista.map((l) => {
             if (l.tipo === "fornecedor") return <CartaoFornecedor key={`f:${l.f.id}`} f={l.f} perfis={l.perfis} massa={massa} />;

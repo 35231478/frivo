@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, type ReactNode } from "react";
+import { baixarPeloLink } from "@/lib/baixar-cliente";
 import Link from "next/link";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AcoesLote } from "@/components/financeiro/acoes-lote";
@@ -191,7 +193,7 @@ function ContasPagarCorpo({
   const comFiltro = temFiltroAlemDoPeriodo(filtros, CHAVES_FILTRO);
   /** Exporta o FILTRO inteiro (FIN-32: o servidor monta o CSV com o mesmo where da tela) */
   function exportar() {
-    window.location.href = `/api/contas-pagar/exportar${window.location.search}`;
+    baixarPeloLink(`/api/contas-pagar/exportar${window.location.search}`);
   }
   const params = useSearchParams();
   // Relatórios ▾ › Relação de contas a receber/pagar: a tela da relação (a do CA), só do pagar, no mês da lista
@@ -503,6 +505,7 @@ function ContasPagarCorpo({
 
         {/* Celular: a seleção em cima (só com alguma marcada) e um cartão por conta (toque abre o detalhe; ações no ⋮) */}
         {n > 0 && <div className="md:hidden print:hidden px-4 py-2 border-b border-surface-border">{barraSelecao(true)}</div>}
+        {comStatus.length > 0 && <LugarBarraCartoes tela={TELA_TABELA_PAGAR} className="md:hidden print:hidden" />}
         <ul className="md:hidden print:hidden divide-y divide-surface-border" data-cartoes-pagar>
           {comStatus.length === 0 ? (
             <li><Vazio /></li>

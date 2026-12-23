@@ -1,3 +1,5 @@
+import { agendarPush } from "@/lib/push/eventos";
+import { notificarRecebimento } from "@/lib/push/eventos-financeiro";
 import { contaConciliada } from "@/lib/financeiro/lancamento-conciliado-server";
 import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { motivoEdicaoConciliada } from "@/lib/financeiro/lancamento-conciliado";
@@ -206,11 +208,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
     : novoVencimento !== undefined ? statusReceberPeloVencimento(d.status ?? existente.status, novoVencimento) : d.status;
   if (recebendo) {
     try {
-      await prisma.$transaction((tx) => registrarRecebimento(tx, {
+      const r = await prisma.$transaction((tx) => registrarRecebimento(tx, {
         empresaId, contaId: id, data: dataRecebimento!, formaPagamento: d.formaPagamento ?? null,
         contaBancariaId: contaBancaria.contaBancariaId !== undefined ? contaBancaria.contaBancariaId : existente.contaBancariaId,
         origem: "MANUAL", observacao: d.comentario || null, usuarioId,
       }), { timeout: 20_000 });
+      agendarPush(() => notificarRecebimento(empresaId, r.recebimentoId));
     } catch (e) {
       if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
       throw e;
