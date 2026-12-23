@@ -21,8 +21,8 @@ import { PLANILHA } from "@/lib/planilha";
 import { ChecklistSelo, DocumentoSelo, RevisaoSelo, VeiculoStatusSelo } from "@/components/veiculos/selos";
 import type { FiltrosVeiculos, OrdemVeiculos } from "@/lib/veiculo-listagem";
 import { VEICULO_AVISO_DIAS_PADRAO } from "@/lib/veiculos/despesas";
-import { GavetaImportacao } from "@/components/importacao/importar-planilha";
-import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/entidades";
+import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
+import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/permissoes-exportacao";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 
 export type VeiculoLinha = {

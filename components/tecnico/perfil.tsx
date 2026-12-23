@@ -34,7 +34,8 @@ import { conflitosDaFila } from "@/lib/tecnico/continuidade";
 import { comChecklistDoVeiculo } from "@/lib/checklist-diario/aparelho";
 import { useSair } from "@/components/tecnico/sair";
 import { textoEquipes, type VinculosDoPerfil } from "@/lib/tecnico/perfil";
-import { TelaPrimeiroAcesso, TopoPrimeiroAcesso, usePrimeiroAcessoNoPerfil } from "@/components/tecnico/primeiro-acesso";
+import { usePrimeiroAcessoNoPerfil } from "@/components/tecnico/primeiro-acesso";
+import { TelaPrimeiroAcesso, TopoPrimeiroAcesso } from "@/components/tecnico/primeiro-acesso-telas";
 
 type PerfilInicial = React.ComponentProps<typeof PerfilClient>["initial"];
 
