@@ -35,6 +35,7 @@ export const CAMPOS_DO_HISTORICO: Record<string, string> = {
   estado: "Estado",
   observacoes: "Observações",
   etiquetas: "Etiquetas",
+  marcadores: "Marcadores",
   emailsFaturamento: "E-mails de cobrança",
   whatsappFaturamento: "WhatsApp de cobrança",
   condicaoPagamento: "Condição de pagamento",

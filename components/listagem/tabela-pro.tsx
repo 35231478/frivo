@@ -12,7 +12,7 @@ import { PLANILHA } from "@/lib/planilha";
 import { BarraCartoes } from "@/components/listagem/barra-cartoes";
 import { useLinhasSelecionadas } from "@/components/listagem/selecao-linhas";
 import { ALTURA_BARRA, colunasPresas, deslocamentoBarra, fundoVisivel } from "@/lib/listagem/rolagem-horizontal";
-import { colunasQueSaem, largurasQueCabem, ordemDeSaida, pisoDaColuna } from "@/lib/listagem/caber";
+import { colunasQueSaem, larguraQueSobra, largurasQueCabem, ordemDeSaida, pisoDaColuna } from "@/lib/listagem/caber";
 import { deslocamentoCabecalho, ID_ROLAGEM } from "@/lib/listagem/barra-presa";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import {
@@ -81,6 +81,8 @@ export interface ColunaPro {
   largura?: number;
   /** Largura mínima ao arrastar (px) */
   minimo?: number;
+  /** Coluna elástica: o espaço que as outras deixam para ela quando falta largura (padrão: LARGURA_ELASTICA) */
+  reserva?: number;
   /** Não pode ser escondida */
   obrigatoria?: boolean;
   /** Escondida por padrão (o usuário liga no menu) */
@@ -99,6 +101,8 @@ export interface ColunaPro {
    * cada uma até o seu piso (pisoDaColuna: o valor fica inteiro); coluna sem título e coluna fixa nunca encolhem.
    */
   encolhe?: boolean;
+  /** Com `larguraReal`: a coluna que fica com o espaço que sobra numa tela larga (a largura declarada é o mínimo dela) */
+  cresce?: boolean;
   /** Coluna de serviço (checkbox, ações): não redimensiona, não entra no menu e é sempre visível */
   fixa?: boolean;
   /**
@@ -175,6 +179,11 @@ export interface TabelaProProps {
    * Nova OS). Sem ele, o botão fica na faixa de cima da tabela.
    */
   slotColunas?: string;
+  /**
+   * Como no Field (pedido do Edione, 23/12): cada coluna fica com a largura declarada. Nenhuma encolhe nem some por falta
+   * de espaço: a tabela rola para o lado, com a primeira coluna e a de ações presas nas pontas.
+   */
+  larguraReal?: boolean;
   /**
    * O cabeçalho fica à vista ao rolar a página, embaixo da barra presa da lista (components/listagem/barra-presa).
    * A tabela que cabe usa `sticky`; a que rola na horizontal desce o cabeçalho a cada rolagem.
@@ -289,7 +298,7 @@ export function abrirRegistro(href: string, destino: "mesma-aba" | "nova-aba", r
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, barraDireita, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga, slotColunas, cabecalhoPreso, vazio }: TabelaProProps) {
+export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, barraDireita, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga, slotColunas, larguraReal = false, cabecalhoPreso, vazio }: TabelaProProps) {
   const { pref, gravar } = usePreferenciaTabela(tela, colunas, preferencia === "usuario", preferenciaAntiga);
   // O botão "Colunas" no alto da tela (o elemento com o id `slotColunas`), quando a tela pede
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -349,6 +358,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
   };
   const ocultas = useMemo(() => {
     const base = ocultasEfetivas(pref, colunas);
+    if (larguraReal) return base;
     // Quem escolheu as colunas no menu vê exatamente o que escolheu (as de texto ainda encolhem, abaixo)
     if (pref.ocultas) return base;
     const candidatas = ordenadas.filter((c) => c.fixa || !base.has(c.id));
@@ -358,18 +368,24 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
       id: c.id, sai: c.saiSemEspaco, fixa: c.fixa, obrigatoria: c.obrigatoria, semTitulo: c.semTitulo, valor: c.alinhar === "direita",
     })));
     const saem = colunasQueSaem(
-      candidatas.map((c) => ({ id: c.id, largura: pisoDe(c) ?? larguraDesenho(c), sai: fila.get(c.id) })),
+      candidatas.map((c) => ({ id: c.id, largura: pisoDe(c) ?? larguraDesenho(c) ?? c.reserva, sai: fila.get(c.id) })),
       larguraCaixa,
     );
     return saem.size ? new Set([...base, ...saem]) : base;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pref, colunas, ordenadas, larguraCaixa]);
+  }, [pref, colunas, ordenadas, larguraCaixa, larguraReal]);
   const visiveis = useMemo(() => ordenadas.filter((c) => c.fixa || !ocultas.has(c.id)), [ordenadas, ocultas]);
   // As de texto encolhem até a soma caber
   const encolhidas = useMemo(
-    () => largurasQueCabem(visiveis.map((c) => ({ id: c.id, largura: larguraDesenho(c), piso: pisoDe(c) })), larguraCaixa),
+    () => {
+      const medidas = visiveis.map((c) => ({ id: c.id, largura: larguraDesenho(c) ?? c.reserva, piso: pisoDe(c) }));
+      if (!larguraReal) return largurasQueCabem(medidas, larguraCaixa);
+      // Largura real: ninguém encolhe; o que sobra vai para uma coluna só (a que a pessoa ajustou fica como ela deixou)
+      const quem = visiveis.find((c) => c.cresce && pref.larguras[c.id] === undefined) ?? visiveis.filter((c) => !c.fixa).at(-1);
+      return larguraQueSobra(medidas, quem?.id, larguraCaixa);
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [visiveis, pref.larguras, larguraCaixa],
+    [visiveis, pref.larguras, larguraCaixa, larguraReal],
   );
   const largura = (c: ColunaPro): number | undefined => {
     if (arrastando?.id === c.id) return arrastando.px;
@@ -377,7 +393,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
   };
   const minimo = (c: ColunaPro) => c.minimo ?? LARGURA_MIN;
   // Soma das larguras fixas (+ um respiro para a elástica): abaixo disso a tabela rola na horizontal
-  const minWidth = visiveis.reduce((s, c) => s + (largura(c) ?? 160), 0);
+  const minWidth = visiveis.reduce((s, c) => s + (largura(c) ?? c.reserva ?? 160), 0);
 
   const iniciarArraste = (c: ColunaPro) => (e: PointerEventReact<HTMLSpanElement>) => {
     if (e.button !== 0) return;

@@ -51,6 +51,7 @@ export const LIMITES: Record<string, [quantos: number, tratamento: Tratamento]> 
   "lib/ia/achar-conta-server.ts": [2, "amostra"],
   "lib/ia/ferramentas-contas.ts": [1, "amostra"],
   "lib/ia/descricao-orcamento.ts": [2, "amostra"],
+  "lib/ia/ferramentas-acoes.ts": [1, "amostra"],
   "lib/ia/ferramentas-fase1.ts": [3, "amostra"],
   "lib/ia/ferramentas.ts": [1, "amostra"],
   "lib/ia/formularios-server.ts": [4, "amostra"],
