@@ -180,7 +180,7 @@ describe("F4: a tela no lugar das abas", () => {
     expect(titulos).toEqual(["Recebimentos", "Pagamentos", "Transferências (entrada)", "Transferências (saída)", "Data", "Saldo final"]);
     expect(tela).toMatch(/<CabecalhoRelatorio id="fluxo-diario"[^\n]*titulo="Fluxo de caixa diário"/);
     expect(tela).toContain("<ExportarRelatorio href=");
-    expect(tela).toContain("Nenhuma movimentação em ${nomeMes}.");
+    expect(tela).toContain("Nenhuma movimentação em {nomeMes}.");
     expect(tela).toContain("<MenuNovoLancamento podeReceber={p.podeReceber}");
     expect(tela).toContain("<SeletorContas");
     expect(tela).toContain("somenteMes");

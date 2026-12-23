@@ -212,7 +212,7 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
 
   it("lista vazia: o cabeçalho da tabela e a barra da seleção continuam, com a mensagem no lugar das linhas", async () => {
     await abrirLista(permissoesTotais(), []);
-    expect(txt($("[data-tabela-contratos] [data-lista-vazia]"))).toContain("Nenhum resultado cadastrado. Novo contrato");
+    expect(txt($("[data-tabela-contratos] [data-lista-vazia]"))).toContain("Nenhum contrato nesta situação.");
     expect($("[data-tabela-contratos] th[data-coluna='numero']")).toBeTruthy();
   });
 

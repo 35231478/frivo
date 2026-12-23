@@ -63,7 +63,7 @@ No app do colaborador, o aviso de envio recusado mostra só o motivo do servidor
 
 ## Prints
 
-Antes à esquerda, depois à direita, a 1440 e a 390, na base de demonstração. Só as telas em que o texto muda de tamanho.
+Antes à esquerda, depois à direita, com os filtros abertos, a 1440 e a 390, na base de demonstração. Só as telas em que o texto muda de tamanho.
 
 | Tela | 1440 | 390 |
 |---|---|---|
