@@ -25,7 +25,7 @@ export default async function ImportarDespesasPage({ searchParams }: { searchPar
     await exigirModuloNaPagina("frivoIa");
     const t = TEXTO_IMPORTACAO.despesa;
     return (
-      <div className="max-w-5xl mx-auto">
+      <div>
         <PageHeader title={t.titulo} dica={t.dica} backHref={t.lista} />
         <ImportarComIa tipo="despesa" />
       </div>

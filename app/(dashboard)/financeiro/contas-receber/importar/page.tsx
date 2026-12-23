@@ -28,7 +28,7 @@ export default async function ImportarReceitasPage({ searchParams }: { searchPar
     await exigirModuloNaPagina("frivoIa");
     const t = TEXTO_IMPORTACAO.receita;
     return (
-      <div className="max-w-5xl mx-auto">
+      <div>
         <PageHeader title={t.titulo} dica={t.dica} backHref={t.lista} />
         <ImportarComIa tipo="receita" />
       </div>
