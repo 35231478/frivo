@@ -1,16 +1,7 @@
-/**
- * As unidades de medida do produto (prova das funções, linha 98): as que a loja de climatização usa no dia a dia. O valor
- * gravado é o código curto; o que já está gravado fora da lista continua valendo.
- */
-export const UNIDADES_PRODUTO: { value: string; label: string }[] = [
-  { value: "un", label: "Unidade (un)" }, { value: "kg", label: "Quilograma (kg)" },
-  { value: "m", label: "Metro linear (m)" }, { value: "m2", label: "Metro quadrado (m²)" },
-  { value: "br", label: "Barra (br)" }, { value: "cx", label: "Caixa (cx)" }, { value: "cil", label: "Cilindro (cil)" },
-  { value: "cj", label: "Conjunto (cj)" }, { value: "gl", label: "Galão (gl)" }, { value: "g", label: "Grama (g)" },
-  { value: "kit", label: "Kit (kit)" }, { value: "lt", label: "Lata (lt)" }, { value: "l", label: "Litro (l)" },
-  { value: "m3", label: "Metro cúbico (m³)" }, { value: "ml", label: "Mililitro (ml)" }, { value: "pct", label: "Pacote (pct)" },
-  { value: "par", label: "Par (par)" }, { value: "pc", label: "Peça (pc)" }, { value: "rl", label: "Rolo (rl)" }, { value: "sc", label: "Saco (sc)" }, { value: "tb", label: "Tubo (tb)" },
-];
+import { OPCOES_UNIDADE_PADRAO } from "@/lib/estoque/unidades-medida";
+
+/** As unidades que toda empresa já tem (lib/estoque/unidades-medida). O que está gravado fora da lista continua valendo */
+export const UNIDADES_PRODUTO = OPCOES_UNIDADE_PADRAO;
 
 /** Como a nota do fornecedor escreve cada unidade. "LT" fica de fora: serve para lata e para litro */
 const DA_NOTA: Record<string, string> = {

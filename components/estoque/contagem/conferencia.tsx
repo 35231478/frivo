@@ -17,7 +17,7 @@ interface Diferenca {
   diferenca: number | null; valor: number | null; situacao: "PENDENTE" | "RECONTAR" | "APROVADO"; incluido: boolean; recontagens: number;
   aprovadoEm: string | null; aprovadoPor: string | null;
   /** Almoxarifado com o estoque do veículo ligado: empresa − veículos = o que se espera achar */
-  conta?: { empresa: number; veiculos: number; porVeiculo: { placa: string; quantidade: number }[] } | null;
+  conta?: { empresa: number; veiculos: number; locais?: number; porVeiculo: { placa: string; quantidade: number }[] } | null;
 }
 interface Dados {
   descontaVeiculos?: boolean; veiculosSemContagem?: string[];
@@ -89,7 +89,7 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
 
       {dados.descontaVeiculos && (
         <p className="flex items-center gap-1 text-sm text-ink-muted" data-desconta-veiculos>
-          Esperado no almoxarifado: saldo da empresa menos o que está nos veículos.
+          Esperado no almoxarifado: saldo da empresa menos o que está nos veículos e nos outros locais.
           <Dica rotulo="Esperado no almoxarifado" texto="O saldo de cada veículo parte da última contagem aprovada dele, mais o carregado e menos o usado em campo. Vale o saldo da hora em que o produto foi contado." />
         </p>
       )}
@@ -113,7 +113,7 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-ink">{d.nome}{d.incluido && <span className="text-xs text-ink-muted"> · incluído</span>}</p>
                   <p className="text-xs text-ink-muted">
-                    {d.conta ? <span data-conta>Empresa {formatarQtd(d.conta.empresa)} − veículos {formatarQtd(d.conta.veiculos)} = almoxarifado {formatarQtd(d.saldoSistema ?? 0)}</span> : <>Sistema {formatarQtd(d.saldoSistema ?? 0)}</>} · contado {formatarQtd(d.quantidade ?? 0)} {d.unidade}
+                    {d.conta ? <span data-conta>Empresa {formatarQtd(d.conta.empresa)} {d.conta.veiculos || !d.conta.locais ? <> − veículos {formatarQtd(d.conta.veiculos)}</> : null}{d.conta.locais ? <> − outros locais {formatarQtd(d.conta.locais)}</> : null} = almoxarifado {formatarQtd(d.saldoSistema ?? 0)}</span> : <>Sistema {formatarQtd(d.saldoSistema ?? 0)}</>} · contado {formatarQtd(d.quantidade ?? 0)} {d.unidade}
                     {d.situacao === "APROVADO" && d.aprovadoEm ? ` · aprovado por ${d.aprovadoPor ?? "—"} em ${formatarData(d.aprovadoEm, "dd/MM HH:mm")}` : ""}
                     {d.recontagens ? ` · recontado ${d.recontagens}×` : ""}
                   </p>

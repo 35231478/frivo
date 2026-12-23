@@ -4,8 +4,7 @@
  * prioridade nº 1 pelo lado da tela: quando o servidor RECUSA (403), a tela NÃO muda — nenhum saldo
  * novo, nenhum material separado, nenhuma confirmação de sucesso — e o motivo aparece.
  *
- *  - lançar movimento: sucesso vira toast da casa (com a operação e o saldo novo) e o modal fica com
- *    o saldo e o "Lançar outro"; 403 mantém o formulário, com o erro na tela e sem toast;
+ *  - (a movimentação manual está em estoque-movimentacao-ui);
  *  - separação: 403 não mexe no que está na tela (nem quantidade separada, nem situação);
  *  - devolução: idem.
  */
@@ -32,7 +31,6 @@ const chamadas: { url: string; metodo: string; corpo: any }[] = [];
 /** A resposta do servidor para o próximo POST (o 403 é o que interessa aqui). */
 let resposta: { status: number; corpo: unknown } = { status: 201, corpo: {} };
 
-const PRODUTO = { id: "p1", nome: "Filtro G4 595x595", unidade: "un", saldo: 4 };
 
 const M = (id: string, descricao: string, quantidade: number, separada: number, saldo: number): any => ({
   id, produtoId: `prod-${id}`, descricao, unidade: "un", quantidade, quantidadeSeparada: separada,
@@ -79,52 +77,6 @@ async function montar(el: React.ReactElement) {
   await act(async () => { root.render(el); });
   await esperar();
 }
-
-describe("lançar movimento", () => {
-  async function abrir() {
-    const { LancarEstoque } = await import("@/components/estoque/lancar-estoque");
-    await montar(createElement(LancarEstoque, { produto: PRODUTO }));
-    await clicar($("[data-lancar]"));
-  }
-
-  it("sucesso: toast da casa com a operação e o saldo novo", async () => {
-    await abrir();
-    await digitar($("input[name='valor']"), "10");
-    await clicar($("button[type='submit']"));
-    expect(chamadas.map((c) => [c.metodo, c.url])).toEqual([["POST", "/api/estoque/p1/movimentacoes"]]);
-    expect(avisos.lista).toEqual([["Entrada lançada. Saldo agora: 14 un.", "sucesso"]]);
-    // o modal fica com o saldo e o atalho de lançar outro (o toast some sozinho)
-    expect(txt($("[data-lancamento-feito]"))).toContain("Saldo agora: 14 un");
-    expect(txt($("[data-lancamento-feito]"))).toContain("Lançar outro");
-  });
-
-  it("ajuste diz o que foi no toast (ES-5: o Inventário virou o Ajuste)", async () => {
-    for (const [botao, esperado] of [["Ajuste", "Ajuste lançado"]] as const) {
-      await abrir();
-      await clicar($$("button[role='tab']").find((b) => b.textContent === botao));
-      await digitar($("input[name='valor']"), "7");
-      await digitar($("input[name='observacao']"), "contagem do mês");
-      await clicar($("button[type='submit']"));
-      expect(avisos.lista.at(-1)![0]).toContain(esperado);
-      act(() => root.unmount());
-      caixa.remove();
-      caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
-    }
-  });
-
-  it("403: a tela NÃO muda — sem toast, sem saldo novo, com o motivo na tela", async () => {
-    resposta = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
-    await abrir();
-    await digitar($("input[name='valor']"), "10");
-    await clicar($("button[type='submit']"));
-    expect(avisos.lista).toEqual([]);
-    expect($("[data-lancamento-feito]")).toBeNull();
-    expect(txt($("[role='alert']"))).toBe("Sem permissão para esta ação");
-    // o formulário continua como estava, com o que foi digitado
-    expect($<HTMLInputElement>("input[name='valor']")!.value).toBe("10");
-    expect(txt($("[data-previa]"))).toContain("saldo fica 14 un");
-  });
-});
 
 describe("separação da OS", () => {
   async function abrir() {

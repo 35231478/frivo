@@ -7,8 +7,7 @@
  *    compartilhada — nada de <table> escrita à mão;
  *  - a planilha de trabalho da separação nos tokens da casa (PLANILHA), como a prévia do contrato;
  *  - toda gravação confirma por toast (lançar movimento, preço de venda);
- *  - o RAZÃO não tem porta de saída: nenhuma tela oferece excluir/editar movimento e a rota nem
- *    expõe DELETE/PUT — corrigir é lançar ajuste ou inventário, que entram como movimento novo;
+ *  - o RAZÃO: só o que foi lançado à mão se edita e se exclui; o que veio de documento, não;
  *  - separação e devolução só mudam a tela DEPOIS do ok do servidor.
  */
 import { describe, expect, it } from "vitest";
@@ -22,7 +21,7 @@ const ESTOQUE = "app/(dashboard)/estoque/page.tsx";
 const PRODUTO = "app/(dashboard)/estoque/[produtoId]/page.tsx";
 const SEPARACAO = "app/(dashboard)/estoque/separacao/page.tsx";
 const DEVOLUCAO = "app/(dashboard)/estoque/devolucao/page.tsx";
-const LANCAR = "components/estoque/lancar-estoque.tsx";
+const FORM = "components/estoque/form-movimentacao.tsx";
 const PRECO = "components/estoque/preco-venda.tsx";
 const SEP_OS = "components/estoque/separacao-os.tsx";
 const DEV_OS = "components/estoque/devolucao-os.tsx";
@@ -30,7 +29,7 @@ const ROTA_MOV = "app/api/estoque/[produtoId]/movimentacoes/route.ts";
 
 describe("o ⓘ e o vocabulário", () => {
   it("as duas telas de estoque explicam no ⓘ do título", () => {
-    for (const [arq, rotulo] of [[ESTOQUE, "Estoque"], [PRODUTO, "Extrato do estoque"]] as const) {
+    for (const [arq, rotulo] of [[ESTOQUE, "Estoque"], [PRODUTO, "Histórico de movimentações"]] as const) {
       const src = ler(arq);
       expect(src, arq).toContain('import { Dica } from "@/components/ui/dica";');
       expect(src, arq).toContain(`<Dica texto={AJUDA} rotulo="${rotulo}" lado="direita" />`);
@@ -38,18 +37,17 @@ describe("o ⓘ e o vocabulário", () => {
     }
   });
 
-  it("o ⓘ conta a regra do razão: movimento não se apaga, corrige-se com ajuste", () => {
+  it("o ⓘ diz de onde o saldo muda e onde se corrige o que foi lançado à mão (23/12, padrão Conta Azul)", () => {
     const ajuda = (arq: string) => ler(arq).match(/^const AJUDA = "([\s\S]*?)";$/m)![1];
-    expect(ajuda(ESTOQUE)).toMatch(/nenhum movimento é apagado/i);
-    expect(ajuda(ESTOQUE)).toMatch(/ajuste/i);
-    expect(ajuda(PRODUTO)).toMatch(/não se apaga nem se edita/i);
+    expect(ajuda(ESTOQUE)).toMatch(/Nova movimentação/);
+    expect(ajuda(PRODUTO)).toMatch(/Movimentações manuais/);
   });
 
-  it("o botão do topo não promete importar NF para quem não lança", () => {
+  it("o topo: Nova movimentação para quem lança; as notas de compra ficam no Mais ações, com o nome do que cada um pode", () => {
     const src = ler("components/estoque/estoque-barra.tsx");
-    // quem lança: o primário "Importar NF de compra"; quem não lança: "Notas de compra" no Mais ações, sem primário
-    expect(src).toMatch(/novo=\{podeLancar \? \(\s*<Link href="\/estoque\/notas\?importar=1" data-ir-notas title="Importar NF de compra" className="btn-primary/);
-    expect(src).toMatch(/\.\.\.\(!podeLancar \? \[\{ id: "notas", rotulo: "Notas de compra"/);
+    expect(src).toMatch(/novo=\{podeLancar \? <NovaMovimentacao /);
+    expect(src).toContain('rotulo: "Importar NF de compra", icone: FileText, href: "/estoque/notas?importar=1"');
+    expect(src).toContain('rotulo: "Notas de compra", icone: FileText, href: "/estoque/notas"');
   });
 });
 
@@ -101,14 +99,11 @@ describe("a planilha de trabalho da separação", () => {
 });
 
 describe("toda gravação confirma por toast", () => {
-  it("lançar movimento: toast com o que foi lançado e o saldo novo", () => {
-    const src = ler(LANCAR);
-    expect(src).toContain('import { toast } from "@/components/ui/avisos";');
-    expect(src).toMatch(/`\$\{FEITO\[op\]\}\. Saldo agora: \$\{formatarQtd\(j\.saldo\)\} \$\{un\}\.`\)/);
-    // o toast diz qual operação foi
-    const feito = src.match(/const FEITO: Record<Op, string> = \{[\s\S]*?\};/)![0];
-    for (const t of ["Entrada lançada", "Saída lançada", "Ajuste lançado"]) expect(feito).toContain(t);
-    expect(feito).not.toContain("Inventário"); // ES-5: o Inventário virou o Ajuste
+  it("movimentação: toast com o que foi lançado e, depois, os avisos de saldo negativo", () => {
+    const src = ler(FORM);
+    const feito = src.match(/const FEITA: Record<TipoManual, string> = \{[\s\S]*?\};/)![0];
+    for (const t of ["Entrada lançada", "Saída lançada", "Transferência lançada", "Custo médio ajustado", "Saldo ajustado"]) expect(feito).toContain(t);
+    expect(src).toMatch(/for \(const a of \(d\.avisos/);
   });
 
   it("preço de venda: toast no sucesso, tela só com erro", () => {
@@ -122,27 +117,18 @@ describe("toda gravação confirma por toast", () => {
   });
 });
 
-describe("o razão não tem porta de saída", () => {
-  it("a rota de movimentações só aceita POST (nada de apagar nem editar)", () => {
+describe("o razão: só o que foi lançado à mão se edita e se exclui (23/12, padrão Conta Azul)", () => {
+  it("a rota do produto só aceita POST; editar e excluir passam pela rota da movimentação manual, com Estoque › Gerenciar", () => {
     const src = ler(ROTA_MOV);
     expect(src).toMatch(/export async function POST\(/);
     expect(src).not.toMatch(/export async function (DELETE|PUT|PATCH)\(/);
-    expect(src).toContain('exigirPermissao("estoque", "gerenciar")');
+    const manual = ler("app/api/estoque/movimentacoes/[id]/route.ts");
+    expect(manual.match(/exigirPermissao\("estoque", "gerenciar"\)/g)).toHaveLength(2);
   });
 
-  it("nenhuma tela de estoque oferece excluir ou editar movimento", () => {
-    for (const arq of [ESTOQUE, PRODUTO, LANCAR]) {
-      const src = ler(arq);
-      expect(src, arq).not.toMatch(/Excluir movimento|excluir-movimento|apagar movimento/i);
-      expect(src, arq).not.toMatch(/method: "DELETE"/);
-    }
-  });
-
-  it("o extrato continua mostrando AJUSTE e a contagem como movimento (é assim que se corrige)", () => {
-    expect(ler("lib/estoque/regras.ts")).toMatch(/AJUSTE/);
-    expect(ler("lib/estoque/regras.ts")).toMatch(/INVENTARIO: "Contagem"/);
-    expect(ler(LANCAR)).toMatch(/\{ id: "AJUSTE", label: "Ajuste"/);
-    expect(ler(LANCAR)).not.toMatch(/id: "INVENTARIO"/); // ES-5: um jeito só de corrigir o saldo à mão
+  it("compra, venda, OS e contagem ficam de fora: o servidor só acha o lançamento sem documento", () => {
+    expect(ler("lib/estoque/movimentacao-manual-server.ts")).toMatch(/MANUAL_NO_RAZAO = \{ refId: null, origem: \{ in: \["ENTRADA_MANUAL", "AJUSTE", "COMPRA"\] \} \}/);
+    for (const arq of [ESTOQUE, PRODUTO]) expect(ler(arq), arq).not.toMatch(/method: "DELETE"/);
   });
 });
 

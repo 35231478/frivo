@@ -1,4 +1,4 @@
-import { UNIDADES_PRODUTO } from "@/lib/estoque/unidades";
+import { OPCOES_UNIDADE_PADRAO } from "@/lib/estoque/unidades-medida";
 import "@/lib/forms/zod-ptbr";
 import { MAX_CONVERSOES } from "@/lib/produtos/conversao-compra";
 import { CODIGOS_TIPO_ITEM, TIPOS_ITEM } from "@/lib/produtos/tipo-item";
@@ -75,6 +75,8 @@ export const ENTIDADES_CADASTRO = [
   "contas-bancarias",
   // Estoque E3.1: categoria de produto com o comportamento de faturamento (venda à parte / incluso)
   "categorias-produto",
+  // Estoque (23/12): a unidade do produto e os lugares em que ele fica guardado
+  "unidades-medida", "locais-estoque",
   // Como no Conta Azul: a marca escolhida no produto
   "marcas",
   // Estoque E3.2: kit de produtos (produtos + quantidades), reutilizado na composição do serviço
@@ -97,7 +99,7 @@ export type EntidadeCadastro = (typeof ENTIDADES_CADASTRO)[number];
 export type ModeloCadastro = "produto" | "servico" | "cargo" | "categoriaFinanceira" | "perfilAcesso" | "modeloEncargos" | "usuario"
   | "tipoEquipamentoCustom" | "tabelaPreco" | "termoReferenciaTemplate" | "prazoTemplate" | "fornecedor" | "centroCusto" | "contaBancaria" | "categoriaProduto" | "marca" | "kitMaterial"
   | "tipoOs" | "tipoProblema" | "documentoModelo" | "motivoPausa" | "motivoUrgencia" | "osMarcador" | "classificacaoAtividade"
-  | "naturezaOperacao" | "regraFiscalProduto" | "nfeSerie";
+  | "naturezaOperacao" | "regraFiscalProduto" | "nfeSerie" | "unidadeMedida" | "localEstoque";
 export type AcaoCadastro = "listar" | "criar" | "editar" | "inativar" | "reativar";
 
 /** Basta UMA das permissões. `null` = qualquer usuário logado (catálogo lido nos seletores de outras telas). */
@@ -119,6 +121,8 @@ export interface CampoCadastro {
    */
   tipo?: "texto" | "textarea" | "moeda" | "numero" | "inteiro" | "cor" | "select" | "email" | "booleano" | "cadastro" | "estruturado";
   opcoes?: { value: string; label: string }[];
+  /** tipo "select": as opções são as unidades de medida da empresa (grava a sigla); `opcoes` vale até elas carregarem */
+  unidadeDaEmpresa?: boolean;
   /** tipo "cadastro": o outro cadastro de onde vem a escolha (grava o id) e o nome da relação no registro (para mostrar/exportar o nome) */
   cadastro?: EntidadeCadastro;
   relacao?: string;
@@ -522,6 +526,8 @@ const cfopSaida = z.preprocess((v) => (typeof v === "string" ? v.replace(/\D/g, 
 const cstPisCofins = (rotulo: string) => z.preprocess((v) => (vazio(v) ? undefined : v),
   z.string().refine((c) => CODIGOS_CST_PIS_COFINS.includes(c), `CST do ${rotulo} inválido.`));
 
+/** As padrão; a tela troca pelas unidades cadastradas da empresa (`unidadeDaEmpresa`) */
+const UNIDADES_PRODUTO = OPCOES_UNIDADE_PADRAO;
 const UNIDADES_SERVICO = [
   { value: "un", label: "Unidade (un)" }, { value: "hora", label: "Hora (h)" },
   { value: "m2", label: "Metro quadrado (m²)" }, { value: "m", label: "Metro linear (m)" },
@@ -639,7 +645,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "sku", secao: SECAO_PRODUTO, label: "Código (SKU)", placeholder: "Vazio = número gerado", ajuda: "O código da empresa para o produto. Em branco, vale o número gerado pelo sistema." },
       { key: "valorPadrao", secao: SECAO_PRODUTO, label: "Valor de venda (R$)", tipo: "moeda", placeholder: "0,00" },
       { key: "gtin", secao: SECAO_PRODUTO, label: "Código EAN", placeholder: "Código de barras", ajuda: "O código de barras do produto. Em branco, a NF-e sai como SEM GTIN." },
-      { key: "unidade", secao: SECAO_PRODUTO, label: "Unidade", tipo: "select", opcoes: UNIDADES_PRODUTO },
+      { key: "unidade", secao: SECAO_PRODUTO, label: "Unidade", tipo: "select", opcoes: UNIDADES_PRODUTO, unidadeDaEmpresa: true },
       {
         key: "categoriaProdutoId", secao: SECAO_PRODUTO, label: "Categoria", tipo: "cadastro", cadastro: "categorias-produto", relacao: "categoriaProduto",
         // D3 (05/12): só agrupa (listas, filtros, contagens); não sugere mais o Uso
@@ -688,7 +694,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "localEstoque", secao: SECAO_ESTOQUE, label: "Local no estoque", placeholder: "Ex.: Almoxarifado · prateleira B3", ajuda: "Onde o produto fica guardado. Só informativo: o saldo continua um só por produto." },
       // ESTOQUE-CONTAGEM (parte 2): opcional — estoca numa unidade, usa em outra (lib/estoque/unidade-uso)
       {
-        key: "unidadeUso", secao: SECAO_ESTOQUE, label: "Unidade de uso", tipo: "select", opcoes: [{ value: "", label: "A mesma do estoque" }, ...UNIDADES_PRODUTO],
+        key: "unidadeUso", secao: SECAO_ESTOQUE, label: "Unidade de uso", tipo: "select", opcoes: [{ value: "", label: "A mesma do estoque" }, ...UNIDADES_PRODUTO], unidadeDaEmpresa: true,
         ajuda: "Opcional. Ex.: tubo de cobre estocado em kg e usado em metro. No kit, no serviço, no orçamento e na OS digita-se em metro; o estoque guarda e baixa em kg.",
       },
       { key: "fatorUso", secao: SECAO_ESTOQUE, label: "1 unidade de uso vale (na unidade do estoque)", tipo: "numero", placeholder: "Ex.: 0,123", ajuda: "Ex.: 1 m de tubo de cobre 1/4 = 0,123 kg." },
@@ -1084,6 +1090,43 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     // Nome único na empresa (sem diferença de maiúsculas): regra em especificos.ts; as duas do Zé vêm pré-cadastradas (seed por empresa).
     // `comportamento`: opcional e sem efeito na cobrança (D3); quem ainda manda um valor válido não é recusado
     ...schemas({ nome: nome.max(120), comportamento: z.enum(COMPORTAMENTOS, { errorMap: () => ({ message: "Escolha o comportamento: venda à parte ou incluso no serviço." }) }).optional() }),
+  },
+  "unidades-medida": {
+    entidade: "unidades-medida", modelo: "unidadeMedida", singular: "unidade de medida", plural: "unidades de medida", feminino: true,
+    // Qualquer usuário logado lê (o campo Unidade do produto); gravar: Configurações › gerenciar
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/unidades", acoesComNome: true,
+    busca: ["nome", "sigla"],
+    campos: [
+      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: Caixa" },
+      { key: "sigla", label: "Sigla", obrigatorio: true, placeholder: "Ex.: cx", ajuda: "Até 6 letras ou números. Sai no produto, na lista e na nota fiscal." },
+    ],
+    colunas: [
+      { key: "nome", label: "Nome", ordenar: "nome" },
+      { key: "sigla", label: "Sigla", ordenar: "sigla" },
+    ],
+    // Sigla em uso não muda (o produto grava a sigla) e não se repete: regras em especificos.ts
+    ...schemas({
+      nome: nome.max(60),
+      sigla: z.string({ required_error: "Informe a sigla." }).trim().min(1, "Informe a sigla.").max(6, "Sigla com até 6 caracteres.").regex(/^[\p{L}\p{N}²³]+$/u, "Use só letras e números na sigla.")
+        .transform((v) => v.replace(/²/g, "2").replace(/³/g, "3")),
+    }),
+  },
+  "locais-estoque": {
+    entidade: "locais-estoque", modelo: "localEstoque", singular: "local de estoque", plural: "locais de estoque",
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/estoque/locais", acoesComNome: true,
+    busca: ["nome", "descricao"], ordem: [{ padrao: "desc" }, { nome: "asc" }],
+    campos: [
+      { key: "nome", label: "Nome do local", obrigatorio: true, placeholder: "Ex.: Depósito 2" },
+      { key: "descricao", label: "Descrição", tipo: "textarea" },
+      { key: "padrao", label: "Local padrão", tipo: "booleano", ajuda: "A movimentação nova já vem com ele. A compra entra e a venda e a OS saem dele." },
+    ],
+    colunas: [
+      { key: "nome", label: "Nome do local", ordenar: "nome" },
+      { key: "descricao", label: "Descrição", larga: true },
+      { key: "padrao", label: "Padrão", rotulos: { true: "Sim", false: "Não" }, largura: 96 },
+    ],
+    // Nome único, um padrão só, e o principal, o padrão e o local com saldo não se inativam: regras em especificos.ts
+    ...schemas({ nome: nome.max(60), descricao: textoOpcional(), padrao: booleano }, { descricao: null, padrao: false }),
   },
   marcas: {
     entidade: "marcas", modelo: "marca", massa: true, singular: "marca", plural: "marcas", feminino: true,
@@ -1540,11 +1583,11 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
  * ExcluirSemUso da tela: aqui, a lixeira sairia repetida na linha.
  */
 /** "Salvar e criar outro" (como no Conta Azul) nos cadastros curtos, que se preenchem em sequência */
-for (const e of ["cargos", "categorias-produto", "marcas", "tipos-problema", "motivos-pausa", "motivos-urgencia"] as const) CADASTROS[e].criarOutro = true;
+for (const e of ["cargos", "categorias-produto", "marcas", "unidades-medida", "locais-estoque", "tipos-problema", "motivos-pausa", "motivos-urgencia"] as const) CADASTROS[e].criarOutro = true;
 
 const EXCLUIVEIS: EntidadeCadastro[] = [
   "produtos", "servicos", "cargos", "perfis-acesso", "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo",
-  "categorias-produto", "marcas", "kits-material", "tipos-os", "tipos-problema", "motivos-pausa", "motivos-urgencia", "modelos-documento", "usuarios",
+  "categorias-produto", "marcas", "unidades-medida", "locais-estoque", "kits-material", "tipos-os", "tipos-problema", "motivos-pausa", "motivos-urgencia", "modelos-documento", "usuarios",
 ];
 for (const e of EXCLUIVEIS) CADASTROS[e].excluivel = true;
 

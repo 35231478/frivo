@@ -21,6 +21,7 @@ export const GRUPOS_TRILHA = {
   CADASTRO: { lugar: "configuracoes", rotulo: "Cadastros" },
   EQUIPE: { lugar: "configuracoes", rotulo: "Colaboradores e equipes" },
   VEICULO: { lugar: "configuracoes", rotulo: "Veículos" },
+  ESTOQUE: { lugar: "configuracoes", rotulo: "Estoque" },
   CLIENTE: { lugar: "configuracoes", rotulo: "Clientes" },
   CONTRATO: { lugar: "configuracoes", rotulo: "Contratos" },
   ORCAMENTO: { lugar: "configuracoes", rotulo: "Orçamentos" },

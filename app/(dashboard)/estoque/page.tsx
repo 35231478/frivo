@@ -9,7 +9,7 @@ import { CADASTROS } from "@/lib/cadastros/registro";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { ABAS_ESTOQUE, contarAlertas, FILTROS_SITUACAO, listarEstoque } from "@/lib/estoque/servidor";
 import { formatarQtd } from "@/lib/estoque/regras";
-import { LancarEstoque } from "@/components/estoque/lancar-estoque";
+import { AcoesProdutoEstoque } from "@/components/estoque/acoes-produto";
 import { AbasEstoque, ContadoresEstoque, TopoListaEstoque } from "@/components/estoque/estoque-barra";
 import { SaldoQtd, SeloSituacao } from "@/components/estoque/situacao";
 import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
@@ -36,12 +36,12 @@ const custoTotal = (p: { saldo: number; reservado: number; custoMedio?: number |
 /** Custo por unidade: 2 casas na célula; as 4 do custo no hover */
 const custo4 = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
-const AJUDA = "O saldo de cada produto que controla estoque, com destaque para os sem estoque, abaixo do mínimo ou negativos. Nenhum movimento é apagado: para corrigir, lance um ajuste.";
+const AJUDA = "O saldo de cada produto que controla estoque, com destaque para os sem estoque, abaixo do mínimo ou negativos. Compra, venda, OS e inventário mudam o saldo sozinhos; Nova movimentação é para o que se lança à mão.";
 
 /**
  * Estoque (padrão da casa: barra de busca/filtros + TabelaPro): o saldo de cada produto que
  * controla estoque (cache da soma do razão), com destaque de quem está no mínimo ou abaixo /
- * negativo, e o lançamento manual (entrada, saída, ajuste) para quem gerencia.
+ * negativo, e o menu Ações de cada produto (entrada, saída, transferência, ajustes e o histórico).
  * O acesso à rota já é barrado no middleware (Estoque › visualizar).
  */
 export default async function EstoquePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -77,8 +77,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
     { id: "preco", titulo: "Preço (R$)", alinhar: "direita", largura: 110, dica: DICA_PRECO },
     { id: "local", titulo: "Local", largura: 170, ordenar: "local", classe: "truncate", dica: DICA_LOCAL },
     { id: "situacao", titulo: "Situação", largura: 150 },
-    // ES-10 (varredura 16/12): a linha e o nome já abrem o extrato; a coluna de ações fica só com o "Lançar"
-    ...(podeLancar ? [{ id: "acoes", titulo: "Ações", fixa: true, largura: 104, semTitulo: true, alinhar: "direita", classe: "py-0.5" } as ColunaPro] : []),
+    { id: "acoes", titulo: "Ações", fixa: true, largura: 104, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
   ];
   const vazio = <span className="text-ink-subtle">—</span>;
   const contadores = <ContadoresEstoque negativo={alertas.negativo} semEstoque={alertas.semEstoque} abaixo={alertas.abaixo} />;
@@ -87,7 +86,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
     <ListaUrl chave="estoque" paramBusca="busca" qAtual={busca}>
       <div className="space-y-3">
         <TopoListaEstoque
-          total={total} podeLancar={podeLancar} podeInventario={pode(u.permissoes, "estoque", "aprovarContagem", u.role)} podeExportar={temRequisito(PERMISSOES_EXPORTACAO.estoque, u.permissoes, u.role)} ajuda={<Dica texto={AJUDA} rotulo="Estoque" lado="direita" />}
+          total={total} podeLancar={podeLancar} veCusto={veCusto} podeInventario={pode(u.permissoes, "estoque", "aprovarContagem", u.role)} podeExportar={temRequisito(PERMISSOES_EXPORTACAO.estoque, u.permissoes, u.role)} ajuda={<Dica texto={AJUDA} rotulo="Estoque" lado="direita" />}
           situacoes={Object.entries(FILTROS_SITUACAO).map(([value, label]) => ({ value, label }))}
           usos={USOS.map((value) => ({ value, label: LABEL_USO[value] }))}
         />
@@ -138,7 +137,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
                           <p className="mt-0.5 text-xs text-ink-subtle truncate" data-categoria-local>{[p.categoria, p.localEstoque].filter(Boolean).join(" · ")}</p>
                         )}
                       </div>
-                      {podeLancar && <LancarEstoque compacto produto={{ id: p.id, nome: p.nome, unidade: p.unidade, saldo: p.saldo, ...(veCusto && { custoMedio: p.custoMedio ?? null }) }} />}
+                      <AcoesProdutoEstoque id={p.id} nome={p.nome} podeLancar={podeLancar} veCusto={veCusto} />
                     </li>
                   ))}
                 </ul>
@@ -180,13 +179,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
                             {!p.ativo && <span className="shrink-0 text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full" data-inativo>Inativo</span>}
                           </span>
                         ),
-                        ...(podeLancar && {
-                          acoes: (
-                            <div className="flex items-center justify-end whitespace-nowrap">
-                              <LancarEstoque compacto produto={{ id: p.id, nome: p.nome, unidade: p.unidade, saldo: p.saldo, ...(veCusto && { custoMedio: p.custoMedio ?? null }) }} />
-                            </div>
-                          ),
-                        }),
+                        acoes: <AcoesProdutoEstoque comBotao id={p.id} nome={p.nome} podeLancar={podeLancar} veCusto={veCusto} />,
                       },
                     }))}
                   />
