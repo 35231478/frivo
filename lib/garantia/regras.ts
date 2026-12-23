@@ -72,6 +72,8 @@ export function textoPeca(p: PecaEmGarantia): string {
     : `${p.nome}: garantia do fabricante venceu em ${formatarData(p.fim)}`;
 }
 
+/** D-34 (decisão do Edione, 23/12/2026): a ⓘ da OS de garantia e de Configurações › Comissões. A conta: lib/comissoes/garantia-server */
+export const DICA_COMISSAO_GARANTIA = "OS de garantia: quem fez o serviço original não recebe comissão de novo. Outro técnico recebe a parte dele. Garantia por cortesia paga normal.";
 export const MSG_OS_GARANTIA_NAO_COBRA = "OS de garantia não gera cobrança.";
 export const MSG_GARANTIA_COM_FATURA = "A OS já tem fatura. Cancele a fatura antes de marcar como garantia.";
 export const MSG_GARANTIA_SEM_SERVICO = "Nenhum serviço concluído neste equipamento ou local para dar garantia.";

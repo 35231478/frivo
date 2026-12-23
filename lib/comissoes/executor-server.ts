@@ -15,10 +15,11 @@ import { chaveDiaBR } from "@/lib/fuso";
 import { relatoriosDasAtividades } from "@/lib/desempenho/medicao-server";
 import { descricaoDaRegra, fracaoRecebida, liberacaoPorMes, movimentoNecessario, round2, type QuandoExecutor } from "./regras";
 import {
-  MOTIVO_EXECUTOR, alvoDoExecutor, chaveDoExecutor, comissoesDaUnidade, ehOrigemDoRetorno, motivoDoEstornoExecutor, piorRevisao, unidadesDaOs,
+  MOTIVO_EXECUTOR, alvoDoExecutor, chaveDoExecutor, comissoesDaUnidade, ehOrigemDoRetorno, motivoDoEstornoExecutor, piorRevisao, unidadesDaOs, MOTIVO_GARANTIA_ORIGINAL,
   type Atendido, type LinhaOs, type Participante,
 } from "./executor";
 import { baseRecebida, recebimentoDaOrigem, regrasAtivas } from "./servidor";
+import { quemFezOOriginal, servicosOriginais } from "./garantia-server";
 import type { ComissaoRetrato } from "@/lib/tecnico/comissao";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
 import { horasSemDobra } from "@/lib/projetos/horas-simultaneas-server";
@@ -143,7 +144,7 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
   const os = await tx.ordemServico.findFirst({
     where: { id: c.osId, empresaId: c.empresaId },
     select: {
-      id: true, numero: true, status: true, dataConclusao: true, equipamentoId: true,
+      id: true, numero: true, status: true, dataConclusao: true, equipamentoId: true, emGarantia: true, garantiaDeOsId: true, garantiaCortesiaMotivo: true,
       aceite: { select: { situacao: true, confirmadoEm: true } },
       itensOrcamento: {
         orderBy: { ordem: "asc" },
@@ -166,6 +167,11 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
   });
   if (!os) return r;
   const viva = os.status !== "CANCELADA";
+  // D-34: na OS de garantia, quem fez o serviço original não recebe de novo (a cortesia paga normal)
+  const originais = await servicosOriginais(tx, c.empresaId, os);
+  const pessoasDoOriginal = await participantesDosTecnicos(tx, c.empresaId, [...new Set(originais.flatMap((s) => s.todos))], true);
+  const fezOOriginal = (equipamentoId: string | null, p: { tecnicoId: string | null; pessoa: string }) =>
+    quemFezOOriginal(originais, equipamentoId).some((id) => id === p.tecnicoId || pessoasDoOriginal.get(id)?.usuarioId === p.pessoa);
 
   /* 1. o que DEVERIA existir (só com a OS viva) */
   const desejadas = new Map<string, Prisma.ComissaoCreateManyInput>();
@@ -245,6 +251,7 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
       for (const k of comissoesDaUnidade(u, participantesDe(u.atividadeId), c.regras, c.liquida, { legado: antes })) {
         const semLogin = ehSemLogin(k.participante.usuarioId);
         if (semLogin && antes) continue; // a conta de antes: sem login entrava na divisão e não recebia
+        if (fezOOriginal(u.equipamentoId, { tecnicoId: k.participante.tecnicoId, pessoa: k.participante.usuarioId })) continue;
         const chave = chaveDoExecutor(os.id, u, k.participante.usuarioId);
         desejadas.set(chave, {
           empresaId: c.empresaId, orcamentoId: null, ordemServicoId: os.id, atividadeId: u.atividadeId, equipamentoId: u.equipamentoId, chave,
@@ -282,7 +289,7 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
 
   const vivas = await tx.comissao.findMany({
     where: { empresaId: c.empresaId, ordemServicoId: os.id },
-    select: { id: true, chave: true, usuarioId: true, tecnicoId: true, valor: true, quando: true, atividadeId: true, equipamentoId: true, itemId: true, lancamentos: { select: { valor: true } } },
+    select: { id: true, chave: true, usuarioId: true, tecnicoId: true, valor: true, quando: true, atividadeId: true, equipamentoId: true, itemId: true, lancamentos: { select: { valor: true, fechamentoId: true } } },
   });
   if (!vivas.length) return r;
 
@@ -304,7 +311,11 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
     };
     const quando = v.quando as QuandoExecutor;
     const ja = round2(v.lancamentos.reduce((s, l) => s + num(l.valor), 0));
-    const mov = movimentoNecessario(alvoDoExecutor({ valor: num(v.valor), quando }, estado, ja), ja);
+    // D-34: marcada como garantia depois de liberada, sai o que ainda não entrou num fechamento; o já pago fica
+    const semGarantia = fezOOriginal(v.equipamentoId, { tecnicoId: v.tecnicoId, pessoa: pessoaDaComissao(v) });
+    const pago = Math.max(0, round2(v.lancamentos.filter((l) => l.fechamentoId).reduce((s, l) => s + num(l.valor), 0)));
+    const alvo = alvoDoExecutor({ valor: num(v.valor), quando }, estado, ja);
+    const mov = movimentoNecessario(semGarantia ? Math.min(alvo, pago) : alvo, ja);
     if (!mov) continue;
     // PJ4: a liberação por recebimento vai para o mês em que cada parte do dinheiro entrou
     if (mov.tipo === "LIBERACAO" && quando === "RECEBIMENTO") {
@@ -318,7 +329,7 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
       : rec.ultimaData ?? c.agora;
     novos.push({
       empresaId: c.empresaId, comissaoId: v.id, usuarioId: v.usuarioId, tipo: mov.tipo, valor: mov.valor, data,
-      motivo: mov.tipo === "ESTORNO" ? motivoDoEstornoExecutor(estado) : MOTIVO_EXECUTOR[quando],
+      motivo: mov.tipo === "ESTORNO" ? (semGarantia && alvo > pago ? MOTIVO_GARANTIA_ORIGINAL : motivoDoEstornoExecutor(estado)) : MOTIVO_EXECUTOR[quando],
     });
   }
   if (novos.length) r.lancamentos = (await tx.comissaoLancamento.createMany({ data: novos })).count;
@@ -558,7 +569,7 @@ export async function comissaoParaRetrato(empresaId: string, atividadeId: string
       id: true, ordemServicoId: true, ...SELECT_QUEM_CONTA, equipamentos: { select: { equipamentoId: true, feito: true, feitoPorId: true } },
       ordemServico: {
         select: {
-          equipamentoId: true,
+          id: true, emGarantia: true, garantiaDeOsId: true, garantiaCortesiaMotivo: true, equipamentoId: true,
           atividades: { where: { status: { not: "CANCELADA" } }, select: { equipamentos: { select: { equipamentoId: true } } } },
           itensOrcamento: { select: { id: true, tipo: true, servicoId: true, descricao: true, quantidade: true, valorTotal: true, servico: { select: { categoria: true } }, materiais: { select: { custoUnit: true, quantidade: true, comportamento: true } }, material: { select: { custoUnit: true } } } },
         },
@@ -574,6 +585,9 @@ export async function comissaoParaRetrato(empresaId: string, atividadeId: string
   const participantes = tecnicoIds.map((id) => pessoas.get(id)).filter((p): p is Participante => !!p);
   const eu = participantes.find((p) => p.usuarioId === usuarioId);
   if (!eu) return null;
+  // D-34: quem fez o serviço original não recebe de novo na OS de garantia
+  const originais = await servicosOriginais(prisma, empresaId, a.ordemServico);
+  const doOriginal = await prisma.$transaction((tx) => participantesDosTecnicos(tx, empresaId, [...new Set(originais.flatMap((s) => s.todos))], true));
   const linhas: LinhaOs[] = a.ordemServico.itensOrcamento.map((l) => {
     const inclusos = l.materiais.filter((m) => m.comportamento === "INCLUSO_NO_SERVICO");
     const custo = l.tipo === "PRODUTO"
@@ -584,6 +598,7 @@ export async function comissaoParaRetrato(empresaId: string, atividadeId: string
   const vinculados = new Set([a.ordemServico.equipamentoId, ...a.ordemServico.atividades.flatMap((x) => x.equipamentos.map((e) => e.equipamentoId))].filter(Boolean) as string[]);
   const porEquipamento: Record<string, number> = {};
   for (const e of a.equipamentos) {
+    if (quemFezOOriginal(originais, e.equipamentoId).some((id) => id === eu.tecnicoId || doOriginal.get(id)?.usuarioId === usuarioId)) continue;
     // "Para quem executou": quem já marcou; ainda não marcado, quem está com o aparelho (é ele quem vai marcar)
     const unidades = unidadesDaOs(linhas, vinculados.size, [{ atividadeId: a.id, equipamentoId: e.equipamentoId, feitoPorTecnicoId: e.feito ? e.feitoPorId : eu.tecnicoId }]);
     const valor = round2(unidades.flatMap((u) => comissoesDaUnidade(u, participantes, regras, cfg?.comissaoLiquidaImpostos ?? false)).filter((k) => k.participante.usuarioId === usuarioId).reduce((s, k) => s + k.valor, 0));

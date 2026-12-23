@@ -588,4 +588,100 @@ describe.skipIf(!URL_PG)("COM-2A — comissão do técnico (PostgreSQL real)", (
     expect(await liberado(os, "uAna")).toBe(0);
     expect(await liberado(os, "uCarlos")).toBeGreaterThanOrEqual(carlos);
   });
+
+  /* ───────── D-34: a OS de garantia (decisão do Edione, 23/12/2026) ───────── */
+
+  const garantia = (osId: string, garantiaDeOsId: string | null, extra: Record<string, unknown> = {}) =>
+    prisma.ordemServico.update({ where: { id: osId }, data: { emGarantia: !!garantiaDeOsId, garantiaDeOsId, garantiaCortesiaMotivo: null, ...extra } });
+  const porPessoa = async (osId: string) => Object.fromEntries((await doOs(osId)).map((c: any) => [c.beneficiarioNome, r2(c.lancamentos.reduce((s: number, l: any) => s + Number(l.valor), 0))]));
+
+  describe("D-34: comissão na OS de garantia", () => {
+    let original = "";
+    beforeAll(async () => {
+      await prisma.comissaoRegra.updateMany({ where: { empresaId: "e1", papel: "EXECUTOR" }, data: { ativo: false } });
+      await prisma.comissaoRegra.create({ data: { id: "rD34", empresaId: "e1", quemTipo: "TODOS", papel: "EXECUTOR", sobreTipo: "TODOS_SERVICOS", base: "PERC_VENDA", valor: 10, divisao: "IGUAL" } });
+      await prisma.desempenhoTipoRetorno.deleteMany({ where: { empresaId: "e1" } });
+      await prisma.equipamento.createMany({ data: ["g1", "g2"].map((id) => ({ id, empresaId: "e1", unidadeId: "u1", tipo: "AR_CONDICIONADO_SPLIT", marca: "LG", modelo: "S4", nome: id, tipoEquipamentoId: "te1" })) });
+      original = await novaOs({ status: "CONCLUIDA", tecnicos: ["tCarlos"], equipamentos: [{ id: "g1", feito: true }], valor: 300, criadaEm: haDias(12), feitoEm: haDias(11) });
+      await sincronizar([original]);
+    });
+    const volta = (tecnicos: string[], eq = "g1") => novaOs({ status: "CONCLUIDA", tecnicos, equipamentos: [{ id: eq, feito: true }], valor: 200 });
+
+    it("o serviço original paga normal: 10% de R$ 300 = R$ 30", async () => {
+      expect(await porPessoa(original)).toEqual({ "Carlos Técnico": 30 });
+    });
+
+    it("quem fez o original não recebe de novo; outro técnico recebe os 10% de R$ 200 = R$ 20", async () => {
+      const mesmo = await volta(["tCarlos"]);
+      const outro = await volta(["tAna"]);
+      for (const id of [mesmo, outro]) await garantia(id, original);
+      await sincronizar([mesmo, outro]);
+      expect(await porPessoa(mesmo)).toEqual({});
+      expect(await porPessoa(outro)).toEqual({ "Ana Ajudante": 20 });
+    });
+
+    it("os dois juntos: a colega recebe só a metade dela (R$ 10); a parte de quem fez o original não passa para ela", async () => {
+      const os = await volta(["tCarlos", "tAna"]);
+      await garantia(os, original);
+      await sincronizar([os]);
+      expect(await porPessoa(os)).toEqual({ "Ana Ajudante": 10 });
+    });
+
+    it("garantia por cortesia paga normal, também a quem fez o original", async () => {
+      const os = await volta(["tCarlos"]);
+      await garantia(os, original, { garantiaCortesiaMotivo: "Cliente antigo" });
+      await sincronizar([os]);
+      expect(await porPessoa(os)).toEqual({ "Carlos Técnico": 20 });
+    });
+
+    it("marcada depois de liberada: estorna uma vez só; cobrar normalmente devolve", async () => {
+      const os = await volta(["tCarlos"]);
+      await sincronizar([os]);
+      expect(await liberado(os)).toBe(20);
+      await garantia(os, original);
+      await sincronizar([os]);
+      await sincronizar([os]);
+      const [c] = await doOs(os);
+      expect(c.lancamentos.map((l: any) => [l.tipo, r2(l.valor)])).toEqual([["LIBERACAO", 20], ["ESTORNO", -20]]);
+      expect(c.lancamentos[1].motivo).toBe("OS de garantia: o serviço original é da mesma pessoa");
+      await garantia(os, null);
+      await sincronizar([os]);
+      expect(await liberado(os)).toBe(20);
+    });
+
+    it("comissão que já entrou num fechamento pago não muda", async () => {
+      const os = await volta(["tCarlos"]);
+      await sincronizar([os]);
+      const f = await prisma.desempenhoFechamento.create({ data: { empresaId: "e1", competencia: "2020-01", versao: 1, situacao: "FECHADO", painel: {}, premios: [], fechadoPorId: "uAdm", fechadoPorNome: "Gestora", fechadoEm: agora } });
+      await prisma.comissaoLancamento.updateMany({ where: { comissao: { ordemServicoId: os } }, data: { fechamentoId: f.id } });
+      await garantia(os, original);
+      expect((await sincronizar([os])).lancamentos).toBe(0);
+      expect(await liberado(os)).toBe(20);
+    });
+
+    it("dois aparelhos feitos por pessoas diferentes: vale quem fez aquele aparelho", async () => {
+      const base = await novaOs({ status: "CONCLUIDA", tecnicos: ["tCarlos"], equipamentos: [{ id: "g1", feito: true }] });
+      await prisma.atividadeOs.create({ data: { id: `b-${base}`, empresaId: "e1", ordemServicoId: base, titulo: "Outro aparelho", tipoOsId: "toPrev", tecnicoId: "tAna", status: "CONCLUIDA", concluidaEm: haDias(1), equipamentos: { create: [{ equipamentoId: "g2", feito: true, feitoEm: haDias(2) }] } } });
+      const noDela = await volta(["tCarlos"], "g2");
+      await garantia(noDela, base);
+      await sincronizar([noDela]);
+      expect(await porPessoa(noDela)).toEqual({ "Carlos Técnico": 20 });
+    });
+
+    it("garantia da garantia: nem quem fez o primeiro serviço nem quem fez a volta recebe de novo", async () => {
+      const segunda = await volta(["tAna"]);
+      await garantia(segunda, original);
+      const terceira = await volta(["tCarlos", "tAna"]);
+      await garantia(terceira, segunda);
+      await sincronizar([terceira]);
+      expect(await porPessoa(terceira)).toEqual({});
+    });
+
+    it("o app: a prévia de quem fez o original vem sem valor; a da colega, com a parte dela", async () => {
+      const os = await novaOs({ tecnicos: ["tCarlos", "tAna"], equipamentos: [{ id: "g1" }], valor: 200 });
+      await garantia(os, original);
+      expect((await exe.comissaoParaRetrato("e1", `at-${os}`, "uCarlos"))!.porEquipamento).toEqual({});
+      expect((await exe.comissaoParaRetrato("e1", `at-${os}`, "uAna"))!.porEquipamento).toEqual({ g1: 10 });
+    });
+  });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { DICA_COMISSAO_GARANTIA } from "@/lib/garantia/regras";
 import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { numeroDigitado } from "@/lib/forms/erros";
 import { useState } from "react";
@@ -43,6 +44,7 @@ const DICA_QUANDO = "Por data de recebimento: cada parcela paga libera a parte p
 const DICA_VENCIMENTO = "A data de vencimento da conta a pagar que o fechamento do mês gera para cada pessoa (bônus e comissão juntos). Dia útil = segunda a sexta; feriados não entram. Se a data já passou quando o mês é fechado, vence no dia.";
 
 const DICA_EXECUTOR = "A comissão do técnico nasce por equipamento atendido com o relatório completo (checklist, fotos, medições e formulário que a OS pede) e fica Prevista. Ela é liberada no gatilho escolhido. Na % da venda, cada equipamento ganha a parte da linha (valor ÷ equipamentos da OS).";
+const DICA_EXECUTOR_GARANTIA = `${DICA_EXECUTOR} ${DICA_COMISSAO_GARANTIA}`;
 const DICA_RETORNO = "Outra OS de um tipo de retorno, no mesmo equipamento, dentro destes dias depois do serviço: a comissão do técnico fica em revisão (não libera) até o encarregado decidir, em Desempenho › Fechamento. Quem registrou o problema no serviço não entra. É o mesmo prazo do Desempenho: mudar aqui muda lá.";
 const DICA_DIVISAO = "Igual: cada técnico da atividade recebe a mesma parte. Para quem executou: vai para quem marcou o equipamento como feito. % por cargo: pelo cargo de quem estava lá (60/40 entre Técnico e Ajudante, por exemplo). Pelas horas de cada um: proporcional às horas de cada técnico presente na atividade (sem horas registradas, parte igual). Quem fez sozinho recebe tudo. Entra na divisão quem participou da atividade, com ou sem login; quem não tem regra, ou tem regra zero, não recebe e a parte vai para os outros.";
 const DICA_TETO = "O máximo de comissão por mês. O teto da pessoa vence o do cargo. O que passar fica para o mês seguinte (não se perde).";
@@ -353,7 +355,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
           <div className="border-t border-surface-border pt-4 space-y-3" data-config-executor>
             <div className="flex items-center gap-1.5">
               <h3 className="text-sm font-semibold text-ink">Técnico</h3>
-              <Dica rotulo="Comissão do técnico" texto={DICA_EXECUTOR} />
+              <Dica rotulo="Comissão do técnico" texto={DICA_EXECUTOR_GARANTIA} />
             </div>
             {!temExecutor && <p className="text-xs text-ink-muted" data-sem-regra-executor>Vale quando houver uma regra para o técnico que executou.</p>}
             <div className="grid sm:grid-cols-2 gap-4">
