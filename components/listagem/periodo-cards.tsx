@@ -17,12 +17,14 @@ export type { PeriodoTela } from "@/lib/periodo";
  * Todo o período · Período personalizado) e as setas andam uma unidade do atalho escolhido. Tudo na
  * URL via `navegar` (compartilhável; o "voltar" do navegador funciona). O mês atual não vai para a URL.
  */
-export function BarraPeriodo({ periodo, navegar, permitirTodos, somenteMes, dica, className, rotulo = "Período" }: {
+export function BarraPeriodo({ periodo, navegar, permitirTodos, somenteMes, seteDias, dica, className, rotulo = "Período" }: {
   periodo: PeriodoTela; navegar: Navegar;
   /** Mostra "Todo o período" (ex.: Contas a Receber — busca de uma conta antiga) */
   permitirTodos?: boolean;
   /** Só mês a mês (sem atalhos nem "Período personalizado"): telas por competência */
   somenteMes?: boolean;
+  /** Mostra "Últimos 7 dias" (os Relatórios do Operacional, que abrem nele) */
+  seteDias?: boolean;
   /** ⓘ do que a data do período significa (ex.: "Pela data de vencimento.") */
   dica?: string;
   className?: string;
@@ -54,7 +56,7 @@ export function BarraPeriodo({ periodo, navegar, permitirTodos, somenteMes, dica
     navegar(urlDoAtalho(tipo));
   };
   const aplicarIntervalo = () => { setAberto(false); setPersonalizado(false); navegar({ ...PARAMS_PERIODO, de: de || null, ate: ate || null }); };
-  const opcoes = somenteMes ? ATALHOS.filter((a) => a.tipo === "mes") : ATALHOS.filter((a) => a.tipo !== "todos" || permitirTodos);
+  const opcoes = somenteMes ? ATALHOS.filter((a) => a.tipo === "mes") : ATALHOS.filter((a) => (a.tipo !== "todos" || permitirTodos) && (a.tipo !== "7d" || seteDias || periodo.tipo === "7d"));
   const seta = "px-3 self-stretch text-primary-600 hover:bg-primary-50 disabled:opacity-30 disabled:hover:bg-transparent";
   // O que o atalho significa (vai no title do seletor; o rótulo já diz o período)
   const atalho = periodo.tipo === "intervalo" ? "Período personalizado" : periodo.tipo === "todos" ? "" : atual ? nomeAtalho(periodo.tipo) : `${nomeAtalho(periodo.tipo)} (navegado)`;

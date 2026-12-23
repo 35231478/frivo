@@ -408,30 +408,31 @@ export interface AvaliacaoDoTecnico {
 }
 
 /** Uma OS avaliada no período: a nota, quem executou (sem repetir) e as equipes das atividades concluídas. */
-export interface OsAvaliada { ordemServicoId: string; avaliacao: number; executores: { id: string; nome: string }[]; equipeIds: string[] }
+export interface OsAvaliada { ordemServicoId: string; avaliacao: number; confirmadoEm: Date | null; executores: { id: string; nome: string }[]; equipeIds: string[] }
 
 /**
  * As OS avaliadas do período, com quem as executou — o dado bruto das duas visões do Desempenho (a
- * do colaborador e a das equipes de um encarregado). Mesmo recorte de `avaliacoesPorTecnico`.
+ * do colaborador e a das equipes de um encarregado). Mesmo recorte de `avaliacoesPorTecnico`. `os`: o filtro da OS
+ * (os Relatórios do Operacional: cliente, tipo, escopo de quem vê); vazio = todas.
  */
-export async function osAvaliadas(empresaId: string, periodo: { de?: Date; ate?: Date } = {}): Promise<OsAvaliada[]> {
+export async function osAvaliadas(empresaId: string, periodo: { de?: Date; ate?: Date } = {}, os: Prisma.OrdemServicoWhereInput = {}): Promise<OsAvaliada[]> {
   const linhas = await prisma.osAceite.findMany({
     where: {
       empresaId, situacao: "CONFIRMADO", avaliacao: { gte: AVALIACAO_MIN, lte: AVALIACAO_MAX },
       ...((periodo.de || periodo.ate) && { confirmadoEm: { ...(periodo.de && { gte: periodo.de }), ...(periodo.ate && { lt: periodo.ate }) } }),
-      ordemServico: { empresaId, status: { not: "CANCELADA" } },
+      ordemServico: { AND: [{ empresaId, status: { not: "CANCELADA" } }, os] },
     },
     select: {
-      avaliacao: true, ordemServicoId: true,
+      avaliacao: true, ordemServicoId: true, confirmadoEm: true,
       ordemServico: { select: { atividades: { where: { status: "CONCLUIDA" }, select: { equipeId: true, tecnico: { select: { id: true, nome: true } }, tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true } } } } } } } },
     },
   });
-  return linhas.map(({ avaliacao, ordemServicoId, ordemServico }) => {
+  return linhas.map(({ avaliacao, ordemServicoId, confirmadoEm, ordemServico }) => {
     // Quem executou a OS, sem repetir (o mesmo técnico em duas atividades conta a OS uma vez)
     const quem = new Map<string, string>();
     for (const a of ordemServico.atividades) for (const t of [a.tecnico, ...a.tecnicosEquipe.map((e) => e.tecnico)]) if (t) quem.set(t.id, t.nome);
     return {
-      ordemServicoId, avaliacao: avaliacao!, executores: [...quem].map(([id, nome]) => ({ id, nome })),
+      ordemServicoId, avaliacao: avaliacao!, confirmadoEm, executores: [...quem].map(([id, nome]) => ({ id, nome })),
       equipeIds: [...new Set(ordemServico.atividades.map((a) => a.equipeId).filter((x): x is string => !!x))],
     };
   });
@@ -444,8 +445,13 @@ export async function osAvaliadas(empresaId: string, periodo: { de?: Date; ate?:
  * (`de` inclusive, `ate` exclusive). Só a empresa pedida; ordenado pelo nome do técnico.
  */
 export async function avaliacoesPorTecnico(empresaId: string, periodo: { de?: Date; ate?: Date } = {}): Promise<AvaliacaoDoTecnico[]> {
+  return agruparPorTecnico(await osAvaliadas(empresaId, periodo));
+}
+
+/** A conta da avaliação por técnico, das OS avaliadas já lidas (Desempenho e Relatórios usam a mesma) */
+export function agruparPorTecnico(avaliadas: readonly OsAvaliada[]): AvaliacaoDoTecnico[] {
   const porTecnico = new Map<string, { nome: string; notas: number[] }>();
-  for (const { avaliacao, executores } of await osAvaliadas(empresaId, periodo)) {
+  for (const { avaliacao, executores } of avaliadas) {
     for (const { id, nome } of executores) {
       const t = porTecnico.get(id) ?? { nome, notas: [] };
       t.notas.push(avaliacao);
