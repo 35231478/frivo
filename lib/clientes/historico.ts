@@ -36,7 +36,7 @@ export interface EventoCliente {
 export function ordenarEventos<T extends EventoCliente>(eventos: readonly T[]): T[] {
   return eventos
     .filter((e) => e.quando instanceof Date && !Number.isNaN(e.quando.getTime()))
-    .sort((a, b) => b.quando.getTime() - a.quando.getTime() || a.id.localeCompare(b.id));
+    .sort((a, b) => b.quando.getTime() - a.quando.getTime() || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
 }
 
 /** O mesmo evento vindo de duas fontes (o id é a chave): fica o primeiro. */

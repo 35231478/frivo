@@ -10,6 +10,7 @@ import { configPmoc } from "@/lib/pmoc-documento-server";
 import { recebidoNoPeriodo, saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { vendasNoPeriodo } from "@/lib/financeiro/vendas-periodo-server";
 import { lerPeriodo, mesAtual } from "@/lib/periodo";
+import { ondeDiaDeHoje } from "@/lib/os/em-curso-server";
 import { prisma } from "@/lib/prisma";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import { contarPrazosDoPainel } from "@/lib/prazo-server";
@@ -56,10 +57,9 @@ export async function dadosOperacional(empresaId: string, agora = new Date(), eo
 }
 
 export async function dadosOsDoDia(empresaId: string, agora = new Date(), eo: EscopoOs = {}) {
-  const hoje = inicioHojeBR(agora);
-  const amanha = inicioHojeBR(agora, 1);
-  // DSH-03: a mesma regra do dia de hoje na Agenda (sem atividade nem OS cancelada), para os dois números baterem
-  const where = { empresaId, dataAgendada: { gte: hoje, lt: amanha }, status: { not: "CANCELADA" as const }, ordemServico: comEscopo({ status: { not: "CANCELADA" as const } } as EscopoOs, eo) };
+  // DSH-03: a mesma regra do dia de hoje na Agenda (sem atividade nem OS cancelada, com a visita em curso que atravessou
+  // a meia-noite), para os dois números baterem
+  const where = { empresaId, AND: [await ondeDiaDeHoje(empresaId, agora)], status: { not: "CANCELADA" as const }, ordemServico: comEscopo({ status: { not: "CANCELADA" as const } } as EscopoOs, eo) };
   const grupos = await prisma.atividadeOs.groupBy({
     by: ["tecnicoId", "equipeId", "status"],
     where,

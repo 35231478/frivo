@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import type { ClienteDaTabela } from "@/lib/precos/clientes-tabela";
+import { LIMITE_BUSCA_CLIENTES, type ClienteDaTabela } from "@/lib/precos/clientes-tabela";
 
 export type { ClienteDaTabela };
 
@@ -19,7 +19,6 @@ const paraSaida = (c: Linha): ClienteDaTabela => ({
   id: c.id, nome: c.nome, nomeFantasia: c.nomeFantasia, cpfCnpj: c.cpfCnpj, ativo: c.ativo, tabelaAtual: c.tabelaPreco,
 });
 
-export const LIMITE_BUSCA_CLIENTES = 30;
 
 /** Os clientes ligados à tabela (ativos e inativos: o inativo continua ligado e não pode sumir ao salvar) */
 export async function clientesDaTabela(empresaId: string, tabelaId: string): Promise<ClienteDaTabela[] | null> {

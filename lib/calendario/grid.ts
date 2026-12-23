@@ -44,8 +44,12 @@ export function posicaoNoCalendario(data: Date | string, deAtividade: boolean, s
 /** O que a tela escreve no lugar da hora quando não há hora marcada (visita "sem horário", OS só pelo dia) */
 export const ROTULO_SEM_HORARIO = "sem horário";
 
-/** A hora para mostrar: "08:30" ou "sem horário" — o cartão, a lista do dia e o balão usam esta, uma só */
-export const textoDaHora = (hora: string | null | undefined) => hora || ROTULO_SEM_HORARIO;
+/** A hora para mostrar: "08:30", "desde 31/12" (a visita em curso que veio de outro dia) ou "sem horário" — o cartão, a lista do dia e o balão usam esta, uma só */
+export const textoDaHora = (hora: string | null | undefined, desde?: string | null) => (desde ? `desde ${desde}` : hora || ROTULO_SEM_HORARIO);
+
+/** A ordem dos cartões do dia: as visitas em curso desde outro dia, as com hora e as sem horário */
+export const pelaHora = (a: { hora: string | null; desde?: string | null }, b: { hora: string | null; desde?: string | null }) =>
+  (a.desde ? "" : a.hora || "99").localeCompare(b.desde ? "" : b.hora || "99");
 
 /* ───────── navegação: as setas andam no período que está na tela ───────── */
 

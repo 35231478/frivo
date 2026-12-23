@@ -170,11 +170,10 @@ async function nomesDosTipos(empresaId: string, ids: (string | null)[]): Promise
 }
 
 /** Equipamentos › Conferir cadastro › Alterados em campo: a conferir (padrão) ou tudo, do mais novo para o mais antigo */
-export async function listarAlteracoes(empresaId: string, f: { situacao?: "pendentes" | "todas"; equipamentoId?: string; take?: number } = {}): Promise<AlteracaoNaLista[]> {
+export async function listarAlteracoes(empresaId: string, f: { situacao?: "pendentes" | "todas"; equipamentoId?: string } = {}): Promise<AlteracaoNaLista[]> {
   const linhas = await prisma.equipamentoAlteracaoCampo.findMany({
     where: { empresaId, ...(f.situacao !== "todas" && { situacao: "PENDENTE" }), ...(f.equipamentoId && { equipamentoId: f.equipamentoId }) },
-    orderBy: [{ criadoEm: "desc" }, { id: "asc" }],
-    take: Math.min(f.take ?? 300, 500),
+    orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
     select: {
       id: true, campo: true, valorAntes: true, valorDepois: true, origem: true, aplicada: true, situacao: true, criadoEm: true, decididoEm: true,
       por: { select: { nome: true } }, decididoPor: { select: { nome: true } },
@@ -221,7 +220,7 @@ export const SEM_CADASTROS_A_CONFERIR = { cadastrosAConferir: 0, cadastroAConfer
  */
 export async function contarCadastrosAConferir(empresaId: string): Promise<typeof SEM_CADASTROS_A_CONFERIR> {
   const grupos = await prisma.equipamentoAlteracaoCampo.groupBy({
-    by: ["equipamentoId"], where: { empresaId, situacao: "PENDENTE", equipamento: { empresaId } }, orderBy: { equipamentoId: "asc" }, take: 1000,
+    by: ["equipamentoId"], where: { empresaId, situacao: "PENDENTE", equipamento: { empresaId } }, orderBy: { equipamentoId: "asc" },
   });
   return { cadastrosAConferir: grupos.length, cadastroAConferirEquipamentoId: grupos.length === 1 ? grupos[0].equipamentoId : null };
 }

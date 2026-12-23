@@ -7,3 +7,6 @@ export type ClienteDaTabela = {
 
 /** A lista mudou desde que carregou (a ordem não conta) */
 export const assinaturaClientes = (cs: { id: string }[]) => cs.map((c) => c.id).sort().join(",");
+
+/** Quantos clientes a busca da tabela devolve por vez (a tela avisa quando chega nele) */
+export const LIMITE_BUSCA_CLIENTES = 30;

@@ -62,7 +62,7 @@ export function modulosDoPlano(p: PlanoDaEmpresa | null): string[] {
 }
 
 export const msgModuloForaDoPlano = (nomeModulo: string, plano: string) =>
-  `${nomeModulo} não faz parte do plano ${plano}. Para usar, mude de plano em Configurações › Plano e assinatura.`;
+  `${nomeModulo} não faz parte do plano ${plano}. Para usar, mude de plano em Configurações › Plano e faturamento.`;
 
 /* ───────────────────────── Vagas ───────────────────────── */
 
@@ -88,7 +88,7 @@ export async function ocupadas(empresaId: string, tipo: TipoVaga, db: Db = prism
 const ROTULO_VAGA: Record<TipoVaga, [string, string]> = { tecnicos: ["técnico", "técnicos"], usuarios: ["usuário de escritório", "usuários de escritório"] };
 
 export const msgSemVaga = (tipo: TipoVaga, limite: number, plano: string) =>
-  `O plano ${plano} vai até ${limite} ${ROTULO_VAGA[tipo][limite === 1 ? 0 : 1]}. Quem já está cadastrado continua; para cadastrar mais, mude de plano em Configurações › Plano e assinatura.`;
+  `O plano ${plano} vai até ${limite} ${ROTULO_VAGA[tipo][limite === 1 ? 0 : 1]}. Quem já está cadastrado continua; para cadastrar mais, mude de plano em Configurações › Plano e faturamento.`;
 
 /**
  * Cabem `novos` cadastros (ou reativações) a mais? null = cabe; senão, a mensagem do limite. `exceto` = o registro que

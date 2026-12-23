@@ -15,7 +15,7 @@ const whereBase = (empresaId: string, os: Prisma.OrdemServicoWhereInput): Prisma
 
 /** Os avisos desta OS que pedem ação (os mais recentes primeiro) */
 export async function avisosChegadaDaOs(empresaId: string, osId: string): Promise<AvisoChegadaNaoSaiu[]> {
-  const linhas = await prisma.atividadeAviso.findMany({ where: whereBase(empresaId, { id: osId }), select: SELECT, orderBy: { registradoEm: "desc" }, take: 50 });
+  const linhas = await prisma.atividadeAviso.findMany({ where: whereBase(empresaId, { id: osId }), select: SELECT, orderBy: { registradoEm: "desc" } });
   return avisosQuePedemAcao(linhas);
 }
 
@@ -26,7 +26,7 @@ export const SEM_AVISOS_CHEGADA = { avisosChegada: 0, avisoChegadaOsId: null as 
  * para o toque). `escopoOs` = o "Ver só os próprios" de quem pergunta.
  */
 export async function contarAvisosChegada(empresaId: string, escopoOs: Prisma.OrdemServicoWhereInput = {}): Promise<typeof SEM_AVISOS_CHEGADA> {
-  const linhas = await prisma.atividadeAviso.findMany({ where: whereBase(empresaId, escopoOs), select: SELECT, orderBy: { registradoEm: "desc" }, take: 500 });
+  const linhas = await prisma.atividadeAviso.findMany({ where: whereBase(empresaId, escopoOs), select: SELECT, orderBy: { registradoEm: "desc" } });
   const porId = new Map(linhas.map((l) => [l.id, l.atividade.ordemServicoId]));
   const os = [...new Set(avisosQuePedemAcao(linhas).map((a) => porId.get(a.id)!))];
   return { avisosChegada: os.length, avisoChegadaOsId: os[0] ?? null };

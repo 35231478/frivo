@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import type { ContratoDaTabela } from "@/lib/precos/contratos-tabela";
+import { LIMITE_BUSCA_CONTRATOS, type ContratoDaTabela } from "@/lib/precos/contratos-tabela";
 
 export type { ContratoDaTabela };
 
@@ -19,8 +19,6 @@ type Linha = { id: string; numero: string; status: string; cliente: { nome: stri
 const paraSaida = (c: Linha): ContratoDaTabela => ({
   id: c.id, numero: c.numero, ativo: c.status === "ATIVO", cliente: c.cliente.nomeFantasia || c.cliente.nome, tabelaAtual: c.tabelaPreco,
 });
-
-export const LIMITE_BUSCA_CONTRATOS = 30;
 
 export async function contratosDaTabela(empresaId: string, tabelaId: string): Promise<ContratoDaTabela[] | null> {
   const tabela = await prisma.tabelaPreco.findFirst({ where: { id: tabelaId, empresaId }, select: { id: true } });
