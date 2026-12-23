@@ -90,7 +90,8 @@ export const geraParcelas = (p: Parcelamento) => p !== "AVISTA" && p >= MIN_PARC
 export const somaParcelas = (ps: { valor: number }[]) => reais(ps.reduce((s, p) => s + cent(p.valor), 0));
 
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
-const diaValido = (v: string) => DIA.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
+/** O dia "AAAA-MM-DD" existe no calendário (30/02 não) */
+export const diaValido = (v: string) => DIA.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 
 /** O plano não vale: quantidade fora de 2–48, valor ≤ 0, data inválida ou soma diferente do total */
 export function motivoPlanoInvalido(total: number, parcelas: ParcelaPlano[]): string | null {
