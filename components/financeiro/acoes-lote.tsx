@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Ban, Barcode, CalendarCheck, CalendarClock, CalendarX, CheckCircle2, ChevronDown, ChevronUp, CircleDollarSign, Download, Handshake, Landmark, Layers, Loader2, Pencil, Trash2, Undo2, XCircle } from "lucide-react";
 import { cn, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { chaveHojeBR } from "@/lib/fuso";
@@ -85,6 +85,14 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
     document.addEventListener("mousedown", fora); document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", fora); document.removeEventListener("keydown", esc); };
   }, [aberto]);
+  // No celular o botão pode ficar longe da borda esquerda: o menu volta o que passaria da tela e sobe acima da barra de baixo
+  const encaixar = useCallback((el: HTMLDivElement | null) => {
+    if (!el || !emCima) return;
+    const r = el.getBoundingClientRect();
+    const passa = r.right - (document.documentElement.clientWidth - 8);
+    if (passa > 0) el.style.left = `${-Math.min(passa, r.left - 8)}px`;
+    el.scrollIntoView?.({ block: "nearest" });
+  }, [emCima]);
   const n = lista.contas.length;
   return (
     <div ref={caixa} className="relative">
@@ -94,7 +102,7 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
         {emCima ? <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", aberto && "rotate-180")} /> : <ChevronUp className={cn("w-3.5 h-3.5 transition-transform", aberto && "rotate-180")} />}
       </button>
       {aberto && (
-        <div role="menu" className={cn("absolute w-72 max-w-[calc(100vw-2rem)] bg-white border border-surface-border rounded-lg shadow-card-hover py-1 text-left z-10", emCima ? "top-full mt-1 left-0" : "bottom-full mb-2 right-0")} data-menu-lote>
+        <div role="menu" ref={encaixar} className={cn("absolute max-lg:scroll-mb-20 scroll-mb-2 w-72 max-w-[calc(100vw-2rem)] bg-white border border-surface-border rounded-lg shadow-card-hover py-1 text-left z-10", emCima ? "top-full mt-1 left-0" : "bottom-full mb-2 right-0")} data-menu-lote>
           {ACOES_DA_LISTA[lista.tipo].map((a) => {
             const Icone = ICONE[a];
             const apagada = motivoAcaoApagada(lista, a);
