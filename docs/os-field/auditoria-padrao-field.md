@@ -1,26 +1,26 @@
 # Auditoria de padrão Field Control no operacional
 
 <!-- placar -->
-## Placar (23/12/2026)
+## Placar (23/12/2026, conferido no master `bc41cbad1`)
 
 - **153 linhas** na lista de diferenças do Field.
-- **89 corrigidas em PR**: 2 já no master, 78 aprovadas no Pacote S e 9 em PR de outra sessão.
-- **38 faltam**: 30 corrigidas pela sessão Fluxos, ainda sem PR; 6 por corrigir; 2 à espera do Edione.
-- As outras 26 não serão corrigidas: 25 por decisão do Edione e 1 sem solução gratuita (imagem de satélite).
+- **119 corrigidas, já no master**.
+- **6 por corrigir**: 7, 108, 110, 111, 112, 113.
+- As outras 28 não serão corrigidas: 27 por decisão do Edione (93 e 115 ficam para depois da virada) e 1 sem solução gratuita (imagem de satélite).
 
 | Situação | Linhas |
 |---|---:|
-| Corrigidas, já no master | 2 |
-| Corrigidas, aprovadas, no Pacote S | 78 |
-| Corrigidas, em PR esperando aprovação | 9 |
-| Corrigidas, prontas na branch da sessão Fluxos, falta abrir o PR | 30 |
+| Corrigidas, já no master | 119 |
 | Falta corrigir | 6 |
-| Ficam diferentes por decisão do Edione | 25 |
-| Esperando decisão do Edione | 2 |
+| Ficam diferentes por decisão do Edione | 27 |
 | Fora, com o motivo na linha | 1 |
 | **Total** | **153** |
 
 Por peso, corrigidas: muda o trabalho, 22 de 24; incomoda, 69 de 77; detalhe, 28 de 52. A situação de cada linha está em `diferencas-field.csv`.
+
+Conferência: cada correção foi procurada no código do master e aberta na tela, em 1440 e 390, com o banco de demonstração.
+Cinco só puderam ser vistas no código: 9 (o Frivo IA pede chave), 40 (pede movimentação pendente), 104 (só em plano com limite),
+119 (só vale para empresa nova) e 147 (pede alguém com o app aberto).
 <!-- /placar -->
 
 Pedido do Edione em 22/12/2026: achar o que já foi feito diferente do Field no operacional e corrigir. A referência são
