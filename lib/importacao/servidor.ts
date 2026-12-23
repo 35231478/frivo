@@ -3,6 +3,7 @@
  * SESSÃO) e gravação em lotes. Só cria e atualiza: nunca apaga, nunca inativa, nunca reativa.
  */
 import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
+import type { MarcarSemCampo } from "@/lib/clientes/escolha-server";
 import { gravarItensDoContrato } from "@/lib/contratos/itens-server";
 import { itensDaCobranca } from "@/lib/contratos/itens";
 import type { Prisma } from "@prisma/client";
