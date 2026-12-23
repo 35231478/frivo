@@ -91,9 +91,9 @@ describe("código do produto, rótulo e busca", () => {
     expect(whereCadastro(CADASTROS.servicos, "e1", { ativo: "todos", q: "LIMP" }).OR).toContainEqual({ codigo: { contains: "LIMP", mode: "insensitive" } });
     expect(whereCadastro(CADASTROS.cargos, "e1", { ativo: "todos", q: "15" }).OR).not.toContainEqual({ codigo: 15 });
   });
-  it("código na lista (1ª coluna, ordenável) e no formulário só do serviço", () => {
-    expect(CADASTROS.produtos.colunas[0]).toMatchObject({ key: "codigo", formato: "codigo", ordenar: "codigo" });
-    expect(CADASTROS.servicos.colunas[0]).toMatchObject({ key: "codigo", formato: "codigo", ordenar: "codigo" });
+  it("código na lista (depois do nome, ordenável) e no formulário só do serviço", () => {
+    expect(CADASTROS.produtos.colunas[1]).toMatchObject({ key: "codigo", formato: "codigo", ordenar: "codigo" });
+    expect(CADASTROS.servicos.colunas[1]).toMatchObject({ key: "codigo", formato: "codigo", ordenar: "codigo" });
     expect(CADASTROS.servicos.campos.some((c) => c.key === "codigo")).toBe(true);
     expect(CADASTROS.produtos.campos.some((c) => c.key === "codigo")).toBe(false);
     // O produto não aceita código pelo corpo (o sistema gera)
