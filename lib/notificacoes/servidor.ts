@@ -80,3 +80,12 @@ export async function marcarNotificacao(dono: DonoDoSino, m: { id?: string; lida
   });
   return 1;
 }
+
+/** A mensagem do chat foi apagada: o aviso dela, no sino de quem recebeu, deixa de mostrar o texto (e deixa de contar). */
+export async function apagarTextoDoAviso(empresaId: string, comentarioId: string, texto: string, agora: Date = new Date()): Promise<void> {
+  const chave = `comentario:${comentarioId}`;
+  try {
+    await prisma.pushEnvio.updateMany({ where: { empresaId, chave, corpo: { not: null }, lidoEm: null }, data: { lidoEm: agora } });
+    await prisma.pushEnvio.updateMany({ where: { empresaId, chave, corpo: { not: null } }, data: { corpo: texto } });
+  } catch (e) { if (!semColuna(e)) console.error("[sino] apagar o texto do aviso", (e as Error)?.name); }
+}
