@@ -135,7 +135,7 @@ describe.skipIf(!URL_PG)("F6: o fluxo de caixa mensal (PostgreSQL real)", () => 
     expect(h).toContain("Fluxo de caixa mensal");
     expect(h).toMatch(/data-linha-mensal="recebimentos"/);
     expect(h).toMatch(/data-mes="2026-12" data-lado="previsto"><button[^>]*>900,00</);
-    expect(h).toMatch(/data-mes="total" data-lado="realizado"><button[^>]*>300,00</);
+    expect(h).toMatch(/data-mes="total" data-lado="realizado"[^>]*><button[^>]*>300,00</);
     expect(h).not.toContain("7.777");
     expect(await pagina({ mes: "2026-12" })).toContain('data-visao="mensal"');
 
