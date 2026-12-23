@@ -4,7 +4,7 @@ import { categoriaDoContrato, textoCategoriaDoContrato } from "@/lib/contratos/c
 import type { ReactNode } from "react";
 import {
   Activity, BellRing, Building2, CalendarClock, CalendarDays, CalendarRange, ChevronLeft, ClipboardList, Copy, DollarSign, FileSignature,
-  FileText, HardHat, History, MapPin, Paperclip, Pencil, Receipt, StickyNote, Thermometer, Timer, TrendingUp, Wrench,
+  FileText, HardHat, History, MapPin, Paperclip, Pencil, Receipt, Scale, StickyNote, Thermometer, Timer, TrendingUp, Wrench,
 } from "lucide-react";
 import { FormSection } from "@/components/ui/form-field";
 import { AbrirArt } from "@/components/arts/abrir-art";
@@ -61,6 +61,8 @@ export interface ContratoParaVer {
   nfseSoQuandoPago?: boolean; emailDetalhesDia?: number | null;
   reajusteAtivo: boolean; reajusteIndice: string | null; reajustePercentual: number | null; reajusteMesAniversario: number | null;
   reajusteAdiadoAte: Data | null; reajusteNotificar: boolean; reajusteNotificarDias: number | null;
+  /** D5: a multa de rescisão (opcionais: dados antigos não têm) */
+  multaRescisaoTipo?: string | null; multaRescisao?: number | null;
   responsavelTecnico: { id: string; nome: string; crea: string | null; formacao?: string | null; registroUf?: string | null; rnp?: string | null } | null; exibirRTPDF: boolean;
   artNumero: string | null; artVencimento: Data | null;
   prazosAtendimento: RegraAtendimento[];
@@ -249,6 +251,9 @@ function PainelContrato({ contrato: c, veClientes, diasAviso, podeEditar }: Cont
           </div>
         )}
       </FormSection>
+      <FormSection title="Multa de rescisão" icon={<Scale className="w-3.5 h-3.5" />}>
+        <p className="text-sm text-ink" data-multa-rescisao-contrato>{textoMultaRescisao(c.multaRescisaoTipo, c.multaRescisao)}</p>
+      </FormSection>
       {c.observacoes?.trim() && (
         <FormSection title="Observações" icon={<StickyNote className="w-3.5 h-3.5" />}>
           <p className="text-sm text-ink whitespace-pre-wrap break-words" data-observacoes-contrato>{c.observacoes}</p>
@@ -312,6 +317,13 @@ function PainelEscopo({ contrato: c, locais, limiteEquipamentos, horarioComercia
       </FormSection>
     </>
   );
+}
+
+/** D5: a multa de rescisão como a visualização mostra */
+function textoMultaRescisao(tipo: string | null | undefined, valor: number | null | undefined): string {
+  if (!tipo || valor == null || !(valor > 0)) return "Sem multa. Ao encerrar, o Frivo sugere só o proporcional do mês.";
+  if (tipo === "PERCENTUAL") return `${valor.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}% do que falta da vigência, sugerida ao encerrar.`;
+  return `${formatarMoeda(valor)}, sugerida ao encerrar.`;
 }
 
 /** Contratos PR3: "dd/mm/aaaa: +x% (R$ a para R$ b)" do último reajuste aplicado; null = nenhum */

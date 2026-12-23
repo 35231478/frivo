@@ -39,7 +39,7 @@ import {
   FileText, ClipboardList, HardHat, MapPin, TrendingUp, Settings2,
   Paperclip, StickyNote, Building2, FileCheck, Wand2, DollarSign,
   Plus, CalendarDays, ChevronDown, History, Trash2, SlidersHorizontal, Timer,
-  CalendarClock, FolderOutput,
+  CalendarClock, FolderOutput, Scale,
 } from "lucide-react";
 import { chaveDiaCivil, diaCivilDeChave, diasAteDiaCivil } from "@/lib/fuso";
 import { CampoArt } from "@/components/arts/campo-art";
@@ -157,6 +157,7 @@ const CAMPO_ABA: Record<string, AbaContrato> = {
   descricaoServicos: "escopo", unidadeIds: "escopo", prazosAtendimento: "escopo",
   artNumero: "rt", artVencimento: "rt", artId: "rt", responsavelTecnicoId: "rt",
   reajusteIndice: "gestao", reajustePercentual: "gestao", reajusteMesAniversario: "gestao", reajusteNotificarDias: "gestao",
+  multaRescisaoTipo: "gestao", multaRescisao: "gestao",
   observacoes: "gestao",
 };
 /** Campos que ficam em "Mais opções" (a seção abre sozinha se um deles tiver erro) */
@@ -324,6 +325,9 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           reajusteMesAniversario: base.reajusteMesAniversario ?? undefined,
           reajusteNotificar: base.reajusteNotificar ?? false,
           reajusteNotificarDias: base.reajusteNotificarDias ?? undefined,
+          // D5: a multa de rescisão (o Encerrar sugere)
+          multaRescisaoTipo: (base as any).multaRescisaoTipo ?? "",
+          multaRescisao: (base as any).multaRescisao != null ? Number((base as any).multaRescisao) : undefined,
           // CT-08: renovação automática e alertas por contrato saíram do formulário; a gravação não mexe nessas colunas
           // Duplicar: o que é só do contrato de origem não vem (número novo, datas, ART e status do novo); a recorrência
           // antiga de OS também não (o contrato não gera OS: decisão de 30/11)
@@ -370,6 +374,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const reajusteAtivo = watch("reajusteAtivo");
   const reajusteIndiceVal = watch("reajusteIndice");
   const reajusteNotificarVal = watch("reajusteNotificar");
+  const multaTipoVal = watch("multaRescisaoTipo");
   const reajustePercentualVal = watch("reajustePercentual");
   const reajusteMesVal = watch("reajusteMesAniversario");
   const reajusteNotificarDiasVal = watch("reajusteNotificarDias");
@@ -1270,6 +1275,30 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
             </div>
           )}
           {isEditing && !!initialData?.reajustes?.length && <div className="mt-3"><HistoricoReajustes reajustes={initialData.reajustes} /></div>}
+        </FormSection>
+
+        {/* D5: a multa de rescisão. Só a sugestão do Encerrar a usa; nada é cobrado sozinho */}
+        <FormSection title="Multa de rescisão" icon={<Scale className="w-3.5 h-3.5" />}
+          dica="Ao encerrar o contrato, o Frivo sugere a multa e o proporcional dos dias do mês. Os valores são editáveis e só viram cobrança quando alguém confirma.">
+          <FormGrid cols={3}>
+            <FormField label="Multa">
+              <Select {...register("multaRescisaoTipo", { onChange: (e) => { if (!e.target.value) setValue("multaRescisao", null as any, { shouldDirty: true }); } })} data-multa-rescisao-tipo>
+                <option value="">Sem multa</option>
+                <option value="PERCENTUAL">% do que falta da vigência</option>
+                <option value="VALOR">Valor fixo</option>
+              </Select>
+            </FormField>
+            {multaTipoVal === "PERCENTUAL" && (
+              <FormField label="Percentual (%)" hint="Sobre as cobranças que o encerramento cancela.">
+                <Input {...register("multaRescisao")} type="number" step="0.01" min={0} placeholder="20" data-multa-rescisao />
+              </FormField>
+            )}
+            {multaTipoVal === "VALOR" && (
+              <FormField label="Valor (R$)">
+                <Input {...register("multaRescisao")} type="number" step="0.01" min={0} placeholder="0,00" data-multa-rescisao />
+              </FormField>
+            )}
+          </FormGrid>
         </FormSection>
 
         {/* CT-08: renovação automática e alertas por contrato não existem. O aviso do fim da vigência é o da empresa

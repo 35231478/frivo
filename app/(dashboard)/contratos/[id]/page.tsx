@@ -131,7 +131,7 @@ export default async function ContratoPage({ params, searchParams }: { params: P
       contrato={{
         ...contrato,
         valorMensal: num(contrato.valorMensal), valorTotal: num(contrato.valorTotal), reajustePercentual: num(contrato.reajustePercentual),
-        desconto: num(contrato.desconto),
+        desconto: num(contrato.desconto), multaRescisao: num(contrato.multaRescisao),
         itens: contrato.itens.map((i) => ({ id: i.id, descricao: i.descricao, quantidade: Number(i.quantidade), valorUnitario: Number(i.valorUnitario), servico: i.servico })),
         reajusteAtivo: !!contrato.reajusteAtivo,
         materiaisCampo: contrato.materiaisCampo ?? null,
