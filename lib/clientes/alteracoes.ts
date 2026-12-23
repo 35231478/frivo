@@ -84,12 +84,13 @@ export function diferencasDoCliente(antes: Record<string, unknown> | null, depoi
 }
 
 /** A frase do cartão, como no Field: "Elano Lau atualizou o cliente", "Cliente criado por Elano Lau" */
-export function fraseDaAlteracao(acao: AcaoCliente, quem: string | null): string {
+export function fraseDaAlteracao(acao: AcaoCliente, quem: string | null, alvo = "cliente"): string {
+  const Alvo = alvo[0].toUpperCase() + alvo.slice(1);
   const q = quem?.trim() || null;
   switch (acao) {
-    case "CRIADO": return q ? `Cliente criado por ${q}` : "Cliente criado";
-    case "ARQUIVADO": return q ? `${q} inativou o cliente` : "Cliente inativado";
-    case "DESARQUIVADO": return q ? `${q} reativou o cliente` : "Cliente reativado";
-    default: return q ? `${q} atualizou o cliente` : "Cliente atualizado";
+    case "CRIADO": return q ? `${Alvo} criado por ${q}` : `${Alvo} criado`;
+    case "ARQUIVADO": return q ? `${q} inativou o ${alvo}` : `${Alvo} inativado`;
+    case "DESARQUIVADO": return q ? `${q} reativou o ${alvo}` : `${Alvo} reativado`;
+    default: return q ? `${q} atualizou o ${alvo}` : `${Alvo} atualizado`;
   }
 }

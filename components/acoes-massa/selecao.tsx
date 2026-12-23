@@ -54,6 +54,10 @@ export function useSelecaoMassa() {
   return c;
 }
 
+const NENHUM: ReadonlySet<string> = new Set();
+/** Só os marcados, para quem os usa sem ser ação em massa (ex.: Gerar QR Code); sem a seleção na tela, nenhum */
+export const useIdsMarcados = (): ReadonlySet<string> => useContext(SelecaoCtx)?.selecionados ?? NENHUM;
+
 const PARAMS_PAGINACAO = ["pagina", "page", "por", "porPagina", "sort", "dir", "ordem", "view"];
 
 export function SelecaoMassaProvider({ entidade, idsPagina, total, filtroFixo, children }: {

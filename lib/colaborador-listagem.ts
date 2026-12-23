@@ -26,8 +26,8 @@ export const LABELS_FUNCAO: Record<string, string> = {
 /** Funções que contam como "técnico" (o link antigo ?aviso=tecnicos vira estas no filtro Função). */
 export const FUNCOES_TECNICAS = ["TECNICO_CAMPO", "RESPONSAVEL_TECNICO"];
 
-export type OrdemColaboradores = "nome" | "cargo" | "admissao";
-const ORDENS: OrdemColaboradores[] = ["nome", "cargo", "admissao"];
+export type OrdemColaboradores = "nome" | "cargo" | "admissao" | "demissao" | "email" | "cpf" | "status" | "atividades";
+const ORDENS: OrdemColaboradores[] = ["nome", "cargo", "admissao", "demissao", "email", "cpf", "status", "atividades"];
 export type AvisoColaborador = "" | "sem_equipe" | "ausente" | "doc_vencido" | "doc_vencendo" | "sem_notificacoes";
 const AVISOS: AvisoColaborador[] = ["sem_equipe", "ausente", "doc_vencido", "doc_vencendo", "sem_notificacoes"];
 
@@ -141,5 +141,11 @@ export function montarOrderByColaboradores(f: FiltrosColaboradores): Prisma.Tecn
   const fim: Prisma.TecnicoOrderByWithRelationInput[] = [{ nome: "asc" }, { id: "asc" }];
   if (f.ordem === "cargo") return [{ cargo: { nome: d } }, ...fim];
   if (f.ordem === "admissao") return [{ dataAdmissao: { sort: d, nulls: "last" } }, ...fim];
+  if (f.ordem === "demissao") return [{ dataDemissao: { sort: d, nulls: "last" } }, ...fim];
+  if (f.ordem === "email") return [{ email: { sort: d, nulls: "last" } }, ...fim];
+  // Perfil com "Ocultar CPF, RG e documentos": nem a ordem conta algo do CPF
+  if (f.ordem === "cpf" && !f.semDadosPessoais) return [{ cpf: d }, ...fim];
+  if (f.ordem === "status") return [{ ativo: d === "asc" ? "desc" : "asc" }, { statusColaborador: d }, ...fim];
+  if (f.ordem === "atividades") return [{ atividadesOs: { _count: d } }, ...fim];
   return [{ nome: d }, { id: "asc" }];
 }

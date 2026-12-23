@@ -23,6 +23,7 @@ import { Plus, Pencil, X, Check, Navigation, MapPin, Wind, Copy, Share2, Map as 
 import { aplicarConsultaNoLocal, linkMapaDoLocal, textoDoLocal } from "@/lib/clientes/local";
 import { cnpjValido, formatarDocumento } from "@/lib/documento";
 import { toast } from "@/components/ui/avisos";
+import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { Modal } from "@/components/ui/modal";
 import { LaudosQualidadeAr } from "@/components/pmoc/laudos-qualidade-ar";
 import { enderecoEmUmaLinha } from "@/lib/clientes/ficha";
@@ -110,9 +111,12 @@ interface UnidadesManagerProps {
   contatos?: ContatoDoLocal[];
   /** Locais (07/12): o primeiro local de um cliente com CNPJ recebe a razão social como nome; sem ela, "Principal" */
   razaoSocialCliente?: string | null;
+  /** Localizações: só o formulário deste local, sempre aberto, sem a lista ("novo" = cadastrar) */
+  unico?: string;
+  aoSalvarUnico?: (local: Unidade) => void;
 }
 
-export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais = [], enderecoCliente, somenteLeitura = false, onLocais, onEnderecoClienteAtualizado, laudos, contatos = [], razaoSocialCliente }: UnidadesManagerProps) {
+export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais = [], enderecoCliente, somenteLeitura = false, onLocais, onEnderecoClienteAtualizado, laudos, contatos = [], razaoSocialCliente, unico, aoSalvarUnico }: UnidadesManagerProps) {
   // PMOC PR C (C3): o local cujos laudos da qualidade do ar estão abertos
   const [laudosDe, setLaudosDe] = useState<string | null>(laudos?.abrir && unidadesIniciais.some((u) => u.id === laudos.abrir) ? laudos.abrir : null);
   const [unidades, setUnidades] = useState<Unidade[]>(unidadesIniciais);
@@ -123,6 +127,13 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [empresaCoords, setEmpresaCoords] = useState<EmpresaCoords>({ latitude: null, longitude: null });
+
+  // O formulário único abre preenchido uma vez, com o local (ou o novo) de quando a ficha abriu
+  useEffect(() => {
+    if (unico === "novo") abrirNova();
+    else if (unico) { const u = unidadesIniciais.find((x) => x.id === unico); if (u) abrirEditar(u); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     fetch("/api/empresa")
@@ -258,6 +269,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
         if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível criar o local. Tente de novo."); return; }
         const nova = await res.json();
         setUnidades((prev) => [...prev, nova]);
+        if (unico) { marcarFormularioSalvo(); aoSalvarUnico?.(nova); return; }
       } else {
         // PJ4.2 (decisão 12): o local Principal mudou de endereço e o cliente tinha o de antes: pergunta (só com o "sim")
         const antes = unidades.find((u) => u.id === editando);
@@ -271,6 +283,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
         const atualizada = await res.json();
         setUnidades((prev) => prev.map((u) => (u.id === editando ? atualizada : u)));
         if (junto) onEnderecoClienteAtualizado?.(enderecoDoLocal(atualizada));
+        if (unico) { marcarFormularioSalvo(); toast("Local salvo."); aoSalvarUnico?.(atualizada); return; }
       }
       setEditando(null);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -285,6 +298,8 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
       });
       if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível tornar este local o principal."); return; }
       setUnidades((prev) => prev.map((u) => ({ ...u, principal: u.id === id })));
+      // O formulário único continua aberto: o Salvar seguinte não pode desmarcar o principal
+      if (unico) { setForm((f) => ({ ...f, principal: true })); toast("Local principal alterado."); aoSalvarUnico?.({ ...unidades[0], principal: true }); }
     } catch { setErro("Sem conexão. Tente de novo."); }
   }
 
@@ -307,13 +322,13 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
 
   function renderFormInline() {
     return (
-      <div className="border border-frivo-200 bg-frivo-50/30 rounded-lg p-4 space-y-4">
-        <div className="flex items-center justify-between">
+      <div className={unico ? "rounded-card border border-surface-border bg-white p-4 space-y-4" : "border border-frivo-200 bg-frivo-50/30 rounded-lg p-4 space-y-4"} data-formulario-local>
+        {unico ? <h2 className="text-sm font-semibold text-ink">Dados do local</h2> : <div className="flex items-center justify-between">
           <h4 className="text-sm font-semibold text-frivo-800">
             {editando === "novo" ? "Novo local" : "Editar local"}
           </h4>
           <button type="button" onClick={cancelar} className="text-ink-muted hover:text-ink"><X className="w-4 h-4" /></button>
-        </div>
+        </div>}
 
         <FormGrid>
           <FormField label="Nome do local" required>
@@ -399,7 +414,10 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
         )}
 
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={cancelar}>Cancelar</Button>
+          {!unico && <Button type="button" variant="secondary" onClick={cancelar}>Cancelar</Button>}
+          {unico && unico !== "novo" && !form.principal && unidades[0]?.ativo && (
+            <Button type="button" variant="secondary" onClick={() => marcarPrincipal(unico)} data-tornar-principal={unico}>Tornar principal</Button>
+          )}
           <Button type="button" loading={salvando} onClick={salvar}>
             <Check className="w-4 h-4" /> Salvar
           </Button>
@@ -407,6 +425,13 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
       </div>
     );
   }
+
+  if (unico) return (
+    <div className="space-y-3">
+      {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" role="alert" data-erro-enderecos>{erro}</div>}
+      {editando && renderFormInline()}
+    </div>
+  );
 
   return (
     <div className="space-y-3" data-sem-aviso>

@@ -24,17 +24,17 @@ const temPagina = (href: string) => existsSync(join(process.cwd(), "app/(dashboa
 describe("menu lateral de 16/12: Operacional", () => {
   it("a estrutura aprovada (Pendências técnicas, Conversas, A separar e A devolver ficam até os PRs das junções)", () => {
     expect(grupos("operacional")).toEqual([
-      [null, ["Painel"]],
+      [null, ["Início"]],
       [null, ["Pendências"]],
       [null, ["Atendimento"]],
-      // Tela única (22/12): o item é "Clientes e fornecedores"
-      [null, ["Clientes e fornecedores"]],
-      ["Operações", ["Ordens de serviço", "Atividades", "Agenda", "Linha do tempo", "Mapa", "Obras"]],
+      // Comparação com o Field (23/12): Clientes com Localizações; Atividades do dia; Histórico de viagens
+      ["Clientes", ["Clientes e fornecedores", "Localizações"]],
+      ["Operações", ["Ordens de serviço", "Atividades", "Atividades do dia", "Agenda", "Linha do tempo", "Mapa", "Obras"]],
       ["Equipamentos", ["Equipamentos", "PMOC", "ARTs", "QR Codes"]],
       ["Estoque", ["Saldos e extrato", "Produtos", "Tabelas de preços", "Categorias de produto", "Marcas", "Unidades de medida", "Locais de estoque", "Notas de compra", "Separar e devolver", "Movimentações manuais", "Contagens", "Pedidos de compra", "Fornecedores"]],
       ["Comercial", ["Orçamentos", "Serviços", "Contratos", "Reajustes", "Leads do site", "Licitações"]],
-      ["Equipes", ["Colaboradores", "Admissões", "Documentação da equipe", "Desempenho"]],
-      ["Frota", ["Veículos"]],
+      ["Equipes", ["Colaboradores", "Equipes", "Admissões", "Documentação da equipe", "Desempenho"]],
+      ["Frota", ["Veículos", "Histórico de viagens"]],
       // OP M2 (18/12): Conferir materiais saiu; a conferência é feita dentro da OS
       // Relatórios da operação, como no Field (23/12): o Cumprimento de prazos é a aba Prazos
       [null, ["Relatórios"]],

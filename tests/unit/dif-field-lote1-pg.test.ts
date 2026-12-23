@@ -1,0 +1,168 @@
+/**
+ * Comparação com o Field, lote 1, em PostgreSQL real: o SQL do sino (duas vezes, com linhas dentro, igual ao Prisma), as
+ * notificações de cada pessoa, os recentes, a lista de localizações e o histórico de viagens. Pula sem PG_TESTE_URL.
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { NextRequest } from "next/server";
+import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
+
+const URL_PG = process.env.PG_TESTE_URL;
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 180_000 });
+const RAIZ = path.resolve(__dirname, "../..");
+const SCHEMA = `teste_dif_field1_${process.pid}`;
+const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-07-05_notificacoes_sino.sql");
+const prismaBin = path.join(RAIZ, "node_modules/.bin/prisma");
+const h = vi.hoisted(() => ({ sessao: null as any }));
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => h.sessao) }));
+
+const psql = (args: string[]) => execFileSync("psql", [URL_PG!, "-v", "ON_ERROR_STOP=1", "-q", "-At", ...args], {
+  env: { ...process.env, PGOPTIONS: `--search_path=${SCHEMA} --client_min_messages=warning` }, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"],
+}).trim();
+const AGORA = new Date();
+const ha = (min: number) => new Date(AGORA.getTime() - min * 60_000);
+
+describe.skipIf(!URL_PG)("lote 1 da comparação com o Field (PostgreSQL real)", () => {
+  let prisma: any, url: string;
+  let n: typeof import("@/lib/notificacoes/servidor");
+  let push: typeof import("@/lib/push/servidor");
+  const ana = { empresaId: "e1", usuarioId: "uAna" }, leo = { empresaId: "e1", usuarioId: "uLeo" }, fora = { empresaId: "e2", usuarioId: "uFora" };
+
+  beforeAll(async () => {
+    url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}`;
+    execFileSync(prismaBin, ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
+    process.env.DATABASE_URL = url;
+    for (const k of ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT"]) delete process.env[k];
+    (globalThis as any).prisma = undefined;
+    ({ prisma } = await import("@/lib/prisma"));
+    n = await import("@/lib/notificacoes/servidor");
+    push = await import("@/lib/push/servidor");
+    await prisma.empresa.createMany({ data: [{ id: "e1", nome: "Clima", cnpj: "1", email: "a@x.test" }, { id: "e2", nome: "Outra", cnpj: "2", email: "b@x.test" }] });
+    await prisma.usuario.createMany({ data: [
+      { id: "uAna", empresaId: "e1", nome: "Ana", email: "ana@x.test", senha: "x", role: "ADMIN" },
+      { id: "uLeo", empresaId: "e1", nome: "Leo", email: "leo@x.test", senha: "x", role: "TECNICO" },
+      { id: "uFora", empresaId: "e2", nome: "Fora", email: "fora@x.test", senha: "x", role: "ADMIN" },
+    ] });
+    await prisma.veiculo.createMany({ data: [
+      { id: "veiculo-a", empresaId: "e1", placa: "ABC1D23", marca: "Fiat", modelo: "Fiorino", ano: "2022" }, { id: "veiculo-b", empresaId: "e1", placa: "XYZ9K87", marca: "VW", modelo: "Saveiro", ano: "2021" },
+    ] });
+    await prisma.tecnico.create({ data: { id: "tLeo", empresaId: "e1", nome: "Leo", cpf: "1", telefone: "1", email: "leo@x.test", veiculoId: "veiculo-b" } });
+    await prisma.cliente.createMany({ data: [
+      { id: "cliente-1", empresaId: "e1", nome: "Padaria Pão Quente Ltda", nomeFantasia: "Padaria", cpfCnpj: "11" },
+      { id: "cliente-2", empresaId: "e1", nome: "Hotel Sol", cpfCnpj: "22", ativo: false },
+      { id: "cliente-x", empresaId: "e2", nome: "Cliente da outra", cpfCnpj: "33" },
+    ] });
+    await prisma.unidade.createMany({ data: [
+      { id: "u1", empresaId: "e1", clienteId: "cliente-1", nome: "Matriz", cidade: "São Paulo", estado: "SP", logradouro: "Rua A", numero: "10", bairro: "Centro" },
+      { id: "u2", empresaId: "e1", clienteId: "cliente-1", nome: "Depósito", ativo: false },
+      { id: "u3", empresaId: "e1", clienteId: "cliente-2", nome: "Recepção" },
+      { id: "ux", empresaId: "e2", clienteId: "cliente-x", nome: "Matriz da outra" },
+    ] });
+    const os = (id: string, numero: string, empresaId = "e1") => ({ id, empresaId, numero, clienteId: empresaId === "e1" ? "cliente-1" : "cliente-x", unidadeId: empresaId === "e1" ? "u1" : "ux", criadoPorId: empresaId === "e1" ? "uAna" : "uFora", descricao: "x", status: "EM_ANDAMENTO" });
+    await prisma.ordemServico.createMany({ data: [os("ordem-001", "OS-1"), os("ordem-002", "OS-2"), os("ordem-00x", "OS-9", "e2")] });
+  });
+  afterAll(async () => {
+    await prisma?.$disconnect();
+    execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
+  });
+
+  it("o aviso entra no sino de quem pode ver, sem chaves de push e uma vez só", async () => {
+    const mandar = () => push.enviarPush({ empresaId: "e1", tipo: "FATURA_APROVADA", alcance: "escritorio", usuarios: ["uAna", "uLeo", "uFora"], chave: "fatura:1", mensagem: { titulo: "Fatura aprovada", corpo: "Padaria aprovou a fatura 12", url: "/faturamento", tag: "f1" } as any });
+    await mandar(); await mandar();
+    const doAna = await n.listarNotificacoes(ana);
+    expect(doAna).toMatchObject({ total: 1, naoLidas: 1, favoritas: 0, temMais: false });
+    expect(doAna.itens[0]).toMatchObject({ titulo: "Fatura aprovada", texto: "Padaria aprovou a fatura 12", url: "/faturamento", lida: false });
+    expect((await n.listarNotificacoes(leo)).total).toBe(0);
+    expect((await n.listarNotificacoes(fora)).total).toBe(0);
+  });
+
+  it("lida, não lida, estrela e todas; a de outra pessoa não se mexe", async () => {
+    const id = (await n.listarNotificacoes(ana)).itens[0].id;
+    for (const dono of [leo, fora]) expect(await n.marcarNotificacao(dono, { id, lida: true })).toBe(0);
+    expect(await n.contarNaoLidas(ana)).toBe(1);
+    await n.marcarNotificacao(ana, { id, lida: true, favorita: true });
+    expect(await n.listarNotificacoes(ana, { aba: "favoritas" })).toMatchObject({ naoLidas: 0, favoritas: 1, itens: [{ id, lida: true, favorita: true }] });
+    expect((await n.listarNotificacoes(ana, { aba: "nao-lidas" })).itens).toEqual([]);
+    await n.marcarNotificacao(ana, { id, lida: false });
+    expect(await n.contarNaoLidas(ana)).toBe(1);
+    expect(await n.marcarNotificacao(ana, { lida: true })).toBe(1);
+    expect(await n.contarNaoLidas(ana)).toBe(0);
+  });
+
+  it("a página seguinte continua de onde parou; o tipo sem permissão não aparece nem conta", async () => {
+    await prisma.pushEnvio.createMany({ data: Array.from({ length: 25 }, (_, i) => ({ id: `p${String(i).padStart(2, "0")}`, empresaId: "e1", usuarioId: "uAna", tipo: "FATURA_APROVADA", chave: `k${i}`, titulo: `Aviso ${i}`, corpo: "x", criadoEm: ha(100 + Math.floor(i / 2)) })) });
+    const p1 = await n.listarNotificacoes(ana), p2 = await n.listarNotificacoes(ana, { depoisDe: p1.itens.at(-1)!.id });
+    expect([p1.itens.length, p1.temMais, p2.itens.length, p2.temMais]).toEqual([20, true, 6, false]);
+    expect(new Set([...p1.itens, ...p2.itens].map((i) => i.id)).size).toBe(26);
+    // O técnico com uma linha de fatura (acesso antigo) não a vê
+    await prisma.pushEnvio.create({ data: { empresaId: "e1", usuarioId: "uLeo", tipo: "FATURA_APROVADA", chave: "velha", titulo: "Fatura", corpo: "x" } });
+    expect(await n.listarNotificacoes(leo)).toMatchObject({ total: 0, naoLidas: 0 });
+  });
+
+  it("a rota: sem sessão 401, corpo inválido 400, de outra pessoa 404", async () => {
+    const { GET, POST } = await import("@/app/api/notificacoes/route");
+    const req = (corpo?: unknown) => new NextRequest("https://app.exemplo/api/notificacoes", corpo === undefined ? {} : { method: "POST", body: JSON.stringify(corpo) });
+    h.sessao = null;
+    expect([(await GET(req())).status, (await POST(req({ todas: true }))).status]).toEqual([401, 401]);
+    h.sessao = { user: { id: "uFora", empresaId: "e2" } };
+    expect([(await POST(req({ id: "p01" }))).status, (await POST(req({ id: "p01", lida: true }))).status]).toEqual([400, 404]);
+    expect((await prisma.pushEnvio.findUnique({ where: { id: "p01" } })).lidoEm).toBeNull();
+  });
+
+  it("recentes: na ordem, só o da empresa e com a permissão de agora; o excluído some", async () => {
+    const r = await import("@/lib/recentes/servidor");
+    const u = { id: "uAna", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais(), tecnicoId: null, email: "ana@x.test" } as any;
+    let t = 0;
+    for (const a of [{ tipo: "cliente", id: "cliente-1" }, { tipo: "ordem", id: "ordem-001" }, { tipo: "ordem", id: "ordem-00x" }, { tipo: "veiculo", id: "veiculo-a" }, { tipo: "ordem", id: "naoexiste1" }, { tipo: "cliente", id: "cliente-1" }] as const) await r.registrarAcesso("uAna", a, new Date(AGORA.getTime() + ++t * 1000));
+    expect((await r.listarRecentes(u)).map((x) => [x.titulo, x.href])).toEqual([["Padaria", "/clientes/cliente-1"], ["ABC1D23", "/veiculos/veiculo-a/editar"], [expect.stringContaining("1"), "/ordens/ordem-001"]]);
+    expect((await r.listarRecentes({ ...u, role: "OPERADOR", permissoes: montarPermissoes({ clientes: ["visualizar"] } as any) })).map((x) => x.tipo)).toEqual(["cliente"]);
+    expect(await r.listarRecentes({ ...u, id: "uLeo" })).toEqual([]);
+  });
+
+  it("localizações: os locais de todos os clientes; o inativo e o de cliente inativo só no filtro", async () => {
+    const { carregarLocalizacoes } = await import("@/lib/localizacoes/lista-server");
+    const l = await carregarLocalizacoes("e1", {});
+    expect(l.total).toBe(1);
+    expect(l.linhas[0]).toMatchObject({ nome: "Matriz", cliente: "Padaria", endereco: "Rua A, 10, Centro", cidade: "São Paulo/SP", equipamentos: 0 });
+    expect((await carregarLocalizacoes("e1", { inativos: "1" })).linhas.map((x) => x.nome).sort()).toEqual(["Depósito", "Recepção"]);
+    expect((await carregarLocalizacoes("e1", { q: "sao paulo" })).total).toBe(1);
+    expect((await carregarLocalizacoes("e1", { q: "da outra" })).total).toBe(0);
+  });
+
+  it("viagens: do A caminho ao Cheguei, ou ao início do serviço; o veículo da atividade ou o do colaborador", async () => {
+    const dia = new Date("2026-12-10T00:00:00Z"), as = (hm: string) => new Date(`2026-12-10T${hm}:00Z`);
+    await prisma.atividadeOs.createMany({ data: [
+      { id: "at1", empresaId: "e1", ordemServicoId: "ordem-001", titulo: "A", status: "CONCLUIDA", tecnicoId: "tLeo", veiculoId: "veiculo-a", iniciadaEm: as("12:00") },
+      { id: "at2", empresaId: "e1", ordemServicoId: "ordem-002", titulo: "B", status: "EM_ANDAMENTO", tecnicoId: "tLeo", iniciadaEm: as("14:20") },
+      { id: "atx", empresaId: "e2", ordemServicoId: "ordem-00x", titulo: "X", status: "EM_ANDAMENTO" },
+    ] });
+    const aviso = (atividadeId: string, evento: string, hm: string, empresaId = "e1") => ({ empresaId, atividadeId, evento, dia, registradoEm: as(hm), usuarioId: empresaId === "e1" ? "uLeo" : "uFora" });
+    await prisma.atividadeAviso.createMany({ data: [aviso("at1", "A_CAMINHO", "11:00"), aviso("at1", "CHEGOU", "11:35"), aviso("at2", "A_CAMINHO", "14:00"), aviso("atx", "A_CAMINHO", "11:00", "e2")] });
+    const { carregarViagens } = await import("@/lib/viagens/lista-server");
+    const quem = { role: "ADMIN", permissoes: permissoesTotais(), tecnicoId: null } as any;
+    const v = await carregarViagens("e1", quem, {}, {} as any);
+    expect(v.viagens.map((x) => [x.minutos, x.veiculoId, x.tecnico, x.destino])).toEqual([[20, "veiculo-b", "Leo", "Matriz"], [35, "veiculo-a", "Leo", "Matriz"]]);
+    expect((await carregarViagens("e1", quem, { veiculo: "veiculo-a" }, {} as any)).total).toBe(1);
+    expect((await carregarViagens("e1", quem, {}, { gte: as("13:00") } as any)).total).toBe(1);
+  });
+
+  // Por último: mexe nas colunas da tabela
+  it("sem o SQL, o aviso é gravado e o sino fica só com Pendências; com ele (2 vezes), o banco é o que o Prisma espera", async () => {
+    psql(["-c", `ALTER TABLE push_envios DROP COLUMN corpo, DROP COLUMN lido_em, DROP COLUMN favorito`]);
+    // Uma conexão nova: a antiga guarda o plano das consultas de antes
+    await prisma.$disconnect();
+    expect(await n.listarNotificacoes(ana)).toMatchObject({ itens: [], total: 0 });
+    expect(await n.contarNaoLidas(ana)).toBe(0);
+    await push.enviarPush({ empresaId: "e1", tipo: "FATURA_APROVADA", alcance: "escritorio", usuarios: ["uAna"], chave: "sem-sql", mensagem: { titulo: "Antes", corpo: "x", url: "/x", tag: "x" } as any });
+    expect(psql(["-c", "SELECT count(*) FROM push_envios WHERE chave = 'sem-sql'"])).toBe("1");
+    psql(["-f", ARQUIVO]);
+    psql(["-c", "UPDATE push_envios SET favorito = true WHERE chave = 'sem-sql'"]);
+    psql(["-f", ARQUIVO]);
+    expect(psql(["-c", "SELECT coalesce(corpo, 'NULO') || ' ' || favorito FROM push_envios WHERE chave = 'sem-sql'"])).toBe("NULO true");
+    await prisma.$disconnect();
+    expect(await n.listarNotificacoes(ana, { aba: "favoritas" })).toMatchObject({ naoLidas: 0, itens: [{ titulo: "Antes", lida: true }] });
+    const diff = execFileSync(prismaBin, ["migrate", "diff", "--from-url", url, "--to-schema-datamodel", "prisma/schema.prisma", "--script"], { cwd: RAIZ, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, DATABASE_URL: url } });
+    expect(diff.split("\n").filter((x) => x.trim() && !x.trim().startsWith("--"))).toEqual([]);
+  });
+});

@@ -123,7 +123,7 @@ function ItensAcoes({ acoes, fechar }: { acoes: AcaoLista[]; fechar: () => void 
   );
 }
 
-const BOTAO_SECUNDARIO = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt";
+export const BOTAO_SECUNDARIO = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt";
 
 /** Um botão do topo da lista; com `opcoes`, abre um menu ("Importar ▾") */
 export interface BotaoDoTopo extends AcaoLista { opcoes?: AcaoLista[] }

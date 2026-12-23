@@ -25,9 +25,11 @@ import { empresaTemModulo } from "@/lib/modulos/catalogo";
 
 export const metadata: Metadata = { title: "Editar colaborador" };
 
-export default async function EditarColaboradorPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ aba?: string }> }) {
+export default async function EditarColaboradorPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ aba?: string; secao?: string }> }) {
   const { id } = await params;
-  const abaInicial = (await searchParams)?.aba;
+  // ?secao=pagamento: o aviso de troca de PIX e a conta do reembolso abrem direto nos dados de pagamento
+  const sp = await searchParams;
+  const abaInicial = sp?.secao === "pagamento" ? "pagamento" : sp?.aba;
   const session = await exigirSessao();
   const empresaId = session.user.empresaId;
   // Ficha completa (CPF, RG, endereço, documentos): mesma permissão que a API exige (CA9)
@@ -155,9 +157,9 @@ export default async function EditarColaboradorPage({ params, searchParams }: { 
         emitidosIniciais={emitidos}
         podeExcluirDocumento={podeExcluirDocumento}
         contratoAssinado={contratoAssinado}
+        assinatura={<AssinaturaColaborador colaboradorId={colaborador.id} inicial={assinatura?.url ?? null} inicialEm={assinatura?.em?.toISOString() ?? null} podeEditar />}
+        pagamento={podePagamento ? <DadosPagamento colaboradorId={colaborador.id} /> : undefined}
       /></ProtegerSaida>
-      <AssinaturaColaborador colaboradorId={colaborador.id} inicial={assinatura?.url ?? null} inicialEm={assinatura?.em?.toISOString() ?? null} podeEditar />
-      {podePagamento && <DadosPagamento colaboradorId={colaborador.id} />}
     </div>
     </PainelSobreLista>
   );

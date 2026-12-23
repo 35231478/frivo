@@ -29,7 +29,7 @@ export default async function ChecklistVeiculoPage({ searchParams }: { searchPar
   return (
     <div >
       <PageHeader title="Checklist de veículo" dica={AJUDA} backHref={podeVer ? "/veiculos" : "/"} />
-      <ChecklistTela veiculos={veiculos} templates={templates} colaboradores={colaboradores} veiculoInicial={veiculoId} abaInicial={aba} />
+      <ChecklistTela veiculos={veiculos} templates={templates} colaboradores={colaboradores} veiculoInicial={veiculoId} colaboradorInicial={u.tecnicoId ?? undefined} abaInicial={aba} />
     </div>
   );
 }

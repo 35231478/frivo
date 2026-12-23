@@ -19,7 +19,8 @@ const PROPRIAS: Partial<Record<ModeloComVinculo, readonly string[]>> = {
   kitMaterial: ["KitMaterialItem"],
   // O kit que este produto representa (o uso dele é conferido à parte: especificos.ts › usosDoPar), as fotos e as conversões dele
   produto: ["KitMaterial", "ProdutoFoto", "ProdutoConversaoCompra"],
-  unidade: ["ContatoClienteLocal"],
+  // Os anexos e o histórico do local são do cadastro, como os do cliente
+  unidade: ["ContatoClienteLocal", "UnidadeAnexo", "UnidadeAlteracao"],
   // Do próprio acesso da pessoa: o convite dela, as preferências, os aparelhos e o que ela já leu
   usuario: ["ConviteAcesso.usuarioId", "PreferenciaUsuario", "PushSubscription", "PushEnvio", "AppPrimeiroAcessoRegistro", "WhatsappLeitura", "ConversaLeitura.usuarioId", "ConversaLeituraCanal.usuarioId", "OsComentarioLeitura", "AppMetrica"],
 };

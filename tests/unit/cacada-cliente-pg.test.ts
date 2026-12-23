@@ -18,7 +18,7 @@ vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => null) }));
 const portal = vi.hoisted(() => ({ sessao: null as any }));
 vi.mock("@/lib/auth-portal", () => ({ getPortalSession: vi.fn(async () => portal.sessao) }));
 const envios = vi.hoisted(() => [] as { tipo: string; alcance: string; chave: string; mensagem: any }[]);
-vi.mock("@/lib/push/servidor", async (orig) => ({ ...(await orig<object>()), usuariosComAparelho: async () => ["uGestor"], enviarPush: async (p: any) => { envios.push(p); return null; } }));
+vi.mock("@/lib/push/servidor", async (orig) => ({ ...(await orig<object>()), usuariosComAparelho: async () => ["uGestor"], usuariosDaEmpresa: async () => ["uGestor"], enviarPush: async (p: any) => { envios.push(p); return null; } }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<object>()), after: (fn: () => unknown) => { pendentes.push(Promise.resolve(fn())); } }));
 const pendentes = vi.hoisted(() => [] as Promise<unknown>[]);
 vi.setConfig({ testTimeout: 90_000 });

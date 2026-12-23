@@ -77,12 +77,21 @@ async function motivosDeUso(db: Db, entidade: string, ids: string[], empresaId: 
     } };
   for (const r of relacoes.filter((x) => !x.lista)) select[r.campo] = true;
   const linhas = await delegate(db, entidade).findMany({ where: { id: { in: ids }, empresaId }, select });
+  // O local com anexo fica. A tabela é nova: sem o SQL dela no banco, não há o que contar (e a transação segue)
+  const anexosDoLocal = new Map<string, number>();
+  if (entidade === "unidades") {
+    const [tabela] = await db.$queryRaw<{ existe: boolean }[]>`SELECT to_regclass('unidade_anexos') IS NOT NULL AS existe`;
+    if (tabela?.existe)
+      for (const a of await db.unidadeAnexo.groupBy({ by: ["unidadeId"], where: { empresaId, unidadeId: { in: ids } }, _count: { _all: true } })) anexosDoLocal.set(a.unidadeId, a._count._all);
+  }
   const saida = new Map<string, string[]>();
   for (const l of linhas) {
     const motivos: string[] = [];
     const cont = (l._count ?? {}) as Record<string, number>;
     for (const r of listas) if (cont[r.campo] > 0) motivos.push(motivoVinculo(r.campo, cont[r.campo]));
     for (const r of relacoes.filter((x) => !x.lista)) if (l[r.campo]) motivos.push(motivoVinculo(r.campo, null));
+    const anexos = anexosDoLocal.get(String(l.id));
+    if (anexos) motivos.push(motivoVinculo("anexos", anexos));
     const alterado = l.atualizadoEm as Date | undefined;
     if (alterado && loteEm && alterado.getTime() > loteEm.getTime() + TOLERANCIA_ALTERADO_MS)
       motivos.push("alterado depois desta importação (pela tela ou por outra planilha)");

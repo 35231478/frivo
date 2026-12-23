@@ -12,8 +12,8 @@ export { TAMANHOS_PAGINA } from "@/lib/listagem";
  * ou voltar do perfil, e a busca/paginação rodam no banco (aguenta milhares).
  */
 
-export type OrdemListagem = "nome" | "cliente" | "tipo" | "garantia" | "ultimo" | "instalacao";
-export const ORDENS_VALIDAS: OrdemListagem[] = ["nome", "cliente", "tipo", "garantia", "ultimo", "instalacao"];
+export type OrdemListagem = "nome" | "cliente" | "tipo" | "garantia" | "ultimo" | "instalacao" | "ambiente" | "garantiaInicio" | "criadoEm" | "serie" | "modelo" | "situacao";
+export const ORDENS_VALIDAS: OrdemListagem[] = ["nome", "cliente", "tipo", "garantia", "ultimo", "instalacao", "ambiente", "garantiaInicio", "criadoEm", "serie", "modelo", "situacao"];
 
 export interface FiltrosListagem {
   q: string;
@@ -153,7 +153,11 @@ export function montarWhere(
   return { AND: and };
 }
 
-/** Ordenação no banco (o "último atendimento" é ordenado em memória — ver page.tsx). */
+/** A situação da linha, do que pede ação ao que está fora de uso: Parado, Atenção, Ativo, Inativo */
+export const pesoDaSituacao = (ativo: boolean, situacao: string | null | undefined): number =>
+  !ativo ? 3 : situacao === "PARADO" ? 0 : situacao === "COM_RESTRICAO" ? 1 : 2;
+
+/** Ordenação no banco (o "último atendimento" e a situação são ordenados em memória — ver page.tsx). */
 export function montarOrderBy(f: FiltrosListagem): Prisma.EquipamentoOrderByWithRelationInput[] {
   const d = f.dir;
   const fim: Prisma.EquipamentoOrderByWithRelationInput[] = [{ id: "asc" }];
@@ -167,6 +171,16 @@ export function montarOrderBy(f: FiltrosListagem): Prisma.EquipamentoOrderByWith
       return [{ tipo: d }, { marca: "asc" }, ...fim];
     case "garantia":
       return [{ garantiaAte: { sort: d, nulls: "last" } }, ...fim];
+    case "ambiente":
+      return [{ setor: { sort: d, nulls: "last" } }, { localizacao: { sort: d, nulls: "last" } }, { unidade: { nome: "asc" } }, ...fim];
+    case "garantiaInicio":
+      return [{ garantiaInicio: { sort: d, nulls: "last" } }, ...fim];
+    case "criadoEm":
+      return [{ criadoEm: d }, ...fim];
+    case "serie":
+      return [{ numeroSerie: { sort: d, nulls: "last" } }, ...fim];
+    case "modelo":
+      return [{ modelo: d }, { marca: "asc" }, ...fim];
     case "instalacao":
       return [{ dataInstalacao: { sort: d, nulls: "last" } }, ...fim];
     default:

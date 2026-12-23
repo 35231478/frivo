@@ -16,6 +16,8 @@ interface Props {
   templates: { id: string; nome: string; frequencia: string; itens: ItemDoModelo[] }[];
   colaboradores: { id: string; nome: string }[];
   veiculoInicial?: string;
+  /** Quem está logado, quando é colaborador */
+  colaboradorInicial?: string;
   abaInicial?: string;
 }
 
@@ -24,7 +26,7 @@ interface Props {
  * visualizar), a aba dos preenchidos — com Detalhe, Editar e Inativar conforme a permissão.
  * Quem só preenche (Veículos › checklist, como o técnico em campo) continua vendo só o formulário.
  */
-export function ChecklistTela({ veiculos, templates, colaboradores, veiculoInicial, abaInicial }: Props) {
+export function ChecklistTela({ veiculos, templates, colaboradores, veiculoInicial, colaboradorInicial, abaInicial }: Props) {
   const { pode } = usePermissoes();
   const podePreencher = pode("veiculos", "checklist");
   const podeVer = pode(PERMISSAO_CHECKLIST.ver.modulo, PERMISSAO_CHECKLIST.ver.acao);
@@ -60,7 +62,7 @@ export function ChecklistTela({ veiculos, templates, colaboradores, veiculoInici
       {aba === "preencher" && podePreencher && (
         <div className="max-w-2xl">
           <ChecklistPreenchimento
-            veiculos={veiculos} templates={templates} colaboradores={colaboradores} veiculoInicial={veiculoInicial}
+            veiculos={veiculos} templates={templates} colaboradores={colaboradores} veiculoInicial={veiculoInicial} colaboradorInicial={colaboradorInicial}
             onVerPreenchidos={podeVer ? () => setAba("preenchidos") : undefined}
           />
         </div>
