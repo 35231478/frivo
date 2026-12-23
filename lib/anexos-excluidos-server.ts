@@ -17,6 +17,7 @@ import type { AnexoExcluidoTela, OrigemAnexo } from "@/lib/anexos-excluidos";
 const TABELAS: Record<OrigemAnexo, { modelo: string; dono: string }> = {
   CLIENTE: { modelo: "anexoCliente", dono: "clienteId" },
   FORNECEDOR: { modelo: "fornecedorAnexo", dono: "fornecedorId" },
+  UNIDADE: { modelo: "unidadeAnexo", dono: "unidadeId" },
   CONTRATO: { modelo: "anexoContrato", dono: "contratoId" },
   ORCAMENTO: { modelo: "orcamentoAnexo", dono: "orcamentoId" },
   OS: { modelo: "osAnexo", dono: "ordemServicoId" },

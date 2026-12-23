@@ -27,7 +27,7 @@ async function autorizar(origem: OrigemAnexo, dono: string, gravar: boolean): Pr
     return { empresaId: g.sessao.user.empresaId, usuarioId: g.sessao.user.id };
   }
   const [modulo, acao] = ({
-    CLIENTE: ["clientes", "editar"], CONTRATO: ["contratos", "editar"], ORCAMENTO: ["orcamentos", "editar"], OS: ["ordens", "editar"],
+    CLIENTE: ["clientes", "editar"], UNIDADE: ["clientes", "editar"], CONTRATO: ["contratos", "editar"], ORCAMENTO: ["orcamentos", "editar"], OS: ["ordens", "editar"],
     CONTA_PAGAR: ["financeiro", "fluxoCaixa"], CONTA_RECEBER: ["financeiro", "contasReceber"],
   } as const)[origem];
   const g = await exigirPermissao(modulo, acao);
@@ -42,6 +42,7 @@ async function autorizar(origem: OrigemAnexo, dono: string, gravar: boolean): Pr
     if (folha) return { resposta: folha as NextResponse };
   }
   const existe = origem === "CLIENTE" ? await prisma.cliente.findFirst({ where: { id: dono, empresaId }, select: { id: true } })
+    : origem === "UNIDADE" ? await prisma.unidade.findFirst({ where: { id: dono, empresaId }, select: { id: true } })
     : origem === "CONTRATO" ? await prisma.contrato.findFirst({ where: { id: dono, empresaId }, select: { id: true } })
     : origem === "OS" ? await osDaEmpresa(dono, empresaId)
     : origem === "CONTA_PAGAR" ? await contaPagarParaAnexos(empresaId, dono)
