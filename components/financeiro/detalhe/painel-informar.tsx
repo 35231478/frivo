@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useRef, useState, type ReactNode } from "react";
 import { CheckCircle2, ChevronDown, Percent, Receipt } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,6 +11,7 @@ import { FormField } from "@/components/ui/form-field";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { CampoContaBancaria } from "@/components/financeiro/campo-conta-bancaria";
 import { Bloco, PainelDetalhe, Recolhivel } from "@/components/financeiro/detalhe/painel-detalhe";
+import { useDescartarEdicoes } from "@/components/financeiro/detalhe/use-descartar-edicoes";
 import { chaveHojeBR } from "@/lib/fuso";
 import { formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
@@ -45,9 +46,12 @@ const BOTAO_SECAO = "inline-flex items-center px-2.5 py-1 rounded-md text-xs fon
  * (abrem e fecham). Rodapé: Cancelar | Outras ações ▾ (Confirmar e emitir recibo) | Confirmar recebimento.
  *
  * Não sabe gravar: `onConfirmar` manda os dados e devolve o erro (ou null). As regras do valor (parcial, boleto) vêm
- * de quem usa (`motivoValor`), as mesmas do servidor. Cancelar, Esc e o X chamam `onCancelar`: um nível só.
+ * de quem usa (`motivoValor`), as mesmas do servidor. Cancelar, Esc e o X chamam `onCancelar`: um nível só, e com
+ * algo preenchido perguntam "Descartar edições?" antes (useDescartarEdicoes).
+ *
+ * `antes` e `depois`: os blocos do lançamento e o rateio (blocos-informar), como no Conta Azul.
  */
-export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inicial, motivoValor, motivoRecibo, anexos, encargos, rotuloAnexos = "Anexos", vencimento = null, encargosPadrao = null, onCancelar, onConfirmar }: {
+interface PropsInformar {
   aberto: boolean; tipo: TipoLancamento;
   /** O número da conta, ao lado do título */
   numero: string;
@@ -76,10 +80,23 @@ export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inic
   onCancelar: () => void;
   /** Grava. `emitirRecibo`: o "Confirmar e emitir recibo". Devolve o erro, ou null quando deu certo */
   onConfirmar: (dados: DadosInformar, opcoes: { emitirRecibo: boolean }) => Promise<string | null>;
-}) {
+  /** O lançamento e a parcela, antes do recebimento; o rateio, no fim */
+  antes?: ReactNode; depois?: ReactNode;
+  /** Algo fora destes campos mudou (o comprovante escolhido) */
+  alterado?: boolean;
+}
+
+/** Monta só aberto: cada vez que abre (ou o saldo muda, depois de um Editar), começa do zero */
+export function PainelInformar(p: PropsInformar) {
+  return p.aberto ? <Informar key={`${p.numero}|${p.saldo}`} {...p} /> : null;
+}
+
+function Informar({ tipo, numero, valorParcela, saldo, inicial, motivoValor, motivoRecibo, anexos, encargos, rotuloAnexos = "Anexos", vencimento = null, encargosPadrao = null, onCancelar, onConfirmar, antes, depois, alterado = false }: PropsInformar) {
   const R = ROTULOS[tipo];
   const [valor, setValor] = useState<number | null>(saldo);
-  const [data, setData] = useState(chaveHojeBR());
+  // Como no Conta Azul, a data já vem com o vencimento; a baixa não tem data futura, então a conta a vencer vem com hoje
+  const [dataInicial] = useState(() => (vencimento && !baixaFutura(vencimento) ? vencimento : chaveHojeBR()));
+  const [data, setData] = useState(dataInicial);
   const [forma, setForma] = useState(inicial.formaPagamento ?? "");
   const [contaId, setContaId] = useState(inicial.contaBancariaId);
   const [enc, setEnc] = useState<Encargos>({ juros: 0, multa: 0, desconto: 0, tarifa: 0 });
@@ -89,13 +106,11 @@ export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inic
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
-  // Abriu de novo (outra conta, ou depois de cancelar) ou o saldo mudou (o Editar acabou de gravar outro valor): começa do zero
-  useEffect(() => {
-    if (!aberto) return;
-    setValor(saldo); setData(chaveHojeBR()); setForma(inicial.formaPagamento ?? ""); setContaId(inicial.contaBancariaId);
-    setEnc({ juros: 0, multa: 0, desconto: 0, tarifa: 0 }); setComentario(""); setObsAberta(false); setAnexosAbertos(false); setErro("");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aberto, numero, saldo]);
+  const [de] = useState(inicial);
+  const mudou = alterado || valor !== saldo || data !== dataInicial || forma !== (de.formaPagamento ?? "") || contaId !== de.contaBancariaId
+    || Object.values(enc).some((n) => n !== 0) || !!comentario.trim();
+  const corpoRef = useRef<HTMLDivElement>(null);
+  const sair = useDescartarEdicoes(corpoRef, onCancelar, mudou && !salvando);
 
   const v = valor ?? 0;
   const total = totalDoRecebimento(v, enc);
@@ -129,11 +144,11 @@ export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inic
   );
 
   return (
-    <PainelDetalhe aberto={aberto} onFechar={onCancelar} titulo={R.titulo} dados={{ "data-painel-informar": tipo }}
+    <PainelDetalhe aberto onFechar={sair} titulo={R.titulo} dados={{ "data-painel-informar": tipo }}
       documento={<span className="font-mono tabular-nums text-ink-muted">{numero}</span>}
       rodape={(
         <>
-          <Button variant="secondary" onClick={onCancelar} disabled={salvando} data-cancelar-informar>Cancelar</Button>
+          <Button variant="secondary" onClick={sair} disabled={salvando} data-cancelar-informar>Cancelar</Button>
           {/* No celular os três cabem numa linha: "Mais ▾" e "Confirmar" (o nome inteiro no aria-label e a partir de sm) */}
           <div className="flex items-center justify-end gap-2 min-w-0">
             {motivoRecibo && (
@@ -152,6 +167,8 @@ export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inic
           </div>
         </>
       )}>
+      <div ref={corpoRef} className="space-y-4">
+      {antes}
       <Bloco titulo={R.secao} dados={{ "data-bloco": "informar" }}>
         <p className="text-sm text-ink-muted -mt-1">O {R.movimento} pode ser total ou parcial. O saldo restante fica em aberto.</p>
         {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-informar>{erro}</p>}
@@ -210,9 +227,12 @@ export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inic
       {anexos && (
         <Recolhivel titulo={rotuloAnexos} aberto={anexosAbertos} onAlternar={() => setAnexosAbertos((x) => !x)} dados={{ "data-secao": "anexos-informar" }}
           acao={!anexosAbertos ? <button type="button" onClick={() => setAnexosAbertos(true)} className={BOTAO_SECAO} data-inserir-anexos-informar>Inserir anexos</button> : undefined}>
-          {anexos}
+          {/* Os anexos da conta gravam na hora: não contam como alteração (o comprovante, sim: vem em `alterado`) */}
+          <div data-sem-aviso>{anexos}</div>
         </Recolhivel>
       )}
+      {depois}
+      </div>
     </PainelDetalhe>
   );
 }

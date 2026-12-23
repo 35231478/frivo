@@ -2,14 +2,15 @@
 
 import { AvisoConciliado, lerBloqueioConciliado, MSG_LINHA_VOLTOU, type BloqueioConciliado } from "@/components/financeiro/aviso-conciliado";
 import { toast } from "@/components/ui/avisos";
-import { useCallback, useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef, type ReactNode } from "react";
+import { chaveDiaCivil } from "@/lib/fuso";
 import { useRouter } from "next/navigation";
 import { formatarMoeda, formatarData, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
-import { DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip, Undo2, Barcode, CalendarCheck, CalendarX } from "lucide-react";
+import { Copy, DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip, Undo2, Barcode, CalendarCheck, CalendarX } from "lucide-react";
 import { motivoNaoEstornarPagamento, motivoTextoInvalido, textoDoEstorno } from "@/lib/financeiro/pagamento-pagar";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
@@ -62,7 +63,9 @@ const consumirBoleto = (id: string) => { const sim = boletoPendente === id; if (
  * "Informar pagamento" fica guardado aqui (sem endereço). `onPainel`: a lista abre o painel com o nível de cima
  * (abrirComPainel) em vez de abrir aqui.
  */
-export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onAlterada }: {
+export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onAlterada, blocosInformar }: {
+  /** O lançamento e o rateio no "Informar pagamento" (detalhe/blocos-informar): quem monta é o detalhe */
+  blocosInformar?: { antes: ReactNode; depois: ReactNode };
   conta: ContaPagarAcao; contaPadraoId?: string | null;
   painel?: ControlePainel; onPainel?: (p: PainelEmpilhado) => void; onAlterada?: () => void;
 }) {
@@ -130,6 +133,7 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
         ? <ItemMenu icone={CalendarX} onClick={() => { f(); void agendar("desagendar"); }} id="desagendar">Desmarcar como agendado</ItemMenu>
         : <ItemMenu icone={CalendarCheck} onClick={() => { f(); void agendar("agendar"); }} id="agendar">Marcar como agendado</ItemMenu>)}
       {o.onDetalhes && <ItemMenu icone={Eye} onClick={() => { f(); o.onDetalhes!(); }} id="detalhes">Ver detalhes do lançamento</ItemMenu>}
+      {podeMexer && <ItemMenu icone={Copy} href={`/financeiro/contas-pagar/nova?clonar=${conta.id}`} onClick={f} id="clonar-lancamento">Clonar lançamento</ItemMenu>}
       <ItemMenu icone={History} onClick={() => { f(); abrir("historico"); }} id="historico">Histórico de pagamentos</ItemMenu>
       {podeEstornar && <ItemMenu icone={Undo2} onClick={() => { f(); abrir("estornar"); }} id="estornar">Estornar pagamento</ItemMenu>}
       {podeMexer && conta.semBoleto && <ItemMenu icone={Barcode} onClick={() => { f(); abrir("boleto"); }} id="adicionar-boleto">Adicionar boleto</ItemMenu>}
@@ -150,7 +154,7 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
   const modais = (
     <>
       {!onPainel && conta.id && (
-        <InformarPagamento conta={conta} contaPadraoId={contaPadraoId} aberto={ctlPainel.atual === "pagar"} onCancelar={ctlPainel.fechar}
+        <InformarPagamento conta={conta} contaPadraoId={contaPadraoId} blocos={blocosInformar} aberto={ctlPainel.atual === "pagar"} onCancelar={ctlPainel.fechar}
           onPronto={() => { ctlPainel.fechar(); depoisDoVoltar(() => router.refresh()); onAlterada?.(); }} />
       )}
       {/* PR E: o "Editar lançamento" empilhado (Voltar volta um nível). Monta só aberto: cada vez, a conta como está */}
@@ -296,8 +300,8 @@ function EditarLancamentoPagar({ id, numero, onCancelar, onPronto, onSalvoInform
  * motivoValorPagamento e corpoDoPagamento, as regras do servidor). PR D: Juros, Multa e Desconto separados, como no
  * Conta Azul; o desconto também só na quitação, e sai do total. O comprovante vai no pagamento, como antes.
  */
-function InformarPagamento({ conta, contaPadraoId, aberto, onCancelar, onPronto }: {
-  conta: ContaPagarAcao; contaPadraoId?: string | null; aberto: boolean; onCancelar: () => void; onPronto: () => void;
+function InformarPagamento({ conta, contaPadraoId, aberto, blocos, onCancelar, onPronto }: {
+  blocos?: { antes: ReactNode; depois: ReactNode }; conta: ContaPagarAcao; contaPadraoId?: string | null; aberto: boolean; onCancelar: () => void; onPronto: () => void;
 }) {
   const [comprovante, setComprovante] = useState<{ nome: string; dados: string } | null>(null);
   useEffect(() => { if (aberto) setComprovante(null); }, [aberto, conta.id]);
@@ -332,7 +336,8 @@ function InformarPagamento({ conta, contaPadraoId, aberto, onCancelar, onPronto 
       inicial={{ formaPagamento: conta.formaPagamento ?? null, contaBancariaId: conta.contaBancariaId || contaPadraoId || "" }}
       encargos={["juros", "multa", "desconto"]} rotuloAnexos="Comprovante"
       motivoValor={(v, e) => motivoValorPagamento(v, e, conta.saldoRestante)}
-      anexos={<CampoComprovante valor={comprovante} onChange={setComprovante} />}
+      anexos={<CampoComprovante valor={comprovante} onChange={setComprovante} />} alterado={!!comprovante}
+      vencimento={conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : null} {...blocos}
       onCancelar={onCancelar} onConfirmar={(d) => confirmar(d)} />
   );
 }

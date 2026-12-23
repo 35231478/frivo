@@ -48,6 +48,10 @@ export const ROTULO_ORIGEM: Record<OrigemConta, string> = {
 const STATUS_NOTA_VALIDA = new Set(["ENVIANDO", "PROCESSANDO", "CONCLUIDO"]);
 export const temDocumentoFiscal = (notas: { status: string }[] = []) => notas.some((n) => STATUS_NOTA_VALIDA.has(n.status));
 
+/** Os números das notas fiscais da conta ("1024, 1025"), só das que valem; null = sem nota */
+export const numerosDasNotas = (notas: { status: string; numero?: string | null }[] = []): string | null =>
+  notas.filter((n) => STATUS_NOTA_VALIDA.has(n.status) && n.numero).map((n) => n.numero).join(", ") || null;
+
 const quitada = (s: string) => s === "RECEBIDO" || s === "CANCELADO";
 const temRecebimento = (c: ContaGestao) => Number(c.valorRecebido ?? 0) > 0;
 const MSG_PARCELADA = "Conta parcelada: as ações ficam em cada parcela.";

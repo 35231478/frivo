@@ -24,7 +24,7 @@ import { GraficoFaturamento, GraficoFluxoPainel } from "@/components/dashboard/g
 import { NovoRegistro } from "@/components/dashboard/novo-registro";
 import { DestaqueImplantacao } from "@/components/dashboard/destaque-implantacao";
 import {
-  alternarOcultos, COOKIE_OCULTAR_VALORES, FILTRO_PARTE, hrefPagar, hrefReceber, NOVO_DO_PAINEL, textoMaiorAtraso, textoOrigens,
+  alternarOcultos, COOKIE_OCULTAR_VALORES, FILTRO_PARTE, hrefPagar, hrefReceber, textoMaiorAtraso, textoOrigens,
   valoresOcultos, VALOR_OCULTO,
 } from "@/lib/dashboard/visao-geral";
 import { URL_SOLICITACOES } from "@/lib/solicitacoes";
@@ -378,10 +378,9 @@ describe("Topo", () => {
     expect(caixa.querySelector('[role="progressbar"]')).toBeNull();
   });
 
-  it("o Novo de cada painel: OS e orçamento no operacional; receita e despesa no financeiro", () => {
-    expect(NOVO_DO_PAINEL).toEqual({ operacional: ["os", "orcamento", "cliente", "contrato"], financeiro: ["receber", "pagar"] });
-    expect(ler("app/(dashboard)/dashboard/page.tsx")).toContain("NOVO_DO_PAINEL.operacional.filter");
-    expect(ler("app/(dashboard)/financeiro/page.tsx")).toContain("NOVO_DO_PAINEL.financeiro.filter");
+  it("o Novo fica na barra de cima, em todas as telas: os painéis não repetem o botão", () => {
+    expect(ler("components/layout/header.tsx")).toContain("<NovoDoTopo />");
+    for (const p of ["app/(dashboard)/dashboard/page.tsx", "app/(dashboard)/financeiro/page.tsx"]) expect(ler(p)).not.toContain("NovoRegistro");
   });
 
   it("fonte: o Painel operacional não tem R$ (nem as seções de valor, nem o Ocultar valores); o financeiro tem", () => {

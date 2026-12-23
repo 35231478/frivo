@@ -3,7 +3,7 @@
 import { saudacao } from "@/lib/mensagens/saudacao";
 import { AvisoConciliado, lerBloqueioConciliado, MSG_LINHA_VOLTOU, type BloqueioConciliado } from "@/components/financeiro/aviso-conciliado";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDescartarEdicoes } from "@/components/financeiro/detalhe/use-descartar-edicoes";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -148,7 +148,9 @@ export type AcaoContaReceber = Exclude<Modais, null>;
  * "Detalhe do lançamento" (Ações da linha, rodapé, Outras ações) chamam os MESMOS modais. `abrir` abre o modal da
  * ação; `modais` vai na árvore de quem usa. As regras são as do servidor (lib/financeiro/conta-receber-gestao).
  */
-export function useAcoesContaReceber({ conta, categorias = [], onAlterada, painel, onPainel }: {
+export function useAcoesContaReceber({ conta, categorias = [], onAlterada, painel, onPainel, blocosInformar }: {
+  /** O lançamento e o rateio no "Informar recebimento" (detalhe/blocos-informar): quem monta é o detalhe */
+  blocosInformar?: { antes: ReactNode; depois: ReactNode };
   conta: ContaAcoes; categorias?: Categoria[];
   /** Uma ação mudou a conta (o painel relê) */
   onAlterada?: () => void;
@@ -314,7 +316,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
           motivoRecibo={(quita) => (quita ? null : "O recibo sai quando a conta fica toda recebida. Confirme o recebimento parcial e emita o recibo depois.")}
           anexos={<AnexosDaConta contaId={conta.id} />}
           vencimento={conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : null} encargosPadrao={encargosPadrao}
-          onCancelar={ctlPainel.fechar} onConfirmar={confirmarRecebimento} />
+          {...blocosInformar} onCancelar={ctlPainel.fechar} onConfirmar={confirmarRecebimento} />
       )}
       <Modal aberto={modal === "parcelar"} onFechar={fechar} titulo={`Parcelar ${conta.numero}`} tamanho="lg">
         <ParcelarConta conta={conta} onPronto={pronto} onCancelar={fechar} />
@@ -415,6 +417,8 @@ export function ContaReceberAcoes({ conta, categorias = [], onDetalhes, onAbrirC
               {ehParcela && onAbrirConta && (
                 <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(conta.lancamentoId!); }} id="detalhes-lancamento">Ver detalhes do lançamento</ItemMenu>
               )}
+              {/* A cópia abre a Nova receita preenchida (a mesma do Extrato); a parcela copia o lançamento dela */}
+              <ItemMenu icone={Copy} href={`/financeiro/contas-receber/nova?clonar=${conta.id}`} onClick={f} id="clonar-lancamento">Clonar lançamento</ItemMenu>
               <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluir"); }} desabilitado={!!naoExcluir} motivo={naoExcluir} perigo id="excluir">{ehParcela ? "Excluir parcela" : "Excluir"}</ItemMenu>
               {!quitada && conta.status !== "PARCELADO" && (
                 <ItemMenu icone={Handshake} onClick={() => { f(); abrir("renegociar"); }} desabilitado={!!naoRenegociar} motivo={naoRenegociar} id="renegociar">Renegociar</ItemMenu>

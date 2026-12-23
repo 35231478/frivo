@@ -8,11 +8,13 @@ import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { AcoesLote } from "@/components/financeiro/acoes-lote";
+import { CARTAO_VENCIDO, ClipeDoAnexo, CobrancaEnviada, LINHA_VENCIDA, TextoOuLink, Vencimento, type AnexoDaLinha } from "@/components/financeiro/linha-conta";
+import { BarraPresa, PaginacaoTopo } from "@/components/listagem/barra-presa";
 import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { EmitirNfeLote } from "@/components/fiscal/emitir-nfe-lote";
 import { motivoSelecaoInvalida } from "@/lib/financeiro/renegociacao";
 import { cn, formatarMoeda, formatarData, formatarCpfCnpj, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
-import { AVISO_PENDENTE, CARDS_EM_ABERTO, DIAS_SEM_AVISO, statusVisualReceber } from "@/lib/financeiro-status";
+import { AVISO_PENDENTE, CARDS_EM_ABERTO, DIAS_SEM_AVISO, situacaoNaTela, statusVisualReceber, textoVencida } from "@/lib/financeiro-status";
 import { BOLETO_PAGO, BOLETO_PROBLEMA, problemaDoBoleto, TEXTO_PROBLEMA } from "@/lib/financeiro/boleto-problema";
 import { ContaReceberAcoes } from "@/components/financeiro/conta-receber-acoes";
 import { BotaoNovaReceita } from "@/components/financeiro/lancamento/botao-nova-receita";
@@ -20,7 +22,7 @@ import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-con
 import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
 import { Dica } from "@/components/ui/dica";
 import { linhasDaDicaDoResumo, PARAM_DETALHE, PARAM_PAINEL } from "@/lib/financeiro/detalhe-lancamento";
-import { hrefContaReceber, origemComLink } from "@/lib/financeiro/conta-receber-gestao";
+import { hrefContaReceber, numerosDasNotas, origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 import { SincronizarBoletos, sincronizarBoletos } from "@/components/financeiro/sincronizar-boletos";
 import { CategoriaBadge, contaTemCategoria } from "@/components/financeiro/categoria-badge";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
@@ -30,7 +32,7 @@ import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { InputData } from "@/components/ui/input-data";
-import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Layers, Printer, Receipt, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Layers, Paperclip, Printer, Receipt, RefreshCw, Repeat, X } from "lucide-react";
 import { URL_IMPORTAR_RECEITAS } from "@/lib/importacao/receitas";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
@@ -44,7 +46,7 @@ import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { recebidaEmParte, resumoDoLancamento, saldoDaConta } from "@/lib/financeiro/parcelas";
 import {
   ORIGENS_RECEBER, ROTULO_ORIGEM_FILTRO, ROTULO_SITUACAO_FILTRO, SITUACOES_FILTRO_RECEBER, TELA_TABELA_RECEBER, TELA_TABELA_RECEBER_ANTIGA,
-  migrarPreferenciaReceber, valorAReceber,
+  migrarPreferenciaReceber, valorAReceber, type OrigemFiltro,
 } from "@/lib/financeiro/lista-receber";
 import { textoDoFiltroReceber } from "@/lib/financeiro/relacao-receber";
 import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
@@ -78,7 +80,11 @@ export interface ContaView {
   projetoMedicaoId?: string | null; projetoMedicaoNumero?: number | null; projetoRetencao?: boolean | null;
   /** A fatura desta conta espera o pedido do cliente (etiqueta "Aguardando pedido" que abre a gaveta) */
   aguardandoPedido?: boolean;
-  notas?: { status: string }[];
+  notas?: { status: string; numero?: string | null }[];
+  /** A origem pelas regras do filtro "Origem do lançamento" (a coluna) */
+  origemFiltro?: OrigemFiltro;
+  /** Os anexos da conta (o clipe da linha) */
+  anexos?: AnexoDaLinha[];
   /** Baixa parcial: quanto já entrou (o saldo é valor − valorRecebido) */
   valorRecebido?: number;
   /** Parcela: o lançamento de onde saiu e "n/N" */
@@ -228,7 +234,7 @@ function ContasReceberCorpo({
   const card = filtros.card as CardKey | "";
   const centroPorId = useMemo(() => new Map(centros.map((c) => [c.id, c.nome])), [centros]);
 
-  const comStatus = useMemo(() => contas.map((c) => ({ c, sv: statusVisualReceber(c.status, c.dataVencimento) })), [contas]);
+  const comStatus = useMemo(() => contas.map((c) => ({ c, sv: situacaoNaTela(statusVisualReceber(c.status, c.dataVencimento)) })), [contas]);
   function toggleStatus(chave: string) {
     const s = new Set(statusChips);
     s.has(chave) ? s.delete(chave) : s.add(chave);
@@ -380,6 +386,11 @@ function ContasReceberCorpo({
     </div>
   );
 
+  // O período, a pesquisa e as páginas: na barra de filtros e, ao rolar, na barra presa no alto (como no Conta Azul)
+  const barraPeriodo = (dica?: string) => <BarraPeriodo rotulo="Vencimento" periodo={periodo} navegar={navegar} permitirTodos dica={dica} />;
+  const campoBusca = (atalho = true) => <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar contas a receber" carregando={pendente} atalho={atalho} />;
+  const paginas = (alta = false) => <PaginacaoTopo total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} alta={alta} />;
+
   // O detalhe aberto, quando a conta está nesta página: a gaveta ganha Editar e Informar recebimento (os da linha)
   const contaDetalhe = detalheId ? contas.find((c) => c.id === detalheId) : undefined;
 
@@ -467,13 +478,14 @@ function ContasReceberCorpo({
       <div className="print:hidden" data-barra-filtros-receber>
       <BarraFiltros
         compacto
-        periodo={<BarraPeriodo rotulo="Vencimento" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data de vencimento." />}
-        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar contas a receber" carregando={pendente} />}
+        periodo={barraPeriodo("Pela data de vencimento.")}
+        busca={campoBusca()}
         campos={<SeletorContas contas={opcoesConta} escolhidas={escolhidasConta} navegar={navegar} />}
         paramBusca="q" navegar={navegar}
         filtros={maisFiltros}
       />
       </div>
+      <BarraPresa filtros="[data-barra-filtros-receber]" busca={campoBusca(false)} periodo={barraPeriodo()} paginas={paginas(true)} />
       {/* "Em aberto" (o link do Painel financeiro): a soma de Vencidos, Vencem hoje e A vencer, os três marcados */}
       <FaixaResumo itens={faixa} ativo={filtros.card === "EM_ABERTO" ? CARDS_EM_ABERTO : card} unidade={["conta", "contas"]} onEscolher={(k) => navegar({ card: card === k ? null : k })} />
 
@@ -487,6 +499,8 @@ function ContasReceberCorpo({
               tela={TELA_TABELA_RECEBER}
               preferenciaAntiga={{ tela: TELA_TABELA_RECEBER_ANTIGA, migrar: migrarPreferenciaReceber }}
               barra={comSelecao ? barraSelecao() : null}
+              barraDireita={paginas()}
+              cabecalhoPreso
               ordenacao={{ ativa: ordemAtiva, dir: dirAtiva, onOrdenar: ordenar }}
               colunas={[
                 // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
@@ -504,7 +518,13 @@ function ContasReceberCorpo({
                 { id: "centro", titulo: "Centro de custo", largura: 160, oculta: true, classe: "truncate" },
                 { id: "competencia", titulo: "Competência", largura: 108, oculta: true, ordenar: "competencia" },
                 { id: "previsao", titulo: "Previsão", largura: 104, oculta: true, ordenar: "previsao", dica: "Previsão de recebimento: a data em que o cliente disse que paga." },
-                { id: "acoes", titulo: "Ações", fixa: true, largura: 96, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
+                { id: "nota", titulo: "Nota fiscal", largura: 120, oculta: true, nova: true, classe: "truncate" },
+                { id: "cliente", titulo: "Cliente", largura: 200, oculta: true, nova: true, classe: "truncate" },
+                { id: "descricao", titulo: "Descrição", largura: 220, oculta: true, nova: true, classe: "truncate" },
+                { id: "origem", titulo: "Origem do lançamento", largura: 170, oculta: true, nova: true, classe: "truncate" },
+                { id: "recorrencia", titulo: "Recorrência", largura: 104, oculta: true, nova: true },
+                { id: "codigo", titulo: "Código de referência", largura: 160, oculta: true, nova: true, classe: "truncate" },
+                { id: "acoes", titulo: "Ações", fixa: true, largura: 160, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
               ]}
               linhas={comStatus.map(({ c, sv }) => {
                 const origem = origemComLink(c);
@@ -514,11 +534,11 @@ function ContasReceberCorpo({
                   atributos: { "data-linha-conta": c.id },
                   // Clicar na conta abre os detalhes (Ctrl/⌘ + clique: a conta numa aba nova, pelo ?conta=)
                   href: hrefContaReceber(c.id), aoAbrir: () => abrirDetalhe(c.id),
-                  classe: sv.linhaVermelha ? "even:bg-atrasado-claro bg-atrasado-claro hover:bg-atrasado-claro/70" : undefined,
+                  classe: sv.linhaVermelha ? LINHA_VENCIDA : undefined,
                   titulos: { numero: c.numero },
                   celulas: {
                     sel: caixa(c),
-                    vencimento: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{c.dataVencimento ? formatarData(c.dataVencimento) : "—"}</span>,
+                    vencimento: <span className={cn(PLANILHA.data, PLANILHA.apagado, "block")}><Vencimento data={c.dataVencimento} sv={sv} /></span>,
                     recebimento: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-recebimento>{c.dataRecebimento ? formatarData(c.dataRecebimento) : "—"}</span>,
                     resumo: <ResumoLancamento c={c} categorias={categorias} origem={origem} onAbrir={() => abrirDetalhe(c.id)} />,
                     total: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{valorSemMoeda(c.valor)}</span>,
@@ -536,10 +556,9 @@ function ContasReceberCorpo({
                       // O selo "Parcial" desce de linha quando não cabe (não invade a coluna ao lado)
                       <span className="inline-flex flex-wrap items-center gap-1">
                         <span className={cn("inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)} data-situacao>
-                          {sv.linhaVermelha && <AlertTriangle className="w-3 h-3" />}{sv.label}
+                          {sv.label}
                         </span>
                         {recebidaEmParte(c) && <SeloParcial />}
-                        <MarcaBoleto conta={c} />
                       </span>
                     ),
                     forma: <span className="text-ink" data-forma>{c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento : "—"}</span>,
@@ -548,7 +567,22 @@ function ContasReceberCorpo({
                     centro: <span className="text-ink" data-centro>{centroDaConta(c, centroPorId)}</span>,
                     competencia: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-competencia>{c.dataCompetencia ? formatarData(c.dataCompetencia) : "—"}</span>,
                     previsao: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-previsao>{c.previsaoRecebimento ? formatarData(c.previsaoRecebimento) : "—"}</span>,
-                    acoes: <AcoesComBotao>{acoes(c)}</AcoesComBotao>,
+                    nota: <TextoOuLink texto={numerosDasNotas(c.notas)} />,
+                    cliente: <TextoOuLink texto={c.clienteNome} />,
+                    descricao: <TextoOuLink texto={c.descricao} />,
+                    origem: <TextoOuLink texto={c.origemFiltro ? ROTULO_ORIGEM_FILTRO[c.origemFiltro] : null} />,
+                    recorrencia: <span className="text-ink">{c.recorrenciaId ? "Sim" : "Não"}</span>,
+                    codigo: <TextoOuLink texto={c.codigoReferencia ?? null} />,
+                    // Ao lado de Ações, no máximo dois ícones: o anexo e a cobrança (o boleto ou, sem ele, o envio)
+                    acoes: (
+                      <div className="flex items-center justify-end gap-0.5" data-icones-linha>
+                        <ClipeDoAnexo anexos={c.anexos ?? []} onDetalhes={() => abrirDetalhe(c.id)} />
+                        {temMarcaBoleto(c)
+                          ? <span className="inline-flex items-center justify-center w-7 h-7"><MarcaBoleto conta={c} /></span>
+                          : !!aReceber && c.notificacaoEnviadaEm && <CobrancaEnviada em={c.notificacaoEnviadaEm} />}
+                        <AcoesComBotao>{acoes(c)}</AcoesComBotao>
+                      </div>
+                    ),
                   },
                 };
               })}
@@ -564,7 +598,7 @@ function ContasReceberCorpo({
           ) : comStatus.map(({ c, sv }) => {
             const origem = origemComLink(c);
             return (
-              <li key={c.id} className={cn("flex items-start gap-3 px-4 py-3", sv.linhaVermelha && "bg-atrasado-claro", selecionados.has(c.id) && "bg-primary-50")} data-cartao-conta={c.id} data-selecionada={selecionados.has(c.id) ? "" : undefined}>
+              <li key={c.id} className={cn("flex items-start gap-3 px-4 py-3", sv.linhaVermelha && CARTAO_VENCIDO, selecionados.has(c.id) && "bg-primary-50")} data-cartao-conta={c.id} data-selecionada={selecionados.has(c.id) ? "" : undefined}>
                 {comSelecao && <div className="pt-1 w-4 shrink-0">{caixa(c)}</div>}
                 <button type="button" onClick={() => abrirDetalhe(c.id)} className="flex-1 min-w-0 text-left" aria-label={`Ver detalhes de ${c.numero}`}>
                   <div className="flex items-start justify-between gap-2">
@@ -572,7 +606,7 @@ function ContasReceberCorpo({
                     {/* Dinheiro na cor do texto (Parte 5): a cor fica no chip da situação */}
                     <p className="font-bold text-ink tabular-nums shrink-0" data-valor-cartao>{formatarMoeda(c.valor)}</p>
                   </div>
-                  <p className="text-xs text-ink-muted truncate">{resumoDoLancamento(c)}</p>
+                  <p className="text-xs text-ink-muted truncate">{c.recorrenciaId && <span className="inline-flex mr-1 align-[-2px]" data-selo-recorrente={c.recorrenciaId}><Repeat className="w-3 h-3" aria-label="Lançamento que se repete" /></span>}{resumoDoLancamento(c)}</p>
                   {c.status === "RENEGOCIADO" && (
                     <p className="text-xs text-ink-muted mt-0.5" data-renegociada-cartao>
                       Renegociada{c.renegociadaEmNumero ? ` em ${c.renegociadaEmNumero}` : ""}{(c.valorRecebido ?? 0) > 0 && ` · recebido ${formatarMoeda(c.valorRecebido ?? 0)}`}
@@ -592,9 +626,11 @@ function ContasReceberCorpo({
                     <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)}>{sv.label}</span>
                     {recebidaEmParte(c) && <SeloParcial />}
                     <span className="text-xs text-ink-muted">{c.dataVencimento ? `Vence ${formatarData(c.dataVencimento)}` : "Sem vencimento"}</span>
+                    {textoVencida(sv) && <span className="text-xs text-atrasado-texto" data-venceu-ha={sv.diasAtraso}>{textoVencida(sv)}</span>}
                     {origem && <span className="text-xs text-acento">{origem.rotulo}</span>}
                     {c.aguardandoPedido && <span className="pill-atencao text-[11px] px-2" data-aguardando-pedido-conta>Aguardando pedido</span>}
                     <MarcaBoleto conta={c} />
+                    {!!c.anexos?.length && <Paperclip className="w-3.5 h-3.5 text-ink-muted" aria-label="Com anexo" />}
                   </div>
                 </button>
                 <div className="shrink-0 -mr-1">{acoes(c)}</div>
@@ -651,7 +687,10 @@ function ResumoLancamento({ c, categorias, origem, onAbrir }: {
   return (
     <div className="min-w-0 py-0.5" data-resumo-lancamento>
       <Dica texto={<>{dica.map((l, i) => <span key={i} className={cn("block", i === 0 && "font-semibold")} data-linha-dica>{l}</span>)}</>}>
-        <button type="button" onClick={onAbrir} className="block max-w-full text-left text-ink hover:text-primary-600 truncate" data-abrir-detalhes={c.id}>{resumo}</button>
+        <button type="button" onClick={onAbrir} className="flex items-center gap-1 max-w-full text-left text-ink hover:text-primary-600" data-abrir-detalhes={c.id}>
+          {c.recorrenciaId && <span className="inline-flex shrink-0 text-ink-muted" title="Lançamento que se repete" data-selo-recorrente={c.recorrenciaId}><Repeat className="w-3 h-3" aria-label="Lançamento que se repete" /></span>}
+          <span className="truncate">{resumo}</span>
+        </button>
       </Dica>
       <div className="flex items-center gap-1.5 min-w-0 mt-0.5">
         {/* Ajustes do Faturar o mês (ponto 6): sem categoria, nada antes do cliente (o "—" ficava solto) */}
@@ -708,6 +747,7 @@ function SeloParcial() {
  * O código de barras da linha: verde = boleto emitido; vermelho = boleto com problema (lib/financeiro/boleto-problema),
  * com a causa no texto da marca (o filtro "Boleto › Com problema" mostra todas)
  */
+const temMarcaBoleto = (c: ContaView) => !!problemaDoBoleto(c) || c.boletoStatus === "EMITIDO";
 function MarcaBoleto({ conta }: { conta: ContaView }) {
   const problema = problemaDoBoleto(conta);
   if (problema) {

@@ -8,14 +8,12 @@ import {
   aplicarPreferencia, blocosPermitidos, COOKIE_PAINEL, FONTES_VENCIMENTOS, larguraNaGrade, lerPreferencia, soFinanceiro, type BlocoId,
 } from "@/lib/dashboard/blocos";
 import { carregarBlocos, type DadosBloco } from "@/lib/dashboard/visao-geral-server";
-import { NOVO_DO_PAINEL, type ItemNovo } from "@/lib/dashboard/visao-geral";
 import { lerDia } from "@/lib/operacao/atividades-do-dia-server";
 import { hojeBR } from "@/lib/periodo";
 import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { PersonalizarDashboard } from "@/components/dashboard/personalizar-dashboard";
 import { BlocoComErro } from "@/components/dashboard/ui";
-import { NovoRegistro } from "@/components/dashboard/novo-registro";
 import { SecaoAtencao, SecaoEquipe, SecaoVencimentos } from "@/components/dashboard/secoes";
 import { SecaoOperacao } from "@/components/dashboard/operacao-dia";
 import { DestaqueImplantacao } from "@/components/dashboard/destaque-implantacao";
@@ -60,14 +58,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     implantacaoP,
   ]);
 
-  // O que o perfil pode criar (as mesmas exigências das telas de cadastro)
-  const podeCriar: Partial<Record<ItemNovo, boolean>> = {
-    os: podeVer("ordens", "criar"),
-    orcamento: temModulo("orcamentos") && podeVer("orcamentos", "criar"),
-    cliente: podeVer("clientes", "criar"),
-    contrato: temModulo("contratos") && podeVer("contratos", "criar"),
-  };
-  const itensNovo = NOVO_DO_PAINEL.operacional.filter((k) => podeCriar[k]);
   // A triagem é de quem edita a OS (a mesma regra da caixa de solicitações da Agenda)
   const verSolicitacoes = podeVer("ordens", "editar") || podeVer("ordens", "excluir");
   const verCalendario = temModulo("calendario") && podeVer("calendario") && podeVer("ordens");
@@ -103,7 +93,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               ocultosIniciais={pref.ocultos.filter((id) => todos.some((b) => b.id === id))}
             />
           )}
-          <NovoRegistro itens={itensNovo} />
         </div>
       </div>
 

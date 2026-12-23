@@ -72,8 +72,8 @@ describe("prioridade 1: o que mexe em dinheiro só aparece para quem pode", () =
     expect(src).toContain('const podeMexer = usePermissoes().pode("financeiro", "fluxoCaixa");');
     // PR C: o ⋮ da lista e o Outras ações ▾ do painel saem dos MESMOS itens (useAcoesContaPagar().itens); no painel,
     // pagar é o botão do rodapé. Atrás da permissão: pagar no ⋮ da lista (com `o.comPagar &&` na frente), editar,
-    // (P7) marcar/desmarcar como agendado, adicionar boleto, repetir lançamento e cancelar.
-    expect(src.match(/\{podeMexer &&/g) ?? []).toHaveLength(5);
+    // (P7) marcar/desmarcar como agendado, adicionar boleto, clonar, repetir lançamento e cancelar.
+    expect(src.match(/\{podeMexer &&/g) ?? []).toHaveLength(6);
     expect(src).toContain("{o.comPagar && podeMexer && !finalizada && <ItemMenu icone={DollarSign}");
     // o rodapé do painel só mostra Informar pagamento com a mesma permissão (acoes.podeMexer)
     expect(ler(FICHA)).toMatch(/acoes\.podeMexer/);

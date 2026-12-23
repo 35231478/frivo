@@ -3,7 +3,9 @@
 import { ArrowDownCircle, ArrowUpCircle, Calculator, ChevronDown, ClipboardList, FileSignature, Plus, UserPlus } from "lucide-react";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { HREF_NOVO, type ItemNovo } from "@/lib/dashboard/visao-geral";
-import { textoAtalho } from "@/lib/atalhos/novo";
+import { itensNovoPermitidos, textoAtalho } from "@/lib/atalhos/novo";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
 
 const ITENS: Record<ItemNovo, { rotulo: string; href: string; icone: typeof Plus }> = {
   os: { rotulo: "Ordem de serviço", href: HREF_NOVO.os, icone: ClipboardList },
@@ -14,13 +16,20 @@ const ITENS: Record<ItemNovo, { rotulo: string; href: string; icone: typeof Plus
   pagar: { rotulo: "Conta a pagar", href: HREF_NOVO.pagar, icone: ArrowUpCircle },
 };
 
-/** O botão primário "Novo" com o menu (como o "+ Novo registro" do Conta Azul); cada item mostra o atalho de teclado (Alt+letra) */
+/** O "Novo" da barra de cima, em todas as telas (o "+ Novo registro" do Conta Azul): só o que o perfil pode criar */
+export function NovoDoTopo() {
+  const { pode } = usePermissoes();
+  const { tem } = useModulos();
+  return <NovoRegistro itens={itensNovoPermitidos(pode, tem)} />;
+}
+
+/** O botão primário "Novo" com o menu; cada item mostra o atalho de teclado (Alt+letra). No celular, só o + */
 export function NovoRegistro({ itens }: { itens: ItemNovo[] }) {
   if (!itens.length) return null;
   return (
     <MenuAcoes rotulo="Novo" largura="min-w-48" dadosGatilho={{ "data-acao": "novo-painel" }}
-      classeGatilho="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-acento text-white text-sm font-medium hover:bg-acento-hover"
-      gatilho={<><Plus className="w-4 h-4" aria-hidden /> Novo <ChevronDown className="w-4 h-4" aria-hidden /></>}>
+      classeGatilho="inline-flex items-center gap-1.5 h-9 px-3.5 max-sm:w-9 max-sm:px-0 max-sm:justify-center shrink-0 rounded-lg bg-acento text-white text-sm font-medium hover:bg-acento-hover"
+      gatilho={<><Plus className="w-4 h-4" aria-hidden /> <span className="max-sm:sr-only">Novo</span> <ChevronDown className="w-4 h-4 max-sm:hidden" aria-hidden /></>}>
       {(fechar) => itens.map((id) => (
         <ItemMenu key={id} id={`novo-${id}`} icone={ITENS[id].icone} href={ITENS[id].href} onClick={fechar} dados={{ "data-atalho": textoAtalho(id) }}>
           <span className="flex-1">{ITENS[id].rotulo}</span>

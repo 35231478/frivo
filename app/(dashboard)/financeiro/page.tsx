@@ -7,11 +7,10 @@ import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { aplicarPreferencia, blocosPermitidos, COOKIE_PAINEL, larguraNaGrade, lerPreferencia, type BlocoId } from "@/lib/dashboard/blocos";
 import { carregarBlocos, type DadosBloco } from "@/lib/dashboard/visao-geral-server";
-import { COOKIE_OCULTAR_VALORES, HREF_NOVO, NOVO_DO_PAINEL, valoresOcultos, type ItemNovo } from "@/lib/dashboard/visao-geral";
+import { COOKIE_OCULTAR_VALORES, HREF_NOVO, valoresOcultos, type ItemNovo } from "@/lib/dashboard/visao-geral";
 import { PersonalizarDashboard } from "@/components/dashboard/personalizar-dashboard";
 import { BlocoComErro } from "@/components/dashboard/ui";
 import { BotaoOcultarValores, ValoresDoPainel } from "@/components/dashboard/valores";
-import { NovoRegistro } from "@/components/dashboard/novo-registro";
 import { SecaoFaturamento, SecaoFluxo, SecaoReceberPagar, SecaoSaldo } from "@/components/dashboard/secoes";
 
 export const metadata: Metadata = { title: "Painel financeiro" };
@@ -38,13 +37,12 @@ export default async function FinanceiroDashboardPage() {
   const dados = await carregarBlocos(visiveis.map((b) => b.id), { empresaId: user.empresaId, podeVer, quem: user });
 
   // O que o perfil pode criar (as mesmas exigências das telas de cadastro). O perfil somente leitura
-  // (Contador) não cria nada: o Novo e os atalhos somem.
+  // (Contador) não cria nada: os atalhos somem.
   const gravaAqui = !user.somenteLeitura;
   const podeCriar: Partial<Record<ItemNovo, boolean>> = {
     receber: podeVer("financeiro", "contasReceber") && gravaAqui,
     pagar: podeVer("financeiro", "fluxoCaixa") && gravaAqui,
   };
-  const itensNovo = NOVO_DO_PAINEL.financeiro.filter((k) => podeCriar[k]);
   const acao = (k: ItemNovo, rotulo: string) => (podeCriar[k] ? { rotulo, href: HREF_NOVO[k] } : null);
   const largura = larguraNaGrade(visiveis);
   // O A faturar abre a lista de orçamentos: só com a permissão dela e o módulo ligado
@@ -76,7 +74,6 @@ export default async function FinanceiroDashboardPage() {
               />
             )}
             {visiveis.length > 0 && <BotaoOcultarValores />}
-            <NovoRegistro itens={itensNovo} />
           </div>
         </div>
 
