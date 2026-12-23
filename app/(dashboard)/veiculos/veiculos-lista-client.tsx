@@ -36,7 +36,6 @@ export type VeiculoLinha = {
   documento: { situacao: "vencido" | "vencendo"; nome: string; data: string } | null;
   revisao: { situacao: "vencida" | "proxima"; data: string | null; km: number | null } | null;
   checklistHoje: string | null;
-  criadoEm?: string | null;
 };
 
 interface Props {
@@ -309,7 +308,7 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, podeChecklist, barr
             avisos: <Avisos v={v} vazio={<span className="text-xs text-ink-subtle">—</span>} />,
             status: <VeiculoStatusSelo status={v.status} />,
             km: v.km != null ? <span className="tabular-nums">{v.km.toLocaleString("pt-BR")} km</span> : <span className="text-ink-subtle">—</span>,
-            criadoEm: v.criadoEm ? <span className={PLANILHA.data}>{formatarData(v.criadoEm)}</span> : <span className="text-ink-subtle">—</span>,
+            criadoEm: <span className={PLANILHA.data}>{formatarData(v.criadoEm)}</span>,
             acoes: (
               <span className="inline-flex items-center justify-end gap-0.5" data-acoes-veiculo={v.id}>
                 {podeChecklist && v.status !== "INATIVO" && (
