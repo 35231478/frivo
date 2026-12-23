@@ -29,6 +29,10 @@ export async function POST(req: NextRequest) {
   const agora = new Date();
   const mes = Number(body?.mes) || mesBR(agora);
   const ano = Number(body?.ano) || anoBR(agora);
+  // Caçada FA-8: o mês 13 (ou -1) criava medições com referência que não existe
+  if (!Number.isInteger(mes) || mes < 1 || mes > 12 || !Number.isInteger(ano) || ano < 2000 || ano > 2100) {
+    return NextResponse.json({ erro: "Mês ou ano inválido." }, { status: 400 });
+  }
 
   const ativos = await contratosQueCobram(prisma, empresaId, ano, mes);
   const naVigencia = ativos.filter((c) => contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes));
