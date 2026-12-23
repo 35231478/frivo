@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { erroVigencia } from "@/lib/precos/tabela-vigente";
 import { erroDasConversoes, type ConversaoCompra } from "@/lib/produtos/conversao-compra";
 import { prisma } from "@/lib/prisma";
