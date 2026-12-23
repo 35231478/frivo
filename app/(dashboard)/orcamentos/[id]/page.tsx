@@ -30,6 +30,7 @@ import { faturamentoDoOrcamento } from "@/lib/faturamento/faturar-server";
 import { faturaDoOrcamento } from "@/lib/faturamento/fatura";
 import { ContasReceberVinculadas } from "@/components/financeiro/contas-receber-vinculadas";
 import { contasVinculadas } from "@/lib/financeiro/conta-receber-server";
+import { DadosDaVendaAberta } from "@/components/orcamento/dados-da-venda";
 import { dataDaEtapa, etapaCiclo } from "@/lib/orcamentos/ciclo";
 import { marcarRespostaVista } from "@/lib/orcamentos/ciclo-server";
 import { pode } from "@/lib/permissoes";
@@ -210,6 +211,8 @@ export default async function OrcamentoDetalhePage({
             </div>
           )}
         </section>
+
+        <DadosDaVendaAberta orcamento={orcamento} />
 
         {obraDoOrcamento.mostrar && (
           <div className="card-padded" data-secao-gerar-obra>

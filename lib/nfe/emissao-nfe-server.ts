@@ -56,13 +56,13 @@ async function carregarOrigem(empresaId: string, origem: OrigemNfe) {
   if (origem.tipo === "ORCAMENTO") {
     const o = await prisma.orcamento.findFirst({
       where: { id: origem.id, empresaId },
-      select: { id: true, codigo: true, status: true, cliente: { select: SELECT_CLIENTE }, produtos: { select: SELECT_LINHA_ORCAMENTO, orderBy: [{ ordem: "asc" }, { id: "asc" }] } },
+      select: { id: true, codigo: true, status: true, observacaoNota: true, cliente: { select: SELECT_CLIENTE }, produtos: { select: SELECT_LINHA_ORCAMENTO, orderBy: [{ ordem: "asc" }, { id: "asc" }] } },
     });
     if (!o) throw new ErroNfe("Orçamento não encontrado.", 404);
     if (o.status !== "APROVADO" && o.status !== "CONVERTIDA") throw new ErroNfe("A NF-e sai do orçamento aprovado. Aprove o orçamento antes.", 422);
     return {
       rotulo: `Orçamento ${o.codigo}`, cliente: o.cliente as ClienteCarga, linhas: o.produtos as LinhaOrcamento[], linhasDaOrigem: true,
-      formaPagamento: null as string | null, valorReceita: null as number | null, contaReceberId: null as string | null, orcamentoId: o.id,
+      formaPagamento: null as string | null, valorReceita: null as number | null, contaReceberId: null as string | null, orcamentoId: o.id, observacaoNota: o.observacaoNota,
       link: `/orcamentos/${o.id}`,
     };
   }
@@ -71,7 +71,7 @@ async function carregarOrigem(empresaId: string, origem: OrigemNfe) {
     select: {
       id: true, numero: true, descricao: true, status: true, valor: true, valorBruto: true, formaPagamento: true, lancamentoId: true,
       cliente: { select: SELECT_CLIENTE },
-      orcamento: { select: { id: true, codigo: true, produtos: { select: SELECT_LINHA_ORCAMENTO, orderBy: [{ ordem: "asc" }, { id: "asc" }] } } },
+      orcamento: { select: { id: true, codigo: true, observacaoNota: true, produtos: { select: SELECT_LINHA_ORCAMENTO, orderBy: [{ ordem: "asc" }, { id: "asc" }] } } },
     },
   });
   if (!c) throw new ErroNfe("Receita não encontrada.", 404);
@@ -81,7 +81,7 @@ async function carregarOrigem(empresaId: string, origem: OrigemNfe) {
   return {
     rotulo: `Receita ${c.numero}`, cliente: c.cliente as ClienteCarga, linhas: (doOrcamento ? c.orcamento!.produtos : []) as LinhaOrcamento[],
     linhasDaOrigem: doOrcamento, formaPagamento: c.formaPagamento as string | null, valorReceita: Number(c.valorBruto ?? c.valor),
-    contaReceberId: c.id, orcamentoId: c.orcamento?.id ?? null, link: `/financeiro/contas-receber?conta=${c.id}`,
+    contaReceberId: c.id, orcamentoId: c.orcamento?.id ?? null, observacaoNota: c.orcamento?.observacaoNota ?? null, link: `/financeiro/contas-receber?conta=${c.id}`,
   };
 }
 
@@ -245,7 +245,7 @@ async function montar(empresaId: string, e: EntradaNfe) {
   const { itens, proposta, observacoes } = natureza
     ? await itensDaNota(empresaId, linhas, natureza, dentroDoEstado, emitente.ibscbsClassTribPadrao)
     : { itens: [] as ItemNfe[], proposta: [] as ItemProposta[], observacoes: [] as string[] };
-  const informacoes = juntarInformacoes(e.informacoesComplementares?.trim() || natureza?.informacoesComplementares, observacoes);
+  const informacoes = juntarInformacoes(e.informacoesComplementares?.trim() || natureza?.informacoesComplementares, [...observacoes, ...(carga.observacaoNota?.trim() ? [carga.observacaoNota.trim()] : [])]);
   const valores = valoresDaNota(proposta.map((p) => ({ quantidade: p.quantidade, valorUnitario: p.valorUnitario })), e.valorFrete ?? 0, e.valorDesconto ?? 0);
   const transporte: TransporteNfe = e.transporte ?? { modalidadeFrete: 9 };
 

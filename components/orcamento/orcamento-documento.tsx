@@ -82,6 +82,9 @@ export interface OrcamentoDocumentoProps {
     descricao?: string | null;
     observacao?: string | null;
     validadeEm?: Date | string | null;
+    /** Nova venda (23/12): com a data, o documento é o da venda, e não o da proposta */
+    dataVenda?: Date | string | null;
+    observacaoPagamento?: string | null;
     /** Prazo de execução dos serviços e forma de pagamento (texto curto); vazios não aparecem */
     prazoExecucao?: string | null;
     formaPagamento?: string | null;
@@ -245,7 +248,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
       <MarcaCancelado status={orcamento.status} />
       {/* Timbre: logo, razão social, CNPJ/IE/IM, endereço e contatos — do cadastro da empresa */}
       {/* DOC-09: o cabeçalho único dos documentos (rótulo e número, "Emitido em" e o título no centro) */}
-      <CabecalhoDocumento empresa={empresa} rotulo="Orçamento" numero={numeroFormalOrcamento(orcamento.codigo)} titulo="Proposta comercial"
+      <CabecalhoDocumento empresa={empresa} rotulo={orcamento.dataVenda ? "Venda" : "Orçamento"} numero={numeroFormalOrcamento(orcamento.codigo)} titulo={orcamento.dataVenda ? "Pedido de venda" : "Proposta comercial"}
         emitidoEm={orcamento.criadoEm} atributosNumero={{ "data-numero-orcamento": true }}>
         {versao === "interna" && (
           <span className={cn("mt-2 inline-flex", CLASSE_ETAPA[etapaCiclo(orcamento)])} data-etapa-documento>
@@ -286,6 +289,12 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
           )}
         </div>
         <dl className="text-sm print:text-xs space-y-1 md:border-l md:border-surface-border md:pl-5">
+          {orcamento.dataVenda && (
+            <div className="flex justify-between gap-3" data-data-venda-documento>
+              <dt className="text-ink-muted">Data da venda</dt>
+              <dd className="font-medium text-ink">{formatarData(orcamento.dataVenda)}</dd>
+            </div>
+          )}
           {orcamento.validadeEm && (
             <div className="flex justify-between gap-3" data-validade-documento>
               <dt className="text-ink-muted">Válido até</dt>
@@ -314,7 +323,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
 
       {/* Objeto */}
       <section className="py-5 border-b border-surface-border">
-        <Rotulo>Objeto da proposta</Rotulo>
+        <Rotulo>{orcamento.dataVenda ? "Descrição da venda" : "Objeto da proposta"}</Rotulo>
         <p className="text-base print:text-[13px] font-semibold text-ink">{orcamento.nome}</p>
         {/* DOC-50: a descrição igual ao nome não sai duas vezes */}
         {orcamento.descricao && orcamento.descricao.trim().toLocaleLowerCase("pt-BR") !== orcamento.nome.trim().toLocaleLowerCase("pt-BR") && (
@@ -370,6 +379,13 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
               </div>
             ))}
           </dl>
+        </section>
+      )}
+
+      {orcamento.dataVenda && orcamento.observacaoPagamento?.trim() && (
+        <section className="py-5 border-t border-surface-border break-inside-avoid" data-observacao-pagamento-documento>
+          <Rotulo>Observações de pagamento</Rotulo>
+          <p className="text-sm print:text-xs text-ink whitespace-pre-line">{orcamento.observacaoPagamento}</p>
         </section>
       )}
 

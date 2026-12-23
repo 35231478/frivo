@@ -18,6 +18,7 @@ import { FILTRO_VENCENDO, bloqueioEnvio, dataDaEtapa, etapaCiclo } from "@/lib/o
 import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
 import { AcoesLinhaOrcamento } from "@/components/orcamento/acoes-linha-orcamento";
 import { pode } from "@/lib/permissoes";
+import { AvatarCliente } from "@/components/ui/avatar-cliente";
 import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
 import Link from "next/link";
 import { TopoListaOrcamentos } from "@/components/orcamento/topo-lista-orcamentos";
@@ -39,6 +40,9 @@ import { condListaAFaturar } from "@/lib/financeiro/a-faturar";
 export const metadata: Metadata = { title: "Orçamentos" };
 
 const AJUDA = "Itens e valores, do rascunho à aprovação. Os contadores do período filtram a lista. Cancelar não apaga nada e o orçamento pode ser reaberto. Aprovado vira OS ou contrato na página do orçamento, em Gerar OS ou Gerar contrato.";
+
+/** O registro que nasceu como venda, ao lado do cliente (como no Conta Azul) */
+const EtiquetaVenda = () => <span className="shrink-0 rounded-full bg-primary-50 px-2 py-0.5 text-xs font-medium text-primary-700" data-etiqueta-venda>Venda</span>;
 
 export default async function OrcamentosPage({
   searchParams,
@@ -95,7 +99,7 @@ export default async function OrcamentosPage({
     prisma.usuario.findMany({ where: { empresaId, orcamentosCriados: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     // Parte 18e: chip "Marcadores" (a lista da empresa, a mesma da OS; o desativado ainda em uso continua) e
     // chip "Contratante" (só quem já é contratante de algum orçamento)
-    prisma.osMarcador.findMany({ where: { empresaId, OR: [{ ativo: true }, { vinculosOrcamento: { some: {} } }] }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.osMarcador.findMany({ where: { empresaId, OR: [{ ativo: true }, { vinculosOrcamento: { some: {} } }] }, select: { id: true, nome: true, _count: { select: { vinculosOrcamento: true } } }, orderBy: { nome: "asc" } }),
     prisma.cliente.findMany({ where: { empresaId, orcamentosContratados: { some: {} } }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
     // CO-21: o filtro e a coluna Tipo só com alguma proposta de contrato na empresa
     tiposDaListaOrcamentos(empresaId),
@@ -110,7 +114,11 @@ export default async function OrcamentosPage({
     include: {
       cliente: { select: { id: true, nome: true, nomeFantasia: true, logo: true } },
       vendedor: { select: { nome: true } },
-      _count: { select: { ordensServico: true } },
+      // Colunas do Field (op04): Contratante, Marcadores e a OS, com o link
+      contratante: { select: { nome: true, nomeFantasia: true } },
+      marcadores: { select: { marcador: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } },
+      osGerada: { select: { id: true, numero: true } },
+      ordensServico: { select: { ordemServico: { select: { id: true, numero: true } } }, orderBy: { ordemServico: { criadoEm: "asc" } } },
     },
     orderBy,
     ...janela(pagina, porPagina),
@@ -160,7 +168,7 @@ export default async function OrcamentosPage({
               <Link prefetch={false} href={`/orcamentos/${o.id}`} className="min-w-0 flex-1">
                 <p className="text-sm font-mono font-semibold text-primary-600">{o.codigo}</p>
                 <p className="text-sm text-ink font-medium truncate" title={o.nome} data-nome-orcamento>{o.nome}</p>
-                <p className="text-xs text-ink-muted truncate">{o.cliente.nomeFantasia ?? o.cliente.nome} · {formatarData(o.criadoEm)}{o.validadeEm && ` · válido até ${formatarData(o.validadeEm)}`}</p>
+                <p className="text-xs text-ink-muted truncate">{o.dataVenda ? "Venda · " : ""}{o.cliente.nomeFantasia ?? o.cliente.nome} · {formatarData(o.criadoEm)}{o.validadeEm && ` · válido até ${formatarData(o.validadeEm)}`}</p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} />
                   <EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} />
@@ -179,37 +187,64 @@ export default async function OrcamentosPage({
             tela="orcamentos" padrao="criado" barra={faixa}
             colunas={[
               ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
-              { id: "codigo", titulo: "Código", largura: 120, ordenar: "codigo", obrigatoria: true, classe: "truncate" },
+              { id: "codigo", titulo: "Código", largura: 104, ordenar: "codigo", obrigatoria: true, classe: "truncate" },
+              // Na ordem do Field. Contratante e Marcadores: abertas só na empresa que usa (as duas seguem em "Colunas")
+              { id: "cliente", titulo: "Cliente", largura: 190, ordenar: "cliente", classe: "truncate" },
+              { id: "contratante", titulo: "Contratante", largura: 130, oculta: contratantes.length === 0, classe: "truncate" },
               { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, classe: "truncate" },
-              { id: "cliente", titulo: "Cliente", largura: 220, ordenar: "cliente", classe: "truncate" },
+              { id: "marcadores", titulo: "Marcadores", largura: 120, oculta: !marcadores.some((m) => m._count.vinculosOrcamento > 0), classe: "truncate" },
+              { id: "os", titulo: "OS", largura: 92, classe: "truncate" },
               ...(tipos.length ? [{ id: "tipo", titulo: "Tipo", largura: 128, oculta: true, classe: "truncate" }] : []),
               // COM-1: quem vendeu (escondida por padrão; liga em "Colunas")
               { id: "vendedor", titulo: "Vendedor", largura: 160, oculta: true, classe: "truncate" },
               { id: "status", titulo: "Situação", largura: 196, ordenar: "status" },
               { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, ordenar: "valor", obrigatoria: true },
               { id: "validade", titulo: "Validade", largura: 92 },
-              { id: "os", titulo: "OS", alinhar: "centro", largura: 48, oculta: true },
               { id: "criado", titulo: "Criado", largura: 92, ordenar: "criado" },
               { id: "acoes", titulo: "Ações", fixa: true, largura: 136, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
             ]}
             linhas={orcamentos.map((o) => {
               const cliente = o.cliente.nomeFantasia ?? o.cliente.nome;
+              const contratante = o.contratante ? o.contratante.nomeFantasia ?? o.contratante.nome : "";
+              // A OS gerada pela aprovação primeiro; sem ela, as vinculadas
+              const ordens = [...new Map([...(o.osGerada ? [o.osGerada] : []), ...o.ordensServico.map((v) => v.ordemServico)].map((os) => [os.id, os])).values()];
               return {
                 id: o.id,
                 atributos: { "data-linha-orcamento": o.id }, href: `/orcamentos/${o.id}`,
-                titulos: { nome: o.nome, cliente },
+                titulos: { nome: o.nome, cliente, contratante, marcadores: o.marcadores.map((m) => m.marcador.nome).join(", "), os: ordens.map((os) => os.numero).join(", ") },
                 celulas: {
                   sel: massa ? <CheckboxLinha id={o.id} rotulo={o.codigo} /> : null,
                   codigo: <Link prefetch={false} href={`/orcamentos/${o.id}`} title={o.codigo} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{o.codigo}</Link>,
                   // Uma linha só: o texto inteiro aparece no hover
                   nome: <span className={PLANILHA.nome} data-nome-orcamento>{o.nome}</span>,
-                  cliente: <span className="text-ink" data-cliente-orcamento>{cliente}</span>,
+                  cliente: (
+                    <span className="flex min-w-0 items-center gap-2 text-ink" data-cliente-orcamento>
+                      <AvatarCliente nome={cliente} logoUrl={o.cliente.logo} size={20} />
+                      <span className="truncate">{cliente}</span>
+                      {o.dataVenda && <EtiquetaVenda />}
+                    </span>
+                  ),
+                  contratante: <span className="text-ink">{contratante || "—"}</span>,
+                  marcadores: o.marcadores.length ? (
+                    <span className="inline-flex items-center gap-1" data-marcadores-linha>
+                      {o.marcadores.map(({ marcador: m }) => (
+                        <span key={m.id} className="inline-flex items-center gap-1 rounded-full bg-surface-alt px-2 py-0.5 text-xs text-ink">
+                          <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: m.cor }} aria-hidden />{m.nome}
+                        </span>
+                      ))}
+                    </span>
+                  ) : <span className="text-ink-muted">—</span>,
                   tipo: <span className={CLASSE_TIPO_ORCAMENTO[o.tipo]}>{LABELS_TIPO_ORCAMENTO[o.tipo]}</span>,
                   vendedor: <span className="text-ink" data-vendedor-orcamento>{o.vendedor?.nome ?? "—"}</span>,
                   status: <span className="inline-flex flex-wrap items-center gap-1"><PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} compacta /><EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} /></span>,
                   valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{valorSemMoeda(Number(o.totalGeral))}</span>,
                   validade: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-validade>{o.validadeEm ? formatarData(o.validadeEm) : "—"}</span>,
-                  os: <span className="tabular-nums text-ink-muted">{o._count.ordensServico}</span>,
+                  os: ordens.length ? (
+                    <span data-os-da-linha>
+                      <Link prefetch={false} href={`/ordens/${ordens[0].id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{ordens[0].numero}</Link>
+                      {ordens.length > 1 && <span className="text-ink-muted"> +{ordens.length - 1}</span>}
+                    </span>
+                  ) : <span className="text-ink-muted">—</span>,
                   criado: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(o.criadoEm)}</span>,
                   acoes: (
                     <div className="flex items-center justify-end gap-0.5">

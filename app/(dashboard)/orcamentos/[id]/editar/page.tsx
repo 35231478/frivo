@@ -15,6 +15,7 @@ import { modulosDesligados } from "@/lib/modulos/servidor";
 import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { linhasParaOEditor } from "@/lib/ia/orcamento/itens-server";
+import { vendaParaOFormulario } from "@/lib/orcamentos/venda-server";
 import { emailConfigAtiva } from "@/lib/email";
 
 export const metadata: Metadata = { title: "Editar orçamento" };
@@ -84,6 +85,7 @@ export default async function EditarOrcamentoPage({
       tecnicos={tecnicos}
       termoTemplates={termoTemplates}
       inicial={inicial}
+      venda={await vendaParaOFormulario(empresaId, { vendedorId: gravado.vendedorId, podeTrocar: false, codigo: inicial.codigo })}
       issAliquota={regraIss.aliquotaEmpresa}
       regraIss={regraIss}
       iaDisponivel={!!process.env.ANTHROPIC_API_KEY}

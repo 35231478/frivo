@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
       select: { id: true, nome: true, cargo: true, principal: true, email: true },
       orderBy: [{ principal: "desc" }, { nome: "asc" }],
     }),
-    prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { cidade: true, estado: true } }),
+    prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { cidade: true, estado: true, diaFaturamento: true } }),
   ]);
   return NextResponse.json({ unidades, contatos, cliente }, { headers: { "Cache-Control": "private, no-store" } });
 }
