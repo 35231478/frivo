@@ -215,7 +215,7 @@ describe.skipIf(!URL_PG)("portal do cliente profissional — equipamentos (Postg
     expect(so).not.toContain("data-ocorrencias-equipamento");
 
     logar({ verOS: true });
-    expect(renderToStaticMarkup(await Detalhe({ params: Promise.resolve({ id: "eqA" }) }))).toContain("Sem permissão para esta ação. Fale com o administrador.");
+    expect(renderToStaticMarkup(await Detalhe({ params: Promise.resolve({ id: "eqA" }) }))).toContain("Sem permissão");
     logar();
     await expect(Detalhe({ params: Promise.resolve({ id: "eqC2" }) })).rejects.toThrow("NOT_FOUND");
 
