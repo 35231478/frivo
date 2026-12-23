@@ -44,10 +44,12 @@ const corpoSchema = z.object({
   fotos: z.array(z.object({ origem: z.enum(["EXECUCAO", "ADICIONAL", "ANEXO"]), id: z.string().min(1) })).min(1).max(MAX_ANEXOS_ORCAMENTO),
 });
 
-/** Copia as fotos escolhidas para a proposta (congeladas nela). Só fotos das OS vinculadas. */
+/** Copia as fotos escolhidas para a proposta (congeladas nela). Só fotos das OS vinculadas; pede também ver ordens, como a galeria. */
 export async function POST(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("orcamentos", "editar");
   if (guard.erro) return guard.resposta;
+  const guardOs = await exigirPermissao("ordens", "visualizar");
+  if (guardOs.erro) return guardOs.resposta;
   const { session } = guard;
   const empresaId = session.user!.empresaId;
   const { id } = await params;
