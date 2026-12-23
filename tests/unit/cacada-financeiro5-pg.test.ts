@@ -6,6 +6,7 @@
  *  - F5-4: o Editar avisa que o mês está fechado antes de a pessoa preencher.
  *  - F5-5: a conta da despesa de campo abre com o valor travado (o servidor já recusava).
  *  - F5-6: a conta cancelada pela alteração da compra não reabre em dobro.
+ *  - F5-7: pular, pausar, retomar e encerrar a repetição ficam no histórico de cada conta.
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/cacada-financeiro5-pg
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -235,5 +236,23 @@ describe.skipIf(!URL_PG)("Caçada do financeiro 5 (PostgreSQL real)", () => {
     // Excluída, a compra some e só o motivo fica na conta
     await prisma.contaPagar.update({ where: { id: atual.id }, data: { status: "CANCELADO", motivoCancelamento: "Compra PCI-2 excluída", recebimentoCompraId: null } });
     expect(await reabrir(atual.id)).toEqual([409, "A compra foi excluída. Lance a compra de novo."]);
+  });
+
+  it("F5-7: pular, pausar, retomar e encerrar a despesa que se repete ficam no histórico de cada conta, com quem fez", async () => {
+    const criada = await chamar("contas-pagar", "POST", {
+      descricao: "Internet", valorTotal: 200, dataVencimento: "2027-02-10", dataCompetencia: "2027-02-01", repeticao: { unidade: "MES", passo: 1, ocorrencias: 3, primeiroVencimento: "2027-02-10" },
+    });
+    expect(criada.status, JSON.stringify(criada.json)).toBe(201);
+    const id = criada.json.recorrenciaId as string;
+    const contas = await prisma.contaPagar.findMany({ where: { recorrenciaId: id }, orderBy: { recorrenciaNumero: "asc" }, select: { id: true } });
+    const eventos = async (n: number) => (await prisma.contaPagarEvento.findMany({ where: { contaPagarId: contas[n].id }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] })).map((e: any) => `${e.tipo}|${e.detalhe}|${e.usuarioId}`);
+    const acao = async (a: string) => expect((await chamar("contas-pagar/recorrencias/[id]/acao", "POST", { acao: a, motivo: "Trocou de operadora" }, { id })).status).toBe(200);
+    expect((await chamar("contas-pagar/[id]/pular", "POST", { motivo: "Mês sem uso" }, { id: contas[0].id })).status).toBe(200);
+    await acao("PAUSAR"); await acao("RETOMAR"); await acao("ENCERRAR");
+    expect(await eventos(0)).toEqual(["CANCELADA|Mês sem uso|uA"]);
+    expect(await eventos(2)).toEqual([
+      "CANCELADA|Despesa recorrente pausada: esta ocorrência não será cobrada.|uA", "DESCANCELADA|Despesa recorrente retomada.|uA",
+      "CANCELADA|Despesa recorrente encerrada: esta ocorrência não será cobrada.|uA",
+    ]);
   });
 });

@@ -224,7 +224,8 @@ export const observacaoAoCancelar = (atual: string | null | undefined, motivo: s
  * Cancela as ocorrências em aberto. O porquê do sistema vai para a observação, DEPOIS do que a pessoa escreveu (antes
  * o texto fixo apagava a observação, VF-31). `motivoCancelamento` só leva o motivo que a pessoa digitou (D12).
  */
-async function cancelarContas(empresaId: string, ids: string[], motivo: string, motivoCancelamento?: string) {
+async function cancelarContas(empresaId: string, ids: string[], motivo: string, o: { usuarioId?: string | null; motivoCancelamento?: string } = {}) {
+  const { usuarioId, motivoCancelamento } = o;
   if (ids.length === 0) return 0;
   return prisma.$transaction((tx) => comMesAberto(tx, empresaId, { pagar: { id: { in: ids } } }, async () => {
     const abertas = await tx.contaPagar.findMany({
@@ -239,20 +240,21 @@ async function cancelarContas(empresaId: string, ids: string[], motivo: string, 
         data: { status: "CANCELADO", observacao: observacaoAoCancelar(c.observacao, motivo), ...(motivoCancelamento && { motivoCancelamento }) },
       });
       canceladas += count;
+      if (count) await registrarEventoCP({ empresaId, contaPagarId: c.id, tipo: "CANCELADA", detalhe: motivoCancelamento || motivo, usuarioId }, tx);
     }
     return canceladas;
   }));
 }
 
 /** Pular UMA ocorrência: a conta é cancelada (status, nunca delete) e a regra continua valendo. */
-export async function pularOcorrencia(empresaId: string, contaId: string, motivoCancelamento?: string) {
+export async function pularOcorrencia(empresaId: string, contaId: string, motivoCancelamento?: string, usuarioId?: string | null) {
   const conta = await prisma.contaPagar.findFirst({ where: { id: contaId, empresaId } });
   if (!conta) throw new ErroRecorrencia("Conta não encontrada.", 404);
   if (!conta.recorrenciaId) throw new ErroRecorrencia("Esta conta não é de uma despesa recorrente.", 400);
   if (!ocorrenciaEditavel({ id: conta.id, refAno: conta.refAno, refMes: conta.refMes, status: conta.status, valorPago: Number(conta.valorPago) })) {
     throw new ErroRecorrencia(MSG_CONTA_PAGA, 409);
   }
-  await cancelarContas(empresaId, [conta.id], "Ocorrência pulada: a despesa recorrente continua valendo.", motivoCancelamento);
+  await cancelarContas(empresaId, [conta.id], "Ocorrência pulada: a despesa recorrente continua valendo.", { motivoCancelamento, usuarioId });
   return { ok: true };
 }
 
@@ -415,7 +417,7 @@ export async function pausarRecorrencia(empresaId: string, id: string, usuarioId
   const canceladas = await cancelarContas(
     empresaId,
     futurasEmAberto(await contasDaRecorrencia(id), competenciaCorrente()).map((c) => c.id),
-    MSG_PAUSADA,
+    MSG_PAUSADA, { usuarioId },
   );
   await prisma.contaPagarRecorrencia.update({ where: { id }, data: { situacao: "PAUSADA", pausadaEm: new Date() } });
   await naTrilha(regra, usuarioId, "Pausou a despesa recorrente", [`Contas futuras canceladas: ${canceladas}`]);
@@ -432,13 +434,13 @@ export async function retomarRecorrencia(empresaId: string, id: string, usuarioI
   if (regra.situacao === "ENCERRADA") throw new ErroRecorrencia(MSG_ENCERRADA, 409);
   const reabertas = await prisma.$transaction(async (tx) => {
     const { count } = await tx.contaPagarRecorrencia.updateMany({ where: { id, empresaId, situacao: "PAUSADA" }, data: { situacao: "ATIVA", pausadaEm: null } });
-    return count ? reabrirDaPausa(tx, empresaId, id) : 0;
+    return count ? reabrirDaPausa(tx, empresaId, id, usuarioId) : 0;
   });
   await naTrilha(regra, usuarioId, "Retomou a despesa recorrente", reabertas ? [`Contas da pausa reabertas: ${reabertas}`] : undefined);
   return { reabertas, contas: await gerarContasDaRecorrencia(id) };
 }
 
-async function reabrirDaPausa(tx: Prisma.TransactionClient, empresaId: string, recorrenciaId: string) {
+async function reabrirDaPausa(tx: Prisma.TransactionClient, empresaId: string, recorrenciaId: string, usuarioId?: string | null) {
   const { ano, mes } = competenciaCorrente();
   const canceladas = await tx.contaPagar.findMany({
     where: { empresaId, recorrenciaId, status: "CANCELADO", valorPago: 0, observacao: { endsWith: MSG_PAUSADA }, dataVencimento: { gte: new Date(Date.UTC(ano, mes - 1, 1)) } },
@@ -447,6 +449,7 @@ async function reabrirDaPausa(tx: Prisma.TransactionClient, empresaId: string, r
   for (const c of canceladas) {
     await tx.contaPagar.update({ where: { id: c.id }, data: { status: "PENDENTE", observacao: c.observacao!.slice(0, -MSG_PAUSADA.length).trimEnd() || null } });
     await recalcularContaPagar(c.id, tx);
+    await registrarEventoCP({ empresaId, contaPagarId: c.id, tipo: "DESCANCELADA", detalhe: "Despesa recorrente retomada.", usuarioId }, tx);
   }
   return canceladas.length;
 }
@@ -462,7 +465,7 @@ export async function encerrarRecorrencia(empresaId: string, id: string, motivo?
   const canceladas = await cancelarContas(
     empresaId,
     futurasEmAberto(await contasDaRecorrencia(id), competenciaCorrente()).map((c) => c.id),
-    "Despesa recorrente encerrada: esta ocorrência não será cobrada.",
+    "Despesa recorrente encerrada: esta ocorrência não será cobrada.", { usuarioId },
   );
   await prisma.contaPagarRecorrencia.update({
     where: { id },
@@ -541,7 +544,7 @@ export async function atualizarRecorrencia(empresaId: string, id: string, d: Par
   const geradas = await gerarContasDaRecorrencia(id);
   // término pode ter encolhido: o que ficou fora da regra sai do caminho
   const fora = await ocorrenciasForaDaRegra(atualizada, alvo);
-  const canceladas = await cancelarContas(empresaId, fora, "Fora do período da despesa recorrente: ocorrência cancelada.");
+  const canceladas = await cancelarContas(empresaId, fora, "Fora do período da despesa recorrente: ocorrência cancelada.", { usuarioId });
   return { atualizadas: futuras.length, geradas, canceladas };
 }
 
@@ -686,7 +689,7 @@ export async function editarOcorrenciaComEscopo(
     // O término novo: nasce o que passou a caber e sai do caminho o que ficou depois do fim
     const atualizada = await buscarRegra(empresaId, conta.recorrenciaId);
     await gerarContasDaRecorrencia(atualizada.id);
-    await cancelarContas(empresaId, await ocorrenciasForaDaRegra(atualizada, competenciaCorrente()), "Fora do período da despesa recorrente: ocorrência cancelada.");
+    await cancelarContas(empresaId, await ocorrenciasForaDaRegra(atualizada, competenciaCorrente()), "Fora do período da despesa recorrente: ocorrência cancelada.", { usuarioId });
   }
   return { alcancadas: alcance.length };
 }
