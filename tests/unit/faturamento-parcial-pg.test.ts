@@ -211,7 +211,7 @@ describe.skipIf(!URL_PG)("Faturamento parcial (PostgreSQL real)", () => {
   it("o saldo manda: acima do saldo → 409 e nada criado; 1 centavo de folga fecha; corpo inválido → 400", async () => {
     const orc = await novoOrcamento();
     expect(await faturarOrc(orc.id, { parcial: { valor: 400 } })).toMatchObject({ status: 201 });
-    expect(await faturarOrc(orc.id, { parcial: { valor: 600.02 } })).toMatchObject({ status: 409, json: { erro: "A parte (600.02) passa do saldo a faturar (600.00)." } });
+    expect(await faturarOrc(orc.id, { parcial: { valor: 600.02 } })).toMatchObject({ status: 409, json: { erro: "A parte (R$ 600,02) passa do saldo a faturar (R$ 600,00)." } });
     expect(await faturarOrc(orc.id, { parcial: { percentual: 61 } })).toMatchObject({ status: 409, json: { erro: expect.stringMatching(/passa do saldo/) } });
     expect(await faturarOrc(orc.id, { parcial: { percentual: 101 } })).toMatchObject({ status: 400, json: { erro: expect.stringMatching(/^Pedido inválido/) } });
     expect(await faturarOrc(orc.id, { parcial: { valor: -1 } })).toMatchObject({ status: 400 });

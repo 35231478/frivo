@@ -47,6 +47,13 @@ export const MESES_POR_PERIODICIDADE: Record<string, number> = { MENSAL: 1, BIME
 export const PERIODICIDADES_COBRANCA = ["MENSAL", "BIMESTRAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL"] as const;
 export const passoCobranca = (periodicidade: string | null | undefined) => MESES_POR_PERIODICIDADE[periodicidade ?? ""] ?? 1;
 
+/**
+ * D1: o valor é o de cada cobrança; no total, o equivalente em `meses` meses (trimestral de R$ 900: 300 por mês, 3.600 por
+ * ano). O ano sai dos valores cheios, e não do mês já arredondado (1.000 por trimestre são 4.000 no ano, não 3.999,96).
+ */
+export const equivalenteEmMeses = (grupos: readonly { periodicidade: string | null; _sum: { valorMensal: unknown } }[], meses: number) =>
+  Math.round(grupos.reduce((s, g) => s + (Number(g._sum.valorMensal ?? 0) * meses) / passoCobranca(g.periodicidade), 0) * 100) / 100;
+
 /** "por mês" · "a cada 3 meses" · "por ano" */
 export function textoFrequencia(passo: number): string {
   if (passo <= 1) return "por mês";
@@ -163,6 +170,18 @@ export const valorMensalDe = (c: Pick<CobrancaContrato, "valorMensal">) => (c.va
 export const diaFaturamentoDe = (c: Pick<CobrancaContrato, "diaFaturamento" | "diaFixoMes" | "diaVencimento">, diaCliente?: number | null) =>
   c.diaFaturamento ?? c.diaFixoMes ?? c.diaVencimento ?? diaCliente ?? 1;
 
+/**
+ * Os dias depois do dia de faturamento. Os dias informados valem (até 0). Sem dias, vence no próprio dia, como sempre:
+ * o de faturamento do contrato, o dia fixo ou de vencimento dele, ou o do cliente. Só o dia de faturamento 1 (o de
+ * fábrica no cliente) não é prazo: 30 dias depois, e não o 1º dia da competência (padrão Conta Azul).
+ */
+export const PRAZO_PADRAO_DIAS = 30;
+export function diasDoPrazo(c: Pick<CobrancaContrato, "diasAposVencimento" | "diaFaturamento" | "diaFixoMes" | "diaVencimento">, diaCliente?: number | null): number {
+  if (c.diasAposVencimento != null) return c.diasAposVencimento;
+  if (c.diaFaturamento == null && (c.diaFixoMes ?? c.diaVencimento) != null) return 0;
+  return (c.diaFaturamento ?? diaCliente ?? 1) > 1 ? 0 : PRAZO_PADRAO_DIAS;
+}
+
 /** Vencimento da previsão de uma competência (mes 1–12): dia de faturamento + regra de vencimento + dia não útil */
 export function vencimentoDaCompetencia(
   c: Omit<CobrancaContrato, "numero" | "dataInicio" | "dataFim" | "valorMensal" | "periodicidade"> & { dataInicio?: Date | null },
@@ -177,7 +196,7 @@ export function vencimentoDaCompetencia(
   const diaFat = diaFaturamentoDe(c, diaCliente);
   const venc = c.tipoVencimento === "DIA_FIXO_MES" && c.diaFixoMes
     ? diaDoMes(ano, mes0, c.diaFixoMes)
-    : addDays(diaDoMes(ano, mes0, diaFat), c.diasAposVencimento ?? 0);
+    : addDays(diaDoMes(ano, mes0, diaFat), diasDoPrazo(c, diaCliente));
   return ajustarDiaNaoUtil(venc, c.ajusteFinsDeSemana);
 }
 

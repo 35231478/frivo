@@ -76,9 +76,9 @@ describe.skipIf(!URL_PG)("Caça aos fluxos, rodada 2 (PostgreSQL real)", () => {
     expect((await chamar("contratos/[id]", "PUT", { id }, { ...corpo, itens: item(1500), aplicarValor: "PROXIMA" })).status).toBe(200);
     expect(await previsoes(id)).toEqual([["PREVISTO", 1500], ["PREVISTO", 1000]]);
 
-    // Suspender e reativar não perde o combinado
+    // Suspender e reativar não perde o combinado (a parcela do mês fica, como no Conta Azul; a seguinte sai e volta)
     expect((await chamar("contratos/[id]/status", "PATCH", { id }, { status: "SUSPENSO" })).status).toBe(200);
-    expect((await previsoes(id))[0][0]).toBe("CANCELADO");
+    expect(await previsoes(id)).toEqual([["PREVISTO", 1500], ["CANCELADO", 1000]]);
     expect((await chamar("contratos/[id]/status", "PATCH", { id }, { status: "ATIVO" })).status).toBe(200);
     expect(await previsoes(id)).toEqual([["PREVISTO", 1500], ["PREVISTO", 1000]]);
 
@@ -97,6 +97,34 @@ describe.skipIf(!URL_PG)("Caça aos fluxos, rodada 2 (PostgreSQL real)", () => {
     await chamar("contratos/[id]/status", "PATCH", { id }, { status: "SUSPENSO" });
     await chamar("contratos/[id]/status", "PATCH", { id }, { status: "ATIVO" });
     expect(await previsoes(id)).toEqual([["PREVISTO", 1200], ["PREVISTO", 1200]]);
+  });
+
+  it("FX-11 com o #1348: parcela de valor próprio com dois itens e desconto; fatura, nota e conta no mesmo valor", async () => {
+    const { reajustarItens, totaisDoContrato } = await import("@/lib/contratos/itens");
+    const doContrato = [{ descricao: "Locação", quantidade: 3, valorUnitario: 333.33 }, { descricao: "Visita", quantidade: 7, valorUnitario: 11.11 }];
+    const d = { descontoTipo: "PERCENTUAL", desconto: 7.5 };
+    const { id, corpo } = await novoContrato({ itens: doContrato, ...d });
+    // Só a próxima: 1.234,57 − 7,5% = 1.141,98 (os itens do contrato continuam)
+    expect((await chamar("contratos/[id]", "PUT", { id }, { ...corpo, itens: item(1234.57), ...d, aplicarValor: "PROXIMA" })).status).toBe(200);
+    const parcela = (await previsoes(id))[0][1] as number;
+    expect(parcela).toBe(1141.98);
+    expect((await linhaDoMes(id)).valor).toBe(parcela);
+    const f = await faturar(id);
+    expect(f.status, JSON.stringify(f.json)).toBeLessThan(300);
+    const fatura = await prisma.medicao.findFirst({ where: { contratoId: id, status: { not: "CANCELADA" } }, include: { itens: { orderBy: { ordem: "asc" } } } });
+    const linhas = fatura.itens.map((i: any) => Number(i.valorTotal));
+    const desconto = Number(fatura.valorTotal) - Number(fatura.valorLiquido);
+    // A soma das linhas menos o desconto é a parcela; o desconto é o do contrato (a sobra de centavo não vai para ele)
+    const base = reajustarItens(doContrato as any, { tipo: "PERCENTUAL", valor: 7.5 }, parcela);
+    expect(Math.round(desconto * 100)).toBe(Math.round(totaisDoContrato(base.itens, base.desconto).desconto * 100));
+    expect(Math.round((linhas.reduce((s: number, v: number) => s + v, 0) - desconto) * 100)).toBe(Math.round(parcela * 100));
+    expect(Number(fatura.valorLiquido)).toBe(parcela);
+    // A sobra fica na maior linha: a menor vale quantidade × unitário
+    const menor = fatura.itens.reduce((m: any, i: any) => (Number(i.valorTotal) < Number(m.valorTotal) ? i : m));
+    expect(Number(menor.valorTotal)).toBe(Math.round(Number(menor.quantidade) * Number(menor.valorUnitario) * 100) / 100);
+    // A conta (e o boleto, que sai dela) cobra o mesmo valor da fatura e da nota (sem retenção)
+    const contas = await prisma.contaReceber.findMany({ where: { medicaoId: fatura.id, excluidaEm: null } });
+    expect(contas.map((c: any) => Number(c.valor))).toEqual([parcela]);
   });
 
   it("FX-20: receber pela fatura exige a conta de recebimento, e o dinheiro entra nela", async () => {
@@ -295,17 +323,33 @@ describe.skipIf(!URL_PG)("Caça aos fluxos, rodada 2 (PostgreSQL real)", () => {
   });
 });
 
-describe("itensDaParcela", () => {
-  it("fecha exatamente no valor da parcela, com e sem desconto", async () => {
-    const { itensDaParcela, subtotalDoItem } = await import("@/lib/contratos/itens");
+// FX-11 com o #1348: uma regra só (mensalidadePrevista). A sobra de centavos vai para a maior linha, nunca para o desconto
+describe("valor da parcela na fatura (mensalidadePrevista)", () => {
+  it("fecha exatamente no valor da parcela, com e sem desconto; a sobra fica na maior linha e o desconto é o do contrato", async () => {
+    const { mensalidadePrevista, reajustarItens, subtotalDoItem, totaisDoContrato } = await import("@/lib/contratos/itens");
+    const { totaisDaNota } = await import("@/lib/nfse/totais-nota");
     const itens = [{ descricao: "A", quantidade: 3, valorUnitario: 333.33 }, { descricao: "B", quantidade: 7, valorUnitario: 11.11 }] as any[];
+    const c = (v: number) => Math.round(v * 100);
+    let comSobra = 0;
     for (const d of [{ tipo: null, valor: null }, { tipo: "PERCENTUAL", valor: 7.5 }, { tipo: "VALOR", valor: 50 }] as any[]) {
       for (const valor of [1500, 1234.57, 499.99]) {
-        const r = itensDaParcela(itens, d, valor);
-        const soma = r.itens.reduce((s, i) => s + subtotalDoItem(i), 0);
-        expect(Math.round((soma - r.desconto) * 100)).toBe(Math.round(valor * 100));
+        const r = mensalidadePrevista(itens, d, valor);
+        const soma = r.linhas.reduce((s, l) => s + c(l.subtotal), 0);
+        // fatura: as linhas menos o desconto dão a parcela, sem um centavo de diferença
+        expect(soma - c(r.desconto)).toBe(c(valor));
+        // o desconto é o do contrato sobre os itens na proporção: a sobra não entra nele
+        const base = reajustarItens(itens, d, valor);
+        expect(r.desconto).toBe(totaisDoContrato(base.itens, base.desconto).desconto);
+        // só a maior linha pode ter a sobra; as outras valem quantidade × unitário
+        const maior = r.linhas.reduce((m, l) => (subtotalDoItem(l) > subtotalDoItem(m) ? l : m));
+        for (const l of r.linhas) if (l !== maior) expect(l.subtotal).toBe(subtotalDoItem(l));
+        if (maior.subtotal !== subtotalDoItem(maior)) comSobra++;
+        // nota: valor dos serviços e desconto da fatura; sem retenção, o líquido é a mesma parcela (a conta e o boleto)
+        expect(totaisDaNota({ valorServicos: soma / 100, valorDesconto: r.desconto, aliquotaIss: 5, issRetido: false }).liquido).toBe(valor);
       }
     }
+    // a conferência acima passou de fato por casos com sobra
+    expect(comSobra).toBeGreaterThan(0);
   });
   it("lê o valor próprio na linha do tempo e esquece quando o contrato muda todas", async () => {
     const { detalheSoEstaParcela, valorProprioDaParcela } = await import("@/lib/contratos/valor-contrato");

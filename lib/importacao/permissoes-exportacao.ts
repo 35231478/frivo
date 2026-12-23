@@ -1,4 +1,4 @@
-import type { Requisito } from "@/lib/cadastros/registro";
+import { CADASTROS, type Requisito } from "@/lib/cadastros/registro";
 import type { EntidadeImportacao } from "@/lib/importacao/entidades";
 
 // Fora de lib/importacao/entidades para o alto das listas saber quem baixa a planilha sem levar junto as colunas, os
@@ -27,4 +27,8 @@ export const PERMISSOES_EXPORTACAO: Record<EntidadeImportacao, Requisito> = {
   receitas: [["financeiro", "contasReceber"]],
   // Despesas: só lança; a mesma permissão de criar conta a pagar (o botão Nova despesa)
   despesas: [["financeiro", "fluxoCaixa"]],
+  // Plano de categorias e centros de custo: quem lê o cadastro (Configurações); contas financeiras: a lista do Financeiro
+  "categorias-financeiras": CADASTROS["categorias-financeiras"].permissoes.listar,
+  "centros-custo": CADASTROS["centros-custo"].permissoes.listar,
+  "contas-bancarias": CADASTROS["contas-bancarias"].permissoes.listar,
 };

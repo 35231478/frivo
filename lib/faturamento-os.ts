@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { precosAprovadosNaOs } from "@/lib/faturamento/fatura";
 
 export interface MedicaoDaOs {
   id: string;
@@ -120,7 +121,7 @@ export async function travarParaFaturar(tx: Prisma.TransactionClient, o: {
  * A mensalidade do contrato NUNCA entra aqui: ela é cobrada pelo faturamento mensal do contrato.
  */
 export async function itensFaturaveisDaOs(osId: string, op: { semMaterialCampo?: boolean } = {}) {
-  const [itens, adicionais] = await Promise.all([
+  const [executados, adicionais, os] = await Promise.all([
     prisma.osItemOrcamento.findMany({
       // PJ4.2 (item 17): o material de campo do contrato que escolheu como cobrá-lo tem caminho próprio (fatura do mês
       // ou fatura dos materiais): a consolidação dos serviços da OS não o leva
@@ -133,22 +134,45 @@ export async function itensFaturaveisDaOs(osId: string, op: { semMaterialCampo?:
       // o id desempata dois adicionais do mesmo instante (a ordem não muda de uma leitura para outra)
       orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
     }),
+    // Orçamento de ponta a ponta (22/12): o item que veio do orçamento é cobrado pelo preço que o cliente aprovou
+    // (desconto de cada grupo e ISS), não pelo preço de lista copiado no "Gerar OS"
+    prisma.ordemServico.findUnique({ where: { id: osId }, select: { orcamentoOrigem: { select: SELECT_ORC_DA_OS } } }),
   ]);
-  return { itens, adicionais };
+  return { itens: comPrecoAprovado(executados, orcamentoDaOs(os)), adicionais };
+}
+
+type ItemExecutado = Prisma.OsItemOrcamentoGetPayload<{ include: { orcamentoServico: { select: { servicoId: true } } } }>;
+type OrcamentoDeOrigem = Parameters<typeof precosAprovadosNaOs>[1];
+/** O orçamento de origem que dá o preço aprovado: só o comum (o de contrato e o de venda faturada não mudam o preço) */
+const orcamentoDaOs = (os: { orcamentoOrigem: (NonNullable<OrcamentoDeOrigem> & { tipo: string }) | null } | null): OrcamentoDeOrigem =>
+  os?.orcamentoOrigem?.tipo === "COMUM" ? os.orcamentoOrigem : null;
+
+/**
+ * Os itens executados pelo preço aprovado no orçamento (precosAprovadosNaOs). O preço de cada item depende dos outros
+ * do mesmo grupo (o total aprovado é repartido entre eles): aplicar sempre depois de escolher os itens que vão cobrar.
+ */
+export function comPrecoAprovado(executados: ItemExecutado[], orc: OrcamentoDeOrigem): ItemExecutado[] {
+  const precos = precosAprovadosNaOs(executados, orc);
+  return executados.map((it, k) => {
+    const p = precos[k];
+    return p ? { ...it, valorTotal: new Prisma.Decimal(p.valorTotal), valorUnitario: new Prisma.Decimal(p.valorUnitario) } : it;
+  });
 }
 
 /**
  * O mesmo de `itensFaturaveisDaOs` para muitas OS de uma vez: 2 consultas por lote de OS no lugar de 2 por OS (o
  * "A faturar" de uma empresa grande tem milhares de OS concluídas no ano). Cada OS recebe os itens e os adicionais na
  * mesma ordem da consulta de uma OS só; a OS sem nada a cobrar vem com as duas listas vazias.
+ * `itens` vem pelo preço aprovado, como em `itensFaturaveisDaOs` sem filtro; `executados` (preço de lista) e `orcamento`
+ * servem a quem tira o material de campo: o preço aprovado é refeito com o que sobrou (comPrecoAprovado).
  */
 export async function itensFaturaveisDasOs(osIds: string[]) {
-  type Itens = Awaited<ReturnType<typeof itensFaturaveisDaOs>>;
-  const saida = new Map<string, Itens>(osIds.map((id) => [id, { itens: [], adicionais: [] }]));
+  type Itens = Awaited<ReturnType<typeof itensFaturaveisDaOs>> & { executados: ItemExecutado[]; orcamento: OrcamentoDeOrigem };
+  const saida = new Map<string, Itens>(osIds.map((id) => [id, { itens: [], adicionais: [], executados: [], orcamento: null }]));
   const unicos = [...saida.keys()];
   for (let i = 0; i < unicos.length; i += LOTE_OS) {
     const lote = unicos.slice(i, i + LOTE_OS);
-    const [itens, adicionais] = await Promise.all([
+    const [itens, adicionais, origens] = await Promise.all([
       prisma.osItemOrcamento.findMany({
         where: { ordemServicoId: { in: lote }, executado: true }, orderBy: [{ ordem: "asc" }, { id: "asc" }],
         include: { orcamentoServico: { select: { servicoId: true } } },
@@ -157,12 +181,45 @@ export async function itensFaturaveisDasOs(osIds: string[]) {
         where: { ordemServicoId: { in: lote }, statusCobranca: "COBRAR", valor: { gt: 0 } },
         orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
       }),
+      // Só as OS geradas de orçamento (o resto não muda de preço)
+      prisma.ordemServico.findMany({
+        where: { id: { in: lote }, orcamentoOrigemId: { not: null } }, select: { id: true, orcamentoOrigem: { select: SELECT_ORC_DA_OS } },
+      }),
     ]);
-    for (const it of itens) saida.get(it.ordemServicoId)?.itens.push(it);
+    for (const it of itens) saida.get(it.ordemServicoId)?.executados.push(it);
     for (const ad of adicionais) saida.get(ad.ordemServicoId)?.adicionais.push(ad);
+    for (const o of origens) { const s = saida.get(o.id); if (s) s.orcamento = orcamentoDaOs(o); }
   }
+  for (const s of saida.values()) s.itens = comPrecoAprovado(s.executados, s.orcamento);
   return saida;
 }
+
+/** Os itens da OS pelo preço aprovado no orçamento de origem: o total e o executado (os cartões da aba Cobrança da OS) */
+export async function itensAprovadosDaOs(db: Db, osId: string): Promise<{ orcado: number; executado: number } | null> {
+  const os = await db.ordemServico.findUnique({
+    where: { id: osId },
+    select: {
+      orcamentoOrigem: { select: SELECT_ORC_DA_OS },
+      itensOrcamento: { select: { descricao: true, quantidade: true, valorTotal: true, orcamentoServicoId: true, tipo: true, produtoId: true, executado: true } },
+    },
+  });
+  if (!os) return null;
+  const orc = os.orcamentoOrigem?.tipo === "COMUM" ? os.orcamentoOrigem : null;
+  const precos = precosAprovadosNaOs(os.itensOrcamento, orc);
+  let orcado = 0; let executado = 0;
+  os.itensOrcamento.forEach((it, k) => {
+    const v = precos[k]?.valorTotal ?? Number(it.valorTotal);
+    orcado += v; if (it.executado) executado += v;
+  });
+  return { orcado: Math.round(orcado * 100) / 100, executado: Math.round(executado * 100) / 100 };
+}
+
+/** O orçamento de origem como o faturamento da OS lê (lib/faturamento/fatura › precosAprovadosNaOs) */
+const SELECT_ORC_DA_OS = {
+  tipo: true, descontoServicos: true, tipoDescontoServicos: true, descontoProdutos: true, tipoDescontoProdutos: true, issAliquota: true,
+  servicos: { select: { id: true, descricao: true, quantidade: true, valorUnitario: true, valorTotal: true } },
+  produtos: { select: { descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, produtoId: true } },
+} as const;
 
 /* ───────────────────────── P5 — faturamento parcial ───────────────────────── */
 
@@ -210,6 +267,8 @@ export async function medicoesDaOrigem(db: Db, origem: { orcamentoId?: string | 
 
 export interface FaturamentoDaOrigem {
   total: number; faturado: number; saldo: number;
+  /** Só na OS: o valor dos itens pelo preço que o cliente aprovou no orçamento de origem (todos e os executados) */
+  itensAprovados?: { orcado: number; executado: number } | null;
   faturas: { id: string; numero: string; status: string; valor: number; parcial: boolean; percentual: number | null; criadoEm: string; nfNumero: string | null }[];
   /** Medição NÃO avulsa viva (medição de contrato / manual) que já cobre a origem: a origem conta como faturada por inteiro */
   outra: MedicaoDaOs | null;
@@ -232,7 +291,9 @@ export async function faturamentoDaOrigem(db: Db, origem: { orcamentoId?: string
   const faturado = outra || cheia ? Math.max(Number(total), somaAvulsas) : somaAvulsas;
   const saldo = Math.round(Math.max(0, Number(total) - faturado) * 100) / 100;
   const resumo = (m: MedicaoFat): MedicaoDaOs => ({ id: m.id, numero: m.numero, tokenPublico: m.tokenPublico, avulsa: m.avulsa });
+  const itensAprovados = origem.osId && !origem.orcamentoId ? await itensAprovadosDaOs(db, origem.osId) : null;
   return {
+    itensAprovados,
     total: Math.round(Number(total) * 100) / 100, faturado, saldo, outra: outra ? resumo(outra) : null,
     ultima: avulsas.length ? resumo(avulsas[avulsas.length - 1]) : null,
     faturas: avulsas.map((m) => ({

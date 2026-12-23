@@ -187,12 +187,32 @@ async function refazerConta(tx: Prisma.TransactionClient, empresaId: string, con
     const cats = [...new Set(await Promise.all(ds.map((d) => categoriaDaDespesa(tx, empresaId, d.categoria as CategoriaDespesa))))];
     categoriaId = cats.length === 1 ? cats[0] : await categoriaDoGrupo(tx, empresaId);
   }
+  // Competência = o dia da despesa (a mais recente, no grupo), como a despesa paga pela empresa: sem ela, a DRE punha
+  // os gastos de fevereiro no mês do reembolso (o 5º dia útil de março)
+  const dataCompetencia = ds[ds.length - 1].data;
   await tx.contaPagar.update({
     where: { id: contaId },
-    data: { valorTotal: total, saldoRestante: total, descricao, categoriaId, observacao: `Despesas reembolsadas:\n${linhas.join("\n")}`.slice(0, 4000) },
+    data: { valorTotal: total, saldoRestante: total, descricao, categoriaId, dataCompetencia, observacao: `Despesas reembolsadas:\n${linhas.join("\n")}`.slice(0, 4000) },
   });
   // Rateio (P3): a conta que alguém rateou acompanha o valor novo, na proporção (e a categoria segue a maior linha)
   await acompanharValorNoRateioPagar(tx, { empresaId, contaId, novoTotal: total });
+}
+
+/**
+ * O escritório corrigiu uma despesa já aprovada: a conta do reembolso é refeita. A conta só desta despesa segue a
+ * categoria nova (a do grupo o `refazerConta` já acerta). false = a conta foi paga no meio: quem chama desfaz tudo.
+ * Quem chama já travou o colaborador.
+ */
+export async function recalcularReembolso(tx: Prisma.TransactionClient, p: { empresaId: string; contaId: string; tecnicoId: string; categoriaNova: CategoriaDespesa | null }): Promise<boolean> {
+  await tx.$queryRaw`SELECT id FROM contas_pagar WHERE id = ${p.contaId} AND empresa_id = ${p.empresaId} FOR UPDATE`;
+  const conta = await tx.contaPagar.findFirst({ where: { id: p.contaId, empresaId: p.empresaId }, select: { status: true, valorPago: true, reembolsoTipo: true } });
+  if (!conta || conta.status !== "PENDENTE" || Number(conta.valorPago) > 0) return false;
+  if (p.categoriaNova && conta.reembolsoTipo !== "AGRUPADO") {
+    await tx.contaPagar.update({ where: { id: p.contaId }, data: { categoriaId: await categoriaDaDespesa(tx, p.empresaId, p.categoriaNova) } });
+  }
+  const t = await tx.tecnico.findFirst({ where: { id: p.tecnicoId, empresaId: p.empresaId }, select: { nome: true } });
+  await refazerConta(tx, p.empresaId, p.contaId, t?.nome ?? "Colaborador");
+  return true;
 }
 
 /** A conta aberta do grupo do colaborador naquele dia (não paga, nem em parte) */

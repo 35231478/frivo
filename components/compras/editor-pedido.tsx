@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
+import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { SugestoesCompra, useSugestoesCompra } from "@/components/compras/sugestoes-compra";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
 import { formatarData, formatarMoeda } from "@/lib/utils";
@@ -42,9 +43,11 @@ const fmtDica = { moeda: formatarMoeda, data: (d: string | Date) => formatarData
  * inline depois de "Solicitado": itens (produto, descrição, qtd, un.), valor estimado com a dica da
  * última compra, prazo, comprador (só quem tem Compras), fornecedor, motivo (avulso) e observação.
  */
-export function EditorPedido({ pedido, ordemServicoId, orcamentoId, projetoId, avulso, onSalvo, onCancelar }: {
+export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, projetoId, avulso, onSalvo, onCancelar }: {
   /** Editando este pedido; sem ele, cria um novo */
   pedido?: PedidoTela;
+  /** Duplicar: um pedido novo que começa com os itens deste */
+  modelo?: PedidoTela;
   ordemServicoId?: string;
   orcamentoId?: string;
   /** Projetos O-3: o pedido nasce na aba Materiais da obra */
@@ -57,18 +60,17 @@ export function EditorPedido({ pedido, ordemServicoId, orcamentoId, projetoId, a
   const editando = !!pedido;
   const ehAvulso = editando ? pedido.origem.tipo === "AVULSO" : !!avulso;
   const { itens: produtos } = useCadastro("produtos");
-  const { itens: fornecedores } = useCadastro("fornecedores");
   const [compradores, setCompradores] = useState<{ id: string; nome: string }[] | null>(null);
   const [ultimas, setUltimas] = useState<Record<string, UltimaCompra | null>>({});
   // Sugestão do estoque: só no pedido avulso novo, que é o de reposição
   const sugestoes = useSugestoesCompra(!editando && ehAvulso);
 
-  const [itens, setItens] = useState<ItemForm[]>(() => (pedido ? pedido.itens.map(doPedido) : [novoItem()]));
+  const [itens, setItens] = useState<ItemForm[]>(() => (pedido ? pedido.itens.map(doPedido) : modelo ? modelo.itens.map((i) => ({ ...doPedido(i), id: null })) : [novoItem()]));
   const [prazo, setPrazo] = useState(pedido?.prazoNecessario ?? "");
-  const [compradorId, setCompradorId] = useState(pedido?.comprador?.id ?? "");
-  const [fornecedorId, setFornecedorId] = useState(pedido?.fornecedor?.id ?? "");
-  const [motivo, setMotivo] = useState(pedido?.motivo ?? (ehAvulso ? MOTIVO_AVULSO_PADRAO : ""));
-  const [observacao, setObservacao] = useState(pedido?.observacao ?? "");
+  const [compradorId, setCompradorId] = useState((pedido ?? modelo)?.comprador?.id ?? "");
+  const [fornecedorId, setFornecedorId] = useState((pedido ?? modelo)?.fornecedor?.id ?? "");
+  const [motivo, setMotivo] = useState((pedido ?? modelo)?.motivo ?? (ehAvulso ? MOTIVO_AVULSO_PADRAO : ""));
+  const [observacao, setObservacao] = useState((pedido ?? modelo)?.observacao ?? "");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
@@ -259,7 +261,8 @@ export function EditorPedido({ pedido, ordemServicoId, orcamentoId, projetoId, a
           )}
         </FormField>
         <FormField label="Fornecedor" hint="Quem recebe o PC por e-mail/WhatsApp">
-          <SeletorCadastro entidade="fornecedores" itens={fornecedores} valor={fornecedorId} vazio="A definir" editavel onChange={(v) => setFornecedorId(v)} />
+          {/* Cadastro único, fase 2: busca em todos os cadastros; quem é só Cliente ganha a etiqueta Fornecedor ao salvar */}
+          <CampoCadastro papel="fornecedor" value={fornecedorId} placeholder="A definir" editavel onChange={(v) => setFornecedorId(v)} nome="fornecedorId" />
         </FormField>
         {ehAvulso && (
           <FormField label="Motivo (pedido avulso)">

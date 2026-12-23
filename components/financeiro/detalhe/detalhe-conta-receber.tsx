@@ -97,7 +97,7 @@ export interface DetalheConta {
   boletoBanco?: string | null;
   valorPerda?: number | null; recorrenciaId?: string | null; recorrenciaProximas?: number; recorrente?: boolean;
   projetoId?: string | null; projetoMedicaoId?: string | null; projetoMedicaoNumero?: number | null; projetoRetencao?: boolean | null;
-  contexto?: { interAtivo: boolean; remetente: { empresa: string; pix: string | null } | null; contaPadraoId: string | null };
+  contexto?: { interAtivo: boolean; remetente: { empresa: string; pix: string | null; emailAtivo?: boolean } | null; contaPadraoId: string | null };
 }
 
 /** As ações da conta montadas pelo detalhe (a conta aberta fora da página da lista: link direto, aba Cobrança da OS) */
@@ -615,7 +615,7 @@ function Avisos({ d, onAbrirConta }: { d: DetalheConta; onAbrirConta: (id: strin
 /* ───────── A tabela do recebimento e o "Ações ▾" de cada linha ───────── */
 
 function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirConta: (id: string) => void): LinhaMovimento[] {
-  const { regras, abrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco } = acoes;
+  const { regras, abrir, reabrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco } = acoes;
   const sv = statusVisualReceber(d.status, d.dataVencimento);
   const nomeConta = d.contaBancaria ? `${d.contaBancaria.nome}${d.contaBancaria.ativo ? "" : " (inativa)"}` : d.banco ?? "—";
   const temBoleto = !!d.boleto && d.boleto.status !== "CANCELADO";
@@ -743,9 +743,10 @@ function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirCont
     linhas.push({
       id: "cancelada", vencimento: data(d.dataVencimento), forma: forma(d.formaPagamento), conta: nomeConta, valor: d.valor, juros: 0, desconto: 0,
       situacao: { rotulo: sv.label, classe: sv.classe, detalhe: d.canceladaEm ? `em ${formatarData(d.canceladaEm)}` : undefined },
-      acoes: menu("cancelada", (f) => (
+      acoes: menu("cancelada", (f) => (<>
+        <ItemMenu icone={RotateCcw} onClick={() => { f(); void reabrir(); }} id="reabrir">Reabrir lançamento</ItemMenu>
         <ItemMenu icone={Trash2} onClick={() => { f(); abrir("excluir"); }} desabilitado={!!regras.naoExcluir} motivo={regras.naoExcluir} perigo id="excluir">{d.lancamentoId ? "Excluir parcela" : "Excluir"}</ItemMenu>
-      )),
+      </>)),
     });
   }
   return linhas;

@@ -39,6 +39,8 @@ export const VARIAVEIS_DISPONIVEIS = [
   "mensagem_pacote", "link_pacote",
   // NFS-e "Enviar por e-mail" (Frente F, item 3b): o número da nota e a referência
   "numero_nota", "referencia",
+  // Auditoria Field, lote 9: a nova data da visita remarcada pela lista de Atividades
+  "data_visita",
 ] as const;
 
 /** Cores dos modelos (os tokens do sistema; nada de hex solto no texto) */
@@ -60,19 +62,19 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   // Anotações 01/12 (D3): o aviso ao escritório (contrato sem vigência confirmada; ART nova recebida pelo link)
   { tipo: "ART_ESCRITORIO", nome: "Aviso da ART ao escritório", assunto: "ART {{art_numero}} — {{cliente_nome}}: {{mensagem_escritorio}}",
     corpo: "<p><strong>{{mensagem_escritorio}}</strong></p><p>ART <strong>{{art_numero}}</strong> (término {{art_termino}}) — {{cliente_nome}}.</p>{{dados_art}}" },
-  { tipo: "BOLETO_EMITIDO", nome: "Boleto Emitido", assunto: "Boleto de {{descricao}} — vencimento {{vencimento}}",
+  { tipo: "BOLETO_EMITIDO", nome: "Boleto emitido", assunto: "Boleto de {{descricao}} — vencimento {{vencimento}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>O boleto de <strong>{{descricao}}</strong>, no valor de <strong>{{valor}}</strong>, vence em <strong>{{vencimento}}</strong>.</p><p>Linha digitável:</p><p style="font-family:monospace;word-break:break-all">{{linha_digitavel}}</p>{{pix_boleto}}`,
     botaoLabel: "Baixar boleto", botaoVar: "link_boleto" },
-  { tipo: "LEMBRETE_VENCIMENTO", nome: "Lembrete de Vencimento", assunto: "Lembrete: cobrança vence {{prazo_vencimento}} — {{empresa_nome}}",
+  { tipo: "LEMBRETE_VENCIMENTO", nome: "Lembrete de vencimento", assunto: "Lembrete: cobrança vence {{prazo_vencimento}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A cobrança de <strong>{{descricao}}</strong>, no valor de <strong>{{valor}}</strong>, vence <strong>{{prazo_vencimento}}</strong> ({{vencimento}}).</p><p style="${APOIO}">Se o pagamento já foi feito, desconsidere esta mensagem.</p>`,
     botaoLabel: "Ver cobrança", botaoVar: "link_boleto" },
-  { tipo: "CONFIRMACAO_PAGAMENTO", nome: "Confirmação de Pagamento", assunto: "Pagamento confirmado — {{empresa_nome}}",
+  { tipo: "CONFIRMACAO_PAGAMENTO", nome: "Confirmação de pagamento", assunto: "Pagamento confirmado — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Confirmamos o recebimento de <strong>{{valor}}</strong> referente a <strong>{{descricao}}</strong>.</p>` },
-  { tipo: "COBRANCA_ATRASO", nome: "Cobrança em Atraso", assunto: "Cobrança em atraso — {{empresa_nome}}",
-    corpo: `${SAUDACAO("cliente_nome")}<p>A cobrança de <strong>{{descricao}}</strong> (<strong>{{valor}}</strong>), com vencimento em {{vencimento}}, está em aberto.</p><p style="${APOIO}">Se o pagamento já foi feito, desconsidere esta mensagem.</p>`,
+  { tipo: "COBRANCA_ATRASO", nome: "Cobrança em atraso", assunto: "Cobrança em atraso — {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>A cobrança de <strong>{{descricao}}</strong> (<strong>{{valor}}</strong>), com vencimento em {{vencimento}}, está em aberto. O pagamento pode ser feito pelo botão abaixo.</p><p style="${APOIO}">Se o pagamento já foi feito, desconsidere esta mensagem.</p>`,
     botaoLabel: "Ver cobrança", botaoVar: "link_boleto" },
   // Varredura POR-20: para o cliente, a cobrança do mês é a "fatura" (no portal, no e-mail e no WhatsApp)
-  { tipo: "MEDICAO_DISPONIVEL", nome: "Medição/Relatório Disponível", assunto: "Fatura de {{mes_referencia}} — {{empresa_nome}}",
+  { tipo: "MEDICAO_DISPONIVEL", nome: "Fatura do mês disponível", assunto: "Fatura de {{mes_referencia}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A fatura de <strong>{{mes_referencia}}</strong>, no valor de <strong>{{valor}}</strong>, está disponível para conferência e aprovação.</p>`,
     botaoLabel: "Ver a fatura", botaoVar: "link_documento" },
   // Frente F, item 3b: o "Enviar por e-mail" da NFS-e autorizada (PDF e XML em anexo)
@@ -83,7 +85,7 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     botaoLabel: "Abrir o documento", botaoVar: "link_documento" },
   // Projetos O-4 (PR B): a medição da obra para o cliente conferir e aprovar pelo link
   { tipo: "PROJETO_MEDICAO", nome: "Medição da obra", assunto: "{{medicao}} — obra {{obra}} — {{empresa_nome}}",
-    corpo: `${SAUDACAO("cliente_nome")}<p>Segue a <strong>{{medicao}}</strong> da obra <strong>{{obra}}</strong>, do período de {{periodo}}, no valor de <strong>{{valor}}</strong>.</p><p>Pelo botão abaixo, você confere o boletim, as ordens de serviço do período e aprova a medição.</p>`,
+    corpo: `${SAUDACAO("cliente_nome")}<p>Segue a <strong>{{medicao}}</strong> da obra <strong>{{obra}}</strong>, do período de {{periodo}}, no valor de <strong>{{valor}}</strong>.</p><p>O boletim, as ordens de serviço do período e a aprovação estão no botão abaixo.</p>`,
     botaoLabel: "Abrir a medição", botaoVar: "link_documento" },
   // Projetos O-5 (PR A): o relatório geral da obra para o cliente (avanço, etapas e as OS), pelo link
   { tipo: "PROJETO_RELATORIO", nome: "Relatório da obra", assunto: "Relatório da obra {{obra}} — {{empresa_nome}}",
@@ -95,10 +97,10 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     botaoLabel: "Abrir o termo", botaoVar: "link_documento" },
   // Projetos O-6: o aditivo do contrato da obra para o cliente conferir e aprovar pelo link
   { tipo: "PROJETO_ADITIVO", nome: "Aditivo do contrato da obra", assunto: "{{aditivo}} — obra {{obra}} — {{empresa_nome}}",
-    corpo: `${SAUDACAO("cliente_nome")}<p>Segue o <strong>{{aditivo}}</strong> ao contrato da obra <strong>{{obra}}</strong>, no valor de <strong>{{valor}}</strong>.</p><p>Pelo botão abaixo, você confere os itens, o valor e o prazo e aprova o aditivo.</p>`,
+    corpo: `${SAUDACAO("cliente_nome")}<p>Segue o <strong>{{aditivo}}</strong> ao contrato da obra <strong>{{obra}}</strong>, no valor de <strong>{{valor}}</strong>.</p><p>Os itens, o valor, o prazo e a aprovação estão no botão abaixo.</p>`,
     botaoLabel: "Abrir o aditivo", botaoVar: "link_documento" },
   // PMOC C4: o relatório mensal do plano (gerado na hora quando o cliente abre o link)
-  { tipo: "PMOC_RELATORIO_MENSAL", nome: "Relatório mensal do PMOC", assunto: "Relatório de {{mes_referencia}} — PMOC {{pmoc_nome}}",
+  { tipo: "PMOC_RELATORIO_MENSAL", nome: "Relatório mensal do PMOC", assunto: "Relatório de {{mes_referencia}} — PMOC {{pmoc_nome}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Segue o relatório de <strong>{{mes_referencia}}</strong> do Plano de Manutenção, Operação e Controle <strong>{{pmoc_nome}}</strong> (vigência de {{vigencia}}).</p><p>O relatório traz as manutenções do mês, equipamento por equipamento, as ocorrências e as pendências.</p>`,
     botaoLabel: "Abrir o relatório", botaoVar: "link_documento" },
   // Documentação da equipe (ASO, NRs, ficha de EPI…): o e-mail leva o LINK, nunca os anexos — a
@@ -110,19 +112,19 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "DOCUMENTACAO_EQUIPE", nome: "Documentação da equipe", assunto: "Documentação da equipe — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Segue a documentação da equipe de <strong>{{empresa_nome}}</strong> que atende a sua empresa.</p><p>Os arquivos estão organizados em pastas e podem ser baixados um a um ou todos de uma vez, pelo botão abaixo.</p><p style="${APOIO}">O link vale até {{validade_link}}. Depois disso, peça um novo respondendo a este e-mail.</p>`,
     botaoLabel: "Abrir a documentação", botaoVar: "link_documento" },
-  { tipo: "ORCAMENTO_ENVIADO", nome: "Orçamento Enviado", assunto: "Orçamento {{numero_orcamento}} — {{empresa_nome}}",
+  { tipo: "ORCAMENTO_ENVIADO", nome: "Orçamento enviado", assunto: "Orçamento {{numero_orcamento}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>Segue o orçamento <strong>{{numero_orcamento}}</strong>, no valor de <strong>{{valor}}</strong>. A aprovação ou a recusa pode ser feita pelo botão abaixo.</p>`,
     botaoLabel: "Ver orçamento", botaoVar: "link_orcamento" },
-  { tipo: "ORCAMENTO_NAO_RESPONDIDO", nome: "Lembrete de Orçamento Não Respondido", assunto: "Orçamento {{numero_orcamento}} aguarda resposta — {{empresa_nome}}",
-    corpo: `${SAUDACAO("cliente_nome")}<p>O orçamento <strong>{{numero_orcamento}}</strong> (<strong>{{valor}}</strong>) aguarda a sua resposta. Ficamos à disposição para dúvidas.</p>`,
+  { tipo: "ORCAMENTO_NAO_RESPONDIDO", nome: "Lembrete de orçamento sem resposta", assunto: "Orçamento {{numero_orcamento}} aguarda resposta — {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>O orçamento <strong>{{numero_orcamento}}</strong> (<strong>{{valor}}</strong>) aguarda resposta. A aprovação ou a recusa pode ser feita pelo botão abaixo.</p>`,
     botaoLabel: "Ver orçamento", botaoVar: "link_orcamento" },
-  { tipo: "ORCAMENTO_VENCENDO", nome: "Orçamento Vencendo", assunto: "Orçamento {{numero_orcamento}} vence {{prazo_vencimento}} — {{empresa_nome}}",
+  { tipo: "ORCAMENTO_VENCENDO", nome: "Orçamento vencendo", assunto: "Orçamento {{numero_orcamento}} vence {{prazo_vencimento}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>O orçamento <strong>{{numero_orcamento}}</strong> vence <strong>{{prazo_vencimento}}</strong>. A aprovação pode ser feita pelo botão abaixo, antes do vencimento.</p>`,
     botaoLabel: "Ver orçamento", botaoVar: "link_orcamento" },
-  { tipo: "ORCAMENTO_VENCIDO", nome: "Orçamento Vencido", assunto: "Orçamento {{numero_orcamento}} vencido — {{empresa_nome}}",
-    corpo: `${SAUDACAO("cliente_nome")}<p>O orçamento <strong>{{numero_orcamento}}</strong> venceu sem resposta. Se ainda houver interesse, os valores podem ser atualizados.</p>`,
+  { tipo: "ORCAMENTO_VENCIDO", nome: "Orçamento vencido", assunto: "Orçamento {{numero_orcamento}} vencido — {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>O orçamento <strong>{{numero_orcamento}}</strong> venceu sem resposta. Para atualizar os valores, responda a este e-mail.</p>`,
     botaoLabel: "Ver orçamento", botaoVar: "link_orcamento" },
-  { tipo: "ORCAMENTO_APROVADO_SEM_OS", nome: "Orçamento Aprovado — OS Pendente", assunto: "Orçamento {{numero_orcamento}} aprovado — agendamento do serviço",
+  { tipo: "ORCAMENTO_APROVADO_SEM_OS", nome: "Orçamento aprovado sem OS", assunto: "Orçamento {{numero_orcamento}} aprovado — agendamento do serviço — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>O orçamento <strong>{{numero_orcamento}}</strong> foi aprovado. Para agendar a execução, responda a este e-mail com a melhor data.</p>` },
   // OS igual ao Field (parte 6): o "Link da OS" da janela Compartilhar (o relatório da OS ou o chamado no Portal)
   { tipo: "OS_LINK", nome: "Link da OS", assunto: "Ordem de serviço {{numero_os}} — {{empresa_nome}}",
@@ -150,13 +152,16 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     corpo: `<p><strong>{{empresa_nome}}</strong>: o técnico está a caminho do atendimento.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
   { tipo: "TECNICO_CHEGOU", nome: "Técnico no local", assunto: "Técnico no local — {{empresa_nome}}",
     corpo: `<p><strong>{{empresa_nome}}</strong>: o técnico chegou ao local.</p><p style="${APOIO}">Ordem de serviço {{numero_os}}.</p>` },
+  // Auditoria Field, lote 9: a visita remarcada pela lista de Atividades (chuva, técnico que faltou, cliente que pediu)
+  { tipo: "VISITA_REMARCADA", nome: "Visita remarcada", assunto: "Visita remarcada — {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>A visita da ordem de serviço <strong>{{numero_os}}</strong> foi remarcada para <strong>{{data_visita}}</strong>.</p><p style="${APOIO}">Para outro horário, responda a este e-mail.</p>` },
   { tipo: "CONTRATO_ASSINATURA", nome: "Contrato para Assinatura", assunto: "Proposta de contrato {{numero_contrato}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A proposta de contrato <strong>{{numero_contrato}}</strong> está pronta para a sua assinatura digital.</p>`,
     botaoLabel: "Assinar contrato", botaoVar: "link_documento" },
   // Usuário novo do sistema (Configurações › Usuários): a senha é definida por ele, pelo link
-  { tipo: "CONVITE_USUARIO", nome: "Convite de usuário do sistema", assunto: "Seu acesso ao sistema — {{empresa_nome}}",
-    corpo: `${SAUDACAO("usuario_nome")}<p>O seu acesso ao sistema de <strong>{{empresa_nome}}</strong> está pronto. Defina a sua senha pelo botão abaixo para entrar.</p><p style="${APOIO}">O link vale por {{validade_convite}} e só pode ser usado uma vez. Se você não esperava este convite, ignore este e-mail.</p>`,
-    botaoLabel: "Definir minha senha", botaoVar: "link_definir_senha" },
+  { tipo: "CONVITE_USUARIO", nome: "Convite de usuário do sistema", assunto: "Acesso ao sistema — {{empresa_nome}}",
+    corpo: `${SAUDACAO("usuario_nome")}<p>O acesso ao sistema de <strong>{{empresa_nome}}</strong> foi criado. Defina a senha pelo botão abaixo para entrar.</p><p style="${APOIO}">O link vale por {{validade_convite}} e só pode ser usado uma vez. Quem não esperava este convite pode ignorar este e-mail.</p>`,
+    botaoLabel: "Definir a senha", botaoVar: "link_definir_senha" },
   // "Esqueci minha senha" na tela de login: link assinado, curto e de uso único
   { tipo: "RECUPERACAO_SENHA", nome: "Recuperação de senha", assunto: "Criar nova senha — {{empresa_nome}}",
     corpo: `${SAUDACAO("usuario_nome")}<p>Houve um pedido de nova senha de acesso ao sistema de <strong>{{empresa_nome}}</strong>. Defina a nova senha pelo botão abaixo.</p><p style="${APOIO}">O link vale por {{validade_link}} e só pode ser usado uma vez. Quem não fez o pedido pode ignorar este e-mail: a senha atual continua valendo.</p>`,
@@ -167,16 +172,16 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     botaoLabel: "Criar nova senha", botaoVar: "link_definir_senha" },
   // CLI-07: o convite do PORTAL DO CLIENTE, mandado pela equipe ao liberar o acesso de um contato (lib/portal/recuperacao)
   { tipo: "PORTAL_CONVITE", nome: "Convite do portal do cliente", assunto: "Acesso ao portal do cliente — {{empresa_nome}}",
-    corpo: `${SAUDACAO("usuario_nome")}<p>O acesso ao portal do cliente de <strong>{{empresa_nome}}</strong> está pronto. No portal ficam as ordens de serviço, os documentos e as faturas. Crie a sua senha pelo botão abaixo; o login é este e-mail.</p><p style="${APOIO}">O link vale por {{validade_convite}} e só pode ser usado uma vez. Se o prazo passar, use "Esqueci minha senha" na tela de entrada do portal. Se não esperava este convite, ignore este e-mail.</p>`,
-    botaoLabel: "Criar minha senha", botaoVar: "link_definir_senha" },
+    corpo: `${SAUDACAO("usuario_nome")}<p>O acesso ao portal do cliente de <strong>{{empresa_nome}}</strong> foi criado. No portal ficam as ordens de serviço, os documentos e as faturas. Crie a senha pelo botão abaixo; o login é este e-mail.</p><p style="${APOIO}">O link vale por {{validade_convite}} e só pode ser usado uma vez. Depois do prazo, use "Esqueci minha senha" na entrada do portal. Quem não esperava este convite pode ignorar este e-mail.</p>`,
+    botaoLabel: "Criar a senha", botaoVar: "link_definir_senha" },
   // Compras: o Pedido de Compra (sem preços) vai ao contato do fornecedor para cotação
-  { tipo: "PEDIDO_COMPRA", nome: "Pedido de Compra ao fornecedor", assunto: "Pedido de Compra {{numero_pedido}} — {{empresa_nome}}",
-    corpo: `${SAUDACAO("fornecedor_nome")}<p>Segue o Pedido de Compra <strong>{{numero_pedido}}</strong> para cotação{{prazo_necessario}}. Pedimos o preço, a validade da proposta e o prazo de entrega de cada item, em resposta a este e-mail.</p>`,
+  { tipo: "PEDIDO_COMPRA", nome: "Pedido de compra ao fornecedor", assunto: "Pedido de compra {{numero_pedido}} — {{empresa_nome}}",
+    corpo: `${SAUDACAO("fornecedor_nome")}<p>Segue o pedido de compra <strong>{{numero_pedido}}</strong> para cotação{{prazo_necessario}}. Informe o preço, a validade da proposta e o prazo de entrega de cada item em resposta a este e-mail.</p>`,
     botaoLabel: "Ver pedido de compra", botaoVar: "link_pedido" },
   // Admissão digital: o link para o colaborador preencher a própria ficha e assinar o contrato
   { tipo: "ADMISSAO_CONVITE", nome: "Convite de admissão", assunto: "Admissão — {{empresa_nome}}: preencha os seus dados",
-    corpo: `${SAUDACAO("colaborador_nome")}<p>Para concluir a sua admissão em <strong>{{empresa_nome}}</strong>, no cargo de <strong>{{cargo_nome}}</strong>, preencha os seus dados, envie os documentos e assine o contrato pelo botão abaixo. Dá para fazer tudo pelo celular, e o preenchimento fica salvo se precisar parar no meio.</p><p style="${APOIO}">O link é pessoal e vale por {{validade_link}}. Se o prazo passar, peça um link novo a quem enviou este e-mail.</p>`,
-    botaoLabel: "Preencher a minha admissão", botaoVar: "link_admissao" },
+    corpo: `${SAUDACAO("colaborador_nome")}<p>Para concluir a sua admissão em <strong>{{empresa_nome}}</strong>, no cargo de <strong>{{cargo_nome}}</strong>, preencha os seus dados, envie os documentos e assine o contrato pelo botão abaixo. Tudo pode ser feito pelo celular, e o preenchimento fica salvo para continuar depois.</p><p style="${APOIO}">O link é pessoal e vale por {{validade_link}}. Se o prazo passar, peça um link novo a quem enviou este e-mail.</p>`,
+    botaoLabel: "Preencher a admissão", botaoVar: "link_admissao" },
   // Pedido do cliente (PC-2): o lembrete ao contato de compras, com a lista do que espera o pedido e o link do portal
   { tipo: "PEDIDO_CLIENTE_LEMBRETE", nome: "Lembrete de pedido de compra pendente", assunto: "Pedido de compra pendente — {{cliente_nome}} — {{empresa_nome}}",
     corpo: `${FORMAL("contato_nome")}<p>Os serviços abaixo, do cliente <strong>{{cliente_nome}}</strong>, aguardam o pedido de compra para faturamento (itens pendentes: {{quantidade_pendente}}; total de <strong>{{total_pendente}}</strong>):</p>{{lista_pendencias}}<p>O pedido pode ser anexado pelo portal do cliente, no botão abaixo. Um pedido pode cobrir mais de um serviço.</p><p style="${APOIO}">Caso o pedido já tenha sido enviado, desconsidere esta mensagem.</p>`,
@@ -192,7 +197,7 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
     corpo: `${SAUDACAO("colaborador_nome")}<p>O código para confirmar este e-mail na admissão em <strong>{{empresa_nome}}</strong> é:</p><p style="font-size:28px;font-weight:700;letter-spacing:6px;text-align:center;margin:20px 0">{{codigo}}</p><p style="${APOIO}">O código vale por {{validade_link}}. Se não foi pedido por quem está lendo, basta ignorar este e-mail.</p>` },
   // Agendador de relatórios (Relatórios › Agendador): os relatórios do período em anexo
   { tipo: "RELATORIO_AGENDADO", nome: "Relatórios agendados", assunto: "{{agendamento_nome}} — {{periodo}} — {{empresa_nome}}",
-    corpo: `<p>Seguem em anexo os relatórios de <strong>{{empresa_nome}}</strong> do agendamento <strong>{{agendamento_nome}}</strong>, referentes a <strong>{{periodo}}</strong>:</p>{{mensagem_relatorio}}<p style="${APOIO}">Envio automático do agendador de relatórios. Para mudar os relatórios, a frequência ou quem recebe, acesse Relatórios › Agendador de relatórios no sistema.</p>` },
+    corpo: `<p>Seguem em anexo os relatórios de <strong>{{empresa_nome}}</strong> do agendamento <strong>{{agendamento_nome}}</strong>, referentes a <strong>{{periodo}}</strong>:</p>{{mensagem_relatorio}}<p style="${APOIO}">Envio automático. Relatórios, frequência e destinatários ficam em Relatórios › Agendador de relatórios.</p>` },
 ];
 
 /**
@@ -267,6 +272,17 @@ export interface DadosEmpresaEmail {
 
 /** O logo vai como anexo em linha (cid): imagem embutida em `data:` o Gmail e o Outlook bloqueiam */
 export const CID_LOGO = "logo-empresa";
+
+/** As linhas de valor do e-mail, a última em destaque (a fatura com impostos retidos). Sem linhas, nada */
+export function quadroDeValores(valores?: readonly { rotulo: string; valor: string }[]): string {
+  if (!valores?.length) return "";
+  const linhas = valores.map((v, i) => {
+    const fim = i === valores.length - 1;
+    const estilo = fim ? `padding:8px 0 0;border-top:1px solid ${neutro.borda};font-size:17px;font-weight:700;color:${neutro.texto};` : `padding:2px 0;color:${neutro.secundario};`;
+    return `<tr><td style="${estilo}">${escaparHtml(v.rotulo)}</td><td align="right" style="${estilo}white-space:nowrap;">${escaparHtml(v.valor)}</td></tr>`;
+  }).join("");
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;">${linhas}</table>`;
+}
 
 /**
  * Monta o HTML final do e-mail com header, corpo, botão e footer.

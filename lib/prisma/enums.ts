@@ -666,6 +666,7 @@ export type TipoPerfilAcesso = (typeof TipoPerfilAcesso)[keyof typeof TipoPerfil
 export const TipoPessoa = {
   FISICA: "FISICA",
   JURIDICA: "JURIDICA",
+  ESTRANGEIRA: "ESTRANGEIRA",
 } as const;
 export type TipoPessoa = (typeof TipoPessoa)[keyof typeof TipoPessoa];
 

@@ -10,6 +10,7 @@ import {
   contaDaLinhaCompetencia, ROTULO_ORIGEM_COMPETENCIA, ORIGENS_COMPETENCIA, somaCompetencia,
   type LinhaCompetencia, type OrdemCompetencia, type TotaisCompetencia,
 } from "@/lib/financeiro/competencia";
+import { dicaDaParte } from "@/lib/financeiro/rateio-parte";
 import { etiquetaDoRateio } from "@/lib/financeiro/rateio-filtro";
 import { type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { hrefImportarReceitas } from "@/lib/importacao/receitas";
@@ -87,7 +88,8 @@ function CompetenciaTela(p: CompetenciaViewProps) {
   const ordenar = (k: string) => navegar({ ordenar: k === "competencia" ? null : k, dir: k === p.ordem && p.dir === "asc" ? "desc" : null });
 
   const itemExclusao = (l: LinhaCompetenciaTela): ItemExclusao | null => {
-    const c = contaDaLinhaCompetencia(l.id);
+    // O encargo da baixa (juros, desconto, tarifa) não se exclui: sai com o estorno da baixa, no detalhe da conta
+    const c = l.encargo ? null : contaDaLinhaCompetencia(l.id);
     return c && podeAbrir(l, p) ? { ...c, numero: l.numero } : null;
   };
   // O painel comum "Detalhes da receita" (docs/financeiro/detalhe-do-lancamento.md) por cima da lista, no endereço
@@ -126,7 +128,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
     );
   };
   const Resumo = ({ l }: { l: LinhaCompetenciaTela }) => (
-    <ResumoLancamento descricao={l.descricao} conta={l} categorias={categorias} nome={l.nome} etiqueta={etiquetaDoRateio(l)}
+    <ResumoLancamento descricao={l.descricao} conta={l} categorias={categorias} nome={l.nome} etiqueta={etiquetaDoRateio(l) ?? (l.categoriaId?.startsWith("encargo:") ? l.categoria ?? undefined : undefined)}
       extra={l.origemFrivo && <Link prefetch={false} href={l.origemFrivo.href} className="shrink-0 text-primary-600 hover:underline pointer-events-auto" data-origem-frivo>{l.origemFrivo.rotulo}</Link>} />
   );
   const Condicao = ({ l }: { l: LinhaCompetenciaTela }) => (
@@ -240,7 +242,8 @@ function CompetenciaTela(p: CompetenciaViewProps) {
               // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
               ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
               { id: "competencia", titulo: "Competência", largura: 104, obrigatoria: true, ordenar: "competencia" },
-              { id: "origem", titulo: "Origem do lançamento", largura: 160, ordenar: "origem" },
+              // Sem espaço (zoom de 125% com o menu fixo), depois de as colunas encolherem: sai a Origem (o filtro dela continua)
+              { id: "origem", titulo: "Origem do lançamento", largura: 160, ordenar: "origem", saiSemEspaco: 1 },
               { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true },
               { id: "condicao", titulo: "Cond. pagto", largura: 96, dica: "1x na conta avulsa; no lançamento parcelado, o número de parcelas. O ícone marca a repetição." },
               { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true, ordenar: "valor" },
@@ -258,7 +261,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
                       <Resumo l={l} />
                       <div className="flex items-center justify-between gap-2 text-sm">
                         <Condicao l={l} />
-                        <span className={cn("font-semibold tabular-nums", valorCls(l))} data-valor>{valorTexto(l)}</span>
+                        <span className={cn("font-semibold tabular-nums", valorCls(l))} data-valor title={dicaDaParte(l.valorCheio, l.valorCheio)}>{valorTexto(l)}</span>
                       </div>
                     </>
                   );
@@ -292,7 +295,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
                 origem: <span className={PLANILHA.apagado} data-origem={l.origem}>{ROTULO_ORIGEM_COMPETENCIA[l.origem]}</span>,
                 resumo: <Resumo l={l} />,
                 condicao: <Condicao l={l} />,
-                valor: <span className={cn(PLANILHA.numero, "font-semibold", valorCls(l))} data-valor>{valorTexto(l)}</span>,
+                valor: <span className={cn(PLANILHA.numero, "font-semibold", valorCls(l))} data-valor title={dicaDaParte(l.valorCheio, l.valorCheio)}>{valorTexto(l)}</span>,
                 acoes: <AcoesComBotao><Acoes l={l} /></AcoesComBotao>,
               },
             }))}

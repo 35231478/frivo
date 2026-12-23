@@ -5,14 +5,15 @@
  * a conta nova de uma renegociação). Cada fatura entra uma vez (a 1ª conta dela).
  * A receita avulsa com retenção na fonte (Nova receita, #986) entra também: a conta (o lançamento, quando parcelada)
  * guarda as alíquotas e o valor da nota.
+ * A parcela cancelada leva a parte dela da nota e do imposto (22/12): valem as parcelas que ficaram, na proporção.
  */
 import { prisma } from "@/lib/prisma";
 import { lerPeriodo } from "@/lib/periodo";
 import { anoBR } from "@/lib/fuso";
 import { NAO_E_RENEGOCIACAO } from "@/lib/listas/filtros";
-import { faixaDaColuna, type Db } from "@/lib/financeiro/movimentos-server";
+import { ondeCompetenciaDaReceita, type Db } from "@/lib/financeiro/movimentos-server";
 import { diaDaReceita } from "@/lib/financeiro/competencia";
-import { baseRetencoes, calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
+import { baseRetencoes, calcularRetencoes, naProporcao, retencoesDaMedicao, retencoesNaProporcao, type Proporcao } from "@/lib/financeiro/retencoes";
 import {
   diasDoPeriodo, lerAnoRetencoes, lerFiltroRetencoes, lerMesRetencoes, montarRelatorioRetencoes, type ItemRetencao, type RelatorioRetencoes,
 } from "@/lib/financeiro/relatorio-retencoes";
@@ -23,8 +24,14 @@ function brutoServicos(m: { valorTotal: unknown; itens: { tipo?: string | null; 
   return m.itens.reduce((s, i) => ((i.tipo ?? "SERVICO") === "SERVICO" ? s + Math.round(Number(i.valorTotal) * 100) : s), 0) / 100;
 }
 
+/** Quanto do lançamento parcelado ainda vale (em centavos): as parcelas não canceladas sobre todas. Sem parcelas, tudo */
+function parcelasQueValem(c: { status: string; parcelas: { valor: unknown; status: string; excluidaEm: Date | null }[] }): Proporcao {
+  if (c.status !== "PARCELADO") return { parte: 1, todo: 1 };
+  const soma = (ps: typeof c.parcelas) => ps.reduce((s, p) => s + Math.round(Number(p.valor) * 100), 0);
+  return { parte: soma(c.parcelas.filter((p) => p.status !== "CANCELADO" && !p.excluidaEm)), todo: soma(c.parcelas) };
+}
+
 export async function retencoesDoPeriodo(empresaId: string, dias: { de: string; ate: string }, agora: Date = new Date(), db: Db = prisma): Promise<ItemRetencao[]> {
-  const faixa = faixaDaColuna(lerPeriodo(dias, agora));
   const contas = await db.contaReceber.findMany({
     where: {
       empresaId, excluidaEm: null, status: { not: "CANCELADO" }, lancamentoId: null,
@@ -34,15 +41,11 @@ export async function retencoesDoPeriodo(empresaId: string, dias: { de: string; 
           // Receita avulsa: sem fatura, com a retenção na própria conta
           { medicaoId: null, valorRetencoes: { gt: 0 }, valorBruto: { not: null } },
         ],
-      }, { OR: [
-        faixa("dataCompetencia"),
-        { AND: [{ dataCompetencia: null }, faixa("dataVencimento")] },
-        { AND: [{ dataCompetencia: null }, { dataVencimento: null }, faixa("criadoEm")] },
-      ] }],
+      }, ondeCompetenciaDaReceita(lerPeriodo(dias, agora))],
     },
     orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
     select: {
-      id: true, numero: true, dataCompetencia: true, dataVencimento: true, criadoEm: true, categoriaId: true, centroCustoId: true,
+      id: true, numero: true, status: true, parcelas: { select: { valor: true, status: true, excluidaEm: true } }, dataCompetencia: true, dataVencimento: true, criadoEm: true, refAno: true, refMes: true, categoriaId: true, centroCustoId: true,
       valorBruto: true, retIssAliquota: true, retIrAliquota: true, retPisAliquota: true, retCofinsAliquota: true, retCsllAliquota: true, retInssAliquota: true,
       cliente: { select: { id: true, nome: true, nomeFantasia: true } },
       medicao: {
@@ -76,10 +79,14 @@ export async function retencoesDoPeriodo(empresaId: string, dias: { de: string; 
     if (dia < dias.de || dia > dias.ate) continue;
     if (m) vistas.add(m.id);
     // Fatura: as retenções da medição; receita avulsa: as da conta, sobre o valor da nota
-    const d = m ? calcularRetencoes(baseRetencoes(m), retencoesDaMedicao(m))
+    const cheias = m ? calcularRetencoes(baseRetencoes(m), retencoesDaMedicao(m))
       : c.valorBruto != null ? calcularRetencoes(Number(c.valorBruto), retencoesDaMedicao(c)) : null;
-    if (!d?.linhas.length) continue;
-    const bruto = m ? Math.max(brutoServicos(m), d.bruto) : d.bruto;
+    if (!cheias?.linhas.length) continue;
+    const valem = parcelasQueValem(c);
+    if (!valem.parte) continue;
+    const d = retencoesNaProporcao(cheias, valem);
+    const brutoCheio = m ? Math.max(brutoServicos(m), cheias.bruto) : cheias.bruto;
+    const bruto = d === cheias ? brutoCheio : Math.max(naProporcao(brutoCheio, valem), d.bruto);
     itens.push({
       contaId: c.id, medicaoId: m?.id ?? null, numero: m?.numero ?? c.numero, dia, clienteId: c.cliente.id, cliente: c.cliente.nomeFantasia ?? c.cliente.nome,
       categoriaId: c.categoriaId, centroCustoId: c.centroCustoId, base: d.bruto, linhas: d.linhas, total: d.total,

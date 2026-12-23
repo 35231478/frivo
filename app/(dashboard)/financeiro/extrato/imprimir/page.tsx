@@ -6,7 +6,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { categoriasDaLinha } from "@/lib/financeiro/rateio-filtro";
-import { CONTA_EM_BRANCO, etiquetaDaLinha, ROTULO_SITUACAO_EXTRATO } from "@/lib/financeiro/extrato";
+import { CONTA_EM_BRANCO, etiquetaDaLinha, ROTULO_SITUACAO_EXTRATO, valorNaLista } from "@/lib/financeiro/extrato";
 import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { FolhaImpressao } from "@/components/financeiro/folha-impressao";
@@ -22,7 +22,8 @@ export default async function ImprimirExtratoPage({ searchParams }: { searchPara
   const empresaId = u.empresaId;
 
   const [e, empresa, categorias] = await Promise.all([
-    extratoDaEmpresa(empresaId, sp, undefined, undefined, { semFolha: semFolhaPara(u) }),
+    // `travada`: a aba Movimentações da conta, que mostra também a conta inativa
+    extratoDaEmpresa(empresaId, sp, undefined, undefined, { semFolha: semFolhaPara(u), contaTravada: sp.travada }),
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, cnpj: true } }),
     prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } }),
   ]);
@@ -64,7 +65,7 @@ export default async function ImprimirExtratoPage({ searchParams }: { searchPara
                 <p className="text-[10px] text-ink-muted">{[etiquetaDaLinha(l) ?? categoriasDaLinha(l, categorias), l.nome].filter(Boolean).join(" · ")}</p>
               </td>
               <td className={cn(td, "whitespace-nowrap")}>{ROTULO_SITUACAO_EXTRATO[l.situacao]}</td>
-              <td className={cn(td, "text-right tabular-nums", l.tipo === "SAIDA" && "text-atrasado")}>{(l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(l.valor)}</td>
+              <td className={cn(td, "text-right tabular-nums", l.tipo === "SAIDA" && "text-atrasado")}>{(l.tipo === "SAIDA" ? "-" : "") + valorSemMoeda(valorNaLista(l))}</td>
               <td className={cn(td, "text-right tabular-nums", !l.realizada && "text-ink-subtle")}>{valorSemMoeda(l.saldo)}</td>
             </tr>
           ))}

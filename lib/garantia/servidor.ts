@@ -136,13 +136,17 @@ export interface GarantiaNaOs {
   custo: { materiais: number; despesas: number; total: number } | null;
   /** Por que não dá para marcar como garantia (null = dá) */
   motivoNaoMarcar: string | null;
+  /** Fora do prazo, quem tem "Dar garantia fora do prazo" pode dar por cortesia (com motivo) */
+  podeCortesia: boolean;
+  /** Na OS de garantia por cortesia, o motivo gravado */
+  cortesiaMotivo: string | null;
 }
 
 /** O que o topo da OS mostra de garantia (lote 8). Tolerante: quem chama segura o erro e a OS abre sem o selo. */
 export async function garantiaNaOs(
   empresaId: string,
-  os: { id: string; status: string; criadoEm: Date; unidadeId: string | null; emGarantia: boolean; garantiaDeOsId: string | null },
-  opts: { verCusto: boolean; temFatura: boolean },
+  os: { id: string; status: string; criadoEm: Date; unidadeId: string | null; emGarantia: boolean; garantiaDeOsId: string | null; garantiaCortesiaMotivo?: string | null },
+  opts: { verCusto: boolean; temFatura: boolean; podeCortesia?: boolean },
 ): Promise<GarantiaNaOs> {
   const equipamentoIds = await equipamentosDaOs(empresaId, os.id);
   const [servico, equipamentos, custo] = await Promise.all([
@@ -155,5 +159,8 @@ export async function garantiaNaOs(
   return {
     emGarantia: os.emGarantia, servico, equipamentos, custo,
     motivoNaoMarcar: os.emGarantia ? null : motivoNaoMarcarGarantia({ servico, temFatura: opts.temFatura, cancelada: os.status === "CANCELADA" }),
+    // A cortesia só vale para o serviço vencido, sem fatura e com a OS não cancelada (o motivo a tela pede)
+    podeCortesia: !os.emGarantia && !!opts.podeCortesia && servico?.situacao === "vencida" && !opts.temFatura && os.status !== "CANCELADA",
+    cortesiaMotivo: os.emGarantia ? os.garantiaCortesiaMotivo ?? null : null,
   };
 }

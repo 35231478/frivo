@@ -162,6 +162,8 @@ describe("aviso de atividade esquecida em andamento", () => {
     expect(f[0].className).not.toContain("atencao");
     expect($("[data-cartao=aA] [data-tempo-andamento]")!.getAttribute("data-tempo-andamento")).toBe("há 5 h 30 min");
     expect(texto($("[data-cartao=aA] [data-chip-destaque]"))).toBe("Em andamento há 5 h 30 min");
+    // Aparelho fraco (22/12): o ponto verde fica parado (piscando sem fim, dobrava a CPU do Meu dia parado)
+    expect($("[data-cartao=aA] [data-chip-destaque] > span[aria-hidden]")!.className).not.toMatch(/animate-/);
     expect($("[data-cartao=aB] [data-tempo-andamento]")).toBeNull();
     await clicar(f[0]);
     await esperarAte(() => window.location.search === "?ver=os&a=aA", "abriu a OS");

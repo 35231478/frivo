@@ -13,6 +13,7 @@ import { cnpjValido, cpfValido, digitos } from "@/lib/documento";
 import { ratearDesconto, type Pendencia } from "@/lib/nfse/nota";
 import { separarLogradouro } from "@/lib/nfse/regras";
 import { formatarNumeroNfe, formatarSerieNfe } from "@/lib/nfe/serie-nfe";
+import { chaveDiaBR, inicioDiaBR, instanteBR } from "@/lib/fuso";
 
 /* ───────── Status ───────── */
 
@@ -46,6 +47,23 @@ export function dataDoResumo(v: unknown): Date | null {
   return d && !Number.isNaN(d.getTime()) ? d : null;
 }
 
+/**
+ * Caçada NF-e N-4: o instante da autorização, de onde conta o prazo de cancelamento. O resumo do PlugNotas pode vir só
+ * com a data ("22/12/2026"), e o meio-dia de `dataDoResumo` esticava o prazo até 11 h além do real (a SEFAZ recusava).
+ * Com a hora, vale a hora (de Brasília). Só com a data, vale o instante da consulta quando é do mesmo dia (ela vem logo
+ * depois da autorização); senão, o início do dia, que nunca passa do prazo.
+ */
+export function instanteDaAutorizacao(v: unknown, agora: Date = new Date()): Date {
+  const s = typeof v === "string" ? v.trim() : "";
+  const br = /^(\d{2})\/(\d{2})\/(\d{4})(?:[ T](\d{2}):(\d{2}))?/.exec(s);
+  if (!br) return dataDoResumo(v) ?? agora;
+  const [ano, mes, dia] = [+br[3], +br[2] - 1, +br[1]];
+  if (br[4]) return instanteBR(ano, mes, dia, +br[4], +br[5]);
+  const inicio = inicioDiaBR(ano, mes, dia);
+  if (Number.isNaN(inicio.getTime())) return agora;
+  return chaveDiaBR(agora) === chaveDiaBR(inicio) && agora >= inicio ? agora : inicio;
+}
+
 /** "Série 001, nº 000.000.123" */
 export const rotuloNumeroNfe = (serie: number, numero: number) => `Série ${formatarSerieNfe(serie)}, nº ${formatarNumeroNfe(numero)}`;
 /** PR7: a coluna "Série - NF" da central (001 - 250) */
@@ -54,7 +72,7 @@ export const rotuloSerieNf = (serie: number, numero: number) => `${formatarSerie
 /* ───────── Destinatário ───────── */
 
 export interface DestinatarioNfe {
-  id: string; nome: string; cpfCnpj: string;
+  id: string; nome: string; cpfCnpj: string | null;
   inscricaoEstadual?: string | null;
   /** CONTRIBUINTE | ISENTO | NAO_CONTRIBUINTE (cadastro do cliente); vazio = decide pela IE */
   indicadorInscricaoEstadual?: string | null;
@@ -81,7 +99,8 @@ export function pendenciasDestinatario(d: DestinatarioNfe): Pendencia[] {
   const p: Pendencia[] = [];
   const add = (texto: string) => p.push({ area: "tomador", texto, link: LINK_CLIENTE(d.id), rotuloLink: "Editar o cliente" });
   const doc = digitos(d.cpfCnpj ?? "");
-  if (!(doc.length === 11 ? cpfValido(doc) : doc.length === 14 ? cnpjValido(doc) : false)) add("CPF/CNPJ do cliente inválido.");
+  if (!doc) add("CPF ou CNPJ do cliente.");
+  else if (!(doc.length === 11 ? cpfValido(doc) : doc.length === 14 ? cnpjValido(doc) : false)) add("CPF/CNPJ do cliente inválido.");
   if (!d.nome?.trim()) add("Nome / razão social do cliente.");
   const falta = ([[d.endereco, "logradouro"], [d.numero, "número"], [d.bairro, "bairro"], [d.cidade, "cidade"]] as const)
     .filter(([v]) => !v?.toString().trim()).map(([, n]) => n as string);
@@ -334,7 +353,7 @@ export function corpoNfePlugNotas(n: DadosNfe) {
     presencial: n.finalidade === 4 ? "0" : "9",
     emitente: { cpfCnpj: digitos(n.emitenteCnpj) },
     destinatario: {
-      cpfCnpj: digitos(d.cpfCnpj),
+      cpfCnpj: digitos(d.cpfCnpj ?? ""),
       razaoSocial: d.nome.trim(),
       ...(email ? { email } : {}),
       indicadorInscricaoEstadual: ind,

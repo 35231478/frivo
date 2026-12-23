@@ -1,5 +1,7 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
+import { PADRAO_REGUA } from "@/lib/config/padroes";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, MessageCircle, Plus, RefreshCw, X } from "lucide-react";
@@ -14,6 +16,7 @@ import { formatarMoeda } from "@/lib/utils";
 import {
   DIA_MAX, DIA_MIN, MAX_ENVIOS_LIMITE, MAX_ETAPAS, MSG_REGUA, MSG_REGUA_WHATSAPP, VARIAVEIS_WHATSAPP, motivoNaoSalvarRegua, motivoNaoSalvarWhatsapp,
   rotuloEtapa, semModelosSumidos, textoEtapa, valoresWhatsapp, WHATSAPP_DESLIGADO, type ConfigReguaWhatsapp,
+  REGUA_PADRAO,
 } from "@/lib/financeiro/regua-cobranca";
 import { preencher } from "@/lib/whatsapp/modelos";
 
@@ -219,8 +222,11 @@ export function ReguaCobrancaConfig() {
       {leitura === "falhou" && <p role="alert" className="text-sm text-atrasado-texto" data-regua-falha-leitura>{MSG_REGUA.falhaLeitura}</p>}
       {erro && <p role="alert" className="text-sm text-atrasado-texto" data-regua-erro>{erro}</p>}
       {podeEditar && (
-        <div className="flex justify-end">
-          <Button type="button" loading={salvando} disabled={leitura !== "ok"} onClick={salvar} data-salvar-regua>Salvar régua</Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          <VoltarAoPadrao disabled={leitura !== "ok"} fica="Os clientes fora da régua ficam como estão." aplicar={() => {
+            setAtiva(PADRAO_REGUA.reguaCobrancaAtiva); setMaxEnvios(String(PADRAO_REGUA.reguaCobrancaMaxEnvios)); setDias([...REGUA_PADRAO]); setWa((w) => ({ ...w, ativo: false })); setErro("");
+          }} />
+          <Button type="button" loading={salvando} disabled={leitura !== "ok"} onClick={salvar} data-salvar-regua>Salvar</Button>
         </div>
       )}
 
@@ -231,7 +237,7 @@ export function ReguaCobrancaConfig() {
         </div>
         {podeEditar && (
           <div className="flex flex-col sm:flex-row gap-2">
-            <div className="flex-1 min-w-0"><ClienteCombobox semCriar value={clienteId} onChange={(id) => setClienteId(id)} /></div>
+            <div className="flex-1 min-w-0"><ClienteCombobox semCriar soDoTipo value={clienteId} onChange={(id) => setClienteId(id)} /></div>
             <Button type="button" variant="outline" disabled={!clienteId || !!mexendo} loading={!!mexendo && mexendo === clienteId}
               onClick={() => mudarCliente(clienteId, false)} data-tirar-cliente>Tirar da régua</Button>
           </div>
@@ -256,7 +262,8 @@ export function ReguaCobrancaConfig() {
           </div>
           <Button type="button" size="sm" variant="outline" onClick={carregarPrevia} loading={lendoPrevia} data-atualizar-previa><RefreshCw className="w-4 h-4" />Atualizar</Button>
         </div>
-        {!ativa && leitura === "ok" && <p className="text-xs text-ink-muted" data-previa-desligada>A régua está desligada: nada sai até ligar e salvar.</p>}
+        {!ativa && !wa.ativo && leitura === "ok" && <p className="text-xs text-ink-muted" data-previa-desligada>A régua está desligada: nada sai até ligar e salvar.</p>}
+        {!ativa && wa.ativo && leitura === "ok" && <p className="text-xs text-ink-muted" data-previa-so-whatsapp>O e-mail da régua está desligado: sai só o WhatsApp.</p>}
         {previa === null ? <p className="text-sm text-ink-muted">Carregando...</p> : previa.length === 0 ? <p className="text-sm text-ink-muted" data-previa-vazia>{MSG_REGUA.vazioPrevia}</p> : (
           <>
             <table className="hidden sm:table w-full text-sm">

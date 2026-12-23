@@ -114,6 +114,7 @@ describe("D2/D3: cartões das Configurações", () => {
   it("D3: o cartão de Categorias de produto não promete cobrança", async () => {
     const { PainelConfiguracoes } = await import("@/components/config/painel-configuracoes");
     await montar(createElement(PainelConfiguracoes as any, { visiveis: ["categorias-produto"], abaInicial: "operacao", secaoAberta: null, secaoNegada: null }));
+    await clicar($("[data-mostrar-avancado]"));
     const cartao = $("[data-cartao-config='categorias-produto']");
     expect(texto(cartao)).toContain("Grupos de produtos para listas, filtros e contagens");
     expect(texto(cartao)).not.toMatch(/cobrança/i);
@@ -224,11 +225,11 @@ describe("D12: cancelar conta a pagar avulsa pede o motivo", () => {
     expect(nav.refresh).toHaveBeenCalled();
   });
   it("servidor recusa: o motivo do servidor fica no modal e a tela não muda", async () => {
-    respostas["DELETE /api/contas-pagar/cp1"] = { status: 409, corpo: { erro: "Conta paga não pode ser cancelada." } };
+    respostas["DELETE /api/contas-pagar/cp1"] = { status: 409, corpo: { erro: "Conta paga: estorne o pagamento antes de cancelar." } };
     await abrir();
     await digitar($("[data-motivo-cancelamento]"), "Fornecedor desistiu");
     await clicar("[data-confirmar-cancelar]");
-    expect(texto($("[data-erro-cancelar]"))).toBe("Conta paga não pode ser cancelada.");
+    expect(texto($("[data-erro-cancelar]"))).toBe("Conta paga: estorne o pagamento antes de cancelar.");
     expect(nav.refresh).not.toHaveBeenCalled();
   });
 });

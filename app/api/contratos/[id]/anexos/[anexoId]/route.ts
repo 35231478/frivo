@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { CACHE_ARQUIVO_FIXO_SEGUNDOS, respostaDoArquivo } from "@/lib/arquivos/servidor";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { excluirAnexo } from "@/lib/anexos-excluidos-server";
 
 type Params = { params: Promise<{ id: string; anexoId: string }> };
 
@@ -30,10 +31,8 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const { id, anexoId } = await params;
   const empresaId = session.user!.empresaId;
 
-  const anexo = await prisma.anexoContrato.findFirst({ where: { id: anexoId, contratoId: id, empresaId } });
-  if (!anexo) return NextResponse.json({ erro: "Anexo não encontrado" }, { status: 404 });
-
-  await prisma.anexoContrato.delete({ where: { id: anexoId } });
-  await registrarTrilha({ empresaId, usuarioId: session.user!.id, grupo: "CONTRATO", acao: "Excluiu o anexo do contrato", nome: anexo.nome });
+  const era = await prisma.anexoContrato.findFirst({ where: { id: anexoId, contratoId: id, empresaId }, select: { nome: true } });
+  if (!(await excluirAnexo({ origem: "CONTRATO", empresaId, donoId: id, anexoId, usuarioId: session.user!.id }))) return NextResponse.json({ erro: "Anexo não encontrado" }, { status: 404 });
+  await registrarTrilha({ empresaId, usuarioId: session.user!.id, grupo: "CONTRATO", acao: "Excluiu o anexo do contrato", nome: era?.nome });
   return NextResponse.json({ ok: true });
 }

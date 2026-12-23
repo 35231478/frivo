@@ -256,6 +256,7 @@ export async function GET(_: NextRequest, { params }: Params) {
     antes,
     contar,
     fichas,
+    // A9: "Quem está com você hoje?" (lido junto com o material padrão e as fichas): `eu` é quem está com o aparelho
     presentes: presentes && { ...presentes, eu: presentes.pessoas.find((t) => t.id === escopo.tecnicoId)?.id ?? null },
     geradoEm: new Date().toISOString(),
   }, { headers: { "Cache-Control": "private, no-store" } });

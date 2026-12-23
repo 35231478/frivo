@@ -9,7 +9,7 @@ export type Acao =
   | "visualizar" | "criar" | "editar" | "excluir" | "concluir" | "aprovar"
   | "gerenciar" | "medicoes" | "contasReceber" | "fluxoCaixa" | "folha" | "fiscal" | "perdas" | "checklist" | "exportar"
   | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso" | "encargosBoleto" | "conciliar" | "emitirNfe"
-  | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais" | "concluirSemFotos" | "reabrir"
+  | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais" | "concluirSemFotos" | "reabrir" | "garantiaCortesia"
   | "ocultarDadosPessoais" | "tratarParado" | "tratarAtencao" | "tratarReclamacao" | "tratarImpedimento";
 
 export type Permissoes = Record<string, Partial<Record<Acao, boolean>>>;
@@ -60,6 +60,7 @@ export const ACOES_LABEL: Record<Acao, string> = {
   conferirMateriais: "Conferir materiais do campo",
   concluirSemFotos: "Concluir sem as fotos mínimas",
   reabrir: "Reabrir OS",
+  garantiaCortesia: "Dar garantia fora do prazo",
   tratarParado: "Tratar equipamento parado",
   tratarAtencao: "Tratar equipamento em atenção",
   tratarReclamacao: "Tratar reclamação do cliente",
@@ -96,7 +97,10 @@ export const SECOES: SecaoDef[] = [
       // reabrir (REABRIR OS, 19/12): "Reabrir" na OS e na atividade concluídas, com motivo (lib/os/reabrir.ts). O
       // Administrador tem por padrão (o SQL 2027-06-20_ordens_reabrir.sql liga nos perfis Administrador já gravados);
       // os outros perfis o dono liga na tela.
-      { id: "ordens", label: "Ordens de serviço", icone: "ClipboardList", acoes: ["visualizar", "criar", "editar", "concluir", "excluir", "liberarSemPedido", "verSoProprios", "enviarRelatorio", "conferirMateriais", "concluirSemFotos", "reabrir"] },
+      // garantiaCortesia (lote 8, decisão do Edione): "Garantia por cortesia" fora do prazo, com motivo
+      // (lib/garantia/regras). Administrador e Supervisor por padrão (o SQL 2027-07-04_garantia_cortesia.sql liga nos
+      // perfis Administrador e Supervisor já gravados); os outros perfis o dono liga na tela.
+      { id: "ordens", label: "Ordens de serviço", icone: "ClipboardList", acoes: ["visualizar", "criar", "editar", "concluir", "excluir", "liberarSemPedido", "verSoProprios", "enviarRelatorio", "conferirMateriais", "concluirSemFotos", "reabrir", "garantiaCortesia"] },
       // CHAT-1: a tela Conversas por PESSOA (a conversa com cada técnico, com e sem OS): ver e enviar. As mensagens com
       // OS seguem também a permissão de OS e o "Ver só os próprios"; a visão por OS pede só "OS › Visualizar". Perfil
       // gravado antes não a tem (nenhum UPDATE em perfis): o administrador liga na tela; o administrador tem sempre.
@@ -266,12 +270,28 @@ export const rotuloPermissao = ([modulo, acao]: [string, Acao]) =>
  * Verifica permissão. Usuário com role ADMIN tem acesso total (administrador
  * master), independente do perfil.
  */
+/**
+ * Marca de somente leitura nas permissões DA SESSÃO (nunca gravada num perfil): a assinatura do Frivo em atraso depois
+ * da carência deixa a empresa toda só vendo, administrador incluído. Vai como um "módulo" a mais, para o tipo não mudar.
+ */
+export const MARCA_SOMENTE_LEITURA = "_somenteLeitura";
+export const comMarcaSomenteLeitura = (p: Permissoes | null | undefined): Permissoes => ({ ...(p ?? {}), [MARCA_SOMENTE_LEITURA]: { visualizar: true } });
+export const temMarcaSomenteLeitura = (p: Permissoes | null | undefined) => p?.[MARCA_SOMENTE_LEITURA]?.visualizar === true;
+/** As permissões do perfil sem a marca: para regras que restringem ou só leem (a marca nunca as liga nem desliga) */
+export const semMarcaSomenteLeitura = (p: Permissoes | null | undefined): Permissoes | null | undefined => {
+  if (!temMarcaSomenteLeitura(p)) return p;
+  const { [MARCA_SOMENTE_LEITURA]: _marca, ...resto } = p!;
+  return resto;
+};
+
 export function pode(
   permissoes: Permissoes | null | undefined,
   modulo: string,
   acao: Acao = "visualizar",
   role?: string,
 ): boolean {
+  // Somente leitura vale antes do papel: nem o administrador grava (o middleware recusa as gravações do mesmo jeito)
+  if (acao !== "visualizar" && temMarcaSomenteLeitura(permissoes)) return false;
   if (role === "ADMIN" || role === "SUPER_ADMIN") return true;
   if (modulo === "dashboard") return true;
   if (!permissoes) return false;
@@ -280,14 +300,15 @@ export function pode(
 
 /** O perfil tem a marca "Ocultar CPF, RG e documentos"? (o administrador nunca é limitado) */
 export const ocultaDadosPessoais = (permissoes: Permissoes | null | undefined, role?: string): boolean =>
-  role !== "ADMIN" && role !== "SUPER_ADMIN" && pode(permissoes, "equipes", "ocultarDadosPessoais", role);
+  role !== "ADMIN" && role !== "SUPER_ADMIN" && pode(semMarcaSomenteLeitura(permissoes), "equipes", "ocultarDadosPessoais", role);
 
 /**
  * CPF, RG e documentos do colaborador: quem gerencia colaboradores vê, a não ser que o perfil tenha a marca "Ocultar CPF,
  * RG e documentos" (o Supervisor pronto). O administrador vê sempre.
  */
 export function veDadosPessoais(permissoes: Permissoes | null | undefined, role?: string): boolean {
-  return pode(permissoes, "equipes", "gerenciar", role) && !ocultaDadosPessoais(permissoes, role);
+  // Ver é leitura: a marca de somente leitura (assinatura em atraso) não esconde nem revela o dado pessoal
+  return pode(semMarcaSomenteLeitura(permissoes), "equipes", "gerenciar", role) && !ocultaDadosPessoais(permissoes, role);
 }
 
 /**
@@ -347,8 +368,16 @@ export function permissoesExcedentes(
     // varrido), mas não pode travar quem edita o perfil por uma permissão invisível (ver soModulosConhecidos)
     if (!MODULOS_POR_ID.has(modulo)) continue;
     for (const [acao, ligado] of Object.entries(acoes ?? {})) {
-      if (acao === "ocultarDadosPessoais") continue; // esconder dado não é acesso a mais (conferido ao contrário, abaixo)
+      // Caçada PC3-1: "Ver só os próprios" ligado no alvo é MENOS acesso (restrição), não um acesso a mais. Antes o
+      // perfil Vendas padrão contava como "além do seu" e o gestor não atribuía, editava nem inativava ninguém com ele.
+      // O mesmo para "Ocultar CPF, RG e documentos": esconder dado não é acesso a mais (conferido ao contrário, abaixo)
+      if (ehRestritiva(acao as Acao)) continue;
       if (ligado === true && base?.[modulo]?.[acao as Acao] !== true) faltando.push(`${modulo}.${acao}`);
+    }
+    // E o contrário: quem só vê os próprios não concede ver tudo (o alvo usa o módulo sem a restrição que a base tem)
+    const usaOModulo = Object.entries(acoes ?? {}).some(([acao, ligado]) => ligado === true && !ehRestritiva(acao as Acao));
+    for (const r of ACOES_RESTRITIVAS) {
+      if (usaOModulo && base?.[modulo]?.[r] === true && acoes?.[r] !== true) faltando.push(`${modulo}.sem-${r}`);
     }
   }
   // Quem não vê os dados pessoais não dá (nem alcança) um acesso que os vê
@@ -507,7 +536,7 @@ export const PRESETS: Record<string, Permissoes> = {
   ADMINISTRADOR: permissoesTotais(),
   SUPERVISOR: montarPermissoes({
     dashboard: ["visualizar"],
-    ordens: ["visualizar", "criar", "editar", "concluir", "excluir", "conferirMateriais", "concluirSemFotos"],
+    ordens: ["visualizar", "criar", "editar", "concluir", "excluir", "conferirMateriais", "concluirSemFotos", "garantiaCortesia"],
     clientes: ["visualizar", "criar", "editar"],
     equipamentos: ["visualizar", "criar", "editar"],
     pmoc: ["visualizar", "criar", "editar"],

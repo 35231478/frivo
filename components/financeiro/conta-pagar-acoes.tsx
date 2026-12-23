@@ -1,7 +1,9 @@
 "use client";
 
+import { TIPOS_IMAGEM } from "@/lib/anexos";
+import { prepararDataUrl } from "@/lib/anexos-enviar";
 import { AvisoConciliado, lerBloqueioConciliado, MSG_LINHA_VOLTOU, type BloqueioConciliado } from "@/components/financeiro/aviso-conciliado";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { formatarMoeda, formatarData, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
@@ -9,7 +11,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
-import { DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip, Undo2, Barcode, CalendarCheck, CalendarX } from "lucide-react";
+import { Copy, RotateCcw, DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip, Undo2, Barcode, CalendarCheck, CalendarX, Receipt } from "lucide-react";
 import { motivoNaoEstornarPagamento, motivoTextoInvalido, textoDoEstorno } from "@/lib/financeiro/pagamento-pagar";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
@@ -17,7 +19,8 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { CancelarComAlcance, TornarRecorrente } from "@/components/financeiro/recorrencia-da-conta";
 import { CampoMotivoCancelamento } from "@/components/financeiro/campo-motivo-cancelamento";
 import { motivoPedidoInvalido } from "@/lib/financeiro/acoes-lote";
-import { motivoNaoCancelarContaPagar } from "@/lib/cadastros/regras-arquivar";
+import { reabrirCancelada } from "@/components/financeiro/reabrir-cancelada";
+import { motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
 import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
 import { PainelDetalhe } from "@/components/financeiro/detalhe/painel-detalhe";
 import { useDescartarEdicoes } from "@/components/financeiro/detalhe/use-descartar-edicoes";
@@ -26,7 +29,7 @@ import { corpoDoPagamento, motivoValorPagamento, type PainelEmpilhado } from "@/
 import { hrefDetalhePagar } from "@/lib/financeiro/movimentos";
 import type { ControlePainel } from "@/components/financeiro/conta-receber-acoes";
 import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
-import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
+import { hrefReciboPagar, MSG_RECIBO_PAGAR, motivoReciboNoPagamento } from "@/lib/financeiro/recibo-pagamento";
 
 export interface ContaPagarAcao {
   id: string; numero: string; fornecedor: string;
@@ -107,6 +110,9 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
     } finally { setAgendando(false); }
   };
 
+  // CE-04: cancelada por engano volta a valer (a origem que impede vem do servidor, com o motivo)
+  const reabrir = () => reabrirCancelada(`/api/contas-pagar/${conta.id}/reabrir`, conta.numero, pronto);
+
   function abrir(acao: AcaoPagar, opcoes?: { pagamentoId?: string }) {
     if (acao === "pagar") { if (onPainel) onPainel("pagar"); else ctlPainel.abrir("pagar"); return; }
     // PR E: Editar (e Adicionar boleto, que é o Editar na linha digitável) empilhado por cima do detalhe
@@ -131,11 +137,22 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
         : <ItemMenu icone={CalendarCheck} onClick={() => { f(); void agendar("agendar"); }} id="agendar">Marcar como agendado</ItemMenu>)}
       {o.onDetalhes && <ItemMenu icone={Eye} onClick={() => { f(); o.onDetalhes!(); }} id="detalhes">Ver detalhes do lançamento</ItemMenu>}
       <ItemMenu icone={History} onClick={() => { f(); abrir("historico"); }} id="historico">Histórico de pagamentos</ItemMenu>
+      {/* O recibo do pagamento (lib/financeiro/recibo-pagamento), como o "Emitir recibo" do Conta Azul: só a conta toda paga */}
+      {conta.id && conta.status === "PAGO_TOTAL" && <ItemMenu icone={Receipt} href={hrefReciboPagar(conta.id)} novaAba onClick={f} id="recibo">{MSG_RECIBO_PAGAR.item}</ItemMenu>}
       {podeEstornar && <ItemMenu icone={Undo2} onClick={() => { f(); abrir("estornar"); }} id="estornar">Estornar pagamento</ItemMenu>}
       {podeMexer && conta.semBoleto && <ItemMenu icone={Barcode} onClick={() => { f(); abrir("boleto"); }} id="adicionar-boleto">Adicionar boleto</ItemMenu>}
       {/* Despesa que se repete: a conta avulsa vira a primeira ocorrência (sem recriar nada) */}
       {podeMexer && !conta.recorrenciaId && conta.status !== "CANCELADO" && (
         <ItemMenu icone={Repeat} onClick={() => { f(); abrir("recorrente"); }} id="tornar-recorrente">Repetir lançamento</ItemMenu>
+      )}
+      {podeMexer && <ItemMenu icone={Copy} href={`/financeiro/contas-pagar/nova?clonar=${conta.id}`} onClick={f} id="clonar">Clonar lançamento</ItemMenu>}
+      {podeMexer && conta.status === "CANCELADO" && <ItemMenu icone={RotateCcw} onClick={() => { f(); void reabrir(); }} id="reabrir">Reabrir lançamento</ItemMenu>}
+      {/* CE-06: a paga mostra por que não edita nem cancela (antes as ações sumiam) */}
+      {podeMexer && conta.status === "PAGO_TOTAL" && (
+        <>
+          <ItemMenu icone={Pencil} desabilitado motivo={motivoNaoEditarContaPagar(conta)} id="editar">Editar lançamento</ItemMenu>
+          <ItemMenu icone={Ban} desabilitado motivo={naoCancelar} perigo id="cancelar">Cancelar lançamento</ItemMenu>
+        </>
       )}
       {/* Paga não cancela (o servidor também recusa): o dinheiro já saiu. Paga em parte: estorna antes */}
       {podeMexer && !finalizada && (
@@ -302,8 +319,10 @@ function InformarPagamento({ conta, contaPadraoId, aberto, onCancelar, onPronto 
   const [comprovante, setComprovante] = useState<{ nome: string; dados: string } | null>(null);
   useEffect(() => { if (aberto) setComprovante(null); }, [aberto, conta.id]);
 
-  async function confirmar(d: DadosInformar): Promise<string | null> {
+  async function confirmar(d: DadosInformar, emitirRecibo = false): Promise<string | null> {
     const corpo = corpoDoPagamento(d.valor, d);
+    // A aba do recibo abre já no clique (o navegador bloqueia a que abre depois da resposta), como no receber
+    const janela = emitirRecibo ? window.open("", "_blank") : null;
     try {
       const res = await fetch(`/api/contas-pagar/${conta.id}/pagamentos`, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -312,7 +331,8 @@ function InformarPagamento({ conta, contaPadraoId, aberto, onCancelar, onPronto 
           contaBancariaId: d.contaBancariaId || null, comprovante: comprovante?.dados ?? null, observacao: d.comentario,
         }),
       });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); return e.erro ?? "Não foi possível registrar o pagamento."; }
+      if (!res.ok) { janela?.close(); const e = await res.json().catch(() => ({})); return e.erro ?? "Não foi possível registrar o pagamento."; }
+      if (janela) janela.location.href = hrefReciboPagar(conta.id);
       const falta = Math.max(0, Math.round((conta.saldoRestante - d.valor) * 100) / 100);
       const comJuros = [
         corpo.jurosMulta ? `${formatarMoeda(corpo.jurosMulta)} de juros ou multa` : null,
@@ -324,7 +344,7 @@ function InformarPagamento({ conta, contaPadraoId, aberto, onCancelar, onPronto 
         : `Pagamento de ${formatarMoeda(corpo.valor)} registrado${comEncargos}. Conta quitada.`);
       onPronto();
       return null;
-    } catch { return "Sem conexão. Tente de novo."; }
+    } catch { janela?.close(); return "Sem conexão. Tente de novo."; }
   }
 
   return (
@@ -333,7 +353,8 @@ function InformarPagamento({ conta, contaPadraoId, aberto, onCancelar, onPronto 
       encargos={["juros", "multa", "desconto"]} rotuloAnexos="Comprovante"
       motivoValor={(v, e) => motivoValorPagamento(v, e, conta.saldoRestante)}
       anexos={<CampoComprovante valor={comprovante} onChange={setComprovante} />}
-      onCancelar={onCancelar} onConfirmar={(d) => confirmar(d)} />
+      motivoRecibo={motivoReciboNoPagamento}
+      onCancelar={onCancelar} onConfirmar={(d, { emitirRecibo }) => confirmar(d, emitirRecibo)} />
   );
 }
 
@@ -341,15 +362,13 @@ function InformarPagamento({ conta, contaPadraoId, aberto, onCancelar, onPronto 
 function CampoComprovante({ valor, onChange }: { valor: { nome: string; dados: string } | null; onChange: (v: { nome: string; dados: string } | null) => void }) {
   const ref = useRef<HTMLInputElement>(null);
   const [erro, setErro] = useState("");
-  function escolher(e: React.ChangeEvent<HTMLInputElement>) {
+  async function escolher(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (ref.current) ref.current.value = "";
     if (!file) return;
-    if (file.size > 3 * 1024 * 1024) { setErro("Comprovante muito grande (máx 3 MB)."); return; }
-    setErro("");
-    const reader = new FileReader();
-    reader.onload = () => { if (typeof reader.result === "string") onChange({ nome: file.name, dados: reader.result }); };
-    reader.readAsDataURL(file);
+    const p = await prepararDataUrl(file, { tipos: ["application/pdf", ...TIPOS_IMAGEM], mensagemTipo: "Envie um PDF ou uma imagem." });
+    if (!p.ok) { setErro(p.erro); return; }
+    setErro(""); onChange({ nome: p.nome, dados: p.dataUrl });
   }
   return (
     <div className="space-y-2" data-comprovante-informar>

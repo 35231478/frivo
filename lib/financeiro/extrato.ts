@@ -74,6 +74,8 @@ export type OrigemLinha = OrigemMovimento | "RECEBER" | "PAGAR" | "SALDO_INICIAL
 export interface LinhaExtrato extends Omit<Movimento, "origem"> {
   /** Todas as categorias e centros do rateio da conta */
   rateio?: ClassificacaoRateio;
+  /** Com filtro de categoria ou centro: a parte do valor que é do filtro (a lista mostra e soma só ela; o saldo é o da conta) */
+  parte?: number;
   origem: OrigemLinha;
   /** Já aconteceu (o dinheiro se mexeu); em aberto = projetado */
   realizada: boolean;
@@ -304,13 +306,16 @@ export function montarExtrato(p: {
   return { saldoAnterior, linhas, saldoFinal: reais(corrido), totais: totaisDasLinhas(linhas) };
 }
 
+/** O que a linha mostra e soma na lista: o valor ou, no filtro de categoria ou centro, a parte dele (a conta com rateio) */
+export const valorNaLista = (l: Pick<LinhaExtrato, "valor" | "parte">) => l.parte ?? l.valor;
+
 /** Os cards do Extrato: receitas e despesas, em aberto e realizadas, das linhas dadas (saldo inicial e transferência fora) */
-export function totaisDasLinhas(linhas: readonly Pick<LinhaExtrato, "origem" | "tipo" | "realizada" | "valor" | "agrupadas">[]): TotaisExtrato {
+export function totaisDasLinhas(linhas: readonly Pick<LinhaExtrato, "origem" | "tipo" | "realizada" | "valor" | "parte" | "agrupadas">[]): TotaisExtrato {
   const soma = { ra: [0, 0], rr: [0, 0], da: [0, 0], dr: [0, 0] };
   for (const l of linhas) {
     if (foraDosTotais(l)) continue;
     const k = l.tipo === "ENTRADA" ? (l.realizada ? "rr" : "ra") : (l.realizada ? "dr" : "da");
-    soma[k][0] += cent(l.valor);
+    soma[k][0] += cent(valorNaLista(l));
     soma[k][1] += l.agrupadas ?? 1;
   }
   const t = (k: keyof typeof soma) => ({ v: reais(soma[k][0]), q: soma[k][1] });
@@ -450,7 +455,8 @@ export function linhaPassa(l: LinhaExtrato, f: FiltrosExtrato): boolean {
   if (f.card && cardDaLinha(l) !== f.card) return false;
   if (f.tipo && tipoDaLinha(l) !== f.tipo) return false;
   if (f.situacao && l.situacao !== f.situacao) return false;
-  if (!passaClassificacao(l, f)) return false;
+  // A categoria e o centro pedidos em linhas diferentes do rateio: nada da conta é dos dois
+  if (!passaClassificacao(l, f) || l.parte === 0) return false;
   if (f.conciliacao && !!l.conciliada !== (f.conciliacao === "CONCILIADO")) return false;
   // Na transferência, o nome é o da outra conta, não um cliente ou fornecedor
   if (f.pessoa && (ehTransferencia(l) || l.nome !== f.pessoa)) return false;
@@ -459,10 +465,16 @@ export function linhaPassa(l: LinhaExtrato, f: FiltrosExtrato): boolean {
   return true;
 }
 
-/** As escolhidas da URL (`contas=id1,id2,branco`); sem o parâmetro, as contas ativas e o "(Em branco)" */
+/**
+ * As escolhidas da URL (`contas=id1,id2,branco`); sem o parâmetro, as contas ativas e o "(Em branco)". Caçada FI4-4: UMA
+ * conta pedida sozinha vale mesmo inativa: é o Exportar e o Imprimir da aba Movimentações do detalhe da conta, que mostra
+ * o histórico dela (a tela usa `contaTravada`; antes o arquivo saía vazio, com totais 0,00, e a tela com as linhas)
+ */
 export function contasEscolhidas(param: string | undefined, contas: Pick<ContaDoExtrato, "id" | "ativo">[]): Set<string> {
   const ativas = contas.filter((c) => c.ativo).map((c) => c.id);
   if (!param?.trim()) return new Set([...ativas, CONTA_EM_BRANCO]);
+  const so = param.trim();
+  if (contas.some((c) => c.id === so && !c.ativo)) return new Set([so]);
   const validas = new Set([...ativas, CONTA_EM_BRANCO]);
   return new Set(param.split(",").map((s) => s.trim()).filter((s) => validas.has(s)));
 }

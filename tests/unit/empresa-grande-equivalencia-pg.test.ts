@@ -162,6 +162,34 @@ describe.skipIf(!URL_PG)("empresa grande: os números de antes e de depois são 
       const lancado = await prisma.atividadeMaterial.findFirst({ where: { clientId: m.clientId }, select: { id: true } });
       await prisma.osItemOrcamento.create({ data: { ordemServicoId: m.ordemServicoId, descricao: "Fita (material)", quantidade: 1, valorUnitario: 5, valorTotal: 5, executado: true, materialCampoId: lancado!.id, tipo: "PRODUTO" } });
     }
+    // Pacote G (#1390 com #1391): OS gerada de orçamento com desconto cobra o preço aprovado, também no lote. Metade
+    // com o contrato que cobra o material de campo à parte e um material igual ao produto do orçamento: tirado o
+    // material, o preço aprovado do grupo é refeito com o que sobrou (como na leitura de uma OS só)
+    for (let i = 0; i < 12; i++) {
+      const o = { id: `osg${i}` };
+      await prisma.orcamento.create({ data: {
+        id: `orcg${i}`, empresaId: "e1", clienteId: "e1c1", codigo: `ORC-G${i}`, nome: "Instalação", status: "APROVADO", criadoPorId: "uA", tokenPublico: `tk-orcg-${i}`,
+        descontoServicos: 10, tipoDescontoServicos: "PERCENTUAL", descontoProdutos: 7, tipoDescontoProdutos: "VALOR",
+      } });
+      await prisma.ordemServico.create({ data: { id: o.id, empresaId: "e1", numero: `OS-G${i}`, clienteId: "e1c1", criadoPorId: "uA", descricao: "Teste", status: "CONCLUIDA", dataConclusao: datas[0], orcamentoOrigemId: `orcg${i}` } });
+      await prisma.atividadeOs.create({ data: { id: `a-${o.id}`, empresaId: "e1", ordemServicoId: o.id, titulo: "Atividade", status: "CONCLUIDA" } });
+      const s = await prisma.orcamentoServico.create({ data: { orcamentoId: `orcg${i}`, descricao: "Instalação", quantidade: 2, valorUnitario: 333.33, valorTotal: 666.66 } });
+      await prisma.orcamentoProduto.createMany({ data: [
+        { orcamentoId: `orcg${i}`, descricao: "Suporte", quantidade: 3, valorUnitario: 85, valorTotal: 255 },
+        { orcamentoId: `orcg${i}`, descricao: "Tubo", quantidade: 7, valorUnitario: 11.11, valorTotal: 77.77 },
+      ] });
+      await prisma.osItemOrcamento.createMany({ data: [
+        { ordemServicoId: o.id, descricao: "Instalação", quantidade: 2, valorUnitario: 333.33, valorTotal: 666.66, executado: true, orcamentoServicoId: s.id, tipo: "SERVICO", ordem: 0 },
+        { ordemServicoId: o.id, descricao: "Suporte", quantidade: 3, valorUnitario: 85, valorTotal: 255, executado: true, tipo: "PRODUTO", ordem: 1 },
+        { ordemServicoId: o.id, descricao: "Tubo", quantidade: 7, valorUnitario: 11.11, valorTotal: 77.77, executado: true, tipo: "PRODUTO", ordem: 2 },
+      ] });
+      if (i % 2 === 0) {
+        // R$ 0,23 de material: repartir o aprovado com ele e depois tirá-lo daria o Tubo a 76,14 (o certo é 76,13)
+        await prisma.ordemServico.update({ where: { id: o.id }, data: { contratoId: "k1" } });
+        const m = await prisma.atividadeMaterial.create({ data: { empresaId: "e1", ordemServicoId: o.id, atividadeId: `a-${o.id}`, descricao: "Suporte", unidade: "un", quantidade: 1, clientId: `mg-${o.id}`, criadoPorId: "uA" } });
+        await prisma.osItemOrcamento.create({ data: { ordemServicoId: o.id, descricao: "Suporte", quantidade: 1, valorUnitario: 0.23, valorTotal: 0.23, executado: true, materialCampoId: m.id, tipo: "PRODUTO", ordem: 3 } });
+      }
+    }
   }, 240_000);
 
   afterAll(async () => {
@@ -307,12 +335,15 @@ describe.skipIf(!URL_PG)("empresa grande: os números de antes e de depois são 
     const ids = (await prisma.ordemServico.findMany({ where: { empresaId: "e1" }, select: { id: true }, orderBy: { id: "asc" } })).map((o: any) => o.id);
     const lote = await itensFaturaveisDasOs([...ids, ids[0]]); // id repetido não duplica nada
     expect(lote.size).toBe(ids.length);
-    let comAlgo = 0;
+    let comAlgo = 0, comPrecoAprovado = 0;
     for (const id of ids) {
       const um = await itensFaturaveisDaOs(id);
-      expect(JSON.stringify(lote.get(id)), id).toBe(JSON.stringify(um));
+      const { itens, adicionais, executados } = lote.get(id)!;
+      expect(JSON.stringify({ itens, adicionais }), id).toBe(JSON.stringify(um));
       if (um.itens.length || um.adicionais.length) comAlgo++;
+      if (JSON.stringify(itens) !== JSON.stringify(executados)) comPrecoAprovado++;
     }
     expect(comAlgo).toBeGreaterThan(100);
+    expect(comPrecoAprovado).toBe(12); // as OS dos orçamentos com desconto (o preço mudou de verdade)
   });
 });

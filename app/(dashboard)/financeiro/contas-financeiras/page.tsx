@@ -8,6 +8,7 @@ import { hojeBR } from "@/lib/periodo";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { contasFinanceirasDaEmpresa } from "@/lib/financeiro/contas-financeiras-server";
 import { ContasFinanceirasView } from "@/components/financeiro/contas-financeiras-view";
+import { preferenciasDaEmpresa } from "@/lib/financeiro/conciliacao-server";
 
 export const metadata: Metadata = { title: "Contas financeiras" };
 
@@ -22,13 +23,17 @@ export default async function ContasFinanceirasPage() {
   const p = (m: string, a: Acao) => pode(u.permissoes, m, a, u.role);
   if (!p("financeiro", "visualizar") && !p("configuracoes", "visualizar")) redirect("/sem-permissao");
   const agora = new Date();
-  const d = await contasFinanceirasDaEmpresa(u.empresaId, agora);
+  // Configurar conciliação no topo: as preferências só para quem abre a conta (Fluxo de caixa)
+  const [d, preferencias] = await Promise.all([
+    contasFinanceirasDaEmpresa(u.empresaId, agora),
+    p("financeiro", "fluxoCaixa") ? preferenciasDaEmpresa(u.empresaId) : Promise.resolve(null),
+  ]);
   return (
     <div className="space-y-4">
       <ContasFinanceirasView
         contas={d.contas} emBranco={d.emBranco} total={d.total} hoje={hojeBR(agora)}
         podeEditar={!u.somenteLeitura && (p("financeiro", "fluxoCaixa") || p("configuracoes", "gerenciar"))}
-        podeVerDetalhe={p("financeiro", "fluxoCaixa")}
+        podeVerDetalhe={p("financeiro", "fluxoCaixa")} preferencias={preferencias}
       />
       {/* As integrações ficam em Configurações, fora do perfil somente leitura (Contador) */}
       {!u.somenteLeitura && <Link href={hrefSecaoConfig("banco-inter")} data-link-inter

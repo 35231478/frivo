@@ -1,5 +1,6 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,7 +11,7 @@ import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
 import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
-import { configAppParaPayload, TEXTO_CONTATOS_FORA_DO_APP, type ConfigApp } from "@/lib/tecnico/config-app";
+import { CONFIG_APP_PADRAO, configAppParaPayload, TEXTO_CONTATOS_FORA_DO_APP, type ConfigApp } from "@/lib/tecnico/config-app";
 import { FOTOS_GERAIS_MAX, FOTOS_GERAIS_MIN, limiteFotosGeraisValido } from "@/lib/tecnico/fotos-gerais";
 import { cn } from "@/lib/utils";
 import { DICA_SIMULTANEAS, MODOS_SIMULTANEAS, ROTULO_SIMULTANEAS } from "@/lib/tecnico/simultaneas";
@@ -163,8 +164,8 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
               <div className="flex items-center gap-2 py-1.5 text-sm text-ink-muted">
                 <Check className="w-4 h-4 text-ok" /> Data e hora <span className="text-xs text-ink-subtle">(sempre)</span>
               </div>
-              <ToggleSwitch label="Identificador da OS" checked={cfg.marcaDaguaOs} onChange={set("marcaDaguaOs")} />
-              <ToggleSwitch label="Local" checked={cfg.marcaDaguaEndereco} onChange={set("marcaDaguaEndereco")} />
+              <ToggleSwitch label="Identificador da OS" dica="O número da OS escrito na foto." checked={cfg.marcaDaguaOs} onChange={set("marcaDaguaOs")} />
+              <ToggleSwitch label="Local" dica="O endereço do atendimento escrito na foto." checked={cfg.marcaDaguaEndereco} onChange={set("marcaDaguaEndereco")} />
               <ToggleSwitch
                 label="Coordenadas"
                 dica="Grava a localização (GPS) do aparelho no momento da foto. O aparelho pede a permissão de localização."
@@ -435,7 +436,15 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
         )}
       </section>}
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        {appLigado && <VoltarAoPadrao fica="A conversa e os setores ficam como estão." aplicar={() => {
+          // O que não tem opção nesta tela continua com o valor da empresa
+          setCfg((c) => ({
+            ...CONFIG_APP_PADRAO, exibirContatosCliente: c.exibirContatosCliente, primeiroAcesso: c.primeiroAcesso, situacaoEquipamento: c.situacaoEquipamento, locaisExterna: c.locaisExterna,
+            politicaDespesas: c.politicaDespesas, anteriorOutrasOs: c.anteriorOutrasOs,
+          }));
+          setModoLocal(modoLocalizacao(CONFIG_APP_PADRAO, mapaLigado)); setRaio(String(CONFIG_APP_PADRAO.raioChegadaM)); setErro("");
+        }} />}
         <Button onClick={salvar} loading={salvando} data-salvar
           disabled={!(Number.isInteger(cfg.alertaAndamentoHoras) && cfg.alertaAndamentoHoras >= 1 && cfg.alertaAndamentoHoras <= 24) || !limiteFotosGeraisValido(cfg.fotosGeraisLimite) || !raioValido || !diasValidos}>
           Salvar preferências

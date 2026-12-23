@@ -174,7 +174,7 @@ describe("relatório da OS", () => {
 describe("Configurações › Ordens de serviço", () => {
   it("a chave do previsto pelo orçamento está no grupo da OS, com a explicação no (i); a API aceita a chave", () => {
     const tela = fs.readFileSync(path.join(RAIZ, "components/forms/configuracoes-client.tsx"), "utf8");
-    const grupo = tela.slice(tela.indexOf('<ToggleGroup title="Ordens de serviço">'), tela.indexOf("</ToggleGroup>", tela.indexOf('<ToggleGroup title="Ordens de serviço">')));
+    const grupo = tela.slice(tela.indexOf('{parte === "os" && <>'), tela.indexOf("</ToggleGroup>", tela.indexOf('{parte === "os" && <>')));
     expect(grupo).toContain('label="Preencher os equipamentos previstos pelo orçamento" dica={DICA_PREVISTO_ORCAMENTO}');
     expect(grupo).toContain('checked={cfg.osPrevistoDoOrcamento} onChange={() => toggleCfg("osPrevistoDoOrcamento")}');
     expect(fs.readFileSync(path.join(RAIZ, "app/api/configuracoes/route.ts"), "utf8")).toContain("osPrevistoDoOrcamento: z.boolean().optional(),");

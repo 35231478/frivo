@@ -66,7 +66,7 @@ describe("PC2-03 e PC2-04: aprovar a fatura no portal", () => {
   it("no portal: aprovada, a confirmação aparece na tela e o quadro sai", async () => {
     const pedidos = await aprovar("fatura");
     expect(pedidos).toEqual(["/api/publico/medicoes/tok1/aprovar"]);
-    expect([...$("[data-fatura-aprovada]")!.querySelectorAll("p")].map(txt)).toEqual(["Fatura aprovada", "A aprovação foi registrada com o seu nome, CPF e assinatura."]);
+    expect([...$("[data-fatura-aprovada]")!.querySelectorAll("p")].map(txt)).toEqual(["Fatura aprovada", "A aprovação foi registrada com nome, CPF e assinatura."]);
     expect($("[data-fatura-aprovada]")!.getAttribute("role")).toBe("status");
     expect(caixa.querySelector("canvas"), "o quadro de assinar sai").toBeNull();
     expect(nav.refresh).not.toHaveBeenCalled();

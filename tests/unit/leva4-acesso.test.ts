@@ -34,7 +34,7 @@ vi.mock("@/lib/prisma", async () => {
         contratosResponsavel: vazio(), clientesResponsavel: vazio(), atividadesOs: vazio(), competencias: vazio(),
         folha: T("colaboradorFolha").find((f) => f.colaboradorId === r.id) ?? null,
       }),
-      equipe: () => ({ membros: vazio(), veiculos: vazio() }),
+      equipe: () => ({ membros: vazio(), veiculos: vazio(), pmocsPadrao: vazio() }),
     }),
   };
 });
@@ -214,7 +214,7 @@ describe("seletor de perfil: mantém o inativo já usado, não oferece em escolh
   it("servidor: atribuir perfil inativo a outro usuário = 400; quem já tem perfil inativo edita o nome normalmente", async () => {
     const r = await chamar(item, "PATCH", { entidade: "usuarios", id: "tec1" }, { perfilAcessoId: "p-velho" });
     expect(r.status).toBe(400);
-    expect(r.json.erro).toBe("Perfil de acesso inativo(a): escolha um(a) ativo(a).");
+    expect(r.json.erro).toBe("Perfil de acesso: opção inativa. Escolha uma ativa.");
     expect((await chamar(item, "PATCH", { entidade: "usuarios", id: "velho" }, { nome: "Vera A.", perfilAcessoId: "p-velho" })).status).toBe(200);
   });
   it("colaborador: trocar para perfil inativo = 400; manter o inativo que já tinha = 200", async () => {

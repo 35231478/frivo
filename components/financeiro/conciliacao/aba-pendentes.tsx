@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/avisos";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
-import { ClienteCombobox, ClientesCompartilhados } from "@/components/ui/cliente-combobox";
+import { ClienteCombobox } from "@/components/ui/cliente-combobox";
+import { CampoCadastro, CadastrosCompartilhados } from "@/components/cadastros/campo-cadastro";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
@@ -84,7 +85,6 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
   const [tipo, setTipo] = useState<FiltroTipoPendente>("TODOS");
   const [ordem, setOrdem] = useState<OrdemPendentes>("DATA_ASC");
   const categorias = useCadastro("categorias-financeiras");
-  const fornecedores = useCadastro("fornecedores");
   const centros = useCadastro("centros-custo");
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [dispensados, setDispensados] = useState<Set<string>>(new Set());
@@ -231,14 +231,14 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
             <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1.25fr)] gap-4 text-sm font-semibold text-ink">
               <span>Lançamentos do banco</span><span /><span>Lançamentos do Frivo</span>
             </div>
-            <ClientesCompartilhados>
+            <CadastrosCompartilhados>
             {visiveis.slice(0, desenhar).map((p) => (
               <ParConciliacao key={p.linha.id} conta={conta} par={{ linha: p.linha, par: parDe(p) }} hoje={hoje} outras={outras}
-                categorias={categorias.itens} fornecedores={fornecedores.itens} centros={centros.itens} aoMudar={atualizar}
+                categorias={categorias.itens} centros={centros.itens} aoMudar={atualizar}
                 sugestao={sugestoes[p.linha.id] ?? null} podeConc={podeConc} podeLancar={podeLancar} selecionado={sel.has(p.linha.id)} onSelecionar={() => alternar(p.linha.id)}
                 onBuscar={() => setBuscando(p.linha)} onDesvincular={() => setDispensados((d) => new Set(d).add(p.linha.id))} />
             ))}
-            </ClientesCompartilhados>
+            </CadastrosCompartilhados>
             {desenhar < visiveis.length && <p className="py-2 text-center text-sm text-ink-muted" role="status" data-completando>Carregando mais {visiveis.length - desenhar}…</p>}
           </div>
         )}
@@ -248,13 +248,12 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
   );
 }
 
-function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, centros, aoMudar, sugestao, podeConc, podeLancar, selecionado, onSelecionar, onBuscar, onDesvincular }: {
+function ParConciliacao({ conta, par, hoje, outras, categorias, centros, aoMudar, sugestao, podeConc, podeLancar, selecionado, onSelecionar, onBuscar, onDesvincular }: {
   conta: { id: string; nome: string; ativo: boolean };
   par: ParTela;
   hoje: string;
   outras: ContaOpcao[];
   categorias: ItemCadastro[];
-  fornecedores: ItemCadastro[];
   centros: ItemCadastro[];
   aoMudar: () => void;
   sugestao: SugestaoLancamento | null;
@@ -327,7 +326,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
   const erro = (k: string) => erros[k] && <span className="block mt-1 text-xs text-atrasado">{erros[k]}</span>;
 
   return (
-    <div className="grid gap-3 lg:gap-4 lg:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1.25fr)] lg:items-stretch" data-par={linha.id}>
+    <div className="grid grid-cols-1 gap-3 lg:gap-4 lg:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1.25fr)] lg:items-stretch" data-par={linha.id}>
       {/* Linha do banco */}
       <div className="rounded-card border border-surface-border bg-white flex flex-col" data-linha-banco>
         <div className="p-4 space-y-1.5 flex-1">
@@ -392,7 +391,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
             {aba === "novo" && bloqueado ? (
               <p className="rounded-lg bg-atencao-claro border border-atencao/20 px-3 py-2 text-sm text-atencao-texto" data-sem-lancar>{semLancar}</p>
             ) : aba === "novo" ? (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block">
                   <span className="block text-sm font-medium text-ink mb-1">Descrição <span className="text-atrasado">*</span></span>
                   <input value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={300} className={campo} data-campo-conc="descricao" />
@@ -412,7 +411,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
                   <span className="block text-sm font-medium text-ink mb-1">{entrada ? <>Cliente <span className="text-atrasado">*</span></> : "Fornecedor"}</span>
                   {entrada
                     ? <ClienteCombobox value={contraparteId} onChange={(v) => setContraparteId(v)} error={!!erros.clienteId} />
-                    : <SeletorCadastro entidade="fornecedores" valor={contraparteId} itens={fornecedores} vazio="Opcional" onChange={(v) => setContraparteId(v)} nome="fornecedorId" />}
+                    : <CampoCadastro papel="fornecedor" value={contraparteId} onChange={(v) => setContraparteId(v)} placeholder="Opcional" nome="fornecedorId" />}
                   {erro(entrada ? "clienteId" : "fornecedorId")}
                 </div>
                 <div>
@@ -421,7 +420,7 @@ function ParConciliacao({ conta, par, hoje, outras, categorias, fornecedores, ce
                 </div>
               </div>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block">
                   <span className="block text-sm font-medium text-ink mb-1">{entrada ? "Conta de origem" : "Conta de destino"} <span className="text-atrasado">*</span></span>
                   <select value={outraContaId} onChange={(e) => setOutraContaId(e.target.value)} className={campo} data-campo-conc="outraContaId">

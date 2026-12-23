@@ -27,6 +27,7 @@ import {
   diasDoMes, filtrarNiveis, filtrarParcelas, ladosDaUrl, montarRelacao, opcoesDosChips, opcoesDosNiveis,
   type Lado, type OpcaoChip, type OpcoesChips, type ParamsRelacao, type ParcelaRelacao, type Relacao,
 } from "@/lib/financeiro/relacao-contas";
+import { linhasDoRateio, SELECT_RATEIO_PARTE, type RateioDoBanco } from "@/lib/financeiro/rateio-parte";
 import { categoriaDaConta, type CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import {
   contasDeVeiculo, origemDaContaPagar, origemDaContaReceber, SELECT_ORIGEM_PAGAR, SELECT_ORIGEM_RECEBER,
@@ -34,13 +35,14 @@ import {
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 import { juntarFolhaDaRelacao } from "@/lib/financeiro/sigilo-folha";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
-const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => c.nomeFantasia ?? c.nome;
+const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => nomeExibido(c);
 
 /** A categoria e o centro de custo da conta, e os do rateio (os chips Categoria e Centro de custo) */
 const CLASSIFICACAO = {
-  categoriaId: true, centroCustoId: true, rateios: { select: { categoriaId: true, centros: { select: { centroCustoId: true } } } },
+  categoriaId: true, centroCustoId: true, rateios: SELECT_RATEIO_PARTE,
 } as const;
 const SELECT_RECEBER = {
   id: true, descricao: true, status: true, valor: true, valorRecebido: true, valorPerda: true,
@@ -59,7 +61,7 @@ const SELECT_PAGAR = {
 
 type Classificacao = {
   categoriaId: string | null; centroCustoId: string | null;
-  rateios: { categoriaId: string; centros: { centroCustoId: string }[] }[];
+  rateios: RateioDoBanco[];
 };
 type ContaReceberRel = {
   id: string; descricao: string; status: string; valor: unknown; valorRecebido: unknown; valorPerda: unknown;
@@ -80,11 +82,12 @@ interface Contexto {
 }
 
 /** As categorias e os centros da conta: o principal e os do rateio, sem repetir */
-function classificacao(c: Classificacao & { categoria?: string | null }, cx: Contexto): Pick<ParcelaRelacao, "categorias" | "centros"> {
+function classificacao(c: Classificacao & { categoria?: string | null }, cx: Contexto): Pick<ParcelaRelacao, "categorias" | "centros" | "rateio"> {
   const principal = categoriaDaConta(c, cx.categorias)?.id;
   return {
     categorias: [...new Set([...(principal ? [principal] : []), ...c.rateios.map((r) => r.categoriaId)])],
     centros: [...new Set([...(c.centroCustoId ? [c.centroCustoId] : []), ...c.rateios.flatMap((r) => r.centros.map((x) => x.centroCustoId))])],
+    ...(c.rateios.length && { rateio: linhasDoRateio(c.rateios) }),
   };
 }
 
@@ -96,6 +99,7 @@ function daReceber(c: ContaReceberRel, cx: Contexto): Omit<ParcelaRelacao, "data
     id: c.id, lado: "receber", descricao: resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) }), nome: nomeCliente(c.cliente), pessoa: c.clienteId,
     vencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
     aberto: cent(saldoDaConta(c)), baixado, perda: c.status === "PERDA" ? cent(c.valorPerda) : 0, href: hrefContaReceber(c.id),
+    ...(c.status === "PREVISTO" && { previsto: true }),
     origem: origemDaContaReceber(c), ...classificacao(c, cx),
   };
 }

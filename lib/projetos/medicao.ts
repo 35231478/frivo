@@ -13,9 +13,9 @@ import { lerNumero, reais, textoNumero } from "@/lib/projetos/planilha";
 import { somarMeses } from "@/lib/projetos/recebimento";
 import { opcoesDiarioEnvio } from "@/lib/projetos/diario";
 import { assinaturaPngAceita } from "@/lib/assinatura-png";
-
+import { round2 as r2 } from "@/lib/orcamentos/calculo";
 import { saudacao } from "@/lib/mensagens/saudacao";
-const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
 const r4 = (n: number) => Math.round((n + Number.EPSILON) * 10000) / 10000;
 /** Folga de comparação das quantidades (4 casas) */
 const EPS = 0.00005;
@@ -36,6 +36,11 @@ export const podeEditarMedicao = (s: string) => s === "RASCUNHO";
 export const podeExcluirMedicao = (s: string) => s === "RASCUNHO";
 /** Cancelar: qualquer uma que ainda não foi recebida nem cancelada (a conta não recebida é desfeita) */
 export const podeCancelarMedicao = (s: string) => s !== "RECEBIDA" && s !== "CANCELADA";
+/** CE-23: por que a medição não muda nem se cancela (null = dá para mexer) */
+export const motivoMedicaoFechada = (s: string): string | null =>
+  s === "RECEBIDA" ? "Medição recebida: para cancelar, estorne antes o recebimento em Contas a receber."
+  : s === "FATURADA" ? "Medição faturada: para corrigir, cancele e gere outra."
+  : s === "ENVIADA" || s === "APROVADA" ? `Medição ${s === "ENVIADA" ? "enviada" : "aprovada"}: para corrigir, ${s === "ENVIADA" ? "registre a recusa" : "cancele e gere outra"}.` : null;
 /** A medição que conta no acumulado (todas menos a cancelada) */
 export const contaNoAcumulado = (s: string) => s !== "CANCELADA";
 

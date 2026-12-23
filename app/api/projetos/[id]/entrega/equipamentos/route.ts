@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { loteSchema } from "@/lib/projetos/entrega";
-import { cadastrarEquipamentos } from "@/lib/projetos/entrega-server";
+import { cadastrarEquipamentos, removerEquipamentoDaObra } from "@/lib/projetos/entrega-server";
 import { quemDa } from "@/lib/projetos/rotas";
 import { tratarMedicao } from "@/lib/projetos/rotas-medicao";
 
@@ -23,4 +23,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
   const { id } = await params;
   return tratarMedicao(async () => NextResponse.json(await cadastrarEquipamentos(guard.session.user!.empresaId, id, parsed.data, quemDa(guard.session)), { status: 201 }));
+}
+
+/** DELETE ?equipamentoId= (CE-08): remove da obra; a ficha do equipamento continua no cliente. Pede Projetos › Editar */
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const guard = await exigirPermissao("projetos", "editar");
+  if (guard.erro) return guard.resposta;
+  const semModulo = await exigirModuloNaApi(guard.session.user!.empresaId, "projetos");
+  if (semModulo) return semModulo;
+  const { id } = await params;
+  const equipamentoId = req.nextUrl.searchParams.get("equipamentoId") ?? "";
+  return tratarMedicao(async () => NextResponse.json(await removerEquipamentoDaObra(guard.session.user!.empresaId, id, equipamentoId, quemDa(guard.session))));
 }

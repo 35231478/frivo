@@ -7,7 +7,8 @@ import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import type { Metadata } from "next";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
-import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
+import { equivalenteEmMeses } from "@/lib/financeiro/contrato-previsao";
+import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { whereContratos } from "@/lib/listas/filtros";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ContratosListaClient } from "@/components/contratos/contratos-lista-client";
@@ -72,9 +73,9 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
         ordensServico: { where: comEscopo({ previsaoConclusao: { gte: hoje } }, filtroOrdens(u)), orderBy: { previsaoConclusao: "asc" }, take: 1, select: { id: true, numero: true, status: true, previsaoConclusao: true } },
         // Próximo vencimento: a cobrança em aberto mais antiga (a previsão do contrato ou a conta já liberada)
         contasReceber: {
-          where: { status: { in: [...ABERTAS] }, dataVencimento: { not: null } },
+          where: { status: { in: [...ABERTAS] }, dataVencimento: { not: null }, excluidaEm: null },
           orderBy: [{ dataVencimento: "asc" }, { id: "asc" }], take: 1,
-          select: { id: true, dataVencimento: true, valor: true, status: true },
+          select: { id: true, dataVencimento: true, valor: true, valorRecebido: true, status: true },
         },
       },
       orderBy: [SORT_MAP[sort](dir), { id: "asc" }],
@@ -91,9 +92,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
     opcoesDosClientesEscolhidos(empresaId, sp.clienteId),
   ]);
 
-  // D1: o valor é o de cada cobrança; no total, o equivalente por mês (trimestral R$ 900 = R$ 300/mês)
-  const porMes = (grupos: { periodicidade: string; _sum: { valorMensal: unknown } }[]) =>
-    Math.round(grupos.reduce((a, g) => a + Number(g._sum.valorMensal ?? 0) / passoCobranca(g.periodicidade), 0) * 100) / 100;
+  const porMes = (grupos: Parameters<typeof equivalenteEmMeses>[0]) => equivalenteEmMeses(grupos, 1);
   const qtd = (grupos: { _count: { _all: number } }[]) => grupos.reduce((a, g) => a + g._count._all, 0);
   const valorMensalAtivos = porMes(gAtivos);
   const cartoes = {
@@ -120,7 +119,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       status: c.status,
       vencido, vencendo,
       proximoVencimento: veCobrancas && c.contasReceber[0]?.dataVencimento
-        ? { id: c.contasReceber[0].id, data: c.contasReceber[0].dataVencimento.toISOString(), valor: Number(c.contasReceber[0].valor), status: c.contasReceber[0].status }
+        ? { id: c.contasReceber[0].id, data: c.contasReceber[0].dataVencimento.toISOString(), valor: saldoDaConta(c.contasReceber[0]), status: c.contasReceber[0].status }
         : null,
       proximaOs: veOs && c.ordensServico[0]
         ? { id: c.ordensServico[0].id, numero: c.ordensServico[0].numero, status: c.ordensServico[0].status, previsaoConclusao: c.ordensServico[0].previsaoConclusao?.toISOString() ?? null }
@@ -136,8 +135,9 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       pagina={pagina}
       porPagina={porPagina}
       somaMensalFiltrada={porMes(agregadoFiltrado)}
+      somaAnualFiltrada={equivalenteEmMeses(agregadoFiltrado, 12)}
       resumo={{
-        ativos: cartoes.ativos.q, valorMensalTotal: valorMensalAtivos, valorAnualTotal: valorMensalAtivos * 12,
+        ativos: cartoes.ativos.q, valorMensalTotal: valorMensalAtivos, valorAnualTotal: equivalenteEmMeses(gAtivos, 12),
         vencendo: cartoes.vencendo.q, vencidos: cartoes.vencidos.q, diasAviso, cartoes,
       }}
       hoje={hojeChave}

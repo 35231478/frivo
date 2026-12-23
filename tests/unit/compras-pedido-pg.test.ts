@@ -297,12 +297,12 @@ describe.skipIf(!URL_PG)("Pedido de Compra completo (PostgreSQL real)", () => {
     expect(p.statusEm.getTime()).toBeGreaterThan(new Date("2026-01-02").getTime());
     expect((await prisma.pedidoCompraEvento.findFirst({ where: { pedidoId: id, tipo: "STATUS" } })).detalhe).toBe("Solicitado → Em cotação");
     expect(w.json.whatsappUrl).toMatch(/^https:\/\/wa\.me\/551133334444\?text=/);
-    expect(decodeURIComponent(w.json.whatsappUrl)).toContain(`Pedido de Compra Nº ${r.json.numero} de Clima Total para cotação (necessário até 05/11/2026):\nhttp://localhost/pedido-compra/${r.json.tokenPublico}`);
+    expect(decodeURIComponent(w.json.whatsappUrl)).toContain(`pedido de compra Nº ${r.json.numero} de Clima Total para cotação (necessário até 05/11/2026):\nhttp://localhost/pedido-compra/${r.json.tokenPublico}`);
     // E-mail pelo Resend da empresa, ao e-mail do fornecedor, com o link público
     const em = await chamar("pedidos-compra/[id]/enviar", "POST", { canal: "EMAIL" }, { id });
     expect(em.json).toMatchObject({ ok: true, emailEnviado: true, status: "COTANDO" });
     expect(resend.enviados).toHaveLength(1);
-    expect(resend.enviados[0]).toMatchObject({ to: "vendas@frigelar.com.br", from: "Clima Total <compras@ct.com.br>", subject: `Pedido de Compra ${r.json.numero} — Clima Total` });
+    expect(resend.enviados[0]).toMatchObject({ to: "vendas@frigelar.com.br", from: "Clima Total <compras@ct.com.br>", subject: `Pedido de compra ${r.json.numero} — Clima Total` });
     expect(resend.enviados[0].html).toContain(`https://app.frivo.com.br/pedido-compra/${r.json.tokenPublico}`);
     expect(texto(resend.enviados[0].html)).toContain("para cotação (necessário até 05/11/2026)");
     // Já em cotação: não registra STATUS de novo
@@ -387,7 +387,7 @@ describe.skipIf(!URL_PG)("Pedido de Compra completo (PostgreSQL real)", () => {
     expect(renderToStaticMarkup(await Lista({ searchParams: Promise.resolve({}) }))).not.toContain("data-novo-avulso");
     logar(montarPermissoes({ compras: ["visualizar"] }), "uComp");
     const { default: Novo } = await import("@/app/(dashboard)/compras/pedidos/novo/page");
-    await expect(Novo()).rejects.toThrow("NEXT_REDIRECT /sem-permissao");
+    await expect(Novo({ searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_REDIRECT /sem-permissao");
   });
 
   it("detalhe: mesma regra da API; o PC público mostra timbre, itens e campos em branco — nenhum preço", async () => {

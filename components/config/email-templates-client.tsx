@@ -82,6 +82,14 @@ export function EmailTemplatesClient() {
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }
 
+  // CE-17: volta o assunto e o texto ao padrão do Frivo; só vale depois do Salvar
+  function restaurarPadrao() {
+    const p = TEMPLATES_PADRAO.find((t) => t.tipo === editando.tipo);
+    if (!p) return;
+    setAssunto(p.assunto); setCorpo(p.corpo);
+    toast("Texto padrão no editor. Salvar para valer.");
+  }
+
   const def = editando ? TEMPLATES_PADRAO.find((t) => t.tipo === editando.tipo) : undefined;
   // A prévia usa só o que ESTE modelo recebe no envio: a variável de outro modelo aparece em branco, como no e-mail
   const amostra = editando ? amostraDoModelo(editando.tipo) : {};
@@ -120,13 +128,18 @@ export function EmailTemplatesClient() {
               )}
             </div>
             </fieldset>
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
+              {podeEditar && def && (assunto !== def.assunto || corpo !== def.corpo) && <Button variant="ghost" className="mr-auto" onClick={restaurarPadrao} data-restaurar-email>Voltar ao texto padrão</Button>}
               <Button variant="secondary" onClick={() => setEditando(null)}>{podeEditar ? "Cancelar" : "Fechar"}</Button>
               {podeEditar && <Button loading={salvando} onClick={salvar} data-salvar-modelo-email><Check className="w-4 h-4" aria-hidden /> Salvar</Button>}
             </div>
           </div>
           <div>
             <p className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider mb-1.5">Prévia</p>
+            {/* O assunto também tem variáveis: a prévia mostra como chega na caixa do cliente */}
+            <p className="text-sm text-ink mb-2 truncate" title={substituirVariaveis(assunto, amostra)} data-previa-assunto>
+              <span className="text-ink-muted">Assunto: </span>{substituirVariaveis(assunto, amostra)}
+            </p>
             <iframe title="Prévia do e-mail" srcDoc={previewHtml} className="w-full h-[520px] rounded-lg border border-surface-border bg-white" />
           </div>
         </div>

@@ -36,7 +36,7 @@ const lerNum = (t: string) => (t.trim() ? numeroDigitado(t) ?? t.trim() : null);
  * O comportamento de cada item vem da categoria do produto (E3.1) e o custo somado é só referência
  * (custo médio × quantidade). Grava pela rota genérica.
  */
-export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCadastroProps) {
+export function EditorKitMaterial({ item, copiaDe, aberto, onFechar, onSalvo }: EditorCadastroProps) {
   const [nome, setNome] = useState("");
   const [descricao, setDescricao] = useState("");
   const [itens, setItens] = useState<ItemEdit[]>([]);
@@ -52,17 +52,18 @@ export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCad
 
   useEffect(() => {
     if (!aberto) return;
-    setErro(""); setNome(item?.nome ?? ""); setDescricao((item?.descricao as string | null) ?? ""); setItens([]); setItensOk(!item);
-    setComprimento(textoNum(item?.comprimentoPadrao)); setValorMetro(textoNum(item?.valorMetroAdicional));
-    if (!item) return;
+    const base = item ?? copiaDe;
+    setErro(""); setNome(item?.nome ?? (copiaDe ? `${copiaDe.nome} (cópia)` : "")); setDescricao((base?.descricao as string | null) ?? ""); setItens([]); setItensOk(!base);
+    setComprimento(textoNum(base?.comprimentoPadrao)); setValorMetro(textoNum(base?.valorMetroAdicional));
+    if (!base) return;
     let cancelado = false;
     setCarregando(true);
-    fetch(`/api/cadastros/kits-material/${item.id}`, { cache: "no-store" })
+    fetch(`/api/cadastros/kits-material/${base.id}`, { cache: "no-store" })
       .then(async (r) => { const d = await r.json().catch(() => null); if (cancelado) return; if (r.ok && d) { setItens(paraEdicao(d.itens)); setItensOk(true); } else setErro(d?.erro ?? "Não foi possível carregar os itens do kit."); })
       .catch(() => { if (!cancelado) setErro("Sem conexão: os itens não foram carregados. Tente de novo."); })
       .finally(() => { if (!cancelado) setCarregando(false); });
     return () => { cancelado = true; };
-  }, [aberto, item]);
+  }, [aberto, item, copiaDe]);
 
   const produtoDe = (id: string) => produtos.itens.find((p) => p.id === id) ?? null;
   const ids = useMemo(() => itens.map((i) => i.produtoId).filter(Boolean), [itens]);

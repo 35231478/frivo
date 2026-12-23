@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { ENCARGOS_POR_MEIO_FABRICA, type EncargosPorMeio } from "@/lib/financeiro/cobranca-encargos";
 
 /**
- * A multa e os juros padrão de cada meio da empresa (Configurar cobranças). Sem configuração: o padrão de fábrica.
+ * A multa e os juros padrão de cada meio da empresa (Multa e juros). Sem configuração: o padrão de fábrica.
  * O boleto vem das colunas que a emissão do banco já lê; aqui só se lê e grava a configuração, nunca se emite.
  */
 export async function encargosPorMeio(empresaId: string): Promise<EncargosPorMeio> {
