@@ -185,6 +185,10 @@ describe.skipIf(!URL_PG)("relatório personalizado pelas rotas (PostgreSQL real)
     expect(r.status).toBe(201);
     const [l] = await listar();
     expect([l.relatorioId, l.href, l.resumo]).toEqual(["livre-lancamentos", `${montado}&linhas=pessoa&colunas=aberto&personalizado=${r.corpo.id}`, "Período: o atual · campos próprios"]);
+    // A própria página lista o montado, não só a rota
+    const { default: Pagina } = await import("@/app/(dashboard)/financeiro/relatorios/page");
+    const tela: any = await Pagina({ searchParams: Promise.resolve({ aba: "personalizados" }) });
+    expect(tela.props.personalizados.map((x: any) => x.nome)).toEqual(["A receber por cliente"]);
     const abrir = (id: string, empresaId = "e1", base = "livre-lancamentos", role = "OPERADOR") => personalizadoAberto({ id, empresaId, role }, r.corpo.id, base);
     expect(await abrir("uA")).toEqual({ id: r.corpo.id, nome: "A receber por cliente", periodoAtual: true, podeAlterar: true });
     expect((await abrir("uB"))!.podeAlterar).toBe(false);

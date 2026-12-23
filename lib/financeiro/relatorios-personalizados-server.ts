@@ -24,8 +24,8 @@ export async function gruposPersonalizaveis(u: QuemPersonaliza): Promise<GrupoRe
 }
 
 /** A aba Personalizados: os da empresa cujo relatório de base a pessoa pode abrir; o mais recente primeiro */
-export async function listarPersonalizados(u: QuemPersonaliza, grupos?: GrupoRelatorios[]): Promise<LinhaPersonalizado[]> {
-  const g = grupos ?? (await gruposPersonalizaveis(u));
+export async function listarPersonalizados(u: QuemPersonaliza): Promise<LinhaPersonalizado[]> {
+  const g = await gruposPersonalizaveis(u);
   const linhas = await prisma.relatorioPersonalizado.findMany({
     where: { empresaId: u.empresaId },
     orderBy: [{ atualizadoEm: "desc" }, { id: "asc" }],
