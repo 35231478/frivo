@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * NOVO CADASTRO igual ao do Conta Azul (23/12): uma página só com seções que recolhem, nome fantasia primeiro e obrigatório,
- * razão social em Informações fiscais, código, RG, data de nascimento ou de abertura, "Buscar dados", e no rodapé só
+ * razão social em Informações fiscais, código, RG, data de nascimento ou de abertura, "Consultar dados", e no rodapé só
  * Cancelar e Salvar. O cadastro só de fornecedor tem endereço e informações fiscais.
  */
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -111,10 +111,10 @@ describe("o formulário", () => {
     expect($<HTMLInputElement>('[data-aba-painel="adicionais"] input[aria-label="Data de nascimento"]')!.value).toBe("20/05/1990");
   });
 
-  it("Buscar dados: preenche razão social, fantasia e abertura e abre Informações fiscais", async () => {
+  it("Consultar dados: preenche razão social, fantasia e abertura e abre Informações fiscais", async () => {
     rotas["GET /api/cnpj/11222333000181"] = { corpo: { nome: "Clinica Exemplo Ltda", nomeFantasia: "", dataAbertura: "2010-01-15", cidade: "Goiânia", estado: "GO", endereco: "Rua A", cep: "74000-000" } };
     await montar();
-    expect(txt($("[data-consultar-cnpj]"))).toBe("Buscar dados");
+    expect(txt($("[data-consultar-cnpj]"))).toBe("Consultar dados");
     expect(aberta("fiscais")).toBe(false);
     await digitar($('input[name="cpfCnpj"]'), "11.222.333/0001-81");
     await clicar($("[data-consultar-cnpj]"));

@@ -39,12 +39,17 @@ describe("situação e só fornecedor", () => {
     expect([undefined, "1", "todos", "x"].map(situacaoDoCadastro)).toEqual([{ ativo: true }, { ativo: false }, {}, { ativo: true }]);
     expect([undefined, "1", "todos"].map((v) => situacaoDaLista(v))).toEqual(["ativo", "inativo", "todos"]);
   });
-  it("só fornecedor: a mesma situação e busca, sempre da empresa; filtro que só existe no cliente deixa de fora", () => {
+  it("só fornecedor: a mesma situação e busca, sempre da empresa; o endereço e os dados fiscais filtram os dois; o que só existe no cliente deixa de fora", () => {
     expect(whereFornecedoresAvulsos("e1", { inativos: "1" })).toEqual({ empresaId: "e1", clienteId: null, perfilFornecedor: true, ativo: false });
     expect(whereFornecedoresAvulsos("e1", { inativos: "todos" })).not.toHaveProperty("ativo");
     expect(JSON.stringify(whereFornecedoresAvulsos("e1", { busca: "11.222" }))).toContain('"documento":{"contains":"11222"}');
-    for (const sp of [{ segmento: "SAUDE" }, { cidade: "Campinas" }, { uf: "SP" }, { pais: "Chile" }, { ie: "1" }, { im: "1" }, { pessoa: "ESTRANGEIRA" }] as Record<string, string>[]) {
+    for (const sp of [{ segmento: "SAUDE" }, { pessoa: "ESTRANGEIRA" }] as Record<string, string>[]) {
       expect(whereFornecedoresAvulsos("e1", sp)).toBeNull();
+    }
+    for (const [sp, campo] of [[{ cidade: "Campinas" }, "cidade"], [{ uf: "SP" }, "estado"], [{ ie: "1" }, "inscricaoEstadual"], [{ im: "1" }, "inscricaoMunicipal"], [{ codigo: "F" }, "codigo"]] as [Record<string, string>, string][]) {
+      const w = whereFornecedoresAvulsos("e1", sp);
+      expect(w).toMatchObject({ empresaId: "e1", clienteId: null });
+      expect(JSON.stringify(w), campo).toContain(`"${campo}":`);
     }
   });
   it("a chave do só fornecedor na seleção vai e volta; a do cliente não é confundida", () => {

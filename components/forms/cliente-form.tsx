@@ -368,7 +368,10 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       setCnpjInfo({ nome: data.nome ?? "", cidade: data.cidade, estado: data.estado });
       // Cliente que já existe: o fantasia e o Simples só se estiverem vazios (o que já está no cadastro fica)
       const fantasia = data.nomeFantasia || data.nome;
-      if (fantasia && ((data.nomeFantasia && !isEditing) || !(watch("nomeFantasia") ?? "").trim())) setValue("nomeFantasia", fantasia);
+      // (o cadastro sem fantasia mostra a razão social no lugar dele: continua vazio)
+      const noCampo = (watch("nomeFantasia") ?? "").trim();
+      const semFantasia = !noCampo || (isEditing && !initialData!.nomeFantasia?.trim() && noCampo === initialData!.nome);
+      if (fantasia && ((data.nomeFantasia && !isEditing) || semFantasia)) setValue("nomeFantasia", fantasia);
       if (data.dataAbertura && !watch("dataNascimento")) setValue("dataNascimento", data.dataAbertura as any, { shouldDirty: true });
       if (data.nome) abrirSecao("fiscais");
       // A opção pelo Simples vem na consulta federal (quando disponível); IE/IM/Suframa não vêm (manuais).
@@ -411,7 +414,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     erros.focar();
   }
 
-  // PJ4.2 (decisão 12): os locais como estão agora (a aba Endereços edita sem recarregar a página)
+  // PJ4.2 (decisão 12): os locais como estão agora (a seção Locais edita sem recarregar a página)
   const [enderecosLocais, setEnderecosLocais] = useState<{ principal?: boolean; logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null }[] | null>(null);
   // Os contatos ativos como estão agora na ficha: o título "Contatos (N)" e o "Contato responsável" dos locais
   // acompanham o que se cria ou inativa ali, sem recarregar.
@@ -717,7 +720,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                 {tipoPessoa === "JURIDICA" && (
                   <Button type="button" variant="secondary" loading={buscandoCnpj} onClick={buscarCnpj} className="shrink-0" data-consultar-cnpj>
                     {!buscandoCnpj && <Search className="w-4 h-4" />}
-                    <span className="ml-1">Buscar dados</span>
+                    <span className="ml-1">Consultar dados</span>
                   </Button>
                 )}
               </div>
