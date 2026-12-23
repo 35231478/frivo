@@ -208,3 +208,88 @@ de OS, documentos e contatos foram deixados de fora. "Cortado" quer dizer que o 
 - Abas: Geral, Atendimento, Modelos, Anexos (n), Campos customizados e Histórico.
 - "Dados do cliente": imagem (trocar, remover, até 2 MB), Etiquetas, Nome (obrigatório, contador de 150), CPF/CNPJ e Observações; o resto está cortado.
 - À direita, "Contatos (n)" com "Adicionar contato" (menu) e vazio com título e frase.
+
+## Prints anteriores (de 03/12 a 22/12), descritos com as nossas palavras
+
+Telas que apareciam só nos prints antigos. Mesma regra: nada de nome, número, documento ou contato.
+
+### F18. OS aberta: Editar atividade
+- Toma o lugar das abas, com a seta de voltar e o caminho "Geral › Editar atividade". O topo da OS continua.
+- "Informações gerais": Situação (escolha, com a cor), Classificação, Duração estimada (em minutos), Data do agendamento (obrigatória) e Hora do agendamento, Observação da atividade (contador de 5000).
+- Concluída mostra também: Data e Hora de início, Data e Hora de conclusão (obrigatórias) e Descrição da conclusão (contador de 6000). A hora que difere do esperado fica com a borda laranja e "Ajuste se necessário". Embaixo: "Visualizado em data hora".
+- À direita, "Atribuição de equipe": "Responsável", com uma frase, e o cartão da pessoa (foto, nome, e-mail e botão de trocar). Depois, "Outros colaboradores (0/10)" com "Adicionar colaboradores".
+- No rodapé, à direita, só "Salvar e continuar".
+
+### F19. OS aberta: Formulários
+- Esquerda: "Tipo de formulário: Todos" e "Responder"; "Buscar por nome" e Atualizar; um cartão por resposta com a situação, os pontos, o nome, Público, "Respondido por", "Respondido em", "Última edição por" e "Última edição em"; paginação embaixo ("1 - 1 de 1 itens").
+- Direita: "Respostas (n)", "Visibilidade: Público" (escolha), Arquivar e Salvar (apagado enquanto nada muda). Um cartão por pergunta, numerado, com os pontos de cada opção. Tudo se edita ali mesmo.
+- Pergunta de foto: miniatura com X, Legenda, "Inserir imagem" e quantas ainda cabem, com o tamanho máximo.
+
+### F20. OS aberta: Vínculos
+- "Filtrar por: Todos os vínculos" e "Adicionar vínculo". Cada vínculo é uma linha com ícone, nome e endereço.
+
+### F21. OS aberta: Anexos
+- "Lista de anexos (n/20)", lupa e "Adicionar anexo". Aviso azul com o limite: 20 anexos, documentos até 10 MB, imagens e vídeos até 50 MB.
+- Quatro cartões por linha: miniatura grande, título ("Sem título" quando vazio), data e hora. A assinatura do cliente entra como um cartão. No limite, o botão fica apagado.
+
+### F22. OS aberta: Despesas e "Adicionar despesa"
+- Título "Despesas", "+ Adicionar despesa" e paginação no rodapé.
+- Janela no meio da tela: Atividade, Tipo, Colaborador e Valor (obrigatórios), Observação (contador de 5000) e mais um campo cortado. Botões Cancelar e Adicionar (apagado até preencher).
+
+### F23. OS aberta: Movimentações
+- "Depósito/Inventário" (escolha) e lupa. Vazia: círculo com o 0, título e uma frase. Paginação no rodapé.
+
+### F24. OS aberta: Histórico
+- No alto, a escolha do registro ("Ordem de serviço N", com X para limpar).
+- Por dia, do mais novo ao mais antigo. Cada linha: foto de quem fez, ícone da ação, frase ("Fulano alterou a ordem de serviço"), data e hora, e o botão "<>" com os dados técnicos.
+- Mudança: dois quadros, Antes e Depois, com seta no meio e só os campos que mudaram. E-mail enviado mostra os destinatários.
+
+### F25. OS aberta: Compartilhar
+- Janela com dois blocos: a OS (E-mail, WhatsApp e "Link da OS" com Copiar) e o "Link de Assinatura" (E-mail, WhatsApp e Copiar).
+
+### F26. Relatório da OS para o cliente (página pública)
+- Alto: logo, nome e documento da empresa; número e tipo da OS; idiomas PT, EN e ES.
+- Resumo da OS em azul; "Dados do cliente" e Localização lado a lado; Informações complementares com "Ver mais"; Descrição do serviço.
+- "Informações de atendimento", por atividade: situação, observações, cartões Data, Início, Fim, Duração e colaborador com foto, e a Descrição da conclusão.
+- Formulários (com "Ver mais"), soma dos serviços e produtos, Anexos com legenda e Assinatura com a data.
+
+### F27. Orçamentos (lista)
+- Topo: título, "O que mudou?", Exportar Excel, Colunas, Atualizar e "+ Novo orçamento".
+- Faixa "Filtrar por:", sempre à vista e com rolagem para o lado: Situações, Moeda, Cliente, Etiquetas do cliente, Contratante, Criado por, Etiquetas do orçamento e outros cortados. Lupa na ponta direita.
+- Colunas: caixa (com setinha), Identificador, Cliente (com logo; ordena), Contratante, Nome, Etiquetas, Ordem de serviço (link), outras na rolagem e Ações.
+- Rodapé "Por página 25" e "1 - 17 de 17".
+
+### F28. Clientes (lista)
+- Topo: título, "O que mudou?", Importar Conta Azul, Exportar Excel, Customizados, Mapa, Colunas, Filtrar, Atualizar e "+ Novo cliente".
+- Colunas: caixa, Nome (com logo ou ícone), CPF/CNPJ, Primeira visita, Última visita, Total de visitas, Média (cortada) e Ações (só o lápis). Todas ordenam.
+- Rodapé "Por página 25" e "Exibindo 1-25 de N".
+
+### F29. Equipamentos (lista)
+- Desenho antigo do Field: botões só com ícone (novo, QR, exportar, filtrar e atualizar) e "Instruções".
+- Colunas: Número de série (com ponto de situação), Nome do modelo, Tipo de equipamento, Cliente, Início da garantia, Fim da garantia, Status, Criado em e Ações (só o lápis). Todas ordenam.
+
+## Falta print
+
+O que ainda não apareceu em nenhum print do Field. A comparação dessas telas usa só o padrão geral e fica para a volta
+seguinte.
+
+1. **Nova OS**: o formulário inteiro, e o que aparece depois de salvar.
+2. **Nova atividade** dentro da OS, e Editar atividade ainda Agendada (só há o da Concluída).
+3. **OS, gaveta Filtros**: rolar até o fim (só aparecem os três primeiros).
+4. **OS, menu Colunas**: rolar até o fim. O mesmo em Atividades, Orçamentos e Clientes.
+5. **Atividades, gaveta Filtros**: inteira.
+6. **OS, seleção em lote**: marcar duas linhas e abrir a setinha ao lado da caixa do cabeçalho (em OS, Atividades e Orçamentos).
+7. **OS, botão com ícone de planilha** da lista: o que abre.
+8. **OS, abas Produtos e Serviços com itens**, e a janela de adicionar. Orçamentos da OS com um orçamento.
+9. **OS, abrir um anexo e "Adicionar anexo"**; "Adicionar vínculo"; "Responder" formulário.
+10. **Orçamento aberto**: abas Itens, Anexos e Histórico; o de situação Pendente (editável); Mais ações aberto; Novo orçamento.
+11. **Equipamento**: o resto do formulário, e as abas Campos personalizados, Atendimento e Histórico; Novo equipamento.
+12. **Veículo e Colaborador abertos** e os dois formulários de cadastro. Filtros das duas listas.
+13. **Equipes**: a lista e a equipe aberta.
+14. **Localizações** (menu Clientes) e **Histórico de viagens** (menu Ativos).
+15. **Cliente**: o resto da aba Geral, abas Atendimento, Modelos, Anexos, Campos customizados e Histórico.
+16. **Mapa**, **Linha do tempo** e **Atividades do dia**.
+17. **Central de notificações** e uma notificação aberta.
+18. **Relatórios**: a página inicial e os relatórios do operacional.
+19. **Telas com erro e carregando**: qualquer uma (sem internet, por exemplo).
+20. **No celular (390)**: a lista de OS, a OS aberta e as Atividades abertas no navegador do telefone.
