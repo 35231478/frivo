@@ -19,10 +19,20 @@ import { mensagemBoletoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { serieDaConta } from "@/lib/financeiro/serie";
 import { ENCARGOS_FABRICA, encargosDaEmissao, type Encargos } from "@/lib/financeiro/boleto-encargos";
 import { motivoSemBoleto } from "@/lib/financeiro/boleto-motivo";
+import { emDuvida, type SituacaoPedido } from "@/lib/financeiro/boleto-pedido";
 import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 
 export class ErroBoleto extends Error {
   constructor(message: string, public status = 400) { super(message); }
+}
+
+/** O boleto não saiu agora e a rotina segue sozinha (só com a chave do pedido confirmado: lib/financeiro/boleto-pedido) */
+export class BoletoEmEspera extends ErroBoleto {
+  constructor(message: string, public situacao: SituacaoPedido) { super(message, 202); }
+}
+/** O banco leu e recusou o dado: vira pendência na hora, sem insistir (só com a chave da nova tentativa) */
+export class BoletoRecusado extends ErroBoleto {
+  constructor(message: string, status = 502) { super(message, status); }
 }
 
 // A regra é pura (a tela do lote usa a mesma): lib/financeiro/boleto-motivo
@@ -38,6 +48,30 @@ export interface OpcoesBoleto {
   multaPercentual?: number;
   jurosPercentualMes?: number;
   podeMudarEncargos?: boolean;
+  /** Só com a chave do pedido confirmado: a rotina seguindo o pedido de uma pessoa; quem clicou em "Tentar de novo" no
+   * contrato; e a fatura que passa a "Boleto gerado" quando o boleto sair */
+  daRotina?: boolean;
+  insistir?: boolean;
+  medicaoId?: string;
+}
+
+/** As chaves da correção da emissão do Inter; a 2 e a 3 só valem com a 1 */
+export interface ChavesInter { novaTentativa: boolean; fila: boolean }
+/**
+ * O pedido confirmado vale para esta emissão? null = não (chave desligada, a emissão de sempre). A conta com pedido em
+ * dúvida no Inter não emite por outro banco antes da busca.
+ */
+async function chavesDoPedido(empresaId: string, contaId: string, banco: AdaptadorBanco): Promise<ChavesInter | null> {
+  const i = await prisma.integracaoInter.findUnique({ where: { empresaId }, select: { boletoConfirmar: true, boletoNovaTentativa: true, boletoFila: true } });
+  if (!i?.boletoConfirmar) return null;
+  if (banco.id !== "INTER") {
+    const c = await prisma.contaReceber.findFirst({ where: { id: contaId, empresaId }, select: { boletoPedidoSituacao: true } });
+    if (!emDuvida(c?.boletoPedidoSituacao)) {
+      if (c?.boletoPedidoSituacao) await import("@/lib/financeiro/boleto-pedido-server").then((m) => m.largarPedido(empresaId, contaId));
+      return null;
+    }
+  }
+  return { novaTentativa: i.boletoNovaTentativa, fila: i.boletoFila };
 }
 
 /** A multa e os juros que a empresa cobra (sem configuração: o padrão de fábrica) */
@@ -61,6 +95,14 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
   // Multa e juros: os da empresa; outros valores só para quem pode mudar
   const enc = encargosDaEmissao(await encargosDaEmpresa(empresaId), { multaPercentual: o.multaPercentual, jurosPercentualMes: o.jurosPercentualMes }, o.podeMudarEncargos ?? false);
   if (!enc.ok) throw new ErroBoleto(enc.erro, enc.status);
+
+  // [pedido-confirmado] Com a chave da empresa ligada, a emissão segue por outro arquivo; desligada, nada abaixo muda
+  const chaves = await chavesDoPedido(empresaId, contaId, banco);
+  if (chaves) {
+    const { emitirComPedido } = await import("@/lib/financeiro/boleto-pedido-server");
+    return emitirComPedido({ empresaId, contaId, o, banco: adaptadorDoBoleto("INTER"), encargos: enc.encargos, chaves });
+  }
+  // [/pedido-confirmado]
 
   // O boleto que o banco já emitiu nesta chamada (se a gravação daqui falhar depois, ele não pode ficar órfão)
   const noBanco: { emitido: { boleto: BoletoEmitido; vencimento: string } | null } = { emitido: null };
@@ -127,8 +169,8 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
   return { conta: emitida, email };
 }
 
-const SELECAO_EMITIDA = { id: true, boletoId: true, boletoNossoNumero: true, boletoCodigoBarras: true, boletoLinhaDigitavel: true, boletoPixCopiaECola: true, boletoEmitidoEm: true, boletoVencimento: true } as const;
-const dadosDoBoletoEmitido = (banco: AdaptadorBanco, b: BoletoEmitido, vencimento: string) => ({
+export const SELECAO_EMITIDA = { id: true, boletoId: true, boletoNossoNumero: true, boletoCodigoBarras: true, boletoLinhaDigitavel: true, boletoPixCopiaECola: true, boletoEmitidoEm: true, boletoVencimento: true } as const;
+export const dadosDoBoletoEmitido = (banco: AdaptadorBanco, b: BoletoEmitido, vencimento: string) => ({
   boletoBanco: banco.id,
   boletoId: b.codigoSolicitacao, boletoNossoNumero: b.nossoNumero, boletoCodigoBarras: b.codigoBarras, boletoLinhaDigitavel: b.linhaDigitavel,
   boletoPixCopiaECola: b.pixCopiaECola,

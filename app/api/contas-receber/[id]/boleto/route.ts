@@ -5,7 +5,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { pode } from "@/lib/permissoes";
 import { adaptadorDoBoleto } from "@/lib/bancos";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
-import { alterarVencimentoDoBoleto, emitirBoletoDaConta, ErroBoleto } from "@/lib/financeiro/boleto-server";
+import { alterarVencimentoDoBoleto, BoletoEmEspera, emitirBoletoDaConta, ErroBoleto } from "@/lib/financeiro/boleto-server";
 import { voltarFaturaSemBoleto } from "@/lib/financeiro/fatura-boleto-server";
 import { conferirBoletoDaConta } from "@/lib/financeiro/boleto-conferir-server";
 import { digitos } from "@/lib/documento";
@@ -43,6 +43,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     const { conta } = await emitirBoletoDaConta(empresaId, id, { usuarioId: u.id, ...parsed.data, podeMudarEncargos });
     return NextResponse.json(conta, { status: 201 });
   } catch (e) {
+    // Só com a chave do pedido confirmado: o banco não respondeu (ou a fila está cheia) e a rotina segue sozinha
+    if (e instanceof BoletoEmEspera) return NextResponse.json({ emEspera: true, situacao: e.situacao, texto: e.message }, { status: 202 });
     if (e instanceof ErroBoleto) return NextResponse.json({ erro: e.message }, { status: e.status });
     return NextResponse.json({ erro: (e as Error)?.message ?? "Não foi possível emitir o boleto. Tente de novo." }, { status: 502 });
   }
