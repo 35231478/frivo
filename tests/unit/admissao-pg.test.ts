@@ -213,7 +213,7 @@ describe.skipIf(!URL_PG)("Admissão digital (PostgreSQL real)", () => {
     const tE2 = await prisma.tecnico.create({ data: { empresaId: "e2", nome: "Da outra", cpf: "1", telefone: "1" }, select: { id: true } });
     const aE2 = await prisma.admissao.create({ data: { empresaId: "e2", colaboradorId: tE2.id, token: "tok-da-outra", expiraEm: new Date("2026-12-01") }, select: { id: true } });
     expect(await erro(chamar("uma", "GET", { id: aE2.id }))).toBe("404 Admissão não encontrada");
-    expect(await erro(chamar("cancelar", "POST", { id: aE2.id, corpo: { motivo: "não é minha" } }))).toBe("404 Admissão não encontrada. Atualize a página.");
+    expect(await erro(chamar("cancelar", "POST", { id: aE2.id, corpo: { motivo: "não é minha" } }))).toBe("404 Admissão não encontrada");
     expect((await gravada(aE2.id)).situacao).toBe("CONVIDADO");
   });
 
