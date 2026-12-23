@@ -25,10 +25,11 @@ import { LABELS_FUNCAO } from "@/lib/colaborador-listagem";
 import { gravarFuncao, MSG_RT_SEM_CREA, type TipoEquipe } from "@/lib/colaborador/funcao";
 import { especialidadesSchema } from "@/lib/validations";
 import {
-  baixaFutura, chaveReceita, dataBR, lerValorReceita, MAX_CODIGO_REFERENCIA, MAX_DESCRICAO_RECEITA, MAX_NSU_RECEITA, MAX_OBSERVACAO_RECEITA, msgBaixaFutura,
+  AJUDA_CONTRATO_RECEITA, baixaFutura, chaveCobrancaDoMes, chaveReceita, contratoDaLinha, dataBR, lerValorReceita, refDaReceita, MAX_CODIGO_REFERENCIA, MAX_DESCRICAO_RECEITA, MAX_NSU_RECEITA, MAX_OBSERVACAO_RECEITA, msgBaixaFutura,
   OPCOES_FORMA_RECEITA,
 } from "@/lib/importacao/receitas";
 import { anoBR, chaveHojeBR } from "@/lib/fuso";
+import { diferencasDoContrato, msgContratoIgual, msgContratoMudou, type ContratoNoFrivo } from "@/lib/importacao/comparar";
 import { chaveDespesa, MAX_DESCRICAO_DESPESA, MAX_OBSERVACAO_DESPESA, tipoDoFornecedor } from "@/lib/importacao/despesas";
 
 /** Padroniza um texto opcional da planilha; mantém undefined quando ausente. */
@@ -217,6 +218,7 @@ const clientes: DefImportacao = {
   ],
   colunasLidas: [COLUNA_PERFIL("cliente")],
   chavesQueExistem: [chaveIdQueExiste("cliente")],
+  msgRepetida: (n) => `Repete a linha ${n} (mesmo CNPJ/CPF): no Frivo é um cliente só. Se é outra filial ou outro local dele, importe como unidade desse cliente (planilha de unidades).`,
   exportar: (c, refs) => ({
     nome: txt(c.nome), cnpj_cpf: txt(c.cpfCnpj), nome_fantasia: txt(c.nomeFantasia),
     tipo_pessoa: c.tipoPessoa === "FISICA" ? "Física" : c.tipoPessoa === "JURIDICA" ? "Jurídica" : "",
@@ -262,8 +264,14 @@ const clientes: DefImportacao = {
     const tab = opcao(v.tabela_preco, ctx.refs.tabela_preco ?? [], "tabela_preco");
     for (const r of [uf, seg, ori, tab]) if (r.erro) erros.push(r.erro);
     if (erros.length) return { ok: false, erros, rotulo };
+    // Cliente novo com o nome de um que já está no Frivo com outro documento: o CPF/CNPJ foi corrigido no sistema anterior?
+    const homonimo = !id && doc && !ctx.existentes.has(`doc:${doc}`) ? ctx.mapas?.clientesPorNome?.get(chaveNome(rotulo)) : undefined;
+    const avisos = homonimo
+      ? [`Já existe o cliente “${homonimo.split("|")[0]}” com outro CNPJ/CPF (${homonimo.split("|")[1]}). Se é o mesmo, corrija o documento na tela do cliente antes de importar; senão, ficam dois.`]
+      : [];
     return {
       ok: true, rotulo, chaves: [...(id ? [`id:${id}`] : []), ...(doc ? [`doc:${doc}`] : []), ...(semDoc ? [kNome] : [])],
+      ...(avisos.length && { avisos }),
       dados: {
         nome: padronizarNome(rotulo), cpfCnpj: doc ? formatarDocumento(doc) : undefined, tipoPessoa: tipo.valor ?? tipoDoc,
         nomeFantasia: pNome(texto(v.nome_fantasia)), inscricaoEstadual: texto(v.inscricao_estadual),
@@ -717,7 +725,7 @@ const produtos: DefImportacao = {
   colunas: [
     { chave: "codigo", titulo: "codigo", ajuda: "Código do produto (número). Vazio = produto novo, o sistema gera o código. Preenchido = atualiza o produto com esse código.", exemplo: "", apelidos: ["cod", "codigo_produto"] },
     { chave: "sku", titulo: "sku", ajuda: "Código (SKU) da empresa para o produto, com letras ou números. Um só por produto. Vazio = não muda.", exemplo: "GAS-R410A", apelidos: ["codigo_sku", "referencia", "ref"] },
-    { chave: "nome", titulo: "nome", obrig: true, ajuda: "Nome do produto", exemplo: "Gás R410A cilindro 11 kg", apelidos: ["produto", "nome_do_produto", "nome_produto"] },
+    { chave: "nome", titulo: "nome", obrig: true, ajuda: "Nome do produto", exemplo: "Gás R410A cilindro 11 kg", apelidos: ["produto", "nome_do_produto", "nome_produto", "descricao", "descricao_do_produto"] },
     { chave: "descricao", titulo: "descricao", ajuda: "Descrição", exemplo: "Fluido refrigerante" },
     { chave: "unidade", titulo: "unidade", ajuda: "Unidade (vazio = un)", exemplo: "kg", opcoes: UNIDADES_PRODUTO.map((u) => u.rotulo), apelidos: ["un", "und", "unid", "unidade_de_medida", "unidade_medida"] },
     { chave: "valor_padrao", titulo: "valor_padrao", ajuda: "Valor em R$ (ex.: 1.250,00)", exemplo: "890,00", apelidos: ["valor", "preco", "preco_padrao", ...APELIDOS_PRECO_VENDA] },
@@ -755,7 +763,7 @@ const produtos: DefImportacao = {
     const cod = doSistemaAnterior ? { codigo: null } : normalizarCodigoProduto(codTxt);
     if (cod.erro) erros.push(`codigo: ${cod.erro}`);
     const origem = doSistemaAnterior ? codTxt : texto(v.codigo_origem);
-    const avisos = doSistemaAnterior ? [`codigo: “${codTxt}” é do sistema anterior: fica como código de origem, e o Frivo dá o número.`] : [];
+    const avisos = doSistemaAnterior && !ctx.existentes.has(`orig:${chaveNome(codTxt)}`) ? [`codigo: “${codTxt}” é do sistema anterior: fica como código de origem, e o Frivo dá o número.`] : [];
     const un = opcao(v.unidade, UNIDADES_PRODUTO, "unidade");
     if (un.erro) erros.push(un.erro);
     const valor = lerNumero(v.valor_padrao, "valor_padrao", erros);
@@ -796,7 +804,7 @@ const estoque: DefImportacao = {
   baixar: "Baixar o estoque atual (para conferir e ajustar)",
   avisoPrevia: "Cada linha leva o saldo do produto à quantidade informada: lança só a diferença (subindo, uma entrada de inventário; descendo, um ajuste). O produto precisa estar cadastrado e controlar estoque.",
   colunas: [
-    { chave: "codigo", titulo: "codigo", ajuda: "Código do produto no Frivo (o mais seguro para casar). Vazio = pelo nome.", exemplo: "12", apelidos: ["cod", "codigo_produto"] },
+    { chave: "codigo", titulo: "codigo", ajuda: "Código do produto no Frivo (o mais seguro para casar) ou o do sistema anterior, que a planilha de produtos guardou como código de origem. Vazio = pelo nome.", exemplo: "12", apelidos: ["cod", "codigo_produto"] },
     // Nem código nem nome são obrigatórios sozinhos: a planilha de outro sistema pode trazer só um dos dois (a linha exige um)
     { chave: "produto", titulo: "produto", ajuda: "Nome do produto, como está cadastrado (obrigatório quando não há código)", exemplo: "Gás R410A cilindro 11 kg", apelidos: ["nome", "nome_produto", "descricao", "item"] },
     { chave: "quantidade", titulo: "quantidade", obrig: true, ajuda: "Saldo contado, na unidade do produto (ex.: 3 ou 2,5). É o saldo FINAL, não o que entra.", exemplo: "3", apelidos: ["saldo", "qtd", "qtde", "estoque", "quantidade_em_estoque", "saldo_atual"] },
@@ -816,10 +824,14 @@ const estoque: DefImportacao = {
     const avisos: string[] = [];
     const nome = texto(v.produto);
     const id = lerId(v.id_sistema, erros);
-    const cod = normalizarCodigoProduto(texto(v.codigo));
-    if (cod.erro) erros.push(`codigo: ${cod.erro}`);
-    const rotulo = nome ?? (cod.codigo != null ? `código ${cod.codigo}` : "");
-    if (!nome && cod.codigo == null && !id) erros.push("produto: informe o nome ou o código do produto.");
+    const codTxt = texto(v.codigo);
+    const cod = normalizarCodigoProduto(codTxt);
+    // Virada: a planilha do sistema anterior traz o código de lá ("P0001"), que a de produtos guardou como código de origem
+    const chaveOrigem = cod.erro && codTxt ? `orig:${chaveNome(codTxt)}` : undefined;
+    const porOrigem = !!chaveOrigem && ctx.existentes.has(chaveOrigem);
+    if (cod.erro && !porOrigem) erros.push(`codigo: ${cod.erro} Também não é o código de origem (do sistema anterior) de nenhum produto.`);
+    const rotulo = nome ?? (cod.codigo != null ? `código ${cod.codigo}` : porOrigem ? `código ${codTxt}` : "");
+    if (!nome && cod.codigo == null && !id && !porOrigem) erros.push("produto: informe o nome ou o código do produto.");
     const qtd = lerNumero(v.quantidade, "quantidade", erros);
     if (qtd === undefined && !erros.some((e) => e.startsWith("quantidade"))) erros.push("quantidade: obrigatória (o saldo contado; 0 se não há nenhum).");
     if (qtd !== undefined && qtd < 0) erros.push("quantidade: o saldo não pode ser negativo.");
@@ -828,12 +840,12 @@ const estoque: DefImportacao = {
     if (custo !== undefined && !veCusto(ctx.permitido ?? (() => false))) erros.push("custo_unitario: exige a permissão de ver o custo dos produtos. Deixe a coluna vazia.");
     // Nome repetido em mais de um produto: não dá para saber qual (use o código)
     const kNome = nome ? `nome:${chaveNome(nome)}` : undefined;
-    if (!id && cod.codigo == null && kNome && ctx.mapas?.ambiguas?.has(kNome))
+    if (!id && cod.codigo == null && !porOrigem && kNome && ctx.mapas?.ambiguas?.has(kNome))
       erros.push(`produto: há ${ctx.mapas.ambiguas.get(kNome)} produtos com o nome “${nome}”. Use o código do produto.`);
-    const chaves = chavesItem(id, cod.codigo, nome ?? "");
+    const chaves = porOrigem && !id ? [chaveOrigem!] : chavesItem(id, cod.codigo, nome ?? "");
     const produtoId = chaves.map((k) => ctx.existentes.get(k)).find(Boolean);
     // Pelo nome e não achou: a mensagem mostra o nome como a pessoa digitou (o motor só teria o normalizado)
-    if (!produtoId && !id && cod.codigo == null && nome && !ctx.mapas?.ambiguas?.has(kNome!))
+    if (!produtoId && !id && cod.codigo == null && !porOrigem && nome && !ctx.mapas?.ambiguas?.has(kNome!))
       erros.push(`produto “${nome}” não está cadastrado. Importe a planilha de produtos antes (Configurações › Produtos).`);
     if (produtoId && ctx.mapas?.semControle?.has(produtoId))
       erros.push("produto: este produto não controla estoque. Marque “Controla estoque” no cadastro dele antes.");
@@ -853,7 +865,7 @@ const estoque: DefImportacao = {
 
 /* ───────── Colaboradores (id_sistema → CPF). Só o cadastro operacional: nunca salário, acesso ou dados bancários ───────── */
 const OPCOES_FUNCAO: OpcaoRef[] = Object.entries(LABELS_FUNCAO).map(([valor, rotulo]) => ({
-  valor, rotulo, aceitos: ({ TECNICO_CAMPO: ["tecnico", "técnico", "tecnico de refrigeracao", "campo"], RESPONSAVEL_TECNICO: ["rt", "responsavel"], ADMINISTRATIVO: ["adm", "escritorio"], MOTORISTA: [], OUTRO: [] } as Record<string, string[]>)[valor] ?? [],
+  valor, rotulo, aceitos: ({ TECNICO_CAMPO: ["tecnico", "técnico", "tecnico de refrigeracao", "campo", "auxiliar", "auxiliar tecnico", "ajudante", "instalador", "mecanico de refrigeracao"], RESPONSAVEL_TECNICO: ["rt", "responsavel"], ADMINISTRATIVO: ["adm", "escritorio", "financeiro", "comercial", "atendimento"], MOTORISTA: [], OUTRO: [] } as Record<string, string[]>)[valor] ?? [],
 }));
 const OPCOES_TIPO_EQUIPE: OpcaoRef[] = [{ valor: "CAMPO", rotulo: "Campo", aceitos: ["externo"] }, { valor: "ADMINISTRATIVO", rotulo: "Administrativo", aceitos: ["interno", "escritorio", "adm"] }];
 /**
@@ -1191,8 +1203,8 @@ const chaveNumeroContrato = (t: string) => `num:${t.trim().toUpperCase()}`;
 
 const contratos: DefImportacao = {
   entidade: "contratos", singular: "contrato", plural: "contratos", chaveDescricao: "número do contrato",
-  soCadastra: "A planilha só cadastra contratos novos: um contrato que já existe (mesmo número) vira erro na prévia. Para alterar um contrato, use a tela dele.",
-  avisoPrevia: `${AVISO_CONTRATO_SUSPENSO} A planilha só cadastra contratos novos: para alterar um contrato que já existe, use a tela.`,
+  soCadastra: "A planilha só cadastra contratos novos. O que já existe (mesmo número) fica de fora se está igual; se mudou, a prévia diz o quê, e a alteração se faz na tela do contrato.",
+  avisoPrevia: `${AVISO_CONTRATO_SUSPENSO} A planilha só cadastra contratos novos: o que já existe fica de fora se está igual e, se mudou, se ajusta na tela do contrato.`,
   colunas: [
     { chave: "numero", titulo: "numero", ajuda: "Número do contrato (vazio = o próximo da numeração da empresa)", exemplo: "CT-2026-001", apelidos: ["numero_contrato", "contrato", "n_contrato", "nº_contrato", "numero_do_contrato", "n_do_contrato"] },
     { chave: "cnpj_cpf", titulo: "cnpj_cpf", obrig: true, ajuda: "CNPJ/CPF do cliente (já cadastrado)", exemplo: "11.222.333/0001-81", apelidos: ["cnpj", "cpf", "cpf_cnpj", "documento", "cliente_cnpj", "cnpj_cliente", "cpf_cnpj_cliente", ...APELIDOS_DOC_CLIENTE] },
@@ -1218,7 +1230,8 @@ const contratos: DefImportacao = {
     const rotulo = [numeroTxt ?? "(número automático)", doc ? formatarDocumento(doc) : texto(v.cnpj_cpf)].filter(Boolean).join(" — ");
     if (doc && !clienteId) erros.push(msgSoFornecedor(doc, ctx) ?? `cnpj_cpf: nenhum cliente com o documento ${formatarDocumento(doc)} nesta empresa. Importe os clientes antes.`);
     if (numeroTxt && numeroTxt.length > 40) erros.push("numero: no máximo 40 caracteres.");
-    else if (numeroTxt && ctx.existentes.has(chaveNumeroContrato(numeroTxt)))
+    const noFrivo = numeroTxt && numeroTxt.length <= 40 ? ctx.mapas?.contratosNoFrivo?.get(chaveNumeroContrato(numeroTxt)) : undefined;
+    if (numeroTxt && !noFrivo && ctx.existentes.has(chaveNumeroContrato(numeroTxt)))
       erros.push(`numero: o contrato ${numeroTxt} já existe. A planilha só cadastra contratos novos — para alterar, use a tela do contrato.`);
     const tipo = opcao(v.tipo, OPCOES_TIPO_CONTRATO, "tipo");
     if (tipo.erro) erros.push(tipo.erro);
@@ -1247,6 +1260,15 @@ const contratos: DefImportacao = {
     }
     const descricao = livre(v.descricao_servicos);
     if (descricao && descricao.length > 2000) erros.push("descricao_servicos: no máximo 2000 caracteres.");
+    if (noFrivo && !erros.length) {
+      const ds = diferencasDoContrato(JSON.parse(noFrivo) as ContratoNoFrivo, {
+        clienteId, tipo: tipo.valor, situacao: situacao.valor, periodicidade: periodicidade.valor, valorMensal: valor, dataInicio: inicio, dataFim: fim, diaVencimento: dia,
+      }, {
+        tipo: (x) => LABELS_TIPO_CONTRATO[x] ?? x, periodicidade: (x) => LABELS_PERIODICIDADE[x] ?? x,
+        situacao: (x) => OPCOES_SITUACAO_CONTRATO.find((o) => o.valor === x)?.rotulo ?? (x === "SUSPENSO" ? "Suspenso" : x),
+      });
+      return ds.length ? { ok: false, erros: [msgContratoMudou(numeroTxt!, ds)], rotulo } : { ok: false, erros: [msgContratoIgual(numeroTxt!)], rotulo, fora: true };
+    }
     if (erros.length) return { ok: false, erros, rotulo };
     // Sem número não há chave: a mesma planilha enviada de novo cadastraria o contrato outra vez
     const parecido = numeroTxt ? undefined : ctx.mapas?.contratosParecidos?.get(`${clienteId}|${tipo.valor}|${inicio}`);
@@ -1386,6 +1408,7 @@ const receitas: DefImportacao = {
     { chave: "nsu", titulo: "nsu", ajuda: `NSU da maquininha (até ${MAX_NSU_RECEITA} caracteres)`, exemplo: "", apelidos: ["nsu_cartao"] },
     { chave: "observacao", titulo: "observacao", ajuda: `Observações (até ${MAX_OBSERVACAO_RECEITA} caracteres)`, exemplo: "", apelidos: ["observacoes", "obs"] },
     { chave: "data_do_recebimento", titulo: "data_do_recebimento", ajuda: "Só para a receita já recebida (dd/mm/aaaa): registra o recebimento do valor inteiro, na conta de recebimento (obrigatória nesse caso)", exemplo: "", apelidos: ["data_recebimento", "recebido_em", "data_de_recebimento", "data_pagamento", "data_de_pagamento", "pago_em"] },
+    { chave: "contrato", titulo: "contrato", ajuda: AJUDA_CONTRATO_RECEITA, exemplo: "", apelidos: ["numero_contrato", "numero_do_contrato", "n_contrato", "no_contrato", "contrato_numero"] },
   ],
   exportar: () => ({}),
   validar(v, ctx) {
@@ -1421,6 +1444,19 @@ const receitas: DefImportacao = {
     const dataRecebimento = lerData(v.data_do_recebimento, "data_do_recebimento", erros);
     if (baixaFutura(dataRecebimento, chaveHojeBR())) erros.push(msgBaixaFutura("data_do_recebimento"));
     if (dataRecebimento && !texto(v.conta_de_recebimento) && !contaBancariaId) erros.push(SEM_RECEBIMENTO_SEM_CONTA);
+    // Virada: a mensalidade que o sistema antigo já cobrou entra ligada ao contrato e à competência (não cobra de novo)
+    const contratoTxt = texto(v.contrato);
+    const contratoId = contratoTxt ? contratoDaLinha(contratoTxt, ctx.mapas?.contratos) : undefined;
+    if (contratoTxt && !contratoId) erros.push(`contrato: nenhum contrato “${contratoTxt}” nesta empresa. Importe os contratos antes das receitas.`);
+    else if (contratoId && clienteId && ctx.mapas?.clienteDoContrato?.get(contratoId) !== clienteId)
+      erros.push(`contrato: o ${ctx.mapas?.numeroDoContrato?.get(contratoId) ?? contratoTxt} é de outro cliente. Confira o CNPJ/CPF da linha ou o número do contrato.`);
+    const ref = contratoId && competencia ? refDaReceita(competencia) : undefined;
+    // A própria receita já lançada (a 2ª ida da mesma planilha) fica de fora logo abaixo: não é "mês já cobrado"
+    const propria = clienteId && descricao && vencimento && valor !== undefined
+      ? ctx.existentes.get(chaveReceita({ clienteId, codigoReferencia, descricao, vencimento, valor })) : undefined;
+    const jaCobrada = ref && contratoId && !propria ? ctx.mapas?.cobrancaDoMes?.get(chaveCobrancaDoMes(contratoId, ref.refAno, ref.refMes)) : undefined;
+    if (jaCobrada && ref)
+      erros.push(`contrato: o ${ctx.mapas?.numeroDoContrato?.get(contratoId!) ?? contratoTxt} já tem a conta de ${String(ref.refMes).padStart(2, "0")}/${ref.refAno} (${jaCobrada}). Confira antes de importar: essa linha cobraria o mês duas vezes.`);
 
     const cliente = clienteId ? ctx.mapas?.nomesClientes?.get(clienteId) : undefined;
     const rotulo = [
@@ -1442,8 +1478,23 @@ const receitas: DefImportacao = {
       dados: {
         clienteId, descricao, valor, vencimento, competencia, categoriaId, centroCustoId, contaBancariaId,
         formaPagamento: forma.valor, codigoReferencia, nsu, observacao, dataRecebimento,
+        ...(contratoId && ref ? { contratoId, ...ref } : {}),
       },
     };
+  },
+  // Uma conta por contrato e mês: a 2ª linha que liga o mesmo contrato ao mesmo mês não entra
+  conferirPlanilha(linhas) {
+    const erros = new Map<number, string>();
+    const primeira = new Map<string, number>();
+    for (const l of linhas) {
+      const d = l.dados as { contratoId?: string; refAno?: number; refMes?: number } | undefined;
+      if (!d?.contratoId || !d.refAno || !d.refMes) continue;
+      const k = chaveCobrancaDoMes(d.contratoId, d.refAno, d.refMes);
+      const antes = primeira.get(k);
+      if (antes) erros.set(l.linha, `contrato: a linha ${antes} já liga esse contrato a ${String(d.refMes).padStart(2, "0")}/${d.refAno} (uma conta por contrato e mês). Deixe a coluna contrato vazia nesta linha.`);
+      else primeira.set(k, l.linha);
+    }
+    return erros;
   },
 };
 
@@ -1625,6 +1676,18 @@ const centrosCusto: DefImportacao = {
  * o extrato do Frivo começa dele). Pelo nome: a que já existe tem banco, agência, conta e saldo atualizados. Cartão de
  * crédito pede fechamento, vencimento e a conta que paga a fatura: esse se cadastra pela tela.
  */
+/** Dias que um saldo inicial pode ter sem aviso (a virada usa o saldo da véspera) */
+export const DIAS_SALDO_SEM_AVISO = 31;
+/**
+ * Virada: o saldo inicial antigo (o de quando a conta foi aberta no sistema anterior) só fecha com o extrato se TODOS os
+ * recebimentos e pagamentos desde aquela data forem importados. Não barra; avisa e diz o que usar.
+ */
+export function avisoSaldoAntigo(dataSaldo: string, hoje: string): string | null {
+  const dias = Math.round((Date.parse(`${hoje}T00:00:00Z`) - Date.parse(`${dataSaldo}T00:00:00Z`)) / 86_400_000);
+  if (dias <= DIAS_SALDO_SEM_AVISO) return null;
+  return `Saldo de ${dataBR(dataSaldo)}: o saldo de hoje só bate com o banco se todos os recebimentos e pagamentos desde essa data forem importados. Na mudança de sistema, use o saldo do extrato do último dia no sistema antigo, com a data do primeiro dia no Frivo.`;
+}
+
 const contasBancarias: DefImportacao = {
   entidade: "contas-bancarias", singular: "conta financeira", plural: "contas financeiras", feminino: true, chaveDescricao: "nome",
   avisoPrevia: "O saldo inicial é o saldo da conta no dia informado: o extrato do Frivo parte dele. Cartão de crédito se cadastra pela tela (pede fechamento, vencimento e a conta que paga a fatura).",
@@ -1634,7 +1697,7 @@ const contasBancarias: DefImportacao = {
     { chave: "agencia", titulo: "agencia", ajuda: "Agência", exemplo: "0123", apelidos: ["ag"] },
     { chave: "numero_da_conta", titulo: "numero_da_conta", ajuda: "Conta com dígito", exemplo: "06.123456.0-7", apelidos: ["numero_conta", "conta_corrente", "conta_com_digito", "n_da_conta", "numero", "conta"] },
     { chave: "saldo_inicial", titulo: "saldo_inicial", ajuda: "Saldo no dia do saldo, em reais (negativo com o sinal de menos: -1.250,00)", exemplo: "15.320,45", apelidos: ["saldo", "saldo_inicial_r", "saldo_de_abertura", "saldo_atual"] },
-    { chave: "data_do_saldo", titulo: "data_do_saldo", ajuda: "Dia do saldo inicial (dd/mm/aaaa). Obrigatória com o saldo; não pode ser futura", exemplo: "30/11/2026", apelidos: ["data_saldo", "data_do_saldo_inicial", "saldo_em", "data_saldo_inicial", "data_de_abertura"] },
+    { chave: "data_do_saldo", titulo: "data_do_saldo", ajuda: "Dia a partir do qual o saldo vale (dd/mm/aaaa); conta tudo desse dia em diante. Obrigatória com o saldo; não pode ser futura. Na mudança de sistema: o saldo do extrato no fim do último dia no sistema antigo, com a data do primeiro dia no Frivo", exemplo: "01/02/2027", apelidos: ["data_saldo", "data_do_saldo_inicial", "saldo_em", "data_saldo_inicial", "data_de_abertura"] },
     { chave: "padrao", titulo: "padrao", ajuda: "Sim = a conta padrão dos lançamentos (uma por empresa)", exemplo: "Não", opcoes: ["Sim", "Não"], apelidos: ["conta_padrao", "principal", "e_padrao"] },
   ],
   exportar: (c) => ({
@@ -1669,8 +1732,9 @@ const contasBancarias: DefImportacao = {
     const padrao = opcao(v.padrao, SIM_NAO, "padrao");
     if (padrao.erro) erros.push(padrao.erro);
     if (erros.length) return { ok: false, erros, rotulo };
+    const avisos = dataSaldo && saldo !== undefined ? avisoSaldoAntigo(dataSaldo, chaveHojeBR()) : null;
     return {
-      ok: true, rotulo, chaves: [`nome:${chaveNome(nome!)}`],
+      ok: true, rotulo, chaves: [`nome:${chaveNome(nome!)}`], ...(avisos ? { avisos: [avisos] } : {}),
       dados: {
         nome, codigoBanco, banco: codigoBanco ? ctx.mapas?.bancos?.get(codigoBanco) : banco, agencia, conta,
         saldoInicial: saldo === undefined ? undefined : Math.round(saldo * 100) / 100, saldoInicialEm: dataSaldo,

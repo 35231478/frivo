@@ -11,6 +11,7 @@
  *     o percentual (−20 = 20% de desconto), arredondado em centavos;
  *  3. sem linha e sem regra: nada (vale o preço do catálogo, fora da tabela).
  */
+import { calcularValorFinalTabela } from "@/lib/tabela-preco-helpers";
 
 export type AplicaEm = "TODOS" | "SERVICOS" | "PRODUTOS";
 export type TipoItem = "SERVICO" | "PRODUTO";
@@ -124,7 +125,8 @@ export interface PrecoNaTabela {
 
 /**
  * O preço de um item numa tabela que vale: a linha dele, ou a regra automática, ou null (o catálogo).
- * `linha`: a linha gravada do item nesta tabela (se houver).
+ * `linha`: a linha gravada do item nesta tabela (se houver). Por DESCONTO %, o preço segue o catálogo de hoje, como o
+ * editor da tabela mostra (caçada PC5-1): o `valorFinal` gravado é o do dia em que a tabela foi salva.
  */
 export function precoNaTabela(
   item: { tipo: TipoItem; valorCatalogo: number },
@@ -133,7 +135,9 @@ export function precoNaTabela(
 ): PrecoNaTabela | null {
   if (linha) {
     return {
-      valorFinal: Number(linha.valorFinal),
+      valorFinal: linha.tipoPreco === "DESCONTO_PERCENTUAL"
+        ? calcularValorFinalTabela("DESCONTO_PERCENTUAL", null, linha.descontoPercent == null ? null : Number(linha.descontoPercent), item.valorCatalogo)
+        : Number(linha.valorFinal),
       tipoPreco: linha.tipoPreco === "DESCONTO_PERCENTUAL" ? "DESCONTO_PERCENTUAL" : "VALOR_FIXO",
       descontoPercent: linha.descontoPercent == null ? null : Number(linha.descontoPercent),
     };

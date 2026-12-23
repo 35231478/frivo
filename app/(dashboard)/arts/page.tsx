@@ -18,7 +18,7 @@ export default async function ArtsPage() {
   const u = (await exigirModuloNaPagina("clientes"))!.user!;
   if (!pode(u.permissoes, "clientes", "visualizar", u.role)) redirect("/sem-permissao");
   const [clientes, rts] = await Promise.all([
-    prisma.cliente.findMany({ where: { empresaId: u.empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" }, take: 2000 }),
+    prisma.cliente.findMany({ where: { empresaId: u.empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     responsaveisParaArt(u.empresaId),
   ]);
   return (

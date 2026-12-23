@@ -521,7 +521,7 @@ export async function vincularCliente(empresaId: string, licitacaoId: string, cl
 export async function contratosDoCliente(empresaId: string, licitacaoId: string): Promise<{ id: string; numero: string; status: string }[]> {
   const l = await cartao(empresaId, licitacaoId);
   if (!l.clienteId) return [];
-  return prisma.contrato.findMany({ where: { empresaId, clienteId: l.clienteId }, select: { id: true, numero: true, status: true }, orderBy: { criadoEm: "desc" }, take: 50 });
+  return prisma.contrato.findMany({ where: { empresaId, clienteId: l.clienteId }, select: { id: true, numero: true, status: true }, orderBy: { criadoEm: "desc" } });
 }
 
 export async function vincularContrato(empresaId: string, licitacaoId: string, contratoId: string | null): Promise<void> {
@@ -540,7 +540,7 @@ export async function obrasDoCliente(empresaId: string, licitacaoId: string): Pr
   const l = await prisma.licitacao.findFirst({ where: { id: licitacaoId, empresaId }, select: { clienteId: true } });
   if (!l) throw new ErroLicitacao("Licitação não encontrada.", 404);
   if (!l.clienteId) return [];
-  return prisma.projeto.findMany({ where: { empresaId, clienteId: l.clienteId }, select: { id: true, numero: true, titulo: true }, orderBy: { criadoEm: "desc" }, take: 50 });
+  return prisma.projeto.findMany({ where: { empresaId, clienteId: l.clienteId }, select: { id: true, numero: true, titulo: true }, orderBy: { criadoEm: "desc" } });
 }
 
 /** A obra da licitação ganha (null: solta). Só obra deste cliente e desta empresa. */

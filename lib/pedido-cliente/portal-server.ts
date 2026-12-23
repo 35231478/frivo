@@ -68,7 +68,7 @@ async function emConferencia(empresaId: string, clienteId?: string) {
   const todos = await prisma.pedidoCliente.findMany({
     where: { empresaId, ...(clienteId ? { clienteId } : {}), situacao: "CONFERIR" },
     select: { id: true, numero: true, clienteId: true, osPropostas: true, orcamentosPropostos: true, criadoEm: true },
-    orderBy: { criadoEm: "desc" }, take: 500,
+    orderBy: { criadoEm: "desc" },
   });
   const idsOs = [...new Set(todos.flatMap((p) => p.osPropostas))];
   const idsOrc = [...new Set(todos.flatMap((p) => p.orcamentosPropostos))];
@@ -131,7 +131,7 @@ export async function pendentesDoCliente(empresaId: string, clienteId: string, a
         orcamentoOrigem: { select: { assinadoEm: true } },
         relatorios: { where: { escopo: "GERAL" }, select: { tokenPublico: true }, orderBy: { criadoEm: "desc" }, take: 1 },
       },
-      orderBy: { criadoEm: "asc" }, take: 500,
+      orderBy: { criadoEm: "asc" },
     }),
     prisma.orcamento.findMany({
       where: { empresaId, clienteId, ...whereOrcamentoAguardando() },
@@ -140,7 +140,7 @@ export async function pendentesDoCliente(empresaId: string, clienteId: string, a
         cliente: { select: { exigePcAntesNf: true, exigePedidoExecutar: true } }, unidade: { select: { nome: true, exigePedido: true } },
         osGerada: { select: { id: true } },
       },
-      orderBy: { criadoEm: "asc" }, take: 500,
+      orderBy: { criadoEm: "asc" },
     }),
     emConferencia(empresaId, clienteId),
   ]);
@@ -182,7 +182,7 @@ export async function pedidosEnviadosPeloPortal(empresaId: string, clienteId: st
       id: true, numero: true, data: true, valor: true, situacao: true, motivoRecusa: true, criadoEm: true, conferidoEm: true, anexoNome: true,
       osPropostas: true, orcamentosPropostos: true,
     },
-    orderBy: { criadoEm: "desc" }, take: 30,
+    orderBy: { criadoEm: "desc" },
   });
   const idsOs = [...new Set(ps.flatMap((p) => p.osPropostas))];
   const idsOrc = [...new Set(ps.flatMap((p) => p.orcamentosPropostos))];

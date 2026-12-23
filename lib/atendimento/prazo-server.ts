@@ -102,14 +102,8 @@ const SELECT_ALERTA = {
   id: true, status: true, chamadoAbertoEm: true, atendimentoComparecerAte: true, atendimentoResolverAte: true, atendimentoComparecidoEm: true, dataConclusao: true,
 } satisfies Prisma.OrdemServicoSelect;
 
-/**
- * Teto de leitura. "Vencendo" depende de uma fração do prazo de cada OS, que o banco não calcula:
- * as candidatas (OS abertas com limite ainda por cumprir) são lidas e classificadas aqui — os
- * chamados mais antigos primeiro, que são os que alertam, e nunca a tabela inteira.
- */
-const TETO_CANDIDATAS = 2000;
-
-/** As OS abertas com algum prazo de atendimento ainda por cumprir, já classificadas (a regra é a de ./prazo). */
+/** As OS abertas com algum prazo de atendimento ainda por cumprir, já classificadas (a regra é a de ./prazo). "Vencendo" depende de uma fração do prazo
+ * de cada OS, que o banco não calcula: lê só as abertas com limite por cumprir, sem teto, porque o sino e o painel contam todas. */
 async function emAlerta(empresaId: string, agora: Date, escopoOs: Prisma.OrdemServicoWhereInput = {}): Promise<{ id: string; alerta: "ESTOURADO" | "VENCENDO" }[]> {
   const abertas = await prisma.ordemServico.findMany({
     where: comEscopo({
@@ -118,7 +112,6 @@ async function emAlerta(empresaId: string, agora: Date, escopoOs: Prisma.OrdemSe
     } as Prisma.OrdemServicoWhereInput, escopoOs),
     select: SELECT_ALERTA,
     orderBy: { chamadoAbertoEm: "asc" },
-    take: TETO_CANDIDATAS,
   });
   return abertas.flatMap((os) => {
     const alerta = alertaDoAtendimento(os, agora);

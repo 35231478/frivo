@@ -268,15 +268,18 @@ const vazio = (v: unknown) => v === undefined || v === null || (typeof v === "st
 const textoOpcional = (max = 2000) => z.preprocess((v) => (vazio(v) ? null : v), z.string().trim().max(max).nullable());
 const nome = z.string().trim().min(1, "Nome é obrigatório.").max(200);
 
-/** Número opcional: "" vira null (não informado), aceita "12,5" e "1.234,56"; nunca erro 500. */
-const numero = (o: { inteiro?: boolean; min?: number } = {}) => z.preprocess((v) => {
+/** Número opcional: "" vira null (não informado), aceita "12,5" e "1.234,56"; nunca erro 500. Sem `max`, vale o da menor coluna (Int4 ou Decimal 10,2; caçada PC5-8). */
+const MAX_INTEIRO = 2_147_483_647;
+const MAX_DECIMAL = 99_999_999.99;
+const MAX_DECIMAL_12 = 9_999_999_999.99;
+const numero = (o: { inteiro?: boolean; min?: number; max?: number } = {}) => z.preprocess((v) => {
   if (vazio(v)) return null;
   // "1.500" é mil e quinhentos e "1.234,56" vale: a leitura única de lib/forms/erros (antes "1.500" gravava 1,50)
   if (typeof v === "string") return numeroDigitado(v) ?? v;
   if (typeof v === "number" && !Number.isFinite(v)) return null;
   return v;
 }, (o.inteiro ? z.number({ invalid_type_error: "Informe um número." }).int("Use um número inteiro.") : z.number({ invalid_type_error: "Informe um número." }))
-  .min(o.min ?? 0, "Não pode ser negativo.").nullable());
+  .min(o.min ?? 0, "Não pode ser negativo.").max(o.max ?? (o.inteiro ? MAX_INTEIRO : MAX_DECIMAL), "Número alto demais: confira o que foi digitado.").nullable());
 
 /** Unidade: vazia ("Selecione") vira "un" na criação. */
 const unidade = z.preprocess((v) => (vazio(v) ? "un" : v), z.string().trim().min(1).max(20));
@@ -505,7 +508,7 @@ export const itemTabelaSchema = z.object({
   servicoId: idOpcional.optional(),
   produtoId: idOpcional.optional(),
   tipoPreco: z.enum(["VALOR_FIXO", "DESCONTO_PERCENTUAL"]).default("VALOR_FIXO"),
-  valorFixo: numero().optional(),
+  valorFixo: numero({ max: MAX_DECIMAL_12 }).optional(),
   descontoPercent: numero().refine((v) => v == null || v <= 100, "Desconto vai até 100%.").optional(),
   bloqueado: z.boolean().default(false),
 }).strict().refine((it) => !!it.servicoId !== !!it.produtoId, { message: "Cada item da tabela é um serviço OU um produto." });
@@ -1024,7 +1027,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     ],
     // Nome único na empresa (sem diferença de maiúsculas) e itens da empresa: regras em especificos.ts
     // Parte 3: comprimento padrão (m) e valor do metro adicional (R$), opcionais; regra em lib/orcamentos/metros-linha
-    ...schemas({ nome: nome.max(120), descricao: textoOpcional(1000), comprimentoPadrao: numero(), valorMetroAdicional: numero(), itens: itensKitSchema }, { descricao: null, comprimentoPadrao: null, valorMetroAdicional: null, itens: [] }),
+    ...schemas({ nome: nome.max(120), descricao: textoOpcional(1000), comprimentoPadrao: numero(), valorMetroAdicional: numero({ max: MAX_DECIMAL_12 }), itens: itensKitSchema }, { descricao: null, comprimentoPadrao: null, valorMetroAdicional: null, itens: [] }),
   },
   "contas-bancarias": {
     // FIN-39b: "Nova conta bancária", abas "Ativas/Inativas"

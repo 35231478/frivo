@@ -6,6 +6,7 @@
  * conta o que o escopo liberou. Os grupos que não entram no número do sino (as contas do dia) vêm à parte,
  * em `foraDoNumero`, e só o painel os mostra.
  */
+import { contarExportacoesCompletas, SEM_EXPORTACAO_COMPLETA } from "@/lib/exportacao/completa-avisos";
 import { avisosDeRotinas, textoDoAviso } from "@/lib/rotinas/servidor";
 import { contarMateriaisAConferir } from "@/lib/contratos/materiais-campo-server";
 import { osPendentesConferencia } from "@/lib/materiais/conferencia-server";
@@ -164,6 +165,11 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       .catch((err) => { console.error("[sino] rotinas", err); return { rotinasComFalha: 0, rotinaComFalha: null }; })
     : Promise.resolve({ rotinasComFalha: 0, rotinaComFalha: null });
 
+  // LGPD: outro administrador gerou a exportação completa dos dados (nunca derruba o sino)
+  const exportacaoCompleta = e.exportacaoCompleta
+    ? contarExportacoesCompletas(empresaId, usuarioId, agora).catch((err) => { console.error("[sino] exportação completa", err); return SEM_EXPORTACAO_COMPLETA; })
+    : Promise.resolve(SEM_EXPORTACAO_COMPLETA);
+
   // Cobrança C5: despesa possivelmente duplicada e receita de serviço sem NFS-e — no sino (na lista, fora do número
   // vermelho, como a fila A faturar) e no painel; nunca derrubam o sino
   const duplicadas = e.despesasDuplicadas && temFinanceiro
@@ -248,7 +254,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     // Não depende de permissão: quem pediu sempre vê o próprio pedido (lib/compras/pedido podeVerPedido).
     prisma.pedidoCompraInterno.findMany({
       where: { empresaId, solicitanteId: usuarioId, nfVinculadaEm: { not: null }, nfVistaEm: null },
-      select: { id: true }, orderBy: { nfVinculadaEm: "desc" }, take: 50,
+      select: { id: true }, orderBy: { nfVinculadaEm: "desc" },
     }),
     // NFS-e: autorizada/rejeitada que ninguém viu e nota parada há 30 min (Financeiro › Fiscal)
     e.fiscal && temFiscal ? avisosNfse(empresaId) : Promise.resolve(SEM_NFSE),
@@ -379,6 +385,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     ...(await duplicadas),
     ...(await semNfse),
     ...(await rotinas),
+    ...(await exportacaoCompleta),
   };
   const conferenciaMateriais = { materiaisAConferir: pendentesConferencia.length, materialAConferirOsId: pendentesConferencia.length === 1 ? pendentesConferencia[0] : null };
   // Pedido da sessão App: o "Cheguei" que não avisou o cliente, sem "Ciente" (só o painel; nunca derruba o painel)

@@ -15,8 +15,6 @@ import { formatarMoeda } from "@/lib/utils";
 export const metadata: Metadata = { title: "Portal — Orçamentos" };
 export const dynamic = "force-dynamic";
 
-/** O histórico guarda bastante, mas não sem fim: os mais recentes primeiro */
-const LIMITE = 300;
 
 /**
  * PC2-14: a aba Orçamentos do portal, com o histórico em três grupos (Enviados, Aprovados e Recusados). Cada linha abre
@@ -43,7 +41,7 @@ export default async function PortalOrcamentos(props: { searchParams?: Promise<R
       enviadoEm: true, visualizadoEm: true, assinadoEm: true, assinadoPor: true, recusadoEm: true, recusadoPor: true, recusaMotivo: true,
       criadoEm: true, unidade: { select: { nome: true } },
     },
-    orderBy: { atualizadoEm: "desc" }, take: LIMITE,
+    orderBy: { atualizadoEm: "desc" },
   });
   const grupos = historicoDeOrcamentos(orcamentos);
   const total = GRUPOS_HISTORICO.reduce((t, g) => t + grupos[g.id].length, 0);

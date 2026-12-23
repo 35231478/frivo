@@ -74,9 +74,9 @@ export function RegraVigenciaTabela({ valor, onMudar }: { valor: RegraVigenciaEd
   const erroDatas = erroVigencia(valor.inicio, valor.fim);
   return (
     <div className="space-y-4" data-regra-vigencia>
-      <SecaoRecolhivel titulo="Regra de ajuste">
+      <SecaoRecolhivel titulo="Regra de ajuste de preços">
         <FormGrid cols={valor.sentido ? 2 : 3}>
-          <FormField label="Sobre o catálogo">
+          <FormField label="Operação">
             <Select value={valor.sentido} onChange={(e) => set({ sentido: e.target.value as SentidoRegra })} data-regra-sentido>
               <option value="">Sem regra</option>
               <option value="DESCONTO">Desconto</option>
@@ -115,8 +115,8 @@ export function RegraVigenciaTabela({ valor, onMudar }: { valor: RegraVigenciaEd
       </SecaoRecolhivel>
       <SecaoRecolhivel titulo="Vigência">
         <FormGrid cols={2}>
-          <FormField label="Início da vigência"><span data-vigencia-inicio><InputData value={valor.inicio} onChange={(iso) => set({ inicio: iso })} /></span></FormField>
-          <FormField label="Término da vigência" error={erroDatas ?? undefined}><span data-vigencia-fim><InputData value={valor.fim} onChange={(iso) => set({ fim: iso })} /></span></FormField>
+          <FormField label="Data de início de vigência"><span data-vigencia-inicio><InputData value={valor.inicio} onChange={(iso) => set({ inicio: iso })} /></span></FormField>
+          <FormField label="Data de término de vigência" error={erroDatas ?? undefined}><span data-vigencia-fim><InputData value={valor.fim} onChange={(iso) => set({ fim: iso })} /></span></FormField>
         </FormGrid>
         <p className="text-xs text-ink-muted mt-1.5">Sem término, a tabela vale por tempo indefinido. Fora da vigência valem os preços do catálogo.</p>
       </SecaoRecolhivel>
