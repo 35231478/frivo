@@ -155,7 +155,7 @@ describe("atividade da OS: editar com a hora vazia ou inválida não salva", () 
     await montar(createElement(OsAtividades, { osId: "os1", atividades: [atividade] }));
     await clicar([...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Preventiva")));
     await clicar($("button[title='Editar atividade']"));
-    return $<HTMLInputElement>("input[aria-label='Data/hora agendada — hora']")!;
+    return $<HTMLInputElement>("input[aria-label='Data/hora do agendamento — hora']")!;
   }
   const salvar = () => clicar(botao(/^Salvar$/));
 

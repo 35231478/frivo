@@ -167,7 +167,7 @@ const entradaOs = z.object({
   data: dia.optional(),
   hora: hora.optional(),
   prioridade: z.enum(PRIORIDADES).optional(),
-});
+}).strict(); // campo a mais (empresaId, usuarioId) é recusado, não ignorado
 
 async function prepararOs(i: z.infer<typeof entradaOs>, ctx: ContextoIA): Promise<Resultado> {
   if (!i.tecnico) return { faltando: "quem executa (o nome do técnico): a OS não abre sem ele" };
@@ -183,12 +183,12 @@ async function prepararOs(i: z.infer<typeof entradaOs>, ctx: ContextoIA): Promis
   const tipo = tp.tipo!;
 
   const locais = await prisma.unidade.findMany({
-    where: { empresaId: ctx.empresaId, clienteId: clienteDaEscolha(cliente.id) || "-", ativo: true }, orderBy: { nome: "asc" }, take: 30, select: { id: true, nome: true },
+    where: { empresaId: ctx.empresaId, clienteId: clienteDaEscolha(cliente.id) || "-", ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true },
   });
   let local: { id: string; nome: string } | null = null;
   if (i.local) {
     const achados = locais.filter((l) => l.nome.toLowerCase().includes(i.local!.toLowerCase()));
-    if (!achados.length) return { erro: `O cliente não tem local ativo com "${t(i.local, 60)}". Locais: ${locais.map((l) => l.nome).join(", ") || "nenhum"}.` };
+    if (!achados.length) return { erro: `O cliente não tem local ativo com "${t(i.local, 60)}". Locais: ${locais.slice(0, 30).map((l) => l.nome).join(", ") || "nenhum"}${locais.length > 30 ? ` e mais ${locais.length - 30}` : ""}.` };
     if (achados.length > 1) return { escolher: "local", opcoes: achados.slice(0, 5).map((l) => l.nome) };
     local = achados[0];
   } else if (locais.length === 1) local = locais[0];
@@ -229,7 +229,7 @@ const entradaAgenda = z.object({
   data: dia,
   hora,
   tecnico: textoCurto(120).optional(),
-});
+}).strict();
 
 async function prepararAgenda(i: z.infer<typeof entradaAgenda>, ctx: ContextoIA): Promise<Resultado> {
   const os = await prisma.ordemServico.findFirst({
@@ -281,7 +281,7 @@ const entradaCobranca = z.object({
   valor: z.number().positive("Valor maior que zero").max(10_000_000),
   vencimento: dia,
   forma: z.enum(FORMAS).optional(),
-});
+}).strict();
 
 async function prepararCobranca(i: z.infer<typeof entradaCobranca>, ctx: ContextoIA): Promise<Resultado> {
   const valor = Math.round(i.valor * 100) / 100;

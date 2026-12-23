@@ -180,7 +180,7 @@ describe.skipIf(!URL_PG)("Varredura do chat: as correções do servidor (Postgre
     expect((await contarComentariosNovos("e1", "uVend")).comentariosCampo).toBe(2); // sem escopo (o admin), as duas
   });
 
-  it("os avisos de transferência trazem os 100 mais novos, em ordem (antes, os 100 mais antigos)", async () => {
+  it("os avisos de transferência vêm todos, em ordem (antes, só 100)", async () => {
     const { avisosDaConversa } = await import("@/lib/chat/setores-servidor");
     const setor = await prisma.conversaSetor.findFirst({ where: { empresaId: "e1", nome: "Financeiro" } });
     await prisma.conversaTransferencia.createMany({ data: Array.from({ length: 105 }, (_, i) => ({
@@ -188,9 +188,9 @@ describe.skipIf(!URL_PG)("Varredura do chat: as correções do servidor (Postgre
       porUsuarioId: "uA", porNome: "Admin", motivo: `motivo ${i}`, criadoEm: new Date(agora.getTime() - (105 - i) * 60_000),
     })) });
     const avisos = await avisosDaConversa("e1", "uEduardo", null, "Escritório", true);
-    expect(avisos).toHaveLength(100);
+    expect(avisos).toHaveLength(105);
     expect(avisos.at(-1)!.id).toBe("tr-104");
-    expect(avisos[0].id).toBe("tr-005");
+    expect(avisos[0].id).toBe("tr-000");
   });
 
   it("setor com o nome de outro que já existe (salvar duas vezes) é recusado; o mesmo setor com o id, não", async () => {

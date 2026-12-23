@@ -23,7 +23,7 @@ export default async function LinhaDoTempoPage({ searchParams }: { searchParams:
   const agora = new Date();
   const dia = lerDia(sp.dia) ?? chaveDiaBR(agora);
 
-  const atividades = await atividadesDoDia(u.empresaId, u, dia, agora);
+  const atividades = await atividadesDoDia(u.empresaId, u, dia, agora, { emCurso: true });
   const { tecnicos, equipes } = await tecnicosDaOperacao(u.empresaId, [...new Set(atividades.flatMap((a) => a.tecnicoIds))],
     pode(u.permissoes, "conversas", "visualizar", u.role));
   const tipos = [...new Map(atividades.filter((a) => a.tipoOs).map((a) => [a.tipoOs!.id, a.tipoOs!])).values()].sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR"));

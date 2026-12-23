@@ -11,7 +11,8 @@ import { prisma } from "@/lib/prisma";
 import { pessoasDaEmpresa } from "@/lib/chat/pessoas-servidor";
 import { comEscopo, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
-import { diaCivilDeChave, inicioDiaBR } from "@/lib/fuso";
+import { chaveDiaBR, diaCivilDeChave, inicioDiaBR } from "@/lib/fuso";
+import { desdeQuandoEmCurso, idsEmCursoDeOutroDia } from "@/lib/os/em-curso-server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { situacaoDaAtividade, type Situacao } from "@/lib/operacao/situacao";
 
@@ -37,6 +38,8 @@ export interface AtividadeDoDia {
   /** O deslocamento do dia ("A caminho" → "Cheguei" ou o início); `ate` nulo = ainda a caminho */
   deslocamento: { de: string; ate: string | null } | null;
   situacao: Situacao;
+  /** A visita em curso que veio de outro dia ("31/12"); vazio = é deste dia (lib/os/em-curso-server) */
+  desde?: string | null;
   /** Dá para reagendar arrastando: atividade ainda não começada, de OS aberta */
   movel: boolean;
 }
@@ -63,13 +66,19 @@ export function limitesDoDia(dia: string): { gte: Date; lt: Date } {
 
 const FINALIZADAS = ["CONCLUIDA", "CANCELADA"];
 
-/** As atividades agendadas no dia, já com a situação (a ordem é a do horário) */
-export async function atividadesDoDia(empresaId: string, quem: QuemVe, dia: string, agora: Date = new Date()): Promise<AtividadeDoDia[]> {
+/**
+ * As atividades agendadas no dia, já com a situação (a ordem é a do horário). `emCurso`: no dia de hoje, entra também a
+ * visita em curso que atravessou a meia-noite (o Painel, a Linha do tempo e o Mapa). Quem soma vários dias não pede,
+ * para não contar a mesma visita duas vezes.
+ */
+export async function atividadesDoDia(empresaId: string, quem: QuemVe, dia: string, agora: Date = new Date(), op: { emCurso?: boolean } = {}): Promise<AtividadeDoDia[]> {
+  const outras = op.emCurso && dia === chaveDiaBR(agora) ? await idsEmCursoDeOutroDia(empresaId, agora) : [];
+  const deOutroDia = new Set(outras);
   const diaCivil = diaCivilDeChave(dia)!;
   const linhas = await prisma.atividadeOs.findMany({
     where: {
       empresaId,
-      dataAgendada: limitesDoDia(dia),
+      OR: [{ dataAgendada: limitesDoDia(dia) }, ...(outras.length ? [{ id: { in: outras } }] : [])],
       ordemServico: comEscopo({ empresaId, NOT: { ...SOLICITACAO_PENDENTE } }, filtroOrdens(quem)),
     },
     select: {
@@ -77,7 +86,7 @@ export async function atividadesDoDia(empresaId: string, quem: QuemVe, dia: stri
       tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true }, orderBy: { criadoEm: "asc" } },
       tipoOs: { select: { id: true, nome: true } },
       pausas: { where: { fim: null }, select: { impedimento: true } },
-      avisosCliente: { where: { dia: diaCivil }, select: { evento: true, registradoEm: true } },
+      avisosCliente: { where: outras.length ? { OR: [{ dia: diaCivil }, { evento: "CHEGOU" }] } : { dia: diaCivil }, orderBy: { registradoEm: "desc" }, select: { evento: true, registradoEm: true } },
       ordemServico: {
         select: {
           id: true, numero: true, status: true,
@@ -87,14 +96,14 @@ export async function atividadesDoDia(empresaId: string, quem: QuemVe, dia: stri
       },
     },
     orderBy: [{ dataAgendada: "asc" }, { criadoEm: "asc" }],
-    take: 2000,
   });
 
   return linhas.map((a) => {
     const os = a.ordemServico;
     const tecnicoIds = [...new Set([a.tecnicoId, ...a.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x))];
     const caminho = a.avisosCliente.find((v) => v.evento === "A_CAMINHO")?.registradoEm ?? null;
-    const chegou = a.avisosCliente.find((v) => v.evento === "CHEGOU")?.registradoEm ?? null;
+    // A chegada de outro dia só fala da visita que veio dele; nas de hoje, vale a de hoje
+    const chegou = a.avisosCliente.find((v) => v.evento === "CHEGOU" && (deOutroDia.has(a.id) || chaveDiaBR(v.registradoEm) === dia))?.registradoEm ?? null;
     const fimDesloc = chegou ?? (a.iniciadaEm && caminho && a.iniciadaEm > caminho ? a.iniciadaEm : null);
     const osInativada = os.status === "CANCELADA";
     const situacao = osInativada ? "CANCELADA" : situacaoDaAtividade({
@@ -117,7 +126,8 @@ export async function atividadesDoDia(empresaId: string, quem: QuemVe, dia: stri
       concluidaEm: a.concluidaEm?.toISOString() ?? null,
       deslocamento: caminho ? { de: caminho.toISOString(), ate: fimDesloc?.toISOString() ?? null } : null,
       situacao,
-      movel: a.status === "AGENDADA" && !FINALIZADAS.includes(os.status),
+      desde: deOutroDia.has(a.id) ? desdeQuandoEmCurso(a, chegou) : null,
+      movel: !deOutroDia.has(a.id) && a.status === "AGENDADA" && !FINALIZADAS.includes(os.status),
     };
   });
 }
@@ -133,7 +143,6 @@ export async function tecnicosDaOperacao(empresaId: string, extras: string[] = [
       where: { empresaId, OR: [{ ativo: true, tipoEquipe: "CAMPO" }, ...(extras.length ? [{ id: { in: extras } }] : [])] },
       select: { id: true, nome: true, equipesMembro: { select: { id: true } } },
       orderBy: { nome: "asc" },
-      take: 1000,
     }),
     prisma.equipe.findMany({ where: { empresaId, status: "ATIVA" }, select: { id: true, nome: true, liderId: true }, orderBy: { nome: "asc" } }),
   ]);
