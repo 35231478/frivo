@@ -13,13 +13,16 @@ import { somaSaldos } from "@/lib/financeiro/movimentos";
 import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
 import { dividirPorCategoria, type ContaDoValor } from "@/lib/financeiro/rateio-categorias-server";
 import { mesDoFluxo, montarFluxoDiario, type FluxoDiario } from "@/lib/financeiro/fluxo-diario";
-import { CONTA_EM_BRANCO, foraDosTotais } from "@/lib/financeiro/extrato";
+import { previsoesDeCompra } from "@/lib/compras/previsao-server";
+import { CONTA_EM_BRANCO, ehCompraPrevista, foraDosTotais } from "@/lib/financeiro/extrato";
 import { lerLado, montarAnalise, type AnaliseCategorias, type LadoAnalise } from "@/lib/financeiro/analise-categorias";
 import { chaveDiaCivil } from "@/lib/fuso";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { anoDoFluxo, lerVer, montarFluxoMensal, type FluxoMensal, type LancamentoMensal, type VerMensal } from "@/lib/financeiro/fluxo-mensal";
 
 export interface FluxoDiarioDaEmpresa extends FluxoDiario {
+  /** Quanto do previsto do mês vem de Pedidos de compra em aberto */
+  comprasPrevistas: number;
   /** "AAAA-MM" */
   mes: string;
   periodo: Periodo;
@@ -36,10 +39,11 @@ export interface FluxoDiarioDaEmpresa extends FluxoDiario {
 export async function fluxoDiarioDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<FluxoDiarioDaEmpresa> {
   const mes = mesDoFluxo({ mes: um(sp.mes), ano: um(sp.ano) }, mesAtual(agora));
   const contasParam = um(sp.contas);
-  const e = await extratoDaEmpresa(empresaId, { mes, contas: contasParam || undefined }, agora, db);
+  const e = await extratoDaEmpresa(empresaId, { mes, contas: contasParam || undefined }, agora, db, { comPedidosDeCompra: true });
   const hoje = hojeBR(agora);
   const fluxo = montarFluxoDiario(e, { de: e.periodo.dias!.de!, ate: e.periodo.dias!.ate! }, hoje);
-  return { ...fluxo, mes, periodo: e.periodo, contas: e.contas, escolhidas: e.escolhidas, contasParam, hoje };
+  const comprasPrevistas = Math.round(e.linhas.filter((l) => ehCompraPrevista(l) && l.movimentaSaldo).reduce((s, l) => s + l.valor, 0) * 100) / 100;
+  return { ...fluxo, comprasPrevistas, mes, periodo: e.periodo, contas: e.contas, escolhidas: e.escolhidas, contasParam, hoje };
 }
 
 /** A visão da URL: `visao=mensal` abre o mensal; sem ela, o diário */
@@ -68,7 +72,7 @@ export async function fluxoMensalDaEmpresa(empresaId: string, sp: ParamsUrl, ago
   const ano = anoDoFluxo({ ano: um(sp.ano) }, anoAtual);
   const contasParam = um(sp.contas);
   const [e, previstos, categorias] = await Promise.all([
-    extratoDaEmpresa(empresaId, { de: `${ano}-01-01`, ate: `${ano}-12-31`, contas: contasParam || undefined }, agora, db),
+    extratoDaEmpresa(empresaId, { de: `${ano}-01-01`, ate: `${ano}-12-31`, contas: contasParam || undefined }, agora, db, { comPedidosDeCompra: true }),
     previstosDaEmpresa(empresaId, { de: `${ano}-01-01`, ate: `${ano}-12-31` }, db),
     categoriasDaEmpresa(empresaId, db),
   ]);
@@ -93,7 +97,7 @@ export const categoriasDaEmpresa = (empresaId: string, db: Db = prisma): Promise
   db.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true, tipo: true, grupo: true, grupoId: true, codigo: true, linhaDre: true, dreGrupoId: true }, orderBy: { nome: "asc" } });
 
 /** Uma conta no previsto, com a conta bancária dela (o filtro de conta) */
-export type PrevistoComConta = LancamentoMensal & { contaBancariaId: string | null; conta: ContaDoValor };
+export type PrevistoComConta = LancamentoMensal & { contaBancariaId: string | null; /** null = previsão do Pedido de compra (ainda não é conta) */ conta: ContaDoValor | null };
 
 /**
  * O previsto (Parte 4.2 e 4.3): as contas a receber e a pagar com vencimento nos dias ("AAAA-MM-DD", inclusivos), pelo
@@ -102,7 +106,7 @@ export type PrevistoComConta = LancamentoMensal & { contaBancariaId: string | nu
 export async function previstosDaEmpresa(empresaId: string, dias: { de: string; ate: string }, db: Db = prisma): Promise<PrevistoComConta[]> {
   const gte = new Date(`${dias.de}T00:00:00Z`);
   const lt = new Date(new Date(`${dias.ate}T00:00:00Z`).getTime() + 86_400_000);
-  const [receber, pagar] = await Promise.all([
+  const [receber, pagar, compras] = await Promise.all([
     db.contaReceber.findMany({
       where: { empresaId, excluidaEm: null, status: { in: [...RECEBER_NO_PREVISTO] }, dataVencimento: { gte, lt } },
       select: { id: true, valor: true, dataVencimento: true, contaBancariaId: true, ...CLASSIFICACAO_RECEBER },
@@ -111,6 +115,7 @@ export async function previstosDaEmpresa(empresaId: string, dias: { de: string; 
       where: { empresaId, status: { in: [...PAGAR_NO_PREVISTO] }, dataVencimento: { gte, lt } },
       select: { id: true, valorTotal: true, dataVencimento: true, contaBancariaId: true, categoriaId: true },
     }),
+    previsoesDeCompra(empresaId, dias.ate, db),
   ]);
   return [
     ...receber.map((c) => ({
@@ -120,6 +125,10 @@ export async function previstosDaEmpresa(empresaId: string, dias: { de: string; 
     ...pagar.map((c) => ({
       dia: chaveDiaCivil(c.dataVencimento!), tipo: "SAIDA" as const, valor: Number(c.valorTotal), categoriaId: c.categoriaId, contaBancariaId: c.contaBancariaId,
       conta: { lista: "pagar" as const, id: c.id },
+    })),
+    // O Pedido de compra em aberto é previsão até a mercadoria chegar e virar conta a pagar
+    ...compras.filter((c) => c.dia >= dias.de).map((c) => ({
+      dia: c.dia, tipo: "SAIDA" as const, valor: c.valor, categoriaId: c.categoriaId, contaBancariaId: c.contaBancariaId, conta: null,
     })),
   ];
 }

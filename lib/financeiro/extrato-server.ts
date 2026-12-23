@@ -19,11 +19,12 @@ import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
 import { marcarDadosDoLancamento } from "@/lib/financeiro/extrato-lancamento-server";
 import {
-  CONTA_EM_BRANCO, contasEscolhidas, linhaPassa, linhasDeFaturas, linhasEmAberto, montarExtrato, totaisDoFiltro, PAGAR_EM_ABERTO, PARAMS_FAIXA_EXTRATO, PARAMS_LANCAMENTO_EXTRATO, RECEBER_EM_ABERTO,
+  CONTA_EM_BRANCO, contasEscolhidas, linhaPassa, linhasDeCompras, linhasDeFaturas, linhasEmAberto, montarExtrato, totaisDoFiltro, PAGAR_EM_ABERTO, PARAMS_FAIXA_EXTRATO, PARAMS_LANCAMENTO_EXTRATO, RECEBER_EM_ABERTO,
   type ContaDoExtrato, type Extrato, type FaturaPrevista, type FiltrosExtrato,
 } from "@/lib/financeiro/extrato";
 import { faturasDaConta } from "@/lib/financeiro/fatura-cartao-server";
 import { rotuloMesFatura } from "@/lib/financeiro/fatura-cartao";
+import { previsoesDeCompra } from "@/lib/compras/previsao-server";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 import { juntarFolhaDoCaixa, separarParteDaFolha } from "@/lib/financeiro/sigilo-folha";
 
@@ -63,7 +64,7 @@ function faixaDoSaldo(desde: string | undefined, ate: string | null, agora: Date
  * o parâmetro "contas" da URL não vale. `semFolha`: quem não tem a permissão Folha vê uma linha "Folha de pagamento" por dia,
  * juntada antes do saldo; quem só soma (fluxo, DRE, painel) não passa a opção
  */
-export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma, opts: { contaTravada?: string; semFolha?: boolean; todasAsContas?: boolean } = {}): Promise<ExtratoDaEmpresa> {
+export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma, opts: { contaTravada?: string; semFolha?: boolean; todasAsContas?: boolean; /** Só o Fluxo de caixa: as parcelas dos Pedidos de compra em aberto como previsão */ comPedidosDeCompra?: boolean } = {}): Promise<ExtratoDaEmpresa> {
   const periodo = lerPeriodo(sp, agora);
   const hoje = hojeBR(agora);
   const dias = periodo.dias ?? { de: null, ate: null };
@@ -83,7 +84,7 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   // por conta e dia do banco — a empresa com anos de uso não carrega o histórico inteiro um a um. O detalhe é só do período
   const soPeriodo = !!dias.de && (!desde || desde <= dias.de);
   const faixaDetalhe = soPeriodo ? faixaDoSaldo(dias.de!, ateRealizado, agora) : faixaDoSaldo(desde, ateRealizado, agora);
-  const [fontes, anteriores, receber, pagar] = await Promise.all([
+  const [fontes, anteriores, receber, pagar, compras] = await Promise.all([
     fontesDoRealizado(empresaId, faixaDetalhe, db),
     soPeriodo ? movimentosSomadosPorDia(empresaId, { de: desde ?? null, ate: diaMais(dias.de!, -1) }, db) : Promise.resolve([]),
     db.contaReceber.findMany({
@@ -101,6 +102,7 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
         categoriaId: true, centroCustoId: true, contaBancariaId: true, ...FORNECEDOR_DA_CONTA,
       },
     }),
+    opts.comPedidosDeCompra ? previsoesDeCompra(empresaId, dias.ate, db) : [],
   ]);
   const folha = await folhaOculta(empresaId, opts.semFolha, db);
   // Com filtro de categoria ou centro, a parte do rateio sai de cada conta de folha antes de juntar
@@ -120,6 +122,7 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
     }, hoje)),
     // Respostas do Edione: a fatura fechada do cartão entra no previsto como a transferência que vai pagá-la
     ...linhasDeFaturas(await faturasPrevistas(empresaId, agora, db), hoje),
+    ...linhasDeCompras(compras, hoje),
   ];
 
   // `todasAsContas`: um resultado do período (a Visão de caixa) conta o que passou por todas as contas, também as que

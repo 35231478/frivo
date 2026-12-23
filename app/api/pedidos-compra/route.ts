@@ -15,6 +15,10 @@ import type { QuemVe } from "@/lib/escopo/proprios";
 import { MSG_FORA_DO_ESCOPO, noEscopo } from "@/lib/escopo/proprios-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
+import { erroNoCampo } from "@/lib/forms/erros-server";
+import { colunasDaCompra, criarRepeticao, daTelaDaCompra, lancarCompra, recusaDaCompra, respostaDaCompra } from "@/lib/compras/compra-server";
+import { modulosDaCompra } from "@/lib/compras/recebimento-server";
+import { LABEL_MOVIMENTO } from "@/lib/compras/movimento";
 
 const naoAutorizado = () => NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
 const semPermissao = () => NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
@@ -140,6 +144,14 @@ export async function POST(req: NextRequest) {
   const escolha = await prepararEscolha(u, "fornecedor", data.fornecedorId, "fornecedorId");
   if (!escolha.ok) return escolha.resposta;
   if (escolha.marca) data.fornecedorId = null;
+  // Nova compra: a tela mandou o tipo de movimento (sem ele, é o pedido da OS, do orçamento e da obra, como sempre)
+  const compra = daTelaDaCompra(data) ? data : null;
+  const modulos = compra ? await modulosDaCompra(empresaId) : { financeiro: false, estoque: false };
+  if (compra) {
+    if (compra.movimento === "CANCELADA") return erroNoCampo("movimento", "Uma compra nova não nasce cancelada.");
+    const recusa = await recusaDaCompra(u, { ...compra, fornecedorId: escolha.marca ? "novo" : compra.fornecedorId }, { modulos });
+    if (recusa) return recusa;
+  }
   // Produtos do catálogo e fornecedor: da empresa e ativos (pedido novo = escolha nova)
   try {
     await validarRefsEmpresa("produto", data.itens.map((it) => it.produtoId), empresaId, "Produto", { novoAtivo: true });
@@ -162,7 +174,8 @@ export async function POST(req: NextRequest) {
         empresaId, numero, ordemServicoId, orcamentoId, projetoId, solicitanteId: u.id,
         compradorId: data.compradorId || null,
         fornecedorId: data.fornecedorId || null,
-        status: "SOLICITADO",
+        status: compra?.movimento === "COTACAO" ? "COTANDO" : "SOLICITADO",
+        ...(compra && colunasDaCompra(compra)),
         motivo: avulso ? data.motivo?.trim() || MOTIVO_AVULSO_PADRAO : null,
         prazoNecessario: diaCivilDeChave(data.prazoNecessario),
         observacao: data.observacao?.trim() || null,
@@ -183,15 +196,24 @@ export async function POST(req: NextRequest) {
     });
     await registrarEventoPedido({
       empresaId, pedidoId: pedido.id, tipo: "CRIADO", usuarioId: u.id,
-      detalhe: `${pedido.itens.length} ${pedido.itens.length === 1 ? "item" : "itens"}${avulso ? ` · ${pedido.motivo}` : ""}`,
+      detalhe: `${pedido.itens.length} ${pedido.itens.length === 1 ? "item" : "itens"}${avulso ? ` · ${pedido.motivo}` : ""}${compra ? ` · ${LABEL_MOVIMENTO[compra.movimento]}` : ""}`,
     }, tx);
-    return pedido;
-  });
+    let avisos: string[] = [];
+    if (compra) {
+      await criarRepeticao(tx, { empresaId, usuarioId: u.id, pedidoId: pedido.id, numero, dados: compra, fornecedorId: data.fornecedorId || null });
+      // Compra: entra no estoque e no financeiro junto (ou grava tudo, ou nada)
+      if (compra.movimento === "COMPRA") avisos = (await lancarCompra(tx, { empresaId, usuarioId: u.id, pedidoId: pedido.id, dados: compra, modulos })).avisos;
+    }
+    return { ...pedido, avisos };
+  }, { timeout: 30_000 });
   // Dois pedidos ao mesmo tempo podem pegar o mesmo número: tenta de novo com o próximo
   let pedido: Awaited<ReturnType<typeof criar>> | null = null;
   for (let tentativa = 0; !pedido; tentativa++) {
     try { pedido = await criar(); }
-    catch (e) { if (tentativa >= 2 || !(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e; }
+    catch (e) {
+      if (tentativa < 2 && e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") continue;
+      return respostaDaCompra(e);
+    }
   }
 
   // Aviso ao comprador designado (WhatsApp com o link do pedido)

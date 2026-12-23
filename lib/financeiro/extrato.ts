@@ -200,6 +200,22 @@ export function linhasDeFaturas(faturas: readonly FaturaPrevista[], hoje: string
   return lista;
 }
 
+/** Uma parcela prevista do Pedido de compra em aberto (lib/compras/compra-server › previsoesDeCompra) */
+export interface CompraPrevista { pedidoId: string; numero: string; fornecedor: string; dia: string; valor: number; categoriaId: string | null; centroCustoId: string | null; contaBancariaId: string | null }
+
+/**
+ * Nova compra (padrão Conta Azul): o Pedido de compra entra no fluxo como previsão, no vencimento combinado, até a
+ * mercadoria chegar e virar conta a pagar. Só no Fluxo de caixa: o Extrato, a DRE e o contador não têm conta ainda.
+ * Sem ações de linha (o prefixo "pc-" não é de conta): o toque abre o pedido.
+ */
+export const linhasDeCompras = (previstas: readonly CompraPrevista[], hoje: string): LinhaExtrato[] => previstas.map((c, k) => ({
+  id: `pc-${c.pedidoId}-${k}`, origem: "PAGAR", tipo: "SAIDA", dia: c.dia, valor: reais(cent(c.valor)), parcela: null, contaBancariaId: c.contaBancariaId, parcial: false,
+  realizada: false, situacao: situacaoEmAberto(c.dia, hoje), status: "PEDIDO_COMPRA", contaId: "", numero: c.numero, descricao: `Pedido de compra ${c.numero}`,
+  nome: c.fornecedor, href: `/compras/pedidos/${encodeURIComponent(c.pedidoId)}`, categoriaId: c.categoriaId, categoria: null, centroCustoId: c.centroCustoId, saldo: 0,
+}));
+/** A linha é a previsão de um Pedido de compra */
+export const ehCompraPrevista = (l: Pick<LinhaExtrato, "id">) => l.id.startsWith("pc-");
+
 /** "2/3" da conta na série: parcelado, repetição ou contrato (sem fim, só "7"); fora de série, null */
 export const parcelaDe = (c: ContaDaSerie) => numeroNoConjunto(serieDaConta(c));
 

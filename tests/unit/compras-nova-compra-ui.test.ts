@@ -1,0 +1,188 @@
+// @vitest-environment happy-dom
+/**
+ * A tela da Nova compra e o Receber num DOM de verdade: a ordem dos blocos, o total ao digitar, o que cada movimento
+ * pede, o corpo enviado e o erro no campo; no detalhe, Editar leva à tela cheia e a natureza da operação aparece.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import type { PedidoTela } from "@/lib/compras/pedido";
+import { chaveHojeBR } from "@/lib/fuso";
+import { escolherNaBusca } from "../util/busca-select";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+const rota = vi.hoisted(() => ({ push: [] as string[] }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: (u: string) => rota.push.push(u), refresh: () => {}, replace: () => {}, back: () => {} }),
+  usePathname: () => "/compras/pedidos/novo", useSearchParams: () => new URLSearchParams(),
+}));
+const avisos = vi.hoisted(() => ({ toasts: [] as string[] }));
+vi.mock("@/components/ui/avisos", () => ({ toast: (m: string) => { avisos.toasts.push(m); }, confirmar: async () => true }));
+
+let root: Root, caixa: HTMLDivElement;
+const chamadas: { url: string; metodo: string; corpo: any }[] = [];
+let respostas: Record<string, { status: number; corpo: unknown }>;
+beforeEach(() => {
+  chamadas.length = 0; avisos.toasts = []; rota.push = [];
+  respostas = {
+    "GET /api/cadastros/produtos?ativo=todos": { status: 200, corpo: [{ id: "p1", nome: "Filtro secador", unidade: "un", ativo: true }] },
+    "GET /api/escolha-cadastro?papel=fornecedor": { status: 200, corpo: [{ valor: "f1", nome: "Frigelar", cpfCnpj: null, tipo: "Fornecedor", falta: false }] },
+    "GET /api/cadastros/categorias-financeiras?ativo=todos": { status: 200, corpo: [{ id: "catD", nome: "Materiais", tipo: "DESPESA", ativo: true }] },
+    "GET /api/compras/compradores": { status: 200, corpo: [] },
+    "GET /api/compras/sugestoes": { status: 200, corpo: { itens: [] } },
+    "GET /api/compras/padrao-fornecedor?fornecedorId=f1": { status: 200, corpo: { categoriaId: "catD", centroCustoId: null } },
+    "POST /api/pedidos-compra": { status: 201, corpo: { id: "pc9", avisos: [] } },
+  };
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+    const metodo = String(init.method ?? "GET");
+    chamadas.push({ url, metodo, corpo: typeof init.body === "string" ? JSON.parse(init.body) : null });
+    const r = respostas[`${metodo} ${url}`] ?? { status: 200, corpo: url.startsWith("/api/cadastros/") || url.endsWith("/anexos") ? [] : {} };
+    return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { "Content-Type": "application/json" } });
+  }));
+});
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+
+const esperar = () => act(async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)); });
+async function renderizar(el: React.ReactElement) {
+  caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+  await act(async () => { root.render(el); }); await esperar();
+}
+const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector(s) as T | null;
+const $$ = (s: string) => [...document.querySelectorAll<HTMLElement>(s)];
+const texto = (e: Element | null) => (e?.textContent ?? "").replace(/\s+/g, " ").trim();
+const clicar = async (e: Element | null) => { expect(e).toBeTruthy(); await act(async () => { (e as HTMLElement).click(); }); await esperar(); };
+async function digitar(e: Element | null, v: string) {
+  expect(e).toBeTruthy();
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(e, v); e!.dispatchEvent(new Event("input", { bubbles: true })); });
+  await esperar();
+}
+async function selecionar(e: Element | null, v: string) {
+  expect(e).toBeTruthy();
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(e, v); e!.dispatchEvent(new Event("change", { bubbles: true })); });
+  await esperar();
+}
+const opcoes = () => [...$<HTMLSelectElement>("[data-tipo-movimento]")!.options].map((o) => o.textContent);
+const abrir = async (p: Record<string, unknown> = {}) => {
+  const { FormCompra } = await import("@/components/compras/form-compra");
+  await renderizar(createElement(FormCompra, { temFinanceiro: true, podeLancar: true, movimentoInicial: "COMPRA", ...p } as any));
+};
+async function preencher() {
+  await digitar($('input[aria-label="Pesquisar fornecedor"]'), "Frig");
+  await clicar($('[data-opcao-cadastro="f1"]'));
+  await escolherNaBusca($("[data-item-compra='1'] [data-seletor-cadastro='produtos']"), "p1"); await esperar();
+  await digitar($('[data-campo="quantidade"]'), "4");
+  await digitar($('[data-campo="valorEstimado"]'), "25");
+}
+
+describe("Nova compra", () => {
+  it("a ordem do Conta Azul e as opções do Tipo de movimento", async () => {
+    await abrir();
+    expect($$("[data-bloco]").map((b) => b.dataset.bloco)).toEqual(["informacoes", "itens", "total", "pagamento", "outras"]);
+    expect(opcoes()).toEqual(["Cotação de compra", "Pedido recorrente", "Pedido de compra", "Compra"]);
+  });
+
+  it("sem Gerenciar, não oferece Compra; sem o módulo Financeiro, não há categoria nem pagamento", async () => {
+    await abrir({ podeLancar: false, temFinanceiro: false, movimentoInicial: "PEDIDO" });
+    expect(opcoes()).not.toContain("Compra");
+    expect($("[data-bloco='pagamento']")).toBeNull();
+    expect(texto(document.body)).not.toContain("Categoria de despesa");
+  });
+
+  it("total da linha e da compra ao digitar; a categoria vem do fornecedor; Compra salva com o corpo certo", async () => {
+    await abrir();
+    await preencher();
+    expect(texto($("[data-total-item]"))).toContain("R$ 100,00");
+    await digitar($('[data-custo="frete"]'), "20");
+    await digitar($('[data-custo="desconto"]'), "10");
+    expect($("[data-total-compra]")!.dataset.totalCompra).toBe("110");
+    await selecionar($("[data-condicao-pagamento]"), "2");
+    expect(texto($("[data-editar-parcelas] summary"))).toBe("Editar parcelas (2)");
+    await clicar($("[data-salvar-pedido]"));
+    const post = chamadas.find((c) => c.metodo === "POST")!;
+    expect(post, texto($("[data-resumo-erros]"))).toBeTruthy();
+    expect(post.corpo).toMatchObject({ tipoCompra: "PRODUTO", movimento: "COMPRA", fornecedorId: "f1", categoriaId: "catD", dataCompra: chaveHojeBR(), dataRecebimento: chaveHojeBR(), frete: 20, desconto: 10, gerarFinanceiro: true, repetir: null });
+    expect(post.corpo.itens).toEqual([{ id: null, produtoId: "p1", descricao: "Filtro secador", quantidade: 4, unidade: "un", valorEstimado: 25 }]);
+    expect(post.corpo.parcelas.map((p: any) => p.valor)).toEqual([55, 55]);
+    expect(avisos.toasts).toEqual(["Compra salva."]);
+    expect(rota.push).toEqual(["/compras/pedidos"]);
+  });
+
+  it("o que falta aparece no campo e nada é enviado; a Cotação não pede fornecedor", async () => {
+    await abrir();
+    await digitar($('[data-campo="descricao"]'), "Filtro");
+    await clicar($("[data-salvar-pedido]"));
+    expect(chamadas.some((c) => c.metodo === "POST")).toBe(false);
+    for (const t of ["Escolha o fornecedor.", "Escolha o produto do cadastro.", "Informe o valor.", "Escolha a categoria."]) expect(texto(document.body)).toContain(t);
+    await selecionar($("[data-tipo-movimento]"), "COTACAO");
+    expect($("[data-bloco='pagamento']")).toBeNull();
+    await clicar($("[data-salvar-pedido]"));
+    expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toMatchObject({ movimento: "COTACAO", fornecedorId: null, parcelas: [] });
+  });
+
+  it("Pedido recorrente liga Repetir compra; serviço tira a coluna Produto", async () => {
+    await abrir();
+    await selecionar($("[data-tipo-movimento]"), "RECORRENTE");
+    expect($("[data-repeticao-compra]")).toBeTruthy();
+    expect(texto(document.body)).not.toContain("Hora de recebimento");
+    await clicar($$('[data-tipo-compra] button')[1]);
+    expect($("[data-seletor-cadastro='produtos']")).toBeNull();
+  });
+
+  it("o erro da rota vai para o campo", async () => {
+    respostas["POST /api/pedidos-compra"] = { status: 400, corpo: { erro: "Confira os campos.", campos: { codigoReferencia: "Código de referência: no máximo 60 caracteres." } } };
+    await abrir();
+    await preencher();
+    await clicar($("[data-salvar-pedido]"));
+    expect(texto(document.body)).toContain("Código de referência: no máximo 60 caracteres.");
+    expect(rota.push).toEqual([]);
+  });
+});
+
+const PEDIDO: PedidoTela = {
+  id: "pc1", numero: "PCI-2026-0002", status: "SOLICITADO", statusEm: "2026-10-27T12:00:00Z", criadoEm: "2026-10-27T12:00:00Z", prazoNecessario: "2026-11-05",
+  observacao: null, motivo: "Reposição", tokenPublico: "tok1", versao: "v1", solicitante: { id: "u1", nome: "Ana" }, comprador: null,
+  fornecedor: { id: "f1", nome: "Frigelar", email: null, telefone: null, ativo: true }, origem: { tipo: "AVULSO" } as PedidoTela["origem"],
+  itens: [{ id: "i1", produtoId: "p1", produtoNome: "Filtro secador", descricao: "Filtro secador", quantidade: 4, unidade: "un", valorEstimado: 25, valorReal: null, recebido: 0 }],
+  eventos: [], notas: [], recebimentos: [], podeEditar: true, podeEnviar: true, podeDesvincular: true, podeReceber: true,
+  compra: {
+    tipoCompra: "PRODUTO", movimento: "PEDIDO", dataCompra: "2026-10-27", codigoReferencia: "REF-1", categoria: { id: "catD", nome: "Materiais" }, centroCusto: null, conta: null,
+    formaPagamento: "PIX", custos: { frete: 20, seguro: 0, impostos: 0, outrasDespesas: 0, desconto: 0 }, parcelas: [{ vencimento: "2026-11-10", valor: 60 }, { vencimento: "2026-12-10", valor: 60 }],
+    gerarFinanceiro: true, totalItens: 100, total: 120, recorrencia: null, recebidaEm: null, podeAlterar: true, naoAlterar: null, anexos: [],
+  },
+};
+
+describe("Detalhe e Receber", () => {
+  it("Editar leva à tela cheia; natureza da operação, total e pagamento previsto à vista", async () => {
+    const { PedidoPainel } = await import("@/components/compras/pedido-painel");
+    await renderizar(createElement(PedidoPainel, { inicial: PEDIDO }));
+    expect($("[data-editar-pedido]")!.getAttribute("href")).toBe("/compras/pedidos/pc1/editar");
+    expect(texto($("[data-natureza-operacao]"))).toBe("Natureza da operação: Atualiza o estoque: sim · Gera financeiro: sim");
+    expect($("[data-total-compra]")!.dataset.totalCompra).toBe("120");
+    expect(texto($("[data-parcelas-previstas]"))).toContain("10/11/2026 · R$ 60,00");
+  });
+
+  it("a edição abre com os dados gravados e manda a versão; Cancelada pede o motivo", async () => {
+    await abrir({ pedido: PEDIDO });
+    expect(opcoes()).toContain("Cancelada");
+    expect($("[data-total-compra]")!.dataset.totalCompra).toBe("120");
+    await clicar($("[data-salvar-pedido]"));
+    const put = chamadas.find((c) => c.metodo === "PUT")!;
+    expect(put.corpo).toMatchObject({ versao: "v1", movimento: "PEDIDO", codigoReferencia: "REF-1", formaPagamento: "PIX", parcelas: PEDIDO.compra!.parcelas, itens: [{ id: "i1" }] });
+  });
+
+  it("Receber já traz o combinado e manda data, categoria, forma e as parcelas; em parte, as parcelas se ajustam", async () => {
+    respostas["POST /api/pedidos-compra/pc1/recebimentos"] = { status: 201, corpo: { valorTotal: 120, contas: [{}, {}], avisos: [] } };
+    const { ReceberCompra } = await import("@/components/compras/receber-compra");
+    const feito = vi.fn();
+    await renderizar(createElement(ReceberCompra, { pedido: PEDIDO, aberto: true, onFechar: () => {}, onFeito: feito }));
+    expect($("[data-total-receber]")!.dataset.totalReceber).toBe("120");
+    await digitar($("[data-qtd-receber]"), "2");
+    expect(texto($("[data-parcelas-previa]"))).toContain("R$ 35,00");
+    await digitar($("[data-qtd-receber]"), "4");
+    await clicar($("[data-confirmar-receber]"));
+    const post = chamadas.find((c) => c.metodo === "POST")!;
+    expect(post, texto($("[data-erro-receber]"))).toBeTruthy();
+    expect(post.corpo).toMatchObject({ data: chaveHojeBR(), formaPagamento: "PIX", categoriaId: "catD", gerarFinanceiro: true, frete: 20, planoParcelas: PEDIDO.compra!.parcelas });
+    expect(feito).toHaveBeenCalled();
+  });
+});
