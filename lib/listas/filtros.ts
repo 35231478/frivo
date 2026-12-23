@@ -194,9 +194,36 @@ export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], 
   if (sp.segmento) where.segmento = sp.segmento;
   // Etiqueta do cliente (Geral › Adicionar etiquetas): a grafia é a da empresa (a rota de gravar unifica)
   if (sp.etiqueta?.trim()) where.etiquetas = { has: sp.etiqueta.trim() };
+  const mais = whereCadastro(sp);
+  if (mais.length) where.AND = [...(where.AND ?? []), ...mais];
   // Tela única (22/12): a aba Todos, Clientes (o padrão) ou Fornecedores, dentro do que a pessoa vê (lib/clientes/perfis)
   where.AND = [...(where.AND ?? []), whereClientesDaAba(abaPerfil(sp.perfil, ve), ve)];
   return { where };
+}
+
+/** Os países do cadastro: quem não é estrangeiro é do Brasil, mesmo sem o campo preenchido */
+export const PAIS_BRASIL = "Brasil";
+export const TIPOS_PESSOA = ["JURIDICA", "FISICA", "ESTRANGEIRA"] as const;
+
+/**
+ * Os filtros de cadastro do Mais filtros (como no Conta Azul): Cidade, UF e País (no endereço do cadastro ou num local
+ * ativo dele), Tipo de pessoa, Inscrição estadual, Inscrição municipal e Data do cadastro.
+ */
+function whereCadastro(sp: SP): any[] {
+  const igual = (v: string) => ({ equals: v, mode: "insensitive" as const });
+  const cidade = sp.cidade?.trim(), uf = sp.uf?.trim(), pais = sp.pais?.trim();
+  const tipo = doEnum(sp.pessoa, TIPOS_PESSOA);
+  const lugar = { ...(cidade && { cidade: igual(cidade) }), ...(uf && { estado: igual(uf) }) };
+  const criadoEm = periodoInstanteBR(sp.cadastroDe, sp.cadastroAte);
+  return [
+    // Cidade e UF no mesmo endereço: um local em Campinas e outro no Rio não é "Campinas, RJ"
+    ...(cidade || uf ? [{ OR: [lugar, { unidades: { some: { ativo: true, ...lugar } } }] }] : []),
+    ...(pais ? [pais === PAIS_BRASIL ? { OR: [{ tipoPessoa: { not: "ESTRANGEIRA" } }, { pais: igual(pais) }] } : { tipoPessoa: "ESTRANGEIRA", pais: igual(pais) }] : []),
+    ...(tipo ? [{ tipoPessoa: tipo }] : []),
+    ...(sp.ie?.trim() ? [{ inscricaoEstadual: { contains: sp.ie.trim(), mode: "insensitive" } }] : []),
+    ...(sp.im?.trim() ? [{ inscricaoMunicipal: { contains: sp.im.trim(), mode: "insensitive" } }] : []),
+    ...(criadoEm ? [{ criadoEm }] : []),
+  ];
 }
 
 /** A situação da lista de clientes e fornecedores (?inativos=): Ativo (o padrão), Inativo ou Todos */
@@ -204,14 +231,21 @@ export const situacaoDoCadastro = (inativos: string | undefined) => (inativos ==
 
 /**
  * Quem existe só como fornecedor (sem cliente ligado), com a mesma busca e situação da lista. Os filtros que só existem
- * no cliente (segmento, etiqueta, situação financeira) deixam esses de fora: null.
+ * no cliente (segmento, etiqueta, situação financeira, lugar e inscrições) deixam esses de fora: null. O tipo de pessoa
+ * vem do documento, gravado só com os dígitos: 14 = jurídica, 11 = física ("_" no LIKE é um caractere qualquer).
  */
 export function whereFornecedoresAvulsos(empresaId: string, sp: SP) {
-  if (sp.segmento || sp.status || sp.inadimplentes || sp.etiqueta) return null;
+  if ([sp.segmento, sp.status, sp.inadimplentes, sp.etiqueta, sp.cidade, sp.uf, sp.pais, sp.ie, sp.im].some((v) => v?.trim())) return null;
+  const tipo = doEnum(sp.pessoa, TIPOS_PESSOA);
+  if (tipo === "ESTRANGEIRA") return null;
+  const criadoEm = periodoInstanteBR(sp.cadastroDe, sp.cadastroAte);
   const busca = (sp.busca ?? "").trim();
   const dig = busca.replace(/\D/g, "");
   return {
     empresaId, clienteId: null, perfilFornecedor: true, ...situacaoDoCadastro(sp.inativos),
+    ...(criadoEm && { criadoEm }),
+    ...(tipo === "JURIDICA" && { documento: { startsWith: "_".repeat(14) } }),
+    ...(tipo === "FISICA" && { documento: { startsWith: "_".repeat(11) }, NOT: { documento: { startsWith: "_".repeat(12) } } }),
     ...(busca && { OR: [
       { nome: { contains: busca, mode: "insensitive" as const } },
       { email: { contains: busca, mode: "insensitive" as const } },

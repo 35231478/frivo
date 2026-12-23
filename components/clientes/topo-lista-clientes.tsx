@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { FileCode, FileUp, Map as IconeMapa, Printer, Sheet, Upload } from "lucide-react";
+import { FileCode, FileSpreadsheet, FileText, FileUp, Map as IconeMapa, Printer, Sheet, Upload } from "lucide-react";
 import { LABELS_SEGMENTO } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import type { FiltroDef } from "@/components/listagem/barra-filtros";
+import { FiltroBusca, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { UFS } from "@/lib/admissao/admissao";
 import { ABAS_PERFIL, PARAM_SITUACAO, hrefNovoCadastro, situacaoDaLista, type AbaPerfil, type SituacaoCadastro } from "@/lib/clientes/perfis";
-import { cn } from "@/lib/utils";
+import { cn, formatarData } from "@/lib/utils";
 import { BuscaUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { GavetaImportacao } from "@/components/importacao/importar-planilha";
 import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, acoesDosBotoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
@@ -25,6 +26,9 @@ const MapaClientesLeaflet = dynamic(() => import("@/components/clientes/mapa-cli
 /** ?status= dos links antigos (status financeiro): o filtro Situação financeira mostra e tira junto */
 const ROTULO_STATUS_FINANCEIRO: Record<string, string> = { INADIMPLENTE: "Só inadimplentes", ADIMPLENTE: "Adimplentes", SEM_HISTORICO: "Sem histórico" };
 
+const TIPO_PESSOA: Record<string, string> = { JURIDICA: "Pessoa jurídica", FISICA: "Pessoa física", ESTRANGEIRA: "Estrangeira" };
+const FORMATOS = [["xlsx", "XLSX (Excel)", FileSpreadsheet], ["csv", "CSV", FileText], ["xml", "XML", FileCode]] as const;
+
 const DICA_SITUACAO = "Ativo aparece nos campos de escolher. Inativo sai deles, com o histórico guardado.";
 
 /**
@@ -35,7 +39,7 @@ const DICA_SITUACAO = "Ativo aparece nos campos de escolher. Inativo sai deles, 
  * "Customizados" do Field não tem par no Frivo (não há cadastro de campos customizados): fica escrito em
  * docs/os-field/cliques-cadastros.md.
  */
-export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "clientes", abas = [], podeNovoCadastro = podeCriar, situacoes }: {
+export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "clientes", abas = [], podeNovoCadastro = podeCriar, situacoes, lugares = { cidades: [], paises: [] } }: {
   podeCriar: boolean; etiquetas?: string[]; total: number;
   /** Tela única (22/12): a aba aberta e as que a pessoa vê, com a contagem de cada uma */
   aba?: AbaPerfil; abas?: { id: AbaPerfil; n: number }[];
@@ -43,6 +47,8 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "cli
   podeNovoCadastro?: boolean;
   /** A contagem de cada situação, com a aba e os filtros de agora */
   situacoes: { ativo: number; inativo: number };
+  /** As cidades e os países que a empresa usa (opções do Mais filtros) */
+  lugares?: { cidades: string[]; paises: string[] };
 }) {
   const { navegar, limpar, pendente } = useListaUrl();
   const sp = useSearchParams();
@@ -50,7 +56,9 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "cli
   const [mapaAberto, setMapaAberto] = useState(false);
   const [importando, setImportando] = useState(false);
   const [importandoNota, setImportandoNota] = useState(false);
-  const podeExportar = (PERMISSOES_EXPORTACAO.clientes ?? [["clientes", "visualizar"]]).some(([m, a]) => pode(m, a));
+  // Na aba Fornecedores, a planilha é a dos fornecedores (com quem também é cliente)
+  const exporta = aba === "fornecedores" ? "fornecedores" : "clientes";
+  const podeExportar = PERMISSOES_EXPORTACAO[exporta].some(([m, a]) => pode(m, a));
 
   const opcao = (param: string, valor: string, rotulo: string) => (
     <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
@@ -58,6 +66,41 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "cli
       {rotulo}
     </label>
   );
+  const valor = (param: string) => sp.get(param) ?? "";
+  const escolha = (id: string, label: string, opcoes: { value: string; label: string }[], vazio: string): FiltroDef => ({
+    id, label, params: [id], etiqueta: () => `${label}: ${opcoes.find((o) => o.value === valor(id))?.label ?? valor(id)}`,
+    render: () => <FiltroBusca param={id} rotulo={label} vazio={vazio} valor={valor(id)} opcoes={opcoes} onChange={(v) => navegar({ [id]: v || null })} />,
+  });
+  const digitado = (id: string, label: string): FiltroDef => ({
+    id, label, params: [id], etiqueta: () => `${label}: ${valor(id)}`, render: () => <FiltroTextoUrl param={id} navegar={navegar} rotulo={label} />,
+  });
+  const iguais = (l: readonly string[]) => l.map((v) => ({ value: v, label: v }));
+  const dia = (param: string, rotulo: string) => (
+    <input type="date" value={valor(param)} aria-label={rotulo} data-filtro={param} className={inputFiltro(valor(param))}
+      onChange={(e) => navegar({ [param]: e.target.value || null })} />
+  );
+  // Os filtros de cadastro do Conta Azul, depois dos que já existiam
+  const doCadastro: FiltroDef[] = [
+    escolha("cidade", "Cidade", iguais(lugares.cidades), "Todas as cidades"),
+    escolha("uf", "UF", iguais(UFS), "Todas as UFs"),
+    escolha("pais", "País", iguais(lugares.paises), "Todos os países"),
+    {
+      id: "pessoa", label: "Tipo de pessoa", params: ["pessoa"], etiqueta: () => TIPO_PESSOA[valor("pessoa")] ?? "Tipo de pessoa",
+      render: () => (
+        <select value={valor("pessoa")} onChange={(e) => navegar({ pessoa: e.target.value || null })} aria-label="Tipo de pessoa" data-filtro="pessoa" className={inputFiltro(valor("pessoa"))}>
+          <option value="">Todos os tipos</option>
+          {Object.entries(TIPO_PESSOA).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+      ),
+    },
+    digitado("ie", "Inscrição estadual"),
+    digitado("im", "Inscrição municipal"),
+    {
+      id: "cadastro", label: "Data do cadastro", params: ["cadastroDe", "cadastroAte"],
+      etiqueta: () => ["Cadastro", valor("cadastroDe") && `de ${formatarData(valor("cadastroDe"))}`, valor("cadastroAte") && `até ${formatarData(valor("cadastroAte"))}`].filter(Boolean).join(" "),
+      render: () => <div className="flex items-center gap-2">{dia("cadastroDe", "Cadastrado de")}<span className="text-xs text-ink-muted">até</span>{dia("cadastroAte", "Cadastrado até")}</div>,
+    },
+  ];
   const segmento = sp.get("segmento") ?? "";
   const etiqueta = sp.get("etiqueta") ?? "";
   const filtros: FiltroDef[] = [
@@ -87,6 +130,7 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "cli
       etiqueta: () => (sp.get("inadimplentes") === "1" ? "Só inadimplentes" : ROTULO_STATUS_FINANCEIRO[sp.get("status") ?? ""] ?? "Situação financeira"),
       render: () => opcao("inadimplentes", "1", "Só inadimplentes (parcela vencida em aberto)"),
     },
+    ...doCadastro,
   ];
 
   const importar: AcaoLista[] = [
@@ -98,7 +142,10 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "cli
   const botoes: BotaoDoTopo[] = [
     ...(importar.length ? [{ id: "importar", rotulo: "Importar", icone: Upload, opcoes: importar } satisfies BotaoDoTopo] : []),
     { id: "imprimir", rotulo: "Imprimir", icone: Printer, onClick: () => window.setTimeout(() => window.print(), 0) },
-    ...(podeExportar ? [{ id: "exportar", rotulo: "Exportar", icone: Sheet, href: "/api/importacao/clientes/exportar", download: true, dados: { "data-exportar-clientes": "" } } satisfies BotaoDoTopo] : []),
+    ...(podeExportar ? [{ id: "exportar", rotulo: "Exportar", icone: Sheet, opcoes: FORMATOS.map(([formato, rotulo, icone]) => ({
+      id: `exportar-${formato}`, rotulo: `Exportar em ${rotulo}`, icone, href: `/api/importacao/${exporta}/exportar${formato === "xlsx" ? "" : `?formato=${formato}`}`, download: true,
+      dados: { "data-exportar-cadastros": formato },
+    })) } satisfies BotaoDoTopo] : []),
   ];
   const maisAcoes: AcaoLista[] = [
     { id: "mapa", rotulo: "Ver no mapa", icone: IconeMapa, onClick: () => setMapaAberto(true), dados: { "data-mapa-clientes": "" } },

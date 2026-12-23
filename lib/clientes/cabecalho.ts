@@ -86,16 +86,20 @@ export function itensDoNovo(clienteId: string, ativo: boolean, pode: (modulo: st
 /**
  * Frente F, item 6: os atalhos da LINHA do cliente na lista: "Orçar" e "Vender", já com o cliente escolhido.
  *  - Orçar → orçamento novo (Orçamentos › Criar, módulo Orçamentos);
- *  - Vender → fatura avulsa nova (Financeiro › Faturas, módulo Financeiro): é a venda direta que o Frivo cobra hoje.
+ *  - Vender → a venda nova (Orçamentos, com Venda avulsa marcada), como no Conta Azul. Quem não cria orçamento, ou tem o
+ *    módulo desligado, mas fatura, abre a fatura avulsa.
  * Só para cliente ativo (o inativo não recebe orçamento nem fatura nova); sem permissão ou sem módulo, o atalho some.
  */
 export interface AtalhoDaLinha { id: "orcar" | "vender"; rotulo: string; titulo: string; href: string }
 export function atalhosDaLinha(clienteId: string, ativo: boolean, pode: (modulo: string, acao: Acao) => boolean, tem: (modulo: string) => boolean): AtalhoDaLinha[] {
   if (!ativo) return [];
   const q = `clienteId=${encodeURIComponent(clienteId)}`;
+  const orca = tem("orcamentos") && pode("orcamentos", "criar");
   const itens: (AtalhoDaLinha & { ok: boolean })[] = [
-    { id: "orcar", rotulo: "Orçar", titulo: "Novo orçamento para este cliente", href: `/orcamentos/novo?${q}`, ok: tem("orcamentos") && pode("orcamentos", "criar") },
-    { id: "vender", rotulo: "Vender", titulo: "Nova fatura avulsa para este cliente", href: `/financeiro/faturas/nova?${q}`, ok: tem("financeiro") && pode("financeiro", "medicoes") },
+    { id: "orcar", rotulo: "Orçar", titulo: "Novo orçamento para este cliente", href: `/orcamentos/novo?${q}`, ok: orca },
+    orca
+      ? { id: "vender", rotulo: "Vender", titulo: "Nova venda para este cliente", href: `/orcamentos/novo?${q}&venda=avulsa`, ok: true }
+      : { id: "vender", rotulo: "Vender", titulo: "Nova fatura avulsa para este cliente", href: `/financeiro/faturas/nova?${q}`, ok: tem("financeiro") && pode("financeiro", "medicoes") },
   ];
   return itens.filter((i) => i.ok).map(({ ok: _ok, ...i }) => i);
 }

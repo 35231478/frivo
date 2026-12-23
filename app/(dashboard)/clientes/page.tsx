@@ -20,12 +20,13 @@ import { ehOrdemDeVisita, ordenarPorVisita, SEM_VISITAS } from "@/lib/clientes/v
 import { ordenarPorNomeExibido } from "@/lib/clientes/nome-exibido";
 
 import { ClienteAcoes } from "@/components/clientes/cliente-acoes";
-import { abaPerfil, abasVisiveis, NAVEGACAO_CLIENTES, abaTemFornecedoresAvulsos, chaveDoAvulso, hrefFornecedorAvulso, perfisDoCliente, situacaoDaLista, textoDoTipo, perfisDoFornecedor, podePerfilFornecedor, podeVerClientes, podeVerFornecedores, whereClientesDaAba, type AbaPerfil, type Perfis } from "@/lib/clientes/perfis";
+import { abaPerfil, abasVisiveis, NAVEGACAO_CLIENTES, abaTemFornecedoresAvulsos, chaveDoAvulso, hrefFornecedorAvulso, hrefNovoCadastro, perfisDoCliente, situacaoDaLista, textoDoTipo, perfisDoFornecedor, podePerfilFornecedor, podeVerClientes, podeVerFornecedores, whereClientesDaAba, type AbaPerfil, type Perfis } from "@/lib/clientes/perfis";
 import { PerfisEmLote } from "@/components/clientes/etiquetas-perfil";
 import { redirect } from "next/navigation";
 import { AcoesComBotao } from "@/components/ui/menu-acoes";
 import { CopiarDocumento } from "@/components/clientes/copiar-documento";
-import { telefoneDaLista, type TelefoneDaLista } from "@/lib/clientes/lista";
+import { ehColunaDaOrdemUnica, ordenarPorColuna, telefoneDaLista, type TelefoneDaLista } from "@/lib/clientes/lista";
+import { lugaresDosClientes } from "@/lib/clientes/lugares-server";
 import { hrefOsDoCliente } from "@/lib/navegacao/links-os";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
 import { ORDEM_CLIENTES, ORDEM_PADRAO_CLIENTES } from "@/lib/listas/ordenacao";
@@ -44,6 +45,7 @@ export default async function ClientesPage({
 }) {
   const sp = await searchParams;
   const { busca = "", status = "", segmento = "", inativos = "", inadimplentes = "", etiqueta = "", perfil = "" } = sp;
+  const { cidade = "", uf = "", pais = "", pessoa = "", ie = "", im = "", cadastroDe = "", cadastroAte = "" } = sp;
   const session = await exigirSessao();
   const empresaId = session.user.empresaId;
   const p = (m: string, a: Parameters<typeof pode>[2]) => pode(session.user.permissoes, m, a, session.user.role);
@@ -63,7 +65,8 @@ export default async function ClientesPage({
   // para calcular um por um. A situação (?inativos=) é a parte da faixa: Ativo (o padrão), Inativo ou Todos.
   // "clinica" também acha "Clínica" (lib/busca-sem-acento)
   const semAcento = busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, busca) : [];
-  const filtroSp = { busca, status, segmento, inativos, inadimplentes, etiqueta, perfil };
+  const filtroSp = { busca, status, segmento, inativos, inadimplentes, etiqueta, perfil, cidade, uf, pais, pessoa, ie, im, cadastroDe, cadastroAte };
+  const comFiltro = Object.entries(filtroSp).some(([k, v]) => k !== "perfil" && v);
   const { where } = whereClientes(empresaId, filtroSp, semAcento, ve);
   // A mesma busca e situação, sem a aba: a contagem de cada aba
   const { where: whereSemAba } = whereClientes(empresaId, { ...filtroSp, perfil: "todos" }, semAcento, { clientes: true, fornecedores: true });
@@ -87,7 +90,7 @@ export default async function ClientesPage({
   // Abertura em duas ondas (docs/performance-abertura-telas.md): 1ª as contagens e as etiquetas; depois os nomes
   // (para ordenar) e, por fim, numa onda só, o que depende só das linhas da página.
   const contarClientes = (recorte: Record<string, unknown>) => prisma.cliente.count({ where: { AND: [whereSemAba, recorte] } });
-  const [nClientes, nFornecedoresLigados, nTodosClientes, nAvulsos, etiquetas, porSituacao, avulsosPorSituacao] = await Promise.all([
+  const [nClientes, nFornecedoresLigados, nTodosClientes, nAvulsos, etiquetas, porSituacao, avulsosPorSituacao, lugares] = await Promise.all([
     ve.clientes ? contarClientes(whereClientesDaAba("clientes", ve)) : 0,
     ve.fornecedores ? contarClientes(whereClientesDaAba("fornecedores", ve)) : 0,
     contarClientes(whereClientesDaAba("todos", ve)),
@@ -95,6 +98,7 @@ export default async function ClientesPage({
     etiquetasEmUso(empresaId),
     prisma.cliente.groupBy({ by: ["ativo"], where: whereSituacoes, _count: { _all: true } }),
     avulsosSituacoes ? prisma.fornecedor.groupBy({ by: ["ativo"], where: avulsosSituacoes, _count: { _all: true } }) : [],
+    lugaresDosClientes(empresaId, whereClientesDaAba("todos", ve)),
   ]);
   const contagem: Record<AbaPerfil, number> = { clientes: nClientes, fornecedores: nFornecedoresLigados + nAvulsos, todos: nTodosClientes + nAvulsos };
   const abas = abasVisiveis(ve).map((id) => ({ id, n: contagem[id] }));
@@ -108,14 +112,37 @@ export default async function ClientesPage({
   // ordenar por elas, conta de todos os clientes do filtro e corta a página depois; senão, só da página.
   // VO-04: a coluna "Nome" mostra o fantasia; a ordem por nome (e o padrão) é pelo nome exibido, feita aqui pelo mesmo
   // caminho (ler id e nomes de todos do filtro, ordenar, cortar a página). O banco só ordenaria pela razão social.
-  // Tela única: quem é só fornecedor entra na mesma ordem por nome; nas outras ordens, depois dos clientes.
+  // Tela única: quem é só fornecedor entra na mesma ordem por nome, documento, e-mail, telefone e situação (o telefone é
+  // o que aparece na linha); nas ordens que só existem no cliente, depois dos clientes.
   let clientes: Awaited<ReturnType<typeof prisma.cliente.findMany<{ where: typeof where; include: typeof incluir }>>> = [];
   let avulsos: { id: string; nome: string; documento: string | null; telefone: string | null; email: string | null; ativo: boolean; perfilFornecedor: boolean }[] = [];
   let ordemPagina: { tipo: "cliente" | "fornecedor"; id: string }[] = [];
   let visitasDeTodos: Awaited<ReturnType<typeof visitasDosClientes>> | undefined;
+  const colunaUnica = ehColunaDaOrdemUnica(ordem.campo) ? ordem.campo : null;
   const porNome = !ordem.campo || ordem.campo === "nome";
   const selAvulso = { id: true, nome: true, documento: true, telefone: true, email: true, ativo: true, perfilFornecedor: true } as const;
-  if (total && (porNome || ehOrdemDeVisita(ordem.campo) || comAvulsos)) {
+  /** Corta a página da fila já ordenada e lê só as linhas dela */
+  const carregarPagina = async (fila: readonly { tipo: "cliente" | "fornecedor"; id: string }[]) => {
+    const { skip, take } = janela(pagina, porPagina);
+    ordemPagina = fila.slice(skip, skip + take);
+    const idsC = ordemPagina.filter((x) => x.tipo === "cliente").map((x) => x.id);
+    const idsF = ordemPagina.filter((x) => x.tipo === "fornecedor").map((x) => x.id);
+    [clientes, avulsos] = await Promise.all([
+      idsC.length ? prisma.cliente.findMany({ where: { ...where, id: { in: idsC } }, include: incluir }) : [],
+      idsF.length ? prisma.fornecedor.findMany({ where: { AND: [whereAvulsos ?? {}, { empresaId, id: { in: idsF } }] }, select: selAvulso }) : [],
+    ]);
+  };
+  if (total && colunaUnica && (comAvulsos || colunaUnica === "telefone")) {
+    const [todos, todosAvulsos] = await Promise.all([
+      totalClientes ? prisma.cliente.findMany({ where, select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, email: true, telefone: true, celular: true, ativo: true, contatosCliente: incluir.contatosCliente } }) : [],
+      comAvulsos && whereAvulsos ? prisma.fornecedor.findMany({ where: whereAvulsos, select: selAvulso }) : [],
+    ]);
+    const linhas = ordenarPorNomeExibido([
+      ...todos.map((c) => ({ tipo: "cliente" as const, id: c.id, nome: c.nome, nomeFantasia: c.nomeFantasia, documento: c.cpfCnpj, email: c.email, telefone: telefoneDaLista(c.contatosCliente[0], c)?.texto, ativo: c.ativo })),
+      ...todosAvulsos.map((f) => ({ tipo: "fornecedor" as const, id: f.id, nome: f.nome, nomeFantasia: null, documento: f.documento, email: f.email, telefone: f.telefone, ativo: f.ativo })),
+    ], "asc");
+    await carregarPagina(ordenarPorColuna(linhas, colunaUnica, ordem.dir));
+  } else if (total && (porNome || ehOrdemDeVisita(ordem.campo) || comAvulsos)) {
     const [todos, todosAvulsos] = await Promise.all([
       totalClientes ? prisma.cliente.findMany({ where, select: { id: true, nome: true, nomeFantasia: true }, ...(porNome || ehOrdemDeVisita(ordem.campo) ? {} : { orderBy }) }) : [],
       comAvulsos && whereAvulsos ? prisma.fornecedor.findMany({ where: whereAvulsos, select: { id: true, nome: true } }) : [],
@@ -135,18 +162,7 @@ export default async function ClientesPage({
           .map((x) => ({ tipo: x.id.startsWith("c:") ? "cliente" as const : "fornecedor" as const, id: x.id.slice(2) }))
         : [...fila, ...ordenarPorNomeExibido(todosAvulsos.map((f) => ({ ...f, nomeFantasia: null })), "asc").map((f) => ({ tipo: "fornecedor" as const, id: f.id }))];
     }
-    const { skip, take } = janela(pagina, porPagina);
-    ordemPagina = fila.slice(skip, skip + take);
-    const idsC = ordemPagina.filter((x) => x.tipo === "cliente").map((x) => x.id);
-    const idsF = ordemPagina.filter((x) => x.tipo === "fornecedor").map((x) => x.id);
-    const [linhas, linhasF] = await Promise.all([
-      idsC.length ? prisma.cliente.findMany({ where: { ...where, id: { in: idsC } }, include: incluir }) : [],
-      idsF.length ? prisma.fornecedor.findMany({ where: { ...whereAvulsos, id: { in: idsF } }, select: selAvulso }) : [],
-    ]);
-    const porId = new Map(linhas.map((c) => [c.id, c]));
-    clientes = idsC.map((id) => porId.get(id)).filter((c): c is NonNullable<typeof c> => !!c);
-    const porIdF = new Map(linhasF.map((f) => [f.id, f]));
-    avulsos = idsF.map((id) => porIdF.get(id)).filter((f): f is NonNullable<typeof f> => !!f);
+    await carregarPagina(fila);
   } else {
     clientes = total ? await prisma.cliente.findMany({ where, include: incluir, orderBy, ...janela(pagina, porPagina) }) : [];
     ordemPagina = clientes.map((c) => ({ tipo: "cliente" as const, id: c.id }));
@@ -178,27 +194,28 @@ export default async function ClientesPage({
   const telefones = new Map(clientes.map((c) => [c.id, telefoneDaLista(c.contatosCliente[0], c)]));
 
 
+  // Lista vazia: o cabeçalho da tabela continua, com o aviso no lugar das linhas, como no Conta Azul (no celular, só o aviso)
+  const vazia = (
+    <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
+      <p className="text-sm font-medium text-ink">Nenhum cadastro encontrado</p>
+      {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
+      <LimparBuscaUrl />
+      {/* CLI-10: sem cliente nenhum (nem busca, nem filtro), o próximo passo fica ali mesmo */}
+      {(podeCriar || podeFornecedor) && !comFiltro && (
+        <Link prefetch={false} href={hrefNovoCadastro(aba)} data-vazio-novo-cliente className="mt-2 inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
+          <Plus className="w-4 h-4" aria-hidden /> Novo cadastro
+        </Link>
+      )}
+    </div>
+  );
+
   return (
     <SelecaoMassaProvider entidade="clientes" idsPagina={linhasLista.map(chaveSel)} total={total}>
     <ListaUrl chave="clientes" paramBusca="busca" qAtual={busca} rota="/clientes" navegacao={NAVEGACAO_CLIENTES}>
     <div className="space-y-3">
-      <TopoListaClientes podeCriar={podeCriar} etiquetas={etiquetas} total={total} aba={aba} abas={abas} podeNovoCadastro={podeCriar || podeFornecedor} situacoes={situacoes} />
+      <TopoListaClientes podeCriar={podeCriar} etiquetas={etiquetas} total={total} aba={aba} abas={abas} podeNovoCadastro={podeCriar || podeFornecedor} situacoes={situacoes} lugares={lugares} />
       <div className="card overflow-hidden">
         <ConteudoUrl>
-        {linhasLista.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-            <p className="text-sm font-medium text-ink">Nenhum cadastro encontrado</p>
-            {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
-            <LimparBuscaUrl />
-            {/* CLI-10: sem cliente nenhum (nem busca, nem filtro), o próximo passo fica ali mesmo */}
-            {(podeCriar || podeFornecedor) && !busca && !segmento && !status && !inativos && !inadimplentes && !etiqueta && (
-              <Link prefetch={false} href={aba === "fornecedores" ? "/clientes/novo?perfil=fornecedor" : "/clientes/novo"} data-vazio-novo-cliente className="mt-2 inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
-                <Plus className="w-4 h-4" aria-hidden /> Novo cadastro
-              </Link>
-            )}
-          </div>
-        ) : (
-        <>
         {/* Celular: um cartão por cliente */}
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
           {linhasLista.map((l) => {
@@ -227,6 +244,7 @@ export default async function ClientesPage({
           })}
         </ul>
         <TabelaProUrl
+          vazia={vazia}
           tela="clientes" padrao="nome" atributos={{ "data-tabela-clientes": true }}
           barra={massa ? <BarraAcoesMassa lugar="tabela" esconder={foraDaBarra} extra={<PerfisEmLote key="perfis" pode={podeEtiqueta} />} /> : undefined}
           colunas={[
@@ -237,7 +255,7 @@ export default async function ClientesPage({
             { id: "perfis", titulo: "Tipo", largura: 150, classe: "truncate" },
             { id: "documento", titulo: "CPF/CNPJ", largura: 178, ordenar: "documento" },
             { id: "email", titulo: "E-mail", largura: 230, ordenar: "email", classe: "truncate" },
-            { id: "telefone", titulo: "Telefone", largura: 156 },
+            { id: "telefone", titulo: "Telefone", largura: 156, ordenar: "telefone" },
             { id: "situacao", titulo: "Situação", largura: 104, ordenar: "situacao" },
             // Do Field e só do Frivo, em "Colunas" (23/12: no padrão ficam as colunas do Conta Azul): as visitas
             // (atividades concluídas), a média de avaliação (as notas do aceite das OS), segmento, locais e OS
@@ -293,8 +311,7 @@ export default async function ClientesPage({
             };
           })}
         />
-        </>
-        )}
+        {linhasLista.length === 0 && <div className="md:hidden">{vazia}</div>}
         </ConteudoUrl>
         <div className="px-4 py-3 border-t border-surface-border">
           <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="cadastros" />
