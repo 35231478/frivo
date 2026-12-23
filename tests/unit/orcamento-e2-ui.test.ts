@@ -194,6 +194,19 @@ describe("Construtor do orçamento nos dois modos", () => {
     expect($("[data-material='tubo'] [data-a-parte]")).toBeNull();
   });
 
+  it("total da linha com o milhar (1.450,00); \"1.450\" digitado é mil quatrocentos e cinquenta, não 1,45", async () => {
+    await form({ padroes: { cobrancaMateriais: "A_PARTE" } });
+    await adicionarServico();
+    const campo = () => linhasServico()[0].querySelector<HTMLInputElement>("[data-campo='total']")!;
+    await digitar(campo(), "1450");
+    await act(async () => { campo().focus(); campo().blur(); });
+    expect(totalServico()).toBe("1.450,00");
+    await digitar(campo(), "1.090");
+    await act(async () => { campo().focus(); campo().blur(); });
+    expect(totalServico()).toBe("1.090,00");
+    expect((await salvar()).servicos[0].valorTotal).toBe(1090);
+  });
+
   it("sem regra informada (empresa antiga) = Incluso", async () => {
     await form({});
     await adicionarServico();

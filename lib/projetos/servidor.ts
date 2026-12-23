@@ -353,7 +353,6 @@ export async function avancoDosProjetos(projetos: readonly { id: string; avancoM
   return r;
 }
 
-export const TRILHA_NA_TELA = 100;
 
 /** As linhas da trilha que mostram custo: só para quem tem Projetos › Ver custo e margem */
 export const ACOES_DE_CUSTO = ["PLANILHA_CUSTO", "MAO_DE_OBRA"] as const;
@@ -374,7 +373,7 @@ export async function carregarProjeto(empresaId: string, id: string, opcoes: { v
       unidade: { select: { nome: true, logradouro: true, numero: true, bairro: true, cidade: true, estado: true } },
       responsavel: { select: { nome: true } },
       etapas: {
-        orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
+        orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }, { id: "asc" }],
         select: {
           id: true, ordem: true, nome: true, descricao: true, peso: true, dataInicio: true, dataFim: true, tecnicoId: true, equipeId: true, tipoOsId: true,
           quantidadePrevista: true, unidadeQuantidade: true, frequenciaOs: true, valor: true, avancoManual: true, avancoManualMotivo: true,
@@ -382,11 +381,11 @@ export async function carregarProjeto(empresaId: string, id: string, opcoes: { v
         },
       },
       documentos: {
-        where: { ativo: true }, orderBy: { criadoEm: "desc" },
+        where: { ativo: true }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
         select: { id: true, tipo: true, descricao: true, arquivoNome: true, arquivoTipo: true, arquivoTamanho: true, enviadoPorNome: true, visivelCliente: true, criadoEm: true },
       },
       historico: {
-        where: opcoes.verCusto ? {} : { acao: { notIn: [...ACOES_DE_CUSTO] } }, orderBy: { criadoEm: "desc" }, take: TRILHA_NA_TELA, select: { id: true, acao: true, usuarioNome: true, detalhes: true, criadoEm: true } },
+        where: opcoes.verCusto ? {} : { acao: { notIn: [...ACOES_DE_CUSTO] } }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true, acao: true, usuarioNome: true, detalhes: true, criadoEm: true } },
       // O-6: os aditivos (a aba aparece com o primeiro; o valor e o prazo vigentes)
       aditivos: { orderBy: { numero: "asc" }, select: { numero: true, situacao: true, valor: true, prazoNovo: true, prazoAnterior: true } },
     },
@@ -528,7 +527,7 @@ export async function excluirEtapa(empresaId: string, projetoId: string, etapaId
   await prisma.$transaction(async (tx) => {
     await tx.projetoEtapa.delete({ where: { id: etapaId } });
     // As que ficam são renumeradas (1, 2, 3…), na ordem em que estavam
-    const restantes = await tx.projetoEtapa.findMany({ where: { projetoId }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }], select: { id: true } });
+    const restantes = await tx.projetoEtapa.findMany({ where: { projetoId }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }, { id: "asc" }], select: { id: true } });
     for (const [i, r] of restantes.entries()) await tx.projetoEtapa.update({ where: { id: r.id }, data: { ordem: i + 1 } });
     await registrar(tx, empresaId, projetoId, quem, "ETAPA_EXCLUIDA", e.nome);
   });
@@ -538,7 +537,7 @@ export const MSG_ORDEM_INVALIDA = "A lista de etapas mudou. Recarregue a página
 /** A nova ordem: a lista precisa ter exatamente as etapas da obra (nem uma a mais, nem uma a menos) */
 export async function reordenarEtapas(empresaId: string, projetoId: string, ordem: string[], quem: QuemFez) {
   await projetoDaEmpresa(prisma, empresaId, projetoId);
-  const etapas = await prisma.projetoEtapa.findMany({ where: { projetoId, empresaId }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }], select: { id: true, nome: true } });
+  const etapas = await prisma.projetoEtapa.findMany({ where: { projetoId, empresaId }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }, { id: "asc" }], select: { id: true, nome: true } });
   const ids = new Set(etapas.map((e) => e.id));
   if (ordem.length !== etapas.length || new Set(ordem).size !== ordem.length || ordem.some((id) => !ids.has(id))) throw new ErroProjeto(null, MSG_ORDEM_INVALIDA, 409);
   if (ordem.every((id, i) => etapas[i].id === id)) return { mudou: false };
@@ -590,7 +589,7 @@ export async function aplicarModelo(empresaId: string, projetoId: string, modelo
 /** Salva as etapas da obra como modelo. Nome repetido: recusa (no campo), a menos que peça para substituir. */
 export async function salvarComoModelo(empresaId: string, projetoId: string, d: { nome: string; descricao: string | null; substituir?: boolean }, quem: QuemFez): Promise<{ id: string; substituiu: boolean }> {
   const p = await projetoDaEmpresa(prisma, empresaId, projetoId, false);
-  const etapas = await prisma.projetoEtapa.findMany({ where: { projetoId }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }] });
+  const etapas = await prisma.projetoEtapa.findMany({ where: { projetoId }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }, { id: "asc" }] });
   if (!etapas.length) throw new ErroProjeto(null, MSG_SEM_ETAPAS, 409);
   const existe = await prisma.projetoModelo.findFirst({ where: { empresaId, nome: { equals: d.nome, mode: "insensitive" } }, select: { id: true } });
   if (existe && !d.substituir) throw new ErroProjeto("nome", MSG_MODELO_EXISTE, 409);

@@ -30,6 +30,7 @@ import { LABELS_STATUS_CONTRATO, LABELS_TIPO_CONTRATO } from "@/lib/utils";
 import { FERRAMENTAS_ACOES } from "@/lib/ia/ferramentas-acoes";
 import { FERRAMENTAS_SEMANA } from "@/lib/ia/ferramentas-semana";
 import { FERRAMENTAS_RELATORIO } from "@/lib/ia/ferramentas-relatorio";
+import { FERRAMENTAS_FORMULARIOS } from "@/lib/ia/ferramentas-formularios";
 
 export type { ContextoIA, Ferramenta, ItemListaIA, ListaIA } from "@/lib/ia/base";
 
@@ -419,6 +420,8 @@ export const FERRAMENTAS: Ferramenta[] = [
     },
   },
   ...FERRAMENTAS_FASE1,
+  // Os formulários e checklists dos equipamentos (só leitura, a regra da aba Formulários da OS)
+  ...FERRAMENTAS_FORMULARIOS,
   // Fase 5: só preparam (nível 2); gravar é o Confirmar da tela
   ...FERRAMENTAS_ACOES,
   // Fase 6: Sua semana (consulta e regra; as ações vêm preparadas como as da Fase 5)
@@ -461,6 +464,12 @@ export function iaNoTopo(configurada: boolean, ctx: ContextoIA) {
 
 export type ResultadoFerramenta = { ok: true; dados: unknown } | { ok: false; erro: string };
 
+/** O parâmetro que a IA manda como null é o mesmo que não mandar */
+const semNulos = (entrada: unknown) =>
+  entrada && typeof entrada === "object" && !Array.isArray(entrada)
+    ? Object.fromEntries(Object.entries(entrada).filter(([, v]) => v !== null))
+    : entrada ?? {};
+
 /**
  * Executa uma ferramenta pedida pela IA. Confere de novo a permissão (defesa em profundidade:
  * a IA pode "inventar" uma ferramenta que não recebeu) e valida a entrada antes de consultar.
@@ -469,7 +478,7 @@ export async function executarFerramenta(nome: string, entrada: unknown, ctx: Co
   const f = POR_NOME.get(nome);
   if (!f) return { ok: false, erro: `Ferramenta "${nome}" não existe.` };
   if (!podeUsar(f, ctx)) return { ok: false, erro: "O perfil deste usuário não tem permissão para esta informação." };
-  const parsed = f.entrada.safeParse(entrada ?? {});
+  const parsed = f.entrada.safeParse(semNulos(entrada));
   if (!parsed.success) return { ok: false, erro: `Parâmetros inválidos: ${parsed.error.issues.map((x) => x.message).join("; ")}` };
   try {
     return { ok: true, dados: await f.executar(parsed.data, ctx) };

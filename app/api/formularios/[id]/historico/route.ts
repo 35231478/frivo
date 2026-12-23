@@ -29,7 +29,6 @@ export async function GET(_: NextRequest, { params }: Params) {
       atividade: { select: { ordemServico: { select: { id: true, numero: true } } } },
     },
     orderBy: { respondidoEm: "desc" },
-    take: 2000,
   });
 
   // Agrupa por sessão (atividade + equipamento); mantém a resposta mais recente de cada.

@@ -5,7 +5,10 @@
 import { prisma } from "@/lib/prisma";
 import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
-import { ETAPAS_IDS, montarEtapas, progresso, type Contagens, type EtapaId } from "@/lib/implantacao/etapas";
+import { ETAPAS_IDS, montarEtapas, progresso, type Conferencia, type Contagens, type EtapaId } from "@/lib/implantacao/etapas";
+import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
+import { hojeBR } from "@/lib/periodo";
 
 const preenchido = (s: string | null | undefined) => !!s && s.trim() !== "";
 
@@ -71,9 +74,42 @@ export async function marcarEtapa(empresaId: string, etapa: EtapaId, dispensada:
   });
 }
 
-/** Etapas e progresso da empresa, com os módulos que ela tem ligados e as etapas marcadas. */
-export async function carregarImplantacao(empresaId: string) {
+/**
+ * Virada: os totais para conferir com o sistema anterior. Em aberto pelo saldo que falta (a mesma regra das listas);
+ * vencido = antes de hoje (Brasília); o saldo das contas é o de hoje, pela regra do extrato.
+ */
+export async function conferenciaDaVirada(empresaId: string, agora: Date = new Date()): Promise<Conferencia> {
+  const hoje = new Date(`${hojeBR(agora)}T00:00:00.000Z`);
+  const [receber, pagar, ligadas, contas] = await Promise.all([
+    prisma.contaReceber.findMany({
+      where: { empresaId, excluidaEm: null, status: { in: ["A_RECEBER", "ATRASADO"] } },
+      select: { valor: true, valorRecebido: true, status: true, dataVencimento: true },
+    }),
+    prisma.contaPagar.aggregate({ where: { empresaId, status: { in: ["PENDENTE", "VENCIDO", "PAGO_PARCIAL"] } }, _sum: { saldoRestante: true }, _count: true }),
+    prisma.contaReceber.count({ where: { empresaId, excluidaEm: null, contratoId: { not: null }, refAno: { not: null }, medicaoId: null, status: { notIn: ["PREVISTO", "CANCELADO"] } } }),
+    prisma.contaBancaria.findMany({ where: { empresaId, ativo: true }, select: { saldoInicialEm: true } }),
+  ]);
+  const centavos = (v: number) => Math.round(v * 100);
+  let aberto = 0, vencido = 0;
+  for (const r of receber) {
+    const falta = centavos(saldoDaConta(r));
+    aberto += falta;
+    if (r.dataVencimento && r.dataVencimento < hoje) vencido += falta;
+  }
+  const saldoContas = contas.length && contas.every((c) => c.saldoInicialEm) ? (await saldosDaEmpresa(empresaId, agora)).ativas : null;
+  return {
+    receberAberto: { qtd: receber.length, valor: aberto / 100 },
+    receberVencido: vencido / 100,
+    pagarAberto: { qtd: pagar._count, valor: Number(pagar._sum.saldoRestante ?? 0) },
+    saldoContas,
+    ligadasAContrato: ligadas,
+  };
+}
+
+/** Etapas e progresso da empresa, com os módulos que ela tem ligados e as etapas marcadas. `conferencia`: os totais da virada. */
+export async function carregarImplantacao(empresaId: string, o: { conferencia?: boolean } = {}) {
   const [c, desligados, dispensadas] = await Promise.all([contarImplantacao(empresaId), modulosDesligados(empresaId), etapasDispensadas(empresaId)]);
+  if (o.conferencia && empresaTemModulo(desligados, "financeiro")) c.conferencia = await conferenciaDaVirada(empresaId);
   const etapas = montarEtapas(c, (m) => empresaTemModulo(desligados, m), dispensadas);
   return { etapas, progresso: progresso(etapas) };
 }
