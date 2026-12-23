@@ -36,18 +36,18 @@ describe("QA-62: alvo de toque dos ícones de linha", () => {
     expect(ENTRE_ALVOS).toContain("gap-1");
   });
 
-  // Tela única (22/12): na linha do cadastro fica só Editar (o resto vai em Mais ações do cadastro aberto)
-  it("Clientes: Editar com o alvo de 44 px (o único ícone da linha)", async () => {
+  // 23/12 (como no Conta Azul): o menu Ações da linha; no cartão do celular é o ⋮
+  it("Clientes: o menu da linha com o alvo de 44 px (o único botão da linha)", async () => {
     const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
     const { ClienteAcoes } = await import("@/components/clientes/cliente-acoes");
     caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
     await act(async () => {
       root!.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: montarPermissoes({ clientes: ["visualizar", "editar", "excluir"] }),
-        children: createElement(ClienteAcoes, { id: "c1", nome: "Cliente Fictício" }) }));
+        children: createElement(ClienteAcoes, { id: "c1", nome: "Cliente Fictício", ativo: true }) }));
     });
     const linha = document.querySelector("[data-acoes-cliente='c1']")!;
     expect(linha.querySelectorAll("a, button")).toHaveLength(1);
-    const el = document.querySelector("[data-abrir-cliente]")!;
+    const el = linha.querySelector('[data-acao="menu"]')!;
     for (const cls of ALVO_TOQUE.split(" ")) expect(el.className).toContain(cls);
   });
 
