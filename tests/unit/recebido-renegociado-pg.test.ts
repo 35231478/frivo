@@ -76,6 +76,11 @@ describe.skipIf(!URL_PG)("recebido da conta renegociada", () => {
     expect(await ler("rr-o1")).toEqual([0, 0]);
     await receber(ra.id, 400);
     expect(await ler("rr-o1")).toEqual([400, 400]);
+    // O relatório da obra: segue a renegociação, e só o que entrou no período pedido
+    const { carregarRelatorio } = await import("@/lib/projetos/relatorio-server");
+    await db.projeto.update({ where: { id: "rr-o1" }, data: { relatorioFinanceiro: true } });
+    const recebido = async (de: string | null, ate: string | null) => (await carregarRelatorio({ empresaId: E, projetoId: "rr-o1" }, null, { de, ate }))!.financeiro!.recebido;
+    expect([await recebido(null, null), await recebido("2020-01-01", "2020-01-31"), await recebido("2020-01-01", null)]).toEqual([400, 0, 400]);
 
     const b = await obra("rr-o2");
     const ps = await db.$transaction((tx: any) => baixa.parcelarConta(tx, { empresaId: E, contaId: b.id, parcelas: [{ vencimento: "2099-01-10", valor: 600 }, { vencimento: "2099-02-10", valor: 400 }] } as any), { timeout: 30_000 });
