@@ -404,7 +404,7 @@ describe("Aceite no app do técnico (depois de concluir)", () => {
     falhaAoGuardar = true;
     await digitar(NOME, "João Pereira da Silva");
     await clicar($("[data-confirmar-aceite]"));
-    expect(texto($("[data-erro-aceite]"))).toBe("Não deu para guardar no aparelho (sem espaço?). Libere espaço e toque de novo.");
+    expect(texto($("[data-erro-aceite]"))).toBe("Não foi possível guardar no celular. Libere espaço e toque de novo.");
     expect($("[data-assinatura-cliente]")).toBeTruthy();
     expect(ditos).toEqual([]);
   });

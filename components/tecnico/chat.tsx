@@ -58,7 +58,7 @@ type AtividadeGuardada = { atividadeId: string; osId: string; osNumero: string; 
 type QrGuardado = { equipamentoId: string; valor: (lido: string) => boolean };
 /** P-09: sem a conversa no aparelho, o Chat aberto pelo "Comentários" mostra as mensagens que vieram com a OS */
 export const MSG_SO_A_OS_GUARDADA = "Sem sinal: as mensagens desta OS da última sincronização.";
-export const MSG_SEM_ATIVIDADE_NA_OS ="Sem atividade sua nesta OS neste aparelho: o escritório corrige o equipamento.";
+export const MSG_SEM_ATIVIDADE_NA_OS ="Sem atividade sua nesta OS neste celular: o escritório corrige o equipamento.";
 
 // O contador da barra inferior mora em chat-nao-lidas (a barra carrega sempre; esta tela, só ao abrir o Chat)
 import { SeloNaoLidas } from "@/components/tecnico/chat-nao-lidas";
@@ -418,7 +418,7 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar, origem, daOs = fal
       await motor.registrar([{ tipo: "comentario", atividadeId: atividadeDoEnvio(osId, osDoDia), dados: op.dados, osNumero: numeroDaOs(osId, osDoDia) }]);
       await motor.descartar(op.seq!);
     } catch {
-      toast("Não foi possível guardar no aparelho. Libere espaço e tente de novo.", "erro");
+      toast("Não foi possível guardar no celular. Libere espaço e tente de novo.", "erro");
     } finally {
       setFila(filaDaConversa(await motor.banco.fila(), chave));
     }

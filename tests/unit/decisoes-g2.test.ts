@@ -210,7 +210,7 @@ describe("N6: o que depende do equipamento cadastrado", () => {
     const r = retrato([]);
     const p = planoDesfazer(r, naFila, E);
     expect(p).toEqual({ ok: true, onde: "aparelho", retirar: [1, 2, 3, 4, 5, 6, 9, 10], gravacoes: 7 });
-    expect(textoConfirmarDesfazer(p as any)).toContain("As 7 gravações feitas nele neste aparelho saem junto.");
+    expect(textoConfirmarDesfazer(p as any)).toContain("As 7 gravações feitas nele neste celular saem junto.");
     // Já subiu (o cadastro não está mais na fila; o retrato traz o equipamento, dele)
     const r2 = retrato([equip(E, { cadastradoPorMim: true })]);
     expect(planoDesfazer(r2, [op({ seq: 20, tipo: "resposta", equipamentoId: E, itemId: "i1", dados: { status: "OK" } } as any)], E))

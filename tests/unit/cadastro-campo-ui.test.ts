@@ -418,7 +418,7 @@ describe("SEM SINAL", () => {
     // o título é o mesmo da lista da OS (a sala)
     expect(texto($("[data-titulo-equipamento]"))).toBe("Sala 201");
     expect(texto()).toContain("Limpeza dos filtros");
-    expect(texto($("[data-equipamento-no-aparelho]"))).toBe("No aparelho, sem envio");
+    expect(texto($("[data-equipamento-no-aparelho]"))).toBe("No celular, sem envio");
   });
 
   it("fechar e abrir o app sem sinal: o cadastro continua na fila; quando o sinal volta, sobe sozinho", async () => {
@@ -475,7 +475,7 @@ describe("SEM SINAL", () => {
     await clicar($("[data-cadastrar-equipamento]"));
     await digitar($("[data-serie]"), "lg24k8891x");
     await esperarAte(() => !!$('[data-serie-origem="fila"]'), "aviso da fila");
-    expect(texto($('[data-serie-origem="fila"]'))).toBe("Split Hi-Wall — 12.000 BTU/h · LG S4-W12JA3AA — Sala 201 · 2º andar (cadastrado neste aparelho)");
+    expect(texto($('[data-serie-origem="fila"]'))).toBe("Split Hi-Wall — 12.000 BTU/h · LG S4-W12JA3AA — Sala 201 · 2º andar (cadastrado neste celular)");
     expect(($("[data-salvar-equipamento]") as HTMLButtonElement).disabled).toBe(false);
   });
 

@@ -89,7 +89,7 @@ export function SituacaoDoEquipamento({ e, so, aoMudar, aoObservar, onde, regras
               className={cn("min-h-[52px] px-1 py-1.5 text-sm leading-tight inline-flex flex-col items-center justify-center touch-target transition-colors",
                 escolhida ? cn(ESCOLHIDO[SIGNIFICADO_SITUACAO[s]], "font-bold") : sugerida ? "bg-white text-ink font-semibold" : cn(NAO_ESCOLHIDO, "font-semibold active:bg-surface-alt"))}>
               <span className="inline-flex items-center gap-1">{escolhida && <Check className="w-4 h-4" aria-hidden data-check-escolhido />}{ROTULO_SITUACAO[s]}</span>
-              {sugerida && <span className="text-[11px] font-medium text-ink-muted" data-rotulo-sugestao>Sugestão</span>}
+              {sugerida && <span className="text-xs font-medium text-ink-muted" data-rotulo-sugestao>Sugestão</span>}
             </button>
           );
         })}

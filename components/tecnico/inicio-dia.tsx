@@ -313,7 +313,10 @@ export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraE
         )}
 
         <div className="space-y-1" data-acoes-cartao>
+        {/* A rota à esquerda: no canto direito o "+" fixo ficava por cima dela (40 dos 52 px em 360 × 800) */}
         <div className="flex gap-2">
+          {rota ? <BotaoRota rota={rota} icone className="toque-inicio w-[52px] h-[52px] rounded-card bg-white/15 text-white active:bg-white/25" />
+            : semEndereco && <RotaSemEndereco icone className="w-[52px] h-[52px] rounded-card bg-white/10 text-white/50" />}
           {entra ? (
             <button type="button" onClick={() => { toqueLeve(); abrir(); }} className={BOTAO} data-continuar>Continuar</button>
           ) : podeChegar ? (
@@ -321,8 +324,6 @@ export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraE
           ) : (
             <button type="button" onClick={abrir} className={BOTAO} data-abrir-os>Abrir OS</button>
           )}
-          {rota ? <BotaoRota rota={rota} icone className="toque-inicio w-[52px] h-[52px] rounded-card bg-white/15 text-white active:bg-white/25" />
-            : semEndereco && <RotaSemEndereco icone className="w-[52px] h-[52px] rounded-card bg-white/10 text-white/50" />}
         </div>
         {podeChegar && estado === "antes" && config.avisarCliente && (
           <button type="button" onClick={aCaminhoAgora} disabled={!!tocando} data-aviso="A_CAMINHO"

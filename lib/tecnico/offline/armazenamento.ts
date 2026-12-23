@@ -17,7 +17,7 @@ export async function protegerArmazenamento(nav: Pick<Navigator, "storage"> | un
   }
 }
 
-export const MSG_SEM_ESPACO = "Não deu para guardar no aparelho (sem espaço?). Libere espaço e toque de novo.";
+export const MSG_SEM_ESPACO = "Não foi possível guardar no celular. Libere espaço e toque de novo.";
 
 /**
  * Celular ruim (memória cheia): a falha de gravar no aparelho já virou o aviso MSG_SEM_ESPACO. A marca deixa quem chamou

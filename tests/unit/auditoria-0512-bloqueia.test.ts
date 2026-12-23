@@ -106,7 +106,7 @@ describe("B3: o servidor recusou o envio inteiro — não é 'Offline'", () => {
   });
 
   it("os textos: 403 com o motivo do servidor; 413 uma por vez; 4xx; 5xx; o resto segue como rede", () => {
-    expect(motivoRecusaEnvio(403, "Sem permissão para esta ação.")).toBe("Sem permissão para esta ação: o seu acesso não permite enviar o que foi gravado. Nada foi perdido; fale com o escritório.");
+    expect(motivoRecusaEnvio(403, "Sem permissão para esta ação.")).toBe("Sem permissão para esta ação: o acesso não permite enviar o que foi gravado. Nada foi perdido; fale com o escritório.");
     expect(motivoRecusaEnvio(413)).toContain("uma gravação por vez");
     expect(motivoRecusaEnvio(400, "Dados inválidos")).toContain("(Dados inválidos)");
     expect(motivoRecusaEnvio(503)).toContain("erro 503");
@@ -212,8 +212,8 @@ describe("B7: a conclusão recusada", () => {
     expect(faixaDaOs({ ...base, recusadas: 1 })).toBe("recusada");
     expect(faixaDaOs({ ...base, recusadas: 0 })).not.toBe("recusada");
     expect(faixaDaOs(base)).not.toBe("recusada");
-    expect(textoRecusada(1, "Preencha o resumo.", true)).toBe("A conclusão não foi aceita: Preencha o resumo. As próximas gravações desta OS esperam você resolver.");
-    expect(textoRecusada(2, null, false)).toBe("2 gravações desta OS não foram aceitas. As próximas gravações desta OS esperam você resolver.");
+    expect(textoRecusada(1, "Preencha o resumo.", true)).toBe("A conclusão não foi aceita: Preencha o resumo. As próximas gravações desta OS aguardam a solução.");
+    expect(textoRecusada(2, null, false)).toBe("2 gravações desta OS não foram aceitas. As próximas gravações desta OS aguardam a solução.");
   });
 });
 

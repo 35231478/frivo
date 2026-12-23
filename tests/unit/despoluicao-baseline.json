@@ -55,8 +55,6 @@
    "lib/orcamentos/aprovacao-equipe-server.ts": 1,
    "lib/os/ficha/os-grande.ts": 1,
    "lib/relatorio-os/situacao.ts": 1,
-   "lib/tecnico/primeiro-acesso.ts": 1,
-   "lib/tecnico/primeiros-dias.ts": 1,
    "lib/ui/sair-sem-salvar.ts": 1
   },
   "fraseLonga": {

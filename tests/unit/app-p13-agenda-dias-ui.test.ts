@@ -283,11 +283,11 @@ describe("P-13: Agenda com 'Ver mais 14 dias' e 'Dias anteriores'", () => {
     expect(diasNaTela()).toEqual([dia(0), dia(3)]);
     await clicar($("[data-ver-mais-dias]"));
     expect(diasNaTela()).toEqual([dia(0), dia(3), dia(15)]);
-    expect($("[data-origem-mais]")!.textContent).toMatch(/^Guardado no aparelho, atualizado às \d{2}:\d{2}$/);
+    expect($("[data-origem-mais]")!.textContent).toMatch(/^Guardado no celular, atualizado às \d{2}:\d{2}$/);
     expect($("[data-sem-dados]")).toBeNull();
     await clicar($("[data-ver-dias-anteriores]"));
     expect(cartoesEm("[data-agenda-dias-anteriores]")).toEqual(["aOntem", "aMenos3a", "aMenos3b"]);
-    expect($("[data-origem-anteriores]")!.textContent).toMatch(/^Guardado no aparelho, atualizado às \d{2}:\d{2}$/);
+    expect($("[data-origem-anteriores]")!.textContent).toMatch(/^Guardado no celular, atualizado às \d{2}:\d{2}$/);
     // o trecho seguinte (28) nunca desceu: o aviso de sem sinal
     await clicar($("[data-ver-mais-dias]"));
     expect($("[data-sem-dados]")!.getAttribute("data-sem-dados")).toBe("sem-sinal");

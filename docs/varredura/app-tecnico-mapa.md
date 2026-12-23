@@ -93,7 +93,8 @@ que falha antes e passa depois); **pendente** = anotado, não corrigido; **decis
 | Escanear etiqueta | código digitado inexistente (QR-9999) | pendente (fluxo) | a tela "QR Code não reconhecido." só tem "← Meu dia"; falta "Ler de novo" |
 | Escanear etiqueta | código digitado em minúsculas (qr-2153) | pendente | não reconhece; o campo já pede maiúsculas no teclado do celular |
 | Tela pequena (320×568) | Meu dia, OS, sem rolagem para o lado | ok | nada passa da largura |
-| Tela pequena (320×568) | botão "+" do Meu dia | pendente (visual) | cobre o canto do "Como chegar" do cartão em destaque e, na 2ª rodada, a beirada do cartão concluído; o toque no meio do botão funciona |
+| Meu dia | botão "+" sobre o "Como chegar" | corrigido | em 360×800 cobria 40 dos 52 px; a rota passou para a esquerda e o botão largo, para a direita (ver `docs/app-tecnico/diferencas-field.md`) |
+| Despesas | "Lançar" em Lançar despesa | corrigido | nascia 135 px abaixo da tela em 390×844; agora fica preso na base da folha |
 | Tela pequena (320×568) | título da barra da OS | ok (2ª rodada) | o tipo é cortado e o número da OS fica à vista: "Cad… · OS-1290" |
 | Celular no tema escuro | Meu dia, OS, campos | ok | o app não tem tema escuro e continua claro e legível (campos brancos com texto escuro); conferido de novo a 320 px na 2ª rodada |
 
