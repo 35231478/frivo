@@ -201,7 +201,7 @@ describe("Licitações: a ficha na tela", () => {
   it("ganha com o órgão vinculado: Gerar contrato e Abrir OS levam o cliente (e a descrição na OS)", async () => {
     resposta = (url) => ({ status: 200, corpo: url.endsWith("/ficha") ? FICHA({ cliente: { id: "c1", nome: "Prefeitura" } }, { etapa: "GANHA", encerradaEm: "2027-03-21T12:00:00.000Z", clienteId: "c1" }) : url.endsWith("/contratos") ? { contratos: [] } : url === "/api/clientes" ? [] : {} });
     await montar({ abaInicial: "execucao" });
-    expect($("[data-gerar-contrato]")?.getAttribute("href")).toBe("/contratos/novo?clienteId=c1");
+    expect($("[data-gerar-contrato]")?.getAttribute("href")).toBe("/contratos/novo?licitacaoId=l1&clienteId=c1"); // anotado O9 do Pacote F: o contrato sai da licitação
     const os = $("[data-abrir-os]")!.getAttribute("href")!;
     expect(os.startsWith("/ordens/nova?clienteId=c1&descricao=")).toBe(true);
     expect(decodeURIComponent(os.split("descricao=")[1])).toBe("PE 45/2027: Manutenção de ar-condicionado");

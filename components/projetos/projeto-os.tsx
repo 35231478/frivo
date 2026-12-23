@@ -1,5 +1,6 @@
 "use client";
 
+import { nomeComSituacao, paraEscolher } from "@/lib/cadastros/manter";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -204,6 +205,8 @@ function GerarOs({ projeto, opcoes, onFechar }: { projeto: ProjetoTela; opcoes: 
           <ul className="space-y-2 max-h-[50vh] overflow-y-auto pr-1">
             {linhas.map((l) => {
               const e = etapaDe(l.id);
+              const equipes = paraEscolher(opcoes.equipes, e.equipeId);
+              const tecnicos = paraEscolher(opcoes.tecnicos, e.tecnicoId);
               const p = previa?.previa.find((x) => x.etapaId === l.id);
               return (
                 <li key={l.id} className={cn("rounded-lg border p-3 space-y-2", l.incluir ? "border-surface-border" : "border-surface-border opacity-60")} data-gerar-etapa={l.id}>
@@ -215,18 +218,18 @@ function GerarOs({ projeto, opcoes, onFechar }: { projeto: ProjetoTela; opcoes: 
                     </span>
                   </label>
                   {l.incluir && (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2" data-gerar-colunas>
                       <Select value={l.frequenciaOs} onChange={(ev) => mudar(l.id, { frequenciaOs: ev.target.value as Frequencia })} aria-label={`Frequência das OS de ${e.nome}`} data-gerar-frequencia>
                         {FREQUENCIAS.map((f) => <option key={f} value={f}>{LABEL_FREQUENCIA[f]}</option>)}
                       </Select>
                       <Select value={l.tipoOsId} onChange={(ev) => mudar(l.id, { tipoOsId: ev.target.value })} aria-label={`Tipo de OS de ${e.nome}`} data-gerar-tipo>
                         <option value="">Tipo de OS</option>
-                        {opcoes.tiposOs.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                        {paraEscolher(opcoes.tiposOs, e.tipoOsId).map((t) => <option key={t.id} value={t.id}>{nomeComSituacao(t)}</option>)}
                       </Select>
                       <Select value={l.executor} onChange={(ev) => mudar(l.id, { executor: ev.target.value })} aria-label={`Quem executa ${e.nome}`} data-gerar-executor>
                         <option value="">Sem técnico</option>
-                        {opcoes.equipes.length > 0 && <optgroup label="Equipes">{opcoes.equipes.map((x) => <option key={x.id} value={`e:${x.id}`}>{x.nome}</option>)}</optgroup>}
-                        {opcoes.tecnicos.length > 0 && <optgroup label="Técnicos">{opcoes.tecnicos.map((x) => <option key={x.id} value={`t:${x.id}`}>{x.nome}</option>)}</optgroup>}
+                        {equipes.length > 0 && <optgroup label="Equipes">{equipes.map((x) => <option key={x.id} value={`e:${x.id}`}>{nomeComSituacao(x, true)}</option>)}</optgroup>}
+                        {tecnicos.length > 0 && <optgroup label="Técnicos">{tecnicos.map((x) => <option key={x.id} value={`t:${x.id}`}>{nomeComSituacao(x)}</option>)}</optgroup>}
                       </Select>
                     </div>
                   )}
@@ -289,9 +292,9 @@ function Reagendar({ projetoId, onFechar }: { projetoId: string; onFechar: () =>
           {erros.temErros && <ResumoDeErros />}
           {!plano ? <p className="text-sm text-ink-muted">Calculando…</p> : nada ? <p className="text-sm text-ink" data-reagendar-nada>A agenda já está igual às etapas.</p> : (
             <div className="space-y-3 text-sm">
-              {plano.mover.length > 0 && <div data-reagendar-mover><p className="font-semibold text-ink">{plano.mover.length} mudam de data</p><ul className="text-ink-muted">{plano.mover.slice(0, 30).map((m) => <li key={m.numero} className="tabular-nums">{m.numero}: {dataBR(m.de)} → {dataBR(m.para)}</li>)}</ul></div>}
+              {plano.mover.length > 0 && <div data-reagendar-mover><p className="font-semibold text-ink">{plano.mover.length} mudam de data</p><ul className="text-ink-muted">{plano.mover.slice(0, 30).map((m) => <li key={m.numero} className="tabular-nums">{m.numero}: {dataBR(m.de)} → {dataBR(m.para)}</li>)}{plano.mover.length > 30 && <li>e mais {plano.mover.length - 30}.</li>}</ul></div>}
               {plano.criar > 0 && <p className="font-semibold text-ink" data-reagendar-criar>{plano.criar} OS novas</p>}
-              {plano.cancelar.length > 0 && <div data-reagendar-cancelar><p className="font-semibold text-atrasado-texto">{plano.cancelar.length} canceladas</p><ul className="text-ink-muted">{plano.cancelar.slice(0, 30).map((c) => <li key={c.numero} className="tabular-nums">{c.numero} · {dataBR(c.dia)}</li>)}</ul></div>}
+              {plano.cancelar.length > 0 && <div data-reagendar-cancelar><p className="font-semibold text-atrasado-texto">{plano.cancelar.length} canceladas</p><ul className="text-ink-muted">{plano.cancelar.slice(0, 30).map((c) => <li key={c.numero} className="tabular-nums">{c.numero} · {dataBR(c.dia)}</li>)}{plano.cancelar.length > 30 && <li>e mais {plano.cancelar.length - 30}.</li>}</ul></div>}
               {plano.mantidas.length > 0 && <p className="text-xs text-ink-muted" data-reagendar-mantidas>Ficam como estão (data mudada à mão): {plano.mantidas.join(", ")}</p>}
             </div>
           )}

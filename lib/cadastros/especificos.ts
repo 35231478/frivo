@@ -166,6 +166,11 @@ const modelos: RegrasCadastro = {
       return falha(409, "Já existe um modelo com esse nome.", "nome");
     if (d.regime !== undefined && d.regime !== existente.regime && await prisma.colaboradorFolha.count({ where: { empresaId, modeloEncargosId: existente.id } }))
       return falha(409, "Modelo em uso por colaboradores: o tipo de contrato não pode mudar.");
+    // Caçada PC5-2: quem não escolheu modelo usa o padrão do tipo dele e ficaria sem encargos (a mesma trava de inativar)
+    if (d.regime !== undefined && d.regime !== existente.regime && existente.padrao) {
+      const atual = REGIME_LABEL[existente.regime as Regime] ?? existente.regime;
+      return falha(409, `Modelo padrão de ${atual}: defina outro padrão antes de mudar o tipo de contrato.`, "regime");
+    }
     if (d.padrao && !existente.ativo) return falha(400, "Reative o modelo antes de torná-lo o padrão.");
     const regime = (d.regime ?? existente.regime) as Regime;
     const item = await prisma.$transaction(async (tx) => {
@@ -369,9 +374,15 @@ async function montarItensTabela(itens: ItemTabela[], empresaId: string, jaTinha
     validarRefsEmpresa("produto", produtoIds, empresaId, "Produto", { novoAtivo: true, manter: jaTinha.map((i) => i.produtoId as string) }),
   ]);
   const [servicos, produtos] = await Promise.all([
-    servicoIds.length ? prisma.servico.findMany({ where: { id: { in: servicoIds }, empresaId }, select: { id: true, valorPadrao: true } }) : [],
-    produtoIds.length ? prisma.produto.findMany({ where: { id: { in: produtoIds }, empresaId }, select: { id: true, valorPadrao: true } }) : [],
+    servicoIds.length ? prisma.servico.findMany({ where: { id: { in: servicoIds }, empresaId }, select: { id: true, nome: true, valorPadrao: true } }) : [],
+    produtoIds.length ? prisma.produto.findMany({ where: { id: { in: produtoIds }, empresaId }, select: { id: true, nome: true, valorPadrao: true } }) : [],
   ]);
+  // Caçada PC5-5: valor fixo em branco virava R$ 0,00 no orçamento, travado para o vendedor (o zero digitado vale)
+  const semValor = itens.filter((i) => i.tipoPreco === "VALOR_FIXO" && i.valorFixo == null).map((i) => i.servicoId || i.produtoId);
+  if (semValor.length) {
+    const quais = [...servicos, ...produtos].filter((x) => semValor.includes(x.id)).map((x) => x.nome);
+    throw new ErroRefEmpresa(`Informe o valor de ${quais.slice(0, 3).join(", ")}${quais.length > 3 ? ` e mais ${quais.length - 3}` : ""} na tabela, ou tire da lista.`);
+  }
   const base = new Map([...servicos, ...produtos].map((x) => [x.id, x.valorPadrao ? Number(x.valorPadrao) : 0]));
   return itens.map((it) => ({
     servicoId: it.servicoId || null,
@@ -784,18 +795,24 @@ const contasBancarias: RegrasCadastro = {
     return itau ? "O boleto do Itaú cai nesta conta: desligue o Itaú ou troque a conta de recebimento antes de inativar." : null;
   },
   async impacto(c, empresaId) {
-    const [abertas, despesas] = await Promise.all([
+    const [abertas, despesas, contratos] = await Promise.all([
       prisma.contaReceber.count({ where: { empresaId, contaBancariaId: c.id, excluidaEm: null, status: { notIn: ["RECEBIDO", "CANCELADO", "PARCELADO", "PERDA", "RENEGOCIADO"] } } }),
       prisma.contaPagar.count({ where: { empresaId, contaBancariaId: c.id, status: { in: ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"] } } }),
+      prisma.contrato.count({ where: { empresaId, contaBancariaId: c.id, status: { notIn: ["ENCERRADO", "CANCELADO"] } } }),
     ]);
     const avisos: string[] = [];
     if (abertas) avisos.push(`Está em ${pl(abertas, "conta a receber em aberto", "contas a receber em aberto")}: seguem com esta conta (como “inativa”); só sai das próximas.`);
     if (despesas) avisos.push(`É a conta de pagamento de ${pl(despesas, "despesa em aberto", "despesas em aberto")}: seguem com ela.`);
+    if (contratos) {
+      const segue = contratos === 1 ? "segue" : "seguem";
+      avisos.push(`É a conta de recebimento de ${pl(contratos, "contrato", "contratos")}: ${segue} com ela até a troca.`);
+    }
     if (c.padrao) avisos.push("É a conta padrão: as cobranças e as despesas novas passam a vir sem conta marcada até outra virar padrão.");
     return {
       usos: [
         { rotulo: pl(abertas, "conta a receber em aberto", "contas a receber em aberto"), total: abertas },
         ...(despesas ? [{ rotulo: pl(despesas, "conta a pagar em aberto", "contas a pagar em aberto"), total: despesas }] : []),
+        ...(contratos ? [{ rotulo: pl(contratos, "contrato", "contratos"), total: contratos }] : []),
       ],
       avisos,
     };

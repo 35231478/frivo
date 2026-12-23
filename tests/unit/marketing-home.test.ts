@@ -156,7 +156,7 @@ describe("home de vendas: página", () => {
 
   it("FAQ: as 6 perguntas do briefing, com resposta, e o caminho para a completa", () => {
     expect(FAQ.map((f) => f.pergunta)).toEqual([
-      "O que é o Frivo?", "Pra quem é?", "Funciona offline no campo?", "Emite nota fiscal e boleto?", "Tem teste grátis?", "Meus dados estão seguros (LGPD)?",
+      "O que é o Frivo?", "Para quem é?", "Funciona sem sinal, no campo?", "Emite nota fiscal e boleto?", "Tem teste grátis?", "Meus dados estão seguros (LGPD)?",
     ]);
     expect(html.match(/<details/g)).toHaveLength(6);
     for (const f of FAQ) { expect(texto).toContain(f.pergunta); expect(texto).toContain(f.resposta); }

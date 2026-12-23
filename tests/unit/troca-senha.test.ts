@@ -10,10 +10,11 @@
  *  - definir a senha pelo link (convite / "Esqueci minha senha") também limpa a marca;
  *  - quem não tem a marca nunca vê a tela de troca.
  */
+import { cookieGravado, tokenDoCookie } from "../util/cookie-sessao";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import bcrypt from "bcryptjs";
-import { decode, encode } from "next-auth/jwt";
+import { encode } from "next-auth/jwt";
 import type { Banco } from "./helpers/banco-memoria";
 import { PRESETS } from "@/lib/permissoes";
 import { API_TROCAR_SENHA, MENSAGEM_TROCA_PENDENTE, ROTA_TROCAR_SENHA, decisaoDaTroca, trocaPendente } from "@/lib/acesso/troca-obrigatoria";
@@ -79,10 +80,9 @@ async function entrar(email: string, senha: string) {
     headers: { "content-type": "application/x-www-form-urlencoded", "x-auth-return-redirect": "1", cookie: cookieCsrf, "x-forwarded-for": "200.1.1.9" },
   }));
   const url = new URL((await res.json()).url);
-  const linha = res.headers.getSetCookie().find((x) => x.startsWith(`${COOKIE}=`)) ?? "";
-  return { ok: !url.searchParams.get("error"), cookie: linha.split(";")[0] };
+  return { ok: !url.searchParams.get("error"), cookie: cookieGravado(res).cookie };
 }
-const lerToken = async (cookie: string) => decode({ token: cookie.slice(COOKIE.length + 1), secret: SEGREDO, salt: COOKIE });
+const lerToken = (cookie: string) => tokenDoCookie(cookie, SEGREDO);
 async function abrir(caminho: string, cookie: string, metodo = "GET") {
   const res = await middleware(new NextRequest(`http://localhost${caminho}`, { method: metodo, headers: { cookie } }), {});
   return { status: res.status, destino: res.headers.get("location"), json: res.headers.get("content-type")?.includes("json") ? await res.json() : null };
@@ -90,8 +90,7 @@ async function abrir(caminho: string, cookie: string, metodo = "GET") {
 async function trocar(cookie: string, corpo: Record<string, string>) {
   const { PATCH } = await import("@/app/api/perfil/senha/route");
   const res = await PATCH(new NextRequest(`http://localhost${API_TROCAR_SENHA}`, { method: "PATCH", body: JSON.stringify(corpo), headers: { "content-type": "application/json", cookie } }));
-  const linha = res.headers.getSetCookie().find((x) => x.startsWith(`${COOKIE}=`)) ?? "";
-  return { status: res.status, json: await res.json(), cookie: linha.split(";")[0] };
+  return { status: res.status, json: await res.json(), cookie: cookieGravado(res).cookie };
 }
 
 describe("a regra (pura)", () => {

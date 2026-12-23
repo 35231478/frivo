@@ -45,6 +45,9 @@ describe.skipIf(!URL)("SQL de produção: comentários na OS (PostgreSQL real)",
     // CHAT-2B: os setores (a chave estrangeira do setor da mensagem; o setor aponta para a empresa e quem atende, para o usuário)
     sql(`CREATE TABLE IF NOT EXISTS "empresas" ("id" TEXT PRIMARY KEY); CREATE TABLE IF NOT EXISTS "usuarios" ("id" TEXT PRIMARY KEY)`);
     psql(["-f", path.join(RAIZ, "prisma/sql/2027-03-05_chat_2b_setores.sql")]);
+    // Mensagem apagada (apagada_em): o arquivo também toca a resposta do portal e a revisão de comissão
+    sql(`CREATE TABLE "os_comentarios_externos" ("id" TEXT PRIMARY KEY); CREATE TABLE "comissao_revisoes" ("id" TEXT PRIMARY KEY)`);
+    psql(["-f", path.join(RAIZ, "prisma/sql/2027-07-02_decisoes_portal_chat_comissao.sql")]);
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);
@@ -56,7 +59,7 @@ describe.skipIf(!URL)("SQL de produção: comentários na OS (PostgreSQL real)",
       expect(indices(SCHEMA, t), t).toBe(indices(PRISMA, t));
       expect(chaves(SCHEMA, t), t).toBe(chaves(PRISMA, t));
     }
-    expect(colunas(SCHEMA, "os_comentarios").split("\n")).toHaveLength(16); // CHAT-2A: + canal e setor_id
+    expect(colunas(SCHEMA, "os_comentarios").split("\n")).toHaveLength(17); // CHAT-2A: + canal e setor_id; mensagem apagada: + apagada_em
   });
 
   it("a chave única (empresa, client_id) impede o comentário reenviado de duplicar; os do escritório (sem client_id) não colidem", () => {

@@ -28,6 +28,7 @@ import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { ORIGEM_OBRA, whereMedicoes } from "@/lib/listas/filtros";
 import { obrasDasMedicoesAntigas } from "@/lib/projetos/medicao-antiga-server";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 /** A situação na lista: "A emitir" (avulsa) e "Liberada" (cliente sem aprovação) como no detalhe */
 const situacao = (m: Parameters<typeof faturaSemAprovacao>[0] & { cliente: { tipoFaturamento: string | null } }) =>
@@ -114,7 +115,7 @@ export default async function MedicoesPage({
         opcoes={{
           status: Object.entries(LABELS_STATUS_MEDICAO).map(([value, label]) => ({ value, label })),
           tipos: Object.entries(LABELS_TIPO_MEDICAO).map(([value, label]) => ({ value, label })),
-          clientes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })),
+          clientes: clientes.map((c) => ({ value: c.id, label: nomeExibido(c) })),
           origens: temObra ? [{ value: ORIGEM_OBRA, label: "Obra" }] : [],
         }}
       />
@@ -132,7 +133,7 @@ export default async function MedicoesPage({
               cartoes={
                 <ul className="divide-y divide-surface-border" data-cartoes>
                   {medicoes.map((m) => {
-                    const cliente = m.cliente.nomeFantasia ?? m.cliente.nome;
+                    const cliente = nomeExibido(m.cliente);
                     return (
                       <li key={m.id} data-cartao={m.id} className="flex items-start gap-3 px-4 py-3">
                         {massa && <span className="pt-0.5"><CheckboxLinha id={m.id} rotulo={numeroFatura(m.numero)} /></span>}
@@ -169,7 +170,7 @@ export default async function MedicoesPage({
                 { id: "criado", titulo: "Criada", largura: 92, ordenar: "criado", oculta: true },
               ]}
               linhas={medicoes.map((m) => {
-                const cliente = m.cliente.nomeFantasia ?? m.cliente.nome;
+                const cliente = nomeExibido(m.cliente);
                 return {
                   id: m.id,
                   atributos: { "data-linha-medicao": m.id }, href: `/financeiro/faturas/${m.id}`,

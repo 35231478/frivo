@@ -4,7 +4,7 @@
  * anexos (lib/anexos.ts): 5 MB por arquivo e o tipo decidido pelos BYTES no servidor. A tela confere antes pelo tipo
  * que o navegador declara e pela extensão, só para dizer no campo o que não vai entrar.
  */
-import { TAMANHO_MAX_ANEXO, TIPOS_IMAGEM } from "@/lib/anexos";
+import { LIMITE_ENVIO_ANEXO, MSG_VIDEO, msgArquivoGrande, TAMANHO_MAX_ANEXO, TIPOS_IMAGEM } from "@/lib/anexos";
 
 /** PDF e as imagens que os anexos do Frivo aceitam (JPG, PNG, WEBP, HEIC, GIF) */
 export const TIPOS_ANEXO_RECEBER: readonly string[] = ["application/pdf", ...TIPOS_IMAGEM];
@@ -18,13 +18,14 @@ const EXTENSOES = ["pdf", "png", "jpg", "jpeg", "webp", "heic", "gif"];
 
 /** O motivo de a tela não aceitar o arquivo (null = pode ir; o servidor confere de novo pelos bytes) */
 export function motivoAnexoRecusado(a: { name: string; type?: string | null; size: number }): string | null {
-  if (a.size > TAMANHO_MAX_ANEXO_RECEBER) return MSG_TAMANHO_ANEXO_RECEBER;
   if (a.size === 0) return "Arquivo vazio.";
   const ext = a.name.includes(".") ? a.name.slice(a.name.lastIndexOf(".") + 1).toLowerCase() : "";
   const tipo = (a.type ?? "").toLowerCase();
   const tipoOk = tipo === "application/pdf" || (tipo.startsWith("image/") && TIPOS_ANEXO_RECEBER.includes(tipo === "image/jpg" ? "image/jpeg" : tipo));
   // O tipo declarado manda; sem ele (alguns celulares), vale a extensão
-  if (tipo ? !tipoOk : !EXTENSOES.includes(ext)) return MSG_TIPO_ANEXO_RECEBER;
+  if (tipo ? !tipoOk : !EXTENSOES.includes(ext)) return tipo.startsWith("video/") ? `${MSG_VIDEO} Envie PDF ou imagem (JPG, PNG, WEBP).` : MSG_TIPO_ANEXO_RECEBER;
+  // A foto grande é reduzida na hora de enviar (lib/anexos-enviar); o PDF precisa caber no envio
+  if (a.size > LIMITE_ENVIO_ANEXO && (tipo === "application/pdf" || ext === "pdf")) return msgArquivoGrande(a.size);
   return null;
 }
 

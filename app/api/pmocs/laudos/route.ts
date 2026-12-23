@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { validarArquivoUpload } from "@/lib/anexos-server";
-import { errosDoLaudo, laudoSchema, MSG_ARQUIVO_OBRIGATORIO, MSG_LOCAL_NAO_ENCONTRADO, MSG_TIPO_ARQUIVO, TAMANHO_MAX_ARQUIVO_LAUDO, TIPOS_ARQUIVO_LAUDO } from "@/lib/pmoc-laudos";
+import { errosDoLaudo, laudoSchema, PARAMETROS_RE9, MSG_ARQUIVO_OBRIGATORIO, MSG_LOCAL_NAO_ENCONTRADO, MSG_TIPO_ARQUIVO, TAMANHO_MAX_ARQUIVO_LAUDO, TIPOS_ARQUIVO_LAUDO } from "@/lib/pmoc-laudos";
 import { laudosDoLocal, localDaEmpresa, registrarLaudo } from "@/lib/pmoc-laudos-server";
 
 const SEM_CACHE = { "Cache-Control": "private, no-store" };
@@ -29,7 +29,9 @@ export async function POST(req: NextRequest) {
   const unidadeId = String(form.get("unidadeId") ?? "");
   if (!unidadeId || !(await localDaEmpresa(empresaId, unidadeId))) return NextResponse.json({ erro: MSG_LOCAL_NAO_ENCONTRADO }, { status: 404 });
   const texto = (k: string) => (typeof form.get(k) === "string" ? String(form.get(k)) : undefined);
-  const parsed = laudoSchema().safeParse({ dataColeta: texto("dataColeta"), laboratorio: texto("laboratorio"), validade: texto("validade"), resultado: texto("resultado"), observacao: texto("observacao") });
+  const parsed = laudoSchema().safeParse({ dataColeta: texto("dataColeta"), laboratorio: texto("laboratorio"), validade: texto("validade"), resultado: texto("resultado"), observacao: texto("observacao"),
+    // D-25: os valores medidos vêm como "parametro_<chave>" (vazio = não informado)
+    parametros: Object.fromEntries(PARAMETROS_RE9.map((p) => [p.chave, texto(`parametro_${p.chave}`)])) });
   const arquivo = form.get("arquivo");
   if (!parsed.success) {
     const e = errosDoLaudo(parsed.error.issues);

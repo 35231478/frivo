@@ -598,6 +598,7 @@ model Empresa {
   anexosReceber           ContaReceberAnexo[]
   anexosPagar             ContaPagarAnexo[]
   anexosFornecedor        FornecedorAnexo[]
+  anexosExcluidos         AnexoExcluido[]
   centrosCusto            CentroCusto[]
   categoriasProduto       CategoriaProduto[]
   contasBancarias         ContaBancaria[]
@@ -651,6 +652,7 @@ model Empresa {
   comissaoLancamentos        ComissaoLancamento[]
   comissaoTetos              ComissaoTeto[]
   comissaoRevisoes           ComissaoRevisao[]
+  comissaoRevisaoTrocas ComissaoRevisaoTroca[]
 
   admissoes              Admissao[]
   admissaoConfig         AdmissaoConfig?
@@ -693,6 +695,7 @@ model Empresa {
   relatorioEnvios RelatorioEnvio[]
   pacotesContador PacoteContadorEnvio[]
   relatoriosPersonalizados RelatorioPersonalizado[]
+  manuaisEquipamento ManualEquipamento[]
   /// T5 (leva de campo 05/12): equipamentos desvinculados de OS com o que foi apagado (recuperável)
   osEquipamentosRemovidos OsEquipamentoRemovido[]
   /// A13 (segunda rodada, item 6): os registros do primeiro acesso guiado do app (dados conferidos, ciência da LGPD, Pix)
@@ -1385,6 +1388,7 @@ model Usuario {
   fornecedorAnexos       FornecedorAnexo[]           @relation("FornecedorAnexoAutor")
   documentosImportados   DocumentoImportado[]        @relation("DocumentoImportadoPor")
   documentosResolvidos   DocumentoImportado[]        @relation("DocumentoResolvidoPor")
+  anexosExcluidos        AnexoExcluido[]             @relation("AnexoExcluidoPor")
   orcamentoEventos       OrcamentoEvento[]           @relation("OrcamentoEventoAutor")
   contaReceberEventos    ContaReceberEvento[]        @relation("ContaReceberEventoUsuario")
   recebimentosReceber    ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoUsuario")
@@ -2420,6 +2424,8 @@ model Contrato {
   reajusteNotificarDias  Int?            @map("reajuste_notificar_dias")
   /// PR4: "Adiar" esconde a sugestão de reajuste até esta data
   reajusteAdiadoAte      DateTime?       @map("reajuste_adiado_ate") @db.Date
+  /// O contrato pede o aceite do cliente: o reajuste só é aplicado com o aceite registrado
+  reajusteExigeAceite    Boolean         @default(false) @map("reajuste_exige_aceite")
 
   /// D5 (Edione, 23/12): a multa de rescisão cadastrada. PERCENTUAL = % sobre o que faltava da vigência (as cobranças
   /// que o Encerrar cancela); VALOR = valor fixo. Vazio = sem multa: o Encerrar não sugere nenhuma. Nada é cobrado
@@ -2508,6 +2514,7 @@ model Contrato {
   relatorios           RelatorioOs[]
   anexos               AnexoContrato[]
   reajustes            ReajusteContrato[]
+  reajustesPreparo     ReajustePreparo[]
   historicoStatus      ContratoHistoricoStatus[]
   recorrenciasLocais   ContratoRecorrenciaLocal[]
   pmocs                Pmoc[]
@@ -2664,6 +2671,8 @@ model ReajusteContrato {
   desfeitoEm      DateTime?      @map("desfeito_em")
   desfeitoPorNome String?        @map("desfeito_por_nome")
   anoDesfeito     Int?           @map("ano_desfeito")
+  /// Os itens e o desconto do contrato antes do reajuste: o Desfazer devolve os mesmos preços (sem sobra de centavo)
+  itensAntes      Json?          @map("itens_antes")
 
   contrato Contrato @relation(fields: [contratoId], references: [id], onDelete: Cascade)
   usuario  Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
@@ -2671,6 +2680,34 @@ model ReajusteContrato {
   @@unique([contratoId, anoReferencia])
   @@index([usuarioId])
   @@map("reajustes_contrato")
+}
+
+/// O preparo do reajuste de um aniversário, antes de aplicar (um por contrato × ano): o índice e o percentual informados,
+/// a carta gerada ou enviada e o aceite do cliente. Carta e aceite guardam o valor novo que mostravam: mudou, não valem mais.
+model ReajustePreparo {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  contratoId      String    @map("contrato_id")
+  anoReferencia   Int       @map("ano_referencia")
+  indice          String?
+  percentual      Decimal?  @db.Decimal(6, 3)
+  cartaEm         DateTime? @map("carta_em")
+  cartaPorNome    String?   @map("carta_por_nome")
+  /// O e-mail para onde a carta foi (nulo: só gerada em PDF)
+  cartaEmail      String?   @map("carta_email")
+  cartaValorNovo  Decimal?  @map("carta_valor_novo") @db.Decimal(10, 2)
+  aceiteEm        DateTime? @map("aceite_em") @db.Date
+  aceiteNome      String?   @map("aceite_nome")
+  aceitePorNome   String?   @map("aceite_por_nome")
+  aceiteValorNovo Decimal?  @map("aceite_valor_novo") @db.Decimal(10, 2)
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  atualizadoEm    DateTime  @default(now()) @updatedAt @map("atualizado_em")
+
+  contrato Contrato @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+
+  @@unique([contratoId, anoReferencia])
+  @@index([empresaId])
+  @@map("reajustes_preparo")
 }
 
 // tabela de junção contrato <-> unidade
@@ -3086,8 +3123,8 @@ model TipoOs {
   orcamentoPelaSituacao  Boolean @default(true) @map("orcamento_pela_situacao")
   /// Menos toques (decisão do Edione, 22/12): "Avisar equipamentos não atendidos" — no Concluir do app, a pergunta
   /// "Concluir com menos equipamentos?" (equipamentos do local sem registro, previsto da OS, "todos os aparelhos").
-  /// Vazio = o padrão: avisa quando o tipo exige equipamento (preventiva, PMOC, higienização); conserto e visita
-  /// concluem direto. A regra é lib/tecnico/conferir-conclusao › avisaNaoAtendidosDoTipo (nunca pelo nome do tipo)
+  /// Vazio = o padrão: avisa quando o tipo exige equipamento e usa o checklist geral; os tipos antigos são marcados uma
+  /// vez pelo arquivo _preencher.sql. A regra é lib/tecnico/conferir-conclusao › avisaNaoAtendidosDoTipo (nunca pelo nome do tipo)
   avisarNaoAtendidos     Boolean? @map("avisar_nao_atendidos")
   /// Relatório ao cliente (revisão do REL-4453): o limite de fotos POR EQUIPAMENTO no relatório da atividade deste tipo
   /// (Configurações › Impressão da OS). Vazio = todas (o padrão). Com limite, a divisão justa leva antes e depois
@@ -3146,6 +3183,8 @@ model FormularioTemplate {
   atualizadoEm DateTime               @default(now()) @updatedAt @map("atualizado_em")
   /// De onde veio quando copiado de uma estrutura antiga (ex.: "checklist_modelo:<id>"); nulo = criado no editor
   origemLegado String?                @map("origem_legado")
+  /// Importado da biblioteca de climatização (ex.: "split/preventiva-mensal@1"); só informa, não liga a cópia ao modelo
+  origemBiblioteca String?            @map("origem_biblioteca")
 
   empresa              Empresa                         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   tipoOs               TipoOs?                         @relation(fields: [tipoOsId], references: [id])
@@ -3452,6 +3491,8 @@ model OrdemServico {
   emGarantia               Boolean   @default(false) @map("em_garantia")
   /// Lote 8: a OS do serviço original de que esta volta (garantia ou retorno). Apagar a original deixa vazio.
   garantiaDeOsId           String?   @map("garantia_de_os_id")
+  /// Lote 8: garantia por CORTESIA (fora do prazo, com a permissão "Dar garantia fora do prazo"): o motivo. Vazio = no prazo
+  garantiaCortesiaMotivo   String?   @map("garantia_cortesia_motivo")
   observacoes              String?
   /// A17: a conferência dos materiais do campo pelo escritório (fila "Conferir materiais"): quando e quem
   materiaisConferidosEm    DateTime?          @map("materiais_conferidos_em")
@@ -3641,6 +3682,9 @@ model AtividadeOs {
   precisaOrcamento    Boolean   @default(false) @map("precisa_orcamento")
   precisaOrcamentoObs String?   @map("precisa_orcamento_obs") @db.Text
   precisaOrcamentoEm  DateTime? @map("precisa_orcamento_em")
+  /// Medidas da vistoria: os ambientes que o técnico mediu no app (ambiente, m², BTU/h, metros de tubulação, aparelhos).
+  /// O orçamento que nasce da OS abre com elas (lib/tecnico/medidas, lib/orcamentos/vistoria). Vazio = nada medido
+  medidasOrcamento    Json?     @map("medidas_orcamento")
   /// A17 (materiais no Concluir): o técnico tocou "Não usei material" no app — quem (usuário) e quando. Vazio = não
   /// marcou. Lançar material na atividade desmarca. Regra: lib/tecnico/materiais-concluir.ts
   semMaterialPorId    String?   @map("sem_material_por_id")
@@ -4442,6 +4486,8 @@ model OsComentario {
   canal          String    @default("PRINCIPAL")
   /// CHAT-2 (PR B): o setor da mensagem (só no canal SETOR)
   setorId        String?   @map("setor_id")
+  /// Quando o autor apagou a mensagem (até 15 minutos depois de enviar): o texto vira "Mensagem apagada" e a foto sai
+  apagadaEm      DateTime? @map("apagada_em")
 
   ordemServico OrdemServico?     @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
   setor        ConversaSetor?    @relation(fields: [setorId], references: [id], onDelete: Restrict)
@@ -5643,6 +5689,9 @@ model MedicaoItem {
   notasFiscaisItens NotaFiscalItem[]
 
   @@index([osItemId])
+  @@index([medicaoId])
+  @@index([ordemServicoId])
+  @@index([orcamentoId])
   @@map("medicao_itens")
 }
 
@@ -6684,6 +6733,35 @@ model FornecedorAnexo {
   @@map("fornecedor_anexos")
 }
 
+/// Anexos excluídos (cliente, fornecedor, contrato, orçamento, OS e contas): a linha sai da tabela dela e fica aqui por
+/// 30 dias, para o "Recuperar" (lib/anexos-excluidos-server.ts)
+model AnexoExcluido {
+  /// O mesmo id que o anexo tinha: recuperado, os links de antes voltam a valer
+  id              String   @id
+  empresaId       String   @map("empresa_id")
+  /// CLIENTE | FORNECEDOR | CONTRATO | ORCAMENTO | OS | CONTA_PAGAR | CONTA_RECEBER
+  origem          String
+  /// O id do cadastro, da OS ou da conta de onde saiu
+  donoId          String   @map("dono_id")
+  nome            String
+  tipo            String
+  tamanho         Int
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  /// As demais colunas da linha (legenda, equipamento, categoria, ordem…)
+  dados           Json
+  excluidoPorId   String?  @map("excluido_por_id")
+  excluidoEm      DateTime @default(now()) @map("excluido_em")
+
+  empresa     Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  excluidoPor Usuario? @relation("AnexoExcluidoPor", fields: [excluidoPorId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId, origem, donoId])
+  @@index([chaveArquivo])
+  @@index([excluidoEm])
+  @@map("anexos_excluidos")
+}
+
 model ContaPagar {
   id                 String           @id @default(cuid())
   empresaId          String           @map("empresa_id")
@@ -6940,6 +7018,7 @@ model PagamentoContaPagar {
   conciliacoes  Conciliacao[]
 
   @@index([contaBancariaId])
+  @@index([contaPagarId])
   @@map("pagamentos_conta_pagar")
 }
 
@@ -8709,6 +8788,10 @@ model EmpresaFiscal {
   /// Por que o cadastro automático no PlugNotas não deu certo (sem segredos)
   webhookErro            String?   @map("webhook_erro")
   webhookRecebidoEm      DateTime? @map("webhook_recebido_em")
+  /// Prazo da prefeitura para cancelar a NFS-e pelo emissor (lib/nfse/cancelamento): DIAS (n dias corridos depois da
+  /// autorização) | MES_SEGUINTE (até o dia n do mês seguinte ao da emissão). NULL = não informado (a prefeitura decide)
+  cancelamentoPrazoTipo  String?   @map("cancelamento_prazo_tipo") @db.VarChar(20)
+  cancelamentoPrazoValor Int?      @map("cancelamento_prazo_valor")
   /// NOTAS RECEBIDAS (prisma/sql/2027-06-24_notas_recebidas.sql): a busca automática ligada no PlugNotas, a última
   /// busca que deu certo e o último erro (sem segredos; o certificado vencido ou recusado aparece aqui)
   recebidasAtiva         Boolean   @default(false) @map("recebidas_ativa")
@@ -8808,6 +8891,30 @@ model NotaFiscal {
   /// Frente F, item 3b: os e-mails escolhidos na emissão para receber o PDF e o XML ("Enviar por e-mail"). Não vão ao
   /// PlugNotas: o tomador continua com um e-mail só (o de cobrança). Vazio = notas de antes (vale o de cobrança).
   emailsEnvio       String[]  @default([]) @map("emails_envio")
+  /// Cancelamento da nota autorizada (lib/nfse/cancelamento*): PENDENTE (pedido ao emissor) | EM_ANALISE (a prefeitura
+  /// demora) | REJEITADO (recusado; a nota segue autorizada) | CONCLUIDO | SUBSTITUINDO (uma nota nova vai substituí-la).
+  /// NULL = nunca pedido. SQL: prisma/sql/2027-07-04_nfse_cancelamento.sql
+  cancelamentoStatus    String?   @map("cancelamento_status") @db.VarChar(20)
+  /// 1 erro na emissão | 2 serviço não prestado | 9 outros (os códigos do Padrão Nacional e do ABRASF)
+  cancelamentoCodigo    String?   @map("cancelamento_codigo") @db.VarChar(2)
+  /// O motivo escrito por quem pediu (obrigatório)
+  cancelamentoMotivo    String?   @map("cancelamento_motivo")
+  /// A resposta da prefeitura/emissor (o motivo da recusa, "Cancelamento homologado"), sem segredos
+  cancelamentoResposta  String?   @map("cancelamento_resposta")
+  cancelamentoProtocolo String?   @map("cancelamento_protocolo")
+  /// EMISSOR (pelo PlugNotas) | PREFEITURA (feito no portal da prefeitura e registrado aqui) | SUBSTITUICAO
+  cancelamentoVia       String?   @map("cancelamento_via") @db.VarChar(20)
+  cancelamentoPedidoEm  DateTime? @map("cancelamento_pedido_em")
+  cancelamentoPedidoPor String?   @map("cancelamento_pedido_por")
+  canceladaEm           DateTime? @map("cancelada_em")
+  /// O que a pessoa confirmou que muda quando a prefeitura cancelar: FATURA (tira o nº da nota da fatura) e/ou
+  /// CONTA_RECEBER (cancela a conta a receber). Vazio = nada muda além da nota
+  cancelamentoEfeitos   String[]  @default([]) @map("cancelamento_efeitos")
+  /// Quando os efeitos foram aplicados (NULL = ainda não)
+  cancelamentoEfeitosEm DateTime? @map("cancelamento_efeitos_em")
+  /// A nota que esta substitui (a prefeitura cancela a antiga quando autoriza esta). Sem @unique: a substituta
+  /// rejeitada fica no histórico e a próxima tentativa aponta para a mesma nota
+  substituiNotaId       String?   @map("substitui_nota_id")
   criadoEm          DateTime  @default(now()) @map("criado_em")
   atualizadoEm      DateTime  @updatedAt @map("atualizado_em")
 
@@ -8819,8 +8926,12 @@ model NotaFiscal {
   emitidaPor   Usuario?           @relation("NotaFiscalEmissor", fields: [emitidaPorId], references: [id], onDelete: SetNull)
   itens        NotaFiscalItem[]
   eventos      NotaFiscalEvento[]
+  substitui    NotaFiscal?        @relation("NotaSubstituicao", fields: [substituiNotaId], references: [id], onDelete: SetNull)
+  substitutas NotaFiscal[]        @relation("NotaSubstituicao")
 
   @@index([empresaId, status])
+  @@index([cancelamentoStatus])
+  @@index([substituiNotaId])
   @@index([medicaoId])
   @@index([ordemServicoId])
   @@index([contaReceberId])
@@ -8848,7 +8959,7 @@ model NotaFiscalItem {
   @@map("notas_fiscais_itens")
 }
 
-/// Histórico da nota: ENVIO | CONSULTA | STATUS | ERRO
+/// Histórico da nota: ENVIO | CONSULTA | STATUS | ERRO | CANCELAMENTO
 model NotaFiscalEvento {
   id        String   @id @default(cuid())
   notaId    String   @map("nota_id")
@@ -8967,6 +9078,8 @@ model Pmoc {
   artId String? @map("art_id")
   art   Art?    @relation(fields: [artId], references: [id], onDelete: SetNull)
 
+  /// D-28: a aprovação de cada mês pelo RT no sistema (opcional)
+  aprovacoesMes PmocAprovacaoMes[]
   @@index([artId])
 
   @@index([empresaId, ativo])
@@ -9118,6 +9231,29 @@ model ArtRenovacao {
 //  - PmocConfiguracao: o padrão da EMPRESA — quantos dias antes avisar e o texto técnico dos planos novos.
 // ─────────────────────────────────────────────
 
+/// D-28: o RT do plano aprova o registro do mês no sistema (opcional; não substitui a assinatura). Desfazer marca
+/// `ativo = false` e guarda quando; aprovar de novo reativa com a data nova.
+model PmocAprovacaoMes {
+  id            String    @id @default(cuid())
+  empresaId     String    @map("empresa_id")
+  pmocId        String    @map("pmoc_id")
+  /// "AAAA-MM"
+  mes           String
+  rtTecnicoId   String?   @map("rt_tecnico_id")
+  rtNome        String    @map("rt_nome")
+  rtRegistro    String?   @map("rt_registro")
+  aprovadoPorId String?   @map("aprovado_por_id")
+  aprovadoEm    DateTime  @default(now()) @map("aprovado_em")
+  ativo         Boolean   @default(true)
+  desfeitoEm    DateTime? @map("desfeito_em")
+
+  pmoc Pmoc @relation(fields: [pmocId], references: [id], onDelete: Cascade)
+
+  @@unique([pmocId, mes])
+  @@index([empresaId])
+  @@map("pmoc_aprovacoes_mes")
+}
+
 model PmocHistorico {
   id        String   @id @default(cuid())
   pmocId    String   @map("pmoc_id")
@@ -9163,6 +9299,8 @@ model LaudoQualidadeAr {
   /// "CONFORME" | "NAO_CONFORME" (texto, sem enum)
   resultado       String
   observacao      String?  @db.Text
+  /// D-25: os valores medidos, opcionais ({ co2, temperatura, umidade, velocidade, aerodispersoides, fungos, relacaoIE })
+  parametros      Json?
   arquivoNome     String   @map("arquivo_nome")
   arquivoTipo     String   @map("arquivo_tipo")
   arquivoTamanho  Int      @map("arquivo_tamanho")
@@ -9966,10 +10104,36 @@ model ComissaoRevisao {
   empresa   Empresa      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   comissao  Comissao     @relation(fields: [comissaoId], references: [id], onDelete: Cascade)
   osRetorno OrdemServico @relation("ComissaoRevisaoOsRetorno", fields: [osRetornoId], references: [id], onDelete: Cascade)
+  trocas    ComissaoRevisaoTroca[]
 
   @@unique([comissaoId, osRetornoId])
   @@index([empresaId, situacao])
   @@map("comissao_revisoes")
+}
+
+/// COM-2: a decisão da revisão trocada antes de o mês fechar — o que era, o que ficou, quem trocou e por quê
+model ComissaoRevisaoTroca {
+  id             String   @id @default(cuid())
+  empresaId      String   @map("empresa_id")
+  revisaoId      String   @map("revisao_id")
+  /// ESTORNAR | MANTER
+  de             String
+  para           String
+  /// O motivo, quem decidiu e quando, da decisão que saiu
+  motivoAnterior String?  @map("motivo_anterior")
+  decididoPorAnterior String? @map("decidido_por_anterior")
+  decididoEmAnterior DateTime? @map("decidido_em_anterior")
+  motivo         String
+  porId          String?  @map("por_id")
+  porNome        String   @map("por_nome")
+  criadoEm       DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  revisao ComissaoRevisao @relation(fields: [revisaoId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId])
+  @@index([revisaoId, criadoEm])
+  @@map("comissao_revisao_trocas")
 }
 
 // ─────────────────────────────────────────────
@@ -10534,7 +10698,8 @@ model PedidoCliente {
   atualizadoEm        DateTime  @default(now()) @updatedAt @map("atualizado_em")
   /// PC-2: ESCRITORIO (informado pela equipe) | PORTAL (anexado pelo comprador no portal)
   origem              String    @default("ESCRITORIO")
-  /// PC-2: CONFIRMADO | CONFERIR (o do portal, até o escritório conferir) | RECUSADO (com o motivo, que o cliente vê)
+  /// PC-2: CONFIRMADO | CONFERIR (o do portal, até o escritório conferir) | RECUSADO (com o motivo, que o cliente vê) |
+  /// RESOLVIDO (nada mais espera por ele) | RETIRADO (o cliente retirou no portal antes da conferência)
   situacao            String    @default("CONFIRMADO")
   /// PC-2: as OS e orçamentos que o comprador disse que o pedido cobre (só ligam de verdade ao confirmar)
   osPropostas         String[]  @default([]) @map("os_propostas")
@@ -12509,6 +12674,8 @@ model OsComentarioExterno {
   doCliente        Boolean @default(false) @map("do_cliente")
   /// Parte 16: o contato do portal que escreveu (vazio nos da equipe)
   contatoClienteId String? @map("contato_cliente_id")
+  /// Quando o cliente corrigiu a resposta dele no portal (até 15 minutos); o texto de antes fica no histórico da OS
+  editadoEm        DateTime? @map("editado_em")
 
   empresa        Empresa             @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   ordemServico   OrdemServico        @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
@@ -13071,4 +13238,79 @@ model ResumoManhaEnvio {
   @@unique([usuarioId, dia])
   @@index([empresaId, criadoEm])
   @@map("resumo_manha_envios")
+}
+
+/// Frivo IA › manuais da empresa: o PDF do manual ou a tabela de códigos de erro (CSV) de uma marca e um modelo
+/// (modelo vazio = todos os modelos da marca). O técnico pergunta no app, dentro do equipamento, e a resposta sai só
+/// daqui (páginas e códigos), com o documento e a página. A leitura pela IA tem o custo medido.
+/// SQL: prisma/sql/2027-07-03_manuais_equipamento.sql
+model ManualEquipamento {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  marca           String   @db.VarChar(80)
+  modelo          String?  @db.VarChar(120)
+  /// "PDF" (manual) ou "TABELA" (CSV de códigos)
+  tipo            String   @db.VarChar(20)
+  nome            String   @db.VarChar(200)
+  arquivoNome     String   @map("arquivo_nome") @db.VarChar(200)
+  arquivoTipo     String   @map("arquivo_tipo") @db.VarChar(100)
+  arquivoTamanho  Int      @default(0) @map("arquivo_tamanho")
+  /// O arquivo no banco só quando o armazenamento está desligado ou falhou (arquivoPendente)
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  paginas         Int      @default(0)
+  codigos         Int      @default(0)
+  /// "PRONTO", "SEM_CODIGOS" (lido, sem tabela de códigos achada)
+  situacao        String   @default("PRONTO") @db.VarChar(20)
+  modeloIa        String?  @map("modelo_ia") @db.VarChar(60)
+  tokensEntrada   Int      @default(0) @map("tokens_entrada")
+  tokensSaida     Int      @default(0) @map("tokens_saida")
+  custoUsd        Decimal  @default(0) @map("custo_usd") @db.Decimal(12, 6)
+  criadoPorId     String?  @map("criado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+  atualizadoEm    DateTime @updatedAt @map("atualizado_em")
+
+  empresa      Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  paginasTexto ManualPagina[]
+  codigosErro  ManualCodigo[]
+
+  @@index([empresaId, marca])
+  @@map("manuais_equipamento")
+}
+
+/// O texto de uma página do manual, como saiu do PDF: é dele que sai cada trecho citado
+model ManualPagina {
+  id        String @id @default(cuid())
+  manualId  String @map("manual_id")
+  empresaId String @map("empresa_id")
+  pagina    Int
+  texto     String @db.Text
+
+  manual ManualEquipamento @relation(fields: [manualId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, manualId])
+  @@map("manuais_paginas")
+}
+
+/// Um código de erro do manual ou da tabela. Do PDF, só entra o código que aparece no texto da página indicada.
+model ManualCodigo {
+  id        String  @id @default(cuid())
+  manualId  String  @map("manual_id")
+  empresaId String  @map("empresa_id")
+  /// Normalizado para busca: "E4", "CH05" (sem espaço nem hífen, maiúsculo)
+  codigo    String  @db.VarChar(20)
+  /// Como está no manual: "E-4", "CH 05"
+  exibicao  String  @db.VarChar(30)
+  descricao String  @db.Text
+  causa     String? @db.Text
+  solucao   String? @db.Text
+  pagina    Int?
+
+  manual ManualEquipamento @relation(fields: [manualId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, codigo])
+  @@index([manualId])
+  @@map("manuais_codigos")
 }

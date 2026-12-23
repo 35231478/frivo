@@ -33,7 +33,6 @@ export async function avisosAtivos(empresaId: string, agora: Date = new Date(), 
   const planos = await prisma.pmoc.findMany({
     where: { empresaId, ativo: true, status: "PUBLICADO", dataExpiracao: { lte: limite } },
     orderBy: [{ dataExpiracao: "asc" }, { nome: "asc" }],
-    take: 500, // os que expiram antes primeiro; uma empresa não chega perto disso
     select: {
       id: true, nome: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true,
       contrato: { select: { status: true } }, // D4: plano pausado/encerrado pelo contrato não avisa vencimento

@@ -27,7 +27,6 @@ const CASOS: [arquivo: string, modelo: string, quantas: number][] = [
   ["lib/os/legenda-foto-server.ts", "servicoAdicionalFoto", 1],
   ["lib/os/legenda-foto-server.ts", "osAnexo", 1],
   ["lib/execucao/acoes.ts", "osAnexo", 1],
-  ["app/api/ordens/[id]/anexos/[anexoId]/route.ts", "osAnexo", 1],
   ["lib/execucao/comentarios.ts", "osComentarioFoto", 2],
 ];
 

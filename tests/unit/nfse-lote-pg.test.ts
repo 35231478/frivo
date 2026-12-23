@@ -126,7 +126,7 @@ describe.skipIf(!URL_PG)("NFS-e em lote: o zip do período (PostgreSQL real)", (
     const csv = zip["resumo.csv"].replace(/^\uFEFF/, "").trim().split("\r\n");
     expect(csv[0]).toBe("Número;Data;Situação;Tomador;CPF/CNPJ;Valor dos serviços;ISS retido;Código de verificação;Observação");
     // Pela data da nota: a cancelada (05/11) primeiro
-    expect(csv.slice(1).map((l) => l.split(";").slice(0, 3).join(" "))).toEqual(["2026002 05/11/2026 Cancelada", "2026001 10/11/2026 Autorizada", "2026003 20/11/2026 Autorizada"]);
+    expect(csv.slice(1).map((l) => l.split(";").slice(0, 3).join(" "))).toEqual(["2026002 05/11/2026 Cancelada", "2026001 10/11/2026 Emitida", "2026003 20/11/2026 Emitida"]);
     expect(csv[3]).toContain("XML não baixou: Arquivo indisponível no PlugNotas.");
     // Nem homologação, nem rejeitada, nem dezembro, nem a outra empresa foram pedidas ao PlugNotas
     expect(plug.pedidos.some((p) => /pn-00[4-7]/.test(p))).toBe(false);

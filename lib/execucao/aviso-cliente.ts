@@ -21,6 +21,7 @@ import {
   ACAO_HISTORICO, EVENTOS_AVISO, TEMPLATE_AVISO, decidirAviso, horarioDoToque, recadoAviso,
   type AvisoCliente, type AvisoClienteRetrato, type AvisosTela, type EventoAviso, type StatusAviso,
 } from "@/lib/tecnico/aviso-cliente";
+import { chegadasAbertas } from "@/lib/os/em-curso-server";
 import { travaDiaFuturo, type ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
@@ -96,14 +97,21 @@ export async function whatsappDoCliente(empresaId: string, config: { exibirConta
   return os ? whatsappParaAviso(os) : null;
 }
 
-/** O que foi registrado HOJE (Brasília) em cada uma destas atividades, por evento (uma consulta só). */
+/**
+ * O que foi registrado HOJE (Brasília) em cada uma destas atividades, por evento. A chegada de outro dia que ainda está
+ * aberta (chegou às 23:58, já são 00:02) vem junto: o app abre a OS sem pedir outro "Cheguei" (lib/os/em-curso-server).
+ */
 export async function avisosDeHojePorAtividade(atividadeIds: string[], agora: Date = new Date()): Promise<Map<string, AvisosTela>> {
   const porAtividade = new Map<string, AvisosTela>();
   if (!atividadeIds.length) return porAtividade;
   const dia = diaCivilDeChave(chaveDiaBR(agora))!;
-  const linhas = await prisma.atividadeAviso.findMany({
-    where: { atividadeId: { in: atividadeIds }, dia }, select: { atividadeId: true, evento: true, registradoEm: true, avisoStatus: true },
-  });
+  const [linhas, abertas] = await Promise.all([
+    prisma.atividadeAviso.findMany({
+      where: { atividadeId: { in: atividadeIds }, dia }, select: { atividadeId: true, evento: true, registradoEm: true, avisoStatus: true },
+    }),
+    chegadasAbertas({ id: { in: atividadeIds } }, agora),
+  ]);
+  for (const [id, c] of abertas) porAtividade.set(id, { CHEGOU: { em: c.em.toISOString(), status: c.status as StatusAviso } });
   for (const l of linhas) {
     if (!(EVENTOS_AVISO as readonly string[]).includes(l.evento)) continue;
     const avisos = porAtividade.get(l.atividadeId) ?? {};

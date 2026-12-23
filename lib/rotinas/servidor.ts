@@ -329,10 +329,10 @@ export async function painelDasRotinas(agora = new Date()): Promise<LinhaRotina[
       select: { rotina: true, empresaId: true, ultimaFalhaEm: true, ultimoOkEm: true, ultimoErro: true, falhasSeguidas: true },
     }).catch(() => []),
     prisma.integracaoInter.findMany({
-      where: { ativo: true, ultimoErroEm: { gte: desde } }, select: { empresaId: true, ultimoErro: true, ultimoErroEm: true, ultimoAvisoEm: true }, take: 200,
+      where: { ativo: true, ultimoErroEm: { gte: desde } }, select: { empresaId: true, ultimoErro: true, ultimoErroEm: true, ultimoAvisoEm: true },
     }).catch(() => []),
     prisma.integracaoBancaria.findMany({
-      where: { ativo: true, banco: "ITAU", ultimoErroEm: { gte: desde } }, select: { empresaId: true, ultimoErro: true, ultimoErroEm: true }, take: 200,
+      where: { ativo: true, banco: "ITAU", ultimoErroEm: { gte: desde } }, select: { empresaId: true, ultimoErro: true, ultimoErroEm: true },
     }).catch(() => []),
     // Aviso de fora: o último que deu certo, de qualquer empresa
     prisma.rotinaEstado.groupBy({ by: ["rotina"], _max: { ultimoOkEm: true } }).catch(() => []),

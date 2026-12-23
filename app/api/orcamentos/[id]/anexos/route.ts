@@ -9,6 +9,8 @@ import {
   orcamentoParaAnexos, ordenarAnexos, proximaOrdem, tipoAnexoPorMime,
 } from "@/lib/orcamentos/anexos-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { anexoRepetido } from "@/lib/anexos-excluidos-server";
+import { MSG_HEIC_NAO_ABRE } from "@/lib/anexos";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -48,6 +50,10 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!(file instanceof File)) return NextResponse.json({ erro: "Nenhum arquivo enviado." }, { status: 400 });
   const v = await validarArquivoUpload(file);
   if (!v.ok) return NextResponse.json({ erro: v.erro }, { status: 400 });
+  // A foto vai no documento do cliente: a HEIC não abre no navegador dele nem entra no PDF (a tela converte antes)
+  if (v.arquivo.tipo === "image/heic") return NextResponse.json({ erro: MSG_HEIC_NAO_ABRE }, { status: 400 });
+  const igual = await anexoRepetido("ORCAMENTO", empresaId, id, v.arquivo);
+  if (igual) return NextResponse.json({ ...(await prisma.orcamentoAnexo.findUnique({ where: { id: igual }, select: SELECT_ANEXO_ORCAMENTO })), repetido: true });
 
   // Fotos fora do banco (b): o arquivo vai para o armazenamento e o banco guarda só a chave; sem armazenamento (ou se
   // falhar agora), fica no banco como antes, marcado para migrar. Se a linha não for criada, o arquivo é apagado.

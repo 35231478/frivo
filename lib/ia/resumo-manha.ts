@@ -4,7 +4,8 @@
  *
  * Para o dono com pressa: ontem, hoje, dinheiro, risco e 3 ações, em até 8 linhas. Só consulta e regra, sem o modelo:
  * cada número é o da tela que o Frivo já tem, e nada é inventado. Sem a permissão do financeiro, a linha do dinheiro e
- * o valor recebido não entram (a mesma regra do chat: quem não vê valor na tela não vê no resumo).
+ * o valor recebido não entram (a mesma regra do chat: quem não vê valor na tela não vê no resumo). O mesmo vale para
+ * OS, contratos, PMOC, orçamentos e contas a receber: sem a permissão ou com o módulo desligado, o número vem null e some.
  *
  * Desligado por padrão. Cada pessoa escolhe o canal (e-mail ou WhatsApp) e a hora (5h a 9h, de Brasília).
  */
@@ -47,11 +48,13 @@ export interface DadosResumo {
   empresa: string;
   /** O dia do resumo (hoje, em Brasília), AAAA-MM-DD */
   dia: string;
-  ontem: { concluidas: number; abertas: number; recebido: number | null };
-  hoje: { visitas: number; tecnicos: number; semVisita: number };
+  /** null = a pessoa não vê o assunto (não é zero: o número não aparece) */
+  ontem: { concluidas: number | null; abertas: number | null; recebido: number | null };
+  /** null = a pessoa não vê as OS (a linha não entra) */
+  hoje: { visitas: number; tecnicos: number; semVisita: number } | null;
   /** null = a pessoa não vê o financeiro (a linha não entra) */
-  dinheiro: { receberHoje: number; vencido: number; pagarHoje: number } | null;
-  risco: { osAtrasadas: number; contratosVencendo: number; pmocVencendo: number; orcamentosVencendo: number };
+  dinheiro: { receberHoje: number | null; vencido: number | null; pagarHoje: number } | null;
+  risco: { osAtrasadas: number | null; contratosVencendo: number | null; pmocVencendo: number | null; orcamentosVencendo: number | null };
   acoes: AcaoCandidata[];
 }
 
@@ -80,10 +83,10 @@ export function textoOntem(o: DadosResumo["ontem"]): string {
     o.concluidas ? plural(o.concluidas, "OS concluída", "OS concluídas") : null,
     o.abertas ? plural(o.abertas, "OS aberta", "OS abertas") : null,
     o.recebido ? `${brl(o.recebido)} recebidos` : null,
-  ], "sem OS concluída nem aberta");
+  ], o.concluidas === null ? "nada recebido" : "sem OS concluída nem aberta");
 }
 
-export function textoHoje(h: DadosResumo["hoje"]): string {
+export function textoHoje(h: NonNullable<DadosResumo["hoje"]>): string {
   if (!h.visitas) return h.semVisita ? `nenhuma visita; ${plural(h.semVisita, "técnico livre", "técnicos livres")}` : "nenhuma visita agendada";
   const base = `${plural(h.visitas, "visita", "visitas")} com ${plural(h.tecnicos, "técnico", "técnicos")}`;
   return h.semVisita ? `${base}; ${plural(h.semVisita, "técnico sem visita", "técnicos sem visita")}` : base;
@@ -94,7 +97,7 @@ export function textoDinheiro(d: NonNullable<DadosResumo["dinheiro"]>): string {
     d.receberHoje ? `${brl(d.receberHoje)} a receber hoje` : null,
     d.vencido ? `${brl(d.vencido)} vencidos` : null,
     d.pagarHoje ? `${brl(d.pagarHoje)} a pagar hoje` : null,
-  ], "nada a receber nem a pagar hoje");
+  ], d.receberHoje === null ? "nada a pagar hoje" : "nada a receber nem a pagar hoje");
 }
 
 export function textoRisco(r: DadosResumo["risco"]): string {
@@ -129,23 +132,27 @@ export interface Resumo {
 /** Uma variável do WhatsApp: uma linha só, curta, nunca vazia (a Meta recusa vazio e quebra de linha) */
 const variavel = (t: string) => (t.replace(/\s+/g, " ").trim() || "—").slice(0, 200);
 
+const SEM_ACESSO = "sem acesso";
+
 export function montarResumo(d: DadosResumo): Resumo {
-  const ontem = textoOntem(d.ontem);
-  const hoje = textoHoje(d.hoje);
+  // Sem nenhuma permissão do assunto, a linha não entra (dizer "nada em atraso" seria afirmar o que a pessoa não vê)
+  const visivel = (o: object) => Object.values(o).some((v) => v !== null);
+  const ontem = visivel(d.ontem) ? textoOntem(d.ontem) : null;
+  const hoje = d.hoje ? textoHoje(d.hoje) : null;
   const dinheiro = d.dinheiro ? textoDinheiro(d.dinheiro) : null;
-  const risco = textoRisco(d.risco);
+  const risco = visivel(d.risco) ? textoRisco(d.risco) : null;
   const acoes = escolherAcoes(d.acoes);
   const titulo = `Resumo da manhã · ${d.empresa} · ${rotuloDia(d.dia)}`;
   const linhas = [
     titulo,
-    `Ontem: ${ontem}.`,
-    `Hoje: ${hoje}.`,
+    ...(ontem ? [`Ontem: ${ontem}.`] : []),
+    ...(hoje ? [`Hoje: ${hoje}.`] : []),
     ...(dinheiro ? [`Dinheiro: ${dinheiro}.`] : []),
-    `Risco: ${risco}.`,
+    ...(risco ? [`Risco: ${risco}.`] : []),
     ...(acoes.length ? acoes.map((a, i) => `${i + 1}. ${a.texto}`) : ["Ações: nada urgente hoje."]),
   ].slice(0, MAX_LINHAS);
   const acoesWa = [0, 1, 2].map((i) => acoes[i]?.texto ?? (i === 0 ? "nada urgente hoje" : "—"));
-  const variaveis = [d.empresa, ontem, hoje, dinheiro ?? "sem acesso ao financeiro", risco, ...acoesWa].map(variavel);
+  const variaveis = [d.empresa, ontem ?? SEM_ACESSO, hoje ?? "sem acesso às OS", dinheiro ?? "sem acesso ao financeiro", risco ?? SEM_ACESSO, ...acoesWa].map(variavel);
   return { linhas, variaveis };
 }
 
