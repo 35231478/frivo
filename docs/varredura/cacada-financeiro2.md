@@ -59,3 +59,19 @@ FI2-1, FI2-2 e FI2-3 não têm tela. A data vem do seletor de data, e o resto é
 - **Agendador, "Próximo envio":** com mais de 10 "Enviar agora" no mesmo dia, depois do automático, a tela pode mostrar "hoje" de novo, porque a chave é procurada só nos 10 últimos do histórico. Só afeta a exibição.
 - **Excluir conta sem movimento:** contratos, recorrências e despesas de campo que apontam para ela ficam sem conta (`SetNull`), sem aviso.
 - **Agendador, planilha da DRE:** o "Acumulado" soma em float. A célula pode guardar 0,30000000000000004, mas a formatação mostra o valor certo.
+
+### 2ª volta: relatórios (agendador e pacote do contador)
+- **D-xx, o agendador mostra a lista inteira a quem vê um relatório agendável qualquer.**
+  - `listarAgendamentos` devolve todos os agendamentos da empresa, com destinatários, arquivos, pendências e erros. Quem não vê todos os relatórios de um agendamento só fica sem poder editá-lo (`podeEditar`).
+  - Exemplo: quem tem só Contas a receber vê que a "DRE + Margem diária" vai para os e-mails da diretoria, e o histórico desses envios.
+  - A lista para leitura é de propósito, então não mexi. Recomendação: listar só os agendamentos cujos relatórios a pessoa abre; ou, nos outros, esconder destinatários e histórico.
+- **Cron em uma execução de 300 s, com a chave do dia gravada antes de gerar.** Com muitos agendamentos, os últimos ficam sem sair no dia, e o que estava em andamento fica "Enviando" e bloqueia nova tentativa. O #1361 (Rotinas, sessão "Boletos") envolve esse cron: avisei aquela sessão.
+- **Pacote do contador:** passei à sessão de Contas a pagar (#1367) e à de Permissões (#1380), que mexem em `pacote-server.ts`:
+  - O link de 7 dias remonta o ZIP com os dados de agora, mesmo depois de o contador ser revogado.
+  - O pacote leva NFS-e de homologação como emitidas.
+  - Suspeitas: as rotas não conferem o módulo ligado, e um novo clique depois de queda de conexão manda o e-mail duas vezes.
+- **Sem defeito (conferido):**
+  - Agendador: editar, excluir e pausar conferem a empresa; o período é calculado em Brasília; o dia do mês vai até 28; a chave única impede envio duplicado do cron.
+  - CSV com `protegerFormula`.
+  - DRE por centro de custo fecha com a DRE geral.
+  - Margem por OS não conta em dobro.

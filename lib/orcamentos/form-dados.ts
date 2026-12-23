@@ -3,7 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { contextoDaOsParaNome, contextoOsSelect } from "@/lib/orcamentos/nome-server";
 import { destinatarioSugerido, padroesOrcamento } from "@/lib/orcamentos/padroes-server";
 import { equipamentosDaOs } from "@/lib/os/galeria-server";
-import { descricaoDosEquipamentos } from "@/lib/orcamentos/pendencia";
+import { vistoriaParaOrcamento } from "@/lib/orcamentos/vistoria-server";
+import { descricaoDaVistoria } from "@/lib/orcamentos/vistoria";
 import { sugestoesDaOsDeOrigem } from "@/lib/orcamentos/sugestoes-os-server";
 import { orcamentoDasOcorrencias } from "@/lib/ocorrencias/orcamento-server";
 import type { TipoOcorrencia } from "@/lib/ocorrencias/regras";
@@ -74,14 +75,17 @@ export async function dadosNovoOrcamento(empresaId: string, { clienteId, osId, o
     ? await orcamentoDasOcorrencias(empresaId, ocorrencias.ids, ocorrencias.tipos, { servicos: valor(servicos), produtos: valor(produtos) })
     : null;
   const clienteInicial = osContexto?.clienteId ?? daOcorrencias?.clienteId ?? clienteId ?? null;
-  const [padroes, sugerido, equipamentosOrigem, daOrigem] = await Promise.all([
+  const [padroes, sugerido, equipamentosOrigem, daOrigem, vistoria] = await Promise.all([
     padroesOrcamento(empresaId),
     clienteInicial && clientes.some((c) => c.id === clienteInicial)
       ? destinatarioSugerido(empresaId, clienteInicial, osContexto ? [osContexto.id] : [])
       : Promise.resolve(undefined),
     origem ? equipamentosDaOs(empresaId, origem.id) : Promise.resolve([]),
     origem ? sugestoesDaOsDeOrigem(empresaId, origem, { servicos: valor(servicos), produtos: valor(produtos) }) : Promise.resolve(null),
+    // Da vistoria: os ambientes medidos no app, os itens que eles pedem e as fotos que vão na proposta
+    origem ? vistoriaParaOrcamento(empresaId, origem, { servicos: valor(servicos), produtos: valor(produtos) }) : Promise.resolve(null),
   ]);
+  const itensDaOrigem = vistoria ? vistoria.juntar(daOrigem?.itens ?? []) : daOrigem?.itens;
   // O local das ocorrências manda no "Para:"
   const destinatarioInicial = sugerido && daOcorrencias?.unidadeId ? { ...sugerido, unidadeId: daOcorrencias.unidadeId } : sugerido;
 
@@ -98,10 +102,12 @@ export async function dadosNovoOrcamento(empresaId: string, { clienteId, osId, o
     contextoNome: contextoDaOsParaNome(osContexto),
     /** R5: a OS de onde o orçamento nasce e a descrição já com os equipamentos dela (pode editar) */
     osOrigem: origem ? { id: origem.id, numero: origem.numero } : undefined,
-    descricaoInicial: origem ? descricaoDosEquipamentos(origem.numero, equipamentosOrigem) : daOcorrencias?.descricao,
+    descricaoInicial: origem ? descricaoDaVistoria(origem.numero, vistoria?.medidas ?? [], equipamentosOrigem) : daOcorrencias?.descricao,
     /** R5: o nome já escrito do contexto da OS e os itens do catálogo que ela pede (lib/orcamentos/sugestoes-os) */
-    nomeInicial: daOrigem?.nome ?? daOcorrencias?.nome,
-    itensDaOs: daOrigem?.itens ?? daOcorrencias?.itens,
+    nomeInicial: vistoria?.nome ?? daOrigem?.nome ?? daOcorrencias?.nome,
+    itensDaOs: itensDaOrigem ?? daOcorrencias?.itens,
+    /** Vistoria: quantas fotos dela entram na proposta ao criar (lib/orcamentos/fotos-vistoria-server) */
+    fotosDaVistoria: vistoria?.fotos ?? 0,
     /** A34: as ocorrências que ficam ligadas ao orçamento ao criar */
     ocorrencias: daOcorrencias ? { ids: daOcorrencias.ids, resumo: daOcorrencias.resumo } : undefined,
     /** Alíquota de ISS da empresa hoje (%): sem cidade na regra, o orçamento novo nasce com ela */

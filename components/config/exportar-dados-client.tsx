@@ -7,7 +7,8 @@ import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { formatarDataHora } from "@/lib/utils";
 import { ehParte, ROTULO_PARTE, PARTES, type Parte } from "@/lib/exportacao/arquivos";
 import { tamanhoLegivel } from "@/lib/contador/pacote";
-import { emAndamento, ROTULO_SITUACAO, VALIDADE_DIAS, type ExportacaoTela, type SituacaoNaTela } from "@/lib/exportacao/segundo-plano-regras";
+import { ExportacaoCompleta } from "@/components/config/exportacao-completa";
+import { emAndamento, MSG_SO_QUEM_GEROU, PARTE_COMPLETA, ROTULO_COMPLETA, ROTULO_SITUACAO, VALIDADE_DIAS, type ExportacaoTela, type SituacaoNaTela } from "@/lib/exportacao/segundo-plano-regras";
 
 const URL_LISTA = "/api/configuracoes/exportar-dados";
 export const hrefArquivo = (id: string) => `${URL_LISTA}/${id}/arquivo`;
@@ -32,7 +33,7 @@ function baixadoPor(e: ExportacaoTela): string | null {
  * Configurações › Exportar dados (só o administrador): pedir a exportação (tudo ou uma parte, com ou sem fotos), que
  * fica pronta em segundo plano; a lista com a situação de cada uma, o link enquanto vale e quem baixou.
  */
-export function ExportarDadosClient({ inicial }: { inicial: ExportacaoTela[] }) {
+export function ExportarDadosClient({ inicial, usuarioId, confirmarCom }: { inicial: ExportacaoTela[]; usuarioId: string; confirmarCom: "senha" | "codigo" }) {
   const [lista, setLista] = useState(inicial);
   const [parte, setParte] = useState<Parte>("tudo");
   const [fotos, setFotos] = useState(true);
@@ -90,8 +91,8 @@ export function ExportarDadosClient({ inicial }: { inicial: ExportacaoTela[] }) 
             <DatabaseBackup className="w-5 h-5" aria-hidden />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-ink">Todos os dados da empresa</p>
-            <p className="text-xs text-ink-muted mt-0.5">Clientes, equipamentos, OS com fotos, contratos e financeiro. Gerado em segundo plano.</p>
+            <p className="text-sm font-semibold text-ink">Cadastros, operação e financeiro</p>
+            <p className="text-xs text-ink-muted mt-0.5">Planilhas de clientes, equipamentos, OS, contratos e contas, sem salários nem documentos pessoais.</p>
           </div>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="radiogroup" aria-label="O que exportar">
@@ -120,6 +121,8 @@ export function ExportarDadosClient({ inicial }: { inicial: ExportacaoTela[] }) 
         <p className="text-xs text-ink-muted">O link para baixar vale {VALIDADE_DIAS} dias. Cada download fica registrado.</p>
       </div>
 
+      <ExportacaoCompleta confirmarCom={confirmarCom} ocupado={pedindo || andando} aoPedir={carregar} />
+
       <div className="card p-0 overflow-hidden" data-exportar-historico>
         <p className="text-sm font-semibold text-ink px-4 pt-4 pb-2">Exportações</p>
         {lista.length === 0 ? (
@@ -128,7 +131,10 @@ export function ExportarDadosClient({ inicial }: { inicial: ExportacaoTela[] }) 
           <ul className="divide-y divide-surface-linha">
             {lista.map((e) => {
               const por = baixadoPor(e);
-              const detalhe = [ehParte(e.parte) ? ROTULO_PARTE[e.parte] : e.parte];
+              const completa = e.parte === PARTE_COMPLETA;
+              const oQueFaltou = completa ? (e.avisos.length === 1 ? "Um arquivo estava indisponível" : `${e.avisos.length} arquivos estavam indisponíveis`)
+                : e.avisos.length === 1 ? "Uma foto estava indisponível" : `${e.avisos.length} fotos estavam indisponíveis`;
+              const detalhe = [completa ? ROTULO_COMPLETA : ehParte(e.parte) ? ROTULO_PARTE[e.parte] : e.parte];
               if (e.comFotos) detalhe.push("com fotos");
               if (e.tamanhoBytes) detalhe.push(tamanhoLegivel(e.tamanhoBytes));
               if (e.situacao === "PRONTA" && e.expiraEm) detalhe.push(`vale até ${formatarDataHora(e.expiraEm)}`);
@@ -145,10 +151,13 @@ export function ExportarDadosClient({ inicial }: { inicial: ExportacaoTela[] }) 
                   {e.situacao === "FALHOU" && e.erro && <p className="text-xs text-atrasado-texto" data-exportacao-erro>{e.erro}</p>}
                   {e.avisos.length > 0 && (
                     <p className="text-xs text-atencao-texto" data-exportacao-avisos>
-                      {e.avisos.length === 1 ? "Uma foto estava indisponível" : `${e.avisos.length} fotos estavam indisponíveis`} na hora: {e.avisos.slice(0, 3).join("; ")}{e.avisos.length > 3 ? "…" : ""}
+                      {oQueFaltou} na hora: {e.avisos.slice(0, 3).join("; ")}{e.avisos.length > 3 ? "…" : ""}
                     </p>
                   )}
-                  {e.situacao === "PRONTA" && (
+                  {e.situacao === "PRONTA" && completa && e.usuarioId !== usuarioId && (
+                    <p className="text-xs text-ink-muted" data-exportacao-de-outro>{MSG_SO_QUEM_GEROU}</p>
+                  )}
+                  {e.situacao === "PRONTA" && (!completa || e.usuarioId === usuarioId) && (
                     <a href={hrefArquivo(e.id)} className="btn-secondary inline-flex items-center justify-center gap-1.5 min-h-[44px] w-full sm:w-auto" data-baixar-exportacao={e.id}>
                       <Download className="w-4 h-4" aria-hidden /> Baixar
                     </a>

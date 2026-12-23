@@ -4,6 +4,8 @@
  * Tudo da empresa de quem chama: cartão de outra empresa = não encontrado.
  */
 import { prisma } from "@/lib/prisma";
+import { juntarFolhaDoCaixa } from "@/lib/financeiro/sigilo-folha";
+import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 import { hojeBR, lerPeriodo } from "@/lib/periodo";
 import { movimentosRealizados } from "@/lib/financeiro/movimentos";
 import { fontesDoRealizado, type Db } from "@/lib/financeiro/movimentos-server";
@@ -16,7 +18,7 @@ export type FaturasDaConta =
   | { ok: true; faturas: Fatura[]; hoje: string; dias: { diaFechamento: number; diaVencimento: number } }
   | { ok: false; motivo: "NAO_ENCONTRADA" | "NAO_E_CARTAO" | "SEM_DIAS"; erro: string };
 
-export async function faturasDaConta(empresaId: string, contaId: string, agora = new Date(), db: Db = prisma): Promise<FaturasDaConta> {
+export async function faturasDaConta(empresaId: string, contaId: string, agora = new Date(), db: Db = prisma, semFolha = false): Promise<FaturasDaConta> {
   const c = await db.contaBancaria.findFirst({ where: { id: contaId, empresaId }, select: { tipo: true, diaFechamento: true, diaVencimento: true } });
   if (!c) return { ok: false, motivo: "NAO_ENCONTRADA", erro: "Conta não encontrada." };
   if (c.tipo !== "CARTAO_CREDITO") return { ok: false, motivo: "NAO_E_CARTAO", erro: MSG_FATURA.naoECartao };
@@ -30,7 +32,8 @@ export async function faturasDaConta(empresaId: string, contaId: string, agora =
     where: { empresaId, contaDestinoId: contaId, excluidaEm: null, faturaMes: { not: null } }, select: { id: true, faturaMes: true },
   });
   const faturaDe = new Map(ligadas.map((t) => [`te-${t.id}`, t.faturaMes]));
-  const movimentos = movimentosRealizados(fontes, null).filter((m) => m.contaBancariaId === contaId)
+  // Sem a permissão Folha, a despesa de folha paga no cartão entra junta por dia, como na aba Movimentações
+  const movimentos = juntarFolhaDoCaixa(movimentosRealizados(fontes, null).filter((m) => m.contaBancariaId === contaId), await folhaOculta(empresaId, semFolha, db))
     .map((m) => (faturaDe.has(m.id) ? { ...m, faturaMes: faturaDe.get(m.id) } : m));
   const dias = { diaFechamento: c.diaFechamento, diaVencimento: c.diaVencimento };
   return { ok: true, faturas: faturasDoCartao(movimentos, dias, hoje), hoje, dias };

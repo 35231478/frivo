@@ -16,6 +16,7 @@ import {
   AVISO_ORCAMENTO_AO_CONCLUIR, OBS_ORCAMENTO_MAX, ROTULO_PRECISA_ORCAMENTO, obsOrcamento, type PrecisaOrcamento,
 } from "@/lib/tecnico/precisa-orcamento";
 import { defeitosDaAtividade, desmarcouOrcamento, guardarDesmarcouOrcamento, sugereOrcamento, textoDefeitos } from "@/lib/tecnico/orcamento-situacao";
+import { contarAmbientes } from "@/lib/tecnico/medidas";
 import type { ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
 
 type Registrar = (ops: NovaOperacao[]) => Promise<void>;
@@ -36,8 +37,8 @@ export function AvisoOrcamentoAoConcluir({ className }: { className?: string }) 
   );
 }
 
-/** O campo da observação (o mesmo no menu e no concluir) */
-function CampoObservacao({ valor, onChange }: { valor: string; onChange: (v: string) => void }) {
+/** O campo da observação (o mesmo no menu, no concluir e na vistoria) */
+export function CampoObservacao({ valor, onChange }: { valor: string; onChange: (v: string) => void }) {
   return (
     <>
       <label className="block space-y-1">
@@ -123,7 +124,12 @@ export function orcamentoDaConclusao(x: ExecucaoTela, e: EscolhaOrcamento): Prec
 }
 
 export function OrcamentoNaConclusao({ x, valor, onChange }: { x: ExecucaoTela; valor: EscolhaOrcamento; onChange: (e: EscolhaOrcamento) => void }) {
-  if (x.orcamento?.aoConcluir) return <AvisoOrcamentoAoConcluir />;
+  if (x.orcamento?.aoConcluir) return (
+    <div className="space-y-1" data-orcamento-vistoria>
+      <AvisoOrcamentoAoConcluir />
+      <p className="text-sm font-semibold text-ink" data-ambientes-medidos={x.orcamento.medidas?.length ?? 0}>{contarAmbientes(x.orcamento.medidas?.length ?? 0)}</p>
+    </div>
+  );
   // Item 4: o porquê da marcação automática, em rótulo e número ("Sugestão 1 em Atenção"), só enquanto ela vale
   const porque = valor.sugerido && valor.marcado ? textoDefeitos(defeitosDaAtividade(x)) : null;
   function mudar(marcado: boolean) {

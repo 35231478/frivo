@@ -84,7 +84,7 @@ const paraConc = (p: PedidoSel): PedidoConc => ({
 export async function pedidosCandidatos(db: Db, empresaId: string, nota: Pick<NotaConc, "dataEmissao">): Promise<PedidoConc[]> {
   const pedidos = await db.pedidoCompraInterno.findMany({
     where: { empresaId, status: { in: [...PEDIDO_ABERTO_PARA_NF] }, criadoEm: { lte: new Date(nota.dataEmissao.getTime() + DIA) } },
-    select: SELECT_PEDIDO_CONC, orderBy: { criadoEm: "desc" }, take: 200,
+    select: SELECT_PEDIDO_CONC, orderBy: { criadoEm: "desc" },
   });
   return pedidos.map(paraConc);
 }
