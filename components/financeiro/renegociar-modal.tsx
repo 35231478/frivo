@@ -58,6 +58,9 @@ function CampoTotal({ total, onChange, desabilitado }: { total: number; onChange
   return <InputDinheiro valor={v} onChange={setV} onBlur={valer} onKeyDown={(e) => { if (e.key === "Enter") valer(); }} disabled={desabilitado} aria-label="Total renegociado" data-total-renegociado />;
 }
 
+const textoCancelarBoletos = (numeros: string[]) =>
+  `${numeros.join(", ")}: o cliente deixa de conseguir pagar ${numeros.length === 1 ? "por ele" : "por eles"}.`;
+
 /**
  * Renegociar, na tela toda e em quatro passos como no Conta Azul: forma de pagamento (contas, total, parcelas), lembrete
  * (e o desconto de quem paga antes), emitir (a conferência) e concluir (emitir e enviar as cobranças novas). Só o
@@ -76,7 +79,8 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
   const [vencimento, setVencimento] = useState(chaveHojeBR(30));
   const [qtd, setQtd] = useState(MIN_PARCELAS + 1);
   const [primeiro, setPrimeiro] = useState(chaveHojeBR(30));
-  const [plano, setPlano] = useState<ParcelaRenegociada[]>([]);
+  // As parcelas e o total para o qual foram montadas
+  const [montado, setMontado] = useState<{ total: number; parcelas: ParcelaRenegociada[] }>({ total: 0, parcelas: [] });
   const [forma, setForma] = useState("");
   const [contaBancariaId, setContaBancariaId] = useState("");
   const [antecipado, setAntecipado] = useState<DescontoAntecipado | null>(null);
@@ -99,9 +103,11 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
 
   const marcadas = useMemo(() => (lista ?? []).filter((c) => escolhidas.has(c.id)), [lista, escolhidas]);
   const { saldo, total } = totalRenegociacao(marcadas.map((c) => c.saldo), enc);
-  const refazer = (t: number, n: number, d: string, datas: boolean) => { if (t > 0 && d) setPlano((p) => refazerParcelas(p, t, n, d, datas)); };
-  // Mudou o total: os valores se refazem, e o que cada parcela tem de próprio fica
-  useEffect(() => { refazer(total, qtd, primeiro, false); }, [total]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Mudou o total: os valores se refazem na hora (num efeito, o plano ficava um instante inválido, o Continuar apagava no
+  // meio do clique e o clique se perdia), e o que cada parcela tem de próprio fica
+  const plano = montado.total === total || !(total > 0) || !primeiro ? montado.parcelas : refazerParcelas(montado.parcelas, total, qtd, primeiro, false);
+  const mudarPlano = (parcelas: ParcelaRenegociada[]) => setMontado({ total, parcelas });
+  const refazer = (n: number, d: string) => { if (total > 0 && d) mudarPlano(refazerParcelas(plano, total, n, d, true)); };
 
   const planoFinal: ParcelaRenegociada[] = parcelado ? plano : [{ vencimento, valor: total }];
   const somas = somarEncargos(enc, planoFinal);
@@ -157,7 +163,7 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
     if (invalido) { setErro(invalido); return; }
     if (comBoleto.length && !(await confirmar({
       titulo: comBoleto.length === 1 ? "Cancelar o boleto antigo?" : `Cancelar os ${comBoleto.length} boletos antigos?`,
-      mensagem: `${comBoleto.map((c) => c.numero).join(", ")}: o cliente deixa de conseguir pagar por eles.`,
+      mensagem: textoCancelarBoletos(comBoleto.map((c) => c.numero)),
       perigo: true, confirmarTexto: "Cancelar e renegociar", cancelarTexto: "Voltar",
     }))) return;
     setErro(""); setSalvando(emitir ? "emitir" : "renegociar");
@@ -203,8 +209,9 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
     <FormField label={`${rotulo} (R$)`}><InputDinheiro valor={enc[k] || null} onChange={(v) => setEnc((e) => ({ ...e, [k]: v ?? 0 }))} aria-label={rotulo} /></FormField>
   );
 
-  const nomeForma = (f?: string | null) => (f ? LABELS_FORMA_PAGAMENTO[f] ?? f : forma ? LABELS_FORMA_PAGAMENTO[forma] ?? forma : "A mesma das contas");
-  const nomeConta = (id?: string | null) => ctx?.contasBancarias.find((c) => c.id === (id || contaBancariaId))?.nome ?? "A mesma das contas";
+  // Só o que foi escolhido aqui; o resto vem das contas de origem
+  const nomeForma = (f?: string | null) => { const x = f || forma; return x ? LABELS_FORMA_PAGAMENTO[x] ?? x : null; };
+  const nomeConta = (id?: string | null) => ctx?.contasBancarias.find((c) => c.id === (id || contaBancariaId))?.nome ?? null;
 
   const bloqueioDoPasso = passo === 0 ? invalido : passo === 1 ? invDesconto : null;
   return (
@@ -217,11 +224,11 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
       ) : (
         <>
           <Button variant={semBoleto ? "primary" : "secondary"} loading={salvando === "renegociar"} disabled={!!salvando || !!invalido} onClick={() => void renegociar(false)} data-confirmar-renegociar>
-            <Handshake className="w-4 h-4" /> Renegociar {formatarMoeda(somas.aReceber)}
+            <Handshake className="w-4 h-4 hidden sm:block" /> <span>Renegociar<span className={semBoleto ? "" : "hidden sm:inline"}> {formatarMoeda(somas.aReceber)}</span></span>
           </Button>
           {!semBoleto && (
             <Button loading={salvando === "emitir"} disabled={!!salvando || !!invalido} onClick={() => void renegociar(true)} data-renegociar-emitir>
-              <FileText className="w-4 h-4" /> Renegociar e emitir cobrança
+              <FileText className="w-4 h-4 hidden sm:block" /> <span>Renegociar e emitir<span className="hidden sm:inline"> cobrança</span></span>
             </Button>
           )}
         </>
@@ -308,8 +315,8 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
               {!parcelado && <FormField label="Vencimento" required><InputData value={vencimento} onChange={setVencimento} aria-label="Vencimento" /></FormField>}
             </div>
             {parcelado && (total > 0 && marcadas.length
-              ? <ParcelasDaRenegociacao total={total} plano={plano} onChange={setPlano} contas={ctx?.contasBancarias ?? []}
-                  qtd={qtd} onQtd={(n) => { setQtd(n); refazer(total, n, primeiro, true); }} primeiro={primeiro} onPrimeiro={(d) => { setPrimeiro(d); refazer(total, qtd, d, true); }} />
+              ? <ParcelasDaRenegociacao total={total} plano={plano} onChange={mudarPlano} contas={ctx?.contasBancarias ?? []}
+                  qtd={qtd} onQtd={(n) => { setQtd(n); refazer(n, primeiro); }} primeiro={primeiro} onPrimeiro={(d) => { setPrimeiro(d); refazer(qtd, d); }} />
               : <p className="text-sm text-ink-muted" data-parcelar-sem-valor>Escolha as contas para dividir o total.</p>)}
           </section>
           {invalido && marcadas.length > 0 && <p role="alert" className="text-sm text-atrasado-texto" data-invalido-renegociacao>{invalido}</p>}
@@ -364,7 +371,7 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
                     <span className="text-ink">{planoFinal.length > 1 && <span className="text-ink-muted tabular-nums">{rotuloNoConjunto(i + 1, planoFinal.length)} · </span>}vence {formatarData(p.vencimento)}</span>
                     <span className="font-semibold tabular-nums text-ink">{formatarMoeda(valorDaParcela(p))}</span>
                     <span className="basis-full text-xs text-ink-muted">
-                      {[p.descricao?.trim(), `Forma: ${nomeForma(p.formaPagamento)}`, `Conta: ${nomeConta(p.contaBancariaId)}`, desc > 0 ? `até o vencimento, desconto de ${formatarMoeda(desc)}` : null].filter(Boolean).join(" · ")}
+                      {[p.descricao?.trim(), nomeForma(p.formaPagamento), nomeConta(p.contaBancariaId), desc > 0 ? `até o vencimento, desconto de ${formatarMoeda(desc)}` : null].filter(Boolean).join(" · ")}
                     </span>
                   </li>
                 );

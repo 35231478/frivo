@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useCamadaModal } from "@/components/ui/modal";
 import { Stepper } from "@/components/ui/stepper";
@@ -28,7 +29,8 @@ export function JanelaCheia({ titulo, passos, atual, onFechar, esquerda, direita
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const fechar = useCamadaModal(true, onFechar, ref);
-  return (
+  // No corpo da página: aberta de dentro de um painel (Editar), ficava escondida atrás dele
+  return createPortal(
     <div className={cn("fixed inset-0 text-left whitespace-normal", CAMADA.modal)} role="dialog" aria-modal="true" aria-label={titulo} data-janela-cheia {...dados}>
       <div ref={ref} tabIndex={-1} className="h-full flex flex-col bg-surface-page focus:outline-none" data-painel-modal>
         <header className="shrink-0 bg-white border-b border-surface-border" data-cabecalho-janela>
@@ -50,6 +52,7 @@ export function JanelaCheia({ titulo, passos, atual, onFechar, esquerda, direita
           </div>
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

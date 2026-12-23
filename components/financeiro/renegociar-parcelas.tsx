@@ -14,7 +14,7 @@ import {
 
 const QTDS = Array.from({ length: MAX_PARCELAS_RENEGOCIACAO - MIN_PARCELAS + 1 }, (_, i) => i + MIN_PARCELAS);
 /** As colunas do computador; abaixo disso, cada parcela é um cartão com os rótulos */
-const GRADE = "xl:grid xl:grid-cols-[3rem_8.5rem_5rem_7rem_6rem_6rem_6rem_7rem_8.5rem_9rem_minmax(8rem,1fr)] xl:gap-2 xl:items-center";
+const GRADE = "xl:grid xl:grid-cols-[2.5rem_8.5rem_4.5rem_6.5rem_5.5rem_5.5rem_5.5rem_6.5rem_7.5rem_7.5rem_minmax(6.5rem,1fr)] xl:gap-2 xl:items-center";
 const CABECALHO = ["Nº", "Vencimento", "%", "Valor (R$)", "Juros (R$)", "Multa (R$)", "Desconto (R$)", "A receber", "Forma", "Conta", "Descrição"];
 
 /** As parcelas iguais de novo, sem perder o que cada uma já tinha de próprio (a data só muda se `datas`) */
@@ -43,6 +43,7 @@ export function ParcelasDaRenegociacao({ total, plano, onChange, qtd, onQtd, pri
 }) {
   const mudar = (i: number, p: Partial<ParcelaRenegociada>) => onChange(plano.map((x, k) => (k === i ? { ...x, ...p } : x)));
   const soma = somaParcelas(plano);
+  const aReceber = somaParcelas(plano.map((p) => ({ valor: valorDaParcela(p) })));
   const bate = Math.round(soma * 100) === Math.round(total * 100);
   return (
     <div className="space-y-3" data-editor-parcelas>
@@ -98,7 +99,7 @@ export function ParcelasDaRenegociacao({ total, plano, onChange, qtd, onQtd, pri
         })}
         <div className="flex items-center justify-between gap-3 px-3 py-2 border-t border-surface-border bg-surface-alt rounded-b-lg text-sm">
           <span className="text-ink-muted">Soma das parcelas</span>
-          <span className={cn("font-semibold tabular-nums", bate ? "text-ink" : "text-atrasado-texto")} data-soma-parcelas>{formatarMoeda(soma)}{!bate && ` de ${formatarMoeda(total)}`}</span>
+          <span className={cn("font-semibold tabular-nums", bate ? "text-ink" : "text-atrasado-texto")} data-soma-parcelas>{formatarMoeda(soma)}{!bate && ` de ${formatarMoeda(total)}`}{bate && aReceber !== soma && ` · a receber ${formatarMoeda(aReceber)}`}</span>
         </div>
       </div>
     </div>

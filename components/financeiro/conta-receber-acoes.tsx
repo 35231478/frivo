@@ -5,6 +5,7 @@ import { AvisoConciliado, lerBloqueioConciliado, MSG_LINHA_VOLTOU, type Bloqueio
 import { confirmar, toast } from "@/components/ui/avisos";
 import { useEffect, useRef, useState } from "react";
 import { useDescartarEdicoes } from "@/components/financeiro/detalhe/use-descartar-edicoes";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { whatsappLink, formatarMoeda, formatarData, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
@@ -337,12 +338,17 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
         <ExcluirConta conta={conta} onPronto={pronto} onCancelar={fechar} />
       </Modal>
       {/* Marcar perda: do menu (Voltar fecha) ou de dentro do "Editar" (Voltar retorna ao Editar); reverter, do Editar */}
-      <Modal aberto={modal === "perda"} onFechar={fechar} titulo={`Marcar ${conta.numero} como perda`} tamanho="sm">
-        <MarcarPerda conta={conta} onPronto={pronto} onCancelar={fechar} />
-      </Modal>
-      <Modal aberto={modal === "reverterPerda"} onFechar={fechar} titulo={`Reverter perda — ${conta.numero}`}>
-        <ReverterPerda conta={conta} onPronto={pronto} onCancelar={fechar} />
-      </Modal>
+      {/* Marcar e reverter perda abrem também de dentro do Editar: no corpo da página, ficam por cima do painel dele */}
+      {modal === "perda" && createPortal(
+        <Modal aberto={modal === "perda"} onFechar={fechar} titulo={`Marcar ${conta.numero} como perda`} tamanho="sm">
+          <MarcarPerda conta={conta} onPronto={pronto} onCancelar={fechar} />
+        </Modal>,
+        document.body)}
+      {modal === "reverterPerda" && createPortal(
+        <Modal aberto={modal === "reverterPerda"} onFechar={fechar} titulo={`Reverter perda — ${conta.numero}`}>
+          <ReverterPerda conta={conta} onPronto={pronto} onCancelar={fechar} />
+        </Modal>,
+        document.body)}
       <Modal aberto={modal === "estornar"} onFechar={fechar} titulo={`Estornar recebimento — ${conta.numero}`}>
         <EstornarRecebimento conta={conta} inicial={estornoInicial} onPronto={pronto} onCancelar={fechar} />
       </Modal>

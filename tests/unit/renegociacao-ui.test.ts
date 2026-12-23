@@ -246,7 +246,10 @@ describe("janela Renegociar (tela toda, quatro passos)", () => {
     await abrir();
     const total = $("[data-total-renegociado]") ?? $('input[aria-label="Total renegociado"]');
     await act(async () => { (total as HTMLElement).focus(); }); // o 1º campo (Juros) estava com o foco
-    await digitar(total, "550"); await sair(total);
+    await digitar(total, "550");
+    // Ainda digitando: as parcelas já seguem o total, e o Continuar não apaga no meio do clique
+    expect($<HTMLButtonElement>("[data-passo-seguinte]")!.disabled).toBe(false);
+    await sair(total);
     expect($<HTMLInputElement>('input[aria-label="Desconto"]')!.value).toBe("50,00");
     await digitar(total, "640"); await sair(total);
     expect($<HTMLInputElement>('input[aria-label="Desconto"]')!.value).toBe("");
