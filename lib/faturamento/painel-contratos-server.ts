@@ -90,7 +90,10 @@ export async function painelFaturamentoContratos(empresaId: string, ano: number,
   }) : [];
   const cobrancasDe = (medicaoId: string | null) => contas
     .filter((c) => medicaoId && (c.medicaoId === medicaoId || c.lancamento?.medicaoId === medicaoId))
-    .map((c) => ({ id: c.id, numero: c.numero, boleto: c.boletoStatus ?? null, pedido: pedidoNaTela(c)?.rotulo ?? null }));
+    .map((c) => {
+      const pedido = pedidoNaTela(c)?.rotulo;
+      return { id: c.id, numero: c.numero, boleto: c.boletoStatus ?? null, ...(pedido ? { pedido } : {}) };
+    });
 
   const porContrato = new Map(execucoes.map((e) => [e.contratoId, e]));
   const linhas: LinhaFaturamentoContrato[] = [];

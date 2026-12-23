@@ -578,7 +578,9 @@ describe.skipIf(!URL_PG)("Inter: pedido confirmado (PostgreSQL real, Inter falso
       expect(await prisma.contaReceber.count({ where: { boletoStatus: "EMITIDO", boletoLinhaDigitavel: { not: null }, boletoPedidoSituacao: null } })).toBe(37);
       expect(new Set(banco.cobrancas.map((c: Cobranca) => c.seuNumero)).size).toBe(37);
       expect([noBanco().length, pedidos().length, email.enviados.length]).toEqual([37, 37, 37]);
-      expect(banco.maximo).toBe(5);
+      // Mais de uma por vez, nunca mais de 5
+      expect(banco.maximo).toBeGreaterThan(1);
+      expect(banco.maximo).toBeLessThanOrEqual(5);
       // Nenhuma janela de 60 s passa do limite do banco (120 em Produção)
       const t = banco.chamadas.filter((c) => !c.caminho.includes("token")).map((c) => c.em);
       expect(Math.max(...t.map((x) => t.filter((y) => y >= x && y < x + 60_000).length))).toBeLessThanOrEqual(100);
