@@ -71,7 +71,7 @@ describe("o dia e o valor digitado", () => {
     expect(DIAS_MAX_ATRAS).toBe(60);
     expect(dataDespesaValida("2026-09-28", "2026-11-27")).toBeNull(); // 60 dias
     expect(dataDespesaValida("2026-09-27", "2026-11-27")).toBe("Despesa com mais de 60 dias: fale com o escritório.");
-    expect(dataDespesaValida("27/11/2026", "2026-11-27")).toBe("Data inválida. Confira o campo.");
+    expect(dataDespesaValida("27/11/2026", "2026-11-27")).toBe("Data inválida.");
   });
   it("lê o jeito brasileiro: '187,40', 'R$ 1.234,50', '18'; lixo é NaN", () => {
     expect(lerValor("187,40")).toBe(187.4);
