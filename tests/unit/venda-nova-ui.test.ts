@@ -315,7 +315,7 @@ describe("Criar venda e venda aprovada", () => {
     await salvar();
     expect(put()).toMatchObject({ dataVenda: "2026-11-01" });
     expect(aprovacoes()).toHaveLength(0);
-    expect(rota.replace).toContain("/orcamentos/o9");
+    expect(foiPara).toContain("/orcamentos/o9");
   });
 });
 

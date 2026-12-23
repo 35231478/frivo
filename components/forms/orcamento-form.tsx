@@ -828,7 +828,7 @@ export function OrcamentoForm({
       // Venda aprovada: o servidor já refez a OS e a cobrança; o aviso diz o que ficou para a pessoa conferir
       if (aprovada) {
         if (saved?.vendaEditada?.aviso) guardarAvisoDoEnvio(saved.id, { tipo: "erro", msg: saved.vendaEditada.aviso });
-        router.replace(`/orcamentos/${saved.id}${aoAbrir}`); router.refresh();
+        abrirFichaCriada(`/orcamentos/${saved.id}${aoAbrir}`, { substituir: true });
         return;
       }
       // Venda avulsa / venda recorrente direta: o salvar registra a aprovação (o mesmo "Cliente aprovou" da tela do
@@ -840,13 +840,12 @@ export function OrcamentoForm({
         const destino = await registrarVendaDireta(saved.id, modoVenda, clienteSel ? (clienteSel.nomeFantasia || clienteSel.nome) : "Cliente");
         if (destino.aviso) guardarAvisoDoEnvio(saved.id, { tipo: "erro", msg: destino.aviso });
         const ir = destino.contratoId ? `/contratos/${destino.contratoId}` : `/orcamentos/${saved.id}${destino.aviso ? "" : aoAbrir}`;
-        if (mode === "novo") abrirFichaCriada(ir, { substituir: true });
-        else { router.replace(ir); router.refresh(); }
+        abrirFichaCriada(ir, { substituir: true });
         return;
       }
       // replace: o formulário sai do histórico, e o X/Esc do orçamento salvo não volta para ele (CO-01)
-      if (mode === "novo") abrirFichaCriada(`/orcamentos/${saved.id}`, { substituir: true });
-      else { router.replace(`/orcamentos/${saved.id}`); router.refresh(); }
+      // Carregada de novo, a ficha abre sobre a lista; pelo router, o Editar ficava parado atrás dela
+      abrirFichaCriada(`/orcamentos/${saved.id}`, { substituir: true });
     } catch {
       erros.definirGeral("Sem conexão. Tente de novo.");
       erros.focar();

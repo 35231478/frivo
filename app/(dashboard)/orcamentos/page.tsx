@@ -7,7 +7,7 @@ import { temAcaoMassa } from "@/lib/acoes-massa/acoes";
 import type { Metadata } from "next";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
-import { CARDS_PERIODO_ORCAMENTOS, condCardPeriodoOrcamentos, condPeriodoOrcamentos, whereListaOrcamentos } from "@/lib/listas/filtros";
+import { CARDS_PERIODO_ORCAMENTOS, condCardPeriodoOrcamentos, condNegociacao, condPeriodoOrcamentos, whereListaOrcamentos } from "@/lib/listas/filtros";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { FaixaOrcamentos, VerTodoPeriodo, type ResumoOrcamentos } from "@/components/orcamento/orcamentos-periodo";
@@ -88,10 +88,10 @@ export default async function OrcamentosPage({
   const aFaturar = await condListaAFaturar(empresaId, sp, agora);
   const lista = comEscopo(whereListaOrcamentos(empresaId, sp, periodo, agora, diasVencendo ?? undefined), escopo);
   const where = aFaturar ? { AND: [lista, aFaturar] } : lista;
-  // Cards de funil: só o período (busca e demais filtros mexem só na lista)
+  // Cards de funil: o período, o tipo de negociação e o tipo de item (busca e demais filtros mexem só na lista)
   const noPeriodo = condPeriodoOrcamentos(periodo);
   const soma = (c: string) => prisma.orcamento.aggregate({
-    where: { empresaId, AND: [noPeriodo ?? {}, condCardPeriodoOrcamentos(c, agora) ?? {}, escopo] as object[] },
+    where: { empresaId, AND: [noPeriodo ?? {}, ...condNegociacao(sp), condCardPeriodoOrcamentos(c, agora) ?? {}, escopo] as object[] },
     _sum: { totalGeral: true }, _count: true,
   });
 
