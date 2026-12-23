@@ -56,6 +56,7 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/api/portal/ocorrencias/[id]/foto/route.ts": { usa: ["ondeAtencaoDoCliente(sessao.user)"], por: "a ocorrência de outro local é 404" },
   "app/api/portal/pmocs/[id]/art/route.ts": { usa: ["g.locais"], por: "o plano de outro local é 404" },
   "app/api/portal/pmocs/[id]/documento/route.ts": { usa: ["g.locais"], por: "o plano de outro local é 404" },
+  "app/api/portal/pmocs/[id]/relatorio-mensal/route.ts": { usa: ["g.locais"], por: "o plano de outro local é 404 (o registro do mês, fiscalização)" },
   "app/api/portal/laudos/[id]/arquivo/route.ts": { usa: ["g.locais"], por: "o laudo de outro local é 404" },
   "app/api/portal/contratos/[id]/relatorio-mensal/route.ts": { usa: ["escopoDoContrato(g.contato)"], por: "o contrato que cobre outro local é 404 (decisão 7)" },
   "app/api/portal/obras/[id]/relatorio/route.ts": { usa: ["obraDoPortal(g.acesso"], por: "guardaPortalObras leva o papel e os locais" },
