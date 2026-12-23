@@ -141,7 +141,7 @@ Ensaiado em 23/12/2026 com um Inter falso no lugar do sandbox: mTLS, token, emis
 | Situação provocada | O que o Frivo fez |
 |---|---|
 | Banco normal | 37 boletos com linha digitável e Pix, 37 e-mails com o PDF, em 50 s. Rotina respondeu em 14 s; os boletos saem no aviso de cada nota. |
-| Sem o aviso do PlugNotas | Igual, no mesmo dia. |
+| Aviso do PlugNotas desligado | **Nenhum boleto sai** enquanto ninguém usa o Frivo: as 37 notas ficam em "Processando". Com alguém usando, o Frivo consulta as notas aos poucos: 10 boletos em 1 minuto, 18 em 2 minutos e meio. |
 | Pix chega depois de 12 s | Boletos e e-mails saem **sem o Pix**. A conferência das 09:13 completa o Pix na conta, mas o e-mail já foi. |
 | Banco recusa (CEP), erro 500, limite de chamadas (429) | A cobrança fica "Pendente no boleto" e **só tenta de novo na manhã seguinte**, às 08:23. |
 | Banco cria o boleto e não responde em 20 s | O Frivo registra "O banco não respondeu" e, no dia seguinte, **emite outro**: o cliente fica com dois boletos. Pago o que o Frivo não conhece, a conta continua em aberto. |
@@ -154,6 +154,7 @@ Ensaiado em 23/12/2026 com um Inter falso no lugar do sandbox: mTLS, token, emis
 | Hora | O quê |
 |---|---|
 | 08:30 | Painel de contratos: cobrança "Pendente no boleto" com **"O banco não respondeu"**: procurar no Internet Banking do Inter um boleto com os dígitos do número da conta (CT-105/202702 vai ao banco como 105202702). Se existir, cancelar lá e só então "Tentar de novo". |
+| 08:30 | Notas fiscais: se estiverem todas em "Processando", o aviso do emissor não está chegando. Conferir em Dados fiscais e deixar o Frivo aberto, que ele consulta as notas sozinho. |
 | 08:30 | Os outros "Pendente no boleto": "Tentar de novo" na hora. Sem isso, só saem amanhã. |
 | 08:30 | "Boleto emitido, mas o e-mail não saiu": mandar pela conta a receber. |
 | 09:15 | Depois da conferência: abrir 3 contas e ver o Pix preenchido. |
@@ -190,7 +191,7 @@ A rotina de contratos roda às **08:23**. Os contratos ativados no dia 01/02 só
 | 08:55 Conferência | Um total diferente | Não seguir. Achar a linha antes da ativação. Conta Azul e Field continuam ligados, só para consulta. Se a virada for adiada, o dia seguinte recomeça das 07:00. |
 | 09:40 Numeração | RPS repetido: a prefeitura rejeita a nota | Corrigir o próximo RPS. A nota rejeitada sai com "Excluir nota com falha" (Fiscal › Notas) e é emitida de novo. |
 | 09:55 Emissor | Nota parada em "Processando"; nota em homologação | Ligar o aviso e consultar a nota de novo (Fiscal › Notas). Emissor em homologação: trocar para Produção antes da ativação. |
-| 10:15 Ativar | Dia da geração ou vencimento errado; contrato que não devia | Até 08:23 de 02/02: suspender o contrato (as previsões somem) ou corrigir. Depois disso: suspender; cancelar o boleto na conta a receber; a NFS-e autorizada **só se cancela no painel da PlugNotas ou da prefeitura** (o Frivo ainda não cancela nota); avisar o cliente, que já recebeu o e-mail. |
+| 10:15 Ativar | Dia da geração ou vencimento errado; contrato que não devia | Até 08:23 de 02/02: suspender o contrato (as previsões somem) ou corrigir. Depois disso: suspender; cancelar o boleto na conta a receber; a NFS-e autorizada: Notas fiscais, "Cancelar nota" (precisa da permissão Cancelar NFS-e; com o PR do cancelamento publicado). Fora do prazo da prefeitura, ou se ela não aceita pelo emissor, cancelar no portal dela e registrar no Frivo; avisar o cliente, que já recebeu o e-mail. |
 | 02/02, 08:23 | Primeira cobrança real | Conferir as primeiras notas, boletos e e-mails no painel de contratos antes das 09:00. Se algo saiu errado, voltar pela linha acima. |
 
 ## O que ainda pode dar errado no dia 1º
@@ -198,7 +199,7 @@ A rotina de contratos roda às **08:23**. Os contratos ativados no dia 01/02 só
 O que os ensaios não cobriram, ou cobriram só em parte:
 
 - **Boleto do Inter.** Ensaiado só com um Inter falso (seção "A manhã de 02/02"). O que só o boleto real prova está no fim dela; a primeira emissão real é em 02/02, às 08:23.
-- **NFS-e em Produção.** Certificado, município e alíquotas só foram ensaiados em homologação, e nota autorizada não se cancela pelo Frivo.
+- **NFS-e em Produção.** Certificado, município, alíquotas e cancelamento só foram ensaiados com um PlugNotas simulado. Antes de 01/02: preencher o prazo de cancelamento da prefeitura em Dados fiscais e dar a permissão Cancelar NFS-e a quem vai usar (ninguém recebe sozinho).
 - **E-mail ao cliente.** Sai sozinho, com o boleto, na mesma rotina. Um e-mail errado no cadastro deixa o cliente sem o boleto.
 - **Planilhas reais.** O ensaio usou planilhas fictícias no formato do Conta Azul e do Field. Uma coluna diferente na exportação da Termofrio aparece na prévia de mesa da semana de 25/01, e é para isso que ela existe.
 - **Conciliação dos primeiros dias.** Até o #1426 ser publicado, o histórico importado (de antes de 01/02) aparece como par na conciliação. Conciliar pelo par sugerido e com período curto.
