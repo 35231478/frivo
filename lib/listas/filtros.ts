@@ -189,6 +189,7 @@ export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], 
       ...variantesDocumento(sp.busca).map((v) => ({ cpfCnpj: { contains: v } })),
       // "clinica" também acha "Clínica" (lib/busca-sem-acento)
       ...semAcento,
+      { codigo: { equals: sp.busca.trim(), mode: "insensitive" } },
     ];
   }
   if (sp.segmento) where.segmento = sp.segmento;
@@ -205,24 +206,37 @@ export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], 
 export const PAIS_BRASIL = "Brasil";
 export const TIPOS_PESSOA = ["JURIDICA", "FISICA", "ESTRANGEIRA"] as const;
 
+/** Cidade, UF, código, inscrições e data do cadastro: as mesmas colunas no cliente e em quem é só fornecedor */
+const igualSemCaixa = (v: string) => ({ equals: v, mode: "insensitive" as const });
+function whereDoCadastroComum(sp: SP) {
+  const contem = (v: string) => ({ contains: v, mode: "insensitive" as const });
+  const criadoEm = periodoInstanteBR(sp.cadastroDe, sp.cadastroAte);
+  const cidade = sp.cidade?.trim(), uf = sp.uf?.trim();
+  return {
+    lugar: { ...(cidade && { cidade: igualSemCaixa(cidade) }), ...(uf && { estado: igualSemCaixa(uf) }) },
+    resto: {
+      ...(sp.codigo?.trim() && { codigo: contem(sp.codigo.trim()) }),
+      ...(sp.ie?.trim() && { inscricaoEstadual: contem(sp.ie.trim()) }),
+      ...(sp.im?.trim() && { inscricaoMunicipal: contem(sp.im.trim()) }),
+      ...(criadoEm && { criadoEm }),
+    },
+  };
+}
+
 /**
  * Os filtros de cadastro do Mais filtros (como no Conta Azul): Cidade, UF e País (no endereço do cadastro ou num local
- * ativo dele), Tipo de pessoa, Inscrição estadual, Inscrição municipal e Data do cadastro.
+ * ativo dele), Tipo de pessoa, Código, Inscrição estadual, Inscrição municipal e Data do cadastro.
  */
 function whereCadastro(sp: SP): any[] {
-  const igual = (v: string) => ({ equals: v, mode: "insensitive" as const });
-  const cidade = sp.cidade?.trim(), uf = sp.uf?.trim(), pais = sp.pais?.trim();
+  const pais = sp.pais?.trim();
   const tipo = doEnum(sp.pessoa, TIPOS_PESSOA);
-  const lugar = { ...(cidade && { cidade: igual(cidade) }), ...(uf && { estado: igual(uf) }) };
-  const criadoEm = periodoInstanteBR(sp.cadastroDe, sp.cadastroAte);
+  const { lugar, resto } = whereDoCadastroComum(sp);
   return [
     // Cidade e UF no mesmo endereço: um local em Campinas e outro no Rio não é "Campinas, RJ"
-    ...(cidade || uf ? [{ OR: [lugar, { unidades: { some: { ativo: true, ...lugar } } }] }] : []),
-    ...(pais ? [pais === PAIS_BRASIL ? { OR: [{ tipoPessoa: { not: "ESTRANGEIRA" } }, { pais: igual(pais) }] } : { tipoPessoa: "ESTRANGEIRA", pais: igual(pais) }] : []),
+    ...(Object.keys(lugar).length ? [{ OR: [lugar, { unidades: { some: { ativo: true, ...lugar } } }] }] : []),
+    ...(pais ? [pais === PAIS_BRASIL ? { OR: [{ tipoPessoa: { not: "ESTRANGEIRA" } }, { pais: igualSemCaixa(pais) }] } : { tipoPessoa: "ESTRANGEIRA", pais: igualSemCaixa(pais) }] : []),
     ...(tipo ? [{ tipoPessoa: tipo }] : []),
-    ...(sp.ie?.trim() ? [{ inscricaoEstadual: { contains: sp.ie.trim(), mode: "insensitive" } }] : []),
-    ...(sp.im?.trim() ? [{ inscricaoMunicipal: { contains: sp.im.trim(), mode: "insensitive" } }] : []),
-    ...(criadoEm ? [{ criadoEm }] : []),
+    ...Object.entries(resto).map(([k, v]) => ({ [k]: v })),
   ];
 }
 
@@ -230,25 +244,30 @@ function whereCadastro(sp: SP): any[] {
 export const situacaoDoCadastro = (inativos: string | undefined) => (inativos === "todos" ? {} : { ativo: inativos !== "1" });
 
 /**
- * Quem existe só como fornecedor (sem cliente ligado), com a mesma busca e situação da lista. Os filtros que só existem
- * no cliente (segmento, etiqueta, situação financeira, lugar e inscrições) deixam esses de fora: null. O tipo de pessoa
- * vem do documento, gravado só com os dígitos: 14 = jurídica, 11 = física ("_" no LIKE é um caractere qualquer).
+ * Quem existe só como fornecedor (sem cliente ligado), com a mesma busca e os mesmos filtros da lista. Os que só existem
+ * no cliente (segmento, etiqueta e situação financeira) deixam esses de fora: null. O tipo de pessoa vem do documento,
+ * gravado só com os dígitos: 14 = jurídica, 11 = física ("_" no LIKE é um caractere qualquer).
  */
 export function whereFornecedoresAvulsos(empresaId: string, sp: SP) {
-  if ([sp.segmento, sp.status, sp.inadimplentes, sp.etiqueta, sp.cidade, sp.uf, sp.pais, sp.ie, sp.im].some((v) => v?.trim())) return null;
+  if ([sp.segmento, sp.status, sp.inadimplentes, sp.etiqueta].some((v) => v?.trim())) return null;
   const tipo = doEnum(sp.pessoa, TIPOS_PESSOA);
   if (tipo === "ESTRANGEIRA") return null;
-  const criadoEm = periodoInstanteBR(sp.cadastroDe, sp.cadastroAte);
+  const pais = sp.pais?.trim();
+  const { lugar, resto } = whereDoCadastroComum(sp);
   const busca = (sp.busca ?? "").trim();
   const dig = busca.replace(/\D/g, "");
   return {
     empresaId, clienteId: null, perfilFornecedor: true, ...situacaoDoCadastro(sp.inativos),
-    ...(criadoEm && { criadoEm }),
+    ...lugar, ...resto,
+    // Sem país gravado, o fornecedor é do Brasil (o país só é pedido no cadastro estrangeiro)
+    ...(pais && (pais === PAIS_BRASIL ? { AND: [{ OR: [{ pais: null }, { pais: igualSemCaixa(pais) }] }] } : { pais: igualSemCaixa(pais) })),
     ...(tipo === "JURIDICA" && { documento: { startsWith: "_".repeat(14) } }),
     ...(tipo === "FISICA" && { documento: { startsWith: "_".repeat(11) }, NOT: { documento: { startsWith: "_".repeat(12) } } }),
     ...(busca && { OR: [
       { nome: { contains: busca, mode: "insensitive" as const } },
+      { razaoSocial: { contains: busca, mode: "insensitive" as const } },
       { email: { contains: busca, mode: "insensitive" as const } },
+      { codigo: igualSemCaixa(busca) },
       ...(dig.length >= 3 ? [{ documento: { contains: dig } }, { telefone: { contains: dig } }] : []),
     ] }),
   };

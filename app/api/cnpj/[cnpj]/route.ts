@@ -29,6 +29,14 @@ function optanteSimplesDe(v: unknown): boolean | null {
   return null;
 }
 
+/** A data de abertura das APIs (aaaa-mm-dd ou dd/mm/aaaa) para aaaa-mm-dd; ausente ou em outro formato: vazia */
+function dataAberturaDe(v: unknown): string {
+  if (typeof v !== "string") return "";
+  const br = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v.trim());
+  if (br) return `${br[3]}-${br[2]}-${br[1]}`;
+  return /^\d{4}-\d{2}-\d{2}$/.test(v.trim()) ? v.trim() : "";
+}
+
 async function consultarBrasilApi(cnpj: string) {
   const res = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`, {
     headers: {
@@ -57,6 +65,7 @@ async function consultarBrasilApi(cnpj: string) {
     estado: data.uf ?? "",
     cep: formatarCep(data.cep),
     optanteSimples: optanteSimplesDe(data.opcao_pelo_simples),
+    dataAbertura: dataAberturaDe(data.data_inicio_atividade),
   };
 }
 
@@ -86,6 +95,7 @@ async function consultarReceitaWs(cnpj: string) {
     estado: data.uf ?? "",
     cep: formatarCep(data.cep),
     optanteSimples: optanteSimplesDe(data.simples?.optante),
+    dataAbertura: dataAberturaDe(data.abertura),
   };
 }
 

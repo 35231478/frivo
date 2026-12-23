@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownCircle, ArrowUpCircle, Calculator, ChevronDown, ClipboardList, FileSignature, Plus, UserPlus } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, Calculator, ChevronDown, ClipboardList, FileSignature, Plus, Truck, UserPlus } from "lucide-react";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { HREF_NOVO, type ItemNovo } from "@/lib/dashboard/visao-geral";
 import { textoAtalho } from "@/lib/atalhos/novo";
@@ -9,6 +9,7 @@ const ITENS: Record<ItemNovo, { rotulo: string; href: string; icone: typeof Plus
   os: { rotulo: "Ordem de serviço", href: HREF_NOVO.os, icone: ClipboardList },
   orcamento: { rotulo: "Orçamento", href: HREF_NOVO.orcamento, icone: Calculator },
   cliente: { rotulo: "Cliente", href: HREF_NOVO.cliente, icone: UserPlus },
+  fornecedor: { rotulo: "Fornecedor", href: HREF_NOVO.fornecedor, icone: Truck },
   contrato: { rotulo: "Contrato", href: HREF_NOVO.contrato, icone: FileSignature },
   receber: { rotulo: "Conta a receber", href: HREF_NOVO.receber, icone: ArrowDownCircle },
   pagar: { rotulo: "Conta a pagar", href: HREF_NOVO.pagar, icone: ArrowUpCircle },

@@ -19,6 +19,9 @@ export const CAMPOS_DO_HISTORICO: Record<string, string> = {
   nome: "Nome",
   nomeFantasia: "Nome fantasia",
   cpfCnpj: "CPF/CNPJ",
+  codigo: "Código",
+  rg: "RG",
+  dataNascimento: "Data de nascimento ou de abertura",
   inscricaoEstadual: "Inscrição estadual",
   inscricaoMunicipal: "Inscrição municipal",
   segmento: "Segmento",
@@ -57,6 +60,8 @@ export function textoDoValor(campo: string, v: unknown): string | null {
   if (campo === "perfilCliente" || campo === "perfilFornecedor") return v ? "Marcada" : "Desmarcada";
   if (campo === "logo") return typeof v === "string" && v.trim() ? "Imagem do cliente" : null;
   if (campo === "tipoPessoa") return TIPO_PESSOA[String(v)] ?? String(v);
+  // Coluna DATE: o dia, sem fuso
+  if (campo === "dataNascimento") return (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10).split("-").reverse().join("/");
   if (Array.isArray(v)) return v.length ? v.map(String).join(", ") : null;
   if (typeof v === "boolean") return v ? "Sim" : "Não";
   const s = String(v).trim();

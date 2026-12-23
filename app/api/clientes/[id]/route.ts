@@ -19,6 +19,7 @@ import { contatoSeguro } from "@/lib/contato-cliente";
 import { definirAtivoCliente } from "@/lib/acoes-massa/regras";
 import { erroDocumentoCliente, mesmoDocumento } from "@/lib/clientes/documento-server";
 import { comCodigoIbge } from "@/lib/municipios/municipios-server";
+import { erroCodigoRepetido } from "@/lib/clientes/codigo-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -112,6 +113,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const dup = await cadastroComMesmoDocumento(empresaId, parsed.data.cpfCnpj, { tipo: "cliente", id });
     if (dup) return NextResponse.json({ erro: msgCadastroExistente(dup), campos: { cpfCnpj: msgCadastroExistente(dup) }, existente: dup }, { status: 409 });
   }
+  const codigoRepetido = parsed.data.codigo && parsed.data.codigo !== existente.codigo ? await erroCodigoRepetido(empresaId, parsed.data.codigo, { tipo: "cliente", id }) : null;
+  if (codigoRepetido) return erroNoCampo("codigo", codigoRepetido);
   // CF-01: a edição completa cobra os campos exigidos (o cliente antigo sem o campo é cobrado aqui, ao salvar)
   const recusa = await recusaCamposExigidos(empresaId, parsed.data);
   if (recusa) return recusa;

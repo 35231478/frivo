@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { validarDataUrl, type ArquivoValidado } from "@/lib/anexos-server";
 import { clienteSchema } from "@/lib/validations";
+import { erroCodigoRepetido } from "@/lib/clientes/codigo-server";
 import { avisoDoPerfil, MSG_UM_PERFIL, podePerfilFornecedor } from "@/lib/clientes/perfis";
 import { cadastroComMesmoDocumento, msgCadastroExistente } from "@/lib/clientes/cadastro-existente-server";
 import { aplicarPerfilFornecedor } from "@/lib/clientes/perfis-server";
@@ -136,6 +137,9 @@ export async function POST(req: NextRequest) {
   // Tela única: mesmo CPF/CNPJ abre o cadastro que já existe (cliente ou só fornecedor), nunca cria outro
   const existente = parsed.data.cpfCnpj && await cadastroComMesmoDocumento(empresaId, parsed.data.cpfCnpj, idFornecedor ? { tipo: "fornecedor", id: idFornecedor } : undefined);
   if (existente) return NextResponse.json({ erro: msgCadastroExistente(existente), campos: { cpfCnpj: msgCadastroExistente(existente) }, existente }, { status: 409 });
+
+  const codigoRepetido = parsed.data.codigo ? await erroCodigoRepetido(empresaId, parsed.data.codigo, idFornecedor ? { tipo: "fornecedor", id: idFornecedor } : undefined) : null;
+  if (codigoRepetido) return erroNoCampo("codigo", codigoRepetido);
 
   // CF-01: os campos que a empresa exige (Configurações › Preferências) e o "exigir endereço" — a regra é esta, a tela só antecipa
   const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { clienteExigirUnidade: true, ...SELECT_PREFERENCIAS_CLIENTE } });

@@ -58,7 +58,7 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "cli
   const [importandoNota, setImportandoNota] = useState(false);
   // Na aba Fornecedores, a planilha é a dos fornecedores (com quem também é cliente)
   const exporta = aba === "fornecedores" ? "fornecedores" : "clientes";
-  const podeExportar = PERMISSOES_EXPORTACAO[exporta].some(([m, a]) => pode(m, a));
+  const podeExportar = (PERMISSOES_EXPORTACAO[exporta] ?? []).some(([m, a]) => pode(m, a));
 
   const opcao = (param: string, valor: string, rotulo: string) => (
     <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
@@ -93,6 +93,7 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "cli
         </select>
       ),
     },
+    digitado("codigo", "Código"),
     digitado("ie", "Inscrição estadual"),
     digitado("im", "Inscrição municipal"),
     {

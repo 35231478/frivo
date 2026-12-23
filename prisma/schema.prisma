@@ -1778,6 +1778,10 @@ model Cliente {
   nome                       String
   nomeFantasia               String?          @map("nome_fantasia")
   cpfCnpj                    String?          @map("cpf_cnpj")
+  /// Novo cadastro (23/12, como no Conta Azul): código da pessoa, RG e data de nascimento (pessoa física) ou de abertura (empresa)
+  codigo                     String?
+  rg                         String?
+  dataNascimento             DateTime?        @map("data_nascimento") @db.Date
   inscricaoEstadual          String?          @map("inscricao_estadual")
   // Informações fiscais (alimentam o tomador da NFS-e e, no futuro, o destinatário da NF de produto)
   optanteSimples             Boolean?         @map("optante_simples")
@@ -6612,6 +6616,24 @@ model Fornecedor {
   telefone            String?
   email               String?
   observacoes         String?
+  /// Novo cadastro (23/12): o cadastro completo de quem é só fornecedor. Ligado a um cliente, vale o do cliente
+  codigo                     String?
+  rg                         String?
+  dataNascimento             DateTime? @map("data_nascimento") @db.Date
+  razaoSocial                String?   @map("razao_social")
+  celular                    String?
+  pais                       String?
+  inscricaoEstadual          String?   @map("inscricao_estadual")
+  indicadorInscricaoEstadual String?   @map("indicador_inscricao_estadual")
+  inscricaoMunicipal         String?   @map("inscricao_municipal")
+  cep                        String?
+  endereco                   String?
+  numero                     String?
+  complemento                String?
+  bairro                     String?
+  cidade                     String?
+  estado                     String?
+  codigoIbge                 String?   @map("codigo_ibge")
   /// Padrões aprendidos na nota de compra (E2.1): a próxima nota deste fornecedor já vem com eles
   categoriaPadraoId   String?  @map("categoria_padrao_id")
   centroCustoPadraoId String?  @map("centro_custo_padrao_id")
