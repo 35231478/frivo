@@ -9,14 +9,13 @@
  *    própria, sem acessos além dos dele; a pessoa volta a precisar ligar;
  *  - a exigência saiu do perfil: a marca sai do cookie (sem encerrar a sessão).
  */
+import { cookieGravado, tokenDoCookie } from "../util/cookie-sessao";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import bcrypt from "bcryptjs";
-import { decode } from "next-auth/jwt";
 import { URL_PG, bancoDeTeste } from "../util/modulos-pg";
 import { codigoDoPasso, deBase32, passoDoInstante } from "@/lib/acesso/totp";
 import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
-import { linhaDaSessao } from "./helpers/cookie-da-resposta";
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), auth: vi.fn(async () => sessao.atual) }));
@@ -26,7 +25,6 @@ vi.setConfig({ testTimeout: 60_000 });
 const SEGREDO = "segredo-de-teste-2fa-exigido-pg-com-32-caracteres";
 process.env.AUTH_SECRET = SEGREDO;
 process.env.AUTH_URL = "http://localhost/api/auth";
-const COOKIE = "authjs.session-token";
 const SENHA = "Senha-do-bruno1";
 const PERMS = montarPermissoes({ financeiro: ["visualizar", "contasReceber"], ordens: ["visualizar"] });
 const GERENTE = montarPermissoes({ configuracoes: ["visualizar", "gerenciar"], financeiro: ["visualizar"] });
@@ -76,8 +74,8 @@ describe.skipIf(!URL_PG)("2FA exigido pelo perfil e zerado pelo administrador (P
   });
   afterEach(() => vi.restoreAllMocks());
 
-  const lerToken = async (valor: string | undefined) => (valor ? ((await decode({ salt: COOKIE, secret: SEGREDO, token: valor })) as any) : null);
-  const valorDoCookie = (res: Response) => linhaDaSessao(res, COOKIE).slice(COOKIE.length + 1).split(";")[0] || undefined;
+  const lerToken = async (cookie: string | undefined) => (await tokenDoCookie(cookie ?? "", SEGREDO)) as any;
+  const cookieDe = (res: Response) => cookieGravado(res).cookie || undefined;
 
   /** O formulário de login (signIn("credentials")) */
   async function entrar(email: string, codigo?: string) {
@@ -91,12 +89,12 @@ describe.skipIf(!URL_PG)("2FA exigido pelo perfil e zerado pelo administrador (P
       headers: { "content-type": "application/x-www-form-urlencoded", "x-auth-return-redirect": "1", cookie: cookieCsrf, "x-forwarded-for": "200.1.1.2" },
     }));
     const url = new URL((await res.json()).url);
-    return { erro: url.searchParams.get("code"), token: await lerToken(valorDoCookie(res)), cookie: valorDoCookie(res) };
+    return { erro: url.searchParams.get("code"), token: await lerToken(cookieDe(res)), cookie: cookieDe(res) };
   }
 
   async function lerSessao(cookie: string) {
-    const res = await handlers.GET(new NextRequest("http://localhost/api/auth/session", { headers: { cookie: `${COOKIE}=${cookie}` } }));
-    return { sessao: await res.json(), token: await lerToken(valorDoCookie(res)) };
+    const res = await handlers.GET(new NextRequest("http://localhost/api/auth/session", { headers: { cookie } }));
+    return { sessao: await res.json(), token: await lerToken(cookieDe(res)) };
   }
 
   const comoQuem = (id: string, extra: Record<string, unknown> = {}) => {
@@ -104,9 +102,9 @@ describe.skipIf(!URL_PG)("2FA exigido pelo perfil e zerado pelo administrador (P
   };
   const post2fa = async (corpo: Record<string, string>, cookie?: string) => {
     const r = await rota2fa.POST(new NextRequest("http://localhost/api/perfil/dois-fatores", {
-      method: "POST", body: JSON.stringify(corpo), headers: cookie ? { cookie: `${COOKIE}=${cookie}` } : {},
+      method: "POST", body: JSON.stringify(corpo), headers: cookie ? { cookie } : {},
     }));
-    return { status: r.status, dados: await r.json(), token: await lerToken(valorDoCookie(r)), cookie: valorDoCookie(r) };
+    return { status: r.status, dados: await r.json(), token: await lerToken(cookieDe(r)), cookie: cookieDe(r) };
   };
   const acesso = async (id: string, metodo: "GET" | "POST", corpo?: unknown) => {
     const req = new NextRequest(`http://localhost/api/usuarios/${id}/acesso`, metodo === "POST" ? { method: "POST", body: JSON.stringify(corpo) } : {});

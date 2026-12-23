@@ -34,8 +34,8 @@ import {
 } from "@/lib/financeiro/extrato-lancamento-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
-import { juntarFolhaDaRelacao } from "@/lib/financeiro/sigilo-folha";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
+import { juntarFolhaDaRelacao, ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => nomeExibido(c);
@@ -91,31 +91,43 @@ function classificacao(c: Classificacao & { categoria?: string | null }, cx: Con
   };
 }
 
-/** A conta a receber como parcela do relatório (sem a data: quem chama põe) */
-function daReceber(c: ContaReceberRel, cx: Contexto): Omit<ParcelaRelacao, "data"> {
+/** De quem é e quanto vale a parcela: o que a Relação e a Posição de contas têm em comum */
+type ValorReceber = Pick<ContaReceberRel, "id" | "status" | "valor" | "valorRecebido" | "valorPerda" | "dataVencimento" | "clienteId" | "cliente" | "recebimentos">;
+type ValorPagar = Pick<ContaPagarRel, "id" | "status" | "valorPago" | "saldoRestante" | "dataVencimento" | "pagamentos"> & Parameters<typeof fornecedorDaConta>[0];
+function valorReceber(c: ValorReceber) {
   // O que entrou: as baixas (com juros e multa, menos desconto e tarifa); a recebida antiga, sem baixa gravada, pelo valor
   const baixado = c.recebimentos.length ? c.recebimentos.reduce((s, r) => s + cent(dinheiroDoRecebimento(r)), 0) : cent(recebidoDaConta(c));
   return {
-    id: c.id, lado: "receber", descricao: resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) }), nome: nomeCliente(c.cliente), pessoa: c.clienteId,
-    vencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
-    aberto: cent(saldoDaConta(c)), baixado, perda: c.status === "PERDA" ? cent(c.valorPerda) : 0, href: hrefContaReceber(c.id),
+    lado: "receber" as const, nome: nomeCliente(c.cliente), pessoa: c.clienteId, vencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
+    aberto: cent(saldoDaConta(c)), baixado, perda: c.status === "PERDA" ? cent(c.valorPerda) : 0,
     ...(c.status === "PREVISTO" && { previsto: true }),
+  };
+}
+
+/** A conta a receber como parcela do relatório (sem a data: quem chama põe) */
+function daReceber(c: ContaReceberRel, cx: Contexto): Omit<ParcelaRelacao, "data"> {
+  return {
+    ...valorReceber(c), id: c.id, descricao: resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) }), href: hrefContaReceber(c.id),
     origem: origemDaContaReceber(c), ...classificacao(c, cx),
   };
 }
-function daPagar(c: ContaPagarRel, cx: Contexto): Omit<ParcelaRelacao, "data"> {
+function valorPagar(c: ValorPagar) {
   // A conta antiga, paga sem pagamento gravado, pelo valor pago
   const baixado = c.pagamentos.length ? c.pagamentos.reduce((s, p) => s + cent(p.valor), 0) : cent(c.valorPago);
   const fornecedor = fornecedorDaConta(c);
   return {
     // Sem cadastro, o fornecedor é o nome escrito na conta (sem nome nenhum, "—": nenhum fornecedor)
-    id: c.id, lado: "pagar", nome: fornecedor.nome, pessoa: fornecedor.id ?? (c.fornecedor ? `texto:${fornecedor.nome.trim().toLowerCase()}` : null),
+    lado: "pagar" as const, nome: fornecedor.nome, pessoa: fornecedor.id ?? (c.fornecedor ? `texto:${fornecedor.nome.trim().toLowerCase()}` : null),
+    vencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null, aberto: cent(valorAPagar(c) ?? 0), baixado, perda: 0,
+  };
+}
+function daPagar(c: ContaPagarRel, cx: Contexto): Omit<ParcelaRelacao, "data"> {
+  return {
+    ...valorPagar(c), id: c.id, href: hrefContaPagar(c.id),
     descricao: resumoDoLancamento({
       descricao: c.descricao, parcelaNumero: c.parcelaNumero, parcelaTotal: c.parcelaTotal,
       recorrenciaNumero: cx.repeticao.get(c.id)?.numero ?? null, recorrenciaTotal: cx.repeticao.get(c.id)?.total ?? null,
     }),
-    vencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
-    aberto: cent(valorAPagar(c) ?? 0), baixado, perda: 0, href: hrefContaPagar(c.id),
     origem: origemDaContaPagar(c, cx.deVeiculo.has(c.id)), ...classificacao(c, cx),
   };
 }
@@ -160,6 +172,28 @@ export async function parcelasPorData(
     ...(receber as ContaReceberRel[]).map((c) => ({ ...daReceber(c, cx), data: dataDe(c) })),
     ...(pagar as ContaPagarRel[]).map((c) => ({ ...daPagar(c, cx), data: dataDe(c) })),
   ], await folhaOculta(empresaId, o.semFolha));
+}
+
+export type ParcelaPosicao = Pick<ParcelaRelacao, "lado" | "nome" | "pessoa" | "vencimento" | "aberto" | "baixado" | "perda" | "previsto">;
+
+/**
+ * As parcelas de um lado pelo vencimento, só com a pessoa e os valores: as mesmas contas de `parcelasPorData`, sem ler
+ * rateio, origem e série. É o que a Posição de contas soma, em todo o período. `semFolha`: a folha numa pessoa só.
+ */
+export async function parcelasDaPosicao(empresaId: string, dias: { de: string | null; ate: string | null } | null, lado: Lado, semFolha = false): Promise<ParcelaPosicao[]> {
+  const condicao = dias ? { dataVencimento: periodoDiaCivil(dias.de, dias.ate) } : {};
+  if (lado === "receber") return (await prisma.contaReceber.findMany({
+    where: { ...BASE_RECEBER(empresaId), ...condicao },
+    select: {
+      id: true, status: true, valor: true, valorRecebido: true, valorPerda: true, dataVencimento: true, clienteId: true,
+      cliente: SELECT_RECEBER.cliente, recebimentos: SELECT_RECEBER.recebimentos,
+    },
+  })).map(valorReceber);
+  const [folha, contas] = await Promise.all([folhaOculta(empresaId, semFolha), prisma.contaPagar.findMany({
+    where: { ...BASE_PAGAR(empresaId), ...condicao },
+    select: { id: true, status: true, valorPago: true, saldoRestante: true, dataVencimento: true, ...FORNECEDOR_DA_CONTA, pagamentos: SELECT_PAGAR.pagamentos },
+  })]);
+  return contas.map((c) => (folha.has(c.id) ? { ...valorPagar(c), nome: ROTULO_FOLHA, pessoa: "folha" } : valorPagar(c)));
 }
 
 /** As parcelas do mês, já com a data do relatório */

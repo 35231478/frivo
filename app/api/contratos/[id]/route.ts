@@ -196,7 +196,7 @@ async function editar(req: NextRequest, { params }: Params) {
     }
     // Vigência, cliente e periodicidade: o antes e o depois, na mesma linha do tempo
     const alteracoes = diferencas([
-      { key: "dataInicio", label: "Início da vigência", formato: "data" }, { key: "dataFim", label: "Fim da vigência", formato: "data" },
+      { key: "dataInicio", label: "Data de início", formato: "data" }, { key: "dataFim", label: "Data de término", formato: "data" },
       { key: "periodicidade", label: "Periodicidade" }, { key: "diaVencimento", label: "Dia do vencimento" },
     ], existente, c).map((m) => m.replace(/[A-Z_]{5,}/g, (v) => LABELS_PERIODICIDADE[v] ?? v));
     if (existente.clienteId !== c.clienteId) {

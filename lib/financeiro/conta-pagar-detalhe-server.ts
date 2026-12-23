@@ -91,7 +91,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { p
       contaBancaria: { select: { nome: true, ativo: true } },
       despesaCampo: { select: { id: true } },
       _count: { select: { despesasReembolso: true, fechamentoLinhas: true } },
-      eventos: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 50, select: { id: true, tipo: true, detalhe: true, criadoEm: true, usuario: { select: { nome: true } } } },
+      eventos: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true, tipo: true, detalhe: true, criadoEm: true, usuario: { select: { nome: true } } } },
       rateios: {
         orderBy: [{ ordem: "asc" }, { id: "asc" }],
         select: {

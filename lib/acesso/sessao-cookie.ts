@@ -28,8 +28,7 @@ export async function lerTokenDoPedido(req: NextRequest): Promise<{ nome: string
  * impressão antiga — caem. Devolve false se não havia sessão legível no pedido (nada é gravado).
  *
  * Os pedaços antigos são apagados e o novo é gravado com os atributos do Auth.js (lib/acesso/cookie-sessao):
- * sem `Secure`, o navegador recusaria o Set-Cookie de nome `__Secure-…`. O token grande (quem tem muitas permissões)
- * vai em pedaços, como no login: inteiro, o navegador o descartaria e a pessoa sairia ao trocar a senha.
+ * sem `Secure`, o navegador recusaria o Set-Cookie de nome `__Secure-…`.
  */
 export async function regravarSessaoAtual(req: NextRequest, res: NextResponse, ajustar: (t: JWT) => JWT): Promise<boolean> {
   const atual = await lerTokenDoPedido(req);
@@ -37,9 +36,8 @@ export async function regravarSessaoAtual(req: NextRequest, res: NextResponse, a
   const { nome, token } = atual;
   const novo = await encode({ token: ajustar(token), secret: segredo()!, salt: nome, maxAge: SESSAO_LONGA_SEG });
   const pedacos = pedacosDaSessao(nome, novo);
-  // Um cookie inteiro velho ao lado dos pedaços novos (ou o contrário) confundiria a leitura: tudo o que veio sai antes
-  apagarCookiesDaSessao(res, req.cookies.getAll().map((c) => c.name).filter((n) => pedacos.length > 1 || n !== nome));
-  const expires = new Date(Date.now() + SESSAO_LONGA_SEG * 1000);
-  for (const p of pedacos) res.cookies.set(p.nome, p.valor, { ...atributosDaSessao(nome), expires });
+  const unico = pedacos.length === 1;
+  apagarCookiesDaSessao(res, req.cookies.getAll().map((c) => c.name).filter((n) => !unico || n !== nome));
+  for (const p of pedacos) res.cookies.set(p.nome, p.valor, { ...atributosDaSessao(nome), expires: new Date(Date.now() + SESSAO_LONGA_SEG * 1000) });
   return true;
 }

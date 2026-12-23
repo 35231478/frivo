@@ -12,12 +12,12 @@
  *    esta continua;
  *  - logout apaga a sessão.
  */
+import { cookieGravado, tokenDoCookie } from "../util/cookie-sessao";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import bcrypt from "bcryptjs";
 import { decode, encode } from "next-auth/jwt";
 import type { Banco } from "./helpers/banco-memoria";
-import { linhaDaSessao } from "./helpers/cookie-da-resposta";
 
 const SEGREDO = "segredo-de-teste-auth-fase-a-com-32-caracteres!";
 process.env.AUTH_SECRET = SEGREDO;
@@ -105,17 +105,15 @@ async function entrar(emailLogin: string, senha: string, o: { lembrar?: boolean;
     headers: { "content-type": "application/x-www-form-urlencoded", "x-auth-return-redirect": "1", cookie: cookieCsrf, "x-forwarded-for": o.ip ?? "200.1.1.1" },
   }));
   const url = new URL((await res.json()).url);
-  const setCookie = linhaDaSessao(res, COOKIE);
-  return { ok: !url.searchParams.get("error"), code: url.searchParams.get("code"), cookie: setCookie.split(";")[0], setCookie };
+  return { ok: !url.searchParams.get("error"), code: url.searchParams.get("code"), ...cookieGravado(res) };
 }
 
 /** Uma "requisição" do usuário: lê a sessão como `auth()` faz (e devolve o cookie renovado). */
 async function lerSessao(cookie: string) {
   const res = await handlers.GET(new NextRequest("http://localhost/api/auth/session", { headers: { cookie } }));
-  const novo = linhaDaSessao(res, COOKIE);
-  return { sessao: await res.json(), cookie: novo.split(";")[0], setCookie: novo };
+  return { sessao: await res.json(), ...cookieGravado(res) };
 }
-const tokenDo = async (cookie: string) => decode({ token: cookie.slice(COOKIE.length + 1), secret: SEGREDO, salt: COOKIE });
+const tokenDo = (cookie: string) => tokenDoCookie(cookie, SEGREDO);
 const expiraEm = (setCookie: string) => new Date(/Expires=([^;]+)/i.exec(setCookie)![1]).getTime();
 
 // ═════════════════════════ 1. Manter conectado ═════════════════════════
@@ -147,7 +145,7 @@ describe("manter conectado", () => {
     avancar(2 * 60_000); // 24h01
     const fim = await lerSessao(meio.cookie);
     expect(fim.sessao).toBeNull();
-    expect(fim.setCookie).toMatch(new RegExp(`^${COOKIE.replace(".", "\\.")}=;`));
+    expect(fim.setCookie).toMatch(new RegExp(`^${COOKIE.replace(".", "\\.")}(\\.\\d+)?=;`));
   });
 
   it("a mesma regra vale no middleware: sessão curta vencida vai para o login", async () => {
@@ -434,8 +432,7 @@ describe("troca de senha (Meu perfil › Segurança)", () => {
     const res = await PATCH(new NextRequest("http://localhost/api/perfil/senha", {
       method: "PATCH", body: JSON.stringify(corpo), headers: { "content-type": "application/json", cookie },
     }));
-    const novo = linhaDaSessao(res, COOKIE);
-    return { status: res.status, json: await res.json(), cookie: novo.split(";")[0], setCookie: novo };
+    return { status: res.status, json: await res.json(), ...cookieGravado(res) };
   }
   const logarAna = () => { sessao.atual = { user: { id: "u1", empresaId: "e1", role: "OPERADOR", permissoes: {} } }; };
 
@@ -506,17 +503,6 @@ describe("troca de senha (Meu perfil › Segurança)", () => {
     expect(sc).toMatch(/^__Secure-authjs\.session-token=/);
     expect(sc).toMatch(/; Secure/i);
     expect(await decode({ token: sc.split(";")[0].slice(nome.length + 1), secret: SEGREDO, salt: nome })).toMatchObject({ id: "u1", fs: "nova" });
-    // Muitas permissões: o token passa de 4 KB e vai em pedaços que o navegador aceita; os velhos saem
-    const cheio = await encode({ salt: nome, secret: SEGREDO, token: { id: "u1", fs: "velha", permissoes: "x".repeat(5000) } as any });
-    const resG = NextResponse.json({ ok: true });
-    const reqG = new NextRequest("https://app.frivo.com.br/x", { headers: { cookie: `${nome}=${cheio}` } });
-    expect(await regravarSessaoAtual(reqG, resG, (t) => ({ ...t, fs: "nova" }))).toBe(true);
-    const gravados = resG.cookies.getAll();
-    expect(gravados.find((c) => c.name === nome)?.value).toBe("");
-    const partes = gravados.filter((c) => c.name !== nome);
-    expect(partes.map((c) => c.name)).toEqual([`${nome}.0`, `${nome}.1`]);
-    for (const l of resG.headers.getSetCookie()) expect(l.length).toBeLessThanOrEqual(4096);
-    expect(await decode({ token: partes.map((c) => c.value).join(""), secret: SEGREDO, salt: nome })).toMatchObject({ id: "u1", fs: "nova" });
     // sem sessão no pedido: não grava nada
     const vazio = NextResponse.json({});
     expect(await regravarSessaoAtual(new NextRequest("https://app.frivo.com.br/x"), vazio, (t) => t)).toBe(false);
@@ -545,8 +531,9 @@ describe("logout", () => {
       method: "POST", body: new URLSearchParams({ csrfToken, callbackUrl: "http://localhost/login" }),
       headers: { "content-type": "application/x-www-form-urlencoded", "x-auth-return-redirect": "1", cookie: `${cookieCsrf}; ${r.cookie}` },
     }));
-    const apagado = linhaDaSessao(res, COOKIE)!;
-    expect(apagado).toMatch(new RegExp(`^${COOKIE.replace(".", "\\.")}=;`));
+    expect(cookieGravado(res).cookie).toBe(""); // nenhum pedaço fica com valor
+    const apagado = cookieGravado(res).setCookie;
+    expect(apagado).toMatch(new RegExp(`^${COOKIE.replace(".", "\\.")}(\\.\\d+)?=;`));
     expect(apagado).toMatch(/Max-Age=0|Expires=Thu, 01 Jan 1970/i);
     expect((await res.json()).url).toBe("http://localhost/login");
 

@@ -15,7 +15,7 @@ export async function GET() {
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { cnaePrincipal: true } }),
     prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true } }),
     prisma.servico.findMany({
-      where: { empresaId, codigoMunicipal: { not: null } }, select: { codigoMunicipal: true, nome: true }, orderBy: { nome: "asc" }, take: 2000,
+      where: { empresaId, codigoMunicipal: { not: null } }, select: { codigoMunicipal: true, nome: true }, orderBy: { nome: "asc" },
     }),
     prisma.empresaFiscal.findUnique({ where: { empresaId }, select: { ibscbsClassTribPadrao: true, ibscbsIndOpPadrao: true } }),
   ]);

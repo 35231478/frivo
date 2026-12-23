@@ -167,7 +167,7 @@ async function aindaNaoAvisados<T extends { chave: string }>(empresaId: string, 
 export async function verificarEsquecidas(empresaId: string, agora: Date = new Date()) {
   const where = await whereAtividadesEsquecidas(empresaId, agora);
   const atividades = await prisma.atividadeOs.findMany({
-    where, take: 500, orderBy: [{ iniciadaEm: { sort: "asc", nulls: "first" } }, { dataAgendada: "asc" }],
+    where, orderBy: [{ iniciadaEm: { sort: "asc", nulls: "first" } }, { dataAgendada: "asc" }],
     select: { ...SELECT_ATIVIDADE, tecnico: { select: { nome: true } } },
   });
   if (!atividades.length) return 0;

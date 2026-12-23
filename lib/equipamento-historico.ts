@@ -58,8 +58,6 @@ export interface EventoHistorico {
   formularios: FormularioResumo[];
 }
 
-const LIMITE = 200;
-
 /** `escopoOs`: COM-1 — com "Ver só os próprios" em OS, a linha do tempo só traz as OS do escopo de quem vê. */
 export async function carregarHistoricoEquipamento(empresaId: string, equipamentoId: string, escopoOs: Prisma.OrdemServicoWhereInput = {}): Promise<EventoHistorico[]> {
   const comOs = Object.keys(escopoOs).length ? { ordemServico: escopoOs } : {};
@@ -75,7 +73,6 @@ export async function carregarHistoricoEquipamento(empresaId: string, equipament
         ...comOs,
       },
       orderBy: { criadoEm: "desc" },
-      take: LIMITE,
       select: {
         id: true, titulo: true, status: true, dataAgendada: true, criadoEm: true, resumo: true, tokenRelatorio: true,
         tipoOs: { select: { nome: true, cor: true } },
@@ -87,7 +84,6 @@ export async function carregarHistoricoEquipamento(empresaId: string, equipament
     prisma.ordemServico.findMany({
       where: comEscopo({ empresaId, equipamentoId, atividades: { none: {} } }, escopoOs),
       orderBy: { criadoEm: "desc" },
-      take: LIMITE,
       select: { id: true, numero: true, status: true, descricao: true, criadoEm: true, dataConclusao: true },
     }),
     prisma.respostaFormularioEquipamento.findMany({

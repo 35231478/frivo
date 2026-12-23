@@ -209,7 +209,6 @@ export async function renegociaveisDoCliente(empresaId: string, clienteId: strin
       dataVencimento: true, parcelaNumero: true, parcelaTotal: true, clienteId: true, lancamentoId: true,
     },
     orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
-    take: 200,
   });
   const fechados = await mesesFechados(empresaId, db);
   const mesFechado = new Map<string, string>();

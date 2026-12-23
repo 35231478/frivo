@@ -8,6 +8,18 @@ export const COOKIE_SESSAO = /^(__Secure-)?authjs\.session-token(\.\d+)?$/;
 /** O nome sem o número do pedaço (o Auth.js divide tokens grandes em nome.0, nome.1…) */
 export const nomeBaseDaSessao = (nome: string) => nome.replace(/\.\d+$/, "");
 
+/** O maior pedaço que o Auth.js grava (4096 do navegador menos o nome e os atributos) */
+const PEDACO = 4096 - 160;
+
+/**
+ * O token nos cookies em que o Auth.js o gravaria: um só até o limite, ou nome.0, nome.1… Com muitas permissões o token
+ * passa de 4 KB, e o navegador recusa um cookie maior que isso (a pessoa sairia do sistema ao trocar a senha).
+ */
+export function pedacosDaSessao(nome: string, token: string): { nome: string; valor: string }[] {
+  if (token.length <= PEDACO) return [{ nome, valor: token }];
+  return Array.from({ length: Math.ceil(token.length / PEDACO) }, (_, i) => ({ nome: `${nome}.${i}`, valor: token.slice(i * PEDACO, (i + 1) * PEDACO) }));
+}
+
 /**
  * Os atributos com que o Auth.js grava o cookie da sessão. Apagar ou regravar tem de usar OS MESMOS:
  * o navegador RECUSA um Set-Cookie de nome `__Secure-…` sem `Secure` — o cookie velho fica, o
@@ -16,20 +28,6 @@ export const nomeBaseDaSessao = (nome: string) => nome.replace(/\.\d+$/, "");
  */
 export function atributosDaSessao(nome: string) {
   return { httpOnly: true, sameSite: "lax" as const, path: "/", secure: nome.startsWith("__Secure-") };
-}
-
-/**
- * O que cabe num cookie: o navegador descarta o que passa de 4096 bytes com o nome e os atributos. É o mesmo corte do
- * Auth.js (4096 menos 160), que divide o token grande em nome.0, nome.1…
- */
-export const TAMANHO_DO_PEDACO = 3936;
-
-/** O valor da sessão como o navegador aceita guardar: um cookie só, ou os pedaços numerados */
-export function pedacosDaSessao(nome: string, valor: string): { nome: string; valor: string }[] {
-  if (valor.length <= TAMANHO_DO_PEDACO) return [{ nome, valor }];
-  return Array.from({ length: Math.ceil(valor.length / TAMANHO_DO_PEDACO) }, (_, i) => ({
-    nome: `${nome}.${i}`, valor: valor.slice(i * TAMANHO_DO_PEDACO, (i + 1) * TAMANHO_DO_PEDACO),
-  }));
 }
 
 type ComCookies = { cookies: { set: (nome: string, valor: string, opcoes: Record<string, unknown>) => unknown } };

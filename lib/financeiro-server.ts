@@ -1,4 +1,4 @@
-import { valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
+import { valoresVigentes, valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
 import { empresasComModulo, temModulo } from "@/lib/modulos/servidor";
 import { Prisma, type StatusContaReceber } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -459,12 +459,20 @@ async function desfazerContasDaMedicaoSemTrava(m: { id: string; numero: string; 
     db.contaReceberEvento.create({ data: { empresaId: m.empresaId, contaReceberId, tipo, detalhe, usuarioId: usuarioId ?? null } });
   const vinculadas = await db.contaReceber.findMany({
     where: { medicaoId: m.id, status: { notIn: ["RECEBIDO", "CANCELADO"] } },
-    include: { contrato: { select: { numero: true, status: true, dataInicio: true, dataFim: true, valorMensal: true } }, orcamento: { select: { totalGeral: true } } },
+    include: { contrato: { select: { id: true, numero: true, status: true, dataInicio: true, dataFim: true, valorMensal: true } }, orcamento: { select: { totalGeral: true } } },
   });
   // P5: a previsão que volta vale o SALDO a faturar do orçamento (o que as outras faturas vivas, parciais, ainda
   // não cobrem) — nunca o total cheio por cima de uma parte já faturada
   const saldoDoOrcamento = async (orcamentoId: string, total: unknown) =>
     (await faturamentoDaOrigem(db, { orcamentoId }, Number(total), m.id)).saldo;
+  // A previsão que volta: o valor combinado só para ela ou o do contrato na competência dela (não o de um reajuste que
+  // só vale depois)
+  const valorDaPrevisao = async (c: (typeof vinculadas)[number]) => {
+    const proprio = await valorProprioDaConta(db, c.id);
+    if (proprio != null) return proprio;
+    if (c.contrato?.valorMensal == null) return c.valor;
+    return c.refAno && c.refMes ? (await valoresVigentes(db, [c.contrato]))(c.contrato.id, c.refAno, c.refMes) : c.contrato.valorMensal;
+  };
   for (const c of vinculadas) {
     // Conta parcelada (quem chama já recusou se alguma parcela teve dinheiro/boleto): as parcelas são
     // canceladas e o lançamento segue a regra da origem, como uma conta comum
@@ -476,13 +484,13 @@ async function desfazerContasDaMedicaoSemTrava(m: { id: string; numero: string; 
       const motivo = `Fatura ${m.numero} cancelada: ${paradoPor}`;
       await db.contaReceber.update({
         where: { id: c.id },
-        data: { medicaoId: null, status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: motivo, valor: (await valorProprioDaConta(db, c.id)) ?? c.contrato?.valorMensal ?? c.valor },
+        data: { medicaoId: null, status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: motivo, valor: await valorDaPrevisao(c) },
       });
       await evento(c.id, "CANCELADA", detalheCancelamento(motivo));
     } else if (c.contratoId) {
       await db.contaReceber.update({
         where: { id: c.id },
-        data: { medicaoId: null, status: "PREVISTO", valor: (await valorProprioDaConta(db, c.id)) ?? c.contrato?.valorMensal ?? c.valor },
+        data: { medicaoId: null, status: "PREVISTO", valor: await valorDaPrevisao(c) },
       });
     } else if (c.orcamentoId) {
       const saldo = await saldoDoOrcamento(c.orcamentoId, c.orcamento?.totalGeral ?? c.valor);
@@ -667,6 +675,7 @@ export async function gerarPrevisaoContratoContasReceber(contratoId: string, usu
   // tinha uma — a regra de antes, agora configurável. Sem padrão, fica só o texto, como sempre foi.
   const catContrato = await categoriaPadraoId(prisma, contrato.empresaId, "CONTRATO");
 
+  const vigente = await valoresVigentes(prisma, [contrato]);
   let criadas = 0;
   for (const { ano, mes } of competenciasDoContrato(contrato.dataInicio, contrato.dataFim, undefined, passo)) {
     const mes0 = mes - 1;
@@ -697,7 +706,7 @@ export async function gerarPrevisaoContratoContasReceber(contratoId: string, usu
           where: { id: existente.id, status: "CANCELADO", medicaoId: null },
           data: {
             // FX-11: o valor combinado só para esta parcela volta com ela
-            status: "PREVISTO", valor: (await valorProprioDaConta(prisma, existente.id)) ?? valor, dataVencimento: venc, canceladaEm: null, motivoCancelamento: null, descricao: descricaoDaCobranca(contrato, ano, mes),
+            status: "PREVISTO", valor: (await valorProprioDaConta(prisma, existente.id)) ?? vigente(contrato.id, ano, mes), dataVencimento: venc, canceladaEm: null, motivoCancelamento: null, descricao: descricaoDaCobranca(contrato, ano, mes),
             // PR2: volta com a classificação e o pagamento de hoje do contrato. A observação digitada no financeiro fica;
             // a que o encerramento antigo escrevia (motivo) sai, e no lugar vazio entra a observação de pagamento do contrato
             ...semObservacao(camposDaCobranca(contrato, catContrato)),
@@ -725,7 +734,7 @@ export async function gerarPrevisaoContratoContasReceber(contratoId: string, usu
         refMes: mes,
         numero,
         descricao: descricaoDaCobranca(contrato, ano, mes),
-        valor,
+        valor: vigente(contrato.id, ano, mes),
         status: "PREVISTO",
         dataVencimento: venc,
         // PR2: a categoria do contrato (ou a padrão), centro de custo, conta, forma e observação de pagamento
@@ -844,19 +853,22 @@ async function cancelarPrevisaoDoContrato(c: { id: string; empresaId: string }, 
  * - fora da nova vigência (ou contrato sem valor mensal) → canceladas, com motivo e evento;
  * - da competência corrente em diante → valor e/ou vencimento novos, só no que mudou
  *   (`antes` × contrato atual), com evento "Editada" dizendo de quanto para quanto.
+ * `reajuste`: o valor novo vai só às competências de `desde` em diante e só às parcelas que seguiam o contrato (a que tem
+ * valor combinado, diferente do contrato, fica como está). `preservadas`: quantas ficaram.
  * Nada que já virou cobrança (medição, boleto, recebimento) muda. Depois disto, o
  * `gerarPrevisaoContratoContasReceber` cria os meses que entraram na vigência.
  */
-export async function sincronizarPrevisoesDoContrato(contratoId: string, antes: CobrancaContrato, usuarioId?: string | null) {
+export async function sincronizarPrevisoesDoContrato(contratoId: string, antes: CobrancaContrato, usuarioId?: string | null, reajuste?: { desde: { ano: number; mes: number } }) {
   const contrato = await prisma.contrato.findUnique({ where: { id: contratoId }, include: { cliente: { select: { diaFaturamento: true } } } });
-  if (!contrato || !contratoGeraFinanceiro(contrato.status)) return { atualizadas: 0, canceladas: 0 };
+  if (!contrato || !contratoGeraFinanceiro(contrato.status)) return { atualizadas: 0, canceladas: 0, preservadas: 0 };
   const abertas = await prisma.contaReceber.findMany({
     where: previsoesAbertasDoContrato(contratoId),
     select: { id: true, refAno: true, refMes: true, valor: true, dataVencimento: true, descricao: true },
     orderBy: [{ refAno: "asc" }, { refMes: "asc" }],
   });
   const hojeBR = partesBR();
-  const plano = planoSincronizacao(abertas, contrato, mudancasDaCobranca(antes, contrato), { ano: hojeBR.ano, mes: hojeBR.mes + 1 }, contrato.cliente?.diaFaturamento);
+  const plano = planoSincronizacao(abertas, contrato, mudancasDaCobranca(antes, contrato), { ano: hojeBR.ano, mes: hojeBR.mes + 1 }, contrato.cliente?.diaFaturamento,
+    reajuste && { desde: reajuste.desde, valorAnterior: valorMensalDe(antes) });
 
   let canceladas = 0;
   for (const c of plano.cancelar) {
@@ -907,7 +919,7 @@ export async function sincronizarPrevisoesDoContrato(contratoId: string, antes: 
     if (p.descricao === descricao) continue;
     await prisma.contaReceber.updateMany({ where: { id: p.id, status: "PREVISTO", medicaoId: null }, data: { descricao } });
   }
-  return { atualizadas, canceladas };
+  return { atualizadas, canceladas, preservadas: plano.preservadas };
 }
 
 /**

@@ -101,7 +101,9 @@ describe("aba Formulários (igual ao Field)", () => {
     expect(txt($("[data-cartao-formulario='feq:a1:e2:fv']"))).toContain("Privado");
     expect(txt($("[data-titulo-respostas]"))).toBe("Respostas (2)");
     expect(txt($("[data-pergunta='1']"))).toContain("1. Filtro limpo");
-    expect(txt($("[data-pergunta='1']"))).toContain("OK(0 pts.)");
+    // o checklist não pontua: as opções aparecem sem "(0 pts.)"
+    expect(txt($("[data-pergunta='1']"))).toContain("1. Filtro limpoOKAtençãoNão se aplica");
+    expect(txt($("[data-pergunta='1']"))).not.toContain("pts.");
     expect($("[data-pergunta='1'] [data-opcao-marcada]")?.textContent).toContain("OK");
     expect($("[data-pergunta='1'] [data-fotos-pergunta] img")?.getAttribute("src")).toBe("/f1");
     expect(txt($("[data-pergunta='2'] [data-resposta]"))).toBe("22,4 A");
@@ -113,7 +115,9 @@ describe("aba Formulários (igual ao Field)", () => {
     const { onVerVisita } = await montarFormularios();
     await escolher($("[data-tipo-formulario]"), "Vistoria");
     expect($$("[data-cartao-formulario]")).toHaveLength(1);
+    // o formulário que pontua mostra os pontos de todas as opções, também o zero
     expect(txt($("[data-pergunta='1']"))).toContain("Bom(5 pts.)");
+    expect(txt($("[data-pergunta='1']"))).toContain("Ruim(0 pts.)");
     await escolher($("[data-tipo-formulario]"), "");
     await digitar($("[data-busca-formulario]"), "nada disso");
     expect($("[data-formularios-vazio]")).not.toBeNull();

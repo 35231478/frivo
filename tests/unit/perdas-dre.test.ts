@@ -34,6 +34,6 @@ describe("D-13: perda na DRE", () => {
     expect(f).toContain("Registra o recebimento; o que faltar continua como perda.");
     expect(f).toContain('dica="Menos que o perdido: o restante continua como perda."');
     expect(f).not.toContain("volta a ficar em aberto");
-    expect(f).toContain("Saiu do a receber. Se o cliente pagar, registre em Desmarcar perda.");
+    expect(f).toContain("Saiu do a receber. Se o cliente pagar, registre em Reverter perda.");
   });
 });

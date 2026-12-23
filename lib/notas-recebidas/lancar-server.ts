@@ -130,7 +130,6 @@ export async function contasParecidas(
     },
     select: { ...SELECT_CONTA, fornecedorCadastro: { select: { documento: true } } },
     orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
-    take: 200,
   });
   const ligadas = await jaLigadas(db, empresaId, contas.map((c) => c.id));
   for (const n of notas) {
