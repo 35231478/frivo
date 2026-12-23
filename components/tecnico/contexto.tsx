@@ -350,6 +350,9 @@ export function useVista(): Vista | null {
 
 /* ───────── Uma atividade: retrato guardado + fila, com o servidor ao fundo ───────── */
 
+/** As esperas entre uma tentativa e outra de baixar a OS que não está no aparelho */
+export const ESPERAS_BAIXAR_MS = [2000, 5000, 15000, 30000, 60000] as const;
+
 export function useAtividade(atividadeId: string) {
   const { motor, estado, usuario } = useTecnico();
   const [retrato, setRetrato] = useState<RetratoAtividade | null>(null);
@@ -371,11 +374,22 @@ export function useAtividade(atividadeId: string) {
   }, [motor, atividadeId, estado.versao]);
 
   // Ao abrir: retrato novo do servidor (se houver sinal)
-  useEffect(() => {
+  const [tentativa, setTentativa] = useState(0);
+  const baixar = useCallback(() => {
     if (!motor) return;
     setBaixando(true);
     motor.baixarRetrato(atividadeId).finally(() => setBaixando(false));
   }, [motor, atividadeId]);
+  useEffect(() => { setTentativa(0); baixar(); }, [baixar]);
+  // Um dia inteiro (23/12): uma falha do servidor na 1ª abertura deixava a OS "fora do celular" com sinal, sem saída.
+  // Sem a OS no aparelho, o app baixa de novo sozinho (e logo que o sinal volta)
+  const semSinal = estado.situacao === "offline";
+  const faltaBaixar = !!motor && !carregando && !retrato && !baixando;
+  useEffect(() => {
+    if (!faltaBaixar || semSinal || tentativa >= ESPERAS_BAIXAR_MS.length) return;
+    const t = window.setTimeout(() => { setTentativa(tentativa + 1); baixar(); }, ESPERAS_BAIXAR_MS[tentativa]);
+    return () => window.clearTimeout(t);
+  }, [faltaBaixar, semSinal, tentativa, baixar]);
 
   // OS igual ao Field (parte 14): a 1ª abertura da atividade neste aparelho vai na fila como "visualizada" (a hora do
   // toque, com ou sem sinal). Uma vez por aparelho; o servidor só grava a 1ª de todas e só a do técnico da atividade
@@ -420,5 +434,5 @@ export function useAtividade(atividadeId: string) {
   }, [motor, tela?.atividade.status, fila, atividadeId]);
 
   const aEnviar = fila.filter((o) => o.estado !== "enviada").length;
-  return { retrato, tela, fila, aEnviar, registrar, carregando: carregando || (!retrato && baixando), baixando };
+  return { retrato, tela, fila, aEnviar, registrar, carregando: carregando || (!retrato && baixando), baixando, semSinal, baixar };
 }

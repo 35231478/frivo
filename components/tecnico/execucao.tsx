@@ -165,7 +165,7 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   /** Endereço antigo do último equipamento (…&fim=1): só sai do endereço (app de campo, item 1) */ fim?: boolean;
   /** Acabou de chegar ("Cheguei"): segue para o primeiro equipamento a fazer */ primeiro?: boolean;
 }) {
-  const { retrato, tela, fila, aEnviar, registrar, carregando } = useAtividade(atividadeId);
+  const { retrato, tela, fila, aEnviar, registrar, carregando, semSinal, baixar } = useAtividade(atividadeId);
   // Equipamento no centro: depois do "Cheguei", a OS vai direto ao primeiro equipamento a fazer. A OS fica no
   // histórico (o "voltar" do celular volta a ela); sem equipamento a fazer, fica na OS.
   const pronta = !!tela && podeEntrar(tela.atividade.status, tela.avisos);
@@ -183,8 +183,11 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
         <Voltar />
         <div className="rounded-card bg-white border border-surface-border p-6 text-center space-y-2">
           <WifiOff className="w-8 h-8 text-ink-subtle mx-auto" />
-          <p className="font-semibold text-ink">OS fora do celular</p>
-          <p className="text-sm text-ink-muted">Abra uma vez com sinal. O Meu dia com sinal já guarda as OS do dia.</p>
+          <p className="font-semibold text-ink">{semSinal ? "OS fora do celular" : "OS não baixada"}</p>
+          <p className="text-sm text-ink-muted">{semSinal ? "Abra uma vez com sinal. O Meu dia com sinal já guarda as OS do dia." : "O app tenta de novo em instantes. O que já foi registrado está guardado."}</p>
+          {!semSinal && (
+            <button type="button" onClick={baixar} data-baixar-de-novo className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold active:bg-primary-700 touch-target">Tentar de novo</button>
+          )}
         </div>
       </div>
     );
