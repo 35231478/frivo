@@ -9,6 +9,7 @@ import { PREFIXO_SO_FORNECEDOR } from "@/lib/clientes/escolha";
 import type { FormaPagamento, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveNome, tipoChave, type LinhaAnalisada, type OpcaoRef } from "@/lib/importacao/motor";
+import { mapaDeClientes } from "@/lib/clientes/sem-documento";
 import { ErroLinha } from "@/lib/importacao/erro-linha";
 import {
   chaveReceita, chavesDaConta, MOTIVO_DESFAZER_IMPORTACAO, OBS_RECEBIMENTO_IMPORTADO,
@@ -63,7 +64,7 @@ export async function carregarContextoReceitas(
     prisma.fornecedor.findMany({ where: { empresaId, documento: { not: null } }, select: { nome: true, documento: true } }),
   ]);
   mapas.fornecedoresPorDoc = new Map(fornecedores.map((f) => [String(f.documento).replace(/\D/g, ""), f.nome]));
-  mapas.clientes = new Map(clientes.filter((c) => c.cpfCnpj).map((c) => [c.cpfCnpj!.replace(/\D/g, ""), c.id]));
+  mapas.clientes = mapaDeClientes(clientes);
   mapas.nomesClientes = new Map(clientes.map((c) => [c.id, c.nome]));
   // Cadastro único, fase 2: o CPF/CNPJ de quem é só Fornecedor também casa; a linha avisa e, ao gravar, o cadastro
   // ganha a etiqueta Cliente. Só para quem pode criar cliente (conferido de novo ao gravar)

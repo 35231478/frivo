@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Car, ImagePlus, Loader2, X } from "lucide-react";
 import { SlotFoto } from "@/components/ui/slot-foto";
-import { reduzirImagem, FOTO_GALERIA } from "@/lib/imagem-cliente";
+import { mensagemDaFoto, reduzirImagem, FOTO_GALERIA } from "@/lib/imagem-cliente";
 import {
   ANGULOS_VEICULO, MAX_OUTRAS_FOTOS, ROTULOS_FOTO_VEICULO, organizarFotosVeiculo,
   type AnguloVeiculo, type RotuloFotoVeiculo,
@@ -53,8 +53,8 @@ export function FotosVeiculo({ fotos, rotulos, onChange, somenteLeitura }: {
     try {
       const { imagem } = await reduzirImagem(file, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade);
       return imagem.dataUrl;
-    } catch {
-      setErro("Não foi possível abrir esta imagem. Tente outra foto.");
+    } catch (e) {
+      setErro(mensagemDaFoto(e));
       return null;
     }
   }

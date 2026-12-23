@@ -1,3 +1,4 @@
+import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { notFound, redirect } from "next/navigation";
@@ -53,6 +54,7 @@ export default async function EditarEquipePage({ params, searchParams }: { param
             </Link>
           )}
           <InativarRegistro url={`/api/equipes/${equipe.id}`} modulo="equipes" acaoReativar="gerenciar" variante="botao" ativo={equipe.status === "ATIVA"} nome={equipe.nome} entidade="equipe" feminino />
+          <ExcluirRegistro tipo="equipe" id={equipe.id} nome={equipe.nome} variante="botao" voltarPara={voltar} />
         </>}
       />
       <ProtegerSaida><EquipeForm key={equipe.status} initialData={{ ...equipe, fotoUrl }} voltarPara={voltar} /></ProtegerSaida>

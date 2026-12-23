@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { CACHE_ARQUIVO_FIXO_SEGUNDOS, respostaDoArquivo } from "@/lib/arquivos/servidor";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { SELECT_ARQUIVO_ANEXO_RECEBER, contaParaAnexos } from "@/lib/financeiro/anexos-receber-server";
+import { excluirAnexo } from "@/lib/anexos-excluidos-server";
 
 type Params = { params: Promise<{ id: string; anexoId: string }> };
 
@@ -40,7 +41,6 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   // ARQUIVOS FORA DO BANCO (Fase 1): apaga a linha, NÃO o arquivo no armazenamento, como os anexos da OS e da proposta —
   // o que já foi referenciado nunca se apaga nesta fase (a limpeza é a Fase 3, docs/arquivos-fora-do-banco.md).
   // Dois cliques: só um apaga e grava o evento
-  const r = await prisma.contaReceberAnexo.deleteMany({ where: { id: anexoId, contaReceberId: id, empresaId } });
-  if (r.count) await registrarEventoCR({ empresaId, contaReceberId: id, tipo: "ANEXO_REMOVIDO", detalhe: anexo.nome, usuarioId: session.user!.id });
+  if (await excluirAnexo({ origem: "CONTA_RECEBER", empresaId, donoId: id, anexoId, usuarioId: session.user!.id })) await registrarEventoCR({ empresaId, contaReceberId: id, tipo: "ANEXO_REMOVIDO", detalhe: anexo.nome, usuarioId: session.user!.id });
   return NextResponse.json({ ok: true });
 }

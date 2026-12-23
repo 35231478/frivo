@@ -1,7 +1,8 @@
 "use client";
 
+import { ehFoto } from "@/lib/anexos-enviar";
 import { useState, useEffect, useRef } from "react";
-import { reduzirImagem } from "@/lib/imagem-cliente";
+import { mensagemDaFoto, reduzirImagem } from "@/lib/imagem-cliente";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -77,10 +78,10 @@ export function EquipeForm({ initialData, voltarPara = "/equipes" }: { initialDa
     if (fotoRef.current) fotoRef.current.value = "";
     if (!file) return;
     setErroFoto("");
-    if (!file.type.startsWith("image/")) { setErroFoto("Envie uma imagem (PNG, JPG ou WEBP)."); return; }
+    if (!(await ehFoto(file))) { setErroFoto("Envie uma imagem (PNG, JPG ou WEBP)."); return; }
     // Reduzida no navegador (lado maior 512 px, JPEG), como a foto do colaborador: fica leve na lista
     try { setFoto((await reduzirImagem(file, 512, 0.85)).imagem.dataUrl); }
-    catch { setErroFoto("Não foi possível abrir esta imagem."); }
+    catch (x) { setErroFoto(mensagemDaFoto(x)); }
   }
   /** O que vai no campo `foto`: nada se não mudou; "" para tirar; a imagem nova */
   const fotoParaEnviar = foto === fotoAntes ? {} : { foto: foto ?? "" };

@@ -249,10 +249,10 @@ describe("Documentos da ficha: anexar", () => {
 
     // escolher o arquivo (o FileReader do happy-dom devolve o data URL)
     const campo = $<HTMLInputElement>("[data-campo-arquivo]")!;
-    const arquivo = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], "aso-2026.pdf", { type: "application/pdf" });
+    const arquivo = new File(["%PDF-1.7"], "aso-2026.pdf", { type: "application/pdf" });
     Object.defineProperty(campo, "files", { value: [arquivo], configurable: true });
     await act(async () => { campo.dispatchEvent(new Event("change", { bubbles: true })); });
-    await esperar();
+    await vi.waitFor(() => expect($<HTMLButtonElement>("[data-salvar-documento]")!.disabled).toBe(false));
 
     await act(async () => {
       const sel = $<HTMLSelectElement>("[data-categoria]")!;
@@ -296,9 +296,9 @@ describe("Documentos da ficha: anexar", () => {
     await montar(createElement(DocumentosColaborador, props()));
     await clicar($("[data-anexar-documento]"));
     const campo = $<HTMLInputElement>("[data-campo-arquivo]")!;
-    Object.defineProperty(campo, "files", { value: [new File(["x"], "x.pdf", { type: "application/pdf" })], configurable: true });
+    Object.defineProperty(campo, "files", { value: [new File(["%PDF-1.7"], "x.pdf", { type: "application/pdf" })], configurable: true });
     await act(async () => { campo.dispatchEvent(new Event("change", { bubbles: true })); });
-    await esperar();
+    await vi.waitFor(() => expect($<HTMLButtonElement>("[data-salvar-documento]")!.disabled).toBe(false));
     await clicar($("[data-salvar-documento]"));
 
     expect(txt($("[data-erro]"))).toBe("Tipo de arquivo não aceito.");

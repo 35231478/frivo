@@ -24,6 +24,8 @@ export interface ComentarioExterno {
   anexos: AnexoDoComentario[];
   /** Parte 16: a resposta do cliente, escrita no portal (sem destinatários: não vai e-mail ao próprio cliente) */
   doCliente?: boolean;
+  /** O cliente corrigiu no portal (até 15 minutos): quando */
+  editadoEm?: string | null;
 }
 export interface OpcaoDestinatario { email: string; rotulo: string }
 

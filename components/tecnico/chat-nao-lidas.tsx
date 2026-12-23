@@ -4,10 +4,10 @@
  * O contador de não lidas do Chat na barra inferior, separado da tela do Chat (components/tecnico/chat): a barra está em
  * toda tela, e a tela do Chat (com o leitor de QR das fotos) só carrega quando o técnico abre o Chat (velocidade, g1-09).
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { useNovidades } from "@/components/chat/use-novidades";
-import { URL_NOVIDADES_APP } from "@/lib/chat/novidades-cliente";
+import { avisarNovidades, useNovidades } from "@/components/chat/use-novidades";
+import { URL_NOVIDADES_APP, ouvirPushNaAba } from "@/lib/chat/novidades-cliente";
 import { useTecnico } from "@/components/tecnico/contexto";
 import { dicaNaoLidas, rotuloNaoLidas } from "@/lib/tecnico/chat";
 
@@ -18,7 +18,10 @@ import { dicaNaoLidas, rotuloNaoLidas } from "@/lib/tecnico/chat";
 export function useNaoLidasChat(): number {
   const { motor } = useTecnico();
   const [n, setN] = useState(0);
-  useNovidades(URL_NOVIDADES_APP, (r) => { if (typeof r.naoLidas === "number") setN(r.naoLidas); }, !!motor);
+  // Aparelho fraco (22/12): o contador pergunta com pausa (o rádio descansa); a conversa aberta segue em tempo real. Ao
+  // voltar para o app ou chegar um push (mensagem do escritório), pergunta na hora
+  useNovidades(URL_NOVIDADES_APP, (r) => { if (typeof r.naoLidas === "number") setN(r.naoLidas); }, !!motor, false);
+  useEffect(() => (motor ? ouvirPushNaAba(() => avisarNovidades(URL_NOVIDADES_APP)) : undefined), [motor]);
   return n;
 }
 
