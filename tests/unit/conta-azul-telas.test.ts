@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { faturasParaReemitir, lerFiltros } from "@/lib/nfse/central";
+import { STATUS_EM_ABERTO, faturasParaEmitir, lerFiltros } from "@/lib/nfse/central";
 import { MOTIVO_SEM_REAJUSTE, separarParaAtualizar, textoResultadoAtualizar, type ReajusteAberto } from "@/lib/contratos/atualizar";
 import { situacaoDoCadastro, whereFornecedoresAvulsos } from "@/lib/listas/filtros";
 import { chaveDoAvulso, idDoAvulso, situacaoDaLista } from "@/lib/clientes/perfis";
@@ -36,11 +36,11 @@ beforeEach(() => { avisos.toasts = []; nav.refresh.mockReset(); });
 afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); });
 
 describe("Notas fiscais: regras", () => {
-  it("Emitir notas fiscais da seleção: só as com falha, uma vez por fatura; sem fatura fica de fora", () => {
-    expect(faturasParaReemitir([
+  it("Emitir notas fiscais da seleção: as em aberto e as com falha, uma vez por fatura; sem fatura fica de fora", () => {
+    expect(faturasParaEmitir([
       { status: "CONCLUIDO", medicaoId: "m1" }, { status: "REJEITADO", medicaoId: "m2" }, { status: "INTERROMPIDO", medicaoId: "m2" },
-      { status: "INTERROMPIDO", medicaoId: "m3" }, { status: "REJEITADO", medicaoId: null }, { status: "PROCESSANDO", medicaoId: "m4" }, { status: "CANCELADO", medicaoId: "m5" },
-    ])).toEqual(["m2", "m3"]);
+      { status: "INTERROMPIDO", medicaoId: "m3" }, { status: "REJEITADO", medicaoId: null }, { status: STATUS_EM_ABERTO, medicaoId: "m6" }, { status: "PROCESSANDO", medicaoId: "m4" }, { status: "CANCELADO", medicaoId: "m5" },
+    ])).toEqual(["m2", "m3", "m6"]);
   });
   it("ordem na URL: Data da mais nova para a mais antiga por padrão; valor inválido volta ao padrão", () => {
     const o = (sp: Record<string, string>) => { const f = lerFiltros(sp); return [f.ordem, f.dir]; };

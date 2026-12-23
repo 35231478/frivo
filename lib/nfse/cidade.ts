@@ -127,9 +127,9 @@ export function passoAPassoDaCidade(cidade: CidadeEmissor | null, e: SituacaoDaE
 // ── Blocos de notas (22/12, como em Configurações › Notas fiscais do Conta Azul): uma linha por função, com o
 // status (Configurado, Desconfigurado, Recusado...) e o botão que leva a corrigir. Só leitura do que já está guardado.
 
-export type EstadoLinha = "CONFIGURADO" | "DESCONFIGURADO" | "RECUSADO" | "VENCIDO" | "VENCENDO" | "EM_BREVE";
+export type EstadoLinha = "CONFIGURADO" | "DESCONFIGURADO" | "RECUSADO" | "VENCIDO" | "VENCENDO" | "EM_TESTE";
 export const ROTULO_ESTADO_LINHA: Record<EstadoLinha, string> = {
-  CONFIGURADO: "Configurado", DESCONFIGURADO: "Desconfigurado", RECUSADO: "Recusado", VENCIDO: "Vencido", VENCENDO: "Vence em breve", EM_BREVE: "Em breve",
+  CONFIGURADO: "Configurado", DESCONFIGURADO: "Desconfigurado", RECUSADO: "Recusado", VENCIDO: "Vencido", VENCENDO: "Vence em breve", EM_TESTE: "Em teste",
 };
 export interface LinhaNota { id: string; titulo: string; estado: EstadoLinha; detalhe: string | null; acao: string | null; href: string }
 export interface BlocoNota { tipo: "NFSE" | "NFE"; titulo: string; linhas: LinhaNota[] }
@@ -142,8 +142,10 @@ export interface EntradaBlocos {
   nfe: { inscricaoEstadual: boolean; naturezas: number; regras: number; produtosSemNcm: number };
   hrefNfe: string;
   /** A busca automática das NFS-e recebidas (Financeiro › Notas recebidas). Ausente = a linha não aparece */
-  busca?: { ativa: boolean; ultimaEm: string | null; erro: string | null };
+  busca?: { ativa: boolean; ultimaEm: string | null; erro: string | null; nfeLigada: boolean };
   hrefBusca?: string;
+  /** A central das NF-e emitidas */
+  hrefNotasNfe?: string;
 }
 
 const dataBr = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "");
@@ -186,8 +188,13 @@ export function blocosDasNotas(e: EntradaBlocos): { alertas: AlertaNota[]; bloco
         : b.erro
           ? { id: "busca-nfse", titulo: "Busca automática de NFS-e", estado: "RECUSADO", detalhe: b.erro.trim(), acao: "Corrigir", href: hrefBusca }
           : { id: "busca-nfse", titulo: "Busca automática de NFS-e", estado: "CONFIGURADO", detalhe: b.ultimaEm ? `Última busca em ${dataBr(b.ultimaEm)}.` : "Ligada; a primeira busca sai na próxima atualização.", acao: "Ver notas", href: hrefBusca };
-  const buscaNfe: LinhaNota | null = !b ? null
-    : { id: "busca-nfe", titulo: "Busca automática de NF-e", estado: "EM_BREVE", detalhe: "A busca das NF-e de produto emitidas para a empresa ainda não está disponível.", acao: null, href: hrefBusca };
+  // A mesma busca traz as NF-e de produto; o emissor pode recusar só a NF-e, e a busca seguinte tenta de novo
+  const buscaNfe: LinhaNota | null = !b || !busca ? null
+    : !b.ativa
+      ? { ...busca, id: "busca-nfe", titulo: "Busca automática de NF-e", detalhe: "As NF-e emitidas para a empresa não entram sozinhas em Notas recebidas." }
+      : busca.estado === "CONFIGURADO" && !b.nfeLigada
+        ? { id: "busca-nfe", titulo: "Busca automática de NF-e", estado: "DESCONFIGURADO", detalhe: "O emissor ainda não ligou a busca de NF-e; a próxima atualização tenta de novo.", acao: "Ver notas", href: hrefBusca }
+        : { ...busca, id: "busca-nfe", titulo: "Busca automática de NF-e" };
 
   const n = e.nfe;
   const faltasRegras = [
@@ -197,7 +204,7 @@ export function blocosDasNotas(e: EntradaBlocos): { alertas: AlertaNota[]; bloco
   const regras: LinhaNota = faltasRegras.length
     ? { id: "regras-nfe", titulo: "Regras de impostos da NF-e", estado: "DESCONFIGURADO", detalhe: `Falta: ${faltasRegras.join("; ")}.`, acao: "Configurar", href: e.hrefNfe }
     : { id: "regras-nfe", titulo: "Regras de impostos da NF-e", estado: "CONFIGURADO", detalhe: `${n.naturezas} ${n.naturezas === 1 ? "natureza" : "naturezas"} e ${n.regras} ${n.regras === 1 ? "regra" : "regras"}.`, acao: "Editar", href: e.hrefNfe };
-  const emissaoNfe: LinhaNota = { id: "emissao-nfe", titulo: "Emissão de NF-e", estado: "EM_BREVE", detalhe: "A emissão da NF-e de produto pelo Frivo ainda não está disponível; as regras já podem ser preparadas.", acao: null, href: e.hrefNfe };
+  const emissaoNfe: LinhaNota = { id: "emissao-nfe", titulo: "Emissão de NF-e", estado: "EM_TESTE", detalhe: "Só em homologação: a nota sai sem valor fiscal.", acao: "Ver notas", href: e.hrefNotasNfe ?? "/financeiro/notas-fiscais?tipo=nfe" };
 
   const alertas: AlertaNota[] = [];
   if (c?.vencido) alertas.push({ id: "certificado-vencido", tom: "erro", titulo: "Seu certificado A1 está vencido", texto: "Envie um certificado novo para continuar emitindo NFS-e.", acao: "Atualizar certificado", href: "#certificado-a1" });

@@ -22,12 +22,13 @@ describe("auditoria Field, lote 3", () => {
     expect(linha.indexOf("data-sinais-cliente")).toBeGreaterThan(linha.indexOf("data-subtitulo-cliente"));
   });
 
-  it("lista de orçamentos: só o Editar na linha e no cartão (PDF, envio e Cancelar ficam no orçamento aberto)", () => {
+  it("lista de orçamentos: o aviãozinho e o botão Ações na linha e no cartão, como no Conta Azul; Cancelar fica no orçamento aberto", () => {
     const p = ler("app/(dashboard)/orcamentos/page.tsx");
     expect(p).not.toContain("<AcoesLinhaOrcamento");
     expect(p).not.toContain("<InativarRegistro");
-    expect(p).toContain("data-editar-orcamento={o.id}");
-    expect(p).toContain('{ id: "acoes", titulo: "Editar", fixa: true, largura: 52');
+    expect(p).toContain("<AcoesDaNegociacao linha={linhaDaAcao(o)} />");
+    expect(p).toContain("<AcoesDaNegociacao linha={linhaDaAcao(o)} cartao />");
+    expect(p).toContain('{ id: "acoes", titulo: "Ações", fixa: true');
     const painel = ler("components/orcamento/painel-orcamento.tsx");
     expect(painel).toContain("Gerar PDF ou imprimir");
     expect(painel).toContain("Cancelar orçamento");

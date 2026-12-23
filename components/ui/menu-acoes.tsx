@@ -23,6 +23,11 @@ const ContextoAcoesComBotao = createContext(false);
 export function AcoesComBotao({ children }: { children: React.ReactNode }) {
   return <ContextoAcoesComBotao.Provider value>{children}</ContextoAcoesComBotao.Provider>;
 }
+/**
+ * O menu da linha nas telas que seguem o Conta Azul: os itens sem ícone e todos na mesma cor (diferenças 22). Vale para
+ * o menu dentro de `<AcoesComBotao>` e para o que pede `semIcones` (o ⋮ dos cartões do celular, com as mesmas ações).
+ */
+const ContextoItemSimples = createContext(false);
 const GATILHO_ACOES_LINHA = cn("inline-flex items-center gap-1 h-7 px-2.5 rounded-md border border-surface-border bg-white text-xs font-semibold",
   "text-primary-700 hover:border-primary-300 hover:bg-primary-50 whitespace-nowrap");
 
@@ -35,7 +40,7 @@ const GATILHO_ACOES_LINHA = cn("inline-flex items-center gap-1 h-7 px-2.5 rounde
  * (1rem de folga); `largura` é o mínimo (`min-w-*`). Um `w-*` fixo ainda vale, para o menu cujos itens têm uma
  * segunda linha que deve quebrar (ex.: os da ficha da OS).
  */
-export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "Mais ações", gatilho, classeGatilho, dadosGatilho }: {
+export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "Mais ações", gatilho, classeGatilho, dadosGatilho, semIcones = false }: {
   children: (fechar: () => void) => React.ReactNode;
   /** Botão com texto no lugar do ⋮ (ex.: "Novo ▾"); sem isso, o ⋮ de sempre */
   gatilho?: React.ReactNode;
@@ -46,6 +51,8 @@ export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "M
   /** A largura mínima (`min-w-*`, padrão `min-w-60`); um `w-*` fixa a largura */
   largura?: string;
   rotulo?: string;
+  /** Itens sem ícone e numa cor só (o menu da linha do Conta Azul) */
+  semIcones?: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
   const comBotao = useContext(ContextoAcoesComBotao) && !gatilho;
@@ -102,7 +109,7 @@ export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "M
           <div className={cn("fixed inset-0", CAMADA.flutuante)} onClick={fechar} />
           {/* Link que troca de tela sem recarregar (o Next segura o clique): fecha, senão o menu fica por cima da tela nova */}
           <div ref={menu} role="menu" style={pos} onClick={(e) => { if (e.defaultPrevented && (e.target as HTMLElement).closest("a[href]")) fechar(); }} className={cn("fixed w-max max-w-[calc(100vw-1rem)] overflow-y-auto bg-white border border-surface-border rounded-lg shadow-card-hover py-1 text-left", CAMADA.flutuante, largura)} data-menu-acoes>
-            {children(fechar)}
+            <ContextoItemSimples.Provider value={comBotao || semIcones}>{children(fechar)}</ContextoItemSimples.Provider>
           </div>
         </>,
         alvoPortal(),
@@ -123,20 +130,22 @@ export function ItemMenu({ icone: Icone, children, onClick, href, novaAba, downl
   dados?: Record<`data-${string}`, string | boolean>;
   desabilitado?: boolean; motivo?: string | null; perigo?: boolean; id: string; className?: string;
 }) {
+  const simples = useContext(ContextoItemSimples);
+  const icone = simples ? null : <Icone className="w-3.5 h-3.5" />;
   // Desabilitado vence tudo: vira texto (sem link nem clique) com o motivo na dica.
   // Cada item numa linha, alinhado à esquerda (docs/contas-receber/proposta.md, Parte 5): o menu é que cresce
-  const cls = cn("flex items-center gap-2 w-full px-3 py-2 max-md:min-h-11 text-sm whitespace-nowrap text-left", className, desabilitado ? "text-ink-subtle cursor-not-allowed" : perigo ? "text-atrasado hover:bg-atrasado-claro" : "text-ink hover:bg-surface-alt");
+  const cls = cn("flex items-center gap-2 w-full px-3 py-2 max-md:min-h-11 text-sm whitespace-nowrap text-left", className, desabilitado ? "text-ink-subtle cursor-not-allowed" : perigo && !simples ? "text-atrasado hover:bg-atrasado-claro" : "text-ink hover:bg-surface-alt");
   if (desabilitado) {
     return (
       <span role="menuitem" aria-disabled="true" title={motivo ?? undefined} className={cls} data-item={id} data-desabilitado="" {...dados}>
-        <Icone className="w-3.5 h-3.5" /><span className="flex-1">{children}</span>{motivo && <Dica texto={motivo} rotulo={typeof children === "string" ? children : undefined} lado="esquerda" />}
+        {icone}<span className="flex-1">{children}</span>{motivo && <Dica texto={motivo} rotulo={typeof children === "string" ? children : undefined} lado="esquerda" />}
       </span>
     );
   }
   if (href) {
     return novaAba || download || href.startsWith("/api/")
-      ? <a role="menuitem" href={href} target={novaAba ? "_blank" : undefined} rel="noreferrer" download={download || undefined} onClick={onClick} className={cls} data-item={id} {...dados}><Icone className="w-3.5 h-3.5" />{children}</a>
-      : <Link role="menuitem" href={href} onClick={onClick} className={cls} data-item={id} {...dados}><Icone className="w-3.5 h-3.5" />{children}</Link>;
+      ? <a role="menuitem" href={href} target={novaAba ? "_blank" : undefined} rel="noreferrer" download={download || undefined} onClick={onClick} className={cls} data-item={id} {...dados}>{icone}{children}</a>
+      : <Link role="menuitem" href={href} onClick={onClick} className={cls} data-item={id} {...dados}>{icone}{children}</Link>;
   }
-  return <button type="button" role="menuitem" onClick={onClick} className={cls} data-item={id} {...dados}><Icone className="w-3.5 h-3.5" />{children}</button>;
+  return <button type="button" role="menuitem" onClick={onClick} className={cls} data-item={id} {...dados}>{icone}{children}</button>;
 }

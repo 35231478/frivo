@@ -60,6 +60,8 @@ export interface DetalhePagar {
   naoEditar: string | null;
   /** A conta padrão da empresa (vem marcada no Informar pagamento quando a conta não tem uma) */
   contaPadraoId: string | null;
+  /** "AAAA-MM": o mês fechado em que a conta conta na competência (a rota preenche) */
+  mesFechado?: string | null;
 }
 
 /** A despesa para o painel (null = não é da empresa ou não existe) */

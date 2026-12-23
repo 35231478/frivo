@@ -130,7 +130,7 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   await numerarDespesas(empresaId, extrato.linhas, db);
   // Parte 7: o ícone de conciliada e o filtro "Situação da conciliação"
   const conciliados = await movimentosConciliados(empresaId, extrato.linhas.filter((l) => l.realizada).map((l) => l.id), db);
-  for (const l of extrato.linhas) if (conciliados.has(l.id)) l.conciliada = true;
+  for (const l of extrato.linhas) { const tipo = conciliados.get(l.id); if (tipo) { l.conciliada = true; l.conciliacao = tipo; } }
   // "Ver comprovante" (paridade, Parte 1): o pagamento com comprovante anexado. Só o id: o arquivo vem pela rota
   const idsPagamento = extrato.linhas.filter((l) => l.id.startsWith("p-")).map((l) => l.id.slice(2));
   if (idsPagamento.length) {

@@ -15,11 +15,16 @@ const classeAba = (ativa: boolean) => cn(
     : "border-transparent text-ink-muted hover:text-ink hover:border-surface-border",
 );
 
+/** Quantos há na aba (sem número ou zero: nada) */
+const Contagem = ({ n, ativa }: { n?: number; ativa: boolean }) => (n ? (
+  <span data-contagem-aba className={cn("ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full", ativa ? "bg-acento-claro text-acento" : "bg-surface-linha text-ink-muted")}>{n}</span>
+) : null);
+
 /**
  * As mesmas abas, para a tela cuja aba fica na URL e é montada no servidor (ex.: Fluxo de caixa, `?aba=`):
  * cada aba é um link (o "voltar" do navegador e o link compartilhado funcionam).
  */
-export function AbasLink({ tabs, active, rotulo }: { tabs: { id: string; label: string; href: string }[]; active: string; rotulo?: string }) {
+export function AbasLink({ tabs, active, rotulo }: { tabs: { id: string; label: string; href: string; badge?: number }[]; active: string; rotulo?: string }) {
   const faixa = useFaixaDeAbas<HTMLDivElement>(active);
   return (
     <div ref={faixa} className="border-b border-surface-border overflow-x-auto" data-faixa-abas>
@@ -27,6 +32,7 @@ export function AbasLink({ tabs, active, rotulo }: { tabs: { id: string; label: 
         {tabs.map((tab) => (
           <Link key={tab.id} href={tab.href} data-aba={tab.id} aria-current={active === tab.id ? "page" : undefined} className={classeAba(active === tab.id)}>
             {tab.label}
+            <Contagem n={tab.badge} ativa={active === tab.id} />
           </Link>
         ))}
       </nav>
@@ -71,18 +77,7 @@ export function Tabs({ tabs, defaultTab, active: ativaControlada, onChange, chil
               className={classeAba(active === tab.id)}
             >
               {tab.label}
-              {tab.badge !== undefined && tab.badge > 0 && (
-                <span
-                  className={cn(
-                    "ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full",
-                    active === tab.id
-                      ? "bg-acento-claro text-acento"
-                      : "bg-surface-linha text-ink-muted"
-                  )}
-                >
-                  {tab.badge}
-                </span>
-              )}
+              <Contagem n={tab.badge} ativa={active === tab.id} />
               {!!tab.erros && <span className="ml-1.5 align-middle"><IndicadorErroAba n={tab.erros} /></span>}
             </button>
           ))}

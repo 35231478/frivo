@@ -2,7 +2,7 @@
 /**
  * pj4 — pontas da Leva I / I.2, as telas num DOM de verdade (dados fictícios):
  *  F04 contrato: Cancelar/Voltar são links (o aviso de sair sem salvar pergunta);
- *  F05 os painéis que gravam sozinhos não armam o "Sair sem salvar?" (data-sem-aviso);
+ *  F05 os painéis que gravam sozinhos não armam o "Descartar edições?" (data-sem-aviso);
  *  F07 conferir o material de campo: o servidor pede o motivo do preço de tabela → o campo aparece e vai junto;
  *  F11 a reserva das colunas no navegador é do usuário (a de outro usuário no mesmo navegador não vale nem sobe);
  *  F12 "Excluir da cobrança" pergunta antes;
@@ -68,7 +68,7 @@ async function digitar(el: Element | null, v: string) {
   });
   await esperar();
 }
-const perguntouSair = () => avisos.confirmar.mock.calls.some((c) => (c[0] as { titulo?: string } | undefined)?.titulo === "Sair sem salvar?");
+const perguntouSair = () => avisos.confirmar.mock.calls.some((c) => (c[0] as { titulo?: string } | undefined)?.titulo === "Descartar edições?");
 
 /* ═════════ F18 — sair sem salvar ═════════ */
 describe("F18 sair sem salvar: o envio recusado pela validação não segura o aviso", () => {

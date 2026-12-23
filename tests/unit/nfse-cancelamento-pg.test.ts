@@ -391,6 +391,17 @@ describe.skipIf(!URL_PG)("NFS-e: cancelar nota autorizada (PostgreSQL real, Plug
     expect((await conta()).status).toBe("A_RECEBER");
   });
 
+  it("conta de mês fechado: a nota cancela, a conta fica e o histórico diz por quê", async () => {
+    const [n1] = await autorizarAsDuas();
+    await prisma.contaReceber.update({ where: { id: "cr1" }, data: { dataCompetencia: new Date("2026-02-10T12:00:00Z") } });
+    await prisma.financeiroFechamento.create({ data: { empresaId: "e1", competencia: "2026-02", acao: "FECHAR", usuarioNome: "Ana" } });
+    await acao(n1.id, { acao: "cancelar", codigo: "1", motivo: MOTIVO, efeitos: ["CONTA_RECEBER"] });
+    const a = (await notasDb())[0];
+    expect(a.status).toBe("CANCELADO");
+    expect(a.eventos.at(-1).mensagem).toBe("A conta a receber CR-0001 não foi cancelada: Fevereiro de 2026 está fechado: nada muda nessa competência. Para alterar, reabra em Fechamento do mês.");
+    expect((await conta()).status).toBe("A_RECEBER");
+  });
+
   it("Produção fechada nesta fase; permissão própria; nota de outra empresa", async () => {
     const [n1] = await autorizarAsDuas();
     await prisma.notaFiscal.update({ where: { id: n1.id }, data: { ambiente: "PRODUCAO" } });

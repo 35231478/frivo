@@ -34,6 +34,7 @@ import { arred } from "@/lib/estoque/regras";
 import { movimentar } from "@/lib/estoque/servidor";
 import { temModulo } from "@/lib/modulos/servidor";
 import { custosMedios } from "@/lib/estoque/custo";
+import { unidadeDaNota } from "@/lib/estoque/unidades";
 import { arred2, avisoCusto, converterItem, mesmaUnidade, precoPorMargem, type AvisoCusto } from "@/lib/estoque/preco";
 import { LABEL_STATUS_NOTA } from "@/lib/compras/rotulos";
 import { chaveDePara, custosUnitariosDaNota, ErroNfe, formaDaNota, lerNfe, mesmaRaizCnpj, type DuplicataNfe } from "@/lib/compras/nfe";
@@ -50,6 +51,7 @@ import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 import { registrarPrecos } from "@/lib/auditoria/trilha-server";
 import { mudou } from "@/lib/auditoria/trilha";
+import { exigirMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 /** Recusa com status HTTP e dados extras (ex.: a nota que já existe). */
 export { LABEL_STATUS_NOTA };
@@ -426,7 +428,7 @@ async function aplicarEscolhas(tx: Prisma.TransactionClient, empresaId: string, 
     // Produto novo: unidade escolhida (ou a da nota) e os dados fiscais do XML
     const produtoId = "produtoId" in e ? e.produtoId
       : (await criarProdutoComCodigo(empresaId, (codigo, t) => t.produto.create({
-        data: { empresaId, codigo, nome: e.novo.nome.trim().slice(0, 200), unidade: (e.novo.unidade || item.unidade).trim().slice(0, 10) || "un", ...fiscalDoItem(item) },
+        data: { empresaId, codigo, nome: e.novo.nome.trim().slice(0, 200), unidade: unidadeDaNota(e.novo.unidade || item.unidade), ...fiscalDoItem(item) },
         select: { id: true },
       }), tx)).id;
     const fator = e.fator ?? 1;
@@ -493,7 +495,12 @@ export function parcelasParaLancar(nota: { parcelas: unknown; duplicatas: unknow
 }
 
 /* ───────── Lançar ───────── */
-export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], pedidoCompraId = null, financeiro, podePrecificar = false, podeVincularPedido = false }: {
+/** Lança a nota: a conta de um mês fechado é recusada com o motivo, e nada fica gravado */
+export async function lancarNota(p: Parameters<typeof lancarNotaSemTrava>[0]) {
+  return recusaComo((m) => new ErroNota(m, 409), () => lancarNotaSemTrava(p));
+}
+
+async function lancarNotaSemTrava({ empresaId, usuarioId, notaId, escolhas = [], pedidoCompraId = null, financeiro, podePrecificar = false, podeVincularPedido = false }: {
   empresaId: string; usuarioId: string | null; notaId: string; escolhas?: Escolha[]; pedidoCompraId?: string | null;
   /** o que estiver na tela na hora de confirmar (grava no rascunho antes de lançar) */
   financeiro?: FinanceiroRascunho;
@@ -658,6 +665,7 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
     //    classificação, a forma de pagamento e o boleto do rascunho
     const ajustadas = nota.parcelas != null;
     // Uma sequência de números pelo contador da empresa, sob trava (nunca duplica)
+    await exigirMesAberto(tx, empresaId, parcelas.map((p) => p.vencimento));
     const numeros = parcelas.length ? await reservarNumeros(tx, empresaId, "conta_pagar", parcelas.length) : [];
     // Conta de pagamento: a conta padrão da empresa (a mesma do recebimento)
     const contaBancariaId = parcelas.length ? await contaPadraoDaEmpresa(empresaId, tx) : null;

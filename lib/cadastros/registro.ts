@@ -1,3 +1,4 @@
+import { UNIDADES_PRODUTO } from "@/lib/estoque/unidades";
 import "@/lib/forms/zod-ptbr";
 import { GARANTIA_PECA_MESES_MAX } from "@/lib/garantia/regras";
 import { z } from "zod";
@@ -479,10 +480,6 @@ const cfopSaida = z.preprocess((v) => (typeof v === "string" ? v.replace(/\D/g, 
 const cstPisCofins = (rotulo: string) => z.preprocess((v) => (vazio(v) ? undefined : v),
   z.string().refine((c) => CODIGOS_CST_PIS_COFINS.includes(c), `CST do ${rotulo} inválido.`));
 
-const UNIDADES_PRODUTO = [
-  { value: "un", label: "Unidade (un)" }, { value: "kg", label: "Quilograma (kg)" },
-  { value: "m", label: "Metro linear (m)" }, { value: "m2", label: "Metro quadrado (m²)" },
-];
 const UNIDADES_SERVICO = [
   { value: "un", label: "Unidade (un)" }, { value: "hora", label: "Hora (h)" },
   { value: "m2", label: "Metro quadrado (m²)" }, { value: "m", label: "Metro linear (m)" },
@@ -575,7 +572,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     clonavel: true, naoClonar: ["gtin", "codigoOrigem", "variacaoAtributos"], criarOutro: true,
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/produtos",
     // Código: número gerado pelo sistema ao criar (não é campo do formulário); a busca acha por ele
-    busca: ["nome", "descricao", "codigoOrigem"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
+    busca: ["nome", "descricao", "codigoOrigem", "fabricante"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
     soComCusto: ["margemVenda"],
     // A ordem e as seções do Conta Azul: Informações do produto, Estoque, dados fiscais e variações
     campos: [
@@ -599,7 +596,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       },
       { key: "codigoOrigem", secao: SECAO_PRODUTO, label: "Código de origem", placeholder: "Ex.: 004512", ajuda: "O código deste produto no sistema anterior, para achar pela busca. O código do Frivo continua sendo o número gerado." },
       // A17: opcionais. Com registro, o produto lançado na OS vira o "Produto aplicado" do relatório da atividade (R12)
-      { key: "fabricante", secao: SECAO_PRODUTO, label: "Fabricante", placeholder: "Ex.: Fabricante do produto" },
+      { key: "fabricante", secao: SECAO_PRODUTO, label: "Marca ou fabricante", placeholder: "Ex.: Danfoss" },
       // Lote 8: a garantia da peça aparece no topo da OS quando o defeito volta (lib/garantia)
       {
         key: "garantiaFabricanteMeses", secao: SECAO_PRODUTO, label: "Garantia do fabricante (meses)", tipo: "inteiro", placeholder: "Ex.: 12",
@@ -939,17 +936,20 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     // Igual às categorias financeiras (a outra classificação da despesa): qualquer usuário logado lê
     // (seletor da conta a pagar e da nota de compra); gravar: Configurações › gerenciar
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/financeiro/centros-custo",
-    busca: ["nome", "codigo"], detalheSugestao: "codigo", criarOutro: true,
-    incluir: { _count: { select: { contasPagar: true } } },
+    busca: ["codigo", "nome"], detalheSugestao: "codigo", criarOutro: true,
     campos: [
-      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Obra Shopping Norte, Frota, Administrativo" },
-      { key: "codigo", label: "Código", placeholder: "Ex.: 10.01", ajuda: "Opcional. O código usado pela contabilidade ou pelo sistema anterior; não se repete na empresa." },
+      { key: "codigo", label: "Código", placeholder: "Opcional", grupo: "Informações gerais" },
+      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Obra Shopping Norte, Frota, Administrativo", grupo: "Informações gerais" },
     ],
-    // Como no Conta Azul: Código, Nome e Situação; o uso nas contas é do Frivo
-    colunas: [{ key: "codigo", label: "Código", formato: "codigo", ordenar: "codigo" }, { key: "nome", label: "Centro de custo", ordenar: "nome", larga: true }, { key: "situacao", label: "Situação", ordenar: "ativo", largura: 96 }, { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) }],
-    // Excluir, como no CA: só o centro que nada usa, pelo ExcluirSemUso da tela (aqui, a lixeira sairia repetida na linha)
+    // Código, Nome e Situação, como no Conta Azul; "Usado em" é do Frivo (receitas, despesas e contratos)
+    colunas: [
+      { key: "codigo", label: "Código", formato: "codigo", ordenar: (dir) => ({ codigo: { sort: dir, nulls: "last" } }), largura: 120 },
+      { key: "nome", label: "Nome", ordenar: "nome" }, { key: "situacao", label: "Situação", ordenar: "ativo", largura: 110 },
+      { key: "uso", label: "Usado em", largura: 260 },
+    ],
+    // Excluir, como no CA: só o centro que nada usa, pelo menu Ações da tela (excluirSemUso)
     // Nome único na empresa (sem diferença de maiúsculas): regra em especificos.ts
-    ...schemas({ nome: nome.max(120), codigo: textoOpcional(20) }, { codigo: null }),
+    ...schemas({ codigo: textoOpcional(20), nome: nome.max(120) }, { codigo: null }),
   },
   "categorias-produto": {
     entidade: "categorias-produto", modelo: "categoriaProduto", massa: true, singular: "categoria de produto", plural: "categorias de produto", feminino: true,

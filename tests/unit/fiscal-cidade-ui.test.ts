@@ -60,12 +60,12 @@ describe("BlocosNotas", () => {
     expect($("[data-acao-alerta=certificado-vencido]")!.getAttribute("href")).toBe("#certificado-a1");
     expect($$("[data-tipo-nota]").map((b) => b.dataset.tipoNota)).toEqual(["NFSE", "NFE"]);
     expect($$("[data-linha-nota]").map((l) => [l.dataset.linhaNota, l.querySelector("[data-estado-linha]")!.textContent])).toEqual([
-      ["emissao-nfse", "Recusado"], ["certificado", "Vencido"], ["aviso", "Desconfigurado"], ["emissao-nfe", "Em breve"], ["regras-nfe", "Configurado"],
+      ["emissao-nfse", "Recusado"], ["certificado", "Vencido"], ["aviso", "Desconfigurado"], ["emissao-nfe", "Em teste"], ["regras-nfe", "Configurado"],
     ]);
     expect($("[data-acao-linha=emissao-nfse]")!.textContent).toBe("Corrigir");
     expect($("[data-acao-linha=emissao-nfse]")!.getAttribute("href")).toBe("#emitente-nfse");
     expect($("[data-acao-linha=regras-nfe]")!.getAttribute("href")).toBe("/configuracoes?secao=nfe-produto");
-    expect($("[data-acao-linha=emissao-nfe]")).toBeNull();
+    expect($("[data-acao-linha=emissao-nfe]")!.getAttribute("href")).toBe("/financeiro/notas-fiscais?tipo=nfe");
   });
 });
 

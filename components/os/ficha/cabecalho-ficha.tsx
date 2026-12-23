@@ -8,6 +8,7 @@ import {
   UserRound, X,
 } from "lucide-react";
 import { cn, formatarDataHora, LABELS_STATUS_OS } from "@/lib/utils";
+import { faturadaPorInteiro } from "@/lib/os/painel-conferir";
 import { ROTULO_ESTAGIO } from "@/lib/os/status";
 import type { CentralOs } from "@/lib/os/central";
 import { estadoDoAceite } from "@/lib/os/aceite";
@@ -84,7 +85,7 @@ function useSituacaoDaOs(os: any, central: CentralOs) {
 
   // A próxima ação (lib/os/ficha/proxima-acao): o momento E o que quem olha pode fazer
   const { acao, tambem, aguardando } = proximaAcao({
-    estagio: status.exibido, falta: central.falta, contrato: !!os.contrato, nadaACobrar: !!os.nadaACobrar, jaFaturada: tudoFaturado(os.faturamento),
+    estagio: status.exibido, falta: central.falta, contrato: !!os.contrato, nadaACobrar: !!os.nadaACobrar, jaFaturada: tudoFaturado(os.faturamento) || faturadaPorInteiro(os),
     adicionaisAAvaliar: (os.servicosAdicionais ?? []).filter((s: any) => s.statusCobranca === "A_AVALIAR").length,
   }, {
     editar: podeEditar, concluir: pode("ordens", "concluir"),

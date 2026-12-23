@@ -19,6 +19,8 @@ import { desfazerContasDaMedicao } from "@/lib/financeiro-server";
 import { motivoNaoCancelar } from "@/lib/financeiro/conta-receber-gestao";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
+import { msgMesFechado } from "@/lib/financeiro/mes-fechado";
+import { comMesAberto, mesFechadoDasContas } from "@/lib/financeiro/mes-fechado-server";
 import { cancelarParcelas, cobrancasQueTravamMedicao, ErroConta, travarMedicaoComCobrancas } from "@/lib/financeiro/parcelas-server";
 import { ehRenegociacao } from "@/lib/financeiro/renegociacao-server";
 import { impactoOrcamento } from "@/lib/inativacao-server";
@@ -115,6 +117,12 @@ async function bloqueioDaVenda(db: Db, empresaId: string, nota: NotaDaVenda, v: 
 const bloqueioDoOrcamento = async (empresaId: string, v: Venda) =>
   v.orcamento && v.orcamento.status !== "CANCELADO" ? (await impactoOrcamento(v.orcamento.id, empresaId, { semFinanceiro: true }))?.bloqueio ?? null : null;
 
+/** A venda com conta de um mês fechado: a gravação recusaria (comMesAberto); a pergunta já diz antes */
+async function bloqueioDoMes(empresaId: string, v: Venda): Promise<string | null> {
+  const meses = [...new Set((await mesFechadoDasContas(empresaId, "receber", v.contas.map((c) => c.id))).values())].sort();
+  return meses.length ? msgMesFechado(meses) : null;
+}
+
 const semPermissao = (v: Venda, pode: PodeCancelar): string | null =>
   v.contas.length && !pode.conta ? "Seu perfil não cancela contas a receber."
     : v.faturas.length && !pode.fatura ? "Seu perfil não cancela faturas."
@@ -131,7 +139,7 @@ export async function vendaParaCancelar(empresaId: string, nota: NotaDaVenda, po
     ...v.faturas.map((f) => rotuloMedicao(f)),
     ...v.contas.filter((c) => c.status !== "PARCELADO").map((c) => `Conta a receber ${c.numero} · ${formatarMoeda(Number(c.valor))}`),
   ];
-  return { itens, bloqueio: semPermissao(v, pode) ?? (await bloqueioDaVenda(prisma, empresaId, nota, v)) ?? (await bloqueioDoOrcamento(empresaId, v)) };
+  return { itens, bloqueio: semPermissao(v, pode) ?? (await bloqueioDaVenda(prisma, empresaId, nota, v)) ?? (await bloqueioDoMes(empresaId, v)) ?? (await bloqueioDoOrcamento(empresaId, v)) };
 }
 
 const recusar = (m: string): never => { throw new ErroConta(409, m); };
@@ -172,26 +180,29 @@ export async function aplicarCancelamentoDaVenda(notaId: string, usuarioId: stri
       if (bloqueio) recusar(bloqueio);
       await exigirSemConciliacao(tx, { empresaId, alvo: { contasReceber: v.contas.map((c) => c.id) }, acao: "cancelar" });
 
-      for (const f of v.faturas) {
-        if ((await cobrancasQueTravamMedicao(f.id, tx)).length) recusar(`A ${aFatura(f)} já tem recebimento ou boleto.`);
-        await tx.medicao.update({ where: { id: f.id }, data: { status: "CANCELADA" } });
-        await desfazerContasDaMedicao({ id: f.id, numero: f.numero, empresaId }, autor, tx);
-        await acertarVendaDaFatura(tx, { empresaId, usuarioId: autor }, f.id);
-      }
-      // O que sobrou em pé: as contas sem fatura e as que voltaram a ser previsão do orçamento
-      const sobrou = (await carregar(tx, empresaId, nota)).contas;
-      for (const c of sobrou.filter((x) => !x.lancamentoId)) {
-        if (c.status === "PARCELADO") await cancelarParcelas(tx, { lancamentoId: c.id, empresaId, motivo, usuarioId: autor });
-        const r = await tx.contaReceber.updateMany({
-          where: {
-            id: c.id, empresaId, excluidaEm: null, valorRecebido: 0, status: c.status === "PARCELADO" ? "PARCELADO" as const : TRAVA_CONTA,
-            OR: [{ boletoStatus: null }, { boletoStatus: "CANCELADO" }],
-          },
-          data: { status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: motivo },
-        });
-        if (!r.count) recusar(`A conta ${c.numero} mudou enquanto a nota era cancelada.`);
-        await registrarEventoCR({ empresaId, contaReceberId: c.id, tipo: "CANCELADA", detalhe: motivo, usuarioId: autor }, tx);
-      }
+      // Mês fechado não muda: a venda fica como está e o motivo aparece na nota
+      await comMesAberto(tx, empresaId, { receber: { id: { in: v.contas.map((c) => c.id) } } }, async () => {
+        for (const f of v.faturas) {
+          if ((await cobrancasQueTravamMedicao(f.id, tx)).length) recusar(`A ${aFatura(f)} já tem recebimento ou boleto.`);
+          await tx.medicao.update({ where: { id: f.id }, data: { status: "CANCELADA" } });
+          await desfazerContasDaMedicao({ id: f.id, numero: f.numero, empresaId }, autor, tx);
+          await acertarVendaDaFatura(tx, { empresaId, usuarioId: autor }, f.id);
+        }
+        // O que sobrou em pé: as contas sem fatura e as que voltaram a ser previsão do orçamento
+        const sobrou = (await carregar(tx, empresaId, nota)).contas;
+        for (const c of sobrou.filter((x) => !x.lancamentoId)) {
+          if (c.status === "PARCELADO") await cancelarParcelas(tx, { lancamentoId: c.id, empresaId, motivo, usuarioId: autor });
+          const r = await tx.contaReceber.updateMany({
+            where: {
+              id: c.id, empresaId, excluidaEm: null, valorRecebido: 0, status: c.status === "PARCELADO" ? "PARCELADO" as const : TRAVA_CONTA,
+              OR: [{ boletoStatus: null }, { boletoStatus: "CANCELADO" }],
+            },
+            data: { status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: motivo },
+          });
+          if (!r.count) recusar(`A conta ${c.numero} mudou enquanto a nota era cancelada.`);
+          await registrarEventoCR({ empresaId, contaReceberId: c.id, tipo: "CANCELADA", detalhe: motivo, usuarioId: autor }, tx);
+        }
+      });
       if (v.orcamento && v.orcamento.status !== "CANCELADO") {
         orcamento = v.orcamento;
         // Vale só se o servidor cair antes do passo seguinte: o registro de baixo é o que fica

@@ -51,6 +51,23 @@ async function soltarOsCancelada(tx: Prisma.TransactionClient, p: { empresaId: s
   await tx.osHistorico.create({ data: { ordemServicoId: antiga.id, usuarioId: p.usuarioId, acao: ACAO_OS_SUBSTITUIDA, detalhes: `O orçamento ${p.codigo} gerou a OS ${p.nova} no lugar desta.` } });
 }
 
+/** Copia as linhas do orçamento para a OS (na geração e quando a venda aprovada muda de itens antes de a OS começar) */
+export async function copiarItensParaOs(tx: Prisma.TransactionClient, osId: string, itens: ReturnType<typeof itensParaOs>) {
+  // Em ordem (serviço → materiais dele; a peça derivada aponta para o material copiado)
+  const materialIdNaOs = new Map<string, string>();
+  for (const [ordem, i] of itens.entries()) {
+    const { materiais, materialOrigemId, ...dados } = i;
+    const item = await tx.osItemOrcamento.create({ data: { ...dados, ordemServicoId: osId, ordem, materialId: materialOrigemId ? materialIdNaOs.get(materialOrigemId) ?? null : null } });
+    for (const m of materiais) {
+      const { origemId, ...dm } = m;
+      const criadoM = await tx.osMaterial.create({ data: { ...dm, comportamento: dm.comportamento as "VENDA_A_PARTE" | "INCLUSO_NO_SERVICO", origem: dm.origem as "SOLTO" | "KIT" | "AVULSO", ordemServicoId: osId, osItemId: item.id } });
+      if (origemId) materialIdNaOs.set(origemId, criadoM.id);
+    }
+    // QA-38: o produto avulso entra na separação da OS
+    if (dados.tipo === "PRODUTO") await materialDoProdutoAvulso(tx, item.id);
+  }
+}
+
 export type ResultadoGerarOs =
   | { tipo: "nao-encontrado" }
   | { tipo: "bloqueado"; erro: string }
@@ -106,19 +123,7 @@ export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: stri
           select: { id: true, numero: true },
         });
         await criarPrimeiraAtividade(tx, empresaId, criada.id, p.execucao);
-        // Em ordem (serviço → materiais dele; a peça derivada aponta para o material copiado)
-        const materialIdNaOs = new Map<string, string>();
-        for (const [ordem, i] of itens.entries()) {
-          const { materiais, materialOrigemId, ...dados } = i;
-          const item = await tx.osItemOrcamento.create({ data: { ...dados, ordemServicoId: criada.id, ordem, materialId: materialOrigemId ? materialIdNaOs.get(materialOrigemId) ?? null : null } });
-          for (const m of materiais) {
-            const { origemId, ...dm } = m;
-            const criadoM = await tx.osMaterial.create({ data: { ...dm, comportamento: dm.comportamento as "VENDA_A_PARTE" | "INCLUSO_NO_SERVICO", origem: dm.origem as "SOLTO" | "KIT" | "AVULSO", ordemServicoId: criada.id, osItemId: item.id } });
-            if (origemId) materialIdNaOs.set(origemId, criadoM.id);
-          }
-          // QA-38: o produto avulso entra na separação da OS
-          if (dados.tipo === "PRODUTO") await materialDoProdutoAvulso(tx, item.id);
-        }
+        await copiarItensParaOs(tx, criada.id, itens);
         await tx.orcamentoOs.create({ data: { orcamentoId: orc.id, ordemServicoId: criada.id } });
         await tx.osHistorico.create({
           data: { ordemServicoId: criada.id, usuarioId, acao: "OS criada", detalhes: `Ordem de serviço ${numero} gerada a partir do orçamento ${orc.codigo}.` },

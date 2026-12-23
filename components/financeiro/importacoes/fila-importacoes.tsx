@@ -1,46 +1,30 @@
 "use client";
 
 /**
- * IMPORTAÇÕES (21/12, paridade com o Conta Azul) — a fila única dos documentos de despesa: a lista à esquerda (agrupada
- * por quando chegou), o arquivo no centro e, embaixo, o lançamento a confirmar (o que foi lido, a regra que casou e os
- * campos para conferir antes de virar conta a pagar). Seleção em lote: Criar despesas e Descartar (Restaurar, nos
- * descartados). No celular: a lista; o documento abre por cima, com Voltar.
+ * IMPORTAÇÕES (21/12; auditoria de 23/12, linhas 252 a 259) — a fila única dos documentos, como no Conta Azul: as abas
+ * Pendentes, Lançados, Descartados, Automações e Integrações; a lista dos arquivos à esquerda (agrupada por quando chegou,
+ * com o filtro por tipo de documento) e o arquivo aberto com os lançamentos dele (documento-aberto.tsx). Um arquivo pode
+ * trazer vários lançamentos. No celular: a lista; o documento abre por cima, com Voltar.
  */
 import { useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, Ban, ChevronDown, Download, FileText, Loader2, Paperclip, RotateCcw, ScanText, CheckCircle2, Upload, Wand2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Loader2, Upload } from "lucide-react";
 import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
-import { FormField } from "@/components/ui/form-field";
-import { Input } from "@/components/ui/input";
-import { InputDinheiro } from "@/components/ui/input-dinheiro";
-import { InputData } from "@/components/ui/input-data";
 import { Select } from "@/components/ui/select";
-import { StatusPill } from "@/components/ui/status-pill";
-import { confirmar, toast } from "@/components/ui/avisos";
-import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
-import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
-import { ABAS_FILA, LABEL_ORIGEM_FILA, MAX_ARQUIVOS_POR_ENVIO, TIPOS_FILTRO_FILA, agruparPorData, motivoNaoLancar, textoDuplicada, tipoParaFiltro, type AbaFila, type MaisCamposLancamento, type OrigemFila } from "@/lib/importacoes/fila";
-import type { DetalheFila, ItemFila, TelaFila } from "@/lib/importacoes/servidor";
+import { toast } from "@/components/ui/avisos";
+import { cn, formatarData, formatarMoeda } from "@/lib/utils";
+import { ABAS_FILA, MAX_ARQUIVOS_POR_ENVIO, agruparPorData, type AbaFila } from "@/lib/importacoes/fila";
+import { FILTROS_TIPO, TELAS_AJUSTE, type FiltroTipo, type TelaAjuste } from "@/lib/importacoes/tipos-lancamento";
+import type { ItemFila, TelaFila } from "@/lib/importacoes/servidor";
 import type { TelaCaixaEmail } from "@/lib/importacoes/email-server";
-import { BotaoCaixaEmail } from "@/components/financeiro/importacoes/caixa-email";
-import { AnexarEmConta } from "@/components/financeiro/importacoes/anexar-em-conta";
-import { Automacoes } from "@/components/financeiro/conciliacao/janelas";
-import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
-import { Modal } from "@/components/ui/modal";
-import { LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
+import { Automacoes } from "@/components/financeiro/conciliacao/configurar-conciliacao";
+import { Integracoes } from "@/components/financeiro/importacoes/integracoes";
+import { DocumentoAberto, MenuTransformar, acaoEmLote, plural, postar, type AcaoLote } from "@/components/financeiro/importacoes/documento-aberto";
 
-/** O rótulo dos botões do documento: escondido no celular e na coluna estreita (tela larga, documento ao lado do lançamento) */
-const SO_TEXTO_LARGO = "hidden sm:inline xl:hidden 2xl:inline";
-const hrefDoc = (aba: AbaFila, id?: string | null) => `/financeiro/importacoes?aba=${aba}${id ? `&doc=${id}` : ""}`;
-const plural = (n: number, um: string, varios: string) => (n === 1 ? `1 ${um}` : `${n} ${varios}`);
-
-async function postar(url: string, corpo?: unknown) {
-  const r = await fetch(url, { method: "POST", ...(corpo !== undefined ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : {}) });
-  const d = await r.json().catch(() => ({}));
-  return { ok: r.ok, d };
-}
+const hrefDoc = (aba: AbaFila | TelaAjuste, id?: string | null, tipo?: FiltroTipo | null) => `/financeiro/importacoes?aba=${aba}${tipo ? `&tipo=${tipo}` : ""}${id ? `&doc=${id}` : ""}`;
+const ABAS_DA_TELA = [...ABAS_FILA.map((a) => ({ id: a.id as AbaFila | TelaAjuste, label: a.rotulo as string })), ...TELAS_AJUSTE.map((t) => ({ id: t.id as AbaFila | TelaAjuste, label: t.rotulo as string }))];
 
 /* ───────── Enviar ───────── */
 
@@ -63,14 +47,16 @@ export async function enviarParaFila(arquivos: File[], aoLer?: (feitos: number, 
     return null;
   }
   const recebidos = d.recebidos ?? [];
-  let lidos = 0;
+  let lidos = 0, varios = 0, sozinhos = 0;
   for (const [i, r] of recebidos.entries()) {
     aoLer?.(i, recebidos.length);
-    const l = await postar(`/api/contas-pagar/importacoes/${r.id}/ler`).catch(() => ({ ok: false, d: {} }));
-    if (l.ok && l.d.lido) lidos++;
+    const l = await postar(`/api/contas-pagar/importacoes/${r.id}/ler`);
+    if (l.ok && l.d.lido) { lidos++; varios += l.d.lancamentos ?? 0; sozinhos += l.d.gravados ?? 0; }
   }
   const partes = [
     recebidos.length ? `${plural(recebidos.length, "documento recebido", "documentos recebidos")}${recebidos.length > lidos ? `, ${plural(recebidos.length - lidos, "para preencher à mão", "para preencher à mão")}` : ""}.` : "",
+    varios ? `${varios} lançamentos no mesmo arquivo.` : "",
+    sozinhos ? `${plural(sozinhos, "conta criada sozinha", "contas criadas sozinhas")} pela regra.` : "",
     d.repetidos?.length ? `${plural(d.repetidos.length, "já estava na fila", "já estavam na fila")}.` : "",
     d.recusados?.length ? `Não entrou: ${d.recusados.map((x) => `${x.nome} (${x.erro})`).join("; ")}` : "",
   ].filter(Boolean);
@@ -110,7 +96,7 @@ function BotaoEnviar({ aba }: { aba: AbaFila }) {
   );
 }
 
-/** A área de soltar arquivos (o "Clique aqui ou arraste arquivos para importar" do Conta Azul) */
+/** A área de soltar arquivos (o "Escolha ou arraste arquivos para importar" do Conta Azul) */
 function Soltar({ aba, grande }: { aba: AbaFila; grande?: boolean }) {
   const campo = useRef<HTMLInputElement>(null);
   const { enviar, progresso } = useEnvio(aba);
@@ -119,14 +105,14 @@ function Soltar({ aba, grande }: { aba: AbaFila; grande?: boolean }) {
   return (
     <div
       onDragOver={(e) => { e.preventDefault(); setSobre(true); }} onDragLeave={() => setSobre(false)} onDrop={soltar}
-      className={cn("rounded-lg border-2 border-dashed text-center transition-colors", sobre ? "border-brand-500 bg-brand-50" : "border-surface-border bg-surface", grande ? "px-4 py-10" : "px-3 py-3")}
+      className={cn("rounded-lg border-2 border-dashed text-center transition-colors", sobre ? "border-primary-500 bg-primary-50" : "border-surface-border bg-surface", grande ? "px-4 py-10" : "px-3 py-3")}
       data-soltar-arquivos
     >
-      <button type="button" onClick={() => campo.current?.click()} disabled={!!progresso} className="inline-flex items-center gap-2 text-sm font-medium text-brand-700 hover:underline">
+      <button type="button" onClick={() => campo.current?.click()} disabled={!!progresso} className="inline-flex items-center gap-2 text-sm font-medium text-primary-700 hover:underline">
         {progresso ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <Upload className="w-4 h-4" aria-hidden />}
-        {progresso ?? "Escolha ou arraste os arquivos"}
+        {progresso ?? "Escolha ou arraste arquivos para importar"}
       </button>
-      {grande && <p className="mt-1 text-xs text-ink-muted">XML da NF-e, PDF ou foto do documento, até {MAX_ARQUIVOS_POR_ENVIO} por vez.</p>}
+      {grande && <p className="mt-1 text-xs text-ink-muted">PDF, foto ou XML da nota, até {MAX_ARQUIVOS_POR_ENVIO} por vez.</p>}
       <input ref={campo} type="file" multiple hidden accept=".xml,.pdf,image/jpeg,image/png,image/webp,application/pdf,text/xml,application/xml"
         onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; void enviar(fs); }} />
     </div>
@@ -135,41 +121,41 @@ function Soltar({ aba, grande }: { aba: AbaFila; grande?: boolean }) {
 
 /* ───────── A tela ───────── */
 
-export function FilaImportacoes({ tela, podeLancar, abertoNoCelular, ajuda, caixaEmail }: {
-  tela: TelaFila; podeLancar: boolean; abertoNoCelular: boolean; ajuda?: ReactNode;
-  /** A caixa de e-mail de entrada (só quando o servidor tem o recebimento configurado) */
+export function FilaImportacoes({ tela, ajuste = null, podeLancar, podeReceber = false, abertoNoCelular, ajuda, caixaEmail = null, whatsapp = false, contaPadraoId = null }: {
+  tela: TelaFila;
+  /** Automações ou Integrações abertas no lugar da fila */
+  ajuste?: TelaAjuste | null;
+  podeLancar: boolean;
+  /** Pode criar receita (Contas a receber) */
+  podeReceber?: boolean;
+  abertoNoCelular: boolean; ajuda?: ReactNode;
+  /** A caixa de e-mail de entrada (a aba Integrações) */
   caixaEmail?: TelaCaixaEmail | null;
+  /** O WhatsApp da empresa está ligado */
+  whatsapp?: boolean;
+  /** A conta que o formulário da despesa e da receita já traz */
+  contaPadraoId?: string | null;
 }) {
   const router = useRouter();
-  const { aba, contagem, itens, selecionado } = tela;
+  const { aba, contagem, itens, selecionado, lancamentos, filtro } = tela;
   const [marcados, setMarcados] = useState<string[]>([]);
   const [ocupado, setOcupado] = useState(false);
-  const [tipo, setTipo] = useState("");
-  const [regras, setRegras] = useState(false);
-  const tipos = useMemo(() => TIPOS_FILTRO_FILA.filter((t) => itens.some((i) => tipoParaFiltro(i.tipoDocumento) === t.id)), [itens]);
-  // O filtro só vale enquanto o tipo existe na aba (lançar o último boleto não deixa a lista vazia)
-  const tipoVale = tipos.some((t) => t.id === tipo) ? tipo : "";
-  const mostrados = useMemo(() => (tipoVale ? itens.filter((i) => tipoParaFiltro(i.tipoDocumento) === tipoVale) : itens), [itens, tipoVale]);
-  const grupos = useMemo(() => agruparPorData(mostrados), [mostrados]);
-  const visiveis = mostrados.map((i) => i.id);
-  const todos = marcados.length > 0 && visiveis.every((id) => marcados.includes(id));
+  const [criando, setCriando] = useState<string | null>(null);
+  const grupos = useMemo(() => agruparPorData(itens), [itens]);
+  const visiveis = itens.map((i) => i.id);
+  // O item aberto é o do arquivo, mesmo quando o endereço traz outro lançamento dele
+  const itemAberto = itens.find((i) => lancamentos.some((l) => i.ids.includes(l.id)))?.id ?? null;
+  const comFormulario = !!criando && lancamentos.some((l) => l.id === criando && l.situacao === "PENDENTE");
+  const vivos = marcados.filter((id) => visiveis.includes(id));
+  const todos = vivos.length > 0 && vivos.length === visiveis.length;
   const marcar = (id: string) => setMarcados((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]));
 
-  async function emLote(acao: "lancar" | "descartar" | "restaurar") {
-    if (!marcados.length) return;
-    if (acao === "descartar" && !(await confirmar({ titulo: "Descartar documentos", mensagem: `Descartar ${plural(marcados.length, "documento", "documentos")}? Eles ficam em Descartados e podem voltar.`, confirmarTexto: "Descartar", perigo: true }))) return;
+  async function emLote(acao: AcaoLote, para?: "RECEITA" | "DESPESA") {
     setOcupado(true);
     try {
-      const { ok, d } = await postar("/api/contas-pagar/importacoes/lote", { acao, ids: marcados });
-      if (!ok) { toast(d.erro ?? "Não foi possível agora.", "erro"); return; }
-      if (acao === "lancar") {
-        const res = (d.resultados ?? []) as { ok: boolean; erro?: string }[];
-        const certos = res.filter((x) => x.ok).length;
-        const errados = res.filter((x) => !x.ok);
-        toast(`${plural(certos, "conta a pagar criada", "contas a pagar criadas")}.${errados.length ? ` ${plural(errados.length, "ficou", "ficaram")} na fila: ${[...new Set(errados.map((x) => x.erro))].join(" ")}` : ""}`, errados.length && !certos ? "erro" : undefined);
-      } else {
-        toast(acao === "descartar" ? `${plural(d.alterados ?? 0, "documento descartado", "documentos descartados")}.` : `${plural(d.alterados ?? 0, "documento voltou", "documentos voltaram")} para Pendentes.`);
-      }
+      // Marcar o arquivo é marcar os lançamentos dele que estão nesta aba
+      const ids = itens.filter((i) => vivos.includes(i.id)).flatMap((i) => i.ids);
+      if (!(await acaoEmLote(acao, ids, para))) return;
       setMarcados([]);
       router.refresh();
     } finally {
@@ -177,262 +163,86 @@ export function FilaImportacoes({ tela, podeLancar, abertoNoCelular, ajuda, caix
     }
   }
 
-  const trocarAba = (a: AbaFila) => { setMarcados([]); setTipo(""); router.push(hrefDoc(a)); };
+  const ir = (a: AbaFila | TelaAjuste, tipo?: FiltroTipo | null) => { setMarcados([]); setCriando(null); router.push(hrefDoc(a, null, tipo)); };
+  const fila = !itens.length && !filtro;
 
   return (
     <div className="space-y-4" data-fila-importacoes>
-      <CabecalhoLista titulo="Importações" ajuda={ajuda} total={contagem.pendentes} novo={podeLancar ? <><button type="button" className="btn-secondary h-9 px-3 py-0" onClick={() => setRegras(true)} aria-label="Automações" title="Automações" data-abrir-automacoes><Wand2 className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">Automações</span></button>{caixaEmail?.ligado && <BotaoCaixaEmail inicial={caixaEmail} />}<BotaoEnviar aba={aba} /></> : null} />
-      <AbasSituacao rotulo="Situação dos documentos" abas={ABAS_FILA.map((a) => ({ id: a.id, label: a.rotulo }))} valor={aba} onChange={trocarAba} contagem={contagem} />
+      <CabecalhoLista titulo="Importações" ajuda={ajuda} total={contagem.pendentes} novo={podeLancar ? <BotaoEnviar aba={aba} /> : null} />
+      <AbasSituacao rotulo="Situação dos documentos" abas={podeLancar ? ABAS_DA_TELA : ABAS_DA_TELA.slice(0, ABAS_FILA.length)} valor={ajuste ?? aba} onChange={ir} contagem={contagem} className="overflow-x-auto sm:w-fit" />
 
-      {!itens.length ? (
+      {ajuste === "automacoes" ? <div className="card-padded" data-automacoes-documento><Automacoes aberto escopo="documento" /></div>
+        : ajuste === "integracoes" ? <Integracoes caixaEmail={caixaEmail} whatsapp={whatsapp} />
+        : fila ? (
         <div className="card p-6 space-y-4" data-fila-vazia>
           <p className="text-sm text-ink-muted text-center">
-            {aba === "pendentes" ? "Nenhum documento pendente. Envie o PDF, a foto ou o XML da despesa e confira antes de lançar." : aba === "lancados" ? "Nenhum documento lançado ainda." : "Nenhum documento descartado."}
+            {aba === "pendentes" ? "Nenhum documento pendente. Envie o PDF, a foto ou o XML e confira antes de lançar." : aba === "lancados" ? "Nenhum documento lançado ainda." : "Nenhum documento descartado."}
           </p>
           {podeLancar && aba === "pendentes" && <Soltar aba={aba} grande />}
         </div>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)] items-start">
-          {/* A lista: no celular some quando um documento está aberto */}
-          <section className={cn("card p-3 space-y-3", abertoNoCelular && "hidden lg:block")} aria-label="Documentos" data-lista-fila>
+        <div className={cn("grid gap-4 items-start", !comFormulario && "lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)]")}>
+          {/* A lista: some no celular com um documento aberto e, em qualquer tela, com o formulário ao lado do arquivo */}
+          <section className={cn("card p-3 space-y-3 min-w-0", abertoNoCelular && "hidden lg:block", comFormulario && "hidden lg:hidden")} aria-label="Documentos" data-lista-fila>
             {podeLancar && aba === "pendentes" && <Soltar aba={aba} />}
+            <Select value={filtro ?? ""} onChange={(e) => ir(aba, (e.target.value || null) as FiltroTipo | null)} aria-label="Filtrar por tipo de documento" data-filtro-tipo>
+              <option value="">Todos os tipos de documento</option>
+              {FILTROS_TIPO.map((f) => <option key={f.id} value={f.id}>{f.rotulo}</option>)}
+            </Select>
             {podeLancar && aba !== "lancados" && (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-surface-border px-2 py-1.5 text-sm" data-barra-lote>
-                <input type="checkbox" aria-label="Marcar todos" checked={todos} onChange={() => setMarcados(todos ? [] : visiveis)} />
-                <span className="text-ink-muted flex-1 whitespace-nowrap">{marcados.length ? `${marcados.length} marcado${marcados.length > 1 ? "s" : ""}` : "Todos"}</span>
-                {aba === "pendentes" ? (
-                  <>
-                    <button type="button" className="btn-secondary h-8 py-0 px-2.5 text-xs whitespace-nowrap" disabled={!marcados.length || ocupado} onClick={() => emLote("lancar")} data-lote-lancar>Criar despesas</button>
-                    <button type="button" className="btn-ghost h-8 py-0 px-2 text-xs whitespace-nowrap" disabled={!marcados.length || ocupado} onClick={() => emLote("descartar")} data-lote-descartar>Descartar</button>
-                  </>
-                ) : (
-                  <button type="button" className="btn-secondary h-8 py-0 text-xs" disabled={!marcados.length || ocupado} onClick={() => emLote("restaurar")} data-lote-restaurar>Restaurar</button>
-                )}
+              <div className="space-y-2 rounded-md border border-surface-border px-1.5 py-1.5 text-sm" data-barra-lote>
+                <label className="flex items-center gap-2 text-ink-muted">
+                  <input type="checkbox" aria-label="Marcar todos" checked={todos} onChange={() => setMarcados(todos ? [] : visiveis)} />
+                  {plural(vivos.length, "registro selecionado", "registros selecionados")}
+                </label>
+                <div className="flex flex-wrap gap-1">
+                  {aba === "pendentes" ? (
+                    <>
+                      <button type="button" className="btn-secondary h-8 py-0 px-2 text-xs whitespace-nowrap" disabled={!vivos.length || ocupado} onClick={() => emLote("lancar")} data-lote-lancar>Criar</button>
+                      <MenuTransformar desabilitado={!vivos.length || ocupado} podeReceber={podeReceber} onEscolher={(t) => emLote("transformar", t)} />
+                      <button type="button" className="btn-ghost h-8 py-0 px-2 text-xs whitespace-nowrap" disabled={!vivos.length || ocupado} onClick={() => emLote("descartar")} data-lote-descartar>Descartar</button>
+                    </>
+                  ) : (
+                    <button type="button" className="btn-secondary h-8 py-0 text-xs" disabled={!vivos.length || ocupado} onClick={() => emLote("restaurar")} data-lote-restaurar>Restaurar</button>
+                  )}
+                </div>
               </div>
             )}
-            {tipos.length > 1 && (
-              <Select className="h-9 py-0 text-ink" value={tipoVale} onChange={(e) => { setTipo(e.target.value); setMarcados([]); }} aria-label="Tipo de documento" data-filtro-tipo>
-                <option value="">Todos os tipos</option>
-                {tipos.map((t) => <option key={t.id} value={t.id}>{t.rotulo}</option>)}
-              </Select>
-            )}
+            {!itens.length && <p className="px-1 py-4 text-center text-sm text-ink-muted" data-filtro-vazio>Nenhum documento deste tipo.</p>}
             {grupos.map((g) => (
               <div key={g.grupo} className="space-y-1.5">
                 <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">{g.grupo}</h2>
-                {g.itens.map((i) => <LinhaFila key={i.id} i={i} aba={aba} aberto={selecionado?.id === i.id} marcado={marcados.includes(i.id)} onMarcar={podeLancar && aba !== "lancados" ? () => marcar(i.id) : undefined} />)}
+                {g.itens.map((i) => <LinhaFila key={i.id} i={i} href={hrefDoc(aba, i.id, filtro)} aberto={itemAberto === i.id} marcado={vivos.includes(i.id)} onMarcar={podeLancar && aba !== "lancados" ? () => marcar(i.id) : undefined} />)}
               </div>
             ))}
           </section>
 
           {selecionado ? (
-            <div className={cn("grid gap-4 min-w-0 items-start xl:grid-cols-2", !abertoNoCelular && "hidden lg:grid")}>
-              <Link href={hrefDoc(aba)} className="lg:hidden inline-flex items-center gap-1 text-sm text-brand-700" data-voltar-fila><ArrowLeft className="w-4 h-4" aria-hidden />Voltar à lista</Link>
-              <DocumentoAberto key={selecionado.id} d={selecionado} aba={aba} podeLancar={podeLancar} />
+            <div className={cn("grid gap-4 min-w-0 items-start", comFormulario ? "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "xl:grid-cols-2", !abertoNoCelular && !comFormulario && "hidden lg:grid")}>
+              <Link href={hrefDoc(aba, null, filtro)} className={cn("lg:hidden inline-flex items-center gap-1 text-sm text-primary-700", comFormulario && "hidden")} data-voltar-fila><ArrowLeft className="w-4 h-4" aria-hidden />Voltar à lista</Link>
+              <DocumentoAberto key={itemAberto ?? selecionado.id} lancamentos={lancamentos} podeLancar={podeLancar} podeReceber={podeReceber} contaPadraoId={contaPadraoId} voltar={hrefDoc(aba, null, filtro)} criando={criando} onCriar={setCriando} />
             </div>
           ) : null}
         </div>
-      )}
-      {regras && (
-        <Modal aberto onFechar={() => setRegras(false)} titulo="Automações" tamanho="lg">
-          <Automacoes aberto deDocumentos onFechar={() => setRegras(false)} />
-        </Modal>
       )}
     </div>
   );
 }
 
-function LinhaFila({ i, aba, aberto, marcado, onMarcar }: { i: ItemFila; aba: AbaFila; aberto: boolean; marcado: boolean; onMarcar?: () => void }) {
+function LinhaFila({ i, href, aberto, marcado, onMarcar }: { i: ItemFila; href: string; aberto: boolean; marcado: boolean; onMarcar?: () => void }) {
   return (
-    <div className={cn("flex items-start gap-2 rounded-md border px-2.5 py-2", aberto ? "border-brand-500 bg-brand-50" : "border-surface-border bg-surface hover:bg-surface-alt")} data-item-fila={i.id}>
+    <div className={cn("flex items-start gap-2 rounded-md border px-2.5 py-2", aberto ? "border-primary-500 bg-primary-50" : "border-surface-border bg-surface hover:bg-surface-alt")} data-item-fila={i.id}>
       {onMarcar && <input type="checkbox" className="mt-1" aria-label={`Marcar ${i.titulo}`} checked={marcado} onChange={onMarcar} />}
-      <Link href={hrefDoc(aba, i.id)} className="min-w-0 flex-1" scroll={false}>
+      <Link href={href} className="min-w-0 flex-1" scroll={false}>
         <span className="block truncate text-sm font-medium text-ink">{i.titulo}</span>
         <span className="flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
           <span>{formatarData(i.criadoEm)}</span>
+          {i.ids.length > 1 && <span data-varios-lancamentos>{i.ids.length} lançamentos</span>}
+          {i.ids.length === 1 && i.lido && (i.tipoLancamento === "RECEITA" ? <span className="inline-flex items-center gap-0.5 text-ok-texto"><ArrowUp className="w-3 h-3" aria-hidden />Receita</span> : <span className="inline-flex items-center gap-0.5"><ArrowDown className="w-3 h-3" aria-hidden />Despesa</span>)}
           {i.valor != null && <span className="tabular-nums">{formatarMoeda(i.valor)}</span>}
           {!i.lido && i.situacao === "PENDENTE" && <span className="text-atencao-texto">Preencher à mão</span>}
         </span>
       </Link>
     </div>
-  );
-}
-
-/* ───────── O documento aberto ───────── */
-
-function Previa({ d }: { d: DetalheFila }) {
-  const url = `/api/contas-pagar/importacoes/${d.id}/arquivo`;
-  if (d.tipo === "application/pdf") return <iframe src={url} title={d.nome} className="h-[480px] xl:h-[620px] w-full rounded-md border border-surface-border bg-white" data-previa-pdf />;
-  if (d.tipo.startsWith("image/")) return <img src={url} alt={d.nome} className="max-h-[480px] w-full rounded-md border border-surface-border bg-white object-contain" data-previa-imagem />;
-  const l = d.leitura;
-  return (
-    <div className="rounded-md border border-surface-border bg-surface-alt p-4 text-sm space-y-1" data-previa-xml>
-      <p className="font-medium text-ink">XML da NF-e{l?.numeroDocumento ? ` ${l.numeroDocumento}` : ""}</p>
-      {l?.fornecedorNome && <p>{l.fornecedorNome}{l.fornecedorDocumento ? ` · ${formatarCpfCnpj(l.fornecedorDocumento)}` : ""}</p>}
-      {l?.chaveNfe && <p className="font-mono text-xs break-all text-ink-muted">Chave {l.chaveNfe.replace(/(\d{4})/g, "$1 ").trim()}</p>}
-    </div>
-  );
-}
-
-function DocumentoAberto({ d, aba, podeLancar }: { d: DetalheFila; aba: AbaFila; podeLancar: boolean }) {
-  const router = useRouter();
-  const [f, setF] = useState(d.dados);
-  const [mais, setMais] = useState<MaisCamposLancamento>({});
-  const [maisAberto, setMaisAberto] = useState(false);
-  const [anexando, setAnexando] = useState(false);
-  const [ocupado, setOcupado] = useState<null | "lancar" | "ler" | "descartar" | "restaurar">(null);
-  const pendente = d.situacao === "PENDENTE";
-  const bloqueio = motivoNaoLancar({ situacao: d.situacao, ...f });
-  const upd = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
-  const l = d.leitura;
-
-  async function lancar() {
-    if (d.duplicadas.length && !(await confirmar({ titulo: "Criar despesa", mensagem: `${textoDuplicada(d.duplicadas[0])} Criar a despesa mesmo assim?`, confirmarTexto: "Criar despesa" }))) return;
-    setOcupado("lancar");
-    try {
-      const { ok, d: r } = await postar(`/api/contas-pagar/importacoes/${d.id}/lancar`, { descricao: f.descricao, valor: f.valor, vencimento: f.vencimento, categoriaId: f.categoriaId || null, ...mais });
-      if (!ok) { toast(r.erro ?? "Não foi possível criar a despesa.", "erro"); return; }
-      toast(`Conta ${r.numero} criada, com o arquivo anexado.`);
-      router.push(hrefDoc(aba));
-      router.refresh();
-    } finally {
-      setOcupado(null);
-    }
-  }
-  async function simples(acao: "ler" | "descartar" | "restaurar") {
-    setOcupado(acao);
-    try {
-      const { ok, d: r } = acao === "ler"
-        ? await postar(`/api/contas-pagar/importacoes/${d.id}/ler`)
-        : await postar("/api/contas-pagar/importacoes/lote", { acao, ids: [d.id] });
-      if (!ok) { toast(r.erro ?? "Não foi possível agora.", "erro"); return; }
-      if (acao === "ler") toast(r.lido ? "Documento lido. Confira os campos." : r.erro ?? "Não foi possível ler. Preencha à mão.", r.lido ? undefined : "erro");
-      else toast(acao === "descartar" ? "Documento descartado." : "Documento voltou para Pendentes.");
-      if (acao !== "ler") router.push(hrefDoc(aba));
-      router.refresh();
-    } finally {
-      setOcupado(null);
-    }
-  }
-
-  return (
-    <>
-      <section className="card p-4 space-y-3" data-documento-aberto={d.id}>
-        <div className="flex flex-wrap items-start gap-2">
-          <FileText className="mt-0.5 w-5 h-5 text-brand-700" aria-hidden />
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate font-semibold text-ink">{d.nome}</h2>
-            <p className="text-xs text-ink-muted">{LABEL_ORIGEM_FILA[d.origem as OrigemFila] ?? "Recebido"}{d.remetente ? ` (${d.remetente})` : ""} em {formatarDataHora(d.criadoEm)}</p>
-          </div>
-          <a href={`/api/contas-pagar/importacoes/${d.id}/arquivo?baixar=1`} className="btn-ghost h-8 px-2 py-0 text-xs" aria-label="Baixar" title="Baixar" data-baixar-documento><Download className="w-4 h-4" aria-hidden /><span className={SO_TEXTO_LARGO}>Baixar</span></a>
-          {podeLancar && pendente && (
-            <button type="button" className="btn-ghost h-8 px-2 py-0 text-xs text-atrasado-texto" disabled={!!ocupado} onClick={() => simples("descartar")} aria-label="Descartar" title="Descartar" data-descartar-documento><Ban className="w-4 h-4" aria-hidden /><span className={SO_TEXTO_LARGO}>Descartar</span></button>
-          )}
-          {podeLancar && d.situacao === "DESCARTADO" && (
-            <button type="button" className="btn-secondary h-8 py-0 text-xs" disabled={!!ocupado} onClick={() => simples("restaurar")} data-restaurar-documento><RotateCcw className="w-4 h-4" aria-hidden />Restaurar</button>
-          )}
-        </div>
-        <Previa d={d} />
-      </section>
-
-      <section className="card p-4 space-y-4" data-confirmar-lancamento>
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="font-semibold text-ink flex-1">{pendente ? "Confira o lançamento" : "Lançamento"}</h2>
-          {d.situacao === "LANCADO" && d.conta && (
-            <Link href={`/financeiro/contas-pagar/${d.conta.id}`} className="text-sm text-brand-700 hover:underline" data-conta-lancada>Conta {d.conta.numero}</Link>
-          )}
-          {d.situacao === "DESCARTADO" && <StatusPill tom="previsto">Descartado</StatusPill>}
-        </div>
-
-        {d.leituraErro && pendente && (
-          <div className="flex flex-wrap items-start gap-2 rounded-md bg-atencao-claro p-3 text-sm text-atencao-texto" role="status" data-erro-leitura>
-            <AlertTriangle className="mt-0.5 w-4 h-4 shrink-0" aria-hidden />
-            <span className="flex-1">{d.leituraErro}</span>
-            {podeLancar && (
-              <button type="button" className="btn-ghost h-7 py-0 text-xs" disabled={!!ocupado} onClick={() => simples("ler")} data-ler-de-novo>
-                {ocupado === "ler" ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden /> : <ScanText className="w-3.5 h-3.5" aria-hidden />}Ler de novo
-              </button>
-            )}
-          </div>
-        )}
-
-        <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
-          <div><dt className="text-xs text-ink-muted">Fornecedor</dt><dd className="text-ink" data-fornecedor-lido>
-            {d.fornecedor ? d.fornecedor.nome : l?.fornecedorNome ? `${l.fornecedorNome}${l.fornecedorDocumento ? ` (${formatarCpfCnpj(l.fornecedorDocumento)})` : ""} · novo no cadastro` : "Não lido"}
-          </dd></div>
-          <div><dt className="text-xs text-ink-muted">Documento</dt><dd className="text-ink">
-            {l ? [l.numeroDocumento ? `Nº ${l.numeroDocumento}` : null, l.dataEmissao ? `emitido em ${formatarData(l.dataEmissao)}` : null].filter(Boolean).join(", ") || "Sem número" : "Não lido"}
-          </dd></div>
-        </dl>
-
-        {d.regra && (
-          <p className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-0.5 text-xs text-brand-800" data-regra-aplicada>
-            <Wand2 className="w-3.5 h-3.5" aria-hidden />Regra de automação: {d.regra.texto}
-          </p>
-        )}
-        {pendente && d.duplicadas.map((x, k) => (
-          <p key={k} className="flex items-start gap-2 text-sm text-atencao-texto" data-duplicada><AlertTriangle className="mt-0.5 w-4 h-4 shrink-0" aria-hidden />{textoDuplicada(x)}</p>
-        ))}
-        {d.avisos.map((a, k) => <p key={k} className="flex items-start gap-2 text-sm text-atencao-texto"><AlertTriangle className="mt-0.5 w-4 h-4 shrink-0" aria-hidden />{a}</p>)}
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <FormField label="Descrição" className="sm:col-span-2">
-            <Input value={f.descricao} onChange={(e) => upd("descricao", e.target.value)} disabled={!pendente || !podeLancar} maxLength={500} data-campo-descricao />
-          </FormField>
-          <FormField label="Valor">
-            <InputDinheiro valor={f.valor} onChange={(v) => upd("valor", v)} disabled={!pendente || !podeLancar} data-campo-valor />
-          </FormField>
-          <FormField label="Vencimento">
-            <InputData value={f.vencimento ?? ""} onChange={(v) => upd("vencimento", v || null)} disabled={!pendente || !podeLancar} aria-label="Vencimento" />
-          </FormField>
-          <FormField label="Categoria" className="sm:col-span-2">
-            <SeletorCategoria tipo="DESPESA" valor={f.categoriaId} onChange={(v) => upd("categoriaId", v || null)} placeholder="Selecione…" vazio="Sem categoria" disabled={!pendente || !podeLancar} nome="categoriaId" />
-            {pendente && d.categoriaDe && f.categoriaId === d.dados.categoriaId && (
-              <p className="mt-1 text-xs text-ink-muted" data-categoria-sugerida>{d.categoriaDe === "regra" ? "Sugerida pela regra de automação." : "Sugerida pela última despesa do fornecedor."}</p>
-            )}
-          </FormField>
-        </div>
-
-        {pendente && podeLancar && (
-          <div>
-            <button type="button" onClick={() => setMaisAberto((v) => !v)} aria-expanded={maisAberto} className="inline-flex min-h-[36px] items-center gap-1 text-sm font-medium text-brand-700" data-mais-campos>
-              <ChevronDown className={cn("w-4 h-4 transition-transform", maisAberto && "rotate-180")} aria-hidden />Mais campos
-            </button>
-            {maisAberto && (
-              <div className="mt-2 grid gap-3 sm:grid-cols-2" data-campos-extras>
-                <FormField label="Competência">
-                  <InputData value={(mais.competencia !== undefined ? mais.competencia : d.padroes.competencia ?? f.vencimento) ?? ""} onChange={(v) => setMais((m) => ({ ...m, competencia: v || null }))} aria-label="Competência" />
-                </FormField>
-                <FormField label="Forma de pagamento">
-                  <Select value={mais.formaPagamento ?? ""} onChange={(e) => setMais((m) => ({ ...m, formaPagamento: (e.target.value || null) as MaisCamposLancamento["formaPagamento"] }))} data-campo-forma>
-                    <option value="">Não informada</option>
-                    {Object.entries(LABELS_FORMA_PAGAMENTO).map(([k, r]) => <option key={k} value={k}>{r}</option>)}
-                  </Select>
-                </FormField>
-                <FormField label="Centro de custo">
-                  <SeletorCadastro entidade="centros-custo" valor={mais.centroCustoId !== undefined ? mais.centroCustoId : d.padroes.centroCustoId} vazio="Sem centro de custo" onChange={(v) => setMais((m) => ({ ...m, centroCustoId: v || null }))} nome="centroCustoId" />
-                </FormField>
-                <FormField label="Conta">
-                  <SeletorCadastro entidade="contas-bancarias" valor={mais.contaBancariaId !== undefined ? mais.contaBancariaId : d.padroes.contaBancariaId} vazio="Sem conta" onChange={(v) => setMais((m) => ({ ...m, contaBancariaId: v || null }))} nome="contaBancariaId" />
-                </FormField>
-              </div>
-            )}
-          </div>
-        )}
-
-        {pendente && podeLancar && (
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-surface-border pt-3">
-            {bloqueio && <span className="text-sm text-ink-muted flex-1" data-motivo-lancar>{bloqueio}</span>}
-            <button type="button" className="btn-secondary max-sm:w-full" disabled={!!ocupado} onClick={() => setAnexando(true)} data-anexar-em-conta><Paperclip className="w-4 h-4" aria-hidden />Anexar a uma conta</button>
-            <button type="button" className="btn-primary max-sm:w-full" disabled={!!bloqueio || !!ocupado} onClick={lancar} title={bloqueio ?? undefined} data-criar-despesa>
-              {ocupado === "lancar" ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <CheckCircle2 className="w-4 h-4" aria-hidden />}Criar despesa
-            </button>
-          </div>
-        )}
-      </section>
-      {anexando && (
-        <AnexarEmConta docId={d.id} aoFechar={() => setAnexando(false)}
-          aoAnexar={(numero) => { setAnexando(false); toast(`Arquivo anexado à conta ${numero}.`); router.push(hrefDoc(aba)); router.refresh(); }} />
-      )}
-    </>
   );
 }

@@ -92,7 +92,7 @@ async function montar(conciliar: boolean, importou = true) {
     conta: CONTA, pares: importou ? PARES : [], resumo: { todos: importou ? 1 : 0, recebimentos: importou ? 1 : 0, pagamentos: 0 },
     aviso: null, importou, hoje: "2026-12-10", contas: [CONTA],
   });
-  const janelas = createElement(JanelasConciliacao, { conta: CONTA, mes: "2026-12", preferencias: { exata: true, aproximada: true }, children: aba as ReactNode });
+  const janelas = createElement(JanelasConciliacao, { conta: CONTA, mes: "2026-12", preferencias: { exata: true, aproximada: true, conciliarExata: false, conciliarAproximada: false }, children: aba as ReactNode });
   await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: perms(conciliar), children: janelas })); });
   await esperar();
 }

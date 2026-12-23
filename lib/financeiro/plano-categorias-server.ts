@@ -8,10 +8,14 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { lerMapa } from "@/lib/tecnico/despesas";
 import {
-  chaveCategoria, CODIGO_GRUPO_VALIDO, ehTipoCategoria, MAX_CODIGO, MSG_CODIGO_GRUPO, OPERACOES_PADRAO, operacaoPadrao, PLANO_PADRAO,
+  chaveCategoria, CODIGO_GRUPO_VALIDO, ehTipoCategoria, MAX_CODIGO, MSG_CODIGO_GRUPO, OPERACOES_PADRAO, operacaoPadrao, PLANO_PADRAO, usoEmDespesa, usoEmReceita,
   type TipoCategoria, type UsoCategoria,
 } from "@/lib/financeiro/plano-categorias";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { comMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
+import { principalDoRateio, rateioEmPercentual, trocarCategoriaNoRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
+import { gravarRateio, lerRateio } from "@/lib/financeiro/rateio-receber-server";
+import { gravarRateioPagar, lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -162,6 +166,110 @@ export async function excluirCategoria(empresaId: string, id: string, usuarioId?
   return "excluida";
 }
 
+/* ───────────────────────── Alterar e excluir (a categoria em uso) ───────────────────────── */
+
+/** O que a janela de excluir mostra: onde a categoria é usada e de quais operações ela é a padrão */
+export async function usoParaExcluir(empresaId: string, id: string, db: Db = prisma): Promise<{ uso: UsoCategoria; operacoes: string[] }> {
+  const c = await db.categoriaFinanceira.findFirst({ where: { id, empresaId, grupo: false }, select: { id: true } });
+  if (!c) throw new ErroPlano("Categoria não encontrada.", 404);
+  const [uso, padroes] = await Promise.all([
+    usoDasCategorias(empresaId, [id], db), db.categoriaPadrao.findMany({ where: { empresaId, categoriaId: id }, select: { operacao: true } }),
+  ]);
+  return { uso: uso.get(id) ?? vazio(), operacoes: OPERACOES_PADRAO.filter((o) => padroes.some((p) => p.operacao === o.id)).map((o) => o.rotulo) };
+}
+
+const linhasDaRegra = (json: unknown) => (Array.isArray(json) ? (json as LinhaRateio[]).map((l) => ({ ...l, centros: l.centros ?? [] })) : []);
+const LISTADAS = 5;
+
+/**
+ * Alterar e excluir categoria, como no Conta Azul: tudo o que usa a categoria passa para a nova (lançamentos com o
+ * rateio, repetições, contratos, notas de compra, fornecedores, despesas de campo e regras da conciliação) e a antiga
+ * sai de vez. Tudo ou nada, numa transação. A que é padrão de uma operação recusa: antes se troca em Configurar
+ * categorias financeiras padrão. Valor, data e baixa não mudam. Com lançamento em mês fechado, recusa: a DRE dele mudaria.
+ */
+export async function alterarEExcluirCategoria(empresaId: string, id: string, novaId: string, usuarioId?: string | null): Promise<{ movidos: UsoCategoria; nova: string }> {
+  if (id === novaId) throw new ErroPlano("Escolha outra categoria: esta é a que vai sair.");
+  const usam = { OR: [{ categoriaId: id }, { rateios: { some: { categoriaId: id } } }] };
+  const r = await recusaComo((m) => new ErroPlano(m, 409), () => prisma.$transaction((tx) => comMesAberto(tx, empresaId, { receber: usam, pagar: usam }, async () => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`categoria-nova:${empresaId}`}))`;
+    const cats = await tx.categoriaFinanceira.findMany({ where: { empresaId, id: { in: [id, novaId] } }, select: { id: true, nome: true, tipo: true, grupo: true, ativo: true } });
+    const velha = cats.find((c) => c.id === id), nova = cats.find((c) => c.id === novaId);
+    if (!velha || velha.grupo) throw new ErroPlano("Categoria não encontrada.", 404);
+    if (!nova || nova.grupo || !nova.ativo) throw new ErroPlano("Escolha uma categoria ativa para receber os lançamentos.");
+    const { uso: movidos, operacoes } = await usoParaExcluir(empresaId, id, tx);
+    if (operacoes.length) throw new ErroPlano(`Ela é a categoria padrão de ${operacoes.join(", ")}. Troque em Configurar categorias financeiras padrão antes de excluir.`, 409);
+    // A nova é do mesmo lado; a antiga sem tipo, usada nos dois lados, só cabe em outra sem tipo
+    if (velha.tipo ? nova.tipo !== velha.tipo : nova.tipo) {
+      const lado = velha.tipo ?? (usoEmReceita(movidos) && usoEmDespesa(movidos) ? null : usoEmReceita(movidos) ? "RECEITA" : usoEmDespesa(movidos) ? "DESPESA" : nova.tipo);
+      if (nova.tipo !== lado) throw new ErroPlano(lado ? `Escolha uma categoria ${lado === "RECEITA" ? "de receita" : "de despesa"}.` : "Ela é usada em receita e em despesa. Classifique antes, ou escolha outra a classificar.");
+    }
+
+    // O rateio com as duas categorias junta as linhas; onde a divisão por centro se perderia, nada muda e a pessoa ajusta
+    const presos: string[] = [];
+    const rRec = await tx.contaReceberRateio.findMany({ where: { empresaId, categoriaId: id, contaReceber: { rateios: { some: { categoriaId: novaId } } } }, select: { contaReceberId: true, contaReceber: { select: { numero: true } } } });
+    for (const x of rRec) {
+      const linhas = trocarCategoriaNoRateio(await lerRateio(tx, x.contaReceberId), id, novaId);
+      if (!linhas) { presos.push(x.contaReceber.numero); continue; }
+      const p = principalDoRateio(linhas);
+      await gravarRateio(tx, { empresaId, contaId: x.contaReceberId, linhas: linhas.length > 1 ? linhas : [] });
+      const nome = p.categoriaId === novaId ? nova.nome : (await tx.categoriaFinanceira.findUnique({ where: { id: p.categoriaId! }, select: { nome: true } }))?.nome ?? null;
+      await tx.contaReceber.update({ where: { id: x.contaReceberId }, data: { categoriaId: p.categoriaId, categoria: nome, centroCustoId: p.centroCustoId } });
+    }
+    const rPag = await tx.contaPagarRateio.findMany({ where: { empresaId, categoriaId: id, contaPagar: { rateios: { some: { categoriaId: novaId } } } }, select: { contaPagarId: true, contaPagar: { select: { numero: true } } } });
+    for (const x of rPag) {
+      const linhas = trocarCategoriaNoRateio(await lerRateioPagar(tx, x.contaPagarId), id, novaId);
+      if (!linhas) { presos.push(x.contaPagar.numero); continue; }
+      const p = principalDoRateio(linhas);
+      await gravarRateioPagar(tx, { empresaId, contaId: x.contaPagarId, linhas: linhas.length > 1 ? linhas : [] });
+      await tx.contaPagar.update({ where: { id: x.contaPagarId }, data: { categoriaId: p.categoriaId, centroCustoId: p.centroCustoId } });
+    }
+    // As regras que se repetem guardam o rateio em JSON, sem ligação no banco
+    const comRateio = { empresaId, rateio: { not: Prisma.DbNull } } as const;
+    for (const x of await tx.contaReceberRecorrencia.findMany({ where: comRateio, select: { id: true, descricao: true, rateio: true } })) {
+      const atuais = linhasDaRegra(x.rateio);
+      if (!atuais.some((l) => l.categoriaId === id)) continue;
+      const linhas = trocarCategoriaNoRateio(atuais, id, novaId);
+      if (!linhas) { presos.push(`a repetição “${x.descricao}”`); continue; }
+      // Aqui a regra guarda só os %: a maior linha é a de maior %
+      const p = principalDoRateio(linhas.map((l) => ({ ...l, valor: l.percentual, centros: l.centros.map((c) => ({ ...c, valor: c.percentual })) })));
+      await tx.contaReceberRecorrencia.update({ where: { id: x.id }, data: { categoriaId: p.categoriaId, centroCustoId: p.centroCustoId, rateio: linhas.length > 1 ? rateioEmPercentual(linhas) : Prisma.DbNull } });
+    }
+    for (const x of await tx.contaPagarRecorrencia.findMany({ where: comRateio, select: { id: true, descricao: true, rateio: true } })) {
+      const atuais = linhasDaRegra(x.rateio);
+      if (!atuais.some((l) => l.categoriaId === id)) continue;
+      const linhas = trocarCategoriaNoRateio(atuais, id, novaId);
+      if (!linhas) { presos.push(`a repetição “${x.descricao}”`); continue; }
+      const p = principalDoRateio(linhas);
+      await tx.contaPagarRecorrencia.update({ where: { id: x.id }, data: { categoriaId: p.categoriaId, centroCustoId: p.centroCustoId, rateio: linhas.length > 1 ? linhas as unknown as Prisma.InputJsonValue : Prisma.DbNull } });
+    }
+    if (presos.length) {
+      const lista = presos.slice(0, LISTADAS).join(", ") + (presos.length > LISTADAS ? ` e mais ${presos.length - LISTADAS}` : "");
+      throw new ErroPlano(`O rateio de ${lista} já tem as duas categorias, com centros de custo diferentes. Ajuste antes de excluir.`, 409);
+    }
+
+    const onde = { empresaId, categoriaId: id }, para = { categoriaId: novaId };
+    await tx.contaReceberRateio.updateMany({ where: onde, data: para });
+    await tx.contaPagarRateio.updateMany({ where: onde, data: para });
+    await tx.contaReceber.updateMany({ where: onde, data: { ...para, categoria: nova.nome } });
+    await tx.contaPagar.updateMany({ where: onde, data: para });
+    await tx.contaReceberRecorrencia.updateMany({ where: onde, data: para });
+    await tx.contaPagarRecorrencia.updateMany({ where: onde, data: para });
+    await tx.notaCompra.updateMany({ where: onde, data: para });
+    await tx.contrato.updateMany({ where: onde, data: para });
+    await tx.conciliacaoAutomacao.updateMany({ where: onde, data: para });
+    await tx.fornecedor.updateMany({ where: { empresaId, categoriaPadraoId: id }, data: { categoriaPadraoId: novaId } });
+    const cfg = await tx.configuracao.findUnique({ where: { empresaId }, select: { despesasCampoCategorias: true } });
+    const mapa = lerMapa(cfg?.despesasCampoCategorias);
+    if (Object.values(mapa).includes(id)) {
+      await tx.configuracao.update({ where: { empresaId }, data: { despesasCampoCategorias: Object.fromEntries(Object.entries(mapa).map(([k, v]) => [k, v === id ? novaId : v])) } });
+    }
+    await tx.categoriaFinanceira.delete({ where: { id } });
+    return { movidos, nova: nova.nome, nome: velha.nome };
+  }), { timeout: 60_000, maxWait: 10_000 }));
+  await registrarTrilha({ empresaId, usuarioId, grupo: "CADASTRO_FINANCEIRO", acao: "Alterou e excluiu a categoria financeira", nome: r.nome, mudancas: [`Lançamentos e contratos: ${r.nome} → ${r.nova}`] });
+  return { movidos: r.movidos, nova: r.nova };
+}
+
 /* ───────────────────────── Classificar (aba A classificar) ───────────────────────── */
 
 export interface Classificacao { id: string; tipo: TipoCategoria; grupoId: string | null }
@@ -265,29 +373,32 @@ const vazio = (): UsoCategoria => ({
 });
 
 /** Onde cada categoria é usada: contas a receber, contas a pagar, recorrências, notas de compra, fornecedor e o mapa das despesas de campo */
-export async function usoDasCategorias(empresaId: string, ids?: readonly string[]): Promise<Map<string, UsoCategoria>> {
+export async function usoDasCategorias(empresaId: string, ids?: readonly string[], db: Db = prisma): Promise<Map<string, UsoCategoria>> {
   const filtro = ids ? { in: [...ids] } : { not: null };
-  const [rec, pag, recor, notas, forn, cfg, rateios, rateiosPagar, contratos, recorReceber, padroes, automacoes] = await Promise.all([
-    prisma.contaReceber.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
-    prisma.contaPagar.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
-    prisma.contaPagarRecorrencia.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
-    prisma.notaCompra.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
-    prisma.fornecedor.groupBy({ by: ["categoriaPadraoId"], where: { empresaId, categoriaPadraoId: filtro }, _count: { _all: true } }),
-    prisma.configuracao.findUnique({ where: { empresaId }, select: { despesasCampoCategorias: true } }),
+  const [rec, pag, recor, notas, forn, cfg, rateios, rateiosPagar, contratos, recorReceber, padroes, automacoes, regrasReceber, regrasPagar] = await Promise.all([
+    db.contaReceber.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
+    db.contaPagar.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
+    db.contaPagarRecorrencia.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
+    db.notaCompra.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
+    db.fornecedor.groupBy({ by: ["categoriaPadraoId"], where: { empresaId, categoriaPadraoId: filtro }, _count: { _all: true } }),
+    db.configuracao.findUnique({ where: { empresaId }, select: { despesasCampoCategorias: true } }),
     // Rateio (PR 3): a categoria de uma linha que não é a principal da conta também está em uso (a principal já
     // contou acima, pela conta)
-    prisma.contaReceberRateio.findMany({
+    db.contaReceberRateio.findMany({
       where: { empresaId, ...(ids && { categoriaId: { in: [...ids] } }) }, select: { categoriaId: true, contaReceber: { select: { categoriaId: true } } },
     }),
     // O mesmo no rateio das contas a pagar (P3 do contas a pagar)
-    prisma.contaPagarRateio.findMany({
+    db.contaPagarRateio.findMany({
       where: { empresaId, ...(ids && { categoriaId: { in: [...ids] } }) }, select: { categoriaId: true, contaPagar: { select: { categoriaId: true } } },
     }),
     // C-1: o faturamento do contrato, a recorrência a receber, a categoria padrão e a regra da conciliação também usam
-    prisma.contrato.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
-    prisma.contaReceberRecorrencia.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
-    prisma.categoriaPadrao.groupBy({ by: ["categoriaId"], where: { empresaId, ...(ids && { categoriaId: { in: [...ids] } }) }, _count: { _all: true } }),
-    prisma.conciliacaoAutomacao.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
+    db.contrato.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
+    db.contaReceberRecorrencia.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
+    db.categoriaPadrao.groupBy({ by: ["categoriaId"], where: { empresaId, ...(ids && { categoriaId: { in: [...ids] } }) }, _count: { _all: true } }),
+    db.conciliacaoAutomacao.groupBy({ by: ["categoriaId"], where: { empresaId, categoriaId: filtro }, _count: { _all: true } }),
+    // O rateio da regra que se repete é um JSON: sem contar aqui, a categoria só dele saía de vez e a próxima conta falhava
+    db.contaReceberRecorrencia.findMany({ where: { empresaId, rateio: { not: Prisma.DbNull } }, select: { categoriaId: true, rateio: true } }),
+    db.contaPagarRecorrencia.findMany({ where: { empresaId, rateio: { not: Prisma.DbNull } }, select: { categoriaId: true, rateio: true } }),
   ]);
   const uso = new Map<string, UsoCategoria>();
   const somar = (id: string | null, campo: keyof UsoCategoria, n: number) => {
@@ -308,6 +419,9 @@ export async function usoDasCategorias(empresaId: string, ids?: readonly string[
   for (const r of recorReceber) somar(r.categoriaId, "recorrenciasReceber", r._count._all);
   for (const r of padroes) somar(r.categoriaId, "padroes", r._count._all);
   for (const r of automacoes) somar(r.categoriaId, "automacoes", r._count._all);
+  for (const [regras, campo] of [[regrasReceber, "recorrenciasReceber"], [regrasPagar, "recorrenciasPagar"]] as const) {
+    for (const r of regras) for (const l of linhasDaRegra(r.rateio)) if (l.categoriaId !== r.categoriaId) somar(l.categoriaId, campo, 1);
+  }
   return uso;
 }
 

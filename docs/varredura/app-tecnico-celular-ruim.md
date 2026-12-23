@@ -56,6 +56,37 @@ repetem em cada equipamento, apesar de `checklistsPorTipo`).
 6. **Download do pacote do app.** Saíram do pacote guardado os ~600 arquivos vazios das rotas `/api` e as imagens da
    página de vendas e do fundo do login: 881 para 536 arquivos, 6,3 para 4,3 MB comprimidos.
 
+## Meu dia junto com a página (23/12)
+
+A página guardada no aparelho não leva o Meu dia de ninguém: ela traz só um pedido que sai assim que a página abre, antes
+do resto do app carregar (`lib/tecnico/dia-adiantado.ts`). A lista de hoje já guardada no aparelho aparece na hora e se
+confere sozinha. Uma lista só aparece se for do técnico que está no aparelho e do dia de hoje (com internet); sem
+internet, vale a guardada, com a hora, e com o dia quando for de outro dia.
+
+Celular simples emulado (CPU 4x mais lenta), 6 OS no dia, base local de 40 mil OS. Tempo até a lista aparecer, mediana:
+
+| Rede | Abertura | Antes | Depois |
+|---|---|---|---|
+| 4G lento | 1ª | 3,95 s | 3,76 s |
+| 4G lento | 2ª | 1,06 s | 0,86 s |
+| 3G | 1ª | 7,07 s | 6,54 s |
+| 3G | 2ª | 1,46 s | 0,87 s |
+| 4G lento, com o servidor levando 5 s para responder | 2ª | 6,10 s | 0,85 s |
+
+A tela parou de pular na 2ª abertura (deslocamento de 0,063 para 0). A 1ª ganha pouco porque o peso dela é o código do
+app, que o PR da abertura no celular trata à parte.
+
+Conferido no navegador, com o app instalado e a rede simulada:
+
+| Situação | Resultado |
+|---|---|
+| Página guardada no aparelho | Sem nenhuma OS dentro |
+| Rafael sai e Thiago entra no mesmo aparelho | Só a lista do Thiago |
+| A conta muda sem passar pelo sair | A lista de um nunca aparece para o outro, nem vai para o aparelho do outro |
+| Virada do dia, no 3G | A lista de ontem não aparece |
+| Sem internet, no mesmo dia | "Sem internet. Lista guardada às 00:16." |
+| Sem internet, de outro dia | "Lista guardada em 22/12 às 00:16." |
+
 ## Decisões registradas
 
 - Gravações de outra pessoa no aparelho não sobem com a sessão de quem está logado (o servidor grava em nome de quem
