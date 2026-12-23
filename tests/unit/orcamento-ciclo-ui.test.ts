@@ -334,8 +334,9 @@ describe("sino: respostas do cliente", () => {
     const session = { user: { id: "u1", name: "Ana", email: "a@x.com", empresaId: "e1", role: "OPERADOR", permissoes }, expires: "2099-01-01T00:00:00Z" };
     await renderizar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(Header as any, { session, avatarUrl: null }) }));
     const sino = $$("button").find((b) => b.querySelector("svg.lucide-bell"));
-    expect(sino?.textContent).toContain("3");
+    expect(sino?.getAttribute("aria-label")).toBe("Notificações, 3 pendências");
     await clicar(sino);
+    await clicar($$("[data-aba-sino=pendencias]")[0]);
   };
 
   it("quem vê orçamentos: atalho com o número, para a lista filtrada nas respostas novas", async () => {

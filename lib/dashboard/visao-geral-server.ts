@@ -112,7 +112,7 @@ export async function dadosOperacao(empresaId: string, quem: QuemVe | undefined,
     ])
     : [[], new Map<string, string>()];
   const atividades: AtividadePainel[] = lista.map((a) => ({
-    id: a.id, osId: a.osId, numero: a.numero, cliente: a.cliente, titulo: a.titulo, inicio: a.inicio, semHorario: a.semHorario,
+    id: a.id, osId: a.osId, numero: a.numero, cliente: a.cliente, titulo: a.titulo, tipo: a.tipoOs?.nome ?? null, inicio: a.inicio, semHorario: a.semHorario,
     duracaoMin: a.duracaoMin, situacao: a.situacao, tecnicoIds: a.tecnicoIds, desde: a.desde,
   }));
   return {

@@ -1,5 +1,6 @@
 import { ClipboardCheck, FileWarning, FileX, Wrench } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
+import { LABELS_STATUS_VEICULO } from "@/lib/veiculos/status";
 
 /** Selo de status do veículo (mesmo visual do StatusSelo de equipamentos, + "Em manutenção"). */
 export function VeiculoStatusSelo({ status, className }: { status: string; className?: string }) {
@@ -7,7 +8,7 @@ export function VeiculoStatusSelo({ status, className }: { status: string; class
     ? { txt: "Inativo", cls: "text-ink-muted bg-surface-linha", dot: "bg-ink-subtle" }
     : status === "MANUTENCAO"
       ? { txt: "Em manutenção", cls: "text-atencao-texto bg-atencao-claro", dot: "bg-atencao" }
-      : { txt: "Ativo", cls: "text-ok-texto bg-ok-claro", dot: "bg-ok" };
+      : { txt: LABELS_STATUS_VEICULO.ATIVO, cls: "text-ok-texto bg-ok-claro", dot: "bg-ok" };
   return (
     <span data-status-veiculo={status} className={cn("inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap", cfg.cls, className)}>
       <span className={cn("w-1.5 h-1.5 rounded-full", cfg.dot)} />{cfg.txt}

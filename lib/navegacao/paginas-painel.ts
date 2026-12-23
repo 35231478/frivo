@@ -8,7 +8,7 @@
  * (ou entrada sem página) quebra o teste.
  */
 export const PAGINAS_DO_PAINEL: readonly string[] = [
-  "/admin/assinaturas", "/admin/empresas", "/admin/empresas/encerramentos", "/admin/empresas/guarda", "/admin/rotinas", "/admissoes", "/assinatura/simulacao/[id]", "/anotacoes", "/arts", "/atendimento", "/atividades", "/calendario",
+  "/admin/assinaturas", "/admin/empresas", "/admin/empresas/encerramentos", "/admin/empresas/guarda", "/admin/rotinas", "/admissoes", "/assinatura/simulacao/[id]", "/anotacoes", "/arts", "/atendimento", "/atividades", "/atividades-do-dia", "/calendario",
   "/clientes", "/clientes/[id]", "/clientes/[id]/editar", "/clientes/fornecedor/[id]", "/clientes/novo",
   "/colaboradores", "/colaboradores/[id]/editar", "/colaboradores/novo",
   "/compras/pedidos", "/compras/pedidos/[id]", "/compras/pedidos/[id]/editar", "/compras/pedidos/novo", "/compras/recorrentes",
@@ -29,7 +29,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/documentacao-equipe", "/documentacao-equipe/novo", "/documentos-empresa",
   "/equipamentos", "/equipamentos/[id]", "/equipamentos/conferir", "/equipamentos/manuais", "/equipamentos/[id]/editar", "/equipamentos/novo", "/equipamentos/novo/foto",
   "/equipes", "/equipes/[id]/editar", "/equipes/app-colaborador", "/equipes/app-colaborador/metricas", "/equipes/montador", "/equipes/novo",
-  "/estoque", "/estoque/[id]", "/estoque/contagens", "/estoque/contagens/[id]", "/estoque/contagens/[id]/contar",
+  "/estoque", "/estoque/[id]", "/estoque/contagens", "/estoque/contagens/nova", "/estoque/contagens/[id]", "/estoque/contagens/[id]/contar",
   "/estoque/categorias-produto", "/estoque/devolucao", "/estoque/devolucao/[id]", "/estoque/marcas", "/estoque/unidades", "/estoque/locais", "/estoque/notas", "/estoque/notas/[id]", "/estoque/produtos", "/estoque/separacao", "/estoque/tabelas-preco",
   "/estoque/separacao/[id]", "/estoque/veiculos", "/estoque/movimentacoes", "/estoque/movimentacoes/nova", "/estoque/movimentacoes/[id]/editar",
   "/estoque/relatorios/giro-abc", "/estoque/relatorios/movimentacoes", "/financeiro/relatorios/compras-categorias",
@@ -41,14 +41,14 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/financeiro/competencia", "/financeiro/competencia/imprimir", "/financeiro/despesas-campo", "/financeiro/extrato", "/financeiro/extrato/imprimir", "/financeiro/faturamento-contratos", "/financeiro/faturar", "/financeiro/faturas", "/financeiro/faturas/[id]", "/financeiro/faturas/[id]/editar", "/financeiro/faturas/nova", "/financeiro/relatorios/margem", "/financeiro/relatorios/analise-centros", "/financeiro/relatorios/categorias-mensal",
   "/financeiro/fiscal", "/financeiro/fluxo-caixa", "/financeiro/fluxo-caixa/categorias", "/financeiro/fluxo-caixa/imprimir", "/financeiro/fornecedores", "/financeiro/historico", "/financeiro/importacoes", "/financeiro/relatorios/dre", "/financeiro/relatorios/visao-de-caixa","/financeiro/medicoes",
   "/financeiro/agendador", "/financeiro/agendador/[id]", "/financeiro/agendador/novo", "/financeiro/relatorios/dre/configurar", "/financeiro/relatorios/visao-de-caixa/configurar", "/financeiro/fechamento", "/financeiro/notas-fiscais", "/financeiro/notas-fiscais/[id]", "/financeiro/notas-recebidas", "/financeiro/relatorios", "/financeiro/relatorios/dre-centro-custo", "/financeiro/relatorios/inadimplentes", "/financeiro/relatorios/relacao-contas", "/financeiro/relatorios/posicao-contas", "/financeiro/relatorios/situacao-contratos", "/financeiro/relatorios/situacao-orcamentos", "/financeiro/relatorios/retencoes",
-  "/frivo-ia", "/instalar", "/leads-site", "/licitacoes", "/licitacoes/[id]", "/linha-do-tempo", "/mapa",
+  "/frivo-ia", "/instalar", "/leads-site", "/licitacoes", "/licitacoes/[id]", "/linha-do-tempo", "/localizacoes", "/localizacoes/[id]", "/localizacoes/nova", "/mapa",
   "/ocorrencias",
   "/orcamentos", "/orcamentos/[id]", "/orcamentos/[id]/editar", "/orcamentos/imprimir", "/orcamentos/novo",
   "/ordens", "/ordens/[id]", "/ordens/[id]/atividades/[id]/executar", "/ordens/conferir-materiais", "/ordens/cumprimento", "/ordens/etapas", "/ordens/nova",
-  "/pendencias", "/perfil", "/perfis-acesso", "/pmoc", "/pmoc/[id]", "/pmoc/novo", "/prazos", "/projetos", "/projetos/[id]",
-  "/qrcodes", "/qrcodes/imprimir", "/relatorios", "/retornos", "/retornos/confirmar","/sem-permissao", "/servicos",
+  "/notificacoes", "/pendencias", "/perfil", "/perfis-acesso", "/pmoc", "/pmoc/[id]", "/pmoc/novo", "/prazos", "/projetos", "/projetos/[id]",
+  "/qrcodes", "/qrcodes/imprimir", "/recentes", "/relatorios", "/retornos", "/retornos/confirmar","/sem-permissao", "/servicos",
   "/tecnicos", "/tecnicos/[id]/editar", "/tecnicos/novo",
-  "/veiculos", "/veiculos/[id]/editar", "/veiculos/checklist", "/veiculos/novo",
+  "/veiculos", "/veiculos/[id]/editar", "/veiculos/checklist", "/veiculos/novo", "/veiculos/qrcode", "/veiculos/viagens",
 ];
 
 const PAGINAS = new Set(PAGINAS_DO_PAINEL);

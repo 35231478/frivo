@@ -87,6 +87,11 @@ describe.skipIf(!URL_PG)("Ao mesmo tempo: estoque e compras (PostgreSQL real)", 
       expect((await mover({ tipo: "ENTRADA", localId: deposito.id })).status).toBe(201);
       expect((await mover({ tipo: "ENTRADA", confirmarRepetida: true })).status).toBe(201);
     });
+    it("Nova movimentação com dois produtos: uma entrada de cada", async () => {
+      como("u1"); const [a, b] = [await produto(), await produto()];
+      soUmValeu(await juntos(N, () => chamar("estoque/movimentacoes", "POST", {}, { tipo: "ENTRADA", itens: [{ produtoId: a.id, quantidade: 5 }, { produtoId: b.id, quantidade: 2 }] })));
+      expect([await saldo(a.id), await saldo(b.id)]).toEqual([105, 102]);
+    });
     it("ajuste do saldo contado: o saldo é o contado, um lançamento", async () => {
       como("u1"); const p = await produto();
       const rs = await juntos(N, () => chamar("estoque/[produtoId]/movimentacoes", "POST", { produtoId: p.id }, { operacao: "AJUSTE", novoSaldo: 42, observacao: "Contagem" }));

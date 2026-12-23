@@ -23,7 +23,7 @@ import { AlertTriangle, Stamp, ArrowLeftRight,
   CalendarClock, PackageOpen, Trophy, UserPlus, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
   History, ShieldCheck, FileInput, FolderArchive, Inbox,
   Target, Star,
-  BarChart3,
+  BarChart3, MapPin, CalendarCheck, Route,
   Shapes, BadgeCheck,
   Ruler, Warehouse
 } from "lucide-react";
@@ -88,7 +88,7 @@ const OPERACIONAL: Secao[] = [
   {
     titulo: "Início",
     entries: [
-      { href: "/dashboard", icone: LayoutDashboard, label: "Painel" },
+      { href: "/dashboard", icone: LayoutDashboard, label: "Início" },
       // O que precisa de ação hoje (os números do sino; cada item pela permissão): lib/alertas/pendencias. Junção de 16/12:
       // Pendências técnicas (A34: parados, atenção, reclamações e impedimentos; quem trata algum tipo; some desligado) é a
       // outra aba da mesma tela
@@ -101,7 +101,11 @@ const OPERACIONAL: Secao[] = [
       { href: "/atendimento", icone: MessagesSquare, label: "Atendimento", abas: [
         { href: "/conversas", qualquer: [["ordens", "visualizar"], ["conversas", "visualizar"]] },
       ] },
-      { href: "/clientes", icone: Users, label: "Clientes e fornecedores" },
+      // Como no Field: Clientes abre no cadastro (tela única de clientes e fornecedores) e em Localizações
+      { tipo: "grupo", label: "Clientes", icone: Users, itens: [
+        { href: "/clientes", icone: Users, label: "Clientes e fornecedores" },
+        { href: "/localizacoes", icone: MapPin, label: "Localizações" },
+      ] },
     ],
   },
   {
@@ -112,6 +116,7 @@ const OPERACIONAL: Secao[] = [
           { href: "/ordens", icone: ClipboardList, label: "Ordens de serviço" },
           // Atividades (Field op01): uma linha por atividade; o Editar abre a OS por cima da lista. OS › Visualizar
           { href: "/atividades", icone: ListTodo, label: "Atividades", modulo: "ordens", acao: "visualizar" },
+          { href: "/atividades-do-dia", icone: CalendarCheck, label: "Atividades do dia", modulo: "ordens", acao: "visualizar" },
           { href: "/calendario", icone: CalendarDays, label: "Agenda", juntoCom: ["ordens", "visualizar"] },
           // Linha do tempo (padrão Field): uma linha por técnico, as horas do dia no eixo. A permissão e o módulo da Agenda
           { href: "/linha-do-tempo", icone: GanttChartSquare, label: "Linha do tempo", modulo: "calendario", acao: "visualizar", juntoCom: ["ordens", "visualizar"] },
@@ -132,7 +137,7 @@ const OPERACIONAL: Secao[] = [
       },
       {
         tipo: "grupo", label: "Estoque", icone: Package, itens: [
-          { href: "/estoque", icone: Package, label: "Saldos e extrato" },
+          { href: "/estoque", icone: Package, label: "Situação de estoque" },
           // Como no Conta Azul, o cadastro de produtos (e kits) abre pelo Estoque; o atalho das Configurações continua
           { href: "/estoque/produtos", icone: Boxes, label: "Produtos", modulo: "configuracoes" },
           { href: "/estoque/tabelas-preco", icone: Tags, label: "Tabelas de preços", modulo: "configuracoes" },
@@ -150,10 +155,12 @@ const OPERACIONAL: Secao[] = [
             { href: "/estoque/devolucao", modulo: "estoque", acao: "separar", somenteAcao: true },
           ] },
           { href: "/estoque/movimentacoes", icone: ArrowLeftRight, label: "Movimentações manuais", modulo: "estoque" },
-          { href: "/estoque/contagens", icone: ClipboardCheck, label: "Contagens", modulo: "estoque", qualquer: [["estoque", "contar"], ["estoque", "aprovarContagem"]] },
+          { href: "/estoque/contagens", icone: ClipboardCheck, label: "Inventários", modulo: "estoque", qualquer: [["estoque", "contar"], ["estoque", "aprovarContagem"]] },
           { href: "/compras/pedidos", icone: ShoppingCart, label: "Pedidos de compra", modulo: "compras" },
           // Como no Conta Azul, o cadastro de Fornecedores junto das compras: a mesma lista única, já na aba Fornecedores
           { href: "/clientes?perfil=fornecedores", icone: Truck, label: "Fornecedores", modulo: "compras" },
+          // Como no Conta Azul, as opções do estoque abertas pelo menu (Configurações › Operação)
+          { href: "/configuracoes?aba=operacao&secao=materiais-campo", icone: Settings, label: "Configurar estoque", modulo: "configuracoes" },
         ],
       },
       {
@@ -171,9 +178,10 @@ const OPERACIONAL: Secao[] = [
       {
         tipo: "grupo", label: "Equipes", icone: UsersRound, itens: [
           { href: "/colaboradores", icone: HardHat, label: "Colaboradores" },
+          // Item próprio, com lista, como no Field; montar as equipes continua na gaveta (daqui e de Colaboradores)
+          { href: "/equipes", icone: Users, label: "Equipes" },
           // Admissão digital: dado sensível de pessoa, permissão própria (não é "ver equipes")
           { href: "/admissoes", icone: UserPlus, label: "Admissões", modulo: "admissao", acao: "gerenciar", somenteAcao: true },
-          // Anotações 01/12 (C): "Equipes" saiu do menu — as equipes abrem na gaveta da tela de Colaboradores
           // Documentos dos colaboradores saindo para o cliente: permissão própria ("Documentos › Enviar ao cliente")
           { href: "/documentacao-equipe", icone: FolderOutput, label: "Documentação da equipe", modulo: "documentos", acao: "enviar", somenteAcao: true },
           { href: "/desempenho", icone: Trophy, label: "Desempenho" },
@@ -183,6 +191,7 @@ const OPERACIONAL: Secao[] = [
       {
         tipo: "grupo", label: "Frota", icone: Truck, itens: [
           { href: "/veiculos", icone: Truck, label: "Veículos" },
+          { href: "/veiculos/viagens", icone: Route, label: "Histórico de viagens", juntoCom: ["ordens", "visualizar"] },
         ],
       },
       // Relatórios da operação, como no Field: as abas com os números do período. O Cumprimento de prazos (o SLA) é a aba

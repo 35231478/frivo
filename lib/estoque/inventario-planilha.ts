@@ -152,5 +152,5 @@ export const INSTRUCOES_INVENTARIO: string[][] = [
   ["unidade", "A unidade em que contar (só para conferir)."],
   ["quantidade_contada", "Quanto há no local, na unidade do produto (ex.: 3 ou 2,5). Vazio = não contado. 0 = não há nenhum."],
   ["", ""],
-  ["Depois", "Envie a planilha em Estoque › Contagens › Nova contagem › Por planilha. As diferenças vão para a conferência e só entram no estoque quando forem aprovadas."],
+  ["Depois", "Envie a planilha em Estoque › Inventários › Novo inventário via planilha. O saldo só muda quando o inventário for concluído."],
 ];

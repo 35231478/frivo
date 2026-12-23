@@ -1,0 +1,66 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { cn } from "@/lib/utils";
+import { ListaNotificacoes } from "@/components/notificacoes/lista-notificacoes";
+import { useNotificacoes } from "@/components/notificacoes/use-notificacoes";
+
+type AbaDoSino = "todas" | "favoritas" | "pendencias";
+
+/**
+ * O que o sino abre: as abas Todas e Favoritas (um aviso por acontecimento) e Pendências (os totais do que espera ação),
+ * com o caminho para a tela inteira de cada uma no rodapé.
+ */
+export function PainelNotificacoes({ pendencias, totalPendencias, onFechar, onNaoLidas }: {
+  pendencias: React.ReactNode; totalPendencias: number; onFechar: () => void; onNaoLidas: (n: number) => void;
+}) {
+  const [aba, setAba] = useState<AbaDoSino>("todas");
+  const { pagina, erro, marcar, marcarTodas, recarregar } = useNotificacoes(aba === "favoritas" ? "favoritas" : "todas");
+  const naoLidas = pagina?.naoLidas;
+  // O número do sino acompanha a marca na hora
+  useEffect(() => { if (naoLidas !== undefined) onNaoLidas(naoLidas); }, [naoLidas]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const abas: { id: AbaDoSino; rotulo: string; n: number }[] = [
+    { id: "todas", rotulo: "Todas", n: pagina?.total ?? 0 },
+    { id: "favoritas", rotulo: "Favoritas", n: pagina?.favoritas ?? 0 },
+    { id: "pendencias", rotulo: "Pendências", n: totalPendencias },
+  ];
+  // Tirar a estrela na aba Favoritas tira a linha dali
+  const itens = (pagina?.itens ?? []).filter((i) => aba !== "favoritas" || i.favorita);
+  const rodape = aba === "pendencias" ? { href: "/pendencias", rotulo: "Ver pendências de hoje" } : { href: "/notificacoes", rotulo: "Ir para a central de notificações" };
+  return (
+    <>
+      <div className="px-4 pt-3 flex items-center justify-between gap-3 shrink-0">
+        <p className="font-display text-sm font-semibold text-ink">Notificações</p>
+        {aba !== "pendencias" && !!naoLidas && (
+          <button type="button" onClick={marcarTodas} className="text-xs font-medium text-acento hover:underline max-lg:min-h-11" data-marcar-todas>Marcar todas como lidas</button>
+        )}
+      </div>
+      <div className="flex gap-1 px-2 border-b border-surface-border shrink-0" role="tablist" aria-label="Notificações">
+        {abas.map((a) => (
+          <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} onClick={() => setAba(a.id)} data-aba-sino={a.id}
+            className={cn("px-2 py-2.5 text-sm border-b-2 -mb-px whitespace-nowrap", aba === a.id ? "border-acento text-acento font-semibold" : "border-transparent text-ink-muted hover:text-ink")}>
+            {a.rotulo} <span className="tabular-nums">({a.n})</span>
+          </button>
+        ))}
+      </div>
+      <div className="flex-1 min-h-0 overflow-y-auto" role="tabpanel" aria-label={abas.find((a) => a.id === aba)!.rotulo}>
+        {aba === "pendencias" ? pendencias : (
+          <>
+            {erro && (
+              <p className="px-4 py-3 text-sm text-atrasado" role="alert">{erro} <button type="button" onClick={() => void recarregar()} className="text-acento font-medium hover:underline">Tentar de novo</button></p>
+            )}
+            {!pagina ? (!erro && <p className="text-sm text-ink-muted text-center py-6">Carregando...</p>)
+              : itens.length === 0 ? <p className="text-sm text-ink-muted text-center py-6" data-sem-notificacoes>{aba === "favoritas" ? "Nenhuma notificação favorita." : "Nenhuma notificação."}</p>
+              : <ListaNotificacoes itens={itens} onMarcar={marcar} onAbrir={onFechar} />}
+          </>
+        )}
+      </div>
+      <Link href={rodape.href} onClick={onFechar} data-sino-rodape={aba} {...(aba === "pendencias" ? { "data-sino-pendencias": "" } : {})}
+        className="block px-4 py-3 text-sm font-medium text-acento text-center hover:bg-surface-alt border-t border-surface-border shrink-0 rounded-b-card">
+        {rodape.rotulo}
+      </Link>
+    </>
+  );
+}

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { temCentavo } from "@/lib/validations";
+import { temCentavo } from "@/lib/valor-minimo";
 import { calcularRetencoes, camposDaMedicao, motivoRetencaoInvalida, RETENCOES, type Retencoes } from "@/lib/financeiro/retencoes";
 import { retencoesAutomaticas, type RegimeCliente, type RegraRetencao } from "@/lib/financeiro/regra-retencao";
 

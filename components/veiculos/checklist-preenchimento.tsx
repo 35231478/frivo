@@ -21,16 +21,17 @@ interface Props {
   templates: Modelo[];
   colaboradores: { id: string; nome: string }[];
   veiculoInicial?: string;
+  colaboradorInicial?: string;
   /** Chamado depois de enviar (a tela usa para oferecer "Ver preenchidos") */
   onVerPreenchidos?: () => void;
 }
 
 /** Preencher o checklist de um veículo. Os itens são o mesmo bloco do detalhe e da edição. */
-export function ChecklistPreenchimento({ veiculos, templates, colaboradores, veiculoInicial, onVerPreenchidos }: Props) {
+export function ChecklistPreenchimento({ veiculos, templates, colaboradores, veiculoInicial, colaboradorInicial, onVerPreenchidos }: Props) {
   const router = useRouter();
   const [veiculoId, setVeiculoId] = useState(veiculoInicial && veiculos.some((v) => v.id === veiculoInicial) ? veiculoInicial : "");
   const [templateId, setTemplateId] = useState(templates[0]?.id ?? "");
-  const [colaboradorId, setColaboradorId] = useState("");
+  const [colaboradorId, setColaboradorId] = useState(colaboradorInicial && colaboradores.some((c) => c.id === colaboradorInicial) ? colaboradorInicial : "");
   const [respostas, setRespostas] = useState<Record<string, RespostaDoItem>>({});
   const [observacaoGeral, setObservacaoGeral] = useState("");
   const [erro, setErro] = useState("");

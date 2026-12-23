@@ -70,6 +70,8 @@ describe("T1 — atalhos do sino filtrados por permissão", () => {
     expect(botaoSino).toBeTruthy();
     await act(async () => { (botaoSino as HTMLButtonElement).click(); });
     await flush();
+    await act(async () => { caixa.querySelector<HTMLElement>("[data-aba-sino=pendencias]")!.click(); }); // os totais ficam na aba Pendências
+    await flush();
 
     expect(caixa.textContent).toContain("Etapas com prazo vencidas"); // o rótulo do sino mudou junto com o fim do menu "Prazos e SLA"
     expect(caixa.textContent).not.toContain("Compras pendentes");

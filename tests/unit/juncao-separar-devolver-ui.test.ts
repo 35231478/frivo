@@ -2,7 +2,7 @@
 /**
  * Junção de 16/12 "Separar e devolver": A separar (/estoque/separacao) e A devolver (/estoque/devolucao) são as duas
  * filas de OS de quem separa material, abas da mesma tela. As rotas e a permissão (Estoque › Separar material, só a
- * ação) continuam as mesmas; o menu tem um item só, que acende nas duas rotas (e não em "Saldos e extrato", /estoque).
+ * ação) continuam as mesmas; o menu tem um item só, que acende nas duas rotas (e não em "Situação de estoque", /estoque).
  */
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -64,20 +64,20 @@ describe("Separar e devolver: um item só no menu", () => {
     expect(links().some((a) => a.getAttribute("href") === "/estoque/devolucao")).toBe(false);
   });
 
-  it("quem só separa material (sem ver o estoque) vê o item, e não Saldos e extrato", () => {
+  it("quem só separa material (sem ver o estoque) vê o item, e não Situação de estoque", () => {
     montarMenu(montarPermissoes({ estoque: ["separar"] }));
     expect(link("Separar e devolver")!.getAttribute("href")).toBe("/estoque/separacao");
-    expect(link("Saldos e extrato")).toBeUndefined();
+    expect(link("Situação de estoque")).toBeUndefined();
   });
 
   it("quem não separa material não vê o item", () => {
     montarMenu(montarPermissoes({ estoque: ["visualizar"] }));
-    expect(link("Saldos e extrato")).toBeTruthy();
+    expect(link("Situação de estoque")).toBeTruthy();
     expect(link("Separar e devolver")).toBeUndefined();
   });
 
   it.each(["/estoque/separacao", "/estoque/separacao/os1", "/estoque/devolucao", "/estoque/devolucao/os1"])(
-    "em %s acende Separar e devolver, e não Saldos e extrato (/estoque)",
+    "em %s acende Separar e devolver, e não Situação de estoque (/estoque)",
     (r) => {
       rota = r;
       montarMenu(permissoesTotais(), "ADMIN");
@@ -85,10 +85,10 @@ describe("Separar e devolver: um item só no menu", () => {
     },
   );
 
-  it("em /estoque continua acendendo Saldos e extrato", () => {
+  it("em /estoque continua acendendo Situação de estoque", () => {
     rota = "/estoque";
     montarMenu(permissoesTotais(), "ADMIN");
-    expect(ativo()).toEqual(["Saldos e extrato"]);
+    expect(ativo()).toEqual(["Situação de estoque"]);
   });
 });
 

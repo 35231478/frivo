@@ -282,9 +282,10 @@ describe("Lista e cadastro como no Conta Azul", () => {
     expect(chamadas.find((c) => c.url === "/api/acoes-massa")!.corpo).toMatchObject({ acao: "ids-do-filtro", filtro: "formato=KIT" });
   });
 
-  it("Editar na lista: abre as células, grava só o que mudou e a linha recusada continua com o motivo", async () => {
+  it("Editar em planilha: abre as células, grava só o que mudou e a linha recusada continua com o motivo", async () => {
     await tela();
-    await clicar($("[data-editar-na-lista]"));
+    await clicar($("[data-mais-acoes]"));
+    await clicar($("[role=menu] [data-editar-na-lista]"));
     expect(($("[data-salvar-edicao]") as HTMLButtonElement).disabled).toBe(true);
     expect(($('[data-editar-celula="p2:valorPadrao"]') as HTMLInputElement).value).toBe("38,90");
     await digitar($('[data-editar-celula="p1:valorPadrao"]'), "120,00");
@@ -312,5 +313,35 @@ describe("Lista e cadastro como no Conta Azul", () => {
     expect(($('[data-nova-margem="p1"]') as HTMLInputElement).value).toBe("25,0");
     await clicar($("[data-aplicar-reajuste]"));
     expect(gravacoes().filter((c) => c.url === "/api/produtos/reajustes-preco").at(-1)!.corpo).toMatchObject({ ids: ["p1"], tipo: "INDIVIDUAL", precos: { p1: 80 } });
+  });
+});
+
+describe("Topo da lista e o campo Uso", () => {
+  it("um botão cheio só, o de criar; Importar, Exportar, Editar em planilha e Imprimir em Mais opções", async () => {
+    await tela();
+    const topo = $("[data-topo-conta-azul]")!;
+    const cheios = [...topo.querySelectorAll("a, button")].filter((b) => b.className.split(" ").includes("btn-primary"));
+    // A setinha é parte do mesmo botão (Novo kit de produtos)
+    expect(cheios.filter((b) => !b.hasAttribute("data-novo-opcoes")).map((b) => b.getAttribute("data-acao"))).toEqual(["novo-cadastro"]);
+    for (const a of ["importar-planilha", "baixar-planilha", "imprimir-lista"]) expect(topo.querySelector(`[data-acao="${a}"]`)).toBeNull();
+    const gatilho = topo.querySelector("[data-mais-acoes]")!;
+    expect(gatilho.getAttribute("aria-label")).toBe("Mais opções");
+    await clicar(gatilho);
+    expect([...document.querySelectorAll("[role=menu] [role=menuitem]")].map(txt)).toEqual(["Importar", "Exportar", "Editar em planilha", "Imprimir"]);
+  });
+
+  it("no celular, sem Editar em planilha: a lista é de cartões", async () => {
+    await tela();
+    await clicar(document.querySelectorAll("[data-topo-conta-azul] [data-mais-acoes]")[1]);
+    expect([...document.querySelectorAll("[role=menu] [role=menuitem]")].map(txt)).toEqual(["Importar", "Exportar", "Imprimir"]);
+  });
+
+  it("Uso: a lista mostra só o nome; a explicação fica na dica do campo", async () => {
+    await tela();
+    await clicar($('[data-acao="novo-cadastro"]'));
+    const uso = campo("uso") as unknown as HTMLSelectElement;
+    expect([...uso.options].map((o) => o.text)).toEqual(["Material", "Peça"]);
+    expect(txt(document.querySelector('[data-form-cadastro] [data-campo-nome="uso"]'))).not.toContain("compressor");
+    expect(txt(document.body)).toContain("Peça: vendida à parte, em linha própria (compressor");
   });
 });

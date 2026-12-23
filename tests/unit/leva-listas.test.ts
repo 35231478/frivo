@@ -401,9 +401,8 @@ describe("listas renderizadas no servidor", () => {
     expect(linhasDe(h, "data-cartao")).toHaveLength(30);
   });
 
-  it("Equipes: a lista virou a gaveta de Colaboradores (decisão D19); /equipes redireciona levando a busca", async () => {
-    await expect(html(() => import("@/app/(dashboard)/equipes/page"), "por=25&pagina=2")).rejects.toThrow("REDIRECT /colaboradores?equipes=1");
-    await expect(html(() => import("@/app/(dashboard)/equipes/page"), "q=equipe 1")).rejects.toThrow("REDIRECT /colaboradores?equipes=1&buscaEquipe=equipe+1");
+  it("Equipes: a lista tem página própria; as abas antigas de pessoas seguem para Colaboradores com a busca", async () => {
+    await expect(html(() => import("@/app/(dashboard)/equipes/page"), "aba=campo&q=ana")).rejects.toThrow("REDIRECT /colaboradores?equipes=1&buscaPessoa=ana");
     expect(naoGravou()).toBe(true);
   });
 });

@@ -1,7 +1,11 @@
 import { OPCOES_UNIDADE_PADRAO } from "@/lib/estoque/unidades-medida";
 
-/** As unidades que toda empresa já tem (lib/estoque/unidades-medida). O que está gravado fora da lista continua valendo */
-export const UNIDADES_PRODUTO = OPCOES_UNIDADE_PADRAO;
+/**
+ * As unidades de medida do produto (prova das funções, linha 98): as que a loja de climatização usa no dia a dia. O valor
+ * gravado é o código curto; o que já está gravado fora da lista continua valendo. A lista é a mesma do cadastro de
+ * Unidades de medida; a tela troca pelas unidades cadastradas da empresa (`unidadeDaEmpresa`).
+ */
+export const UNIDADES_PRODUTO: { value: string; label: string }[] = OPCOES_UNIDADE_PADRAO;
 
 /** Como a nota do fornecedor escreve cada unidade. "LT" fica de fora: serve para lata e para litro */
 const DA_NOTA: Record<string, string> = {

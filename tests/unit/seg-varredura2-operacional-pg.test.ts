@@ -187,7 +187,10 @@ describe.skipIf(!URL_PG)("Varredura de acesso 22/12: operação (PostgreSQL real
     for (const u of ["uV1", "uV2", "uAdmin"]) await p.pushSubscription.create({ data: { userId: u, endpoint: `https://push.exemplo/${u}`, p256dh: "a", auth: "b" } });
     const { notificarSolicitacaoPortal } = await import("@/lib/push/eventos");
     const r = await notificarSolicitacaoPortal("e1", "osV2");
-    expect(r?.enviados.map((e) => e.usuarioId).sort()).toEqual(["uAdmin", "uV2"]);
+    // uOs vê todas as OS: sem aparelho, recebe só no sino (0 aparelhos)
+    expect(r?.enviados.map((e) => e.usuarioId).sort()).toEqual(["uAdmin", "uOs", "uV2"]);
+    expect(r?.enviados.find((e) => e.usuarioId === "uOs")?.aparelhos).toBe(0);
+    expect(await p.pushEnvio.count({ where: { usuarioId: "uV1" } })).toBe(0);
     // Módulo desligado: o aviso que abriria a tela dele não sai
     await desligar(p, "e1", "estoque");
     const s = await enviarPush({ empresaId: "e1", tipo: "ESTOQUE_NEGATIVO", alcance: "escritorio", usuarios: ["uAdmin"], chave: "x", mensagem: { titulo: "t", corpo: "c", url: "/estoque", tag: "t" } });

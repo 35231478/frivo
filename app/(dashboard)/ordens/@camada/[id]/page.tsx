@@ -1,6 +1,12 @@
 import { Suspense } from "react";
 import OrdensPage from "../../page";
 import { ehIdDeOs } from "@/lib/os/painel";
+import { esperarOs } from "@/lib/os/os-antes-da-lista";
+
+async function ListaDepoisDaOs() {
+  await esperarOs();
+  return <OrdensPage searchParams={Promise.resolve({})} />;
+}
 
 /**
  * OS aberta por um link (Field, parte 1b): a página da OS vem num painel (children) e, por baixo dele, a lista de OS
@@ -12,7 +18,7 @@ export default async function ListaSobOs({ params }: { params: Promise<{ id: str
   return (
     <div inert aria-hidden data-lista-sob-os>
       <Suspense fallback={null}>
-        <OrdensPage searchParams={Promise.resolve({})} />
+        <ListaDepoisDaOs />
       </Suspense>
     </div>
   );

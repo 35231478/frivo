@@ -200,7 +200,11 @@ describe.skipIf(!URL_PG)("lista de OS e sessão: o mesmo resultado, menos idas a
     expect(todas.linhas.find((l) => l.id === "os03")!.atividades).toBe(0);
     expect(todas.linhas.some((l) => l.id === "osOutra")).toBe(false);
     // VO-08 (cobertura do operacional): as opções do filtro Cliente seguem o nome que aparece (o fantasia), não a razão social
-    expect(todas.opcoes).toMatchObject({ clientes: [{ value: "c1", label: "Bom Preço" }, { value: "c2", label: "Hospital Santa Luzia" }], usuarios: [{ value: "uA", label: "Ana Souza" }, { value: "uB", label: "Bruno Dias" }] });
+    // Velocidade (23/12): a página leva só o cliente escolhido no endereço; a lista inteira vem ao abrir os Filtros
+    const { todasAsOpcoesDeClientes } = await import("@/lib/clientes/opcoes-server");
+    expect(await todasAsOpcoesDeClientes("e1")).toEqual([{ value: "c1", label: "Bom Preço" }, { value: "c2", label: "Hospital Santa Luzia" }]);
+    expect((await lista.carregarListaOs("e1", { periodo: "todos", clienteId: "c2" }, AGORA)).opcoes.clientes).toEqual([{ value: "c2", label: "Hospital Santa Luzia" }]);
+    expect(todas.opcoes).toMatchObject({ clientes: [], usuarios: [{ value: "uA", label: "Ana Souza" }, { value: "uB", label: "Bruno Dias" }] });
   });
 
   it("a lista de OS: menos idas ao banco em fila (antes 8 ondas só nas linhas; agora 2)", async () => {

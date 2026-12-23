@@ -4,13 +4,16 @@ import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import type { Metadata } from "next";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { prisma } from "@/lib/prisma";
-import { ocultaDadosPessoais, veDadosPessoais } from "@/lib/permissoes";
+import { ocultaDadosPessoais, pode, veDadosPessoais } from "@/lib/permissoes";
 import {
   LABELS_FUNCAO, WHERE_SEM_EQUIPE, datasAvisoColaborador, lerFiltrosColaboradores,
   montarOrderByColaboradores, montarWhereColaboradores, whereAvisoColaborador, WHERE_STATUS_COLABORADOR,
 } from "@/lib/colaborador-listagem";
 import { ColaboradoresListaClient, type ColaboradorLinha } from "./colaboradores-lista-client";
 import { colaboradoresSemNotificacao } from "@/lib/push/sem-notificacoes-server";
+import { localizacaoDosColaboradores } from "@/lib/colaborador/localizacao-server";
+import { vagasDeTecnico } from "@/lib/assinatura/plano-da-empresa";
+import { emailsConfirmados } from "@/lib/colaborador/email-confirmado";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 
 export const metadata: Metadata = { title: "Colaboradores" };
@@ -64,7 +67,11 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
     contar(whereAvisoColaborador("sem_notificacoes", new Date(), idsSemNotif)),
   ]);
   const ids = linhas.map((l) => l.id);
-  const [fotos, docs] = await Promise.all([
+  const verLocalizacao = pode(session.user.permissoes, "equipes", "gerenciar", session.user.role);
+  const [vagas, confirmados, localizacao, fotos, docs] = await Promise.all([
+    vagasDeTecnico(empresaId),
+    verLocalizacao ? emailsConfirmados(empresaId, linhas.map((l) => l.email)) : Promise.resolve(new Set<string>()),
+    verLocalizacao ? localizacaoDosColaboradores(empresaId, ids) : Promise.resolve(undefined),
     fotosDosColaboradores(ids),
     ids.length && !semDadosPessoais
       ? prisma.colaboradorDocumento.findMany({
@@ -86,6 +93,7 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
       cargo: c.cargo?.nome ?? null,
       telefone: c.telefone,
       email: c.email,
+      emailConfirmado: !!c.email && confirmados.has(c.email.trim().toLowerCase()),
       ativo: c.ativo,
       status: c.ativo ? c.statusColaborador : c.dataDemissao ? "DEMITIDO" : "INATIVO",
       demitidoEm: c.dataDemissao ? c.dataDemissao.toISOString() : null,
@@ -104,6 +112,7 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
       semEquipe: c.ativo && c.equipesMembro.length === 0 && c.equipesLideradas.length === 0,
       atividades: c._count.atividadesOs,
       documento: doc ? { nome: doc.nome, data: doc.data.toISOString(), vencido: doc.data < inicioHoje } : null,
+      ...(localizacao && { localizacao: localizacao.get(c.id) ?? null }),
       semNotificacaoDias: diasSemNotif.get(c.id) ?? null,
     };
   });
@@ -114,6 +123,8 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
       itens={itens}
       total={total}
       filtros={f}
+      vagas={vagas}
+      podeVerPlano={session.user.role === "ADMIN"}
       opcoes={{
         funcoes: Object.entries(LABELS_FUNCAO).map(([value, label]) => ({ value, label })),
         cargos: cargos.map((c) => ({ value: c.id, label: c.nome })),

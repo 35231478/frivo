@@ -16,7 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil, chaveHojeBR, diaCivilDeChave } from "@/lib/fuso";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
 import { agendarPush } from "@/lib/push/eventos";
-import { enviarPush, usuariosComAparelho } from "@/lib/push/servidor";
+import { enviarPush, usuariosDaEmpresa } from "@/lib/push/servidor";
 import { categoriaFinanceiraDe, descricaoReembolso, descricaoReembolsoGrupo, lerMapa, NOME_CATEGORIA, type CategoriaDespesa } from "@/lib/tecnico/despesas";
 import { agrupaReembolsos, diaDoReembolso, lerReembolsoConfig, type ReembolsoConfig } from "@/lib/reembolso/config";
 import {
@@ -122,7 +122,7 @@ export async function salvarDadosPagamento(empresaId: string, tecnicoId: string,
 /** Push para quem aprova despesas (Financeiro › Fluxo de caixa): a chave PIX do colaborador mudou */
 function avisarTrocaDePix(empresaId: string, tecnicoId: string, nome: string) {
   agendarPush(async () => enviarPush({
-    empresaId, tipo: "DESPESA", alcance: "escritorio", usuarios: await usuariosComAparelho(empresaId), chave: `pix-trocado:${tecnicoId}:${Date.now()}`,
+    empresaId, tipo: "DESPESA", alcance: "escritorio", usuarios: await usuariosDaEmpresa(empresaId), chave: `pix-trocado:${tecnicoId}:${Date.now()}`,
     mensagem: { titulo: "Chave PIX de colaborador trocada", corpo: `${nome}: confira antes do próximo reembolso.`, url: `/colaboradores/${tecnicoId}/editar?secao=pagamento`, tag: `pix-${tecnicoId}`, acao: "Conferir" },
   }));
 }

@@ -75,7 +75,9 @@ describe.skipIf(!URL_PG)("o Exportar das telas de trabalho e a sugestão da IA (
 
   it("o estoque sai inteiro, não só a página da tela; o custo só para quem vê custo; a busca vale", async () => {
     logar(permissoesTotais(), "e1", "ADMIN");
-    const tudo = await csv("posicao-estoque", "&porPagina=25");
+    // Sem aba no endereço, a da tela: Disponível (o produto com saldo zero fica em Esgotado e em Todos)
+    expect((await csv("posicao-estoque", "&porPagina=25")).match(/Filtro \d\d/g)).toHaveLength(59);
+    const tudo = await csv("posicao-estoque", "&porPagina=25&aba=todos");
     expect(tudo.match(/Filtro \d\d/g)).toHaveLength(60);
     expect(tudo).toContain("Custo médio");
     expect((await csv("posicao-estoque", "&busca=Filtro 07")).match(/Filtro 07/g)!.length).toBeGreaterThanOrEqual(1);

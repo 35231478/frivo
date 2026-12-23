@@ -77,14 +77,14 @@ export interface ModuloCatalogo {
 
 const NUCLEO: ModuloCatalogo[] = [
   {
-    id: "dashboard", nome: "Painel", icone: "LayoutDashboard", categoria: "operacao", nucleo: true,
+    id: "dashboard", nome: "Início", icone: "LayoutDashboard", categoria: "operacao", nucleo: true,
     descricao: "A visão do dia da empresa.",
     rotas: ["/dashboard"], permissoes: [["dashboard"]],
   },
   {
     id: "clientes", nome: "Clientes", icone: "Users", categoria: "operacao", nucleo: true,
     descricao: "A carteira de clientes, locais e contatos — tudo no sistema se pendura nela.",
-    rotas: ["/clientes", "/arts"], permissoes: [["clientes"]],
+    rotas: ["/clientes", "/localizacoes", "/arts"], permissoes: [["clientes"]],
   },
   {
     id: "ordens", nome: "Ordens de serviço", icone: "ClipboardList", categoria: "operacao", nucleo: true,
