@@ -798,6 +798,15 @@ async function centroComNome(empresaId: string, nome: string, exceto?: string) {
 const msgCentro = (c: { nome: string; ativo: boolean }) =>
   `Já existe o centro de custo “${c.nome}”${c.ativo ? "" : " (inativo: reative-o)"}.`;
 
+/** O código do centro de custo não repete na empresa (sem diferença de maiúsculas); em branco, quantos quiser */
+async function centroComCodigo(empresaId: string, codigo: string, exceto?: string) {
+  return prisma.centroCusto.findFirst({
+    where: { empresaId, codigo: { equals: codigo.trim(), mode: "insensitive" }, ...(exceto && { id: { not: exceto } }) },
+    select: { nome: true, codigo: true },
+  });
+}
+const msgCentroCodigo = (c: { nome: string; codigo: string | null }) => `O código ${c.codigo} já é do centro de custo “${c.nome}”.`;
+
 const msgCategoriaProduto = (c: { nome: string; ativo: boolean }) =>
   `Já existe a categoria “${c.nome}”${c.ativo ? "" : " (inativa: reative-a)"}.`;
 
@@ -831,7 +840,10 @@ const centrosCusto: RegrasCadastro = {
   async criar(dados, ator) {
     const dup = await centroComNome(ator.empresaId, String(dados.nome));
     if (dup) return falha(409, msgCentro(dup), "nome");
-    const item = await prisma.centroCusto.create({ data: { nome: String(dados.nome), empresaId: ator.empresaId, ativo: true } });
+    const codigo = typeof dados.codigo === "string" && dados.codigo ? dados.codigo : null;
+    const mesmo = codigo && await centroComCodigo(ator.empresaId, codigo);
+    if (mesmo) return falha(409, msgCentroCodigo(mesmo), "codigo");
+    const item = await prisma.centroCusto.create({ data: { nome: String(dados.nome), codigo, empresaId: ator.empresaId, ativo: true } });
     return { ok: true, item };
   },
   async editar(existente, dados, ator) {
@@ -839,7 +851,11 @@ const centrosCusto: RegrasCadastro = {
       const dup = await centroComNome(ator.empresaId, dados.nome, existente.id);
       if (dup) return falha(409, msgCentro(dup), "nome");
     }
-    const item = await prisma.centroCusto.update({ where: { id: existente.id }, data: dados as { nome?: string } });
+    if (typeof dados.codigo === "string" && dados.codigo) {
+      const mesmo = await centroComCodigo(ator.empresaId, dados.codigo, existente.id);
+      if (mesmo) return falha(409, msgCentroCodigo(mesmo), "codigo");
+    }
+    const item = await prisma.centroCusto.update({ where: { id: existente.id }, data: dados as { nome?: string; codigo?: string | null } });
     return { ok: true, item };
   },
   // VF-10: o aviso contava só as contas a pagar; um centro usado no receber, num rateio ou num contrato dizia "Não está em uso"

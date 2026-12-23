@@ -6538,6 +6538,8 @@ model CentroCusto {
   id           String   @id @default(cuid())
   empresaId    String   @map("empresa_id")
   nome         String
+  /// Código livre da empresa (o do plano de centros dela); opcional e único na empresa pela regra do cadastro
+  codigo       String?  @db.VarChar(20)
   ativo        Boolean  @default(true)
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
