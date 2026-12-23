@@ -14,8 +14,8 @@ import { cn } from "@/lib/utils";
 export function SeloPedido({ pedido }: { pedido?: PedidoNaTela | null }) {
   if (!pedido) return null;
   return (
-    <span className={cn("whitespace-nowrap text-[11px] font-semibold px-2 py-0.5 rounded-full", pedido.atencao ? "bg-atrasado-claro text-atrasado-texto" : "bg-atencao-claro text-atencao-texto")}
-      title={pedido.texto} data-pedido-boleto={pedido.situacao}>{pedido.rotulo}</span>
+    <span className={cn("inline-block max-w-full whitespace-normal leading-tight text-[10px] font-semibold px-1 py-0.5 rounded-lg", pedido.atencao ? "bg-atrasado-claro text-atrasado-texto" : "bg-atencao-claro text-atencao-texto")}
+      title={`${pedido.rotulo}. ${pedido.texto}`} data-pedido-boleto={pedido.situacao}>{pedido.rotulo}</span>
   );
 }
 

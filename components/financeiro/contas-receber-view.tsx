@@ -601,7 +601,7 @@ function ContasReceberCorpo({
                     ),
                     situacao: (
                       // O selo "Parcial" desce de linha quando não cabe (não invade a coluna ao lado)
-                      <span className="inline-flex flex-wrap items-center gap-1">
+                      <span className="inline-flex max-w-full flex-wrap items-center gap-1">
                         <span className={cn("inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)} data-situacao>
                           {sv.label}{sv.chave === "PAGO" && <Check className="w-3 h-3" aria-hidden data-quitada />}
                         </span>
