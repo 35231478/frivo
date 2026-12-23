@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   const semApp = await exigirModuloNaApi(guard.session.user.empresaId, "app-tecnico");
   if (semApp) return semApp;
   const tecnico = await tecnicoDaSessao(guard.session);
-  if (!tecnico) return NextResponse.json({ tecnico: null, aviso: MSG_SEM_TECNICO, dia: null, atividades: [], anteriores: [] });
+  if (!tecnico) return NextResponse.json({ usuarioId: guard.session.user.id, tecnico: null, aviso: MSG_SEM_TECNICO, dia: null, atividades: [], anteriores: [] });
   const empresaId = guard.session.user.empresaId;
   // Fotos do veículo pelo app: os pedidos abertos do escritório para este colaborador (sem o módulo Veículos: nenhum;
   // erro na leitura: o dia segue sem eles)
@@ -46,5 +46,5 @@ export async function GET(req: NextRequest) {
   ]);
   // g4-02: a versão da configuração do app de agora (o app compara com a da página e, se mudou, pede a página de novo)
   const configVersao = versaoConfigApp(config);
-  return NextResponse.json({ tecnico, dia: dia.dia, atividades: atividades.map(ver), anteriores: anteriores.map(ver), andamento, saidas, outroAparelho, pedidosFotos, configVersao }, { headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json({ usuarioId, tecnico, dia: dia.dia, atividades: atividades.map(ver), anteriores: anteriores.map(ver), andamento, saidas, outroAparelho, pedidosFotos, configVersao }, { headers: { "Cache-Control": "private, no-store" } });
 }

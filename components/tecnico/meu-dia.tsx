@@ -2,6 +2,7 @@
 
 import { AvisoGravacoesDeOutros, AvisoOutroAparelho, FaixasSaiuDoDia } from "@/components/tecnico/saiu-do-dia";
 import { baixarMeuDia, type SaidaDoDia } from "@/lib/tecnico/saiu-do-dia";
+import { ESPERA_DA_PRIMEIRA_MS, anotarDiaGuardado, primeiraListaDoDia } from "@/lib/tecnico/dia-adiantado";
 import { pausaDoCartao } from "@/lib/pausas/regras";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
@@ -154,9 +155,12 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
 }
 
 /** O que o aparelho guarda de cada OS da lista (retrato): diz ao card se o técnico já chegou, mesmo sem sinal. */
-function useGuardados(ids: string[]): Map<string, Guardado> {
+function useGuardados(ids: string[]): Map<string, Guardado> { return useGuardadosLidos(ids).guardados; }
+/** `lidos`: a leitura destas OS no aparelho já terminou (a lista não aparece com a situação que vai mudar em seguida) */
+function useGuardadosLidos(ids: string[]): { guardados: Map<string, Guardado>; lidos: boolean } {
   const { motor, estado } = useTecnico();
   const [guardados, setGuardados] = useState<Map<string, Guardado>>(() => new Map());
+  const [lida, setLida] = useState("");
   const chave = ids.join(",");
   useEffect(() => {
     if (!motor || !chave) return;
@@ -166,11 +170,11 @@ function useGuardados(ids: string[]): Map<string, Guardado> {
       const [g, fila] = await Promise.all([motor.banco.retrato(id), motor.banco.filaDaAtividade(id)]);
       return g ? [g.atividadeId, guardadoDoRetrato(g.retrato, g.salvoEm, fila)] as const : null;
     })).then((lista) => {
-      if (vivo) setGuardados(new Map(lista.filter((x): x is NonNullable<typeof x> => !!x)));
-    });
+      if (vivo) { setGuardados(new Map(lista.filter((x): x is NonNullable<typeof x> => !!x))); setLida(chave); }
+    }).catch(() => { if (vivo) setLida(chave); /* banco fechado (saindo): vale a lista */ });
     return () => { vivo = false; };
   }, [motor, chave, estado.versao]);
-  return guardados;
+  return { guardados, lidos: !chave || lida === chave };
 }
 
 /** Varredura g1-50: o porquê do "não está ligado a um técnico ativo" (o único aviso das listas), no (i) */
@@ -184,6 +188,8 @@ function AvisoDaLista({ aviso, ...dados }: { aviso: string } & Record<`data-${st
 }
 
 interface RespostaMeuDia {
+  /** De quem é a lista (o login); ausente em listas antigas */
+  usuarioId?: string;
   tecnico: { id: string; nome: string } | null; aviso?: string; dia: string | null; atividades: CartaoTela[]; anteriores: CartaoTela[];
   /** Atividade esquecida em andamento: limite da empresa e jornada (ausente em listas antigas) */
   andamento?: DadosAndamento;
@@ -202,10 +208,13 @@ interface RespostaAgenda {
   periodo?: { desde: number; dias: number; de: string; ate: string };
 }
 
-function useFila() {
+function useFila() { return useFilaLida() ?? SEM_FILA; }
+const SEM_FILA: OperacaoFila[] = [];
+/** null = ainda lendo a fila do aparelho */
+function useFilaLida() {
   const { motor, estado } = useTecnico();
-  const [fila, setFila] = useState<OperacaoFila[]>([]);
-  useEffect(() => { motor?.banco.fila().then(setFila); }, [motor, estado.versao]);
+  const [fila, setFila] = useState<OperacaoFila[] | null>(null);
+  useEffect(() => { motor?.banco.fila().then(setFila).catch(() => setFila((f) => f ?? SEM_FILA)); }, [motor, estado.versao]);
   return fila;
 }
 
@@ -328,9 +337,11 @@ export async function faxinaDoAparelho(motor: MotorSync, doDia: string[]) {
  */
 export function MeuDia() {
   const { motor, usuario, capturarPosicao } = useTecnico();
-  const fila = useFila();
+  const filaLida = useFilaLida();
+  const fila = filaLida ?? SEM_FILA;
   const depoisDoTitulo = useDepoisDoTituloInicio();
-  const [r, setR] = useState<{ dados: RespostaMeuDia | null; baixadoEm: number | null; doAparelho: boolean; erro?: string } | null>(null);
+  const [lista, setR] = useState<{ dados: RespostaMeuDia | null; baixadoEm: number | null; doAparelho: boolean; erro?: string; conferindo?: boolean } | null>(null);
+  const abriu = useRef(false);
   const [atualizando, setAtualizando] = useState(false);
 
   const carregar = useCallback(async () => {
@@ -338,11 +349,24 @@ export function MeuDia() {
     // Abrir o Meu dia é um dos momentos em que o app envia a localização (só com o rastreamento ligado)
     capturarPosicao("ABRIU_APP");
     setAtualizando(true);
+    const hoje = () => chaveDiaBR(new Date());
+    // Virada do dia com o app aberto: com internet, a lista de ontem sai da tela enquanto a de hoje não chega
+    if (typeof navigator === "undefined" || navigator.onLine !== false) setR((a) => (a?.dados?.dia && a.dados.dia !== hoje() ? null : a));
+    // Velocidade: a lista de hoje guardada no aparelho (ou a que a página já pediu) aparece na hora, e a de agora toma o
+    // lugar dela quando chega, sem voltar ao esqueleto (lib/tecnico/dia-adiantado)
+    if (!abriu.current) {
+      abriu.current = true;
+      const primeira = primeiraListaDoDia<RespostaMeuDia>(motor, usuario.id, hoje())
+        .then((ja) => { if (ja) setR((a) => (a?.dados ? a : { ...ja, conferindo: !a })); }).catch(() => { /* vale o pedido de sempre */ });
+      // Resposta adiantada que não chega (sinal ruim) não segura o pedido de sempre
+      await Promise.race([primeira, new Promise((ok) => setTimeout(ok, ESPERA_DA_PRIMEIRA_MS))]);
+    }
     // D9: os ids que o aparelho tinha hoje vão junto (o servidor diz quais saíram do dia e por quê) — calculados da lista
     // que o motor já lê do aparelho, sem esperar outra leitura antes de pedir
     // (todo pedido da lista do dia leva o cabeçalho: o Meu dia pode pegar carona no do porteiro — lib/tecnico/saiu-do-dia)
-    const x = await baixarMeuDia<RespostaMeuDia>(motor, () => chaveDiaBR(new Date()));
+    const x = await baixarMeuDia<RespostaMeuDia>(motor, hoje);
     setR(x);
+    if (!x.doAparelho) anotarDiaGuardado(usuario.id, x.dados?.dia);
     setAtualizando(false);
     // Chegada pelo GPS: a lista nova está guardada no aparelho (a pergunta "Chegou a…?" relê na hora)
     if (!x.doAparelho) window.dispatchEvent(new Event(EVENTO_DIA_GUARDADO));
@@ -354,12 +378,22 @@ export function MeuDia() {
     // …e o catálogo de materiais, para lançar o material usado sem sinal (só quem grava a execução)
     // (g1-07: uma vez por dia; a tela de materiais busca o atual quando abre)
     if (!x.doAparelho && x.dados?.atividades.length && usuario.podeGravar) void motor.listaRecente("catalogo", "/api/tecnico/catalogo", CATALOGO_RECENTE_MS);
-  }, [motor, capturarPosicao, usuario.podeGravar]);
+  }, [motor, capturarPosicao, usuario.id, usuario.podeGravar]);
   useEffect(() => { void carregar(); }, [carregar]);
   useAtualizarAoVoltar(carregar);
+  // Meia-noite com o app na frente: pede o dia novo sem o técnico precisar sair e voltar
+  const diaDeAgora = chaveDiaBR(new Date(useAgora()));
+  const diaDaTela = useRef(diaDeAgora);
+  useEffect(() => { if (diaDaTela.current === diaDeAgora) return; diaDaTela.current = diaDeAgora; void carregar(); }, [diaDeAgora, carregar]);
 
+  const { guardados, lidos } = useGuardadosLidos([...(lista?.dados?.anteriores ?? []), ...(lista?.dados?.atividades ?? [])].map((c) => c.atividadeId));
+  // A lista só aparece com a fila e as OS do aparelho já lidas: senão a OS concluída sem sinal apareceria "a fazer" e
+  // pularia de lugar em seguida. Depois que apareceu, não volta ao esqueleto por causa disso
+  const apareceu = useRef(false);
+  if (!lista) apareceu.current = false;
+  else if (filaLida && lidos) apareceu.current = true;
+  const r = apareceu.current ? lista : null;
   const d = r?.dados;
-  const guardados = useGuardados([...(d?.anteriores ?? []), ...(d?.atividades ?? [])].map((c) => c.atividadeId));
   const comentarios = useComentariosNovos([...(d?.anteriores ?? []), ...(d?.atividades ?? [])]);
   const op = { guardados, listaEm: r?.baixadoEm };
   const resumo = resumoDoDia(d?.atividades ?? [], fila, d?.anteriores ?? [], op);

@@ -93,11 +93,14 @@ export function ProvedorTecnico({ usuario, config = CONFIG_APP_PADRAO, children,
     BancoTecnico.abrir(usuario.id)
       .then(async (banco) => {
         if (cancelado) { banco.fechar(); return; }
-        m = new MotorSync(banco);
+        m = new MotorSync(banco, { usuarioId: usuario.id });
         // Gravação que subiu com um aviso do servidor (ex.: série que já existia): mostra, sem travar nada
         m.aoAvisar = (texto) => toast(texto, "info");
         // Login bloqueado ou desligado: as cópias já saíram do aparelho; saem as páginas guardadas e a tela fecha
         m.aoEncerrar = () => { void limparCachesDaSessao().catch(() => undefined).then(() => window.location.assign("/sessao-encerrada")); };
+        // Entraram com outra conta neste aparelho e a página guardada ainda era a de antes: ela sai e abre a de quem está com
+        // a sessão. O que esta pessoa gravou e não subiu fica no banco dela. Com algo digitado na tela, não recarrega
+        m.aoTrocarDeDono = () => { if (!temRascunho()) void limparCachesDaSessao().catch(() => undefined).then(() => window.location.replace("/tecnico")); };
         // 7 dias sem contato com o servidor: pede nova entrada, menos com algo digitado e não gravado na tela
         m.podeTravar = () => !temRascunho();
         // A fila aparece já na abertura (o "Sair" pergunta); enviar, rastrear e ler foto esperam a conta dos 7 dias
