@@ -1,9 +1,10 @@
 /**
  * Relatório personalizado salvo (lacunas do Conta Azul, 22/12; Relatórios › aba Personalizados).
- *  - regras puras: o endereço salvo (sem os parâmetros do fluxo; sem o período quando "período atual"), a validação do
+ *  - regras puras: o endereço salvo (sem a página e o formato; sem o período quando "período atual"), a validação do
  *    endereço (só a tela do relatório de base, nada de outro host) e quem pode alterar;
  *  - rotas com o Prisma num PostgreSQL REAL: criar, listar, renomear, trocar os filtros e excluir, com a permissão do
- *    relatório de base, a empresa de quem pede, nome repetido, endereço de outra tela e quem criou.
+ *    relatório de base (achado pelo endereço), a empresa de quem pede, nome repetido (trocar os filtros), outra tela e
+ *    quem criou.
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/relatorios-personalizados-pg
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -12,7 +13,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, type Permissoes } from "@/lib/permissoes";
 import {
-  hrefPersonalizar, podeAlterarPersonalizado, relatoriosPersonalizaveis, urlDoRelatorio, urlParaSalvar,
+  podeAlterarPersonalizado, relatoriosPersonalizaveis, urlDoRelatorio, urlParaSalvar,
 } from "@/lib/financeiro/relatorios-personalizados";
 import type { GrupoRelatorios } from "@/lib/financeiro/relatorios";
 
@@ -32,8 +33,8 @@ const logar = (id: string, permissoes: Permissoes | null, role = "OPERADOR", emp
 };
 
 describe("regras do relatório personalizado", () => {
-  it("o endereço salvo: sem os parâmetros do fluxo; com 'período atual', também sem o período", () => {
-    const q = "?ano=2026&centro=c1&personalizar=novo&prel=dre&pnome=DRE+obra&patual=1";
+  it("o endereço salvo: sem a página e o formato; com 'período atual', também sem o período", () => {
+    const q = "?ano=2026&centro=c1&pagina=2&formato=xlsx";
     expect(urlParaSalvar(DRE, q, true)).toBe(`${DRE}?centro=c1`);
     expect(urlParaSalvar(DRE, q, false)).toBe(`${DRE}?ano=2026&centro=c1`);
     expect(urlParaSalvar("/financeiro/relatorios/baixas", "?periodo=mes&mes=2026-11&lado=pagar", true)).toBe("/financeiro/relatorios/baixas?lado=pagar");
@@ -49,13 +50,6 @@ describe("regras do relatório personalizado", () => {
     expect(urlDoRelatorio("https://evil.example.com/financeiro/relatorios/dre", dre)).toBe(false);
     expect(urlDoRelatorio("/\\evil.example.com", dre)).toBe(false);
     expect(urlDoRelatorio(`${DRE}/../../configuracoes`, dre)).toBe(false);
-  });
-
-  it("abrir no fluxo de personalizar: o endereço do relatório com os parâmetros do fluxo (novo ou o id do salvo)", () => {
-    expect(hrefPersonalizar(`${DRE}?ano=2026`, { relatorioId: "dre", nome: "DRE obra", periodoAtual: true }))
-      .toBe(`${DRE}?ano=2026&personalizar=novo&prel=dre&pnome=DRE+obra&patual=1`);
-    expect(hrefPersonalizar(`${DRE}?centro=c1`, { relatorioId: "dre", nome: "X", periodoAtual: false, id: "r1" }))
-      .toBe(`${DRE}?centro=c1&personalizar=r1&prel=dre&pnome=X&patual=0`);
   });
 
   it("só os relatórios que abrem como tela podem virar personalizados; quem criou e o administrador alteram", () => {
@@ -113,13 +107,16 @@ describe.skipIf(!URL_PG)("relatório personalizado pelas rotas (PostgreSQL real)
 
   it("cria: grava o endereço da tela com os filtros, da empresa e de quem criou; aparece na aba de quem abre o relatório", async () => {
     logar("uA", FLUXO);
-    const r = await criar({ nome: "  DRE da obra Centro ", relatorioId: "dre", url: `${DRE}?centro=c1`, periodoAtual: true });
+    const r = await criar({ nome: "  DRE da obra Centro ", url: `${DRE}?centro=c1`, periodoAtual: true });
     expect(r.status).toBe(201);
     idDre = r.corpo.id;
     expect(await prisma.relatorioPersonalizado.findUnique({ where: { id: idDre }, select: { empresaId: true, criadoPorId: true, nome: true, url: true, periodoAtual: true } }))
       .toEqual({ empresaId: "e1", criadoPorId: "uA", nome: "DRE da obra Centro", url: `${DRE}?centro=c1`, periodoAtual: true });
     const l = await listar();
-    expect(l.map((x) => [x.nome, x.relatorioNome, x.grupo, x.criadoPor, x.podeAlterar])).toEqual([["DRE da obra Centro", "DRE", "DRE", "Ana", true]]);
+    expect(l.map((x) => [x.nome, x.relatorioNome, x.grupo, x.criadoPor, x.podeAlterar, x.resumo]))
+      .toEqual([["DRE da obra Centro", "DRE", "DRE", "Ana", true, "Período: o atual · mais 1 filtro"]]);
+    // o relatório de base sai do endereço
+    expect(l[0].relatorioId).toBe("dre");
     // Bruno também abre a DRE: vê, mas não altera
     logar("uB", FLUXO);
     expect((await listar()).map((x) => [x.id, x.podeAlterar])).toEqual([[idDre, false]]);
@@ -127,7 +124,7 @@ describe.skipIf(!URL_PG)("relatório personalizado pelas rotas (PostgreSQL real)
 
   it("quem não abre o relatório de base: não cria (403) e não vê; outra empresa não vê", async () => {
     logar("uB", SO_RECEBER);
-    expect((await criar({ nome: "DRE 2", relatorioId: "dre", url: DRE, periodoAtual: true })).status).toBe(403);
+    expect((await criar({ nome: "DRE 2", url: DRE, periodoAtual: true })).status).toBe(403);
     expect(await listar()).toEqual([]);
     logar("uX", FLUXO, "OPERADOR", "e2");
     expect(await listar()).toEqual([]);
@@ -137,11 +134,23 @@ describe.skipIf(!URL_PG)("relatório personalizado pelas rotas (PostgreSQL real)
 
   it("endereço de outra tela ou de outro host (400), nome repetido sem diferença de maiúsculas (409), relatório que não é tela (403)", async () => {
     logar("uA", FLUXO);
-    expect((await criar({ nome: "Outro", relatorioId: "dre", url: "/financeiro/relatorios/margem", periodoAtual: true })).status).toBe(400);
-    expect((await criar({ nome: "Outro", relatorioId: "dre", url: "https://evil.example.com/financeiro/relatorios/dre", periodoAtual: true })).status).toBe(400);
-    expect((await criar({ nome: "dre da obra centro", relatorioId: "dre", url: DRE, periodoAtual: true })).status).toBe(409);
-    expect((await criar({ nome: "Lançamentos", relatorioId: "relacao-lancamentos", url: "/financeiro/extrato/imprimir", periodoAtual: true })).status).toBe(403);
-    expect((await criar({ nome: "", relatorioId: "dre", url: DRE, periodoAtual: true })).status).toBe(400);
+    // endereço que não é de nenhum relatório do catálogo de quem pede: 403
+    expect((await criar({ nome: "Outro", url: "/financeiro/relatorios/nao-existe", periodoAtual: true })).status).toBe(403);
+    expect((await criar({ nome: "Outro", url: "https://evil.example.com/financeiro/relatorios/dre", periodoAtual: true })).status).toBe(403);
+    expect((await criar({ nome: "Outro", url: "//evil.example.com/financeiro/relatorios/dre", periodoAtual: true })).status).toBe(403);
+    // nome repetido, sem diferença de maiúsculas: 409; quem criou pode trocar os filtros (com substituir)
+    const rep = await criar({ nome: "dre da obra centro", url: DRE, periodoAtual: true });
+    expect([rep.status, rep.corpo.podeSubstituir]).toEqual([409, true]);
+    logar("uB", FLUXO);
+    const repB = await criar({ nome: "dre da obra centro", url: DRE, periodoAtual: true, substituir: true });
+    expect([repB.status, repB.corpo.podeSubstituir]).toEqual([409, false]);
+    logar("uA", FLUXO);
+    const troca = await criar({ nome: "dre da obra centro", url: `${DRE}?centro=c9`, periodoAtual: false, substituir: true });
+    expect([troca.status, troca.corpo.id, troca.corpo.substituido]).toEqual([200, idDre, true]);
+    expect(await prisma.relatorioPersonalizado.findUnique({ where: { id: idDre }, select: { nome: true, url: true, periodoAtual: true } }))
+      .toEqual({ nome: "DRE da obra Centro", url: `${DRE}?centro=c9`, periodoAtual: false });
+    expect((await criar({ nome: "Lançamentos", url: "/financeiro/extrato/imprimir", periodoAtual: true })).status).toBe(403);
+    expect((await criar({ nome: "", url: DRE, periodoAtual: true })).status).toBe(400);
     expect(await prisma.relatorioPersonalizado.count()).toBe(1);
   });
 
@@ -170,6 +179,6 @@ describe.skipIf(!URL_PG)("relatório personalizado pelas rotas (PostgreSQL real)
   it("sem sessão: 401", async () => {
     sessao.atual = null;
     expect((await lista.GET()).status).toBe(401);
-    expect((await criar({ nome: "X", relatorioId: "dre", url: DRE, periodoAtual: true })).status).toBe(401);
+    expect((await criar({ nome: "X", url: DRE, periodoAtual: true })).status).toBe(401);
   });
 });

@@ -2421,6 +2421,12 @@ model Contrato {
   /// PR4: "Adiar" esconde a sugestão de reajuste até esta data
   reajusteAdiadoAte      DateTime?       @map("reajuste_adiado_ate") @db.Date
 
+  /// D5 (Edione, 23/12): a multa de rescisão cadastrada. PERCENTUAL = % sobre o que faltava da vigência (as cobranças
+  /// que o Encerrar cancela); VALOR = valor fixo. Vazio = sem multa: o Encerrar não sugere nenhuma. Nada é cobrado
+  /// sozinho: o Encerrar só sugere, e a cobrança nasce quando a pessoa confirma (lib/contratos/encerramento)
+  multaRescisaoTipo      TipoDesconto?   @map("multa_rescisao_tipo")
+  multaRescisao          Decimal?        @map("multa_rescisao") @db.Decimal(12, 2)
+
   // Alertas e renovação
   alertaDias                Int?    @default(30) @map("alerta_dias")
   renovacaoAutomatica       Boolean @default(false) @map("renovacao_automatica")

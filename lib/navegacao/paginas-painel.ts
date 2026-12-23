@@ -34,7 +34,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/estoque/separacao/[id]", "/estoque/veiculos",
   "/estoque/relatorios/giro-abc", "/estoque/relatorios/movimentacoes", "/financeiro/relatorios/compras-categorias",
   "/financeiro", "/financeiro/categorias", "/financeiro/centros-custo", "/financeiro/contas-bancarias", "/financeiro/contas-financeiras", "/financeiro/contas-financeiras/[id]", "/financeiro/contas-financeiras/[id]/editar", "/financeiro/contas-pagar", "/financeiro/contas-pagar/[id]",
-  "/financeiro/contas-pagar/[id]/editar", "/financeiro/contas-pagar/duplicadas", "/financeiro/contas-pagar/importar", "/financeiro/contas-pagar/nova", "/financeiro/contas-receber", "/financeiro/relatorios/baixas", "/financeiro/relatorios/vendas-clientes", "/financeiro/relatorios/vendas-vendedores",
+  "/financeiro/contas-pagar/[id]/editar", "/financeiro/contas-pagar/duplicadas", "/financeiro/contas-pagar/importar", "/financeiro/contas-pagar/nova", "/financeiro/contas-receber", "/financeiro/relatorios/baixas", "/financeiro/relatorios/vendas-clientes", "/financeiro/relatorios/vendas-vendedores", "/financeiro/relatorios/vendas-relacao", "/financeiro/relatorios/vendas-itens",
   "/financeiro/contas-receber/importar", "/financeiro/contas-receber/nova", "/financeiro/custo-pessoal", "/financeiro/custo-pessoal/colaborador",
   "/financeiro/relatorios/impostos-notas",
   "/financeiro/custo-pessoal/colaborador/[id]", "/financeiro/custo-pessoal/encargos", "/financeiro/custo-pessoal/importar",

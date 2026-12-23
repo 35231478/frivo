@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
@@ -39,7 +40,10 @@ function valePara(r: Item) {
  * (cada cadastro guarda a busca e a página na URL).
  */
 export function NfeProdutoConfig({ podeEditar }: { podeEditar: boolean }) {
-  const [aba, setAba] = useState<Aba>("naturezas");
+  // Caçada FC3-9: os links das pendências da emissão ("Abrir as regras fiscais", "Abrir Série e numeração") chegam
+  // com ?nfe=regras|series (o ?aba= é da página de Configurações); antes a gaveta abria sempre em Naturezas
+  const pedida = useSearchParams()?.get("nfe");
+  const [aba, setAba] = useState<Aba>(ABAS.some((x) => x.id === pedida) ? (pedida as Aba) : "naturezas");
   return (
     <Tabs tabs={ABAS} active={aba} onChange={(id) => setAba(id as Aba)}>
       {(a) => (

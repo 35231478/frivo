@@ -149,6 +149,8 @@ const ROTULOS_ROTA: Record<string, string> = {
   baixas: "Análise de pagamentos e recebimentos",
   "vendas-clientes": "Vendas por cliente",
   "vendas-vendedores": "Vendas por vendedor",
+  "vendas-relacao": "Relação de vendas",
+  "vendas-itens": "Serviços e produtos vendidos",
   dre: "DRE",
   "dre-centro-custo": "DRE por centro de custo",
   "visao-de-caixa": "Visão de caixa",
@@ -317,6 +319,8 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
       {doPainel("osAFaturar")}
       {/* Faturar o mês PR4: o que a geração automática fez (ou a falha dela), fora do número vermelho */}
       {doPainel("faturasAuto")}
+      {doPainel("contasPagarVencidas")}
+      {doPainel("contasReceberVencidas")}
       {doPainel("despesasDuplicadas")}
       {doPainel("receitasSemNfse")}
       {/* Rotinas: rotina automática com falha, com o que fazer (o administrador) */}

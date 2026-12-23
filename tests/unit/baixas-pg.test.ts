@@ -165,7 +165,7 @@ describe.skipIf(!URL_PG)("Análise de pagamentos e recebimentos (PostgreSQL real
     expect(b.linhas.map((l) => [l.dia, l.contaNome, l.nome, l.principal, l.juros, l.multa, l.desconto, l.liquido])).toEqual([
       ["2026-11-12", "Conta encerrada", "Distribuidora Fictícia", 800, 8, 16, 0, 824],
       ["2026-11-20", "Caixa da loja", "Distribuidora Fictícia", 800, 0, 0, 40, 760],
-      ["2026-11-21", "Banco digitado", "Distribuidora Fictícia", 100, 0, 0, 0, 100],
+      ["2026-11-21", "Sem conta informada (Banco digitado)", "Distribuidora Fictícia", 100, 0, 0, 0, 100],
     ]);
     expect(b.total).toMatchObject({ quantidade: 3, principal: 1700, juros: 8, multa: 16, desconto: 40, tarifa: 0, liquido: 1684 });
     expect(b.contas.map((c) => c.nome)).toEqual(["Banco Exemplo", "Caixa da loja", "Conta encerrada", "Sem conta informada"]);

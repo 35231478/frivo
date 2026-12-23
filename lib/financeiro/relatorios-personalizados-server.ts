@@ -4,11 +4,11 @@ import { prisma } from "@/lib/prisma";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
 import { anoBR } from "@/lib/fuso";
 import { mapaDeModulos } from "@/lib/modulos/servidor";
-import { relatoriosVisiveis, type GrupoRelatorios } from "@/lib/financeiro/relatorios";
+import { modulosDoCatalogo, relatoriosVisiveis, type GrupoRelatorios } from "@/lib/financeiro/relatorios";
 import type { Permissoes } from "@/lib/permissoes";
 import {
-  MSG_PERSONALIZADO, acharRelatorio, podeAlterarPersonalizado, relatoriosPersonalizaveis, urlDoRelatorio,
-  type LinhaPersonalizado,
+  MSG_PERSONALIZADO, acharRelatorio, paramsDoCatalogo, podeAlterarPersonalizado, relatorioDoHref, relatoriosPersonalizaveis,
+  resumoDosFiltros, urlDoRelatorio, type LinhaPersonalizado,
 } from "@/lib/financeiro/relatorios-personalizados";
 
 /** Quem pede: a sessão (empresa, papel e permissões) */
@@ -16,12 +16,10 @@ export interface QuemPersonaliza { id: string; empresaId: string; role?: string 
 
 type Resultado<T = object> = ({ ok: true } & T) | { ok: false; status: number; erro: string };
 
-/** Os módulos que o catálogo de relatórios consulta (os mesmos da página Relatórios, app/(dashboard)/financeiro/relatorios) */
-export const MODULOS_RELATORIOS = ["financeiro", "estoque", "contratos", "relatorios"] as const;
-
 /** Os relatórios que esta pessoa pode abrir e personalizar (as mesmas regras da página Relatórios) */
 export async function gruposPersonalizaveis(u: QuemPersonaliza): Promise<GrupoRelatorios[]> {
-  const modulos = await mapaDeModulos(u.empresaId, [...MODULOS_RELATORIOS]);
+  // Todos os módulos que o catálogo exige (os mesmos da página Relatórios)
+  const modulos = await mapaDeModulos(u.empresaId, modulosDoCatalogo());
   return relatoriosPersonalizaveis(relatoriosVisiveis(anoBR(), { permissoes: u.permissoes, role: u.role ?? undefined }, (m) => modulos[m] !== false));
 }
 
@@ -39,25 +37,40 @@ export async function listarPersonalizados(u: QuemPersonaliza, grupos?: GrupoRel
     if (!r || !urlDoRelatorio(l.url, r)) return [];
     return [{
       id: l.id, nome: l.nome, url: l.url, periodoAtual: l.periodoAtual, relatorioId: l.relatorioId, relatorioNome: r.nome, grupo: r.grupo,
+      resumo: resumoDosFiltros(l.url, l.periodoAtual, paramsDoCatalogo(r)),
       criadoPor: l.criadoPor?.nome ?? null, atualizadoEm: l.atualizadoEm.toISOString(), podeAlterar: podeAlterarPersonalizado(l, u),
     }];
   });
 }
 
-async function nomeEmUso(empresaId: string, nome: string, exceto?: string) {
-  const n = await prisma.relatorioPersonalizado.count({
+async function comMesmoNome(empresaId: string, nome: string, exceto?: string) {
+  return prisma.relatorioPersonalizado.findFirst({
     where: { empresaId, nome: { equals: nome.trim(), mode: "insensitive" }, ...(exceto ? { id: { not: exceto } } : {}) },
+    select: { id: true, criadoPorId: true },
   });
-  return n > 0;
 }
 
+/**
+ * Salvar filtros (no relatório aberto): o relatório de base é o do catálogo que tem esse endereço e que a pessoa abre.
+ * Nome que já existe: 409, dizendo se a pessoa pode trocar os filtros dele; com `substituir`, troca (como no Conta
+ * Azul, salvar de novo com o mesmo nome guarda os filtros novos).
+ */
 export async function criarPersonalizado(
-  u: QuemPersonaliza, d: { nome: string; relatorioId: string; url: string; periodoAtual: boolean },
-): Promise<Resultado<{ id: string }>> {
-  const r = acharRelatorio(await gruposPersonalizaveis(u), d.relatorioId);
+  u: QuemPersonaliza, d: { nome: string; url: string; periodoAtual: boolean; substituir?: boolean },
+): Promise<Resultado<{ id: string; substituido?: boolean }> | { ok: false; status: 409; erro: string; podeSubstituir: boolean }> {
+  const r = relatorioDoHref(await gruposPersonalizaveis(u), d.url);
   if (!r) return { ok: false, status: 403, erro: MSG_PERSONALIZADO.semPermissao };
   if (!urlDoRelatorio(d.url, r)) return { ok: false, status: 400, erro: MSG_PERSONALIZADO.urlInvalida };
-  if (await nomeEmUso(u.empresaId, d.nome)) return { ok: false, status: 409, erro: MSG_PERSONALIZADO.nomeRepetido };
+  const igual = await comMesmoNome(u.empresaId, d.nome);
+  if (igual) {
+    const pode = podeAlterarPersonalizado(igual, u);
+    if (!d.substituir || !pode) return { ok: false, status: 409, erro: pode ? MSG_PERSONALIZADO.substituir : MSG_PERSONALIZADO.nomeRepetido, podeSubstituir: pode };
+    await prisma.relatorioPersonalizado.updateMany({
+      where: { id: igual.id, empresaId: u.empresaId },
+      data: { relatorioId: r.id, url: d.url, periodoAtual: d.periodoAtual },
+    });
+    return { ok: true, id: igual.id, substituido: true };
+  }
   const novo = await prisma.relatorioPersonalizado.create({
     data: { empresaId: u.empresaId, criadoPorId: u.id, nome: d.nome.trim(), relatorioId: r.id, url: d.url, periodoAtual: d.periodoAtual },
     select: { id: true },
@@ -75,7 +88,7 @@ export async function alterarPersonalizado(
   const r = acharRelatorio(await gruposPersonalizaveis(u), atual.relatorioId);
   if (!r) return { ok: false, status: 403, erro: MSG_PERSONALIZADO.semPermissao };
   if (d.url !== undefined && !urlDoRelatorio(d.url, r)) return { ok: false, status: 400, erro: MSG_PERSONALIZADO.urlInvalida };
-  if (d.nome !== undefined && (await nomeEmUso(u.empresaId, d.nome, id))) return { ok: false, status: 409, erro: MSG_PERSONALIZADO.nomeRepetido };
+  if (d.nome !== undefined && (await comMesmoNome(u.empresaId, d.nome, id))) return { ok: false, status: 409, erro: MSG_PERSONALIZADO.nomeRepetido };
   await prisma.relatorioPersonalizado.updateMany({
     where: { id, empresaId: u.empresaId },
     data: {

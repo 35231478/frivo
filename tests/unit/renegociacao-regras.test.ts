@@ -62,6 +62,8 @@ describe("valores e plano", () => {
   });
   it("plano: à vista (um vencimento, valor = total) ou as parcelas (regra do parcelamento)", () => {
     expect(motivoPlanoRenegociacao(310, [{ vencimento: "2026-12-20", valor: 310 }])).toBeNull();
+    // caçada do financeiro FI-7: o dia que não existe (30/02 virava 02/03)
+    expect(motivoPlanoRenegociacao(310, [{ vencimento: "2026-02-30", valor: 310 }])).toBe("Informe o vencimento.");
     expect(motivoPlanoRenegociacao(310, [{ vencimento: "2026-12-20", valor: 300 }])).toMatch(/^O valor tem que ser o total da renegociação \(R\$\s?310,00\)\.$/);
     expect(motivoPlanoRenegociacao(310, [{ vencimento: "", valor: 310 }])).toBe("Informe o vencimento.");
     expect(motivoPlanoRenegociacao(310, [])).toBe("Informe o vencimento.");
