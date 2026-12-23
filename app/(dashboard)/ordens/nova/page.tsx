@@ -319,7 +319,7 @@ export default function NovaOrdemPage() {
 
         {criada && (
           <div className="space-y-3 rounded-lg border border-surface-border bg-surface-alt px-4 py-3" data-os-criada>
-            <p className="text-sm text-ink">{criada.numero ? `${criada.numero} criada.` : "Ordem de serviço criada."} Os anexos estão sendo enviados.</p>
+            <p className="text-sm text-ink">{criada.numero ? `${criada.numero} criada.` : "Ordem de serviço criada."} {salvando || envio.enviando ? "Os anexos estão sendo enviados." : envio.falhas.length ? "Há anexos que não foram enviados." : "Anexos enviados."}</p>
             <SituacaoDoEnvio envio={envio} />
           </div>
         )}

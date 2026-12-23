@@ -103,8 +103,15 @@ const Tempo = ({ ms }: { ms?: number }) => <span className={cn(PLANILHA.apagado,
 const Total = ({ valor }: { valor?: number }) => <span className="tabular-nums whitespace-nowrap">{valor != null ? formatarMoeda(valor) : "—"}</span>;
 
 /** O selo da obra ao lado do número da OS (o título no ⓘ do navegador) */
-const SeloObra = ({ obra }: { obra: { numero: string; titulo: string } }) => (
-  <span className="ml-2 inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted whitespace-nowrap" title={`${obra.numero} ${obra.titulo}`} data-selo-obra={obra.numero}>{obra.numero}</span>
+const SeloObra = ({ obra, className }: { obra: { numero: string; titulo: string }; className?: string }) => (
+  <span className={cn("inline-block max-w-full truncate text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted", className)} title={`${obra.numero} ${obra.titulo}`} data-selo-obra={obra.numero}>{obra.numero}</span>
+);
+
+/** Na coluna estreita do Número, de onde a OS veio é só o ícone (o nome no título); no cartão do celular, o selo com o nome */
+const IconeOrigem = ({ origem }: { origem: string | null | undefined }) => (
+  origem === "PORTAL_CLIENTE" ? <span title="Portal" role="img" aria-label="Portal" className="inline-flex text-acento" data-origem-portal><Headset className="w-3.5 h-3.5" aria-hidden="true" /></span>
+    : origem === "WHATSAPP" ? <span title="WhatsApp" role="img" aria-label="WhatsApp" className="inline-flex text-ok-texto" data-origem-whatsapp><MessageCircle className="w-3.5 h-3.5" aria-hidden="true" /></span>
+      : null
 );
 
 /**
@@ -119,7 +126,7 @@ function EquipesDaOs({ equipes }: { equipes: { id: string; nome: string; cor: st
       {primeira.foto
         ? <img src={primeira.foto} alt="" loading="lazy" className="w-5 h-5 rounded-full object-cover shrink-0 border border-surface-border" data-foto-equipe-os />
         : <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: primeira.cor }} aria-hidden="true" />}
-      <span className="truncate">{primeira.nome}</span>
+      <span className="line-clamp-2 break-words">{primeira.nome}</span>
       {outras.length > 0 && <span className="shrink-0 font-semibold">+{outras.length}</span>}
     </span>
   );
@@ -536,22 +543,23 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
           </div>
           <TabelaPro
             tela="ordens"
+            larguraReal
             barra={faixa}
             ordenacao={{ ativa: sortAtual, dir: dirAtual, onOrdenar: ordenarPor }}
             colunas={[
               ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 56, cabecalho: <CheckboxPaginaComMenu />, classe: "pl-3" }] : []),
               // A ordem do Field: Identificador, Tipo, Cliente e Localização; depois, o Status e o resto. O que não cabe
               // rola para o lado (nenhuma coluna some por falta de espaço), com o número e o Editar presos nas pontas
-              { id: "numero", titulo: "Número", largura: 164, ordenar: "numero", obrigatoria: true },
+              { id: "numero", titulo: "Número", largura: 90, ordenar: "numero", obrigatoria: true },
               // O tipo das atividades da OS (mais de um: separados por vírgula, inteiros no título)
-              { id: "tipo", titulo: "Tipo de OS", largura: 150, ordenar: "tipo", classe: "truncate" },
-              { id: "cliente", titulo: "Cliente", ordenar: "cliente" },
+              { id: "tipo", titulo: "Tipo de OS", largura: 190, ordenar: "tipo" },
+              { id: "cliente", titulo: "Cliente", largura: 260, cresce: true, ordenar: "cliente" },
               // O local de atendimento (a unidade do cliente); o endereço dele e a descrição ligam em "Colunas"
-              { id: "localizacao", titulo: "Localização", largura: 170, ordenar: "localizacao", classe: "truncate" },
+              { id: "localizacao", titulo: "Localização", largura: 200, ordenar: "localizacao" },
               { id: "endereco", titulo: "Endereço", largura: 240, oculta: true, classe: "truncate" },
               { id: "descricao", titulo: "Descrição", largura: 240, oculta: true, classe: "truncate" },
-              { id: "status", titulo: "Status", largura: 200, ordenar: "status" },
-              { id: "equipe", titulo: "Equipe", largura: 180 },
+              { id: "status", titulo: "Status", largura: 150, ordenar: "status" },
+              { id: "equipe", titulo: "Equipe", largura: 170 },
               { id: "abertura", titulo: "Abertura", largura: 104, ordenar: "criadoEm" },
               { id: "previsao", titulo: "Prevista", largura: 104, ordenar: "previsaoConclusao" },
               // Escondida por padrão: quase sempre é a própria data prevista (quem liga em Colunas vê a diferença explicada)
@@ -559,7 +567,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               { id: "prioridade", titulo: "Prioridade", largura: 112, ordenar: "prioridade" },
               // O responsável pela OS no escritório (quem executa está na coluna Equipe); o id fica "tecnico" para não
               // perder as colunas que cada pessoa já escolheu
-              { id: "tecnico", titulo: "Responsável", largura: 150, classe: "truncate" },
+              { id: "tecnico", titulo: "Responsável", largura: 150 },
               // COM-1: quem vendeu (escondida por padrão; liga em "Colunas")
               { id: "vendedor", titulo: "Vendedor", largura: 140, oculta: true, classe: "truncate" },
               { id: "marcadores", titulo: "Marcadores", largura: 180, oculta: true },
@@ -578,33 +586,32 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
             linhas={ordens.map((os) => ({
               id: os.id,
               href: hrefOs(os.id),
-              titulos: { cliente: os.cliente, tecnico: os.responsavel ?? undefined, tipo: os.tipos?.join(", ") || undefined, localizacao: os.unidade ?? undefined, endereco: os.endereco ?? undefined, descricao: os.descricao ?? undefined },
+              titulos: { cliente: os.cliente, equipe: [...(os.equipes ?? []).map((e) => e.nome), ...os.tecnicos.map((t) => t.nome)].join(", ") || undefined, tecnico: os.responsavel ?? undefined, tipo: os.tipos?.join(", ") || undefined, localizacao: os.unidade ?? undefined, endereco: os.endereco ?? undefined, descricao: os.descricao ?? undefined },
               celulas: {
                 sel: massa ? <CheckboxLinha id={os.id} rotulo={os.chamadoNumero ?? os.numero} /> : null,
                 numero: (
-                  <span className="whitespace-nowrap">
+                  <span className="flex flex-wrap items-center gap-1">
                     <Link href={hrefOs(os.id)} prefetch={false} className={cn(PLANILHA.codigo, "text-acento hover:underline")}>{os.chamadoNumero ?? os.numero}</Link>
-                    {os.origem === "PORTAL_CLIENTE" && <span className="ml-2 pill-acento text-[11px] px-2"><Headset className="w-3 h-3" aria-hidden="true" /> Portal</span>}
-                    {os.origem === "WHATSAPP" && <span className="ml-2 pill-ok text-[11px] px-2" data-origem-whatsapp><MessageCircle className="w-3 h-3" aria-hidden="true" /> WhatsApp</span>}
+                    <IconeOrigem origem={os.origem} />
                     {os.obra && <SeloObra obra={os.obra} />}
                   </span>
                 ),
                 cliente: (
                   <div className="flex items-center gap-2 min-w-0">
                     <AvatarCliente nome={os.cliente} logoUrl={os.clienteLogo} size={24} />
-                    <span className={cn(PLANILHA.nome, "truncate")}>{os.cliente}</span>
+                    <span className={cn(PLANILHA.nome, "line-clamp-2 break-words")}>{os.cliente}</span>
                   </div>
                 ),
-                tipo: <span className={PLANILHA.apagado} data-tipo-os-lista>{os.tipos?.join(", ") || "—"}</span>,
-                tecnico: <span className={PLANILHA.apagado}>{os.responsavel ?? "—"}</span>,
+                tipo: <span className={cn(PLANILHA.apagado, "line-clamp-2 break-words")} data-tipo-os-lista>{os.tipos?.join(", ") || "—"}</span>,
+                tecnico: <span className={cn(PLANILHA.apagado, "line-clamp-2 break-words")}>{os.responsavel ?? "—"}</span>,
                 vendedor: <span className={PLANILHA.apagado} data-vendedor-os>{os.vendedor ?? "—"}</span>,
                 abertura: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(os.criadoEm)}</span>,
                 previsao: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarDiaCivil(os.previsaoConclusao)}</span>,
                 prazo: <PrazoDaOs os={os} />,
                 status: <StatusDaOs os={os} />,
                 prioridade: <span className={CLASSE_PRIORIDADE[os.prioridade]}>{LABELS_PRIORIDADE[os.prioridade]}</span>,
-                equipe: <div className="flex items-center gap-2 min-w-0"><AvatarStack tecnicos={os.tecnicos} size={24} /><EquipesDaOs equipes={os.equipes ?? []} /></div>,
-                localizacao: <span className={PLANILHA.apagado} data-localizacao-os>{os.unidade ?? "—"}</span>,
+                equipe: <div className="flex items-center gap-2 min-w-0"><AvatarStack tecnicos={os.tecnicos} size={24} className="shrink-0" /><EquipesDaOs equipes={os.equipes ?? []} /></div>,
+                localizacao: <span className={cn(PLANILHA.apagado, "line-clamp-2 break-words")} data-localizacao-os>{os.unidade ?? "—"}</span>,
                 endereco: <span className={PLANILHA.apagado} data-endereco-os>{os.endereco ?? "—"}</span>,
                 descricao: <span className={PLANILHA.apagado} data-descricao-os>{os.descricao ?? "—"}</span>,
                 marcadores: <MarcadoresDaOs marcadores={os.marcadores ?? []} />,

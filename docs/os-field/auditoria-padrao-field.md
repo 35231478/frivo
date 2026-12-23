@@ -290,8 +290,9 @@ Quem corrige: linhas 20 a 75 e 117 em diante, esta sessão (a 4, a sessão OS sc
 ### Lote F1 (linhas 20 a 24, 27, 28, 32 a 35, 53, 64 a 69, 71 e 73 a 75)
 
 - **Lista de OS**: abre com as criadas nos últimos 3 meses, sem as canceladas, da mais nova para a mais antiga (correção do
-  Edione em 23/12, pelo print dos filtros), com "Todo o período" a um clique. A busca e as filas olham todas. Número, Tipo de OS, Cliente, Localização e Status primeiro; a tabela rola para o lado em
-  vez de sumir com colunas; Tipo e Localização ordenam; só o Número fica travado; setinha ao lado da caixa do cabeçalho.
+  Edione em 23/12, pelo print dos filtros), com "Todo o período" a um clique. A busca e as filas olham todas. Número, Tipo de OS, Cliente, Localização e Status primeiro. Cada
+  coluna tem a sua largura (Número 90, Tipo 190, Cliente 260, Localização 200, Status 150, Equipe 170): nenhuma encolhe nem
+  some, e a tabela rola para o lado com o Número e o Editar presos nas pontas. Vale também em Atividades; Tipo e Localização ordenam; só o Número fica travado; setinha ao lado da caixa do cabeçalho.
 - **Filtros**: Tipo de OS com busca e várias escolhas; sem marcador cadastrado, o filtro não aparece; com um período
   escolhido, o aviso de que as pendentes de outra data não aparecem.
 - **Atividades**: busca geral (cliente, técnico, título, número); Situação e Colaborador à vista, também no celular.

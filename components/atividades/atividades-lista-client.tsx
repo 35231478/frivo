@@ -250,6 +250,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
             <BarraDaLista esquerda={verHoje} className="md:hidden" />
             <TabelaPro
               tela="atividades"
+              larguraReal
               barra={verHoje}
               ordenacao={{ ativa: sortAtual, dir: dirAtual, onOrdenar: ordenarPor }}
               cartoes={
@@ -285,13 +286,13 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
               }
               colunas={[
                 ...(comLote ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 56, cabecalho: <CheckboxSelecaoPaginaComMenu />, classe: "pl-3" }] : []),
-                { id: "identificador", titulo: "Identificador", largura: 150, ordenar: "identificador", obrigatoria: true },
+                { id: "identificador", titulo: "Identificador", largura: 130, ordenar: "identificador", obrigatoria: true },
                 { id: "agendamento", titulo: "Data do agendamento", largura: 215, ordenar: "agendamento" },
-                { id: "cliente", titulo: "Cliente", ordenar: "cliente", obrigatoria: true, classe: "truncate" },
-                { id: "localizacao", titulo: "Localização", largura: 190, classe: "truncate" },
+                { id: "cliente", titulo: "Cliente", largura: 260, cresce: true, ordenar: "cliente", obrigatoria: true },
+                { id: "localizacao", titulo: "Localização", largura: 200 },
                 // Quem distribui o dia precisa ver em que pé está e com quem: à vista (no Field, na rolagem para o lado)
                 { id: "situacao", titulo: "Situação", largura: 140 },
-                { id: "colaborador", titulo: "Colaborador", largura: 190, classe: "truncate" },
+                { id: "colaborador", titulo: "Colaborador", largura: 190 },
                 // Escondidas por padrão; ligam em "Colunas"
                 { id: "atividade", titulo: "Atividade", largura: 220, oculta: true, classe: "truncate" },
                 { id: "descricao", titulo: "Descrição", largura: 260, oculta: true, classe: "truncate" },
@@ -303,19 +304,19 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
                 id: a.id,
                 // A linha abre a OS (por cima da lista, como o lápis); Ctrl ou o meio do mouse abrem em outra aba
                 href: hrefOs(a),
-                titulos: { cliente: a.cliente, localizacao: a.localizacao ?? undefined, atividade: a.titulo, descricao: a.descricao ?? undefined, tipo: a.tipo ?? undefined, endereco: a.endereco ?? undefined },
+                titulos: { cliente: a.cliente, localizacao: a.localizacao ?? undefined, colaborador: a.colaborador ?? undefined, atividade: a.titulo, descricao: a.descricao ?? undefined, tipo: a.tipo ?? undefined, endereco: a.endereco ?? undefined },
                 celulas: {
                   sel: <CheckboxSelecao id={a.id} rotulo={`a visita da OS ${a.identificador}`} />,
                   identificador: <span className={cn(PLANILHA.codigo, "text-acento")}>{a.identificador}</span>,
                   agendamento: <span className={cn(PLANILHA.data, !a.agendada && PLANILHA.apagado, "whitespace-nowrap")} data-agendamento>{textoAgendamento(a.agendada, a.semHorario, formatar, a.duracaoMin)}</span>,
-                  cliente: <span className={cn(PLANILHA.nome, "truncate")}>{a.cliente}</span>,
-                  localizacao: <span className={PLANILHA.apagado}>{a.localizacao ?? "—"}</span>,
+                  cliente: <span className={cn(PLANILHA.nome, "line-clamp-2 break-words")}>{a.cliente}</span>,
+                  localizacao: <span className={cn(PLANILHA.apagado, "line-clamp-2 break-words")}>{a.localizacao ?? "—"}</span>,
                   atividade: <span className={PLANILHA.apagado}>{a.titulo}</span>,
                   descricao: <span className={PLANILHA.apagado}>{a.descricao ?? "—"}</span>,
                   tipo: <span className={PLANILHA.apagado}>{a.tipo ?? "—"}</span>,
                   situacao: <Situacao a={a} />,
                   colaborador: a.colaborador
-                    ? <span className="inline-flex items-center gap-2 min-w-0"><AvatarStack tecnicos={[{ id: a.id, nome: a.colaborador, avatar: a.colaboradorAvatar }]} size={22} /><span className="truncate">{a.colaborador}</span></span>
+                    ? <span className="inline-flex items-center gap-2 min-w-0"><AvatarStack tecnicos={[{ id: a.id, nome: a.colaborador, avatar: a.colaboradorAvatar }]} size={22} className="shrink-0" /><span className="line-clamp-2 break-words">{a.colaborador}</span></span>
                     : <span className={PLANILHA.apagado}>—</span>,
                   endereco: <span className={PLANILHA.apagado}>{a.endereco ?? "—"}</span>,
                   editar: editar(a),
