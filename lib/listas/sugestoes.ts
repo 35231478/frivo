@@ -20,8 +20,8 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 import { enderecoDaGaveta } from "@/lib/equipes/endereco";
 import { hojeISO, lerFiltrosProjetos, whereProjetos } from "@/lib/projetos/regras";
 
-/** Quantos candidatos o banco devolve antes de ranquear (os 5 melhores saem daqui) */
-const CANDIDATOS = 50;
+/** Quantos candidatos o banco devolve antes de ranquear (os 5 melhores saem daqui). Com 50, a OS 12 de uma empresa com 10 mil OS ficava atrás das 50 mais novas que têm "12" no número */
+const CANDIDATOS = 2000;
 
 /**
  * Quem busca e de onde (auditoria 05/12, D1):

@@ -2,7 +2,7 @@
  * Robô de varredura: rotinas automáticas (cron) com o relógio simulado (suíte própria, mesmo relatório, ROBO-xx).
  *
  * Para cada instante crítico (dia comum, 23:30 em Brasília com o UTC já no dia seguinte, 31/12 às 23:50 em Brasília com
- * o UTC já no ano novo, 1º/01 às 00:10 e de manhã, 02/01 (sábado) e 29/02), o robô sobe um servidor com o relógio naquele instante
+ * o UTC já no ano novo, 1º/01 às 00:10 e de manhã, 02/01 (sábado), 02/02/2027 da madrugada à noite, a virada de 28/02 e 29/02/2028), o robô sobe um servidor com o relógio naquele instante
  * (tests/robo/relogio.cjs) e um segredo de cron local, e:
  *  - roda cada rotina do vercel.json (e a do push) DUAS vezes: as duas respondem 200, a primeira sem falha, e a
  *    segunda não cria nem envia nada de novo (as rotinas são idempotentes no mesmo dia);
@@ -38,6 +38,15 @@ export const CENARIOS = [
   { id: "meia-noite", nome: "1º/01/2027 às 00:10 em Brasília (20 minutos depois)", agora: "2027-01-01T03:10:00Z", faturarMes: "sim" },
   { id: "ano-novo", nome: "1º/01/2027 às 08:30 em Brasília (virada do mês e do ano)", agora: "2027-01-01T11:30:00Z", faturarMes: "sim", rapido: true },
   { id: "sabado", nome: "02/01/2027, sábado, às 08:30 em Brasília", agora: "2027-01-02T11:30:00Z", faturarMes: "sim" },
+  // Fevereiro de 2027: 28 dias, o vencimento dos dias 29 a 31 e o primeiro dia de uma empresa nova, 02/02 (terça), inteiro
+  { id: "fev-inicio", nome: "1º/02/2027 às 08:30 em Brasília (o vencimento de domingo, 31/01)", agora: "2027-02-01T11:30:00Z" },
+  { id: "dia-02-madrugada", nome: "02/02/2027 às 00:10 em Brasília", agora: "2027-02-02T03:10:00Z" },
+  { id: "dia-02-manha", nome: "02/02/2027 às 08:00 em Brasília", agora: "2027-02-02T11:00:00Z" },
+  { id: "dia-02-tarde", nome: "02/02/2027 às 14:00 em Brasília", agora: "2027-02-02T17:00:00Z" },
+  { id: "dia-02-noite", nome: "02/02/2027 às 21:30 em Brasília (em UTC já é dia 3)", agora: "2027-02-03T00:30:00Z" },
+  { id: "dia-02-fim", nome: "02/02/2027 às 23:50 em Brasília", agora: "2027-02-03T02:50:00Z" },
+  { id: "fev-fim", nome: "28/02/2027, domingo, às 23:50 em Brasília (o vencimento dos dias 28 a 31)", agora: "2027-03-01T02:50:00Z" },
+  { id: "marco", nome: "1º/03/2027 às 08:30 em Brasília", agora: "2027-03-01T11:30:00Z" },
   { id: "bissexto", nome: "29/02/2028 (ano bissexto)", agora: "2028-02-29T12:00:00Z" },
 ];
 
@@ -211,7 +220,7 @@ async function main() {
     }
     await ultimo?.parar();
     const descricao = [
-      "Cada rotina automática roda com o relógio do servidor simulado em instantes críticos: dia comum, 23:30 em Brasília com o UTC já no dia seguinte, 31/12 às 23:50 em Brasília com o UTC já no ano novo, 1º/01 às 00:10 e de manhã, 02/01 (sábado) e 29/02. O relógio simulado vale para o que o código calcula em JavaScript; o `now()` do banco continua o de verdade.",
+      "Cada rotina automática roda com o relógio do servidor simulado em instantes críticos: dia comum, 23:30 em Brasília com o UTC já no dia seguinte, 31/12 às 23:50 em Brasília com o UTC já no ano novo, 1º/01 às 00:10 e de manhã, 02/01 (sábado), 02/02/2027 da madrugada à noite, a virada de 28/02 e 29/02/2028. O relógio simulado vale para o que o código calcula em JavaScript; o `now()` do banco continua o de verdade.",
       "Em cada instante: cada rotina roda duas vezes (200 nas duas, a primeira sem falha, a segunda sem criar nem enviar nada de novo), a rotina sem o segredo dá 401, o Faturar o mês sozinho (ligado pelo robô no dia 1 e desligado no fim) não fatura em 31/12 às 23:50 de Brasília e fatura uma vez no dia 1º, o \"Vencido há N dias\" conta pelo dia de Brasília e as telas que dependem da data abrem. E-mail e rede de fora ficam bloqueados: nada sai.",
     ].join("\n\n");
     const { json } = gravarSuite([o.relatorio, o.saida], "rotinas", { titulo: "rotinas automáticas com o relógio simulado", descricao, modo: o.modo, inicio, verificacoes });

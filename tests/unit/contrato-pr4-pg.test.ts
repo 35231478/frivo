@@ -190,7 +190,7 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR4 — horizonte rolante + reajus
 
     const r = await decidir(ct.id, { acao: "APLICAR", ano: 2026, valorEsperado: 1000 });
     expect(r.status).toBe(200);
-    expect([r.json.valorAnterior, r.json.valorNovo, sp(r.json.texto)]).toEqual([1000, 1050, "Reajuste de 5% aplicado: R$ 1.000,00 → R$ 1.050,00."]);
+    expect([r.json.valorAnterior, r.json.valorNovo, sp(r.json.texto)]).toEqual([1000, 1050, "Reajuste de 5% aplicado: R$ 1.000,00 → R$ 1.050,00. Vale a partir da cobrança de dez/2026."]);
     expect(Number((await prisma.contrato.findUnique({ where: { id: ct.id } })).valorMensal)).toBe(1050);
     const hist = await prisma.reajusteContrato.findMany({ where: { contratoId: ct.id } });
     expect(hist.map((h: any) => [h.situacao, h.anoReferencia, h.mesReferencia, Number(h.percentual), Number(h.valorAnterior), Number(h.valorNovo), h.usuarioId]))
@@ -260,7 +260,7 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR4 — horizonte rolante + reajus
     expect([l27.situacao, l27.aniversario.ano, l27.valorNovo]).toEqual(["PENDENTE", 2027, 1045]);
   });
 
-  it("vem chegando (\"Avisar antes\"): aparece na lista sem sino e não aplica antes do aniversário; antes de 12 meses não sugere; índice (IPCA) não sugere", async () => {
+  it("vem chegando: aparece na lista sem sino; aplica a partir do mês anterior, valendo do aniversário em diante; antes de 12 meses não sugere; índice (IPCA) aparece pedindo o percentual", async () => {
     em("2026-11-15T15:00:00.000Z");
     const breve = await criar({ dataInicio: "2025-06-01", reajusteAtivo: true, reajusteIndice: "PERCENTUAL_FIXO", reajustePercentual: 3, reajusteMesAniversario: 12, reajusteNotificar: true, reajusteNotificarDias: 30 });
     const novo = await criar({ dataInicio: "2026-03-01", reajusteAtivo: true, reajusteIndice: "PERCENTUAL_FIXO", reajustePercentual: 3, reajusteMesAniversario: 11 });
@@ -268,11 +268,17 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR4 — horizonte rolante + reajus
     const lista = await reajuste.listarReajustes("e1");
     const l = lista.find((x) => x.contratoId === breve.id)!;
     expect([l.situacao, l.aniversario]).toEqual(["EM_BREVE", { ano: 2026, mes: 12 }]);
-    expect(lista.some((x) => x.contratoId === novo.id || x.contratoId === ipca.id)).toBe(false);
-    const r = await decidir(breve.id, { acao: "APLICAR", ano: 2026, valorEsperado: 1000 });
-    expect([r.status, r.json.erro]).toEqual([409, "O reajuste vale a partir de dez/2026: aplique quando o aniversário chegar."]);
+    expect(lista.some((x) => x.contratoId === novo.id)).toBe(false);
+    expect(lista.find((x) => x.contratoId === ipca.id)).toMatchObject({ situacao: "PENDENTE", falta: "PERCENTUAL", aplicavel: false });
+    expect((await decidir(ipca.id, { acao: "APLICAR", ano: 2026, valorEsperado: 1000 })).json.erro).toBe("Informe o percentual do reajuste antes de aplicar.");
+    const longe = await criar({ dataInicio: "2025-06-01", reajusteAtivo: true, reajusteIndice: "PERCENTUAL_FIXO", reajustePercentual: 3, reajusteMesAniversario: 1, reajusteNotificar: true, reajusteNotificarDias: 90 });
+    const r = await decidir(longe.id, { acao: "APLICAR", ano: 2027, valorEsperado: 1000 });
+    expect([r.status, r.json.erro]).toEqual([409, "O aniversário é em jan/2027: o reajuste pode ser aplicado a partir do mês anterior."]);
     expect((await decidir(breve.id, { acao: "ADIAR", ano: 2026, dias: 30 })).json.erro).toBe("O aniversário ainda não chegou: não há o que adiar.");
     expect(Number((await prisma.contrato.findUnique({ where: { id: breve.id } })).valorMensal)).toBe(1000);
+    // Em novembro, o de dezembro já pode: novembro fica no valor antigo
+    expect((await decidir(breve.id, { acao: "APLICAR", ano: 2026, valorEsperado: 1000 })).status).toBe(200);
+    expect((await retrato(breve.id)).slice(0, 2)).toEqual(["11/2026=1000.00·PREVISTO", "12/2026=1030.00·PREVISTO"]);
   });
 
   it("RBAC e empresa: sem \"Contratos › Editar\" não decide nem vê no sino; contrato de outra empresa = não encontrado", async () => {

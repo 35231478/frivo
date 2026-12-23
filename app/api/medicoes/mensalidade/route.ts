@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { contratoCobraNaCompetencia, descricaoItemContrato, passoCobranca, valorMensalDe } from "@/lib/financeiro/contrato-previsao";
+import { valoresPrevistos, valoresVigentes } from "@/lib/contratos/valor-parcela-server";
 import { cobrancaDoContrato, contaLancadaDoContrato } from "@/lib/faturamento/medicao-contrato-server";
-import { valoresPrevistos } from "@/lib/contratos/valor-parcela-server";
 
 /**
  * QA-40: a linha da mensalidade do contrato na competência, para a "Nova medição" (Mensal fixo + contrato vinculado)
@@ -26,8 +26,9 @@ export async function GET(req: NextRequest) {
   });
   if (!ct) return NextResponse.json({ erro: "Contrato não encontrado." }, { status: 404 });
 
-  // A parcela prevista da competência manda (valor só dela, ou o mês anterior ao reajuste)
-  const valor = (await valoresPrevistos(prisma, [ct.id], ano, mes)).get(ct.id) ?? valorMensalDe(ct);
+  // O mesmo valor do Faturar o mês: a parcela prevista da competência; sem ela, o valor do contrato naquele mês
+  const valor = valorMensalDe(ct) > 0
+    ? (await valoresPrevistos(prisma, [ct.id], ano, mes)).get(ct.id) ?? (await valoresVigentes(prisma, [ct]))(ct.id, ano, mes) : 0;
   const cobra = valor > 0 && contratoCobraNaCompetencia(ct.dataInicio, ct.dataFim, ano, mes, passoCobranca(ct.periodicidade));
   // A medição viva da competência ou, sem ela, a conta já lançada fora de medição (QA-32)
   const medicao = await cobrancaDoContrato(prisma, ct.id, ano, mes);

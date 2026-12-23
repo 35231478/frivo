@@ -169,7 +169,7 @@ export async function cadastrarEquipamentoEmCampo(ctx: ContextoExecucao, d: Cada
   // unidade inteira, não só a lista do retrato). Os duplicados antigos ficam como estão.
   const existentes = await prisma.equipamento.findMany({
     where: { empresaId, unidadeId, OR: [{ setor: { not: null } }, { localizacao: { not: null } }] },
-    select: { setor: true, localizacao: true }, distinct: ["setor", "localizacao"], orderBy: { criadoEm: "asc" }, take: 2000,
+    select: { setor: true, localizacao: true }, distinct: ["setor", "localizacao"], orderBy: { criadoEm: "asc" },
   });
   const setor = grafiaExistente(d.setor, existentes.map((e) => e.setor));
   const localizacao = grafiaExistente(d.ambiente, existentes.map((e) => e.localizacao));

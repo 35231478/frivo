@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Download, ExternalLink, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import { Ban, Download, ExternalLink, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { MotivoFalha } from "@/components/fiscal/motivo-falha";
 import { BlocoNota, CampoNota, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TEXTO_RETENCOES_NA_FATURA, TotaisDaNota } from "@/components/fiscal/nota-layout";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -16,6 +16,8 @@ import { rotuloLc116 } from "@/lib/nfse/servico";
 import { formatarDocumento } from "@/lib/documento";
 import { LABEL_AMBIENTE } from "@/lib/nfse/regras";
 import { acoesDaNota, acoesDeLeitura, MSG_EXCLUIR_NOTA, notaComFalha, TOM_STATUS_NOTA } from "@/lib/nfse/central";
+import { abrirCancelamentoNfse, CancelarNfse } from "@/components/fiscal/cancelar-nfse";
+import { MSG_CANCELAR, pedidoEmAndamento, rotuloDoPedido } from "@/lib/nfse/cancelamento";
 import type { DetalheNota } from "@/lib/nfse/central-server";
 import { cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 
@@ -33,7 +35,7 @@ export function useAcoesNota({ aoExcluir }: { aoExcluir?: () => void } = {}) {
       const r = await fetch(`/api/fiscal/notas/${id}/consultar`, { method: "POST" });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível consultar o PlugNotas.", "erro"); return; }
-      toast(d.status === "CONCLUIDO" ? "Nota autorizada." : d.status === "REJEITADO" ? "A prefeitura rejeitou a nota." : "Status consultado no PlugNotas.", d.status === "REJEITADO" ? "erro" : "sucesso");
+      toast(d.status === "CONCLUIDO" ? "Nota emitida." : d.status === "REJEITADO" ? "A prefeitura rejeitou a nota." : "Situação consultada no PlugNotas.", d.status === "REJEITADO" ? "erro" : "sucesso");
       router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
   }, [router]);
@@ -73,7 +75,7 @@ function CorpoNota({ n }: { n: DetalheNota }) {
   const router = useRouter();
   const voltar = useCallback(() => (tela ? tela.voltar({ salvo: true }) : router.push("/financeiro/notas-fiscais")), [tela, router]);
   const { reconsultar, excluir, ocupado } = useAcoesNota({ aoExcluir: voltar });
-  const { somenteLeitura } = usePermissoes();
+  const { somenteLeitura, pode } = usePermissoes();
   const a = somenteLeitura ? acoesDeLeitura(acoesDaNota(n)) : acoesDaNota(n);
   const t = n.tomador;
   const desc = descricaoLc116(n.codigoLc116);
@@ -82,6 +84,7 @@ function CorpoNota({ n }: { n: DetalheNota }) {
       <div className="flex flex-wrap items-center gap-2">
         <StatusPill tom={TOM_STATUS_NOTA[n.status] ?? "previsto"} data-gaveta-situacao={n.status}>{n.statusLabel}</StatusPill>
         <SeloAmbiente a={n.ambiente} />
+        {rotuloDoPedido(n.status, n.cancelamentoStatus) && <span className="text-xs text-atencao-texto" data-gaveta-pedido-cancelamento>{rotuloDoPedido(n.status, n.cancelamentoStatus)}</span>}
       </div>
       {notaComFalha(n.status) && n.motivo && (
         <MotivoFalha motivo={n.motivo} clienteId={n.clienteId} dados={{ "data-gaveta-motivo": "" }}
@@ -181,15 +184,17 @@ function CorpoNota({ n }: { n: DetalheNota }) {
           <SairDaTela rotulo="Voltar" aoSairFora={voltar} />
           {/* No celular as ações ficam numa linha só, que rola de lado: o rodapé não toma a tela */}
           <div className="flex items-center gap-2 min-w-0 overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
-            {a.reconsultar && <button type="button" onClick={() => reconsultar(n.id)} disabled={ocupado === n.id} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reconsultar"><RefreshCw className={cn("w-4 h-4", ocupado === n.id && "animate-spin")} /> Reconsultar status</button>}
+            {a.reconsultar && <button type="button" onClick={() => reconsultar(n.id)} disabled={ocupado === n.id} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reconsultar"><RefreshCw className={cn("w-4 h-4", ocupado === n.id && "animate-spin")} /> Reconsultar situação</button>}
             {a.reemitir && <Link prefetch={false} href={a.reemitir} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="reemitir"><RotateCcw className="w-4 h-4" /> Corrigir e reemitir</Link>}
             {a.pdf && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=pdf`} target="_blank" rel="noreferrer" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="pdf"><Download className="w-4 h-4" /> PDF</a>}
             {a.xml && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="xml"><Download className="w-4 h-4" /> XML</a>}
             {a.origem && <Link prefetch={false} href={a.origem} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="origem"><ExternalLink className="w-4 h-4" /> Abrir origem</Link>}
             {a.excluir && <button type="button" onClick={() => excluir(n.id)} disabled={ocupado === n.id} className="btn-danger inline-flex items-center gap-1.5 text-sm" data-gaveta="excluir"><Trash2 className="w-4 h-4" /> Excluir</button>}
+            {a.cancelar && pode("financeiro", "cancelarNfse") && <button type="button" onClick={() => abrirCancelamentoNfse(n.id)} className={cn(pedidoEmAndamento(n.cancelamentoStatus) ? "btn-secondary" : "btn-danger", "inline-flex items-center gap-1.5 text-sm")} data-gaveta="cancelar"><Ban className="w-4 h-4" /> {pedidoEmAndamento(n.cancelamentoStatus) ? MSG_CANCELAR.ver : MSG_CANCELAR.menu}</button>}
           </div>
         </div>
       </RodapeTelaCheia>
+      <CancelarNfse />
     </div>
   );
 }

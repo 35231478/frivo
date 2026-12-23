@@ -5,6 +5,7 @@
  * Como a COM-1, a liberação é RECALCULADA a partir do estado real (o que entrou de cada mensalidade, o status do
  * contrato) sempre que alguém olha — o fechamento do mês e o extrato —, criando só a diferença.
  */
+import { valoresVigentes } from "@/lib/contratos/valor-parcela-server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { cobrancaDoContrato } from "@/lib/faturamento/medicao-contrato-server";
@@ -53,7 +54,7 @@ export async function mensalidadeDoContrato(db: Db, empresaId: string, contrato:
       select: { valor: true, status: true, medicaoId: true, excluidaEm: true, dataRecebimento: true, recebimentos: { where: { estornadoEm: null }, select: { valor: true, data: true } } },
     }),
   ]);
-  const doContrato = previsao ? num(previsao.valor) : num(contrato.valorMensal);
+  const doContrato = previsao ? num(previsao.valor) : (await valoresVigentes(db, [contrato]))(contrato.id, ano, mes);
   if (cobranca) {
     const med = await db.medicao.findFirst({ where: { id: cobranca.id, empresaId }, select: { id: true, valorTotal: true, valorLiquido: true } });
     if (!med) return { valor: doContrato, recebido: 0, ultimaData: null, entradas: [], cobrada: false };
@@ -89,7 +90,7 @@ async function competenciasCobradas(db: Db, empresaId: string, contratoId: strin
 async function paradoDesde(db: Db, c: { id: string; status: string; atualizadoEm: Date }): Promise<string | null> {
   if (c.status === "ATIVO") return null;
   const saida = await db.contratoHistoricoStatus.findFirst({
-    where: { contratoId: c.id, statusAnterior: "ATIVO", statusNovo: { not: "ATIVO" } }, orderBy: { createdAt: "desc" }, select: { createdAt: true },
+    where: { contratoId: c.id, statusAnterior: "ATIVO", statusNovo: { not: "ATIVO" } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { createdAt: true },
   });
   return competenciaDe(saida?.createdAt ?? c.atualizadoEm);
 }

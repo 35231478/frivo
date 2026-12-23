@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
+import { TEXTO_DESCARTAR_EDICOES } from "@/lib/ui/sair-sem-salvar";
 import { redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode, type Permissoes } from "@/lib/permissoes";
@@ -46,7 +47,7 @@ export default async function NovoOrcamentoPage({
         responsavelPadrao: dados.padroes.responsavelTecnicoId,
       });
       return (
-        <ProtegerSaida>
+        <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}>
           <OrcamentoForm mode="novo" {...dados} inicial={copia} copiaDe={{ id: original.inicial.id, codigo: original.inicial.codigo }} />
         </ProtegerSaida>
       );
@@ -79,10 +80,10 @@ export default async function NovoOrcamentoPage({
     // O local do retorno manda no "Para:"; a descrição é a da manutenção programada (pode editar)
     const destinatarioInicial = dados.destinatarioInicial && retorno.unidadeId ? { ...dados.destinatarioInicial, unidadeId: retorno.unidadeId } : dados.destinatarioInicial;
     return (
-      <ProtegerSaida>
+      <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}>
         <OrcamentoForm mode="novo" vendaInicial={vendaInicial} {...dados} destinatarioInicial={destinatarioInicial} descricaoInicial={retorno.descricao} retornoProgramado={{ id: retorno.id, rotulo: retorno.rotulo }} />
       </ProtegerSaida>
     );
   }
-  return <ProtegerSaida><OrcamentoForm mode="novo" vendaInicial={vendaInicial} conversaWhatsapp={conversaWhatsapp} {...dados} /></ProtegerSaida>;
+  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><OrcamentoForm mode="novo" vendaInicial={vendaInicial} conversaWhatsapp={conversaWhatsapp} {...dados} /></ProtegerSaida>;
 }
