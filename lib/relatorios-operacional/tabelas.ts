@@ -19,7 +19,8 @@ const VAZIO = "Nenhum dado no período.";
 
 const secaoSerie = (titulo: string, coluna: string, s: SerieGrafico): SecaoTabela => ({
   titulo, vazio: VAZIO, larguraPrimeiraPdf: 90, colunas: [{ titulo: s.porMes ? "Mês" : "Dia", largura: 14 }, { titulo: coluna, tipo: "numero" }],
-  linhas: s.pontos.map((p) => ({ celulas: [textoPonto(p.chave), duas(p.valor)] })),
+  // O dia sem avaliação não tem média: não vira linha
+  linhas: s.pontos.flatMap((p) => (p.valor === null ? [] : [{ celulas: [textoPonto(p.chave), duas(p.valor)] }])),
 });
 
 export function secoesAtividades(p: PainelAtividades): SecaoTabela[] {

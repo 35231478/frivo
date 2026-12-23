@@ -176,7 +176,7 @@ const SELECT_HORAS = { id: true, iniciadaEm: true, concluidaEm: true, ...SELECT_
 /** As concluídas da tela, com quem estava e as horas de cada pessoa (`atividadeId|tecnicoId`) */
 async function concluidasComHoras(ctx: ContextoRelatorio, colab: string | null) {
   const where = whereAtividadesRelatorio(ctx, { lista: "concluidas", em: null, tipo: null, colab });
-  const atividades = await lerListaInteira((j) => prisma.atividadeOs.findMany({ where, select: SELECT_HORAS, orderBy: { id: "asc" }, ...j }), 5000);
+  const atividades = await lerListaInteira((j) => prisma.atividadeOs.findMany({ where, select: SELECT_HORAS, orderBy: { id: "asc" }, ...j }), 20_000);
   return { atividades, horas: await horasSemDobra(prisma, ctx.empresaId, atividades, ctx.agora) };
 }
 

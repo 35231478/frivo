@@ -31,11 +31,13 @@ export function horasPartilhadas(alvos: readonly AtividadeHoras[], todas: readon
       porPessoa.set(t, m);
     }
   }
+  const idsDosAlvos = new Set(alvos.map((a) => a.id));
   const out = new Map<string, number>();
   for (const [t, atividades] of porPessoa) {
     const partes = partilharHoras([...atividades.values()].map((a) => ({ id: a.id, faixas: faixasDeExecucao(a.iniciadaEm!, a.concluidaEm ?? agora, a.pausas) })));
-    for (const a of alvos) {
-      if (!a.iniciadaEm || !a.concluidaEm || !pessoasDa(a).includes(t)) continue;
+    // Só as da pessoa (e não todas, para cada pessoa): num ano de empresa grande era o que mais demorava
+    for (const a of atividades.values()) {
+      if (!idsDosAlvos.has(a.id) || !a.iniciadaEm || !a.concluidaEm) continue;
       out.set(`${a.id}|${t}`, limitarJornada(a.iniciadaEm, a.concluidaEm, partes.get(a.id) ?? 0));
     }
   }
@@ -43,7 +45,7 @@ export function horasPartilhadas(alvos: readonly AtividadeHoras[], todas: readon
 }
 
 /** O banco aceita 32 mil parâmetros por consulta, e os ids do lote vão na exclusão ("as outras") */
-const LOTE_ALVOS = 4000;
+const LOTE_ALVOS = 15_000;
 
 /**
  * As horas de cada pessoa em cada atividade (chave `atividadeId|tecnicoId`), sem contar em dobro com as outras
