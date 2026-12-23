@@ -21,6 +21,7 @@ import { LinhasDreModal } from "@/components/financeiro/linhas-dre-modal";
 import { TITULO_GRUPOS_DRE, type GrupoDreProprio } from "@/lib/financeiro/grupos-dre";
 import { GruposDreModal } from "@/components/financeiro/grupos-dre-modal";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
+import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 
 export interface DreViewProps {
   base: BaseDre;
@@ -62,6 +63,7 @@ export function DreView(p: DreViewProps) {
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
   const campo = "h-9 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink";
   const t = TITULO[p.base];
+  const quadro = useQuadroRelatorio({ titulo: `${t.titulo} ${p.ano}`, niveis: { algumAberto: abertos.size > 0, expandir: () => setAbertos(tudo()), recolher: () => setAbertos(new Set()) } });
   const colunas = [...MESES_DRE.map((m, i) => ({ i, rotulo: `${m}/${p.ano}` })), { i: 12, rotulo: `Total ${p.ano}` }];
 
   const celulas = (valores: ValoresDre, chave: string, destaque?: boolean) => colunas.map((c) => (
@@ -147,13 +149,13 @@ export function DreView(p: DreViewProps) {
       {p.configurar && <LinhasDreModal aberto={linhasDre} onFechar={() => setLinhasDre(false)} categorias={p.configurar.categorias} gruposDre={p.configurar.gruposDre} />}
       {p.configurar && <GruposDreModal aberto={gruposDre} onFechar={() => setGruposDre(false)} categorias={p.configurar.categorias} grupos={p.configurar.gruposDre} />}
 
-      <div className="card overflow-hidden">
+      <div {...quadro.cartao}>
         <div className="flex items-center justify-between gap-3 px-3 py-2 border-b border-surface-border">
           <p className="flex items-center gap-1.5 text-xs text-ink-muted" data-legenda-dre>
             {p.quantidade === 0 ? "Nenhum lançamento neste ano." : "Seções pelo plano de categorias"}
             <Dica rotulo="De onde vem cada seção" texto="A seção de cada valor vem da linha escolhida em Linhas da DRE (na categoria ou no grupo); sem escolha, do código do grupo no plano (3.01, 4.01…). Categoria sem grupo entra em Outras receitas ou Outras despesas. A categoria num grupo de Grupos da DRE aparece nele, na linha do grupo." />
           </p>
-          <MenuAcoes rotulo="Expandir ou recolher" largura="min-w-48" dadosGatilho={{ "data-expandir": "menu" }} classeGatilho={botao}
+          <MenuAcoes rotulo="Expandir ou recolher" largura="min-w-48" dadosGatilho={{ "data-expandir": "menu" }} classeGatilho={cn(botao, "max-lg:hidden")}
             gatilho={<><ChevronsUpDown className="w-4 h-4" /> Expandir/Recolher <ChevronDown className="w-4 h-4" /></>}>
             {(fechar) => (
               <>
@@ -163,11 +165,13 @@ export function DreView(p: DreViewProps) {
             )}
           </MenuAcoes>
         </div>
-        <div className="overflow-x-auto">
+        {/* Celular: a Descrição estreita e quebrando linha (como no DRE por centro de custo), para os meses aparecerem */}
+        {quadro.barra}
+        <div {...quadro.rolagem}>
           <table className="min-w-full text-sm" data-tabela-dre>
             <thead className="bg-surface-alt/60 text-xs text-ink-muted">
               <tr>
-                <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 min-w-[260px]">Descrição</th>
+                <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-40 sm:w-auto sm:min-w-[260px]">Descrição</th>
                 {colunas.map((c) => (
                   <Fragment key={c.i}>
                     <th className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap" data-coluna-mes={c.i}>{c.rotulo}</th>
@@ -182,7 +186,7 @@ export function DreView(p: DreViewProps) {
                 if (l.tipo === "resultado") {
                   return (
                     <tr key={l.id} className="bg-surface-alt/40 font-semibold" data-resultado-dre={l.resultado}>
-                      <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 font-[inherit] whitespace-nowrap text-ink">{l.rotulo}</th>
+                      <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 font-[inherit] sm:whitespace-nowrap max-sm:text-xs text-ink">{l.rotulo}</th>
                       {celulas(l.valores, l.id, true)}
                     </tr>
                   );
@@ -192,7 +196,7 @@ export function DreView(p: DreViewProps) {
                 return (
                   <Fragment key={s.id}>
                     <tr className={cn("font-semibold", s.secao === "FORA" && "text-ink-muted")} data-secao-dre={s.secao}>
-                      <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-[inherit] whitespace-nowrap">
+                      <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-[inherit] sm:whitespace-nowrap max-sm:text-xs">
                         {s.grupos.length ? (
                           <button type="button" onClick={() => alternar(s.id)} className="inline-flex items-center gap-1.5 text-ink hover:text-acento" aria-expanded={aberto} data-abrir-secao={s.secao}>
                             {aberto ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />} {s.rotulo}
@@ -206,7 +210,7 @@ export function DreView(p: DreViewProps) {
                       return (
                         <Fragment key={g.id}>
                           <tr className="font-medium" data-grupo-dre={g.rotulo}>
-                            <th scope="row" className="sticky left-0 z-10 bg-white text-left font-[inherit] pl-8 pr-3 py-1.5 whitespace-nowrap">
+                            <th scope="row" className="sticky left-0 z-10 bg-white text-left font-[inherit] pl-4 sm:pl-8 pr-3 py-1.5 sm:whitespace-nowrap max-sm:text-xs">
                               <button type="button" onClick={() => alternar(g.id)} className="inline-flex items-center gap-1.5 text-ink hover:text-acento" aria-expanded={gAberto} data-abrir-grupo-dre={g.rotulo}>
                                 {gAberto ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />} {g.rotulo}
                               </button>
@@ -215,7 +219,7 @@ export function DreView(p: DreViewProps) {
                           </tr>
                           {gAberto && g.categorias.map((c) => (
                             <tr key={c.id} data-categoria-dre={c.rotulo}>
-                              <th scope="row" className="sticky left-0 z-10 bg-white text-left font-normal text-ink-muted pl-[4.25rem] pr-3 py-1.5 whitespace-nowrap">{c.rotulo}</th>
+                              <th scope="row" className="sticky left-0 z-10 bg-white text-left font-normal text-ink-muted pl-8 sm:pl-[4.25rem] pr-3 py-1.5 sm:whitespace-nowrap max-sm:text-xs">{c.rotulo}</th>
                               {celulas(c.valores, c.id)}
                             </tr>
                           ))}

@@ -13,6 +13,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 
 export interface PosicaoContasViewProps {
   periodo: PeriodoTela;
@@ -33,6 +34,7 @@ const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l bor
 export function PosicaoContasView(p: PosicaoContasViewProps) {
   const navegar = useNavegarRelatorio(URL_POSICAO);
   const [busca, setBusca] = useState(p.busca ?? "");
+  const quadro = useQuadroRelatorio({ titulo: TITULO_POSICAO });
   const receber = p.lado === "receber";
   const params = { lado: p.lado === p.lados[0] ? null : p.lado, busca: p.busca, ...paramsDoPeriodo(p.periodo) };
   const pessoa = rotuloPessoa(p.lado);
@@ -76,7 +78,7 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
           {p.busca ? `Nenhum ${pessoa.toLowerCase()} com "${p.busca}" no período.` : `Nenhuma conta a ${receber ? "receber" : "pagar"} no período.`}
         </div>
       ) : (
-        <div className="card overflow-hidden" data-tabela-posicao>
+        <div {...quadro.cartao} data-tabela-posicao>
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
               Por {pessoa.toLowerCase()}
@@ -84,7 +86,8 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
             </h2>
             <span className="text-xs text-ink-muted">{p.linhas.length} {receber ? (p.linhas.length === 1 ? "cliente" : "clientes") : (p.linhas.length === 1 ? "fornecedor" : "fornecedores")}</span>
           </div>
-          <div className="overflow-x-auto">
+          {quadro.barra}
+          <div {...quadro.rolagem}>
             <table className="min-w-full text-sm">
               <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                 <tr>

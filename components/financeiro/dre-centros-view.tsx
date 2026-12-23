@@ -17,6 +17,7 @@ import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
+import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 
 export interface DreCentrosViewProps {
   periodo: PeriodoTela;
@@ -66,6 +67,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
   ));
 
   const vazio = p.quantidade === 0;
+  const quadro = useQuadroRelatorio({ titulo: TITULO_DRE_CENTROS, niveis: { algumAberto: abertos.size > 0, expandir: () => setAbertos(tudo()), recolher: () => setAbertos(new Set()) } });
 
   return (
     <div className="space-y-3" data-relatorio-dre-centros>
@@ -137,13 +139,13 @@ export function DreCentrosView(p: DreCentrosViewProps) {
         )}
       </div>
 
-      <div className="card overflow-hidden">
+      <div {...quadro.cartao}>
         <div className="flex items-center justify-between gap-3 px-3 py-2 border-b border-surface-border">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink" data-legenda-dre>
             DRE por centro de custo
             <Dica rotulo="De onde vem cada seção" texto="A seção de cada valor vem do grupo da categoria no plano (3.01, 4.01…), como na DRE. O total fecha com a DRE do mesmo período." />
           </h2>
-          <MenuAcoes rotulo="Expandir ou recolher" largura="min-w-48" dadosGatilho={{ "data-expandir": "menu" }} classeGatilho={botao}
+          <MenuAcoes rotulo="Expandir ou recolher" largura="min-w-48" dadosGatilho={{ "data-expandir": "menu" }} classeGatilho={cn(botao, "max-lg:hidden")}
             gatilho={<><ChevronsUpDown className="w-4 h-4" /> Expandir/Recolher <ChevronDown className="w-4 h-4" /></>}>
             {(fechar) => (
               <>
@@ -153,7 +155,8 @@ export function DreCentrosView(p: DreCentrosViewProps) {
             )}
           </MenuAcoes>
         </div>
-        <div className="overflow-x-auto">
+        {quadro.barra}
+        <div {...quadro.rolagem}>
           <table className="min-w-full text-sm" data-tabela-dre-centros>
             <thead className="bg-surface-alt/60 text-xs text-ink-muted">
               <tr>

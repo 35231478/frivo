@@ -108,8 +108,8 @@ export function SecaoSaldo({ d, verExtrato }: { d: DadosBloco["saldo"]; verExtra
               <>
                 <LogoBanco codigoBanco={c.codigoBanco} banco={c.banco} />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm text-ink truncate">{c.nome}</span>
-                  <span className="block text-xs text-ink-muted truncate">{c.bancoNome}</span>
+                  <span className="block text-sm text-ink sm:truncate">{c.nome}</span>
+                  <span className="block text-xs text-ink-muted sm:truncate">{c.bancoNome}</span>
                 </span>
                 <Rs valor={c.saldo} className="text-sm text-ink" />
               </>
@@ -186,7 +186,7 @@ export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; classNa
                     <td className="px-5 py-2.5 text-ink max-sm:pr-2">{l.nome}</td>
                     <td className="px-3 py-2.5 text-ink-muted whitespace-nowrap max-sm:hidden">{l.equipe ?? "—"}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-ink">{l.concluidas}/{l.total}</td>
-                    <td className="px-3 py-2.5 min-w-0 max-w-[9rem] sm:max-w-[16rem] max-sm:pr-5">
+                    <td className="px-3 py-2.5 min-w-0 max-w-[9rem] sm:max-w-[16rem] max-sm:pr-5 max-sm:[&_a]:whitespace-normal max-sm:[&_a>span]:block">
                       {l.atual
                         ? <Link href={`/ordens/${l.atual.osId}`} className="block truncate text-ink hover:underline" data-atual-os={l.atual.numero}><span className="tabular-nums text-ink-muted mr-1.5">{l.atual.numero}</span>{l.atual.cliente}</Link>
                         : <span className="text-ink-muted">—</span>}
@@ -215,8 +215,8 @@ export function SecaoVencimentos({ d }: { d: DadosBloco["vencimentos"] }) {
               <Link href={i.href} className="flex items-baseline gap-3 py-2.5 hover:bg-surface-alt -mx-2 px-2 rounded-md" data-vencimento={i.fonte}>
                 <span className="w-14 shrink-0 text-xs tabular-nums text-ink-muted" data-data-vencimento>{dataVencimento(i.data, d.hoje)}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm text-ink truncate">{i.titulo}</span>
-                  {i.detalhe && <span className="block text-xs text-ink-muted truncate">{i.detalhe}</span>}
+                  <span className="block text-sm text-ink sm:truncate">{i.titulo}</span>
+                  {i.detalhe && <span className="block text-xs text-ink-muted sm:truncate">{i.detalhe}</span>}
                 </span>
               </Link>
             </li>

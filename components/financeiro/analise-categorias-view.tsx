@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { baixarPeloLink } from "@/lib/baixar-cliente";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Download, PieChart } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
@@ -39,7 +40,7 @@ export function AnaliseCategoriasView(p: AnaliseCategoriasViewProps) {
     const s = q.toString();
     router.push(`/financeiro/fluxo-caixa/categorias${s ? `?${s}` : ""}`);
   };
-  const exportar = () => { window.location.href = `/api/financeiro/fluxo-caixa/exportar?visao=categorias&${new URLSearchParams(window.location.search)}`; };
+  const exportar = () => { baixarPeloLink(`/api/financeiro/fluxo-caixa/exportar?visao=categorias&${new URLSearchParams(window.location.search)}`); };
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
 
   return (
