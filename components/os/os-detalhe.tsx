@@ -151,6 +151,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const painelRef = useRef<HTMLElement>(null);
   const [painelDestacado, setPainelDestacado] = useState(false);
   const destaqueTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Cada "Agendar visita" da OS sem atividade abre o formulário da nova (o número muda a cada pedido) */
+  const [pedirNova, setPedirNova] = useState(0);
   function irAoPainel() {
     painelRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
     painelRef.current?.focus?.({ preventScroll: true });
@@ -229,6 +231,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
       // "Agendar visita" com a atividade já criada e sem data: abre a atividade, onde a data se escolhe
       const semData = d.agendar ? (os.atividades ?? []).find((a: any) => a.status === "AGENDADA" && !a.dataAgendada) : null;
       if (semData) { setEditandoAtividade(semData); return; }
+      // OS sem atividade: "Agendar visita" já abre o formulário da nova atividade no painel
+      if (d.nova) setPedirNova((v) => v + 1);
       setTimeout(irAoPainel, 0); return;
     }
     if (d.tipo === "conferir") { abrirConferir(); return; }
@@ -440,7 +444,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
           <ForaDoPlanoOs osId={os.id} itens={os.foraDoPlano ?? []} />
 
           {/* O ATENDIMENTO NA FRENTE (parte 2): as visitas, com os equipamentos atendidos */}
-          <AtendimentoOs ref={painelRef} os={os} destacado={painelDestacado} onMudou={() => router.refresh()} onVerRelatorio={() => irPara("relatorios")} abrirVisita={abrirVisita}
+          <AtendimentoOs ref={painelRef} os={os} destacado={painelDestacado} onMudou={() => router.refresh()} onVerRelatorio={() => irPara("relatorios")} abrirVisita={abrirVisita} abrirNova={pedirNova}
             onEditarAtividade={(a) => { setEditandoAtividade(a); document.querySelector("[data-os-central]")?.scrollIntoView?.({ block: "start" }); }}
             rodape={
               /* Aceite do cliente: a prova de quem confirmou fecha o atendimento. Aguardando, sem faixa: o status está na frase

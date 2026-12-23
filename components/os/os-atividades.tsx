@@ -69,7 +69,7 @@ export const ATIVIDADES_MAX = 20;
  * (o formulário abre logo abaixo dele); sem isso, o botão fica no rodapé da lista, como sempre.
  * `antesDaLista`: o que vai entre o cabeçalho e a lista (o plano de visitas da OS em campanha).
  */
-export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar, onEditarAtividade, tipoOsPadrao = "", semNova = false }: {
+export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar, onEditarAtividade, tipoOsPadrao = "", semNova = false, abrirNova = 0 }: {
   osId: string; atividades: any[]; clienteId?: string; unidadeId?: string | null; onMudou?: () => void;
   /** OS igual ao Field (parte 7): a atividade nova já vem com o Tipo de OS da OS */
   tipoOsPadrao?: string;
@@ -96,6 +96,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   onEditarAtividade?: (a: any) => void;
   /** OS concluída e sem "Reabrir OS": não há atividade nova (tiraria a OS de Concluída) */
   semNova?: boolean;
+  /** "Agendar visita" da OS sem atividade: abre o formulário da nova; o número muda a cada pedido (0 = nenhum) */
+  abrirNova?: number;
 }) {
   const [atividades, setAtividades] = useState(iniciais);
   // Agenda (anotação do Edione, 07/12): o dia escolhido já traz a hora padrão da empresa
@@ -106,6 +108,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
     if (abrir) setExpandido((s) => (s.has(abrir.id) ? s : new Set(s).add(abrir.id)));
   }, [abrir]);
   const [mostraForm, setMostraForm] = useState(false);
+  useEffect(() => { if (abrirNova && !semNova) setMostraForm(true); }, [abrirNova, semNova]);
   const [filtro, setFiltro] = useState("");
   const [tiposOs, setTiposOs] = useState<any[]>([]);
   const [salvando, setSalvando] = useState(false);

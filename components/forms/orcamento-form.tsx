@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import type { TipoDesconto, TipoOrcamento } from "@prisma/client";
 import { Sparkles, RefreshCw, MessageCircle, ClipboardList, CalendarClock, Copy } from "lucide-react";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
+import { formaComParcelas, parcelasDaForma } from "@/lib/orcamentos/forma-pagamento";
 import { calcularOrcamento, DIAS_VALIDADE_PADRAO, totalDoItem, validadePadrao } from "@/lib/orcamentos/calculo";
 import { pecasDosMateriais, regraDeCobranca, valorDaLinha } from "@/lib/orcamentos/materiais";
 import { MateriaisLinha } from "@/components/orcamento/materiais-linha";
@@ -1044,10 +1045,10 @@ export function OrcamentoForm({
                 <Input value={prazoExecucao} onChange={(e) => setPrazoExecucao(e.target.value)} list="sugestoes-prazo-execucao" maxLength={200} placeholder="Ex.: 5 dias úteis após aprovação" data-prazo-execucao />
               </FormField>
               <FormField label="Forma de pagamento">
-                <FormaPagamentoCampo id="forma-pagamento-orcamento" valor={formaPagamento} onChange={setFormaPagamento} />
+                <FormaPagamentoCampo id="forma-pagamento-orcamento" valor={formaPagamento} onChange={(t) => { setFormaPagamento(t); const n = tipo === "COMUM" ? parcelasDaForma(t) : null; if (n) setParcelas(n); }} />
               </FormField>
               <FormField label="Condição de pagamento" name="parcelas" dica="Na aprovação, a cobrança sai à vista (uma conta) ou já dividida em parcelas mensais, cada uma com número próprio (ex.: 2/6) em Contas a receber.">
-                <Select value={String(parcelas)} onChange={(e) => setParcelas(Number(e.target.value))} data-parcelas-orcamento>
+                <Select value={String(parcelas)} onChange={(e) => { const n = Number(e.target.value); setParcelas(n); if (tipo === "COMUM") setFormaPagamento((t) => formaComParcelas(t, n)); }} data-parcelas-orcamento>
                   <option value="1">À vista</option>
                   {OPCOES_PARCELAS.map((n) => <option key={n} value={n}>{n} parcelas mensais</option>)}
                 </Select>

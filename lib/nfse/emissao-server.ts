@@ -498,10 +498,10 @@ const SELECT_NOTA = {
   eventos: { orderBy: { criadoEm: "desc" as const }, take: 20, select: { tipo: true, status: true, mensagem: true, criadoEm: true, usuario: { select: { nome: true } } } },
 } as const;
 
-export async function listarNotas(empresaId: string, filtro: { medicaoId?: string; ordemServicoId?: string }) {
+export async function listarNotas(empresaId: string, filtro: { medicaoId?: string; ordemServicoId?: string; /** A fatura que cobre a OS: a do orçamento aprovado não tem a OS nos itens */ faturaDaOs?: string | null }) {
   const where = filtro.medicaoId
     ? { empresaId, medicaoId: filtro.medicaoId }
-    : { empresaId, OR: [{ ordemServicoId: filtro.ordemServicoId }, { itens: { some: { medicaoItem: { ordemServicoId: filtro.ordemServicoId } } } }] };
+    : { empresaId, OR: [{ ordemServicoId: filtro.ordemServicoId }, { itens: { some: { medicaoItem: { ordemServicoId: filtro.ordemServicoId } } } }, ...(filtro.faturaDaOs ? [{ medicaoId: filtro.faturaDaOs }] : [])] };
   const notas = await prisma.notaFiscal.findMany({ where, orderBy: { criadoEm: "desc" }, select: SELECT_NOTA });
   return notas.map((n) => ({
     ...n,

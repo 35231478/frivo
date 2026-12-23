@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, ChevronDown, FileCheck, Loader2, PauseCircle, PenLine, PlayCircle, RefreshCw, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -58,6 +58,13 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
   // O que a troca faria agora (saída de Ativo: OS agendadas e previsões canceladas), antes de confirmar
   const [impacto, setImpacto] = useState<{ avisos: string[] } | "carregando" | null>(null);
   const [salvando, setSalvando] = useState(false);
+  // Esc fecha o menu, como nos outros menus
+  useEffect(() => {
+    if (!menuAberto) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); setMenuAberto(false); } };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [menuAberto]);
 
   if (!podeMudar) return <PilulaStatusContrato status={status} />;
 

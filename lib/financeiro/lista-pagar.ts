@@ -42,13 +42,14 @@ export function condOrigemPagar(origem: string | undefined, idsVeiculo: string[]
   switch (origemPagarDaUrl(origem)) {
     case "REPETICAO": return { recorrenciaId: { not: null } };
     case "NF": return { notaCompraId: { not: null } };
-    case "PEDIDO": return { pedidoCompraId: { not: null } };
+    // A compra recebida sem NF liga pelo recebimento (lib/compras/recebimento-server)
+    case "PEDIDO": return { OR: [{ pedidoCompraId: { not: null } }, { recebimentoCompraId: { not: null } }] };
     case "DESPESA_CAMPO": return DE_DESPESA_CAMPO;
     case "VEICULO": return { id: { in: idsVeiculo } };
     case "COMISSAO": return DE_COMISSAO;
     case "MANUAL": return {
       AND: [
-        { recorrenciaId: null, notaCompraId: null, pedidoCompraId: null },
+        { recorrenciaId: null, notaCompraId: null, pedidoCompraId: null, recebimentoCompraId: null },
         { NOT: DE_DESPESA_CAMPO }, { NOT: DE_COMISSAO },
         ...(idsVeiculo.length ? [{ id: { notIn: idsVeiculo } }] : []),
       ],
@@ -59,7 +60,7 @@ export function condOrigemPagar(origem: string | undefined, idsVeiculo: string[]
 
 /** O que a conta diz da origem (a busca no banco monta: as relações viram sim/não) */
 export interface OrigemDaContaPagar {
-  recorrenciaId?: string | null; notaCompraId?: string | null; pedidoCompraId?: string | null;
+  recorrenciaId?: string | null; notaCompraId?: string | null; pedidoCompraId?: string | null; recebimentoCompraId?: string | null;
   deDespesaCampo?: boolean; deVeiculo?: boolean; deComissao?: boolean;
 }
 
@@ -70,7 +71,7 @@ export interface OrigemDaContaPagar {
  */
 export function origemPagarDaConta(c: OrigemDaContaPagar): OrigemPagar {
   if (c.notaCompraId) return "NF";
-  if (c.pedidoCompraId) return "PEDIDO";
+  if (c.pedidoCompraId || c.recebimentoCompraId) return "PEDIDO";
   if (c.recorrenciaId) return "REPETICAO";
   if (c.deDespesaCampo) return "DESPESA_CAMPO";
   if (c.deVeiculo) return "VEICULO";
