@@ -158,7 +158,12 @@ describe("item 4: o Concluir do app confere a quantidade (sem sinal)", () => {
   it("previsto 6, 1 registrado (o caso da OS-4479): pergunta; 'Voltar e registrar' fecha sem concluir; o segundo toque conclui", async () => {
     await abrir(UM, { equipamentosPrevistos: 6 });
     expect(texto($("[data-registrados-conclusao]"))).toBe("Equipamentos registrados nesta visita: 1 de 6 previstos");
-    await clicar(botao());
+    // 23/12 (um dia inteiro): a pergunta empurrava o "Concluir mesmo assim" para fora da tela; o botão volta para a vista
+    const vistos: Element[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) { vistos.push(this); };
+    try { await clicar(botao()); } finally { Element.prototype.scrollIntoView = original; }
+    expect(vistos).toEqual([botao()]);
     expect(await concluidas()).toEqual([]);
     expect(texto($("[data-motivo-segunda-confirmacao]"))).toBe("A OS prevê 6 equipamentos e só 1 foi registrado nesta visita.");
     expect(botao().textContent).toBe("Concluir mesmo assim");

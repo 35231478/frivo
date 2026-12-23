@@ -57,7 +57,7 @@ export async function processarFoto(arquivo: Blob, config: ConfigApp, marca: Mar
 /** A foto veio da galeria (arquivo antigo): a data em que foi tirada (EXIF, senão a do arquivo) */
 export interface OrigemFoto { galeria: { tiradaEm: string | null } }
 
-export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, desabilitado, className, marca, icone: Icone = Camera, onde }: {
+export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, desabilitado, className, marca, icone: Icone = Camera, onde, rotuloAcessivel }: {
   /**
    * Sem `onFoto` (só `aoEscolher`), a foto só é lida (ex.: etiqueta): não passa pela redução nem pela marca d'água (g3-27).
    * `origem`: a foto veio da galeria (só quando a galeria é aceita aqui)
@@ -70,6 +70,8 @@ export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, d
   icone?: typeof Camera;
   /** P-06: onde é a foto; `podeGaleria` (lib/tecnico/camera) decide se a galeria vale aqui */
   onde: OndeFoto;
+  /** O nome lido pelo leitor de tela quando o rótulo visível é curto ("Antes" na câmera do rodapé) */
+  rotuloAcessivel?: string;
 }) {
   const { config } = useTecnico();
   const soCamera = !podeGaleria(config, onde);
@@ -78,7 +80,7 @@ export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, d
   const [erro, setErro] = useState<string | null>(null);
   return (
     <>
-      <button type="button" disabled={desabilitado || lendo} onClick={() => ref.current?.click()}
+      <button type="button" disabled={desabilitado || lendo} onClick={() => ref.current?.click()} aria-label={rotuloAcessivel}
         className={cn("inline-flex items-center justify-center gap-2 rounded-card border border-primary-300 bg-white text-primary-700 font-semibold touch-target active:bg-primary-50 disabled:opacity-50",
           grande ? "px-4 py-4 text-base w-full" : "px-3 py-2 text-sm", className)}>
         {lendo ? <Loader2 className="w-5 h-5 animate-spin" /> : <Icone className="w-5 h-5" />} {rotulo}

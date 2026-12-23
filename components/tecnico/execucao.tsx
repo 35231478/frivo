@@ -1227,6 +1227,9 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   // equipamento); no conserto e nos demais, conclui direto
   const menosQuePedido = motivoSegundaConfirmacao({ avisar: x.atividade.tipoOs?.avisarNaoAtendidos !== false, registrados, previsto: conferencia?.previsto, textos: conferencia?.textos, naUnidade: conferencia?.naUnidade, semRegistro });
   const [confirmandoMenos, setConfirmandoMenos] = useState(false);
+  // 23/12 (um dia inteiro): a pergunta entra acima do botão e o empurrava para fora da tela; o botão volta para a vista
+  const refConcluir = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (confirmandoMenos) refConcluir.current?.scrollIntoView({ block: "end" }); }, [confirmandoMenos]);
   const irAoEquipamento = (id: string, nasFotos?: boolean) => { onFechar(); irPara({ ver: "os", a: x.atividade.id, e: id, ...(nasFotos && { fotos: true }) }); };
   return (
     <Modal aberto titulo={naFolha ? TITULO_ANTES_DE_CONCLUIR : "Concluir atividade"} onFechar={onFechar} folha>
@@ -1373,7 +1376,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
                 className="w-full rounded-card border border-surface-border bg-white text-ink py-3 font-semibold touch-target">Voltar e registrar</button>
             </div>
           )}
-          <button type="button" disabled={trava || faltaResumo || faltaRevisao || faltaTermino || quantidadeInvalida || !!travaMat || matPendente.invalida} onClick={async () => {
+          <button ref={refConcluir} type="button" disabled={trava || faltaResumo || faltaRevisao || faltaTermino || quantidadeInvalida || !!travaMat || matPendente.invalida} onClick={async () => {
             // Item 4 (Reabrir OS): abaixo do que a OS pede, o primeiro toque só pergunta; o segundo conclui
             if (menosQuePedido && !confirmandoMenos) { setConfirmandoMenos(true); return; }
             // QA-64: o material da lista ainda não lançado entra na fila antes da conclusão, como o "Lançar material"
