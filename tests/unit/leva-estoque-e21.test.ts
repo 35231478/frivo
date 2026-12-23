@@ -426,7 +426,7 @@ describe("preço de venda na linha (rascunho; vai para o produto ao lançar)", (
     expect(prod("pCap")).toMatchObject({ valorPadrao: 39.9, margemVenda: null });
     const tubo = T("produto").find((p) => p.nome === "Tubo de cobre 1/4");
     // tubo: 15 M × 12,3333 (185,00) → custo 12,3333/M; margem 25% → 16,44
-    expect(tubo).toMatchObject({ unidade: "M", valorPadrao: 16.44, margemVenda: 25 });
+    expect(tubo).toMatchObject({ unidade: "m", valorPadrao: 16.44, margemVenda: 25 });
   });
 
   it("trocar o produto do item sem mandar preço tira o rascunho de preço (era de outro produto)", async () => {
