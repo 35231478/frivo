@@ -2,7 +2,7 @@
  * DRE e Visão de caixa no servidor (lib/financeiro/dre.ts): só da empresa.
  * - DRE (competência): as linhas da Visão de competência do ano (as mesmas regras da tela de Competência) e as
  *   retenções na fonte das faturas: a receita bruta vai pelo valor da nota e as retenções saem em Deduções (17/12).
- *   A perda de contas a receber sai em linha própria, em Despesas operacionais (D-13, lib/financeiro/perdas-dre).
+ *   A perda de contas a receber sai em linha própria, em Outras despesas, as não operacionais (D-13 e 23/12, lib/financeiro/perdas-dre).
  *   Juros, multa, desconto e tarifa entram na data da baixa, cada um na categoria padrão dele (22/12).
  * - Visão de caixa (realizado): as linhas realizadas do extrato do ano que mexem no saldo, sem transferência e sem
  *   saldo inicial (as mesmas do Fluxo de caixa realizado).
