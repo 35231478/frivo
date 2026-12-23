@@ -770,7 +770,9 @@ describe("onde a edição no contexto está ligada (telas de OS e de orçamento)
     expect(detalhe).toContain("<FichaOs os={os} central={central} mais onAtualizado={(d) => setOs((prev: any) => ({ ...prev, ...d }))} />");
     // (a nota sai junto com o faturamento, depois da fatura: docs/performance-abertura-telas.md)
     const paginaOs = fonte("app/(dashboard)/ordens/[id]/page.tsx");
-    expect(paginaOs).toContain("const fatura = await osJaFaturada(os.id);");
+    // (#1353: sem ver a cobrança, a fatura chega sem os valores)
+    expect(paginaOs).toContain("const faturaDaOs = await osJaFaturada(os.id);");
+    expect(paginaOs).toContain("const fatura = veCobranca ? faturaDaOs : faturaSemValor(faturaDaOs);");
     expect(paginaOs).toContain("osTemNotaEmitida(os.id, fatura?.id),");
     expect(paginaOs).toContain("const { fatura, notaEmitida, faturamento, nadaACobrar } = cobranca;");
     const equip = fonte("components/os/atividade-equipamentos.tsx");

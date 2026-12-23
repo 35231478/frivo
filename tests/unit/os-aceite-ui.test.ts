@@ -404,7 +404,7 @@ describe("Aceite no app do técnico (depois de concluir)", () => {
     falhaAoGuardar = true;
     await digitar(NOME, "João Pereira da Silva");
     await clicar($("[data-confirmar-aceite]"));
-    expect(texto($("[data-erro-aceite]"))).toBe("Não deu para guardar no aparelho (sem espaço?). Libere espaço e toque de novo.");
+    expect(texto($("[data-erro-aceite]"))).toBe("Não foi possível guardar no aparelho. Libere espaço e toque de novo.");
     expect($("[data-assinatura-cliente]")).toBeTruthy();
     expect(ditos).toEqual([]);
   });
@@ -459,10 +459,10 @@ describe("Aceite no app do técnico (depois de concluir)", () => {
     expect(ditos).toEqual([[semCanal, "info"]]);
     expect(texto($("[data-aceite-pedido]"))).toBe(semCanal);
     expect(aba.close).toHaveBeenCalledTimes(1);
-    respostas[ENVIAR] = { status: 403, corpo: { erro: "Esta OS não está atribuída a você. Fale com o escritório." } };
+    respostas[ENVIAR] = { status: 403, corpo: { erro: "Esta OS não está atribuída a este colaborador. Fale com o escritório." } };
     await abrir(); ditos.length = 0;
     await clicar($("[data-aceite-enviar]"));
-    expect(ditos).toEqual([["Esta OS não está atribuída a você. Fale com o escritório.", "erro"]]);
+    expect(ditos).toEqual([["Esta OS não está atribuída a este colaborador. Fale com o escritório.", "erro"]]);
     expect($("[data-aceite-pedido]")).toBeNull();
   });
 
@@ -495,7 +495,7 @@ describe("Confirmação pelo link público", () => {
     // jornada 20/12: o número da OS não quebra no hífen no iPhone
     expect(texto($("[data-aceite-rotulo-numero]"))).toBe("OS-123");
     expect($("[data-aceite-rotulo-numero]")?.className).toContain("whitespace-nowrap");
-    expect(texto($("[data-aviso-registro]"))).toBe("Ao confirmar, registramos seu nome, a data e a hora e o endereço IP desta confirmação.");
+    expect(texto($("[data-aviso-registro]"))).toBe("A confirmação registra nome, data, hora e endereço IP.");
     expect(texto($("[data-confirmar-aceite-publico]"))).toBe("Confirmo o recebimento do serviço");
     expect(texto($("[data-tenho-ressalva]"))).toBe("Tenho uma ressalva");
     expect($("[data-aceite-publico]")?.getAttribute("data-aceite-publico")).toBe("CONFIRMAR");

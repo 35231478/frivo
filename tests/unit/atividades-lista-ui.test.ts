@@ -79,11 +79,12 @@ describe("o alto da lista de Atividades", () => {
     expect(txt($('[data-etiqueta-filtro="clienteId"]'))).toBe("Cliente: Hospital (fictício)");
   });
 
-  it("Mais ações: Exportar para o Excel (com os filtros) e o Otimizador de rotas (abre a gaveta)", async () => {
+  it("Mais ações: Exportar para o Excel (com os filtros); o Otimizador de rotas no alto, como no Field (abre a gaveta)", async () => {
     await montar("situacao=AGENDADA");
     await clicar($("[data-cabecalho-lista] [data-mais-acoes]"));
     expect($("[data-menu-acoes] [data-exportar-atividades]")!.getAttribute("href")).toBe("/api/atividades/export?situacao=AGENDADA");
-    await clicar($("[data-menu-acoes] [data-otimizador]"));
+    expect($("[data-menu-acoes] [data-otimizador]")).toBeNull();
+    await clicar($("[data-cabecalho-lista] button[data-otimizador]")); // no alto da lista, como no Field (um clique)
     expect($("[data-otimizador-gaveta]")).not.toBeNull();
     expect(chamadas.some((u) => u.startsWith("/api/atividades/otimizador?"))).toBe(true);
   });

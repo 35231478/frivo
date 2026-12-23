@@ -7,6 +7,8 @@ import {
   ErroIA, LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso, responderPergunta,
 } from "@/lib/ia/assistente";
 import { ferramentasDisponiveis, iaLigada, MODULO_IA, type ContextoIA } from "@/lib/ia/ferramentas";
+import { conferirIaNoTeste } from "@/lib/assinatura/plano-da-empresa";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 
 /**
@@ -23,9 +25,12 @@ const corpoSchema = z.object({
   historico: z.array(z.object({ papel: z.enum(["usuario", "assistente"]), texto: z.string().max(20000) })).max(20).optional(),
 }).strict();
 
-async function contexto() {
+async function contexto(): Promise<ContextoIA | NextResponse> {
   const session = await auth();
-  if (!session?.user) return null;
+  if (!session?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  // O assistente é do painel (consulta a empresa toda): no app do técnico, como a busca do topo, não responde
+  const barrado = bloqueioPainelTecnico(session);
+  if (barrado) return barrado;
   const u = session.user;
   const ctx: ContextoIA = { empresaId: u.empresaId, usuarioId: u.id, permissoes: (u.permissoes ?? {}) as Permissoes, role: u.role, desligados: await modulosDesligados(u.empresaId) };
   return ctx;
@@ -34,7 +39,7 @@ async function contexto() {
 /** Estado do assistente para a tela: disponível? quais assuntos este perfil pode perguntar? */
 export async function GET() {
   const ctx = await contexto();
-  if (!ctx) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (ctx instanceof NextResponse) return ctx;
   // Módulo Frivo IA desligado: indisponível e sem assunto nenhum (a lista não vaza para quem não contratou)
   const ligada = iaLigada(ctx);
   return NextResponse.json({
@@ -45,7 +50,7 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   const ctx = await contexto();
-  if (!ctx) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (ctx instanceof NextResponse) return ctx;
   // O módulo é conferido antes de tudo: desligado, nenhuma pergunta chega à IA nem gasta nada
   if (!iaLigada(ctx)) return NextResponse.json({ erro: MSG_MODULO_DESLIGADO(MODULO_IA), modulo: MODULO_IA }, { status: 403 });
 
@@ -58,6 +63,9 @@ export async function POST(req: NextRequest) {
   if (!process.env.ANTHROPIC_API_KEY) {
     return NextResponse.json({ erro: "O Frivo IA está indisponível: a chave da Anthropic não está configurada." }, { status: 503 });
   }
+  // Teste grátis da assinatura do Frivo: o limite de uso da IA do plano (configurável no painel do dono)
+  const limiteDoTeste = await conferirIaNoTeste(ctx.empresaId);
+  if (limiteDoTeste) return NextResponse.json({ erro: limiteDoTeste }, { status: 429 });
   if ((await perguntasNaUltimaHora(ctx.usuarioId)) >= LIMITE_POR_HORA) {
     return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} perguntas por hora atingido. Tente mais tarde.` }, { status: 429 });
   }
@@ -65,6 +73,8 @@ export async function POST(req: NextRequest) {
   const inicio = Date.now();
   try {
     const resultado = await responderPergunta({ pergunta, historico, ctx });
+    // sem inventar (Fase 7): o número que a resposta cita e as ferramentas não trouxeram fica no log do servidor
+    if (resultado.semFonte?.length) console.warn("[frivo-ia] resposta com número sem fonte:", resultado.semFonte.join(", "));
     await registrarUso({ ctx, pergunta, resultado, duracaoMs: Date.now() - inicio });
     return NextResponse.json({ resposta: resultado.resposta, ferramentas: resultado.ferramentas, listas: resultado.listas ?? [], propostas: resultado.propostas ?? [] });
   } catch (e) {

@@ -26,7 +26,8 @@ const RAIZ = path.resolve(__dirname, "../..");
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 const email = vi.hoisted(() => ({ enviarMedicao: vi.fn(async () => ({ ok: true })) }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
-vi.mock("@/lib/email", () => ({ enviarMedicao: email.enviarMedicao, enviarBoleto: vi.fn(async () => ({ ok: true })), enviarConfirmacaoPagamento: vi.fn(async () => {}) }));
+// getEmailsCobranca: a prévia da NFS-e sugere os e-mails do cliente (#1338, lib/nfse/emails-server)
+vi.mock("@/lib/email", () => ({ getEmailsCobranca: vi.fn(async () => []), enviarMedicao: email.enviarMedicao, enviarBoleto: vi.fn(async () => ({ ok: true })), enviarConfirmacaoPagamento: vi.fn(async () => {}) }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
 
 const logar = (empresaId = "e1", permissoes = permissoesTotais()) => {

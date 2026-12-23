@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
+import { pode, type Permissoes } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { acertarVendaDoOrcamento } from "@/lib/estoque/venda-server";
+import { comEscopo, filtroOrcamentos } from "@/lib/escopo/proprios";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 
 type Params = { params: Promise<{ id: string }> };
@@ -11,6 +13,8 @@ export async function GET(_: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("ordens", "visualizar");
   if (guard.erro) return guard.resposta;
   const { session } = guard;
+  // Os orçamentos do cliente (com o valor) pedem Orçamentos › visualizar. A lista segue com o módulo desligado (histórico)
+  if (!pode(session.user!.permissoes as Permissoes, "orcamentos", "visualizar", session.user!.role)) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
   const empresaId = session.user!.empresaId;
   const { id } = await params;
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
@@ -23,12 +27,12 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
 
   const orcamentos = await prisma.orcamento.findMany({
-    where: {
+    where: comEscopo({
       empresaId,
       clienteId: os.clienteId,
       status: { in: ["RASCUNHO", "ENVIADO"] },
       ordensServico: { none: { ordemServicoId: id } },
-    },
+    }, filtroOrcamentos(session.user)),
     select: { id: true, codigo: true, nome: true, status: true, totalGeral: true },
     orderBy: { criadoEm: "desc" },
   });
@@ -44,6 +48,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   const semModulo = await exigirModuloNaApi(guard.session.user!.empresaId, "orcamentos");
   if (semModulo) return semModulo;
   const { session } = guard;
+  // Os orçamentos do cliente (com o valor) são do módulo Orçamentos: ver ou editar a OS não basta
+  const semOrcamentos = await exigirPermissao("orcamentos", "visualizar");
+  if (semOrcamentos.erro) return semOrcamentos.resposta;
   const empresaId = session.user!.empresaId;
   const { id } = await params;
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
@@ -54,7 +61,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const [os, orc] = await Promise.all([
     prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true, clienteId: true } }),
-    prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: { id: true, clienteId: true } }),
+    prisma.orcamento.findFirst({ where: comEscopo({ id: orcamentoId, empresaId }, filtroOrcamentos(session.user)), select: { id: true, clienteId: true } }),
   ]);
   if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
   if (!orc) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
@@ -83,6 +90,9 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const semModulo = await exigirModuloNaApi(guard.session.user!.empresaId, "orcamentos");
   if (semModulo) return semModulo;
   const { session } = guard;
+  // Os orçamentos do cliente (com o valor) são do módulo Orçamentos: ver ou editar a OS não basta
+  const semOrcamentos = await exigirPermissao("orcamentos", "visualizar");
+  if (semOrcamentos.erro) return semOrcamentos.resposta;
   const empresaId = session.user!.empresaId;
   const { id } = await params;
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
@@ -93,7 +103,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   if (!orcamentoId) return NextResponse.json({ erro: "Informe o orçamento" }, { status: 400 });
 
   // Garante que o orçamento e a OS são do tenant
-  const orc = await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: { id: true } });
+  const orc = await prisma.orcamento.findFirst({ where: comEscopo({ id: orcamentoId, empresaId }, filtroOrcamentos(session.user)), select: { id: true } });
   if (!orc) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
 
   await prisma.$transaction(async (tx) => {

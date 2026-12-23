@@ -1,7 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { textoQuantidade, usoDoProduto } from "@/lib/estoque/unidade-uso";
-import { movimentar } from "@/lib/estoque/servidor";
+import { ErroEstoque, movimentar } from "@/lib/estoque/servidor";
+import { bloqueiaSaidaSemEstoque } from "@/lib/estoque/bloqueio";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { arred, situacaoEstoque, type Situacao } from "@/lib/estoque/regras";
 import { aDevolver, faltaSeparar, pendenteDevolucao, planoSeparacao, precisaSeparar, produtosForaDaSeparacao, resumoSeparacao, situacaoDoMaterial, type EstadoSeparacao, type MaterialSeparavel, type ProdutoForaDaSeparacao, type SituacaoMaterial } from "@/lib/estoque/separacao";
@@ -188,6 +189,14 @@ export async function separarMateriais(empresaId: string, osId: string, usuarioI
 }
 
 /**
+ * Trava os materiais da OS até o fim da transação, ANTES de ler o que já foi separado, consumido ou devolvido: dois
+ * cliques ao mesmo tempo não lançam a mesma quantidade duas vezes no razão (o segundo lê o que o primeiro gravou).
+ */
+export async function travarMateriais(tx: Prisma.TransactionClient, osId: string) {
+  await tx.$queryRaw`SELECT id FROM os_materiais WHERE ordem_servico_id = ${osId} ORDER BY id FOR NO KEY UPDATE`;
+}
+
+/**
  * A separação dentro da transação de quem chama (Projetos O-3: a reserva para a obra cria o material na OS e separa na
  * MESMA transação). As mesmas regras de `separarMateriais`. null = OS não é da empresa.
  */
@@ -197,6 +206,7 @@ export async function separarNaTransacao(tx: Prisma.TransactionClient, empresaId
   {
     const os = await tx.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, numero: true, chamadoNumero: true } });
     if (!os) return null;
+    await travarMateriais(tx, osId);
     const materiais = await tx.osMaterial.findMany({ where: { id: { in: ids }, ordemServicoId: osId }, select: SELECT_MATERIAL });
     if (materiais.length !== ids.length) throw new ErroSeparacao("Material não pertence a esta OS.");
     const alvoDe = new Map(alvos.map((a) => [a.id, a.quantidade]));
@@ -204,6 +214,8 @@ export async function separarNaTransacao(tx: Prisma.TransactionClient, empresaId
     const feitos: string[] = [];
     let movimentos = 0;
     const agora = new Date();
+    // Lacunas de Compras e Estoque: a empresa que bloqueia saída sem estoque não separa além do saldo
+    const bloquearNegativo = await bloqueiaSaidaSemEstoque(empresaId, tx);
     // Ordem fixa (produto, id): duas separações com os mesmos produtos trancam na mesma ordem — sem deadlock
     for (const m of [...materiais].sort((a, b) => (a.produtoId ?? "").localeCompare(b.produtoId ?? "") || a.id.localeCompare(b.id))) {
       const plano = planoSeparacao(paraSeparavel(m), alvoDe.get(m.id)!);
@@ -213,7 +225,8 @@ export async function separarNaTransacao(tx: Prisma.TransactionClient, empresaId
         const r = await movimentar({
           empresaId, produtoId: m.produtoId!, operacao: plano.delta < 0 ? "RESERVA" : "ESTORNO_RESERVA", valor: Math.abs(plano.delta), usuarioId, refId: osId,
           observacao: `${plano.delta < 0 ? "Separação" : "Separação desfeita"} — ${rotuloDaOs(os.chamadoNumero ?? os.numero)} · ${m.descricao}`,
-        }, tx);
+          bloquearNegativo,
+        }, tx).catch((e) => { throw e instanceof ErroEstoque ? new ErroSeparacao(`${m.descricao}: ${e.message}`) : e; });
         movimentos++;
         if (r.aviso) avisos.push(`${m.descricao}: ${r.aviso}`);
       }

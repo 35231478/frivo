@@ -1,12 +1,14 @@
+import { modeloAtual } from "@/lib/relatorio-envio/modelo";
 import { Resend } from "resend";
 import { descricaoParaCobranca, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { aPagarDaFatura } from "@/lib/financeiro/retencoes";
 import { serieDaConta } from "@/lib/financeiro/serie";
 import { numeroDoOrcamentoParaOCliente } from "@/lib/orcamentos/proposta";
 import { TipoContato, TipoComunicacao, CanalComunicacao } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
 import { emailContatoPrincipal } from "@/lib/cliente/cobranca-destino";
-import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, textoPrazo, blocoPixDoBoleto, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
+import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, quadroDeValores, textoPrazo, blocoPixDoBoleto, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
 import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
 import { formatarCpfCnpj, formatarMoeda, formatarData, nomeMes } from "@/lib/utils";
 import { valoresDoRecibo } from "@/lib/financeiro/recibo";
@@ -61,6 +63,8 @@ export async function enviarEmail(empresaId: string, p: {
   para: string | string[];
   cc?: string[];
   variaveis: Record<string, string>;
+  /** Linhas de valor depois do texto (rótulo e valor; a última em destaque). Saem também no modelo que a empresa editou */
+  valores?: { rotulo: string; valor: string }[];
   referenciaId?: string;
   referenciaTipo?: string;
   /**
@@ -87,7 +91,8 @@ export async function enviarEmail(empresaId: string, p: {
   if (!empresa) return { ok: false, erro: "Empresa não encontrada." };
 
   const def = TEMPLATES_PADRAO.find((t) => t.tipo === p.tipo);
-  const tpl = await prisma.emailTemplate.findUnique({ where: { empresaId_tipo: { empresaId, tipo: p.tipo } } });
+  const salvo = await prisma.emailTemplate.findUnique({ where: { empresaId_tipo: { empresaId, tipo: p.tipo } } });
+  const tpl = salvo && modeloAtual(salvo);
   if (tpl && !tpl.ativo) return { ok: false, erro: "Template inativo." };
 
   const assuntoBase = tpl?.assunto ?? def?.assunto ?? "{{empresa_nome}}";
@@ -103,7 +108,7 @@ export async function enviarEmail(empresaId: string, p: {
   };
 
   const assunto = substituirVariaveis(assuntoBase, vars);
-  const corpoHtml = substituirVariaveisHtml(corpoBase, vars);
+  const corpoHtml = substituirVariaveisHtml(corpoBase, vars) + quadroDeValores(p.valores);
   const botaoUrl = def?.botaoVar ? vars[def.botaoVar] : undefined;
   const logo = await logoEmLinha(visual?.portalLogo || empresa.logo);
   const html = montarEmailHtml({ empresa: dadosEmpresa, corpoHtml, botaoLabel: botaoUrl ? def?.botaoLabel : undefined, botaoUrl: botaoUrl || undefined, cor: visual?.portalCorPrimaria, logoSrc: logo ? `cid:${CID_LOGO}` : null });
@@ -334,12 +339,13 @@ export async function enviarLembreteVencimento(contaReceberId: string): Promise<
   if (!c.cliente.emailReceberLembretes) return { ok: false, erro: "Cliente não recebe lembretes." };
   const dest = montarDestinatarios(await getEmailsCobranca(c.cliente), c.cliente);
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
-  const dias = Math.max(0, diasAteDiaCivil(c.dataVencimento) ?? 0);
+  const faltam = diasAteDiaCivil(c.dataVencimento) ?? 0, dias = Math.max(0, faltam);
   // "vence hoje", "amanhã", "em 3 dias" pronto para a frase; o número continua para os modelos editados pela empresa
+  // FX-28: a cobrança que já venceu sai como "em atraso" (antes, "vence hoje" semanas depois do vencimento)
   return enviarEmail(c.empresaId, {
-    tipo: "LEMBRETE_VENCIMENTO", para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
+    tipo: faltam < 0 ? "COBRANCA_ATRASO" : "LEMBRETE_VENCIMENTO", para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
     // O que falta pagar (o boleto sai pelo saldo quando já houve recebimento parcial)
-    variaveis: { cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—", dias_para_vencer: String(dias), prazo_vencimento: textoPrazo(dias), descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), link_boleto: linkBoletoDaConta(c) },
+    variaveis: { cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—", dias_em_atraso: String(Math.max(0, -faltam)), dias_para_vencer: String(dias), prazo_vencimento: textoPrazo(dias), descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), link_boleto: linkBoletoDaConta(c) },
   });
 }
 
@@ -356,7 +362,8 @@ export async function enviarLembreteRegua(contaReceberId: string, etapa: number)
   if (!dest) return { ok: false, erro: "O cliente não tem e-mail de cobrança.", semDestinatario: true };
   const dias = diasAteDiaCivil(c.dataVencimento) ?? 0;
   const r = await enviarEmail(c.empresaId, {
-    tipo: modeloDaEtapa(etapa), para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
+    // FX-28: o lembrete "no dia" que só sai no dia seguinte já é cobrança em atraso
+    tipo: dias < 0 ? "COBRANCA_ATRASO" : modeloDaEtapa(etapa), para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
     variaveis: {
       cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(saldoDaConta(c)),
       vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—",
@@ -389,9 +396,14 @@ export async function enviarMedicao(medicaoId: string): Promise<ResultadoEmail> 
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
   const ref = m.mes ? `${nomeMes(m.mes)}/${m.ano ?? ""}` : (m.numero ?? "");
   const link = m.tokenPublico ? `${baseUrl()}/medicao/${m.tokenPublico}` : "";
+  const pagar = aPagarDaFatura(m);
   const r = await enviarEmail(m.empresaId, {
     tipo: "MEDICAO_DISPONIVEL", para: dest.para, cc: dest.cc, referenciaId: m.id, referenciaTipo: "Medicao",
     variaveis: { cliente_nome: m.cliente.nomeFantasia ?? m.cliente.nome, mes_referencia: ref, valor: formatarMoeda(Number(m.valorLiquido)), link_documento: link },
+    valores: pagar ? [
+      { rotulo: "Valor da fatura", valor: formatarMoeda(pagar.fatura) }, { rotulo: "Impostos retidos", valor: `- ${formatarMoeda(pagar.retido)}` },
+      { rotulo: "Valor a pagar", valor: formatarMoeda(pagar.aPagar) },
+    ] : undefined,
   });
   // SEG-12: o link enviado vale 180 dias a partir deste envio (lib/publico/validade)
   if (r.ok && link) await prisma.medicao.update({ where: { id: m.id }, data: { linkEnviadoEm: new Date() } }).catch(() => {});

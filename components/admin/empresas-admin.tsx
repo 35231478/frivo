@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Building2, Check, CheckCircle2, Copy, KeyRound, Pencil, Plus, AlertCircle, X } from "lucide-react";
+import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -127,7 +128,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
   async function alterarSituacao(e: EmpresaDaLista) {
     const nome = e.nomeFantasia || e.nome;
     const ok = await confirmar(e.ativo
-      ? { mensagem: `Inativar ${nome}? Ninguém da empresa consegue entrar até ser reativada. Nenhum dado é apagado.`, perigo: true, confirmarTexto: "Inativar empresa" }
+      ? { mensagem: `Inativar ${nome}? O acesso da empresa fica bloqueado até a reativação. Nenhum dado é excluído.`, perigo: true, confirmarTexto: "Inativar empresa" }
       : { mensagem: `Reativar ${nome}? Os usuários ativos dela voltam a entrar.`, confirmarTexto: "Reativar empresa" });
     if (!ok) return;
     setMudando(e.id);
@@ -156,7 +157,11 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
   return (
     <div  data-admin-empresas>
       <PageHeader title="Empresas" description="As empresas que usam o Frivo. Área só do dono do Frivo." backHref="/dashboard"
-        actions={<Button type="button" onClick={() => { setAberto(true); erros.limparTudo(); }} data-nova-empresa><Plus className="w-4 h-4" aria-hidden /> Nova empresa</Button>} />
+        actions={<div className="flex flex-wrap gap-2">
+          {/* Assinatura do Frivo: os planos e a situação de cada empresa */}
+          <Link href="/admin/assinaturas" className="btn-secondary" data-link-assinaturas>Assinaturas</Link>
+          <Button type="button" onClick={() => { setAberto(true); erros.limparTudo(); }} data-nova-empresa><Plus className="w-4 h-4" aria-hidden /> Nova empresa</Button>
+        </div>} />
 
       {/* Resumo: o que importa de relance, antes da lista */}
       <dl className="mb-4 grid grid-cols-3 gap-3" data-resumo-empresas>

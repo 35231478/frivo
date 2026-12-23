@@ -17,6 +17,7 @@ import { NextRequest } from "next/server";
 const RAIZ = path.resolve(__dirname, "../..");
 const ROTAS = [
   "app/api/cron/arts/route.ts",
+  "app/api/cron/assinaturas/route.ts",
   "app/api/cron/municipios/route.ts",
   "app/api/cron/lembretes-pedido/route.ts",
   "app/api/cron/regua-cobranca/route.ts",
@@ -25,8 +26,10 @@ const ROTAS = [
   "app/api/cron/push/route.ts",
   "app/api/cron/faturar-contratos/route.ts",
   "app/api/cron/orcamentos-a-fazer/route.ts",
+  "app/api/cron/resumo-financeiro/route.ts",
   "app/api/cron/relatorios-agendados/route.ts",
   "app/api/cron/compras-recorrentes/route.ts",
+  "app/api/cron/ia-autonomia/route.ts",
   "app/api/fiscal/reconciliar/route.ts",
   "app/api/email/processar-lembretes/route.ts",
 ];

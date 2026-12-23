@@ -7,6 +7,7 @@ import {
   LABELS_STATUS_MEDICAO, CLASSE_STATUS_MEDICAO, LABELS_TIPO_MEDICAO,
 } from "@/lib/utils";
 import Link from "next/link";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { CalendarCheck, FileBarChart, Plus } from "lucide-react";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
 import { ORDEM_FATURAS, ORDEM_PADRAO_FATURAS } from "@/lib/listas/ordenacao";
@@ -121,7 +122,10 @@ export default async function MedicoesPage({
       <div className="card overflow-hidden">
         <ConteudoUrl>
           {medicoes.length === 0 ? (
-            <p className="text-center text-ink-subtle py-12" data-lista-vazia>Nenhuma fatura encontrada</p>
+            <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
+              <p className="text-sm text-ink-subtle">Nenhuma fatura encontrada</p>
+              <AcaoVazio rotulo="Nova fatura" href="/financeiro/faturas/nova" />
+            </div>
           ) : (
             <TabelaProUrl
               tela="medicoes"

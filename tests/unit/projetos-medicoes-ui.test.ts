@@ -291,6 +291,9 @@ describe("a aba Medições", () => {
     await abrirMedicao({ situacao: "APROVADA", podeEditar: false, podeExcluir: false, calculo: null, podeFaturar: true });
     respostas[`POST ${BASE}/m2/faturar`] = { status: 200, corpo: { contas: [] } };
     await clicar($("[data-faturar-medicao]"));
+    // D-24: o período (fevereiro) começa depois de hoje (30/12): avisa e deixa seguir
+    expect(texto($("[data-confirmacao]"))).toContain("O período começa em 01/02/2027, depois de hoje.");
+    await clicar($("[data-confirmar-sim]"));
     expect(pedidos.some((p) => p.metodo === "POST" && p.url === `${BASE}/m2/faturar`)).toBe(true);
   });
 

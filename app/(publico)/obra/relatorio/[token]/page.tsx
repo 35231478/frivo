@@ -68,7 +68,7 @@ export default async function RelatorioObraPublicoPage({ params, searchParams }:
       </main>
       <footer className="bg-white border-t border-surface-border py-5 text-center text-xs text-ink-subtle">
         <p>{r.empresa.nome}{r.empresa.email && ` · ${r.empresa.email}`}</p>
-        <p className="mt-1">Documento eletrônico — Frivo</p>
+        <p className="mt-1">Documento eletrônico</p>
       </footer>
     </div>
   );

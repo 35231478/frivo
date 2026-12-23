@@ -107,8 +107,8 @@ export default async function MedicaoObraPublicaPage({ params, searchParams }: {
               <div className="hidden md:grid grid-cols-[1fr_7rem_7rem_7rem_7rem_7rem] gap-2 text-xs text-ink-muted font-medium pb-1 border-b border-surface-border">
                 <span>Item</span><span className="text-right">Contratado</span><span className="text-right">Anterior</span><span className="text-right">Período</span><span className="text-right">Acumulado</span><span className="text-right">Saldo</span>
               </div>
-              {b.capitulos.map((c) => (
-                <div key={c.nome} data-capitulo-boletim={c.nome}>
+              {b.capitulos.map((c, k) => (
+                <div key={`${k}-${c.nome}`} data-capitulo-boletim={c.nome}>
                   {b.capitulos.length > 1 && <p className="pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-ink">{c.nome}</p>}
                   {c.linhas.map((l, i) => (
                     <div key={i} className="grid grid-cols-2 md:grid-cols-[1fr_7rem_7rem_7rem_7rem_7rem] gap-x-3 gap-y-1.5 border-t border-surface-border/60 py-2">
@@ -181,7 +181,7 @@ export default async function MedicaoObraPublicaPage({ params, searchParams }: {
       </main>
       <footer className="bg-white border-t border-surface-border py-5 text-center text-xs text-ink-subtle">
         <p>{b.empresa.nome}{b.empresa.email && ` · ${b.empresa.email}`}</p>
-        <p className="mt-1">Documento eletrônico — Frivo</p>
+        <p className="mt-1">Documento eletrônico</p>
       </footer>
     </div>
   );

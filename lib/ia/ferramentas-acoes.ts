@@ -13,6 +13,8 @@
  */
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { acharClientesIA, acharTecnicosIA } from "@/lib/ia/nomes-server";
+import { semAcento } from "@/lib/ia/entender";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { prepararExecucao } from "@/lib/os/abertura";
 import { chaveDiaBR, horaBR, instanteBR, inicioDiaBR } from "@/lib/fuso";
@@ -20,6 +22,8 @@ import { formatarMoeda } from "@/lib/utils";
 import { assinarProposta, type TipoAcao } from "@/lib/ia/acoes-token";
 import type { PropostaIA } from "@/lib/ia/proposta";
 import { escopoOs, filtroNumero, nomeCli, t, textoCurto, type ContextoIA, type Ferramenta } from "@/lib/ia/base";
+import { AUTONOMIA_DA_ACAO, MSG_NIVEL_SEM_PREPARO } from "@/lib/ia/autonomia";
+import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
 
 const PRIORIDADES = ["BAIXA", "NORMAL", "ALTA", "URGENTE"] as const;
 const ROTULO_PRIORIDADE: Record<string, string> = { BAIXA: "Baixa", NORMAL: "Normal", ALTA: "Alta", URGENTE: "Urgente" };
@@ -52,15 +56,10 @@ function selar(ctx: ContextoIA, tipo: TipoAcao, dados: Record<string, unknown>, 
 
 /** Cliente ativo da empresa pelo nome, nome fantasia ou documento. Um só, ou o igual ao digitado entre vários. */
 async function acharCliente(termo: string, ctx: ContextoIA) {
-  const lista = await prisma.cliente.findMany({
-    where: {
-      empresaId: ctx.empresaId, ativo: true,
-      OR: [{ nome: { contains: termo, mode: "insensitive" } }, { nomeFantasia: { contains: termo, mode: "insensitive" } }, { cpfCnpj: { contains: termo } }],
-    },
-    take: 6, orderBy: { nome: "asc" },
-    select: { id: true, nome: true, nomeFantasia: true },
-  });
-  const igual = lista.filter((c) => [c.nome, c.nomeFantasia].some((n) => n?.trim().toLowerCase() === termo.trim().toLowerCase()));
+  // Fase 7: a busca tolerante (sem acento, com erro de digitação); entre parecidos, a pessoa escolhe
+  const lista = await acharClientesIA(termo, ctx.empresaId, { take: 6, ativos: true });
+  const mesmo = (n: string | null) => !!n && semAcento(n.trim().toLowerCase()) === semAcento(termo.trim().toLowerCase());
+  const igual = lista.filter((c) => mesmo(c.nome) || mesmo(c.nomeFantasia));
   if (lista.length === 1 || igual.length === 1) return { cliente: igual.length === 1 ? igual[0] : lista[0] };
   if (!lista.length) return { erro: `Nenhum cliente ativo encontrado com "${t(termo, 60)}".` };
   return { escolher: "cliente", opcoes: lista.slice(0, 5).map((c) => nomeCli(c) ?? c.nome) };
@@ -68,11 +67,8 @@ async function acharCliente(termo: string, ctx: ContextoIA) {
 
 /** Técnico ativo da empresa pelo nome */
 async function acharTecnico(termo: string, ctx: ContextoIA) {
-  const lista = await prisma.tecnico.findMany({
-    where: { empresaId: ctx.empresaId, ativo: true, nome: { contains: termo, mode: "insensitive" } },
-    take: 6, orderBy: { nome: "asc" }, select: { id: true, nome: true },
-  });
-  const igual = lista.filter((x) => x.nome.trim().toLowerCase() === termo.trim().toLowerCase());
+  const lista = await acharTecnicosIA(termo, ctx.empresaId, { take: 6, ativos: true });
+  const igual = lista.filter((x) => semAcento(x.nome.trim().toLowerCase()) === semAcento(termo.trim().toLowerCase()));
   if (lista.length === 1 || igual.length === 1) return { tecnico: igual.length === 1 ? igual[0] : lista[0] };
   if (!lista.length) return { erro: `Nenhum técnico ativo encontrado com "${t(termo, 60)}".` };
   return { escolher: "técnico", opcoes: lista.slice(0, 5).map((x) => x.nome) };
@@ -245,6 +241,14 @@ async function prepararCobranca(i: z.infer<typeof entradaCobranca>, ctx: Context
   ], avisos);
 }
 
+
+/** Fase 6: o nível de autonomia da empresa. Abaixo de 2 o chat não prepara (0: a empresa desligou a ação) */
+export async function nivelBloqueia(ctx: ContextoIA, tipo: TipoAcao): Promise<Pendencia | null> {
+  const { niveis } = await autonomiaDaEmpresa(ctx.empresaId);
+  const n = niveis[AUTONOMIA_DA_ACAO[tipo]];
+  if (n >= 2) return null;
+  return { erro: n === 0 ? "A empresa desligou esta ação no Frivo IA." : MSG_NIVEL_SEM_PREPARO };
+}
 const proposta = "Só PREPARA: nada é gravado. A tela mostra a proposta e a pessoa confirma ou cancela lá.";
 
 export const FERRAMENTAS_ACOES: Ferramenta[] = [
@@ -266,7 +270,7 @@ export const FERRAMENTAS_ACOES: Ferramenta[] = [
       required: ["cliente", "descricao", "tecnico"],
     },
     exige: [["ordens", "criar"]],
-    executar: (i, ctx) => prepararOs(i, ctx),
+    executar: async (i, ctx) => (await nivelBloqueia(ctx, "criar_os")) ?? prepararOs(i, ctx),
   },
   {
     nome: "preparar_agendamento",
@@ -283,7 +287,7 @@ export const FERRAMENTAS_ACOES: Ferramenta[] = [
       required: ["os", "data", "hora"],
     },
     exige: [["ordens", "editar"]],
-    executar: (i, ctx) => prepararAgenda(i, ctx),
+    executar: async (i, ctx) => (await nivelBloqueia(ctx, "agendar_visita")) ?? prepararAgenda(i, ctx),
   },
   {
     nome: "preparar_cobranca",
@@ -302,11 +306,7 @@ export const FERRAMENTAS_ACOES: Ferramenta[] = [
     },
     exige: [["financeiro", "contasReceber"]],
     mostraValores: true,
-    executar: (i, ctx) => prepararCobranca(i, ctx),
+    executar: async (i, ctx) => (await nivelBloqueia(ctx, "criar_cobranca")) ?? prepararCobranca(i, ctx),
   },
 ];
 
-/** A ferramenta que prepara cada tipo: o Confirmar confere de novo a permissão dela */
-export const FERRAMENTA_DA_ACAO: Record<TipoAcao, string> = {
-  criar_os: "preparar_os", agendar_visita: "preparar_agendamento", criar_cobranca: "preparar_cobranca",
-};

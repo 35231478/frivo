@@ -1,9 +1,14 @@
+import { veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
+import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
+import { temModulo } from "@/lib/modulos/servidor";
+import { pode } from "@/lib/permissoes";
 import { SelecaoMassaProvider } from "@/components/acoes-massa/selecao";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import type { Metadata } from "next";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
-import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
+import { equivalenteEmMeses } from "@/lib/financeiro/contrato-previsao";
+import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { whereContratos } from "@/lib/listas/filtros";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ContratosListaClient } from "@/components/contratos/contratos-lista-client";
@@ -44,6 +49,11 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
   const sort = sp.sort && SORT_MAP[sp.sort] ? sp.sort : "dataInicio";
   const dir: "asc" | "desc" = sp.dir === "asc" ? "asc" : "desc";
 
+  // A lista é dos contratos: a cobrança e a OS de cada um, só para quem vê o financeiro e a OS (como na ficha)
+  const u = session.user;
+  const veCobrancas = veFinanceiroDoCliente((m, a) => pode(u.permissoes, m, a, u.role)) && (await temModulo(empresaId, "financeiro"));
+  const veOs = pode(u.permissoes, "ordens", "visualizar", u.role);
+
   const where = whereContratos(empresaId, sp, agora, diasAviso);
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
   const total = await prisma.contrato.count({ where });
@@ -60,12 +70,12 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       where,
       include: {
         cliente: { select: { id: true, nome: true, nomeFantasia: true, logo: true } },
-        ordensServico: { where: { previsaoConclusao: { gte: hoje } }, orderBy: { previsaoConclusao: "asc" }, take: 1, select: { id: true, numero: true, status: true, previsaoConclusao: true } },
+        ordensServico: { where: comEscopo({ previsaoConclusao: { gte: hoje } }, filtroOrdens(u)), orderBy: { previsaoConclusao: "asc" }, take: 1, select: { id: true, numero: true, status: true, previsaoConclusao: true } },
         // Próximo vencimento: a cobrança em aberto mais antiga (a previsão do contrato ou a conta já liberada)
         contasReceber: {
-          where: { status: { in: [...ABERTAS] }, dataVencimento: { not: null } },
+          where: { status: { in: [...ABERTAS] }, dataVencimento: { not: null }, excluidaEm: null },
           orderBy: [{ dataVencimento: "asc" }, { id: "asc" }], take: 1,
-          select: { id: true, dataVencimento: true, valor: true, status: true },
+          select: { id: true, dataVencimento: true, valor: true, valorRecebido: true, status: true },
         },
       },
       orderBy: [SORT_MAP[sort](dir), { id: "asc" }],
@@ -82,9 +92,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
     prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
   ]);
 
-  // D1: o valor é o de cada cobrança; no total, o equivalente por mês (trimestral R$ 900 = R$ 300/mês)
-  const porMes = (grupos: { periodicidade: string; _sum: { valorMensal: unknown } }[]) =>
-    Math.round(grupos.reduce((a, g) => a + Number(g._sum.valorMensal ?? 0) / passoCobranca(g.periodicidade), 0) * 100) / 100;
+  const porMes = (grupos: Parameters<typeof equivalenteEmMeses>[0]) => equivalenteEmMeses(grupos, 1);
   const qtd = (grupos: { _count: { _all: number } }[]) => grupos.reduce((a, g) => a + g._count._all, 0);
   const valorMensalAtivos = porMes(gAtivos);
   const cartoes = {
@@ -110,10 +118,10 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       dataFim: fim ? fim.toISOString() : null,
       status: c.status,
       vencido, vencendo,
-      proximoVencimento: c.contasReceber[0]?.dataVencimento
-        ? { id: c.contasReceber[0].id, data: c.contasReceber[0].dataVencimento.toISOString(), valor: Number(c.contasReceber[0].valor), status: c.contasReceber[0].status }
+      proximoVencimento: veCobrancas && c.contasReceber[0]?.dataVencimento
+        ? { id: c.contasReceber[0].id, data: c.contasReceber[0].dataVencimento.toISOString(), valor: saldoDaConta(c.contasReceber[0]), status: c.contasReceber[0].status }
         : null,
-      proximaOs: c.ordensServico[0]
+      proximaOs: veOs && c.ordensServico[0]
         ? { id: c.ordensServico[0].id, numero: c.ordensServico[0].numero, status: c.ordensServico[0].status, previsaoConclusao: c.ordensServico[0].previsaoConclusao?.toISOString() ?? null }
         : null,
     };
@@ -127,11 +135,13 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       pagina={pagina}
       porPagina={porPagina}
       somaMensalFiltrada={porMes(agregadoFiltrado)}
+      somaAnualFiltrada={equivalenteEmMeses(agregadoFiltrado, 12)}
       resumo={{
-        ativos: cartoes.ativos.q, valorMensalTotal: valorMensalAtivos, valorAnualTotal: valorMensalAtivos * 12,
+        ativos: cartoes.ativos.q, valorMensalTotal: valorMensalAtivos, valorAnualTotal: equivalenteEmMeses(gAtivos, 12),
         vencendo: cartoes.vencendo.q, vencidos: cartoes.vencidos.q, diasAviso, cartoes,
       }}
       hoje={hojeChave}
+      veCobrancas={veCobrancas}
       opcoesClientes={opcoesDeClientes(clientes)}
     />
     <BarraAcoesMassa />

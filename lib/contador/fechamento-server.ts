@@ -1,0 +1,239 @@
+/**
+ * O FECHAMENTO DO MÊS para o contador, no servidor: o que o pacote do mês (lib/contador/pacote-server) ganha além das
+ * notas, da DRE e da relação de contas.
+ *
+ *  - `arquivosDoFechamento`: as contas pagas e recebidas no mês (pela data da baixa), o extrato do mês de cada conta
+ *    financeira (com o saldo inicial e o final) e os comprovantes: o anexado no pagamento da despesa e os anexos das
+ *    contas pagas e recebidas no mês. O arquivo que não vem (armazenamento fora do ar) entra nas pendências;
+ *  - `conferenciaDoMes`: as contagens do que falta (lib/contador/fechamento, avisosDoFechamento).
+ *
+ * Multiempresa: toda consulta filtra pelo `empresaId` de quem pede; os pagamentos e recebimentos pela empresa da conta.
+ */
+
+import { prisma } from "@/lib/prisma";
+import type { ArquivoZip } from "@/lib/zip";
+import { lerBytes } from "@/lib/arquivos/servidor";
+import { arquivoDeDataUrl } from "@/lib/financeiro/comprovante";
+import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
+import { pessoaDaLinha, ROTULO_SITUACAO_EXTRATO } from "@/lib/financeiro/extrato";
+import { categoriaDaConta } from "@/lib/financeiro/categoria";
+import { relacaoContasDaEmpresa } from "@/lib/financeiro/relacao-contas-server";
+import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
+import { chipsDaUrl, diasDoMes, niveisDaUrl, rotuloMes, type ParamsRelacao } from "@/lib/financeiro/relacao-contas";
+import { desenharRelacaoContas, linhasPlanilha, titulosPlanilha } from "@/lib/financeiro/relacao-contas-exportar";
+import { desenharTabela, planilhaDaTabela } from "@/lib/relatorios/tabela-exportar";
+import type { LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
+import { gerarXlsx } from "@/lib/folha/planilha";
+import { chaveDiaCivil, chaveHojeBR, periodoInstanteBR } from "@/lib/fuso";
+import { nomeDeArquivo, nomeDoComprovante, type ContagensFechamento } from "@/lib/contador/fechamento";
+
+export interface CtxFechamento { empresa: string; logo: string | null; geradoEm: string }
+
+/** A conta financeira que não é cartão de crédito (o tipo é opcional: nulo é conta comum) */
+const SEM_CARTAO = [{ tipo: null }, { tipo: { not: "CARTAO_CREDITO" } }];
+const STATUS_NFSE_SEM_FIM = ["ENVIANDO", "PROCESSANDO", "REJEITADO", "INTERROMPIDO"];
+
+/** Sem nome nem valor: quem baixou não tem a permissão Custo de pessoal */
+export const PENDENCIA_FOLHA = "Comprovantes da folha de pagamento: fora do pacote, pedem a permissão Custo de pessoal";
+
+const brl = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+
+/** As contas financeiras que entram no extrato do mês: as ativas e as inativas que se mexeram no mês */
+async function contasDoMes(empresaId: string, instante: { gte?: Date; lt?: Date }) {
+  const contas = await prisma.contaBancaria.findMany({
+    where: { empresaId, OR: SEM_CARTAO },
+    select: { id: true, nome: true, ativo: true, saldoInicialEm: true },
+    orderBy: [{ ativo: "desc" }, { padrao: "desc" }, { nome: "asc" }],
+  });
+  if (contas.every((c) => c.ativo)) return contas;
+  const [pagos, recebidos] = await Promise.all([
+    prisma.pagamentoContaPagar.findMany({ where: { contaPagar: { empresaId }, estornadoEm: null, dataPagamento: instante, contaBancariaId: { not: null } }, select: { contaBancariaId: true }, distinct: ["contaBancariaId"] }),
+    prisma.contaReceberRecebimento.findMany({ where: { empresaId, estornadoEm: null, data: instante, contaBancariaId: { not: null } }, select: { contaBancariaId: true }, distinct: ["contaBancariaId"] }),
+  ]);
+  const mexidas = new Set([...pagos, ...recebidos].map((p) => p.contaBancariaId));
+  return contas.filter((c) => c.ativo || mexidas.has(c.id));
+}
+
+/** O extrato do mês de uma conta, como tabela (PDF e planilha): só o que aconteceu, do saldo inicial ao final */
+async function extratoDaConta(empresaId: string, conta: { id: string; nome: string }, mes: string, agora: Date, semFolha = false) {
+  const dias = diasDoMes(mes);
+  const e = await extratoDaEmpresa(empresaId, { de: dias.de, ate: dias.ate, ordem: "asc" }, agora, prisma, { contaTravada: conta.id, semFolha });
+  const categorias = await prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, cor: true, ativo: true } });
+  const linhas: LinhaTabela[] = [{ celulas: [brl(dias.de), "Saldo anterior", "", null, e.saldoAnterior], estilo: "secao" }];
+  let saldo = e.saldoAnterior, movimentos = 0, naoConciliados = 0;
+  for (const l of e.linhas) {
+    if (!l.realizada) continue;
+    const valor = l.tipo === "SAIDA" ? -l.valor : l.valor;
+    saldo = l.saldo;
+    // A conta começou no meio do mês (a data do saldo inicial): o saldo de partida aparece na data dele, não como movimento
+    if (l.origem === "SALDO_INICIAL") {
+      linhas.push({ celulas: [brl(l.dia), "Saldo inicial da conta", "", valor, saldo], estilo: "secao" });
+      continue;
+    }
+    movimentos++;
+    if (!l.conciliada) naoConciliados++;
+    const pessoa = pessoaDaLinha(l);
+    const cat = categoriaDaConta(l, categorias)?.nome;
+    linhas.push({
+      celulas: [
+        brl(l.dia), [l.parcela ? `${l.parcela} - ${l.descricao}` : l.descricao, pessoa].filter(Boolean).join(" · "),
+        [ROTULO_SITUACAO_EXTRATO[l.situacao], cat, l.conciliada ? "Conciliada" : null].filter(Boolean).join(" · "), valor, saldo,
+      ],
+    });
+  }
+  linhas.push({ celulas: [brl(dias.ate), "Saldo final", "", null, saldo], estilo: "total" });
+  const relatorio: RelatorioTabela = {
+    titulo: `Extrato - ${conta.nome}`,
+    filtros: [`Período: ${rotuloMes(mes)}`, `Conta: ${conta.nome}`, "Só o realizado (o que entrou e saiu da conta)"],
+    arquivo: `extrato-${nomeDeArquivo(conta.nome)}-${mes}`,
+    secoes: [{
+      titulo: "Extrato",
+      colunas: [
+        { titulo: "Data", largura: 12 }, { titulo: "Descrição", largura: 48 }, { titulo: "Situação", largura: 30 },
+        { titulo: "Valor", tipo: "valor" }, { titulo: "Saldo", tipo: "valor" },
+      ],
+      linhas,
+      vazio: "Nenhum movimento neste mês.",
+    }],
+  };
+  return { relatorio, movimentos, naoConciliados };
+}
+
+export interface ArquivosDoFechamento {
+  arquivos: ArquivoZip[];
+  pendencias: string[];
+  extratos: number;
+  comprovantes: number;
+}
+
+/**
+ * Os arquivos do fechamento (além das notas, da DRE e da relação pela competência, que o pacote já tinha).
+ * `semFolha` (o padrão, como em montarPacote): a relação e os extratos levam a linha "Folha de pagamento" com a soma, e os
+ * comprovantes e anexos da folha ficam fora (o arquivo tem o nome e o valor da pessoa), com o aviso no LEIA-ME.
+ */
+export async function arquivosDoFechamento(empresaId: string, mes: string, agora: Date, ctx: CtxFechamento, semFolha = true): Promise<ArquivosDoFechamento> {
+  const dias = diasDoMes(mes);
+  const instante = periodoInstanteBR(dias.de, dias.ate)!;
+  const arquivos: ArquivoZip[] = [];
+  const pendencias: string[] = [];
+
+  // As contas pagas e recebidas no mês, pela data da baixa
+  const params: ParamsRelacao = { mes, filtro: "baixa", lados: ["receber", "pagar"], ...chipsDaUrl({}), ...niveisDaUrl({}) };
+  const relacao = await relacaoContasDaEmpresa(empresaId, params, agora, semFolha);
+  const { pdf } = await desenharRelacaoContas({ relacao, params, empresa: ctx.empresa, logo: ctx.logo, geradoEm: ctx.geradoEm });
+  arquivos.push({ nome: `relatorios/contas-pagas-e-recebidas-${mes}.pdf`, bytes: pdf });
+  const planilha = gerarXlsx([{ nome: "Pagas e recebidas", linhas: [titulosPlanilha(params), ...linhasPlanilha(relacao)], larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16] }]);
+  arquivos.push({ nome: `relatorios/contas-pagas-e-recebidas-${mes}.xlsx`, bytes: new Uint8Array(planilha) });
+
+  // O extrato de cada conta financeira
+  const contas = await contasDoMes(empresaId, instante);
+  for (const c of contas) {
+    const { relatorio } = await extratoDaConta(empresaId, c, mes, agora, semFolha);
+    const { pdf: p } = await desenharTabela({ relatorio, empresa: ctx.empresa, logo: ctx.logo, geradoEm: ctx.geradoEm });
+    arquivos.push({ nome: `extratos/${relatorio.arquivo}.pdf`, bytes: p });
+    arquivos.push({ nome: `extratos/${relatorio.arquivo}.xlsx`, bytes: new Uint8Array(planilhaDaTabela(relatorio, ctx.geradoEm)) });
+  }
+
+  // Comprovantes: o do pagamento da despesa e os anexos das contas pagas e recebidas no mês
+  let comprovantes = 0;
+  const todosPagamentos = await prisma.pagamentoContaPagar.findMany({
+    where: { contaPagar: { empresaId }, estornadoEm: null, dataPagamento: instante },
+    select: {
+      id: true, dataPagamento: true, comprovante: true, contaPagarId: true,
+      contaPagar: { select: { descricao: true, fornecedor: true, _count: { select: { anexos: true } } } },
+    },
+    orderBy: { dataPagamento: "asc" },
+  });
+  const folha = await folhaOculta(empresaId, semFolha);
+  const pagamentos = todosPagamentos.filter((p) => !folha.has(p.contaPagarId));
+  if (todosPagamentos.some((p) => folha.has(p.contaPagarId) && (p.comprovante || p.contaPagar._count.anexos))) pendencias.push(PENDENCIA_FOLHA);
+  for (const p of pagamentos) {
+    if (!p.comprovante) continue;
+    const a = arquivoDeDataUrl(p.comprovante);
+    const pessoa = p.contaPagar.fornecedor;
+    if (!a) { pendencias.push(`Comprovante do pagamento de ${p.contaPagar.descricao} (${brl(chaveDiaCivil(p.dataPagamento))}): arquivo ilegível`); continue; }
+    arquivos.push({ nome: `comprovantes/pagas/${nomeDoComprovante({ dia: chaveDiaCivil(p.dataPagamento), pessoa, descricao: p.contaPagar.descricao, tipo: a.tipo, sufixo: "comprovante" })}`, bytes: new Uint8Array(a.bytes) });
+    comprovantes++;
+  }
+  const idsPagas = [...new Set(pagamentos.map((p) => p.contaPagarId))];
+  const diaPago = new Map(pagamentos.map((p) => [p.contaPagarId, chaveDiaCivil(p.dataPagamento)]));
+  if (idsPagas.length) {
+    const anexos = await prisma.contaPagarAnexo.findMany({
+      where: { empresaId, contaPagarId: { in: idsPagas } },
+      select: { id: true, nome: true, tipo: true, conteudo: true, chaveArquivo: true, contaPagarId: true, contaPagar: { select: { descricao: true, fornecedor: true } } },
+      orderBy: { criadoEm: "asc" },
+    });
+    for (const a of anexos) {
+      const bytes = await lerBytes(a);
+      const pessoa = a.contaPagar.fornecedor;
+      if (!bytes) { pendencias.push(`Anexo "${a.nome}" da despesa ${a.contaPagar.descricao}: arquivo indisponível agora`); continue; }
+      arquivos.push({ nome: `comprovantes/pagas/${nomeDoComprovante({ dia: diaPago.get(a.contaPagarId)!, pessoa, descricao: a.contaPagar.descricao, tipo: a.tipo, sufixo: a.nome.replace(/\.[^.]+$/, "") })}`, bytes });
+      comprovantes++;
+    }
+  }
+  const recebimentos = await prisma.contaReceberRecebimento.findMany({
+    where: { empresaId, estornadoEm: null, data: instante },
+    select: { contaReceberId: true, data: true },
+    orderBy: { data: "asc" },
+  });
+  const diaRecebido = new Map(recebimentos.map((r) => [r.contaReceberId, chaveDiaCivil(r.data)]));
+  if (diaRecebido.size) {
+    const anexos = await prisma.contaReceberAnexo.findMany({
+      where: { empresaId, contaReceberId: { in: [...diaRecebido.keys()] } },
+      select: { id: true, nome: true, tipo: true, conteudo: true, chaveArquivo: true, contaReceberId: true, contaReceber: { select: { descricao: true, cliente: { select: { nome: true, nomeFantasia: true } } } } },
+      orderBy: { criadoEm: "asc" },
+    });
+    for (const a of anexos) {
+      const bytes = await lerBytes(a);
+      const pessoa = a.contaReceber.cliente?.nomeFantasia || a.contaReceber.cliente?.nome;
+      if (!bytes) { pendencias.push(`Anexo "${a.nome}" da receita ${a.contaReceber.descricao}: arquivo indisponível agora`); continue; }
+      arquivos.push({ nome: `comprovantes/recebidas/${nomeDoComprovante({ dia: diaRecebido.get(a.contaReceberId)!, pessoa, descricao: a.contaReceber.descricao, tipo: a.tipo, sufixo: a.nome.replace(/\.[^.]+$/, "") })}`, bytes });
+      comprovantes++;
+    }
+  }
+
+  return { arquivos, pendencias, extratos: contas.length, comprovantes };
+}
+
+/** As contagens do que falta no mês (a tela mostra antes de baixar; o LEIA-ME repete) */
+export async function conferenciaDoMes(empresaId: string, mes: string, agora: Date = new Date()): Promise<ContagensFechamento> {
+  const dias = diasDoMes(mes);
+  const instante = periodoInstanteBR(dias.de, dias.ate)!;
+  const [pagamentos, recebimentos, nfseComProblema, recebidasSemXml, contas, importadas] = await Promise.all([
+    prisma.pagamentoContaPagar.findMany({
+      where: { contaPagar: { empresaId }, estornadoEm: null, dataPagamento: instante },
+      select: { comprovante: true, contaPagarId: true, contaPagar: { select: { categoriaId: true, _count: { select: { anexos: true } } } } },
+    }),
+    prisma.contaReceberRecebimento.findMany({
+      where: { empresaId, estornadoEm: null, data: instante },
+      select: { contaReceberId: true, contaReceber: { select: { categoriaId: true, categoria: true } } },
+    }),
+    prisma.notaFiscal.count({ where: { empresaId, status: { in: STATUS_NFSE_SEM_FIM }, criadoEm: instante } }),
+    prisma.notaRecebida.count({ where: { empresaId, dataEmissao: instante, xml: null } }),
+    prisma.contaBancaria.findMany({ where: { empresaId, ativo: true, OR: SEM_CARTAO }, select: { id: true, nome: true, saldoInicialEm: true } }),
+    prisma.extratoImportacao.findMany({ where: { empresaId }, select: { contaBancariaId: true }, distinct: ["contaBancariaId"] }),
+  ]);
+
+  // Despesa paga sem comprovante: nenhum pagamento dela no mês com comprovante, e a conta sem anexo
+  const porConta = new Map<string, boolean>();
+  for (const p of pagamentos) porConta.set(p.contaPagarId, (porConta.get(p.contaPagarId) ?? false) || !!p.comprovante || p.contaPagar._count.anexos > 0);
+  const pagasSemComprovante = [...porConta.values()].filter((tem) => !tem).length;
+
+  const semCatPagar = new Set(pagamentos.filter((p) => !p.contaPagar.categoriaId).map((p) => p.contaPagarId));
+  const semCatReceber = new Set(recebimentos.filter((r) => !r.contaReceber.categoriaId && !r.contaReceber.categoria).map((r) => r.contaReceberId));
+
+  // Não conciliado: só nas contas que já usam a conciliação (com extrato do banco importado)
+  let naoConciliados = 0;
+  const comConciliacao = new Set(importadas.map((i) => i.contaBancariaId));
+  for (const c of contas.filter((x) => comConciliacao.has(x.id))) naoConciliados += (await extratoDaConta(empresaId, c, mes, agora)).naoConciliados;
+
+  return {
+    mesAberto: mes >= chaveHojeBR(0, agora).slice(0, 7),
+    pagasSemComprovante,
+    semCategoria: semCatPagar.size + semCatReceber.size,
+    nfseComProblema,
+    recebidasSemXml,
+    naoConciliados,
+    contasSemSaldoInicial: contas.filter((c) => !c.saldoInicialEm).length,
+  };
+}

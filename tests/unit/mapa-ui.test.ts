@@ -228,33 +228,58 @@ describe("ao clicar no marcador", () => {
 });
 
 /* ═════════════════════════ consentimento ═════════════════════════ */
-describe("Equipes › App do colaborador: 'Rastrear localização dos técnicos'", () => {
+describe("Equipes › App do colaborador: a escolha única da localização do técnico", () => {
   const switchDe = (rotulo: string) => ($$("label").find((l) => l.textContent?.includes(rotulo))?.querySelector("button[role=switch]") ?? null) as HTMLButtonElement | null;
+  const modo = (m: string) => $(`[data-modo-localizacao="${m}"]`) as HTMLButtonElement;
+  const marcado = () => $$("[data-modo-localizacao]").filter((b) => b.getAttribute("aria-checked") === "true").map((b) => b.getAttribute("data-modo-localizacao"));
+  const digitarRaio = async (v: string) => {
+    const campo = $("[data-input-raio-chegada]") as HTMLInputElement;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(campo, v); campo.dispatchEvent(new Event("input", { bubbles: true })); });
+  };
+  const salvo = async () => { await clicar($("[data-salvar]")); return JSON.parse(fetchFalso.mock.calls.at(-1)![1].body); };
   async function abrir(inicial = CONFIG_APP_PADRAO) {
     const { AppColaboradorClient } = await import("@/components/equipes/app-colaborador-client");
     await montar(createElement(AppColaboradorClient, { inicial }));
   }
 
-  it("nasce DESLIGADO, numa seção própria, com o aviso de dado pessoal (LGPD) e de consentimento", async () => {
+  it("nasce em 'Só na chegada', com o aviso de dado pessoal (LGPD); sem chave solta de exigir ou de rastrear", async () => {
     await abrir();
-    const chave = switchDe("Rastrear localização dos técnicos")!;
-    expect(chave.getAttribute("aria-checked")).toBe("false");
-    expect($("[data-secao-localizacao]")!.contains(chave)).toBe(true);
+    expect(marcado()).toEqual(["SO_CHEGADA"]);
+    expect(($("[data-input-raio-chegada]") as HTMLInputElement).value).toBe("150");
     expect(texto($("[data-aviso-lgpd]"))).toBe("Localização é dado pessoal (LGPD). Ligue só depois de informar os colaboradores e ter o consentimento deles.");
-    // é outra chave, diferente de "Exigir localização ativa" (a trava do app)
-    expect(switchDe("Exigir localização ativa para usar o app")).not.toBe(chave);
+    expect(switchDe("Exigir localização ativa para usar o app")).toBeNull();
+    expect(switchDe("Rastrear localização dos técnicos")).toBeNull();
   });
 
-  it("ligar e salvar manda app_rastrear_localizacao = true; ligado, a tela avisa que o técnico vê o indicador", async () => {
+  it("'Acompanhar no mapa' liga o rastreio sem travar o app; o exigir aparece só ali", async () => {
     await abrir();
-    await clicar(switchDe("Rastrear localização dos técnicos"));
+    await clicar(modo("ACOMPANHAR"));
     expect(texto($("[data-aviso-lgpd]"))).toContain("o app mostra ao técnico que a localização está sendo compartilhada");
-    await clicar($("[data-salvar]"));
-    const [url, init] = fetchFalso.mock.calls[0];
-    expect([url, init.method]).toEqual(["/api/configuracoes", "PUT"]);
-    const corpo = JSON.parse(init.body);
-    expect(corpo.appRastrearLocalizacao).toBe(true);
-    expect(corpo.appExigirLocalizacao).toBe(false); // a outra chave não foi junto
+    expect(await salvo()).toMatchObject({ appRastrearLocalizacao: true, appExigirLocalizacao: false, appRaioChegadaM: 150 });
+    await clicar(switchDe("Exigir localização ativa para usar o app"));
+    expect(await salvo()).toMatchObject({ appRastrearLocalizacao: true, appExigirLocalizacao: true });
+    await clicar(modo("SO_CHEGADA")); // o exigir não fica ligado sem efeito
+    expect(await salvo()).toMatchObject({ appRastrearLocalizacao: false, appExigirLocalizacao: false, appRaioChegadaM: 150 });
+  });
+
+  it("'Não usar' desliga a pergunta da chegada; a distância digitada é a gravada e fora da faixa não salva", async () => {
+    await abrir();
+    await digitarRaio("");
+    expect(marcado()).toEqual(["SO_CHEGADA"]); // apagar para redigitar não muda a escolha
+    expect(($("[data-salvar]") as HTMLButtonElement).disabled).toBe(true);
+    await digitarRaio("10");
+    expect(texto($("[data-raio-invalido]"))).toBe("Use de 30 a 1000 metros.");
+    await digitarRaio("300");
+    expect(await salvo()).toMatchObject({ appRaioChegadaM: 300 });
+    await clicar(modo("NAO_USAR"));
+    expect($("[data-input-raio-chegada]")).toBeNull();
+    expect(await salvo()).toMatchObject({ appRastrearLocalizacao: false, appRaioChegadaM: 0 });
+  });
+
+  it("empresa com rastreio e sem a pergunta (0): abrir e salvar não muda nada", async () => {
+    await abrir({ ...CONFIG_APP_PADRAO, rastrearLocalizacao: true, exigirLocalizacao: true, raioChegadaM: 0 });
+    expect(marcado()).toEqual(["ACOMPANHAR"]);
+    expect(await salvo()).toMatchObject({ appRastrearLocalizacao: true, appExigirLocalizacao: true, appRaioChegadaM: 0 });
   });
 
   it("salvar sem mexer mantém desligado (não liga por engano)", async () => {

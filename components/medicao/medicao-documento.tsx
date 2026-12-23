@@ -1,3 +1,4 @@
+import { quebraDaLinha } from "@/components/documento/texto-corrido";
 import {
   formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone,
   LABELS_STATUS_MEDICAO, CLASSE_STATUS_MEDICAO, LABELS_TIPO_MEDICAO, nomeMes, cn,
@@ -7,7 +8,7 @@ import { faturaSemAprovacao } from "@/lib/faturamento/fatura-detalhe";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 import { rotuloDocumento } from "@/lib/documento";
 import { enderecoEmLinha, quantidadesAlinhadas } from "@/lib/orcamentos/proposta";
-import { baseRetencoes, calcularRetencoes, retencoesDaMedicao, type CampoRetencao } from "@/lib/financeiro/retencoes";
+import { aPagarDaFatura, baseRetencoes, calcularRetencoes, retencoesDaMedicao, type CampoRetencao } from "@/lib/financeiro/retencoes";
 
 interface ItemDoc {
   descricao: string;
@@ -39,6 +40,8 @@ export interface MedicaoDocumentoProps {
     descontoPercent: unknown;
     /** O valor da nota (bruto − desconto), antes das retenções na fonte */
     valorLiquido: unknown;
+    /** Impostos retidos na fonte: com eles, o destaque é o Valor a pagar, igual ao boleto */
+    valorRetencoes?: unknown;
     assinadoPor?: string | null;
     assinadoCpf?: string | null;
     assinaturaUrl?: string | null;
@@ -93,14 +96,13 @@ function n(v: unknown): number {
 export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: MedicaoDocumentoProps) {
   // PC2-12: aberta pelo portal, a medição é a fatura do cliente ("Fatura 9001", sem o prefixo do escritório)
   const comoFatura = !!medicao.avulsa || fatura;
-  const desconto = Math.min(
-    n(medicao.valorTotal),
-    n(medicao.descontoValor) + n(medicao.valorTotal) * (n(medicao.descontoPercent) / 100),
-  );
+  // O que o total tem a menos que a soma dos itens (o desconto em % já arredondado no centavo)
+  const desconto = Math.max(0, Math.round((n(medicao.valorTotal) - n(medicao.valorLiquido)) * 100) / 100);
 
   // As retenções na fonte saem no documento: o boleto e a conta a receber vêm pelo valor já descontado delas
   const ret = calcularRetencoes(baseRetencoes(medicao), retencoesDaMedicao(medicao));
   const liquido = n(medicao.valorLiquido);
+  const pagar = aPagarDaFatura({ valorLiquido: liquido, valorRetencoes: n(medicao.valorRetencoes) || ret.total });
   const qtds = quantidadesAlinhadas(medicao.itens.map((it) => n(it.quantidade)));
   const enderecoCliente = enderecoEmLinha(cliente);
   const contatoCliente = [cliente.telefone && formatarTelefone(cliente.telefone), cliente.email].filter(Boolean).join(" · ");
@@ -159,26 +161,27 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
       {/* Itens */}
       <div className="py-5">
         <p className="text-xs uppercase tracking-wider text-ink-muted mb-3 break-after-avoid">Itens</p>
-        {/* A tabela rola dentro do bloco no celular, sem alargar a página */}
+        {/* Celular: Qtd e Unitário vão para baixo da descrição e o Total fica à vista (antes a tabela rolava e o escondia) */}
         <div className="overflow-x-auto print:overflow-visible" data-itens-rolagem>
-        <table className="w-full min-w-[30rem] text-sm print:text-[11px]">
+        <table className="w-full text-sm print:text-[11px]">
           <thead className="[display:table-header-group]">
             <tr className="bg-surface-alt border-b border-surface-border print:[print-color-adjust:exact]">
               <th className="text-left px-3 py-2 font-semibold text-ink-muted text-xs uppercase">Descrição</th>
-              <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase w-16">Qtd</th>
-              <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase w-28">Unitário</th>
-              <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase w-32">Total</th>
+              <th className="hidden sm:table-cell text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase w-16">Qtd</th>
+              <th className="hidden sm:table-cell text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase w-28">Unitário</th>
+              <th className="text-right px-3 py-2 font-semibold text-ink-muted text-xs uppercase w-24 sm:w-32">Total</th>
             </tr>
           </thead>
           <tbody>
             {medicao.itens.map((it, i) => (
-              <tr key={i} className="border-b border-surface-border break-inside-avoid" data-linha-item>
-                <td className="px-3 py-2.5 print:py-1.5 text-ink">
+              <tr key={i} className={`border-b border-surface-border ${quebraDaLinha(it.descricao)}`} data-linha-item>
+                <td className="px-3 py-2.5 print:py-1.5 text-ink [overflow-wrap:anywhere]">
                   {it.descricao}
+                  <p className="sm:hidden text-xs text-ink-muted tabular-nums" data-qtd-unitario-celular>{qtds[i]} × {formatarMoeda(n(it.valorUnitario))}</p>
                   {it.observacao && <p className="text-xs text-ink-muted italic">{it.observacao}</p>}
                 </td>
-                <td className="px-3 py-2.5 print:py-1.5 text-right tabular-nums text-ink-muted whitespace-nowrap" data-qtd>{qtds[i]}</td>
-                <td className="px-3 py-2.5 print:py-1.5 text-right tabular-nums text-ink-muted whitespace-nowrap">{formatarMoeda(n(it.valorUnitario))}</td>
+                <td className="hidden sm:table-cell px-3 py-2.5 print:py-1.5 text-right tabular-nums text-ink-muted whitespace-nowrap" data-qtd>{qtds[i]}</td>
+                <td className="hidden sm:table-cell px-3 py-2.5 print:py-1.5 text-right tabular-nums text-ink-muted whitespace-nowrap">{formatarMoeda(n(it.valorUnitario))}</td>
                 <td className="px-3 py-2.5 print:py-1.5 text-right tabular-nums font-semibold text-ink whitespace-nowrap">{formatarMoeda(n(it.valorTotal))}</td>
               </tr>
             ))}
@@ -203,24 +206,33 @@ export function MedicaoDocumento({ medicao, empresa, cliente, fatura = false }: 
               </div>
             </>
           )}
-          <div className={desconto > 0 ? "flex justify-between pt-2 border-t-2 border-success-500/40" : "flex justify-between"}>
-            <span className="text-sm font-bold uppercase tracking-wider text-ink-muted">{desconto > 0 ? "Valor líquido" : "Total"}</span>
-            <span className="text-2xl font-bold tabular-nums text-success-700">{formatarMoeda(liquido)}</span>
-          </div>
-          {ret.total > 0 && (
-            <div className="space-y-2 pt-2" data-retencoes-documento>
-              {ret.linhas.map((l) => (
-                <div key={l.chave} className="flex justify-between gap-3 text-sm">
-                  <span className="text-ink-muted">{l.chave === "iss" ? l.rotulo : `${l.rotulo} retido`} ({l.aliquota.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%)</span>
-                  <span className="tabular-nums text-atrasado whitespace-nowrap">− {formatarMoeda(l.valor)}</span>
-                </div>
-              ))}
-              <div className="flex justify-between items-baseline gap-3 pt-2 border-t border-surface-border">
-                <span className="text-sm font-bold text-ink">Valor a pagar</span>
-                <span className="text-xl font-bold tabular-nums text-ink whitespace-nowrap" data-valor-a-pagar>{formatarMoeda(Math.round((liquido - ret.total) * 100) / 100)}</span>
+          {pagar && (
+            <>
+              <div className="flex justify-between text-sm" data-valor-fatura>
+                <span className="text-ink-muted">Valor da fatura</span>
+                <span className="tabular-nums text-ink">{formatarMoeda(pagar.fatura)}</span>
               </div>
-            </div>
+              <div className="flex justify-between text-sm" data-impostos-retidos>
+                <span className="text-ink-muted">Impostos retidos</span>
+                <span className="tabular-nums text-atrasado">- {formatarMoeda(pagar.retido)}</span>
+              </div>
+              {/* Cada imposto, quando a soma deles é o retido gravado (o que gerou a conta) */}
+              {ret.total === pagar.retido && (
+                <div className="space-y-1 pl-3" data-retencoes-documento>
+                  {ret.linhas.map((l) => (
+                    <div key={l.chave} className="flex justify-between gap-3 text-xs text-ink-muted">
+                      <span>{l.chave === "iss" ? l.rotulo : `${l.rotulo} retido`} ({l.aliquota.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%)</span>
+                      <span className="tabular-nums whitespace-nowrap">{formatarMoeda(l.valor)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
           )}
+          <div className={desconto > 0 || pagar ? "flex justify-between pt-2 border-t-2 border-success-500/40" : "flex justify-between"}>
+            <span className="text-sm font-bold uppercase tracking-wider text-ink-muted">{pagar ? "Valor a pagar" : desconto > 0 ? "Valor líquido" : "Total"}</span>
+            <span className="text-2xl font-bold tabular-nums text-success-700" data-valor-destaque data-valor-a-pagar={pagar ? "" : undefined}>{formatarMoeda(pagar ? pagar.aPagar : liquido)}</span>
+          </div>
         </div>
       </div>
 

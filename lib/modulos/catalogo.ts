@@ -208,7 +208,9 @@ const OPCIONAIS: ModuloCatalogo[] = [
     // Fornecedores mora em /financeiro, mas é de quem compra também (Compras, Estoque, OS)
     foraDoGate: ["/financeiro/fornecedores"],
     // "Antecipar reembolso" gera conta a pagar: é do módulo. Fiscal e folha são os módulos NFS-e e Custo de pessoal.
-    permissoes: [["financeiro", "visualizar"], ["financeiro", "medicoes"], ["financeiro", "contasReceber"], ["financeiro", "fluxoCaixa"], ["financeiro", "conciliar"], ["financeiro", "perdas"], ["financeiro", "anteciparReembolso"], ["financeiro", "encargosBoleto"]],
+    // Caçada NF-e N-3: "emitirNfe" (NF-e de produto) também é do módulo, como o botão do orçamento já conferia; antes as
+    // rotas /api/fiscal/nfe emitiam com o Financeiro desligado (nenhum módulo era dono da permissão)
+    permissoes: [["financeiro", "visualizar"], ["financeiro", "medicoes"], ["financeiro", "contasReceber"], ["financeiro", "fluxoCaixa"], ["financeiro", "conciliar"], ["financeiro", "perdas"], ["financeiro", "anteciparReembolso"], ["financeiro", "encargosBoleto"], ["financeiro", "emitirNfe"]],
   },
   {
     id: "fiscal", nome: "NFS-e", icone: "FileBadge", categoria: "financeiro", gateAtivo: true,
@@ -339,11 +341,11 @@ const OPCIONAIS: ModuloCatalogo[] = [
     permissoes: [["documentosEmpresa"]],
   },
 
-  // ── Licitações (fase 1): o quadro e o cartão de cada licitação. Nasce DESLIGADO; anda sozinho (sem vocabulário de
+  // ── Licitações: o quadro e a ficha de cada licitação, de ponta a ponta (edital, habilitação, planilha, disputa, ata). Nasce DESLIGADO; anda sozinho (sem vocabulário de
   // ramo) e pode ser vendido a quem não usa o resto do Frivo. A permissão é "licitacao" (ver lib/permissoes).
   {
     id: "licitacoes", nome: "Licitações", icone: "Gavel", categoria: "comercial", gateAtivo: true, padraoDesligado: true,
-    descricao: "O quadro das licitações: etapas, sessão, responsável, edital e o resultado com o motivo.",
+    descricao: "Edital lido com a página, prazos, certidões, planilha com BDI, disputa, contrato, ata e saldo.",
     aoDesligar: "As licitações cadastradas ficam guardadas; o quadro some do menu até religar.",
     rotas: ["/licitacoes", "/api/licitacoes"],
     permissoes: [["licitacao"]],

@@ -14,6 +14,7 @@
  *    Documento com cara de final e sem assinatura é pior do que documento nenhum.
  */
 
+import { formatarCep } from "@/lib/cep";
 import { prisma } from "@/lib/prisma";
 import { textoJornadaDoColaborador } from "@/lib/colaborador/jornada";
 import { formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
@@ -70,7 +71,7 @@ async function carregarColaborador(colaboradorId: string, empresaId: string) {
 function enderecoDe(c: Colaborador): string {
   const rua = [c.endereco, c.numero].filter(Boolean).join(", ");
   const local = [c.bairro, [c.cidade, c.estado].filter(Boolean).join("/")].filter(Boolean).join(" — ");
-  return [rua, c.complemento, local, c.cep].filter((p) => limpo(p)).join(" — ");
+  return [rua, c.complemento, local, limpo(c.cep) && `CEP ${formatarCep(limpo(c.cep))}`].filter((p) => limpo(p)).join(" — ");
 }
 
 /**

@@ -224,6 +224,8 @@ export const ROTULO_EVENTO_PEDIDO: Record<string, string> = {
   COTACAO_ATUALIZADA: "Cotação atualizada",
   COTACAO_ESCOLHIDA: "Cotação escolhida",
   COTACAO_DESCARTADA: "Cotação descartada",
+  RECEBIDO_SEM_NF: "Recebido sem NF",
+  DEVOLVIDO_FORNECEDOR: "Devolvido ao fornecedor",
 };
 
 // ───────────────────────── Concluir sem NF (decisão D20) ─────────────────────────
@@ -251,7 +253,7 @@ export const podeVincularNf = (user: Pick<UsuarioPedido, "role" | "permissoes">)
 
 /** Mensagem do WhatsApp para o fornecedor (com o link do PC) */
 export function mensagemFornecedor(p: { numero: string; empresa: string; contato?: string | null; prazo?: string | null; link: string }): string {
-  return `${saudacao(p.contato)}\n\nSegue o Pedido de Compra Nº ${p.numero} de ${p.empresa} para cotação${p.prazo ? ` (necessário até ${p.prazo})` : ""}:\n${p.link}\n\nInforme preço, validade e prazo de entrega.`;
+  return `${saudacao(p.contato)}\n\nSegue o pedido de compra Nº ${p.numero} de ${p.empresa} para cotação${p.prazo ? ` (necessário até ${p.prazo})` : ""}:\n${p.link}\n\nInforme o preço, a validade e o prazo de entrega de cada item.`;
 }
 
 // ───────────────────────── O pedido na tela (JSON da API e props da página) ─────────────────────────
@@ -259,8 +261,15 @@ export function mensagemFornecedor(p: { numero: string; empresa: string; contato
 export interface ItemPedidoTela {
   id: string; produtoId: string | null; produtoNome: string | null; descricao: string;
   quantidade: number; unidade: string; valorEstimado: number | null; valorReal: number | null;
-  /** já recebido pelas NFs vinculadas (unidade do produto) */
+  /** já recebido pelas NFs vinculadas e pelos recebimentos sem NF, menos o devolvido (unidade do produto) */
   recebido: number;
+}
+/** Lacunas de Compras e Estoque: um recebimento sem NF, os itens (com o que dá para devolver) e as parcelas */
+export interface RecebimentoDoPedidoTela {
+  id: string; criadoEm: string; usuarioNome: string | null; valorProdutos: number; frete: number; seguro: number; impostos: number;
+  outrasDespesas: number; desconto: number; valorTotal: number; observacao: string | null;
+  itens: { id: string; descricao: string; unidade: string; quantidade: number; devolvido: number; valorUnitario: number; custoUnitario: number }[];
+  contas: { id: string; numero: string; valorTotal: number; saldoRestante: number; status: string; dataVencimento: string | null }[];
 }
 /** Uma NF vinculada ao pedido e o que ela trouxe de cada item */
 export interface NotaDoPedidoTela {
@@ -282,6 +291,11 @@ export interface PedidoTela {
   itens: ItemPedidoTela[];
   eventos: EventoPedidoTela[];
   notas: NotaDoPedidoTela[];
+  recebimentos?: RecebimentoDoPedidoTela[];
+  /** Compras › gerenciar, com o pedido em aberto e fornecedor: receber sem NF */
+  podeReceber?: boolean;
+  /** Compras › gerenciar: devolver ao fornecedor o que veio no recebimento sem NF */
+  podeDevolver?: boolean;
   podeEditar: boolean;
   podeEnviar: boolean;
   /** Compras › gerenciar: desfazer o vínculo de uma NF */
