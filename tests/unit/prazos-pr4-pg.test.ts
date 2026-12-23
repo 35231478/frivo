@@ -110,6 +110,7 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 4: prazo de atendimento do contrat
     await prisma.usuario.createMany({ data: [
       { id: "uGestor", empresaId: "e1", nome: "Gabi Gestora", email: "g@x.com", senha: "x", role: "ADMIN" },
       { id: "uTec", empresaId: "e1", nome: "João Silva", email: "t@x.com", senha: "x", role: "TECNICO" },
+      { id: "uTec2", empresaId: "e1", nome: "Outro", email: "t2@x.com", senha: "x", role: "TECNICO" },
       { id: "uB", empresaId: "e2", nome: "Beto", email: "b@x.com", senha: "x", role: "ADMIN" },
     ] });
     await prisma.tecnico.create({ data: { id: "t1", empresaId: "e1", nome: "João Silva", cpf: "11122233344", telefone: "11999990000" } });
