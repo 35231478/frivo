@@ -191,7 +191,7 @@ describe.skipIf(!URL_PG)("F11: Buscar, lote, desfazer, extrato e automações (P
   it("extrato: o ícone de conciliada e o filtro Situação da conciliação (a transferência só do lado da conta)", async () => {
     const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
     const conc = await srv.movimentosConciliados("e1", [`r-${recA2}`, "te-t1", "ts-t1", "x-1"]);
-    expect([...conc].sort()).toEqual(["te-t1", `r-${recA2}`].sort());
+    expect([...conc.keys()].sort()).toEqual(["te-t1", `r-${recA2}`].sort());
     expect((await srv.movimentosConciliados("e2", [`r-${recA2}`, "te-t1"])).size).toBe(0);
 
     const todas = await extratoDaEmpresa("e1", { mes: "2026-12" }, AGORA, prisma);
@@ -240,7 +240,7 @@ describe.skipIf(!URL_PG)("F11: Buscar, lote, desfazer, extrato e automações (P
     expect(r.status).toBe(201);
     const id = r.json.id;
     expect((await chamar(`${BASE}/automacoes`, "GET")).json.automacoes).toEqual([
-      { id, tipo: "DESPESA", texto: "posto", descricao: "Combustível da frota", categoriaId: "catD", contraparteId: "f1", centroCustoId: null, ativo: true },
+      { id, tipo: "DESPESA", nome: null, texto: "posto", condicoes: [], ordem: 0, conciliar: false, descricao: "Combustível da frota", categoriaId: "catD", contraparteId: "f1", centroCustoId: null, ativo: true },
     ]);
     logar("e2");
     expect((await chamar(`${BASE}/automacoes`, "GET")).json.automacoes).toEqual([]);

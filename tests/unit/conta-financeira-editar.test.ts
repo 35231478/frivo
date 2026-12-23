@@ -52,7 +52,7 @@ describe("A página da conta (Editar da lista)", () => {
     expect(v).toMatch(/dados="informacoes"/);
     expect(v).toMatch(/dados="saldo"/);
     expect(v).toMatch(/foco=\{editando === "saldo" \? "saldo" : undefined\}/);
-    expect(v).toMatch(/saldoInicialParaAcertar\(/);
+    expect(v).toMatch(/<AcertarSaldo /);
     expect(v).toMatch(/excluirContaFinanceira\(/);
     expect(v).toMatch(/mudarAtivoConta\(/);
   });

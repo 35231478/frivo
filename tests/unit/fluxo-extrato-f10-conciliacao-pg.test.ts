@@ -131,7 +131,7 @@ describe.skipIf(!URL_PG)("F10: Conciliação bancária (PostgreSQL real)", () =>
 
   it("importar: entra uma vez; de novo, nada repete; arquivo errado e conta da outra empresa não passam", async () => {
     const r = await importar("c1", EXTRATO);
-    expect([r.status, r.json]).toEqual([201, { novos: 9, repetidos: 0, inicio: "2026-11-01", fim: "2026-12-09" }]);
+    expect([r.status, r.json]).toEqual([201, { importacaoId: expect.any(String), novos: 9, repetidos: 0, arquivados: 0, conciliados: 0, inicio: "2026-11-01", fim: "2026-12-09" }]);
     expect((await importar("c1", EXTRATO)).json).toMatchObject({ novos: 0, repetidos: 9 });
     expect((await importar("c1", "data;valor")).status).toBe(400);
     expect((await importar("c9", EXTRATO)).status).toBe(404);
@@ -235,7 +235,7 @@ describe.skipIf(!URL_PG)("F10: Conciliação bancária (PostgreSQL real)", () =>
   it("preferências: gravam por empresa", async () => {
     expect((await chamar(`${BASE}/preferencias`, "PUT", {}, { exata: true, aproximada: false })).status).toBe(200);
     expect((await chamar(`${BASE}/preferencias`, "GET")).json).toMatchObject({ exata: true, aproximada: false });
-    expect(await srv.preferenciasDaEmpresa("e2")).toEqual({ exata: true, aproximada: true });
+    expect(await srv.preferenciasDaEmpresa("e2")).toEqual({ exata: true, aproximada: true, conciliarExata: false, conciliarAproximada: false });
   });
 
   it("a conta com extrato importado não se exclui; a lista mostra as pendências", async () => {

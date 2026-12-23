@@ -6029,6 +6029,9 @@ model ExtratoItem {
   situacao        String    @default("PENDENTE")
   arquivadoPorId  String?   @map("arquivado_por_id")
   arquivadoEm     DateTime? @map("arquivado_em")
+  /// REPETIDA: arquivada sozinha na importação (mesma data, descrição e valor de uma linha que a conta já tinha, com
+  /// outro identificador do banco). Nulo = arquivada por uma pessoa
+  arquivadoMotivo String?   @map("arquivado_motivo")
   criadoEm        DateTime  @default(now()) @map("criado_em")
 
   empresa       Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
@@ -6058,6 +6061,11 @@ model Conciliacao {
   criadoEm        DateTime  @default(now()) @map("criado_em")
   desfeitaEm      DateTime? @map("desfeita_em")
   desfeitaPorId   String?   @map("desfeita_por_id")
+  /// Feita sozinha ao importar o extrato (o par de mesmo valor e data, ou a regra que cria o lançamento)
+  automatica      Boolean   @default(false)
+  /// O que a conciliação fez no Frivo: BAIXA (deu a baixa da conta em aberto) ou LANCAMENTO (criou o lançamento).
+  /// Nulo = só ligou. É por ele que o Desfazer das automáticas devolve cada lançamento a como estava
+  criou           String?
 
   empresa       Empresa                  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   extratoItem   ExtratoItem              @relation(fields: [extratoItemId], references: [id], onDelete: Cascade)
@@ -6081,6 +6089,9 @@ model ConciliacaoPreferencia {
   empresaId       String   @id @map("empresa_id")
   exata           Boolean  @default(true)
   aproximada      Boolean  @default(true)
+  /// Conciliar sozinho ao importar: o par exato e o aproximado. Desligado até a empresa ligar
+  conciliarExata      Boolean @default(false) @map("conciliar_exata")
+  conciliarAproximada Boolean @default(false) @map("conciliar_aproximada")
   atualizadoPorId String?  @map("atualizado_por_id")
   atualizadoEm    DateTime @updatedAt @map("atualizado_em")
 
@@ -6092,7 +6103,9 @@ model ConciliacaoPreferencia {
 
 /// Configurar conciliação › Automações (docs/fluxo-extrato/proposta.md, Parte 7, F11): quando a descrição da linha do
 /// banco contém o texto, o Novo lançamento já vem com a descrição, a categoria, o cliente/fornecedor e o centro de custo
-/// da regra. Por empresa; RECEITA vale para a linha de entrada, DESPESA para a de saída.
+/// da regra. Por empresa; RECEITA vale para a linha de entrada, DESPESA para a de saída. `condicoes` são até 10 (campo,
+/// operador e valor), todas precisam valer; sem elas (regra antiga), vale o `texto`. `ordem`: a menor vale primeiro.
+/// `conciliar`: ao importar, cria o lançamento e concilia sozinha.
 model ConciliacaoAutomacao {
   id            String   @id @default(cuid())
   empresaId     String   @map("empresa_id")
@@ -6104,6 +6117,10 @@ model ConciliacaoAutomacao {
   fornecedorId  String?  @map("fornecedor_id")
   centroCustoId String?  @map("centro_custo_id")
   ativo         Boolean  @default(true)
+  nome          String?
+  ordem         Int      @default(0)
+  condicoes     Json?
+  conciliar     Boolean  @default(false)
   criadoPorId   String?  @map("criado_por_id")
   criadoEm      DateTime @default(now()) @map("criado_em")
   atualizadoEm  DateTime @updatedAt @map("atualizado_em")

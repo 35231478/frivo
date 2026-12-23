@@ -159,7 +159,7 @@ describe("As telas", () => {
     expect(pg).toMatch(/if \(!p\("financeiro", "fluxoCaixa"\)\) redirect\("\/sem-permissao"\)/);
     expect(pg).toMatch(/extratoDaEmpresa\(empresaId, sp, agora, undefined, \{ contaTravada: id, semFolha: semFolhaPara\(u\) \}\)/);
     expect(pg).toMatch(/if \(!conta\) notFound\(\);/);
-    expect(pg).toMatch(/<ExtratoView\s+contaTravada=\{\{ id \}\}/);
+    expect(pg).toMatch(/<ExtratoView\s+contaTravada=\{\{ id, ver, dias:/);
     expect(pg).toMatch(/Movimentações/);
     const srv = ler("lib/financeiro/extrato-server.ts");
     expect(srv).toMatch(/opts\.contaTravada \? new Set\(contas\.some\(\(c\) => c\.id === opts\.contaTravada\) \? \[opts\.contaTravada\] : \[\]\)/);
@@ -172,7 +172,7 @@ describe("As telas", () => {
   it("o topo do detalhe: seletor de conta, Ações da conta com as duas do F9, o mês e o Saldo atual no Frivo", () => {
     const t = ler("components/financeiro/conta-financeira-topo.tsx");
     expect(t).toMatch(/Editar conta e integração/);
-    expect(t).toMatch(/Editar saldo inicial da conta/);
+    expect(t).toMatch(/Editar saldo da conta/);
     expect(t).toMatch(/Saldo atual no Frivo/);
     expect(t).toMatch(/<BarraPeriodo periodo=\{periodo\} navegar=\{navegar\} somenteMes rotulo="Mês" \/>/);
     expect(t).toMatch(/foco=\{editando === "saldo" \? "saldo" : undefined\}/);

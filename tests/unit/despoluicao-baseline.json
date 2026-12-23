@@ -10,7 +10,7 @@
   "termo": 9,
   "tom": 23,
   "fraseLonga": 14,
-  "orientacao": 13
+  "orientacao": 12
  },
  "totaisExcecoes": {
   "emoji": 0,
@@ -77,7 +77,6 @@
    "app/(publico)/qr/[token]/not-found.tsx": 1,
    "components/config/checklist-diario-config.tsx": 1,
    "components/financeiro/campos-recorrencia.tsx": 1,
-   "components/financeiro/conta-financeira-editar.tsx": 1,
    "components/fiscal/dados-fiscais-client.tsx": 1,
    "components/forms/cliente-form.tsx": 1,
    "components/ia/conversa-frivo-ia.tsx": 2,
