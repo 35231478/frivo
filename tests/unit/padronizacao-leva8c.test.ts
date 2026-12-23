@@ -287,7 +287,7 @@ describe("a leva não tocou no cálculo, na emissão nem nos vínculos", () => {
     // a foto é montada e gravada do mesmo jeito (o teste de PostgreSQL confere o conteúdo)
     expect(src).toContain("const { linhas } = await folhaAtual(empresaId, competencia);");
     expect(src).toContain("deleteMany({ where: { empresaId, competencia } })");
-    expect(src).toContain("prisma.folhaSnapshot.createMany({ data })");
+    expect(src).toContain("tx.folhaSnapshot.createMany({ data })");
     // o acréscimo é só contagem devolvida para o aviso da tela
     expect(src).toContain("comDados: linhas.filter((l) => !l.semDados).length,");
   });
