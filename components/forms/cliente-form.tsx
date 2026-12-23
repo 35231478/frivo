@@ -718,9 +718,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                 <Input {...regDocumento} onBlur={(e) => { void regDocumento.onBlur(e); void conferirExistente(e.target.value); }}
                   placeholder={tipoPessoa === "ESTRANGEIRA" ? "Passaporte ou identificação fiscal" : tipoPessoa === "FISICA" ? "000.000.000-00" : "00.000.000/0001-00"} valido={!erros.erroDe("cpfCnpj") && !!cnpjInfo} className="flex-1" />
                 {tipoPessoa === "JURIDICA" && (
-                  <Button type="button" variant="secondary" loading={buscandoCnpj} onClick={buscarCnpj} className="shrink-0" data-consultar-cnpj>
+                  <Button type="button" variant="secondary" loading={buscandoCnpj} onClick={buscarCnpj} aria-label="Consultar dados" className="shrink-0" data-consultar-cnpj>
                     {!buscandoCnpj && <Search className="w-4 h-4" />}
-                    <span className="ml-1">Consultar<span className="max-sm:sr-only"> dados</span></span>
+                    <span className="ml-1">Consultar<span className="max-sm:hidden"> dados</span></span>
                   </Button>
                 )}
               </div>
