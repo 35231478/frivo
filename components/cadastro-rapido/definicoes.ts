@@ -94,16 +94,6 @@ export const CLIENTE = {
     return { value: c.id, label: c.nomeFantasia ?? c.nome, descricao: c.nomeFantasia ? c.nome : undefined };
   },
   /**
-   * Lote 7 (auditoria Field): na Nova OS, com o cliente ao telefone, o despachante acha o cliente pelo número. O celular
-   * e o telefone vão ao lado do nome e entram na pesquisa (o fim do número já basta, como "1040").
-   */
-  opcaoComTelefone(c: { id: string; nome: string; nomeFantasia?: string | null; telefone?: string | null; celular?: string | null }): OpcaoCadastro {
-    const fones = [...new Set([c.celular, c.telefone].map((f) => f?.trim()).filter((f): f is string => !!f))];
-    const nome = c.nomeFantasia ? c.nome : undefined;
-    const descricao = [nome, ...fones].filter(Boolean).join(" · ");
-    return { value: c.id, label: c.nomeFantasia ?? c.nome, descricao: descricao || undefined };
-  },
-  /**
    * Editar no contexto (de dentro da OS e do orçamento): telefone, celular e e-mail do CADASTRO do cliente,
    * com os contatos logo abaixo. Muda em todo lugar — o painel diz isso. O resto fica no cadastro completo.
    */
