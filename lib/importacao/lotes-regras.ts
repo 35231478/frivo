@@ -124,12 +124,12 @@ export const NOMES_VINCULO: Record<string, string> = {
   notasCompra: "notas de compra", notasRecebidas: "notas recebidas", deParas: "vínculos com fornecedor", pedidosCompra: "pedidos de compra",
   orcamentoItens: "itens de orçamento", medicaoItens: "itens de medição", tabelaItens: "tabelas de preço", contratosPadrao: "contratos", contratoItens: "itens de contrato", itens: "itens",
   notasFiscaisItens: "notas fiscais", osItens: "itens de OS", materiais: "materiais do serviço", pedidoItens: "pedidos de compra",
-  movimentacoes: "movimentações de estoque", notaItens: "notas de compra", kitItens: "kits de produtos",
+  movimentacoes: "movimentações de estoque", notaItens: "notas de compra", kitItens: "kits de produtos", kit: "itens do kit",
   servicoMateriais: "materiais padrão de serviço", orcamentoMateriais: "materiais de orçamento", osMateriais: "materiais de OS",
   // NF-e de produto (PR1): a regra fiscal feita só para o produto segura o desfazer
   regrasFiscais: "regras fiscais",
   // Frente F (compras e estoque): variações do produto, cotações e pedidos de compra recorrentes
-  variacoes: "variações do produto", recorrenciaCompraItens: "pedidos de compra recorrentes",
+  variacoes: "variações do produto", produtos: "produtos", servicos: "serviços", recorrenciaCompraItens: "pedidos de compra recorrentes",
   cotacoesCompra: "cotações de compra", recorrenciasCompra: "pedidos de compra recorrentes",
   // Leva campo T4 (item 16): o material padrão por equipamento do serviço (sugestão do app ao concluir)
   materiaisEquipamento: "material padrão por equipamento", servicoMateriaisEquipamento: "material padrão por equipamento de serviço",
