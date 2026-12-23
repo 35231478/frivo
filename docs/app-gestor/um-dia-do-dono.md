@@ -58,3 +58,43 @@ Cada tarefa começa na Agenda, com a pessoa já dentro do Frivo. Conta como toqu
 tocar no campo para digitar. O calendário do aparelho conta três (abrir, dia, confirmar). A foto de teste tem 6,3 MB.
 O orçamento medido tem contato principal, e o fornecedor da foto já está cadastrado com categoria. Fornecedor novo pede a
 categoria: mais dois toques.
+
+## Antes e depois, em 390
+
+Antes à esquerda, depois à direita.
+
+**Caixa da manhã**
+
+![Caixa da manhã, antes e depois](../prints/app-gestor-celular/51-caixa-antes-depois-390.png)
+
+**Quem está em campo**
+
+![Quem está em campo, antes e depois](../prints/app-gestor-celular/52-em-campo-antes-depois-390.png)
+
+**Aprovar orçamento**
+
+![Aprovar orçamento, antes e depois](../prints/app-gestor-celular/53-orcamento-aprovar-antes-depois-390.png)
+
+**Aprovar despesa**
+
+![Aprovar despesa, antes e depois](../prints/app-gestor-celular/54-despesa-antes-depois-390.png)
+
+**Conta por foto**
+
+![Conta por foto, antes e depois](../prints/app-gestor-celular/55-conta-por-foto-antes-depois-390.png)
+
+**Receber e cobrar**
+
+![Receber e cobrar, antes e depois](../prints/app-gestor-celular/56-receber-cobrar-antes-depois-390.png)
+
+**Conferir e faturar**
+
+![Conferir e faturar, antes e depois](../prints/app-gestor-celular/57-conferir-faturar-antes-depois-390.png)
+
+**Trocar a visita de dia**
+
+![Trocar a visita de dia, antes e depois](../prints/app-gestor-celular/58-visita-amanha-antes-depois-390.png)
+
+**Resumo de hoje**
+
+![Resumo de hoje, antes e depois](../prints/app-gestor-celular/59-resumo-antes-depois-390.png)
