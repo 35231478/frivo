@@ -213,7 +213,7 @@ describe("Adicionar despesa (escritório), como no Field", () => {
     await escolher($('[data-campo-despesa="tipo"]'), "COMBUSTIVEL");
     await digitar($<HTMLInputElement>('input[data-campo-despesa="valor"]'), "100");
     await clicar($('[data-pagamento-despesa="EMPRESA"]'));
-    expect(txt($("[data-contador-observacao]"))).toBe("0/5000");
+    expect($("[data-contador-observacao]")?.textContent).toBe("0/5000");
     expect(chamadas.some((c) => c.url === "/api/despesas-campo/politica")).toBe(false);
     await clicar(lancar());
     expect($("[data-erro-despesa]")?.textContent).toBe("Escolha um colaborador ativo da empresa.");

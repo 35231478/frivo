@@ -64,7 +64,8 @@ async function montarVinculos(podeEditar = true) {
   const { VinculosAba } = await import("@/components/os/ficha/vinculos-aba");
   const onContagem = vi.fn();
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
-  await act(async () => { root.render(createElement(VinculosAba, { osId: "os1", os: OS, podeEditar, onContagem })); });
+  const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+  await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(VinculosAba, { osId: "os1", os: OS, podeEditar, onContagem }) })); });
   await esperar();
   return { onContagem };
 }
