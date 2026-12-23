@@ -38,7 +38,7 @@ export function ProjetoDocumentos({ projeto, podeEditar }: { projeto: ProjetoTel
     if (!sim) return;
     const res = await fetch(`${base}/${d.id}`, { method: "DELETE" }).catch(() => null);
     const j = await res?.json().catch(() => null);
-    if (!res?.ok) { toast(j?.erro ?? "Não foi possível excluir o documento.", "erro"); return; }
+    if (!res?.ok) { toast(j?.erro ?? "Não foi possível excluir o documento. Tente de novo.", "erro"); return; }
     toast("Documento excluído."); router.refresh();
   }
 

@@ -231,9 +231,10 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
     it("não aprova de novo, nem rascunho/recusado; validade vencida = 410 (vence hoje ainda aprova)", async () => {
       const o = await criar();
       expect((await aprovar(o.tokenPublico)).status).toBe(200);
-      expect((await aprovar(o.tokenPublico)).status).toBe(400);
-      for (const status of ["RASCUNHO", "REPROVADO", "CANCELADO"]) expect((await aprovar((await criar({ status })).tokenPublico)).status).toBe(400);
-      expect((await aprovar((await criar({ status: "REPROVADO", validadeEm: ONTEM })).tokenPublico)).status).toBe(400);
+      expect(await aprovar(o.tokenPublico)).toMatchObject({ status: 409, json: { erro: "Este orçamento já foi aprovado.", jaRespondido: true } });
+      expect((await aprovar((await criar({ status: "RASCUNHO" })).tokenPublico)).json.erro).toBe("Este orçamento está em revisão na empresa.");
+      expect((await aprovar((await criar({ status: "CANCELADO" })).tokenPublico)).status).toBe(400);
+      expect((await aprovar((await criar({ status: "REPROVADO", validadeEm: ONTEM })).tokenPublico)).status).toBe(409);
       const vencido = await criar({ validadeEm: ONTEM });
       expect((await aprovar(vencido.tokenPublico)).status).toBe(410);
       expect((await prisma.orcamento.findUnique({ where: { id: vencido.id } })).status).toBe("ENVIADO");
@@ -289,11 +290,11 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
       expect(await recusar(o.tokenPublico, { nome: "J" })).toMatchObject({ status: 400, json: { erro: "Informe seu nome." } });
       expect((await recusar(o.tokenPublico, { motivo: "x".repeat(1001) })).status).toBe(400);
       expect((await recusar(o.tokenPublico, { motivo: "x".repeat(1000) })).status).toBe(200);
-      expect((await recusar(o.tokenPublico)).status).toBe(400); // já recusado
-      expect((await recusar((await criar({ status: "APROVADO" })).tokenPublico)).status).toBe(400);
-      // Já respondido e com a validade vencida: "não disponível" (400), não "expirado"
-      expect(await recusar((await criar({ status: "APROVADO", validadeEm: ONTEM })).tokenPublico)).toMatchObject({ status: 400, json: { erro: "Este orçamento não está disponível para resposta" } });
-      expect((await recusar((await criar({ status: "RASCUNHO" })).tokenPublico)).status).toBe(400);
+      expect(await recusar(o.tokenPublico)).toMatchObject({ status: 409, json: { erro: "Este orçamento já foi recusado.", jaRespondido: true } });
+      expect((await recusar((await criar({ status: "APROVADO" })).tokenPublico)).status).toBe(409);
+      // Já respondido e com a validade vencida: diz o que aconteceu (409), não "expirado"
+      expect(await recusar((await criar({ status: "APROVADO", validadeEm: ONTEM })).tokenPublico)).toMatchObject({ status: 409, json: { erro: "Este orçamento já foi aprovado." } });
+      expect((await recusar((await criar({ status: "RASCUNHO" })).tokenPublico)).status).toBe(409);
       expect((await recusar((await criar({ validadeEm: ONTEM })).tokenPublico)).status).toBe(410);
       expect((await recusar("nao-existe")).status).toBe(404);
     });
@@ -301,7 +302,7 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
     it("aprovar e recusar ao mesmo tempo: só uma resposta vale", async () => {
       const o = await criar();
       const [a, b] = await Promise.all([aprovar(o.tokenPublico), recusar(o.tokenPublico)]);
-      expect([a.status, b.status].sort()).toEqual([200, 400]);
+      expect([a.status, b.status].sort()).toEqual([200, 409]);
       expect((await eventos(o.id)).filter((e: any) => e.tipo === "APROVADO" || e.tipo === "RECUSADO")).toHaveLength(1);
     });
   });

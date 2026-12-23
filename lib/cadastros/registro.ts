@@ -1,4 +1,5 @@
 import "@/lib/forms/zod-ptbr";
+import { GARANTIA_PECA_MESES_MAX } from "@/lib/garantia/regras";
 import { z } from "zod";
 import { diaIsoExiste } from "@/lib/datas/dia-existe";
 import { corDado } from "@/lib/ui/tokens";
@@ -558,7 +559,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     busca: ["nome", "descricao", "codigoOrigem"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
     soComCusto: ["margemVenda"],
     campos: [
-      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Gás R410A", caixa: "nome" },
+      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex.: Fluido R410A cilindro 11 kg", caixa: "nome" },
       { key: "descricao", label: "Descrição", tipo: "textarea" },
       { key: "unidade", label: "Unidade", tipo: "select", opcoes: UNIDADES_PRODUTO },
       // ESTOQUE-CONTAGEM (parte 2): opcional — estoca numa unidade, usa em outra (lib/estoque/unidade-uso)
@@ -579,6 +580,11 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "codigoOrigem", label: "Código de origem", placeholder: "Ex.: 004512", ajuda: "O código deste produto no sistema anterior, para achar pela busca. O código do Frivo continua sendo o número gerado." },
       // A17: opcionais. Com registro, o produto lançado na OS vira o "Produto aplicado" do relatório da atividade (R12)
       { key: "fabricante", label: "Fabricante", placeholder: "Ex.: Fabricante do produto" },
+      // Lote 8: a garantia da peça aparece no topo da OS quando o defeito volta (lib/garantia)
+      {
+        key: "garantiaFabricanteMeses", label: "Garantia do fabricante (meses)", tipo: "inteiro", placeholder: "Ex.: 12",
+        ajuda: "Opcional. Conta do dia em que a OS que usou a peça foi concluída. Se o defeito voltar, a garantia da peça aparece no topo da nova OS.",
+      },
       {
         key: "registro", label: "Registro (Anvisa/MAPA)", placeholder: "Ex.: 3.0000.0000.000-0",
         ajuda: "Opcional. Produto com registro lançado na OS aparece em \"Produto aplicado\" no relatório da atividade, com fabricante e registro. Na higienização, sem nenhum lançado, vale o padrão de Configurações › Impressão da OS.",
@@ -628,6 +634,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       valorPadrao: numero(), estoqueMinimo: numero({ inteiro: true }), controlaEstoque: booleanoPadraoVerdadeiro, variacaoAtributos: gravadoPorRotaPropria,
       localEstoque: textoOpcional(120), codigoOrigem: textoOpcional(60),
       fabricante: textoOpcional(120), registro: textoOpcional(60),
+      garantiaFabricanteMeses: numero({ inteiro: true }).refine((v) => v === null || v <= GARANTIA_PECA_MESES_MAX, `No máximo ${GARANTIA_PECA_MESES_MAX} meses.`),
       // Vínculo por id (da empresa e ativa — regra em especificos.ts); vazio = sem categoria
       categoriaProdutoId: textoOpcional(40),
       // Anotações 03/12: tabela de preço da empresa (regra em especificos.ts); vazio = todos os clientes
@@ -636,7 +643,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       uso: z.preprocess((v) => (vazio(v) ? undefined : v), z.enum(USOS, { errorMap: () => ({ message: "Uso inválido: Material ou Peça." }) }).optional()),
       // NF-e de produto (PR1): normalizados (só dígitos; EAN com o dígito verificador)
       ncm: ncmProduto, cest: cestProduto, origemMercadoria, unidadeTributavel, gtin: gtinProduto,
-    }, { descricao: null, unidade: "un", unidadeUso: null, fatorUso: null, valorPadrao: null, estoqueMinimo: null, controlaEstoque: true, categoriaProdutoId: null, localEstoque: null, codigoOrigem: null, fabricante: null, registro: null, tabelaExclusivaId: null, uso: USO_PADRAO, ncm: null, cest: null, origemMercadoria: null, unidadeTributavel: null, gtin: null }),
+    }, { descricao: null, unidade: "un", unidadeUso: null, fatorUso: null, valorPadrao: null, estoqueMinimo: null, controlaEstoque: true, categoriaProdutoId: null, localEstoque: null, codigoOrigem: null, fabricante: null, registro: null, garantiaFabricanteMeses: null, tabelaExclusivaId: null, uso: USO_PADRAO, ncm: null, cest: null, origemMercadoria: null, unidadeTributavel: null, gtin: null }),
   },
   servicos: {
     entidade: "servicos", modelo: "servico", massa: true, singular: "serviço", plural: "serviços", perguntarAoFechar: true,
@@ -1062,6 +1069,12 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         key: "orcamentoPelaSituacao", label: "Orçamento pela situação do equipamento", tipo: "booleano", grupo: GRUPO_APP_TIPO_OS,
         ajuda: "Sim: no Concluir do app, “Precisa de orçamento” já vem marcado quando algum equipamento ficou em Atenção ou Parado; o técnico pode desmarcar. Não: vem desmarcado.",
       },
+      {
+        // Menos toques (decisão do Edione, 22/12): a pergunta "Concluir com menos equipamentos?" (lib/tecnico/conferir-conclusao)
+        key: "avisarNaoAtendidos", label: "Avisar equipamentos não atendidos", tipo: "select", grupo: GRUPO_APP_TIPO_OS,
+        opcoes: [{ value: "", label: "Padrão" }, { value: "true", label: "Avisar" }, { value: "false", label: "Não avisar" }],
+        ajuda: "Avisar: no Concluir do app, pergunta “Concluir com menos equipamentos?” quando há equipamento do local sem registro ou menos que o previsto (preventiva, PMOC, higienização). Não avisar: conclui direto (conserto). Padrão: avisa quando o tipo exige equipamento. Equipamento da OS ainda a fazer avisa sempre.",
+      },
     ],
     colunas: [
       { key: "nome", label: "Tipo", formato: "cor-nome", ordenar: "nome" }, { key: "descricao", label: "Descrição", ordenar: "descricao", larga: true },
@@ -1082,11 +1095,13 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // Item 4 (2ª rodada do app): vazio = o padrão de fábrica (Sugerido; ligado)
       acompanhanteAoConcluir: z.preprocess((v) => (vazio(v) ? MODO_ACOMPANHANTE_PADRAO : v), z.enum(MODOS_ACOMPANHANTE, { errorMap: () => ({ message: "Acompanhado por, ao concluir: opção inválida." }) })),
       orcamentoPelaSituacao: booleanoPadraoVerdadeiro,
+      // Menos toques (22/12): vazio = null (o padrão pelo "exige equipamento"); "true"/"false" = a escolha da empresa
+      avisarNaoAtendidos: z.preprocess((v) => (vazio(v) ? null : v === "true" ? true : v === "false" ? false : v), z.boolean({ invalid_type_error: "Avisar equipamentos não atendidos: opção inválida." }).nullable()),
       // Item 16 (2ª rodada do app): fotos mínimas de antes e de depois por equipamento (0 a 10; vazio = o padrão de
       // fábrica, 1). Só pela API por enquanto (sem campo no formulário: a edição pela tela não mexe neles)
       fotosAntesMinimo: fotosMinimoSchema, fotosDepoisMinimo: fotosMinimoSchema,
     }, {
-      descricao: null, cor: corDado.azulForte, exigeEquipamento: true, prazoExecucaoDias: null, pedirOrcamento: false, materiaisAoConcluir: null,
+      descricao: null, cor: corDado.azulForte, exigeEquipamento: true, prazoExecucaoDias: null, pedirOrcamento: false, materiaisAoConcluir: null, avisarNaoAtendidos: null,
       fotosAntesMinimo: FOTOS_MINIMAS_PADRAO.antes, fotosDepoisMinimo: FOTOS_MINIMAS_PADRAO.depois,
     }),
   },

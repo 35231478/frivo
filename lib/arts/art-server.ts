@@ -11,6 +11,7 @@ import { decodificarDataUrl, type ArquivoValidado } from "@/lib/anexos-server";
 import { camposDoArquivo, criarComArquivo, guardar, type LinhaArquivo } from "@/lib/arquivos/servidor";
 import { diaCivilDeChave } from "@/lib/fuso";
 import { alvosDaArt, DIAS_AVISO_PADRAO, DIAS_LEMBRETE_PADRAO, situacaoDoTermino, type ArtInput, type ItemArtInput, type SituacaoArt } from "@/lib/arts/art";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 export class ErroArt extends Error {
   constructor(message: string, public status = 400, public campos?: Record<string, string>) { super(message); }
@@ -193,7 +194,7 @@ export async function editarArt(empresaId: string, id: string, d: ArtInput, arqu
   const atual = await prisma.art.findFirst({ where: { id, empresaId }, select: { clienteId: true, _count: { select: { pmocs: true, orcamentos: true, itens: true } } } });
   if (!atual) throw new ErroArt("ART não encontrada.", 404);
   if (atual.clienteId !== d.clienteId && (atual._count.pmocs || atual._count.orcamentos || atual._count.itens)) {
-    throw new ErroArt("A ART já está ligada a contratos, locais, PMOC ou orçamentos deste cliente: não dá para trocar o cliente.", 409, { clienteId: "Não dá para trocar o cliente de uma ART em uso." });
+    throw new ErroArt("A ART já está ligada a contratos, locais, PMOC ou orçamentos deste cliente: o cliente não muda. Cadastre outra ART.", 409, { clienteId: "ART em uso: o cliente não muda. Cadastre outra ART." });
   }
   await conferirRefs(prisma, empresaId, d);
   await numeroLivre(prisma, empresaId, d.numero, id);
@@ -220,14 +221,15 @@ export async function reabrirArt(empresaId: string, id: string): Promise<void> {
 }
 
 /** Exclui só a ART que ninguém usa (sem contrato, local, PMOC, orçamento ou renovação). A usada, encerra-se. */
-export async function excluirArt(empresaId: string, id: string): Promise<void> {
-  const a = await prisma.art.findFirst({ where: { id, empresaId }, select: { substituidaPorId: true, _count: { select: { pmocs: true, orcamentos: true, itens: true, anteriores: true, envios: true } } } });
+export async function excluirArt(empresaId: string, id: string, usuarioId?: string | null): Promise<void> {
+  const a = await prisma.art.findFirst({ where: { id, empresaId }, select: { numero: true, cliente: { select: { nome: true } }, substituidaPorId: true, _count: { select: { pmocs: true, orcamentos: true, itens: true, anteriores: true, envios: true } } } });
   if (!a) throw new ErroArt("ART não encontrada.", 404);
   const c = a._count;
   if (c.pmocs || c.orcamentos || c.itens || c.anteriores || c.envios || a.substituidaPorId) {
     throw new ErroArt("Esta ART já está em uso (contrato, local, PMOC, orçamento ou histórico). Use \"Encerrar\".", 409);
   }
   await prisma.art.delete({ where: { id } });
+  await registrarTrilha({ empresaId, usuarioId, grupo: "CLIENTE", acao: "Excluiu a ART", nome: a.numero, mudancas: [`Cliente: ${a.cliente.nome}`] });
 }
 
 async function conferirItem(tx: Tx, empresaId: string, clienteId: string, d: ItemArtInput) {

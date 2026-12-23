@@ -59,7 +59,7 @@ export function PagarFatura({ cartaoId, mes, aPagar, contas, contaPadraoId, hoje
       toast(MSG_PAGAR_FATURA.pago(rotuloMesFatura(mes)));
       setAberto(false);
       router.refresh();
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setSalvando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }
 
   return (

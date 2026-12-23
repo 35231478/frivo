@@ -24,6 +24,13 @@ const AGORA = new Date("2026-12-01T15:00:00.000Z");
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+/** Quem o cronograma manda avisar (o envio em si está em avisos-uma-vez-pg) */
+const avisos = vi.hoisted(() => ({ lista: [] as string[] }));
+vi.mock("@/lib/push/eventos", async (orig) => ({
+  ...(await orig<typeof import("@/lib/push/eventos")>()),
+  notificarOsCancelada: vi.fn(async (_e: string, os: string) => { avisos.lista.push(`cancelada ${os}`); }),
+  notificarReagendamento: vi.fn(async (_e: string, a: string) => { avisos.lista.push(`reagendada ${a}`); }),
+}));
 const como = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1") => {
   sessao.atual = { user: { id: empresaId === "e1" ? "uA" : "uB", name: "Gabriela (fictícia)", email: "g@x.exemplo", empresaId, role: "OPERADOR", permissoes, tecnicoId: null } };
 };
@@ -147,7 +154,9 @@ describe.skipIf(!URL_PG)("Projetos O-1, PR B — as OS da obra (PostgreSQL real)
       const previa = await chamar("reagendar", "POST", { id: obra, corpo: { confirmar: false } });
       expect(previa.json).toMatchObject({ criar: 0, mover: [], cancelar: [{ numero: os[2].numero, dia: "2026-12-03" }] });
       expect((await chamar("reagendar", "POST", { id: obra, corpo: { confirmar: true } })).json.campos).toEqual({ motivo: "Informe o motivo." });
+      expect(avisos.lista).toEqual([]); // a prévia não avisa ninguém
       const r = await chamar("reagendar", "POST", { id: obra, corpo: { confirmar: true, motivo: "Etapa encurtada pelo cliente" } });
+      await vi.waitFor(() => expect(avisos.lista).toEqual([`cancelada ${os[2].id}`]));
       expect(r.json.feito).toMatchObject({ movidas: 0, criadas: 0, canceladas: [os[2].numero] });
       const depois = await prisma.ordemServico.findMany({ orderBy: { previsaoConclusao: "asc" }, select: { status: true, historico: { select: { detalhes: true }, orderBy: { criadoEm: "desc" }, take: 1 } } });
       expect(depois.map((o: any) => o.status)).toEqual(["AGENDADA", "AGENDADA", "CANCELADA", "AGENDADA"]);

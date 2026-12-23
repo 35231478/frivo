@@ -22,6 +22,8 @@ import type { ComissaoRetrato } from "@/lib/tecnico/comissao";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
 import { horasSemDobra } from "@/lib/projetos/horas-simultaneas-server";
 import { retornoDiasDaEmpresa } from "@/lib/desempenho/retorno-dias-server";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { diferencas, valorDaTrilha } from "@/lib/auditoria/trilha";
 
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const DIA_MS = 86_400_000;
@@ -406,21 +408,37 @@ export async function tetosDaEmpresa(empresaId: string) {
 }
 
 /** Cria ou edita um teto: a pessoa/o cargo precisa ser da empresa e não pode haver dois tetos para o mesmo alvo. */
-export async function salvarTeto(empresaId: string, d: { quemTipo: "PESSOA" | "CARGO"; usuarioId?: string | null; cargoId?: string | null; valor: number; ativo?: boolean }, id?: string):
+export async function salvarTeto(empresaId: string, d: { quemTipo: "PESSOA" | "CARGO"; usuarioId?: string | null; cargoId?: string | null; valor: number; ativo?: boolean }, id?: string, usuarioId?: string | null):
   Promise<{ ok: true; id: string } | { ok: false; status: number; erro: string }> {
-  if (id && !(await prisma.comissaoTeto.findFirst({ where: { id, empresaId }, select: { id: true } }))) return { ok: false, status: 404, erro: "Teto não encontrado" };
+  const antes = id ? await tetoParaTrilha(empresaId, id) : null;
+  if (id && !antes) return { ok: false, status: 404, erro: "Teto não encontrado" };
   const dados = { quemTipo: d.quemTipo, usuarioId: d.quemTipo === "PESSOA" ? d.usuarioId ?? null : null, cargoId: d.quemTipo === "CARGO" ? d.cargoId ?? null : null, valor: round2(d.valor), ativo: d.ativo ?? true };
   const existe = dados.usuarioId ? await prisma.usuario.count({ where: { id: dados.usuarioId, empresaId } }) : await prisma.cargo.count({ where: { id: dados.cargoId ?? "", empresaId } });
   if (!existe) return { ok: false, status: 400, erro: MSG_TETO_REFERENCIA };
   const repetido = await prisma.comissaoTeto.count({ where: { empresaId, quemTipo: dados.quemTipo, usuarioId: dados.usuarioId, cargoId: dados.cargoId, ...(id ? { id: { not: id } } : {}) } });
   if (repetido) return { ok: false, status: 409, erro: MSG_TETO_REPETIDO };
-  if (id) { await prisma.comissaoTeto.update({ where: { id }, data: dados }); return { ok: true, id }; }
+  if (id) {
+    await prisma.comissaoTeto.update({ where: { id }, data: dados });
+    const depois = await tetoParaTrilha(empresaId, id);
+    const mudancas = diferencas([{ key: "nome", label: "Para" }, { key: "valor", label: "Valor", formato: "moeda" }, { key: "ativo", label: "Ativo", formato: "simnao" }], antes!, depois ?? {});
+    if (mudancas.length) await registrarTrilha({ empresaId, usuarioId, grupo: "COMISSAO", acao: "Alterou o teto de comissão de", nome: antes!.nome, mudancas });
+    return { ok: true, id };
+  }
   const t = await prisma.comissaoTeto.create({ data: { ...dados, empresaId }, select: { id: true } });
+  await registrarTrilha({ empresaId, usuarioId, grupo: "COMISSAO", acao: "Criou o teto de comissão de", nome: (await tetoParaTrilha(empresaId, t.id))?.nome, mudancas: [`Valor: ${valorDaTrilha(dados.valor, "moeda")}`] });
   return { ok: true, id: t.id };
 }
 
-export async function excluirTeto(empresaId: string, id: string): Promise<boolean> {
-  return (await prisma.comissaoTeto.deleteMany({ where: { id, empresaId } })).count > 0;
+export async function excluirTeto(empresaId: string, id: string, usuarioId?: string | null): Promise<boolean> {
+  const era = await tetoParaTrilha(empresaId, id);
+  if (!(await prisma.comissaoTeto.deleteMany({ where: { id, empresaId } })).count) return false;
+  await registrarTrilha({ empresaId, usuarioId, grupo: "COMISSAO", acao: "Excluiu o teto de comissão de", nome: era?.nome, mudancas: [`Valor: ${valorDaTrilha(era?.valor, "moeda")}`] });
+  return true;
+}
+
+async function tetoParaTrilha(empresaId: string, id: string) {
+  const t = await prisma.comissaoTeto.findFirst({ where: { id, empresaId }, select: { valor: true, ativo: true, usuario: { select: { nome: true } }, cargo: { select: { nome: true } } } });
+  return t && { nome: t.usuario?.nome ?? t.cargo?.nome ?? "—", valor: num(t.valor), ativo: t.ativo };
 }
 
 /* ───────── a revisão do retorno (Desempenho › Fechamento) ───────── */

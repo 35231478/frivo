@@ -29,7 +29,7 @@ export const ROTULO_SIMULTANEAS: Record<ModoSimultaneas, string> = {
 
 /** A explicação da opção em Equipes › App do colaborador */
 export const DICA_SIMULTANEAS =
-  "Quantas OS o técnico pode ter em andamento ao mesmo tempo. “A caminho” já conta. O local é o endereço de atendimento da OS. Em conflito, o app pede para pausar a outra OS.";
+  "Quantas OS o colaborador pode ter em andamento ao mesmo tempo. “A caminho” já conta. O local é o Local da OS. Em conflito, o app pede para pausar a outra OS.";
 
 /** Valor do banco (texto) → modo; estranho ou vazio = o padrão. */
 export function modoSimultaneas(v: unknown): ModoSimultaneas {

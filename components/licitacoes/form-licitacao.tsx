@@ -57,8 +57,8 @@ export function FormLicitacao({ inicial, pessoas, onSalvo, onCancelar }: {
     const r = await fetch(v.id ? `/api/licitacoes/${v.id}` : "/api/licitacoes", { method: v.id ? "PUT" : "POST", body: f }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setOcupado(false);
-    if (!r) { setErro("Erro de conexão: nada foi salvo."); return; }
-    if (!r.ok) { setErro(d?.erro ?? "Não foi possível salvar."); setErros(d?.campos ?? {}); return; }
+    if (!r) { setErro("Sem conexão: nada foi salvo. Tente de novo."); return; }
+    if (!r.ok) { setErro(d?.erro ?? "Não foi possível salvar. Tente de novo."); setErros(d?.campos ?? {}); return; }
     onSalvo();
   }
 

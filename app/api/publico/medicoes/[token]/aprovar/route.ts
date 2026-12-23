@@ -4,7 +4,12 @@ import { aprovacaoMedicaoSchema } from "@/lib/validations";
 import { aprovarMedicao } from "@/lib/faturamento/aprovar-medicao-server";
 import { ErroCobrancaMedicao } from "@/lib/financeiro-server";
 import { erroValidacaoPublica } from "@/lib/publico/erro-validacao";
+import { corpoJaRespondido } from "@/lib/publico/ja-respondido";
+import { agendarPush, notificarFaturaAprovada } from "@/lib/push/eventos";
 import { medicaoVencidaNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
+import { recusaPeloPortal } from "@/lib/portal/aprovar-pelo-portal-server";
+
+const JA_APROVADA = "Esta fatura já foi aprovada.";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -16,8 +21,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     include: { cliente: true },
   });
   if (!medicao) return NextResponse.json({ erro: "Medição não encontrada" }, { status: 404 });
+  // Caçada do portal P4-1: aberto pelo portal, vale a permissão "Aprovar faturas" do contato
+  const semPermissao = await recusaPeloPortal(medicao.empresaId, medicao.clienteId);
+  if (semPermissao) return semPermissao;
   if (await medicaoVencidaNoLink(medicao)) return respostaLinkVencido();
   if (medicao.status !== "AGUARDANDO_APROVACAO") {
+    // A resposta do primeiro envio pode ter se perdido na internet do cliente: a tela recarrega e mostra a aprovação
+    if (medicao.dataAprovacao && medicao.status !== "CANCELADA") return NextResponse.json(corpoJaRespondido(JA_APROVADA), { status: 409 });
     return NextResponse.json({ erro: "Esta medição não está disponível para aprovação" }, { status: 400 });
   }
 
@@ -33,7 +43,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     }
     throw e;
   }
-  if (!aprovada) return NextResponse.json({ erro: "Esta medição não está disponível para aprovação" }, { status: 400 });
+  // Outro envio aprovou no mesmo instante
+  if (!aprovada) return NextResponse.json(corpoJaRespondido(JA_APROVADA), { status: 409 });
+  agendarPush(() => notificarFaturaAprovada(medicao.empresaId, medicao.id));
 
   return NextResponse.json({ ok: true, status: aprovada.status });
 }

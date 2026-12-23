@@ -128,7 +128,7 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
       if (!r.ok) { toast(d.erro ?? "Não foi possível habilitar a competência.", "erro"); return; }
       onCompetencia?.(tecnicoId);
       toast("Competência habilitada — o colaborador já aparece na lista.", "sucesso");
-    } catch { toast("Erro de conexão.", "erro"); } finally { setHabilitando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setHabilitando(false); }
   }
   const porId = useMemo(() => new Map(tecnicos.map((t) => [t.id, t])), [tecnicos]);
   const temCompetencia = (id: string) => !tipoOsId || (porId.get(id)?.competencias ?? []).some((c) => c.id === tipoOsId);

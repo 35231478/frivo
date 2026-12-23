@@ -62,7 +62,7 @@ export async function aoAprovarOrcamento(empresaId: string, orcamentoId: string,
     }
   } catch (e) {
     console.error("[orcamento aprovado] OS automática", orcamentoId, e);
-    os = { feito: "nao", motivo: "Erro ao gerar a OS. Use Gerar OS." };
+    os = { feito: "nao", motivo: "Não foi possível gerar a OS. Use Gerar OS." };
   }
 
   let cobranca: PassoAutomatico;
@@ -79,7 +79,7 @@ export async function aoAprovarOrcamento(empresaId: string, orcamentoId: string,
     }
   } catch (e) {
     console.error("[orcamento aprovado] cobrança automática", orcamentoId, e);
-    cobranca = { feito: "nao", motivo: "Erro ao gerar a cobrança. Use Faturar." };
+    cobranca = { feito: "nao", motivo: "Não foi possível gerar a cobrança. Use Faturar." };
   }
 
   // O que a aprovação fez (ou por que não fez), na linha do tempo do orçamento

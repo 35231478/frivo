@@ -11,7 +11,7 @@ import { Campo } from "@/components/licitacoes/form-licitacao";
 import { FormEncerrar, FormEtapa } from "@/components/licitacoes/acoes-licitacao";
 import { formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { ROTULO_ETAPA, ROTULO_MOTIVO } from "@/lib/licitacoes/regras";
-import { numeroDe } from "@/lib/licitacoes/planilha";
+import { numeroDe, valorFinalDosLances } from "@/lib/licitacoes/planilha";
 import { Bloco, Dado, soNumero, type PropsAba } from "@/components/licitacoes/ficha/comum";
 
 const TOM_RESULTADO = { GANHA: "ok", PERDIDA: "atrasado", DESISTIDA: "previsto" } as const;
@@ -114,12 +114,18 @@ export function AbaDisputa({ f, podeEditar, acao, recarregar }: PropsAba) {
               {l.vencedor && <Dado rotulo="Vencedor">{l.vencedor}</Dado>}
               {l.valorVencedor != null && <Dado rotulo="Valor do vencedor">{formatarMoeda(l.valorVencedor)}</Dado>}
               {l.motivo && <Dado rotulo="Motivo">{ROTULO_MOTIVO[l.motivo as keyof typeof ROTULO_MOTIVO] ?? l.motivo}</Dado>}
+              {l.resultadoObs && (
+                <div className="col-span-2 sm:col-span-4" data-resultado-obs>
+                  <dt className="text-xs text-ink-muted">Observação</dt>
+                  <dd className="text-sm text-ink whitespace-pre-line break-words">{l.resultadoObs}</dd>
+                </div>
+              )}
             </dl>
           )}
       </Bloco>
 
       <Modal aberto={modal === "encerrar"} onFechar={() => setModal(null)} titulo={`Encerrar ${l.numero}`} tamanho="md">
-        {modal === "encerrar" && <FormEncerrar l={l} onCancelar={() => setModal(null)} onFeito={(m) => void feito(m)} />}
+        {modal === "encerrar" && <FormEncerrar l={{ ...l, valorProposta: valorFinalDosLances(f.lances) ?? l.valorProposta }} onCancelar={() => setModal(null)} onFeito={(m) => void feito(m)} />}
       </Modal>
       <Modal aberto={modal === "reabrir"} onFechar={() => setModal(null)} titulo={`Reabrir ${l.numero}`} tamanho="sm">
         {modal === "reabrir" && <FormEtapa l={l} tipo="reabrir" onCancelar={() => setModal(null)} onFeito={(m) => void feito(m)} />}

@@ -6,6 +6,7 @@
 import { textoPedidoNaNota } from "@/lib/pedido-cliente/regra";
 import { calcularOrcamento, repartir, round2, unitarioDoTotal, versaoCliente, type EntradaCalculo, type ItemCalculo } from "@/lib/orcamentos/calculo";
 import { medicaoJaAprovada } from "@/lib/faturamento/rotina-contratos";
+import { MSG_OS_GARANTIA_NAO_COBRA } from "@/lib/garantia/regras";
 
 /** "MED-21" → "21" (formato novo); "MED-2026-0012" → "2026-0012" (antigo) */
 export const numeroFatura = (numero: string) => numero.replace(/^MED-/, "");
@@ -41,8 +42,10 @@ export function motivoNaoFaturarOrcamento(o: { status: string; tipo: string }): 
 }
 
 /** Por que a OS não pode ser faturada pelo botão (null = pode) */
-export function motivoNaoFaturarOs(os: { status: string; contratoId?: string | null }): string | null {
+export function motivoNaoFaturarOs(os: { status: string; contratoId?: string | null; emGarantia?: boolean }): string | null {
   if (os.contratoId) return "OS de contrato: fature pela medição do contrato.";
+  // Lote 8: a OS de garantia não gera cobrança (lib/garantia/regras)
+  if (os.emGarantia) return MSG_OS_GARANTIA_NAO_COBRA;
   if (os.status !== "CONCLUIDA") return "Conclua a OS antes de faturar.";
   return null;
 }
@@ -297,7 +300,7 @@ export function validarParcial(f: { total: number; saldo: number }, pedido: Pedi
     return { ok: false, erro: "Informe o valor ou o percentual da parte a faturar." };
   }
   if (valor <= 0) return { ok: false, erro: "A parte a faturar precisa ser maior que zero." };
-  if (valor > saldo + 0.01) return { ok: false, erro: `A parte (${valor.toFixed(2)}) passa do saldo a faturar (${saldo.toFixed(2)}).` };
+  if (valor > saldo + 0.01) return { ok: false, erro: `A parte (R$ ${valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}) passa do saldo a faturar (R$ ${saldo.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}).` };
   if (valor > saldo) valor = saldo;
   return { ok: true, valor, percentual: percentualDoTotal(valor, total) };
 }

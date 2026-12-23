@@ -13,6 +13,7 @@ import { ContasReceberView, type ContaView, type ResumoReceber } from "@/compone
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { contarProximasEmAberto } from "@/lib/financeiro/recorrencia-receber-server";
 import { serieDoContrato } from "@/lib/financeiro/serie";
+import { emailDaEmpresaPronto } from "@/lib/financeiro/cobranca-email-server";
 import { contasDoFiltro } from "@/lib/listas/filtros";
 import { consultaNaOrdemReceber, filtroListaReceber, naOrdemDaConsulta, somaDoFiltroReceber } from "@/lib/financeiro/lista-receber-server";
 import { parteDaContaReceber } from "@/lib/financeiro/rateio-parte";
@@ -48,7 +49,7 @@ export default async function ContasReceberPage({
   // FIN-23: marcar as vencidas não segura mais a leitura (ia antes, em fila). A lista, os cards e os filtros já
   // tratam a A_RECEBER de vencimento passado como vencida (condStatusVisualReceber, statusVisualReceber); a marca
   // no banco é para as outras telas. PREVISTO não vira ATRASADO (C6/F5): regra única em marcarContasReceberVencidas.
-  const [, total, somaFiltrada, aggCards, clientes, categorias, integracao, empresa, centros, contaPadraoId, contasBancarias, recebidas, doTotal] = await Promise.all([
+  const [, total, somaFiltrada, aggCards, clientes, categorias, integracao, empresa, centros, contaPadraoId, contasBancarias, recebidas, doTotal, emailAtivo] = await Promise.all([
     marcarContasReceberVencidas(empresaId),
     prisma.contaReceber.count({ where }),
     // O total e o que falta receber no filtro (com categoria ou centro, só a parte filtrada da conta com rateio)
@@ -73,6 +74,8 @@ export default async function ContasReceberPage({
     prisma.contaReceber.groupBy({ by: ["status"], where: whereCard("RECEBIDO"), _sum: { valor: true, valorRecebido: true } }),
     // O do "Total": as contas pelo valor e, da renegociada, só o que já tinha entrado
     prisma.contaReceber.groupBy({ by: ["status"], where: whereCard("TOTAL"), _sum: { valor: true, valorRecebido: true } }),
+    // O "Enviar" da cobrança por e-mail (prova 22/12): só com o e-mail da empresa configurado
+    emailDaEmpresaPronto(empresaId),
   ]);
 
   const pagina = paginaValida(paginaPedida, porPagina, total);
@@ -95,7 +98,7 @@ export default async function ContasReceberPage({
           contrato: { select: { numero: true, dataInicio: true, dataFim: true, periodicidade: true } },
           projeto: { select: { numero: true } },
           projetoMedicao: { select: { numero: true } },
-          notasFiscais: { select: { status: true } },
+          notasFiscais: { select: { status: true, numero: true } },
           // Rateio (PR 3): as categorias da conta, com nome e cor, e os centros de cada linha
           rateios: {
             orderBy: [{ ordem: "asc" }, { id: "asc" }],
@@ -117,7 +120,7 @@ export default async function ContasReceberPage({
               numero: true, medicaoId: true, orcamentoId: true, contratoId: true, _count: { select: { renegociadas: true } },
               projetoId: true, projetoMedicaoId: true, projetoRetencao: true, projeto: { select: { numero: true } }, projetoMedicao: { select: { numero: true } },
               medicao: { select: { numero: true, avulsa: true, status: true } }, orcamento: { select: { codigo: true } }, contrato: { select: { numero: true } },
-              notasFiscais: { select: { status: true } },
+              notasFiscais: { select: { status: true, numero: true } },
             },
           },
         },
@@ -195,7 +198,7 @@ export default async function ContasReceberPage({
       centros={centros}
       contasBancarias={contasBancarias}
       interAtivo={!!integracao?.ativo || await adaptadorItau.ativo(empresaId)}
-      remetente={empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave } : undefined}
+      remetente={empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave, emailAtivo } : undefined}
       contaPadraoId={contaPadraoId}
       resumo={resumo}
       total={total}

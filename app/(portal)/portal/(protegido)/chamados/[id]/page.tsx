@@ -23,12 +23,15 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { comentariosExternosDaOs } from "@/lib/os/comentarios-externos-server";
 import { ResponderChamado } from "@/components/portal/responder-chamado";
 import { enderecoAnexoComentarioNoPortal, textoTamanho } from "@/lib/os/ficha/comentarios-externos";
+import { VideoDoChamado } from "@/components/portal/video-do-chamado";
+import { MARCA_VIDEO, enderecoDoVideo } from "@/lib/portal/video";
+import { armazenamentoLigado } from "@/lib/arquivos/armazenamento";
 import { linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
 
 export const metadata: Metadata = { title: "Portal — Chamado" };
 export const dynamic = "force-dynamic";
 
-export default async function PortalChamadoDetalhe({ params }: { params: Promise<{ id: string }> }) {
+export default async function PortalChamadoDetalhe({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ video?: string | string[] }> }) {
   const { id } = await params;
   const sessao = await requirePortalSession();
   if (!podeVerChamados(sessao)) return <SemAcesso />;
@@ -89,6 +92,14 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
   const fotos = os.origem === "PORTAL_CLIENTE"
     ? await prisma.osAnexo.findMany({ where: ondeFotosDoChamado(os), orderBy: { criadoEm: "asc" }, select: { id: true, nome: true } })
     : [];
+
+  // O vídeo que o cliente enviou (só id e nome; o arquivo sai pela rota) e se a empresa recebe vídeo (armazenamento ligado)
+  const [videos, aceitaVideo] = await Promise.all([
+    prisma.osAnexo.findMany({ where: { ordemServicoId: os.id, clientId: { startsWith: MARCA_VIDEO } }, orderBy: { criadoEm: "asc" }, select: { id: true, nome: true } }),
+    armazenamentoLigado(),
+  ]);
+  const enviaVideo = aceitaVideo && os.status !== "CANCELADA";
+  const videoFaltou = (await searchParams)?.video === "faltou";
 
   // Rodada 3 (PR 2): a linha do tempo pública, só com registros de verdade (lib/portal/linha-do-tempo.ts)
   const tiposDeVisita = await tiposDeVisitaProgramada(user.empresaId);
@@ -172,6 +183,17 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
                   // eslint-disable-next-line @next/next/no-img-element
                   <img key={f.id} src={enderecoFotoDoChamado(os.id, f.id)} alt={f.nome} loading="lazy" className="w-full h-28 object-cover rounded-lg border border-surface-border" data-foto-chamado />
                 ))}
+              </div>
+            </PortalSecao>
+          )}
+
+          {(videos.length > 0 || enviaVideo) && (
+            <PortalSecao titulo="Vídeo" apoio={videos.length || undefined}>
+              <div className="space-y-3">
+                {videos.map((v) => (
+                  <video key={v.id} src={enderecoDoVideo(os.id, v.id)} controls playsInline preload="metadata" aria-label={v.nome} className="w-full max-h-80 rounded-lg border border-surface-border bg-black" data-video-chamado />
+                ))}
+                {enviaVideo && <VideoDoChamado osId={os.id} faltou={videoFaltou} />}
               </div>
             </PortalSecao>
           )}

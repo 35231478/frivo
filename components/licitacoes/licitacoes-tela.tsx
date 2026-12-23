@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarClock, CheckSquare, ExternalLink, FileText, FolderOpen, MoveRight, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
+import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -206,6 +207,17 @@ export function LicitacoesTela({ podeCriar, podeEditar, podeExcluir }: { podeCri
               <ListaDeDatas itens={g.itens} onAbrir={setDatasDe} podeEditar={podeEditar} onMudou={() => void carregar()} />
             </section>
           ))
+      )}
+
+      {(aba === "datas" ? !todasDatas : !dados) && erroLista === null && (
+        <div className="flex flex-col gap-3 md:flex-row" role="status" aria-busy="true" aria-label="Carregando as licitações" data-carregando-licitacoes>
+          {[0, 1, 2].map((i) => (
+            <div key={i} className={`flex-col gap-2 rounded-lg bg-surface-alt p-2 md:flex-1 ${i ? "hidden md:flex" : "flex"}`}>
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-20 w-full" />
+            </div>
+          ))}
+        </div>
       )}
 
       {dados && aba === "abertas" && (

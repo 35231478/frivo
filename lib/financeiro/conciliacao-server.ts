@@ -13,6 +13,7 @@
  * Uma linha CONCILIADO cujo lançamento do Frivo deixou de valer (recebimento ou pagamento estornado, conta cancelada
  * ou excluída, transferência excluída) volta a contar como pendente: nada fica preso a um movimento que não existe.
  */
+import { lotesDeIds } from "@/lib/lotes-ids";
 import { escolhaMarcaTipo } from "@/lib/clientes/escolha";
 import { conferirEscolhaSemGravar, resolverEscolha } from "@/lib/clientes/escolha-server";
 import type { Permite } from "@/lib/clientes/perfis-server";
@@ -160,13 +161,28 @@ const nomeFornecedor = (c: Parameters<typeof fornecedorDaConta>[0]) => { const f
  * valor numa das quantias pedidas (em centavos, sem sinal; vazio = qualquer). A conta em aberto entra também quando
  * não tem conta gravada (quem concilia escolhe a conta, a do banco).
  */
+/** A data do saldo inicial da conta ("AAAA-MM-DD"), ou null quando ela não tem */
+async function inicioDoSaldo(empresaId: string, contaId: string, db: Db): Promise<string | null> {
+  const c = await db.contaBancaria.findFirst({ where: { id: contaId, empresaId }, select: { saldoInicialEm: true } });
+  return c?.saldoInicialEm ? chaveDiaCivil(c.saldoInicialEm) : null;
+}
+
 /** A conta a receber com boleto que ainda vale no banco (só lê o status; o boleto não muda aqui) */
 const boletoValendo = (c: { id: string; boletoStatus: string | null }) => (c.boletoStatus === "EMITIDO" ? c.id : null);
 
-export async function candidatosDaConta(empresaId: string, contaId: string, de: string, ate: string, quantias: number[] = [], db: Db = prisma, semFolha = false): Promise<CandidatoFrivo[]> {
+export async function candidatosDaConta(
+  empresaId: string, contaId: string, de: string, ate: string, quantias: number[] = [], db: Db = prisma, semFolha = false,
+  /** O dia da linha do banco (ou o 1º dia das linhas): dali em diante, o que já tinha entrado ou saído antes da data do
+   *  saldo inicial da conta não é par (já está no saldo inicial: na virada, o histórico trazido do sistema anterior) */
+  linhasDesde?: string,
+): Promise<CandidatoFrivo[]> {
   const faixa = { gte: diaGravado(somarDias(de, -1)), lt: diaGravado(somarDias(ate, 2)) };
   const serve = (valor: number) => !quantias.length || quantias.includes(cent(valor));
+  const inicio = linhasDesde ? await inicioDoSaldo(empresaId, contaId, db) : null;
+  const corte = inicio && linhasDesde! >= inicio ? inicio : null;
   const noDia = (d: Date) => { const k = chaveDiaCivil(d); return k >= de && k <= ate; };
+  // Só para o que já foi baixado (recebimento, pagamento, transferência); a conta em aberto pode ser baixada hoje
+  const realizadoNoDia = (d: Date) => noDia(d) && (!corte || chaveDiaCivil(d) >= corte);
   const [recebimentos, pagamentos, transferencias, receber, pagar] = await Promise.all([
     db.contaReceberRecebimento.findMany({
       where: {
@@ -214,19 +230,19 @@ export async function candidatosDaConta(empresaId: string, contaId: string, de: 
   const lista: CandidatoFrivo[] = [];
   for (const r of recebimentos) {
     const valor = reais(cent(dinheiroDoRecebimento(r)));
-    if (!noDia(r.data) || !serve(valor)) continue;
+    if (!realizadoNoDia(r.data) || !serve(valor)) continue;
     const c = r.contaReceber;
     lista.push({ chave: `r:${r.id}`, origem: "RECEBIMENTO", tipo: "ENTRADA", dia: chaveDiaCivil(r.data), valor, descricao: c.descricao, nome: nomeCliente(c.cliente), numero: c.numero, href: hrefContaReceber(c.id), contaBancariaId: contaId, boletoEmitidoContaId: boletoValendo(c) });
   }
   for (const p of pagamentos) {
     const valor = reais(cent(p.valor));
-    if (!noDia(p.dataPagamento) || !serve(valor)) continue;
+    if (!realizadoNoDia(p.dataPagamento) || !serve(valor)) continue;
     const c = p.contaPagar;
     lista.push({ chave: `p:${p.id}`, origem: "PAGAMENTO", tipo: "SAIDA", dia: chaveDiaCivil(p.dataPagamento), valor, descricao: c.descricao, nome: nomeFornecedor(c), numero: c.numero, href: hrefContaPagar(c.id), contaBancariaId: contaId, ...semNome(c.id) });
   }
   for (const t of transferencias) {
     const valor = reais(cent(t.valor));
-    if (!noDia(t.data) || !serve(valor)) continue;
+    if (!realizadoNoDia(t.data) || !serve(valor)) continue;
     const entra = t.contaDestinoId === contaId;
     lista.push({
       chave: `t:${t.id}`, origem: "TRANSFERENCIA", tipo: entra ? "ENTRADA" : "SAIDA", dia: chaveDiaCivil(t.data), valor, descricao: t.descricao,
@@ -277,7 +293,7 @@ export async function conciliacaoDaConta(empresaId: string, contaId: string, dia
   const linhas = itens.map(linhaDaTela);
   const quantias = [...new Set(linhas.map((l) => Math.abs(cent(l.valor))))];
   const candidatos = linhas.length
-    ? await candidatosDaConta(empresaId, contaId, somarDias(dias.de, -DIAS_APROXIMADA), somarDias(dias.ate, DIAS_APROXIMADA), quantias, db, semFolha)
+    ? await candidatosDaConta(empresaId, contaId, somarDias(dias.de, -DIAS_APROXIMADA), somarDias(dias.ate, DIAS_APROXIMADA), quantias, db, semFolha, dias.de)
     : [];
   const pares = paresSugeridos(linhas, candidatos, preferencias);
   const sugestoes = await sugestoesDasLinhas(empresaId, linhas.filter((l) => !pares.has(l.id)), db);
@@ -687,7 +703,7 @@ export async function buscarLancamentos(empresaId: string, itemId: string, filtr
   if (!item) return null;
   const linha = linhaDaTela(item);
   const entrada = cent(item.valor) > 0;
-  const todos = await candidatosDaConta(empresaId, item.contaBancariaId, filtro.de, filtro.ate, [], db, semFolha);
+  const todos = await candidatosDaConta(empresaId, item.contaBancariaId, filtro.de, filtro.ate, [], db, semFolha, chaveDiaCivil(item.data));
   const t = (filtro.q ?? "").trim().toLowerCase();
   const sem = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const candidatos = todos
@@ -727,17 +743,16 @@ export async function movimentosConciliados(empresaId: string, ids: string[], db
     if (m?.recebimentoId) rec.push(m.recebimentoId); else if (m?.pagamentoId) pag.push(m.pagamentoId); else if (m?.transferenciaId) tra.push(m.transferenciaId);
   }
   if (!rec.length && !pag.length && !tra.length) return new Set();
-  const ligs = await db.conciliacao.findMany({
-    where: {
-      empresaId, ...LIGACAO_VALENDO,
-      OR: [
-        ...(rec.length ? [{ recebimentoId: { in: [...new Set(rec)] } }] : []),
-        ...(pag.length ? [{ pagamentoId: { in: [...new Set(pag)] } }] : []),
-        ...(tra.length ? [{ transferenciaId: { in: [...new Set(tra)] } }] : []),
-      ],
-    },
+  // Em lotes (lib/lotes-ids): com anos de extrato, a lista de ids passa do limite de parâmetros do PostgreSQL
+  const consultas = [
+    ...lotesDeIds([...new Set(rec)]).map((ids) => ({ recebimentoId: { in: ids } })),
+    ...lotesDeIds([...new Set(pag)]).map((ids) => ({ pagamentoId: { in: ids } })),
+    ...lotesDeIds([...new Set(tra)]).map((ids) => ({ transferenciaId: { in: ids } })),
+  ];
+  const ligs = (await Promise.all(consultas.map((ou) => db.conciliacao.findMany({
+    where: { empresaId, ...LIGACAO_VALENDO, OR: [ou] },
     select: { recebimentoId: true, pagamentoId: true, transferenciaId: true, extratoItem: { select: { contaBancariaId: true } }, transferencia: { select: { contaOrigemId: true, contaDestinoId: true } } },
-  });
+  })))).flat();
   const r = new Set<string>();
   for (const l of ligs) {
     if (l.recebimentoId) r.add(`r-${l.recebimentoId}`);

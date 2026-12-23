@@ -27,7 +27,7 @@ const TIPOS_ITEM = [
   { v: "FOTO", l: "Foto" },
 ];
 
-const AJUDA = "Modelos do checklist que o colaborador preenche no veículo. Inativar tira o modelo dos próximos preenchimentos; os já feitos continuam no histórico do veículo. O inativado volta pela aba Inativos.";
+const AJUDA = "Inativar tira o modelo dos próximos preenchimentos; os já feitos continuam no histórico do veículo. O inativado volta pela aba Inativos.";
 const PERMISSAO = "Configurações › gerenciar ou Frota › gerenciar";
 
 const COLUNAS: ColunaPro[] = [
@@ -42,7 +42,7 @@ interface ItemForm { id?: string; categoria: string; descricao: string; tipo: st
 interface Modelo { id: string; nome: string; descricao?: string | null; frequencia: string; ativo?: boolean; itens?: any[]; _count?: { itens?: number; preenchidos?: number } }
 
 /** A regra do alerta (lib/veiculos/checklist › itemGeraAlerta), dita para quem monta o modelo — no ⓘ dos itens (padrão: não repete embaixo de cada item) */
-export const DICA_OPCOES = "Nas opções, a primeira é o estado saudável; as demais geram alerta. Ex.: “Cheio, Médio, Baixo” (e não “Baixo, Médio, Cheio”). Sem opções, vale “OK, NOK”. A ordem daqui é a ordem do preenchimento.";
+export const DICA_OPCOES = "A primeira opção é o estado saudável e as demais geram alerta (ex.: “Cheio, Médio, Baixo”). Sem opções, vale “OK, NOK”.";
 const ITEM_VAZIO: ItemForm = { categoria: "", descricao: "", tipo: "OK_NOK", opcoesStr: "OK, NOK", obrigatorio: true };
 const nItens = (t: Modelo) => t._count?.itens ?? t.itens?.length ?? 0;
 const nPreenchidos = (t: Modelo) => t._count?.preenchidos ?? 0;
@@ -179,7 +179,7 @@ export function ChecklistTemplatesClient() {
         <div className="border border-surface-border rounded-lg"><SkeletonLista linhas={3} /></div>
       ) : filtrados.length === 0 ? (
         <div className="border border-surface-border rounded-lg">
-          <ListaVazia mensagem={q ? "Nenhum modelo encontrado" : aba === "inativos" ? "Nenhum modelo inativo" : "Nenhum modelo de checklist cadastrado"} busca={q ? busca.trim() : undefined} onLimpar={() => setBusca("")} />
+          <ListaVazia mensagem={q ? "Nenhum modelo encontrado" : aba === "inativos" ? "Nenhum modelo inativo" : "Nenhum modelo de checklist. Use Novo modelo para criar o primeiro."} busca={q ? busca.trim() : undefined} onLimpar={() => setBusca("")} />
         </div>
       ) : (
         <>

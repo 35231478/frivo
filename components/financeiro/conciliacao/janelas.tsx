@@ -170,7 +170,7 @@ function ImportarExtrato({ aberto, onFechar, conta }: { aberto: boolean; onFecha
       if (!r.ok) { setErro(d.erro ?? "Não foi possível importar o arquivo."); return; }
       setFeito({ novos: d.novos, repetidos: d.repetidos, fim: d.fim });
       router.refresh();
-    } catch { setErro("Erro de conexão."); } finally { setEnviando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
   }
 
   function verPendentes() {
@@ -239,7 +239,7 @@ function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar."); return; }
       setDados(d);
-    } catch { setErro("Erro de conexão."); }
+    } catch { setErro("Sem conexão. Tente de novo."); }
   }, [conta.id, mes, q]);
   useEffect(() => {
     if (!aberto) return;
@@ -253,12 +253,12 @@ function LancamentosArquivados({ aberto, onFechar, conta, mesInicial }: { aberto
     try {
       const r = await fetch("/api/financeiro/conciliacao/itens", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "restaurar", ids: [...sel] }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível concluir.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return; }
       toast(d.feitos === 1 ? "Lançamento restaurado." : `${d.feitos} lançamentos restaurados.`);
       setSel(new Set());
       await carregar();
       router.refresh();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(false); }
   }
 
   const linhas = dados?.linhas ?? [];
@@ -376,11 +376,11 @@ function ConfigurarConciliacao({ aberto, onFechar, preferencias }: { aberto: boo
     try {
       const r = await fetch("/api/financeiro/conciliacao/preferencias", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast("Preferências salvas.");
       onFechar();
       router.refresh();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setSalvando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }
   return (
     <Modal aberto={aberto} onFechar={onFechar} titulo="Configurar conciliação" tamanho="lg">
@@ -434,7 +434,7 @@ function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => voi
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar as automações."); return; }
       setLista(d.automacoes);
-    } catch { setErro("Erro de conexão."); }
+    } catch { setErro("Sem conexão. Tente de novo."); }
   }, []);
   useEffect(() => { if (aberto) { setForm(null); carregar(); } }, [aberto, carregar]);
 
@@ -456,18 +456,18 @@ function Automacoes({ aberto, onFechar }: { aberto: boolean; onFechar: () => voi
         method: form.id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { if (d.campos) setErros(d.campos); toast(d.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { if (d.campos) setErros(d.campos); toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast(form.id ? "Automação salva." : "Automação criada.");
       setForm(null);
       await carregar();
       router.refresh();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setSalvando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }
 
   async function excluir(a: Automacao) {
     if (!(await confirmar({ titulo: "Excluir automação?", mensagem: `As linhas com "${a.texto}" deixam de vir com a sugestão desta regra.`, confirmarTexto: "Excluir", perigo: true }))) return;
     const r = await fetch(`/api/financeiro/conciliacao/automacoes/${encodeURIComponent(a.id)}`, { method: "DELETE" });
-    if (!r.ok) { toast("Não foi possível excluir.", "erro"); return; }
+    if (!r.ok) { toast("Não foi possível excluir. Tente de novo.", "erro"); return; }
     toast("Automação excluída.");
     await carregar();
     router.refresh();

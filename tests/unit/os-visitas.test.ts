@@ -267,8 +267,8 @@ describe("visitas da OS: incluir dia, tirar dia, mover", () => {
   it("mover equipamento: só entre visitas pendentes e só o que ainda não foi atendido", () => {
     const comFeita = [...tres(), visita("v0", "2026-11-11", faixa(90, 95, true), { status: "CONCLUIDA" })];
     expect(erro(moverEquipamentos(comFeita, ["q001"], "v0"))).toBe(MSG_NAO_PENDENTE);
-    expect(erro(moverEquipamentos(comFeita, ["q090"], "v1"))).toBe("Só dá para mover equipamento de uma visita pendente.");
-    expect(erro(moverEquipamentos(tres(), ["nao-existe"], "v1"))).toBe("Só dá para mover equipamento de uma visita pendente.");
+    expect(erro(moverEquipamentos(comFeita, ["q090"], "v1"))).toBe("Só a visita pendente permite mover equipamento.");
+    expect(erro(moverEquipamentos(tres(), ["nao-existe"], "v1"))).toBe("Só a visita pendente permite mover equipamento.");
     expect(erro(moverEquipamentos(tres(), [], "v1"))).toBe("Escolha os equipamentos a mover.");
   });
 });

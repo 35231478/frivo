@@ -59,6 +59,7 @@ export const authConfig = {
       (session.user as any).tecnicoId = token.tecnicoId ?? null;
       // O cookie desta requisição trazia um acesso diferente do cadastro (lib/acesso/acesso-atual):
       // o layout pede ao navegador que regrave o cookie (components/acesso/sincronizar-acesso)
+      (session.user as any).entrouEm = typeof token.loginEm === "number" ? token.loginEm : null;
       (session.user as any).acessoMudou = token.acessoMudou === true;
       // Troca de senha no 1º acesso pendente: o middleware só deixa abrir a tela de troca
       (session.user as any).trocarSenha = token.trocarSenha === true;

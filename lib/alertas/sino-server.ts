@@ -67,6 +67,9 @@ import { SEM_RELATORIOS_SEM_CONTATO, contarRelatoriosSemContato } from "@/lib/re
 import { contarAvisosChegada, SEM_AVISOS_CHEGADA } from "@/lib/os/aviso-chegada-server";
 import { contarContratosVencendo, SEM_CONTRATOS_VENCENDO } from "@/lib/contratos/renovacao-server";
 
+/** A fatura aprovada pelo cliente fica no sino até a nota sair, por no máximo estes dias */
+const DIAS_FATURA_APROVADA = 7;
+
 export interface EntradaSino {
   empresaId: string;
   usuarioId: string;
@@ -132,6 +135,10 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     ? Promise.all([resumoAguardandoEmpresa(empresaId, eo), contarPedidosAtrasados(empresaId, agora, eo), contarPedidosConferir(empresaId, quem)])
     : [{ quantidade: 0, total: 0 }, { pedidosAtrasados: 0, pedidoAtrasadoOsId: null, diasAlertaPedido: 0 }, { pedidosConferir: 0, pedidoConferirId: null, pedidoConferirOsId: null, pedidoConferirOrcamentoId: null }] as const);
   const whereLeads = comEscopo({ empresaId, nome: { startsWith: "Lead do site" }, criadoEm: { gte: desde24h } } as Prisma.OrcamentoWhereInput, ec);
+  const whereFaturasAprovadas: Prisma.MedicaoWhereInput = {
+    empresaId, status: { in: ["APROVADA", "AGUARDANDO_PC", "PC_RECEBIDO"] }, assinadoPor: { not: null },
+    dataAprovacao: { gte: new Date(agora.getTime() - DIAS_FATURA_APROVADA * 86_400_000) },
+  };
   const whereRespondidos = comEscopo({ empresaId, status: { in: ["APROVADO" as const, "REPROVADO" as const] }, respostaVistaEm: null } as Prisma.OrcamentoWhereInput, ec);
   // R5: orçamento a fazer (no prazo e vencido), junto com as outras contagens; COM-1: no escopo das OS
   const aFazer = e.orcamentosAFazer && temOrcamentos
@@ -295,10 +302,14 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     e.pmoc && temPmoc ? contarLocaisSemLaudo(empresaId, agora) : Promise.resolve(SEM_LOCAIS_SEM_LAUDO),
     // PMOC: ocorrência automática nova (o escritório ainda não mexeu) de gravidade Alta ou Crítica
     e.pmoc && temPmoc ? contarOcorrenciasNovas(empresaId) : Promise.resolve(SEM_OCORRENCIAS_NOVAS),
+    // Fatura que o cliente aprovou (link ou portal, com o nome de quem assinou) e a empresa ainda não emitiu a nota
+    e.medicoes && temFinanceiro
+      ? Promise.all([prisma.medicao.count({ where: whereFaturasAprovadas }), prisma.medicao.findFirst({ where: whereFaturasAprovadas, orderBy: { dataAprovacao: "desc" }, select: { id: true } })])
+      : Promise.resolve([0, null] as const),
     // Licitações (fase 1, PR C): data crítica que passou sem concluir e a que chega em até 3 dias (a sessão também)
     e.licitacoes && temLicitacoes ? contarAvisosDatas(empresaId, agora) : Promise.resolve(SEM_DATAS),
   ]), contarWhatsapp(), contarSoNoPainel()]);
-  const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao, laudos, semLaudo, ocorrenciasNovas, datasLicitacao] = contagensDoSino;
+  const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao, laudos, semLaudo, ocorrenciasNovas, faturasDoCliente, datasLicitacao] = contagensDoSino;
   const [pmocAtrasadas, arts, obrasAtrasadas, medicoesObra, custoObra, relatorioSemContato, pendentesConferencia, certificadoBancoDias, certificadoDigitalDias, documentosEmpresa, contratosVencendo, cadastrosAConferir, retornosAConfirmar, documentosAntesDaSessao] = soNoPainel;
   const [pedidosAguardando, pedidosAtrasados, pedidosConferir] = pedidos;
 
@@ -329,6 +340,8 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     nfPedidos: nfsDoPedido.length,
     nfPedidoId: nfsDoPedido[0]?.id ?? null,
     ...nfse,
+    faturasAprovadas: faturasDoCliente[0],
+    faturaAprovadaId: faturasDoCliente[1]?.id ?? null,
     faturamentoContratos,
     reajustesContrato,
     separacoesPendentes,

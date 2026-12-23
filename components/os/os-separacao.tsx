@@ -109,7 +109,7 @@ export function OsSeparacao({ osId, materiais: iniciais, resumo: resumoInicial, 
       toast(d.avisos?.length ? `${rotulo}. ${d.avisos.join(" ")}` : rotulo, d.avisos?.length ? "info" : "sucesso");
       onMudou?.();
       return true;
-    } catch { setErro("Erro de conexão."); return false; } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); return false; } finally { setSalvando(false); }
   }
 
   async function confirmarConsumo() {

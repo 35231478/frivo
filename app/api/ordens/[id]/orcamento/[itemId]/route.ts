@@ -17,6 +17,7 @@ import { precoComparavelDoServico, verificarItemDaOs } from "@/lib/precos/trava-
 import { textoDaTrilha } from "@/lib/precos/trava-tabela";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { MSG_USE_CONFERENCIA } from "@/lib/os/material-campo-cobranca";
+import { diferencas } from "@/lib/auditoria/trilha";
 
 /** O preço comparável já gravado no item (a edição não pede de novo o que já estava) */
 const anteriorDoItem = (it: { quantidade: unknown; valorUnitario: unknown; valorBase: unknown; valorManual: boolean }) =>
@@ -96,6 +97,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!trava.veredito.ok) return NextResponse.json({ erro: trava.veredito.erro, precoTabela: true }, { status: trava.veredito.status });
   await prisma.$transaction(async (tx) => {
     await regravarItemOs(tx, id, itemId, prep);
+    const novo = await tx.osItemOrcamento.findUnique({ where: { id: itemId }, select: { quantidade: true, valorTotal: true } });
+    const mudancas = novo ? diferencas([{ key: "quantidade", label: "quantidade" }, { key: "valorTotal", label: "total", formato: "moeda" }], item, novo) : [];
+    if (mudancas.length) await tx.osHistorico.create({ data: { ordemServicoId: id, usuarioId: session.user!.id, acao: "Item da OS editado", detalhes: `${item.descricao} — ${mudancas.join("; ")}`.slice(0, 500) } });
     if (trava.alteracoes.length && trava.veredito.ok && trava.veredito.motivo)
       await tx.osHistorico.create({ data: { ordemServicoId: id, usuarioId: session.user!.id, acao: "Preço de tabela alterado", detalhes: textoDaTrilha(trava.alteracoes, trava.veredito.motivo).slice(0, 500) } });
   });
@@ -182,7 +186,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if (!(await osDaEmpresa(id, session.user!.empresaId))) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
 
   // Só apaga item desta OS (antes apagava qualquer item pelo id, de qualquer OS/empresa)
-  const item = await prisma.osItemOrcamento.findFirst({ where: { id: itemId, ordemServicoId: id }, select: { id: true, materialId: true, conferirCampo: true } });
+  const item = await prisma.osItemOrcamento.findFirst({ where: { id: itemId, ordemServicoId: id }, select: { id: true, descricao: true, valorTotal: true, materialId: true, conferirCampo: true } });
   if (!item) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
   if (item.conferirCampo) return NextResponse.json({ erro: MSG_USE_CONFERENCIA }, { status: 400 });
   // Registro fechado: as linhas não saem mais
@@ -193,6 +197,9 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   // E4.1: material separado (reservado no razão) não some junto com o item — desfaz a separação antes
   if (await itemTemMaterialSeparado(itemId)) return NextResponse.json({ erro: ERRO_ITEM_SEPARADO }, { status: 400 });
   // Materiais e peças derivadas do item caem em cascata
-  await prisma.osItemOrcamento.delete({ where: { id: itemId } });
+  await prisma.$transaction([
+    prisma.osItemOrcamento.delete({ where: { id: itemId } }),
+    prisma.osHistorico.create({ data: { ordemServicoId: id, usuarioId: session.user!.id, acao: "Item da OS excluído", detalhes: `${item.descricao}: ${formatarMoeda(Number(item.valorTotal))}`.slice(0, 500) } }),
+  ]);
   return NextResponse.json({ ok: true });
 }

@@ -103,7 +103,7 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
         },
       });
     } catch (e) {
-      throw new ErroBoleto((e as Error)?.message || "Erro ao emitir boleto.", 502);
+      throw new ErroBoleto((e as Error)?.message || "Não foi possível emitir o boleto. Tente de novo.", 502);
     }
     noBanco.emitido = { boleto, vencimento };
     const atualizada = await tx.contaReceber.update({ where: { id: contaId }, data: dadosDoBoletoEmitido(banco, boleto, vencimento), select: SELECAO_EMITIDA });

@@ -5,6 +5,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { TITULO_MARGEM } from "@/lib/financeiro/margem";
 import { margemDaEmpresa } from "@/lib/financeiro/margem-server";
 import { MargemView } from "@/components/financeiro/margem-view";
+import { paginaDoRelatorio } from "@/lib/relatorios/pagina";
 
 export const metadata: Metadata = { title: TITULO_MARGEM };
 
@@ -19,5 +20,12 @@ export default async function MargemPage({ searchParams }: { searchParams: Promi
   const u = session.user;
   if (!pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)) redirect("/sem-permissao");
   const m = await margemDaEmpresa(u.empresaId, sp);
-  return <MargemView periodo={m.periodo} visao={m.visao} linhas={m.linhas} total={m.total} meses={m.meses} item={m.item} />;
+  // A tabela vai por página; o total, o mês a mês e o Exportar continuam com todas as linhas
+  const pg = paginaDoRelatorio(m.linhas, sp);
+  return (
+    <MargemView
+      periodo={m.periodo} visao={m.visao} linhas={pg.linhas} total={m.total} meses={m.meses} item={m.item}
+      pagina={{ pagina: pg.pagina, porPagina: pg.porPagina, total: pg.total }}
+    />
+  );
 }

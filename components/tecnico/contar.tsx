@@ -25,6 +25,7 @@ import { contextoContar } from "@/lib/tecnico/contar";
 import { operacoesDaConferencia, textoGravados, type Conferencia } from "@/lib/tecnico/contar-gravar";
 import { TEXTO_ESTADO_RELATO, aoMudarGuardados, apagarRelato, estadoDoRelato, guardarRelato, relatosDaAtividade, type RelatoGuardado } from "@/lib/tecnico/contar-guardados";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+import { horaBR } from "@/lib/fuso";
 
 /** O prazo do pedido ao servidor: passou, fica a regra do aparelho */
 export const PRAZO_CONTAR_MS = 25_000;
@@ -117,7 +118,7 @@ export function ContarOQueFoiFeito({ x, r, equipamentoId, registrar }: Props) {
       {guardados.map((g) => (
         <button key={g.id} type="button" onClick={() => { setDeRelato(g); setAberto(true); }} data-relato-guardado={estadoDoRelato(g)}
           className="w-full rounded-card border border-surface-border bg-white px-3 py-2 text-left text-sm active:bg-surface-alt touch-target">
-          <span className="block font-semibold text-ink">Relato das {new Date(g.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
+          <span className="block font-semibold text-ink">Relato das {horaBR(g.em)}</span>
           <span className={cn("block", estadoDoRelato(g) === "pronto" ? "text-ok-texto" : "text-ink-muted")}>{TEXTO_ESTADO_RELATO[estadoDoRelato(g)]}</span>
         </button>
       ))}
@@ -247,7 +248,7 @@ function FolhaContar({ x, contexto, equipamentoId, online, registrar, relato, on
               <div className="space-y-1" data-audio-relato>
                 <p className="text-sm font-semibold text-ink">Áudio guardado</p>
                 <audio controls src={audio} className="w-full" />
-                {online && !texto.trim() && <p className="text-sm text-ink-muted">Ouça e conte de novo pelo microfone, ou digite.</p>}
+                {online && !texto.trim() && <p className="text-sm text-ink-muted">Conte pelo microfone ou digite.</p>}
               </div>
             )}
             <div className="space-y-1">
@@ -417,7 +418,7 @@ export function ConferirEquipamento({ s, passo, total, onGravar, onPular }: {
       <div className="sticky bottom-0 -mx-4 px-4 pt-2 pb-2 bg-white border-t border-surface-border space-y-2">
         <button type="button" onClick={() => onGravar(conferencia)} disabled={!total_} data-confirmar-contar
           className={cn(BOTAO_GRANDE, "bg-acento text-white disabled:bg-surface-alt disabled:text-ink-muted")}>
-          {total_ ? `Confirmar e gravar (${total_})` : "Nada confirmado"}
+          {total_ ? `Confirmar e salvar (${total_})` : "Nada confirmado"}
         </button>
         <button type="button" onClick={onPular} data-pular-contar className="w-full py-2 text-sm font-semibold text-ink-muted touch-target">
           {total > 1 && passo + 1 < total ? "Pular este equipamento" : "Fechar sem gravar"}
