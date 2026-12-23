@@ -5,7 +5,6 @@ import { FiltroBusca } from "@/components/listagem/barra-filtros";
 import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { acento, neutro, status } from "@/lib/ui/tokens";
 import { hrefManutencoes, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
-import { URL_RELATORIOS_OPERACIONAL, VOLTAR_OPERACIONAL } from "@/lib/relatorios/operacional";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -45,10 +44,8 @@ const AJUDA = "Uma linha por contrato com manutenção prevista no mês, com o p
  * `deRelatorios`: aberto pela página Relatórios (`?voltar=relatorios`): a seta volta para ela, e a troca de mês guarda a
  * origem. Sem ela, a seta volta para Contratos.
  */
-export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, deRelatorios = false, doOperacional = false }: {
+export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, deRelatorios = false }: {
   mes: number; ano: number; itens: Item[]; tecnicos: Opcao[]; clientes: Opcao[]; deRelatorios?: boolean;
-  /** Aberto pelos Relatórios do operacional (`?voltar=operacional`): a volta é para lá */
-  doOperacional?: boolean;
 }) {
   const router = useRouter();
   const [fStatus, setFStatus] = useState("");
@@ -56,7 +53,7 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
   const [fCliente, setFCliente] = useState("");
   const [expandido, setExpandido] = useState<Set<string>>(new Set());
 
-  function irPara(m: number, a: number) { router.push(hrefManutencoes({ mes: m, ano: a, deRelatorios, ...(doOperacional && { voltar: VOLTAR_OPERACIONAL }) })); }
+  function irPara(m: number, a: number) { router.push(hrefManutencoes({ mes: m, ano: a, deRelatorios })); }
   const mesAnterior = mes === 1 ? { m: 12, a: ano - 1 } : { m: mes - 1, a: ano };
   const mesSeguinte = mes === 12 ? { m: 1, a: ano + 1 } : { m: mes + 1, a: ano };
 
@@ -89,7 +86,7 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-3">
-          <Link href={doOperacional ? URL_RELATORIOS_OPERACIONAL : deRelatorios ? URL_RELATORIOS : "/contratos"} aria-label={deRelatorios || doOperacional ? "Voltar aos relatórios" : "Voltar aos contratos"}
+          <Link href={deRelatorios ? URL_RELATORIOS : "/contratos"} aria-label={deRelatorios ? "Voltar aos relatórios" : "Voltar aos contratos"}
             className="p-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt" data-voltar-manutencoes><ChevronLeft className="w-5 h-5" /></Link>
           <div className="p-2 bg-surface-alt rounded-lg"><CalendarDays className="w-5 h-5 text-ink-muted" aria-hidden /></div>
           <h1 className="page-title flex items-center gap-1.5">Relatório de manutenções — {nomeMes(mes)}/{ano} <Dica texto={AJUDA} rotulo="Relatório de manutenções" lado="direita" /></h1>

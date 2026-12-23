@@ -80,6 +80,5 @@ O menu continua o de 16/12. Mudou só o que a comparação pediu (linhas 1 a 5 e
 | Clientes | Entrou Localizações: a lista de todos os locais |
 | Operações | Entrou Atividades do dia |
 | Frota | Entrou Histórico de viagens |
-| Relatórios | Página própria do operacional; Cumprimento de prazos fica dentro dela |
 
 O campo Pesquisar abre com Ctrl + K.

@@ -37,7 +37,7 @@ export default async function RelatorioContratosPage({ searchParams }: { searchP
       itens={itens.map((i) => (i.os && !visiveis.has(i.os.id) ? { ...i, os: null } : i))}
       tecnicos={tecnicos.map((t) => ({ value: t.id, label: t.nome }))}
       clientes={clientes}
-      deRelatorios={sp.voltar === "relatorios"} doOperacional={sp.voltar === "operacional"}
+      deRelatorios={sp.voltar === "relatorios"}
     />
   );
 }

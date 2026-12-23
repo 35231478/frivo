@@ -68,9 +68,11 @@ export function FluxoMensalView(p: FluxoMensalViewProps) {
     { chave: "total", rotulo: `Total ${p.ano}`, dados: p.total },
   ];
   const numero = (v: number, saida?: boolean) => (v ? (saida ? "-" : "") + valorSemMoeda(v) : "");
+  // O Total fica preso à direita (globals.css): com Previsto e Realizado, as duas colunas dele, uma ao lado da outra
+  const ladoPreso = (chave: string, lado: (typeof lados)[number]) => (chave !== "total" ? undefined : lados.length > 1 ? lado : "");
   const celulas = (par: Par, saida: boolean | undefined, chave: string, destaque?: boolean) => lados.map((lado) => (
     <td key={`${chave}-${lado}`} className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap", lado === "previsto" && p.ver === "ambos" ? "text-ink-muted" : "text-ink",
-      destaque && par[lado] < 0 && "text-atrasado", chave === "total" && "bg-surface-alt/60")} data-mes={chave} data-lado={lado}>
+      destaque && par[lado] < 0 && "text-atrasado", chave === "total" && "bg-surface-alt/60")} data-mes={chave} data-lado={lado} data-total-preso={ladoPreso(chave, lado)}>
       {destaque ? valorSemMoeda(par[lado]) : numero(par[lado], saida)}
     </td>
   ));
@@ -127,13 +129,13 @@ export function FluxoMensalView(p: FluxoMensalViewProps) {
               <tr>
                 <th rowSpan={lados.length > 1 ? 2 : 1} className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 min-w-[220px]">Categoria</th>
                 {colunas.map((c) => (
-                  <th key={c.chave} colSpan={lados.length} className="text-center font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap" data-coluna-mes={c.chave}>{c.rotulo}</th>
+                  <th key={c.chave} colSpan={lados.length} className="text-center font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap" data-coluna-mes={c.chave} data-total-preso={c.chave === "total" ? "" : undefined}>{c.rotulo}</th>
                 ))}
               </tr>
               {lados.length > 1 && (
                 <tr>
                   {colunas.map((c) => lados.map((lado) => (
-                    <th key={`${c.chave}-${lado}`} className={cn("text-right font-medium px-3 py-1.5 whitespace-nowrap", lado === "previsto" && "border-l border-surface-border")}>{ROTULO_VER[lado]}</th>
+                    <th key={`${c.chave}-${lado}`} className={cn("text-right font-medium px-3 py-1.5 whitespace-nowrap", lado === "previsto" && "border-l border-surface-border")} data-total-preso={ladoPreso(c.chave, lado)}>{ROTULO_VER[lado]}</th>
                   )))}
                 </tr>
               )}

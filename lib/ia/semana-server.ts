@@ -30,7 +30,7 @@ import { carregarCronograma } from "@/lib/pmoc-cronograma-server";
 import { planejarCronograma } from "@/lib/pmoc-cronograma";
 import { condContratoVencendo } from "@/lib/contratos/vigencia";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
-import { maisMeses } from "@/lib/contratos/renovacao";
+import { fimMaisMeses } from "@/lib/contratos/renovacao";
 import { inadimplentesDaEmpresa } from "@/lib/financeiro/inadimplentes-server";
 import { URL_INADIMPLENTES, hrefVencidasDoCliente, mensagemLembreteCliente } from "@/lib/financeiro/inadimplentes";
 import { aFaturarDoMes } from "@/lib/faturamento/faturar-mes-server";
@@ -127,7 +127,7 @@ async function cartaoContratos(ctx: ContextoIA): Promise<Montado | null> {
     base: { numero, ...itens("Contratos vencendo", "/contratos?status=VENCENDO", numero, xs), legenda: `Nos próximos ${dias} dias` },
     preparar: primeiro ? async () => {
       const fim = chaveDiaCivil(primeiro.dataFim!);
-      const fimNovo = maisMeses(fim, 12);
+      const fimNovo = fimMaisMeses(fim, 12);
       return selar(ctx, "renovar_contrato", { contratoId: primeiro.id, numero: primeiro.numero, fimEsperado: fim, fimNovo }, "Renovar contrato", [
         `Contrato: ${primeiro.numero}, ${nomeCli(primeiro.cliente)}`,
         `Fim atual: ${fim.split("-").reverse().join("/")}`,

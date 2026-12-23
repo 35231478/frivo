@@ -10,7 +10,6 @@ import { situacaoDaAtividade } from "@/lib/operacao/situacao";
 import { separarAtendimentos, tituloRepetido } from "@/lib/equipamentos/atendimentos";
 import { situacaoDaLocalizacao } from "@/lib/colaborador/localizacao";
 import { duracaoDaViagem } from "@/lib/viagens/lista-server";
-import { relatoriosDoOperacional, voltaDoRelatorio } from "@/lib/relatorios/operacional";
 import { permissoesTotais, permissoesVazias, montarPermissoes } from "@/lib/permissoes";
 
 const ID = "cmxyp85rw00a27dx19bcx1wba";
@@ -112,21 +111,5 @@ describe("Histórico de viagens (3)", () => {
     expect(d("2026-12-23T11:00:00Z", null)).toBeNull();
     expect(d("2026-12-23T11:00:00Z", "2026-12-24T11:00:00Z")).toBeNull();
     expect(d("2026-12-23T11:00:00Z", "2026-12-23T10:00:00Z")).toBeNull();
-  });
-});
-
-describe("Relatórios do operacional (4)", () => {
-  const ids = (permissoes: any, ligado = (_: string) => true) => relatoriosDoOperacional({ permissoes, role: "OPERADOR" }, ligado).flatMap((g) => g.relatorios.map((r) => r.id));
-  it("cada relatório pela permissão da tela dele e com o módulo ligado", () => {
-    expect(ids(permissoesTotais())).toEqual(["atividades", "cumprimento-prazos", "manutencoes", "desempenho", "viagens", "posicao-estoque", "giro-abc", "movimentacoes-estoque"]);
-    expect(ids(permissoesTotais(), (m) => m !== "veiculos" && m !== "estoque")).toEqual(["atividades", "cumprimento-prazos", "manutencoes", "desempenho"]);
-    expect(ids(montarPermissoes({ estoque: ["visualizar"] } as any))).toEqual(["posicao-estoque", "giro-abc", "movimentacoes-estoque"]);
-    expect(ids(permissoesVazias())).toEqual([]);
-  });
-  it("a volta é para a página de onde o relatório foi aberto", () => {
-    expect([voltaDoRelatorio("operacional"), voltaDoRelatorio("relatorios"), voltaDoRelatorio("https://fora.test"), voltaDoRelatorio(null)]).toEqual(["/relatorios", "/financeiro/relatorios", null, null]);
-    const todos = relatoriosDoOperacional({ permissoes: permissoesTotais(), role: "ADMIN" }, () => true).flatMap((g) => g.relatorios);
-    expect(todos.find((r) => r.id === "cumprimento-prazos")?.href).toBe("/ordens/cumprimento?voltar=operacional");
-    expect(todos.every((r) => !r.href.includes("voltar=relatorios"))).toBe(true);
   });
 });

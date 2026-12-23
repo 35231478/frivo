@@ -10,14 +10,14 @@ import { ListaUrl } from "@/components/listagem/lista-url";
 import { CumprimentoClient } from "@/components/prazos/cumprimento-client";
 import { relatorioCumprimento } from "@/lib/prazos/cumprimento-server";
 import { comparaNatural } from "@/lib/utils";
-import { voltaDoRelatorio } from "@/lib/relatorios/operacional";
+import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 
 export const metadata: Metadata = { title: "Cumprimento de prazos" };
 
 const AJUDA =
   "Como andou o cumprimento do que foi prometido no período: o prazo de atendimento do contrato (comparecer e resolver) e o prazo de execução da OS. O período olha a abertura do chamado — sem chamado, a abertura da OS.";
 
-/** `voltar=relatorios` (Financeiro) ou `voltar=operacional`: aberta pela página Relatórios (a seta volta para ela; os filtros e o Limpar mantêm o parâmetro) */
+/** `voltar=relatorios`: aberta pela página Relatórios (a seta volta para ela; os filtros e o Limpar mantêm o parâmetro) */
 type SP = { clienteId?: string; contratoId?: string; periodo?: string; mes?: string; de?: string; ate?: string; ref?: string; voltar?: string };
 
 /**
@@ -53,8 +53,8 @@ export default async function CumprimentoPage({ searchParams }: { searchParams: 
 
   return (
     <div className="space-y-3">
-      <Link href={voltaDoRelatorio(sp.voltar) ?? "/ordens"} aria-label="Voltar" data-voltar className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink">
-        <ArrowLeft className="w-4 h-4" /> {voltaDoRelatorio(sp.voltar) ? "Relatórios" : "Ordens de serviço"}
+      <Link href={sp.voltar === "relatorios" ? URL_RELATORIOS : "/ordens"} aria-label="Voltar" data-voltar className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink">
+        <ArrowLeft className="w-4 h-4" /> {sp.voltar === "relatorios" ? "Relatórios" : "Ordens de serviço"}
       </Link>
       <ListaUrl chave="cumprimento-prazos" qAtual="">
         <CumprimentoClient
