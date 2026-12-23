@@ -372,6 +372,22 @@ export async function enviarLembreteRegua(contaReceberId: string, etapa: number)
   return r.ok ? { ...r, para: dest.para, cc: dest.cc } : r;
 }
 
+/**
+ * "Enviar cobrança por e-mail" da linha da conta (prova de 22/12, como no Conta Azul: o e-mail sai pelo sistema, não
+ * pelo programa de e-mail de quem usa). O mesmo envio da régua: até o vencimento, o modelo "Lembrete de vencimento";
+ * vencida, o "Cobrança em atraso", com os destinatários da cobrança e a preferência "receber lembretes" do cliente.
+ */
+export async function enviarCobrancaManual(contaReceberId: string): Promise<ResultadoEmail & { semDestinatario?: boolean }> {
+  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, select: { dataVencimento: true } });
+  if (!c) return { ok: false, erro: "Conta não encontrada." };
+  return enviarLembreteRegua(contaReceberId, etapaDaCobrancaManual(c.dataVencimento));
+}
+
+/** A etapa da régua que a cobrança manual usa: 0 até o vencimento (lembrete); depois, os dias de atraso (cobrança) */
+export function etapaDaCobrancaManual(vencimento: Date | null): number {
+  return Math.max(0, -(diasAteDiaCivil(vencimento) ?? 0));
+}
+
 export async function enviarConfirmacaoPagamento(contaReceberId: string): Promise<ResultadoEmail> {
   const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recebimentos: { where: { estornadoEm: null }, orderBy: { data: "asc" }, select: { data: true, formaPagamento: true, valor: true, jurosMulta: true, desconto: true } }, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
   if (!c) return { ok: false, erro: "Conta não encontrada." };

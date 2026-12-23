@@ -20,7 +20,8 @@ import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-con
 import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
 import { Dica } from "@/components/ui/dica";
 import { linhasDaDicaDoResumo, PARAM_DETALHE, PARAM_PAINEL } from "@/lib/financeiro/detalhe-lancamento";
-import { hrefContaReceber, origemComLink } from "@/lib/financeiro/conta-receber-gestao";
+import { hrefContaReceber, numeroNotaDaLista, origemComLink } from "@/lib/financeiro/conta-receber-gestao";
+import { useModulos } from "@/components/providers/modulos-provider";
 import { SincronizarBoletos, sincronizarBoletos } from "@/components/financeiro/sincronizar-boletos";
 import { CategoriaBadge, contaTemCategoria } from "@/components/financeiro/categoria-badge";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
@@ -30,7 +31,8 @@ import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { InputData } from "@/components/ui/input-data";
-import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Layers, Printer, Receipt, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Layers, Printer, Receipt, RefreshCw, ScanLine, X } from "lucide-react";
+import { ROTULO_IMPORTAR_IA, URL_IMPORTAR_IA } from "@/lib/financeiro/importacao-ia";
 import { URL_IMPORTAR_RECEITAS } from "@/lib/importacao/receitas";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
@@ -78,7 +80,7 @@ export interface ContaView {
   projetoMedicaoId?: string | null; projetoMedicaoNumero?: number | null; projetoRetencao?: boolean | null;
   /** A fatura desta conta espera o pedido do cliente (etiqueta "Aguardando pedido" que abre a gaveta) */
   aguardandoPedido?: boolean;
-  notas?: { status: string }[];
+  notas?: { status: string; numero?: string | null }[];
   /** Baixa parcial: quanto já entrou (o saldo é valor − valorRecebido) */
   valorRecebido?: number;
   /** Parcela: o lançamento de onde saiu e "n/N" */
@@ -149,7 +151,7 @@ interface PropsReceber {
   contasEscolhidas?: string[] | null;
   interAtivo: boolean; resumo: ResumoReceber; total: number; totalFiltrado: number;
   /** Quem cobra e a chave PIX: vão na mensagem de cobrança */
-  remetente?: { empresa: string; pix: string | null };
+  remetente?: { empresa: string; pix: string | null; emailAtivo?: boolean };
   /** A conta bancária padrão da empresa: vem marcada ao informar o recebimento de uma conta sem conta */
   contaPadraoId?: string | null;
   /** O que falta receber no filtro (abertas, pelo saldo) */
@@ -201,6 +203,8 @@ function ContasReceberCorpo({
   // tabela — "Renegociar" (quem tem Financeiro › Perdas) e "Ações em lote" (quem pode cobrar)
   const podeRenegociar = pode("financeiro", "perdas");
   const podeLote = podeCobrar;
+  // Importar ▾ › Com ajuda da IA: a fila de documentos lidos (o mesmo Ler documento da Nova receita), com o módulo Frivo IA
+  const comIa = useModulos().tem("frivoIa");
   const { selecionados, limpar , ativa: comSelecao } = useSelecaoLinhas();
   const [renegociando, setRenegociando] = useState(false);
   const selecionadas = useMemo(() => contas.filter((c) => selecionados.has(c.id)), [contas, selecionados]);
@@ -400,8 +404,8 @@ function ContasReceberCorpo({
           )}
           {podeCobrar && <BotaoNovaReceita />}
           {/* Os botões do topo na ordem do Conta Azul: Relatórios ▾, Importar ▾, Exportar, Imprimir. O Importar segue a
-              permissão do Nova receita (lançar conta a receber); dele, só "Por planilha manualmente" — o "Com ajuda da IA"
-              do Conta Azul é a tela de Importações que ainda não existe no Frivo (PR 9) */}
+              permissão do Nova receita (lançar conta a receber): "Com ajuda da IA" (a fila de documentos lidos, com o módulo
+              Frivo IA; prova de 22/12) e "Por planilha manualmente" */}
           <div className="hidden md:flex items-center gap-2" data-botoes-topo>
             <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={BOTAO_TOPO}
               gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
@@ -418,7 +422,12 @@ function ContasReceberCorpo({
             {podeCobrar && (
               <MenuAcoes rotulo="Importar" largura="min-w-64" dadosGatilho={{ "data-importar": "" }} classeGatilho={BOTAO_TOPO}
                 gatilho={<><FileUp className="w-4 h-4" /> Importar <ChevronDown className="w-3.5 h-3.5" /></>}>
-                {() => <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_RECEITAS}>Por planilha manualmente</ItemMenu>}
+                {() => (
+                  <>
+                    {comIa && <ItemMenu id="importar-ia" icone={ScanLine} href={URL_IMPORTAR_IA.receita}>{ROTULO_IMPORTAR_IA}</ItemMenu>}
+                    <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_RECEITAS}>Por planilha manualmente</ItemMenu>
+                  </>
+                )}
               </MenuAcoes>
             )}
             <button type="button" onClick={exportar} className={BOTAO_TOPO} data-exportar><Download className="w-4 h-4" /> Exportar</button>
@@ -433,6 +442,7 @@ function ContasReceberCorpo({
                   <ItemMenu id="inadimplentes" icone={AlertTriangle} href={URL_INADIMPLENTES}>Análise de inadimplentes</ItemMenu>
                   <ItemMenu id="relacao" icone={FileText} href={hrefRelacao} onClick={f}>{ROTULO_RELACAO_MENU}</ItemMenu>
                   <ItemMenu id="relatorios-financeiros" icone={BarChart3} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
+                  {podeCobrar && comIa && <ItemMenu id="importar-ia" icone={ScanLine} href={URL_IMPORTAR_IA.receita}>Importar com ajuda da IA</ItemMenu>}
                   {podeCobrar && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={URL_IMPORTAR_RECEITAS}>Importar por planilha</ItemMenu>}
                   <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>
                   <ItemMenu id="imprimir" icone={Printer} onClick={() => { f(); imprimir(); }}>Imprimir</ItemMenu>
@@ -592,6 +602,7 @@ function ContasReceberCorpo({
                     {recebidaEmParte(c) && <SeloParcial />}
                     <span className="text-xs text-ink-muted">{c.dataVencimento ? `Vence ${formatarData(c.dataVencimento)}` : "Sem vencimento"}</span>
                     {origem && <span className="text-xs text-acento">{origem.rotulo}</span>}
+                    {numeroNotaDaLista(c.notas) && <span className="text-xs text-ink-muted" data-nf-conta={numeroNotaDaLista(c.notas)}>NF {numeroNotaDaLista(c.notas)}</span>}
                     {c.aguardandoPedido && <span className="pill-atencao text-[11px] px-2" data-aguardando-pedido-conta>Aguardando pedido</span>}
                     <MarcaBoleto conta={c} />
                   </div>
@@ -645,6 +656,8 @@ function ResumoLancamento({ c, categorias, origem, onAbrir }: {
   c: ContaView; categorias: CategoriaFinanceiraOpcao[]; origem: { rotulo: string; href: string } | null; onAbrir: () => void;
 }) {
   const resumo = resumoDoLancamento(c);
+  const nf = numeroNotaDaLista(c.notas);
+  const comFiscal = useModulos().tem("fiscal");
   // Parar o mouse em cima mostra o documento, a categoria e o cliente (como o Conta Azul); pelo teclado, ao focar
   const dica = linhasDaDicaDoResumo({ numero: c.numero, origem: origem?.rotulo ?? null, categoria: nomeDaCategoria(c, categorias), pessoa: c.clienteNome }, "receita");
   return (
@@ -657,6 +670,11 @@ function ResumoLancamento({ c, categorias, origem, onAbrir }: {
         {contaTemCategoria(c, categorias) && <span className="shrink-0 max-w-[45%] min-w-0"><CategoriaBadge conta={c} categorias={categorias} linhaUnica /></span>}
         <span className="min-w-0 truncate text-[12px] text-ink-muted" title={c.clienteCnpj ? `${c.clienteNome} · ${formatarCpfCnpj(c.clienteCnpj)}` : c.clienteNome} data-cliente-conta>{c.clienteNome}</span>
         {origem && <Link prefetch={false} href={origem.href} title={origem.rotulo} className="ml-auto shrink-0 max-w-[40%] truncate text-[11px] text-acento hover:underline" data-origem-conta>{origem.rotulo}</Link>}
+        {/* "NF N", como o "Venda N / NF" das parcelas do Conta Azul (prova 22/12): abre a nota na central (sem o módulo
+            fiscal, só o número). A central abre em todos os períodos, como o link do detalhe */}
+        {nf && (comFiscal
+          ? <Link prefetch={false} href={`/financeiro/notas-fiscais?q=${encodeURIComponent(nf)}&periodo=todos`} title={`Nota fiscal ${nf}`} className={cn("shrink-0 text-[11px] text-acento hover:underline", !origem && "ml-auto")} data-nf-conta={nf}>NF {nf}</Link>
+          : <span className={cn("shrink-0 text-[11px] text-ink-muted", !origem && "ml-auto")} data-nf-conta={nf}>NF {nf}</span>)}
         {c.aguardandoPedido && c.medicaoId && <EtiquetaPedido situacao={{ aguardando: true, pedido: null }} alvo={{ medicaoId: c.medicaoId }} />}
       </div>
     </div>
