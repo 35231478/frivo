@@ -211,7 +211,7 @@ export function FilaImportacoes({ tela, podeLancar, podeReceita = false, abertoN
           {podeLancar && aba === "pendentes" && <Soltar aba={aba} grande />}
         </div>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)] items-start">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)] items-start">
           {/* A lista: no celular some quando um documento está aberto */}
           <section className={cn("card p-3 space-y-3", abertoNoCelular && "hidden lg:block")} aria-label="Documentos" data-lista-fila>
             {podeLancar && aba === "pendentes" && <Soltar aba={aba} />}
@@ -244,7 +244,7 @@ export function FilaImportacoes({ tela, podeLancar, podeReceita = false, abertoN
           </section>
 
           {selecionado ? (
-            <div className={cn("grid gap-4 min-w-0 items-start xl:grid-cols-2", !abertoNoCelular && "hidden lg:grid")}>
+            <div className={cn("grid grid-cols-1 gap-4 min-w-0 items-start xl:grid-cols-2", !abertoNoCelular && "hidden lg:grid")}>
               <Link href={hrefDoc(aba)} className="lg:hidden inline-flex items-center gap-1 text-sm text-brand-700" data-voltar-fila><ArrowLeft className="w-4 h-4" aria-hidden />Voltar à lista</Link>
               <DocumentoAberto key={`${selecionado.id}/${selecionado.lancamentoId}/${selecionado.lado}`} d={selecionado} aba={aba} podeLancar={podeLancar} podeReceita={podeReceita} />
             </div>

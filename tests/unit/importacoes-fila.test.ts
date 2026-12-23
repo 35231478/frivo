@@ -9,6 +9,7 @@ import {
 } from "@/lib/importacoes/fila";
 import { textoCriadas } from "@/lib/importacoes/fila";
 import { ladoDoDocumento, observacaoDaConta, paginaDoLancamento, receitaDaDespesa, semRepetidos, situacaoDoDocumento } from "@/lib/importacoes/lancamentos";
+import { sanearLancamentosIa } from "@/lib/importacoes/ler-lancamentos-ia";
 import type { LeituraDocumento } from "@/lib/financeiro/documento-despesa";
 
 const leitura = (o: Partial<LeituraDocumento> = {}) => ({
@@ -105,6 +106,18 @@ describe("Importações: as regras da fila", () => {
     expect([paginaDoLancamento(doisLados(), 9, ["", ""], 2), paginaDoLancamento(doisLados(), 0, [], 2), paginaDoLancamento(doisLados(), 1, [], 0)]).toEqual([null, null, null]);
     // A 2ª via da mesma nota não vira outro lançamento; duas notas parecidas, sim
     expect(semRepetidos([{ leituras: doisLados({ chaveNfe: chave }) }, { leituras: doisLados({ chaveNfe: chave }) }, { leituras: doisLados() }, { leituras: doisLados() }])).toHaveLength(3);
+  });
+
+  it("o lado sai do CNPJ como está escrito: a nota que a empresa emitiu é receita, mesmo com um dígito que não confere", () => {
+    const nota = (emitente: string, destinatario: string, lado: string | null = null) => ({
+      pagina: 1, lado, tipo: "NFSE", emitente_documento: emitente, emitente_nome: "Emitente", destinatario_documento: destinatario, destinatario_nome: "Destinatário",
+      numero_documento: "312", data_emissao: "2026-12-18", valor_total: 890, vencimento: "2027-01-10", parcelas: [], linha_digitavel: null, codigo_barras: null, chave_nfe: null, descricao: null, duvidosos: [],
+    });
+    const ler = (n: ReturnType<typeof nota>) => sanearLancamentosIa({ legivel: true, problema_imagem: null, lancamentos: [n] }, { empresaCnpj: "90.341.722/0001-01", hoje: new Date("2026-12-23T12:00:00Z") })[0].lado;
+    expect(ler(nota("90341722000101", "22143099000113"))).toBe("RECEITA");
+    expect(ler(nota("11.444.777/0001-61", "90.341.722/0001-01", "RECEITA"))).toBe("DESPESA");
+    // Nenhum dos dois é a empresa: vale o que a leitura sugeriu e, sem sugestão, despesa
+    expect([ler(nota("11444777000161", "22143099000113", "RECEITA")), ler(nota("11444777000161", "22143099000113"))]).toEqual(["RECEITA", "DESPESA"]);
   });
 
   it("a situação do arquivo, a observação da conta e o aviso do lote", () => {

@@ -135,8 +135,9 @@ export function sanearLancamentosIa(bruto: unknown, o: { empresaCnpj: string | n
     const c = receita ?? receitaDaDespesa(d);
     // O valor e o vencimento do boleto saem da linha digitável conferida: valem dos dois lados
     const leituras: LeiturasDoLancamento = { despesa: d, receita: { ...c, valor: d.valor ?? c.valor, vencimento: d.vencimento ?? c.vencimento } };
+    // O lado compara o CNPJ como está escrito (o que não passa na conferência sai dos campos, mas ainda é o da empresa)
     lidos.push({
-      lado: ladoDoDocumento({ emitente: d.fornecedorDocumento, destinatario: d.destinatarioDocumento ?? c.clienteDocumento, empresa: o.empresaCnpj, sugestao: x.lado }),
+      lado: ladoDoDocumento({ emitente: x.emitente_documento, destinatario: x.destinatario_documento, empresa: o.empresaCnpj, sugestao: x.lado }),
       pagina: paginaDoLancamento(leituras, x.pagina, o.textos ?? [], total), leituras,
     });
   }
