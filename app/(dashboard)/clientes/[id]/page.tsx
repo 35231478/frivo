@@ -37,5 +37,5 @@ export default async function ClienteFichaPage({ params, searchParams }: { param
   ]);
   // Como no Field: a ficha abre num painel por cima da lista (aberta pela lista, a lista fica montada por baixo; por um
   // link, a lista vem por baixo pela camada @camada/[id]); o X volta à lista
-  return <PainelSobreLista titulo={ficha.dados.nomeFantasia || ficha.dados.nome} rotaLista={ROTA_LISTA_CLIENTES}><ClienteForm consulta abaInicial={aba} initialData={ficha.dados} {...valores} perdas12m={perdasParaTela(ficha.perdas12m, veFinanceiro)} excluivel={excluiveis.has(id)} satisfacaoAceite={ficha.satisfacao} conversasWhatsapp={conversasWhatsapp} /></PainelSobreLista>;
+  return <PainelSobreLista titulo={ficha.dados.nomeFantasia || ficha.dados.nome} rotaLista={ROTA_LISTA_CLIENTES}><ClienteForm consulta abaInicial={aba} initialData={ficha.dados} {...valores} perdas12m={perdasParaTela(ficha.perdas12m, veFinanceiro)} excluivel={excluiveis ? excluiveis.has(id) : "conferir"} satisfacaoAceite={ficha.satisfacao} conversasWhatsapp={conversasWhatsapp} /></PainelSobreLista>;
 }

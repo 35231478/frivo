@@ -238,8 +238,9 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
           type="button" aria-haspopup="listbox" aria-expanded={false} aria-label={`${ehCliente ? "Cliente" : "Fornecedor"}: ${rotuloEscolhido}. Trocar`} {...aria}
           disabled={disabled}
           onClick={() => { setAberto(true); setBusca(""); }}
+          // w-0 min-w-full: o nome escolhido nunca alarga quem está em volta (coluna, cartão); não cabendo, corta com reticências
           className={cn(
-            "w-full flex items-center justify-between gap-2 bg-white border rounded-lg px-3 py-2.5 text-sm text-left transition-all disabled:bg-surface-linha disabled:cursor-not-allowed",
+            "w-0 min-w-full flex items-center justify-between gap-2 bg-white border rounded-lg px-3 py-2.5 text-sm text-left transition-all disabled:bg-surface-linha disabled:cursor-not-allowed",
             invalido ? "border-atrasado" : "border-surface-border hover:border-primary-400",
           )}
         >

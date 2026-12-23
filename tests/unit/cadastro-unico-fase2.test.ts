@@ -105,3 +105,21 @@ describe("as telas pedidas usam o componente único", () => {
     }
   });
 });
+
+// Retorno dos prints em 390 (23/12): o cartão da conciliação passava da tela e os botões do aviso saíam em linhas tortas
+describe("no celular", () => {
+  it("o nome escolhido não alarga o cartão: o campo encolhe e corta com reticências, e a conciliação tem coluna que encolhe", () => {
+    const campo = ler("components/cadastros/campo-cadastro.tsx");
+    expect(campo).toContain('"w-0 min-w-full flex items-center justify-between');
+    expect(campo).toContain('<span className="truncate text-ink">{rotuloEscolhido}</span>');
+    const grades = ler("components/financeiro/conciliacao/aba-pendentes.tsx").match(/className="grid [^"]*(sm|lg):grid-cols-\[?[^"]*"/g)!.filter((g) => !g.includes("hidden"));
+    expect(grades.length).toBeGreaterThanOrEqual(3);
+    for (const g of grades) expect(g).toContain("grid-cols-1");
+  });
+  it("a janela de confirmação põe os dois botões na largura toda, a ação em cima", () => {
+    const css = ler("app/globals.css");
+    const regra = css.slice(css.indexOf("@media (max-width: 639px) {\n  [data-confirmacao]"));
+    expect(regra).toMatch(/^@media \(max-width: 639px\) \{\s*\[data-confirmacao\] \[data-rodape-janela\] \{ flex-direction: column; flex-wrap: nowrap; align-items: stretch; \}/);
+    expect(regra).toContain("[data-confirmacao] [data-rodape-janela] > [data-cancelar-janela] { order: 1; margin-right: 0; }");
+  });
+});

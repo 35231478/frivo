@@ -28,10 +28,10 @@ export function ClienteAcoes({ id, nome, ativo, avulso = false }: { id: string; 
   const podeEditar = avulso ? gravaFornecedor : pode("clientes", "editar");
   const podeInativar = avulso ? gravaFornecedor : pode("clientes", ativo ? "excluir" : "editar");
   const podeExcluir = avulso ? gravaFornecedor : pode("clientes", "excluir");
-  const { excluir, ocupado } = useExcluirCliente(id, nome, undefined, {
+  const { excluir, ocupado } = useExcluirCliente(id, nome, undefined, { linha: {
     url: avulso ? `/api/cadastros-perfis/fornecedor/${id}` : `/api/clientes/${id}/excluir`,
     aoInativar: ativo && podeInativar ? () => setInativando(true) : undefined,
-  });
+  } });
   const ficha = avulso ? hrefFornecedorAvulso(id) : `/clientes/${id}`;
   const atalhos = avulso ? [] : atalhosDaLinha(id, ativo, pode, tem);
 

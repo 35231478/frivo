@@ -72,20 +72,23 @@ export async function historicoDosClientes(empresaId: string, ids: readonly stri
   return res;
 }
 
-/** Os clientes da lista que podem ser excluídos (da empresa e sem histórico) */
-export async function clientesExcluiveis(empresaId: string, ids: readonly string[]): Promise<Set<string>> {
+/**
+ * Os clientes que podem ser excluídos (da empresa e sem histórico). `null`: não deu para saber (a consulta falhou). A
+ * ficha abre do mesmo jeito e o Excluir confere o histórico na hora do clique.
+ */
+export async function clientesExcluiveis(empresaId: string, ids: readonly string[]): Promise<Set<string> | null> {
   if (!ids.length) return new Set();
-  // Lê todas as tabelas que apontam para o cliente (pelo schema). Se uma tabela nova ainda não estiver no banco (o SQL
-  // dela não aplicado), ninguém aparece como excluível e a lista abre como antes: a lixeira some, a lista não cai.
+  // Lê todas as tabelas que apontam para o cliente (pelo schema): uma tabela nova ainda sem o SQL aplicado faz falhar
   try {
     const [historico, daEmpresa] = await Promise.all([
       historicoDosClientes(empresaId, ids),
-      prisma.cliente.findMany({ where: { empresaId, id: { in: [...ids] } }, select: { id: true } }),
+      // async: se esta leitura quebrar já ao começar, a outra não fica com a falha solta (sem quem a trate)
+      (async () => prisma.cliente.findMany({ where: { empresaId, id: { in: [...ids] } }, select: { id: true } }))(),
     ]);
     return new Set(daEmpresa.map((c) => c.id).filter((id) => !historico.has(id)));
   } catch (e) {
     console.error("[clientes] conferência de histórico para o Excluir falhou", e);
-    return new Set();
+    return null;
   }
 }
 

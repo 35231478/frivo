@@ -179,7 +179,8 @@ export function Avisos() {
       {/* Confirmação */}
       {c && (
         // O padrão das janelas (lib/ui/janela.ts), na largura pequena: o título com a linha embaixo, a mensagem, e o
-        // rodapé com a linha em cima, o Cancelar à esquerda e a ação à direita
+        // rodapé com a linha em cima, o Cancelar à esquerda e a ação à direita. No celular, os dois na largura toda, a
+        // ação em cima (app/globals.css, data-confirmacao)
         <div className={`fixed inset-0 ${CAMADA.confirmacao} flex items-center justify-center p-4`} role="dialog" aria-modal="true" aria-label={c.titulo ?? "Confirmar"} data-confirmacao>
           <div className="absolute inset-0 bg-ink/40" onClick={() => responder(false)} />
           <div ref={caixa} className={cn("relative bg-white border border-surface-border rounded-card shadow-elevated w-full text-left whitespace-normal", CLASSE_JANELA.pequena)}>
