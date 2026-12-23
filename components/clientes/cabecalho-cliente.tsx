@@ -54,9 +54,12 @@ export function CabecalhoCliente({ titulo, subtitulo, voltarHref, voltarRotulo, 
               {titulo}
               {atualizadoEm && <span className="text-xs font-normal italic text-ink-muted" data-atualizado-cliente>Atualizado {formatarData(atualizadoEm, "dd/MM/yyyy HH:mm")}</span>}
             </h1>
-            {sub.length > 0 && <p className="text-sm text-ink-muted mt-0.5 break-words" data-subtitulo-cliente>{sub.join(" · ")}</p>}
+            {/* Subtítulo e sinais na mesma linha: o topo fica mais baixo, perto do Field (nome numa linha, o resto em outra) */}
+            {(sub.length > 0 || sinais.length > 0) && (
+            <div className="flex items-center gap-x-3 gap-y-1.5 flex-wrap mt-1" data-linha-subtitulo-cliente>
+            {sub.length > 0 && <p className="text-sm text-ink-muted break-words" data-subtitulo-cliente>{sub.join(" · ")}</p>}
             {sinais.length > 0 && (
-              <div className="flex items-center gap-1.5 flex-wrap mt-2" data-sinais-cliente>
+              <div className="flex items-center gap-1.5 flex-wrap" data-sinais-cliente>
                 {sinais.map((s) => s.href ? (
                   <Link key={s.id} href={s.href} data-sinal={s.id} title={s.titulo} className="hover:brightness-95">
                     <StatusPill tom={s.tom} className="font-semibold">{s.icone === "estrela" && <IconeEstrela />}{s.rotulo}</StatusPill>
@@ -65,6 +68,8 @@ export function CabecalhoCliente({ titulo, subtitulo, voltarHref, voltarRotulo, 
                   <span key={s.id} title={s.titulo}><StatusPill tom={s.tom} data-sinal={s.id}>{s.icone === "estrela" && <IconeEstrela />}{s.rotulo}</StatusPill></span>
                 ))}
               </div>
+            )}
+            </div>
             )}
           </div>
         </div>

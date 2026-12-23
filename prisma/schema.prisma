@@ -613,6 +613,9 @@ model Empresa {
   formTypeMappings        FormTypeMapping[]
 
   configuracao    Configuracao?
+  assinaturaFrivo AssinaturaFrivo?
+  cuponsFrivoUsados CupomFrivoUso[]
+  eventosAssinaturaFrivo AssinaturaFrivoEvento[]
   /// Frivo IA, Fase 6: os níveis de autonomia por tipo de ação (lib/ia/autonomia)
   iaAutonomias    IaAutonomia[]
   integracaoInter IntegracaoInter?
@@ -812,6 +815,12 @@ model Configuracao {
   /// e a pessoa troca. Padrão de fábrica 08:00 (lib/calendario/hora-padrao). As OS antigas sem horário ficam no
   /// grupo "A definir horário" do calendário (nada é regravado).
   agendaHoraPadrao String @default("08:00") @map("agenda_hora_padrao")
+  /// D-20, ajuste (22/12): a fila das visitas do cronograma. Minutos entre dois locais diferentes quando falta coordenada
+  /// (com as duas, conta o deslocamento estimado); o almoço de quem não tem intervalo na jornada (vazio = sem almoço).
+  /// SQL aditivo prisma/sql/2027-07-03_agenda_fila_folga_almoco.sql
+  agendaFolgaMin      Int     @default(30) @map("agenda_folga_min")
+  agendaAlmocoInicio  String? @default("12:00") @map("agenda_almoco_inicio")
+  agendaAlmocoFim     String? @default("13:00") @map("agenda_almoco_fim")
 
   // Regras de cadastro
   clienteExigirUnidade   Boolean @default(false) @map("cliente_exigir_unidade")
@@ -3668,6 +3677,7 @@ model AtividadeOs {
   @@index([equipeId])
   @@index([veiculoId])
   @@index([empresaId, dataAgendada])
+  @@index([empresaId, status])
   @@index([planoVisitasId])
   @@index([atividadeAnteriorId])
   @@map("atividades_os")
@@ -10470,6 +10480,192 @@ model EmpresaEvento {
 
   @@index([empresaId, criadoEm])
   @@map("empresa_eventos")
+}
+
+/// Assinatura do Frivo (o Frivo cobrando as empresas pelo Asaas): os planos que o dono do Frivo configura (no máximo 2;
+/// valor nulo = "a definir", ainda não contratável). Valor em centavos, por mês.
+model PlanoFrivo {
+  id            String   @id @default(cuid())
+  ordem         Int      @unique
+  nome          String
+  valorCentavos Int?     @map("valor_centavos")
+  diasTeste     Int      @default(0) @map("dias_teste")
+  ativo         Boolean  @default(true)
+  /// O que o plano inclui, em uma frase (aparece no cartão do plano)
+  descricao     String?
+  /// Técnicos ativos (equipe de campo) e usuários de escritório ativos; null = sem limite (ou a preencher)
+  limiteTecnicos           Int?    @map("limite_tecnicos")
+  limiteUsuariosEscritorio Int?    @map("limite_usuarios_escritorio")
+  /// Recursos que só existem em alguns planos
+  frivoIa       Boolean  @default(false) @map("frivo_ia")
+  licitacoes    Boolean  @default(false)
+  /// Usos da Frivo IA durante o teste grátis; null = sem limite
+  limiteIaTeste Int?     @map("limite_ia_teste")
+  criadoEm      DateTime @default(now()) @map("criado_em")
+  atualizadoEm  DateTime @updatedAt @map("atualizado_em")
+
+  assinaturas AssinaturaFrivo[]
+  cupons      CupomFrivo[]
+
+  @@map("planos_frivo")
+}
+
+/// A assinatura de uma empresa (uma por empresa). Sem registro = sem assinatura (uso livre, como antes). Situação:
+/// TESTE, ATIVA ou ISENTA. O atraso não é gravado: sai das cobranças em aberto (lib/assinatura/regras › estadoDoAcesso).
+model AssinaturaFrivo {
+  id                String    @id @default(cuid())
+  empresaId         String    @unique @map("empresa_id")
+  planoId           String?   @map("plano_id")
+  situacao          String    @default("TESTE")
+  testeAte          DateTime? @map("teste_ate")
+  formaPagamento    String?   @map("forma_pagamento")
+  valorCentavos     Int?      @map("valor_centavos")
+  asaasClienteId    String?   @map("asaas_cliente_id")
+  asaasAssinaturaId String?   @unique @map("asaas_assinatura_id")
+  assinandoEm       DateTime? @map("assinando_em")
+  primeiroPagamentoEm DateTime? @map("primeiro_pagamento_em")
+  /// Avisos do fim do teste já mandados por e-mail (os dias que faltavam: 7, 3, 1), para não repetir
+  avisosTeste         Int[]     @default([]) @map("avisos_teste")
+  /// Cupom em uso (um por assinatura). Os termos ficam no uso (cupons_frivo_usos): mudar o cupom não muda quem já usou
+  cupomId             String?   @map("cupom_id")
+  /// O preço cheio contratado (sem o desconto do cupom); valorCentavos é o que o Asaas cobra agora
+  valorCheioCentavos  Int?      @map("valor_cheio_centavos")
+  /// Vencimento da 1ª fatura com o preço cheio (o desconto vale nas faturas que vencem antes). null = sem fim
+  descontoAte         DateTime? @map("desconto_ate") @db.Date
+  /// Quando o aviso do fim do desconto saiu (e-mail e tela), 7 dias antes da 1ª fatura com o preço cheio
+  descontoAvisadoEm   DateTime? @map("desconto_avisado_em")
+  /// Quando o valor da assinatura no Asaas voltou ao preço cheio
+  descontoEncerradoEm DateTime? @map("desconto_encerrado_em")
+  /// O 1º dia do teste grátis (os dias grátis do cupom contam daqui: "60 dias no total")
+  testeDesde          DateTime? @map("teste_desde") @db.Date
+  /// Até quando vale o preço garantido pelo cupom (informativo: o preço de quem assinou já não muda)
+  precoGarantidoAte   DateTime? @map("preco_garantido_ate") @db.Date
+  /// Reajuste agendado pelo dono: o novo preço cheio e o vencimento da 1ª fatura com ele. Nada muda sozinho no fim da
+  /// garantia: o preço só muda por aqui, com aviso por e-mail 30 dias antes
+  reajusteCentavos    Int?      @map("reajuste_centavos")
+  reajusteEm          DateTime? @map("reajuste_em") @db.Date
+  /// Quando o aviso do reajuste saiu (e-mail aos administradores, 30 dias antes)
+  reajusteAvisadoEm   DateTime? @map("reajuste_avisado_em")
+  /// Quando o valor da assinatura no Asaas mudou para o reajustado
+  reajusteAplicadoEm  DateTime? @map("reajuste_aplicado_em")
+  /// Cancelada (pelo painel do Frivo ou no Asaas): quando, e o último dia de uso normal (o fim do mês pago). Depois,
+  /// somente leitura; assinar de novo limpa os dois
+  canceladaEm         DateTime? @map("cancelada_em")
+  acessoAte           DateTime? @map("acesso_ate") @db.Date
+  criadoEm          DateTime  @default(now()) @map("criado_em")
+  atualizadoEm      DateTime  @updatedAt @map("atualizado_em")
+
+  empresa   Empresa         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  plano     PlanoFrivo?     @relation(fields: [planoId], references: [id], onDelete: SetNull)
+  cupom     CupomFrivo?     @relation(fields: [cupomId], references: [id], onDelete: SetNull)
+  cobrancas CobrancaFrivo[]
+
+  @@map("assinaturas_frivo")
+}
+
+/// Cupom da assinatura do Frivo (o dono cria no painel). Código sem diferenciar maiúscula (gravado em maiúsculas).
+/// Benefícios: dias de teste no total e/ou desconto (PERCENTUAL, VALOR_FIXO em centavos ou PRECO_GARANTIDO) por N meses.
+/// Uma vez por CNPJ; o limite de usos é conferido no próprio UPDATE (dois cadastros ao mesmo tempo não passam do limite).
+model CupomFrivo {
+  id                  String    @id @default(cuid())
+  codigo              String    @unique
+  diasTeste           Int?      @map("dias_teste")
+  tipoDesconto        String?   @map("tipo_desconto")
+  valorDesconto       Int?      @map("valor_desconto")
+  meses               Int?
+  planoId             String?   @map("plano_id")
+  validoAte           DateTime? @map("valido_ate") @db.Date
+  limiteUsos          Int?      @map("limite_usos")
+  usos                Int       @default(0)
+  primeiraContratacao Boolean   @default(true) @map("primeira_contratacao")
+  pausado             Boolean   @default(false)
+  criadoEm            DateTime  @default(now()) @map("criado_em")
+  atualizadoEm        DateTime  @updatedAt @map("atualizado_em")
+
+  plano       PlanoFrivo?       @relation(fields: [planoId], references: [id], onDelete: SetNull)
+  usosLista   CupomFrivoUso[]
+  assinaturas AssinaturaFrivo[]
+
+  @@map("cupons_frivo")
+}
+
+/// Quem usou o cupom, com os termos do dia em que usou (o cupom editado depois não muda este uso).
+model CupomFrivoUso {
+  id                  String   @id @default(cuid())
+  cupomId             String   @map("cupom_id")
+  empresaId           String   @map("empresa_id")
+  /// Só os dígitos: o mesmo CNPJ não usa o mesmo cupom duas vezes, nem com outro cadastro
+  cnpj                String
+  diasTeste           Int?     @map("dias_teste")
+  tipoDesconto        String?  @map("tipo_desconto")
+  valorDesconto       Int?     @map("valor_desconto")
+  meses               Int?
+  planoId             String?  @map("plano_id")
+  /// O preço do plano no dia do uso (o preço garantido)
+  precoTravadoCentavos Int?    @map("preco_travado_centavos")
+  /// EMPRESA (o administrador da empresa) ou DONO (o dono do Frivo, pelo painel)
+  origem              String   @default("EMPRESA")
+  criadoEm            DateTime @default(now()) @map("criado_em")
+
+  cupom   CupomFrivo @relation(fields: [cupomId], references: [id], onDelete: Restrict)
+  empresa Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([cupomId, cnpj])
+  @@index([empresaId])
+  @@map("cupons_frivo_usos")
+}
+
+/// O histórico da assinatura de cada empresa (teste, assinatura, cupom, prorrogação, troca de plano, isenção).
+model AssinaturaFrivoEvento {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  tipo      String
+  descricao String
+  /// Quem fez (nome, como estava no dia); null = o sistema (cron, aviso do Asaas)
+  autorNome String?  @map("autor_nome")
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, criadoEm])
+  @@map("assinaturas_frivo_eventos")
+}
+
+/// Cada fatura da assinatura (uma cobrança do Asaas). O link é a página de pagamento do Asaas (cartão, Pix ou boleto):
+/// o Frivo nunca recebe nem guarda dado de cartão. Situação: PENDENTE, PAGA, VENCIDA, ESTORNADA ou CANCELADA.
+model CobrancaFrivo {
+  id              String    @id @default(cuid())
+  assinaturaId    String    @map("assinatura_id")
+  empresaId       String    @map("empresa_id")
+  asaasCobrancaId String    @unique @map("asaas_cobranca_id")
+  valorCentavos   Int       @map("valor_centavos")
+  vencimento      DateTime  @db.Date
+  situacao        String    @default("PENDENTE")
+  forma           String?
+  linkPagamento   String?   @map("link_pagamento")
+  pagaEm          DateTime? @map("paga_em")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
+
+  assinatura AssinaturaFrivo @relation(fields: [assinaturaId], references: [id], onDelete: Cascade)
+
+  @@index([assinaturaId, vencimento])
+  @@index([empresaId])
+  @@map("cobrancas_frivo")
+}
+
+/// Os avisos (webhooks) do Asaas já recebidos: o id do evento é único, então o aviso repetido não é aplicado duas vezes.
+/// Só o necessário fica gravado (nada do corpo, que pode trazer o final do cartão).
+model AvisoAsaas {
+  id              String    @id @default(cuid())
+  eventoId        String    @unique @map("evento_id")
+  tipo            String
+  asaasCobrancaId String?   @map("asaas_cobranca_id")
+  resultado       String?
+  recebidoEm      DateTime  @default(now()) @map("recebido_em")
+  processadoEm    DateTime? @map("processado_em")
+
+  @@map("avisos_asaas")
 }
 
 /// Leva I.2 — o reajuste em massa da tabela de preço: o lote (o antes e o depois de cada item) para "Desfazer"

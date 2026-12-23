@@ -185,6 +185,12 @@ export const NOTA_MAXIMA = 5;
 /** A média das estrelas (1 a 5) na escala do escore: 5 estrelas = 100%, 4 = 80%. */
 export const notaEmPercentual = (media: number): number => arredondar1((media / NOTA_MAXIMA) * 100);
 
+/**
+ * A média com 1 casa para a tela. A guardada tem 2 casas: refaz a soma das notas (inteiras) para não arredondar duas
+ * vezes (50 em 11 = 4,545… é 4,5, como na ficha do cliente; 4,55 viraria 4,6). A partir de 100 notas, vale a guardada.
+ */
+const mediaNaTela = (media: number, notas: number): number => arredondar1(notas > 0 && notas < 100 ? Math.round(media * notas) / notas : media);
+
 /** O dia de referência do prazo da atividade: o prazo próprio ou, sem ele, o dia agendado. */
 export function diaDeReferencia(a: { prazo: Date | string | null; dataAgendada: Date | string | null }): string | null {
   if (a.prazo) return chaveDiaCivil(a.prazo);
@@ -321,6 +327,19 @@ export function faixaDoEscore(faixas: Faixa[], escore: number | null, metaMinima
 /** "2 atrasos justificados fora da conta" — o que a gestão tirou da métrica "no prazo" ("" = nenhum). */
 export const textoAtrasosJustificados = (n: number) => (n > 0 ? `${plural(n, "atraso justificado", "atrasos justificados")} fora da conta` : "");
 
+/**
+ * Os pontos de cada linha com 1 casa, somando exatamente a base: cada um para baixo e os décimos que faltam para os
+ * de maior sobra (34,28 + 26,25 + 30 = 90,5 sai 34,3 + 26,2 + 30,0, não 90,6).
+ */
+function pontosQueSomam(exatos: (number | null)[], base: number): (number | null)[] {
+  const decimos = exatos.map((v) => (v === null ? null : Math.round(v * 1e7) / 1e6));
+  const saida = decimos.map((d) => (d === null ? null : Math.floor(d)));
+  const falta = Math.round(base * 10) - saida.reduce<number>((s, d) => s + (d ?? 0), 0);
+  const maiorSobra = decimos.flatMap((d, i) => (d === null ? [] : [{ i, sobra: d - Math.floor(d) }])).sort((a, b) => b.sobra - a.sobra || a.i - b.i);
+  for (const { i } of maiorSobra.slice(0, Math.max(0, falta))) saida[i]! += 1;
+  return saida.map((d) => (d === null ? null : d / 10));
+}
+
 export function calcularEscore(regra: Regra, e: EntradaEscore): Escore {
   const foraDaConta = textoAtrasosJustificados(e.atrasosJustificados ?? 0);
   const medidas: { metrica: Metrica; peso: number; valor: number | null; detalhe: string }[] = [
@@ -331,20 +350,19 @@ export function calcularEscore(regra: Regra, e: EntradaEscore): Escore {
     { metrica: "relatorio", peso: regra.pesoRelatorio, valor: percentual(e.relatorio), detalhe: e.relatorio.total ? `${e.relatorio.certos} de ${plural(e.relatorio.total, "relatório", "relatórios")}` : "sem medição no mês" },
     {
       metrica: "avaliacao", peso: regra.pesoAvaliacao, valor: e.avaliacao.media === null ? null : notaEmPercentual(e.avaliacao.media),
-      detalhe: e.avaliacao.media === null ? "sem avaliação no mês" : `média ${virgula(e.avaliacao.media)} em ${plural(e.avaliacao.avaliacoes, "avaliação", "avaliações")}`,
+      detalhe: e.avaliacao.media === null ? "sem avaliação no mês" : `média ${virgula(mediaNaTela(e.avaliacao.media, e.avaliacao.avaliacoes))} em ${plural(e.avaliacao.avaliacoes, "avaliação", "avaliações")}`,
     },
   ];
   const pesoMedido = medidas.reduce((s, m) => s + (m.valor !== null ? m.peso : 0), 0);
-  const composicao: LinhaComposicao[] = medidas.map((m) => ({
-    ...m, pontos: m.valor !== null && pesoMedido > 0 ? arredondar1((m.peso * m.valor) / pesoMedido) : null,
-  }));
+  const base = pesoMedido > 0 ? arredondar1(medidas.reduce((s, m) => s + (m.valor !== null ? m.peso * m.valor : 0), 0) / pesoMedido) : null;
+  const pontos = pontosQueSomam(medidas.map((m) => (m.valor !== null && pesoMedido > 0 ? (m.peso * m.valor) / pesoMedido : null)), base ?? 0);
+  const composicao: LinhaComposicao[] = medidas.map((m, i) => ({ ...m, pontos: pontos[i] }));
   const pontosRetorno = e.retornos * regra.penalidadeRetorno;
   const pontosReclamacao = e.reclamacoes * regra.penalidadeReclamacao;
   const desconto = pontosRetorno + pontosReclamacao;
   const penalidades = { retornos: e.retornos, reclamacoes: e.reclamacoes, pontosRetorno, pontosReclamacao };
-  if (pesoMedido <= 0) return { escore: null, base: null, desconto, composicao, penalidades, atingiuMeta: false, faixa: null, bonus: 0 };
+  if (base === null) return { escore: null, base: null, desconto, composicao, penalidades, atingiuMeta: false, faixa: null, bonus: 0 };
 
-  const base = arredondar1(medidas.reduce((s, m) => s + (m.valor !== null ? m.peso * m.valor : 0), 0) / pesoMedido);
   const escore = arredondar1(Math.min(100, Math.max(0, base - desconto)));
   const faixa = faixaDoEscore(regra.faixas, escore, regra.metaMinima);
   return { escore, base, desconto, composicao, penalidades, atingiuMeta: escore >= regra.metaMinima, faixa, bonus: faixa?.valor ?? 0 };

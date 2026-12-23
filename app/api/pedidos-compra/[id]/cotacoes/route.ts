@@ -6,6 +6,7 @@ import { carregarPedido, pedidoNoEscopo } from "@/lib/compras/pedido-server";
 import { MAX_FORNECEDORES_COTACAO, podeCotarPedido } from "@/lib/compras/cotacao";
 import { ErroCotacao, cotacoesDoPedido, pedirCotacoes } from "@/lib/compras/cotacao-server";
 import { exigirModuloNaApi } from "@/lib/permissoes-server";
+import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 
 type Params = { params: Promise<{ id: string }> };
 const pedirSchema = z.object({ fornecedorIds: z.array(z.string().min(1).max(64)).min(1, "Escolha pelo menos um fornecedor.").max(MAX_FORNECEDORES_COTACAO) }).strict();
@@ -18,6 +19,8 @@ const pedirSchema = z.object({ fornecedorIds: z.array(z.string().min(1).max(64))
 export async function GET(_req: NextRequest, { params }: Params) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const barrado = bloqueioPainelTecnico(session);
+  if (barrado) return barrado;
   const u = session.user!;
   const { id } = await params;
   const pedido = await carregarPedido(id, u.empresaId);
@@ -32,6 +35,8 @@ export async function GET(_req: NextRequest, { params }: Params) {
 export async function POST(req: NextRequest, { params }: Params) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const barrado = bloqueioPainelTecnico(session);
+  if (barrado) return barrado;
   const u = session.user!;
   const { id } = await params;
   const pedido = await carregarPedido(id, u.empresaId);

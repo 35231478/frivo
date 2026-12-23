@@ -185,7 +185,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
       const nadaACobrar = os.status === "CONCLUIDA" && !fatura && (
         faturamento ? faturamento.total <= 0 && faturamento.faturas.length === 0
           : !!os.contrato && (await itensFaturaveisDaOs(os.id).then(({ itens, adicionais }) => itens.length === 0 && adicionais.length === 0)));
-      return { fatura, notaEmitida, faturamento, nadaACobrar };
+      return { fatura: veCobranca ? fatura : faturaSemValor(fatura), notaEmitida, faturamento, nadaACobrar };
     })(),
     // E4.2: a amarra da empresa (a central mostra "não conclui sem isso" quando ligada)
     prisma.configuracao.findUnique({ where: { empresaId }, select: { osExigirPrestacaoMaterial: true, orcamentoCobrancaMateriais: true, conversaOsAtiva: true, osAndamentoAoVivo: true } }),

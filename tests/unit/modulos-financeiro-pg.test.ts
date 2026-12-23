@@ -16,6 +16,7 @@
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/modulos-financeiro-pg
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { hojeDiaCivil } from "@/lib/fuso";
 import { randomUUID } from "node:crypto";
 import { URL_PG, bancoDeTeste, chamarRota, contar, desligar, logarComo, religarTudo } from "../util/modulos-pg";
 import { montarPermissoes, permissoesTotais, PRESETS } from "@/lib/permissoes";
@@ -359,9 +360,11 @@ describe.skipIf(!URL_PG)("Loja de Módulos — Financeiro (PostgreSQL real)", ()
       const { contarSino } = await import("@/lib/alertas/sino-server");
       const quem = { id: "uAdmin", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais() };
       const entrada = { empresaId: "e1", usuarioId: "uAdmin", escopo: { boletos: true, despesasCampo: true, medicoes: true } as any, filtroTecnico: {} as any, quem: quem as any };
+      // O recebimento é dia civil: das 21h à meia-noite de Brasília, `new Date()` já cairia no dia seguinte
+      const hoje = hojeDiaCivil();
       await prisma.contaReceber.create({ data: {
         empresaId: "e1", numero: `CR-${++seq}`, clienteId: "c1", descricao: "Boleto fictício", valor: 100, valorRecebido: 100,
-        status: "RECEBIDO", boletoStatus: "PAGO", dataVencimento: new Date(), dataRecebimento: new Date(),
+        status: "RECEBIDO", boletoStatus: "PAGO", dataVencimento: hoje, dataRecebimento: hoje,
       } });
       await prisma.despesaCampo.create({ data: { empresaId: "e1", tecnicoId: "t1", usuarioId: "uT", categoria: "COMBUSTIVEL", valor: 30, data: new Date(), pagamento: "PROPRIO", clientId: randomUUID() } });
       const ligado = (await contarSino(entrada)) as any;

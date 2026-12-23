@@ -6,6 +6,7 @@
  *  4. o orçamento da empresa da sessão (de outra empresa: 404).
  * Empresa, usuário e orçamento saem daqui, nunca do corpo da requisição.
  */
+import { conferirIaNoTeste } from "@/lib/assinatura/plano-da-empresa";
 import { NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
@@ -35,6 +36,11 @@ export async function portaIaOrcamento(id: string, acao: "visualizar" | "editar"
   if (fora) return { erro: fora };
   if (!empresaTemModulo(await modulosDesligados(empresaId), MODULO_IA)) {
     return { erro: NextResponse.json({ erro: MSG_MODULO_DESLIGADO(MODULO_IA), modulo: MODULO_IA }, { status: 403 }) };
+  }
+  // Teste grátis da assinatura do Frivo: o limite de uso da IA do plano (ler a conversa continua)
+  if (acao === "editar") {
+    const limiteDoTeste = await conferirIaNoTeste(empresaId);
+    if (limiteDoTeste) return { erro: NextResponse.json({ erro: limiteDoTeste }, { status: 429 }) };
   }
   const o = await prisma.orcamento.findFirst({
     where: { id, empresaId },

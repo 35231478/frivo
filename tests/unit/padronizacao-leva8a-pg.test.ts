@@ -227,6 +227,19 @@ describe.skipIf(!URL_PG)("Leva 8A — Financeiro (PostgreSQL real)", () => {
     expect(await pagamentos()).toHaveLength(1);
   });
 
+  it("cancelar marca a conta, sem apagar; com pagamento lançado, recusa e nada muda", async () => {
+    await pagar("cp1", { valor: 400, dataPagamento: "2026-11-15" });
+    const recusada = await cancelarConta("cp1");
+    expect(recusada.status).toBe(409); // cancelar tiraria a saída de 400,00 do extrato e do saldo: estornar vem antes
+    expect([(await conta()).status, Number((await conta()).valorPago), (await pagamentos()).length]).toEqual(["PAGO_PARCIAL", 400, 1]);
+    await prisma.pagamentoContaPagar.updateMany({ data: { estornadoEm: new Date() } });
+    await prisma.contaPagar.update({ where: { id: "cp1" }, data: { status: "PENDENTE", valorPago: 0, saldoRestante: (await conta()).valorTotal } });
+    expect((await cancelarConta("cp1")).status).toBe(200);
+    expect((await conta()).status).toBe("CANCELADO");
+    // a conta e o pagamento estornado continuam no histórico
+    expect(await pagamentos()).toHaveLength(1);
+  });
+
   it("não existe rota para apagar conta nem pagamento", async () => {
     const pag: Record<string, unknown> = await import("@/app/api/contas-pagar/[id]/pagamentos/route");
     for (const verbo of ["DELETE", "PUT", "PATCH"]) expect(pag[verbo], verbo).toBeUndefined();

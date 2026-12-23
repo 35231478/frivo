@@ -19,6 +19,7 @@
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/leva3-acessos
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { hojeDiaCivil } from "@/lib/fuso";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
@@ -124,7 +125,7 @@ describe.skipIf(!URL_PG)("Leva 3 — acessos internos (PostgreSQL real)", () => 
     await prisma.pedidoCompraInterno.create({ data: { id: "pc1", empresaId: "e1", numero: "PC-0001", status: "SOLICITADO", solicitanteId: "uA" } });
     await prisma.contaReceber.create({ data: {
       id: "cr1", empresaId: "e1", clienteId: "c1", numero: "CR-0001", descricao: "Boleto",
-      valor: 100, dataVencimento: new Date(), status: "RECEBIDO", boletoStatus: "PAGO", dataRecebimento: new Date(),
+      valor: 100, dataVencimento: hojeDiaCivil(), status: "RECEBIDO", boletoStatus: "PAGO", dataRecebimento: hojeDiaCivil(),
     } });
   }, 240_000);
 
