@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  depoisDaBuscaVazia, doPedido, lerBusca, noHorarioComercial, passadaDaRotina, pedidoNaTela, proximaProcura, proximaTentativa, tipoDaResposta, PRAZO_REPETIR_MS,
+  depoisDaBuscaVazia, doPedido, lerBusca, naJanelaDePedidos, passadaDaRotina, pedidoNaTela, proximaProcura, proximaTentativa, tipoDaResposta, PRAZO_REPETIR_MS,
 } from "@/lib/financeiro/boleto-pedido";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
 
@@ -68,7 +68,7 @@ describe("falha passageira: 15 min, 1 h e 3 h, em horário comercial", () => {
   });
   it("fora das 8h às 18h fica para as 8h", () => {
     expect(ver(proximaTentativa(h("17:50"), 1, h("17:50"))!)).toBe("2027-02-03 08:00");
-    expect(ver(noHorarioComercial(h("06:30")))).toBe("2027-02-02 08:00");
+    expect(ver(naJanelaDePedidos(h("06:30")))).toBe("2027-02-02 08:00");
   });
 });
 

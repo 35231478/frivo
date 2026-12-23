@@ -36,7 +36,8 @@ export const PROCURAS_MS = [60 * MIN, 180 * MIN] as const;
 export const PRAZO_AVISO_MS = 180 * MIN;
 /** Falha passageira que com certeza não criou o boleto: 15 min, 1 h e 3 h, contados da primeira falha */
 export const NOVAS_TENTATIVAS_MS = [15 * MIN, 60 * MIN, 180 * MIN] as const;
-export const HORARIO_COMERCIAL = { de: 8, ate: 18 } as const;
+/** Horas em que a rotina pede de novo ao banco. Não é o horário de atendimento da empresa, que vem da configuração dela */
+export const JANELA_DE_PEDIDOS = { de: 8, ate: 18 } as const;
 /** Quanto tempo uma rotina ou um clique segura o pedido (maior que as duas chamadas de 20 s ao banco) */
 export const POSSE_MS = 90_000;
 /** No máximo tantas emissões por vez em cada empresa */
@@ -57,13 +58,13 @@ export function passadaDaRotina(t: Date): Date {
   return p.hora < HORA_INICIO_ROTINA ? instanteBR(p.ano, p.mes, p.dia, HORA_INICIO_ROTINA) : d;
 }
 
-const manhaSeguinte = (t: Date) => { const p = partesBR(t); return instanteBR(p.ano, p.mes, p.dia + 1, HORARIO_COMERCIAL.de); };
+const manhaSeguinte = (t: Date) => { const p = partesBR(t); return instanteBR(p.ano, p.mes, p.dia + 1, JANELA_DE_PEDIDOS.de); };
 
-/** Fora do horário comercial (8h às 18h), fica para as 8h */
-export function noHorarioComercial(t: Date): Date {
+/** Fora da janela de pedidos, fica para as 8h */
+export function naJanelaDePedidos(t: Date): Date {
   const p = partesBR(t);
-  if (p.hora < HORARIO_COMERCIAL.de) return instanteBR(p.ano, p.mes, p.dia, HORARIO_COMERCIAL.de);
-  return p.hora >= HORARIO_COMERCIAL.ate ? manhaSeguinte(t) : t;
+  if (p.hora < JANELA_DE_PEDIDOS.de) return instanteBR(p.ano, p.mes, p.dia, JANELA_DE_PEDIDOS.de);
+  return p.hora >= JANELA_DE_PEDIDOS.ate ? manhaSeguinte(t) : t;
 }
 
 /** Quando procurar de novo no banco: ~15 min, 1 h e 3 h depois do pedido; depois, todo dia às 8h */
@@ -80,7 +81,7 @@ export function proximaTentativa(primeiraFalha: Date, falhas: number, agora: Dat
   const ms = NOVAS_TENTATIVAS_MS[falhas - 1];
   if (ms === undefined) return null;
   const t = new Date(Math.max(primeiraFalha.getTime() + ms, agora.getTime() + MIN));
-  return passadaDaRotina(noHorarioComercial(passadaDaRotina(t)));
+  return passadaDaRotina(naJanelaDePedidos(passadaDaRotina(t)));
 }
 
 export type Quem = "ROTINA" | "CLIQUE";
@@ -92,7 +93,7 @@ export function depoisDaBuscaVazia(pedidoEm: Date, agora: Date, quem: Quem, dado
   if (idade <= PRAZO_REPETIR_MS) return idade >= PRIMEIRA_PROCURA_MS && dadosIguais ? "REPETIR" : "ESPERAR";
   if (idade < PRAZO_AVISO_MS) return "ESPERAR";
   if (quem === "CLIQUE") return "PEDIR";
-  return chaveDiaBR(pedidoEm) < chaveDiaBR(agora) && partesBR(agora).hora >= HORARIO_COMERCIAL.de ? "PEDIR" : "ESPERAR";
+  return chaveDiaBR(pedidoEm) < chaveDiaBR(agora) && partesBR(agora).hora >= JANELA_DE_PEDIDOS.de ? "PEDIR" : "ESPERAR";
 }
 
 /**
