@@ -17,7 +17,7 @@ import { limparAcaoDaUrl } from "@/lib/contratos/acoes-linha";
 import type { DescontoContrato, ItemContrato } from "@/lib/contratos/itens";
 import { valorNovoDe } from "@/lib/contratos/reajuste";
 import { lerPercentual } from "@/lib/contratos/reajuste-lote";
-import { RENOVAR_MESES_MAX, dataDaChave, erroDoFimNovo, maisMeses, mesesAteOFimNovo, numeracaoNaRenovacao, textoNumeracaoNaRenovacao } from "@/lib/contratos/renovacao";
+import { RENOVAR_MESES_MAX, dataDaChave, erroDoFimNovo, fimMaisMeses, mesesAteOFimNovo, numeracaoNaRenovacao, textoNumeracaoNaRenovacao } from "@/lib/contratos/renovacao";
 
 /** O reajuste que a renovação mostra: o que já chegou (pode ir junto) ou o próximo (só informação) */
 export interface ReajusteDaRenovacao {
@@ -112,7 +112,7 @@ function GavetaRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; a
   const mudarMeses = (t: string) => {
     setMesesDigitados(t);
     const n = Number(t);
-    if (Number.isInteger(n) && n >= 1 && n <= RENOVAR_MESES_MAX) setFimNovo(maisMeses(dados.fimAtual, n));
+    if (Number.isInteger(n) && n >= 1 && n <= RENOVAR_MESES_MAX) setFimNovo(fimMaisMeses(dados.fimAtual, n));
   };
   const numeracao = renovar && dados.inicio ? numeracaoNaRenovacao({ inicio: dados.inicio, fimAtual: dados.fimAtual, fimNovo, periodicidade: dados.periodicidade }) : null;
 

@@ -55,9 +55,9 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); caixa.remove(); });
 
-async function montar() {
+async function montar(d: AFaturar = dados) {
   const { FaturarMesView } = await import("@/components/financeiro/faturar-mes-view");
-  await act(async () => root.render(createElement(FaturarMesView, { dados })));
+  await act(async () => root.render(createElement(FaturarMesView, { dados: d })));
 }
 const caixaDa = (chave: string) => caixa.querySelector<HTMLInputElement>(`[data-linha-a-faturar="${chave}"] input[type=checkbox]`)!;
 const texto = (sel: string) => caixa.querySelector(sel)!.textContent!.replace(/\s+/g, " ");
@@ -106,5 +106,72 @@ describe("Faturar o mês: A faturar", () => {
     expect(resumo.querySelector("[data-ficou-de-fora]")!.textContent).toContain("OS 104: Aguardando o pedido de compra do cliente.");
     await act(async () => { document.querySelector<HTMLButtonElement>("[data-fechar-resumo]")!.click(); });
     expect(nav.refresh).toHaveBeenCalled();
+  });
+});
+
+/** 120 clientes (o 7º com a OS travada): 50 por página, a marcação vale para todas as páginas */
+const muitos: AFaturar = {
+  competencia: { ano: 2026, mes: 11 },
+  clientes: Array.from({ length: 120 }, (_, i) => ({
+    id: `k${i + 1}`, nome: `Cliente ${i + 1}`, comAprovacao: false, porContrato: false,
+    linhas: [{ chave: `os:${i + 1}`, tipo: "os" as const, id: `${i + 1}`, titulo: `OS ${i + 1}`, detalhe: "", valor: 100, retencoes: 0, bloqueio: i === 6 ? "Sem pedido." : null, href: `/ordens/${i + 1}` }],
+  })),
+};
+const clientesNaTela = () => [...caixa.querySelectorAll("[data-cliente-a-faturar]")].map((e) => e.getAttribute("data-cliente-a-faturar"));
+const clicar = async (sel: string) => { await act(async () => { caixa.querySelector<HTMLElement>(sel)!.click(); }); };
+
+describe("Faturar o mês: em páginas, como as listas", () => {
+  it("50 clientes por página; o topo mostra a quantidade e o total de TODOS; a página 3 tem os 20 últimos", async () => {
+    await montar(muitos);
+    expect(clientesNaTela()).toHaveLength(50);
+    expect(clientesNaTela()[0]).toBe("k1");
+    expect(texto("[data-tudo-a-faturar]")).toMatch(/^120 clientes · 119 itens · R\$\s11.900,00 a faturar$/);
+    expect(texto("[data-faixa]")).toContain("1–50");
+    expect(texto("[data-faixa]")).toContain("120");
+    // o rodapé (o marcado) é de todas as páginas
+    expect(texto("[data-contagem]")).toBe("119 clientes · 119 itens marcados");
+    expect(texto("[data-selecao-todas]")).toContain("Todos os 120 clientes estão marcados.");
+    await clicar('[data-pagina="3"]');
+    expect(texto("[data-faixa]")).toContain("101–120");
+    expect(clientesNaTela()).toEqual(Array.from({ length: 20 }, (_, i) => `k${101 + i}`));
+  });
+
+  it("a caixa do topo marca e desmarca só a página; 'Selecionar todos os 120' volta a marcar todas as páginas", async () => {
+    await montar(muitos);
+    await clicar("[data-marcar-pagina]");
+    expect(texto("[data-contagem]")).toBe("70 clientes · 70 itens marcados");
+    expect(caixaDa("os:1").checked).toBe(false);
+    await clicar("[data-pagina-proxima]");
+    expect(caixaDa("os:51").checked).toBe(true);
+    expect(caixa.querySelector<HTMLInputElement>("[data-marcar-pagina]")!.checked).toBe(true);
+    expect(texto("[data-selecao-todas]")).toContain("Os 50 clientes desta página estão marcados.");
+    await clicar("[data-selecionar-todos]");
+    expect(texto("[data-contagem]")).toBe("119 clientes · 119 itens marcados");
+    await clicar("[data-desmarcar-todos]");
+    expect(texto("[data-contagem]")).toBe("Nada marcado");
+    expect(caixa.querySelector<HTMLButtonElement>("[data-gerar-faturas]")!.disabled).toBe(true);
+  });
+
+  it("Gerar faturas manda o marcado de TODAS as páginas, não só da que aparece", async () => {
+    resposta = { total: 0, faturas: [], fora: [] };
+    await montar(muitos);
+    await clicar('[data-pagina="2"]');
+    await act(async () => { caixaDa("os:60").click(); });
+    await clicar("[data-gerar-faturas]");
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    const enviados = corpos[0].clientes.map((c: any) => c.clienteId);
+    expect(enviados).toHaveLength(118);
+    expect(enviados).not.toContain("k7");
+    expect(enviados).not.toContain("k60");
+    expect(enviados).toContain("k1");
+    expect(enviados).toContain("k120");
+  });
+
+  it("contagem com ponto de milhar: 1.248 clientes no topo e no rodapé", async () => {
+    const mil: AFaturar = { ...muitos, clientes: Array.from({ length: 1248 }, (_, i) => ({ ...muitos.clientes[0], id: `m${i}`, linhas: [{ ...muitos.clientes[0].linhas[0], chave: `os:m${i}`, bloqueio: null }] })) };
+    await montar(mil);
+    expect(texto("[data-tudo-a-faturar]")).toContain("1.248 clientes · 1.248 itens");
+    expect(texto("[data-contagem]")).toBe("1.248 clientes · 1.248 itens marcados");
+    expect(clientesNaTela()).toHaveLength(50);
   });
 });

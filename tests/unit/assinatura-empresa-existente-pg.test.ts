@@ -5,7 +5,7 @@
  *  - nenhuma trava: a sessão não ganha a marca de bloqueio e gravar passa no middleware;
  *  - nenhum limite: vagas de técnico e de escritório, Frivo IA e Licitações e o uso da IA, como antes;
  *  - nenhuma cobrança: os crons e a conferência no Asaas não criam assinatura, fatura nem histórico, e nada sai para o
- *    Asaas em nome dela; "Plano e assinatura" nem existe para ela (404) até o dono ligar a cobrança.
+ *    Asaas em nome dela; "Plano e faturamento" nem existe para ela (404) até o dono ligar a cobrança.
  * Pula sem PG_TESTE_URL.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -137,7 +137,7 @@ describe.skipIf(!URL_PG)("empresa que já existe, sem assinatura (PostgreSQL rea
       vi.unstubAllGlobals();
     }
 
-    // "Plano e assinatura" não existe para ela até o dono ligar a cobrança: ver, começar o teste e assinar dão 404
+    // "Plano e faturamento" não existe para ela até o dono ligar a cobrança: ver, começar o teste e assinar dão 404
     sessao.atual = { user: { id: "uVelha", name: "Sônia", email: "sonia@antiga.exemplo", empresaId: "eVelha", role: "ADMIN", permissoes: {} } };
     const r = await rota.GET();
     expect(r.status).toBe(404);

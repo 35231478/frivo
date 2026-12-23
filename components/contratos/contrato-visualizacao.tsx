@@ -511,7 +511,7 @@ function PainelHistorico({ contrato: c, podeEditar, reajusteDesfazivel }: Contra
     <>
       <FormSection
         title="Aditivos e reajustes" icon={<TrendingUp className="w-3.5 h-3.5" />}
-        dica="Aditivo não é um registro à parte: o termo assinado fica nos anexos, as mudanças de valor nos reajustes e as de situação no histórico de status."
+        dica="Aditivo não é um registro à parte: o termo assinado fica nos anexos, as mudanças de valor nos reajustes e as de situação no histórico de situação."
       >
         <div className="space-y-3">
           {c.reajustes.length > 0

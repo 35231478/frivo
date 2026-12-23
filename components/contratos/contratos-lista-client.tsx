@@ -390,7 +390,7 @@ const mesesParaTras = (hoje: string, n = 24) => Array.from({ length: n }, (_, i)
 });
 
 /**
- * Os filtros do painel Mais filtros. Situação, Frequência, Cliente, Início da vigência, Valor da cobrança e Cancelados
+ * Os filtros do painel Mais filtros. Situação, Frequência, Cliente, Data de início, Valor da cobrança e Cancelados
  * são os de antes, com os mesmos parâmetros na URL; Serviço, Forma de pagamento, Conta de recebimento, Mês do último
  * reajuste e Mês de aniversário são os do Conta Azul. Aplicados, viram etiquetas (FiltrosAplicados).
  */
@@ -440,12 +440,12 @@ function filtrosContratos({ get, navegar, diasAviso, hoje, opcoesClientes, opcoe
       render: () => <SelectFiltro valor={get("aniversario")} onChange={(v) => navegar({ aniversario: v || null })} vazio="Qualquer mês" rotulo="Mês de aniversário do contrato" className={largo} opcoes={OPCOES_ANIVERSARIO} />,
     },
     {
-      id: "vigencia", label: "Início da vigência", params: ["vigenciaInicio", "vigenciaFim"],
-      etiqueta: () => `Início da vigência: ${faixa(get("vigenciaInicio"), get("vigenciaFim"), (v) => formatarData(v))}`,
+      id: "vigencia", label: "Data de início", params: ["vigenciaInicio", "vigenciaFim"],
+      etiqueta: () => `Data de início: ${faixa(get("vigenciaInicio"), get("vigenciaFim"), (v) => formatarData(v))}`,
       render: () => (
         <div className="grid grid-cols-2 gap-2" data-filtro-vigencia>
-          <InputData value={get("vigenciaInicio")} onChange={(v) => navegar({ vigenciaInicio: v || null })} aria-label="Início da vigência: de" title="De" />
-          <InputData value={get("vigenciaFim")} onChange={(v) => navegar({ vigenciaFim: v || null })} aria-label="Início da vigência: até" title="Até" />
+          <InputData value={get("vigenciaInicio")} onChange={(v) => navegar({ vigenciaInicio: v || null })} aria-label="Data de início: de" title="De" />
+          <InputData value={get("vigenciaFim")} onChange={(v) => navegar({ vigenciaFim: v || null })} aria-label="Data de início: até" title="Até" />
         </div>
       ),
     },

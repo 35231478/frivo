@@ -90,7 +90,7 @@ async function competenciasCobradas(db: Db, empresaId: string, contratoId: strin
 async function paradoDesde(db: Db, c: { id: string; status: string; atualizadoEm: Date }): Promise<string | null> {
   if (c.status === "ATIVO") return null;
   const saida = await db.contratoHistoricoStatus.findFirst({
-    where: { contratoId: c.id, statusAnterior: "ATIVO", statusNovo: { not: "ATIVO" } }, orderBy: { createdAt: "desc" }, select: { createdAt: true },
+    where: { contratoId: c.id, statusAnterior: "ATIVO", statusNovo: { not: "ATIVO" } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { createdAt: true },
   });
   return competenciaDe(saida?.createdAt ?? c.atualizadoEm);
 }

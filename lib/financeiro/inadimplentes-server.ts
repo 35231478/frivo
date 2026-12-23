@@ -86,7 +86,7 @@ export async function resolvidasDaEmpresa(empresaId: string, agora: Date = new D
 export async function historicoCobrancaCliente(empresaId: string, clienteId: string, limite = 100, db: Db = prisma): Promise<EventoCobranca[]> {
   const eventos = await db.contaReceberEvento.findMany({
     where: { empresaId, tipo: { in: [...TIPOS_HISTORICO_COBRANCA] }, contaReceber: { empresaId, clienteId } },
-    orderBy: { criadoEm: "desc" }, take: limite,
+    orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: limite,
     select: {
       id: true, tipo: true, detalhe: true, criadoEm: true, contaReceberId: true,
       contaReceber: { select: { numero: true } }, usuario: { select: { nome: true } },

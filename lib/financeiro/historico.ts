@@ -99,8 +99,10 @@ export function filtrarHistorico(linhas: LinhaHistorico[], q: string): LinhaHist
   return linhas.filter((l) => simples([l.usuario ?? USUARIO_FRIVO, l.acao, l.detalhe ?? ""].join(" ")).includes(t));
 }
 
-/** A ordem da coluna Data e hora: a mais recente primeiro (padrão) ou a mais antiga; empate pela chave, estável */
+const porId = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** A ordem da coluna Data e hora: a mais recente primeiro (padrão) ou a mais antiga; no empate, o id na mesma direção */
 export function ordenarHistorico(linhas: LinhaHistorico[], dir: "asc" | "desc" = "desc"): LinhaHistorico[] {
   const s = dir === "asc" ? 1 : -1;
-  return [...linhas].sort((a, b) => (a.quando === b.quando ? a.id.localeCompare(b.id) : (a.quando < b.quando ? -1 : 1) * s));
+  return [...linhas].sort((a, b) => (a.quando === b.quando ? porId(a.id, b.id) : a.quando < b.quando ? -1 : 1) * s);
 }

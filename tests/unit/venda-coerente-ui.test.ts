@@ -3,7 +3,7 @@
  * VENDA COERENTE, num DOM de verdade:
  *  - Faturar: À vista a 48×; no orçamento abre com as parcelas dele; na OS busca as do orçamento de origem;
  *  - topo do orçamento: Rascunho sem Reabrir; vencido reabre pela janela com a validade nova (PUT + PATCH);
- *  - seletor de cliente do contrato: enquanto carrega, não diz "Nenhum cliente cadastrado · Cadastrar agora";
+ *  - seletor e campo único de cliente: enquanto a lista carrega, não dizem que não há cadastro;
  *  - etapas da fatura a 390: rótulo pequeno e data curta no celular.
  */
 import fs from "node:fs";
@@ -160,10 +160,28 @@ describe("contrato: cliente carregando", () => {
     expect($("[data-vazio-seletor]")?.textContent).toBe("Nenhum cliente cadastrado");
   });
 
-  it("o formulário do contrato não espera a lista de clientes: o campo único pesquisa no servidor", () => {
+  // Cadastro único (#1447): quem carrega a lista é o campo único, o mesmo em todas as telas
+  it.each(["cliente", "fornecedor"] as const)("campo único, papel %s: 'Carregando' até a lista chegar, nunca 'Nenhum cadastro'", async (papel) => {
+    const { CampoCadastro } = await import("@/components/cadastros/campo-cadastro");
+    let chegar!: (lista: unknown[]) => void;
+    const lista = new Promise<unknown[]>((r) => { chegar = r; });
+    const fetchDeAntes = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: any, init?: any) => (String(url).startsWith("/api/escolha-cadastro") ? { ok: true, json: () => lista } : fetchDeAntes(url, init)));
+    try {
+      await montar(createElement(CampoCadastro as any, { papel, value: "", onChange: () => {} }));
+      const campo = $(`input[aria-label="Pesquisar ${papel}"]`) as unknown as HTMLInputElement;
+      await act(async () => { campo.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })); });
+      expect($("[data-clientes-vazio]")?.textContent).toBe("Carregando cadastros…");
+      expect($(papel === "cliente" ? "[data-novo-cliente]" : "[data-novo-fornecedor]")).toBeNull();
+      await act(async () => { chegar([]); await lista; await new Promise((r) => setTimeout(r, 0)); });
+      expect($("[data-clientes-vazio]")?.textContent).toBe("Nenhum cadastro.");
+    } finally { vi.stubGlobal("fetch", fetchDeAntes); }
+  });
+
+  it("o formulário do contrato usa o campo único", () => {
     const f = fs.readFileSync(path.resolve(__dirname, "../../components/forms/contrato-form.tsx"), "utf8");
-    expect(f).not.toContain('fetch("/api/clientes")');
     expect(f).toContain("<ClienteCombobox");
+    expect(f).not.toContain('fetch("/api/clientes")');
   });
 });
 

@@ -347,7 +347,7 @@ describe.skipIf(!URL_PG)("a trilha das ações sensíveis (PostgreSQL real)", ()
     expect(await historico()).toHaveLength(antes);
     const r = await chamar("contratos/[id]", "PUT", { ...corpo, dataFim: "2031-12-31" }, { id: c.json.id });
     expect(r.status, r.texto).toBe(200);
-    expect((await historico()).at(-1)).toEqual(["Fim da vigência: 31/12/2030 → 31/12/2031", "uA"]);
+    expect((await historico()).at(-1)).toEqual(["Data de término: 31/12/2030 → 31/12/2031", "uA"]);
   });
 
   it("uma empresa não vê a trilha da outra, nem pelo id do usuário", async () => {

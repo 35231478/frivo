@@ -329,7 +329,7 @@ async function candidatosDoPeriodo(pmocId: string, empresaId: string, agora: Dat
       empresaId, clienteId: j.plano.clienteId, unidadeId: j.plano.unidadeId, status: { not: "CANCELADA" }, criadoEm: { gte: inicio, lt: fim },
       equipamentoId: null, atividades: { none: { equipamentos: { some: {} } } },
     },
-    select: SELECT_OS, orderBy: { criadoEm: "asc" }, take: 500,
+    select: SELECT_OS, orderBy: { criadoEm: "asc" },
   })).filter(geraOcorrencia);
   if (!cobertos.length && !doLocal.length) return vazio;
 
@@ -339,14 +339,14 @@ async function candidatosDoPeriodo(pmocId: string, empresaId: string, agora: Dat
         empresaId, equipamentoId: { in: cobertos }, respondidoEm: { gte: inicio, lt: fim }, OR: [{ status: "ATENCAO" }, { foraDaFaixa: true }],
         pmocOcorrencia: { is: null }, atividade: { status: { not: "CANCELADA" }, ordemServico: { status: { not: "CANCELADA" } } },
       },
-      select: { ...SELECT_RESPOSTA, atividadeId: true, equipamentoId: true, itemId: true }, orderBy: { respondidoEm: "asc" }, take: 500,
+      select: { ...SELECT_RESPOSTA, atividadeId: true, equipamentoId: true, itemId: true }, orderBy: { respondidoEm: "asc" },
     }),
     prisma.ordemServico.findMany({
       where: {
         empresaId, clienteId: j.plano.clienteId, status: { not: "CANCELADA" }, criadoEm: { gte: inicio, lt: fim },
         OR: [{ equipamentoId: { in: cobertos } }, { atividades: { some: { equipamentos: { some: { equipamentoId: { in: cobertos } } } } } }],
       },
-      select: SELECT_OS, orderBy: { criadoEm: "asc" }, take: 500,
+      select: SELECT_OS, orderBy: { criadoEm: "asc" },
     }),
   ]);
   const jaLigadas = new Set((await prisma.pmocOcorrencia.findMany({

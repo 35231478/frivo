@@ -392,7 +392,7 @@ export async function reservarParaObra(empresaId: string, projetoId: string, que
 /** As obras ativas da empresa para ligar uma nota (a lista do campo Obra) */
 export async function obrasParaLigar(empresaId: string) {
   const l = await prisma.projeto.findMany({
-    where: { empresaId, ativo: true, situacao: { notIn: ["CANCELADO", "ENCERRADO"] } }, orderBy: { numero: "desc" }, take: 300,
+    where: { empresaId, ativo: true, situacao: { notIn: ["CANCELADO", "ENCERRADO"] } }, orderBy: { numero: "desc" },
     select: { id: true, numero: true, titulo: true },
   });
   return l.map((p) => ({ id: p.id, rotulo: `${p.numero} — ${p.titulo}` }));

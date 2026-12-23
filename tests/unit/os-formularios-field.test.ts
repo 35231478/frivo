@@ -110,3 +110,15 @@ describe("a aba Anexos", () => {
     expect(filtrarAnexos(c, "  ")).toHaveLength(4);
   });
 });
+
+describe("formularioAvaliado: o formulário pontua?", () => {
+  const p = (pontos: number[]) => ({ id: "x", texto: "x", resposta: null, opcoes: pontos.map((n, i) => ({ texto: `o${i}`, pontos: n, marcada: false })), observacao: null, fotos: [], alerta: false, arquivo: null });
+  it("checklist e formulário sem pontos: não; qualquer opção com ponto: sim", async () => {
+    const { formularioAvaliado } = await import("@/lib/os/ficha/formularios-field");
+    expect(formularioAvaliado([p([0, 0, 0])])).toBe(false);
+    expect(formularioAvaliado([{ ...p([]), opcoes: null }])).toBe(false);
+    expect(formularioAvaliado([])).toBe(false);
+    expect(formularioAvaliado([p([0, 0]), p([0, 5])])).toBe(true);
+    expect(formularioAvaliado([p([-2, 0])])).toBe(true);
+  });
+});

@@ -27,8 +27,6 @@ export const resolveStatus = (status: StatusAnotacao, agora: Date): Date | null 
 export const TEXTO_MAX = 2000;
 /** Teto do print já reduzido no navegador (data URL). Acima disto a anotação salva SEM print. */
 export const PRINT_MAX_BYTES = 400 * 1024;
-/** Quantas anotações a tela lê de uma vez (não há paginação na fase 1, de propósito). */
-export const LIMITE_LISTA = 500;
 /** Até onde o texto do elemento é guardado como identidade da âncora. */
 export const ROTULO_MAX = 80;
 
