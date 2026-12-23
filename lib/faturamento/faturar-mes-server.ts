@@ -21,7 +21,7 @@ import { enviarMedicao } from "@/lib/email";
 import { contratoCobraNaCompetencia, passoCobranca, rotuloReferencia, valorMensalDe } from "@/lib/financeiro/contrato-previsao";
 import { cobrancaDoContrato, contaLancadaDoContrato, contratosQueCobram, gerarMedicaoDeContratos, montarFatura, valoresPrevistos, type PreCargaFatura, type ResultadoMedicaoContrato } from "@/lib/faturamento/medicao-contrato-server";
 import { faturaDaOs, faturaDoOrcamento, numeroFatura, SELECT_ORC } from "@/lib/faturamento/fatura";
-import { itensFaturaveisDasOs, orcamentoJaFaturado, osJaFaturadasEmLote } from "@/lib/faturamento-os";
+import { itensFaturaveisDasOs, orcamentosComFatura, osJaFaturadasEmLote } from "@/lib/faturamento-os";
 import { lembrarRegimeDoCliente, retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
 import type { MemoLeituras } from "@/lib/memo-leituras";
 import { travaFaturarOrcamento, travasFaturarOs } from "@/lib/pedido-cliente/server";
@@ -46,6 +46,16 @@ const MESES_PARA_TRAS = 12;
 const VIVA = { status: { not: "CANCELADA" as const } };
 
 const primeiraLinha = (t: string | null | undefined) => (t ?? "").split("\n")[0].trim();
+
+/** Uma leitura por item, até 5 ao mesmo tempo (o banco tem poucas conexões), com o resultado na ordem da lista */
+async function emParalelo<T, R>(lista: readonly T[], ler: (item: T) => Promise<R>): Promise<R[]> {
+  const saida: R[] = new Array(lista.length);
+  let proximo = 0;
+  await Promise.all(Array.from({ length: Math.min(5, lista.length) }, async () => {
+    for (let i = proximo++; i < lista.length; i = proximo++) saida[i] = await ler(lista[i]);
+  }));
+  return saida;
+}
 
 /** Por cliente: o cadastro, os contratos que vão na fatura e as linhas da tela */
 interface Levantado { cliente: Cliente; contratos: Contrato[]; linhas: LinhaAFaturar[] }
@@ -73,10 +83,12 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
   // previsão de cada contrato que cobra (cobrancaDoContrato acha); a desmarcada e a "Nova fatura" sem contrato não cobram
   // contrato nenhum. Antes, o contrato desmarcado ("fica para o próximo faturamento") sumia da competência.
   const previstos = await valoresPrevistos(devidos.map((c) => c.id), ano, mes);
+  // Já cobrados (fatura viva) ou com a mensalidade lançada à mão, antes do laço
+  const jaCobrados = new Set((await emParalelo(devidos, async (ct) =>
+    (await cobrancaDoContrato(prisma, ct.id, ano, mes)) || (await contaLancadaDoContrato(prisma, ct.id, ano, mes)) ? ct.id : null)).filter(Boolean));
   for (const ct of devidos) {
     if (ct.faturamentoAutomatico && ct.faturamentoAdicionais === "CONSOLIDADO") consolidadoAuto.add(ct.id);
-    if (await cobrancaDoContrato(prisma, ct.id, ano, mes)) continue;
-    if (await contaLancadaDoContrato(prisma, ct.id, ano, mes)) continue;
+    if (jaCobrados.has(ct.id)) continue;
     const linha: LinhaAFaturar = {
       chave: `contrato:${ct.id}`, tipo: "contrato", id: ct.id, titulo: `Contrato ${ct.numero}`,
       detalhe: `Mensalidade ${rotuloReferencia(ano, mes, passoCobranca(ct.periodicidade))}`,
@@ -134,11 +146,20 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
     select: { ...SELECT_ORC, osGerada: { select: { id: true, numero: true, dataConclusao: true } } },
     orderBy: { codigo: "asc" },
   });
-  const orcamentosAbertos: typeof orcamentos = [];
-  for (const orc of orcamentos) if (!(await orcamentoJaFaturado(orc.id))) orcamentosAbertos.push(orc);
+  const orcamentosFaturados = await orcamentosComFatura(orcamentos.map((o) => o.id));
+  const orcamentosAbertos = orcamentos.filter((o) => !orcamentosFaturados.has(o.id));
+
+  // O que cada OS tem para cobrar, de uma vez: sem nada, ela não vira linha nem traz o cliente
+  const itensDasOs = await itensFaturaveisDasOs(osAvulsas.map(({ os }) => os.id));
+  const osComValor = osAvulsas.flatMap(({ os, dentroDe }) => {
+    const doOs = itensDasOs.get(os.id);
+    if (!doOs) return [];
+    const { valorLiquido } = faturaDaOs(os.id, doOs.itens.map((i) => ({ ...i, servicoId: i.orcamentoServico?.servicoId ?? i.servicoId ?? null })), doOs.adicionais);
+    return valorLiquido > 0 ? [{ os, dentroDe, valorLiquido }] : [];
+  });
 
   // Os clientes das OS e orçamentos (sem contrato no mês)
-  for (const { os } of osAvulsas) clientesIds.add(os.clienteId);
+  for (const { os } of osComValor) clientesIds.add(os.clienteId);
   for (const o of orcamentosAbertos) clientesIds.add(o.clienteId);
   const faltam = [...clientesIds].filter((id) => !porCliente.has(id));
   if (faltam.length) {
@@ -148,14 +169,8 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
   // As linhas de OS e orçamento (com as travas de sempre: pedido do cliente, material de campo a conferir)
   const linhasOrigem = new Map<string, LinhaAFaturar[]>();
   const add = (clienteId: string, l: LinhaAFaturar) => linhasOrigem.set(clienteId, [...(linhasOrigem.get(clienteId) ?? []), l]);
-  // Os itens de todas as OS numa leva só (a empresa grande tem milhares de OS concluídas no ano, quase todas sem valor)
-  const itensDasOs = await itensFaturaveisDasOs(osAvulsas.map(({ os }) => os.id));
-  const comValor = osAvulsas.filter(({ os }) => {
-    const { itens, adicionais } = itensDasOs.get(os.id)!;
-    return faturaDaOs(os.id, itens.map((i) => ({ ...i, servicoId: i.orcamentoServico?.servicoId ?? i.servicoId ?? null })), adicionais).valorLiquido > 0;
-  });
   // As travas (pedido do cliente, material de campo a conferir) e o que a montagem da fatura lê de cada OS, em lote
-  const idsComValor = comValor.map(({ os }) => os.id);
+  const idsComValor = osComValor.map(({ os }) => os.id);
   const [travasOs, travasCampo, jaFaturadas, osDaSelecao] = await Promise.all([
     travasFaturarOs(empresaId, idsComValor),
     travasFaturarCampoDasOs(idsComValor),
@@ -168,21 +183,21 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
   const pre: PreCargaFatura = { os: new Map(osDaSelecao.map((o) => [o.id, o])), jaFaturadas, itens: itensDasOs };
   const memo: MemoLeituras = new Map();
   for (const { cliente } of porCliente.values()) lembrarRegimeDoCliente(memo, empresaId, cliente);
-  for (const { os, dentroDe } of comValor) {
-    const { itens, adicionais } = itensDasOs.get(os.id)!;
-    const f = faturaDaOs(os.id, itens.map((i) => ({ ...i, servicoId: i.orcamentoServico?.servicoId ?? i.servicoId ?? null })), adicionais);
+  for (const { os, dentroDe, valorLiquido } of osComValor) {
     const titulo = primeiraLinha(os.descricao);
     const bloqueio = dentroDe ? null : (travasOs.get(os.id) ?? null) ?? (travasCampo.get(os.id) ?? null);
     add(os.clienteId, {
       chave: `os:${os.id}`, tipo: "os", id: os.id, titulo: rotuloDaOs(os.numero),
       detalhe: [titulo, os.dataConclusao ? `concluída em ${formatarData(os.dataConclusao)}` : ""].filter(Boolean).join(" · "),
-      valor: f.valorLiquido, retencoes: 0, bloqueio, href: `/ordens/${os.id}`, ...(dentroDe ? { dentroDe } : {}),
+      valor: valorLiquido, retencoes: 0, bloqueio, href: `/ordens/${os.id}`, ...(dentroDe ? { dentroDe } : {}),
     });
   }
-  for (const orc of orcamentosAbertos) {
+  const travasOrcamento = await emParalelo(orcamentosAbertos, async (orc) =>
+    (await travaFaturarOrcamento(empresaId, orc.id)) ?? (orc.osGerada ? await travaFaturarCampoDaOs(orc.osGerada.id) : null));
+  for (const [i, orc] of orcamentosAbertos.entries()) {
     const f = faturaDoOrcamento(orc);
     if (f.valorLiquido <= 0) continue;
-    const bloqueio = (await travaFaturarOrcamento(empresaId, orc.id)) ?? (orc.osGerada ? await travaFaturarCampoDaOs(orc.osGerada.id) : null);
+    const bloqueio = travasOrcamento[i];
     const os = orc.osGerada;
     add(orc.clienteId, {
       chave: `orcamento:${orc.id}`, tipo: "orcamento", id: orc.id, titulo: `Orçamento ${orc.codigo}`,
@@ -192,11 +207,11 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
   }
 
   // O valor e a retenção de cada linha: o mesmo montador da fatura, com tudo o que pode ser cobrado marcado
-  for (const [clienteId, lev] of porCliente) {
+  await emParalelo([...porCliente], async ([clienteId, lev]) => {
     const origens = linhasOrigem.get(clienteId) ?? [];
     // Sem contrato e sem OS/orçamento com valor (o cliente veio só por OS sem nada a cobrar): a fatura montada não
     // seria lida — ficam só as linhas travadas do automático, como no caminho de baixo
-    if (!origens.length && !lev.contratos.length) { lev.linhas = [...(bloqueadas.get(clienteId) ?? [])]; continue; }
+    if (!origens.length && !lev.contratos.length) { lev.linhas = [...(bloqueadas.get(clienteId) ?? [])]; return; }
     const livres = origens.filter((l) => !l.bloqueio);
     const montada = await montarFatura({
       empresaId, cliente: lev.cliente, contratos: lev.contratos, ano, mes,
@@ -233,7 +248,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
       linhas.push({ ...l, valor: v?.valor ?? l.valor, retencoes: v?.retencoes ?? 0 });
     }
     lev.linhas = linhas;
-  }
+  });
   for (const [id, lev] of porCliente) if (!lev.linhas.length) porCliente.delete(id);
   return porCliente;
 }

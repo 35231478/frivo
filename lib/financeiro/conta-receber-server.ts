@@ -117,7 +117,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
       categoriaFinanceira: { select: { id: true, nome: true, cor: true, ativo: true } },
       centroCusto: { select: { id: true, nome: true, ativo: true } },
       contaBancaria: { select: { id: true, nome: true, ativo: true } },
-      eventos: { orderBy: { criadoEm: "desc" }, take: 50, select: { id: true, tipo: true, detalhe: true, criadoEm: true, usuario: { select: { nome: true } } } },
+      eventos: { orderBy: { criadoEm: "desc" }, select: { id: true, tipo: true, detalhe: true, criadoEm: true, usuario: { select: { nome: true } } } },
       recebimentos: {
         orderBy: [{ data: "asc" }, { criadoEm: "asc" }],
         select: {

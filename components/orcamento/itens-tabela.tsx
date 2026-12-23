@@ -585,6 +585,7 @@ function BuscaCatalogo({
   const mostrarTabela = daTabela.slice(0, LIMITE);
   const mostrarGeral = geral.slice(0, LIMITE);
   const filtrados = [...mostrarTabela, ...mostrarGeral];
+  const restantes = daTabela.length + geral.length - filtrados.length;
   const comGrupos = !!tabelaDoClienteId && daTabela.length > 0;
 
   return (
@@ -635,6 +636,11 @@ function BuscaCatalogo({
             {mostrarTabela.map((c) => <OpcaoCatalogo key={c.id} c={c} tabela={tabela} onClick={() => { onSelect(c); setQuery(""); setAberto(false); }} />)}
             {comGrupos && mostrarGeral.length > 0 && <CabecalhoGrupo data-grupo-busca="geral">Catálogo geral</CabecalhoGrupo>}
             {mostrarGeral.map((c) => <OpcaoCatalogo key={c.id} c={c} tabela={tabela} onClick={() => { onSelect(c); setQuery(""); setAberto(false); }} />)}
+            {restantes > 0 && (
+              <p className="px-3 py-2 text-xs text-ink-subtle border-t border-surface-border" data-catalogo-restantes>
+                {`Mais ${restantes}. ${q ? "Continue digitando" : "Digite o nome ou o código"} para achar.`}
+              </p>
+            )}
             {/* Cadastro rápido no rodapé do dropdown */}
             {podeCriar && (
               <button

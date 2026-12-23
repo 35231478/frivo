@@ -121,12 +121,12 @@ async function prepararOs(i: z.infer<typeof entradaOs>, ctx: ContextoIA): Promis
   const tecnico = tc.tecnico!;
 
   const locais = await prisma.unidade.findMany({
-    where: { empresaId: ctx.empresaId, clienteId: cliente.id, ativo: true }, orderBy: { nome: "asc" }, take: 30, select: { id: true, nome: true },
+    where: { empresaId: ctx.empresaId, clienteId: cliente.id, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true },
   });
   let local: { id: string; nome: string } | null = null;
   if (i.local) {
     const achados = locais.filter((l) => l.nome.toLowerCase().includes(i.local!.toLowerCase()));
-    if (!achados.length) return { erro: `O cliente não tem local ativo com "${t(i.local, 60)}". Locais: ${locais.map((l) => l.nome).join(", ") || "nenhum"}.` };
+    if (!achados.length) return { erro: `O cliente não tem local ativo com "${t(i.local, 60)}". Locais: ${locais.slice(0, 30).map((l) => l.nome).join(", ") || "nenhum"}${locais.length > 30 ? ` e mais ${locais.length - 30}` : ""}.` };
     if (achados.length > 1) return { escolher: "local", opcoes: achados.slice(0, 5).map((l) => l.nome) };
     local = achados[0];
   } else if (locais.length === 1) local = locais[0];

@@ -198,7 +198,6 @@ export async function meuDia(empresaId: string, tecnicoId: string, agora = new D
   const atividades = await prisma.atividadeOs.findMany({
     where: ondeMeuDia(empresaId, tecnicoId, agora),
     select: SELECT_CARTAO,
-    take: 100,
   });
   const cartoes = await comAvisosDeHoje(await cartoesDe(atividades), agora);
   const hoje = chaveDiaBR(agora);
@@ -219,7 +218,6 @@ export async function agenda(empresaId: string, tecnicoId: string, dias = 14, ag
   const atividades = await prisma.atividadeOs.findMany({
     where: { empresaId, ...ATIVA_NO_APP, dataAgendada: { gte: inicio, lt: fim }, ...atividadesDoTecnico(tecnicoId) },
     select: SELECT_CARTAO,
-    take: 300,
   });
   const porDia = new Map<string, CartaoAtividade[]>();
   for (const c of await comAvisosDeHoje(await cartoesDe(atividades), agora)) porDia.set(c.dia!, [...(porDia.get(c.dia!) ?? []), c]);
@@ -240,7 +238,6 @@ export async function comecadasAntes(empresaId: string, tecnicoId: string, agora
       ],
     },
     select: SELECT_CARTAO,
-    take: 100,
   });
   return ordenarDoDia(await comAvisosDeHoje(await cartoesDe(atividades), agora));
 }

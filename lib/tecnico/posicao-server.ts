@@ -83,10 +83,10 @@ async function osDosTecnicos(empresaId: string, agora: Date): Promise<Map<string
   // MAP-01: os mesmos técnicos do mapa pela relação, para esta leitura não esperar a lista de técnicos
   const dosTecnicos = { OR: [{ tecnico: TECNICO_NO_MAPA }, { tecnicosEquipe: { some: { tecnico: TECNICO_NO_MAPA } } }] };
   const [emAndamento, noLocal] = await Promise.all([
-    prisma.atividadeOs.findMany({ where: { empresaId, status: "EM_ANDAMENTO", ...dosTecnicos }, orderBy: { atualizadoEm: "desc" }, take: 500, select }),
+    prisma.atividadeOs.findMany({ where: { empresaId, status: "EM_ANDAMENTO", ...dosTecnicos }, orderBy: { atualizadoEm: "desc" }, select }),
     prisma.atividadeOs.findMany({
       where: { empresaId, status: "AGENDADA", ...dosTecnicos, avisosCliente: { some: { evento: "CHEGOU", dia: diaCivilDeChave(chaveDiaBR(agora))! } } },
-      orderBy: { atualizadoEm: "desc" }, take: 500, select,
+      orderBy: { atualizadoEm: "desc" }, select,
     }),
   ]);
   const marcar = (lista: typeof emAndamento, situacao: OsNoMapa["situacao"]) => {
@@ -117,7 +117,6 @@ export async function posicoesDoMapa(empresaId: string, agora: Date = new Date()
     prisma.tecnico.findMany({
       where: { empresaId, ...TECNICO_NO_MAPA },
       orderBy: { nome: "asc" },
-      take: 1000,
       select: {
         id: true, nome: true,
         posicao: { select: { latitude: true, longitude: true, precisaoM: true, bateria: true, carregando: true, registradoEm: true, motivo: true, origem: true } },

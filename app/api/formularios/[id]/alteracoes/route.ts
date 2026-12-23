@@ -17,7 +17,6 @@ export async function GET(_: NextRequest, { params }: Params) {
   const linhas = await prisma.formularioHistorico.findMany({
     where: { empresaId, formularioId: id },
     orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
-    take: 300,
     select: { id: true, acao: true, descricao: true, antes: true, depois: true, criadoEm: true, usuario: { select: { nome: true } } },
   });
   return NextResponse.json(linhas.map(({ usuario, ...l }) => ({ ...l, autor: usuario?.nome ?? null })));

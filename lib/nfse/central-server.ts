@@ -113,7 +113,7 @@ export async function detalheNota(empresaId: string, id: string, agora = new Dat
     where: { id, empresaId },
     include: {
       itens: { select: { descricao: true, quantidade: true, valorTotal: true, valorDesconto: true } },
-      eventos: { orderBy: { criadoEm: "desc" }, take: 100, select: { tipo: true, status: true, mensagem: true, criadoEm: true, usuario: { select: { nome: true } } } },
+      eventos: { orderBy: { criadoEm: "desc" }, select: { tipo: true, status: true, mensagem: true, criadoEm: true, usuario: { select: { nome: true } } } },
       emitidaPor: { select: { nome: true } },
       medicao: { select: { id: true, numero: true, avulsa: true } },
       ordemServico: { select: { id: true, numero: true } },

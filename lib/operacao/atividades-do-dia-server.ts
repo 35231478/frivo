@@ -82,7 +82,6 @@ export async function atividadesDoDia(empresaId: string, quem: QuemVe, dia: stri
       },
     },
     orderBy: [{ dataAgendada: "asc" }, { criadoEm: "asc" }],
-    take: 2000,
   });
 
   return linhas.map((a) => {
@@ -127,7 +126,6 @@ export async function tecnicosDaOperacao(empresaId: string, extras: string[] = [
       where: { empresaId, OR: [{ ativo: true, tipoEquipe: "CAMPO" }, ...(extras.length ? [{ id: { in: extras } }] : [])] },
       select: { id: true, nome: true, equipesMembro: { select: { id: true } } },
       orderBy: { nome: "asc" },
-      take: 1000,
     }),
     prisma.equipe.findMany({ where: { empresaId, status: "ATIVA" }, select: { id: true, nome: true, liderId: true }, orderBy: { nome: "asc" } }),
   ]);

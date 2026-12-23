@@ -5632,6 +5632,9 @@ model MedicaoItem {
   notasFiscaisItens NotaFiscalItem[]
 
   @@index([osItemId])
+  @@index([medicaoId])
+  @@index([ordemServicoId])
+  @@index([orcamentoId])
   @@map("medicao_itens")
 }
 
@@ -6953,6 +6956,7 @@ model PagamentoContaPagar {
   conciliacoes  Conciliacao[]
 
   @@index([contaBancariaId])
+  @@index([contaPagarId])
   @@map("pagamentos_conta_pagar")
 }
 

@@ -353,7 +353,6 @@ export async function avancoDosProjetos(projetos: readonly { id: string; avancoM
   return r;
 }
 
-export const TRILHA_NA_TELA = 100;
 
 /** As linhas da trilha que mostram custo: só para quem tem Projetos › Ver custo e margem */
 export const ACOES_DE_CUSTO = ["PLANILHA_CUSTO", "MAO_DE_OBRA"] as const;
@@ -386,7 +385,7 @@ export async function carregarProjeto(empresaId: string, id: string, opcoes: { v
         select: { id: true, tipo: true, descricao: true, arquivoNome: true, arquivoTipo: true, arquivoTamanho: true, enviadoPorNome: true, visivelCliente: true, criadoEm: true },
       },
       historico: {
-        where: opcoes.verCusto ? {} : { acao: { notIn: [...ACOES_DE_CUSTO] } }, orderBy: { criadoEm: "desc" }, take: TRILHA_NA_TELA, select: { id: true, acao: true, usuarioNome: true, detalhes: true, criadoEm: true } },
+        where: opcoes.verCusto ? {} : { acao: { notIn: [...ACOES_DE_CUSTO] } }, orderBy: { criadoEm: "desc" }, select: { id: true, acao: true, usuarioNome: true, detalhes: true, criadoEm: true } },
       // O-6: os aditivos (a aba aparece com o primeiro; o valor e o prazo vigentes)
       aditivos: { orderBy: { numero: "asc" }, select: { numero: true, situacao: true, valor: true, prazoNovo: true, prazoAnterior: true } },
     },
