@@ -206,7 +206,7 @@ export default async function OrcamentosPage({
               { id: "cliente", titulo: "Cliente", largura: 180, ordenar: "cliente", classe: "truncate" },
               { id: "contratante", titulo: "Contratante", largura: 108, oculta: contratantes.length === 0, classe: "truncate" },
               { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, classe: "truncate" },
-              { id: "marcadores", titulo: "Marcadores", largura: 100, oculta: !marcadores.some((m) => m._count.vinculosOrcamento > 0), classe: "truncate" },
+              { id: "marcadores", titulo: "Marcadores", largura: 100, saiSemEspaco: 2, oculta: !marcadores.some((m) => m._count.vinculosOrcamento > 0), classe: "truncate" },
               { id: "os", titulo: "OS", largura: 80, classe: "truncate" },
               ...(tipos.length ? [{ id: "tipo", titulo: "Tipo", largura: 128, oculta: true, classe: "truncate" }] : []),
               // COM-1: quem vendeu (escondida por padrão; liga em "Colunas")
