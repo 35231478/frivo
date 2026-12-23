@@ -98,7 +98,7 @@ export async function salvarVariacoes(empresaId: string, produtoId: string, entr
           empresaId, codigo, nome, ativo: true, produtoPaiId: pai.id, variacaoValores: valores, gtin: g.gtin,
           valorPadrao,
           descricao: pai.descricao, unidade: pai.unidade, unidadeUso: pai.unidadeUso, fatorUso: pai.fatorUso,
-          controlaEstoque: pai.controlaEstoque, estoqueMinimo: pai.estoqueMinimo, categoriaProdutoId: pai.categoriaProdutoId,
+          controlaEstoque: pai.controlaEstoque, estoqueMinimo: pai.estoqueMinimo, estoqueMaximo: pai.estoqueMaximo, categoriaProdutoId: pai.categoriaProdutoId,
           uso: pai.uso, tabelaExclusivaId: pai.tabelaExclusivaId, localEstoque: pai.localEstoque, fabricante: pai.fabricante,
           registro: pai.registro, ncm: pai.ncm, cest: pai.cest, origemMercadoria: pai.origemMercadoria, unidadeTributavel: pai.unidadeTributavel,
         },
