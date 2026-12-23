@@ -119,12 +119,12 @@ function ExecucaoLoteExtrato({ linhas, acao, podeReceber, onFechar }: { linhas: 
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível concluir."); setEtapa("form"); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível concluir. Tente de novo."); setEtapa("form"); return; }
       // As que a tela já deixou de fora entram no resultado, com o motivo
       const foraDaTela = resumo.ignoradas.map((i) => ({ id: i.id, numero: i.numero, motivo: i.motivo! }));
       setResultado({ feitas: d.feitas ?? [], ignoradas: [...foraDaTela, ...(d.ignoradas ?? [])] }); setEtapa("resultado");
     } catch {
-      setErro("Erro de conexão: confira o extrato antes de tentar de novo."); setEtapa("form");
+      setErro("Sem conexão. Confira o extrato antes de tentar de novo."); setEtapa("form");
     }
   }
 
@@ -174,7 +174,7 @@ function ExecucaoLoteExtrato({ linhas, acao, podeReceber, onFechar }: { linhas: 
       {(acao === "agendar" || acao === "desagendar") && (
         <p className="text-sm text-ink-muted" data-texto-agendado>
           {acao === "agendar" ? "Marca a despesa como agendada no banco: no Contas a pagar, a situação mostra Agendado até ela ser paga." : "Tira a marca de agendado da despesa."}{" "}
-          <Dica rotulo={ROTULO_LOTE_EXTRATO[acao].rotulo} texto="Só a despesa em aberto. Não mexe em saldo, situação de pagamento nem nos cards. É o mesmo lote do Contas a pagar." />
+          <Dica rotulo={ROTULO_LOTE_EXTRATO[acao].rotulo} texto="Só a despesa em aberto, como no lote de Contas a pagar. Não mexe em saldo, situação de pagamento nem nos cards." />
         </p>
       )}
       {acao === "data" && (

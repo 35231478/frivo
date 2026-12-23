@@ -14,7 +14,7 @@ import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
 import { empresasComModulo } from "@/lib/modulos/servidor";
 import { compradorValido, proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { validarRefEmpresa, validarRefsEmpresa, respostaRefEmpresa } from "@/lib/ref-empresa";
-import { proximaDepoisDe, venceHoje, type DadosRecorrencia, type Frequencia } from "@/lib/compras/recorrencia";
+import { diaBaseDaRegra, proximaDepoisDe, venceHoje, type DadosRecorrencia, type Frequencia } from "@/lib/compras/recorrencia";
 
 export class ErroRecorrencia extends Error { constructor(readonly status: number, msg: string) { super(msg); } }
 
@@ -22,7 +22,7 @@ const dia = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 const SELECT_REGRA = {
   id: true, nome: true, fornecedorId: true, compradorId: true, solicitanteId: true, motivo: true, observacao: true, frequencia: true, intervalo: true,
-  proximaEm: true, fimEm: true, ativo: true, ultimaGeradaEm: true, criadoEm: true,
+  proximaEm: true, diaBase: true, fimEm: true, ativo: true, ultimaGeradaEm: true, criadoEm: true,
   fornecedor: { select: { id: true, nome: true } },
   itens: { orderBy: { ordem: "asc" }, select: { id: true, produtoId: true, descricao: true, quantidade: true, unidade: true, valorEstimado: true } },
   pedidos: { orderBy: { criadoEm: "desc" }, take: 1, select: { id: true, numero: true, criadoEm: true } },
@@ -33,14 +33,14 @@ type RegraDb = Prisma.PedidoCompraRecorrenciaGetPayload<{ select: typeof SELECT_
 
 export interface RecorrenciaTela {
   id: string; nome: string; fornecedor: { id: string; nome: string } | null; compradorId: string | null; motivo: string | null; observacao: string | null;
-  frequencia: Frequencia; intervalo: number; proximaEm: string; fimEm: string | null; ativo: boolean; ultimaGeradaEm: string | null;
+  frequencia: Frequencia; intervalo: number; proximaEm: string; /** O dia do mês da regra (31 continua 31 depois de fevereiro) */ diaBase: number | null; fimEm: string | null; ativo: boolean; ultimaGeradaEm: string | null;
   itens: { produtoId: string | null; descricao: string; quantidade: number; unidade: string; valorEstimado: number | null }[];
   pedidos: number; ultimoPedido: { id: string; numero: string; criadoEm: string } | null;
 }
 
 const paraTela = (r: RegraDb): RecorrenciaTela => ({
   id: r.id, nome: r.nome, fornecedor: r.fornecedor, compradorId: r.compradorId, motivo: r.motivo, observacao: r.observacao,
-  frequencia: r.frequencia as Frequencia, intervalo: r.intervalo, proximaEm: dia(r.proximaEm)!, fimEm: dia(r.fimEm), ativo: r.ativo,
+  frequencia: r.frequencia as Frequencia, intervalo: r.intervalo, proximaEm: dia(r.proximaEm)!, diaBase: r.diaBase, fimEm: dia(r.fimEm), ativo: r.ativo,
   ultimaGeradaEm: r.ultimaGeradaEm?.toISOString() ?? null,
   itens: r.itens.map((i) => ({ produtoId: i.produtoId, descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade, valorEstimado: i.valorEstimado == null ? null : Number(i.valorEstimado) })),
   pedidos: r._count.pedidos, ultimoPedido: r.pedidos[0] ? { id: r.pedidos[0].id, numero: r.pedidos[0].numero, criadoEm: r.pedidos[0].criadoEm.toISOString() } : null,
@@ -52,7 +52,11 @@ export async function listarRecorrencias(empresaId: string): Promise<Recorrencia
 }
 
 /** Cria (sem id) ou edita a regra. Devolve a regra para a tela. */
-export async function salvarRecorrencia(empresaId: string, usuarioId: string, d: DadosRecorrencia, id?: string): Promise<RecorrenciaTela> {
+export async function salvarRecorrencia(
+  empresaId: string, usuarioId: string, d: DadosRecorrencia, id?: string,
+  /** Cadastro único, fase 2: marca a etiqueta Fornecedor de quem era só Cliente, depois das conferências; devolve o id */
+  fornecedorAoGravar?: () => Promise<string | null>,
+): Promise<RecorrenciaTela> {
   try {
     await validarRefsEmpresa("produto", d.itens.map((i) => i.produtoId), empresaId, "Produto", { novoAtivo: true });
     await validarRefEmpresa("fornecedor", d.fornecedorId || null, empresaId, "Fornecedor", { novoAtivo: true });
@@ -62,6 +66,7 @@ export async function salvarRecorrencia(empresaId: string, usuarioId: string, d:
     throw e;
   }
   if (!(await compradorValido(empresaId, d.compradorId))) throw new ErroRecorrencia(400, "O comprador precisa ser um usuário ativo com acesso a Compras.");
+  if (fornecedorAoGravar) d = { ...d, fornecedorId: await fornecedorAoGravar() };
   const dados = {
     nome: d.nome, fornecedorId: d.fornecedorId || null, compradorId: d.compradorId || null, motivo: d.motivo?.trim() || null, observacao: d.observacao?.trim() || null,
     frequencia: d.frequencia, intervalo: d.intervalo, proximaEm: diaCivilDeChave(d.proximaEm)!, fimEm: diaCivilDeChave(d.fimEm ?? null), ativo: d.ativo,
@@ -69,13 +74,15 @@ export async function salvarRecorrencia(empresaId: string, usuarioId: string, d:
   const itens = d.itens.map((i, ordem) => ({ empresaId, produtoId: i.produtoId || null, descricao: i.descricao, quantidade: i.quantidade, unidade: i.unidade, valorEstimado: i.valorEstimado, ordem }));
   return prisma.$transaction(async (tx) => {
     if (id) {
-      const atual = await tx.pedidoCompraRecorrencia.findFirst({ where: { id, empresaId }, select: { id: true } });
+      const atual = await tx.pedidoCompraRecorrencia.findFirst({ where: { id, empresaId }, select: { id: true, proximaEm: true, diaBase: true } });
       if (!atual) throw new ErroRecorrencia(404, "Pedido recorrente não encontrado.");
+      // a mesma data: a regra do dia 31 que está em 28/02 continua do dia 31; data trocada: vale o dia dela
+      const diaBase = diaBaseDaRegra(d.proximaEm, dia(atual.proximaEm) === d.proximaEm ? atual.diaBase : null);
       await tx.pedidoCompraRecorrenciaItem.deleteMany({ where: { recorrenciaId: id } });
-      await tx.pedidoCompraRecorrencia.update({ where: { id }, data: { ...dados, itens: { create: itens } } });
+      await tx.pedidoCompraRecorrencia.update({ where: { id }, data: { ...dados, diaBase, itens: { create: itens } } });
       return paraTela(await tx.pedidoCompraRecorrencia.findUniqueOrThrow({ where: { id }, select: SELECT_REGRA }));
     }
-    const nova = await tx.pedidoCompraRecorrencia.create({ data: { empresaId, solicitanteId: usuarioId, criadoPorId: usuarioId, ...dados, itens: { create: itens } }, select: { id: true } });
+    const nova = await tx.pedidoCompraRecorrencia.create({ data: { empresaId, solicitanteId: usuarioId, criadoPorId: usuarioId, ...dados, diaBase: diaBaseDaRegra(d.proximaEm, null), itens: { create: itens } }, select: { id: true } });
     return paraTela(await tx.pedidoCompraRecorrencia.findUniqueOrThrow({ where: { id: nova.id }, select: SELECT_REGRA }));
   });
 }
@@ -137,12 +144,13 @@ export async function processarRecorrencias(agora: Date = new Date(), empresaId?
     if (!ligadas.has(r.empresaId)) { resumo.puladas++; continue; }
     const proximaEm = dia(r.proximaEm)!;
     if (!venceHoje({ ativo: r.ativo, proximaEm, fimEm: dia(r.fimEm) }, hoje)) { resumo.puladas++; continue; }
-    const nova = proximaDepoisDe(proximaEm, hoje, r.frequencia as Frequencia, r.intervalo);
+    const diaBase = diaBaseDaRegra(proximaEm, r.diaBase);
+    const nova = proximaDepoisDe(proximaEm, hoje, r.frequencia as Frequencia, r.intervalo, diaBase);
     try {
       const gerou = await prisma.$transaction(async (tx) => {
         const trava = await tx.pedidoCompraRecorrencia.updateMany({
           where: { id: r.id, ativo: true, proximaEm: r.proximaEm },
-          data: { proximaEm: diaCivilDeChave(nova)!, ultimaGeradaEm: agora },
+          data: { proximaEm: diaCivilDeChave(nova)!, diaBase, ultimaGeradaEm: agora },
         });
         if (trava.count !== 1) return false;
         await criarPedidoDaRegra(tx, r.empresaId, r, null, "gerado pelo pedido recorrente");

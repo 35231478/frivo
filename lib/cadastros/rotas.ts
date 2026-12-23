@@ -222,7 +222,7 @@ export function rotaExcluir(fixa?: EntidadeCadastro) {
       // D-09: fornecedor, centro de custo e modelo de encargos (o modelo padrão já é recusado na prévia); os outros com a
       // trava do inativar (perfil padrão, modelo padrão), pelo ator
       const r = EXCLUIR_SEM_USO.has(def.entidade)
-        ? await excluirSemUso(def.entidade, id, g.sessao.user.empresaId)
+        ? await excluirSemUso(def.entidade, id, g.sessao.user.empresaId, g.sessao.user.id)
         : await excluirCadastro(def.entidade, id, g.sessao.user.empresaId, atorDe(g.sessao));
       return r.ok ? json({ ok: true }) : json({ erro: r.erro }, r.status);
     },

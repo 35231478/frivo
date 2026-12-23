@@ -139,7 +139,7 @@ export function AdicionarDespesa({ osId, atividades, onFechar, onLancada }: {
       toast("Despesa lançada. Ela aguarda aprovação em Despesas de campo.");
       onLancada();
       onFechar();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   const colaboradoresDaLista = colaboradores ?? [];

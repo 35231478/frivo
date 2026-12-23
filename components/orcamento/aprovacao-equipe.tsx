@@ -41,7 +41,7 @@ export function JanelaClienteAprovou({ orcamentoId, aberto, onFechar }: { orcame
       toast("Aprovação registrada.");
       onFechar();
       router.refresh();
-    } catch { setErro("Erro de conexão. Tente novamente."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (

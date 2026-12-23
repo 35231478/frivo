@@ -9,6 +9,7 @@ import { impactoEndereco } from "@/lib/inativacao-server";
 import { enderecoDoLocal, enderecoDoLocalMudou, enderecosIguais } from "@/lib/clientes/endereco-principal";
 import { origemAoEditarPosicao } from "@/lib/tecnico/chegada-gps";
 import { comCodigoIbge } from "@/lib/municipios/municipios-server";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -126,5 +127,6 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if (impacto?.bloqueio) return NextResponse.json({ erro: impacto.bloqueio }, { status: 409 });
 
   await prisma.unidade.update({ where: { id }, data: { ativo: false } });
+  await registrarTrilha({ empresaId, usuarioId: session.user!.id, grupo: "CLIENTE", acao: "Excluiu o endereço do cliente", nome: existente.nome });
   return NextResponse.json({ ok: true });
 }

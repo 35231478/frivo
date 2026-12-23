@@ -39,7 +39,7 @@ export function SugestaoObra({ projetoId, sugestao, podeEditar, onDispensada, cl
     try {
       const r = await fetch(`/api/projetos/${projetoId}/sugestao/dispensar`, { method: "POST" }).catch(() => null);
       const d = r ? await r.json().catch(() => null) : null;
-      if (!r?.ok) { toast(d?.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r?.ok) { toast(d?.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       onDispensada();
       router.refresh();
     } finally { setDispensando(false); }

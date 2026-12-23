@@ -33,7 +33,7 @@ export function CriarPlanosDosLocais({ contratoId, nomes }: { contratoId: string
       if (!res.ok) { setErro(d.erro ?? "Não foi possível criar os planos."); return; }
       toast(resumoDosRascunhos(d as ResultadoRascunhos));
       router.refresh();
-    } catch { setErro("Erro de conexão."); } finally { setCriando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setCriando(false); }
   }
 
   return (

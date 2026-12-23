@@ -108,7 +108,7 @@ describe("situação do emitente", () => {
     expect(txt($("[data-ambiente]"))).toBe("Homologação (testes)");
     // FIN-80: a homologação fica na pílula e na (i) do Ambiente, sem faixa no meio da tela
     expect($("[data-aviso-homologacao]")).toBeNull();
-    expect(dica("Ambiente")).toContain("Passe para produção depois de validar a emissão");
+    expect(dica("Ambiente")).toContain("Passe para Produção, que emite notas válidas, depois de validar a emissão");
     // FIN-82: o que falta numa linha só, dentro da situação; sem "Ainda não cadastrado" e "Não enviado" repetindo a pílula
     expect([...caixa.querySelectorAll("[data-pendencias] [data-pendencia]")].map(txt)).toEqual(["Inscrição municipal", "; Certificado digital A1 (.pfx) e a senha"]);
     expect(txt($("[data-pendencias]"))).toBe("Falta para cadastrar no emissor: Inscrição municipal; Certificado digital A1 (.pfx) e a senha.");

@@ -29,10 +29,10 @@ const venc = (atraso: number) => hojeDiaCivil(new Date(), -atraso);
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
-const resend = vi.hoisted(() => ({ enviados: [] as any[], falhar: false }));
+const resend = vi.hoisted(() => ({ enviados: [] as any[], falhar: false, cair: 0, chaves: [] as (string | undefined)[] }));
 vi.mock("resend", () => ({
   Resend: class {
-    emails = { send: async (m: any) => { resend.enviados.push(m); return resend.falhar ? { error: { message: "Domínio não verificado" } } : { data: { id: "x" } }; } };
+    emails = { send: async (m: any, op?: { idempotencyKey?: string }) => { resend.chaves.push(op?.idempotencyKey); if (resend.cair-- > 0) return { error: { name: "application_error", message: "sem conexão" } }; resend.enviados.push(m); return resend.falhar ? { error: { message: "Domínio não verificado" } } : { data: { id: "x" } }; } };
   },
 }));
 const logar = (o: { empresaId?: string; perfil?: "tudo" | "receber" | "nada" } = {}) => {
@@ -110,7 +110,7 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
     await prisma.emailLog.create({ data: { empresaId: "e1", para: "financeiro@alfa.com", assunto: "Boleto", referenciaId: "crO", referenciaTipo: "ContaReceber", status: "ENVIADO" } });
   }, 240_000);
 
-  beforeEach(() => { resend.enviados.length = 0; resend.falhar = false; logar(); });
+  beforeEach(() => { resend.enviados.length = 0; resend.chaves.length = 0; resend.falhar = false; resend.cair = 0; logar(); });
 
   afterAll(async () => {
     await prisma?.$disconnect();
@@ -209,6 +209,52 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
     await srv.processarReguaCobranca();
     expect(await lembretes("crZ")).toEqual(["-3 ENVIADO"]);
     expect(await eventos("crZ")).toHaveLength(1);
+  });
+
+  it("cada canal liga sozinho: com o e-mail da régua desligado (e o WhatsApp ligado), nenhum e-mail sai e a prévia diz por quê", async () => {
+    await prisma.contaReceber.create({ data: { id: "crS", empresaId: "e1", clienteId: "k1", numero: "R-S", descricao: "Só WhatsApp", valor: 60, status: "A_RECEBER", dataVencimento: venc(-3) } });
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { reguaCobrancaAtiva: false, reguaWhatsappAtivo: true } });
+    expect((await srv.previaDoDia("e1")).find((i) => i.contaId === "crS")?.motivo).toBe("O e-mail da régua está desligado");
+    const r = await srv.processarReguaCobranca();
+    expect(r.empresas).toBe(0);
+    expect(resend.enviados).toHaveLength(0);
+    expect(await lembretes("crS")).toEqual([]);
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { reguaCobrancaAtiva: true, reguaWhatsappAtivo: false } });
+    await srv.processarReguaCobranca();
+    expect(await lembretes("crS")).toEqual(["-3 ENVIADO"]);
+  });
+
+  describe("a mesma parcela não chega duas vezes", () => {
+    const nova = (id: string) => prisma.contaReceber.create({ data: { id, empresaId: "e1", clienteId: "k1", numero: `R-${id}`, descricao: id, valor: 70, status: "A_RECEBER", dataVencimento: venc(-3) } });
+
+    it("a rotina caiu depois de entregar ao provedor: não sai de novo; o histórico diz que falta a confirmação", async () => {
+      await nova("crDup");
+      const { chaveLembrete } = await import("@/lib/financeiro/regua-cobranca");
+      const chave = chaveLembrete("crDup", "EMAIL", -3, venc(-3).toISOString().slice(0, 10));
+      await prisma.cobrancaLembrete.create({ data: { empresaId: "e1", contaReceberId: "crDup", canal: "EMAIL", etapa: -3, chave, status: "ENVIANDO", para: "financeiro@alfa.com" } });
+      await prisma.$executeRawUnsafe(`UPDATE cobranca_lembretes SET atualizado_em = now() - interval '2 hours' WHERE conta_receber_id = 'crDup'`);
+      await srv.processarReguaCobranca();
+      await srv.processarReguaCobranca({ agora: new Date(Date.now() + DIA_MS) });
+      expect(resend.chaves).not.toContain(chave);
+      expect(await lembretes("crDup")).toEqual(["-3 ENVIADO"]);
+      expect((await eventos("crDup")).map((e: any) => e.detalhe)).toEqual([expect.stringMatching(/financeiro@alfa\.com\. Entrega não confirmada$/)]);
+    });
+
+    it("a conexão caiu no envio: tenta na hora com a mesma chave, que o provedor não repete", async () => {
+      await nova("crQueda");
+      resend.cair = 1;
+      await srv.processarReguaCobranca();
+      expect(resend.chaves).toHaveLength(2);
+      expect(new Set(resend.chaves).size).toBe(1);
+      expect(resend.chaves[0]).toMatch(/^cr:crQueda:EMAIL:-3:/);
+      expect(await lembretes("crQueda")).toEqual(["-3 ENVIADO"]);
+    });
+
+    it("duas rotinas ao mesmo tempo: um e-mail; três parcelas do mesmo cliente: uma mensagem por parcela", async () => {
+      for (const id of ["crT1", "crT2", "crT3"]) await nova(id);
+      await Promise.all([srv.processarReguaCobranca(), srv.processarReguaCobranca()]);
+      expect(resend.chaves.map((c) => c!.split(":")[1]).sort()).toEqual(["crT1", "crT2", "crT3"]);
+    });
   });
 
   it("caçada K-6: mudou o vencimento, a régua recomeça na data nova (o D-3 da data antiga não trava o da nova)", async () => {

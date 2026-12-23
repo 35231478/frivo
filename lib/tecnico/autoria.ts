@@ -20,8 +20,8 @@ export function podeMexerNoQueLancou(quem: QuemMexe, criadoPorId: string | null 
   return !!quem.lider || (!!criadoPorId && criadoPorId === quem.usuarioId);
 }
 
-export const MSG_SO_QUEM_LANCOU = "Só quem lançou ou o líder da atividade pode alterar ou tirar. Fale com o escritório.";
-export const MSG_SO_QUEM_TIROU = "Só quem tirou a foto pode apagar. Fale com o escritório.";
+export const MSG_SO_QUEM_LANCOU = "Só quem lançou ou o líder da atividade pode editar ou remover. Fale com o escritório.";
+export const MSG_SO_QUEM_TIROU = "Só quem tirou a foto pode excluir. Fale com o escritório.";
 
 /** No aparelho: o sinal do retrato (`podeMexer`). Ausente = retrato antigo ou gravado neste aparelho: pode. */
 export const podeMexerNaTela = (x: { podeMexer?: boolean } | null | undefined): boolean => x?.podeMexer !== false;

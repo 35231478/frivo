@@ -173,7 +173,7 @@ export function EditorContaFinanceira({ item, aberto, onFechar, onSalvo, aoMudar
       if (!res.ok) { setErro(d?.erro ?? "Não foi possível mudar o boleto."); return; }
       setBoleto(d.boleto ?? null);
       aoMudarFora?.();
-    } catch { setErro("Erro de conexão: nada mudou."); } finally { setLigando(false); }
+    } catch { setErro("Sem conexão: nada mudou. Tente de novo."); } finally { setLigando(false); }
   }
 
   const nomeBanco = bancoDoCodigo(codigoBanco)?.nome ?? "";

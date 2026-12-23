@@ -37,7 +37,7 @@ export function RecorrentesLista({ inicial, podeGerenciar, hoje }: { inicial: Re
     try {
       const resp = await fetch(`/api/compras/recorrentes/${r.id}/${tipo}`, { method: "POST" });
       const d = await resp.json().catch(() => ({}));
-      if (!resp.ok) { toast(d.erro ?? "Não foi possível concluir.", "erro"); return; }
+      if (!resp.ok) { toast(d.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return; }
       if (tipo === "gerar") {
         toast(`Pedido ${d.numero} criado.`);
         router.push(`/compras/pedidos/${d.id}`);

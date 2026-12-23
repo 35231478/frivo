@@ -28,7 +28,7 @@ export function TelaInicialClient({ inicial, podeEditar, ocultas = [] }: {
     setSalvando(true);
     try {
       const r = await fetch("/api/configuracoes/tela-inicial", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(escolha) });
-      if (!r.ok) { toast(await erroDaResposta(r, "Não foi possível salvar."), "erro"); return; }
+      if (!r.ok) { toast(await erroDaResposta(r, "Não foi possível salvar. Tente de novo."), "erro"); return; }
       setSalvo(escolha);
       toast("Tela inicial salva. Vale na próxima vez que cada pessoa entrar.");
     } catch {

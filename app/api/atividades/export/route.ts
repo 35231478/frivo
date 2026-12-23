@@ -6,6 +6,7 @@ import { formatarData } from "@/lib/utils";
 import { protegerFormula } from "@/lib/exportacao/formula";
 import { atividadesParaPlanilha } from "@/lib/atividades/lista-server";
 import { ROTULO_SITUACAO_ATIVIDADE, textoAgendamento, type SituacaoAtividadeLista } from "@/lib/atividades/lista";
+import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
 function csvCampo(v: string | null | undefined): string {
   // Texto que começa com = + - @ sai com apóstrofo (contra fórmula) — lib/exportacao/formula
@@ -37,6 +38,7 @@ export async function GET(req: NextRequest) {
 
   // BOM + ";" para abrir certo no Excel em português
   const csv = "﻿" + [cabecalho.map(csvCampo).join(";"), ...corpo].join("\r\n");
+  await registrarExportacao(session.user!, "Atividades", { linhas: linhas.length, formato: "csv" });
   return new Response(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

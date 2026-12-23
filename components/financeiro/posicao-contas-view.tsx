@@ -1,5 +1,6 @@
 "use client";
 
+import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
 import { useState } from "react";
 import { Users } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,8 @@ export interface PosicaoContasViewProps {
   lados: LadoPosicao[];
   busca: string | null;
   linhas: LinhaPosicao[];
+  /** A página da lista (lib/relatorios/pagina.ts): as linhas acima são só as dela; os totais são de todas */
+  pagina?: { pagina: number; porPagina: number; total: number };
   total: ValoresPosicao;
 }
 
@@ -32,6 +35,7 @@ const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l bor
  */
 export function PosicaoContasView(p: PosicaoContasViewProps) {
   const navegar = useNavegarRelatorio(URL_POSICAO);
+  const qtd = p.pagina?.total ?? p.linhas.length;
   const [busca, setBusca] = useState(p.busca ?? "");
   const receber = p.lado === "receber";
   const params = { lado: p.lado === p.lados[0] ? null : p.lado, busca: p.busca, ...paramsDoPeriodo(p.periodo) };
@@ -82,7 +86,7 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
               Por {pessoa.toLowerCase()}
               <Dica rotulo="Como cada valor é calculado" texto={AJUDA_POSICAO} />
             </h2>
-            <span className="text-xs text-ink-muted">{p.linhas.length} {receber ? (p.linhas.length === 1 ? "cliente" : "clientes") : (p.linhas.length === 1 ? "fornecedor" : "fornecedores")}</span>
+            <span className="text-xs text-ink-muted">{qtd} {receber ? (qtd === 1 ? "cliente" : "clientes") : (qtd === 1 ? "fornecedor" : "fornecedores")}</span>
           </div>
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
@@ -127,6 +131,7 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
               </tbody>
             </table>
           </div>
+          {p.pagina && <PaginacaoRelatorio {...p.pagina} rotulo={receber ? "clientes" : "fornecedores"} />}
         </div>
       )}
     </div>

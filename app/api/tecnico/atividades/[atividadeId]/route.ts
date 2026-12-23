@@ -4,7 +4,7 @@ import { motivosDaEmpresa, naoConcluidaParaRetrato, pausaParaRetrato } from "@/l
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
-import { itensDoChecklist } from "@/lib/formularios/checklist-novo";
+import { itensDoChecklist, itensNaConclusao, respostasDoChecklist } from "@/lib/formularios/checklist-novo";
 import { apresentarEquipamento, carregarExecucao, SELECT_EQUIP_EXECUCAO } from "@/lib/execucao/dados";
 import { itensDoPerfil, perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { tipoDoItem, type TipoRespostaItem } from "@/lib/checklist/tipo";
@@ -97,7 +97,10 @@ export async function GET(_: NextRequest, { params }: Params) {
   const modelos = atividadeModelo ? await modelosDaAtividade(atividadeModelo, tipoIds) : new Map<string, string | null>();
   // T2 (8): o mesmo recorte da execução — com as abas Antes/Depois, sem os itens "Foto antes"/"Foto depois"
   // Formulários, modelo único: os itens do modelo novo quando a cópia foi feita; senão, os de hoje (mesmos campos)
-  const itens = itensDoPerfil(tipoIds.length ? (await itensDoChecklist(empresaId, modelos)).map(
+  // atividade concluída: os itens como estavam ao concluir (o mesmo que a execução)
+  const concluidaEm = execucao.atividade.status === "CONCLUIDA" && execucao.atividade.concluidaEm ? new Date(execucao.atividade.concluidaEm) : null;
+  const itensDosModelos = tipoIds.length ? await itensDoChecklist(empresaId, modelos) : [];
+  const itens = itensDoPerfil(tipoIds.length ? itensNaConclusao(itensDosModelos, concluidaEm ? await respostasDoChecklist(empresaId, { atividadeId }) : [], concluidaEm).map(
     ({ id, tipoEquipamentoId, texto, pedirFoto, pedirObservacao, ativo, ordem, tipoResposta, formatoResposta, unidade, grandeza, valorMin, valorMax }) =>
       ({ id, tipoEquipamentoId, texto, pedirFoto, pedirObservacao, ativo, ordem, tipoResposta, formatoResposta, unidade, grandeza, valorMin, valorMax }),
   ) : [], perfilDoTipoOs(execucao.atividade.tipoOs));

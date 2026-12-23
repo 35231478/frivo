@@ -108,7 +108,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
       toast(d.status === "CONCLUIDO" ? "Nota autorizada." : d.status === "REJEITADO" ? "A prefeitura rejeitou a nota." : "Status consultado no PlugNotas.", d.status === "REJEITADO" ? "erro" : "sucesso");
       setVersaoDetalhe((v) => v + 1);
       router.refresh();
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setConsultando(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setConsultando(null); }
   }, [router]);
 
   // "Excluir nota com falha" (lib/nfse/excluir-nota-server): confirma, exclui e recarrega a lista (e fecha a gaveta dela)
@@ -122,7 +122,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
       toast(MSG_EXCLUIR_NOTA.feito);
       setDetalheId((atual) => (atual === id ? null : atual));
       router.refresh();
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setConsultando(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setConsultando(null); }
   }, [router]);
 
   const totalPeriodo = useMemo(() => totalDoPeriodo(resumo), [resumo]);
@@ -135,7 +135,8 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
         <h1 className="page-title">Notas fiscais de serviço</h1>
         <Dica texto="NFS-e emitidas pelo PlugNotas a partir das medições e das OS concluídas." rotulo="Notas fiscais de serviço" lado="direita" />
         {/* Frente F, item 2: Mais ações com o zip das NFS-e do período (PDF e XML) */}
-        <LoteNotas />
+        {/* o zip é do período inteiro: só o período sem nota (sem outro filtro) deixa o item desligado */}
+        <LoteNotas vazio={dados.notas.length === 0 && !filtros.situacao && !filtros.ambiente && !filtros.q} />
       </div>
 
       {/* Lacunas do Conta Azul (linha 127): a situação da emissão onde as notas saem, com o que falta e o atalho */}
@@ -353,7 +354,7 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, onExcluir, consultand
     setErro(null);
     fetch(`/api/fiscal/notas/${id}`)
       .then(async (r) => { const d = await r.json().catch(() => ({})); if (!vivo) return; if (r.ok) setNota(d); else setErro(d.erro ?? "Não foi possível carregar a nota."); })
-      .catch(() => { if (vivo) setErro("Sem conexão. Tente novamente."); });
+      .catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [id, versao]);
 

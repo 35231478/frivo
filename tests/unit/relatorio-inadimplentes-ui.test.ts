@@ -133,6 +133,9 @@ describe("Análise de inadimplentes: a tela", () => {
     expect(csv.replace(/^﻿/, "").split("\n")).toEqual([
       "Cliente;Número;Descrição;Vencimento;Dias de atraso;Faixa;Saldo em aberto",
       "Alfa Hospital;CR-2;Serviço cr-2;01/10/2026;71;61 a 90 dias;500,00",
+      // o arquivo leva os totais da tela (relatórios com volume grande)
+      "Total;;1 parcela;;;;500,00",
+      "Total 61 a 90 dias;;1 parcela;;;61 a 90 dias;500,00",
     ]);
   });
 });

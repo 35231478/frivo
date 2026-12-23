@@ -37,6 +37,7 @@ export const authConfig = {
         token.somenteLeitura = (user as any).somenteLeitura === true; // perfil Contador: nada grava (lib/acesso/somente-leitura)
         token.contaEncerrando = (user as any).contaEncerrando === true; // conta em encerramento: só o administrador, sem gravar (lib/encerramento/bloqueio)
         token.assinaturaBloqueada = (user as any).assinaturaBloqueada === true; // assinatura em atraso depois da carência (lib/assinatura/bloqueio)
+        token.assinaturaCancelada = (user as any).assinaturaCancelada === true; // bloqueada por ter cancelado
       }
       if (sessaoCurtaVencida(token)) return null; // sem "Manter conectado": 1 dia desde o login
       // Atualização disparada por update() no client (perfil: nome/e-mail).
@@ -59,6 +60,7 @@ export const authConfig = {
       (session.user as any).tecnicoId = token.tecnicoId ?? null;
       // O cookie desta requisição trazia um acesso diferente do cadastro (lib/acesso/acesso-atual):
       // o layout pede ao navegador que regrave o cookie (components/acesso/sincronizar-acesso)
+      (session.user as any).entrouEm = typeof token.loginEm === "number" ? token.loginEm : null;
       (session.user as any).acessoMudou = token.acessoMudou === true;
       // Troca de senha no 1º acesso pendente: o middleware só deixa abrir a tela de troca
       (session.user as any).trocarSenha = token.trocarSenha === true;
@@ -70,6 +72,7 @@ export const authConfig = {
       (session.user as any).contaEncerrando = token.contaEncerrando === true;
       // Assinatura do Frivo em atraso depois da carência: o middleware recusa as gravações (menos a conta e a assinatura)
       (session.user as any).assinaturaBloqueada = token.assinaturaBloqueada === true;
+      (session.user as any).assinaturaCancelada = token.assinaturaCancelada === true;
       return session;
     },
   },

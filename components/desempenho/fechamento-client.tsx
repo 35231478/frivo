@@ -22,7 +22,7 @@ import { CabecalhoDesempenho, Erro, JSON_HEADERS, SeletorDeMes, posicaoTexto, ty
 
 interface Dados { mes: PreviaDoFechamento; historico: FechamentoResumo[] }
 const AJUDA_FOLHA = "Só o valor do bônus é registrado aqui: pagamento, imposto e encargo são lançados no financeiro. Enquanto o mês está aberto, o valor é projeção e muda com atividade, avaliação e revisão novas.";
-const AJUDA_FOLHA_COMISSAO = "Bônus do Desempenho e comissões liberadas até o fim do mês. Fechar gera uma conta a pagar por pessoa com o total e marca as comissões como pagas. Reabrir cancela essas contas (se nenhuma tiver pagamento) e as comissões voltam a liberadas.";
+const AJUDA_FOLHA_COMISSAO = "Fechar gera uma conta a pagar por pessoa e marca as comissões como pagas. Reabrir cancela essas contas, se nenhuma tiver pagamento.";
 const AJUDA_PREMIACAO = "O prêmio do mês vai para quem tem o maior escore na disputa. Empate divide o prêmio; ninguém acima da meta mínima deixa o prêmio sem ganhador.";
 const AJUDA_HISTORICO = "Cada fechamento do mês fica guardado, inclusive os reabertos: a folha daquele momento, quem fechou, quem reabriu e o motivo.";
 
@@ -48,7 +48,7 @@ export function FechamentoDesempenho({ mesInicial, mesAtual, pode }: { mesInicia
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar o fechamento."); return; }
       setDados(d);
-    } catch { setErro("Erro de conexão."); }
+    } catch { setErro("Sem conexão. Tente de novo."); }
   }, []);
   useEffect(() => { setDados(null); void carregar(mes); }, [carregar, mes]);
   const aposMudar = () => { setFechando(false); setReabrindo(false); void carregar(mes); };
@@ -289,7 +289,7 @@ function Fechar({ previa, aoFechar, aoSalvar }: PropsDialogo & { previa: PreviaD
       const comissao = d?.folha?.totalComissao ?? previa.folha.totalComissao ?? 0;
       toast(`${rotuloCompetencia(previa.competencia)} fechado. Bônus: ${total}.${previa.comissoes ? ` Comissões: ${formatarMoeda(comissao)}.` : ""}`);
       aoSalvar();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (
@@ -340,7 +340,7 @@ function Reabrir({ fechamento, aoFechar, aoSalvar }: PropsDialogo & { fechamento
       if (!r.ok) { setErro(d.erro ?? "Não foi possível reabrir o mês."); return; }
       toast(`${rotuloCompetencia(fechamento.competencia)} reaberto: os valores voltam a ser projeção.`);
       aoSalvar();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (
@@ -374,7 +374,7 @@ function FolhaAntiga({ resumo, aoFechar }: { resumo: FechamentoResumo; aoFechar:
       if (!vivo) return;
       if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar a folha."); return; }
       setFolha(d);
-    }).catch(() => { if (vivo) setErro("Erro de conexão."); });
+    }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [resumo.id]);
 

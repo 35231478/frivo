@@ -5,6 +5,7 @@
 // faz nada". Depois de cada clique, desfaz: Esc, "Cancelar"/"Fechar" no diálogo (NUNCA o "Confirmar"), volta à rota.
 // Toda escrita está bloqueada nesta fase (navegador.mjs): um "Enviar", "Emitir", "Pagar" só faz a requisição ser abortada.
 
+import { contarGiros } from "./checagens.mjs";
 const DEBUG = !!process.env.ROBO_DEBUG;
 
 const CLICAVEIS = [
@@ -15,6 +16,12 @@ const CLICAVEIS = [
 
 /** Nomes que o robô nunca clica: sair da conta derruba a sessão da varredura inteira. */
 export const NUNCA_CLICAR = /^(sair|sair da conta|logout|encerrar sess[aã]o|desconectar)$|\bsair do sistema\b/i;
+
+/**
+ * Fora da varredura por regra (o Edione): envio para fora, boleto e nota. A escrita já é cortada na exploração; estes
+ * nem são clicados, para nenhum caminho de envio, emissão ou cancelamento começar. Ficam contados no relatório.
+ */
+export const FORA_DA_VARREDURA = /^(enviar|reenviar|emitir|transmitir|disparar)\b|\benviar (por|pelo|para|no|ao|o |a |agora)|\b(e-?mail|whatsapp)\b.*\benviar|\bemitir (a |o )?(nota|nfs-?e|nf-?e|boleto|cobran)|\bboletos?\b|\bsegunda via\b|\bcancelar (a |o )?(nota|nfs-?e|nf-?e|boleto)|\b(gerar|baixar|imprimir) (a |o )?(nota|nfs-?e|nf-?e|danfe)\b/i;
 
 /** Botões de fechar/cancelar dentro de um diálogo: o caminho de volta (nunca o de confirmar). */
 const FECHAR = /^(cancelar|fechar|voltar|não|nao|agora não|depois|×|x)$/i;
@@ -36,14 +43,19 @@ export function marcarClicaveis({ seletor, escopo, inicio }) {
   const saida = [];
   const contagem = {};
   let n = inicio;
+  // só o que o React já montou (hidratou): marcar antes muda o HTML que o servidor mandou e o React acusa a diferença
+  // (#418), um achado que seria do robô e não do sistema. O resto entra na próxima marcação.
+  const hidratado = (el) => Object.keys(el).some((k) => k.startsWith("__reactFiber$"));
   for (const el of document.querySelectorAll(seletor)) {
     if (el.matches(":disabled, [aria-disabled=true]") || !visivel(el)) continue;
+    if (!hidratado(el)) continue;
     // ícone de ajuda: o efeito é o balão de dica no passar do mouse, não o clique
     const dica = el.getAttribute("aria-describedby");
     if (el.matches("[data-dica]") || (dica && document.getElementById(dica)?.getAttribute("role") === "tooltip")) continue;
     if (el.closest("[data-robo-ignorar]")) continue;
     // o que já está ativo (a aba aberta, o item do menu da tela atual) e as alças de arrastar não têm o que fazer no clique
-    if (el.matches("[aria-current]:not([aria-current=false]), [aria-selected=true], [role=tab][data-state=active]")) continue;
+    // (a opção já escolhida de um grupo: a aba, a vista "Lista", o filtro "Todas", a opção marcada)
+    if (el.matches("[aria-current]:not([aria-current=false]), [aria-selected=true], [aria-pressed=true], [role=radio][aria-checked=true], [role=tab][data-state=active]")) continue;
     if (getComputedStyle(el).cursor === "grab") continue;
     // tabela: só a primeira linha de dados (as outras repetem os mesmos botões, cada um com o nome do registro)
     const linha = el.closest("tbody tr, [role=row]");
@@ -66,6 +78,17 @@ export function marcarClicaveis({ seletor, escopo, inicio }) {
   return { lista: saida, proximo: n };
 }
 
+/**
+ * Espera o React montar a tela (hidratação): o primeiro elemento do conteúdo ganha a ligação do React. Teto de 10 s;
+ * a tela que nunca monta segue assim mesmo (os botões dela ficam de fora da marcação).
+ */
+export async function esperarHidratacao(page, tetoMs = 10_000) {
+  await page.waitForFunction(() => {
+    const el = document.querySelector("main") ?? document.body?.firstElementChild;
+    return document.readyState === "complete" && !!el && Object.keys(el).some((k) => k.startsWith("__reactFiber$"));
+  }, null, { timeout: tetoMs, polling: 100 }).catch(() => {});
+}
+
 /** Roda no navegador: a "foto" do estado, para comparar antes e depois do clique. */
 function estadoDaTela(alvo) {
   const camadas = document.querySelectorAll("[role=dialog], [role=alertdialog], [role=menu], [role=listbox], [role=tooltip], dialog[open], [data-radix-popper-content-wrapper], [data-sonner-toast], [role=status]:not(:empty)").length;
@@ -81,6 +104,15 @@ function estadoDaTela(alvo) {
     foco: ativo && ativo !== document.body && ativo !== el && !(el && el.contains(ativo)) ? (ativo.tagName + (ativo.getAttribute("name") ?? "")) : "",
     rolagem: Math.round(window.scrollY) + Math.round(document.querySelector("main")?.scrollTop ?? 0),
     validacaoNativa: !!(el && el.form && (el.type === "submit" || el.getAttribute("type") === "submit") && !el.form.checkValidity()),
+    // o próprio botão mudou (marcou, desligou, trocou o texto ou sumiu) ou um campo mudou de valor (o valor de um
+    // campo controlado não aparece no DOM): efeitos que a contagem de mudanças perde numa tela com ruído de fundo
+    alvo: el ? [el.className, el.disabled, ...["aria-pressed", "aria-checked", "aria-expanded", "aria-selected", "data-state"].map((a) => el.getAttribute(a)), el.innerText].join("|") : "(sumiu)",
+    campos: [...document.querySelectorAll("input, textarea, select")].reduce((acc, c) => {
+      const v = c.type === "checkbox" || c.type === "radio" ? (c.checked ? "1" : "0") : String(c.value ?? "");
+      let h = acc;
+      for (let i = 0; i < v.length; i++) h = (h * 31 + v.charCodeAt(i)) | 0;
+      return (h * 31 + 7) | 0;
+    }, 17),
   };
 }
 
@@ -129,17 +161,56 @@ async function desfazer(page, urlDaRota) {
   const fim = await page.evaluate(estadoDaTela, null).catch(() => null);
   if (!fim || fim.dialogoAberto || new URL(fim.url).pathname + new URL(fim.url).search !== new URL(urlDaRota).pathname + new URL(urlDaRota).search) {
     await page.goto(urlDaRota, { waitUntil: "load", timeout: 45_000 }).catch(() => {});
-    await page.waitForTimeout(400);
+    await esperarHidratacao(page);
+    await page.waitForTimeout(200);
     return "recarregou";
   }
   return "ok";
+}
+
+/** Roda no navegador: quantas janelas (diálogos) estão abertas e visíveis agora. */
+function janelasAbertas() {
+  return [...document.querySelectorAll("[role=dialog], [role=alertdialog], dialog[open]")].filter((d) => {
+    const r = d.getBoundingClientRect();
+    const st = getComputedStyle(d);
+    return r.width > 2 && r.height > 2 && st.visibility !== "hidden" && st.display !== "none";
+  }).length;
+}
+
+/**
+ * A janela que o clique abriu fecha? 1) Esc; 2) se o Esc não fechou, o botão de fechar (X, Fechar, Cancelar, Voltar).
+ * Devolve o problema (texto) ou null. Só o "sem Esc e sem botão que feche" é achado: a janela que pede confirmação
+ * antes de perder o que foi digitado fecha pelo botão, e isso basta.
+ */
+export async function conferirFechamento(page) {
+  const n0 = await page.evaluate(janelasAbertas).catch(() => 0);
+  if (!n0) return null;
+  await page.keyboard.press("Escape").catch(() => {});
+  await page.waitForTimeout(350);
+  const n1 = await page.evaluate(janelasAbertas).catch(() => 0);
+  if (n1 < n0) return null;
+  const dialogo = page.locator("[role=dialog], [role=alertdialog], dialog[open]").last();
+  const botoes = dialogo.locator("button");
+  const total = await botoes.count().catch(() => 0);
+  let achouFechar = false;
+  for (let i = 0; i < total; i++) {
+    const b = botoes.nth(i);
+    const t = ((await b.innerText({ timeout: 500 }).catch(() => "")) || (await b.getAttribute("aria-label", { timeout: 500 }).catch(() => "")) || "").trim();
+    if (!(FECHAR.test(t) || /^(fechar|close)/i.test(t))) continue;
+    achouFechar = true;
+    await b.click({ timeout: 1500 }).catch(() => {});
+    await page.waitForTimeout(350);
+    if ((await page.evaluate(janelasAbertas).catch(() => 0)) < n0) return null;
+    return `o Esc não fecha e o botão "${t}" também não`;
+  }
+  return achouFechar ? null : "o Esc não fecha e não há botão de fechar (X, Fechar ou Cancelar)";
 }
 
 /**
  * Explora a tela aberta em `page` (já na rota `urlDaRota`). Devolve { cliques, semAcao: [{nome, papel, seletor}],
  * navegou: [urls], naoClicaveis }. `jaVistos` (Set de chaves) evita repetir a moldura entre as telas.
  */
-export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = "conteudo", jaVistos = new Set(), aoSemAcao, tetoMs = 90_000 }) {
+export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = "conteudo", jaVistos = new Set(), aoSemAcao, aoNaoFecha, aoGirando, tetoMs = 90_000, esperaMs = 1200, giroMs = 12_000 }) {
   const inicio = Date.now();
   const dentroDoTeto = () => Date.now() - inicio < tetoMs; // uma tela pesada não segura a trilha inteira
   const sinais = { janela: 0, dialogoNativo: 0, download: 0, arquivo: 0 };
@@ -151,8 +222,9 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
   page.on("dialog", aoDialogo);
   page.on("download", aoDownload);
   page.on("filechooser", aoArquivo);
-  const resultado = { cliques: 0, semAcao: [], navegou: new Set(), naoClicaveis: 0 };
+  const resultado = { cliques: 0, semAcao: [], naoFecha: [], girando: [], navegou: new Set(), naoClicaveis: 0, foraPorRegra: 0 };
   try {
+    await esperarHidratacao(page);
     await page.evaluate(SCRIPT_ACOES);
     const ruido = await medirRuido(page);
     let proximo = 1;
@@ -169,6 +241,7 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
       const novos = [];
       for (const c of await marcar()) {
         if (naFila.has(c.chave) || jaVistos.has(c.chave) || NUNCA_CLICAR.test(c.nome)) continue;
+        if (FORA_DA_VARREDURA.test(c.nome)) { naFila.add(c.chave); resultado.foraPorRegra++; continue; }
         naFila.add(c.chave);
         novos.push(c);
       }
@@ -191,6 +264,7 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
       const tClique = Date.now();
       const antes = await page.evaluate(estadoDaTela, alvo).catch(() => null);
       if (!antes) continue;
+      const giros0 = await page.evaluate(contarGiros).catch(() => 0);
       const req0 = monitor.estado.requisicoes;
       const ab0 = monitor.estado.abortadas;
       const s0 = { ...sinais };
@@ -207,15 +281,36 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
       resultado.cliques++;
       await page.waitForTimeout(450);
       await page.waitForLoadState("load", { timeout: 8000 }).catch(() => {});
-      const depois = await page.evaluate(estadoDaTela, alvo).catch(() => null);
+      let depois = await page.evaluate(estadoDaTela, alvo).catch(() => null);
+      const teveEfeito = (d) =>
+        !d || d.url !== antes.url || d.mut - antes.mut > (ruido > 0 ? ruido * 3 + 5 : 0) || antes.validacaoNativa ||
+        monitor.estado.requisicoes > req0 || monitor.estado.abortadas > ab0 ||
+        d.camadas !== antes.camadas || d.acoes > antes.acoes || d.foco !== antes.foco || d.rolagem !== antes.rolagem ||
+        d.alvo !== antes.alvo || d.campos !== antes.campos ||
+        sinais.janela > s0.janela || sinais.dialogoNativo > s0.dialogoNativo || sinais.download > s0.download || sinais.arquivo > s0.arquivo;
+      let efeito = teveEfeito(depois);
+      // a resposta pode demorar (internet lenta, a tela que troca só quando os dados chegam): espera mais um pouco
+      for (let espera = 0; !efeito && espera < esperaMs; espera += 300) {
+        await page.waitForTimeout(300);
+        depois = await page.evaluate(estadoDaTela, alvo).catch(() => null);
+        efeito = teveEfeito(depois);
+      }
       await page.evaluate(() => document.querySelectorAll("[data-robo-clicando]").forEach((e) => e.removeAttribute("data-robo-clicando"))).catch(() => {});
       const urlMudou = !depois || depois.url !== antes.url;
-      const mudouDom = depois && depois.mut - antes.mut > (ruido > 0 ? ruido * 3 + 5 : 0);
-      const efeito =
-        urlMudou || mudouDom || antes.validacaoNativa ||
-        monitor.estado.requisicoes > req0 || monitor.estado.abortadas > ab0 ||
-        (depois && (depois.camadas !== antes.camadas || depois.acoes > antes.acoes || depois.foco !== antes.foco || depois.rolagem !== antes.rolagem)) ||
-        sinais.janela > s0.janela || sinais.dialogoNativo > s0.dialogoNativo || sinais.download > s0.download || sinais.arquivo > s0.arquivo;
+      // o clique deixou algo girando: espera terminar; se passa do prazo, o botão "fica girando"
+      if (!urlMudou && (await page.evaluate(contarGiros).catch(() => 0)) > giros0) {
+        const t0 = Date.now();
+        let gira = true;
+        while (gira && Date.now() - t0 < giroMs) {
+          await page.waitForTimeout(500);
+          gira = (await page.evaluate(contarGiros).catch(() => 0)) > giros0;
+        }
+        if (gira) {
+          const item = { nome: c.nome || "(sem nome)", papel: c.papel, alvo, segundos: Math.round((Date.now() - tClique) / 1000) };
+          resultado.girando.push(item);
+          await aoGirando?.(item, loc);
+        }
+      }
       if (!efeito) {
         const item = { nome: c.nome || "(sem nome)", papel: c.papel, alvo };
         resultado.semAcao.push(item);
@@ -224,7 +319,7 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
       if (urlMudou && depois) resultado.navegou.add(depois.url);
       // abriu um menu ("..."): clica em cada item dele, reabrindo o menu a cada vez
       if (depois?.menuAberto && !antes.menuAberto && !c.emMenu) {
-        const itens = (await marcar()).filter((x) => x.emMenu && !jaVistos.has(x.chave) && !NUNCA_CLICAR.test(x.nome)).slice(0, 12);
+        const itens = (await marcar()).filter((x) => x.emMenu && !jaVistos.has(x.chave) && !NUNCA_CLICAR.test(x.nome) && !FORA_DA_VARREDURA.test(x.nome)).slice(0, 12);
         for (const it of itens) {
           if (resultado.cliques >= limite || !dentroDoTeto()) break;
           jaVistos.add(it.chave);
@@ -244,7 +339,7 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
           // fechar o menu é o mínimo que um item faz: conta como efeito só se aconteceu mais alguma coisa
           // (o menu que continua aberto e mudou — uma caixa marcada — também é efeito)
           const ef2 = !d2 || d2.url !== a2.url || monitor.estado.requisicoes > r2 || monitor.estado.abortadas > b2 ||
-            d2.dialogoAberto || d2.acoes > a2.acoes || d2.rolagem !== a2.rolagem ||
+            d2.dialogoAberto || d2.acoes > a2.acoes || d2.rolagem !== a2.rolagem || d2.campos !== a2.campos ||
             sinais.janela > t2.janela || sinais.dialogoNativo > t2.dialogoNativo || sinais.download > t2.download || sinais.arquivo > t2.arquivo ||
             (d2.menuAberto && d2.mut - a2.mut > (ruido > 0 ? ruido * 3 + 5 : 0)) ||
             (d2.mut - a2.mut > (ruido > 0 ? ruido * 3 + 5 : 0) + 40);
@@ -255,6 +350,15 @@ export async function explorarTela(page, { urlDaRota, monitor, limite, escopo = 
           }
           if (d2 && d2.url !== a2.url) resultado.navegou.add(d2.url);
           await desfazer(page, urlDaRota);
+        }
+      }
+      // abriu uma janela (diálogo): ela tem de fechar com Esc ou com o botão de fechar, sem recarregar a tela
+      if (depois?.dialogoAberto && !antes.dialogoAberto && !urlMudou) {
+        const problema = await conferirFechamento(page);
+        if (problema) {
+          const item = { nome: c.nome || "(sem nome)", papel: c.papel, alvo, problema };
+          resultado.naoFecha.push(item);
+          await aoNaoFecha?.(item);
         }
       }
       const tVolta = Date.now();

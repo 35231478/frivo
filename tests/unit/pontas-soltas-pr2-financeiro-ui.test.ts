@@ -91,7 +91,7 @@ describe("F4: histórico de pagamentos com falha", () => {
   it("queda de rede: erro de conexão (não fica carregando nem vazio)", async () => {
     respostas[URL_HIST] = "rede";
     await abrirHistorico();
-    expect(texto($("[data-erro-historico-pagamentos]"))).toContain("Erro de conexão");
+    expect(texto($("[data-erro-historico-pagamentos]"))).toContain("Sem conexão");
     expect(texto()).not.toContain("Carregando");
     expect(texto()).not.toContain("Nenhum pagamento registrado");
   });

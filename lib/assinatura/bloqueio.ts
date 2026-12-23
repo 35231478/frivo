@@ -10,9 +10,14 @@
  *  - as telas abrem todas: consultar e exportar continua valendo (também as exportações que saem por POST). Nada é apagado.
  */
 import { LIBERADOS_SOMENTE_LEITURA } from "@/lib/acesso/somente-leitura";
-import { MENSAGEM_ASSINATURA_BLOQUEADA } from "@/lib/assinatura/regras";
+import { MENSAGEM_ASSINATURA_BLOQUEADA, MENSAGEM_ASSINATURA_CANCELADA_BLOQUEIO } from "@/lib/assinatura/regras";
 
-export { MENSAGEM_ASSINATURA_BLOQUEADA };
+export { MENSAGEM_ASSINATURA_BLOQUEADA, MENSAGEM_ASSINATURA_CANCELADA_BLOQUEIO };
+
+/** A frase da recusa: "cancelada" para quem cancelou; "pendente" para a fatura em atraso. */
+export const mensagemDoBloqueio = (user: unknown) =>
+  !!user && typeof user === "object" && (user as { assinaturaCancelada?: unknown }).assinaturaCancelada === true
+    ? MENSAGEM_ASSINATURA_CANCELADA_BLOQUEIO : MENSAGEM_ASSINATURA_BLOQUEADA;
 
 const METODOS_DE_LEITURA = new Set(["GET", "HEAD", "OPTIONS"]);
 

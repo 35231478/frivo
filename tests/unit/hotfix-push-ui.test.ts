@@ -155,11 +155,11 @@ describe("o navegador refaz a inscrição feita com outra chave", () => {
   it("SincronizarPush roda uma vez por aba", async () => {
     navegador({ permissao: "granted", chaveDaInscricao: CHAVE });
     const { SincronizarPush } = await import("@/components/push/sincronizar-push");
-    await montar(createElement(SincronizarPush));
+    await montar(createElement(SincronizarPush, { usuarioId: "u1" }));
     await esperar(); await esperar();
     expect(chamadas.filter((c) => c.metodo === "POST")).toHaveLength(1);
     act(() => root!.unmount()); root = undefined;
-    await montar(createElement(SincronizarPush));
+    await montar(createElement(SincronizarPush, { usuarioId: "u1" }));
     await esperar();
     expect(chamadas.filter((c) => c.metodo === "POST")).toHaveLength(1);
   });

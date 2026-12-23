@@ -30,7 +30,7 @@ export function PainelDesempenho({ mesAtual, pode }: { mesAtual: string; pode: P
       if (!vivo) return;
       if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar o painel."); return; }
       setDados(d);
-    }).catch(() => { if (vivo) setErro("Erro de conexão."); });
+    }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [mes]);
 

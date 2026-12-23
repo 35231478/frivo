@@ -449,7 +449,7 @@ describe.skipIf(!URL_PG)("Checklist obrigatório no app (PostgreSQL real)", () =
       const c = await checklistDeHoje();
       await prisma.checklistPreenchido.update({ where: { id: c.id }, data: { inativadoEm: new Date() } });
       const r = await enviar(corrigir());
-      expect([r.status, r.json.erro]).toEqual([400, "Este checklist foi excluído pelo escritório: não dá para corrigir."]);
+      expect([r.status, r.json.erro]).toEqual([400, "Checklist excluído pelo escritório: a correção não é possível."]);
       // e o resumo da página não oferece corrigir o excluído
       expect((await resumoPorteiro("e1", "t1"))!.feitoHoje).toBeNull();
       await prisma.checklistDiario.deleteMany({}); await prisma.checklistPreenchido.deleteMany({});

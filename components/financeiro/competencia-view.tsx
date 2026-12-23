@@ -242,7 +242,8 @@ function CompetenciaTela(p: CompetenciaViewProps) {
               // Sem a coluna das caixas no somente leitura (Contador): a lista não oferece seleção nem lote
               ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
               { id: "competencia", titulo: "Competência", largura: 104, obrigatoria: true, ordenar: "competencia" },
-              { id: "origem", titulo: "Origem do lançamento", largura: 160, ordenar: "origem" },
+              // Sem espaço (zoom de 125% com o menu fixo), depois de as colunas encolherem: sai a Origem (o filtro dela continua)
+              { id: "origem", titulo: "Origem do lançamento", largura: 160, ordenar: "origem", saiSemEspaco: 1 },
               { id: "resumo", titulo: "Resumo do lançamento", obrigatoria: true },
               { id: "condicao", titulo: "Cond. pagto", largura: 96, dica: "1x na conta avulsa; no lançamento parcelado, o número de parcelas. O ícone marca a repetição." },
               { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true, ordenar: "valor" },

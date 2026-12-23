@@ -10,7 +10,8 @@ const db = vi.hoisted(() => ({
   osAnexo: { findFirst: vi.fn(), create: vi.fn() },
   osHistorico: { create: vi.fn() },
   usuario: { findFirst: vi.fn() },
-  ordemServico: { count: vi.fn(), create: vi.fn() },
+  ordemServico: { count: vi.fn(), create: vi.fn(), findMany: vi.fn(async () => []) }, // findMany: nenhum chamado igual há pouco
+  $executeRaw: vi.fn(async () => 1),
   unidade: { findFirst: vi.fn() },
   equipamento: { findFirst: vi.fn() },
   // O chamado do portal lê a opção da empresa "confirmar os serviços antes" (aqui: desligada, o padrão)

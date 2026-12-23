@@ -30,7 +30,7 @@ export function DesfazerReajuste({ contratoId, ano, valorAnterior }: { contratoI
       if (!r.ok) { toast(d.erro ?? "Não foi possível desfazer o reajuste.", "erro"); return; }
       toast(d.texto ?? "Reajuste desfeito.");
       router.refresh();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(false); }
   }
 
   return (

@@ -10,6 +10,9 @@ import { prisma } from "@/lib/prisma";
 import { baseUrl } from "@/lib/email";
 import { escaparHtml, montarEmailHtml } from "@/lib/email-templates";
 import { formatarMoeda } from "@/lib/utils";
+import { chaveDiaBR } from "@/lib/fuso";
+import { empresasComModulo } from "@/lib/modulos/servidor";
+import { devolverMarca, reservarMarca, soAtivas } from "@/lib/rotinas/servidor";
 import { pode, permissoesDoUsuario } from "@/lib/permissoes";
 import { whereListaPagar, whereListaReceber } from "@/lib/listas/filtros";
 import { lerPeriodo } from "@/lib/periodo";
@@ -53,7 +56,10 @@ export function corpoResumoDoDia(r: ResumoDoDia, ve: { pagar: boolean; receber: 
   return `<p>Contas do dia (quantidade e saldo):</p><table role="presentation" style="width:100%;border-collapse:collapse;font-size:14px;">${linhas.join("")}</table>`;
 }
 
-/** A rotina diária: em cada empresa, para quem ligou o resumo e tem acesso ao financeiro */
+/**
+ * A rotina diária: em cada empresa ativa com o Financeiro ligado, para quem ligou o resumo e tem acesso. Uma vez por
+ * pessoa e dia (a marca é gravada antes do envio e volta se ele falhar): a rotina repetida não manda de novo.
+ */
 export async function enviarResumosFinanceiros(agora = new Date()) {
   const prefs = await prisma.preferenciaUsuario.findMany({ where: { chave: CHAVE_PREFERENCIA_EMAIL }, select: { usuarioId: true, valor: true } });
   const ligados = prefs.filter((p) => emailLigado(lerPreferenciaEmail(p.valor), "RESUMO_FINANCEIRO")).map((p) => p.usuarioId);
@@ -64,6 +70,9 @@ export async function enviarResumosFinanceiros(agora = new Date()) {
   });
   const porEmpresa = new Map<string, typeof usuarios>();
   for (const u of usuarios) if (u.email?.trim()) porEmpresa.set(u.empresaId, [...(porEmpresa.get(u.empresaId) ?? []), u]);
+  const comFinanceiro = new Set(await empresasComModulo(await soAtivas(porEmpresa.keys()), "financeiro"));
+  for (const id of [...porEmpresa.keys()]) if (!comFinanceiro.has(id)) porEmpresa.delete(id);
+  const dia = chaveDiaBR(agora);
   let enviados = 0;
   for (const [empresaId, pessoas] of porEmpresa) {
     try {
@@ -78,8 +87,11 @@ export async function enviarResumosFinanceiros(agora = new Date()) {
         const corpo = corpoResumoDoDia(r, ve, baseUrl(), agora);
         if (!corpo) continue;
         const html = montarEmailHtml({ empresa: { ...empresa, nome: empresa.nomeFantasia ?? empresa.nome }, corpoHtml: corpo, botaoLabel: "Abrir o financeiro", botaoUrl: `${baseUrl()}/financeiro` });
+        const marca = `${dia}:${u.id}`;
+        if (!(await reservarMarca("resumo-financeiro", empresaId, marca))) continue;
         const res = await enviarEmailAoUsuario(empresaId, { id: u.id, email: u.email.trim() }, "RESUMO_FINANCEIRO", "Resumo financeiro do dia", html).catch(() => ({ ok: false }));
         if (res.ok) enviados++;
+        else await devolverMarca("resumo-financeiro", empresaId, marca);
       }
     } catch (e) {
       console.error("[resumo-financeiro]", empresaId, (e as Error)?.message);

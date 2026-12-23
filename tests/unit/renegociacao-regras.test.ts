@@ -90,8 +90,8 @@ describe("desfazer", () => {
   it("só enquanto nenhuma cobrança nova teve dinheiro, boleto, perda ou outra renegociação", () => {
     expect(motivoNaoDesfazer({ status: "PARCELADO" }, [p("R/1"), p("R/2")])).toBeNull();
     expect(motivoNaoDesfazer({ status: "CANCELADO" }, [p("R/1")])).toBe("Esta renegociação já foi desfeita.");
-    expect(motivoNaoDesfazer({ status: "PARCELADO" }, [p("R/1"), p("R/2", { valorRecebido: 10 })])).toBe("Já entrou dinheiro em R/2: não dá para desfazer.");
-    expect(motivoNaoDesfazer({ status: "PARCELADO" }, [p("R/1", { status: "RECEBIDO" })])).toBe("Já entrou dinheiro em R/1: não dá para desfazer.");
+    expect(motivoNaoDesfazer({ status: "PARCELADO" }, [p("R/1"), p("R/2", { valorRecebido: 10 })])).toBe("Já entrou dinheiro em R/2: a renegociação não pode ser desfeita.");
+    expect(motivoNaoDesfazer({ status: "PARCELADO" }, [p("R/1", { status: "RECEBIDO" })])).toBe("Já entrou dinheiro em R/1: a renegociação não pode ser desfeita.");
     expect(motivoNaoDesfazer({ status: "A_RECEBER" }, [p("R", { boletoStatus: "EMITIDO" })])).toBe("Boleto emitido em R: cancele o boleto antes.");
     expect(motivoNaoDesfazer({ status: "PARCELADO" }, [p("R/1", { status: "PERDA" })])).toBe("R/1 está em perda: reverta a perda antes.");
     expect(motivoNaoDesfazer({ status: "PARCELADO" }, [p("R/1", { status: "RENEGOCIADO" })])).toBe("R/1 foi renegociada de novo: desfaça aquela renegociação antes.");

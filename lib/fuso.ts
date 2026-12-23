@@ -36,9 +36,14 @@ export function inicioDiaBR(ano: number, mes: number, dia: number): Date {
   return new Date(Date.UTC(ano, mes, dia) + OFFSET_MS);
 }
 
-/** Instante (UTC) de `ano-mes-dia hora:minuto` no relógio de Brasília. */
+/**
+ * Instante (UTC) de `ano-mes-dia hora:minuto` no relógio de Brasília.
+ * 21:00 em Brasília é a meia-noite UTC, o mesmo valor de um DIA CIVIL: a visita das 21:00 de 31/12 aparecia como
+ * "01/01 às 00:00". O instante das 21:00 leva 1 milésimo de segundo e deixa de ser lido como dia sem hora.
+ */
 export function instanteBR(ano: number, mes: number, dia: number, hora = 0, minuto = 0): Date {
-  return new Date(Date.UTC(ano, mes, dia, hora, minuto) + OFFSET_MS);
+  const t = Date.UTC(ano, mes, dia, hora, minuto) + OFFSET_MS;
+  return new Date(t % DIA_MS === 0 ? t + 1 : t);
 }
 
 /**

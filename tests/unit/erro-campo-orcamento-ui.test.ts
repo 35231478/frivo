@@ -92,7 +92,8 @@ describe("orçamento: cada erro no seu campo", () => {
     expect(faixa.textContent).toContain("2 campos para corrigir");
     expect($$("[data-resumo-erros] [data-ir-campo]").map((b) => b.textContent)).toEqual(["Cliente", "Serviços"]);
     // o gatilho do seletor de cliente fica marcado e recebe o foco (o 1º erro na tela)
-    const gatilho = $<HTMLButtonElement>('[data-campo-nome="clienteId"] button[aria-invalid="true"]')!;
+    // fase 2: o campo de cliente vazio é a busca (input); o que importa é o controle marcado como inválido
+    const gatilho = $<HTMLElement>('[data-campo-nome="clienteId"] [aria-invalid="true"]')!;
     expect(gatilho).toBeTruthy();
     expect(document.activeElement).toBe(gatilho);
     // a busca de serviços também fica marcada e descrita pela mensagem

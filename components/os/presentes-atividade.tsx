@@ -34,7 +34,7 @@ export function PresentesAtividade({ osId, atividadeId, podeEditar }: { osId: st
     const res = await fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tecnicoIds: [...marcados] }) }).catch(() => null);
     const d = await res?.json().catch(() => null);
     setSalvando(false);
-    if (!res?.ok) { setErro(d?.erro ?? "Não foi possível salvar."); return; }
+    if (!res?.ok) { setErro(d?.erro ?? "Não foi possível salvar. Tente de novo."); return; }
     setR(d); setEditando(false);
   };
 

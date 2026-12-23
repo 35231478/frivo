@@ -51,7 +51,7 @@ describe("D-09: Excluir sem uso", () => {
     });
     await montar();
     await clicar();
-    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: "Não dá para excluir", confirmarTexto: "Inativar", mensagem: expect.stringContaining("Em uso: 1 conta a pagar.") }));
+    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: "Exclusão não permitida", confirmarTexto: "Inativar", mensagem: expect.stringContaining("Em uso: 1 conta a pagar.") }));
     expect(chamadas).not.toContainEqual(["POST", "/api/cadastros/fornecedores/f1/excluir"]);
     expect(chamadas).toContainEqual(["PATCH", "/api/cadastros/fornecedores/f1"]);
     expect(avisos.toast).toHaveBeenCalledWith("Fornecedor inativado.");
@@ -62,7 +62,7 @@ describe("D-09: Excluir sem uso", () => {
     await montar({ id: "f1", nome: "X", ativo: false });
     await clicar();
     expect(avisos.confirmar).not.toHaveBeenCalled();
-    expect(avisos.toast).toHaveBeenCalledWith("Não dá para excluir. Em uso: 1 conta a pagar.", "erro");
+    expect(avisos.toast).toHaveBeenCalledWith("Não foi possível excluir. Em uso: 1 conta a pagar.", "erro");
     perm.pode.mockReturnValue(false);
     await montar();
     expect(el.querySelector("[data-excluir-sem-uso]")).toBeNull();
