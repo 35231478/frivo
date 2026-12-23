@@ -28,6 +28,7 @@ No dia não se cadastra nada disso de novo. A mesma planilha de fevereiro só tr
 | Quando | O quê | Quem | Tempo |
 |---|---|---|---|
 | semana de 25/01 | **Prévia de mesa.** Importar no Frivo, só até a prévia, as pessoas, os produtos e os contratos exportados nesse dia. A prévia não grava nada e mostra o que vai mudar. Resolver pela tela o que ela apontar (tabela "O que a prévia aponta"). | S, F | 1 h |
+| até 29/01, antes de encerrar | **Lista do dia da geração.** No Conta Azul, abrir cada venda recorrente e anotar numa planilha: cliente, contrato, **dia da geração** e dia do vencimento. A planilha de contratos não traz o dia da geração; é esta lista que o passo das 10:15 usa. | F | 40 min (39 × 1 min) |
 | até 29/01 | No Conta Azul, encerrar as **vendas recorrentes a partir de fevereiro**. Até janeiro quem cobra é o Conta Azul; de fevereiro em diante, o Frivo. | F | 30 min |
 | até 29/01 | Anotar o **último RPS/NFS-e** emitido pelo Conta Azul (número e série). | F | 5 min |
 | até 29/01 | Anotar o **último número de OS** do Field, se a Termofrio quiser continuar a sequência. | O | 5 min |
@@ -54,12 +55,12 @@ No dia não se cadastra nada disso de novo. A mesma planilha de fevereiro só tr
 | 09:40 | **Numeração** (Configurações › Numeração): OS a partir do último número do Field + 1, se for o caso. Os contratos continuam a numeração sozinhos. **PlugNotas:** próximo RPS = último do Conta Azul + 1. | S, F | 15 min |
 | 09:55 | **Aviso automático do emissor** (Configurações › Dados fiscais): ligar. Sem ele a NFS-e fica em "Processando" e o boleto do contrato não sai. Conferir também que o emissor está em **Produção**: a nota de homologação não vale. | S | 5 min |
 | 10:00 | **Contratos que mudaram:** ajustar o valor na tela e encerrar o que terminou (lista na prévia de contratos). | S | 15 min |
-| 10:15 | **Ativar os contratos**, um a um, pela tela do contrato: conferir valor, NFS-e e boleto; preencher **Dia da geração das cobranças** (ex.: 1) e **Vencimento: dia fixo** = o dia de vencimento do Field; ativar. Não ativar o que foi encerrado. | S, D | 1 h 20 (39 × 2 min) |
+| 10:15 | **Ativar os contratos**, um a um, pela tela do contrato: conferir valor, NFS-e e boleto; preencher **Dia da geração das cobranças** = o dia daquele contrato na lista do Conta Azul (cada um com o seu, não 1 para todos) e **Vencimento: dia fixo** = o dia de vencimento do Field; ativar. Não ativar o que foi encerrado. | S, D | 1 h 20 (39 × 2 min) |
 | 11:35 | Ver o resultado da rotina no painel de contratos: os meses ligados aparecem como "Já cobrado na conta CR-…". | S | 10 min |
 
 Fim previsto: **11:45**.
 
-**Por que o dia da geração.** O contrato importado só traz o dia do vencimento. Ativado assim, o Frivo gera a cobrança no próprio dia do vencimento e o boleto vence no mesmo dia: no 1º ensaio do mês, os 37 boletos de fevereiro saíram vencendo em 02/02. Quantos dias antes gerar é decisão da Termofrio; no ensaio, dia 1 para todos.
+**Por que o dia da geração.** O contrato importado só traz o dia do vencimento. Ativado assim, o Frivo gera a cobrança no próprio dia do vencimento e o boleto vence no mesmo dia: no 1º ensaio do mês, os 37 boletos de fevereiro saíram vencendo em 02/02. Cada contrato fica com o dia da geração que tem hoje no Conta Azul: o cliente continua recebendo a cobrança no mesmo dia de sempre. Contrato sem venda recorrente no Conta Azul (novo, ou que estava parado): a Termofrio decide o dia na hora. No ensaio, foi dia 1 para todos.
 
 ## O que a prévia aponta
 
@@ -162,6 +163,7 @@ O que os ensaios não cobriram, ou cobriram só em parte:
 - **Planilhas reais.** O ensaio usou planilhas fictícias no formato do Conta Azul e do Field. Uma coluna diferente na exportação da Termofrio aparece na prévia de mesa da semana de 25/01, e é para isso que ela existe.
 - **Conciliação dos primeiros dias.** Até o #1426 ser publicado, o histórico importado (de antes de 01/02) aparece como par na conciliação. Conciliar pelo par sugerido e com período curto.
 - **Boleto antigo do Conta Azul pago em outro banco.** A conta a receber registrada num banco não aparece na conciliação do outro (4 casos no ensaio). Trocar o banco na conta a receber e conciliar.
+- **Dia da geração anotado errado.** Um dia trocado na lista do Conta Azul cobra o cliente antes ou depois do costume. Depois de ativar, conferir a próxima cobrança de cada contrato no painel de contratos contra a lista.
 - **Primeiro acesso dos técnicos.** O app pede a troca de senha antes de qualquer lançamento.
 
 ## O que fica no sistema antigo
