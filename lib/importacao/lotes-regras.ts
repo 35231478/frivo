@@ -103,6 +103,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   // Frente F (#1328): cadastro único (o cliente que também é fornecedor) e impostos do serviço por cidade de prestação
   fornecedor: "cadastro como fornecedor",
   municipios: "impostos por cidade",
+  // Produto (lote 4 do Conta Azul): fotos e a conversão de unidade na compra postas depois da importação
+  fotos: "fotos", conversoesCompra: "conversões de unidade na compra",
   // Importações (#1291): o arquivo da fila que virou esta despesa
   documentosImportados: "arquivos importados",
   unidades: "unidades", contratos: "contratos", documentacaoEnvios: "envios de documentação", ordensServico: "ordens de serviço",

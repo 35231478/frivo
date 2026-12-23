@@ -1,20 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import type { GrupoFormProps } from "@/components/cadastros/cadastro-padrao";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { UNIDADES_PRODUTO } from "@/lib/cadastros/registro";
-import { mesmaUnidade } from "@/lib/estoque/preco";
 import { numeroDigitado } from "@/lib/forms/erros";
 import { MAX_CONVERSOES } from "@/lib/produtos/conversao-compra";
 
 interface Linha { _id: string; fornecedorId: string; unidade: string; fator: string }
 interface Gravada { fornecedorId?: string | null; unidade: string; fator: unknown }
+
+/** Siglas comuns nas notas dos fornecedores; vale qualquer outra, como vem na nota */
+const SUGESTOES = [["cx", "Caixa"], ["pct", "Pacote"], ["rl", "Rolo"], ["br", "Barra"], ["fd", "Fardo"], ["kit", "Kit"], ["par", "Par"], ["gl", "Galão"], ["cil", "Cilindro"], ["m", "Metro"], ["kg", "Quilograma"], ["un", "Unidade"]] as const;
 
 const uid = () => Math.random().toString(36).slice(2);
 const daLista = (v: unknown): Linha[] => (Array.isArray(v) ? (v as Gravada[]) : []).map((c) => ({
@@ -34,10 +34,11 @@ export function ConversaoNaCompraSecao({ item, copiaDe, valores, mudar, bloquead
   const un = valores.unidade || "un";
   const trocar = (ls: Linha[]) => { setLinhas(ls); mudar("conversoesCompra", JSON.stringify(paraGravar(ls))); };
   const patch = (id: string, p: Partial<Linha>) => trocar(linhas.map((l) => (l._id === id ? { ...l, ...p } : l)));
-  const opcoes = UNIDADES_PRODUTO.filter((u) => u.value && !mesmaUnidade(u.value, un));
+  const idLista = useId();
 
   return (
     <div className="space-y-3" data-secao-conversao>
+      <datalist id={idLista}>{SUGESTOES.map(([v, r]) => <option key={v} value={v}>{r}</option>)}</datalist>
       {!linhas.length && <p className="text-sm text-ink-muted">Para produto comprado em uma unidade e estocado em outra.</p>}
       {linhas.map((l) => (
         <div key={l._id} className="border border-surface-border rounded-lg p-3 bg-white grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_170px_170px_auto] gap-x-3 gap-y-2 items-end" data-linha-conversao>
@@ -45,11 +46,7 @@ export function ConversaoNaCompraSecao({ item, copiaDe, valores, mudar, bloquead
             <SeletorCadastro entidade="fornecedores" itens={fornecedores.itens} valor={l.fornecedorId} onChange={(v) => patch(l._id, { fornecedorId: v })} vazio="Qualquer fornecedor" disabled={somenteLeitura} />
           </FormField>
           <FormField label="Unidade da compra" required>
-            <Select value={l.unidade} onChange={(e) => patch(l._id, { unidade: e.target.value })} disabled={somenteLeitura} data-unidade-compra>
-              <option value="">Selecionar</option>
-              {l.unidade && !opcoes.some((o) => o.value === l.unidade) && <option value={l.unidade}>{l.unidade}</option>}
-              {opcoes.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </Select>
+            <Input value={l.unidade} maxLength={20} list={idLista} autoComplete="off" onChange={(e) => patch(l._id, { unidade: e.target.value })} placeholder="Ex.: cx" disabled={somenteLeitura} data-unidade-compra />
           </FormField>
           <FormField label={`Quantidade em ${un}`} required>
             <Input inputMode="decimal" value={l.fator} onChange={(e) => patch(l._id, { fator: e.target.value })} placeholder="Ex.: 12" disabled={somenteLeitura} data-fator-compra />

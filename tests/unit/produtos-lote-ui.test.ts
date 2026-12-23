@@ -144,6 +144,33 @@ describe("Clonar e Salvar e criar outro", () => {
 
 });
 
+describe("Conversão na compra e dados fiscais no cadastro", () => {
+  const secao = (t: string) => document.querySelector<HTMLDetailsElement>(`[data-secao-formulario="${t}"]`);
+  const abrir = async () => { await tela(); await clicar(document.querySelector('button[aria-label="Editar Capacitor 35uF"]')); };
+
+  it("a conversão adicionada vai na gravação, com a quantidade em número", async () => {
+    await abrir();
+    await clicar($("[data-nova-conversao]"));
+    await digitar($("[data-unidade-compra]"), "cx"); await digitar($("[data-fator-compra]"), "12,5");
+    await clicar(botao("Salvar"));
+    const p = gravacoes().find((c) => c.metodo === "PATCH");
+    expect(JSON.parse(p!.corpo.conversoesCompra)).toEqual([{ fornecedorId: null, unidade: "cx", fator: 12.5 }]);
+  });
+
+  it("sem regra fiscal que alcance o produto, o aviso aparece; Regra do produto já abre preenchida", async () => {
+    await abrir();
+    expect(txt($("[data-regras-do-produto]"))).toContain("Nenhuma regra fiscal alcança este produto");
+    await clicar($('[data-nova-regra="produto"]'));
+    expect([...document.querySelectorAll<HTMLInputElement>('[data-campo-nome="nome"] input')].map((e) => e.value)).toContain("Capacitor 35uF");
+  });
+
+  it("fotos: a seção mostra quantas cabem", async () => {
+    await abrir();
+    expect(secao("Fotos")).toBeTruthy();
+    expect(txt($("[data-secao-fotos]"))).toContain("0 de 5");
+  });
+});
+
 describe("Etiqueta e preço em lote", () => {
   it("Etiqueta da linha e do lote abrem a impressão com os ids", async () => {
     await tela();
