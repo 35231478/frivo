@@ -29,9 +29,11 @@ describe("VO-44 — tela velha na Linha do tempo", () => {
     expect(trocaDeTecnico({ tecnicoIds: ["carga1"], responsavelId: "carga1" }, "diego", "carga3").tecnicoIds).toEqual(["carga3", "carga1"]);
   });
   it("a rota responde 409 MUDOU antes de gravar e a tela recarrega com o aviso", () => {
-    const rota = ler("app/api/linha-do-tempo/mover/route.ts");
-    expect(rota).toMatch(/if \(telaVelha\(/);
-    expect(rota).toMatch(/codigo: "MUDOU" \}, \{ status: 409 \}/);
+    // A regra mora em lib/despacho/mover-server (a mesma da troca em lote); a rota pede a conferência da tela
+    const regra = ler("lib/despacho/mover-server.ts");
+    expect(regra).toMatch(/if \(p\.conferirTela && telaVelha\(/);
+    expect(regra).toMatch(/falha\(409, MSG_LINHA_MUDOU, \{ codigo: "MUDOU" \}\)/);
+    expect(ler("app/api/linha-do-tempo/mover/route.ts")).toMatch(/conferirTela: true/);
     const tela = ler("components/linha-do-tempo/linha-do-tempo.tsx");
     expect(tela).toMatch(/r\.status === 409 && d\.codigo === "MUDOU"\) \{ toast\(d\.erro, "erro"\); setPedido\(null\); atualizar\(\); return; \}/);
     expect(MSG_LINHA_MUDOU).not.toMatch(/você|!/i);
@@ -39,7 +41,7 @@ describe("VO-44 — tela velha na Linha do tempo", () => {
 });
 
 describe("VO-45 — conflito conferido e gravado juntos", () => {
-  const rota = ler("app/api/linha-do-tempo/mover/route.ts");
+  const rota = ler("lib/despacho/mover-server.ts");
   it("trava a visita e o dia de cada executor (em ordem, sem deadlock) antes de conferir", () => {
     expect(rota).toMatch(/SELECT id FROM atividades_os WHERE id = \$\{ativ\.id\} FOR UPDATE/);
     expect(rota).toMatch(/for \(const t of \[\.\.\.executores\]\.sort\(\)\) await tx\.\$executeRaw`SELECT pg_advisory_xact_lock\(hashtext\(\$\{`agenda-dia:\$\{t\}:\$\{dia\}`\}\)\)`/);

@@ -49,7 +49,7 @@ const veConversas = (q: QuemRecebe) => p(q, "conversas", "visualizar");
 /** A ordem é a da tela de preferências. `TESTE` não aparece (é o botão "Enviar teste"). */
 export const TIPOS_PUSH: DefTipo[] = [
   { id: "OS_NOVA", rotulo: "Nova OS atribuída", dica: "Atividade nova para o colaborador: cliente, data e hora. Tocar abre a OS no app.", podeReceber: tecnico },
-  { id: "OS_REAGENDADA", rotulo: "OS reagendada", dica: "A data ou a hora de uma atividade sua mudou.", podeReceber: tecnico },
+  { id: "OS_REAGENDADA", rotulo: "OS reagendada", dica: "A data ou a hora de uma atividade mudou, ou ela passou para outro técnico.", podeReceber: tecnico },
   { id: "OS_CANCELADA", rotulo: "OS cancelada", dica: "Uma OS com atividade do colaborador foi cancelada.", podeReceber: tecnico },
   { id: "IMPEDIMENTO", rotulo: "Atividade pausada por impedimento", dica: "O técnico pausou a atividade por um impedimento (falta de peça, cliente ausente, acesso negado…). Pausa de almoço não avisa.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   { id: "ATIVIDADE_ESQUECIDA", rotulo: "Atividade esquecida em andamento", dica: "Atividade em andamento além do limite da empresa ou desde outro dia. O técnico recebe a dele; o escritório, todas.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
@@ -111,6 +111,8 @@ export function deveReceber(q: QuemRecebe, pref: PreferenciaPush, tipo: TipoPush
 /* ───────── Os textos (curtos: título com o que é, corpo com o contexto) ───────── */
 
 export interface MensagemPush {
+  /** Por quanto tempo o serviço de push guarda o aviso para o aparelho sem internet; ausente = o padrão do envio */
+  validadeSegundos?: number;
   titulo: string;
   corpo: string;
   /** Para onde o toque leva (caminho interno) */
