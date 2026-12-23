@@ -191,7 +191,7 @@ export default async function OrcamentoPublicoPage({
           {orcamento.empresa.nomeFantasia ?? orcamento.empresa.nome}
           {orcamento.empresa.email && ` · ${orcamento.empresa.email}`}
         </p>
-        <p className="mt-1">Documento eletrônico — Frivo</p>
+        <p className="mt-1">Documento eletrônico</p>
       </footer>
     </div>
   );

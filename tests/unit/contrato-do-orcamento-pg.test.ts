@@ -85,8 +85,14 @@ describe.skipIf(!URL_PG)("OR-07: Gerar contrato do orçamento aprovado (PostgreS
       orc("oEnviado", { status: "ENVIADO" }),
       orc("oProposta", { tipo: "PROPOSTA_CONTRATO" }),
       orc("oDeOutro", { vendedorId: "uV" }),
+      orc("oFaturado", { nome: "Instalação de 3 splits (fictícia)", descricao: null }),
       { ...orc("oOutra"), empresaId: "e2", clienteId: "cE2", criadoPorId: "uB", unidadeId: null },
     ] });
+    // Orçamento de ponta a ponta (22/12): o orçamento já faturado (a instalação cobrada uma vez)
+    await prisma.medicao.create({ data: {
+      id: "mFat", empresaId: "e1", clienteId: "c1", numero: "MED-1", tokenPublico: "tok-mFat", avulsa: true, status: "PC_RECEBIDO",
+      itens: { create: [{ descricao: "Instalação de 3 splits (fictícia)", valorUnitario: 1350, valorTotal: 1350, orcamentoId: "oFaturado" }] },
+    } });
   }, 240_000);
 
   afterAll(async () => {
@@ -98,8 +104,10 @@ describe.skipIf(!URL_PG)("OR-07: Gerar contrato do orçamento aprovado (PostgreS
     const { contratoDoOrcamentoNaTela } = await import("@/lib/contratos/do-orcamento-server");
     expect(await contratoDoOrcamentoNaTela("e1", "oAprovado", ANA)).toEqual({
       orcamentoId: "oAprovado", codigo: "ORC-oAprovado", clienteId: "c1", unidadeIds: ["u1"],
-      descricaoServicos: "Manutenção mensal da loja (fictícia)\n\nLimpeza e medições.", valorMensal: 1350, vendedorId: "uV",
+      descricaoServicos: "Manutenção mensal da loja (fictícia)\n\nLimpeza e medições.", valorMensal: 1350, vendedorId: "uV", jaFaturado: false,
     });
+    // O orçamento já faturado não vira mensalidade sozinho: o valor mensal vem vazio (a instalação não é cobrada de novo)
+    expect(await contratoDoOrcamentoNaTela("e1", "oFaturado", ANA)).toMatchObject({ orcamentoId: "oFaturado", valorMensal: null, jaFaturado: true });
     for (const id of ["oEnviado", "oProposta", "oOutra", "naoExiste"]) expect(await contratoDoOrcamentoNaTela("e1", id, ANA), id).toBeNull();
     expect(await contratoDoOrcamentoNaTela("e1", undefined, ANA)).toBeNull();
     // "Ver só os próprios": o orçamento de outro vendedor não preenche
@@ -121,6 +129,17 @@ describe.skipIf(!URL_PG)("OR-07: Gerar contrato do orçamento aprovado (PostgreS
     expect(segundo.json.erro).toBe(`Este orçamento já gerou o contrato ${r.json.numero}.`);
     const { contratoDoOrcamentoNaTela } = await import("@/lib/contratos/do-orcamento-server");
     expect(await contratoDoOrcamentoNaTela("e1", "oAprovado", ANA)).toBeNull();
+  });
+
+  it("número só com o prefixo (\"CT-\", como o campo nasce) vira o próximo número da empresa", async () => {
+    como();
+    const r = await criarContrato(corpo({ numero: "CT-" }));
+    expect(r.status, JSON.stringify(r.json)).toBe(201);
+    expect(r.json.numero).toMatch(/^CT-\d+$/);
+    const r2 = await criarContrato(corpo({ numero: "CT" }));
+    expect(r2.status).toBe(201);
+    expect(r2.json.numero).toMatch(/^CT-\d+$/);
+    expect(r2.json.numero).not.toBe(r.json.numero);
   });
 
   it("sem vendedor no orçamento, o vendedor é quem cria", async () => {

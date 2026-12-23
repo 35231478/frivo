@@ -8,10 +8,10 @@ import { iconeDoTipo } from "@/lib/equipamento/icones";
 const pl = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /** Tipos de equipamento no padrão: inativar/reativar de verdade (antes “Excluir” não sumia), impacto antes de inativar. */
-export function TiposEquipamentoTela() {
+export function TiposEquipamentoTela({ titulo }: { titulo?: string } = {}) {
   return (
     <CadastroPadrao
-      entidade="tipos-equipamento"
+      entidade="tipos-equipamento" titulo={titulo}
       Editor={EditorTipoEquipamento}
       ajuda="Tipos de equipamento, o checklist respondido por equipamento na OS e os formulários por tipo de OS. Inativar um tipo o retira das novas seleções; os equipamentos já vinculados permanecem inalterados."
       celula={(col, t) => {

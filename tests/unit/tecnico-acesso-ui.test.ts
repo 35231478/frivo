@@ -122,7 +122,7 @@ describe("Acesso ao app: convite por e-mail (o caminho padrão)", () => {
     const url = abertas[0].janela.location.href as string;
     expect(url).toMatch(/^https:\/\/wa\.me\/5511999990001\?text=/);
     const texto = decodeURIComponent(url.split("text=")[1]);
-    expect(texto).toContain("Olá, João!");
+    expect(texto).toContain("Olá, João.");
     expect(texto).toContain("Clima Fictícia");
     expect(texto).toContain(LINK);
     expect(texto.toLowerCase()).not.toMatch(/senha:/);

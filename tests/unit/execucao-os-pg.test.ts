@@ -156,7 +156,7 @@ describe.skipIf(!URL_PG)("execução da OS por equipamento (PostgreSQL real)", (
       expect(r.status).toBe(400);
     }
     expect((await novaOs({ equipamentoIds: ["eqC"] })).json.erro).toMatch(/outro cliente/);
-    expect((await novaOs({ equipamentoIds: ["eqI"] })).json.erro).toMatch(/inativo/);
+    expect((await novaOs({ equipamentoIds: ["eqI"] })).json.erro).toMatch(/inativ/);
     expect(await prisma.ordemServico.count()).toBe(antes);
 
     const r = await novaOs({ equipamentoIds: ["eqA"] });
