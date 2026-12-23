@@ -44,7 +44,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const existente = await prisma.veiculo.findFirst({ where: { id, empresaId } });
   if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
   const parsed = veiculoSchema.safeParse(body);
   if (!parsed.success) return erroDeValidacao(parsed.error);
 

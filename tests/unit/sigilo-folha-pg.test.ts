@@ -224,6 +224,7 @@ describe.skipIf(!URL_PG)("sigilo da folha no financeiro (PostgreSQL real)", () =
     const pagar = await import("@/app/api/contas-pagar/[id]/pagamentos/route");
     const estornar = await import("@/app/api/contas-pagar/[id]/pagamentos/estornar/route");
     const pular = await import("@/app/api/contas-pagar/[id]/pular/route");
+    const reabrir = await import("@/app/api/contas-pagar/[id]/reabrir/route");
     const repetir = await import("@/app/api/contas-pagar/[id]/tornar-recorrente/route");
     const anexos = await import("@/app/api/contas-pagar/[id]/anexos/route");
     const lote = await import("@/app/api/contas-pagar/lote/route");
@@ -236,7 +237,7 @@ describe.skipIf(!URL_PG)("sigilo da folha no financeiro (PostgreSQL real)", () =
       ver: () => conta.GET(url(c), comId(id)), detalhe: () => detalhe.GET(url(c), comId(id)), editar: () => editar.GET(url(c), comId(id)),
       gravar: () => conta.PUT(corpo(c, { descricao: "x" }, "PUT"), comId(id)), cancelar: () => conta.DELETE(corpo(c, { motivo: "teste" }, "DELETE"), comId(id)),
       pagamentos: () => pagar.GET(url(c), comId(id)), pagar: () => pagar.POST(corpo(c, {}), comId(id)), estornar: () => estornar.POST(corpo(c, {}), comId(id)),
-      pular: () => pular.POST(corpo(c, {}), comId(id)), repetir: () => repetir.POST(corpo(c, {}), comId(id)), anexos: () => anexos.GET(url(c), comId(id)),
+      pular: () => pular.POST(corpo(c, {}), comId(id)), reabrir: () => reabrir.POST(corpo(c, {}), comId(id)), repetir: () => repetir.POST(corpo(c, {}), comId(id)), anexos: () => anexos.GET(url(c), comId(id)),
       lote: () => lote.POST(corpo(c, { acao: "agendar", ids: [id] })), loteExtrato: () => loteExtrato.POST(corpo(c, { acao: "agendar", linhas: [`ap-${id}`] })),
     });
     como(SEM_FOLHA);

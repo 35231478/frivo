@@ -1,3 +1,4 @@
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Pencil, MapPin } from "lucide-react";
@@ -35,7 +36,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
   const podeEditar = pode(permissoes, "pmoc", "editar", role);
 
   const { diasAviso } = await configPmoc(empresaId);
-  const where = wherePmoc(empresaId, f, diasAviso);
+  const where = await ignorarAcento("Pmoc", empresaId, wherePmoc(empresaId, f, diasAviso));
   // B5: "Só com OS atrasadas" (o link da linha do Painel de Pendências) — os planos que a mesma regra aponta
   if (f.atrasadas) where.id = { in: (await contarOsPmocAtrasadas(empresaId)).planos };
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);

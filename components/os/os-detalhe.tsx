@@ -332,7 +332,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
       </div>
     ),
     cobranca: () => (
-      <OsFinanceiro osId={os.id} temContrato={!!os.contrato} concluida={os.status === "CONCLUIDA"} fatura={os.fatura ?? null} faturamento={os.faturamento ?? null} nadaACobrar={!!os.nadaACobrar} emGarantia={!!os.emGarantia} medicoes={os.medicoes} itensOrcamento={os.itensOrcamento} contasReceber={os.contasReceber ?? []} abrirNfse={abrirNfse} onAbriuNfse={() => setAbrirNfse(false)} onAba={irPara} pedidoCliente={os.pedidoClienteSituacao ?? null} />
+      <OsFinanceiro osId={os.id} temContrato={!!os.contrato} concluida={os.status === "CONCLUIDA"} fatura={os.fatura ?? null} faturamento={os.faturamento ?? null} nadaACobrar={!!os.nadaACobrar} materiaisCampo={os.modoMateriaisCampo ?? null} emGarantia={!!os.emGarantia} medicoes={os.medicoes} itensOrcamento={os.itensOrcamento} contasReceber={os.contasReceber ?? []} abrirNfse={abrirNfse} onAbriuNfse={() => setAbrirNfse(false)} onAba={irPara} pedidoCliente={os.pedidoClienteSituacao ?? null} />
     ),
     anexos: () => (
       <div className="space-y-4">

@@ -10,7 +10,7 @@
 import { Prisma, type Cliente, type Contrato, type ContratoItem } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { calcularVencimento } from "@/lib/medicao-helpers";
-import { comPrecoAprovado, itensFaturaveisDaOs, type itensFaturaveisDasOs, orcamentoJaFaturado, osJaFaturada, travarParaFaturar } from "@/lib/faturamento-os";
+import { itensFaturaveisDaOs, type itensFaturaveisDasOs, orcamentoJaFaturado, osJaFaturada, travarParaFaturar } from "@/lib/faturamento-os";
 import { detalheSoEstaParcela } from "@/lib/contratos/valor-contrato";
 import { valoresPrevistos as previstosDosContratos, valoresVigentes, valorProprioDaConta } from "@/lib/contratos/valor-parcela-server";
 import { descricaoDaLinha, itensDaCobranca, mensalidadePrevista } from "@/lib/contratos/itens";
@@ -18,7 +18,8 @@ import { camposDaCobranca, descricaoDaCobranca, passoCobranca, rotuloReferencia,
 import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { materiaisConferidosDoContrato, travarMateriais } from "@/lib/contratos/materiais-campo-server";
-import { linhaDoMaterial, materialTemCaminhoProprio } from "@/lib/contratos/materiais-campo";
+import { linhaDoMaterial } from "@/lib/contratos/materiais-campo";
+import { OBRA_QUE_COBRA } from "@/lib/projetos/obra-que-cobra-server";
 import { agrupaAdicionaisNaFatura } from "@/lib/faturamento/agrupa-adicionais";
 import { rotuloDaOs } from "@/lib/os/aceite";
 import { hojeDiaCivil, inicioDiaBR, partesBR } from "@/lib/fuso";
@@ -218,7 +219,7 @@ type EntradaFatura = {
  * a OS (concluída, da empresa), se já está faturada e os itens a cobrar. OS fora do mapa: lida uma a uma, como sempre.
  */
 export interface PreCargaFatura {
-  os: Map<string, { id: string; numero: string; clienteId: string; contratoId: string | null; dataConclusao: Date | null; contrato: { materiaisCampo: Contrato["materiaisCampo"] } | null }>;
+  os: Map<string, { id: string; numero: string; clienteId: string; contratoId: string | null; dataConclusao: Date | null }>;
   jaFaturadas: ReadonlySet<string>;
   itens: Awaited<ReturnType<typeof itensFaturaveisDasOs>>;
   /** Os itens gravados de cada contrato e a parcela prevista da competência (a que não tem fica fora do mapa) */
@@ -230,12 +231,19 @@ export interface PreCargaFatura {
 }
 
 /**
- * Pré-carregados: os itens vêm todos; sem o material de campo é o mesmo filtro da consulta (a ordem não muda) e o preço
- * aprovado do orçamento é refeito com o que sobrou (o mesmo de itensFaturaveisDaOs com o filtro)
+ * As linhas da OS na fatura, dentro do contrato ou solta: a peça sai como produto e o serviço leva o cadastro dele (os
+ * dados da NFS-e e as retenções). Caçada 28ª volta: dentro do contrato tudo saía como serviço sem cadastro, e a peça
+ * pagava ISS.
  */
-type ItensLidos = Awaited<ReturnType<typeof itensFaturaveisDasOs>> extends Map<string, infer I> ? I : never;
-const itensPreCarregados = (p: ItensLidos, semMaterialCampo: boolean) =>
-  ({ adicionais: p.adicionais, itens: semMaterialCampo ? comPrecoAprovado(p.executados.filter((i) => i.materialCampoId === null), p.orcamento) : p.itens });
+function linhasDaOs(os: { id: string; numero: string }, execucao: Faturaveis["itens"], adicionais: Faturaveis["adicionais"]): Omit<Item, "ordem">[] {
+  const f = faturaDaOs(os.id, execucao.map((i) => ({ ...i, servicoId: i.orcamentoServico?.servicoId ?? i.servicoId ?? null })), adicionais);
+  return f.linhas.map((l) => ({
+    tipo: l.tipo, descricao: `${rotuloDaOs(os.numero)} — ${l.descricao}`.slice(0, 500), quantidade: l.quantidade,
+    valorUnitario: l.valorUnitario, valorTotal: l.valorTotal, servicoId: l.servicoId ?? null, produtoId: l.produtoId ?? null,
+    ordemServicoId: os.id, grupo: `os:${os.id}`,
+  }));
+}
+type Faturaveis = Awaited<ReturnType<typeof itensFaturaveisDaOs>>;
 
 /**
  * As linhas da fatura, sem gravar nada: o "A faturar" mostra com elas o valor de cada origem (o mesmo cálculo
@@ -298,28 +306,23 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
     const ossDoMes = osLidas ? selecao!.osIds.map((id) => pre!.os.get(id)!)
       .filter((os) => os.contratoId === ct.id && !!os.dataConclusao && os.dataConclusao >= inicioMes && os.dataConclusao <= fimMes)
       .sort((a, b) => a.dataConclusao!.getTime() - b.dataConclusao!.getTime()) : await prisma.ordemServico.findMany({
-      // Lote 8: a OS de garantia fica fora da medição por serviço (a mensalidade não muda)
-      where: { empresaId, contratoId: ct.id, status: "CONCLUIDA", emGarantia: false, dataConclusao: { gte: inicioMes, lte: fimMes } },
+      // Lote 8: a OS de garantia fica fora da medição por serviço (a mensalidade não muda); a do orçamento que virou
+      // obra também: quem cobra é a obra
+      where: {
+        empresaId, contratoId: ct.id, status: "CONCLUIDA", emGarantia: false, dataConclusao: { gte: inicioMes, lte: fimMes },
+        NOT: { orcamentoOrigem: { is: { projetos: { some: OBRA_QUE_COBRA } } } },
+        // Caçada 28ª volta: com material de campo por conferir, a OS não entra (a mesma trava do "Faturar"); sai depois,
+        // solta, no "A faturar". No contrato que escolheu como cobrar o material, ele tem caminho próprio e não segura
+        ...(ct.materiaisCampo ? {} : { itensOrcamento: { none: { conferirCampo: true } } }),
+      },
       select: { id: true, numero: true },
       orderBy: { dataConclusao: "asc" },
     });
     for (const os of ossDoMes) {
       if (selecao && !selecao.osIds.includes(os.id)) continue; // desmarcada no "A faturar": fica para o próximo
       if (osLidas ? pre!.jaFaturadas.has(os.id) : await osJaFaturada(os.id)) continue;
-      const semMaterialCampo = materialTemCaminhoProprio(ct.materiaisCampo);
-      const { itens: execucao, adicionais } = osLidas ? itensPreCarregados(pre!.itens.get(os.id)!, semMaterialCampo) : await itensFaturaveisDaOs(os.id, { semMaterialCampo });
-      for (const it of execucao) {
-        itens.push({
-          tipo: "SERVICO", descricao: `${rotuloDaOs(os.numero)} — ${it.descricao}`, quantidade: Number(it.quantidade),
-          valorUnitario: Number(it.valorUnitario), valorTotal: Number(it.valorTotal), ordemServicoId: os.id, ordem: ordem++, grupo: `os:${os.id}`,
-        });
-      }
-      for (const a of adicionais) {
-        itens.push({
-          tipo: "SERVICO", descricao: `${rotuloDaOs(os.numero)} — Serviço adicional: ${a.descricao}`, quantidade: 1,
-          valorUnitario: Number(a.valor), valorTotal: Number(a.valor), ordemServicoId: os.id, ordem: ordem++, grupo: `os:${os.id}`,
-        });
-      }
+      const { itens: execucao, adicionais } = osLidas ? pre!.itens.get(os.id)! : await itensFaturaveisDaOs(os.id);
+      itens.push(...linhasDaOs(os, execucao, adicionais).map((l) => ({ ...l, ordem: ordem++ })));
     }
   }
 
@@ -336,12 +339,18 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
   if (!selecao && faturaUnica && agrupaAdicionaisNaFatura(o.contratos, cliente)) {
     const orcamentos = await prisma.orcamento.findMany({
       where: {
-        empresaId, clienteId: cliente.id, status: "APROVADO",
+        // A proposta de contrato é cobrada pelo contrato, e o orçamento que virou obra, pela obra
+        empresaId, clienteId: cliente.id, status: "APROVADO", tipo: "COMUM", projetos: { none: OBRA_QUE_COBRA },
         // Medição CANCELADA não prende o orçamento: ele volta ao gerar-mes (F4)
         medicaoItens: { none: { medicao: { status: { not: "CANCELADA" } } } },
       },
     });
+    // A OS gerada dele que entrou acima, pelo contrato, já leva os mesmos serviços
+    const nestaFatura = new Set((await prisma.ordemServico.findMany({
+      where: { id: { in: itens.flatMap((i) => (i.ordemServicoId ? [i.ordemServicoId] : [])) }, orcamentoOrigemId: { not: null } }, select: { orcamentoOrigemId: true },
+    })).map((o) => o.orcamentoOrigemId));
     for (const orc of orcamentos) {
+      if (nestaFatura.has(orc.id)) continue;
       // a OS gerada deste orçamento já foi faturada (itens copiados): não cobra de novo
       if (await orcamentoJaFaturado(orc.id)) continue;
       const valor = Number(orc.totalGeral);
@@ -362,19 +371,11 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
         ? (pre!.os.get(osId)!.clienteId === cliente.id ? pre!.os.get(osId)! : null)
         : await prisma.ordemServico.findFirst({
           where: { id: osId, empresaId, clienteId: cliente.id, status: "CONCLUIDA", emGarantia: false },
-          select: { id: true, numero: true, contrato: { select: { materiaisCampo: true } } },
+          select: { id: true, numero: true },
         });
       if (!os || (lida ? pre!.jaFaturadas.has(os.id) : await osJaFaturada(os.id))) continue;
-      const semMaterialCampo = !!os.contrato && materialTemCaminhoProprio(os.contrato.materiaisCampo);
-      const { itens: execucao, adicionais } = lida ? itensPreCarregados(pre!.itens.get(osId)!, semMaterialCampo) : await itensFaturaveisDaOs(os.id, { semMaterialCampo });
-      const f = faturaDaOs(os.id, execucao.map((i) => ({ ...i, servicoId: i.orcamentoServico?.servicoId ?? i.servicoId ?? null })), adicionais);
-      for (const l of f.linhas) {
-        itens.push({
-          tipo: l.tipo, descricao: `${rotuloDaOs(os.numero)} — ${l.descricao}`.slice(0, 500), quantidade: l.quantidade,
-          valorUnitario: l.valorUnitario, valorTotal: l.valorTotal, servicoId: l.servicoId ?? null, produtoId: l.produtoId ?? null,
-          ordemServicoId: os.id, ordem: ordem++, grupo: `os:${os.id}`,
-        });
-      }
+      const { itens: execucao, adicionais } = lida ? pre!.itens.get(osId)! : await itensFaturaveisDaOs(os.id);
+      itens.push(...linhasDaOs(os, execucao, adicionais).map((l) => ({ ...l, ordem: ordem++ })));
     }
     for (const orcamentoId of selecao.orcamentoIds) {
       const lido = pre?.orcamentos.get(orcamentoId);

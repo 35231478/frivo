@@ -233,6 +233,20 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR B — as medições da obra (PostgreS
     expect((await salvar(m1, m, { "Duto galvanizado": 1 })).json.erro).toBe("Só a medição em rascunho pode ser alterada.");
   });
 
+  it("refazer a proposta da medição recusada, com outra já feita depois, não mede de novo o que a outra mediu", async () => {
+    const m1 = await nova("2027-01-01", "2027-01-31");
+    await situacao(m1, "ENVIADA");
+    const m2 = await nova("2027-02-01", "2027-02-28");
+    expect(linhas(await ler(m2))[0]).toEqual(["Duto galvanizado", 48, 72, 18000]);
+    await situacao(m2, "ENVIADA");
+    await situacao(m1, "RASCUNHO"); // recusada pelo cliente
+    expect((await salvar(m1, await ler(m1), {}, { periodoFim: "2027-02-28" })).status).toBe(200);
+    // executados 120 m até 28/02; a Medição 2 já mediu 72: sobram 48 (antes propunha 120 e recusava por passar de 100%)
+    const r = await chamar("proposta", "POST", { id: obra, medicaoId: m1 });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    expect(linhas(await ler(m1))[0]).toEqual(["Duto galvanizado", 0, 48, 12000]);
+  });
+
   it("obra sem planilha mede pelas etapas com valor; sem retenção e fora do Misto, sem desconto", async () => {
     await prisma.projetoItem.deleteMany({ where: { projetoId: obra } });
     await prisma.projetoCapitulo.deleteMany({ where: { projetoId: obra } });

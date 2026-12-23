@@ -4,7 +4,7 @@
  * que a lista não acharia. Empresa sempre da sessão; permissão = ver o módulo da lista.
  * Devolve só id, rótulo, um detalhe curto e o link do registro (nada além do que a lista mostra).
  */
-import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
+import { BUSCA_SEM_ACENTO, ignorarAcento } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { whereClientes, whereContratos, whereOrcamentos, whereOrdens, wherePedidosCompra } from "@/lib/listas/filtros";
 import { lerFiltros, montarWhere } from "@/lib/equipamento-listagem";
@@ -55,21 +55,21 @@ export const SUGESTOES: Record<string, DefSugestao> = {
   ordens: {
     modulo: "ordens",
     buscar: async (empresaId, q, ctx) => (await p.ordemServico.findMany({
-      where: comEscopo(whereOrdens(empresaId, { busca: q, ...(ctx?.todoPeriodo ? { periodo: "todos" } : {}) }), filtroOrdens(ctx?.quem)), select: { id: true, numero: true, cliente: { select: { nome: true } } },
+      where: comEscopo(await ignorarAcento("OrdemServico", empresaId, whereOrdens(empresaId, { busca: q, ...(ctx?.todoPeriodo ? { periodo: "todos" } : {}) })), filtroOrdens(ctx?.quem)), select: { id: true, numero: true, cliente: { select: { nome: true } } },
       orderBy: [{ criadoEm: "desc" }, { id: "asc" }], take: CANDIDATOS,
     })).map((o: any) => ({ id: o.id, rotulo: rotuloDaOs(o.numero), detalhe: o.cliente?.nome ?? null, href: `/ordens/${o.id}` })),
   },
   orcamentos: {
     modulo: "orcamentos",
     buscar: async (empresaId, q, ctx) => (await p.orcamento.findMany({
-      where: comEscopo(whereOrcamentos(empresaId, { busca: q }), filtroOrcamentos(ctx?.quem)), select: { id: true, codigo: true, nome: true, cliente: { select: { nome: true } } },
+      where: comEscopo(await ignorarAcento("Orcamento", empresaId, whereOrcamentos(empresaId, { busca: q })), filtroOrcamentos(ctx?.quem)), select: { id: true, codigo: true, nome: true, cliente: { select: { nome: true } } },
       orderBy: [{ criadoEm: "desc" }, { id: "asc" }], take: CANDIDATOS,
     })).map((o: any) => ({ id: o.id, rotulo: `${o.codigo} · ${o.nome}`, detalhe: o.cliente?.nome ?? null, href: `/orcamentos/${o.id}` })),
   },
   contratos: {
     modulo: "contratos",
     buscar: async (empresaId, q) => (await p.contrato.findMany({
-      where: whereContratos(empresaId, { busca: q }), select: { id: true, numero: true, cliente: { select: { nome: true } } },
+      where: await ignorarAcento("Contrato", empresaId, whereContratos(empresaId, { busca: q })), select: { id: true, numero: true, cliente: { select: { nome: true } } },
       orderBy: [{ criadoEm: "desc" }, { id: "asc" }], take: CANDIDATOS,
     })).map((c: any) => ({ id: c.id, rotulo: `Contrato ${c.numero}`, detalhe: c.cliente?.nome ?? null, href: `/contratos/${c.id}` })),
   },
@@ -98,14 +98,14 @@ export const SUGESTOES: Record<string, DefSugestao> = {
   pmoc: {
     modulo: "pmoc",
     buscar: async (empresaId, q) => (await p.pmoc.findMany({
-      where: wherePmoc(empresaId, lerFiltrosPmoc({ busca: q })), select: { id: true, nome: true, dataExpiracao: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+      where: await ignorarAcento("Pmoc", empresaId, wherePmoc(empresaId, lerFiltrosPmoc({ busca: q }))), select: { id: true, nome: true, dataExpiracao: true, cliente: { select: { nome: true, nomeFantasia: true } } },
       orderBy: [{ dataExpiracao: "asc" }, { id: "asc" }], take: CANDIDATOS,
     })).map((x: any) => ({ id: x.id, rotulo: x.nome, detalhe: `${x.cliente ? nomeExibido(x.cliente) : ""} · vence ${dataBR(x.dataExpiracao)}`.trim(), href: `/pmoc/${x.id}` })),
   },
   "pedidos-compra": {
     modulo: "compras",
     buscar: async (empresaId, q) => (await p.pedidoCompraInterno.findMany({
-      where: wherePedidosCompra(empresaId, { q }), select: { id: true, numero: true, itens: { select: { descricao: true }, take: 2, orderBy: { id: "asc" } }, fornecedor: { select: { nome: true } } },
+      where: await ignorarAcento("PedidoCompraInterno", empresaId, wherePedidosCompra(empresaId, { q })), select: { id: true, numero: true, itens: { select: { descricao: true }, take: 2, orderBy: { id: "asc" } }, fornecedor: { select: { nome: true } } },
       orderBy: [{ criadoEm: "desc" }, { id: "asc" }], take: CANDIDATOS,
     })).map((x: any) => ({ id: x.id, rotulo: `${x.numero} · ${x.itens.map((i: any) => i.descricao).join(", ")}`, detalhe: x.fornecedor?.nome ?? null, href: `/compras/pedidos/${x.id}` })),
   },
@@ -113,14 +113,14 @@ export const SUGESTOES: Record<string, DefSugestao> = {
   projetos: {
     modulo: "projetos",
     buscar: async (empresaId, q) => (await p.projeto.findMany({
-      where: whereProjetos(empresaId, lerFiltrosProjetos({ busca: q }), hojeISO()), select: { id: true, numero: true, titulo: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+      where: await ignorarAcento("Projeto", empresaId, whereProjetos(empresaId, lerFiltrosProjetos({ busca: q }), hojeISO())), select: { id: true, numero: true, titulo: true, cliente: { select: { nome: true, nomeFantasia: true } } },
       orderBy: [{ criadoEm: "desc" }, { id: "asc" }], take: CANDIDATOS,
     })).map((x: any) => ({ id: x.id, rotulo: `${x.numero} · ${x.titulo}`, detalhe: x.cliente ? nomeExibido(x.cliente) : null, href: `/projetos/${x.id}` })),
   },
   estoque: {
     modulo: "estoque",
     buscar: async (empresaId, q) => (await p.produto.findMany({
-      where: whereEstoque(empresaId, { busca: q }), select: { id: true, nome: true, unidade: true, saldo: true },
+      where: await ignorarAcento("Produto", empresaId, whereEstoque(empresaId, { busca: q })), select: { id: true, nome: true, unidade: true, saldo: true },
       orderBy: [{ nome: "asc" }, { id: "asc" }], take: CANDIDATOS,
     })).map((x: any) => ({ id: x.id, rotulo: x.nome, detalhe: `saldo ${formatarQtd(Number(x.saldo))} ${x.unidade}`, href: `/estoque/${x.id}` })),
   },

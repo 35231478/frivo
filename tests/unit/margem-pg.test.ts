@@ -261,6 +261,20 @@ describe.skipIf(!URL_PG)("Margem por OS, obra e contrato (PostgreSQL real)", () 
     expect(m.total.receita).toBe(100);
   });
 
+  it("o material de campo cobrado do contrato: a receita da fatura vai à OS do item (a linha não aponta para a OS)", async () => {
+    const item = await prisma.osItemOrcamento.create({ data: { ordemServicoId: "os2", tipo: "PRODUTO", produtoId: "tubo", descricao: "Tubo", quantidade: 2, valorUnitario: 40, valorTotal: 80 } });
+    await prisma.medicao.create({ data: {
+      id: "med4", empresaId: "e1", clienteId: "c2", numero: "MED-0004", tipo: "ADICIONAL", avulsa: true, status: "APROVADA", valorTotal: 80, valorLiquido: 80, tokenPublico: "t-4",
+      itens: { create: [{ osItemId: item.id, tipo: "PRODUTO", descricao: "Tubo", quantidade: 2, valorUnitario: 40, valorTotal: 80 }] },
+    } });
+    await receber({ valor: 80, dia: "2026-05-10", extra: { medicaoId: "med4" } });
+    const { margemDaEmpresa } = await import("@/lib/financeiro/margem-server");
+    const porOs = await margemDaEmpresa("e1", { mes: "2026-05" }, AGORA);
+    expect(porOs.linhas.map((l: any) => [l.id, l.receita])).toEqual([["os2", 80]]);
+    const porContrato = await margemDaEmpresa("e1", { mes: "2026-05", visao: "contrato" }, AGORA);
+    expect(porContrato.linhas.map((l: any) => [l.id, l.receita])).toEqual([["ct1", 80]]);
+  });
+
   it("a conta da despesa de campo paga pela empresa não leva obra: com a obra gravada, não conta de novo em Terceiros", async () => {
     // Varredura 22/12: a despesa (85,40) já entra pela OS da obra; a conta dela com a obra somava mais 85,40
     const d = await prisma.despesaCampo.findFirst({ where: { empresaId: "e1", ordemServicoId: "os1", categoria: "COMBUSTIVEL" } });

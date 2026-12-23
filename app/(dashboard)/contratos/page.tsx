@@ -1,3 +1,4 @@
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -58,7 +59,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
   const veCobrancas = veFinanceiroDoCliente((m, a) => pode(u.permissoes, m, a, u.role)) && (await temModulo(empresaId, "financeiro"));
   const veOs = pode(u.permissoes, "ordens", "visualizar", u.role);
 
-  const where = whereContratos(empresaId, spDaListaContratos(sp), agora, diasAviso);
+  const where = await ignorarAcento("Contrato", empresaId, whereContratos(empresaId, spDaListaContratos(sp), agora, diasAviso));
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
   const total = await prisma.contrato.count({ where });
   const pagina = paginaValida(paginaPedida, porPagina, total);

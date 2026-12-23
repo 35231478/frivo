@@ -1,3 +1,4 @@
+import { semAcento } from "@/lib/listagem";
 import { localEquipamentoQr, nomeEquipamentoQr } from "@/lib/qrcode-rotulos";
 
 /**
@@ -69,12 +70,12 @@ export const lerFiltroQr = (sp: Record<string, string | undefined>): FiltroQr =>
  * "Canceladas", com motivo, quem e quando). Cancelada não tem equipamento: "Vinculados" nunca a mostra.
  */
 export function filtrarQrcodes<T extends Pick<LinhaQr, "codigo" | "status" | "equipamento" | "cancelamento">>(lista: T[], f: FiltroQr): T[] {
-  const q = f.q.trim().toLowerCase();
+  const q = semAcento(f.q);
   return lista.filter((x) => {
     if (f.status === "" ? x.status === "cancelado" : x.status !== f.status) return false;
     if (f.vinculo === "vinculado" && !x.equipamento) return false;
     if (f.vinculo === "nao" && x.equipamento) return false;
-    if (q && !`${x.codigo} ${x.equipamento?.nome ?? ""} ${x.equipamento?.local ?? ""} ${x.cancelamento?.equipamento ?? ""}`.toLowerCase().includes(q)) return false;
+    if (q && !semAcento(`${x.codigo} ${x.equipamento?.nome ?? ""} ${x.equipamento?.local ?? ""} ${x.cancelamento?.equipamento ?? ""}`).includes(q)) return false;
     return true;
   });
 }

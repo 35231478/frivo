@@ -21,6 +21,7 @@ import { PlanosDaProposta } from "@/components/pmoc/planos-da-proposta";
 import { locaisDoContrato } from "@/lib/pmoc-do-contrato-server";
 import { GerarObra } from "@/components/orcamento/gerar-obra";
 import { obraDoOrcamentoNaTela } from "@/lib/projetos/obra-do-orcamento-server";
+import { obrasQueCobram } from "@/lib/projetos/obra-que-cobra-server";
 import { ComprasSecao } from "@/components/compras/compras-secao";
 import { AnexosProposta } from "@/components/orcamento/anexos-proposta";
 import { CicloOrcamento } from "@/components/orcamento/ciclo-orcamento";
@@ -45,7 +46,7 @@ import { AvisoAjustePedido } from "@/components/orcamento/aviso-ajuste-pedido";
 import { ajusteEmAberto } from "@/lib/orcamentos/ajuste";
 import { MOTIVO_REABRA, lerAbaOrcamento, respostaPorFora, travadoPorVencer } from "@/lib/orcamentos/painel";
 import { RegistrarAprovacao } from "@/components/orcamento/aprovacao-equipe";
-import { LABELS_STATUS_OS, formatarData } from "@/lib/utils";
+import { LABELS_STATUS_OS, formatarData, formatarMoeda } from "@/lib/utils";
 import { pedidoDosOrcamentos } from "@/lib/pedido-cliente/server";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { ClipboardList, ExternalLink, CheckCircle2, FileSignature, Pencil } from "lucide-react";
@@ -151,6 +152,8 @@ export default async function OrcamentoDetalhePage({
   const faturaDaNota = orcamento.dataVenda && orcamento.servicos.length > 0 && faturamento?.faturas.length === 1
     && pode(u.permissoes, "financeiro", "fiscal", u.role) ? faturamento.faturas[0] : null;
   const obraDoOrcamento = await obraDoOrcamentoNaTela(empresaId, orcamento, u);
+  // O orçamento que virou obra é cobrado por ela: o Faturar daqui cobraria de novo
+  const obraQueCobra = faturamento ? (await obrasQueCobram(empresaId, [orcamento.id])).get(orcamento.id) ?? null : null;
   // A proposta convertida oferece os planos de manutenção do contrato (em rascunho, já preenchidos): quem vê PMOC, com o módulo
   const locaisDoPlano = ehProposta && orcamento.contratoGerado && pode(u.permissoes, "pmoc", "visualizar", u.role) && (await temModulo(empresaId, "pmoc"))
     ? await locaisDoContrato(empresaId, orcamento.contratoGerado.id) : null;
@@ -389,13 +392,13 @@ export default async function OrcamentoDetalhePage({
   const abaCobranca = (
     <div className="space-y-6" data-aba-conteudo="cobranca">
       {notaAutomatico}
-        {orcamento.tipo === "COMUM" && faturamento && (orcamento.status === "APROVADO" || temFaturas) && (podeFaturar || temFaturas) && (
+        {orcamento.tipo === "COMUM" && faturamento && (orcamento.status === "APROVADO" || temFaturas) && (temFaturas || (podeFaturar && !obraQueCobra)) && (
           <div className="card-padded" data-secao-faturar-orcamento>
             <BotaoFaturar
               url={`/api/orcamentos/${orcamento.id}/faturar`} origem="orçamento" fatura={faturaExistente}
               faturamento={faturaExistente ? null : faturamento}
               valor={faturaDoOrcamento(orcamento).valorLiquido} itens={totalComDespesas}
-              podeFaturar={podeFaturar} podeVer={pode(u.permissoes, "financeiro", "visualizar", u.role)}
+              podeFaturar={podeFaturar && !obraQueCobra} podeVer={pode(u.permissoes, "financeiro", "visualizar", u.role)}
               parcelasIniciais={orcamento.parcelas}
             />
           </div>
@@ -416,7 +419,16 @@ export default async function OrcamentoDetalhePage({
             <ContasReceberVinculadas contas={contasReceber} podeAbrir={pode(u.permissoes, "financeiro", "contasReceber", u.role)} />
           </div>
         )}
-      {contasReceber.length === 0 && !temFaturas && (
+        {obraQueCobra && (
+          <p className="card-padded text-sm text-ink" data-cobrado-pela-obra>
+            Cobrado pela obra{" "}
+            {pode(u.permissoes, "projetos", "visualizar", u.role)
+              ? <Link href={`/projetos/${obraQueCobra.id}?aba=financeiro`} className="font-medium text-acento hover:underline">{obraQueCobra.numero}</Link>
+              : obraQueCobra.numero}
+            {obraQueCobra.cobrado > 0 ? `: ${formatarMoeda(obraQueCobra.cobrado)} lançados no Contas a receber.` : ", pelas medições dela."}
+          </p>
+        )}
+      {contasReceber.length === 0 && !temFaturas && !obraQueCobra && (
         <div className="card-padded space-y-3 text-sm text-ink-muted" data-cobranca-vazio>
           <p>Nenhuma cobrança ainda. A conta a receber nasce sozinha na aprovação.</p>
           <RegistrarAprovacao orcamentoId={orcamento.id} mostrar={podeRegistrarAprovacao} />

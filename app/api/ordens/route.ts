@@ -1,3 +1,4 @@
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { whereOrigemOs } from "@/lib/solicitacoes";
 import { servicoAnterior } from "@/lib/garantia/servidor";
 import { historicoCortesia, lerMotivoCortesia, motivoNaoMarcarGarantia } from "@/lib/garantia/regras";
@@ -90,7 +91,7 @@ export async function GET(req: NextRequest) {
   }
 
   const ordens = await prisma.ordemServico.findMany({
-    where: comEscopo(where, filtroOrdens(session.user)), // COM-1: "Ver só os próprios"
+    where: comEscopo(await ignorarAcento("OrdemServico", empresaId, where), filtroOrdens(session.user)), // COM-1: "Ver só os próprios"
     include: {
       cliente: { select: { id: true, nome: true, nomeFantasia: true } },
       unidade: { select: { id: true, nome: true } },

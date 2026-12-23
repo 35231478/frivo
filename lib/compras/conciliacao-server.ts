@@ -104,7 +104,7 @@ export async function vinculosDaNota(empresaId: string, notaId: string, db: Db =
     select: {
       quantidade: true, valorUnitario: true, automatico: true, criterio: true, criadoEm: true,
       pedido: { select: { id: true, numero: true, status: true } },
-      pedidoItem: { select: { id: true, descricao: true, quantidade: true, unidade: true, vinculos: { select: { quantidade: true } } } },
+      pedidoItem: { select: { id: true, descricao: true, quantidade: true, unidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } },
       notaItem: { select: { numeroItem: true, descricaoFornecedor: true } },
     },
   });
@@ -117,7 +117,8 @@ export async function vinculosDaNota(empresaId: string, notaId: string, db: Db =
     g.automatico = g.automatico && v.automatico;
     g.itens.push({
       descricao: v.pedidoItem.descricao, unidade: v.pedidoItem.unidade, quantidade: Number(v.quantidade), pedido: Number(v.pedidoItem.quantidade),
-      recebido: arred4(v.pedidoItem.vinculos.reduce((s, x) => s + Number(x.quantidade), 0)),
+      // O recebido sem NF também cobre o item (o mesmo número do pedido)
+      recebido: arred4(recebidoDoItem(v.pedidoItem)),
       valorUnitario: Number(v.valorUnitario), notaItem: v.notaItem.numeroItem, criterio: v.criterio,
     });
     porPedido.set(v.pedido.id, g);

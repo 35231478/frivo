@@ -4,6 +4,7 @@
  * veículo" (e o "Lançamento manual", que a exclui) precisa dos ids. Só busca quando a origem pede.
  * P8: o filtro e a ordem da tela num lugar só (fim do arquivo).
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { origemPedeVeiculo } from "@/lib/financeiro/lista-pagar";
@@ -49,7 +50,7 @@ export interface FiltroListaPagar {
 
 export async function filtroListaPagar(empresaId: string, sp: SP, agora = new Date(), semFolha = false): Promise<FiltroListaPagar> {
   const periodo = lerPeriodo(sp, agora, { permitirTodos: true });
-  const where = whereListaPagar(empresaId, sp, periodo, agora, await extrasDoFiltroPagar(empresaId, sp)) as Prisma.ContaPagarWhereInput;
+  const where = await ignorarAcento("ContaPagar", empresaId, whereListaPagar(empresaId, sp, periodo, agora, await extrasDoFiltroPagar(empresaId, sp)) as Prisma.ContaPagarWhereInput);
   const ordem = lerOrdemPagar(sp);
   const parte = { categoria: sp.categoria, centro: sp.centro };
   if (!semFolha) return { periodo, where, folha: null, ordem, parte };

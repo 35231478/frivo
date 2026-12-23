@@ -8,6 +8,7 @@
  *  - Sem o módulo fiscal ou sem Financeiro › visualizar (`comRecebidas` falso), a lista é só a das notas de compra.
  * Empresa SEMPRE a da sessão (quem chama passa).
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { lerPaginacao, paginaValida } from "@/lib/listagem";
@@ -34,8 +35,8 @@ export function situacaoDaUrl(sp: SP, tipo: TipoNotaRecebida): SituacaoDaLista |
   return ehSituacaoDaLista(s, tipo) ? s : null;
 }
 
-function whereDasRecebidas(empresaId: string, sp: SP, tipo: TipoNotaRecebida, situacao: SituacaoDaLista | null, agora: Date): Prisma.NotaRecebidaWhereInput {
-  const base = whereRecebidas(empresaId, { periodo: periodoNotas(sp, agora), q: (sp.q ?? "").trim().slice(0, 100) }, tipo);
+async function whereDasRecebidas(empresaId: string, sp: SP, tipo: TipoNotaRecebida, situacao: SituacaoDaLista | null, agora: Date): Promise<Prisma.NotaRecebidaWhereInput> {
+  const base = await ignorarAcento("NotaRecebida", empresaId, whereRecebidas(empresaId, { periodo: periodoNotas(sp, agora), q: (sp.q ?? "").trim().slice(0, 100) }, tipo));
   // "Sem obra" e o período pela entrada são da nota de compra: a recebida ainda não tem nenhum dos dois
   if (tipo === "NFE" && (sp.semObra === "1" || sp.data === "entrada")) return NENHUMA;
   const partes: Prisma.NotaRecebidaWhereInput[] = [base];
@@ -61,14 +62,14 @@ export async function carregarListaNotas(empresaId: string, sp: SP, { comRecebid
   const situacao = situacaoDaUrl(sp, tipo);
   const periodo = periodoNotas(sp, agora);
   const nfse = tipo === "NFSE";
-  const recebidas = comRecebidas ? whereDasRecebidas(empresaId, sp, tipo, situacao, agora) : NENHUMA;
+  const recebidas = comRecebidas ? await whereDasRecebidas(empresaId, sp, tipo, situacao, agora) : NENHUMA;
   const compras = nfse ? NENHUMA : await whereDasCompras(empresaId, sp, situacao, agora);
   // O número da outra aba: o mesmo período e a mesma pesquisa, sem a situação (cada aba tem as suas)
   const daOutra = async () => {
     if (!comRecebidas) return 0;
-    if (!nfse) return prisma.notaRecebida.count({ where: whereDasRecebidas(empresaId, sp, "NFSE", null, agora) });
+    if (!nfse) return prisma.notaRecebida.count({ where: await whereDasRecebidas(empresaId, sp, "NFSE", null, agora) });
     const [r, c] = await Promise.all([
-      prisma.notaRecebida.count({ where: whereDasRecebidas(empresaId, sp, "NFE", null, agora) }),
+      prisma.notaRecebida.count({ where: await whereDasRecebidas(empresaId, sp, "NFE", null, agora) }),
       prisma.notaCompra.count({ where: await whereDasCompras(empresaId, sp, null, agora) }),
     ]);
     return r + c;

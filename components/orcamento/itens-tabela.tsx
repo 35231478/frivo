@@ -1,5 +1,6 @@
 "use client";
 
+import { semAcento } from "@/lib/listagem";
 import type { DaLista } from "@/lib/ia/orcamento/itens";
 import { casaCodigo } from "@/lib/cadastros/codigos";
 import { descricaoDoCatalogo, juntarPartesDoItem, partesEditaveisDoItem } from "@/lib/orcamentos/proposta";
@@ -604,8 +605,8 @@ function BuscaCatalogo({
 
   // Anotações 03/12 (lib/precos/catalogo-cliente): cliente sem tabela vê só o catálogo geral; com tabela, os itens da
   // tabela dele primeiro (com o preço dela) e depois o geral; o item exclusivo da tabela de OUTRO cliente nunca aparece.
-  const q = query.trim().toLowerCase();
-  const casa = (c: CatalogoItem) => !q || c.nome.toLowerCase().includes(q) || (c.descricao ?? "").toLowerCase().includes(q)
+  const q = semAcento(query);
+  const casa = (c: CatalogoItem) => !q || semAcento(c.nome).includes(q) || semAcento(c.descricao ?? "").includes(q)
     || casaCodigo(c.codigo, q) || (c.codigoOrigem ?? "").toLowerCase().includes(q);
   const visiveis = catalogoDoCliente(catalogo, tabelaDoClienteId, tabela?.itens);
   const daTabela = visiveis.daTabela.filter(casa);

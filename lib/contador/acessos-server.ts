@@ -127,14 +127,15 @@ export async function convidarContador(p: {
 
   const outro = await prisma.usuario.findFirst({
     where: filtroEmailEmUso(email),
-    select: { ...SELECT_LOGIN_CONVITE, perfilAcesso: { select: { tipo: true } } },
+    select: { ...SELECT_LOGIN_CONVITE, perfilAcesso: { select: { tipo: true, permissoes: true } } },
   });
   if (outro && outro.empresaId !== ator.empresaId) return { ok: false, status: 409, erro: MSG_EMAIL_LOGIN_EM_USO, campo: "email" };
   if (outro && outro.perfilAcesso?.tipo !== "CONTADOR") return { ok: false, status: 409, erro: MSG_LOGIN_DE_OUTRO_PERFIL, campo: "email" };
   if (outro?.ativo) return { ok: false, status: 409, erro: MSG_JA_E_CONTADOR, campo: "email" };
 
   // Quem convida precisa ter os acessos do perfil que está dando (a mesma trava de Configurações › Usuários)
-  const perfilAtual = await perfilDoContador(ator.empresaId, prisma, { criar: false });
+  // O revogado volta com o perfil dele, que pode não ser o que um convite novo recebe (empresa com dois perfis Contador)
+  const perfilAtual = outro?.perfilAcesso ?? await perfilDoContador(ator.empresaId, prisma, { criar: false });
   if (p.excede(ator, perfilAtual?.permissoes ?? PRESETS.CONTADOR))
     return { ok: false, status: 403, erro: MSG_CONTADOR_ALEM_DO_ATOR };
 
@@ -184,7 +185,7 @@ export async function convidarContador(p: {
 }
 
 async function loginDoContador(empresaId: string, id: string) {
-  return prisma.usuario.findFirst({ where: { id, ...ondeContador(empresaId) }, select: SELECT_LOGIN_CONVITE });
+  return prisma.usuario.findFirst({ where: { id, ...ondeContador(empresaId) }, select: { ...SELECT_LOGIN_CONVITE, perfilAcesso: { select: { permissoes: true } } } });
 }
 
 export const MSG_CONTADOR_ALEM_DO_ATOR =
@@ -198,8 +199,7 @@ export async function reenviarConviteContador(p: { ator: Ator; id: string; baseU
   const login = await loginDoContador(p.ator.empresaId, p.id);
   if (!login) return { ok: false as const, status: 404, erro: MSG_NAO_E_CONTADOR };
   if (!login.ativo) return { ok: false as const, status: 409, erro: "Este contador foi revogado. Para dar acesso de novo, convide pelo e-mail dele." };
-  const perfil = await perfilDoContador(p.ator.empresaId, prisma, { criar: false });
-  if (p.excede(p.ator, perfil?.permissoes ?? PRESETS.CONTADOR)) return { ok: false as const, status: 403, erro: MSG_CONTADOR_ALEM_DO_ATOR };
+  if (p.excede(p.ator, login.perfilAcesso?.permissoes ?? PRESETS.CONTADOR)) return { ok: false as const, status: 403, erro: MSG_CONTADOR_ALEM_DO_ATOR };
   const r = await convidarLogin(login, { enviadoPorId: p.ator.id, baseUrl: p.baseUrl, porEmail: p.porEmail });
   if (!r.ok) return r;
   const { ok: _ok, ...convite } = r;

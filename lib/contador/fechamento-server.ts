@@ -21,7 +21,7 @@ import { categoriaDaConta } from "@/lib/financeiro/categoria";
 import { relacaoContasDaEmpresa } from "@/lib/financeiro/relacao-contas-server";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 import { chipsDaUrl, diasDoMes, niveisDaUrl, rotuloMes, type ParamsRelacao } from "@/lib/financeiro/relacao-contas";
-import { desenharRelacaoContas, linhasPlanilha, titulosPlanilha } from "@/lib/financeiro/relacao-contas-exportar";
+import { desenharRelacaoContas, FORMATOS_PLANILHA, linhasPlanilha, titulosPlanilha } from "@/lib/financeiro/relacao-contas-exportar";
 import { desenharTabela, planilhaDaTabela } from "@/lib/relatorios/tabela-exportar";
 import type { LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import { gerarXlsx } from "@/lib/folha/planilha";
@@ -123,7 +123,7 @@ export async function arquivosDoFechamento(empresaId: string, mes: string, agora
   const relacao = await relacaoContasDaEmpresa(empresaId, params, agora, semFolha);
   const { pdf } = await desenharRelacaoContas({ relacao, params, empresa: ctx.empresa, geradoEm: ctx.geradoEm });
   arquivos.push({ nome: `relatorios/contas-pagas-e-recebidas-${mes}.pdf`, bytes: pdf });
-  const planilha = gerarXlsx([{ nome: "Pagas e recebidas", linhas: [titulosPlanilha(params), ...linhasPlanilha(relacao)], larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16] }]);
+  const planilha = gerarXlsx([{ nome: "Pagas e recebidas", linhas: [titulosPlanilha(params), ...linhasPlanilha(relacao)], larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16], formatos: FORMATOS_PLANILHA }]);
   arquivos.push({ nome: `relatorios/contas-pagas-e-recebidas-${mes}.xlsx`, bytes: new Uint8Array(planilha) });
 
   // O extrato de cada conta financeira

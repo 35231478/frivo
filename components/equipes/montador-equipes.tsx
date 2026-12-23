@@ -1,5 +1,6 @@
 "use client";
 
+import { semAcento } from "@/lib/listagem";
 import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -179,8 +180,8 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar,
     } catch { setErro("Sem conexão. Tente de novo."); toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }
 
-  const termo = busca.trim().toLowerCase();
-  const pool = colaboradores.filter((c) => (!soSemEquipe || !equipesDe.get(c.id)?.length) && (!termo || `${c.nome} ${c.funcao}`.toLowerCase().includes(termo)));
+  const termo = semAcento(busca);
+  const pool = colaboradores.filter((c) => (!soSemEquipe || !equipesDe.get(c.id)?.length) && (!termo || semAcento(`${c.nome} ${c.funcao}`).includes(termo)));
   const arrastado = arrastando ? porId.get(arrastando.split("|").at(-1)!) : null;
   const origemEquipe = arrastando?.startsWith("eq|") ? arrastando.split("|")[1] : null;
 
@@ -238,7 +239,7 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar,
             </div>
           )}
           <div className="grid gap-4 lg:grid-cols-2 items-start" data-equipes>
-            {equipes.filter((e) => !buscaEquipe.trim() || !e.id || e.nome.toLowerCase().includes(buscaEquipe.trim().toLowerCase())).map((e) => (
+            {equipes.filter((e) => !buscaEquipe.trim() || !e.id || semAcento(e.nome).includes(semAcento(buscaEquipe))).map((e) => (
               <CaixaEquipe key={e.chave} e={e} todas={equipes} porId={porId} podeGerenciar={podeGerenciar}
                 alvoPossivel={!!arrastando && origemEquipe !== e.chave}
                 onNome={(nome) => mudar((eqs) => eqs.map((x) => (x.chave === e.chave ? { ...x, nome } : x)))}

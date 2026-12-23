@@ -23,6 +23,7 @@
  *
  * Empresa SEMPRE a da sessão (quem chama passa); nota/produto/pedido de outra empresa = recusado.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { fatorDoCadastro } from "@/lib/produtos/conversao-compra";
 import { conversoesDe, SELECT_CONVERSOES } from "@/lib/produtos/conversao-compra-server";
 import { fornecedorDoClienteComDocumento, type MarcarSemCampo } from "@/lib/clientes/escolha-server";
@@ -207,7 +208,7 @@ export async function carregarNota(empresaId: string, id: string) {
 
 /** A lista de notas, com a busca e o filtro de situação da URL (lib/listas/filtros › whereNotasCompra). */
 export async function filtroDasNotas(empresaId: string, sp: Record<string, string | undefined> = {}, agora = new Date()): Promise<Prisma.NotaCompraWhereInput> {
-  const where = whereNotasCompra(empresaId, sp, agora);
+  const where = await ignorarAcento("NotaCompra", empresaId, whereNotasCompra(empresaId, sp, agora));
   // Projetos O-3 (PR C): "sem obra" — as notas do aviso (últimos 30 dias, com o que não passa pelo estoque, sem obra)
   if (sp.semObra === "1") {
     const { notasSemObra } = await import("@/lib/projetos/orcado-realizado-server");

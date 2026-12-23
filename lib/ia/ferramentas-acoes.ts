@@ -190,7 +190,7 @@ async function prepararOs(i: z.infer<typeof entradaOs>, ctx: ContextoIA): Promis
   });
   let local: { id: string; nome: string } | null = null;
   if (i.local) {
-    const achados = locais.filter((l) => l.nome.toLowerCase().includes(i.local!.toLowerCase()));
+    const achados = locais.filter((l) => semAcento(l.nome.toLowerCase()).includes(semAcento(i.local!.trim().toLowerCase())));
     if (!achados.length) return { erro: `O cliente não tem local ativo com "${t(i.local, 60)}". Locais: ${locais.slice(0, 30).map((l) => l.nome).join(", ") || "nenhum"}${locais.length > 30 ? ` e mais ${locais.length - 30}` : ""}.` };
     if (achados.length > 1) return { escolher: "local", opcoes: achados.slice(0, 5).map((l) => l.nome) };
     local = achados[0];
