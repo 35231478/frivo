@@ -318,7 +318,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
                       </span>
                     )}
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm text-ink truncate" title={l.nome} data-nome-tecnico>{l.nome}</span>
+                    <span className="line-clamp-2 break-words text-sm leading-tight text-ink" title={l.nome} data-nome-tecnico>{l.nome}</span>
                     {semHora.length > 0 && (
                       <span className="flex flex-wrap gap-1 mt-0.5" data-sem-horario>
                         {semHora.map((a) => (

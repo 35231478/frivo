@@ -118,7 +118,7 @@
 117,Mapa,Iniciais no marcador,Foto ou iniciais certas,"Nome com apelido entre parênteses virava ""C(""; no resto do sistema sai certo",detalhe,"aprovado no #1450, entra pelo pacote"
 118,Mapa,Tempo parado,A conferir (falta print),"Mostra ""há 303h"" em vez de dias",detalhe,em PR #1514
 119,Relatório da OS para o cliente,Informações de atendimento,"O cliente vê Data, Início, Fim e Duração de cada visita","Os quadros existem, mas vêm desligados para o cliente em Configurações do relatório",incomoda,em PR #1514
-120,Telas carregando,Todas,A conferir (falta print),"Só OS, Veículos, Pendências e Mapa mostram o esqueleto da tela; Atividades, Orçamentos, Equipamentos, Colaboradores e Clientes ficam parados na tela anterior",incomoda,"volta seguinte: com o esqueleto, parte dos cliques de ordenar se perdia"
+120,Telas carregando,Todas,A conferir (falta print),"Só OS, Veículos, Pendências e Mapa mostram o esqueleto da tela; Atividades, Orçamentos, Equipamentos, Colaboradores e Clientes ficam parados na tela anterior",incomoda,em PR #YYYY
 121,Telas com erro,Registro que não existe,A conferir (falta print),"""Página não encontrada""; o caminho no alto mostra o código do endereço como nome",detalhe,em PR #1514
 122,Nova OS,Anexos,"A gaveta tem a aba Anexos, com a contagem","Só depois de criar, na aba Anexos da OS",muda o trabalho,em PR #1526
 123,Nova OS,Primeira atividade,Já nasce uma atividade Agendada para hoje,O dia nascia vazio; sem ele a OS não ia para o app,muda o trabalho,em PR #1526
@@ -145,7 +145,9 @@
 144,"Atividades, filtros","Identificador, descrição e tipo de OS",Três filtros próprios,Só a busca geral,incomoda,em PR #1526
 145,Linha do tempo,Otimizador de rotas,"Botão no alto, já no dia da tela",Só na lista de Atividades,incomoda,em PR #1526
 146,Linha do tempo,Atividade sem hora marcada,Escolhe se o arrasto aplica a hora,O arrasto sempre marca a hora,detalhe,"fica: decisão de 17/12, não há OS sem horário"
-147,Linha do tempo,Colaborador conectado,Bolinha ao lado da foto de quem está com o app aberto,A última posição fica no Mapa,detalhe,volta seguinte
+147,Linha do tempo,Colaborador conectado,Bolinha ao lado da foto de quem está com o app aberto,A última posição fica no Mapa,detalhe,em PR #YYYY
 148,Mapa,Otimizador de rotas,"Botão no alto, já no dia da tela",Só na lista de Atividades,incomoda,em PR #1526
 149,Mapa,Endereço da empresa,"Pino da empresa, com a legenda",Só técnicos e clientes,incomoda,em PR #1526
 150,Mapa,Camadas,Troca o fundo do mapa (ruas ou satélite),Só ruas,detalhe,volta seguinte: escolher de onde vem a imagem de satélite
+151,"Atividades, um dia",Local da visita,O endereço completo ao lado do local,Só o nome do local; o endereço fica numa coluna escondida,incomoda,em PR #YYYY
+152,Linha do tempo,Nome do colaborador,"Nome ao lado da foto, com a coluna que alarga",Nome cortado com reticências; em 390 quase some,incomoda,em PR #YYYY
