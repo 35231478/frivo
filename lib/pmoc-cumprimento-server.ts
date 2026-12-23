@@ -21,7 +21,7 @@ export interface NumerosDoPlano {
 }
 
 /** As execuções (com a OS) de cada plano */
-async function execucoesDosPlanos(db: Db, pmocIds: string[], where: Prisma.PmocExecucaoWhereInput = {}): Promise<Map<string, ExecucaoExistente[]>> {
+export async function execucoesDosPlanos(db: Db, pmocIds: string[], where: Prisma.PmocExecucaoWhereInput = {}): Promise<Map<string, ExecucaoExistente[]>> {
   const linhas = await db.pmocExecucao.findMany({
     where: { pmocId: { in: pmocIds }, ...where },
     select: { id: true, pmocId: true, cronogramaId: true, equipamentoId: true, periodo: true, dataPrevista: true, ordemServicoId: true },

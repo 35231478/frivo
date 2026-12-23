@@ -11,7 +11,7 @@ import type { LinhaOsRelatorio } from "@/lib/relatorios-operacional/ordens-serve
 
 const TOM_ORCAMENTO: Record<string, TomStatus> = { APROVADO: "ok", CONVERTIDA: "ok-solido", REPROVADO: "atrasado" };
 
-function Cartao({ href, atributo, id, children }: { href?: string; atributo: string; id: string; children: ReactNode }) {
+export function Cartao({ href, atributo, id, children }: { href?: string; atributo: string; id: string; children: ReactNode }) {
   const dados = { [atributo]: id };
   return href ? <Link href={href} prefetch={false} className="card block p-3 hover:border-acento" {...dados}>{children}</Link> : <div className="card p-3" {...dados}>{children}</div>;
 }

@@ -10,14 +10,17 @@ import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { ListaUrl } from "@/components/listagem/lista-url";
 import { RelatoriosClient, type ConteudoRelatorio } from "@/components/relatorios-operacional/relatorios-client";
 import { lerAba, lerLista, type RecorteLista } from "@/lib/relatorios-operacional/abas";
-import { abasDeQuemVe, podeAbrir } from "@/lib/relatorios-operacional/acesso";
+import { acessoAosRelatorios, podeAbrir } from "@/lib/relatorios-operacional/acesso";
+import { painelClimatizacao } from "@/lib/relatorios-operacional/climatizacao-server";
 import { contextoRelatorio, type ContextoRelatorio } from "@/lib/relatorios-operacional/contexto";
+import { painelDespesasDaTela } from "@/lib/relatorios-operacional/despesas-server";
 import { painelFormularios, painelPontuacao } from "@/lib/relatorios-operacional/formularios-server";
 import { painelMapa } from "@/lib/relatorios-operacional/mapa-server";
 import { painelOrcamentos } from "@/lib/relatorios-operacional/orcamentos-server";
 import { painelOrdens } from "@/lib/relatorios-operacional/ordens-server";
 import { painelPrazos } from "@/lib/relatorios-operacional/prazos-server";
-import { nomesDoRelatorio, opcoesDoRelatorio } from "@/lib/relatorios-operacional/opcoes-server";
+import { painelVeiculos } from "@/lib/relatorios-operacional/veiculos-server";
+import { nomesDaListaAberta, nomesDoRelatorio, opcoesDoRelatorio } from "@/lib/relatorios-operacional/opcoes-server";
 import { listaDoNumero, painelAtividades, painelAvaliacoes, painelColaboradores } from "@/lib/relatorios-operacional/servidor";
 import { tituloDaLista } from "@/lib/relatorios-operacional/tabelas";
 
@@ -26,7 +29,7 @@ export const metadata: Metadata = { title: "Relatórios" };
 async function lista(ctx: ContextoRelatorio, r: RecorteLista, sp: ParamsUrl): Promise<ConteudoRelatorio> {
   const pag = lerPaginacao(sp, TAMANHO_OPERACIONAL);
   const [dados, nomes] = await Promise.all([listaDoNumero(ctx, r, pag), nomesDoRelatorio(ctx, r)]);
-  return { tipo: "lista", qual: r.lista, titulo: tituloDaLista(r, { ...nomes, colab: nomes.listaColab, tipo: nomes.listaTipo }), lista: dados, porPagina: pag.porPagina };
+  return { tipo: "lista", qual: r.lista, titulo: tituloDaLista(r, nomesDaListaAberta(nomes)), lista: dados, porPagina: pag.porPagina };
 }
 
 /** A aba Prazos traz a tabela das OS: só a página pedida vai para o navegador */
@@ -42,8 +45,8 @@ async function prazos(ctx: ContextoRelatorio, sp: ParamsUrl): Promise<ConteudoRe
  * OPERACIONAL › RELATÓRIOS, como a página Relatórios do Field: uma aba por assunto, o período (abre nos últimos 7 dias) e
  * os filtros no endereço. Todo número abre a lista que o formou (`lista=` no mesmo endereço).
  *
- * Permissão: Relatórios › Visualizar; Relatórios › Exportar libera o PDF e a planilha; a aba Orçamentos pede também
- * Orçamentos › Visualizar (lib/relatorios-operacional/acesso).
+ * Permissão: Relatórios › Visualizar; Relatórios › Exportar libera o PDF e a planilha; a aba que mostra dado de
+ * outro módulo pede também a permissão dele (lib/relatorios-operacional/acesso).
  */
 export default async function RelatoriosPage({ searchParams }: { searchParams: Promise<ParamsUrl> }) {
   const sp = await searchParams;
@@ -52,8 +55,8 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
   const ctx = contextoRelatorio(u, sp, new Date());
   const aba = lerAba(sp.aba);
   const r = lerLista(sp);
-  const abas = await abasDeQuemVe(u);
-  if (!podeAbrir(abas, aba, r)) redirect("/sem-permissao");
+  const acesso = await acessoAosRelatorios(u);
+  if (!podeAbrir(acesso, aba, r)) redirect("/sem-permissao");
   const [opcoes, conteudo] = await Promise.all([
     opcoesDoRelatorio(ctx, aba),
     r ? lista(ctx, r, sp)
@@ -65,6 +68,9 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
                 : aba === "orcamentos" ? painelOrcamentos(ctx).then((painel) => ({ tipo: "orcamentos" as const, painel }))
                   : aba === "ordens" ? painelOrdens(ctx).then((painel) => ({ tipo: "ordens" as const, painel }))
                     : aba === "prazos" ? prazos(ctx, sp)
+                      : aba === "veiculos" ? painelVeiculos(ctx).then((painel) => ({ tipo: "veiculos" as const, painel }))
+                        : aba === "despesas" ? painelDespesasDaTela(ctx, acesso.abas.includes("orcamentos")).then((painel) => ({ tipo: "despesas" as const, painel }))
+                          : aba === "climatizacao" ? painelClimatizacao(ctx, acesso.pmoc).then((painel) => ({ tipo: "climatizacao" as const, painel }))
                       : painelAtividades(ctx).then((painel) => ({ tipo: "atividades" as const, painel })),
   ]);
   // O padrão aparece pelo nome, como no Field; as datas estão nos gráficos e no Exportar
@@ -76,7 +82,7 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
       {sp.voltar === "relatorios" && (
         <Link href={URL_RELATORIOS} data-voltar className="inline-flex items-center gap-1 mb-2 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" aria-hidden /> Relatórios do Financeiro</Link>
       )}
-      <RelatoriosClient aba={aba} abas={abas} periodo={periodo} opcoes={opcoes} conteudo={conteudo} soDele={!!ctx.soTecnicoId}
+      <RelatoriosClient aba={aba} abas={acesso.abas} periodo={periodo} opcoes={opcoes} conteudo={conteudo} soDele={!!ctx.soTecnicoId}
         podeExportar={pode(u.permissoes, "relatorios", "exportar", u.role)} abreOs={pode(u.permissoes, "ordens", "visualizar", u.role)} />
     </ListaUrl>
   );

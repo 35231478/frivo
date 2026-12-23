@@ -72,7 +72,8 @@ export function Estrelas({ media, tamanho = "w-4 h-4" }: { media: number | null;
 }
 
 /** As barras deitadas de uma distribuição (por tipo, por nota): o nome, a barra, o número e o percentual. Cada linha abre a lista. */
-export function BarrasDistribuicao({ itens, total, rotulo }: { itens: { id: string; nome: ReactNode; texto: string; quantas: number; href: string }[]; total: number; rotulo: string }) {
+export function BarrasDistribuicao({ itens, total, rotulo, formatar }: { itens: { id: string; nome: ReactNode; texto: string; quantas: number; href: string }[]; total: number; rotulo: string; /** O valor em reais, no lugar da quantidade */ formatar?: (v: number) => string }) {
+  const escrever = formatar ?? ((v: number) => v.toLocaleString("pt-BR"));
   const maior = Math.max(1, ...itens.map((i) => i.quantas));
   return (
     <ul className="space-y-1" aria-label={rotulo} data-distribuicao>
@@ -82,7 +83,7 @@ export function BarrasDistribuicao({ itens, total, rotulo }: { itens: { id: stri
           <>
             <span className="w-28 sm:w-40 shrink-0 truncate text-ink" title={i.texto}>{i.nome}</span>
             <span className="flex-1 h-2.5 rounded-sm bg-surface-alt overflow-hidden"><span className="block h-full rounded-sm bg-acento" style={{ width: `${(i.quantas / maior) * 100}%` }} /></span>
-            <span className="w-10 text-right tabular-nums font-semibold text-ink">{i.quantas.toLocaleString("pt-BR")}</span>
+            <span className={cn("text-right tabular-nums font-semibold text-ink whitespace-nowrap", formatar ? "w-24" : "w-10")}>{escrever(i.quantas)}</span>
             <span className="w-12 text-right tabular-nums text-ink-muted">{pct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</span>
           </>
         );
@@ -90,7 +91,7 @@ export function BarrasDistribuicao({ itens, total, rotulo }: { itens: { id: stri
         return (
           <li key={i.id} data-item={i.id}>
             {i.quantas > 0
-              ? <Link href={i.href} prefetch={false} aria-label={`${i.texto}: ${i.quantas}. Abrir a lista`} className={cn(classe, "hover:bg-surface-alt")}>{corpo}</Link>
+              ? <Link href={i.href} prefetch={false} aria-label={`${i.texto}: ${formatar ? formatar(i.quantas) : i.quantas}. Abrir a lista`} className={cn(classe, "hover:bg-surface-alt")}>{corpo}</Link>
               : <span className={classe}>{corpo}</span>}
           </li>
         );
