@@ -162,10 +162,12 @@ export async function fecharMes(empresaId: string, competencia: string, criadoPo
     detalhe: { modelo: l.modelo, percentualEncargos: l.custo.percentualEncargos, encargos: l.custo.encargosItens, semDados: l.semDados, lancamentos: l.lancamentos } as any,
     criadoPor,
   }));
-  await prisma.$transaction([
-    prisma.folhaSnapshot.deleteMany({ where: { empresaId, competencia } }),
-    prisma.folhaSnapshot.createMany({ data }),
-  ]);
+  // Duas pessoas fechando juntas: uma foto por vez (a última vale), sem a segunda cair na chave única
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`folha-mes:${empresaId}:${competencia}`}))`;
+    await tx.folhaSnapshot.deleteMany({ where: { empresaId, competencia } });
+    await tx.folhaSnapshot.createMany({ data });
+  }, { timeout: 20_000, maxWait: 10_000 });
   // `comDados` só conta: a foto grava todo colaborador ativo, inclusive quem entra com custo zero
   return {
     colaboradores: data.length,
