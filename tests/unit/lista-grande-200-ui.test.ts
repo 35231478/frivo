@@ -105,6 +105,22 @@ describe("portal", () => {
   });
 });
 
+describe("contrato com 12 planos", () => {
+  const planos = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, nome: `PMOC Loja ${i + 1}`, dataExpiracao: "2027-12-22" }));
+  it("nenhum cronograma é buscado até o plano ser aberto", async () => {
+    const buscar = vi.fn((..._a: unknown[]) => new Promise<Response>(() => {})); vi.stubGlobal("fetch", buscar);
+    const { PainelCronograma } = await import("@/components/contratos/acompanhamento-contrato");
+    const d = await montar(createElement(PainelCronograma, { planos: planos(12) }));
+    expect(todos(d, "[data-cronograma-plano]")).toHaveLength(12);
+    expect(buscar).not.toHaveBeenCalled();
+    await clicar(d.querySelector('[data-cronograma-plano="p4"] [data-abrir-cronograma]'));
+    expect(buscar.mock.calls.map((c) => String(c[0])).every((u) => u.includes("/p4"))).toBe(true);
+    expect(buscar).toHaveBeenCalled();
+    expect(d.querySelector('[data-cronograma-plano="p4"] [data-editar-cronograma]')?.getAttribute("href")).toBe("/pmoc/p4?aba=cronograma");
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("impressão do relatório", () => {
   const foto = () => { const i = document.createElement("img"); Object.defineProperty(i, "complete", { value: false }); document.body.appendChild(i); return i; };
   it("espera todas as fotos antes de abrir a impressão, e o limite recomeça a cada foto", async () => {
