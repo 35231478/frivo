@@ -14,6 +14,8 @@ import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
 import { empresasComModulo } from "@/lib/modulos/servidor";
 import { compradorValido, proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { validarRefEmpresa, validarRefsEmpresa, respostaRefEmpresa } from "@/lib/ref-empresa";
+import { lerParcelas, parcelasParaTotal, totaisDaCompra } from "@/lib/compras/movimento";
+import { somarDias } from "@/lib/compras/parcelas";
 import { diaBaseDaRegra, proximaDepoisDe, venceHoje, type DadosRecorrencia, type Frequencia } from "@/lib/compras/recorrencia";
 
 export class ErroRecorrencia extends Error { constructor(readonly status: number, msg: string) { super(msg); } }
@@ -95,6 +97,31 @@ export async function ativarRecorrencia(empresaId: string, id: string, ativo: bo
 
 type RegraParaGerar = Pick<RegraDb, "id" | "nome" | "fornecedorId" | "compradorId" | "solicitanteId" | "motivo" | "observacao" | "itens">;
 
+/**
+ * O que a tela da compra gravou no último pedido da regra (tipo, classificação, custos, pagamento), com as datas andando o
+ * mesmo tanto. A repetição da Compra nasce como Pedido: só entra no estoque quando chegar. Regra antiga: nada a copiar.
+ */
+async function comoAUltima(tx: Prisma.TransactionClient, empresaId: string, r: RegraParaGerar) {
+  const u = await tx.pedidoCompraInterno.findFirst({
+    where: { empresaId, recorrenciaId: r.id, movimento: { not: null }, status: { not: "CANCELADO" } }, orderBy: { criadoEm: "desc" },
+    select: {
+      tipoCompra: true, movimento: true, dataCompra: true, prazoNecessario: true, criadoEm: true, categoriaId: true, centroCustoId: true, contaBancariaId: true, formaPagamento: true,
+      frete: true, seguro: true, impostos: true, outrasDespesas: true, desconto: true, parcelas: true, gerarFinanceiro: true,
+    },
+  });
+  if (!u) return null;
+  const hoje = chaveDiaBR(new Date()), base = u.dataCompra ? dia(u.dataCompra)! : chaveDiaBR(u.criadoEm);
+  const dias = Math.round((Date.parse(hoje) - Date.parse(base)) / 86_400_000);
+  const { total } = totaisDaCompra(r.itens.map((i) => ({ quantidade: Number(i.quantidade), valorEstimado: i.valorEstimado == null ? null : Number(i.valorEstimado) })),
+    { frete: Number(u.frete), seguro: Number(u.seguro), impostos: Number(u.impostos), outrasDespesas: Number(u.outrasDespesas), desconto: Number(u.desconto) });
+  const { criadoEm: _criado, dataCompra: _data, prazoNecessario, parcelas, ...resto } = u;
+  return {
+    ...resto, movimento: u.movimento === "COTACAO" ? "COTACAO" : "PEDIDO", ...(u.movimento === "COTACAO" && { status: "COTANDO" as const }),
+    dataCompra: diaCivilDeChave(hoje), prazoNecessario: prazoNecessario ? diaCivilDeChave(somarDias(dia(prazoNecessario)!, dias)) : null,
+    parcelas: parcelasParaTotal(lerParcelas(parcelas).map((p) => ({ ...p, vencimento: somarDias(p.vencimento, dias) })), total) as unknown as Prisma.InputJsonValue,
+  };
+}
+
 /** Cria o pedido da regra (dentro da transação recebida) */
 async function criarPedidoDaRegra(tx: Prisma.TransactionClient, empresaId: string, r: RegraParaGerar, quem: string | null, comoGerou: string) {
   if (!r.itens.length) throw new ErroRecorrencia(400, "A regra não tem itens.");
@@ -104,10 +131,11 @@ async function criarPedidoDaRegra(tx: Prisma.TransactionClient, empresaId: strin
   ]);
   if (!solicitante) throw new ErroRecorrencia(409, "O solicitante deste pedido recorrente não existe mais: edite a regra.");
   const numero = await proximoNumeroPedido(empresaId, tx);
+  const compra = await comoAUltima(tx, empresaId, r);
   const pedido = await tx.pedidoCompraInterno.create({
     data: {
       empresaId, numero, solicitanteId: solicitante.id, compradorId: r.compradorId, fornecedorId: fornecedorOk?.id ?? null, status: "SOLICITADO",
-      motivo: r.motivo || `Pedido recorrente: ${r.nome}`, observacao: r.observacao, recorrenciaId: r.id,
+      motivo: r.motivo || `Pedido recorrente: ${r.nome}`, observacao: r.observacao, recorrenciaId: r.id, ...compra,
       itens: { create: r.itens.map((i) => ({ produtoId: i.produtoId, descricao: i.descricao, quantidade: i.quantidade, unidade: i.unidade, valorEstimado: i.valorEstimado })) },
     },
     select: { id: true, numero: true },

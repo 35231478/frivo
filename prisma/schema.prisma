@@ -597,6 +597,7 @@ model Empresa {
   rateiosPagarCentros     ContaPagarRateioCentro[]
   anexosReceber           ContaReceberAnexo[]
   anexosPagar             ContaPagarAnexo[]
+  anexosPedidoCompra      PedidoCompraAnexo[]
   anexosFornecedor        FornecedorAnexo[]
   anexosExcluidos         AnexoExcluido[]
   centrosCusto            CentroCusto[]
@@ -1385,6 +1386,7 @@ model Usuario {
   orcamentoAnexos        OrcamentoAnexo[]            @relation("OrcamentoAnexoAutor")
   contaReceberAnexos     ContaReceberAnexo[]         @relation("ContaReceberAnexoAutor")
   contaPagarAnexos       ContaPagarAnexo[]           @relation("ContaPagarAnexoAutor")
+  pedidoCompraAnexos     PedidoCompraAnexo[]         @relation("PedidoCompraAnexoAutor")
   fornecedorAnexos       FornecedorAnexo[]           @relation("FornecedorAnexoAutor")
   documentosImportados   DocumentoImportado[]        @relation("DocumentoImportadoPor")
   documentosResolvidos   DocumentoImportado[]        @relation("DocumentoResolvidoPor")
@@ -6017,6 +6019,7 @@ model ContaBancaria {
   extratoItens       ExtratoItem[]
   /// Despesas de campo pagas pela empresa com esta conta ou este cartão
   despesasCampo      DespesaCampo[]
+  pedidosCompra      PedidoCompraInterno[]
 
   @@index([empresaId, ativo])
   @@index([contaPagamentoId])
@@ -6240,6 +6243,7 @@ model CategoriaFinanceira {
   fornecedoresPadrao Fornecedor[]
   notasCompra        NotaCompra[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
+  pedidosCompra      PedidoCompraInterno[]
 
   @@index([empresaId, tipo])
   @@map("categorias_financeiras")
@@ -6656,6 +6660,7 @@ model CentroCusto {
   fornecedoresPadrao Fornecedor[]
   notasCompra        NotaCompra[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
+  pedidosCompra      PedidoCompraInterno[]
 
   @@index([empresaId, ativo])
   @@map("centros_custo")
@@ -7122,6 +7127,26 @@ model PedidoCompraInterno {
   /// Aviso ao solicitante: uma NF foi vinculada (o sino acende enquanto nfVistaEm estiver vazio)
   nfVinculadaEm   DateTime?          @map("nf_vinculada_em")
   nfVistaEm       DateTime?          @map("nf_vista_em")
+  /// Nova compra (padrão Conta Azul): "PRODUTO" | "SERVICO" (serviço não dá entrada no estoque)
+  tipoCompra      String             @default("PRODUTO") @map("tipo_compra")
+  /// "COTACAO" | "PEDIDO" | "COMPRA"; vazio = pedido antigo, deduzido pela situação (lib/compras/movimento.ts)
+  movimento       String?
+  /// A data da compra: a competência da conta a pagar
+  dataCompra      DateTime?          @map("data_compra") @db.Date
+  codigoReferencia String?           @map("codigo_referencia")
+  categoriaId     String?            @map("categoria_id")
+  centroCustoId   String?            @map("centro_custo_id")
+  contaBancariaId String?            @map("conta_bancaria_id")
+  formaPagamento  FormaPagamento?    @map("forma_pagamento")
+  frete           Decimal            @default(0) @db.Decimal(14, 2)
+  seguro          Decimal            @default(0) @db.Decimal(14, 2)
+  impostos        Decimal            @default(0) @db.Decimal(14, 2)
+  outrasDespesas  Decimal            @default(0) @map("outras_despesas") @db.Decimal(14, 2)
+  desconto        Decimal            @default(0) @db.Decimal(14, 2)
+  /// A condição de pagamento combinada: [{ vencimento: "AAAA-MM-DD", valor }]
+  parcelas        Json?
+  /// Gera conta a pagar ao receber
+  gerarFinanceiro Boolean            @default(true) @map("gerar_financeiro")
   criadoEm        DateTime           @default(now()) @map("criado_em")
   atualizadoEm    DateTime           @updatedAt @map("atualizado_em")
 
@@ -7132,6 +7157,10 @@ model PedidoCompraInterno {
   solicitante  Usuario               @relation("PedidoSolicitante", fields: [solicitanteId], references: [id])
   comprador    Usuario?              @relation("PedidoComprador", fields: [compradorId], references: [id])
   fornecedor   Fornecedor?           @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
+  categoria     CategoriaFinanceira? @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
+  centroCusto   CentroCusto?         @relation(fields: [centroCustoId], references: [id], onDelete: SetNull)
+  contaBancaria ContaBancaria?       @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
+  anexos       PedidoCompraAnexo[]
   itens        PedidoCompraItem[]
   recebimentos PedidoCompraRecebimento[]
   contasPagar  ContaPagar[]
@@ -7149,7 +7178,37 @@ model PedidoCompraInterno {
   @@index([ordemServicoId])
   @@index([fornecedorId])
   @@index([projetoId])
+  @@index([categoriaId])
+  @@index([centroCustoId])
+  @@index([contaBancariaId])
   @@map("pedidos_compra_interno")
+}
+
+/// Anexos da compra (proposta, comprovante, XML): o mesmo desenho dos anexos da conta a pagar
+model PedidoCompraAnexo {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  pedidoId        String   @map("pedido_id")
+  nome            String
+  /// MIME decidido pelos BYTES (application/pdf ou imagem)
+  tipo            String
+  tamanho         Int
+  /// O arquivo no banco só quando o armazenamento falhou ou está desligado (arquivoPendente); senão, vazio
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  criadoPorId     String?  @map("criado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+
+  empresa   Empresa             @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  pedido    PedidoCompraInterno @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
+  criadoPor Usuario?            @relation("PedidoCompraAnexoAutor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([pedidoId])
+  @@index([empresaId])
+  @@index([chaveArquivo])
+  @@map("pedido_compra_anexos")
 }
 
 /// Histórico do pedido de compra: criado, editado (o que mudou), baixado/enviado ao fornecedor,

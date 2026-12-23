@@ -3,6 +3,7 @@ import { numeroDigitado } from "@/lib/forms/erros";
 import { z } from "zod";
 import { DIAS_SEMANA, ESCALA_MAX, FAIXAS_MAX, problemasDaJornada } from "@/lib/colaborador/jornada";
 import { MAX_FOTOS_CHAMADO } from "@/lib/anexos";
+import { camposCompra } from "@/lib/compras/movimento";
 import {
   TipoServico, Prioridade, StatusOS,
   TipoEquipamento, TipoContrato, StatusContrato,
@@ -1143,6 +1144,8 @@ const pedidoCompraCampos = {
   prazoNecessario: z.string().optional().nullable(),
   observacao: z.string().optional().nullable(),
   itens: z.array(pedidoCompraItemSchema).min(1, "Adicione ao menos um item"),
+  // Nova compra (tela da compra): tipo, movimento, datas, classificação, custos e pagamento. Sem `movimento`, nada muda
+  ...camposCompra,
 };
 
 export const pedidoCompraSchema = z.object({

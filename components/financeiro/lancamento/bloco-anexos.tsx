@@ -193,7 +193,7 @@ export function AnexosDaConta({ contaId, onQuantidade, rota = ROTA_RECEBER }: { 
 
   async function remover(id: string) {
     const a = anexos?.find((x) => x.id === id);
-    if (!a || !(await confirmar({ titulo: "Remover o anexo?", mensagem: `“${a.nome}” sai desta conta e pode ser recuperado por ${DIAS_ANEXO_EXCLUIDO} dias.`, confirmarTexto: "Remover", perigo: true }))) return;
+    if (!a || !(await confirmar({ titulo: "Remover o anexo?", mensagem: `“${a.nome}” sai ${rota === "/api/pedidos-compra" ? "desta compra" : "desta conta"} e pode ser recuperado por ${DIAS_ANEXO_EXCLUIDO} dias.`, confirmarTexto: "Remover", perigo: true }))) return;
     setRemovendo(id);
     try {
       const res = await fetch(hrefAnexo(rota, contaId, id), { method: "DELETE" });
@@ -212,7 +212,7 @@ export function AnexosDaConta({ contaId, onQuantidade, rota = ROTA_RECEBER }: { 
         ? <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando…</p>
         : <ListaAnexos itens={anexos.map((a) => ({ chave: a.id, nome: a.nome, tamanho: a.tamanho, tipo: a.tipo, href: hrefAnexo(rota, contaId, a.id) }))}
             onRemover={remover} removendo={removendo} vazio="Nenhum anexo." />}
-      <AnexosExcluidos origem={rota === ROTA_RECEBER ? "CONTA_RECEBER" : "CONTA_PAGAR"} donoId={contaId} versao={excluidos} aoRecuperar={() => void recarregar()} />
+      <AnexosExcluidos origem={rota === ROTA_RECEBER ? "CONTA_RECEBER" : rota === "/api/pedidos-compra" ? "PEDIDO_COMPRA" : "CONTA_PAGAR"} donoId={contaId} versao={excluidos} aoRecuperar={() => void recarregar()} />
     </div>
   );
 }

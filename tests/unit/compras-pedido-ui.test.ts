@@ -158,8 +158,8 @@ describe("editor do pedido", () => {
     respostas["POST /api/pedidos-compra"] = { status: 201, corpo: { ...PEDIDO, whatsappUrl: "https://wa.me/5531988887777?text=y" } };
     const fetchOriginal = globalThis.fetch as unknown as (u: string, i?: RequestInit) => Promise<Response>;
     vi.stubGlobal("fetch", vi.fn((u: string, i: RequestInit = {}) => { if (i.method === "POST") ordem.push("post"); return fetchOriginal(u, i); }));
-    const { NovoPedidoAvulso } = await import("@/components/compras/novo-pedido-avulso");
-    await renderizar(createElement(NovoPedidoAvulso));
+    const { EditorPedido } = await import("@/components/compras/editor-pedido");
+    await renderizar(createElement(EditorPedido, { ordemServicoId: "os1", onSalvo: () => {}, onCancelar: () => {} }));
     await digitar(campo("descricao"), "Fita isolante");
     await digitar(campo("quantidade"), "2");
     await escolher($('[data-campo="comprador"]'), "uComp");

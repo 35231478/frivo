@@ -4,12 +4,13 @@
  * Lacunas de Compras e Estoque: RECEBER a compra sem NF (a "Compra" do Conta Azul) e DEVOLVER ao fornecedor.
  *
  *  - Receber: por item, total ou parte (o que falta vem preenchido) e o preço; frete,
- *    seguro, impostos, outras despesas e desconto em R$ ou %; parcelas com o 1º vencimento e o intervalo. O resumo
- *    mostra o total e o custo por unidade (com o rateio) antes de confirmar.
+ *    seguro, impostos, outros custos e desconto em R$ ou %; quando chegou (data e hora); a categoria, o centro de custo e o
+ *    pagamento, no mesmo bloco da Nova compra, com o vencimento e o valor de cada parcela. O que foi combinado no
+ *    pedido já vem preenchido, menos o que outro recebimento levou.
  *  - Recebimentos: cada um com os itens, o total e as parcelas geradas; Devolver tira do estoque pelo custo e abate
  *    nas parcelas em aberto.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PackageCheck, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -17,12 +18,17 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { FormField } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
+import { InputHora } from "@/components/ui/input-hora";
 import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
-import { hojeBR } from "@/lib/periodo";
-import { somarMeses } from "@/lib/compras/parcelas";
-import { MAX_PARCELAS_RECEBIMENTO, descontoEmReais, parcelasDoRecebimento, ratearRecebimento } from "@/lib/compras/recebimento";
+import { useModulos } from "@/components/providers/modulos-provider";
+import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
+import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
+import { BlocoPagamento, usePagamentoCompra } from "@/components/compras/pagamento-compra";
+import { chaveHojeBR, horaBR } from "@/lib/fuso";
+import { descontoEmReais, ratearRecebimento } from "@/lib/compras/recebimento";
+import { SEM_CUSTOS, type CustosCompra } from "@/lib/compras/movimento";
 import type { PedidoTela, RecebimentoDoPedidoTela } from "@/lib/compras/pedido";
 
 const qtd = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
@@ -37,22 +43,30 @@ const txt = (n: number | null | undefined) => (n == null ? "" : String(Math.roun
 
 interface LinhaForm { pedidoItemId: string; descricao: string; unidade: string; temProduto: boolean; falta: number; quantidade: string; preco: string }
 
-const DICA_RATEIO = "Frete, seguro, impostos e outras despesas, menos o desconto, entram no custo de cada item pelo valor dele.";
+/** O custo combinado no pedido menos o que os recebimentos anteriores já levaram (0 = campo vazio) */
+function custoQueFalta(pedido: PedidoTela, campo: keyof CustosCompra): string {
+  const combinado = (pedido.compra?.custos ?? SEM_CUSTOS)[campo], ja = (pedido.recebimentos ?? []).reduce((s, r) => s + r[campo], 0);
+  return combinado - ja > 0.004 ? (combinado - ja).toFixed(2).replace(".", ",") : "";
+}
+
+const DICA_RATEIO = "Frete, seguro, impostos e outros custos, menos o desconto, entram no custo de cada item pelo valor dele.";
 
 export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: PedidoTela; aberto: boolean; onFechar: () => void; onFeito: () => void }) {
+  const servico = pedido.compra?.tipoCompra === "SERVICO";
+  const temFinanceiro = useModulos().tem("financeiro");
   const inicial = (): LinhaForm[] => pedido.itens.map((i) => {
     const falta = Math.max(0, Math.round((i.quantidade - i.recebido) * 10_000) / 10_000);
     return {
-      pedidoItemId: i.id, descricao: i.descricao, unidade: i.unidade, temProduto: !!i.produtoId, falta,
-      quantidade: i.produtoId ? txt(falta) : "", preco: txt(i.valorReal ?? i.valorEstimado),
+      pedidoItemId: i.id, descricao: i.descricao, unidade: i.unidade, temProduto: !!i.produtoId || servico, falta,
+      quantidade: i.produtoId || servico ? txt(falta) : "", preco: txt(i.valorReal ?? i.valorEstimado),
     };
   });
   const [linhas, setLinhas] = useState<LinhaForm[]>(inicial);
-  const [frete, setFrete] = useState(""), [seguro, setSeguro] = useState(""), [impostos, setImpostos] = useState(""), [outras, setOutras] = useState("");
-  const [desconto, setDesconto] = useState(""), [descontoTipo, setDescontoTipo] = useState<"R$" | "%">("R$");
-  const [parcelas, setParcelas] = useState("1");
-  const [primeiro, setPrimeiro] = useState(() => somarMeses(hojeBR(), 1));
-  const [intervalo, setIntervalo] = useState("mensal");
+  const [frete, setFrete] = useState(() => custoQueFalta(pedido, "frete")), [seguro, setSeguro] = useState(() => custoQueFalta(pedido, "seguro"));
+  const [impostos, setImpostos] = useState(() => custoQueFalta(pedido, "impostos")), [outras, setOutras] = useState(() => custoQueFalta(pedido, "outrasDespesas"));
+  const [desconto, setDesconto] = useState(() => custoQueFalta(pedido, "desconto")), [descontoTipo, setDescontoTipo] = useState<"R$" | "%">("R$");
+  const [data, setData] = useState(chaveHojeBR), [hora, setHora] = useState(() => horaBR(new Date()));
+  const [categoria, setCategoria] = useState(pedido.compra?.categoria?.id ?? ""), [centro, setCentro] = useState(pedido.compra?.centroCusto?.id ?? "");
   const [observacao, setObservacao] = useState("");
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -67,10 +81,27 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
       frete: num(frete) || 0, seguro: num(seguro) || 0, impostos: num(impostos) || 0, outrasDespesas: num(outras) || 0, desconto: desc || 0,
     });
     const custos = new Map(ativos.map((x, j) => [x.k, r.itens[j]?.custoUnitario ?? 0]));
-    const n = Math.min(MAX_PARCELAS_RECEBIMENTO, Math.max(1, Math.trunc(num(parcelas)) || 1));
-    const ps = r.valorTotal > 0 && primeiro ? parcelasDoRecebimento(r.valorTotal, n, primeiro, intervalo === "mensal" ? "mensal" : Number(intervalo)) : [];
-    return { ativos, desc, r, custos, ps, n };
-  }, [linhas, frete, seguro, impostos, outras, desconto, descontoTipo, parcelas, primeiro, intervalo]);
+    return { ativos, desc, r, custos };
+  }, [linhas, frete, seguro, impostos, outras, desconto, descontoTipo]);
+  const total = Number.isFinite(calc.r.valorTotal) ? Math.max(0, calc.r.valorTotal) : 0;
+  // Sem data da compra no pedido, a competência é o dia em que chegou
+  const pagamento = usePagamentoCompra({
+    formaPagamento: pedido.compra?.formaPagamento, contaBancariaId: pedido.compra?.conta?.id, parcelas: pedido.compra?.parcelas, gerarFinanceiro: pedido.compra?.gerarFinanceiro, condicao: 1,
+  }, total, pedido.compra?.dataCompra ?? data);
+  const comFinanceiro = temFinanceiro && pagamento.gerar;
+
+  // A categoria e o centro que a compra não trouxe vêm do padrão do fornecedor, à vista e editáveis
+  const fornecedorId = pedido.fornecedor?.id;
+  useEffect(() => {
+    if (!fornecedorId || !temFinanceiro) return;
+    let vivo = true;
+    fetch(`/api/compras/padrao-fornecedor?fornecedorId=${encodeURIComponent(fornecedorId)}`).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (!vivo) return;
+      if (d?.categoriaId) setCategoria((v) => v || d.categoriaId);
+      if (d?.centroCustoId) setCentro((v) => v || d.centroCustoId);
+    }).catch(() => {});
+    return () => { vivo = false; };
+  }, [fornecedorId, temFinanceiro]);
 
   function validar(): string {
     if (!calc.ativos.length) return "Informe a quantidade recebida de ao menos um item.";
@@ -79,10 +110,16 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
       if (!Number.isFinite(x.q) || x.q > x.l.falta + 1e-6) return `${x.l.descricao}: falta receber ${qtd(x.l.falta)} ${x.l.unidade}.`;
       if (!Number.isFinite(x.p) || x.p < 0) return `${x.l.descricao}: preço inválido.`;
     }
-    if ([frete, seguro, impostos, outras, desconto].some((v) => !Number.isFinite(num(v)) || num(v) < 0)) return "Valores de frete, seguro, impostos, despesas e desconto não podem ser negativos.";
+    if ([frete, seguro, impostos, outras, desconto].some((v) => !Number.isFinite(num(v)) || num(v) < 0)) return "Valores de frete, seguro, impostos, outros custos e desconto não podem ser negativos.";
     if (descontoTipo === "%" && num(desconto) > 100) return "O desconto em % vai de 0 a 100.";
     if (calc.r.valorTotal < 0) return "O desconto passou do valor da compra.";
-    if (!primeiro) return "Informe o vencimento da primeira parcela.";
+    if (!data) return "Informe a data de recebimento.";
+    if (data > chaveHojeBR()) return "A data de recebimento não pode ser futura.";
+    if (comFinanceiro && total > 0) {
+      if (!categoria) return "Escolha a categoria de despesa.";
+      if (!pagamento.plano.length) return "Informe o vencimento.";
+      if (pagamento.motivo) return pagamento.motivo;
+    }
     return "";
   }
 
@@ -97,7 +134,8 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
           itens: calc.ativos.map((x) => ({ pedidoItemId: x.l.pedidoItemId, quantidade: x.q, valorUnitario: x.p })),
           frete: num(frete) || 0, seguro: num(seguro) || 0, impostos: num(impostos) || 0, outrasDespesas: num(outras) || 0,
           ...(descontoTipo === "%" ? { descontoPercentual: num(desconto) || 0 } : { desconto: num(desconto) || 0 }),
-          parcelas: calc.n, primeiroVencimento: primeiro, intervalo: intervalo === "mensal" ? "mensal" : Number(intervalo),
+          data, ...(hora && { hora }), ...pagamento.corpo(), ...(!temFinanceiro && { gerarFinanceiro: false }),
+          ...(comFinanceiro && total > 0 && { planoParcelas: pagamento.plano }), categoriaId: categoria || null, centroCustoId: centro || null,
           ...(observacao.trim() && { observacao: observacao.trim() }),
         }),
       });
@@ -113,7 +151,10 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
   return (
     <Modal aberto={aberto} onFechar={onFechar} titulo={`Receber ${pedido.numero}`} tamanho="xl">
       <div className="p-4 sm:p-5 space-y-4" data-modal-receber-compra>
-        <p className="text-xs text-ink-muted">Entrada no estoque pelo custo com o rateio e as contas a pagar do total.</p>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <FormField label="Data de recebimento" required><InputData value={data} onChange={(v) => { setData(v); setErro(""); }} aria-label="Data de recebimento" /></FormField>
+          <FormField label="Hora de recebimento"><InputHora value={hora} onChange={setHora} aria-label="Hora de recebimento" /></FormField>
+        </div>
 
         {/* Celular: um cartão por item (Receber e Preço lado a lado); da tela média para cima, a tabela */}
         <ul className="sm:hidden space-y-2" data-itens-receber-cartoes>
@@ -172,7 +213,7 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
           <FormField label="Frete (R$)"><Input value={frete} onChange={(e) => { setFrete(e.target.value); setErro(""); }} inputMode="decimal" placeholder="0,00" data-frete /></FormField>
           <FormField label="Seguro (R$)"><Input value={seguro} onChange={(e) => { setSeguro(e.target.value); setErro(""); }} inputMode="decimal" placeholder="0,00" data-seguro /></FormField>
           <FormField label="Impostos (R$)"><Input value={impostos} onChange={(e) => { setImpostos(e.target.value); setErro(""); }} inputMode="decimal" placeholder="0,00" data-impostos /></FormField>
-          <FormField label="Outras despesas (R$)"><Input value={outras} onChange={(e) => { setOutras(e.target.value); setErro(""); }} inputMode="decimal" placeholder="0,00" data-outras /></FormField>
+          <FormField label="Outros custos (R$)"><Input value={outras} onChange={(e) => { setOutras(e.target.value); setErro(""); }} inputMode="decimal" placeholder="0,00" data-outras /></FormField>
           <FormField label="Desconto">
             <div className="flex gap-1">
               <Input value={desconto} onChange={(e) => { setDesconto(e.target.value); setErro(""); }} inputMode="decimal" placeholder="0" data-desconto />
@@ -181,30 +222,31 @@ export function ReceberCompra({ pedido, aberto, onFechar, onFeito }: { pedido: P
               </Select>
             </div>
           </FormField>
-          <FormField label="Parcelas"><Input value={parcelas} onChange={(e) => setParcelas(e.target.value.replace(/\D/g, ""))} inputMode="numeric" data-parcelas /></FormField>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <FormField label="1º vencimento"><InputData value={primeiro} onChange={setPrimeiro} aria-label="1º vencimento" /></FormField>
-          <FormField label="Intervalo">
-            <Select value={intervalo} onChange={(e) => setIntervalo(e.target.value)} data-intervalo>
-              <option value="mensal">Mensal</option><option value="7">A cada 7 dias</option><option value="14">A cada 14 dias</option>
-              <option value="15">A cada 15 dias</option><option value="28">A cada 28 dias</option><option value="30">A cada 30 dias</option>
-            </Select>
-          </FormField>
-          <FormField label="Observação"><Input value={observacao} onChange={(e) => setObservacao(e.target.value)} maxLength={500} placeholder="Ex.: retirado no balcão" data-observacao-receber /></FormField>
-        </div>
+        {temFinanceiro && (
+          <div className="border-t border-surface-border pt-4 space-y-4">
+            {comFinanceiro && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <FormField label="Categoria de despesa" required><SeletorCategoria tipo="DESPESA" valor={categoria} placeholder="Selecione…" onChange={(v) => { setCategoria(v); setErro(""); }} nome="categoriaId" /></FormField>
+                <FormField label="Centro de custo"><SeletorCadastro entidade="centros-custo" valor={centro} vazio="Opcional" editavel onChange={(v) => setCentro(v)} nome="centroCustoId" /></FormField>
+              </div>
+            )}
+            <BlocoPagamento p={pagamento} compacto />
+          </div>
+        )}
+        <FormField label="Observação"><Input value={observacao} onChange={(e) => setObservacao(e.target.value)} maxLength={500} placeholder="Ex.: retirado no balcão" data-observacao-receber /></FormField>
 
         <div className="rounded-lg border border-surface-border bg-surface-alt/50 p-3 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm" data-resumo-receber>
           <dl className="space-y-1">
-            <div className="flex justify-between"><dt className="text-ink-muted">Produtos</dt><dd className="tabular-nums">{formatarMoeda(calc.r.valorProdutos)}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-muted">Itens</dt><dd className="tabular-nums">{formatarMoeda(calc.r.valorProdutos)}</dd></div>
             <div className="flex justify-between"><dt className="text-ink-muted inline-flex items-center gap-1">Acréscimos e desconto <Dica texto={DICA_RATEIO} rotulo="Rateio" /></dt>
               <dd className="tabular-nums">{calc.r.acrescimo >= 0 ? "+ " : "− "}{formatarMoeda(Math.abs(calc.r.acrescimo))}</dd></div>
             <div className="flex justify-between font-semibold text-ink border-t border-surface-border pt-1"><dt>Total da compra</dt><dd className="tabular-nums" data-total-receber={calc.r.valorTotal}>{formatarMoeda(calc.r.valorTotal)}</dd></div>
           </dl>
           <ul className="space-y-0.5 text-xs text-ink-muted" data-parcelas-previa>
-            {calc.ps.map((p, k) => (
-              <li key={k} className="flex justify-between"><span>Parcela {k + 1}/{calc.ps.length} · {formatarData(p.vencimento)}</span><span className="tabular-nums text-ink">{formatarMoeda(p.valor)}</span></li>
+            {comFinanceiro && pagamento.plano.map((p, k) => (
+              <li key={k} className="flex justify-between"><span>Parcela {k + 1}/{pagamento.plano.length} · {formatarData(p.vencimento)}</span><span className="tabular-nums text-ink">{formatarMoeda(p.valor)}</span></li>
             ))}
           </ul>
         </div>
@@ -238,7 +280,7 @@ export function RecebimentosDoPedido({ pedidoId, recebimentos, podeDevolver, onM
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
                 <p className="text-sm text-ink">
                   <span className="font-semibold tabular-nums">{formatarMoeda(r.valorTotal)}</span>
-                  <span className="text-ink-muted"> · {formatarData(r.criadoEm)}{r.usuarioNome ? ` · ${r.usuarioNome}` : ""}</span>
+                  <span className="text-ink-muted"> · {formatarData(r.data ?? r.criadoEm)}{r.usuarioNome ? ` · ${r.usuarioNome}` : ""}</span>
                 </p>
                 {podeDevolver && devolvivel && (
                   <Button variant="ghost" size="sm" onClick={() => setDevolvendo(r)} className="shrink-0 self-start" data-devolver-recebimento={r.id}><Undo2 className="w-4 h-4" /> Devolver</Button>
@@ -250,7 +292,7 @@ export function RecebimentosDoPedido({ pedidoId, recebimentos, podeDevolver, onM
               {(r.frete > 0 || r.seguro > 0 || r.impostos > 0 || r.outrasDespesas > 0 || r.desconto > 0) && (
                 <p className="text-xs text-ink-muted" data-acrescimos-recebimento>
                   {[r.frete > 0 && `frete ${formatarMoeda(r.frete)}`, r.seguro > 0 && `seguro ${formatarMoeda(r.seguro)}`, r.impostos > 0 && `impostos ${formatarMoeda(r.impostos)}`,
-                    r.outrasDespesas > 0 && `outras ${formatarMoeda(r.outrasDespesas)}`, r.desconto > 0 && `desconto ${formatarMoeda(r.desconto)}`].filter(Boolean).join(" · ")}
+                    r.outrasDespesas > 0 && `outros ${formatarMoeda(r.outrasDespesas)}`, r.desconto > 0 && `desconto ${formatarMoeda(r.desconto)}`].filter(Boolean).join(" · ")}
                 </p>
               )}
               {r.contas.length > 0 && (

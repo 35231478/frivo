@@ -144,7 +144,7 @@ export async function recalcularPedido(tx: Tx, pedidoId: string, itensTocados: I
   const pedido = await tx.pedidoCompraInterno.findUniqueOrThrow({
     where: { id: pedidoId },
     select: {
-      status: true, eventos: { select: { tipo: true } },
+      status: true, movimento: true, eventos: { select: { tipo: true } },
       itens: { select: { quantidade: true, vinculos: { select: { quantidade: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } },
     },
   });
@@ -153,7 +153,7 @@ export async function recalcularPedido(tx: Tx, pedidoId: string, itensTocados: I
   const novo = statusPorCobertura(
     // Lacunas de Compras e Estoque: o recebido sem NF (menos o devolvido) também cobre o item
     pedido.itens.map((i) => ({ quantidade: Number(i.quantidade), recebido: recebidoDoItem(i) })),
-    statusSemNota(pedido.eventos.map((e) => e.tipo)),
+    statusSemNota(pedido.eventos.map((e) => e.tipo), pedido.movimento),
   );
   if (novo !== pedido.status) await tx.pedidoCompraInterno.update({ where: { id: pedidoId }, data: { status: novo as StatusPedido, statusEm: new Date() } });
   return novo;
