@@ -29,7 +29,7 @@ export interface Ponto { lat: number | null | undefined; lng: number | null | un
 /** Uma visita do técnico no dia: início em minutos desde a meia-noite (Brasília) */
 export interface VisitaOcupada { inicioMin: number; duracaoMin?: number | null; local?: Ponto | null }
 
-const temCoordenada = (p: Ponto | null | undefined): p is { lat: number; lng: number } =>
+export const temCoordenada = (p: Ponto | null | undefined): p is { lat: number; lng: number } =>
   !!p && typeof p.lat === "number" && typeof p.lng === "number" && Number.isFinite(p.lat) && Number.isFinite(p.lng) && !(p.lat === 0 && p.lng === 0);
 
 const paraCima = (min: number, passo = PASSO_MIN) => Math.ceil(min / passo) * passo;

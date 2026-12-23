@@ -41,6 +41,8 @@ export interface PlanoPortal {
   /** null: sem "Ver OS" no portal (a seção não aparece) */
   feitas: OsFeitaPortal[] | null; proximas: ProximaPortal[] | null;
   laudos: LaudoTela[];
+  /** D-21: o plano de outro local que cobre equipamentos do local do contato — só o documento (sem OS e sem ART) */
+  soDocumento?: boolean;
 }
 
 /** Decisão 5 do PR C: o plano com a vigência encerrada fica no portal (com o selo) por 12 meses e depois some */
@@ -64,7 +66,56 @@ export const ondePlanoDoPortal = (empresaId: string, clienteId: string, agora: D
     unidade: { ativo: true, clienteId, ...(locais ? { id: { in: [...locais] } } : {}) },
     dataExpiracao: { gte: new Date(`${limiteEncerradoNoPortal(agora)}T00:00:00Z`) } });
 
-export async function planosDoPortal(empresaId: string, clienteId: string, op: { verOS: boolean; locais: readonly string[] | null }, agora = new Date()): Promise<PlanoPortal[]> {
+/**
+ * D-21 (22/12): o documento do plano também abre para o Usuário de local quando o plano cobre algum equipamento ativo
+ * do local dele (o plano de 12 locais é gravado num local só). Vale só para o documento: a ART e as OS seguem pelo local do plano.
+ */
+export const ondeDocumentoDoPortal = (empresaId: string, clienteId: string, agora: Date, locais: readonly string[] | null) => {
+  const base = ondePlanoDoPortal(empresaId, clienteId, agora, null);
+  if (!locais) return base;
+  return { ...base, OR: [{ unidadeId: { in: [...locais] } }, { equipamentos: { some: { equipamento: { ativo: true, unidadeId: { in: [...locais] }, unidade: { ativo: true, clienteId } } } } }] };
+};
+
+/**
+ * D-21: os planos de OUTRO local que cobrem equipamentos dos locais do contato, como cartão só com o documento. O local do
+ * cartão é o do contato (o primeiro coberto), com os laudos dele, que ele já via.
+ */
+async function planosSoDocumento(empresaId: string, clienteId: string, locais: readonly string[], jaListados: readonly string[], agora: Date): Promise<PlanoPortal[]> {
+  const planos = await prisma.pmoc.findMany({
+    where: { ...ondeDocumentoDoPortal(empresaId, clienteId, agora, locais), id: { notIn: [...jaListados] } },
+    select: {
+      id: true, nome: true, dataInicio: true, dataExpiracao: true, status: true, rtNome: true, rtCrea: true, artNumero: true, contrato: { select: { status: true } },
+      responsavelTecnico: { select: { registroUf: true, rnp: true } },
+      equipamentos: { where: { equipamento: { ativo: true, unidadeId: { in: [...locais] } } }, select: { equipamento: { select: { unidade: { select: { id: true, nome: true } } } } } },
+    },
+    orderBy: [{ dataExpiracao: "desc" }, { nome: "asc" }],
+  });
+  if (!planos.length) return [];
+  const cobertos = planos.map((p) => p.equipamentos.map((e) => e.equipamento.unidade).filter((u): u is { id: string; nome: string } => !!u)
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }))[0]);
+  const [laudos, diasAviso] = await Promise.all([
+    prisma.laudoQualidadeAr.findMany({ where: { empresaId, unidadeId: { in: [...new Set(cobertos.filter(Boolean).map((u) => u!.id))] }, ativo: true }, select: SELECT_LAUDO }),
+    diasAvisoLaudo(empresaId),
+  ]);
+  return planos.flatMap((p, i) => {
+    const u = cobertos[i];
+    if (!u) return [];
+    return [{
+      id: p.id, nome: p.nome, unidadeId: u.id, unidadeNome: u.nome, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!,
+      situacao: situacaoNoPortal(situacaoPmoc(p, agora)), rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, temArt: false,
+      rtRegistroUf: p.responsavelTecnico?.registroUf ?? null, rtRnp: p.responsavelTecnico?.rnp ?? null,
+      feitas: null, proximas: null, laudos: laudosParaTela(laudos.filter((l) => l.unidadeId === u.id), agora, diasAviso), soDocumento: true,
+    }];
+  });
+}
+
+export async function planosDoPortal(empresaId: string, clienteId: string, op: { verOS: boolean; locais: readonly string[] | null; comDocumentoDeOutroLocal?: boolean }, agora = new Date()): Promise<PlanoPortal[]> {
+  const doLocal = await planosDoLocal(empresaId, clienteId, op, agora);
+  if (!op.comDocumentoDeOutroLocal || !op.locais) return doLocal;
+  return [...doLocal, ...(await planosSoDocumento(empresaId, clienteId, op.locais, doLocal.map((p) => p.id), agora))];
+}
+
+async function planosDoLocal(empresaId: string, clienteId: string, op: { verOS: boolean; locais: readonly string[] | null }, agora: Date): Promise<PlanoPortal[]> {
   const planos = await prisma.pmoc.findMany({
     where: ondePlanoDoPortal(empresaId, clienteId, agora, op.locais),
     select: { id: true, nome: true, unidadeId: true, dataInicio: true, dataExpiracao: true, status: true, rtNome: true, rtCrea: true, artNumero: true, artArquivoNome: true, art: { select: { arquivoNome: true } }, responsavelTecnico: { select: { registroUf: true, rnp: true, telefone: true, email: true } },
