@@ -36,8 +36,8 @@ export function emailDoFimDoTeste(empresa: string, testeAte: string, dias: numbe
   const assunto = `Frivo: o teste grátis ${quando}`;
   const html = [
     `<p>O teste grátis da ${escaparHtml(empresa)} no Frivo vai até ${dataBR(testeAte)}.</p>`,
-    `<p>Para continuar usando sem interrupção, escolha o plano e a forma de pagamento (cartão, Pix ou boleto) em Configurações › Plano e assinatura.</p>`,
-    link ? `<p><a href="${escaparHtml(link)}">Abrir Plano e assinatura</a></p>` : "",
+    `<p>Para continuar usando sem interrupção, escolha o plano e a forma de pagamento (cartão, Pix ou boleto) em Configurações › Plano e faturamento.</p>`,
+    link ? `<p><a href="${escaparHtml(link)}">Abrir Plano e faturamento</a></p>` : "",
     `<p>Sem assinatura, depois do teste o sistema fica somente leitura, com a exportação liberada. Nenhum dado é apagado.</p>`,
   ].join("");
   return { assunto, html };
