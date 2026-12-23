@@ -812,6 +812,12 @@ model Configuracao {
   /// e a pessoa troca. Padrão de fábrica 08:00 (lib/calendario/hora-padrao). As OS antigas sem horário ficam no
   /// grupo "A definir horário" do calendário (nada é regravado).
   agendaHoraPadrao String @default("08:00") @map("agenda_hora_padrao")
+  /// D-20, ajuste (22/12): a fila das visitas do cronograma. Minutos entre dois locais diferentes quando falta coordenada
+  /// (com as duas, conta o deslocamento estimado); o almoço de quem não tem intervalo na jornada (vazio = sem almoço).
+  /// SQL aditivo prisma/sql/2027-07-03_agenda_fila_folga_almoco.sql
+  agendaFolgaMin      Int     @default(30) @map("agenda_folga_min")
+  agendaAlmocoInicio  String? @default("12:00") @map("agenda_almoco_inicio")
+  agendaAlmocoFim     String? @default("13:00") @map("agenda_almoco_fim")
 
   // Regras de cadastro
   clienteExigirUnidade   Boolean @default(false) @map("cliente_exigir_unidade")
