@@ -82,7 +82,7 @@ export async function impactoOrcamento(id: string, empresaId: string): Promise<I
   const osAtivas = o.ordensServico.map((v) => v.ordemServico).filter((os) => os.status !== "CANCELADA");
   if (o.status === "APROVADO" && osAtivas.length) {
     return {
-      bloqueio: `Este orçamento foi aprovado e está em execução ${forma(osAtivas.length, "na", "nas")} ${lista(osAtivas.map((os) => rotuloDaOs(os.chamadoNumero ?? os.numero)))}. Desvincule o orçamento na aba Orçamentos da OS (ou cancele a OS) antes de cancelá-lo.`,
+      bloqueio: `Este orçamento aprovado gerou ${forma(osAtivas.length, "a", "as")} ${lista(osAtivas.map((os) => rotuloDaOs(os.chamadoNumero ?? os.numero)))}. Desvincule o orçamento na aba Orçamentos da OS (ou cancele a OS) antes de cancelá-lo.`,
       avisos,
     };
   }

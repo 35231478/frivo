@@ -306,5 +306,24 @@ describe("produtos sem NCM (PR6)", () => {
     expect(txt($("[data-sem-ncm]"))).toBe("2 produtos dos orçamentos sem NF-e estão sem NCM. Preencher o NCM");
     expect($("[data-acao=produtos-sem-ncm]")?.getAttribute("href")).toMatch(/^\/configuracoes\?aba=\w+&secao=produtos&ncm=sem$/);
   });
+
+  it("caçada NF-e N-5: a nota em transmissão (e o cancelamento pendente) tem Atualizar situação, que pergunta de novo e recarrega", async () => {
+    const emTransmissao = linha({ id: "nT", status: "PROCESSANDO", numero: 15, valorTotal: 120 });
+    await tela(DADOS({ notas: [...NOTAS, emTransmissao], total: NOTAS.length + 1 }));
+    let menu = await abrirMenu("nT");
+    expect(itens(menu).find(([i]) => i === "atualizar")).toEqual(["atualizar", false]);
+    rotas["GET /api/fiscal/nfe/nT"] = { status: 200, corpo: { nota: { id: "nT", status: "CONCLUIDO" } } };
+    nav.refresh.mockClear();
+    await clicar($('[data-item="atualizar"]', menu));
+    expect(pedidos.filter((p) => p.url === "/api/fiscal/nfe/nT")).toHaveLength(1);
+    expect(avisos.toasts).toContain("Situação atualizada.");
+    expect(nav.refresh).toHaveBeenCalled();
+    // o cancelamento aguardando a SEFAZ também; a emitida sem nada pendente não tem (o menu aberto por último)
+    const ultimoMenu = () => $$("[data-menu-acoes]").at(-1)!;
+    await abrirMenu("nD");
+    expect(itens(ultimoMenu()).some(([i]) => i === "atualizar")).toBe(true);
+    await abrirMenu("nA");
+    expect(itens(ultimoMenu()).some(([i]) => i === "atualizar")).toBe(false);
+  });
 });
 

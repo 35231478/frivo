@@ -15,6 +15,8 @@ import { FormField } from "@/components/ui/form-field";
 import { StatusPill } from "@/components/ui/status-pill";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario, type ErrosFormulario } from "@/components/ui/formulario-erros";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { CaixaOsFuturas, textoCancelarFuturas, useContagemFuturas } from "@/components/ui/caixa-os-futuras";
+import { cancelarFuturasDaObra, urlFuturasDaObra } from "@/components/projetos/futuras-da-obra";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
 import { cn } from "@/lib/utils";
@@ -691,6 +693,16 @@ export function EntregaModal({ projetoId, situacao, onFechar }: { projetoId: str
     return { ok: true, meses: n };
   };
   const feito = () => { onFechar(); router.refresh(); };
+  // D-22: entregar pergunta, com a caixa marcada, se as OS futuras não iniciadas saem da agenda (não vale para
+  // "Enviar o termo": a obra só fica entregue quando o cliente assina)
+  const nFuturas = useContagemFuturas(urlFuturasDaObra(projetoId));
+  const [cancelarOs, setCancelarOs] = useState(true);
+  const cancelaAoEntregar = !!nFuturas && cancelarOs && opcao !== "ENVIAR";
+  const motivoEntrega = "Obra entregue.";
+  const feitoEntregue = async () => {
+    if (cancelaAoEntregar) { const c = await cancelarFuturasDaObra(projetoId, motivoEntrega); toast(c.texto, c.ok ? "sucesso" : "erro"); }
+    feito();
+  };
 
   async function entregar() {
     const g = garantia();
@@ -700,7 +712,10 @@ export function EntregaModal({ projetoId, situacao, onFechar }: { projetoId: str
       const r = await fetch(`/api/projetos/${projetoId}/entrega/entregar`, { method: "POST", ...json({ garantiaMeses: g.meses }) });
       const d = await r.json().catch(() => null);
       if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível entregar."); return; }
-      toast("Obra entregue.");
+      if (cancelaAoEntregar) {
+        const c = await cancelarFuturasDaObra(projetoId, motivoEntrega);
+        toast(`Obra entregue. ${c.texto}`, c.ok ? "sucesso" : "erro");
+      } else toast("Obra entregue.");
       feito();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
@@ -721,8 +736,11 @@ export function EntregaModal({ projetoId, situacao, onFechar }: { projetoId: str
               </button>
             ))}
           </div>
+          {opcao && opcao !== "ENVIAR" && (
+            <CaixaOsFuturas id="entregar-obra" n={nFuturas} marcado={cancelarOs} onChange={setCancelarOs} texto={textoCancelarFuturas} detalhe="Saem da Agenda, do app e do portal." />
+          )}
           {opcao === "ENVIAR" && <TermoAcoes projetoId={projetoId} modo="enviar" temLink={temLink} garantia={garantia} errosExternos={erros} onFeito={feito} />}
-          {opcao === "ANEXAR" && <TermoAcoes projetoId={projetoId} modo="anexar" garantia={garantia} errosExternos={erros} onFeito={feito} />}
+          {opcao === "ANEXAR" && <TermoAcoes projetoId={projetoId} modo="anexar" garantia={garantia} errosExternos={erros} onFeito={() => void feitoEntregue()} />}
           <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
             <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
             {opcao === "SEM_TERMO" && <Button onClick={entregar} loading={salvando} data-confirmar-entrega>Entregar</Button>}

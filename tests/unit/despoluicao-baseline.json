@@ -1,5 +1,5 @@
 {
- "geradoEm": "2026-12-22",
+ "geradoEm": "2026-12-23",
  "totais": {
   "emoji": 0,
   "hex": 0,
@@ -7,8 +7,8 @@
   "exclamacao": 0,
   "titleCase": 0,
   "textoLongo": 0,
-  "termo": 28,
-  "tom": 19,
+  "termo": 23,
+  "tom": 16,
   "fraseLonga": 20,
   "orientacao": 14
  },
@@ -49,7 +49,6 @@
    "lib/checklist/padrao.ts": 1,
    "lib/empresa/padroes.ts": 1,
    "lib/formularios/modelos.ts": 1,
-   "lib/importacao/entidades.ts": 5,
    "lib/orcamentos/ciclo.ts": 1,
    "lib/os/ficha/vinculos-field.ts": 1,
    "lib/tecnico/painel.ts": 1,
@@ -68,11 +67,8 @@
    "lib/financeiro/parcelas-server.ts": 1,
    "lib/financeiro/renegociacao-server.ts": 2,
    "lib/importacao/fotos-equipamentos-server.ts": 1,
-   "lib/orcamentos/aprovacao-equipe-server.ts": 1,
    "lib/os/ficha/os-grande.ts": 1,
    "lib/relatorio-os/situacao.ts": 1,
-   "lib/tecnico/primeiro-acesso.ts": 1,
-   "lib/tecnico/primeiros-dias.ts": 1,
    "lib/ui/sair-sem-salvar.ts": 1
   },
   "fraseLonga": {

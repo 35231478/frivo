@@ -29,6 +29,7 @@ import { camposDoZod } from "@/lib/forms/erros";
 import { SelectCadastroRapido, type OpcaoCadastro } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, RESPONSAVEL_TECNICO, UNIDADE, type OpcaoRt } from "@/components/cadastro-rapido/definicoes";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { CaixaOsFuturas, textoLevarExecutor, useContagemFuturas } from "@/components/ui/caixa-os-futuras";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
@@ -245,6 +246,13 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   const opcoesExecutor = useOpcoesExecutor(null, !somenteLeitura);
   const executorAtual = inicial?.tecnicoPadrao ? { valor: `t:${inicial.tecnicoPadrao.id}`, nome: inicial.tecnicoPadrao.nome }
     : inicial?.equipePadrao ? { valor: `e:${inicial.equipePadrao.id}`, nome: rotuloEquipe(inicial.equipePadrao.nome) } : null;
+  // D-19: trocou quem executa? Pergunta, com a caixa marcada, se o novo vai para as OS futuras não iniciadas
+  const executorSalvo = pmoc ? codificarExecutor({ tecnicoId: pmoc.tecnicoPadraoId, equipeId: pmoc.equipePadraoId }) : "";
+  const executorNovo = decodificarExecutor(form.executor);
+  const nFuturasExecutor = useContagemFuturas(pmoc && pmoc.ativo && !somenteLeitura && form.executor && form.executor !== executorSalvo
+    ? `/api/pmocs/${pmoc.id}/executor?tecnicoId=${executorNovo.tecnicoId ?? ""}&equipeId=${executorNovo.equipeId ?? ""}` : null);
+  const [levarExecutor, setLevarExecutor] = useState(true);
+  useEffect(() => { setLevarExecutor(true); }, [form.executor]);
   // B2: depois de inativar, voltar para rascunho ou encurtar, o impacto nas OS futuras (e o cancelamento em lote)
   const [futuras, setFuturas] = useState<{ contexto: ContextoFuturas; apos?: string | null } | null>(null);
   // O cabeçalho: a ação que está no menu "Mais" e abre o diálogo dela
@@ -300,6 +308,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       ...resto, status, responsavelTecnicoId: form.responsavelTecnicoId || null,
       tecnicoPadraoId: ex.tecnicoId, equipePadraoId: ex.equipeId, contratoId: form.contratoId || null,
       ...(removerArt ? { removerArt: true } : {}),
+      ...(nFuturasExecutor && levarExecutor ? { levarExecutor: true } : {}),
     };
     // A mesma regra do servidor (pmocSchema), antes de enviar: cada erro no seu campo
     const v = pmocSchema.safeParse(body);
@@ -331,7 +340,8 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       setPmoc(serializar(d)); setRemoverArt(false); setHistoricoVersao((v) => v + 1);
       const geradas = Number(d.osGeradas) || 0, atribuidas = Number(d.osAtribuidas) || 0;
       const sufixo = (geradas ? ` ${geradas === 1 ? "1 OS gerada" : `${geradas} OS geradas`} pelo cronograma.` : "")
-        + (atribuidas ? ` ${atribuidas === 1 ? "1 OS sem técnico recebeu" : `${atribuidas} OS sem técnico receberam`} o executor do plano.` : "");
+        + (atribuidas ? ` ${atribuidas === 1 ? "1 OS sem técnico recebeu" : `${atribuidas} OS sem técnico receberam`} o executor do plano.` : "")
+        + (d.osExecutor ?? "");
       toast((statusDesejado === "PUBLICADO" ? "PMOC publicado." : statusDesejado === "RASCUNHO" ? "PMOC voltou para Rascunho." : "Alterações salvas.") + sufixo);
       // B3: outro plano vigente no mesmo local é permitido, mas avisa
       for (const a of (d.avisos ?? []) as string[]) toast(a, "info");
@@ -595,9 +605,11 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           <FormSection title="Execução das OS e contrato">
             <FormGrid>
               <FormField label="Quem executa as OS do cronograma" name="executorPadrao" valor={form.executor}
-                dica="As OS geradas pelo cronograma já nascem com este técnico ou com a equipe (os membros com competência no tipo de OS; o líder responde). As OS futuras que estão sem ninguém também recebem; quem já foi escolhido à mão na OS não muda. Vazio, as OS nascem sem técnico; cada item do cronograma pode trocar.">
+                dica="As OS geradas pelo cronograma já nascem com este técnico ou com a equipe (os membros com competência no tipo de OS; o líder responde). Ao trocar, a tela pergunta se as OS futuras não iniciadas recebem o novo; quem foi escolhido à mão na OS não muda. Vazio, as OS nascem sem técnico; cada item do cronograma pode trocar.">
                 <CampoExecutor rotulo="Quem executa as OS do cronograma" valor={form.executor} onChange={(v) => set("executor", v)}
                   opcoes={opcoesExecutor} vazio="Ninguém (atribuir na OS)" disabled={somenteLeitura} atual={executorAtual} />
+                <CaixaOsFuturas id="executor-plano" n={nFuturasExecutor} marcado={levarExecutor} onChange={setLevarExecutor} texto={textoLevarExecutor}
+                  detalhe="Só as que estão com o executor anterior ou sem ninguém." />
               </FormField>
               {/* Loja de Módulos: com Contratos desligado o campo some (o vínculo que o plano já tem fica guardado) */}
               {temContratos && (

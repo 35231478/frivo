@@ -172,11 +172,11 @@ export function MedicaoAcoes({ medicaoId, clienteId, numero, tokenPublico, statu
 
       // Sucesso é toast (padrão da casa); o erro de validação fica na tela, onde a pessoa está olhando
       if (viaAposta === "mailto") {
-        if (!data.mailtoUrl) { setFeedback({ tipo: "erro", msg: "Cliente sem e-mail de faturamento cadastrado." }); return false; }
+        if (!data.mailtoUrl) { setFeedback({ tipo: "erro", msg: "Cliente sem e-mail de faturamento. Preencha no cadastro do cliente para enviar a medição." }); return false; }
         toast(FEITO(acao, doc));
         window.location.href = data.mailtoUrl;
       } else if (viaAposta === "whatsapp") {
-        if (!data.whatsappUrl) { setFeedback({ tipo: "erro", msg: "Cliente sem WhatsApp de faturamento cadastrado." }); return false; }
+        if (!data.whatsappUrl) { setFeedback({ tipo: "erro", msg: "Cliente sem WhatsApp de faturamento. Preencha no cadastro do cliente para enviar a medição." }); return false; }
         toast(FEITO(acao, doc));
         window.open(data.whatsappUrl, "_blank", "noopener");
       } else if (viaAposta === "copiar") {

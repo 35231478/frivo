@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -62,6 +63,11 @@ export async function POST(req: NextRequest) {
   if (analise.resumo.erros > 0) return NextResponse.json({ erro: textoComErros(analise.resumo.erros), analise }, { status: 400 });
   const gravar = analise.linhas.filter((l) => l.status === "novo" || l.status === "atualizar");
   if (gravar.length === 0) return NextResponse.json({ erro: "Nenhuma linha para gravar (confira a prévia)." }, { status: 400 });
+
+  // Assinatura do Frivo: os técnicos de campo novos precisam caber no plano (nada é gravado se não couberem)
+  const novosDeCampo = gravar.filter((l) => l.status === "novo" && ["TECNICO_CAMPO", "MOTORISTA"].includes(funcaoPeloCargo(l.dados!.cargo))).length;
+  const semVaga = await conferirVaga(empresaId, "tecnicos", novosDeCampo);
+  if (semVaga) return NextResponse.json({ erro: semVaga, limitePlano: "tecnicos" }, { status: 409 });
 
   try {
     const r = await prisma.$transaction(async (tx) => {

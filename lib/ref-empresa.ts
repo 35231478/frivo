@@ -47,12 +47,12 @@ export async function validarRefsEmpresa(
   const unicos = limpos(ids);
   if (!unicos.length) return;
   const n = await delegate(modelo, opts.db).count({ where: { id: { in: unicos }, empresaId } });
-  if (n !== unicos.length) throw new ErroRefEmpresa(`${rotulo} inválido(a).`);
+  if (n !== unicos.length) throw new ErroRefEmpresa(`${rotulo}: opção inválida. Escolha de novo.`);
   if (opts.novoAtivo) {
     const manter = new Set(limpos(opts.manter));
     const novos = unicos.filter((i) => !manter.has(i));
     if (novos.length && (await delegate(modelo, opts.db).count({ where: { id: { in: novos }, empresaId, ativo: true } })) !== novos.length)
-      throw new ErroRefEmpresa(`${rotulo} inativo(a): escolha um(a) ativo(a).`);
+      throw new ErroRefEmpresa(`${rotulo}: opção inativa. Escolha uma ativa.`);
   }
 }
 

@@ -15,7 +15,7 @@ import { destinoDaEtiqueta, type LadoEtiqueta } from "@/lib/equipamento-externa"
 import { UNIDADES_CAPACIDADE } from "@/lib/tecnico/cadastro-equipamento";
 
 export const MSG_SEM_SINAL_ETIQUETA = "Sem sinal: a etiqueta será lida quando o sinal voltar.";
-export const MSG_NAO_LEU_ETIQUETA = "Não deu para ler a etiqueta: digite os dados.";
+export const MSG_NAO_LEU_ETIQUETA = "Não foi possível ler a etiqueta. Digite os dados.";
 export const MSG_NADA_LIDO_ETIQUETA = "Nada foi lido da etiqueta: digite os dados.";
 export const MSG_LIDO_ETIQUETA = "Lido da etiqueta: confira os campos.";
 export const ROTULO_LER_DE_NOVO = "Ler de novo";
