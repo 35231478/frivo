@@ -28,6 +28,7 @@ import {
 } from "@/lib/ia/semana";
 import { carregarCronograma } from "@/lib/pmoc-cronograma-server";
 import { planejarCronograma } from "@/lib/pmoc-cronograma";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { condContratoVencendo } from "@/lib/contratos/vigencia";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { maisMeses } from "@/lib/contratos/renovacao";
@@ -153,7 +154,7 @@ async function cartaoDevendo(ctx: ContextoIA): Promise<Montado | null> {
     preparar: async () => {
       if (!alvo) return { acao: null, semAcao: a.clientes.length ? "Nenhum cliente devendo tem WhatsApp ou e-mail de cobrança." : null };
       const empresa = await prisma.empresa.findUnique({ where: { id: ctx.empresaId }, select: { nome: true, nomeFantasia: true, pixChave: true } });
-      const msg = mensagemLembreteCliente({ parcelas: alvo.parcelas, formatar: formatarMoeda, pix: empresa?.pixChave, empresa: empresa?.nomeFantasia ?? empresa?.nome });
+      const msg = mensagemLembreteCliente({ parcelas: alvo.parcelas, formatar: formatarMoeda, pix: empresa?.pixChave, empresa: empresa ? nomeExibido(empresa) : undefined });
       const canal = alvo.whatsapp ? "whatsapp" : "email";
       const url = canal === "whatsapp"
         ? whatsappLink(alvo.whatsapp!, msg)

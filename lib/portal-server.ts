@@ -2,6 +2,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { prisma } from "@/lib/prisma";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { getPortalSession, type PortalSession } from "@/lib/auth-portal";
 import { ROTA_TROCA_PORTAL } from "@/lib/portal/senha-provisoria";
 import { acento, neutro } from "@/lib/ui/tokens";
@@ -61,7 +62,7 @@ export const getPortalBranding = cache(async (empresaId: string) => {
   ]);
   return {
     // Sem nome cadastrado, vazio: o cliente nunca vê o nome do produto no lugar do da empresa
-    empresaNome: empresa?.nomeFantasia ?? empresa?.nome ?? "",
+    empresaNome: empresa ? nomeExibido(empresa) : "",
     logo: config?.portalLogo || empresa?.logo || null,
     // Sem cor configurada, o petróleo do Frivo (o filete do topo do portal e do QR)
     cor: config?.portalCorPrimaria || acento.DEFAULT,

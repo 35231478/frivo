@@ -16,6 +16,7 @@
 import { itensDaCobranca, reajustarItens } from "@/lib/contratos/itens";
 import { gravarItensDoContrato, itensDoContrato } from "@/lib/contratos/itens-server";
 import { Prisma } from "@prisma/client";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { prisma } from "@/lib/prisma";
 import { partesBR } from "@/lib/fuso";
 import { sincronizarPrevisoesDoContrato } from "@/lib/financeiro-server";
@@ -65,7 +66,7 @@ export async function listarReajustes(empresaId: string, agora = new Date()): Pr
   return contratos
     .map((c) => {
       const s = sugestaoReajuste(c, decididos.get(c.id) ?? [], hoje);
-      return s ? { ...s, contratoId: c.id, numero: c.numero, cliente: c.cliente.nomeFantasia ?? c.cliente.nome } : null;
+      return s ? { ...s, contratoId: c.id, numero: c.numero, cliente: nomeExibido(c.cliente) } : null;
     })
     .filter((l): l is LinhaReajuste => !!l)
     .sort((a, b) => ordem[a.situacao] - ordem[b.situacao] || a.aniversario.ano - b.aniversario.ano || a.aniversario.mes - b.aniversario.mes || a.numero.localeCompare(b.numero));

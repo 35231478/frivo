@@ -13,6 +13,7 @@ import { Prisma } from "@prisma/client";
 import Link from "next/link";
 import { filtroOrdens, ordemSemVolumeDosOutros } from "@/lib/escopo/proprios";
 import { Plus, FileCheck, Phone, MessageCircle } from "lucide-react";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { TopoListaClientes } from "@/components/clientes/topo-lista-clientes";
 import { etiquetasEmUso } from "@/lib/clientes/etiquetas-server";
 import { visitasDosClientes } from "@/lib/clientes/visitas-server";
@@ -134,9 +135,9 @@ export default async function ClientesPage({
             const fone = telefones.get(c.id);
             return (
               <li key={c.id} data-cartao={c.id} className={cn("flex items-start gap-3 px-4 py-3", !c.ativo && "opacity-60")}>
-                {massa && <span className="pt-0.5"><CheckboxLinha id={c.id} rotulo={c.nomeFantasia ?? c.nome} /></span>}
+                {massa && <span className="pt-0.5"><CheckboxLinha id={c.id} rotulo={nomeExibido(c)} /></span>}
                 <div className="min-w-0 flex-1">
-                  <Link prefetch={false} href={`/clientes/${c.id}`} className="font-semibold text-ink hover:text-primary-600 block truncate">{c.nomeFantasia ?? c.nome}</Link>
+                  <Link prefetch={false} href={`/clientes/${c.id}`} className="font-semibold text-ink hover:text-primary-600 block truncate">{nomeExibido(c)}</Link>
                   <p className="text-xs text-ink-muted truncate">{formatarCpfCnpj(c.cpfCnpj)}{c.segmento ? ` · ${LABELS_SEGMENTO[c.segmento] ?? c.segmento}` : ""}</p>
                   {fone && <p className="mt-0.5 text-xs"><LinkTelefone fone={fone} /></p>}
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -147,7 +148,7 @@ export default async function ClientesPage({
                     {!c.ativo && <span className="font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativo</span>}
                   </div>
                 </div>
-                <ClienteAcoes id={c.id} nome={c.nomeFantasia ?? c.nome} ativo={c.ativo} />
+                <ClienteAcoes id={c.id} nome={nomeExibido(c)} ativo={c.ativo} />
               </li>
             );
           })}
@@ -172,7 +173,7 @@ export default async function ClientesPage({
             { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 152, alinhar: "direita", classe: "py-0.5" },
           ]}
           linhas={clientes.map((c) => {
-            const nome = c.nomeFantasia ?? c.nome;
+            const nome = nomeExibido(c);
             const fone = telefones.get(c.id);
             return {
               id: c.id, atributos: { "data-cliente": c.id }, classe: c.ativo ? undefined : "opacity-60", href: `/clientes/${c.id}`, // a ficha em consulta; "Editar" é ação dela (e o lápis da linha)

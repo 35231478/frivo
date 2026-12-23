@@ -8,6 +8,7 @@ import { ehRenegociacao } from "@/lib/financeiro/renegociacao-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { vencimentoOriginalAoTrocar } from "@/lib/financeiro/vencimento-original";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { contaReceberUpdateSchema } from "@/lib/validations";
 import { chaveDiaCivil } from "@/lib/fuso";
@@ -275,7 +276,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     proximas = await prisma.$transaction((tx) => cancelarProximas(tx, { empresaId, usuarioId, origem: origemRepeticao, motivo: d.motivoCancelamento! }));
   }
   const resumo = (c: typeof existente | typeof atualizada) => ({
-    cliente: c.cliente ? c.cliente.nomeFantasia ?? c.cliente.nome : null, descricao: c.descricao, valor: Number(c.valor), dataVencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
+    cliente: c.cliente ? nomeExibido(c.cliente) : null, descricao: c.descricao, valor: Number(c.valor), dataVencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
     formaPagamento: c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] : null,
     categoria: c.categoriaFinanceira?.nome ?? c.categoria ?? null, centroCusto: c.centroCusto?.nome ?? null,
     contaBancaria: c.contaBancaria?.nome ?? c.banco ?? null, observacao: c.observacao ?? null,

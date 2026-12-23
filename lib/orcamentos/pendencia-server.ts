@@ -18,6 +18,7 @@ import { pode, permissoesDoUsuario } from "@/lib/permissoes";
 import { emModoTecnico } from "@/lib/tecnico/modo";
 import { comEscopo } from "@/lib/escopo/proprios";
 import { jornadaDaEmpresa } from "@/lib/atendimento/prazo-server";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { fimDoDiaUtil } from "@/lib/atendimento/prazo";
 import { baseUrl, enviarEmailInterno } from "@/lib/email";
 import { montarEmailHtml } from "@/lib/email-templates";
@@ -315,7 +316,7 @@ export async function avisarPendencia(pendenciaId: string, etapa: "NOVA" | "VENC
   const destinos = todos.filter((d) => !desligados.has(d.id));
   if (todos.length && !destinos.length) return { enviados: 0 };
   const numero = os.chamadoNumero ?? os.numero;
-  const cliente = os.cliente.nomeFantasia ?? os.cliente.nome;
+  const cliente = nomeExibido(os.cliente);
   const local = os.unidade?.nome ? ` · ${os.unidade.nome}` : "";
   const tipos = [...new Set(os.atividades.map((a) => a.tipoOs).filter((t) => t && pedeOrcamento(t)).map((t) => t!.nome))];
   const origem = textoDaOrigem({ origem: p.origem, tecnico: p.atividade?.tecnico?.nome ?? null, tipos });

@@ -16,6 +16,7 @@ import { CLIENTE, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { StatusPill, TOM_PRAZO } from "@/components/ui/status-pill";
 import { cn, formatarCpfCnpj, formatarDataHora } from "@/lib/utils";
 import { formatarDiaCivil, textoPrazo } from "@/lib/os/prazos";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { prazoEfetivo } from "@/lib/os/prazo-execucao";
 import { atendimentoDaOs } from "@/lib/atendimento/prazo";
 import type { CentralOs } from "@/lib/os/central";
@@ -79,7 +80,7 @@ export { ResumoDaOs } from "@/components/os/ficha/resumo-os";
 /** Dados do cliente: Cliente *, o quadro com o CPF/CNPJ e "Ver mais detalhes", Localização do cliente * e o Endereço da OS */
 export function DadosDoCliente({ os, onAtualizado }: { os: any; onAtualizado?: (parcial: any) => void }) {
   const cli = os.cliente ?? {};
-  const nome = cli.nomeFantasia ?? cli.nome ?? "";
+  const nome = nomeExibido(cli);
   const endCliente = enderecoPorExtenso(cli);
   const un = os.unidade;
   const endOs = enderecoPorExtenso(un);

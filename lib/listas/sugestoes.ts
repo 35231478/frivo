@@ -11,6 +11,7 @@ import { lerFiltros, montarWhere } from "@/lib/equipamento-listagem";
 import { lerFiltrosVeiculos, montarWhereVeiculos } from "@/lib/veiculo-listagem";
 import { lerFiltrosColaboradores, montarWhereColaboradores } from "@/lib/colaborador-listagem";
 import { MIN_LETRAS_BUSCA, ranquearSugestoes, type Sugestao } from "@/lib/listagem";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { whereEstoque } from "@/lib/estoque/servidor";
 import { dataBR, lerFiltrosPmoc, wherePmoc } from "@/lib/pmoc";
 import { formatarQtd } from "@/lib/estoque/regras";
@@ -98,7 +99,7 @@ export const SUGESTOES: Record<string, DefSugestao> = {
     buscar: async (empresaId, q) => (await p.pmoc.findMany({
       where: wherePmoc(empresaId, lerFiltrosPmoc({ busca: q })), select: { id: true, nome: true, dataExpiracao: true, cliente: { select: { nome: true, nomeFantasia: true } } },
       orderBy: [{ dataExpiracao: "asc" }, { id: "asc" }], take: CANDIDATOS,
-    })).map((x: any) => ({ id: x.id, rotulo: x.nome, detalhe: `${x.cliente?.nomeFantasia ?? x.cliente?.nome ?? ""} · vence ${dataBR(x.dataExpiracao)}`.trim(), href: `/pmoc/${x.id}` })),
+    })).map((x: any) => ({ id: x.id, rotulo: x.nome, detalhe: `${x.cliente ? nomeExibido(x.cliente) : ""} · vence ${dataBR(x.dataExpiracao)}`.trim(), href: `/pmoc/${x.id}` })),
   },
   "pedidos-compra": {
     modulo: "compras",
@@ -139,7 +140,7 @@ export const SUGESTOES: Record<string, DefSugestao> = {
       },
       select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } },
       orderBy: [{ criadoEm: "desc" }, { id: "asc" }], take: CANDIDATOS,
-    })).map((m: any) => ({ id: m.id, rotulo: m.numero, detalhe: m.cliente?.nomeFantasia ?? m.cliente?.nome ?? null, href: `/financeiro/faturas/${m.id}` })),
+    })).map((m: any) => ({ id: m.id, rotulo: m.numero, detalhe: m.cliente ? nomeExibido(m.cliente) : null, href: `/financeiro/faturas/${m.id}` })),
   },
 };
 

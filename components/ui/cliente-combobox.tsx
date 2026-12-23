@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { Plus, Search, ChevronDown, X } from "lucide-react";
 import { CadastroRapidoModal, usePodeCriar } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE } from "@/components/cadastro-rapido/definicoes";
@@ -70,7 +71,7 @@ export function filtrarClientes(clientes: readonly ClienteOpcao[], busca: string
     });
   });
   const inicio = palavras.join(" ");
-  const comeca = (c: ClienteOpcao) => semAcento(c.nomeFantasia ?? c.nome).startsWith(inicio) || semAcento(c.nome).startsWith(inicio);
+  const comeca = (c: ClienteOpcao) => semAcento(nomeExibido(c)).startsWith(inicio) || semAcento(c.nome).startsWith(inicio);
   const ordenados = [...achados.filter(comeca), ...achados.filter((c) => !comeca(c))];
   return { lista: ordenados.slice(0, CLIENTES_NA_BUSCA), restantes: Math.max(0, ordenados.length - CLIENTES_NA_BUSCA) };
 }
@@ -102,7 +103,7 @@ export function ClienteCombobox({ value, onChange, initialLabel, error, excluirI
   useEffect(() => {
     if (value && !selecionadoLabel) {
       const c = clientes.find((c) => c.id === value);
-      if (c) setSelecionadoLabel(c.nomeFantasia ?? c.nome);
+      if (c) setSelecionadoLabel(nomeExibido(c));
     }
   }, [clientes, value, selecionadoLabel]);
 
@@ -146,7 +147,7 @@ export function ClienteCombobox({ value, onChange, initialLabel, error, excluirI
   }
 
   function selecionar(c: ClienteOpcao) {
-    setSelecionadoLabel(c.nomeFantasia ?? c.nome);
+    setSelecionadoLabel(nomeExibido(c));
     setBusca("");
     setAberto(false);
     onChange(c.id, c);
@@ -213,7 +214,7 @@ export function ClienteCombobox({ value, onChange, initialLabel, error, excluirI
             </p>
           ) : (
             filtrados.map((c, i) => {
-              const label = c.nomeFantasia ?? c.nome;
+              const label = nomeExibido(c);
               return (
                 <button
                   key={c.id} id={idOpcao(i)} tabIndex={-1}

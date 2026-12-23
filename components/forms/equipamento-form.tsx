@@ -15,6 +15,7 @@ import { plural } from "@/lib/texto/plural";
 import { aliviarFotos } from "@/lib/imagem-cliente";
 import { AvisoSerieDuplicada } from "@/components/equipamentos/aviso-serie-duplicada";
 import { Bloco, Opcionais } from "@/components/ui/bloco-cadastro";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { MapaEndereco } from "@/components/ui/mapa-endereco";
 import { TipoBadge, TipoIcone } from "@/components/equipamentos/tipo-equipamento";
 import { StatusSelo } from "@/components/equipamentos/selos";
@@ -263,7 +264,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
 
   async function criarCliente(v: Record<string, string>): Promise<OpcaoCadastro> {
     const c = await CLIENTE.criar(v);
-    setClientes((lista) => [...lista, c].sort((x, y) => comparaNatural(x.nomeFantasia ?? x.nome, y.nomeFantasia ?? y.nome)));
+    setClientes((lista) => [...lista, c].sort((x, y) => comparaNatural(nomeExibido(x), nomeExibido(y))));
     return CLIENTE.opcao(c);
   }
 
@@ -404,7 +405,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, clienteIdInicial, 
   const nomeExibicao = form.nome || [form.marca, form.modelo].filter(Boolean).join(" ") || "Novo equipamento";
   const ativo = initialData?.ativo ?? true;
   const clienteNome = initialData?.unidade?.cliente
-    ? (initialData.unidade.cliente.nomeFantasia ?? initialData.unidade.cliente.nome)
+    ? (nomeExibido(initialData.unidade.cliente))
     : null;
   const localResumo = [clienteNome && clienteId === initialData?.unidade?.clienteId ? clienteNome : null, unidadeSel?.nome, form.setor, form.localizacao]
     .filter(Boolean).join(" › ");

@@ -12,6 +12,7 @@ import { GarantiaSelo, StatusSelo } from "@/components/equipamentos/selos";
 import { VisaoGeralEquipamento } from "@/components/equipamentos/visao-geral-equipamento";
 import type { VisaoGeralEquipamento as DadosVisaoGeral } from "@/lib/equipamento/visao-geral";
 import type { EventoHistorico } from "@/lib/equipamento-historico";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { situacaoGarantia, diasRestantesGarantia } from "@/lib/equipamento-garantia";
 import {
@@ -133,7 +134,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
   }, [abaInicial, temVisao]);
 
   const cliente = e.unidade?.cliente;
-  const clienteNome = cliente ? (cliente.nomeFantasia ?? cliente.nome) : null;
+  const clienteNome = cliente ? (nomeExibido(cliente)) : null;
   const titulo = e.nome ? e.nome : `${e.marca} ${e.modelo}`;
   // Os dois formatos: data URL antiga vai direto; "arquivo:" vira a rota que confere a permissão
   const fotos: string[] = srcsDasFotos(e.fotos, ROTA_FOTO.escritorio(e.id));

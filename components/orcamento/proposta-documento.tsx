@@ -6,6 +6,7 @@ import {
   aplicarVariaveis, LABELS_PERIODICIDADE,
 } from "@/lib/utils";
 import { TextoItemDocumento, type ItemDoc } from "@/components/orcamento/orcamento-documento";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { rotuloRt } from "@/lib/rt/registro";
 import { enderecoEmLinha, numeroFormalOrcamento, quantidadesAlinhadas } from "@/lib/orcamentos/proposta";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
@@ -89,7 +90,7 @@ const horas = (h: number) => `Em até ${h} ${h === 1 ? "hora" : "horas"}`;
 export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelTecnico, equipamentos = [] }: PropostaDocumentoProps) {
   const freqLabel = o.frequenciaContrato ? LABELS_PERIODICIDADE[o.frequenciaContrato] ?? o.frequenciaContrato : null;
   const vars: Record<string, string> = {
-    cliente_nome: cliente.nomeFantasia ?? cliente.nome,
+    cliente_nome: nomeExibido(cliente),
     valor_mensal: formatarMoeda(n(o.valorMensal)),
     vigencia: textoVigencia(o.vigenciaMeses),
     frequencia: freqLabel ?? "a definir",
@@ -131,7 +132,7 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
 
       <section className={`${SECAO} break-inside-avoid`} data-contratante>
         <h2 className={TITULO}>Contratante</h2>
-        <p className="font-semibold text-ink">{cliente.nomeFantasia ?? cliente.nome}</p>
+        <p className="font-semibold text-ink">{nomeExibido(cliente)}</p>
         {/* QA-18: a razão social embaixo só quando é outra (fantasia igual à razão: o nome uma vez) */}
         {cliente.nomeFantasia && cliente.nomeFantasia.trim() !== cliente.nome.trim() && <p className="text-xs text-ink-muted" data-contratante-razao>{cliente.nome}</p>}
         {cliente.cpfCnpj?.trim() && <p className="text-sm print:text-xs text-ink-muted">{rotuloDocumento(cliente.cpfCnpj)} {formatarCpfCnpj(cliente.cpfCnpj)}</p>}

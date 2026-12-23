@@ -15,6 +15,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil, partesBR } from "@/lib/fuso";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { faturamentoDaOrigem } from "@/lib/faturamento-os";
 import { FILTRO_A_FATURAR } from "@/lib/orcamentos/ciclo";
 
@@ -76,7 +77,7 @@ export async function itensAFaturar(empresaId: string, agora = new Date()): Prom
     if (valor <= 0) continue;
     const { mes, origem } = mesDaPrevisao(o.osGerada, agora);
     itens.push({
-      orcamentoId: o.id, codigo: o.codigo, nome: o.nome, clienteNome: o.cliente.nomeFantasia ?? o.cliente.nome,
+      orcamentoId: o.id, codigo: o.codigo, nome: o.nome, clienteNome: nomeExibido(o.cliente),
       valor, mes, origemMes: origem, osNumero: o.osGerada ? o.osGerada.chamadoNumero ?? o.osGerada.numero : null,
     });
   }

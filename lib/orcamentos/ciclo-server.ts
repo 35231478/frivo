@@ -6,6 +6,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { montarEmailHtml } from "@/lib/email-templates";
 import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { numeroFormalOrcamento } from "@/lib/orcamentos/proposta";
 import { DIAS_ORCAMENTO_VENCENDO_PADRAO, ehRobo } from "@/lib/orcamentos/ciclo";
@@ -90,7 +91,7 @@ export async function avisarResponsavel(orcamentoId: string, resposta: "APROVADO
     });
     if (!o?.criadoPor?.email || o.criadoPor.ativo === false) return { ok: false, erro: "Sem responsável com e-mail." };
     const numero = numeroFormalOrcamento(o.codigo);
-    const cliente = o.cliente.nomeFantasia ?? o.cliente.nome;
+    const cliente = nomeExibido(o.cliente);
     const aprovou = resposta === "APROVADO";
     const botao = { botaoLabel: "Abrir o orçamento", botaoUrl: `${baseUrl()}/orcamentos/${o.id}` };
     const empresa = empresaDoEmail(o.empresa);

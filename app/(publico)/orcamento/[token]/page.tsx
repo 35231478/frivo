@@ -10,6 +10,7 @@ import { PropostaDocumento } from "@/components/orcamento/proposta-documento";
 import { RespostaPublica } from "@/components/orcamento/resposta-publica";
 import { LABELS_STATUS_ORCAMENTO, CLASSE_STATUS_ORCAMENTO, formatarData, cn } from "@/lib/utils";
 import { AlertTriangle, CheckCircle2, MessageSquareText, Printer, XCircle } from "lucide-react";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { ehAberturaDaPagina, etapaCiclo, ipDaRequisicao } from "@/lib/orcamentos/ciclo";
@@ -188,7 +189,7 @@ export default async function OrcamentoPublicoPage({
 
       <footer className="bg-white border-t border-surface-border py-6 text-center text-xs text-ink-subtle print:hidden">
         <p>
-          {orcamento.empresa.nomeFantasia ?? orcamento.empresa.nome}
+          {nomeExibido(orcamento.empresa)}
           {orcamento.empresa.email && ` · ${orcamento.empresa.email}`}
         </p>
         <p className="mt-1">Documento eletrônico</p>

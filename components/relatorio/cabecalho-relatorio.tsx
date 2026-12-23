@@ -1,6 +1,7 @@
 import { formatarCep } from "@/lib/cep";
 import { numeroArt } from "@/lib/arts/rotulo";
 import { comparaNatural } from "@/lib/utils";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
 import type { PmocDaOs, RtRelatorio } from "@/lib/pmoc-rt-relatorio";
 import { documentoParaMostrar } from "@/lib/documento";
@@ -83,7 +84,7 @@ export function DadosClienteContrato({ cliente, contrato, pmoc, localizacao }: {
         )}
         <div className="min-w-0">
           <p className="text-xs uppercase tracking-wider text-ink-muted">Cliente</p>
-          <p className="font-semibold text-ink">{cliente.nomeFantasia ?? cliente.nome}</p>
+          <p className="font-semibold text-ink">{nomeExibido(cliente)}</p>
           {docCliente && <p className="text-sm text-ink-muted" data-documento-cliente>{docCliente.rotulo} {docCliente.valor}</p>}
           {localizacao ? (
             (localizacao.nome || localizacao.endereco) && (

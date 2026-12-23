@@ -10,6 +10,7 @@ import { lerPeriodo, periodoTela, type Periodo, type PeriodoTela } from "@/lib/p
 import { um, type ParamsUrl } from "@/lib/listagem";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { faixaDaColuna, FORNECEDOR_DA_CONTA, type Db } from "@/lib/financeiro/movimentos-server";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { noPeriodo, hrefDetalhePagar } from "@/lib/financeiro/movimentos";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
@@ -21,7 +22,7 @@ import {
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 import { juntarFolhaDasBaixas } from "@/lib/financeiro/sigilo-folha";
 
-const nomeCliente = (c: { nome: string; nomeFantasia: string | null } | null) => (c ? c.nomeFantasia ?? c.nome : "");
+const nomeCliente = (c: { nome: string; nomeFantasia: string | null } | null) => (c ? nomeExibido(c) : "");
 
 /** As baixas do lado no período (antes do filtro de conta) */
 export async function baixasDoPeriodo(

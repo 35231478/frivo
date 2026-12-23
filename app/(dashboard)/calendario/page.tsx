@@ -12,6 +12,7 @@ import { ESTILO_GRUPO, LARGURA_BARRA, type GrupoStatus } from "@/lib/calendario/
 import { CalendarioPainel } from "@/components/calendario/calendario-painel";
 import type { CelulaDia, CardOs } from "@/components/calendario/calendario-grid";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { temModulo } from "@/lib/modulos/servidor";
 import { entraNoAtendimento, papelNoAtendimento } from "@/lib/whatsapp/atendimento";
 import { contadorDaCaixa } from "@/lib/whatsapp/atendimento-server";
@@ -145,7 +146,7 @@ export default async function CalendarioPage({
   const foto = (id: string | null | undefined) => (id ? fotos.get(id) ?? null : null);
   // Os filtros de cliente e de local: os que têm OS no período (o filtro age sobre elas) e o já escolhido
   const porId = <T extends { id: string }>(l: T[]) => [...new Map(l.map((x) => [x.id, x])).values()];
-  const clientes = porId([...ordens.map((o) => o.cliente), ...filtradosFora[0]]).sort((a, b) => (a.nomeFantasia ?? a.nome).localeCompare(b.nomeFantasia ?? b.nome, "pt-BR"));
+  const clientes = porId([...ordens.map((o) => o.cliente), ...filtradosFora[0]]).sort((a, b) => (nomeExibido(a)).localeCompare(nomeExibido(b), "pt-BR"));
   const unidades = porId([...ordens.flatMap((o) => (o.unidade ? [{ ...o.unidade, clienteId: o.cliente.id }] : [])), ...filtradosFora[1]]).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   // Monta os cards e os posiciona por dia (preferindo a atividade agendada; senão a previsão)
   const eventosPorDia: Record<string, CardOs[]> = {};
@@ -185,7 +186,7 @@ export default async function CalendarioPage({
         clienteId: os.cliente.id,
         tecnicoId: ativ?.tecnico?.id ?? null,
         tipoOsId: ativ?.tipoOs?.id ?? null,
-        clienteCurto: os.cliente.nomeFantasia ?? os.cliente.nome,
+        clienteCurto: nomeExibido(os.cliente),
         clienteCompleto: os.cliente.nome,
         unidadeId: os.unidade?.id ?? null,
         unidade: os.unidade?.nome ?? null,

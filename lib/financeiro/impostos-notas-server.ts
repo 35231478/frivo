@@ -6,6 +6,7 @@
 import { prisma } from "@/lib/prisma";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { chaveDiaBR } from "@/lib/fuso";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { faixaDaColuna, type Db } from "@/lib/financeiro/movimentos-server";
 import { RETENCOES } from "@/lib/financeiro/retencoes";
@@ -53,7 +54,7 @@ export async function impostosNotasDaEmpresa(empresaId: string, sp: Sp, agora: D
     }
     return {
       id: n.id, numero: n.numero, dia: chaveDiaBR(n.autorizadaEm ?? n.criadoEm), clienteId: n.clienteId,
-      cliente: n.cliente.nomeFantasia ?? n.cliente.nome ?? n.tomadorNome,
+      cliente: nomeExibido(n.cliente),
       fatura: m ? { id: m.id, rotulo: rotuloMedicao(m) } : null,
       valorServicos: Number(n.valorServicos), valorDesconto: Number(n.valorDesconto), aliquotaIss: n.aliquotaIss == null ? null : Number(n.aliquotaIss),
       issRetido: n.issRetido, federais,

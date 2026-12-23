@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { BotaoImprimir } from "@/components/compras/botao-imprimir";
 import { formatarCpfCnpj, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { rotuloDocumento } from "@/lib/documento";
@@ -63,7 +64,7 @@ export default async function ReciboPage({ params }: { params: Promise<{ id: str
   const pago = valoresDoRecibo(conta);
   const valor = pago.total;
   const origem = origemComLink({ ...conta, medicaoNumero: conta.medicao?.numero, medicaoAvulsa: conta.medicao?.avulsa, orcamentoCodigo: conta.orcamento?.codigo, contratoNumero: conta.contrato?.numero, projetoNumero: conta.projeto?.numero, projetoMedicaoNumero: conta.projetoMedicao?.numero ?? null });
-  const pagador = conta.cliente.nomeFantasia ?? conta.cliente.nome;
+  const pagador = nomeExibido(conta.cliente);
   const doc = conta.clienteCnpj ?? conta.cliente.cpfCnpj;
   const recebidoEm = conta.dataRecebimento ?? conta.atualizadoEm;
   const cidade = empresa.cidade ? `${empresa.cidade}${empresa.estado ? `/${empresa.estado}` : ""}, ` : "";

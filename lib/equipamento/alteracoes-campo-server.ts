@@ -13,6 +13,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { tiposParaCadastro } from "@/lib/execucao/cadastro-campo";
@@ -200,7 +201,7 @@ export async function listarAlteracoes(empresaId: string, f: { situacao?: "pende
       os: l.ordemServico ? { id: l.ordemServico.id, numero: l.ordemServico.numero } : null,
       equipamento: {
         id: e.id, titulo: tituloDoEquipamento(e),
-        cliente: e.unidade.cliente.nomeFantasia ?? e.unidade.cliente.nome, unidade: e.unidade.nome,
+        cliente: nomeExibido(e.unidade.cliente), unidade: e.unidade.nome,
         local: [e.setor, e.localizacao].map(valorLimpo).filter(Boolean).join(" · ") || null,
       },
     };
