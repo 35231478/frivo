@@ -7,6 +7,7 @@ import { precisaAtivarDoisFatores } from "@/lib/acesso/dois-fatores-obrigatorio"
 import { emModoTecnico } from "@/lib/tecnico/modo";
 import { colaboradorDaSessaoEncerrado } from "@/lib/acesso/colaborador-da-sessao";
 import { codigoDaSessao, sessaoFoiEncerrada } from "@/lib/acesso/sessoes-encerradas";
+import { ASSINATURA_DA_SESSAO, assinaturaBloqueadaDe } from "@/lib/assinatura/acesso-sessao";
 
 /**
  * Sessão (JWT) x cadastro atual: o token é assinado no login e valeria até expirar, mesmo com o
@@ -21,7 +22,8 @@ import { codigoDaSessao, sessaoFoiEncerrada } from "@/lib/acesso/sessoes-encerra
 /** O colaborador que o token traz (o do app do técnico), se trouxer */
 const tecnicoDoToken = (token: JWT | null) => (typeof token?.tecnicoId === "string" && token.tecnicoId ? token.tecnicoId : null);
 
-const EMPRESA_DA_SESSAO = { ativo: true, configuracao: { select: { appUmDispositivo: true } } } as const;
+// Assinatura do Frivo: a situação e a fatura em aberto mais antiga vêm na mesma consulta da empresa (lib/assinatura/acesso-sessao)
+const EMPRESA_DA_SESSAO = { ativo: true, configuracao: { select: { appUmDispositivo: true } }, assinaturaFrivo: ASSINATURA_DA_SESSAO } as const;
 const lerEmpresa = (id: string) => prisma.empresa.findUnique({ where: { id }, select: EMPRESA_DA_SESSAO });
 
 /**
@@ -88,10 +90,14 @@ export async function conferirTokenAtivo(token: JWT | null, acabouDeEntrar: bool
   // exigência ligada já encerrou a sessão (motivoDoEncerramento); aqui sobra o caso contrário: a exigência saiu do
   // perfil (ou a pessoa ligou o 2FA em outro aparelho) e a marca sai do cookie, que o navegador regrava
   const ativarDoisFatores = u.ativarDoisFatores;
-  const mudou = acessoMudou(token, acesso) || (token.ativarDoisFatores === true) !== ativarDoisFatores;
+  // Assinatura do Frivo em atraso depois da carência (lib/assinatura/bloqueio): a marca é a do cadastro de agora. Mudou
+  // (venceu a carência, ou pagou): o cookie é regravado, como na troca de permissão, sem derrubar a sessão de ninguém
+  const assinaturaBloqueada = assinaturaBloqueadaDe(u.empresa.assinaturaFrivo);
+  const mudou = acessoMudou(token, acesso) || (token.ativarDoisFatores === true) !== ativarDoisFatores
+    || (token.assinaturaBloqueada === true) !== assinaturaBloqueada;
   // A troca pendente também é a do cadastro de agora (a troca pela própria pessoa limpa; o cookie
   // desta sessão é regravado na hora pela rota da troca, e as outras sessões caem pela senha nova)
-  return { ...token, fs: atual, ...acesso, acessoMudou: mudou, trocarSenha: u.trocarSenha === true, ativarDoisFatores };
+  return { ...token, fs: atual, ...acesso, acessoMudou: mudou, trocarSenha: u.trocarSenha === true, ativarDoisFatores, assinaturaBloqueada };
 }
 
 type Cadastro = Exclude<Awaited<ReturnType<typeof lerUsuario>>, null>;
