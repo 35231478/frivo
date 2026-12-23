@@ -560,10 +560,13 @@ export function condPeriodoCriacao(p: Periodo) {
   return { criadoEm: { ...(p.gte && { gte: p.gte }), ...(p.lt && { lt: p.lt }) } };
 }
 
-/** O período de Orçamentos e vendas pela DATA do registro (dia civil): a da venda ou a do orçamento */
+/**
+ * O período de Orçamentos e vendas pela DATA do registro (dia civil): a da venda ou a do orçamento. O registro de antes
+ * da coluna tem a data vazia: vale a da criação, a mesma que a lista mostra.
+ */
 export function condPeriodoOrcamentos(p: Periodo) {
   const faixa = faixaDiaCivil(p);
-  return faixa ? { dataOrcamento: faixa } : null;
+  return faixa ? { OR: [{ dataOrcamento: faixa }, { dataOrcamento: null, ...condPeriodoCriacao(p) }] } : null;
 }
 
 /**

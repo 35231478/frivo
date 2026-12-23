@@ -77,10 +77,10 @@ describe.skipIf(!URL_PG)("Orçamentos — período e cards de funil (PostgreSQL 
       { id: "c9", empresaId: "e2", nome: "Da outra", cpfCnpj: "33444555000100" },
     ] });
     let n = 0;
-    // A lista usa a data do orçamento (o dia de Brasília em que nasceu, como o SQL preenche os antigos)
+    // A lista usa a data do orçamento; a maioria aqui tem a data VAZIA (os de antes da coluna): vale o dia da criação em Brasília
     const orc = (id: string, criadoEm: string, total: number, status: string, extra: Record<string, unknown> = {}) => ({
       id, empresaId: "e1", codigo: `ORC-2026-${String(++n).padStart(4, "0")}`, nome: `Orçamento ${id}`, clienteId: "c1", criadoPorId: "u1",
-      tokenPublico: `tok-${id}`, criadoEm: new Date(criadoEm), dataOrcamento: diaBR(criadoEm), totalGeral: total, totalServicos: total, status,
+      tokenPublico: `tok-${id}`, criadoEm: new Date(criadoEm), dataOrcamento: n % 4 ? null : diaBR(criadoEm), totalGeral: total, totalServicos: total, status,
       validadeEm: dia("2026-11-30"), ...extra,
     });
     await prisma.orcamento.createMany({ data: [

@@ -179,17 +179,37 @@ describe.skipIf(!URL_PG)("Editar a venda aprovada (PostgreSQL real)", () => {
     expect(Number((await orc(velha)).totalGeral)).toBe(1000);
   });
 
-  it("a lista filtra e ordena pela data do orçamento ou da venda; o SQL preenche os antigos", async () => {
+  it("a lista filtra e ordena pela data; com ela vazia (registro antigo) vale a da criação, e só o arquivo à parte preenche", async () => {
     const a = (await criar({ dataOrcamento: "2025-03-02" })).json.id, b = (await criar({ dataVenda: "2025-03-20", parcelasPlano: null })).json.id;
+    const x = (await criar()).json.id, y = (await criar()).json.id;
     const { whereListaOrcamentos } = await import("@/lib/listas/filtros");
     const { lerPeriodo } = await import("@/lib/periodo");
-    const { ORDEM_PADRAO_ORCAMENTOS } = await import("@/lib/listas/ordenacao");
-    const sp = { de: "2025-03-01", ate: "2025-03-31", periodo: "intervalo" };
-    const lista = async () => (await prisma.orcamento.findMany({ where: whereListaOrcamentos("e1", sp as any, lerPeriodo(sp)), orderBy: ORDEM_PADRAO_ORCAMENTOS as any })).map((x: any) => x.id);
-    expect(await lista()).toEqual([b, a]);
-    await prisma.$executeRawUnsafe(`UPDATE orcamentos SET data_orcamento = NULL, criado_em = '2024-05-01 01:30:00' WHERE id = '${a}'`);
-    execFileSync("psql", [URL_PG!, "-v", "ON_ERROR_STOP=1", "-q", "-f", path.join(RAIZ, "prisma/sql/2027-07-07_venda_data_natureza.sql")], { env: { ...process.env, PGOPTIONS: `--search_path=${SCHEMA} --client_min_messages=warning` }, stdio: "pipe" });
-    expect(dia((await orc(a)).dataOrcamento)).toBe("2024-04-30"); // 22h30 de Brasília do dia anterior
+    const { ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS } = await import("@/lib/listas/ordenacao");
+    const lista = async (de: string, ate: string, orderBy: any = ORDEM_PADRAO_ORCAMENTOS) => {
+      const sp = { de, ate, periodo: "intervalo" };
+      return (await prisma.orcamento.findMany({ where: whereListaOrcamentos("e1", sp as any, lerPeriodo(sp)), orderBy })).map((o: any) => o.id);
+    };
+    expect(await lista("2025-03-01", "2025-03-31")).toEqual([b, a]);
+    // 22h30 do dia 30/04 em Brasília e 10h de 15/04
+    await prisma.$executeRawUnsafe(`UPDATE orcamentos SET data_orcamento = NULL, criado_em = '2024-05-01 01:30:00' WHERE id = '${x}'`);
+    await prisma.$executeRawUnsafe(`UPDATE orcamentos SET data_orcamento = NULL, criado_em = '2024-04-15 13:00:00' WHERE id = '${y}'`);
+    expect(await lista("2024-04-01", "2024-04-30")).toEqual([x, y]);
+    expect(await lista("2024-05-01", "2024-05-31")).toEqual([]);
+    expect(await lista("2024-04-01", "2025-03-31")).toEqual([b, a, x, y]);
+    expect(await lista("2024-04-01", "2025-03-31", ORDEM_ORCAMENTOS.data("asc"))).toEqual([y, x, a, b]);
+    // Editar o antigo abre com a data da criação, não com a de hoje
+    const { vendaInicial } = await import("@/lib/orcamentos/venda-server");
+    expect(vendaInicial(await orc(x)).dataOrcamento).toBe("2024-04-30");
+    // O SQL que cria a coluna não toca em dado; o de preencher grava a mesma data que a tela já mostrava
+    const rodar = (f: string) => execFileSync("psql", [URL_PG!, "-v", "ON_ERROR_STOP=1", "-q", "-f", path.join(RAIZ, "prisma/sql", f)], { env: { ...process.env, PGOPTIONS: `--search_path=${SCHEMA} --client_min_messages=warning` }, stdio: "pipe" });
+    rodar("2027-07-07_venda_data_natureza.sql");
+    expect((await orc(x)).dataOrcamento).toBeNull();
+    const antes = (await orc(x)).atualizadoEm.getTime();
+    for (let i = 0; i < 2; i++) rodar("2027-07-07_venda_data_natureza_preencher.sql");
+    expect(dia((await orc(x)).dataOrcamento)).toBe("2024-04-30");
+    expect((await orc(x)).atualizadoEm.getTime()).toBe(antes);
+    expect(dia((await orc(a)).dataOrcamento)).toBe("2025-03-02");
+    expect(await lista("2024-04-01", "2025-03-31")).toEqual([b, a, x, y]);
   });
 
   it("enviar a venda aprovada registra o envio e não muda a situação; o orçamento aprovado continua recusado", async () => {

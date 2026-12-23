@@ -11,7 +11,7 @@ import { espiarProximo } from "@/lib/numeracao-server";
 import { formaRecebimentoDoOrcamento } from "@/lib/orcamentos/forma-pagamento";
 import { lerPlano, planoNoTotal } from "@/lib/orcamentos/venda";
 import type { OrcamentoInput } from "@/lib/validations";
-import { chaveDiaCivil } from "@/lib/fuso";
+import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
 
 interface VendaGravada { categoriaId: string | null; centroCustoId: string | null; contaBancariaId: string | null; naturezaId?: string | null }
 
@@ -98,8 +98,8 @@ export async function vendaParaOFormulario(empresaId: string, p: { vendedorId: s
 export type VendaDoFormulario = Awaited<ReturnType<typeof vendaParaOFormulario>>;
 
 /** Os campos da venda no formato do formulário (editar e clonar) */
-export const vendaInicial = (o: VendaDoOrcamento & { parcelasPlano: unknown; observacaoNota: string | null; dataOrcamento: Date | null }) => ({
+export const vendaInicial = (o: VendaDoOrcamento & { parcelasPlano: unknown; observacaoNota: string | null; dataOrcamento: Date | null; criadoEm: Date }) => ({
   dataVenda: o.dataVenda ? chaveDiaCivil(o.dataVenda) : null, categoriaId: o.categoriaId, centroCustoId: o.centroCustoId, contaBancariaId: o.contaBancariaId,
-  dataOrcamento: o.dataOrcamento ? chaveDiaCivil(o.dataOrcamento) : null, naturezaId: o.naturezaId ?? null,
+  dataOrcamento: o.dataOrcamento ? chaveDiaCivil(o.dataOrcamento) : chaveDiaBR(o.criadoEm), naturezaId: o.naturezaId ?? null,
   parcelasPlano: lerPlano(o.parcelasPlano), observacaoPagamento: o.observacaoPagamento, observacaoNota: o.observacaoNota,
 });
