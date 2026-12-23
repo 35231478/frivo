@@ -397,6 +397,10 @@ describe.skipIf(!URL_PG)("COM-1.2 — comissão sobre contrato (PostgreSQL real)
     } finally {
       await prisma.comissaoRegra.updateMany({ where: { id: { in: ativas.map((x: any) => x.id) } }, data: { ativo: true } });
     }
+    // E quem assume depois de alguém sem regra ganha a dele, com o que já entrou
+    expect((await chamar("contratos/[id]/vendedor", "PATCH", { id }, { vendedorId: "uP", motivo: "Paula de volta" })).status).toBe(200);
+    expect((await prisma.comissao.findMany({ where: { contratoId: id, papel: "VENDEDOR" } })).map((x: any) => [x.usuarioId, Number(x.valor)])).toEqual([["uP", 50], ["uP", 50], ["uP", 50]]);
+    expect(await liberado(id)).toBe(50);
   });
 
   it("contrato de antes (sem vendedor) não gera nada, nem ao reativar; isolamento entre empresas", async () => {

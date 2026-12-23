@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, History, Loader2, Lock, LockOpen, Trophy } from "lucide-react";
 import { cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { toast } from "@/components/ui/avisos";
@@ -41,14 +41,20 @@ export function FechamentoDesempenho({ mesInicial, mesAtual, pode }: { mesInicia
   const [reabrindo, setReabrindo] = useState(false);
   const [vendo, setVendo] = useState<FechamentoResumo | null>(null);
 
+  // Trocar de mês duas vezes seguidas: só a resposta do último pedido vale (a do mês anterior podia chegar depois)
+  const pedido = useRef(0);
+  const [versao, setVersao] = useState(0);
   const carregar = useCallback(async (competencia: string) => {
+    const este = ++pedido.current;
     setErro("");
     try {
       const r = await fetch(`/api/desempenho/fechamentos?mes=${competencia}`);
       const d = await r.json().catch(() => ({}));
+      if (este !== pedido.current) return;
       if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar o fechamento."); return; }
       setDados(d);
-    } catch { setErro("Sem conexão. Tente de novo."); }
+      setVersao((v) => v + 1);
+    } catch { if (este === pedido.current) setErro("Sem conexão. Tente de novo."); }
   }, []);
   useEffect(() => { setDados(null); void carregar(mes); }, [carregar, mes]);
   const aposMudar = () => { setFechando(false); setReabrindo(false); void carregar(mes); };
@@ -91,8 +97,8 @@ export function FechamentoDesempenho({ mesInicial, mesAtual, pode }: { mesInicia
 
           <TabelaDaFolha folha={previa.folha} definitiva={!!fechado} comissoes={previa.comissoes} reembolsos={previa.reembolsos} />
           {/* COM-2: o retorno no mesmo equipamento segura a comissão do técnico até alguém decidir */}
-          {previa.comissoes && <RevisoesDeComissao />}
-          {previa.comissoes && <RelatorioDeComissoes key={mes} mes={mes} />}
+          {previa.comissoes && <RevisoesDeComissao aoDecidir={() => carregar(mes)} />}
+          {previa.comissoes && <RelatorioDeComissoes key={`${mes}-${versao}`} mes={mes} />}
           <Premiados premios={previa.premios} definitivo={!!fechado} />
           <Historico historico={dados.historico} aoVer={setVendo} />
         </>
@@ -259,7 +265,7 @@ function Historico({ historico, aoVer }: { historico: FechamentoResumo[]; aoVer:
                 )}
               </span>
               <StatusPill tom={f.situacao === "FECHADO" ? "ok" : "previsto"} tamanho="sm">{f.situacao === "FECHADO" ? "Fechado" : "Reaberto"}</StatusPill>
-              <span className="w-28 text-right text-sm font-semibold text-ink tabular-nums" data-historico-total>{formatarMoeda(f.total)}</span>
+              <span className="w-28 text-right text-sm font-semibold text-ink tabular-nums" data-historico-total>{formatarMoeda(Math.round((f.total + (f.totalComissao ?? 0)) * 100) / 100)}</span>
               <Button type="button" variant="ghost" size="sm" onClick={() => aoVer(f)} data-ver-folha>Ver folha</Button>
             </li>
           ))}

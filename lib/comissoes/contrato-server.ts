@@ -322,11 +322,11 @@ export const MSG_MESMO_VENDEDOR_CONTRATO = "Este já é o vendedor do contrato."
  * TROCA o vendedor do contrato (só quem tem "Trocar vendedor": a rota confere), com o motivo no histórico do contrato.
  * Como no orçamento (COM-1.1), na MESMA TRANSAÇÃO: o que foi liberado para o antigo é ESTORNADO, a comissão dele fica
  * "substituída" (histórico) e o novo ganha a dele nos mesmos ciclos (regras de hoje). Algo já pago (fechamento
- * FECHADO) recusa a troca. Contrato sem comissão (de antes da COM-1.2, por exemplo) só troca o vendedor.
+ * FECHADO) recusa a troca. Contrato de antes da COM-1.2 só troca o vendedor.
  */
 export async function trocarVendedorDoContrato(o: { empresaId: string; contratoId: string; vendedorId: string; motivo: string; quem: { id: string; nome: string } }):
   Promise<{ ok: true; vendedor: { id: string; nome: string } } | { ok: false; status: number; erro: string }> {
-  const ct = await prisma.contrato.findFirst({ where: { id: o.contratoId, empresaId: o.empresaId }, select: { id: true, status: true, vendedorId: true, vendedor: { select: { nome: true } } } });
+  const ct = await prisma.contrato.findFirst({ where: { id: o.contratoId, empresaId: o.empresaId }, select: { id: true, status: true, criadoEm: true, vendedorId: true, vendedor: { select: { nome: true } } } });
   if (!ct) return { ok: false, status: 404, erro: "Contrato não encontrado" };
   const novo = await prisma.usuario.findFirst({ where: { id: o.vendedorId, empresaId: o.empresaId, ativo: true }, select: { id: true, nome: true } });
   if (!novo) return { ok: false, status: 400, erro: MSG_VENDEDOR_INVALIDO };
@@ -347,8 +347,14 @@ export async function trocarVendedorDoContrato(o: { empresaId: string; contratoI
       },
     });
     const antigas = await tx.comissao.findMany({ where: { empresaId: o.empresaId, contratoId: ct.id, ...valendo }, select: { id: true, usuarioId: true, cicloInicio: true, lancamentos: { select: { valor: true } } } });
-    if (!antigas.length) return null;
     const agora = new Date();
+    if (!antigas.length) {
+      // O vendedor de antes não tinha regra: o novo ganha a dele, no ciclo do fechamento. O contrato sem vendedor ou de
+      // antes da primeira regra de contrato continua sem (nada retroativo)
+      const regra = await tx.comissaoRegra.findFirst({ where: { empresaId: o.empresaId, sobreTipo: "CONTRATOS" }, orderBy: { criadoEm: "asc" }, select: { criadoEm: true } });
+      if (ct.vendedorId && regra && regra.criadoEm <= ct.criadoEm) await gerarComissoesDoContrato(o.empresaId, ct.id, { tx, agora });
+      return null;
+    }
     const comMovimento = antigas.filter((c) => c.lancamentos.length);
     await tx.comissao.deleteMany({ where: { id: { in: antigas.filter((c) => !c.lancamentos.length).map((c) => c.id) } } });
     const estornos = comMovimento
