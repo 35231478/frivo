@@ -3,13 +3,14 @@
  *
  * Os valores são os gravados no orçamento (lib/orcamentos/calculo): serviços + produtos + despesas = total. Aprovado é o
  * aprovado e o convertido em OS ou contrato, como na Situação dos orçamentos. O dia é o da resposta do cliente (ou da
- * aprovação pela equipe); o antigo, sem essa data, fica no dia em que foi criado.
+ * aprovação pela equipe); na venda direta, a data da venda, a mesma da lista de vendas e das contas a receber, e não o dia
+ * em que foi digitada. O antigo, sem essa data, fica no dia em que foi criado.
  *
  * Só para quem vê orçamentos (./acesso). "Ver só os próprios" e o técnico: só os orçamentos de que a pessoa é vendedora.
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { chaveDiaBR } from "@/lib/fuso";
+import { chaveDiaBR, hojeDiaCivil, inicioDiaBR } from "@/lib/fuso";
 import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { filtroOrcamentos } from "@/lib/escopo/proprios";
 import type { ListaOrcamento, RecorteLista } from "./abas";
@@ -31,7 +32,16 @@ const somar = (l: readonly OrcamentoLido[], campo: keyof ValoresOrcamento) => l.
 /** Os valores em centavos, para a soma fechar */
 interface OrcamentoLido extends ValoresOrcamento { id: string; em: Date }
 
-const respondidoEm = (campo: "assinadoEm" | "recusadoEm", faixa: Faixa): Prisma.OrcamentoWhereInput => (faixa ? { OR: [{ [campo]: faixa }, { [campo]: null, criadoEm: faixa }] } : {});
+const respondidoEm = (campo: "assinadoEm" | "recusadoEm", faixa: Faixa): Prisma.OrcamentoWhereInput => {
+  if (!faixa) return {};
+  const resposta: Prisma.OrcamentoWhereInput = { OR: [{ [campo]: faixa }, { [campo]: null, criadoEm: faixa }] };
+  if (campo === "recusadoEm") return resposta;
+  // A data da venda é um dia do calendário (sem hora): a faixa vira dias
+  const dias = { ...(faixa.gte && { gte: hojeDiaCivil(faixa.gte) }), ...(faixa.lt && { lt: hojeDiaCivil(faixa.lt) }) };
+  return { OR: [{ dataVenda: dias }, { dataVenda: null, ...resposta }] };
+};
+/** O dia do orçamento aprovado: o da venda (à meia-noite de Brasília) ou o da resposta */
+const vendidoEm = (o: { dataVenda: Date | null; assinadoEm: Date | null }) => (o.dataVenda ? inicioDiaBR(o.dataVenda.getUTCFullYear(), o.dataVenda.getUTCMonth(), o.dataVenda.getUTCDate()) : o.assinadoEm);
 
 async function lerOrcamentos(ctx: ContextoRelatorio, lista: ListaOrcamento, em: string | null): Promise<OrcamentoLido[]> {
   const { clienteId, periodo } = ctx.filtros;
@@ -49,10 +59,10 @@ async function lerOrcamentos(ctx: ContextoRelatorio, lista: ListaOrcamento, em: 
         lista === "orc-produtos" ? { totalProdutos: { gt: 0 } } : lista === "orc-servicos" ? { totalServicos: { gt: 0 } } : lista === "orc-despesas" ? { totalDespesas: { gt: 0 } } : {},
       ],
     },
-    orderBy: { id: "asc" }, select: { id: true, assinadoEm: true, recusadoEm: true, criadoEm: true, totalGeral: true, totalProdutos: true, totalServicos: true, totalDespesas: true }, ...j,
+    orderBy: { id: "asc" }, select: { id: true, dataVenda: true, assinadoEm: true, recusadoEm: true, criadoEm: true, totalGeral: true, totalProdutos: true, totalServicos: true, totalDespesas: true }, ...j,
   }));
   return lidos.map((o) => ({
-    id: o.id, em: (recusados ? o.recusadoEm : o.assinadoEm) ?? o.criadoEm, total: cent(o.totalGeral), produtos: cent(o.totalProdutos), servicos: cent(o.totalServicos), despesas: cent(o.totalDespesas),
+    id: o.id, em: (recusados ? o.recusadoEm : vendidoEm(o)) ?? o.criadoEm, total: cent(o.totalGeral), produtos: cent(o.totalProdutos), servicos: cent(o.totalServicos), despesas: cent(o.totalDespesas),
   })).sort((a, b) => b.em.getTime() - a.em.getTime() || a.id.localeCompare(b.id));
 }
 

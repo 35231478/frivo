@@ -27,11 +27,11 @@ export function faltaTabela(e: unknown): boolean {
 /* ───────────────────────── Armazenamento ───────────────────────── */
 
 /**
- * Onde o tamanho de cada arquivo guardado fica gravado (tabela, coluna). Ficam de fora o histórico do laudo (aponta
+ * Onde o tamanho de cada arquivo guardado fica gravado (tabela, coluna; e a data, quando não é criado_em). Ficam de fora o histórico do laudo (aponta
  * para arquivos que podem ser os mesmos do laudo) e os envios de relatório e do pacote do contador (o arquivo vai
  * no e-mail, não fica guardado). Fotos do equipamento, assinatura do técnico e foto de despesa não gravam tamanho.
  */
-export const FONTES_ARQUIVO: [tabela: string, coluna: string][] = [
+export const FONTES_ARQUIVO: [tabela: string, coluna: string, data?: string][] = [
   ["anexos_clientes", "tamanho"], ["anexos_contrato", "tamanho"], ["fotos_atendimento", "tamanho"],
   ["servicos_adicionais_fotos", "tamanho"], ["os_comentarios_fotos", "tamanho"], ["os_comentario_anexos", "tamanho"],
   ["orcamento_anexos", "tamanho"], ["orcamento_ia_documentos", "tamanho"], ["conta_receber_anexos", "tamanho"],
@@ -39,26 +39,34 @@ export const FONTES_ARQUIVO: [tabela: string, coluna: string][] = [
   ["laudos_qualidade_ar", "arquivo_tamanho"], ["pmoc_ocorrencias", "anexo_tamanho"], ["anotacao_imagens", "tamanho"],
   ["projeto_documentos", "arquivo_tamanho"], ["whatsapp_mensagens", "midia_tamanho"], ["relatorio_pdfs", "tamanho"],
   ["relatorio_os_pdfs", "tamanho"], ["documentos_empresa", "arquivo_tamanho"], ["licitacoes", "arquivo_tamanho"],
+  ["unidade_anexos", "tamanho"], ["produto_fotos", "tamanho"], ["transferencia_conta_anexos", "tamanho"], ["pedido_compra_anexos", "tamanho"],
+  ["manuais_equipamento", "arquivo_tamanho"], ["documentos_importados", "tamanho"], ["exportacoes_dados_partes", "tamanho"],
+  // O anexo excluído continua guardado (dá para desfazer) até a limpeza
+  ["anexos_excluidos", "tamanho", "excluido_em"],
 ];
 
 /**
  * Bytes guardados por empresa, de tudo o que foi criado antes de `ate`. Só entram as tabelas e colunas que existem
- * no banco: uma tabela cujo SQL ainda não foi aplicado fica de fora em vez de derrubar a soma inteira.
+ * no banco: uma tabela cujo SQL ainda não foi aplicado fica de fora em vez de derrubar a soma inteira. O mesmo arquivo
+ * apontado por duas tabelas (o documento importado que virou anexo da conta) tem a mesma chave e conta uma vez só.
  */
 async function bytesPorEmpresa(ate: Date): Promise<Map<string, number>> {
   const existentes = await prisma.$queryRawUnsafe<{ t: string; c: string }[]>(
     `SELECT table_name AS t, column_name AS c FROM information_schema.columns WHERE table_schema = current_schema()`);
   const tem = new Set(existentes.map((e) => `${e.t}.${e.c}`));
   const ok = (t: string, ...cols: string[]) => cols.every((c) => tem.has(`${t}.${c}`));
-  const partes = FONTES_ARQUIVO.filter(([t, c]) => ok(t, c, "empresa_id", "criado_em"))
-    .map(([t, c]) => `SELECT empresa_id, COALESCE("${c}", 0)::bigint AS b FROM "${t}" WHERE criado_em < $1`);
+  /** O que identifica o arquivo: a chave no armazenamento ou, sem ela (bytes no banco), a própria linha */
+  const chave = (t: string, a: string) => (ok(t, "chave_arquivo") ? `COALESCE(${a}.chave_arquivo, '${t}:' || ${a}.id)` : `'${t}:' || ${a}.id`);
+  const partes = FONTES_ARQUIVO.filter(([t, c, data = "criado_em"]) => ok(t, c, "empresa_id", data)).map(([t, c, data = "criado_em"]) =>
+    // As outras linhas do mesmo documento importado repetem o arquivo da primeira
+    `SELECT f.empresa_id, ${chave(t, "f")} AS k, COALESCE(f."${c}", 0)::bigint AS b FROM "${t}" f WHERE f.${data} < $1${t === "documentos_importados" && ok(t, "documento_origem_id") ? " AND f.documento_origem_id IS NULL" : ""}`);
   // Os dois que chegam à empresa por outra tabela
   if (ok("os_anexos", "tamanho", "ordem_servico_id", "criado_em") && ok("ordens_servico", "id", "empresa_id"))
-    partes.push(`SELECT o.empresa_id, COALESCE(a.tamanho, 0)::bigint AS b FROM "os_anexos" a JOIN "ordens_servico" o ON o.id = a.ordem_servico_id WHERE a.criado_em < $1`);
+    partes.push(`SELECT o.empresa_id, ${chave("os_anexos", "a")} AS k, COALESCE(a.tamanho, 0)::bigint AS b FROM "os_anexos" a JOIN "ordens_servico" o ON o.id = a.ordem_servico_id WHERE a.criado_em < $1`);
   if (ok("colaborador_documentos", "tamanho", "colaborador_id", "criado_em") && ok("tecnicos", "id", "empresa_id"))
-    partes.push(`SELECT t.empresa_id, COALESCE(d.tamanho, 0)::bigint AS b FROM "colaborador_documentos" d JOIN "tecnicos" t ON t.id = d.colaborador_id WHERE d.criado_em < $1`);
+    partes.push(`SELECT t.empresa_id, ${chave("colaborador_documentos", "d")} AS k, COALESCE(d.tamanho, 0)::bigint AS b FROM "colaborador_documentos" d JOIN "tecnicos" t ON t.id = d.colaborador_id WHERE d.criado_em < $1`);
   if (!partes.length) return new Map();
-  const sql = `SELECT empresa_id, SUM(b)::text AS bytes FROM (${partes.join(" UNION ALL ")}) x GROUP BY empresa_id`;
+  const sql = `SELECT empresa_id, SUM(b)::text AS bytes FROM (SELECT empresa_id, k, MAX(b) AS b FROM (${partes.join(" UNION ALL ")}) x GROUP BY empresa_id, k) y GROUP BY empresa_id`;
   const linhas = await prisma.$queryRawUnsafe<{ empresa_id: string; bytes: string }[]>(sql, ate);
   return new Map(linhas.map((l) => [l.empresa_id, Number(l.bytes)]));
 }
@@ -125,7 +133,11 @@ export async function medirMes(mes: string): Promise<MedicaoBruta> {
     bytesPorEmpresa(ate),
     contar("email_logs", "enviado_em", `status = 'ENVIADO'`),
     contar("whatsapp_mensagens", "criado_em", `direcao = 'SAIDA'`),
-    contar("notas_fiscais", "criado_em", `ambiente = 'PRODUCAO'`),
+    // A NFS-e e a NF-e de produto: as duas saem pelo PlugNotas do Frivo
+    Promise.all(["notas_fiscais", "notas_fiscais_produto"].map((t) => contar(t, "criado_em", `ambiente = 'PRODUCAO'`))).then(([nfse, nfe]) => {
+      for (const [e, q] of nfe) nfse.set(e, (nfse.get(e) ?? 0) + q);
+      return nfse;
+    }),
     contar("notas_recebidas", "criado_em", `ambiente = 'PRODUCAO'`),
     prisma.empresa.count({ where: { ativo: true } }),
   ]);

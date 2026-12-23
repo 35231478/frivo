@@ -21,6 +21,7 @@ import { comEscopo, filtroOrcamentos, soProprios } from "@/lib/escopo/proprios";
 import { chaveDiaBR, hojeDiaCivil, inicioHojeBR } from "@/lib/fuso";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { pessoasDoDia } from "@/lib/operacao/pessoas-do-dia-server";
 import { contarContratosVencendo } from "@/lib/contratos/renovacao-server";
 import { contarAvisosPmoc } from "@/lib/pmoc-avisos-server";
 import { dadosReceberPagar } from "@/lib/dashboard/visao-geral-server";
@@ -78,18 +79,12 @@ export async function dadosDoResumo(p: Pessoa, agora: Date): Promise<DadosResumo
   const quem = { id: ctx.usuarioId, role: ctx.role, permissoes: ctx.permissoes };
   const nada = Promise.resolve(null);
   const ontem = { gte: inicioHojeBR(agora, -1), lt: inicioHojeBR(agora) };
-  const hoje = { gte: inicioHojeBR(agora), lt: inicioHojeBR(agora, 1) };
 
-  const [concluidas, abertas, recebido, visitas, tecnicosAtivos, atrasadas, maisAtrasada, contratos, pmoc, orcamentos, rp, devedores] = await Promise.all([
+  const [concluidas, abertas, recebido, equipe, atrasadas, maisAtrasada, contratos, pmoc, orcamentos, rp, devedores] = await Promise.all([
     verOs ? prisma.ordemServico.count({ where: os({ status: "CONCLUIDA", dataConclusao: ontem }) }) : nada,
     verOs ? prisma.ordemServico.count({ where: os({ criadoEm: ontem }) }) : nada,
     receber ? recebidoNoPeriodo(empresaId, { gte: hojeDiaCivil(agora, -1), lt: hojeDiaCivil(agora) }).then((r) => r.valor) : Promise.resolve(null),
-    verOs ? prisma.atividadeOs.groupBy({
-      by: ["tecnicoId"],
-      where: { empresaId, dataAgendada: hoje, status: { not: "CANCELADA" }, ordemServico: comEscopo({ status: { not: "CANCELADA" } } as Prisma.OrdemServicoWhereInput, eo) },
-      _count: { _all: true },
-    }) : nada,
-    verOs ? prisma.tecnico.findMany({ where: { empresaId, ativo: true }, select: { id: true } }) : nada,
+    verOs ? pessoasDoDia(empresaId, quem, chaveDiaBR(agora), agora) : nada,
     verOs ? prisma.ordemServico.count({ where: os(whereOsAtrasada(agora) as Prisma.OrdemServicoWhereInput) }) : nada,
     verOs ? prisma.ordemServico.findFirst({
       where: os(whereOsAtrasada(agora) as Prisma.OrdemServicoWhereInput),
@@ -105,11 +100,12 @@ export async function dadosDoResumo(p: Pessoa, agora: Date): Promise<DadosResumo
     receber ? inadimplentesDaEmpresa(empresaId, agora) : Promise.resolve(null),
   ]);
 
-  const comVisita = new Set((visitas ?? []).map((v) => v.tecnicoId).filter((x): x is string => !!x));
-  const totalVisitas = (visitas ?? []).reduce((s, v) => s + v._count._all, 0);
+  const totalVisitas = equipe?.visitas.length ?? 0;
+  const comVisita = new Set((equipe?.visitas ?? []).flatMap((v) => v.tecnicoIds));
   // Quem só vê as próprias OS não sabe a agenda dos outros: o técnico com visita de outra OS pareceria livre
-  const tecnicos = soProprios(quem, "ordens") ? [] : tecnicosAtivos ?? [];
-  const semVisita = tecnicos.filter((t) => !comVisita.has(t.id)).length;
+  const soAsProprias = soProprios(quem, "ordens");
+  const semVisita = soAsProprias ? 0 : equipe?.livres.length ?? 0;
+  const emCampo = equipe && !soAsProprias ? equipe.livres.length + equipe.ocupados.length : 0;
   const dinheiro = rp ? { receberHoje: rp.receber?.hoje.valor ?? null, vencido: rp.receber?.vencidos.valor ?? null, pagarHoje: rp.pagar.hoje.valor } : null;
   const risco = {
     osAtrasadas: atrasadas,
@@ -133,7 +129,7 @@ export async function dadosDoResumo(p: Pessoa, agora: Date): Promise<DadosResumo
   if (risco.contratosVencendo) acoes.push({ tipo: "contrato", peso: 40, texto: `Renovar ${plural(risco.contratosVencendo, "contrato vencendo", "contratos vencendo")}.` });
   if (risco.pmocVencendo) acoes.push({ tipo: "pmoc", peso: 35, texto: `Ver ${plural(risco.pmocVencendo, "PMOC vencendo", "PMOCs vencendo")}.` });
   if (risco.orcamentosVencendo) acoes.push({ tipo: "orcamento", peso: 30, texto: `Retomar ${plural(risco.orcamentosVencendo, "orçamento que vence", "orçamentos que vencem")} em breve.` });
-  if (semVisita && totalVisitas < tecnicos.length * 2) acoes.push({ tipo: "agenda", peso: 25, texto: `Encaixar visitas para ${plural(semVisita, "técnico livre", "técnicos livres")} hoje.` });
+  if (semVisita && totalVisitas < emCampo * 2) acoes.push({ tipo: "agenda", peso: 25, texto: `Encaixar visitas para ${plural(semVisita, "técnico livre", "técnicos livres")} hoje.` });
 
   return {
     empresa: p.empresa,

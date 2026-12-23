@@ -129,6 +129,28 @@ describe.skipIf(!URL_PG)("quanto custa cada empresa (PostgreSQL real)", () => {
     expect(m.ativas).toBe(3);
   });
 
+  it("a NF-e de produto também é nota; e os arquivos das telas novas entram no armazenamento, uma vez só", async () => {
+    const MES = "2026-08", em = new Date("2026-08-10T12:00:00Z"), arq = { nome: "a.pdf", tipo: "application/pdf", conteudo: "", criadoEm: em };
+    const nfe = (id: string, ambiente: string, numero: number) => ({
+      id, empresaId: "eB", clienteId: "c2", origem: "RECEITA", ambiente, naturezaNome: "Venda", serie: 1, numero, destCpfCnpj: "00000000000200", destNome: "Cliente fictício B", destIndicadorIe: 9, destUf: "SP", criadoEm: em,
+      valorProdutos: 10, valorTotal: 10,
+    });
+    await prisma.notaFiscalProduto.createMany({ data: [nfe("p1", "PRODUCAO", 1), nfe("p2", "PRODUCAO", 2), nfe("p3", "HOMOLOGACAO", 3)] });
+    await prisma.unidade.create({ data: { id: "un-b", empresaId: "eB", clienteId: "c2", nome: "Loja" } });
+    await prisma.unidadeAnexo.create({ data: { ...arq, empresaId: "eB", unidadeId: "un-b", tamanho: 10 * MB } });
+    await prisma.manualEquipamento.create({ data: { empresaId: "eB", marca: "Fictícia", tipo: "SERVICO", nome: "Manual", arquivoNome: "m.pdf", arquivoTipo: "application/pdf", arquivoTamanho: 20 * MB, criadoEm: em } });
+    // O documento importado que virou anexo da conta: o mesmo arquivo nas duas tabelas; a segunda linha dele não repete
+    await prisma.contaPagar.create({ data: { id: "cp-b", empresaId: "eB", numero: "1", fornecedor: "Loja fictícia", descricao: "Peças", valorTotal: 1, saldoRestante: 1, dataVencimento: em } });
+    await prisma.documentoImportado.create({ data: { ...arq, id: "d1", empresaId: "eB", tamanho: 40 * MB, sha256: "x1", chaveArquivo: "eB/mesmo" } });
+    await prisma.documentoImportado.create({ data: { ...arq, id: "d2", empresaId: "eB", tamanho: 40 * MB, sha256: "x1#2", documentoOrigemId: "d1", parte: 2 } });
+    await prisma.contaPagarAnexo.create({ data: { ...arq, empresaId: "eB", contaPagarId: "cp-b", tamanho: 40 * MB, chaveArquivo: "eB/mesmo" } });
+    // O anexo excluído ainda ocupa espaço
+    await prisma.anexoExcluido.create({ data: { id: "x1", empresaId: "eB", origem: "conta_pagar", donoId: "cp-b", nome: "b.pdf", tipo: "application/pdf", tamanho: 5 * MB, dados: {}, excluidoEm: em } });
+    const m = await srv.medirMes(MES);
+    expect(m.notas.get("eB")).toBe(2);
+    expect(m.bytes.get("eB")).toBe(75 * MB);
+  });
+
   it("o painel: custo da IA em dólar sem cotação, receita de quem paga, aviso pela parte escolhida", async () => {
     let p = await srv.painelCustos("2026-12", DEZ(20));
     const a = p.linhas.find((l) => l.empresaId === "eA")!;
