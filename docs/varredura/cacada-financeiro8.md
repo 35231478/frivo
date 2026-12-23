@@ -28,7 +28,7 @@ Cada teste abaixo falha com o código de antes e passa com a correção. Sem SQL
 **Onde aparecia:**
 - filtro "Valor da parcela" em Contas a pagar e a receber;
 - aviso de despesa repetida ao ler um documento;
-- nota recebida que já tem conta;
+- nota recebida: a rotina que lança a NFS-e sozinha não via a conta que já existia e criava outra;
 - "Encontramos" e Pesquisar lançamento, em Importações;
 - Frivo IA procurando a linha do banco pelo valor.
 

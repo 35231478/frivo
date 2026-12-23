@@ -59,6 +59,16 @@ describe.skipIf(!URL_PG)("consultas por valor (PostgreSQL real)", () => {
     expect(await prisma.contaPagar.count({ where: { valorTotal: { in: VALORES } } })).toBe(VALORES.length);
   });
 
+  it("a NFS-e recebida acha a conta que já existe, e a rotina não lança outra", async () => {
+    await prisma.fornecedor.create({ data: { id: "f1", empresaId: "e1", nome: "Energia Clara", documento: "11222333000181" } });
+    await prisma.contaPagar.updateMany({ data: { fornecedorId: "f1", fornecedorCnpj: "11222333000181" } });
+    const { contasParecidas } = await import("@/lib/notas-recebidas/lancar-server");
+    for (const [i, v] of VALORES.entries()) {
+      const r = await contasParecidas(prisma, "e1", [{ id: "n1", fornecedorId: "f1", emitenteCnpj: "11222333000181", valor: v, valorLiquido: null, dataEmissao: new Date("2026-12-20") }]);
+      expect(r.get("n1")?.map((c) => c.id), String(v)).toEqual([`cp-${i}`]);
+    }
+  });
+
   it("a trava pelo valor lido (compara e grava) pega a linha, e somar e tirar fecham no centavo", async () => {
     for (const [i, v] of VALORES.entries()) {
       expect((await prisma.contaPagar.updateMany({ where: { id: `cp-${i}`, saldoRestante: v }, data: { saldoRestante: { decrement: v } } })).count, String(v)).toBe(1);
