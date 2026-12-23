@@ -406,6 +406,7 @@ const comRef = async (fn: () => Promise<Gravacao>): Promise<Gravacao> => {
  */
 function camposDaRegraEVigencia(d: Record<string, unknown>, existente?: Record<string, unknown>): string | null {
   const dia = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : typeof v === "string" ? v.slice(0, 10) : null);
+  const aplicaPedido = d.regraAplicaEm;
   const ini = "vigenciaInicio" in d ? dia(d.vigenciaInicio) : dia(existente?.vigenciaInicio);
   const fim = "vigenciaFim" in d ? dia(d.vigenciaFim) : dia(existente?.vigenciaFim);
   const erro = erroVigencia(ini, fim);
@@ -414,6 +415,10 @@ function camposDaRegraEVigencia(d: Record<string, unknown>, existente?: Record<s
     if (typeof d[k] === "string") d[k] = new Date(`${d[k]}T00:00:00.000Z`);
   if ("regraPercentual" in d && (d.regraPercentual == null || d.regraPercentual === 0)) { d.regraPercentual = null; d.regraAplicaEm = null; }
   else if ("regraPercentual" in d && !d.regraAplicaEm) d.regraAplicaEm = "TODOS";
+  // A regra é uma só: em reais ou em percentual
+  if (d.regraValor === 0) d.regraValor = null;
+  if (d.regraValor != null) { d.regraPercentual = null; d.regraAplicaEm = aplicaPedido || "TODOS"; }
+  else if (d.regraPercentual != null) d.regraValor = null;
   return null;
 }
 
@@ -547,8 +552,16 @@ async function validarTabelaExclusiva(tabelaId: unknown, empresaId: string, atua
   catch (e) { if (e instanceof ErroRefEmpresa) return e.message; throw e; }
 }
 
+/** O máximo não fica abaixo do mínimo (cada um é opcional) */
+export function erroLimitesDeEstoque(p: { estoqueMinimo?: unknown; estoqueMaximo?: unknown }): string | null {
+  if (p.estoqueMinimo == null || p.estoqueMaximo == null) return null;
+  return Number(p.estoqueMaximo) < Number(p.estoqueMinimo) ? "O estoque máximo precisa ser igual ou maior que o mínimo." : null;
+}
+
 const produtos: RegrasCadastro = {
   async criar(dados, ator) {
+    const erroLimite = erroLimitesDeEstoque(dados);
+    if (erroLimite) return falha(400, erroLimite, "estoqueMaximo");
     const erroUso = erroUnidadeUso(dados as ProdutoComUso);
     if (erroUso) return falha(400, erroUso, dados.unidadeUso ? "fatorUso" : "unidadeUso");
     const erro = await validarCategoriaProduto(dados.categoriaProdutoId, ator.empresaId) ?? await validarTabelaExclusiva(dados.tabelaExclusivaId, ator.empresaId);
@@ -559,6 +572,10 @@ const produtos: RegrasCadastro = {
     return { ok: true, item };
   },
   async editar(existente, dados, ator) {
+    if ("estoqueMinimo" in dados || "estoqueMaximo" in dados) {
+      const erroLimite = erroLimitesDeEstoque({ estoqueMinimo: "estoqueMinimo" in dados ? dados.estoqueMinimo : existente.estoqueMinimo, estoqueMaximo: "estoqueMaximo" in dados ? dados.estoqueMaximo : existente.estoqueMaximo });
+      if (erroLimite) return falha(400, erroLimite, "estoqueMaximo");
+    }
     // A unidade de uso confere com o que vale DEPOIS de gravar (o que veio por cima do que já estava)
     const depois = { unidade: dados.unidade ?? existente.unidade, unidadeUso: "unidadeUso" in dados ? dados.unidadeUso : existente.unidadeUso, fatorUso: "fatorUso" in dados ? dados.fatorUso : existente.fatorUso } as ProdutoComUso;
     const erroUso = erroUnidadeUso(depois);
@@ -859,11 +876,22 @@ const categoriasProduto: RegrasCadastro = {
   },
 };
 
+/** O código do centro não se repete na empresa (sem diferença de maiúsculas); vazio não conta */
+async function erroCodigoCentro(empresaId: string, codigo: unknown, exceto?: string): Promise<string | null> {
+  if (typeof codigo !== "string" || !codigo.trim()) return null;
+  const c = await prisma.centroCusto.findFirst({
+    where: { empresaId, codigo: { equals: codigo.trim(), mode: "insensitive" }, ...(exceto && { id: { not: exceto } }) }, select: { nome: true, codigo: true },
+  });
+  return c ? `O código ${c.codigo} já é do centro de custo “${c.nome}”.` : null;
+}
+
 const centrosCusto: RegrasCadastro = {
   async criar(dados, ator) {
     const dup = await centroComNome(ator.empresaId, String(dados.nome));
     if (dup) return falha(409, msgCentro(dup), "nome");
-    const item = await prisma.centroCusto.create({ data: { nome: String(dados.nome), empresaId: ator.empresaId, ativo: true } });
+    const erroCod = await erroCodigoCentro(ator.empresaId, dados.codigo);
+    if (erroCod) return falha(409, erroCod, "codigo");
+    const item = await prisma.centroCusto.create({ data: { nome: String(dados.nome), codigo: (dados.codigo as string | null) ?? null, empresaId: ator.empresaId, ativo: true } });
     return { ok: true, item };
   },
   async editar(existente, dados, ator) {
@@ -871,7 +899,9 @@ const centrosCusto: RegrasCadastro = {
       const dup = await centroComNome(ator.empresaId, dados.nome, existente.id);
       if (dup) return falha(409, msgCentro(dup), "nome");
     }
-    const item = await prisma.centroCusto.update({ where: { id: existente.id }, data: dados as { nome?: string } });
+    const erroCod = await erroCodigoCentro(ator.empresaId, dados.codigo, existente.id);
+    if (erroCod) return falha(409, erroCod, "codigo");
+    const item = await prisma.centroCusto.update({ where: { id: existente.id }, data: dados as { nome?: string; codigo?: string | null } });
     return { ok: true, item };
   },
   // VF-10: o aviso contava só as contas a pagar; um centro usado no receber, num rateio ou num contrato dizia "Não está em uso"

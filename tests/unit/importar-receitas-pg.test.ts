@@ -17,6 +17,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 import { gerarCsv } from "@/lib/folha/planilha";
+import { corrigindoErros } from "../util/importacao-corrigida";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_importar_receitas_${process.pid}`;
@@ -43,7 +44,7 @@ const L = (o: Partial<Record<(typeof CAB)[number], string>> = {}) => {
   return CAB.map((k) => b[k] ?? "");
 };
 
-async function importar(arquivo: File, etapa: "previa" | "confirmar" = "confirmar") {
+async function enviarPlanilha(arquivo: File, etapa: "previa" | "confirmar" = "confirmar") {
   const fd = new FormData();
   fd.append("arquivo", arquivo);
   fd.append("etapa", etapa);
@@ -51,6 +52,7 @@ async function importar(arquivo: File, etapa: "previa" | "confirmar" = "confirma
   const res: Response = await mod.POST(new NextRequest("http://localhost/api/importacao/receitas", { method: "POST", body: fd }), { params: Promise.resolve({ entidade: "receitas" }) });
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
+const importar = corrigindoErros(enviarPlanilha);
 async function previaDesfazer(id: string) {
   const mod = await import("@/app/api/importacao/lotes/[id]/route");
   const res: Response = await mod.GET(new Request(`http://localhost/api/importacao/lotes/${id}`), { params: Promise.resolve({ id }) });
@@ -186,11 +188,11 @@ describe.skipIf(!URL_PG)("Contas a receber, PR 9 — importar receitas por plani
   it("duas rodadas AO MESMO TEMPO da mesma planilha não duplicam (e os números não se repetem)", async () => {
     const linhas = [CAB, ...Array.from({ length: 6 }, (_, i) => L({ descricao: `Parcela ${i + 1}`, cnpj_cpf: i % 2 ? CNPJ_B : CNPJ_A }))];
     const [r1, r2] = await Promise.all([importar(csv(linhas)), importar(csv(linhas))]);
-    expect(r1.status).toBe(200);
-    expect(r2.status).toBe(200);
-    expect(r1.json.criados + r2.json.criados).toBe(6);
-    expect(r1.json.comErro + r2.json.comErro).toBe(6);
-    for (const e of [...r1.json.erros, ...r2.json.erros]) expect(e.erros.join(" ")).toMatch(/^Já lançada: CR-.*enquanto você importava/);
+    // Uma grava tudo; a outra é recusada inteira (não entra pela metade)
+    const [ok, nao] = r1.status === 200 ? [r1, r2] : [r2, r1];
+    expect(ok.json.criados).toBe(6);
+    expect(nao.status).toBeGreaterThanOrEqual(400);
+    expect(nao.json.erro).toMatch(/Já lançada: CR-.* Nada foi gravado\.$|Nenhuma linha para gravar/);
     const cs = await contas();
     expect(cs.length).toBe(6);
     expect(new Set(cs.map((c: any) => c.numero)).size).toBe(6);

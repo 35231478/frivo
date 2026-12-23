@@ -3,6 +3,7 @@
 import { createContext, useContext, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
+import { ValorQueCabe } from "@/components/ui/valor-que-cabe";
 import { alternarOcultos, COOKIE_OCULTAR_VALORES, VALOR_OCULTO } from "@/lib/dashboard/visao-geral";
 
 /**
@@ -52,8 +53,11 @@ export function Rs({ valor, className, prefixoMenor }: { valor: number; classNam
   if (!prefixoMenor) return <span className={cn("tabular-nums whitespace-nowrap", className)} data-rs>{texto}</span>;
   const [rs, ...resto] = texto.split(/\s/);
   return (
-    <span className={cn("tabular-nums whitespace-nowrap", className)} data-rs>
-      <span className="text-[0.55em] font-medium mr-1 align-[0.15em]">{rs}</span>{resto.join(" ")}
+    <span className={cn("tabular-nums block", className)} data-rs>
+      {/* O "R$" pequeno vale mais ou menos dois traços na medida: valor de nove dígitos não passa do cartão no celular */}
+      <ValorQueCabe texto={`--${resto.join(" ")}`}>
+        <span className="text-[0.55em] font-medium mr-1 align-[0.15em]">{rs}</span>{resto.join(" ")}
+      </ValorQueCabe>
     </span>
   );
 }

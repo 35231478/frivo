@@ -101,7 +101,7 @@ async function carregar(empresaId: string, medicaoId: string) {
         cliente: true,
         // Contratos PR2: a observação da nota do contrato vai no fim da discriminação
         contrato: { select: { observacaoNota: true } },
-        itens: { orderBy: { ordem: "asc" }, include: { servico: { select: SELECT_SERVICO }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true } } } },
+        itens: { orderBy: { ordem: "asc" }, include: { servico: { select: SELECT_SERVICO }, orcamento: { select: { observacaoNota: true } }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true, orcamentoOrigem: { select: { observacaoNota: true } } } } } },
         nfs: true,
         contasReceber: { where: { status: { not: "CANCELADO" } }, orderBy: { criadoEm: "asc" }, select: { id: true, contratoId: true, refAno: true, refMes: true, contrato: { select: { observacaoNota: true, numero: true, dataInicio: true, dataFim: true, periodicidade: true } } } },
         notasFiscais: { select: { id: true, status: true, numero: true, cancelamentoStatus: true, itens: { select: { medicaoItemId: true } } } },
@@ -127,10 +127,11 @@ type Carga = Awaited<ReturnType<typeof carregar>>;
 
 /**
  * Contratos PR2: a observação da nota do contrato da medição. Medição de vários contratos do mesmo cliente: as de cada
- * um (sem repetir), na ordem das cobranças.
+ * um (sem repetir), na ordem das cobranças. Nova venda (23/12): e a que foi escrita na venda faturada (direto ou pela OS).
  */
 function observacaoDaNota(c: Carga): string | null {
-  const textos = [c.medicao.contrato?.observacaoNota, ...c.medicao.contasReceber.map((cr) => cr.contrato?.observacaoNota)]
+  const textos = [c.medicao.contrato?.observacaoNota, ...c.medicao.contasReceber.map((cr) => cr.contrato?.observacaoNota),
+    ...c.medicao.itens.map((i) => i.orcamento?.observacaoNota ?? i.ordemServico?.orcamentoOrigem?.observacaoNota)]
     .map((t) => t?.trim()).filter((t): t is string => !!t);
   return [...new Set(textos)].join(" ") || null;
 }

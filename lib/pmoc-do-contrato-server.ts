@@ -10,7 +10,8 @@
  * Sempre presos à empresa de quem pede: contrato de outra empresa é "não encontrado".
  */
 import { prisma } from "@/lib/prisma";
-import { dataISO, hojeISO, dataBR, DESCRICAO_PADRAO_PMOC } from "@/lib/pmoc";
+import { contarCobertos, dataISO, hojeISO, dataBR, DESCRICAO_PADRAO_PMOC, pendenciasPublicacao } from "@/lib/pmoc";
+import { assinaturasDosPlanos, paraATela } from "@/lib/pmoc-assinatura-server";
 import { FIM_SEMANA_PADRAO } from "@/lib/pmoc-cronograma";
 import { paraData } from "@/lib/pmoc-server";
 import { configPmoc, registrarHistorico } from "@/lib/pmoc-documento-server";
@@ -45,11 +46,20 @@ export async function locaisDoContrato(empresaId: string, contratoId: string): P
   if (!lido) return null;
   const planos = await prisma.pmoc.findMany({
     where: { empresaId, contratoId, ativo: true, unidadeId: { in: lido.unidades.map((u) => u.id) } },
-    orderBy: { dataInicio: "desc" }, select: { id: true, nome: true, unidadeId: true },
+    orderBy: { dataInicio: "desc" },
+    select: { id: true, nome: true, unidadeId: true, status: true, clienteId: true, rtNome: true, rtCrea: true, artNumero: true,
+      equipamentos: { select: { equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } } },
   });
+  const [assinaturas, doContrato] = await Promise.all([assinaturasDosPlanos(empresaId, planos.map((p) => p.id)), rtEArtDoContrato(empresaId, contratoId)]);
   return lido.unidades.map((u) => {
     const p = planos.find((x) => x.unidadeId === u.id);
-    return { unidadeId: u.id, nome: u.nome, plano: p ? { id: p.id, nome: p.nome } : null };
+    if (!p) return { unidadeId: u.id, nome: u.nome, plano: null };
+    const equipamentos = contarCobertos(p.equipamentos.map((e) => e.equipamento), p.clienteId);
+    // O rascunho criado antes de o contrato ter RT ou ART herda os dois na hora de publicar (lib/pmoc-publicar-server)
+    const falta = p.status === "RASCUNHO" ? pendenciasPublicacao({
+      rtNome: p.rtNome || doContrato?.rtNome, rtCrea: p.rtNome ? p.rtCrea : doContrato?.rtCrea, artNumero: p.artNumero || doContrato?.artNumero,
+    }, equipamentos) : [];
+    return { unidadeId: u.id, nome: u.nome, plano: { id: p.id, nome: p.nome, status: p.status, equipamentos, falta, assinatura: paraATela(assinaturas.get(p.id)) } };
   });
 }
 

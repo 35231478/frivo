@@ -28,12 +28,13 @@ export function ResumoLancamento({ descricao, parcela, conta, categorias, nome, 
   const dica = [titulo, etiqueta ?? categoria?.nome, nome].filter(Boolean).join("\n");
   return (
     <div className={cn("min-w-0", className)} title={dica} data-resumo-lancamento>
-      <p className="truncate text-ink">{titulo}</p>
+      {/* No cartão do celular (até md) o texto quebra a linha: não há mouse para ler o resto na dica */}
+      <p className="md:truncate text-ink max-md:break-words">{titulo}</p>
       {(etiqueta || categoria || nome || extra) && (
-        <div className="flex items-center gap-1.5 min-w-0 mt-0.5 text-[11px]">
+        <div className="flex items-center gap-1.5 min-w-0 mt-0.5 text-[11px] max-md:flex-wrap">
           {etiqueta && <span className="shrink-0 px-1.5 py-px rounded bg-surface-alt text-ink-muted font-medium" data-etiqueta>{etiqueta}</span>}
-          {!etiqueta && categoria && <span className="shrink-0 max-w-[45%]"><CategoriaBadge conta={conta} categorias={categorias} linhaUnica /></span>}
-          {nome && <span className="min-w-0 truncate text-ink-muted">{nome}</span>}
+          {!etiqueta && categoria && <span className="shrink-0 max-w-full md:max-w-[45%]"><CategoriaBadge conta={conta} categorias={categorias} linhaUnica /></span>}
+          {nome && <span className="min-w-0 md:truncate text-ink-muted">{nome}</span>}
           {extra}
         </div>
       )}

@@ -233,9 +233,9 @@ describe("D9 e D11: os avisos do Meu dia (regras)", async () => {
   it("D11: o texto, com e sem 'um aparelho só'", () => {
     const h = () => "hoje às 10:42";
     // Varredura g1-57: duas frases curtas no aviso; quando e o resto no (i)
-    expect(m.textoOutroAparelho({ pendentes: 1, umAparelho: true })).toBe("1 gravação ficou no outro aparelho. Entre no app nele com sinal.");
-    expect(m.textoOutroAparelho({ pendentes: 3, umAparelho: false })).toBe("3 gravações ficaram no outro aparelho. Abra o app nele com sinal.");
-    expect(m.dicaOutroAparelho({ em: "x", umAparelho: true }, h)).toBe("Última notícia dele: hoje às 10:42. Com sinal, ele envia sozinho. Ao entrar lá, este aparelho sai.");
+    expect(m.textoOutroAparelho({ pendentes: 1, umAparelho: true })).toBe("1 gravação ficou no outro celular. Entre no app nele com sinal.");
+    expect(m.textoOutroAparelho({ pendentes: 3, umAparelho: false })).toBe("3 gravações ficaram no outro celular. Abra o app nele com sinal.");
+    expect(m.dicaOutroAparelho({ em: "x", umAparelho: true }, h)).toBe("Última notícia dele: hoje às 10:42. Com sinal, ele envia sozinho. Ao entrar lá, este celular sai.");
     expect(m.dicaOutroAparelho({ em: "x", umAparelho: false }, h)).toBe("Última notícia dele: hoje às 10:42. Com sinal, ele envia sozinho.");
   });
 });

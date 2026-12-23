@@ -104,7 +104,7 @@ export function TabelaParcelas({ plano, total, onMudar, descricao }: {
           <tr className="border-t border-surface-border bg-surface-alt/60">
             <td colSpan={2} className="px-3 py-1.5 text-xs text-ink-muted">Soma das parcelas</td>
             {descricao != null && <td className="hidden md:table-cell" />}
-            <td className={cn("px-3 py-1.5 text-right font-semibold tabular-nums", bate ? "text-ink" : "text-atrasado-texto")} data-soma-parcelas>
+            <td className={cn("px-1.5 sm:px-3 py-1.5 text-right font-semibold tabular-nums", bate ? "text-ink" : "text-atrasado-texto")} data-soma-parcelas>
               {formatarMoeda(soma)} <span className="block font-normal text-xs text-ink-muted">de {formatarMoeda(total)}</span>
             </td>
           </tr>

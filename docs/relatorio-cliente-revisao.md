@@ -36,11 +36,12 @@ gerador do PDF guardado subiu (`rel-cliente-1`), então os PDFs antigos são ref
   todos os relatórios):
   - célula em retrato 3:4 preenchida (`object-cover`), sem faixas cinzas, encostada embaixo, onde fica a marca d'água
     de data, hora e GPS; a foto deitada fica inteira;
-  - 3 por linha no celular e 4 a partir do tablet; na impressão, linhas de 4 que não se partem entre páginas;
+  - 3 por linha, no celular, no tablet e na impressão, em linhas que não se partem entre páginas (até 23/12 eram 4 a
+    partir do tablet; passou a 3 para a foto ficar do tamanho da do Field);
   - grupos "Antes do serviço (3)" e "Depois do serviço (3)";
   - o toque abre a galeria em tela cheia (`components/ui/lightbox.tsx`, a mesma do escritório), com setas, teclado e
     deslizar o dedo;
-  - no PDF, 4 por linha, a foto em pé recortada na célula 3:4 (encostada embaixo) e sem o fundo cinza.
+  - no PDF, 3 por linha, a foto em pé recortada na célula 3:4 (encostada embaixo) e sem o fundo cinza.
 
   O limite por equipamento é configurado por tipo de OS (Configurações › Impressão da OS › Relatório da atividade por
   tipo de OS › "Fotos por equipamento") e vem desligado: o padrão é "Todas as fotos". Com um limite, cada equipamento
