@@ -175,5 +175,12 @@ describe.skipIf(!URL_PG)("regras do Conta Azul (PostgreSQL real)", () => {
       expect(await vendasNoPeriodo("e1", lerPeriodo({ mes }, AGORA)), mes).toBe(v);
       expect((await competencia(mes)).reduce((s, l) => s + Number(l[2]), 0), mes).toBe(v);
     }
+    // Período que corta o mês: a mensalidade conta no dia 05 do mês que ela cobra
+    for (const [de, ate, v] of [["2026-11-01", "2026-11-05", 1234.56], ["2026-11-06", "2026-11-30", 0], ["2026-11-05", "2026-11-05", 1234.56], ["2026-10-20", "2026-12-10", 1234.56], ["2026-12-01", "2026-12-31", 0]] as const) {
+      expect(await vendasNoPeriodo("e1", lerPeriodo({ de, ate }, AGORA)), `${de} a ${ate}`).toBe(v);
+    }
+    expect(await vendasNoPeriodo("e1", lerPeriodo({ de: "2026-11-06" }, AGORA))).toBe(0);
+    expect(await vendasNoPeriodo("e1", lerPeriodo({ ate: "2026-11-05" }, AGORA))).toBe(1234.56);
+    expect(await vendasNoPeriodo("e1", lerPeriodo({ ate: "2026-11-04" }, AGORA))).toBe(0);
   });
 });
