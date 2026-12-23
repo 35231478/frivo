@@ -205,7 +205,7 @@ describe("folha e NFS-e são razão: nada se apaga", () => {
   it("na tela da nota, o único DELETE é o da nota com falha (a rota recusa a emitida)", () => {
     const src = ler("components/fiscal/visualizar-nota.tsx");
     expect(src.replace('fetch(`/api/fiscal/notas/${id}`, { method: "DELETE" })', "")).not.toMatch(/method: "DELETE"/);
-    expect(src).toContain("Excluir nota com falha");
+    expect(src).toContain("MSG_EXCLUIR_NOTA.titulo");
   });
 
   it("as rotas de folha e da nota não expõem DELETE (refazer o mês substitui a foto)", () => {
