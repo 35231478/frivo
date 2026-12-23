@@ -1,0 +1,52 @@
+/**
+ * Tipo de venda e condição de pagamento do orçamento, como na venda do Conta Azul: o TIPO diz se a venda é
+ * avulsa ou recorrente; a CONDIÇÃO diz em quantas parcelas a cobrança sai; a FORMA diz o meio (boleto, PIX…).
+ * Antes o tipo levava as parcelas junto ("Venda avulsa · 3 parcelas mensais") e o documento do cliente
+ * mostrava só a forma ("Boleto à vista") mesmo com a venda em 3 parcelas.
+ */
+import { LABELS_TIPO_ORCAMENTO } from "@/lib/utils";
+import { FORMAS_PAGAMENTO, OPCAO_OUTRO, lerFormaPagamento } from "@/lib/orcamentos/forma-pagamento";
+import { MAX_PARCELAS } from "@/lib/financeiro/parcelas";
+
+/** Parcelas válidas da venda avulsa: 1 (à vista) a MAX_PARCELAS; vazio, zero ou lixo = à vista */
+export function parcelasDaVenda(parcelas: unknown): number {
+  const n = Math.trunc(Number(parcelas));
+  return Number.isFinite(n) && n > 1 ? Math.min(n, MAX_PARCELAS) : 1;
+}
+
+/** "Venda avulsa" ou "Venda recorrente (proposta de contrato)": sem as parcelas, que são da condição */
+export function rotuloTipoDeVenda(tipo: string): string {
+  if (tipo === "PROPOSTA_CONTRATO") return `Venda recorrente (${(LABELS_TIPO_ORCAMENTO.PROPOSTA_CONTRATO ?? "proposta de contrato").toLowerCase()})`;
+  return "Venda avulsa";
+}
+
+/** "À vista" ou "3 parcelas mensais" (venda recorrente: "Conforme contrato") */
+export function rotuloCondicaoPagamento(tipo: string, parcelas: unknown): string {
+  if (tipo === "PROPOSTA_CONTRATO") return "Conforme contrato";
+  const n = parcelasDaVenda(parcelas);
+  return n > 1 ? `${n} parcelas mensais` : "À vista";
+}
+
+/** O meio de pagamento da opção escolhida, sem "à vista" nem "parcelado" (que a condição já diz) */
+const MEIO_DA_OPCAO: Record<string, string> = {
+  PIX: "PIX", BOLETO_A_VISTA: "Boleto", PARCELADO_BOLETO: "Boleto", TRANSFERENCIA: "Transferência / TED",
+  CARTAO_CREDITO: "Cartão de crédito", CARTAO_PARCELADO: "Cartão de crédito",
+};
+
+/**
+ * A linha "Forma de pagamento" do documento do cliente. À vista: o texto escolhido, como sempre. Parcelada: as
+ * parcelas mandam ("Boleto em 3 parcelas mensais"); uma forma que não diz o meio ("À vista", "30/60/90 dias",
+ * texto livre) não contradiz as parcelas: "À vista" some e as outras ficam ao lado ("30/60/90 dias · 3 parcelas mensais").
+ */
+export function formaPagamentoDoDocumento(formaPagamento: string | null | undefined, parcelas: unknown): string | null {
+  const texto = (formaPagamento ?? "").trim();
+  const n = parcelasDaVenda(parcelas);
+  if (n <= 1) return texto || null;
+  const condicao = `${n} parcelas mensais`;
+  const e = lerFormaPagamento(texto);
+  if (!e.opcao || e.opcao === "A_VISTA") return condicao[0].toUpperCase() + condicao.slice(1);
+  const meio = e.opcao !== OPCAO_OUTRO ? MEIO_DA_OPCAO[e.opcao] : undefined;
+  if (meio) return `${meio} em ${condicao}`;
+  const rotulo = e.opcao === OPCAO_OUTRO ? e.outro : FORMAS_PAGAMENTO.find((o) => o.valor === e.opcao)?.rotulo ?? texto;
+  return `${rotulo} · ${condicao}`;
+}

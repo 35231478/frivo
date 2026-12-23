@@ -10,6 +10,7 @@ import { FormField } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { semKits } from "@/lib/produtos/formato";
+import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { SugestoesCompra, useSugestoesCompra } from "@/components/compras/sugestoes-compra";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
 import { formatarData, formatarMoeda } from "@/lib/utils";
@@ -58,7 +59,6 @@ export function EditorPedido({ pedido, ordemServicoId, orcamentoId, projetoId, a
   const editando = !!pedido;
   const ehAvulso = editando ? pedido.origem.tipo === "AVULSO" : !!avulso;
   const { itens: produtos } = useCadastro("produtos");
-  const { itens: fornecedores } = useCadastro("fornecedores");
   const [compradores, setCompradores] = useState<{ id: string; nome: string }[] | null>(null);
   const [ultimas, setUltimas] = useState<Record<string, UltimaCompra | null>>({});
   // Sugestão do estoque: só no pedido avulso novo, que é o de reposição
@@ -260,7 +260,8 @@ export function EditorPedido({ pedido, ordemServicoId, orcamentoId, projetoId, a
           )}
         </FormField>
         <FormField label="Fornecedor" hint="Quem recebe o PC por e-mail/WhatsApp">
-          <SeletorCadastro entidade="fornecedores" itens={fornecedores} valor={fornecedorId} vazio="A definir" editavel onChange={(v) => setFornecedorId(v)} />
+          {/* Cadastro único, fase 2: busca em todos os cadastros; quem é só Cliente ganha a etiqueta Fornecedor ao salvar */}
+          <CampoCadastro papel="fornecedor" value={fornecedorId} placeholder="A definir" editavel onChange={(v) => setFornecedorId(v)} nome="fornecedorId" />
         </FormField>
         {ehAvulso && (
           <FormField label="Motivo (pedido avulso)">

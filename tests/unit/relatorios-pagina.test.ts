@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { catalogoRelatorios, hrefManutencoes, relatoriosFavoritos, relatoriosVisiveis, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
+import { catalogoRelatorios, hrefManutencoes, modulosDoCatalogo, relatoriosFavoritos, relatoriosVisiveis, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import type { Permissoes } from "@/lib/permissoes";
 
 const RAIZ = path.resolve(__dirname, "../..");
@@ -32,7 +32,7 @@ describe("O catálogo", () => {
     expect(r.exige).toEqual({ modulo: "contratos", permissao: ["contratos", "visualizar"] });
     expect(hrefManutencoes({ mes: 3, ano: 2026, deRelatorios: true })).toBe("/contratos/relatorio?mes=3&ano=2026&voltar=relatorios");
     expect(hrefManutencoes({ mes: 3, ano: 2026 })).toBe("/contratos/relatorio?mes=3&ano=2026");
-    expect(ler("app/(dashboard)/financeiro/relatorios/page.tsx")).toMatch(/mapaDeModulos\(u\.empresaId, \[[^\]]*"contratos"/);
+    expect(modulosDoCatalogo()).toContain("contratos");
   });
 
   it("Cumprimento de prazos abre a tela das OS vindo da página (a seta volta para ela), com Relatórios › Visualizar e a porta das OS", () => {
@@ -41,7 +41,7 @@ describe("O catálogo", () => {
     expect(r.exige).toEqual({ modulo: "relatorios", permissao: ["relatorios", "visualizar"], entrar: "ordens" });
     const pagina = ler("app/(dashboard)/ordens/cumprimento/page.tsx");
     expect(pagina).toMatch(/href=\{sp\.voltar === "relatorios" \? URL_RELATORIOS : "\/ordens"\}/);
-    expect(ler("app/(dashboard)/financeiro/relatorios/page.tsx")).toMatch(/mapaDeModulos\(u\.empresaId, \[[^\]]*"relatorios"/);
+    expect(modulosDoCatalogo()).toContain("relatorios");
   });
 
   it("a Análise de inadimplentes abre a página dela, primeira da Análise financeira, com a permissão do receber", () => {
@@ -76,16 +76,16 @@ describe("O catálogo", () => {
 
 describe("Quem vê o quê", () => {
   it("o administrador vê todos", () => {
-    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(29);
+    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(35);
   });
 
   it("cada relatório segue a permissão da tela de destino; grupo vazio some", () => {
     const so = (p: Permissoes) => ids(relatoriosVisiveis(2026, { permissoes: p, role: "USUARIO" }, ligado));
     // A Relação de contas abre com o receber OU o pagar (a tela mostra só o lado que a pessoa pode ver)
-    expect(so({ financeiro: { contasReceber: true } })).toEqual(["inadimplentes", "baixas", "relacao-contas", "posicao-contas", "retencoes", "vendas-clientes", "vendas-vendedores", "situacao-contratos"]);
-    expect(so({ financeiro: { visualizar: true } })).toEqual(["baixas", "relacao-contas", "posicao-contas", "compras-categorias"]);
+    expect(so({ financeiro: { contasReceber: true } })).toEqual(["inadimplentes", "baixas", "relacao-contas", "posicao-contas", "retencoes", "vendas-clientes", "vendas-vendedores", "vendas-relacao", "servicos-prestados", "produtos-vendidos", "situacao-contratos"]);
+    expect(so({ financeiro: { visualizar: true } })).toEqual(["baixas", "relacao-contas", "posicao-contas", "compras-categorias", "compras-produtos", "compras-notas", "compras-itens"]);
     // A Situação dos orçamentos: Orçamentos › Visualizar e a porta do Financeiro (a tela fica em /financeiro)
-    expect(so({ orcamentos: { visualizar: true }, financeiro: { visualizar: true } })).toEqual(["baixas", "relacao-contas", "posicao-contas", "situacao-orcamentos", "compras-categorias"]);
+    expect(so({ orcamentos: { visualizar: true }, financeiro: { visualizar: true } })).toEqual(["baixas", "relacao-contas", "posicao-contas", "situacao-orcamentos", "compras-categorias", "compras-produtos", "compras-notas", "compras-itens"]);
     expect(so({ orcamentos: { visualizar: true } })).toEqual([]);
     expect(so({ financeiro: { fluxoCaixa: true } })).toEqual(["dre", "dre-centro-custo", "fluxo-diario", "fluxo-mensal", "visao-de-caixa", "analise-categorias", "categorias-mensal", "analise-centros", "lancamentos-centros", "margem", "relacao-lancamentos"]);
     expect(so({ financeiro: { medicoes: true } })).toEqual(["faturamento-contratos"]);
@@ -122,6 +122,28 @@ describe("Quem vê o quê", () => {
     const gs = relatoriosVisiveis(2026, { permissoes: { financeiro: { fluxoCaixa: true } }, role: "USUARIO" }, ligado);
     expect(relatoriosFavoritos(gs, ["analise-categorias", "relacao-pagar", "fluxo-diario", "sumiu"]).map((r) => r.id))
       .toEqual(["analise-categorias", "fluxo-diario"]);
+  });
+});
+
+describe("Os módulos consultados", () => {
+  // Um módulo fora da consulta vira undefined, e `!== false` o trataria como ligado: o relatório apareceria com ele
+  // desligado e o clique iria para "sem permissão". A página e os personalizados consultam a lista do catálogo.
+  it("a lista traz todo módulo que o catálogo exige", () => {
+    expect(modulosDoCatalogo().sort()).toEqual(["contratos", "estoque", "financeiro", "fiscal", "folha", "orcamentos", "relatorios"]);
+  });
+
+  it("módulo desligado na consulta tira o relatório dele", () => {
+    const desligado = (m: string) => Object.fromEntries(modulosDoCatalogo().map((x) => [x, x !== m]));
+    const visiveis = (m: string) => { const mapa = desligado(m); return ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, (x) => mapa[x] !== false)); };
+    expect(visiveis("fiscal")).not.toContain("impostos-notas");
+    expect(visiveis("orcamentos")).not.toContain("situacao-orcamentos");
+    expect(visiveis("folha")).not.toContain("custo-pessoal");
+  });
+
+  it("a página e os personalizados consultam a lista do catálogo, sem lista própria", () => {
+    for (const f of ["app/(dashboard)/financeiro/relatorios/page.tsx", "lib/financeiro/relatorios-personalizados-server.ts"]) {
+      expect(ler(f)).toMatch(/mapaDeModulos\(u\.empresaId, modulosDoCatalogo\(\)\)/);
+    }
   });
 });
 

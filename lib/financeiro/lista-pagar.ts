@@ -106,7 +106,7 @@ export const DICA_COLUNA_PAGAMENTO = "Na conta paga, a data do pagamento. Na em 
 /* ───────── Ordem ───────── */
 
 /** As colunas ordenáveis (o `ordem` da URL) */
-export const ORDENS_PAGAR = ["vencimento", "pagamento", "resumo", "total", "aPagar", "situacao", "forma", "numero", "competencia", "previsao"] as const;
+export const ORDENS_PAGAR = ["vencimento", "pagamento", "parcela", "resumo", "total", "aPagar", "situacao", "forma", "numero", "competencia", "previsao"] as const;
 export type OrdemPagar = (typeof ORDENS_PAGAR)[number];
 export type Direcao = "asc" | "desc";
 
@@ -121,7 +121,7 @@ type Ordem = Prisma.ContaPagarOrderByWithRelationInput;
 const DESEMPATE: Ordem[] = [{ dataVencimento: "asc" }, { criadoEm: "desc" }, { id: "asc" }];
 
 /** As que só a regra sabe calcular (a data da coluna Pagamento, o "—" da cancelada, a situação de hoje, o nome da forma) */
-export const ORDEM_NA_REGRA_PAGAR: ReadonlySet<OrdemPagar> = new Set(["pagamento", "aPagar", "situacao", "forma"]);
+export const ORDEM_NA_REGRA_PAGAR: ReadonlySet<OrdemPagar> = new Set(["pagamento", "aPagar", "situacao", "forma", "parcela"]);
 
 /** orderBy do Prisma das colunas do banco (as vazias vão para o fim, nos dois sentidos) */
 export function ordemNoBancoPagar(o: { chave: OrdemPagar; dir: Direcao }): Ordem[] {
@@ -154,6 +154,8 @@ export interface LinhaOrdemPagar extends LinhaPagamento {
   id: string; saldoRestante: unknown; formaPagamento: string | null;
   agendadoEm?: Date | string | null;
   valorTotal?: unknown;
+  /** A posição na série (parcela, duplicata ou ocorrência), só na ordem pela coluna "Parcela" */
+  parcela?: number | null;
 }
 
 /**
@@ -165,6 +167,7 @@ export function ordenarNaRegraPagar<T extends LinhaOrdemPagar>(linhas: T[], o: {
   const chave = (c: T): number | string | null => {
     if (o.chave === "aPagar") return valorAPagar(c);
     if (o.chave === "total") return Number(c.valorTotal ?? 0);
+    if (o.chave === "parcela") return c.parcela ?? null;
     if (o.chave === "forma") return c.formaPagamento ? LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento : null;
     if (o.chave === "pagamento") { const d = dataDaColunaPagamento(c).data; return d ? new Date(d).getTime() : null; }
     const sv = situacaoPagar(c.status, c.dataVencimento, c.agendadoEm, agora);

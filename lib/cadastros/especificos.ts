@@ -1149,6 +1149,15 @@ const msgSerieDup = (n: unknown) => `Já existe a série ${n}. Edite a que exist
 /** O nome que a lista, o menu e a busca mostram (a série não tem nome próprio) */
 const nomeDaSerie = (n: number) => `Série ${n}`;
 const PADRAO_SAI_SOZINHA = "Para trocar a série padrão, marque outra como padrão: esta deixa de ser na hora.";
+/**
+ * Caçada FC3-3: o próximo número não volta para um número já usado na série. Antes, baixar de 3 para 2 travava toda
+ * emissão: o número 2 batia no índice único (série + número), a reserva desfazia e cada Emitir dava erro 500.
+ */
+async function proximoNumeroUsado(empresaId: string, ambiente: string, serie: number, proximo: number) {
+  const ultima = await prisma.notaFiscalProduto.aggregate({ where: { empresaId, ambiente, serie }, _max: { numero: true } });
+  const maior = ultima._max.numero ?? 0;
+  return proximo <= maior ? falha(422, `A série ${serie} já usou até o número ${maior}: o próximo precisa ser ${maior + 1} ou mais.`, "proximoNumero") : null;
+}
 const seriesNfe: RegrasCadastro = {
   antesDeListar: async (empresaId) => { const { garantirSerieNfe } = await import("@/lib/nfe/numeracao-nfe-server"); await garantirSerieNfe(empresaId); },
   async criar(dados, ator) {
@@ -1156,6 +1165,8 @@ const seriesNfe: RegrasCadastro = {
     const ambiente = AMBIENTE_NFE_LIBERADO;
     if (await prisma.nfeSerie.findFirst({ where: { empresaId: ator.empresaId, ambiente, serie: dados.serie as number }, select: { id: true } }))
       return falha(409, msgSerieDup(dados.serie), "serie");
+    const usado = await proximoNumeroUsado(ator.empresaId, ambiente, dados.serie as number, Number(dados.proximoNumero ?? 1));
+    if (usado) return usado;
     const item = await prisma.$transaction(async (tx) => {
       // A primeira série do ambiente é a padrão, marcada ou não
       const temOutra = await tx.nfeSerie.count({ where: { empresaId: ator.empresaId, ambiente } });
@@ -1171,6 +1182,10 @@ const seriesNfe: RegrasCadastro = {
       && await prisma.nfeSerie.findFirst({ where: { empresaId: ator.empresaId, ambiente, serie: dados.serie as number, NOT: { id: existente.id } }, select: { id: true } }))
       return falha(409, msgSerieDup(dados.serie), "serie");
     if (existente.padrao && dados.padrao === false) return falha(422, PADRAO_SAI_SOZINHA, "padrao");
+    if ("proximoNumero" in dados || "serie" in dados) {
+      const usado = await proximoNumeroUsado(ator.empresaId, ambiente, Number(dados.serie ?? existente.serie), Number(dados.proximoNumero ?? existente.proximoNumero));
+      if (usado) return usado;
+    }
     if (dados.padrao === true && existente.ativo === false) return falha(422, "Ative a série antes de marcá-la como padrão.", "padrao");
     const item = await prisma.$transaction(async (tx) => {
       if (dados.padrao === true && !existente.padrao)

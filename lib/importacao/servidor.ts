@@ -5,6 +5,7 @@
 import { colisaoDeSku } from "@/lib/produtos/codigo-server";
 import { encerrarConvitesAbertos } from "@/lib/acesso/convite-acesso";
 import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
+import type { MarcarSemCampo } from "@/lib/clientes/escolha-server";
 import { gravarItensDoContrato } from "@/lib/contratos/itens-server";
 import { itensDaCobranca } from "@/lib/contratos/itens";
 import type { Prisma } from "@prisma/client";
@@ -54,7 +55,7 @@ export async function carregarContexto(
       prisma.cliente.findMany({ where: { empresaId }, select: { id: true, cpfCnpj: true } }),
       prisma.fornecedor.findMany({ where: { empresaId, documento: { not: null } }, select: { nome: true, documento: true } }),
     ]);
-    mapas.clientes = new Map(cs.map((c) => [c.cpfCnpj.replace(/\D/g, ""), c.id]));
+    mapas.clientes = new Map(cs.filter((c) => c.cpfCnpj).map((c) => [c.cpfCnpj!.replace(/\D/g, ""), c.id]));
     // Para a linha com o documento de quem é só fornecedor dizer isso (e não "cliente não encontrado")
     mapas.fornecedoresPorDoc = new Map(fs.map((f) => [String(f.documento).replace(/\D/g, ""), f.nome]));
   };
@@ -83,7 +84,7 @@ export async function carregarContexto(
       mapas.fornecedoresPorDoc = new Map(fs.map((f) => [String(f.documento).replace(/\D/g, ""), f.nome]));
       porId(cs);
       // O cadastro guarda o documento formatado: a dedup compara só os dígitos
-      for (const c of cs) existentes.set(`doc:${c.cpfCnpj.replace(/\D/g, "")}`, c.id);
+      for (const c of cs) if (c.cpfCnpj) existentes.set(`doc:${c.cpfCnpj.replace(/\D/g, "")}`, c.id);
       refs.tabela_preco = tabelas.map((t) => ({ valor: t.id, rotulo: t.nome }));
       break;
     }
@@ -238,7 +239,7 @@ export async function carregarContexto(
       break;
     }
     case "receitas": {
-      await carregarContextoReceitas(empresaId, existentes, refs, mapas);
+      await carregarContextoReceitas(empresaId, existentes, refs, mapas, permitido);
       break;
     }
     // Mudança de sistema: o plano de categorias, os centros de custo e as contas financeiras com o saldo inicial
@@ -266,7 +267,7 @@ export async function carregarContexto(
       break;
     }
     case "despesas": {
-      await carregarContextoDespesas(empresaId, existentes, refs, mapas);
+      await carregarContextoDespesas(empresaId, existentes, refs, mapas, permitido);
       break;
     }
     case "veiculos": {
@@ -790,7 +791,7 @@ export async function resolverCargos(linhas: LinhaAnalisada[], empresaId: string
 }
 
 /** Uma linha: cria (com os padrões do cadastro) ou atualiza só o que veio preenchido. */
-async function gravarLinha(entidade: EntidadeImportacao, l: LinhaAnalisada, empresaId: string, ef: Efeitos, tipos: Map<string, TipoResolvido> = new Map(), usuarioId: string | null = null, arquivo?: string): Promise<Feito> {
+async function gravarLinha(entidade: EntidadeImportacao, l: LinhaAnalisada, empresaId: string, ef: Efeitos, tipos: Map<string, TipoResolvido> = new Map(), usuarioId: string | null = null, arquivo?: string, marcar?: MarcarSemCampo | null): Promise<Feito> {
   const dados = semIndefinidos(l.dados ?? {});
   // Nunca deixa a planilha escolher empresa, id ou situação
   delete dados.empresaId; delete dados.id; delete dados.ativo;
@@ -804,14 +805,14 @@ async function gravarLinha(entidade: EntidadeImportacao, l: LinhaAnalisada, empr
   // Receitas: só lançam, pelo caminho da Nova receita (lib/importacao/receitas-server)
   if (entidade === "receitas") {
     if (l.status !== "criar") throw new ErroLinha("A planilha só lança receitas novas.");
-    const r = await gravarReceita(l, dados, empresaId, usuarioId, arquivo);
+    const r = await gravarReceita(l, dados, empresaId, usuarioId, arquivo, marcar);
     if (r.recebida) ef.receitasRecebidas++;
     return { r: "criado", id: r.id };
   }
   // Despesas: só lançam, pelo caminho da Nova despesa (lib/importacao/despesas-server)
   if (entidade === "despesas") {
     if (l.status !== "criar") throw new ErroLinha("A planilha só lança despesas novas.");
-    const r = await gravarDespesa(l, dados, empresaId, usuarioId);
+    const r = await gravarDespesa(l, dados, empresaId, usuarioId, marcar);
     if (r.paga) ef.despesasPagas++;
     return { r: "criado", id: r.id };
   }
@@ -950,7 +951,7 @@ async function reservarCodigos(entidade: EntidadeImportacao, linhas: LinhaAnalis
 export async function gravarImportacao(
   entidade: EntidadeImportacao, analise: Analise, empresaId: string,
   /** arquivo: o nome do arquivo enviado — com ele, a importação vira um LOTE (leva 5) */
-  o: { usuarioId?: string | null; arquivo?: string; orcamentoMs?: number; /** Quando o pedido chegou (a leitura e a análise contam) */ inicio?: number } = {},
+  o: { usuarioId?: string | null; arquivo?: string; marcar?: MarcarSemCampo | null; orcamentoMs?: number; /** Quando o pedido chegou (a leitura e a análise contam) */ inicio?: number } = {},
 ): Promise<ResultadoImportacao> {
   const inicio = o.inicio ?? Date.now();
   const res: ResultadoImportacao = { criados: 0, atualizados: 0, observacoes: [], avisos: [], erros: analise.linhas.filter((l) => l.status === "erro"),
@@ -1015,8 +1016,8 @@ export async function gravarImportacao(
     // também (o número automático e o número digitado não podem disputar o mesmo valor); receitas também (cada uma
     // espera a numeração CR- da empresa: em paralelo, só ocupariam conexões esperando a mesma trava); despesas idem (CP-)
     const feitos = entidade === "unidades" || entidade === "contatos" || entidade === "contratos" || entidade === "pmocs" || entidade === "receitas" || entidade === "despesas"
-      ? await (async () => { const r: PromiseSettledResult<Feito>[] = []; for (const l of lote) r.push(...await Promise.allSettled([gravarLinha(entidade, l, empresaId, ef, tipos, o.usuarioId ?? null, o.arquivo)])); return r; })()
-      : await Promise.allSettled(lote.map((l) => gravarLinha(entidade, l, empresaId, ef, tipos, o.usuarioId ?? null, o.arquivo)));
+      ? await (async () => { const r: PromiseSettledResult<Feito>[] = []; for (const l of lote) r.push(...await Promise.allSettled([gravarLinha(entidade, l, empresaId, ef, tipos, o.usuarioId ?? null, o.arquivo, o.marcar)])); return r; })()
+      : await Promise.allSettled(lote.map((l) => gravarLinha(entidade, l, empresaId, ef, tipos, o.usuarioId ?? null, o.arquivo, o.marcar)));
     feitos.forEach((f, k) => {
       if (f.status === "fulfilled") {
         const l = lote[k];

@@ -94,7 +94,7 @@ export interface CadastroPadraoProps {
   /** As ações próprias da lista no menu Ações em lote da barra fixa */
   itensLote?: ItemLote[];
   /** Mais botões de criar ao lado do Novo (ex.: Novo kit de produtos), com o que o formulário já traz preenchido */
-  outrosNovos?: { id: string; rotulo: string; valores: Record<string, string> }[];
+  outrosNovos?: { id: string; rotulo: string; /** No celular, ao lado do Novo */ curto?: string; valores: Record<string, string> }[];
   /** O que o formulário de um novo registro já traz, além dos campos (ex.: ao clonar um kit, os itens dele) */
   valoresDoNovo?: (origem: Item) => Record<string, string>;
   /** Seção ou campo que não vale para o que está sendo preenchido (ex.: Estoque, num kit) */
@@ -159,9 +159,9 @@ function useMassa(def: DefCadastro) {
   return podeExportar(permissoes, role, e) || (Object.keys(ENTIDADE[e].acoes) as AcaoItem[]).some((a) => podeAcao(permissoes, role, e, a));
 }
 
-function ComSelecao({ ativo, entidade, ids, total, children }: { ativo: boolean; entidade: EntidadeCadastro; ids: string[]; total: number; children: ReactNode }) {
+function ComSelecao({ ativo, entidade, ids, total, filtroFixo, children }: { ativo: boolean; entidade: EntidadeCadastro; ids: string[]; total: number; filtroFixo?: Record<string, string>; children: ReactNode }) {
   if (!ativo) return <>{children}</>;
-  return <SelecaoMassaProvider entidade={entidade as Entidade} idsPagina={ids} total={total}>{children}</SelecaoMassaProvider>;
+  return <SelecaoMassaProvider entidade={entidade as Entidade} idsPagina={ids} total={total} filtroFixo={filtroFixo}>{children}</SelecaoMassaProvider>;
 }
 
 /** Resposta paginada da rota genérica (?pagina=&por=) */
@@ -379,7 +379,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
   const valor = (col: ColunaCadastro, item: Item, i: number) => celula?.(col.key, item) ?? <Celula col={col} item={item} primeira={i === nTitulo - 1} />;
 
   return (
-    <ComSelecao ativo={!!def.massa} entidade={entidade} ids={itens.map((i) => i.id)} total={dados?.total ?? 0}>
+    <ComSelecao ativo={!!def.massa} entidade={entidade} ids={itens.map((i) => i.id)} total={dados?.total ?? 0} filtroFixo={filtroFixo}>
       <div className="space-y-4" data-cadastro={entidade}>
         {typeof aviso === "function" ? aviso(() => void carregar()) : aviso}
         {titulo ? (
@@ -397,7 +397,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
             planilhas={podeCad("criar") && ehEntidadeImportacao(entidade) ? { entidade, onConcluido: () => void carregar() } : undefined}
             novo={podeCad("criar") && (
               <>
-                {outrosNovos?.map((o) => <BotaoNovo key={o.id} rotulo={o.rotulo} onClick={() => abrirNovo(o.valores)} dados={{ "data-acao": `novo-${o.id}` }} />)}
+                {outrosNovos?.map((o) => <BotaoNovo key={o.id} rotulo={o.rotulo} curto={filtroFixo ? undefined : o.curto} onClick={() => abrirNovo(o.valores)} dados={{ "data-acao": `novo-${o.id}` }} />)}
                 {!filtroFixo && <BotaoNovo rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo()} dados={{ "data-acao": "novo-cadastro" }} />}
               </>
             )}

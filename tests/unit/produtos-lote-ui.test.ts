@@ -231,4 +231,15 @@ describe("Lista e cadastro como no Conta Azul", () => {
     expect($('[data-escolher-formato="KIT"]')!.getAttribute("aria-checked")).toBe("true");
     expect($("[data-estoque-inicial]")).toBeNull();
   });
+
+  it("Kits de produtos: selecionar todos do filtro leva também o que a tela já filtra (só os kits)", async () => {
+    const { SelecaoMassaProvider, useSelecaoMassa } = await import("@/components/acoes-massa/selecao");
+    const Botao = () => createElement("button", { id: "todos", onClick: () => void selecao.current!.selecionarFiltro() });
+    const selecao: { current: ReturnType<typeof useSelecaoMassa> | null } = { current: null };
+    const Le = () => { selecao.current = useSelecaoMassa(); return createElement(Botao); };
+    caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+    await act(async () => { root!.render(createElement(SelecaoMassaProvider, { entidade: "produtos", idsPagina: [], total: 9, filtroFixo: { formato: "KIT" }, children: createElement(Le) })); });
+    await clicar($("#todos"));
+    expect(chamadas.find((c) => c.url === "/api/acoes-massa")!.corpo).toMatchObject({ acao: "ids-do-filtro", filtro: "formato=KIT" });
+  });
 });

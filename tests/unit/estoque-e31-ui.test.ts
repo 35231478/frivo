@@ -102,6 +102,9 @@ describe("Produtos", () => {
   it("coluna Categoria: só o nome; sem categoria = 'Sem categoria'; Material × Peça na coluna Uso", async () => {
     const { TelaProdutos } = await import("@/components/config/telas/produtos");
     await montar(createElement(TelaProdutos));
+    // Escondidas por padrão, como no Conta Azul: ligadas no menu Colunas
+    await clicar($("[data-cadastro=produtos] [data-colunas-menu]"));
+    for (const c of ["categoriaProduto", "uso"]) await clicar($(`[data-coluna-opcao="${c}"]`));
     expect($$("[data-cadastro=produtos] thead th").map(txt)).toEqual(expect.arrayContaining(["Categoria", "Uso"]));
     const linhas = $$("[data-cadastro=produtos] tbody tr");
     expect(linhas).toHaveLength(2);
