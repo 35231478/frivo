@@ -20,6 +20,7 @@ import {
   Globe, Coins, Gavel, PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge, Tags, CalendarClock,
   PackageOpen, Trophy, UserPlus, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange, History,
   ShieldCheck, FileInput, FolderArchive, Target, BarChart3, MapPin, CalendarCheck, Route, Inbox,
+  Timer,
 } from "lucide-react";
 
 type Icone = React.ComponentType<{ className?: string }>;

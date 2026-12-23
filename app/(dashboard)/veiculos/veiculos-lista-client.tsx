@@ -245,7 +245,7 @@ function Avisos({ v, vazio }: { v: VeiculoLinha; vazio?: React.ReactNode }) {
 /* ───────── Tabela (desktop) ───────── */
 // As larguras somam o que cabe num notebook (1440px com o menu aberto) sem rolar de lado
 const COLUNAS: ColunaPro[] = [
-  // Uma coluna para cada dado, como no Field; Combustível, Cor, RENAVAM e Cadastrado em ficam sob pedido (Colunas)
+  // Uma coluna para cada dado, como no Field; Combustível, Cor, RENAVAM e Criado em ficam sob pedido (Colunas)
   { id: "veiculo", titulo: "Placa", ordenar: "placa", obrigatoria: true, largura: 138 },
   { id: "modelo", titulo: "Modelo", ordenar: "modelo", minimo: 130, classe: "truncate" },
   { id: "marca", titulo: "Marca", ordenar: "marca", largura: 116, classe: "truncate" },
@@ -257,7 +257,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "combustivel", titulo: "Combustível", largura: 120, classe: "truncate", oculta: true },
   { id: "cor", titulo: "Cor", largura: 96, classe: "truncate", oculta: true },
   { id: "renavam", titulo: "RENAVAM", ordenar: "renavam", largura: 130, oculta: true },
-  { id: "criadoEm", titulo: "Cadastrado em", ordenar: "criadoEm", largura: 124, oculta: true },
+  { id: "criadoEm", titulo: "Criado em", ordenar: "criadoEm", largura: 124, oculta: true },
   // 3 ícones de 28px + respiro
   { id: "acoes", titulo: "Editar", fixa: true, largura: 84, alinhar: "direita", classe: "py-0.5" },
 ];

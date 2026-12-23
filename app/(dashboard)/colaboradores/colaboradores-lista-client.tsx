@@ -367,7 +367,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "contato", titulo: "Telefone", largura: 124, classe: "truncate" },
   { id: "email", titulo: "E-mail", ordenar: "email", largura: 176 },
   { id: "avisos", titulo: "Avisos", largura: 148 },
-  { id: "status", titulo: "Status", ordenar: "status", largura: 92 },
+  { id: "status", titulo: "Situação", ordenar: "status", largura: 92 },
   { id: "localizacao", titulo: "Localização", largura: 118 },
   // As colunas do Field que o Frivo mostra sob pedido (Colunas): escondidas por padrão
   { id: "cpf", titulo: "CPF", ordenar: "cpf", largura: 130, classe: "truncate", oculta: true },

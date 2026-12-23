@@ -332,7 +332,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "modelo", titulo: "Modelo", largura: 150, classe: "truncate", ordenar: "modelo", oculta: true },
   { id: "situacao", titulo: "Situação", largura: 104, ordenar: "situacao", oculta: true },
   { id: "garantiaInicio", titulo: "Início da garantia", largura: 130, ordenar: "garantiaInicio", oculta: true },
-  { id: "criadoEm", titulo: "Cadastrado em", largura: 124, ordenar: "criadoEm", oculta: true },
+  { id: "criadoEm", titulo: "Criado em", largura: 124, ordenar: "criadoEm", oculta: true },
   // 4 ícones de 28px + respiro: abaixo disso a célula estoura e a tabela ganha rolagem lateral
   { id: "acoes", titulo: "Editar", fixa: true, largura: 84, alinhar: "direita", classe: "py-0.5" },
 ];

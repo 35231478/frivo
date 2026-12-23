@@ -27,7 +27,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "lider", titulo: "Líder", ordenar: "lider", largura: 180, classe: "truncate" },
   { id: "membros", titulo: "Colaboradores", ordenar: "membros", largura: 280, classe: "truncate" },
   { id: "veiculos", titulo: "Veículos", ordenar: "veiculos", largura: 180, classe: "truncate" },
-  { id: "status", titulo: "Status", ordenar: "status", largura: 96 },
+  { id: "status", titulo: "Situação", ordenar: "status", largura: 96 },
   { id: "criadoEm", titulo: "Cadastrada em", ordenar: "criadoEm", largura: 124, oculta: true },
   { id: "acoes", titulo: "Editar", fixa: true, largura: 60, alinhar: "direita", classe: "py-0.5" },
 ];
