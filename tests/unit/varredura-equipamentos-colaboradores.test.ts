@@ -30,7 +30,7 @@ describe("Equipamentos: o alto da lista como no Field", () => {
   });
   it("as colunas do Field (Início da garantia, Criado em) entram pelo menu Colunas, escondidas por padrão", () => {
     expect(s).toMatch(/\{ id: "garantiaInicio", titulo: "Início da garantia",[^}]*oculta: true \}/);
-    expect(s).toMatch(/\{ id: "criadoEm", titulo: "Cadastrado em",[^}]*oculta: true \}/);
+    expect(s).toMatch(/\{ id: "criadoEm", titulo: "Criado em",[^}]*oculta: true \}/);
     const pagina = fonte("app/(dashboard)/equipamentos/page.tsx");
     expect(pagina).toMatch(/garantiaInicio: true, criadoEm: true/);
   });

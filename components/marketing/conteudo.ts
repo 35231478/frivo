@@ -242,7 +242,7 @@ export const COMO_FUNCIONA = {
   passos: [
     { titulo: "Cadastro da empresa", texto: "Teste grátis, sem cartão." },
     { titulo: "Equipe e clientes", texto: "Por planilha, na Implantação." },
-    { titulo: "Primeira OS", texto: "" },
+    { titulo: "Primeira OS", texto: "Cliente, local e equipamento entram na própria OS." },
   ],
 } as const;
 
@@ -262,7 +262,11 @@ export const PROVA_SOCIAL: { depoimentos: Depoimento[]; numeros: NumeroReal[]; l
 
 export const PLANOS = {
   titulo: "Teste grátis. Depois, plano mensal.",
-  itens: ["Teste sem cartão de crédito: nada é cobrado sem a escolha do plano.", "Planos conforme o tamanho da operação."],
+  itens: [
+    "Teste sem cartão de crédito: nada é cobrado sem a escolha do plano.",
+    "Plano mensal pelo tamanho da equipe: técnicos e usuários do escritório.",
+    "Sem fidelidade e sem multa. Ao cancelar, o uso segue até o fim do mês pago.",
+  ],
 } as const;
 
 // ── 8. FAQ (respostas curtas; as completas ficam em /faq) ───────────────────────────────────────

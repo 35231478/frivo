@@ -74,10 +74,10 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
       { id: "custoMedio", titulo: "Custo médio (R$)", alinhar: "direita", largura: 130, dica: DICA_CUSTO_MEDIO } as ColunaPro,
       { id: "custoTotal", titulo: "Custo total (R$)", alinhar: "direita", largura: 130, dica: DICA_CUSTO_TOTAL } as ColunaPro,
     ] : []),
-    { id: "preco", titulo: "Preço de venda (R$)", alinhar: "direita", largura: 110, dica: DICA_PRECO },
+    { id: "preco", titulo: "Preço de venda (R$)", alinhar: "direita", largura: 140, dica: DICA_PRECO },
     { id: "local", titulo: "Local", largura: 170, ordenar: "local", classe: "truncate", dica: DICA_LOCAL },
     { id: "situacao", titulo: "Situação", largura: 150 },
-    // ES-10 (varredura 16/12): a linha e o nome já abrem o extrato; a coluna de ações fica só com o "Lançar"
+    // ES-10 (varredura 16/12): a linha e o nome já abrem o extrato; a coluna de ações fica só com o "Movimentar"
     ...(podeLancar ? [{ id: "acoes", titulo: "Ações", fixa: true, largura: 104, semTitulo: true, alinhar: "direita", classe: "py-0.5" } as ColunaPro] : []),
   ];
   const vazio = <span className="text-ink-subtle">—</span>;

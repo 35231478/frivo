@@ -293,7 +293,7 @@ describe.skipIf(!URL_PG)("NFS-e: dados fiscais e emitente no PlugNotas (PostgreS
     plug.estado.vencimentoCertificado = new Date(Date.now() + 10 * 86_400_000).toISOString();
     plug.estado.certificados["cert-1"].vencimento = plug.estado.vencimentoCertificado;
     r = await testar();
-    expect(r.json.mensagem).toMatch(/certificado válido até .* \(faltam 9 dias: providencie a renovação\)\.$/);
+    expect(r.json.mensagem).toMatch(/certificado válido até .* \(vence em 9 dias: renove o certificado\)\.$/);
 
     plug.estado.certificados["cert-1"].vencimento = "2026-01-15T12:00:00.000Z";
     r = await testar();

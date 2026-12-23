@@ -1244,7 +1244,7 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
   }
 
   async function cancelar() {
-    if (!(await confirmar({ mensagem: `Cancelar o boleto no ${rotuloBancoDoBoleto(conta.boletoBanco)}?`, perigo: true, confirmarTexto: "Cancelar boleto", cancelarTexto: "Voltar" }))) return;
+    if (!(await confirmar({ titulo: `Cancelar o boleto no ${rotuloBancoDoBoleto(conta.boletoBanco)}?`, mensagem: "O boleto deixa de valer no banco, sem volta. A conta segue em aberto para um boleto novo.", perigo: true, confirmarTexto: "Cancelar boleto", cancelarTexto: "Voltar" }))) return;
     setCancelando(true);
     try {
       const res = await fetch(`/api/contas-receber/${conta.id}/boleto`, { method: "DELETE" });

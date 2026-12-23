@@ -116,7 +116,7 @@ export function PortalAcessoContato({
       // CLI-07: acesso novo sai com o convite por e-mail; se o e-mail não saiu, a senha provisória e o WhatsApp ficam
       setFb(!data.senhaProvisoria ? { t: "ok", m: "Acesso atualizado." }
         : data.conviteEnviado ? { t: "ok", m: textoConviteEnviado(email, data.validadeConviteHoras) }
-        : { t: "erro", m: `Acesso liberado, mas o convite por e-mail não saiu (${data.conviteErro ?? "erro no envio"}). Repasse a senha provisória abaixo ou pelo WhatsApp.` });
+        : { t: "erro", m: `Acesso liberado, mas o convite por e-mail não saiu (${String(data.conviteErro ?? "erro no envio").replace(/\.$/, "")}). Repasse a senha provisória abaixo ou pelo WhatsApp.` });
       onChange?.({ temAcesso: true, senhaProvisoria: data.conviteEnviado ? null : data.senhaProvisoria ?? null, acessoConcedidoEm: data.acessoConcedidoEm ?? null, papelMudou });
     } catch { setFb({ t: "erro", m: "Sem conexão. Tente de novo." }); } finally { setSalvando(false); setAcao(null); }
   }
@@ -150,7 +150,7 @@ export function PortalAcessoContato({
   }
 
   async function revogar() {
-    if (!(await confirmar({ mensagem: "A senha do contato deixa de valer e ele não entra mais no portal. Um convite novo libera o acesso.", perigo: true, confirmarTexto: "Revogar acesso" }))) return;
+    if (!(await confirmar({ titulo: "Revogar o acesso ao portal?", mensagem: "A senha do contato deixa de valer e ele não entra mais no portal. Um convite novo libera o acesso.", perigo: true, confirmarTexto: "Revogar acesso" }))) return;
     setSalvando(true); setAcao("revogar");
     try {
       const res = await fetch(`/api/clientes/${clienteId}/contatos/${contatoId}/acesso-portal`, { method: "DELETE" });

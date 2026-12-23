@@ -5,7 +5,7 @@
  * novo, nenhum material separado, nenhuma confirmação de sucesso — e o motivo aparece.
  *
  *  - lançar movimento: sucesso vira toast da casa (com a operação e o saldo novo) e o modal fica com
- *    o saldo e o "Lançar outro"; 403 mantém o formulário, com o erro na tela e sem toast;
+ *    o saldo e o "Nova movimentação"; 403 mantém o formulário, com o erro na tela e sem toast;
  *  - separação: 403 não mexe no que está na tela (nem quantidade separada, nem situação);
  *  - devolução: idem.
  */

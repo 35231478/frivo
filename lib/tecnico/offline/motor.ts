@@ -136,7 +136,8 @@ const definitiva = (status: number) => status >= 400 && status < 500 && ![401, 4
  * motivo que o servidor deu (ex.: "Sem permissão para esta ação"). 408/429 e o que não é 4xx/5xx seguem como falha de rede.
  */
 export function motivoRecusaEnvio(status: number, erroServidor?: string | null): string | null {
-  const motivo = erroServidor?.trim().replace(/\.$/, "");
+  // Só o motivo: o que fazer vem da frase do app (senão "Tente de novo" brigaria com "o app tenta de novo")
+  const motivo = erroServidor?.trim().replace(/\. (Fale|Confira|Tente|Atualize|Entre) .*$/, "").replace(/\.$/, "");
   if (status === 403) return `${motivo || "Sem permissão"}: o seu acesso não permite enviar o que foi gravado. Nada foi perdido; fale com o escritório.`;
   if (status === 413) return "Envio grande demais: o app tenta de novo, uma gravação por vez. Nada foi perdido.";
   if (definitiva(status)) return `O servidor recusou o envio${motivo ? ` (${motivo})` : ""}. Nada foi perdido; o app tenta de novo.`;

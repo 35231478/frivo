@@ -23,7 +23,7 @@
  * Guarda da linguagem (22/12/2026, pedido do Edione: "mesmo corrigida, a linguagem volta a desviar"). Quatro
  * categorias a mais, num escopo maior (components/, app/ e lib/ inteiros: telas, avisos do servidor, e-mails,
  * WhatsApp e PDFs). Elas nasceram com o que já existe contado em `arquivos` e só podem DIMINUIR:
- *   termo        termo proibido do guia (docs/vocabulario.md, seção "Termos proibidos na tela"): "Dashboard",
+ *   termo        termo proibido do glossário (docs/glossario.md, seção "Termos proibidos na tela"): "Dashboard",
  *                "Gás", "App do técnico", "Buscar"… A lista é lida do guia: termo novo proibido entra lá.
  *   tom          tom de assistente que as categorias antigas não pegavam ("com sucesso", "por favor",
  *                "Algo deu errado", "Infelizmente"…); fora do escopo antigo, também os marcadores de `informal` e o "!"
@@ -429,7 +429,10 @@ describe("guia de linguagem", () => {
   const md = readFileSync(path.join(RAIZ, GUIA), "utf8");
   it("um guia de tom e um glossário de termos (o glossário antigo entrou nele)", () => {
     expect(existsSync(path.join(RAIZ, "docs/glossario-frivo.md"))).toBe(false);
-    for (const secao of ["## Tom", "## Limite de texto por tela", "## Nomes", "## Ações", "## Termos proibidos na tela"]) expect(md).toContain(secao);
+    const tom = readFileSync(path.join(RAIZ, "docs/vocabulario.md"), "utf8");
+    for (const secao of ["## Tom", "## Limite de texto por tela"]) expect(tom).toContain(secao);
+    expect(tom).toContain("docs/glossario.md");
+    for (const secao of ["## Nomes", "## Ações", "## Em campo: app do colaborador e celular", "## Termos proibidos na tela"]) expect(md).toContain(secao);
   });
   it("a tabela de termos proibidos é lida e cada termo é pego no texto de tela", () => {
     const lista = termosDoGuia(md);

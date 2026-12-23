@@ -75,7 +75,7 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
     atualizar();
   }
   async function excluir(p: Pendencia) {
-    if (!(await confirmar({ titulo: "Excluir pendência", mensagem: p.descricao, confirmarTexto: "Excluir", perigo: true }))) return;
+    if (!(await confirmar({ titulo: "Excluir a pendência?", mensagem: `“${p.descricao}” sai da lista de entrega. Esta ação não pode ser desfeita.`, confirmarTexto: "Excluir", perigo: true }))) return;
     const r = await fetch(`${base}/pendencias/${p.id}`, { method: "DELETE" }).catch(() => null);
     if (!r?.ok) { toast("Não foi possível excluir. Tente de novo.", "erro"); return; }
     atualizar();

@@ -19,7 +19,7 @@ interface Anexo {
 function formatarTamanho(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
 }
 
 function iconeDoTipo(tipo: string) {
@@ -66,7 +66,7 @@ export function ContratoDocumentos({ contratoId, anexosIniciais, somenteLeitura 
   }
 
   async function remover(id: string) {
-    if (!(await confirmar({ mensagem: "O arquivo sai do contrato. Esta ação não pode ser desfeita.", perigo: true, confirmarTexto: "Excluir" }))) return;
+    if (!(await confirmar({ titulo: "Excluir o anexo?", mensagem: "O arquivo sai do contrato. Esta ação não pode ser desfeita.", perigo: true, confirmarTexto: "Excluir" }))) return;
     try {
       const res = await fetch(`/api/contratos/${contratoId}/anexos/${id}`, { method: "DELETE" });
       if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível remover. Tente de novo."); return; }

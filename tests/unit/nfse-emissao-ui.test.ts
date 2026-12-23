@@ -3,7 +3,7 @@
  * NFS-e PR3 — tela: o card "Notas fiscais (NFS-e)" (medição e OS) e o modal "Emitir NFS-e", num DOM
  * de verdade:
  *  - cada nota com status, nº + código de verificação e PDF/XML (só autorizada), motivo da rejeição
- *    com o convite a reemitir, "Atualizar status" enquanto processa, Homologação, conta a receber;
+ *    com o convite a reemitir, "Atualizar situação" enquanto processa, Homologação, conta a receber;
  *  - o botão só com Financeiro › Fiscal; OS sem medição explica o caminho;
  *  - o modal: ambiente, tomador, o que falta (com o link), item sem serviço → escolher o serviço,
  *    "vão sair N notas" (uma por código), discriminação editável com o limite, o envio e o 409;

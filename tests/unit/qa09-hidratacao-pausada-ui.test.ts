@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 /**
  * QA-09: erro de hidratação #418 na lista de OS (o /prazos leva às atrasadas) e nas atividades da OS. O selo
- * "Pausada — motivo — há 12 min" era calculado com new Date() na renderização: o servidor e o navegador chegavam a
+ * "Pausada: motivo, há 12 min" era calculado com new Date() na renderização: o servidor e o navegador chegavam a
  * minutos diferentes quando o minuto virava no meio, e o texto não batia. Agora o HTML do servidor traz só
- * "Pausada — motivo", e o "há …" entra depois de montar, com o relógio do navegador.
+ * "Pausada: motivo", e o "há …" entra depois de montar, com o relógio do navegador.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";

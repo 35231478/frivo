@@ -143,7 +143,7 @@ export function DatasDoCartao({ licitacaoId, podeEditar, onMudou }: { licitacaoI
   const mudou = async () => { await carregar(); onMudou(); };
 
   async function excluir(d: DataLinha) {
-    const ok = await confirmar({ titulo: "Excluir data", mensagem: `Excluir "${nomeDaData(d.tipo, d.descricao)}"?`, confirmarTexto: "Excluir", perigo: true });
+    const ok = await confirmar({ titulo: `Excluir "${nomeDaData(d.tipo, d.descricao)}"?`, mensagem: "A data sai da licitação. Esta ação não pode ser desfeita.", confirmarTexto: "Excluir", perigo: true });
     if (!ok) return;
     const r = await enviar(`/api/licitacoes/${licitacaoId}/datas/${d.id}`, "DELETE");
     if (!r.ok) { toast(r.erro, "erro"); return; }

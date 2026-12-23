@@ -26,7 +26,7 @@ export function ConverterContrato({ orcamentoId }: ConverterContratoProps) {
   if (!podeConverter && !sucesso) return null;
 
   async function converter() {
-    if (!(await confirmar({ mensagem: "Cria um contrato ativo com estes dados; a proposta passa para Convertida. O contrato pode ser editado depois.", confirmarTexto: "Converter em contrato" }))) return;
+    if (!(await confirmar({ titulo: "Converter em contrato?", mensagem: "Cria um contrato ativo com estes dados; a proposta passa para Convertida. O contrato pode ser editado depois.", confirmarTexto: "Converter em contrato" }))) return;
     setCarregando(true);
     setErro("");
     try {

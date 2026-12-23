@@ -208,7 +208,7 @@ export function VistaDespesas() {
   async function excluir(d: DespesaTela) {
     if (!motor) return;
     // g4-24: a pergunta em frase, sem a corrente com "·"
-    const ok = await confirmar({ titulo: `Excluir a despesa de ${formatarMoeda(d.valor)} (${NOME_CATEGORIA[d.categoria]})?`, mensagem: `Do dia ${dataBR(d.data)}.`, perigo: true, confirmarTexto: "Excluir" });
+    const ok = await confirmar({ titulo: `Excluir a despesa de ${formatarMoeda(d.valor)} (${NOME_CATEGORIA[d.categoria]})?`, mensagem: `Do dia ${dataBR(d.data)}. A despesa sai da lista e da aprovação do escritório.`, perigo: true, confirmarTexto: "Excluir" });
     if (!ok) return;
     // A6 (auditoria 05/12): o aparelho não guardou (sem espaço) — avisa como a OS, nunca finge que excluiu
     try { await motor.registrar([{ tipo: "despesaExcluir", atividadeId: d.atividadeFila ?? SEM_OS, dados: { clientId: d.clientId } }]); }

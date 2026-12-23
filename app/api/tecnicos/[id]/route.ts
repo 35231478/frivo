@@ -38,7 +38,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       competencias: { select: { id: true } },
     },
   });
-  if (!tecnico) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!tecnico) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(semSigilo(tecnico, session));
 }
 
@@ -59,7 +59,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = (session.user as any).empresaId as string;
 
   const existente = await prisma.tecnico.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json();
   // Quem não vê o CPF e o RG também não os troca: valem os do cadastro
@@ -205,7 +205,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     if (!pode(u.permissoes, "configuracoes", "gerenciar", u.role))
       return NextResponse.json({ erro: "Sem permissão para inativar usuários (Configurações › gerenciar)." }, { status: 403 });
     const impacto = await impactoColaborador(id, empresaId);
-    if (!impacto) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+    if (!impacto) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
     if (impacto.usuarioVinculado) {
       const registro = await prisma.usuario.findUnique({ where: { id: impacto.usuarioVinculado.id } });
       const bloqueio = registro && await verificarAtivoCadastro("usuarios", registro, false, ctx);
@@ -259,7 +259,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       return NextResponse.json({ erro: campo?.message ?? "Ação inválida. Atualize a página e tente de novo." }, { status: 400 });
     }
     const atual = await prisma.tecnico.findFirst({ where: { id, empresaId }, select: { id: true, tipo: true, tipoEquipe: true, crea: true, email: true } });
-    if (!atual) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+    if (!atual) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
     const { crea, formacao, email, rnp, registroUf, rt, ...resto } = parsed.data;
     const seraRt = rt ?? atual.tipo === "RESPONSAVEL_TECNICO";
     // Responsável técnico não fica sem o registro (é o que sai impresso no orçamento, no PMOC e na ART)

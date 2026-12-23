@@ -4,7 +4,7 @@
  *  - Dados fiscais › "Aviso automático do PlugNotas": desligado (sem emitente: botão travado e a
  *    explicação); ligar mostra a URL UMA vez com Copiar; cadastrado no PlugNotas; pendente com o
  *    motivo; girar pede confirmação (cancelar não chama nada); erro da API; ambiente mudou;
- *  - sino: NFS-e não aceitas / aguardando a prefeitura / autorizadas só com Fiscal e só quando há,
+ *  - sino: NFS-e com falha / aguardando a prefeitura / autorizadas só com Fiscal e só quando há,
  *    com o link da medição (ou a lista de medições).
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -192,16 +192,16 @@ describe("sino: NFS-e", () => {
 
   it("com Fiscal: os três avisos com a contagem e o link da medição", async () => {
     await sino({ nfseRejeitadas: 2, nfseRejeitadaMedicaoId: "m9", nfseAguardando: 1, nfseAguardandoMedicaoId: "m7", nfseAutorizadas: 3, nfseAutorizadaMedicaoId: "m1", total: 6 }, FISCAL);
-    expect([link("NFS-e não aceitas")?.getAttribute("href"), txt(link("NFS-e não aceitas"))]).toEqual(["/financeiro/medicoes/m9", "NFS-e não aceitas2"]);
-    expect([link("NFS-e aguardando a prefeitura")?.getAttribute("href"), txt(link("NFS-e aguardando a prefeitura"))]).toEqual(["/financeiro/medicoes/m7", "NFS-e aguardando a prefeitura1"]);
-    expect([link("NFS-e autorizadas")?.getAttribute("href"), txt(link("NFS-e autorizadas"))]).toEqual(["/financeiro/medicoes/m1", "NFS-e autorizadas3"]);
+    expect([link("NFS-e com falha")?.getAttribute("href"), txt(link("NFS-e com falha"))]).toEqual(["/financeiro/medicoes/m9", "NFS-e com falha2"]);
+    expect([link("NFS-e em transmissão")?.getAttribute("href"), txt(link("NFS-e em transmissão"))]).toEqual(["/financeiro/medicoes/m7", "NFS-e em transmissão1"]);
+    expect([link("NFS-e emitidas")?.getAttribute("href"), txt(link("NFS-e emitidas"))]).toEqual(["/financeiro/medicoes/m1", "NFS-e emitidas3"]);
   });
 
   it("zero não aparece; sem a medição, leva à lista de medições", async () => {
     await sino({ nfseRejeitadas: 0, nfseAguardando: 0, nfseAutorizadas: 1, nfseAutorizadaMedicaoId: null, total: 1 }, FISCAL);
-    expect(link("NFS-e não aceitas")).toBeNull();
-    expect(link("NFS-e aguardando a prefeitura")).toBeNull();
-    expect(link("NFS-e autorizadas")?.getAttribute("href")).toBe("/financeiro/medicoes");
+    expect(link("NFS-e com falha")).toBeNull();
+    expect(link("NFS-e em transmissão")).toBeNull();
+    expect(link("NFS-e emitidas")?.getAttribute("href")).toBe("/financeiro/medicoes");
   });
 
   it("sem Fiscal: nunca mostra NFS-e (mesmo que a API mande)", async () => {

@@ -4,7 +4,7 @@
  *    "Completar com a lista padrão" cria só o que falta, depois dos existentes, sem mexer neles (e pede Configurações);
  *  - os motivos padrão nascem uma vez; o cadastro do tipo recusa tipo de OS de outra empresa;
  *  - o chamado do portal grava o tipo, a urgência e o motivo do cliente; tipo/motivo de outra empresa ou de outro nível
- *    são ignorados sem travar; a lista de Solicitações mostra "Urgente — motivo";
+ *    são ignorados sem travar; a lista de Solicitações mostra "Urgente: motivo";
  *  - o prazo do contrato aparece só no local de contrato único;
  *  - o aceite que muda a prioridade registra "Urgência reclassificada" com quem mudou; manter não registra.
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/portal-rodada2-bc-pg

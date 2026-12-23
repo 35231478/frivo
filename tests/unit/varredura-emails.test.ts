@@ -106,8 +106,9 @@ describe("EML-08: menos repetição", () => {
     expect(mensagemParaHtml(`Acesse: ${url}`, url)).toContain(`<a href="${url}">`);
   });
 
+  // Passada 13 (23/12): pedido de não usar travessão no que sai do sistema; o separador único dos assuntos passou de "—" para "·"
   it("os assuntos usam \"·\", nunca \"—\"", () => {
-    for (const t of TEMPLATES_PADRAO) expect(t.assunto, t.tipo).not.toContain(" · ");
+    for (const t of TEMPLATES_PADRAO) expect(t.assunto, t.tipo).not.toContain("—");
   });
 });
 

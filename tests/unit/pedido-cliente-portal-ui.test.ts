@@ -5,7 +5,7 @@
  *  - PORTAL "Pedido de compra": a lista (nº, conclusão, valor, relatório), o item em conferência sem caixa de marcar,
  *    a validação (item, número, arquivo), o corpo enviado, o erro do servidor, o recusado com o motivo, a situação;
  *    o menu só para o comprador;
- *  - ESCRITÓRIO: a etiqueta "Pedido recebido — conferir" abre a conferência; o "Último lembrete em …"; confirmar;
+ *  - ESCRITÓRIO: a etiqueta "Pedido recebido, a conferir" abre a conferência; o "Último lembrete em …"; confirmar;
  *    recusar exige o motivo; o erro do servidor fica na gaveta;
  *  - CONFIGURAÇÕES: a régua dos lembretes (validação e o que vai para o servidor) e o desligar.
  */

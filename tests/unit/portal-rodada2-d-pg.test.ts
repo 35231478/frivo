@@ -1,6 +1,6 @@
 /**
  * PORTAL – RODADA 2 (D) — as rotas do aceite na gaveta com o Prisma real num PostgreSQL real (schema descartável, dados fictícios):
- *  - GET /api/solicitacoes/[id]/aceite abre preenchido: prioridade da urgência, "Urgente — motivo", tipo de OS sugerido pelo
+ *  - GET /api/solicitacoes/[id]/aceite abre preenchido: prioridade da urgência, "Urgente: motivo", tipo de OS sugerido pelo
  *    tipo do problema (só se ativo), equipamento do cliente e o contrato pela regra (travado / escolher com sugestão);
  *    depois de aceita: 409; de outra empresa: 404; sem Ordens › editar: 403;
  *  - GET /api/contratos/atendimento: a mesma regra para a Nova OS; cliente ou local de outra empresa: 404;

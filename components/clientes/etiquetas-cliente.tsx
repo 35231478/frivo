@@ -62,7 +62,7 @@ export function EtiquetasCliente({ clienteId, iniciais, podeEditar }: { clienteI
           <Tag className="w-3 h-3" aria-hidden /> {e}
           {podeEditar && (
             <button type="button" onClick={() => void gravar(etiquetas.filter((x) => x !== e))} disabled={gravando}
-              className="p-0.5 rounded-full hover:bg-primary-100 disabled:opacity-50" aria-label={`Tirar a etiqueta ${e}`} title={`Tirar a etiqueta ${e}`} data-tirar-etiqueta={e}>
+              className="p-0.5 rounded-full hover:bg-primary-100 disabled:opacity-50" aria-label={`Remover a etiqueta ${e}`} title={`Tirar a etiqueta ${e}`} data-tirar-etiqueta={e}>
               <X className="w-3 h-3" aria-hidden />
             </button>
           )}

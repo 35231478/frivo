@@ -29,7 +29,7 @@ const ACCEPT_DOCUMENTO = ".pdf,.doc,.docx,.xls,.xlsx";
 function tamanhoLegivel(b: number) {
   if (b < 1024) return `${b} B`;
   if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`;
-  return `${(b / 1024 / 1024).toFixed(1)} MB`;
+  return `${(b / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
 }
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
@@ -349,7 +349,7 @@ function SecaoFotos({ secao: s, podeEditar, onAbrir, onAdicionar, onExcluir, onE
                 {podeEditar && (
                   <button
                     type="button" onClick={() => !trava && onExcluir(f)} disabled={!!trava} title={trava ?? "Excluir foto"}
-                    aria-label={trava ? `Exclusão de “${f.legenda}”: ${trava}` : `Excluir foto: ${f.legenda}`} data-excluir-foto
+                    aria-label={trava ? `Exclusão de “${f.legenda}” não permitida: ${trava}` : `Excluir foto: ${f.legenda}`} data-excluir-foto
                     className="absolute right-1.5 top-1.5 rounded-full bg-white/90 p-1.5 text-ink-muted shadow-sm hover:text-atrasado hover:bg-white disabled:opacity-50 disabled:hover:text-ink-muted"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />

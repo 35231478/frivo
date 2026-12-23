@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
+import { Dica } from "@/components/ui/dica";
 import { BOTAO_PRINCIPAL, BOTAO_SECUNDARIO } from "@/components/tecnico/grade";
 import { toast } from "@/components/ui/avisos";
 import { ItensChecklist } from "@/components/veiculos/itens-checklist";
@@ -194,8 +195,7 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
         )}
         {(corrigir || trocando) && (
           <p className="pt-2 text-sm text-ink-muted" data-porteiro-texto>
-            {corrigir ? <><span className="block">Correção do checklist de hoje</span>
-              <span className="block">As fotos já enviadas continuam; tire outra só para trocar.</span></>
+            {corrigir ? <span className="inline-flex items-center gap-1">Correção do checklist de hoje <Dica rotulo="Correção do checklist" texto="Vale até o fim do dia e o gestor vê o que mudou. As fotos já enviadas continuam; tire outra só para trocar." /></span>
               : "O checklist substitui o “não vou usar” de hoje."}
           </p>
         )}

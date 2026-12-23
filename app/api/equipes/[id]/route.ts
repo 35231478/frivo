@@ -31,7 +31,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       veiculos: { select: { id: true } },
     },
   });
-  if (!equipe) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
+  if (!equipe) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(equipe);
 }
 
@@ -44,7 +44,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id } = await params;
 
   const existente = await prisma.equipe.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json();
   // Campo ausente = não muda (a ficha manda só foto, veículos e observações; o montador cuida do resto)
@@ -148,7 +148,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       return NextResponse.json({ erro: campo?.message ?? "Ação inválida. Atualize a página e tente de novo." }, { status: 400 });
     }
     const atual = await prisma.equipe.findFirst({ where: { id, empresaId }, select: { id: true } });
-    if (!atual) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
+    if (!atual) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
     const e = await prisma.equipe.update({ where: { id }, data: parsed.data, select: { id: true, nome: true, cor: true, status: true } });
     return NextResponse.json(e);
   }

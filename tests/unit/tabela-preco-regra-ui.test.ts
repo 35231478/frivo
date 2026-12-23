@@ -3,7 +3,7 @@
  * Frente F (item 1): regra automática, vigência, rascunho e "Contratos desta tabela" no editor da tabela de preços,
  * num DOM de verdade, API simulada:
  *  - regra: desconto/acréscimo em %, onde vale e o exemplo; o POST manda o percentual com sinal (−20) e as datas;
- *  - tabela nova: "Salvar rascunho" (rascunho: true) ou "Salvar e ativar" (rascunho: false); a publicada só "Salvar" (não mexe);
+ *  - tabela nova: "Salvar como rascunho" (rascunho: true) ou "Salvar e ativar" (rascunho: false); a publicada só "Salvar" (não mexe);
  *  - fim da vigência antes do início não manda nada;
  *  - contratos: ligados, busca, adicionar/tirar; Salvar grava a tabela e depois a lista (PUT .../contratos);
  *  - quem não edita contratos vê a lista sem busca; quem não vê contratos não vê a seção.

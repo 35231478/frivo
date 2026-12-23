@@ -23,6 +23,8 @@ import { ContratosDaTabela } from "@/components/cadastros/editores/contratos-da-
 import type { ContratoDaTabela } from "@/lib/precos/contratos-tabela";
 import { RegraVigenciaTabela, REGRA_VAZIA, assinaturaRegra, camposRegraVigencia, erroRegraVigencia, regraVigenciaDoItem, type RegraVigenciaEdit } from "@/components/cadastros/editores/regra-vigencia-tabela";
 
+const semPonto = (t: string) => t.replace(/\.$/, "");
+
 interface CatalogoItem { id: string; nome: string; valorPadrao: number; kind: "SERVICO" | "PRODUTO"; codigo?: string | number | null }
 interface ItemEdit {
   /** `dbId`: a linha gravada (o reajuste em massa escolhe por ela); item recém-adicionado não tem */
@@ -232,7 +234,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
       const rc = await fetch(`/api/cadastros/tabelas-preco/${tabelaId}/clientes`, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clienteIds: clientes.map((c) => c.id) }),
       }).then(async (x) => ({ ok: x.ok, d: await x.json().catch(() => null) })).catch(() => ({ ok: false, d: null }));
-      if (!rc.ok) { setSalvando(false); setErro(`Tabela salva, mas os clientes não: ${rc.d?.erro ?? "erro de conexão"}. Salve de novo.`); return; }
+      if (!rc.ok) { setSalvando(false); setErro(`Tabela salva, mas os clientes não: ${semPonto(rc.d?.erro ?? "sem conexão")}. Salve de novo.`); return; }
     }
     if (podeEditarContratos && contratosOk && (mudouContratos || (!item && contratos.length))) {
       const tabelaId = (r.item as { id: string }).id;
@@ -240,7 +242,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
       const rc = await fetch(`/api/cadastros/tabelas-preco/${tabelaId}/contratos`, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contratoIds: contratos.map((c) => c.id) }),
       }).then(async (x) => ({ ok: x.ok, d: await x.json().catch(() => null) })).catch(() => ({ ok: false, d: null }));
-      if (!rc.ok) { setSalvando(false); setErro(`Tabela salva, mas os contratos não: ${rc.d?.erro ?? "erro de conexão"}. Salve de novo.`); return; }
+      if (!rc.ok) { setSalvando(false); setErro(`Tabela salva, mas os contratos não: ${semPonto(rc.d?.erro ?? "sem conexão")}. Salve de novo.`); return; }
     }
     setSalvando(false);
     onSalvo(r.item);

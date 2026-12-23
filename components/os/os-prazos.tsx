@@ -65,7 +65,7 @@ export function OsPrazos({ osId }: { osId: string }) {
   }
 
   async function cancelar(prazoId: string) {
-    if (!(await confirmar({ mensagem: "Os prazos destas etapas deixam de contar na OS. Esta ação não pode ser desfeita.", perigo: true, confirmarTexto: "Cancelar etapas", cancelarTexto: "Voltar" }))) return;
+    if (!(await confirmar({ titulo: "Cancelar as etapas?", mensagem: "Os prazos destas etapas deixam de contar na OS. Esta ação não pode ser desfeita.", perigo: true, confirmarTexto: "Cancelar etapas", cancelarTexto: "Voltar" }))) return;
     setAcao(`cancelar:${prazoId}`);
     try {
       const res = await fetch(`/api/os-prazos/${prazoId}`, { method: "DELETE" });
