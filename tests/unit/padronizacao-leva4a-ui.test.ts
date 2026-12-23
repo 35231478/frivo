@@ -807,7 +807,7 @@ describe("CNPJ no cadastro rápido de cliente — na tela", () => {
     expect(corpos[0]).toEqual({ tipoPessoa: "JURIDICA", nome: "Padaria Ltda", cpfCnpj: "45.723.174/0001-10", email: "contato@padaria.com.br" });
     expect(corpos[1]).toEqual({ tipoPessoa: "JURIDICA", nome: "Padaria Ltda", cpfCnpj: "45.723.174/0001-10" });
     expect(CLIENTE.campos.map((c) => c.nome)).toEqual(["tipoPessoa", "cpfCnpj", "nome", "nomeFantasia", "telefone", "email", "cep", "logradouro", "numero", "bairro", "cidade", "estado"]);
-    expect(CLIENTE.campos.filter((c) => c.obrigatorio).map((c) => c.nome)).toEqual(["tipoPessoa", "cpfCnpj", "nome"]);
+    expect(CLIENTE.campos.filter((c) => c.obrigatorio).map((c) => c.nome)).toEqual(["tipoPessoa", "nome"]);
     // Empresa nova: o endereço vai junto e vira o local do cliente (a OS não nasce "Sem local")
     await CLIENTE.criar({ tipoPessoa: "JURIDICA", cpfCnpj: "45723174000110", nome: "Padaria Ltda", cep: "74083-010", logradouro: "Rua 10", numero: "45", cidade: "Goiânia", estado: "GO" });
     expect(gravacoes().filter((c) => c.url === "/api/clientes").at(-1)!.corpo).toMatchObject({ cep: "74083-010", endereco: "Rua 10", numero: "45", cidade: "Goiânia", estado: "GO" });

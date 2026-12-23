@@ -160,11 +160,13 @@ describe("contrato: cliente carregando", () => {
     expect($("[data-vazio-seletor]")?.textContent).toBe("Nenhum cliente cadastrado");
   });
 
-  it("o formulário do contrato liga o carregando até a lista de clientes chegar", () => {
-    const f = fs.readFileSync(path.resolve(__dirname, "../../components/forms/contrato-form.tsx"), "utf8");
-    expect(f).toContain("const [clientesCarregando, setClientesCarregando] = useState(true);");
-    expect(f).toMatch(/fetch\("\/api\/clientes"\)[^\n]*\.finally\(\(\) => setClientesCarregando\(false\)\)/);
-    expect(f).toContain("carregando={clientesCarregando}");
+  // O contrato usa o campo único de cadastros (fase 2): é ele que busca a lista e diz que está carregando
+  it("o contrato escolhe o cliente no campo único, que mostra 'Carregando' até a lista chegar", () => {
+    const ler = (rel: string) => fs.readFileSync(path.resolve(__dirname, "../..", rel), "utf8");
+    expect(ler("components/forms/contrato-form.tsx")).toContain("<ClienteCombobox");
+    const campo = ler("components/cadastros/campo-cadastro.tsx");
+    expect(campo).toMatch(/carregando \? "Carregando cadastros…"/);
+    expect(campo).toContain("podeCriar && !carregando &&");
   });
 });
 

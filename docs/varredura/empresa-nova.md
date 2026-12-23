@@ -104,7 +104,7 @@ Fonte: Central de Ajuda pública do Conta Azul, lida em 23/12. A tela não foi a
 | Categorias | [Prontas](https://ajuda.contaazul.com/hc/pt-br/articles/7493553824397), com [sugestão por operação](https://ajuda.contaazul.com/hc/pt-br/articles/34455093042957) | Igual, a partir deste PR |
 | Caixa | [Caixinha criada à mão](https://ajuda.contaazul.com/hc/pt-br/articles/13402336255757) | Conta "Caixa" pronta |
 | Formas de pagamento | [Prontas](https://ajuda.contaazul.com/hc/pt-br/articles/45686521721741) | Prontas |
-| Cliente | [Só o nome é obrigatório](https://ajuda.contaazul.com/hc/pt-br/articles/115007916448) | CPF ou CNPJ obrigatório; muda no #1384 |
+| Cliente | [Só o nome é obrigatório](https://ajuda.contaazul.com/hc/pt-br/articles/115007916448) | Igual, a partir do Pacote K |
 | Cobrança própria | [Depende da aprovação da Conta PJ, até 72 h](https://ajuda.contaazul.com/hc/pt-br/articles/20627676355341) | Pix e dados bancários da empresa; boleto depende do banco |
 | Perfis | [Seis prontos](https://ajuda.contaazul.com/hc/pt-br/articles/45771599988237), nenhum de técnico | Seis prontos, com o de técnico |
 | Execução da OS | [OS impressa, preenchida à mão](https://ajuda.contaazul.com/hc/pt-br/articles/7406596624013) | App com fotos, assinatura e relatório |

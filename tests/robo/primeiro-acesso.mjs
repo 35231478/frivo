@@ -186,7 +186,7 @@ async function jornada(nav, base, o) {
     else { await e.clicar(p.locator('[data-campo-cadastro="cliente"] input')); await e.clicar(p.locator("[data-novo-cliente]")); }
     const j = p.getByRole("dialog", { name: /Novo cliente/ }).last();
     await e.tela(p, "cliente-rapido", j);
-    await e.digitar(j.getByPlaceholder("Somente números"), d.cliente);
+    await e.digitar(j.getByPlaceholder(/Somente números|Opcional/), d.cliente);
     await e.clicar(j.getByRole("button", { name: "Consultar" }));
     await e.esperar(() => j.locator("[data-nota-consulta]").first().waitFor());
     await e.clicar(j.getByRole("button", { name: /^Salvar/ }));
