@@ -11,6 +11,7 @@ import { CABECALHO_CAMINHO } from "@/lib/acesso/sem-sessao-pagina";
 import { MENSAGEM_TROCA_PENDENTE, decisaoDaTroca, trocaPendente } from "@/lib/acesso/troca-obrigatoria";
 import { MENSAGEM_DOIS_FATORES_PENDENTE, ativacaoPendente, decisaoDoisFatores } from "@/lib/acesso/dois-fatores-obrigatorio";
 import { MENSAGEM_SOMENTE_LEITURA, decisaoSomenteLeitura } from "@/lib/acesso/somente-leitura";
+import { MENSAGEM_CONTA_ENCERRANDO, decisaoContaEncerrando } from "@/lib/encerramento/bloqueio";
 
 // Instância leve do Auth.js (sem provider/bcrypt/Prisma) — apenas lê e verifica o
 // JWT da sessão. Isso mantém o bundle do middleware bem abaixo do limite do Edge.
@@ -39,6 +40,7 @@ const rotasPublicas = [
   "/api/cron/municipios", // a tabela da lista nacional de municípios igual à do código (valida CRON_SECRET internamente)
   "/api/cron/ocorrencias", // A34: cron das ocorrências (etapas, escalonamento, lembretes e resumo; valida CRON_SECRET internamente)
   "/api/cron/notas-recebidas", // busca diária das notas recebidas no PlugNotas (valida CRON_SECRET internamente)
+  "/api/cron/encerramentos", // LGPD: avisos e lista das contas em encerramento (valida CRON_SECRET internamente)
   "/api/cron/relatorios-agendados", // agendador de relatórios por e-mail (valida CRON_SECRET internamente)
   "/api/cron/compras-recorrentes", // Frente F, item 3: gera os pedidos de compra recorrentes do dia (valida CRON_SECRET internamente)
   "/api/cron/ia-autonomia", // Frivo IA, Fase 6: a rotina do nível 3 de autonomia (valida CRON_SECRET internamente)
@@ -150,6 +152,15 @@ const portao = auth(function middleware(req: NextRequest & { auth: any }) {
     }
     // Sem o `de`: o contador tem "Financeiro › Fiscal", e /sem-permissao o devolveria à tela de Dados fiscais (ciclo)
     if (leitura?.tipo === "configuracao" || leitura?.tipo === "formulario") return redirecionar(new URL("/sem-permissao", req.url));
+    // Conta em encerramento: só o administrador entra, e nada grava, menos reativar, exportar e a própria conta
+    // (lib/encerramento/bloqueio). Cookie sem a marca não vale no servidor (lib/sessao-ativa › motivoDoEncerramento)
+    const encerrando = decisaoContaEncerrando(pathname, req.method, req.auth.user);
+    if (encerrando?.tipo === "grava") {
+      return encerrando.api
+        ? NextResponse.json({ erro: MENSAGEM_CONTA_ENCERRANDO }, { status: 403 })
+        : new NextResponse(MENSAGEM_CONTA_ENCERRANDO, { status: 403 });
+    }
+    if (encerrando) return redirecionar(new URL("/configuracoes?secao=encerrar-conta", req.url));
   }
 
   // Modo técnico: o técnico puro fica no app de campo (Meu dia · Agenda · Perfil); o resto do

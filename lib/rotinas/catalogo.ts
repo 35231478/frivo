@@ -94,6 +94,11 @@ export const ROTINAS = {
     nome: "Frivo IA: ações no nível 3", origem: "AGENDADA", caminho: "/api/cron/ia-autonomia", cron: "19 10 * * *",
     acao: "Confira os níveis de autonomia em Configurações › Frivo IA.", href: "/configuracoes/frivo-ia",
   },
+  encerramentos: {
+    nome: "Contas em encerramento", origem: "AGENDADA", caminho: "/api/cron/encerramentos", cron: "59 11 * * *",
+    acao: "Gere o Backup da conta ou reative em Configurações › Encerrar conta.", href: "/configuracoes?secao=encerrar-conta",
+    observacao: "Avisa e lista o que seria apagado. Não apaga nada.",
+  },
   "aviso-plugnotas": {
     nome: "Aviso do PlugNotas (NFS-e)", origem: "AVISO", caminho: "/api/webhooks/plugnotas",
     acao: "Confira a ligação com o PlugNotas em Dados fiscais.", href: "/configuracoes/dados-fiscais",

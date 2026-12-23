@@ -34,6 +34,7 @@ export const authConfig = {
         token.trocarSenha = (user as any).trocarSenha === true; // senha definida por outra pessoa: só a troca abre
         token.ativarDoisFatores = (user as any).ativarDoisFatores === true; // o perfil exige o 2FA: só a ativação abre
         token.somenteLeitura = (user as any).somenteLeitura === true; // perfil Contador: nada grava (lib/acesso/somente-leitura)
+        token.contaEncerrando = (user as any).contaEncerrando === true; // conta em encerramento: só o administrador, sem gravar (lib/encerramento/bloqueio)
       }
       if (sessaoCurtaVencida(token)) return null; // sem "Manter conectado": 1 dia desde o login
       // Atualização disparada por update() no client (perfil: nome/e-mail).
@@ -61,6 +62,8 @@ export const authConfig = {
       (session.user as any).ativarDoisFatores = token.ativarDoisFatores === true;
       // Perfil somente leitura (o Contador): o middleware recusa as gravações; as telas escondem os botões de alterar
       (session.user as any).somenteLeitura = token.somenteLeitura === true;
+      // Conta em encerramento: o middleware recusa as gravações, menos reativar, exportar e a própria conta
+      (session.user as any).contaEncerrando = token.contaEncerrando === true;
       return session;
     },
   },

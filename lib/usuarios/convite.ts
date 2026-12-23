@@ -1,3 +1,4 @@
+import { entraNoEncerramento } from "@/lib/encerramento/acesso-server";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
@@ -84,8 +85,9 @@ export async function verificarTokenConvite(token: string, agora = Date.now()): 
   if (esperado.length !== recebido.length || !timingSafeEqual(esperado, recebido)) return erro("invalido");
   if (!dados?.u || !dados.e || !dados.f) return erro("invalido");
   if (agora > dados.e) return erro("expirado");
-  const u = await prisma.usuario.findUnique({ where: { id: dados.u }, select: { id: true, nome: true, email: true, empresaId: true, senha: true, ativo: true, empresa: { select: { ativo: true } } } });
-  if (!u || !u.ativo || !u.empresa.ativo) return erro("invalido");
+  const u = await prisma.usuario.findUnique({ where: { id: dados.u }, select: { id: true, nome: true, email: true, empresaId: true, senha: true, ativo: true, role: true, empresa: { select: { ativo: true } } } });
+  // Conta em encerramento: só o administrador ainda recupera a senha (lib/encerramento)
+  if (!u || !u.ativo || (!u.empresa.ativo && !(finalidade === "recuperacao" && (await entraNoEncerramento({ role: u.role, empresaId: u.empresaId, empresaAtiva: false }, new Date(agora)))))) return erro("invalido");
   if (impressao(u.senha) !== dados.f) return erro("usado");
   return { ok: true, finalidade, usuario: { id: u.id, nome: u.nome, email: u.email, empresaId: u.empresaId } };
 }

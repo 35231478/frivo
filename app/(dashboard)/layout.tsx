@@ -34,6 +34,8 @@ import { tiposQuePodeTratar } from "@/lib/ocorrencias/regras";
 import { contarAbertas } from "@/lib/ocorrencias/servidor";
 import { avisoIbsCbsDaEmpresa } from "@/lib/nfse/ibscbs-server";
 import { AvisoIbsCbs } from "@/components/fiscal/aviso-ibscbs";
+import { encerramentoVigente } from "@/lib/encerramento/servidor";
+import { AvisoContaEncerrando } from "@/components/encerramento/aviso-conta-encerrando";
 import { iaNoTopo } from "@/lib/ia/ferramentas";
 import { AtalhosTeclado } from "@/components/layout/atalhos-teclado";
 
@@ -64,9 +66,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const confereCadastro = pode(session.user.permissoes, "equipamentos", "editar", session.user.role);
   // Reforma tributária: o aviso fino do topo, só para quem pode preencher os Dados fiscais
   // O contador (somente leitura) tem "Fiscal" para ver as notas, mas não preenche configuração nenhuma
-  const somenteLeitura = session.user.somenteLeitura === true;
+  // Conta em encerramento: o administrador consulta, sem alterar nada (lib/encerramento/bloqueio)
+  const contaEncerrando = session.user.contaEncerrando === true;
+  const somenteLeitura = session.user.somenteLeitura === true || contaEncerrando;
   const cuidaDoFiscal = pode(session.user.permissoes, "financeiro", "fiscal", session.user.role) && !somenteLeitura;
-  const [avatarUrl, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas, alteracoesAConferir, avisoIbsCbs] = await Promise.all([
+  const [avatarUrl, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas, alteracoesAConferir, avisoIbsCbs, encerramento] = await Promise.all([
     fotoDoUsuarioPorEndereco(session.user.empresaId, session.user.id).catch(() => null),
     modulosDesligados(session.user.empresaId),
     nomeDaEmpresa(session.user.empresaId),
@@ -74,6 +78,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     contarAbertas(session.user.empresaId, tiposOcorrencia).catch(() => 0),
     confereCadastro ? contarAlteracoesPendentes(session.user.empresaId).catch(() => 0) : Promise.resolve(0),
     cuidaDoFiscal ? avisoIbsCbsDaEmpresa(session.user.empresaId).catch(() => false) : Promise.resolve(false),
+    contaEncerrando ? encerramentoVigente(session.user.empresaId).catch(() => null) : Promise.resolve(null),
   ]);
   const contadores: Record<string, number> = rotasDesligadas.includes(ROTA_OCORRENCIAS) ? {} : { [ROTA_OCORRENCIAS]: ocorrenciasAbertas };
   if (alteracoesAConferir > 0) contadores[ROTA_CONFERIR_CADASTRO] = alteracoesAConferir;
@@ -106,7 +111,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <MobileShell session={sessao} avatarUrl={avatarUrl} />
           <div className="flex flex-col flex-1 min-w-0 overflow-hidden print:block print:overflow-visible">
             <Header session={sessao} avatarUrl={avatarUrl} frivoIA={frivoIA} />
-            {somenteLeitura && <AvisoSomenteLeitura />}
+            {contaEncerrando ? <AvisoContaEncerrando reativarAte={encerramento?.reativarAte.toISOString() ?? null} /> : somenteLeitura && <AvisoSomenteLeitura />}
             {avisoIbsCbs && <AvisoIbsCbs />}
             <InstallBanner />
             {/* lg:pb: o fim da página reserva o espaço do botão "Anotar" quando a ferramenta do dono está montada

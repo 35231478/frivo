@@ -51,6 +51,8 @@ Quem escreve texto de tela lê este guia antes. Termo novo entra aqui antes de e
 | Editar | Mudar um registro. Senha: "Trocar senha"; situação: "Mudar situação". No financeiro, os nomes do Conta Azul ("Alterar vencimento") | Alterar, Modificar |
 | Pesquisar | Procurar em lista ou campo. Fonte externa (Receita, CEP, Serasa): "Consultar" | Buscar, Procurar |
 | Concluir | Terminar OS ou atividade. "Fechar" só fecha janela; "Fechar mês" encerra competência | Finalizar, Encerrar |
+| Encerrar conta | Pedido do administrador para sair do Frivo, com prazo para reativar. "Em encerramento" é a situação; "Reativar conta" desfaz. Só para a conta da empresa | Cancelar conta, Excluir conta, Desativar conta |
+| Backup da conta | O arquivo com todos os dados da empresa (Configurações › Exportar dados). "Exportar dados" é a exportação por parte | Exportação completa |
 | Excluir | Apagar de vez | Remover, Apagar, Deletar |
 | Inativar | Tirar das listas e dos seletores, com o histórico guardado (cliente, produto, perfil…) | Desativar, Arquivar, Excluir |
 | Remover | Desvincular uma coisa da outra (um equipamento da OS, um orçamento da OS, um colaborador da equipe). Aprovado em 07/12/2026; substitui a regra da Onda 7, que usava "Excluir" também para vínculo | Apagar o cadastro |

@@ -7,6 +7,7 @@ import { precisaAtivarDoisFatores } from "@/lib/acesso/dois-fatores-obrigatorio"
 import { emModoTecnico } from "@/lib/tecnico/modo";
 import { colaboradorDaSessaoEncerrado } from "@/lib/acesso/colaborador-da-sessao";
 import { codigoDaSessao, sessaoFoiEncerrada } from "@/lib/acesso/sessoes-encerradas";
+import { entraNoEncerramento } from "@/lib/encerramento/acesso-server";
 
 /**
  * Sessão (JWT) x cadastro atual: o token é assinado no login e valeria até expirar, mesmo com o
@@ -58,7 +59,9 @@ export const lerUsuario = cache(async (usuarioId: string, empresaIdDoToken: stri
     // (cifrado) e a marca do perfil não entram no objeto da sessão
     const ativarDoisFatores = precisaAtivarDoisFatores({ ...u, perfilAcesso });
     const perfil = perfilAcesso ? { nome: perfilAcesso.nome, ativo: perfilAcesso.ativo, tipo: perfilAcesso.tipo, permissoes: perfilAcesso.permissoes } : null;
-    return { ...cadastro, perfilAcesso: perfil, empresa, tecnicoAtivo, ativarDoisFatores };
+    // Empresa inativa por encerramento da conta: o administrador continua entrando, em somente leitura (lib/encerramento)
+    const contaEncerrando = await entraNoEncerramento({ role: u.role, empresaId: u.empresaId, empresaAtiva: empresa.ativo });
+    return { ...cadastro, perfilAcesso: perfil, empresa, tecnicoAtivo, ativarDoisFatores, contaEncerrando };
   } catch (e) {
     console.error("[sessao] não foi possível conferir o usuário", e);
     return null;
@@ -88,16 +91,18 @@ export async function conferirTokenAtivo(token: JWT | null, acabouDeEntrar: bool
   // exigência ligada já encerrou a sessão (motivoDoEncerramento); aqui sobra o caso contrário: a exigência saiu do
   // perfil (ou a pessoa ligou o 2FA em outro aparelho) e a marca sai do cookie, que o navegador regrava
   const ativarDoisFatores = u.ativarDoisFatores;
-  const mudou = acessoMudou(token, acesso) || (token.ativarDoisFatores === true) !== ativarDoisFatores;
+  // Conta em encerramento: a marca é a do cadastro de agora. Reativou, sai do cookie (o contrário já encerrou a sessão acima)
+  const contaEncerrando = u.contaEncerrando;
+  const mudou = acessoMudou(token, acesso) || (token.ativarDoisFatores === true) !== ativarDoisFatores || (token.contaEncerrando === true) !== contaEncerrando;
   // A troca pendente também é a do cadastro de agora (a troca pela própria pessoa limpa; o cookie
   // desta sessão é regravado na hora pela rota da troca, e as outras sessões caem pela senha nova)
-  return { ...token, fs: atual, ...acesso, acessoMudou: mudou, trocarSenha: u.trocarSenha === true, ativarDoisFatores };
+  return { ...token, fs: atual, ...acesso, acessoMudou: mudou, trocarSenha: u.trocarSenha === true, ativarDoisFatores, contaEncerrando };
 }
 
 type Cadastro = Exclude<Awaited<ReturnType<typeof lerUsuario>>, null>;
 
 /** Por que esta sessão acabou (null = segue valendo). `outro-aparelho` vira a mensagem do login. */
-export type MotivoDoEncerramento = "inativo" | "outro-aparelho" | "senha" | "saiu" | "somente-leitura" | "dois-fatores";
+export type MotivoDoEncerramento = "inativo" | "outro-aparelho" | "senha" | "saiu" | "somente-leitura" | "dois-fatores" | "conta-encerrando";
 
 /**
  * A regra de encerrar, num lugar só: o callback `jwt` (conferirTokenAtivo) e /sessao-encerrada (que
@@ -109,7 +114,7 @@ export type MotivoDoEncerramento = "inativo" | "outro-aparelho" | "senha" | "sai
  * o nonce (lib/auth); o técnico com o nonce velho é encerrado aqui.
  */
 export function motivoDoEncerramento(u: Cadastro, token: JWT): MotivoDoEncerramento | null {
-  if (u === "removido" || !u.ativo || !u.empresa.ativo) return "inativo";
+  if (u === "removido" || !u.ativo || (!u.empresa.ativo && !u.contaEncerrando)) return "inativo";
   // SEG-01: o colaborador do token foi demitido, inativado ou apagado → a sessão (a do app, 30 dias) cai na hora
   if (colaboradorDaSessaoEncerrado(u.tecnicoAtivo ?? null)) return "inativo";
   // SEG-15: este login usou o "Sair" (lib/acesso/sair): o token que ficou em algum lugar não vale mais
@@ -127,6 +132,8 @@ export function motivoDoEncerramento(u: Cadastro, token: JWT): MotivoDoEncerrame
   // a marca: o middleware, que só lê o cookie, deixaria a API passar. A sessão acaba; o login seguinte já traz a marca
   // e leva à ativação (lib/acesso/dois-fatores-obrigatorio). Quem já liga o 2FA nunca cai por aqui.
   if (u.ativarDoisFatores && token.ativarDoisFatores !== true) return "dois-fatores";
+  // A conta entrou em encerramento depois deste login: o cookie sem a marca deixaria gravar. O login seguinte já a traz
+  if (u.contaEncerrando && token.contaEncerrando !== true) return "conta-encerrando";
   return null;
 }
 

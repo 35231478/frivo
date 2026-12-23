@@ -39,6 +39,7 @@ import { TelaNumeracao } from "./numeracao";
 import { TelaModulos } from "./modulos";
 import { TelaImplantacao } from "./implantacao";
 import { TelaExportarDados } from "./exportar-dados";
+import { TelaEncerrarConta } from "./encerrar-conta";
 import { TelaTelaInicial } from "./tela-inicial";
 import { TelaWhatsapp } from "./whatsapp";
 import { TelaFrivoIa } from "./frivo-ia";
@@ -99,6 +100,7 @@ const TELAS: Record<string, () => ReactNode> = {
   modulos: () => <TelaModulos />,
   implantacao: () => <TelaImplantacao />,
   "exportar-dados": () => <TelaExportarDados />,
+  "encerrar-conta": () => <TelaEncerrarConta />,
 };
 
 export const temTelaConfig = (id: string) => id in TELAS;

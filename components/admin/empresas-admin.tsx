@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Building2, Check, CheckCircle2, Copy, KeyRound, Pencil, Plus, AlertCircle, X } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
@@ -16,17 +17,20 @@ import { cnpjValido } from "@/lib/documento";
 import { rotuloEventoEmpresa, type DadosEmpresa } from "@/lib/empresa/eventos";
 import { cn, formatarData, formatarDataHora } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
+import { dataBR } from "@/lib/encerramento/regras";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 
 export interface EmpresaDaLista {
   id: string; nome: string; nomeFantasia: string | null; cnpj: string; ativo: boolean; criadoEm: string; usuarios: number;
+  /** Conta em encerramento: o último dia para reativar */
+  encerraEm?: string | null;
 }
 
 /** A lista (TabelaPro: largura, mostrar/esconder e ordem por usuário); no celular, cartões */
 const COLUNAS_EMPRESAS: ColunaPro[] = [
   { id: "empresa", titulo: "Empresa", obrigatoria: true, minimo: 220, classe: "truncate" },
   { id: "cnpj", titulo: "CNPJ", largura: 170 },
-  { id: "situacao", titulo: "Situação", largura: 110 },
+  { id: "situacao", titulo: "Situação", largura: 150 },
   { id: "usuarios", titulo: "Usuários", largura: 100, alinhar: "direita" },
   { id: "criada", titulo: "Criada em", largura: 120 },
   { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 400, alinhar: "direita", classe: "py-0.5" },
@@ -128,14 +132,14 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
     const nome = e.nomeFantasia || e.nome;
     const ok = await confirmar(e.ativo
       ? { mensagem: `Inativar ${nome}? O acesso da empresa fica bloqueado até a reativação. Nenhum dado é excluído.`, perigo: true, confirmarTexto: "Inativar empresa" }
-      : { mensagem: `Reativar ${nome}? Os usuários ativos dela voltam a entrar.`, confirmarTexto: "Reativar empresa" });
+      : { mensagem: e.encerraEm ? `Reativar ${nome} e cancelar o encerramento? Os usuários voltam a entrar.` : `Reativar ${nome}? Os usuários ativos dela voltam a entrar.`, confirmarTexto: "Reativar empresa" });
     if (!ok) return;
     setMudando(e.id);
     try {
       const res = await fetch(`/api/admin/empresas/${e.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo: !e.ativo }) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { toast(d.erro ?? "Não foi possível alterar a empresa.", "erro"); return; }
-      setEmpresas((lista) => lista.map((x) => (x.id === e.id ? { ...x, ativo: d.ativo } : x)));
+      setEmpresas((lista) => lista.map((x) => (x.id === e.id ? { ...x, ativo: d.ativo, encerraEm: d.ativo ? null : x.encerraEm } : x)));
       toast(d.ativo ? "Empresa reativada." : "Empresa inativada.");
     } catch { toast("Erro de conexão. Tente novamente.", "erro"); } finally { setMudando(null); }
   }
@@ -156,7 +160,12 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
   return (
     <div  data-admin-empresas>
       <PageHeader title="Empresas" description="As empresas que usam o Frivo. Área só do dono do Frivo." backHref="/dashboard"
-        actions={<Button type="button" onClick={() => { setAberto(true); erros.limparTudo(); }} data-nova-empresa><Plus className="w-4 h-4" aria-hidden /> Nova empresa</Button>} />
+        actions={(
+          <>
+            <Link href="/admin/empresas/encerramentos" className="btn-secondary inline-flex items-center justify-center" data-abrir-encerramentos>Encerramentos</Link>
+            <Button type="button" onClick={() => { setAberto(true); erros.limparTudo(); }} data-nova-empresa><Plus className="w-4 h-4" aria-hidden /> Nova empresa</Button>
+          </>
+        )} />
 
       {/* Resumo: o que importa de relance, antes da lista */}
       <dl className="mb-4 grid grid-cols-3 gap-3" data-resumo-empresas>
@@ -193,7 +202,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
               <ul className="md:hidden divide-y divide-surface-linha" data-cartoes-empresas>
                 {empresas.map((e) => (
                   <li key={e.id} className="p-4 space-y-1" data-empresa={e.id}>
-                    <p className="flex items-center gap-2 font-medium text-ink"><Building2 className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden /> {e.nomeFantasia || e.nome} {!e.ativo && <SeloInativa />}</p>
+                    <p className="flex items-center gap-2 font-medium text-ink"><Building2 className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden /> {e.nomeFantasia || e.nome} {!e.ativo && <SeloInativa encerraEm={e.encerraEm} />}</p>
                     {e.nomeFantasia && <p className="text-xs text-ink-muted">{e.nome}</p>}
                     <p className="text-xs text-ink-muted tabular-nums">{e.cnpj} · {e.usuarios} {e.usuarios === 1 ? "usuário" : "usuários"} · criada em {formatarData(e.criadoEm)}</p>
                     <div className="pt-1 flex flex-wrap gap-2">{acoes(e)}</div>
@@ -213,7 +222,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
                   </span>
                 ),
                 cnpj: <span className={cn(PLANILHA.codigo, "text-ink-muted")}>{e.cnpj}</span>,
-                situacao: e.ativo ? <span className="text-sm text-ok-texto" data-empresa-ativa>Ativa</span> : <SeloInativa />,
+                situacao: e.ativo ? <span className="text-sm text-ok-texto" data-empresa-ativa>Ativa</span> : <SeloInativa encerraEm={e.encerraEm} />,
                 usuarios: e.usuarios,
                 criada: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(e.criadoEm)}</span>,
                 acoes: <span className="flex justify-end gap-2">{acoes(e)}</span>,
@@ -398,7 +407,11 @@ function EditarEmpresa({ empresa, onFechar, onSalvo }: { empresa: EmpresaDaLista
   );
 }
 
-const SeloInativa = () => <span className="text-[10px] font-semibold bg-surface-alt text-ink-muted px-2 py-0.5 rounded-full" data-empresa-inativa>Inativa</span>;
+const SeloInativa = ({ encerraEm }: { encerraEm?: string | null }) => (
+  <span className="text-[10px] font-semibold bg-surface-alt text-ink-muted px-2 py-0.5 rounded-full" title={encerraEm ? `Reativar até ${dataBR(encerraEm)}` : undefined} data-empresa-inativa>
+    {encerraEm ? "Em encerramento" : "Inativa"}
+  </span>
+);
 
 /** Inativar / Reativar: a empresa do próprio dono do Frivo não oferece inativar */
 function BotaoSituacao({ e, propria, alterar, ocupado }: { e: EmpresaDaLista; propria: boolean; alterar: (e: EmpresaDaLista) => void; ocupado: boolean }) {
