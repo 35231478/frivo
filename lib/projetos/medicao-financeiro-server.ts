@@ -17,7 +17,7 @@ import { proximoNumeroContaReceber } from "@/lib/financeiro-server";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { reais } from "@/lib/projetos/planilha";
 import { documentosDaCobranca, type Divisao, type Faturamento } from "@/lib/projetos/recebimento";
-import { cancelarConta, motivoContaTravada, SELECT_CONTA, viva } from "@/lib/projetos/recebimento-server";
+import { cancelarConta, motivoContaTravada, SELECT_CONTA, viva } from "@/lib/projetos/conta-prevista-server";
 import {
   descricaoContaMedicao, retem, SITUACOES_QUE_RETEM, descricaoContaRetencao, podeFaturarMedicao, retencaoALiberar, tituloMedicao, vencimentoDaMedicao,
 } from "@/lib/projetos/medicao";

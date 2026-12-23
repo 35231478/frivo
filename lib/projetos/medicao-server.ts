@@ -467,6 +467,7 @@ export async function atualizarRascunhos(tx: Tx, empresaId: string, projetoId: s
   if (!rascunhos.length) return;
   const obra = await obraDaMedicao(tx, empresaId, projetoId);
   for (const m of rascunhos) {
+    if (!m.itens.length) continue; // sem linhas não há o que refazer
     const { anterior } = await medidoPelasOutras(tx, projetoId, m.id, m.numero);
     const brutos: number[] = [];
     for (const l of m.itens) {
