@@ -48,7 +48,7 @@ export const useLugarDoPainel = () => useContext(LugarDoPainel);
  * Os filtros aplicados (FiltrosAplicados) e os contadores (ContadoresLista) ficam fora daqui: a lista começa logo
  * abaixo. Sem botão Atualizar: a lista se atualiza sozinha (useAtualizarSozinha).
  */
-export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtros, maisAcoes, novo, atualizarSozinha = true, className }: {
+export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtros, maisAcoes, novo, atualizarSozinha = true, className, larguraBusca = "sm:w-64 xl:w-80" }: {
   titulo: string;
   /** O ⓘ ao lado do título (Dica): o que a lista mostra, sem parágrafo na tela */
   ajuda?: ReactNode;
@@ -66,6 +66,8 @@ export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtro
   novo?: ReactNode;
   atualizarSozinha?: boolean;
   className?: string;
+  /** Largura da busca (numa gaveta, mais estreita, para o topo caber numa linha) */
+  larguraBusca?: string;
 }) {
   useAtualizarSozinha(atualizarSozinha);
   const [lugar, setLugar] = useState<HTMLElement | null>(null);
@@ -83,7 +85,7 @@ export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtro
       </div>
       {(busca || filtros) && (
         <div className="order-1 basis-full sm:order-none sm:basis-auto flex items-center gap-2 min-w-0">
-          {busca && <div className="flex-1 sm:flex-none sm:w-64 xl:w-80 min-w-0" data-busca-lista>{busca}</div>}
+          {busca && <div className={cn("flex-1 sm:flex-none min-w-0", larguraBusca ?? "sm:w-64 xl:w-80")} data-busca-lista>{busca}</div>}
           <LugarDoPainel.Provider value={lugar}>{filtros}</LugarDoPainel.Provider>
         </div>
       )}

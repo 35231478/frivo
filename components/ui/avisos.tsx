@@ -5,8 +5,8 @@ import { CAMADA } from "@/lib/ui/camadas";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { textoDeErroParaTela } from "@/lib/ui/erro-generico";
 import { CLASSE_JANELA } from "@/lib/ui/janela";
+import { textoDeErroParaTela } from "@/lib/ui/erro-generico";
 
 /**
  * Toast e confirmação DA CASA (UX-3/Y1): um jeito só de avisar e de confirmar em todo o

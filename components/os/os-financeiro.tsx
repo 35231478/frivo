@@ -1,7 +1,7 @@
 "use client";
 
 import { ContasReceberVinculadas, type ContaVinculada } from "@/components/financeiro/contas-receber-vinculadas";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { formatarMoeda, formatarData, LABELS_STATUS_MEDICAO } from "@/lib/utils";
@@ -58,9 +58,23 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState("");
 
-  const totalOrcamento = itensOrcamento.reduce((acc: number, i: any) => acc + Number(i.valorTotal), 0);
-  const totalExecutado = itensOrcamento.filter((i: any) => i.executado).reduce((acc: number, i: any) => acc + Number(i.valorTotal), 0);
+  // Orçamento de ponta a ponta (22/12): os itens pelo preço que o cliente aprovou (desconto e ISS do orçamento de
+  // origem), como o "A faturar" cobra; sem o cálculo do servidor, a soma dos itens como estão na OS
+  const [aprovados, setAprovados] = useState<{ orcado: number; executado: number } | null>(faturamento?.itensAprovados ?? null);
+  useEffect(() => {
+    if (temContrato || faturamento?.itensAprovados) return;
+    let vivo = true;
+    fetch(`/api/ordens/${osId}/valores-aprovados`).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (vivo && d && typeof d.orcado === "number") setAprovados(d);
+    }).catch(() => undefined);
+    return () => { vivo = false; };
+  }, [osId, temContrato, faturamento?.itensAprovados, itensOrcamento]);
+  const totalOrcamento = aprovados?.orcado ?? itensOrcamento.reduce((acc: number, i: any) => acc + Number(i.valorTotal), 0);
+  const totalExecutado = aprovados?.executado ?? itensOrcamento.filter((i: any) => i.executado).reduce((acc: number, i: any) => acc + Number(i.valorTotal), 0);
   const totalMedido = medicoes.filter((m) => m.status !== "CANCELADA").reduce((acc, m) => acc + Number(m.valorTotal), 0);
+  // OS avulsa: o faturado é o da origem (inclui a fatura do orçamento que gerou a OS, faturado direto ou na aprovação)
+  const totalFaturado = !temContrato && faturamento ? Math.max(totalMedido, faturamento.faturado) : totalMedido;
+  const jaTemFatura = !temContrato && (!!fatura || (faturamento?.faturas.length ?? 0) > 0);
   // OS avulsa concluída sem nada a faturar (nenhum item executado): o "Faturar" não aparece — diz o porquê e
   // onde resolver, em vez de deixar só "ainda não foi faturada" sem saída
   const nadaAFaturar = !temContrato && !!concluida && !fatura && !!faturamento && faturamento.saldo <= 0
@@ -82,18 +96,18 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
       {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
 
       {/* Resumo */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="bg-surface-page rounded-lg p-3 text-center">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        <div className="bg-surface-page rounded-lg p-2 sm:p-3 text-center">
           <p className="text-xs text-ink-muted">Orçamento total</p>
-          <p className="text-lg font-bold text-ink">{formatarMoeda(totalOrcamento)}</p>
+          <p className="text-base sm:text-lg font-bold text-ink tabular-nums break-words" data-total-orcamento-os>{formatarMoeda(totalOrcamento)}</p>
         </div>
-        <div className="bg-ok-claro rounded-lg p-3 text-center">
+        <div className="bg-ok-claro rounded-lg p-2 sm:p-3 text-center">
           <p className="text-xs text-ok">Executado</p>
-          <p className="text-lg font-bold text-ok-texto">{formatarMoeda(totalExecutado)}</p>
+          <p className="text-base sm:text-lg font-bold text-ok-texto tabular-nums break-words" data-total-executado-os>{formatarMoeda(totalExecutado)}</p>
         </div>
-        <div className="bg-acento-claro rounded-lg p-3 text-center">
+        <div className="bg-acento-claro rounded-lg p-2 sm:p-3 text-center">
           <p className="text-xs text-acento">{temContrato ? "Medido" : "Faturado"}</p>
-          <p className="text-lg font-bold text-acento">{formatarMoeda(totalMedido)}</p>
+          <p className="text-base sm:text-lg font-bold text-acento tabular-nums break-words" data-total-faturado-os>{formatarMoeda(totalFaturado)}</p>
         </div>
       </div>
 
@@ -115,7 +129,7 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
             </button>
           )}
         </p>
-      ) : medicoes.length === 0 ? (
+      ) : medicoes.length === 0 && jaTemFatura ? null : medicoes.length === 0 ? (
         <p className="text-sm text-ink-muted text-center py-6">{temContrato ? "Esta OS ainda não entrou em nenhuma medição." : "Esta OS ainda não foi faturada."}</p>
       ) : (
         <div className="space-y-3">

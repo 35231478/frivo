@@ -114,7 +114,7 @@ Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (C
 | Contratos, planilha da seleção (print) | Situação, Data de início, Data de término | Status, Início, Fim, Periodicidade | **Corrigido** (13), com Frequência, o nome do filtro |
 | Renovar contrato (print) | Data de término | Fim atual da vigência, Novo fim da vigência | **Corrigido** (13) para Data de término atual e Nova data de término |
 | Contrato vencendo no portal (print) | Data de término | Fim da vigência | **Corrigido** (13) |
-| Planilha de importação de contratos (print) | Data de início, Data de término | Início da vigência, Fim da vigência | Depois: o arquivo está em quatro PRs abertos. Entra quando eles saírem |
+| Planilha de importação de contratos (print) | Data de início, Data de término | Início da vigência, Fim da vigência | **Corrigido** (13) no texto de ajuda; a planilha antiga continua aceita |
 | Filtros de contratos, medições e pedidos, opção vazia | Falta print | Toda frequência, Todos tipos, Todos clientes, Todos compradores, Toda origem | **Corrigido** (13) para Todas as frequências, Todos os tipos, Todos os clientes, Todos, Todas |
 | Nova tabela de preços (print) | Nome da tabela de preços | Nome | **Corrigido** |
 | Nova tabela de preços (print) | Regra de ajuste de preços, Operação | Regra automática, Sobre o catálogo | **Corrigido** |

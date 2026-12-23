@@ -14,7 +14,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle, ArrowLeft, Ban, Calculator, CheckCircle2, ChevronDown, Download, ExternalLink, FilePenLine, FileSpreadsheet, FileText,
-  Mail, Package, Plus, Settings2, Sigma, Truck, Clock3, ShoppingCart, Wallet,
+  Mail, Package, Plus, RefreshCw, Settings2, Sigma, Truck, Clock3, ShoppingCart, Wallet,
 } from "lucide-react";
 import { useState } from "react";
 import { BarraPeriodo, CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
@@ -34,7 +34,8 @@ import { formatarDocumento } from "@/lib/documento";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
-import { LINK_NFE_PRODUTO, podeCancelarNfe, podeCorrigirNfe, rotuloNumeroNfe, rotuloSerieNf } from "@/lib/nfe/nota-nfe";
+import { aguardandoNfe, LINK_NFE_PRODUTO, podeCancelarNfe, podeCorrigirNfe, rotuloNumeroNfe, rotuloSerieNf } from "@/lib/nfe/nota-nfe";
+import { toast } from "@/components/ui/avisos";
 import { arquivoDisponivel, TIPOS_ARQUIVO_NFE, type TipoArquivoNfe } from "@/lib/nfe/arquivos-nfe";
 import { AVISO_SEFAZ, DICA_SEFAZ, type PassoConfigNfe } from "@/lib/nfe/passos-config-nfe";
 import type { DadosCentralNfe, GrupoNfe, NfeLinha } from "@/lib/nfe/central-nfe-server";
@@ -69,6 +70,20 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
   const cartao = (g: GrupoNfe) => ({ ativo: filtros.situacao === g, onClick: () => navegar({ situacao: filtros.situacao === g ? null : g }) });
   const emAberto = filtros.situacao === "aberto";
   const aoEvento = (n: NotaNfeTela, fechar: boolean) => { if (fechar) setEvento(null); else setEvento((e) => (e ? { ...e, nota: n } : e)); router.refresh(); };
+  // Caçada NF-e N-5: a nota em transmissão (ou o cancelamento e a carta pendentes) só se atualizava na tela da origem,
+  // por 32 s; fechada antes, ficava "Em transmissão" para sempre. Aqui pergunta de novo ao PlugNotas
+  const [atualizando, setAtualizando] = useState<string | null>(null);
+  async function atualizar(n: NfeLinha) {
+    if (atualizando) return;
+    setAtualizando(n.id);
+    try {
+      const r = await fetch(`/api/fiscal/nfe/${encodeURIComponent(n.id)}`, { cache: "no-store" });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) { toast(d?.erro ?? "Não foi possível atualizar a situação.", "erro"); return; }
+      toast("Situação atualizada.");
+      router.refresh();
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setAtualizando(null); }
+  }
 
   return (
     <div className="space-y-3" data-nfe-central>
@@ -156,7 +171,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
                     situacao: <Situacao n={n} />,
                     valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")}>{valorSemMoeda(n.valorTotal)}</span>,
                     origem: n.origem ? <Link href={n.origem.link} className="text-acento hover:underline whitespace-nowrap">{n.origem.rotulo}</Link> : <span className="text-ink-subtle">—</span>,
-                    acoes: <AcoesNfe n={n} podeEnviar={podeEnviar} onEmail={() => setEmail(n)} onEvento={(tipo) => setEvento({ tipo, nota: notaDaLinha(n) })} />,
+                    acoes: <AcoesNfe n={n} podeEnviar={podeEnviar} onEmail={() => setEmail(n)} onEvento={(tipo) => setEvento({ tipo, nota: notaDaLinha(n) })} onAtualizar={() => atualizar(n)} atualizando={atualizando === n.id} />,
                   },
                 }))}
               />
@@ -170,7 +185,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
                       <p className="font-medium text-ink truncate">{n.destNome}</p>
                       <p className="text-xs text-ink-subtle">{formatarDocumento(n.destCpfCnpj)}</p>
                     </div>
-                    <AcoesNfe n={n} podeEnviar={podeEnviar} onEmail={() => setEmail(n)} onEvento={(tipo) => setEvento({ tipo, nota: notaDaLinha(n) })} />
+                    <AcoesNfe n={n} podeEnviar={podeEnviar} onEmail={() => setEmail(n)} onEvento={(tipo) => setEvento({ tipo, nota: notaDaLinha(n) })} onAtualizar={() => atualizar(n)} atualizando={atualizando === n.id} />
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-ink-muted">
                     <span>{rotuloSerieNf(n.serie, n.numero)} · {formatarData(n.autorizadaEm ?? n.criadoEm)} · {n.tipo}</span>
@@ -293,7 +308,9 @@ function Situacao({ n }: { n: NfeLinha }) {
   );
 }
 
-function AcoesNfe({ n, podeEnviar, onEmail, onEvento }: { n: NfeLinha; podeEnviar: boolean; onEmail: () => void; onEvento: (t: "cancelar" | "corrigir") => void }) {
+function AcoesNfe({ n, podeEnviar, onEmail, onEvento, onAtualizar, atualizando }: {
+  n: NfeLinha; podeEnviar: boolean; onEmail: () => void; onEvento: (t: "cancelar" | "corrigir") => void; onAtualizar: () => void; atualizando: boolean;
+}) {
   const base = { status: n.status, plugnotasId: n.temArquivos ? n.id : null, correcoes: n.correcoes };
   const pdf = arquivoDisponivel(base, "pdf");
   const xml = arquivoDisponivel(base, "xml");
@@ -301,10 +318,14 @@ function AcoesNfe({ n, podeEnviar, onEmail, onEvento }: { n: NfeLinha; podeEnvia
   const nota = notaDaLinha(n);
   const corrigir = podeCorrigirNfe(nota);
   const cancelar = podeCancelarNfe(nota);
+  const pendente = aguardandoNfe(n.status) || n.cancelamentoStatus === "PENDENTE" || n.ultimaCorrecao?.status === "PENDENTE";
   return (
     <MenuAcoes rotulo={`Ações da NF-e ${rotuloSerieNf(n.serie, n.numero)}`}>
       {(fechar) => (
         <>
+          {podeEnviar && pendente && (
+            <ItemMenu icone={RefreshCw} onClick={() => { fechar(); onAtualizar(); }} desabilitado={atualizando} motivo={atualizando ? "Atualizando…" : null} id="atualizar">Atualizar situação</ItemMenu>
+          )}
           <ItemMenu icone={Download} href={hrefArquivoNfe(n.id, "pdf")} novaAba desabilitado={!pdf.ok} motivo={pdf.ok ? null : pdf.motivo} id="arquivo-pdf">DANFE</ItemMenu>
           <ItemMenu icone={Download} href={hrefArquivoNfe(n.id, "xml")} desabilitado={!xml.ok} motivo={xml.ok ? null : xml.motivo} id="arquivo-xml">XML</ItemMenu>
           {extras.map((t) => (

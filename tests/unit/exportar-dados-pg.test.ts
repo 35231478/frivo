@@ -332,7 +332,7 @@ describe.skipIf(!URL_PG)("Exportar dados da empresa — PostgreSQL real", () => 
       while (!(await leitor.read()).done);
       const fechada = await prisma.exportacaoDados.findUnique({ where: { id: aberta.id } });
       expect(fechada.concluidaEm).toBeInstanceOf(Date);
-      expect(fechada.arquivos).toBe(13); // LEIA-ME + 12 cadastros
+      expect(fechada.arquivos).toBe(16); // LEIA-ME + 15 cadastros (com contas financeiras, categorias e centros, #1356)
       expect(fechada.linhas).toBeGreaterThan(10);
 
       logar("e2-admin", "e2");

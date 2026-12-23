@@ -184,7 +184,7 @@ describe("EML-12 e 13: botão certo, valores escapados e a lista de variáveis",
     expect(substituirVariaveisHtml("<p>{{cliente_nome}}</p>{{lista_pendencias}}", vars)).toBe("<p>Clima &amp; &lt;Cia&gt; &quot;SA&quot;</p><ul><li>OS-1</li></ul>");
     expect(substituirVariaveis("{{cliente_nome}}", vars)).toBe('Clima & <Cia> "SA"');
     expect(montarEmailHtml({ empresa: EMPRESA, corpoHtml: "" })).toContain("Clima &amp; Cia");
-    expect(ler("lib/email.ts")).toContain("const corpoHtml = substituirVariaveisHtml(corpoBase, vars);");
+    expect(ler("lib/email.ts")).toContain("const corpoHtml = substituirVariaveisHtml(corpoBase, vars) + quadroDeValores(p.valores);");
   });
 
   it("toda variável usada num modelo de fábrica está na lista do editor", () => {

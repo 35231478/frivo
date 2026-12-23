@@ -17,7 +17,7 @@ export function RelatorioMensalContratoResumo({ dados }: { dados: RelatorioMensa
           <ClipboardList className="w-4 h-4" /> Movimentação do contrato {dados.contratoNumero} · {ref}
         </p>
         {dados.valorMensal != null && (
-          <p className="text-xs text-ink-muted">Mensalidade do contrato: <strong className="text-ink">{formatarMoeda(dados.valorMensal)}</strong></p>
+          <p className="text-xs text-ink-muted">{dados.cobrancaPeriodica ? "Cobrança" : "Mensalidade"} do contrato: <strong className="text-ink">{formatarMoeda(dados.valorMensal)}</strong></p>
         )}
       </div>
 

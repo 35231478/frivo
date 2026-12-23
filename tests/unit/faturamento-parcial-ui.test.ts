@@ -236,6 +236,12 @@ describe("FaturasDaVenda (telas de detalhe: fatura e gaveta)", () => {
     expect(outra.querySelector("[data-fatura-atual]")).toBeNull();
   });
 
+  it("OS cuja venda foi faturada pelo orçamento (nada executado ainda): o total é o faturado, não R$ 0,00", () => {
+    montarVenda({ faturamento: { ...FATURADO, total: 0, faturado: 2779, saldo: 0 } });
+    expect(txt($("[data-faturas-da-venda] [data-pill-faturamento]"))).toBe("Faturado");
+    expect(txt($("[data-resumo-faturamento]"))).toMatch(/^Total R\$\s?2\.779,00/);
+  });
+
   it("sem permissão de ver (podeVer=false): nenhuma fatura tem link \"Abrir\"", () => {
     montarVenda({ atualId: "m1", podeVer: false });
     expect($$("[data-abrir-fatura]")).toHaveLength(0);

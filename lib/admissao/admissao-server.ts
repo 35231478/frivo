@@ -25,6 +25,7 @@
  * O contrato sai do MODELO DA EMPRESA: o sistema só preenche campos. Empresa sem modelo não assina
  * nada — nenhuma cláusula é inventada.
  */
+import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { temJornada, textoJornadaDoColaborador } from "@/lib/colaborador/jornada";
 import type { Prisma } from "@prisma/client";
@@ -514,7 +515,12 @@ export async function marcarAdmitido(
   if (!podeIr(situacao, "ADMITIDO")) {
     throw new ErroAdmissao(`Só depois de assinado. Esta admissão está em "${ROTULO_SITUACAO[situacao]}".`, 409);
   }
-  const atual = await prisma.tecnico.findUnique({ where: { id: a.colaborador.id }, select: { dataAdmissao: true } });
+  const atual = await prisma.tecnico.findUnique({ where: { id: a.colaborador.id }, select: { dataAdmissao: true, tipoEquipe: true } });
+  // Assinatura do Frivo: o técnico de campo admitido entra no quadro e ocupa vaga do plano
+  if (atual?.tipoEquipe === "CAMPO") {
+    const semVaga = await conferirVaga(ator.empresaId, "tecnicos");
+    if (semVaga) throw new ErroAdmissao(semVaga, 409);
+  }
   const [, atualizada] = await prisma.$transaction([
     prisma.tecnico.update({
       where: { id: a.colaborador.id },
