@@ -188,7 +188,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, semCobranca, abr
             : "A NFS-e sai da medição (o documento de cobrança). Gere a medição desta OS e aprove-a para emitir a nota."}
         </p>
       )}
-      {dados.medicaoId && dados.notas.length === 0 && <p className="text-sm text-ink-muted">Nenhuma nota emitida ainda.</p>}
+      {(dados.medicaoId || semCobranca) && dados.notas.length === 0 && <p className="text-sm text-ink-muted">Nenhuma nota emitida ainda.</p>}
       {pendentes.length > 0 && rodadas >= MAX_RODADAS && (
         <p className="text-xs text-atencao-texto bg-atencao-claro rounded-lg px-3 py-2">A prefeitura ainda está processando. Use “Atualizar status” daqui a pouco.</p>
       )}
