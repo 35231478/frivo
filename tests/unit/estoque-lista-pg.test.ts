@@ -216,7 +216,7 @@ describe.skipIf(!URL_PG)("Estoque — lista com uma informação por coluna (Pos
     expect(h).toContain("médio R$ 22,00/kg");
     expect(h).toContain("Gases · Almoxarifado · prateleira B3");
     // o inativo diz "Inativo" na coluna Situação (e não colado no nome)
-    const i = await tela("inativos=1");
+    const i = await tela("aba=todos&inativos=1");
     expect(i).toMatch(/data-celula="situacao"[^>]*>(?:(?!<\/td>).)*data-inativo="true">Inativo</);
   });
 
