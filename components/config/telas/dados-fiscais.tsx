@@ -4,6 +4,7 @@ import { pode } from "@/lib/permissoes";
 import { PageHeader } from "@/components/ui/page-header";
 import { DadosFiscaisClient } from "@/components/fiscal/dados-fiscais-client";
 import { carregarEmitente } from "@/lib/nfse/emitente-server";
+import { NumeracaoNfse } from "@/components/fiscal/numeracao-nfse";
 import { IssMunicipios } from "@/components/fiscal/iss-municipios";
 import { RegraRetencaoEmpresa } from "@/components/fiscal/regra-retencao";
 import { ClassificacaoIbsCbsPadrao } from "@/components/fiscal/ibscbs-padrao";
@@ -28,6 +29,10 @@ export async function TelaDadosFiscais({ voltar = "/configuracoes" }: { voltar?:
       <div className="mb-4"><BlocosNotas alertas={notas.alertas} blocos={notas.blocos} /></div>
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6">
         <DadosFiscaisClient inicial={emitente} />
+      </div>
+      {/* Prova das funções (linha 129): a série e o próximo número do RPS/DPS, guardados no emissor */}
+      <div className="mt-4 bg-white rounded-card border border-surface-border p-4 sm:p-6">
+        <NumeracaoNfse />
       </div>
       {/* Anotações 01/12 (B): a regra fiscal de cada cidade onde a empresa presta serviço */}
       <div className="mt-4 bg-white rounded-card border border-surface-border p-4 sm:p-6">

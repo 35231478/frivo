@@ -946,9 +946,10 @@ function CampoForm({ campo: c, valor, disabled, id, onChange }: {
   if (c.tipo === "select") {
     // Valor antigo fora da lista continua aparecendo (não some ao editar)
     const opcoes = c.opcoes ?? [];
-    const extra = valor && !opcoes.some((o) => o.value === valor) ? [{ value: valor, label: `${valor} (valor antigo)` }] : [];
+    const naLista = opcoes.some((o) => o.value === valor) || !valor ? valor : opcoes.find((o) => o.value.toLowerCase() === valor.toLowerCase())?.value;
+    const extra = valor && naLista === undefined ? [{ value: valor, label: `${valor} (valor antigo)` }] : [];
     return (
-      <SelectDoCadastro id={id} value={valor} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+      <SelectDoCadastro id={id} value={naLista ?? valor} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
         {[...opcoes, ...extra].map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </SelectDoCadastro>
     );

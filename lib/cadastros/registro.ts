@@ -1,3 +1,4 @@
+import { UNIDADES_PRODUTO } from "@/lib/estoque/unidades";
 import "@/lib/forms/zod-ptbr";
 import { GARANTIA_PECA_MESES_MAX } from "@/lib/garantia/regras";
 import { z } from "zod";
@@ -479,10 +480,6 @@ const cfopSaida = z.preprocess((v) => (typeof v === "string" ? v.replace(/\D/g, 
 const cstPisCofins = (rotulo: string) => z.preprocess((v) => (vazio(v) ? undefined : v),
   z.string().refine((c) => CODIGOS_CST_PIS_COFINS.includes(c), `CST do ${rotulo} inválido.`));
 
-const UNIDADES_PRODUTO = [
-  { value: "un", label: "Unidade (un)" }, { value: "kg", label: "Quilograma (kg)" },
-  { value: "m", label: "Metro linear (m)" }, { value: "m2", label: "Metro quadrado (m²)" },
-];
 const UNIDADES_SERVICO = [
   { value: "un", label: "Unidade (un)" }, { value: "hora", label: "Hora (h)" },
   { value: "m2", label: "Metro quadrado (m²)" }, { value: "m", label: "Metro linear (m)" },
@@ -575,7 +572,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     clonavel: true, naoClonar: ["gtin", "codigoOrigem", "variacaoAtributos"], criarOutro: true,
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/produtos",
     // Código: número gerado pelo sistema ao criar (não é campo do formulário); a busca acha por ele
-    busca: ["nome", "descricao", "codigoOrigem"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
+    busca: ["nome", "descricao", "codigoOrigem", "fabricante"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
     soComCusto: ["margemVenda"],
     // A ordem e as seções do Conta Azul: Informações do produto, Estoque, dados fiscais e variações
     campos: [
@@ -599,7 +596,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       },
       { key: "codigoOrigem", secao: SECAO_PRODUTO, label: "Código de origem", placeholder: "Ex.: 004512", ajuda: "O código deste produto no sistema anterior, para achar pela busca. O código do Frivo continua sendo o número gerado." },
       // A17: opcionais. Com registro, o produto lançado na OS vira o "Produto aplicado" do relatório da atividade (R12)
-      { key: "fabricante", secao: SECAO_PRODUTO, label: "Fabricante", placeholder: "Ex.: Fabricante do produto" },
+      { key: "fabricante", secao: SECAO_PRODUTO, label: "Marca ou fabricante", placeholder: "Ex.: Danfoss" },
       // Lote 8: a garantia da peça aparece no topo da OS quando o defeito volta (lib/garantia)
       {
         key: "garantiaFabricanteMeses", secao: SECAO_PRODUTO, label: "Garantia do fabricante (meses)", tipo: "inteiro", placeholder: "Ex.: 12",

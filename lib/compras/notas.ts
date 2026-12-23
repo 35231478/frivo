@@ -34,6 +34,7 @@ import { arred } from "@/lib/estoque/regras";
 import { movimentar } from "@/lib/estoque/servidor";
 import { temModulo } from "@/lib/modulos/servidor";
 import { custosMedios } from "@/lib/estoque/custo";
+import { unidadeDaNota } from "@/lib/estoque/unidades";
 import { arred2, avisoCusto, converterItem, mesmaUnidade, precoPorMargem, type AvisoCusto } from "@/lib/estoque/preco";
 import { LABEL_STATUS_NOTA } from "@/lib/compras/rotulos";
 import { chaveDePara, custosUnitariosDaNota, ErroNfe, formaDaNota, lerNfe, mesmaRaizCnpj, type DuplicataNfe } from "@/lib/compras/nfe";
@@ -426,7 +427,7 @@ async function aplicarEscolhas(tx: Prisma.TransactionClient, empresaId: string, 
     // Produto novo: unidade escolhida (ou a da nota) e os dados fiscais do XML
     const produtoId = "produtoId" in e ? e.produtoId
       : (await criarProdutoComCodigo(empresaId, (codigo, t) => t.produto.create({
-        data: { empresaId, codigo, nome: e.novo.nome.trim().slice(0, 200), unidade: (e.novo.unidade || item.unidade).trim().slice(0, 10) || "un", ...fiscalDoItem(item) },
+        data: { empresaId, codigo, nome: e.novo.nome.trim().slice(0, 200), unidade: unidadeDaNota(e.novo.unidade || item.unidade), ...fiscalDoItem(item) },
         select: { id: true },
       }), tx)).id;
     const fator = e.fator ?? 1;
