@@ -121,18 +121,19 @@ export async function consultaNaOrdemPagar(
 }
 
 /** O total e o que falta pagar das contas do filtro (com categoria ou centro, só a parte filtrada da conta com rateio) */
-export async function somaDoFiltroPagar(f: Pick<FiltroListaPagar, "where" | "parte">): Promise<{ total: number; aberto: number }> {
+export async function somaDoFiltroPagar(f: Pick<FiltroListaPagar, "where" | "parte">): Promise<{ total: number; pago: number; aberto: number }> {
   const comParte = temFiltroDeClassificacao(f.parte);
   const [grupos, comRateio] = await Promise.all([
-    prisma.contaPagar.groupBy({ by: ["status"], where: comParte ? { AND: [f.where, { rateios: { none: {} } }] } : f.where, _sum: { valorTotal: true, saldoRestante: true } }),
+    prisma.contaPagar.groupBy({ by: ["status"], where: comParte ? { AND: [f.where, { rateios: { none: {} } }] } : f.where, _sum: { valorTotal: true, valorPago: true, saldoRestante: true } }),
     comParte ? prisma.contaPagar.findMany({ where: { AND: [f.where, { rateios: { some: {} } }] }, select: { status: true, valorTotal: true, valorPago: true, saldoRestante: true, rateios: SELECT_RATEIO_PARTE } }) : [],
   ]);
   const partes = somaDasPartesPagar(comRateio, f.parte);
   const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
-  let total = cent(partes.total), aberto = cent(partes.aberto);
+  let total = cent(partes.total), pago = cent(partes.pago), aberto = cent(partes.aberto);
   for (const g of grupos) {
     total += cent(g._sum.valorTotal);
+    pago += cent(g._sum.valorPago);
     if (g.status === "PENDENTE" || g.status === "PAGO_PARCIAL" || g.status === "VENCIDO") aberto += cent(g._sum.saldoRestante);
   }
-  return { total: total / 100, aberto: aberto / 100 };
+  return { total: total / 100, pago: pago / 100, aberto: aberto / 100 };
 }
