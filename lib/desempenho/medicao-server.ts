@@ -13,6 +13,7 @@
  * Uma leitura por mês para a empresa inteira (poucas consultas, sem laço por atividade).
  */
 import { SELECT_CONDICOES, condicaoDoCampo } from "@/lib/formularios/condicoes-server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { comFormularios, vinculosDosTipos } from "@/lib/formularios/modelo-novo";
 import { completo, faltasEquipamento, paraPendencia, type FormularioExecucao, type ItemExecucao, type RespostaItem, type StatusItem, type TipoResposta } from "@/lib/execucao/pendencias";
@@ -94,11 +95,13 @@ export async function medirMes(empresaId: string, competencia: string): Promise<
 /** Por atividade, cada equipamento ATENDIDO: o relatório dele está completo (regra do app)? Tem foto antes e depois? */
 export async function relatoriosDasAtividades(
   empresaId: string, atividades: { id: string; tipoOsId: string | null; concluidaEm: Date }[],
+  /** Dentro de uma transação, a dela: pedir outra conexão com a trava na mão para o servidor inteiro quando a fila enche */
+  db: Prisma.TransactionClient = prisma,
 ): Promise<Map<string, { completo: boolean; antesEDepois: boolean; equipamentoId: string }[]>> {
   const saida = new Map<string, { completo: boolean; antesEDepois: boolean; equipamentoId: string }[]>();
   const ids = atividades.map((a) => a.id);
   if (!ids.length) return saida;
-  const vinculos = await prisma.atividadeEquipamento.findMany({
+  const vinculos = await db.atividadeEquipamento.findMany({
     where: { atividadeId: { in: ids }, feito: true },
     select: { atividadeId: true, equipamento: { select: { id: true, tipoEquipamentoId: true } } },
   });
@@ -107,28 +110,28 @@ export async function relatoriosDasAtividades(
   const tipoOsIds = [...new Set(atividades.map((a) => a.tipoOsId).filter((x): x is string => !!x))];
 
   const [itens, respostas, comAudio, fotos, mappings, respForm, comArquivo] = await Promise.all([
-    tipoIds.length ? prisma.checklistTipoItem.findMany({
+    tipoIds.length ? db.checklistTipoItem.findMany({
       where: { tipoEquipamentoId: { in: tipoIds }, ativo: true },
       select: { id: true, tipoEquipamentoId: true, modeloId: true, texto: true, pedirFoto: true, pedirObservacao: true, ativo: true, tipoResposta: true, formatoResposta: true, unidade: true, criadoEm: true },
     }) : Promise.resolve([]),
-    prisma.checklistResposta.findMany({
+    db.checklistResposta.findMany({
       where: { atividadeId: { in: ids } },
       select: { id: true, atividadeId: true, equipamentoId: true, itemId: true, status: true, observacao: true, valor: true, unidade: true },
     }),
     // Só QUAIS respostas têm áudio (o áudio em si não é lido)
-    prisma.checklistResposta.findMany({ where: { atividadeId: { in: ids }, audioUrl: { not: null } }, select: { id: true } }),
-    prisma.fotoAtendimento.findMany({ where: { atividadeId: { in: ids } }, select: { atividadeId: true, equipamentoId: true, itemId: true, momento: true } }),
+    db.checklistResposta.findMany({ where: { atividadeId: { in: ids }, audioUrl: { not: null } }, select: { id: true } }),
+    db.fotoAtendimento.findMany({ where: { atividadeId: { in: ids } }, select: { atividadeId: true, equipamentoId: true, itemId: true, momento: true } }),
     // Formulários, modelo único: os vínculos do modelo novo; sem a cópia feita, os de form_type_mappings
-    vinculosDosTipos(empresaId, tipoOsIds, tipoIds).then((v) => comFormularios(v.filter((x) => x.obrigatorioConcluir), (fids) => prisma.formularioTemplate.findMany({
+    vinculosDosTipos(empresaId, tipoOsIds, tipoIds, db).then((v) => comFormularios(v.filter((x) => x.obrigatorioConcluir), (fids) => db.formularioTemplate.findMany({
       where: { empresaId, id: { in: fids }, ativo: true },
       select: { id: true, nome: true, campos: { where: { ativo: true }, select: { id: true, label: true, tipo: true, ativo: true, obrigatorio: true, condicoes: SELECT_CONDICOES } } },
     }))),
-    prisma.respostaFormularioEquipamento.findMany({
+    db.respostaFormularioEquipamento.findMany({
       where: { atividadeId: { in: ids } },
       select: { atividadeId: true, equipamentoId: true, formularioId: true, campoId: true, resposta: true },
     }),
     // Só QUAIS campos têm arquivo (o arquivo em si não é lido)
-    prisma.respostaFormularioEquipamento.findMany({
+    db.respostaFormularioEquipamento.findMany({
       where: { atividadeId: { in: ids }, arquivoUrl: { not: null } },
       select: { atividadeId: true, equipamentoId: true, formularioId: true, campoId: true },
     }),
@@ -148,11 +151,11 @@ export async function relatoriosDasAtividades(
   const atividadeDe = new Map(atividades.map((a) => [a.id, a]));
   // D10: o modelo de checklist congelado de cada atividade × tipo (sem registro = o geral, o que valia antes dos modelos)
   // T2 (12): congelada "sem checklist" (o tipo de OS não usa o geral e não tem modelo próprio) = nenhum item cobrado
-  const congelados = await prisma.atividadeChecklistModelo.findMany({ where: { atividadeId: { in: ids } }, select: { atividadeId: true, tipoEquipamentoId: true, modeloId: true, semChecklist: true } });
+  const congelados = await db.atividadeChecklistModelo.findMany({ where: { atividadeId: { in: ids } }, select: { atividadeId: true, tipoEquipamentoId: true, modeloId: true, semChecklist: true } });
   const modeloDe = new Map(congelados.map((c) => [chave(c.atividadeId, c.tipoEquipamentoId), c.semChecklist ? SEM_CHECKLIST : c.modeloId]));
   // T2 (8): o perfil do tipo de OS de cada atividade — com as abas Antes/Depois, "Foto antes"/"Foto depois" não são do
   // checklist (a mesma regra do app); sem tipo, o de sempre
-  const perfis = new Map((tipoOsIds.length ? await prisma.tipoOs.findMany({ where: { empresaId, id: { in: tipoOsIds } }, select: { id: true, ...SELECT_PERFIL_TIPO_OS } }) : [])
+  const perfis = new Map((tipoOsIds.length ? await db.tipoOs.findMany({ where: { empresaId, id: { in: tipoOsIds } }, select: { id: true, ...SELECT_PERFIL_TIPO_OS } }) : [])
     .map((t) => [t.id, perfilDoTipoOs(t)]));
 
   for (const v of vinculos) {

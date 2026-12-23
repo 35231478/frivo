@@ -1,7 +1,7 @@
 // ROBÔ — UM DIA INTEIRO DA EQUIPE: 5 equipes, 9 técnicos, 30 OS, das 7h às 18h (e a volta no dia seguinte).
 //   1. ROBO_DIA=AAAA-MM-DD ROBO_SAIDA=dia.json DATABASE_URL=… npx vite-node --config vitest.config.ts tests/robo/seed-dia.ts
 //   2. DATABASE_URL=… node tests/robo/dia/servidor.mjs AAAA-MM-DD
-//   3. DATABASE_URL=… node tests/robo/dia/roteiro.mjs dia.json <pasta de saída> [--so=Ana,Bruno] [--ate=12]
+//   3. DATABASE_URL=… node tests/robo/dia/roteiro.mjs dia.json <pasta de saída> [--so=Ana,Bruno] [--de=9] [--ate=12]
 // Cada técnico anda no próprio celular; o relógio do dia só anda quando todos terminam o que era daquela hora.
 import fs from "node:fs";
 import path from "node:path";
@@ -16,7 +16,7 @@ exigirBancoDeTeste(process.env.DATABASE_URL);
 const [arquivo, pasta, ...op] = process.argv.slice(2);
 const dia = JSON.parse(fs.readFileSync(arquivo, "utf8"));
 const opcao = (n) => op.find((x) => x.startsWith(`--${n}=`))?.split("=")[1];
-const so = opcao("so")?.split(","), ateH = Number(opcao("ate") ?? 99);
+const so = opcao("so")?.split(","), ateH = Number(opcao("ate") ?? 99), deH = Number(opcao("de") ?? 0);
 const base = "http://localhost:3399";
 fs.mkdirSync(pasta, { recursive: true });
 const OS = new Map(dia.os.map((o) => [o.n, o]));
@@ -218,7 +218,7 @@ const gravar = () => fs.writeFileSync(path.join(pasta, "dia-feito.json"), JSON.s
 const pw = await carregarPlaywright();
 acertar(hora(dia.dia, 6, 50));
 admin = await entrarNaApi(pw.request, base, "marina@polarclima.exemplo");
-const doDia = passos.filter((x) => x.h <= ateH && (!so || so.includes(x.quem) || x.quem === "todos" || x.quem === "escritório"));
+const doDia = passos.filter((x) => x.h <= ateH && x.h >= deH && (!so || so.includes(x.quem) || x.quem === "todos" || x.quem === "escritório"));
 const gente = pares.flat().filter((p) => !so || so.includes(p));
 for (let i = 0; i < gente.length; i += 3) await Promise.all(gente.slice(i, i + 3).map((p) => ligar(p)));
 for (const h of [...new Set(doDia.map((x) => x.h))].sort((a, b) => a - b)) {
