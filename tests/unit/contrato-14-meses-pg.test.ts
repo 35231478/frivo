@@ -277,9 +277,10 @@ describe.skipIf(!URL_PG)("Contrato por 14 meses com o relógio simulado (Postgre
       // a fatura; julho, suspenso, aparecia com a de junho e dezembro/2027 ia para janeiro/2028)
       const esperado = Array.from({ length: 12 }, (_, i) => ESPERADO[`${ano}-${String(i + 1).padStart(2, "0")}`] ?? 0);
       expect(dre.receitaBruta.slice(0, 12).map((v) => Math.round(v * 100) / 100), `DRE ${ano}`).toEqual(esperado);
-      // A multa de rescisão em Outras receitas, no mês dela; juros e multa de atraso não entram na competência (D-03)
+      // Em Outras receitas, a multa de rescisão no mês dela e os R$ 52 de juros e multa de atraso em julho, na data da
+      // baixa (decisão de 22/12: os encargos entram na competência, na categoria deles)
       const outras = (dre.linhas as any[]).find((l) => l.tipo === "secao" && l.secao.secao === "OUTRAS_RECEITAS").secao.valores.slice(0, 12);
-      expect(outras, `Outras receitas ${ano}`).toEqual(Array.from({ length: 12 }, (_, i) => (ano === 2028 && i === 1 ? MULTA : 0)));
+      expect(outras, `Outras receitas ${ano}`).toEqual(Array.from({ length: 12 }, (_, i) => (ano === 2028 && i === 1 ? MULTA : ano === 2027 && i === 6 ? 52 : 0)));
     }
     // Recebido por mês no fluxo realizado: a cobrança de cada mês entra no dia 3 do seguinte; maio (com R$ 52 de multa
     // e juros) e junho em 20/07; em fev/2028, janeiro e a multa de rescisão; em março, o proporcional

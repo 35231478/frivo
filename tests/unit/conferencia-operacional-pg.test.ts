@@ -285,7 +285,7 @@ describe.skipIf(!URL_PG)("conferência da operação (PostgreSQL real)", () => {
     const ls = await planilha("ordens/export", "periodo=todos");
     expect(ls).toHaveLength((await carregarListaOs("e1", { periodo: "todos" }, AGORA_CONFERENCIA)).total);
     const p2 = await prisma.ordemServico.findUnique({ where: { id: "p2" }, select: { numero: true } });
-    expect(ls.find((l) => l["Número"] === p2.numero)).toMatchObject({ "Conclusão": "10/12/2026", Prazo: "10/12/2026" });
+    expect(ls.find((l) => l["Número"] === p2.numero)).toMatchObject({ "Data de conclusão": "10/12/2026", Prazo: "10/12/2026" });
   });
 
   it("nenhuma planilha corta em 5.000 linhas nem repete linha", async () => {

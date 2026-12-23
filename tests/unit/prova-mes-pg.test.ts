@@ -81,7 +81,7 @@ describe.skipIf(!URL_PG)("prova dos relatórios: março de 2027 (PostgreSQL real
     ]);
     // Na despesa paga, o valor gravado é o da competência (D-03); na receita, o da conta
     const daPlanilha = Object.fromEntries(linhas("Lançamentos").map((l) => [String(l["Código"]), [
-      l.Tipo === "Despesa" ? Math.abs(valor(l["Valor na competência"])) : valor(l["Valor da conta"]), diaDaSerie(Number(l["Competência"])), diaDaSerie(Number(l["Vencimento"])),
+      l.Tipo === "Despesa" ? Math.abs(valor(l["Valor com encargos"])) : valor(l["Valor da conta"]), diaDaSerie(Number(l["Competência"])), diaDaSerie(Number(l["Vencimento"])),
     ]]));
     expect(doBanco).toEqual(daPlanilha);
     expect(Object.keys(daPlanilha)).toHaveLength(21);
@@ -181,8 +181,14 @@ describe.skipIf(!URL_PG)("prova dos relatórios: março de 2027 (PostgreSQL real
   it("competência, linha a linha: as contas de março com o valor de cada uma, e os totais", async () => {
     const arq = await csv("financeiro/competencia/exportar", "mes=2027-03");
     const [t] = arq;
-    const doFrivo = Object.fromEntries(arq.slice(1).map((l) => [codigo(l[t.indexOf("Descrição")]), num(l[t.indexOf("Valor")])]));
+    const todas = arq.slice(1).map((l) => [l[t.indexOf("Descrição")], num(l[t.indexOf("Valor")])] as const);
+    // O encargo da baixa é uma linha à parte: "Juros recebidos: R3 …" (aba Encargos)
+    const encargo = (d: string) => /^(Juros|Multas|Descontos financeiros) \S+: /.test(d);
+    const doFrivo = Object.fromEntries(todas.filter(([d]) => !encargo(d)).map(([d, v]) => [codigo(d), v]));
     expect(doFrivo).toEqual(porCodigo("Competência", "Valor na competência de março"));
+    const chaves = (xs: [string, number][]) => xs.sort(([a], [b]) => a.localeCompare(b));
+    expect(chaves(todas.filter(([d]) => encargo(d)).map(([d, v]) => [`${d.split(": ")[0]} ${codigo(d.split(": ")[1])}`, v])))
+      .toEqual(chaves(linhas("Encargos").map((l) => [`${l.Encargo} ${l["Código"]}`, valor(l["Valor na competência de março"])])));
     const { competenciaDaEmpresa } = await import("@/lib/financeiro/competencia-server");
     const c = await competenciaDaEmpresa("e1", { mes: "2027-03" }, agora);
     expect([c.totais.receitas.v, c.totais.despesas.v, c.totais.total.v]).toEqual(["Receitas", "Despesas", "Total"].map((k) => daLinha("Competência", k, "Valor na competência de março")));
