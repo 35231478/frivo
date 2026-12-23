@@ -29,6 +29,7 @@ import { categoriaParaGravar, respostaRefEmpresa, validarRefEmpresa } from "@/li
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
 export { recebidoDoItem };
 import { formatarMoeda } from "@/lib/utils";
+import { acompanharValorNoRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { comMesAberto, exigirMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
@@ -338,6 +339,8 @@ async function devolverAoFornecedorSemTrava(p: { empresaId: string; usuarioId: s
           // Zerada: a parcela inteira foi devolvida (cancelada, sem pagamento); com pagamento, ela fica paga pelo que sobrou
           data: { valorTotal: total, saldoRestante: saldo, ...(saldo <= 0 && { status: Number(c.valorPago) > 0 ? "PAGO_TOTAL" : "CANCELADO" }) },
         });
+        // Rateio (P3): a parcela que alguém rateou acompanha o valor novo, na proporção
+        if (total > 0) await acompanharValorNoRateioPagar(tx, { empresaId, contaId: c.id, novoTotal: total });
         await tx.contaPagarEvento.create({
           data: { empresaId, contaPagarId: c.id, tipo: "EDITADA", usuarioId, detalhe: `Devolução ao fornecedor: menos ${formatarMoeda(a.valor)} (${corpo.motivo})`.slice(0, 1000) },
         });

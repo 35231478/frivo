@@ -1,7 +1,7 @@
 /**
  * O ENVIO das notificações push (servidor). Um caminho só para todo evento:
  *   enviarPush({ empresaId, tipo, alcance, usuarios, chave, mensagem })
- *  1. sem as chaves VAPID no ambiente, não faz nada (lib/push/config);
+ *  1. sem as chaves VAPID no ambiente, só registra o aviso (o sino e a Central de notificações): nenhum aparelho toca;
  *  2. confere cada pessoa: ativa, da empresa, com permissão para o tipo, com o tipo ligado na preferência
  *     e — no alcance "escritorio" — fora do modo técnico (o técnico nunca recebe o que é da empresa inteira);
  *  3. registra o envio em push_envios ANTES de mandar: a chave única (usuário, chave do evento) impede
@@ -122,6 +122,11 @@ export async function usuariosDosTecnicos(empresaId: string, tecnicoIds: string[
   return [...new Set((await usuarioDeCadaTecnico(empresaId, tecnicoIds)).values())];
 }
 
+/** Todos os usuários ativos da empresa: o aviso aparece no sino de cada um (o filtro de permissão vem depois). */
+export async function usuariosDaEmpresa(empresaId: string): Promise<string[]> {
+  return (await prisma.usuario.findMany({ where: { empresaId, ativo: true }, select: { id: true }, orderBy: { criadoEm: "asc" } })).map((u) => u.id);
+}
+
 /** Todos os usuários ativos da empresa que têm algum aparelho inscrito (o filtro de permissão vem depois). */
 export async function usuariosComAparelho(empresaId: string): Promise<string[]> {
   const subs = await prisma.pushSubscription.findMany({
@@ -195,6 +200,7 @@ export async function comResumoDePush<T>(fn: () => Promise<T>): Promise<T> {
 
 /** Manda os avisos (já registrados) de UMA pessoa e UM tipo: um por um, ou o resumo de tudo o que chegou na janela */
 async function mandarRegistrados(avisos: AvisoRegistrado[]): Promise<{ aparelhos: number; falhas: number }> {
+  if (!configurar()) return { aparelhos: 0, falhas: 0 };
   const { usuarioId, empresaId, tipo, q } = avisos[0];
   const meus = avisos.map((a) => a.envioId);
   const primeiro = await prisma.pushEnvio.findFirst({ where: { id: { in: meus } }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { id: true, criadoEm: true } });
@@ -225,9 +231,19 @@ async function mandarRegistrados(avisos: AvisoRegistrado[]): Promise<{ aparelhos
   return r;
 }
 
+/** Grava o aviso com o texto (a lista do sino). Sem o SQL do sino aplicado (P2022), grava como antes, sem o texto. */
+async function registrarAviso(data: { empresaId: string; usuarioId: string; tipo: string; chave: string; titulo: string; url: string }, corpo: string): Promise<string> {
+  const criar = (d: Prisma.PushEnvioUncheckedCreateInput) => prisma.pushEnvio.create({ data: d, select: { id: true } }).then((e) => e.id);
+  try { return await criar({ ...data, corpo: corpo.slice(0, 500) }); }
+  catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2022") return criar(data);
+    throw e;
+  }
+}
+
 export async function enviarPush(pedido: PedidoPush): Promise<ResultadoPush> {
   try {
-    if (!configurar()) return { ...VAZIO, desligado: true };
+    const desligado = !configurar();
     const quem = await quemSao(pedido.empresaId, pedido.usuarios);
     if (!quem.size) return VAZIO;
     const [prefs, cfg] = await Promise.all([
@@ -242,7 +258,7 @@ export async function enviarPush(pedido: PedidoPush): Promise<ResultadoPush> {
     const modulo = pedido.alcance === "escritorio" ? MODULO_DO_TIPO[pedido.tipo] : undefined;
     if (modulo && !(await temModulo(pedido.empresaId, modulo))) return VAZIO;
     const prefDe = new Map(prefs.map((p) => [p.usuarioId, lerPreferenciaPush(p.valor)]));
-    const r: ResultadoPush = { enviados: [], pulados: 0 };
+    const r: ResultadoPush = { enviados: [], pulados: 0, ...(desligado ? { desligado } : {}) };
     for (const [usuarioId, q] of quem) {
       if (pedido.alcance === "escritorio" && q.restrito) { r.pulados++; continue; }
       if (semApp && q.restrito) { r.pulados++; continue; }
@@ -252,15 +268,14 @@ export async function enviarPush(pedido: PedidoPush): Promise<ResultadoPush> {
       // Registra antes de mandar: a chave única barra a repetição (P2002 = já foi)
       let envioId: string;
       try {
-        envioId = (await prisma.pushEnvio.create({
-          data: { empresaId: pedido.empresaId, usuarioId, tipo: pedido.tipo, chave: pedido.chave.slice(0, 300), titulo: msg.titulo.slice(0, 200), url: msg.url },
-          select: { id: true },
-        })).id;
+        envioId = await registrarAviso({ empresaId: pedido.empresaId, usuarioId, tipo: pedido.tipo, chave: pedido.chave.slice(0, 300), titulo: msg.titulo.slice(0, 200), url: msg.url }, msg.corpo);
       } catch (e) {
         if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") { r.pulados++; continue; }
         throw e;
       }
       const aviso: AvisoRegistrado = { envioId, empresaId: pedido.empresaId, usuarioId, tipo: pedido.tipo, q, msg };
+      // Sem as chaves, o aviso fica só no sino
+      if (desligado) continue;
       // Dentro de um lote, espera o fim dele (o resumo); `aparelhos` do resultado fica 0 e o do envio é gravado no fim
       const doLote = lote.getStore();
       if (doLote) { doLote.push(aviso); r.enviados.push({ usuarioId, aparelhos: 0, falhas: 0 }); continue; }

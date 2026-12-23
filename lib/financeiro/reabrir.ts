@@ -14,6 +14,8 @@ export interface PagarReabrir {
   /** Nasceu da folha do mês (Lançar no financeiro) */
   daFolha?: boolean;
   notaStatus?: string | null;
+  /** A compra sem nota que gerou a conta foi alterada, cancelada ou voltou a pedido: as contas que valem já são outras */
+  compraDesfeita?: boolean;
 }
 export function motivoNaoReabrirPagar(c: PagarReabrir): string | null {
   if (c.status !== "CANCELADO") return NAO_CANCELADA;
@@ -22,6 +24,9 @@ export function motivoNaoReabrirPagar(c: PagarReabrir): string | null {
   if (c.daFolha) return "A conta vem da folha. Lance o mês de novo em Custo de pessoal.";
   if (c.motivoCancelamento?.startsWith("Importação desfeita")) return "A importação foi desfeita. Importe a planilha de novo.";
   if (c.notaStatus && c.notaStatus !== "LANCADA") return "A nota de compra não está lançada. Lance a nota de novo.";
+  if (c.compraDesfeita) return "A compra mudou depois desta conta. Lance pela compra.";
+  // Excluída, a compra não aponta mais para a conta: sobra o motivo que a exclusão gravou (lib/exclusao/servidor)
+  if (/^Compra .+ excluída$/.test(c.motivoCancelamento ?? "")) return "A compra foi excluída. Lance a compra de novo.";
   if (Number(c.valorTotal) <= 0) return "Conta sem valor.";
   return null;
 }

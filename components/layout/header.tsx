@@ -25,6 +25,7 @@ import { COR_TOM, ICONE_PENDENCIA } from "@/components/alertas/icones-pendencia"
 import type { GrupoSituacao } from "@/lib/nfse/central";
 import { temPaginaNoPainel } from "@/lib/navegacao/paginas-painel";
 import { gruposDaBusca } from "@/lib/busca/global";
+import { PainelNotificacoes } from "@/components/notificacoes/painel-notificacoes";
 import { BuscaGlobal } from "@/components/layout/busca-global";
 import { NovoDoTopo } from "@/components/dashboard/novo-registro";
 import { MenuPessoa } from "@/components/layout/menu-pessoa";
@@ -35,7 +36,7 @@ import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
  * A resposta de /api/alertas: a contagem do sino (lib/alertas/sino-server), sem as contas do dia (só o painel).
  * `total` é o número do sino (só o não lido); `totalGeral`, todos; `lidos`, os avisos lidos hoje (lib/alertas/lidos).
  */
-type Alertas = Omit<ContagemSino, "foraDoNumero"> & { totalGeral?: number; lidos?: AvisoDoNumero[] };
+type Alertas = Omit<ContagemSino, "foraDoNumero"> & { totalGeral?: number; lidos?: AvisoDoNumero[]; /** Notificações por ler (lib/notificacoes) */ notificacoes?: number };
 
 interface HeaderProps {
   session: Session;
@@ -45,7 +46,11 @@ interface HeaderProps {
 }
 
 const ROTULOS_ROTA: Record<string, string> = {
-  dashboard: "Painel",
+  dashboard: "Início",
+  localizacoes: "Localizações",
+  "atividades-do-dia": "Atividades do dia",
+  recentes: "Acessados recentemente",
+  viagens: "Histórico de viagens",
   admin: "Administração",
   guarda: "Prazos de guarda",
   projetos: "Obras",
@@ -145,7 +150,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   "leads-site": "Leads do site",
   "documentos-empresa": "Documentos da empresa",
   licitacoes: "Licitações",
-  qrcodes: "QR Codes",
+  qrcodes: "QR Codes", qrcode: "QR Code",
   arts: "ARTs",
   conferir: "Conferir cadastro",
   cumprimento: "Cumprimento de prazos",
@@ -180,6 +185,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   portal: "Portal",
   "sem-permissao": "Sem permissão para esta ação. Fale com o administrador.",
   pendencias: "Pendências",
+  notificacoes: "Notificações",
   // Auditoria CA (22/12): as pastas que ainda viravam texto cru da URL (o teste auditoria-ca-trilha passa por todas)
   "nfe-produto": "NF-e de produto",
   "dados-fiscais": "Dados fiscais",
@@ -305,6 +311,8 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
   }, []);
 
   const total = alertas?.total ?? 0;
+  // O número do sino é o das notificações por ler; pendência sem notificação nova acende só o ponto
+  const naoLidas = alertas?.notificacoes ?? 0;
   // A lista do sino, na ordem de sempre: só os itens com algo a fazer (o lido fica, apagado, enquanto estiver de pé).
   // Sem nenhum, "Nada pendente". Children.toArray tira os nulos (e os false) e o filtro tira os itens com 0.
   const itensDoSino = Children.toArray((
@@ -442,33 +450,28 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
           <button
             onClick={() => setSinoAberto((v) => !v)}
             className="relative p-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt transition-colors max-lg:min-w-11 max-lg:min-h-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center"
-            title="Alertas" aria-label={rotuloDoSino(total)} aria-haspopup="true" aria-expanded={sinoAberto} data-botao-sino
+            title="Notificações" aria-label={rotuloDoSino(naoLidas, total)} aria-haspopup="true" aria-expanded={sinoAberto} data-botao-sino
           >
             <Bell className="w-5 h-5" aria-hidden />
-            {total > 0 && (
+            {naoLidas === 0 && total > 0 && <span aria-hidden data-sino-ponto className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-atencao ring-2 ring-white" />}
+            {naoLidas > 0 && (
               <span aria-hidden className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-atrasado text-white text-[10px] font-semibold tabular-nums rounded-full ring-2 ring-white flex items-center justify-center">
-                {total > 99 ? "99+" : total}
+                {naoLidas > 99 ? "99+" : naoLidas}
               </span>
             )}
           </button>
 
           {sinoAberto && (
-            <div data-sino-menu className="fixed inset-x-4 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full mt-2 sm:w-80 max-h-[calc(100dvh-6rem)] overflow-y-auto bg-white border border-surface-border rounded-card shadow-elevated z-30">
-              <div className="px-4 py-3 border-b border-surface-border">
-                <p className="font-display text-sm font-semibold text-ink">Alertas</p>
-              </div>
-              <Link href="/pendencias" onClick={() => setSinoAberto(false)} data-sino-pendencias
-                className="flex items-center justify-between px-4 py-2.5 text-sm font-medium text-acento hover:bg-surface-alt border-b border-surface-border transition-colors">
-                Ver pendências de hoje <ChevronRight className="w-4 h-4" aria-hidden />
-              </Link>
-              {!alertas ? (
-                sinoFalhou ? <ErroAoCarregar compacto oque="os alertas" onTentar={() => window.dispatchEvent(new Event(EVENTO_SINO))} />
-                  : <p className="px-4 py-6 text-center text-sm text-ink-muted">Carregando...</p>
-              ) : itensDoSino.length === 0 ? (
-                <PrimeiraVez compacto frase="Nada pendente." data-sino-nada />
-              ) : (
-                <div className="divide-y divide-surface-linha">{itensDoSino}</div>
-              )}
+            <div data-sino-menu className="fixed inset-x-4 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full mt-2 sm:w-[26rem] max-h-[calc(100dvh-6rem)] flex flex-col bg-white border border-surface-border rounded-card shadow-elevated z-30">
+              <PainelNotificacoes onFechar={() => setSinoAberto(false)} onNaoLidas={(n) => setAlertas((a) => (a ? { ...a, notificacoes: n } : a))} totalPendencias={total}
+                pendencias={!alertas ? (
+                  sinoFalhou ? <ErroAoCarregar compacto oque="os alertas" onTentar={() => window.dispatchEvent(new Event(EVENTO_SINO))} />
+                    : <p className="px-4 py-6 text-center text-sm text-ink-muted">Carregando...</p>
+                ) : itensDoSino.length === 0 ? (
+                  <PrimeiraVez compacto frase="Nada pendente." data-sino-nada />
+                ) : (
+                  <div className="divide-y divide-surface-linha">{itensDoSino}</div>
+                )} />
             </div>
           )}
         </div>

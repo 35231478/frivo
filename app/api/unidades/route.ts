@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { idsManter } from "@/lib/cadastros/manter";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { contatoDoCliente } from "@/lib/clientes/local-server";
+import { registrarAlteracaoLocal } from "@/lib/localizacoes/alteracoes-server";
 import { prisma } from "@/lib/prisma";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import { unidadeSchema } from "@/lib/validations";
@@ -60,6 +61,8 @@ export async function POST(req: NextRequest) {
   const unidade = await prisma.unidade.create({
     data: { ...(await comCodigoIbge(parsed.data)), empresaId },
   });
+
+  await registrarAlteracaoLocal(unidade.id, "CRIADO", session.user!, null, unidade);
 
   return NextResponse.json(unidade, { status: 201 });
 }

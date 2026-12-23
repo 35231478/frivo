@@ -351,7 +351,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | PMOC e Novo PMOC · Ocorrências | `components/pmoc/pmoc-ocorrencias.tsx` | sim: “Nenhuma ocorrência registrada neste plano.” | sim | sim | sim |
 | Relatórios · tabela cumprimento | `components/prazos/tabela-cumprimento.tsx` | não se aplica: a tela que abre a tabela mostra o caso | sem pesquisa | página | página |
 | Retornos previstos | `app/(dashboard)/retornos/page.tsx` | sim: “Nenhum retorno previsto.” | sim | página | página |
-| Várias telas · Atendimento | `components/clientes/atividades-cliente.tsx` | sim: “Nenhuma atividade para este cliente.” | sem pesquisa | sim | sim |
+| Várias telas · Atendimento | `components/clientes/atividades-cliente.tsx` | sim: “Nenhuma atividade para este ${unidadeId ?” | sem pesquisa | sim | sim |
 | Várias telas · Atendimento do cliente | `components/forms/atendimento-cliente.tsx` | sim: “Nenhuma ordem de serviço para este cliente.” | sim | sim | sim |
 | Várias telas · OS separacao | `components/os/os-separacao.tsx` | sim: “Nenhum material nos itens desta OS.” | sem pesquisa | página | página |
 
@@ -371,7 +371,7 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Equipamento · Perfil | `components/equipamentos/equipamento-perfil.tsx` | sim: “Nenhum formulário respondido.” | sem pesquisa | página | página |
 | Equipamentos | `app/(dashboard)/equipamentos/equipamentos-lista-client.tsx` | sim: “Nenhum equipamento cadastrado.” | sim | página | página |
 | Importar fotos de equipamentos | `components/implantacao/importar-fotos-equipamentos.tsx` | não se aplica: a lista nasce do arquivo escolhido | sem pesquisa | página | página |
-| Imprimir etiquetas | `app/(dashboard)/qrcodes/imprimir/page.tsx` | sim: “Nenhuma etiqueta selecionada para impressão.” | sem pesquisa | página | página |
+| Imprimir etiquetas | `app/(dashboard)/qrcodes/imprimir/page.tsx` | sim: “Nenhum equipamento com etiqueta nos locais escolhidos.” | sem pesquisa | página | página |
 | PMOC · Configurações | `components/pmoc/pmoc-config-botao.tsx` | não se aplica: não é lista | sem pesquisa | sim | sim |
 | PMOC · Laudos | `components/pmoc/laudos-qualidade-ar.tsx` | sim: “Nenhum laudo registrado para este local.” | sem pesquisa | sim | sim |
 | PMOC | `app/(dashboard)/pmoc/page.tsx` | sim: “Nenhum PMOC cadastrado.” | sim | página | página |
@@ -447,6 +447,8 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Editar colaborador e Novo colaborador · Formulário | `components/forms/colaborador-form.tsx` | sim: “Nenhum tipo de OS cadastrado.” | sim | página | não se aplica: dado de apoio: sem ele, o formulário continua |
 | Editar colaborador e Novo colaborador · Gerar documento | `components/colaborador/gerar-documento.tsx` | sim: “Nenhum modelo de documento cadastrado.” | sem pesquisa | página | página |
 | Editar equipe · Formulário | `components/forms/equipe-form.tsx` | sim: “Nenhum veículo cadastrado.” | sim | página | não se aplica: dado de apoio: sem ele, o formulário continua |
+| Equipes · equipes lista | `app/(dashboard)/equipes/equipes-lista-client.tsx` | sim: “Nenhuma equipe cadastrada.” | sim | página | página |
+| Histórico de viagens · viagens lista | `components/veiculos/viagens-lista.tsx` | a mesma do período | sim | página | página |
 | Lançar a folha no financeiro · Lançar a folha | `components/folha/lancar-folha-view.tsx` | não se aplica: sem mês fechado, oferece Abrir Custo de pessoal | sem pesquisa | página | página |
 | Lançar a folha no financeiro e Custo de pessoal · Reabrir folha | `components/folha/reabrir-folha.tsx` | não se aplica: diz "Nenhuma conta lançada no financeiro" | sem pesquisa | página | sim |
 | Métricas do app | `components/equipes/metricas-app.tsx` | sim: “Nenhuma atividade concluída nos últimos … dias.” | sem pesquisa | página | página |
@@ -507,6 +509,8 @@ Com dados de demonstração. O app do colaborador só existe no celular.
 | Editar veículo e Novo veículo · Formulário | `components/forms/veiculo-form.tsx` | sim: “Nenhum documento adicionado.” | sem pesquisa | página | não se aplica: dado de apoio: sem ele, o formulário continua |
 | Histórico | `components/historico/historico-view.tsx` | a mesma do período | sim | página | página |
 | Leads do site | `app/(dashboard)/leads-site/page.tsx` | sim: “Nenhum lead recebido pelo site.” | sim | página | página |
+| Localizações · localizacoes lista | `components/localizacoes/localizacoes-lista.tsx` | sim: “Nenhuma localização cadastrada.” | sim | página | página |
+| notificações | `components/notificacoes/painel-notificacoes.tsx` | sim: “favoritas” | sem pesquisa | sim | sim |
 | Painel | `app/(dashboard)/dashboard/page.tsx` | não se aplica: não é lista | sem pesquisa | página | sim |
 | Topo do sistema · Alertas | `components/layout/header.tsx` | sim: “Nada pendente.” | sem pesquisa | página | sim |
 | Várias telas · Anexos | `components/forms/anexos-manager.tsx` | sim: “Nenhum anexo.” | sem pesquisa | página | página |

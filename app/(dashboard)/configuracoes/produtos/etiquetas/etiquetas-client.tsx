@@ -12,7 +12,6 @@ import { Dica } from "@/components/ui/dica";
 import { neutro } from "@/lib/ui/tokens";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { retangulosEan13 } from "@/lib/produtos/ean";
-import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 import {
   CAMPOS_ETIQUETA, CHAVES_TAMANHO_ETIQUETA, etiquetasPorFolha, hrefImpressaoGuardada, MAX_COPIAS_ETIQUETA, modeloDosDados, MODELOS_ETIQUETA, quantasDoProduto, ROTULO_CAMPO_ETIQUETA,
@@ -136,7 +135,7 @@ export function EtiquetasProdutoClient({ etiquetas, empresa, voltar, inicial = n
   if (!etiquetas.length) {
     return (
       <div className="max-w-xl mx-auto py-8 px-4 space-y-6" data-sem-etiquetas>
-        <PrimeiraVez frase="Nenhum produto selecionado para a etiqueta." acao={<AcaoVazio rotulo="Voltar para produtos" href={voltar} />} />
+        <PrimeiraVez frase="Nenhum produto selecionado para a etiqueta." acao={<Link href={voltar} className="btn-secondary">Voltar para produtos</Link>} />
         <Guardadas itens={guardadas} />
       </div>
     );

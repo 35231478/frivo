@@ -5,6 +5,7 @@ import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { ehRenegociacao } from "@/lib/financeiro/renegociacao-server";
 import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
+import { RECEBIMENTO_DESFEITO } from "@/lib/compras/pedido";
 import { motivoNaoReabrirPagar, motivoNaoReabrirReceber } from "@/lib/financeiro/reabrir";
 
 type Quem = { empresaId: string; id: string; usuarioId: string | null };
@@ -15,11 +16,11 @@ export async function reabrirContaPagar({ empresaId, id, usuarioId }: Quem) {
   return prisma.$transaction((tx) => comMesAberto(tx, empresaId, { pagar: { id } }, async () => {
     const c = await tx.contaPagar.findFirst({
       where: { id, empresaId },
-      include: { notaCompra: { select: { status: true } }, despesaCampo: { select: { id: true } }, eventos: { where: { tipo: "FOLHA" }, select: { id: true }, take: 1 }, _count: { select: { despesasReembolso: true, fechamentoLinhas: true } } },
+      include: { notaCompra: { select: { status: true } }, recebimentoCompra: { select: { observacao: true } }, despesaCampo: { select: { id: true } }, eventos: { where: { tipo: "FOLHA" }, select: { id: true }, take: 1 }, _count: { select: { despesasReembolso: true, fechamentoLinhas: true } } },
     });
     if (!c) throw new ErroConta(404, "Registro não encontrado. Atualize a página.");
     const motivo = motivoNaoReabrirPagar({
-      ...c, notaStatus: c.notaCompra?.status, temDespesaCampo: !!c.despesaCampo || c._count.despesasReembolso > 0, temFechamento: c._count.fechamentoLinhas > 0, daFolha: c.eventos.length > 0,
+      ...c, notaStatus: c.notaCompra?.status, compraDesfeita: c.recebimentoCompra?.observacao === RECEBIMENTO_DESFEITO, temDespesaCampo: !!c.despesaCampo || c._count.despesasReembolso > 0, temFechamento: c._count.fechamentoLinhas > 0, daFolha: c.eventos.length > 0,
     });
     if (motivo) throw new ErroConta(409, motivo);
     // Dois cliques: só o primeiro reabre

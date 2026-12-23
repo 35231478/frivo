@@ -46,8 +46,9 @@ async function sino(alertas: Record<string, unknown>, permissoes: Permissoes = p
   await abrirSino();
 }
 const botaoSino = () => $$("button").find((b) => b.querySelector("svg.lucide-bell")) ?? null;
-const abrirSino = () => clicar(botaoSino());
-const numero = () => txt(botaoSino());
+// Os totais ficam na aba Pendências; o número deles está no nome do botão e na aba (o vermelho é o das notificações)
+const abrirSino = async () => { await clicar(botaoSino()); await clicar($("[data-aba-sino=pendencias]")); };
+const numero = () => /(\d+) pendência/.exec(botaoSino()?.getAttribute("aria-label") ?? "")?.[1] ?? "";
 const link = (rotulo: string) => ($$("[data-sino-menu] a").find((a) => txt(a).startsWith(rotulo)) ?? null) as HTMLAnchorElement | null;
 const gravacoes = () => (vi.mocked(fetch).mock.calls as any[]).filter(([u]) => u === "/api/alertas/lidos").map(([, init]) => ({ ...JSON.parse(init.body), keepalive: init.keepalive, method: init.method }));
 // o clique no link: o happy-dom não navega; o que importa é o onClick
@@ -112,7 +113,7 @@ describe("sino: o toque marca como lido", () => {
     await sino({ total: 0, totalGeral: 2 });
     expect($$("[data-sino-menu] a[data-sino-item]")).toHaveLength(0);
     expect(txt($("[data-sino-menu]"))).toContain("Nada pendente.");
-    // o link para as pendências do dia continua no topo
+    // o link para as pendências do dia continua no rodapé
     expect($("[data-sino-pendencias]")).not.toBeNull();
   });
 });

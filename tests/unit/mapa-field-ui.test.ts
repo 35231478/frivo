@@ -101,16 +101,16 @@ describe("Mapa no padrão do Field", () => {
     expect($('[data-atividade-sem-endereco="3"] a')!.getAttribute("href")).toBe("/ordens/os-3");
   });
 
-  it("o dia: por extenso, setas, Hoje; e a legenda das sete situações com as cores da Linha do tempo", async () => {
+  it("o dia: por extenso, setas, Hoje; e a legenda das oito situações com as cores da Linha do tempo", async () => {
     await abrir();
     expect(texto($("[data-dia-extenso]"))).toBe("15 de dezembro de 2026");
     expect($("[data-dia-anterior]")!.getAttribute("href")).toBe("?dia=2026-12-14");
     expect($("[data-dia-seguinte]")!.getAttribute("href")).toBe("?dia=2026-12-16");
     expect($("[data-hoje]")!.getAttribute("href")).toBe(`?dia=${DIA}`);
     const legenda = $("[data-legenda-situacoes]")!;
-    expect([...legenda.children].map((e) => e.textContent)).toEqual(["Pendente", "Agendada", "Em deslocamento", "Em andamento", "Impedida", "Concluída", "Cancelada"]);
+    expect([...legenda.children].map((e) => e.textContent)).toEqual(["Pendente", "Agendada", "Em deslocamento", "Em andamento", "Pausada", "Impedida", "Concluída", "Cancelada"]);
     const bolinhas = [...legenda.querySelectorAll("span[style]")].map((e) => e.getAttribute("style") ?? "");
-    expect(bolinhas).toHaveLength(7);
+    expect(bolinhas).toHaveLength(8);
     expect(bolinhas[4]).toContain("background");
     expect(bolinhas[0]).toContain("dashed"); // a pendente: contorno pontilhado, como na Linha do tempo
   });

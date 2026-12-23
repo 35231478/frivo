@@ -16,6 +16,7 @@ import { comEscopo } from "@/lib/escopo/proprios";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, hojeDiaCivil, inicioHojeBR, inicioMesBR } from "@/lib/fuso";
 import { dadosFinanceiro } from "@/lib/dashboard/dados";
+import { whereOsSemTecnico } from "@/lib/os/sem-tecnico";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import {
   dataBR, diaBR, diaOuDataBR, ehTecnico, escopoOs, filtroNumero, lista as listaIA, nomeCli, num, podeCtx, t, textoCurto, verFinanceiro, type ContextoIA, type Ferramenta,
@@ -191,6 +192,7 @@ export const FERRAMENTAS: Ferramenta[] = [
       status: z.array(z.enum(STATUS_OS)).max(8).optional(),
       apenasAbertas: z.boolean().optional(),
       apenasAtrasadas: z.boolean().optional(),
+      semTecnico: z.boolean().optional(),
       de: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       ate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       tecnico: textoCurto(80).optional(),
@@ -203,6 +205,7 @@ export const FERRAMENTAS: Ferramenta[] = [
         status: { type: "array", items: { type: "string", enum: [...STATUS_OS] }, description: "Filtrar por status" },
         apenasAbertas: { type: "boolean", description: "Só OS não concluídas/canceladas" },
         apenasAtrasadas: { type: "boolean", description: "Só OS abertas com previsão de conclusão vencida" },
+        semTecnico: { type: "boolean", description: "Só OS abertas sem técnico definido (as mesmas das Pendências)" },
         de: { type: "string", description: "Agendadas a partir de (AAAA-MM-DD)" },
         ate: { type: "string", description: "Agendadas até (AAAA-MM-DD, inclusive)" },
         tecnico: { type: "string", description: "Parte do nome do técnico" },
@@ -219,6 +222,8 @@ export const FERRAMENTAS: Ferramenta[] = [
       if (i.apenasAbertas || i.apenasAtrasadas) where.status = { in: [...ABERTAS] };
       // atrasada = prazo de execução vencido (o próprio ou, sem ele, o dia previsto) — a regra única
       if (i.apenasAtrasadas) where.OR = whereOsAtrasada(agora).OR;
+      // sem técnico = a regra das Pendências e do filtro da lista de OS
+      if (i.semTecnico) where.AND = [whereOsSemTecnico(agora)];
       const atividade: any = {};
       if (i.de || i.ate) {
         const [ad, md, dd] = (i.de ?? "1970-01-01").split("-").map(Number);

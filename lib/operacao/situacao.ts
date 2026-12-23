@@ -1,13 +1,14 @@
 /**
  * A SITUAÇÃO da atividade na Linha do tempo e no Mapa (padrão Field Control) — regra pura, sem banco e sem React.
  *
- * Sete situações, a mesma cor nas duas telas (a barra da linha do tempo e o pino do mapa leem daqui):
+ * Oito situações, a mesma cor nas duas telas (a barra da linha do tempo e o pino do mapa leem daqui):
  *
  *   Pendente         ainda sem quem execute (nem responsável nem equipe)
  *   Agendada         com quem execute e dia marcado, ainda não começou
  *   Em deslocamento  o técnico tocou "A caminho" hoje e ainda não chegou (derivado, lib/os/estado-atividade)
  *   Em andamento     começou e não terminou
- *   Impedida         em andamento com uma pausa de IMPEDIMENTO aberta (o intervalo de almoço não conta)
+ *   Pausada          em andamento com uma pausa comum aberta (almoço, outro serviço)
+ *   Impedida         em andamento com uma pausa de IMPEDIMENTO aberta
  *   Concluída
  *   Cancelada
  *
@@ -17,7 +18,7 @@
 import { acento, corDado, status } from "@/lib/ui/tokens";
 import { estadoVisivelDaAtividade, type AvisoDaAtividade } from "@/lib/os/estado-atividade";
 
-export const SITUACOES = ["PENDENTE", "AGENDADA", "EM_DESLOCAMENTO", "EM_ANDAMENTO", "IMPEDIDA", "CONCLUIDA", "CANCELADA"] as const;
+export const SITUACOES = ["PENDENTE", "AGENDADA", "EM_DESLOCAMENTO", "EM_ANDAMENTO", "PAUSADA", "IMPEDIDA", "CONCLUIDA", "CANCELADA"] as const;
 export type Situacao = (typeof SITUACOES)[number];
 
 export const ROTULO_SITUACAO: Record<Situacao, string> = {
@@ -25,6 +26,7 @@ export const ROTULO_SITUACAO: Record<Situacao, string> = {
   AGENDADA: "Agendada",
   EM_DESLOCAMENTO: "Em deslocamento",
   EM_ANDAMENTO: "Em andamento",
+  PAUSADA: "Pausada",
   IMPEDIDA: "Impedida",
   CONCLUIDA: "Concluída",
   CANCELADA: "Cancelada",
@@ -39,6 +41,7 @@ export const COR_SITUACAO: Record<Situacao, { fundo: string; texto: string; bord
   AGENDADA: { fundo: acento.DEFAULT, texto: "#FFFFFF", borda: acento.DEFAULT },
   EM_DESLOCAMENTO: { fundo: status.deslocamento.DEFAULT, texto: "#FFFFFF", borda: status.deslocamento.DEFAULT },
   EM_ANDAMENTO: { fundo: status.atencao.DEFAULT, texto: "#FFFFFF", borda: status.atencao.DEFAULT },
+  PAUSADA: { fundo: corDado.fucsia, texto: "#FFFFFF", borda: corDado.fucsia },
   IMPEDIDA: { fundo: corDado.rosa, texto: "#FFFFFF", borda: corDado.rosa },
   CONCLUIDA: { fundo: status.ok.DEFAULT, texto: "#FFFFFF", borda: status.ok.DEFAULT },
   CANCELADA: { fundo: status.previsto.DEFAULT, texto: "#FFFFFF", borda: status.previsto.DEFAULT },
@@ -63,7 +66,10 @@ export interface AtividadeParaSituacao {
 export function situacaoDaAtividade(a: AtividadeParaSituacao, agora: Date = new Date()): Situacao {
   if (a.status === "CANCELADA") return "CANCELADA";
   if (a.status === "CONCLUIDA") return "CONCLUIDA";
-  if (a.status === "EM_ANDAMENTO") return (a.pausasAbertas ?? []).some((p) => p.impedimento) ? "IMPEDIDA" : "EM_ANDAMENTO";
+  if (a.status === "EM_ANDAMENTO") {
+    const pausas = a.pausasAbertas ?? [];
+    return pausas.some((p) => p.impedimento) ? "IMPEDIDA" : pausas.length ? "PAUSADA" : "EM_ANDAMENTO";
+  }
   if (!a.temExecutor) return "PENDENTE";
   return estadoVisivelDaAtividade(a, agora) === "EM_DESLOCAMENTO" ? "EM_DESLOCAMENTO" : "AGENDADA";
 }

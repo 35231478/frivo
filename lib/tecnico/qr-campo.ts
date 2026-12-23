@@ -10,6 +10,7 @@
  * Entre várias atividades, vale a que está aberta (em andamento antes de agendada); concluída só se for a única.
  */
 import type { RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+import { veiculoDoQr } from "@/lib/veiculos/qrcode";
 
 /** O que a etiqueta traz: a URL pública (…/qr/<token>), o token puro ou o código (QR-AAAA-NNNN). */
 export function lerValorQr(valorLido: string): { token: string; codigo: string } {
@@ -28,7 +29,9 @@ export function qrConfere(qr: { tokenPublico: string; codigo: string } | null | 
 export type DestinoQr =
   | { tipo: "naAtividade"; atividadeId: string; equipamentoId: string; titulo: string }
   | { tipo: "naUnidade"; atividadeId: string; equipamentoId: string; titulo: string }
-  | { tipo: "ficha"; valor: string };
+  | { tipo: "ficha"; valor: string }
+  /** O QR de um veículo: abre o checklist dele */
+  | { tipo: "veiculo"; veiculoId: string };
 
 /** Prioridade da atividade quando o equipamento aparece em mais de uma (menor = preferida). */
 const PESO: Record<string, number> = { EM_ANDAMENTO: 0, AGENDADA: 1, CONCLUIDA: 2 };
@@ -44,6 +47,8 @@ export interface AtividadeDoDia {
 
 export function destinoDoQr(valorLido: string, dia: AtividadeDoDia[]): DestinoQr {
   const valor = valorLido.trim();
+  const veiculoId = veiculoDoQr(valor);
+  if (veiculoId) return { tipo: "veiculo", veiculoId };
   const ordem = [...dia].filter((a) => a.status !== "CANCELADA").sort((a, b) => (PESO[a.status] ?? 9) - (PESO[b.status] ?? 9));
   // O equipamento do QR (pela lista da unidade de cada OS guardada)
   const achar = (a: AtividadeDoDia) => a.retrato.equipamentosUnidade.find((u) => qrConfere(u.qr, valor)) ?? null;
@@ -86,6 +91,7 @@ export interface FichaEquipamento {
 export const LIMITE_HISTORICO_APP = 20;
 
 export const MSG_FICHA_SEM_SINAL = "Sem sinal: a ficha deste equipamento abre quando houver internet.";
+export const MSG_CHECKLIST_SEM_SINAL = "Sem sinal: o checklist do veículo abre quando houver internet.";
 export const MSG_QR_NAO_RECONHECIDO = "QR Code não reconhecido.";
 
 /**

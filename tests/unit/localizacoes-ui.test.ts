@@ -1,0 +1,109 @@
+// @vitest-environment happy-dom
+/** Clientes › Localizações na tela: a lista (colunas, QR Code, Excel e novo), o local aberto e o cadastro */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { permissoesTotais } from "@/lib/permissoes";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: nav.push, refresh: nav.refresh, replace: vi.fn(), back: () => {} }),
+  usePathname: () => "/localizacoes", useSearchParams: () => new URLSearchParams("q=ma"),
+}));
+let root: Root;
+let pedidos: { url: string; metodo: string; corpo: any }[] = [];
+const cliente = { id: "c1", nome: "Padaria Ltda", nomeFantasia: "Padaria", ativo: true, endereco: null, numero: null, complemento: null, bairro: null, cidade: null, estado: null, cep: null, telefone: null };
+const local = (o: object = {}) => ({
+  id: "l1", empresaId: "e1", clienteId: "c1", nome: "Matriz", principal: true, ativo: true, cnpj: null, telefone: null, cep: null, logradouro: "Rua A", numero: "10", complemento: null, bairro: "Centro",
+  cidade: "São Paulo", estado: "SP", ibge: null, latitude: null, longitude: null, observacoes: null, contatoResponsavelId: null, criadoEm: new Date("2026-01-05T12:00:00Z"), atualizadoEm: new Date("2026-01-06T12:00:00Z"), ...o,
+});
+const contatos = [{ id: "ct1", nome: "Rita", cargo: null, telefone: "1133330000", whatsapp: null, email: null, principal: true }];
+const vinculos = [{ id: "equipamentos", titulo: "Equipamentos", total: 1, itens: [{ id: "eq1", titulo: "Split LG", detalhe: "Sala 2", href: "/equipamentos/eq1" }], hrefTodos: "/equipamentos?cliente=c1&unidade=l1" }];
+
+beforeEach(() => {
+  pedidos = []; nav.push.mockClear(); nav.refresh.mockClear();
+  vi.stubGlobal("fetch", vi.fn(async (u: string, init?: RequestInit) => {
+    const metodo = init?.method ?? "GET";
+    pedidos.push({ url: String(u), metodo, corpo: init?.body ? JSON.parse(String(init.body)) : null });
+    if (metodo === "PUT") return Response.json(local({ ...JSON.parse(String(init!.body)), id: "l1" }));
+    if (String(u).includes("/alteracoes")) return Response.json({ registros: [{ id: "r1", acao: "ATUALIZADO", em: "2026-01-06T12:00:00Z", quem: "Ana", alteracoes: [{ campo: "nome", rotulo: "Nome", de: "Loja", para: "Matriz" }] }] });
+    return Response.json([]);
+  }));
+  const caixa = document.createElement("div");
+  document.body.replaceChildren(caixa);
+  root = createRoot(caixa);
+});
+afterEach(() => { act(() => root.unmount()); vi.unstubAllGlobals(); });
+const esperar = () => act(async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0)); });
+const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s);
+const txt = () => (document.body.textContent ?? "").replace(/\s+/g, " ");
+const clicar = async (s: string) => { expect($(s), s).not.toBeNull(); await act(async () => $(s)!.click()); await esperar(); };
+const montar = async (el: any) => {
+  const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+  await act(async () => { root.render(createElement(PermissoesProvider, { role: "ADMIN", permissoes: permissoesTotais() } as any, el)); });
+  await esperar();
+};
+const ficha = async (o: object = {}, l: object = {}) => {
+  const { FichaLocalizacao } = await import("@/components/localizacoes/ficha-localizacao");
+  await montar(createElement(FichaLocalizacao, { local: local(l), cliente, contatos, vinculos, anexos: [], podeEditar: true, verEtiquetas: true, ...o } as any));
+};
+
+describe("o local aberto", () => {
+  it("tem as cinco abas; o principal traz o aviso e não oferece inativar nem excluir", async () => {
+    await ficha();
+    expect([...document.querySelectorAll("[data-aba]")].map((b) => b.getAttribute("data-aba"))).toEqual(["geral", "vinculos", "atendimento", "anexos", "historico"]);
+    expect($("[data-aviso-principal]")!.textContent).toContain("não pode ser inativado");
+    expect([...document.querySelectorAll("button")].some((b) => /Inativar|Excluir/.test(b.textContent ?? ""))).toBe(false);
+    expect($("[data-etiquetas-local]")!.getAttribute("href")).toContain("unidades=l1");
+    expect($("[data-contatos-local]")).not.toBeNull();
+  });
+  it("o que não é principal pode ser inativado e tornado principal", async () => {
+    await ficha({}, { principal: false });
+    expect($("[data-aviso-principal]")).toBeNull();
+    expect([...document.querySelectorAll("button")].some((b) => /Inativar/.test(b.textContent ?? ""))).toBe(true);
+    await clicar("[data-tornar-principal]");
+    expect(pedidos.find((p) => p.metodo === "PUT")).toMatchObject({ url: "/api/unidades/l1", corpo: { _marcarPrincipal: true } });
+    expect(nav.refresh).toHaveBeenCalled();
+  });
+  it("Vínculos e Histórico; sem a tabela, Anexos avisa", async () => {
+    await ficha({ anexos: null });
+    await clicar('[data-aba="vinculos"]');
+    expect($('[data-vinculo="equipamentos"] a[href="/equipamentos/eq1"]')!.textContent).toContain("Split LG");
+    await clicar('[data-aba="historico"]');
+    expect(txt()).toContain("Ana");
+    await clicar('[data-aba="anexos"]');
+    expect(txt()).toContain("ainda não disponíveis");
+    // Trocar de aba não desmonta o formulário
+    expect($("[data-formulario-local]")).not.toBeNull();
+  });
+  it("só leitura: sem formulário, com os contatos em lista", async () => {
+    await ficha({ podeEditar: false });
+    expect($("[data-formulario-local]")).toBeNull();
+    expect($("[data-contatos-local]")!.textContent).toContain("Rita");
+  });
+});
+
+describe("a lista", () => {
+  const linha = { id: "l1", nome: "Matriz", principal: true, ativo: true, clienteId: "c1", cliente: "Padaria", endereco: "Rua A, 10", cidade: "São Paulo/SP", contato: null, telefone: null, equipamentos: 2, documento: "11.222.333/0001-81", criadoEm: "2026-01-05T12:00:00Z" };
+  const lista = async (pode: object) => {
+    const { LocalizacoesLista } = await import("@/components/localizacoes/localizacoes-lista");
+    await montar(createElement(LocalizacoesLista, { linhas: [linha], total: 1, pagina: 1, porPagina: 25, totalPaginas: 1, q: "ma", verEquipamentos: true, pode } as any));
+  };
+  it("Nome, CPF/CNPJ, Cliente e Criado em; a linha abre o local; QR Code, Excel e Nova localização", async () => {
+    await lista({ exportar: true, etiquetas: true, novo: true });
+    const colunas = [...document.querySelectorAll("thead th")].map((t) => t.textContent?.trim()).filter(Boolean);
+    expect(colunas.filter((c) => c !== "Selecionar a página").slice(0, 4)).toEqual(["Nome", "CPF/CNPJ", "Cliente", "Criado em"]);
+    expect($('a[href="/localizacoes/l1"]')).not.toBeNull();
+    expect(txt()).toContain("11.222.333/0001-81");
+    expect($("[data-nova-localizacao]")!.getAttribute("href")).toBe("/localizacoes/nova");
+    await clicar("[data-mais-acoes]");
+    expect($("[data-etiquetas]")!.getAttribute("href")).toBe("/qrcodes/imprimir?unidades=l1&de=/localizacoes");
+    expect($("[data-exportar]")!.getAttribute("href")).toBe("/api/unidades/exportar?q=ma");
+  });
+  it("sem as permissões, só a lista", async () => {
+    await lista({ exportar: false, etiquetas: false, novo: false });
+    expect($("[data-nova-localizacao]")).toBeNull();
+    expect($("[data-mais-acoes]")).toBeNull();
+  });
+});

@@ -8,6 +8,7 @@
  *  - historico_cliente: o cliente com OS, equipamentos, avaliações, contratos e, conforme a permissão, faturas e o
  *    que está em aberto (o mesmo filtro da lista de Contas a receber);
  *  - agenda_semana: as atividades de cada dia pela regra da Linha do tempo (atividadesDoDia), por técnico;
+ *  - equipe_hoje: os colaboradores de campo da Linha do tempo, com quem está disponível agora e as concluídas no mês;
  *  - pendencias_pmoc: os avisos de PMOC ativos (avisosAtivos), os mesmos do sino, do Painel e das Pendências.
  * As regras de lib/ia/ferramentas valem aqui: empresa e permissões só do contexto da sessão, nada de escrita, texto do
  * banco cortado. Valor em reais e contato do cliente só para quem o perfil deixa ver.
@@ -23,8 +24,9 @@ import { LISTA_PAGAR, LISTA_RECEBER, hrefLista, type ParamsLista } from "@/lib/f
 import { saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { fluxoDiarioDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
 import { hrefFluxoDiario } from "@/lib/financeiro/fluxo-diario";
-import { atividadesDoDia } from "@/lib/operacao/atividades-do-dia-server";
+import { atividadesDoDia, tecnicosDaOperacao } from "@/lib/operacao/atividades-do-dia-server";
 import { avisosAtivos } from "@/lib/pmoc-avisos-server";
+import { inicioMesBR } from "@/lib/fuso";
 import { diaMais, hojeBR, lerPeriodo, mesAtual } from "@/lib/periodo";
 import {
   diaBR, dataBR, ehTecnico, escopoOs, lista, nomeCli, num, podeCtx, t, textoCurto,
@@ -133,6 +135,7 @@ const entradaFluxo = z.object({ mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/,
 const entradaCliente = z.object({ cliente: textoCurto(80) }).strict();
 const entradaAgenda = z.object({ semana: z.enum(["atual", "proxima"]).optional() }).strict();
 const entradaPmoc = z.object({}).strict();
+const entradaEquipe = z.object({}).strict();
 
 export const FERRAMENTAS_FASE1: Ferramenta[] = [
   {
@@ -244,6 +247,16 @@ export const FERRAMENTAS_FASE1: Ferramenta[] = [
     schema: { type: "object", properties: { semana: { type: "string", enum: ["atual", "proxima"] } }, additionalProperties: false },
     exige: [["ordens", "visualizar"]],
     executar: async (i: z.infer<typeof entradaAgenda>, ctx) => agendaSemana(i.semana ?? "atual", ctx),
+  },
+  {
+    nome: "equipe_hoje",
+    descricao:
+      "Os colaboradores de campo hoje: quem está disponível agora (sem visita em andamento nem a caminho), quantas atividades ainda "
+      + "tem no dia e quantas atividades cada um concluiu no mês, do maior para o menor (o destaque do mês é o primeiro).",
+    entrada: entradaEquipe,
+    schema: { type: "object", properties: {}, additionalProperties: false },
+    exige: [["ordens", "visualizar"]],
+    executar: async (_i, ctx) => equipeHoje(ctx),
   },
   {
     nome: "pendencias_pmoc",
@@ -387,6 +400,36 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
 }
 
 /* ───────── agenda da semana ───────── */
+
+async function equipeHoje(ctx: ContextoIA) {
+  const agora = ctx.agora ?? new Date();
+  const hoje = hojeBR(agora);
+  const quem = { id: ctx.usuarioId, role: ctx.role, permissoes: ctx.permissoes };
+  // Quem vê só as próprias OS não vê a visita do colega: a disponibilidade sairia errada
+  if (Object.keys(escopoOs(ctx)).length) return { mensagem: "O perfil vê só as próprias OS: a disponibilidade da equipe não está liberada." };
+  const [{ tecnicos: equipe }, atividades, doMes] = await Promise.all([
+    tecnicosDaOperacao(ctx.empresaId), atividadesDoDia(ctx.empresaId, quem, hoje, agora),
+    prisma.atividadeOs.groupBy({
+      by: ["tecnicoId"], _count: { _all: true },
+      where: { empresaId: ctx.empresaId, status: "CONCLUIDA", tecnicoId: { not: null }, concluidaEm: { gte: inicioMesBR(agora), lt: inicioMesBR(agora, 1) }, ordemServico: comEscopo({ empresaId: ctx.empresaId }, escopoOs(ctx)) },
+    }),
+  ]);
+  const concluidas = new Map(doMes.map((x) => [x.tecnicoId, x._count._all]));
+  const linhas = equipe.map((x) => {
+    const minhas = atividades.filter((a) => a.tecnicoIds.includes(x.id));
+    const emCampo = minhas.find((a) => a.situacao === "EM_ANDAMENTO" || a.situacao === "EM_DESLOCAMENTO");
+    return { nome: x.nome, emCampo: emCampo?.cliente ?? null, restantes: minhas.filter((a) => a.situacao === "AGENDADA" || a.situacao === "PENDENTE").length, noMes: concluidas.get(x.id) ?? 0 };
+  });
+  const livres = linhas.filter((l) => !l.emCampo).sort((a, b) => a.restantes - b.restantes || a.nome.localeCompare(b.nome, "pt-BR"));
+  return {
+    equipe: linhas.length,
+    emAtendimento: linhas.filter((l) => l.emCampo).map((l) => ({ nome: t(l.nome, 80), cliente: t(l.emCampo, 80) })),
+    concluidasNoMes: linhas.filter((l) => l.noMes > 0).sort((a, b) => b.noMes - a.noMes || a.nome.localeCompare(b.nome, "pt-BR")).slice(0, MAX_ITENS).map((l) => ({ nome: t(l.nome, 80), atividades: l.noMes })),
+    ...lista("Colaboradores disponíveis agora", `/linha-do-tempo?dia=${hoje}`, livres.length, livres.map((l) => ({
+      rotulo: t(l.nome, 80)!, detalhe: l.restantes ? `${plural(l.restantes, "atividade agendada", "atividades agendadas")} hoje` : "sem atividade agendada hoje", href: `/linha-do-tempo?dia=${hoje}`,
+    })), MAX_ITENS, undefined, ["colaborador", "colaboradores"]),
+  };
+}
 
 async function agendaSemana(semana: "atual" | "proxima", ctx: ContextoIA) {
   const agora = ctx.agora ?? new Date();

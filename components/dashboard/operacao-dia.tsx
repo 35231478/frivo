@@ -5,7 +5,7 @@ import { Painel } from "@/components/dashboard/ui";
 import { COR_SITUACAO, ROTULO_SITUACAO, estiloSituacao } from "@/lib/operacao/situacao";
 import {
   concluidasDoDia, contagemPorSituacao, diaAnterior, diaSeguinte, faixasDoDia, fimPrevisto, hrefCalendarioDia, hrefPainelDia,
-  rotuloDoDia, tecnicosDoGrupo, textoConcluidas, type AtividadePainel,
+  rotuloDoDia, situacaoNoPainel, tecnicosDoGrupo, textoConcluidas, type AtividadePainel,
 } from "@/lib/dashboard/operacao-dia";
 import { horaBR } from "@/lib/fuso";
 import type { DadosBloco } from "@/lib/dashboard/visao-geral-server";
@@ -21,31 +21,36 @@ const MAX_ROSTOS = 3;
 
 function LinhaAtividade({ a }: { a: AtividadePainel }) {
   const fim = fimPrevisto(a);
+  const situacao = situacaoNoPainel(a.situacao);
   return (
     <li>
       <Link href={`/ordens/${a.osId}`} data-atividade-painel={a.id}
         className="flex items-stretch gap-3 py-2 -mx-2 px-2 rounded-md hover:bg-surface-alt">
-        <span aria-hidden className="w-1 shrink-0 rounded-full" style={{ background: COR_SITUACAO[a.situacao].borda }} />
+        <span aria-hidden className="w-1 shrink-0 rounded-full" style={{ background: COR_SITUACAO[situacao].borda }} />
         <span className="w-12 shrink-0 text-xs tabular-nums text-ink-muted pt-0.5">
           {a.desde ? `desde ${a.desde}` : a.inicio && !a.semHorario ? horaBR(a.inicio) : "—"}
           {fim && <span className="block">{`~${fim}`}</span>}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-sm text-ink sm:truncate">{a.cliente}</span>
-          <span className="block text-xs text-ink-muted sm:truncate"><span className="tabular-nums">{a.numero}</span> · {a.titulo}</span>
+          <span className="block text-sm text-ink sm:truncate" data-servico>{a.tipo ?? a.titulo}</span>
+          <span className="block text-xs text-ink-muted sm:truncate">{a.cliente} · <span className="tabular-nums">{a.numero}</span></span>
         </span>
         {/* O selo da situação, com a bolinha na mesma cor da barra e da contagem (como no Início do Field) */}
         <span className="self-start shrink-0 inline-flex items-center gap-1.5 rounded-full bg-surface-alt px-2 py-0.5 text-[11px] font-medium text-ink"
-          data-situacao={a.situacao}>
-          <span aria-hidden className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: COR_SITUACAO[a.situacao].borda }} />
-          {ROTULO_SITUACAO[a.situacao]}
+          data-situacao={situacao}>
+          <span aria-hidden className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: COR_SITUACAO[situacao].borda }} />
+          {ROTULO_SITUACAO[situacao]}
         </span>
       </Link>
     </li>
   );
 }
 
-export function SecaoOperacao({ d, verCalendario }: { d: DadosBloco["operacao"]; verCalendario: boolean }) {
+export function SecaoOperacao({ d, verCalendario, base }: {
+  d: DadosBloco["operacao"]; verCalendario: boolean;
+  /** A tela em que as setas andam (padrão: o Início) */
+  base?: string;
+}) {
   const r = rotuloDoDia(d.dia, d.hoje);
   const total = concluidasDoDia(d.atividades);
   const contagem = contagemPorSituacao(d.atividades);
@@ -56,7 +61,7 @@ export function SecaoOperacao({ d, verCalendario }: { d: DadosBloco["operacao"];
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] gap-6 lg:gap-8">
         <div className="min-w-0" data-resumo-dia>
           <div className="flex items-center gap-3">
-            <Link href={hrefPainelDia(diaAnterior(d.dia), d.hoje)} className={seta} aria-label="Dia anterior" data-dia-anterior scroll={false}>
+            <Link href={hrefPainelDia(diaAnterior(d.dia), d.hoje, base)} className={seta} aria-label="Dia anterior" data-dia-anterior scroll={false}>
               <ChevronLeft className="w-4 h-4" aria-hidden />
             </Link>
             <div className="flex-1 min-w-0 flex items-center gap-3" data-dia={d.dia}>
@@ -66,7 +71,7 @@ export function SecaoOperacao({ d, verCalendario }: { d: DadosBloco["operacao"];
                 <span className="block text-xs text-ink-muted truncate">{r.semana}</span>
               </span>
             </div>
-            <Link href={hrefPainelDia(diaSeguinte(d.dia), d.hoje)} className={seta} aria-label="Dia seguinte" data-dia-seguinte scroll={false}>
+            <Link href={hrefPainelDia(diaSeguinte(d.dia), d.hoje, base)} className={seta} aria-label="Dia seguinte" data-dia-seguinte scroll={false}>
               <ChevronRight className="w-4 h-4" aria-hidden />
             </Link>
           </div>

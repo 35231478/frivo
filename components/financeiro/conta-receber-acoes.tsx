@@ -2,6 +2,7 @@
 
 import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { saudacao } from "@/lib/mensagens/saudacao";
+import { AvisoMesFechado } from "@/components/financeiro/detalhe/aviso-mes-fechado";
 import { AvisoConciliado, lerBloqueioConciliado, MSG_LINHA_VOLTOU, type BloqueioConciliado } from "@/components/financeiro/aviso-conciliado";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -82,6 +83,8 @@ export interface ContaAcoes {
   id: string; numero: string; descricao: string; categoriaId?: string | null; categoria?: string | null; valor: number;
   /** Receita avulsa com retenção na fonte: o valor da nota (trava o valor no Editar) */
   valorBruto?: number | null;
+  /** "AAAA-MM": o mês fechado em que a conta conta na competência (o Editar avisa antes) */
+  mesFechado?: string | null;
   dataVencimento: string | null; status: string; banco: string | null;
   clienteId: string; clienteNome: string; whatsapp: string | null; email: string | null;
   notificacaoEnviadaEm?: string | null;
@@ -749,6 +752,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, naoReceber, o
         </>
       )}>
       <div className="space-y-4" data-editar-conta ref={formRef}>
+        <AvisoMesFechado mes={conta.mesFechado} />
         <Erro texto={erro} />
         <Bloco titulo="Informações do lançamento" dados={{ "data-bloco": "editar-lancamento" }}>
           {/* Como no Conta Azul: cliente, código e competência na mesma linha, com a categoria ao lado; a categoria, o

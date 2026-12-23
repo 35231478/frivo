@@ -59,7 +59,7 @@ export function AssinaturaColaborador({ colaboradorId, inicial, inicialEm = null
   }
 
   return (
-    <section className="card-padded mt-6" data-assinatura-colaborador>
+    <section data-assinatura-colaborador>
       <h2 className="card-title mb-4 flex items-center gap-2">
         <PenLine className="w-4 h-4 text-primary-600" aria-hidden /> Assinatura
         <Dica rotulo="Assinatura" texto="Sai no fim dos relatórios deste colaborador, em “Executado por”. Trocar não muda relatório já concluído." />

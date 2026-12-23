@@ -19,11 +19,13 @@ type Etiqueta = {
 };
 type EmpresaInfo = { nome: string; telefone: string; email: string; site: string; logo: string | null };
 
+const ROTULOS_EQUIPAMENTO = { nome: "Nome do equipamento", local: "Local", codigo: "Código da etiqueta (texto)" };
+
 const TAMANHOS: Record<string, number> = { "3x3": 3, "5x5": 5, "8x8": 8, "10x10": 10 }; // cm
 const AJUDA = "Escolha o tamanho, o layout e os dados da etiqueta. A prévia mostra a folha em tamanho real; no celular, ela rola de lado.";
 const POR_PAGINA: Record<string, number> = { "1": 1, "4": 2, "9": 3, "24": 4 }; // colunas no grid
 
-export function ImprimirClient({ etiquetas, empresa, voltar = "/qrcodes", rotuloVoltar = "Voltar para QR Codes" }: { etiquetas: Etiqueta[]; empresa: EmpresaInfo; voltar?: string; rotuloVoltar?: string }) {
+export function ImprimirClient({ etiquetas, empresa, voltar = "/qrcodes", rotuloVoltar = "Voltar para QR Codes", rotulos = ROTULOS_EQUIPAMENTO }: { etiquetas: Etiqueta[]; empresa: EmpresaInfo; voltar?: string; rotuloVoltar?: string; /** O nome das linhas da etiqueta (equipamento ou veículo) */ rotulos?: typeof ROTULOS_EQUIPAMENTO }) {
   const [tamanho, setTamanho] = useState("5x5");
   const [layout, setLayout] = useState<"centro" | "lateral">("centro");
   const [porPagina, setPorPagina] = useState("9");
@@ -101,9 +103,9 @@ export function ImprimirClient({ etiquetas, empresa, voltar = "/qrcodes", rotulo
               </div>
               <div className="sm:pl-3 divide-y divide-surface-linha border-t border-surface-linha sm:border-t-0">
                 <ToggleSwitch label="Site" checked={dados.site} onChange={() => toggle("site")} />
-                <ToggleSwitch label="Nome do equipamento" checked={dados.equipamento} onChange={() => toggle("equipamento")} />
-                <ToggleSwitch label="Local" checked={dados.local} onChange={() => toggle("local")} />
-                <ToggleSwitch label="Código da etiqueta (texto)" checked={dados.codigo} onChange={() => toggle("codigo")} />
+                <ToggleSwitch label={rotulos.nome} checked={dados.equipamento} onChange={() => toggle("equipamento")} />
+                <ToggleSwitch label={rotulos.local} checked={dados.local} onChange={() => toggle("local")} />
+                <ToggleSwitch label={rotulos.codigo} checked={dados.codigo} onChange={() => toggle("codigo")} />
               </div>
             </div>
           </div>

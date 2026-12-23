@@ -7,10 +7,11 @@ import { prisma } from "@/lib/prisma";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { chaveDiaCivil } from "@/lib/fuso";
 import type { ContaDoEditar } from "@/components/financeiro/lancamento/editar-despesa";
-import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
+import { MSG_VALOR_DESPESA_CAMPO, motivoNaoEditarContaPagar, temDespesaDeCampo } from "@/lib/cadastros/regras-arquivar";
 import { lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { regraSemFim } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { aceitaObraNoEditar, contraparteDaConta, motivoContraparteTravada, ehReembolsoDeCampo } from "@/lib/financeiro/lancamento";
+import { mesFechadoDasContas } from "@/lib/financeiro/mes-fechado-server";
 import { temModulo } from "@/lib/modulos/servidor";
 
 /** A data civil (AAAA-MM-DD) ou null */
@@ -40,12 +41,13 @@ export async function dadosDoEditarPagar(empresaId: string, id: string, quem: { 
   if (fechada) return { erro: "fechada", motivo: fechada };
 
   // A regra antiga sem fim pede o término no "esta e as próximas" (P4, sempre com fim)
-  const [regra, rateio, comProjetos] = await Promise.all([
+  const [regra, rateio, comProjetos, fechados] = await Promise.all([
     conta.recorrenciaId
       ? prisma.contaPagarRecorrencia.findFirst({ where: { id: conta.recorrenciaId, empresaId }, select: { fimAno: true, fimMes: true, ocorrencias: true } })
       : null,
     lerRateioPagar(prisma, conta.id),
     temModulo(empresaId, "projetos"),
+    mesFechadoDasContas(empresaId, "pagar", [conta.id]),
   ]);
   const travada = motivoContraparteTravada({
     notaCompraId: conta.notaCompraId, reembolsoTipo: conta.reembolsoTipo,
@@ -73,8 +75,9 @@ export async function dadosDoEditarPagar(empresaId: string, id: string, quem: { 
       rateio,
       recorrenciaId: conta.recorrenciaId,
       recorrenciaSemFim: !!regra && regraSemFim(regra),
-      contraparteTravada: travada,
+      contraparteTravada: travada, valorTravado: temDespesaDeCampo(conta) ? MSG_VALOR_DESPESA_CAMPO : null,
       aceitaObra: aceitaObraNoEditar(conta, comProjetos, pode(quem.permissoes ?? null, "projetos", "visualizar", quem.role)),
+      mesFechado: fechados.get(conta.id) ?? null,
     },
   };
 }

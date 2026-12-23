@@ -12,10 +12,10 @@ import { whereChecklistNoPeriodo } from "@/lib/veiculos/frequencia-checklist";
  */
 
 export const TIPOS_VEICULO: Record<string, string> = { CARRO: "Carro", VAN: "Van", MOTO: "Moto", CAMINHAO: "Caminhão", OUTRO: "Outro" };
-export const LABELS_STATUS_VEICULO: Record<string, string> = { ATIVO: "Ativo", INATIVO: "Inativo", MANUTENCAO: "Em manutenção" };
+export { LABELS_STATUS_VEICULO } from "@/lib/veiculos/status";
 
-export type OrdemVeiculos = "placa" | "modelo" | "ano" | "revisao";
-const ORDENS: OrdemVeiculos[] = ["placa", "modelo", "ano", "revisao"];
+export type OrdemVeiculos = "placa" | "modelo" | "ano" | "revisao" | "marca" | "tipo" | "status" | "responsavel" | "renavam" | "criadoEm";
+const ORDENS: OrdemVeiculos[] = ["placa", "modelo", "ano", "revisao", "marca", "tipo", "status", "responsavel", "renavam", "criadoEm"];
 
 /**
  * Avisos da frota (um por vez, como o filtro de garantia dos equipamentos). `documentos` = vencido OU vencendo
@@ -27,8 +27,8 @@ const AVISOS: AvisoVeiculo[] = ["doc_vencido", "doc_vencendo", "documentos", "re
 export interface FiltrosVeiculos {
   q: string;
   tipos: string[];
-  /** "ativo" = em uso (Ativo + Em manutenção); inativos ficam escondidos por padrão. */
-  status: "ativo" | "manutencao" | "inativo" | "todos";
+  /** "ativo" = a frota (Disponível + Em manutenção); inativos ficam escondidos por padrão. */
+  status: "ativo" | "disponivel" | "manutencao" | "inativo" | "todos";
   aviso: AvisoVeiculo;
   ordem: OrdemVeiculos;
   dir: "asc" | "desc";
@@ -44,7 +44,7 @@ export function lerFiltrosVeiculos(sp: ParamsUrl): FiltrosVeiculos {
     q: um(sp.q).trim().slice(0, 80),
     tipos: um(sp.tipos).split(",").filter((t) => t in TIPOS_VEICULO),
     // Link antigo "?inativos=1" (lista anterior) continua mostrando todos
-    status: status === "manutencao" || status === "inativo" || status === "todos" ? status : um(sp.inativos) === "1" ? "todos" : "ativo",
+    status: status === "disponivel" || status === "manutencao" || status === "inativo" || status === "todos" ? status : um(sp.inativos) === "1" ? "todos" : "ativo",
     aviso: AVISOS.includes(aviso) ? aviso : "",
     ordem: ORDENS.includes(ordem) ? ordem : "placa",
     dir: um(sp.dir) === "desc" ? "desc" : "asc",
@@ -93,6 +93,7 @@ export function whereAviso(aviso: AvisoVeiculo, agora = new Date(), dias = VEICU
 
 export function whereStatus(status: FiltrosVeiculos["status"]): Prisma.VeiculoWhereInput | null {
   if (status === "ativo") return { status: { not: "INATIVO" } };
+  if (status === "disponivel") return { status: "ATIVO" };
   if (status === "manutencao") return { status: "MANUTENCAO" };
   if (status === "inativo") return { status: "INATIVO" };
   return null;
@@ -135,7 +136,19 @@ export function montarOrderByVeiculos(f: FiltrosVeiculos): Prisma.VeiculoOrderBy
   const fim: Prisma.VeiculoOrderByWithRelationInput[] = [{ placa: "asc" }, { id: "asc" }];
   switch (f.ordem) {
     case "modelo":
+      return [{ modelo: d }, { marca: { sort: d, nulls: "last" } }, ...fim];
+    case "marca":
       return [{ marca: { sort: d, nulls: "last" } }, { modelo: d }, ...fim];
+    case "tipo":
+      return [{ tipo: d }, ...fim];
+    case "status":
+      return [{ status: d }, ...fim];
+    case "responsavel":
+      return [{ responsavel: { nome: d } }, { equipe: { nome: d } }, ...fim];
+    case "renavam":
+      return [{ renavam: { sort: d, nulls: "last" } }, ...fim];
+    case "criadoEm":
+      return [{ criadoEm: d }, ...fim];
     case "ano":
       return [{ ano: { sort: d, nulls: "last" } }, { anoModelo: { sort: d, nulls: "last" } }, ...fim];
     case "revisao":

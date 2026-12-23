@@ -239,7 +239,7 @@ async function editar(req: NextRequest, { params }: Params) {
         ...(d.ocorrencias !== undefined && { ocorrencias: d.ocorrencias }),
         ...(d.valorTotal !== undefined && { valorTotal: d.valorTotal }),
         ...(d.dataVencimento !== undefined && { dataVencimento: d.dataVencimento ? new Date(d.dataVencimento) : null }),
-      });
+      }, guard.session.user.id);
     } catch (e) {
       if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
       if (e instanceof ErroRecorrencia) return NextResponse.json({ erro: e.message }, { status: e.status });
@@ -289,7 +289,7 @@ async function editar(req: NextRequest, { params }: Params) {
     // Financeiro › Histórico: o que mudou, na linha do tempo da despesa (sem mudança, nada é gravado)
     await registrarEventoCP({
       empresaId, contaPagarId: id, tipo: "EDITADA", usuarioId: guard.session.user.id ?? null,
-      detalhe: oQueMudou(existente, d, { valorEVencimentoAqui, categoriaId: categoria.categoriaId, centroCustoId: centro.centroCustoId, contaBancariaId: contaPagamento.contaBancariaId }),
+      detalhe: oQueMudou(existente, d, { categoriaId: categoria.categoriaId, centroCustoId: centro.centroCustoId, contaBancariaId: contaPagamento.contaBancariaId }),
     }, tx);
   }));
   try { await gravar(); } catch (e) {
@@ -345,7 +345,7 @@ const diaIso = (v: Date | string | null | undefined) => (v ? new Date(v).toISOSt
 function oQueMudou(
   a: { descricao: string; valorTotal: unknown; dataVencimento: Date | null; formaPagamento: string | null; observacao: string | null; dataCompetencia: Date | null; codigoReferencia: string | null; categoriaId: string | null; centroCustoId: string | null; contaBancariaId: string | null },
   d: z.infer<typeof schemaEdicao>,
-  o: { valorEVencimentoAqui: boolean; categoriaId?: string | null; centroCustoId?: string | null; contaBancariaId?: string | null },
+  o: { categoriaId?: string | null; centroCustoId?: string | null; contaBancariaId?: string | null },
 ): string {
   const antes: AlteracaoConta = {
     descricao: a.descricao, valor: Number(a.valorTotal), dataVencimento: diaIso(a.dataVencimento), formaPagamento: a.formaPagamento,
@@ -353,8 +353,8 @@ function oQueMudou(
   };
   const depois: AlteracaoConta = {
     ...(d.descricao !== undefined && { descricao: d.descricao }),
-    ...(o.valorEVencimentoAqui && d.valorTotal !== undefined && { valor: d.valorTotal }),
-    ...(o.valorEVencimentoAqui && d.dataVencimento !== undefined && { dataVencimento: d.dataVencimento ? d.dataVencimento.slice(0, 10) : null }),
+    ...(d.valorTotal !== undefined && { valor: d.valorTotal }),
+    ...(d.dataVencimento !== undefined && { dataVencimento: d.dataVencimento ? d.dataVencimento.slice(0, 10) : null }),
     ...(d.formaPagamento !== undefined && { formaPagamento: d.formaPagamento || null }),
     ...(d.observacao !== undefined && { observacao: d.observacao || null }),
     ...(d.dataCompetencia !== undefined && { dataCompetencia: d.dataCompetencia ? d.dataCompetencia.slice(0, 10) : null }),

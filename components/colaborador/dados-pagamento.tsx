@@ -84,7 +84,7 @@ export function DadosPagamento({ colaboradorId }: { colaboradorId: string }) {
   }
 
   return (
-    <section ref={secao} id="pagamento" className="card-padded mt-6 scroll-mt-20" data-dados-pagamento>
+    <section ref={secao} id="pagamento" className="scroll-mt-20" data-dados-pagamento>
       <h2 className="card-title mb-4 flex items-center gap-2">
         <Landmark className="w-4 h-4 text-primary-600" aria-hidden /> Dados de pagamento
         <Dica rotulo="Dados de pagamento" texto="Para onde vai o reembolso. Só o financeiro e o RH veem; o colaborador vê os dele no app." />
@@ -132,7 +132,7 @@ export function DadosPagamento({ colaboradorId }: { colaboradorId: string }) {
               </FormField>
             </div>
             <div className="flex justify-end">
-              <Button onClick={salvar} loading={salvando} disabled={!mudou} className="min-h-[44px]" data-salvar-pagamento>Salvar dados de pagamento</Button>
+              <Button type="button" onClick={salvar} loading={salvando} disabled={!mudou} className="min-h-[44px]" data-salvar-pagamento>Salvar dados de pagamento</Button>
             </div>
           </div>
         </ErrosDoFormulario>

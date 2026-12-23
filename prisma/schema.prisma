@@ -608,6 +608,7 @@ model Empresa {
   anexosPedidoCompra      PedidoCompraAnexo[]
   anexosTransferencia     TransferenciaContaAnexo[]
   anexosFornecedor        FornecedorAnexo[]
+  anexosUnidade           UnidadeAnexo[]
   anexosExcluidos         AnexoExcluido[]
   centrosCusto            CentroCusto[]
   categoriasProduto       CategoriaProduto[]
@@ -1418,6 +1419,7 @@ model Usuario {
   pedidoCompraAnexos     PedidoCompraAnexo[]         @relation("PedidoCompraAnexoAutor")
   transferenciaAnexos    TransferenciaContaAnexo[]   @relation("TransferenciaAnexoAutor")
   fornecedorAnexos       FornecedorAnexo[]           @relation("FornecedorAnexoAutor")
+  unidadeAnexos          UnidadeAnexo[]              @relation("UnidadeAnexoAutor")
   produtoFotos           ProdutoFoto[]               @relation("ProdutoFotoAutor")
   etiquetasImpressoes    EtiquetaImpressao[]         @relation("EtiquetaImpressaoAutor")
   documentosImportados   DocumentoImportado[]        @relation("DocumentoImportadoPor")
@@ -1615,6 +1617,11 @@ model PushEnvio {
   /// Hotfix push: quantos recusaram e o resultado de cada aparelho [{ aparelho, servico, ok, status, motivo }]
   falhas     Int      @default(0)
   resultados Json?
+  /// O sino e a Central de notificações: o texto do aviso (nulo = de antes da lista, que já entra como lido)
+  corpo      String?
+  lidoEm     DateTime? @map("lido_em")
+  /// A estrela. Sem padrão de propósito: antes do SQL do sino, a coluna não entra no INSERT e o aviso continua saindo
+  favorito   Boolean?
   criadoEm   DateTime @default(now()) @map("criado_em")
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
@@ -1622,6 +1629,7 @@ model PushEnvio {
 
   @@unique([usuarioId, chave])
   @@index([empresaId, criadoEm])
+  @@index([usuarioId, criadoEm])
   @@map("push_envios")
 }
 
@@ -2164,9 +2172,57 @@ model Unidade {
   /// Acessos por local: os contatos do portal que são Usuários deste local
   contatosPortal ContatoClienteLocal[]
 
+  /// Localizações (23/12): os anexos do local e quem mudou o quê no cadastro dele
+  anexos     UnidadeAnexo[]
+  alteracoes UnidadeAlteracao[]
+
   @@index([clienteId])
   @@index([empresaId])
   @@map("unidades")
+}
+
+/// Os anexos do local (planta, autorização de entrada…): o mesmo desenho de FornecedorAnexo
+model UnidadeAnexo {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  unidadeId       String   @map("unidade_id")
+  nome            String
+  /// MIME decidido pelos BYTES
+  tipo            String
+  tamanho         Int
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  criadoPorId     String?  @map("criado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+
+  empresa   Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  unidade   Unidade  @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
+  criadoPor Usuario? @relation("UnidadeAnexoAutor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([unidadeId])
+  @@index([empresaId])
+  @@index([chaveArquivo])
+  @@map("unidade_anexos")
+}
+
+/// O Histórico do cadastro do local: o mesmo desenho de ClienteAlteracao
+model UnidadeAlteracao {
+  id          String   @id @default(cuid())
+  empresaId   String   @map("empresa_id")
+  unidadeId   String   @map("unidade_id")
+  acao        String
+  usuarioId   String?  @map("usuario_id")
+  usuarioNome String?  @map("usuario_nome")
+  alteracoes  Json     @default("[]")
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  unidade Unidade @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
+
+  @@index([unidadeId, criadoEm])
+  @@index([empresaId])
+  @@map("unidade_alteracoes")
 }
 
 /// Acessos por local (#607, PC2-17): os locais de um contato com papel "LOCAL" no portal. Um deles é o padrão (o

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * PONTAS SOLTAS DO ESCRITÓRIO, PR 3: as telas num DOM de verdade (dados fictícios):
- *  - E12: salvar a equipe volta para a tela de origem que a página passou (sem origem: Colaboradores, como antes);
+ *  - E12: salvar a equipe volta para a tela de origem que a página passou (sem origem: a lista de equipes);
  *  - E13: checklist de veículo sem modelo ativo mostra o caminho para cadastrar, só para quem grava os modelos.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -54,11 +54,11 @@ describe("E12: salvar a equipe volta para a origem", () => {
     expect(nav.push).toHaveBeenCalledWith("/equipes?inativas=1");
   });
 
-  it("sem origem: Colaboradores com a gaveta de equipes, como antes", async () => {
+  it("sem origem: a lista de equipes", async () => {
     const { EquipeForm } = await import("@/components/forms/equipe-form");
     await montar(createElement(EquipeForm, { initialData: EQUIPE }));
     await salvar();
-    expect(nav.push).toHaveBeenCalledWith("/colaboradores?equipes=1");
+    expect(nav.push).toHaveBeenCalledWith("/equipes");
   });
 });
 

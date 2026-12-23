@@ -80,7 +80,7 @@ describe("Linha do tempo — a tela", () => {
     expect(caixa.querySelector('[data-deslocamento="1"]')).not.toBeNull();
     expect(caixa.querySelector('[data-sem-hora][data-atividade="3"]')?.textContent).toBe("Cliente 3");
     expect(caixa.querySelector('[data-atividade="4"]')?.getAttribute("data-situacao")).toBe("PENDENTE");
-    expect(caixa.querySelector("[data-legenda-situacoes]")!.textContent).toBe("PendenteAgendadaEm deslocamentoEm andamentoImpedidaConcluídaCanceladaDeslocamento");
+    expect(caixa.querySelector("[data-legenda-situacoes]")!.textContent).toBe("PendenteAgendadaEm deslocamentoEm andamentoPausadaImpedidaConcluídaCanceladaDeslocamento");
     expect(caixa.querySelector("[data-agora]")).not.toBeNull();
   });
 

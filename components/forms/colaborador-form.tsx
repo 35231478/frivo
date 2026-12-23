@@ -4,7 +4,7 @@ import { ehFoto } from "@/lib/anexos-enviar";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { enderecoDoCep } from "@/lib/cep";
-import { useState, useRef, useEffect, KeyboardEvent } from "react";
+import { useState, useRef, useEffect, KeyboardEvent, type ReactNode } from "react";
 import { useIdDoForm } from "@/components/ui/use-id-do-form";
 import { useForm, Controller } from "react-hook-form";
 import { chaveDiaCivil } from "@/lib/fuso";
@@ -39,6 +39,7 @@ import { usePainelSobreLista } from "@/components/listagem/painel-sobre-lista";
 import { RodapeTelaCheia, SairDaTela } from "@/components/ui/tela-cheia";
 import {
   X, Plus, Upload, Trash2, CalendarClock, User, Briefcase, ListChecks, FileText, Wallet, KeyRound, UserPlus,
+  Landmark, PenLine,
 } from "lucide-react";
 import { InputData } from "@/components/ui/input-data";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
@@ -57,9 +58,12 @@ interface TipoOsOpt { id: string; nome: string; cor: string; ativo?: boolean }
 
 interface ColaboradorFormProps {
   initialData?: any;
+  /** Assinatura e Dados de pagamento: abas próprias, cada uma com o seu Salvar (uma de cada vez na tela) */
+  assinatura?: ReactNode;
+  pagamento?: ReactNode;
 }
 
-type Aba = "pessoais" | "profissionais" | "competencias" | "documentos" | "folha" | "acesso" | "admissao";
+type Aba = "pessoais" | "profissionais" | "competencias" | "documentos" | "folha" | "acesso" | "admissao" | "assinatura" | "pagamento";
 
 // Cada campo na aba onde ele está: o ponto vermelho da aba e o "abre a aba sozinha" (ERRO NO CAMPO)
 const CAMPO_ABA: Record<string, Aba> = {
@@ -82,7 +86,7 @@ type EstadoAcessoInicial = EstadoAcesso & { empresaNome?: string | null };
  * `podeAdmissao` (permissão "Admissão digital › gerenciar") mostra a aba "Admissão": o convite, o
  * progresso do link e a prova da assinatura.
  */
-export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosPessoais = true, podeFolha = false, podeAcesso = false, abaInicial, acessoInicial, podeAdmissao = false, admissao = null, cargosAdmissao = [], validadeAdmissao = 7, documentosIniciais = [], podeExcluirDocumento = false, contratoAssinado = null, podeGerarDocumento = false, podeDisciplinar = false, modelosDocumento = [], emitidosIniciais = [], preencher }: ColaboradorFormProps & { /** Cadastro novo da própria pessoa (Primeiros passos › Eu atendo em campo): nome e e-mail do login */ preencher?: { nome: string; email: string }; somenteLeitura?: boolean; verDadosPessoais?: boolean; podeFolha?: boolean; podeAcesso?: boolean; /** A aba que já abre (?aba=acesso, logo depois de cadastrar) */ abaInicial?: string; acessoInicial?: EstadoAcessoInicial; podeAdmissao?: boolean; admissao?: AdmissaoDoRh | null; cargosAdmissao?: OpcaoCargo[]; validadeAdmissao?: number; documentosIniciais?: DocumentoLinha[]; podeExcluirDocumento?: boolean; contratoAssinado?: ContratoAssinado | null; podeGerarDocumento?: boolean; podeDisciplinar?: boolean; modelosDocumento?: ModeloDaLista[]; emitidosIniciais?: EmitidoDaTela[] }) {
+export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosPessoais = true, podeFolha = false, podeAcesso = false, abaInicial, acessoInicial, podeAdmissao = false, admissao = null, cargosAdmissao = [], validadeAdmissao = 7, documentosIniciais = [], podeExcluirDocumento = false, contratoAssinado = null, podeGerarDocumento = false, podeDisciplinar = false, modelosDocumento = [], emitidosIniciais = [], assinatura, pagamento, preencher }: ColaboradorFormProps & { /** Cadastro novo da própria pessoa (Primeiros passos › Eu atendo em campo): nome e e-mail do login */ preencher?: { nome: string; email: string }; somenteLeitura?: boolean; verDadosPessoais?: boolean; podeFolha?: boolean; podeAcesso?: boolean; /** A aba que já abre (?aba=acesso, logo depois de cadastrar) */ abaInicial?: string; acessoInicial?: EstadoAcessoInicial; podeAdmissao?: boolean; admissao?: AdmissaoDoRh | null; cargosAdmissao?: OpcaoCargo[]; validadeAdmissao?: number; documentosIniciais?: DocumentoLinha[]; podeExcluirDocumento?: boolean; contratoAssinado?: ContratoAssinado | null; podeGerarDocumento?: boolean; podeDisciplinar?: boolean; modelosDocumento?: ModeloDaLista[]; emitidosIniciais?: EmitidoDaTela[] }) {
   const router = useRouter();
   const painel = usePainelSobreLista();
   const idForm = useIdDoForm();
@@ -90,7 +94,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
   // EQ-08: inativar é só o botão do cabeçalho (e o Demitir). Já inativo, o Status mostra "Inativo", travado
   // (reativar também é no cabeçalho)
   const jaInativo = initialData?.statusColaborador === "INATIVO" || initialData?.ativo === false;
-  const [aba, setAba] = useState<Aba>(abaInicial === "acesso" && podeAcesso ? "acesso" : "pessoais");
+  const [aba, setAba] = useState<Aba>(abaInicial === "acesso" && podeAcesso ? "acesso" : abaInicial === "pagamento" && pagamento ? "pagamento" : abaInicial === "assinatura" && assinatura ? "assinatura" : "pessoais");
   // "Cadastrar e liberar o acesso" (aba Acesso ao app do cadastro novo): salva e já abre a ficha nessa aba
   const irAoAcesso = useRef(false);
 
@@ -284,7 +288,11 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
     ...(podeAdmissao ? [{ id: "admissao" as const, label: "Admissão", curto: "Admissão", icone: UserPlus }] : []),
     ...(podeAcesso ? [{ id: "acesso" as const, label: "Acesso ao app", curto: "Acesso", icone: KeyRound }] : []),
     ...(podeFolha ? [{ id: "folha" as const, label: "Dados financeiros / Folha", curto: "Folha", icone: Wallet }] : []),
+    ...(assinatura ? [{ id: "assinatura" as const, label: "Assinatura", curto: "Assinatura", icone: PenLine }] : []),
+    ...(pagamento ? [{ id: "pagamento" as const, label: "Dados de pagamento", curto: "Pagamento", icone: Landmark }] : []),
   ];
+  // As abas que salvam sozinhas (API própria) não têm o Cancelar / Salvar do cadastro
+  const salvaSozinha = ["folha", "acesso", "documentos", "admissao", "assinatura", "pagamento"].includes(aba);
 
   const inputCls = "w-full bg-white border border-surface-border rounded-lg px-3 py-2.5 text-sm text-ink focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 transition-all";
 
@@ -337,7 +345,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
           })}
         </nav>
 
-        <fieldset disabled={somenteLeitura} className={cn("min-w-0 p-5 sm:p-6 lg:p-8 space-y-8", (aba === "folha" || aba === "acesso" || aba === "admissao" || aba === "documentos") && "hidden")}>
+        <fieldset disabled={somenteLeitura} className={cn("min-w-0 p-5 sm:p-6 lg:p-8 space-y-8", salvaSozinha && "hidden")}>
           {/* ABA 1 — Dados Pessoais */}
           <div className={cn("space-y-8", aba !== "pessoais" && "hidden")} data-aba-painel="pessoais">
             <FormSection title="Identificação">
@@ -626,10 +634,14 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
             )}
           </div>
         )}
+
+        {/* Assinatura e Dados de pagamento: ficam montados (trocar de aba não perde o que foi digitado) e fora do aviso
+            de sair sem salvar do cadastro, que não os grava */}
+        {assinatura && <div className={cn("p-5 sm:p-6 lg:p-8", aba !== "assinatura" && "hidden")} data-aba-painel="assinatura" data-sem-aviso>{assinatura}</div>}
+        {pagamento && <div className={cn("p-5 sm:p-6 lg:p-8", aba !== "pagamento" && "hidden")} data-aba-painel="pagamento" data-sem-aviso>{pagamento}</div>}
       </div>
 
-      {/* As abas que salvam sozinhas (API própria) não têm o Cancelar / Salvar do cadastro */}
-      {aba === "folha" || aba === "acesso" || aba === "documentos" || aba === "admissao" ? null : somenteLeitura ? (
+      {salvaSozinha ? null : somenteLeitura ? (
         <p data-somente-leitura className="text-right text-xs text-ink-muted pt-1">Somente leitura: requer a permissão Equipes › gerenciar.</p>
       ) : (
         // Na tela cheia (Novo colaborador), o rodapé fixo; no painel sobre a lista, embaixo do formulário, como era

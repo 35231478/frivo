@@ -45,11 +45,11 @@ describe("o resumo", () => {
     expect(textoConcluidas({ concluidas: 0, total: 0 })).toBe("0 de 0 atividades concluídas");
   });
 
-  it("a contagem traz as sete situações, na ordem da legenda, mesmo com zero", () => {
+  it("a contagem traz as sete situações do Field, mesmo com zero; a sem executor conta como agendada", () => {
     const c = contagemPorSituacao(lista);
-    expect(c.map((x) => x.situacao)).toEqual([...SITUACOES]);
+    expect(c.map((x) => x.situacao)).toEqual(SITUACOES.filter((s) => s !== "PENDENTE"));
     expect(Object.fromEntries(c.map((x) => [x.situacao, x.quantidade]))).toEqual({
-      PENDENTE: 0, AGENDADA: 1, EM_DESLOCAMENTO: 0, EM_ANDAMENTO: 0, IMPEDIDA: 0, CONCLUIDA: 2, CANCELADA: 1,
+      AGENDADA: 1, EM_DESLOCAMENTO: 0, EM_ANDAMENTO: 0, PAUSADA: 0, IMPEDIDA: 0, CONCLUIDA: 2, CANCELADA: 1,
     });
   });
 });

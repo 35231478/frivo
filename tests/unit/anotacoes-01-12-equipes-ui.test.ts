@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Anotações 01/12 (Frivo) — PR C, equipes na tela de Colaboradores:
- *  - "Equipes" saiu do menu (Colaboradores, Desempenho e App do colaborador continuam);
+ *  - "Equipes" no menu abre a lista (Colaboradores, Desempenho e App do colaborador continuam);
  *  - Colaboradores tem o botão "Equipes", que abre a gaveta lateral com o montador (GET /api/equipes/montador);
  *    ?equipes=1 (o endereço antigo do montador) abre direto e fechar limpa o endereço;
  *  - mover pessoa entre equipes e definir o líder SEM arrastar (menu ⋮ de cada membro, "+" de cada colaborador),
@@ -94,9 +94,9 @@ async function abrirColaboradores(permissoes = montarPermissoes({ equipes: ["vis
 }
 
 describe("menu", () => {
-  it("'Equipes' saiu do menu; as telas do grupo continuam (Colaboradores, Desempenho, App do colaborador)", () => {
+  it("'Equipes' voltou ao menu com a lista, como no Field; as telas do grupo continuam", () => {
     const src = fonte("components/layout/sidebar.tsx");
-    expect(src).not.toMatch(/href: "\/equipes",/);
+    expect(src).toMatch(/href: "\/equipes",/);
     for (const href of ["/colaboradores", "/desempenho", "/documentacao-equipe"]) expect(src).toContain(`href: "${href}"`);
   });
 
@@ -106,8 +106,8 @@ describe("menu", () => {
     for (const f of ["app/(dashboard)/equipes/page.tsx", "app/(dashboard)/equipes/novo/page.tsx", "app/(dashboard)/equipes/[id]/editar/page.tsx", "app/(dashboard)/equipes/app-colaborador/page.tsx"]) {
       expect(fonte(f).length, f).toBeGreaterThan(0);
     }
-    // Salvar volta para a origem (`?de=`, conferido na página); sem origem, Colaboradores com a gaveta
-    expect(fonte("components/forms/equipe-form.tsx")).toContain('voltarPara = "/colaboradores?equipes=1"');
+    // Salvar volta para a origem (`?de=`, conferido na página); sem origem, a lista de equipes
+    expect(fonte("components/forms/equipe-form.tsx")).toContain('voltarPara = "/equipes"');
     expect(fonte("components/forms/equipe-form.tsx")).toContain("router.push(voltarPara)");
   });
 });

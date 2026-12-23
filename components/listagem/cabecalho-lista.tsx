@@ -148,7 +148,7 @@ function ItensAcoes({ acoes, fechar }: { acoes: AcaoLista[]; fechar: () => void 
   );
 }
 
-const BOTAO_SECUNDARIO = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt";
+export const BOTAO_SECUNDARIO = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt";
 
 /** Um botão do topo da lista; com `opcoes`, abre um menu ("Importar ▾") */
 export interface BotaoDoTopo extends AcaoLista { opcoes?: AcaoLista[] }
@@ -186,20 +186,20 @@ export function BotoesTopo({ botoes }: { botoes: BotaoDoTopo[] }) {
  * O botão Mais ações (Importar planilha, Exportar para o Excel, QR Codes…). Sem ação, não aparece. `soCelular`: as ações
  * que no computador já são botões do topo (BotoesTopo).
  */
-export function MaisAcoes({ acoes, soCelular = [] }: { acoes: AcaoLista[]; soCelular?: AcaoLista[] }) {
+export function MaisAcoes({ acoes, rotulo = "Mais ações", soCelular = [] }: { acoes: AcaoLista[]; rotulo?: string; soCelular?: AcaoLista[] }) {
   if (!acoes.length && !soCelular.length) return null;
   if (soCelular.length) {
     return (
       <>
-        <div className="md:hidden"><MaisAcoes acoes={[...soCelular, ...acoes]} /></div>
-        {acoes.length > 0 && <div className="hidden md:block"><MaisAcoes acoes={acoes} /></div>}
+        <div className="md:hidden"><MaisAcoes rotulo={rotulo} acoes={[...soCelular, ...acoes]} /></div>
+        {acoes.length > 0 && <div className="hidden md:block"><MaisAcoes rotulo={rotulo} acoes={acoes} /></div>}
       </>
     );
   }
   return (
     <MenuAcoes
-      rotulo="Mais ações" largura="min-w-56"
-      gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /><span className="hidden lg:inline">Mais ações</span></>}
+      rotulo={rotulo} largura="min-w-56"
+      gatilho={<><MoreHorizontal className="w-4 h-4" aria-hidden /><span className="hidden lg:inline">{rotulo}</span></>}
       classeGatilho={BOTAO_SECUNDARIO} dadosGatilho={{ "data-mais-acoes": "" }}
     >
       {(fechar) => <ItensAcoes acoes={acoes} fechar={fechar} />}

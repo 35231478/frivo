@@ -44,13 +44,14 @@ export function HistoricoCadastroCliente({ clienteId, ativo }: { clienteId: stri
       </div>
       {abertas.has("atividades") && <div hidden={vista !== "atividades"}><AtividadesDoCliente clienteId={clienteId} ativo={ve("atividades")} /></div>}
       {abertas.has("os") && <div hidden={vista !== "os"}><AtendimentoCliente clienteId={clienteId} ativo={ve("os")} /></div>}
-      {abertas.has("cadastro") && <div hidden={vista !== "cadastro"}><Cadastro clienteId={clienteId} ativo={ve("cadastro")} /></div>}
+      {abertas.has("cadastro") && <div hidden={vista !== "cadastro"}><HistoricoDoCadastro url={`/api/clientes/${clienteId}/alteracoes`} ativo={ve("cadastro")} /></div>}
       {abertas.has("tudo") && <div hidden={vista !== "tudo"}><HistoricoCliente clienteId={clienteId} ativo={ve("tudo")} /></div>}
     </div>
   );
 }
 
-function Cadastro({ clienteId, ativo }: { clienteId: string; ativo: boolean }) {
+/** Por dia, quem mudou o cadastro e cada campo de e para. Serve ao cliente e ao local (`alvo`) */
+export function HistoricoDoCadastro({ url, ativo, alvo }: { url: string; ativo: boolean; alvo?: string }) {
   const [registros, setRegistros] = useState<Registro[] | null>(null);
   const [erro, setErro] = useState(false);
   const [tentativa, setTentativa] = useState(0);
@@ -58,12 +59,12 @@ function Cadastro({ clienteId, ativo }: { clienteId: string; ativo: boolean }) {
     if (!ativo || registros) return;
     let vivo = true;
     setErro(false);
-    fetch(`/api/clientes/${clienteId}/alteracoes`, { cache: "no-store" })
+    fetch(url, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(r)))
       .then((j: { registros: Registro[] }) => { if (vivo) setRegistros(Array.isArray(j?.registros) ? j.registros : []); })
       .catch(() => { if (vivo) setErro(true); });
     return () => { vivo = false; };
-  }, [ativo, registros, clienteId, tentativa]);
+  }, [ativo, registros, url, tentativa]);
 
   if (erro) return (
     <ErroAoCarregar compacto oque="o histórico" onTentar={() => setTentativa((t) => t + 1)} />
@@ -82,7 +83,7 @@ function Cadastro({ clienteId, ativo }: { clienteId: string; ativo: boolean }) {
                   <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-surface-alt text-ink-muted">
                     {r.acao === "CRIADO" ? <Plus className="w-3.5 h-3.5" aria-hidden /> : <Pencil className="w-3.5 h-3.5" aria-hidden />}
                   </span>
-                  <span className="text-sm font-medium text-ink">{fraseDaAlteracao(r.acao, r.quem)}</span>
+                  <span className="text-sm font-medium text-ink">{fraseDaAlteracao(r.acao, r.quem, alvo)}</span>
                   <span className="ml-auto text-sm text-ink-muted tabular-nums">{formatarData(r.em, "dd/MM/yyyy HH:mm")}</span>
                 </div>
                 {r.alteracoes.length > 0 && (

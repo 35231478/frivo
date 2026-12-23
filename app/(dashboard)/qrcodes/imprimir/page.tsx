@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
@@ -6,25 +7,33 @@ import { gerarQrDataUrl } from "@/lib/portal-server";
 import { WHERE_QR_NAO_CANCELADO } from "@/lib/qrcode-server";
 import { rotaInternaSegura } from "@/lib/permissoes";
 import { ImprimirClient } from "./imprimir-client";
-import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Imprimir etiquetas" };
 
-export default async function ImprimirQrPage({ searchParams }: { searchParams: Promise<{ ids?: string; de?: string }> }) {
+export default async function ImprimirQrPage({ searchParams }: { searchParams: Promise<{ ids?: string; unidades?: string; de?: string }> }) {
   const sp = await searchParams;
   const session = await exigirModuloNaPagina("qrcodes");
   const empresaId = session.user.empresaId;
 
   // Aberta pela ficha do equipamento, a seta volta para a ficha; pela tela de QR Codes, para a lista
   const voltar = rotaInternaSegura(sp.de) ?? "/qrcodes";
-  const rotuloVoltar = voltar.startsWith("/equipamentos/") ? "Voltar ao equipamento" : "Voltar para QR Codes";
+  const rotuloVoltar = voltar.startsWith("/equipamentos/") ? "Voltar ao equipamento" : voltar.startsWith("/localizacoes") ? "Voltar às localizações" : "Voltar para QR Codes";
 
   const ids = (sp.ids ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 
+  // Pela tela de Localizações: as etiquetas dos equipamentos ativos desses locais
+  const unidades = (sp.unidades ?? "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 100);
+  if (unidades.length) {
+    const doLocal = await prisma.qrcode.findMany({
+      where: { empresaId, ...WHERE_QR_NAO_CANCELADO, equipamento: { ativo: true, unidadeId: { in: unidades } } }, select: { id: true }, orderBy: { codigo: "asc" },
+    });
+    ids.push(...doLocal.map((q) => q.id));
+  }
+
   if (ids.length === 0) {
     return (
-      <PrimeiraVez frase="Nenhuma etiqueta selecionada para impressão." acao={<AcaoVazio rotulo={rotuloVoltar} href={voltar} />} data-sem-etiquetas />
+      <PrimeiraVez frase={unidades.length ? "Nenhum equipamento com etiqueta nos locais escolhidos." : "Nenhuma etiqueta selecionada para impressão."} acao={<Link href={voltar} className="btn-secondary">{rotuloVoltar}</Link>} data-sem-etiquetas />
     );
   }
 

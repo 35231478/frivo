@@ -200,12 +200,12 @@ describe("E12: a ficha da equipe volta para a origem", () => {
   });
   it("sem origem: Colaboradores com a gaveta de equipes, como antes", async () => {
     const { header, form } = await editar();
-    expect([header.backHref, form.voltarPara]).toEqual(["/colaboradores?equipes=1", "/colaboradores?equipes=1"]);
+    expect([header.backHref, form.voltarPara]).toEqual(["/equipes", "/equipes"]);
   });
   it("endereço de fora do sistema não é aceito", async () => {
     for (const de of ["https://golpe.example.com", "//golpe.example.com", "/\\golpe.example.com", "javascript:alert(1)"]) {
       const { header, form } = await editar(de);
-      expect([header.backHref, form.voltarPara], de).toEqual(["/colaboradores?equipes=1", "/colaboradores?equipes=1"]);
+      expect([header.backHref, form.voltarPara], de).toEqual(["/equipes", "/equipes"]);
     }
   });
   it("EQ-07: Nova equipe é só no montador; o endereço antigo abre a gaveta", async () => {

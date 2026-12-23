@@ -33,7 +33,7 @@ export function filtrarVeiculos<T extends { placa: string; modelo: string }>(vei
  * (gaveta Equipes de Colaboradores), e "Nova equipe" também; a ficha fica com foto, veículos e observações, e o
  * Inativar do cabeçalho. `voltarPara`: a tela de onde a pessoa veio (a página já conferiu que é um caminho deste sistema)
  */
-export function EquipeForm({ initialData, voltarPara = "/colaboradores?equipes=1" }: { initialData: any; voltarPara?: string }) {
+export function EquipeForm({ initialData, voltarPara = "/equipes" }: { initialData: any; voltarPara?: string }) {
   const router = useRouter();
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
