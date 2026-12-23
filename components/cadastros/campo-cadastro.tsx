@@ -30,19 +30,29 @@ export const CLIENTES_SEM_BUSCA = 8;
 export const CLIENTES_NA_BUSCA = 30;
 
 /** O mínimo que a busca precisa de cada opção */
-export interface OpcaoBuscavel { nome: string; nomeFantasia?: string | null; cpfCnpj?: string | null }
+export interface OpcaoBuscavel { nome: string; nomeFantasia?: string | null; cpfCnpj?: string | null; fones?: readonly string[] }
+
+const soDigitos = (t: string) => t.replace(/\D/g, "");
+/** O telefone que bateu com a pesquisa ("1040" acha (62) 90000-1040): aparece na linha, para conferir com quem está ligando */
+export const foneAchado = (o: OpcaoBuscavel, busca: string): string | null => {
+  const n = soDigitos(busca);
+  return n.length >= 4 ? o.fones?.find((f) => soDigitos(f).includes(n)) ?? null : null;
+};
 
 /**
  * O filtro da busca (anotação do Edione em Nova receita, "o filtro de busca não funciona"; 17/12):
  *  - filtra já da primeira letra;
  *  - cada palavra em qualquer ordem, no fantasia ou na razão social: "vitta clinica" acha "Clínica Vitta";
- *  - número procura também no CPF/CNPJ, com ou sem pontuação ("88.712" acha 88.712.044/0001-96);
+ *  - número procura também no CPF/CNPJ, com ou sem pontuação ("88.712" acha 88.712.044/0001-96), e no telefone;
  *  - quem começa com o que foi digitado vem primeiro; `restantes` = quantos ficaram de fora da lista.
  */
 export function filtrarClientes<T extends OpcaoBuscavel>(clientes: readonly T[], busca: string): { lista: T[]; restantes: number } {
   const palavras = semAcento(busca.trim()).split(/\s+/).filter(Boolean);
   if (!palavras.length) return { lista: clientes.slice(0, CLIENTES_SEM_BUSCA), restantes: Math.max(0, clientes.length - CLIENTES_SEM_BUSCA) };
+  // O telefone inteiro ("(62) 90000-1040") tem espaço no meio: vale a busca toda, e não palavra por palavra
+  const soNumero = !/\p{L}/u.test(busca);
   const achados = clientes.filter((c) => {
+    if (soNumero && foneAchado(c, busca)) return true;
     const texto = semAcento(`${c.nomeFantasia ?? ""} ${c.nome}`);
     const doc = (c.cpfCnpj ?? "").replace(/\D/g, "");
     return palavras.every((p) => {
@@ -307,6 +317,7 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
                         {l.k === "cad" && <span className="shrink-0 text-xs text-ink-muted" data-tipo-opcao>{l.o.tipo}</span>}
                       </span>
                       {l.k === "cad" && l.o.cpfCnpj && <span className="block text-xs text-ink-muted">{formatarDoc(l.o.cpfCnpj)}</span>}
+                      {l.k === "cad" && foneAchado(l.o, busca) && <span className="block text-xs text-ink-muted" data-fone-opcao>{foneAchado(l.o, busca)}</span>}
                       {l.k === "extra" && l.o.detalhe && <span className="block text-xs text-ink-muted">{l.o.detalhe}</span>}
                     </span>
                   </button>

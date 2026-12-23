@@ -22,6 +22,8 @@ export interface OpcaoEscolha {
   nome: string;
   nomeFantasia?: string | null;
   cpfCnpj?: string | null;
+  /** Lote 7: celular e telefone, para achar pelo número quem está na linha (só para quem lê os telefones) */
+  fones?: string[];
   /** "Cliente", "Fornecedor" ou "Cliente e fornecedor": o tipo de hoje, ao lado do nome */
   tipo: string;
   /** O cadastro ainda não tem o tipo do campo: ao salvar, ganha */
