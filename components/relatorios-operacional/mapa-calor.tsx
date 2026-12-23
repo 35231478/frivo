@@ -58,7 +58,7 @@ const icone = (n: number) => L.divIcon({
   iconSize: [36, 28], iconAnchor: [18, 14], popupAnchor: [0, -14],
 });
 
-/** Os números: os locais próximos juntos; o clique aproxima ou, no mesmo lugar, abre a lista de cada local */
+/** Os números: os locais próximos juntos. O clique mostra os locais que somam o número, cada um com a lista dele, e o Aproximar */
 function Numeros({ locais, hrefDe }: { locais: LocalNoMapa[]; hrefDe: (local: string) => string }) {
   const mapa = useMap();
   const [zoom, setZoom] = useState(() => mapa.getZoom());
@@ -67,6 +67,11 @@ function Numeros({ locais, hrefDe }: { locais: LocalNoMapa[]; hrefDe: (local: st
     () => agrupar(locais.map((l) => { const p = mapa.project([l.lat, l.lng], zoom); return { item: l, x: p.x, y: p.y }; }), zoom >= ZOOM_SEM_GRUPOS ? MESMO_LUGAR_PX : RAIO_GRUPO_PX),
     [locais, mapa, zoom],
   );
+  // Sempre ao menos um nível: o clique nunca fica sem efeito
+  const aproximar = (l: L.LatLngBounds) => {
+    mapa.closePopup();
+    mapa.setView(l.getCenter(), Math.min(ZOOM_SEM_GRUPOS, Math.max(zoom + 1, mapa.getBoundsZoom(l, false, L.point(64, 64)))));
+  };
   return (
     <>
       {grupos.map(({ itens }) => {
@@ -75,21 +80,21 @@ function Numeros({ locais, hrefDe }: { locais: LocalNoMapa[]; hrefDe: (local: st
         const separa = itens.length > 1 && zoom < ZOOM_SEM_GRUPOS && limites.getNorthEast().distanceTo(limites.getSouthWest()) >= 1;
         const nome = itens.length === 1 ? `${itens[0].cliente}, ${itens[0].local}` : `${itens.length} locais`;
         return (
-          <Marker key={`${separa ? "g" : "l"}:${itens.map((l) => l.id).join(",")}`} position={limites.getCenter()} icon={icone(n)} title={`${nome}: ${n.toLocaleString("pt-BR")}`} alt={`${nome}: ${n}`}
-            eventHandlers={separa ? { click: () => mapa.fitBounds(limites, { padding: [64, 64], maxZoom: ZOOM_SEM_GRUPOS }) } : undefined}>
-            {!separa && (
-              <Popup autoPanPaddingTopLeft={[56, 12]} autoPanPaddingBottomRight={[12, 12]}>
-                <ul className="max-h-60 overflow-y-auto space-y-1.5 pr-1" data-balao-locais>
-                  {itens.map((l) => (
-                    <li key={l.id}>
-                      <span className="block font-semibold text-ink">{l.cliente}</span>
-                      <span className="block text-xs text-ink-muted">{[l.local, l.cidade].filter(Boolean).join(" · ")}</span>
-                      <Link href={hrefDe(l.id)} prefetch={false} className="text-acento font-semibold hover:underline">{l.quantas === 1 ? "1 atividade" : `${l.quantas.toLocaleString("pt-BR")} atividades`}</Link>
-                    </li>
-                  ))}
-                </ul>
-              </Popup>
-            )}
+          <Marker key={itens.map((l) => l.id).join(",")} position={limites.getCenter()} icon={icone(n)} title={`${nome}: ${n.toLocaleString("pt-BR")}`} alt={`${nome}: ${n}`}>
+            <Popup autoPanPaddingTopLeft={[56, 12]} autoPanPaddingBottomRight={[12, 12]}>
+              <ul className="max-h-60 overflow-y-auto space-y-1.5 pr-1" data-balao-locais>
+                {itens.map((l) => (
+                  <li key={l.id}>
+                    <span className="block font-semibold text-ink">{l.cliente}</span>
+                    <span className="block text-xs text-ink-muted">{[l.local, l.cidade].filter(Boolean).join(" · ")}</span>
+                    <Link href={hrefDe(l.id)} prefetch={false} className="text-acento font-semibold hover:underline">{l.quantas === 1 ? "1 atividade" : `${l.quantas.toLocaleString("pt-BR")} atividades`}</Link>
+                  </li>
+                ))}
+              </ul>
+              {separa && (
+                <button type="button" onClick={() => aproximar(limites)} className="mt-2 w-full rounded-lg border border-surface-border px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-alt" data-aproximar>Aproximar</button>
+              )}
+            </Popup>
           </Marker>
         );
       })}
@@ -111,9 +116,10 @@ export function MapaCalor({ locais, hrefDe, tamanho }: { locais: LocalNoMapa[]; 
   return (
     <MapContainer center={BRASIL} zoom={4} scrollWheelZoom className="h-full w-full" data-mapa-leaflet>
       <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-      <Enquadrar locais={locais} tamanho={tamanho} />
       <Manchas locais={locais} />
       <Numeros locais={locais} hrefDe={hrefDe} />
+      {/* Por último: as manchas e os números já ouvem o mapa quando ele se enquadra */}
+      <Enquadrar locais={locais} tamanho={tamanho} />
     </MapContainer>
   );
 }

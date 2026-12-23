@@ -25,7 +25,7 @@ function Pergunta({ p, form, sp, aberta, abreOs }: { p: PerguntaRelatorio; form:
         </span>
         <span className="text-xs text-ink-muted tabular-nums whitespace-nowrap">{respostas(p.respostas)}</span>
       </summary>
-      <div className="px-4 pb-4 pl-10">
+      <div className="px-4 pb-4 sm:pl-10">
         {p.respostas === 0 ? <p className="text-sm text-ink-muted">Nenhuma resposta no período.</p> : (
           <div className="flex items-start gap-2">
             <div className="flex-1 min-w-0 space-y-2">

@@ -42,6 +42,7 @@ Cada atividade está em um cartão só, pela regra da Linha do tempo (`situacaoD
 ## Mapa de calor
 
 - São as mesmas atividades da Distribuição por tipo de OS. As do mapa e as sem endereço somam o total do período.
+- Locais próximos viram um número só. O clique abre os locais que o somam, cada um com a lista dele, e o Aproximar.
 - O endereço é a posição do local da OS. Local sem posição entra em "sem endereço no mapa", com a lista para completar o cadastro.
 
 ## Tempo em empresa grande
@@ -53,6 +54,14 @@ Base local com 60 mil OS, 90 mil atividades e 24 mil avaliações em 24 meses, c
 | Atividades | 0,03 s | 0,09 s | 0,9 s | 2,2 s |
 | Avaliações | 0,01 s | 0,06 s | 0,8 s | 1,9 s |
 | Colaboradores | 0,03 s | 0,19 s | 2,6 s | 5,9 s |
+
+As três do PR 2, com mais 302 mil respostas de formulário, 434 mil de checklist e 3 mil locais, e os índices `2027-07-08_relatorios_formularios_indices.sql`. Página inteira, no servidor de produção local:
+
+| Aba | 7 dias | 30 dias | 12 meses | Todo o período |
+| --- | --- | --- | --- | --- |
+| Formulários | 0,15 s | 0,33 s | 2,5 s | 4,7 s |
+| Pontuação de formulários | 0,15 s | 0,37 s | 2,0 s | 3,7 s |
+| Mapa de calor | 0,24 s | 0,38 s | 1,5 s | 1,2 s |
 
 ## Sem segundo cálculo
 
