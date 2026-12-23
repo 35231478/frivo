@@ -1740,34 +1740,7 @@ export const IMPORTACOES: Record<EntidadeImportacao, DefImportacao> = {
   "categorias-financeiras": categoriasFinanceiras, "centros-custo": centrosCusto, "contas-bancarias": contasBancarias,
 };
 
-/**
- * Baixar a planilha (exportar): ver o módulo da lista (tela e servidor usam esta tabela). Produtos e
- * serviços moram em Configurações; fornecedores, no Financeiro (ou Configurações); clientes, em Clientes.
- */
-export const PERMISSOES_EXPORTACAO: Record<EntidadeImportacao, Requisito> = {
-  clientes: [["clientes", "visualizar"]],
-  unidades: [["clientes", "visualizar"]],
-  contatos: [["clientes", "visualizar"]],
-  equipamentos: [["equipamentos", "visualizar"]],
-  fornecedores: [["financeiro", "visualizar"], ["configuracoes", "visualizar"]],
-  servicos: [["configuracoes", "visualizar"]],
-  produtos: [["configuracoes", "visualizar"]],
-  estoque: [["estoque", "visualizar"]],
-  // Dados pessoais (CPF, telefone, endereço) saindo do sistema: só quem gerencia a equipe
-  colaboradores: [["equipes", "gerenciar"]],
-  veiculos: [["veiculos", "visualizar"]],
-  // Contratos e PMOC: a planilha só cadastra (não há "baixar os cadastrados")
-  contratos: [["contratos", "visualizar"]],
-  pmocs: [["pmoc", "visualizar"]],
-  // Receitas: a planilha só lança (a lista tem o Exportar dela); a mesma permissão de criar conta a receber
-  receitas: [["financeiro", "contasReceber"]],
-  // Despesas: só lança; a mesma permissão de criar conta a pagar (o botão Nova despesa)
-  despesas: [["financeiro", "fluxoCaixa"]],
-  // Plano de categorias e centros de custo: quem lê o cadastro (Configurações); contas financeiras: a lista do Financeiro
-  "categorias-financeiras": CADASTROS["categorias-financeiras"].permissoes.listar,
-  "centros-custo": CADASTROS["centros-custo"].permissoes.listar,
-  "contas-bancarias": CADASTROS["contas-bancarias"].permissoes.listar,
-};
+export { PERMISSOES_EXPORTACAO } from "@/lib/importacao/permissoes-exportacao";
 
 /**
  * Criar = importar; editar = poder ATUALIZAR os duplicados. Mesmas permissões das telas. Aqui (puro), para
