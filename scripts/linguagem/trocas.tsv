@@ -788,7 +788,7 @@ erros	Conversa não encontrada.	Conversa não encontrada. Atualize a página.	*
 erros	Cotação não encontrada.	Cotação não encontrada. Atualize a página.	*	app/api/publico/cotacoes/[token]/route.ts
 erros	Cupom não encontrado.	Cupom não encontrado. Atualize a página.	*
 erros	Dados inválidos	Dados inválidos. Confira os campos e tente de novo.	app/ lib/	app/api/cron/ app/api/contratos/[id]/reajuste/aceite/route.ts app/api/contratos/reajustes/carta/route.ts app/api/contratos/reajustes/percentual/route.ts app/api/folha/colaboradores/[id]/route.ts app/api/formularios/biblioteca/route.ts app/api/ia/acoes/route.ts app/api/ia/alertas/route.ts app/api/ia/relatorio/route.ts app/api/integracoes/bancos/[banco]/route.ts app/api/integracoes/inter/route.ts app/api/manuais/perguntar/route.ts app/api/ordens/[id]/formularios/respostas/route.ts app/api/ordens/[id]/garantia/route.ts app/api/portal/chamados/[id]/video/route.ts app/api/publico/aceites/[token]/confirmar/route.ts app/api/publico/cotacoes/[token]/route.ts app/api/publico/definir-senha/route.ts app/api/publico/esqueci-senha/route.ts app/api/publico/obras/aditivos/[token]/aprovar/route.ts app/api/publico/obras/aditivos/[token]/recusar/route.ts app/api/publico/obras/medicoes/[token]/aprovar/route.ts app/api/publico/obras/medicoes/[token]/recusar/route.ts app/api/publico/obras/termos/[token]/assinar/route.ts app/api/publico/orcamentos/[token]/ajuste/route.ts app/api/publico/orcamentos/[token]/recusar/route.ts lib/desempenho/api.ts
-erros	Dados inválidos	Dados inválidos. Confira os campos e tente de novo.	testes	tests/unit/erro-campo-orcamento-ui.test.ts tests/unit/erro-campo-regras.test.ts tests/unit/erro-generico.test.ts
+erros	Dados inválidos	Dados inválidos. Confira os campos e tente de novo.	testes	tests/unit/erro-campo-orcamento-ui.test.ts tests/unit/erro-campo-regras.test.ts tests/unit/erro-generico.test.ts tests/unit/boleto-inter-pedido-pg.test.ts
 erros	Dados inválidos.	Dados inválidos. Confira os campos e tente de novo.	*	lib/licitacoes/datas.ts
 erros	Dados inválidos.	Dados inválidos. Confira os campos e tente de novo.	testes
 erros	Data agendada inválida.	Data agendada inválida. Confira o campo.	*
@@ -1526,7 +1526,7 @@ erros	Regra não encontrada	Regra não encontrada. Atualize a página.	*
 erros	Regras inválidas.	Regras inválidas. Confira os campos e tente de novo.	*
 erros	Relatório personalizado não encontrado.	Relatório personalizado não encontrado. Atualize a página.	*
 erros	Requisição inválida	Pedido inválido. Atualize a página e tente de novo.	*
-erros	Requisição inválida	Pedido inválido. Atualize a página e tente de novo.	testes	tests/unit/inter-cobranca-v3.test.ts
+erros	Requisição inválida	Pedido inválido. Atualize a página e tente de novo.	testes	tests/unit/inter-cobranca-v3.test.ts tests/unit/boleto-inter-pedido-pg.test.ts
 erros	Responsável não encontrado.	Responsável não encontrado. Atualize a página.	*
 erros	Responsável técnico inválido.	Responsável técnico inválido. Escolha outro.	*
 erros	Responsável técnico inválido.	Responsável técnico inválido. Escolha outro.	testes

@@ -146,7 +146,7 @@ function Corpo({ contagemId, contagem, dados, lista, gestor }: Props) {
           <div className="flex items-center justify-between gap-3">
             {gestor ? <CancelarContagem id={contagemId} numero={dados.numero} depois={lista} /> : <span />}
             <div className="flex items-center gap-2">
-              <Button type="button" variant="secondary" disabled={saindo} onClick={() => void executar(() => { toast("Inventário salvo. Continuar em Estoque › Inventários."); sair(); })} data-salvar-depois>Salvar para depois</Button>
+              <Button type="button" variant="secondary" disabled={saindo} onClick={() => void executar(() => { toast("Inventário salvo. Continue em Estoque › Inventários."); sair(); })} data-salvar-depois>Salvar para depois</Button>
               {gestor
                 ? <Button type="button" loading={saindo} disabled={!prog.contados && !Object.values(digitado).some((v) => v.trim())} onClick={() => void executar(() => { router.replace(`${lista}/${contagemId}`); router.refresh(); })} data-continuar>Continuar <ArrowRight className="w-4 h-4" aria-hidden /></Button>
                 : <Button type="button" loading={saindo} onClick={() => void executar(() => contagem.concluir(sair))} data-concluir>Concluir inventário</Button>}

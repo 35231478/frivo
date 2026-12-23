@@ -236,6 +236,8 @@ export async function vincularConta(empresaId: string, notaId: string, contaPaga
     const c = await tx.contaPagar.findFirst({ where: { id: contaPagarId, empresaId }, select: { id: true, numero: true, status: true, fornecedorId: true } });
     if (!c) throw new ErroRecebidas("Conta a pagar não encontrada. Atualize a página.", 404);
     if (c.status === "CANCELADO") throw new ErroRecebidas("Esta conta foi cancelada. Escolha outra.", 409);
+    // Duas notas na mesma conta ao mesmo tempo: a segunda espera e encontra a primeira
+    await tx.$queryRaw`SELECT id FROM contas_pagar WHERE id = ${c.id} FOR UPDATE`;
     const outra = await tx.notaRecebida.findFirst({ where: { empresaId, contaPagarId: c.id, id: { not: n.id } }, select: { numero: true, serie: true } });
     if (outra) throw new ErroRecebidas(`Esta conta já está ligada à nota ${outra.serie ? `${outra.serie}-` : ""}${outra.numero}.`, 409);
     const pegou = await tx.notaRecebida.updateMany({
@@ -251,7 +253,7 @@ export async function vincularConta(empresaId: string, notaId: string, contaPaga
 export async function desfazerVinculo(empresaId: string, notaId: string) {
   const n = await notaDaEmpresa(prisma, empresaId, notaId);
   if (n.situacao !== "VINCULADA" || !n.contaPagarId) throw new ErroRecebidas("Só a nota vinculada a uma conta que já existia pode ser desvinculada.", 409);
-  await prisma.notaRecebida.updateMany({ where: { id: n.id, empresaId, situacao: "VINCULADA" }, data: { situacao: "A_INFORMAR", contaPagarId: null } });
+  await prisma.notaRecebida.updateMany({ where: { id: n.id, empresaId, situacao: "VINCULADA" }, data: { situacao: n.notaCompraId ? "IMPORTADA" : "A_INFORMAR", contaPagarId: null } });
 }
 
 /**
@@ -267,7 +269,8 @@ export async function contasParaVincular(empresaId: string, notaId: string, q: s
   };
   const contas = await prisma.contaPagar.findMany({
     where: {
-      empresaId, status: { not: "CANCELADO" },
+      // As já ligadas saem na consulta: o corte das 40 mais novas não pode esconder a conta livre mais antiga
+      empresaId, status: { not: "CANCELADO" }, notasRecebidas: { none: {} },
       ...(semFolha && { AND: [(await condicoesDaFolha(empresaId)).semFolha] }),
       ...(texto
         ? { OR: [{ numero: { contains: texto, mode: "insensitive" } }, { descricao: { contains: texto, mode: "insensitive" } }, { fornecedor: { contains: texto, mode: "insensitive" } }] }
@@ -277,14 +280,12 @@ export async function contasParaVincular(empresaId: string, notaId: string, q: s
     orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
     take: 40,
   });
-  const ligadas = await jaLigadas(prisma, empresaId, contas.map((c) => c.id));
-  const livres = contas.filter((c) => !ligadas.has(c.id));
   const parecidas = (await contasParecidas(prisma, empresaId, [{
     id: n.id, fornecedorId: n.fornecedorId, emitenteCnpj: n.emitenteCnpj, valor: Number(n.valor), valorLiquido: num(n.valorLiquido), dataEmissao: n.dataEmissao,
   }])).get(n.id) ?? [];
   const idsParecidas = new Set(parecidas.map((c) => c.id));
-  const resto = livres.filter((c) => !idsParecidas.has(c.id)).map(paraTela);
+  const resto = contas.filter((c) => !idsParecidas.has(c.id)).map(paraTela);
   // Com texto, a parecida só entra se também casar com o texto
-  const primeiro = texto ? parecidas.filter((p) => livres.some((c) => c.id === p.id)) : parecidas;
+  const primeiro = texto ? parecidas.filter((p) => contas.some((c) => c.id === p.id)) : parecidas;
   return { contas: [...primeiro.map((c) => ({ ...c, parecida: true })), ...resto.map((c) => ({ ...c, parecida: false }))].slice(0, 20) };
 }

@@ -58,6 +58,22 @@ describe.skipIf(!URL_PG)("despesas duplicadas: acento, espaço e clique duplo (P
     expect(grupos.flatMap((g) => g.contas.map((c) => c.id))).not.toContain("a3");
   });
 
+  it("folha em dobro: o aviso do sino conta o que a tela mostra a quem não tem a permissão Folha", async () => {
+    await prisma.categoriaFinanceira.create({ data: { id: "cat-folha", empresaId: "e1", nome: "Salários", tipo: "DESPESA" } });
+    await cp("s1", "Colaborador fictício", { valorTotal: 1500, saldoRestante: 1500, categoriaId: "cat-folha" });
+    await cp("s2", "Colaborador fictício", { valorTotal: 1500, saldoRestante: 1500, categoriaId: "cat-folha" });
+    const { contarSino } = await import("@/lib/alertas/sino-server");
+    const { escopoDoSino } = await import("@/lib/alertas/sino");
+    const { montarPermissoes, permissoesTotais } = await import("@/lib/permissoes");
+    const noSino = async (permissoes: any, role: string) => (await contarSino({
+      empresaId: "e1", usuarioId: "u1", escopo: escopoDoSino({ permissoes, role, restrito: false }), filtroTecnico: {}, quem: { id: "u1", role, permissoes },
+    })).despesasDuplicadas;
+    // Quem vê a folha: os três grupos; quem não vê: só os dois da tela dele
+    expect([await noSino(permissoesTotais(), "ADMIN"), (await srv.telaDuplicadas("e1", false)).length]).toEqual([3, 3]);
+    expect([await noSino(montarPermissoes({ financeiro: ["visualizar"] }), "OPERADOR"), (await srv.telaDuplicadas("e1", true)).length]).toEqual([2, 2]);
+    await prisma.contaPagar.deleteMany({ where: { id: { in: ["s1", "s2"] } } });
+  });
+
   it("dois 'Não são duplicadas' ao mesmo tempo: o evento entra uma vez em cada conta", async () => {
     // Várias abas clicando juntas (o banco atende em paralelo: connection_limit 8)
     const r = await Promise.all(Array.from({ length: 6 }, () => srv.marcarNaoDuplicadas("e1", ["a1", "a2"], null)));

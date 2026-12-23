@@ -3,7 +3,7 @@ import { idsNoEscopo } from "@/lib/escopo/proprios-server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
-import { SELECT_PEDIDO_ORCAMENTO, SELECT_PEDIDO_OS, situacaoDaOs, situacaoDoOrcamento, totalLigado, valoresDasOs } from "@/lib/pedido-cliente/server";
+import { SELECT_LINHA_FATURA, SELECT_PEDIDO_ORCAMENTO, SELECT_PEDIDO_OS, semPedidoNaFatura, situacaoDaOs, situacaoDoOrcamento, totalLigado, valoresDasOs } from "@/lib/pedido-cliente/server";
 import { aguardandoPedido } from "@/lib/pedido-cliente/regra";
 import { podeLiberarSemPedido } from "@/lib/pedido-cliente/acesso";
 import { barreiraPedidos } from "@/lib/pedido-cliente/guarda";
@@ -28,11 +28,14 @@ export async function GET(req: NextRequest) {
   if (medicaoId) {
     const m = await prisma.medicao.findFirst({
       where: { id: medicaoId, empresaId },
-      select: { itens: { select: { ordemServicoId: true, orcamentoId: true } }, cliente: { select: { nome: true, nomeFantasia: true, comprasNome: true, comprasEmail: true, comprasTelefone: true } } },
+      select: { itens: { select: SELECT_LINHA_FATURA }, cliente: { select: { nome: true, nomeFantasia: true, comprasNome: true, comprasEmail: true, comprasTelefone: true } } },
     });
     if (!m) return NextResponse.json({ erro: "Fatura não encontrada. Atualize a página." }, { status: 404 });
     clienteDaFatura = m.cliente;
-    for (const i of m.itens) { if (i.ordemServicoId && !osIds.includes(i.ordemServicoId)) osIds.push(i.ordemServicoId); if (i.orcamentoId && !orcIds.includes(i.orcamentoId)) orcIds.push(i.orcamentoId); }
+    // O mesmo recorte do registro: a OS que já tem o pedido dela não entra
+    const daFatura = (ids: (string | null)[]) => [...new Set(ids.filter((id): id is string => !!id))];
+    const [os, orc] = semPedidoNaFatura(m.itens, daFatura(m.itens.map((i) => i.ordemServicoId)), daFatura(m.itens.map((i) => i.orcamentoId)));
+    osIds = [...new Set([...osIds, ...os])]; orcIds = [...new Set([...orcIds, ...orc])];
   }
   // COM-1: "Ver só os próprios" — fica só o que é da pessoa (sem a marca, a lista não muda)
   [osIds, orcIds] = await Promise.all([idsNoEscopo(session.user, "ordens", osIds), idsNoEscopo(session.user, "orcamentos", orcIds)]);

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowLeftRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
-import { LABEL_ORIGEM, LABEL_TIPO, type OrigemMov, type TipoMov } from "@/lib/estoque/regras";
+import { LABEL_ORIGEM_EXTRATO, LABEL_TIPO, type OrigemExtrato, type TipoMov } from "@/lib/estoque/regras";
 import {
   ORIGENS_MOV, SUB_MOVIMENTACOES, TIPOS_MOV, TITULO_MOVIMENTACOES, URL_MOVIMENTACOES, dataHoraBr, hrefMovimentacoes,
   type LinhaMovimentacao, type resumoMovimentacoes,
@@ -19,7 +19,7 @@ import { SemResultado } from "@/components/ui/sem-dado";
 export interface MovimentacoesViewProps {
   periodo: PeriodoTela;
   tipo: TipoMov | null;
-  origem: OrigemMov | null;
+  origem: OrigemExtrato | null;
   linhas: LinhaMovimentacao[];
   total: number;
   pagina: number;
@@ -57,7 +57,7 @@ export function MovimentacoesView(p: MovimentacoesViewProps) {
           Origem
           <select className="h-9 w-44 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink" value={p.origem ?? ""} onChange={(e) => filtrar({ origem: e.target.value || null })} data-filtro-origem>
             <option value="">Todas as origens</option>
-            {ORIGENS_MOV.map((o) => <option key={o} value={o}>{LABEL_ORIGEM[o]}</option>)}
+            {ORIGENS_MOV.map((o) => <option key={o} value={o}>{LABEL_ORIGEM_EXTRATO[o]}</option>)}
           </select>
         </label>
         <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefMovimentacoes(params, f)} /></div>
@@ -99,7 +99,7 @@ export function MovimentacoesView(p: MovimentacoesViewProps) {
                     </th>
                     <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted tabular-nums">{dataHoraBr(l.data)}</td>
                     <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink">{LABEL_TIPO[l.tipo]}</td>
-                    <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{LABEL_ORIGEM[l.origem]}</td>
+                    <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{LABEL_ORIGEM_EXTRATO[l.origem]}</td>
                     <td className={cn(celula, "text-ink font-medium")}>{qtd(l.quantidade)} <span className="text-xs font-normal text-ink-muted">{l.unidade}</span></td>
                     <td className={cn(celula, "text-ink-muted")}>{l.saldoApos.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}</td>
                     {p.comCusto && <td className={cn(celula, "text-ink-muted")}>{l.custoUnitario == null ? "–" : valorSemMoeda(l.custoUnitario)}</td>}

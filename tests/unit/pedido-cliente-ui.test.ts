@@ -133,6 +133,13 @@ describe("a gaveta do pedido do cliente", () => {
     expect(avisos.toast).toHaveBeenCalledWith("Liberado sem pedido do cliente.");
   });
 
+  it("na correção, a gaveta mostra tudo o que o pedido cobre e o total dele (não só a OS por onde abriu)", async () => {
+    respostas["GET /api/pedidos-cliente/p8"] = { status: 200, corpo: { numero: "PO-8", data: "2026-11-20", valor: 1500, observacao: null, temAnexo: false, total: 4321, ordens: [{ id: "os1", numero: "OS-0401" }, { id: "os7", numero: "OS-0777" }], orcamentos: [{ id: "c1", codigo: "ORC-9" }] } };
+    await gaveta({ pedidoId: "p8" });
+    expect(txt($("[data-pedido-cobre]"))).toContain("OS-0401, OS-0777, ORC-9 · Total R$ 4.321,00");
+    expect(txt($("[data-pedido-alerta-valor]"))).toContain("R$ 4.321,00");
+  });
+
   it("corrigir o pedido já informado: carrega os dados e o anexo; salva com PATCH", async () => {
     respostas["GET /api/pedidos-cliente/p9"] = { status: 200, corpo: { numero: "PO-1", data: "2026-11-20", valor: 1500, observacao: "x", temAnexo: true } };
     await gaveta({ pedidoId: "p9" });

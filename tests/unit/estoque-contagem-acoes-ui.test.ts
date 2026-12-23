@@ -95,7 +95,7 @@ describe("Excluir inventário", () => {
     expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: "Excluir o inventário CNT-7?", perigo: true }));
     expect(pedidos.find((p) => p.metodo === "DELETE")?.url).toBe("/api/estoque/contagens/c1");
     expect(navegacao.refresh).toHaveBeenCalled();
-    resposta = { status: 409, corpo: { erro: "Este inventário já tem produtos contados: usar \"Cancelar inventário\", com o motivo." } };
+    resposta = { status: 409, corpo: { erro: "Este inventário já tem produtos contados: use \"Cancelar inventário\", com o motivo." } };
     navegacao.refresh.mockClear();
     await clicar($('[data-excluir="c1"]'));
     expect(avisos.toasts.at(-1)).toMatch(/Cancelar inventário/);

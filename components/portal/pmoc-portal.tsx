@@ -102,7 +102,7 @@ function CartaoPlano({ p }: { p: PlanoPortal }) {
           </p>
           {p.rtContato && <p className="text-sm text-ink-muted" data-rt-contato>Contato do RT: {p.rtContato}</p>}
           {p.artNumero && !p.temArt && (
-            <p className="text-sm text-atencao-texto inline-flex items-start gap-1.5" data-art-sem-arquivo><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> Arquivo da ART não anexado ao plano. Pedir a cópia à empresa responsável.</p>
+            <p className="text-sm text-atencao-texto inline-flex items-start gap-1.5" data-art-sem-arquivo><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> Arquivo da ART não anexado ao plano. Peça a cópia à empresa responsável.</p>
           )}
         </div>
         <div className="flex flex-wrap gap-2 shrink-0">
@@ -169,14 +169,14 @@ function CartaoPlano({ p }: { p: PlanoPortal }) {
         <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-0.5">Laudos da qualidade do ar · {p.unidadeNome}</h3>
         {/* Fiscalização: a falta do laudo e o laudo vencido ficam visíveis, com a ação */}
         {p.laudos.length === 0 ? (
-          <p className="text-sm text-atencao-texto inline-flex items-start gap-1.5" data-laudo-falta><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> Sem laudo da qualidade do ar neste local. Pedir a coleta à empresa responsável.</p>
+          <p className="text-sm text-atencao-texto inline-flex items-start gap-1.5" data-laudo-falta><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> Sem laudo da qualidade do ar neste local. Peça a coleta à empresa responsável.</p>
         ) : (
           <ul className="divide-y divide-surface-border">
             {p.laudos.map((l) => <LinhaLaudo key={l.id} l={l} urlArquivo={`/api/portal/laudos/${encodeURIComponent(l.id)}/arquivo?inline=1`} />)}
           </ul>
         )}
         {p.laudos.find((l) => l.atual)?.situacao === "VENCIDO" && (
-          <p className="text-sm text-atencao-texto inline-flex items-start gap-1.5 mt-1" data-laudo-vencido-aviso><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> O laudo atual venceu. Pedir nova coleta à empresa responsável.</p>
+          <p className="text-sm text-atencao-texto inline-flex items-start gap-1.5 mt-1" data-laudo-vencido-aviso><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> O laudo atual venceu. Peça nova coleta à empresa responsável.</p>
         )}
       </div>
     </article>

@@ -217,7 +217,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
     setPlanoNovo(contrataveis.find((p) => p.id !== l.planoId)?.id ?? "");
     setCupom("");
     setValorNovo("");
-    setDataReajuste(dataMinimaDoReajuste(hojeLocal(), l.precoGarantidoAte, null));
+    setDataReajuste(dataMinimaDoReajuste(hojeLocal(), l.precoGarantidoAte, l.descontoAte ?? null));
     setJanela({ tipo, linha: l });
   }
 
@@ -369,7 +369,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
                   <MenuAcoes rotulo={`Ações de ${l.nome}`}>
                     {(fechar) => (
                       <>
-                        {l.fase === "TESTE" || (l.fase === "LEITURA" && !l.assinou && l.testeAte) ? (
+                        {l.fase === "TESTE" || (l.fase === "LEITURA" && !l.cancelada && !l.assinou && l.testeAte) ? (
                           <ItemMenu id="prorrogar" icone={CalendarPlus} desabilitado={l.assinou} motivo={l.assinou ? "Já escolheu a forma de pagamento." : null}
                             onClick={() => { fechar(); abrir("prorrogar", l); }}>Prorrogar teste</ItemMenu>
                         ) : null}
@@ -388,11 +388,12 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
                         {l.fase === "SEM_ASSINATURA" && (
                           <ItemMenu id="ligar-cobranca" icone={Power} onClick={() => { fechar(); acao(l, "ligar-cobranca"); }}>Ligar cobrança</ItemMenu>
                         )}
-                        {(l.fase === "SEM_ASSINATURA" || (l.fase === "EM_DIA" && !l.planoNome)) && planoDeTeste && (
+                        {(l.fase === "SEM_ASSINATURA" || (l.fase === "EM_DIA" && !l.planoNome) || (l.cancelada && l.fase === "LEITURA")) && planoDeTeste && (
                           <ItemMenu id="dar-teste" icone={Gift} onClick={() => { fechar(); acao(l, "iniciar-teste"); }}>Dar teste grátis</ItemMenu>
                         )}
                         {l.fase !== "ISENTA" && l.fase !== "SEM_ASSINATURA" && !l.cancelada && (
-                          <ItemMenu id="cancelar-assinatura" icone={CircleX} onClick={() => { fechar(); acao(l, "cancelar"); }}>Cancelar assinatura</ItemMenu>
+                          <ItemMenu id="cancelar-assinatura" icone={CircleX} desabilitado={l.fase === "EM_DIA" && !l.assinou}
+                            motivo={l.fase === "EM_DIA" && !l.assinou ? "Ainda não assinou: não há o que cancelar." : null} onClick={() => { fechar(); acao(l, "cancelar"); }}>Cancelar assinatura</ItemMenu>
                         )}
                         {l.fase === "ISENTA"
                           ? <ItemMenu id="tirar-isencao" icone={RotateCcw} onClick={() => { fechar(); acao(l, "tirar-isencao"); }}>Tirar isenção</ItemMenu>
@@ -457,7 +458,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
                 <FormField label="Valor novo por mês">
                   <Input inputMode="decimal" placeholder="0,00" value={valorNovo} onChange={(e) => setValorNovo(e.target.value)} data-reajuste-valor />
                 </FormField>
-                <FormField label="A partir da fatura de" hint={`De ${dataBR(dataMinimaDoReajuste(hoje, janela.linha.precoGarantidoAte, null))} em diante.`}>
+                <FormField label="A partir da fatura de" hint={`De ${dataBR(dataMinimaDoReajuste(hoje, janela.linha.precoGarantidoAte, janela.linha.descontoAte ?? null))} em diante.`}>
                   <div data-reajuste-data><InputData value={dataReajuste} onChange={setDataReajuste} aria-label="A partir da fatura de" /></div>
                 </FormField>
                 <p className="text-sm text-ink-muted">

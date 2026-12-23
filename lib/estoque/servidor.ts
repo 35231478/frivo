@@ -394,7 +394,7 @@ export interface LinhaExtrato {
 const TIPOS: readonly TipoMov[] = ["ENTRADA", "SAIDA", "AJUSTE", "DEVOLUCAO", "RESERVA"];
 const ORIGENS: readonly OrigemExtrato[] = ["COMPRA", "ENTRADA_MANUAL", "OS", "VENDA", "AJUSTE", "INVENTARIO"];
 /** QA-38: a venda sem OS é uma saída com o ref_id "venda:…"; no filtro "Ordem de serviço" ela não entra */
-const condOrigem = (o: OrigemExtrato): Prisma.MovimentacaoEstoqueWhereInput =>
+export const condOrigem = (o: OrigemExtrato): Prisma.MovimentacaoEstoqueWhereInput =>
   o === "VENDA" ? { refId: { startsWith: PREFIXO_VENDA } }
     : o === "OS" ? { origem: o, OR: [{ refId: null }, { NOT: { refId: { startsWith: PREFIXO_VENDA } } }] } : { origem: o };
 

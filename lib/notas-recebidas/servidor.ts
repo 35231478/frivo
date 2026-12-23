@@ -202,7 +202,7 @@ export async function buscarRecebidas(empresaId: string, o: { agora?: Date; manu
       const deNfe = f.recebidasBuscaEm && f.recebidasBuscaEm.getTime() > nfeEm.getTime() ? f.recebidasBuscaEm : null;
       try {
         await buscarNfeDestinadas(empresaId, cnpj, ambiente, janelasDeBusca(inicioDaBusca(deNfe, agora), agora), c, LIMITE_NOVAS_POR_BUSCA - novas);
-        await completarPendentesNfe(empresaId, cnpj, c);
+        await completarPendentesNfe(empresaId, cnpj, c, agora);
       } finally {
         novas += c.novas; atualizadas += c.atualizadas; ignoradas += c.ignoradas; incompleta ||= c.incompleta;
       }
@@ -424,7 +424,7 @@ export async function linhasRecebidas(empresaId: string, consulta: Pick<Prisma.N
       compra: n.notaCompra ? { id: n.notaCompra.id, situacao: LABEL_STATUS_NOTA[n.notaCompra.status] } : null,
       /** NF-e: null = pode gerar a nota de compra; senão, o motivo */
       bloqueioCompra: n.tipo === "NFE" ? motivoNaoGerarCompra({
-        cancelada: n.situacaoFiscal === "CANCELADA", temXml: n.xmlCompleto, temCompra: !!n.notaCompra, temConta: !!n.contaPagar,
+        cancelada: n.situacaoFiscal === "CANCELADA", temXml: n.xmlCompleto, temCompra: !!n.notaCompra, temConta: !!n.contaPagar && n.contaPagar.status !== "CANCELADO",
       }) : null,
       parecidas: (parecidas.get(n.id) ?? []) as ContaParecida[],
     };

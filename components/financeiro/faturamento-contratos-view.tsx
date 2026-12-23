@@ -47,8 +47,8 @@ function Boletos({ e }: { e: Exec }) {
   return (
     <span className="flex flex-col">
       {e.cobrancas.map((c) => (
-        <Link prefetch={false} key={c.id} href={hrefConta(c.id)} data-boleto-conta={c.id} className={cn("hover:underline whitespace-nowrap", c.boleto ? "text-acento" : "text-ink-muted")}>
-          {varias ? `${c.numero.split("/").pop()}: ` : ""}{c.boleto ? BOLETO[c.boleto] ?? c.boleto : "Sem boleto"}
+        <Link prefetch={false} key={c.id} href={hrefConta(c.id)} data-boleto-conta={c.id} className={cn("hover:underline", c.pedido ? "text-atencao-texto" : cn("whitespace-nowrap", c.boleto ? "text-acento" : "text-ink-muted"))}>
+          {varias ? `${c.numero.split("/").pop()}: ` : ""}{c.pedido ?? (c.boleto ? BOLETO[c.boleto] ?? c.boleto : "Sem boleto")}
         </Link>
       ))}
     </span>
@@ -215,9 +215,9 @@ export function FaturamentoContratosView({ periodo, linhas, resumo, manuais = []
                         <Situacao l={l} />
                         {e?.medicao && <Link prefetch={false} href={`/financeiro/faturas/${e.medicao.id}`} className="text-acento hover:underline">{rotuloFatura(e.medicao.numero)}</Link>}
                         {e?.nf && <span className="text-ink-muted" data-nf-cartao>NF <Nf e={e} /></span>}
-                        {e && e.cobrancas.some((c) => c.boleto) && (
-                          <span className="inline-flex flex-wrap gap-x-1 text-ink-muted" data-boleto-cartao>Boleto {e.cobrancas.filter((c) => c.boleto).map((c) => (
-                            <Link prefetch={false} key={c.id} href={hrefConta(c.id)} className="text-acento hover:underline">{BOLETO[c.boleto!] ?? c.boleto}</Link>
+                        {e && e.cobrancas.some((c) => c.boleto || c.pedido) && (
+                          <span className="inline-flex flex-wrap gap-x-1 text-ink-muted" data-boleto-cartao>Boleto {e.cobrancas.filter((c) => c.boleto || c.pedido).map((c) => (
+                            <Link prefetch={false} key={c.id} href={hrefConta(c.id)} className="text-acento hover:underline">{c.pedido ?? BOLETO[c.boleto!] ?? c.boleto}</Link>
                           ))}</span>
                         )}
                       </div>

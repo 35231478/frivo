@@ -75,7 +75,7 @@ describe("a despesa do documento (puro)", () => {
     expect(PENDENCIAS.documentosVencendo.escopo).toBe("veiculos");
     const d: any = { documentosVencendo: 1, documentoVencendoVeiculoId: "v1" };
     expect(itemPendencia("documentosVencendo", d)).toMatchObject({ rotulo: "Documentos de veículo vencendo", valor: 1, href: "/veiculos/v1/editar?aba=documentos" });
-    expect(itemPendencia("documentosVencendo", { ...d, documentosVencendo: 3, documentoVencendoVeiculoId: null }).href).toBe("/veiculos?aviso=documentos&status=todos");
+    expect(itemPendencia("documentosVencendo", { ...d, documentosVencendo: 3, documentoVencendoVeiculoId: null }).href).toBe("/veiculos?aviso=documentos");
     const escopoSem: any = { veiculos: false };
     expect(painelDePendencias(d, escopoSem)).toEqual([]);
   });
@@ -164,6 +164,38 @@ describe.skipIf(!URL_PG)("a despesa vira conta a pagar (PostgreSQL real)", () =>
     expect(await prisma.contaPagar.count({ where: { empresaId: "e1" } })).toBe(1);
   });
 
+  it("o documento renovado (o vencimento do ano seguinte) gera a conta nova; a paga fica como está", async () => {
+    const ipva = (dataVencimento: string, valor: string, contaPagarId: string) => [{ tipo: "IPVA", nome: "IPVA 2027", dataVencimento, valor, contaPagarId }];
+    const [antes] = await docs("v1");
+    await prisma.contaPagar.update({ where: { id: antes.contaPagarId }, data: { status: "PAGO_TOTAL", valorPago: 1300, saldoRestante: 0 } });
+    // Acertar a data em poucos dias não é outra despesa
+    const acerto = await salvar("e1", "v1", ipva("2027-02-15", "1300", antes.contaPagarId));
+    expect(acerto.json.despesas).toEqual({ criadas: 0, atualizadas: 0 });
+    const r = await salvar("e1", "v1", ipva("2028-02-15", "1450", antes.contaPagarId));
+    expect(r.json.despesas).toEqual({ criadas: 1, atualizadas: 0 });
+    const [agora] = await docs("v1");
+    expect(agora.contaPagarId).not.toBe(antes.contaPagarId);
+    expect(await prisma.contaPagar.findUnique({ where: { id: agora.contaPagarId } })).toMatchObject({ status: "PENDENTE", dataVencimento: new Date("2028-02-15T00:00:00Z") });
+    expect(Number((await prisma.contaPagar.findUnique({ where: { id: antes.contaPagarId } })).valorTotal)).toBe(1300);
+    // Dois cliques: a tela ainda manda a conta paga; não nasce outra
+    const outra = await salvar("e1", "v1", ipva("2028-02-15", "1450", antes.contaPagarId));
+    expect(outra.json.despesas.criadas).toBe(0);
+    expect(await prisma.contaPagar.count({ where: { empresaId: "e1" } })).toBe(2);
+  });
+
+  it("o que o Financeiro acertou na conta fica quando o veículo é salvo por outro motivo", async () => {
+    const [d] = await docs("v1");
+    const doc = (extra: object = {}) => [{ tipo: "IPVA", nome: "IPVA 2027", dataVencimento: "2028-02-15", valor: "1450", contaPagarId: d.contaPagarId, ...extra }];
+    await prisma.contaPagar.update({ where: { id: d.contaPagarId }, data: { valorTotal: 1400, saldoRestante: 1400, descricao: "IPVA com desconto" } });
+    expect((await salvar("e1", "v1", doc())).json.despesas).toEqual({ criadas: 0, atualizadas: 0 });
+    const conta = () => prisma.contaPagar.findUnique({ where: { id: d.contaPagarId } });
+    expect(Number((await conta()).valorTotal)).toBe(1400);
+    // Mudou só o vencimento no documento: só ele muda na conta
+    expect((await salvar("e1", "v1", doc({ dataVencimento: "2028-02-20" }))).json.despesas).toEqual({ criadas: 0, atualizadas: 1 });
+    expect(await conta()).toMatchObject({ descricao: "IPVA com desconto", dataVencimento: new Date("2028-02-20T00:00:00Z") });
+    expect(Number((await conta()).valorTotal)).toBe(1400);
+  });
+
   it("a tela não liga o documento à conta de outro veículo ou empresa", async () => {
     const outra = await prisma.contaPagar.create({ data: { empresaId: "e1", numero: "CP-X-1", fornecedor: "F", descricao: "Outra", valorTotal: 10, saldoRestante: 10 } });
     await salvar("e1", "v1", [{ tipo: "SEGURO", nome: "Apólice 2027", dataVencimento: "2027-05-01", valor: "800", contaPagarId: outra.id }]);
@@ -188,6 +220,13 @@ describe.skipIf(!URL_PG)("a despesa vira conta a pagar (PostgreSQL real)", () =>
     const e1 = await contarAlertasVeiculos("e1");
     expect(e2).toMatchObject({ documentosVencendo: 1, documentoVencendoVeiculoId: "v2", diasAvisoVeiculo: 45 });
     expect(e1).toMatchObject({ documentosVencendo: 0, diasAvisoVeiculo: 30 });
+  });
+
+  it("o veículo inativo (vendido) não avisa mais", async () => {
+    const { contarAlertasVeiculos } = await import("@/lib/veiculo-server");
+    await prisma.veiculo.update({ where: { id: "v2" }, data: { status: "INATIVO", seguroVencimento: new Date("2020-01-01T00:00:00Z") } });
+    expect(await contarAlertasVeiculos("e2")).toMatchObject({ documentosVencendo: 0, documentoVencendoVeiculoId: null });
+    await prisma.veiculo.update({ where: { id: "v2" }, data: { status: "ATIVO", seguroVencimento: null } });
   });
 
   it("os dias de aviso têm rota própria; a tela geral de Configurações devolve tudo e não os sobrescreve", async () => {

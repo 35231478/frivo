@@ -1,3 +1,4 @@
+import { pedidoNaTela } from "@/lib/financeiro/boleto-pedido";
 import { origemDaContaReceber } from "@/lib/financeiro/extrato-lancamento-server";
 import { hrefAnexoReceber } from "@/lib/financeiro/anexos-receber";
 import type { Metadata } from "next";
@@ -175,7 +176,7 @@ export default async function ContasReceberPage({
     whatsapp: c.cliente?.whatsappFaturamento ?? c.cliente?.celular ?? c.cliente?.telefone ?? null,
     email: c.cliente?.emailsFaturamento?.[0] ?? c.cliente?.email ?? null,
     notificacaoEnviadaEm: c.notificacaoEnviadaEm ? c.notificacaoEnviadaEm.toISOString() : null,
-    boletoStatus: c.boletoStatus,
+    boletoStatus: c.boletoStatus, pedidoBoleto: pedidoNaTela(c),
     descontoAntecipado: c.descontoAntecipado == null ? null : Number(c.descontoAntecipado),
     boletoEmitidoEm: c.boletoEmitidoEm ? c.boletoEmitidoEm.toISOString() : null,
     boletoVencimento: c.boletoVencimento ? c.boletoVencimento.toISOString() : null,

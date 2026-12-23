@@ -11,6 +11,7 @@ import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { chaveDiaCivil } from "@/lib/fuso";
 import { MAX_DIAS_TESTE, dataBR, type PlanoTela } from "@/lib/assinatura/regras";
 import { ROTULO_TIPO_DESCONTO, TIPOS_DESCONTO, resumoDoCupom, type CupomTela, type TipoDesconto } from "@/lib/assinatura/cupons";
 import type { UsoTela } from "@/lib/assinatura/cupons-servidor";
@@ -143,7 +144,7 @@ function UsosDoCupom({ cupom }: { cupom: CupomTela }) {
         <li key={u.id} className="py-2 text-sm" data-uso={u.empresaId}>
           <div className="flex flex-wrap items-baseline justify-between gap-x-3">
             <span className="font-medium text-ink">{u.empresa}</span>
-            <span className="text-xs text-ink-muted tabular-nums">{dataBR(u.criadoEm.slice(0, 10))}</span>
+            <span className="text-xs text-ink-muted tabular-nums">{dataBR(chaveDiaCivil(u.criadoEm))}</span>
           </div>
           <div className="text-xs text-ink-muted">{u.cnpj} · {u.origem === "DONO" ? "Aplicado pelo Frivo" : "Usado pela empresa"}</div>
           <div className="text-xs text-ink-muted">{u.resumo}</div>

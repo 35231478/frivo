@@ -23,7 +23,7 @@ import {
 } from "@/lib/faturamento/rotina-contratos";
 import { emitirNotas, ErroEmissao, previaEmissao } from "@/lib/nfse/emissao-server";
 import { statusVivo } from "@/lib/nfse/nota";
-import { emitirBoletoDaConta, ErroBoleto, motivoSemBoleto } from "@/lib/financeiro/boleto-server";
+import { BoletoEmEspera, BoletoRecusado, emitirBoletoDaConta, ErroBoleto, motivoSemBoleto } from "@/lib/financeiro/boleto-server";
 import { MSG_VOLTOU_RASCUNHO } from "@/lib/faturamento/desfazer-passo";
 import { cobrancasDaMedicao, liberarCobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
 import { empresasComModulo, temModulo } from "@/lib/modulos/servidor";
@@ -245,14 +245,19 @@ async function etapaBoleto(ex: Execucao): Promise<boolean> {
     orderBy: [{ parcelaNumero: "asc" }, { criadoEm: "asc" }],
   });
   const naoSaiu: string[] = [];
+  // Só com as chaves da correção do Inter: o que o banco recusou por dado errado e se alguma ainda espera o banco
+  const recusados: string[] = [];
+  let esperando = false;
   const emitidas = new Set<string>();
   for (const c of cobrancas.filter((c) => !motivoSemBoleto(c))) {
     try {
-      const r = await emitirBoletoDaConta(ct.empresaId, c.id, { usuarioId: null });
+      const r = await emitirBoletoDaConta(ct.empresaId, c.id, { usuarioId: null, insistir: ex.situacao === "PENDENTE" });
       emitidas.add(c.id);
       if (!r.email.ok && !emailDesligado(r.email.erro)) naoSaiu.push(`${c.numero}: ${r.email.erro ?? "motivo desconhecido"}`);
     } catch (e) {
       if (!(e instanceof ErroBoleto)) throw e;
+      if (e instanceof BoletoEmEspera) { esperando = true; continue; }
+      if (e instanceof BoletoRecusado) { recusados.push(`${c.numero}: ${e.message}`); continue; }
       if (e.message === TEXTO_ITAU_DESLIGADO) { await pendencia(ex, "O Itaú não está configurado/ativo: o boleto não sai. Configure em Configurações › Integrações bancárias e use \"Tentar de novo\"."); return false; }
       if (e.message.startsWith("Integração com o Banco Inter")) { await pendencia(ex, "O Banco Inter não está configurado/ativo: o boleto não sai. Configure em Configurações › Integrações e use \"Tentar de novo\"."); return false; }
       if (e.message.startsWith("Já existe um boleto")) continue; // a tela emitiu no meio: não emite outro
@@ -275,10 +280,16 @@ async function etapaBoleto(ex: Execucao): Promise<boolean> {
     // A rodada do dia não reenvia sozinha: a pendência fica até o e-mail sair (à mão ou no "Tentar de novo")
     for (const c of comBoleto) if (!(await emailDoBoletoSaiu(c))) return false;
   }
-  if (naoSaiu.length) {
-    await pendencia(ex, `Boleto emitido, mas o e-mail não saiu (${naoSaiu.join("; ")}). Mande pela conta a receber ou use "Tentar de novo".`);
+  if (recusados.length) {
+    await pendencia(ex, `O boleto não saiu (${recusados.join("; ")}) Corrija e use "Tentar de novo".`);
     return false;
   }
+  if (naoSaiu.length) {
+    await pendencia(ex, `Boleto emitido, mas o e-mail não saiu (${naoSaiu.join("; ")}). Envie pela conta a receber ou use "Tentar de novo".`);
+    return false;
+  }
+  // A rotina dos boletos (de 15 em 15 minutos) segue o pedido e avança a execução quando ele sair
+  if (esperando) { await aguardar(ex); return false; }
   if (etapaAposBoleto(ct) === "NFSE") {
     await gravar(ex.id, { etapa: "NFSE", situacao: "PENDENTE", tentativas: 0, erro: null, proximaTentativa: null });
     return true;

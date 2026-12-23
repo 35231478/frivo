@@ -33,7 +33,7 @@ export function CustoRealCartao({ custo, className, projetoId, podeRecalcular = 
   }
   const fontes = [
     ["estoque", "Material do estoque", m.estoque],
-    ["notas", "Notas de compra fora do estoque", m.notas],
+    ["notas", "Compras fora do estoque", m.notas],
     ["compras-campo", "Compras em campo", m.despesas],
     ["mao-de-obra", `Mão de obra · ${horasTexto(mo.horas)}`, mo.valor],
     ["despesas", "Despesas de campo", custo.despesas],

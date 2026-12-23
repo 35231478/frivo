@@ -71,7 +71,7 @@ export function JanelaAtualizarContratos({ contratos, onFechar }: { contratos: C
       const d = await r?.json().catch(() => null);
       if (r?.ok) feitos++;
       if (r?.ok && d?.reajuste?.erro) erros.push({ numero: l.contrato.numero, motivo: `Renovado, mas o reajuste não foi aplicado: ${d.reajuste.erro}` });
-      if (!r?.ok) erros.push({ numero: l.contrato.numero, motivo: d?.erro ?? "Sem conexão. Conferir o contrato antes de repetir." });
+      if (!r?.ok) erros.push({ numero: l.contrato.numero, motivo: d?.erro ?? "Sem conexão. Confira o contrato antes de repetir." });
     }
     setAndamento(null);
     if (feitos) { setMudou(true); router.refresh(); }

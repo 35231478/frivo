@@ -12,7 +12,7 @@ export interface PreviaPlanilha {
   contadas: { linha: number; nome: string; quantidade?: number; unidade?: string }[];
   erros: { linha: number; nome: string; erro?: string }[];
 }
-const AJUDA_PLANILHA = "Baixar a planilha, preencher a coluna quantidade_contada e enviar. O saldo só muda ao concluir.";
+const AJUDA_PLANILHA = "Baixe a planilha, preencha a coluna quantidade_contada e envie. O saldo só muda ao concluir.";
 const SEM_QUANTIDADE = "sem quantidade (ficam como não contados)";
 
 /** As quantidades do inventário por planilha: a categoria (opcional), baixar o modelo com os produtos, enviar e conferir a prévia */

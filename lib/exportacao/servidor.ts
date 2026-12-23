@@ -12,6 +12,11 @@
  */
 import { numeroNoConjunto } from "@/lib/financeiro/parcelas";
 import { serieDaConta } from "@/lib/financeiro/serie";
+import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
+import { rotuloCategorias } from "@/lib/financeiro/rateio";
+import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
+import { SO_COBRANCAS } from "@/lib/financeiro/parcelas-server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDoClienteNaPlanilha } from "@/lib/clientes/sem-documento";
 import { defPara, OPCOES_PERIODICIDADE, OPCOES_TIPO_CONTRATO, type EntidadeImportacao } from "@/lib/importacao/entidades";
@@ -26,7 +31,7 @@ import { LABEL_STATUS_NOTA } from "@/lib/nfse/nota";
 import { LABEL_AMBIENTE } from "@/lib/nfse/regras";
 import type { ArquivoStream } from "@/lib/zip-stream";
 import {
-  arquivosDaParte, BOM, COLUNAS, dia, dinheiro, instante, leiaMe, linhaCsv, numero, rotulo, simNao,
+  arquivosDaParte, BOM, COLUNAS, conjuntoCsv, dia, dinheiro, documentoCsv, instante, leiaMe, linhaCsv, numero, rotulo, simNao,
   type ArquivoId, type ArquivoProprio, type InfoLeiaMe, type Parte,
 } from "@/lib/exportacao/arquivos";
 
@@ -179,7 +184,7 @@ function ordensServico(empresaId: string, conta: Contagem) {
     const soma = (id: string, tipo: string) => n(somas.find((s) => s.ordemServicoId === id && s.tipo === tipo)?._sum.valorTotal) ?? 0;
     return os.map((o) => {
       const sv = soma(o.id, "SERVICO"), pr = soma(o.id, "PRODUTO");
-      return [o.numero, o.cliente?.cpfCnpj ?? "", o.cliente?.nome ?? "", o.unidade?.nome ?? "", o.contrato?.numero ?? "", o.orcamentoOrigem?.codigo ?? "",
+      return [o.numero, documentoCsv(o.cliente?.cpfCnpj), o.cliente?.nome ?? "", o.unidade?.nome ?? "", o.contrato?.numero ?? "", o.orcamentoOrigem?.codigo ?? "",
         o.descricao, rotulo(LABELS_PRIORIDADE, o.prioridade), rotulo(LABELS_STATUS_OS, o.status), rotulo(LABELS_ORIGEM_OS, o.origem), o.responsavel?.nome ?? "",
         dia(o.previsaoConclusao), dia(o.prazoExecucao), instante(o.dataInicio), instante(o.dataConclusao),
         dinheiro(sv), dinheiro(pr), dinheiro(sv + pr), o.observacoes ?? "", instante(o.criadoEm), o.id];
@@ -226,7 +231,7 @@ function orcamentos(empresaId: string, conta: Contagem) {
     },
   }));
   return csvEmPedacos(COLUNAS.orcamentos, mapear(lotes, (os) => os.map((o) => [
-    o.codigo, o.nome, o.cliente?.cpfCnpj ?? "", o.cliente?.nome ?? "", o.unidade?.nome ?? "", rotulo(LABELS_TIPO_ORCAMENTO, o.tipo), rotulo(LABELS_STATUS_ORCAMENTO, o.status),
+    o.codigo, o.nome, documentoCsv(o.cliente?.cpfCnpj), o.cliente?.nome ?? "", o.unidade?.nome ?? "", rotulo(LABELS_TIPO_ORCAMENTO, o.tipo), rotulo(LABELS_STATUS_ORCAMENTO, o.status),
     dia(o.validadeEm), dinheiro(n(o.totalServicos)), dinheiro(n(o.totalProdutos)), dinheiro(n(o.totalDespesas)), desconto(o.desconto, o.tipoDesconto), dinheiro(n(o.valorIss)), dinheiro(n(o.totalGeral)),
     o.formaPagamento ?? "", o.condicaoPagamento ?? "", o.garantiaServico ?? "", o.garantiaPecas ?? "", instante(o.enviadoEm), instante(o.assinadoEm), o.assinadoPor ?? "",
     instante(o.criadoEm), o.id,
@@ -252,40 +257,78 @@ async function* itensOrcamentoLotes(empresaId: string): Lotes {
 
 const referencia = (mes: number | null, ano: number | null) => (mes && ano ? `${String(mes).padStart(2, "0")}/${ano}` : "");
 
+/** O rateio como na planilha da tela: "Serviços: 600,00 (60%); Peças: 400,00 (40%)" */
+const RATEIOS = {
+  orderBy: [{ ordem: "asc" }, { id: "asc" }],
+  select: { valor: true, percentual: true, categoria: { select: { nome: true } }, centros: { orderBy: { id: "asc" }, select: { centroCusto: { select: { nome: true } } } } },
+} satisfies Prisma.ContaReceber$rateiosArgs & Prisma.ContaPagar$rateiosArgs;
+interface RateioLido { valor: unknown; percentual: unknown; categoria: { nome: string }; centros: { centroCusto: { nome: string } }[] }
+
+/** Categoria, centro de custo e rateio da conta, como a tela mostra */
+function classificacao(c: { rateios: RateioLido[]; centroCusto: { nome: string } | null }, categoria: string | null | undefined) {
+  if (c.rateios.length < 2) return { categoria: categoria ?? "", centros: c.centroCusto?.nome ?? "", rateio: "" };
+  return {
+    categoria: rotuloCategorias(c.rateios.length),
+    centros: [...new Set(c.rateios.flatMap((r) => r.centros.map((x) => x.centroCusto.nome)))].join(", "),
+    rateio: c.rateios.map((r) => `${r.categoria.nome}: ${dinheiro(n(r.valor))} (${numero(n(r.percentual))}%)`).join("; "),
+  };
+}
+
 function contasReceber(empresaId: string, conta: Contagem) {
-  // A excluída (excluidaEm) some das telas e do backup; a cancelada fica, com a situação
+  // A excluída (excluidaEm) some das telas e do backup; a cancelada fica, com a situação. O lançamento parcelado fica de
+  // fora, como nas telas: saem as parcelas dele (com ele junto, o valor somava em dobro), com o documento do lançamento
   const lotes = emLotes((depoisDe, take) => prisma.contaReceber.findMany({
-    where: { empresaId, excluidaEm: null, ...depois(depoisDe) }, orderBy: porId, take,
+    where: { empresaId, excluidaEm: null, ...SO_COBRANCAS, ...depois(depoisDe) }, orderBy: porId, take,
     select: {
       id: true, numero: true, descricao: true, valor: true, valorRecebido: true, status: true, dataVencimento: true, dataRecebimento: true, formaPagamento: true,
-      parcelaNumero: true, parcelaTotal: true, categoria: true, refMes: true, refAno: true, observacao: true, criadoEm: true,
+      parcelaNumero: true, parcelaTotal: true, categoria: true, refMes: true, refAno: true, observacao: true, criadoEm: true, clienteCnpj: true, dataCompetencia: true, banco: true,
       cliente: { select: { cpfCnpj: true, nome: true } }, categoriaFinanceira: { select: { nome: true } },
       contrato: { select: { numero: true, dataInicio: true, dataFim: true, periodicidade: true } }, orcamento: { select: { codigo: true } },
+      lancamento: { select: { contrato: { select: { numero: true } }, orcamento: { select: { codigo: true } } } },
       recorrenciaNumero: true, recorrencia: { select: { ocorrencias: true } }, contratoId: true,
+      centroCusto: { select: { nome: true } }, contaBancaria: { select: { nome: true } }, rateios: RATEIOS,
     },
   }));
-  return csvEmPedacos(COLUNAS.contas_receber, mapear(lotes, (cs) => cs.map((c) => [
-    c.numero, c.cliente?.cpfCnpj ?? "", c.cliente?.nome ?? "", c.descricao, dinheiro(n(c.valor)), dinheiro(n(c.valorRecebido)), rotulo(LABELS_STATUS_CONTA_RECEBER, c.status),
-    dia(c.dataVencimento), dia(c.dataRecebimento), rotulo(LABELS_FORMA_PAGAMENTO, c.formaPagamento),
-    // Número da parcela (18/12): parcelado, repetição ou contrato
-    numeroNoConjunto(serieDaConta(c)) ?? "", c.categoriaFinanceira?.nome ?? c.categoria ?? "", referencia(c.refMes, c.refAno),
-    c.contrato?.numero ?? "", c.orcamento?.codigo ?? "", c.observacao ?? "", instante(c.criadoEm), c.id,
-  ])), conta);
+  return csvEmPedacos(COLUNAS.contas_receber, mapear(lotes, (cs) => cs.map((c) => {
+    const k = classificacao(c, c.categoriaFinanceira?.nome ?? c.categoria);
+    return [
+      c.numero, documentoCsv(c.clienteCnpj ?? c.cliente?.cpfCnpj), c.cliente?.nome ?? "", c.descricao, dinheiro(n(c.valor)), dinheiro(n(c.valorRecebido)), rotulo(LABELS_STATUS_CONTA_RECEBER, c.status),
+      dia(c.dataVencimento), dia(c.dataRecebimento), rotulo(LABELS_FORMA_PAGAMENTO, c.formaPagamento),
+      // Número da parcela (18/12): parcelado, repetição ou contrato ("2 de 3": o Excel lê "2/3" como data)
+      conjuntoCsv(numeroNoConjunto(serieDaConta(c))), k.categoria, referencia(c.refMes, c.refAno),
+      (c.contrato ?? c.lancamento?.contrato)?.numero ?? "", (c.orcamento ?? c.lancamento?.orcamento)?.codigo ?? "", c.observacao ?? "", instante(c.criadoEm),
+      k.centros, k.rateio, c.contaBancaria?.nome ?? c.banco ?? "", dia(c.dataCompetencia), c.id,
+    ];
+  })), conta);
 }
 
 function contasPagar(empresaId: string, conta: Contagem) {
   const lotes = emLotes((depoisDe, take) => prisma.contaPagar.findMany({
     where: { empresaId, ...depois(depoisDe) }, orderBy: porId, take,
     select: {
-      id: true, numero: true, fornecedor: true, fornecedorCnpj: true, descricao: true, valorTotal: true, valorPago: true, saldoRestante: true, status: true,
-      dataVencimento: true, dataPagamento: true, formaPagamento: true, refMes: true, refAno: true, observacao: true, criadoEm: true,
+      id: true, numero: true, fornecedorId: true, fornecedor: true, fornecedorCnpj: true, tecnicoId: true, descricao: true, valorTotal: true, valorPago: true, saldoRestante: true, status: true,
+      dataVencimento: true, dataPagamento: true, formaPagamento: true, refMes: true, refAno: true, observacao: true, criadoEm: true, dataCompetencia: true,
+      parcelaNumero: true, parcelaTotal: true, recorrenciaId: true,
+      fornecedorCadastro: { select: { id: true, nome: true, documento: true, ativo: true } },
+      categoriaFinanceira: { select: { nome: true } }, centroCusto: { select: { nome: true } }, contaBancaria: { select: { nome: true } }, rateios: RATEIOS,
     },
   }));
-  return csvEmPedacos(COLUNAS.contas_pagar, mapear(lotes, (cs) => cs.map((c) => [
-    c.numero, c.fornecedor, c.fornecedorCnpj ?? "", c.descricao, dinheiro(n(c.valorTotal)), dinheiro(n(c.valorPago)), dinheiro(n(c.saldoRestante)),
-    rotulo(LABELS_STATUS_CONTA_PAGAR, c.status), dia(c.dataVencimento), dia(c.dataPagamento), rotulo(LABELS_FORMA_PAGAMENTO, c.formaPagamento),
-    referencia(c.refMes, c.refAno), c.observacao ?? "", instante(c.criadoEm), c.id,
-  ])), conta);
+  return csvEmPedacos(COLUNAS.contas_pagar, mapear(lotes, async (cs) => {
+    const repeticao = await numerosDaRepeticao(empresaId, cs);
+    return cs.map((c) => {
+      const k = classificacao(c, c.categoriaFinanceira?.nome);
+      const rep = repeticao.get(c.id);
+      // O fornecedor do cadastro, como na tela; o texto só na conta sem cadastro
+      const fo = c.fornecedorCadastro || c.fornecedor ? fornecedorDaConta(c) : { nome: "", documento: null };
+      return [
+        c.numero, fo.nome, documentoCsv(fo.documento), c.descricao, dinheiro(n(c.valorTotal)), dinheiro(n(c.valorPago)), dinheiro(c.status === "CANCELADO" ? 0 : n(c.saldoRestante)),
+        rotulo(LABELS_STATUS_CONTA_PAGAR, c.status), dia(c.dataVencimento), dia(c.dataPagamento), rotulo(LABELS_FORMA_PAGAMENTO, c.formaPagamento),
+        referencia(c.refMes, c.refAno), c.observacao ?? "", instante(c.criadoEm),
+        conjuntoCsv(numeroNoConjunto({ parcelaNumero: c.parcelaNumero, parcelaTotal: c.parcelaTotal, recorrenciaNumero: rep?.numero ?? null, recorrenciaTotal: rep?.total ?? null })),
+        k.categoria, k.centros, k.rateio, c.contaBancaria?.nome ?? "", dia(c.dataCompetencia), c.id,
+      ];
+    });
+  }), conta);
 }
 
 // QA-61: medições e notas fiscais também saem no pacote
@@ -299,7 +342,7 @@ function medicoes(empresaId: string, conta: Contagem) {
     },
   }));
   return csvEmPedacos(COLUNAS.medicoes, mapear(lotes, (ms) => ms.map((m) => [
-    m.numero, m.cliente?.cpfCnpj ?? "", m.cliente?.nome ?? "", m.contrato?.numero ?? "", rotulo(LABELS_TIPO_MEDICAO, m.tipo), referencia(m.mes, m.ano),
+    m.numero, documentoCsv(m.cliente?.cpfCnpj), m.cliente?.nome ?? "", m.contrato?.numero ?? "", rotulo(LABELS_TIPO_MEDICAO, m.tipo), referencia(m.mes, m.ano),
     m.descricao ?? "", rotulo(LABELS_STATUS_MEDICAO, m.status), dinheiro(n(m.valorTotal)), dinheiro(n(m.descontoValor)), dinheiro(n(m.valorRetencoes)),
     dinheiro(n(m.valorLiquido)), dia(m.dataVencimento), dia(m.dataEnvio), dia(m.dataAprovacao), dia(m.dataPagamento), m.nfNumero ?? "", m.observacao ?? "",
     instante(m.criadoEm), m.id,
@@ -316,7 +359,7 @@ function notasFiscais(empresaId: string, conta: Contagem) {
     },
   }));
   return csvEmPedacos(COLUNAS.nfse, mapear(lotes, (ns) => ns.map((x) => [
-    x.numero ?? "", rotulo(LABEL_STATUS_NOTA, x.status), rotulo(LABEL_AMBIENTE, x.ambiente), x.tomadorCpfCnpj, x.tomadorNome, x.medicao?.numero ?? "",
+    x.numero ?? "", rotulo(LABEL_STATUS_NOTA, x.status), rotulo(LABEL_AMBIENTE, x.ambiente), documentoCsv(x.tomadorCpfCnpj), x.tomadorNome, x.medicao?.numero ?? "",
     x.ordemServico?.numero ?? "", x.codigoLc116 ?? "", x.aliquotaIss == null ? "" : numero(n(x.aliquotaIss), 2), simNao(x.issRetido),
     dinheiro(n(x.valorServicos)), dinheiro(n(x.valorDesconto)), x.discriminacao, x.codigoVerificacao ?? "", instante(x.autorizadaEm), x.motivo ?? "",
     instante(x.criadoEm), x.id,

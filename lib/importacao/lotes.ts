@@ -47,6 +47,22 @@ export function relacoesDeUso(model: string) {
 const ENTIDADE_DO_MODEL: Record<string, string> = Object.fromEntries(Object.entries(CADASTROS_DO_LOTE).map(([k, v]) => [v.model, k]));
 
 /**
+ * As contas em atraso que ninguém mexeu depois da importação. Marcar a conta como vencida (abrir a lista ou o Painel já
+ * marca) muda o `atualizadoEm` sem ser alteração de ninguém: na conta vencida, o que diz se ela foi alterada é a linha
+ * do tempo, onde toda edição fica registrada. A cobrança que a régua mandou não é alteração da conta.
+ */
+async function soVenceram(db: Db, entidade: string, linhas: Record<string, unknown>[], empresaId: string, depoisDe: Date): Promise<Set<string>> {
+  const ids = linhas.filter((l) => l.status === "ATRASADO" || l.status === "VENCIDO").map((l) => String(l.id));
+  if (!ids.length) return new Set();
+  const onde = { empresaId, criadoEm: { gt: depoisDe }, tipo: { not: "COBRANCA_ENVIADA" } };
+  const mexidas = entidade === "receitas"
+    ? (await db.contaReceberEvento.findMany({ where: { ...onde, contaReceberId: { in: ids } }, select: { contaReceberId: true } })).map((e) => e.contaReceberId)
+    : (await db.contaPagarEvento.findMany({ where: { ...onde, contaPagarId: { in: ids } }, select: { contaPagarId: true } })).map((e) => e.contaPagarId);
+  const m = new Set(mexidas);
+  return new Set(ids.filter((id) => !m.has(id)));
+}
+
+/**
  * Motivos para NÃO apagar cada registro: vínculos fora de `apagando` (as chaves "entidade:id" que o desfazer vai
  * apagar junto) e alteração depois da importação.
  */
@@ -84,6 +100,8 @@ async function motivosDeUso(db: Db, entidade: string, ids: string[], empresaId: 
     if (tabela?.existe)
       for (const a of await db.unidadeAnexo.groupBy({ by: ["unidadeId"], where: { empresaId, unidadeId: { in: ids } }, _count: { _all: true } })) anexosDoLocal.set(a.unidadeId, a._count._all);
   }
+  const depoisDoLote = loteEm && new Date(loteEm.getTime() + TOLERANCIA_ALTERADO_MS);
+  const vencidasSemEdicao = depoisDoLote && (receita || despesa) ? await soVenceram(db, entidade, linhas, empresaId, depoisDoLote) : new Set<string>();
   const saida = new Map<string, string[]>();
   for (const l of linhas) {
     const motivos: string[] = [];
@@ -93,7 +111,7 @@ async function motivosDeUso(db: Db, entidade: string, ids: string[], empresaId: 
     const anexos = anexosDoLocal.get(String(l.id));
     if (anexos) motivos.push(motivoVinculo("anexos", anexos));
     const alterado = l.atualizadoEm as Date | undefined;
-    if (alterado && loteEm && alterado.getTime() > loteEm.getTime() + TOLERANCIA_ALTERADO_MS)
+    if (alterado && depoisDoLote && alterado > depoisDoLote && !vencidasSemEdicao.has(String(l.id)))
       motivos.push("alterado depois desta importação (pela tela ou por outra planilha)");
     if (receita) motivos.push(...motivosDaReceitaImportada({ ...(l as { status: string }), recebimentosDeFora: cont.recebimentos ?? 0 }));
     if (despesa) motivos.push(...motivosDaDespesaImportada({ ...(l as { status: string }), pagamentosDeFora: cont.pagamentos ?? 0 }));

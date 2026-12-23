@@ -88,6 +88,29 @@ export function contaAcompanhaDocumento(conta: { status: string; valorPago: unkn
   return (conta.status === "PENDENTE" || conta.status === "VENCIDO") && Number(conta.valorPago ?? 0) === 0;
 }
 
+/** Quanto o vencimento precisa andar para ser a despesa seguinte (o IPVA do outro ano, a próxima parcela), e não um acerto de data */
+const DIAS_DA_DESPESA_SEGUINTE = 28;
+
+/** O documento foi renovado: a conta dele já foi paga ou cancelada e o vencimento foi para a frente. Pede uma conta nova. */
+export function documentoRenovado(conta: { status: string; valorPago: unknown; dataVencimento: Date | null }, antes: DespesaDoDocumento | undefined, agora: DespesaDoDocumento): boolean {
+  if (!["PAGO_TOTAL", "CANCELADO"].includes(conta.status)) return false;
+  // Sem o documento de antes (ficou um tempo sem valor), vale o vencimento da conta
+  const era = antes?.vencimento ?? conta.dataVencimento;
+  return !!era && (agora.vencimento.getTime() - era.getTime()) / 86_400_000 >= DIAS_DA_DESPESA_SEGUINTE;
+}
+
+/**
+ * O que a conta em aberto muda com o documento: só o que mudou NELE. O valor, o vencimento ou a descrição que o
+ * Financeiro acertou na conta ficam, mesmo salvando o veículo depois por outro motivo (a quilometragem, uma foto).
+ */
+export function mudancasDaConta(conta: { valorTotal: unknown; dataVencimento: Date | null; descricao: string }, antes: DespesaDoDocumento | undefined, agora: DespesaDoDocumento) {
+  return {
+    ...(agora.valor !== antes?.valor && agora.valor !== Number(conta.valorTotal) && { valor: agora.valor }),
+    ...(agora.vencimento.getTime() !== antes?.vencimento.getTime() && agora.vencimento.getTime() !== conta.dataVencimento?.getTime() && { vencimento: agora.vencimento }),
+    ...(agora.descricao !== antes?.descricao && agora.descricao !== conta.descricao && { descricao: agora.descricao }),
+  };
+}
+
 /** O destaque do documento na ficha: vencido, vencendo nos dias da empresa, ou nada */
 export function avisoDoVencimento(venc: string | null | undefined, dias: number, hoje: string): "vencido" | "vencendo" | null {
   if (!venc) return null;

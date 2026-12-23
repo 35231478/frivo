@@ -175,6 +175,10 @@ export async function editarLicitacao(empresaId: string, id: string, d: Licitaca
 
 export async function excluirLicitacao(empresaId: string, id: string, usuarioId?: string | null): Promise<void> {
   await daEmpresa(empresaId, id);
+  // Como em Reabrir: excluir a ganha com pedidos apagava junto o consumo e o saldo da ata
+  if (await prisma.licitacaoPedido.count({ where: { empresaId, licitacaoId: id } })) {
+    throw new ErroLicitacao("A ata já tem pedidos. Exclua os pedidos para excluir a licitação.", 409);
+  }
   const era = await prisma.licitacao.findFirst({ where: { id, empresaId } });
   await prisma.licitacao.deleteMany({ where: { id, empresaId } });
   await registrarTrilha({ empresaId, usuarioId, grupo: "LICITACAO", acao: "Excluiu a licitação", nome: era?.numero, mudancas: era ? [`Órgão: ${era.orgao}`, `Objeto: ${era.objeto}`] : [] });

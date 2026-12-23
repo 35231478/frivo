@@ -171,7 +171,7 @@ describe.skipIf(!URL_PG)("o que o plano permite (PostgreSQL real)", () => {
     // Refazer o resumo é pedido da pessoa: conta
     await prisma.iaUso.create({ data: uso("uC2", true, "2027-01-06T12:00:00Z", "[os] resumo IA — refazer") });
     expect(await plano.iaNoTeste("eC")).toEqual({ usados: 2, limite: 2, fase: "acabou" });
-    const acabou = "Os 2 pedidos à Frivo IA do teste grátis acabaram. Para continuar, assine em Configurações › Plano e assinatura.";
+    const acabou = "Os 2 pedidos à Frivo IA do teste grátis acabaram. Para continuar, assine em Configurações › Plano e faturamento.";
     expect(await plano.conferirIaNoTeste("eC")).toBe(acabou);
     expect(await plano.avisoIaNoTeste("eC")).toBe(acabou);
     // Pela rota: recusa antes de chamar a IA (nada sai para a rede)
@@ -181,6 +181,11 @@ describe.skipIf(!URL_PG)("o que o plano permite (PostgreSQL real)", () => {
     delete process.env.ANTHROPIC_API_KEY;
     expect(r.status).toBe(429);
     expect((await r.json()).erro).toBe(acabou);
+    // Outro teste grátis dado depois: os pedidos feitos antes dele não gastam os pedidos deste
+    const { testeDesde } = await prisma.assinaturaFrivo.findUnique({ where: { empresaId: "eC" } });
+    await prisma.assinaturaFrivo.update({ where: { empresaId: "eC" }, data: { testeDesde: new Date("2027-01-08") } });
+    expect(await plano.iaNoTeste("eC")).toEqual({ usados: 0, limite: 2, fase: "livre" });
+    await prisma.assinaturaFrivo.update({ where: { empresaId: "eC" }, data: { testeDesde } });
     // Empresa sem assinatura e a do Essencial pago: sem esse limite
     expect([await plano.iaNoTeste("eLivre"), await plano.iaNoTeste("eE")]).toEqual([null, null]);
   });

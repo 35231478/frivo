@@ -152,6 +152,26 @@ describe.skipIf(!URL_PG)("importar receitas e despesas numa planilha só (Postgr
     expect((await enviar({ arquivo: arquivo(), etapa: "previa" })).status).toBe(401);
   });
 
+  it("o cliente cadastrado sem CPF nem CNPJ é achado pelo nome; dois com o mesmo nome pedem para escolher", async () => {
+    await prisma.cliente.createMany({ data: [
+      { id: "cS", empresaId: "e1", nome: "Condomínio Sol", tipoPessoa: "JURIDICA" },
+      { id: "cR1", empresaId: "e1", nome: "Padaria Real", tipoPessoa: "JURIDICA" }, { id: "cR2", empresaId: "e1", nome: "Padaria Real", tipoPessoa: "JURIDICA" },
+    ] });
+    const linha = (nome: string, doc = "", descricao = "Limpeza") => ["10/01/2027", "", "300,00", "Receitas de Serviços", descricao, nome, doc, "", ""];
+    // Com o CNPJ só na planilha, é o mesmo cliente: não nasce outro com o nome dele
+    const p = await enviar({ arquivo: arquivo([linha("condominio sol"), linha("Condomínio Sol", CNPJ_NOVO, "Visita")]), etapa: "previa" });
+    expect(p.json.faltam.pessoas).toEqual([]);
+    expect(p.json.linhas.map((l: any) => [l.status, l.erros])).toEqual([["criar", []], ["criar", []]]);
+    const r = await enviar({ arquivo: arquivo([linha("condominio sol"), linha("Condomínio Sol", CNPJ_NOVO, "Visita")]), etapa: "confirmar", criar: tudo(p.json) });
+    expect(r.json).toMatchObject({ receitas: 2, criados: { clientes: 0 } });
+    expect(await prisma.contaReceber.count({ where: { clienteId: "cS" } })).toBe(2);
+    expect((await prisma.cliente.findUnique({ where: { id: "cS" } })).cpfCnpj).toBeNull();
+
+    const d = await enviar({ arquivo: arquivo([linha("Padaria Real")]), etapa: "previa" });
+    expect(d.json.linhas[0].erros.join(" ")).toMatch(/há mais de um cliente com o nome “Padaria Real”/);
+    expect(d.json.faltam.pessoas).toEqual([]);
+  });
+
   it("o cliente novo respeita o que a empresa exige no cadastro; a conta de outra empresa não vale", async () => {
     await prisma.configuracao.create({ data: { empresaId: "e1", clienteEmailObrigatorio: true } });
     const p = await enviar({ arquivo: arquivo(), etapa: "previa", conta: "bX" });

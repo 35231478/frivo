@@ -683,7 +683,7 @@ async function comErrosDoProduto(fazer: () => Promise<Gravacao>): Promise<Gravac
   catch (e) {
     if (e instanceof ErroVariacao) return falha(e.status, e.message, "variacaoAtributos");
     if (e instanceof ErroEstoque) return falha(400, e.message, "quantidadeInicial");
-    if (colisaoDeSku(e)) return falha(409, "Este código acabou de ser usado em outro produto. Informar outro.", "sku");
+    if (colisaoDeSku(e)) return falha(409, "Este código acabou de ser usado em outro produto. Informe outro.", "sku");
     throw e;
   }
 }

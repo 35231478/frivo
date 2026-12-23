@@ -35,6 +35,8 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
 }) {
   const router = useRouter();
   const [alvos, setAlvos] = useState<Alvos | null>(null);
+  /** Na correção, tudo o que o pedido já cobre (não só a OS por onde a gaveta abriu) */
+  const [coberto, setCoberto] = useState<{ numeros: string[]; total: number } | null>(null);
   const [erroCarga, setErroCarga] = useState<string | null>(null);
   const [tentativa, setTentativa] = useState(0);
   const [numero, setNumero] = useState("");
@@ -55,7 +57,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
   useEffect(() => {
     if (!aberto) return;
     let vivo = true;
-    setAlvos(null); setErroCarga(null); setErro(null); setTentou(false); setLiberando(false); setMotivo(""); setAnexo(null); setCompartilhado(false);
+    setAlvos(null); setErroCarga(null); setErro(null); setTentou(false); setLiberando(false); setMotivo(""); setAnexo(null); setCoberto(null); setCompartilhado(false);
     const q = new URLSearchParams();
     if (alvo.osIds?.length) q.set("os", alvo.osIds.join(","));
     if (alvo.orcamentoIds?.length) q.set("orc", alvo.orcamentoIds.join(","));
@@ -66,6 +68,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
     ]).then(([a, p]) => {
       if (!vivo) return;
       setAlvos(a);
+      setCoberto(p?.ordens ? { numeros: [...p.ordens.map((o: { numero: string }) => o.numero), ...(p.orcamentos ?? []).map((o: { codigo: string }) => o.codigo)], total: p.total } : null);
       setNumero(p?.numero ?? ""); setData(p?.data ?? hoje()); setValor(p?.valor != null ? String(p.valor).replace(".", ",") : "");
       setObservacao(p?.observacao ?? ""); setAnexoAtual(p?.temAnexo ? `/api/pedidos-cliente/${pedidoId}/anexo?inline=1` : null);
       setCompartilhado(p?.podeEditar === false);
@@ -74,7 +77,8 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
   }, [aberto, chaveAlvo, pedidoId, tentativa]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const valorNum = lerValorPedido(valor);
-  const alerta = useMemo(() => (alvos && typeof valorNum === "number" && !Number.isNaN(valorNum) ? alertaValorPedido(valorNum, alvos.total) : null), [alvos, valorNum]);
+  const total = coberto?.total ?? alvos?.total ?? 0;
+  const alerta = useMemo(() => (alvos && typeof valorNum === "number" && !Number.isNaN(valorNum) ? alertaValorPedido(valorNum, total) : null), [alvos, valorNum, total]);
   const numeroOk = limparNumeroPedido(numero);
   const valorOk = valorNum === null || (!Number.isNaN(valorNum) && valorNum >= 0);
   const aguardando = (alvos?.itens ?? []).filter((i) => i.aguardando);
@@ -144,8 +148,8 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
             <div className="rounded-lg bg-surface-page px-3 py-2.5 text-sm space-y-1" data-pedido-cobre>
               {alvos.cliente && <p className="font-semibold text-ink">{alvos.cliente.nome}</p>}
               <p className="text-ink-muted">
-                {alvos.itens.map((i) => i.numero).join(", ")}
-                <span className="text-ink"> · Total {reais(alvos.total)}</span>
+                {(coberto?.numeros.length ? coberto.numeros : alvos.itens.map((i) => i.numero)).join(", ")}
+                <span className="text-ink"> · Total {reais(total)}</span>
               </p>
               {alvos.cliente && (alvos.cliente.comprasNome || alvos.cliente.comprasEmail || alvos.cliente.comprasTelefone) && (
                 <p className="text-xs text-ink-muted" data-contato-compras-gaveta>

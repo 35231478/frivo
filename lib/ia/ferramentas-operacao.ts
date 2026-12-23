@@ -12,8 +12,8 @@ import { comEscopo, soProprios } from "@/lib/escopo/proprios";
 import { dataBR, diaBR, ehTecnico, escopoOs, lista, nomeCli, podeCtx, t, textoCurto, type ContextoIA, type Ferramenta, type ItemListaIA } from "@/lib/ia/base";
 import { porNome } from "@/lib/ia/nomes-server";
 import { acharEquipamentosIA, lugarDoEquipamento, rotuloEquipamento } from "@/lib/ia/achar-equipamento-server";
-import { atividadesDoDia, lerDia } from "@/lib/operacao/atividades-do-dia-server";
-import { DIAS_SEMANA, faixasDoColaborador } from "@/lib/colaborador/jornada";
+import { lerDia } from "@/lib/operacao/atividades-do-dia-server";
+import { pessoasDoDia } from "@/lib/operacao/pessoas-do-dia-server";
 import { carregarHistoricoEquipamento } from "@/lib/equipamento-historico";
 import { contarSino } from "@/lib/alertas/sino-server";
 import { escopoDoSino, type EscopoDoSino } from "@/lib/alertas/sino";
@@ -36,30 +36,14 @@ async function livresNoDia(i: { dia?: string }, ctx: ContextoIA) {
   const agora = ctx.agora ?? new Date();
   const dia = i.dia ? lerDia(i.dia) : chaveDiaBR(agora);
   if (!dia) return { erro: "Data inválida." };
-  const [atividades, pessoas] = await Promise.all([
-    atividadesDoDia(ctx.empresaId, quemDe(ctx), dia, agora, { emCurso: true }),
-    prisma.tecnico.findMany({
-      where: { empresaId: ctx.empresaId, ativo: true, tipoEquipe: "CAMPO" },
-      select: { id: true, nome: true, statusColaborador: true, jornadaFaixas: true, jornadaEntrada: true, jornadaSaida: true, jornadaDias: true, jornadaEscala: true },
-    }),
-  ]);
-  const valem = atividades.filter((a) => a.situacao !== "CANCELADA");
-  const diaSemana = DIAS_SEMANA[(new Date(`${dia}T12:00:00Z`).getUTCDay() + 6) % 7];
   const href = `/linha-do-tempo?dia=${dia}`;
-  const livres: ItemListaIA[] = [], ocupados: ItemListaIA[] = [], fora: string[] = [];
-  for (const p of pessoas.sort(porNome)) {
-    const dele = valem.filter((a) => a.tecnicoIds.includes(p.id));
-    if (dele.length) {
-      const horas = dele.map((a) => (a.semHorario || !a.inicio ? "sem horário" : horaBR(new Date(a.inicio))));
-      ocupados.push({ rotulo: p.nome, detalhe: `${dele.length} ${dele.length === 1 ? "visita" : "visitas"}: ${horas.slice(0, 5).join(", ")} · ${[...new Set(dele.map((a) => a.numero))].slice(0, 4).join(", ")}`, href: dele.length === 1 ? `/ordens/${dele[0].osId}` : href });
-      continue;
-    }
-    if (p.statusColaborador === "FERIAS" || p.statusColaborador === "AFASTADO") { fora.push(`${p.nome} (${p.statusColaborador === "FERIAS" ? "férias" : "afastado"})`); continue; }
-    // Jornada cadastrada que não inclui o dia: folga. Com escala (12x36) ou sem jornada, o cadastro não diz: conta como livre
-    const faixas = p.jornadaEscala ? [] : faixasDoColaborador(p);
-    if (faixas.length && !faixas.some((f) => (f.dias as readonly string[]).includes(diaSemana))) { fora.push(`${p.nome} (não trabalha no dia)`); continue; }
-    livres.push({ rotulo: p.nome, detalhe: "Sem visita no dia", href });
-  }
+  const p = await pessoasDoDia(ctx.empresaId, quemDe(ctx), dia, agora, { emCurso: true });
+  const livres: ItemListaIA[] = p.livres.map((x) => ({ rotulo: x.nome, detalhe: "Sem visita no dia", href }));
+  const fora = p.fora.map((x) => `${x.nome} (${x.motivo})`);
+  const ocupados: ItemListaIA[] = p.ocupados.map(({ nome, visitas: dele }) => {
+    const horas = dele.map((a) => (a.semHorario || !a.inicio ? "sem horário" : horaBR(new Date(a.inicio))));
+    return { rotulo: nome, detalhe: `${dele.length} ${dele.length === 1 ? "visita" : "visitas"}: ${horas.slice(0, 5).join(", ")} · ${[...new Set(dele.map((a) => a.numero))].slice(0, 4).join(", ")}`, href: dele.length === 1 ? `/ordens/${dele[0].osId}` : href };
+  });
   return {
     ...lista(`Livres em ${diaBR(dia)}`, href, livres.length, livres, 20, undefined, ["técnico", "técnicos"]),
     ...(fora.length && { foraDoDia: fora.join("; ") }),

@@ -37,6 +37,7 @@ const rotasPublicas = [
   "/api/cron/push",  // agendador externo das notificações push (valida CRON_SECRET internamente)
   "/api/cron/arts",  // cron da renovação da ART (valida CRON_SECRET internamente)
   "/api/cron/orcamentos-a-fazer", // R5: cron do aviso de orçamento a fazer vencido (valida CRON_SECRET internamente)
+  "/api/cron/boletos-pendentes", // pedidos de boleto sem resposta, fila e novas tentativas (valida CRON_SECRET internamente)
   "/api/cron/conferir-boletos", // conferência diária dos boletos no banco (valida CRON_SECRET internamente)
   "/api/cron/municipios", // a tabela da lista nacional de municípios igual à do código (valida CRON_SECRET internamente)
   "/api/cron/ocorrencias", // A34: cron das ocorrências (etapas, escalonamento, lembretes e resumo; valida CRON_SECRET internamente)

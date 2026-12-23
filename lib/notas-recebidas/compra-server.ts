@@ -18,7 +18,7 @@ import { ErroNota, importarNota } from "@/lib/compras/notas";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 import { sincronizarNfeDestinadas, ErroPlugNotas } from "@/lib/nfse/plugnotas";
 import { lerChaves, MAX_CHAVES_REPROCESSAR, motivoNaoGerarCompra } from "@/lib/notas-recebidas/nfe";
-import { ErroRecebidas } from "@/lib/notas-recebidas/servidor";
+import { ErroRecebidas, SEM_LIGACAO } from "@/lib/notas-recebidas/servidor";
 
 /**
  * Liga a nota recebida desta chave à nota de compra (a que ainda não tem compra nem conta). Usado pelo importador
@@ -26,8 +26,8 @@ import { ErroRecebidas } from "@/lib/notas-recebidas/servidor";
  */
 export async function ligarCompraPelaChave(empresaId: string, chave: string, notaCompraId: string) {
   await prisma.notaRecebida.updateMany({
-    where: { empresaId, chave, notaCompraId: null, contaPagarId: null },
-    data: { notaCompraId, situacao: "IMPORTADA" },
+    where: { empresaId, chave, ...SEM_LIGACAO },
+    data: { notaCompraId, contaPagarId: null, situacao: "IMPORTADA" },
   });
 }
 
@@ -56,12 +56,12 @@ export async function categoriaSugerida(empresaId: string, notaId: string): Prom
 export async function gerarCompra(empresaId: string, notaId: string, usuarioId: string | null, marcar?: MarcarSemCampo | null, escolha: EscolhaDaCompra = {}): Promise<ResultadoCompra> {
   const n = await prisma.notaRecebida.findFirst({
     where: { id: notaId, empresaId },
-    select: { id: true, tipo: true, chave: true, xml: true, xmlCompleto: true, situacaoFiscal: true, notaCompraId: true, contaPagarId: true },
+    select: { id: true, tipo: true, chave: true, xml: true, xmlCompleto: true, situacaoFiscal: true, notaCompraId: true, contaPagar: { select: { status: true } } },
   });
   if (!n) throw new ErroRecebidas("Nota não encontrada. Atualize a página.", 404);
   if (n.tipo !== "NFE") throw new ErroRecebidas("Só a NF-e vira nota de compra. A NFS-e gera a conta a pagar.", 409);
   const motivo = motivoNaoGerarCompra({
-    cancelada: n.situacaoFiscal === "CANCELADA", temXml: n.xmlCompleto && !!n.xml, temCompra: !!n.notaCompraId, temConta: !!n.contaPagarId,
+    cancelada: n.situacaoFiscal === "CANCELADA", temXml: n.xmlCompleto && !!n.xml, temCompra: !!n.notaCompraId, temConta: !!n.contaPagar && n.contaPagar.status !== "CANCELADO",
   });
   if (motivo) throw new ErroRecebidas(motivo, 409);
 
@@ -85,8 +85,8 @@ export async function gerarCompra(empresaId: string, notaId: string, usuarioId: 
     } else throw e;
   }
   const pegou = await prisma.notaRecebida.updateMany({
-    where: { id: n.id, empresaId, notaCompraId: null, contaPagarId: null },
-    data: { notaCompraId, situacao: "IMPORTADA" },
+    where: { id: n.id, empresaId, ...SEM_LIGACAO },
+    data: { notaCompraId, contaPagarId: null, situacao: "IMPORTADA" },
   });
   // O importador já liga pela chave, e outra chamada pode ter ligado primeiro (à mesma compra, pela chave única)
   if (pegou.count !== 1) {

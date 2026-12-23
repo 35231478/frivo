@@ -115,7 +115,7 @@ function useContagem(contagemId: string) {
       if (await sincronizar()) return true;
       await new Promise((r) => setTimeout(r, 0));
     }
-    toast(online ? "Ainda há itens para enviar. Tente de novo." : "Sem sinal: os itens contados estão no aparelho. Concluir com sinal.", "erro");
+    toast(online ? "Ainda há itens para enviar. Tente de novo." : "Sem sinal: os itens contados estão no aparelho. Conclua quando houver sinal.", "erro");
     return false;
   }
   const esquecer = () => { try { localStorage.removeItem(chaveFila(contagemId)); localStorage.removeItem(chaveDados(contagemId)); } catch { /* nada */ } };

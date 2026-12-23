@@ -211,6 +211,23 @@ describe.skipIf(!URL_PG)("Contas a pagar — importar despesas por planilha (Pos
     expect(pv.json.analise.resumo).toMatchObject({ criar: 1, erros: 0 });
   });
 
+  it("a despesa importada em atraso, que só foi marcada como vencida, continua podendo ser desfeita; a editada na tela fica", async () => {
+    const r = await importar(csv([CAB, L({ descricao: "Vencida", vencimento: "10/11/2026" }), L({ descricao: "Editada", vencimento: "10/11/2026" })]));
+    expect(r.json.criados).toBe(2);
+    await prisma.$executeRaw`UPDATE importacao_lotes SET criado_em = criado_em - interval '1 day'`;
+    // Abrir Contas a pagar (ou o Painel) marca as vencidas
+    await prisma.contaPagar.updateMany({ where: { empresaId: "e1", status: "PENDENTE" }, data: { status: "VENCIDO" } });
+    const editada = await prisma.contaPagar.findFirst({ where: { descricao: "Editada" } });
+    await prisma.contaPagarEvento.create({ data: { empresaId: "e1", contaPagarId: editada.id, tipo: "EDITADA", detalhe: "Valor", usuarioId: "u1" } });
+
+    const lote = await prisma.importacaoLote.findFirst({ where: { entidade: "despesas" } });
+    const p = (await previaDesfazer(lote.id)).json;
+    expect(p.apagar.map((x: any) => x.rotulo)).toEqual([expect.stringMatching(/Vencida/)]);
+    expect(p.ficam.map((x: any) => x.rotulo)).toEqual([expect.stringMatching(/Editada/)]);
+    expect((await desfazer(lote.id)).json).toMatchObject({ apagados: 1 });
+    expect((await prisma.contaPagar.findFirst({ where: { descricao: "Vencida" } })).status).toBe("CANCELADO");
+  });
+
   it("permissão: sem Financeiro › Fluxo de caixa = 403; módulo Financeiro desligado não importa", async () => {
     logar(montarPermissoes({ financeiro: ["visualizar", "contasReceber"] }));
     const planilha = csv([CAB, L()]);

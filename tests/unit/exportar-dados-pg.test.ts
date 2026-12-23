@@ -260,6 +260,53 @@ describe.skipIf(!URL_PG)("Exportar dados da empresa — PostgreSQL real", () => 
       expect(p).toMatchObject({ numero: "CP-A", fornecedor: "Fornecedor EMPRESA-A", valor: "80,00", valor_pago: "30,00", saldo: "50,00", id_sistema: "e1-cp" });
     });
 
+    // Caçada de defeitos (16ª volta): a planilha soma como a tela e abre certo no Excel
+    it("parcelada: uma linha por parcela, sem o lançamento, com o documento dele; a pagar com categoria, centro, conta e parcela", async () => {
+      const e = "e1", dia = new Date("2026-04-10T12:00:00Z");
+      await prisma.categoriaFinanceira.createMany({ data: [{ id: "cz-1", empresaId: e, nome: "Peças Z", tipo: "DESPESA" }, { id: "cz-2", empresaId: e, nome: "Frete Z", tipo: "DESPESA" }] });
+      await prisma.centroCusto.create({ data: { id: "cz-cc", empresaId: e, nome: "Obra Z" } });
+      await prisma.contaBancaria.create({ data: { id: "cz-cb", empresaId: e, nome: "Conta Z" } });
+      await prisma.fornecedor.create({ data: { id: "cz-f", empresaId: e, nome: "Fornecedor Z", documento: "11444777000161" } });
+      await prisma.cliente.create({ data: { id: "cz-cli", empresaId: e, nome: "Cliente Z", cpfCnpj: "09031234000109", tipoPessoa: "JURIDICA" } });
+      const cr = (id: string, d: object) => prisma.contaReceber.create({ data: { id, empresaId: e, clienteId: "cz-cli", numero: id.toUpperCase(), descricao: "Venda Z", valor: 100, status: "A_RECEBER", dataVencimento: dia, ...d } });
+      await cr("cz-lan", { valor: 200, status: "PARCELADO", parcelaTotal: 2, contratoId: "e1-ctr" });
+      await cr("cz-p1", { lancamentoId: "cz-lan", parcelaNumero: 1, parcelaTotal: 2, centroCustoId: "cz-cc", contaBancariaId: "cz-cb" });
+      await cr("cz-p2", { lancamentoId: "cz-lan", parcelaNumero: 2, parcelaTotal: 2 });
+      const cp = (id: string, d: object) => prisma.contaPagar.create({ data: { id, empresaId: e, numero: id.toUpperCase(), fornecedor: "Nome antigo", fornecedorId: "cz-f", descricao: "Compra Z", valorTotal: 100, saldoRestante: 100, dataVencimento: dia, ...d } });
+      await cp("cz-cp1", { parcelaNumero: 1, parcelaTotal: 3, categoriaId: "cz-1", centroCustoId: "cz-cc", contaBancariaId: "cz-cb", dataCompetencia: new Date("2026-04-01T00:00:00Z") });
+      await cp("cz-cp2", { status: "CANCELADO", rateios: { create: [{ empresaId: e, categoriaId: "cz-1", valor: 60, percentual: 60, ordem: 0 }, { empresaId: e, categoriaId: "cz-2", valor: 40, percentual: 40, ordem: 1 }] } });
+      try {
+        logar("e1-admin", e);
+        const { arquivos: a } = await baixarTudo("financeiro");
+        const rs = comoObjetos(a["18-contas-receber.csv"]).filter((r) => r.cliente === "Cliente Z");
+        expect(rs.map((r) => [r.numero, r.valor, r.parcela, r.contrato, r.cliente_cnpj_cpf])).toEqual([
+          ["CZ-P1", "100,00", "1 de 2", "CT-EMPRESA-A", "09.031.234/0001-09"], ["CZ-P2", "100,00", "2 de 2", "CT-EMPRESA-A", "09.031.234/0001-09"],
+        ]);
+        expect(rs[0]).toMatchObject({ centro_custo: "Obra Z", conta_financeira: "Conta Z" });
+        const ps = comoObjetos(a["19-contas-pagar.csv"]).filter((r) => r.descricao === "Compra Z");
+        expect(ps[0]).toMatchObject({ fornecedor: "Fornecedor Z", fornecedor_cnpj: "11.444.777/0001-61", parcela: "1 de 3", categoria: "Peças Z", centro_custo: "Obra Z", conta_financeira: "Conta Z", competencia: "01/04/2026" });
+        expect(ps[1]).toMatchObject({ situacao: "Cancelado", saldo: "0,00", categoria: "2 categorias", rateio: "Peças Z: 60,00 (60%); Frete Z: 40,00 (40%)" });
+        const { arquivos: c } = await baixarTudo("cadastros");
+        expect(comoObjetos(c["01-clientes.csv"]).find((x) => x.nome === "Cliente Z")).toMatchObject({ cnpj_cpf: "09.031.234/0001-09" });
+      } finally {
+        await prisma.contaReceber.deleteMany({ where: { id: { startsWith: "cz-p" } } });
+        await prisma.contaReceber.deleteMany({ where: { id: { startsWith: "cz-" } } });
+        await prisma.contaPagar.deleteMany({ where: { id: { startsWith: "cz-" } } });
+        for (const [m, id] of [["fornecedor", "cz-f"], ["cliente", "cz-cli"], ["contaBancaria", "cz-cb"], ["centroCusto", "cz-cc"]]) await prisma[m].deleteMany({ where: { id } });
+        await prisma.categoriaFinanceira.deleteMany({ where: { id: { startsWith: "cz-" } } });
+        await prisma.exportacaoDados.deleteMany({});
+      }
+    });
+
+    it("dois pedidos juntos: só um entra", async () => {
+      const { pedirExportacao } = await import("@/lib/exportacao/segundo-plano");
+      const o = { empresaId: "e1", usuario: { id: "e1-admin", nome: "Admin" }, parte: "tudo" as const, comFotos: false };
+      const r = await Promise.allSettled([1, 2, 3, 4].map(() => pedirExportacao(o)));
+      expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+      expect(await prisma.exportacaoDados.count({ where: { empresaId: "e1", situacao: "NA_FILA" } })).toBe(1);
+      await prisma.exportacaoDados.deleteMany({});
+    });
+
     it("medições e NFS-e da empresa", () => {
       const ms = comoObjetos(arquivos["20-medicoes.csv"]);
       expect(ms).toHaveLength(1);

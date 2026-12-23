@@ -106,12 +106,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
           nome: d.nome,
           arquivoUrl: d.arquivoUrl,
           dataVencimento: d.dataVencimento ? new Date(d.dataVencimento) : null,
-          ...extrasDoDocumento(d.tipo, extras[i], contasDoVeiculo),
+          ...extrasDoDocumento(d.tipo, extras[i], new Set(contasDoVeiculo.keys())),
         })),
       },
     },
   });
-  const despesas = await sincronizarDespesasDoVeiculo(id, empresaId).catch((e) => { console.error("[veiculos] despesas", e); return null; });
+  const despesas = await sincronizarDespesasDoVeiculo(id, empresaId, contasDoVeiculo).catch((e) => { console.error("[veiculos] despesas", e); return null; });
 
   if (virandoInativo) {
     const u = session.user!;

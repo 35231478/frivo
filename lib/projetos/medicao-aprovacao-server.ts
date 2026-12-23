@@ -28,7 +28,7 @@ import {
   saldoLinha, textoPeriodo, tituloMedicao, valorContratadoLinha, type CanalEnvioMedicao, type SituacaoMedicao,
 } from "@/lib/projetos/medicao";
 import { ErroProjeto, MSG_PROJETO_INATIVO, enviarDocumento, registrar, type QuemFez } from "@/lib/projetos/servidor";
-import { MSG_MEDICAO_NAO_ENCONTRADA, fracaoExecutadaAte } from "@/lib/projetos/medicao-server";
+import { MSG_MEDICAO_NAO_ENCONTRADA, atualizarRascunhos, atualizarRascunhosDaObra, fracaoExecutadaAte, travar } from "@/lib/projetos/medicao-server";
 import { faturarMedicao } from "@/lib/projetos/medicao-financeiro-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { textoEnvioDiario, type DiaCliente } from "@/lib/projetos/diario";
@@ -65,6 +65,8 @@ async function evento(db: Tx | typeof prisma, empresaId: string, medicaoId: stri
  * (escolhido neste envio), o link leva as opções assinadas; o diário é sempre o do período da medição.
  */
 export async function enviarMedicao(empresaId: string, projetoId: string, medicaoId: string, canal: CanalEnvioMedicao, origem: string, quem: QuemFez, agora = new Date(), opcoes: { diario?: boolean; anotacoes?: boolean } = {}) {
+  // O rascunho vai com a retenção, a entrada e o acumulado de agora, os que a tela mostra
+  await atualizarRascunhosDaObra(empresaId, projetoId);
   const m = await medicaoDaObra(prisma, empresaId, projetoId, medicaoId);
   if (!podeEnviarMedicao(m.situacao)) throw new ErroProjeto(null, MSG_NAO_ENVIA, 409);
   if (Number(m.valorBruto) <= 0) throw new ErroProjeto(null, MSG_NADA_MEDIDO);
@@ -93,7 +95,9 @@ export async function enviarMedicao(empresaId: string, projetoId: string, medica
   if (!erroEmail) {
     await prisma.$transaction(async (tx) => {
       if (m.situacao === "RASCUNHO") {
-        await tx.projetoMedicao.update({ where: { id: m.id }, data: { situacao: "ENVIADA", enviadaEm: agora } });
+        await travar(tx, projetoId);
+        const n = await tx.projetoMedicao.updateMany({ where: { id: m.id, situacao: "RASCUNHO" }, data: { situacao: "ENVIADA", enviadaEm: agora } });
+        if (!n.count) throw new ErroProjeto(null, MSG_NAO_ENVIA, 409); // cancelada ou aprovada noutra aba neste instante
         await registrar(tx, empresaId, projetoId, quem, "MEDICAO", `${tituloMedicao(m.numero)} enviada ao cliente: ${reais(Number(m.valorLiquido))}${comDiario ? `, ${comDiario}` : ""}.`);
       }
       const detalhes = comDiario ? (detalhe ? `${detalhe} · ${comDiario}` : `${comDiario.charAt(0).toUpperCase()}${comDiario.slice(1)}`) : detalhe;
@@ -117,7 +121,9 @@ export async function aprovarNoEscritorio(empresaId: string, projetoId: string, 
   const doc = await enviarDocumento(empresaId, projetoId, { tipo: "OUTRO", descricao: `Aprovação da ${tituloMedicao(m.numero).toLowerCase()}` }, arquivo, quem);
   const temFinanceiro = await temModulo(empresaId, "financeiro");
   return prisma.$transaction(async (tx) => {
+    await travar(tx, projetoId);
     // Atômico: só aprova se ainda está como estava (dois cliques ou outra aba não aprovam duas vezes)
+    if (m.situacao === "RASCUNHO") await atualizarRascunhos(tx, empresaId, projetoId);
     const n = await tx.projetoMedicao.updateMany({
       where: { id: m.id, situacao: m.situacao },
       data: { situacao: "APROVADA", aprovadaEm: agora, aprovacaoOrigem: "ESCRITORIO", aprovadoPorNome: d.nome, aprovacaoDocumentoId: doc.id },
@@ -139,8 +145,10 @@ export async function recusarNoEscritorio(empresaId: string, projetoId: string, 
   const m = await medicaoDaObra(prisma, empresaId, projetoId, medicaoId);
   if (!podeRecusarMedicao(m.situacao)) throw new ErroProjeto(null, MSG_NAO_RECUSA, 409);
   return prisma.$transaction(async (tx) => {
+    await travar(tx, projetoId);
     const n = await tx.projetoMedicao.updateMany({ where: { id: m.id, situacao: "ENVIADA" }, data: { situacao: "RASCUNHO", recusadaEm: agora, recusaMotivo: motivo } });
     if (!n.count) throw new ErroProjeto(null, MSG_NAO_RECUSA, 409);
+    await atualizarRascunhos(tx, empresaId, projetoId);
     await evento(tx, empresaId, m.id, quem, "Registrou a recusa do cliente", `Motivo: ${motivo}`);
     await registrar(tx, empresaId, projetoId, quem, "MEDICAO", `${tituloMedicao(m.numero)} recusada pelo cliente: volta a rascunho. Motivo: ${motivo}`);
     return { ok: true };
@@ -166,6 +174,7 @@ export async function aprovarPeloLink(token: string, d: { nome: string; document
   // a empresa vem do próprio registro (rota pública)
   const temFinanceiro = await temModulo(m.empresaId, "financeiro");
   return prisma.$transaction(async (tx) => {
+    await travar(tx, m.projetoId);
     const n = await tx.projetoMedicao.updateMany({
       where: { id: m.id, situacao: "ENVIADA" },
       data: { situacao: "APROVADA", aprovadaEm: agora, aprovacaoOrigem: "LINK", aprovadoPorNome: d.nome, aprovadoPorDocumento: d.documento, assinaturaUrl: d.assinaturaUrl },
@@ -186,8 +195,10 @@ export async function recusarPeloLink(token: string, d: { nome: string | null; m
   if (!m || !m.projeto.ativo) throw new ErroProjeto(null, MSG_LINK_INDISPONIVEL, 404);
   if (await medicaoObraVencidaNoLink(token)) throw new ErroProjeto(null, MSG_LINK_VENCIDO, 410);
   return prisma.$transaction(async (tx) => {
+    await travar(tx, m.projetoId);
     const n = await tx.projetoMedicao.updateMany({ where: { id: m.id, situacao: "ENVIADA" }, data: { situacao: "RASCUNHO", recusadaEm: agora, recusaMotivo: d.motivo } });
     if (!n.count) throw new ErroProjeto(null, MSG_LINK_INDISPONIVEL, 409);
+    await atualizarRascunhos(tx, m.empresaId, m.projetoId);
     const quem = { usuarioId: null, usuarioNome: d.nome ?? "Cliente" };
     await evento(tx, m.empresaId, m.id, quem, "Recusou pelo link", `Motivo: ${d.motivo}${d.ip ? ` IP ${d.ip}.` : ""}`);
     await tx.projetoHistorico.create({ data: { empresaId: m.empresaId, projetoId: m.projetoId, usuarioId: null, usuarioNome: quem.usuarioNome, acao: "MEDICAO", detalhes: `${tituloMedicao(m.numero)} recusada pelo cliente no link: volta a rascunho. Motivo: ${d.motivo}` } });
