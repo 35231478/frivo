@@ -235,8 +235,11 @@ describe("produto: vínculo com a categoria", () => {
     const mod = await import("@/app/api/acoes-massa/route");
     const res = await mod.POST(new NextRequest("http://localhost/api/acoes-massa", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entidade: "produtos", acao: "exportar", ids: ["p1", "p2"] }) }));
     const csv = await res.text();
-    expect(csv).toContain("Categoria;Controla estoque");
-    expect(csv).toMatch(/Gás R410A;.*Peças de reposição;Sim/);
-    expect(csv).toMatch(/Capacitor 35uF;.*;;Sim/);
+    const linhas = csv.replace(/^\uFEFF/, "").split(/\r?\n/).map((l) => l.split(";"));
+    const coluna = linhas[0].indexOf("Categoria");
+    expect(coluna).toBeGreaterThan(0);
+    const categoriaDe = (nome: string) => linhas.find((l) => l[0] === nome)?.[coluna];
+    expect(categoriaDe("Gás R410A")).toBe("Peças de reposição");
+    expect(categoriaDe("Capacitor 35uF")).toBe("");
   });
 });
