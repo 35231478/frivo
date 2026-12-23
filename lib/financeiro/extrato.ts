@@ -249,11 +249,19 @@ const ordemLinha = (a: LinhaExtrato, b: LinhaExtrato) =>
 export function montarExtrato(p: {
   contas: ContaDoExtrato[]; realizados: Movimento[]; abertos: LinhaExtrato[];
   dias: { de: string | null; ate: string | null }; escolhidas: ReadonlySet<string>;
+  /**
+   * Os realizados de ANTES do período já somados por conta e dia (lib/financeiro/movimentos-server ›
+   * movimentosSomadosPorDia): só entram no saldo anterior, então não precisam vir um a um
+   */
+  anteriores?: Pick<Movimento, "tipo" | "valor" | "dia" | "contaBancariaId">[];
 }): Extrato {
   const { contas, dias, escolhidas } = p;
   const escolhida = (contaBancariaId: string | null) => escolhidas.has(contaBancariaId ?? CONTA_EM_BRANCO);
   const todas = [...p.realizados.map(linhaRealizada), ...p.abertos];
-  const doSaldo = todas.filter(entraNoSaldo).map((l) => ({ tipo: l.tipo, valor: l.valor, dia: l.dia, contaBancariaId: l.contaBancariaId }));
+  const doSaldo = [
+    ...(p.anteriores ?? []),
+    ...todas.filter(entraNoSaldo).map((l) => ({ tipo: l.tipo, valor: l.valor, dia: l.dia, contaBancariaId: l.contaBancariaId })),
+  ];
   const somaEscolhidas = (dia: string) => {
     const s = saldosNoDia(contas, doSaldo, dia);
     return somaSaldos([...contas.filter((c) => escolhidas.has(c.id)).map((c) => s.porConta.get(c.id) ?? 0), escolhidas.has(CONTA_EM_BRANCO) ? s.emBranco : 0]);

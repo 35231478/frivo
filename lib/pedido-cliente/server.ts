@@ -380,6 +380,20 @@ export async function travaFaturarOs(empresaId: string, osId: string) {
   return o ? travaFaturar([situacaoDaOs(o)]) : null;
 }
 
+/**
+ * O mesmo de `travaFaturarOs` para muitas OS de uma vez (o "A faturar" da empresa grande tem milhares): uma consulta
+ * por lote no lugar de uma por OS. OS de outra empresa ou inexistente: null, como na de uma OS só.
+ */
+export async function travasFaturarOs(empresaId: string, osIds: string[]): Promise<Map<string, string | null>> {
+  const saida = new Map<string, string | null>();
+  const unicos = [...new Set(osIds)];
+  for (let i = 0; i < unicos.length; i += 5000) {
+    const oss = await prisma.ordemServico.findMany({ where: { id: { in: unicos.slice(i, i + 5000) }, empresaId }, select: SELECT_PEDIDO_OS });
+    for (const o of oss) saida.set(o.id, travaFaturar([situacaoDaOs(o)]));
+  }
+  return saida;
+}
+
 export async function travaFaturarOrcamento(empresaId: string, orcamentoId: string) {
   const o = await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: SELECT_PEDIDO_ORCAMENTO });
   return o ? travaFaturar([situacaoDoOrcamento(o)]) : null;

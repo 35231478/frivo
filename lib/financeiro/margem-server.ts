@@ -40,37 +40,8 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   const noPeriodo = (dia: string) => dia >= de && dia <= ate;
   const larga = faixaLarga(de, ate);
 
-  /* ── A receita: as contas do período e as retenções somadas de volta ── */
-  const [competencia, retencoes] = await Promise.all([
-    competenciaDaEmpresa(empresaId, { de, ate }, agora, db),
-    retencoesDoPeriodo(empresaId, { de, ate }, agora, db),
-  ]);
-  const receitas = competencia.todas.filter((l) => l.lista === "receber");
-  const retido = new Map<string, number>();
-  for (const r of retencoes) retido.set(r.contaId, r2((retido.get(r.contaId) ?? 0) + r.total));
-  const contas = receitas.length ? await db.contaReceber.findMany({
-    where: { empresaId, id: { in: receitas.map((l) => l.contaId) } },
-    select: { id: true, medicaoId: true, orcamentoId: true, contratoId: true, projetoId: true, medicao: { select: { contratoId: true } } },
-  }) : [];
-  const origem = new Map(contas.map((c) => [c.id, c]));
-  const medicaoIds = [...new Set(contas.flatMap((c) => (c.medicaoId ? [c.medicaoId] : [])))];
-  const itens = medicaoIds.length ? await db.medicaoItem.findMany({
-    where: { medicaoId: { in: medicaoIds }, medicao: { empresaId } },
-    select: { medicaoId: true, ordemServicoId: true, orcamentoId: true, valorTotal: true },
-  }) : [];
-  // A OS do orçamento (a que ele gerou): o item da fatura e a conta do orçamento apontam para o orçamento
-  const orcamentos = [...new Set([...itens.flatMap((i) => (i.orcamentoId && !i.ordemServicoId ? [i.orcamentoId] : [])), ...contas.flatMap((c) => (c.orcamentoId && !c.medicaoId ? [c.orcamentoId] : []))])];
-  const osDoOrcamento = new Map((orcamentos.length ? await db.ordemServico.findMany({
-    where: { empresaId, orcamentoOrigemId: { in: orcamentos } }, select: { id: true, orcamentoOrigemId: true },
-  }) : []).map((o) => [o.orcamentoOrigemId!, o.id]));
-  const itensDaFatura = new Map<string, { os: string | null; valor: number }[]>();
-  for (const i of itens) {
-    const os = i.ordemServicoId ?? (i.orcamentoId ? osDoOrcamento.get(i.orcamentoId) ?? null : null);
-    itensDaFatura.set(i.medicaoId, [...(itensDaFatura.get(i.medicaoId) ?? []), { os, valor: Number(i.valorTotal) }]);
-  }
-
-  /* ── Os custos do período ── */
-  const [saidas, atividades, despesas, notas, pagar] = await Promise.all([
+  /* ── Os custos do período: não dependem da receita, então já saem junto com ela (as mesmas consultas) ── */
+  const custos = Promise.all([
     // Cada saída (e estorno) para uma OS, com o custo (a mesma regra do custo real da obra)
     movimentosDasOs(db, empresaId, { faixa: larga }),
     db.atividadeOs.findMany({
@@ -102,6 +73,38 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
       select: { projetoId: true, valorTotal: true, dataCompetencia: true, dataVencimento: true, criadoEm: true, notaCompraId: true, reembolsoTipo: true, tecnicoId: true },
     }),
   ]);
+  custos.catch(() => {}); // se a receita falhar antes, o erro dos custos não fica solto (o await abaixo ainda o lança)
+
+  /* ── A receita: as contas do período e as retenções somadas de volta ── */
+  const [competencia, retencoes] = await Promise.all([
+    competenciaDaEmpresa(empresaId, { de, ate }, agora, db),
+    retencoesDoPeriodo(empresaId, { de, ate }, agora, db),
+  ]);
+  const receitas = competencia.todas.filter((l) => l.lista === "receber");
+  const retido = new Map<string, number>();
+  for (const r of retencoes) retido.set(r.contaId, r2((retido.get(r.contaId) ?? 0) + r.total));
+  const contas = receitas.length ? await db.contaReceber.findMany({
+    where: { empresaId, id: { in: receitas.map((l) => l.contaId) } },
+    select: { id: true, medicaoId: true, orcamentoId: true, contratoId: true, projetoId: true, medicao: { select: { contratoId: true } } },
+  }) : [];
+  const origem = new Map(contas.map((c) => [c.id, c]));
+  const medicaoIds = [...new Set(contas.flatMap((c) => (c.medicaoId ? [c.medicaoId] : [])))];
+  const itens = medicaoIds.length ? await db.medicaoItem.findMany({
+    where: { medicaoId: { in: medicaoIds }, medicao: { empresaId } },
+    select: { medicaoId: true, ordemServicoId: true, orcamentoId: true, valorTotal: true },
+  }) : [];
+  // A OS do orçamento (a que ele gerou): o item da fatura e a conta do orçamento apontam para o orçamento
+  const orcamentos = [...new Set([...itens.flatMap((i) => (i.orcamentoId && !i.ordemServicoId ? [i.orcamentoId] : [])), ...contas.flatMap((c) => (c.orcamentoId && !c.medicaoId ? [c.orcamentoId] : []))])];
+  const osDoOrcamento = new Map((orcamentos.length ? await db.ordemServico.findMany({
+    where: { empresaId, orcamentoOrigemId: { in: orcamentos } }, select: { id: true, orcamentoOrigemId: true },
+  }) : []).map((o) => [o.orcamentoOrigemId!, o.id]));
+  const itensDaFatura = new Map<string, { os: string | null; valor: number }[]>();
+  for (const i of itens) {
+    const os = i.ordemServicoId ?? (i.orcamentoId ? osDoOrcamento.get(i.orcamentoId) ?? null : null);
+    itensDaFatura.set(i.medicaoId, [...(itensDaFatura.get(i.medicaoId) ?? []), { os, valor: Number(i.valorTotal) }]);
+  }
+
+  const [saidas, atividades, despesas, notas, pagar] = await custos;
   const atividadesNoPeriodo = atividades.filter((a) => noPeriodo(chaveDiaBR(a.concluidaEm!)));
 
   /* ── A OS de cada coisa: a obra (ProjetoOs) e o contrato dela ── */

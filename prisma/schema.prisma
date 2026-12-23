@@ -3690,6 +3690,7 @@ model AtividadeOs {
   @@index([equipeId])
   @@index([veiculoId])
   @@index([empresaId, dataAgendada])
+  @@index([empresaId, status])
   @@index([planoVisitasId])
   @@index([atividadeAnteriorId])
   @@map("atividades_os")
