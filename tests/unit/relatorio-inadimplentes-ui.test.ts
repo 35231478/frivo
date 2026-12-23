@@ -53,7 +53,7 @@ const brl = (s: string) => s.replace(/ /g, " ");
 describe("Análise de inadimplentes: a tela", () => {
   it("título, a data da posição, o resumo, as faixas e os clientes (quem mais deve primeiro) com o total", async () => {
     await montar();
-    expect(txt($("h1"))).toBe("Análise de inadimplentes");
+    expect(txt($("h1"))).toBe("Inadimplentes");
     expect(txt($("[data-posicao]"))).toContain("11/12/2026");
     expect(brl(txt($("[data-numero=total]")))).toContain("R$ 3.500,00");
     expect(txt($("[data-numero=clientes]"))).toContain("2");
@@ -70,10 +70,12 @@ describe("Análise de inadimplentes: a tela", () => {
     expect($("[data-cliente-inadimplente=a] [data-vencidas-cliente]")!.getAttribute("href")).toBe("/financeiro/contas-receber?clienteId=a&card=VENCIDO&periodo=todos");
   });
 
-  it("o cliente abre as contas dele, a mais antiga primeiro, e cada uma abre a conta; Expandir tudo e Recolher tudo", async () => {
+  it("os clientes já vêm abertos, a conta mais antiga primeiro, e cada uma abre a conta; fechar um, Recolher e Expandir tudo", async () => {
     await montar();
-    expect($$("[data-parcela-vencida]")).toHaveLength(0);
-    await clicar($("[data-cliente-inadimplente=a] [data-abrir-cliente]"));
+    expect($$("[data-parcela-vencida]").map((e) => e.getAttribute("data-parcela-vencida"))).toEqual(["cr-3", "cr-2", "cr-1"]);
+    expect(txt($("[data-expandir-todos]"))).toBe("Recolher tudo");
+    await clicar($("[data-cliente-inadimplente=b] [data-abrir-cliente]"));
+    expect(txt($("[data-expandir-todos]"))).toBe("Expandir tudo");
     expect($$("[data-parcela-vencida]").map((e) => e.getAttribute("data-parcela-vencida"))).toEqual(["cr-2", "cr-1"]);
     expect($("[data-parcela-vencida=cr-2] [data-abrir-conta]")!.getAttribute("href")).toBe("/financeiro/contas-receber?conta=cr-2");
     expect(txt($("[data-parcela-vencida=cr-2]"))).toContain("01/10/2026");
