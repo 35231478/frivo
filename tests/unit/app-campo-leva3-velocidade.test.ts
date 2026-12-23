@@ -71,7 +71,15 @@ describe("alvos de toque ≥ 44 px nos ícones pequenos compartilhados", () => {
     const s = ler(arquivo);
     const i = s.indexOf(ancora);
     expect(i, ancora).toBeGreaterThan(-1);
-    const m = s.slice(i, i + 600).match(/before:-inset-(?:\[(\d+)px\]|(\d+))/);
+    const trecho = s.slice(i, i + 600);
+    // A ⓘ leva a área de toque numa classe própria do globals.css (.alvo-dica, só na tela de toque): o "@" da variante
+    // arbitrária ia parar no HTML do app
+    if (/\balvo-dica\b/.test(trecho)) {
+      const css = ler("app/globals.css").match(/@media \(pointer: coarse\) \{ \.alvo-dica::before \{ inset: -(\d+)px; \} \}/);
+      expect(css, "app/globals.css: .alvo-dica").toBeTruthy();
+      return Number(css![1]);
+    }
+    const m = trecho.match(/before:-inset-(?:\[(\d+)px\]|(\d+))/);
     expect(m, `${arquivo}: hitbox`).toBeTruthy();
     return m![1] ? Number(m![1]) : Number(m![2]) * 4;
   };

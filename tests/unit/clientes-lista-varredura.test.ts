@@ -30,8 +30,10 @@ describe("telefone da lista", () => {
 
 describe("filtro da lista de clientes", () => {
   it("padrão: só os ativos; \"Mostrar inativos\": só os inativos", () => {
-    expect(whereClientes("e1", {}).where).toEqual({ empresaId: "e1", ativo: true });
-    expect(whereClientes("e1", { inativos: "1" }).where).toEqual({ empresaId: "e1", ativo: false });
+    // e a aba (tela única, lib/clientes/perfis): Clientes por padrão, com a etiqueta Cliente
+    expect(whereClientes("e1", {}).where).toEqual({ empresaId: "e1", ativo: true, AND: [{ perfilCliente: { not: false } }] });
+    expect(whereClientes("e1", { inativos: "1" }).where).toEqual({ empresaId: "e1", ativo: false, AND: [{ perfilCliente: { not: false } }] });
+    expect(whereClientes("e1", { perfil: "todos" }).where.AND).toEqual([{ OR: [{ perfilCliente: { not: false } }, { fornecedor: { is: { perfilFornecedor: true } } }] }]);
   });
   it("\"Só inadimplentes\" vai para o banco (parcela vencida em aberto)", () => {
     const w = whereClientes("e1", { inadimplentes: "1" }).where;
@@ -59,10 +61,14 @@ describe("tela da lista de clientes", () => {
     expect(pagina).toContain("<SeloInadimplente />");
     // Nada de ler todos os clientes para filtrar em memória: só id e nomes, e só para ordenar (pelo nome exibido, VO-04,
     // ou pelas colunas de visita); as linhas inteiras vêm só para a página
-    // (desde a abertura em duas ondas, docs/performance-abertura-telas.md: junto com a contagem, não depois dela)
+    // Tela única (22/12): com os cadastros só de fornecedor na aba, a junção também só lê id e nomes
     expect(pagina.match(/prisma\.cliente\.findMany\(\{ where, select:/g)?.length ?? 0).toBe(1);
-    expect(pagina).toContain("const ordenaAqui = porNome || ehOrdemDeVisita(ordem.campo);");
-    expect(pagina).toContain("ordenaAqui ? prisma.cliente.findMany({ where, select: { id: true, nome: true, nomeFantasia: true } }) : null,");
+    expect(pagina).toContain("prisma.cliente.findMany({ where, select: { id: true, nome: true, nomeFantasia: true }");
+    expect(pagina).toMatch(/if \(total && \(porNome \|\| ehOrdemDeVisita\(ordem\.campo\) \|\| comAvulsos\)\) \{/);
+    // Abertura em duas ondas (docs/performance-abertura-telas.md): o que depende só da página sai numa leitura só
+    // Tela única (22/12): o "Excluir" saiu da linha (vai em Mais ações do cadastro aberto): a lista não calcula mais
+    expect(pagina).toMatch(/const \[visitas, statusFinanceiroMap, satisfacao\] = await Promise\.all\(\[/);
+    expect(pagina).not.toContain("clientesExcluiveis");
   });
   it("Locais (só os ativos), Telefone, CPF/CNPJ com copiar e OS com link", () => {
     expect(pagina).toContain('{ id: "unidades", titulo: "Locais"');
@@ -74,8 +80,9 @@ describe("tela da lista de clientes", () => {
   it("lista vazia com \"Novo cliente\" (CLI-10)", () => {
     expect(pagina).toContain("data-vazio-novo-cliente");
   });
-  it("a linha tem a visualização rápida", () => {
-    expect(fonte("components/clientes/cliente-acoes.tsx")).toContain("<VisualizacaoRapidaCliente");
+  // Tela única (22/12, decisão do Edione): na linha fica só Editar; a visualização rápida saiu da linha (o componente fica)
+  it("a linha tem só Editar; a visualização rápida continua pronta para outro lugar", () => {
+    expect(fonte("components/clientes/cliente-acoes.tsx")).not.toContain("<VisualizacaoRapidaCliente");
     const rapida = fonte("components/clientes/visualizacao-rapida.tsx");
     expect(rapida).toContain("/api/clientes/${id}/resumo");
     expect(rapida).toContain("Abrir ficha");

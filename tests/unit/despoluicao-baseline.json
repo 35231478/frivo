@@ -8,7 +8,7 @@
   "titleCase": 0,
   "textoLongo": 0,
   "termo": 9,
-  "tom": 20,
+  "tom": 19,
   "fraseLonga": 14,
   "orientacao": 13
  },
@@ -45,7 +45,6 @@
    "lib/comissoes/frase.ts": 1,
    "lib/desempenho/fechamento-server.ts": 1,
    "lib/financeiro/cobranca-encargos.ts": 1,
-   "lib/financeiro/conciliacao-permissao.ts": 1,
    "lib/financeiro/parcelas-server.ts": 1,
    "lib/financeiro/renegociacao-server.ts": 2,
    "lib/importacao/despesas-server.ts": 1,

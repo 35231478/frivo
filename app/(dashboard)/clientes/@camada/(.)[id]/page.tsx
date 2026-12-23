@@ -4,11 +4,11 @@ import NovoClientePage from "../../novo/page";
 import { PaginaFixaNoLugarDaLista, SobreLista } from "@/components/listagem/painel-sobre-lista";
 import { ehIdDeCliente } from "@/lib/clientes/painel";
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; laudos?: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; laudos?: string; perfil?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  return { title: ehIdDeCliente(id) ? "Cliente" : "Novo cliente" };
+  return { title: ehIdDeCliente(id) ? "Cliente" : "Novo cadastro" };
 }
 
 /**
@@ -17,6 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  */
 export default async function ClienteSobreListaPage(props: Props) {
   const { id } = await props.params;
-  if (!ehIdDeCliente(id)) return <PaginaFixaNoLugarDaLista><NovoClientePage /></PaginaFixaNoLugarDaLista>;
+  if (!ehIdDeCliente(id)) return <PaginaFixaNoLugarDaLista><NovoClientePage searchParams={props.searchParams} /></PaginaFixaNoLugarDaLista>;
   return <SobreLista><ClienteFichaPage {...props} /></SobreLista>;
 }

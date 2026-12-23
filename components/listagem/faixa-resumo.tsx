@@ -48,7 +48,8 @@ export function FaixaResumo({ itens, ativo, onEscolher, unidade }: {
                 className={cn("block w-full h-full text-left px-3 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-primary-500",
                   marcado ? "bg-acento-claro ring-2 ring-inset ring-primary-200" : "hover:bg-surface-alt")}
               >
-                <span className={cn("block text-[11px] text-ink-muted truncate", c.dica && "pr-5")}>{c.rotulo}</span>
+                {/* O rótulo quebra linha em vez de sair com reticências (zoom de 125%: "Total do período (…") */}
+                <span className={cn("block text-[11px] text-ink-muted leading-tight [overflow-wrap:anywhere]", c.dica && "pr-5")} data-card-rotulo>{c.rotulo}</span>
                 <span className={cn("block font-display text-base font-bold tabular-nums leading-tight mt-0.5", c.cor)} data-card-valor>{valorSemMoeda(c.v)}</span>
                 <span className="block text-[10px] text-ink-muted" data-card-qtd>{c.q} {c.q === 1 ? unidade[0] : unidade[1]}</span>
               </button>

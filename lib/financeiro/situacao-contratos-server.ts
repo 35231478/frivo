@@ -23,17 +23,19 @@ export async function situacaoContratosDaEmpresa(empresaId: string, sp: Record<s
   const origens = parcelas.length ? await prisma.contaReceber.findMany({
     where: { empresaId, id: { in: parcelas.map((p) => p.id) } },
     select: {
-      id: true, status: true, contratoId: true, medicao: { select: { contratoId: true } },
+      id: true, status: true, valor: true, valorRecebido: true, contratoId: true, medicao: { select: { contratoId: true } },
       lancamento: { select: { contratoId: true, medicao: { select: { contratoId: true } } } },
     },
   }) : [];
   const daConta = new Map(origens.map((c) => [c.id, {
     contratoId: c.contratoId ?? c.medicao?.contratoId ?? c.lancamento?.contratoId ?? c.lancamento?.medicao?.contratoId ?? null,
     prevista: c.status === "PREVISTO",
+    // Caçada FC3-6: o saldo que foi para a renegociação (a conta nova não aponta para o contrato)
+    renegociado: c.status === "RENEGOCIADO" ? Math.max(0, Math.round((Number(c.valor) - Number(c.valorRecebido)) * 100)) : 0,
   }]));
   const cobrancas: CobrancaContrato[] = parcelas.flatMap((parcela) => {
     const o = daConta.get(parcela.id);
-    return o?.contratoId ? [{ parcela, contratoId: o.contratoId, prevista: o.prevista }] : [];
+    return o?.contratoId ? [{ parcela, contratoId: o.contratoId, prevista: o.prevista, renegociado: o.renegociado }] : [];
   });
   const ids = [...new Set(cobrancas.map((c) => c.contratoId))];
   const contratos = ids.length ? await prisma.contrato.findMany({

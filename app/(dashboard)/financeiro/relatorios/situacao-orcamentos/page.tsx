@@ -5,6 +5,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { TITULO_SITUACAO_ORCAMENTOS } from "@/lib/financeiro/situacao-orcamentos";
 import { situacaoOrcamentosDaEmpresa } from "@/lib/financeiro/situacao-orcamentos-server";
 import { SituacaoOrcamentosView } from "@/components/financeiro/situacao-orcamentos-view";
+import { paginaDoRelatorio } from "@/lib/relatorios/pagina";
 
 export const metadata: Metadata = { title: TITULO_SITUACAO_ORCAMENTOS };
 
@@ -18,5 +19,12 @@ export default async function SituacaoOrcamentosPage({ searchParams }: { searchP
   const u = session.user;
   if (!pode(u.permissoes, "orcamentos", "visualizar", u.role)) redirect("/sem-permissao");
   const s = await situacaoOrcamentosDaEmpresa(u.empresaId, u, sp);
-  return <SituacaoOrcamentosView periodo={s.periodo} etapa={s.etapa} etapas={s.etapas} total={s.total} aprovacao={s.aprovacao} orcamentos={s.orcamentos} />;
+  // A lista vai por página; as etapas, o total e o Exportar continuam com todos os orçamentos
+  const pg = paginaDoRelatorio(s.orcamentos, sp);
+  return (
+    <SituacaoOrcamentosView
+      periodo={s.periodo} etapa={s.etapa} etapas={s.etapas} total={s.total} aprovacao={s.aprovacao} orcamentos={pg.linhas}
+      pagina={{ pagina: pg.pagina, porPagina: pg.porPagina, total: pg.total }}
+    />
+  );
 }
