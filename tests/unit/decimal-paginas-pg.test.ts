@@ -209,22 +209,24 @@ describe.skipIf(!URL_PG)("Decimal não atravessa para o cliente nas páginas do 
     await expect(pagina("contratos/[id]/editar/page", { id: "ct1" })).rejects.toThrow("NOT_FOUND");
   });
 
-  it("pedidos de compra (lista): a linha que vai ao <OrigemPedido> traz a quantidade dos itens como número", async () => {
+  it("pedidos de compra (lista): a linha que vai à <ListaCompras> chega sem Decimal, com a quantidade por extenso", async () => {
     logar();
     const { problemas, clientes } = await pagina("compras/pedidos/page");
     expect(problemas).toEqual([]);
-    const origem = clientes.find((c) => c.nome === "OrigemPedido")!.props.pedido as any;
-    expect(origem.itens).toEqual([{ descricao: "Tubo de cobre", quantidade: 10.5, unidade: "un" }]);
-    expect(origem.itensTxt).toBe("Tubo de cobre (10.5 un)");
+    const linhas = clientes.find((c) => c.nome === "ListaCompras")!.props.linhas as any[];
+    expect(linhas.map((l) => l.itens)).toEqual(["Tubo de cobre (10,5 un)"]);
     // outra empresa não vê o pedido
     logar(permissoesTotais(), "e2", "ADMIN", "u2");
-    expect((await pagina("compras/pedidos/page")).clientes.some((c) => c.nome === "OrigemPedido")).toBe(false);
+    expect(((await pagina("compras/pedidos/page")).clientes.find((c) => c.nome === "ListaCompras")!.props.linhas as any[])).toEqual([]);
   });
 
   // [arquivo da página, params, searchParams] — cada uma montada com os dados acima (admin da e1)
   const PAGINAS: [string, Record<string, string>?, Record<string, string>?][] = [
     ["ordens/page"], ["ordens/[id]/page", { id: "os1" }], ["ordens/[id]/atividades/[atividadeId]/executar/page", { id: "os1", atividadeId: "at1" }],
-    ["ordens/cumprimento/page"], ["ordens/etapas/page"],
+    ["ordens/etapas/page"],
+    // Relatórios do Operacional (ordens/cumprimento só redireciona para a aba Prazos): cada aba e a lista em reais
+    ...["atividades", "formularios", "pontuacao", "mapa", "orcamentos", "ordens", "prazos"].map((aba): [string, Record<string, string>, Record<string, string>] => ["relatorios/page", {}, { aba, periodo: "todos" }]),
+    ["relatorios/page", {}, { aba: "orcamentos", periodo: "todos", lista: "orc-aprovados" }], ["relatorios/page", {}, { aba: "ordens", periodo: "todos", lista: "os-abertas" }], ["relatorios/page", {}, { aba: "prazos", periodo: "todos", lista: "prazos" }],
     ["orcamentos/page"], ["orcamentos/[id]/page", { id: "orc1" }], ["orcamentos/[id]/page", { id: "orc2" }], ["orcamentos/[id]/editar/page", { id: "orc2" }],
     ["orcamentos/novo/page"], ["orcamentos/novo/page", {}, { osId: "os1" }],
     ["contratos/page"], ["contratos/[id]/page", { id: "ct1" }], ["contratos/[id]/editar/page", { id: "ct1" }], ["contratos/novo/page"],

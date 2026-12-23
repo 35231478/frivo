@@ -152,18 +152,18 @@ describe("H11 — sair sem salvar", () => {
     await montar({ initialData: CLIENTE }, undefined, true);
     await digitar($('input[name="nomeFantasia"]'), "Outro nome");
     await clicar($("a[data-cancelar-cliente]"));
-    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: "Sair sem salvar?" }));
+    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: "Descartar edições?" }));
     expect(nav.push).toEqual([]);
   });
 
-  it("Salvar e continuar: depois de salvo, sair não pergunta (fechar a aba não avisa)", async () => {
+  it("depois de salvo, sair não pergunta (fechar a aba não avisa)", async () => {
     rotas["PUT /api/clientes/cl1"] = { corpo: { id: "cl1" } };
     await montar({ initialData: CLIENTE }, undefined, true);
     await digitar($('input[name="nomeFantasia"]'), "Outro nome");
     const antes = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(antes);
     expect(antes.defaultPrevented).toBe(true);
-    await clicar($("[data-salvar-continuar]"));
+    await clicar($("[data-salvar-cliente]"));
     expect(chamadas.some((c) => c.metodo === "PUT" && c.url === "/api/clientes/cl1")).toBe(true);
     const depois = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(depois);

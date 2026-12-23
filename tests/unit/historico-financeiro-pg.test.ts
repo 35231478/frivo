@@ -107,7 +107,7 @@ describe.skipIf(!URL_PG)("Financeiro › Histórico (PostgreSQL real)", () => {
     expect(de(a.json.id)).toEqual(expect.arrayContaining([
       ["despesa-criada", "Ana Souza", "Adicionou a despesa “Aluguel”"],
       ["despesa-evento", "Ana Souza", "Editou a despesa “Aluguel”"],
-      ["pagamento", "Ana Souza", "Informou o pagamento da despesa “Aluguel”"],
+      ["pagamento", "Ana Souza", "Adicionou o pagamento “Aluguel”"],
     ]));
     expect(h.find((l) => l.fonte === "despesa-evento" && l.acao.includes("Internet"))).toMatchObject({ acao: "Excluiu a despesa “Internet”", detalhe: "Lançada em dobro", valor: 500, sentido: "SAIDA" });
   });

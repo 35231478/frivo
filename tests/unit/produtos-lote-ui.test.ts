@@ -2,7 +2,7 @@
 /**
  * Frente F (item 4): a lista de produtos num DOM de verdade.
  *  - como no Conta Azul: "0 registros selecionados" e Ações em lote sempre à vista; botão Ações na linha; clique edita;
- *    tela cheia com Formato, código, quantidade e custo; Novo kit de produtos ao lado de Novo produto;
+ *    tela cheia com Formato, código, quantidade e custo; Novo kit de produtos na setinha do Novo produto;
  *  - Clonar (linha): abre "Clonar <nome>" com os campos do produto, nome com "(cópia)", sem o GTIN e o código de
  *    origem; Salvar faz o POST de criação; sem "criar", não há Clonar;
  *  - "Salvar e criar outro": grava, avisa e deixa o formulário aberto e limpo;
@@ -263,8 +263,11 @@ describe("Lista e cadastro como no Conta Azul", () => {
     expect(post.corpo).not.toHaveProperty("itensKit");
   });
 
-  it("Novo kit de produtos ao lado de Novo produto já abre no formato Kit", async () => {
+  it("um botão cheio só no alto: Novo kit de produtos fica na setinha do Novo produto e já abre no formato Kit", async () => {
     await tela();
+    expect($('[data-acao="novo-cadastro"]')).not.toBeNull();
+    expect($('[data-acao="novo-kit"]')).toBeNull();
+    await clicar($("[data-novo-opcoes]"));
     await clicar($('[data-acao="novo-kit"]'));
     expect($('[data-escolher-formato="KIT"]')!.getAttribute("aria-checked")).toBe("true");
     expect($("[data-estoque-inicial]")).toBeNull();
@@ -320,8 +323,8 @@ describe("Topo da lista e o campo Uso", () => {
     await tela();
     const topo = $("[data-topo-conta-azul]")!;
     const cheios = [...topo.querySelectorAll("a, button")].filter((b) => b.className.split(" ").includes("btn-primary"));
-    expect(cheios.map((b) => b.getAttribute("data-acao"))).toEqual(["novo-cadastro"]);
-    expect(topo.querySelector('[data-acao="novo-kit"]')).toBeTruthy();
+    // A setinha é parte do mesmo botão (Novo kit de produtos)
+    expect(cheios.filter((b) => !b.hasAttribute("data-novo-opcoes")).map((b) => b.getAttribute("data-acao"))).toEqual(["novo-cadastro"]);
     for (const a of ["importar-planilha", "baixar-planilha", "imprimir-lista"]) expect(topo.querySelector(`[data-acao="${a}"]`)).toBeNull();
     const gatilho = topo.querySelector("[data-mais-acoes]")!;
     expect(gatilho.getAttribute("aria-label")).toBe("Mais opções");

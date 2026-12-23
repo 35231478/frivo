@@ -99,7 +99,7 @@ describe("memória cheia com a câmera aberta: o aviso aparece por cima da câme
     const raiz = createRoot(rolagem);
     // o app do técnico monta os avisos assim (components/tecnico/app-tecnico.tsx)
     await act(async () => { raiz.render(createElement(Avisos, { noCorpo: true })); });
-    await act(async () => { toast("Não deu para guardar no aparelho (sem espaço?). Libere espaço e toque de novo.", "erro"); });
+    await act(async () => { toast("Não foi possível guardar no celular. Libere espaço e toque de novo.", "erro"); });
     const host = document.querySelector("[data-toasts]")!;
     expect(host.textContent).toContain("Libere espaço");
     expect(rolagem.contains(host)).toBe(false);
@@ -141,8 +141,8 @@ describe("troca de técnico no mesmo celular com a fila do anterior", () => {
     const paulo = await BancoTecnico.abrir("uPaulo", fabrica);
     const outros = await gravacoesDeOutros("uPaulo", fabrica);
     expect(outros).toEqual([{ usuarioId: "uCarla", nome: "Carla Completa", pendentes: 6 }]);
-    expect(textoGravacoesDeOutro(outros[0])).toBe("6 gravações de Carla Completa neste aparelho, ainda não enviadas.");
-    expect(textoGravacoesDeOutro({ usuarioId: "x", nome: null, pendentes: 1 })).toBe("1 gravação de outra pessoa neste aparelho, ainda não enviada.");
+    expect(textoGravacoesDeOutro(outros[0])).toBe("6 gravações de Carla Completa neste celular, ainda não enviadas.");
+    expect(textoGravacoesDeOutro({ usuarioId: "x", nome: null, pendentes: 1 })).toBe("1 gravação de outra pessoa neste celular, ainda não enviada.");
     expect(DICA_GRAVACOES_DE_OUTRO.split(/\s+/).length).toBeLessThanOrEqual(25);
     // A própria fila não conta como "de outro"; e a leitura não cria banco de ninguém
     expect(await gravacoesDeOutros("uCarla", fabrica)).toEqual([]);

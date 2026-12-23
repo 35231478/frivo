@@ -23,7 +23,7 @@ export default async function EtiquetasProdutoPage({ searchParams }: { searchPar
   const gerencia = pode(session.user.permissoes, "configuracoes", "gerenciar", session.user.role);
   const sp = await searchParams;
   const guardadas = await prisma.etiquetaImpressao.findMany({
-    where: { empresaId }, orderBy: { criadoEm: "desc" }, take: 100, select: { id: true, nome: true, config: true, criadoEm: true, criadoPorId: true, criadoPor: { select: { nome: true } } },
+    where: { empresaId }, orderBy: { criadoEm: "desc" }, select: { id: true, nome: true, config: true, criadoEm: true, criadoPorId: true, criadoPor: { select: { nome: true } } },
   });
   // A impressão guardada abre com os produtos, as quantidades e o formato dela
   const aberta = sp.impressao ? await prisma.etiquetaImpressao.findFirst({ where: { id: sp.impressao, empresaId }, select: { id: true, nome: true, config: true } }) : null;

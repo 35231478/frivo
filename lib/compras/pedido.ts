@@ -9,6 +9,8 @@
 import { pode, type Permissoes } from "@/lib/permissoes";
 
 import { saudacao } from "@/lib/mensagens/saudacao";
+import type { CustosCompra, MovimentoTela, TipoCompra } from "@/lib/compras/movimento";
+import type { ParcelaPlano } from "@/lib/financeiro/parcelas";
 export type StatusPedido = "SOLICITADO" | "COTANDO" | "PARCIAL" | "CONCLUIDO" | "CANCELADO" | "COMPRADO" | "ENTREGUE";
 
 /** O ciclo, na ordem (filtro da lista e trilha da tela) */
@@ -45,8 +47,9 @@ export const pedidoEditavel = (status: string) => !pedidoEncerrado(status);
  * Enviar o PC ao fornecedor (e-mail ou WhatsApp): o pedido solicitado passa a "Em cotação"; os outros ficam.
  * Baixar o PDF não muda a situação (varredura 16/12, CO-07: quem baixa pode só querer ver o pedido).
  */
-export const statusAposEnvio = (status: string, canal: CanalEnvioPedido): string =>
-  (canal !== "BAIXAR" && status === "SOLICITADO" ? "COTANDO" : status);
+export const statusAposEnvio = (status: string, canal: CanalEnvioPedido, movimento?: string | null): string =>
+  // O Pedido de compra escolhido na tela da compra já está combinado: enviar não faz dele uma cotação
+  (canal !== "BAIXAR" && status === "SOLICITADO" && movimento !== "PEDIDO" ? "COTANDO" : status);
 
 
 /** PC avulso (sem OS/orçamento): o motivo padrão */
@@ -139,6 +142,8 @@ export interface PedidoComparavel {
   /** Só no PC avulso */
   motivo?: string | null;
   itens: ItemComparavel[];
+  /** Os campos da tela da compra (rótulo → texto), quando ela é que salvou */
+  campos?: Record<string, string | null>;
 }
 
 const num = (n: number) => String(Math.round(n * 1000) / 1000).replace(".", ",");
@@ -153,6 +158,11 @@ export function mudancasPedido(antes: PedidoComparavel, depois: PedidoComparavel
   if (t(antes.fornecedorNome) !== t(depois.fornecedorNome)) m.push(`Fornecedor: ${t(antes.fornecedorNome) || "—"} → ${t(depois.fornecedorNome) || "—"}`);
   if (t(antes.observacao) !== t(depois.observacao)) m.push(t(depois.observacao) ? "Observação alterada" : "Observação removida");
   if (t(antes.motivo) !== t(depois.motivo)) m.push(`Motivo: ${t(antes.motivo) || "—"} → ${t(depois.motivo) || "—"}`);
+
+  for (const [rotulo, valor] of Object.entries(depois.campos ?? {})) {
+    const era = antes.campos?.[rotulo];
+    if (t(era) !== t(valor)) m.push(`${rotulo}: ${t(era) || "—"} → ${t(valor) || "—"}`);
+  }
 
   const porId = new Map(antes.itens.filter((i) => i.id).map((i) => [i.id!, i]));
   const mantidos = new Set<string>();
@@ -227,6 +237,7 @@ export const ROTULO_EVENTO_PEDIDO: Record<string, string> = {
   COTACAO_DESCARTADA: "Cotação descartada",
   RECEBIDO_SEM_NF: "Recebido sem NF",
   DEVOLVIDO_FORNECEDOR: "Devolvido ao fornecedor",
+  RECEBIMENTO_DESFEITO: "Recebimento desfeito",
 };
 
 // ───────────────────────── Concluir sem NF (decisão D20) ─────────────────────────
@@ -249,8 +260,10 @@ export function impedimentoConcluirSemNf(p: { status: string; temNf: boolean }):
 }
 
 /** CE-03: por que o pedido não reabre (null = pode). O concluído pela NF volta a esperar desvinculando a NF */
-export function impedimentoReabrir(p: { status: string; temNf: boolean }): string | null {
+export function impedimentoReabrir(p: { status: string; temNf: boolean; recebida?: boolean }): string | null {
   if (!pedidoEncerrado(p.status)) return "O pedido já está em aberto.";
+  // Recebida sem NF: reabrir deixaria "em aberto" um pedido que já entrou no estoque e nas contas
+  if (p.status !== "CANCELADO" && !p.temNf && p.recebida) return "A compra já entrou no estoque e nas contas. Para corrigir, use Editar ou Devolver.";
   if (p.status !== "CANCELADO" && p.temNf) return "Concluído pela NF. Para reabrir, desvincule a NF.";
   return null;
 }
@@ -262,7 +275,8 @@ export const podeVincularNf = (user: Pick<UsuarioPedido, "role" | "permissoes">)
   pode(user.permissoes as Permissoes, "compras", "gerenciar", user.role);
 
 /** Mensagem do WhatsApp para o fornecedor (com o link do PC) */
-export function mensagemFornecedor(p: { numero: string; empresa: string; contato?: string | null; prazo?: string | null; link: string }): string {
+export function mensagemFornecedor(p: { numero: string; empresa: string; contato?: string | null; prazo?: string | null; link: string; /** Pedido já combinado: sem pedir preço */ combinado?: boolean }): string {
+  if (p.combinado) return `${saudacao(p.contato)}\n\nSegue o pedido de compra Nº ${p.numero} de ${p.empresa}${p.prazo ? ` (entrega até ${p.prazo})` : ""}:\n${p.link}`;
   return `${saudacao(p.contato)}\n\nSegue o pedido de compra Nº ${p.numero} de ${p.empresa} para cotação${p.prazo ? ` (necessário até ${p.prazo})` : ""}:\n${p.link}\n\nInforme o preço, a validade e o prazo de entrega de cada item.`;
 }
 
@@ -273,10 +287,29 @@ export interface ItemPedidoTela {
   quantidade: number; unidade: string; valorEstimado: number | null; valorReal: number | null;
   /** já recebido pelas NFs vinculadas e pelos recebimentos sem NF, menos o devolvido (unidade do produto) */
   recebido: number;
+  /** O preço da compra: o do recebimento sem NF ou, antes dele, o estimado (a tela da compra) */
+  valorCompra?: number | null;
 }
+/** Nova compra: o que a tela da compra pergunta além do pedido (lib/compras/movimento.ts) */
+export interface CompraDoPedidoTela {
+  tipoCompra: TipoCompra; movimento: MovimentoTela;
+  dataCompra: string | null; codigoReferencia: string | null;
+  categoria: { id: string; nome: string } | null; centroCusto: { id: string; nome: string } | null; conta: { id: string; nome: string } | null;
+  formaPagamento: string | null; custos: CustosCompra; parcelas: ParcelaPlano[]; gerarFinanceiro: boolean;
+  totalItens: number; total: number;
+  /** O pedido recorrente que gerou esta compra ou que nasceu dela */
+  recorrencia: { id: string; nome: string } | null;
+  /** Recebida sem NF de uma vez só: quando chegou ("AAAA-MM-DD" e "HH:MM") */
+  recebidaEm: { data: string; hora: string } | null;
+  /** Editar em tela cheia: em aberto ou recebida sem NF de uma vez só; `naoAlterar` diz por que não */
+  podeAlterar: boolean; naoAlterar: string | null;
+  anexos: { id: string; nome: string; tipo: string; tamanho: number; criadoEm: string }[];
+}
+/** A marca do recebimento desfeito ao alterar a compra: ele sai da lista da tela (o histórico conta o que houve) */
+export const RECEBIMENTO_DESFEITO = "Recebimento desfeito ao alterar a compra.";
 /** Lacunas de Compras e Estoque: um recebimento sem NF, os itens (com o que dá para devolver) e as parcelas */
 export interface RecebimentoDoPedidoTela {
-  id: string; criadoEm: string; usuarioNome: string | null; valorProdutos: number; frete: number; seguro: number; impostos: number;
+  id: string; criadoEm: string; /** Quando chegou */ data?: string; usuarioNome: string | null; valorProdutos: number; frete: number; seguro: number; impostos: number;
   outrasDespesas: number; desconto: number; valorTotal: number; observacao: string | null;
   itens: { id: string; descricao: string; unidade: string; quantidade: number; devolvido: number; valorUnitario: number; custoUnitario: number }[];
   contas: { id: string; numero: string; valorTotal: number; saldoRestante: number; status: string; dataVencimento: string | null }[];
@@ -302,6 +335,7 @@ export interface PedidoTela {
   eventos: EventoPedidoTela[];
   notas: NotaDoPedidoTela[];
   recebimentos?: RecebimentoDoPedidoTela[];
+  compra?: CompraDoPedidoTela;
   /** Compras › gerenciar, com o pedido em aberto e fornecedor: receber sem NF */
   podeReceber?: boolean;
   /** Compras › gerenciar: devolver ao fornecedor o que veio no recebimento sem NF */

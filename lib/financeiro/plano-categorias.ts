@@ -120,6 +120,8 @@ export interface OperacaoPadrao {
   rotulo: string;
   tipo: TipoCategoria;
   secao: SecaoOperacao;
+  /** O ⓘ da operação: quando a categoria entra */
+  ajuda: string;
   /** Nome da categoria do plano padrão sugerida quando nada foi configurado */
   sugestao?: string;
 }
@@ -131,27 +133,27 @@ export interface OperacaoPadrao {
  * registrar a operação passa a usar a categoria daqui).
  */
 export const OPERACOES_PADRAO: readonly OperacaoPadrao[] = [
-  { id: "CONTRATO", rotulo: "Mensalidade de contrato", tipo: "RECEITA", secao: "FRIVO" },
-  { id: "MEDICAO", rotulo: "Medição aprovada", tipo: "RECEITA", secao: "FRIVO" },
-  { id: "ORCAMENTO", rotulo: "Orçamento aprovado", tipo: "RECEITA", secao: "FRIVO" },
-  { id: "OBRA", rotulo: "Recebimento de obra", tipo: "RECEITA", secao: "FRIVO" },
-  { id: "NOTA_COMPRA", rotulo: "Nota de compra", tipo: "DESPESA", secao: "FRIVO_DESPESA" },
-  { id: "DESPESA_CAMPO", rotulo: "Despesa de campo", tipo: "DESPESA", secao: "FRIVO_DESPESA" },
-  { id: "VEICULO", rotulo: "Despesa de veículo", tipo: "DESPESA", secao: "FRIVO_DESPESA" },
-  { id: "COMISSAO", rotulo: "Fechamento de comissão", tipo: "DESPESA", secao: "FRIVO_DESPESA" },
-  { id: "FRETES_RECEBIDOS", rotulo: "Fretes recebidos", tipo: "RECEITA", secao: "FINANCEIRA", sugestao: "Receita de Produtos" },
-  { id: "FRETES_PAGOS", rotulo: "Fretes pagos", tipo: "DESPESA", secao: "FINANCEIRA", sugestao: "Fretes pagos" },
-  { id: "IMPOSTOS_RETIDOS_VENDAS", rotulo: "Impostos retidos em vendas", tipo: "DESPESA", secao: "FINANCEIRA", sugestao: "Impostos retidos em vendas" },
-  { id: "DESCONTOS_INCONDICIONAIS_OBTIDOS", rotulo: "Descontos incondicionais obtidos", tipo: "RECEITA", secao: "FINANCEIRA", sugestao: "Descontos incondicionais obtidos" },
-  { id: "DESCONTOS_INCONDICIONAIS_CONCEDIDOS", rotulo: "Descontos incondicionais concedidos", tipo: "DESPESA", secao: "FINANCEIRA", sugestao: "Descontos incondicionais concedidos" },
-  { id: "DESCONTOS_FINANCEIROS_OBTIDOS", rotulo: "Descontos financeiros obtidos", tipo: "RECEITA", secao: "FINANCEIRA", sugestao: "Descontos financeiros obtidos" },
-  { id: "DESCONTOS_FINANCEIROS_CONCEDIDOS", rotulo: "Descontos financeiros concedidos", tipo: "DESPESA", secao: "FINANCEIRA", sugestao: "Descontos financeiros concedidos" },
-  { id: "MULTAS_RECEBIDAS", rotulo: "Multas recebidas", tipo: "RECEITA", secao: "FINANCEIRA", sugestao: "Multas recebidas" },
-  { id: "MULTAS_PAGAS", rotulo: "Multas pagas", tipo: "DESPESA", secao: "FINANCEIRA", sugestao: "Multas pagas" },
-  { id: "JUROS_RECEBIDOS", rotulo: "Juros recebidos", tipo: "RECEITA", secao: "FINANCEIRA", sugestao: "Juros recebidos" },
-  { id: "JUROS_PAGOS", rotulo: "Juros pagos", tipo: "DESPESA", secao: "FINANCEIRA", sugestao: "Juros pagos" },
-  { id: "TARIFAS", rotulo: "Tarifas", tipo: "DESPESA", secao: "FINANCEIRA", sugestao: "Tarifas / Taxas" },
-  { id: "PERDAS", rotulo: "Perdas", tipo: "DESPESA", secao: "FINANCEIRA", sugestao: "Perdas" },
+  { id: "CONTRATO", rotulo: "Mensalidade de contrato", tipo: "RECEITA", secao: "FRIVO", ajuda: "A cobrança que o contrato gera a cada período, quando o contrato não tem categoria própria." },
+  { id: "MEDICAO", rotulo: "Medição aprovada", tipo: "RECEITA", secao: "FRIVO", ajuda: "A conta a receber criada quando a medição é aprovada." },
+  { id: "ORCAMENTO", rotulo: "Orçamento aprovado", tipo: "RECEITA", secao: "FRIVO", ajuda: "A conta a receber criada quando o orçamento é aprovado." },
+  { id: "OBRA", rotulo: "Recebimento de obra", tipo: "RECEITA", secao: "FRIVO", ajuda: "A conta a receber das etapas de uma obra." },
+  { id: "NOTA_COMPRA", rotulo: "Nota de compra", tipo: "DESPESA", secao: "FRIVO_DESPESA", ajuda: "A conta a pagar da nota lançada em Compras, quando o fornecedor não tem categoria." },
+  { id: "DESPESA_CAMPO", rotulo: "Despesa de campo", tipo: "DESPESA", secao: "FRIVO_DESPESA", ajuda: "O gasto do técnico aprovado para reembolso, sem categoria escolhida." },
+  { id: "VEICULO", rotulo: "Despesa de veículo", tipo: "DESPESA", secao: "FRIVO_DESPESA", ajuda: "Combustível, manutenção e multa lançados na ficha do veículo." },
+  { id: "COMISSAO", rotulo: "Fechamento de comissão", tipo: "DESPESA", secao: "FRIVO_DESPESA", ajuda: "A conta a pagar do fechamento de comissão." },
+  { id: "FRETES_RECEBIDOS", rotulo: "Fretes recebidos", tipo: "RECEITA", secao: "FINANCEIRA", ajuda: "O frete cobrado do cliente na venda.", sugestao: "Receita de Produtos" },
+  { id: "FRETES_PAGOS", rotulo: "Fretes pagos", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "O frete pago ao fornecedor ou à transportadora.", sugestao: "Fretes pagos" },
+  { id: "IMPOSTOS_RETIDOS_VENDAS", rotulo: "Impostos retidos em vendas", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "ISS, INSS, IR, PIS, Cofins e CSLL que o cliente desconta ao pagar a nota.", sugestao: "Impostos retidos em vendas" },
+  { id: "DESCONTOS_INCONDICIONAIS_OBTIDOS", rotulo: "Descontos incondicionais obtidos", tipo: "RECEITA", secao: "FINANCEIRA", ajuda: "O desconto que o fornecedor dá na própria nota de compra.", sugestao: "Descontos incondicionais obtidos" },
+  { id: "DESCONTOS_INCONDICIONAIS_CONCEDIDOS", rotulo: "Descontos incondicionais concedidos", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "O desconto dado ao cliente na própria venda, sem depender do pagamento.", sugestao: "Descontos incondicionais concedidos" },
+  { id: "DESCONTOS_FINANCEIROS_OBTIDOS", rotulo: "Descontos financeiros obtidos", tipo: "RECEITA", secao: "FINANCEIRA", ajuda: "O desconto recebido ao pagar uma conta, como o de pagamento antecipado.", sugestao: "Descontos financeiros obtidos" },
+  { id: "DESCONTOS_FINANCEIROS_CONCEDIDOS", rotulo: "Descontos financeiros concedidos", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "O desconto dado ao cliente na hora do recebimento.", sugestao: "Descontos financeiros concedidos" },
+  { id: "MULTAS_RECEBIDAS", rotulo: "Multas recebidas", tipo: "RECEITA", secao: "FINANCEIRA", ajuda: "A multa que o cliente paga por atraso.", sugestao: "Multas recebidas" },
+  { id: "MULTAS_PAGAS", rotulo: "Multas pagas", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "A multa paga por atraso em uma conta a pagar.", sugestao: "Multas pagas" },
+  { id: "JUROS_RECEBIDOS", rotulo: "Juros recebidos", tipo: "RECEITA", secao: "FINANCEIRA", ajuda: "Os juros que o cliente paga por atraso.", sugestao: "Juros recebidos" },
+  { id: "JUROS_PAGOS", rotulo: "Juros pagos", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "Os juros pagos por atraso em uma conta a pagar.", sugestao: "Juros pagos" },
+  { id: "TARIFAS", rotulo: "Tarifas", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "A tarifa do banco, do boleto ou do cartão descontada na baixa.", sugestao: "Tarifas / Taxas" },
+  { id: "PERDAS", rotulo: "Perdas", tipo: "DESPESA", secao: "FINANCEIRA", ajuda: "O valor a receber marcado como perdido.", sugestao: "Perdas" },
 ];
 export type IdOperacao = (typeof OPERACOES_PADRAO)[number]["id"];
 export const operacaoPadrao = (id: string) => OPERACOES_PADRAO.find((o) => o.id === id) ?? null;
@@ -301,6 +303,22 @@ export interface UsoCategoria {
   contasReceber: number; contasPagar: number; recorrenciasPagar: number; notasCompra: number; fornecedores: number; despesasCampo: number;
   contratos: number; recorrenciasReceber: number; padroes: number; automacoes: number;
 }
+const quantos = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/** Onde a categoria é usada, em partes: "3 contas a receber", "1 contrato"… ([] = sem uso) */
+export const partesDoUso = (u: UsoCategoria): string[] => [
+  u.contasReceber && quantos(u.contasReceber, "conta a receber", "contas a receber"),
+  u.contasPagar && quantos(u.contasPagar, "conta a pagar", "contas a pagar"),
+  u.recorrenciasPagar && quantos(u.recorrenciasPagar, "recorrência", "recorrências"),
+  u.notasCompra && quantos(u.notasCompra, "nota de compra", "notas de compra"),
+  u.fornecedores && quantos(u.fornecedores, "fornecedor", "fornecedores"),
+  u.despesasCampo && "despesas de campo",
+  u.contratos && quantos(u.contratos, "contrato", "contratos"),
+  u.recorrenciasReceber && quantos(u.recorrenciasReceber, "recorrência a receber", "recorrências a receber"),
+  u.padroes && "categoria padrão",
+  u.automacoes && quantos(u.automacoes, "regra da conciliação", "regras da conciliação"),
+].filter((x): x is string => !!x);
+
 export type SugestaoUso = TipoCategoria | "AMBOS" | null;
 
 export const usoEmReceita = (u: UsoCategoria) => u.contasReceber + u.contratos + u.recorrenciasReceber;

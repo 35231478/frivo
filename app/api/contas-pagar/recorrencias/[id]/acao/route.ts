@@ -5,6 +5,7 @@ import {
   ErroRecorrencia, encerrarRecorrencia, gerarContasDaRecorrencia, pausarRecorrencia, retomarRecorrencia,
 } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { recusaRepeticaoDeFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { ErroConta, corpoErroConta } from "@/lib/financeiro/erro-conta";
 
 /**
  * O que se faz com a REGRA sem mexer nas contas já geradas, uma a uma:
@@ -38,6 +39,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       case "GERAR": return NextResponse.json({ ok: true, contas: await gerarContasDaRecorrencia(id, { empresaId }) });
     }
   } catch (e) {
+    if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     if (e instanceof ErroRecorrencia) return NextResponse.json({ erro: e.message }, { status: e.status });
     throw e;
   }

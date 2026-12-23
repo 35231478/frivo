@@ -136,13 +136,41 @@ export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFec
   }
 
   const faltam = Math.min(sel.total, MAX_SELECAO) - n;
+  const fecharAcao = (houveMudanca: boolean) => { setAcao(null); if (houveMudanca) { sel.limpar(); if (aoConcluir) aoConcluir(); else router.refresh(); } };
+
+  if (lugar === "tabela") {
+    const semSelecao = n === 0 ? "Selecione os registros." : null;
+    return (
+      <>
+        <BarraSelecao n={n} onLimpar={sel.limpar}>
+          {antes}
+          {acoes.map((a) => (
+            <AcaoSelecao key={a} onClick={() => setAcao(a)} motivo={semSelecao} perigo={def.acoes[a]!.irreversivel} data-acao-tabela={a}>{def.acoes[a]!.rotulo}</AcaoSelecao>
+          ))}
+          {extra}
+          {exportar && n > 0 && <AcaoSelecao onClick={baixar} motivo={exportando ? "Exportando…" : null} data-acao-tabela="exportar">Exportar</AcaoSelecao>}
+          {n > 0 && !sel.todosDoFiltro && faltam > 0 && (
+            <button type="button" onClick={sel.selecionarFiltro} disabled={sel.carregandoFiltro} data-acao="selecionar-filtro" className="text-xs text-acento hover:underline disabled:opacity-60">
+              {sel.carregandoFiltro ? "Selecionando…" : `Selecionar ${sel.total > MAX_SELECAO ? `os primeiros ${fmt(MAX_SELECAO)}` : `todos os ${fmt(sel.total)}`} do filtro`}
+            </button>
+          )}
+          {(sel.erroFiltro || erro) && <span role="alert" className="text-xs text-atrasado-texto">{sel.erroFiltro || erro}</span>}
+        </BarraSelecao>
+        {montado && acao && createPortal(
+          <ExecucaoMassa acao={acao} ids={[...sel.selecionados]} previa={previa} podeImprimirQr={temQr && pode("qrcodes", "visualizar")} onFechar={fecharAcao} />,
+          painel ?? document.body,
+        )}
+      </>
+    );
+  }
+
   const janelas = (
     <>
       {acao && (
         <ExecucaoMassa
           acao={acao} ids={[...sel.selecionados]} previa={previa}
           podeImprimirQr={temQr && pode("qrcodes", "visualizar")}
-          onFechar={(houveMudanca) => { setAcao(null); if (houveMudanca) { sel.limpar(); if (aoConcluir) aoConcluir(); else router.refresh(); } }}
+          onFechar={fecharAcao}
         />
       )}
       {!acao && pedido && (
@@ -193,34 +221,6 @@ export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFec
       </div>
     );
   }
-  const fecharAcao = (houveMudanca: boolean) => { setAcao(null); if (houveMudanca) { sel.limpar(); if (aoConcluir) aoConcluir(); else router.refresh(); } };
-
-  if (lugar === "tabela") {
-    const semSelecao = n === 0 ? "Selecione os registros." : null;
-    return (
-      <>
-        <BarraSelecao n={n} onLimpar={sel.limpar}>
-          {antes}
-          {acoes.map((a) => (
-            <AcaoSelecao key={a} onClick={() => setAcao(a)} motivo={semSelecao} perigo={def.acoes[a]!.irreversivel} data-acao-tabela={a}>{def.acoes[a]!.rotulo}</AcaoSelecao>
-          ))}
-          {extra}
-          {exportar && n > 0 && <AcaoSelecao onClick={baixar} motivo={exportando ? "Exportando…" : null} data-acao-tabela="exportar">Exportar</AcaoSelecao>}
-          {n > 0 && !sel.todosDoFiltro && faltam > 0 && (
-            <button type="button" onClick={sel.selecionarFiltro} disabled={sel.carregandoFiltro} data-acao="selecionar-filtro" className="text-xs text-acento hover:underline disabled:opacity-60">
-              {sel.carregandoFiltro ? "Selecionando…" : `Selecionar ${sel.total > MAX_SELECAO ? `os primeiros ${fmt(MAX_SELECAO)}` : `todos os ${fmt(sel.total)}`} do filtro`}
-            </button>
-          )}
-          {(sel.erroFiltro || erro) && <span role="alert" className="text-xs text-atrasado-texto">{sel.erroFiltro || erro}</span>}
-        </BarraSelecao>
-        {montado && acao && createPortal(
-          <ExecucaoMassa acao={acao} ids={[...sel.selecionados]} previa={previa} podeImprimirQr={temQr && pode("qrcodes", "visualizar")} onFechar={fecharAcao} />,
-          painel ?? document.body,
-        )}
-      </>
-    );
-  }
-
   if (!montado || (n === 0 && !acao && !pedido)) return null;
 
   return createPortal(

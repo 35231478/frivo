@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { ROTULO_ESTADO_LINHA, type AlertaNota, type BlocoNota, type EstadoLinha } from "@/lib/nfse/cidade";
 
 const TOM: Record<EstadoLinha, TomStatus> = {
-  CONFIGURADO: "ok", DESCONFIGURADO: "previsto", RECUSADO: "atrasado", VENCIDO: "atrasado", VENCENDO: "atencao", EM_BREVE: "acento",
+  CONFIGURADO: "ok", DESCONFIGURADO: "previsto", RECUSADO: "atrasado", VENCIDO: "atrasado", VENCENDO: "atencao", EM_TESTE: "acento",
 };
 
 /**

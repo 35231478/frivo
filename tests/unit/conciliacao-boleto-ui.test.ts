@@ -88,7 +88,7 @@ async function montar(par: CandidatoFrivo | null, p = perms()) {
     conta: CONTA, pares: [{ linha: LINHA, par }], resumo: { todos: 1, recebimentos: 1, pagamentos: 0 },
     aviso: null, importou: true, hoje: "2026-12-10", contas: [CONTA],
   });
-  const janelas = createElement(JanelasConciliacao, { conta: CONTA, mes: "2026-12", preferencias: { exata: true, aproximada: true }, children: aba as ReactNode });
+  const janelas = createElement(JanelasConciliacao, { conta: CONTA, mes: "2026-12", preferencias: { exata: true, aproximada: true, conciliarExata: false, conciliarAproximada: false }, children: aba as ReactNode });
   await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: p, children: janelas })); });
   await esperar();
 }

@@ -77,8 +77,10 @@ const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "
 const opcoesDeLabels = (m: Record<string, string>): OpcaoRef[] => Object.entries(m).map(([valor, rotulo]) => ({ valor, rotulo }));
 /** Apelidos de unidade que as pessoas digitam */
 const APELIDOS_UNIDADE: Record<string, string[]> = {
-  un: ["und", "unid", "unidade", "pc", "peca", "peça"], kg: ["quilo", "quilograma", "kilo"],
+  un: ["und", "unid", "unidade"], pc: ["peca", "peça", "pç"], kg: ["quilo", "quilograma", "kilo"],
   m: ["metro", "metro linear", "mt"], m2: ["m²", "metro quadrado"], hora: ["h", "horas", "hr"],
+  br: ["barra"], cx: ["caixa"], cil: ["cilindro"], cj: ["conjunto", "conj"], gl: ["galão", "galao"], g: ["grama", "gr"], lt: ["lata"],
+  l: ["litro", "litros"], m3: ["m³", "metro cubico", "metro cúbico"], ml: ["mililitro"], pct: ["pacote"], rl: ["rolo"], sc: ["saco"], tb: ["tubo"],
 };
 const unidadesDe = (def: DefCadastro): OpcaoRef[] =>
   (def.campos.find((c) => c.key === "unidade")?.opcoes ?? []).map((o) => ({ valor: o.value, rotulo: o.label, aceitos: APELIDOS_UNIDADE[o.value] ?? [] }));

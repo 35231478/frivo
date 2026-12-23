@@ -18,6 +18,8 @@ import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { linhasParaOEditor } from "@/lib/ia/orcamento/itens-server";
 import { vendaParaOFormulario } from "@/lib/orcamentos/venda-server";
+import { conferirEdicaoDaVenda } from "@/lib/orcamentos/editar-venda-server";
+import { VendaSemEdicao } from "@/components/orcamento/venda-sem-edicao";
 import { emailConfigAtiva } from "@/lib/email";
 
 export const metadata: Metadata = { title: "Editar orçamento" };
@@ -27,9 +29,10 @@ export default async function EditarOrcamentoPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams?: Promise<{ documentos?: string }>;
+  searchParams?: Promise<{ documentos?: string; venda?: string }>;
 }) {
   const { id } = await params;
+  const sp = (await searchParams) ?? {};
   const session = await exigirModuloNaPagina("orcamentos"); // Loja de Módulos: desligado, redireciona e explica
   // COM-1: "Ver só os próprios" — o registro de outro vendedor não existe para esta pessoa
   if (!(await noEscopo(session.user, "orcamento", id))) notFound();
@@ -42,8 +45,16 @@ export default async function EditarOrcamentoPage({
   if (!gravado) notFound();
   const { inicial } = gravado;
 
+  // "Criar venda" (lista): o rascunho ou o orçamento aprovado abre como venda, já preenchido
+  const podeAprovar = pode(session.user.permissoes, "orcamentos", "aprovar", session.user.role);
+  const criarVenda = sp.venda === "1" && inicial.tipo === "COMUM" && !inicial.dataVenda && podeAprovar;
+  let aprovada: { travaItens: string | null } | undefined;
   if (gravado.status !== "RASCUNHO") {
-    redirect(`/orcamentos/${id}`);
+    // A venda aprovada se edita enquanto não há nota nem recebimento; o orçamento aprovado, só ao criar a venda
+    if (gravado.status !== "APROVADO" || !podeAprovar || !(inicial.dataVenda || criarVenda)) redirect(`/orcamentos/${id}`);
+    const { motivo, travaItens } = await conferirEdicaoDaVenda(empresaId, id);
+    if (motivo) return <VendaSemEdicao id={id} codigo={inicial.codigo} motivo={motivo} />;
+    aprovada = { travaItens };
   }
 
   const [clientes, servicos, produtos, tecnicos, termoTemplates, regraIss] = await Promise.all([
@@ -75,7 +86,7 @@ export default async function EditarOrcamentoPage({
   // Só para os textos de ajuda (ex.: validade padrão); os valores do orçamento são os gravados
   const padroes = await padroesOrcamento(empresaId);
   // "Levar ao orçamento" (Elaborar com a IA): as linhas sugeridas da lista dos documentos entram no fim das tabelas
-  const itensDosDocumentos = (await searchParams)?.documentos === "1" && empresaTemModulo(await modulosDesligados(empresaId), MODULO_IA)
+  const itensDosDocumentos = sp.documentos === "1" && empresaTemModulo(await modulosDesligados(empresaId), MODULO_IA)
     ? await linhasParaOEditor(empresaId, id) : [];
 
   return (
@@ -87,6 +98,8 @@ export default async function EditarOrcamentoPage({
       tecnicos={tecnicos}
       termoTemplates={termoTemplates}
       inicial={inicial}
+      criarVenda={criarVenda}
+      aprovada={aprovada}
       venda={await vendaParaOFormulario(empresaId, { vendedorId: gravado.vendedorId, podeTrocar: false, codigo: inicial.codigo })}
       issAliquota={regraIss.aliquotaEmpresa}
       regraIss={regraIss}

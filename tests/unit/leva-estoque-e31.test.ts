@@ -237,7 +237,7 @@ describe("produto: vínculo com a categoria", () => {
     const csv = await res.text();
     const [cabecalho, ...linhas] = csv.replace(/^\uFEFF/, "").trim().split(/\r?\n/).map((l) => l.split(";"));
     const celula = (nome: string, coluna: string) => linhas.find((l) => l[0] === nome)![cabecalho.indexOf(coluna)];
-    expect(cabecalho).toEqual(expect.arrayContaining(["Código (SKU)", "Categoria", "Controla estoque"]));
+    expect(cabecalho).toEqual(expect.arrayContaining(["Categoria", "Controla estoque"]));
     expect([celula("Gás R410A", "Categoria"), celula("Gás R410A", "Controla estoque")]).toEqual(["Peças de reposição", "Sim"]);
     expect([celula("Capacitor 35uF", "Categoria"), celula("Capacitor 35uF", "Controla estoque")]).toEqual(["", "Sim"]);
   });

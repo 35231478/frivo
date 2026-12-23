@@ -1,8 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, History } from "lucide-react";
+import { ArrowLeft, ChevronDown, History } from "lucide-react";
 import { cn, formatarDataHora } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { USUARIO_FRIVO, type LinhaHistorico } from "@/lib/financeiro/historico";
@@ -18,6 +18,8 @@ export interface HistoricoViewProps {
   chave: "historico-financeiro" | "historico-configuracoes";
   /** O link de volta, quando a página não está no menu */
   voltar?: string;
+  /** À direita do título (Nova ▾, no Financeiro) */
+  acoes?: ReactNode;
   /** A coluna Valor (R$), só onde as ações têm valor */
   comValor?: boolean;
   /** Os filtros Pessoa e Tipo */
@@ -58,9 +60,31 @@ const Campo = ({ rotulo, children }: { rotulo: string; children: ReactNode }) =>
 
 const quem = (l: LinhaHistorico) => l.usuario ?? USUARIO_FRIVO;
 const valor = (l: LinhaHistorico) => l.valor == null ? <span className={PLANILHA.apagado}>—</span>
-  : <span className={cn(PLANILHA.numero, l.sentido === "SAIDA" ? "text-atrasado" : "text-ink")} data-valor>{(l.sentido === "SAIDA" ? "-" : "") + valorSemMoeda(l.valor)}</span>;
+  : <span className={cn(PLANILHA.numero, "text-ink")} data-valor>{valorSemMoeda(l.valor)}</span>;
 
-function Acao({ l }: { l: LinhaHistorico }) {
+/** Uma ação por linha, como no Conta Azul; o que mudou abre no lugar, a pedido */
+function AcaoSimples({ l }: { l: LinhaHistorico }) {
+  const [aberta, setAberta] = useState(false);
+  const n = l.mudancas?.length ?? 0;
+  return (
+    <span className="block min-w-0">
+      {/* No celular, a ação inteira e o detalhe embaixo; na tabela, uma linha só */}
+      <span className="flex max-sm:flex-wrap items-center gap-x-2 min-w-0">
+        <span className="min-w-0 sm:truncate text-ink" title={l.acao} data-acao>{l.acao}</span>
+        {n > 0 ? (
+          <button type="button" aria-expanded={aberta} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setAberta(!aberta); }} data-ver-mudancas
+            className="shrink-0 inline-flex items-center gap-0.5 text-xs font-medium text-primary-600 hover:underline">
+            {n} {n === 1 ? "mudança" : "mudanças"}<ChevronDown className={cn("w-3 h-3 transition-transform", aberta && "rotate-180")} aria-hidden />
+          </button>
+        ) : l.detalhe && <span className="min-w-0 max-sm:w-full sm:shrink-[999] truncate text-xs text-ink-muted" title={l.detalhe} data-detalhe>{l.detalhe}</span>}
+      </span>
+      {aberta && <Mudancas itens={l.mudancas!} />}
+    </span>
+  );
+}
+
+function Acao({ l, simples }: { l: LinhaHistorico; simples?: boolean }) {
+  if (simples) return <AcaoSimples l={l} />;
   return (
     <span className="block min-w-0">
       <span className="block text-ink" data-acao>{l.acao}</span>
@@ -86,7 +110,7 @@ export function CartoesHistorico({ linhas, hrefDe, comValor = false, semMargem =
               <span className="truncate">{quem(l)}</span>
             </div>
             <div className="flex items-start justify-between gap-3 text-sm">
-              <Acao l={l} />
+              <Acao l={l} simples={comValor} />
               {comValor && <span className="shrink-0 font-semibold">{valor(l)}</span>}
             </div>
           </>
@@ -120,11 +144,12 @@ export function HistoricoView(p: HistoricoViewProps) {
       <div className="flex items-center gap-3">
         <div className="p-2 bg-surface-alt rounded-lg"><History className="w-5 h-5 text-ink-muted" aria-hidden /></div>
         <h1 className="page-title">Histórico</h1>
+        {p.acoes && <div className="ml-auto">{p.acoes}</div>}
       </div>
 
       <BarraFiltros
         periodo={<BarraPeriodo periodo={periodo} navegar={navegar} dica="Pela data e hora em que cada ação foi feita." />}
-        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} botaoLupa={comValor} />}
         campos={filtros && (
           <>
             <Campo rotulo="Pessoa"><SelectFiltro valor={filtros.pessoa} onChange={(v) => navegar({ pessoa: v || null })} vazio="Todas" rotulo="Pessoa" opcoes={filtros.pessoas} className={CLASSE_FILTRO} /></Campo>
@@ -159,7 +184,7 @@ export function HistoricoView(p: HistoricoViewProps) {
               celulas: {
                 quando: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarDataHora(l.quando)}</span>,
                 usuario: <span className={l.usuario ? "text-ink" : PLANILHA.apagado} data-usuario>{quem(l)}</span>,
-                acao: <Acao l={l} />,
+                acao: <Acao l={l} simples={comValor} />,
                 ...(comValor && { valor: valor(l) }),
               },
             }))}

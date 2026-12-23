@@ -145,7 +145,7 @@ describe("Leva 5 — o botão Editar da OS: era morto, agora abre a gaveta", () 
     await clicar($("[data-editar-os-abrir]"));
     await escolher($("[data-prioridade-os]"), "URGENTE");
     await clicar($("[data-salvar-os]"));
-    expect(gravacoes()).toEqual([{ url: "/api/ordens/os1", metodo: "PUT", corpo: { prioridade: "URGENTE" } }]);
+    expect(gravacoes()).toEqual([{ url: "/api/ordens/os1", metodo: "PUT", corpo: { prioridade: "URGENTE", antes: expect.objectContaining({ prioridade: expect.any(String) }) } }]);
     expect(await toasts()).toEqual([["OS salva.", "sucesso"]]);
     await esperarAnimacao();
     expect($("[data-editar-os]")).toBeNull(); // fechou
@@ -174,7 +174,7 @@ describe("Leva 5 — o botão Editar da OS: era morto, agora abre a gaveta", () 
 
     await digitar(prazo, "20122026");
     await clicar($("[data-salvar-os]"));
-    expect(gravacoes()).toEqual([{ url: "/api/ordens/os1", metodo: "PUT", corpo: { prazoExecucao: "2026-12-20" } }]);
+    expect(gravacoes()).toEqual([{ url: "/api/ordens/os1", metodo: "PUT", corpo: { prazoExecucao: "2026-12-20", antes: expect.objectContaining({ prazoExecucao: "2026-12-15" }) } }]);
   });
 
   it("as datas chegam do servidor como Date: os campos abrem PREENCHIDOS (abriam vazios) — com hora, vale o dia e a hora de Brasília; e salvar sem mexer não manda nada", async () => {

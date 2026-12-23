@@ -129,10 +129,10 @@ describe.skipIf(!URL_PG)("PMOC C4: relatório mensal (PostgreSQL real)", () => {
     expect(r.headers.get("content-disposition")).toMatch(/^attachment; filename="PMOC 2027 - Clinica - relatorio 2027-02\.pdf"/);
     const texto = await textoDoPdf(r.bytes!);
     for (const t of [
-      "Relatório mensal do PMOC", "Fevereiro de 2027", "Clínica Boa Saúde (fictícia)", "Acumulado do plano até",
+      "RELATÓRIO MENSAL DO PMOC", "Fevereiro de 2027", "Clínica Boa Saúde (fictícia)", "Acumulado do plano até",
       os["2027-02"].numero, "Rita Campos (fictícia)", "Bandeja com corrosão leve.", "Bandeja com corrosão leve",
       "3. Pendências de meses anteriores", os["2027-01"].numero, "Não realizada: OS cancelada", os["2026-12"].numero, "Atrasada",
-    ]) expect(texto, t).toContain(t);
+    ]) expect(texto.replace(/\n/g, " "), t).toContain(t);
     // a OS de origem de cada ocorrência (a da corretiva quando não há outra; a registrada à mão fica sem)
     const { pdf, modelo } = await (await import("@/lib/pmoc-relatorio-mensal-server")).gerarRelatorioMensal({ id, empresaId: "e1" }, "2027-02", AGORA) as any;
     expect(pdf.bytes.length).toBeGreaterThan(0);

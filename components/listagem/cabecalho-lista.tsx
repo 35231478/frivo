@@ -78,7 +78,7 @@ export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtro
         {carregando && <Loader2 className="w-4 h-4 text-primary-500 animate-spin" aria-label="Carregando" />}
       </div>
       {busca && <div className={cn("order-last basis-full sm:order-none sm:basis-auto min-w-0", larguraBusca)} data-busca-lista>{busca}</div>}
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-2 print:hidden">
         {filtros}
         {maisAcoes}
         {novo}
@@ -161,7 +161,7 @@ export function BotoesTopo({ botoes }: { botoes: BotaoDoTopo[] }) {
  * O botão Mais ações (Importar planilha, Exportar para o Excel, QR Codes…). Sem ação, não aparece. `soCelular`: as ações
  * que no computador já são botões do topo (BotoesTopo).
  */
-export function MaisAcoes({ acoes, soCelular = [], rotulo = "Mais ações" }: { acoes: AcaoLista[]; soCelular?: AcaoLista[]; rotulo?: string }) {
+export function MaisAcoes({ acoes, rotulo = "Mais ações", soCelular = [] }: { acoes: AcaoLista[]; rotulo?: string; soCelular?: AcaoLista[] }) {
   if (!acoes.length && !soCelular.length) return null;
   if (soCelular.length) {
     return (
@@ -186,7 +186,7 @@ export function MaisAcoes({ acoes, soCelular = [], rotulo = "Mais ações" }: { 
  * O botão primário "Novo X". Com `opcoes`, vira botão dividido: o clique no texto cria do jeito de sempre e a seta abre
  * os outros jeitos (ex.: "Por foto" em Equipamentos).
  */
-export function BotaoNovo({ rotulo, curto = "Novo", href, onClick, opcoes = [], dados, secundario }: {
+export function BotaoNovo({ rotulo, curto = "Novo", href, onClick, opcoes = [], dados }: {
   /** "Novo equipamento" (no celular fica só "Novo") */
   rotulo: string;
   /** O texto do celular, quando a lista tem mais de um botão de criar */
@@ -195,14 +195,12 @@ export function BotaoNovo({ rotulo, curto = "Novo", href, onClick, opcoes = [], 
   onClick?: () => void;
   opcoes?: AcaoLista[];
   dados?: Record<`data-${string}`, string | boolean>;
-  /** Segundo botão de criar da tela: contornado, porque só o principal é cheio */
-  secundario?: boolean;
 }) {
   // Somente leitura (contador, conta em encerramento): nada se cria, em nenhuma lista. O servidor recusa de qualquer jeito
   const { somenteLeitura } = usePermissoes();
   if (somenteLeitura) return null;
   const [classePrincipal, conteudo] = [
-    cn(secundario ? BOTAO_SECUNDARIO : "btn-primary h-9 py-0", "shrink-0", opcoes.length > 0 && "rounded-r-none"),
+    cn("btn-primary shrink-0 h-9 py-0", opcoes.length > 0 && "rounded-r-none"),
     <><Plus className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">{rotulo}</span><span className="sm:hidden">{curto}</span></>,
   ];
   const principal = href

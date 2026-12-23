@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { montarPermissoes, permissoesTotais, PRESETS } from "@/lib/permissoes";
 import { hrefAba, hrefExportar, hrefLista, lerAba, textoHorasMin, textoMedia } from "@/lib/relatorios-operacional/abas";
 import { relatorioTabela, secoesAtividades, secoesColaboradores, textoPonto, tituloDaLista } from "@/lib/relatorios-operacional/tabelas";
+import { lerChaveForm, maximoDaPergunta, numeroDaResposta, percentualDosPontos, pontosDoPreenchimento, type CampoRelatorio } from "@/lib/relatorios-operacional/formularios";
 import { eixoContagem } from "@/components/relatorios-operacional/grafico-pontos";
 
 const est = vi.hoisted(() => ({ user: null as any, qs: "" }));
@@ -20,7 +21,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/relatorios", useSearchParams: () => new URLSearchParams(est.qs),
 }));
 vi.mock("@/lib/relatorios-operacional/opcoes-server", () => ({
-  opcoesDoRelatorio: vi.fn(async () => ({ clientes: [{ value: "c1", label: "Hospital Fictício" }], colaboradores: [{ value: "t1", label: "Marta Fictícia" }], tipos: [{ value: "prev", label: "Preventiva" }] })),
+  opcoesDoRelatorio: vi.fn(async () => ({ clientes: [{ value: "c1", label: "Hospital Fictício" }], colaboradores: [{ value: "t1", label: "Marta Fictícia" }], tipos: [{ value: "prev", label: "Preventiva" }], vendedores: [{ value: "uV", label: "Vera Fictícia" }], contratos: [{ value: "ct1", label: "CT-0001" }] })),
   nomesDoRelatorio: vi.fn(async () => ({ cliente: null, colaborador: null, tipo: null, listaColab: "Marta Fictícia", listaTipo: null })),
 }));
 
@@ -44,6 +45,37 @@ vi.mock("@/lib/relatorios-operacional/servidor", () => ({
   })),
 }));
 
+const FORM_LISTA = { id: "f.q|a1|e1", osId: "o1", numero: "OS-0001", cliente: "Hospital Fictício", equipamento: "Split da recepção", formulario: "Qualidade", colaborador: "Marta Fictícia", em: "2026-12-22T15:00:00.000Z", resposta: null, pontos: 7, maximo: 8 };
+const est2 = vi.hoisted(() => ({ temAvaliado: true, vazio: false, comOrcamentos: true }));
+vi.mock("@/lib/relatorios-operacional/formularios-server", () => ({
+  painelFormularios: vi.fn(async (_c: unknown, form: string | null) => est2.vazio ? { forms: [], total: 0, aberto: null } : {
+    total: 12, forms: [{ chave: "f.q", nome: "Qualidade", respondidos: 9 }, { chave: "g.split", nome: "Checklist Split", respondidos: 3 }],
+    aberto: { chave: form ?? "f.q", nome: "Qualidade", respondidos: 9, perguntas: [
+      { id: "k1", texto: "Estado geral", tipo: "Seleção única", formato: "opcoes", ativa: true, respostas: 9, opcoes: [{ valor: "Bom & limpo", quantas: 6 }, { valor: "Ruim", quantas: 0 }], numeros: null, ultimas: [] },
+      { id: "k2", texto: "Temperatura", tipo: "Número", formato: "numero", ativa: false, respostas: 2, opcoes: [], numeros: { media: 10.5, menor: 9, maior: 12 }, ultimas: [{ texto: "12", osId: "o1", numero: "OS-0001" }] },
+    ] },
+  }),
+  painelPontuacao: vi.fn(async () => ({ temAvaliado: est2.temAvaliado, linhas: est2.vazio ? [] : [{ id: "t1", nome: "Marta Fictícia", foto: null, posicao: 1, formularios: 2, pontos: 7, maximo: 8, percentual: 87.5 }] })),
+}));
+vi.mock("@/lib/relatorios-operacional/mapa-server", () => ({
+  painelMapa: vi.fn(async () => ({ total: 9, noMapa: 7, semEndereco: 2, locais: [{ id: "un1", cliente: "Hospital Fictício", local: "Matriz", cidade: "Goiânia", lat: -16.6, lng: -49.2, quantas: 7 }] })),
+}));
+
+vi.mock("@/lib/modulos/servidor", async (orig) => ({ ...(await orig<object>()), temModulo: vi.fn(async () => est2.comOrcamentos) }));
+const SERIE = (a: number, b: number) => ({ porMes: false, pontos: [{ chave: "2026-12-22", valor: a }, { chave: "2026-12-23", valor: b }] });
+vi.mock("@/lib/relatorios-operacional/orcamentos-server", () => ({
+  painelOrcamentos: vi.fn(async () => ({
+    aprovados: { quantos: 3, valor: 12338.8 }, recusados: { quantos: 1, valor: 2680 }, produtos: { quantos: 2, valor: 4338.8 }, servicos: { quantos: 3, valor: 8000 },
+    serieAprovados: SERIE(12338.8, 0), serieRecusados: SERIE(0, 2680),
+  })),
+}));
+vi.mock("@/lib/relatorios-operacional/ordens-server", () => ({
+  painelOrdens: vi.fn(async () => ({
+    abertas: 5, concluidas: 4, atrasadas: 0, serieAbertas: SERIE(5, 0), serieConcluidas: SERIE(1, 3),
+    porTipo: [{ id: "prev", nome: "Preventiva", quantas: 3 }, { id: "varios", nome: "Mais de um tipo", quantas: 1 }, { id: "sem", nome: "Sem tipo", quantas: 1 }],
+  })),
+}));
+
 const pagina = async (qs = "") => {
   est.qs = qs;
   const { default: Pagina } = await import("@/app/(dashboard)/relatorios/page");
@@ -53,14 +85,14 @@ const texto = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g,
 const links = (html: string) => [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&"));
 const pedaco = (html: string, de: string, ate?: string) => { const i = html.indexOf(de); expect(i, de).toBeGreaterThan(-1); const j = ate ? html.indexOf(ate, i + 1) : -1; return html.slice(i, j < 0 ? undefined : j); };
 
-beforeEach(() => { est.user = { id: "u1", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais(), tecnicoId: null }; });
+beforeEach(() => { est2.temAvaliado = true; est2.vazio = false; est2.comOrcamentos = true; est.user = { id: "u1", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais(), tecnicoId: null }; });
 
 describe("Relatórios do Operacional: a página", () => {
   it("as abas na ordem do Field, os botões e o período aberto nos últimos 7 dias", async () => {
     const html = await pagina();
     const abas = pedaco(html, "data-faixa-abas", "data-barra-periodo");
-    expect(texto(abas.slice(abas.indexOf(">") + 1)).trim()).toMatch(/^Atividades Avaliações Colaboradores Prazos/);
-    expect(links(abas)).toContain("/ordens/cumprimento?voltar=operacional");
+    expect(texto(abas.slice(abas.indexOf(">") + 1)).trim()).toMatch(/^Atividades Avaliações Colaboradores Formulários Pontuação de formulários Mapa de calor Orçamentos Ordens de serviço Prazos/);
+    expect(links(abas)).toContain("/relatorios?aba=prazos");
     for (const b of ['data-exportar="pdf"', 'data-exportar="xlsx"', "data-atualizar"]) expect(html).toContain(b);
     expect(texto(html)).toContain("Últimos 7 dias");
   });
@@ -163,5 +195,124 @@ describe("Relatórios do Operacional: as regras puras", () => {
     expect(tipos.linhas.map((l) => l.celulas)).toEqual([["Preventiva", 9, 75], ["Sem tipo", 3, 25], ["Total", 12, 100]]);
     expect(secoesColaboradores({ linhas: [LINHA] } as any)[0].linhas[0].celulas).toEqual(["Marta Fictícia", 4.5, 2, 12, "58h 33min", 58.55]);
     expect(relatorioTabela("avaliacoes", null, [], [], "2026-12-23")).toMatchObject({ titulo: "Relatório de avaliações", arquivo: "relatorio-avaliacoes-2026-12-23" });
+  });
+});
+
+describe("Relatórios: Formulários, Pontuação e Mapa de calor", () => {
+  const q = (href: string) => Object.fromEntries(new URLSearchParams(href.split("?")[1]));
+
+  it("Formulários: cada formulário troca as respostas, e todo número abre a lista dele com os filtros da tela", async () => {
+    const html = await pagina("aba=formularios&clienteId=c1&form=g.split");
+    expect(q(links(pedaco(html, 'data-form="f.q"'))[0])).toMatchObject({ aba: "formularios", form: "f.q", clienteId: "c1" });
+    expect(q(links(pedaco(html, 'data-form="f.q"'))[1])).toMatchObject({ lista: "formularios", form: "f.q", clienteId: "c1" });
+    const k1 = pedaco(html, 'data-pergunta="k1"', 'data-pergunta="k2"').split("<summary")[1];
+    expect(links(k1).map(q)).toContainEqual({ aba: "formularios", clienteId: "c1", lista: "formularios", form: "g.split", campo: "k1", valor: "Bom & limpo" });
+    const k2 = texto(pedaco(html, 'data-pergunta="k2"'));
+    expect(k2).toContain("versão anterior");
+    expect(k2).toMatch(/Média 10,5 Menor 9 Maior 12/);
+    expect(links(pedaco(html, 'data-pergunta="k2"'))).toContain("/ordens/o1");
+  });
+
+  it("sem OS › Visualizar, a última resposta mostra o número da OS sem link", async () => {
+    est.user = { ...est.user, role: "OPERADOR", permissoes: montarPermissoes({ relatorios: ["visualizar"] }) };
+    const html = await pagina("aba=formularios");
+    expect(html).toContain("OS-0001");
+    expect(links(html)).not.toContain("/ordens/o1");
+  });
+
+  it("Pontuação: o pódio e a classificação abrem os formulários avaliados do colaborador", async () => {
+    const html = await pagina("aba=pontuacao");
+    expect(q(links(pedaco(html, 'data-podio="t1"'))[0])).toMatchObject({ lista: "pontuados", colab: "t1" });
+    const linha = pedaco(html, 'data-colaborador="t1"');
+    expect(texto(linha)).toMatch(/7 de 8/);
+    expect(texto(linha)).toContain("87,5%");
+    est2.vazio = true;
+    expect(texto(await pagina("aba=pontuacao"))).toContain("Nenhum formulário avaliado no período.");
+    est2.temAvaliado = false;
+    expect(texto(await pagina("aba=pontuacao"))).toContain("Nenhum formulário vale pontos.");
+    expect(texto(await pagina("aba=formularios"))).toContain("Nenhum formulário respondido no período.");
+  });
+
+  it("Mapa de calor: as atividades no mapa, as sem endereço e cada local abrem a lista", async () => {
+    const html = await pagina("aba=mapa&tecnicoId=t1");
+    const locais = links(html).filter((h) => h.includes("lista=periodo")).map(q);
+    expect(locais.map((l) => l.local)).toEqual(["com", "sem", "un1"]);
+    expect(locais.every((l) => l.tecnicoId === "t1" && l.aba === "mapa")).toBe(true);
+    expect(html).toContain("data-tela-cheia");
+  });
+
+  it("a lista de formulários abre a OS na aba Formulários e volta para o mesmo formulário", async () => {
+    const { listaDoNumero } = await import("@/lib/relatorios-operacional/servidor");
+    vi.mocked(listaDoNumero).mockResolvedValueOnce({ tipo: "formularios", total: 1, pagina: 1, pergunta: null, pontos: 7, maximo: 8, linhas: [FORM_LISTA] } as any);
+    const html = await pagina("aba=formularios&lista=formularios&form=f.q");
+    expect(links(html)).toContain("/ordens/o1?aba=formularios");
+    expect(q(links(html.slice(html.lastIndexOf("<a", html.indexOf("data-voltar-aba"))))[0])).toMatchObject({ aba: "formularios", form: "f.q" });
+    expect(texto(html)).toContain("7 de 8 pontos · 87,5%");
+  });
+
+  it("as regras: chave do formulário, número digitado, máximo e pontos", () => {
+    expect([lerChaveForm("f.abc"), lerChaveForm("x.abc"), lerChaveForm("f.a'b"), lerChaveForm("f.a.b"), lerChaveForm("")]).toEqual([{ origem: "formulario", id: "abc" }, null, null, null, null]);
+    expect(["12,5", "12.5", "R$ 1.234,56", "abc", "", null].map(numeroDaResposta)).toEqual([12.5, 12.5, 1234.56, null, null, null]);
+    const unica: CampoRelatorio = { id: "a", label: "a", tipo: "SELECAO_UNICA", opcoes: ["Bom", "Ruim"], pontos: { Bom: 5 }, ordem: 1, ativo: true };
+    const multipla = { ...unica, id: "b", tipo: "MULTIPLA_ESCOLHA", opcoes: ["x", "y"], pontos: { x: 2, y: 3 } };
+    expect([maximoDaPergunta(unica), maximoDaPergunta(multipla)]).toEqual([5, 5]);
+    const campos = new Map([["a", unica], ["b", multipla]]);
+    // A pergunta sem resposta não entra no máximo; a respondida com 0 ponto entra
+    expect(pontosDoPreenchimento(campos, [{ campo: "a", resposta: "Ruim", arquivo: false }])).toEqual({ pontos: 0, maximo: 5 });
+    expect(pontosDoPreenchimento(campos, [{ campo: "a", resposta: "Bom", arquivo: false }, { campo: "b", resposta: '["x"]', arquivo: false }])).toEqual({ pontos: 7, maximo: 10 });
+    expect([percentualDosPontos(7, 8), percentualDosPontos(0, 0)]).toEqual([87.5, null]);
+  });
+});
+
+describe("Relatórios: Orçamentos, Ordens de serviço e Prazos", () => {
+  const q = (href: string) => Object.fromEntries(new URLSearchParams(href.split("?")[1]));
+
+  it("Orçamentos: os quatro totais em reais e os dois gráficos abrem a lista, com Cliente e Vendedor", async () => {
+    const html = await pagina("aba=orcamentos&vendedorId=uV&clienteId=c1");
+    expect([...html.matchAll(/data-cartao="(\w+)"/g)].map((m) => m[1])).toEqual(["aprovados", "recusados", "produtos", "servicos"]);
+    expect(q(links(pedaco(html, 'data-cartao="aprovados"'))[0])).toEqual({ aba: "orcamentos", clienteId: "c1", vendedorId: "uV", lista: "orc-aprovados" });
+    expect(texto(html)).toMatch(/R\$\s?12\.338,80/);
+    const pontos = links(html).map(q).filter((l) => l.em).map((l) => [l.lista, l.em]);
+    expect(pontos).toEqual([["orc-aprovados", "2026-12-22"], ["orc-recusados", "2026-12-23"]]);
+    const t = texto(html);
+    expect(t).toContain("Vendedor: Vera Fictícia");
+    expect(t).not.toContain("Colaborador:");
+  });
+
+  it("sem Orçamentos › Visualizar, ou com o módulo desligado, a aba some, e nem ela nem a lista abrem pelo endereço", async () => {
+    const sem = { ...est.user, role: "OPERADOR", permissoes: montarPermissoes({ relatorios: ["visualizar"], ordens: ["visualizar"] }) };
+    const admin = est.user;
+    for (const preparar of [() => { est.user = sem; }, () => { est.user = admin; est2.comOrcamentos = false; }]) {
+      preparar();
+      const html = await pagina();
+      expect(texto(pedaco(html, "data-faixa-abas", "data-barra-periodo"))).not.toContain("Orçamentos");
+      await expect(pagina("aba=orcamentos")).rejects.toThrow("redirect /sem-permissao");
+      await expect(pagina("aba=atividades&lista=orc-aprovados")).rejects.toThrow("redirect /sem-permissao");
+    }
+  });
+
+  it("Ordens de serviço: os três cartões, os tipos e o desempenho por dia abrem a lista; o zerado não é link", async () => {
+    const html = await pagina("aba=ordens&tecnicoId=t1");
+    const l = links(html).map(q);
+    expect(q(links(pedaco(html, 'data-cartao="os-abertas"'))[0])).toMatchObject({ lista: "os-abertas", tecnicoId: "t1" });
+    expect(l.filter((x) => x.tipo).map((x) => [x.lista, x.tipo])).toEqual([["os-abertas", "prev"], ["os-abertas", "varios"], ["os-abertas", "sem"]]);
+    expect(l.filter((x) => x.em).map((x) => [x.lista, x.em])).toEqual([["os-abertas", "2026-12-22"], ["os-concluidas", "2026-12-22"], ["os-concluidas", "2026-12-23"]]);
+    expect(texto(html)).toMatch(/Abertas .*Concluídas/);
+  });
+
+  it("o endereço antigo do Cumprimento de prazos abre a aba Prazos no mês, com os filtros e a volta", async () => {
+    const { default: Antiga } = await import("@/app/(dashboard)/ordens/cumprimento/page");
+    const ir = (qs: string) => Antiga({ searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(qs))) }).then(() => "", (e: Error) => e.message.replace("redirect ", ""));
+    expect(q(await ir("clienteId=c1&contratoId=ct1&periodo=todos"))).toEqual({ aba: "prazos", periodo: "todos", clienteId: "c1", contratoId: "ct1" });
+    const semPeriodo = q(await ir("voltar=relatorios"));
+    expect(semPeriodo).toMatchObject({ aba: "prazos", voltar: "relatorios" });
+    expect(semPeriodo.mes).toMatch(/^\d{4}-\d{2}$/);
+    est.user = { ...est.user, role: "OPERADOR", permissoes: montarPermissoes({ ordens: ["visualizar"] }) };
+    expect(await ir("")).toBe("/ordens");
+  });
+
+  it("aberta pelos Relatórios do Financeiro, a seta volta para eles", async () => {
+    expect(await pagina("aba=ordens&voltar=relatorios")).toContain("data-voltar=");
+    expect(await pagina("aba=ordens")).not.toContain("data-voltar=");
   });
 });

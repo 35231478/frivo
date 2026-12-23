@@ -65,32 +65,32 @@ describe("contas a pagar — Vencidos · Vencem hoje · A vencer · Pagos · Tot
   });
 });
 
-describe("orçamentos — Em aberto · Aprovados · Recusados · Vencidos · Total", () => {
-  it("enviado na validade = em aberto; enviado com a validade passada = vencido; aprovado inclui convertido; recusado; total sem cancelados", () => {
+describe("orçamentos — Cancelados · Previstos · Aprovados · Total", () => {
+  it("previsto = rascunho e enviado (vencido também); aprovado inclui convertido; cancelado inclui recusado; total = previstos + aprovados", () => {
     const t = totaisOrcamentos([
-      { status: "ENVIADO", validadeEm: D("2026-11-15"), totalGeral: 100 },   // vence hoje: ainda em aberto
+      { status: "ENVIADO", validadeEm: D("2026-11-15"), totalGeral: 100 },   // vence hoje
       { status: "ENVIADO", validadeEm: D("2026-11-14"), totalGeral: 200 },   // venceu ontem
-      { status: "ENVIADO", validadeEm: null, totalGeral: 50 },               // sem validade: em aberto
+      { status: "ENVIADO", validadeEm: null, totalGeral: 50 },
       { status: "APROVADO", validadeEm: D("2026-11-01"), totalGeral: 1000 },
       { status: "CONVERTIDA", validadeEm: D("2026-11-01"), totalGeral: 2000 },
       { status: "REPROVADO", validadeEm: D("2026-11-01"), totalGeral: 300 },
-      { status: "RASCUNHO", validadeEm: D("2026-11-30"), totalGeral: 70 },   // só no total
+      { status: "RASCUNHO", validadeEm: D("2026-11-30"), totalGeral: 70 },   
       { status: "CANCELADO", validadeEm: D("2026-11-30"), totalGeral: 9999 },
-    ], AGORA);
-    expect(so(t)).toEqual({ EM_ABERTO: [150, 2], APROVADO: [3000, 2], RECUSADO: [300, 1], VENCIDO: [200, 1], TOTAL: [3720, 7] });
+    ]);
+    expect(so(t)).toEqual({ CANCELADO: [10299, 2], PREVISTO: [420, 4], APROVADO: [3000, 2], TOTAL: [3420, 6] });
     expect(Object.keys(t)).toEqual([...CHAVES_ORCAMENTOS]);
   });
 });
 
-describe("NFS-e — Em transmissão · Emitidas · Com falha · Canceladas · Total emitido", () => {
+describe("NFS-e — Em aberto · Em transmissão · Emitidas · Com falha · Canceladas · Total emitido", () => {
   it("agrupa como os cards da central; o total é só o emitido (autorizadas)", () => {
     const t = totaisNotas([
-      { status: "ENVIANDO", valorServicos: 10 }, { status: "PROCESSANDO", valorServicos: 70 },
+      { status: "EM_ABERTO", valorServicos: 1200 }, { status: "ENVIANDO", valorServicos: 10 }, { status: "PROCESSANDO", valorServicos: 70 },
       { status: "CONCLUIDO", valorServicos: 180 }, { status: "CONCLUIDO", valorServicos: 1450 },
       { status: "REJEITADO", valorServicos: 300 }, { status: "INTERROMPIDO", valorServicos: 5 },
       { status: "CANCELADO", valorServicos: 40 },
     ]);
-    expect(so(t)).toEqual({ transmissao: [80, 2], emitidas: [1630, 2], falha: [305, 2], canceladas: [40, 1], total: [1630, 2] });
+    expect(so(t)).toEqual({ aberto: [1200, 1], transmissao: [80, 2], emitidas: [1630, 2], falha: [305, 2], canceladas: [40, 1], total: [1630, 2] });
     expect(Object.keys(t)).toEqual([...CHAVES_NOTAS]);
   });
 });

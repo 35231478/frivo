@@ -1,14 +1,13 @@
 "use client";
 
 /**
- * IMPORTAÇÕES › e-mail de entrada: o botão "E-mail" da fila e a janela da caixa da empresa — o endereço para copiar, ligar
+ * IMPORTAÇÕES › e-mail de entrada: a caixa da empresa, na aba Integrações — o endereço para copiar, ligar
  * e desligar, os remetentes autorizados (um por linha: e-mail inteiro ou @dominio) e o último e-mail recusado. Só
  * aparece quando o servidor tem o recebimento configurado (TelaCaixaEmail.ligado) e para quem lança na fila.
  */
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Copy, Loader2, Mail, RefreshCw } from "lucide-react";
-import { Modal } from "@/components/ui/modal";
+import { AlertTriangle, Copy, Loader2, RefreshCw } from "lucide-react";
 import { FormField } from "@/components/ui/form-field";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
@@ -20,19 +19,8 @@ import type { TelaCaixaEmail } from "@/lib/importacoes/email-server";
 const AJUDA_REMETENTES = "Só entra o anexo de quem está nesta lista. Use o e-mail inteiro (ana@contabil.com.br) ou o domínio inteiro (@contabil.com.br). E-mail de outra pessoa é recusado e aparece aqui embaixo.";
 const AJUDA_CAIXA = "Encaminhe ou mande para este endereço o PDF, a foto ou o XML da despesa. Cada anexo de até 10 MB vira um documento em Pendentes. O assunto e o texto do e-mail não são lidos.";
 
-export function BotaoCaixaEmail({ inicial }: { inicial: TelaCaixaEmail }) {
-  const [aberto, setAberto] = useState(false);
-  return (
-    <>
-      <button type="button" className="btn-secondary shrink-0 h-9 py-0" onClick={() => setAberto(true)} aria-label="Receber por e-mail" title="Receber por e-mail" data-abrir-caixa-email>
-        <Mail className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">E-mail</span>
-      </button>
-      {aberto && <JanelaCaixaEmail inicial={inicial} fechar={() => setAberto(false)} />}
-    </>
-  );
-}
-
-function JanelaCaixaEmail({ inicial, fechar }: { inicial: TelaCaixaEmail; fechar: () => void }) {
+/** O formulário da caixa, na aba Integrações */
+export function FormCaixaEmail({ inicial }: { inicial: TelaCaixaEmail }) {
   const router = useRouter();
   const [caixa, setCaixa] = useState(inicial);
   const [ativa, setAtiva] = useState(inicial.endereco ? inicial.ativa : true);
@@ -66,7 +54,6 @@ function JanelaCaixaEmail({ inicial, fechar }: { inicial: TelaCaixaEmail; fechar
   }
 
   return (
-    <Modal aberto onFechar={fechar} titulo="Receber por e-mail">
       <div className="space-y-4" data-caixa-email>
         <div className="space-y-1">
           <p className="flex items-center gap-1 text-xs text-ink-muted">Endereço da empresa <Dica texto={AJUDA_CAIXA} rotulo="Endereço da empresa" /></p>
@@ -99,12 +86,10 @@ function JanelaCaixaEmail({ inicial, fechar }: { inicial: TelaCaixaEmail; fechar
               <RefreshCw className="w-4 h-4" aria-hidden />Gerar outro endereço
             </button>
           )}
-          <button type="button" className="btn-secondary h-9 py-0" onClick={fechar} disabled={salvando}>Fechar</button>
           <button type="button" className="btn-primary h-9 py-0" onClick={() => salvar()} disabled={salvando} data-salvar-caixa>
             {salvando && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />}Salvar
           </button>
         </div>
       </div>
-    </Modal>
   );
 }

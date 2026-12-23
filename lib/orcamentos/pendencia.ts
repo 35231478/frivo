@@ -37,17 +37,6 @@ export function pedeOrcamento(tipo: TipoQuePede | null | undefined): boolean {
   return tipo?.pedirOrcamento === true;
 }
 
-/** O mesmo, no banco: as atividades (não canceladas) cujo tipo pede orçamento ou em que o técnico marcou */
-export function whereAtividadePedeOrcamento(): Prisma.AtividadeOsWhereInput {
-  return {
-    status: { not: "CANCELADA" },
-    OR: [
-      { precisaOrcamento: true },
-      { tipoOs: { pedirOrcamento: true } },
-    ],
-  };
-}
-
 /** A lista de OS com a pendência aberta (OS cancelada não conta) */
 export const WHERE_OS_ORCAMENTO_A_FAZER: Prisma.OrdemServicoWhereInput = {
   status: { not: "CANCELADA" }, pendenciaOrcamento: { is: { situacao: "ABERTA" } },
@@ -117,9 +106,3 @@ export function camposDoPedidoDoTecnico(p: z.infer<typeof pedidoDoTecnicoSchema>
     ? { precisaOrcamento: true, precisaOrcamentoObs: p.precisaOrcamentoObs?.trim() || null, precisaOrcamentoEm: agora }
     : { precisaOrcamento: false, precisaOrcamentoObs: null, precisaOrcamentoEm: null };
 }
-
-/* ───────── o indicador ───────── */
-
-export interface IndicadorVistorias { concluidas: number; enviados: number; aprovados: number }
-/** "67%" (sem base: nada) */
-export const percentual = (parte: number, base: number) => (base > 0 ? `${Math.round((parte / base) * 100)}%` : null);

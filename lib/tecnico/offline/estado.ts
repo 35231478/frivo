@@ -164,6 +164,10 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       // O cliente assinou no aparelho: vale já na tela (sem sinal também); a assinatura sobe pela fila
       return { ...x, aceiteLocal: { nome: op.dados.nome, em: op.em ?? op.criadoEm } };
 
+    case "aceiteRecusado":
+      // O cliente não assinou: o motivo aparece já (sem sinal também)
+      return { ...x, recusaLocal: { motivo: op.dados.motivo, em: op.em ?? op.criadoEm, por: null } };
+
     case "avisoCliente": {
       // O horário do toque vale já (sem sinal também). Um por evento, por dia: o que o servidor já
       // registrou hoje fica; o toque repetido não muda nada

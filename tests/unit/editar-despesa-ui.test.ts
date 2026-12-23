@@ -183,6 +183,9 @@ describe("Nova despesa: Valor a confirmar", () => {
 describe("Editar despesa no formulário comum", () => {
   it("abre com a conta, sem parcelamento, sem Repetir e sem Salvar ▾; grava com PUT e avisa", async () => {
     await editar();
+    // Como no Conta Azul, a descrição e a categoria aparecem como texto; o lápis abre o campo
+    expect(txt($('[data-lapis-fechado="Descrição"]'))).toBe("Aluguel do galpão");
+    await clicar($('[data-lapis="Descrição"]'));
     expect(($('[data-campo-nome="descricao"] input') as HTMLInputElement).value).toBe("Aluguel do galpão");
     expect(txt(campoFornecedor())).toContain("Distribuidora Exemplo");
     expect(($('[data-campo-nome="codigoReferencia"] input') as HTMLInputElement).value).toBe("ALG-12");

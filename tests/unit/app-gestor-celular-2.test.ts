@@ -51,7 +51,7 @@ describe("ficha da OS e do orçamento no iPhone instalado", () => {
   });
   it("orçamento: o topo branco desce abaixo do relógio e o conteúdo termina acima da barra de início", () => {
     const c = ler("components/orcamento/painel-orcamento.tsx");
-    expect(c).toMatch(/<header className="shrink-0 flex items-center gap-3 px-4 sm:px-6 py-3 pt-\[calc\(0\.75rem\+var\(--area-segura-topo\)\)\] bg-white border-b border-surface-border" data-topo-orcamento>/);
+    expect(c).toMatch(/<header className="shrink-0 flex max-sm:flex-wrap items-center gap-3 max-sm:gap-y-2 px-4 sm:px-6 py-3 pt-\[calc\(0\.75rem\+var\(--area-segura-topo\)\)\] bg-white border-b border-surface-border" data-topo-orcamento>/);
     expect(c).toMatch(/className="flex-1 overflow-y-auto overscroll-contain p-6 pb-\[calc\(1\.5rem\+var\(--area-segura-baixo\)\)\]" data-conteudo-orcamento/);
   });
 });
@@ -76,11 +76,12 @@ describe("camadas de tela cheia e folhas que sobem, no iPhone instalado", () => 
 });
 
 describe("funil da lista de orçamentos no celular", () => {
-  it("os contadores (Em aberto, Aprovados, Recusados, Total) descem para a linha de baixo, inteiros e roláveis", () => {
+  it("o Aguardando pedido desce para a linha de baixo e os quatro quadros do período ficam em duas linhas, à vista", () => {
     const c = ler("components/orcamento/orcamentos-periodo.tsx");
     // antes: o período ocupava a faixa e os contadores ficavam com 19 px (cortados, sem como tocar)
     expect(c).toMatch(/<div className="flex items-center gap-2 min-w-0 max-md:flex-wrap" data-faixa-orcamentos>/);
-    expect(c).toMatch(/<ContadoresLista contadores=\{contadores\} className="max-md:basis-full" \/>/);
+    expect(c).toMatch(/<ContadoresLista className="max-md:basis-full" contadores=/);
+    expect(c).toContain("max-md:[&_[data-cards]]:grid-cols-2");
   });
 });
 

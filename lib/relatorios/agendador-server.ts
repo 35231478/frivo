@@ -6,6 +6,7 @@
  * Segurança: o automático gera com a permissão do RESPONSÁVEL como ela está agora (login ativo, perfil atual). O
  * relatório que ele não vê mais fica de fora e o histórico diz por quê; responsável inativo ou removido: nada sai.
  */
+import { SELECT_EMPRESA_TIMBRE, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -148,7 +149,7 @@ interface Contexto {
   empresaId: string;
   periodo: PeriodoEnvio;
   formato: FormatoAgendamento;
-  empresa: { nome: string; logo: string | null };
+  empresa: EmpresaDoTimbre;
   agora: Date;
   quem: Quem;
 }
@@ -156,7 +157,7 @@ interface Contexto {
 async function daTabela(t: RelatorioTabela, c: Contexto): Promise<ArquivoAgendado> {
   const geradoEm = geradoEmTabela(c.agora);
   if (c.formato === "XLSX") return { nome: `${t.arquivo}.xlsx`, bytes: new Uint8Array(planilhaDaTabela(t, geradoEm)) };
-  const { pdf } = await desenharTabela({ relatorio: t, empresa: c.empresa.nome, logo: c.empresa.logo, geradoEm });
+  const { pdf } = await desenharTabela({ relatorio: t, empresa: c.empresa, geradoEm });
   return { nome: `${t.arquivo}.pdf`, bytes: pdf };
 }
 
@@ -199,7 +200,7 @@ export async function gerarRelatorio(id: string, c: Contexto): Promise<ArquivoAg
         const linhas = [titulosPlanilha(params), ...linhasPlanilha(relacao)];
         return [{ nome: nomeDoArquivo("xlsx", params), bytes: new Uint8Array(gerarXlsx([{ nome: "Relação", linhas, larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16], formatos: FORMATOS_PLANILHA }])) }];
       }
-      const { pdf } = await desenharRelacaoContas({ relacao, params, empresa: c.empresa.nome, logo: c.empresa.logo, geradoEm: geradoEmTabela(c.agora) });
+      const { pdf } = await desenharRelacaoContas({ relacao, params, empresa: c.empresa, geradoEm: geradoEmTabela(c.agora) });
       return [{ nome: nomeDoArquivo("pdf", params), bytes: pdf }];
     }
     default:
@@ -271,10 +272,10 @@ export async function enviarAgendamento(p: PedidoEnvio): Promise<EnvioAgendadoTe
       nomeQuem = u.nome;
     }
 
-    const empresa = await prisma.empresa.findUnique({ where: { id: p.empresaId }, select: { nome: true, nomeFantasia: true, logo: true } });
+    const empresa = await prisma.empresa.findUnique({ where: { id: p.empresaId }, select: SELECT_EMPRESA_TIMBRE });
     const c: Contexto = {
       empresaId: p.empresaId, periodo, formato: a.formato as FormatoAgendamento, agora, quem,
-      empresa: { nome: empresa?.nome ?? "", logo: empresa?.logo ?? null },
+      empresa: empresa ?? { nome: "", cnpj: "" },
     };
     const arquivos: ArquivoAgendado[] = [];
     const pendencias: string[] = [];

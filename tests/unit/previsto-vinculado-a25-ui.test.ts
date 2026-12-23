@@ -113,7 +113,7 @@ describe("gaveta Editar a OS: Equipamentos previstos", () => {
     await digitar($("[data-previsto-os]"), "15a");
     expect($<HTMLInputElement>("[data-previsto-os]")!.value).toBe("15");
     await clicar($("[data-salvar-os]"));
-    expect(escritas()).toEqual([{ url: "/api/ordens/a1", metodo: "PUT", corpo: { quantidadePrevista: "15" } }]);
+    expect(escritas()).toEqual([{ url: "/api/ordens/a1", metodo: "PUT", corpo: { quantidadePrevista: "15", antes: expect.objectContaining({ quantidadePrevista: expect.any(String) }) } }]);
   });
 
   it("apagar = não informado (vai null); sem mudar, nada vai ao servidor", async () => {
@@ -122,7 +122,7 @@ describe("gaveta Editar a OS: Equipamentos previstos", () => {
     expect(escritas()).toEqual([]);
     await digitar($("[data-previsto-os]"), "");
     await clicar($("[data-salvar-os]"));
-    expect(escritas()).toEqual([{ url: "/api/ordens/a1", metodo: "PUT", corpo: { quantidadePrevista: null } }]);
+    expect(escritas()).toEqual([{ url: "/api/ordens/a1", metodo: "PUT", corpo: { quantidadePrevista: null, antes: expect.objectContaining({ quantidadePrevista: expect.any(String) }) } }]);
   });
 
   it("OS sem previsto abre vazia; o erro do servidor cai no campo", async () => {
