@@ -82,15 +82,14 @@ export const papelDaSessao = (u: { id: string; permissoes: unknown; role?: strin
 /* ───────── a lista ───────── */
 
 /** Ids das conversas abertas NÃO LIDAS por esta pessoa, entre as que ela vê (uma consulta, com a leitura dela) */
-async function idsNaoLidas(empresaId: string, p: PapelAtendimento, limite = LIMITE_LISTA): Promise<string[]> {
+async function idsNaoLidas(empresaId: string, p: PapelAtendimento): Promise<string[]> {
   const linhas = await prisma.$queryRaw<{ id: string }[]>`
     SELECT c."id" FROM "whatsapp_conversas" c
     LEFT JOIN "whatsapp_leituras" l ON l."conversa_id" = c."id" AND l."usuario_id" = ${p.usuarioId}
     WHERE c."empresa_id" = ${empresaId} AND c."situacao" = 'ABERTA' AND c."ultima_entrada_em" IS NOT NULL
       AND (l."lida_ate" IS NULL OR c."ultima_entrada_em" > l."lida_ate")
       AND (${p.verTodas} OR c."atendente_id" IS NULL OR c."atendente_id" = ${p.usuarioId})
-    ORDER BY c."ultima_mensagem_em" DESC NULLS LAST
-    LIMIT ${limite}`;
+    ORDER BY c."ultima_mensagem_em" DESC NULLS LAST`;
   return linhas.map((l) => l.id);
 }
 
@@ -104,13 +103,13 @@ export async function contagens(empresaId: string, p: PapelAtendimento): Promise
     prisma.whatsappConversa.count({ where: { ...base, ...filtroDaLista("abertas", p.usuarioId) } }),
     prisma.whatsappConversa.count({ where: { empresaId, ...filtroDaLista("minhas", p.usuarioId) } }),
     prisma.whatsappConversa.count({ where: { empresaId, ...filtroDaLista("semDono", p.usuarioId) } }),
-    idsNaoLidas(empresaId, p, 1000),
+    idsNaoLidas(empresaId, p),
     idsEmAlarme(empresaId, p),
   ]);
   return { abertas, minhas, semDono, naoLidas: naoLidasRows.length, alarmes: emAlarme.length };
 }
 
-export async function listarConversas(empresaId: string, p: PapelAtendimento, op: { filtro: Filtro; busca?: string | null }): Promise<ItemLista[]> {
+export async function listarConversas(empresaId: string, p: PapelAtendimento, op: { filtro: Filtro; busca?: string | null; /** quantas trazer; null = todas */ limite?: number | null }): Promise<ItemLista[]> {
   const vis = filtroDeVisibilidade(p);
   if (!vis) return [];
   const busca = filtroDaBusca(op.busca);
@@ -124,7 +123,7 @@ export async function listarConversas(empresaId: string, p: PapelAtendimento, op
     where: { empresaId, AND: and },
     select: selectLista(p.usuarioId),
     orderBy: [{ ultimaMensagemEm: { sort: "desc", nulls: "last" } }, { criadoEm: "desc" }],
-    take: LIMITE_LISTA,
+    take: op.limite === null ? undefined : op.limite ?? LIMITE_LISTA,
   });
   const porConversa = new Map<string, ItemLista["alarmes"]>();
   for (const a of alarmes) porConversa.set(a.conversaId, [...(porConversa.get(a.conversaId) ?? []), { tipo: a.tipo, desde: a.desde.toISOString() }]);
@@ -388,7 +387,7 @@ export interface ItemCaixa {
 
 /** As conversas ABERTAS que a pessoa vê — o canal "WhatsApp" da caixa de Solicitações */
 export async function conversasDaCaixa(empresaId: string, p: PapelAtendimento): Promise<ItemCaixa[]> {
-  const lista = await listarConversas(empresaId, p, { filtro: "abertas" });
+  const lista = await listarConversas(empresaId, p, { filtro: "abertas", limite: null });
   return lista.map((c) => ({
     id: c.id, titulo: c.nomePerfil?.trim() || c.telefoneFormatado, telefone: c.telefoneFormatado, cliente: c.cliente, previa: c.ultimaPrevia,
     ultimaMensagemEm: c.ultimaMensagemEm, abertaEm: c.abertaEm, atendenteNome: c.atendenteNome, minha: c.atendenteId === p.usuarioId,

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
-import type { ContratoDaTabela } from "@/lib/precos/contratos-tabela";
+import { LIMITE_BUSCA_CONTRATOS, type ContratoDaTabela } from "@/lib/precos/contratos-tabela";
 
 /**
  * Frente F (item 1): "Contratos desta tabela" no editor da tabela de preços, no mesmo jeito dos clientes: os ligados
@@ -84,6 +84,9 @@ export function ContratosDaTabela({ tabelaId, contratos, onMudar, podeEditar, ca
                   </button>
                 </li>
               ))}
+              {resultado.length >= LIMITE_BUSCA_CONTRATOS && (
+                <li role="presentation" className="px-3 py-2 text-xs text-ink-subtle" data-contratos-limite>{`Primeiros ${LIMITE_BUSCA_CONTRATOS}. Continue digitando para achar.`}</li>
+              )}
             </ul>
           )}
         </div>

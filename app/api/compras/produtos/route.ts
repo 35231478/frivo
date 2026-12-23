@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
       { nome: { contains: q, mode: "insensitive" } }, { descricao: { contains: q, mode: "insensitive" } },
       ...(/^\d{1,9}$/.test(q) ? [{ codigo: Number(q) }] : []),
     ] },
-    select: { id: true, codigo: true, nome: true, unidade: true, saldo: true, valorPadrao: true, margemVenda: true, ncm: true, cest: true, gtin: true, origemMercadoria: true, unidadeTributavel: true }, orderBy: [{ nome: "asc" }, { id: "asc" }], take: 50,
+    select: { id: true, codigo: true, nome: true, unidade: true, saldo: true, valorPadrao: true, margemVenda: true, ncm: true, cest: true, gtin: true, origemMercadoria: true, unidadeTributavel: true }, orderBy: [{ nome: "asc" }, { id: "asc" }], take: 2000,
   });
   const ranqueados = ranquearSugestoes(achados.map((p) => ({ ...p, rotulo: p.nome, detalhe: p.codigo == null ? null : String(p.codigo) })), q, 8);
   const custos = await custosMedios(empresaId, ranqueados.map((p) => p.id));

@@ -70,14 +70,16 @@ async function* comprimir(entrada: AsyncIterable<Uint8Array>, conta: { crc: numb
  * Gera o zip pedaço a pedaço. `aoTerminar` recebe o resumo (nome e tamanho de cada arquivo) quando o diretório
  * central foi escrito — ou seja, quando o zip está completo.
  */
-export async function* zipEmStream(arquivos: readonly ArquivoStream[], o: { agora?: Date; aoTerminar?: (r: ResumoZip) => void | Promise<void> } = {}): AsyncGenerator<Uint8Array> {
-  if (arquivos.length > ARQUIVOS_MAX_STREAM) throw new ErroZip("O pacote tem arquivos demais.");
+export async function* zipEmStream(arquivos: Iterable<ArquivoStream> | AsyncIterable<ArquivoStream>, o: { agora?: Date; aoTerminar?: (r: ResumoZip) => void | Promise<void> } = {}): AsyncGenerator<Uint8Array> {
+  // A lista pode nascer aos poucos (a exportação completa descobre os anexos enquanto lê as tabelas): conta na passagem
+  if (Array.isArray(arquivos) && arquivos.length > ARQUIVOS_MAX_STREAM) throw new ErroZip("O pacote tem arquivos demais.");
   const { hora, dia } = dataDos(o.agora ?? new Date());
   const centrais: Buffer[] = [];
   const resumo: ResumoZip = { arquivos: [] };
   let deslocamento = 0;
 
-  for (const arquivo of arquivos) {
+  for await (const arquivo of arquivos) {
+    if (resumo.arquivos.length >= ARQUIVOS_MAX_STREAM) throw new ErroZip("O pacote tem arquivos demais.");
     const nome = Buffer.from(nomeSeguroZip(arquivo.nome), "utf8");
     const inicio = deslocamento;
 
@@ -132,8 +134,8 @@ export async function* zipEmStream(arquivos: readonly ArquivoStream[], o: { agor
   const diretorio = Buffer.concat(centrais);
   const fim = Buffer.alloc(22);
   fim.writeUInt32LE(ASSINATURA_FIM, 0);
-  fim.writeUInt16LE(arquivos.length, 8);
-  fim.writeUInt16LE(arquivos.length, 10);
+  fim.writeUInt16LE(resumo.arquivos.length, 8);
+  fim.writeUInt16LE(resumo.arquivos.length, 10);
   fim.writeUInt32LE(diretorio.length, 12);
   fim.writeUInt32LE(deslocamento, 16);
   yield new Uint8Array(diretorio);

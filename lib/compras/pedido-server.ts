@@ -109,7 +109,7 @@ export const INCLUDE_PEDIDO = {
   itens: { orderBy: { id: "asc" }, include: { produto: { select: { id: true, nome: true } }, recebimentos: { select: { quantidade: true, quantidadeDevolvida: true } } } },
   // Lacunas de Compras e Estoque: os recebimentos sem NF, com os itens e as contas a pagar
   recebimentos: {
-    orderBy: { criadoEm: "asc" },
+    orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
     include: {
       itens: { orderBy: { id: "asc" }, include: { pedidoItem: { select: { descricao: true, unidade: true } } } },
       contasPagar: { orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }], select: { id: true, numero: true, valorTotal: true, saldoRestante: true, status: true, dataVencimento: true } },
@@ -122,7 +122,7 @@ export const INCLUDE_PEDIDO = {
   ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
   orcamento: { select: { id: true, codigo: true, ordensServico: { select: { ordemServico: { select: { id: true, numero: true } } }, take: 1 } } },
   projeto: { select: { id: true, numero: true } },
-  eventos: { orderBy: { criadoEm: "desc" }, include: { usuario: { select: { nome: true } } } },
+  eventos: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], include: { usuario: { select: { nome: true } } } },
   vinculos: {
     orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
     select: {

@@ -14,6 +14,8 @@ import { aguardandoResposta } from "@/lib/nfse/nota";
 import { cadastrarWebhookNfse, ErroPlugNotas } from "@/lib/nfse/plugnotas";
 import { aplicarEfeitosAutorizacao, consultarNota, ErroEmissao, registrar } from "@/lib/nfse/emissao-server";
 import { acertoNaRotina, falhaNaRotina, mensagemDoErro } from "@/lib/rotinas/servidor";
+import { atualizarCancelamento, reconciliarCancelamentos } from "@/lib/nfse/cancelamento-server";
+import { pedidoEmAndamento } from "@/lib/nfse/cancelamento";
 import type { Ambiente } from "@/lib/nfse/regras";
 import {
   ATRASO_AVISO_MS, gerarSegredoWebhook, hashSegredo, IDADE_MIN_RECONCILIAR_MS, LOTE_RECONCILIAR, MAX_REFS_AVISO, precisaReconciliar,
@@ -104,15 +106,20 @@ export async function receberAviso(segredo: string, corpo: unknown, agora = new 
   const notas = refs.length
     ? await prisma.notaFiscal.findMany({
         where: { empresaId, OR: [{ plugnotasId: { in: ids } }, { id: { in: [...nossos, ...ids] } }] },
-        select: { id: true, status: true }, take: MAX_REFS_AVISO,
+        select: { id: true, status: true, cancelamentoStatus: true }, take: MAX_REFS_AVISO,
       })
     : await prisma.notaFiscal.findMany({
-        where: { empresaId, status: { in: AGUARDANDO } }, select: { id: true, status: true }, orderBy: { criadoEm: "asc" }, take: LOTE_RECONCILIAR,
+        where: { empresaId, status: { in: AGUARDANDO } }, select: { id: true, status: true, cancelamentoStatus: true }, orderBy: { criadoEm: "asc" }, take: LOTE_RECONCILIAR,
       });
 
   let consultadas = 0;
   let falhas = 0;
   for (const n of notas) {
+    // O emissor também avisa quando a prefeitura cancela: o pedido de cancelamento é consultado na hora
+    if (pedidoEmAndamento(n.cancelamentoStatus)) {
+      await atualizarCancelamento(n.id, null, agora, { forcar: true }).then(() => { consultadas++; }, () => { falhas++; });
+      continue;
+    }
     if (!aguardandoResposta(n.status)) continue; // já tem resultado: nada a fazer
     await registrar(n.id, "CONSULTA", { status: n.status, mensagem: "Aviso automático do PlugNotas recebido: consultando a situação." });
     try {
@@ -123,6 +130,8 @@ export async function receberAviso(segredo: string, corpo: unknown, agora = new 
       if (e.status >= 500) falhas++;
     }
   }
+  // Aviso sem referência: também os pedidos de cancelamento da empresa que esperam a prefeitura
+  if (!refs.length) consultadas += await reconciliarCancelamentos({ empresaId }, agora);
   return { empresaId, consultadas, falhas, encontradas: notas.length };
 }
 
@@ -153,7 +162,9 @@ export async function reconciliarNotas(filtro: { empresaId?: string } = {}, agor
     }
   }
   const retomadas = await retomarEfeitosPendentes(filtro, agora);
-  return { consultadas, falhas, ...(retomadas ? { retomadas } : {}) };
+  // Os pedidos de cancelamento sem resposta (lib/nfse/cancelamento-server): consulta e, passados 10 min, "em análise"
+  const cancelamentos = await reconciliarCancelamentos(filtro, agora);
+  return { consultadas, falhas, ...(retomadas ? { retomadas } : {}), ...(cancelamentos ? { cancelamentos } : {}) };
 }
 
 /** Nota autorizada há mais de 2 min com os efeitos por gravar (a gravação anterior parou no meio): aplica de novo */

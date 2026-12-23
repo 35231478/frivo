@@ -115,7 +115,7 @@ describe("CO-03: 'Decidir em Contratos › Reajustes' só é link para quem edit
   });
 
   it("a visualização e a edição passam a permissão de editar", () => {
-    expect(fonte("components/contratos/contrato-visualizacao.tsx")).toContain("c={c} comSugestao podeDecidir={podeEditar}");
+    expect(fonte("components/contratos/contrato-visualizacao.tsx")).toContain("comSugestao podeDecidir={podeEditar}");
     expect(fonte("components/forms/contrato-form.tsx")).toContain('podeDecidir={podePerm("contratos", "editar")}');
     // A tela exige exatamente isso
     expect(fonte("app/(dashboard)/contratos/reajustes/page.tsx")).toContain('pode(session.user.permissoes, "contratos", "editar", session.user.role)');

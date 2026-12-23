@@ -124,6 +124,15 @@ describe.skipIf(!URL_PG)("Varredura do portal: Documentos e Agenda (PostgreSQL r
     expect(alheio).not.toContain("Loja do outro");
   });
 
+  it("caçada PC5-9: o relatório da OS cancelada (abre em \"Documento cancelado\") não entra na lista", async () => {
+    entrar();
+    await prisma.ordemServico.create({ data: { id: "osC", numero: "OS-299", empresaId: "e1", clienteId: "c1", criadoPorId: "u1", unidadeId: "unN", descricao: "Serviço", status: "CANCELADA" } });
+    await prisma.relatorioOs.create({ data: { id: "rC", empresaId: "e1", ordemServicoId: "osC", numero: "REL-3", tipo: "MANUTENCAO", mesReferencia: 11, anoReferencia: 2026, tokenPublico: "tok-rc" } });
+    const lista = await documentos();
+    expect(lista).toContain("OS-201");
+    expect(lista).not.toContain("OS-299");
+  });
+
   it("Documentos: o contrato mostra o status; o suspenso não avisa que vence", async () => {
     entrar();
     const pilula = (html: string) => html.match(/data-status-contrato="([A-Z_]+)"[\s\S]*?<span class="[^"]*rounded-full[^"]*">([^<]+)<\/span>/)?.slice(1);

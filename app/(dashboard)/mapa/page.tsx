@@ -29,7 +29,7 @@ export default async function MapaPage({ searchParams }: { searchParams?: Promis
   const dia = lerDia(sp.dia) ?? chaveDiaBR(agora);
   // A19: o "Em andamento há 1h12" só com a chave da empresa ligada
   const [inicial, atividades, cadastro] = await Promise.all([
-    mapaDoEscritorio(u.empresaId), atividadesDoDia(u.empresaId, u, dia, agora),
+    mapaDoEscritorio(u.empresaId), atividadesDoDia(u.empresaId, u, dia, agora, { emCurso: true }),
     prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, nomeFantasia: true, latitude: true, longitude: true } }),
   ]);
   const empresa = cadastro && typeof cadastro.latitude === "number" && typeof cadastro.longitude === "number" && (cadastro.latitude || cadastro.longitude)
