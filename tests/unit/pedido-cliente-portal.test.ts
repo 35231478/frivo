@@ -100,7 +100,7 @@ describe("o e-mail", () => {
     expect(t.assunto).toContain("Pedido de compra pendente");
     expect(t.corpo + t.assunto).not.toMatch(/pedido do cliente/i); // no lado do cliente, só "pedido de compra"
     for (const v of ["contato_nome", "quantidade_pendente", "total_pendente", "lista_pendencias", "link_portal"]) expect(VARIAVEIS_DISPONIVEIS).toContain(v);
-    expect(substituirVariaveis(t.assunto, { cliente_nome: "Indústria", empresa_nome: "Polar" })).toBe("Pedido de compra pendente — Indústria — Polar");
+    expect(substituirVariaveis(t.assunto, { cliente_nome: "Indústria", empresa_nome: "Polar" })).toBe("Pedido de compra pendente · Indústria · Polar");
   });
   it("a trilha da OS e o 'último lembrete' do escritório", () => {
     expect(textoTrilhaLembrete("c@x.test", 7)).toBe("Enviado a c@x.test (lembrete de 7 dias)");

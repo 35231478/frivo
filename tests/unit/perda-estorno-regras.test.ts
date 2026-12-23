@@ -52,8 +52,8 @@ describe("estorno de recebimento", () => {
     expect(motivoNaoEstornar(aberta, { origem: "MEDICAO" })).toBeNull();
     expect(motivoNaoEstornar(aberta, { origem: "RECUPERACAO" })).toBeNull();
     expect(motivoNaoEstornar({ ...aberta, status: "RECEBIDO" }, { origem: "MANUAL" })).toBeNull();
-    expect(motivoNaoEstornar(aberta, { origem: "MANUAL", estornadoEm: new Date() })).toBe("Este recebimento já foi estornado. Atualize a página.");
-    expect(motivoNaoEstornar(aberta, { origem: "LEGADO" })).toBe("Este recebimento já foi estornado. Atualize a página.");
+    expect(motivoNaoEstornar(aberta, { origem: "MANUAL", estornadoEm: new Date() })).toBe("Este recebimento já foi estornado.");
+    expect(motivoNaoEstornar(aberta, { origem: "LEGADO" })).toBe("Este recebimento já foi estornado.");
     expect(motivoNaoEstornar(aberta, { origem: "BOLETO" })).toBe("Pago pelo boleto no banco: o estorno é com o banco, não aqui.");
     expect(motivoNaoEstornar({ ...aberta, status: "PERDA" }, { origem: "MANUAL" })).toBe("Conta em perda: reverta a perda antes de estornar.");
     expect(motivoNaoEstornar({ ...aberta, excluidaEm: "2026-11-01" }, { origem: "MANUAL" })).toBe("Esta conta foi excluída.");
