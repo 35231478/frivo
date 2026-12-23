@@ -334,10 +334,11 @@ describe.skipIf(!URL_PG)("Pronto pra janeiro 2 (PostgreSQL real)", () => {
   /* ───────────────────────── G ───────────────────────── */
   describe("Cheguei inicia a atividade (servidor)", () => {
     let n = 0;
+    // Marcada para um minuto atrás, como o toque dos testes: logo depois da meia-noite os dois são de ontem (visita de dia futuro não tem "Cheguei")
     async function osAgendada(statusManual = false) {
       const osId = `osG${++n}`;
       await prisma.ordemServico.create({ data: { id: osId, empresaId: "e1", numero: `OS-G${n}`, clienteId: "c1", criadoPorId: "uA", descricao: "Visita", status: "AGENDADA", statusManual } });
-      await prisma.atividadeOs.create({ data: { id: `${osId}-a`, empresaId: "e1", ordemServicoId: osId, titulo: "Visita técnica", tecnicoId: "t1", status: "AGENDADA", dataAgendada: new Date() } });
+      await prisma.atividadeOs.create({ data: { id: `${osId}-a`, empresaId: "e1", ordemServicoId: osId, titulo: "Visita técnica", tecnicoId: "t1", status: "AGENDADA", dataAgendada: new Date(Date.now() - 60_000) } });
       return osId;
     }
     const toque = (evento: "A_CAMINHO" | "CHEGOU", atividadeId: string, em = Date.now()) =>
