@@ -78,7 +78,7 @@ export function FluxoMensalView(p: FluxoMensalViewProps) {
       </td>
     );
   });
-  const nome = (fundo: string, recuo: string) => cn(PRIMEIRA_PRESA, fundo, recuo, "text-left pr-3 font-[inherit] max-sm:w-40 max-sm:max-w-40 max-sm:text-xs sm:whitespace-nowrap");
+  const nome = (fundo: string, recuo: string) => cn(PRIMEIRA_PRESA, fundo, recuo, "text-left pr-3 font-[inherit] max-sm:max-w-40 max-sm:text-xs sm:whitespace-nowrap");
   const botaoNivel = (chave: string, rotulo: string, dado: Record<string, string>) => (
     <button type="button" onClick={() => alternar(chave)} className="inline-flex items-center gap-1.5 text-left text-ink hover:text-acento" aria-expanded={abertos.has(chave)} {...dado}>
       {abertos.has(chave) ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />} {rotulo}
@@ -103,7 +103,7 @@ export function FluxoMensalView(p: FluxoMensalViewProps) {
         <table className="min-w-full text-sm" data-tabela-mensal data-lados={lados.length}>
           <thead className={CABECALHO_PRESO}>
             <tr>
-              <th rowSpan={lados.length > 1 ? 2 : 1} className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 max-sm:w-40 sm:min-w-[220px]">Categoria</th>
+              <th rowSpan={lados.length > 1 ? 2 : 1} className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 max-sm:!min-w-40 sm:min-w-[220px]">Categoria</th>
               {colunas.map((c) => (
                 <th key={c.chave} colSpan={lados.length} className={cn("px-3 py-2 border-l border-surface-border whitespace-nowrap", lados.length > 1 ? "text-center" : "text-right")} data-coluna-mes={c.chave} {...(c.chave === "total" && TOTAL_PRESO)}>{c.rotulo}</th>
               ))}

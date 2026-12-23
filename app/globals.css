@@ -660,6 +660,8 @@ html:has(.app-tecnico-rolagem) body {
   [data-confirmacao] [data-rodape-janela] { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
   [data-confirmacao] [data-rodape-janela] > [data-cancelar-janela] { order: 1; margin-right: 0; }
 }
+/* Na gaveta com os botões num bloco próprio, o bloco ocupa a largura do rodapé: sem isso o Cancelar fica colado ao Salvar */
+[data-rodape-acoes] > [data-rodape-janela] { flex: 1 1 auto; }
 [data-corpo-janela] [data-rodape-janela] {
   position: sticky;
   bottom: 0;

@@ -197,3 +197,29 @@ describe("construtor: escolher do catálogo grava 'Nome — descrição' (o que 
     act(() => root.unmount()); caixa.remove();
   });
 });
+
+describe("documento da venda (com a data da venda)", () => {
+  const base = { codigo: "ORC-2454", nome: "Instalação", status: "APROVADO", servicos: [], produtos: [], criadoEm: new Date("2026-12-22T12:00:00Z"), ordensServico: [], anexos: [] };
+  const abrir = async (extra: object) => {
+    const { OrcamentoDocumento } = await import("@/components/orcamento/orcamento-documento");
+    const d = document.createElement("div");
+    d.innerHTML = renderToStaticMarkup(createElement(OrcamentoDocumento as any, { orcamento: { ...base, ...extra }, empresa: { nome: "Polar", cnpj: "12345678000190" }, cliente: { nome: "Hotel", cpfCnpj: "22101333000111" }, versao: "cliente" }));
+    return d;
+  };
+  const plano = [{ vencimento: "2027-01-01", valor: 500 }, { vencimento: "2027-02-01", valor: 350 }];
+
+  it("sai como Venda do cabeçalho ao rodapé, com os vencimentos", async () => {
+    const d = await abrir({ dataVenda: new Date("2026-12-22T00:00:00Z"), parcelasPlano: plano });
+    expect(d.textContent!.toLowerCase()).toContain("pedido de venda");
+    expect(d.textContent).toContain("Venda Nº 2454");
+    expect(d.textContent).not.toContain("Orçamento Nº");
+    const v = d.querySelector("[data-vencimentos-documento]")!;
+    expect([...v.querySelectorAll("dd")].map((x) => x.textContent!.replace(/\s/g, " "))).toEqual(["01/01/2027 · R$ 500,00", "01/02/2027 · R$ 350,00"]);
+  });
+
+  it("orçamento: nada muda, e plano gravado não aparece", async () => {
+    const d = await abrir({ parcelasPlano: plano });
+    expect(d.textContent).toContain("Orçamento Nº 2454");
+    expect(d.querySelector("[data-vencimentos-documento]")).toBeNull();
+  });
+});

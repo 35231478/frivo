@@ -49,6 +49,7 @@ export function LoginForm() {
   const outroAparelho = searchParams.get("motivo") === "outro-aparelho";
   const doisFatoresExigido = searchParams.get("motivo") === "dois-fatores";
   // O perfil da pessoa mudou para um somente leitura (o Contador) depois do login (lib/sessao-ativa)
+  const contaEncerrando = searchParams.get("motivo") === "conta-encerrando";
   const acessoMudouNoCadastro = searchParams.get("motivo") === "acesso-mudou";
   // App do técnico que perdeu a sessão (lib/acesso/sem-sessao): o que estava no aparelho continua guardado
   const expirou = searchParams.get("motivo") === "expirou";
@@ -204,7 +205,7 @@ export function LoginForm() {
       {sessaoEncerrada && !erro && (
         <div className="bg-atencao-claro border border-atencao/20 text-atencao-texto text-sm rounded-lg px-3 py-2.5 flex items-center gap-2" role="status">
           <AlertCircle className="w-4 h-4 shrink-0" />
-          {outroAparelho ? MSG_OUTRO_APARELHO : doisFatoresExigido ? MSG_DOIS_FATORES_EXIGIDO : acessoMudouNoCadastro ? "O seu acesso mudou. Entre novamente para continuar." : "Sua sessão foi encerrada. Entre novamente para continuar."}
+          {outroAparelho ? MSG_OUTRO_APARELHO : contaEncerrando ? "A conta entrou em encerramento. Entre novamente para consultar ou reativar." : doisFatoresExigido ? MSG_DOIS_FATORES_EXIGIDO : acessoMudouNoCadastro ? "O seu acesso mudou. Entre novamente para continuar." : "Sua sessão foi encerrada. Entre novamente para continuar."}
         </div>
       )}
 

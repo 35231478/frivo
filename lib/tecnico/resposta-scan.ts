@@ -26,7 +26,7 @@ export async function respostaDoScan(motor: MotorDoScan, atividadeId: string, va
   return { estado: "aEnviar" }; // a rede falhou no meio (ou a atividade espera outra gravação): sobe depois
 }
 
-export const MSG_SCAN_ENVIAR = "QR guardado no aparelho: o escritório confere o equipamento ao sincronizar.";
+export const MSG_SCAN_ENVIAR = "QR guardado no celular: o escritório confere o equipamento ao sincronizar.";
 
 /** O aviso para o técnico: [texto, tipo do toast] */
 export function textoDoScan(r: RespostaScan | null): [string, "sucesso" | "erro" | "info"] {

@@ -7,8 +7,8 @@
   "exclamacao": 0,
   "titleCase": 0,
   "textoLongo": 0,
-  "termo": 9,
-  "tom": 16,
+  "termo": 4,
+  "tom": 12,
   "fraseLonga": 14,
   "orientacao": 13
  },
@@ -34,8 +34,7 @@
   "termo": {
    "app/api/tecnico/atividades/[atividadeId]/etiqueta/route.ts": 1,
    "app/api/tecnico/atividades/[atividadeId]/tipo-pela-foto/route.ts": 1,
-   "components/cadastros/editores/checklist-tipo.tsx": 2,
-   "lib/importacao/entidades.ts": 5
+   "components/cadastros/editores/checklist-tipo.tsx": 2
   },
   "tom": {
    "lib/acesso/recuperacao.ts": 1,
@@ -45,10 +44,7 @@
    "lib/desempenho/fechamento-server.ts": 1,
    "lib/financeiro/parcelas-server.ts": 1,
    "lib/financeiro/renegociacao-server.ts": 2,
-   "lib/importacao/despesas-server.ts": 1,
    "lib/importacao/fotos-equipamentos-server.ts": 1,
-   "lib/importacao/receitas-server.ts": 1,
-   "lib/importacao/servidor.ts": 2,
    "lib/os/ficha/os-grande.ts": 1,
    "lib/relatorio-os/situacao.ts": 1
   },

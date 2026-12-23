@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { FileBadge, Plus } from "lucide-react";
+import { ChevronRight, FileBadge, Plus } from "lucide-react";
 import { dataBR, dataISO, efeitoDoContrato, LABELS_STATUS_PMOC, situacaoPmoc } from "@/lib/pmoc";
-import { planosQueTerminamAntes } from "@/lib/pmoc-do-contrato";
+import { planosQueTerminamAntes, type LocalDoContrato } from "@/lib/pmoc-do-contrato";
+import { PublicarEAssinar } from "@/components/pmoc/publicar-e-assinar";
 import { Dica } from "@/components/ui/dica";
 import { CriarPlanosDosLocais } from "@/components/pmoc/criar-planos-dos-locais";
 
@@ -39,11 +40,13 @@ export function PlanosDoContrato({ planos }: { planos: PlanoDoContrato[] }) {
  * do contrato renovado com o plano da vigência anterior, que para de gerar OS no fim dele.
  * `contratoStatus` (D4): suspenso pausa os planos publicados, cancelado/encerrado os encerra; reativado, voltam.
  */
-export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga = false, locaisSemPlano = null, contratoFim = null, contratoStatus = null }: {
+export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga = false, locaisSemPlano = null, contratoFim = null, contratoStatus = null, publicar = null }: {
   planos: PlanoDoContrato[]; novoHref: string | null; recorrenciaAntiga?: boolean;
   locaisSemPlano?: { contratoId: string; nomes: string[] } | null;
   contratoFim?: string | null;
   contratoStatus?: string | null;
+  /** PMOC › Editar: publicar todos os rascunhos e pedir a assinatura do cliente (o mesmo bloco da proposta) */
+  publicar?: { contratoId: string; clienteId: string; locais: LocalDoContrato[] } | null;
 }) {
   const contrato = contratoStatus ? { status: contratoStatus } : null;
   const efeito = planos.length ? efeitoDoContrato(contrato) : null;
@@ -74,17 +77,23 @@ export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga
           {planos.map((p) => {
             const s = p.status ? LABELS_STATUS_PMOC[situacaoPmoc({ status: p.status, dataInicio: p.dataInicio, dataExpiracao: p.dataExpiracao, contrato }).status] : null;
             return (
-              <li key={p.id} className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 px-3 py-2 text-sm">
-                <Link href={`/pmoc/${p.id}`} className="font-medium text-primary-600 hover:underline min-w-0 truncate" data-pmoc-ligado={p.id}>{p.nome}</Link>
-                <span className="text-xs text-ink-muted sm:shrink-0 tabular-nums">
-                  {dataBR(p.dataInicio)} – {dataBR(p.dataExpiracao)}{s ? ` · ${s}` : ""}
-                  {antes.has(p.id) && <span className="text-atencao-texto font-medium" data-termina-antes> · termina antes do contrato</span>}
-                </span>
+              <li key={p.id}>
+                <Link href={`/pmoc/${p.id}`} className="flex items-center gap-3 px-3 py-2.5 min-h-11 text-sm hover:bg-surface-alt focus-visible:bg-surface-alt" data-pmoc-ligado={p.id}>
+                  <span className="min-w-0 flex-1 flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                    <span className="font-medium text-ink min-w-0 break-words sm:truncate">{p.nome}</span>
+                    <span className="text-xs text-ink-muted sm:shrink-0 tabular-nums">
+                      {dataBR(p.dataInicio)} – {dataBR(p.dataExpiracao)}{s ? ` · ${s}` : ""}
+                      {antes.has(p.id) && <span className="text-atencao-texto font-medium" data-termina-antes> · termina antes do contrato</span>}
+                    </span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 shrink-0 text-ink-muted" aria-hidden />
+                </Link>
               </li>
             );
           })}
         </ul>
       )}
+      {publicar && <PublicarEAssinar {...publicar} />}
       {locaisSemPlano && locaisSemPlano.nomes.length > 0 && <CriarPlanosDosLocais contratoId={locaisSemPlano.contratoId} nomes={locaisSemPlano.nomes} />}
       {novoHref && (
         <Link href={novoHref} data-novo-plano

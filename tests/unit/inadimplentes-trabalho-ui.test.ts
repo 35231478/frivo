@@ -74,7 +74,6 @@ describe("Inadimplentes: as abas", () => {
     await clicar($("[data-aba=andamento]"));
     expect(window.location.search).toBe("?aba=andamento");
     expect(clientes()).toEqual(["b"]);
-    await clicar($("[data-cliente-inadimplente=b] [data-abrir-cliente]"));
     expect(txt($("[data-parcela-vencida=cr-3] [data-andamento=COBRADA]"))).toBe("Cobrada em 20/11/2026");
     await clicar($("[data-aba=resolvidas]"));
     expect(window.location.search).toBe("?aba=resolvidas");
@@ -246,9 +245,10 @@ describe("Inadimplentes: as ações", () => {
   it("no celular, cartões: o cliente abre as contas e os dois ⋮ têm as mesmas ações", async () => {
     await montar();
     expect($$("[data-cartao-cliente]").map((e) => e.getAttribute("data-cartao-cliente"))).toEqual(["a"]);
+    expect($$("[data-cartao-parcela]").map((e) => e.getAttribute("data-cartao-parcela"))).toEqual(["cr-2", "cr-1"]);
+    await clicar($("[data-cartao-cliente=a] [data-abrir-cartao]"));
     expect($$("[data-cartao-parcela]")).toHaveLength(0);
     await clicar($("[data-cartao-cliente=a] [data-abrir-cartao]"));
-    expect($$("[data-cartao-parcela]").map((e) => e.getAttribute("data-cartao-parcela"))).toEqual(["cr-2", "cr-1"]);
     await clicar($('[data-acoes-cliente-cartao="a"]'));
     expect($("[data-enviar-lembrete=a]")).toBeTruthy();
     await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
@@ -263,5 +263,84 @@ describe("Inadimplentes: as ações", () => {
     await menuCliente("a");
     expect($("[data-renegociar-cliente=a]")?.tagName).not.toBe("BUTTON");
     expect($("[data-historico-cliente=a]")?.tagName).toBe("BUTTON");
+    // sem o que fazer com a marcação, as caixas não aparecem
+    expect($$("[data-marcar-parcela], [data-marcar-cliente], [data-barra-selecao]")).toEqual([]);
+  });
+
+  it("como no Conta Azul: marcar contas e Renegociar só elas; marcar o cliente marca todas", async () => {
+    const DO_CLIENTE = ["cr-1", "cr-2"].map((id) => ({ id, numero: id.toUpperCase(), descricao: id, status: "A_RECEBER", dataVencimento: "2026-12-01T00:00:00.000Z", valor: 100, recebido: 0, saldo: 100, parcelaNumero: null, parcelaTotal: null, motivo: null }));
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(url.includes("renegociar") ? DO_CLIENTE : []), { status: 200 })));
+    await montar();
+    const barra = () => txt($('[data-barra-selecao="a"] span'));
+    const botao = () => $<HTMLButtonElement>('[data-renegociar-marcadas="a"]')!;
+    expect([barra(), botao().disabled]).toEqual(["0 registros selecionados", true]);
+    await clicar($("[data-marcar-cliente=a]"));
+    expect([barra(), botao().disabled]).toEqual(["2 registros selecionados", false]);
+    await clicar($("[data-marcar-parcela=cr-2]"));
+    expect(barra()).toBe("1 registro selecionado");
+    await clicar(botao());
+    await esperar();
+    const modal = $$('[role="dialog"]').at(-1)!;
+    expect(txt(modal)).toContain("Renegociar — Alfa Hospital");
+    expect([...modal.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((c) => c.checked)).toEqual([true, false]);
+  });
+
+  it("a conta escondida pela faixa não entra na seleção", async () => {
+    await montar();
+    await clicar($("[data-marcar-cliente=a]"));
+    await clicar($("[data-faixa=ate30]"));
+    expect(txt($('[data-barra-selecao="a"] span'))).toBe("1 registro selecionado");
+  });
+
+  it("o Ações da conta tem as quatro ações na ordem; o lembrete vem só com ela; o histórico da linha é só dela", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([
+      { id: "e1", em: "2026-11-20T13:00:00.000Z", tipo: "COBRANCA_ENVIADA", rotulo: "Cobrança enviada", contaId: "cr-1", numero: "CR-1", detalhe: "", quem: "Ana" },
+      { id: "e2", em: "2026-11-21T13:00:00.000Z", tipo: "COBRANCA_ENVIADA", rotulo: "Cobrança enviada", contaId: "cr-2", numero: "CR-2", detalhe: "", quem: "Ana" },
+    ]), { status: 200 })));
+    await montar();
+    expect(txt($('[data-acoes-parcela="cr-1"]'))).toBe("Ações");
+    await menuParcela("a", "cr-1");
+    expect($$("[data-lembrete-parcela], [data-renegociar-parcela], [data-informar-recebimento], [data-marcar-perda]").map(txt)).toEqual(["Enviar lembrete", "Renegociar", "Informar recebimento", "Marcar como perda"]);
+    await clicar($("[data-lembrete-parcela=cr-1]"));
+    expect($$("[data-lembrete-conta]").filter((c) => (c as HTMLInputElement).checked).map((c) => c.getAttribute("data-lembrete-conta"))).toEqual(["cr-1"]);
+    await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    await clicar($("[data-historico-parcela=cr-1]"));
+    await esperar();
+    expect($$("[data-evento-cobranca]").map(txt)).toEqual([expect.stringContaining("CR-1")]);
+  });
+
+  it("no topo: Extrato, Relatórios, Exportar e Configurar cobranças; a gaveta lê, salva e fecha", async () => {
+    const chamadas: any[] = [];
+    const E = { multaPercentual: 2, jurosPercentualMes: 1 };
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/configuracoes/cobrancas") chamadas.push([init?.method ?? "GET", init?.body && JSON.parse(String(init.body))]);
+      return new Response(JSON.stringify(url === "/api/configuracoes/cobrancas" ? { BOLETO: E, PIX: E } : {}), { status: 200 });
+    }));
+    await montar();
+    expect([...$("[data-botoes-inadimplentes]")!.children].map(txt)).toEqual(["Extrato", "Relatórios", "Exportar", "Configurar cobranças"]);
+    expect($("[data-abrir-extrato]")!.getAttribute("href")).toBe("/financeiro/extrato");
+    await clicar($("[data-configurar-cobrancas]"));
+    await esperar();
+    const multa = $<HTMLInputElement>("[data-multa-meio=BOLETO]")!;
+    expect(multa.value).toBe("2");
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(multa, "1.5"); multa.dispatchEvent(new Event("input", { bubbles: true })); });
+    await clicar($("[data-salvar-encargos]"));
+    await esperar();
+    expect(chamadas).toEqual([["GET", undefined], ["PUT", { BOLETO: { ...E, multaPercentual: 1.5 }, PIX: E }]]);
+    expect($("[data-gaveta-cobrancas]")).toBeNull();
+    await clicar($("[data-configurar-cobrancas]"));
+    await clicar($("[data-cancelar-cobrancas]"));
+    expect($("[data-gaveta-cobrancas]")).toBeNull();
+    expect(chamadas.filter((c) => c[0] === "PUT")).toHaveLength(1);
+  });
+
+  it("sem Configurações › gerenciar, a gaveta é só leitura; sem o fluxo de caixa, sem Extrato", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200 })));
+    await montar({}, montarPermissoes({ financeiro: ["visualizar", "contasReceber"] }));
+    expect($("[data-abrir-extrato]")).toBeNull();
+    await clicar($("[data-configurar-cobrancas]"));
+    expect($("[data-gaveta-cobrancas] [data-somente-leitura]")).toBeTruthy();
+    expect($("[data-salvar-encargos]")).toBeNull();
+    expect(txt($("[data-cancelar-cobrancas]"))).toBe("Fechar");
   });
 });

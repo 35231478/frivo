@@ -109,8 +109,8 @@ describe("DRE e Visão de caixa no celular", () => {
     // antes: min-w-[260px] e whitespace-nowrap em toda largura; em 390 px a descrição tomava a tela e os meses ficavam fora
     for (const tela of ["dre-view", "fluxo-mensal-view"]) {
       const c = ler(`components/financeiro/${tela}.tsx`);
-      expect(c, tela).toMatch(/<th [^\n]*className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 max-sm:w-40 sm:min-w-\[2\d0px\]">/);
-      expect(c, tela).toContain("max-sm:w-40 max-sm:max-w-40 max-sm:text-xs sm:whitespace-nowrap");
+      expect(c, tela).toMatch(/<th [^\n]*className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 max-sm:!min-w-40 sm:min-w-\[2\d0px\]">/);
+      expect(c, tela).toContain("max-sm:max-w-40 max-sm:text-xs sm:whitespace-nowrap");
       expect([...c.matchAll(/<th scope="row" className=\{nome\(/g)].length, tela).toBeGreaterThanOrEqual(3);
     }
   });

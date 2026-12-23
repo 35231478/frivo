@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { metrosDoMaterialParaTela, metrosParaTela } from "@/lib/orcamentos/metros-linha";
+import { vendaInicial } from "@/lib/orcamentos/venda-server";
 import { semCustoNosServicos } from "@/lib/orcamentos/estoque-margem";
 
 /**
@@ -38,6 +39,7 @@ export async function orcamentoParaOFormulario(empresaId: string, id: string, { 
     prazoExecucao: orcamento.prazoExecucao,
     formaPagamento: orcamento.formaPagamento,
     parcelas: orcamento.parcelas,
+    ...vendaInicial(orcamento),
     garantiaServico: orcamento.garantiaServico,
     garantiaPecas: orcamento.garantiaPecas,
     naoIncluso: orcamento.naoIncluso,
@@ -107,7 +109,7 @@ export async function orcamentoParaOFormulario(empresaId: string, id: string, { 
       status: o.ordemServico.status,
     })),
   };
-  return { inicial, status: orcamento.status, responsavelTecnicoId: orcamento.responsavelTecnicoId };
+  return { inicial, status: orcamento.status, responsavelTecnicoId: orcamento.responsavelTecnicoId, vendedorId: orcamento.vendedorId };
 }
 
 export type OrcamentoNoFormulario = NonNullable<Awaited<ReturnType<typeof orcamentoParaOFormulario>>>["inicial"];

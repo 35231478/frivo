@@ -52,7 +52,8 @@ describe("relatórios do financeiro no espaço apertado", () => {
       // O título e as células do Total
       expect(tela.match(/data-total-preso|\.\.\.\([^\n]*TOTAL_PRESO\)/g)?.length, v).toBeGreaterThanOrEqual(2);
       expect(tela, v).toMatch(/<th [^\n]*sticky left-0/);
-      expect(tela, v).toMatch(/overflow(-x)?-auto/);
+      // a rolagem é do quadro do relatório (components/relatorios/quadro-relatorio)
+      expect(tela, v).toMatch(/useQuadroRelatorio\(|<MolduraRelatorio |overflow(-x)?-auto/);
     }
   });
   it("o menu lateral expõe o estado que a regra do menu fixo lê", () => {
@@ -88,6 +89,6 @@ describe("faixa de resumo e listas no zoom", () => {
     expect(ler("app/(dashboard)/financeiro/custo-pessoal/page.tsx")).toMatch(/id: "hora", titulo: "Custo-hora",[^\n]*saiSemEspaco: 1/);
   });
   it("a coluna de ações dos cadastros cabe os ícones (32 px cada, mais 16 de respiro)", () => {
-    expect(ler("components/cadastros/cadastro-padrao.tsx")).toMatch(/const larguraAcoes = Math\.max\(16 \+ nIcones \* 32, def\.excluivel \? 128 : 96\);/);
+    expect(ler("components/cadastros/cadastro-padrao.tsx")).toMatch(/const larguraAcoes = Math\.max\(16 \+ nIcones \* 32, def\.excluivel \|\| acoesLinha \? 128 : 96\);/);
   });
 });

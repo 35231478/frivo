@@ -18,6 +18,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 import { gerarCsv, lerXlsx } from "@/lib/folha/planilha";
+import { corrigindoErros } from "../util/importacao-corrigida";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_implantacao3_${process.pid}`;
@@ -43,7 +44,7 @@ const CPF_A = cpf("731004501"), CPF_B = cpf("731004502"), CPF_C = cpf("731004503
 type Planilha = (string | number | null)[][];
 const csv = (linhas: Planilha) => new File([gerarCsv(linhas.map((l) => l.map((c) => (c == null ? "" : String(c)))))], "dados.csv", { type: "text/csv" });
 
-async function importar(entidade: string, arquivo: File, etapa: "previa" | "confirmar", ligacoes?: unknown) {
+async function enviarPlanilha(entidade: string, arquivo: File, etapa: "previa" | "confirmar", ligacoes?: unknown) {
   const fd = new FormData();
   fd.append("arquivo", arquivo);
   fd.append("etapa", etapa);
@@ -52,6 +53,7 @@ async function importar(entidade: string, arquivo: File, etapa: "previa" | "conf
   const res: Response = await mod.POST(new NextRequest(`http://localhost/api/importacao/${entidade}`, { method: "POST", body: fd }), { params: Promise.resolve({ entidade }) });
   return { status: res.status, json: (await res.json().catch(() => null)) as any };
 }
+const importar = corrigindoErros(enviarPlanilha);
 async function baixar(entidade: string, tipo: "exportar" | "modelo") {
   const mod = await import(/* @vite-ignore */ `@/app/api/importacao/[entidade]/${tipo}/route`);
   const res: Response = await mod.GET(new NextRequest(`http://localhost/api/importacao/${entidade}/${tipo}?formato=xlsx`), { params: Promise.resolve({ entidade }) });
@@ -259,7 +261,7 @@ describe.skipIf(!URL_PG)("Implantação, levas 3 e 4 (PostgreSQL real)", () => {
     // Sem telefone: gravado (telefone vazio) e listado nos avisos do resultado
     expect(await prisma.tecnico.findFirst({ where: { empresaId: "e1", cpf: fmtCpf(CPF_C) } })).toMatchObject({ telefone: "" });
     expect(r.json.avisos.find((a: any) => a.linha === 5).avisos.join(" ")).toMatch(/Sem telefone: o colaborador entra/);
-    expect(r.json.avisos.find((a: any) => a.linha === 7).avisos.join(" ")).toMatch(/cargo “Gerente” não existe: será criado/);
+    expect(r.json.avisos.find((a: any) => a.linha === 7).avisos.join(" ")).toMatch(/cargo “Gerente” não existe: será criado/i);
     // O cargo novo: criado UMA vez, nesta empresa, e listado no resultado
     const gerentes = await prisma.cargo.findMany({ where: { empresaId: "e1", nome: { equals: "gerente", mode: "insensitive" } } });
     expect(gerentes).toHaveLength(1);
@@ -460,13 +462,13 @@ describe.skipIf(!URL_PG)("Implantação, levas 3 e 4 (PostgreSQL real)", () => {
     const c = await contarImplantacao("e1");
     expect(c).toMatchObject({ dadosEmpresa: false, logo: false, tiposOs: 0, usuarios: 1, clientes: 0, equipamentos: 0, produtosEstoque: 4, produtosComSaldo: 0, colaboradores: 3, veiculos: 1, contratos: 0, pmocs: 0, colaboradoresComApp: 0, servicos: 0, contasFinanceiras: 0, ordens: 0 });
     const a = await carregarImplantacao("e1");
-    expect(a.etapas.map((e) => e.id)).toEqual(["empresa", "clientes", "equipamentos", "fotosEquipamentos", "estoque", "colaboradores", "veiculos", "contratos", "servicos", "contas", "primeiraOs", "financeiro"]);
+    expect(a.etapas.map((e) => e.id)).toEqual(["empresa", "clientes", "equipamentos", "fotosEquipamentos", "estoque", "colaboradores", "veiculos", "contratos", "servicos", "contas", "financeiro", "primeiraOs"]);
     expect(a.progresso).toMatchObject({ feitas: 2, total: 7, pct: 28, completa: false });
     expect(a.progresso.proxima?.id).toBe("empresa");
     // Frota e Estoque desligados: as etapas somem e a conta muda
     await prisma.empresaModulo.createMany({ data: [{ empresaId: "e1", modulo: "veiculos", ativo: false }, { empresaId: "e1", modulo: "estoque", ativo: false }] }); esquecerModulos();
     const b = await carregarImplantacao("e1");
-    expect(b.etapas.map((e) => e.id)).toEqual(["empresa", "clientes", "equipamentos", "fotosEquipamentos", "colaboradores", "contratos", "servicos", "contas", "primeiraOs", "financeiro"]);
+    expect(b.etapas.map((e) => e.id)).toEqual(["empresa", "clientes", "equipamentos", "fotosEquipamentos", "colaboradores", "contratos", "servicos", "contas", "financeiro", "primeiraOs"]);
     expect(b.progresso).toMatchObject({ feitas: 1, total: 5, pct: 20 });
     // A outra empresa não entra na conta
     expect((await contarImplantacao("e2")).colaboradores).toBe(1);

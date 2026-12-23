@@ -66,6 +66,7 @@ export function GraficoFluxoMensal({ meses, ver, contasParam, semSaldo }: {
         ))}
       </div>
 
+      {/* -mt-2 pt-2: a caixa que rola corta o que passa dela, e a primeira marca do eixo saía pela metade */}
       <div className="overflow-x-auto -mx-1 px-1 -mt-2 pt-2">
         <div className="flex gap-2 min-w-[640px]">
           <div className="relative h-56 w-14 sm:w-16 shrink-0" aria-hidden="true" data-eixo-y>

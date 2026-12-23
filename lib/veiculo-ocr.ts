@@ -127,8 +127,8 @@ export function sanearCrlv(campos: Record<CampoCrlv, string | null>, duvidosos: 
   return c;
 }
 
-export async function lerCrlv(dataUrl: unknown): Promise<LeituraCrlv> {
-  const bruto = await chamarClaude(PROMPT_CRLV, SCHEMA_CRLV, lerDataUrl(dataUrl));
+export async function lerCrlv(dataUrl: unknown, empresaId?: string): Promise<LeituraCrlv> {
+  const bruto = await chamarClaude(PROMPT_CRLV, SCHEMA_CRLV, lerDataUrl(dataUrl), empresaId);
   const r = RespostaCrlv.safeParse(bruto);
   if (!r.success) throw new ErroOcr("A IA devolveu uma resposta em formato inesperado.", 502);
   const duv = new Set(r.data.duvidosos.filter((c): c is CampoCrlv => (CAMPOS_CRLV as readonly string[]).includes(c)));

@@ -85,7 +85,7 @@ export function DreView(p: DreViewProps) {
       )}
     </Fragment>
   ));
-  const nome = (fundo: string, recuo: string) => cn(PRIMEIRA_PRESA, fundo, recuo, "text-left pr-3 font-[inherit] max-sm:w-40 max-sm:max-w-40 max-sm:text-xs sm:whitespace-nowrap");
+  const nome = (fundo: string, recuo: string) => cn(PRIMEIRA_PRESA, fundo, recuo, "text-left pr-3 font-[inherit] max-sm:max-w-40 max-sm:text-xs sm:whitespace-nowrap");
   const abre = (id: string, rotulo: string, dado: Record<string, string>) => {
     const aberto = !fechados.has(id);
     return (
@@ -130,7 +130,7 @@ export function DreView(p: DreViewProps) {
         <table className="min-w-full text-sm" data-tabela-dre>
           <thead className={CABECALHO_PRESO}>
             <tr>
-              <th className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 max-sm:w-40 sm:min-w-[260px]">Descrição</th>
+              <th className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 max-sm:!min-w-40 sm:min-w-[260px]">Descrição</th>
               {colunas.map((c) => (
                 <Fragment key={c.i}>
                   <th className={cn("text-right px-3 py-2 border-l border-surface-border whitespace-nowrap", c.i === n && "bg-surface-alt")} {...(c.i === n && TOTAL_PRESO)} data-coluna-periodo={c.periodo}>{c.rotulo}</th>
