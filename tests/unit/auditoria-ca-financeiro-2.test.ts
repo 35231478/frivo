@@ -12,7 +12,9 @@ describe("auditoria padrão CA, parte 2", () => {
   it("Centros de custo: coluna Situação e Excluir (só sem uso), como no CA", () => {
     const def = CADASTROS["centros-custo"];
     expect(def.colunas.map((c) => c.label)).toEqual(["Centro de custo", "Situação", "Contas a pagar"]);
-    expect(def.excluivel).toBe(true);
+    // A lixeira é a do ExcluirSemUso da tela; a do cadastro padrão ligada junto a repetia na linha
+    expect(def.excluivel).toBeFalsy();
+    expect(ler("components/cadastros/telas/centros-custo.tsx")).toContain('<ExcluirSemUso entidade="centros-custo"');
     // a aba Todos não ganha uma segunda Situação
     expect(ler("components/cadastros/cadastro-padrao.tsx")).toMatch(/aba === "todos" && !def\.colunas\.some\(\(c\) => c\.label === "Situação"\)/);
     // o excluir conta todos os vínculos do centro antes de apagar

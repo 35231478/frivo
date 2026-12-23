@@ -924,8 +924,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "nome", label: "Centro de custo", ordenar: "nome" }, { key: "situacao", label: "Situação", ordenar: "ativo" },
       { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) },
     ],
-    // Excluir, como no CA: só o centro que nada usa (contarUsos em servidor.ts); em uso, o caminho é inativar
-    excluivel: true,
+    // Excluir, como no CA: só o centro que nada usa; quem oferece é o ExcluirSemUso da tela (telas/centros-custo)
     // Nome único na empresa (sem diferença de maiúsculas): regra em especificos.ts
     ...schemas({ nome: nome.max(120) }),
   },
