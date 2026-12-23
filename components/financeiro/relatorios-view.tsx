@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CalendarClock, ChevronDown, Download, ExternalLink, Plus, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Tabs } from "@/components/ui/tabs";
+import { PedirRelatorio } from "@/components/ia/pedir-relatorio";
 import { useFiltrosFavoritos } from "@/components/listagem/gaveta-filtros";
 import { TELA_FAVORITOS_RELATORIOS } from "@/components/financeiro/estrela-relatorio";
 import { relatoriosFavoritos, type GrupoRelatorios, type Relatorio } from "@/lib/financeiro/relatorios";
@@ -98,6 +99,7 @@ export function RelatoriosView({ grupos, agendador = false, personalizaveis = []
           {podeCriar && <Button onClick={() => setNovo(true)} data-novo-personalizado><Plus className="w-4 h-4" /> {MSG_PERSONALIZADO.novo}</Button>}
         </div>
       </div>
+      <PedirRelatorio />
       <div className="bg-white rounded-card border border-surface-border px-2 sm:px-4 pb-4">
         <Tabs tabs={[{ id: "favoritos", label: "Favoritos", badge: lista.length }, { id: "padrao", label: "Padrão" }, { id: "personalizados", label: MSG_PERSONALIZADO.aba, badge: personalizados.length }]} active={aba} onChange={setAba}>
           {(ativa) => ativa === "personalizados" ? (

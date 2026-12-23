@@ -536,6 +536,8 @@ model Empresa {
   notasCompra             NotaCompra[]
   notasCompraDescartes    NotaCompraDescarte[]
   notasRecebidas          NotaRecebida[]
+  documentosImportados    DocumentoImportado[]
+  caixaEmailImportacao    CaixaEmailImportacao?
   pushEnvios              PushEnvio[]
   deParasProduto          DeParaProdutoFornecedor[]
   orcamentos              Orcamento[]
@@ -1381,6 +1383,8 @@ model Usuario {
   contaReceberAnexos     ContaReceberAnexo[]         @relation("ContaReceberAnexoAutor")
   contaPagarAnexos       ContaPagarAnexo[]           @relation("ContaPagarAnexoAutor")
   fornecedorAnexos       FornecedorAnexo[]           @relation("FornecedorAnexoAutor")
+  documentosImportados   DocumentoImportado[]        @relation("DocumentoImportadoPor")
+  documentosResolvidos   DocumentoImportado[]        @relation("DocumentoResolvidoPor")
   orcamentoEventos       OrcamentoEvento[]           @relation("OrcamentoEventoAutor")
   contaReceberEventos    ContaReceberEvento[]        @relation("ContaReceberEventoUsuario")
   recebimentosReceber    ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoUsuario")
@@ -6791,6 +6795,7 @@ model ContaPagar {
   /// Anexos (P5): PDF e imagem
   anexos              ContaPagarAnexo[]
   notasRecebidas      NotaRecebida[]
+  documentosImportados DocumentoImportado[]
   pagamentos          PagamentoContaPagar[]
   /// Reembolso de despesa de campo que gerou esta conta
   despesaCampo        DespesaCampo?
@@ -8426,6 +8431,69 @@ model NotaCompraDescarte {
 
   @@index([empresaId, descartadoEm])
   @@map("notas_compra_descartes")
+}
+
+/// Importações (21/12, paridade com o Conta Azul): a fila única dos documentos de despesa. Cada arquivo enviado na
+/// tela (e, depois, pelo e-mail de entrada e pelo WhatsApp) com a leitura do "Ler documento" e a situação: PENDENTE,
+/// LANCADO (virou conta a pagar) ou DESCARTADO. O mesmo arquivo (sha256) não entra duas vezes na empresa.
+/// SQL: prisma/sql/2027-06-30_importacoes_fila.sql
+model DocumentoImportado {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  /// UPLOAD | EMAIL | WHATSAPP (texto + CHECK no banco)
+  origem          String    @default("UPLOAD")
+  /// Quem mandou (e-mail ou telefone), quando veio por e-mail ou WhatsApp
+  remetente       String?
+  nome            String
+  /// MIME decidido pelos bytes
+  tipo            String
+  tamanho         Int
+  /// O arquivo no banco só quando o armazenamento falhou ou está desligado (arquivoPendente); senão, vazio
+  conteudo        String    @default("") @db.Text
+  chaveArquivo    String?   @map("chave_arquivo")
+  sha256          String
+  arquivoPendente Boolean   @default(false) @map("arquivo_pendente")
+  /// PENDENTE | LANCADO | DESCARTADO (texto + CHECK no banco)
+  situacao        String    @default("PENDENTE")
+  /// A leitura (LeituraDocumento de lib/financeiro/documento-despesa); vazia quando não deu para ler
+  leitura         Json?
+  leituraErro     String?   @map("leitura_erro")
+  lidoEm          DateTime? @map("lido_em")
+  contaPagarId    String?   @map("conta_pagar_id")
+  criadoPorId     String?   @map("criado_por_id")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  resolvidoEm     DateTime? @map("resolvido_em")
+  resolvidoPorId  String?   @map("resolvido_por_id")
+
+  empresa      Empresa     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  contaPagar   ContaPagar? @relation(fields: [contaPagarId], references: [id], onDelete: SetNull)
+  criadoPor    Usuario?    @relation("DocumentoImportadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+  resolvidoPor Usuario?    @relation("DocumentoResolvidoPor", fields: [resolvidoPorId], references: [id], onDelete: SetNull)
+
+  @@unique([empresaId, sha256])
+  @@index([empresaId, situacao, criadoEm])
+  @@index([contaPagarId])
+  @@map("documentos_importados")
+}
+
+/// IMPORTAÇÕES › e-mail de entrada: a caixa de cada empresa. O endereço é `<endereco>@<RESEND_RECEBIMENTO_DOMINIO>`; só
+/// entra o anexo de um remetente autorizado (e-mail inteiro ou @dominio). SQL: prisma/sql/2027-06-30_importacoes_fila.sql
+model CaixaEmailImportacao {
+  empresaId      String    @id @map("empresa_id")
+  /// A parte antes do @ (sorteada, difícil de adivinhar)
+  endereco       String    @unique
+  ativa          Boolean   @default(true)
+  /// E-mails inteiros (ana@contabil.com.br) ou domínios (@contabil.com.br), em minúsculas
+  remetentes     String[]  @default([])
+  ultimaRecusaEm DateTime? @map("ultima_recusa_em")
+  /// Quem tentou e por quê (ex.: "fulano@x.com: remetente não autorizado")
+  ultimaRecusa   String?   @map("ultima_recusa")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+  atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@map("importacoes_caixas_email")
 }
 
 /// Nota RECEBIDA (emitida contra o CNPJ da empresa), trazida pela busca automática do PlugNotas: as NFS-e do

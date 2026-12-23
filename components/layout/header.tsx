@@ -72,6 +72,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   "contas-bancarias": "Contas bancárias",
   "contas-financeiras": "Contas financeiras",
   historico: "Histórico",
+  importacoes: "Importações",
   faturas: "Faturas",
   perfil: "Meu Perfil",
   configuracoes: "Configurações",
