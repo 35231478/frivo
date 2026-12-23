@@ -7,17 +7,26 @@
  * Tudo, Atendimento, Valores e Sistema (lib/os/historico).
  */
 import { useMemo, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import {
+  CalendarClock, ChevronRight, CircleCheck, Code, Copy, DollarSign, Link2, Package, Paperclip, Pencil, Plus, Send, Trash2, type LucideIcon,
+} from "lucide-react";
+import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
+import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import {
   categoriaDaLinha, categoriaDoEvento, contarPorFiltro, filtrar, FILTROS_HISTORICO, resumirHistorico, semCodigoDeStatus,
   type EventoHistorico, type FiltroHistorico,
 } from "@/lib/os/historico";
-import { ALVO_OS, atividadesComRegistro, filtrarPorAlvo, lerAlteracoes, porDia } from "@/lib/os/ficha/historico-field";
+import { ALVO_OS, atividadesComRegistro, dadoTecnico, filtrarPorAlvo, lerAlteracoes, porDia, tipoDoRegistro, type TipoDoRegistro } from "@/lib/os/ficha/historico-field";
 import { cn, formatarDataHora } from "@/lib/utils";
 
 const hora = (d: Date | string) => new Date(d).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
+
+/** O ícone da ação, como no Field */
+const ICONE_REGISTRO: Record<TipoDoRegistro, LucideIcon> = {
+  criacao: Plus, anexo: Paperclip, envio: Send, exclusao: Trash2, conclusao: CircleCheck, agenda: CalendarClock, material: Package, valor: DollarSign, vinculo: Link2, edicao: Pencil,
+};
 
 /** Quantas linhas o cartão mostra antes de "Ver todo o histórico" */
 const LINHAS_HISTORICO = 8;
@@ -36,6 +45,8 @@ export function HistoricoOs({ historico: tudo, numero, atividades = [] }: {
   const historico = useMemo(() => filtrarPorAlvo(tudo, alvo), [tudo, alvo]);
   const [todo, setTodo] = useState(false);
   const [abertas, setAbertas] = useState<Set<string>>(new Set());
+  // O registro com o dado técnico aberto (o "<>" do Field)
+  const [tecnico, setTecnico] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<FiltroHistorico>("tudo");
   const todasLinhas = useMemo(() => resumirHistorico(historico), [historico]);
   const doEvento = (e: EventoHistorico) => categoriaDoEvento(e.acao);
@@ -126,14 +137,27 @@ export function HistoricoOs({ historico: tudo, numero, atividades = [] }: {
               <ol className="divide-y divide-surface-linha rounded-lg border border-surface-border">
                 {d.registros.map((h: any) => {
                   const alt = lerAlteracoes(h.alteracoes);
+                  const tipo = tipoDoRegistro(h.acao);
+                  const Icone = ICONE_REGISTRO[tipo];
                   return (
-                    <li key={h.id} className="px-3 py-2" data-historico-item data-historico-registro>
-                      <div className="flex items-baseline justify-between gap-3">
+                    <li key={h.id} className="px-3 py-2.5 flex items-start gap-3" data-historico-item data-historico-registro>
+                      <span className="relative shrink-0" data-historico-quem>
+                        <AvatarTecnico nome={h.usuario?.nome ?? "Sistema"} fotoUrl={h.usuario?.avatar ?? null} size={32} />
+                        <span className="absolute -right-1 -bottom-1 w-[18px] h-[18px] rounded-full bg-white border border-surface-border flex items-center justify-center" data-historico-icone={tipo}>
+                          <Icone className="w-2.5 h-2.5 text-ink-muted" aria-hidden />
+                        </span>
+                      </span>
+                      <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-3">
                         <p className="min-w-0 text-sm leading-snug">
                           <span className="font-semibold text-ink">{h.usuario?.nome ?? "Sistema"}</span>{" "}
                           <span className="text-ink">{h.acao}</span>
                         </p>
-                        <span className="shrink-0 text-[11px] text-ink-muted tabular-nums">{hora(h.criadoEm)}</span>
+                        <span className="shrink-0 flex items-center gap-1">
+                          <span className="text-[11px] text-ink-muted tabular-nums">{hora(h.criadoEm)}</span>
+                          <button type="button" onClick={() => setTecnico((x) => (x === h.id ? null : h.id))} aria-expanded={tecnico === h.id} title="Dados técnicos" aria-label="Dados técnicos do registro" data-historico-tecnico={h.id}
+                            className="w-7 h-7 -my-1 inline-flex items-center justify-center rounded-md text-ink-subtle hover:text-acento hover:bg-surface-page"><Code className="w-3.5 h-3.5" aria-hidden /></button>
+                        </span>
                       </div>
                       {/* O texto que só repete os campos da tabela do antes e depois não aparece duas vezes */}
                       {h.detalhes && h.detalhes !== alt.mudancas.map((m) => m.campo).join(", ") && <p className="text-xs text-ink-muted break-words">{semCodigoDeStatus(h.detalhes)}</p>}
@@ -154,6 +178,15 @@ export function HistoricoOs({ historico: tudo, numero, atividades = [] }: {
                       {alt.destinatarios.length > 0 && (
                         <p className="mt-1 text-xs text-ink-muted break-words" data-historico-destinatarios>Para: {alt.destinatarios.join(", ")}</p>
                       )}
+                      {tecnico === h.id && (
+                        <div className="relative mt-2" data-historico-dado-tecnico>
+                          <pre className="max-h-64 overflow-auto rounded-lg border border-surface-border bg-surface-page p-3 pr-10 text-[11px] leading-relaxed text-ink whitespace-pre-wrap break-all">{dadoTecnico(h)}</pre>
+                          <button type="button" title="Copiar" aria-label="Copiar os dados técnicos"
+                            onClick={() => { void navigator.clipboard?.writeText(dadoTecnico(h)).then(() => toast("Dados técnicos copiados.")).catch(() => toast("Não foi possível copiar.", "erro")); }}
+                            className="absolute right-2 top-2 p-1.5 rounded-md text-ink-muted hover:text-acento hover:bg-white"><Copy className="w-3.5 h-3.5" aria-hidden /></button>
+                        </div>
+                      )}
+                      </div>
                     </li>
                   );
                 })}

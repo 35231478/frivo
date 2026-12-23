@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { MessageCircle, Users } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
@@ -14,7 +15,7 @@ const CAIXA = "rounded-card border border-surface-border overflow-hidden";
  * tela Conversas, aqui dentro da OS: todas as mensagens, de todas as atividades (a do app com a marca da atividade), em
  * tempo real; abrir marca como lida; escrever é de quem edita a OS; foto da câmera ou da galeria. O cliente nunca vê.
  */
-export function ComentariosOs({ osId, podeResponder, altura = "h-[28rem]" }: { osId: string; podeResponder: boolean; altura?: string }) {
+export function ComentariosOs({ osId, podeResponder, altura = "h-[28rem]", comentario }: { osId: string; podeResponder: boolean; altura?: string; comentario?: ReactNode }) {
   return (
     <section className="space-y-3" data-comentarios-os id="comentarios">
       <div className="flex items-center justify-between gap-2">
@@ -23,7 +24,7 @@ export function ComentariosOs({ osId, podeResponder, altura = "h-[28rem]" }: { o
         </h3>
         <Link href={urlConversaEscritorio(osId)} className="text-sm font-semibold text-primary-700 hover:underline" data-abrir-em-conversas>Abrir na tela de conversas</Link>
       </div>
-      <ConversaEscritorio alvo={{ tipo: "os", osId }} podeEscrever={podeResponder} podeCorrigirFoto={podeResponder} className={`${altura} ${CAIXA}`} />
+      <ConversaEscritorio alvo={{ tipo: "os", osId }} comentario={comentario} podeEscrever={podeResponder} podeCorrigirFoto={podeResponder} className={`${altura} ${CAIXA}`} />
     </section>
   );
 }
@@ -33,13 +34,13 @@ export function ComentariosOs({ osId, podeResponder, altura = "h-[28rem]" }: { o
  * só (no app, a mesma conversa na lista do Chat). Fica só para leitura depois de concluída a OS (os dias de Equipes ›
  * App do colaborador). O cliente nunca vê.
  */
-export function ConversaEntreEquipes({ osId, podeResponder, altura = "h-[24rem]" }: { osId: string; podeResponder: boolean; altura?: string }) {
+export function ConversaEntreEquipes({ osId, podeResponder, altura = "h-[24rem]", comentario }: { osId: string; podeResponder: boolean; altura?: string; comentario?: ReactNode }) {
   return (
     <section className="space-y-3" data-conversa-entre-equipes id="conversa-os">
       <h3 className="section-title inline-flex items-center gap-1.5"><Users className="w-4 h-4 text-ink-subtle" /> Conversa entre as equipes
         <Dica rotulo="Conversa entre as equipes" texto="O escritório e todos que tiveram atividade nesta OS, numa conversa só. Depois de concluída a OS, fica só para leitura." lado="direita" />
       </h3>
-      <ConversaEscritorio alvo={{ tipo: "conversaOs", osId }} podeEscrever={podeResponder} className={`${altura} ${CAIXA}`} />
+      <ConversaEscritorio alvo={{ tipo: "conversaOs", osId }} comentario={comentario} podeEscrever={podeResponder} className={`${altura} ${CAIXA}`} />
     </section>
   );
 }

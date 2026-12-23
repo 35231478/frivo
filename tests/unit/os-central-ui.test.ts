@@ -271,11 +271,11 @@ describe("cabeçalho-resumo da OS", () => {
     expect(frase()).toBe("Cancelada em 29/10 por Ana Gestora · cliente desistiu");
     expect($("[data-proxima-acao]")?.getAttribute("data-proxima-acao")).toBe("reabrir");
     expect(texto("[data-acao-principal='reabrir']")).toContain("Reabrir");
-    // numa OS cancelada o "Mais opções" só tem o do Field que vale sempre (Abrir relatório): sem ajuste, sem cancelar
+    // numa OS cancelada o "Mais opções" só tem o do Field que vale sempre (Imprimir e Abrir relatório): sem ajuste, sem cancelar
     await abrirMais();
     expect(doMenu("[data-mais-abrir-relatorio]")).toBeTruthy();
-    // OP M3 (18/12): PDF e impressão num botão só, o "Exportar em PDF" do topo
-    expect(doMenu("[data-mais-imprimir]")).toBeNull();
+    // Linha 37 (decisão de 23/12): Imprimir no Mais opções, como no Field, além do "Exportar em PDF" do topo
+    expect(doMenu("[data-mais-imprimir]")?.getAttribute("href")).toBe("/ordens/os1/relatorio?imprimir=1");
     expect($("[data-exportar-pdf]")?.getAttribute("href")).toBe("/ordens/os1/relatorio");
     expect(doMenu("[data-mais-arquivar-atividades]")).toBeNull();
     expect(doMenu("[data-ajustar-status]")).toBeNull();
@@ -994,10 +994,9 @@ describe("confirmação do cliente sem faixa (o que sobrou da parte 1)", () => {
     await montar(concluida());
     await abrirMais();
     const itens = [...document.querySelectorAll("[data-menu-acoes] [role='menuitem']")].map((e) => e.textContent?.replace(/(na aba Cobrança|automático: .*|em ajuste manual|pede o motivo)$/, "").trim());
-    // OP M3 (18/12): "Imprimir" saiu do Mais opções; PDF e impressão ficam no "Exportar em PDF" do topo. REABRIR OS
+    // Linha 37 (23/12): "Imprimir" no Mais opções, como no Field, além do "Exportar em PDF" do topo. REABRIR OS
     // (19/12): na OS concluída, "Reabrir" (com a permissão "Reabrir OS"), antes do "Ajustar a situação à mão"
-    expect(itens).toEqual(["Faturar", "Arquivar atividades", "Abrir relatório", "Duplicar OS", "Emitir NFS-e", "Reabrir", "Ajustar a situação à mão", "Cancelar a OS"]);
-    expect(doMenu("[data-mais-imprimir]")).toBeNull();
+    expect(itens).toEqual(["Faturar", "Arquivar atividades", "Imprimir", "Abrir relatório", "Duplicar OS", "Emitir NFS-e", "Reabrir", "Ajustar a situação à mão", "Cancelar a OS"]);
     expect(doMenu("[data-mais-abrir-relatorio]")?.getAttribute("href")).toBe("/ordens/os1/relatorio"); // relatório único (21/12): sem versão
     await clicar(doMenu("[data-mais-arquivar-atividades]"));
     expect(document.querySelector("[data-arquivar-atividades]")?.textContent).toContain("Atividade a1");
@@ -1007,9 +1006,9 @@ describe("confirmação do cliente sem faixa (o que sobrou da parte 1)", () => {
     const { montarPermissoes } = await import("@/lib/permissoes");
     await montar(concluida(), undefined, montarPermissoes({ ordens: ["visualizar"] }));
     expect($("[data-enviar-aceite]")).toBeNull();
-    // no Mais opções, só Abrir relatório (Imprimir virou o "Exportar em PDF" do topo, OP M3); no Compartilhar, copiar o link e os relatórios (enviar pede editar)
+    // no Mais opções, só Imprimir e Abrir relatório; no Compartilhar, copiar o link e os relatórios (enviar pede editar)
     await abrirMais();
-    expect([...document.querySelectorAll("[data-menu-acoes] [role='menuitem']")].map((e) => e.textContent?.trim())).toEqual(["Abrir relatório"]);
+    expect([...document.querySelectorAll("[data-menu-acoes] [role='menuitem']")].map((e) => e.textContent?.trim())).toEqual(["Imprimir", "Abrir relatório"]);
     await abrirMais();
     await clicar($("[data-compartilhar-os]"));
     expect(doMenu("[data-compartilhar='link-os-email']")).toBeNull();

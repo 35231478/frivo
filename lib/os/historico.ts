@@ -61,6 +61,7 @@ const TITULO_ATIVIDADE: Record<string, string> = {
 const PLURAL: Record<string, (n: number) => string> = {
   "Foto adicionada": (n) => `${n} fotos adicionadas`,
   "Foto excluída": (n) => `${n} fotos excluídas`,
+  "Vídeo adicionado": (n) => `${n} vídeos adicionados`,
   "Documento adicionado": (n) => `${n} documentos adicionados`,
   "Documento excluído": (n) => `${n} documentos excluídos`,
   "Item executado": (n) => `${n} itens executados`,

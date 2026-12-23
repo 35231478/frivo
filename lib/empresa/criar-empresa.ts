@@ -21,6 +21,7 @@ import { materiaisAoConcluirPadrao } from "@/lib/tecnico/materiais-concluir";
 import { detalheNovaSenhaAdmin, diferencasEmpresa, TIPOS_EVENTO_EMPRESA, type DadosEmpresa, type TipoEventoEmpresa } from "@/lib/empresa/eventos";
 import { gerarSenhaProvisoria } from "@/lib/portal/gerar-senha";
 import { limparTentativas } from "@/lib/acesso/limite";
+import { CONFIG_RELATORIO_EMPRESA_NOVA } from "@/lib/relatorio-os/config";
 import { criarModeloPadrao } from "@/lib/projetos/servidor";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -85,7 +86,8 @@ export async function criarEmpresa(d: NovaEmpresa): Promise<ResultadoNovaEmpresa
         data: { nome: d.razaoSocial, nomeFantasia: d.nomeFantasia || null, cnpj, email: d.email, telefone: d.telefone || null },
         select: { id: true },
       });
-      await tx.configuracao.create({ data: { empresaId: empresa.id } });
+      // O relatório da OS já nasce com os horários de cada visita (só na empresa nova; as que existem não mudam)
+      await tx.configuracao.create({ data: { empresaId: empresa.id, relatorioOsConfig: { tempos: { ...CONFIG_RELATORIO_EMPRESA_NOVA.tempos } } } });
       const { perfis, tiposOs } = await completarPadroesDaEmpresa(tx, empresa.id);
       // Projetos (O-1): o modelo de etapas de exemplo (fornecer e instalar climatização). Só na empresa NOVA: as que já
       // existem não ganham nada, e "completar padrões" não o cria.

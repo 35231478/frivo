@@ -10,8 +10,8 @@ import type { FotoGaleria, DocumentoGaleria } from "@/lib/os/galeria";
 
 export const ANEXOS_MAX = 20;
 
-/** "Lista de anexos (7/20)" */
-export const tituloAnexos = (n: number) => `Lista de anexos (${n}/${ANEXOS_MAX})`;
+/** "Lista de anexos (7/20)". As fotos da execução entram na conta e podem passar de 20: aí, só o total */
+export const tituloAnexos = (n: number) => `Lista de anexos (${n > ANEXOS_MAX ? n : `${n}/${ANEXOS_MAX}`})`;
 
 export interface AceiteComAssinatura { assinatura?: string | null; nome?: string | null; confirmadoEm?: string | Date | null }
 
@@ -59,6 +59,14 @@ export function cartoesDeAnexos(galeria: { fotos: FotoGaleria[]; documentos: Doc
   }
   return todos;
 }
+
+/** Os filtros da lista (decisão de 23/12: uma lista só). A assinatura do cliente conta como documento */
+export type FiltroAnexos = "todos" | "fotos" | "documentos" | "relatorios";
+const cabe = (c: Pick<CartaoAnexo, "tipo">, f: FiltroAnexos) => f === "todos" || (f === "fotos" ? c.tipo === "foto" : f === "documentos" ? c.tipo !== "foto" : false);
+export const filtrarPorTipo = (cartoes: readonly CartaoAnexo[], f: FiltroAnexos): CartaoAnexo[] => cartoes.filter((c) => cabe(c, f));
+export const contarAnexos = (cartoes: readonly CartaoAnexo[]) => ({
+  todos: cartoes.length, fotos: filtrarPorTipo(cartoes, "fotos").length, documentos: filtrarPorTipo(cartoes, "documentos").length,
+});
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
