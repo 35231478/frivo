@@ -85,6 +85,16 @@ describe("portal", () => {
     const d = await montar(createElement(EquipamentosPortal, { equipamentos, empresaNome: "Polar", inicial: { agrupar: "1" } }));
     expect(todos(d, "[data-grupo-local] h2").map((h) => h.textContent)).toEqual(["Loja 1 17", "Loja 2 17"]);
   });
+  it("visitas programadas: a próxima primeiro e 25 por vez", async () => {
+    const { ChamadosPortal } = await import("@/components/portal/chamados-portal");
+    const visita = (i: number) => ({ id: `o${i}`, numero: `OS-${i}`, natureza: "visita", status: "AGENDADA", servico: "Manutenção preventiva", descricao: "", onde: ["Loja 1"], localId: "l1",
+      estado: { tom: "neutro", rotulo: "Agendada" }, visita: new Date(Date.UTC(2027, 0, 144 - i, 11)).toISOString(), visitaPassou: false, aberto: "2026-12-23T00:00:00.000Z" });
+    const d = await montar(createElement(ChamadosPortal, { chamados: Array.from({ length: 143 }, (_, i) => visita(i)) as never, podeAbrir: true }));
+    const linhas = todos(d, "ul [data-chamado-portal]").map((l) => l.dataset.chamadoPortal);
+    expect(linhas).toHaveLength(25);
+    expect(linhas.slice(0, 2)).toEqual(["o142", "o141"]);
+    expect(d.textContent).toContain("Mostrando 25 de 143");
+  });
   const plano = (n: number) => ({
     id: `p${n}`, nome: `PMOC Loja ${n}`, unidadeNome: `Loja ${n}`, situacao: "VIGENTE", dataInicio: "2026-12-23", dataExpiracao: "2027-12-22", rtNome: null, rtCrea: null, rtRegistroUf: null, rtRnp: null,
     artNumero: "1", temArt: false, meses: [], feitas: [], proximas: [{ data: "2027-01-25", numero: "OS-9" }], laudos: [], soDocumento: false,
