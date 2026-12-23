@@ -260,6 +260,18 @@ describe.skipIf(!URL_PG)("F11: Buscar, lote, desfazer, extrato e automações (P
     // B6 "TARIFA PACOTE 01/2027" = B1 "TARIFA PACOTE 12/2026" sem os números: a categoria das tarifas
     expect(tela.sugestoes[item.B6]).toEqual({ origem: "HISTORICO", descricao: null, categoriaId: "catT", contraparteId: null, centroCustoId: null });
     expect(tela.sugestoes[item.B4]).toBeUndefined();
+    // Caçada 27ª volta: o último "TARIFA PACOTE" conciliado foi um estorno (entrada); a tarifa que sai segue com a dela
+    const linhaB2 = await prisma.extratoItem.findUnique({ where: { id: item.B2 } });
+    await prisma.contaReceber.create({ data: {
+      id: "crE", empresaId: "e1", clienteId: "cli1", numero: "R-E", descricao: "Estorno de tarifa", valor: 3, status: "RECEBIDO", dataVencimento: dia("2026-12-09"), categoriaId: "catR",
+      recebimentos: { create: { id: "recE", empresaId: "e1", valor: 3, data: dia("2026-12-09"), contaBancariaId: "c1" } },
+    } });
+    await prisma.extratoItem.create({ data: {
+      id: "bE", empresaId: "e1", contaBancariaId: "c1", importacaoId: linhaB2.importacaoId, data: dia("2026-12-09"), valor: 3, descricao: "TARIFA PACOTE", idBanco: "BE", situacao: "CONCILIADO",
+      conciliacoes: { create: { empresaId: "e1", recebimentoId: "recE", criadoEm: new Date(Date.now() + 60_000) } },
+    } });
+    const doisLados = await srv.sugestoesDasLinhas("e1", [{ id: "sai", valor: -4, descricao: "TARIFA PACOTE" }, { id: "entra", valor: 4, descricao: "TARIFA PACOTE" }] as never);
+    expect([doisLados.sai?.categoriaId, doisLados.entra?.categoriaId]).toEqual(["catT", "catR"]);
     // A automação inativa não vale
     await prisma.conciliacaoAutomacao.updateMany({ data: { ativo: false } });
     expect((await srv.conciliacaoDaConta("e1", "c1", DEZ)).sugestoes[item.B5]).toBeUndefined();

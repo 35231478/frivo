@@ -3,6 +3,7 @@
  * cards do período e o detalhe da nota. Empresa SEMPRE a da sessão (quem chama passa); nenhum
  * endereço do PlugNotas sai daqui (PDF/XML são baixados pelo nosso servidor: só "tem ou não tem").
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { janela, paginaValida, type ParamsUrl } from "@/lib/listagem";
 import { LABEL_STATUS_NOTA, type StatusNota } from "@/lib/nfse/nota";
@@ -39,9 +40,11 @@ const PREFIXO_ABERTA = "fatura:";
  * aqui e traz os dados completos só da página.
  */
 async function idsOrdenados(empresaId: string, f: FiltrosCentral) {
-  const abertas = whereAbertas(empresaId, f);
+  const [abertas, notasDoFiltro] = await Promise.all([
+    ignorarAcento("Medicao", empresaId, whereAbertas(empresaId, f)), ignorarAcento("NotaFiscal", empresaId, whereNotas(empresaId, f)),
+  ]);
   const [notas, faturas] = await Promise.all([
-    f.situacao === "aberto" ? [] : prisma.notaFiscal.findMany({ where: whereNotas(empresaId, f), select: { id: true, autorizadaEm: true, criadoEm: true, valorServicos: true } }),
+    f.situacao === "aberto" ? [] : prisma.notaFiscal.findMany({ where: notasDoFiltro, select: { id: true, autorizadaEm: true, criadoEm: true, valorServicos: true } }),
     abertas ? prisma.medicao.findMany({ where: abertas, select: { id: true, criadoEm: true, valorLiquido: true } }) : [],
   ]);
   const sentido = f.dir === "asc" ? 1 : -1;

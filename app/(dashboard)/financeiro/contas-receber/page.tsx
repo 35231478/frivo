@@ -39,7 +39,7 @@ export default async function ContasReceberPage({
   // Período (padrão da casa) pelo VENCIMENTO: mês com ‹ ›, intervalo ou todo o período — na URL.
   // UX-4 (E4): o filtro roda no BANCO — nada some por corte de fatia. PR 8: o filtro e a ordem são os mesmos da planilha
   // e da Relação de contas a receber (lib/financeiro/lista-receber-server)
-  const { periodo, where, ordem, parte } = filtroListaReceber(empresaId, sp, agora);
+  const { periodo, where, ordem, parte } = await filtroListaReceber(empresaId, sp, agora);
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
 
   // Cards do período: só o período (os outros filtros não mexem nos cards)
@@ -89,7 +89,7 @@ export default async function ContasReceberPage({
   const consulta = total ? await consultaNaOrdemReceber({ where, ordem, parte }, janela(pagina, porPagina), agora) : null;
   // O período sem nenhuma conta diz quantas há fora dele (a 1ª conta da empresa nova vence no mês seguinte)
   const noutroPeriodo = total || !noPeriodo ? 0
-    : await prisma.contaReceber.count({ where: filtroListaReceber(empresaId, { ...sp, mes: undefined, de: undefined, ate: undefined, periodo: "todos" }, agora).where });
+    : await prisma.contaReceber.count({ where: (await filtroListaReceber(empresaId, { ...sp, mes: undefined, de: undefined, ate: undefined, periodo: "todos" }, agora)).where });
   const doBanco = consulta
     ? await prisma.contaReceber.findMany({
         where: consulta.where, orderBy: consulta.orderBy, skip: consulta.skip, take: consulta.take,

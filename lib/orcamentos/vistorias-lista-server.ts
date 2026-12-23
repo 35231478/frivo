@@ -2,6 +2,7 @@
  * O filtro "Vistorias sem orçamento" da lista de Orçamentos — servidor: as OS com a pendência aberta, as mesmas do
  * filtro "Orçamento a fazer" da lista de OS (o prazo mais antigo primeiro). COM-1: no escopo das OS da pessoa.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { comEscopo } from "@/lib/escopo/proprios";
@@ -24,9 +25,9 @@ export interface VistoriaSemOrcamento {
 
 export async function vistoriasSemOrcamento(empresaId: string, escopo: Prisma.OrdemServicoWhereInput, o: { busca?: string; pagina: number; porPagina: number }, agora = new Date()) {
   const contem = { contains: o.busca?.trim() ?? "", mode: "insensitive" as const };
-  const where: Prisma.OrdemServicoWhereInput = {
+  const where = await ignorarAcento<Prisma.OrdemServicoWhereInput>("OrdemServico", empresaId, {
     AND: [whereDe(empresaId, escopo), contem.contains ? { OR: [{ numero: contem }, { cliente: { OR: [{ nome: contem }, { nomeFantasia: contem }] } }, { unidade: { nome: contem } }] } : {}],
-  };
+  });
   const total = await prisma.ordemServico.count({ where });
   const pagina = paginaValida(o.pagina, o.porPagina, total);
   const linhas = total ? await prisma.ordemServico.findMany({

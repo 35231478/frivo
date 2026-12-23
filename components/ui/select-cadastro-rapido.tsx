@@ -1,5 +1,6 @@
 "use client";
 
+import { semAcento } from "@/lib/listagem";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { corDado } from "@/lib/ui/tokens";
 import { Check, ChevronDown, ExternalLink, Layers, Loader2, Lock, MapPin, Pencil, Plus, Search, X } from "lucide-react";
@@ -199,8 +200,8 @@ export function SelectCadastroRapido({
 
   const selecionada = opcoes.find((o) => o.value === value);
   const filtradas = useMemo(() => {
-    const q = busca.trim().toLowerCase();
-    return q ? opcoes.filter((o) => `${o.label} ${o.descricao ?? ""}`.toLowerCase().includes(q)) : opcoes;
+    const q = semAcento(busca);
+    return q ? opcoes.filter((o) => semAcento(`${o.label} ${o.descricao ?? ""}`).includes(q)) : opcoes;
   }, [opcoes, busca]);
 
   // Dentro de um FormField com erro: borda vermelha + aria (o `erro` explícito ganha)

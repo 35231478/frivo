@@ -11,6 +11,7 @@
  *    cancelada e não há conta parecida; senão fica "A informar" para a pessoa decidir.
  *  - Vincular: uma conta da empresa, não cancelada, que não esteja ligada a outra nota recebida.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { fornecedorDoClienteComDocumento, type MarcarSemCampo } from "@/lib/clientes/escolha-server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -268,14 +269,14 @@ export async function contasParaVincular(empresaId: string, notaId: string, q: s
     OR: [{ fornecedorCnpj: { in: cnpjs } }, { fornecedorCadastro: { documento: { in: cnpjs } } }, ...(n.fornecedorId ? [{ fornecedorId: n.fornecedorId }] : [])],
   };
   const contas = await prisma.contaPagar.findMany({
-    where: {
+    where: await ignorarAcento("ContaPagar", empresaId, {
       // As já ligadas saem na consulta: o corte das 40 mais novas não pode esconder a conta livre mais antiga
       empresaId, status: { not: "CANCELADO" }, notasRecebidas: { none: {} },
       ...(semFolha && { AND: [(await condicoesDaFolha(empresaId)).semFolha] }),
       ...(texto
         ? { OR: [{ numero: { contains: texto, mode: "insensitive" } }, { descricao: { contains: texto, mode: "insensitive" } }, { fornecedor: { contains: texto, mode: "insensitive" } }] }
         : doFornecedor),
-    },
+    } satisfies Prisma.ContaPagarWhereInput),
     select: SELECT_CONTA,
     orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
     take: 40,

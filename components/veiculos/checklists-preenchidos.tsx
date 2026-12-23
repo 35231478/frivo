@@ -1,5 +1,6 @@
 "use client";
 
+import { semAcento } from "@/lib/listagem";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Ban, Eye, Pencil, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -41,9 +42,9 @@ const NAVEGACAO = ["aba"] as const;
 export function filtrarChecklists<T extends { status: string; veiculo: { placa: string; modelo: string }; colaborador: { nome: string } | null; template: { nome: string } }>(
   lista: T[], busca: string, soAlertas: boolean,
 ): T[] {
-  const q = busca.trim().toLowerCase();
+  const q = semAcento(busca);
   return lista.filter((c) => (!soAlertas || c.status === "COM_ALERTAS")
-    && (!q || `${c.veiculo.placa} ${c.veiculo.modelo} ${c.colaborador?.nome ?? ""} ${c.template.nome}`.toLowerCase().includes(q)));
+    && (!q || semAcento(`${c.veiculo.placa} ${c.veiculo.modelo} ${c.colaborador?.nome ?? ""} ${c.template.nome}`).includes(q)));
 }
 
 const AJUDA = "Checklists já enviados. O checklist inativado sai da lista e das contagens, e pode ser reativado na aba Inativos.";
