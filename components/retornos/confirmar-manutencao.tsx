@@ -231,9 +231,9 @@ async function enviar(url: string, corpo: unknown): Promise<{ ok: true; dados: a
   try {
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
     const d = await res.json().catch(() => ({}));
-    if (!res.ok) return { ok: false, erro: d?.erro || (Object.values(d?.campos ?? {})[0] as string | undefined) || "Não foi possível salvar." };
+    if (!res.ok) return { ok: false, erro: d?.erro || (Object.values(d?.campos ?? {})[0] as string | undefined) || "Não foi possível salvar. Tente de novo." };
     return { ok: true, dados: d };
-  } catch { return { ok: false, erro: "Erro de conexão." }; }
+  } catch { return { ok: false, erro: "Sem conexão. Tente de novo." }; }
 }
 
 function ModalAdiar({ r, onFechar, onAdiado }: { r: RetornoAConfirmar; onFechar: () => void; onAdiado: (data: string) => void }) {

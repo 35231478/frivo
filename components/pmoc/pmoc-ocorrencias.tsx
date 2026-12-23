@@ -77,7 +77,7 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
       setLista(ocorrencias); setOrdens(Array.isArray(d.ordens) ? d.ordens : []);
       setGerar({ orcamento: !!d.gerar?.orcamento, os: !!d.gerar?.os });
       avisar.current?.(contarOcorrencias(ocorrencias).pendentes);
-    }).catch(() => { if (vivo) setErro("Erro de conexão."); });
+    }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [pmocId, versao]);
 
@@ -96,7 +96,7 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível alterar a ocorrência."); return; }
       guardar(d);
-    } catch { setErro("Erro de conexão."); } finally { setOcupada(null); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupada(null); }
   }
 
   const contagem = useMemo(() => contarOcorrencias(lista ?? []), [lista]);
@@ -274,7 +274,7 @@ function GerarOrcamento({ pmocId, ocorrencia, aoFechar }: { pmocId: string; ocor
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d.id) { setErro(d.erro ?? "Não foi possível gerar o orçamento."); return; }
       router.push(`/orcamentos/${d.id}`);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
   return (
     <Modal aberto onFechar={() => { if (!salvando) aoFechar(); }} titulo="Gerar orçamento" tamanho="sm">
@@ -319,7 +319,7 @@ function GerarOsCorretiva({ pmocId, ocorrencia, aoFechar }: { pmocId: string; oc
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d.id) { setErro(d.erro ?? "Não foi possível gerar a OS."); if (d.campos?.execucao) setFaltaExecutor(true); return; }
       router.push(`/ordens/${d.id}`);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
   return (
     <Modal aberto onFechar={() => { if (!salvando) aoFechar(); }} titulo="Gerar OS corretiva">
@@ -365,7 +365,7 @@ function TrazerDoPeriodo({ pmocId, aoFechar, aoTrazer }: { pmocId: string; aoFec
       if (!vivo) return;
       if (!r.ok) { setErro(d.erro ?? "Não foi possível montar a prévia."); return; }
       setPrevia(d);
-    }).catch(() => { if (vivo) setErro("Erro de conexão."); });
+    }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [pmocId]);
 
@@ -376,7 +376,7 @@ function TrazerDoPeriodo({ pmocId, aoFechar, aoTrazer }: { pmocId: string; aoFec
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível trazer as ocorrências."); return; }
       aoTrazer();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   const n = previa?.itens.length ?? 0;
@@ -504,7 +504,7 @@ function FormularioOcorrencia({ pmocId, ocorrencia, equipamentos, ordens, aoFech
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar a ocorrência."); return; }
       aoSalvar(d);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   const anexoAtual = !removerAnexo && (anexoNovo?.nome ?? ocorrencia?.anexo?.nome);
@@ -594,7 +594,7 @@ function ResolverOcorrencia({ pmocId, ocorrencia, aoFechar, aoSalvar }: PropsDia
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível resolver a ocorrência."); return; }
       aoSalvar(d);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (
@@ -625,7 +625,7 @@ function ExcluirOcorrencia({ pmocId, ocorrencia, aoFechar, aoSalvar }: PropsDial
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível excluir a ocorrência."); return; }
       aoSalvar(d);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (

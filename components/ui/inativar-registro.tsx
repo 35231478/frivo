@@ -103,7 +103,7 @@ export function InativarRegistro({
       const d = await res.json().catch(() => null);
       if (res.ok && d) setImpacto(d);
       else setErro(d?.erro ?? "Não foi possível verificar os vínculos.");
-    } catch { setErro("Erro de conexão."); } finally { setChecando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setChecando(false); }
   }
 
   async function confirmar() {
@@ -119,7 +119,7 @@ export function InativarRegistro({
       // "Veículo inativado." / "Equipe reativada." — toda gravação avisa
       toast(avisoConcluido ?? `${entidade.charAt(0).toUpperCase()}${entidade.slice(1)} ${ativo ? "inativad" : "reativad"}${feminino ? "a" : "o"}.`);
       if (aoConcluir) aoConcluir(!ativo, d); else router.refresh();
-    } catch { setErro("Erro de conexão."); } finally { setCarregando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setCarregando(false); }
   }
 
   function fechar() { setAberto(false); onFechar?.(); }

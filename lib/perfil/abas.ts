@@ -12,12 +12,12 @@ export interface DefAbaPerfil { id: AbaPerfil; label: string }
  * Preferências só quando há o que preferir (a tela inicial, no painel — lib/inicio —, as notificações deste aparelho e
  * os avisos por e-mail — lib/notificacoes-email).
  */
-export function abasDoPerfil(o: { notificacoes: boolean; comissoes?: boolean; telaInicial?: boolean; emails?: boolean }): DefAbaPerfil[] {
+export function abasDoPerfil(o: { notificacoes: boolean; comissoes?: boolean; telaInicial?: boolean; emails?: boolean; resumoManha?: boolean }): DefAbaPerfil[] {
   return [
     { id: "dados", label: "Dados" },
     { id: "seguranca", label: "Segurança" },
     ...(o.comissoes ? [{ id: "comissoes" as const, label: "Comissões" }] : []),
-    ...(o.notificacoes || o.telaInicial || o.emails ? [{ id: "preferencias" as const, label: "Preferências" }] : []),
+    ...(o.notificacoes || o.telaInicial || o.emails || o.resumoManha ? [{ id: "preferencias" as const, label: "Preferências" }] : []),
   ];
 }
 

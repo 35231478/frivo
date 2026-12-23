@@ -14,7 +14,7 @@ export function msgSaldoAoInativar(saldo: number, tipo?: string | null): string 
 }
 
 export const msgInativarSemSaldo = (nome: string) =>
-  `Saldo atual: ${formatarMoeda(0)}. “${nome}” sai das listas e dos saldos. Dá para reativar depois.`;
+  `Saldo atual: ${formatarMoeda(0)}. “${nome}” sai das listas e dos saldos. A conta pode ser reativada depois.`;
 
 /** O pedido da tela para abrir a transferência do saldo (components/financeiro/transferir-saldo.tsx) */
 export const EVENTO_TRANSFERIR_SALDO = "frivo:transferir-saldo";

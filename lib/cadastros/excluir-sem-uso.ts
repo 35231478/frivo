@@ -2,6 +2,8 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { CADASTROS, type DefCadastro, type EntidadeCadastro } from "@/lib/cadastros/registro";
 import { REGIME_LABEL, type Regime } from "@/lib/folha/calculo";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { grupoDoCadastro, oCadastro } from "@/lib/auditoria/cadastro";
 
 /**
  * D-09 (aprovada pelo Edione, como no Conta Azul): fornecedor, centro de custo e modelo de encargos se EXCLUEM quando
@@ -73,17 +75,20 @@ export async function previaExcluir(entidade: EntidadeCadastro, id: string, empr
 }
 
 /** Exclui de vez, só sem uso. Uma referência criada entre a conferência e o delete trava no banco (409, não 500). */
-export async function excluirSemUso(entidade: EntidadeCadastro, id: string, empresaId: string): Promise<{ ok: true } | { ok: false; status: number; erro: string }> {
+export async function excluirSemUso(entidade: EntidadeCadastro, id: string, empresaId: string, usuarioId?: string | null): Promise<{ ok: true } | { ok: false; status: number; erro: string }> {
   const p = await previaExcluir(entidade, id, empresaId);
   if (!p) return { ok: false, status: 404, erro: "Não encontrado" };
   if (!p.podeExcluir) return { ok: false, status: 409, erro: p.motivo ?? "Em uso." };
   const def = CADASTROS[entidade];
+  const tabela = (prisma as unknown as Record<string, { findFirst(a: unknown): Promise<{ nome?: string } | null>; deleteMany(a: unknown): Promise<unknown> }>)[def.modelo];
+  const era = await tabela.findFirst({ where: { id, empresaId } });
   try {
-    await (prisma as unknown as Record<string, { deleteMany(a: unknown): Promise<unknown> }>)[def.modelo].deleteMany({ where: { id, empresaId } });
+    await tabela.deleteMany({ where: { id, empresaId } });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2003")
       return { ok: false, status: 409, erro: `Em uso. Para tirar ${def.feminino ? "a" : "o"} ${def.singular} das novas escolhas, inative.` };
     throw e;
   }
+  await registrarTrilha({ empresaId, usuarioId, grupo: grupoDoCadastro(entidade), acao: `Excluiu ${oCadastro(def)}`, nome: era?.nome });
   return { ok: true };
 }

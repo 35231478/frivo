@@ -83,3 +83,71 @@ describe("funil da lista de orçamentos no celular", () => {
     expect(c).toMatch(/<ContadoresLista contadores=\{contadores\} className="max-md:basis-full" \/>/);
   });
 });
+
+describe("topo de Contas a pagar e Contas a receber no celular deitado", () => {
+  for (const [f, titulo] of [["components/financeiro/contas-pagar-view.tsx", "Contas a pagar"], ["components/financeiro/contas-receber-view.tsx", "Contas a receber"]]) {
+    it(`${titulo}: o título não corta; abaixo do lg os botões descem para a linha de baixo`, () => {
+      const c = ler(f);
+      // antes: sm:truncate cortava em "Contas a…" com o aparelho deitado (844 px, botões do computador ao lado)
+      expect(c).toContain(`<h1 className="page-title min-w-0 lg:truncate">${titulo}</h1>`);
+      expect(c).toMatch(/<div className="flex flex-wrap items-center justify-between gap-3">/);
+      // os botões do computador (que aparecem a partir de 768 px) também quebram linha em vez de passar da tela
+      expect(c).toContain('<div className="flex flex-wrap items-center justify-end gap-2 min-w-0 ml-auto print:hidden" data-topo-botoes>');
+      expect(c).toContain('<div className="hidden md:flex flex-wrap items-center justify-end gap-2" data-botoes-topo>');
+    });
+  }
+
+  it("Contas a receber: o Faturar o mês entra no Mais opções do celular, com a mesma permissão", () => {
+    const c = ler("components/financeiro/contas-receber-view.tsx");
+    const menu = c.slice(c.indexOf("data-menu-topo-celular"));
+    expect(menu).toMatch(/\{podeFaturarMes && <ItemMenu id="faturar-mes" icone=\{Receipt\} href="\/financeiro\/faturar">Faturar o mês<\/ItemMenu>\}/);
+  });
+});
+
+describe("DRE e Visão de caixa no celular", () => {
+  it("a coluna Descrição fica estreita e quebra linha abaixo do sm, como no DRE por centro de custo (os meses aparecem)", () => {
+    const c = ler("components/financeiro/dre-view.tsx");
+    // antes: min-w-[260px] e whitespace-nowrap em toda largura; em 390 px a descrição tomava a tela e os meses ficavam fora
+    expect(c).toContain('<th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-40 sm:w-auto sm:min-w-[260px]">Descrição</th>');
+    const linhas = [...c.matchAll(/<th scope="row" className="sticky left-0 z-10[^"]*"/g)].map((m) => m[0]);
+    expect(linhas).toHaveLength(4);
+    for (const l of linhas) {
+      expect(l).toContain("sm:whitespace-nowrap max-sm:text-xs");
+      expect(l).not.toMatch(/ whitespace-nowrap/);
+    }
+    expect(c).toContain("pl-4 sm:pl-8 pr-3");
+    expect(c).toContain("pl-8 sm:pl-[4.25rem] pr-3");
+  });
+});
+
+describe("ícone de ajuda da faixa de totais no celular", () => {
+  it("abaixo do lg a área de toque (44 px) desce para dentro do card: a faixa que rola não corta a parte de cima nem a direita", () => {
+    // antes: a área de 44 px em volta do ícone (top-1.5 right-2) passava 7 px acima do card e 5 px à direita do último,
+    // e a faixa (overflow-x-auto) cortava: 9 de 16 pontos de toque caíam no botão
+    const css = ler("app/globals.css");
+    expect(css).toMatch(/@media \(max-width: 1023\.98px\) \{\s*\[data-faixa-resumo\] \[data-dica\]::before \{ inset: -6px -8px -20px -18px; \}\s*\}/);
+    // o desenho fica igual: o ícone continua no canto do card
+    expect(ler("components/listagem/faixa-resumo.tsx")).toContain('<span className="absolute top-1.5 right-2 print:hidden"><Dica');
+  });
+});
+
+describe("Faturar o mês no celular", () => {
+  const c = () => ler("components/financeiro/faturar-mes-view.tsx");
+  it("a tabela cabe: abaixo do md o tipo vai para baixo do título e os valores não têm largura fixa (antes o card cortava o Valor)", () => {
+    const s = c();
+    expect(s).toContain('<td className="py-2.5 pr-3 w-28 text-xs text-ink-muted max-md:hidden">');
+    expect(s).toMatch(/<span className="md:hidden block text-\[11px\] text-ink-muted" data-tipo-celular>/);
+    expect(s).toContain('<td className="py-2.5 pr-3 md:w-36 text-right tabular-nums whitespace-nowrap">');
+    expect(s).toContain('<td className="py-2.5 pr-4 md:w-36 text-right tabular-nums font-medium whitespace-nowrap">');
+    // sem a coluna do tipo, o nome do cliente e o resumo ocupam 1 coluna no celular e 2 no computador
+    expect(s).toMatch(/<th className="py-3 pr-3 text-left font-semibold text-ink max-md:hidden" colSpan=\{2\}>\{nome\}<\/th>\s*<th className="py-3 pr-3 text-left font-semibold text-ink md:hidden">\{nome\}<\/th>/);
+    expect(s).toMatch(/<td colSpan=\{2\} className="py-2\.5 pr-3 text-xs text-ink-muted max-md:hidden" data-resumo-cliente>\{resumoTexto\}<\/td>\s*<td className="py-2\.5 pr-3 text-xs text-ink-muted md:hidden">\{resumoTexto\}<\/td>/);
+  });
+
+  it("o rodapé quebra linha e o Gerar faturas fica à vista, na largura toda (antes ficava fora da tela)", () => {
+    const s = c();
+    expect(s).toContain('<div className="card flex items-center justify-between gap-6 px-5 py-3 shadow-lg max-md:flex-wrap max-md:gap-3 max-md:px-4">');
+    expect(s).toContain('<div className="flex items-center gap-8 max-md:w-full max-md:flex-wrap max-md:gap-x-4 max-md:gap-y-2 max-md:justify-between">');
+    expect(s).toMatch(/className="btn-primary inline-flex items-center gap-2 max-md:w-full max-md:justify-center" onClick=\{gerar\}/);
+  });
+});

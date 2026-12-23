@@ -80,7 +80,7 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
     const r = await fetch(item.id ? `/api/arts/${artId}/itens/${item.id}` : `/api/arts/${artId}/itens`, { method: item.id ? "PUT" : "POST", body: f }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setOcupado(false);
-    if (!r?.ok) { setErrosItem({ geral: d?.erro ?? "Não foi possível salvar.", ...(d?.campos ?? {}) }); return; }
+    if (!r?.ok) { setErrosItem({ geral: d?.erro ?? "Não foi possível salvar. Tente de novo.", ...(d?.campos ?? {}) }); return; }
     setItem(null); setArquivoItem(null);
     toast(item.id ? "Item salvo." : "Item incluído.");
     await recarregar();
@@ -111,9 +111,9 @@ export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEdit
   }
 
   async function excluir() {
-    if (!(await confirmar({ titulo: `Excluir a ART ${art!.numero}?`, mensagem: "Só a ART que ninguém usa pode ser excluída.", confirmarTexto: "Excluir", perigo: true }))) return;
+    if (!(await confirmar({ titulo: `Excluir a ART ${art!.numero}?`, mensagem: "A ART sai da lista e esta ação não pode ser desfeita. Só a ART sem uso pode ser excluída.", confirmarTexto: "Excluir", perigo: true }))) return;
     const r = await fetch(`/api/arts/${artId}`, { method: "DELETE" }).catch(() => null);
-    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível excluir.", "erro"); return; }
+    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
     toast("ART excluída.");
     onAlterada(); onFechar();
   }

@@ -1,8 +1,9 @@
 import { numeroArt } from "@/lib/arts/rotulo";
-import { CalendarClock, CheckCircle2, Download, FileText, ScrollText } from "lucide-react";
+import { AlertTriangle, CalendarClock, CheckCircle2, Download, FileText, ScrollText } from "lucide-react";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { LinhaLaudo } from "@/components/pmoc/laudos-qualidade-ar";
-import { dataBR } from "@/lib/pmoc";
+import { dataBR, hojeISO } from "@/lib/pmoc";
+import { mesPadraoDoRelatorio, tituloDoMes } from "@/lib/contratos/relatorio-mensal";
 import { registroCompletoRt } from "@/lib/rt/registro";
 import { LABEL_SITUACAO_PORTAL, type LocalComLaudos, type PlanoPortal, type SituacaoPlanoPortal } from "@/lib/pmoc-portal-server";
 import { linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
@@ -61,6 +62,10 @@ function CartaoPlano({ p }: { p: PlanoPortal }) {
             {p.rtNome ? <>Responsável técnico: <strong className="font-semibold">{p.rtNome}</strong>{registro && <> · {registro}</>}</> : "Responsável técnico não informado"}
             {p.artNumero && <> · ART {numeroArt(p.artNumero)}</>}
           </p>
+          {p.rtContato && <p className="text-sm text-ink-muted" data-rt-contato>Contato do RT: {p.rtContato}</p>}
+          {p.artNumero && !p.temArt && (
+            <p className="text-sm text-atencao-texto inline-flex items-start gap-1.5" data-art-sem-arquivo><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> Arquivo da ART não anexado ao plano. Pedir a cópia à empresa responsável.</p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2 shrink-0">
           <a href={`/api/portal/pmocs/${encodeURIComponent(p.id)}/documento?inline=1`} target="_blank" rel="noopener noreferrer" className={botao} data-documento-plano>
@@ -73,6 +78,28 @@ function CartaoPlano({ p }: { p: PlanoPortal }) {
           )}
         </div>
       </header>
+
+      {/* Fiscalização: o registro de cada mês (manutenções por equipamento, ocorrências e assinaturas), em PDF */}
+      {!!p.meses?.length && (
+        <form
+          action={`/api/portal/pmocs/${encodeURIComponent(p.id)}/relatorio-mensal`} method="get" target="_blank"
+          className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3" data-relatorio-mensal-plano={p.id}
+        >
+          <input type="hidden" name="inline" value="1" />
+          <label htmlFor={`mes-pmoc-${p.id}`} className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Registro do mês</label>
+          <div className="flex items-center gap-2">
+            <select
+              id={`mes-pmoc-${p.id}`} name="mes" defaultValue={mesPadraoDoRelatorio(p.meses, hojeISO())} data-mes-pmoc
+              className="bg-white border border-surface-border rounded-lg px-2.5 h-10 text-sm text-ink focus:outline-none focus:border-primary-500 min-w-0 flex-1 sm:flex-none sm:w-48"
+            >
+              {p.meses.map((m) => <option key={m} value={m}>{tituloDoMes(m)}</option>)}
+            </select>
+            <button type="submit" className={`${botao} shrink-0`} data-abrir-relatorio-mensal>
+              <FileText className="w-4 h-4" aria-hidden /> Abrir
+            </button>
+          </div>
+        </form>
+      )}
 
       {p.feitas && p.proximas && (
         <div className="grid gap-4 md:grid-cols-2">
@@ -102,10 +129,16 @@ function CartaoPlano({ p }: { p: PlanoPortal }) {
 
       <div data-laudos-portal>
         <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-0.5">Laudos da qualidade do ar · {p.unidadeNome}</h3>
-        {p.laudos.length === 0 ? <p className="text-sm text-ink-muted">Nenhum laudo registrado.</p> : (
+        {/* Fiscalização: a falta do laudo e o laudo vencido ficam visíveis, com a ação */}
+        {p.laudos.length === 0 ? (
+          <p className="text-sm text-atencao-texto inline-flex items-start gap-1.5" data-laudo-falta><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> Sem laudo da qualidade do ar neste local. Pedir a coleta à empresa responsável.</p>
+        ) : (
           <ul className="divide-y divide-surface-border">
             {p.laudos.map((l) => <LinhaLaudo key={l.id} l={l} urlArquivo={`/api/portal/laudos/${encodeURIComponent(l.id)}/arquivo?inline=1`} />)}
           </ul>
+        )}
+        {p.laudos.find((l) => l.atual)?.situacao === "VENCIDO" && (
+          <p className="text-sm text-atencao-texto inline-flex items-start gap-1.5 mt-1" data-laudo-vencido-aviso><AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> O laudo atual venceu. Pedir nova coleta à empresa responsável.</p>
         )}
       </div>
     </article>

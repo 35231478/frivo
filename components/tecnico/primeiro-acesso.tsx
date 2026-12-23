@@ -426,7 +426,7 @@ function PassoConferir({ item, situacao, aoFalhar }: { item: "DADOS" | "PIX"; si
       {item === "DADOS" ? (
         erro ? (
           <section className={cn(CARTAO, "p-4 space-y-1")} data-conferir-erro>
-            <p className="text-sm text-ink-muted">Sem conexão para mostrar agora.</p>
+            <p className="text-sm text-ink-muted">Sem sinal: os dados não carregaram.</p>
             <button type="button" onClick={() => setTentativa((n) => n + 1)} className="-ml-1 text-sm font-semibold text-primary-700 inline-flex items-center gap-1 px-1 touch-target">
               <RefreshCw className="w-4 h-4" aria-hidden /> Tentar de novo
             </button>

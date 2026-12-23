@@ -51,7 +51,7 @@ export function IssMunicipios() {
       method: id ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados),
     }).catch(() => null);
     setOcupado(false);
-    if (!r?.ok) { setErro((await r?.json().catch(() => null))?.erro ?? "Não foi possível salvar."); return; }
+    if (!r?.ok) { setErro((await r?.json().catch(() => null))?.erro ?? "Não foi possível salvar. Tente de novo."); return; }
     setForm(null);
     toast(id ? "Cidade salva." : "Cidade incluída.");
     await carregar();

@@ -10,6 +10,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { agendarLote, notificarAtribuicao, notificarOsCancelada, notificarReagendamento } from "@/lib/push/eventos";
 import { deslocarPrazo, prazoPadrao } from "@/lib/os/prazo-execucao";
 import { reservarNumeros } from "@/lib/numeracao-server";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
@@ -156,7 +157,9 @@ const brDe = (d: Date | string) => dataBR(chaveDiaBR(d));
  * null = plano não existe nesta empresa.
  */
 export async function executarCronograma(pmocId: string, ator: AtorCronograma, modo: "criar" | "reagendar", agora: Date = new Date(), soEquipamento?: string): Promise<ResultadoCronograma | null> {
-  return prisma.$transaction(async (tx) => {
+  // Os técnicos escalados são avisados do que mudou nas OS que já existiam (depois de gravar; muitas juntas, um resumo)
+  const avisos: (() => Promise<unknown>)[] = [];
+  const feito = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`pmoc-cronograma:${pmocId}`}))`;
     const c = await carregarCronograma(tx, pmocId, ator.empresaId);
     if (!c) return null;
@@ -242,6 +245,7 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
       // O novo dia com a hora que a visita já tinha; a que não tinha (antiga "sem horário") recebe a hora padrão
       const atual = await tx.atividadeOs.findUnique({ where: { id: m.atividadeId }, select: { dataAgendada: true, semHorario: true } });
       await tx.atividadeOs.update({ where: { id: m.atividadeId }, data: { dataAgendada: naHora(m.para, horaAoRemarcar(atual, horaPadrao)), semHorario: false } });
+      avisos.push(() => notificarReagendamento(c.empresaId, m.atividadeId, atual?.dataAgendada ?? null));
       // a data prevista muda; o prazo próprio (se houver) anda junto, os mesmos dias
       const antes = await tx.ordemServico.findUnique({ where: { id: m.osId }, select: { prazoExecucao: true } });
       await tx.ordemServico.update({ where: { id: m.osId }, data: { previsaoConclusao: m.para, ...(antes?.prazoExecucao ? { prazoExecucao: deslocarPrazo(antes.prazoExecucao, m.de, m.para) } : {}) } });
@@ -261,6 +265,7 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
       if (bloqueio) { naoCanceladas.add(osId); r.aCancelar++; continue; }
       const antes = await tx.ordemServico.findUnique({ where: { id: osId }, select: { status: true } });
       await tx.ordemServico.update({ where: { id: osId }, data: { status: "CANCELADA" } });
+      avisos.push(() => notificarOsCancelada(c.empresaId, osId));
       // Ficou vazia porque TODOS os equipamentos passaram para um serviço de maior intervalo? O motivo diz qual.
       const daOs = plano.retirar.filter((x) => x.osId === osId);
       const porque = daOs.length && daOs.every((x) => x.substituidoPor) ? `substituída por ${servicos(daOs)} nesta competência` : "nenhum equipamento a atender nesta competência";
@@ -305,10 +310,13 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
       await tx.atividadeOs.update({ where: { id: a.id }, data: { tecnicoId: comp.responsavel, equipeId: comp.equipeId } });
       if (comp.outros.length) await tx.atividadeTecnico.createMany({ data: comp.outros.map((tecnicoId) => ({ atividadeId: a.id, tecnicoId })), skipDuplicates: true });
       await historico(a.ordemServicoId, "Executor atribuído pelo cronograma do PMOC", `Plano ${c.nome}: a OS estava sem técnico e recebeu o executor ${comp.equipeId ? "(equipe) " : ""}do plano.`);
+      avisos.push(() => notificarAtribuicao(a.id, [comp.responsavel, ...comp.outros].filter((t): t is string => !!t)));
       r.atribuidas++;
     }
     return r;
   }, { timeout: 120_000, maxWait: 20_000 });
+  await agendarLote(avisos);
+  return feito;
 }
 
 /* ───────── leitura para a aba ───────── */

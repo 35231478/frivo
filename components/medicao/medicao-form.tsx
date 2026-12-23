@@ -65,7 +65,7 @@ function novoId() {
 }
 
 /** O que a tela explica no ⓘ, nos dois modos. */
-const AJUDA_NOVA = "Medição de contrato: o que foi executado no mês vira um documento para o cliente aprovar. O desconto entra aqui, nos totais; as retenções entram depois, na ficha. Fatura de OS ou de orçamento nasce no botão Faturar da própria venda.";
+const AJUDA_NOVA = "O executado no mês vira um documento para o cliente aprovar; o desconto entra aqui, e as retenções, depois, na ficha. Fatura de OS ou de orçamento nasce no Faturar da própria venda.";
 const AJUDA_EDITAR = "Só a medição em rascunho se edita: depois de enviada, o documento já está com o cliente. Para corrigir uma enviada, cancele e faça outra — o histórico fica.";
 
 export function MedicaoForm({
@@ -221,7 +221,7 @@ export function MedicaoForm({
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        setErro(err.erro ?? "Erro ao salvar.");
+        setErro(err.erro ?? "Não foi possível salvar. Tente de novo.");
         if (err.precoTabela && res.status === 400) setServidorPediuMotivo(true);
         return;
       }
@@ -229,7 +229,7 @@ export function MedicaoForm({
       router.push(`/financeiro/faturas/${saved.id}`);
       router.refresh();
     } catch {
-      setErro("Erro de conexão.");
+      setErro("Sem conexão. Tente de novo.");
     } finally {
       setSalvando(false);
     }

@@ -350,7 +350,7 @@ export async function reajustarParcelas(tx: Prisma.TransactionClient, p: { empre
   if (parcelas.some((x) => x.status === "RENEGOCIADO")) return "Parcela renegociada: o valor das parcelas não muda mais.";
   if (Number(lanc.valor) === p.novoTotal) return null;
   const novos = reajustarValores(parcelas.map((x) => Number(x.valor)), p.novoTotal);
-  if (novos.some((v) => !(v > 0))) return "O valor novo não dá para dividir nas parcelas.";
+  if (novos.some((v) => !(v > 0))) return "O valor novo não pode ser dividido nas parcelas. Ajuste o valor ou o número de parcelas.";
   // Rateio (PR 3): cada parcela (e o lançamento) leva o rateio dela para o valor novo; confere tudo antes de gravar
   const contasComValor = [...parcelas.map((x, k) => ({ id: x.id, valor: novos[k] })), { id: lanc.id, valor: p.novoTotal }];
   for (const c of contasComValor) {

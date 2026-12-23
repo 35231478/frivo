@@ -63,7 +63,7 @@ export default async function PropostaLicitacaoPage({ params }: { params: Promis
       <div className="min-h-screen bg-surface-page py-4 sm:py-6 print:min-h-0 print:bg-white print:py-0">
         <div className="print-hide max-w-4xl mx-auto mb-3 px-3 sm:px-0">{voltar}</div>
         <div className="max-w-4xl mx-auto bg-white p-4 sm:p-6 md:p-10 sm:rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" data-proposta={l.numero}>
-          <CabecalhoDocumento empresa={empresa} rotulo="Proposta" numero={l.numero} titulo="Proposta de preços" />
+          <CabecalhoDocumento empresa={empresa} rotulo="Licitação" numero={l.numero} titulo="Proposta de preços" />
           <div className="py-6 space-y-5 text-ink text-sm">
             <dl className="grid gap-2 sm:grid-cols-2">
               <div><dt className="text-ink-muted">Órgão</dt><dd className="font-medium">{l.orgao}</dd></div>

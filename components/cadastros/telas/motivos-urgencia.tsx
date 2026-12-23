@@ -7,7 +7,7 @@ export function MotivosUrgenciaTela() {
   return (
     <CadastroPadrao
       entidade="motivos-urgencia"
-      ajuda="Ao escolher Urgente ou Crítico no chamado do portal, o cliente marca um destes motivos (lista curta, um toque). Não trava o envio. O escritório vê a urgência e o motivo na solicitação."
+      ajuda="No chamado do portal, o cliente que marca Urgente ou Crítico escolhe um destes motivos. O escritório vê a urgência e o motivo na solicitação."
     />
   );
 }

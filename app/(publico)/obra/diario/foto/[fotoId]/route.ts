@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { TOKEN_RELATORIO_OBRA } from "@/lib/projetos/relatorio";
 import { dataISO } from "@/lib/projetos/regras";
 import { lerOpcoesDiario } from "@/lib/projetos/opcoes-link";
+import { medicaoObraVencidaNoLink, relatorioObraVencidoNoLink } from "@/lib/publico/validade-server";
 import { respostaFotoClienteDiario } from "@/lib/projetos/diario-server";
 
 const TOKEN = /^[A-Za-z0-9_-]{20,80}$/;
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ foto
     const op = lerOpcoesDiario(o, r);
     if (!op.diario) return naoEncontrada();
     const p = await prisma.projeto.findFirst({ where: { relatorioToken: r, ativo: true }, select: { id: true, empresaId: true } });
-    if (!p) return naoEncontrada();
+    if (!p || (await relatorioObraVencidoNoLink(r))) return naoEncontrada();
     return respostaFotoClienteDiario(p.empresaId, p.id, fotoId, { de: op.de, ate: op.ate }, tam);
   }
   if (m) {
@@ -32,10 +33,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ foto
     const op = lerOpcoesDiario(o, m);
     if (!op.diario) return naoEncontrada();
     const med = await prisma.projetoMedicao.findFirst({
-      where: { tokenPublico: m, situacao: { not: "RASCUNHO" }, projeto: { ativo: true } },
+      where: { tokenPublico: m, situacao: { notIn: ["RASCUNHO", "CANCELADA"] }, projeto: { ativo: true } },
       select: { empresaId: true, projetoId: true, periodoInicio: true, periodoFim: true },
     });
-    if (!med) return naoEncontrada();
+    if (!med || (await medicaoObraVencidaNoLink(m))) return naoEncontrada();
     return respostaFotoClienteDiario(med.empresaId, med.projetoId, fotoId, { de: dataISO(med.periodoInicio), ate: dataISO(med.periodoFim) }, tam);
   }
   return naoEncontrada();

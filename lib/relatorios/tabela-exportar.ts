@@ -15,6 +15,7 @@ import {
   linhasDaPlanilha, linhasDoCsv, linhasDosFiltros, nomeDaAba, textoDaCelula,
   type ColunaTabela, type FormatoTabela, type RelatorioTabela, type SecaoTabela,
 } from "@/lib/relatorios/tabela";
+import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
 /** "21/12/2026 às 14:30", no relógio de Brasília */
 export const geradoEmTabela = (agora: Date) => formatarData(agora, "dd/MM/yyyy 'às' HH:mm");
@@ -185,12 +186,13 @@ const TIPOS: Record<FormatoTabela, string> = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
 
-/** A resposta do Exportar: o PDF abre no navegador (o Imprimir); as planilhas baixam */
-export async function respostaTabela(formato: FormatoTabela, r: RelatorioTabela, o: { empresa: string; logo?: string | null; agora: Date }): Promise<Response> {
+/** A resposta do Exportar, já com quem exportou na trilha da empresa: o PDF abre no navegador (o Imprimir); as planilhas baixam */
+export async function respostaTabela(formato: FormatoTabela, r: RelatorioTabela, o: { empresa: string; logo?: string | null; agora: Date; quem: { id?: string | null; empresaId: string } }): Promise<Response> {
   const geradoEm = geradoEmTabela(o.agora);
   let bytes: Uint8Array;
   if (formato === "pdf") bytes = (await desenharTabela({ relatorio: r, empresa: o.empresa, logo: o.logo, geradoEm })).pdf;
   else if (formato === "xlsx") bytes = new Uint8Array(planilhaDaTabela(r, geradoEm));
   else bytes = new Uint8Array(Buffer.from(gerarCsv(linhasDoCsv(r)), "utf8"));
+  await registrarExportacao(o.quem, r.titulo, { formato, filtro: r.filtros.join("; ") });
   return respostaArquivo({ bytes, nomeArquivo: `${r.arquivo}.${formato}` }, TIPOS[formato], formato === "pdf");
 }

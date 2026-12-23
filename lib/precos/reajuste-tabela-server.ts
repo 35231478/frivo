@@ -4,6 +4,8 @@
  */
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { registrarPrecos } from "@/lib/auditoria/trilha-server";
+import { mudou } from "@/lib/auditoria/trilha";
 import {
   erroDoPedido, planoDeDesfazer, previaDoReajuste,
   type ItemDaTabela, type LinhaReajuste, type PlanoDesfazer, type TipoPreco, type TipoReajuste,
@@ -56,6 +58,18 @@ export async function ultimoReajuste(empresaId: string, tabelaId: string, db: Db
   return { id: l.id, tipo: l.tipo, valor: Number(l.valor), motivo: l.motivo, criadoEm: l.criadoEm, usuarioNome: u?.nome ?? null, itens: (l.itens as unknown as LinhaReajuste[]).length };
 }
 
+/** Cada item reajustado, na ficha do produto ou serviço, com o preço final de antes e de depois */
+async function precosNaTrilha(o: { empresaId: string; usuarioId: string | null; tabelaId: string }, tx: Prisma.TransactionClient, acao: string, itens: { itemId: string | null; antes: number; depois: number }[], motivo?: string) {
+  const t = await tx.tabelaPreco.findFirst({ where: { id: o.tabelaId, empresaId: o.empresaId }, select: { nome: true } });
+  await registrarPrecos({
+    empresaId: o.empresaId, usuarioId: o.usuarioId, acao, nome: t?.nome,
+    itens: itens.flatMap((i) => {
+      const m = i.itemId && mudou("Preço", i.antes, i.depois, "moeda");
+      return m ? [{ itemId: i.itemId!, mudancas: [m, motivo ? `Motivo: ${motivo}` : ""] }] : [];
+    }),
+  }, tx);
+}
+
 /**
  * Reajustar: `previa` = só a conta (nada gravado); sem ela, grava os preços novos e o lote, na mesma transação.
  */
@@ -83,6 +97,8 @@ export async function reajustarTabela(o: {
       empresaId: o.empresaId, tabelaPrecoId: o.tabelaId, usuarioId: o.usuarioId, tipo: pedido.tipo, valor: pedido.valor,
       motivo: String(c.motivo).trim(), itens: p.linhas as unknown as Prisma.InputJsonValue,
     } });
+    await precosNaTrilha(o, tx, "Reajustou o preço na tabela",
+      p.linhas.map((l) => ({ itemId: l.servicoId ?? l.produtoId, antes: l.antes.valorFinal, depois: l.depois.valorFinal })), String(c.motivo).trim());
     return { ok: true as const, previa: false, linhas: p.linhas, loteId: lote.id };
   }, { timeout: 20_000 });
 }
@@ -108,6 +124,11 @@ export async function desfazerReajuste(o: { empresaId: string; usuarioId: string
     for (const v of plano.voltam) {
       await tx.tabelaPrecoItem.update({ where: { id: v.itemId }, data: { tipoPreco: v.preco.tipoPreco, valorFixo: v.preco.valorFixo, descontoPercent: v.preco.descontoPercent, valorFinal: v.preco.valorFinal } });
     }
+    const atual = new Map(itens.map((i) => [i.id, i]));
+    await precosNaTrilha(o, tx, "Desfez o reajuste na tabela", plano.voltam.flatMap((v) => {
+      const i = atual.get(v.itemId);
+      return i ? [{ itemId: i.servicoId ?? i.produtoId, antes: i.valorFinal, depois: v.preco.valorFinal }] : [];
+    }));
     return { ok: true as const, previa: false, lote: resumo, plano };
   }, { timeout: 20_000 });
 }

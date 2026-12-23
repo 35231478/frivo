@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   const u = session.user!;
   const lados = ladosDaPosicao(u);
   if (!lados.length) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
-  if (!(await temModulo(u.empresaId, "financeiro"))) return NextResponse.json({ erro: "Módulo desativado" }, { status: 403 });
+  if (!(await temModulo(u.empresaId, "financeiro"))) return NextResponse.json({ erro: "Módulo desligado. Ligue em Configurações › Módulos." }, { status: 403 });
 
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const agora = new Date();
@@ -28,5 +28,5 @@ export async function GET(req: NextRequest) {
     prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, logo: true } }),
   ]);
   const tabela = tabelaPosicao(p, { rotuloPeriodo: p.periodo.rotulo, busca: p.busca, arquivo: arquivoPosicao(p.lado, p.periodo.dias, p.periodo.mes) });
-  return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora });
+  return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora, quem: u });
 }

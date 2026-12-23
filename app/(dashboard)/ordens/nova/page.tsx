@@ -17,6 +17,7 @@ import { CalendarClock, Link2, Lock, Wrench, X } from "lucide-react";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, aplicarExecutor, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { msgSemCompetencia, semCompetenciaNoTipo } from "@/components/os/seletor-tecnicos";
 import { Sugestao, useSugestoesAbertura } from "@/components/os/sugestao-abertura";
+import { AvisoGarantiaNovaOs, useGarantiaDaNovaOs } from "@/components/os/garantia-nova-os";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import { GavetaEquipamentos } from "@/components/os/gaveta-equipamentos";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -31,6 +32,8 @@ import { ehRegraContrato, type RegraContratoTela as RegraContrato } from "@/lib/
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
 
 type Item = { id: string; nome: string; nomeFantasia?: string | null };
+/** Lote 7: o cliente com o telefone, para achar pelo número */
+type ClienteItem = Item & { telefone?: string | null; celular?: string | null };
 type UnidadeItem = { id: string; nome: string; cidade?: string | null };
 type ContratoItem = { id: string; numero: string };
 
@@ -47,7 +50,7 @@ export default function NovaOrdemPage() {
   const temEquipamentos = useModulos().tem("equipamentos");
   // Loja de Módulos: com Contratos desligado não há contrato a vincular (o servidor também ignora o campo)
   const temContratos = useModulos().tem("contratos");
-  const [clientes, setClientes] = useState<Item[]>([]);
+  const [clientes, setClientes] = useState<ClienteItem[]>([]);
   const [unidades, setUnidades] = useState<UnidadeItem[]>([]);
   const [contratos, setContratos] = useState<ContratoItem[]>([]);
   // Portal rodada 2 (D): a regra única do contrato do atendimento (lib/contratos/contrato-do-chamado) para o cliente e o
@@ -100,6 +103,12 @@ export default function NovaOrdemPage() {
   // o mesmo tipo que o seletor usa para filtrar por competência
   const tipoDoFiltro = tipoOsId;
   const execSugerido = sugestoes.executor ? aplicarExecutor(sugestoes.executor, opcoesExecucao, tipoDoFiltro) : null;
+  // Lote 8: o último serviço no mesmo equipamento (ou local) em garantia; "Abrir como garantia" e o técnico do serviço
+  const garantia = useGarantiaDaNovaOs(clienteId, form.unidadeId, atendidos.map((e) => e.id));
+  const [emGarantia, setEmGarantia] = useState(false);
+  const garantiaVigente = garantia?.servico?.situacao === "vigente";
+  const tecnicoDoServico = garantia?.servico?.tecnicos[0]?.id;
+  const execDoServico = tecnicoDoServico ? aplicarExecutor({ tipo: "tecnico", id: tecnicoDoServico }, opcoesExecucao, "") : null;
 
   useEffect(() => {
     fetch("/api/clientes").then((r) => r.json()).then((d) => setClientes(Array.isArray(d) ? d : [])).catch(() => {})
@@ -227,6 +236,7 @@ export default function NovaOrdemPage() {
           ...(chamado && form.contratoId ? { chamadoDoCliente: true } : {}),
           ...(atendidos.length ? { equipamentoIds: atendidos.map((e) => e.id) } : {}),
           ...(retorno ? { retornoId: retorno.id } : {}),
+          ...(emGarantia && garantiaVigente ? { emGarantia: true } : {}),
           // dataAgendada: instante (ISO) da hora de Brasília escolhida
           execucao: { tipoOsId: tipoOsId || null, dataAgendada: agendarPara || null, ...corpoExecucao(execucao) },
         }),
@@ -260,7 +270,7 @@ export default function NovaOrdemPage() {
             <SelectCadastroRapido
               value={clienteId}
               onChange={(v) => { setClienteId(v); setAtendidos([]); setAvisoSemCliente(false); setForm((f) => ({ ...f, unidadeId: "", contratoId: "" })); }}
-              opcoes={clientes.map(CLIENTE.opcao)}
+              opcoes={clientes.map(CLIENTE.opcaoComTelefone)}
               entidade={CLIENTE.entidade}
               placeholder="Selecione o cliente"
               carregando={carregandoClientes}
@@ -422,6 +432,10 @@ export default function NovaOrdemPage() {
             )}
           </FormSection>
         )}
+
+        {/* Lote 8: garantia do serviço anterior, do equipamento e das peças, antes de escolher quem executa */}
+        <AvisoGarantiaNovaOs consulta={garantia} emGarantia={emGarantia && garantiaVigente} onEmGarantia={setEmGarantia}
+          onUsarTecnico={execDoServico ? () => { setExecucao(execDoServico); setFaltaExecutor(false); } : null} />
 
         <FormSection title="Quem executa">
           <FormGrid>

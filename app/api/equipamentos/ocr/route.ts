@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
     const leitura = tipo === "etiqueta" ? await lerEtiqueta(body.imagem) : await lerPlaca(body.imagem);
     return NextResponse.json(leitura);
   } catch (e) {
-    const erro = e instanceof ErroOcr ? e : new ErroOcr("Falha inesperada na leitura.", 500);
+    const erro = e instanceof ErroOcr ? e : new ErroOcr("Não foi possível ler a foto. Tente outra foto ou preencha à mão.", 500);
     if (!(e instanceof ErroOcr)) console.error("OCR de equipamento falhou", e);
     return NextResponse.json({ erro: erro.message, fallback: true }, { status: erro.status });
   }

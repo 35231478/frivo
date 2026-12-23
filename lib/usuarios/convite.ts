@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { conferirConvite, ehTokenDeConvite, encerrarConvitesAbertos, usarConvite } from "@/lib/acesso/convite-acesso";
-import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
+import { impressaoDaSenha, impressaoDoEmailDeLogin } from "@/lib/acesso/impressao-senha";
 import { limparTentativas } from "@/lib/acesso/limite";
 import { VALIDADE_CONVITE_HORAS } from "@/lib/acesso/convite-estado";
 
@@ -38,9 +38,9 @@ export async function senhaInicialAleatoria(): Promise<string> {
   return bcrypt.hash(randomBytes(32).toString("base64url"), 12);
 }
 
-export function gerarTokenSenha(u: { id: string; senha: string }, finalidade: FinalidadeLink, agora = Date.now()): string {
+export function gerarTokenSenha(u: { id: string; senha: string; email?: string }, finalidade: FinalidadeLink, agora = Date.now()): string {
   const validade = finalidade === "recuperacao" ? VALIDADE_RECUPERACAO_MIN * 60_000 : VALIDADE_HORAS * 3600_000;
-  const dados = { u: u.id, e: agora + validade, f: impressao(u.senha), ...(finalidade === "recuperacao" && { p: "r" }) };
+  const dados = { u: u.id, e: agora + validade, f: impressao(u.senha), ...(u.email && { m: impressaoDoEmailDeLogin(u.email) }), ...(finalidade === "recuperacao" && { p: "r" }) };
   const corpo = b64(JSON.stringify(dados));
   return `${corpo}.${assinar(corpo)}`;
 }
@@ -73,7 +73,7 @@ export async function verificarTokenConvite(token: string, agora = Date.now()): 
     return c.ok ? { ok: true, finalidade: "convite", usuario: c.usuario } : { ok: false, finalidade: "convite", erro: c.erro };
   }
   const [corpo, assinatura] = String(token ?? "").split(".");
-  let dados: { u?: string; e?: number; f?: string; p?: string } = {};
+  let dados: { u?: string; e?: number; f?: string; m?: string; p?: string } = {};
   try { dados = JSON.parse(Buffer.from(corpo ?? "", "base64url").toString("utf8")); } catch { /* inválido abaixo */ }
   // Só escolhe o texto do erro; quem decide se o link vale é a assinatura.
   const finalidade: FinalidadeLink = dados?.p === "r" ? "recuperacao" : "convite";
@@ -86,6 +86,8 @@ export async function verificarTokenConvite(token: string, agora = Date.now()): 
   if (agora > dados.e) return erro("expirado");
   const u = await prisma.usuario.findUnique({ where: { id: dados.u }, select: { id: true, nome: true, email: true, empresaId: true, senha: true, ativo: true, empresa: { select: { ativo: true } } } });
   if (!u || !u.ativo || !u.empresa.ativo) return erro("invalido");
+  // O e-mail do login mudou depois do envio (sem a marca: o link gerado antes desta versão, que vence em minutos)
+  if (dados.m !== undefined && dados.m !== impressaoDoEmailDeLogin(u.email)) return erro("invalido");
   if (impressao(u.senha) !== dados.f) return erro("usado");
   return { ok: true, finalidade, usuario: { id: u.id, nome: u.nome, email: u.email, empresaId: u.empresaId } };
 }

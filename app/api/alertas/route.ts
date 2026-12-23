@@ -9,7 +9,8 @@ import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 import { conferirAlarmesWhatsappPeloSino, conferirEsquecidasPeloSino } from "@/lib/push/eventos";
 import { pushLigado } from "@/lib/push/config";
 import { prisma } from "@/lib/prisma";
-import { CHAVE_SINO_LIDOS, avisosLidos, lerLidos, numeroDoSino, totalDoSino } from "@/lib/alertas/lidos";
+import { mudarLidos } from "@/lib/alertas/lidos-server";
+import { CHAVE_SINO_LIDOS, acompanharQueda, avisosLidos, lerLidos, numeroDoSino, totalDoSino } from "@/lib/alertas/lidos";
 import { chaveHojeBR } from "@/lib/fuso";
 
 export async function GET() {
@@ -52,5 +53,9 @@ export async function GET() {
   ]);
   const hoje = chaveHojeBR();
   const lidos = lerLidos(guardado?.valor, hoje);
+  // O lido acompanha a contagem que caiu (o que chegar depois volta a contar); só grava quando mudou
+  if (acompanharQueda(lidos, sino, hoje)) {
+    await mudarLidos(usuarioId, hoje, (l) => acompanharQueda(l, sino, hoje)).catch((erro) => console.error("[sino] lidos", (erro as Error)?.name));
+  }
   return NextResponse.json({ ...sino, total: numeroDoSino(sino, lidos, hoje), totalGeral: totalDoSino(sino), lidos: avisosLidos(sino, lidos, hoje) });
 }

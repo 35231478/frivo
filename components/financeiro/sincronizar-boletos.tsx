@@ -13,9 +13,9 @@ export async function sincronizarBoletos(): Promise<{ ok: boolean; msg: string }
   try {
     const res = await fetch("/api/inter/sincronizar", { method: "POST" });
     const d = await res.json();
-    if (!res.ok) return { ok: false, msg: d.erro ?? "Erro ao sincronizar." };
+    if (!res.ok) return { ok: false, msg: d.erro ?? "Não foi possível sincronizar. Tente de novo." };
     return { ok: true, msg: `${d.total} ${d.total === 1 ? "boleto conferido" : "boletos conferidos"}: ${d.pagos} ${d.pagos === 1 ? "pago" : "pagos"}, ${d.cancelados} ${d.cancelados === 1 ? "cancelado" : "cancelados"}.` };
-  } catch { return { ok: false, msg: "Erro de conexão." }; }
+  } catch { return { ok: false, msg: "Sem conexão. Tente de novo." }; }
 }
 
 export function SincronizarBoletos() {

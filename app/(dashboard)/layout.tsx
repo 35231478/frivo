@@ -48,7 +48,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <PermissoesProvider role={session.user.role} permissoes={session.user.permissoes} usuarioId={session.user.id} empresaId={session.user.empresaId}>
           <Avisos />
           <SincronizarAcesso mudou={session.user.acessoMudou === true} />
-          <SincronizarPush />
+          <SincronizarPush usuarioId={session.user.id} />
           <CascaTecnico>{children}</CascaTecnico>
         </PermissoesProvider>
       </AuthSessionProvider>
@@ -97,7 +97,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           {/* Papel e permissões vêm do cadastro a cada requisição; este mantém o cookie (que o portão
               do middleware lê) igual a eles — conceder ou retirar acesso vale sem sair e entrar */}
           <SincronizarAcesso mudou={session.user.acessoMudou === true} />
-          <SincronizarPush />
+          <SincronizarPush usuarioId={session.user.id} />
           {/* N + letra cria (o menu Novo) e "?" lista os atalhos: só no painel, não no app do técnico */}
           <AtalhosTeclado />
           <SplashScreen />

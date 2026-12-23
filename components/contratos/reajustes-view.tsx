@@ -91,7 +91,7 @@ export function ReajustesView({ linhas, ligados = null }: { linhas: LinhaReajust
       toast(d.texto ?? sucesso);
       router.refresh();
       return true;
-    } catch { toast("Erro de conexão.", "erro"); return false; } finally { setOcupado(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); return false; } finally { setOcupado(null); }
   }
 
   async function aplicar(l: LinhaReajuste) {
@@ -124,7 +124,7 @@ export function ReajustesView({ linhas, ligados = null }: { linhas: LinhaReajust
     <div className="space-y-3" data-tela-reajustes>
       <CabecalhoLista
         titulo="Reajustes a aplicar" total={linhas.length}
-        ajuda={<Dica rotulo="Reajustes a aplicar" texto="Contratos com reajuste anual por percentual fixo que fizeram aniversário. O sistema só sugere: aplicar, adiar ou dispensar é manual. Aplicado, vale só para as cobranças futuras; o já cobrado não muda." />}
+        ajuda={<Dica rotulo="Reajustes a aplicar" texto="Contratos com reajuste anual fixo que fizeram aniversário; aplicar, adiar ou dispensar é manual. O valor aplicado vale só para as cobranças futuras." />}
         maisAcoes={<MaisAcoes acoes={[{ id: "contratos", rotulo: "Ver contratos", icone: FileText, href: "/contratos", dados: { "data-ir-contratos": "" } }]} />}
       />
       {rotuloSituacao && (

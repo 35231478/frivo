@@ -6,6 +6,7 @@ import { PAGAMENTO_ESCRITORIO, ROTULO_SITUACAO, situacaoDespesa } from "@/lib/te
 import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { protegerFormula } from "@/lib/exportacao/formula";
 import { formatarData } from "@/lib/utils";
+import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
 /**
  * Exportar das despesas de campo: a lista inteira do recorte da tela (situação, colaborador, busca, período, categoria e
@@ -32,6 +33,7 @@ export async function GET(req: NextRequest) {
     ]);
   }
   const csv = linhas.map((l) => l.map((x) => `"${String(protegerFormula(x)).replace(/"/g, '""')}"`).join(";")).join("\n");
+  await registrarExportacao(guard.session.user, "Despesas de campo", { linhas: linhas.length - 1, formato: "csv" });
   return new NextResponse("\uFEFF" + csv, {
     status: 200,
     headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="despesas-de-campo.csv"', "Cache-Control": "private, no-store" },

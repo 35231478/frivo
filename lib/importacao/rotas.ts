@@ -48,7 +48,7 @@ export async function exigirImportacao(ctx: Ctx): Promise<
 
 /** Baixar a planilha: sessão + cadastro + permissão de VER o módulo da lista. Empresa sempre da sessão. */
 export async function exigirExportacao(ctx: Ctx): Promise<
-  | { ok: true; entidade: EntidadeImportacao; empresaId: string; papel?: string; semCpf: boolean; permitido: (m: string, a: Acao) => boolean }
+  | { ok: true; entidade: EntidadeImportacao; empresaId: string; usuarioId: string; papel?: string; semCpf: boolean; permitido: (m: string, a: Acao) => boolean }
   | { ok: false; resposta: NextResponse }
 > {
   const { entidade } = await ctx.params;
@@ -68,7 +68,7 @@ export async function exigirExportacao(ctx: Ctx): Promise<
   const semCpf = ocultaDadosPessoais(permissoes, u.role);
   if (semCpf && entidade === "colaboradores")
     return { ok: false, resposta: NextResponse.json({ erro: "Sem permissão para ver CPF, RG e documentos do colaborador." }, { status: 403 }) };
-  return { ok: true, entidade, empresaId: u.empresaId, papel: u.role ?? undefined, semCpf, permitido: (m, a) => pode(permissoes, m, a, u.role) };
+  return { ok: true, entidade, empresaId: u.empresaId, usuarioId: u.id, papel: u.role ?? undefined, semCpf, permitido: (m, a) => pode(permissoes, m, a, u.role) };
 }
 
 export const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";

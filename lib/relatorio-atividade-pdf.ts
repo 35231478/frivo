@@ -25,7 +25,7 @@
  */
 import { PDFDocument, StandardFonts, clip, endPath, popGraphicsState, pushGraphicsState, rectangle, type PDFImage, type RGB } from "pdf-lib";
 import QRCode from "qrcode";
-import { formatarData } from "@/lib/utils";
+import { formatarData, formatarInstante } from "@/lib/utils";
 import { textoFaixa } from "@/lib/checklist/faixas";
 import { ROTULO_STATUS } from "@/lib/execucao/pendencias";
 import { C, Desenho, MARGEM, TOPO_CONTEUDO, cor } from "@/lib/pdf/desenho";
@@ -654,7 +654,7 @@ async function visita(
     { rotulo: "Técnico", valor: a.tecnico?.nome ?? "-" },
     ...(equipe.length ? [{ rotulo: "Equipe", valor: equipe.join(", ") }] : []),
     // Sem o conteúdo: o agendado e a duração prevista só quando existem (nada de "-")
-    ...(!c && a.dataAgendada ? [{ rotulo: "Agendada para", valor: formatarData(a.dataAgendada, "dd/MM/yyyy 'às' HH:mm") }] : []),
+    ...(!c && a.dataAgendada ? [{ rotulo: "Agendada para", valor: formatarInstante(a.dataAgendada, "dd/MM/yyyy 'às' HH:mm") }] : []),
     ...(!c && a.duracaoMin ? [{ rotulo: "Duração prevista", valor: `${Math.floor(a.duracaoMin / 60)}h${String(a.duracaoMin % 60).padStart(2, "0")}` }] : []),
   ];
   // Com o conteúdo, só a observação geral do técnico (com o rótulo); sem ele, o texto de antes

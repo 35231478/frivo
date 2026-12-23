@@ -161,7 +161,7 @@ describe("QR Codes — ações em massa na tela", () => {
       "3 etiquetas selecionadas", "3 serão canceladas para sempre", "2 vinculadas: os equipamentos ficam sem etiqueta (pode receber uma nova)",
       "1 livre (sem equipamento)", "1 delas já estava inativa",
     ]);
-    expect(txt($("[data-confirmacao-reforcada]"))).toContain("Não dá para desfazer.");
+    expect(txt($("[data-confirmacao-reforcada]"))).toContain("Esta ação não pode ser desfeita.");
     expect(confirmar().disabled).toBe(true);
     await digitar($("[data-motivo-massa]"), "Lote danificado");
     expect(confirmar().disabled).toBe(true); // falta digitar a quantidade

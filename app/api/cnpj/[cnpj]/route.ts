@@ -127,12 +127,12 @@ export async function GET(_: NextRequest, { params }: Params) {
     const msg = err instanceof Error ? err.message : "";
     if (msg.includes("TimeoutError") || msg.includes("abort")) {
       return NextResponse.json(
-        { erro: "A consulta do CNPJ demorou demais. Tente novamente." },
+        { erro: "A consulta do CNPJ demorou demais. Tente de novo." },
         { status: 504 }
       );
     }
     return NextResponse.json(
-      { erro: "Erro inesperado ao consultar CNPJ. Tente novamente." },
+      { erro: "Erro inesperado ao consultar CNPJ. Tente de novo." },
       { status: 500 }
     );
   }
