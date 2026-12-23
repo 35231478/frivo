@@ -330,7 +330,7 @@ describe.skipIf(!URL_PG)("a trilha das ações sensíveis (PostgreSQL real)", ()
     expect((await unica()).acao).toBe("Excluiu a conta bancária “Banco errado”");
   });
 
-  it("contrato: a vigência e o cliente com o antes e o depois; salvar igual não grava", async () => {
+  it("contrato: a vigência com o antes e o depois; salvar igual não grava; o cliente não muda", async () => {
     await prisma.cliente.create({ data: { id: "c9", empresaId: "e1", nome: "Clínica Fictícia", cpfCnpj: "22.222.222/0001-22" } });
     const corpo = {
       numero: "CT-1", clienteId: "c1", tipo: "LOCACAO", status: "ATIVO", dataInicio: "2030-01-01", dataFim: "2030-12-31", diaVencimento: 28,
@@ -342,9 +342,12 @@ describe.skipIf(!URL_PG)("a trilha das ações sensíveis (PostgreSQL real)", ()
     const antes = (await historico()).length;
     expect((await chamar("contratos/[id]", "PUT", corpo, { id: c.json.id })).status).toBe(200);
     expect(await historico()).toHaveLength(antes);
-    const r = await chamar("contratos/[id]", "PUT", { ...corpo, clienteId: "c9", dataFim: "2031-12-31" }, { id: c.json.id });
+    // O cliente do contrato não muda (o caminho é duplicar e encerrar): recusado, e nada vai para o histórico
+    expect((await chamar("contratos/[id]", "PUT", { ...corpo, clienteId: "c9" }, { id: c.json.id })).status).toBe(400);
+    expect(await historico()).toHaveLength(antes);
+    const r = await chamar("contratos/[id]", "PUT", { ...corpo, dataFim: "2031-12-31" }, { id: c.json.id });
     expect(r.status, r.texto).toBe(200);
-    expect((await historico()).at(-1)).toEqual(["Fim da vigência: 31/12/2030 → 31/12/2031; Cliente: Colégio Fictício → Clínica Fictícia", "uA"]);
+    expect((await historico()).at(-1)).toEqual(["Fim da vigência: 31/12/2030 → 31/12/2031", "uA"]);
   });
 
   it("uma empresa não vê a trilha da outra, nem pelo id do usuário", async () => {
