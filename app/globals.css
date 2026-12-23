@@ -563,7 +563,8 @@ html:has(.app-tecnico-rolagem) body {
   [data-tabela-planilha] td .truncate,
   [data-tabela-planilha] td.truncate { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
   /* O título que na tela quebra em até duas linhas, no papel mostra tudo */
-  [data-tabela-planilha] :is(th, td) .line-clamp-2 { -webkit-line-clamp: unset !important; overflow: visible !important; }
+  [data-tabela-planilha] th .line-clamp-2 { -webkit-line-clamp: unset !important; overflow: visible !important; }
+  [data-tabela-planilha] td .line-clamp-2 { -webkit-line-clamp: unset !important; overflow: visible !important; }
 }
 /* Formulário largo (components/ui/form-field.tsx, FormSection e FormGrid): alargar não é esticar campo. Com a seção
    acima de 60rem, como no Conta Azul, as linhas de campos ocupam 75% do cartão numa grade de 12 colunas:
