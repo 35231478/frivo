@@ -148,6 +148,7 @@ export async function definirAtivoCadastro(entidade: EntidadeCadastro, id: strin
   const bloqueio = await verificarAtivoCadastro(entidade, r, ativo, ctx);
   if (bloqueio) return falha("bloqueado", bloqueio);
   await tabela.update({ where: { id }, data: { ativo } });
+  await REGRAS[entidade]?.depoisDoAtivo?.(r as Registro, ativo);
   // Login inativado: o convite aberto termina (o bloqueio pela ficha já fazia); reativar pede um convite novo
   if (entidade === "usuarios" && !ativo) {
     const { encerrarConvitesAbertos } = await import("@/lib/acesso/convite-acesso");

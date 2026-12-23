@@ -66,7 +66,7 @@ export async function mediasPorFuncao(empresaId: string, podeVerOrigem: boolean)
 
 /** Os produtos ativos da empresa para a linha de custo do catálogo (o custo vem na hora de escolher) */
 export async function catalogo(empresaId: string) {
-  const ps = await prisma.produto.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, unidade: true, codigo: true }, orderBy: { nome: "asc" } });
+  const ps = await prisma.produto.findMany({ where: { empresaId, ativo: true, kit: { is: null } }, select: { id: true, nome: true, unidade: true, codigo: true }, orderBy: { nome: "asc" } });
   return ps.map((p) => ({ id: p.id, nome: p.nome, unidade: p.unidade, codigo: p.codigo }));
 }
 /** O custo atual (custo médio) dos produtos pedidos, só os da empresa */

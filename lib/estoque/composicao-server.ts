@@ -17,12 +17,13 @@ export async function kitMaterialComNome(empresaId: string, nome: string, exceto
 }
 
 /** Itens do kit prontos para gravar: produtos da empresa (novo precisa estar ativo; o que o kit já tinha fica). */
-export async function montarItensKit(itens: { produtoId: string; quantidade: unknown; escalaComprimento?: boolean | null; arredondaCima?: boolean | null }[], empresaId: string, jaTinha: { produtoId?: unknown }[] = []) {
+export async function montarItensKit(itens: { produtoId: string; quantidade: unknown; escalaComprimento?: boolean | null; arredondaCima?: boolean | null; valorUnitario?: unknown }[], empresaId: string, jaTinha: { produtoId?: unknown }[] = []) {
   const erro = erroDosItensDoKit(itens);
   if (erro) throw new ErroRefEmpresa(erro);
   await validarRefsEmpresa("produto", itens.map((i) => i.produtoId), empresaId, "Produto", { novoAtivo: true, manter: jaTinha.map((i) => i.produtoId as string) });
+  if (itens.length && await prisma.kitMaterial.count({ where: { empresaId, produtoId: { in: itens.map((i) => i.produtoId) } } })) throw new ErroRefEmpresa("Um kit não entra em outro kit. Escolher os produtos dele.");
   // Parte 3 (metros de linha): acompanha os metros e arredonda para cima (só quem acompanha arredonda)
-  return itens.map((i, ordem) => ({ produtoId: i.produtoId, quantidade: qtd(i.quantidade), escalaComprimento: !!i.escalaComprimento, arredondaCima: !!i.escalaComprimento && !!i.arredondaCima, ordem }));
+  return itens.map((i, ordem) => ({ produtoId: i.produtoId, quantidade: qtd(i.quantidade), escalaComprimento: !!i.escalaComprimento, arredondaCima: !!i.escalaComprimento && !!i.arredondaCima, ...(i.valorUnitario != null && { valorUnitario: Number(i.valorUnitario) }), ordem }));
 }
 
 /**
@@ -38,7 +39,7 @@ export async function montarMateriaisServico(
   if (erro) throw new ErroRefEmpresa(erro);
   await Promise.all([
     validarRefsEmpresa("produto", linhas.map((l) => l.produtoId), empresaId, "Produto", { novoAtivo: true, manter: jaTinha.map((l) => l.produtoId as string) }),
-    validarRefsEmpresa("kitMaterial", linhas.map((l) => l.kitId), empresaId, "Kit de material", { novoAtivo: true, manter: jaTinha.map((l) => l.kitId as string) }),
+    validarRefsEmpresa("kitMaterial", linhas.map((l) => l.kitId), empresaId, "Kit de produtos", { novoAtivo: true, manter: jaTinha.map((l) => l.kitId as string) }),
   ]);
   return linhas.map((l, ordem) => ({
     produtoId: l.produtoId || null,

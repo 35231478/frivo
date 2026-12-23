@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Boxes, ChevronRight, Package, RotateCcw, Trash2 } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
+import { semKits } from "@/lib/produtos/formato";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { paraEstoque, paraUso, textoQuantidade, usoDoProduto, type ProdutoComUso } from "@/lib/estoque/unidade-uso";
@@ -230,7 +231,7 @@ export function MateriaisLinha({ item, clienteId, tabelaDoClienteId = null, cata
 
           {!somenteLeitura && (
             <div className="min-w-[220px] max-w-sm">
-              <SeletorCadastro entidade="produtos" itens={soMateriais} valor="" onChange={(v) => void adicionarAvulso(v)} placeholder={carregando ? "Adicionando…" : "+ Material avulso…"} semCriar disabled={carregando} nome="material-avulso" />
+              <SeletorCadastro entidade="produtos" itens={soMateriais} filtrar={semKits} valor="" onChange={(v) => void adicionarAvulso(v)} placeholder={carregando ? "Adicionando…" : "+ Material avulso…"} semCriar disabled={carregando} nome="material-avulso" />
             </div>
           )}
 

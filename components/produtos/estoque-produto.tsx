@@ -4,6 +4,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { GrupoDuasColunas, type GrupoFormProps } from "@/components/cadastros/cadastro-padrao";
 import { useModulos } from "@/components/providers/modulos-provider";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { formatoDoForm } from "@/components/produtos/formato-produto";
+import { FormField } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
+import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { formatarQtd } from "@/lib/estoque/regras";
 import type { QuantidadesProduto } from "@/lib/estoque/quantidades-produto";
 import { formatarMoeda } from "@/lib/utils";
@@ -40,10 +45,30 @@ export function QuantidadesDoProduto({ produtoId }: { produtoId: string }) {
   );
 }
 
-/** A seção Estoque do formulário do produto: as quantidades (produto gravado) e os limites */
+/** A quantidade que já existe e o custo médio dela, no cadastro novo: viram a primeira entrada do produto, com o saldo pronto */
+function EstoqueInicial({ valores, mudar }: GrupoFormProps) {
+  const { pode } = usePermissoes();
+  if (!useModulos().tem("estoque") || !pode("estoque", "gerenciar") || valores.controlaEstoque === "false") return null;
+  if (formatoDoForm(valores, null) === "COM_VARIACAO") return <p className="text-xs text-ink-muted" data-estoque-por-variacao>A quantidade de cada variação fica na seção Variações.</p>;
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3" data-estoque-inicial>
+      <FormField label={`Quantidade em estoque${valores.unidade ? ` (${valores.unidade})` : ""}`} name="quantidadeInicial">
+        <Input inputMode="decimal" value={valores.quantidadeInicial ?? ""} onChange={(e) => mudar("quantidadeInicial", e.target.value)} placeholder="0" data-quantidade-inicial />
+      </FormField>
+      {podeVerCustoDeCompra(pode) && (
+        <FormField label="Custo médio (R$)" name="custoInicial" dica="Por unidade. Vale junto com a quantidade; depois, cada entrada com custo refaz a média.">
+          <Input inputMode="decimal" value={valores.custoInicial ?? ""} onChange={(e) => mudar("custoInicial", e.target.value)} placeholder="0,00" data-custo-inicial />
+        </FormField>
+      )}
+    </div>
+  );
+}
+
+/** A seção Estoque do formulário do produto: as quantidades (gravadas ou iniciais) e os limites */
 export function EstoqueDoProdutoSecao(props: GrupoFormProps) {
   return (
     <div className="space-y-4">
+      {!props.item && <EstoqueInicial {...props} />}
       {props.item && <QuantidadesDoProduto produtoId={props.item.id} />}
       <GrupoDuasColunas {...props} />
     </div>

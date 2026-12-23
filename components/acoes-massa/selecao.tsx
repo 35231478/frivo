@@ -55,17 +55,20 @@ export function useSelecaoMassa() {
 
 const PARAMS_PAGINACAO = ["pagina", "page", "por", "porPagina", "sort", "dir", "ordem", "view"];
 
-export function SelecaoMassaProvider({ entidade, idsPagina, total, children }: {
+export function SelecaoMassaProvider({ entidade, idsPagina, total, filtroFixo, children }: {
   entidade: Entidade; idsPagina: string[]; total: number; children: React.ReactNode;
+  /** O que a tela já filtra fora da URL (ex.: Kits de produtos): vale também no "selecionar todos do filtro" */
+  filtroFixo?: Record<string, string>;
 }) {
   const sp = useSearchParams();
   const pathname = usePathname();
   const filtro = useMemo(() => {
     const p = new URLSearchParams(sp.toString());
     for (const k of PARAMS_PAGINACAO) p.delete(k);
+    for (const [k, v] of Object.entries(filtroFixo ?? {})) p.set(k, v);
     p.sort();
     return p.toString();
-  }, [sp]);
+  }, [sp, filtroFixo]);
 
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   const [todosDoFiltro, setTodosDoFiltro] = useState(false);

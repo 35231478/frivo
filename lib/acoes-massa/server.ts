@@ -65,6 +65,7 @@ export const EXECUTORES: Record<Entidade, Partial<Record<AcaoItem, (id: string, 
   fornecedores: cadastro("fornecedores"),
   "centros-custo": cadastro("centros-custo"),
   "categorias-produto": cadastro("categorias-produto"),
+  marcas: cadastro("marcas"),
   "kits-material": cadastro("kits-material"),
   qrcodes: { inativar: inativarQrcode, reativar: reativarQrcode, cancelar: cancelarQrcode },
   faturas: { "emitir-nfse": emitirNfseDaFatura },
@@ -114,7 +115,7 @@ export async function rotulos(entidade: Entidade, ids: string[], empresaId: stri
       pares = (await prisma.tecnico.findMany({ where, select: { id: true, nome: true } })).map((r) => [r.id, r.nome]);
       break;
     case "produtos": case "servicos": case "cargos": case "categorias-financeiras": case "perfis-acesso": case "modelos-encargos":
-    case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "kits-material":
+    case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "marcas": case "kits-material":
       pares = await rotulosCadastro(entidade, ids, empresaId);
       break;
     case "qrcodes":
@@ -188,7 +189,7 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
       return pegar(prisma.tecnico.findMany({ where, select: { id: true }, take }), prisma.tecnico.count({ where }));
     }
     case "produtos": case "servicos": case "cargos": case "categorias-financeiras": case "perfis-acesso": case "modelos-encargos":
-    case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "kits-material":
+    case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "marcas": case "kits-material":
       return idsCadastro(entidade, sp, empresaId, MAX_SELECAO);
     case "qrcodes": {
       // A tela filtra a lista inteira no cliente: aqui, o MESMO filtro (lib/qrcodes/lista) sobre as mesmas linhas
@@ -280,7 +281,7 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
           r.especialidades.join(", "), d(r.dataAdmissao), LABELS_STATUS_COLABORADOR[r.ativo ? r.statusColaborador : "INATIVO"]])];
     }
     case "produtos": case "servicos": case "cargos": case "categorias-financeiras": case "perfis-acesso": case "modelos-encargos":
-    case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "kits-material":
+    case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "marcas": case "kits-material":
       return linhasCadastro(entidade, ids, empresaId);
     case "qrcodes": {
       const rs = (await prisma.qrcode.findMany({ where, select: SELECT_LINHA_QR, orderBy: { criadoEm: "desc" } })).map(paraLinhaQr);

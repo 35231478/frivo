@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Check, Package, Pencil, Plus, Trash2 } from "lucide-react";
 import type { GrupoFormProps } from "@/components/cadastros/cadastro-padrao";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
+import { semKits } from "@/lib/produtos/formato";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { FormField } from "@/components/ui/form-field";
@@ -102,7 +103,7 @@ export function SecaoMaterialEquipamento({ campos, mudar, item, copiaDe }: Grupo
                 <div className="space-y-2">
                   <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2 items-end">
                     <FormField label="Produto" required>
-                      <SeletorCadastro entidade="produtos" itens={produtos.itens} valor={l.produtoId} onChange={(v) => patch(l._id, { produtoId: v })} nome="produtoId" disabled={travado} />
+                      <SeletorCadastro entidade="produtos" itens={produtos.itens} filtrar={semKits} valor={l.produtoId} onChange={(v) => patch(l._id, { produtoId: v })} nome="produtoId" disabled={travado} />
                     </FormField>
                     <div role="radiogroup" aria-label="Quantidade por" className="inline-flex rounded-lg border border-surface-border p-0.5 bg-surface-alt h-10 self-end">
                       {POR_MATERIAL.map((p) => (

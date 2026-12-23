@@ -30,7 +30,8 @@ export const SUBROTAS_LISTA = new Set([
   "desempenho/fechamento", "desempenho/premiacoes", "desempenho/revisao",
   "equipamentos/conferir", "equipamentos/manuais",
   "equipes/app-colaborador", "equipes/app-colaborador/metricas", "equipes/montador",
-  "estoque/contagens", "estoque/devolucao", "estoque/notas", "estoque/separacao", "estoque/veiculos",
+  "estoque/contagens", "estoque/devolucao", "estoque/notas", "estoque/produtos", "estoque/separacao", "estoque/veiculos",
+  "estoque/categorias-produto", "estoque/marcas", "estoque/tabelas-preco",
   // Frente E, item 12: os relatórios do estoque (tabelas largas, como as listas)
   "estoque/relatorios/giro-abc", "estoque/relatorios/movimentacoes",
   "orcamentos/imprimir",

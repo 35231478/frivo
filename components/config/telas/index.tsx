@@ -15,7 +15,7 @@ import { TelaCategoriasFinanceiras } from "./categorias-financeiras";
 import { TelaCentrosCusto } from "./centros-custo";
 import { TelaDespesasReembolso } from "./despesas-reembolso";
 import { TelaCategoriasProduto } from "./categorias-produto";
-import { TelaKitsMaterial } from "./kits-material";
+import { TelaMarcas } from "./marcas";
 import { TelaBancoInter } from "./banco-inter";
 import { TelaCobrancas } from "./cobrancas";
 import { TelaFaturarMes } from "./faturar-mes";
@@ -66,7 +66,8 @@ const TELAS: Record<string, () => ReactNode> = {
   servicos: () => <TelaServicos />,
   produtos: () => <TelaProdutos />,
   "categorias-produto": () => <TelaCategoriasProduto />,
-  "kits-material": () => <TelaKitsMaterial />,
+  marcas: () => <TelaMarcas />,
+  "kits-material": () => <TelaProdutos soKits />,
   "tabelas-preco": () => <TelaTabelasPreco />,
   "categorias-financeiras": () => <TelaCategoriasFinanceiras />,
   "centros-custo": () => <TelaCentrosCusto />,

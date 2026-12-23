@@ -80,7 +80,8 @@ describe("D3: categoria de produto só agrupa", () => {
     expect(fonte("lib/cadastros/especificos.ts")).not.toContain("usoSugeridoPelaCategoria");
   });
   it("os textos do kit e da composição falam do Uso, não da categoria", () => {
-    expect(fonte("components/cadastros/editores/editor-kit-material.tsx")).toContain("Material ou Peça vem do Uso de cada produto.");
+    // O kit agora é um formato do produto (Produtos, como no Conta Azul)
+    expect(CADASTROS.produtos.campos.find((c) => c.key === "itensKit")).toBeTruthy();
     expect(fonte("lib/estoque/composicao.ts")).toContain("O comportamento de um kit vem do Uso de cada produto dele.");
   });
 });

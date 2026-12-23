@@ -35,12 +35,15 @@ const GATILHO_ACOES_LINHA = cn("inline-flex items-center gap-1 h-7 px-2.5 rounde
  * (1rem de folga); `largura` é o mínimo (`min-w-*`). Um `w-*` fixo ainda vale, para o menu cujos itens têm uma
  * segunda linha que deve quebrar (ex.: os da ficha da OS).
  */
-export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "Mais ações", gatilho, classeGatilho, dadosGatilho }: {
+export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "Mais ações", gatilho, classeGatilho, dadosGatilho, desabilitado, motivo }: {
   children: (fechar: () => void) => React.ReactNode;
   /** Botão com texto no lugar do ⋮ (ex.: "Novo ▾"); sem isso, o ⋮ de sempre */
   gatilho?: React.ReactNode;
   classeGatilho?: string;
   dadosGatilho?: Record<`data-${string}`, string>;
+  /** O botão não abre; `motivo` diz por quê na dica do navegador */
+  desabilitado?: boolean;
+  motivo?: string;
   /** Mostra o giro no lugar do ⋮ (ação em andamento) */
   ocupado?: boolean;
   /** A largura mínima (`min-w-*`, padrão `min-w-60`); um `w-*` fixa a largura */
@@ -92,7 +95,7 @@ export function MenuAcoes({ children, ocupado, largura = "min-w-60", rotulo = "M
   useEffect(() => (aberto ? registrarVoltar({ fechar: () => setAberto(false) }) : undefined), [aberto]);
   return (
     <>
-      <button ref={botao} type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="menu" aria-expanded={aberto} aria-label={rotulo} title={rotulo}
+      <button ref={botao} type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="menu" aria-expanded={aberto} aria-label={rotulo} title={desabilitado && motivo ? motivo : rotulo} disabled={desabilitado}
         className={textoGatilho ? classeDoGatilho : cn("p-1.5 rounded text-ink-muted hover:text-primary-600", ALVO_TOQUE)} data-acao="menu" {...dadosGatilho}>
         {ocupado && !comBotao ? <Loader2 className="w-4 h-4 animate-spin" /> : textoGatilho ?? <MoreVertical className="w-4 h-4" />}
         {ocupado && comBotao && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden />}
