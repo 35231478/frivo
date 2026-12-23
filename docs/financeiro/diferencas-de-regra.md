@@ -22,6 +22,8 @@ Extrato ficava diferente do painel no mesmo mês.
 calculado", no primeiro movimento. Exemplo: saldo de 1.000,00 em 01/10, com 500,00 de entrada e 120,50 de saída em agosto.
 A conta abre em agosto com 620,50 e chega a 01/10 com os mesmos 1.000,00.
 
+Prints de antes e depois em [docs/prints/numeros-ghi](../prints/numeros-ghi).
+
 ## 2. Regra diferente
 
 | Número | Conta Azul | Frivo | Exemplo | Situação |
