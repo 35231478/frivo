@@ -107,8 +107,24 @@ describe("cards e cabeçalho", () => {
     expect($('[data-card="periodo"]')!.tagName).toBe("DIV"); // sem filtro de situação, não há o que limpar
     // FIN-70: sem o card "Total emitido", que repetia "Emitidas"
     expect($('[data-card="total"]')).toBeNull();
-    // auditoria 05/12, F10: o link leva o período que a central mostra (sem período na URL: o mês dela)
-    expect($('[data-card="aberto"]')!.getAttribute("href")).toBe("/financeiro/faturas?status=PC_RECEBIDO&nota=sem&mes=2026-03");
+    // Cliques, lote 4: abre a lista aqui mesmo, como no Conta Azul (antes, levava às faturas)
+    await clicar($('[data-card="aberto"]'));
+    expect(ultimaUrl()).toBe("/financeiro/notas-fiscais?situacao=aberto");
+  });
+
+  it("Em aberto: as faturas sem nota com Emitir NFS-e na linha, que abre a emissão da fatura; clicar no card volta às notas", async () => {
+    const linha = { id: "m2", rotulo: "Fatura 10", cliente: "Hospital Santa Clara", valor: 1200, criadoEm: "2026-03-10T12:00:00.000Z", link: "/financeiro/faturas/m2" };
+    nav.sp = "situacao=aberto";
+    await tela(DADOS({ emAberto: { total: 150, linhas: [linha] } }));
+    expect($('[data-card="aberto"]')!.getAttribute("aria-pressed")).toBe("true");
+    expect($("[data-tabela]")).toBeNull();
+    expect(txt($('[data-em-aberto="m2"]'))).toBe("Hospital Santa ClaraFatura 10 · 10/03/2026R$ 1.200,00Emitir NFS-e");
+    // auditoria 05/12, F10: passando do limite da tela, o link leva o período que a central mostra
+    expect($("[data-ver-todas]")!.getAttribute("href")).toBe("/financeiro/faturas?status=PC_RECEBIDO&nota=sem&mes=2026-03");
+    await clicar($('[data-emitir-em-aberto="m2"]'));
+    expect(chamadas.at(-1)!.url).toBe("/api/fiscal/notas?medicaoId=m2&previa=1");
+    await clicar($('[data-card="aberto"]'));
+    expect(ultimaUrl()).toBe("/financeiro/notas-fiscais");
   });
 
   it("clicar num card filtra a situação; clicar de novo tira o filtro", async () => {
@@ -204,7 +220,7 @@ describe("período, busca e filtros (na URL)", () => {
     await clicar($("[data-mais-filtros]")); await clicar($("[data-filtro-opcao=ambiente]"));
     await sel("[data-filtro-ambiente]", "PRODUCAO");
     expect(ultimaUrl()).toContain("ambiente=PRODUCAO");
-    expect($$("[data-filtro-situacao] option").map(txt)).toEqual(["Todas as situações", "Em transmissão", "Emitidas", "Com falha", "Canceladas"]);
+    expect($$("[data-filtro-situacao] option").map(txt)).toEqual(["Todas as situações", "Em aberto", "Em transmissão", "Emitidas", "Com falha", "Canceladas"]);
   });
 
   it("vazio: mensagem do período e 'Limpar busca'", async () => {

@@ -5,7 +5,8 @@
  */
 import { prisma } from "@/lib/prisma";
 import { janela, paginaValida, type ParamsUrl } from "@/lib/listagem";
-import { LABEL_STATUS_NOTA, whereMedicaoSemNota, type StatusNota } from "@/lib/nfse/nota";
+import { listarEmAberto, whereEmAberto, type EmAbertoNfse } from "@/lib/nfse/em-aberto-server";
+import { LABEL_STATUS_NOTA, type StatusNota } from "@/lib/nfse/nota";
 import { marcarAvisosVistos } from "@/lib/nfse/webhook-server";
 import { GRUPOS_SITUACAO, lerFiltros, whereNotas, wherePeriodo, type GrupoSituacao } from "@/lib/nfse/central";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
@@ -61,12 +62,8 @@ async function resumoDoPeriodo(empresaId: string, f: ReturnType<typeof lerFiltro
     .filter((g) => status.includes(g.status))
     .reduce((a, g) => ({ q: a.q + g._count._all, v: a.v + Number(g._sum.valorServicos ?? 0) }), { q: 0, v: 0 });
   // Em aberto: medições aprovadas no período (pedido de compra recebido) ainda sem NFS-e nem NF registrada
-  const criadoEm = { ...(f.periodo.gte ? { gte: f.periodo.gte } : {}), ...(f.periodo.lt ? { lt: f.periodo.lt } : {}) };
   const aberto = await prisma.medicao.aggregate({
-    where: {
-      empresaId, status: "PC_RECEBIDO", ...whereMedicaoSemNota(),
-      ...(Object.keys(criadoEm).length ? { criadoEm } : {}),
-    },
+    where: whereEmAberto(empresaId, f.periodo),
     _count: { _all: true }, _sum: { valorLiquido: true },
   });
   const emitidas = de(GRUPOS_SITUACAO.emitidas.status);
@@ -97,7 +94,10 @@ export async function carregarCentral(empresaId: string, sp: ParamsUrl, agora = 
   const linhas = daPagina.map((id) => porId.get(id)!).filter(Boolean);
   // Somente leitura (o Contador) só olha: não tira do sino o aviso de quem cuida do fiscal (caçada fiscal F-2)
   if (o.marcarVistos !== false) await marcarAvisosVistos(empresaId, linhas.map((n) => n.id), agora);
+  // Card "Em aberto" aberto (situacao=aberto): as faturas sem nota no lugar das notas
+  const emAberto: EmAbertoNfse | undefined = sp.situacao === "aberto" ? await listarEmAberto(empresaId, f.periodo, resumo.aberto.q, f.q) : undefined;
   return {
+    emAberto,
     notas: linhas.map(paraTela), total, pagina, porPagina: f.porPagina, resumo,
     filtros: {
       q: f.q, situacao: f.situacao ?? "", ambiente: f.ambiente ?? "",
