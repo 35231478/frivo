@@ -181,7 +181,7 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
               <thead className="sticky top-0 z-10 bg-white text-xs font-semibold text-ink">
                 <tr className="border-b border-surface-border">
                   {titulos.map((t, i) => (
-                    <th key={t} className={cn("px-2 py-2 text-left sm:whitespace-nowrap", i === 0 && cn(PRESA, "bg-white max-sm:min-w-28"), i === 1 && "min-w-[12rem] sm:min-w-[18rem]", i > 1 && "max-sm:min-w-[14rem]")} data-titulo-nivel={i}>
+                    <th key={t} className={cn("px-2 py-2 text-left sm:whitespace-nowrap", i === 0 && cn(PRESA, "bg-white max-sm:min-w-28"), i === 1 && "min-w-[17rem] sm:min-w-[18rem]", i > 1 && "max-sm:min-w-[12rem]")} data-titulo-nivel={i}>
                       {/* A engrenagem do nível, logo depois do título (prints r01 a r03 do CA) */}
                       <span className="inline-flex items-center gap-1.5">
                         {t}
@@ -211,13 +211,13 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
                           <div className="flex items-center gap-1 min-w-0">
                             {abre ? (
                               <button type="button" onClick={() => alternar(n.chave)} aria-expanded={aberto}
-                                aria-label={`${aberto ? "Fechar" : "Abrir"} ${n.rotulo}`} className="text-ink-muted hover:text-ink" data-abrir-nivel={n.chave}>
+                                aria-label={`${aberto ? "Fechar" : "Abrir"} ${n.rotulo}`} className="shrink-0 text-ink-muted hover:text-ink max-lg:-my-3 max-lg:py-3 max-lg:-ml-2 max-lg:pl-2" data-abrir-nivel={n.chave}>
                                 {aberto ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                               </button>
                             ) : <span className="w-3.5" aria-hidden />}
                             {n.href
-                              ? <Link prefetch={false} href={n.href} className="sm:truncate text-ink hover:text-primary-700 hover:underline" title="Abrir a conta" data-abrir-conta>{n.rotulo}</Link>
-                              : <span className="sm:truncate" title={n.rotulo}>{n.rotulo}</span>}
+                              ? <Link prefetch={false} href={n.href} className="max-sm:line-clamp-2 sm:truncate text-ink hover:text-primary-700 hover:underline" title="Abrir a conta" data-abrir-conta>{n.rotulo}</Link>
+                              : <span className="max-sm:line-clamp-2 sm:truncate" title={n.rotulo}>{n.rotulo}</span>}
                           </div>
                         </td>
                       );

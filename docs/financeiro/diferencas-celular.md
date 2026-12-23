@@ -4,7 +4,7 @@ Comparação do app do gestor em 390 e 360 px com o computador e com o Conta Azu
 financeiro e para o painel do início. Os dados são só os da base de demonstração.
 
 **Situação.** *Corrigido*: resolvido no PR do app do gestor no celular (4). *Corrigir*: falta algo que a pessoa usa no
-computador. *Fica por decisão*: diferente de propósito, com o motivo ao lado.
+computador. *Fica por decisão*: diferente de propósito, com o motivo ao lado. As regras do celular estão em `docs/padrao-celular.md`.
 
 A regra de 12/12 (`paridade-passagem.md`: não desenhar versão de celular nas telas de gestão) foi substituída, para os
 relatórios e o topo do Extrato, pelo pedido de 23/12: tabela única com rolagem própria, primeira coluna presa, Recolher
@@ -14,7 +14,7 @@ e Tela cheia.
 
 | Tela | O que falta ou sobra no celular | Situação |
 |---|---|---|
-| DRE e Visão de caixa | A coluna Descrição tomava 323 dos 346 px do quadro, e os meses não apareciam. Agora tem cerca de 100 px e o nome quebra a linha | Corrigido |
+| DRE e Visão de caixa | A coluna Descrição tomava 323 dos 346 px do quadro, e os meses não apareciam. Agora tem 160 px, com recuo pequeno, e o nome quebra a linha à esquerda | Corrigido |
 | DRE, Visão de caixa, DRE por centro de custo e Fluxo de caixa mensal | Expandir e recolher ficavam num menu de ícone. No celular, viraram o botão Recolher (ou Expandir), ao lado de Tela cheia, como no CA | Corrigido |
 | Todos os de várias colunas: os acima, Categorias por mês, Posição de contas e Vendas por cliente | Não havia tela cheia. Agora há, com Sair, o voltar do aparelho e Esc | Corrigido |
 | Os mesmos | O cabeçalho com os meses sumia ao rolar para baixo. Agora fica preso | Corrigido |
@@ -26,6 +26,7 @@ e Tela cheia.
 | Fluxo de caixa diário | Os rótulos saíam cortados ("Transferências (en…"). Agora aparecem inteiros, um por linha, só os que têm valor | Corrigido |
 | Relação de contas a receber/pagar | No iPhone, o botão de tela cheia não fazia nada (o aparelho não tem a tela cheia do navegador) | Corrigido |
 | Relação de contas a receber/pagar | A primeira coluna não ficava presa, e o texto da parcela saía cortado | Corrigido |
+| Relação de contas a receber/pagar | A descrição muito longa termina em reticências na segunda linha | Fica por decisão: a linha não passa de 57 px, e o texto inteiro está na conta, a um toque |
 | Relação de contas a receber/pagar | A lista da engrenagem (ordem e valores) passava da tela, com o fim fora do alcance | Corrigido |
 | Relação de contas a receber/pagar | Na tela cheia do celular, os filtros não aparecem. No computador, aparecem | Fica por decisão: a tela inteira é da tabela |
 | Posição de contas | Não há Recolher: a tabela tem um nível só | Fica por decisão: igual ao computador |

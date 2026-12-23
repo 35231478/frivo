@@ -42,7 +42,13 @@ describe("relatório largo no celular: uma tabela só, com Recolher e Tela cheia
   });
 
   it("a primeira coluna é estreita e quebra linha no celular (eram 323 de 346 px na DRE)", () => {
-    expect(ler(`${FIN}dre-view.tsx`)).toMatch(/w-40[^"]*sm:/);
+    for (const v of ["dre-view", "dre-centros-view"]) {
+      const dre = ler(`${FIN}${v}.tsx`);
+      expect(dre).toContain("max-sm:!min-w-40 sm:min-w-[260px]");
+      // O recuo é do bloco (vale para todas as linhas do texto), e o botão não centraliza o texto que quebra
+      expect(dre).toContain("max-sm:block max-sm:pl-4 sm:pl-[1.375rem]");
+      expect(dre.match(/gap-1\.5 max-sm:gap-0\.5 text-left/g)).toHaveLength(2);
+    }
     expect(ler(`${FIN}fluxo-mensal-view.tsx`)).toMatch(/w-36[^"]*sm:/);
     expect(ler(`${FIN}categorias-mensal-view.tsx`)).toMatch(/w-36 sm:w-auto sm:min-w-\[11rem\]/);
   });
@@ -75,6 +81,10 @@ describe("Relação de contas no celular", () => {
   it("a primeira coluna fica presa no cabeçalho, nas linhas e no total", () => {
     expect(s).toMatch(/PRESA = "max-lg:sticky max-lg:left-0/);
     expect(s.split("PRESA").length - 1).toBeGreaterThanOrEqual(5);
+  });
+  it("a descrição tem largura para ler e no máximo duas linhas no celular", () => {
+    expect(s).toContain('i === 1 && "min-w-[17rem] sm:min-w-[18rem]"');
+    expect(s.match(/max-sm:line-clamp-2 sm:truncate/g)).toHaveLength(2);
   });
   it("a lista de cada nível cabe na largura da tela (tinha 384 px fixos)", () => {
     expect(s).toContain("max-sm:w-[calc(100vw-1rem)]");
