@@ -166,7 +166,7 @@ describe("POST/PUT /api/contratos", () => {
 
   it("editar NÃO apaga o que já estava gravado nos campos que saíram (nem se o corpo mandar outra coisa)", async () => {
     const r = await chamar("PUT", "/api/contratos/ct-antigo", corpo({
-      numero: "CT-2025-0001", descricaoServicos: "Nova descrição",
+      numero: "CT-2025-0001", descricaoServicos: "Nova descrição", dataInicio: "2025-01-01", // a data de início não muda
       servicosNFSeIds: [], descricaoNFSe: "", adicionarPeriodoRef: false, exibirRTNFSe: false, itensInclusos: {}, qtdVisitas: null, periodoVisitas: null,
     }), { id: "ct-antigo" });
     expect(r.status).toBe(200);
@@ -176,6 +176,14 @@ describe("POST/PUT /api/contratos", () => {
       adicionarNumContrato: true, adicionarVencimentoNFSe: true, exibirRTNFSe: true,
       itensInclusos: { relatorioPmoc: true, outros: "Filtros" }, qtdVisitas: 4, periodoVisitas: "MES",
     });
+  });
+
+  it("editar não troca o cliente nem a data de início: 400 no campo, nada gravado", async () => {
+    const r = await chamar("PUT", "/api/contratos/ct-antigo", corpo({ numero: "CT-2025-0001" }), { id: "ct-antigo" });
+    expect([r.status, Object.keys(r.json.campos)]).toEqual([400, ["dataInicio"]]);
+    const c = await chamar("PUT", "/api/contratos/ct-antigo", corpo({ numero: "CT-2025-0001", dataInicio: "2025-01-01", clienteId: "c-outro" }), { id: "ct-antigo" });
+    expect([c.status, Object.keys(c.json.campos)]).toEqual([400, ["clienteId"]]);
+    expect(contrato("ct-antigo").descricaoServicos).not.toBe("Preventiva mensal");
   });
 
   it("descrição com mais de 1000 caracteres: 400, nada gravado", async () => {

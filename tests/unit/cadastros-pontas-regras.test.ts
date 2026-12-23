@@ -22,6 +22,9 @@ vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`
 vi.mock("@/lib/orcamentos/form-dados", () => ({ dadosNovoOrcamento: async () => ({}) }));
 vi.mock("@/lib/orcamentos/venda-server", () => ({ vendaParaOFormulario: async () => ({ codigo: "ORC-1", vendedorId: "u1", vendedores: [], podeTrocar: true }) }));
 vi.mock("@/components/forms/orcamento-form", () => ({ OrcamentoForm: () => null }));
+vi.mock("@/lib/orcamentos/venda-server", () => ({ vendaParaOFormulario: async () => ({}) }));
+vi.mock("@/lib/contratos/novo-server", () => ({ dadosDoNovoContrato: async () => ({}) }));
+vi.mock("@/lib/modulos/servidor", async (real) => ({ ...(await real<object>()), modulosDesligados: async () => new Set() }));
 
 describe("medição: excluir só o rascunho limpo", () => {
   const m = (x: Partial<Parameters<typeof motivoNaoExcluirMedicao>[0]> = {}) => ({ status: "RASCUNHO", nfNumero: null, contasReceber: 0, notasFiscais: 0, ...x });

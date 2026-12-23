@@ -6,7 +6,7 @@ import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { CampoBusca, ListaVazia, Paginacao, SelectFiltro, sugerirPorUrl } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
-import { PLANILHA } from "@/lib/planilha";
+import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
@@ -14,11 +14,13 @@ import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados
 import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { PERIODICIDADES_COBRANCA, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
-import { cn, formatarData, formatarMoeda, LABELS_PERIODICIDADE } from "@/lib/utils";
+import { cn, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO, LABELS_PERIODICIDADE } from "@/lib/utils";
+import { textoPercentual } from "@/lib/contratos/reajuste";
 import type { OpcaoBusca } from "@/components/ui/busca-select";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
-import { BarChart3, FileCheck, Pencil, Printer, RefreshCw, TrendingUp } from "lucide-react";
-import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { BarChart3, CircleDollarSign, FileCheck, Pencil, Printer, RefreshCw, TrendingUp } from "lucide-react";
+import { AcoesComBotao, ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { BarraPresa, PaginacaoTopo } from "@/components/listagem/barra-presa";
 import { acoesDaLinhaContrato, type IdAcaoContrato } from "@/lib/contratos/acoes-linha";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { AtualizarSelecionados } from "@/components/contratos/atualizar-contratos";
@@ -36,6 +38,8 @@ interface ContratoView {
   proximaOs: { id: string; numero: string; status: string; previsaoConclusao: string | null } | null;
   /** A cobrança em aberto mais antiga do contrato (previsão ou conta liberada) */
   proximoVencimento?: { id: string; data: string; valor: number; status: string } | null;
+  /** O reajuste aplicado há pouco (lib/contratos/reajuste-server › DIAS_APLICADOS): o cifrão da linha */
+  reajusteRecente?: { em: string; percentual: number; de: number; para: number } | null;
 }
 /** `diasAviso`: os dias de aviso do fim da vigência da empresa (Configurações › contratoAvisoDias) */
 interface Resumo {
@@ -44,8 +48,9 @@ interface Resumo {
   cartoes?: Record<CartaoContrato, { q: number; v: number }>;
 }
 type CartaoContrato = "encerrados" | "vencidos" | "vencendo" | "ativos" | "todos";
-/** O status da URL que cada cartão liga (Todos = a lista padrão, sem status) */
-const STATUS_DO_CARTAO: Record<CartaoContrato, string> = { encerrados: "ENCERRADO", vencidos: "VENCIDO", vencendo: "VENCENDO", ativos: "ATIVOS", todos: "" };
+/** Os quadros do alto, como no Conta Azul, e a situação da URL que cada um liga (sem situação, a lista abre em Ativos) */
+const QUADROS = { encerrados: "ENCERRADO", vencendo: "VENCENDO", ativos: "", todos: "TODOS" } as const satisfies Partial<Record<CartaoContrato, string>>;
+type Quadro = keyof typeof QUADROS;
 
 const LABELS_STATUS: Record<string, string> = {
   ATIVO: "Ativo", SUSPENSO: "Suspenso", EM_RENOVACAO: "Em renovação", ENCERRADO: "Encerrado", CANCELADO: "Cancelado", VENCIDO: "Vencido", AGUARDANDO_ASSINATURA: "Aguardando assinatura",
@@ -60,16 +65,17 @@ const COR_FREQ: Record<string, string> = {
   TRIMESTRAL: "bg-previsto-claro text-previsto-texto", SEMESTRAL: "bg-previsto-claro text-previsto-texto", ANUAL: "bg-previsto-claro text-previsto-texto",
 };
 
-const FILTROS = ["busca", "status", "frequencia", "vigenciaInicio", "vigenciaFim", "valorMin", "valorMax", "clienteId", "cancelados"];
-/** O status "Ativos" (Ativo e Em renovação, lib/contratos/vigencia): o contador principal e uma opção do filtro */
+/** Links antigos com "Ativos" na URL: é o que a lista já abre */
 const STATUS_ATIVOS = "ATIVOS";
 
 /** Princípio 7: o que a tela mostra fica no ⓘ do título, não num parágrafo acima da lista. */
 // Os dias de aviso da empresa aparecem no atalho "Vencendo" do resumo (resumo.diasAviso); aqui o texto é fixo
 const AJUDA = "O valor é o de cada cobrança; ativos são os contratos com situação Ativo ou Em renovação. Vencido é o ativo com a vigência já passada: continua ativo e não encerra sozinho.";
 
-export function ContratosListaClient({ contratos, total, pagina, porPagina, somaMensalFiltrada, somaAnualFiltrada, resumo, opcoesClientes, hoje: hojeProp, veCobrancas = true }: {
+export function ContratosListaClient({ contratos, total, pagina, porPagina, somaMensalFiltrada, somaAnualFiltrada, resumo, opcoesClientes, opcoesServicos = [], opcoesContas = [], hoje: hojeProp, veCobrancas = true }: {
   contratos: ContratoView[]; total: number; pagina: number; porPagina: number; somaMensalFiltrada: number; somaAnualFiltrada: number; resumo: Resumo; opcoesClientes: OpcaoBusca[];
+  /** Os serviços e as contas que algum contrato usa: as opções dos filtros */
+  opcoesServicos?: OpcaoBusca[]; opcoesContas?: OpcaoBusca[];
   /** Hoje (dia civil, "AAAA-MM-DD"), do servidor: o "Restam X meses" e o progresso saem dele */
   hoje?: string;
   /** Quem não vê o financeiro não recebe a cobrança do contrato: sem a coluna "Próximo vencimento" */
@@ -88,7 +94,6 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
   const get = (k: string) => sp.get(k) ?? "";
   const sortAtual = get("sort") || "dataInicio";
   const dirAtual = (get("dir") || "desc") as "asc" | "desc";
-  const filtrosAtivos = FILTROS.filter((k) => get(k) !== "").length;
 
   const [buscaLocal, setBuscaLocal] = useState(get("busca"));
 
@@ -112,36 +117,31 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
   }
   function limpar() { setBuscaLocal(""); router.replace(get("por") ? `${pathname}?por=${get("por")}` : pathname, { scroll: false }); }
 
-  const filtros = filtrosContratos({ get, navegar: setParams, diasAviso: resumo.diasAviso, opcoesClientes });
+  const filtros = filtrosContratos({ get, navegar: setParams, diasAviso: resumo.diasAviso, hoje, opcoesClientes, opcoesServicos, opcoesContas });
 
-  // Os cartões do alto (item 4, como no CA): contagem e soma por mês de cada situação; o clique filtra a lista pelo
-  // status (clicar de novo volta para Todos). A cor só aparece quando há o que alertar
-  const status = get("status");
-  const cartaoAtivo = (Object.keys(STATUS_DO_CARTAO) as CartaoContrato[]).find((k) => STATUS_DO_CARTAO[k] === status) ?? "";
+  // Os quadros do alto, como no Conta Azul: a quantidade e a soma por mês de cada situação; o clique abre a lista dela
+  const status = get("status") === STATUS_ATIVOS ? "" : get("status");
+  const comCancelados = !status && get("cancelados") === "1";
+  const quadroAtivo = comCancelados ? "" : (Object.keys(QUADROS) as Quadro[]).find((k) => QUADROS[k] === status) ?? "";
+  // O quadro marcado já diz a situação: a etiqueta fica para as que não têm quadro (Vencido, Suspenso…)
+  const etiquetas = quadroAtivo ? filtros.filter((f) => f.id !== "status") : filtros;
   const c = resumo.cartoes ?? {
     encerrados: { q: 0, v: 0 }, vencidos: { q: resumo.vencidos, v: 0 }, vencendo: { q: resumo.vencendo, v: 0 },
     ativos: { q: resumo.ativos, v: resumo.valorMensalTotal }, todos: { q: resumo.ativos, v: resumo.valorMensalTotal },
   };
   const faixa: ItemFaixa[] = [
-    { id: "encerrados", rotulo: "Encerrados (R$/mês)", v: c.encerrados.v, q: c.encerrados.q, cor: "text-ink-muted", dica: "Contratos na situação Encerrado." },
+    { id: "encerrados", rotulo: "Encerrados", v: c.encerrados.v, q: c.encerrados.q, cor: "text-ink-muted", dica: "Contratos com a situação Encerrado. O valor é a soma por mês, em reais." },
     {
-      id: "vencidos", rotulo: "Vencidos (R$/mês)", v: c.vencidos.v, q: c.vencidos.q, cor: c.vencidos.q > 0 ? "text-atrasado-texto" : "text-ink",
-      dica: "Contratos ativos com o fim da vigência já passado: continuam ativos até alguém renovar ou encerrar.",
-    },
-    {
-      id: "vencendo", rotulo: "Vencendo (R$/mês)", v: c.vencendo.v, q: c.vencendo.q, cor: c.vencendo.q > 0 ? "text-atencao-texto" : "text-ink",
+      id: "vencendo", rotulo: "Próximos do término", v: c.vencendo.v, q: c.vencendo.q, cor: c.vencendo.q > 0 ? "text-atencao-texto" : "text-ink",
       dica: `Contratos ativos que terminam nos próximos ${resumo.diasAviso} dias (os dias de aviso da empresa, em Configurações).`,
     },
     {
-      id: "ativos", rotulo: "Ativos (R$/mês)", v: c.ativos.v, q: c.ativos.q, cor: "text-ok-texto",
-      dica: `Contratos em situação Ativo ou Em renovação: ${formatarMoeda(resumo.valorMensalTotal)} por mês, ${formatarMoeda(resumo.valorAnualTotal)} por ano.`,
+      id: "ativos", rotulo: "Ativos", v: c.ativos.v, q: c.ativos.q, cor: "text-ok-texto",
+      dica: `Contratos com a situação Ativo ou Em renovação: ${formatarMoeda(resumo.valorMensalTotal)} por mês, ${formatarMoeda(resumo.valorAnualTotal)} por ano.`,
     },
-    { id: "todos", rotulo: "Todos (R$/mês)", v: c.todos.v, q: c.todos.q, cor: "text-ink", dica: "Todos os contratos, menos os cancelados. A soma é o equivalente por mês do valor de cada cobrança." },
+    { id: "todos", rotulo: "Todos", v: c.todos.v, q: c.todos.q, cor: "text-ink", dica: "Todos os contratos, menos os cancelados. A soma é o equivalente por mês do valor de cada cobrança." },
   ];
-  const escolherCartao = (id: string) => {
-    const alvo = STATUS_DO_CARTAO[id as CartaoContrato] ?? "";
-    setParams({ status: !alvo || status === alvo ? null : alvo });
-  };
+  const escolherQuadro = (id: string) => setParams({ status: QUADROS[id as Quadro] || null, cancelados: null });
 
   // Mais ações: o Relatório (antes um botão no alto) e os Reajustes a aplicar (de quem edita contrato)
   const maisAcoes: AcaoLista[] = [
@@ -152,39 +152,54 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
   const imprimir: AcaoLista = { id: "imprimir", rotulo: "Imprimir", icone: Printer, onClick: () => window.setTimeout(() => window.print(), 0) };
   const escolhidos = contratos.map((ct) => ({ id: ct.id, numero: ct.numero, cliente: ct.cliente }));
 
+  const campoBusca = (atalho = true) => (
+    <CampoBusca
+      valor={buscaLocal} onChange={setBuscaLocal} placeholder="Pesquisar contratos" rotulo="Pesquisar por número ou cliente"
+      sugerir={sugerir} onEscolher={(s) => s.href && router.push(s.href)} carregando={pendente} atalho={atalho}
+    />
+  );
+  // Nada na lista: a empresa sem contrato começa por Novo contrato; a pesquisa em Ativos pode seguir para todos
+  const vazio = contratos.length > 0 ? null : (
+    <ListaVazia mensagem="Nenhum resultado encontrado" acao={c.todos.q === 0 && podeCriar ? <AcaoVazio rotulo="Novo contrato" href="/contratos/novo" /> : c.todos.q === 0 ? undefined : (
+      <span className="flex items-center gap-4 text-sm">
+        {status !== QUADROS.todos && <button type="button" onClick={() => setParams({ status: QUADROS.todos })} className="text-primary-600 hover:underline" data-procurar-em-todos>Pesquisar em todos os contratos</button>}
+        {(buscaLocal || filtros.some((f) => f.params.some((k) => get(k)))) && <button type="button" onClick={limpar} className="text-primary-600 hover:underline" data-limpar-tudo>Limpar filtros</button>}
+      </span>
+    )} />
+  );
+  const temReajusteRecente = contratos.some((ct) => ct.reajusteRecente);
+
   return (
     <div className="space-y-3">
+      <div data-topo-contratos>
       <CabecalhoLista
         titulo="Contratos" ajuda={<Dica texto={AJUDA} rotulo="Contratos" lado="direita" />} total={total} carregando={pendente}
-        busca={
-          <CampoBusca
-            valor={buscaLocal} onChange={setBuscaLocal} placeholder="Pesquisar contratos" rotulo="Pesquisar por número ou cliente"
-            sugerir={sugerir} onEscolher={(s) => s.href && router.push(s.href)} carregando={pendente}
-          />
-        }
+        busca={campoBusca()}
         filtros={<><BotaoFiltros tela="contratos" filtros={filtros} navegar={setParams} rotulo="Mais filtros" /><BotoesTopo botoes={[imprimir]} /></>}
         maisAcoes={<MaisAcoes acoes={maisAcoes} soCelular={[imprimir]} />}
         novo={podeCriar ? <BotaoNovo rotulo="Novo contrato" href="/contratos/novo" dados={{ "data-novo-contrato": "" }} /> : null}
       />
-      <FiltrosAplicados filtros={filtros} navegar={setParams} />
-      <FaixaResumo itens={faixa} ativo={cartaoAtivo} onEscolher={escolherCartao} unidade={["contrato", "contratos"]} />
+      </div>
+      <BarraPresa filtros="[data-topo-contratos]" busca={campoBusca(false)} periodo={null}
+        paginas={<PaginacaoTopo total={total} pagina={pagina} porPagina={porPagina} onNavegar={setParams} alta />} />
+      <FiltrosAplicados filtros={etiquetas} navegar={setParams} />
+      <FaixaResumo itens={faixa} ativo={quadroAtivo} onEscolher={escolherQuadro} unidade={["contrato", "contratos"]} quantidadeNoRotulo />
+      {/* O vencido continua ativo até alguém renovar ou encerrar: não tem quadro próprio, mas não some da vista */}
+      {c.vencidos.q > 0 && status !== "VENCIDO" && (
+        <button type="button" onClick={() => setParams({ status: "VENCIDO", cancelados: null })} className="text-sm font-medium text-atrasado-texto hover:underline print:hidden" data-ver-vencidos>
+          {c.vencidos.q === 1 ? "1 contrato ativo com a vigência vencida" : `${c.vencidos.q} contratos ativos com a vigência vencida`}
+        </button>
+      )}
 
-      <div className="card overflow-hidden">
+      {/* Sem overflow-hidden: o cabeçalho da tabela fica preso no alto ao rolar */}
+      <div className="card">
         <div className={cn("transition-opacity", pendente && "opacity-60")} aria-busy={pendente}>
-        {contratos.length === 0 ? (
-          <div className="pb-2">
-            <ListaVazia mensagem="Nenhum contrato encontrado" busca={buscaLocal || undefined} onLimpar={limpar}
-              acao={podeCriar && filtrosAtivos === 0 ? <AcaoVazio rotulo="Novo contrato" href="/contratos/novo" /> : undefined} />
-            {filtrosAtivos > 0 && !buscaLocal && (
-              <p className="text-center -mt-1"><button type="button" onClick={limpar} className="text-sm text-primary-600 hover:underline">Limpar filtros</button></p>
-            )}
-          </div>
-        ) : (<>
-        {/* Celular: os contadores e um cartão por contrato */}
-        <LugarBarraCartoes tela="contratos" className="md:hidden" />
+        {/* Celular: Ordenar, Selecionar a página e um cartão por contrato */}
+        {vazio && <div className="md:hidden">{vazio}</div>}
+        {!vazio && <LugarBarraCartoes tela="contratos" className="md:hidden" />}
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
           {contratos.map((ct) => (
-            <li key={ct.id} data-cartao={ct.id} className={cn("flex items-start gap-3 px-4 py-3", ct.vencido && "bg-atrasado-claro/60", (ct.status === "ENCERRADO" || ct.status === "CANCELADO") && "opacity-60")}>
+            <li key={ct.id} data-cartao={ct.id} className={cn("flex items-start gap-3 px-4 py-3", (ct.status === "ENCERRADO" || ct.status === "CANCELADO") && "opacity-60")}>
               {massa && <span className="pt-0.5"><CheckboxLinha id={ct.id} rotulo={ct.numero} /></span>}
               <Link prefetch={false} href={`/contratos/${ct.id}`} className="min-w-0 flex-1">
                 <p className="text-sm"><span className="font-mono font-semibold text-primary-600">{ct.numero}</span> <span className="text-ink font-medium">{ct.cliente}</span></p>
@@ -196,12 +211,13 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
                   <span className="ml-auto text-sm font-semibold text-ink">{formatarMoeda(ct.valorMensal)}<span className="text-xs font-normal text-ink-muted">{passoCobranca(ct.periodicidade) > 1 ? ` · ${textoFrequencia(passoCobranca(ct.periodicidade))}` : "/mês"}</span></span>
                 </div>
               </Link>
+              {ct.reajusteRecente && <CifraoReajuste r={ct.reajusteRecente} />}
               <AcoesDaLinha ct={ct} podeEditar={podeEditar} />
             </li>
           ))}
         </ul>
         <TabelaPro
-          tela="contratos" atributos={{ "data-tabela-contratos": true }}
+          tela="contratos" atributos={{ "data-tabela-contratos": true }} cabecalhoPreso vazia={vazio}
           ordenacao={{ ativa: sortAtual, dir: dirAtual, onOrdenar: ordenarPor }}
           barra={massa ? <BarraAcoesMassa lugar="tabela" antes={<AtualizarSelecionados contratos={escolhidos} />} /> : undefined}
           barraDireita={
@@ -221,18 +237,18 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             { id: "cliente", titulo: "Cliente", ordenar: "cliente", minimo: 200, classe: "truncate" },
             // 1366: as colunas do dia a dia à vista; Frequência, Valor/ano e Próxima OS ligam no menu Colunas
             { id: "frequencia", titulo: "Frequência", largura: 128, oculta: true },
-            { id: "valor", titulo: "Valor da cobrança", ordenar: "valorMensal", largura: 172, alinhar: "direita" },
             { id: "ano", titulo: "Valor/ano", largura: 124, alinhar: "direita", oculta: true },
             ...(veCobrancas ? [{ id: "proximoVencimento", titulo: "Próximo vencimento", dica: "A cobrança em aberto mais antiga do contrato (a previsão ou a conta já liberada).", largura: 172 }] : []),
             { id: "fim", titulo: "Data de término", ordenar: "dataFim", largura: 150 },
             { id: "progresso", titulo: "Progresso", dica: "Quanto da vigência já passou, do início ao término.", largura: 120, oculta: true },
+            { id: "valor", titulo: "Valor (R$)", ordenar: "valorMensal", largura: 124, alinhar: "direita", dica: "O valor de cada cobrança." },
             { id: "status", titulo: "Situação", ordenar: "status", largura: 176 },
             { id: "proximaOs", titulo: "Próxima OS", largura: 160, classe: "truncate", oculta: true },
-            ...(podeEditar ? [{ id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: 56, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" }] : []),
+            ...(podeEditar || temReajusteRecente ? [{ id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: temReajusteRecente ? 128 : 100, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" }] : []),
           ]}
           linhas={contratos.map((ct) => ({
             id: ct.id, atributos: { "data-contrato": ct.id }, href: `/contratos/${ct.id}`,
-            classe: cn(ct.vencido && "bg-atrasado-claro/60 hover:bg-atrasado-claro", (ct.status === "ENCERRADO" || ct.status === "CANCELADO") && "opacity-60"),
+            classe: (ct.status === "ENCERRADO" || ct.status === "CANCELADO") ? "opacity-60" : undefined,
             titulos: { cliente: ct.cliente, fim: ct.dataFim ? undefined : "Sem data de fim: vigência indeterminada" },
             celulas: {
               sel: massa ? <CheckboxLinha id={ct.id} rotulo={ct.numero} /> : null,
@@ -246,7 +262,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
               frequencia: <span className={cn("text-xs font-semibold px-2 py-0.5 rounded-full whitespace-nowrap", COR_FREQ[ct.periodicidade])}>{LABELS_PERIODICIDADE[ct.periodicidade] ?? ct.periodicidade}</span>,
               valor: (
                 <span className={PLANILHA.numero}>
-                  {formatarMoeda(ct.valorMensal)}
+                  {ct.valorMensal != null ? valorSemMoeda(ct.valorMensal) : "—"}
                   {passoCobranca(ct.periodicidade) > 1 && <span className="block text-[11px] font-normal text-ink-muted">{textoFrequencia(passoCobranca(ct.periodicidade))}</span>}
                 </span>
               ),
@@ -263,21 +279,25 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
               proximaOs: ct.proximaOs
                 ? <Link prefetch={false} href={`/ordens/${ct.proximaOs.id}`} className="text-xs text-primary-600 hover:underline">{ct.proximaOs.numero}{ct.proximaOs.previsaoConclusao ? ` · ${formatarData(ct.proximaOs.previsaoConclusao)}` : ""}</Link>
                 : <span className="text-xs text-ink-subtle">—</span>,
-              acoes: podeEditar ? <AcoesDaLinha ct={ct} podeEditar /> : null,
+              acoes: (
+                <span className="inline-flex items-center justify-end gap-1.5">
+                  {ct.reajusteRecente && <CifraoReajuste r={ct.reajusteRecente} />}
+                  {podeEditar && <AcoesComBotao><AcoesDaLinha ct={ct} podeEditar /></AcoesComBotao>}
+                </span>
+              ),
             },
           }))}
         />
-        </>)}
         </div>
         <div className="px-4 py-3 border-t border-surface-border">
-          <Paginacao total={total} pagina={pagina} porPagina={porPagina} rotulo="contratos" onNavegar={setParams} />
+          <Paginacao total={total} pagina={pagina} porPagina={porPagina} rotulo="contratos" onNavegar={setParams} irPara />
         </div>
       </div>
     </div>
   );
 }
 
-const ICONE_ACAO: Record<IdAcaoContrato, typeof RefreshCw> = { renovar: RefreshCw, atualizar: Pencil, encerrar: FileCheck };
+const ICONE_ACAO: Record<IdAcaoContrato, typeof RefreshCw> = { renovar: RefreshCw, editar: Pencil, atualizar: TrendingUp, encerrar: FileCheck };
 
 /** O menu da linha: cada ação abre a ficha já no diálogo dela (lib/contratos/acoes-linha) */
 function AcoesDaLinha({ ct, podeEditar }: { ct: ContratoView; podeEditar: boolean }) {
@@ -290,6 +310,12 @@ function AcoesDaLinha({ ct, podeEditar }: { ct: ContratoView; podeEditar: boolea
       ))}
     </MenuAcoes>
   );
+}
+
+/** O cifrão, como no Conta Azul: o contrato teve reajuste há pouco (quanto era, quanto ficou e quando) */
+function CifraoReajuste({ r }: { r: NonNullable<ContratoView["reajusteRecente"]> }) {
+  const texto = `Reajustado em ${formatarData(r.em)}: ${formatarMoeda(r.de)} para ${formatarMoeda(r.para)} (${textoPercentual(r.percentual)})`;
+  return <span role="img" aria-label={texto} title={texto} className="inline-flex shrink-0 p-1 text-ok-texto" data-reajuste-recente><CircleDollarSign className="w-4 h-4" aria-hidden /></span>;
 }
 
 /** Encerrado e cancelado não têm mais prazo correndo: sem "Restam" nem barra */
@@ -338,14 +364,14 @@ function Progresso({ ct, hoje }: { ct: ContratoView; hoje: string }) {
 }
 
 const OPCOES_STATUS = (diasAviso: number) => [
-  { value: STATUS_ATIVOS, label: "Ativos (Ativo e Em renovação)" },
+  { value: "TODOS", label: "Todas, menos as canceladas" },
   { value: "ATIVO", label: "Ativo" },
   { value: "AGUARDANDO_ASSINATURA", label: "Aguardando assinatura" },
   { value: "SUSPENSO", label: "Suspenso" },
   { value: "EM_RENOVACAO", label: "Em renovação" },
   { value: "ENCERRADO", label: "Encerrado" },
   { value: "CANCELADO", label: "Cancelado" },
-  { value: "VENCENDO", label: `Vencendo (${diasAviso} dias)` },
+  { value: "VENCENDO", label: `Próximos do término (${diasAviso} dias)` },
   { value: "VENCIDO", label: "Vencido" },
 ];
 
@@ -355,13 +381,26 @@ function faixa(de: string, ate: string, fmt: (v: string) => string) {
   return de ? `a partir de ${fmt(de)}` : `até ${fmt(ate)}`;
 }
 
+const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const OPCOES_ANIVERSARIO = MESES.map((label, i) => ({ value: String(i + 1), label }));
+/** "2026-12" → "Dezembro de 2026" */
+const rotuloDoMes = (chave: string) => (MESES[Number(chave.slice(5, 7)) - 1] ? `${MESES[Number(chave.slice(5, 7)) - 1]} de ${chave.slice(0, 4)}` : chave);
+/** O mês de agora e os 23 anteriores: dois ciclos de reajuste */
+const mesesParaTras = (hoje: string, n = 24) => Array.from({ length: n }, (_, i) => {
+  const chave = new Date(Date.UTC(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)) - 1 - i, 1)).toISOString().slice(0, 7);
+  return { value: chave, label: rotuloDoMes(chave) };
+});
+
 /**
- * Os filtros do painel Filtros (os de antes, com os mesmos parâmetros na URL): Status, Frequência, Cliente, Início da
- * vigência, Valor da cobrança e Cancelados. Aplicados, viram etiquetas (FiltrosAplicados).
+ * Os filtros do painel Mais filtros. Situação, Frequência, Cliente, Data de início, Valor da cobrança e Cancelados
+ * são os de antes, com os mesmos parâmetros na URL; Serviço, Forma de pagamento, Conta de recebimento, Mês do último
+ * reajuste e Mês de aniversário são os do Conta Azul. Aplicados, viram etiquetas (FiltrosAplicados).
  */
-function filtrosContratos({ get, navegar, diasAviso, opcoesClientes }: {
-  get: (k: string) => string; navegar: (m: Record<string, string | null>) => void; diasAviso: number; opcoesClientes: OpcaoBusca[];
+function filtrosContratos({ get, navegar, diasAviso, hoje, opcoesClientes, opcoesServicos, opcoesContas }: {
+  get: (k: string) => string; navegar: (m: Record<string, string | null>) => void; diasAviso: number; hoje: string;
+  opcoesClientes: OpcaoBusca[]; opcoesServicos: OpcaoBusca[]; opcoesContas: OpcaoBusca[];
 }): FiltroDef[] {
+  const formas = Object.entries(LABELS_FORMA_PAGAMENTO).map(([value, label]) => ({ value, label }));
   const status = OPCOES_STATUS(diasAviso);
   // CO-20: as mesmas frequências que o formulário do contrato aceita (Semanal e Quinzenal não existem lá)
   const frequencias = PERIODICIDADES_COBRANCA.map((value) => ({ value, label: LABELS_PERIODICIDADE[value] ?? value }));
@@ -371,7 +410,7 @@ function filtrosContratos({ get, navegar, diasAviso, opcoesClientes }: {
   return [
     {
       id: "status", label: "Situação", params: ["status"], etiqueta: () => `Situação: ${rotuloDe(status, get("status"))}`,
-      render: () => <SelectFiltro valor={get("status")} onChange={(v) => navegar({ status: v || null })} vazio="Todas as situações" rotulo="Situação" className={largo} opcoes={status} />,
+      render: () => <SelectFiltro valor={get("status") === STATUS_ATIVOS ? "" : get("status")} onChange={(v) => navegar({ status: v || null })} vazio="Ativos (Ativo e Em renovação)" rotulo="Situação" className={largo} opcoes={status} />,
     },
     {
       id: "frequencia", label: "Frequência", params: ["frequencia"], etiqueta: () => `Frequência: ${rotuloDe(frequencias, get("frequencia"))}`,
@@ -380,6 +419,27 @@ function filtrosContratos({ get, navegar, diasAviso, opcoesClientes }: {
     {
       id: "cliente", label: "Cliente", params: ["clienteId"], etiqueta: () => `Cliente: ${rotuloDe(opcoesClientes, get("clienteId"))}`,
       render: () => <FiltroBusca valor={get("clienteId")} onChange={(v) => navegar({ clienteId: v || null })} opcoes={opcoesClientes} rotulo="Cliente" vazio="Todos os clientes" param="clienteId" />,
+    },
+    {
+      id: "servico", label: "Serviço", params: ["servicoId"], etiqueta: () => `Serviço: ${rotuloDe(opcoesServicos, get("servicoId"))}`,
+      render: () => <FiltroBusca valor={get("servicoId")} onChange={(v) => navegar({ servicoId: v || null })} opcoes={opcoesServicos} rotulo="Serviço" vazio="Todos os serviços" param="servicoId" />,
+    },
+    {
+      id: "forma", label: "Forma de pagamento", params: ["formaPagamento"], etiqueta: () => `Forma de pagamento: ${rotuloDe(formas, get("formaPagamento"))}`,
+      render: () => <SelectFiltro valor={get("formaPagamento")} onChange={(v) => navegar({ formaPagamento: v || null })} vazio="Todas as formas" rotulo="Forma de pagamento" className={largo} opcoes={formas} />,
+    },
+    // Quem não vê o financeiro não recebe os nomes das contas: sem o filtro
+    ...(opcoesContas.length ? [{
+      id: "conta", label: "Conta de recebimento", params: ["contaBancariaId"], etiqueta: () => `Conta de recebimento: ${rotuloDe(opcoesContas, get("contaBancariaId"))}`,
+      render: () => <FiltroBusca valor={get("contaBancariaId")} onChange={(v) => navegar({ contaBancariaId: v || null })} opcoes={opcoesContas} rotulo="Conta de recebimento" vazio="Todas as contas" param="contaBancariaId" />,
+    } satisfies FiltroDef] : []),
+    {
+      id: "ultimoReajuste", label: "Mês do último reajuste", params: ["ultimoReajuste"], etiqueta: () => `Último reajuste: ${rotuloDoMes(get("ultimoReajuste"))}`,
+      render: () => <SelectFiltro valor={get("ultimoReajuste")} onChange={(v) => navegar({ ultimoReajuste: v || null })} vazio="Qualquer mês" rotulo="Mês do último reajuste" className={largo} opcoes={mesesParaTras(hoje)} />,
+    },
+    {
+      id: "aniversario", label: "Mês de aniversário do contrato", params: ["aniversario"], etiqueta: () => `Aniversário: ${rotuloDe(OPCOES_ANIVERSARIO, get("aniversario"))}`,
+      render: () => <SelectFiltro valor={get("aniversario")} onChange={(v) => navegar({ aniversario: v || null })} vazio="Qualquer mês" rotulo="Mês de aniversário do contrato" className={largo} opcoes={OPCOES_ANIVERSARIO} />,
     },
     {
       id: "vigencia", label: "Data de início", params: ["vigenciaInicio", "vigenciaFim"],

@@ -10,14 +10,16 @@ import { cn } from "@/lib/utils";
  */
 const DICA = "Orçamento: vai ao cliente e aguarda a aprovação. Venda avulsa: cobra uma vez, à vista ou parcelada. Venda recorrente: vira contrato em Contratos e cobra a cada período.";
 
-export function TipoDaVenda({ valor, onChange, podeAprovar, travado = false }: {
+export function TipoDaVenda({ valor, onChange, podeAprovar, travado = false, soContrato }: {
   valor: ModoVenda; onChange: (m: ModoVenda) => void; podeAprovar: boolean;
   /** Venda já aprovada ou "Criar venda": o tipo aparece, mas não muda */
   travado?: boolean;
+  /** Novo contrato: por que Orçamento e Venda avulsa não se escolhem (módulo desligado ou sem Orçamentos › Criar) */
+  soContrato?: string;
 }) {
   const opcoes: { modo: ModoVenda; titulo: string; bloqueio?: string }[] = [
-    { modo: "ORCAMENTO", titulo: "Orçamento" },
-    { modo: "AVULSA", titulo: "Venda avulsa", bloqueio: podeAprovar ? undefined : "Registrar a venda pede a permissão Orçamentos › Aprovar." },
+    { modo: "ORCAMENTO", titulo: "Orçamento", bloqueio: soContrato },
+    { modo: "AVULSA", titulo: "Venda avulsa", bloqueio: soContrato ? soContrato : podeAprovar ? undefined : "Registrar a venda pede a permissão Orçamentos › Aprovar." },
     { modo: "RECORRENTE", titulo: "Venda recorrente" },
   ];
   return (

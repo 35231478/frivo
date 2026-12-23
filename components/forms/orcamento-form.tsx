@@ -2,7 +2,7 @@
 
 import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { comManter, nomeComSituacao } from "@/lib/cadastros/manter";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useIdDoForm } from "@/components/ui/use-id-do-form";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,7 @@ import { TotaisBloco } from "@/components/orcamento/totais-bloco";
 import { descontoUnicoDe, repartirDesconto, type Desconto } from "@/lib/orcamentos/desconto-unico";
 import { SalvarDividido, type DepoisDeSalvar } from "@/components/orcamento/salvar-dividido";
 import {
-  BlocoRecolhido, VendaInformacoes, VendaObservacoes, VendaPagamento, corpoDaVenda, useVenda, type DadosDaVenda, type VendaInicial,
+  BlocoRecolhido, TipoESituacao, VendaInformacoes, VendaObservacoes, VendaPagamento, corpoDaVenda, podeAprovarNoTipo, useVenda, type DadosDaVenda, type VendaInicial,
 } from "@/components/orcamento/venda-campos";
 import { AtalhoDoCliente } from "@/components/orcamento/atalho-do-cliente";
 import { DetalharItens, ItemSimples, type TipoItemSimples } from "@/components/orcamento/venda-item-simples";
@@ -39,6 +39,7 @@ import { PropostaCampos, PROPOSTA_VAZIA, type PropostaState } from "@/components
 import { cn } from "@/lib/utils";
 import type { TipoDesconto, TipoOrcamento } from "@prisma/client";
 import { Lock, Sparkles, RefreshCw, MessageCircle, ClipboardList, CalendarClock, Copy, Camera } from "lucide-react";
+import type { ContratoNaVenda } from "@/components/forms/contrato-form";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { formaComParcelas, parcelasDaForma } from "@/lib/orcamentos/forma-pagamento";
 import { calcularOrcamento, DIAS_VALIDADE_PADRAO, totalDoItem, validadePadrao } from "@/lib/orcamentos/calculo";
@@ -199,6 +200,14 @@ interface OrcamentoFormProps {
   criarVenda?: boolean;
   /** Venda ou orçamento já aprovado: salvar atualiza a OS e a cobrança (lib/orcamentos/editar-venda-server) */
   aprovada?: { travaItens: string | null };
+  /**
+   * Venda recorrente = o contrato (23/12, como no Conta Azul: um formulário só). Quem abre a tela entrega o formulário do
+   * contrato (components/contratos/novo-contrato) e ele toma o lugar deste enquanto o tipo for Venda recorrente; os
+   * itens, o cliente e a classificação já digitados vão junto e voltam se o tipo mudar.
+   */
+  contrato?: (p: ContratoNaVenda) => ReactNode;
+  /** Novo contrato: por que Orçamento e Venda avulsa não se escolhem aqui (módulo desligado ou sem Orçamentos › Criar) */
+  soContrato?: string;
   /** Padrões de Configurações › Orçamentos (o orçamento NOVO abre com eles; cada um pode mudar) */
   padroes?: PadroesOrcamentoForm;
   /** Orçamento novo: destinatário sugerido (unidade da OS de origem, contato principal do cliente) */
@@ -309,6 +318,8 @@ export function OrcamentoForm({
   itemInicial,
   criarVenda = false,
   aprovada,
+  contrato,
+  soContrato,
   padroes,
   destinatarioInicial,
   conversaWhatsapp,
@@ -365,11 +376,9 @@ export function OrcamentoForm({
   const [modoVenda, setModoVenda] = useState<ModoVenda>(criarVenda || aprovada ? "AVULSA" : vendaPedida ?? (tipo === "PROPOSTA_CONTRATO" ? "RECORRENTE" : inicial?.dataVenda && !embutido ? "AVULSA" : "ORCAMENTO"));
   const ehAvulsa = modoVenda === "AVULSA" && !embutido;
   const ehRecorrente = modoVenda === "RECORRENTE" && !embutido;
-  // O título da aba do navegador acompanha o tipo (o da página nasce no servidor)
-  const titulo = criarVenda ? `Nova venda ${inicial?.codigo ?? ""}`.trim() : tituloDoFormulario(mode, modoVenda, inicial?.codigo);
-  useEffect(() => {
-    if (!embutido && mode === "novo") document.title = document.title.replace(/^(Novo orçamento|Nova venda recorrente|Nova venda)/, titulo);
-  }, [titulo, embutido, mode]);
+  const mudarModo = (m: ModoVenda) => { setModoVenda(m); setTipo(m === "RECORRENTE" ? "PROPOSTA_CONTRATO" : "COMUM"); };
+  // Contrato direto: o formulário dele, criado em Contratos (só Contratos › Criar)
+  const contratoDireto = !!contrato && mode === "novo" && !embutido;
   // Venda avulsa: à vista (1) ou em N parcelas mensais na aprovação
   const [parcelas, setParcelas] = useState<number>(inicial?.parcelas && inicial.parcelas > 1 ? inicial.parcelas : 1);
   // Enviar ao cliente por e-mail logo depois de salvar (pede Orçamentos › editar, como o Compartilhar)
@@ -588,7 +597,14 @@ export function OrcamentoForm({
   });
 
   // Nova venda (23/12, como no Conta Azul): situação, data, classificação, vencimentos e observações
-  const venda = useVenda({ modo: modoVenda, inicial, dados: dadosVenda, podeAprovar: podeAprovarVenda && (modoVenda !== "RECORRENTE" || podeCriarContrato), retomar: (mode !== "novo" && !criarVenda) || !!copiaDe, aprovada: !!aprovada, criarVenda, total: totais.totalGeral, parcelas, diaFaturamento: destinos.cliente?.diaFaturamento });
+  const venda = useVenda({ modo: modoVenda, inicial, dados: dadosVenda, podeAprovar: podeAprovarNoTipo(modoVenda, { podeVender: podeAprovarVenda, podeContrato: podeCriarContrato, contratoDireto }), retomar: (mode !== "novo" && !criarVenda) || !!copiaDe, aprovada: !!aprovada, criarVenda, total: totais.totalGeral, parcelas, diaFaturamento: destinos.cliente?.diaFaturamento });
+  // A recorrente aprovada é o contrato: o formulário dele toma o lugar deste. Em andamento, segue como proposta
+  const noContrato = contratoDireto && ehRecorrente && podeCriarContrato && venda.situacao === "APROVADA";
+  // O título da aba do navegador acompanha o tipo (o da página nasce no servidor)
+  const titulo = noContrato ? "Novo contrato" : criarVenda ? `Nova venda ${inicial?.codigo ?? ""}`.trim() : tituloDoFormulario(mode, modoVenda, inicial?.codigo);
+  useEffect(() => {
+    if (!embutido && mode === "novo") document.title = document.title.replace(/^(Novo orçamento|Nova venda recorrente|Nova venda|Novo contrato)/, titulo);
+  }, [titulo, embutido, mode]);
   // Ao salvar, registra a aprovação (e gera a OS e a cobrança; na recorrente, o contrato). Dentro da OS, nunca
   const aprovaAoSalvar = !embutido && !aprovada && venda.situacao === "APROVADA";
   // A validade é da proposta (o que ainda espera o cliente); a venda fechada não vence
@@ -1094,8 +1110,8 @@ export function OrcamentoForm({
               {campoValidade}
             </FormGrid>
           ) : (
-            <VendaInformacoes venda={venda} modo={modoVenda} onModo={(m) => { setModoVenda(m); setTipo(m === "RECORRENTE" ? "PROPOSTA_CONTRATO" : "COMUM"); }} tipoTravado={!!aprovada || criarVenda}
-              podeVender={podeAprovarVenda} podeContrato={podeCriarContrato} dados={dadosVenda} novo={mode === "novo"} cliente={campoCliente} validade={campoValidade}>
+            <VendaInformacoes venda={venda} modo={modoVenda} onModo={mudarModo} tipoTravado={!!aprovada || criarVenda}
+              podeVender={podeAprovarVenda} podeContrato={podeCriarContrato} contratoDireto={contratoDireto} dados={dadosVenda} novo={mode === "novo"} cliente={campoCliente} validade={campoValidade}>
               <div className={temValidade ? "sm:col-span-2" : "sm:!col-span-full"}>{campoNome}</div>
             </VendaInformacoes>
           )}
@@ -1295,6 +1311,17 @@ export function OrcamentoForm({
     </ErrosDoFormulario>
   );
   if (embutido) return formulario;
+  if (noContrato) {
+    return contrato({
+      tipo: (
+        <FormGrid cols={3}>
+          <TipoESituacao venda={venda} modo={modoVenda} onModo={mudarModo} podeVender={podeAprovarVenda} podeContrato={podeCriarContrato} contratoDireto={contratoDireto} soContrato={soContrato} />
+        </FormGrid>
+      ),
+      cliente: escolhaCliente, produtos: produtos.filter((p) => p.descricao.trim()).length, itens: servicos, onItens: setServicos, venda,
+      onCliente: (v, c) => { setClienteId(v); setNomeEscolhido(c ? (c.nomeFantasia || c.nome) : null); },
+    });
+  }
   return (
     <TelaCheia
       titulo={titulo}

@@ -7,7 +7,7 @@
 import { whereOrigemOs } from "@/lib/solicitacoes";
 import { literalNaBusca, variantesDocumento } from "@/lib/listagem";
 import { whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-regra";
-import { hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstanteBR } from "@/lib/fuso";
+import { anoBR, hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstanteBR } from "@/lib/fuso";
 import { AVISO_PENDENTE, DIAS_SEM_AVISO, STATUS_RECEBER_EM_ABERTO } from "@/lib/financeiro-status";
 import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
 import { BOLETO_PAGO, BOLETO_PROBLEMA, condBoletoComProblema, condBoletoPago } from "@/lib/financeiro/boleto-problema";
@@ -355,6 +355,21 @@ export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), d
   return where;
 }
 
+/**
+ * A lista de Contratos abre em Ativos, como no Conta Azul: sem situação na URL, vale Ativos. `status=TODOS` mostra
+ * todas (menos as canceladas), e "Mostrar cancelados" sem situação também. A busca, os links e a IA que chamam
+ * `whereContratos` direto continuam olhando todas.
+ */
+export const spDaListaContratos = (sp: SP): SP => (sp.status || mostrarCancelados(sp) ? sp : { ...sp, status: "ATIVOS" });
+
+/** "2026-01" → o primeiro e o último dia do mês, no calendário; texto que não é mês: nada */
+function diasDoMes(mes: string | undefined): [string, string] | null {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(mes ?? "");
+  return m ? [`${mes}-01`, `${mes}-${String(new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).getUTCDate()).padStart(2, "0")}`] : null;
+}
+/** Quantos anos para trás (e para a frente) o mês de aniversário olha o início do contrato */
+const ANOS_DE_CONTRATO = [40, 10] as const;
+
 /** `diasVencendo`: os dias de aviso do fim da vigência da empresa (Configurações › contratoAvisoDias, proposta 5.4) */
 export function whereContratos(empresaId: string, sp: SP, agora = new Date(), diasVencendo = CONTRATO_AVISO_DIAS_PADRAO) {
   const where: any = { empresaId };
@@ -368,6 +383,27 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date(), di
   }
   if (sp.frequencia) where.periodicidade = sp.frequencia;
   if (sp.clienteId) where.clienteId = sp.clienteId;
+  // Mais filtros, como no Conta Azul: o serviço dos itens (ou o serviço padrão), a forma de pagamento e a conta do contrato
+  const e: any[] = [];
+  if (sp.servicoId) e.push({ OR: [{ servicoId: sp.servicoId }, { itens: { some: { servicoId: sp.servicoId } } }] });
+  const forma = doEnum(sp.formaPagamento, ENUMS_DA_URL.formaPagamento);
+  if (forma) where.formaPagamento = forma;
+  if (sp.contaBancariaId) where.contaBancariaId = sp.contaBancariaId;
+  // Mês do ÚLTIMO reajuste: houve um reajuste aplicado (e não desfeito) no mês, e nenhum depois dele
+  const doReajuste = diasDoMes(sp.ultimoReajuste);
+  if (doReajuste) {
+    const noMes = periodoInstanteBR(...doReajuste)!;
+    const aplicado = { situacao: "APLICADO", desfeitoEm: null };
+    e.push({ reajustes: { some: { ...aplicado, data: noMes }, none: { ...aplicado, data: { gte: noMes.lt } } } });
+  }
+  // Mês de aniversário: o do reajuste, quando o contrato tem um próprio; sem ele, o mês do início (lib/contratos/reajuste)
+  const mes = Number(sp.aniversario);
+  if (Number.isInteger(mes) && mes >= 1 && mes <= 12) {
+    const ano = anoBR(agora), [antes, depois] = ANOS_DE_CONTRATO;
+    const inicios = Array.from({ length: antes + depois + 1 }, (_, i) => periodoDiaCivil(...diasDoMes(`${ano - antes + i}-${String(mes).padStart(2, "0")}`)!)!);
+    e.push({ OR: [{ reajusteMesAniversario: mes }, { reajusteMesAniversario: null, OR: inicios.map((dataInicio) => ({ dataInicio })) }] });
+  }
+  if (e.length) where.AND = e;
   const vigencia = periodoDiaCivil(sp.vigenciaInicio, sp.vigenciaFim);
   if (vigencia) where.dataInicio = vigencia;
   const minimoContrato = numeroDaUrl(sp.valorMin), maximoContrato = numeroDaUrl(sp.valorMax);
