@@ -144,20 +144,17 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: cadastro, orçamento e fa
 
   /* ───────── a despesa da OS ───────── */
 
-  it("39: despesa da OS: pergunta quem pagou, pede a foto e entra a aprovar", async () => {
+  it("39: despesa da OS: pergunta quem pagou, aceita a foto e entra a aprovar", async () => {
     const entrada = (f: string) => ({ os: daOs(f), valor: numero(f, /lan[cs]a (\d+)/), categoria: "ESTACIONAMENTO" });
     const faltou = await falta("39", "preparar_despesa_os", entrada);
     expect(faltou).toBe("Para preparar, falta quem pagou (Rafael Lima, com reembolso, ou a empresa). Pode informar?");
     const r = await completar("39", faltou, "foi o Rafael", "preparar_despesa_os", { ...entrada(falas("39")[0].texto), quemPagou: "COLABORADOR" });
     const p = r.propostas![0];
-    expect([p.titulo, p.comprovante]).toEqual(["Despesa da OS", "obrigatorio"]);
+    expect([p.titulo, p.comprovante]).toEqual(["Despesa da OS", "opcional"]);
     expect(p.linhas.map(limpa)).toEqual([
       "OS: OS-103, Hospital Santa Clara", expect.stringMatching(/^Visita: .+, 15\/12 às \d\d:\d\d$/), "Tipo: Estacionamento", "Valor: R$ 45,00", "Data: 15/12/2026", "Colaborador: Rafael Lima", "Quem pagou: Colaborador (reembolso)",
     ]);
     expect(p.avisos.map(limpa)).toEqual(["A OS já tem estacionamento de R$ 25,00 nesse dia, de Rafael Lima.", "Entra como a aprovar, em Despesas de campo."]);
-    // Sem a foto que a empresa exige, a rota recusa e o cartão continua valendo
-    const sem = await confirmar(p.token);
-    expect([sem.status, sem.texto]).toEqual([422, "A empresa pede o comprovante em toda despesa: anexe a foto do cupom."]);
     const ok = await confirmar(p.token, PNG);
     expect([ok.status, ok.texto, ok.href]).toEqual([200, "Despesa de R$ 45,00 lançada na OS-103, a aprovar.", "/ordens/o103"]);
     const d = await prisma.despesaCampo.findFirst({ where: { ordemServicoId: "o103", id: { not: "dc1" } }, include: { foto: true } });
@@ -166,9 +163,9 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: cadastro, orçamento e fa
     expect((await confirmar(p.token, PNG)).status).toBe(409);
   });
 
-  it("39: paga pela empresa: pede a conta quando há mais de uma; sem exigir foto, ela é opcional", async () => {
+  it("39: paga pela empresa: pede a conta quando há mais de uma; a foto é opcional mesmo com a exigência da foto, que é do app", async () => {
     await prisma.contaBancaria.createMany({ data: [{ id: "cb1", empresaId: "e1", nome: "Itaú" }, { id: "cb2", empresaId: "e1", nome: "Cartão Nubank", tipo: "CARTAO_CREDITO" }, { id: "cbx", empresaId: "e2", nome: "Itaú SIGILOSO" }] });
-    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { reembolsoConfig: { exigeFoto: false } } });
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { reembolsoConfig: { exigeFoto: true } } });
     const entrada = { os: "103", valor: 45, categoria: "ESTACIONAMENTO", quemPagou: "EMPRESA" };
     const a = await perguntar("lança 45 de estacionamento na OS-103, a empresa pagou", "preparar_despesa_os", entrada);
     expect(a.texto).toMatch(/^Para preparar, falta a conta ou o cartão que pagou \((Itaú, Cartão Nubank|Cartão Nubank, Itaú)\)\. Pode informar\?$/);

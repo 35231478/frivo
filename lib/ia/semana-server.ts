@@ -20,6 +20,7 @@ import type { PropostaIA } from "@/lib/ia/proposta";
 import { REQUISITOS_ACAO } from "@/lib/ia/requisitos-acao";
 import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
 import type { NivelAutonomia } from "@/lib/ia/autonomia";
+import { porNome } from "@/lib/ia/nomes-server";
 import { ehTecnico, escopoOs, lista, nomeCli, podeCtx, t, type ContextoIA, type ItemListaIA } from "@/lib/ia/base";
 import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import {
@@ -245,7 +246,7 @@ async function cartaoAgenda(ctx: ContextoIA): Promise<Montado | null> {
   const inicio = inicioDiaBR(a, m - 1, d);
   const fim = new Date(inicio.getTime() + DIAS_AGENDA * 86_400_000);
   const [tecnicos, visitas] = await Promise.all([
-    prisma.tecnico.findMany({ where: { empresaId: ctx.empresaId, ativo: true, tipo: "TECNICO_CAMPO" }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+    prisma.tecnico.findMany({ where: { empresaId: ctx.empresaId, ativo: true, tipo: "TECNICO_CAMPO" }, select: { id: true, nome: true } }).then((l) => l.sort(porNome)),
     prisma.atividadeOs.findMany({
       where: { empresaId: ctx.empresaId, status: { not: "CANCELADA" }, dataAgendada: { gte: inicio, lt: fim } },
       select: { dataAgendada: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } } },
