@@ -33,8 +33,6 @@ export interface DocumentoPdf {
   nomeArquivo: string;
 }
 
-/** O desenho da assinatura do cliente (PNG), já embutido no documento */
-
 /** Fundo e letra de cada serviço na tabela do cronograma (repete depois do 5º) */
 const TONS: { fundo: RGB; letra: RGB }[] = [
   { fundo: C.acentoClaro, letra: cor(acento.hover) },
