@@ -149,9 +149,9 @@ function StatusDaOs({ os }: { os: OrdemView }) {
   const selo = SELO_PRAZO[os.prazoSituacao];
   return (
     <span className="inline-flex flex-wrap items-center gap-1" data-status-lista={os.estagio} data-prazo-lista={os.prazoSituacao}>
-      {/* A19: com atividade correndo, o estado do app (ponto vivo e tempo) no lugar do selo do estágio */}
+      {/* A19: com atividade correndo, o estado do app (ponto vivo e tempo) no lugar do selo do estágio; sem largura, o tempo desce de linha em vez de invadir a Equipe */}
       {os.estagio === "EM_ANDAMENTO" && os.aoVivoDesde
-        ? <AndamentoAoVivo desde={os.aoVivoDesde} className="text-xs whitespace-nowrap" data-estagio={os.estagio} />
+        ? <AndamentoAoVivo desde={os.aoVivoDesde} className="text-xs whitespace-nowrap flex-wrap gap-y-0 max-w-full" data-estagio={os.estagio} />
         : <StatusPill tom={TOM_ESTAGIO_OS[os.estagio] ?? "previsto"} tamanho="sm" data-estagio={os.estagio}>{ROTULO_ESTAGIO[os.estagio] ?? os.estagio}</StatusPill>}
       {selo && <span className={cn(selo, "text-[11px] px-2")}>{os.prazoTexto}</span>}
       {/* O motivo da pausa quebra linha dentro da coluna em vez de invadir a do lado */}

@@ -250,8 +250,8 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
         </Cartao>
       </div>
     </div>
-    {/* Fixo no pé da janela, como no Field: salvar sem rolar até o fim */}
-    <div className="sticky bottom-0 z-20 mt-5 -mx-4 lg:-mx-6 -mb-6 px-4 lg:px-6 py-3 bg-white border-t border-surface-border flex flex-col sm:flex-row sm:items-center gap-3" data-rodape-editar-atividade>
+    {/* Fixo no pé da janela, como no Field: salvar sem rolar até o fim. As margens descontam as do painel (painel-os: p-4 sm:p-6 e a área segura) para encostar na borda */}
+    <div className="sticky bottom-[calc(-1rem-var(--area-segura-baixo))] sm:bottom-[calc(-1.5rem-var(--area-segura-baixo))] z-20 mt-5 -mx-4 sm:-mx-6 -mb-[calc(1rem+var(--area-segura-baixo))] sm:-mb-[calc(1.5rem+var(--area-segura-baixo))] px-4 sm:px-6 pt-3 pb-[calc(0.75rem+var(--area-segura-baixo))] bg-white border-t border-surface-border flex flex-col sm:flex-row sm:items-center gap-3" data-rodape-editar-atividade>
       {erro && (
         <div role="alert" className="flex items-start gap-2 text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2 min-w-0" data-erro-editar-atividade>
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden /> <span>{erro}</span>
