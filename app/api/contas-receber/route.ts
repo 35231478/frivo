@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
 import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
@@ -70,7 +71,13 @@ export async function POST(req: NextRequest) {
     if (motivo) return erroNoCampo("repeticao", motivo);
   }
 
-  const cliente = await prisma.cliente.findFirst({ where: { id: d.clienteId, empresaId }, select: { cpfCnpj: true } });
+  // Cadastro único, fase 2: quem ainda não é Cliente é conferido aqui (permissão no servidor, sem gravar); a etiqueta
+  // Cliente só é marcada depois das demais conferências, logo antes de gravar a conta
+  const escolha = await prepararEscolha(guard.session.user, "cliente", d.clienteId, "clienteId");
+  if (!escolha.ok) return escolha.resposta;
+  let cliente = escolha.paraConferir || !escolha.marca
+    ? await prisma.cliente.findFirst({ where: { id: escolha.paraConferir ?? d.clienteId, empresaId }, select: { cpfCnpj: true } })
+    : { cpfCnpj: null };
   if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
 
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>;
@@ -90,6 +97,14 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     if (e instanceof ErroRateio) return erroNoCampo("rateio", e.message);
     const r = respostaRefEmpresa(e); if (r) return r; throw e;
+  }
+  // Tudo conferido: o cadastro ganha a etiqueta Cliente (com a linha no Histórico) e a conta grava o cliente dele
+  if (escolha.marca) {
+    const g = await escolha.gravar();
+    if (!g.ok) return g.resposta;
+    d.clienteId = g.id ?? "";
+    cliente = await prisma.cliente.findFirst({ where: { id: d.clienteId, empresaId }, select: { cpfCnpj: true } });
+    if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
   }
 
   if (regra) {

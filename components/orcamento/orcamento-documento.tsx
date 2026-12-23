@@ -157,7 +157,7 @@ export interface OrcamentoDocumentoProps {
   cliente: {
     nome: string;
     nomeFantasia?: string | null;
-    cpfCnpj: string;
+    cpfCnpj: string | null;
     inscricaoEstadual?: string | null;
     contato?: string | null;
     email?: string | null;

@@ -51,6 +51,7 @@ beforeEach(() => {
     "GET /api/cadastros/categorias-financeiras": { status: 200, corpo: [] },
     // FIN-23: a troca de cliente pesquisa no cadastro (ClienteCombobox), não numa lista vinda da página
     "GET /api/clientes": { status: 200, corpo: CLIENTES },
+    "GET /api/escolha-cadastro?papel=cliente": { status: 200, corpo: CLIENTES.map((c) => ({ valor: c.id, nome: c.nome, tipo: "Cliente", falta: false })) },
     "PUT /api/contas-receber/": { status: 200, corpo: { ok: true } },
     "DELETE /api/contas-receber/": { status: 200, corpo: { ok: true } },
   };

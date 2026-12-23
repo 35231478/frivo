@@ -342,7 +342,7 @@ const linhasDe = (h: string, attr: string) => [...h.matchAll(new RegExp(`${attr}
 describe("listas renderizadas no servidor", () => {
   it("Clientes: página 2 de 25, total certo, ordenação, cartões no celular e busca ao vivo (sem formulário)", async () => {
     const h = await html(() => import("@/app/(dashboard)/clientes/page"), "pagina=2&por=25");
-    expect(h).toContain("Mostrando <span class=\"font-medium text-ink\">26–50</span> de <span class=\"font-medium text-ink\">60</span> clientes");
+    expect(h).toContain("Mostrando <span class=\"font-medium text-ink\">26–50</span> de <span class=\"font-medium text-ink\">60</span> cadastros"); // tela única (22/12)
     expect(linhasDe(h, "data-cartao")).toEqual(Array.from({ length: 25 }, (_, i) => `c${doisDig(i + 26)}`));
     expect(h).not.toContain("<form");
     expect(h).toContain("data-busca");
@@ -355,7 +355,7 @@ describe("listas renderizadas no servidor", () => {
     const h = await html(() => import("@/app/(dashboard)/clientes/page"), "busca=11222330");
     expect(linhasDe(h, "data-cartao")).toEqual(["c31"]);
     const v = await html(() => import("@/app/(dashboard)/clientes/page"), "busca=zzz");
-    expect(v).toContain("Nenhum cliente encontrado");
+    expect(v).toContain("Nenhum cadastro encontrado");
     expect(v).toContain("Nada combina com “zzz”");
     logar(permissoesTotais(), "e2");
     expect(linhasDe(await html(() => import("@/app/(dashboard)/clientes/page"), ""), "data-cartao")).toEqual(["cB"]);
