@@ -177,7 +177,7 @@ describe("exportação = mesmas colunas, lidas de volta (round-trip)", () => {
       { id: ID_P, codigo: 1, nome: "Gás R410A", descricao: "Cilindro; 11 kg", unidade: "kg", valorPadrao: "1250.5", estoqueMinimo: 2, uso: "MATERIAL", ativo: true },
       { id: ID_Q, codigo: 2, nome: "Filtro", descricao: null, unidade: "un", valorPadrao: null, estoqueMinimo: null, uso: "PECA", ativo: false },
     ],
-    servicos: [{ id: "cmservicoaaaaaaaaaa1", codigo: "LIMP01", nome: "Limpeza", descricao: "", unidade: "hora", valorPadrao: 80, codigoMunicipal: "1401", codigoLc116: "14.01", aliquotaISS: 2.5, ativo: true }],
+    servicos: [{ id: "cmservicoaaaaaaaaaa1", codigo: "LIMP01", nome: "Limpeza", descricao: "", unidade: "hora", valorPadrao: 80, tipo: "PRESTADO", valorCusto: 45, codigoMunicipal: "1401", codigoLc116: "14.01", aliquotaISS: 2.5, ativo: true }],
     fornecedores: [
       { id: "cmfornaaaaaaaaaaaaa1", nome: "Frigelar", documento: "11444777000161", telefone: "1133334444", email: "v@f.com", observacoes: null },
       { id: "cmfornbbbbbbbbbbbbb2", nome: "Posto sem CNPJ", documento: null, telefone: null, email: null, observacoes: "x" },
@@ -218,7 +218,7 @@ describe("exportação = mesmas colunas, lidas de volta (round-trip)", () => {
     const a = analisar([cab, gas], IMPORTACOES.produtos, ctx({ [`id:${ID_P}`]: ID_P, "cod:1": ID_P }));
     expect(a.linhas[0].dados).toMatchObject({ nome: "Gás R410A", descricao: "Cilindro; 11 kg", unidade: "kg", valorPadrao: 1250.5, estoqueMinimo: 2, uso: "MATERIAL" });
     const [, s] = linhasExportacao(IMPORTACOES.servicos, REG.servicos as any);
-    expect(s).toEqual(["LIMP01", "Limpeza", "", "Hora (h)", "80,00", "1401", "14.01", "2,5", "cmservicoaaaaaaaaaa1"]);
+    expect(s).toEqual(["LIMP01", "Limpeza", "", "Hora (h)", "80,00", "Prestado", "45,00", "1401", "14.01", "2,5", "cmservicoaaaaaaaaaa1"]);
     const [cc, c] = linhasExportacao(IMPORTACOES.clientes, REG.clientes as any, refs);
     const vc = Object.fromEntries(cc.map((k, i) => [k, c[i]]));
     expect(vc).toMatchObject({ tipo_pessoa: "Jurídica", segmento: "Saúde", origem: "Indicação", tabela_preco: "Tabela VIP", id_sistema: "cmclienteaaaaaaaaaa1", cnpj_cpf: "11.222.333/0001-81" });

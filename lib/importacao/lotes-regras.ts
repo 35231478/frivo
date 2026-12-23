@@ -129,7 +129,7 @@ export const NOMES_VINCULO: Record<string, string> = {
   // NF-e de produto (PR1): a regra fiscal feita só para o produto segura o desfazer
   regrasFiscais: "regras fiscais",
   // Frente F (compras e estoque): variações do produto, cotações e pedidos de compra recorrentes
-  variacoes: "variações do produto", recorrenciaCompraItens: "pedidos de compra recorrentes",
+  variacoes: "variações do produto", produtos: "produtos", servicos: "serviços", recorrenciaCompraItens: "pedidos de compra recorrentes",
   cotacoesCompra: "cotações de compra", recorrenciasCompra: "pedidos de compra recorrentes",
   // Leva campo T4 (item 16): o material padrão por equipamento do serviço (sugestão do app ao concluir)
   materiaisEquipamento: "material padrão por equipamento", servicoMateriaisEquipamento: "material padrão por equipamento de serviço",
