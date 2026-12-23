@@ -42,12 +42,27 @@ export function horasPartilhadas(alvos: readonly AtividadeHoras[], todas: readon
   return out;
 }
 
+/** O banco aceita 32 mil parâmetros por consulta, e os ids do lote vão na exclusão ("as outras") */
+const LOTE_ALVOS = 4000;
+
 /**
  * As horas de cada pessoa em cada atividade (chave `atividadeId|tecnicoId`), sem contar em dobro com as outras
  * atividades da mesma pessoa no mesmo período (de qualquer OS, também as em andamento).
  */
-export async function horasSemDobra(db: Db, empresaId: string, alvos: readonly AtividadeHoras[], agora: Date = new Date()): Promise<Map<string, number>> {
+export async function horasSemDobra(db: Db, empresaId: string, alvos: readonly AtividadeHoras[], agora: Date = new Date(), lote = LOTE_ALVOS): Promise<Map<string, number>> {
   const validas = alvos.filter((a) => a.iniciadaEm && a.concluidaEm && a.concluidaEm > a.iniciadaEm);
+  if (validas.length <= lote) return horasDoLote(db, empresaId, validas, agora);
+  // Período longo numa empresa grande: em partes, pela ordem do início. Cada parte lê as outras atividades que se
+  // cruzam com ela, inclusive as da parte vizinha: o resultado é o mesmo da conta inteira.
+  const ordenadas = [...validas].sort((a, b) => a.iniciadaEm!.getTime() - b.iniciadaEm!.getTime());
+  const out = new Map<string, number>();
+  for (let i = 0; i < ordenadas.length; i += lote) {
+    for (const [k, h] of await horasDoLote(db, empresaId, ordenadas.slice(i, i + lote), agora)) out.set(k, h);
+  }
+  return out;
+}
+
+async function horasDoLote(db: Db, empresaId: string, validas: readonly AtividadeHoras[], agora: Date): Promise<Map<string, number>> {
   const pessoas = [...new Set(validas.flatMap(pessoasDa))];
   if (!validas.length || !pessoas.length) return new Map();
   const de = new Date(Math.min(...validas.map((a) => a.iniciadaEm!.getTime())));
