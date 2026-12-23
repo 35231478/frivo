@@ -1,0 +1,67 @@
+"use client";
+
+import Link from "next/link";
+import { CalendarDays, Car, CircleParking, Route, Wrench } from "lucide-react";
+import type { ParamsUrl } from "@/lib/listagem";
+import { cn } from "@/lib/utils";
+import { PLANILHA } from "@/lib/planilha";
+import { TabelaPro } from "@/components/listagem/tabela-pro";
+import { hrefLista, textoHorasMin, type ListaVeiculo } from "@/lib/relatorios-operacional/abas";
+import type { LinhaVeiculoRelatorio, PainelVeiculos } from "@/lib/relatorios-operacional/veiculos-server";
+import { Bloco, CartaoNumero } from "./pecas";
+import { GraficoPontos } from "./grafico-pontos";
+
+const n = (v: number) => v.toLocaleString("pt-BR");
+
+export function AbaVeiculos({ painel, sp }: { painel: PainelVeiculos; sp: ParamsUrl }) {
+  const href = (lista: ListaVeiculo, r: { em?: string; veiculo?: string } = {}) => hrefLista("veiculos", sp, { lista, ...r });
+  const abrir = (l: LinhaVeiculoRelatorio, texto: string, rotulo: string) => (
+    <Link href={href("vei-usos", { veiculo: l.id })} prefetch={false} aria-label={`${rotulo} de ${l.placa}: ${texto}. Abrir a lista`} className="tabular-nums text-acento hover:underline">{texto}</Link>
+  );
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3" data-cartoes-relatorio>
+        <CartaoNumero id="vei-uso" rotulo="Em uso" valor={n(painel.emUso)} icone={Car} href={href("vei-uso")} dica="Usados no período: com atividade iniciada, deslocamento ou checklist do dia." />
+        <CartaoNumero id="vei-parados" rotulo="Sem uso" valor={n(painel.parados)} icone={CircleParking} href={href("vei-parados")} dica="Ativos e sem uso no período." />
+        <CartaoNumero id="vei-manutencao" rotulo="Em manutenção" valor={n(painel.manutencao)} icone={Wrench} href={href("vei-manutencao")} dica="Em manutenção hoje e sem uso no período." />
+        <CartaoNumero id="vei-todos" rotulo="Total de veículos" valor={n(painel.total)} icone={Car} href={href("vei-todos")} dica="O veículo inativo só conta se foi usado no período." />
+        <CartaoNumero id="vei-usos" rotulo="Dias de uso" valor={n(painel.usos)} icone={CalendarDays} href={href("vei-usos")} dica="Cada dia de cada veículo conta uma vez." />
+        <CartaoNumero longo id="vei-tempo" rotulo="Tempo percorrido" valor={textoHorasMin(painel.horas)} icone={Route} href={href("vei-usos")} dica="Do “A caminho” ao “Cheguei” das atividades com veículo. Deslocamentos simultâneos contam uma vez." />
+      </div>
+      <Bloco id="veiculos-dia" titulo="Histórico de uso" sub={painel.serie.porMes ? "Dias de uso por mês" : "Veículos usados por dia"} href={href("vei-usos")}>
+        <GraficoPontos serie={painel.serie} tipo="barras" nome={painel.serie.porMes ? "Dias de uso" : "Veículos"} formatar={n} hrefDe={(em) => href("vei-usos", { em })} />
+      </Bloco>
+      <div className="card overflow-hidden" data-bloco="tabela-veiculos">
+        {painel.veiculos.length === 0 ? <p className="py-12 text-center text-sm text-ink-muted" data-lista-vazia>Nenhum dado no período.</p> : (
+          <TabelaPro
+            tela="relatorio-veiculos"
+            barra={<span className="text-sm text-ink-muted">Uso por veículo</span>}
+            colunas={[
+              { id: "placa", titulo: "Placa", largura: 130, obrigatoria: true },
+              { id: "modelo", titulo: "Modelo", obrigatoria: true, classe: "truncate" },
+              { id: "dias", titulo: "Dias de uso", largura: 140, alinhar: "direita" },
+              { id: "tempo", titulo: "Tempo percorrido", largura: 170, alinhar: "direita" },
+            ]}
+            linhas={painel.veiculos.map((l) => ({
+              id: l.id, atributos: { "data-veiculo": l.id }, titulos: { modelo: l.modelo },
+              celulas: {
+                placa: <span className={PLANILHA.codigo}>{l.placa}</span>, modelo: <span className={cn(PLANILHA.nome, "truncate")}>{l.modelo}</span>,
+                dias: abrir(l, n(l.dias), "Dias de uso"), tempo: abrir(l, textoHorasMin(l.horas), "Tempo percorrido"),
+              },
+            }))}
+            cartoes={
+              <div className="p-3 grid grid-cols-1 gap-2">
+                {painel.veiculos.map((l) => (
+                  <Link key={l.id} href={href("vei-usos", { veiculo: l.id })} prefetch={false} className="card block p-3 hover:border-acento" data-cartao-veiculo={l.id}>
+                    <span className="flex justify-between gap-2"><span className="font-display font-semibold tabular-nums text-acento">{l.placa}</span><span className="text-sm tabular-nums text-ink">{n(l.dias)} {l.dias === 1 ? "dia" : "dias"}</span></span>
+                    <span className="flex justify-between gap-2 text-xs text-ink-muted mt-0.5"><span className="truncate">{l.modelo}</span><span className="tabular-nums whitespace-nowrap">{textoHorasMin(l.horas)}</span></span>
+                  </Link>
+                ))}
+              </div>
+            }
+          />
+        )}
+      </div>
+    </div>
+  );
+}

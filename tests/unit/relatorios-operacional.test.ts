@@ -10,6 +10,8 @@ import { montarPermissoes, permissoesTotais, PRESETS } from "@/lib/permissoes";
 import { hrefAba, hrefExportar, hrefLista, lerAba, textoHorasMin, textoMedia } from "@/lib/relatorios-operacional/abas";
 import { relatorioTabela, secoesAtividades, secoesColaboradores, textoPonto, tituloDaLista } from "@/lib/relatorios-operacional/tabelas";
 import { lerChaveForm, maximoDaPergunta, numeroDaResposta, percentualDosPontos, pontosDoPreenchimento, type CampoRelatorio } from "@/lib/relatorios-operacional/formularios";
+import { mesesDoPmoc } from "@/lib/relatorios-operacional/climatizacao";
+import { horasDosTrajetos } from "@/lib/relatorios-operacional/veiculos-server";
 import { eixoContagem } from "@/components/relatorios-operacional/grafico-pontos";
 
 const est = vi.hoisted(() => ({ user: null as any, qs: "" }));
@@ -21,7 +23,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/relatorios", useSearchParams: () => new URLSearchParams(est.qs),
 }));
 vi.mock("@/lib/relatorios-operacional/opcoes-server", () => ({
-  opcoesDoRelatorio: vi.fn(async () => ({ clientes: [{ value: "c1", label: "Hospital Fictício" }], colaboradores: [{ value: "t1", label: "Marta Fictícia" }], tipos: [{ value: "prev", label: "Preventiva" }], vendedores: [{ value: "uV", label: "Vera Fictícia" }], contratos: [{ value: "ct1", label: "CT-0001" }] })),
+  opcoesDoRelatorio: vi.fn(async () => ({ clientes: [{ value: "c1", label: "Hospital Fictício" }], colaboradores: [{ value: "t1", label: "Marta Fictícia" }], tipos: [{ value: "prev", label: "Preventiva" }], vendedores: [{ value: "uV", label: "Vera Fictícia" }], contratos: [{ value: "ct1", label: "CT-0001" }], veiculos: [{ value: "v1", label: "FIC0A01" }], categorias: [{ value: "PEDAGIO", label: "Pedágio" }] })),
   nomesDoRelatorio: vi.fn(async () => ({ cliente: null, colaborador: null, tipo: null, listaColab: "Marta Fictícia", listaTipo: null })),
 }));
 
@@ -76,6 +78,29 @@ vi.mock("@/lib/relatorios-operacional/ordens-server", () => ({
   })),
 }));
 
+vi.mock("@/lib/relatorios-operacional/veiculos-server", async (orig) => ({
+  ...(await orig<object>()),
+  painelVeiculos: vi.fn(async () => ({
+    emUso: 1, parados: 2, manutencao: 1, total: 4, usos: 3, horas: 110 + 20 / 60, serie: SERIE(1, 0),
+    veiculos: [{ id: "v1", placa: "FIC0A01", modelo: "Furgão fictício", status: "ATIVO", usado: true, dias: 3, horas: 110 + 20 / 60 }],
+  })),
+}));
+const SOMA = (quantas: number, valor: number) => ({ quantas, valor });
+vi.mock("@/lib/relatorios-operacional/despesas-server", () => ({
+  painelDespesasDaTela: vi.fn(async (_c: unknown, veOrcamentos: boolean) => ({
+    total: SOMA(4, 100.5), reembolsadas: SOMA(1, 30), pendentes: SOMA(2, 50.5), empresa: SOMA(1, 20), aguardando: 1, orcamentos: veOrcamentos ? { quantos: 1, valor: 80 } : null,
+    porTipo: [{ id: "PEDAGIO", nome: "Pedágio", quantas: 4, valor: 100.5 }], porColaborador: [{ id: "t1", nome: "Marta Fictícia", quantas: 4, valor: 100.5 }],
+  })),
+}));
+const LOCAL = (i: number) => ({ id: `un${i}`, cliente: "Hospital Fictício", local: `Bloco ${i}`, situacoes: { REALIZADA: 2, ATRASADA: i === 1 ? 1 : 0, NAO_REALIZADA: 0, PREVISTA: 0 } });
+vi.mock("@/lib/relatorios-operacional/climatizacao-server", () => ({
+  painelClimatizacao: vi.fn(async (_c: unknown, vePmoc: boolean) => ({
+    pmoc: vePmoc ? { meses: { de: "2026-12", ate: "2026-12" }, situacoes: { REALIZADA: 24, ATRASADA: 1, NAO_REALIZADA: 0, PREVISTA: 0 }, total: 25, percentual: 96, locais: Array.from({ length: 12 }, (_, i) => LOCAL(i + 1)) } : null,
+    retornos: 2, garantias: 1, retornoDias: 30, temTipos: true,
+    equipamentos: [{ id: "q1", nome: "Split da recepção", cliente: "Hospital Fictício", local: "Bloco 1", retornos: 2 }], tecnicos: [{ id: "t1", nome: "Marta Fictícia", quantas: 1 }],
+  })),
+}));
+
 const pagina = async (qs = "") => {
   est.qs = qs;
   const { default: Pagina } = await import("@/app/(dashboard)/relatorios/page");
@@ -91,7 +116,7 @@ describe("Relatórios do Operacional: a página", () => {
   it("as abas na ordem do Field, os botões e o período aberto nos últimos 7 dias", async () => {
     const html = await pagina();
     const abas = pedaco(html, "data-faixa-abas", "data-barra-periodo");
-    expect(texto(abas.slice(abas.indexOf(">") + 1)).trim()).toMatch(/^Atividades Avaliações Colaboradores Formulários Pontuação de formulários Mapa de calor Orçamentos Ordens de serviço Prazos/);
+    expect(texto(abas.slice(abas.indexOf(">") + 1)).trim()).toMatch(/^Atividades Avaliações Colaboradores Formulários Pontuação de formulários Mapa de calor Orçamentos Ordens de serviço Prazos Veículos Despesas Climatização/);
     expect(links(abas)).toContain("/relatorios?aba=prazos");
     for (const b of ['data-exportar="pdf"', 'data-exportar="xlsx"', "data-atualizar"]) expect(html).toContain(b);
     expect(texto(html)).toContain("Últimos 7 dias");
@@ -314,5 +339,74 @@ describe("Relatórios: Orçamentos, Ordens de serviço e Prazos", () => {
   it("aberta pelos Relatórios do Financeiro, a seta volta para eles", async () => {
     expect(await pagina("aba=ordens&voltar=relatorios")).toContain("data-voltar=");
     expect(await pagina("aba=ordens")).not.toContain("data-voltar=");
+  });
+});
+
+describe("Relatórios: Veículos, Despesas e Climatização", () => {
+  const q = (href: string) => Object.fromEntries(new URLSearchParams(href.split("?")[1]));
+  const cartoes = (html: string) => [...html.matchAll(/data-cartao="([\w-]+)"/g)].map((m) => m[1]);
+  const daLista = (html: string, lista: string) => links(html).map(q).filter((l) => l.lista === lista);
+
+  it("Veículos: cada cartão, o dia do gráfico e o veículo abrem a lista, com os filtros da tela", async () => {
+    const html = await pagina("aba=veiculos&veiculoId=v1&periodo=30d");
+    expect(cartoes(html)).toEqual(["vei-uso", "vei-parados", "vei-manutencao", "vei-todos", "vei-usos", "vei-tempo"]);
+    for (const c of ["vei-uso", "vei-parados", "vei-manutencao", "vei-todos", "vei-usos"]) expect(q(links(pedaco(html, `data-cartao="${c}"`))[0])).toEqual({ aba: "veiculos", lista: c, veiculoId: "v1", periodo: "30d" });
+    expect(daLista(html, "vei-usos").filter((l) => l.em).map((l) => l.em)).toEqual(["2026-12-22"]);
+    expect(daLista(html, "vei-usos").filter((l) => l.veiculo).every((l) => l.veiculo === "v1")).toBe(true);
+    expect(texto(html)).toContain("110h 20min");
+    expect(texto(html)).toContain("Veículo: FIC0A01");
+  });
+
+  it("Despesas: os totais em reais, o tipo e o colaborador abrem a lista", async () => {
+    const html = await pagina("aba=despesas");
+    expect(cartoes(html)).toEqual(["des-total", "des-pendentes", "des-reembolsadas", "des-empresa", "orc-despesas"]);
+    for (const c of cartoes(html)) expect(q(links(pedaco(html, `data-cartao="${c}"`))[0])).toEqual({ aba: "despesas", lista: c });
+    expect(daLista(html, "des-total").filter((l) => l.cat || l.colab).map((l) => l.cat ?? l.colab)).toEqual(["PEDAGIO", "t1"]);
+    expect(texto(html)).toMatch(/R\$\s?50,50\s+2 despesas, 1 a aprovar/);
+  });
+
+  it("Climatização: o PMOC por situação e por local, os equipamentos e os técnicos abrem a lista; o zerado não é link", async () => {
+    const html = await pagina("aba=climatizacao&clienteId=c1");
+    expect(cartoes(html)).toEqual(["pmoc-REALIZADA", "pmoc-ATRASADA", "pmoc-NAO_REALIZADA", "pmoc-PREVISTA"]);
+    const pmoc = daLista(html, "pmoc");
+    expect(pmoc.every((l) => l.clienteId === "c1")).toBe(true);
+    expect(pmoc.filter((l) => l.local && l.sit === "ATRASADA").map((l) => l.local)).toEqual(expect.arrayContaining(["un1"]));
+    expect(pmoc.some((l) => l.local && l.sit === "NAO_REALIZADA")).toBe(false);
+    expect(new Set(pmoc.map((l) => l.local).filter(Boolean)).size).toBe(10);
+    expect(texto(html)).toContain("Mostrar os 12 locais");
+    expect(texto(html)).toContain("dez/2026 · 25 manutenções · 96% cumprido");
+    expect(daLista(html, "retornos").some((l) => l.equip === "q1")).toBe(true);
+    expect(daLista(html, "garantias").some((l) => l.colab === "t1")).toBe(true);
+  });
+
+  it("sem a permissão ou com o módulo desligado: sem Veículos e Despesas, sem reais e sem o PMOC, nem pelo endereço", async () => {
+    const admin = est.user, sem = { ...admin, role: "OPERADOR", permissoes: montarPermissoes({ relatorios: ["visualizar"], ordens: ["visualizar"] }) };
+    for (const preparar of [() => { est.user = sem; }, () => { est.user = admin; est2.comOrcamentos = false; }]) {
+      preparar();
+      const abas = texto(pedaco(await pagina(), "data-faixa-abas", "data-barra-periodo"));
+      expect(abas).not.toMatch(/Veículos|Despesas/);
+      expect(abas).toContain("Climatização");
+      const clima = await pagina("aba=climatizacao");
+      expect(clima).not.toContain('data-bloco="pmoc"');
+      expect(clima).toContain('data-bloco="equipamentos-retorno"');
+      for (const qs of ["aba=veiculos", "aba=despesas", "aba=climatizacao&lista=pmoc", "aba=atividades&lista=des-total", "aba=atividades&lista=vei-todos", "aba=climatizacao&lista=orc-despesas"]) await expect(pagina(qs), qs).rejects.toThrow("redirect /sem-permissao");
+    }
+  });
+
+  it("quem vê o Financeiro e não vê orçamentos: as despesas abrem, sem o total dos orçamentos", async () => {
+    est.user = { ...est.user, role: "OPERADOR", permissoes: montarPermissoes({ relatorios: ["visualizar"], financeiro: ["visualizar"] }) };
+    expect(cartoes(await pagina("aba=despesas"))).toEqual(["des-total", "des-pendentes", "des-reembolsadas", "des-empresa"]);
+    await expect(pagina("aba=despesas&lista=orc-despesas")).rejects.toThrow("redirect /sem-permissao");
+  });
+
+  it("as regras: o deslocamento simultâneo conta uma vez, e o PMOC é por mês", () => {
+    const h = 3_600_000;
+    expect(horasDosTrajetos([])).toBe(0);
+    expect(horasDosTrajetos([[2 * h, 4 * h], [0, 3 * h], [5 * h, 6 * h], [5 * h, 5.5 * h]])).toBe(5);
+    const agora = new Date("2026-12-23T12:00:00Z");
+    expect(mesesDoPmoc({ de: "2026-12-17", ate: "2026-12-23" }, agora)).toEqual({ de: "2026-12", ate: "2026-12" });
+    expect(mesesDoPmoc({ de: "2026-11-28", ate: "2026-12-04" }, agora)).toEqual({ de: "2026-12", ate: "2026-12" });
+    expect(mesesDoPmoc({ de: "2026-10-01", ate: "2026-12-31" }, agora)).toEqual({ de: "2026-10", ate: "2026-12" });
+    expect(mesesDoPmoc(null, agora)).toEqual({ de: null, ate: "2026-12" });
   });
 });
