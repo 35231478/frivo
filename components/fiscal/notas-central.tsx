@@ -287,7 +287,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
             </ul>
             {dados.notas.length === 0 && <div className="md:hidden">{vazia}</div>}
 
-        {!dados.emAberto && dados.notas.length > 0 && (
+        {dados.notas.length > 0 && (
           <PainelTotais unidade={["nota", "notas"]}
             periodo={{
               rotulo: filtros.periodo.rotulo, subtitulo: filtros.periodo.rotulo,

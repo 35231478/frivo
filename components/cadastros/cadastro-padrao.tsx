@@ -858,8 +858,9 @@ function FormularioCadastro({
   const mudou = !!editando && def.campos.some((c) => (form[c.key] ?? "") !== (item ? valorParaForm(c, item[c.key]) : vazioParaForm(def, c)));
   const fechar = useFecharComPergunta(!!def.perguntarAoFechar && mudou, onFechar);
   const tituloForm = item ? `Editar ${item.nome}` : origem ? `Clonar ${origem.nome}` : `Nov${def.feminino ? "a" : "o"} ${def.singular}`;
-  // Com o "Salvar e criar outro", no celular o Cancelar fica no X do topo (os três não cabem numa linha)
-  const cancelar = <Button type="button" variant="secondary" onClick={() => void fechar()} className={!item && onSalvoContinuar ? "hidden sm:inline-flex" : undefined} data-cancelar-gaveta data-cancelar-janela={telaCheia ? "" : undefined}>Cancelar</Button>;
+  // Gaveta: Fechar à esquerda (decisão do Edione); janela do financeiro: Cancelar, como no Conta Azul. Com o "Salvar e
+  // criar outro", no celular ele fica no X do topo (os três não cabem numa linha)
+  const cancelar = <Button type="button" variant="secondary" onClick={() => void fechar()} className={cn(!telaCheia && "mr-auto", !item && onSalvoContinuar && "hidden sm:inline-flex")} data-cancelar-gaveta data-cancelar-janela={telaCheia ? "" : undefined}>{telaCheia ? "Cancelar" : "Fechar"}</Button>;
   const gravar = <Button type="button" loading={salvando} onClick={() => void salvar()}><Check className="w-4 h-4" /> Salvar</Button>;
   // "Salvar e criar outro" na seta do Salvar (só no novo)
   const salvarTudo = !item && onSalvoContinuar ? (
