@@ -392,7 +392,11 @@ describe.skipIf(!URL_PG)("saídas: contas a receber, contas a pagar e faturas (P
       expect([p.saldo, p.dias], k).toEqual([e[2], e[3]]);
     }
     const plan = csvInadimplentes(a.clientes).split("\n").slice(1).map((l) => l.split(";"));
-    expect(Math.round(plan.reduce((s, l) => s + num(l[6]), 0) * 100) / 100).toBe(1985.39);
+    const somaDe = (ls: string[][]) => Math.round(ls.reduce((s, l) => s + num(l[6]), 0) * 100) / 100;
+    // As parcelas, o "Total" e a soma dos totais por faixa de atraso: três vezes o mesmo número
+    expect(somaDe(plan.filter((l) => l[1]))).toBe(1985.39);
+    expect(num(plan.find((l) => l[0] === "Total")![6])).toBe(1985.39);
+    expect(somaDe(plan.filter((l) => l[0].startsWith("Total ")))).toBe(1985.39);
     const doB = a.clientes.find((c: any) => c.nome === "Hotel Fictício");
     expect(texto(mensagemLembreteCliente({ parcelas: doB.parcelas, formatar: formatarMoeda }))).toContain("Total em aberto: R$ 1.300,72");
 

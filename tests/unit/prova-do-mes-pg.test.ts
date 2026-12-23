@@ -1,0 +1,313 @@
+/**
+ * A PROVA DO MÊS na base de demonstração (docs/financeiro/diferencas-de-regra.md): a empresa de demonstração
+ * (scripts/vendas/seed-demo.ts), completada com estorno, desconto, juros, multa, tarifa, perda, renegociação, rateio,
+ * retenção, cartão, transferência, conta inativada, OS com material e comissão, obra, contrato com reajuste e folha.
+ * De cada mês, cada número é calculado direto no banco, com SQL próprio, e comparado em todas as telas em que aparece.
+ * "Hoje" é 22/12/2026. PROVA_SAIDA=arquivo.md grava a tabela.
+ *   PG_TESTE_URL="postgresql://…" npx vitest run tests/unit/prova-do-mes-pg
+ */
+import { writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { permissoesTotais } from "@/lib/permissoes";
+import { URL_PG, bancoDeTeste } from "../util/modulos-pg";
+
+const sessao = vi.hoisted(() => ({ atual: null as any, portal: null as any }));
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+vi.mock("@/lib/auth-portal", () => ({ getPortalSession: vi.fn(async () => sessao.portal) }));
+vi.mock("@/lib/portal-server", async (orig) => ({
+  ...(await orig<typeof import("@/lib/portal-server")>()),
+  requirePortalSession: vi.fn(async () => sessao.portal),
+}));
+vi.setConfig({ testTimeout: 120_000 });
+
+const RAIZ = path.resolve(__dirname, "../..");
+const HOJE = "2026-12-22";
+/** Meses com a demonstração (desde julho) e com a conferência (outubro a dezembro); janeiro é só o que vai vencer */
+const MESES = ["2026-08", "2026-10", "2026-11", "2026-12", "2027-01"] as const;
+const LADOS = ["receber", "pagar"] as const;
+const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
+const soma = (vs: readonly unknown[]) => r2(vs.reduce<number>((s, v) => s + Number(v ?? 0), 0));
+const dia = (d: string) => new Date(`${d}T00:00:00.000Z`);
+
+const banco = bancoDeTeste("teste_prova_mes");
+
+describe.skipIf(!URL_PG)("a prova do mês na base de demonstração (PostgreSQL real)", () => {
+  let prisma: any, E = "", U = "", agora: Date, cliente = "";
+  const tabela: [string, string, number, string[]][] = [];
+
+  /** Compara o número do banco com o de cada tela e guarda a linha da tabela */
+  const conferir = (mes: string, numero: string, certo: number, telas: Record<string, number>) => {
+    for (const [tela, v] of Object.entries(telas)) expect.soft(r2(v), `${numero} de ${mes} em ${tela}`).toBe(certo);
+    tabela.push([mes, numero, certo, Object.keys(telas)]);
+  };
+  const sql = async (texto: string, ...p: unknown[]) => r2(Number((await prisma.$queryRawUnsafe(texto, ...p))[0].v ?? 0));
+  const pagina = async (nome: string, sp: object) => {
+    const mod = nome === "contas-receber" ? await import("@/app/(dashboard)/financeiro/contas-receber/page") : await import("@/app/(dashboard)/financeiro/contas-pagar/page");
+    return ((await (mod.default as any)({ searchParams: Promise.resolve(sp) })) as any).props;
+  };
+  const doMes = (coluna: string, mes: string) => `to_char(${coluna}, 'YYYY-MM') = '${mes}'`;
+
+  beforeAll(async () => {
+    prisma = await banco.subir();
+    const { AGORA_CONFERENCIA, montarEmpresaConferencia, montarOperacaoConferencia } = await import("./helpers/empresa-conferencia");
+    agora = AGORA_CONFERENCIA;
+    execFileSync(path.join(RAIZ, "node_modules/.bin/vite-node"), ["--config", "vitest.config.ts", "scripts/vendas/seed-demo.ts"], {
+      cwd: RAIZ, stdio: "pipe",
+      env: { ...process.env, RELOGIO_FIXO: agora.toISOString(), NODE_OPTIONS: `--require ${path.join(RAIZ, "tests/util/relogio-fixo.cjs")}` },
+    });
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(agora);
+    E = (await prisma.empresa.findFirstOrThrow({ select: { id: true } })).id;
+    U = (await prisma.usuario.findFirstOrThrow({ where: { empresaId: E, role: "ADMIN" }, select: { id: true } })).id;
+    sessao.atual = { user: { id: U, name: "Gestora", email: "g@ficticio.test", empresaId: E, role: "ADMIN", permissoes: permissoesTotais(), tecnicoId: null } };
+    await montarEmpresaConferencia(prisma, { empresaId: E, usuarioId: U });
+    await montarOperacaoConferencia(prisma, { empresaId: E, usuarioId: U, prefixo: "op" });
+
+    // Conta inativada: recebeu 700,00 e pagou 200,00 em novembro, passou os 500,00 para o banco e foi encerrada
+    const { registrarRecebimento } = await import("@/lib/financeiro/parcelas-server");
+    const { registrarPagamentoPagar } = await import("@/lib/financeiro/pagamento-pagar-server");
+    const { criarTransferencia } = await import("@/lib/financeiro/transferencias-server");
+    const { bloqueioSaldoAoInativar } = await import("@/lib/financeiro/inativar-conta-server");
+    cliente = `${E}-hotel`;
+    await prisma.contaBancaria.create({ data: { id: "velha", empresaId: E, nome: "Conta encerrada", tipo: "CONTA_CORRENTE", saldoInicial: 0, saldoInicialEm: dia("2026-10-01") } });
+    const base = { empresaId: E, dataVencimento: dia("2026-11-18"), dataCompetencia: dia("2026-11-18"), contaBancariaId: "velha" };
+    await prisma.contaReceber.create({ data: { ...base, id: "cr-velha", numero: "CR-VELHA", clienteId: cliente, descricao: "Recebida na conta encerrada", valor: 700, status: "A_RECEBER", categoriaId: `${E}-manutencao` } });
+    await prisma.contaPagar.create({ data: { ...base, id: "cp-velha", numero: "CP-VELHA", fornecedor: "Fornecedor Fictício", descricao: "Paga na conta encerrada", valorTotal: 200, saldoRestante: 200, status: "PENDENTE", categoriaId: `${E}-escritorio` } });
+    await prisma.$transaction((tx: any) => registrarRecebimento(tx, { empresaId: E, contaId: "cr-velha", data: dia("2026-11-18"), origem: "MANUAL", usuarioId: U, contaBancariaId: "velha" }));
+    await prisma.$transaction((tx: any) => registrarPagamentoPagar(tx, { empresaId: E, contaId: "cp-velha", pagamento: { valor: 200, dataPagamento: dia("2026-11-19"), contaBancariaId: "velha", usuarioId: U } }));
+    expect(await bloqueioSaldoAoInativar(E, "velha", agora)).toContain("500,00");
+    expect((await criarTransferencia(E, U, { contaOrigemId: "velha", contaDestinoId: `${E}-banco`, descricao: "Encerramento", observacao: null, data: "2026-11-20", valor: 500 } as any, agora, prisma)).ok).toBe(true);
+    expect(await bloqueioSaldoAoInativar(E, "velha", agora)).toBeNull();
+    await prisma.contaBancaria.update({ where: { id: "velha" }, data: { ativo: false } });
+
+    // Data de previsão em outro mês: vence em dezembro, prevista para janeiro
+    await prisma.contaReceber.create({ data: { empresaId: E, clienteId: cliente, numero: "CR-PREV", descricao: "Prometida para janeiro", valor: 1111.11, status: "A_RECEBER", dataVencimento: dia("2026-12-28"), previsaoRecebimento: dia("2027-01-08"), dataCompetencia: dia("2026-12-28") } });
+    await prisma.contaPagar.create({ data: { empresaId: E, numero: "CP-PREV", fornecedor: "Fornecedor Fictício", descricao: "Combinada para janeiro", valorTotal: 222.22, saldoRestante: 222.22, status: "PENDENTE", dataVencimento: dia("2026-12-29"), previsaoPagamento: dia("2027-01-09"), dataCompetencia: dia("2026-12-29") } });
+  }, 300_000);
+
+  afterAll(async () => {
+    vi.useRealTimers();
+    if (process.env.PROVA_SAIDA) {
+      const brl = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      writeFileSync(process.env.PROVA_SAIDA, ["| Mês | Número | Valor | Onde foi conferido |", "|---|---|---:|---|", ...tabela.map(([m, n, v, t]) => `| ${m} | ${n} | ${brl(v)} | ${t.join(", ")} |`)].join("\n") + "\n");
+    }
+    await banco.descer();
+  });
+
+  it("o que entrou e o que saiu, pela data da baixa", async () => {
+    const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
+    const { fluxoDiarioDaEmpresa, fluxoMensalDaEmpresa, analiseCategoriasDaEmpresa } = await import("@/lib/financeiro/fluxo-caixa-server");
+    const { categoriasMensalDaEmpresa } = await import("@/lib/financeiro/categorias-mensal-server");
+    const { baixasDaEmpresa } = await import("@/lib/financeiro/baixas-server");
+    const { relacaoContasDaEmpresa } = await import("@/lib/financeiro/relacao-contas-server");
+    const { dreDaEmpresa } = await import("@/lib/financeiro/dre-server");
+    const { resumoFinanceiro } = await import("@/lib/financeiro-server");
+    const painel: any = await resumoFinanceiro(E);
+    const mensal = (await fluxoMensalDaEmpresa(E, { ano: "2026" }, agora)).meses;
+    const caixa: any[] = (await dreDaEmpresa(E, "caixa", { ano: "2026" }, agora)).linhas;
+    for (const mes of MESES.filter((m) => m < "2027")) {
+      const i = Number(mes.slice(5)) - 1;
+      const certo = {
+        receber: await sql(`SELECT sum(r.valor + r.juros_multa - r.desconto - r.tarifa) v FROM conta_receber_recebimentos r WHERE r.empresa_id = $1 AND r.estornado_em IS NULL AND ${doMes("r.data", mes)}`, E),
+        pagar: await sql(`SELECT sum(p.valor) v FROM pagamentos_conta_pagar p JOIN contas_pagar c ON c.id = p.conta_pagar_id WHERE c.empresa_id = $1 AND p.estornado_em IS NULL AND ${doMes("p.data_pagamento", mes)}`, E),
+      };
+      const e = await extratoDaEmpresa(E, { mes }, agora);
+      const diario = await fluxoDiarioDaEmpresa(E, { mes }, agora);
+      const aberto = (tipo: string) => soma(e.linhas.filter((l) => l.situacao === "EM_ABERTO" && l.tipo === tipo).map((l) => l.valor));
+      const analise = await analiseCategoriasDaEmpresa(E, { mes }, agora);
+      const grafico = async (tipo: string) => (await categoriasMensalDaEmpresa(E, { tipo, ano: "2026", de: "2026-01-01", ate: "2026-12-31" }, agora)).meses.find((m: any) => m.mes === mes)!.total;
+      const doPainel = painel.meses.find((m: any) => m.ref === mes);
+      for (const lado of LADOS) {
+        const entrada = lado === "receber";
+        const baixas = (await baixasDaEmpresa(E, { mes, lado } as any, LADOS, agora) as any).total.liquido;
+        const rel: any = await relacaoContasDaEmpresa(E, { mes, filtro: "baixa", lados: [lado], ocultos: [], ordem: undefined } as any, agora);
+        conferir(mes, entrada ? "Recebido no mês" : "Pago no mês", certo[lado], {
+          Extrato: entrada ? e.totais.receitasRealizadas.v : e.totais.despesasRealizadas.v,
+          "Fluxo diário": (entrada ? diario.totais.recebimentos : diario.totais.pagamentos) - aberto(entrada ? "ENTRADA" : "SAIDA"),
+          "Fluxo mensal": mensal[i][entrada ? "recebimentos" : "pagamentos"].realizado,
+          "Análise por categoria": soma((entrada ? analise.receitas : analise.despesas).map((c: any) => c.valor)),
+          "Categorias por mês": await grafico(entrada ? "receitas" : "despesas"),
+          "Análise de baixas": Number(baixas),
+          "Relação de contas (baixa)": Math.abs(rel.total.baixado) / 100,
+          ...(doPainel && { "Painel financeiro": entrada ? doPainel.entradas : doPainel.saidas }),
+        });
+      }
+      conferir(mes, "Resultado de caixa", r2(certo.receber - certo.pagar), {
+        "Visão de caixa": (caixa.find((l) => (l.secao?.id ?? l.id) === "RESULTADO_LIQUIDO").secao ?? caixa.find((l) => l.id === "RESULTADO_LIQUIDO")).valores[i],
+      });
+    }
+  });
+
+  it("o que vence no mês: em aberto, baixado e total", async () => {
+    const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
+    const { relacaoContasDaEmpresa } = await import("@/lib/financeiro/relacao-contas-server");
+    const { posicaoDaEmpresa } = await import("@/lib/financeiro/posicao-contas-server");
+    const { resumoFinanceiro } = await import("@/lib/financeiro-server");
+    const { dadosReceberPagar } = await import("@/lib/dashboard/visao-geral-server");
+    const { inadimplentesDaEmpresa } = await import("@/lib/financeiro/inadimplentes-server");
+    const abertoSql = {
+      receber: (onde: string) => sql(`SELECT sum(valor - valor_recebido) v FROM contas_receber WHERE empresa_id = $1 AND excluida_em IS NULL AND status IN ('PREVISTO','A_RECEBER','ATRASADO') AND ${onde}`, E),
+      pagar: (onde: string) => sql(`SELECT sum(saldo_restante) v FROM contas_pagar WHERE empresa_id = $1 AND status IN ('PENDENTE','PAGO_PARCIAL','VENCIDO') AND ${onde}`, E),
+    };
+    const painel: any = await resumoFinanceiro(E);
+    const inicio: any = await dadosReceberPagar(E, { receber: true }, agora);
+    for (const mes of MESES) for (const lado of LADOS) {
+      const certo = await abertoSql[lado](doMes("data_vencimento", mes));
+      const rotulo = lado === "receber" ? "A receber em aberto" : "A pagar em aberto";
+      const lista = await pagina(`contas-${lado}`, { mes });
+      const e = await extratoDaEmpresa(E, { mes, tipo: lado === "receber" ? "RECEITA" : "DESPESA" }, agora);
+      const p: any = (await posicaoDaEmpresa(E, { mes, lado }, LADOS, agora)).total;
+      const rel: any = await relacaoContasDaEmpresa(E, { mes, filtro: "vencimento", lados: [lado], ocultos: [] } as any, agora);
+      const noExtrato = soma(e.visiveis.filter((l) => !l.realizada && l.contaId).map((l) => l.valor));
+      conferir(mes, rotulo, certo, {
+        [`Contas a ${lado}`]: lista.resumo.VENCIDO.v + lista.resumo.VENCE_HOJE.v + lista.resumo.A_VENCER.v, "Extrato": noExtrato,
+        "Posição de contas": p.emAberto, "Relação de contas": Math.abs(rel.total.emAberto) / 100,
+        ...(mes === HOJE.slice(0, 7) && { "Painel financeiro": lado === "receber" ? painel.aReceberMes.contas : painel.aPagarMes.valor }),
+      });
+    }
+    for (const lado of LADOS) {
+      const vencido = await abertoSql[lado](`${lado === "receber" ? "status <> 'PREVISTO' AND " : ""}data_vencimento::date < '${HOJE}'`);
+      const p: any = (await posicaoDaEmpresa(E, { lado }, LADOS, agora)).total;
+      const lista = await pagina(`contas-${lado}`, { periodo: "todos" });
+      conferir("hoje", lado === "receber" ? "Vencido a receber" : "Vencido a pagar", vencido, {
+        [`Contas a ${lado}`]: lista.resumo.VENCIDO.v, "Posição de contas": p.vencido, "Painel inicial": inicio[lado].vencidos.valor,
+        "Painel financeiro": lado === "receber" ? painel.vencidoReceber.valor : painel.pagasVencidas.valor,
+        ...(lado === "receber" && { Inadimplentes: (await inadimplentesDaEmpresa(E, agora)).total }),
+      });
+    }
+  });
+
+  it("o previsto, pela data de previsão (sem ela, a de vencimento), pelo valor da conta", async () => {
+    const { fluxoMensalDaEmpresa, analiseCategoriasDaEmpresa } = await import("@/lib/financeiro/fluxo-caixa-server");
+    for (const mes of MESES) {
+      const m = (await fluxoMensalDaEmpresa(E, { ano: mes.slice(0, 4) }, agora)).meses[Number(mes.slice(5)) - 1];
+      const a = await analiseCategoriasDaEmpresa(E, { mes, lado: "previsto" }, agora);
+      const ultimo = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5)), 0)).toISOString().slice(0, 10);
+      const faixa = { periodo: "todos", prevDe: `${mes}-01`, prevAte: ultimo };
+      const [cr, cp] = [await pagina("contas-receber", faixa), await pagina("contas-pagar", faixa)];
+      // A lista mostra também a conta dada como perda, que não é mais dinheiro esperado
+      const perdidas = (await pagina("contas-receber", { ...faixa, card: "PERDA" })).totalFiltrado;
+      const receber = await sql(`SELECT sum(valor) v FROM contas_receber WHERE empresa_id = $1 AND excluida_em IS NULL AND status IN ('PREVISTO','A_RECEBER','ATRASADO','RECEBIDO') AND ${doMes("coalesce(previsao_recebimento, data_vencimento)", mes)}`, E);
+      const pagar = await sql(`SELECT sum(valor_total) v FROM contas_pagar WHERE empresa_id = $1 AND status <> 'CANCELADO' AND ${doMes("coalesce(previsao_pagamento, data_vencimento)", mes)}`, E);
+      conferir(mes, "Recebimentos previstos", receber, { "Fluxo mensal": m.recebimentos.previsto, "Análise por categoria": soma(a.receitas.map((c) => c.valor)), "Contas a receber (previsão)": cr.totalFiltrado - perdidas });
+      conferir(mes, "Pagamentos previstos", pagar, { "Fluxo mensal": m.pagamentos.previsto, "Análise por categoria": soma(a.despesas.map((c) => c.valor)), "Contas a pagar (previsão)": cp.totalFiltrado });
+    }
+  });
+
+  it("a competência: vendas, encargos na data da baixa, perda na data da marcação e o resultado da DRE", async () => {
+    const { competenciaDaEmpresa } = await import("@/lib/financeiro/competencia-server");
+    const { dreDaEmpresa } = await import("@/lib/financeiro/dre-server");
+    const { dreCentrosDaEmpresa } = await import("@/lib/financeiro/dre-centros-server");
+    const { analiseCentrosDaEmpresa } = await import("@/lib/financeiro/centros-analise-server");
+    const { dadosFaturamento } = await import("@/lib/dashboard/visao-geral-server");
+    const linhas: any[] = (await dreDaEmpresa(E, "competencia", { ano: "2026" }, agora)).linhas;
+    const dre = (id: string, i: number) => (linhas.find((l) => (l.secao?.id ?? l.id) === id).secao ?? linhas.find((l) => l.id === id)).valores[i];
+    const vendas = await dadosFaturamento(E, agora);
+    for (const mes of MESES.filter((m) => m < "2027")) {
+      const i = Number(mes.slice(5)) - 1;
+      // O lançamento parcelado conta uma vez, no mês dele, pela soma das parcelas que valem; a renegociação não é venda
+      const quando = "coalesce(c.data_competencia, CASE WHEN c.ref_ano IS NOT NULL AND c.ref_mes IS NOT NULL THEN make_date(c.ref_ano, c.ref_mes, 1) END, c.data_vencimento, c.criado_em)";
+      const receitas = await sql(`SELECT sum(c.valor - coalesce((SELECT sum(x.valor) FROM contas_receber x WHERE x.lancamento_id = c.id AND x.status = 'CANCELADO'), 0)) v
+        FROM contas_receber c WHERE c.empresa_id = $1 AND c.excluida_em IS NULL AND c.status <> 'CANCELADO' AND c.lancamento_id IS NULL AND ${doMes(quando, mes)}
+          AND NOT EXISTS (SELECT 1 FROM contas_receber o WHERE o.renegociada_em_id = c.id)`, E);
+      // O juros e o desconto do pagamento já mudaram o total da conta: voltam para o valor do lançamento
+      const despesas = await sql(`SELECT sum(c.valor_total - coalesce((SELECT sum(coalesce(p.juros_multa, 0) - p.desconto) FROM pagamentos_conta_pagar p WHERE p.conta_pagar_id = c.id AND p.estornado_em IS NULL), 0)) v
+        FROM contas_pagar c LEFT JOIN contas_pagar l ON l.id = c.lancamento_id
+        WHERE c.empresa_id = $1 AND c.status <> 'CANCELADO' AND ${doMes("coalesce(l.data_competencia, c.data_competencia, c.data_vencimento)", mes)}`, E);
+      const encargos = await sql(`SELECT coalesce((SELECT sum(r.juros_multa - r.desconto - r.tarifa) FROM conta_receber_recebimentos r WHERE r.empresa_id = $1 AND r.estornado_em IS NULL AND ${doMes("r.data", mes)}), 0)
+        - coalesce((SELECT sum(coalesce(p.juros_multa, 0) - p.desconto) FROM pagamentos_conta_pagar p JOIN contas_pagar c ON c.id = p.conta_pagar_id WHERE c.empresa_id = $1 AND p.estornado_em IS NULL AND ${doMes("p.data_pagamento", mes)}), 0) v`, E);
+      const perda = await sql(`SELECT sum(valor_perda) v FROM contas_receber WHERE empresa_id = $1 AND excluida_em IS NULL AND status = 'PERDA' AND ${doMes("(perda_em AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')", mes)}`, E);
+      // A renegociação da R9 (dezembro): 40,00 de juros e 16,00 de multa
+      const renegociacao = mes === "2026-12" ? 56 : 0;
+      const c = await competenciaDaEmpresa(E, { mes }, agora);
+      const lancado = (tipo: string) => soma(c.visiveis.filter((l) => !l.encargo && l.tipo === tipo).map((l) => l.valor));
+      conferir(mes, "Vendas do mês", receitas, { Competência: lancado("ENTRADA"), "Gráfico de vendas do painel": vendas.meses[i].valor });
+      conferir(mes, "Despesas do mês", despesas, { Competência: lancado("SAIDA") });
+      const resultado = r2(receitas - despesas + encargos + renegociacao);
+      conferir(mes, "Resultado antes das perdas", resultado, { Competência: c.totais.receitas.v + c.totais.despesas.v });
+      const ano = await analiseCentrosDaEmpresa(E, { mes }, agora);
+      const centros: any = await dreCentrosDaEmpresa(E, { mes }, agora);
+      const doCentro = centros.linhas.find((l: any) => (l.secao?.id ?? l.id) === "RESULTADO_LIQUIDO");
+      conferir(mes, "Resultado do mês", r2(resultado - perda), {
+        DRE: dre("RESULTADO_LIQUIDO", i), "Análise de centros de custo": ano.total.saldo, "DRE por centro de custo": (doCentro.secao ?? doCentro).valores.at(-1),
+      });
+    }
+  });
+
+  it("o saldo de hoje e o do fim de cada mês", async () => {
+    const { extratoDaEmpresa } = await import("@/lib/financeiro/extrato-server");
+    const { fluxoDiarioDaEmpresa, fluxoMensalDaEmpresa } = await import("@/lib/financeiro/fluxo-caixa-server");
+    const { dadosSaldo } = await import("@/lib/dashboard/visao-geral-server");
+    // O que não tem conta financeira conta desde a data de saldo inicial mais antiga (01/10): antes, já está nos saldos
+    const ate = async (fim: string) => sql(`SELECT
+        coalesce((SELECT sum(saldo_inicial) FROM contas_bancarias WHERE empresa_id = $1 AND tipo <> 'CARTAO_CREDITO' AND (saldo_inicial_em IS NULL OR saldo_inicial_em::date <= '${fim}')), 0)
+        + coalesce((SELECT sum(r.valor + r.juros_multa - r.desconto - r.tarifa) FROM conta_receber_recebimentos r WHERE r.empresa_id = $1 AND r.estornado_em IS NULL AND r.data::date <= '${fim}'), 0)
+        - coalesce((SELECT sum(p.valor) FROM pagamentos_conta_pagar p JOIN contas_pagar c ON c.id = p.conta_pagar_id WHERE c.empresa_id = $1 AND p.estornado_em IS NULL AND p.data_pagamento::date <= '${fim}'
+          AND (p.conta_bancaria_id IS NOT NULL OR p.data_pagamento >= '2026-10-01')), 0) v`, E);
+    const mensal = (await fluxoMensalDaEmpresa(E, { ano: "2026" }, agora)).meses;
+    for (const [mes, fim] of [["2026-10", "2026-10-31"], ["2026-11", "2026-11-30"]] as const)
+      conferir(mes, "Saldo no fim do mês", await ate(fim), {
+        "Fluxo mensal": mensal[Number(mes.slice(5)) - 1].saldoFinal.realizado, Extrato: (await extratoDaEmpresa(E, { mes }, agora)).saldoFinal, "Fluxo diário": (await fluxoDiarioDaEmpresa(E, { mes }, agora)).saldoFinal,
+      });
+    conferir("hoje", "Saldo das contas", await ate(HOJE), { "Painel inicial": (await dadosSaldo(E, agora)).total, "Fluxo mensal": mensal[11].saldoFinal.realizado });
+  });
+
+  it("margem da OS, da obra e do contrato, comissão, folha e estoque", async () => {
+    const { margemDaEmpresa } = await import("@/lib/financeiro/margem-server");
+    const { custoRealDasObras } = await import("@/lib/projetos/custo-real-server");
+    const { sincronizarComissoes, relatorioDeComissoes, movimentosAbertos } = await import("@/lib/comissoes/servidor");
+    const { fecharMes, folhaAtual, evolucao } = await import("@/lib/folha/server");
+    const { conferirSaldos, listarEstoque } = await import("@/lib/estoque/servidor");
+    const { movimentacoesDaEmpresa } = await import("@/lib/estoque/relatorios-estoque-server");
+    // OS 1: 999,99 de venda; gás 4 × 50 + 2 × 60 = 320,00; 2h30 a 20,00; 85,40 de campo
+    const linha = async (visao: string, comeca: string) => (await margemDaEmpresa(E, { mes: "2026-11", visao }, agora)).linhas.find((l) => l.rotulo.startsWith(comeca))!;
+    const os = await linha("os", "OS-0001"), obra = await linha("obra", "OBR-001");
+    const real: any = (await custoRealDasObras(E, ["op-obra"], false)).get("op-obra");
+    conferir("2026-11", "Lucro da OS e da obra", 544.59, { "Margem da OS": os.lucro, "Margem da obra": obra.lucro, "Ficha da obra": 999.99 - real.total });
+    // Contrato, de novembro a janeiro: 1.234,56 e, reajustado, 1.302,46
+    for (const [mes, v] of [["2026-11", 1234.56], ["2026-12", 1302.46]] as const) conferir(mes, "Receita do contrato reajustado", v, {
+      "Margem do contrato": (await margemDaEmpresa(E, { mes, visao: "contrato" }, agora)).linhas.find((l) => l.rotulo.startsWith("CT-0001"))!.receita,
+      Competência: soma((await (await import("@/lib/financeiro/competencia-server")).competenciaDaEmpresa(E, { mes }, agora)).visiveis.filter((l) => l.numero?.startsWith("CR-CT-")).map((l) => l.valor)),
+    });
+    // 5% de 999,99 = 50,00, conforme o cliente paga: 333,33 em novembro e o resto em dezembro
+    await sincronizarComissoes(E, {}, agora);
+    for (const [mes, v, aberto] of [["2026-11", 16.67, 16.67], ["2026-12", 33.33, 50]] as const) conferir(mes, "Comissão liberada", v, {
+      "Relatório de comissões": (await relatorioDeComissoes(E, mes, "RECEBIMENTO")).total,
+      "Fechamento do mês": soma((await movimentosAbertos(E, mes)).map((m) => m.valor)) - r2(aberto - v),
+    });
+    // Folha do PJ de 4.400,00; os colaboradores da demonstração, pelo cadastro
+    const folha = soma((await folhaAtual(E, "2026-12")).linhas.map((l) => l.custo.total));
+    expect((await folhaAtual(E, "2026-12")).linhas.find((l) => l.id === "op-tecnico")!.custo.total).toBe(4400);
+    const fechado = await fecharMes(E, "2026-12", "Gestora");
+    conferir("2026-12", "Custo da folha", folha, {
+      "Mês fechado": fechado.total, "Evolução da folha": Number((await evolucao(E, "2026-12", 1))[0].total),
+      Colaboradores: await sql(`SELECT sum(custo_total) v FROM folha_snapshots WHERE empresa_id = $1 AND competencia = '2026-12'`, E),
+    });
+    // Estoque: o saldo é o razão; o gás tem 10 a 50 e, depois de sair 4, 5 a 60: (6 × 50 + 5 × 60) ÷ 11 = 54,5455
+    expect(await conferirSaldos(E)).toEqual([]);
+    const lista = await listarEstoque(E, { busca: "R410A", porPagina: "100" }, { comCusto: true });
+    expect(lista.itens.find((i) => i.id === "op-gas")).toMatchObject({ saldo: 8, custoMedio: 54.5455 });
+    const mov: any = await movimentacoesDaEmpresa(E, { mes: "2026-11" }, { comCusto: true, exportar: true }, agora);
+    // A saída guarda a quantidade (4 + 2 + 1 un); o valor dela é o da margem: 4 × 50 + 2 × 60 + 1 × 60
+    const saida = mov.linhas.filter((l: any) => l.produtoId === "op-gas" && l.tipo === "SAIDA").map((l: any) => Math.abs(l.quantidade));
+    expect(soma(saida)).toBe(7);
+    conferir("2026-11", "Material das OS", 380, { "Margem da OS": os.material + (await linha("os", "OS-0002")).material });
+  });
+
+  it("portal do cliente: o em aberto é o da Posição de contas", async () => {
+    const { posicaoDaEmpresa } = await import("@/lib/financeiro/posicao-contas-server");
+    const linhas = (await posicaoDaEmpresa(E, { lado: "receber" }, LADOS, agora)).linhas;
+    const { default: Pagina } = await import("@/app/(portal)/portal/(protegido)/financeiro/page");
+    for (const id of [cliente, `${E}-mercado`]) {
+      sessao.portal = { user: { id: "ct", name: "Contato", email: "c@ficticio.test", clienteId: id, clienteNome: "Cliente", empresaId: E, papelPortal: "ADMINISTRADOR",
+        permissoes: { verOS: true, abrirChamados: true, verEquipamentos: true, verDocumentos: true, verFinanceiro: true, verBoletos: true, aprovarMedicoes: true, verValores: true } } };
+      const html = renderToStaticMarkup(await Pagina());
+      const total = Number(/data-total-aberto[^>]*>R\$\s*([\d.,]+)/.exec(html)![1].replace(/\./g, "").replace(",", "."));
+      const nome = (await prisma.cliente.findUnique({ where: { id }, select: { nome: true } })).nome;
+      const certo = await sql(`SELECT sum(valor - valor_recebido) v FROM contas_receber WHERE empresa_id = $1 AND cliente_id = '${id}' AND excluida_em IS NULL AND status IN ('A_RECEBER','ATRASADO')`, E);
+      conferir("hoje", `Em aberto de ${nome}`, certo, { "Portal do cliente": total, "Posição de contas": linhas.find((l) => l.chave === id)!.emAberto });
+    }
+  });
+});

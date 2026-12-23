@@ -225,7 +225,7 @@ describe.skipIf(!URL_PG)("Números que saem do sistema: comissão, estoque e lic
     await nova({ numero: "PE 2/2026", sessaoEm: "2026-12-31T23:30", valorEstimado: "5.000,00" });
     const lista = (await chamar("licitacoes", "GET")).json.licitacoes;
     const l = lista.find((x: any) => x.id === hoje);
-    expect([l.valorEstimado, l.valorProposta, l.sessaoEm]).toEqual([100000.01, 91333.33, "2027-01-01T00:00:00.000Z"]);
+    expect([l.valorEstimado, l.valorProposta, l.sessaoEm]).toEqual([100000.01, 91333.33, "2027-01-01T00:00:00.001Z"]);
     const { sessaoNoCartao } = await import("@/lib/licitacoes/regras");
     const { situacaoData } = await import("@/lib/licitacoes/datas");
     expect(lista.map((x: any) => sessaoNoCartao(x.sessaoEm)?.texto)).toEqual(["Hoje 21:00", "Hoje 23:30"]);

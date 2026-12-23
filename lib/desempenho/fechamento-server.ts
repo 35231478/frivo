@@ -35,7 +35,6 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_INATIVO, desempenhoAtivo, painelAoVivo, premiacoesDoMes } from "./servidor";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
-import { hojeDiaCivil } from "@/lib/fuso";
 
 export const MSG_FECHAMENTO_NAO_ENCONTRADO = "Fechamento não encontrado.";
 export const MSG_JA_REABERTO = "Este fechamento já foi reaberto.";
