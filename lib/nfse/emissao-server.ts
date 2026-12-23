@@ -53,6 +53,9 @@ export class ErroEmissao extends Error {
   constructor(message: string, public status = 400, public pendencias?: Pendencia[]) { super(message); }
 }
 
+/** Muitos pedidos ao mesmo tempo, e este não teve vez */
+export const MSG_EMISSAO_SEM_VEZ = "Muitas emissões ao mesmo tempo. Nenhuma nota foi emitida. Tente de novo em instantes.";
+
 /** Emissão em PRODUÇÃO: fechada nesta leva (começamos em homologação). Abre com NFSE_EMISSAO_PRODUCAO=liberada */
 export const producaoLiberada = () => process.env.NFSE_EMISSAO_PRODUCAO === "liberada";
 /** Intervalo mínimo entre duas consultas da mesma nota (a tela consulta sozinha enquanto processa) */
@@ -344,7 +347,11 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
       }));
     }
     return criadas;
-  }, { timeout: 20_000, maxWait: 10_000 });
+  }, { timeout: 20_000, maxWait: 10_000 }).catch((e) => {
+    // Sem vez no banco a tempo: a transação voltou inteira e nada foi ao PlugNotas (o envio vem depois dela)
+    if (["P2024", "P2028"].includes((e as { code?: string })?.code ?? "")) throw new ErroEmissao(MSG_EMISSAO_SEM_VEZ, 503);
+    throw e;
+  });
 
   const osIds = [o.ordemServicoId, ...p.c.medicao.itens.map((i) => i.ordemServicoId)];
   const resultado = [];
