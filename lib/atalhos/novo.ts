@@ -62,6 +62,24 @@ export function focoEmCampoDeTexto(el: { tagName?: string; type?: string; isCont
   return !["checkbox", "radio", "button", "submit", "reset", "range", "color", "file"].includes((el.type ?? "text").toLowerCase());
 }
 
+/**
+ * A letra de um Alt + letra pela tecla física (no Mac, Option+R digita ®), ou "" quando não é Alt + letra (com Ctrl,
+ * ⌘ ou AltGr é do navegador ou de digitar). Serve ao Nova ▾ do extrato (Alt+R, Alt+D, Alt+T).
+ */
+export function letraComAlt(e: TeclaAtalho): string {
+  if (!e.altKey || e.ctrlKey || e.metaKey) return "";
+  return /^Key([A-Z])$/.exec(e.code ?? "")?.[1]?.toLowerCase() ?? (e.key.length === 1 ? e.key.toLowerCase() : "");
+}
+
+/**
+ * A tecla é da tela, não do atalho? Com o foco num campo de texto (a letra é texto) ou com uma janela aberta (a tecla é
+ * dela); a tecla presa (repeat) ou já tratada também não abre nada. A mesma regra do atalho geral e do Nova ▾ do
+ * extrato (prova de 22/12: o Alt+R digitado na busca do extrato abria a Nova receita).
+ */
+export function teclaDaTela(e: { defaultPrevented?: boolean; repeat?: boolean }, doc: Pick<Document, "activeElement" | "querySelector">): boolean {
+  return !!e.defaultPrevented || !!e.repeat || focoEmCampoDeTexto(doc.activeElement as HTMLElement | null) || !!doc.querySelector('[aria-modal="true"]');
+}
+
 export interface TeclaAtalho { key: string; code?: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }
 
 export type ResultadoAtalho = { esperando: number | null; acao: { tipo: "novo"; item: ItemNovo; href: string } | { tipo: "ajuda" } | null };

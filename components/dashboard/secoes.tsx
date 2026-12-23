@@ -159,8 +159,8 @@ export function SecaoFluxo({ d }: { d: DadosBloco["fluxo"] }) {
   return <Painel id="fluxo" titulo="Fluxo de caixa diário"><GraficoFluxoPainel dias={d.dias} /></Painel>;
 }
 
-export function SecaoFaturamento({ d }: { d: DadosBloco["faturamento"] }) {
-  return <Painel id="faturamento" titulo={`Gráfico de vendas ${d.ano}`}><GraficoFaturamento meses={d.meses} mesAtual={d.mesAtual} /></Painel>;
+export function SecaoFaturamento({ d, naCompetencia = false }: { d: DadosBloco["faturamento"]; naCompetencia?: boolean }) {
+  return <Painel id="faturamento" titulo={`Gráfico de vendas ${d.ano}`}><GraficoFaturamento meses={d.meses} mesAtual={d.mesAtual} naCompetencia={naCompetencia} /></Painel>;
 }
 
 export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; className?: string }) {
