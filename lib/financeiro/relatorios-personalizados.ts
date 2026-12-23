@@ -4,38 +4,41 @@ import type { GrupoRelatorios, Relatorio } from "@/lib/financeiro/relatorios";
 /**
  * Relatório personalizado salvo (lacunas do Conta Azul, 22/12; Relatórios › aba Personalizados).
  *
- * No Conta Azul, "Novo relatório personalizado" escolhe o tipo (DRE, Fluxo de caixa, Visão de caixa, Análise financeira,
- * Vendas, Compras, Estoque) e guarda o relatório com um nome. Aqui é o mesmo: a pessoa escolhe um relatório do catálogo
- * que ela pode abrir e dá o nome; o relatório abre com uma barra "Salvar relatório personalizado"; ela ajusta os
- * filtros da própria tela e salva. O que fica salvo é o ENDEREÇO da tela com os filtros (só o caminho da tela do
- * catálogo e a consulta), então cada relatório continua sendo a sua tela, com as suas regras e permissões.
+ * Um só jeito de criar, como no Conta Azul: "Salvar filtros", ao lado do título do relatório aberto, guarda a tela
+ * com os filtros de agora e um nome. O que fica salvo é o ENDEREÇO da tela (o caminho do catálogo e a consulta, sem a
+ * página da lista nem o formato do Exportar), então cada relatório continua sendo a sua tela, com as suas regras e
+ * permissões. A aba Personalizados lista os da empresa; Editar troca o nome e Excluir tira da lista (quem criou ou o
+ * administrador). Para trocar os filtros, abre-se o personalizado, ajustam-se os filtros e salva-se com o mesmo nome.
  *
  * "Abrir sempre no período atual" (padrão): o período sai do endereço salvo, e o relatório abre no período padrão da
  * tela (o mês ou o ano de hoje). Desmarcado, o período escolhido fica salvo como está.
+ *
+ * Guardado na tabela relatorios_personalizados (prisma/sql/2027-06-30_relatorios_personalizados.sql).
  */
 
-/** Os parâmetros do fluxo de personalizar: nunca vão para o endereço salvo */
-export const PARAMS_PERSONALIZAR = ["personalizar", "pnome", "patual", "prel"] as const;
+/** Os parâmetros que não são filtro: a página da lista e o formato do Exportar */
+export const PARAMS_FORA_DO_FILTRO = ["pagina", "por", "formato"] as const;
 /** Os parâmetros de período das telas (lib/periodo › PARAMS_PERIODO, e o `ano` da DRE, Fluxo mensal e Retenções) */
 export const PARAMS_PERIODO_RELATORIO = ["mes", "de", "ate", "periodo", "ref", "ano"] as const;
 
 export const NOME_MAX = 80;
 
 export const MSG_PERSONALIZADO = {
-  novo: "Novo relatório personalizado",
   aba: "Personalizados",
-  vazio: "Nenhum relatório personalizado. Use “Novo relatório personalizado” para guardar um relatório com os filtros de sempre.",
-  barra: "Ajuste os filtros desta tela e salve.",
-  salvar: "Salvar relatório",
-  salvo: "Relatório personalizado salvo.",
-  atualizado: "Relatório personalizado atualizado.",
+  botao: "Salvar filtros",
+  titulo: "Salvar como relatório personalizado",
+  ajuda: "Guarda este relatório com os filtros de agora (centro, situação, cliente) na aba Personalizados de Relatórios, para toda a empresa.",
+  vazio: "Nenhum relatório personalizado. Abra um relatório, escolha os filtros e use Salvar filtros, ao lado do título.",
+  salvo: "Salvo em Relatórios › Personalizados.",
+  atualizado: "Filtros trocados em Relatórios › Personalizados.",
   excluido: "Relatório personalizado excluído.",
-  renomeado: "Nome alterado.",
+  renomeado: "Nome trocado.",
   periodoAtual: "Abrir sempre no período atual",
   periodoAtualDica: "O período sai do relatório salvo: ele abre no mês (ou no ano) de hoje. Desmarque para guardar o período escolhido na tela.",
   nomeRepetido: "Já existe um relatório personalizado com esse nome.",
+  substituir: "Já existe um relatório personalizado com esse nome. Trocar os filtros dele pelos de agora?",
   semPermissao: "Sem permissão para abrir esse relatório.",
-  soQuemCriou: "Só quem criou o relatório ou um administrador pode alterá-lo.",
+  soQuemCriou: "Só quem criou o relatório ou um administrador pode mudá-lo.",
   urlInvalida: "O endereço não é da tela desse relatório.",
   excluirPergunta: "O relatório personalizado sai da aba Personalizados para todos da empresa. O relatório de base não muda. Excluir?",
 } as const;
@@ -55,15 +58,39 @@ export function acharRelatorio(grupos: GrupoRelatorios[], id: string): (Relatori
   return null;
 }
 
-const caminhoDe = (href: string) => href.split(/[?#]/)[0];
+const partes = (href: string) => {
+  const [caminho, busca = ""] = href.split(/[?#]/);
+  return { caminho, q: new URLSearchParams(busca) };
+};
+
+/** Os parâmetros do endereço do catálogo que não identificam o relatório: o período (o `ano` da DRE) e o `voltar` */
+const naoIdentifica = (k: string) => k === "voltar" || (PARAMS_PERIODO_RELATORIO as readonly string[]).includes(k);
 
 /**
- * O endereço que fica salvo, a partir do endereço aberto na tela: sem os parâmetros do fluxo de personalizar e, com
- * `periodoAtual`, sem os de período. A ordem dos parâmetros é a da tela.
+ * O relatório do catálogo de uma tela: o mesmo caminho e os parâmetros que identificam o relatório no endereço do
+ * catálogo (a "visao=lancamentos", o "tipo=servico"); com mais de um, o mais específico.
+ */
+export function relatorioDoHref(grupos: readonly GrupoRelatorios[], href: string): (Relatorio & { grupo: string }) | null {
+  const p = partes(href);
+  let melhor: { r: Relatorio & { grupo: string }; n: number } | null = null;
+  for (const g of grupos) for (const r of g.relatorios) {
+    const c = partes(r.href);
+    if (c.caminho !== p.caminho) continue;
+    const chaves = [...c.q.entries()].filter(([k]) => !naoIdentifica(k));
+    if (chaves.some(([k, v]) => p.q.get(k) !== v)) continue;
+    const n = chaves.length;
+    if (!melhor || n > melhor.n) melhor = { r: { ...r, grupo: g.nome }, n };
+  }
+  return melhor?.r ?? null;
+}
+
+/**
+ * O endereço que fica salvo, a partir do endereço aberto na tela: sem a página nem o formato e, com `periodoAtual`,
+ * sem os parâmetros de período. A ordem dos parâmetros é a da tela.
  */
 export function urlParaSalvar(caminho: string, consulta: string, periodoAtual: boolean): string {
   const q = new URLSearchParams(consulta.startsWith("?") ? consulta.slice(1) : consulta);
-  for (const k of PARAMS_PERSONALIZAR) q.delete(k);
+  for (const k of PARAMS_FORA_DO_FILTRO) q.delete(k);
   if (periodoAtual) for (const k of PARAMS_PERIODO_RELATORIO) q.delete(k);
   const s = q.toString();
   return `${caminho}${s ? `?${s}` : ""}`;
@@ -75,42 +102,60 @@ export function urlDoRelatorio(url: string, relatorio: Pick<Relatorio, "href">):
   try {
     const u = new URL(url, "http://frivo.local");
     if (u.host !== "frivo.local") return false;
-    return u.pathname === caminhoDe(relatorio.href);
+    return u.pathname === partes(relatorio.href).caminho;
   } catch {
     return false;
   }
 }
 
-/**
- * Abrir o relatório de base no fluxo de personalizar: o endereço do catálogo com o nome e a escolha do período (novo)
- * ou com o id do salvo (alterar os filtros, a partir do endereço salvo).
- */
-export function hrefPersonalizar(base: string, p: { relatorioId: string; nome: string; periodoAtual: boolean; id?: string }): string {
-  const [caminho, resto = ""] = base.split("?");
-  const q = new URLSearchParams(resto);
-  q.set("personalizar", p.id ?? "novo");
-  q.set("prel", p.relatorioId);
-  q.set("pnome", p.nome);
-  q.set("patual", p.periodoAtual ? "1" : "0");
-  return `${caminho}?${q.toString()}`;
-}
-
-/** Quem pode renomear, alterar os filtros ou excluir: quem criou e o administrador */
+/** Quem pode editar o nome, trocar os filtros ou excluir: quem criou e o administrador */
 export const podeAlterarPersonalizado = (r: { criadoPorId: string | null }, u: { id: string; role?: string | null }) =>
   u.role === "ADMIN" || (!!r.criadoPorId && r.criadoPorId === u.id);
 
 const nome = z.string().trim().min(1, "Dê um nome ao relatório.").max(NOME_MAX, `O nome tem até ${NOME_MAX} caracteres.`);
 
+/** Salvar filtros: o relatório de base sai do endereço (o servidor acha pelo catálogo de quem pede) */
 export const schemaCriarPersonalizado = z.object({
-  nome, relatorioId: z.string().min(1).max(60), url: z.string().min(1).max(2000), periodoAtual: z.boolean(),
+  nome, url: z.string().min(1).max(2000), periodoAtual: z.boolean(), substituir: z.boolean().optional(),
 });
 export const schemaAlterarPersonalizado = z.object({
   nome: nome.optional(), url: z.string().min(1).max(2000).optional(), periodoAtual: z.boolean().optional(),
-}).refine((v) => v.nome !== undefined || v.url !== undefined, "Nada a alterar.");
+}).refine((v) => v.nome !== undefined || v.url !== undefined, "Nada a mudar.");
 
 /** Uma linha da aba Personalizados (o que a tela recebe do servidor) */
 export interface LinhaPersonalizado {
   id: string; nome: string; url: string; periodoAtual: boolean;
-  relatorioId: string; relatorioNome: string; grupo: string;
+  relatorioId: string; relatorioNome: string; grupo: string; resumo: string;
   criadoPor: string | null; atualizadoEm: string; podeAlterar: boolean;
 }
+
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const dataBr = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d);
+/** Os atalhos de período (lib/periodo): sem "ref" andam com o calendário */
+const ROTULO_PERIODO: Record<string, string> = {
+  hoje: "hoje", semana: "esta semana", mes: "este mês", ano: "este ano", "30d": "os últimos 30 dias", "12m": "os últimos 12 meses", todos: "todo o período",
+};
+
+/**
+ * Uma linha do que o personalizado guarda: o período e quantos filtros a mais ("Período: dez/2026 · mais 1 filtro").
+ * `doRelatorio`: os parâmetros que já estão no endereço do catálogo (a "visao" de uma visão), que não são filtro.
+ */
+export function resumoDosFiltros(href: string, periodoAtual: boolean, doRelatorio: readonly string[] = []): string {
+  const { q } = partes(href);
+  const mes = q.get("mes"), de = q.get("de"), ate = q.get("ate"), periodo = q.get("periodo"), ref = q.get("ref"), ano = q.get("ano");
+  let per: string | null = null;
+  if (periodoAtual) per = "o atual";
+  else if (mes && /^\d{4}-\d{2}$/.test(mes)) per = `${MESES[Number(mes.slice(5, 7)) - 1]}/${mes.slice(0, 4)}`;
+  else if (de || ate) per = `${de ? dataBr(de) : "início"} a ${ate ? dataBr(ate) : "hoje"}`;
+  else if (periodo === "ano" && ref) per = ref.slice(0, 4);
+  else if (periodo) per = `${ROTULO_PERIODO[periodo] ?? periodo}${ref ? ` (referência ${dataBr(ref)})` : ""}`;
+  else if (ano && /^\d{4}$/.test(ano)) per = ano;
+  const fora: string[] = [...PARAMS_PERIODO_RELATORIO, ...PARAMS_FORA_DO_FILTRO, "voltar", ...doRelatorio];
+  const outros = [...new Set(q.keys())].filter((k) => !fora.includes(k)).length;
+  const textos = [per ? `Período: ${per}` : "Período padrão do relatório"];
+  if (outros) textos.push(outros === 1 ? "mais 1 filtro" : `mais ${outros} filtros`);
+  return textos.join(" · ");
+}
+
+/** Os parâmetros do endereço do catálogo de um relatório (para o resumo não contar a "visao" como filtro) */
+export const paramsDoCatalogo = (r: Pick<Relatorio, "href">) => [...partes(r.href).q.keys()].filter((k) => !naoIdentifica(k));
