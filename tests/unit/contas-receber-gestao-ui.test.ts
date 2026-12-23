@@ -564,7 +564,8 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     expect(tabela.className).toContain("table-fixed"); // colunas cabem na tela: Valor nunca some para a direita
     // FIN-30: Categoria nasce oculta (a pessoa liga em "Colunas"); o resto cabe sem cortar Valor
     // PR 6: as colunas do Conta Azul; Nº, Categoria, Centro, Competência e Previsão ficam no "Colunas"
-    expect($$("[data-tabela-receber] th").map(txt)).toEqual(["Selecionar a página", "Vencimento", "Recebimento", "Resumo do lançamento", "Total (R$)", "A receber (R$)", "Situação", "Forma de recebimento", "Ações"]);
+    // 22/12: a Parcela (3/12, ou só o número sem fim definido) fica à vista, antes do resumo
+    expect($$("[data-tabela-receber] th").map(txt)).toEqual(["Selecionar a página", "Vencimento", "Recebimento", "Parcela", "Resumo do lançamento", "Total (R$)", "A receber (R$)", "Situação", "Forma de recebimento", "Ações"]);
     // a categoria vem embaixo do resumo do lançamento (como no Conta Azul); a coluna própria fica desligada
     expect($("[data-linha-conta=cr2] [data-resumo-lancamento] [data-categoria]")).not.toBeNull();
     expect($$("[data-linha-conta=cr2] [data-categoria]")).toHaveLength(1);

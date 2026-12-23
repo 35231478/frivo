@@ -197,6 +197,10 @@ export const numeroNoConjunto = (c: NoConjunto) =>
   rotuloNoConjunto(c.parcelaNumero, c.parcelaTotal) ?? rotuloNoConjunto(c.recorrenciaNumero, c.recorrenciaTotal)
   ?? rotuloNoConjunto(c.contratoParcela, c.contratoParcelaTotal);
 
+/** A posição na série (a coluna "Parcela" ordena por ela): a da parcela, a da ocorrência ou a do contrato; fora de série, null */
+export const posicaoNoConjunto = (c: NoConjunto): number | null =>
+  (c.parcelaNumero || null) ?? (c.recorrenciaNumero || null) ?? (c.contratoParcela || null);
+
 /** "Parcela 2/3" */
 export const rotuloParcela = (c: { parcelaNumero?: number | null; parcelaTotal?: number | null }) => {
   const r = rotuloNoConjunto(c.parcelaNumero, c.parcelaTotal);
