@@ -37,6 +37,13 @@ export function textoResultadoLote(aplicados: number, falhas: number): string {
 /** O que falta para aplicar, em palavras da linha */
 export const TEXTO_FALTA = { PERCENTUAL: "Falta o percentual", RENOVACAO: "Renovar antes", ACEITE: "Falta o aceite" } as const;
 
+/**
+ * De vários marcados, o percentual vale só para os do índice escolhido e os que ainda não têm um: informar o INPC não
+ * troca o índice de quem é IPCA. Num contrato só, a pessoa pode trocar o índice dele.
+ */
+export const marcadosDoIndice = <T extends { indice: string | null }>(marcados: readonly T[], indice: string): T[] =>
+  marcados.length === 1 ? [...marcados] : marcados.filter((l) => !l.indice || l.indice === indice);
+
 /** O aviso de uma ação em lote: "3 contratos com o percentual informado; 1 não foi: CT-7: motivo." */
 export function textoDoLote(r: { feitos: number; falhas: readonly { numero: string; erro: string }[] }, um: string, varios: string): string {
   const ok = r.feitos === 1 ? `1 ${um}` : `${r.feitos} ${varios}`;

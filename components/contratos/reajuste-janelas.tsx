@@ -13,7 +13,7 @@ import { toast } from "@/components/ui/avisos";
 import { baixarArquivo } from "@/lib/baixar-cliente";
 import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { formatarMoeda, LABELS_INDICE_REAJUSTE } from "@/lib/utils";
-import { lerPercentual, textoDoLote } from "@/lib/contratos/reajuste-lote";
+import { lerPercentual, marcadosDoIndice, textoDoLote } from "@/lib/contratos/reajuste-lote";
 import { textoCompetencia } from "@/lib/contratos/reajuste";
 import type { Acumulado } from "@/lib/contratos/indice-reajuste";
 import type { LinhaReajuste } from "@/lib/contratos/reajuste-server";
@@ -34,13 +34,14 @@ export function JanelaPercentual({ alvo, onFechar, onFeito }: JanelaProps<LinhaR
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const digitou = useRef(false);
-  const semRegra = alvo?.filter((l) => l.semRegra).length ?? 0;
+  const valem = marcadosDoIndice(alvo ?? [], indice);
+  const semRegra = valem.filter((l) => l.semRegra).length;
 
-  // Abre com o índice do contrato (ou o do primeiro marcado que tem um) e, no percentual fixo, com o dele
+  // Abre com o índice do primeiro marcado que ainda está sem percentual (ou do primeiro que tem índice)
   const chave = alvo?.map((l) => l.contratoId).join("|") ?? "";
   useEffect(() => {
     if (!alvo?.length) return;
-    const com = alvo.find((l) => l.indice);
+    const com = alvo.find((l) => l.indice && l.falta === "PERCENTUAL") ?? alvo.find((l) => l.indice);
     digitou.current = false;
     setIndice(com?.indice ?? "IPCA");
     setTexto(com?.percentual ? String(com.percentual).replace(".", ",") : "");
@@ -68,7 +69,7 @@ export function JanelaPercentual({ alvo, onFechar, onFeito }: JanelaProps<LinhaR
     setSalvando(true);
     try {
       const r = await postar("/api/contratos/reajustes/percentual", {
-        contratos: alvo!.map((l) => ({ id: l.contratoId, ano: l.aniversario.ano })), indice, percentual, ligar: semRegra > 0 && ligar,
+        contratos: valem.map((l) => ({ id: l.contratoId, ano: l.aniversario.ano })), indice, percentual, ligar: semRegra > 0 && ligar,
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar. Tente de novo."); return; }
@@ -84,7 +85,7 @@ export function JanelaPercentual({ alvo, onFechar, onFeito }: JanelaProps<LinhaR
     <Modal aberto={!!alvo} onFechar={onFechar} titulo="Informar percentual" tamanho="sm">
       {alvo && (
         <div className="space-y-3" data-modal-percentual>
-          <p className="text-sm text-ink">Vale para {quantos(alvo.length)}. Nada é aplicado agora: a lista mostra o valor novo para conferir.</p>
+          <p className="text-sm text-ink">{valem.length === alvo.length ? `Vale para ${quantos(alvo.length)}.` : `Vale para ${valem.length} de ${alvo.length} marcados: só os deste índice.`} Nada é aplicado agora: a lista mostra o valor novo para conferir.</p>
           <FormField label="Índice">
             <Select value={indice} onChange={(e) => { digitou.current = false; setTexto(""); setIndice(e.target.value); }} data-indice>
               {Object.entries(LABELS_INDICE_REAJUSTE).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -98,7 +99,7 @@ export function JanelaPercentual({ alvo, onFechar, onFeito }: JanelaProps<LinhaR
           )}
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={onFechar}>Voltar</Button>
-            <Button variant="primary" loading={salvando} onClick={salvar} data-salvar-percentual>Salvar</Button>
+            <Button variant="primary" loading={salvando} disabled={!valem.length} onClick={salvar} data-salvar-percentual>Salvar</Button>
           </div>
         </div>
       )}

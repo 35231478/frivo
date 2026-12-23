@@ -91,7 +91,8 @@ export function ReajustesView({ linhas, ligados = null, aplicados = [] }: { linh
   // O filtro dos cartões fica aqui: a seleção do lote é só do que está na tela (o Aplicar deixa de fora o que ainda falta algo)
   const [situacao, setSituacao] = useState<LinhaReajuste["situacao"] | null>(null);
   const mostradas = situacao ? linhas.filter((l) => l.situacao === situacao) : linhas;
-  const marcaveis = podeDecidir ? mostradas.map((l) => l.contratoId) : [];
+  // Em ordem fixa: informar o percentual pode mudar a linha de lugar, e isso não desmarca ninguém
+  const marcaveis = podeDecidir ? mostradas.map((l) => l.contratoId).sort() : [];
   return (
     <div className="space-y-4">
     <SelecaoLinhasProvider idsPagina={marcaveis}>
@@ -310,6 +311,8 @@ function ReajustesCorpo({ linhas, ligados, podeDecidir, situacao, setSituacao, m
         />
       )}
 
+      {/* Fora do espaçamento da tela: a margem do space-y descia o fundo escuro da janela */}
+      <div className="contents">
       <JanelaPercentual alvo={percentual} onFechar={fechar} onFeito={feito} />
       <JanelaCarta alvo={carta} onFechar={fechar} onFeito={feito} />
       <JanelaAceite alvo={aceite} onFechar={fechar} onFeito={feito} />
@@ -328,6 +331,7 @@ function ReajustesCorpo({ linhas, ligados, podeDecidir, situacao, setSituacao, m
           </div>
         )}
       </Modal>
+      </div>
     </div>
   );
 }

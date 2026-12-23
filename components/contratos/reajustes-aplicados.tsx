@@ -107,7 +107,12 @@ function Corpo({ aplicados }: { aplicados: LinhaAplicado[] }) {
             indice: indice(l),
             de: <span className="text-ink-muted">{valorSemMoeda(l.valorAnterior)}</span>,
             para: <span className="font-semibold text-ink">{valorSemMoeda(l.valorNovo)}</span>,
-            quando: <span className="block truncate">{quando(l)}</span>,
+            quando: (
+              <>
+                <p>{formatarData(l.aplicadoEm)}</p>
+                {l.porNome && <p className="text-[11px] text-ink-subtle truncate">por {l.porNome}</p>}
+              </>
+            ),
             desfazer: <Desfazer l={l} />,
           },
         }))}

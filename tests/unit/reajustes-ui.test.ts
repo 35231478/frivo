@@ -226,6 +226,24 @@ describe("mês de reajuste", () => {
     expect(nav.refresh).toHaveBeenCalled();
   });
 
+  it("marcados com índices diferentes: vale só para os do índice escolhido", async () => {
+    await montar([jan({ contratoId: "a", ...semPct }), jan({ contratoId: "b", ...semPct, indice: "INPC" }), jan({ contratoId: "c", ...semPct, indice: "INPC" })]);
+    resposta = { status: 502, corpo: {} };
+    for (const id of ["a", "b", "c"]) await marcar(id);
+    await clicar(barra("[data-percentual-lote]")!);
+    const modal = document.querySelector("[data-modal-percentual]")!;
+    expect(modal.textContent).toContain("Vale para 1 de 3 marcados: só os deste índice.");
+    const sel = modal.querySelector("[data-indice]") as HTMLSelectElement;
+    await act(async () => { sel.value = "INPC"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(modal.textContent).toContain("Vale para 2 de 3 marcados");
+    await digitar(modal.querySelector("[data-percentual-campo]")!, "4,2");
+    chamadas.length = 0;
+    await clicar(modal.querySelector("[data-salvar-percentual]")!);
+    expect(acoes()[0].corpo).toMatchObject({ contratos: [{ id: "b" }, { id: "c" }], indice: "INPC", percentual: 4.2, ligar: false });
+    await act(async () => { sel.value = "IGPM"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect((modal.querySelector("[data-salvar-percentual]") as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("sem resposta do Banco Central, digita; percentual inválido não sai da janela", async () => {
     await montar(MES);
     resposta = { status: 502, corpo: { erro: "x" } };

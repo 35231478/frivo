@@ -8,7 +8,7 @@ import {
 } from "@/lib/contratos/reajuste";
 import { reajustarItens, totaisDoContrato } from "@/lib/contratos/itens";
 import { acumuladoDoIndice, acumular, lerSerie, SERIE_BCB } from "@/lib/contratos/indice-reajuste";
-import { lerPercentual, textoConfirmacaoLote, textoDoLote } from "@/lib/contratos/reajuste-lote";
+import { lerPercentual, marcadosDoIndice, textoConfirmacaoLote, textoDoLote } from "@/lib/contratos/reajuste-lote";
 import { planoSincronizacao } from "@/lib/financeiro/contrato-previsao";
 
 const sp = (t: string) => t.replace(/\u00a0/g, " ");
@@ -120,6 +120,12 @@ describe("índice do Banco Central (resposta simulada)", () => {
 });
 
 describe("textos do lote", () => {
+  it("informar um índice para vários não troca o índice de quem tem outro", () => {
+    const m = [{ id: 1, indice: "IPCA" }, { id: 2, indice: "INPC" }, { id: 3, indice: null }];
+    expect(marcadosDoIndice(m, "INPC").map((l) => l.id)).toEqual([2, 3]);
+    expect(marcadosDoIndice(m.slice(0, 1), "INPC").map((l) => l.id)).toEqual([1]); // um só: pode trocar
+    expect(marcadosDoIndice(m.slice(0, 2), "IGPM")).toEqual([]);
+  });
   it("percentual digitado, avisos e quem fica de fora", () => {
     expect([lerPercentual("4,46"), lerPercentual(" 5% "), lerPercentual("0"), lerPercentual("-1"), lerPercentual("100"), lerPercentual(""), lerPercentual("abc")]).toEqual([4.46, 5, null, null, null, null, null]);
     expect(textoDoLote({ feitos: 2, falhas: [] }, "carta enviada", "cartas enviadas")).toBe("2 cartas enviadas.");
