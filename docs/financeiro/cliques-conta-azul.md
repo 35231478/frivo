@@ -4,21 +4,23 @@ Regra: o Frivo nunca tem mais cliques nem mais telas que o Conta Azul. A tabela 
 
 ## Resultado
 
-| | Tarefas |
-|---|---|
-| Ganha | 20 |
-| Empata | 5 |
-| Perdia, com correção | 5 |
+| | Antes | Com as correções |
+|---|---|---|
+| Ganha | 20 | 22 |
+| Empata | 5 | 8 |
+| Perde | 5 | 0 |
 
-| Tarefa | Conta Azul | Antes (1440 / 390) | Correção |
-|---|---|---|---|
-| 01 Lançar despesa já paga | 3 cliques, 1 tela | 6 e 3 / 7 e 3 | Chave "Pago" na Nova despesa e "Recebido" na Nova receita |
-| 11 Transferir entre contas | 3 cliques, 1 tela | 4 e 2 / 5 e 2 | Transferência no menu Novo do painel; a descrição se preenche sozinha |
-| 18 Emitir a NFS-e de uma venda | 5 cliques, 2 telas | 5 e 4 / 6 e 4 | Notas fiscais › Em aberto lista as faturas, com Emitir na linha |
-| 19 Lançar a venda de um serviço | 2 cliques, 2 telas | 4 e 3 / 5 e 3 | "Nova fatura" no gráfico de vendas do painel |
-| 27 Achar um lançamento pelo valor | 2 cliques, 1 tela | não achava | A pesquisa do Extrato, de Contas a receber e de Contas a pagar acha pelo valor |
+Cliques e telas das cinco que perdiam:
 
-O "depois" está nas colunas `depois_1440`, `depois_390` e `resultado_depois`.
+| Tarefa | Conta Azul | Antes (1440 / 390) | Depois (1440 / 390) | Correção |
+|---|---|---|---|---|
+| 01 Lançar despesa já paga | 3 e 1 | 6 e 3 / 7 e 3 | 3 e 1 / 3 e 1 | Chave "Pago" na Nova despesa e "Recebido" na Nova receita |
+| 11 Transferir entre contas | 3 e 1 | 4 e 2 / 5 e 2 | 3 e 1 / 3 e 1 | Transferência no menu Novo do painel; a descrição se preenche sozinha |
+| 18 Emitir a NFS-e de uma venda | 5 e 2 | 5 e 4 / 6 e 4 | 4 e 2 / 5 e 2 | Notas fiscais › Em aberto lista as faturas, com Emitir na linha |
+| 19 Lançar a venda de um serviço | 2 e 2 | 4 e 3 / 5 e 3 | 2 e 2 / 2 e 2 | "Nova fatura" no gráfico de vendas do painel |
+| 27 Achar um lançamento pelo valor | 2 e 1 | não achava | 1 e 1 / 2 e 1 | A pesquisa do Extrato, de Contas a receber e de Contas a pagar acha pelo valor |
+
+O "depois" foi medido com os quatro lotes juntos, em todas as 30 tarefas.
 
 Duas tarefas têm **um campo a mais** no Frivo: o motivo, ao desfazer uma baixa (10) e ao excluir em lote (29). Nos cliques
 e nas telas o Frivo não perde nelas. Tirar o motivo é decisão do Edione, porque ele fica no histórico.
