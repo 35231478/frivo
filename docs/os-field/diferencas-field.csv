@@ -2,7 +2,7 @@
 1,Menu lateral,Itens de Operações,"Tem a entrada ""Atividades do dia""",Não tem; o dia aparece no Painel e no Mapa,incomoda,"pronto na branch claude/dif-field-lote-1 (sessão Fluxos), falta o PR"
 2,Menu lateral,Itens de Clientes,Clientes abre em Clientes e Localizações (lista de todos os locais),Só Clientes; o local se acha dentro de cada cliente,muda o trabalho,"pronto na branch claude/dif-field-lote-1 (sessão Fluxos), falta o PR"
 3,Menu lateral,Itens de Ativos,"Tem ""Histórico de viagens"" dos veículos",Não tem essa tela,incomoda,"pronto na branch claude/dif-field-lote-1 (sessão Fluxos), falta o PR"
-4,Menu lateral,Relatórios,Página própria com os relatórios do operacional,"Só ""Cumprimento de prazos""; a página geral de relatórios é a do Financeiro",muda o trabalho,"pronto na branch claude/dif-field-lote-1 (sessão Fluxos), falta o PR"
+4,Menu lateral,Relatórios,Página própria com os relatórios do operacional,"Só ""Cumprimento de prazos""; a página geral de relatórios é a do Financeiro",muda o trabalho,"em PR #1540: a página, com 3 abas novas e Prazos; os outros três grupos vêm em PRs próprios"
 5,Menu lateral,Busca,"""Pesquisar..."" no alto do menu, abre com Ctrl + K",Busca no topo da tela; não abre com Ctrl + K,incomoda,"pronto na branch claude/dif-field-lote-1 (sessão Fluxos), falta o PR"
 6,Menu lateral,Rodapé,"Conversa com a IA, ajuda, sino com contagem e recolher",Configurações e instalar o app; sino e conversas ficam no topo da tela,detalhe,fica por decisão do Edione: menu de 16/12
 7,Início,Nome da tela,"""Início""","""Painel"" no menu, ""Painel operacional"" no título e ""Início"" na barra do celular: três nomes",incomoda,"pronto na branch claude/dif-field-lote-1 (sessão Fluxos), falta o PR"
@@ -78,16 +78,16 @@
 77,"Orçamentos, lista",Colunas,"Identificador, Cliente, Contratante, Nome, Etiquetas, Ordem de serviço","Sem Contratante nem Marcadores, nem no menu Colunas; OS escondida e só com a quantidade",incomoda,"em PR #1472, entra pelo Pacote M (#1530)"
 78,"Orçamentos, lista",Cliente,Logo ao lado do nome,Só o nome,detalhe,"em PR #1472, entra pelo Pacote M (#1530)"
 79,"Orçamentos, lista",Filtros,"Faixa ""Filtrar por:"" sempre à vista",Filtros na gaveta,detalhe,fica por decisão do Edione: listas de 12/12
-80,"Orçamentos, lista",Filtros,"""Etiquetas do cliente"" e ""Etiquetas do orçamento""",Só Marcadores do orçamento,incomoda,em PR #YYYY
-81,"Orçamentos, lista",Abaixo da lista,Nada,"""Totais do período"" e ""Vistorias e orçamentos""; os totais já estão na faixa de cima",incomoda,com o Edione: item A10
-82,Orçamento aberto,Edição,Campos editáveis na própria aba Geral,"Leitura; para editar, o lápis abre outra página",incomoda,com o Edione: a sessão Orçamentos sugere deixar como está
-83,Orçamento aberto,Dados do orçamento,"Identificador (50), Nome (150) e Descrição (5000) com contador",Sem contador,detalhe,com o Edione: a sessão Orçamentos sugere deixar como está
-84,Orçamento aberto,Modelo,Campo Modelo na aba Geral,Não existe,incomoda,com o Edione: a sessão Orçamentos sugere deixar como está
+80,"Orçamentos, lista",Filtros,"""Etiquetas do cliente"" e ""Etiquetas do orçamento""",Só Marcadores do orçamento,incomoda,"em PR #1553; o #1538 traz o mesmo filtro com a etiqueta antiga, e na junção vale o dos marcadores"
+81,"Orçamentos, lista",Abaixo da lista,Nada,"""Totais do período"" e ""Vistorias e orçamentos""; os totais já estão na faixa de cima",incomoda,em PR #1538 (sessão Orçamentos)
+82,Orçamento aberto,Edição,Campos editáveis na própria aba Geral,"Leitura; para editar, o lápis abre outra página",incomoda,em PR #1538 (sessão Orçamentos)
+83,Orçamento aberto,Dados do orçamento,"Identificador (50), Nome (150) e Descrição (5000) com contador",Sem contador,detalhe,em PR #1538 (sessão Orçamentos)
+84,Orçamento aberto,Modelo,Campo Modelo na aba Geral,Não existe,incomoda,em PR #1538 (sessão Orçamentos)
 85,Orçamento aberto,Abas,"Geral, Itens, Anexos e Histórico",A mais: Ordem de serviço e Cobrança; a OS também está no cartão do cliente,detalhe,"fica por decisão do Edione: a mais que o Field e ajuda, de 23/12"
-86,Orçamento aberto,Aviso de vencido,"Uma vez, no rodapé","Três vezes: no selo, no meio da página e no rodapé",detalhe,corrigir
-87,Orçamento aberto,Histórico,"Em linhas, com quem alterou (a conferir: falta print da aba)",Passos com data e linha do tempo do envio; não diz quem alterou cada campo,incomoda,corrigir
+86,Orçamento aberto,Aviso de vencido,"Uma vez, no rodapé","Três vezes: no selo, no meio da página e no rodapé",detalhe,em PR #1538 (sessão Orçamentos)
+87,Orçamento aberto,Histórico,"Em linhas, com quem alterou (a conferir: falta print da aba)",Passos com data e linha do tempo do envio; não diz quem alterou cada campo,incomoda,em PR #1538 (sessão Orçamentos)
 88,Orçamento aberto,Nome da data,"""Data de expiração"" e ""Expirado""","""Validade"" e ""Vencido""",detalhe,"fica por decisão do Edione: em orçamento, a palavra do Conta Azul, de 22/12"
-89,"Orçamento aberto, 390",Título,Falta print do celular,O nome aparece cortado depois da primeira palavra,incomoda,corrigir
+89,"Orçamento aberto, 390",Título,Falta print do celular,O nome aparece cortado depois da primeira palavra,incomoda,em PR #1538 (sessão Orçamentos)
 90,"Equipamentos, lista",Colunas,"Número de série, Modelo, Tipo, Cliente, Início e Fim da garantia, Status e Criado em","Tudo junto em Equipamento e Identificação, cortado; sem Número de série, Modelo nem Status no menu Colunas",muda o trabalho,"pronto na branch claude/dif-field-lote-2 (sessão Fluxos), falta o PR"
 91,"Equipamentos, lista",Ordenar,Todas as colunas ordenam,"Identificação, Ambiente, Início da garantia e Cadastrado em não ordenam",incomoda,"pronto na branch claude/dif-field-lote-2 (sessão Fluxos), falta o PR"
 92,Equipamento aberto,Ao abrir,"Já abre no formulário, com Salvar preso embaixo","Abre em leitura; editar leva a uma página inteira, fora da lista",muda o trabalho,fica por decisão do Edione: a leitura foi decidida no #778
@@ -118,7 +118,7 @@
 117,Mapa,Iniciais no marcador,Foto ou iniciais certas,"Nome com apelido entre parênteses virava ""C(""; no resto do sistema sai certo",detalhe,"aprovado no #1450, entra pelo Pacote K (#1493)"
 118,Mapa,Tempo parado,A conferir (falta print),"Mostra ""há 303h"" em vez de dias",detalhe,"aprovado no #1514, entra pelo pacote"
 119,Relatório da OS para o cliente,Informações de atendimento,"O cliente vê Data, Início, Fim e Duração de cada visita","Os quadros existem, mas vêm desligados para o cliente em Configurações do relatório",incomoda,"aprovado no #1514, entra pelo pacote"
-120,Telas carregando,Todas,A conferir (falta print),"Só OS, Veículos, Pendências e Mapa mostram o esqueleto da tela; Atividades, Orçamentos, Equipamentos, Colaboradores e Clientes ficam parados na tela anterior",incomoda,em PR #YYYY
+120,Telas carregando,Todas,A conferir (falta print),"Só OS, Veículos, Pendências e Mapa mostram o esqueleto da tela; Atividades, Orçamentos, Equipamentos, Colaboradores e Clientes ficam parados na tela anterior",incomoda,em PR #1553
 121,Telas com erro,Registro que não existe,A conferir (falta print),"""Página não encontrada""; o caminho no alto mostra o código do endereço como nome",detalhe,"aprovado no #1514, entra pelo pacote"
 122,Nova OS,Anexos,"A gaveta tem a aba Anexos, com a contagem","Só depois de criar, na aba Anexos da OS",muda o trabalho,"aprovado no #1526, entra pelo pacote"
 123,Nova OS,Primeira atividade,Já nasce uma atividade Agendada para hoje,O dia nascia vazio; sem ele a OS não ia para o app,muda o trabalho,"aprovado no #1526, entra pelo pacote"
@@ -127,7 +127,7 @@
 126,Nova OS,Etiquetas,Escolhe as etiquetas ao criar,"Só depois, na OS aberta",incomoda,"aprovado no #1526, entra pelo pacote"
 127,Nova OS,Colunas,Dados da OS à esquerda e Atividades à direita,"Tudo numa coluna só, com rolagem longa",incomoda,"aprovado no #1526, entra pelo pacote"
 128,Nova OS,Descrição,Mostra o contador de caracteres,Sem contador,detalhe,"aprovado no #1526, entra pelo pacote"
-129,Nova OS,Tipo de OS,Obrigatório,Opcional,incomoda,em PR #YYYY
+129,Nova OS,Tipo de OS,Obrigatório,Opcional,incomoda,em PR #1553
 130,Nova OS,Hora da atividade,A hora pode ficar vazia,Toda visita tem hora; vem a padrão da empresa,detalhe,"fica: decisão de 17/12, não há OS sem horário"
 131,"Ordens de serviço, filtros",Colaborador da atividade,Filtra por quem executa qualquer visita,Só por responsável do escritório ou sem técnico,muda o trabalho,"aprovado no #1526, entra pelo pacote"
 132,"Ordens de serviço, filtros",Bairro e cidade,Dois filtros próprios,"Não tinha; só UF, CEP e localização",incomoda,"aprovado no #1526, entra pelo pacote"
@@ -135,7 +135,7 @@
 134,"Ordens de serviço, filtros",Criador e abertura da solicitação,Filtra por quem criou e pela data da solicitação,Não tinha,incomoda,"aprovado no #1526, entra pelo pacote"
 135,"Ordens de serviço, filtros",Situação do prazo,Várias situações de uma vez,Uma por vez,incomoda,"aprovado no #1526, entra pelo pacote"
 136,"Ordens de serviço, filtros",Ordem dos filtros,"Identificador, descrição, tipo, etiqueta, datas, estado, cliente",Outra ordem,detalhe,"aprovado no #1526, entra pelo pacote"
-137,"Ordens de serviço, filtros",Etiqueta do cliente,Filtra pela etiqueta do cliente,"O cliente tinha etiqueta só em texto livre, fora da OS e dos orçamentos",detalhe,em PR #YYYY
+137,"Ordens de serviço, filtros",Etiqueta do cliente,Filtra pela etiqueta do cliente,"O cliente tinha etiqueta só em texto livre, fora da OS e dos orçamentos",detalhe,em PR #1553
 138,"Ordens de serviço, colunas",Última atividade e tempos,"Situação da última atividade, tempo total e tempo pausado",Não tinha,incomoda,"aprovado no #1526, entra pelo pacote"
 139,"Ordens de serviço, colunas",Totais,"Total de produtos, de serviços e geral",Só dentro da OS,incomoda,"aprovado no #1526, entra pelo pacote"
 140,Filtros das listas,Filtros salvos,Aba Salvos ao lado de Todos: guarda a combinação com um nome,Só a estrela de favorito,incomoda,"aprovado no #1526, entra pelo pacote"
@@ -145,10 +145,10 @@
 144,"Atividades, filtros","Identificador, descrição e tipo de OS",Três filtros próprios,Só a busca geral,incomoda,"aprovado no #1526, entra pelo pacote"
 145,Linha do tempo,Otimizador de rotas,"Botão no alto, já no dia da tela",Só na lista de Atividades,incomoda,"aprovado no #1526, entra pelo pacote"
 146,Linha do tempo,Atividade sem hora marcada,Escolhe se o arrasto aplica a hora,O arrasto sempre marca a hora,detalhe,"fica: decisão de 17/12, não há OS sem horário"
-147,Linha do tempo,Colaborador conectado,Bolinha ao lado da foto de quem está com o app aberto,A última posição fica no Mapa,detalhe,em PR #YYYY
+147,Linha do tempo,Colaborador conectado,Bolinha ao lado da foto de quem está com o app aberto,A última posição fica no Mapa,detalhe,em PR #1553
 148,Mapa,Otimizador de rotas,"Botão no alto, já no dia da tela",Só na lista de Atividades,incomoda,"aprovado no #1526, entra pelo pacote"
 149,Mapa,Endereço da empresa,"Pino da empresa, com a legenda",Só técnicos e clientes,incomoda,"aprovado no #1526, entra pelo pacote"
 150,Mapa,Camadas,Troca o fundo do mapa (ruas ou satélite),Só ruas,detalhe,fica fora: não há imagem de satélite gratuita com permissão de uso comercial (conferido em 23/12)
-151,"Atividades, um dia",Local da visita,O endereço completo ao lado do local,Só o nome do local; o endereço fica numa coluna escondida,incomoda,em PR #YYYY
-152,Linha do tempo,Nome do colaborador,"Nome ao lado da foto, com a coluna que alarga",Nome cortado com reticências; em 390 quase some,incomoda,em PR #YYYY
-153,"OS aberta, Histórico",Dados técnicos do registro (<>),Botão em cada registro,O botão aparecia para todos os perfis,detalhe,"em PR #YYYY: só o Administrador vê, por decisão do Edione de 23/12"
+151,"Atividades, um dia",Local da visita,O endereço completo ao lado do local,Só o nome do local; o endereço fica numa coluna escondida,incomoda,em PR #1553
+152,Linha do tempo,Nome do colaborador,"Nome ao lado da foto, com a coluna que alarga",Nome cortado com reticências; em 390 quase some,incomoda,em PR #1553
+153,"OS aberta, Histórico",Dados técnicos do registro (<>),Botão em cada registro,O botão aparecia para todos os perfis,detalhe,"em PR #1553: só o Administrador vê, por decisão do Edione de 23/12"

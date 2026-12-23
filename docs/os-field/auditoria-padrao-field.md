@@ -3,20 +3,20 @@
 <!-- placar -->
 ## Placar (23/12/2026)
 
-**112 das 153 diferenças do Field já estão corrigidas.** Nenhuma está publicada ainda: entram quando os pacotes entrarem.
+**119 das 153 diferenças do Field já estão corrigidas.** Nenhuma está publicada ainda: entram quando os pacotes entrarem.
 
 | Situação | Linhas |
 |---|---:|
 | Corrigidas, aprovadas, esperando a publicação dos pacotes | 69 |
-| Corrigidas, em PR esperando aprovação | 12 |
-| Corrigidas, prontas na branch da sessão Fluxos, falta abrir o PR | 31 |
-| Falta corrigir | 9 |
+| Corrigidas, em PR esperando aprovação | 20 |
+| Corrigidas, prontas na branch da sessão Fluxos, falta abrir o PR | 30 |
+| Falta corrigir | 6 |
 | Ficam diferentes por decisão do Edione | 25 |
-| Esperando decisão do Edione | 6 |
+| Esperando decisão do Edione | 2 |
 | Fora, com o motivo na linha | 1 |
 | **Total** | **153** |
 
-Por peso, corrigidas: muda o trabalho, 22 de 24; incomoda, 64 de 77; detalhe, 26 de 52. A situação de cada linha está em `diferencas-field.csv`.
+Por peso, corrigidas: muda o trabalho, 22 de 24; incomoda, 69 de 77; detalhe, 28 de 52. A situação de cada linha está em `diferencas-field.csv`.
 <!-- /placar -->
 
 Pedido do Edione em 22/12/2026: achar o que já foi feito diferente do Field no operacional e corrigir. A referência são
