@@ -151,6 +151,12 @@ describe("Configurações › Comissões", () => {
     respostas["POST /api/comissoes/regras"] = { status: 409, corpo: { erro: "Já existe uma regra ativa para a mesma pessoa/cargo e o mesmo alvo. Edite a que existe." } };
     await clicar($("[data-salvar-regra]"));
     expect(texto($("[data-erro-regra]"))).toMatch(/Já existe uma regra/);
+    // Sem conexão: o diálogo diz (antes, o clique não fazia nada)
+    const ligado = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    await clicar($("[data-salvar-regra]"));
+    expect(texto($("[data-erro-regra]"))).toBe("Sem conexão: a regra não foi salva.");
+    vi.stubGlobal("fetch", ligado);
     expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toEqual({ quemTipo: "CARGO", usuarioId: null, cargoId: "cg", papel: "VENDEDOR", sobreTipo: "SERVICO", categoria: null, servicoId: "s1", base: "PERC_LUCRO", valor: 7.5 });
   });
 
@@ -319,6 +325,47 @@ describe("folha do mês com comissões", () => {
     expect(texto(sec().querySelector("[data-relatorio-total]")).replace(/\s/g, " ")).toBe("R$ 85,00");
     await clicar(sec().querySelector("[data-relatorio-pessoa='Diego Santana'] button"));
     expect(texto(sec().querySelector("[data-relatorio-equipe]")).replace(/\s/g, " ")).toBe("Equipe: Rafael Lima R$ 42,50 · Diego Santana R$ 42,50");
+  });
+
+  it("o Histórico soma bônus e comissão, como a folha; decidir um estorno relê a folha; sem conexão, a tela diz", async () => {
+    const mes = (comissao: number) => ({ status: 200, corpo: {
+      mes: { competencia: "2026-10", situacao: "ABERTO", bloqueio: null, avisos: [], folha: { ...folha(true), totalComissao: comissao }, premios: [], fechamento: null, comissoes: true, bonus: true },
+      historico: [{ id: "f1", competencia: "2026-09", versao: 1, situacao: "FECHADO", total: 100.1, totalComissao: 250.2, fechadoEm: "2026-10-05T12:00:00Z", fechadoPor: "Ana", reabertoEm: null, reabertoPor: null, reaberturaMotivo: null, premios: [] }],
+    } });
+    const revisao = { id: "v1", situacao: "A_REVISAR", descricao: "OS-9 aberta 3 dias depois", beneficiario: "Ana Dias", usuarioId: "uA", osNumero: "OS-1", valor: 50, motivo: null, decididoPorNome: null, decididoEm: null, criadoEm: "2026-10-10T12:00:00Z", podeTrocar: false, trocas: [] };
+    respostas["GET /api/desempenho/fechamentos?mes=2026-10"] = mes(70);
+    respostas["GET /api/comissoes/revisoes"] = { status: 200, corpo: { revisoes: [revisao] } };
+    const { FechamentoDesempenho } = await import("@/components/desempenho/fechamento-client");
+    await montar(createElement(FechamentoDesempenho, { mesInicial: "2026-10", mesAtual: "2026-11", pode: { revisar: true, gerenciar: true } }));
+    expect(texto($("[data-historico-total]")).replace(/\s/g, " ")).toBe("R$ 350,30");
+    expect(texto($("[data-folha-total-comissao]")).replace(/\s/g, " ")).toContain("R$ 70,00");
+    respostas["GET /api/desempenho/fechamentos?mes=2026-10"] = mes(20);
+    await clicar($("[data-estornar]"));
+    const area = $<HTMLTextAreaElement>("[data-motivo-revisao]")!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "Era retorno mesmo"); area.dispatchEvent(new Event("input", { bubbles: true })); });
+    const ligado = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    await clicar($("[data-confirmar-revisao]"));
+    expect(document.body.textContent).toContain("Sem conexão: a decisão não foi gravada.");
+    vi.stubGlobal("fetch", ligado);
+    await clicar($("[data-confirmar-revisao]"));
+    expect(texto($("[data-folha-total-comissao]")).replace(/\s/g, " ")).toContain("R$ 20,00");
+  });
+
+  it("trocar de mês duas vezes seguidas: a resposta atrasada do mês anterior não entra no lugar da do mês escolhido", async () => {
+    const corpo = (competencia: string, comissao: number) => ({ mes: { competencia, situacao: "ABERTO", bloqueio: null, avisos: [], folha: { ...folha(true), totalComissao: comissao }, premios: [], fechamento: null, comissoes: true, bonus: true }, historico: [] });
+    const soltar: Record<string, () => void> = {};
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      const mes = /fechamentos\?mes=(.+)$/.exec(String(url))?.[1];
+      if (!mes) return Promise.resolve(new Response("{}", { status: 200 }));
+      return new Promise((ok) => { soltar[mes] = () => ok(new Response(JSON.stringify(corpo(mes, mes === "2026-09" ? 9 : 8)), { status: 200 })); });
+    }));
+    const { FechamentoDesempenho } = await import("@/components/desempenho/fechamento-client");
+    await montar(createElement(FechamentoDesempenho, { mesInicial: "2026-10", mesAtual: "2026-11", pode: { revisar: true, gerenciar: true } }));
+    await clicar($("[data-mes-anterior]")); await clicar($("[data-mes-anterior]"));
+    soltar["2026-08"](); await esperar(); soltar["2026-09"](); await esperar();
+    expect(texto($("[data-mes-aberto]")?.parentElement ?? null)).toMatch(/agosto/i);
+    expect(texto($("[data-folha-total-comissao]")).replace(/\s/g, " ")).toContain("R$ 8,00");
   });
 
   it("sem comissão na empresa: a folha de bônus como sempre foi (sem as colunas novas)", async () => {

@@ -62,7 +62,7 @@ export interface SituacaoPedido {
   pedidoId: string | null;
   /** Liberado sem pedido (quem tem a permissão, com motivo) */
   liberado: boolean;
-  /** Cancelado (OS) ou recusado/cancelado (orçamento): não espera nada */
+  /** OS cancelada ou de garantia, orçamento recusado ou cancelado: não espera nada */
   encerradoSemCobranca: boolean;
   /** Já foi faturado (NF emitida, ou o PC registrado na fatura pelo jeito antigo) */
   faturado: boolean;

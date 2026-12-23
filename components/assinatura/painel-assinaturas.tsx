@@ -200,8 +200,10 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
         mensagem: `O valor continua ${reais(l.valorCentavos)} por mês. Com o aviso já enviado, o cancelamento vai por e-mail.`,
         confirmarTexto: "Cancelar reajuste", cancelarTexto: "Voltar", ok: "Reajuste cancelado.",
       },
-      isentar: { titulo: `Isentar ${l.nome}?`, mensagem: "A empresa usa o Frivo sem cobrança. As faturas que já existem não mudam.", confirmarTexto: "Isentar", ok: "Empresa isenta." },
-      "tirar-isencao": { titulo: `Tirar a isenção de ${l.nome}?`, mensagem: "A empresa volta a ter a assinatura cobrada.", confirmarTexto: "Tirar isenção", ok: "Isenção retirada." },
+      isentar: { titulo: `Isentar ${l.nome}?`, mensagem: l.assinou
+        ? "A cobrança para no Asaas e as faturas em aberto são canceladas. As pagas continuam no histórico."
+        : "A empresa usa o Frivo sem cobrança.", confirmarTexto: "Isentar", ok: "Empresa isenta." },
+      "tirar-isencao": { titulo: `Tirar a isenção de ${l.nome}?`, mensagem: "A empresa escolhe o plano em Plano e faturamento. Nada é cobrado antes de assinar.", confirmarTexto: "Tirar isenção", ok: "Isenção retirada." },
       "iniciar-teste": { titulo: `Dar teste grátis a ${l.nome}?`, mensagem: `${planoDeTeste?.nome ?? ""}, ${planoDeTeste?.diasTeste ?? 0} dias a partir de hoje.`, confirmarTexto: "Dar teste", ok: "Teste grátis liberado." },
     }[acao];
     if (!(await confirmar(textos))) return;

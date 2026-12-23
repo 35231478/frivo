@@ -200,6 +200,23 @@ describe.skipIf(!URL_PG)("reembolso pronto para pagar (PostgreSQL real)", () => 
     expect(c.pagamentoDestino).toMatchObject({ forma: "PIX", pix: { tipo: "EMAIL", chave: "davi@clima.test" } });
   });
 
+  it("(c2) conta atrasada (VENCIDO) ainda está por pagar: recebe a chave nova; apagar os dados tira o destino antigo; antecipar diz que o dia passou", async () => {
+    comoEscritorio();
+    const [c] = await contasDe("tD");
+    await prisma.contaPagar.update({ where: { id: c.id }, data: { status: "VENCIDO", dataVencimento: diaCivilDeChave(somarDias(HOJE, -3)) } });
+    expect((await chamar("tecnicos/[id]/pagamento", "PUT", { id: "tD" }, { pixTipo: "EMAIL", pixChave: "davi.novo@clima.test" })).status).toBe(200);
+    expect((await prisma.contaPagar.findUnique({ where: { id: c.id } })).pagamentoDestino).toMatchObject({ pix: { chave: "davi.novo@clima.test" } });
+    const despesa = await prisma.despesaCampo.findFirst({ where: { reembolsoContaId: c.id } });
+    const a = await antecipar(despesa.id, { dia: HOJE, motivo: "Está atrasada" });
+    expect([a.status, a.json.erro]).toEqual([409, "O dia previsto deste reembolso já passou: pague a conta ou ajuste o vencimento em Contas a pagar."]);
+    const k = await chamar("despesas-campo/[id]/corrigir", "POST", { id: despesa.id }, { valor: 45, categoria: "COMBUSTIVEL", motivo: "Valor do cupom" });
+    expect(k.status, JSON.stringify(k.json)).toBe(200);
+    expect(Number((await prisma.contaPagar.findUnique({ where: { id: c.id } })).valorTotal)).toBe(45);
+    expect((await chamar("tecnicos/[id]/pagamento", "PUT", { id: "tD" }, {})).status).toBe(200);
+    const sem = await prisma.contaPagar.findUnique({ where: { id: c.id } });
+    expect([sem.pagamentoDestino, sem.dadosPagamentoPendentes]).toEqual([null, true]);
+  });
+
   it("(d) na aprovação: uma conta por despesa, hoje, com a categoria escolhida; conta bancária = transferência", async () => {
     await config({ quando: "NA_APROVACAO" });
     try {
@@ -251,6 +268,13 @@ describe.skipIf(!URL_PG)("reembolso pronto para pagar (PostgreSQL real)", () => 
     comoEscritorio(COM_ANTECIPAR);
     expect((await antecipar(e2, { dia: HOJE, motivo: "Junto da outra" })).status).toBe(200);
     expect((await prisma.contaPagar.findUnique({ where: { id: grupo.id } })).status).toBe("CANCELADO");
+    // dois cliques ao mesmo tempo: uma conta própria só, e nenhuma conta a pagar sem despesa
+    const x1 = await nova({ tecnicoId: "tE", valor: 31 }), x2 = await nova({ tecnicoId: "tE", valor: 9 });
+    await aprovar(x1); await aprovar(x2);
+    const dois = await Promise.all([1, 2].map(() => antecipar(x1, { dia: HOJE, motivo: "Dois cliques" })));
+    expect(dois.map((x) => x.status)).toEqual([200, 200]);
+    const de31 = await prisma.contaPagar.findMany({ where: { tecnicoId: "tE", valorTotal: 31, status: { not: "CANCELADO" } }, select: { id: true, _count: { select: { despesasReembolso: true } } } });
+    expect(de31.map((c: any) => c._count.despesasReembolso)).toEqual([1]);
     // antecipar na própria aprovação
     const e3 = await nova({ tecnicoId: "tE", valor: 7 });
     expect((await aprovar(e3, { antecipar: { dia: HOJE, motivo: "Urgente" } })).json.reembolso).toMatchObject({ tipo: "ANTECIPADO", dia: HOJE });

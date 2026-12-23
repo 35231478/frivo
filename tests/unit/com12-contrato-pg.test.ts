@@ -245,6 +245,36 @@ describe.skipIf(!URL_PG)("COM-1.2 — comissão sobre contrato (PostgreSQL real)
     expect(Number(nova.valor)).toBe(120); // reajustada: 10% de 1.200
   });
 
+  it("proposta convertida: a previsão nasce na hora (também com data de fim) e a comissão 'enquanto ativo' também; a convertida antes, sem previsão, o cron completa", async () => {
+    const { rolarHorizonteDePrevisoes } = await import("@/lib/financeiro-server");
+    logar("uAdm");
+    const regra = await prisma.comissaoRegra.findFirst({ where: { empresaId: "e1", base: "PERC_MENSALIDADE", meses: 3, ativo: true } });
+    await prisma.comissaoRegra.update({ where: { id: regra.id }, data: { meses: 0 } });
+    try {
+      const prop = await prisma.orcamento.create({ data: {
+        empresaId: "e1", codigo: "PROP-FIM", nome: "Proposta com fim", clienteId: "c1", criadoPorId: "uAdm", vendedorId: "uV", status: "APROVADO", tipo: "PROPOSTA_CONTRATO",
+        tokenPublico: `tok-prop-${Math.random()}`, valorMensal: 1000, totalGeral: 6000, dataInicioContrato: new Date(`${diaDoMes(0)}T00:00:00Z`), dataFimContrato: new Date(`${diaDoMes(5, 28)}T00:00:00Z`),
+      } });
+      const r = await chamar("orcamentos/[id]/gerar-contrato", "POST", { id: prop.id });
+      expect(r.status).toBe(201);
+      const id = r.json.contratoId;
+      const meses = async () => (await prisma.contaReceber.findMany({ where: { contratoId: id }, orderBy: [{ refAno: "asc" }, { refMes: "asc" }] })).map((c: any) => [`${c.refAno}-${String(c.refMes).padStart(2, "0")}`, c.status, Number(c.valor)]);
+      const seis = [0, 1, 2, 3, 4, 5].map((k) => [COMP(k), "PREVISTO", 1000]);
+      expect(await meses()).toEqual(seis);
+      const mensalidades = (await comissoes(id)).filter((c: any) => c.itemTipo === "MENSALIDADE");
+      expect(mensalidades.map((c: any) => [c.competencia, Number(c.valor), c.usuarioId])).toEqual(seis.map(([comp]) => [comp, 50, "uV"]));
+
+      // Como ficava antes: convertida sem previsão. A rotina do dia completa; com uma tirada à mão, não mexe
+      await prisma.contaReceber.deleteMany({ where: { contratoId: id } });
+      await rolarHorizonteDePrevisoes({ empresaId: "e1" });
+      expect(await meses()).toEqual(seis);
+      await prisma.contaReceber.deleteMany({ where: { contratoId: id, refAno: Number(COMP(5).slice(0, 4)), refMes: Number(COMP(5).slice(5)) } });
+      await rolarHorizonteDePrevisoes({ empresaId: "e1" });
+      expect(await meses()).toEqual(seis.slice(0, 5));
+      await prisma.comissao.deleteMany({ where: { contratoId: id } });
+    } finally { await prisma.comissaoRegra.update({ where: { id: regra.id }, data: { meses: 3 } }); }
+  });
+
   it("status: aguardando assinatura não gera; virar ATIVO é o fechamento; suspenso para dali em diante (o liberado fica); renovação só com a chave", async () => {
     logar("uV");
     const id = await novoContrato({ status: "AGUARDANDO_ASSINATURA" });
@@ -367,6 +397,10 @@ describe.skipIf(!URL_PG)("COM-1.2 — comissão sobre contrato (PostgreSQL real)
     } finally {
       await prisma.comissaoRegra.updateMany({ where: { id: { in: ativas.map((x: any) => x.id) } }, data: { ativo: true } });
     }
+    // E quem assume depois de alguém sem regra ganha a dele, com o que já entrou
+    expect((await chamar("contratos/[id]/vendedor", "PATCH", { id }, { vendedorId: "uP", motivo: "Paula de volta" })).status).toBe(200);
+    expect((await prisma.comissao.findMany({ where: { contratoId: id, papel: "VENDEDOR" } })).map((x: any) => [x.usuarioId, Number(x.valor)])).toEqual([["uP", 50], ["uP", 50], ["uP", 50]]);
+    expect(await liberado(id)).toBe(50);
   });
 
   it("contrato de antes (sem vendedor) não gera nada, nem ao reativar; isolamento entre empresas", async () => {

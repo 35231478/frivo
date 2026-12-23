@@ -25,6 +25,7 @@ import {
 import { bloqueioDoAchado, detalheDe, origemDoAchado, type DetalheAchado, type SituacaoAchado, type TipoAchado } from "@/lib/licitacoes/leitura";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { valorDaTrilha } from "@/lib/auditoria/trilha";
+import { totalDaConta } from "@/lib/arredondar";
 
 type Tx = Prisma.TransactionClient;
 const num = (d: Prisma.Decimal | null | undefined) => (d == null ? null : Number(d));
@@ -164,7 +165,7 @@ export async function fichaDaLicitacao(empresaId: string, id: string, op: { docu
         const it = itemPorId.get(pi.itemId);
         const preco = saldos.get(pi.itemId)?.preco ?? null;
         const q = Number(pi.quantidade);
-        return { itemId: pi.itemId, descricao: it?.descricao ?? "", unidade: it?.unidade ?? null, quantidade: q, valor: preco == null ? null : Math.round(preco * q * 100) / 100 };
+        return { itemId: pi.itemId, descricao: it?.descricao ?? "", unidade: it?.unidade ?? null, quantidade: q, valor: preco == null ? null : totalDaConta(q, preco) };
       });
       return { id: p.id, numero: p.numero, data: chaveDiaCivil(p.data), observacao: p.observacao, itens: linhas, valor: Math.round(linhas.reduce((s, x) => s + (x.valor ?? 0), 0) * 100) / 100 };
     }),

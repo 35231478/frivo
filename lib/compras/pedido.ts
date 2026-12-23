@@ -6,11 +6,13 @@
  *   Solicitado → Em cotação (ao enviar o PC por e-mail ou WhatsApp) → Parcial / Concluído (a NF casou parte /
  *   todos os itens) | Cancelado. "Comprado" e "Entregue" são legados (o SQL migra).
  */
+import { round2, totalDaConta } from "@/lib/arredondar";
 import { pode, type Permissoes } from "@/lib/permissoes";
 
 import { saudacao } from "@/lib/mensagens/saudacao";
 import type { CustosCompra, MovimentoTela, TipoCompra } from "@/lib/compras/movimento";
 import type { ParcelaPlano } from "@/lib/financeiro/parcelas";
+import { numeroDigitado } from "@/lib/forms/erros";
 export type StatusPedido = "SOLICITADO" | "COTANDO" | "PARCIAL" | "CONCLUIDO" | "CANCELADO" | "COMPRADO" | "ENTREGUE";
 
 /** O ciclo, na ordem (filtro da lista e trilha da tela) */
@@ -202,15 +204,7 @@ export const numeroParaCampo = (n: number): string => String(Math.round(n * 1000
  * inválido = null (quem salva recusa com mensagem, em vez de gravar NaN).
  */
 export function lerNumeroCampo(v: string): number | null {
-  const t = v.trim().replace(/\s/g, "");
-  if (!t) return null;
-  let normal: string;
-  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) normal = t.replace(/\./g, "").replace(",", ".");
-  else if (t.includes(",")) normal = t.replace(/\./g, "").replace(",", ".");
-  else normal = t;
-  if (!/^-?\d+(\.\d+)?$/.test(normal)) return null;
-  const n = Number(normal);
-  return Number.isFinite(n) ? n : null;
+  return numeroDigitado(v);
 }
 
 // ───────────────────────── Envio ao fornecedor ─────────────────────────
@@ -355,9 +349,9 @@ export interface PedidoTela {
   podeDuplicar?: boolean;
 }
 
-/** Total estimado (quantidade × valor estimado; itens sem estimativa não contam) */
+/** Total estimado (quantidade × valor estimado, em centavos por linha como na lista e no recebimento; itens sem estimativa não contam) */
 export const totalEstimadoPedido = (itens: Pick<ItemPedidoTela, "quantidade" | "valorEstimado">[]) =>
-  Math.round(itens.reduce((s, i) => s + (i.valorEstimado ?? 0) * i.quantidade, 0) * 100) / 100;
+  round2(itens.reduce((s, i) => s + totalDaConta(i.quantidade, i.valorEstimado ?? 0), 0));
 
 /** O que falta para enviar ao fornecedor por um canal (null = pode). Baixar não precisa de contato. */
 export function faltaParaEnviar(canal: CanalEnvioPedido, fornecedor: PedidoTela["fornecedor"]): string | null {

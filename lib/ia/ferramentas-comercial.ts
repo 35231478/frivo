@@ -38,6 +38,7 @@ import { MESES_RENOVACAO_PADRAO, erroDoFimNovo, fimMaisMeses, podeRenovar } from
 import { STATUS_CONTRATO_ATIVO } from "@/lib/contratos/vigencia";
 import { chaveDiaBR, chaveDiaCivil, diaCivilPassou, partesBR } from "@/lib/fuso";
 import { formatarMoeda } from "@/lib/utils";
+import { totalDaConta } from "@/lib/arredondar";
 
 type Resultado = ResultadoAcao | Pendencia;
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data no formato AAAA-MM-DD");
@@ -134,7 +135,7 @@ async function prepararOrcamento(i: z.infer<typeof entradaOrcamento>, ctx: Conte
   const l = await acharLocal(clienteDaEscolha(cliente.id), i.local, ctx);
   if ("erro" in l || "escolher" in l) return l;
   const itens = i.itens.map((x) => ({ descricao: x.descricao.charAt(0).toUpperCase() + x.descricao.slice(1), quantidade: x.quantidade ?? 1, valorUnitario: x.valor! }));
-  const total = itens.reduce((s, x) => s + Math.round(x.quantidade * x.valorUnitario * 100) / 100, 0);
+  const total = itens.reduce((s, x) => s + totalDaConta(x.quantidade, x.valorUnitario), 0);
   return selar(ctx, "novo_orcamento", { nome: nomeCli(cliente), corpo: { clienteId: cliente.id, unidadeId: l.local?.id ?? null, servicos: itens, produtos: [] } }, "Novo orçamento", [
     `Cliente: ${nomeCli(cliente)}`,
     ...(l.local ? [`Local: ${l.local.nome}`] : []),

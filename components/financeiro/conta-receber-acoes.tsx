@@ -14,6 +14,7 @@ import { cn, whatsappLink, formatarMoeda, formatarData, LABELS_FORMA_PAGAMENTO }
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InputNumero } from "@/components/ui/input-numero";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { Select } from "@/components/ui/select";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
@@ -1276,8 +1277,8 @@ export function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitid
       </FormGrid>
       {podeMudarEncargos ? (
         <FormGrid>
-          <FormField label="Multa por atraso (%)"><Input type="number" step="0.01" value={multa} onChange={(e) => setMulta(e.target.value)} data-multa-emissao /></FormField>
-          <FormField label="Juros ao mês (%)"><Input type="number" step="0.01" value={juros} onChange={(e) => setJuros(e.target.value)} data-juros-emissao /></FormField>
+          <FormField label="Multa por atraso (%)"><InputNumero valor={multa === "" ? null : Number(multa)} onChange={(v) => setMulta(v === null ? "" : String(v))} data-multa-emissao /></FormField>
+          <FormField label="Juros ao mês (%)"><InputNumero valor={juros === "" ? null : Number(juros)} onChange={(v) => setJuros(v === null ? "" : String(v))} data-juros-emissao /></FormField>
         </FormGrid>
       ) : padrao && (
         <p className="text-sm text-ink-muted" data-encargos-padrao>{textoEncargos(padrao)}, o padrão da empresa.</p>

@@ -11,6 +11,7 @@
  * Cancelar o aprovado desfaz tudo isso, só se nada dele foi medido e nenhum aditivo aprovado depois mexe no mesmo item
  * ou no prazo. Tudo filtrado pela empresa, em transação com trava por obra; a trilha do aditivo e a da obra registram.
  */
+import { round2 as r2 } from "@/lib/arredondar";
 import { MSG_LINK_VENCIDO } from "@/lib/publico/validade";
 import { aditivoVencidoNoLink } from "@/lib/publico/validade-server";
 import { documentoDoCliente, empresaDaObra, SELECT_EMPRESA_OBRA } from "@/lib/projetos/cabecalho-documento";
@@ -36,7 +37,6 @@ import { ErroLinhas, sincronizarRascunhoComPlanilha } from "@/lib/projetos/medic
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
 const num = (d: { toString(): string } | number | null | undefined) => (d === null || d === undefined ? null : Number(d));
-const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const r4 = (n: number) => Math.round((n + Number.EPSILON) * 10000) / 10000;
 const EPS = 0.00005;
 const paraData = (s: string) => new Date(`${s}T00:00:00.000Z`);

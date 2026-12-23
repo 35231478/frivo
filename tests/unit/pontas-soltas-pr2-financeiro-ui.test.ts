@@ -126,7 +126,7 @@ describe("F6: Repetir lançamento no fuso do Brasil", () => {
     expect(new Date(CONTA.dataVencimento).getDate()).toBe(31); // o navegador no Brasil leria o dia anterior
     const { TornarRecorrente } = await import("@/components/financeiro/recorrencia-da-conta");
     await montar(createElement(TornarRecorrente, {
-      conta: { id: "cp9", numero: "CP-9", descricao: "Aluguel", valorTotal: 1200, dataVencimento: CONTA.dataVencimento },
+      conta: { id: "cp9", numero: "CP-9", descricao: "Aluguel", valor: 1200, dataVencimento: CONTA.dataVencimento },
       onPronto: () => {}, onCancelar: () => {},
     }));
     expect(($("[data-dia-vencimento]") as HTMLSelectElement).value).toBe("1");

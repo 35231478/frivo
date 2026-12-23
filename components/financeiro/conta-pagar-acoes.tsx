@@ -36,6 +36,8 @@ import { hrefReciboPagar, MSG_RECIBO_PAGAR, motivoReciboNoPagamento } from "@/li
 export interface ContaPagarAcao {
   id: string; numero: string; fornecedor: string;
   valorTotal: number; valorPago: number; saldoRestante: number; status: string;
+  /** O valor antes dos juros e do desconto do pagamento (o que se repete); sem ele, o total */
+  valorLancado?: number;
   /** Conta de despesa recorrente: já faz parte de uma regra (não oferece "Tornar recorrente") */
   recorrenciaId?: string | null;
   descricao?: string;
@@ -193,7 +195,7 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
 
       <Modal aberto={modal === "recorrente"} onFechar={fechar} titulo={`Repetir a conta ${conta.numero}`} tamanho="lg">
         <TornarRecorrente
-          conta={{ id: conta.id, numero: conta.numero, descricao: conta.descricao ?? "", valorTotal: conta.valorTotal, dataVencimento: conta.dataVencimento ?? null }}
+          conta={{ id: conta.id, numero: conta.numero, descricao: conta.descricao ?? "", valor: conta.valorLancado ?? conta.valorTotal, dataVencimento: conta.dataVencimento ?? null }}
           onPronto={pronto} onCancelar={fechar} />
       </Modal>
 

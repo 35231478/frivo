@@ -20,7 +20,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { reservarNumeros } from "@/lib/numeracao-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { PEDIDO_ABERTO_PARA_NF, statusPorCobertura, statusSemNota } from "@/lib/compras/conciliacao";
-import { abaterParcelas, descontoEmReais, parcelasDoRecebimento, ratearRecebimento, type CorpoDevolucaoFornecedor, type CorpoRecebimento } from "@/lib/compras/recebimento";
+import { abaterParcelas, descontoEmReais, parcelasDoRecebimento, ratearRecebimento, valorDaDevolucao, type CorpoDevolucaoFornecedor, type CorpoRecebimento } from "@/lib/compras/recebimento";
 import { registrarEventoPedido } from "@/lib/compras/pedido-server";
 import { motivoParcelas } from "@/lib/compras/movimento";
 import { RECEBIMENTO_DESFEITO } from "@/lib/compras/pedido";
@@ -29,8 +29,10 @@ import { categoriaParaGravar, respostaRefEmpresa, validarRefEmpresa } from "@/li
 import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
 export { recebidoDoItem };
 import { formatarMoeda } from "@/lib/utils";
+import { CANCELAVEL } from "@/lib/cadastros/regras-arquivar";
 import { acompanharValorNoRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { comMesAberto, exigirMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
+import { totalDaConta } from "@/lib/arredondar";
 
 type Tx = Prisma.TransactionClient;
 export class ErroRecebimento extends Error { constructor(readonly status: number, msg: string, readonly repetida = false) { super(msg); } }
@@ -148,7 +150,7 @@ export async function receberNaTransacao(tx: Tx, p: { empresaId: string; usuario
       }
     }
 
-    const valorProdutosBruto = pedidos.reduce((s, i) => s + i.quantidade * i.valorUnitario, 0);
+    const valorProdutosBruto = pedidos.reduce((s, i) => s + totalDaConta(i.quantidade, i.valorUnitario), 0);
     const desconto = descontoEmReais(valorProdutosBruto, { valor: corpo.desconto, percentual: corpo.descontoPercentual });
     const rateio = ratearRecebimento(pedidos.map((i) => ({ quantidade: i.quantidade, valorUnitario: i.valorUnitario })), {
       frete: corpo.frete ?? 0, seguro: corpo.seguro ?? 0, impostos: corpo.impostos ?? 0, outrasDespesas: corpo.outrasDespesas ?? 0, desconto,
@@ -271,7 +273,9 @@ export async function desfazerRecebimentos(tx: Tx, p: { empresaId: string; usuar
     // Conta de mês fechado não sai: a recusa desfaz tudo
     await comMesAberto(tx, empresaId, { pagar: { recebimentoCompraId: rec.id } }, async () => {
       for (const c of rec.contasPagar.filter((x) => x.status !== "CANCELADO")) {
-        await tx.contaPagar.update({ where: { id: c.id }, data: { status: "CANCELADO", motivoCancelamento: motivo.slice(0, 500) } });
+        // Um pagamento entrou no meio: nada muda
+        const { count } = await tx.contaPagar.updateMany({ where: { id: c.id, empresaId, ...CANCELAVEL }, data: { status: "CANCELADO", motivoCancelamento: motivo.slice(0, 500) } });
+        if (!count) throw new ErroRecebimento(409, `A conta ${c.numero} desta compra tem pagamento. Estorne o pagamento antes de alterar a compra.`);
         await tx.contaPagarEvento.create({ data: { empresaId, contaPagarId: c.id, tipo: "CANCELADA", usuarioId, detalhe: motivo.slice(0, 1000) } });
       }
     });
@@ -293,8 +297,9 @@ async function devolverAoFornecedorSemTrava(p: { empresaId: string; usuarioId: s
     const rec = await tx.pedidoCompraRecebimento.findFirst({
       where: { id: recebimentoId, empresaId, pedidoId },
       select: {
-        id: true, pedido: { select: { numero: true, status: true, fornecedor: { select: { nome: true } } } },
-        itens: { select: { id: true, produtoId: true, quantidade: true, quantidadeDevolvida: true, custoUnitario: true, pedidoItem: { select: { descricao: true, unidade: true } } } },
+        id: true, frete: true, seguro: true, impostos: true, outrasDespesas: true, desconto: true, _count: { select: { contasPagar: true } },
+        pedido: { select: { numero: true, status: true, fornecedor: { select: { nome: true } } } },
+        itens: { select: { id: true, produtoId: true, quantidade: true, quantidadeDevolvida: true, valorUnitario: true, custoUnitario: true, pedidoItem: { select: { descricao: true, unidade: true } } } },
       },
     });
     if (!rec) throw new ErroRecebimento(404, "Recebimento não encontrado.");
@@ -302,7 +307,11 @@ async function devolverAoFornecedorSemTrava(p: { empresaId: string; usuarioId: s
     const doRec = new Map(rec.itens.map((i) => [i.id, i]));
     const pedidos = corpo.itens.filter((i) => i.quantidade > 0);
     if (!pedidos.length) throw new ErroRecebimento(400, "Informe a quantidade devolvida de ao menos um item.");
-    let valorDevolvido = 0;
+    const voltam = new Map(pedidos.map((d) => [d.itemId, quatro(d.quantidade)]));
+    if (voltam.size !== pedidos.length) throw new ErroRecebimento(400, "Item repetido na devolução.");
+    const valorDevolvido = valorDaDevolucao(rec.itens.map((i) => ({
+      id: i.id, quantidade: Number(i.quantidade), valorUnitario: Number(i.valorUnitario), devolvido: Number(i.quantidadeDevolvida), devolver: voltam.get(i.id) ?? 0,
+    })), { frete: Number(rec.frete), seguro: Number(rec.seguro), impostos: Number(rec.impostos), outrasDespesas: Number(rec.outrasDespesas), desconto: Number(rec.desconto) });
     const bloquear = await bloqueiaSaidaSemEstoque(empresaId, tx);
     for (const d of pedidos) {
       const it = doRec.get(d.itemId);
@@ -310,7 +319,6 @@ async function devolverAoFornecedorSemTrava(p: { empresaId: string; usuarioId: s
       const pode = quatro(Number(it.quantidade) - Number(it.quantidadeDevolvida));
       if (d.quantidade > pode + 1e-6) throw new ErroRecebimento(400, `${it.pedidoItem.descricao}: dá para devolver até ${qtd(pode)} ${it.pedidoItem.unidade}.`);
       const custo = Number(it.custoUnitario), qProduto = quatro(d.quantidade);
-      valorDevolvido += qProduto * custo;
       if (it.produtoId) {
         await movimentar({
           empresaId, produtoId: it.produtoId, operacao: "DEVOLUCAO_COMPRA", valor: qProduto, usuarioId, custoUnitario: custo, refId: rec.id, bloquearNegativo: bloquear,
@@ -319,11 +327,10 @@ async function devolverAoFornecedorSemTrava(p: { empresaId: string; usuarioId: s
       }
       await tx.pedidoCompraRecebimentoItem.update({ where: { id: it.id }, data: { quantidadeDevolvida: { increment: d.quantidade } } });
     }
-    valorDevolvido = Math.round(valorDevolvido * 100) / 100;
-
     // Abate o valor nas parcelas em aberto deste recebimento (da última para a primeira)
     const abatimentos: ResultadoDevolucao["abatimentos"] = [];
-    if (temFinanceiro && valorDevolvido > 0) {
+    // A compra lançada sem gerar conta a pagar não tem o que abater
+    if (temFinanceiro && valorDevolvido > 0 && rec._count.contasPagar > 0) {
       const abertas = await tx.contaPagar.findMany({
         where: { empresaId, recebimentoCompraId: rec.id, status: { in: ["PENDENTE", "VENCIDO", "PAGO_PARCIAL"] } },
         orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }], select: { id: true, numero: true, valorTotal: true, saldoRestante: true, valorPago: true },

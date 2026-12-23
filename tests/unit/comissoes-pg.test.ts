@@ -553,6 +553,27 @@ describe.skipIf(!URL_PG)("COM-1 — comissões (PostgreSQL real)", () => {
       await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { comissaoQuando: "RECEBIMENTO" } });
     }
 
+    // E de volta: o vendedor sem regra não perde a comissão do próximo. Vitor (regra) → Paula (sem) → Vitor
+    const desligar = (ativo: boolean) => prisma.comissaoRegra.updateMany({ where: { id: { in: ativas.map((r: any) => r.id) } }, data: { ativo } });
+    const c3 = await novoOrcamento({ servicos: [{ servicoId: "sLimp", descricao: "Limpeza", v: 100 }] });
+    await aprovar(c3.id);
+    const tinha = (await comissoes(c3.id)).map((c: any) => [c.usuarioId, c.papel, Number(c.valor), c.quando]);
+    expect(tinha).toHaveLength(1);
+    await desligar(false);
+    expect((await chamar("orcamentos/[id]/vendedor", "PATCH", { id: c3.id }, { vendedorId: "uP", motivo: "Paula assume" })).status).toBe(200);
+    expect(await comissoes(c3.id)).toHaveLength(0);
+    await desligar(true);
+    expect((await chamar("orcamentos/[id]/vendedor", "PATCH", { id: c3.id }, { vendedorId: "uV", motivo: "Volta para o Vitor" })).status).toBe(200);
+    expect((await comissoes(c3.id)).map((c: any) => [c.usuarioId, c.papel, Number(c.valor), c.quando])).toEqual(tinha);
+    // A venda aprovada antes da primeira regra da empresa continua sem comissão ao trocar
+    const c4 = await novoOrcamento({ servicos: [{ servicoId: "sLimp", descricao: "Limpeza", v: 100 }] });
+    await desligar(false);
+    await aprovar(c4.id);
+    await prisma.orcamentoEvento.updateMany({ where: { orcamentoId: c4.id, tipo: "APROVADO" }, data: { criadoEm: new Date("2020-01-10T12:00:00Z") } });
+    await desligar(true);
+    expect((await chamar("orcamentos/[id]/vendedor", "PATCH", { id: c4.id }, { vendedorId: "uP", motivo: "Venda antiga" })).status).toBe(200);
+    expect(await comissoes(c4.id)).toHaveLength(0);
+
     // Regras e configuração: só com Desempenho › Gerenciar
     logar("uP", montarPermissoes({ orcamentos: ["visualizar", "criar", "editar", "trocarVendedor"], desempenho: ["visualizar"] }));
     expect((await chamar("comissoes", "GET")).status).toBe(403);

@@ -16,6 +16,8 @@ import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-ser
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { contasDoFiltro } from "@/lib/listas/filtros";
 import { consultaNaOrdemPagar, filtroListaPagar, naOrdemDaConsulta, resumoDaFolha, somaDoFiltroPagar } from "@/lib/financeiro/lista-pagar-server";
+import { PAGAMENTOS_COM_ENCARGO, valorLancadoPagar } from "@/lib/financeiro/pagamento-pagar";
+import { rateioNoValor } from "@/lib/financeiro/rateio";
 import { parteDaContaPagar } from "@/lib/financeiro/rateio-parte";
 import { abasContasPagar } from "@/lib/financeiro/abas-contas-pagar";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
@@ -86,7 +88,7 @@ export default async function ContasPagarPage({
     ? await prisma.contaPagar.findMany({
         where: consulta.where, orderBy: consulta.orderBy, skip: consulta.skip, take: consulta.take,
         include: {
-          contaBancaria: { select: { nome: true } },
+          contaBancaria: { select: { nome: true } }, pagamentos: PAGAMENTOS_COM_ENCARGO,
           projeto: { select: { numero: true } },
           pedidoCompra: { select: { numero: true } }, notaCompra: { select: { id: true, numero: true } },
           centroCusto: { select: { id: true, nome: true, ativo: true } },
@@ -120,7 +122,7 @@ export default async function ContasPagarPage({
       empresaImpressao={await empresaDaListaImpressa(empresaId)}
       contas={contas.map((c) => ({
         id: c.id, numero: c.numero, descricao: c.descricao,
-        valorTotal: Number(c.valorTotal), valorPago: Number(c.valorPago), saldoRestante: Number(c.saldoRestante),
+        valorTotal: Number(c.valorTotal), valorLancado: valorLancadoPagar(c), valorPago: Number(c.valorPago), saldoRestante: Number(c.saldoRestante),
         parte: parteDaContaPagar(c, c.rateios, parte),
         dataVencimento: c.dataVencimento ? new Date(c.dataVencimento).toISOString() : null, status: c.status,
         categoriaId: c.categoriaId ?? null, categoria: null,
@@ -146,10 +148,10 @@ export default async function ContasPagarPage({
         parcelaNumero: c.parcelaNumero ?? repeticao.get(c.id)?.numero ?? null,
         ehParcela: !!c.lancamentoId && !!c.parcelaNumero,
         parcelaTotal: c.parcelaNumero ? c.parcelaTotal ?? null : repeticao.get(c.id)?.total ?? null,
-        rateio: c.rateios.length ? c.rateios.map((r) => ({
+        rateio: c.rateios.length ? rateioNoValor(c.rateios.map((r) => ({
           categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual), categoriaNome: r.categoria.nome, categoriaCor: r.categoria.cor,
           centros: r.centros.map((x) => ({ centroCustoId: x.centroCustoId, valor: Number(x.valor), percentual: Number(x.percentual), nome: x.centroCusto.nome })),
-        })) : null,
+        })), Number(c.valorTotal)) : null,
       }))}
       resumo={resumo}
       periodo={periodoTela(periodo)}

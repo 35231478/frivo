@@ -15,6 +15,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
+import { InputNumero } from "@/components/ui/input-numero";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
@@ -27,6 +28,7 @@ import type { Pendencia } from "@/lib/nfse/nota";
 import { CancelarNfe, CartaCorrecaoNfe, SituacaoEventosNfe } from "@/components/fiscal/eventos-nfe";
 import { BotoesArquivosNfe } from "@/components/fiscal/arquivos-nfe-ui";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 export type OrigemNfeTela = { tipo: "RECEITA" | "ORCAMENTO"; id: string };
 
@@ -75,7 +77,7 @@ const TRANSPORTE_VAZIO: Transporte = {
 };
 const LABEL_IE: Record<number, string> = { 1: "Contribuinte do ICMS", 2: "Isento de IE", 9: "Não contribuinte" };
 
-const numeroOuNulo = (t: string) => (t.trim() === "" ? null : Number(t.replace(",", ".")));
+const numeroOuNulo = (t: string) => (t.trim() === "" ? null : numeroDigitado(t) ?? NaN);
 
 /** Pílula da situação da NF-e (mesmas cores da central de notas) */
 export function SituacaoNfe({ status }: { status: string }) {
@@ -361,8 +363,8 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
                       <Button variant="ghost" size="sm" className="sm:order-last" aria-label="Tirar o produto" disabled={linhas.length === 1}
                         onClick={() => setLinhas((ls) => ls.filter((x) => x.chave !== l.chave))}><Trash2 className="w-4 h-4" /></Button>
                       <FormField label="Qtd." rotuloOculto={i > 0}>
-                        <Input inputMode="decimal" value={l.quantidade ?? ""} data-campo="quantidade"
-                          onChange={(e) => setLinhas((ls) => ls.map((x) => x.chave === l.chave ? { ...x, quantidade: numeroOuNulo(e.target.value) } : x))} />
+                        <InputNumero valor={l.quantidade} data-campo="quantidade"
+                          onChange={(v) => setLinhas((ls) => ls.map((x) => x.chave === l.chave ? { ...x, quantidade: v } : x))} />
                       </FormField>
                       <FormField label="Preço unitário" rotuloOculto={i > 0}>
                         <InputDinheiro valor={l.valorUnitario} onChange={(v) => setLinhas((ls) => ls.map((x) => x.chave === l.chave ? { ...x, valorUnitario: v } : x))} />

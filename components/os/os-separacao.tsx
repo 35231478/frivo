@@ -14,6 +14,7 @@ import {
   type EstadoSeparacao, type MaterialSeparavel, type ProdutoForaDaSeparacao, type ResumoSeparacao, type SituacaoMaterial, type SituacaoSeparacao,
 } from "@/lib/estoque/separacao";
 import { ProdutosForaSeparacao } from "@/components/estoque/produtos-fora-separacao";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 /**
  * Estoque E4.1/E4.2 — o material da OS dentro da central (aba Materiais & Compras): o que foi separado (parcial/total)
@@ -62,7 +63,7 @@ const AJUDA_SEM_ESTOQUE = "O material usado no serviço, informado por quem exec
 const RODAPE_COM_ESTOQUE = "Em branco, assume o separado. Menos: sobra pendente de devolução. Mais: a diferença sai do estoque.";
 const RODAPE_SEM_ESTOQUE = "Quanto foi usado de verdade no serviço. Vem preenchido com o previsto do item — corrija o que for diferente.";
 
-const paraNumero = (v: string) => { const t = v.trim().replace(/\./g, "").replace(",", "."); return t === "" ? NaN : Number(t); };
+const paraNumero = (v: string) => numeroDigitado(v) ?? NaN;
 /** Material que ainda aceita consumo: tem produto e não está consumido/devolvido */
 const aceitaConsumo = (m: MaterialDaOs) => !!m.produtoId && m.estadoSeparacao !== "CONSUMIDO" && m.estadoSeparacao !== "DEVOLVIDO";
 

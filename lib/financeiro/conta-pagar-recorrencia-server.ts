@@ -21,6 +21,7 @@ import { chaveDiaCivil, hojeDiaCivil, partesBR } from "@/lib/fuso";
 import { proximoNumeroContaPagar, recalcularContaPagar } from "@/lib/financeiro-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { distribuirRateio, motivoRateioInvalido, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
+import { PAGAMENTOS_COM_ENCARGO, valorLancadoPagar } from "@/lib/financeiro/pagamento-pagar";
 import { acompanharValorNoRateioPagar, gravarRateioPagar, lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { ocorrenciasDaRegra, passoEmMeses, porMes, vencimentoDaOcorrenciaN, type RegraComFim } from "@/lib/financeiro/recorrencia";
 import {
@@ -713,8 +714,9 @@ export async function tornarContaRecorrente(empresaId: string, contaId: string, 
   return prisma.$transaction(async (tx) => {
     // A conta fica travada até o fim: dois pedidos juntos não criam duas regras (e as contas de cada uma)
     await tx.$executeRaw`SELECT id FROM contas_pagar WHERE id = ${contaId} AND empresa_id = ${empresaId} FOR UPDATE`;
-    const conta = await tx.contaPagar.findFirst({ where: { id: contaId, empresaId } });
+    const conta = await tx.contaPagar.findFirst({ where: { id: contaId, empresaId }, include: { pagamentos: PAGAMENTOS_COM_ENCARGO } });
     if (!conta) throw new ErroRecorrencia("Conta não encontrada.", 404);
+    const valor = d.valor ?? valorLancadoPagar(conta);
     if (conta.recorrenciaId) throw new ErroRecorrencia(MSG_JA_RECORRENTE, 409);
     if (conta.status === "CANCELADO") throw new ErroRecorrencia("Conta cancelada não vira despesa recorrente.", 409);
 
@@ -736,8 +738,8 @@ export async function tornarContaRecorrente(empresaId: string, contaId: string, 
       contaBancariaId: d.contaBancariaId ?? conta.contaBancariaId,
       codigoReferencia: d.codigoReferencia ?? conta.codigoReferencia,
       // a conta com rateio repete o rateio (as linhas no valor da regra)
-      rateio: d.rateio ?? await rateioParaRegra(conta.id, d.valor ?? Number(conta.valorTotal), tx),
-      valor: d.valor ?? Number(conta.valorTotal),
+      rateio: d.rateio ?? await rateioParaRegra(conta.id, valor, tx),
+      valor,
       inicioAno: inicio.ano,
       inicioMes: inicio.mes,
     }, usuarioId);

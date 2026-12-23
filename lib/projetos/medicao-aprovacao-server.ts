@@ -8,6 +8,7 @@
  *  - o BOLETIM (os dados do PDF e da página do link): nunca custos, só o que foi vendido e medido.
  * A medição aprovada vira conta a receber no PR C.
  */
+import { round2 as r2 } from "@/lib/arredondar";
 import { MSG_LINK_VENCIDO } from "@/lib/publico/validade";
 import { medicaoObraVencidaNoLink } from "@/lib/publico/validade-server";
 import { documentoDoCliente, empresaDaObra, SELECT_EMPRESA_OBRA } from "@/lib/projetos/cabecalho-documento";
@@ -35,7 +36,6 @@ import { diarioDoCliente } from "@/lib/projetos/diario-server";
 import { assinarOpcoesDiario } from "@/lib/projetos/opcoes-link";
 
 type Tx = Prisma.TransactionClient;
-const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 export const MSG_NADA_MEDIDO = "A medição não tem nada medido.";
 export const MSG_NAO_ENVIA = "Esta medição não pode ser enviada.";

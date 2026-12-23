@@ -5,6 +5,7 @@
  * contagem continua; com sinal, a fila sobe em lote e sai do aparelho só o que o servidor confirmou (e que não foi
  * recontado no meio). Recontar o mesmo produto substitui o da fila (vale o último).
  */
+import { numeroDigitado } from "@/lib/forms/erros";
 
 export interface ItemParaContar {
   produtoId: string;
@@ -76,9 +77,7 @@ export function progresso(itens: ItemParaContar[], fila: Fila) {
 
 /** Número digitado ("1.234,5", "2,5", "3") → number ≥ 0 com até 3 casas; senão null */
 export function lerQuantidade(v: string): number | null {
-  const t = v.trim();
-  if (!t) return null;
-  const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
-  if (!Number.isFinite(n) || n < 0 || n >= 1e9) return null;
+  const n = numeroDigitado(v);
+  if (n == null || n < 0 || n >= 1e9) return null;
   return Math.abs(n * 1000 - Math.round(n * 1000)) < 1e-6 ? n : null;
 }

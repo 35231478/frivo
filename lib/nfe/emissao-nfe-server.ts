@@ -31,6 +31,7 @@ import {
   aguardandoNfe, corpoNfePlugNotas, juntarInformacoes, instanteDaAutorizacao, errosTransporte, indicadorIe, LINK_NFE_PRODUTO, nfeViva, pendenciasDestinatario,
   pendenciasEmitenteNfe, statusDoResumo, valoresDaNota, type DestinatarioNfe, type ItemNfe, type StatusNfe, type TransporteNfe,
 } from "@/lib/nfe/nota-nfe";
+import { totalDaConta } from "@/lib/arredondar";
 
 export { ErroNfe };
 
@@ -200,7 +201,7 @@ async function itensDaNota(empresaId: string, linhas: { produtoId: string | null
   const proposta: ItemProposta[] = [];
   const observacoes: string[] = [];
   for (const l of linhas) {
-    const valorTotal = Math.round(l.quantidade * l.valorUnitario * 100) / 100;
+    const valorTotal = totalDaConta(l.quantidade, l.valorUnitario);
     const base = { produtoId: l.produtoId, descricao: l.descricao, quantidade: l.quantidade, valorUnitario: l.valorUnitario, valorTotal };
     const p = l.produtoId ? porId.get(l.produtoId) : undefined;
     if (!p) {

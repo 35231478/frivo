@@ -9,10 +9,12 @@
  *    contas fecham ao centavo.
  */
 
+import { round2 } from "@/lib/arredondar";
+
 export type TipoDesconto = "VALOR" | "PERCENTUAL";
 
-/** Centavos com o meio centavo para cima: 0,5 × 4,27 = 2,135 vale 2,14 (em ponto flutuante a conta dá 213,4999…) */
-export const round2 = (v: number) => Math.round(Number((v * 100).toFixed(6))) / 100;
+/** Centavos com o meio centavo para cima: 0,5 × 4,27 = 2,135 vale 2,14 (a conta é a de lib/arredondar) */
+export { round2 };
 const num = (v: unknown) => {
   const n = typeof v === "number" ? v : Number(v ?? 0);
   return Number.isFinite(n) ? n : 0;

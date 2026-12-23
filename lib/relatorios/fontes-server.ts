@@ -24,6 +24,7 @@ import { detalhesDasVendas, type DetalheVenda } from "@/lib/financeiro/vendas-no
 import type { Permissoes } from "@/lib/permissoes";
 import type { Registro } from "@/lib/relatorios/montador";
 import type { Base, Fonte } from "@/lib/relatorios/fontes";
+import { totalDaConta } from "@/lib/arredondar";
 
 export interface QuemPede { id?: string | null; permissoes: Permissoes | null | undefined; role?: string }
 export interface PedidoFonte { empresaId: string; sp: Record<string, string | undefined>; quem: QuemPede; agora: Date; base: Base; periodoPadrao: "ano" | "mes" }
@@ -103,7 +104,7 @@ async function fonteItensVenda(p: PedidoFonte): Promise<RegistrosDaFonte> {
         v: {
           ...b.v, tipo: i.tipo === "produto" ? "Produto" : "Serviço", item: i.nome, quantidade: i.quantidade,
           liquido: i.valor, desconto: descontos[k] / 100, bruto: (cent(i.valor) + descontos[k]) / 100, ...valoresDaSituacao({ ...i.situacao }),
-          ...(custoMedio !== undefined && { custo: Math.round(custoMedio * i.quantidade * 100) / 100, comCusto: i.quantidade }),
+          ...(custoMedio !== undefined && { custo: totalDaConta(i.quantidade, custoMedio), comCusto: i.quantidade }),
         },
       });
     });

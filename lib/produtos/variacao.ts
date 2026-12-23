@@ -11,6 +11,7 @@
 import { SKU_MAX } from "@/lib/produtos/codigo";
 import { z } from "zod";
 import { normalizarGtin } from "@/lib/nfe/fiscal-produto";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 export const MAX_ATRIBUTOS = 3;
 export const MAX_VALORES = 20;
@@ -85,7 +86,7 @@ export function valoresGravados(json: unknown): ValoresVariacao {
 }
 
 const preco = z.preprocess(
-  (v) => (v === "" || v == null ? null : typeof v === "string" ? Number(v.replace(/\./g, "").replace(",", ".")) : v),
+  (v) => (v === "" || v == null ? null : typeof v === "string" ? numeroDigitado(v) ?? NaN : v),
   z.number({ invalid_type_error: "Preço inválido." }).min(0, "Preço não pode ser negativo.").max(99_999_999, "Preço muito alto.").nullable(),
 );
 

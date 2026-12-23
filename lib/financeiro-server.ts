@@ -584,6 +584,9 @@ export async function criarMedicaoDeRelatorio(relatorioId: string) {
       return { medicao: null, nova: false };
     }
 
+    // OS de garantia não gera cobrança (lib/garantia/regras): marcada depois que o link saiu, a aprovação do cliente vale e não fatura
+    if ((await tx.ordemServico.findUnique({ where: { id: relatorio.ordemServicoId }, select: { emGarantia: true } }))?.emGarantia) return { medicao: null, nova: false };
+
     // Pedido do cliente (lib/pedido-cliente): a OS que ainda espera o pedido não deixa a fatura seguir para a nota —
     // ela nasce "Aguardando pedido" (a NFS-e só sai de fatura liberada) e segue sozinha quando o pedido chegar
     const semPedido = await travaFaturarOs(relatorio.empresaId, relatorio.ordemServicoId);
@@ -771,10 +774,16 @@ export async function gerarPrevisaoContratoContasReceber(contratoId: string, usu
  * Roda no cron diário: cria só as competências que faltam na janela (a mesma geração do salvar do contrato:
  * periodicidade, vigência, dia de faturamento, competência única C6). Contrato com data de fim já nasce
  * com tudo até o fim e fica como está. Erro num contrato não para os outros.
+ *
+ * A exceção: a proposta convertida até 23/12 nascia sem previsão nenhuma. A que tem data de fim, ainda vigente e só com
+ * contas vindas de fatura (ou nem isso) ganha aqui as que faltam; com uma previsão que seja, fica como está.
  */
+const CONVERTIDO_SEM_PREVISAO = (): Prisma.ContratoWhereInput => ({
+  origemOrcamentoId: { not: null }, dataFim: { gte: hojeDiaCivil() }, contasReceber: { none: { medicaoId: null } },
+});
 export async function rolarHorizonteDePrevisoes(o: { empresaId?: string } = {}) {
   const todosContratos = await prisma.contrato.findMany({
-    where: { ...(o.empresaId ? { empresaId: o.empresaId } : {}), status: "ATIVO", dataFim: null, valorMensal: { gt: 0 } },
+    where: { ...(o.empresaId ? { empresaId: o.empresaId } : {}), status: "ATIVO", valorMensal: { gt: 0 }, OR: [{ dataFim: null }, CONVERTIDO_SEM_PREVISAO()] },
     select: { id: true, empresaId: true },
     orderBy: { criadoEm: "asc" },
   });

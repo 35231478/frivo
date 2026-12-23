@@ -127,6 +127,20 @@ describe.skipIf(!URL_PG)("pedido do cliente (PostgreSQL real)", () => {
     expect(await srv.usaPedidoCliente("e2")).toBe(false);
   });
 
+  it("P6-3: a OS de garantia não é cobrada, então não espera o pedido nem trava o início; retirada a garantia, volta a esperar", async () => {
+    const oss = { where: { id: { in: ["oFat1", "oExe"] } } };
+    await prisma.ordemServico.updateMany({ ...oss, data: { emGarantia: true } });
+    expect(await aguardando()).toEqual(["oFat2", "oUni"]);
+    expect(await srv.travaIniciarAtividade("e1", "aExe")).toBeNull();
+    const linhas = await srv.pedidoDasOs("e1", ["oFat1", "oExe", "oFat2"]);
+    expect(["oFat1", "oExe", "oFat2"].map((id) => linhas.get(id)?.aguardando)).toEqual([false, false, true]);
+    const { pendentesDoCliente } = await import("@/lib/pedido-cliente/portal-server");
+    expect((await pendentesDoCliente("e1", "cExe")).map((i: any) => i.id)).toEqual([]);
+    await prisma.ordemServico.updateMany({ ...oss, data: { emGarantia: false } });
+    expect(await aguardando()).toEqual(["oExe", "oFat1", "oFat2", "oUni"]);
+    expect(await srv.travaIniciarAtividade("e1", "aExe")).toContain("Aguardando o pedido do cliente");
+  });
+
   it("as travas: faturar a OS e o orçamento, a NFS-e da fatura e o início da execução", async () => {
     comoAdmin();
     let r = await chamar("ordens/[id]/faturar", "POST", { id: "oFat1" }, {});

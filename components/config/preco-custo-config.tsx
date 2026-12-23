@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/avisos";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
 import { conferirConfigPreco, precoPeloCusto, type ConfigPreco } from "@/lib/ia/orcamento/preco";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 /**
  * FRIVO IA, FASE 3 (Entrega C): Configurações › Orçamentos e propostas › Preço pelo custo. A margem, os impostos e o
@@ -16,12 +17,7 @@ import { conferirConfigPreco, precoPeloCusto, type ConfigPreco } from "@/lib/ia/
 const DICA = "Preço = custo ÷ (1 − margem − impostos), com o custo médio do material e o custo-hora da equipe. Sem custo, o preço fica em branco; o preço entra como rascunho para conferir.";
 
 const paraTexto = (n: number | null) => (n == null ? "" : String(n).replace(".", ","));
-const lerNumero = (s: string): number | null => {
-  const t = s.includes(",") ? s.trim().replace(/\./g, "").replace(",", ".") : s.trim();
-  if (!t) return null;
-  const n = Number(t);
-  return Number.isFinite(n) ? n : NaN;
-};
+const lerNumero = (s: string): number | null => (s.trim() ? numeroDigitado(s) ?? NaN : null);
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 export function PrecoCustoConfig({ inicial, podeEditar }: { inicial: ConfigPreco; podeEditar: boolean }) {

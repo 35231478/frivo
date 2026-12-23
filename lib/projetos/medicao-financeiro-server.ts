@@ -9,6 +9,7 @@
  *  - a RETENÇÃO retida nas medições é liberada numa conta a receber própria;
  *  - os números da obra (medido, a medir, faturado, recebido, retido) para a aba, o Resumo e a lista de projetos.
  */
+import { round2 as r2 } from "@/lib/arredondar";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR } from "@/lib/fuso";
@@ -27,7 +28,6 @@ import { exigirMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
 export interface Quem { usuarioId: string | null; usuarioNome: string }
-const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const paraData = (s: string) => new Date(`${s}T00:00:00.000Z`);
 const dataBR = (s: string) => s.split("-").reverse().join("/");
 

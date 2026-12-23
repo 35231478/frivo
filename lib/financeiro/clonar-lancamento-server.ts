@@ -3,7 +3,8 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import { formatarCpfCnpj } from "@/lib/utils";
 import { contraparteDaConta } from "@/lib/financeiro/lancamento";
 import type { ParcelaPlano } from "@/lib/financeiro/parcelas";
-import { distribuirRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
+import { distribuirRateio, rateioNoValor, type LinhaRateio } from "@/lib/financeiro/rateio";
+import { PAGAMENTOS_COM_ENCARGO, valorLancadoPagar } from "@/lib/financeiro/pagamento-pagar";
 import { lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { lerRateio } from "@/lib/financeiro/rateio-receber-server";
 import type { CamposDaConta } from "@/components/financeiro/lancamento/form-lancamento";
@@ -46,18 +47,18 @@ function lancamentoInteiro(parcelas: { valor: number; vencimento: Date | null }[
  */
 export async function camposParaClonar(empresaId: string, lado: "receber" | "pagar", id: string): Promise<CamposDaConta | null> {
   if (lado === "pagar") {
-    const c = await prisma.contaPagar.findFirst({ where: { id, empresaId } });
+    const c = await prisma.contaPagar.findFirst({ where: { id, empresaId }, include: { pagamentos: PAGAMENTOS_COM_ENCARGO } });
     if (!c) return null;
-    const rateio = await lerRateioPagar(prisma, c.id);
+    const valor = valorLancadoPagar(c), rateio = rateioNoValor(await lerRateioPagar(prisma, c.id), valor);
     // No pagar não há linha do lançamento: ele é a soma das parcelas, que apontam para a 1ª
     const irmas = c.lancamentoId
-      ? await prisma.contaPagar.findMany({ where: { empresaId, lancamentoId: c.lancamentoId }, orderBy: { parcelaNumero: "asc" }, select: { valorTotal: true, dataVencimento: true } })
+      ? await prisma.contaPagar.findMany({ where: { empresaId, lancamentoId: c.lancamentoId }, orderBy: { parcelaNumero: "asc" }, select: { valorTotal: true, dataVencimento: true, pagamentos: PAGAMENTOS_COM_ENCARGO } })
       : [];
     return {
-      contraparteId: contraparteDaConta(c) || await fornecedorPeloTexto(empresaId, c), competencia: dia(c.dataCompetencia), descricao: c.descricao, valor: Number(c.valorTotal),
+      contraparteId: contraparteDaConta(c) || await fornecedorPeloTexto(empresaId, c), competencia: dia(c.dataCompetencia), descricao: c.descricao, valor,
       categoriaId: c.categoriaId, centroCustoId: c.centroCustoId, codigoReferencia: c.codigoReferencia, vencimento: dia(c.dataVencimento),
       forma: c.formaPagamento, contaBancariaId: c.contaBancariaId, observacao: c.observacao, rateio,
-      ...(irmas.length > 1 && lancamentoInteiro(irmas.map((p) => ({ valor: Number(p.valorTotal), vencimento: p.dataVencimento })), rateio)),
+      ...(irmas.length > 1 && lancamentoInteiro(irmas.map((p) => ({ valor: valorLancadoPagar(p), vencimento: p.dataVencimento })), rateio)),
     };
   }
   const pedida = await prisma.contaReceber.findFirst({ where: { id, empresaId, excluidaEm: null } });

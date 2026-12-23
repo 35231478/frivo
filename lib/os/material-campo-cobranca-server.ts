@@ -20,6 +20,7 @@ const brl = (v: number) => formatarMoeda(v).replace(/\s/g, " ");
 import {
   deveCobrarUsoCampo, lerConferencia, MSG_JA_CONFERIDO, planoDoItemCampo, quantidadeDoItem, travaDoCampo, travaFaturarCampo,
 } from "@/lib/os/material-campo-cobranca";
+import { totalDaConta } from "@/lib/arredondar";
 
 type Tx = Prisma.TransactionClient;
 
@@ -65,7 +66,7 @@ export async function sincronizarItemCampo(tx: Tx, uso: UsoCampo, cobranca: Cobr
   await tx.osItemOrcamento.create({
     data: {
       ordemServicoId: uso.ordemServicoId, tipo: "PRODUTO", produtoId: uso.produtoId, descricao: uso.descricao, quantidade,
-      valorUnitario: cobranca.valorUnitario, valorTotal: Math.round(quantidade * cobranca.valorUnitario * 100) / 100,
+      valorUnitario: cobranca.valorUnitario, valorTotal: totalDaConta(quantidade, cobranca.valorUnitario),
       // usado em campo = executado (entra no faturamento assim que conferido)
       executado: true, executadoEm: new Date(), ordem: (ultimo?.ordem ?? -1) + 1,
       materialCampoId: uso.id, conferirCampo: true,
