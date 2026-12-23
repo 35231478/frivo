@@ -116,6 +116,7 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
           sugestoes={paraTela(conc?.sugestoes ?? [])}
           automaticoId={conc?.automatico?.pedidoId ?? null}
           podeLancar={financeiro && !cancelada}
+          cancelada={financeiro && cancelada}
           motivoSemLancar={financeiro ? (cancelada ? "A NF foi cancelada pelo emitente." : null) : u.somenteLeitura ? MENSAGEM_SOMENTE_LEITURA : "Lançar requer a permissão Financeiro › fluxo de caixa."}
           financeiro={financeiroDaNota(nota)}
           podePrecificar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)}

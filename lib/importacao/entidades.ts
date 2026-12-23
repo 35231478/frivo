@@ -254,7 +254,7 @@ const clientes: DefImportacao = {
     else conferirNome(rotulo, erros);
     const id = lerId(v.id_sistema, erros);
     // O documento que já é o do cadastro não é conferido de novo (cadastro antigo com documento inválido também volta)
-    const docIgual = mesmoValor(v.cnpj_cpf, atual?.cnpj_cpf) || (!!texto(v.cnpj_cpf) && digitos(texto(v.cnpj_cpf)!) === digitos(atual?.cnpj_cpf ?? ""));
+    const docIgual = mesmoValor(v.cnpj_cpf, atual?.cnpj_cpf) || (!!digitos(texto(v.cnpj_cpf)) && digitos(texto(v.cnpj_cpf)) === digitos(atual?.cnpj_cpf));
     const doc = docIgual ? undefined : lerDocumento(v.cnpj_cpf, erros, false);
     const semDoc = !id && !texto(v.cnpj_cpf);
     const kNome = `nome:${chaveNome(rotulo)}`;
