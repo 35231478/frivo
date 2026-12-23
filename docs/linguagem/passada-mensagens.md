@@ -45,10 +45,26 @@ Cada mensagem diz o que aconteceu e o que fazer.
 | Arquivo grande | Arquivo maior que 10 MB. | Arquivo maior que 10 MB. Envie um arquivo menor. |
 | Leitura de foto | Não deu para ler a etiqueta | Não foi possível ler a etiqueta |
 
-Cerca de 1.650 pontos em 900 arquivos.
+Cerca de 1.930 pontos em 1010 arquivos.
+
+Embaixo do próprio campo a frase fica curta ("Data inválida."): o lugar já diz o que corrigir.
+
+No app do colaborador, o aviso de envio recusado mostra só o motivo do servidor. A orientação é a do app ("Nada foi perdido; o app tenta de novo.").
 
 ### O que ficou de fora
 
 - Arquivos travados: Banco Inter, Itaú, webhooks, PlugNotas, cálculo e importação da folha.
 - Páginas públicas de aprovação do relatório e da medição.
 - 80 arquivos que os PRs abertos também mudam nas mesmas linhas. Entram quando esses PRs entrarem.
+
+## Prints
+
+Antes à esquerda, depois à direita, a 1440 e a 390, na base de demonstração. Só as telas em que o texto muda de tamanho.
+
+| Tela | 1440 | 390 |
+|---|---|---|
+| Ordens de serviço | [abrir](prints/passada-13/ordens-de-servico-1440.jpg) | [abrir](prints/passada-13/ordens-de-servico-390.jpg) |
+| Contratos | [abrir](prints/passada-13/contratos-1440.jpg) | [abrir](prints/passada-13/contratos-390.jpg) |
+| Contas a receber | [abrir](prints/passada-13/contas-a-receber-1440.jpg) | [abrir](prints/passada-13/contas-a-receber-390.jpg) |
+| Estoque | [abrir](prints/passada-13/estoque-1440.jpg) | [abrir](prints/passada-13/estoque-390.jpg) |
+| Agenda | [abrir](prints/passada-13/agenda-1440.jpg) | [abrir](prints/passada-13/agenda-390.jpg) |

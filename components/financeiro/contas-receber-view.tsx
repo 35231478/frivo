@@ -348,7 +348,7 @@ function ContasReceberCorpo({
       { id: "cadastro", label: "Data de cadastro", params: ["cadDe", "cadAte"], render: () => deAte("cadDe", "cadAte", "Data de cadastro") },
       { id: "aviso", label: "Aviso ao cliente", params: ["aviso"], render: () => (
         <select value={filtros.aviso ?? ""} onChange={(e) => navegar({ aviso: e.target.value || null })} className={inputFiltro(filtros.aviso ?? "")} aria-label="Aviso ao cliente" data-filtro="aviso">
-          <option value="">Todas</option>
+          <option value="">Todos</option>
           <option value={AVISO_PENDENTE}>Vencidas há mais de {DIAS_SEM_AVISO} dias, sem aviso</option>
         </select>
       ) },
