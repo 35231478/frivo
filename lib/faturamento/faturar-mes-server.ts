@@ -161,7 +161,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
     travasFaturarCampoDasOs(idsComValor),
     osJaFaturadasEmLote(idsComValor),
     prisma.ordemServico.findMany({
-      where: { id: { in: idsComValor }, empresaId, status: "CONCLUIDA" },
+      where: { id: { in: idsComValor }, empresaId, status: "CONCLUIDA", emGarantia: false },
       select: { id: true, numero: true, clienteId: true, contrato: { select: { materiaisCampo: true } } },
     }),
   ]);
