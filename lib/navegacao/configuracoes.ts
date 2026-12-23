@@ -282,6 +282,9 @@ export function hrefSecaoConfig(id: string) {
 
 /** Dados fiscais já na seção "ISS por município" (o atalho do cadastro de serviço) */
 export const hrefIssPorMunicipio = () => `${hrefSecaoConfig("dados-fiscais")}#${ANCORA_ISS_MUNICIPIOS}`;
+
+/** NF-e de produto já na aba pedida (?nfe=): o ?aba= da página de Configurações é a aba dela (caçada FC3-9) */
+export const hrefAbaNfeProduto = (aba: "regras" | "series") => `${hrefSecaoConfig("nfe-produto")}&nfe=${aba}`;
 /** Reforma tributária: os dados do IBS/CBS nos Dados fiscais (o aviso fino do topo) */
 export const hrefDadosIbsCbs = () => `${hrefSecaoConfig("dados-fiscais")}#${ANCORA_IBSCBS}`;
 /** Reforma tributária: a classificação do IBS/CBS padrão da empresa, nos Dados fiscais (o atalho do cadastro de serviço) */
