@@ -445,6 +445,7 @@ export const contratoSchema = z.object({
   reajusteIndice: z.preprocess((v) => (v === "" || v == null ? null : v), z.nativeEnum(IndiceReajuste).nullable()).default(null),
   reajustePercentual: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).nullable()).default(null),
   reajusteMesAniversario: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(1).max(12).nullable()).default(null),
+  reajusteExigeAceite: z.boolean().default(false),
   reajusteNotificar: z.boolean().default(false),
   reajusteNotificarDias: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).nullable()).default(null),
 

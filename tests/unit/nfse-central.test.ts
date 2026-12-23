@@ -126,28 +126,28 @@ describe("where", () => {
 describe("ações por nota", () => {
   const base = { medicaoId: "m1", ordemServicoId: null, temPdf: true, temXml: true };
 
-  it("autorizada: PDF/XML (se o PlugNotas disponibilizou), cancelar 'em breve'; sem reconsultar nem reemitir", () => {
+  it("autorizada: PDF/XML (se o PlugNotas disponibilizou), cancelar (abre a janela de cancelamento); sem reconsultar nem reemitir", () => {
     expect(acoesDaNota({ ...base, status: "CONCLUIDO" })).toEqual({
-      origem: "/financeiro/faturas/m1", contrato: null, pdf: true, xml: true, reconsultar: false, cancelar: "em-breve", reemitir: null, excluir: false, emitir: null, descartarRascunho: false,
+      origem: "/financeiro/faturas/m1", contrato: null, pdf: true, xml: true, reconsultar: false, cancelar: true, reemitir: null, excluir: false, emitir: null, descartarRascunho: false,
     });
     expect(acoesDaNota({ ...base, status: "CONCLUIDO", temPdf: false, temXml: false })).toMatchObject({ pdf: false, xml: false });
   });
 
   it("em transmissão: só reconsultar (sem arquivos, sem cancelar)", () => {
     for (const status of ["ENVIANDO", "PROCESSANDO"]) {
-      expect(acoesDaNota({ ...base, status })).toMatchObject({ pdf: false, xml: false, reconsultar: true, cancelar: null, reemitir: null });
+      expect(acoesDaNota({ ...base, status })).toMatchObject({ pdf: false, xml: false, reconsultar: true, cancelar: false, reemitir: null });
     }
   });
 
   it("rejeitada/interrompida: corrigir e reemitir pela medição (abre a emissão); sem medição, não", () => {
     for (const status of ["REJEITADO", "INTERROMPIDO"]) {
-      expect(acoesDaNota({ ...base, status })).toMatchObject({ reemitir: "/financeiro/faturas/m1?nfse=emitir#nfse", reconsultar: false, cancelar: null, pdf: false, excluir: true });
+      expect(acoesDaNota({ ...base, status })).toMatchObject({ reemitir: "/financeiro/faturas/m1?nfse=emitir#nfse", reconsultar: false, cancelar: false, pdf: false, excluir: true });
     }
     expect(acoesDaNota({ ...base, medicaoId: null, status: "REJEITADO" }).reemitir).toBeNull();
   });
 
   it("cancelada: o PDF e o XML continuam para baixar; de resto, só ver e abrir a origem", () => {
-    expect(acoesDaNota({ ...base, status: "CANCELADO" })).toEqual({ origem: "/financeiro/faturas/m1", contrato: null, pdf: true, xml: true, reconsultar: false, cancelar: null, reemitir: null, excluir: false, emitir: null, descartarRascunho: false });
+    expect(acoesDaNota({ ...base, status: "CANCELADO" })).toEqual({ origem: "/financeiro/faturas/m1", contrato: null, pdf: true, xml: true, reconsultar: false, cancelar: false, reemitir: null, excluir: false, emitir: null, descartarRascunho: false });
   });
 
   it("em aberto: emitir pela fatura; com rascunho, descartar; a seleção emite as em aberto e as com falha, uma vez por fatura", () => {

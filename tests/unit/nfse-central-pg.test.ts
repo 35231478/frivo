@@ -220,9 +220,9 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
     const r = await carregar();
     const a = r.notas.find((n) => n.id === "nA")!;
     const b = r.notas.find((n) => n.id === "nB")!;
-    expect(a).toMatchObject({ status: "CONCLUIDO", statusLabel: "Autorizada", numero: "2026000122", medicaoNumero: "MED-2026-0009", osNumero: null, valorServicos: 180, temPdf: true, temXml: true, autorizadaEm: "2026-10-01T04:00:00.000Z" });
+    expect(a).toMatchObject({ status: "CONCLUIDO", statusLabel: "Emitida", numero: "2026000122", medicaoNumero: "MED-2026-0009", osNumero: null, valorServicos: 180, temPdf: true, temXml: true, autorizadaEm: "2026-10-01T04:00:00.000Z" });
     expect(b).toMatchObject({ origem: "OS", osNumero: "OS-2026-8802", ordemServicoId: "os1", medicaoId: null, temPdf: false, temXml: true });
-    expect(r.notas.find((n) => n.id === "nD")).toMatchObject({ statusLabel: "Rejeitada", motivo: "E-SP 105: código não permitido" });
+    expect(r.notas.find((n) => n.id === "nD")).toMatchObject({ statusLabel: "Falha na emissão", motivo: "E-SP 105: código não permitido" });
     const json = JSON.stringify(r);
     expect(json).not.toContain("plugnotas/");
     expect(json).not.toContain("pnA");
