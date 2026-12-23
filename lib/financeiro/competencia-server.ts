@@ -166,9 +166,9 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
       valorLancamento: parcelas.length ? somaCentavos(parcelas.map(valorDoLancamentoPagar)) : null,
     })),
     encargos: encargos.itens,
-    dias, filtros, ordem, dir,
+    dias, filtros, ordem, dir, folha: await folhaOculta(empresaId, opts.semFolha, db),
+    rateioDaLinha: (l) => rateioDe.get(`${l.lista}:${l.contaId}`),
     parte: (l) => parteFiltrada(l.valor, rateioDe.get(`${l.lista}:${l.contaId}`), filtros, !!l.encargo),
-    folha: await folhaOculta(empresaId, opts.semFolha, db),
   });
   return { ...c, periodo, filtros, ordem, dir };
 }

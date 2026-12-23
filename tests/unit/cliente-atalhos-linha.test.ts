@@ -13,7 +13,7 @@ describe("atalhos da linha do cliente", () => {
   it("cliente ativo com tudo: Orçar e Vender, já com o cliente", () => {
     expect(atalhosDaLinha("c 1", true, todos, todos)).toEqual([
       { id: "orcar", rotulo: "Orçar", titulo: "Novo orçamento para este cliente", href: "/orcamentos/novo?clienteId=c%201" },
-      { id: "vender", rotulo: "Vender", titulo: "Nova fatura avulsa para este cliente", href: "/financeiro/faturas/nova?clienteId=c%201" },
+      { id: "vender", rotulo: "Vender", titulo: "Nova venda avulsa para este cliente", href: "/orcamentos/novo?clienteId=c%201&venda=avulsa" },
     ]);
   });
 
@@ -21,17 +21,20 @@ describe("atalhos da linha do cliente", () => {
     expect(atalhosDaLinha("c1", false, todos, todos)).toEqual([]);
   });
 
-  it("por função: Orçar pede Orçamentos › Criar; Vender pede Financeiro › Faturas", () => {
+  it("por função: Orçar pede Orçamentos › Criar; Vender pede Orçamentos › Criar e Aprovar (a venda avulsa já sai aprovada)", () => {
     const so = (m: string, a: string) => (mod: string, acao: string) => mod === m && acao === a;
     expect(atalhosDaLinha("c1", true, so("orcamentos", "criar"), todos).map((a) => a.id)).toEqual(["orcar"]);
-    expect(atalhosDaLinha("c1", true, so("financeiro", "medicoes"), todos).map((a) => a.id)).toEqual(["vender"]);
+    const criarEAprovar = (mod: string, acao: string) => mod === "orcamentos" && (acao === "criar" || acao === "aprovar");
+    expect(atalhosDaLinha("c1", true, criarEAprovar, todos).map((a) => a.id)).toEqual(["orcar", "vender"]);
+    expect(atalhosDaLinha("c1", true, so("orcamentos", "aprovar"), todos)).toEqual([]);
+    expect(atalhosDaLinha("c1", true, so("financeiro", "medicoes"), todos)).toEqual([]);
     expect(atalhosDaLinha("c1", true, so("orcamentos", "visualizar"), todos)).toEqual([]);
     expect(atalhosDaLinha("c1", true, nenhum, todos)).toEqual([]);
   });
 
   it("módulo desligado na empresa: o atalho some mesmo com a permissão", () => {
-    expect(atalhosDaLinha("c1", true, todos, (m) => m !== "orcamentos").map((a) => a.id)).toEqual(["vender"]);
-    expect(atalhosDaLinha("c1", true, todos, (m) => m !== "financeiro").map((a) => a.id)).toEqual(["orcar"]);
+    expect(atalhosDaLinha("c1", true, todos, (m) => m !== "orcamentos")).toEqual([]);
+    expect(atalhosDaLinha("c1", true, todos, (m) => m !== "financeiro").map((a) => a.id)).toEqual(["orcar", "vender"]);
   });
 
   // Tela única (22/12, decisão do Edione): na linha fica só Editar; Orçar e Vender vão para Mais ações do cadastro aberto

@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { linkTecnicosMaisPerto, ordenarPorDistancia, textoDistancia } from "@/lib/operacao/mais-perto";
-import { CLIENTE } from "@/components/cadastro-rapido/definicoes";
+import { filtrarClientes } from "@/components/cadastros/campo-cadastro";
+import { telefonesDoCadastro } from "@/lib/clientes/escolha";
 import { mensagemLinkDaOs, textoVisitaAoCliente } from "@/lib/os/ficha/compartilhar";
 import { diaPorExtenso, htmlDaRotaImpressa } from "@/lib/atividades/rota-impressa";
 
@@ -37,19 +38,26 @@ describe("lote 7: técnicos mais perto da OS", () => {
 });
 
 describe("lote 7: cliente ao telefone na Nova OS", () => {
-  it("o telefone vai ao lado do nome e o fim do número acha o cliente", () => {
-    const o = CLIENTE.opcaoComTelefone({ id: "c1", nome: "Clínica Vitta Diagnósticos Ltda", nomeFantasia: "Clínica Vitta", telefone: "(62) 90000-1040", celular: "(62) 98888-0001" });
-    expect(o.label).toBe("Clínica Vitta");
-    expect(o.descricao).toBe("Clínica Vitta Diagnósticos Ltda · (62) 98888-0001 · (62) 90000-1040");
-    // a pesquisa do seletor procura no rótulo e na descrição
-    expect(`${o.label} ${o.descricao}`.toLowerCase()).toContain("1040");
-    expect(CLIENTE.opcaoComTelefone({ id: "c2", nome: "Sem Fone" }).descricao).toBeUndefined();
-    expect(CLIENTE.opcaoComTelefone({ id: "c3", nome: "Mesmo", telefone: "1", celular: "1" }).descricao).toBe("1");
+  const vitta = { nome: "Clínica Vitta Diagnósticos Ltda", nomeFantasia: "Clínica Vitta", cpfCnpj: "88712044000196", telefones: ["(62) 98888-0001", "(62) 90000-1040"] };
+  const semFone = { nome: "Sem Fone", nomeFantasia: null, cpfCnpj: null };
+  const acha = (busca: string) => filtrarClientes([semFone, vitta], busca).lista.map((c) => c.nome);
+
+  it("o fim do número acha o cliente, no telefone e no celular, com ou sem pontuação", () => {
+    for (const b of ["1040", "0001", "98888-0001", "(62) 98888-0001", "+55 62 90000 1040", "62900001040", "vitta 1040"]) expect(acha(b), b).toEqual([vitta.nome]);
+    expect(acha("9999")).toEqual([]);
+    expect(acha("62")).toEqual([]); // o DDD sozinho acharia a cidade inteira
+    expect(acha("sem 1040")).toEqual([]);
   });
 
-  it("a Nova OS usa a opção com telefone e a lista de clientes traz o celular", () => {
-    expect(ler("app/(dashboard)/ordens/nova/page.tsx")).toContain("clientes.map(CLIENTE.opcaoComTelefone)");
-    expect(ler("app/api/clientes/route.ts")).toMatch(/CAMPOS_LISTA = \{[^}]*celular: true/);
+  it("celular e telefone do cadastro, sem vazio e sem repetir", () => {
+    expect(telefonesDoCadastro({ telefone: "(62) 90000-1040", celular: " (62) 98888-0001 " })).toEqual(["(62) 98888-0001", "(62) 90000-1040"]);
+    expect(telefonesDoCadastro({ telefone: "1", celular: "1" })).toEqual(["1"]);
+    expect(telefonesDoCadastro({ telefone: null, celular: "" })).toEqual([]);
+  });
+
+  it("a Nova OS usa o campo único, no papel cliente", () => {
+    expect(ler("app/(dashboard)/ordens/nova/page.tsx")).toContain("<ClienteCombobox");
+    expect(ler("components/ui/cliente-combobox.tsx")).toContain('<CampoCadastro papel="cliente"');
   });
 });
 

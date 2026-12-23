@@ -205,7 +205,9 @@ describe("Links: clicar num contrato abre a visualização (a edição é só pe
     const arquivos = (dir: string): string[] => fs.readdirSync(path.join(RAIZ, dir), { withFileTypes: true }).flatMap((d) =>
       d.isDirectory() ? arquivos(path.join(dir, d.name)) : /\.(tsx?|ts)$/.test(d.name) ? [path.join(dir, d.name)] : []);
     const comEditar = ["app", "components", "lib"].flatMap(arquivos).filter((f) => /\/contratos\/\$\{[^}]+\}\/editar/.test(fonte(f))).sort();
-    expect(comEditar).toEqual(["components/contratos/contrato-visualizacao.tsx", "components/forms/contrato-form.tsx"]);
+    // Frente F, item 4: o "Atualizar" do menu de ações da linha (como no CA) é a ação de editar, como o botão Editar;
+    // o clique na linha e no número continua abrindo a visualização (o teste abaixo)
+    expect(comEditar).toEqual(["components/contratos/contrato-visualizacao.tsx", "components/forms/contrato-form.tsx", "lib/contratos/acoes-linha.ts"]);
   });
 
   it("os outros caminhos já abriam a visualização: lista, busca global, histórico do cliente, financeiro, reajustes", () => {

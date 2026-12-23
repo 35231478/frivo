@@ -26,6 +26,7 @@ const pn = vi.hoisted(() => ({
   disponivel: true,
   falhaListar: null as null | { status: number; msg: string },
   falhaLigar: null as null | { status: number; msg: string },
+  falhaBaixar: [] as string[], // ids cujo XML o PlugNotas recusa
   chamadas: [] as string[],
 }));
 
@@ -46,6 +47,7 @@ vi.mock("@/lib/nfse/plugnotas", async (original) => {
     listarNfeDestinadas: vi.fn(async () => ({ notas: [], proxima: null })),
     baixarNfse: vi.fn(async (_amb: string, tipo: string, id: string) => {
       pn.chamadas.push(`baixar ${tipo} ${id}`);
+      if (pn.falhaBaixar.includes(id)) throw new mod.ErroPlugNotas("Arquivo da nota indisponível", 422);
       const n = Object.values(pn.notas).flat().find((x) => x.id === id);
       if (!n) throw new mod.ErroPlugNotas("Nota não encontrada", 404);
       return tipo === "pdf"
@@ -213,6 +215,45 @@ describe.skipIf(!URL_PG)("Notas recebidas: busca no PlugNotas, tela e arquivos (
     expect(await prisma.notaRecebida.count({ where: { empresaId: "e1" } })).toBe(31);
   });
 
+  it("o XML de UMA nota não vem: as outras entram, a data da busca não avança e a próxima traz a que faltou", async () => {
+    // Varredura 22/12: o erro de uma nota saía do laço; a busca parava nela toda vez e nada depois dela entrava
+    const antes = new Date("2026-12-20T15:00:00Z");
+    await prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { recebidasBuscaEm: antes } });
+    const ruim = nota(600, { dia: "2026-12-21" });
+    pn.notas[CNPJ_E1].push(ruim, nota(601, { dia: "2026-12-21" }));
+    pn.falhaBaixar = [ruim.id];
+    const total = await prisma.notaRecebida.count({ where: { empresaId: "e1" } });
+    let r = await srv.buscarRecebidas("e1", { agora: AGORA });
+    expect(r).toMatchObject({ ok: true, novas: 1, incompleta: true });
+    expect(await prisma.notaRecebida.count({ where: { empresaId: "e1" } })).toBe(total + 1);
+    const f = await fiscal();
+    expect(f.recebidasBuscaEm).toEqual(antes);
+    expect(f.recebidasErro).toBe("1 nota não baixou (Arquivo da nota indisponível). A próxima busca tenta de novo.");
+
+    // o PlugNotas volta a entregar: entra, a data avança e o aviso some
+    pn.falhaBaixar = [];
+    r = await srv.buscarRecebidas("e1", { agora: AGORA });
+    expect(r).toMatchObject({ ok: true, novas: 1 });
+    expect(await prisma.notaRecebida.count({ where: { empresaId: "e1" } })).toBe(total + 2);
+    expect(await fiscal()).toMatchObject({ recebidasErro: null, recebidasBuscaEm: AGORA });
+    // desfaz: as duas notas deste teste saem (os testes seguintes contam 31)
+    await prisma.notaRecebida.deleteMany({ where: { empresaId: "e1", plugnotasId: { in: [ruim.id, pn.notas[CNPJ_E1].at(-1)!.id] } } });
+    pn.notas[CNPJ_E1] = pn.notas[CNPJ_E1].slice(0, -2);
+  });
+
+  it("todas as notas novas falham no download: é a busca (token, certificado), erro como antes e nada avança", async () => {
+    const antes = new Date("2026-12-20T15:00:00Z");
+    await prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { recebidasBuscaEm: antes } });
+    const a = nota(610, { dia: "2026-12-21" }), b = nota(611, { dia: "2026-12-21" });
+    pn.notas[CNPJ_E1].push(a, b);
+    pn.falhaBaixar = [a.id, b.id];
+    const r = await srv.buscarRecebidas("e1", { agora: AGORA });
+    expect(r).toMatchObject({ ok: false, motivo: "plugnotas", erro: "Arquivo da nota indisponível" });
+    expect(await fiscal()).toMatchObject({ recebidasBuscaEm: antes, recebidasErro: "Arquivo da nota indisponível" });
+    pn.falhaBaixar = [];
+    pn.notas[CNPJ_E1] = pn.notas[CNPJ_E1].filter((n) => n !== a && n !== b);
+  });
+
   it("botão: não repete antes de 1 minuto; pede Financeiro › Fiscal; erro do PlugNotas gravado e devolvido (502)", async () => {
     await prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { recebidasBuscaEm: new Date() } });
     logar(SO_VER);
@@ -251,6 +292,21 @@ describe.skipIf(!URL_PG)("Notas recebidas: busca no PlugNotas, tela e arquivos (
     ] as const) {
       expect((await chamar(rota, m, { params })).status).toBe(403);
     }
+  });
+
+  it("módulo NFS-e desligado: Atualizar lista e Ligar a busca recusam (403) e não chamam o PlugNotas", async () => {
+    // Varredura 22/12: a tela pedia o módulo, a rota só o Financeiro
+    await prisma.empresaFiscal.update({ where: { empresaId: "e1" }, data: { recebidasBuscaEm: new Date(Date.now() - 5 * 60_000) } });
+    await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "fiscal", ativo: false } });
+    const { esquecerModulos } = await import("@/lib/modulos/servidor");
+    esquecerModulos("e1");
+    logar(PRESETS.ADMINISTRADOR, "e1", "ADMIN");
+    pn.chamadas = [];
+    expect((await chamar("fiscal/recebidas/atualizar", "POST")).status).toBe(403);
+    expect((await chamar("fiscal/recebidas/ativar", "POST")).status).toBe(403);
+    expect(pn.chamadas).toEqual([]);
+    await prisma.empresaModulo.deleteMany({ where: { empresaId: "e1", modulo: "fiscal" } });
+    esquecerModulos("e1");
   });
 
   it("certificado vencido (como o da Termofrio): não chama o PlugNotas, grava o motivo e a tela mostra o passo", async () => {
