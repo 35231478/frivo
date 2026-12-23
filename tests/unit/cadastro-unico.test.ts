@@ -113,14 +113,22 @@ describe("tela única: Mais ações do cadastro aberto, nome no menu e aviso da 
     expect(ler("components/layout/sidebar.tsx")).toContain('{ href: "/clientes", icone: Users, label: "Clientes e fornecedores" }');
     expect(ler("components/layout/header.tsx")).toContain('clientes: "Clientes e fornecedores",');
   });
-  it("Nova despesa: quem é só Cliente aparece em Outros cadastros e o salvar pergunta antes de marcar Fornecedor", async () => {
-    const { contraparteDaDespesa, opcoesOutrosCadastros, valorDoCadastroCliente } = await import("@/lib/financeiro/lancamento");
+  it("Nova despesa: quem é só Cliente aparece no campo de fornecedor com o tipo e o aviso sai ao escolher (fase 2)", async () => {
+    const { contraparteDaDespesa, valorDoCadastroCliente } = await import("@/lib/financeiro/lancamento");
     expect(contraparteDaDespesa(valorDoCadastroCliente("c9"))).toEqual({ fornecedorId: null, tecnicoId: null, cadastroClienteId: "c9" });
     expect(contraparteDaDespesa("f1")).toEqual({ fornecedorId: "f1", tecnicoId: null });
-    expect(opcoesOutrosCadastros([{ id: "c9", nome: "Padaria" }])[0]).toMatchObject({ value: "cadastro:c9", label: "Padaria (Cliente)", secao: "Outros cadastros (só Cliente)" });
+    // Fase 2 (22/12): o aviso deixou de ser uma pergunta no Salvar; sai ao escolher, no campo único, igual em toda tela
+    const { avisoMarcarTipo } = await import("@/lib/clientes/escolha");
+    expect(avisoMarcarTipo("Padaria", "fornecedor")).toEqual({
+      titulo: "Padaria é só Cliente",
+      mensagem: "Ao salvar, Padaria ganha também a etiqueta Fornecedor (fica no Histórico).",
+      confirmarTexto: "Escolher e marcar Fornecedor",
+    });
     const form = ler("components/financeiro/lancamento/form-lancamento.tsx");
-    expect(form).toContain("titulo: `${nome} é só Cliente`");
-    expect(form).toContain('confirmarTexto: "Salvar e marcar Fornecedor"');
+    expect(form).toContain('<CampoCadastro papel="fornecedor"');
+    expect(form).not.toContain("Outros cadastros (só Cliente)");
+    const campo = ler("components/cadastros/campo-cadastro.tsx");
+    expect(campo).toContain("confirmar(avisoMarcarTipo(rotuloDe(o), papel))");
   });
 });
 

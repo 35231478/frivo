@@ -355,11 +355,12 @@ describe("Leva 6A — a edição do contrato (quem só visualiza abre a visualiz
   });
 
   it("o cliente escolhido pode ser editado no contexto (sem sair do contrato)", async () => {
-    respostas["GET /api/clientes"] = { status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Clara", cpfCnpj: "1", ativo: true }] };
+    // Cadastro único, fase 2: o cliente é o campo único (busca em todos os cadastros); o lápis fica ao lado dele
+    respostas["GET /api/escolha-cadastro"] = { status: 200, corpo: [{ valor: "c1", nome: "Hospital Santa Clara", cpfCnpj: "1", tipo: "Cliente", falta: false }] };
     await abrirFicha(permissoesTotais());
     const painel = $("[data-painel-contrato='contrato']")!;
-    expect($("[data-select-com-edicao]", painel), "o seletor de cliente vem com o lápis").toBeTruthy();
     const lapis = $("[data-editar-no-contexto]", painel);
+    expect(lapis, "o seletor de cliente vem com o lápis").toBeTruthy();
     expect(lapis!.getAttribute("aria-label")).toBe("Editar o cliente selecionado");
 
     // abre o painel de edição e lê os valores do cadastro do cliente (sem sair da ficha)

@@ -87,7 +87,7 @@ describe("QA-20: seletor de cliente acessível", () => {
   });
 
   it("o combobox de cliente das outras telas: a busca é combobox com rótulo; a lista e as opções têm papel", async () => {
-    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify([{ id: "c1", nome: "Hotel Fictício" }]), { status: 200 })) as any;
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify([{ valor: "c1", nome: "Hotel Fictício", tipo: "Cliente", falta: false }]), { status: 200 })) as any;
     const { ClienteCombobox } = await import("@/components/ui/cliente-combobox");
     await montar(createElement(ClienteCombobox, { value: "", onChange: () => {} }));
     const busca = $("input[role='combobox']") as HTMLInputElement;

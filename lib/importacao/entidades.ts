@@ -3,6 +3,7 @@
  * Produtos, serviços e fornecedores validam pelos MESMOS schemas do cadastro padronizado
  * (lib/cadastros/registro.ts): o que a tela recusa, a planilha também recusa.
  */
+import { avisoMarcarTipo, PREFIXO_CADASTRO_CLIENTE, PREFIXO_SO_FORNECEDOR } from "@/lib/clientes/escolha";
 import type { Celula } from "@/lib/folha/planilha";
 import { CADASTROS, camposSemPermissao, mensagemValidacao, type DefCadastro, type Requisito } from "@/lib/cadastros/registro";
 import { rotuloPermissao, type Acao } from "@/lib/permissoes";
@@ -1334,6 +1335,8 @@ const receitas: DefImportacao = {
       return { ok: false, rotulo, erros: [`Já lançada: ${ctx.mapas?.numerosCR?.get(existente) ?? "uma conta a receber"} (mesmo ${tipoChave(chave)}). A planilha só lança receitas novas: para mudar essa, use Editar na lista.`] };
     return {
       ok: true, rotulo, chaves: [chave],
+      // Cadastro único, fase 2: o CPF/CNPJ é de quem é só Fornecedor (o mesmo aviso dos campos de escolher)
+      ...(clienteId!.startsWith(PREFIXO_SO_FORNECEDOR) && { avisos: [avisoMarcarTipo(cliente ?? "O cadastro", "cliente").mensagem] }),
       dados: {
         clienteId, descricao, valor, vencimento, competencia, categoriaId, centroCustoId, contaBancariaId,
         formaPagamento: forma.valor, codigoReferencia, nsu, observacao, dataRecebimento,
@@ -1427,6 +1430,8 @@ const despesas: DefImportacao = {
       return { ok: false, rotulo, erros: [`Já lançada: ${ctx.mapas?.numerosCP?.get(existente) ?? "uma conta a pagar"} (mesmo ${tipoChave(chave)}). A planilha só lança despesas novas: para mudar essa, use Editar na lista.`] };
     return {
       ok: true, rotulo, chaves: [chave],
+      // Cadastro único, fase 2: o CPF/CNPJ é de quem é só Cliente (o mesmo aviso dos campos de escolher)
+      ...(fornecedorId?.startsWith(PREFIXO_CADASTRO_CLIENTE) && { avisos: [avisoMarcarTipo(fornecedor ?? "O cadastro", "fornecedor").mensagem] }),
       dados: {
         fornecedorId, descricao, valor, vencimento, competencia, categoriaId, centroCustoId, contaBancariaId,
         formaPagamento: forma.valor, codigoReferencia, observacao, dataPagamento,

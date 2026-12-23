@@ -12,7 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
-import { confirmar, toast } from "@/components/ui/avisos";
+import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
+import { toast } from "@/components/ui/avisos";
 import { InputData } from "@/components/ui/input-data";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
@@ -21,7 +22,7 @@ import { chaveHojeBR } from "@/lib/fuso";
 import { escPodeSair, marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { RodapeTelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 import {
-  CONFIG_LANCAMENTO, avisoParcelas, corpoDoLancamento, opcoesColaboradores, opcoesOutrosCadastros, PREFIXO_CADASTRO_CLIENTE, type DadosLancamento, type TipoLancamento,
+  CONFIG_LANCAMENTO, avisoParcelas, corpoDoLancamento, opcoesColaboradores, type DadosLancamento, type TipoLancamento,
 } from "@/lib/financeiro/lancamento";
 import { ChaveRepetir, ConfiguracaoRepeticao, PreviaRepeticao } from "@/components/financeiro/lancamento/bloco-repeticao";
 import {
@@ -328,16 +329,6 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
     }).catch(() => {});
     return () => { vivo = false; };
   }, [tipo, edicao?.contraparteTravada]);
-  // Cadastro único, fase 2 (22/12): na Nova despesa, quem é só Cliente vem no grupo "Outros cadastros" do seletor
-  const [outrosCadastros, setOutrosCadastros] = useState<{ id: string; nome: string; documento: string | null }[]>([]);
-  useEffect(() => {
-    if (tipo !== "despesa" || edicao) return;
-    let vivo = true;
-    fetch("/api/contas-pagar/outros-cadastros").then((r) => (r.ok ? r.json() : [])).then((d: unknown) => {
-      if (vivo && Array.isArray(d)) setOutrosCadastros(d);
-    }).catch(() => {});
-    return () => { vivo = false; };
-  }, [tipo, edicao]);
   const upd = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   // Aba Anexo: os arquivos escolhidos ficam aqui e só sobem DEPOIS que a conta é criada (com o id dela). O documento
   // lido pelo Ler documento já entra aqui (a pessoa pode tirar antes de salvar)
@@ -500,17 +491,6 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
     if (salvando || !validar()) return;
     setSalvando(true);
     if (!edicao && confirmarAntesDeSalvar && !(await confirmarAntesDeSalvar().catch(() => false))) { setSalvando(false); return; }
-    // Fase 2: a despesa para quem é só Cliente pergunta antes; confirmado, o cadastro ganha a etiqueta Fornecedor
-    if (!edicao && tipo === "despesa" && f.contraparteId.startsWith(PREFIXO_CADASTRO_CLIENTE)) {
-      const alvo = outrosCadastros.find((c) => f.contraparteId === PREFIXO_CADASTRO_CLIENTE + c.id);
-      const nome = alvo?.nome ?? "O cadastro";
-      const ok = await confirmar({
-        titulo: `${nome} é só Cliente`,
-        mensagem: `Ao salvar, ${nome} ganha também a etiqueta Fornecedor (fica no Histórico).`,
-        confirmarTexto: "Salvar e marcar Fornecedor",
-      });
-      if (!ok) { setSalvando(false); return; }
-    }
     if (edicao) {
       try { await salvarEdicao(edicao, depois); } catch { erros.definirGeral("Erro de conexão."); } finally { setSalvando(false); }
       return;
@@ -621,10 +601,12 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
               hint={edicao?.contraparteTravada ?? destaque("contraparte").hint} className={destaque("contraparte").className}>
               {tipo === "receita"
                 ? <ClienteCombobox value={f.contraparteId} onChange={(v) => upd("contraparteId", v)} />
-                : <SeletorCadastro entidade="fornecedores" valor={f.contraparteId} vazio="Opcional" editavel={!edicao?.contraparteTravada}
-                    disabled={!!edicao?.contraparteTravada} adicionais={[...opcoesOutrosCadastros(outrosCadastros), ...opcoesColaboradores(colaboradores, f.contraparteId)]}
+                // Cadastro único, fase 2: o campo único busca em todos os cadastros; quem é só Cliente ganha a etiqueta
+                // Fornecedor ao salvar (o aviso aparece ao escolher). Os colaboradores ficam num grupo no fim
+                : <CampoCadastro papel="fornecedor" value={f.contraparteId} placeholder="Opcional" disabled={!!edicao?.contraparteTravada}
+                    semCriar={!!edicao} adicionais={opcoesColaboradores(colaboradores, f.contraparteId).map((o) => ({ valor: o.value, nome: o.label, grupo: o.secao }))}
                     onChange={(v) => upd("contraparteId", v)} nome={cfg.campoContraparte}
-                    cadastroSugerido={!edicao && comDocumento ? cadastroContraparte : null} />}
+                    sugestaoCriar={!edicao && comDocumento ? cadastroContraparte ?? null : null} editavel={!edicao?.contraparteTravada} />}
             </FormField>
           </div>
           <div className="grid grid-cols-2 grid-flow-row-dense lg:grid-flow-row lg:grid-cols-[210px_minmax(0,1fr)_200px] gap-4" data-linha-descricao>

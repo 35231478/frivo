@@ -40,6 +40,8 @@ beforeEach(() => {
   respostas = {
     "GET /api/cadastros/produtos?ativo=todos": { status: 200, corpo: PRODUTOS },
     "GET /api/cadastros/fornecedores?ativo=todos": { status: 200, corpo: FORNECEDORES },
+    // Cadastro único, fase 2: o campo de fornecedor busca em todos os cadastros (com o tipo ao lado do nome)
+    "GET /api/escolha-cadastro?papel=fornecedor": { status: 200, corpo: [{ valor: "fFrig", nome: "Frigelar", cpfCnpj: null, tipo: "Fornecedor", falta: false }] },
     "GET /api/compras/compradores": { status: 200, corpo: [{ id: "uComp", nome: "Paulo Compras" }] },
   };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
@@ -136,7 +138,9 @@ describe("editor do pedido", () => {
     await digitar(campo("descricao"), "Fita isolante");
     await digitar(campo("quantidade"), "2,5");
     await escolher($('[data-campo="comprador"]'), "uComp");
-    await escolher($('[data-seletor-cadastro="fornecedores"]'), "fFrig");
+    // O fornecedor é o campo único de cadastro: digita o nome e clica na opção
+    await digitar($('input[aria-label="Pesquisar fornecedor"]'), "Frig");
+    await clicar($('[data-opcao-cadastro="fFrig"]'));
     await clicar($("[data-salvar-pedido]"));
     const post = chamadas.find((c) => c.metodo === "POST")!;
     expect(post.corpo).toEqual({
