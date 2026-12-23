@@ -265,6 +265,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
                           <p className="font-display font-semibold tabular-nums text-acento">{a.identificador}</p>
                           <p className="text-sm font-medium text-ink truncate">{a.cliente}</p>
                           <p className="text-xs text-ink-muted truncate">{a.localizacao ?? "—"}</p>
+                          {dia && a.endereco && <p className="text-xs text-ink-muted break-words" data-endereco-dia>{a.endereco}</p>}
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
                           {comLote && <CheckboxSelecao id={a.id} rotulo={`a visita da OS ${a.identificador}`} />}
@@ -310,7 +311,13 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
                   identificador: <span className={cn(PLANILHA.codigo, "text-acento")}>{a.identificador}</span>,
                   agendamento: <span className={cn(PLANILHA.data, !a.agendada && PLANILHA.apagado, "whitespace-nowrap")} data-agendamento>{textoAgendamento(a.agendada, a.semHorario, formatar, a.duracaoMin)}</span>,
                   cliente: <span className={cn(PLANILHA.nome, "line-clamp-2 break-words")}>{a.cliente}</span>,
-                  localizacao: <span className={cn(PLANILHA.apagado, "line-clamp-2 break-words")}>{a.localizacao ?? "—"}</span>,
+                  localizacao: (
+                    <span className={cn(PLANILHA.apagado, "block")}>
+                      <span className="line-clamp-2 break-words">{a.localizacao ?? "—"}</span>
+                      {/* No dia aberto, o endereço junto do local, como nas Atividades do dia do Field: é a visita que alguém vai fazer */}
+                      {dia && a.endereco && <span className="block text-[11px] leading-4 text-ink-muted line-clamp-2 break-words" title={a.endereco} data-endereco-dia>{a.endereco}</span>}
+                    </span>
+                  ),
                   atividade: <span className={PLANILHA.apagado}>{a.titulo}</span>,
                   descricao: <span className={PLANILHA.apagado}>{a.descricao ?? "—"}</span>,
                   tipo: <span className={PLANILHA.apagado}>{a.tipo ?? "—"}</span>,

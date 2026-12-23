@@ -1,18 +1,18 @@
 "use client";
 
 import { LogoUpload } from "@/components/forms/logo-upload";
-import { EtiquetasCliente } from "@/components/clientes/etiquetas-cliente";
+import { MarcadoresOs, type Marcador } from "@/components/os/ficha/marcadores-os";
 import { formatarCpfCnpj, formatarTelefone } from "@/lib/utils";
 
 /**
- * O bloco "Dados do cliente" da Geral, como no Field: a imagem (Trocar e Excluir gravam na hora), as etiquetas (gravam
+ * O bloco "Dados do cliente" da Geral, como no Field: a imagem (Trocar e Excluir gravam na hora), os marcadores (gravam
  * na hora), o nome, o CPF/CNPJ, o telefone, o celular e o e-mail do próprio cadastro (IN-10) e as observações.
  * O resto se edita pelo "Editar" do cabeçalho (IN-11: um só), porque o cadastro completo confere o CNPJ, a inscrição
  * estadual e o endereço juntos (docs/os-field/cliques-cadastros.md).
  */
 export function DadosDoClienteField({ cliente, podeEditar }: {
   cliente: {
-    id: string; nome: string; nomeFantasia?: string | null; cpfCnpj?: string | null; observacoes?: string | null; logo?: string | null; etiquetas?: string[] | null;
+    id: string; nome: string; nomeFantasia?: string | null; cpfCnpj?: string | null; observacoes?: string | null; logo?: string | null; marcadores?: { marcador: Marcador }[] | null;
     telefone?: string | null; celular?: string | null; email?: string | null;
   };
   podeEditar: boolean;
@@ -26,8 +26,8 @@ export function DadosDoClienteField({ cliente, podeEditar }: {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={cliente.logo} alt={`Imagem de ${nome}`} className="w-20 h-20 object-contain rounded-lg border border-surface-border bg-white p-1" />
       ) : null}
-      {/* Etiquetas, como no Field: entre a imagem e o nome; gravam na hora */}
-      <EtiquetasCliente clienteId={cliente.id} iniciais={cliente.etiquetas ?? []} podeEditar={podeEditar} />
+      {/* Os marcadores, como as etiquetas do Field: entre a imagem e o nome; gravam na hora */}
+      <MarcadoresOs osId={null} rota={`/api/clientes/${cliente.id}/marcadores`} iniciais={(cliente.marcadores ?? []).map((v) => v.marcador)} podeEditar={podeEditar} className="" />
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo rotulo="Nome" valor={nome} dado="nome" />
         <Campo rotulo="CPF/CNPJ" valor={cliente.cpfCnpj ? formatarCpfCnpj(cliente.cpfCnpj) : ""} dado="documento" />

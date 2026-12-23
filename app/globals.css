@@ -679,3 +679,23 @@ html:has(.app-tecnico-rolagem) body {
 /* Splash do app instalado (components/pwa/splash-screen.tsx): no navegador comum não aparece nem antes de hidratar */
 .splash-app { display: none; }
 @media (display-mode: standalone) { .splash-app { display: flex; } }
+
+/* --- A linha fina no alto enquanto a tela escolhida no menu não chega (components/layout/link-menu) --- */
+@keyframes andamentoTela {
+  from { transform: scaleX(0.05); }
+  to { transform: scaleX(0.9); }
+}
+.andamento-tela {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 3px;
+  z-index: 100;
+  pointer-events: none;
+  transform-origin: left;
+  background: currentColor;
+  animation: andamentoTela 6s cubic-bezier(0.1, 0.7, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .andamento-tela { animation: none; }
+}
+@media print { .andamento-tela { display: none; } }

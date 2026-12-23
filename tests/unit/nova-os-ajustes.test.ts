@@ -43,7 +43,7 @@ beforeEach(() => {
     "/api/equipamentos": { status: 200, corpo: EQUIPAMENTOS },
     "/api/contratos": { status: 200, corpo: [] },
     "/api/tipos-os": { status: 200, corpo: [] },
-    "/api/tecnicos": { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [] }, { id: "t2", nome: "Maria Souza", competencias: [] }] },
+    "/api/tecnicos": { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [{ id: "tp1" }] }, { id: "t2", nome: "Maria Souza", competencias: [{ id: "tp1" }] }] },
     // t9 não está na lista de colaboradores (inativo): não aparece entre os integrantes
     "/api/equipes": { status: 200, corpo: [
       { id: "eq1", nome: "Alfa", cor: "#0EA5E9", liderId: "t2", membroIds: ["t1", "t2", "t9"] },
@@ -73,8 +73,9 @@ const EQUIPAMENTOS = [
     unidadeId: "un2", unidade: { id: "un2", nome: "Anexo — Bloco B" }, tipoEquipamento: null },
 ];
 
-async function montar(url: string, permissoes = permissoesTotais()) {
-  window.history.replaceState(null, "", url);
+/** O tipo é obrigatório (23/12): por padrão a tela já abre com um; `semTipo` deixa o campo vazio */
+async function montar(url: string, permissoes = permissoesTotais(), semTipo = false) {
+  window.history.replaceState(null, "", semTipo ? url : `${url}${url.includes("?") ? "&" : "?"}tipoOsId=tp1`);
   const [{ PermissoesProvider }, { default: NovaOrdemPage }] = await Promise.all([
     import("@/components/providers/permissoes-provider"), import("@/app/(dashboard)/ordens/nova/page"),
   ]);

@@ -6,6 +6,7 @@
  * foi (regra em lib/os/ficha/historico-field). Do Frivo ficam o "Resumo" (o que se repete, agrupado) e os filtros
  * Tudo, Atendimento, Valores e Sistema (lib/os/historico).
  */
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useMemo, useState } from "react";
 import {
   CalendarClock, ChevronRight, CircleCheck, Code, Copy, DollarSign, Link2, Package, Paperclip, Pencil, Plus, Send, Trash2, type LucideIcon,
@@ -45,7 +46,9 @@ export function HistoricoOs({ historico: tudo, numero, atividades = [] }: {
   const historico = useMemo(() => filtrarPorAlvo(tudo, alvo), [tudo, alvo]);
   const [todo, setTodo] = useState(false);
   const [abertas, setAbertas] = useState<Set<string>>(new Set());
-  // O registro com o dado técnico aberto (o "<>" do Field)
+  // O registro com o dado técnico aberto (o "<>" do Field): só para o Administrador (decisão do Edione, 23/12)
+  const { role } = usePermissoes();
+  const verTecnico = role === "ADMIN" || role === "SUPER_ADMIN";
   const [tecnico, setTecnico] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<FiltroHistorico>("tudo");
   const todasLinhas = useMemo(() => resumirHistorico(historico), [historico]);
@@ -155,8 +158,8 @@ export function HistoricoOs({ historico: tudo, numero, atividades = [] }: {
                         </p>
                         <span className="shrink-0 flex items-center gap-1">
                           <span className="text-[11px] text-ink-muted tabular-nums">{hora(h.criadoEm)}</span>
-                          <button type="button" onClick={() => setTecnico((x) => (x === h.id ? null : h.id))} aria-expanded={tecnico === h.id} title="Dados técnicos" aria-label="Dados técnicos do registro" data-historico-tecnico={h.id}
-                            className="w-7 h-7 -my-1 inline-flex items-center justify-center rounded-md text-ink-subtle hover:text-acento hover:bg-surface-page"><Code className="w-3.5 h-3.5" aria-hidden /></button>
+                          {verTecnico && <button type="button" onClick={() => setTecnico((x) => (x === h.id ? null : h.id))} aria-expanded={tecnico === h.id} title="Dados técnicos" aria-label="Dados técnicos do registro" data-historico-tecnico={h.id}
+                            className="w-7 h-7 -my-1 inline-flex items-center justify-center rounded-md text-ink-subtle hover:text-acento hover:bg-surface-page"><Code className="w-3.5 h-3.5" aria-hidden /></button>}
                         </span>
                       </div>
                       {/* O texto que só repete os campos da tabela do antes e depois não aparece duas vezes */}
@@ -178,7 +181,7 @@ export function HistoricoOs({ historico: tudo, numero, atividades = [] }: {
                       {alt.destinatarios.length > 0 && (
                         <p className="mt-1 text-xs text-ink-muted break-words" data-historico-destinatarios>Para: {alt.destinatarios.join(", ")}</p>
                       )}
-                      {tecnico === h.id && (
+                      {verTecnico && tecnico === h.id && (
                         <div className="relative mt-2" data-historico-dado-tecnico>
                           <pre className="max-h-64 overflow-auto rounded-lg border border-surface-border bg-surface-page p-3 pr-10 text-[11px] leading-relaxed text-ink whitespace-pre-wrap break-all">{dadoTecnico(h)}</pre>
                           <button type="button" title="Copiar" aria-label="Copiar os dados técnicos"

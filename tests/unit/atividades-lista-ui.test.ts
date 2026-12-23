@@ -115,6 +115,13 @@ describe("o alto da lista de Atividades", () => {
     expect($("[data-dia-da-lista]")).toBeNull();
   });
 
+  it("num dia só, o endereço aparece junto do local, na tabela e no cartão; na lista geral, não", async () => {
+    await montar("de=2026-12-20&ate=2026-12-20");
+    expect($$("[data-endereco-dia]").map(txt)).toEqual(["Rua A, 10 — Goiânia/GO", "Rua A, 10 — Goiânia/GO"]);
+    await montar("");
+    expect($("[data-endereco-dia]")).toBeNull();
+  });
+
   it("F3: a aba Salvos guarda os filtros ligados com um nome, aplica e exclui", async () => {
     await montar("situacao=CONCLUIDA&tecnicoId=t1");
     await clicar($("[data-abrir-filtros]"));

@@ -894,7 +894,7 @@ describe("as telas da leva seguem o padrão (varredura)", () => {
     expect(pagina).not.toContain("Novo Cadastro");
     // o botão de criar continua atrás da permissão (cadastros iguais ao Field: o alto da lista está em TopoListaClientes)
     // (quem cria cliente ou grava fornecedor: o formulário único decide a etiqueta)
-    expect(pagina).toMatch(/<TopoListaClientes podeCriar=\{podeCriar\} etiquetas=\{etiquetas\} total=\{total\} aba=\{aba\} abas=\{abas\} podeNovoCadastro=\{podeCriar \|\| podeFornecedor\} \/>/);
+    expect(pagina).toMatch(/<TopoListaClientes podeCriar=\{podeCriar\} marcadores=\{marcadores\} total=\{total\} aba=\{aba\} abas=\{abas\} podeNovoCadastro=\{podeCriar \|\| podeFornecedor\} \/>/);
     expect(fonte("components/clientes/topo-lista-clientes.tsx")).toMatch(/novo=\{podeNovoCadastro \? <BotaoNovo rotulo="Novo cadastro" href=\{hrefNovoCadastro\(aba\)\}/);
   });
 

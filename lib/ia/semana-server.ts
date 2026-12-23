@@ -290,18 +290,21 @@ async function cartaoRepetido(ctx: ContextoIA): Promise<Montado | null> {
     preparar: alvo ? async () => {
       const e = porId.get(alvo.equipamentoId)!;
       if (!e.unidade) return { acao: null, semAcao: "O equipamento não tem local." };
-      const ultima = await prisma.atividadeOs.findUnique({ where: { id: alvo.ultimaAtividadeId }, select: { tecnico: { select: { id: true, nome: true, ativo: true } } } });
+      const ultima = await prisma.atividadeOs.findUnique({ where: { id: alvo.ultimaAtividadeId }, select: { tecnico: { select: { id: true, nome: true, ativo: true } }, tipoOs: { select: { id: true, nome: true, ativo: true } } } });
       const tec = ultima?.tecnico?.ativo ? ultima.tecnico : null;
       if (!tec) return { acao: null, semAcao: "A última visita não tem técnico ativo para propor." };
-      const prep = await prepararExecucao(ctx.empresaId, { tecnicoId: tec.id });
+      const tipo = ultima?.tipoOs?.ativo ? ultima.tipoOs : null;
+      if (!tipo) return { acao: null, semAcao: "A última visita não tem tipo de OS ativo para propor." };
+      const prep = await prepararExecucao(ctx.empresaId, { tipoOsId: tipo.id, tecnicoId: tec.id });
       if ("erro" in prep) return { acao: null, semAcao: prep.erro };
       const descricao = `Verificar ${nomeEq(e)}: Atenção em ${alvo.visitas} visitas nos últimos ${JANELA_REPETIDO_DIAS} dias (${alvo.itens.slice(0, 3).join(", ")}).`;
       return selar(ctx, "criar_os", {
-        clienteId: e.unidade.clienteId, unidadeId: e.unidade.id, descricao, prioridade: "ALTA", execucao: { tecnicoId: tec.id }, equipamentoIds: [e.id],
+        clienteId: e.unidade.clienteId, unidadeId: e.unidade.id, descricao, prioridade: "ALTA", execucao: { tipoOsId: tipo.id, tecnicoId: tec.id }, equipamentoIds: [e.id],
       }, "Nova OS", [
         `Cliente: ${nomeCli(e.unidade.cliente)}`,
         `Local: ${e.unidade.nome}`,
         `Equipamento: ${nomeEq(e)}${e.patrimonio ? ` (${e.patrimonio})` : ""}`,
+        `Tipo de OS: ${tipo.nome}`,
         `Serviço: ${t(descricao, 160)}`,
         `Quem executa: ${tec.nome} (a última visita)`,
         "Quando: sem data (agendar depois)",

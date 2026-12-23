@@ -14,7 +14,8 @@ import Link from "next/link";
 import { filtroOrdens, ordemSemVolumeDosOutros } from "@/lib/escopo/proprios";
 import { Plus, FileCheck, Phone, MessageCircle } from "lucide-react";
 import { TopoListaClientes } from "@/components/clientes/topo-lista-clientes";
-import { etiquetasEmUso } from "@/lib/clientes/etiquetas-server";
+import { marcadoresDoFiltro } from "@/lib/clientes/marcadores-server";
+import { MarcadoresNaLista } from "@/components/listagem/marcadores-lista";
 import { visitasDosClientes } from "@/lib/clientes/visitas-server";
 import { ehOrdemDeVisita, ordenarPorVisita, SEM_VISITAS } from "@/lib/clientes/visitas";
 import { ordenarPorNomeExibido } from "@/lib/clientes/nome-exibido";
@@ -44,7 +45,7 @@ export default async function ClientesPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
-  const { busca = "", status = "", segmento = "", inativos = "", inadimplentes = "", etiqueta = "", perfil = "" } = sp;
+  const { busca = "", status = "", segmento = "", inativos = "", inadimplentes = "", etiqueta = "", marcadorId = "", perfil = "" } = sp;
   const session = await exigirSessao();
   const empresaId = session.user.empresaId;
   const p = (m: string, a: Parameters<typeof pode>[2]) => pode(session.user.permissoes, m, a, session.user.role);
@@ -64,13 +65,13 @@ export default async function ClientesPage({
   // para calcular um por um. "Mostrar inativos" mostra só os inativos.
   // "clinica" também acha "Clínica" (lib/busca-sem-acento)
   const semAcento = busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, busca) : [];
-  const filtroSp = { busca, status, segmento, inativos, inadimplentes, etiqueta, perfil };
+  const filtroSp = { busca, status, segmento, inativos, inadimplentes, etiqueta, marcadorId, perfil };
   const { where } = whereClientes(empresaId, filtroSp, semAcento, ve);
   // A mesma busca e situação, sem a aba: a contagem de cada aba
   const { where: whereSemAba } = whereClientes(empresaId, { ...filtroSp, perfil: "todos" }, semAcento, { clientes: true, fornecedores: true });
   // Quem existe só como fornecedor (sem cliente ligado) entra nas abas Todos e Fornecedores. Os filtros que só
-  // existem no cliente (segmento, etiqueta, situação financeira) deixam esses de fora.
-  const soFiltrosComuns = !segmento && !status && !inadimplentes && !etiqueta;
+  // existem no cliente (segmento, marcador, situação financeira) deixam esses de fora.
+  const soFiltrosComuns = !segmento && !status && !inadimplentes && !etiqueta && !marcadorId;
   const buscaDig = digitos(busca);
   const whereAvulsos = {
     empresaId, clienteId: null, perfilFornecedor: true, ativo: inativos !== "1",
@@ -90,17 +91,18 @@ export default async function ClientesPage({
     contatosCliente: { where: { ativo: true }, orderBy: [{ principal: "desc" }, { nome: "asc" }], take: 1, select: { nome: true, telefone: true, whatsapp: true } },
     // Frente F, item 5: o perfil Fornecedor (o fornecedor ligado) para o selo da linha
     fornecedor: { select: { id: true, perfilFornecedor: true } },
+    marcadores: { select: { marcador: { select: { nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } },
   } satisfies Prisma.ClienteInclude;
 
-  // Abertura em duas ondas (docs/performance-abertura-telas.md): 1ª as contagens e as etiquetas; depois os nomes
+  // Abertura em duas ondas (docs/performance-abertura-telas.md): 1ª as contagens e os marcadores; depois os nomes
   // (para ordenar) e, por fim, numa onda só, o que depende só das linhas da página.
   const contarClientes = (recorte: Record<string, unknown>) => prisma.cliente.count({ where: { AND: [whereSemAba, recorte] } });
-  const [nClientes, nFornecedoresLigados, nTodosClientes, nAvulsos, etiquetas] = await Promise.all([
+  const [nClientes, nFornecedoresLigados, nTodosClientes, nAvulsos, marcadores] = await Promise.all([
     ve.clientes ? contarClientes(whereClientesDaAba("clientes", ve)) : 0,
     ve.fornecedores ? contarClientes(whereClientesDaAba("fornecedores", ve)) : 0,
     contarClientes(whereClientesDaAba("todos", ve)),
     contarAvulsos ? prisma.fornecedor.count({ where: whereAvulsos }) : 0,
-    etiquetasEmUso(empresaId),
+    marcadoresDoFiltro(empresaId),
   ]);
   const contagem: Record<AbaPerfil, number> = { clientes: nClientes, fornecedores: nFornecedoresLigados + nAvulsos, todos: nTodosClientes + nAvulsos };
   const abas = abasVisiveis(ve).map((id) => ({ id, n: contagem[id] }));
@@ -183,7 +185,7 @@ export default async function ClientesPage({
     <SelecaoMassaProvider entidade="clientes" idsPagina={linhasLista.map(chaveSel)} total={total}>
     <ListaUrl chave="clientes" paramBusca="busca" qAtual={busca} rota="/clientes" navegacao={NAVEGACAO_CLIENTES}>
     <div className="space-y-3">
-      <TopoListaClientes podeCriar={podeCriar} etiquetas={etiquetas} total={total} aba={aba} abas={abas} podeNovoCadastro={podeCriar || podeFornecedor} />
+      <TopoListaClientes podeCriar={podeCriar} marcadores={marcadores} total={total} aba={aba} abas={abas} podeNovoCadastro={podeCriar || podeFornecedor} />
       <div className="card overflow-hidden">
         <ConteudoUrl>
         {linhasLista.length === 0 ? (
@@ -192,7 +194,7 @@ export default async function ClientesPage({
             {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
             <LimparBuscaUrl />
             {/* CLI-10: sem cliente nenhum (nem busca, nem filtro), o próximo passo fica ali mesmo */}
-            {(podeCriar || podeFornecedor) && !busca && !segmento && !status && !inativos && !inadimplentes && !etiqueta && (
+            {(podeCriar || podeFornecedor) && !busca && !segmento && !status && !inativos && !inadimplentes && !etiqueta && !marcadorId && (
               <Link prefetch={false} href={aba === "fornecedores" ? "/clientes/novo?perfil=fornecedor" : "/clientes/novo"} data-vazio-novo-cliente className="mt-2 inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
                 <Plus className="w-4 h-4" aria-hidden /> Novo cadastro
               </Link>
@@ -231,20 +233,21 @@ export default async function ClientesPage({
           tela="clientes" padrao="nome" atributos={{ "data-tabela-clientes": true }}
           colunas={[
             ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
-            { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 220 },
+            { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 220, reserva: 250 }, // cabem o nome, "Inadimplente" e o ícone do contrato, com qualquer coluna ligada
             // Tela única (22/12, retorno do Edione: discreto): "Tipo", estreita, texto simples (Cliente, Fornecedor ou
             // Cliente e fornecedor). Marcar ou desmarcar fica no cadastro aberto e, em lote, em Mais ações da seleção
             { id: "perfis", titulo: "Tipo", largura: 150, classe: "truncate" },
-            { id: "documento", titulo: "CPF/CNPJ", largura: 178, ordenar: "documento" },
+            { id: "documento", titulo: "CPF/CNPJ", largura: 178, encolhe: false, ordenar: "documento" },
             // Como no Field: as visitas (atividades concluídas) e a média de avaliação (as notas do aceite das OS)
             { id: "primeiraVisita", titulo: "Primeira visita", largura: 132, ordenar: "primeiraVisita", oculta: true }, // tela única: some do padrão (espaço da coluna Tipo)
             { id: "ultimaVisita", titulo: "Última visita", largura: 124, ordenar: "ultimaVisita" },
             { id: "visitas", titulo: "Total de visitas", largura: 132, alinhar: "centro", ordenar: "visitas" },
             { id: "satisfacao", titulo: "Média de avaliação", largura: 150 },
             // Só o Frivo: o telefone fica no padrão; segmento, locais e OS ligam em "Colunas"
-            { id: "telefone", titulo: "Telefone", largura: 156 },
+            { id: "telefone", titulo: "Telefone", largura: 156, encolhe: false },
             { id: "segmento", titulo: "Segmento", largura: 140, ordenar: "segmento", classe: "truncate", oculta: true },
-            { id: "etiquetas", titulo: "Etiquetas", largura: 180, classe: "truncate", oculta: true },
+            // O id de antes (etiquetas): quem já ligou a coluna continua com ela
+            { id: "etiquetas", titulo: "Marcadores", largura: 200, oculta: true },
             { id: "unidades", titulo: "Locais", largura: 96, alinhar: "centro", ordenar: "unidades", oculta: true },
             { id: "os", titulo: "OS", largura: 60, alinhar: "centro", ordenar: "os", oculta: true },
             { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 56, alinhar: "direita", classe: "py-0.5" },
@@ -257,7 +260,7 @@ export default async function ClientesPage({
             return {
               id: c.id, atributos: { "data-cliente": c.id }, classe: c.ativo ? undefined : "opacity-60", href: `/clientes/${c.id}`, // a ficha em consulta; "Editar" é ação dela (e o lápis da linha)
               // A razão social (quando há fantasia) aparece inteira ao passar o mouse
-              titulos: { nome: c.nomeFantasia ? `${c.nomeFantasia} · ${c.nome}` : c.nome, etiquetas: c.etiquetas?.length ? c.etiquetas.join(", ") : undefined, segmento: c.segmento ? (LABELS_SEGMENTO[c.segmento] ?? c.segmento) : undefined },
+              titulos: { nome: c.nomeFantasia ? `${c.nomeFantasia} · ${c.nome}` : c.nome, segmento: c.segmento ? (LABELS_SEGMENTO[c.segmento] ?? c.segmento) : undefined },
               celulas: {
                 sel: massa ? <CheckboxLinha id={c.id} rotulo={nome} /> : null,
                 nome: (
@@ -280,7 +283,7 @@ export default async function ClientesPage({
                 ultimaVisita: <DiaDaVisita dia={visitasDe(c.id).ultima} />,
                 visitas: <span className={cn(PLANILHA.apagado, "tabular-nums")} data-total-visitas={visitasDe(c.id).total}>{visitasDe(c.id).total}</span>,
                 segmento: c.segmento ? <span className={PLANILHA.apagado}>{LABELS_SEGMENTO[c.segmento] ?? c.segmento}</span> : <span className="text-ink-subtle">—</span>,
-                etiquetas: c.etiquetas?.length ? <span className={PLANILHA.apagado} data-etiquetas-linha>{c.etiquetas.join(", ")}</span> : <span className="text-ink-subtle">—</span>,
+                etiquetas: <MarcadoresNaLista marcadores={c.marcadores.map((v) => v.marcador)} />,
                 satisfacao: <SatisfacaoCelula resumo={satisfacao.get(c.id)} />,
                 unidades: <span className={cn(PLANILHA.apagado, "tabular-nums")}>{c._count.unidades}</span>,
                 // O número abre as OS do cliente (a lista de OS já filtrada)

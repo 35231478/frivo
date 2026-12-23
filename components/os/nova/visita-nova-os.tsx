@@ -93,12 +93,12 @@ export function CartaoVisita({ numero, visita, tipoOsId, opcoes, horaPadrao, cla
         <button type="button" onClick={onExcluir} aria-label={`Excluir a atividade ${numero}`} title="Excluir" data-excluir-visita={numero}
           className="rounded p-1.5 text-ink-subtle hover:bg-atrasado-claro hover:text-atrasado"><Trash2 className="w-4 h-4" aria-hidden /></button>
       </div>
-      <FormField label="Data e hora" hint={visita.agendarPara ? undefined : "Sem data, a atividade não aparece no app do colaborador."}>
+      <FormField label="Data e hora" error={visita.horaRuim ? visita.erro ?? undefined : undefined} hint={visita.agendarPara ? undefined : "Sem data, a atividade não aparece no app do colaborador."}>
         <InputDataHora aria-label={`Data e hora da atividade ${numero}`} value={visita.agendarPara} horaPadrao={horaPadrao}
           onChange={(v) => onChange({ agendarPara: v, erro: null })} onProblema={(p) => { if (p !== visita.horaRuim) onChange({ horaRuim: p }); }} />
       </FormField>
-      <FormField label="Equipe ou colaboradores" required error={visita.erro ?? undefined}>
-        <SeletorExecucao opcoes={opcoes} tipoOsId={tipoOsId} valor={visita.execucao} onChange={(execucao) => onChange({ execucao, erro: null })} erro={!!visita.erro && !temExecutor(visita.execucao)} />
+      <FormField label="Equipe ou colaboradores" required error={visita.horaRuim ? undefined : visita.erro ?? undefined}>
+        <SeletorExecucao opcoes={opcoes} tipoOsId={tipoOsId} valor={visita.execucao} onChange={(execucao) => onChange({ execucao, erro: null })} erro={!!visita.erro && !visita.horaRuim && !temExecutor(visita.execucao)} />
       </FormField>
       <DetalhesDaVisita valor={visita} onChange={onChange} classificacoes={classificacoes} />
     </div>

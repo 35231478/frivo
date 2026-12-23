@@ -287,7 +287,7 @@ describe("Leva 5 — sugestões da abertura da OS (sugere, não preenche no escu
     expect(txt($("[data-sugestao='executor'] > span"))).toBe(`Sugestão: João Silva. ${notaDaSugestao(2, "executor")}`);
     expect($$("[data-sugestao='tipo'] button").map((b) => txt(b))).toEqual(["Usar", "Dispensar"]);
     // nada foi preenchido: o campo continua vazio até alguém clicar em "Usar"
-    expect(txt(botao(/Sem tipo definido/))).toContain("Sem tipo definido");
+    expect(txt(botao(/Selecione o tipo de OS/))).toContain("Selecione o tipo de OS");
     expect($("[data-tecnicos-escolhidos]")).toBeNull();
   });
 
@@ -311,7 +311,7 @@ describe("Leva 5 — sugestões da abertura da OS (sugere, não preenche no escu
     await clicar($("[data-dispensar-sugestao='tipo']"));
     expect($("[data-sugestao='tipo']")).toBeNull();
     expect($("[data-sugestao='executor']")).toBeTruthy(); // uma não apaga a outra
-    expect(txt(botao(/Sem tipo definido/))).toContain("Sem tipo definido");
+    expect(txt(botao(/Selecione o tipo de OS/))).toContain("Selecione o tipo de OS");
   });
 
   it("HISTÓRICO FINO: o servidor não sugere nada e a tela não mostra linha nenhuma", async () => {

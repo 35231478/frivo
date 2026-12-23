@@ -67,6 +67,7 @@ describe.skipIf(!URL_PG)("Nova OS: equipamentos do cliente (resumo) e datas na c
       { id: "u2", empresaId: "e2", nome: "Beto", email: "b@x.com", senha: "x" },
     ] });
     await prisma.tecnico.create({ data: { id: "t1", empresaId: "e1", nome: "João Silva", cpf: "11122233344", telefone: "11999990000" } });
+    await prisma.tipoOs.create({ data: { id: "tp1", empresaId: "e1", nome: "Corretiva", colaboradoresCompetentes: { connect: { id: "t1" } } } });
     await prisma.cliente.createMany({ data: [
       { id: "c1", empresaId: "e1", nome: "Hospital Santa Luzia", cpfCnpj: "11222333000181" },
       { id: "c2", empresaId: "e1", nome: "Padaria", cpfCnpj: "11222333000262" },
@@ -113,9 +114,12 @@ describe.skipIf(!URL_PG)("Nova OS: equipamentos do cliente (resumo) e datas na c
     await prisma.classificacaoAtividade.createMany({ data: [{ id: "cl1", empresaId: "e1", nome: "Corretiva" }, { id: "clX", empresaId: "e2", nome: "Deles" }] });
     const corpo = (m: object = {}) => ({
       clienteId: "c1", descricao: "Troca de compressor", marcadorIds: ["mk1"],
-      execucao: { tecnicoIds: ["t1"], dataAgendada: "2026-12-28T11:00:00.000Z", duracaoMin: 90, observacao: "Levar escada", classificacaoId: "cl1" },
+      execucao: { tipoOsId: "tp1", tecnicoIds: ["t1"], dataAgendada: "2026-12-28T11:00:00.000Z", duracaoMin: 90, observacao: "Levar escada", classificacaoId: "cl1" },
       outrasAtividades: [{ tecnicoIds: ["t1"], dataAgendada: "2026-12-29T11:00:00.000Z" }, { tecnicoIds: ["t1"], dataAgendada: null }], ...m,
     });
+    // Como no Field (23/12): sem tipo, a OS do escritório não abre; o tipo escolhido fica na OS e na atividade
+    const semTipo = await criarOs(corpo({ execucao: { tecnicoIds: ["t1"] } }));
+    expect([semTipo.status, semTipo.json.campos]).toEqual([400, { tipoOsId: "Selecione o tipo de OS." }]);
     const r = await criarOs(corpo());
     expect(r.status).toBe(201);
     const os = await prisma.ordemServico.findUnique({ where: { id: r.json.id }, include: { atividades: { orderBy: { dataAgendada: { sort: "asc", nulls: "last" } } }, marcadores: true } });
@@ -125,7 +129,7 @@ describe.skipIf(!URL_PG)("Nova OS: equipamentos do cliente (resumo) e datas na c
     ]);
     const antes = await prisma.ordemServico.count();
     const recusas = await Promise.all([
-      criarOs(corpo({ marcadorIds: ["mkX"] })), criarOs(corpo({ execucao: { tecnicoIds: ["t1"], classificacaoId: "clX" } })),
+      criarOs(corpo({ marcadorIds: ["mkX"] })), criarOs(corpo({ execucao: { tipoOsId: "tp1", tecnicoIds: ["t1"], classificacaoId: "clX" } })),
       criarOs(corpo({ outrasAtividades: [{ tecnicoIds: [] }] })), criarOs(corpo({ outrasAtividades: Array(20).fill({ tecnicoIds: ["t1"] }) })),
     ]);
     expect(recusas.map((x) => x.status)).toEqual([400, 400, 400, 400]);
@@ -177,7 +181,7 @@ describe.skipIf(!URL_PG)("Nova OS: equipamentos do cliente (resumo) e datas na c
     const r = await criarOs({
       clienteId: "c1", unidadeId: "un1", descricao: "Preventiva mensal", prioridade: "NORMAL",
       prazoExecucao: "2026-11-20", equipamentoIds: ["eqA", "eqB"],
-      execucao: { dataAgendada: "2026-11-18T17:30:00.000Z", tecnicoIds: ["t1"], responsavelId: "t1" },
+      execucao: { tipoOsId: "tp1", dataAgendada: "2026-11-18T17:30:00.000Z", tecnicoIds: ["t1"], responsavelId: "t1" },
     });
     expect(r.status).toBe(201);
     const os = await prisma.ordemServico.findUnique({ where: { id: r.json.id }, include: { atividades: { include: { equipamentos: true } } } });
@@ -193,7 +197,7 @@ describe.skipIf(!URL_PG)("Nova OS: equipamentos do cliente (resumo) e datas na c
   });
 
   it("sem prazo e sem agendamento: a OS nasce sem prazo e a atividade sem data", async () => {
-    const r = await criarOs({ clienteId: "c1", descricao: "Visita", prioridade: "NORMAL", prazoExecucao: "", execucao: { dataAgendada: null, tecnicoIds: ["t1"], responsavelId: "t1" } });
+    const r = await criarOs({ clienteId: "c1", descricao: "Visita", prioridade: "NORMAL", prazoExecucao: "", execucao: { tipoOsId: "tp1", dataAgendada: null, tecnicoIds: ["t1"], responsavelId: "t1" } });
     expect(r.status).toBe(201);
     const os = await prisma.ordemServico.findUnique({ where: { id: r.json.id }, include: { atividades: { include: { equipamentos: true } } } });
     expect(os.prazoExecucao).toBeNull();
@@ -205,7 +209,7 @@ describe.skipIf(!URL_PG)("Nova OS: equipamentos do cliente (resumo) e datas na c
   it("equipamento de outro cliente (ou de outra empresa) é recusado e nada é criado", async () => {
     const antes = await prisma.ordemServico.count();
     for (const id of ["eqOutroCliente", "eqOutraEmpresa"]) {
-      const r = await criarOs({ clienteId: "c1", descricao: "Preventiva mensal", prioridade: "NORMAL", equipamentoIds: ["eqA", id], execucao: { tecnicoIds: ["t1"], responsavelId: "t1" } });
+      const r = await criarOs({ clienteId: "c1", descricao: "Preventiva mensal", prioridade: "NORMAL", equipamentoIds: ["eqA", id], execucao: { tipoOsId: "tp1", tecnicoIds: ["t1"], responsavelId: "t1" } });
       expect(r.status).toBe(400);
       expect(r.json.erro).toContain("outro cliente");
     }

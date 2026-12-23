@@ -16,7 +16,7 @@ import { z } from "zod";
 import { equipamentosDoCliente } from "@/lib/execucao/vinculos";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { criarPrimeiraAtividade, prepararExecucao, proximoNumeroOs, type ExecucaoPreparada } from "@/lib/os/abertura";
-import { MAX_ATIVIDADES_ABERTURA } from "@/lib/os/nova-os";
+import { MAX_ATIVIDADES_ABERTURA, MSG_SEM_TIPO_OS } from "@/lib/os/nova-os";
 import { lerPrazoDigitado, prazoAoCriar } from "@/lib/os/prazo-execucao";
 import { fixarLimitesDaOs } from "@/lib/atendimento/prazo-server";
 
@@ -124,6 +124,9 @@ export async function POST(req: NextRequest) {
   // Chamado do cliente: a abertura é AGORA, pelo relógio do servidor (não se digita nem se edita)
   const chamadoAbertoEm = parsed.data.chamadoDoCliente ? new Date() : null;
   if (prazoDigitado === undefined) return erroNoCampo("prazoExecucao", "Prazo para concluir inválido.");
+
+  // Como no Field (decisão do Edione, 23/12): a OS aberta no escritório tem tipo (no app do colaborador é opcional)
+  if (!body?.execucao?.tipoOsId) return erroNoCampo("tipoOsId", MSG_SEM_TIPO_OS);
 
   // Quem executa é obrigatório ao abrir a OS: equipe OU colaboradores (+ veículo puxado/escolhido)
   const prep = await prepararExecucao(empresaId, body?.execucao);

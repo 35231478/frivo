@@ -11,7 +11,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 /** Partes do próprio cadastro: saem junto com o cliente (não são histórico) */
-const PARTES_DO_CLIENTE = new Set(["ClienteAlteracao", "ContatoCliente", "ComunicacaoPreferencia", "AnexoCliente", "Unidade", "Fornecedor"]);
+const PARTES_DO_CLIENTE = new Set(["ClienteAlteracao", "ContatoCliente", "ComunicacaoPreferencia", "AnexoCliente", "Unidade", "Fornecedor", "ClienteMarcadorVinculo"]);
 const PARTES_DO_LOCAL = new Set(["ContatoClienteLocal"]);
 
 const ROTULOS: Record<string, string> = {

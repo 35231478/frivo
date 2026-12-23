@@ -104,5 +104,7 @@ export async function criarPrimeiraAtividade(tx: Prisma.TransactionClient, empre
     select: { id: true },
   });
   await gravarTecnicos(tx, atividade.id, e.tecnicos);
+  // A OS leva o tipo da 1ª atividade (orçamento, obra, ocorrência); quem já nasceu com tipo fica como está
+  if (e.tipoOsId) await tx.ordemServico.updateMany({ where: { id: ordemServicoId, empresaId, tipoOsId: null }, data: { tipoOsId: e.tipoOsId } });
   return atividade.id;
 }

@@ -67,6 +67,7 @@ describe.skipIf(!URL_PG)("Lote 8: garantia e retorno (PostgreSQL real)", () => {
       { id: "t1", empresaId: "e1", nome: "Carlos Fictício", cpf: "1", telefone: "1" },
       { id: "t2", empresaId: "e1", nome: "Bia Fictícia", cpf: "2", telefone: "2" },
     ] });
+    await prisma.tipoOs.create({ data: { id: "tp1", empresaId: "e1", nome: "Corretiva", colaboradoresCompetentes: { connect: [{ id: "t1" }, { id: "t2" }] } } });
     await prisma.cliente.createMany({ data: [
       { id: "c1", empresaId: "e1", nome: "Clínica Fictícia", cpfCnpj: "11222333000181" },
       { id: "cX", empresaId: "e2", nome: "Cliente da Outra", cpfCnpj: "11222333000343" },
@@ -118,7 +119,7 @@ describe.skipIf(!URL_PG)("Lote 8: garantia e retorno (PostgreSQL real)", () => {
 
   const novaOs = (equipamentoIds: string[], extra: Record<string, unknown> = {}) => chamar("ordens", "POST", {}, {
     clienteId: "c1", unidadeId: "un1", descricao: "O defeito voltou", prioridade: "NORMAL", equipamentoIds,
-    execucao: { tecnicoIds: ["t1"], responsavelId: "t1" }, ...extra,
+    execucao: { tipoOsId: "tp1", tecnicoIds: ["t1"], responsavelId: "t1" }, ...extra,
   });
 
   it("Nova OS: o serviço anterior em garantia, com o técnico, a peça do fabricante e o equipamento", async () => {
