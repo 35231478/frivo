@@ -10,7 +10,7 @@ import { destinatariosDoCliente, linhaDosAnexos, type ComentarioExterno, type Op
  */
 
 const SELECT = {
-  id: true, usuarioId: true, autorNome: true, texto: true, criadoEm: true, destinatarios: true, doCliente: true, contatoClienteId: true,
+  id: true, usuarioId: true, autorNome: true, texto: true, criadoEm: true, destinatarios: true, doCliente: true, contatoClienteId: true, editadoEm: true,
   anexos: { select: { id: true, nome: true, tipo: true, tamanho: true }, orderBy: { criadoEm: "asc" as const } },
 } as const;
 
@@ -24,6 +24,7 @@ export async function comentariosExternosDaOs(empresaId: string, osId: string, q
     id: c.id, autor: c.autorNome,
     meu: typeof quem === "string" ? !c.doCliente && c.usuarioId === quem : !!quem && c.doCliente && c.contatoClienteId === quem.contatoId,
     texto: c.texto, criadoEm: c.criadoEm.toISOString(), destinatarios: c.destinatarios, anexos: c.anexos, doCliente: c.doCliente,
+    editadoEm: c.editadoEm?.toISOString() ?? null,
   }));
 }
 

@@ -36,6 +36,9 @@ describe("datas", () => {
     expect(maisMeses("2027-01-31", 1)).toBe("2027-02-28");
     expect(maisMeses("2028-01-31", 1)).toBe("2028-02-29");
     expect(fimSugerido("2028-02-29")).toBe("2029-02-28");
+    // termina no último dia do mês: continua no último dia, sem deixar 29/02 fora da vigência
+    expect(fimSugerido("2027-02-28")).toBe("2028-02-29");
+    expect(fimSugerido("2027-02-27")).toBe("2028-02-27");
     expect(dataDaChave("2027-08-31")).toBe("31/08/2027");
   });
 });

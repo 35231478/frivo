@@ -37,8 +37,8 @@ export async function GET(_: NextRequest, { params }: Params) {
       cliente: { select: { id: true, nome: true, nomeFantasia: true } },
       responsavelTecnico: { select: { id: true, nome: true, crea: true } },
       unidades: { include: { unidade: true } },
-      anexos: { select: { id: true, nome: true, tipo: true, tamanho: true, categoria: true, criadoEm: true }, orderBy: { criadoEm: "desc" } },
-      reajustes: { orderBy: { data: "desc" }, include: { usuario: { select: { nome: true } } } },
+      anexos: { select: { id: true, nome: true, tipo: true, tamanho: true, categoria: true, criadoEm: true }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }] },
+      reajustes: { orderBy: [{ data: "desc" }, { id: "desc" }], include: { usuario: { select: { nome: true } } } },
     },
   });
   if (!contrato) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
@@ -75,7 +75,7 @@ async function editar(req: NextRequest, { params }: Params) {
   // PR3-A/B: a automação do faturamento fatura sem ninguém olhar — pede Financeiro › Medições (+ Fiscal / Contas a receber)
   const faltaAutomacao = faltaPermissaoAutomacao(parsed.data, existente, session.user!);
   if (faltaAutomacao) return NextResponse.json({ erro: faltaAutomacao }, { status: 403 });
-  const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal: _valorDigitado, valorTotal: _valorTotalDigitado, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, artId, status: _statusIgnorado, origemOrcamentoId: _origemIgnorada, categoriaId, centroCustoId, contaBancariaId, formaPagamento, primeiroVencimento, observacoesPagamento, observacaoNota, itens: itensDaTela, descontoTipo, desconto, servicoId: _servicoDigitado, ...resto } = parsed.data;
+  const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal: _valorDigitado, valorTotal: _valorTotalDigitado, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, artId, status: _statusIgnorado, origemOrcamentoId: _origemIgnorada, origemLicitacaoId: _licitacaoIgnorada, categoriaId, centroCustoId, contaBancariaId, formaPagamento, primeiroVencimento, observacoesPagamento, observacaoNota, itens: itensDaTela, descontoTipo, desconto, servicoId: _servicoDigitado, ...resto } = parsed.data;
   // Contratos (itens, 15/12): o valor da cobrança, o serviço da nota e o total são DERIVADOS dos itens (o total digitado
   // nunca vale; o valor e o serviço só valem da tela antiga, no contrato de item único — abaixo)
   void _valorTotalDigitado;

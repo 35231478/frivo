@@ -156,6 +156,9 @@ describe.skipIf(!URL_PG)("folha no financeiro (PostgreSQL real)", () => {
     const linha = pedir((await previa()).previa.linhas.find((l: any) => l.chave === "VT"));
     const rs = await Promise.all([lancar([linha]), lancar([linha]), lancar([linha])]);
     expect(rs.map((x) => x.status).sort()).toEqual([201, 409, 409]);
+    // A conta antiga não reabre: o vale-transporte ficaria em dobro
+    const antiga = await chamar("contas-pagar/[id]/reabrir", "POST", undefined, vt.id);
+    expect([antiga.status, antiga.json.erro]).toEqual([409, "A conta vem da folha. Lance o mês de novo em Custo de pessoal."]);
     expect(await vivas()).toBe(19);
     expect(await dreDeFevereiro()).toBe(-42568.04);
   });

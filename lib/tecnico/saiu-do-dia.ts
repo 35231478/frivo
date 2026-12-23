@@ -62,6 +62,26 @@ export function juntarSaidas(g: FaixasSaida | null | undefined, hoje: string, no
 export const dispensarSaida = (g: FaixasSaida, atividadeId: string): FaixasSaida => ({ ...g, itens: g.itens.filter((s) => s.atividadeId !== atividadeId) });
 export const CHAVE_SAIDAS = "saiuDoDia";
 
+/* ───────── a gravação que ainda não subiu ───────── */
+
+interface CartaoGuardado { atividadeId: string; dia?: string | null; status: string }
+interface DiaGuardado { dia?: string | null; atividades?: CartaoGuardado[]; anteriores?: CartaoGuardado[] }
+
+/**
+ * A lista nova do servidor com o que o aparelho ainda não contou a ele: o técnico tocou "Cheguei" às 23:58 sem sinal e
+ * às 00:02 a lista do novo dia chega antes de o toque subir. Para o servidor a visita está só agendada, para ontem, e
+ * ela sumiria da tela. Enquanto houver gravação na fila, a OS de antes continua, em "Começadas antes".
+ */
+export function comGravacaoNaFila<T>(nova: T, guardada: unknown, fila: readonly { atividadeId: string; estado: string }[]): T {
+  const n = nova as DiaGuardado | null, g = guardada as DiaGuardado | null;
+  if (!n?.dia || !Array.isArray(n.atividades) || !Array.isArray(n.anteriores) || !g) return nova;
+  const naFila = new Set(fila.filter((o) => o.estado !== "enviada").map((o) => o.atividadeId));
+  const ja = new Set([...n.atividades, ...n.anteriores].map((c) => c.atividadeId));
+  const ficam = [...(g.anteriores ?? []), ...(g.atividades ?? [])]
+    .filter((c) => naFila.has(c.atividadeId) && !ja.has(c.atividadeId) && !!c.dia && c.dia < n.dia!);
+  return ficam.length ? { ...nova, anteriores: [...n.anteriores, ...ficam] } : nova;
+}
+
 /* ───────── D11 ───────── */
 
 export const CHAVE_FILA_APARELHOS = "app:filaPorAparelho";

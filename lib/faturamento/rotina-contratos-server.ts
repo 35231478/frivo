@@ -24,6 +24,7 @@ import {
 import { emitirNotas, ErroEmissao, previaEmissao } from "@/lib/nfse/emissao-server";
 import { statusVivo } from "@/lib/nfse/nota";
 import { emitirBoletoDaConta, ErroBoleto, motivoSemBoleto } from "@/lib/financeiro/boleto-server";
+import { MSG_VOLTOU_RASCUNHO } from "@/lib/faturamento/desfazer-passo";
 import { cobrancasDaMedicao, liberarCobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
 import { empresasComModulo, temModulo } from "@/lib/modulos/servidor";
 
@@ -92,12 +93,14 @@ async function avancar(ex: Execucao): Promise<boolean> {
     }
     // PJ4.2 (item 17): nada fatura sozinho — a medição em rascunho que leva material de campo espera alguém conferir
     // a prévia e enviar (ou aprovar); depois disso a rotina segue de onde parou
+    // CE-07: alguém voltou a fatura a rascunho para corrigir: a rotina espera o novo envio, não manda sozinha
+    if (m.status === "RASCUNHO" && ex.erro === MSG_VOLTOU_RASCUNHO && ex.situacao === "PENDENCIA") return false;
     if (m.status === "RASCUNHO" && (await prisma.medicaoItem.count({ where: { medicaoId: m.id, osItemId: { not: null } } })) > 0) {
       if (ex.situacao !== "PENDENCIA" || ex.erro !== MSG_ROTINA_MATERIAIS) await pendencia(ex, MSG_ROTINA_MATERIAIS);
       return false;
     }
     // Alguém conferiu e enviou à mão (a pendência acabou): segue esperando o cliente, sem reenviar
-    if (ex.erro === MSG_ROTINA_MATERIAIS && m.status === "AGUARDANDO_APROVACAO" && !ct.aprovacaoAutomatica) {
+    if ((ex.erro === MSG_ROTINA_MATERIAIS || ex.erro === MSG_VOLTOU_RASCUNHO) && m.status === "AGUARDANDO_APROVACAO" && !ct.aprovacaoAutomatica) {
       await gravar(ex.id, { situacao: "AGUARDANDO", erro: null, tentativas: 0, proximaTentativa: null });
       return false;
     }

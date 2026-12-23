@@ -41,3 +41,11 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ ok: true, avatar: parsed.data.imagem });
 }
+
+/** CE-16: remove a foto do perfil. O menu volta à foto da ficha do colaborador, se houver, ou às iniciais */
+export async function DELETE() {
+  const session = await auth();
+  if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  await prisma.usuario.updateMany({ where: { id: session.user!.id, empresaId: session.user!.empresaId }, data: { avatar: null } });
+  return NextResponse.json({ ok: true, avatar: null });
+}

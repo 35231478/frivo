@@ -23,6 +23,7 @@ import {
   type ConfigFolha, type ContaDaFolha, type ContaManual, type FotoDoColaborador, type JaLancada, type LancadoDaFolha, type PreviaDaFolha,
 } from "@/lib/folha/financeiro";
 import { categoriaParaGravar, centroCustoParaGravar, ErroRefEmpresa, fornecedorParaGravar } from "@/lib/ref-empresa";
+import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -228,6 +229,8 @@ export async function lancarFolha(p: { empresaId: string; competencia: string; l
       await tx.folhaFinanceiroItem.upsert({
         where: { folhaId_chave: { folhaId, chave: l.chave } }, create: { empresaId, folhaId, chave: l.chave, ...dados }, update: dados,
       });
+      // A marca fica na conta mesmo depois de cancelada e lançada de novo: por ela, a antiga não reabre em dobro
+      await registrarEventoCP({ empresaId, contaPagarId: c.id, tipo: "FOLHA", detalhe: `Folha de ${rotuloMes(competencia).toLowerCase()}`, usuarioId: quem.id }, tx);
       criadas.push(contaDaFolha(c));
     }
     await registrarTrilha({

@@ -168,7 +168,10 @@ describe.skipIf(!URL_PG)("mês fechado (PostgreSQL real)", () => {
     expect((await fechar("REABRIR", "2026-02", "Nota esquecida")).json.situacao.fechado).toBe(false);
     expect((await receita()).status).toBe(201);
     expect((await chamar("contas-receber/[id]", "PUT", { valor: 1100 }, ids.r1)).status).toBe(200);
+    expect((await chamar("contas-pagar/[id]", "DELETE", { motivo: "Lançada em dobro" }, ids.d1)).status).toBe(200);
     await prisma.pacoteContadorEnvio.create({ data: { empresaId: "e1", competencia: "2026-02", situacao: "ENVIADO", destinatarios: [], criadoEm: new Date("2026-03-17T12:00:00Z") } as any });
     await recusa(() => receita());
+    // Reabrir a conta cancelada poria o valor de volta em fevereiro
+    await recusa(() => chamar("contas-pagar/[id]/reabrir", "POST", undefined, ids.d1));
   });
 });

@@ -117,7 +117,7 @@ describe.skipIf(!URL_PG)("o que o plano permite (PostgreSQL real)", () => {
     const novo = (corpo: object) => rotaTecnicos.POST(new NextRequest("http://localhost/api/tecnicos", { method: "POST", body: JSON.stringify(corpo) }));
     const r = await novo({ nome: "Novo Técnico", cpf: "555.555.555-55", telefone: "11988887777" });
     expect(r.status).toBe(409);
-    expect((await r.json()).erro).toBe("O plano Essencial vai até 2 técnicos. Quem já está cadastrado continua; para cadastrar mais, mude de plano em Configurações › Plano e assinatura.");
+    expect((await r.json()).erro).toBe("O plano Essencial vai até 2 técnicos. Quem já está cadastrado continua; para cadastrar mais, mude de plano em Configurações › Plano e faturamento.");
     expect(await prisma.tecnico.count({ where: { empresaId: "eE" } })).toBe(4);
     // O administrativo não ocupa vaga de técnico
     expect((await novo({ nome: "Nova Auxiliar", cpf: "666.666.666-66", telefone: "11988887777", tipo: "ADMINISTRATIVO" })).status).toBe(201);

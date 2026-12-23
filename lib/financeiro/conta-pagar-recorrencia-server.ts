@@ -18,7 +18,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { vencimentoOriginalAoTrocar } from "@/lib/financeiro/vencimento-original";
 import { hojeDiaCivil, partesBR } from "@/lib/fuso";
-import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
+import { proximoNumeroContaPagar, recalcularContaPagar } from "@/lib/financeiro-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { distribuirRateio, motivoRateioInvalido, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { acompanharValorNoRateioPagar, gravarRateioPagar, lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
@@ -404,6 +404,8 @@ export async function criarRepeticaoPagar(tx: Prisma.TransactionClient, p: {
   return { recorrencia, contas };
 }
 
+const MSG_PAUSADA = "Despesa recorrente pausada: esta ocorrência não será cobrada.";
+
 /** Pausar: para de gerar e tira da frente as contas futuras ainda em aberto. */
 export async function pausarRecorrencia(empresaId: string, id: string, usuarioId?: string | null) {
   const regra = await buscarRegra(empresaId, id);
@@ -411,20 +413,40 @@ export async function pausarRecorrencia(empresaId: string, id: string, usuarioId
   const canceladas = await cancelarContas(
     empresaId,
     futurasEmAberto(await contasDaRecorrencia(id), competenciaCorrente()).map((c) => c.id),
-    "Despesa recorrente pausada: esta ocorrência não será cobrada.",
+    MSG_PAUSADA,
   );
   await prisma.contaPagarRecorrencia.update({ where: { id }, data: { situacao: "PAUSADA", pausadaEm: new Date() } });
   await naTrilha(regra, usuarioId, "Pausou a despesa recorrente", [`Contas futuras canceladas: ${canceladas}`]);
   return { canceladas };
 }
 
-/** Retomar: volta a valer e regera do mês corrente em diante. */
+/**
+ * Retomar: volta a valer do mês corrente em diante. As contas que a PAUSA cancelou voltam a ficar em aberto (CE-19:
+ * sem isso os meses pausados nunca mais seriam cobrados, porque a geração pula a competência que já tem conta). A
+ * cancelada à mão ou pulada continua cancelada.
+ */
 export async function retomarRecorrencia(empresaId: string, id: string, usuarioId?: string | null) {
   const regra = await buscarRegra(empresaId, id);
   if (regra.situacao === "ENCERRADA") throw new ErroRecorrencia(MSG_ENCERRADA, 409);
-  await prisma.contaPagarRecorrencia.update({ where: { id }, data: { situacao: "ATIVA", pausadaEm: null } });
-  await naTrilha(regra, usuarioId, "Retomou a despesa recorrente");
-  return { contas: await gerarContasDaRecorrencia(id) };
+  const reabertas = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.contaPagarRecorrencia.updateMany({ where: { id, empresaId, situacao: "PAUSADA" }, data: { situacao: "ATIVA", pausadaEm: null } });
+    return count ? reabrirDaPausa(tx, empresaId, id) : 0;
+  });
+  await naTrilha(regra, usuarioId, "Retomou a despesa recorrente", reabertas ? [`Contas da pausa reabertas: ${reabertas}`] : undefined);
+  return { reabertas, contas: await gerarContasDaRecorrencia(id) };
+}
+
+async function reabrirDaPausa(tx: Prisma.TransactionClient, empresaId: string, recorrenciaId: string) {
+  const { ano, mes } = competenciaCorrente();
+  const canceladas = await tx.contaPagar.findMany({
+    where: { empresaId, recorrenciaId, status: "CANCELADO", valorPago: 0, observacao: { endsWith: MSG_PAUSADA }, dataVencimento: { gte: new Date(Date.UTC(ano, mes - 1, 1)) } },
+    select: { id: true, observacao: true },
+  });
+  for (const c of canceladas) {
+    await tx.contaPagar.update({ where: { id: c.id }, data: { status: "PENDENTE", observacao: c.observacao!.slice(0, -MSG_PAUSADA.length).trimEnd() || null } });
+    await recalcularContaPagar(c.id, tx);
+  }
+  return canceladas.length;
 }
 
 /**

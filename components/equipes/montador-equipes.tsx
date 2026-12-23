@@ -1,5 +1,6 @@
 "use client";
 
+import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { paletaSelecao } from "@/lib/ui/tokens";
@@ -382,6 +383,7 @@ function CaixaEquipe({ e, todas, porId, podeGerenciar, alvoPossivel, onNome, onC
             className="p-1 rounded text-ink-subtle hover:text-primary-600 focus-visible:ring-2 focus-visible:ring-acento"><Pencil className="w-3.5 h-3.5" /></Link>
         )}
         {e.id && <InativarRegistro url={`/api/equipes/${e.id}`} modulo="equipes" acaoReativar="gerenciar" ativo nome={e.nome} entidade="equipe" feminino aoConcluir={onInativada} />}
+        {e.id && <ExcluirRegistro tipo="equipe" id={e.id} nome={e.nome} aoExcluir={onInativada} />}
       </header>
 
       <ul role="list" className="p-2 space-y-1 min-h-[64px]" data-membros={e.chave}>

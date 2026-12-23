@@ -90,7 +90,7 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
     ? { OR: [{ dataInicio: o.periodo }, { atividades: { some: { status: { not: "CANCELADA" }, dataAgendada: o.periodo } } }] }
     : {};
   const doCliente = { empresaId, clienteId };
-  const desc = { criadoEm: "desc" as const };
+  const desc = [{ criadoEm: "desc" as const }, { id: "desc" as const }];
   const comOs = o.comOrdens !== false, comOrc = o.comOrcamentos !== false, comCt = o.comContratos !== false, comDoc = o.comDocumentacao !== false;
   const eo = o.escopo?.ordens ?? {};
   const eorc = o.escopo?.orcamentos ?? {};
@@ -117,30 +117,30 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
         atividades: { where: { status: { not: "CANCELADA" }, dataAgendada: { not: null } }, orderBy: { dataAgendada: "asc" }, take: 1, select: { dataAgendada: true } },
       },
     }),
-    !comOs ? [] : prisma.osAceite.findMany({ where: { empresaId, ordemServico: comEscopo<Prisma.OrdemServicoWhereInput>({ clienteId }, eo), confirmadoEm: { not: null, ...faixa } }, orderBy: { confirmadoEm: "desc" }, take, select: { id: true, confirmadoEm: true, avaliacao: true, ordemServico: { select: { id: true, numero: true } } } }),
+    !comOs ? [] : prisma.osAceite.findMany({ where: { empresaId, ordemServico: comEscopo<Prisma.OrdemServicoWhereInput>({ clienteId }, eo), confirmadoEm: { not: null, ...faixa } }, orderBy: [{ confirmadoEm: "desc" }, { id: "desc" }], take, select: { id: true, confirmadoEm: true, avaliacao: true, ordemServico: { select: { id: true, numero: true } } } }),
     !comOrc ? [] : prisma.orcamento.findMany({ where: comEscopo<Prisma.OrcamentoWhereInput>({ ...doCliente, ...ateEm("criadoEm") }, eorc), orderBy: desc, take, select: { id: true, codigo: true, nome: true, criadoEm: true, criadoPor: { select: { nome: true } } } }),
     !comOrc ? [] : prisma.orcamentoEvento.findMany({
       where: { empresaId, ...ateEm("criadoEm"), orcamento: comEscopo<Prisma.OrcamentoWhereInput>({ clienteId }, eorc), tipo: { in: ["ENVIADO", "ENVIADO_EMAIL", "ENVIADO_WHATSAPP", "APROVADO", "RECUSADO", "VISUALIZADO"] } },
       orderBy: desc, take: take * 2, select: { id: true, tipo: true, detalhe: true, criadoEm: true, usuario: { select: { nome: true } }, orcamento: { select: { id: true, codigo: true } } },
     }),
     prisma.pedidoCliente.findMany({ where: comEscopo<Prisma.PedidoClienteWhereInput>({ ...doCliente, ...ateEm("criadoEm") }, pedidoNoEscopo), orderBy: desc, take, select: { id: true, numero: true, criadoEm: true, origem: true, situacao: true, conferidoEm: true, motivoRecusa: true } }),
-    prisma.pedidoClienteLembrete.findMany({ where: comEscopo<Prisma.PedidoClienteLembreteWhereInput>({ ...doCliente, ...ateEm("enviadoEm") }, lembreteNoEscopo), orderBy: { enviadoEm: "desc" }, take, select: { id: true, para: true, enviadoEm: true, etapa: true } }),
+    prisma.pedidoClienteLembrete.findMany({ where: comEscopo<Prisma.PedidoClienteLembreteWhereInput>({ ...doCliente, ...ateEm("enviadoEm") }, lembreteNoEscopo), orderBy: [{ enviadoEm: "desc" }, { id: "desc" }], take, select: { id: true, para: true, enviadoEm: true, etapa: true } }),
     !comCt ? [] : prisma.contrato.findMany({ where: { ...doCliente, ...ateEm("criadoEm") }, orderBy: desc, take, select: { id: true, numero: true, criadoEm: true } }),
-    !comCt ? [] : prisma.contratoHistoricoStatus.findMany({ where: { empresaId, contrato: { clienteId }, ...ateEm("createdAt") }, orderBy: { createdAt: "desc" }, take, select: { id: true, statusAnterior: true, statusNovo: true, motivo: true, createdAt: true, usuario: { select: { nome: true } }, contrato: { select: { id: true, numero: true } } } }),
+    !comCt ? [] : prisma.contratoHistoricoStatus.findMany({ where: { empresaId, contrato: { clienteId }, ...ateEm("createdAt") }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take, select: { id: true, statusAnterior: true, statusNovo: true, motivo: true, createdAt: true, usuario: { select: { nome: true } }, contrato: { select: { id: true, numero: true } } } }),
     !comDoc ? [] : prisma.documentacaoEnvioEvento.findMany({
       where: { envio: { empresaId, clienteId }, ...ateEm("criadoEm"), OR: [{ tipo: "EMAIL_ENVIADO" }, { tipo: { in: ["ACESSO", "DOWNLOAD", "DOWNLOAD_ZIP"] }, usuarioId: null }] },
       orderBy: desc, take, select: { id: true, tipo: true, criadoEm: true, envioId: true },
     }),
     prisma.interacaoCliente.findMany({ where: { ...doCliente, ...ateEm("criadoEm") }, orderBy: desc, take, select: { id: true, tipo: true, descricao: true, criadoEm: true, usuario: { select: { nome: true } } } }),
     o.comFinanceiro ? prisma.medicao.findMany({ where: { ...doCliente, ...ateEm("criadoEm") }, orderBy: desc, take, select: { id: true, numero: true, criadoEm: true, atualizadoEm: true, dataEnvio: true, dataPagamento: true, valorLiquido: true, status: true } }) : [],
-    o.comFinanceiro ? prisma.contaReceberRecebimento.findMany({ where: { empresaId, contaReceber: { clienteId }, ...ateEm("data") }, orderBy: { data: "desc" }, take, select: { id: true, valor: true, data: true, estornadoEm: true, contaReceber: { select: { descricao: true, ...SELECT_SERIE_RECEBER } } } }) : [],
+    o.comFinanceiro ? prisma.contaReceberRecebimento.findMany({ where: { empresaId, contaReceber: { clienteId }, ...ateEm("data") }, orderBy: [{ data: "desc" }, { id: "desc" }], take, select: { id: true, valor: true, data: true, estornadoEm: true, contaReceber: { select: { descricao: true, ...SELECT_SERIE_RECEBER } } } }) : [],
     o.comFinanceiro ? prisma.contaReceberEvento.findMany({ where: { empresaId, contaReceber: { clienteId }, tipo: "COBRANCA_ENVIADA", ...ateEm("criadoEm") }, orderBy: desc, take, select: { id: true, criadoEm: true, detalhe: true, contaReceber: { select: { descricao: true, ...SELECT_SERIE_RECEBER } } } }) : [],
   ]);
 
   // E-mails do sistema ligados às OS deste cliente (o envio do orçamento já vem pelos eventos do orçamento)
   const idsOs = oss.map((x) => x.id);
   const emails = idsOs.length
-    ? await prisma.emailLog.findMany({ where: { empresaId, referenciaTipo: "OrdemServico", referenciaId: { in: idsOs }, ...ateEm("enviadoEm") }, orderBy: { enviadoEm: "desc" }, take, select: { id: true, assunto: true, para: true, status: true, enviadoEm: true } })
+    ? await prisma.emailLog.findMany({ where: { empresaId, referenciaTipo: "OrdemServico", referenciaId: { in: idsOs }, ...ateEm("enviadoEm") }, orderBy: [{ enviadoEm: "desc" }, { id: "desc" }], take, select: { id: true, assunto: true, para: true, status: true, enviadoEm: true } })
     : [];
 
   const ev: EventoCliente[] = [];
@@ -173,7 +173,8 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
       ? { id: `pedido-${p.id}`, tipo: "portal", titulo: `Cliente enviou o pedido ${p.numero} pelo portal`, quando: p.criadoEm }
       : { id: `pedido-${p.id}`, tipo: "pedido", titulo: `Pedido do cliente ${p.numero} registrado`, quando: p.criadoEm });
     const conferido = p.situacao === "RECUSADO" ? `Pedido ${p.numero} recusado na conferência`
-      : p.situacao === "RESOLVIDO" ? `Pedido ${p.numero}: ${ROTULO_SITUACAO_PORTAL.RESOLVIDO.toLowerCase()}` : `Pedido ${p.numero} conferido`;
+      : p.situacao === "RESOLVIDO" ? `Pedido ${p.numero}: ${ROTULO_SITUACAO_PORTAL.RESOLVIDO.toLowerCase()}`
+      : p.situacao === "RETIRADO" ? `Pedido ${p.numero} retirado pelo cliente` : `Pedido ${p.numero} conferido`;
     if (p.conferidoEm) ev.push({ id: `pedido-conf-${p.id}`, tipo: "pedido", titulo: conferido, detalhe: p.situacao === "RECUSADO" ? p.motivoRecusa : null, quando: p.conferidoEm });
   }
   for (const l of lembretes) ev.push({ id: `lembrete-${l.id}`, tipo: "comunicacao", titulo: "Lembrete do pedido de compra enviado", detalhe: l.para, quando: l.enviadoEm });

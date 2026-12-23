@@ -1,5 +1,6 @@
 "use client";
 
+import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { toast } from "@/components/ui/avisos";
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
@@ -13,9 +14,10 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SomenteLeitura, erroDaResposta } from "@/components/config/permissao-config";
 import { CampoBusca, ListaVazia, SkeletonLista } from "@/components/listagem/listagem-ui";
 import { ABAS_ATIVOS_INATIVOS, AbasSituacao, type AbaAtivosInativos } from "@/components/listagem/abas-situacao";
+import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
-import { Plus, Pencil, Trash2, Check, ArrowUp, ListChecks } from "lucide-react";
+import { Plus, Pencil, Trash2, Check, ArrowUp, Copy, ListChecks } from "lucide-react";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { opcoesDoItem } from "@/lib/veiculos/checklist";
 import { EXPLICACAO_FREQUENCIA, FREQUENCIAS_CHECKLIST, ROTULO_FREQUENCIA, frequenciaValida, rotuloFrequencia } from "@/lib/veiculos/frequencia-checklist";
@@ -82,9 +84,13 @@ export function ChecklistTemplatesClient() {
   const [frequencia, setFrequencia] = useState("DIARIO");
   const [itens, setItens] = useState<ItemForm[]>([]);
 
-  useEffect(() => {
-    fetch("/api/checklist-templates").then((r) => (r.ok ? r.json() : [])).then((d) => setModelos(Array.isArray(d) ? d : [])).catch(() => setModelos([]));
-  }, []);
+  // Falha de leitura não é "nenhum cadastrado": mensagem e Tentar de novo
+  const [falhou, setFalhou] = useState(false);
+  const carregar = () => {
+    setFalhou(false);
+    fetch("/api/checklist-templates").then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => setModelos(Array.isArray(d) ? d : [])).catch(() => setFalhou(true));
+  };
+  useEffect(carregar, []);
 
   function abrirNovo() {
     setNome(""); setDescricao(""); setFrequencia("DIARIO"); setItens([{ ...ITEM_VAZIO }]);
@@ -97,6 +103,11 @@ export function ChecklistTemplatesClient() {
       opcoesStr: (i.opcoes ?? []).join(", "), obrigatorio: i.obrigatorio,
     })));
     setEditando(t.id); setErro("");
+  }
+
+  /** Duplicar: um modelo novo com os mesmos itens (sem id: o original não muda) */
+  function duplicar(t: Modelo) {
+    abrir(t); setNome(`${t.nome} (cópia)`); setItens((l) => l.map((i) => ({ ...i, id: undefined }))); setEditando("novo");
   }
 
   const addItem = () => setItens((p) => [...p, { ...ITEM_VAZIO, categoria: p[p.length - 1]?.categoria ?? "" }]);
@@ -148,6 +159,10 @@ export function ChecklistTemplatesClient() {
         className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded transition-colors">
         {podeGerenciar ? <Pencil className="w-4 h-4" aria-hidden /> : <ListChecks className="w-4 h-4" aria-hidden />}
       </button>
+      {podeGerenciar && (
+        <button type="button" onClick={() => duplicar(t)} aria-label={`Duplicar ${t.nome}`} title="Duplicar" data-duplicar-modelo={t.id}
+          className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded transition-colors"><Copy className="w-4 h-4" aria-hidden /></button>
+      )}
       {/* Inativar e reativar: o botão padrão dos cadastros (impacto: preenchimentos e o bloqueio do
           modelo do checklist diário obrigatório, GET /api/checklist-templates/[id]/impacto) */}
       <InativarRegistro url={`/api/checklist-templates/${t.id}`} modulo="configuracoes" acaoReativar="gerenciar" permitido={podeGerenciar}
@@ -156,6 +171,8 @@ export function ChecklistTemplatesClient() {
         reativarCom={{ metodo: "PUT", corpo: { ativo: true } }}
         avisoConcluido={t.ativo !== false ? "Modelo de checklist inativado. Está na aba Inativos." : "Modelo de checklist reativado."}
         aoConcluir={(ativo) => { setModelos((p) => (p ?? []).map((x) => (x.id === t.id ? { ...x, ativo } : x))); router.refresh(); }} />
+      <ExcluirRegistro tipo="checklist-veiculo" id={t.id} nome={t.nome} permitido={podeGerenciar}
+        aoExcluir={() => { setModelos((p) => (p ?? []).filter((x) => x.id !== t.id)); setEditando((e) => (e === t.id ? null : e)); }} />
     </span>
   );
 
@@ -175,7 +192,7 @@ export function ChecklistTemplatesClient() {
         )}
       </div>
 
-      {modelos === null ? (
+      {falhou ? <ErroAoCarregar mensagem="Não foi possível carregar os modelos." onTentar={carregar} /> : modelos === null ? (
         <div className="border border-surface-border rounded-lg"><SkeletonLista linhas={3} /></div>
       ) : filtrados.length === 0 ? (
         <div className="border border-surface-border rounded-lg">

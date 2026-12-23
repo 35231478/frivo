@@ -7,7 +7,7 @@ import { precisaAtivarDoisFatores } from "@/lib/acesso/dois-fatores-obrigatorio"
 import { emModoTecnico } from "@/lib/tecnico/modo";
 import { colaboradorDaSessaoEncerrado } from "@/lib/acesso/colaborador-da-sessao";
 import { codigoDaSessao, sessaoFoiEncerrada } from "@/lib/acesso/sessoes-encerradas";
-import { ASSINATURA_DA_SESSAO, assinaturaBloqueadaDe } from "@/lib/assinatura/acesso-sessao";
+import { ASSINATURA_DA_SESSAO, assinaturaBloqueadaDe, assinaturaCanceladaDe } from "@/lib/assinatura/acesso-sessao";
 
 /**
  * Sessão (JWT) x cadastro atual: o token é assinado no login e valeria até expirar, mesmo com o
@@ -93,11 +93,12 @@ export async function conferirTokenAtivo(token: JWT | null, acabouDeEntrar: bool
   // Assinatura do Frivo em atraso depois da carência (lib/assinatura/bloqueio): a marca é a do cadastro de agora. Mudou
   // (venceu a carência, ou pagou): o cookie é regravado, como na troca de permissão, sem derrubar a sessão de ninguém
   const assinaturaBloqueada = assinaturaBloqueadaDe(u.empresa.assinaturaFrivo);
+  const assinaturaCancelada = assinaturaCanceladaDe(u.empresa.assinaturaFrivo);
   const mudou = acessoMudou(token, acesso) || (token.ativarDoisFatores === true) !== ativarDoisFatores
-    || (token.assinaturaBloqueada === true) !== assinaturaBloqueada;
+    || (token.assinaturaBloqueada === true) !== assinaturaBloqueada || (token.assinaturaCancelada === true) !== assinaturaCancelada;
   // A troca pendente também é a do cadastro de agora (a troca pela própria pessoa limpa; o cookie
   // desta sessão é regravado na hora pela rota da troca, e as outras sessões caem pela senha nova)
-  return { ...token, fs: atual, ...acesso, acessoMudou: mudou, trocarSenha: u.trocarSenha === true, ativarDoisFatores, assinaturaBloqueada };
+  return { ...token, fs: atual, ...acesso, acessoMudou: mudou, trocarSenha: u.trocarSenha === true, ativarDoisFatores, assinaturaBloqueada, assinaturaCancelada };
 }
 
 type Cadastro = Exclude<Awaited<ReturnType<typeof lerUsuario>>, null>;

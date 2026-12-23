@@ -113,7 +113,7 @@ Regras:
 
 ### A opção da empresa
 
-**Configurações › Preferências › Ordens de serviço › "Pedir avaliação do cliente"** — por empresa,
+**Configurações › Regras da OS › Ordens de serviço › "Pedir avaliação do cliente"** — por empresa,
 nasce **ligada**. Desligada, as estrelas somem dos três lugares e o **servidor descarta** qualquer nota
 que chegue assim mesmo (um aparelho com dados antigos, um pedido montado à mão).
 

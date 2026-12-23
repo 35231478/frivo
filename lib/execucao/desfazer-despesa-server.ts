@@ -166,3 +166,19 @@ export async function desaprovarDespesa(
     throw e;
   }
 }
+
+/** CE-20: a recusada volta para "A aprovar" pelo escritório, sem depender do reenvio do colaborador */
+export async function reabrirDespesaRecusada(empresaId: string, id: string, usuarioId: string): Promise<Resultado<{ reaberta: true }>> {
+  return prisma.$transaction(async (tx) => {
+    const d = await tx.despesaCampo.findFirst({ where: { id, empresaId }, select: { clientId: true, tecnicoId: true, motivoRecusa: true } });
+    if (!d) return { ok: false as const, status: 404, erro: "Despesa não encontrada." };
+    const { count } = await tx.despesaCampo.updateMany({
+      where: { id, empresaId, status: "RECUSADA" }, data: { status: "PENDENTE", motivoRecusa: null, decididoPorId: null, decididoEm: null },
+    });
+    if (!count) return { ok: false as const, status: 409, erro: "Só a despesa recusada pode ser reaberta." };
+    await tx.despesaCampoHistorico.create({
+      data: { empresaId, despesaId: id, clientId: d.clientId, tecnicoId: d.tecnicoId, usuarioId, acao: "REABERTA", detalhes: `Recusa desfeita.${d.motivoRecusa ? ` Motivo da recusa: ${d.motivoRecusa}` : ""}` },
+    });
+    return { ok: true as const, status: 200, dados: { reaberta: true as const } };
+  });
+}

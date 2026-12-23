@@ -8,7 +8,7 @@
  *  - o CARTÃO DE DESTAQUE (fundo na cor primária escura) é a OS de agora: a situação, a hora e o número, o tipo de
  *    serviço grande, a unidade, a barra dos equipamentos, o próximo equipamento (toque abre direto nele), "Continuar"
  *    (ou "Cheguei" antes de chegar) e a rota;
- *  - PARADO: as pausadas e as de dias anteriores, com o motivo e desde quando, e "Retomar";
+ *  - PARADO: as pausadas e as de dias anteriores (menos a que atravessou a meia-noite, que segue em destaque), com o motivo e desde quando, e "Retomar";
  *  - DEPOIS: as outras OS do dia, em cartões compactos (sem mais nada: "Nada mais agendado hoje");
  *  - o "+" acima da barra de baixo abre a gaveta com "Nova OS", "Escanear etiqueta" e "Lançar despesa".
  * Movimento só com função e curto (150 a 250 ms), desligado com prefers-reduced-motion (app/globals.css, "inicio").
@@ -227,9 +227,10 @@ export function AvisoConexaoInicio({ lista, onTentar, atualizando }: { lista: Li
  * A OS de agora (em andamento; sem nenhuma, a próxima do dia), em destaque. O botão grande: "Continuar" depois de
  * chegar; antes, "Cheguei" (P-17: com outra OS em andamento, a seguinte fica sem o "Cheguei" e o botão abre a OS).
  */
-export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraEmAndamento, comentariosNovos = 0, andamento }: {
+export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraEmAndamento, comentariosNovos = 0, andamento, deOutroDia = false }: {
   c: CartaoTela; fila: OperacaoFila[]; guardado?: Guardado | null; listaEm?: number | null;
   emAndamento: boolean; outraEmAndamento: boolean; comentariosNovos?: number; andamento?: DadosAndamento | null;
+  /** A visita que atravessou a meia-noite: a hora sai com o dia ("31/12 23:00") */ deOutroDia?: boolean;
 }) {
   const { config } = useTecnico();
   const agora = useAgora();
@@ -258,12 +259,12 @@ export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraE
         data-destaque={c.atividadeId} data-cartao={c.atividadeId} data-estado={estado} data-proxima={(!emAndamento && !outraEmAndamento) || undefined}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold" data-chip-destaque={emAndamento ? "andamento" : estado}>
-            <span className={cn("w-2 h-2 rounded-full", emAndamento ? "bg-success-300 animate-pulse motion-reduce:animate-none" : "bg-white/70")} aria-hidden />
+            <span className={cn("w-2 h-2 rounded-full", emAndamento ? "bg-success-300" : "bg-white/70")} aria-hidden />
             {chip}
             {esquecida?.alerta && <>{" "}<span className="font-normal text-white/85" data-tempo-andamento={`há ${duracaoTexto(esquecida.minutos)}`}>há {duracaoTexto(esquecida.minutos)}</span></>}
           </span>
           <span className="text-sm text-white/85 tabular-nums">
-            <span data-hora>{c.hora ?? "Sem hora"}</span> · <span data-os-linha>{c.osNumero}</span>
+            <span data-hora>{deOutroDia && c.dia ? `${c.dia.slice(8, 10)}/${c.dia.slice(5, 7)} ` : ""}{c.hora ?? "Sem hora"}</span> · <span data-os-linha>{c.osNumero}</span>
           </span>
         </div>
 

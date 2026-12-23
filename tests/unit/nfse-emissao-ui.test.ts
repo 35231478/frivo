@@ -287,10 +287,10 @@ describe("o modal Emitir NFS-e", () => {
     await abrirModal();
     const p = modal()!.querySelector("[data-pendencias]")!;
     expect([...p.querySelectorAll("[data-pendencia]")].map((li) => [li.getAttribute("data-pendencia"), texto(li)])).toEqual([
-      ["tomador", "• Endereço do cliente: CEP.Editar o cliente"],
+      ["tomador", "• Endereço do cliente: CEP.Exige a permissão Clientes › Editar."],
       ["emitente", "• A integração com o PlugNotas não está configurada neste servidor (falta o token). Avise o suporte."],
     ]);
-    expect((p.querySelector('a[href="/clientes/c1/editar"]') as HTMLAnchorElement).target).toBe("_blank");
+    expect(p.querySelector('[data-completar-sem-permissao]')).not.toBeNull(); // 22/12: o cliente se completa ali mesmo (completar-cliente-ui)
     expect(confirmar().disabled).toBe(true);
     // o serviço do item é o campo COM BUSCA da casa: escolher é abrir a lista e clicar
     const sel = p.querySelector('[data-item-sem-servico="i9"] [data-seletor-cadastro]')!;

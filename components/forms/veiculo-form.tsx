@@ -1,5 +1,8 @@
 "use client";
 
+import { comManter, nomeComSituacao } from "@/lib/cadastros/manter";
+import { TIPOS_IMAGEM } from "@/lib/anexos";
+import { prepararDataUrl } from "@/lib/anexos-enviar";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { SelectCadastroRapido, usePodeCriar } from "@/components/ui/select-cadastro-rapido";
 import { COLABORADOR, EQUIPE } from "@/components/cadastro-rapido/definicoes";
@@ -54,7 +57,7 @@ const TIPOS_MANUT = [
   { v: "PREVENTIVA", l: "Preventiva" }, { v: "CORRETIVA", l: "Corretiva" }, { v: "REVISAO", l: "Revisão" },
 ];
 
-interface Opt { id: string; nome: string }
+interface Opt { id: string; nome: string; ativo?: boolean }
 /** `valor` e `contaPagarId`: a despesa do documento (seguro, IPVA, licenciamento) e a conta a pagar já gerada (PR 6) */
 interface DocItem { tipo: string; nome: string; arquivoUrl: string | null; dataVencimento: string | null; valor: string; contaPagarId: string | null }
 const DOC_NOVO = { arquivoUrl: null, dataVencimento: null, valor: "", contaPagarId: null };
@@ -139,7 +142,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   const [manutencoes, setManutencoes] = useState<any[]>(initialData?.manutencoes ?? []);
 
   useEffect(() => {
-    fetch("/api/tecnicos").then((r) => r.json()).then((d) => setColaboradores(Array.isArray(d) ? d : [])).catch(() => {});
+    fetch(comManter("/api/tecnicos", [initialData?.responsavelId])).then((r) => r.json()).then((d) => setColaboradores(Array.isArray(d) ? d : [])).catch(() => {});
     // As equipes ativas com líder e membros: a Equipe do veículo é a do motorista (só leitura)
     fetch("/api/equipes?resumo=1").then((r) => r.json()).then((d) => setEquipes(Array.isArray(d) ? d : [])).catch(() => {});
   }, []);
@@ -179,14 +182,13 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
   function escolherArquivo(i: number) { docIdx.current = i; docRef.current?.click(); }
-  function handleDocFile(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleDocFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]; const i = docIdx.current;
     if (docRef.current) docRef.current.value = "";
     if (!file || i == null) return;
-    if (file.size > 3 * 1024 * 1024) { setErro("Arquivo muito grande. Máximo 3 MB."); return; }
-    const reader = new FileReader();
-    reader.onload = () => updDoc(i, "arquivoUrl", typeof reader.result === "string" ? reader.result : null);
-    reader.readAsDataURL(file);
+    const p = await prepararDataUrl(file, { tipos: ["application/pdf", ...TIPOS_IMAGEM], mensagemTipo: "Envie um PDF ou uma imagem." });
+    if (!p.ok) { setErro(p.erro); return; }
+    setErro(""); updDoc(i, "arquivoUrl", p.dataUrl);
   }
 
   // Cadastro novo (página única): ao dar erro, leva a pessoa até a mensagem
@@ -218,7 +220,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           seguroVencimento: form.seguroVencimento || null,
         }),
       });
-      if (res.status === 413) { setErro("As fotos ficaram grandes demais para enviar. Remova alguma foto e tente de novo."); return; }
+      if (res.status === 413) { setErro("As fotos e os documentos somam mais que o limite de um envio. Remova algum, salve e anexe depois."); return; }
       if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar o veículo."); return; }
       const salvo = await res.json().catch(() => ({}));
       const criadas = Number(salvo?.despesas?.criadas ?? 0);
@@ -243,7 +245,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
       <SelectCadastroRapido
         value={form.responsavelId} onChange={(v) => upd("responsavelId", v)} placeholder="Sem responsável" disabled={somenteLeitura}
         textoDesabilitado={colaboradores.find((c) => c.id === form.responsavelId)?.nome ?? "Sem responsável"}
-        opcoes={colaboradores.length ? [{ value: "", label: "Sem responsável" }, ...colaboradores.map((c) => ({ value: c.id, label: c.nome }))] : []}
+        opcoes={colaboradores.length ? [{ value: "", label: "Sem responsável" }, ...colaboradores.map((c) => ({ value: c.id, label: nomeComSituacao(c) }))] : []}
         entidade={COLABORADOR.entidade} campos={COLABORADOR.campos} campoBusca="nome" permissao={COLABORADOR.permissao} linkCadastroCompleto={COLABORADOR.link}
         criar={async (v) => {
           const c = await COLABORADOR.criar(v);
@@ -354,7 +356,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
     const feitos = obrigatorios.filter(([, ok]) => ok).length;
     return (
       <div className="space-y-6" data-cadastro-novo-veiculo>
-        <input ref={docRef} type="file" onChange={handleDocFile} className="hidden" hidden />
+        <input ref={docRef} type="file" accept="application/pdf,image/*" onChange={handleDocFile} className="hidden" hidden />
         {/* Na tela cheia, o título fica na barra dela */}
         {!telaCheia && (
           <div className="flex items-start gap-3">
@@ -476,7 +478,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           <AlertCircle className="w-4 h-4 shrink-0" /> {erro}
         </div>
       )}
-      <input ref={docRef} type="file" onChange={handleDocFile} className="hidden" />
+      <input ref={docRef} type="file" accept="application/pdf,image/*" onChange={handleDocFile} className="hidden" />
 
       <div className="bg-white rounded-card shadow-card border border-surface-border overflow-hidden">
         <nav className="flex gap-1.5 overflow-x-auto px-4 pt-4 pb-4 border-b border-surface-border">

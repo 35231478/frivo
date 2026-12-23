@@ -7,7 +7,7 @@ import {
   CalendarCheck, CalendarX, ChevronDown, Clock, DollarSign, ExternalLink, FileText, Loader2, Paperclip, Pencil, Repeat,
   ShoppingCart, StickyNote, Undo2, UserRound,
 } from "lucide-react";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -260,7 +260,7 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
   }), [d]);
   const linhas = useLinhas(d, acoes);
 
-  const frivo = <CamposDoFrivo d={d} />;
+  const frivo = <CamposDoFrivo d={d} onAlterada={recarregar} />;
   return (
     <>
       {d.reembolso && <Reembolso r={d.reembolso} />}
@@ -408,8 +408,34 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
   );
 }
 
+/** CE-19: pausar e retomar a despesa que se repete */
+function PausarRepeticao({ regra, onFeito }: { regra: NonNullable<DetalhePagar["recorrencia"]>; onFeito: () => void }) {
+  const { pode } = usePermissoes();
+  const [ocupado, setOcupado] = useState(false);
+  if (!pode("financeiro", "fluxoCaixa") || !["ATIVA", "PAUSADA"].includes(regra.situacao)) return null;
+  const pausar = regra.situacao === "ATIVA";
+  async function agir() {
+    if (!(await confirmar(pausar
+      ? { titulo: "Pausar a repetição?", mensagem: "As contas em aberto dos próximos meses são canceladas. A do mês atual continua.", confirmarTexto: "Pausar" }
+      : { titulo: "Retomar a repetição?", mensagem: "As contas canceladas pela pausa voltam a ficar em aberto, do mês atual em diante.", confirmarTexto: "Retomar" }))) return;
+    setOcupado(true);
+    const r = await fetch(`/api/contas-pagar/recorrencias/${regra.id}/acao`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: pausar ? "PAUSAR" : "RETOMAR" }),
+    }).catch(() => null);
+    const j = await r?.json().catch(() => null);
+    setOcupado(false);
+    if (!r?.ok) { toast(j?.erro ?? "Não foi possível mudar a repetição.", "erro"); return; }
+    toast(pausar ? "Repetição pausada." : "Repetição retomada.");
+    onFeito();
+  }
+  return (
+    <button type="button" onClick={agir} disabled={ocupado} data-repeticao-acao={pausar ? "pausar" : "retomar"}
+      className="block text-sm text-acento hover:underline disabled:opacity-50">{pausar ? "Pausar repetição" : "Retomar repetição"}</button>
+  );
+}
+
 /** O que só o Frivo tem no cabeçalho do lançamento: previsão de pagamento, a repetição e a obra */
-function CamposDoFrivo({ d }: { d: DetalhePagar }) {
+function CamposDoFrivo({ d, onAlterada }: { d: DetalhePagar; onAlterada: () => void }) {
   return (
     <>
       <Campo rotulo="Previsão de pagamento" dica="A data em que a empresa pretende pagar. Não muda o vencimento nem a situação." dados={{ "data-campo-previsao": "" }}>
@@ -422,7 +448,8 @@ function CamposDoFrivo({ d }: { d: DetalhePagar }) {
       {d.banco && <Campo rotulo="Banco do fornecedor" dados={{ "data-campo-banco-fornecedor": "" }}>{d.banco}</Campo>}
       {d.recorrencia && (
         <Campo rotulo="Repetição" dados={{ "data-recorrencia-origem": d.recorrencia.id }}>
-          <span className="inline-flex items-center gap-1"><Repeat className="w-3.5 h-3.5" aria-hidden /> {d.recorrencia.texto}</span>
+          <span className="inline-flex items-center gap-1"><Repeat className="w-3.5 h-3.5" aria-hidden /> {d.recorrencia.texto}{d.recorrencia.situacao === "PAUSADA" ? " · Pausada" : d.recorrencia.situacao === "ENCERRADA" ? " · Encerrada" : ""}</span>
+          <PausarRepeticao regra={d.recorrencia} onFeito={onAlterada} />
         </Campo>
       )}
       {d.projeto && <Campo rotulo="Obra"><Link href={`/projetos/${d.projeto.id}`} className="text-acento hover:underline" data-obra-conta>{d.projeto.numero} — {d.projeto.titulo}</Link></Campo>}

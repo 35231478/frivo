@@ -1,5 +1,6 @@
 "use client";
 
+import { nomeComSituacao, paraEscolher } from "@/lib/cadastros/manter";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, BookCopy, ChevronDown, Layers, Pencil, Plus, Save, Trash2 } from "lucide-react";
@@ -149,6 +150,8 @@ function EtapaGaveta({ projetoId, etapa, opcoes, onFechar }: { projetoId: string
   const aberto = etapa !== null;
   const existente = etapa && etapa !== "nova" ? etapa : null;
   const [f, setF] = useState<EtapaForm>(formDe(existente));
+  const equipes = paraEscolher(opcoes.equipes, existente?.equipeId);
+  const tecnicos = paraEscolher(opcoes.tecnicos, existente?.tecnicoId);
   const [alterado, setAlterado] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const erros = useErrosDoFormulario();
@@ -226,8 +229,8 @@ function EtapaGaveta({ projetoId, etapa, opcoes, onFechar }: { projetoId: string
           <FormField label="Quem executa" name="executor">
             <Select value={f.executor} onChange={(e) => mudar("executor", e.target.value)} aria-label="Técnico ou equipe" data-campo-executor>
               <option value="">Ninguém definido</option>
-              {opcoes.equipes.length > 0 && <optgroup label="Equipes">{opcoes.equipes.map((x) => <option key={x.id} value={`e:${x.id}`}>{x.nome}</option>)}</optgroup>}
-              {opcoes.tecnicos.length > 0 && <optgroup label="Técnicos">{opcoes.tecnicos.map((x) => <option key={x.id} value={`t:${x.id}`}>{x.nome}</option>)}</optgroup>}
+              {equipes.length > 0 && <optgroup label="Equipes">{equipes.map((x) => <option key={x.id} value={`e:${x.id}`}>{nomeComSituacao(x, true)}</option>)}</optgroup>}
+              {tecnicos.length > 0 && <optgroup label="Técnicos">{tecnicos.map((x) => <option key={x.id} value={`t:${x.id}`}>{nomeComSituacao(x)}</option>)}</optgroup>}
             </Select>
             <CaixaOsFuturas id="executor-etapa" n={nFuturas} marcado={aplicarFuturas} onChange={setAplicarFuturas} texto={textoAplicarExecutor}
               detalhe="Só as que estão com o executor anterior ou sem ninguém." />
@@ -235,7 +238,7 @@ function EtapaGaveta({ projetoId, etapa, opcoes, onFechar }: { projetoId: string
           <FormField label="Tipo de OS" name="tipoOsId">
             <Select value={f.tipoOsId} onChange={(e) => mudar("tipoOsId", e.target.value)} aria-label="Tipo de OS" data-campo-tipo-os>
               <option value="">Não definido</option>
-              {opcoes.tiposOs.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+              {paraEscolher(opcoes.tiposOs, existente?.tipoOsId).map((t) => <option key={t.id} value={t.id}>{nomeComSituacao(t)}</option>)}
             </Select>
           </FormField>
           <div className="grid grid-cols-2 gap-4">
@@ -287,6 +290,15 @@ function AplicarModelo({ projeto, onFechar }: { projeto: ProjetoTela; onFechar: 
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setAplicando(false); }
   }
 
+  // CE-21: o nome do modelo se edita na própria linha
+  const [renomeando, setRenomeando] = useState<{ id: string; nome: string } | null>(null);
+  async function renomear() {
+    if (!renomeando?.nome.trim()) return;
+    const res = await fetch(`/api/projetos/modelos/${renomeando.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome: renomeando.nome }) }).catch(() => null);
+    if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível salvar o nome.", "erro"); return; }
+    toast("Modelo salvo."); setRenomeando(null); void carregar();
+  }
+
   async function excluirModelo(m: ModeloTela) {
     const sim = await confirmar({ titulo: `Excluir o modelo ${m.nome}?`, mensagem: "As obras que já usaram o modelo não mudam.", confirmarTexto: "Excluir", perigo: true });
     if (!sim) return;
@@ -304,6 +316,13 @@ function AplicarModelo({ projeto, onFechar }: { projeto: ProjetoTela; onFechar: 
           <ul className="space-y-2" role="radiogroup" aria-label="Modelos">
             {modelos.map((m) => (
               <li key={m.id} className={cn("rounded-lg border p-3 flex items-start gap-3", escolhido === m.id ? "border-acento bg-acento-claro/40" : "border-surface-border")} data-modelo={m.id}>
+                {renomeando?.id === m.id ? (
+                  <div className="flex flex-1 min-w-0 flex-wrap gap-2" data-renomeando-modelo>
+                    <Input value={renomeando.nome} onChange={(e) => setRenomeando({ id: m.id, nome: e.target.value })} maxLength={120} aria-label="Nome do modelo" className="flex-1 min-w-[10rem]" autoFocus />
+                    <Button size="sm" onClick={renomear} disabled={!renomeando.nome.trim()}>Salvar</Button>
+                    <Button size="sm" variant="secondary" onClick={() => setRenomeando(null)}>Cancelar</Button>
+                  </div>
+                ) : <>
                 <label className="flex items-start gap-3 flex-1 min-w-0 cursor-pointer">
                   <input type="radio" name="modelo" value={m.id} checked={escolhido === m.id} onChange={() => { setEscolhido(m.id); setErro(""); }} className="mt-1" />
                   <span className="min-w-0">
@@ -312,7 +331,9 @@ function AplicarModelo({ projeto, onFechar }: { projeto: ProjetoTela; onFechar: 
                     <span className="block text-xs text-ink-muted break-words">{m.etapas.map((e) => e.nome).join(" · ")}</span>
                   </span>
                 </label>
+                <button type="button" onClick={() => setRenomeando({ id: m.id, nome: m.nome })} aria-label={`Editar o nome do modelo ${m.nome}`} title="Editar nome" className="p-1.5 rounded-md text-ink-muted hover:text-ink hover:bg-surface-alt" data-renomear-modelo><Pencil className="w-4 h-4" aria-hidden /></button>
                 <button type="button" onClick={() => excluirModelo(m)} aria-label={`Excluir o modelo ${m.nome}`} title="Excluir modelo" className="p-1.5 rounded-md text-ink-muted hover:text-atrasado hover:bg-surface-alt" data-excluir-modelo><Trash2 className="w-4 h-4" aria-hidden /></button>
+                </>}
               </li>
             ))}
           </ul>

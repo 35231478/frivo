@@ -35,7 +35,7 @@ export async function GET(_: NextRequest, { params }: Params) {
     const equip = new Map(g.equipamentos.map((e) => [e.id, e.titulo]));
     return {
       os: { id: os.id, numero: os.numero },
-      fotos: g.fotos.map((f) => ({ origem: f.origem, id: f.id, src: f.src, legenda: f.legenda, equipamento: f.equipamentoId ? equip.get(f.equipamentoId) ?? null : null })),
+      fotos: g.fotos.map((f) => ({ origem: f.origem, id: f.id, src: f.mini ?? f.src, legenda: f.legenda, equipamento: f.equipamentoId ? equip.get(f.equipamentoId) ?? null : null })),
     };
   }));
   return NextResponse.json(grupos, { headers: { "Cache-Control": "private, no-store" } });
