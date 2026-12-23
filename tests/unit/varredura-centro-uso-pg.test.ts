@@ -112,7 +112,7 @@ describe.skipIf(!URL_PG)("VF-10: o uso do centro de custo conta o receber e o ra
     };
     const emUso = await excluir("frota");
     expect(emUso.status).toBe(409);
-    expect(emUso.json.erro).toContain("1 conta a pagar");
+    expect(emUso.json.erro).toContain("1 rateio de conta a pagar");
     expect(await prisma.centroCusto.count({ where: { id: "frota" } })).toBe(1);
 
     const livre = await excluir("vazio");
