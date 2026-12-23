@@ -266,6 +266,10 @@ describe.skipIf(!URL_PG)("sigilo da folha no financeiro (PostgreSQL real)", () =
     expect((await POST(corpo("/api/contas-pagar", { ...nova, categoriaId: "sal" }))).status).toBe(403);
     expect((await POST(corpo("/api/contas-pagar", { ...nova, tecnicoId: "t0" }))).status).toBe(403);
     expect((await PUT(corpo("/x", { categoriaId: "sal" }, "PUT"), comId("n2"))).status).toBe(403);
+    // Tornar recorrente também: a conta comum não vira repetição de folha
+    const recorrente = await import("@/app/api/contas-pagar/[id]/tornar-recorrente/route");
+    expect((await recorrente.POST(corpo("/x", { categoriaId: "sal" }), comId("n2"))).status).toBe(403);
+    expect((await recorrente.POST(corpo("/x", { tecnicoId: "t0" }), comId("n2"))).status).toBe(403);
     const r = await POST(corpo("/api/contas-pagar", { ...nova, categoriaId: "alu" }));
     expect(r.status).toBe(201);
     await prisma.contaPagar.delete({ where: { id: (await r.json()).id } });
