@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode, type SetStateAction } from "react";
 import { cn } from "@/lib/utils";
 import { Plus, Search, ChevronDown, X } from "lucide-react";
 import { CadastroRapidoModal, usePodeCriar } from "@/components/ui/select-cadastro-rapido";
@@ -49,6 +49,14 @@ export const semAcento = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, ""
 export const CLIENTES_SEM_BUSCA = 8;
 export const CLIENTES_NA_BUSCA = 30;
 
+/** O nome sem acento de cada cliente, feito uma vez só: digitar numa lista de milhares não refaz tudo a cada letra */
+const TEXTOS = new WeakMap<ClienteOpcao, { fantasia: string; nome: string; doc: string }>();
+function textosDe(c: ClienteOpcao) {
+  let t = TEXTOS.get(c);
+  if (!t) TEXTOS.set(c, t = { fantasia: semAcento(c.nomeFantasia ?? ""), nome: semAcento(c.nome), doc: (c.cpfCnpj ?? "").replace(/\D/g, "") });
+  return t;
+}
+
 /**
  * O filtro da busca de cliente (anotação do Edione em Nova receita, "o filtro de busca não funciona"; 17/12):
  *  - filtra já da primeira letra (antes, com uma letra a lista ficava igual e parecia não filtrar);
@@ -60,8 +68,8 @@ export function filtrarClientes(clientes: readonly ClienteOpcao[], busca: string
   const palavras = semAcento(busca.trim()).split(/\s+/).filter(Boolean);
   if (!palavras.length) return { lista: clientes.slice(0, CLIENTES_SEM_BUSCA), restantes: Math.max(0, clientes.length - CLIENTES_SEM_BUSCA) };
   const achados = clientes.filter((c) => {
-    const texto = semAcento(`${c.nomeFantasia ?? ""} ${c.nome}`);
-    const doc = (c.cpfCnpj ?? "").replace(/\D/g, "");
+    const { fantasia, nome, doc } = textosDe(c);
+    const texto = `${fantasia} ${nome}`;
     return palavras.every((p) => {
       if (texto.includes(p)) return true;
       const digitos = p.replace(/\D/g, "");
@@ -70,14 +78,47 @@ export function filtrarClientes(clientes: readonly ClienteOpcao[], busca: string
     });
   });
   const inicio = palavras.join(" ");
-  const comeca = (c: ClienteOpcao) => semAcento(c.nomeFantasia ?? c.nome).startsWith(inicio) || semAcento(c.nome).startsWith(inicio);
+  const comeca = (c: ClienteOpcao) => { const t = textosDe(c); return (c.nomeFantasia != null && t.fantasia.startsWith(inicio)) || t.nome.startsWith(inicio); };
   const ordenados = [...achados.filter(comeca), ...achados.filter((c) => !comeca(c))];
   return { lista: ordenados.slice(0, CLIENTES_NA_BUSCA), restantes: Math.max(0, ordenados.length - CLIENTES_NA_BUSCA) };
 }
 
-export function ClienteCombobox({ value, onChange, initialLabel, error, excluirId, semCriar }: Props) {
+type ListaDeClientes = { clientes: ClienteOpcao[]; setClientes: Dispatch<SetStateAction<ClienteOpcao[]>>; carregando: boolean };
+
+/** A lista de clientes; `ligada` = já é hora de buscar */
+function useListaDeClientes(ligada: boolean): ListaDeClientes {
   const [clientes, setClientes] = useState<ClienteOpcao[]>([]);
   const [carregando, setCarregando] = useState(true);
+  useEffect(() => {
+    if (!ligada) return;
+    fetch("/api/clientes").then((r) => r.json())
+      .then((l) => { if (Array.isArray(l)) setClientes(l); })
+      .catch(() => {})
+      .finally(() => setCarregando(false));
+  }, [ligada]);
+  return { clientes, setClientes, carregando };
+}
+
+const Compartilhada = createContext<(ListaDeClientes & { pedir: () => void }) | null>(null);
+
+/**
+ * Tela com muitos campos de cliente ao mesmo tempo (a Conciliação tem um por recebimento do banco): a lista é buscada
+ * uma vez, quando o primeiro campo aparece, e vale para todos. O cliente criado num campo já aparece nos outros.
+ */
+export function ClientesCompartilhados({ children }: { children: ReactNode }) {
+  const [ligada, setLigada] = useState(false);
+  const { clientes, setClientes, carregando } = useListaDeClientes(ligada);
+  const pedir = useCallback(() => setLigada(true), []);
+  const valor = useMemo(() => ({ clientes, setClientes, carregando, pedir }), [clientes, setClientes, carregando, pedir]);
+  return <Compartilhada.Provider value={valor}>{children}</Compartilhada.Provider>;
+}
+
+export function ClienteCombobox({ value, onChange, initialLabel, error, excluirId, semCriar }: Props) {
+  const compartilhada = useContext(Compartilhada);
+  const propria = useListaDeClientes(!compartilhada);
+  const { clientes, setClientes, carregando } = compartilhada ?? propria;
+  const pedir = compartilhada?.pedir;
+  useEffect(() => { pedir?.(); }, [pedir]);
   const [busca, setBusca] = useState("");
   // A opção destacada pelo teclado (setas); Enter escolhe ela
   const [ativo, setAtivo] = useState(0);
@@ -90,13 +131,6 @@ export function ClienteCombobox({ value, onChange, initialLabel, error, excluirI
   const criado = useRef<ClienteOpcao | null>(null);
   // QA-20: papéis de combobox/listbox/option e rótulo na busca, para teclado e leitor de tela
   const idLista = `clientes-${useId()}`;
-
-  useEffect(() => {
-    fetch("/api/clientes").then((r) => r.json())
-      .then((l) => { if (Array.isArray(l)) setClientes(l); })
-      .catch(() => {})
-      .finally(() => setCarregando(false));
-  }, []);
 
   // Atualiza o rótulo selecionado quando a lista chega e já há um value
   useEffect(() => {

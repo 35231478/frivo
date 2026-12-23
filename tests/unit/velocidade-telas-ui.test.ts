@@ -74,6 +74,17 @@ describe("filtro Cliente", () => {
   });
 });
 
+describe("muitos campos de cliente na mesma tela (Conciliação)", () => {
+  it("a lista de clientes é baixada uma vez só e vale para todos os campos", async () => {
+    resposta = async () => new Response(JSON.stringify([{ id: "c1", nome: "Hospital Santa Luzia Ltda", nomeFantasia: "Hospital Santa Luzia" }]), { status: 200 });
+    const { ClienteCombobox, ClientesCompartilhados } = await import("@/components/ui/cliente-combobox");
+    const campos = Array.from({ length: 30 }, (_, i) => createElement(ClienteCombobox, { key: i, value: "c1", onChange: () => {} }));
+    await act(async () => { root.render(createElement(ClientesCompartilhados, null, ...campos)); }); await esperar();
+    expect(pedidos.filter((u) => u === "/api/clientes")).toHaveLength(1);
+    expect(caixa.textContent!.match(/Hospital Santa Luzia/g)).toHaveLength(30);
+  });
+});
+
 describe("lista comprida que completa sozinha", () => {
   function Lista({ n }: { n: number }) { const q = useAosPoucos(n); return createElement("ul", null, Array.from({ length: q }, (_, i) => createElement("li", { key: i }))); }
 

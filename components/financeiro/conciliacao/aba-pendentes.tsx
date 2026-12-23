@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/avisos";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
-import { ClienteCombobox } from "@/components/ui/cliente-combobox";
+import { ClienteCombobox, ClientesCompartilhados } from "@/components/ui/cliente-combobox";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
@@ -231,12 +231,14 @@ export function AbaPendentes({ conta, pares, resumo, aviso, importou, hoje, cont
             <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1.25fr)] gap-4 text-sm font-semibold text-ink">
               <span>Lançamentos do banco</span><span /><span>Lançamentos do Frivo</span>
             </div>
+            <ClientesCompartilhados>
             {visiveis.slice(0, desenhar).map((p) => (
               <ParConciliacao key={p.linha.id} conta={conta} par={{ linha: p.linha, par: parDe(p) }} hoje={hoje} outras={outras}
                 categorias={categorias.itens} fornecedores={fornecedores.itens} centros={centros.itens} aoMudar={atualizar}
                 sugestao={sugestoes[p.linha.id] ?? null} podeConc={podeConc} podeLancar={podeLancar} selecionado={sel.has(p.linha.id)} onSelecionar={() => alternar(p.linha.id)}
                 onBuscar={() => setBuscando(p.linha)} onDesvincular={() => setDispensados((d) => new Set(d).add(p.linha.id))} />
             ))}
+            </ClientesCompartilhados>
             {desenhar < visiveis.length && <p className="py-2 text-center text-sm text-ink-muted" role="status" data-completando>Carregando mais {visiveis.length - desenhar}…</p>}
           </div>
         )}
