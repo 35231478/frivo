@@ -38,7 +38,7 @@ export function EsqueciSenhaForm() {
   if (mensagem) return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-bold text-ink">Verifique o seu e-mail</h2>
+        <h2 className="text-xl font-bold text-ink">Confira o e-mail</h2>
         <p className="text-sm text-ink-muted mt-1">Pedido recebido para <strong>{email.trim()}</strong>.</p>
       </div>
       <p role="status" className="bg-ok-claro border border-ok/20 text-ok-texto text-sm rounded-lg px-3 py-2.5 flex items-start gap-2">

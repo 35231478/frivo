@@ -125,3 +125,34 @@ describe("Contar (celular)", () => {
     expect($$("[data-item]").length).toBe(3);
   });
 });
+
+describe("conferência do almoxarifado com o estoque do veículo ligado", () => {
+  const base = {
+    id: "c1", numero: "CNT-7", local: "Almoxarifado", categoria: null, responsavelId: "u1", responsavel: "Ana", situacao: "CONFERENCIA", observacao: null, criadoEm: "2026-12-22T12:00:00Z",
+    concluidaEm: null, aprovadaEm: null, canceladaEm: null, cancelamentoMotivo: null, abertaPor: null, aprovadaPor: null, canceladaPor: null, naoContados: [],
+    resumo: { contados: 1, naoContados: 0, iguais: 0, sobras: 0, faltas: 1, semCusto: 0, valorSobra: 0, valorFalta: -18.75, valorLiquido: -18.75 },
+  };
+  const linha = { id: "i1", nome: "Gás R-410A", codigo: 3, unidade: "kg", quantidade: 70, saldoSistema: 71.5, diferenca: -1.5, valor: -18.75, situacao: "PENDENTE", incluido: false, recontagens: 0, aprovadoEm: null, aprovadoPor: null };
+  const abrir = async (dados: object) => {
+    const { Conferencia } = await import("@/components/estoque/contagem/conferencia");
+    caixa = document.createElement("div"); document.body.append(caixa); root = createRoot(caixa);
+    await act(async () => root.render(createElement(Conferencia, { dados: { ...base, ...dados } as any, souQuemConta: false })));
+  };
+
+  it("mostra a conta empresa − veículos = almoxarifado, a placa de cada um e o aviso do veículo sem contagem", async () => {
+    await abrir({
+      descontaVeiculos: true, veiculosSemContagem: ["VAN2A11"],
+      diferencas: [{ ...linha, conta: { empresa: 81.75, veiculos: 10.25, porVeiculo: [{ placa: "VAN1A11", quantidade: 8.25 }, { placa: "VAN2A11", quantidade: 2 }] } }],
+    });
+    expect(texto($("[data-conta]"))).toBe("Empresa 81,75 − veículos 10,25 = almoxarifado 71,5");
+    expect(texto($("[data-por-veiculo]"))).toBe("Nos veículos: VAN1A11 8,25 · VAN2A11 2");
+    expect($("[data-desconta-veiculos]")).toBeTruthy();
+    expect(texto($("[data-veiculos-sem-contagem]"))).toContain("VAN2A11");
+  });
+
+  it("sem a conta (desligado ou contagem de veículo): a linha de sempre", async () => {
+    await abrir({ diferencas: [linha] });
+    expect($("[data-conta]") ?? $("[data-desconta-veiculos]") ?? $("[data-veiculos-sem-contagem]")).toBeNull();
+    expect(texto($("[data-diferenca]"))).toContain("Sistema 71,5 · contado 70 kg");
+  });
+});

@@ -10,6 +10,7 @@
  * novo só ao que ainda é previsão, da competência corrente em diante.
  */
 import { chaveDiaCivil } from "@/lib/fuso";
+import { round2 } from "@/lib/orcamentos/calculo";
 import { formatarMoeda } from "@/lib/utils";
 
 export type Competencia = { ano: number; mes: number };
@@ -85,7 +86,7 @@ export function percentualDe(c: Pick<ContratoReajuste, "reajusteIndice" | "reaju
 }
 
 /** Valor reajustado, em centavos inteiros (sem erro de ponto flutuante) */
-export const valorReajustado = (valor: number, percentual: number) => Math.round(valor * (100 + percentual)) / 100;
+export const valorReajustado = (valor: number, percentual: number) => round2((Math.round(valor * 100) * (100 + percentual)) / 10_000);
 
 /** O contrato entra na conta do reajuste? (ativo, chave ligada, percentual fixo, com valor) */
 export function reajusteSugerivel(c: ContratoReajuste): boolean {

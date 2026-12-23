@@ -251,7 +251,8 @@ export default async function OrcamentoDetalhePage({
           <PlanosDaProposta contratoId={orcamento.contratoGerado.id} locais={locaisDoPlano} podeCriar={pode(u.permissoes, "pmoc", "criar", u.role)} />
         )}
         <div className="card-padded">
-          <ComprasSecao orcamentoId={orcamento.id} />
+          {/* Sem pedidos, uma linha só (título e Solicitar compra): nada de cartão vazio */}
+          <ComprasSecao orcamentoId={orcamento.id} semVazio />
         </div>
       </div>
 

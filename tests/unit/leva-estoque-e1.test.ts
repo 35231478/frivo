@@ -257,8 +257,8 @@ describe("movimentar: lançamento + saldo juntos", () => {
   });
 
   it("produto de outra empresa (ou inexistente): recusado, nada gravado", async () => {
-    await expect(mov("pB", "ENTRADA", 5)).rejects.toThrow("Produto inválido(a).");
-    await expect(mov("nao-existe", "ENTRADA", 5)).rejects.toThrow("Produto inválido(a).");
+    await expect(mov("pB", "ENTRADA", 5)).rejects.toThrow("Produto: opção inválida. Escolha de novo.");
+    await expect(mov("nao-existe", "ENTRADA", 5)).rejects.toThrow("Produto: opção inválida. Escolha de novo.");
     expect(db.escritas).toEqual([]);
     expect(prod("pB").saldo).toBe(0);
   });

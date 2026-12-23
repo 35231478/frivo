@@ -5,7 +5,7 @@ import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { marcarContasReceberVencidas } from "@/lib/financeiro-server";
-import { CAMPO_CARD_RECEBER, CARD_SO_COBRANCAS, CARDS_PERIODO_RECEBER, condCardPeriodoReceber, condPeriodoVencimento, valorCardRecebidos } from "@/lib/listas/filtros";
+import { CAMPO_CARD_RECEBER, CARD_SO_COBRANCAS, CARDS_PERIODO_RECEBER, condCardPeriodoReceber, condPeriodoVencimento, valorCardRecebidos, valorCardTotal } from "@/lib/listas/filtros";
 import { saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { periodoTela } from "@/lib/periodo";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
@@ -13,8 +13,10 @@ import { ContasReceberView, type ContaView, type ResumoReceber } from "@/compone
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { contarProximasEmAberto } from "@/lib/financeiro/recorrencia-receber-server";
 import { serieDoContrato } from "@/lib/financeiro/serie";
+import { emailDaEmpresaPronto } from "@/lib/financeiro/cobranca-email-server";
 import { contasDoFiltro } from "@/lib/listas/filtros";
-import { consultaNaOrdemReceber, filtroListaReceber, naOrdemDaConsulta } from "@/lib/financeiro/lista-receber-server";
+import { consultaNaOrdemReceber, filtroListaReceber, naOrdemDaConsulta, somaDoFiltroReceber } from "@/lib/financeiro/lista-receber-server";
+import { parteDaContaReceber } from "@/lib/financeiro/rateio-parte";
 
 export const metadata: Metadata = { title: "Contas a receber" };
 
@@ -32,7 +34,7 @@ export default async function ContasReceberPage({
   // Período (padrão da casa) pelo VENCIMENTO: mês com ‹ ›, intervalo ou todo o período — na URL.
   // UX-4 (E4): o filtro roda no BANCO — nada some por corte de fatia. PR 8: o filtro e a ordem são os mesmos da planilha
   // e da Relação de contas a receber (lib/financeiro/lista-receber-server)
-  const { periodo, where, ordem } = filtroListaReceber(empresaId, sp, agora);
+  const { periodo, where, ordem, parte } = filtroListaReceber(empresaId, sp, agora);
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
 
   // Cards do período: só o período (os outros filtros não mexem nos cards)
@@ -47,13 +49,11 @@ export default async function ContasReceberPage({
   // FIN-23: marcar as vencidas não segura mais a leitura (ia antes, em fila). A lista, os cards e os filtros já
   // tratam a A_RECEBER de vencimento passado como vencida (condStatusVisualReceber, statusVisualReceber); a marca
   // no banco é para as outras telas. PREVISTO não vira ATRASADO (C6/F5): regra única em marcarContasReceberVencidas.
-  const [, total, somaFiltrada, abertoAgg, aggCards, clientes, categorias, integracao, empresa, centros, contaPadraoId, contasBancarias, recebidas] = await Promise.all([
+  const [, total, somaFiltrada, aggCards, clientes, categorias, integracao, empresa, centros, contaPadraoId, contasBancarias, recebidas, doTotal, emailAtivo] = await Promise.all([
     marcarContasReceberVencidas(empresaId),
     prisma.contaReceber.count({ where }),
-    // A renegociada não soma de novo (o saldo dela está nas cobranças da renegociação, que estão na lista)
-    prisma.contaReceber.aggregate({ where: { AND: [where, { status: { not: "RENEGOCIADO" } }] }, _sum: { valor: true } }),
-    // O que falta receber no filtro (só as abertas, pelo saldo)
-    prisma.contaReceber.aggregate({ where: { AND: [where, { status: { in: ["PREVISTO", "A_RECEBER", "ATRASADO"] } }] }, _sum: { valor: true, valorRecebido: true } }),
+    // O total e o que falta receber no filtro (com categoria ou centro, só a parte filtrada da conta com rateio)
+    somaDoFiltroReceber({ where, parte }),
     Promise.all(CARDS_PERIODO_RECEBER.map(soma)),
     // FIN-23: o filtro oferece os clientes que têm conta a receber (não todos os clientes ativos); a troca de
     // cliente na edição pesquisa no cadastro (ClienteCombobox)
@@ -72,12 +72,16 @@ export default async function ContasReceberPage({
     prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: [{ ativo: "desc" }, { nome: "asc" }] }),
     // O valor do card "Recebidos": as recebidas e a parte que já entrou das outras
     prisma.contaReceber.groupBy({ by: ["status"], where: whereCard("RECEBIDO"), _sum: { valor: true, valorRecebido: true } }),
+    // O do "Total": as contas pelo valor e, da renegociada, só o que já tinha entrado
+    prisma.contaReceber.groupBy({ by: ["status"], where: whereCard("TOTAL"), _sum: { valor: true, valorRecebido: true } }),
+    // O "Enviar" da cobrança por e-mail (prova 22/12): só com o e-mail da empresa configurado
+    emailDaEmpresaPronto(empresaId),
   ]);
 
   const pagina = paginaValida(paginaPedida, porPagina, total);
   // Ordem (PR 6: todas as colunas ordenáveis). As do banco vão no orderBy; "A receber", "Situação" e "Forma" só a regra
   // sabe calcular: ordena os ids do filtro inteiro (poucos campos) e busca a página por eles
-  const consulta = total ? await consultaNaOrdemReceber({ where, ordem }, janela(pagina, porPagina), agora) : null;
+  const consulta = total ? await consultaNaOrdemReceber({ where, ordem, parte }, janela(pagina, porPagina), agora) : null;
   // O período sem nenhuma conta diz quantas há fora dele (a 1ª conta da empresa nova vence no mês seguinte)
   const noutroPeriodo = total || !noPeriodo ? 0
     : await prisma.contaReceber.count({ where: filtroListaReceber(empresaId, { ...sp, mes: undefined, de: undefined, ate: undefined, periodo: "todos" }, agora).where });
@@ -97,7 +101,7 @@ export default async function ContasReceberPage({
           contrato: { select: { numero: true, dataInicio: true, dataFim: true, periodicidade: true } },
           projeto: { select: { numero: true } },
           projetoMedicao: { select: { numero: true } },
-          notasFiscais: { select: { status: true } },
+          notasFiscais: { select: { status: true, numero: true } },
           // Rateio (PR 3): as categorias da conta, com nome e cor, e os centros de cada linha
           rateios: {
             orderBy: [{ ordem: "asc" }, { id: "asc" }],
@@ -119,7 +123,7 @@ export default async function ContasReceberPage({
               numero: true, medicaoId: true, orcamentoId: true, contratoId: true, _count: { select: { renegociadas: true } },
               projetoId: true, projetoMedicaoId: true, projetoRetencao: true, projeto: { select: { numero: true } }, projetoMedicao: { select: { numero: true } },
               medicao: { select: { numero: true, avulsa: true, status: true } }, orcamento: { select: { codigo: true } }, contrato: { select: { numero: true } },
-              notasFiscais: { select: { status: true } },
+              notasFiscais: { select: { status: true, numero: true } },
             },
           },
         },
@@ -133,8 +137,9 @@ export default async function ContasReceberPage({
   const resumo = Object.fromEntries(CARDS_PERIODO_RECEBER.map((k, i) => [
     k, {
       v: CAMPO_CARD_RECEBER[k] === "recebido" ? valorCardRecebidos(recebidas)
+        : CAMPO_CARD_RECEBER[k] === "total" ? valorCardTotal(doTotal)
         : CAMPO_CARD_RECEBER[k] === "saldo" ? saldoDoAgregado(aggCards[i])
-        : CAMPO_CARD_RECEBER[k] === "valorPerda" ? Number(aggCards[i]._sum?.valorPerda ?? 0) : Number(aggCards[i]._sum?.valor ?? 0),
+        : CAMPO_CARD_RECEBER[k] === "valorPerda" ? Number(aggCards[i]._sum?.valorPerda ?? 0) : 0,
       q: aggCards[i]._count,
     },
   ])) as ResumoReceber;
@@ -145,6 +150,7 @@ export default async function ContasReceberPage({
     return {
     id: c.id, numero: c.numero, descricao: c.descricao, categoriaId: c.categoriaId, categoria: c.categoria, valor: Number(c.valor),
     valorRecebido: Number(c.valorRecebido),
+    parte: parteDaContaReceber(c, c.rateios, parte),
     valorPerda: c.valorPerda == null ? null : Number(c.valorPerda),
     renegociacao: c._count.renegociadas > 0 || (c.lancamento?._count.renegociadas ?? 0) > 0,
     renegociadaEmNumero: c.renegociadaEm?.numero ?? null,
@@ -195,13 +201,13 @@ export default async function ContasReceberPage({
       centros={centros}
       contasBancarias={contasBancarias}
       interAtivo={!!integracao?.ativo || await adaptadorItau.ativo(empresaId)}
-      remetente={empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave } : undefined}
+      remetente={empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave, emailAtivo } : undefined}
       contaPadraoId={contaPadraoId}
       resumo={resumo}
       total={total}
       noutroPeriodo={noutroPeriodo}
-      totalFiltrado={Number(somaFiltrada._sum.valor ?? 0)}
-      abertoFiltrado={saldoDoAgregado(abertoAgg)}
+      totalFiltrado={somaFiltrada.total}
+      abertoFiltrado={somaFiltrada.aberto}
       pagina={pagina}
       porPagina={porPagina}
       periodo={periodoTela(periodo)}

@@ -84,7 +84,11 @@ async function tela(permissoes: Permissoes = permissoesTotais()) {
 describe("Clonar e Salvar e criar outro", () => {
   it("Clonar abre o novo com os campos do produto, nome com (cópia), sem GTIN e código de origem; Salvar cria", async () => {
     await tela();
-    await clicar($('[data-clonar-cadastro="p1"]'));
+    // Decisão do Edione (#1347 com #1344): na linha só o Editar; o Clonar fica no Mais ações do registro aberto
+    expect(document.querySelector('table [data-clonar-cadastro="p1"]')).toBeNull();
+    await clicar(document.querySelector('button[aria-label="Editar Gás R410A"]'));
+    await clicar($('[data-mais-acoes-registro="p1"]'));
+    await clicar($('[role="menu"] [data-clonar-cadastro="p1"]'));
     expect(txt(document.querySelector('[role="dialog"] h2, [role="dialog"] [data-titulo-gaveta]') ?? document.body)).toContain("Clonar Gás R410A");
     expect(campo("nome")!.value).toBe("Gás R410A (cópia)");
     expect(campo("unidade")!.value).toBe("kg");
@@ -99,16 +103,20 @@ describe("Clonar e Salvar e criar outro", () => {
   it("sem permissão de criar: sem Clonar", async () => {
     await tela(montarPermissoes({ configuracoes: ["visualizar"] }));
     expect($('[data-clonar-cadastro="p1"]')).toBeNull();
+    expect($('[data-mais-acoes-registro="p1"]')).toBeNull();
   });
 
   it("Salvar e criar outro: grava, avisa e o formulário fica aberto e limpo", async () => {
     await tela();
     await clicar($('[data-acao="novo-cadastro"]'));
     await digitar(campo("nome"), "Filtro de ar");
+    // "Salvar e criar outro" é a seta do Salvar
+    expect($("[data-salvar-criar-outro]")).toBeNull();
+    await clicar($("[data-salvar-dividido] [data-salvar-mais]"));
     await clicar($("[data-salvar-criar-outro]"));
     expect(gravacoes().filter((c) => c.url === "/api/cadastros/produtos")).toHaveLength(1);
     expect(gravacoes()[0].corpo.nome).toBe("Filtro de ar");
-    expect($("[data-salvar-criar-outro]")).toBeTruthy();
+    expect($("[data-salvar-dividido] [data-salvar-mais]")).toBeTruthy();
     expect(campo("nome")!.value).toBe("");
     const { toast } = await import("@/components/ui/avisos");
     expect(vi.mocked(toast).mock.calls.map((c) => c[0])).toContain("Produto criado.");
@@ -118,6 +126,7 @@ describe("Clonar e Salvar e criar outro", () => {
     await tela();
     const editar = document.querySelector('button[aria-label="Editar Gás R410A"]');
     await clicar(editar);
+    expect($("[data-salvar-dividido]")).toBeNull();
     expect($("[data-salvar-criar-outro]")).toBeNull();
   });
 });

@@ -2,7 +2,8 @@
  * Caçada de fluxos: as passagens entre módulos e o caminho de volta. Rotas reais, PostgreSQL real.
  *  - FX-01/02/03: cancelar a fatura com boleto vivo, NFS-e viva ou já paga; tudo desfeito numa transação;
  *  - FX-07: boleto cancelado no banco devolve a fatura a "NF emitida"; o estorno respeita o boleto ainda vivo;
- *  - FX-08: cancelar a fatura de contrato que já saiu de Ativo não devolve previsão; reativado, ela volta;
+ *  - FX-08: cancelar a fatura de contrato cancelado não devolve previsão (reativado, ela volta); do encerrado, a do mês
+ *    corrente volta (a parcela atual ainda é cobrada);
  *  - FX-04: orçamento aprovado cuja OS foi cancelada gera outra OS, e a antiga não reabre;
  *  - FX-05: a OS cujo orçamento de origem já foi faturado não é inativada;
  *  - FX-09: cancelar o orçamento da vistoria devolve a OS à fila "Orçamento a fazer"; reativar fecha de novo;
@@ -208,13 +209,22 @@ describe.skipIf(!URL_PG)("Caçada de fluxos (PostgreSQL real)", () => {
     const previstas = (contratoId: string) => prisma.contaReceber.count({ where: { contratoId, status: "PREVISTO" } });
 
     const x = await novo("CT-901");
-    expect((await mudarStatusContrato(x.ct.id, "ENCERRADO", ctx)).ok).toBe(true);
+    expect((await mudarStatusContrato(x.ct.id, "CANCELADO", ctx)).ok).toBe(true);
     expect(await previstas(x.ct.id)).toBe(0);
     expect((await cancelar(x.m.id)).status).toBe(200);
     expect(await previstas(x.ct.id)).toBe(0);
     expect((await prisma.contaReceber.findUnique({ where: { id: x.c.id } })).motivoCancelamento).toContain(x.m.numero);
     expect((await mudarStatusContrato(x.ct.id, "ATIVO", ctx)).ok).toBe(true);
     expect((await prisma.contaReceber.findUnique({ where: { id: x.c.id } })).status).toBe("PREVISTO");
+
+    // Encerrado (ou suspenso): o mês corrente ainda é cobrado (a parcela atual fica, como no Conta Azul), então a
+    // fatura cancelada desse mês volta a ser a previsão, para o Faturar o mês cobrar de novo; as seguintes já saíram
+    const w = await novo("CT-903");
+    expect((await mudarStatusContrato(w.ct.id, "ENCERRADO", ctx)).ok).toBe(true);
+    expect(await previstas(w.ct.id)).toBe(0);
+    expect((await cancelar(w.m.id)).status).toBe(200);
+    expect(await prisma.contaReceber.findUnique({ where: { id: w.c.id } })).toMatchObject({ status: "PREVISTO", medicaoId: null });
+    expect(await previstas(w.ct.id)).toBe(1);
 
     // contrato ativo: como sempre, volta a ser a previsão da competência
     const y = await novo("CT-902");

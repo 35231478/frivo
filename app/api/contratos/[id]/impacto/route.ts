@@ -18,5 +18,5 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!contrato) return NextResponse.json({ erro: "Contrato não encontrado" }, { status: 404 });
   const novo = req.nextUrl.searchParams.get("status") ?? "";
   if (contratoGeraFinanceiro(novo)) return NextResponse.json({ bloqueio: null, avisos: avisosVoltaContrato(await impactoVoltaDoContrato(id)) });
-  return NextResponse.json({ bloqueio: null, avisos: avisosSaidaContrato(await impactoSaidaDoContrato(id)) });
+  return NextResponse.json({ bloqueio: null, avisos: avisosSaidaContrato(await impactoSaidaDoContrato(id, novo)) });
 }

@@ -87,7 +87,7 @@ describe("QA-20: seletor de cliente acessível", () => {
   });
 
   it("o combobox de cliente das outras telas: a busca é combobox com rótulo; a lista e as opções têm papel", async () => {
-    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify([{ id: "c1", nome: "Hotel Fictício" }]), { status: 200 })) as any;
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify([{ valor: "c1", nome: "Hotel Fictício", tipo: "Cliente", falta: false }]), { status: 200 })) as any;
     const { ClienteCombobox } = await import("@/components/ui/cliente-combobox");
     await montar(createElement(ClienteCombobox, { value: "", onChange: () => {} }));
     const busca = $("input[role='combobox']") as HTMLInputElement;
@@ -101,6 +101,8 @@ describe("QA-20: seletor de cliente acessível", () => {
 
   it("/clientes/novo sem permissão de criar: \"Sem permissão\" (não volta calado para a lista)", () => {
     const fonte = readFileSync(path.join(RAIZ, "app/(dashboard)/clientes/novo/page.tsx"), "utf8");
-    expect(fonte).toMatch(/pode\([^)]*"clientes", "criar"[^)]*\)\) redirect\("\/sem-permissao"\)/);
+    // Tela única (22/12): entra quem cria cliente OU grava fornecedor; sem nenhum dos dois, "Sem permissão"
+    expect(fonte).toContain('const criaCliente = p("clientes", "criar");');
+    expect(fonte).toContain('if (!criaCliente && !criaFornecedor) redirect("/sem-permissao");');
   });
 });

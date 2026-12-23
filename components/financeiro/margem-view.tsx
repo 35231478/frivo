@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Percent, X } from "lucide-react";
+import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
@@ -20,6 +21,8 @@ export interface MargemViewProps {
   periodo: PeriodoTela;
   visao: VisaoMargem;
   linhas: LinhaMargem[];
+  /** A página da lista (lib/relatorios/pagina.ts): as linhas acima são só as dela; os totais são de todas */
+  pagina?: { pagina: number; porPagina: number; total: number };
   total: ValoresMargem;
   meses: MesMargem[];
   item: EntidadeMargem | null;
@@ -59,6 +62,8 @@ export function MargemView(p: MargemViewProps) {
     // O padrão da tela é o ano: o período escolhido vai na URL
     if (!["mes", "de", "ate", "periodo"].some((k) => q.get(k)) && params.periodo) q.set("periodo", params.periodo);
     for (const [k, v] of Object.entries(m)) { if (v === null || v === "") q.delete(k); else q.set(k, v); }
+    // Escolher uma linha fica na mesma página; outro filtro volta para a primeira
+    if (!("item" in m)) q.delete("pagina");
     const s = q.toString();
     router.push(`${hrefMargem()}${s ? `?${s}` : ""}`);
   };
@@ -151,6 +156,7 @@ export function MargemView(p: MargemViewProps) {
             </table>
           </div>
         )}
+        {!vazio && p.pagina && <PaginacaoRelatorio {...p.pagina} rotulo="linhas" />}
       </div>
 
       {!vazio && (

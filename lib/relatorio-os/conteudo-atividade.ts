@@ -54,7 +54,7 @@ export interface EntradaConteudoAtividade {
     relatorioConclusao?: string | null; relatorioProximoPasso?: string | null;
     higienizacaoProduto?: string | null; higienizacaoFabricante?: string | null; higienizacaoRegistro?: string | null; higienizacaoMetodo?: string | null;
   };
-  cliente: { cpfCnpj: string; tipoPessoa?: string | null; endereco?: string | null; numero?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null };
+  cliente: { cpfCnpj: string | null; tipoPessoa?: string | null; endereco?: string | null; numero?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null };
   unidade: { nome: string; logradouro?: string | null; numero?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null } | null;
   /** Os equipamentos ATENDIDOS nesta atividade (lib/relatorio-os/dados › blocosAtendidos) */
   blocos: BlocoEquipamento[];

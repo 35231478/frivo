@@ -73,7 +73,7 @@ async function abrir(props: Record<string, unknown>) {
 }
 
 describe("despesas do veículo na ficha", () => {
-  it("com o Financeiro: Valor só no IPVA (não na CNH), link da conta e o destaque com os dias da empresa", async () => {
+  it("com o Financeiro: Valor só no IPVA (não na CNH), link da conta e o destaque com os dias que faltam", async () => {
     await abrir({ geraConta: true, diasAviso: 45, contasDespesa: { cp1: { numero: "CP-2026-0007", status: "PENDENTE" } } });
     const [ipva, cnh] = $$("[data-documento-veiculo]");
     expect(ipva.getAttribute("data-documento-veiculo")).toBe("IPVA");
@@ -82,7 +82,7 @@ describe("despesas do veículo na ficha", () => {
     const link = $<HTMLAnchorElement>("[data-conta-despesa]", ipva);
     expect(txt(link)).toBe("Conta a pagar CP-2026-0007");
     expect(link?.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1");
-    expect(txt(ipva)).toContain("Vence em 45 dias");
+    expect(txt(ipva)).toContain("Vence em 40 dias");
   });
 
   it("sem o Financeiro: nenhum Valor; o destaque segue os dias da empresa (40 dias fora de 30)", async () => {

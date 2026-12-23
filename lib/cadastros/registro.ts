@@ -894,7 +894,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     },
     chave: "id", rota: "/financeiro/fornecedores",
     busca: ["nome", "documento", "email", "telefone"], buscaDocumento: ["documento"], detalheSugestao: "documento",
-    incluir: { _count: { select: { contasPagar: true } } },
+    // Frente F, item 5: o cliente do mesmo cadastro (perfil Fornecedor do cadastro único)
+    incluir: { _count: { select: { contasPagar: true } }, cliente: { select: { id: true, nome: true, nomeFantasia: true } } },
     campos: [
       { key: "nome", label: "Nome / razão social", obrigatorio: true, placeholder: "Ex: Frigelar Distribuidora", caixa: "nome" },
       // VF-14: o valor gravado aparece com a máscara no formulário, como na lista
