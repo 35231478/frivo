@@ -41,7 +41,7 @@ detalhe.
 | Resumo (concluir) | falta print | O "Trocar" do motivo sem equipamento tinha 20 px de altura | Média | **Corrigido:** 44 px de área de toque |
 | Despesas | falta print | Em "Lançar despesa", o botão "Lançar" nascia 135 px abaixo da tela, em 390 × 844 | Grande | **Corrigido:** o botão e o que falta ficam presos na base da folha |
 | Despesas e Pausar | falta print | Uma faixa de 20 px do formulário aparecia embaixo do botão preso na base | Pequena | **Corrigido:** a faixa fica coberta |
-| Despesas | falta print | "A empresa te reembolsa." | Pequena | **Corrigido:** "A empresa reembolsa." |
+| Despesas | falta print | "A empresa te reembolsa." | Pequena | **Corrigido:** "Reembolso pela empresa." |
 | Materiais | falta print | Aba própria com "Adicionar material"; ao concluir, "Confirmar o previsto" ou "Não usei material" | Pequena | Fica por decisão (material antes de concluir) |
 | Chat | Computador: comentários internos e externos numa aba da OS. Celular: falta print | A OS em andamento tinha ponto marrom; no Meu dia e na Agenda, o mesmo estado é verde | Média | **Corrigido:** verde em andamento e cinza pausada. Vale também na tela Conversas do escritório |
 | Chat | falta print | O colaborador fala com o escritório e com a equipe, nunca com o cliente | Pequena | Fica por decisão (o técnico não vê o contato do cliente) |
