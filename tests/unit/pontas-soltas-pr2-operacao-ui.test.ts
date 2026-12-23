@@ -137,7 +137,7 @@ describe("O6: ficha do cliente › Atendimento", () => {
     expect(texto()).not.toContain("Nenhuma ordem de serviço");
     expect($("[data-erro-lista]")).toBeTruthy();
     expect($("[data-tentar-de-novo]")).toBeNull();
-    act(() => root!.unmount()); caixa.remove();
+    act(() => root!.unmount()); caixa?.remove();
     responder(URL_OS, [OS]);
     await abrir();
     expect(pedidos.filter((p) => `${p.metodo} ${p.url}` === URL_OS)).toHaveLength(2);
