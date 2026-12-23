@@ -13,7 +13,7 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
-import { PDFDocument, PDFRawStream, decodePDFRawStream } from "pdf-lib";
+import { trechosDoPdf } from "./pdf-texto-util";
 import { permissoesTotais } from "@/lib/permissoes";
 import { lerXlsx } from "@/lib/folha/planilha";
 
@@ -140,17 +140,7 @@ async function montarVirada(prisma: any) {
 }
 
 /** O texto de um PDF do sistema, um pedaço por item */
-async function textosDoPdf(bytes: Uint8Array): Promise<string[]> {
-  const doc = await PDFDocument.load(bytes);
-  const saida: string[] = [];
-  for (const [, o] of doc.context.enumerateIndirectObjects()) {
-    if (!(o instanceof PDFRawStream)) continue;
-    let t = "";
-    try { t = Buffer.from(decodePDFRawStream(o).decode()).toString("latin1"); } catch { continue; }
-    for (const m of t.matchAll(/<([0-9A-Fa-f]+)>\s*Tj/g)) saida.push(Buffer.from(m[1], "hex").toString("latin1"));
-  }
-  return saida;
-}
+const textosDoPdf = trechosDoPdf;
 function lerZip(bytes: Uint8Array): Record<string, Buffer> {
   const b = Buffer.from(bytes);
   const saida: Record<string, Buffer> = {};
@@ -196,7 +186,7 @@ describe.skipIf(!URL_PG)("os números do resultado e do caixa em toda saída (Po
     const periodo = periodoDoEnvio("MENSAL", seguinte);
     expect(periodo.mes).toBe(mes);
     const quem = { empresaId: e, usuarioId: `u-${e}`, id: `u-${e}`, role: "ADMIN", permissoes: permissoesTotais() };
-    return gerarRelatorio(id, { empresaId: e, periodo, formato, empresa: { nome: "Clima", logo: null }, agora: HOJE[e], quem } as any);
+    return gerarRelatorio(id, { empresaId: e, periodo, formato, empresa: { nome: "Clima", cnpj: "", logo: null }, agora: HOJE[e], quem } as any);
   };
   /** A linha da planilha pelo rótulo (sem o recuo do nível) */
   const linhaDe = (t: unknown[][], rotulo: string) => {

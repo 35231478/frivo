@@ -82,18 +82,18 @@ describe("Imprimir (PDF)", () => {
   });
 
   it("o PDF abre, com o título, e pagina quando não cabe", async () => {
-    const um = await desenharRelacaoContas({ relacao, params: PARAMS, empresa: "Clima Fictício Ltda", geradoEm: "12/12/2026 às 12:00" });
+    const um = await desenharRelacaoContas({ relacao, params: PARAMS, empresa: { nome: "Clima Fictício Ltda", cnpj: "11222333000181" }, geradoEm: "12/12/2026 às 12:00" });
     const doc = await PDFDocument.load(um.pdf);
     expect(doc.getTitle()).toBe("Relação de contas a receber/pagar");
     expect(um.folhas).toBe(1);
     const muitas = montarRelacao(Array.from({ length: 120 }, (_, i) => p({ descricao: `Conta ${i}`, nome: `Pessoa ${i}`, aberto: 100 })), HOJE);
-    const varias = await desenharRelacaoContas({ relacao: muitas, params: PARAMS, empresa: "Clima Fictício Ltda", geradoEm: "12/12/2026 às 12:00" });
+    const varias = await desenharRelacaoContas({ relacao: muitas, params: PARAMS, empresa: { nome: "Clima Fictício Ltda", cnpj: "11222333000181" }, geradoEm: "12/12/2026 às 12:00" });
     expect(varias.folhas).toBeGreaterThan(1);
     expect((await PDFDocument.load(varias.pdf)).getPageCount()).toBe(varias.folhas);
   });
 
   it("sem conta, uma folha com o aviso", async () => {
-    const vazio = await desenharRelacaoContas({ relacao: montarRelacao([], HOJE), params: PARAMS, empresa: "X", geradoEm: "agora" });
+    const vazio = await desenharRelacaoContas({ relacao: montarRelacao([], HOJE), params: PARAMS, empresa: { nome: "X", cnpj: "" }, geradoEm: "agora" });
     expect(vazio.folhas).toBe(1);
   });
 });

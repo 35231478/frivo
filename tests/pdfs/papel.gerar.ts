@@ -96,6 +96,7 @@ const DOCS: Record<string, { pagina: string; props?: object; tabelas: (c: Caso) 
 
 describe("gera o papel", () => {
   mkdirSync(SAIDA, { recursive: true });
+  if (SO.length && !SO.some((d) => DOCS[d])) it.skip("nenhum destes foi pedido");
   for (const [doc, d] of Object.entries(DOCS)) for (const c of CASOS) {
     if (SO.length && !SO.includes(doc)) continue;
     it(`${doc} ${c.id}`, async () => {

@@ -68,7 +68,7 @@ const folhas = (pdf) => execFileSync("pdftotext", ["-bbox-layout", pdf, "-"], { 
 });
 /** Os títulos de seção e o cabeçalho das tabelas: nunca a última coisa da folha */
 const TITULO = /^(Serviços|Produtos|Despesas|Itens|Itens para cotação|Condições.*|Não incluso|Dados para pagamento|Observaç.*|Serviços incluídos|Equipamentos cobertos.*|Termo de referência|Prazo de atendimento|Aprovação|Cliente|Contratante|Fornecedor|CAPÍTULO \d+|Composição do BDI|Recebimentos|Objeto|Órgão|# Descrição.*|Descrição.*)$/;
-const TOTAL = /^(Subtotal |Total geral|Valor bruto|Valor líquido|Valor a pagar|Valor global|Total recebido|Total do período|Totais do período|Total$)/, LINHA = /^\d+$|^\d+ \S|^(# |Item )?descrição|^Lote \d+ · |^\d{2}\/\d{2}\/\d{4}$/i;
+const TOTAL = /^(Subtotal |Total geral|Valor bruto|Valor líquido|Valor a pagar|Valor global|Total recebido|Total do período|Totais do período|Resultado do período|Total$)/, LINHA = /^\d+$|^\d+ \S|^(# |Item )?descrição|^Lote \d+ · |^\d{2}\/\d{2}\/\d{4}$/i;
 let achados = 0;
 for (const f of daVez(".pdf")) {
   const pgs = folhas(path.join(SAIDA, f)), avisos = [];
@@ -81,8 +81,10 @@ for (const f of daVez(".pdf")) {
     const ordem = [...corpo].sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0), ultima = ordem.at(-1);
     if (ultima && i < pgs.length - 1) { const mesma = ordem.filter((l) => Math.abs(l.y0 - ultima.y0) < 3); if (TITULO.test(mesma[0].texto)) avisos.push(`folha ${i + 1} termina no título "${mesma[0].texto}"`); }
     if (i > 0 && i === pgs.length - 1 && /^[^\d]+\/[A-Z]{2}, \d+ de |^Para clareza/.test(ordem[0]?.texto ?? "")) avisos.push(`folha ${i + 1} só com a assinatura`);
-    const total = ordem.findIndex((l) => TOTAL.test(l.texto));
-    if (i > 0 && total >= 0 && !ordem.slice(0, total).some((l) => LINHA.test(l.texto) && l.x0 < 90)) avisos.push(`folha ${i + 1} com o total separado da última linha`);
+    const total = ordem.findIndex((l) => TOTAL.test(l.texto) && !(p.w > p.h && l.texto === "Total"));
+    // Na folha deitada (relatório em tabela), a linha é a que tem um valor
+    const ehLinha = (l) => (p.w > p.h ? /^-?[\d.]+,\d{2}$/.test(l.texto) && l.y0 < ordem[total].y0 - 3 : LINHA.test(l.texto) && l.x0 < 90);
+    if (i > 0 && total >= 0 && !ordem.slice(0, total).some(ehLinha)) avisos.push(`folha ${i + 1} com o total separado da última linha`);
     if (!p.linhas.some((l) => new RegExp(`Página ${i + 1} de ${pgs.length}`).test(l.texto))) avisos.push(`folha ${i + 1} sem "Página ${i + 1} de ${pgs.length}"`);
     if (p.linhas.some((l) => l.x0 < 0 || l.x1 > p.w + 0.5 || l.y1 > p.h)) avisos.push(`folha ${i + 1} com texto fora`);
   });
