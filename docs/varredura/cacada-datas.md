@@ -76,7 +76,7 @@ Rio Branco, UTC−5). Tudo rodou em base local, com dados fictícios.
 
 ## Ensaio da virada (servidor de produção local, relógio simulado)
 
-Resultado em `docs/varredura/robo/rotinas.md`: 168 verificações, nenhum achado. À base de demonstração foram somados um
+Resultado em `docs/varredura/robo/rotinas.md`: 360 verificações com os instantes de fevereiro, nenhum achado. À base de demonstração foram somados um
 contrato sem data de fim, um com faturamento automático no dia 1º, um pedido recorrente do dia 31 e uma conta que vence em 31/12.
 
 | Instante (Brasília) | Contas vencidas | Fatura de janeiro do contrato | Pedido recorrente do dia 31 |
@@ -85,6 +85,15 @@ contrato sem data de fim, um com faturamento automático no dia 1º, um pedido r
 | 1º/01 às 00h10 | 3 | sai 1 | não repete |
 | 1º/01 às 08h30 | 3 | não repete | não repete |
 | 02/01 às 08h30 | 3 | não repete | não repete |
+
+## Ensaio de fevereiro: o primeiro dia de uma empresa nova (02/02/2027)
+Servidor e PostgreSQL com o mesmo relógio, em nove instantes: 02/02 às 00:10, 08:00, 14:00, 21:30 e 23:55, 03/02 às 00:10, 28/02 às 23:50 e 01/03 às 00:10 e 08:30. Em cada um, as 16 rotinas duas vezes e 14 telas do escritório.
+- **Cadastro:** empresa, administrador, cliente, técnico, quatro contratos (dias 28, 29, 30 e 31) e contas criadas às 00:10 ficam em 02/02.
+- **Dia de campo:** o Meu dia mostra as três visitas de hoje. Às 21:30 a de 03/02 ainda não aparece, e a conta que vence em 02/02 consta como "Vence hoje".
+- **Virada:** a visita iniciada às 23:55 segue no app, no painel, na Linha do tempo e na Agenda às 00:10, e sai do app ao concluir.
+- **Vencimentos:** os quatro contratos vencem em 28/02 e voltam para 28, 29, 30 e 31/03. O aluguel do dia 31 segue 31/01, 28/02, 31/03, 30/04 e 31/05.
+- **Faturar o mês no dia 1º:** fevereiro é faturado uma vez só. A conta que venceria em 28/02 passa a vencer em 01/03, o dia da fatura, pela regra que não deixa a fatura nascer vencida.
+- **Não conferido:** a consulta de notas na prefeitura, porque a rede fica bloqueada no ensaio.
 
 ## Conferidos, sem defeito
 - Conta que vence em 31/12 só fica atrasada depois da meia-noite de Brasília.
