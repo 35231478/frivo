@@ -158,7 +158,7 @@ describe("as ações da tela em somente leitura", () => {
   });
   it("a nota de serviço fica com o PDF e o XML; sem reconsultar, reemitir, cancelar nem a origem", () => {
     const base = { status: "CONCLUIDO", temPdf: true, temXml: true, medicaoId: "m1", ordemServicoId: "os1" } as never;
-    expect(acoesDeLeitura(acoesDaNota(base))).toEqual({ origem: null, pdf: true, xml: true, reconsultar: false, cancelar: null, reemitir: null, excluir: false });
+    expect(acoesDeLeitura(acoesDaNota(base))).toEqual({ origem: null, contrato: null, pdf: true, xml: true, reconsultar: false, cancelar: null, reemitir: null, excluir: false, emitir: null, descartarRascunho: false });
   });
 });
 

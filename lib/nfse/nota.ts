@@ -478,6 +478,9 @@ export interface ResultadoConsulta {
   situacao: string;
   status: StatusNota | null;
   numero: string | null;
+  /** O recibo provisório (RPS) que virou a nota, quando o PlugNotas informa */
+  rpsNumero?: string | null;
+  rpsSerie?: string | null;
   codigoVerificacao: string | null;
   mensagem: string | null;
   pdf: string | null;
@@ -498,11 +501,17 @@ export function lerConsulta(corpo: unknown, ids: { id?: string | null; idIntegra
   const situacao = txt(n.situacao ?? n.status);
   const nfse = obj(n.nfse);
   const retorno = obj(n.retorno);
+  // No resumo da consulta, `numero` e `serie` são os do RPS (docs.plugnotas.com.br, "Consultar resumo da nota"); no padrão
+  // INFISC, `numero` é o da própria nota: ali o RPS fica vazio
+  const rps = obj(n.rps);
+  const infisc = /infisc/i.test(txt(n.padrao));
   return {
     id: txt(n.id) || null,
     situacao,
     status: statusDaSituacao(situacao),
     numero: txt(n.numeroNfse ?? n.numeroNFSe ?? nfse?.numero) || null,
+    rpsNumero: infisc ? null : txt(rps?.numero ?? n.numero) || null,
+    rpsSerie: infisc ? null : txt(rps?.serie ?? n.serie) || null,
     codigoVerificacao: txt(n.codigoVerificacao ?? nfse?.codigoVerificacao) || null,
     mensagem: txt(n.mensagem ?? n.motivo ?? retorno?.mensagem ?? retorno?.mensagemRetorno) || null,
     pdf: txt(n.pdf) || null,
