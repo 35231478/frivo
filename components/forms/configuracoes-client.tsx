@@ -236,7 +236,8 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
         <FormSection title="Logomarca">
           {/* A logo grava no Salvar do recorte: não arma o "Sair sem salvar?" */}
           <input ref={logoInputRef} type="file" accept="image/*" onChange={escolherLogo} className="hidden" data-sem-aviso />
-          <RecortarLogo arquivo={logoEscolhida} salvando={uploadingLogo} onCancelar={() => setLogoEscolhida(null)} onSalvar={(f) => void gravarLogo(f)} />
+          {/* Fora do espaçamento entre os blocos: a margem empurraria o fundo da janela */}
+          <div className="contents"><RecortarLogo arquivo={logoEscolhida} salvando={uploadingLogo} onCancelar={() => setLogoEscolhida(null)} onSalvar={(f) => void gravarLogo(f)} /></div>
           {logo ? (
             <div className="flex items-center gap-4">
               <img src={logo} alt="Logo" className="w-20 h-20 object-contain rounded-lg border border-surface-border bg-white p-1" />

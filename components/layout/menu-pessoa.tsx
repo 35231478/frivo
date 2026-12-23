@@ -21,7 +21,7 @@ export function MenuPessoa({ nome, email, avatarUrl }: { nome?: string | null; e
   return (
     <>
       <MenuAcoes rotulo="Menu do usuário" largura="min-w-52" dadosGatilho={{ "data-acao": "menu-pessoa" }}
-        classeGatilho="flex items-center gap-2.5 rounded-lg px-1.5 py-1 -mx-1.5 hover:bg-surface-alt text-left"
+        classeGatilho="flex items-center gap-2.5 rounded-lg px-1.5 py-1 -mx-1.5 -my-1 hover:bg-surface-alt text-left"
         gatilho={<>
           <span className="text-right hidden sm:block">
             <span className="block text-sm font-semibold text-ink leading-tight">{nome}</span>

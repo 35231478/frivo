@@ -23,7 +23,7 @@ export function LadosReceberPagar({ inicial, receber, pagar }: { inicial: LadoPa
       {receber && (
         <div className="mb-3">
           <MenuAcoes rotulo="Escolher o que ver" largura="min-w-48" dadosGatilho={{ "data-acao": "lado-painel" }}
-            classeGatilho="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-surface-border bg-white text-sm text-ink hover:bg-surface-alt"
+            classeGatilho="inline-flex items-center justify-between gap-1.5 min-w-[13.5rem] h-9 px-3 rounded-lg border border-surface-border bg-white text-sm text-ink hover:bg-surface-alt"
             gatilho={<>{ROTULO_LADO[lado]} <ChevronDown className="w-4 h-4" aria-hidden /></>}>
             {(fechar) => LADOS_PAINEL.map((l) => (
               <ItemMenu key={l} id={`lado-${l}`} icone={ICONE[l]} onClick={() => { fechar(); escolher(l); }}>

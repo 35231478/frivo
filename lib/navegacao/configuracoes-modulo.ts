@@ -18,9 +18,12 @@ export function moduloQueFecha(i: ItemConfig, desligados: ModulosDesligados | nu
 export const itensAbertos = (permissoes: Permissoes | null | undefined, role: string | undefined, desligados: ModulosDesligados | null): ItemConfig[] =>
   ITENS_CONFIGURACOES.filter((i) => podeVerItemConfig(i, permissoes, role) && moduloQueFecha(i, desligados) === null);
 
+/** Itens que só a página de Configurações confere no servidor se aparecem (Plano e assinatura): ficam fora da gaveta */
+const SO_NA_PAGINA = new Set(["assinatura"]);
+
 /** Os grupos com só esses itens; o grupo sem nenhum some */
 export function secoesAbertas(permissoes: Permissoes | null | undefined, role: string | undefined, desligados: ModulosDesligados | null): SecaoConfig[] {
-  const ids = new Set(itensAbertos(permissoes, role, desligados).map((i) => i.id));
+  const ids = new Set(itensAbertos(permissoes, role, desligados).map((i) => i.id).filter((id) => !SO_NA_PAGINA.has(id)));
   return SECOES_CONFIGURACOES
     .map((s) => ({ ...s, subgrupos: s.subgrupos.map((g) => ({ ...g, itens: g.itens.filter((i) => ids.has(i.id)) })).filter((g) => g.itens.length > 0) }))
     .filter((s) => s.subgrupos.length > 0);
