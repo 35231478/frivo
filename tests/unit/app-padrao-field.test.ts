@@ -90,6 +90,7 @@ describe("cores e lugar do botão", () => {
     const mais = inicio.slice(inicio.indexOf("data-botao-mais"), inicio.indexOf("<Plus"));
     expect(mais).toContain("w-12 h-12");
     expect(mais).not.toMatch(/fixed|sticky|bottom/);
+    expect(inicio).toMatch(/<h1 className="mr-auto [^"]*">Hoje/); // sem contagem (dia vazio), o + continua na direita
     expect(semComentario("components/tecnico/meu-dia.tsx")).toMatch(/<CabecalhoInicio [^\n]*<BotaoMais/);
     for (const f of arquivos("components/tecnico")) for (const b of semComentario(f).match(/<button\b[^>]*className="[^"]*"/g) ?? []) expect(b, f).not.toMatch(/className="[^"]*\bfixed\b/);
   });
