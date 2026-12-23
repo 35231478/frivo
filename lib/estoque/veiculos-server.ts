@@ -15,7 +15,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { arred } from "@/lib/estoque/regras";
-import { basesDoVeiculo, controlaEstoqueVeiculo, saldosDoVeiculo } from "@/lib/estoque/veiculo";
+import { basesDoVeiculo, controlaEstoqueVeiculo, entradasManuaisDoVeiculo, saldosDoVeiculo } from "@/lib/estoque/veiculo";
+import { manuaisComLocal } from "@/lib/estoque/locais-movimentos";
 
 export const ORIGEM_MANUAL = "MANUAL";
 export type SentidoTransferencia = "PARA_VEICULO" | "PARA_ALMOXARIFADO";
@@ -31,7 +32,7 @@ export interface VeiculoComEstoque {
 
 /** Os veículos da empresa (os inativos só se tiverem algum movimento), com o resumo do estoque de cada um */
 export async function veiculosComEstoque(empresaId: string): Promise<VeiculoComEstoque[]> {
-  const [veiculos, transf, usos, contagens] = await Promise.all([
+  const [veiculos, transf, usos, contagens, manuais] = await Promise.all([
     prisma.veiculo.findMany({
       where: { empresaId }, orderBy: { placa: "asc" },
       select: { id: true, placa: true, modelo: true, status: true, equipe: { select: { nome: true } } },
@@ -46,6 +47,7 @@ export async function veiculosComEstoque(empresaId: string): Promise<VeiculoComE
       where: { empresaId, situacao: "APROVADO", quantidade: { not: null }, contadoEm: { not: null }, contagem: { localTipo: "VEICULO", veiculoId: { not: null } } },
       select: { produtoId: true, contadoEm: true, contagem: { select: { veiculoId: true } } },
     }),
+    manuaisComLocal(prisma, empresaId, null),
   ]);
   const porVeiculo = new Map<string, { produtos: Set<string>; contados: Set<string>; ultimaContagem: Date | null; ultimoMovimento: Date | null }>();
   const dele = (id: string) => {
@@ -60,6 +62,7 @@ export async function veiculosComEstoque(empresaId: string): Promise<VeiculoComE
     r.ultimaContagem = maisRecente(r.ultimaContagem, i.contadoEm);
   }
   for (const t of transf) { const r = dele(t.veiculoId); r.produtos.add(t.produtoId); r.ultimoMovimento = maisRecente(r.ultimoMovimento, t._max.criadoEm); }
+  for (const m of manuais.veiculos) { const r = dele(m.localId); r.produtos.add(m.produtoId); r.ultimoMovimento = maisRecente(r.ultimoMovimento, m.data); }
   for (const u of usos) { const r = dele(u.veiculoId!); r.produtos.add(u.produtoId!); r.ultimoMovimento = maisRecente(r.ultimoMovimento, u._max.criadoEm); }
   return veiculos
     .filter((v) => v.status !== "INATIVO" || porVeiculo.has(v.id))
@@ -95,10 +98,11 @@ export async function estoqueDoVeiculo(empresaId: string, veiculoId: string) {
     select: { id: true, placa: true, modelo: true, status: true, equipe: { select: { nome: true } } },
   });
   if (!veiculo) return null;
-  const [bases, saldos, transf, usos, recentes] = await Promise.all([
+  const [bases, saldos, transferidos, manuais, usos, recentes] = await Promise.all([
     basesDoVeiculo(empresaId, veiculoId, null),
     saldosDoVeiculo(empresaId, veiculoId, null),
     prisma.estoqueTransferencia.findMany({ where: { empresaId, veiculoId }, select: { produtoId: true, quantidade: true, criadoEm: true } }),
+    entradasManuaisDoVeiculo(empresaId, veiculoId, null),
     prisma.atividadeMaterial.findMany({
       where: { empresaId, veiculoId, produtoId: { not: null }, removidoEm: null, osMaterialId: null },
       select: { produtoId: true, quantidade: true, criadoEm: true },
@@ -108,6 +112,7 @@ export async function estoqueDoVeiculo(empresaId: string, veiculoId: string) {
       select: { id: true, criadoEm: true, quantidade: true, origem: true, observacao: true, criadoPorId: true, produto: { select: { nome: true, unidade: true } } },
     }),
   ]);
+  const transf = [...transferidos, ...manuais];
   const ids = new Set<string>([...bases.keys(), ...transf.map((t) => t.produtoId), ...usos.map((u) => u.produtoId!)]);
   const [produtos, pessoas] = await Promise.all([
     prisma.produto.findMany({

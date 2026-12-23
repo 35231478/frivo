@@ -531,6 +531,9 @@ model Empresa {
   servicos                Servico[]
   servicoMateriaisEquipamento ServicoMaterialEquipamento[]
   estoqueTransferencias   EstoqueTransferencia[]
+  estoqueTransferenciasLocais EstoqueTransferenciaLocal[]
+  locaisEstoque           LocalEstoque[]
+  unidadesMedida          UnidadeMedida[]
   produtos                Produto[]
   kitsMaterial            KitMaterial[]
   movimentacoesEstoque    MovimentacaoEstoque[]
@@ -2924,6 +2927,7 @@ model Produto {
 
   empresa            Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   transferencias     EstoqueTransferencia[]
+  transferenciasLocais EstoqueTransferenciaLocal[]
   orcamentoItens     OrcamentoProduto[]
   medicaoItens       MedicaoItem[]
   pedidoItens        PedidoCompraItem[]
@@ -3077,7 +3081,7 @@ model MovimentacaoEstoque {
   refId         String?                   @map("ref_id")
   observacao    String?
   usuarioId     String?                   @map("usuario_id")
-  /// Futuro: estoque por local (veículo/almoxarifado). Ainda não usado.
+  /// Onde entrou ou saiu: um local (LocalEstoque) ou um veículo. Vazio = o local principal (sem FK)
   localId       String?                   @map("local_id")
   data          DateTime                  @default(now())
   criadoEm      DateTime                  @default(now()) @map("criado_em")
@@ -6631,6 +6635,8 @@ model EstoqueTransferencia {
   /// negativa = veículo → almoxarifado); vazio = o "Carregado" do "O que levar" (como sempre)
   origem         String?
   observacao     String?
+  /// O local de onde saiu para o veículo (ou para onde voltou), sem FK. Vazio = o local principal
+  localId        String?  @map("local_id")
   criadoPorId    String?  @map("criado_por_id")
   criadoEm       DateTime @default(now()) @map("criado_em")
 
@@ -6640,6 +6646,71 @@ model EstoqueTransferencia {
   @@index([empresaId, veiculoId, criadoEm])
   @@index([produtoId])
   @@map("estoque_transferencias")
+}
+
+/// Unidade de medida da empresa (Estoque, padrão Conta Azul). O produto grava a sigla (texto), sem FK: a unidade
+/// inativada sai das novas escolhas e o produto continua com ela. As da lista padrão nascem na primeira leitura.
+model UnidadeMedida {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  /// O que o produto grava e as listas mostram: "un", "kg", "m2"
+  sigla     String
+  nome      String
+  ativo     Boolean  @default(true)
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, sigla])
+  @@map("unidades_medida")
+}
+
+/// Local de estoque da empresa. Os veículos também são locais (lib/estoque/locais-server junta os dois). O saldo do
+/// produto continua um só (Produto.saldo); o de cada local é conta: o principal tem o que não está nos outros.
+model LocalEstoque {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  nome      String
+  descricao String?
+  /// O que a movimentação nova já traz escolhido, e onde entram e saem a compra, a venda e a OS
+  padrao    Boolean  @default(false)
+  /// Guarda o que não tem local escrito (tudo o que foi lançado antes dos locais). Nasce com a empresa e não troca
+  principal Boolean  @default(false)
+  ativo     Boolean  @default(true)
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa                      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  saidas  EstoqueTransferenciaLocal[]  @relation("TransferenciaDeLocal")
+  entradas EstoqueTransferenciaLocal[] @relation("TransferenciaParaLocal")
+
+  @@unique([empresaId, nome])
+  @@map("locais_estoque")
+}
+
+/// Transferência entre dois locais da empresa (o veículo segue em EstoqueTransferencia). O saldo da empresa não muda.
+model EstoqueTransferenciaLocal {
+  id          String   @id @default(cuid())
+  empresaId   String   @map("empresa_id")
+  produtoId   String   @map("produto_id")
+  deLocalId   String   @map("de_local_id")
+  paraLocalId String   @map("para_local_id")
+  /// Sempre positiva, na unidade do produto
+  quantidade  Decimal  @db.Decimal(12, 3)
+  data        DateTime @default(now())
+  observacao  String?
+  criadoPorId String?  @map("criado_por_id")
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  produto Produto      @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+  de      LocalEstoque @relation("TransferenciaDeLocal", fields: [deLocalId], references: [id], onDelete: NoAction)
+  para    LocalEstoque @relation("TransferenciaParaLocal", fields: [paraLocalId], references: [id], onDelete: NoAction)
+
+  @@index([empresaId, data])
+  @@index([produtoId])
+  @@index([deLocalId])
+  @@index([paraLocalId])
+  @@map("estoque_transferencias_locais")
 }
 
 /// Leva campo 05/12 (item 16) — MATERIAL PADRÃO POR EQUIPAMENTO de um serviço (cadastro do escritório). Ao concluir a
