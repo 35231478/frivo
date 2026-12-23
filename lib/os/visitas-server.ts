@@ -97,7 +97,7 @@ async function carregar(db: Db, osId: string, empresaId: string, atividadeId?: s
 }
 
 function bloqueioDe(c: Contexto): string | null {
-  if (OS_FECHADA.includes(c.os.status)) return c.os.status === "CANCELADA" ? "OS cancelada: não dá para planejar visitas." : "OS concluída: não dá para planejar visitas.";
+  if (OS_FECHADA.includes(c.os.status)) return c.os.status === "CANCELADA" ? "OS cancelada: visitas não podem ser planejadas." : "OS concluída: visitas não podem ser planejadas. Reabra a OS antes.";
   if (!c.plano && !c.origem) return MSG_SEM_ORIGEM;
   return null;
 }

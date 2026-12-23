@@ -15,7 +15,7 @@ import { competenciaAtual } from "@/lib/folha/lancamentos-server";
 
 export const metadata: Metadata = { title: "Dados financeiros do colaborador" };
 
-const AJUDA = "Remuneração, adicionais, horas extras, benefícios e descontos deste colaborador. Os encargos saem do modelo escolhido (os percentuais ficam em Encargos) e alimentam o custo-hora usado na margem da OS. Alterar aqui não muda mês já fechado.";
+const AJUDA = "Os encargos saem do modelo escolhido e alimentam o custo-hora da margem da OS. Alterar aqui não muda mês já fechado.";
 
 /**
  * Dados financeiros / Folha de um colaborador, pelo Financeiro — para quem tem "Custo de pessoal"

@@ -68,7 +68,7 @@ export function AtendimentoCliente({ clienteId, ativo }: { clienteId: string; at
         setCortadaEm(corte > 0 ? corte : null);
         setOrdens(d);
       } catch {
-        if (vivo) setErro("Erro de conexão: as ordens de serviço não foram carregadas.");
+        if (vivo) setErro("Sem conexão: as ordens de serviço não foram carregadas. Tente de novo.");
       }
     })();
     return () => { vivo = false; };

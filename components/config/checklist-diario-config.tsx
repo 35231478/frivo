@@ -62,7 +62,7 @@ export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGer
       const { desde: _desde, frequencia: _frequencia, ...editavel } = c;
       const r = await fetch("/api/checklist-diario/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(editavel) });
       const d = await r.json().catch(() => null);
-      if (!r.ok) { setErro(d?.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { setErro(d?.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setC(d);
       setGravadoAtivo(!!d.ativo);
       toast(d.ativo ? "Checklist obrigatório no app ligado." : "Configuração salva.");
@@ -75,7 +75,7 @@ export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGer
         <div>
           <h2 className="flex items-center gap-1 text-base font-semibold text-ink">
             Checklist obrigatório no app
-            <Dica rotulo="Checklist obrigatório no app" texto="Nos dias escolhidos, o app do colaborador abre no checklist do veículo padrão e libera depois dele (ou de “Hoje não vou usar o veículo”). Item com problema não trava: o checklist fica “Com alertas” e o sino avisa o gestor. Sem sinal, fica no aparelho e sobe quando o sinal voltar." />
+            <Dica rotulo="Checklist obrigatório no app" texto="Nos dias escolhidos, o app abre no checklist do veículo padrão (ou em “Hoje não vou usar o veículo”) antes de liberar o resto. Item com problema não trava: o checklist fica “Com alertas” e o sino avisa o gestor." />
           </h2>
           <p className="text-sm text-ink-muted" data-link-preenchidos>Os checklists enviados e o histórico de cada dia ficam em <Link href="/veiculos/checklist?aba=preenchidos" className="font-medium text-primary-700 hover:underline">Checklist de veículo</Link>.</p>
         </div>

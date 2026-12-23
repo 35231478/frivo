@@ -68,7 +68,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
     try {
       const r = await fetch(`/api/equipamentos/alteracoes-campo/${a.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível gravar.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast(`${ROTULO_SITUACAO[d.situacao as SituacaoAlteracao] ?? "Feito"}: ${a.rotulo} de ${a.equipamento.titulo}.`);
       router.refresh();
     } catch {
@@ -91,7 +91,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
     try {
       const r = await fetch("/api/equipamentos/mesmo-modelo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chave: g.chave, tipoEquipamentoId: t.tipoId }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível gravar.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast(`${d.alterados} ${d.alterados === 1 ? "equipamento passou" : "equipamentos passaram"} a ${t.tipoNome}.`);
       router.refresh();
     } catch {

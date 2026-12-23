@@ -50,7 +50,7 @@ export function PmocCancelarFuturas({ pmocId, nomePlano, contexto, apos, onFecha
       const n = d.canceladas?.length ?? 0;
       toast(`${n === 1 ? "1 OS cancelada" : `${n} OS canceladas`}.${d.travadas?.length ? ` ${d.travadas.length} ficaram (${d.travadas[0].motivo}).` : ""}`);
       onFechar(n);
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setEnviando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setEnviando(false); }
   }
 
   if (!dados || typeof document === "undefined") return null;

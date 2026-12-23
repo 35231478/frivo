@@ -66,7 +66,7 @@ export function WhatsappConfigClient() {
       const res = await fetch("/api/configuracoes/whatsapp", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (d.campo) setErros({ [d.campo]: d.erro }); else setMsg(d.erro ?? "Não foi possível salvar.");
+        if (d.campo) setErros({ [d.campo]: d.erro }); else setMsg(d.erro ?? "Não foi possível salvar. Tente de novo.");
         return;
       }
       aplicar(d.conta);
@@ -104,7 +104,7 @@ export function WhatsappConfigClient() {
       const d = await res.json().catch(() => ({}));
       if (res.ok) toast("Mensagem de teste enviada. Responda pelo celular para ver a conversa chegar.");
       else if (d.campo) setErros({ [d.campo]: d.erro });
-      else setMsg(d.erro ?? "Não foi possível enviar.");
+      else setMsg(d.erro ?? "Não foi possível enviar. Tente de novo.");
     } catch { setMsg("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
   }
 

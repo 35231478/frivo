@@ -193,7 +193,7 @@ export async function editarArt(empresaId: string, id: string, d: ArtInput, arqu
   const atual = await prisma.art.findFirst({ where: { id, empresaId }, select: { clienteId: true, _count: { select: { pmocs: true, orcamentos: true, itens: true } } } });
   if (!atual) throw new ErroArt("ART não encontrada.", 404);
   if (atual.clienteId !== d.clienteId && (atual._count.pmocs || atual._count.orcamentos || atual._count.itens)) {
-    throw new ErroArt("A ART já está ligada a contratos, locais, PMOC ou orçamentos deste cliente: não dá para trocar o cliente.", 409, { clienteId: "Não dá para trocar o cliente de uma ART em uso." });
+    throw new ErroArt("A ART já está ligada a contratos, locais, PMOC ou orçamentos deste cliente: o cliente não muda. Cadastre outra ART.", 409, { clienteId: "ART em uso: o cliente não muda. Cadastre outra ART." });
   }
   await conferirRefs(prisma, empresaId, d);
   await numeroLivre(prisma, empresaId, d.numero, id);

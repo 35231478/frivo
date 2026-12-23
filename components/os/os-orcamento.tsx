@@ -127,14 +127,14 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
       const res = await fetch(url, { headers: { "Content-Type": "application/json" }, ...init });
       const d = await res.json().catch(() => null);
       if (!res.ok) {
-        setErro(d?.erro ?? "Não foi possível gravar.");
+        setErro(d?.erro ?? "Não foi possível salvar. Tente de novo.");
         // Faltou o motivo do preço de tabela: o formulário passa a pedir
         if (d?.precoTabela && res.status === 400) setEdicao((a) => (a ? { ...a, pedeMotivo: true } : a));
         return null;
       }
       onMudou?.();
       return d;
-    } catch { setErro("Erro de conexão. Tente novamente."); return null; } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); return null; } finally { setSalvando(false); }
   }
   const corpo = (e: Edicao) => ({
     tipo: e.tipo, servicoId: e.servicoId, produtoId: e.produtoId, descricao: e.descricao.trim(), quantidade: e.quantidade, valorUnitario: e.valorUnitario,

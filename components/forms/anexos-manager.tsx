@@ -63,13 +63,13 @@ export function AnexosManager({ clienteId, base: baseProp, anexosIniciais, somen
       });
       if (!res.ok) {
         const err = await res.json();
-        setErro(err.erro ?? "Erro ao enviar arquivo.");
+        setErro(err.erro ?? "Não foi possível enviar o arquivo. Tente de novo.");
         return;
       }
       const novo = await res.json();
       setAnexos((prev) => [novo, ...prev]);
     } catch {
-      setErro("Erro de conexão ao enviar arquivo.");
+      setErro("Sem conexão: o arquivo não foi enviado. Tente de novo.");
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -77,13 +77,13 @@ export function AnexosManager({ clienteId, base: baseProp, anexosIniciais, somen
   }
 
   async function remover(id: string) {
-    if (!(await confirmar({ mensagem: "Excluir este anexo?", perigo: true, confirmarTexto: "Excluir" }))) return;
+    if (!(await confirmar({ titulo: "Excluir o anexo?", mensagem: "O arquivo sai do cadastro. Esta ação não pode ser desfeita.", perigo: true, confirmarTexto: "Excluir" }))) return;
     try {
       const res = await fetch(`${base}/${id}`, { method: "DELETE" });
-      if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao remover."); return; }
+      if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível remover. Tente de novo."); return; }
       setAnexos((prev) => prev.filter((a) => a.id !== id));
     } catch {
-      setErro("Erro de conexão.");
+      setErro("Sem conexão. Tente de novo.");
     }
   }
 

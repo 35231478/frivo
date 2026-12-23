@@ -308,7 +308,7 @@ describe("Editar: os anexos da conta", () => {
     expect(nomesNaLista(m)).toEqual(["pedido-4471.pdf", "foto.png"]);
 
     await clicar($(`${m} [data-remover-anexo="a1"]`));
-    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ mensagem: "Remover “pedido-4471.pdf” desta conta?", perigo: true }));
+    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ mensagem: "“pedido-4471.pdf” sai desta conta. Esta ação não pode ser desfeita.", perigo: true }));
     expect(chamadas.filter((c) => c.metodo === "DELETE").map((c) => c.url)).toEqual(["/api/contas-receber/cr1/anexos/a1"]);
     expect(nomesNaLista(m)).toEqual(["foto.png"]);
     expect(txt($(`${m} [data-aba="anexo"]`))).toBe("Anexo1");

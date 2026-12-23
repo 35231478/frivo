@@ -374,7 +374,7 @@ function precoDoItem(preco: PrecoLinha | null, item: { quantidade: Prisma.Decima
   if (preco.modo === "preco") return { precoVenda: arred2(preco.preco), margemVenda: null };
   const custo = converterItem(Number(item.quantidade), Number(item.valorUnitario), fator).custoUnitario;
   const valor = precoPorMargem(custo, preco.margem);
-  if (valor == null) throw new ErroNota(`${item.descricaoFornecedor}: sem custo nesta nota não dá para calcular pela margem — defina um preço fixo.`);
+  if (valor == null) throw new ErroNota(`${item.descricaoFornecedor}: sem custo nesta nota, o cálculo pela margem não é possível. Defina um preço fixo.`);
   return { precoVenda: valor, margemVenda: arred2(preco.margem) };
 }
 
@@ -623,7 +623,7 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
     for (const it of comPreco) {
       const margem = it.margemVenda == null ? null : Number(it.margemVenda);
       const preco = margem != null ? precoPorMargem(custoDoItem.get(it.id), margem) : Number(it.precoVenda);
-      if (preco == null || !(preco > 0)) throw new ErroNota(`${it.produto!.nome}: sem custo nesta nota não dá para calcular pela margem — defina um preço fixo.`);
+      if (preco == null || !(preco > 0)) throw new ErroNota(`${it.produto!.nome}: sem custo nesta nota, o cálculo pela margem não é possível. Defina um preço fixo.`);
       const ja = precosAplicados.find((p) => p.produtoId === it.produtoId);
       if (ja) {
         if (ja.preco !== preco || ja.margem !== margem) throw new ErroNota(`${it.produto!.nome} aparece em mais de um item com preços diferentes: deixe o preço de venda em um só.`);

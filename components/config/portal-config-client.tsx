@@ -61,7 +61,7 @@ export function PortalConfigClient() {
           preventivaToleranciaDias: tolerancia.trim() === "" ? 0 : Number(tolerancia),
         }),
       });
-      if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar.")); return; }
+      if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar. Tente de novo.")); return; }
       toast("Portal do cliente salvo.");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }

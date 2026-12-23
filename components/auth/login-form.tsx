@@ -119,7 +119,7 @@ export function LoginForm() {
       }
       router.push(callbackUrl);
       router.refresh();
-    } catch { errosCodigo.definirGeral("Erro de conexão."); errosCodigo.focar(); }
+    } catch { errosCodigo.definirGeral("Sem conexão. Tente de novo."); errosCodigo.focar(); }
     finally { setConferindoCodigo(false); }
   };
 

@@ -84,7 +84,7 @@ export function DoisFatores({ aoConcluir }: { aoConcluir?: () => void } = {}) {
       if (acao === "codigos") { setEtapa({ tipo: "codigos", codigos: dados.codigos }); return; }
       setEtapa(null);
       toast("Verificação em duas etapas desativada. O login volta a pedir só a senha.");
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }
     finally { setEnviando(false); }
   }
 
@@ -97,7 +97,7 @@ export function DoisFatores({ aoConcluir }: { aoConcluir?: () => void } = {}) {
       setEstado(dados.estado);
       setCodigo("");
       setEtapa({ tipo: "codigos", codigos: dados.codigos });
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }
     finally { setEnviando(false); }
   }
 

@@ -47,7 +47,7 @@ export function ImportarPlanilha() {
       if (!r.ok) { setErro(d.erro ?? "Não foi possível ler a planilha."); setEtapa(confirmar ? "previa" : "escolher"); return; }
       if (confirmar) { setResultado(d); setEtapa("feito"); } else { setAnalise(d.analise); setFiltro("todos"); setEtapa("previa"); }
     } catch {
-      setErro("Erro de conexão. Tente novamente.");
+      setErro("Sem conexão. Tente de novo.");
       setEtapa(confirmar ? "previa" : "escolher");
     }
   }

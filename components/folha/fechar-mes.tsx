@@ -39,7 +39,7 @@ async function fecharNoServidor(competencia: string, rotulo: string, jaFechado: 
     toast(`${rotulo} fechado: ${quantos}${detalhe} na foto do mês.`);
     return { erro: null, feito: true };
   } catch {
-    return { erro: "Erro de conexão.", feito: false };
+    return { erro: "Sem conexão. Tente de novo.", feito: false };
   }
 }
 

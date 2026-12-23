@@ -61,7 +61,7 @@ export function PainelOsDaConversa({ conversaId, clienteId, aoMudar }: {
     try {
       const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pedido) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(j.erro ?? "Não foi possível concluir.", "erro"); return false; }
+      if (!r.ok) { toast(j.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return false; }
       setPainel(j.painel); setForm(null); toast(aviso(j));
       await aoMudar();
       return true;

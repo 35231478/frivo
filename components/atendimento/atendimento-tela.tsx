@@ -289,7 +289,7 @@ function Conversa({ d, aoVoltar, aoMudar, aoMarcarNaoLida, aoAbrirPainel }: {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto: t }),
       });
       const j = await r.json().catch(() => null);
-      if (!r.ok) toast(j?.erro ?? "Não foi possível enviar.", "erro");
+      if (!r.ok) toast(j?.erro ?? "Não foi possível enviar. Tente de novo.", "erro");
       else setTexto("");
       await aoMudar();
     } catch { toast("Sem conexão: a mensagem não saiu.", "erro"); } finally { setEnviando(false); }

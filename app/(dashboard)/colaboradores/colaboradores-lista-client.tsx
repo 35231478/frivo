@@ -221,7 +221,7 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
               }),
             });
             const d = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(d.erro ?? "Erro ao cadastrar o colaborador.");
+            if (!res.ok) throw new Error(d.erro ?? "Não foi possível cadastrar o colaborador. Tente de novo.");
             return { value: d.id, label: d.nome };
           }}
           // Mostra quem acabou de ser cadastrado (senão ele poderia cair em outra página da lista)

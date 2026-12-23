@@ -38,7 +38,7 @@ import { condListaAFaturar } from "@/lib/financeiro/a-faturar";
 
 export const metadata: Metadata = { title: "Orçamentos" };
 
-const AJUDA = "Itens e valores, do rascunho à aprovação. Os contadores do período filtram a lista. Cancelar não apaga nada e o orçamento pode ser reaberto. Aprovado vira OS ou contrato na página do orçamento, em Gerar OS ou Gerar contrato.";
+const AJUDA = "Cancelar não exclui nada, e o orçamento pode ser reaberto. Aprovado vira OS ou contrato em Gerar OS ou Gerar contrato.";
 
 export default async function OrcamentosPage({
   searchParams,

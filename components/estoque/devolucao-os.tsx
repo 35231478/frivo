@@ -38,7 +38,7 @@ export function DevolucaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
       setDados(d.separacao);
       setMarcados(new Set((d.separacao.materiais as MaterialSeparacaoTela[]).filter((m) => m.aDevolver > 0).map((m) => m.id)));
       toast(d.avisos?.length ? `${rotulo}. ${d.avisos.join(" ")}` : rotulo, d.avisos?.length ? "info" : "sucesso");
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   async function confirmarDevolucao() {

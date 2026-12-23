@@ -38,7 +38,7 @@ async function gravarVinculo(url: string, method: "PUT" | "DELETE", corpo: unkno
     if (res.ok) return null;
     const d = await res.json().catch(() => null);
     return (d && typeof d.erro === "string" && d.erro) || reserva;
-  } catch { return "Erro de conexão: nada foi alterado."; }
+  } catch { return "Sem conexão: nada foi alterado. Tente de novo."; }
 }
 type Aba = "geral" | "checklist" | "formularios";
 
@@ -216,7 +216,7 @@ function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string
       const res = await fetch(`${base}/${row.id}`, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tipoOsId }),
       });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Erro ao atualizar."); atualizarLocal(chave, { tipoOsId: prev, tipoOs: tiposOs.find((t) => t.id === prev) ?? null }); }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível atualizar. Tente de novo."); atualizarLocal(chave, { tipoOsId: prev, tipoOs: tiposOs.find((t) => t.id === prev) ?? null }); }
     } else {
       // pending → cria o vínculo (precisa do tipo de OS)
       atualizarLocal(chave, { tipoOsId, tipoOs: to });
@@ -225,7 +225,7 @@ function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string
         body: JSON.stringify({ formularioTemplateId: row.formularioTemplateId, tipoOsId, obrigatorioConcluir: row.obrigatorioConcluir, obrigatorioImpedimento: row.obrigatorioImpedimento }),
       });
       const data = await res.json();
-      if (!res.ok) { setErro(data?.erro ?? "Erro ao vincular."); atualizarLocal(chave, { tipoOsId: "", tipoOs: null }); return; }
+      if (!res.ok) { setErro(data?.erro ?? "Não foi possível vincular. Tente de novo."); atualizarLocal(chave, { tipoOsId: "", tipoOs: null }); return; }
       setVinculos((v) => (v ?? []).map((x) => (keyOf(x) === chave ? data : x)));
     }
   }
