@@ -155,7 +155,7 @@ describe("Prazos: a tabela das OS", () => {
     for (const s of ["NO_PRAZO", "SEM_REGISTRO"]) expect(classe(s), s).toContain("pill-previsto");
     expect(classe("CAUSA_CLIENTE")).toContain("pill-acento");
     // o motivo da pausa vem na própria linha, sem o selo genérico de justificado
-    expect(txt($("[data-linha-cumprimento='CH-105'] [data-motivo-pausa]"))).toBe("· Acesso ao local negado");
+    expect(txt($("[data-linha-cumprimento='CH-105'] [data-motivo-pausa]"))).toBe("Acesso ao local negado");
     expect($("[data-linha-cumprimento='CH-105'] [data-atraso-justificado]")).toBeNull();
   });
 

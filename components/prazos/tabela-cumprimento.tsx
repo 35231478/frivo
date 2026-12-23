@@ -31,7 +31,7 @@ function Selo({ linha, prazo, motivo }: { linha: LinhaCumprimento; prazo: PrazoR
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5">
       <span className={cn(pilulaDaSituacao(s), "text-[11px] px-2")} data-situacao={s} data-estado={linha[prazo] ?? undefined}>{ROTULO_SITUACAO_PRAZO[s]}</span>
-      {ehPausa(linha[prazo]) && motivo && <span className="text-[11px] text-ink-muted" data-motivo-pausa>· {motivo}</span>}
+      {ehPausa(linha[prazo]) && motivo && <span className="text-[11px] text-ink-muted" data-motivo-pausa>{motivo}</span>}
     </span>
   );
 }
