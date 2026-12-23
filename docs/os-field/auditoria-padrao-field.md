@@ -277,7 +277,7 @@ Telas que apareciam só nos prints antigos. Mesma regra: nada de nome, número, 
 A lista completa está em `docs/os-field/diferencas-field.csv` (121 linhas). Regra do Edione: operacional como o Field,
 financeiro e vendas como o Conta Azul; o que o Frivo tem a mais e é útil continua.
 
-- **20**: a lista de OS abre com todas, da mais nova para a mais antiga. **76**: Orçamentos e vendas abre no mês atual.
+- **20**: a lista de OS abre com as criadas nos últimos 3 meses, sem as canceladas, da mais nova para a mais antiga (decisão corrigida em 23/12). **76**: Orçamentos e vendas abre no mês atual.
 - **14, 31, 61, 63, 72 e 85** ficam. **26**: territórios não entram. **92** fica (decidido no #778).
 - **49**: no escritório o comprovante é opcional, e a despesa sem ele ganha a etiqueta "Sem comprovante"; no app não muda.
 - **54**: uma lista só de anexos, com filtro e agrupamento por equipamento, sem a mesma foto em dois lugares.
@@ -289,7 +289,8 @@ Quem corrige: linhas 20 a 75 e 117 a 121, esta sessão; 1 a 19 e 90 a 116, a ses
 
 ### Lote F1 (linhas 20 a 24, 27, 28, 32 a 35, 53, 64 a 69, 71 e 73 a 75)
 
-- **Lista de OS**: abre com todas; Número, Tipo de OS, Cliente, Localização e Status primeiro; a tabela rola para o lado em
+- **Lista de OS**: abre com as criadas nos últimos 3 meses, sem as canceladas, da mais nova para a mais antiga (correção do
+  Edione em 23/12, pelo print dos filtros), com "Todo o período" a um clique. A busca e as filas olham todas. Número, Tipo de OS, Cliente, Localização e Status primeiro; a tabela rola para o lado em
   vez de sumir com colunas; Tipo e Localização ordenam; só o Número fica travado; setinha ao lado da caixa do cabeçalho.
 - **Filtros**: Tipo de OS com busca e várias escolhas; sem marcador cadastrado, o filtro não aparece; com um período
   escolhido, o aviso de que as pendentes de outra data não aparecem.

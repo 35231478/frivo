@@ -18,7 +18,7 @@
 17,Notificações,"Sino, favoritos","Estrela em cada aviso e aba ""Favoritas""",Não existe,detalhe,corrigir
 18,Notificações,"Sino, por dia","Avisos agrupados por ""Ontem"" e pela data",Sem data nenhuma,incomoda,corrigir
 19,Notificações,Central,"""Ir para a central de notificações"", com a tela completa","Só ""Ver pendências de hoje""; não há tela com os avisos passados",muda o trabalho,corrigir
-20,"Ordens de serviço, lista",Período,"Abre com todas as OS, de qualquer data",Abre só com o mês atual; a OS de outro mês não aparece até mudar o período,muda o trabalho,em PR #XXXX
+20,"Ordens de serviço, lista",Período,"Abre com as OS ativas criadas nos últimos três meses, da mais nova para a mais antiga",Abre só com o mês atual; a OS de outro mês não aparece até mudar o período,muda o trabalho,em PR #XXXX
 21,"Ordens de serviço, lista",Ordem das colunas,"Identificador, Tipo, Cliente, Localização","Número, Cliente, Status, Tipo de OS, Abertura, Prevista, Prioridade, Equipe",incomoda,em PR #XXXX
 22,"Ordens de serviço, lista",Coluna Localização,À vista logo depois do Cliente,"Some sozinha a 1440 por falta de espaço, sem aviso",muda o trabalho,em PR #XXXX
 23,"Ordens de serviço, lista",Coluna Responsável,Rolagem para o lado mostra as colunas que não cabem,"Colunas ligadas saem da tabela quando falta espaço (Responsável, Localização, Prevista e Abertura)",incomoda,em PR #XXXX

@@ -211,9 +211,14 @@ describe("lista de OS: barra enxuta", () => {
     expect(ultimaUrl()).toBe("/ordens?");
   });
 
-  it("por padrão todas (linha 20, como no Field); com o mês, as setas ligadas; T vai para hoje; ← › andam o dia; a barra tem a busca e 'Mais filtros' fechado", async () => {
+  it("por padrão as criadas nos últimos 3 meses (linha 20, como no Field), com Todo o período a um clique; com o mês, as setas ligadas; T vai para hoje; ← › andam o dia; a barra tem a busca e 'Mais filtros' fechado", async () => {
     await montar("", [OS1]);
+    expect(txt($("[data-mes-rotulo]"))).toBe("Criadas nos últimos 3 meses");
+    await clicar($("[data-ver-todo-periodo]"));
+    expect(ultimaUrl()).toBe("/ordens?periodo=todos");
+    await montar("periodo=todos", [OS1]);
     expect(txt($("[data-mes-rotulo]"))).toBe("Todo o período");
+    expect($("[data-ver-todo-periodo]")).toBeNull();
     expect(txt($('th[aria-sort="descending"]'))).toContain("Abertura"); // da mais nova para a mais antiga
     await montar("mes=2026-11");
     expect(txt($("[data-mes-rotulo]"))).toBe("Novembro de 2026");
