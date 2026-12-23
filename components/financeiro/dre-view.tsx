@@ -67,7 +67,7 @@ export function DreView(p: DreViewProps) {
   const celulas = (valores: ValoresDre, chave: string, destaque?: boolean) => colunas.map((c) => (
     <Fragment key={`${chave}-${c.i}`}>
       <td className={cn("px-3 py-1.5 text-right tabular-nums whitespace-nowrap border-l border-surface-border", destaque && valores[c.i] < 0 && "text-atrasado", c.i === 12 && "bg-surface-alt/60")}
-        data-mes={c.i} data-valor-dre>
+        data-mes={c.i} data-valor-dre data-total-preso={c.i === 12 ? "" : undefined}>
         {valores[c.i] ? valorSemMoeda(valores[c.i]) : "–"}
       </td>
       {av && <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-xs text-ink-muted" data-av>{pct(analiseVertical(valores[c.i], p.receitaBruta[c.i]))}</td>}
@@ -170,7 +170,7 @@ export function DreView(p: DreViewProps) {
                 <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 min-w-[260px]">Descrição</th>
                 {colunas.map((c) => (
                   <Fragment key={c.i}>
-                    <th className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap" data-coluna-mes={c.i}>{c.rotulo}</th>
+                    <th className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap" data-coluna-mes={c.i} data-total-preso={c.i === 12 ? "" : undefined}>{c.rotulo}</th>
                     {av && <th className="text-right font-medium px-2 py-2 whitespace-nowrap">AV%</th>}
                     {ah && <th className="text-right font-medium px-2 py-2 whitespace-nowrap">AH%</th>}
                   </Fragment>
