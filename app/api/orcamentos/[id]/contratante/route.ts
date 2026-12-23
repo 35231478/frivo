@@ -25,7 +25,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   let contratanteId = corpo.data.contratanteId;
   if (escolha.marca) {
     const o = await prisma.orcamento.findFirst({ where: { id, empresaId: u.empresaId }, select: { clienteId: true } });
-    if (!o) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+    if (!o) return NextResponse.json({ erro: "Orçamento não encontrado. Atualize a página." }, { status: 404 });
     if (escolha.paraConferir && escolha.paraConferir === o.clienteId) return NextResponse.json({ erro: "O contratante é outro cliente, não o próprio." }, { status: 400 });
     const g = await escolha.gravar();
     if (!g.ok) return g.resposta;

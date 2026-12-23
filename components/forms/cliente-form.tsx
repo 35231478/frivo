@@ -428,7 +428,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       if (res.status === 409) {
         const r = await res.clone().json().catch(() => ({}));
         if (r?.precisaConfirmar) {
-          const sim = await confirmar({ titulo: "Tirar a etiqueta", mensagem: (r.avisos ?? [r.erro]).join("\n"), confirmarTexto: "Tirar mesmo assim", perigo: true });
+          const sim = await confirmar({ titulo: "Desmarcar etiqueta", mensagem: (r.avisos ?? [r.erro]).join("\n"), confirmarTexto: "Desmarcar mesmo assim", perigo: true });
           if (!sim) return;
           payload.confirmarPerfil = true;
           res = await enviar();
@@ -438,7 +438,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       if (!res.ok) {
         const r = await res.json().catch(() => ({}));
         if (r?.existente) setAchado(r.existente);
-        erros.erroDaApi(r, "Erro ao salvar o cadastro."); return;
+        erros.erroDaApi(r, "Não foi possível salvar o cadastro. Tente de novo."); return;
       }
       const saved = await res.json().catch(() => ({}));
       // Frente F, item 5: ligou ao fornecedor que já existia, criou, desligou ou recusou: a pessoa fica sabendo
@@ -495,12 +495,12 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
         body: JSON.stringify({ nome: v.nome, tipoPessoa: v.tipoPessoa, cpfCnpj: v.cpfCnpj ?? "", telefone: v.telefone, email: v.email, observacoes: v.observacoes }),
       });
       const r = await res.json().catch(() => ({}));
-      if (!res.ok) { if (r?.existente) setAchado(r.existente); erros.erroDaApi(r, "Erro ao salvar o cadastro."); return; }
+      if (!res.ok) { if (r?.existente) setAchado(r.existente); erros.erroDaApi(r, "Não foi possível salvar o cadastro. Tente de novo."); return; }
       marcarFormularioSalvo();
       toast("Cadastro salvo.");
       if (continuar) { if (avulso) router.refresh(); else window.location.assign(r.href); }
       else window.location.assign("/clientes?perfil=fornecedores");
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); }
     finally { setEnviandoFornecedor(false); }
   }
 

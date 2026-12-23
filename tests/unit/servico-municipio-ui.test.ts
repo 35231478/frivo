@@ -89,11 +89,11 @@ describe("Impostos por cidade de prestação (cadastro do serviço)", () => {
     expect(chamadas.find((c) => c.metodo === "PUT")!.url).toBe("/api/servicos/s1/municipios/r1");
 
     await clicar($("[data-tirar-cidade-servico]"));
-    expect(txt($("[data-confirmacao]"))).toContain("Tirar Anápolis/GO deste serviço?");
+    expect(txt($("[data-confirmacao]"))).toContain("Remover Anápolis/GO deste serviço?");
     await clicar([...document.querySelectorAll("[data-confirmacao] button")].find((b) => txt(b) === "Cancelar"));
     expect(chamadas.some((c) => c.metodo === "DELETE")).toBe(false);
     await clicar($("[data-tirar-cidade-servico]"));
-    await clicar([...document.querySelectorAll("[data-confirmacao] button")].find((b) => txt(b) === "Tirar do serviço"));
+    await clicar([...document.querySelectorAll("[data-confirmacao] button")].find((b) => txt(b) === "Remover do serviço"));
     expect(chamadas.find((c) => c.metodo === "DELETE")!.url).toBe("/api/servicos/s1/municipios/r1");
   });
 });

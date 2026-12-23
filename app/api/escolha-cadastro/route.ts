@@ -14,11 +14,11 @@ export const LER_PAPEL_CLIENTE: [string, Acao][] = [["clientes", "visualizar"], 
 
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if (!session?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  if (!session?.user) return NextResponse.json({ erro: "Sessão encerrada. Entre de novo." }, { status: 401 });
   const u = session.user;
   const sp = new URL(req.url).searchParams;
   const papel = sp.get("papel") === "fornecedor" ? "fornecedor" : "cliente";
   const ler = papel === "cliente" ? LER_PAPEL_CLIENTE : (CADASTROS.fornecedores.permissoes.listar ?? []);
-  if (!ler.some(([m, a]) => pode(u.permissoes, m, a as Acao, u.role))) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  if (!ler.some(([m, a]) => pode(u.permissoes, m, a as Acao, u.role))) return NextResponse.json({ erro: "Sem permissão para esta ação. Fale com o administrador." }, { status: 403 });
   return NextResponse.json(await opcoesDeEscolha(u.empresaId, papel, permiteDoUsuario(u), sp.get("atual")));
 }
