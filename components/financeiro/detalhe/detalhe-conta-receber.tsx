@@ -132,7 +132,7 @@ export function acoesDoDetalhe(d: DetalheConta): ContaAcoes {
     valorPerda: d.valorPerda ?? d.perda?.valor ?? null,
     renegociacao: !!d.renegociacao, renegociadaEmNumero: d.renegociadaEm?.numero ?? null,
     rateio: temRateio(d.rateio) ? d.rateio! : null,
-    valorBruto: d.valorBruto ?? null,
+    valorBruto: d.valorBruto ?? null, mesFechado: d.mesFechado ?? null,
   };
 }
 
@@ -229,8 +229,8 @@ export function DetalheContaReceber({ id, onFechar, onAbrirConta, contaDaLista, 
   const cad = useCadastro("categorias-financeiras", categorias as unknown as ItemCadastro[] | undefined);
   const listaCategorias = (categorias ?? (cad.itens as unknown as Categoria[]));
 
-  // A linha da lista não traz a retenção na fonte: vem do detalhe (trava o valor no Editar)
-  const conta: ContaAcoes | null = d ? (contaDaLista && contaDaLista.id === d.id ? { ...contaDaLista, valorBruto: d.valorBruto ?? null, centroCustoNome: d.centroCusto?.nome ?? null } : acoesDoDetalhe(d)) : null;
+  // A linha da lista não traz a retenção na fonte (trava o valor no Editar) nem o mês fechado: vêm do detalhe
+  const conta: ContaAcoes | null = d ? (contaDaLista && contaDaLista.id === d.id ? { ...contaDaLista, valorBruto: d.valorBruto ?? null, centroCustoNome: d.centroCusto?.nome ?? null, mesFechado: d.mesFechado ?? null } : acoesDoDetalhe(d)) : null;
   const alterada = useCallback(() => { recarregar(); onAlterada?.(); }, [recarregar, onAlterada]);
   const controle = painel !== undefined && onAbrirPainel && onFecharPainel ? { atual: painel, abrir: onAbrirPainel, fechar: onFecharPainel } : undefined;
   const lancamento = d ? dadosDoLancamento(d, podeEditar) : null;

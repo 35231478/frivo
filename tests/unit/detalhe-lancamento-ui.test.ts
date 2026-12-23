@@ -388,6 +388,13 @@ describe("Ações ▾ da linha, por situação", () => {
 });
 
 describe("rodapé: Voltar | Editar ou Outras ações | a ação principal", () => {
+  it("F5-4: a receita de um mês fechado avisa também dentro do Editar", async () => {
+    respostas["GET /api/contas-receber/cr1"] = { status: 200, corpo: { ...DETALHE, mesFechado: "2026-11" } };
+    await tela({ filtros: { conta: "cr1" } });
+    await clicar($("[data-rodape-detalhe] [data-detalhes-editar]"));
+    expect($("[data-editar-conta] [data-aviso-mes-fechado]")?.textContent).toContain("Novembro de 2026 está fechado");
+  });
+
   it("em aberto: Editar + Informar recebimento; recebida: Editar + Emitir recibo (nova aba)", async () => {
     await tela({ filtros: { conta: "cr1" } });
     const rodape = "[data-rodape-detalhe]";

@@ -3,6 +3,7 @@
  *  - F5-1: "Esta e as próximas em aberto" na despesa que se repete não recua o vencimento das próximas.
  *  - F5-2: devolver ao fornecedor abate a parcela e leva o rateio dela junto.
  *  - F5-3: renegociar leva o rateio (ou as categorias diferentes) das originais para a conta nova.
+ *  - F5-4: o Editar avisa que o mês está fechado antes de a pessoa preencher.
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/cacada-financeiro5-pg
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -185,5 +186,18 @@ describe.skipIf(!URL_PG)("Caçada do financeiro 5 (PostgreSQL real)", () => {
       expect(await rateioDe(igual.json.id)).toEqual([]);
       expect((await prisma.contaReceber.findUnique({ where: { id: igual.json.id } })).categoriaId).toBe("Instalação");
     });
+  });
+
+  it("F5-4: os dados do Editar da despesa dizem o mês fechado; reaberto, não", async () => {
+    await prisma.contaPagar.create({ data: { id: "nov", empresaId: "e1", numero: "CP-NOV", fornecedor: "Posto", descricao: "Combustível", valorTotal: 80, saldoRestante: 80, status: "VENCIDO", dataVencimento: new Date("2026-11-20") } });
+    const { mudarFechamento } = await import("@/lib/financeiro/mes-fechado-server");
+    const { dadosDoEditarPagar } = await import("@/lib/financeiro/conta-pagar-editar-server");
+    const mes = async () => { const r = await dadosDoEditarPagar("e1", "nov", { permissoes: permissoesTotais() }); return "conta" in r ? r.conta.mesFechado : r.erro; };
+    expect(await mes()).toBeNull();
+    await mudarFechamento({ empresaId: "e1", mes: "2026-11", acao: "FECHAR", usuarioId: "uA", usuarioNome: "Ana" });
+    expect(await mes()).toBe("2026-11");
+    vi.setSystemTime(new Date(AGORA.getTime() + 60_000));
+    await mudarFechamento({ empresaId: "e1", mes: "2026-11", acao: "REABRIR", motivo: "Ajuste", usuarioId: "uA", usuarioNome: "Ana" });
+    expect(await mes()).toBeNull();
   });
 });
