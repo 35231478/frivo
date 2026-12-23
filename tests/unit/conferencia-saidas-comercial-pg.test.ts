@@ -205,10 +205,13 @@ describe.skipIf(!URL_PG)("Números que saem do sistema: orçamentos e contratos 
     // 1.234,56 × 1,055 = 1.302,4608 → 1.302,46. No ano: 15.629,52
     const rj = await chamar("contratos/[id]/reajuste", "POST", { acao: "APLICAR", ano: 2026, valorEsperado: 1234.56 }, { id: mensal });
     expect(rj.status, rj.texto).toBe(200);
-    const lista = texto(await abrir("(dashboard)/contratos"));
+    const lista = texto(await abrir("(dashboard)/contratos", {}, { status: "TODOS" }));
     // Ativos: 1.302,46 + 333,33 = 1.635,79 por mês. Todos, com os 3,30 do suspenso: 1.639,09 por mês e
     // 15.629,52 + 4.000,00 + 39,60 = 19.669,12 por ano
     for (const v of ["1.302,46", "1.000,00 a cada 3 meses", "1.635,79", "1.639,09", "19.669,12"]) expect(lista, v).toContain(v);
+    // Sem situação na URL a lista abre em Ativos: a soma do ano sai sem o suspenso (15.629,52 + 4.000,00)
+    const ativos = texto(await abrir("(dashboard)/contratos"));
+    expect(ativos).toContain("19.629,52"); expect(ativos).not.toContain("CT-QTD");
     const ficha = texto(await abrir("(dashboard)/contratos/[id]", { id: mensal }));
     expect(ficha).toContain("1.302,46");
     expect(ficha).toContain("01/12/2025"); expect(ficha).toContain("30/11/2027");
