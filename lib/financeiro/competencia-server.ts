@@ -75,7 +75,7 @@ async function encargosDasBaixas(empresaId: string, periodo: Periodo, db: Db): P
       });
     }
   };
-  const cliente = (c: { cliente: { nome: string; nomeFantasia: string | null } }) => c.cliente.nomeFantasia ?? c.cliente.nome;
+  const cliente = (c: { cliente: { nome: string; nomeFantasia: string | null } | null }) => c.cliente?.nomeFantasia ?? c.cliente?.nome ?? "";
   for (const r of recebimentos) juntar("receber", r.contaReceber, cliente(r.contaReceber), r.id, chaveDiaCivil(r.data), encargosDoRecebimento(r));
   for (const p of pagamentos) juntar("pagar", p.contaPagar, fornecedorDaConta(p.contaPagar).nome, p.id, chaveDiaCivil(p.dataPagamento), encargosDoPagamento(p));
   for (const c of renegociacoes) juntar("receber", c, cliente(c), c.id, chaveDiaBR(c.criadoEm), encargosDaRenegociacao(c));

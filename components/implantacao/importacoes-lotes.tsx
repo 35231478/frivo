@@ -95,7 +95,7 @@ export function ImportacoesLotes({ lotes, compacto = false, tabela = false, semD
   }
 
   const janela = (
-    <JanelaDoLote aberto={aberto} previa={previa} carregando={carregando} desfazendo={desfazendo} erro={erro} fechar={fechar} desfazer={desfazer} />
+    <JanelaDoLote aberto={aberto} previa={previa} carregando={carregando} desfazendo={desfazendo} faltam={faltam} erro={erro} fechar={fechar} desfazer={desfazer} />
   );
   if (tabela) return <TabelaDeArquivos lotes={lotes} onVer={semDesfazer ? undefined : abrir}>{janela}</TabelaDeArquivos>;
   if (compacto && lotes.length === 0) return null;
@@ -183,8 +183,8 @@ function TabelaDeArquivos({ lotes, onVer, children }: { lotes: LoteLista[]; onVe
 }
 
 /** O que sai, o que fica e o motivo, antes de desfazer */
-function JanelaDoLote({ aberto, previa, carregando, desfazendo, erro, fechar, desfazer }: {
-  aberto: LoteLista | null; previa: PreviaDesfazer | null; carregando: boolean; desfazendo: boolean; erro: string; fechar: () => void; desfazer: () => void;
+function JanelaDoLote({ aberto, previa, carregando, desfazendo, faltam, erro, fechar, desfazer }: {
+  aberto: LoteLista | null; previa: PreviaDesfazer | null; carregando: boolean; desfazendo: boolean; faltam: number | null; erro: string; fechar: () => void; desfazer: () => void;
 }) {
   return (
       <Modal aberto={!!aberto} onFechar={fechar} titulo={aberto ? `Importação de ${nomePlanilha(aberto.entidade).toLowerCase()}` : ""} tamanho="lg">
