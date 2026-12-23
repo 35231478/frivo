@@ -89,6 +89,7 @@ describe.skipIf(!URL_PG)("Gerar OS a partir do orçamento aprovado (PostgreSQL r
       { id: "u2", empresaId: "e2", nome: "Beto", email: "b@x.com", senha: "x" },
     ] });
     await prisma.tecnico.create({ data: { id: "t1", empresaId: "e1", nome: "João Silva", cpf: "11122233344", telefone: "11999990000" } });
+    await prisma.tipoOs.create({ data: { id: "tp1", empresaId: "e1", nome: "Corretiva", colaboradoresCompetentes: { connect: { id: "t1" } } } });
     await prisma.cliente.createMany({ data: [
       { id: "c1", empresaId: "e1", nome: "Hospital Santa Luzia", cpfCnpj: "11222333000181" },
       { id: "cX", empresaId: "e2", nome: "Cliente da outra", cpfCnpj: "11222333000343" },
@@ -268,7 +269,7 @@ describe.skipIf(!URL_PG)("Gerar OS a partir do orçamento aprovado (PostgreSQL r
     // a última gerada (formato novo OS-N): maior sequencial depois do último hífen
     const seqDe = (n: string) => Number(n.split("-").pop());
     const ultima = (await prisma.ordemServico.findMany({ where: { empresaId: "e1" }, select: { numero: true } })).reduce((m: any, o: any) => (seqDe(o.numero) > seqDe(m.numero) ? o : m));
-    const r = await criar({ clienteId: "c1", descricao: "Visita", prioridade: "NORMAL", execucao: { ...EXEC, titulo: "Visita técnica" } });
+    const r = await criar({ clienteId: "c1", descricao: "Visita", prioridade: "NORMAL", execucao: { ...EXEC, tipoOsId: "tp1", titulo: "Visita técnica" } });
     expect(r.status).toBe(201);
     const os = await prisma.ordemServico.findUnique({ where: { id: r.json.id }, include: { atividades: true } });
     expect(seqDe(os.numero)).toBe(seqDe(ultima.numero) + 1);

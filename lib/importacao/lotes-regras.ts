@@ -110,6 +110,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   municipios: "impostos por cidade",
   // Importações (#1291): o arquivo da fila que virou esta despesa
   documentosImportados: "arquivos importados",
+  // Os marcadores do cliente (field, linha 137): marcado depois da importação, o cadastro já está em uso
+  marcadores: "marcadores",
   unidades: "unidades", contratos: "contratos", documentacaoEnvios: "envios de documentação", ordensServico: "ordens de serviço",
   anexos: "anexos", contatosCliente: "contatos", comunicacaoPreferencias: "preferências de comunicação", interacoes: "interações",
   orcamentos: "orçamentos", orcamentosContratados: "orçamentos como contratante", pedidosCliente: "pedidos do cliente", medicoes: "medições", contasReceber: "contas a receber", notasFiscais: "notas fiscais", pmocs: "PMOC",

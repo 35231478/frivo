@@ -63,7 +63,7 @@ export function observacaoDoCartao(obs: string | null | undefined): { texto: str
 export const FILTROS_SITUACAO = [
   { valor: "", rotulo: "Todas as situações" },
   { valor: "AGENDADA", rotulo: "Agendadas" },
-  { valor: "EM_ANDAMENTO", rotulo: "Em execução" },
+  { valor: "EM_ANDAMENTO", rotulo: "Em andamento" },
   { valor: "CONCLUIDA", rotulo: "Concluídas" },
   { valor: "CANCELADA", rotulo: "Canceladas" },
   { valor: "ARQUIVADAS", rotulo: "Arquivadas" },

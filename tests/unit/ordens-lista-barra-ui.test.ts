@@ -59,7 +59,7 @@ describe("lista de OS: barra enxuta", () => {
     expect($("table[data-tabela-planilha]")).not.toBeNull();
     expect(txt($('th[aria-sort="descending"]'))).toContain("Abertura");
     // Status logo depois do cliente (o estágio é o que se olha primeiro); Prazo não ordena e fica escondida por padrão
-    expect($$("[data-ordenar]").map((b) => b.getAttribute("data-ordenar"))).toEqual(["numero", "cliente", "status", "criadoEm", "previsaoConclusao", "prioridade"]);
+    expect($$("[data-ordenar]").map((b) => b.getAttribute("data-ordenar"))).toEqual(["numero", "tipo", "cliente", "localizacao", "status", "criadoEm", "previsaoConclusao", "prioridade"]);
     await clicar($('[data-ordenar="numero"]'));
     expect(ultimaUrl()).toBe("/ordens?sort=numero&dir=desc");
     const numero = $('tr[data-linha="os1"] td[data-celula="numero"] a')!;
@@ -164,17 +164,15 @@ describe("lista de OS: barra enxuta", () => {
     await clicar($("[data-abrir-filtros]"));
     // os dois filtros de prazo têm cada um o seu nome
     expect([txt($("[data-cartao-filtro=prazo] h3")), txt($("[data-cartao-filtro=atendimento] h3"))]).toEqual(["Prazo de execução", "Prazo de atendimento"]);
-    const sel = $<HTMLSelectElement>("select[aria-label='Prazo de atendimento']")!;
-    expect([...sel.options].map((o) => [o.value, o.textContent])).toEqual([["", "Todos"], ["vencendo", "Vencendo"], ["estourado", "Estourado"]]);
-    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(sel, "estourado"); sel.dispatchEvent(new Event("change", { bubbles: true })); });
-    await esperar();
+    expect($$("[data-filtro-atendimento]").map((o) => [o.getAttribute("data-filtro-atendimento"), txt(o)])).toEqual([["vencendo", "Vencendo"], ["estourado", "Estourado"]]);
+    await clicar($('[data-filtro-atendimento="estourado"]'));
     expect(ultimaUrl()).toBe("/ordens?atendimento=estourado");
     // chegando pelo sino (?atendimento=vencendo): o filtro já aparece ligado, conta como ativo e "Limpar filtros" o tira
     await montar("atendimento=vencendo");
     expect(txt($("[data-filtros-ativos]"))).toBe("1");
     await clicar($("[data-abrir-filtros]"));
     expect($$("[data-cartao-filtro][data-ligado]").map((c) => c.getAttribute("data-cartao-filtro"))).toEqual(["atendimento"]);
-    expect($<HTMLSelectElement>("select[aria-label='Prazo de atendimento']")!.value).toBe("vencendo");
+    expect($('[data-filtro-atendimento="vencendo"]')!.getAttribute("aria-pressed")).toBe("true");
     await clicar($("[data-limpar-filtros]"));
     expect(ultimaUrl()).toBe("/ordens?");
     // lista vazia só com este filtro ligado (o sino trouxe, mas alguém já resolveu): o "Limpar filtros" do estado vazio aparece e tira o filtro
@@ -192,17 +190,18 @@ describe("lista de OS: barra enxuta", () => {
   it("filtro Prazo na gaveta Filtros: atrasadas, vencem hoje e com atraso justificado vão para a URL (?prazo=) e contam como filtro ativo", async () => {
     await montar();
     await clicar($("[data-abrir-filtros]"));
-    const sel = $<HTMLSelectElement>("select[aria-label='Prazo de execução']")!;
-    expect([...sel.options].map((o) => [o.value, o.textContent])).toEqual([["", "Todos"], ["atrasadas", "Atrasadas"], ["hoje", "Vencem hoje"], ["justificadas", "Com atraso justificado"]]);
-    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(sel, "atrasadas"); sel.dispatchEvent(new Event("change", { bubbles: true })); });
-    await esperar();
+    // F3: várias situações de uma vez, como no Field
+    expect($$("[data-filtro-prazo]").map((o) => [o.getAttribute("data-filtro-prazo"), txt(o)])).toEqual([["atrasadas", "Atrasadas"], ["hoje", "Vencem hoje"], ["justificadas", "Com atraso justificado"]]);
+    await clicar($('[data-filtro-prazo="atrasadas"]'));
     expect(ultimaUrl()).toBe("/ordens?prazo=atrasadas");
     // chegando pelo sino/dashboard (?prazo=atrasadas): o filtro já aparece ligado, e "Limpar filtros" o tira
     await montar("prazo=atrasadas");
     expect(txt($("[data-filtros-ativos]"))).toBe("1");
     await clicar($("[data-abrir-filtros]"));
     expect($$("[data-cartao-filtro][data-ligado]").map((c) => c.getAttribute("data-cartao-filtro"))).toEqual(["prazo"]);
-    expect($<HTMLSelectElement>("select[aria-label='Prazo de execução']")!.value).toBe("atrasadas");
+    expect($('[data-filtro-prazo="atrasadas"]')!.getAttribute("aria-pressed")).toBe("true");
+    await clicar($('[data-filtro-prazo="hoje"]'));
+    expect(decodeURIComponent(ultimaUrl())).toBe("/ordens?prazo=atrasadas,hoje");
     await clicar($("[data-limpar-filtros]"));
     expect(ultimaUrl()).toBe("/ordens?");
     // lista vazia com o filtro ligado: o "Limpar filtros" do estado vazio aparece e também tira o prazo
@@ -211,8 +210,16 @@ describe("lista de OS: barra enxuta", () => {
     expect(ultimaUrl()).toBe("/ordens?");
   });
 
-  it("por padrão o mês atual (setas ligadas); T vai para hoje; ← › andam o dia; a barra tem a busca e 'Mais filtros' fechado", async () => {
-    await montar();
+  it("por padrão as criadas nos últimos 3 meses (linha 20, como no Field), com Todo o período a um clique; com o mês, as setas ligadas; T vai para hoje; ← › andam o dia; a barra tem a busca e 'Mais filtros' fechado", async () => {
+    await montar("", [OS1]);
+    expect(txt($("[data-mes-rotulo]"))).toBe("Criadas nos últimos 3 meses");
+    await clicar($("[data-ver-todo-periodo]"));
+    expect(ultimaUrl()).toBe("/ordens?periodo=todos");
+    await montar("periodo=todos", [OS1]);
+    expect(txt($("[data-mes-rotulo]"))).toBe("Todo o período");
+    expect($("[data-ver-todo-periodo]")).toBeNull();
+    expect(txt($('th[aria-sort="descending"]'))).toContain("Abertura"); // da mais nova para a mais antiga
+    await montar("mes=2026-11");
     expect(txt($("[data-mes-rotulo]"))).toBe("Novembro de 2026");
     expect($<HTMLButtonElement>("[data-mes-anterior]")!.disabled).toBe(false);
     // a busca compacta no cabeçalho da lista; o período na faixa de cima da tabela
@@ -232,7 +239,7 @@ describe("lista de OS: barra enxuta", () => {
     await montar("periodo=semana&status=ABERTA,AGENDADA&busca=split&clienteId=c1");
     expect(txt($("[data-filtros-ativos]"))).toBe("2"); // status + clienteId (a busca não conta)
     await clicar($("[data-abrir-filtros]"));
-    expect($$("[data-cartao-filtro][data-ligado]").map((c) => c.getAttribute("data-cartao-filtro"))).toEqual(["clienteId", "status"]); // na ordem da gaveta
+    expect($$("[data-cartao-filtro][data-ligado]").map((c) => c.getAttribute("data-cartao-filtro"))).toEqual(["status", "clienteId"]); // na ordem da gaveta (a do Field)
     const chips = $$("[data-corpo-filtro=status] button[aria-pressed], [data-corpo-filtro=prioridade] button[aria-pressed]");
     expect(chips.length).toBeGreaterThan(8);
     expect(chips.filter((c) => c.getAttribute("aria-pressed") === "true").map(txt)).toEqual(["Aberta", "Agendada"]);

@@ -27,20 +27,18 @@ describe("regra do lançamento pelo escritório", () => {
     expect(colaboradorDaAtividade({ id: "a", titulo: "x", tecnicoId: null, equipe: ["t2", "t3"] })).toBe("t2");
     expect(colaboradorDaAtividade(undefined)).toBe("");
   });
-  it("diz o que falta, na ordem da tela; em Outros pede a observação; com a política, o comprovante", () => {
+  it("diz o que falta, na ordem da tela; em Outros pede a observação; o comprovante é opcional", () => {
     expect(faltaNaDespesaDoEscritorio(FORM)).toEqual([]);
     expect(faltaNaDespesaDoEscritorio({ ...FORM, atividadeId: "", categoria: "", valor: null, pagamento: "" }))
       .toEqual(["a atividade", "o tipo", "o valor", "quem pagou"]);
     expect(faltaNaDespesaDoEscritorio({ ...FORM, categoria: "OUTROS", descricao: " a " })).toEqual(["a observação (em Outros, descreva a despesa)"]);
-    expect(faltaNaDespesaDoEscritorio(FORM, true)).toEqual(["o comprovante"]);
-    expect(faltaNaDespesaDoEscritorio({ ...FORM, foto: "data:image/png;base64,xx" }, true)).toEqual([]);
   });
   it("Quem pagou: Empresa pede a conta ou o cartão quando a empresa tem conta cadastrada (sem nenhuma, a aprovação escolhe)", () => {
     const empresa = { ...FORM, pagamento: "EMPRESA" as const };
-    expect(faltaNaDespesaDoEscritorio(empresa, false, true)).toEqual(["a conta ou o cartão que pagou"]);
-    expect(faltaNaDespesaDoEscritorio({ ...empresa, contaBancariaId: "cb1" }, false, true)).toEqual([]);
-    expect(faltaNaDespesaDoEscritorio(empresa, false, false)).toEqual([]);
-    expect(faltaNaDespesaDoEscritorio({ ...FORM, pagamento: "PROPRIO" }, false, true)).toEqual([]);
+    expect(faltaNaDespesaDoEscritorio(empresa, true)).toEqual(["a conta ou o cartão que pagou"]);
+    expect(faltaNaDespesaDoEscritorio({ ...empresa, contaBancariaId: "cb1" }, true)).toEqual([]);
+    expect(faltaNaDespesaDoEscritorio(empresa, false)).toEqual([]);
+    expect(faltaNaDespesaDoEscritorio({ ...FORM, pagamento: "PROPRIO" }, true)).toEqual([]);
     expect(despesaEscritorioSchema.safeParse({ atividadeId: "a1", tecnicoId: "t1", categoria: "PEDAGIO", valor: 1, data: "2026-12-10", pagamento: "EMPRESA", contaBancariaId: "cb1" }).success).toBe(true);
   });
   it("o botão só fica desabilitado com o motivo: sem permissão, OS cancelada ou sem atividade", () => {
@@ -207,7 +205,7 @@ describe("Adicionar despesa (escritório), como no Field", () => {
     expect(chamadas.find((c) => c.metodo === "POST")!.corpo).not.toHaveProperty("contaBancariaId");
   });
 
-  it("com a política da empresa, o comprovante é obrigatório; o erro do servidor aparece na janela", async () => {
+  it("sem comprovante, lança mesmo com a política do app; a observação tem contador; o erro do servidor aparece na janela", async () => {
     politica = { exigeFoto: true };
     respostaPost = { status: 422, corpo: { erro: "Escolha um colaborador ativo da empresa." } };
     await montar();
@@ -215,16 +213,8 @@ describe("Adicionar despesa (escritório), como no Field", () => {
     await escolher($('[data-campo-despesa="tipo"]'), "COMBUSTIVEL");
     await digitar($<HTMLInputElement>('input[data-campo-despesa="valor"]'), "100");
     await clicar($('[data-pagamento-despesa="EMPRESA"]'));
-    expect(lancar().title).toBe("Falta o comprovante.");
-    expect(lancar().disabled).toBe(true);
-    politica = { exigeFoto: false };
-    // Sem a política (outra empresa), lança; o servidor recusa e a mensagem fica na janela, que não fecha
-    act(() => root?.unmount()); document.body.innerHTML = ""; chamadas.length = 0;
-    await montar();
-    await clicar($("[data-adicionar-despesa]"));
-    await escolher($('[data-campo-despesa="tipo"]'), "COMBUSTIVEL");
-    await digitar($<HTMLInputElement>('input[data-campo-despesa="valor"]'), "100");
-    await clicar($('[data-pagamento-despesa="EMPRESA"]'));
+    expect($("[data-contador-observacao]")?.textContent).toBe("0/5000");
+    expect(chamadas.some((c) => c.url === "/api/despesas-campo/politica")).toBe(false);
     await clicar(lancar());
     expect($("[data-erro-despesa]")?.textContent).toBe("Escolha um colaborador ativo da empresa.");
     expect($("[data-form-despesa]")).not.toBeNull();

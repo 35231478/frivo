@@ -12,7 +12,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, ShieldAlert } from "lucide-react";
+import { ChevronDown, ShieldCheck, ShieldAlert } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { MOTIVO_CORTESIA_MAX, MOTIVO_CORTESIA_MIN, mostrarServicoAnterior, nomesDosTecnicos, textoDepoisDaOsOriginal, textoPeca } from "@/lib/garantia/regras";
 import type { GarantiaNaOs } from "@/lib/garantia/servidor";
@@ -43,6 +43,7 @@ export function LinhaGarantiaOs({ osId, garantia, abertaEm, podeEditar }: {
   const router = useRouter();
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  const [todas, setTodas] = useState(false);
   const [cortesiaAberta, setCortesiaAberta] = useState(false);
   const [motivo, setMotivo] = useState("");
   if (!garantia) return null;
@@ -66,6 +67,16 @@ export function LinhaGarantiaOs({ osId, garantia, abertaEm, podeEditar }: {
     }
   }
 
+  // Uma linha só no alto da OS: com o serviço (ou o primeiro equipamento) à vista, as outras garantias abrem num clique
+  const outras = equipamentos.length + pecas.length - (verServico ? 0 : 1);
+  const verOutras = outras <= 0 || todas;
+  const botaoOutras = outras > 0 && (
+    <button type="button" onClick={() => setTodas((v) => !v)} aria-expanded={todas} data-ver-garantias={outras}
+      className="inline-flex items-center gap-1 text-xs font-semibold text-acento hover:underline">
+      {todas ? "Ver menos" : outras === 1 ? "Mais 1 garantia" : `Mais ${outras} garantias`}
+      <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", todas && "rotate-180")} aria-hidden />
+    </button>
+  );
   const motivoOk = motivo.trim().length >= MOTIVO_CORTESIA_MIN;
   // A ação da linha: no computador à direita da primeira linha, no celular no fim do quadro (a mesma, uma de cada vez)
   const acao = (onde: "linha" | "fim") => {
@@ -98,7 +109,7 @@ export function LinhaGarantiaOs({ osId, garantia, abertaEm, podeEditar }: {
 
   const tom = garantia.emGarantia ? "border-ok/40 bg-ok-claro/40" : s?.situacao === "vigente" ? "border-atencao/40 bg-atencao-claro/40" : "border-surface-border bg-white";
   return (
-    <section className={cn("rounded-card border px-4 py-3 text-sm space-y-1.5", tom)} data-linha-garantia-os>
+    <section className={cn("rounded-card border px-4 py-2.5 text-sm space-y-1.5", tom)} data-linha-garantia-os>
       {verServico && s && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <p className="text-ink" data-garantia-servico={s.situacao}>
@@ -108,6 +119,7 @@ export function LinhaGarantiaOs({ osId, garantia, abertaEm, podeEditar }: {
             {s.equipamento && <span className="text-ink-muted"> {s.equipamento}.</span>}
           </p>
           {s.tecnicos.length > 0 && <span className="text-ink-muted" data-garantia-tecnico>Técnico do serviço: <span className="font-medium text-ink">{nomesDosTecnicos(s.tecnicos)}</span></span>}
+          {botaoOutras}
           {acao("linha")}
         </div>
       )}
@@ -136,12 +148,13 @@ export function LinhaGarantiaOs({ osId, garantia, abertaEm, podeEditar }: {
           <Dica rotulo="Custo da garantia" texto="Peças que saíram do estoque para esta OS, pelo custo de compra, e despesas de campo aprovadas. A mão de obra não entra: o técnico não tem custo por hora no cadastro." />
         </p>
       )}
-      {equipamentos.map((e) => (
+      {equipamentos.map((e, i) => (verOutras || (!verServico && i === 0)) && (
         <p key={e.id} className="text-ink-muted" data-garantia-equipamento={e.situacao}>
           {e.rotulo}: garantia do fabricante até <span className="font-medium text-ink">{formatarData(e.fim)}</span>
+          {!verServico && i === 0 && botaoOutras && <span className="ml-3">{botaoOutras}</span>}
         </p>
       ))}
-      {pecas.map((p) => <p key={p.nome} className="text-ink-muted" data-garantia-peca>{textoPeca(p)} (usada na {s!.rotulo}).</p>)}
+      {(verOutras || (!verServico && !equipamentos.length)) && pecas.map((p) => <p key={p.nome} className="text-ink-muted" data-garantia-peca>{textoPeca(p)} (usada na {s!.rotulo}).</p>)}
       {verServico && s && acao("fim") && <div className="pt-1 sm:hidden">{acao("fim")}</div>}
       {erro && <p className="text-atrasado font-medium" role="alert" data-erro-garantia>{erro}</p>}
     </section>

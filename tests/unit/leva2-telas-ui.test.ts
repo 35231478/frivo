@@ -237,7 +237,8 @@ describe("5. histórico da OS: o resumo do gestor e a auditoria sob demanda", ()
     expect($$("[data-historico-registro]").length).toBe(8);
     await act(async () => { $("[data-historico-todo]")!.click(); });
     expect($$("[data-historico-registro]").length).toBe(HISTORICO.length);
-    expect(txt(caixa)).toContain("AGENDADA → EM_ANDAMENTO");
+    expect(txt(caixa)).toContain("Agendada → Em execução");
+    expect(txt(caixa)).not.toContain("EM_ANDAMENTO");
   });
 
   it("sem registro: \"Nenhum registro.\"", async () => {

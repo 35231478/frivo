@@ -303,11 +303,11 @@ const OPCIONAIS: ModuloCatalogo[] = [
   },
   {
     id: "relatorios", nome: "Relatórios gerenciais", icone: "BarChart3", categoria: "operacao", gateAtivo: true,
-    descricao: "O relatório de cumprimento de prazos, na tela e em PDF para o cliente.",
-    aoDesligar: "O relatório de cumprimento de prazos sai do menu; as OS não mudam.",
+    descricao: "Os números da operação por período (atividades, avaliações, colaboradores) e o cumprimento de prazos, em PDF e Excel.",
+    aoDesligar: "Os Relatórios do Operacional saem do menu; as OS não mudam.",
     // Só "Ver": "Relatórios › Exportar" é também o EXPORTAR DAS LISTAS (ações em massa), que é do núcleo e
     // não pode cair com este módulo. O PDF do cumprimento é barrado pela rota (`exigirModuloNaApi`).
-    rotas: ["/ordens/cumprimento", "/api/relatorios"], permissoes: [["relatorios", "visualizar"]],
+    rotas: ["/relatorios", "/ordens/cumprimento", "/api/relatorios"], permissoes: [["relatorios", "visualizar"]],
   },
 
   // ── Leads do site (QA-06): a tela dos leads da calculadora de BTU. Só serve à empresa que tem a calculadora no site

@@ -150,7 +150,7 @@ export async function mandarParaAparelhos(usuarioId: string, mensagem: MensagemP
     const servico = servicoDoEndpoint(a.endpoint);
     let resposta: { status: number | null; corpo: string | null };
     try {
-      const r = await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, corpo, { TTL: TTL_SEGUNDOS, urgency: "high" });
+      const r = await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, corpo, { TTL: mensagem.validadeSegundos ?? TTL_SEGUNDOS, urgency: "high" });
       resposta = { status: r?.statusCode ?? 201, corpo: null };
     } catch (e) {
       const err = e as { statusCode?: number; body?: string; message?: string };
