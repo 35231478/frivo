@@ -381,6 +381,8 @@ export function CartaoParado({ c, fila, guardado, listaEm, comentariosNovos = 0 
         <span className="min-w-0 flex-1 leading-snug">
           <span className="block font-semibold text-ink break-words" data-tipo-os-texto>{id.tipo}</span>
           <LocalDoCartao onde={onde} />
+          {/* 23/12 (um dia inteiro): o número, como nos outros cartões: duas OS do mesmo tipo e cliente ficavam iguais */}
+          <span className="block text-xs text-ink-subtle whitespace-nowrap" data-os-linha>{c.osNumero}</span>
           <span className={cn("block text-sm font-semibold", pausa ? "text-atencao-texto" : "text-ink-muted")} data-linha-parado data-pausa-linha={pausa?.motivo}>{linha.texto}</span>
           {comentariosNovos > 0 && <span className="block text-sm font-semibold text-ink" data-cartao-comentarios={comentariosNovos}>{textoComentarios(comentariosNovos)}</span>}
         </span>

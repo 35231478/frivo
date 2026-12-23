@@ -117,7 +117,7 @@ as(9, "Caio", 7, "o celular reinicia no meio de uma foto", async () => {
   await cel.Caio.page.getByRole("dialog").last().getByRole("button", { name: /^Fotografar/ }).click();
   await cel.Caio.esperar(120); // o aparelho morre logo depois do toque
   const toques = [...cel.Caio.toques]; await cel.Caio.desligar();
-  await ligar("Caio"); cel.Caio.toques.push(...toques);
+  await ligar("Caio"); cel.Caio.toques.push(...toques); cel.Caio.os = 7;
   await cel.Caio.esperar(2500); await cel.Caio.print("religado");
   nota(7, `religado em ${cel.Caio.page.url().slice(base.length)}; tela: ${(await cel.Caio.texto()).replace(/\s+/g, " ").slice(0, 120)}`, "Caio");
   await chegarEm("Caio", 7); await P.abrirEquipamento(cel.Caio, id);
@@ -202,8 +202,8 @@ as(18, "todos", null, "fim do expediente", async () => {
 // No dia seguinte: a OS que virou a noite e a volta ao cliente ausente
 as(DIA2 + 7.5, "escritório", 21, "remarca a visita do cliente ausente", async () => {
   const o = OS.get(21);
-  const a = await escritorio("POST", `/api/ordens/${o.os}/atividades`, { titulo: "Preventiva mensal: retorno", tipoOsId: dia.tipos["Manutenção preventiva"], tecnicoId: dia.pessoas.Gustavo.tecnicoId, dataAgendada: hora(dia.dia, DIA2 + 9).toISOString(), atividadeAnteriorId: o.a, equipamentoIds: o.eqs }).catch((e) => { nota(21, String(e.message), "escritório"); return null; });
-  if (a) { o.a2 = a.id; }
+  // a mesma atividade, com a nova data (reagendar, como o escritório faz)
+  await escritorio("PUT", `/api/ordens/${o.os}/atividades/${o.a}`, { dataAgendada: hora(dia.dia, DIA2 + 9).toISOString() });
 });
 as(DIA2 + 8, "Ana", 6, "abre a OS que virou a noite e conclui", async () => {
   await cel.Ana.desligar(); const t = [...cel.Ana.toques]; await ligar("Ana"); cel.Ana.toques.push(...t); cel.Ana.os = 6; await cel.Ana.esperar(2000); await cel.Ana.print("virou-a-noite");

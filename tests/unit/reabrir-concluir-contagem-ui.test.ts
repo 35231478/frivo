@@ -215,6 +215,9 @@ describe("app de campo, item 1: o resumo e o local sem registro", () => {
     expect(motivoSegundaConfirmacao({ registrados: 1, semRegistro: 1 })).toBe("1 equipamento deste local está sem registro nesta visita.");
     expect(motivoSegundaConfirmacao({ registrados: 2, semRegistro: 5 })).toBe("5 equipamentos deste local estão sem registro nesta visita.");
     expect(motivoSegundaConfirmacao({ registrados: 2, semRegistro: 0 })).toBeNull();
+    // 23/12 (um dia inteiro): o previsto da OS foi atendido: os outros do local não são dela
+    expect(motivoSegundaConfirmacao({ registrados: 1, previsto: 1, semRegistro: 2 })).toBeNull();
+    expect(motivoSegundaConfirmacao({ registrados: 1, previsto: 1, semRegistro: 2, textos: ["todos os aparelhos"], naUnidade: 3 })).toMatch(/pede todos os aparelhos/);
     expect(motivoSegundaConfirmacao({ registrados: 1, previsto: 3, semRegistro: 5 })).toBe("A OS prevê 3 equipamentos e só 1 foi registrado nesta visita.");
   });
 

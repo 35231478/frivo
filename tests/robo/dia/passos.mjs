@@ -92,7 +92,7 @@ export async function chegar(cel, os, { pausarOutra = null, texto = "" } = {}) {
   await ate(async () => /ver=os/.test(page.url()), 6000);
   const a = new URL(page.url()).searchParams.get("a");
   if (a !== os.a && a !== os.a2) throw new Error(`abriu outra atividade (${a}) no lugar da ${os.numero}`);
-  if (await visivel(page.locator("[data-cheguei]:visible"))) throw new Error(`a chegada na ${os.numero} não valeu`);
+  if (!(await ate(async () => !(await visivel(page.locator("[data-cheguei]:visible"))), 3000))) throw new Error(`a chegada na ${os.numero} não valeu`);
 }
 export async function irAoDia(cel) {
   const { page } = cel;

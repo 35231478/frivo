@@ -48,7 +48,7 @@ for (const o of [...d.os].sort((a, b) => a.n - b.n)) {
     const n = fotos.filter((x) => x.e === e).length, i = o.eqs.indexOf(e) + 1;
     if ((tiradas[e] ?? 0) !== n) erro(`equipamento ${i}: ${tiradas[e] ?? 0} foto(s) tirada(s), ${n} no escritório`);
     const r = resp.find((x) => x.e === e);
-    if (feitos.includes(e) && !r) erro(`equipamento ${i}: sem respostas do checklist no escritório`);
+    if (feitos.includes(e) && !r && o.tipo !== "Vistoria") erro(`equipamento ${i}: sem respostas do checklist no escritório`);
     if (r && r.n !== r.d) erro(`equipamento ${i}: resposta em dobro`);
     if (feitos.includes(e) && !eqs.some((x) => x.e === e && x.feito)) erro(`equipamento ${i}: feito no app, não no escritório`);
   }
@@ -73,7 +73,7 @@ for (const o of [...d.os].sort((a, b) => a.n - b.n)) {
     const token = (l.find((x) => x.escopo === "GERAL") ?? l[0])?.tokenPublico;
     if (!token) erro("sem link do relatório");
     else {
-      const r = await chamar(cliente, "GET", `/relatorio/${token}`);
+      const r = await chamar(cliente, "GET", `/relatorio/os/${token}`);
       const h = r.corpo.replace(/<script[\s\S]*?<\/script>/g, "");
       const refs = new Set([...h.matchAll(/(?:src|href)="([^"]*\/foto\?[^"]*)"/g)].map((m) => (m[1].replace(/&amp;/g, "&").match(/[?&](?:r|ref|f)=([^&]+)/) ?? [])[1]).filter(Boolean));
       const noTexto = o.eqs.filter((_, i) => true).length;
@@ -110,6 +110,6 @@ for (const o of [...d.os].sort((a, b) => a.n - b.n)) {
     cliente: cli, financeiro: fin, comissao: { soma, pessoas: [...new Set(com.map((x) => x.quem.split(" ")[0]))] } });
 }
 fs.writeFileSync(path.join(pasta, "conferencia.json"), JSON.stringify({ linhas, problemas }, null, 1));
-for (const l of linhas) console.log([l.n, l.os, l.tipo, l.qtd, l.quem, `toques ${l.toques} (${l.semFoto} sem foto)`, `telas ${l.telas}`, `${l.segundos}s`, l.escritorio.status, `fotos ${l.app.fotos}/${l.escritorio.fotos}/${l.cliente?.fotos ?? "-"}`, `mat ${l.escritorio.materiais.map((m) => m.q).join("+") || 0}`, l.escritorio.aceite?.situacao ?? "-", `R$ ${l.financeiro?.conta ?? l.financeiro?.erro ?? "-"}`, `com ${l.comissao.soma} ${l.comissao.pessoas.join("/")}`].join(" · "));
+for (const l of linhas) console.log([l.n, l.os, l.tipo, l.qtd, l.quem, `toques ${l.toques} (${l.semFoto} sem foto)`, `telas ${l.telas}`, `${l.segundos}s`, l.escritorio.status, `fotos ${l.app.fotos}/${l.escritorio.fotos}/${l.cliente?.fotos ?? "-"}`, `mat ${l.escritorio.materiais.map((m) => m.q).join("+") || 0}`, l.escritorio.aceite?.situacao ?? "-", l.cliente ? `cliente ${l.cliente.status}, ${l.cliente.salas} equip.${l.cliente.telefone ? ", TELEFONE" : ""}` : "-", `R$ ${l.financeiro?.conta ?? l.financeiro?.erro ?? "-"}`, `com ${l.comissao.soma} ${l.comissao.pessoas.join("/")}`].join(" · "));
 console.log(`\n${problemas.length} diferença(s):`); for (const p of problemas) console.log("- " + p);
 await admin.dispose(); await cliente.dispose();

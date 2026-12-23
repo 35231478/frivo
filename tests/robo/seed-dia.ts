@@ -186,7 +186,7 @@ async function main() {
     const quem = pessoas.get(o.quem)!;
     const com = o.com ? pessoas.get(o.com)! : null;
     const os = await prisma.ordemServico.create({
-      data: { empresaId, numero: `OS-${seq++}`, clienteId: local.clienteId, unidadeId: local.unidadeId, criadoPorId: gestora.id, responsavelId: gestora.id, descricao: o.titulo, prioridade: "NORMAL", status: "AGENDADA", equipamentoId: eqs.length === 1 ? eqs[0] : null, previsaoConclusao: dia(1), prazoExecucao: dia(1), criadoEm: quando(9, 0, -3), origem: "MANUAL" },
+      data: { empresaId, numero: `OS-${seq++}`, clienteId: local.clienteId, unidadeId: local.unidadeId, criadoPorId: gestora.id, responsavelId: gestora.id, descricao: o.titulo, prioridade: "NORMAL", status: "AGENDADA", equipamentoId: eqs.length === 1 ? eqs[0] : null, quantidadePrevista: o.tipo === "Manutenção preventiva" && ![4, 5].includes(o.n) ? eqs.length : null, previsaoConclusao: dia(1), prazoExecucao: dia(1), criadoEm: quando(9, 0, -3), origem: "MANUAL" },
     });
     await prisma.osItemOrcamento.create({ data: { ordemServicoId: os.id, descricao: o.tipo, quantidade: dec(eqs.length), valorUnitario: dec(PRECO[o.tipo]), valorTotal: dec(PRECO[o.tipo] * eqs.length), tipo: "SERVICO", servicoId: servico.id, ordem: 0 } });
     if (o.peca && produtos[0]) await prisma.osItemOrcamento.create({ data: { ordemServicoId: os.id, descricao: produtos[0].nome, quantidade: dec(o.peca), valorUnitario: dec(50), valorTotal: dec(50 * o.peca), tipo: "PRODUTO", produtoId: produtos[0].id, ordem: 1 } });

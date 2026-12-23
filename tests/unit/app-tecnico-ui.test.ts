@@ -479,6 +479,7 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
       await abrirMeuDia(undefined, 4); // as 3 de hoje e a parada
       expect($("[data-resumo-dia]")!.textContent).toBe("3 serviços");
       expect([...$("[data-secao-parado]")!.querySelectorAll("[data-cartao]")].map((c) => c.getAttribute("data-cartao"))).toEqual(["aV"]);
+      expect($("[data-secao-parado] [data-os-linha]")?.textContent).toMatch(/^OS-/); // 23/12: o parado também diz qual OS é
     } finally { meuDia.anteriores = original; }
   });
 

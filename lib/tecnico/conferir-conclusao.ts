@@ -120,6 +120,9 @@ export function motivoSegundaConfirmacao(e: EntradaConferencia): string | null {
       return `A OS pede todos os aparelhos${unidade} e ${registrados === 1 ? "1 foi registrado" : registrados === 0 ? "nenhum foi registrado" : `${registrados} foram registrados`} nesta visita.`;
     }
   }
+  // 23/12 (um dia inteiro): o escritório informou quantos equipamentos a OS atende e todos foram registrados: os outros
+  // do local não são desta OS, e a pergunta seria um toque à toa
+  if (previsto != null && previsto > 0) return null;
   if (e.semRegistro != null && e.semRegistro > 0) {
     return e.semRegistro === 1
       ? "1 equipamento deste local está sem registro nesta visita."
