@@ -29,11 +29,13 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 export default async function NovoOrcamentoPage({
   searchParams,
 }: {
-  searchParams: Promise<{ clienteId?: string; osId?: string; conversa?: string; ocorrencias?: string; retornoId?: string; copiarDe?: string; venda?: string }>;
+  searchParams: Promise<{ clienteId?: string; osId?: string; conversa?: string; ocorrencias?: string; retornoId?: string; copiarDe?: string; venda?: string; item?: string }>;
 }) {
-  const { clienteId: clientePedido, osId, conversa, ocorrencias: idsOcorrencias, retornoId, copiarDe, venda } = await searchParams;
+  const { clienteId: clientePedido, osId, conversa, ocorrencias: idsOcorrencias, retornoId, copiarDe, venda, item } = await searchParams;
   // "Vender" na lista de clientes (como a Nova venda do Conta Azul): ?venda=avulsa abre com Venda avulsa marcada
   const vendaInicial = tipoPedido(venda);
+  // Nova venda de produto / de serviço (o menu da lista)
+  const itemInicial = item === "produto" ? "PRODUTO" as const : "SERVICO" as const;
   const session = await exigirModuloNaPagina("orcamentos"); // Loja de Módulos: desligado, redireciona e explica
   // Sem permissão de criar: volta para a lista (o botão "Novo orçamento" já fica oculto; a API também recusa)
   if (!pode(session.user.permissoes, "orcamentos", "criar", session.user.role)) redirect("/orcamentos");
@@ -89,9 +91,9 @@ export default async function NovoOrcamentoPage({
     const destinatarioInicial = dados.destinatarioInicial && retorno.unidadeId ? { ...dados.destinatarioInicial, unidadeId: retorno.unidadeId } : dados.destinatarioInicial;
     return (
       <ProtegerSaida>
-        <OrcamentoForm mode="novo" venda={dadosVenda} vendaInicial={vendaInicial} {...dados} destinatarioInicial={destinatarioInicial} descricaoInicial={retorno.descricao} retornoProgramado={{ id: retorno.id, rotulo: retorno.rotulo }} />
+        <OrcamentoForm mode="novo" venda={dadosVenda} vendaInicial={vendaInicial} itemInicial={itemInicial} {...dados} destinatarioInicial={destinatarioInicial} descricaoInicial={retorno.descricao} retornoProgramado={{ id: retorno.id, rotulo: retorno.rotulo }} />
       </ProtegerSaida>
     );
   }
-  return <ProtegerSaida><OrcamentoForm mode="novo" venda={dadosVenda} vendaInicial={vendaInicial} conversaWhatsapp={conversaWhatsapp} {...dados} /></ProtegerSaida>;
+  return <ProtegerSaida><OrcamentoForm mode="novo" venda={dadosVenda} vendaInicial={vendaInicial} itemInicial={itemInicial} conversaWhatsapp={conversaWhatsapp} {...dados} /></ProtegerSaida>;
 }

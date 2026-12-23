@@ -4,6 +4,8 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { temModulo } from "@/lib/modulos/servidor";
+import { garantirNaturezas } from "@/lib/nfe/fiscal-produto-server";
 import { validarRefEmpresa } from "@/lib/ref-empresa";
 import { espiarProximo } from "@/lib/numeracao-server";
 import { formaRecebimentoDoOrcamento } from "@/lib/orcamentos/forma-pagamento";
@@ -11,7 +13,7 @@ import { lerPlano, planoNoTotal } from "@/lib/orcamentos/venda";
 import type { OrcamentoInput } from "@/lib/validations";
 import { chaveDiaCivil } from "@/lib/fuso";
 
-interface VendaGravada { categoriaId: string | null; centroCustoId: string | null; contaBancariaId: string | null }
+interface VendaGravada { categoriaId: string | null; centroCustoId: string | null; contaBancariaId: string | null; naturezaId?: string | null }
 
 /** Categoria, centro de custo e conta: da empresa e ativos (o que o orçamento já tinha continua valendo) */
 export function conferirVenda(empresaId: string, d: OrcamentoInput, atual?: VendaGravada | null) {
@@ -19,6 +21,7 @@ export function conferirVenda(empresaId: string, d: OrcamentoInput, atual?: Vend
     d.categoriaId ? validarRefEmpresa("categoriaFinanceira", d.categoriaId, empresaId, "Categoria financeira", { novoAtivo: true, manter: [atual?.categoriaId] }) : null,
     d.centroCustoId ? validarRefEmpresa("centroCusto", d.centroCustoId, empresaId, "Centro de custo", { novoAtivo: true, manter: [atual?.centroCustoId] }) : null,
     d.contaBancariaId ? validarRefEmpresa("contaBancaria", d.contaBancariaId, empresaId, "Conta de recebimento", { novoAtivo: true, manter: [atual?.contaBancariaId] }) : null,
+    d.naturezaId ? validarRefEmpresa("naturezaOperacao", d.naturezaId, empresaId, "Natureza de operação", { novoAtivo: true, manter: [atual?.naturezaId] }) : null,
   ]);
 }
 
@@ -26,7 +29,11 @@ export function conferirVenda(empresaId: string, d: OrcamentoInput, atual?: Vend
 export function camposDaVenda(d: OrcamentoInput, total: number) {
   const texto = (v: string | null | undefined) => v?.trim() || null;
   const plano = d.tipo === "PROPOSTA_CONTRATO" ? null : lerPlano(d.parcelasPlano);
+  // A data que a lista mostra: na venda é a dataVenda; no orçamento, a data dele
+  const data = (d.tipo !== "PROPOSTA_CONTRATO" && d.dataVenda) || d.dataOrcamento;
   return {
+    ...(data && { dataOrcamento: new Date(`${data}T00:00:00.000Z`) }),
+    ...(d.naturezaId !== undefined && { naturezaId: d.naturezaId || null }),
     ...(d.dataVenda !== undefined && { dataVenda: d.dataVenda && d.tipo !== "PROPOSTA_CONTRATO" ? new Date(`${d.dataVenda}T00:00:00.000Z`) : null }),
     ...(d.categoriaId !== undefined && { categoriaId: d.categoriaId || null }),
     ...(d.centroCustoId !== undefined && { centroCustoId: d.centroCustoId || null }),
@@ -71,19 +78,28 @@ export function faturamentoDoContrato(o: VendaDoOrcamento & { observacaoNota: st
 
 /** O que o formulário mostra da venda: o próximo número (não reserva) e o vendedor (a lista só para quem pode trocar) */
 export async function vendaParaOFormulario(empresaId: string, p: { vendedorId: string | null; podeTrocar: boolean; codigo?: string | null }) {
-  const [codigo, vendedores] = await Promise.all([
+  const [codigo, vendedores, naturezas] = await Promise.all([
     p.codigo ?? espiarProximo(empresaId, "orcamento"),
     prisma.usuario.findMany({
       where: { empresaId, ...(p.podeTrocar ? { OR: [{ ativo: true }, ...(p.vendedorId ? [{ id: p.vendedorId }] : [])] } : { id: p.vendedorId ?? "" }) },
       select: { id: true, nome: true }, orderBy: { nome: "asc" },
     }),
+    // As naturezas da NF-e de produto (as de fábrica nascem na primeira leitura), só com o Financeiro ligado
+    temModulo(empresaId, "financeiro").then(async (tem) => {
+      if (!tem) return [];
+      await garantirNaturezas(empresaId);
+      return prisma.naturezaOperacao.findMany({
+        where: { empresaId, ativo: true }, select: { id: true, nome: true, tipo: true, destinatario: true }, orderBy: [{ ordem: "asc" }, { nome: "asc" }],
+      });
+    }),
   ]);
-  return { codigo, vendedorId: p.vendedorId, vendedores, podeTrocar: p.podeTrocar };
+  return { codigo, vendedorId: p.vendedorId, vendedores, podeTrocar: p.podeTrocar, naturezas };
 }
 export type VendaDoFormulario = Awaited<ReturnType<typeof vendaParaOFormulario>>;
 
 /** Os campos da venda no formato do formulário (editar e clonar) */
-export const vendaInicial = (o: VendaDoOrcamento & { parcelasPlano: unknown; observacaoNota: string | null }) => ({
+export const vendaInicial = (o: VendaDoOrcamento & { parcelasPlano: unknown; observacaoNota: string | null; dataOrcamento: Date | null }) => ({
   dataVenda: o.dataVenda ? chaveDiaCivil(o.dataVenda) : null, categoriaId: o.categoriaId, centroCustoId: o.centroCustoId, contaBancariaId: o.contaBancariaId,
+  dataOrcamento: o.dataOrcamento ? chaveDiaCivil(o.dataOrcamento) : null, naturezaId: o.naturezaId ?? null,
   parcelasPlano: lerPlano(o.parcelasPlano), observacaoPagamento: o.observacaoPagamento, observacaoNota: o.observacaoNota,
 });

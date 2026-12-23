@@ -37,6 +37,8 @@ export interface OpcoesConfirmar {
   cancelarTexto?: string;
   /** Ação destrutiva: botão vermelho. */
   perigo?: boolean;
+  /** Só avisa (o motivo de não poder): um botão para fechar */
+  soAviso?: boolean;
   /** D15: sem entrada própria no histórico (a pergunta do voltar de uma camada: quem a chamou trata o voltar) */
   semVoltar?: boolean;
 }
@@ -193,10 +195,10 @@ export function Avisos({ noCorpo = false }: {
             </div>
             <p className="px-5 py-4 text-sm text-ink-muted whitespace-pre-wrap">{c.mensagem}</p>
             <div className="flex items-center justify-between gap-2 px-5 py-4 border-t border-surface-border" data-rodape-janela="">
-              <button type="button" autoFocus={confirmacaoQuePerde(c)} data-confirmar-nao data-cancelar-janela onClick={() => responder(false)}
+              {!c.soAviso && <button type="button" autoFocus={confirmacaoQuePerde(c)} data-confirmar-nao data-cancelar-janela onClick={() => responder(false)}
                 className="min-h-[44px] px-4 py-2.5 text-sm font-medium rounded-lg border border-surface-border text-ink hover:bg-surface-alt">
                 {c.cancelarTexto ?? "Cancelar"}
-              </button>
+              </button>}
               <button type="button" autoFocus={!confirmacaoQuePerde(c)} data-confirmar-sim onClick={() => responder(true)}
                 className={cn("min-h-[44px] px-4 py-2.5 text-sm font-semibold rounded-lg text-white",
                   c.perigo ? "bg-atrasado hover:brightness-95" : "bg-primary-500 hover:bg-primary-600")}>

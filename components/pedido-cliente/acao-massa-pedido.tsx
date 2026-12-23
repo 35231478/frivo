@@ -21,8 +21,8 @@ export function AcaoMassaPedido() {
   const ids = [...sel.selecionados];
   return (
     <>
-      <button type="button" onClick={() => setAberta(true)} data-acao-massa="informar-pedido"
-        className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-white hover:bg-surface-page px-3 py-1.5 text-sm font-medium whitespace-nowrap">
+      <button type="button" onClick={() => setAberta(true)} disabled={!ids.length} title={ids.length ? undefined : "Selecione os registros."} data-acao-massa="informar-pedido"
+        className="disabled:opacity-50 shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-white hover:bg-surface-page px-3 py-1.5 text-sm font-medium whitespace-nowrap">
         <FileSignature className="w-4 h-4" aria-hidden /> Informar pedido do cliente
       </button>
       {aberta && (

@@ -33,6 +33,8 @@ vi.mock("next/navigation", () => ({
 const AGORA = new Date("2026-11-15T15:00:00.000Z");
 const dia = (iso: string) => new Date(`${iso}T00:00:00.000Z`); // validade = dia civil
 
+const diaBR = (iso: string) => new Date(`${new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })}T00:00:00.000Z`);
+
 vi.setConfig({ testTimeout: 60_000 });
 
 describe.skipIf(!URL_PG)("Orçamentos — período e cards de funil (PostgreSQL real)", () => {
@@ -75,9 +77,10 @@ describe.skipIf(!URL_PG)("Orçamentos — período e cards de funil (PostgreSQL 
       { id: "c9", empresaId: "e2", nome: "Da outra", cpfCnpj: "33444555000100" },
     ] });
     let n = 0;
+    // A lista usa a data do orçamento (o dia de Brasília em que nasceu, como o SQL preenche os antigos)
     const orc = (id: string, criadoEm: string, total: number, status: string, extra: Record<string, unknown> = {}) => ({
       id, empresaId: "e1", codigo: `ORC-2026-${String(++n).padStart(4, "0")}`, nome: `Orçamento ${id}`, clienteId: "c1", criadoPorId: "u1",
-      tokenPublico: `tok-${id}`, criadoEm: new Date(criadoEm), totalGeral: total, totalServicos: total, status,
+      tokenPublico: `tok-${id}`, criadoEm: new Date(criadoEm), dataOrcamento: diaBR(criadoEm), totalGeral: total, totalServicos: total, status,
       validadeEm: dia("2026-11-30"), ...extra,
     });
     await prisma.orcamento.createMany({ data: [
@@ -94,7 +97,7 @@ describe.skipIf(!URL_PG)("Orçamentos — período e cards de funil (PostgreSQL 
       orc("oN9", "2026-11-12T15:00:00Z", 50, "ENVIADO", { validadeEm: dia("2026-11-15") }),  // vence hoje: ainda em aberto
       orc("oD", "2026-12-01T03:00:00Z", 1000, "RASCUNHO"),
       { id: "oX", empresaId: "e2", codigo: "ORC-2026-0001", nome: "Da outra empresa", clienteId: "c9", criadoPorId: "u2", tokenPublico: "tok-x",
-        criadoEm: new Date("2026-11-05T15:00:00Z"), totalGeral: 9999, status: "ENVIADO" },
+        criadoEm: new Date("2026-11-05T15:00:00Z"), dataOrcamento: diaBR("2026-11-05T15:00:00Z"), totalGeral: 9999, status: "ENVIADO" },
     ] });
     sessao.atual = { user: { id: "u1", name: "Ana", email: "a@x.com", empresaId: "e1", role: "OPERADOR", permissoes: permissoesTotais() } };
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -107,7 +110,7 @@ describe.skipIf(!URL_PG)("Orçamentos — período e cards de funil (PostgreSQL 
     execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
 
-  it("padrão = o mês corrente pela DATA DE CRIAÇÃO (relógio de Brasília), com as bordas certas; só da empresa da sessão", async () => {
+  it("padrão = o mês corrente pela DATA DO ORÇAMENTO (relógio de Brasília), com as bordas certas; só da empresa da sessão", async () => {
     const t = await tela();
     expect(t.rotulo).toBe("Novembro de 2026");
     // 01/11 00:00 BR entra; 31/10 23:59 BR e dezembro não; cancelado fora da lista padrão (como antes)

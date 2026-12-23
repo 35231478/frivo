@@ -538,14 +538,20 @@ export function condPeriodoCriacao(p: Periodo) {
   return { criadoEm: { ...(p.gte && { gte: p.gte }), ...(p.lt && { lt: p.lt }) } };
 }
 
+/** O período de Orçamentos e vendas pela DATA do registro (dia civil): a da venda ou a do orçamento */
+export function condPeriodoOrcamentos(p: Periodo) {
+  const faixa = faixaDiaCivil(p);
+  return faixa ? { dataOrcamento: faixa } : null;
+}
+
 /**
  * where da LISTA de Orçamentos: os filtros da URL (whereOrcamentos, sem as datas antigas do painel —
- * o período faz esse papel) + o período pela data de criação + o card de funil clicado.
+ * o período faz esse papel) + o período pela data do orçamento ou da venda + o card de funil clicado.
  */
 export function whereListaOrcamentos(empresaId: string, sp: SP, periodo: Periodo, agora = new Date(), diasVencendo = DIAS_ORCAMENTO_VENCENDO_PADRAO) {
   const base = whereOrcamentos(empresaId, { ...sp, dataInicio: undefined, dataFim: undefined }, agora, diasVencendo);
   const and: object[] = [...(base.AND ?? [])];
-  const per = condPeriodoCriacao(periodo);
+  const per = condPeriodoOrcamentos(periodo);
   if (per) and.push(per);
   const card = condCardPeriodoOrcamentos(sp.card ?? "", agora);
   if (card) and.push(card);
