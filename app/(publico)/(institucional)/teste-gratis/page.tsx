@@ -22,8 +22,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 5, userScalable: true };
 
 const passos = (comWhatsapp: boolean) => [
-  { titulo: "Peça o acesso", texto: `${comWhatsapp ? "Pelo WhatsApp ou por e-mail" : "Por e-mail"}, com o nome da sua empresa.` },
-  { titulo: "Receba o login", texto: "Liberamos o Frivo para a sua empresa e ajudamos a importar clientes e equipe." },
+  { titulo: "Peça o acesso", texto: `${comWhatsapp ? "Pelo WhatsApp ou por e-mail" : "Por e-mail"}, com o nome da empresa.` },
+  { titulo: "Receba o login", texto: "O Frivo libera o acesso da empresa. Clientes e equipe entram por planilha." },
   { titulo: "Use por 7 dias", texto: "Abra OS, cadastre equipamentos e chame a equipe." },
 ];
 
@@ -38,7 +38,7 @@ export default async function TesteGratisPage({ searchParams }: { searchParams: 
       return (
         <div className="mx-auto max-w-3xl px-5 py-10 sm:py-14" data-teste-gratis-cadastro>
           <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-ink sm:text-4xl">Teste grátis do Frivo</h1>
-          <p className="mt-2 text-base text-ink-muted sm:text-lg">Sem cartão de crédito. A empresa entra com o plano escolhido e os dados já cadastrados.</p>
+          <p className="mt-2 text-base text-ink-muted sm:text-lg">Gestão de OS, PMOC, equipe em campo e financeiro para empresas de climatização. Sem cartão de crédito.</p>
           <div className="mt-8"><CadastroEmpresa planos={planos} carimbo={carimboDoFormulario()} cupomInicial={cupomInicial} /></div>
           <p className="mt-8 text-sm text-ink-muted">
             A empresa já usa o Frivo? <Link href="/login" className="font-semibold text-acento hover:underline">Entrar</Link>

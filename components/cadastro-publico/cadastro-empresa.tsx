@@ -73,7 +73,7 @@ export function CadastroEmpresa({ planos, carimbo, cupomInicial }: { planos: Pla
         telefone: dados.telefone || v.telefone,
       }));
     } catch {
-      erros.definirCampo("cnpj", "Erro de conexão.");
+      erros.definirCampo("cnpj", "Sem conexão. Tente de novo.");
     } finally { setConsultando(false); }
   }
 
@@ -91,7 +91,7 @@ export function CadastroEmpresa({ planos, carimbo, cupomInicial }: { planos: Pla
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { erros.erroDaApi(d, "Não foi possível enviar o cadastro."); return; }
       setEnviado({ email: c.email, linkDeTeste: d.linkDeTeste });
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setEnviando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setEnviando(false); }
   }
 
   if (enviado) {
@@ -139,7 +139,7 @@ export function CadastroEmpresa({ planos, carimbo, cupomInicial }: { planos: Pla
                       {marcado && <Check className="h-3.5 w-3.5" aria-hidden />}
                     </span>
                   </span>
-                  <span className="mt-1 block text-2xl font-bold tabular-nums text-ink">{reais(p.valorCentavos)}<span className="text-sm font-medium text-ink-muted"> por mês</span></span>
+                  <span className="mt-1 block text-2xl font-bold tabular-nums text-ink">{reais(p.valorCentavos)}<span className="text-sm font-medium text-ink-muted"> por mês, depois do teste</span></span>
                   <span className="mt-1 block text-sm font-semibold text-acento">{p.diasTeste} dias grátis, sem cartão</span>
                   {p.descricao && <span className="mt-2 block text-sm text-ink-muted">{p.descricao}</span>}
                   <ul className="mt-3 space-y-1">
@@ -151,6 +151,7 @@ export function CadastroEmpresa({ planos, carimbo, cupomInicial }: { planos: Pla
               );
             })}
           </div>
+          <p className="mt-3 text-sm text-ink-muted" data-fim-do-teste>No fim do teste, nada é cobrado sem a escolha da forma de pagamento.</p>
           {erros.erroDe("planoId") && <p className="mt-2 text-sm text-atrasado-texto" role="alert">{erros.erroDe("planoId")}</p>}
         </fieldset>
 

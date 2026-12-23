@@ -163,6 +163,11 @@ describe.skipIf(!URL_PG)("cadastro público da empresa (PostgreSQL real)", () =>
     expect(r).toEqual({ ok: true, email: "renata@climabom.exemplo" });
     expect(enviados).toHaveLength(1);
     expect(enviados[0]).toMatchObject({ para: "renata@climabom.exemplo", assunto: "Frivo: confirme o e-mail para começar o teste grátis" });
+    expect(enviados[0].html.replace(/\u00a0/g, " ")).toContain("Teste grátis do plano Completo por 30 dias, sem cartão. Depois, R$ 697,00 por mês, só com a escolha da forma de pagamento.");
+    // Com cupom, os dias e o valor mudam: o e-mail cita o cupom e não os números do plano
+    const comCupom = srv.emailDeConfirmacao("Renata Souza", "Clima Bom", { nome: "Completo", diasTeste: 30, valorCentavos: 69700 }, "http://x", "FUNDADOR").html;
+    expect(comCupom).toContain("Teste grátis do plano Completo, sem cartão, com o cupom FUNDADOR.");
+    expect(comCupom).not.toMatch(/30 dias|697/);
     const p = await prisma.cadastroPublico.findFirst({ where: { cnpj: "11222333000181" } });
     expect(p).toMatchObject({ confirmadoEm: null, empresaId: null, planoId: "pC" });
     const token = tokenDoEmail();

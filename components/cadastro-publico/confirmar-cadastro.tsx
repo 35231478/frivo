@@ -36,7 +36,7 @@ export function ConfirmarCadastro() {
         const d = await r.json().catch(() => ({}));
         if (r.ok) setInfo(d); else setErroLink(d.erro ?? "Link inválido.");
       })
-      .catch(() => setErroLink("Erro de conexão."))
+      .catch(() => setErroLink("Sem conexão. Tente de novo."))
       .finally(() => setConferindo(false));
   }, [token]);
 
@@ -52,7 +52,7 @@ export function ConfirmarCadastro() {
       const entrou = await signIn("credentials", { email: d.email ?? "", senha, lembrar: "false", redirect: false }).catch(() => null);
       if (entrou && !entrou.error) { router.push(d.destino ?? "/inicio"); router.refresh(); return; }
       router.push(`/login?senha=definida&email=${encodeURIComponent(d.email ?? "")}`);
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
 
   if (conferindo) return <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="h-4 w-4 animate-spin" /> Conferindo o link…</p>;

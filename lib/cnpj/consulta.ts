@@ -101,17 +101,17 @@ async function consultarReceitaWs(cnpj: string) {
 
 /** `cnpj`: só os 14 dígitos. */
 export async function consultarCnpj(cnpj: string): Promise<ResultadoCnpj> {
-  if (!/^\d{14}$/.test(cnpj)) return { ok: false, status: 400, erro: "CNPJ inválido. Deve conter 14 dígitos." };
+  if (!/^\d{14}$/.test(cnpj)) return { ok: false, status: 400, erro: "CNPJ inválido: são 14 dígitos." };
   try {
     // Tenta BrasilAPI primeiro, fallback para ReceitaWS — também quando a BrasilAPI cai (rede/tempo esgotado)
     let resultado = await consultarBrasilApi(cnpj).catch(() => null);
     if (resultado === null) resultado = await consultarReceitaWs(cnpj);
-    if (resultado === null) return { ok: false, status: 503, erro: "Não foi possível consultar o CNPJ agora. Tente de novo em instantes." };
+    if (resultado === null) return { ok: false, status: 503, erro: "Não foi possível consultar o CNPJ. Tente de novo ou preencha à mão." };
     if ("notFound" in resultado) return { ok: false, status: 404, erro: "CNPJ não encontrado na Receita Federal. Verifique o número digitado." };
     return { ok: true, dados: resultado as DadosCnpj };
   } catch (err) {
     const msg = err instanceof Error ? `${err.name} ${err.message}` : "";
-    if (msg.includes("TimeoutError") || msg.includes("abort")) return { ok: false, status: 504, erro: "A consulta do CNPJ demorou demais. Tente de novo." };
-    return { ok: false, status: 500, erro: "Erro inesperado ao consultar CNPJ. Tente de novo." };
+    if (msg.includes("TimeoutError") || msg.includes("abort")) return { ok: false, status: 504, erro: "A Receita Federal não respondeu. Tente de novo ou preencha à mão." };
+    return { ok: false, status: 500, erro: "Não foi possível consultar o CNPJ. Tente de novo ou preencha à mão." };
   }
 }

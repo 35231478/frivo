@@ -21,6 +21,7 @@ import { prisma } from "@/lib/prisma";
 import { baseUrl } from "@/lib/email";
 import { escaparHtml } from "@/lib/email-templates";
 import { cobrancaLigada } from "@/lib/assinatura/ligada";
+import { reais } from "@/lib/assinatura/regras";
 import { comecarTeste } from "@/lib/assinatura/servidor";
 import { registrarEvento } from "@/lib/assinatura/cupons-servidor";
 import { enviarEmailDoFrivo, type EnviarEmail } from "@/lib/assinatura/avisos-teste";
@@ -113,13 +114,17 @@ async function empresaDoRemetente(): Promise<string> {
   return dono?.empresaId ?? "";
 }
 
-export function emailDeConfirmacao(nome: string, empresa: string, plano: string, link: string) {
+/** `cupom`: muda os dias e o valor, então o e-mail cita o cupom no lugar dos números do plano. */
+export function emailDeConfirmacao(nome: string, empresa: string, plano: { nome: string; diasTeste: number; valorCentavos: number }, link: string, cupom?: string | null) {
   const assunto = "Frivo: confirme o e-mail para começar o teste grátis";
+  const teste = cupom
+    ? `Teste grátis do plano ${escaparHtml(plano.nome)}, sem cartão, com o cupom ${escaparHtml(cupom)}.`
+    : `Teste grátis do plano ${escaparHtml(plano.nome)} por ${plano.diasTeste} dias, sem cartão. Depois, ${reais(plano.valorCentavos)} por mês, só com a escolha da forma de pagamento.`;
   const html = [
-    `<p>${escaparHtml(nome.split(" ")[0])}, o cadastro da ${escaparHtml(empresa)} no Frivo está quase pronto.</p>`,
-    `<p>Para confirmar o e-mail e criar a senha de acesso, abra o link abaixo. Ele vale ${VALIDADE_LINK_HORAS} horas e serve uma vez só.</p>`,
+    `<p>${escaparHtml(nome.split(" ")[0])}, falta confirmar o e-mail para criar o acesso da ${escaparHtml(empresa)} ao Frivo, o sistema de gestão para empresas de climatização.</p>`,
     `<p><a href="${escaparHtml(link)}">Confirmar e-mail e criar a senha</a></p>`,
-    `<p>Plano escolhido para o teste grátis: ${escaparHtml(plano)}.</p>`,
+    `<p>O link vale ${VALIDADE_LINK_HORAS} horas e serve uma vez.</p>`,
+    `<p>${teste}</p>`,
     `<p>Quem não pediu este cadastro pode ignorar este e-mail: nada é criado sem a confirmação.</p>`,
   ].join("");
   return { assunto, html };
@@ -185,7 +190,7 @@ export async function pedirCadastro(corpo: unknown, ip: string | null, agora = n
     select: { id: true },
   });
   const link = linkDeConfirmacao(token);
-  const m = emailDeConfirmacao(d.nome, d.nomeFantasia || d.razaoSocial, plano.nome, link);
+  const m = emailDeConfirmacao(d.nome, d.nomeFantasia || d.razaoSocial, plano, link, d.cupom);
   const r = await enviar(remetente, d.email, m.assunto, m.html).catch((e) => ({ ok: false, erro: String(e) }));
   if (r.ok) return { ok: true, email: d.email };
   if (process.env.NODE_ENV !== "production") return { ok: true, email: d.email, linkDeTeste: link };
