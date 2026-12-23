@@ -45,9 +45,9 @@ executar e acompanhar a manutenção, sem intervalos fixos.
 | Ambientes: área, ocupantes, carga térmica, atividade | Anexo I | Sem a atividade | A atividade do ambiente entra na tabela |
 | Equipamentos com capacidade | Anexo I | Sim | Igual |
 | Atividades e periodicidade | Anexo I; NBR 13971 | Cronograma e checklist por tipo | Igual |
-| Registro da execução: data, executado, aprovado | Portaria 3.523, art. 6º; Anexo I | Por OS. O mensal ficava só no escritório e não tinha assinatura. | Registro do mês no portal, com o executor (técnico e observação) e as linhas do RT e do estabelecimento |
+| Registro da execução: data, executado, aprovado | Portaria 3.523, art. 6º; Anexo I | Por OS. O mensal ficava só no escritório e não tinha assinatura. | Registro do mês no portal, com o executor (técnico e observação) e as linhas do RT e do estabelecimento; aprovação opcional do RT no sistema (D-28) |
 | Recomendações em falha e emergência | Anexo I | Não havia | Nova seção no documento do plano |
-| Qualidade do ar (CO₂, temperatura, umidade, fungos, aerodispersoides) | Lei 13.589, art. 3º; RE 9/2003 | Laudo do laboratório anexado, com validade | Aviso de laudo faltando ou vencido. Os valores medidos ficam no arquivo do laboratório (D-25). |
+| Qualidade do ar (CO₂, temperatura, umidade, fungos, aerodispersoides) | Lei 13.589, art. 3º; RE 9/2003 | Laudo do laboratório anexado, com validade | Aviso de laudo faltando ou vencido. Valores medidos opcionais, com o limite ao lado (D-25). |
 
 ## O que foi corrigido
 
@@ -74,39 +74,41 @@ Testes:
 - `pmoc-c-pg.test.ts`: rota nova com 200, 400, 404, 403 e 401;
 - `portal-cerca-local.test.ts`: a rota nova na cerca do local.
 
-## Decisões para o Edione
+## Decisões do Edione (23/12)
 
-- **D-25 Valores da RE 9/2003 no cadastro do laudo** (CO₂, temperatura, umidade, velocidade do ar, aerodispersoides,
-  fungos e relação interno/externo). Recomendação: não agora. O laudo do laboratório já traz os valores e é o que o
-  fiscal confere. Cadastrar os números só se for para gerar alerta automático de não conformidade.
-- **D-26 Links das OS dentro do PDF.** Quem abre fora do portal tem o link vencido depois de 180 dias sem envio
-  (SEG-12). Um fiscal com o PDF impresso ou encaminhado pode cair em "link vencido". Recomendação: manter a segurança.
-  O fiscal confere pelo portal, ou o escritório reenvia o relatório.
-- **D-27 Quanto tempo o plano encerrado fica no portal.** Hoje são 12 meses depois do fim. Recomendação: 5 anos, se a
-  dúvida J5 confirmar o prazo de guarda.
-- **D-28 Aprovação do RT no sistema.** O Anexo I tem as colunas "Executado" e "Aprovado". Hoje a aprovação é a
-  assinatura do RT no papel (seção 4). Recomendação: um "Aprovar o mês" do RT no escritório, com nome, data e hora no
-  PDF. Depende da dúvida J2.
+| Decisão | Resposta | O que foi feito |
+|---|---|---|
+| D-25 Valores da RE 9/2003 no laudo | Sim, opcionais | Sete campos no cadastro do laudo, cada um com o limite ao lado. O valor fora do limite fica marcado no escritório, no portal e no documento do plano. O resultado continua o do laboratório. |
+| D-26 Links das OS no PDF | Como está | Nada muda: o link vence depois de 180 dias sem envio (SEG-12). |
+| D-27 Plano encerrado no portal | 5 anos | O plano encerrado fica no portal por 5 anos depois do fim, com o selo. |
+| D-28 Aprovação do RT no sistema | Sim, opcional | No "Enviar ao cliente" do plano, o RT aprova o mês encerrado. O PDF do mês mostra nome, registro, data e hora. As linhas de assinatura continuam; o texto não diz que substitui a assinatura. |
 
-## Dúvidas jurídicas (para advogado ou engenheiro de segurança)
+Limites da RE 9/2003 usados na D-25 (conferir com o RT, pergunta J9): CO₂ até 1.000 ppm; temperatura 23 a 26 °C no
+verão e 20 a 22 °C no inverno; umidade 40 a 65% no verão e 35 a 65% no inverno; velocidade do ar até 0,25 m/s;
+aerodispersoides até 80 µg/m³; fungos até 750 ufc/m³; relação interno/externo até 1,5. Temperatura e umidade marcam
+fora só quando passam das duas faixas.
 
-- **J1. RT e ART para sistema pequeno.** A Portaria 3.523 exige RT acima de 5 TR (60.000 BTU/h). A Lei 13.589 exige o
-  PMOC para todo ambiente de uso público e coletivo. Abaixo de 5 TR, plano sem RT e sem ART atende?
-- **J2. Assinatura eletrônica.** A aprovação do RT e o ciente do estabelecimento valem com assinatura eletrônica
-  simples (registro no sistema)? Ou o fiscal e o CREA pedem assinatura ICP-Brasil ou de próprio punho?
-- **J3. Periodicidade do laudo do ar.** A RE 9/2003 não fixa a mesma periodicidade para todo caso, e há regra estadual
-  e municipal. A validade padrão de 6 meses do Frivo é escolha do produto. Qual periodicidade adotar por padrão?
-- **J4. "Disponível no local".** O acesso pelo portal no celular atende? Ou o estabelecimento precisa manter cópia
-  impressa e assinada no local?
-- **J5. Prazo de guarda dos registros.** Por quanto tempo o cliente e a empresa precisam guardar o registro de
-  execução e os laudos? A infração sanitária da Lei 6.437/1977 prescreve em 5 anos (a confirmar). Ligado à D-27.
-- **J6. Dados do RT.** Mostrar o telefone e o e-mail do RT ao cliente e no PDF segue o Anexo I. É dado pessoal (LGPD):
-  basta o cadastro profissional, ou é preciso o aceite do RT?
-- **J7. Telefone do estabelecimento e do proprietário.** O Anexo I pede o proprietário, o locatário ou o preposto, com
-  telefone. O documento usa o cliente e o local. É preciso nomear uma pessoa física como responsável pelo
-  estabelecimento?
-- **J8. NBR 13971:2014.** A norma é paga e não foi lida. Confirmar com o texto comprado se ela exige algum campo de
-  registro além de data, executor, atividade e aprovação.
+### Em aberto
+
+- **D-29 Registro que muda depois da aprovação do RT.** O PDF do mês é gerado na hora. Se uma OS do mês mudar depois da
+  aprovação, o PDF novo ainda mostra "Aprovado no sistema". Recomendação: guardar a versão aprovada e, quando o conteúdo
+  mudar, trocar o texto por "Alterado depois da aprovação de dd/mm/aaaa", até o RT aprovar de novo.
+
+## Perguntas para o responsável técnico
+
+Quadro para o Edione levar ao RT. Uma pergunta por linha.
+
+| Nº | Pergunta | Por que importa no Frivo |
+|---|---|---|
+| J1 | Abaixo de 5 TR (60.000 BTU/h), o plano sem RT e sem ART atende à Lei 13.589? | Hoje o Frivo aceita plano sem RT. |
+| J2 | A aprovação do RT registrada no sistema vale, ou o CREA pede assinatura ICP-Brasil ou de próprio punho? | D-28 é opcional e não substitui a assinatura. |
+| J3 | Qual periodicidade do laudo do ar adotar por padrão (estado e município)? | A validade sugerida hoje é de 6 meses. |
+| J4 | O acesso ao PMOC pelo portal no celular atende ao "disponível no local"? | Define se o cliente precisa de cópia impressa. |
+| J5 | Por quanto tempo guardar o registro de execução e os laudos? | D-27 adotou 5 anos. |
+| J6 | Mostrar telefone e e-mail do RT ao cliente e no PDF precisa do aceite do RT (LGPD)? | O PDF e o portal mostram o contato do RT. |
+| J7 | É preciso nomear uma pessoa física como responsável pelo estabelecimento? | O documento usa o cliente e o local. |
+| J8 | A NBR 13971 exige algum campo de registro além de data, executor, atividade e aprovação? | A norma é paga e não foi lida. |
+| J9 | Os limites da RE 9/2003 da D-25 estão corretos e atualizados? | A tela marca o valor fora do limite. |
 
 ## Medição (QA, 22/12)
 
@@ -131,6 +133,7 @@ Dados do QA usados: o laudo vencido da Matriz (cadastrado pela API do escritóri
 "PMOC 2026/2027" (gravada no QA). O plano de QA do D-20 foi desativado para não poluir o portal.
 
 Prints:
+- `d25-laudo-form`, `d25-laudo-lista` e `d25-portal-laudo` (1440 e 390), `d28-aprovar-antes-1440`, `d28-aprovar-depois` (1440 e 390) e `d28-pdf-aprovacao`
 - `fiscal-portal-plano` (1440 e 390): o cartão do plano completo;
 - `fiscal-portal-avisos` (1440 e 390): ART sem arquivo e local sem laudo;
 - `fiscal-pdf-registro-assinaturas`: a seção 4 do registro do mês;

@@ -52,6 +52,7 @@ export const entreAspas = (s: string) => `“${s.trim()}”`;
 export const ACAO_EVENTO_RECEITA: Record<string, string> = {
   EDITADA: "Editou a receita",
   CANCELADA: "Cancelou a receita",
+  DESCANCELADA: "Reabriu a receita",
   EXCLUIDA: "Excluiu a receita",
   BOLETO_EMITIDO: "Emitiu o boleto da receita",
   BOLETO_CANCELADO: "Cancelou o boleto da receita",
@@ -75,6 +76,7 @@ export const ACAO_EVENTO_RECEITA: Record<string, string> = {
 export const ACAO_EVENTO_DESPESA: Record<string, string> = {
   EDITADA: "Editou a despesa",
   CANCELADA: "Excluiu a despesa",
+  DESCANCELADA: "Reabriu a despesa",
   DUPLICIDADE_CONFERIDA: "Conferiu que não é duplicada a despesa",
 };
 

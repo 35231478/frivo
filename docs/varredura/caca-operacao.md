@@ -23,6 +23,8 @@ Só a base de QA local foi usada, com o build de produção (`next start`) e as 
 | Histórico da OS | Os filtros (Tudo, Atendimento, Valores e Sistema) e "Ver todos os registros (10)" estão certos. A hora sai em Brasília. Em 390, sem rolagem lateral |
 | Equipamentos | Editar, salvar e reabrir: nenhum campo de texto se perde. O botão fica travado enquanto salva |
 | Contratos | Editar, salvar e reabrir: nenhum campo se perde (data, número e dinheiro recusam letras, como devem) |
+| Mapa | Anterior, Próximo e Hoje trocam o dia mesmo com `loading.tsx`, também com cliques rápidos. A hora do "visto há" vem do servidor, então não há diferença de hidratação |
+| App do colaborador sem sinal | Com o app já aberto uma vez sob o service worker, a OS de hoje abre sem sinal a partir do aparelho, com o aviso "Sem sinal. O que for gravado fica no aparelho". Sem erro e sem botão morto. Na primeiríssima abertura (o worker ainda não controlava a página), a OS sem sinal cai em "Sem conexão": é o esperado, porque nada foi guardado ainda |
 | Frota | A ordenação pelos cabeçalhos funciona no build de produção, mesmo com `loading.tsx` (o VO-07 não aparece aqui). O checklist fica travado enquanto envia |
 
 ## Observações que não viraram correção
@@ -31,6 +33,8 @@ Só a base de QA local foi usada, com o build de produção (`next start`) e as 
 - "Ano de fabricação" do equipamento é texto livre: a ficha tira o ano por expressão regular. Aceita "2022 (aprox.)", que é útil.
 - É possível arrastar na Agenda uma visita já concluída de uma OS ainda aberta. A API de atividades também deixa mudar a data dela, então é a regra atual, não um furo da Agenda.
 
+- Uma vez, na primeira abertura logo depois de subir o servidor, apareceram React #418 (hidratação) e "Cannot read properties of null (reading 'parentNode')". Em 4 rodadas seguidas (abrir, recarregar, cliques lentos e rápidos no Mapa, login) não voltaram. Fica anotado; sem como reproduzir, não há correção.
+
 ## Próximas áreas
 
-App do colaborador: Concluir e Perfil sem sinal, com a fila. Ocorrências e conversas: uma rodada nova. Equipamentos: QR e a ficha do técnico. Mapa: os filtros contra o banco.
+App do colaborador: responder um equipamento e Concluir sem sinal, e depois conferir a fila ao voltar o sinal (até aqui foi só abrir a OS sem sinal). Ideia a avaliar: aquecer o `/tecnico` no cache logo que o worker ativa, para a primeira abertura também funcionar sem sinal. Ocorrências e conversas: uma rodada nova. Equipamentos: QR e a ficha do técnico. Mapa: os filtros contra o banco.

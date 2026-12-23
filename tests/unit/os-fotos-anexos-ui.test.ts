@@ -31,6 +31,7 @@ vi.mock("@/lib/imagem-cliente", async (original) => ({
 
 let root: Root;
 let caixa: HTMLDivElement;
+let excluidos: unknown[] = [];
 let respostas: Record<string, { status: number; corpo: unknown }>;
 const chamadas: { url: string; metodo: string; corpo: any }[] = [];
 
@@ -46,9 +47,11 @@ beforeAll(async () => {
 beforeEach(() => {
   chamadas.length = 0;
   avisos.toast.mockClear(); avisos.confirmar.mockClear(); avisos.confirmar.mockImplementation(async () => true); roteador.refresh.mockClear();
-  respostas = {};
+  respostas = {}; excluidos = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     const metodo = String(init.method ?? "GET");
+    // A lista de "Excluídos" se lê sozinha ao abrir: não é ação da pessoa
+    if (metodo === "GET" && url.startsWith("/api/anexos-excluidos")) return new Response(JSON.stringify(excluidos), { status: 200 });
     chamadas.push({ url, metodo, corpo: init.body });
     const r = respostas[`${metodo} ${url}`] ?? { status: 200, corpo: { ok: true } };
     return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { "Content-Type": "application/json" } });
@@ -286,20 +289,69 @@ describe("adicionar foto", () => {
     expect(onMudou).toHaveBeenCalled();
   });
 
-  it("documento: o tipo errado nem sai do navegador; o servidor recusa → o motivo e Tentar de novo; aceita → entra em Documentos", async () => {
+  it("30 fotos de uma vez: uma por pedido, com a mesma referência e legenda; as que falham ficam na janela para enviar de novo", async () => {
+    await montar();
+    await clicar($("[data-adicionar-foto-secao]", secao("eqB")));
+    const input = $("[data-input-foto]")!;
+    expect(input.hasAttribute("multiple")).toBe(true);
+    const trinta = Array.from({ length: 30 }, (_, i) => new File([new Uint8Array([0xff, 0xd8, 0xff, i])], `IMG_${i}.HEIC`, { type: i % 2 ? "" : "image/heic" })); // no Windows, sem tipo
+    await act(async () => { Object.defineProperty(input, "files", { value: trinta, configurable: true }); input.dispatchEvent(new Event("change", { bubbles: true })); });
+    await vi.waitFor(() => expect($$("[data-previa-foto]")).toHaveLength(30), { timeout: 5000 });
+    await digitar($("[data-legenda-foto]"), "Dutos do 3º andar");
+    let n = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (init.method !== "POST") return new Response("[]");
+      n++; chamadas.push({ url, metodo: "POST", corpo: init.body });
+      if (n === 3) throw new TypeError("sem rede");
+      return new Response(JSON.stringify({ tipo: "foto", foto: foto(`ANEXO:n${n}`, { equipamentoId: "eqB" }) }), { status: 201 });
+    }));
+    await act(async () => { ($("[data-enviar-foto]") as HTMLElement).click(); });
+    // Caiu na 3ª: as que faltavam não são tentadas às cegas; ficam na janela, com o que já foi digitado
+    await vi.waitFor(() => expect(txt($("[data-erro-foto]"))).toBe("28 fotos não enviadas. Sem conexão: não foi enviado."), { timeout: 5000 });
+    expect($$("[data-previa-foto]")).toHaveLength(28);
+    expect(fotosDa("eqB")).toHaveLength(2);
+    await act(async () => { ($("[data-enviar-foto]") as HTMLElement).click(); });
+    await vi.waitFor(() => expect($("[data-modal-foto]")).toBeNull(), { timeout: 5000 });
+    expect(fotosDa("eqB")).toHaveLength(30);
+    expect(new Set(chamadas.map((c) => (c.corpo as FormData).get("legenda")))).toEqual(new Set(["Dutos do 3º andar"]));
+  });
+
+  it("vídeo no lugar da foto: recusado na hora, dizendo o que fazer; as fotos boas entram na janela", async () => {
+    await montar();
+    await clicar($("[data-adicionar-foto]"));
+    const input = $("[data-input-foto]")!;
+    const mp4 = new File([new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d])], "obra.mp4", { type: "video/mp4" });
+    await act(async () => { Object.defineProperty(input, "files", { value: [mp4, new File([new Uint8Array([0xff, 0xd8, 0xff])], "ok.jpg", { type: "image/jpeg" })], configurable: true }); input.dispatchEvent(new Event("change", { bubbles: true })); });
+    await vi.waitFor(() => expect($$("[data-previa-foto]")).toHaveLength(1), { timeout: 5000 });
+    expect(txt($("[data-erro-foto]"))).toContain("“obra.mp4”: ");
+    expect(txt($("[data-erro-foto]"))).toMatch(/[Vv]ídeo/);
+  });
+
+  it("excluído recupera: a lista abre, volta para a seção e a contagem some", async () => {
+    excluidos = [{ id: "an5", nome: "split.jpg", tipo: "image/jpeg", tamanho: 9, excluidoEm: "2026-10-22T12:00:00.000Z", excluidoPor: "Ana Souza" }];
+    respostas["POST /api/anexos-excluidos?origem=OS&dono=os1"] = { status: 200, corpo: { tipo: "foto", foto: foto("ANEXO:an5", { equipamentoId: "eqB" }) } };
+    await montar();
+    expect(txt($("[data-anexos-excluidos]"))).toBe("Excluídos (1)");
+    await clicar($("[data-anexos-excluidos]"));
+    expect(txt($("[data-anexo-excluido]"))).toContain("Excluído em 22/10/2026 às 09:00 por Ana Souza");
+    await clicar($("[data-recuperar-anexo]"));
+    expect(JSON.parse(chamadas.at(-1)!.corpo)).toEqual({ id: "an5" });
+    expect(fotosDa("eqB")).toEqual(["ANEXO:an5"]);
+    expect($("[data-anexos-excluidos]")).toBeNull();
+  });
+
+  it("documento: o servidor recusa → toast de erro; aceita → entra em Documentos", async () => {
     await montar();
     await anexar($('input[aria-label="Arquivo do documento"]'), new File(["x"], "virus.exe", { type: "application/octet-stream" }));
-    expect(txt($("[data-erro-anexo]"))).toContain("não permitido");
-    expect($("[data-tentar-anexo]")).toBeNull();
-    expect(chamadas.filter((c) => c.metodo === "POST")).toHaveLength(0);
-    respostas["POST /api/ordens/os1/anexos"] = { status: 503, corpo: { erro: "Não foi possível enviar o arquivo. Tente de novo." } };
-    const laudo = new File([Buffer.from("%PDF-1.4 laudo do teste")], "orcamento.pdf", { type: "application/pdf" });
-    await anexar($('input[aria-label="Arquivo do documento"]'), laudo);
-    expect(txt($("[data-erro-anexo]"))).toContain("Não foi possível enviar o arquivo.");
+    expect(chamadas).toEqual([]); // recusado antes de enviar
+    expect(txt($("[data-envio-falha]"))).toBe("“virus.exe”: Tipo de arquivo não permitido. Envie PDF, DOC, XLS ou imagem (JPG, PNG, WEBP).");
+    respostas["POST /api/ordens/os1/anexos"] = { status: 400, corpo: { erro: "Tipo de arquivo não permitido." } };
+    await anexar($('input[aria-label="Arquivo do documento"]'), new File(["%PDF-1.7"], "laudo.pdf", { type: "application/pdf" }));
+    expect($$("[data-envio-falha]").map(txt)).toEqual(["“laudo.pdf”: Tipo de arquivo não permitido."]);
     respostas["POST /api/ordens/os1/anexos"] = { status: 201, corpo: { tipo: "documento", documento: { id: "d2", nome: "orcamento.xlsx", tipo: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", tamanho: 4096, legenda: null, enviadoPor: "Ana Souza", enviadoEm: "2026-10-26T12:00:00.000Z", src: "/doc/d2?inline=1", baixar: "/doc/d2" } } };
-    await clicar($("[data-tentar-anexo]"));
+    await anexar($('input[aria-label="Arquivo do documento"]'), new File([new Uint8Array([0x50, 0x4b, 3, 4, 0, 0])], "orcamento.xlsx"));
     expect($$("[data-documento]").map((d) => d.getAttribute("data-documento"))).toEqual(["d2", "d1"]);
-    expect(avisos.toast).toHaveBeenCalledWith("“orcamento.pdf” adicionado.");
+    expect(avisos.toast).toHaveBeenCalledWith("“orcamento.xlsx” adicionado.");
   });
 });
 

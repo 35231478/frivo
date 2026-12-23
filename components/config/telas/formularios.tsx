@@ -1,5 +1,6 @@
 "use client";
 
+import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { toast } from "@/components/ui/avisos";
 import { useState, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
@@ -256,13 +257,18 @@ export function TelaFormularios() {
         className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded transition-colors">
         {podeGerenciar ? <Pencil className="w-4 h-4" aria-hidden /> : <ListChecks className="w-4 h-4" aria-hidden />}
       </button>
-      {podeGerenciar && aba !== "inativos" && (
+      {podeGerenciar && (
         <button type="button" onClick={() => duplicarFormulario(f)} aria-label={`Duplicar ${f.nome}`} title="Duplicar" data-duplicar-formulario={f.id}
           className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded transition-colors">
           <Copy className="w-4 h-4" aria-hidden />
         </button>
       )}
       {botaoArquivar(f)}
+      <ExcluirRegistro tipo="formulario" id={f.id} nome={f.nome} aoExcluir={() => {
+        setFormularios((p) => (p ?? []).filter((x) => x.id !== f.id));
+        setInativos((p) => (p ? p.filter((x) => x.id !== f.id) : p));
+        setEditando((e) => (e === f.id ? null : e));
+      }} />
     </span>
   );
 

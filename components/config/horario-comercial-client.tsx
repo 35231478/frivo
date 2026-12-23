@@ -1,5 +1,6 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InputHora } from "@/components/ui/input-hora";
@@ -90,7 +91,7 @@ export function HorarioComercialClient({ inicial, podeEditar }: { inicial: Horar
       {msg && <p role="alert" className="text-sm font-medium text-atrasado" data-erro-horario>{msg}</p>}
       {podeEditar ? (
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={() => { setLinhas(paraLinhas(horarioDe(JORNADA_PADRAO))); setMsg(null); }}>Restaurar padrão</Button>
+          <VoltarAoPadrao aplicar={() => { setLinhas(paraLinhas(horarioDe(JORNADA_PADRAO))); setMsg(null); }} />
           <Button type="button" onClick={salvar} loading={salvando} data-salvar-horario>Salvar</Button>
         </div>
       ) : (

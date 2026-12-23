@@ -364,7 +364,7 @@ describe("E-mail transacional", () => {
     await abrir(GERENCIA);
     expect($("[data-testar-email]")).not.toBeNull();
     expect(somenteLeitura()).toEqual([]);
-    expect(dica("Configuração do servidor")).toContain("Em resend.com, gere uma API Key e verifique o domínio");
+    expect(dica("Chave do Resend (API Key)")).toContain("Em resend.com, gere uma API Key e verifique o domínio");
     expect(txt($("[data-email-config]"))).not.toContain("Como configurar");
     expect($$("[data-email-config] ol")).toEqual([]);
     await clicar($("[data-salvar-email]"));
@@ -524,7 +524,7 @@ describe("Dados da empresa", () => {
     bancoNome: null, bancoAgencia: null, bancoConta: null, bancoTipoConta: null, bancoTitular: null, pixChave: null,
     inscricaoEstadual: null, inscricaoMunicipal: null, cnaePrincipal: null, responsavelTecnicoId: null,
   };
-  async function abrir(permissoes: Permissoes, parte: "empresa" | "preferencias" = "empresa") {
+  async function abrir(permissoes: Permissoes, parte: "empresa" | "os" = "empresa") {
     const { ConfiguracoesClient } = await import("@/components/forms/configuracoes-client");
     await montar(createElement(ConfiguracoesClient, { empresa: EMPRESA, config: { issAliquota: 0 } as any, parte }), permissoes);
   }
@@ -540,7 +540,7 @@ describe("Dados da empresa", () => {
   });
 
   it("quem só visualiza as Preferências: sem Salvar e travado", async () => {
-    await abrir(SO_VE, "preferencias");
+    await abrir(SO_VE, "os");
     expect($("[data-salvar-preferencias]")).toBeNull();
     expect($$("fieldset").every((f) => (f as HTMLFieldSetElement).disabled)).toBe(true);
     expect(somenteLeitura()).toEqual([SOMENTE_LEITURA]);

@@ -3,7 +3,7 @@
  * Configurações › Impressão da OS — a tela num DOM de verdade (happy-dom), API simulada:
  *  - ligar/desligar a seção e escolher "Cliente vê" × "Só interno" muda os contadores das versões;
  *  - seção desligada trava a escolha de quem vê;
- *  - Salvar envia a config inteira; erro da API aparece; "Restaurar padrão" volta tudo;
+ *  - Salvar envia a config inteira; erro da API aparece; "Voltar ao padrão" volta tudo;
  *  - sem permissão de gerenciar: tudo travado, sem Salvar.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -78,7 +78,7 @@ describe("tela Impressão da OS", () => {
     resposta = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
     await clicar(botao("Salvar"));
     expect($('[role="alert"]')!.textContent).toBe("Sem permissão para esta ação");
-    await clicar(botao("Restaurar padrão"));
+    await clicar(botao("Voltar ao padrão"));
     expect(conta()).toBe("11");
     expect($('[role="alert"]')).toBeNull();
   });

@@ -136,7 +136,7 @@ describe.skipIf(!URL_PG)("Arquivos fora do banco — anexos da OS (PostgreSQL re
   it("DESLIGADO (sem token): grava no banco como hoje e marca para migrar depois", async () => {
     comoEscritorio();
     definirArmazenamento(null);
-    const r = await enviar(FOTO);
+    const r = await enviar(FOTO, { referencia: "GERAL", legenda: "Sem armazenamento" });
     expect(r.status).toBe(201);
     expect(await prisma.osAnexo.findUnique({ where: { id: idDe(r) } })).toMatchObject({ conteudo: IMG, chaveArquivo: null, sha256: null, arquivoPendente: true });
   });
@@ -145,7 +145,7 @@ describe.skipIf(!URL_PG)("Arquivos fora do banco — anexos da OS (PostgreSQL re
     comoEscritorio();
     const m = ligar();
     m.falhar.add(falha);
-    const r = await enviar(FOTO);
+    const r = await enviar(FOTO, { referencia: "GERAL", legenda: `Falha ao ${falha}` });
     expect(r.status).toBe(201);
     expect(await prisma.osAnexo.findUnique({ where: { id: idDe(r) } })).toMatchObject({ conteudo: IMG, chaveArquivo: null, arquivoPendente: true });
     expect(m.arquivos.size).toBe(0);
@@ -191,7 +191,10 @@ describe.skipIf(!URL_PG)("Arquivos fora do banco — anexos da OS (PostgreSQL re
       definirArmazenamento(null);
       const doBanco = idDe(await enviar(arquivo, { referencia: "GERAL", legenda: "Mesma" }));
       ligar();
+      // O mesmo arquivo de novo não duplica: a linha do banco sai de vista enquanto a segunda entra
+      const { tamanho } = await prisma.osAnexo.update({ where: { id: doBanco }, data: { tamanho: 1 } }).then(() => ({ tamanho: arquivo.bytes.length }));
       const deFora = idDe(await enviar(arquivo, { referencia: "GERAL", legenda: "Mesma" }));
+      await prisma.osAnexo.update({ where: { id: doBanco }, data: { tamanho } });
       expect((await prisma.osAnexo.findUnique({ where: { id: deFora } })).chaveArquivo).toBeTruthy();
       for (const inline of [false, true]) {
         const [a, b] = [await baixar(doBanco, inline), await baixar(deFora, inline)];
@@ -319,7 +322,7 @@ describe.skipIf(!URL_PG)("Arquivos fora do banco — anexos da OS (PostgreSQL re
   it("excluir o anexo apaga só a linha (Fase 1 nunca apaga arquivo referenciado)", async () => {
     comoEscritorio();
     const m = ligar();
-    const id = idDe(await enviar(FOTO));
+    const id = idDe(await enviar(FOTO, { referencia: "GERAL", legenda: "A excluir" }));
     const chave = (await prisma.osAnexo.findUnique({ where: { id } })).chaveArquivo;
     const { DELETE } = await import("@/app/api/ordens/[id]/anexos/[anexoId]/route");
     const res = await DELETE(new NextRequest(`http://localhost/api/ordens/osA/anexos/${id}`, { method: "DELETE" }), { params: Promise.resolve({ id: "osA", anexoId: id }) });
