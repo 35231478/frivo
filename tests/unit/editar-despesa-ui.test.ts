@@ -45,6 +45,8 @@ beforeEach(() => {
     "GET /api/cadastros/contas-bancarias": { status: 200, corpo: [{ id: "cb1", nome: "Conta principal", ativo: true }] },
     "GET /api/cadastros/centros-custo": { status: 200, corpo: [] },
     "GET /api/cadastros/fornecedores": { status: 200, corpo: [{ id: "f1", nome: "Distribuidora Exemplo", ativo: true }] },
+    // Fase 2: o campo único de fornecedor busca em todos os cadastros
+    "GET /api/escolha-cadastro?papel=fornecedor": { status: 200, corpo: [{ valor: "f1", nome: "Distribuidora Exemplo", tipo: "Fornecedor", falta: false }] },
     "GET /api/cadastros/categorias-financeiras": { status: 200, corpo: [{ id: "cat1", nome: "Aluguel", cor: "#0E7490", ativo: true }] },
     "GET /api/pedidos-compra": { status: 200, corpo: [{ id: "pc1", numero: "PC-0007" }] },
     "GET /api/tecnicos": { status: 200, corpo: [{ id: "t1", nome: "Rafael Lima" }, { id: "t2", nome: "Ana Prado" }] },
@@ -92,9 +94,20 @@ async function escolher(sel: HTMLSelectElement | undefined | null, v: string) {
   await esperar();
 }
 async function escolherNaBusca(campo: string, valor: string) {
+  if (campo === "fornecedorId") { await abrirFornecedor(); await clicar(opcaoFornecedor(valor)); return; }
   await clicar($(`[data-campo-nome="${campo}"] [data-busca-select]`));
   await clicar($(`[data-opcao="${valor}"]`));
 }
+/** Fase 2: o fornecedor é o campo único (CampoCadastro): o escolhido é um botão; vazio, a busca abre no foco */
+const campoFornecedor = () => $('[data-campo-nome="fornecedorId"] [data-campo-cadastro]');
+async function abrirFornecedor() {
+  const botao = campoFornecedor()?.querySelector("button[aria-haspopup]");
+  if (botao) { await clicar(botao); return; }
+  await act(async () => { (campoFornecedor()!.querySelector('input[role="combobox"]') as HTMLInputElement).focus(); });
+  await esperar();
+}
+const opcaoFornecedor = (v: string) => $(`[data-opcao-cadastro="${v}"], [data-opcao-adicional="${v}"]`);
+const valoresFornecedor = () => $$("[data-opcao-cadastro], [data-opcao-adicional]").map((o) => o.getAttribute("data-opcao-cadastro") ?? o.getAttribute("data-opcao-adicional"));
 async function preencherBasico(valor = "900") {
   await digitar($('[data-campo-nome="descricao"] input'), "Pró-labore");
   await digitar($("[data-input-dinheiro]"), valor);
@@ -124,13 +137,13 @@ async function editar(extra: Partial<ContaDoEditar> = {}) {
 describe("Nova despesa: o colaborador no seletor de fornecedor", () => {
   it("os colaboradores ficam num grupo próprio, no fim; escolher um manda tecnicoId e não busca pedido de compra", async () => {
     await nova();
-    await clicar($('[data-campo-nome="fornecedorId"] [data-busca-select]'));
-    const opcoes = $$("[data-opcao]").map((o) => o.getAttribute("data-opcao"));
+    await abrirFornecedor();
+    const opcoes = valoresFornecedor();
     expect(opcoes.slice(-2)).toEqual(["colaborador:t1", "colaborador:t2"]);
     expect(opcoes.indexOf("f1")).toBeLessThan(opcoes.indexOf("colaborador:t1"));
-    expect($$("[data-secao-busca]").map(txt)).toEqual(["Colaboradores"]);
-    await clicar($('[data-opcao="colaborador:t1"]'));
-    expect(txt($('[data-campo-nome="fornecedorId"] [data-busca-select]'))).toContain("Rafael Lima");
+    expect($$('[data-campo-cadastro] [role="listbox"] p').map(txt)).toEqual(["Colaboradores"]);
+    await clicar(opcaoFornecedor("colaborador:t1"));
+    expect(txt(campoFornecedor())).toContain("Rafael Lima");
     expect(chamadas.some((c) => c.url.startsWith("/api/pedidos-compra"))).toBe(false);
     await preencherBasico();
     await clicar($("[data-salvar]"));
@@ -171,7 +184,7 @@ describe("Editar despesa no formulário comum", () => {
   it("abre com a conta, sem parcelamento, sem Repetir e sem Salvar ▾; grava com PUT e avisa", async () => {
     await editar();
     expect(($('[data-campo-nome="descricao"] input') as HTMLInputElement).value).toBe("Aluguel do galpão");
-    expect(txt($('[data-campo-nome="fornecedorId"] [data-busca-select]'))).toContain("Distribuidora Exemplo");
+    expect(txt(campoFornecedor())).toContain("Distribuidora Exemplo");
     expect(($('[data-campo-nome="codigoReferencia"] input') as HTMLInputElement).value).toBe("ALG-12");
     expect($("[data-parcelamento]")).toBeNull();
     expect($("[data-chave-repetir]")).toBeNull();
@@ -213,7 +226,7 @@ describe("Editar despesa no formulário comum", () => {
 
   it("a conta com colaborador abre com ele escolhido; trocar para o fornecedor manda tecnicoId null", async () => {
     await editar({ contraparteId: "colaborador:t2", colaborador: { id: "t2", nome: "Ana Prado" } });
-    expect(txt($('[data-campo-nome="fornecedorId"] [data-busca-select]'))).toContain("Ana Prado");
+    expect(txt(campoFornecedor())).toContain("Ana Prado");
     await escolherNaBusca("fornecedorId", "f1");
     await clicar($("[data-salvar]"));
     expect(puts()[0].corpo).toMatchObject({ fornecedorId: "f1", tecnicoId: null });
@@ -221,7 +234,7 @@ describe("Editar despesa no formulário comum", () => {
 
   it("o colaborador inativo da conta fica na lista, marcado", async () => {
     await editar({ contraparteId: "colaborador:t9", colaborador: { id: "t9", nome: "Bruno Sá" } });
-    expect(txt($('[data-campo-nome="fornecedorId"] [data-busca-select]'))).toContain("Bruno Sá (inativo)");
+    expect(txt(campoFornecedor())).toContain("Bruno Sá (inativo)");
   });
 
   it("a contraparte travada (a conta do reembolso): o seletor fica parado, o motivo aparece e ela não vai no corpo", async () => {
@@ -229,7 +242,7 @@ describe("Editar despesa no formulário comum", () => {
       contraparteId: "colaborador:t1", colaborador: { id: "t1", nome: "Rafael Lima" },
       contraparteTravada: "A conta de reembolso fica com o colaborador do reembolso.",
     });
-    expect(($('[data-campo-nome="fornecedorId"] [data-busca-select]') as HTMLButtonElement).disabled).toBe(true);
+    expect((campoFornecedor()!.querySelector("button[aria-haspopup]") as HTMLButtonElement).disabled).toBe(true);
     expect(txt($('[data-campo-nome="fornecedorId"]'))).toContain("A conta de reembolso fica com o colaborador do reembolso.");
     await clicar($("[data-salvar]"));
     expect(puts()[0].corpo).not.toHaveProperty("fornecedorId");

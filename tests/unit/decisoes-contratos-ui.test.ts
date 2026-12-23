@@ -57,7 +57,7 @@ async function abrirLista(contratos: (ReturnType<typeof linha> & Record<string, 
   await montar(createElement(SelecaoMassaProvider, {
     entidade: "contratos", idsPagina: contratos.map((c) => c.id), total: contratos.length,
     children: createElement(ContratosListaClient, {
-      contratos, total: contratos.length, pagina: 1, porPagina: 25, somaMensalFiltrada: 2000, resumo, opcoesClientes: [], hoje,
+      contratos, total: contratos.length, pagina: 1, porPagina: 25, somaMensalFiltrada: 2000, somaAnualFiltrada: 24000, resumo, opcoesClientes: [], hoje,
     }),
   }));
 }

@@ -13,7 +13,6 @@ import { lerPeriodo } from "@/lib/periodo";
 import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
 import { saldoPrevisto } from "@/lib/financeiro/fluxo-caixa";
 import { linhasMedicaoCompleta, rotuloMedicao } from "@/lib/faturamento/fatura";
-import { contratoDasLinhas } from "@/lib/faturamento/partes-por-contrato";
 import { cancelarParcelas, faixasDeDias, reajustarParcelas, recebidoNoPeriodo, saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
 import { proximoNumero } from "@/lib/numeracao-server";
@@ -24,6 +23,7 @@ import {
   descricaoDaCobranca, passoCobranca, planoSincronizacao, valorMensalDe, vencimentoDaCompetencia,
 } from "@/lib/financeiro/contrato-previsao";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
+import { mensalidadesDaFatura } from "@/lib/contratos/itens";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -115,14 +115,15 @@ const CONTA_FECHADA = ["RECEBIDO", "CANCELADO", "PARCELADO", "PERDA", "RENEGOCIA
 
 type MedicaoParaConta = {
   id: string; empresaId: string; clienteId: string; numero: string; tipo: string; mes: number | null; ano: number | null;
-  dataVencimento: Date | null; cliente: { cpfCnpj: string | null } | null;
+  dataVencimento: Date | null; valorTotal: unknown; valorLiquido: unknown; cliente: { cpfCnpj: string | null } | null;
 };
 
 /**
  * QA-33: medição do cliente com MAIS DE UM contrato na competência. Cada contrato fica com a sua conta,
  * com a parte dele: a mensalidade (linha "Contrato N — ..."), os serviços e materiais das OS dele. O que
  * não é de nenhum contrato (orçamentos da fatura única) vai na conta do primeiro. Os valores seguem a
- * proporção do bruto, para a soma das contas ser o valor a cobrar da medição (desconto e retenções inclusos).
+ * proporção do bruto menos o desconto do próprio contrato, para a soma das contas ser o valor a cobrar da medição
+ * (desconto e retenções inclusos).
  * Contrato da medição sem conta: nasce a dele; se a competência já tem outra conta (lançada à parte), a parte
  * dele vai numa conta própria, sem a competência, com um aviso para conferir. null = medição de um contrato só.
  */
@@ -133,43 +134,47 @@ async function repartirPorContrato(
   const { mes, ano } = m;
   const itens = await tx.medicaoItem.findMany({
     where: { medicaoId: m.id },
-    select: { descricao: true, valorTotal: true, ordemServicoId: true, osItemId: true, orcamentoId: true, ordemServico: { select: { contratoId: true } }, osItem: { select: { ordemServico: { select: { contratoId: true } } } } },
+    select: { descricao: true, quantidade: true, valorTotal: true, ordemServicoId: true, orcamentoId: true, osItemId: true, ordemServico: { select: { contratoId: true } }, osItem: { select: { ordemServico: { select: { contratoId: true } } } } },
     orderBy: { ordem: "asc" },
   });
   const contratos = await tx.contrato.findMany({
     where: { empresaId: m.empresaId, clienteId: m.clienteId },
     select: {
-      id: true, numero: true, periodicidade: true, nfseReferencia: true, descricaoNFSe: true, valorMensal: true, servicoId: true,
-      itens: { select: { servicoId: true, descricao: true, quantidade: true, valorUnitario: true }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }] },
+      id: true, numero: true, periodicidade: true, nfseReferencia: true, descricaoNFSe: true, valorMensal: true, servicoId: true, descontoTipo: true, desconto: true,
+      itens: { orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }] },
       categoriaId: true, centroCustoId: true, contaBancariaId: true, formaPagamento: true, observacoesPagamento: true,
     },
   });
   const ligadas = await tx.contaReceber.findMany({ where: { medicaoId: m.id, excluidaEm: null }, orderBy: { criadoEm: "asc" } });
-  const porNumero = new Map(contratos.map((c) => [c.numero, c]));
-  const doTexto = (descricao: string) => porNumero.get(/^Contrato (.+?) — /.exec(descricao)?.[1] ?? "")?.id ?? null;
-  const ligados = ligadas.map((c) => c.contratoId);
+  // As linhas de mensalidade: as que não vieram de OS, orçamento nem material
+  const mensais = itens.filter((i) => !i.ordemServicoId && !i.orcamentoId && !i.osItemId);
+  const ligados = [...new Set(ligadas.flatMap((c) => (c.contratoId ? [c.contratoId] : [])))];
+  const achado = mensalidadesDaFatura(mensais.map((i) => ({ descricao: i.descricao, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal) })), contratos, ligados, ano, mes);
+  const daLinha = (it: (typeof itens)[number]) => achado.contratoDa[mensais.indexOf(it)] ?? null;
 
   // Os contratos da medição: os das contas ligadas a ela e os das linhas de mensalidade, nessa ordem
   const daMedicao: string[] = [];
-  for (const id of [...ligados, ...itens.map((i) => doTexto(i.descricao))]) if (id && !daMedicao.includes(id)) daMedicao.push(id);
+  for (const id of [...ligados, ...itens.map(daLinha)]) if (id && !daMedicao.includes(id)) daMedicao.push(id);
   if (daMedicao.length < 2) return null;
 
   const bruto = new Map(daMedicao.map((id) => [id, 0]));
   let semContrato = 0;
-  // FX-21: a linha do contrato com itens leva a descrição do item, sem o número do contrato
-  const donos = contratoDasLinhas(
-    itens.map((it) => ({
-      descricao: it.descricao, valorTotal: Number(it.valorTotal), contratoDaOsId: it.ordemServico?.contratoId ?? it.osItem?.ordemServico.contratoId ?? null,
-      deOs: !!(it.ordemServicoId || it.osItemId), deOrcamento: !!it.orcamentoId,
-    })),
-    contratos.filter((c) => bruto.has(c.id)), ano, mes,
-  );
-  for (const [i, it] of itens.entries()) {
-    const id = donos[i];
+  for (const it of itens) {
+    const id = daLinha(it) ?? it.ordemServico?.contratoId ?? it.osItem?.ordemServico.contratoId ?? null;
     if (id && bruto.has(id)) bruto.set(id, bruto.get(id)! + Number(it.valorTotal));
     else semContrato += Number(it.valorTotal);
   }
-  bruto.set(daMedicao[0], bruto.get(daMedicao[0])! + semContrato);
+  // O desconto de cada contrato é só dele (o que a medição tem a mais segue a proporção). Descontos tirados à mão: só a proporção
+  const doDesconto = daMedicao.map((id) => achado.desconto.get(id) ?? 0);
+  if (Math.round(doDesconto.reduce((s, v) => s + v, 0) * 100) <= Math.round((Number(m.valorTotal) - Number(m.valorLiquido)) * 100)) {
+    daMedicao.forEach((id, k) => bruto.set(id, bruto.get(id)! - doDesconto[k]));
+  }
+  // Linha de mensalidade com o texto mudado à mão: é dos contratos que ficaram sem linha, pelo valor de cada um. O resto, do primeiro
+  const semLinha = ligados.filter((id) => !achado.contratoDa.includes(id)).map((id) => ({ id, valor: Number(contratos.find((c) => c.id === id)?.valorMensal ?? 0) }));
+  const valorSemLinha = semLinha.reduce((s, c) => s + c.valor, 0);
+  const mudadas = valorSemLinha > 0 ? mensais.reduce((s, it) => (daLinha(it) ? s : s + Number(it.valorTotal)), 0) : 0;
+  for (const c of semLinha) if (mudadas) bruto.set(c.id, bruto.get(c.id)! + (mudadas * c.valor) / valorSemLinha);
+  bruto.set(daMedicao[0], bruto.get(daMedicao[0])! + semContrato - mudadas);
   const base = [...bruto.values()].reduce((s, v) => s + v, 0);
   if (base <= 0) return null;
 
@@ -417,7 +422,10 @@ export async function gerarContaReceberDoOrcamento(orcamentoId: string) {
 
 /** Por que o contrato não prevê mais esta competência (saiu de Ativo ou da vigência); null quando ainda prevê */
 function motivoSemPrevisao(ct: { numero: string; status: string; dataInicio: Date; dataFim: Date | null }, c: { refAno: number | null; refMes: number | null }): string | null {
-  if (!contratoGeraFinanceiro(ct.status)) return `o contrato ${ct.numero} não está ativo`;
+  // O suspenso ou encerrado ainda cobra o mês em que parou e os de antes (previsoesQueSaemDoContrato): a fatura
+  // cancelada de uma dessas competências volta a ser a previsão, para ser faturada de novo
+  const parouDepois = ct.status !== "CANCELADO" && c.refAno != null && c.refMes != null && !competenciaDepoisDeHoje(c.refAno, c.refMes);
+  if (!contratoGeraFinanceiro(ct.status) && !parouDepois) return `o contrato ${ct.numero} não está ativo`;
   if (c.refAno && c.refMes && !contratoCobraNaCompetencia(ct.dataInicio, ct.dataFim, c.refAno, c.refMes)) return `a competência está fora da vigência do contrato ${ct.numero}`;
   return null;
 }
@@ -774,6 +782,33 @@ export const previsoesAbertasDoContrato = (contratoId: string): Prisma.ContaRece
   OR: [{ boletoStatus: null }, { boletoStatus: { not: "EMITIDO" } }],
 });
 
+/** A competência (ano, mês 1-12) é depois do mês corrente de Brasília? */
+function competenciaDepoisDeHoje(ano: number, mes: number, agora: Date = new Date()) {
+  const p = partesBR(agora);
+  return ano > p.ano || (ano === p.ano && mes > p.mes + 1);
+}
+
+/**
+ * As previsões que a saída de Ativo cancela. Como no Conta Azul ("as próximas vendas que seriam geradas após a parcela
+ * atual serão excluídas"): a cobrança do mês corrente e as dos meses passados ainda não faturadas FICAM (o serviço foi
+ * prestado e o Faturar o mês ainda cobra); só as dos meses seguintes saem. Antes saíam todas, e o mês em que o contrato
+ * foi suspenso ou encerrado, se ainda não estava faturado, nunca era cobrado. Cancelado (o contrato que não vale)
+ * continua cancelando todas.
+ */
+export function previsoesQueSaemDoContrato(contratoId: string, status: string | null | undefined, agora: Date = new Date()): Prisma.ContaReceberWhereInput {
+  const abertas = previsoesAbertasDoContrato(contratoId);
+  if (status === "CANCELADO") return abertas;
+  const p = partesBR(agora);
+  const ano = p.ano, mes = p.mes + 1;
+  return { AND: [abertas, { OR: [{ refAno: null }, { refAno: { gt: ano } }, { refAno: ano, refMes: { gt: mes } }] }] };
+}
+
+/** As previsões que a saída de Ativo deixa (a parcela atual e as de antes, ainda não faturadas) */
+export function previsoesQueFicamDoContrato(contratoId: string, status: string | null | undefined, agora: Date = new Date()): Prisma.ContaReceberWhereInput {
+  if (status === "CANCELADO") return { id: { in: [] } };
+  return { AND: [previsoesAbertasDoContrato(contratoId), { NOT: previsoesQueSaemDoContrato(contratoId, status, agora) }] };
+}
+
 /**
  * Cancela UMA previsão em nome do contrato: status + data + motivo + evento na linha do tempo.
  * A escrita confere de novo que ainda é previsão pura (se o gerar-mes ligou a conta a uma
@@ -882,10 +917,11 @@ const EM_ORDEM_DE_DATA: Prisma.OrdemServicoOrderByWithRelationInput[] = [{ previ
  * futuras e intocadas que seriam canceladas, as previsões em aberto (quantas e quanto) e as OS que
  * já andaram e seguem. Mesmos filtros de `encerrarFinanceiroDoContrato`, só que sem gravar nada.
  */
-export async function impactoSaidaDoContrato(contratoId: string, agora = new Date()) {
-  const [osACancelar, previsoes, osSeguem] = await Promise.all([
+export async function impactoSaidaDoContrato(contratoId: string, novoStatus: string, agora = new Date()) {
+  const [osACancelar, previsoes, ficam, osSeguem] = await Promise.all([
     prisma.ordemServico.findMany({ where: osFuturasIntocadasDoContrato(contratoId, agora), select: { numero: true }, orderBy: EM_ORDEM_DE_DATA }),
-    prisma.contaReceber.aggregate({ where: previsoesAbertasDoContrato(contratoId), _count: { _all: true }, _sum: { valor: true } }),
+    prisma.contaReceber.aggregate({ where: previsoesQueSaemDoContrato(contratoId, novoStatus, agora), _count: { _all: true }, _sum: { valor: true } }),
+    prisma.contaReceber.aggregate({ where: previsoesQueFicamDoContrato(contratoId, novoStatus, agora), _count: { _all: true }, _sum: { valor: true } }),
     prisma.ordemServico.findMany({
       where: { contratoId, status: { notIn: ["CONCLUIDA", "CANCELADA"] }, NOT: osFuturasIntocadasDoContrato(contratoId, agora) },
       select: { numero: true }, orderBy: EM_ORDEM_DE_DATA,
@@ -895,6 +931,8 @@ export async function impactoSaidaDoContrato(contratoId: string, agora = new Dat
     osACancelar: osACancelar.map((o) => o.numero),
     previsoes: previsoes._count._all,
     valorPrevisoes: Number(previsoes._sum.valor ?? 0),
+    ficam: ficam._count._all,
+    valorFicam: Number(ficam._sum.valor ?? 0),
     osSeguem: osSeguem.map((o) => o.numero),
   };
 }
@@ -907,7 +945,8 @@ export async function impactoSaidaDoContrato(contratoId: string, agora = new Dat
  */
 export async function encerrarFinanceiroDoContrato(contratoId: string, motivo = "Contrato deixou de estar ativo", usuarioId?: string) {
   const agora = new Date();
-  const abertas = await prisma.contaReceber.findMany({ where: previsoesAbertasDoContrato(contratoId), select: { id: true, empresaId: true } });
+  const ct = await prisma.contrato.findUnique({ where: { id: contratoId }, select: { status: true } });
+  const abertas = await prisma.contaReceber.findMany({ where: previsoesQueSaemDoContrato(contratoId, ct?.status, agora), select: { id: true, empresaId: true } });
   let previsoesCanceladas = 0;
   for (const c of abertas) {
     if (await cancelarPrevisaoDoContrato(c, motivo, usuarioId)) previsoesCanceladas++;

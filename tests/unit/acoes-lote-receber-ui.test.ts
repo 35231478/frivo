@@ -188,6 +188,33 @@ describe("Ações em lote do receber (PR 7)", () => {
     expect(nav.refresh).toHaveBeenCalled();
   });
 
+  it("fechar o resultado pelo X ou pelo Esc também recarrega a lista (prova 22/12: só o botão Fechar recarregava)", async () => {
+    respostas["POST /api/contas-receber/lote/boletos"] = { status: 200, corpo: { feitas: [{ id: "cr1", numero: "CR-1", detalhe: "vence 20/11/2026" }], ignoradas: [], total: 0 } };
+    await tela();
+    await marcar(["cr1"]);
+    await abrirAcao("boletos");
+    await clicar($("[data-confirmar-lote]"));
+    expect($("[data-resultado-lote]")).not.toBeNull();
+    await clicar($('[role="dialog"] button[aria-label="Fechar"]'));
+    expect($("[data-resultado-lote]")).toBeNull();
+    expect(nav.refresh).toHaveBeenCalledTimes(1);
+    // Esc: o mesmo
+    nav.refresh.mockClear();
+    await marcar(["cr1"]);
+    await abrirAcao("boletos");
+    await clicar($("[data-confirmar-lote]"));
+    await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    await esperar();
+    expect($("[data-resultado-lote]")).toBeNull();
+    expect(nav.refresh).toHaveBeenCalledTimes(1);
+    // Fechar antes de confirmar não recarrega
+    nav.refresh.mockClear();
+    await marcar(["cr1"]);
+    await abrirAcao("boletos");
+    await clicar($('[role="dialog"] button[aria-label="Fechar"]'));
+    expect(nav.refresh).not.toHaveBeenCalled();
+  });
+
   it("Emitir boletos: banco desligado, a causa aparece na janela e nada muda", async () => {
     respostas["POST /api/contas-receber/lote/boletos"] = { status: 400, corpo: { erro: "Integração com o Banco Inter não está configurada/ativa." } };
     await tela();

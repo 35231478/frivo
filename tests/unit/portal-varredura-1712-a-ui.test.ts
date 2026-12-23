@@ -38,7 +38,7 @@ describe("PC2-01: 404 e erro dentro do portal", () => {
     const { default: P } = await import("@/app/(portal)/portal/(protegido)/not-found");
     const html = renderToStaticMarkup(createElement(P));
     expect(html).toContain("Página não encontrada");
-    expect(html).toContain("O endereço não existe ou não está disponível para o seu acesso.");
+    expect(html).toContain("O endereço não existe ou não está disponível para este acesso.");
     expect(saida(html)).toEqual([["Ir para o início", "/portal/dashboard"]]);
     expect(html, "a tela de dentro do portal não leva ao site do Frivo").not.toMatch(/href="\/"/);
     expect(html).not.toMatch(/frivo/i);

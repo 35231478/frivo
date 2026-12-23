@@ -178,8 +178,8 @@ describe("conta a pagar ligada ao fornecedor", () => {
     expect(linha("contaPagar", ok.json.id)).toMatchObject({ fornecedorId: "f-frigelar", fornecedor: "Frigelar Distribuidora", fornecedorCnpj: "12345678000199", empresaId: "e1" });
     const outra = await chamar(pagar, "POST", {}, { ...base, fornecedorId: "f-B" });
     expect(outra.status).toBe(400);
-    expect(outra.json.erro).toBe("Fornecedor inválido(a).");
-    expect((await chamar(pagar, "POST", {}, { ...base, fornecedorId: "f-velho" })).json.erro).toBe("Fornecedor inativo(a): escolha um(a) ativo(a).");
+    expect(outra.json.erro).toBe("Fornecedor: opção inválida. Escolha de novo.");
+    expect((await chamar(pagar, "POST", {}, { ...base, fornecedorId: "f-velho" })).json.erro).toBe("Fornecedor: opção inativa. Escolha uma ativa.");
   });
 
   it("editar: manter o fornecedor inativo que já tinha = 200; trocar para inativo ou de outra empresa = 400", async () => {

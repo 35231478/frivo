@@ -894,7 +894,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     },
     chave: "id", rota: "/financeiro/fornecedores",
     busca: ["nome", "documento", "email", "telefone"], buscaDocumento: ["documento"], detalheSugestao: "documento",
-    incluir: { _count: { select: { contasPagar: true } } },
+    // Frente F, item 5: o cliente do mesmo cadastro (perfil Fornecedor do cadastro único)
+    incluir: { _count: { select: { contasPagar: true } }, cliente: { select: { id: true, nome: true, nomeFantasia: true } } },
     campos: [
       { key: "nome", label: "Nome / razão social", obrigatorio: true, placeholder: "Ex: Frigelar Distribuidora", caixa: "nome" },
       // VF-14: o valor gravado aparece com a máscara no formulário, como na lista
@@ -918,7 +919,13 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Obra Shopping Norte, Frota, Administrativo" },
     ],
-    colunas: [{ key: "nome", label: "Centro de custo", ordenar: "nome" }, { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) }],
+    // Auditoria padrão CA: Situação à vista (o CA mostra Código, Nome e Situação); "Contas a pagar" é do Frivo
+    colunas: [
+      { key: "nome", label: "Centro de custo", ordenar: "nome" }, { key: "situacao", label: "Situação", ordenar: "ativo" },
+      { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) },
+    ],
+    // Excluir, como no CA: só o centro que nada usa (contarUsos em servidor.ts); em uso, o caminho é inativar
+    excluivel: true,
     // Nome único na empresa (sem diferença de maiúsculas): regra em especificos.ts
     ...schemas({ nome: nome.max(120) }),
   },

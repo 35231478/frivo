@@ -257,6 +257,11 @@ export interface SaidaContrato {
   /** previsões de cobrança em aberto que são canceladas */
   previsoes: number;
   valorPrevisoes: number;
+  /** a cobrança do mês corrente e as de antes, ainda não faturadas: ficam (como no Conta Azul, a parcela atual fica) */
+  ficam?: number;
+  valorFicam?: number;
+  /** D5: o modal do Encerrar já sugere o proporcional (a dica de editar a parcela não aparece) */
+  proporcionalSugerido?: boolean;
   /** OS do contrato que já andaram: seguem */
   osSeguem: string[];
 }
@@ -273,6 +278,13 @@ export function avisosSaidaContrato(s: SaidaContrato): string[] {
   if (s.previsoes > 0) {
     const qtd = pl(s.previsoes, "previsão de cobrança", "previsões de cobrança"), valor = formatarMoeda(s.valorPrevisoes);
     a.push(`Cancela ${qtd} em aberto (${valor}): o que já foi faturado ou recebido não muda.`);
+  }
+  if (s.ficam) {
+    const um = s.ficam === 1, qtd = pl(s.ficam, "cobrança", "cobranças"), valor = formatarMoeda(s.valorFicam ?? 0);
+    const fica = um ? "Fica" : "Ficam", faturada = um ? "faturada" : "faturadas", sai = um ? "sai" : "saem";
+    a.push(`${fica} ${qtd} deste mês ou de antes (${valor}), ainda não ${faturada}: ${sai} no Faturar o mês.`);
+    // D5: ao Encerrar, o proporcional já vem sugerido no modal (a dica fica para Suspenso e os outros)
+    if (!s.proporcionalSugerido) a.push("Para cobrar só a parte usada do mês, edite o valor só desta parcela antes de faturar.");
   }
   if (seguem.length) {
     const qtd = pl(seguem.length, "OS já em andamento", "OS já em andamento");

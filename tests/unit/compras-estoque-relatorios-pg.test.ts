@@ -66,10 +66,10 @@ describe.skipIf(!URL_PG)("Compras por categoria e relatórios do estoque (Postgr
     await prisma.categoriaFinanceira.createMany({ data: [
       { id: "cMat", empresaId: "e1", nome: "Materiais", tipo: "DESPESA" }, { id: "cFer", empresaId: "e1", nome: "Ferramentas", tipo: "DESPESA" },
     ] });
-    await nota({ fornecedor: "f1", emissao: "2026-01-15T15:00:00Z", valor: 5000, categoria: "cMat" });
+    const n1 = await nota({ fornecedor: "f1", emissao: "2026-01-15T15:00:00Z", valor: 5000, categoria: "cMat" });
     await nota({ fornecedor: "f1", emissao: "2026-02-01T01:00:00Z", valor: 300, categoria: "cMat" }); // 31/01 em Brasília
-    await nota({ fornecedor: "f2", emissao: "2026-01-20T15:00:00Z", valor: 1200.5, categoria: "cFer" });
-    await nota({ fornecedor: "f1", emissao: "2026-03-05T15:00:00Z", valor: 800 });
+    const n3 = await nota({ fornecedor: "f2", emissao: "2026-01-20T15:00:00Z", valor: 1200.5, categoria: "cFer" });
+    const n4 = await nota({ fornecedor: "f1", emissao: "2026-03-05T15:00:00Z", valor: 800 });
     await nota({ fornecedor: "f2", emissao: "2026-03-06T15:00:00Z", valor: 999, categoria: "cMat", status: "IMPORTADA" });
     await nota({ fornecedor: "f2", emissao: "2025-12-30T15:00:00Z", valor: 777, categoria: "cMat" });
     await nota({ empresaId: "e2", fornecedor: "f9", emissao: "2026-02-10T15:00:00Z", valor: 4444 });
@@ -81,6 +81,16 @@ describe.skipIf(!URL_PG)("Compras por categoria e relatórios do estoque (Postgr
       { id: "P6", empresaId: "e1", codigo: 6, nome: "Sem movimento", unidade: "un", saldo: 0 },
       { id: "P9", empresaId: "e2", codigo: 1, nome: "Da outra empresa", unidade: "un", saldo: 1 },
     ] });
+    // Os itens das notas: a 1 tem frete (itens 4.900, nota 5.000) e o capacitor em caixas de 10; a 2 não tem itens
+    const item = (notaId: string, numeroItem: number, produtoId: string | null, descricao: string, unidade: string, quantidade: number, valorTotal: number, fatorConversao = 1) =>
+      prisma.notaCompraItem.create({ data: {
+        notaId, numeroItem, codigoFornecedor: `C${numeroItem}`, descricaoFornecedor: descricao, unidade, quantidade, valorUnitario: valorTotal / quantidade,
+        valorTotal, fatorConversao, produtoId,
+      } });
+    await item(n1.id, 1, "P1", "GAS 410A 1KG", "KG", 20, 4000);
+    await item(n1.id, 2, "P2", "CAPACITOR CX10", "CX", 2, 900, 10);
+    await item(n3.id, 1, null, "Alicate amperímetro", "UN", 1, 1200.5);
+    await item(n4.id, 1, "P1", "GAS 410A 1KG", "KG", 10, 800);
     await mov("P5", "2026-01-10T15:00:00Z", "ENTRADA", "COMPRA", 8, 8, 5);
     await mov("P1", "2026-03-01T02:00:00Z", "ENTRADA", "COMPRA", 100, 100, 10); // 28/02 às 23h em Brasília: antes do período
     await mov("P2", "2026-03-02T15:00:00Z", "ENTRADA", "COMPRA", 50, 50, 2);
@@ -111,6 +121,31 @@ describe.skipIf(!URL_PG)("Compras por categoria e relatórios do estoque (Postgr
     expect(fev.total.notas).toBe(0);
     const tudo = await comprasDaEmpresa("e1", { periodo: "todos" }, AGORA);
     expect([tudo.meses[0].mes, tudo.meses.at(-1)!.mes, tudo.total.valor]).toEqual(["2025-12", "2026-03", 8077.5]);
+  });
+
+  it("compras por produto, relação das notas e dos itens: o valor da nota repartido pelos itens, o mesmo total", async () => {
+    const { comprasDetalheDaEmpresa, comprasDaEmpresa } = await import("@/lib/financeiro/compras-relatorio-server");
+    const pr = (await comprasDetalheDaEmpresa("e1", { visao: "produtos" }, {}, AGORA)).produtos!;
+    // 5.000 sobre itens de 4.000 e 900: 4.081,63 e 918,37 (o centavo que sobra vai para o maior resto)
+    expect(pr.linhas.map((l) => [l.nome, l.quantidade, l.unidade, l.notas, l.fornecedores, l.valor, l.percentual, l.custoMedio])).toEqual([
+      ["Gás R-410A", 30, "kg", 2, 1, 4881.63, 69.7, 162.72],
+      ["Alicate amperímetro", 1, "UN", 1, 1, 1200.5, 17.1, 1200.5],
+      ["Capacitor 35uF", 20, "un", 1, 1, 918.37, 13.1, 45.92],
+    ]);
+    expect([pr.total.valor, pr.semItens, pr.comprado]).toEqual([7000.5, { notas: 1, valor: 300 }, 7300.5]);
+    // O mesmo total das Compras por categoria
+    expect(pr.comprado).toBe((await comprasDaEmpresa("e1", {}, AGORA)).total.valor);
+    const notas = (await comprasDetalheDaEmpresa("e1", { visao: "notas" }, {}, AGORA)).notas!;
+    expect(notas.linhas.map((l) => [l.dia, l.numero, l.fornecedor, l.categoria, l.itens, l.valor])).toEqual([
+      ["2026-01-15", "1", "Distribuidora Exemplo", "Materiais", 2, 5000], ["2026-01-20", "3", "Ferragens Fictícias", "Ferramentas", 1, 1200.5],
+      ["2026-01-31", "2", "Distribuidora Exemplo", "Materiais", 0, 300], ["2026-03-05", "4", "Distribuidora Exemplo", "Sem categoria", 1, 800],
+    ]);
+    expect(notas.total).toEqual({ notas: 4, valor: 7300.5, fornecedores: 2 });
+    const itens = (await comprasDetalheDaEmpresa("e1", { visao: "itens", por: "25" }, {}, AGORA)).itens!;
+    expect(itens.linhas.map((l) => [l.numero, l.nome, l.quantidade, l.valor])).toEqual([
+      ["1", "Gás R-410A", 20, 4081.63], ["1", "Capacitor 35uF", 20, 918.37], ["3", "Alicate amperímetro", 1, 1200.5], ["4", "Gás R-410A", 10, 800],
+    ]);
+    expect([itens.total.valor, itens.linhasTotal, itens.pagina]).toEqual([7000.5, 4, 1]);
   });
 
   it("giro e curva ABC: o saldo de antes lido do razão, o consumo líquido, o médio até hoje e o custo médio", async () => {
@@ -158,6 +193,14 @@ describe.skipIf(!URL_PG)("Compras por categoria e relatórios do estoque (Postgr
     const tc = await csv.text();
     expect(tc).toContain("Materiais");
     expect(tc).not.toContain("4444");
+    // As visões: a página e o Exportar de cada uma
+    for (const [visao, texto] of [["produtos", "Gás R-410A"], ["notas", "Ferragens Fictícias"], ["itens", "Alicate amperímetro"]] as const) {
+      expect(renderToStaticMarkup(await Compras({ searchParams: Promise.resolve({ visao }) }))).toContain(texto);
+      const r = await rotas.compras(req("financeiro/relatorios/compras-categorias", `formato=csv&visao=${visao}`));
+      expect(r.headers.get("content-disposition")).toContain({ produtos: "compras-por-produto-2026", notas: "relacao-das-compras-2026", itens: "produtos-comprados-2026" }[visao]);
+      expect(await r.text()).toContain(texto);
+      expect((await rotas.compras(req("x", `formato=pdf&visao=${visao}`))).status).toBe(200);
+    }
     const giro = await rotas.giro(req("estoque/relatorios/giro-abc", "formato=csv&mes=2026-03&classe=A"));
     expect(giro.headers.get("content-disposition")).toContain("giro-e-curva-abc-2026-03.csv");
     const tg = await giro.text();

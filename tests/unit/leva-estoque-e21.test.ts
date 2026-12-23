@@ -48,7 +48,7 @@ vi.mock("@/lib/prisma", async () => {
         pedidoCompra: por(T, "pedidoCompraInterno", c.pedidoCompraId), fornecedorCadastro: por(T, "fornecedor", c.fornecedorId),
         categoriaFinanceira: por(T, "categoriaFinanceira", c.categoriaId), pagamentos: [],
         // P3: as linhas do rateio (estas contas não têm)
-        rateios: [],
+        rateios: [], anexos: [],
         // PR C: o que o detalhe (detalheContaPagar) lê; estas contas não têm eventos, reembolso nem comissão
         eventos: [], criadoEm: c.criadoEm ?? new Date("2026-11-05T12:00:00Z"), _count: { despesasReembolso: 0, fechamentoLinhas: 0 },
       }),
@@ -237,9 +237,9 @@ describe("rascunho editável (nada é lançado antes de confirmar)", () => {
   it("recusa: categoria/centro de outra empresa, escolha NOVA inativa, parcela sem valor/data, boleto com DV errado, campo a mais", async () => {
     const id = await nota1();
     const fin = (f: Record<string, unknown>) => rascunhoApi(id, { itens: [], financeiro: f });
-    expect(await fin({ categoriaId: "catB" })).toMatchObject({ status: 400, json: { erro: "Categoria financeira inválido(a)." } });
-    expect(await fin({ centroCustoId: "ccB" })).toMatchObject({ status: 400, json: { erro: "Centro de custo inválido(a)." } });
-    expect(await fin({ centroCustoId: "ccVelho" })).toMatchObject({ status: 400, json: { erro: "Centro de custo inativo(a): escolha um(a) ativo(a)." } });
+    expect(await fin({ categoriaId: "catB" })).toMatchObject({ status: 400, json: { erro: "Categoria financeira: opção inválida. Escolha de novo." } });
+    expect(await fin({ centroCustoId: "ccB" })).toMatchObject({ status: 400, json: { erro: "Centro de custo: opção inválida. Escolha de novo." } });
+    expect(await fin({ centroCustoId: "ccVelho" })).toMatchObject({ status: 400, json: { erro: "Centro de custo: opção inativa. Escolha uma ativa." } });
     expect(await fin({ categoriaId: "catVelha" })).toMatchObject({ status: 400 });
     const p = (x: Record<string, unknown>) => ({ duplicata: null, vencimento: "2026-11-20", valor: 100, boleto: null, ...x });
     expect(await fin({ parcelas: [p({}), p({ valor: 0 })] })).toMatchObject({ status: 400, json: { erro: "Parcela 2: Toda parcela precisa de valor maior que zero." } });
@@ -331,7 +331,7 @@ describe("confirmar e lançar: as contas saem do rascunho", () => {
 
   it("financeiro de outra empresa no lançamento: 400 e a nota NÃO é lançada; nota de outra empresa: 404", async () => {
     const id = await nota1();
-    expect(await lancarApi(id, { itens: escolhas(id), financeiro: { centroCustoId: "ccB" } })).toMatchObject({ status: 400, json: { erro: "Centro de custo inválido(a)." } });
+    expect(await lancarApi(id, { itens: escolhas(id), financeiro: { centroCustoId: "ccB" } })).toMatchObject({ status: 400, json: { erro: "Centro de custo: opção inválida. Escolha de novo." } });
     logar(permissoesTotais(), "e2");
     expect((await lancarApi(id, { itens: [] })).status).toBe(404);
     expect((await rascunhoApi(id, { itens: [], financeiro: { categoriaId: "catB" } })).status).toBe(404);
@@ -557,8 +557,8 @@ describe("conta a pagar (manual também): centro de custo e boleto", () => {
     expect(r.json).toMatchObject({ centroCustoId: "ccObra", linhaDigitavel: BOLETO_CAIXA.linha, codigoBarrasBoleto: BOLETO_CAIXA.barras });
     expect((await contaApi("POST", { ...base, boleto: trocar(BOLETO_CAIXA.linha, 12) })).json.erro).toMatch(/^Boleto: Dígito verificador não confere no campo 2/);
     expect((await contaApi("POST", { ...base, boleto: "1234" })).json.erro).toMatch(/^Boleto: Boleto incompleto/);
-    expect(await contaApi("POST", { ...base, centroCustoId: "ccB" })).toMatchObject({ status: 400, json: { erro: "Centro de custo inválido(a)." } });
-    expect((await contaApi("POST", { ...base, centroCustoId: "ccVelho" })).json.erro).toBe("Centro de custo inativo(a): escolha um(a) ativo(a).");
+    expect(await contaApi("POST", { ...base, centroCustoId: "ccB" })).toMatchObject({ status: 400, json: { erro: "Centro de custo: opção inválida. Escolha de novo." } });
+    expect((await contaApi("POST", { ...base, centroCustoId: "ccVelho" })).json.erro).toBe("Centro de custo: opção inativa. Escolha uma ativa.");
     expect(T("contaPagar")).toHaveLength(2); // a antiga + a válida
   });
 

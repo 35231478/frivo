@@ -33,15 +33,16 @@ describe("painel de detalhes da conta (Contas a pagar e a receber) no iPhone ins
   });
 });
 
-describe("cabeçalho fixo com desfoque (Novo contrato) no Safari do iOS 17 e anteriores", () => {
+describe("cabeçalho fixo (Novo contrato) no celular", () => {
   it("o backdrop-blur leva também o -webkit-backdrop-filter, com o mesmo desfoque de 8 px do Tailwind", () => {
     expect(ler("app/globals.css")).toMatch(/\n\.backdrop-blur \{ -webkit-backdrop-filter: blur\(8px\); \}/);
-    expect(ler("components/forms/contrato-form.tsx")).toMatch(/sticky -top-4 sm:top-0 z-30 [^"]*bg-surface-page\/90 backdrop-blur/);
+    // O cabeçalho do contrato ficou opaco (#1402): nada aparece por trás dele em navegador nenhum
+    expect(ler("components/forms/contrato-form.tsx")).toMatch(/sticky -top-4 sm:-top-6 z-30 [^"]*bg-surface-page border-b/);
   });
   it("no celular o cabeçalho gruda rente à barra do topo: sobe os 16 px do p-4 do main, sem faixa por onde o formulário aparece", () => {
     const c = ler("components/forms/contrato-form.tsx");
-    expect(c).toMatch(/<div className="sticky -top-4 sm:top-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 /);
-    // o main do app tem p-4 no celular e sm:p-6 a partir do sm: o computador fica como estava
+    expect(c).toMatch(/<div className="sticky -top-4 sm:-top-6 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2\.5 sm:py-3 /);
+    // o main do app tem p-4 no celular e sm:p-6 a partir do sm: o -top acompanha os dois
     expect(ler("app/(dashboard)/layout.tsx")).toMatch(/<main[^>]*className="[^"]*overflow-y-auto scroller-mobile p-4 sm:p-6 /);
   });
 });

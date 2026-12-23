@@ -54,6 +54,6 @@ export const TEXTO_PASSO: Record<PassoPrimeirosDias, string> = {
 export const PORQUE_PASSO: Record<PassoPrimeirosDias, string | null> = {
   "instalar-iphone": "No iPhone, só o app instalado recebe notificações.",
   instalar: "Instalado, o app abre mais rápido e funciona melhor sem sinal.",
-  ativar: "Você fica sabendo na hora de OS nova, reagendada ou de recado do escritório.",
+  ativar: "Avisa na hora de OS nova, reagendada ou de recado do escritório.",
   bloqueado: null,
 };

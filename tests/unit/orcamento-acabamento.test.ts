@@ -11,7 +11,7 @@ import {
   FORMAS_PAGAMENTO, OPCAO_OUTRO, PARCELAS_MAX, PARCELAS_MIN, lerFormaPagamento, textoFormaPagamento,
 } from "@/lib/orcamentos/forma-pagamento";
 import { NAO_INCLUSO_SUGESTOES, NAO_INCLUSO_VISIVEIS, adicionarNaoIncluso, quantidadesAlinhadas, valorSemMoeda } from "@/lib/orcamentos/proposta";
-import { MSG_ENVIO_ENCERRADO, MSG_ENVIO_VENCIDO, bloqueioEnvio } from "@/lib/orcamentos/ciclo";
+import { MSG_ENVIO_ENCERRADO, MSG_ENVIO_VENCIDO, MSG_ENVIO_VENCIDO_RASCUNHO, bloqueioEnvio } from "@/lib/orcamentos/ciclo";
 
 describe("forma de pagamento", () => {
   it("lista rica de climatização/corporativo, uma escolha só; 'Outro' fora da lista", () => {
@@ -105,7 +105,8 @@ describe("bloqueioEnvio (ícones da lista e rota de envio)", () => {
   it("encerrado ou vencido não envia; rascunho/enviado/recusado dentro da validade, sim", () => {
     for (const status of ["APROVADO", "CANCELADO", "CONVERTIDA"]) expect(bloqueioEnvio({ status, validadeEm: dia("2026-10-20") }, agora)).toBe(MSG_ENVIO_ENCERRADO);
     expect(bloqueioEnvio({ status: "ENVIADO", validadeEm: dia("2026-10-14") }, agora)).toBe(MSG_ENVIO_VENCIDO);
-    expect(bloqueioEnvio({ status: "RASCUNHO", validadeEm: dia("2026-10-14") }, agora)).toBe(MSG_ENVIO_VENCIDO);
+    // Já em Rascunho (reaberto): não manda "voltar para rascunho"
+    expect(bloqueioEnvio({ status: "RASCUNHO", validadeEm: dia("2026-10-14") }, agora)).toBe(MSG_ENVIO_VENCIDO_RASCUNHO);
     for (const status of ["RASCUNHO", "ENVIADO", "REPROVADO"]) expect(bloqueioEnvio({ status, validadeEm: dia("2026-10-15") }, agora)).toBeNull();
     expect(bloqueioEnvio({ status: "RASCUNHO", validadeEm: null }, agora)).toBeNull();
     // Encerrado vence a validade na mensagem

@@ -3,7 +3,7 @@
  *
  * Antes: `POST /api/contas-pagar` gravava qualquer `pedidoCompraId`, inclusive o de um pedido de outra empresa (a
  * conta ficava "do pedido" dele). Agora o pedido passa por `validarRefEmpresa`: de outra empresa ou inexistente,
- * 400 "Pedido de compra inválido(a)." e nada é gravado. O pedido da própria empresa continua aceito.
+ * 400 "Pedido de compra: opção inválida. Escolha de novo." e nada é gravado. O pedido da própria empresa continua aceito.
  *   PG_TESTE_URL=... npx vitest run tests/unit/seg-conta-pagar-pedido-pg
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -64,7 +64,7 @@ describe.skipIf(!URL_PG)("SEG-19 — o pedido de compra da conta a pagar é da e
   it("pedido de outra empresa (ou inexistente): 400 e nenhuma conta gravada", async () => {
     for (const id of ["pcOutra", "nao-existe"]) {
       const r = await nova(id);
-      expect([r.status, r.json?.erro]).toEqual([400, "Pedido de compra inválido(a)."]);
+      expect([r.status, r.json?.erro]).toEqual([400, "Pedido de compra: opção inválida. Escolha de novo."]);
     }
     expect(await prisma.contaPagar.count({ where: { empresaId: "e1" } })).toBe(0);
     expect(await prisma.contaPagar.count({ where: { pedidoCompraId: "pcOutra" } })).toBe(0);

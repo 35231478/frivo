@@ -268,7 +268,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
     expect(linhas[0]).toEqual(["cnpj_cpf", "unidade", "tipo", "marca", "modelo", "capacidade", "fluido", "tensao", "ambiente", "setor", "numero_serie", "patrimonio", "nome", "observacoes", "id_sistema"]);
 
     const outro = csv([
-      ["CNPJ do cliente", "Local de atendimento", "Fabricante", "Modelo", "BTUs", "Gás", "Voltagem", "Ambiente", "Nº de série", "TAG"],
+      ["Doc. do titular", "Local de atendimento", "Fabricante", "Modelo", "BTUs", "Gás", "Voltagem", "Ambiente", "Nº de série", "TAG"],
       [fmt(CNPJ_B), "", "Gree", "GWC12", "12000", "R32", "220", "Caixa", "GR-77", ""],
     ]);
     const sem = await previa(outro);
@@ -276,7 +276,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
     expect(sem.json.ligar.faltando).toEqual(["cnpj_cpf"]);
     // reconhecidos sozinhos: marca (Fabricante), modelo, capacidade (BTUs), gás, tensão (voltagem), ambiente, série, TAG
     expect(sem.json.ligar.ligadas).toMatchObject({ marca: "Fabricante", modelo: "Modelo", capacidade: "BTUs", fluido: "Gás", tensao: "Voltagem", ambiente: "Ambiente", numero_serie: "Nº de série", patrimonio: "TAG" });
-    const r = await confirmar(outro, { cnpj_cpf: "CNPJ do cliente", unidade: "Local de atendimento" });
+    const r = await confirmar(outro, { cnpj_cpf: "Doc. do titular", unidade: "Local de atendimento" });
     expect(r.json).toMatchObject({ criados: 1, comErro: 0 });
     expect(await prisma.equipamento.findFirst({ where: { numeroSerie: "GR-77" } })).toMatchObject({ unidadeId: "u2p", marca: "Gree", capacidade: "12.000 BTU/h", fluido: "R32", tensao: "220V", localizacao: "Caixa" });
   });

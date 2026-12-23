@@ -231,7 +231,7 @@ export function ReguaCobrancaConfig() {
         </div>
         {podeEditar && (
           <div className="flex flex-col sm:flex-row gap-2">
-            <div className="flex-1 min-w-0"><ClienteCombobox semCriar value={clienteId} onChange={(id) => setClienteId(id)} /></div>
+            <div className="flex-1 min-w-0"><ClienteCombobox semCriar soDoTipo value={clienteId} onChange={(id) => setClienteId(id)} /></div>
             <Button type="button" variant="outline" disabled={!clienteId || !!mexendo} loading={!!mexendo && mexendo === clienteId}
               onClick={() => mudarCliente(clienteId, false)} data-tirar-cliente>Tirar da régua</Button>
           </div>
@@ -256,7 +256,8 @@ export function ReguaCobrancaConfig() {
           </div>
           <Button type="button" size="sm" variant="outline" onClick={carregarPrevia} loading={lendoPrevia} data-atualizar-previa><RefreshCw className="w-4 h-4" />Atualizar</Button>
         </div>
-        {!ativa && leitura === "ok" && <p className="text-xs text-ink-muted" data-previa-desligada>A régua está desligada: nada sai até ligar e salvar.</p>}
+        {!ativa && !wa.ativo && leitura === "ok" && <p className="text-xs text-ink-muted" data-previa-desligada>A régua está desligada: nada sai até ligar e salvar.</p>}
+        {!ativa && wa.ativo && leitura === "ok" && <p className="text-xs text-ink-muted" data-previa-so-whatsapp>O e-mail da régua está desligado: sai só o WhatsApp.</p>}
         {previa === null ? <p className="text-sm text-ink-muted">Carregando...</p> : previa.length === 0 ? <p className="text-sm text-ink-muted" data-previa-vazia>{MSG_REGUA.vazioPrevia}</p> : (
           <>
             <table className="hidden sm:table w-full text-sm">

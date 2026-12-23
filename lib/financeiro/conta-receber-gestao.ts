@@ -52,6 +52,14 @@ export const temDocumentoFiscal = (notas: { status: string }[] = []) => notas.so
 export const numerosDasNotas = (notas: { status: string; numero?: string | null }[] = []): string | null =>
   notas.filter((n) => STATUS_NOTA_VALIDA.has(n.status) && n.numero).map((n) => n.numero).join(", ") || null;
 
+/**
+ * O "NF N" da linha da lista, como o "Venda N / NF" das parcelas do Conta Azul: o número da nota que vale (emitindo ou
+ * autorizada). Sem nota válida com número: null (a rejeitada e a cancelada não aparecem na linha; ficam no detalhe).
+ */
+export function numeroNotaDaLista(notas: { status: string; numero?: string | null }[] = []): string | null {
+  return notas.find((n) => STATUS_NOTA_VALIDA.has(n.status) && n.numero)?.numero ?? null;
+}
+
 const quitada = (s: string) => s === "RECEBIDO" || s === "CANCELADO";
 const temRecebimento = (c: ContaGestao) => Number(c.valorRecebido ?? 0) > 0;
 const MSG_PARCELADA = "Conta parcelada: as ações ficam em cada parcela.";
