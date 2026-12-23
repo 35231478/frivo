@@ -19,6 +19,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 import { comContaDaBaixa } from "../util/conta-da-baixa";
+import { chaveDiaBR, partesBR } from "@/lib/fuso";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_com12_pg_${process.pid}`;
@@ -46,9 +47,11 @@ async function chamar(rota: string, metodo: string, params: Record<string, strin
   return { status: res.status, json: await res.json().catch(() => null) };
 }
 const agora = new Date();
-const COMP = (n = 0) => { const t = agora.getUTCFullYear() * 12 + agora.getUTCMonth() + n; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`; };
-const hoje = () => agora.toISOString().slice(0, 10);
-const diaDoMes = (n: number, dia = 1) => { const t = agora.getUTCFullYear() * 12 + agora.getUTCMonth() + n; return new Date(Date.UTC(Math.floor(t / 12), t % 12, dia)).toISOString().slice(0, 10); };
+// O dia e o mês de Brasília: entre 21 h e meia-noite, o dia em UTC já é o seguinte (e o recebimento ficaria no futuro)
+const BR = partesBR(agora);
+const COMP = (n = 0) => { const t = BR.ano * 12 + BR.mes + n; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`; };
+const hoje = () => chaveDiaBR(agora);
+const diaDoMes = (n: number, dia = 1) => { const t = BR.ano * 12 + BR.mes + n; return new Date(Date.UTC(Math.floor(t / 12), t % 12, dia)).toISOString().slice(0, 10); };
 
 describe.skipIf(!URL_PG)("COM-1.2 — comissão sobre contrato (PostgreSQL real)", () => {
   let prisma: any;
@@ -263,7 +266,7 @@ describe.skipIf(!URL_PG)("COM-1.2 — comissão sobre contrato (PostgreSQL real)
     expect((await status(id, "ATIVO")).status).toBe(200);
     expect((await prisma.comissao.findMany({ where: { contratoId: id, competencia: COMP(1), itemTipo: "MENSALIDADE" } })).map((c: any) => Number(c.valor))).toEqual([50]);
     // Renovação: sem a chave, não gera ciclo novo; com a chave, gera (o ciclo começa no mês da renovação)
-    const daqui1Ano = new Date(Date.UTC(agora.getUTCFullYear() + 1, agora.getUTCMonth(), 15));
+    const daqui1Ano = new Date(Date.UTC(BR.ano + 1, BR.mes, 15));
     // (o contrato já voltou a ATIVO quando o gatilho roda, como depois da troca de status)
     await prisma.contrato.update({ where: { id }, data: { status: "ATIVO" } });
     await ct.comissoesDoContratoNoStatus("e1", id, "EM_RENOVACAO", "ATIVO", daqui1Ano);
@@ -288,7 +291,7 @@ describe.skipIf(!URL_PG)("COM-1.2 — comissão sobre contrato (PostgreSQL real)
     const b = await novoContrato();
     expect(await prisma.comissao.count({ where: { contratoId: b } })).toBe(4);
     await prisma.contrato.update({ where: { id: b }, data: { status: "ATIVO" } });
-    const daqui2 = new Date(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth() + 2, 15));
+    const daqui2 = new Date(Date.UTC(BR.ano, BR.mes + 2, 15));
     await ct.comissoesDoContratoNoStatus("e1", b, "AGUARDANDO_ASSINATURA", "ATIVO", daqui2);
     expect(await prisma.comissao.count({ where: { contratoId: b } })).toBe(4);
     expect(await prisma.comissao.count({ where: { contratoId: b, itemTipo: "FIXO" } })).toBe(1);
