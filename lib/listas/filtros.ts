@@ -841,8 +841,11 @@ const STATUS_NOTA_COMPRA = ["IMPORTADA", "CONCILIADA", "LANCADA"];
 /** A data do período da lista de notas: a emissão (padrão) ou a entrada (o lançamento no estoque, `?data=entrada`) */
 export const campoDataNota = (sp: SP) => (sp.data === "entrada" ? "lancadaEm" : "dataEmissao") as "lancadaEm" | "dataEmissao";
 
-/** O período da lista de notas (o seletor da casa): por padrão TODO o período, como a lista de OS — nota esperando conciliação não some */
-export const periodoNotas = (sp: SP, agora = new Date()) => lerPeriodo(sp, agora, { permitirTodos: true, padrao: "todos" });
+/**
+ * O período da lista de notas: abre no mês atual, como no Conta Azul (a lista avisa das que ficaram sem lançar antes). O
+ * atalho "Sem obra" (aviso das obras) já traz as suas notas e vale em todo o período.
+ */
+export const periodoNotas = (sp: SP, agora = new Date()) => lerPeriodo(sp, agora, { permitirTodos: true, padrao: sp.semObra === "1" ? "todos" : "mes" });
 
 export function whereNotasCompra(empresaId: string, sp: SP, agora = new Date()) {
   const where: any = { empresaId };

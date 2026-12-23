@@ -65,7 +65,7 @@ function Topo({ total, podeCriar, podeImportar, verRecebidas }: Pick<ListaCompra
   const { pendente } = useListaUrl();
   const [importando, setImportando] = useState(false);
   const pelaNota: AcaoLista[] = [
-    ...(verRecebidas ? [{ id: "automatico", rotulo: "Importar automaticamente", icone: Inbox, href: "/financeiro/notas-recebidas?tipo=nfe" }] : []),
+    ...(verRecebidas ? [{ id: "automatico", rotulo: "Importar automaticamente", icone: Inbox, href: "/estoque/notas?tipo=nfe" }] : []),
     { id: "xml", rotulo: "Importar XML manualmente", icone: FileUp, onClick: () => setImportando(true) },
   ];
   const botoes: BotaoDoTopo[] = podeImportar ? [{ id: "pela-nota", rotulo: "Gerar compra pela nota", icone: FileUp, opcoes: pelaNota }] : [];

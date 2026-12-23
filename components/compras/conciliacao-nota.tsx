@@ -162,7 +162,7 @@ export function ConciliacaoNota({ notaId, fornecedorId = null, itens, pedidos, p
       setMsg(null);
       toast(acao === "salvar"
         ? (j.faltam ? `Rascunho salvo. ${j.faltam === 1 ? "Falta 1 item" : `Faltam ${j.faltam} itens`} sem produto.` : "Rascunho salvo: tudo pronto para lançar.")
-        : temFinanceiro ? "Nota lançada: entrada no estoque e conta a pagar criadas." : "Nota lançada: entrada no estoque registrada.");
+        : temFinanceiro && fin.gerar ? "Nota lançada: entrada no estoque e conta a pagar criadas." : "Nota lançada: entrada no estoque registrada.");
       router.refresh();
     } catch {
       setMsg({ tipo: "erro", texto: "Sem conexão. Tente de novo." });
