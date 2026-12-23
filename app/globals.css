@@ -584,3 +584,7 @@ html:has(.app-tecnico-rolagem) body {
 }
 /* Com o rodapé, o conteúdo não tem respiro embaixo: o rodapé encosta na borda da janela */
 [data-corpo-janela]:has([data-rodape-janela]) { padding-bottom: 0; }
+
+/* Splash do app instalado (components/pwa/splash-screen.tsx): no navegador comum não aparece nem antes de hidratar */
+.splash-app { display: none; }
+@media (display-mode: standalone) { .splash-app { display: flex; } }

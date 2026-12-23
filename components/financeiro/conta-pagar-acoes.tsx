@@ -81,7 +81,8 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
   const ctlPainel: ControlePainel = painel ?? { atual: painelLocal, abrir: setPainelLocal, fechar: () => setPainelLocal(null) };
   // "Editar" pedido de fora (o menu da linha do extrato e da competência) para a conta paga ou cancelada: o motivo
   // na hora e o detalhe fica aberto, sem pedir ao servidor o formulário que ele recusaria (409)
-  const motivoFechada = motivoNaoEditarContaPagar(conta);
+  // (só com a conta carregada: enquanto carrega, o detalhe passa um marcador vazio)
+  const motivoFechada = conta.id ? motivoNaoEditarContaPagar(conta) : null;
   useEffect(() => {
     if (onPainel || ctlPainel.atual !== "editar" || !motivoFechada) return;
     toast(motivoFechada, "info");
