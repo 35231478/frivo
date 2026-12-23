@@ -312,7 +312,7 @@ describe("Nova receita e Faturar", () => {
       contraparteId: "c1", competencia: "2026-11-10", descricao: "Troca do chiller", valor: 1000, categoriaId: null, centroCustoId: null, codigoReferencia: null,
       vencimento: "2026-12-10", forma: null, contaBancariaId: "cb1", observacao: null, parcelas,
     } }));
-    const campos = $$<HTMLInputElement>("[data-parcelas-recolhidas] input").map((x) => x.value);
+    const campos = $$("[data-parcelas-recolhidas] input").map((x) => (x as HTMLInputElement).value);
     for (const v of ["400,00", "350,00", "250,00"]) expect(campos).toContain(v);
   });
 

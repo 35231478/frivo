@@ -25,11 +25,17 @@ async function fornecedorPeloTexto(empresaId: string, c: { fornecedor: string; f
   return achados.length === 1 ? achados[0].id : "";
 }
 
-/** O lançamento inteiro de uma parcela: o total, o 1º vencimento e o mesmo parcelamento, com o rateio levado ao total */
-function lancamentoInteiro(parcelas: { valor: number; vencimento: Date }[], rateio: LinhaRateio[]): Pick<CamposDaConta, "valor" | "vencimento" | "parcelas" | "rateio"> {
-  const plano: ParcelaPlano[] = parcelas.map((p) => ({ valor: p.valor, vencimento: chaveDiaCivil(p.vencimento) }));
-  const valor = Math.round(plano.reduce((s, p) => s + p.valor * 100, 0)) / 100;
-  return { valor, vencimento: plano[0].vencimento, parcelas: plano, rateio: distribuirRateio(rateio, valor) };
+/**
+ * O lançamento inteiro de uma parcela: o total, o 1º vencimento e o mesmo parcelamento, com o rateio levado ao total.
+ * Parcela sem vencimento (previsão): vai só o total, e o parcelamento é escolhido na Nova.
+ */
+function lancamentoInteiro(parcelas: { valor: number; vencimento: Date | null }[], rateio: LinhaRateio[]): Partial<CamposDaConta> {
+  const valor = Math.round(parcelas.reduce((s, p) => s + p.valor * 100, 0)) / 100;
+  const plano = parcelas.flatMap((p): ParcelaPlano[] => (p.vencimento ? [{ valor: p.valor, vencimento: chaveDiaCivil(p.vencimento) }] : []));
+  return {
+    valor, rateio: distribuirRateio(rateio, valor),
+    ...(plano.length === parcelas.length && { vencimento: plano[0].vencimento, parcelas: plano }),
+  };
 }
 
 /**
