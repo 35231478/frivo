@@ -234,6 +234,8 @@ export class Desenho {
     linhas.forEach((linha, i) => {
       // Nem a primeira nem a última linha do parágrafo fica sozinha numa folha
       const faltam = linhas.length - i;
+      // Um título no meio do texto ("CLÁUSULA 3", sozinho entre linhas em branco) vai com o começo do que ele nomeia
+      if (this.padrao && linha && linha.length < 90 && !/[.;,!?]\s*$/.test(linha) && !linhas[i - 1] && linhas[i + 1] === "" && i + 2 < linhas.length) this.garantir(entrelinha * 4);
       this.garantir(entrelinha * (i === 0 ? Math.min(faltam, faltam === 3 ? 3 : 2) : faltam === 2 && linhas.length > 3 ? 2 : 1));
       this.escrever(linha, x, this.y, op);
       this.y += entrelinha;
@@ -389,8 +391,11 @@ export class Desenho {
       // Número não quebra no meio ("R$" numa linha e o valor na outra): a coluna à direita diminui a letra até caber
       const tamanhos = linha.map((v, i) => {
         const largura = colunas[i].largura - 2 * recuo, texto = this.limpo(v);
-        if (!colunas[i].direita || !/^[-+]?\s*(R\$)?[-+\s\d.,%]+$/.test(texto)) return tamanho;
+        const numero = colunas[i].direita && /^[-+]?\s*(R\$)?[-+\s\d.,%]+$/.test(texto);
+        // No padrão, a data e o código também não quebram no meio, quando falta pouco para caber
+        if (!numero && !(padrao && texto && !/\s/.test(texto))) return tamanho;
         const fonte = daColuna(i), w = Math.max(...texto.split("\n").map((t) => fonte.widthOfTextAtSize(t, tamanho)));
+        if (!numero && w > largura * 1.25) return tamanho;
         return w > largura ? Math.max(5.5, (tamanho * largura) / w - 0.01) : tamanho;
       });
       const inteiras = linha.map((v, i) => this.linhas(v, colunas[i].largura - 2 * recuo - avanco(i), tamanhos[i], daColuna(i)));

@@ -5,7 +5,7 @@
  */
 import { PDFDocument } from "pdf-lib";
 import { C, MARGEM } from "@/lib/pdf/desenho";
-import { documentoPadrao, nomeECnpj, timbre, type DocumentoPadrao, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
+import { documentoPadrao, nomeECnpj, semCifrao, timbre, type DocumentoPadrao, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { textoCompetencia, textoPercentual, type Competencia } from "@/lib/contratos/reajuste";
 import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
 import { rotuloDocumento } from "@/lib/documento";
@@ -42,7 +42,7 @@ function carta(doc: DocumentoPadrao, c: CartaReajuste, agora: Date) {
   if (c.itens.length) {
     d.tabela(
       [{ titulo: "Serviço", largura: d.util - 200 }, { titulo: "Valor atual (R$)", largura: 100, direita: true }, { titulo: "Valor novo (R$)", largura: 100, direita: true }],
-      c.itens.map((i) => [i.descricao, semMoeda(i.de), semMoeda(i.para)]),
+      c.itens.map((i) => [i.descricao, semCifrao(formatarMoeda(i.de)), semCifrao(formatarMoeda(i.para))]),
       { fecho: d.totais({ linhas: [["Valor atual", formatarMoeda(c.valorAtual)]], total: ["Valor novo", formatarMoeda(c.valorNovo)] }) },
     );
     d.y += 4;
@@ -69,9 +69,6 @@ function carta(doc: DocumentoPadrao, c: CartaReajuste, agora: Date) {
   });
   d.y += altura + 12;
 }
-
-/** O valor sem o "R$": a coluna já diz que é dinheiro */
-const semMoeda = (v: number) => formatarMoeda(v).replace(/^(-?)R\$\s*/, "$1");
 
 export async function cartasDeReajustePdf(empresa: EmpresaDaCarta, cartas: readonly CartaReajuste[], agora = new Date()): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();

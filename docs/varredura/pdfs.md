@@ -19,7 +19,7 @@ Regra do Edione: aparência profissional, sem cara de IA nem de modelo pronto, s
 
 O que a norma exige no PMOC e no laudo não muda.
 
-Os documentos que saem pela impressão do navegador usam `components/documento/estilo-documento.tsx` e `timbre-empresa.tsx`. Os que o servidor monta usam `lib/pdf/timbre.ts` e `lib/pdf/desenho.ts`. Os dos lotes 5 e 6 seguem no desenho antigo até a vez deles.
+Os documentos que saem pela impressão do navegador usam `components/documento/estilo-documento.tsx` e `timbre-empresa.tsx`. Os que o servidor monta usam `lib/pdf/timbre.ts` e `lib/pdf/desenho.ts`. Os do lote 6 seguem no desenho antigo até a vez deles.
 
 ## Como conferir
 
@@ -54,11 +54,11 @@ Gera um arquivo por quantidade de itens e acha a quebra ruim que só aparece num
 | Relatório mensal do contrato | Servidor | 4 | Pronto |
 | Relação de contas e relatórios em tabela | Servidor | 4 | Pronto |
 | Cumprimento de prazos | Servidor | 4 | Pronto |
-| Obra: termo de entrega | Servidor | 5 | A fazer |
-| Obra: aditivo | Servidor | 5 | A fazer |
-| Obra: boletim de medição | Servidor | 5 | A fazer |
-| Obra: relatório | Servidor | 5 | A fazer |
-| Obra: diário | Servidor | 5 | A fazer |
+| Obra: termo de entrega | Servidor | 5 | Pronto |
+| Obra: aditivo | Servidor | 5 | Pronto |
+| Obra: boletim de medição | Servidor | 5 | Pronto |
+| Obra: relatório | Servidor | 5 | Pronto |
+| Obra: diário (parte do relatório e do boletim) | Servidor | 5 | Pronto |
 | PMOC, com o laudo | Servidor | 6 | A fazer |
 | Relatório mensal do PMOC | Servidor | 6 | A fazer |
 | Ficha de admissão, com o contrato de trabalho | Servidor | 6 | A fazer |
@@ -130,6 +130,23 @@ O gerador não cobre as duas listas, que são telas. Elas foram impressas pelo s
 Relação de contas com 40 contas passou de 3 para 4 folhas, porque a letra cresceu de 7,5 para 8,25 pontos, a mesma dos outros documentos.
 
 De 1 a 60 itens, nos seis geradores: 0 avisos.
+
+## Lote 5
+
+| Defeito | Antes | Depois |
+|---|---|---|
+| Cabeçalho | Faixa colorida no topo, com outra letra e outros tamanhos | O cabeçalho dos outros documentos |
+| Coluna abreviada | "Un.", "Qtd.", "Preço unit.", "Nova qtd.", "Qtd. período", "Acum. %" | Por extenso |
+| Valor nas tabelas | R$ repetido em cada linha | R$ no nome da coluna |
+| Aditivo | Tabelas sem total | Total dos itens novos e das alterações, com o último item |
+| Assinatura do cliente | Sozinha na última folha do aditivo e do termo | Com o valor e o prazo, ou com a garantia |
+| Título "Assinatura do cliente" no termo | Sozinho no pé, com a assinatura na folha seguinte | Junto da assinatura |
+| Atividade do diário | As fotos iam para outra folha | Atividade e fotos na mesma folha |
+| Nome e endereço compridos da empresa | Endereço e rodapé cortados, e-mail partido no meio | Inteiros |
+
+A situação ("Aguardando aprovação", "Para assinatura") continua no topo, à direita.
+
+De 1 a 60 itens, nos quatro documentos: nenhuma folha vazia, título no pé ou total separado. O aviso que resta é no relatório: quando o último dia do diário não cabe na folha, ele vai inteiro, com as fotos, para a seguinte.
 
 ## Espera decisão do Edione
 

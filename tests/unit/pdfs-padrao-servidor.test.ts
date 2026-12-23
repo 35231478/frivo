@@ -5,6 +5,10 @@
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { cartasDeReajustePdf, type CartaReajuste } from "@/lib/contratos/carta-reajuste-pdf";
+import { gerarPdfAditivo } from "@/lib/projetos/aditivo-pdf";
+import { gerarPdfBoletim } from "@/lib/projetos/boletim-pdf";
+import { empresaDaObra } from "@/lib/projetos/cabecalho-documento";
+import { gerarPdfTermo } from "@/lib/projetos/termo-pdf";
 import { desenharTabela } from "@/lib/relatorios/tabela-exportar";
 import type { RelatorioTabela } from "@/lib/relatorios/tabela";
 import { trechosDoPdf } from "./pdf-texto-util";
@@ -73,4 +77,44 @@ it("nome comprido não sai cortado: o timbre quebra em linhas e o pé fica intei
   expect(f.join("\n")).not.toMatch(/\.\.\.|…/);
   expect(f[0].replace(/\n/g, " ")).toContain(nome);
   expect(f[0]).toContain("atendimento.comercial.e.contratos@clima-ficticia-refrigeracao.example.com");
+});
+
+describe("documentos da obra", () => {
+  const cadastro = { ...EMPRESA, celular: null, endereco: "Avenida Doutor José Hermano da Conceição Magalhães e Albuquerque", numero: "1200", complemento: "Edifício Comercial Águas Claras, bloco B, sala 1204", bairro: "Centro", cep: "78000000" };
+  const obra = { numero: "OB-7", titulo: "Climatização da loja", cliente: "Mercado Exemplo", cpfCnpj: "12.345.678/0001-95", local: null };
+  const comum = (nome = EMPRESA.nomeFantasia) => ({ empresaId: "e1", empresa: empresaDaObra({ ...cadastro, nomeFantasia: nome }), obra, emitidoEm: "2026-12-23", nomeArquivo: "x.pdf" });
+  const aprovacao = { em: "2026-12-22T18:40:00.000Z", origem: "LINK", nome: "Marina Teste", documento: "123.456.789-09", assinaturaUrl: null };
+
+  it("aditivo: nome e endereço compridos inteiros, o total na folha do último item e a situação como o cliente a lê", async () => {
+    const nome = "Araguaia & Conceição Refrigeração, Climatização e Automação Predial de Mato Grosso";
+    for (const n of [1, 14, 15, 16, 40]) {
+      const novos = Array.from({ length: n }, (_, i) => ({ capitulo: null, codigo: `A${i + 1}`, descricao: `Item ${i + 1} novo`, unidade: "un", quantidade: 1, valorUnitario: 10, valor: 10 }));
+      const f = await folhas((await gerarPdfAditivo({ ...comum(nome), situacao: "ENVIADO", situacaoRotulo: "Enviado ao cliente", novos, alteracoes: [], prazo: null, aprovacao: null, valores: { contratoAntes: 100, aditivo: n * 10, contratoDepois: 100 + n * 10 },
+        aditivo: { numero: 1, titulo: "1º aditivo", data: "2026-12-20", motivo: "Pedido do cliente.", tipos: ["VALOR"], observacao: null } } as never)).bytes);
+      const topo = f[0].replace(/\n/g, " ");
+      for (const t of [nome, "Hermano da Conceição Magalhães e Albuquerque", "sala 1204", "Aguardando aprovação"]) expect(topo).toContain(t);
+      expect(f.join("\n")).not.toMatch(/\.\.\.|…|Enviado ao cliente/);
+      expect(f.find((t) => t.includes(`Item ${n} novo`)), `${n} itens`).toContain("Total dos itens novos");
+      f.forEach((t, i) => expect(t).toContain(`Página ${i + 1} de ${f.length}`));
+    }
+  });
+
+  it("termo: a assinatura nunca fica sozinha na última folha", async () => {
+    for (let n = 1; n <= 30; n++) {
+      const equipamentos = Array.from({ length: n }, (_, i) => ({ nome: `Split ${i + 1}`, fabricante: "Marca Exemplo", capacidade: null, numeroSerie: `SN${i}`, tag: null, ambiente: null, garantiaAte: null, startup: "Não se aplica" }));
+      const f = await folhas((await gerarPdfTermo({ ...comum(), obra: { ...obra, dataEntrega: "2026-12-22" }, situacao: "ASSINADO", garantia: { meses: 12, ate: "2027-12-22", prevista: false }, equipamentos, pendenciasJustificadas: [], assinatura: { ...aprovacao, assinadoEm: aprovacao.em } } as never)).bytes);
+      expect(f.find((t) => t.includes("Assinado por Marina Teste")), `${n} equipamentos`).toContain("Garantia da obra");
+    }
+  });
+
+  it("boletim: os totais do capítulo e da obra na folha do último item", async () => {
+    const v = (x: number) => ({ contratado: x, anterior: 0, periodo: x, acumulado: x, saldo: 0 });
+    for (let n = 1; n <= 40; n++) {
+      const linhas = Array.from({ length: n }, (_, i) => ({ codigo: `${i + 1}`, descricao: `Item ${i + 1} medido`, unidade: "un", quantidadePeriodo: 1, percentualAcumulado: 100, ...v(10) }));
+      const f = await folhas((await gerarPdfBoletim({ ...comum(), situacao: "APROVADA", situacaoRotulo: "Aprovada", medicao: { numero: 1, titulo: "Medição 1", periodo: "dezembro de 2026", inicio: "2026-12-01", fim: "2026-12-23", observacao: null },
+        capitulos: [{ nome: "Projeto", linhas: linhas.slice(0, 1), total: v(10) }, { nome: "Instalação", linhas, total: v(n * 10) }], total: v(n * 10 + 10), valores: { valorBruto: n * 10 + 10, descontoEntrada: 0, retencaoPercentual: null, retencaoValor: 0, valorLiquido: n * 10 + 10 }, os: [], etapas: [], diario: null, aprovacao } as never)).bytes);
+      const ultima = f.filter((t) => t.includes(`Item ${n} medido`)).pop();
+      for (const t of ["Total de Instalação", "Total da obra"]) expect(ultima, `${n} itens`).toContain(t);
+    }
+  });
 });

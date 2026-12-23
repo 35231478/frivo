@@ -4,6 +4,7 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import sharp from "sharp";
 import { describe, it } from "vitest";
 import { cartasDeReajustePdf } from "@/lib/contratos/carta-reajuste-pdf";
 import { montarRelatorioMensal } from "@/lib/contratos/relatorio-mensal";
@@ -15,7 +16,13 @@ import { resumoCumprimento, type LinhaCumprimento } from "@/lib/prazos/cumprimen
 import { gerarCumprimentoPdf } from "@/lib/prazos/cumprimento-pdf";
 import type { RelatorioTabela } from "@/lib/relatorios/tabela";
 import { desenharTabela } from "@/lib/relatorios/tabela-exportar";
-import { CASOS, clienteDo, EMISSAO, empresaDo, itensDo, somaDe, type Caso } from "./casos";
+import { gerarPdfAditivo } from "@/lib/projetos/aditivo-pdf";
+import { gerarPdfBoletim } from "@/lib/projetos/boletim-pdf";
+import { empresaDaObra } from "@/lib/projetos/cabecalho-documento";
+import type { DiaCliente } from "@/lib/projetos/diario";
+import { gerarPdfRelatorio } from "@/lib/projetos/relatorio-pdf";
+import { gerarPdfTermo } from "@/lib/projetos/termo-pdf";
+import { ASSINATURA, CASOS, clienteDo, EMISSAO, empresaDo, itensDo, somaDe, type Caso } from "./casos";
 
 const SAIDA = process.env.PDFS_SAIDA!, SO = (process.env.PDFS_SO ?? "").split(",").filter(Boolean);
 const GERADO = "23/12/2026 às 14:30";
@@ -52,6 +59,23 @@ const chamados = (c: Caso): LinhaCumprimento[] => itensDo(c).map((_, n) => ({
   comparecer: ESTADOS[n % 5], resolver: ESTADOS[(n + 1) % 5], execucao: n % 3 ? null : ESTADOS[(n + 2) % 5], justificativa: null, motivo: n % 5 === 3 ? "Acesso ao local negado" : "",
 }));
 
+const obraDo = (c: Caso) => ({
+  numero: "OB-0007", titulo: c.longo ? "Modernização do sistema de climatização central com troca de equipamentos e automação do bloco administrativo" : "Climatização da loja", cliente: clienteDo(c).nome, cpfCnpj: "12.345.678/0001-95",
+  local: c.longo ? enderecoDe(c) : "Loja 2 · Avenida Brasil, 500 — Jardim — Várzea Grande/MT",
+});
+const aprovacaoDo = (c: Caso) => (c.itens % 2 ? null : { em: "2026-12-22T18:40:00.000Z", origem: "LINK", nome: c.longo ? "Maximiliano Alexandrino de Albuquerque Cavalcanti Figueiredo" : "Marina Teste", documento: "123.456.789-09", assinaturaUrl: ASSINATURA });
+const linhaBoletim = (i: ReturnType<typeof itensDo>[number], n: number) => {
+  const contratado = i.valorTotal, anterior = n % 3 ? 0 : Math.round(contratado * 30) / 100, periodo = Math.round(contratado * 40) / 100, acumulado = Math.round((anterior + periodo) * 100) / 100;
+  return { codigo: `1.${n + 1}`, descricao: i.descricao, unidade: i.unidade, quantidadePeriodo: Math.round(i.quantidade * 40) / 100, quantidadeAcumulada: 0, saldoQuantidade: 0, percentualAcumulado: n % 3 ? 40 : 70, contratado, anterior, periodo, acumulado, saldo: Math.round((contratado - acumulado) * 100) / 100 };
+};
+const somaBoletim = (l: ReturnType<typeof linhaBoletim>[]) => { const t = (k: "contratado" | "anterior" | "periodo" | "acumulado" | "saldo") => Math.round(l.reduce((s, x) => s + x[k], 0) * 100) / 100; return { contratado: t("contratado"), anterior: t("anterior"), periodo: t("periodo"), acumulado: t("acumulado"), saldo: t("saldo") }; };
+const diarioDo = (c: Caso): DiaCliente[] => itensDo(c).slice(0, 12).map((i, n) => ({
+  dia: dia(n), titulo: `Terça-feira, ${dia(n).split("-").reverse().join("/")}`, pessoas: ["Carlos Exemplo", "Bruna Exemplo"], nota: n % 4 ? null : { clima: "Sol", visitaCliente: null, observacao: c.texto && !n ? c.texto : "Acesso liberado às 8h." },
+  itens: [{ osNumero: `OS-${4200 + n}`, etapa: "Instalação", titulo: i.descricao, situacao: "Concluída", feito: "Fixação dos suportes, passagem da linha frigorígena e teste de estanqueidade.", quantidade: i.quantidade, unidade: i.unidade, pausas: [], fotos: Array.from({ length: n % 4 }, (_, k) => ({ id: `f${n}-${k}`, src: "https://ficticia.example.com/foto" })) }],
+}));
+let foto: Promise<string> | null = null;
+const lerFoto = () => (foto ??= sharp({ create: { width: 640, height: 480, channels: 3, background: "#9fb7c1" } }).jpeg().toBuffer().then((b) => `data:image/jpeg;base64,${b.toString("base64")}`));
+
 const DOCS: Record<string, (c: Caso) => Promise<Uint8Array>> = {
   "documento-modelo": async (c) => (await gerarDocumentoPdf({
     empresa: empresaDo(c), colaborador: { nome: c.longo ? "Maximiliano Alexandrino de Albuquerque Cavalcanti Figueiredo da Silva" : "João Exemplo", cpf: "123.456.789-09" }, titulo: "Ficha de entrega de EPI", geradoEm: GERADO, tipo: "EPI",
@@ -73,6 +97,31 @@ const DOCS: Record<string, (c: Caso) => Promise<Uint8Array>> = {
   "relacao-contas": async (c) => (await desenharRelacaoContas({ relacao: montarRelacao(parcelas(c), "2026-12-15"), params: { mes: "2026-12", filtro: "vencimento", lados: ["receber", "pagar"] }, empresa: empresaDo(c), geradoEm: GERADO })).pdf,
   "relatorio-tabela": async (c) => (await desenharTabela({ relatorio: dre(c), empresa: empresaDo(c), geradoEm: GERADO })).pdf,
   "cumprimento-prazos": async (c) => { const linhas = chamados(c); return (await gerarCumprimentoPdf({ empresa: empresaDo(c), cliente: { nome: clienteDo(c).nome, documento: "12.345.678/0001-95" }, contratoNumero: "CTR-0012", periodo: "1º a 31 de dezembro de 2026", geradoEm: GERADO, resumo: resumoCumprimento(linhas), linhas, aberturaDe: (l) => l.abertura.toLocaleDateString("pt-BR", { timeZone: "UTC" }) })).bytes; },
+  "obra-aditivo": async (c) => {
+    const itens = itensDo(c), meio = Math.ceil(itens.length / 2);
+    const novos = itens.slice(0, meio).map((i, n) => ({ capitulo: "Climatização", codigo: `A${n + 1}`, descricao: i.descricao, unidade: i.unidade, quantidade: i.quantidade, valorUnitario: i.valorUnitario, valor: i.valorTotal }));
+    const alteracoes = itens.slice(meio).map((i, n) => ({ codigo: `1.${n + 1}`, descricao: i.descricao, unidade: i.unidade, quantidadeAnterior: i.quantidade * 2, quantidade: n % 2 ? i.quantidade : -i.quantidade, quantidadeNova: n % 2 ? i.quantidade * 3 : i.quantidade, valorUnitario: i.valorUnitario, valor: n % 2 ? i.valorTotal : -i.valorTotal }));
+    const valor = Math.round([...novos, ...alteracoes].reduce((s, l) => s + l.valor, 0) * 100) / 100, aprovacao = aprovacaoDo(c);
+    return (await gerarPdfAditivo({ empresa: empresaDaObra(empresaDo(c)), obra: obraDo(c), situacao: aprovacao ? "APROVADO" : "ENVIADO", situacaoRotulo: "Aprovado", aditivo: { numero: 1, titulo: "1º aditivo", data: "2026-12-20", motivo: c.texto || "Inclusão de equipamentos pedida pelo cliente depois da visita técnica.", tipos: ["VALOR", "PRAZO"], observacao: null },
+      novos, alteracoes, valores: { contratoAntes: 850000, aditivo: valor, contratoDepois: 850000 + valor, valorOriginal: 850000 }, prazo: { anterior: "2027-01-30", novo: "2027-02-28" }, aprovacao, emitidoEm: "2026-12-23", nomeArquivo: "x.pdf" } as any)).bytes;
+  },
+  "obra-termo": async (c) => { const a = aprovacaoDo(c); return (await gerarPdfTermo({
+    empresa: empresaDaObra(empresaDo(c)), obra: { ...obraDo(c), dataEntrega: "2026-12-22" }, situacao: a ? "ASSINADO" : "PENDENTE", garantia: { meses: 12, ate: "2027-12-22", prevista: false },
+    equipamentos: itensDo(c).map((_, n) => ({ nome: c.longo ? `Evaporadora cassete quatro vias ${n + 1} do auditório principal` : `Split ${n + 1}`, fabricante: "Marca Exemplo XR-12", capacidade: "12.000 BTU/h", numeroSerie: `SN2026${10000 + n}`, tag: `AC-${String(n + 1).padStart(3, "0")}`, ambiente: `Sala ${101 + n}`, garantiaAte: "2027-12-22", startup: n % 3 ? "Feito em 20/12/2026" : "Não se aplica" })),
+    pendenciasJustificadas: [{ descricao: "Pintura do acabamento", justificativa: c.texto ? c.texto : "O cliente fará com a equipe dele." }], assinatura: a && { ...a, assinadoEm: a.em }, emitidoEm: "2026-12-23", nomeArquivo: "x.pdf" } as any)).bytes; },
+  "obra-boletim": async (c) => {
+    const linhas = itensDo(c).map(linhaBoletim), meio = Math.ceil(linhas.length / 2), partes = linhas.length > 1 ? [linhas.slice(0, meio), linhas.slice(meio)] : [linhas], total = somaBoletim(linhas);
+    const entrada = Math.round(total.periodo * 10) / 100, retencao = Math.round(total.periodo * 5) / 100;
+    return (await gerarPdfBoletim({ empresaId: "e1", empresa: empresaDaObra(empresaDo(c)), obra: obraDo(c), situacao: aprovacaoDo(c) ? "APROVADA" : "ENVIADA", situacaoRotulo: "Aprovada", medicao: { numero: 2, titulo: "Medição 2", periodo: "01/12/2026 a 23/12/2026", inicio: "2026-12-01", fim: "2026-12-23", base: "ITENS", observacao: c.texto || "Medição conferida na obra." },
+      capitulos: partes.map((l, n) => ({ nome: n ? "Instalação e testes" : "Equipamentos", linhas: l, total: somaBoletim(l) })), total, valores: { valorBruto: total.periodo, descontoEntrada: entrada, retencaoPercentual: 5, retencaoValor: retencao, valorLiquido: Math.round((total.periodo - entrada - retencao) * 100) / 100 },
+      os: itensDo(c).slice(0, 15).map((i, n) => ({ data: dia(n), numero: `OS-${4200 + n}`, etapa: "Instalação", quantidade: i.quantidade, href: "https://ficticia.example.com/os" })), etapas: [{ nome: "Projeto", avanco: 100 }, { nome: "Instalação", avanco: 62.5 }], diario: null, aprovacao: aprovacaoDo(c), emitidoEm: "2026-12-23", nomeArquivo: "x.pdf" } as any)).bytes;
+  },
+  "obra-relatorio": async (c) => (await gerarPdfRelatorio({
+    empresaId: "e1", empresa: empresaDaObra(empresaDo(c)), obra: { ...obraDo(c), responsavel: "Paula Exemplo", situacao: "Em andamento", dataInicio: "2026-11-01", dataFim: "2027-02-28", dataEntrega: null }, periodoTexto: "Toda a obra", emitidoEm: "2026-12-23", nomeArquivo: "x.pdf",
+    resumo: { avanco: 62.5, avancoEsperado: 60, prazo: "No prazo", estadoPrazo: "NO_PRAZO", os: { total: c.itens, concluidas: Math.floor(c.itens / 2) } }, etapas: itensDo(c).slice(0, 20).map((i, n) => ({ nome: i.descricao, dataInicio: dia(n), dataFim: dia(n + 3), avanco: (n * 13) % 101, situacaoRotulo: n % 2 ? "Em andamento" : "Concluída" })),
+    financeiro: { medicoes: itensDo(c).slice(0, 8).map((i, n) => ({ titulo: `Medição ${n + 1}`, periodo: "01/12/2026 a 23/12/2026", valor: i.valorTotal, situacao: "Aprovada", href: "https://ficticia.example.com/m" })), medido: somaDe(itensDo(c).slice(0, 8)), recebido: 1200 },
+    os: itensDo(c).map((i, n) => ({ numero: `OS-${4200 + n}`, data: dia(n), etapa: "Instalação", quantidade: i.quantidade, unidade: i.unidade, situacao: n % 2 ? "Concluída" : "Agendada", href: "https://ficticia.example.com/os" })), diario: diarioDo(c),
+  } as any, { lerFoto })).bytes,
 };
 
 describe("gera os PDFs do servidor", () => {

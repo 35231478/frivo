@@ -18,6 +18,9 @@ export const SELECT_EMPRESA_TIMBRE = {
   site: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, logo: true,
 } as const;
 
+/** "R$ 1.234,56" sem o "R$": na tabela, a coluna já diz que é dinheiro */
+export const semCifrao = (valor: string) => valor.replace(/R\$\s*/, "");
+
 /** "Empresa · CNPJ …": o mesmo começo de rodapé dos outros documentos */
 export const nomeECnpj = (e: Pick<EmpresaTimbre, "nome" | "nomeFantasia" | "cnpj">) =>
   `${e.nomeFantasia?.trim() || e.nome}${e.cnpj?.trim() ? ` · CNPJ ${formatarCpfCnpj(e.cnpj)}` : ""}`;
