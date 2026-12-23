@@ -70,7 +70,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
       aceite: { select: { situacao: true, metodo: true, nome: true, confirmadoEm: true, ressalva: true, assinatura: true } },
       // OS igual ao Field (parte 7): o Tipo de OS da própria OS e os Marcadores (Dados da OS)
       tipoOs: { select: { id: true, nome: true, cor: true } },
-      marcadores: { select: { marcador: { select: { id: true, nome: true, cor: true } } }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] },
+      marcadores: { select: { marcador: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } },
       atividades: {
         include: {
           tipoOs: { select: { id: true, nome: true, cor: true } },
@@ -78,9 +78,9 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
           classificacao: { select: { id: true, nome: true } },
           tecnico: { select: { id: true, nome: true, especialidades: true, avatar: true } },
           equipe: { select: { id: true, nome: true, cor: true } },
-          tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true, especialidades: true } } }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] },
+          tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
           // A9: todas as equipes escolhidas e quem estava (informado pelo app)
-          equipes: { select: { equipe: { select: { id: true, nome: true, cor: true } } }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] },
+          equipes: { select: { equipe: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } },
           presentes: { select: { tecnicoId: true } },
           veiculo: { select: { id: true, placa: true, modelo: true, marca: true } },
           respostas: { include: { campo: true } },

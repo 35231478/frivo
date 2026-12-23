@@ -75,7 +75,7 @@ export default async function OrcamentoDetalhePage({
         criadoPor: { select: { id: true, nome: true } },
         vendedor: { select: { id: true, nome: true } },
         // Parte 18e: marcadores e contratante (as "Etiquetas" e o "Contratante" do Field)
-        marcadores: { select: { marcador: { select: { id: true, nome: true, cor: true } } }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] },
+        marcadores: { select: { marcador: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } },
         contratante: { select: { id: true, nome: true, nomeFantasia: true } },
         contratoGerado: { select: { id: true, numero: true } },
         osGerada: { select: { id: true, numero: true, status: true } },
