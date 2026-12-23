@@ -5,7 +5,9 @@
  *   npx vitest run tests/unit/projetos-entrega-regras
  */
 import { describe, expect, it } from "vitest";
+import { dataBR } from "@/lib/projetos/regras";
 import {
+  textoSituacaoTermo,
   acaoPendenciaSchema, assinaturaTermoSchema, caminhoPublicoTermo, contarAbertas, equipamentosDaLinha, expandirLinhaContrato, garantiaDaObra, garantiaSchema,
   linhaVazia, MAX_LINHAS_LOTE, MSG_PENDENCIAS_ABERTAS, pendenciaSchema, pendenciaVencida, recebeGarantiaDaObra, repetirAbaixo, somarMeses, statusStartup,
   textoTrilhaPendencia, tokenTermoValido, travaDaEntrega, validarLinhas, type RegistroStartup,
@@ -143,5 +145,11 @@ describe("o termo de entrega", () => {
     expect(!r.success && r.error.issues.map((i) => i.path[0])).toEqual(["nome", "assinaturaUrl"]);
     expect(assinaturaTermoSchema.parse({ nome: "Síndico Aurora (fictício)", documento: "", assinaturaUrl: "data:image/png;base64,iVBORw0KGgoAAAA" }))
       .toEqual({ nome: "Síndico Aurora (fictício)", documento: null, assinaturaUrl: "data:image/png;base64,iVBORw0KGgoAAAA" });
+  });
+  it("P6-2: assinado ou enviado à noite aparece no dia de Brasília; o dia civil não muda", () => {
+    const t = { situacao: "ASSINADO", nome: "Síndico Aurora (fictício)", assinadoEm: "2027-02-13T01:30:00.000Z", enviadoEm: "2027-02-12T01:30:00.000Z", documentoId: null };
+    expect(textoSituacaoTermo(t)).toBe("Assinado por Síndico Aurora (fictício) em 12/02/2027.");
+    expect(textoSituacaoTermo({ ...t, situacao: "PENDENTE" })).toBe("Enviado em 11/02/2027, aguardando a assinatura do cliente.");
+    expect([dataBR("2027-02-13"), dataBR(new Date("2027-02-13T00:00:00Z")), dataBR(null)]).toEqual(["13/02/2027", "13/02/2027", "—"]);
   });
 });

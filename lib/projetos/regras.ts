@@ -8,6 +8,7 @@
  * ponderada pelo peso das etapas (ou o ajuste manual da obra).
  */
 import { z } from "zod";
+import { chaveDiaCivil } from "@/lib/fuso";
 
 /* ───────── datas (dias civis "AAAA-MM-DD"; hoje é o dia de Brasília) ───────── */
 
@@ -19,8 +20,9 @@ export function dataISO(d: Date | string | null | undefined): string | null {
   if (typeof d === "string") return d.slice(0, 10);
   return d.toISOString().slice(0, 10);
 }
+/** "dd/mm/aaaa": o dia civil como está; o instante (assinatura, envio, documento), no dia de Brasília */
 export function dataBR(d: Date | string | null | undefined): string {
-  const iso = dataISO(d);
+  const iso = d && !(typeof d === "string" && d.length <= 10) ? chaveDiaCivil(d) : dataISO(d);
   if (!iso) return "—";
   const [a, m, dia] = iso.split("-");
   return `${dia}/${m}/${a}`;
