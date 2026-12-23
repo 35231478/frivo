@@ -153,10 +153,10 @@ describe.skipIf(!URL_PG)("Lista de compras (PostgreSQL real)", () => {
     sessao.atual = { user: usuario(permissoesTotais(), "uOutra", "e2") };
     expect((await tenta()).status).toBe(404);
     await prisma.pedidoCompraInterno.update({ where: { id: c.id }, data: { solicitanteId: "uTec" } });
-    sessao.atual = { user: usuario(montarPermissoes(["compras.visualizar"]), "uTec") };
+    sessao.atual = { user: usuario(montarPermissoes({ compras: ["visualizar"] }), "uTec") };
     const pediu = await tenta();
     expect([pediu.status, pediu.json.erro]).toEqual([409, "Compra já recebida: a exclusão pede a permissão Compras › Gerenciar."]);
-    expect((await lista({}, usuario(montarPermissoes(["compras.visualizar"]), "uTec"))).linhas[0].podeExcluir).toBe(false);
+    expect((await lista({}, usuario(montarPermissoes({ compras: ["visualizar"] }), "uTec"))).linhas[0].podeExcluir).toBe(false);
     sessao.atual = { user: usuario() };
     await prisma.contaPagar.updateMany({ data: { valorPago: 120, saldoRestante: 0, status: "PAGO_TOTAL" } });
     const paga = await tenta();
