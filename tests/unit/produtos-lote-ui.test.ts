@@ -232,11 +232,9 @@ describe("Lista e cadastro como no Conta Azul", () => {
   it("Ações da linha: na ordem do Conta Azul; o clique na linha abre para editar", async () => {
     await tela();
     await clicar($('table [data-mais-acoes-registro="p1"]'));
-    expect([...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map(txt)).toEqual(["Ver saldo", "Lançar entrada", "Clonar", "Gerar etiqueta", "Inativar", "Excluir"]);
+    expect([...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map(txt)).toEqual(["Ver saldo", "Adicionar entrada", "Clonar", "Gerar etiqueta", "Inativar", "Excluir"]);
     expect($('[data-item="ver-saldo"]')!.getAttribute("href")).toBe("/estoque/p1");
-    await clicar($('[data-item="lancar-entrada"]'));
-    expect(document.body.textContent).toContain("Lançar estoque · Gás R410A");
-    await clicar(botao("Cancelar"));
+    expect($('[data-item="lancar-entrada"]')!.getAttribute("href")).toBe("/estoque/movimentacoes/nova?tipo=ENTRADA&produto=p1");
     await clicar($('[data-ver-cadastro="p2"]') ?? document.querySelector("table tbody tr:nth-child(2) td:nth-child(3)"));
     expect(campo("nome")!.value).toBe("Capacitor 35uF");
   });
