@@ -1,0 +1,103 @@
+/**
+ * Busca do topo: as TELAS (o "busca de funcionalidades" do Conta Azul). Prova de 22/12: "conciliação" no Pesquisar não
+ * achava nada; a busca só trazia registros. Aqui, as telas do menu com o nome de lá e as palavras que levam a elas, e os
+ * cartões de Configurações (lib/navegacao/configuracoes, com os termos que a busca de Configurações já usa).
+ *
+ * A permissão de cada tela é a da rota (moduloDaRota, a mesma do portão da página) ou a ação própria (a do menu). Regra
+ * pura, sem banco.
+ */
+import { moduloDaRota, pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
+import { permissaoDeModuloDesligado, type ModulosDesligados } from "@/lib/modulos/catalogo";
+import { ITENS_CONFIGURACOES, hrefSecaoConfig, podeVerItemConfig } from "@/lib/navegacao/configuracoes";
+
+export interface TelaBusca {
+  rotulo: string;
+  href: string;
+  /** Onde fica (aparece embaixo do nome) */
+  detalhe: string;
+  /** Outras palavras que acham a tela */
+  termos?: string[];
+  /** Permissão própria (a do menu); sem ela, a da rota */
+  modulo?: string;
+  acao?: Acao;
+}
+
+const FIN = "Financeiro";
+export const TELAS_BUSCA: TelaBusca[] = [
+  { rotulo: "Painel financeiro", href: "/financeiro", detalhe: FIN, termos: ["visão geral", "início", "saldo", "a receber e a pagar"], modulo: "financeiro" },
+  { rotulo: "Contas a receber", href: "/financeiro/contas-receber", detalhe: FIN, termos: ["receitas", "cobrança", "boleto", "parcelas", "recebimento"], modulo: "financeiro", acao: "contasReceber" },
+  { rotulo: "Nova receita", href: "/financeiro/contas-receber/nova", detalhe: FIN, termos: ["lançar receita", "nova cobrança"], modulo: "financeiro", acao: "contasReceber" },
+  { rotulo: "Contas a pagar", href: "/financeiro/contas-pagar", detalhe: FIN, termos: ["despesas", "pagamento", "boletos a pagar"], modulo: "financeiro" },
+  { rotulo: "Nova despesa", href: "/financeiro/contas-pagar/nova", detalhe: FIN, termos: ["lançar despesa"], modulo: "financeiro", acao: "fluxoCaixa" },
+  { rotulo: "Extrato de movimentações", href: "/financeiro/extrato", detalhe: FIN, termos: ["lançamentos", "movimentações", "transferência"], modulo: "financeiro", acao: "fluxoCaixa" },
+  { rotulo: "Fluxo de caixa", href: "/financeiro/fluxo-caixa", detalhe: FIN, termos: ["caixa", "saldo diário"], modulo: "financeiro", acao: "fluxoCaixa" },
+  { rotulo: "Visão de competência", href: "/financeiro/competencia", detalhe: FIN, termos: ["competência", "vendas do mês"], modulo: "financeiro", acao: "fluxoCaixa" },
+  { rotulo: "Contas financeiras", href: "/financeiro/contas-financeiras", detalhe: FIN, termos: ["conciliação", "conciliar", "conciliação bancária", "extrato bancário", "OFX", "banco", "cartão de crédito", "saldo"], modulo: "financeiro" },
+  { rotulo: "Notas fiscais", href: "/financeiro/notas-fiscais", detalhe: FIN, termos: ["NFS-e", "nota fiscal", "emitir nota"], modulo: "financeiro", acao: "fiscal" },
+  { rotulo: "Notas recebidas", href: "/financeiro/notas-recebidas", detalhe: FIN, termos: ["NFS-e tomadas", "notas de serviço recebidas"], modulo: "financeiro" },
+  { rotulo: "Faturas", href: "/financeiro/faturas", detalhe: FIN, termos: ["faturamento", "fatura"], modulo: "financeiro" },
+  { rotulo: "Inadimplentes", href: "/financeiro/relatorios/inadimplentes", detalhe: `${FIN} › Relatórios`, termos: ["devedores", "atrasados", "cobrança", "lembrete"], modulo: "financeiro", acao: "contasReceber" },
+  { rotulo: "Relatórios financeiros", href: "/financeiro/relatorios", detalhe: FIN, termos: ["relatório", "análise"], modulo: "financeiro" },
+  { rotulo: "DRE", href: "/financeiro/relatorios/dre", detalhe: `${FIN} › Relatórios`, termos: ["demonstrativo de resultado", "resultado", "lucro"], modulo: "financeiro" },
+  { rotulo: "Categorias financeiras", href: "/financeiro/categorias", detalhe: FIN, termos: ["plano de contas", "categoria"], modulo: "financeiro" },
+  { rotulo: "Centros de custo", href: "/financeiro/centros-custo", detalhe: FIN, termos: ["centro de custo"], modulo: "financeiro" },
+  { rotulo: "Fornecedores", href: "/financeiro/fornecedores", detalhe: FIN, termos: ["fornecedor"], modulo: "financeiro" },
+  { rotulo: "Histórico do financeiro", href: "/financeiro/historico", detalhe: FIN, termos: ["histórico", "auditoria", "quem fez"], modulo: "financeiro" },
+  { rotulo: "Agendador de relatórios", href: "/financeiro/agendador", detalhe: FIN, termos: ["envio automático", "agendar relatório"], modulo: "financeiro" },
+  { rotulo: "Fechamento do mês", href: "/financeiro/fechamento", detalhe: FIN, termos: ["contador", "fechamento"], modulo: "financeiro", acao: "fiscal" },
+  { rotulo: "Ordens de serviço", href: "/ordens", detalhe: "Operações", termos: ["OS", "serviços"] },
+  { rotulo: "Nova OS", href: "/ordens/nova", detalhe: "Operações", termos: ["nova ordem de serviço", "abrir OS"], modulo: "ordens", acao: "criar" },
+  { rotulo: "Agenda", href: "/calendario", detalhe: "Operações", termos: ["calendário", "visitas"] },
+  { rotulo: "Orçamentos", href: "/orcamentos", detalhe: "Comercial", termos: ["vendas", "propostas"] },
+  { rotulo: "Novo orçamento", href: "/orcamentos/novo", detalhe: "Comercial", termos: ["nova venda", "venda avulsa", "proposta"], modulo: "orcamentos", acao: "criar" },
+  { rotulo: "Contratos", href: "/contratos", detalhe: "Comercial", termos: ["contrato de manutenção", "recorrente"] },
+  { rotulo: "Clientes", href: "/clientes", detalhe: "Cadastros", termos: ["cliente", "cadastro de clientes"] },
+  { rotulo: "Novo cliente", href: "/clientes/novo", detalhe: "Cadastros", termos: ["cadastrar cliente"], modulo: "clientes", acao: "criar" },
+  { rotulo: "Equipamentos", href: "/equipamentos", detalhe: "Equipamentos", termos: ["ar-condicionado", "split"] },
+  { rotulo: "PMOC", href: "/pmoc", detalhe: "Equipamentos", termos: ["plano de manutenção"] },
+  { rotulo: "Estoque", href: "/estoque", detalhe: "Estoque", termos: ["saldos", "produtos em estoque"] },
+  { rotulo: "Notas de compra", href: "/estoque/notas", detalhe: "Estoque", termos: ["NF-e de compra", "XML de compra", "importar nota"] },
+  { rotulo: "Pedidos de compra", href: "/compras/pedidos", detalhe: "Estoque", termos: ["compras", "pedido"] },
+];
+
+const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** Todas as palavras da busca aparecem no nome ou nos termos; o nome que começa pela busca vem antes */
+function pontos(rotulo: string, outros: readonly string[], q: string): number {
+  const palavras = norm(q).split(/\s+/).filter(Boolean);
+  if (!palavras.length) return 0;
+  const nome = norm(rotulo);
+  const tudo = [nome, ...outros.map(norm)].join(" | ");
+  if (!palavras.every((p) => tudo.includes(p))) return 0;
+  const frase = palavras.join(" ");
+  if (nome.startsWith(frase)) return 3;
+  if (nome.includes(frase)) return 2;
+  return 1;
+}
+
+export interface QuemBuscaTela { permissoes: Permissoes | null | undefined; role?: string | null }
+
+function podeVerTela(t: TelaBusca, quem: QuemBuscaTela, desligados: ModulosDesligados | null | undefined): boolean {
+  const role = quem.role ?? undefined;
+  const modulo = t.modulo ?? moduloDaRota(t.href);
+  if (!modulo) return true;
+  if (permissaoDeModuloDesligado(desligados, modulo, t.acao ?? "visualizar")) return false;
+  return t.acao ? pode(quem.permissoes, modulo, t.acao, role) : podeEntrarNoModulo(quem.permissoes, modulo, role);
+}
+
+export const LIMITE_TELAS = 5;
+
+/** As telas que a busca acha e a pessoa pode abrir: as do menu e os cartões de Configurações */
+export function telasDaBusca(q: string, quem: QuemBuscaTela, desligados: ModulosDesligados | null | undefined): { id: string; rotulo: string; detalhe: string; href: string }[] {
+  const role = quem.role ?? undefined;
+  const menu = TELAS_BUSCA.filter((t) => podeVerTela(t, quem, desligados))
+    .map((t) => ({ id: t.href, rotulo: t.rotulo, detalhe: t.detalhe, href: t.href, p: pontos(t.rotulo, t.termos ?? [], q) }));
+  const config = ITENS_CONFIGURACOES.filter((i) => podeVerItemConfig(i, quem.permissoes, role))
+    .filter((i) => { const m = i.modulo ?? moduloDaRota(i.href.split("#")[0]); return !m || !permissaoDeModuloDesligado(desligados, m, i.acao ?? "visualizar"); })
+    .map((i) => ({ id: `config-${i.id}`, rotulo: i.label, detalhe: "Configurações", href: i.pagina ? i.href : hrefSecaoConfig(i.id), p: pontos(i.label, [i.dica, ...(i.termos ?? [])], q) }));
+  return [...menu, ...config]
+    .filter((t) => t.p > 0)
+    .sort((a, b) => b.p - a.p || a.rotulo.localeCompare(b.rotulo, "pt-BR"))
+    .slice(0, LIMITE_TELAS)
+    .map(({ p: _p, ...t }) => t);
+}

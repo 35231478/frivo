@@ -6,6 +6,7 @@ import { formatarData } from "@/lib/utils";
 import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { valorDesconto } from "@/lib/orcamentos/calculo";
 import { protegerFormula } from "@/lib/exportacao/formula";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { comEscopo, filtroOrcamentos } from "@/lib/escopo/proprios";
 import { whereListaOrcamentos } from "@/lib/listas/filtros";
 import { condListaAFaturar } from "@/lib/financeiro/a-faturar";
@@ -58,7 +59,7 @@ export async function GET(req: NextRequest) {
     o.codigo,
     formatarData(o.dataOrcamento ?? o.criadoEm),
     o.dataVenda ? "Venda" : "Orçamento",
-    o.cliente.nomeFantasia ?? o.cliente.nome,
+    nomeExibido(o.cliente),
     o.nome,
     LABELS_ETAPA[etapaCiclo(o, agora)],
     "Real (R$)",

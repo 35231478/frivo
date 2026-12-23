@@ -108,7 +108,7 @@ function Secao({ titulo, itens, total, cor, tipo, p }: {
             const corpo = (
               <>
                 <div className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="text-ink truncate" title={i.nome}>{i.nome}</span>
+                  <span className="min-w-0 text-ink sm:truncate" title={i.nome}>{i.nome}</span>
                   <span className="shrink-0 tabular-nums text-ink"><span className="text-ink-muted mr-2">{i.percentual.toLocaleString("pt-BR")}%</span>{formatarMoeda(i.valor)}</span>
                 </div>
                 <div className="mt-1.5 h-2 rounded-full bg-surface-alt overflow-hidden" aria-hidden>

@@ -123,7 +123,7 @@ const SEM_FISCAL = { ncm: null, cest: null, gtin: null, origemMercadoria: null, 
 const GAS = { id: "pGas", nome: "Gás R404A", unidade: "kg", preco: 142.86, margemVenda: 30, custo: 100, fiscal: { ...SEM_FISCAL, ncm: "29037990" } };
 const ITEM_GAS = {
   id: "i1", numeroItem: 1, codigoFornecedor: "R404A-136", descricaoFornecedor: "GAS REFRIGERANTE R404A CILINDRO 13,6KG",
-  unidade: "UN", quantidade: 2, valorUnitario: 1428, valorTotal: 2856,
+  unidade: "UN", quantidade: 2, valorUnitario: 1428, custoUnitario: 1428, valorTotal: 2856,
   fiscal: { ...SEM_FISCAL, ncm: "38247800", cest: "0100100", origemMercadoria: "1", unidadeTributavel: "KG" },
   fator: 13.6, fatorAprendido: { unidade: "UN", fator: 13.6 }, produto: GAS, aprendido: true,
 };

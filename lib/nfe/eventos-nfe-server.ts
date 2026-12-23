@@ -4,7 +4,8 @@
  *
  *  - cancelarNfeProduto: só a nota emitida, dentro de 24 h da autorização. Marca o pedido como PENDENTE ANTES de enviar
  *    (dois cliques não pedem duas vezes); recusa do PlugNotas = REJEITADO com o motivo (a nota segue emitida); sem
- *    resposta = segue PENDENTE e a consulta decide.
+ *    resposta = segue PENDENTE e a consulta decide. Com a venda junto, a escolha fica gravada e só é aplicada quando a
+ *    SEFAZ confirma (lib/nfe/venda-da-nota-server).
  *  - corrigirNfeProduto: só a nota emitida, dentro de 30 dias, até 20 cartas, uma de cada vez (a nova substitui a
  *    anterior na SEFAZ, então leva todas as correções).
  *  - atualizarEventosPendentes: na consulta da nota, pergunta a situação do cancelamento e da carta pendentes.
@@ -12,9 +13,10 @@
 import { prisma } from "@/lib/prisma";
 import { ErroNfe } from "@/lib/nfe/erro-nfe";
 import { ErroPlugNotas, mensagemLimpa } from "@/lib/nfse/plugnotas";
+import { aplicarCancelamentoDaVenda, EFEITO_VENDA, vendaParaCancelar, type PodeCancelar } from "@/lib/nfe/venda-da-nota-server";
 import { cancelarNfe, corrigirNfe, situacaoCancelamentoNfe, situacaoCorrecaoNfe } from "@/lib/nfe/plugnotas-nfe";
 import {
-  CORRECAO_MAX, CORRECAO_MIN, dataDoResumo, JUSTIFICATIVA_MAX, JUSTIFICATIVA_MIN, podeCancelarNfe, podeCorrigirNfe, textoDoEvento,
+  CORRECAO_MAX, CORRECAO_MIN, dataDoResumo, JUSTIFICATIVA_MAX, JUSTIFICATIVA_MIN, podeCancelarNfe, podeCorrigirNfe, rotuloSerieNf, textoDoEvento,
 } from "@/lib/nfe/nota-nfe";
 
 /** Sem resposta do PlugNotas sobre o pedido por mais que isto: não chegou (o sandbox responde em segundos) */
@@ -22,11 +24,12 @@ const ESPERA_NAO_CHEGOU_MS = 2 * 60_000;
 
 const SELECT_EVENTO = {
   id: true, status: true, autorizadaEm: true, plugnotasId: true, cancelamentoStatus: true, cancelamentoPedidoEm: true,
+  contaReceberId: true, orcamentoId: true, cancelamentoEfeitos: true, cancelamentoEfeitosEm: true,
   correcoes: { select: { id: true, sequencia: true, correcao: true, status: true, criadoEm: true }, orderBy: { sequencia: "desc" } },
 } as const;
 
 type NotaEvento = {
-  id: string; plugnotasId: string | null; cancelamentoStatus: string | null; cancelamentoPedidoEm?: Date | null;
+  id: string; status?: string; cancelamentoEfeitos?: string[]; cancelamentoEfeitosEm?: Date | null; plugnotasId: string | null; cancelamentoStatus: string | null; cancelamentoPedidoEm?: Date | null;
   correcoes: { id: string; sequencia: number; correcao: string; status: string; criadoEm: Date }[];
 };
 
@@ -40,7 +43,13 @@ const semIdPlugNotas = () => new ErroNfe("A nota ainda não tem o identificador 
 
 /* ───────── Cancelar ───────── */
 
-export async function cancelarNfeProduto(empresaId: string, notaId: string, usuarioId: string | null, justificativa: string) {
+/** O que a pergunta do cancelar mostra: o que sai junto se a pessoa escolher a nota e a venda; null = nota sem venda */
+export async function opcoesDoCancelamento(empresaId: string, notaId: string, pode: PodeCancelar) {
+  return { venda: await vendaParaCancelar(empresaId, await carregar(empresaId, notaId), pode) };
+}
+
+/** `comVenda`: cancelar também a venda com o financeiro, com o que o perfil de quem pede pode cancelar. Sem isto, só a nota */
+export async function cancelarNfeProduto(empresaId: string, notaId: string, usuarioId: string | null, justificativa: string, comVenda?: PodeCancelar) {
   const texto = textoDoEvento(justificativa);
   if (texto.length < JUSTIFICATIVA_MIN) throw new ErroNfe(`Escreva a justificativa com pelo menos ${JUSTIFICATIVA_MIN} caracteres.`, 400);
   if (texto.length > JUSTIFICATIVA_MAX) throw new ErroNfe(`Justificativa: até ${JUSTIFICATIVA_MAX} caracteres.`, 400);
@@ -48,13 +57,22 @@ export async function cancelarNfeProduto(empresaId: string, notaId: string, usua
   const pode = podeCancelarNfe(n);
   if (!pode.ok) throw new ErroNfe(pode.motivo, 409);
   if (!n.plugnotasId) throw semIdPlugNotas();
+  const devolucao = await prisma.notaFiscalProduto.findFirst({
+    where: { notaReferenciadaId: n.id, status: { in: ["ENVIANDO", "PROCESSANDO", "CONCLUIDO"] } }, select: { serie: true, numero: true },
+  });
+  if (devolucao) throw new ErroNfe(`Esta nota já tem devolução (${rotuloSerieNf(devolucao.serie, devolucao.numero)}). Cancele a devolução antes.`, 409);
+  if (comVenda) {
+    const venda = await vendaParaCancelar(empresaId, n, comVenda);
+    if (!venda) throw new ErroNfe("Esta nota não tem uma venda para cancelar.", 409);
+    if (venda.bloqueio) throw new ErroNfe(venda.bloqueio, 409);
+  }
 
   // Marca o pedido ANTES de enviar, só se ninguém pediu no meio tempo (dois cliques, duas abas)
   const marcado = await prisma.notaFiscalProduto.updateMany({
     where: { id: n.id, empresaId, status: "CONCLUIDO", OR: [{ cancelamentoStatus: null }, { cancelamentoStatus: { not: "PENDENTE" } }] },
     data: {
       cancelamentoStatus: "PENDENTE", cancelamentoJustificativa: texto, cancelamentoPedidoEm: new Date(), cancelamentoMotivo: null,
-      cancelamentoProtocolo: null, canceladaPorId: usuarioId,
+      cancelamentoProtocolo: null, canceladaPorId: usuarioId, cancelamentoEfeitos: comVenda ? [EFEITO_VENDA] : [], cancelamentoEfeitosEm: null,
     },
   });
   if (!marcado.count) throw new ErroNfe("O cancelamento já foi pedido. Aguarde a SEFAZ.", 409);
@@ -129,6 +147,12 @@ export async function atualizarEventosPendentes(n: NotaEvento, usuarioId: string
   if (!n.plugnotasId) return false;
   let mudou = false;
 
+  // A nota já saiu e a venda ficou para trás (o servidor caiu no meio): aplica agora
+  if (n.status === "CANCELADO" && n.cancelamentoEfeitos?.length && !n.cancelamentoEfeitosEm) {
+    await aplicarCancelamentoDaVenda(n.id, usuarioId);
+    mudou = true;
+  }
+
   if (n.cancelamentoStatus === "PENDENTE") {
     const s = await situacaoCancelamentoNfe(n.plugnotasId).catch((e) => { if (e instanceof ErroPlugNotas) return undefined; throw e; });
     if (s?.status === "CONCLUIDO") {
@@ -140,6 +164,7 @@ export async function atualizarEventosPendentes(n: NotaEvento, usuarioId: string
           eventos: { create: { usuarioId, tipo: "STATUS", status: "CANCELADO", mensagem: "Cancelamento homologado pela SEFAZ" } },
         },
       });
+      await aplicarCancelamentoDaVenda(n.id, usuarioId);
       mudou = true;
     } else if (s?.status === "REJEITADO" || (s === null && velho(n.cancelamentoPedidoEm))) {
       const motivo = s ? mensagemLimpa(s.motivo ?? "") || "A SEFAZ recusou o cancelamento, sem dizer o motivo." : "O PlugNotas não recebeu o pedido. Peça o cancelamento de novo.";

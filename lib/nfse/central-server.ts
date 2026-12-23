@@ -14,6 +14,7 @@ import {
   whereNotas, wherePeriodo, type FiltrosCentral, type GrupoSituacao,
 } from "@/lib/nfse/central";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
+import { temNotaNoLote } from "@/lib/nfse/lote-server";
 
 const SELECT_LINHA = {
   id: true, status: true, numero: true, autorizadaEm: true, criadoEm: true, tomadorNome: true, tomadorCpfCnpj: true,
@@ -149,7 +150,9 @@ async function opcoesDosFiltros(empresaId: string) {
  */
 export async function carregarCentral(empresaId: string, sp: ParamsUrl, agora = new Date(), o: { marcarVistos?: boolean } = {}) {
   const f = lerFiltros(sp, agora);
-  const [ordem, resumo, opcoes] = await Promise.all([idsOrdenados(empresaId, f), resumoDoPeriodo(empresaId, f), opcoesDosFiltros(empresaId)]);
+  const [ordem, resumo, opcoes, temNoLote] = await Promise.all([
+    idsOrdenados(empresaId, f), resumoDoPeriodo(empresaId, f), opcoesDosFiltros(empresaId), temNotaNoLote(empresaId, f.periodo),
+  ]);
   const total = ordem.length;
   const pagina = paginaValida(f.pagina, f.porPagina, total);
   const { skip, take } = janela(pagina, f.porPagina);
@@ -158,7 +161,7 @@ export async function carregarCentral(empresaId: string, sp: ParamsUrl, agora = 
   const soNotas = linhas.filter((n) => n.status !== STATUS_EM_ABERTO).map((n) => n.id);
   if (o.marcarVistos !== false) await marcarAvisosVistos(empresaId, soNotas, agora);
   return {
-    notas: linhas, opcoes, total, pagina, porPagina: f.porPagina, resumo,
+    notas: linhas, opcoes, total, pagina, porPagina: f.porPagina, resumo, temNoLote,
     filtros: {
       q: f.q, situacao: f.situacao ?? "", ambiente: f.ambiente ?? "", clienteId: f.clienteId, servicoId: f.servicoId,
       venda: f.venda, numero: f.numero, rps: f.rps, negociacao: f.negociacao ?? "", ordem: f.ordem, dir: f.dir,

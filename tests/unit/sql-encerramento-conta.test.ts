@@ -43,6 +43,7 @@ describe.skipIf(!URL)("no PostgreSQL", () => {
   });
 
   it("igual ao schema do Prisma, fora o índice parcial, que ele não descreve", () => {
+    psql(["-f", path.join(RAIZ, "prisma/sql/2027-07-06_prazos_de_guarda.sql")]); // a coluna que veio depois na mesma tabela
     const diff = prisma(["migrate", "diff", "--from-url", urlDo, "--to-schema-datamodel", "prisma/schema.prisma", "--script"]);
     const comandos = diff.replace(/--.*$/gm, "").split(";").map((c) => c.trim()).filter(Boolean);
     expect(comandos.filter((c) => !c.includes("um_em_andamento"))).toEqual([]);

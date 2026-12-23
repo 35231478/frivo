@@ -322,7 +322,7 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
     if (ocupados.length) throw new ErroEmissao("Outra emissão desta medição acabou de começar. Atualize a tela.", 409);
     const criadas = [];
     for (const g of grupos) {
-      const substitui = await notaASubstituir(medicaoId, g.itens.map(({ item }) => item.id));
+      const substitui = await notaASubstituir(tx, medicaoId, g.itens.map(({ item }) => item.id));
       criadas.push(await tx.notaFiscal.create({
         data: {
           empresaId, medicaoId, ordemServicoId: o.ordemServicoId ?? null, clienteId: p.c.medicao.clienteId, contaReceberId,
@@ -344,7 +344,7 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
       }));
     }
     return criadas;
-  });
+  }, { timeout: 20_000, maxWait: 10_000 });
 
   const osIds = [o.ordemServicoId, ...p.c.medicao.itens.map((i) => i.ordemServicoId)];
   const resultado = [];
@@ -530,10 +530,10 @@ const SELECT_NOTA = {
   eventos: { orderBy: { criadoEm: "desc" as const }, select: { tipo: true, status: true, mensagem: true, criadoEm: true, usuario: { select: { nome: true } } } },
 } as const;
 
-export async function listarNotas(empresaId: string, filtro: { medicaoId?: string; ordemServicoId?: string }) {
+export async function listarNotas(empresaId: string, filtro: { medicaoId?: string; ordemServicoId?: string; /** A fatura que cobre a OS: a do orçamento aprovado não tem a OS nos itens */ faturaDaOs?: string | null }) {
   const where = filtro.medicaoId
     ? { empresaId, medicaoId: filtro.medicaoId }
-    : { empresaId, OR: [{ ordemServicoId: filtro.ordemServicoId }, { itens: { some: { medicaoItem: { ordemServicoId: filtro.ordemServicoId } } } }] };
+    : { empresaId, OR: [{ ordemServicoId: filtro.ordemServicoId }, { itens: { some: { medicaoItem: { ordemServicoId: filtro.ordemServicoId } } } }, ...(filtro.faturaDaOs ? [{ medicaoId: filtro.faturaDaOs }] : [])] };
   const notas = await prisma.notaFiscal.findMany({ where, orderBy: { criadoEm: "desc" }, select: SELECT_NOTA });
   return notas.map((n) => ({
     ...n,

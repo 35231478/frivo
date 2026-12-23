@@ -1,6 +1,7 @@
 "use client";
 
 import { servicosVendidos } from "@/lib/servicos/tipo";
+import { useRouter } from "next/navigation";
 import { MotivoFalha } from "@/components/fiscal/motivo-falha";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, ChevronDown, Download, ExternalLink, FileText, Info, Loader2, Mail, RefreshCw, Save, Send } from "lucide-react";
@@ -88,6 +89,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
   /** Fatura que ainda espera a aprovação ou o pedido (motivoNaoEmitirNota): o "Emitir NFS-e" fica travado, com o motivo */
   motivoTravado?: string | null;
 }) {
+  const router = useRouter();
   const [dados, setDados] = useState<{ medicaoId: string | null; podeEmitir: boolean; medicaoCancelada?: boolean; notas: Nota[] } | null>(null);
   const [erro, setErro] = useState("");
   const [emitindo, setEmitindo] = useState(false);
@@ -105,6 +107,15 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
     } catch { setErro("Erro de conexão."); }
   }, [query]);
   useEffect(() => { void carregar(); }, [carregar]);
+  // A situação de alguma nota mudou depois de aberta a tela (autorizada, rejeitada, emitida): a situação, a linha do tempo e
+  // o próximo passo da fatura são do servidor e só acompanham se a página for relida
+  const situacaoDasNotas = dados ? dados.notas.map((n) => `${n.id}:${n.status}`).join("|") : null;
+  const situacaoAnterior = useRef<string | null>(null);
+  useEffect(() => {
+    if (situacaoDasNotas === null) return;
+    if (situacaoAnterior.current !== null && situacaoAnterior.current !== situacaoDasNotas) router.refresh();
+    situacaoAnterior.current = situacaoDasNotas;
+  }, [situacaoDasNotas, router]);
 
   // Uma vez por pedido: recarregar as notas (ex.: depois de emitir) não reabre a emissão
   const abriu = useRef(false);

@@ -7,8 +7,10 @@ import { numeroDoOrcamentoParaOCliente } from "@/lib/orcamentos/proposta";
 import { TipoContato, TipoComunicacao, CanalComunicacao } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
+import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 import { emailContatoPrincipal } from "@/lib/cliente/cobranca-destino";
-import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, quadroDeValores, textoPrazo, blocoPixDoBoleto, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
+import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, quadroDeValores, textoPrazo, blocoPixDoBoleto, blocoPixDaEmpresa, listaDeCobrancas, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
 import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
 import { formatarCpfCnpj, formatarMoeda, formatarData, nomeMes } from "@/lib/utils";
 import { valoresDoRecibo } from "@/lib/financeiro/recibo";
@@ -367,6 +369,7 @@ export async function enviarBoleto(contaReceberId: string, o: { manual?: boolean
   if (c.boletoStatus && c.boletoStatus !== "EMITIDO") return { ok: false, erro: "Este boleto não vale mais no banco." };
   const cfg = await prisma.emailConfig.findUnique({ where: { empresaId: c.empresaId } });
   if (!o.manual && !cfg?.notifBoletoEmitido) return { ok: false, erro: "Notificação desativada." };
+  if (!c.cliente) return { ok: false, erro: MSG_SEM_CLIENTE };
   if (!c.cliente.emailReceberBoletos) return { ok: false, erro: o.manual ? "O cliente não recebe boletos por e-mail (cadastro do cliente)." : "Notificação desativada." };
   const dest = montarDestinatarios(await getEmailsCobranca(c.cliente), c.cliente);
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
@@ -383,7 +386,7 @@ export async function enviarBoleto(contaReceberId: string, o: { manual?: boolean
     tipo: "BOLETO_EMITIDO", para: dest.para, cc: dest.cc,
     referenciaId: c.id, referenciaTipo: "ContaReceber",
     variaveis: {
-      cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, cliente_cnpj: formatarCpfCnpj(c.cliente.cpfCnpj), valor: formatarMoeda(saldoDaConta(c)),
+      cliente_nome: nomeExibido(c.cliente), cliente_cnpj: formatarCpfCnpj(c.cliente.cpfCnpj), valor: formatarMoeda(saldoDaConta(c)),
       vencimento: (c.boletoVencimento ?? c.dataVencimento) ? formatarData((c.boletoVencimento ?? c.dataVencimento)!) : "—",
       descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), link_boleto: linkBoletoDaConta(c), linha_digitavel: linha || "—",
       pix_boleto: blocoPixDoBoleto(c.boletoStatus === "EMITIDO" ? c.boletoPixCopiaECola : null),
@@ -395,6 +398,7 @@ export async function enviarBoleto(contaReceberId: string, o: { manual?: boolean
 export async function enviarLembreteVencimento(contaReceberId: string): Promise<ResultadoEmail> {
   const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
   if (!c) return { ok: false, erro: "Conta não encontrada." };
+  if (!c.cliente) return { ok: false, erro: MSG_SEM_CLIENTE };
   if (!c.cliente.emailReceberLembretes) return { ok: false, erro: "Cliente não recebe lembretes." };
   const dest = montarDestinatarios(await getEmailsCobranca(c.cliente), c.cliente);
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
@@ -404,7 +408,7 @@ export async function enviarLembreteVencimento(contaReceberId: string): Promise<
   return enviarEmail(c.empresaId, {
     tipo: faltam < 0 ? "COBRANCA_ATRASO" : "LEMBRETE_VENCIMENTO", para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
     // O que falta pagar (o boleto sai pelo saldo quando já houve recebimento parcial)
-    variaveis: { cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—", dias_em_atraso: String(Math.max(0, -faltam)), dias_para_vencer: String(dias), prazo_vencimento: textoPrazo(dias), descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), link_boleto: linkBoletoDaConta(c) },
+    variaveis: { cliente_nome: nomeExibido(c.cliente), valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—", dias_em_atraso: String(Math.max(0, -faltam)), dias_para_vencer: String(dias), prazo_vencimento: textoPrazo(dias), descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), link_boleto: linkBoletoDaConta(c) },
   });
 }
 
@@ -416,6 +420,7 @@ export async function enviarLembreteVencimento(contaReceberId: string): Promise<
 export async function enviarLembreteRegua(contaReceberId: string, etapa: number, unico?: { chaveUnica: string; antesDeEnviar: (para: string) => Promise<unknown> }): Promise<ResultadoEmail & { semDestinatario?: boolean }> {
   const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
   if (!c) return { ok: false, erro: "Conta não encontrada." };
+  if (!c.cliente) return { ok: false, erro: MSG_SEM_CLIENTE, semDestinatario: true };
   if (!c.cliente.emailReceberLembretes) return { ok: false, erro: "O cliente não recebe lembretes por e-mail (cadastro do cliente).", semDestinatario: true };
   const dest = montarDestinatarios(await getEmailsCobranca(c.cliente), c.cliente);
   if (!dest) return { ok: false, erro: "O cliente não tem e-mail de cobrança.", semDestinatario: true };
@@ -425,7 +430,7 @@ export async function enviarLembreteRegua(contaReceberId: string, etapa: number,
     tipo: dias < 0 ? "COBRANCA_ATRASO" : modeloDaEtapa(etapa), para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
     ...(unico ? { chaveUnica: unico.chaveUnica, antesDeEnviar: () => unico.antesDeEnviar([dest.para, ...(dest.cc ?? [])].filter(Boolean).join(", ")) } : {}),
     variaveis: {
-      cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(saldoDaConta(c)),
+      cliente_nome: nomeExibido(c.cliente), valor: formatarMoeda(saldoDaConta(c)),
       vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—",
       dias_para_vencer: String(Math.max(0, dias)), prazo_vencimento: textoPrazo(Math.max(0, dias)), dias_em_atraso: String(Math.max(0, -dias)),
       descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), link_boleto: linkBoletoDaConta(c),
@@ -451,16 +456,47 @@ export function etapaDaCobrancaManual(vencimento: Date | null): number {
   return Math.max(0, -(diasAteDiaCivil(vencimento) ?? 0));
 }
 
+/**
+ * Enviar lembrete dos Inadimplentes (à mão): uma mensagem com as contas vencidas escolhidas, o total e a chave PIX da
+ * empresa. Destinatários e preferência "receber lembretes" iguais aos da régua. `contas`: já conferidas por quem chama.
+ */
+export async function enviarLembreteContasVencidas(empresaId: string, clienteId: string, contas: string[]): Promise<ResultadoEmail> {
+  const [cliente, empresa, abertas] = await Promise.all([
+    prisma.cliente.findFirst({ where: { id: clienteId, empresaId } }),
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: { pixChave: true } }),
+    prisma.contaReceber.findMany({
+      where: { id: { in: contas }, empresaId, clienteId, excluidaEm: null }, orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
+      include: { recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } },
+    }),
+  ]);
+  if (!cliente || !abertas.length) return { ok: false, erro: "Conta não encontrada." };
+  if (!cliente.emailReceberLembretes) return { ok: false, erro: "O cliente não recebe lembretes por e-mail (cadastro do cliente)." };
+  const dest = montarDestinatarios(await getEmailsCobranca(cliente), cliente);
+  if (!dest) return { ok: false, erro: "O cliente não tem e-mail de cobrança." };
+  const total = abertas.reduce((s, c) => s + Math.round(saldoDaConta(c) * 100), 0) / 100;
+  const r = await enviarEmail(empresaId, {
+    tipo: "LEMBRETE_CONTAS_VENCIDAS", para: dest.para, cc: dest.cc, referenciaId: abertas[0].id, referenciaTipo: "ContaReceber",
+    variaveis: {
+      cliente_nome: nomeExibido(cliente), total_pendente: formatarMoeda(total), pix_empresa: blocoPixDaEmpresa(empresa?.pixChave),
+      lista_pendencias: listaDeCobrancas(abertas.map((c) => ({
+        descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), numero: c.numero,
+        valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—",
+      }))),
+    },
+  });
+  return r.ok ? { ...r, para: dest.para, cc: dest.cc } : r;
+}
+
 export async function enviarConfirmacaoPagamento(contaReceberId: string): Promise<ResultadoEmail> {
   const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recebimentos: { where: { estornadoEm: null }, orderBy: { data: "asc" }, select: { data: true, formaPagamento: true, valor: true, jurosMulta: true, desconto: true } }, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
   if (!c) return { ok: false, erro: "Conta não encontrada." };
   const cfg = await prisma.emailConfig.findUnique({ where: { empresaId: c.empresaId } });
-  if (!cfg?.notifConfirmacaoPagamento || !c.cliente.emailReceberConfirmacoes) return { ok: false, erro: "Notificação desativada." };
+  if (!cfg?.notifConfirmacaoPagamento || !c.cliente?.emailReceberConfirmacoes) return { ok: false, erro: "Notificação desativada." };
   const dest = montarDestinatarios(await getEmailsCobranca(c.cliente), c.cliente);
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
   return enviarEmail(c.empresaId, {
     tipo: "CONFIRMACAO_PAGAMENTO", para: dest.para, cc: dest.cc, referenciaId: c.id, referenciaTipo: "ContaReceber",
-    variaveis: { cliente_nome: c.cliente.nomeFantasia ?? c.cliente.nome, valor: formatarMoeda(valoresDoRecibo(c).total), descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }) },
+    variaveis: { cliente_nome: nomeExibido(c.cliente), valor: formatarMoeda(valoresDoRecibo(c).total), descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }) },
   });
 }
 
@@ -475,7 +511,7 @@ export async function enviarMedicao(medicaoId: string): Promise<ResultadoEmail> 
   const pagar = aPagarDaFatura(m);
   const r = await enviarEmail(m.empresaId, {
     tipo: "MEDICAO_DISPONIVEL", para: dest.para, cc: dest.cc, referenciaId: m.id, referenciaTipo: "Medicao",
-    variaveis: { cliente_nome: m.cliente.nomeFantasia ?? m.cliente.nome, mes_referencia: ref, valor: formatarMoeda(Number(m.valorLiquido)), link_documento: link },
+    variaveis: { cliente_nome: nomeExibido(m.cliente), mes_referencia: ref, valor: formatarMoeda(Number(m.valorLiquido)), link_documento: link },
     valores: pagar ? [
       { rotulo: "Valor da fatura", valor: formatarMoeda(pagar.fatura) }, { rotulo: "Impostos retidos", valor: `- ${formatarMoeda(pagar.retido)}` },
       { rotulo: "Valor a pagar", valor: formatarMoeda(pagar.aPagar) },
@@ -496,7 +532,7 @@ export async function enviarOrcamento(orcamentoId: string): Promise<ResultadoEma
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
   const r = await enviarEmail(o.empresaId, {
     tipo: o.status === "APROVADO" && o.dataVenda ? "VENDA_ENVIADA" : "ORCAMENTO_ENVIADO", para: dest.para, cc: dest.cc, referenciaId: o.id, referenciaTipo: "Orcamento",
-    variaveis: { cliente_nome: o.cliente.nomeFantasia ?? o.cliente.nome, cliente_cnpj: formatarCpfCnpj(o.cliente.cpfCnpj), numero_orcamento: numeroDoOrcamentoParaOCliente(o.codigo), valor: formatarMoeda(Number(o.totalGeral)), link_orcamento: `${baseUrl()}/orcamento/${o.tokenPublico}` },
+    variaveis: { cliente_nome: nomeExibido(o.cliente), cliente_cnpj: formatarCpfCnpj(o.cliente.cpfCnpj), numero_orcamento: numeroDoOrcamentoParaOCliente(o.codigo), valor: formatarMoeda(Number(o.totalGeral)), link_orcamento: `${baseUrl()}/orcamento/${o.tokenPublico}` },
   });
   return { ...r, para: dest.para, cc: dest.cc };
 }
@@ -518,7 +554,7 @@ export async function enviarLembreteOrcamento(orcamentoId: string, tipo: TipoLem
   const dias = diasAteDiaCivil(o.validadeEm) ?? 0;
   return enviarEmail(o.empresaId, {
     tipo: TIPO_TPL_ORC[tipo], para: dest.para, cc: dest.cc, referenciaId: o.id, referenciaTipo: "Orcamento",
-    variaveis: { cliente_nome: o.cliente.nomeFantasia ?? o.cliente.nome, numero_orcamento: numeroDoOrcamentoParaOCliente(o.codigo), valor: formatarMoeda(Number(o.totalGeral)), dias_para_vencer: String(Math.max(0, dias)), prazo_vencimento: textoPrazo(Math.max(0, dias)), data_aprovacao: o.assinadoEm ? formatarData(o.assinadoEm) : "", link_orcamento: `${baseUrl()}/orcamento/${o.tokenPublico}` },
+    variaveis: { cliente_nome: nomeExibido(o.cliente), numero_orcamento: numeroDoOrcamentoParaOCliente(o.codigo), valor: formatarMoeda(Number(o.totalGeral)), dias_para_vencer: String(Math.max(0, dias)), prazo_vencimento: textoPrazo(Math.max(0, dias)), data_aprovacao: o.assinadoEm ? formatarData(o.assinadoEm) : "", link_orcamento: `${baseUrl()}/orcamento/${o.tokenPublico}` },
   });
 }
 

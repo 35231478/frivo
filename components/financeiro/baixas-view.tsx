@@ -16,6 +16,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { Dica } from "@/components/ui/dica";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
+import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 
 export interface BaixasViewProps {
   periodo: PeriodoTela;
@@ -40,6 +41,8 @@ const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l bor
  * desconto, a tarifa e o que entrou ou saiu. O Exportar leva as duas tabelas.
  */
 export function BaixasView(p: BaixasViewProps) {
+  const contas = useQuadroRelatorio({ titulo: TITULO_BAIXAS });
+  const lista = useQuadroRelatorio({ titulo: TITULO_BAIXAS });
   const router = useRouter();
   const sp = useSearchParams();
   const cols = colunasBaixas(p.lado);
@@ -126,14 +129,15 @@ export function BaixasView(p: BaixasViewProps) {
         </div>
       ) : (
         <>
-          <div className="card overflow-hidden" data-por-conta>
+          <div {...contas.cartao} data-por-conta>
             <div className="px-3 py-2 border-b border-surface-border">
               <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
                 Por conta
                 <Dica rotulo="Como cada valor é calculado" texto={AJUDA_BAIXAS[p.lado]} />
               </h2>
             </div>
-            <div className="overflow-x-auto">
+            {contas.barra}
+            <div {...contas.rolagem}>
               <table className="min-w-full text-sm" data-tabela-por-conta>
                 <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                   <tr>
@@ -160,11 +164,12 @@ export function BaixasView(p: BaixasViewProps) {
             </div>
           </div>
 
-          <div className="card overflow-hidden" data-lista-baixas>
+          <div {...lista.cartao} data-lista-baixas>
             <div className="px-3 py-2 border-b border-surface-border">
               <h2 className="text-sm font-semibold text-ink">{ROTULO_LADO_BAIXAS[p.lado]} do período</h2>
             </div>
-            <div className="overflow-x-auto">
+            {lista.barra}
+            <div {...lista.rolagem}>
               <table className="min-w-full text-sm" data-tabela-baixas>
                 <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                   <tr>
@@ -183,7 +188,7 @@ export function BaixasView(p: BaixasViewProps) {
                         {b.href
                           ? <Link href={b.href} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-baixa>{b.nome || "Sem nome"}</Link>
                           : <span className="font-medium text-ink">{b.nome}</span>}
-                        <span className="block text-xs text-ink-muted truncate max-w-[18rem]">{b.descricao}</span>
+                        <span className="block text-xs text-ink-muted max-sm:line-clamp-2 sm:truncate max-w-[18rem]">{b.descricao}</span>
                       </td>
                       <td className="px-3 py-2 text-ink-muted whitespace-nowrap">{b.contaNome}</td>
                       <td className="px-3 py-2 text-ink-muted whitespace-nowrap">{rotuloForma(b.forma) || "–"}</td>

@@ -379,4 +379,13 @@ describe.skipIf(!URL_PG)("Cadastro único com etiquetas e Excluir (PostgreSQL re
       expect(await existe("fxL")).toBe(0);
     });
   });
+
+  it("Atualizar contratos: os reajustes em aberto são só os da empresa da sessão; sem Contratos › Editar = 403", async () => {
+    logar("e1", montarPermissoes({ contratos: ["visualizar"] }), "OPERADOR");
+    expect((await chamar("contratos/reajustes", "GET")).status).toBe(403);
+    logar("e2");
+    const r = await chamar("contratos/reajustes", "GET");
+    expect([r.status, r.json]).toEqual([200, []]);
+    logar();
+  });
 });

@@ -11,6 +11,7 @@ import { emailConfigAtiva, enviarEmail } from "@/lib/email";
 import { emailContatoPrincipal, whatsappContatoPrincipal } from "@/lib/cliente/cobranca-destino";
 import { whatsappLink } from "@/lib/utils";
 import { chaveDiaBR } from "@/lib/fuso";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { linkRelatorioCliente } from "@/lib/pmoc-documento";
 import { prazoDaObra, textoPrazo, labelSituacao, hojeISO } from "@/lib/projetos/regras";
 import { caminhoPublicoMedicao, LABEL_SITUACAO_MEDICAO, textoPeriodo, tituloMedicao, type SituacaoMedicao } from "@/lib/projetos/medicao";
@@ -205,7 +206,7 @@ export async function enviarRelatorio(empresaId: string, projetoId: string, cana
       if (!email) throw new ErroProjeto(null, "O cliente não tem e-mail no cadastro. Cadastre o e-mail ou envie por WhatsApp.", 422);
       const r = await enviarEmail(empresaId, {
         tipo: "PROJETO_RELATORIO", para: email, referenciaId: p.id, referenciaTipo: "Projeto",
-        variaveis: { cliente_nome: p.cliente.nomeFantasia ?? p.cliente.nome, obra: nomeObra, periodo: textoPeriodo, link_documento: publicUrl },
+        variaveis: { cliente_nome: nomeExibido(p.cliente), obra: nomeObra, periodo: textoPeriodo, link_documento: publicUrl },
       }).catch(() => ({ ok: false, erro: "Erro no envio." }));
       emailEnviado = r.ok;
       if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail.";
