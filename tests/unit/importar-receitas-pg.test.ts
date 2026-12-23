@@ -297,6 +297,30 @@ describe.skipIf(!URL_PG)("Contas a receber, PR 9 — importar receitas por plani
     expect(pv.json.analise.resumo).toMatchObject({ criar: 1, erros: 0 });
   });
 
+  it("a receita importada em atraso, que só foi marcada como vencida, continua podendo ser desfeita; a editada na tela fica", async () => {
+    const r = await importar(csv([CAB, L({ descricao: "Vencida", vencimento: "10/11/2026" }), L({ descricao: "Cobrada", vencimento: "10/11/2026" }), L({ descricao: "Editada", vencimento: "10/11/2026" })]));
+    expect(r.json.criados).toBe(3);
+    // A importação foi ontem: o que a tela gravar agora é depois dela
+    await prisma.$executeRaw`UPDATE contas_receber SET atualizado_em = atualizado_em - interval '1 day', criado_em = criado_em - interval '1 day'`;
+    await prisma.$executeRaw`UPDATE conta_receber_eventos SET criado_em = criado_em - interval '1 day'`;
+    await prisma.$executeRaw`UPDATE importacao_lotes SET criado_em = criado_em - interval '1 day'`;
+    // Abrir Contas a receber (ou o Painel) marca as vencidas
+    const { marcarContasReceberVencidas } = await import("@/lib/financeiro-server");
+    expect((await marcarContasReceberVencidas("e1")).count).toBe(3);
+    const por = (d: string) => prisma.contaReceber.findFirst({ where: { descricao: d } });
+    await prisma.contaReceberEvento.create({ data: { empresaId: "e1", contaReceberId: (await por("Cobrada")).id, tipo: "COBRANCA_ENVIADA" } });
+    await prisma.contaReceberEvento.create({ data: { empresaId: "e1", contaReceberId: (await por("Editada")).id, tipo: "EDITADA", detalhe: "Descrição: Vencida → Editada", usuarioId: "u1" } });
+
+    const lote = await prisma.importacaoLote.findFirst({ where: { entidade: "receitas" } });
+    const p = (await previaDesfazer(lote.id)).json;
+    expect(p.apagar).toHaveLength(2);
+    expect(p.ficam.map((f: any) => f.rotulo)).toEqual([expect.stringMatching(/Editada/)]);
+    expect(motivosDe(p, /Editada/)).toMatch(/alterado depois desta importação/);
+    expect((await desfazer(lote.id)).json).toMatchObject({ apagados: 2 });
+    expect((await por("Vencida")).excluidaEm).not.toBeNull();
+    expect((await por("Editada")).excluidaEm).toBeNull();
+  });
+
   it("permissão: sem Financeiro › Contas a receber = 403 (prévia e confirmação); módulo Financeiro desligado não importa", async () => {
     logar(montarPermissoes({ financeiro: ["visualizar"], clientes: ["criar", "editar"] }));
     const planilha = csv([CAB, L()]);
