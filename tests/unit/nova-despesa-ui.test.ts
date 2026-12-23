@@ -114,6 +114,36 @@ describe("Nova despesa: boleto e parcelado", () => {
   });
 });
 
+describe("Nova despesa: Pago", () => {
+  it("à vista: marcar Pago manda a data (a do vencimento, até hoje) e avisa; sem marcar, não manda nada", async () => {
+    await despesa();
+    await preencherBasico();
+    expect($('[data-campo-nome="baixaEm"]')).toBeNull();
+    await clicar($("[data-pago]"));
+    expect($('[data-campo-nome="baixaEm"]')).not.toBeNull();
+    await clicar($("[data-salvar]"));
+    expect(posts()[0].corpo).toMatchObject({ valorTotal: 900, dataVencimento: "2026-12-10", baixaEm: "2026-12-10", contaBancariaId: "cb1" });
+    expect(avisos.toast).toHaveBeenCalledWith("Despesa criada e paga.");
+  });
+  it("parcelado: a chave some e a data não vai no corpo; sem conta de pagamento, não grava", async () => {
+    await despesa();
+    await preencherBasico();
+    await clicar($("[data-pago]"));
+    await escolher($("[data-parcelamento]") as HTMLSelectElement, "3");
+    expect($("[data-pago]")).toBeNull();
+    await clicar($("[data-salvar]"));
+    expect(posts()[0].corpo.baixaEm).toBeUndefined();
+    act(() => root.unmount()); caixa.remove(); chamadas.length = 0;
+    const { NovaDespesa } = await import("@/components/financeiro/lancamento/nova-despesa");
+    await montar(createElement(NovaDespesa, { contaPadraoId: null }));
+    await preencherBasico();
+    await clicar($("[data-pago]"));
+    await clicar($("[data-salvar]"));
+    expect(posts()).toEqual([]);
+    expect(txt($('[data-campo-nome="contaBancariaId"]'))).toContain("Informe a conta de pagamento.");
+  });
+});
+
 describe("Nova despesa: rodapé fixo no celular", () => {
   it("bottom-0 no celular: o sticky já conta o padding do <main> (pb-24, acima da barra de baixo); bottom-20 cobria o fim da aba Anexo", async () => {
     await despesa();

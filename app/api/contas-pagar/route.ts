@@ -4,7 +4,9 @@ import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
 import { podeVerDadosPagamento, semDestinoDePagamento } from "@/lib/reembolso/pagamento";
 import { modulosDesligados } from "@/lib/modulos/servidor";
-import { contaPagarSchema } from "@/lib/validations";
+import { contaPagarSchema, diaDoCalendario } from "@/lib/validations";
+import { motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
+import { registrarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
 import { erroNoCampo } from "@/lib/forms/erros-server";
@@ -41,6 +43,8 @@ const schema = contaPagarSchema.extend({
    * em todas as parcelas). Conferida pelo dígito verificador; não vai na repetição (uma nota não se repete).
    */
   chaveNfe: z.string().trim().optional().nullable(),
+  /** "Pago", como no Conta Azul: o dia do pagamento do valor inteiro, gravado junto com a conta (só à vista) */
+  baixaEm: z.string().refine(diaDoCalendario, "Data do pagamento inválida").optional().nullable(),
 });
 
 export async function GET() {
@@ -131,6 +135,11 @@ export async function POST(req: NextRequest) {
   try { obra = await obraParaGravar(d.projetoId, empresaId); }
   catch (e) { if (e instanceof ErroObraDaConta) return erroNoCampo("projetoId", e.message, e.status); throw e; }
 
+  if (d.baixaEm) {
+    const m = motivoBaixaAoLancar("pagar", { dia: d.baixaEm, contaBancariaId: contaPagamento.contaBancariaId, parcelado, repetindo: !!regra });
+    if (m) return erroNoCampo(m.campo, m.erro);
+  }
+
   const quem = { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" };
   // O nome do favorecido (texto da conta): o do fornecedor ou o do colaborador
   const favorecido = fornecedor.nome ?? colaborador.nome ?? "";
@@ -168,12 +177,20 @@ export async function POST(req: NextRequest) {
     criadoPorId: guard.session.user.id ?? null,
   }) };
   if (!parcelado) {
-    // Com rateio: a conta e as linhas na MESMA transação
+    // Com rateio: a conta e as linhas na MESMA transação. "Pago": o pagamento também (ou tudo, ou nada)
     const conta = await prisma.$transaction(async (tx) => {
       const c = await tx.contaPagar.create({ data: { ...dados, ...boleto.dados } });
       if (rateios[0]) await gravarRateioPagar(tx, { empresaId, contaId: c.id, linhas: rateios[0] });
-      return c;
-    });
+      if (!d.baixaEm) return c;
+      const { conta: paga } = await registrarPagamentoPagar(tx, {
+        empresaId, contaId: c.id,
+        pagamento: {
+          valor: d.valorTotal, dataPagamento: new Date(d.baixaEm.slice(0, 10)), formaPagamento: d.formaPagamento || null,
+          contaBancariaId: contaPagamento.contaBancariaId ?? null, banco: contaPagamento.banco ?? d.banco ?? null, usuarioId: guard.session.user.id ?? null,
+        },
+      });
+      return paga ?? c;
+    }, { timeout: 20_000 });
     if (conta.projetoId) await registrarContaNaObra(empresaId, quem, null, conta.projetoId, conta);
     return NextResponse.json(conta, { status: 201 });
   }
