@@ -10864,6 +10864,8 @@ model EmpresaEncerramento {
 model PlataformaConfig {
   id                    String   @id @default("frivo") @db.VarChar(20)
   prazoEncerramentoDias Int      @default(90) @map("prazo_encerramento_dias")
+  /// Meses de guarda por assunto ({ OS: 60, ... }); o que falta usa o sugerido (lib/guarda/regras). Só a prévia usa.
+  prazosGuarda          Json     @default("{}") @map("prazos_guarda")
   atualizadoPorId       String?  @map("atualizado_por_id")
   atualizadoEm          DateTime @default(now()) @updatedAt @map("atualizado_em")
 
