@@ -142,7 +142,7 @@ async function main() {
     });
     const u = await prisma.usuario.create({ data: { empresaId, nome, email: emailDoDia(p), senha, role: "TECNICO", perfilAcessoId: perfil.id } });
     await prisma.comissaoRegra.create({
-      data: { empresaId, quemTipo: "PESSOA", usuarioId: u.id, papel: "EXECUTOR", sobreTipo: "TODOS_SERVICOS", base: "FIXO_ITEM", valor: dec(15), divisao: "IGUAL", criadoPorId: gestora.id, vigenteDe: dia(-1) } as Prisma.ComissaoRegraUncheckedCreateInput,
+      data: { empresaId, quemTipo: "PESSOA", usuarioId: u.id, papel: "EXECUTOR", sobreTipo: "TODOS_SERVICOS", base: "FIXO_ITEM", valor: dec(15), divisao: "IGUAL", criadoPorId: gestora.id, criadoEm: dia(-1) },
     });
     pessoas.set(p, { tecnicoId: t.id, usuarioId: u.id });
   }
@@ -158,11 +158,11 @@ async function main() {
   /* ── clientes e equipamentos ── */
   const split = await prisma.tipoEquipamentoCustom.findFirstOrThrow({ where: { empresaId, chaveEnum: "AR_CONDICIONADO_SPLIT" }, select: { id: true } });
   let qr = Math.max(1500, ...(await prisma.qrcode.findMany({ where: { empresaId }, select: { codigo: true } })).map((q) => Number(q.codigo.replace(/\D/g, "")) || 0)) + 1;
-  const locais = new Map<Cliente, { clienteId: string; unidadeId: string; equipamentos: string[] }>();
+  const locais = new Map<Cliente, { lat: number; lon: number; clienteId: string; unidadeId: string; equipamentos: string[] }>();
   for (const [i, c] of CLIENTES.entries()) {
     const endereco = { cidade: "Goiânia", estado: "GO", bairro: "Setor Teste" };
     const cliente = await prisma.cliente.create({
-      data: { empresaId, nome: `${PREFIXO} ${c.nome}`, nomeFantasia: `${PREFIXO} ${c.nome}`, cpfCnpj: `00.000.${String(100 + i)}/0001-0${i}`, segmento: c.segmento, email: `${c.chave}@robo-dia.exemplo`, telefone: `(62) 90000-95${String(i).padStart(2, "0")}`, contato: `Contato ${c.nome}`, endereco: "Rua do Dia", numero: String(i + 1), ...endereco, origem: "INDICACAO" } as Prisma.ClienteUncheckedCreateInput,
+      data: { empresaId, nome: `${PREFIXO} ${c.nome}`, nomeFantasia: `${PREFIXO} ${c.nome}`, cpfCnpj: `00.000.${String(100 + i)}/0001-0${i}`, segmento: c.segmento, email: `${c.chave}@robo-dia.exemplo`, telefone: `(62) 90000-95${String(i).padStart(2, "0")}`, contato: `Contato ${c.nome}`, endereco: "Rua do Dia", numero: String(i + 1), ...endereco, origem: "INDICACAO" },
     });
     const unidade = await prisma.unidade.create({ data: { empresaId, clienteId: cliente.id, nome: "Principal", principal: true, logradouro: "Rua do Dia", numero: String(i + 1), ...endereco, latitude: -16.6869 + i * 0.01, longitude: -49.2648 } });
     const equipamentos: string[] = [];
@@ -174,7 +174,7 @@ async function main() {
       await prisma.qrcode.create({ data: { empresaId, codigo: `QR-${qr++}`, equipamentoId: e.id } });
       equipamentos.push(e.id);
     }
-    locais.set(c.chave, { clienteId: cliente.id, unidadeId: unidade.id, equipamentos });
+    locais.set(c.chave, { lat: -16.6869 + i * 0.01, lon: -49.2648, clienteId: cliente.id, unidadeId: unidade.id, equipamentos });
   }
 
   /* ── as OS do dia ── */
