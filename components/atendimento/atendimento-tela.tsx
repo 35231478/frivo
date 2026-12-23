@@ -22,6 +22,7 @@ import { PainelDoCliente } from "./painel-cliente";
 import { PainelOsDaConversa } from "./painel-os";
 import { EnviarModeloModal } from "./enviar-modelo";
 import { DivisoriaLista, useLarguraLista } from "@/components/chat/largura-lista";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const LISTA_MS = 15_000;
 const CONVERSA_MS = 5_000;
@@ -155,13 +156,12 @@ export function AtendimentoTela({ conversaInicial, filtroInicial = "abertas" }: 
           </div>
         </div>
         <div className="flex-1 overflow-y-auto">
-          {erroLista && <p className="m-3 text-sm text-atrasado" role="alert">{erroLista}</p>}
+          {erroLista && (lista ? <p className="px-3 py-2 text-sm text-atrasado" role="alert">{erroLista}</p> : <ErroAoCarregar oque="as conversas" motivo={erroLista} onTentar={() => void carregarLista()} />)}
           {lista === null && !erroLista && <p className="flex items-center justify-center gap-2 py-10 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>}
           {lista?.length === 0 && (
-            <div className="text-center py-12 px-4 text-ink-muted" data-lista-vazia>
-              <MessageCircle className="w-8 h-8 mx-auto text-ink-subtle" aria-hidden />
-              <p className="mt-2 text-sm">{busca ? "Nenhuma conversa com essa busca." : filtro === "abertas" ? "Nenhuma conversa aberta." : `Nada em "${ROTULO_FILTRO[filtro]}".`}</p>
-            </div>
+            busca || filtro !== "abertas"
+              ? <SemResultado busca={busca} frase={busca ? undefined : `Nenhuma conversa em "${ROTULO_FILTRO[filtro]}".`} onLimpar={() => { setBusca(""); setFiltro("abertas"); }} />
+              : <PrimeiraVez icone={MessageCircle} frase="Nenhuma conversa aberta." />
           )}
           <ul>
             {lista?.map((c) => (
@@ -359,7 +359,7 @@ function Conversa({ d, aoVoltar, aoMudar, aoMarcarNaoLida, aoAbrirPainel }: {
       )}
 
       <div className="flex-1 overflow-y-auto px-3 py-3 space-y-1.5" data-mensagens>
-        {d.mensagens.length === 0 && <p className="text-center text-sm text-ink-muted py-8">Nenhuma mensagem ainda.</p>}
+        {d.mensagens.length === 0 && <PrimeiraVez compacto frase="Nenhuma mensagem." />}
         {d.mensagens.map((m, i) => <Balao key={m.id} m={m} anterior={d.mensagens[i - 1]} />)}
         <div ref={fim} />
       </div>

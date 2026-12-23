@@ -55,6 +55,7 @@ import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
 import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import { rotuloCategorias, type LinhaRateioView } from "@/lib/financeiro/rateio";
 import { plural } from "@/lib/texto/plural";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export interface ContaView {
   id: string; numero: string; descricao: string; valor: number;
@@ -264,16 +265,15 @@ function ContasReceberCorpo({
   const comFiltro = temFiltroAlemDoPeriodo(filtros);
   // Nada no período: com um card ligado, diz qual e oferece tirá-lo (FIN-22); sem card, oferece todo o período
   const noPeriodo = periodo.tipo === "todos" ? "" : ` em ${periodo.tipo === "mes" ? periodo.rotulo.toLowerCase() : "o período"}`;
+  const verTodoPeriodo = <button type="button" onClick={() => navegar({ mes: null, de: null, ate: null, periodo: "todos" })} className="btn-secondary" data-ver-todo-periodo>Ver todo o período</button>;
   const Vazio = () => (
-    <div className="flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
-      <p className="text-sm font-medium text-ink">{card && VAZIO_CARD[card] ? `${VAZIO_CARD[card]}${noPeriodo}` : periodo.tipo === "todos" ? "Nenhuma conta encontrada" : `Nenhuma conta${noPeriodo}`}</p>
-      {card ? (
-        <button type="button" onClick={() => navegar({ card: null })} className="text-sm text-primary-600 hover:underline" data-tirar-card>Tirar filtro</button>
-      ) : periodo.tipo !== "todos" && (
-        <button type="button" onClick={() => navegar({ mes: null, de: null, ate: null, periodo: "todos" })} className="text-sm text-primary-600 hover:underline" data-ver-todo-periodo>Ver todo o período</button>
-      )}
-      {!card && podeCobrar && <AcaoVazio rotulo="Nova receita" href="/financeiro/contas-receber/nova" />}
-    </div>
+    card
+    ? <SemResultado frase={VAZIO_CARD[card] ? `${VAZIO_CARD[card]}${noPeriodo}.` : undefined} />
+    : comFiltro
+      ? <SemResultado busca={filtros.q} acao={periodo.tipo !== "todos" && verTodoPeriodo} />
+      : periodo.tipo !== "todos"
+        ? <SemResultado frase={`Nenhuma conta${noPeriodo}.`} acao={<>{verTodoPeriodo}{podeCobrar && <AcaoVazio rotulo="Nova receita" href="/financeiro/contas-receber/nova" />}</>} />
+        : <PrimeiraVez frase="Nenhuma conta a receber lançada." acao={podeCobrar && <AcaoVazio rotulo="Nova receita" href="/financeiro/contas-receber/nova" />} />
   );
 
   // Os filtros do painel leem e gravam no RASCUNHO dele: só o "Aplicar filtros" muda a URL

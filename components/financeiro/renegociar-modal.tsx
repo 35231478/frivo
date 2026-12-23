@@ -16,6 +16,7 @@ import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { chaveHojeBR } from "@/lib/fuso";
 import type { ParcelaPlano } from "@/lib/financeiro/parcelas";
 import { motivoEncargosInvalidos, motivoPlanoRenegociacao, totalRenegociacao } from "@/lib/financeiro/renegociacao";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** O que GET /api/contas-receber/renegociar?clienteId= devolve */
 export interface CobrancaRenegociavel {
@@ -47,17 +48,21 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
   const [observacao, setObservacao] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let vivo = true;
-    fetch(`/api/contas-receber/renegociar?clienteId=${encodeURIComponent(clienteId)}`).then((r) => (r.ok ? r.json() : [])).catch(() => [])
-      .then((d: CobrancaRenegociavel[]) => {
+    fetch(`/api/contas-receber/renegociar?clienteId=${encodeURIComponent(clienteId)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      .then((d: CobrancaRenegociavel[] | null) => {
         if (!vivo) return;
+        setFalhou(!d);
+        if (!d) { setLista([]); return; }
         setLista(d);
         setEscolhidas(new Set(d.filter((c) => !c.motivo && iniciais.includes(c.id)).map((c) => c.id)));
       });
     return () => { vivo = false; };
-  }, [clienteId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [clienteId, tentativa]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const marcadas = useMemo(() => (lista ?? []).filter((c) => escolhidas.has(c.id)), [lista, escolhidas]);
   const enc = { juros: num(juros), multa: num(multa), desconto: num(desconto) };
@@ -102,7 +107,9 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
       </p>
 
       {lista === null ? <p className="text-sm text-ink-muted" data-carregando-renegociaveis>Carregando contas…</p> : lista.length === 0 ? (
-        <p className="text-sm text-ink-muted" data-sem-renegociaveis>Nenhuma conta em aberto deste cliente.</p>
+        falhou
+        ? <ErroAoCarregar compacto oque="as contas" onTentar={() => { setLista(null); setTentativa((n) => n + 1); }} />
+        : <PrimeiraVez compacto frase="Nenhuma conta em aberto deste cliente." data-sem-renegociaveis />
       ) : (
         <div className="border border-surface-border rounded-lg overflow-hidden max-h-64 overflow-y-auto">
           <table className={cn(PLANILHA.tabela, "table-fixed")} data-tabela-renegociaveis>

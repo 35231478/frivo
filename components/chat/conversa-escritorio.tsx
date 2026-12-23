@@ -201,7 +201,7 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
   // A OS herdada de uma citada que não é do dia entra como opção do seletor
   const opcoes = osEscolhida?.os && !osDoDia.some((o) => o.osId === osEscolhida.os!.osId) ? [...osDoDia, osEscolhida.os] : osDoDia;
   return (
-    <ConversaChat className={className} mensagens={juntarComFila(servidor, locais)} carregando={carregando} erro={erro && !servidor.length ? erro : null}
+    <ConversaChat className={className} mensagens={juntarComFila(servidor, locais)} carregando={carregando} erro={erro && !servidor.length ? erro : null} onTentarCarga={() => void carregar()}
       somenteLeitura={conversaOsFechada ? MSG_CONVERSA_OS_FECHADA : !daPessoa && somenteLeitura(status) ? MSG_OS_CANCELADA : setorInativo ? MSG_SETOR_INATIVO : null} podeEscrever={podeEscrever}
       avisos={avisos.map((a) => ({ id: a.id, criadoEm: a.criadoEm, ...comAbrir(textoDoAviso(a, setorId ? `setor:${setorId}` : "principal", true), abrirConversa, podeAbrirConversa) }))}
       semPermissao={semPermissao ?? "Para escrever nesta conversa é preciso poder editar a OS."}

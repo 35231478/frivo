@@ -12,7 +12,7 @@ import { calcularStatusFinanceiroEmLote, COR_STATUS_FINANCEIRO_CALC } from "@/li
 import { Prisma } from "@prisma/client";
 import Link from "next/link";
 import { filtroOrdens, ordemSemVolumeDosOutros } from "@/lib/escopo/proprios";
-import { Plus, FileCheck, Phone, MessageCircle } from "lucide-react";
+import { FileCheck, Phone, MessageCircle } from "lucide-react";
 import { TopoListaClientes } from "@/components/clientes/topo-lista-clientes";
 import { etiquetasEmUso } from "@/lib/clientes/etiquetas-server";
 import { visitasDosClientes } from "@/lib/clientes/visitas-server";
@@ -31,10 +31,13 @@ import { hrefOsDoCliente } from "@/lib/navegacao/links-os";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
 import { ORDEM_CLIENTES, ORDEM_PADRAO_CLIENTES } from "@/lib/listas/ordenacao";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
-import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { PLANILHA } from "@/lib/planilha";
 import { satisfacaoDosClientes } from "@/lib/clientes/satisfacao-server";
 import { SatisfacaoCelula } from "@/components/clientes/satisfacao-cliente";
+import { temFiltro } from "@/lib/listagem/tem-filtro";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Clientes e fornecedores" };
 
@@ -187,17 +190,14 @@ export default async function ClientesPage({
       <div className="card overflow-hidden">
         <ConteudoUrl>
         {linhasLista.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-            <p className="text-sm font-medium text-ink">Nenhum cadastro encontrado</p>
-            {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
-            <LimparBuscaUrl />
-            {/* CLI-10: sem cliente nenhum (nem busca, nem filtro), o próximo passo fica ali mesmo */}
-            {(podeCriar || podeFornecedor) && !busca && !segmento && !status && !inativos && !inadimplentes && !etiqueta && (
-              <Link prefetch={false} href={aba === "fornecedores" ? "/clientes/novo?perfil=fornecedor" : "/clientes/novo"} data-vazio-novo-cliente className="mt-2 inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors">
-                <Plus className="w-4 h-4" aria-hidden /> Novo cadastro
-              </Link>
-            )}
-          </div>
+          temFiltro(sp)
+            ? <SemResultado busca={busca} />
+            : (
+              <PrimeiraVez frase={aba === "fornecedores" ? "Nenhum fornecedor cadastrado." : "Nenhum cliente cadastrado."}
+                acao={(podeCriar || podeFornecedor) && (
+                  <AcaoVazio rotulo="Novo cadastro" href={aba === "fornecedores" ? "/clientes/novo?perfil=fornecedor" : "/clientes/novo"} data-vazio-novo-cliente />
+                )} />
+            )
         ) : (
         <>
         {/* Celular: um cartão por cliente */}

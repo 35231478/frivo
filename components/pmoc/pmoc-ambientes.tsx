@@ -14,6 +14,7 @@ import {
   linhasDosAmbientes, numeroBR, sugestoesDeAmbientes, textoArea, textoBtuh, totaisDosAmbientes,
   type AmbienteDados, type EquipamentoDoAmbiente, type LinhaAmbiente,
 } from "@/lib/pmoc-ambientes";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const rotuloAmbiente = (a: { setor: string; nome: string }) => (a.setor ? `${a.setor} · ${a.nome}` : a.nome);
@@ -34,6 +35,7 @@ export function PmocAmbientes({ pmocId, equipamentos, somenteLeitura }: {
   const [erro, setErro] = useState("");
   const [formulario, setFormulario] = useState<AmbienteDados | { setor: string; nome: string } | "novo" | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let vivo = true;
@@ -44,7 +46,7 @@ export function PmocAmbientes({ pmocId, equipamentos, somenteLeitura }: {
       setLista(Array.isArray(d.ambientes) ? d.ambientes : []);
     }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
-  }, [pmocId]);
+  }, [pmocId, tentativa]);
 
   const linhas = useMemo(() => linhasDosAmbientes(lista ?? [], equipamentos), [lista, equipamentos]);
   const sugestoes = useMemo(() => (lista ? sugestoesDeAmbientes(lista, equipamentos) : []), [lista, equipamentos]);
@@ -122,11 +124,11 @@ export function PmocAmbientes({ pmocId, equipamentos, somenteLeitura }: {
           )}
         </div>
 
-        {erro && <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border-b border-atrasado/20 px-4 py-2" data-erro-ambientes>{erro}</p>}
+        {erro && (lista ? <p role="alert" className="text-sm text-atrasado-texto" data-erro-ambientes>{erro}</p> : <ErroAoCarregar compacto oque="os ambientes" motivo={erro} onTentar={() => { setErro(""); setTentativa((n) => n + 1); }} data-erro-ambientes />)}
 
         {!lista ? (!erro && <p className="text-sm text-ink-muted px-4 py-6 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>)
           : linhas.length === 0 ? (
-            <p className="text-sm text-ink-muted text-center py-8 px-4" data-sem-ambientes>Nenhum ambiente cadastrado neste plano.</p>
+            <PrimeiraVez compacto frase="Nenhum ambiente cadastrado neste plano." data-sem-ambientes />
           ) : (
             <>
               <TabelaPro

@@ -4,7 +4,7 @@ import { AvisoOutroAparelho, FaixasSaiuDoDia } from "@/components/tecnico/saiu-d
 import { baixarMeuDia, type SaidaDoDia } from "@/lib/tecnico/saiu-do-dia";
 import { pausaDoCartao } from "@/lib/pausas/regras";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { irPara, useRestaurarRolagem, useTecnico } from "@/components/tecnico/contexto";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
@@ -33,6 +33,7 @@ import {
   AvisoConexaoInicio, BotaoMais, CabecalhoInicio, useDepoisDoTituloInicio, CartaoCompacto, CartaoDestaque, CartaoParado, EsqueletoInicio, IndicadorPuxar, NadaMaisHoje, SecaoInicio,
   situacaoNoInicio, usePuxarParaAtualizar,
 } from "@/components/tecnico/inicio-dia";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 /** Prioridades que merecem destaque na linha */
 const PRIORIDADE: Record<string, string> = { ALTA: "Prioridade alta", URGENTE: "Urgente", CRITICO: "Crítica" };
 
@@ -228,10 +229,8 @@ function AvisoAparelho({ baixadoEm, doAparelho, onAtualizar, atualizando }: { ba
 function SemNadaGuardado({ oQue, erro, semSinal, onTentar, atualizando }: { oQue: string; erro?: string; semSinal: boolean; onTentar: () => void; atualizando: boolean }) {
   const t = textoSemDadosDoDia(erro, semSinal, oQue);
   return (
-    <div className={cn(CARTAO, "p-6 text-center space-y-2")} data-sem-dados={t.causa}>
-      <p className="font-semibold text-ink">{t.titulo}</p>
-      <p className="text-sm text-ink-muted">{t.texto}</p>
-      <button type="button" onClick={onTentar} disabled={atualizando} className="text-sm font-semibold text-primary-700 inline-flex items-center justify-center gap-1 px-3 touch-target"><RefreshCw className={cn("w-4 h-4", atualizando && "animate-spin")} /> Tentar de novo</button>
+    <div className={CARTAO}>
+      <ErroAoCarregar onde="app" mensagem={`${t.titulo}.`} texto={t.texto.replace(/\s*Toque em Tentar de novo\.$/, "") || undefined} onTentar={onTentar} ocupado={atualizando} data-sem-dados={t.causa} />
     </div>
   );
 }
@@ -637,7 +636,7 @@ export function Agenda() {
       )}
       {/* Varredura g1-14: o cabeçalho já diz "Agenda" e "14 dias" */}
       {d && d.tecnico && !dias.length && !anteriores.length && (
-        <p className={cn(CARTAO, "px-4 py-3 min-h-[56px] flex items-center text-sm font-semibold text-ink")} data-agenda-vazia>Nenhuma OS agendada</p>
+        <div className={CARTAO}><PrimeiraVez compacto frase="Nenhuma OS agendada." data-agenda-vazia /></div>
       )}
       {/* P-17: no grupo de hoje, a mesma próxima do Meu dia (com outra OS em andamento, também as começadas antes, não há) */}
       {/* Direção A: os dias sem OS entram na lista como uma linha discreta (os seguidos, juntos); sem nenhuma OS no período,
@@ -676,7 +675,7 @@ export function Agenda() {
           </div>
           {passados.length
             ? passados.map((g) => <DiaDaAgenda key={g.dia} g={g} fila={fila} guardados={guardados} listaEm={antes.baixadoEm} comentarios={comentarios} passado />)
-            : <p className={cn(CARTAO, "px-4 py-3 min-h-[56px] flex items-center text-sm font-semibold text-ink")} data-anteriores-vazio>Nenhuma OS nos 7 dias anteriores</p>}
+            : <div className={CARTAO}><PrimeiraVez compacto frase="Nenhuma OS nos 7 dias anteriores." data-anteriores-vazio /></div>}
         </section>
       )}
     </div>

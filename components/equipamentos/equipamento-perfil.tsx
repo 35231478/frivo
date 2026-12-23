@@ -30,6 +30,7 @@ import { ehUnidadeExterna } from "@/lib/equipamento-externa";
 import { ehUnidadeInterna } from "@/lib/equipamento/alteracoes-campo";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import { miniaturaDaFoto } from "@/lib/arquivos/miniatura-url";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 interface Indicadores {
   ultimoAtendimento: string | null;
@@ -409,7 +410,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
       {aba === "formularios" && (
         <div className="space-y-3">
           {historico.length === 0 ? (
-            <Vazio icone={ClipboardList} texto="Nenhum formulário respondido para este equipamento." />
+            <PrimeiraVez icone={ClipboardList} frase="Nenhum formulário respondido." />
           ) : (
             historico.map((h) => (
               <div key={h.chave} className="bg-white rounded-card border border-surface-border overflow-hidden">
@@ -495,7 +496,7 @@ function CardFicha({ titulo, icone: Icone, itens, acao, vazio }: {
 
 /* ───────── Linha do tempo ───────── */
 function LinhaDoTempo({ eventos, onVerRespostas }: { eventos: EventoHistorico[]; onVerRespostas: () => void }) {
-  if (eventos.length === 0) return <Vazio icone={History} texto="Nenhum atendimento registrado para este equipamento." />;
+  if (eventos.length === 0) return <PrimeiraVez icone={History} frase="Nenhum atendimento registrado." />;
 
   // Agrupa por mês/ano para leitura rápida
   const grupos: { chave: string; rotulo: string; itens: EventoHistorico[] }[] = [];
@@ -656,15 +657,6 @@ function LinhaDoTempo({ eventos, onVerRespostas }: { eventos: EventoHistorico[];
           </ol>
         </div>
       ))}
-    </div>
-  );
-}
-
-function Vazio({ icone: Icone, texto }: { icone: typeof History; texto: string }) {
-  return (
-    <div className="bg-white rounded-card border border-surface-border text-center py-12">
-      <Icone className="w-7 h-7 text-ink-subtle mx-auto mb-2" />
-      <p className="text-sm text-ink-muted">{texto}</p>
     </div>
   );
 }

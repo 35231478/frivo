@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, Check, Lock, Loader2, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Check, Lock, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,6 +17,7 @@ import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import type { ErrosDeCampo } from "@/lib/forms/erros";
 import { LABELS_PRIORIDADE } from "@/lib/utils";
 import type { RegraContratoTela } from "@/lib/contratos/contrato-do-chamado";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** O que GET /api/solicitacoes/[id]/aceite devolve */
 export interface DadosDoAceite {
@@ -52,6 +53,7 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
   const erros = useErrosDoFormulario();
   const [dados, setDados] = useState<DadosDoAceite | null>(null);
   const [falhaCarga, setFalhaCarga] = useState("");
+  const [tentativa, setTentativa] = useState(0);
   const opcoes = useOpcoesExecucao();
   const [dia, setDia] = useState("");
   const [hora, setHora] = useState("");
@@ -80,7 +82,7 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
       })
       .catch(() => { if (vivo) setFalhaCarga("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
-  }, [id]);
+  }, [id, tentativa]);
 
   async function aceitar() {
     if (!dados) return;
@@ -118,7 +120,7 @@ export function AceitarNaGaveta({ id, tiposOs, onVoltar, onAceito }: {
       <div className="flex-1 overflow-y-auto p-4 space-y-4" data-aceite-gaveta data-carregando={!falhaCarga || undefined}>
         {voltar}
         {falhaCarga
-          ? <p className="flex items-start gap-2 text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2" data-erro-aceite><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> {falhaCarga}</p>
+          ? <ErroAoCarregar oque="a solicitação" motivo={falhaCarga} onTentar={() => { setFalhaCarga(""); setTentativa((n) => n + 1); }} data-erro-aceite />
           : <p className="flex items-center justify-center gap-2 text-sm text-ink-muted py-10"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>}
       </div>
     );

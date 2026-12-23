@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BotaoVoltar, CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
-import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, WifiOff } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { cn, formatarData } from "@/lib/utils";
 import { toast } from "@/components/ui/avisos";
@@ -14,6 +14,7 @@ import { estadoDaAtividade } from "@/lib/tecnico/offline/estado";
 import { destinoDoQr, MSG_FICHA_SEM_SINAL, type AtendimentoFicha, type AtividadeDoDia, type DestinoQr, type FichaEquipamento } from "@/lib/tecnico/qr-campo";
 import { toqueLeve } from "@/lib/haptico";
 import { SeloGarantia } from "@/components/tecnico/garantia";
+import { PrimeiraVez, SemPermissao, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** Para onde o QR lido leva, com as OS do dia guardadas no aparelho (funciona sem sinal). */
 export function useDestinoQr() {
@@ -87,15 +88,10 @@ export function VistaFichaEquipamento({ valor }: { valor: string }) {
       <BotaoVoltar rotulo="Meu dia" onClick={() => voltarPara({ ver: "dia" })} />
       {e.fase === "carregando" && <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>}
       {e.fase === "erro" && (
-        <div className="rounded-card bg-white border border-surface-border p-6 text-center space-y-2" data-ficha-erro={e.semSinal ? "sem-sinal" : "erro"}>
-          {e.semSinal ? <WifiOff className="w-8 h-8 text-ink-subtle mx-auto" /> : <AlertTriangle className="w-8 h-8 text-ink-subtle mx-auto" />}
-          <p className="font-semibold text-ink">{e.texto}</p>
-          {e.tentar && (
-            <button type="button" onClick={() => setTentativa((n) => n + 1)} data-tentar-ficha
-              className="text-sm font-semibold text-primary-700 inline-flex items-center justify-center gap-1 px-3 touch-target">
-              <RefreshCw className="w-4 h-4" aria-hidden /> Tentar de novo
-            </button>
-          )}
+        <div className={CARTAO}>
+          {e.tentar ? <ErroAoCarregar onde="app" oque="a ficha" motivo={e.texto} onTentar={() => setTentativa((n) => n + 1)} data-ficha-erro={e.semSinal ? "sem-sinal" : "erro"} />
+            : /^Sem permissão/.test(e.texto) ? <SemPermissao onde="app" oque="os equipamentos" data-ficha-erro="erro" />
+            : <p role="alert" className="p-6 text-center font-semibold text-ink" data-ficha-erro="erro">{e.texto}</p>}
         </div>
       )}
       {e.fase === "ok" && <Ficha f={e.ficha} />}
@@ -127,7 +123,7 @@ function Ficha({ f }: { f: FichaEquipamento }) {
       {/* g3-36: o mesmo título e o mesmo vazio da ficha aberta na OS */}
       <section className="space-y-2" data-ficha-historico>
         <h2 className={TITULO_GRUPO}>Últimos atendimentos</h2>
-        {!f.historico.length && <p className={cn(CARTAO, "p-3 text-sm text-ink-muted")}>Nenhum atendimento anterior.</p>}
+        {!f.historico.length && <div className={CARTAO}><PrimeiraVez compacto frase="Nenhum atendimento anterior." /></div>}
         <ul className="space-y-2">
           {f.historico.map((h) => <LinhaAtendimento key={h.chave} h={h} />)}
         </ul>

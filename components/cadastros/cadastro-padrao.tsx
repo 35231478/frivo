@@ -4,7 +4,7 @@ import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { corDado } from "@/lib/ui/tokens";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, Check, ChevronDown, Copy, Download, FileUp, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Copy, Download, FileUp, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,7 +28,7 @@ import { rotuloPermissao } from "@/lib/permissoes";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { lerTamanho, proximaOrdem, type Ordem } from "@/lib/listagem";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
-import { CampoBusca, ListaVazia, Paginacao, SkeletonLista, sugerirPorUrl } from "@/components/listagem/listagem-ui";
+import { CampoBusca, Paginacao, SkeletonLista, sugerirPorUrl } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
@@ -42,8 +42,8 @@ import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/componen
 import { FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { MaisFiltros } from "@/components/listagem/mais-filtros";
 import type { MontarFiltros } from "@/components/listagem/painel-filtros";
-import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { opcoesCadastro } from "@/lib/cadastros/opcoes";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * Tela padrão de um cadastro (lib/cadastros/registro.ts): abas Ativos / Inativos / Todos com busca
@@ -236,9 +236,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
   // Toda gravação que dá certo avisa (o painel fecha e a lista recarrega: sem o aviso, parece que nada aconteceu)
   const avisarSalvo = () => toast(`${Titulo} ${editando === "novo" ? "criad" : "atualizad"}${def.feminino ? "a" : "o"}.`);
   const ordenar = (campo: string) => { const o = proximaOrdem(ordem, campo); mudarUrl({ ordem: o.campo, dir: o.dir === "desc" ? "desc" : null }, true); };
-  const vazio = qUrl.trim()
-    ? `Nenhum${def.feminino ? "a" : ""} ${def.singular} encontrad${def.feminino ? "a" : "o"}`
-    : aba === "inativos" ? `Nenhum${def.feminino ? "a" : ""} ${def.singular} inativ${def.feminino ? "a" : "o"}.` : `Nenhum${def.feminino ? "a" : ""} ${def.singular} cadastrad${def.feminino ? "a" : "o"}.`;
+  const vazio = aba === "inativos" ? `Nenhum${def.feminino ? "a" : ""} ${def.singular} inativ${def.feminino ? "a" : "o"}.` : `Nenhum${def.feminino ? "a" : ""} ${def.singular} cadastrad${def.feminino ? "a" : "o"}.`;
   // Mais de três ícones na linha (ex.: produtos: Etiqueta, Editar, Clonar, Inativar): a coluna cresce, senão o último sumia
   const nIcones = 2 + (def.excluivel ? 1 : 0) + (def.clonavel ? 1 : 0) + (acoesLinha ? 1 : 0);
   // Com o Excluir, a coluna tem pelo menos 128 (caçada de cadastros)
@@ -408,13 +406,14 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
         )}
 
         {erroLista ? (
-          <ErroAoCarregar mensagem={erroLista} onTentar={() => void carregar()} />
+          <ErroAoCarregar oque={def.plural.toLowerCase()} motivo={erroLista} onTentar={() => void carregar()} />
         ) : !dados ? (
           <div className="border border-surface-border rounded-lg"><SkeletonLista /></div>
         ) : itens.length === 0 ? (
           <div className="border border-surface-border rounded-lg">
-            <ListaVazia mensagem={vazio} busca={qUrl.trim() || undefined} onLimpar={() => setBusca("")}
-              acao={podeCad("criar") && aba !== "inativos" ? <AcaoVazio rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => setEditando("novo")} /> : undefined} />
+            {qUrl.trim()
+              ? <SemResultado busca={qUrl.trim()} onLimpar={() => setBusca("")} />
+              : <PrimeiraVez frase={vazio} acao={podeCad("criar") && aba !== "inativos" && <AcaoVazio rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => setEditando("novo")} />} />}
           </div>
         ) : (
           <div className={cn("space-y-3 transition-opacity", carregando && "opacity-60")} aria-busy={carregando}>
@@ -534,18 +533,8 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
   );
 }
 
-/**
- * Falha ao CARREGAR (lista ou configuração): a mensagem e "Tentar de novo", separados do estado vazio — "nenhum
- * cadastrado" só quando a leitura deu certo e veio vazia (auditoria 05/12, C4: o mesmo bloco nas telas de config).
- */
-export function ErroAoCarregar({ mensagem, onTentar }: { mensagem: string; onTentar: () => void }) {
-  return (
-    <div className="flex flex-col items-center gap-2 py-8 text-sm text-atrasado-texto" data-erro-lista>
-      <span className="flex items-center gap-2"><AlertCircle className="w-4 h-4" aria-hidden /> {mensagem}</span>
-      <Button type="button" variant="secondary" size="sm" onClick={onTentar} data-tentar-de-novo><RefreshCw className="w-4 h-4" aria-hidden /> Tentar de novo</Button>
-    </div>
-  );
-}
+/** Falha ao carregar, separada do vazio (auditoria 05/12, C4): o componente único, em components/ui/sem-dado.tsx */
+export { ErroAoCarregar };
 
 function Celula({ col, item, primeira }: { col: ColunaCadastro; item: Item; primeira: boolean }) {
   const v = item[col.key];

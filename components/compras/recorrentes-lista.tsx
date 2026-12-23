@@ -12,6 +12,8 @@ import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { textoFrequencia } from "@/lib/compras/recorrencia";
 import type { RecorrenciaTela } from "@/lib/compras/recorrencia-server";
 import { EditorRecorrencia } from "@/components/compras/editor-recorrencia";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const br = (d: string) => d.split("-").reverse().join("/");
 const estimado = (r: RecorrenciaTela) => r.itens.reduce((s, i) => s + (i.valorEstimado ?? 0) * i.quantidade, 0);
@@ -68,10 +70,8 @@ export function RecorrentesLista({ inicial, podeGerenciar, hoje }: { inicial: Re
 
       <div className="card overflow-hidden">
         {regras.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-12 text-center px-4" data-lista-vazia>
-            <p className="text-sm font-medium text-ink">Nenhum pedido recorrente</p>
-            <p className="text-xs text-ink-muted">Ex.: fluido refrigerante, filtros e material de limpeza, comprados todo mês.</p>
-          </div>
+          <PrimeiraVez icone={Repeat} frase="Nenhum pedido recorrente cadastrado." texto="Para o que é comprado todo mês: fluido refrigerante, filtros, material de limpeza."
+              acao={podeGerenciar && <AcaoVazio rotulo="Novo pedido recorrente" onClick={() => setEditando("nova")} />} />
         ) : (
           <ul className="divide-y divide-surface-border" data-lista-recorrentes>
             {regras.map((r) => {

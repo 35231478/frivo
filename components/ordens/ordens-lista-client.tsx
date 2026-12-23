@@ -30,7 +30,7 @@ import { AvatarCliente } from "@/components/ui/avatar-cliente";
 import { AvatarStack } from "@/components/ui/avatar-stack";
 import { formatarDiaCivil } from "@/lib/os/prazos";
 import { FILTROS_PRAZO, ROTULO_FILTRO_PRAZO } from "@/lib/os/prazo-execucao";
-import { Plus, Headset, MessageCircle, Pencil, Eye, Sheet } from "lucide-react";
+import { Headset, MessageCircle, Pencil, Eye, Sheet } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { GavetaFiltros } from "@/components/listagem/gaveta-filtros";
 import { InputData } from "@/components/ui/input-data";
@@ -41,6 +41,8 @@ import { DICA_FILTRO_AGUARDANDO, DICA_FILTRO_CONFERIR } from "@/lib/pedido-clien
 import { PLANILHA } from "@/lib/planilha";
 import { AndamentoAoVivo } from "@/components/os/andamento-ao-vivo";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 interface TecnicoView { id: string; nome: string; avatar: string | null }
 interface OrdemView {
@@ -304,7 +306,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                   </button>
                 ))}
               </div>
-            ) : <p className="text-xs text-ink-muted">Nenhum marcador cadastrado. Crie em Configurações › Marcadores ou na própria OS (Marcadores › Adicionar).</p>
+            ) : <PrimeiraVez compacto frase="Nenhum marcador cadastrado." texto="Crie em Configurações › Marcadores ou na própria OS." />
           ) },
           { id: "abertura", label: "Data de abertura", params: ["criadoDe", "criadoAte"], etiqueta: () => `Abertura: ${[get("criadoDe") && `de ${dataCurta(get("criadoDe"))}`, get("criadoAte") && `até ${dataCurta(get("criadoAte"))}`].filter(Boolean).join(" ")}`, render: () => (
             <div className="grid grid-cols-2 gap-2">
@@ -440,23 +442,24 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
         <div className={cn("transition-opacity", pendente && "opacity-60")} aria-busy={pendente}>
         {ordens.length === 0 ? (<>
           <BarraDaLista esquerda={faixa} />
-          <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-            <p className="text-sm font-medium text-ink">Nenhuma OS encontrada</p>
-            {/* Com busca ou filtro: o caminho é ajustar; sem nada: o período está vazio e o caminho é criar */}
-            {filtrosAtivos + rapidosAtivos > 0 ? (<>
-              <p className="text-xs text-ink-muted">{buscaLocal ? `Nada combina com “${buscaLocal}”.` : "Ajuste a busca ou os filtros."}</p>
-              <button type="button" onClick={() => limparFiltros(true)} className="text-sm font-medium text-acento hover:underline" data-limpar-vazio>Limpar filtros</button>
-            </>) : (<>
-              <p className="text-xs text-ink-muted">{semAgenda ? "Toda OS tem data agendada ou prevista." : periodo.tipo === "todos" ? "Nenhuma OS cadastrada." : `Nenhuma OS no período (${periodo.rotulo}).`}</p>
-              {/* A OS aberta sem data não está em período nenhum: a lista vazia diz onde ela está */}
-              {!semAgenda && semAgendamento > 0 && (
-                <button type="button" onClick={() => setParams({ agenda: FILTRO_SEM_AGENDAMENTO })} className="text-sm font-medium text-acento hover:underline" data-ver-sem-agendamento>
-                  Ver {semAgendamento} OS sem agendamento
-                </button>
+          {filtrosAtivos + rapidosAtivos > 0
+            ? <SemResultado busca={buscaLocal} onLimpar={() => limparFiltros(true)} data-vazio-os />
+            : semAgenda
+              ? <SemResultado frase="Toda OS tem data agendada ou prevista." onLimpar={() => limparFiltros(true)} rotulo="Ver todas as OS" />
+              : (
+                <PrimeiraVez
+                  frase={periodo.tipo === "todos" ? "Nenhuma OS cadastrada." : `Nenhuma OS no período (${periodo.rotulo}).`}
+                  acao={<span className="flex flex-wrap items-center justify-center gap-2">
+                    {/* A OS aberta sem data não está em período nenhum: a lista vazia diz onde ela está */}
+                    {semAgendamento > 0 && (
+                      <button type="button" onClick={() => setParams({ agenda: FILTRO_SEM_AGENDAMENTO })} className="btn-secondary" data-ver-sem-agendamento>
+                        Ver {semAgendamento} OS sem agendamento
+                      </button>
+                    )}
+                    {pode("ordens", "criar") && <AcaoVazio rotulo="Nova OS" href="/ordens/nova" data-nova-os-vazio />}
+                  </span>}
+                />
               )}
-              {pode("ordens", "criar") && <Link href="/ordens/nova" className="btn-primary mt-1" data-nova-os-vazio><Plus className="w-4 h-4" /> Nova OS</Link>}
-            </>)}
-          </div>
         </>) : (<>
           <BarraDaLista esquerda={faixa} className="md:hidden" />
           {/* Celular: a lista vira cartões (não há tabela na tela pequena). No desktop, só a tabela (a visão em cartões saiu) */}

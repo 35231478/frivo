@@ -13,7 +13,7 @@ import { QUANDO_SAI, TEMPLATE_AUTOMATICO } from "@/lib/relatorio-envio/modelo";
 import { Pencil, ArrowLeft, Check, Eye, Plus } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
-import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const EMPRESA_SAMPLE = { nome: "Sua Empresa", telefone: "(11) 99999-0000", email: "contato@empresa.com.br", site: "www.empresa.com.br", endereco: "Av. Exemplo, 100", cidade: "São Paulo", estado: "SP", logo: null };
 
@@ -92,7 +92,7 @@ export function EmailTemplatesClient() {
   }) : "";
 
   if (carregando) return <p className="text-sm text-ink-subtle text-center py-8">Carregando…</p>;
-  if (erroCarga) return <ErroAoCarregar mensagem={erroCarga} onTentar={() => void carregar()} />;
+  if (erroCarga) return <ErroAoCarregar oque="os modelos de e-mail" motivo={erroCarga} onTentar={() => void carregar()} />;
 
   if (editando) {
     return (
@@ -137,10 +137,8 @@ export function EmailTemplatesClient() {
   return (
     <div className="space-y-4" data-modelos-email>
       {templates.length === 0 ? (
-        <div className="text-center py-10 border border-dashed border-surface-border rounded-xl space-y-3" data-sem-modelos>
-          <p className="text-sm text-ink-muted">Nenhum modelo próprio: os e-mails saem com o texto padrão.</p>
-          {podeEditar ? <Button onClick={carregarPadroes} data-carregar-padroes><Plus className="w-4 h-4" aria-hidden /> Carregar modelos padrão</Button> : <SomenteLeitura className="justify-center" />}
-        </div>
+        <PrimeiraVez frase="Nenhum modelo próprio." texto="Os e-mails saem com o texto padrão."
+          acao={podeEditar ? <Button onClick={carregarPadroes} data-carregar-padroes><Plus className="w-4 h-4" aria-hidden /> Carregar modelos padrão</Button> : <SomenteLeitura className="justify-center" />} data-sem-modelos />
       ) : (
         <>
           <div className="flex items-center justify-between gap-2 flex-wrap">

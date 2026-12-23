@@ -9,7 +9,7 @@ import { PLANILHA } from "@/lib/planilha";
 import { tipoNaLista } from "@/lib/financeiro/contas-financeiras";
 import { nomeCurtoBanco } from "@/lib/financeiro/bancos-marcas";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
-import { CampoBusca, ListaVazia } from "@/components/listagem/listagem-ui";
+import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { AcoesLinha } from "@/components/ui/acoes-linha";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
@@ -25,6 +25,7 @@ import type { SituacaoBoletoConta } from "@/lib/financeiro/contas-bancarias-serv
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { EditorContaFinanceira } from "@/components/cadastros/editores/editor-conta-financeira";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /** Uma conta da lista (lib/financeiro/contas-financeiras-server › ContaFinanceiraTela) */
 export type ContaDaLista = ItemCadastroTela & {
@@ -254,8 +255,10 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
 
         {linhas.length === 0 ? (
           <div className="border border-surface-border rounded-lg">
-            <ListaVazia mensagem={vazio} busca={busca.trim() || undefined} onLimpar={() => setBusca("")}
-              acao={podeEditar && aba === "ativas" ? <AcaoVazio rotulo="Nova conta financeira" onClick={() => setEditando("nova")} /> : undefined} />
+            {busca.trim()
+              ? <SemResultado busca={busca.trim()} onLimpar={() => setBusca("")} />
+              : <PrimeiraVez frase={aba === "ativas" ? "Nenhuma conta cadastrada." : "Nenhuma conta inativa."}
+                  acao={podeEditar && aba === "ativas" && <AcaoVazio rotulo="Nova conta financeira" onClick={() => setEditando("nova")} />} />}
           </div>
         ) : (
           <TabelaPro

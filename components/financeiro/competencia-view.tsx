@@ -36,6 +36,7 @@ import { DetalheContaPagar } from "@/components/financeiro/detalhe/detalhe-conta
 import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
 import { PARAM_DESPESA, PARAM_DETALHE } from "@/lib/financeiro/detalhe-lancamento";
 import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 /** Uma linha da competência já pronta para a tela */
 export type LinhaCompetenciaTela = Omit<LinhaCompetencia, "contaId">;
@@ -234,9 +235,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
 
       <div className="card overflow-hidden">
         {linhas.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
-            <p className="text-sm font-medium text-ink">{comFiltro ? "Nenhum lançamento com estes filtros" : "Nenhum lançamento no período"}</p>
-          </div>
+          comFiltro ? <SemResultado frase="Nenhum lançamento com estes filtros." /> : <SemResultado periodo frase="Nenhum lançamento no período." />
         ) : (
           <TabelaPro
             tela="competencia"

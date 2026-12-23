@@ -15,6 +15,7 @@ import { useState } from "react";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { rotuloRt } from "@/lib/rt/registro";
 import { OPCOES_DIA_DO_MES, dataPrimeiraVenda, dataTermino, textoVigencia } from "@/lib/orcamentos/recorrencia";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export interface PropostaState {
   valorMensal: string;
@@ -214,7 +215,7 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
           {temEquipamentos && (
           <FormField label="Equipamentos cobertos">
             {equipamentos.length === 0 ? (
-              <p className="text-sm text-ink-subtle">Nenhum equipamento cadastrado para este cliente.</p>
+              <PrimeiraVez compacto frase="Nenhum equipamento cadastrado para este cliente." />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-52 overflow-y-auto border border-surface-border rounded-lg p-2">
                 {equipamentos.map((eq) => (

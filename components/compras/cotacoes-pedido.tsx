@@ -12,6 +12,7 @@ import { cn, formatarData, formatarMoeda, whatsappLink } from "@/lib/utils";
 import { LABEL_SITUACAO_COTACAO, MAX_FORNECEDORES_COTACAO, mensagemCotacao, type ItemCotado, type SituacaoCotacao } from "@/lib/compras/cotacao";
 import type { CotacaoTela } from "@/lib/compras/cotacao-server";
 import { RespostaCotacaoForm, type DadosResposta } from "@/components/compras/resposta-cotacao-form";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export interface DadosCotacoes { itens: ItemCotado[]; cotacoes: CotacaoTela[]; menorPorItem: Record<string, string[]>; melhor: string | null }
 export interface FornecedorOpcao { id: string; nome: string; telefone: string | null; email: string | null }
@@ -135,9 +136,7 @@ export function CotacoesPedido({ pedidoId, numero, empresa, prazo, inicial, pode
       </div>
 
       {dados.cotacoes.length === 0 ? (
-        <p className="text-sm text-ink-muted" data-sem-cotacao>
-          {podeAgir ? "Peça cotação a mais de um fornecedor para comparar os preços antes de comprar." : "Nenhuma cotação neste pedido."}
-        </p>
+        <PrimeiraVez compacto frase="Nenhuma cotação neste pedido." texto={podeAgir ? "Com mais de um fornecedor, os preços são comparados antes da compra." : undefined} data-sem-cotacao />
       ) : (
         <>
           <ul className="divide-y divide-surface-border border border-surface-border rounded-lg" data-lista-cotacoes>
@@ -223,7 +222,9 @@ export function CotacoesPedido({ pedidoId, numero, empresa, prazo, inicial, pode
             <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar fornecedor" className="pl-9" aria-label="Pesquisar fornecedor" data-busca-fornecedor-cotacao />
           </div>
           <ul className="max-h-72 overflow-y-auto divide-y divide-surface-border border border-surface-border rounded-lg" data-opcoes-fornecedor-cotacao>
-            {opcoes.length === 0 && <li className="px-3 py-3 text-sm text-ink-subtle">{!fornecedores.length ? "Nenhum fornecedor ativo. Cadastre em Financeiro › Fornecedores." : busca.trim() ? "Nenhum fornecedor encontrado." : "Todos os fornecedores ativos já têm cotação neste pedido."}</li>}
+            {opcoes.length === 0 && <li>{fornecedores.length > 0 && busca.trim()
+              ? <SemResultado compacto busca={busca.trim()} onLimpar={() => setBusca("")} />
+              : <PrimeiraVez compacto frase={fornecedores.length ? "Todos os fornecedores ativos já têm cotação neste pedido." : "Nenhum fornecedor ativo."} texto={fornecedores.length ? undefined : "O cadastro fica em Clientes e fornecedores."} />}</li>}
             {opcoes.map((f) => (
               <li key={f.id}>
                 <label className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-surface-alt">

@@ -25,6 +25,7 @@ import {
   PARAMS_FILTROS_ATIVIDADES, ROTULO_SITUACAO_ATIVIDADE, SITUACOES_ATIVIDADE, textoAgendamento,
   type LinhaAtividade, type SituacaoAtividadeLista,
 } from "@/lib/atividades/lista";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /** O endereço da lista (debaixo do painel da OS o endereço é o da OS: a lista navega sempre para cá) */
 const ROTA_ATIVIDADES = "/atividades";
@@ -191,15 +192,9 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
           {atividades.length === 0 ? (
             <>
             <BarraDaLista esquerda={verHoje} />
-            <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-              <p className="text-sm font-medium text-ink">Nenhuma atividade encontrada</p>
-              {ligados ? (
-                <button type="button" onClick={() => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES, "hoje", "atrasadas"].map((k) => [k, null])))} className="text-sm font-medium text-acento hover:underline" data-limpar-vazio>Limpar filtros</button>
-              ) : (<>
-                <p className="text-xs text-ink-muted">As atividades aparecem aqui quando uma OS é agendada.</p>
-                {pode("ordens", "criar") && <AcaoVazio rotulo="Nova OS" href="/ordens/nova" />}
-              </>)}
-            </div>
+            {ligados
+              ? <SemResultado onLimpar={() => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES, "hoje", "atrasadas"].map((k) => [k, null])))} />
+              : <PrimeiraVez frase="Nenhuma atividade agendada." texto="As atividades aparecem aqui quando uma OS é agendada." acao={pode("ordens", "criar") && <AcaoVazio rotulo="Nova OS" href="/ordens/nova" />} />}
             </>
           ) : (
             <>

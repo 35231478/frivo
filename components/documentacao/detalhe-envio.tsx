@@ -10,6 +10,7 @@ import { tamanhoEmPalavras } from "@/lib/colaborador/documentos";
 import { cn, formatarData, formatarDataHora } from "@/lib/utils";
 import type { EnvioDetalhe, EventoDaLinha } from "@/lib/documentacao/pacote-server";
 import { SeloLink } from "@/components/documentacao/selo-link";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const ICONE: Record<TipoEvento, React.ComponentType<{ className?: string }>> = {
   CRIADO: PackagePlus, LINK_GERADO: Link2, ZIP_BAIXADO: FolderDown, EMAIL_ENVIADO: Mail, EMAIL_FALHOU: MailX,
@@ -42,6 +43,7 @@ function complemento(e: EventoDaLinha): string {
 export function DetalheEnvio({ envioId, aberto, onFechar }: { envioId: string | null; aberto: boolean; onFechar: () => void }) {
   const [dados, setDados] = useState<EnvioDetalhe | null>(null);
   const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     if (!aberto || !envioId) return;
@@ -52,14 +54,14 @@ export function DetalheEnvio({ envioId, aberto, onFechar }: { envioId: string | 
       .then(({ ok, corpo }) => { if (!vivo) return; if (ok) setDados(corpo); else setErro(corpo?.erro ?? "Não foi possível carregar o envio. Tente de novo."); })
       .catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
-  }, [aberto, envioId]);
+  }, [aberto, envioId, tentativa]);
 
   const grupos = dados ? agruparItens(dados.itens, dados.organizacao) : [];
 
   return (
     <Drawer aberto={aberto} onFechar={onFechar} titulo={dados ? `Envio para ${dados.clienteNome}` : "Envio"}>
       <div className="space-y-5" data-detalhe-envio={envioId ?? ""}>
-        {erro && <p role="alert" className="text-sm bg-atrasado-claro border border-atrasado/20 text-atrasado-texto rounded-lg px-3 py-2" data-erro-detalhe>{erro}</p>}
+        {erro && <ErroAoCarregar oque="o envio" motivo={erro} onTentar={() => setTentativa((n) => n + 1)} data-erro-detalhe />}
         {!dados && !erro && <p className="text-sm text-ink-muted">Carregando…</p>}
 
         {dados && (

@@ -9,6 +9,7 @@ import {
   ANEXOS_MAX_COMENTARIO, PARA_TODOS, TEXTO_MAX_COMENTARIO, enderecoAnexoComentario, erroDoComentario, textoTamanho,
   type ComentarioExterno, type OpcaoDestinatario,
 } from "@/lib/os/ficha/comentarios-externos";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * OS IGUAL AO FIELD, PARTE 5: a COMUNICAÇÃO EXTERNA da aba Comentários (a conversa com o cliente). Em cima, os
@@ -30,17 +31,19 @@ export function ComunicacaoExterna({ osId, podeResponder, inicial = null }: {
   const [enviando, setEnviando] = useState(false);
   const entrada = useRef<HTMLInputElement>(null);
   const fim = useRef<HTMLDivElement>(null);
+  const [falhou, setFalhou] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     if (inicial) return;
     let vivo = true;
-    fetch(`/api/ordens/${osId}/comentarios-externos`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+    fetch(`/api/ordens/${osId}/comentarios-externos`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => {
       if (!vivo || !d) return;
       setComentarios(d.comentarios ?? []);
       setDestinatarios(d.destinatarios ?? []);
-    }).catch(() => null).finally(() => vivo && setCarregando(false));
+    }).catch(() => { if (vivo) setFalhou(true); }).finally(() => vivo && setCarregando(false));
     return () => { vivo = false; };
-  }, [osId, inicial]);
+  }, [osId, inicial, tentativa]);
   useEffect(() => { fim.current?.scrollIntoView?.({ block: "end" }); }, [comentarios.length]);
 
   function escolher(lista: FileList | null) {
@@ -78,8 +81,10 @@ export function ComunicacaoExterna({ osId, podeResponder, inicial = null }: {
       <div className="flex-1 overflow-y-auto p-4 space-y-3 max-h-[calc(100dvh-26rem)] min-h-[12rem]" data-lista-comentarios-externos>
         {carregando ? (
           <p className="text-sm text-ink-muted text-center py-8">Carregando…</p>
+        ) : falhou && !comentarios.length ? (
+          <ErroAoCarregar oque="os comentários" onTentar={() => { setFalhou(false); setCarregando(true); setTentativa((n) => n + 1); }} />
         ) : comentarios.length === 0 ? (
-          <p className="text-sm text-ink-muted text-center py-8" data-comentarios-externos-vazio>Nenhum comentário. O cliente vê e responde pelo portal.</p>
+          <PrimeiraVez frase="Nenhum comentário." texto="O cliente vê e responde pelo portal." data-comentarios-externos-vazio />
         ) : comentarios.map((c) => (
           <article key={c.id} className="flex gap-3" data-comentario-externo={c.id} data-de={c.doCliente ? "cliente" : "equipe"}>
             <span className={cn("w-8 h-8 rounded-full text-sm font-semibold flex items-center justify-center shrink-0", c.doCliente ? "bg-atencao-claro text-atencao-texto" : "bg-acento-claro text-acento")} aria-hidden>{(c.autor.trim()[0] ?? "?").toUpperCase()}</span>

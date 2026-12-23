@@ -19,6 +19,7 @@ import { usoDoProduto } from "@/lib/estoque/unidade-uso";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { comprimentoDoKit, erroDosMetrosDoKit, quantidadeDoItemNoKit } from "@/lib/orcamentos/metros-linha";
 import { QuantidadeUso } from "@/components/estoque/quantidade-uso";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type ProdutoLista = ItemCadastro & ProdutoDaComposicao & { unidade?: string | null };
 interface ItemEdit { _id: string; produtoId: string; quantidade: string; escalaComprimento: boolean; arredondaCima: boolean }
@@ -48,6 +49,7 @@ export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCad
   const [carregando, setCarregando] = useState(false);
   // Só grava os itens depois de carregá-los: salvar com a lista vazia apagaria o kit
   const [itensOk, setItensOk] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const produtos = useCadastro<ProdutoLista>("produtos");
 
   useEffect(() => {
@@ -62,7 +64,7 @@ export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCad
       .catch(() => { if (!cancelado) setErro("Sem conexão: os itens não foram carregados. Tente de novo."); })
       .finally(() => { if (!cancelado) setCarregando(false); });
     return () => { cancelado = true; };
-  }, [aberto, item]);
+  }, [aberto, item, tentativa]);
 
   const produtoDe = (id: string) => produtos.itens.find((p) => p.id === id) ?? null;
   const ids = useMemo(() => itens.map((i) => i.produtoId).filter(Boolean), [itens]);
@@ -121,7 +123,9 @@ export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCad
           </div>
           <div className="space-y-2">
             {carregando && <p className="text-sm text-ink-subtle text-center py-4">Carregando itens…</p>}
-            {!carregando && itens.length === 0 && <p className="text-sm text-ink-subtle text-center py-3 italic">Nenhum item. Adicione os produtos do kit.</p>}
+            {!carregando && itens.length === 0 && (itensOk
+              ? <PrimeiraVez compacto frase="Nenhum item neste kit." texto="Adicione os produtos do kit." />
+              : <ErroAoCarregar compacto oque="os itens" motivo={erro} onTentar={() => setTentativa((n) => n + 1)} />)}
             {itens.map((it) => {
               const p = produtoDe(it.produtoId);
               return (

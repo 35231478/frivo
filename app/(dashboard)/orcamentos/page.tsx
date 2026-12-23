@@ -28,12 +28,14 @@ import { MOEDAS, OPCOES_SITUACOES } from "@/lib/orcamentos/filtros-chips";
 import type { Prisma } from "@prisma/client";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS } from "@/lib/listas/ordenacao";
-import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { pedidoDosOrcamentos, resumoOrcamentosAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { AcaoMassaPedido } from "@/components/pedido-cliente/acao-massa-pedido";
 import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 import { condListaAFaturar } from "@/lib/financeiro/a-faturar";
+import { temFiltro } from "@/lib/listagem/tem-filtro";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Orçamentos" };
 
@@ -138,13 +140,11 @@ export default async function OrcamentosPage({
         {orcamentos.length === 0 ? (
           <>
           <BarraDaLista esquerda={faixa} />
-          <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-            <p className="text-sm font-medium text-ink">{periodo.tipo === "todos" ? "Nenhum orçamento encontrado" : `Nenhum orçamento em ${periodo.tipo === "mes" ? periodo.rotulo.toLowerCase() : "o período"}`}</p>
-            {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
-            <LimparBuscaUrl />
-            {periodo.tipo !== "todos" && <VerTodoPeriodo />}
-            {!busca && podeCriar && <AcaoVazio rotulo="Novo orçamento" href="/orcamentos/novo" />}
-          </div>
+          {temFiltro(sp)
+            ? <SemResultado busca={busca} acao={periodo.tipo !== "todos" && <VerTodoPeriodo />} />
+            : periodo.tipo !== "todos"
+              ? <SemResultado frase={`Nenhum orçamento em ${periodo.tipo === "mes" ? periodo.rotulo.toLowerCase() : "o período"}.`} acao={<><VerTodoPeriodo />{podeCriar && <AcaoVazio rotulo="Novo orçamento" href="/orcamentos/novo" />}</>} />
+              : <PrimeiraVez frase="Nenhum orçamento cadastrado." acao={podeCriar && <AcaoVazio rotulo="Novo orçamento" href="/orcamentos/novo" />} />}
           </>
         ) : (
         <>

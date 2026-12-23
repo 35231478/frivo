@@ -45,6 +45,7 @@ import {
   DICA_COLUNA_PAGAMENTO, ORIGENS_PAGAR, ROTULO_ORIGEM_PAGAR, TELA_TABELA_PAGAR, TELA_TABELA_PAGAR_ANTIGA, dataDaColunaPagamento,
   migrarPreferenciaPagar, valorAPagar,
 } from "@/lib/financeiro/lista-pagar";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /** Rateio (P3): os nomes dos centros de custo das linhas, sem repetir (dois ou mais: a coluna mostra "2 centros") */
 const centrosDoRateio = (c: { rateio?: LinhaRateioView[] | null }) =>
@@ -214,16 +215,15 @@ function ContasPagarCorpo({
 
   // Nada no período: com um card ligado, diz qual e oferece tirá-lo; sem card, oferece todo o período
   const noPeriodo = periodo.tipo === "todos" ? "" : ` em ${periodo.tipo === "mes" ? periodo.rotulo.toLowerCase() : "o período"}`;
+  const verTodoPeriodo = <button type="button" onClick={() => navegar({ mes: null, de: null, ate: null, periodo: "todos" })} className="btn-secondary" data-ver-todo-periodo>Ver todo o período</button>;
   const Vazio = () => (
-    <div className="flex flex-col items-center gap-2 py-10 text-center" data-lista-vazia>
-      <p className="text-sm font-medium text-ink">{card && VAZIO_CARD[card] ? `${VAZIO_CARD[card]}${noPeriodo}` : periodo.tipo === "todos" ? "Nenhuma conta a pagar encontrada" : `Nenhuma conta a pagar${noPeriodo}`}</p>
-      {card ? (
-        <button type="button" onClick={() => navegar({ card: null })} className="text-sm text-primary-600 hover:underline" data-tirar-card>Tirar filtro</button>
-      ) : periodo.tipo !== "todos" && (
-        <button type="button" onClick={() => navegar({ mes: null, de: null, ate: null, periodo: "todos" })} className="text-sm text-primary-600 hover:underline" data-ver-todo-periodo>Ver todo o período</button>
-      )}
-      {!card && podeLote && <AcaoVazio rotulo="Nova despesa" href="/financeiro/contas-pagar/nova" />}
-    </div>
+    card
+    ? <SemResultado frase={VAZIO_CARD[card] ? `${VAZIO_CARD[card]}${noPeriodo}.` : undefined} />
+    : comFiltro
+      ? <SemResultado busca={filtros.fornecedor} acao={periodo.tipo !== "todos" && verTodoPeriodo} />
+      : periodo.tipo !== "todos"
+        ? <SemResultado frase={`Nenhuma conta a pagar${noPeriodo}.`} acao={<>{verTodoPeriodo}{podeLote && <AcaoVazio rotulo="Nova despesa" href="/financeiro/contas-pagar/nova" />}</>} />
+        : <PrimeiraVez frase="Nenhuma conta a pagar lançada." acao={podeLote && <AcaoVazio rotulo="Nova despesa" href="/financeiro/contas-pagar/nova" />} />
   );
 
   // Os filtros do painel leem e gravam no RASCUNHO dele: só o "Aplicar filtros" muda a URL

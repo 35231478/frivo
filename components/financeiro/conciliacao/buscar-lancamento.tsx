@@ -12,6 +12,7 @@ import {
   contaDaBusca, DIAS_BUSCA, MSG_BOLETO_AO_CONCILIAR, MSG_REVISAR, temBoletoEmitido, revisaoDaBusca, situacaoDoCandidato, somarDias, textoDoAjuste,
   type AjusteConciliacao, type CandidatoFrivo, type LinhaBanco,
 } from "@/lib/financeiro/conciliacao";
+import { SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const br = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 /** A conta tem boleto valendo no banco (o aviso completo, com Conferir e Cancelar, fica no par da conciliação) */
@@ -121,12 +122,12 @@ export function BuscarLancamento({ linha, conta, hoje, onFechar, onConciliado }:
             </span>
           </label>
         </div>
-        {erro && <p className="text-sm text-atrasado" role="alert">{erro}</p>}
+        {erro && <ErroAoCarregar compacto oque="os lançamentos" motivo={erro} onTentar={() => void carregar()} />}
 
         {/* Celular: um cartão por lançamento, com a caixa, a data, a situação e o valor à vista */}
         <ul className="sm:hidden rounded-card border border-surface-border divide-y divide-surface-border max-h-[22rem] overflow-y-auto" data-lista-buscar-celular>
-          {lista === null ? <li className="px-3 py-6 text-center text-sm text-ink-muted">Carregando…</li>
-            : lista.length === 0 ? <li className="px-3 py-6 text-center text-sm text-ink-muted">Nenhum lançamento do Frivo neste período.</li>
+          {lista === null ? !erro && <li className="px-3 py-6 text-center text-sm text-ink-muted">Carregando…</li>
+            : lista.length === 0 ? <li><SemResultado compacto periodo frase="Nenhum lançamento do Frivo neste período." /></li>
             : lista.map((c) => {
               const s = situacaoDoCandidato(c, hoje);
               const marcado = sel.includes(c.chave);
@@ -164,7 +165,7 @@ export function BuscarLancamento({ linha, conta, hoje, onFechar, onConciliado }:
               {lista === null ? (
                 <tr><td colSpan={6} className="px-3 py-6 text-center text-ink-muted">Carregando…</td></tr>
               ) : lista.length === 0 ? (
-                <tr><td colSpan={6} className="px-3 py-6 text-center text-ink-muted" data-buscar-vazio>Nenhum lançamento do Frivo neste período.</td></tr>
+                <tr><td colSpan={6} data-buscar-vazio><SemResultado compacto periodo frase="Nenhum lançamento do Frivo neste período." /></td></tr>
               ) : lista.map((c) => {
                 const s = situacaoDoCandidato(c, hoje);
                 const marcado = sel.includes(c.chave);

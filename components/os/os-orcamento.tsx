@@ -25,6 +25,7 @@ import { MateriaisDoContrato } from "@/components/os/materiais-do-contrato";
 import type { ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
 import { ETIQUETA_CAMPO, travaDoCampo } from "@/lib/os/material-campo-cobranca";
 import { confirmar } from "@/components/ui/avisos";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 type Tipo = "SERVICO" | "PRODUTO";
 interface ItemOs {
@@ -283,15 +284,10 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, contratoI
       {erro && <p className="text-sm text-atrasado bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2" data-erro-orcamento>{erro}</p>}
 
       {!soTipo && itens.length === 0 && !edicao && !modo && (
-        <p className="text-sm text-ink-muted text-center py-6">Nenhum item na OS.</p>
+        <PrimeiraVez compacto frase="Nenhum item na OS." />
       )}
       {soTipo && visiveis.length === 0 && !edicao && !modo && (
-        <div className="flex flex-col items-center text-center gap-2 py-8" data-itens-vazio>
-          <span className="w-12 h-12 rounded-full bg-surface-page border border-surface-border flex items-center justify-center text-lg font-semibold text-ink-muted">0</span>
-          <p className="text-sm font-medium text-ink">{servico ? "Nenhum serviço adicionado." : "Nenhum produto adicionado."}</p>
-          <p className="text-xs text-ink-muted">{servico ? "Os serviços feitos nesta OS aparecem aqui." : "As peças e os produtos usados nesta OS aparecem aqui."}</p>
-          {podeAdicionar && <div className="mt-2">{botaoAdicionar}</div>}
-        </div>
+        <PrimeiraVez zero frase={servico ? "Nenhum serviço adicionado." : "Nenhum produto adicionado."} texto={servico ? "Os serviços feitos nesta OS aparecem aqui." : "As peças e os produtos usados nesta OS aparecem aqui."} acao={podeAdicionar && botaoAdicionar} data-itens-vazio />
       )}
 
       <div className={cn("divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden", soTipo && visiveis.length === 0 && "hidden")}>

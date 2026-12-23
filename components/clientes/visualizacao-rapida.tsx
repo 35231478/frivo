@@ -10,6 +10,7 @@ import { telefoneDaLista } from "@/lib/clientes/lista";
 import { hrefOsDoCliente } from "@/lib/navegacao/links-os";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { ALVO_TOQUE } from "@/lib/listas/alvo-toque";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface ResumoCliente {
   id: string; nome: string; nomeFantasia: string | null; cpfCnpj: string | null; ativo: boolean;
@@ -31,6 +32,7 @@ export function VisualizacaoRapidaCliente({ id, nome }: { id: string; nome: stri
   const [aberto, setAberto] = useState(false);
   const [resumo, setResumo] = useState<ResumoCliente | null>(null);
   const [erro, setErro] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const { pode } = usePermissoes();
   const podeEditar = pode("clientes", "editar");
 
@@ -43,7 +45,7 @@ export function VisualizacaoRapidaCliente({ id, nome }: { id: string; nome: stri
       .then((d: ResumoCliente) => { if (vivo) setResumo(d); })
       .catch(() => { if (vivo) setErro(true); });
     return () => { vivo = false; };
-  }, [aberto, resumo, id]);
+  }, [aberto, resumo, id, tentativa]);
 
   const ficha = `/clientes/${id}`;
   return (
@@ -66,7 +68,7 @@ export function VisualizacaoRapidaCliente({ id, nome }: { id: string; nome: stri
         }
       >
         <div className="space-y-5 text-sm" data-resumo-cliente={id}>
-          {erro && <p className="text-atrasado-texto" role="alert">Não foi possível carregar o resumo. Abra a ficha do cliente.</p>}
+          {erro && <ErroAoCarregar compacto oque="o resumo" onTentar={() => setTentativa((n) => n + 1)} />}
           {!resumo && !erro && <p className="text-ink-muted" aria-live="polite">Carregando…</p>}
           {resumo && <Conteudo r={resumo} ficha={ficha} />}
         </div>
@@ -111,7 +113,7 @@ function Conteudo({ r, ficha }: { r: ResumoCliente; ficha: string }) {
 
       <section data-rapida-contatos>
         <h3 className={titulo}>Contatos</h3>
-        {r.contatos.length === 0 ? <p className="text-ink-muted">Nenhum contato cadastrado.</p> : (
+        {r.contatos.length === 0 ? <PrimeiraVez compacto frase="Nenhum contato cadastrado." /> : (
           <ul className="space-y-2">
             {r.contatos.map((c) => {
               const fone = telefoneDaLista(c, {});
@@ -137,7 +139,7 @@ function Conteudo({ r, ficha }: { r: ResumoCliente; ficha: string }) {
 
       <section data-rapida-locais>
         <h3 className={titulo}>Locais</h3>
-        {r.locais.length === 0 ? <p className="text-ink-muted">Nenhum local cadastrado.</p> : (
+        {r.locais.length === 0 ? <PrimeiraVez compacto frase="Nenhum local cadastrado." /> : (
           <ul className="space-y-1.5">
             {r.locais.map((l) => (
               <li key={l.id} className="flex items-start gap-2">

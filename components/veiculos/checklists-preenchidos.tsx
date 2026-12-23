@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { CampoBusca, ListaVazia, SkeletonLista } from "@/components/listagem/listagem-ui";
+import { CampoBusca, SkeletonLista } from "@/components/listagem/listagem-ui";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { useFiltroUrl, useListagemUrl } from "@/components/listagem/use-listagem-url";
@@ -19,6 +19,7 @@ import { ItensChecklist } from "@/components/veiculos/itens-checklist";
 import { PLANILHA } from "@/lib/planilha";
 import { cn, formatarDataHora } from "@/lib/utils";
 import { PAGINA_CHECKLISTS, PERMISSAO_CHECKLIST, ROTULO_STATUS_CHECKLIST, primeiroObrigatorioFaltando, type ItemDoModelo, type RespostaDoItem } from "@/lib/veiculos/checklist";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Linha {
   id: string; status: string; criadoEm: string; editadoEm: string | null; inativadoEm: string | null; veiculoId: string;
@@ -208,9 +209,11 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
       </div>
 
       <div className="bg-white border border-surface-border rounded-card overflow-hidden">
-        {erroLista && <p role="alert" className="px-4 py-3 text-sm text-atrasado-texto bg-atrasado-claro border-b border-atrasado/20" data-erro-checklists>{erroLista}</p>}
-        {lista === null ? <SkeletonLista linhas={4} /> : filtrada.length === 0 ? (
-          <ListaVazia mensagem={q || soAlertas ? "Nenhum checklist encontrado" : aba === "inativos" ? "Nenhum checklist inativo" : "Nenhum checklist preenchido"} busca={q ? busca.trim() : undefined} onLimpar={() => setBusca("")} />
+        {erroLista && !!lista?.length && <p role="alert" className="px-4 py-3 text-sm text-atrasado-texto bg-atrasado-claro border-b border-atrasado/20" data-erro-checklists>{erroLista}</p>}
+        {erroLista && !lista?.length ? <ErroAoCarregar oque="os checklists" motivo={erroLista} onTentar={() => void carregar(aba)} data-erro-checklists /> : lista === null ? <SkeletonLista linhas={4} /> : filtrada.length === 0 ? (
+          q || soAlertas
+            ? <SemResultado busca={q ? busca.trim() : undefined} onLimpar={() => { setBusca(""); setAlertas(""); }} />
+            : <PrimeiraVez frase={aba === "inativos" ? "Nenhum checklist inativo." : "Nenhum checklist preenchido."} texto={aba === "inativos" ? undefined : "O checklist é preenchido no app do colaborador."} />
         ) : (
           <>
             <ul className="sm:hidden divide-y divide-surface-border" data-cartoes>

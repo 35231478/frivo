@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { formatarData, cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Upload, FileText, Image as ImageIcon, File, Trash2, Eye, FileCheck } from "lucide-react";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 interface Anexo {
   id: string;
@@ -104,7 +105,7 @@ export function ContratoDocumentos({ contratoId, anexosIniciais, somenteLeitura 
       </>}
 
       {anexos.length === 0 ? (
-        <p className="text-sm text-ink-muted py-2">Nenhum documento anexado.</p>
+        <PrimeiraVez compacto frase="Nenhum documento anexado." />
       ) : (
         <div className="space-y-2">
           {anexos.map((a) => (

@@ -12,6 +12,7 @@ import {
   type AtributoVariacao,
 } from "@/lib/produtos/variacao";
 import type { VariacaoTela, VariacoesDoProduto } from "@/lib/produtos/variacao-server";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const AJUDA = "Cada combinação vira um produto, com código, preço, código de barras e saldo próprios. Ela entra no orçamento, na OS, na compra e no estoque. Preço vazio = o do produto principal.";
 const AJUDA_SALVAR = "As variações são salvas pelo botão Salvar variações; o restante do produto, pelo Salvar do formulário.";
@@ -32,6 +33,7 @@ export function VariacoesDoProdutoSecao({ item, bloqueado, campos }: GrupoFormPr
   const [linhas, setLinhas] = useState<Record<string, Linha>>({});
   const [novoValor, setNovoValor] = useState<Record<number, string>>({});
   const [salvando, setSalvando] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
   const id = item?.id;
   const ehVariacao = !!item?.produtoPaiId;
@@ -50,7 +52,7 @@ export function VariacoesDoProdutoSecao({ item, bloqueado, campos }: GrupoFormPr
       .then((d) => { if (vivo) aplicar(d); })
       .catch((e) => { if (vivo) setErroCarga(e.message); });
     return () => { vivo = false; };
-  }, [id, ehVariacao, aplicar]);
+  }, [id, ehVariacao, aplicar, tentativa]);
 
   const conferido = useMemo(() => conferirAtributos(atributos), [atributos]);
   const combos = useMemo(() => (conferido.erro ? [] : combinacoes(conferido.atributos)), [conferido]);
@@ -66,7 +68,7 @@ export function VariacoesDoProdutoSecao({ item, bloqueado, campos }: GrupoFormPr
       </p>
     );
   }
-  if (erroCarga) return <p className="text-sm text-atrasado-texto" role="alert">{erroCarga}</p>;
+  if (erroCarga) return <ErroAoCarregar compacto oque="as variações" motivo={erroCarga} onTentar={() => { setErroCarga(null); setTentativa((n) => n + 1); }} />;
   if (!dados) return <p className="text-sm text-ink-muted">Carregando as variações…</p>;
 
   const mudarAtributo = (i: number, a: Partial<AtributoVariacao>) => setAtributos((l) => l.map((x, j) => (j === i ? { ...x, ...a } : x)));

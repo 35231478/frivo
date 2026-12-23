@@ -18,6 +18,7 @@ import { rotuloEventoEmpresa, type DadosEmpresa } from "@/lib/empresa/eventos";
 import { cn, formatarData, formatarDataHora } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export interface EmpresaDaLista {
   id: string; nome: string; nomeFantasia: string | null; cnpj: string; ativo: boolean; criadoEm: string; usuarios: number;
@@ -188,7 +189,7 @@ export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inici
 
       <div className="bg-white rounded-card border border-surface-border overflow-hidden">
         {empresas.length === 0 ? (
-          <p className="p-6 text-sm text-ink-muted text-center">Nenhuma empresa cadastrada.</p>
+          <PrimeiraVez frase="Nenhuma empresa cadastrada." />
         ) : (
           <TabelaPro
             tela="admin-empresas" colunas={COLUNAS_EMPRESAS} atributos={{ "data-lista-empresas": true }}
@@ -325,6 +326,7 @@ function EditarEmpresa({ empresa, onFechar, onSalvo }: { empresa: EmpresaDaLista
   const [erro, setErro] = useState("");
   // Não carregou os dados de agora: nada a salvar (salvar gravaria os campos vazios por cima)
   const [falhouCarga, setFalhouCarga] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let vivo = true;
@@ -337,7 +339,7 @@ function EditarEmpresa({ empresa, onFechar, onSalvo }: { empresa: EmpresaDaLista
       setEventos(d.eventos ?? []);
     }).catch(() => { if (vivo) { setFalhouCarga(true); setErro("Sem conexão. Tente de novo."); } }).finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
-  }, [empresa.id]);
+  }, [empresa.id, tentativa]);
 
   const muda = (k: keyof typeof DADOS_VAZIOS) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setF((v) => ({ ...v, [k]: k === "cnpj" ? mascararCnpj(e.target.value) : e.target.value })); setErro("");
@@ -373,7 +375,8 @@ function EditarEmpresa({ empresa, onFechar, onSalvo }: { empresa: EmpresaDaLista
           <FormField label="E-mail da empresa" required><Input type="email" value={f.email} onChange={muda("email")} data-editar-campo="email" /></FormField>
           <FormField label="Telefone"><Input value={f.telefone} onChange={muda("telefone")} inputMode="tel" data-editar-campo="telefone" /></FormField>
         </fieldset>
-        {erro && (
+        {falhouCarga && <ErroAoCarregar compacto oque="a empresa" motivo={erro} onTentar={() => { setFalhouCarga(false); setErro(""); setCarregando(true); setTentativa((n) => n + 1); }} data-erro-editar-empresa />}
+        {erro && !falhouCarga && (
           <div role="alert" className="flex items-center gap-2 bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-editar-empresa>
             <AlertCircle className="w-4 h-4 shrink-0" aria-hidden /> {erro}
           </div>
@@ -386,7 +389,7 @@ function EditarEmpresa({ empresa, onFechar, onSalvo }: { empresa: EmpresaDaLista
       <section className="mt-6 border-t border-surface-linha pt-4" data-historico-empresa>
         <h3 className="text-sm font-semibold text-ink mb-2">Histórico</h3>
         {carregando ? <p className="text-sm text-ink-muted">Carregando...</p> : eventos.length === 0 ? (
-          <p className="text-sm text-ink-muted" data-historico-vazio>Nenhum registro ainda.</p>
+          <PrimeiraVez compacto frase="Nenhum registro." data-historico-vazio />
         ) : (
           <ul className="space-y-2 max-h-60 overflow-y-auto">
             {eventos.map((ev) => (

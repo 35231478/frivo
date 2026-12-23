@@ -22,6 +22,7 @@ import { assinaturaClientes, type ClienteDaTabela } from "@/lib/precos/clientes-
 import { ContratosDaTabela } from "@/components/cadastros/editores/contratos-da-tabela";
 import type { ContratoDaTabela } from "@/lib/precos/contratos-tabela";
 import { RegraVigenciaTabela, REGRA_VAZIA, assinaturaRegra, camposRegraVigencia, erroRegraVigencia, regraVigenciaDoItem, type RegraVigenciaEdit } from "@/components/cadastros/editores/regra-vigencia-tabela";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const semPonto = (t: string) => t.replace(/\.$/, "");
 
@@ -69,6 +70,7 @@ function paraEdicao(itens: unknown): ItemEdit[] {
 export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCadastroProps) {
   const [catalogo, setCatalogo] = useState<CatalogoItem[]>([]);
   const [erroCatalogo, setErroCatalogo] = useState(false);
+  const [tentativaCatalogo, setTentativaCatalogo] = useState(0);
   const [nome, setNome] = useState("");
   const [descricao, setDescricao] = useState("");
   const [itens, setItens] = useState<ItemEdit[]>([]);
@@ -190,7 +192,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
       ...(Array.isArray(s) ? s : []).map((x: any) => ({ id: x.id, nome: x.nome, codigo: x.codigo ?? null, valorPadrao: x.valorPadrao ? Number(x.valorPadrao) : 0, kind: "SERVICO" as const })),
       ...(Array.isArray(p) ? p : []).map((x: any) => ({ id: x.id, nome: x.nome, codigo: x.codigo ?? null, valorPadrao: x.valorPadrao ? Number(x.valorPadrao) : 0, kind: "PRODUTO" as const })),
     ]));
-  }, [aberto, catalogo.length]);
+  }, [aberto, catalogo.length, tentativaCatalogo]);
 
   /** Adiciona de uma vez os escolhidos (cada um com o preço padrão como valor fixo inicial) */
   function adicionarDoCatalogo(cs: CatalogoItem[]) {
@@ -294,11 +296,13 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
               </div>
             )}
           </div>
-          <SeletorCatalogo catalogo={catalogo} erroCatalogo={erroCatalogo} jaAdicionados={itens.map((i) => i.catalogoId)} onAdicionar={adicionarDoCatalogo} />
+          <SeletorCatalogo catalogo={catalogo} erroCatalogo={erroCatalogo} onTentar={() => setTentativaCatalogo((n) => n + 1)} jaAdicionados={itens.map((i) => i.catalogoId)} onAdicionar={adicionarDoCatalogo} />
 
           <div className="space-y-2 mt-3">
             {carregando && <p className="text-sm text-ink-subtle text-center py-4">Carregando itens…</p>}
-            {!carregando && itens.length === 0 && <p className="text-sm text-ink-subtle text-center py-4 italic">{camposRegraVigencia(regra).regraPercentual != null ? "Nenhum item com preço próprio: vale a regra de ajuste para todo o catálogo." : "Nenhum item. Pesquise um serviço ou produto acima."}</p>}
+            {!carregando && itens.length === 0 && (camposRegraVigencia(regra).regraPercentual != null
+              ? <PrimeiraVez compacto frase="Nenhum item com preço próprio." texto="Vale a regra de ajuste para todo o catálogo." />
+              : <PrimeiraVez compacto frase="Nenhum item." texto="Pesquise um serviço ou produto acima." />)}
             {itens.map((it) => {
               const valorFinal = calcularValorFinalTabela(it.tipoPreco, it.valorFixo === "" ? 0 : Number(it.valorFixo), it.descontoPercent === "" ? 0 : Number(it.descontoPercent), it.valorPadrao);
               return (
@@ -349,7 +353,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
  * Escolher serviços e produtos para a tabela: busca + tipo, uma caixa por linha e "Selecionar todos" do filtro
  * atual; "Adicionar selecionados" põe todos de uma vez (lib/tabela-preco-selecao).
  */
-function SeletorCatalogo({ catalogo, erroCatalogo = false, jaAdicionados, onAdicionar }: { catalogo: CatalogoItem[]; erroCatalogo?: boolean; jaAdicionados: string[]; onAdicionar: (cs: CatalogoItem[]) => void }) {
+function SeletorCatalogo({ catalogo, erroCatalogo = false, onTentar, jaAdicionados, onAdicionar }: { catalogo: CatalogoItem[]; erroCatalogo?: boolean; onTentar: () => void; jaAdicionados: string[]; onAdicionar: (cs: CatalogoItem[]) => void }) {
   const [q, setQ] = useState("");
   const [tipo, setTipo] = useState<FiltroTipo>("TODOS");
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -389,8 +393,8 @@ function SeletorCatalogo({ catalogo, erroCatalogo = false, jaAdicionados, onAdic
       </label>
       <ul className="max-h-64 overflow-y-auto divide-y divide-surface-border" data-lista-catalogo>
         {!visiveis.length && (erroCatalogo
-          ? <li className="px-3 py-4 text-sm text-atrasado-texto text-center" role="alert" data-erro-catalogo>Não foi possível carregar o catálogo. Feche e abra a tabela de novo.</li>
-          : <li className="px-3 py-4 text-sm text-ink-subtle text-center italic">Nada para adicionar com este filtro.</li>)}
+          ? <li><ErroAoCarregar compacto oque="o catálogo" onTentar={onTentar} data-erro-catalogo /></li>
+          : <li><SemResultado compacto frase="Nada para adicionar com este filtro." onLimpar={() => { setQ(""); setTipo("TODOS"); }} /></li>)}
         {visiveis.map((c) => (
           <li key={c.id}>
             <label className="flex items-center gap-2 px-3 min-h-[44px] cursor-pointer hover:bg-primary-50" data-opcao-catalogo={c.id}>

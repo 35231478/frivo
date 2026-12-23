@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { gerarQrDataUrl } from "@/lib/portal-server";
 import { WHERE_QR_NAO_CANCELADO } from "@/lib/qrcode-server";
 import { rotaInternaSegura } from "@/lib/permissoes";
 import { ImprimirClient } from "./imprimir-client";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Imprimir etiquetas" };
 
@@ -22,10 +23,7 @@ export default async function ImprimirQrPage({ searchParams }: { searchParams: P
 
   if (ids.length === 0) {
     return (
-      <div className="max-w-xl mx-auto text-center py-16 px-4" data-sem-etiquetas>
-        <p className="text-ink-muted">Nenhuma etiqueta selecionada para impressão.</p>
-        <Link href={voltar} className="text-primary-600 hover:underline text-sm mt-2 inline-block">{rotuloVoltar}</Link>
-      </div>
+      <PrimeiraVez frase="Nenhuma etiqueta selecionada para impressão." acao={<AcaoVazio rotulo={rotuloVoltar} href={voltar} />} data-sem-etiquetas />
     );
   }
 

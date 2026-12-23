@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, FileCheck2, Receipt } from "lucide-react";
+import { ChevronLeft, ChevronRight, Receipt } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
 import { Modal } from "@/components/ui/modal";
@@ -20,6 +20,7 @@ import {
   chaveCompetencia, chavesValidas, competenciaVizinha, marcacaoInicial, podeMarcar, rotuloCompetencia, totaisDoCliente, totaisGerais,
   type AFaturar, type ClienteAFaturar, type FaturaGerada, type LinhaAFaturar, type ResumoFaturamento,
 } from "@/lib/faturamento/faturar-mes";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 const ROTULO_TIPO: Record<LinhaAFaturar["tipo"], string> = { contrato: "Contrato", os: "OS", orcamento: "Orçamento" };
 
@@ -139,11 +140,11 @@ function ResumoGerado({ resumo, onFechar }: { resumo: ResumoFaturamento; onFecha
   return (
     <Modal aberto onFechar={onFechar} titulo="Faturas geradas" tamanho="xl">
       <div className="space-y-5 text-sm" data-resumo-faturar>
-        <p className="text-ink" data-resumo-total>
-          {faturas.length
-            ? <>{plural(faturas.length, "fatura gerada", "faturas geradas")}, total de <strong>{formatarMoeda(resumo.total)}</strong>.</>
-            : "Nenhuma fatura gerada."}
-        </p>
+        {faturas.length ? (
+          <p className="text-ink" data-resumo-total>
+            {plural(faturas.length, "fatura gerada", "faturas geradas")}, total de <strong>{formatarMoeda(resumo.total)}</strong>.
+          </p>
+        ) : <PrimeiraVez compacto frase="Nenhuma fatura gerada." />}
         {faturas.length > 0 && (
           <table className="w-full">
             <thead>
@@ -238,10 +239,8 @@ export function FaturarMesView({ dados }: { dados: AFaturar }) {
       </div>
 
       {dados.clientes.length === 0 ? (
-        <div className="card flex flex-col items-center gap-2 py-12 text-center" data-nada-a-faturar>
-          <FileCheck2 className="w-6 h-6 text-ink-subtle" />
-          <p className="text-sm font-medium text-ink">Nada a faturar em {rotuloCompetencia(comp)}</p>
-          <p className="text-sm text-ink-muted">Os contratos do mês já foram cobrados e não há OS ou orçamento executado sem fatura.</p>
+        <div className="card">
+          <SemResultado periodo frase={`Nada a faturar em ${rotuloCompetencia(comp)}.`} texto="Os contratos do mês já foram cobrados e não há OS ou orçamento executado sem fatura." data-nada-a-faturar />
         </div>
       ) : (
         dados.clientes.map((c) => <BlocoCliente key={c.id} cliente={c} marcadas={marcadas} setMarcadas={setMarcadas} />)

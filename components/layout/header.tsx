@@ -28,6 +28,7 @@ import { gruposDaBusca } from "@/lib/busca/global";
 import { BuscaGlobal } from "@/components/layout/busca-global";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { hrefBoletosPagosHoje } from "@/lib/financeiro/boleto-problema";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * A resposta de /api/alertas: a contagem do sino (lib/alertas/sino-server), sem as contas do dia (só o painel).
@@ -229,6 +230,7 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
   const breadcrumb = useMemo(() => gerarBreadcrumb(pathname, nomesTrilha), [pathname, nomesTrilha, nomesTrilha.size]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [alertas, setAlertas] = useState<Alertas | null>(null);
+  const [sinoFalhou, setSinoFalhou] = useState(false);
   const [sinoAberto, setSinoAberto] = useState(false);
   const sinoRef = useRef<HTMLDivElement>(null);
   // Os itens que também estão no painel de pendências: rótulo, ícone e destino do catálogo (lib/alertas/pendencias).
@@ -268,9 +270,9 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
     let ativo = true;
     const carregar = () =>
       marcando.current.then(() => fetch("/api/alertas"))
-        .then((r) => r.json())
-        .then((d) => { if (ativo) setAlertas(d); })
-        .catch(() => {});
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then((d) => { if (ativo) { setAlertas(d); setSinoFalhou(false); } })
+        .catch(() => { if (ativo) setSinoFalhou(true); });
     carregar();
     const intervalo = setInterval(carregar, 120000);
     // Uma tela acabou de dar um aviso por visto (ex.: abriu a OS que o cliente confirmou): o sino relê já
@@ -441,9 +443,10 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
                 Ver pendências de hoje <ChevronRight className="w-4 h-4" aria-hidden />
               </Link>
               {!alertas ? (
-                <p className="text-sm text-ink-muted text-center py-6">Carregando...</p>
+                sinoFalhou ? <ErroAoCarregar compacto oque="os alertas" onTentar={() => window.dispatchEvent(new Event(EVENTO_SINO))} />
+                  : <p className="px-4 py-6 text-center text-sm text-ink-muted">Carregando...</p>
               ) : itensDoSino.length === 0 ? (
-                <p className="text-sm text-ink-muted text-center py-6" data-sino-nada>Nada pendente.</p>
+                <PrimeiraVez compacto frase="Nada pendente." data-sino-nada />
               ) : (
                 <div className="divide-y divide-surface-linha">{itensDoSino}</div>
               )}

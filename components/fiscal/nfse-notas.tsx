@@ -19,6 +19,7 @@ import { toast } from "@/components/ui/avisos";
 import { EmailsInput } from "@/components/ui/emails-input";
 import { fraseRascunho, MAX_TEXTO_RASCUNHO, type Rascunho } from "@/lib/nfse/rascunho";
 import { BlocoNota, CampoNota, OPCOES_PESSOA, OPCOES_RECOLHIMENTO, OpcoesNota, TotaisDaNota } from "@/components/fiscal/nota-layout";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * NFS-e da medição (ou da OS concluída, pela medição dela): as notas emitidas, com status, nº,
@@ -150,7 +151,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
 
   if (!dados) {
     return erro
-      ? <p className="text-sm text-atrasado-texto">{erro}</p>
+      ? <ErroAoCarregar compacto oque="as notas" motivo={erro} onTentar={() => { setErro(""); void carregar(); }} />
       : <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando notas…</p>;
   }
 
@@ -175,7 +176,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
             : "A NFS-e sai da medição (o documento de cobrança). Gere a medição desta OS e aprove-a para emitir a nota."}
         </p>
       )}
-      {dados.medicaoId && dados.notas.length === 0 && <p className="text-sm text-ink-muted">Nenhuma nota emitida ainda.</p>}
+      {dados.medicaoId && dados.notas.length === 0 && <PrimeiraVez compacto frase="Nenhuma nota emitida." />}
       {pendentes.length > 0 && rodadas >= MAX_RODADAS && (
         <p className="text-xs text-atencao-texto bg-atencao-claro rounded-lg px-3 py-2">A prefeitura ainda está processando. Use “Atualizar situação” daqui a pouco.</p>
       )}
@@ -418,7 +419,8 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
   return (
     <Modal aberto onFechar={onFechar} titulo={previa ? `Emitir NFS-e — ${ref.replace(/^\w/, (l) => l.toLowerCase())}` : "Emitir NFS-e"} tamanho="2xl">
       {!previa ? (
-        erro ? <p className="text-sm text-atrasado-texto">{erro}</p> : <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Conferindo os dados…</p>
+        erro ? <ErroAoCarregar oque="os dados da emissão" motivo={erro} onTentar={() => { setErro(""); void carregar(); }} />
+          : <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Conferindo os dados…</p>
       ) : (
         <div className="space-y-4" data-emitir-nfse>
           {/* Frente F, item 3a: o erro do envio no topo da janela, com o atalho para onde se corrige */}

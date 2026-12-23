@@ -13,6 +13,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface PosicaoContasViewProps {
   periodo: PeriodoTela;
@@ -72,8 +73,10 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
       </div>
 
       {p.linhas.length === 0 ? (
-        <div className="card px-3 py-6 text-sm text-ink-muted text-center" data-vazio>
-          {p.busca ? `Nenhum ${pessoa.toLowerCase()} com "${p.busca}" no período.` : `Nenhuma conta a ${receber ? "receber" : "pagar"} no período.`}
+        <div className="card" data-vazio>
+          {p.busca
+            ? <SemResultado busca={p.busca} rotulo="Limpar pesquisa" onLimpar={() => { setBusca(""); navegar({ busca: null }); }} />
+            : <SemResultado periodo frase={`Nenhuma conta a ${receber ? "receber" : "pagar"} no período.`} />}
         </div>
       ) : (
         <div className="card overflow-hidden" data-tabela-posicao>

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import type { ItemDaTela } from "@/lib/ia/orcamento/itens";
 import { ROTULO_FALTA, ROTULO_FONTE, type ConfigPreco } from "@/lib/ia/orcamento/preco";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * FRIVO IA, FASE 3 (Entrega B): a lista de materiais e serviços lida dos documentos do orçamento, no painel
@@ -55,6 +56,7 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
   const podeCadastrar = usePodeCriar(PRODUTO.permissao);
 
   const carregar = useCallback(async () => {
+    setErro(null);
     try {
       const d = await lerJson(await fetch(`/api/orcamentos/${orcamentoId}/ia/itens`));
       setItens(d.itens ?? []);
@@ -143,7 +145,8 @@ export function ListaDosDocumentos({ orcamentoId, podeEditar, podeLevar, disponi
           <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Lendo os documentos. Projeto grande leva alguns minutos.
         </p>
       )}
-      {erro && (
+      {erro && itens === null && <ErroAoCarregar compacto oque="a lista" motivo={erro} onTentar={() => void carregar()} />}
+      {erro && itens !== null && (
         <p className="flex items-start gap-1.5 text-sm text-atrasado" role="alert" data-erro-lista>
           <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> {erro}
         </p>

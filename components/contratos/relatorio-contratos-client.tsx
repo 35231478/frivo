@@ -2,7 +2,6 @@
 
 import { Dica } from "@/components/ui/dica";
 import { FiltroBusca } from "@/components/listagem/barra-filtros";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { acento, neutro, status } from "@/lib/ui/tokens";
 import { hrefManutencoes, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { useState } from "react";
@@ -13,6 +12,7 @@ import {
   CalendarDays, ChevronLeft, ChevronRight, ChevronDown, ExternalLink,
   CheckCircle2, Clock, AlertTriangle,
 } from "lucide-react";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 type StatusMes = "CONCLUIDO" | "EM_ANDAMENTO" | "PENDENTE" | "ATRASADO";
 
@@ -151,8 +151,8 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
       {/* Lista de contratos do mês */}
       {filtrados.length === 0 ? (
         <div className="card-padded">{fStatus || fTecnico || fCliente
-          ? <ListaVazia mensagem="Nenhum contrato a atender neste mês com os filtros aplicados." />
-          : <ListaVazia mensagem="Nenhum contrato a atender neste mês." />}</div>
+          ? <SemResultado frase="Nenhum contrato neste mês com estes filtros." onLimpar={() => { setFStatus(""); setFTecnico(""); setFCliente(""); }} />
+          : <SemResultado periodo frase="Nenhum contrato a atender neste mês." />}</div>
       ) : (
         <div className="space-y-3">
           {filtrados.map((i) => {

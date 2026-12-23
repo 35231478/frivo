@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { formatarData } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Upload, FileText, Image, File, Trash2, Eye } from "lucide-react";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 interface Anexo {
   id: string;
@@ -140,7 +141,7 @@ export function AnexosManager({ clienteId, base: baseProp, anexosIniciais, somen
       )}
 
       {somenteLeitura ? (
-        anexos.length === 0 && <p className="text-sm text-ink-muted" data-sem-anexos>Nenhum anexo.</p>
+        anexos.length === 0 && <PrimeiraVez compacto frase="Nenhum anexo." data-sem-anexos />
       ) : (
         <>
           <Button

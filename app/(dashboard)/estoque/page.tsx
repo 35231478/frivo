@@ -12,7 +12,7 @@ import { formatarQtd } from "@/lib/estoque/regras";
 import { LancarEstoque } from "@/components/estoque/lancar-estoque";
 import { AbasEstoque, ContadoresEstoque, TopoListaEstoque } from "@/components/estoque/estoque-barra";
 import { SaldoQtd, SeloSituacao } from "@/components/estoque/situacao";
-import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { Dica } from "@/components/ui/dica";
 import { LABEL_USO, USOS } from "@/lib/estoque/categoria";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
@@ -20,6 +20,9 @@ import type { ColunaPro } from "@/components/listagem/tabela-pro";
 import { BarraDaLista } from "@/components/listagem/filtros-lista";
 import { AbasDaTela } from "@/components/layout/abas-da-tela";
 import { controlaEstoqueVeiculo } from "@/lib/estoque/veiculo";
+import { temFiltro } from "@/lib/listagem/tem-filtro";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Estoque" };
 
@@ -101,20 +104,18 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
             {/* Os contadores (o antigo aviso do topo) na faixa de cima: no celular e na lista vazia numa faixa própria */}
             <BarraDaLista esquerda={contadores} className={itens.length ? "md:hidden" : undefined} />
             {itens.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-                <p className="text-sm font-medium text-ink">Nenhum produto encontrado</p>
-                {busca ? <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>
-                  : <p className="text-xs text-ink-muted">Os produtos vêm do cadastro em {podeVerItemConfig(itemConfig("produtos")!, u.permissoes, u.role)
+              temFiltro(sp) ? <SemResultado busca={busca} /> : (
+                <PrimeiraVez
+                  frase="Nenhum produto no estoque."
+                  texto={<>Entram aqui os produtos de {podeVerItemConfig(itemConfig("produtos")!, u.permissoes, u.role)
                     ? <Link prefetch={false} href={hrefSecaoConfig("produtos")} className="font-semibold text-primary-600 hover:underline" data-link-cadastro-produtos>Configurações › Produtos</Link>
-                    : "Configurações › Produtos"} (os que controlam estoque).</p>}
-                {/* Teste de usuário novo (22/12): a empresa sem produto ganha o caminho direto para o primeiro cadastro */}
-                {!busca && total === 0 && !sp.situacao && !sp.uso && !sp.categoria && !sp.inativos && temRequisito(CADASTROS.produtos.permissoes.criar, u.permissoes, u.role) && (
-                  <Link href={`${hrefSecaoConfig("produtos")}&novo=1`} className="btn-secondary inline-flex items-center justify-center gap-1.5 min-h-[44px] mt-2" data-cadastrar-produto>
-                    Cadastrar produto
-                  </Link>
-                )}
-                <LimparBuscaUrl />
-              </div>
+                    : "Configurações › Produtos"} que controlam estoque.</>}
+                  // Teste de usuário novo (22/12): a empresa sem produto ganha o caminho direto para o primeiro cadastro
+                  acao={total === 0 && temRequisito(CADASTROS.produtos.permissoes.criar, u.permissoes, u.role) && (
+                    <AcaoVazio rotulo="Novo produto" href={`${hrefSecaoConfig("produtos")}&novo=1`} data-cadastrar-produto />
+                  )}
+                />
+              )
             ) : (
               <>
                 {/* Celular: um cartão por produto, com o que a tabela mostra por padrão (código, nome, saldo, custo médio, categoria, local) */}

@@ -13,6 +13,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface VendasClientesViewProps {
   visao: VisaoClientes;
@@ -83,7 +84,7 @@ function Maiores({ linhas, total }: NonNullable<VendasClientesViewProps["maiores
         <CartaoResumo rotulo="Ticket médio" valor={valor(total.ticket)} sub="por venda" data-cartao-vendas="ticket" />
       </div>
       {linhas.length === 0 ? (
-        <div className="card px-3 py-6 text-sm text-ink-muted text-center" data-vazio>Nenhuma venda no período.</div>
+        <div className="card"><SemResultado periodo frase="Nenhuma venda no período." data-vazio /></div>
       ) : (
         <div className="card overflow-hidden" data-tabela-maiores-clientes>
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">
@@ -156,7 +157,7 @@ function SemComprar({ linhas, resumo, minimo }: NonNullable<VendasClientesViewPr
         <CartaoResumo rotulo="Nunca compraram" valor={String(resumo.nunca)} data-cartao-sem-comprar="nunca" />
       </div>
       {linhas.length === 0 ? (
-        <div className="card px-3 py-6 text-sm text-ink-muted text-center" data-vazio>Nenhum cliente nesta faixa.</div>
+        <div className="card"><SemResultado frase="Nenhum cliente nesta faixa." data-vazio /></div>
       ) : (
         <div className="card overflow-hidden" data-tabela-sem-comprar>
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">

@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { GRUPOS_CUSTO, LABEL_GRUPO, lerNumero, reais, textoNumero, type CapituloGrade, type GrupoCusto } from "@/lib/projetos/planilha";
 import { MSG_MULTIPLICADOR, MSG_NOME_MODELO, type MediaFuncao } from "@/lib/projetos/custo";
 import type { ComposicaoTela } from "@/lib/projetos/custo-server";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /* ───────── o apoio da planilha de custo ───────── */
 
@@ -115,7 +116,7 @@ export function AplicarModelo({ composicoes, capitulo, onFechar, onAplicar }: {
         <div ref={erros.ref} className="space-y-4" data-aplicar-modelo>
           {erros.temErros && <ResumoDeErros />}
           <p className="text-sm text-ink-muted">Capítulo {capitulo || "sem nome"}</p>
-          {!ativos.length ? <p className="text-sm text-ink-muted" data-sem-modelos>Nenhum modelo de composição.</p> : (
+          {!ativos.length ? <PrimeiraVez compacto frase="Nenhum modelo de composição." data-sem-modelos /> : (
             <>
               <FormField label="Modelo" required name="composicaoId">
                 <Select value={id} onChange={(e) => { setId(e.target.value); erros.limpar("composicaoId"); }} aria-label="Modelo" data-modelo-aplicar>
@@ -193,10 +194,12 @@ const linhaVazia = (): LinhaModelo => ({ chave: `m${++seqModelo}`, descricao: ""
 
 export function ModelosDeComposicao({ podeEditar, catalogo, onFechar }: { podeEditar: boolean; catalogo: ProdutoCatalogo[]; onFechar: () => void }) {
   const [lista, setLista] = useState<ComposicaoTela[] | null>(null);
+  const [falhou, setFalhou] = useState(false);
   const [editando, setEditando] = useState<ComposicaoTela | "novo" | null>(null);
   const carregar = useCallback(async () => {
+    setFalhou(false);
     const r = await fetch("/api/projetos/composicoes", { cache: "no-store" }).catch(() => null);
-    setLista(r?.ok ? (await r.json()).composicoes : []);
+    if (r?.ok) setLista((await r.json()).composicoes); else setFalhou(true);
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
   async function excluir(c: ComposicaoTela) {
@@ -209,7 +212,7 @@ export function ModelosDeComposicao({ podeEditar, catalogo, onFechar }: { podeEd
   return (
     <Modal aberto onFechar={onFechar} titulo="Modelos de composição" tamanho="lg">
       <div className="space-y-3" data-modelos-composicao>
-        {lista === null ? <p className="text-sm text-ink-muted">Carregando…</p> : !lista.length ? <p className="text-sm text-ink-muted" data-sem-modelos>Nenhum modelo de composição.</p> : (
+        {falhou ? <ErroAoCarregar compacto oque="os modelos de composição" onTentar={() => void carregar()} /> : lista === null ? <p className="text-sm text-ink-muted">Carregando…</p> : !lista.length ? <PrimeiraVez compacto frase="Nenhum modelo de composição." data-sem-modelos /> : (
           <ul className="divide-y divide-surface-border border border-surface-border rounded-lg">
             {lista.map((c) => (
               <li key={c.id} className="px-3 py-2 flex items-center gap-3" data-modelo={c.id}>

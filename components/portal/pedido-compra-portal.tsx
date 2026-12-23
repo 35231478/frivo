@@ -11,6 +11,7 @@ import { DICA_RESOLVIDO_PORTAL, ROTULO_SITUACAO_PORTAL, ehSituacaoPedido } from 
 import { Dica } from "@/components/ui/dica";
 import { tituloDoOrcamentoParaOCliente } from "@/lib/orcamentos/proposta";
 import { comOrigemDoPortal } from "@/lib/portal/paginas-publicas";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export interface ItemPortal {
   tipo: "os" | "orcamento"; id: string; numero: string; concluidoEm: string | null; valor: number;
@@ -116,7 +117,7 @@ export function PedidoCompraPortal({ itens, enviados }: { itens: ItemPortal[]; e
           <p className="text-xs text-ink-muted mt-0.5">Serviços que aguardam o pedido de compra para faturar. Um pedido pode cobrir mais de um.</p>
         </div>
         {itens.length === 0 ? (
-          <p className="px-4 py-8 text-sm text-ink-subtle text-center" data-nada-pendente>Nenhum serviço aguardando pedido de compra.</p>
+          <PrimeiraVez frase="Nenhum serviço aguardando pedido de compra." data-nada-pendente />
         ) : (
           <ul className="divide-y divide-surface-border">
             {itens.map((i) => {

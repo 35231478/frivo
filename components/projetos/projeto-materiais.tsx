@@ -17,6 +17,7 @@ import { lerNumero, textoNumero } from "@/lib/projetos/planilha";
 import { HORIZONTES, LABEL_HORIZONTE, linhaDaEtapa, MSG_QUANTIDADE_RESERVA, type Horizonte, type LinhaMaterial } from "@/lib/projetos/materiais";
 import type { MateriaisDaObra } from "@/lib/projetos/materiais-server";
 import type { ProjetoTela } from "@/lib/projetos/servidor";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const q = (n: number) => textoNumero(Math.round(n * 1000) / 1000, 3);
 const dataCurta = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : null);
@@ -71,7 +72,7 @@ export function ProjetoMateriais({ projeto }: { projeto: ProjetoTela }) {
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setComprando(false); }
   }
 
-  if (erro) return <p className="text-sm text-atrasado-texto" role="alert">{erro}</p>;
+  if (erro) return <ErroAoCarregar oque="os materiais" motivo={erro} onTentar={() => void carregar(horizonte)} />;
   if (!dados) return <p className="text-sm text-ink-muted">Carregando…</p>;
 
   return (
@@ -103,7 +104,9 @@ export function ProjetoMateriais({ projeto }: { projeto: ProjetoTela }) {
       </div>
 
       {linhas.length === 0 ? (
-        <p className="text-sm text-ink-subtle text-center py-8 card" data-materiais-vazio>{horizonte ? "Nada falta para as etapas deste período." : "Nenhum material previsto nesta etapa."}</p>
+        horizonte
+          ? <SemResultado compacto frase="Nada falta para as etapas deste período." data-materiais-vazio />
+          : <PrimeiraVez compacto frase="Nenhum material previsto nesta etapa." data-materiais-vazio />
       ) : (
         <>
           {/* Computador: a tabela */}

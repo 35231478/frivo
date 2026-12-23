@@ -345,7 +345,6 @@ export const MSG_INADIMPLENTES = {
   nadaEscolhido: "Escolha ao menos uma conta.",
   lembreteRegistrado: (n: number) => (n === 1 ? "Lembrete registrado no histórico da conta." : `Lembrete registrado no histórico das ${n} contas.`),
   semHistorico: "Nenhuma cobrança registrada para este cliente.",
-  falhaHistorico: "Não foi possível ler o histórico. Tente de novo.",
   vazioAndamento: "Nenhuma cobrança em andamento.",
   vazioResolvidas: `Nada resolvido nos últimos ${JANELA_RESOLVIDAS_DIAS} dias.`,
 } as const;

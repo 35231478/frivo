@@ -19,6 +19,7 @@ import { somarDias } from "@/lib/assinatura/cupons";
 import type { LinhaPainel, painelDoDono } from "@/lib/assinatura/servidor";
 import type { EventoTela } from "@/lib/assinatura/cupons-servidor";
 import { CuponsDono } from "@/components/assinatura/cupons-dono";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Painel = Awaited<ReturnType<typeof painelDoDono>>;
 
@@ -125,6 +126,7 @@ type JanelaEmpresa = { tipo: "prorrogar" | "trocar-plano" | "aplicar-cupom" | "r
 /** O histórico da assinatura de uma empresa. */
 function Historico({ empresaId }: { empresaId: string }) {
   const [eventos, setEventos] = useState<EventoTela[] | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
   useEffect(() => {
     let vivo = true;
@@ -134,10 +136,10 @@ function Historico({ empresaId }: { empresaId: string }) {
       if (!r.ok) setErro(d.erro ?? "Não foi possível carregar. Tente de novo."); else setEventos(d.eventos ?? []);
     }).catch(() => { if (vivo) setErro("Não foi possível carregar. Tente de novo."); });
     return () => { vivo = false; };
-  }, [empresaId]);
-  if (erro) return <p className="text-sm text-atrasado">{erro}</p>;
+  }, [empresaId, tentativa]);
+  if (erro) return <ErroAoCarregar compacto oque="o histórico" motivo={erro} onTentar={() => { setErro(null); setTentativa((n) => n + 1); }} />;
   if (eventos === null) return <p className="text-sm text-ink-muted">Carregando...</p>;
-  if (eventos.length === 0) return <p className="text-sm text-ink-muted" data-sem-historico>Nada registrado ainda.</p>;
+  if (eventos.length === 0) return <PrimeiraVez compacto frase="Nenhum registro." data-sem-historico />;
   return (
     <ol className="divide-y divide-surface-border" data-historico>
       {eventos.map((e) => (

@@ -17,6 +17,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { OPCOES_FOTOS_POR_EQUIPAMENTO } from "@/lib/relatorio-os/fotos";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export interface TipoOsModelo { id: string; nome: string; modeloRelatorio: string | null; relatorioFotosPorEquipamento?: number | null }
 
@@ -44,7 +46,7 @@ function RelatorioAtividadePorTipo({ tipos, modelos, fotos, cfg, hig, podeEditar
       </div>
       <div className="p-4 space-y-5">
         {tipos.length === 0 ? (
-          <p className="text-sm text-ink-muted">Nenhum tipo de OS ativo.</p>
+          <PrimeiraVez compacto frase="Nenhum tipo de OS ativo." acao={<AcaoVazio rotulo="Abrir Tipos de OS" href="/configuracoes/tipos-os" />} />
         ) : (
           <ul className="divide-y divide-surface-border" data-modelos-tipos>
             {tipos.map((t) => (

@@ -8,13 +8,14 @@ import { pode, podeVerNotasRecebidas } from "@/lib/permissoes";
 import { lerPaginacao, paginaValida } from "@/lib/listagem";
 import { descartesRecentes, listarNotas } from "@/lib/compras/notas";
 import { TopoListaNotas } from "@/components/compras/topo-lista-notas";
-import { LimparBuscaUrl, ListaUrl, PaginacaoUrl } from "@/components/listagem/lista-url";
+import { ListaUrl, PaginacaoUrl } from "@/components/listagem/lista-url";
 import { NotasLista } from "@/components/compras/notas-lista";
 import { NotasDescartadas } from "@/components/compras/notas-descartadas";
 import { periodoNotas } from "@/lib/listas/filtros";
 import { periodoTela } from "@/lib/periodo";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { Dica } from "@/components/ui/dica";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Notas de compra" };
 
@@ -61,12 +62,8 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
         <NotasLista
           notas={notas} periodo={periodoTela(periodo)} doFinanceiro={doFinanceiro}
           vazio={filtrando
-            ? <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
-                <p className="text-sm font-medium text-ink">Nenhuma nota encontrada</p>
-                {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
-                <LimparBuscaUrl />
-              </div>
-            : <ListaVazia mensagem="Nenhuma nota importada ainda. Comece pelo XML da NF-e." />}
+            ? <SemResultado busca={busca} periodo={periodo.tipo !== "todos"} />
+            : <PrimeiraVez frase="Nenhuma nota importada." texto="A nota entra pelo XML da NF-e." acao={podeImportar && <AcaoVazio rotulo="Importar NF de compra" href="/estoque/notas?importar=1" />} />}
           paginacao={<PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo="notas" />}
         />
 

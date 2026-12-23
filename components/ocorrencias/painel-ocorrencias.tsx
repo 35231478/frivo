@@ -30,6 +30,7 @@ import {
   rotuloOrigem, tituloDaOcorrencia, type EtapaOcorrencia, type EventoOcorrencia, type TipoOcorrencia,
 } from "@/lib/ocorrencias/regras";
 import type { LinhaPainel } from "@/lib/ocorrencias/servidor";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 /** O link com cara do botão secundário pequeno */
@@ -184,13 +185,13 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
               </div>
             )}
 
-            {erro && <p role="alert" className="text-sm font-medium text-atrasado">{erro}</p>}
+            {erro && <ErroAoCarregar oque="as pendências" motivo={erro} onTentar={() => void carregar()} />}
             {linhas === null ? (
               <p className="text-sm text-ink-muted py-8 text-center">Carregando…</p>
             ) : !lista.length ? (
-              <p className="text-sm text-ink-muted py-8 text-center" data-ocorrencias-vazio>
-                {situacao === "abertas" ? "Nenhuma pendência aberta aqui." : "Nenhuma pendência encerrada aqui."}
-              </p>
+              erro ? null : etapa || busca.trim() || minhas
+                ? <SemResultado busca={busca.trim()} onLimpar={() => { setBusca(""); router.replace(situacao === "encerradas" ? `${caminho}?situacao=encerradas` : caminho, { scroll: false }); }} data-ocorrencias-vazio />
+                : <PrimeiraVez icone={CheckCircle2} frase={situacao === "abertas" ? "Nenhuma pendência aberta." : "Nenhuma pendência encerrada."} data-ocorrencias-vazio />
             ) : (
               <>
                 <TabelaPro

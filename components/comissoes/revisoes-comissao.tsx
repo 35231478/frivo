@@ -10,6 +10,7 @@ import { toast } from "@/components/ui/avisos";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { MOTIVO_REVISAO_MIN } from "@/lib/comissoes/executor";
 import type { RevisaoNaTela } from "@/lib/comissoes/executor-server";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const DICA = "Outra OS de retorno no mesmo equipamento, dentro dos dias da configuração: a comissão do técnico daquele serviço fica parada até alguém decidir. Estornar zera a comissão (o que já foi pago desconta no mês seguinte). Manter libera normalmente. Ninguém decide a própria.";
 const ROTULO: Record<RevisaoNaTela["situacao"], string> = { A_REVISAR: "A revisar", ESTORNAR: "Estornada", MANTER: "Mantida" };
@@ -25,9 +26,12 @@ export function RevisoesDeComissao() {
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
 
+  const [erroLista, setErroLista] = useState<string | null>(null);
   const carregar = useCallback(async () => {
+    setErroLista(null);
     const r = await fetch("/api/comissoes/revisoes").catch(() => null);
-    if (r?.ok) setLista(((await r.json()) as { revisoes: RevisaoNaTela[] }).revisoes);
+    const d = await r?.json().catch(() => null);
+    if (r?.ok && Array.isArray(d?.revisoes)) setLista(d.revisoes as RevisaoNaTela[]); else setErroLista(d?.erro ?? "");
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
 
@@ -44,6 +48,7 @@ export function RevisoesDeComissao() {
     } finally { setSalvando(false); }
   }
 
+  if (erroLista !== null && !lista) return <section className="card" data-revisoes-comissao><ErroAoCarregar compacto oque="os estornos a revisar" motivo={erroLista} onTentar={() => void carregar()} /></section>;
   if (!lista || !lista.length) return null;
   const abertas = lista.filter((r) => r.situacao === "A_REVISAR").length;
   return (

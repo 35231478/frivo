@@ -18,6 +18,7 @@ import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { MenuAcoes, ItemMenu, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export interface ColabMontador { id: string; nome: string; funcao: string; ausente: string | null; foto: string | null }
 export interface EquipeMontador {
@@ -218,7 +219,7 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar,
               </label>
             </div>
             <ul className="p-2 space-y-1.5 max-h-[50vh] md:max-h-[calc(100vh-300px)] overflow-y-auto" data-pool>
-              {pool.length === 0 && <li className="text-xs text-ink-subtle text-center py-6">Nenhum colaborador.</li>}
+              {pool.length === 0 && <li><SemResultado compacto frase="Nenhum colaborador." onLimpar={() => { setBusca(""); setSoSemEquipe(false); }} /></li>}
               {pool.map((c) => (
                 <CartaoColab key={c.id} id={`pool|${c.id}`} c={c} desabilitado={!podeGerenciar}
                   equipesDele={equipesDe.get(c.id) ?? []} todas={equipes}
@@ -337,7 +338,7 @@ function CartaoColab({ id, c, equipesDele, todas, desabilitado, onAdicionar }: {
           {(fechar) => (
             <>
               <p className="px-3 py-1.5 text-xs text-ink-muted">Adicionar à equipe</p>
-              {todas.length === 0 && <p className="px-3 py-2 text-sm text-ink-muted">Nenhuma equipe. Crie em "Nova equipe".</p>}
+              {todas.length === 0 && <PrimeiraVez frase="Nenhuma equipe cadastrada." texto="A primeira sai em Nova equipe." />}
               {todas.map((e) => {
                 const ja = equipesDele.some((x) => x.chave === e.chave);
                 return (

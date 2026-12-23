@@ -44,6 +44,7 @@ import { JornadaDoColaborador } from "@/components/colaborador/jornada-faixas";
 import { faixasDoColaborador, jornadaValida, problemasDaJornada, type FaixaJornada } from "@/lib/colaborador/jornada";
 import { DICA_CAMPO, DICA_RT, MSG_RT_SEM_CREA, ROTULO_CAMPO, ROTULO_RT, funcaoDaFicha, gravarFuncao } from "@/lib/colaborador/funcao";
 import { ehWhatsappInicial, numerosAntigos, telefonesParaGravar } from "@/lib/colaborador/telefone";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 const ESPECIALIDADES_SUGERIDAS = [
   "Split", "VRF", "Chiller", "Câmara Fria",
@@ -487,7 +488,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
               {!tiposCarregados ? (
                 <p className="text-sm text-ink-subtle" data-competencias-carregando>Carregando…</p>
               ) : tiposOsVisiveis.length === 0 ? (
-                <p className="text-sm text-ink-subtle" data-competencias-vazio>Nenhum tipo de OS. Cadastre em Configurações › Tipos de OS.</p>
+                <PrimeiraVez compacto frase="Nenhum tipo de OS cadastrado." texto="Cadastre em Configurações › Tipos de OS." data-competencias-vazio />
               ) : (
                 <>
                 {/* Como no Field: filtrar as habilidades e tirar todas de uma vez */}
@@ -503,7 +504,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
                     <X className="w-4 h-4" aria-hidden /> Desmarcar todas
                   </Button>
                 </div>
-                {tiposFiltrados.length === 0 && <p className="text-sm text-ink-subtle" data-habilidades-sem-resultado>Nenhum tipo de OS com &quot;{filtroHab.trim()}&quot;.</p>}
+                {tiposFiltrados.length === 0 && <SemResultado compacto busca={filtroHab.trim()} rotulo="Limpar pesquisa" onLimpar={() => setFiltroHab("")} data-habilidades-sem-resultado />}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" data-competencias>
                   {tiposFiltrados.map((t) => {
                     const sel = competenciaIds.includes(t.id);

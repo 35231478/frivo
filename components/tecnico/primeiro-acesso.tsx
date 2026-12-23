@@ -16,7 +16,7 @@
  * sem OS). A senha provisória já é trocada antes de o app abrir (lib/acesso/troca-obrigatoria).
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Bell, Camera, ChevronRight, Download, KeyRound, Landmark, Loader2, MapPin, PenLine, RefreshCw, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
+import { Bell, Camera, ChevronRight, Download, KeyRound, Landmark, Loader2, MapPin, PenLine, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { registrarVoltar } from "@/components/ui/camadas";
@@ -44,6 +44,7 @@ import {
   type EntradaLgpd, type GuardadoPrimeiroAcesso, type ItemNaLista, type ItemPrimeiroAcesso, type PrimeiroAcessoServidor, type RegrasPrimeiroAcesso,
   type SituacaoItem,
 } from "@/lib/tecnico/primeiro-acesso";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface EventoInstalar extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> }
 
@@ -425,12 +426,7 @@ function PassoConferir({ item, situacao, aoFalhar }: { item: "DADOS" | "PIX"; si
     <div className={PILHA} data-passo-conferir={item}>
       {item === "DADOS" ? (
         erro ? (
-          <section className={cn(CARTAO, "p-4 space-y-1")} data-conferir-erro>
-            <p className="text-sm text-ink-muted">Sem sinal: os dados não carregaram.</p>
-            <button type="button" onClick={() => setTentativa((n) => n + 1)} className="-ml-1 text-sm font-semibold text-primary-700 inline-flex items-center gap-1 px-1 touch-target">
-              <RefreshCw className="w-4 h-4" aria-hidden /> Tentar de novo
-            </button>
-          </section>
+          <section className={CARTAO}><ErroAoCarregar compacto onde="app" oque="os dados" motivo="Sem sinal." onTentar={() => setTentativa((n) => n + 1)} data-conferir-erro /></section>
         ) : !linhas ? (
           <section className={cn(CARTAO, "p-4")}><Loader2 className="w-4 h-4 animate-spin text-ink-subtle" aria-label="Carregando" /></section>
         ) : (

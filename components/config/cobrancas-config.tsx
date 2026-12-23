@@ -12,6 +12,7 @@ import {
   MEIOS_COBRANCA, MSG_COBRANCAS, ROTULO_MEIO_COBRANCA, avisosLegais, lerPercentual, motivoNaoSalvarEncargos,
   type EncargosPorMeio, type MeioCobranca,
 } from "@/lib/financeiro/cobranca-encargos";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Textos = Record<MeioCobranca, { multa: string; juros: string }>;
 const VAZIO: Textos = { BOLETO: { multa: "", juros: "" }, PIX: { multa: "", juros: "" } };
@@ -33,6 +34,7 @@ export function CobrancasConfig() {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [leitura, setLeitura] = useState<"lendo" | "ok" | "falhou">("lendo");
+  const [tentativa, setTentativa] = useState(0);
 
   const deEncargos = (d: EncargosPorMeio): Textos => ({
     BOLETO: { multa: String(d.BOLETO.multaPercentual), juros: String(d.BOLETO.jurosPercentualMes) },
@@ -45,7 +47,7 @@ export function CobrancasConfig() {
       setTextos(deEncargos(d));
       setLeitura("ok");
     }).catch(() => setLeitura("falhou"));
-  }, []);
+  }, [tentativa]);
 
   const mudar = (m: MeioCobranca, campo: "multa" | "juros", v: string) => setTextos((t) => ({ ...t, [m]: { ...t[m], [campo]: v } }));
 
@@ -97,7 +99,7 @@ export function CobrancasConfig() {
       <p className="flex items-start gap-2 rounded-lg bg-atencao-claro border border-atencao px-3 py-2.5 text-sm text-atencao-texto" data-limites-legais>
         <Scale className="w-4 h-4 mt-0.5 shrink-0" /> {MSG_COBRANCAS.limites}
       </p>
-      {leitura === "falhou" && <p role="alert" className="text-sm text-atrasado-texto" data-encargos-falha-leitura>{MSG_COBRANCAS.falhaLeitura}</p>}
+      {leitura === "falhou" && <ErroAoCarregar compacto oque="a multa e os juros" onTentar={() => { setLeitura("lendo"); setTentativa((n) => n + 1); }} data-encargos-falha-leitura />}
       {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
       {podeEditar && (
         <div className="flex justify-end">

@@ -14,6 +14,7 @@ import {
   type EstadoSeparacao, type MaterialSeparavel, type ProdutoForaDaSeparacao, type ResumoSeparacao, type SituacaoMaterial, type SituacaoSeparacao,
 } from "@/lib/estoque/separacao";
 import { ProdutosForaSeparacao } from "@/components/estoque/produtos-fora-separacao";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /**
  * Estoque E4.1/E4.2 — o material da OS dentro da central (aba Materiais & Compras): o que foi separado (parcial/total)
@@ -194,7 +195,7 @@ export function OsSeparacao({ osId, materiais: iniciais, resumo: resumoInicial, 
       {temEstoque && <ProdutosForaSeparacao produtos={produtosFora} onIrComercial={onIrComercial} />}
 
       {materiais.length === 0 ? (
-        <p className="text-sm text-ink-muted" data-sem-materiais>Esta OS não tem material nos itens: nada a separar.</p>
+        <PrimeiraVez compacto frase="Nenhum material nos itens desta OS." texto="Nada a separar." data-sem-materiais />
       ) : (
         <ul className="divide-y divide-surface-linha border border-surface-border rounded-lg overflow-hidden" data-lista-separacao>
           {materiais.map((m) => {

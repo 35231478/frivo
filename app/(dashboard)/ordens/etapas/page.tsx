@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { acento } from "@/lib/ui/tokens";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ConteudoUrl, FiltroSelectUrl, ListaUrl, PaginacaoUrl } from "@/components/listagem/lista-url";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { Dica } from "@/components/ui/dica";
 import Link from "next/link";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
@@ -10,11 +9,11 @@ import { prisma } from "@/lib/prisma";
 import { marcarPrazosVencidos, whereEtapaVenceHoje } from "@/lib/prazo-server";
 import { STATUS_VENCE_HOJE } from "@/lib/prazo-helpers";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
-import {
-  cn, formatarDataHora, LABELS_STATUS_OS_PRAZO, LABELS_RESPONSAVEL_PRAZO, LABELS_STATUS_PRAZO_ETAPA,
-} from "@/lib/utils";
+import { cn, formatarDataHora, LABELS_STATUS_OS_PRAZO, LABELS_RESPONSAVEL_PRAZO } from "@/lib/utils";
 import { AlertTriangle, Clock } from "lucide-react";
 import { TopoListaPrazos } from "@/components/os/topo-lista-prazos";
+import { temFiltro } from "@/lib/listagem/tem-filtro";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "Etapas com prazo" };
 
@@ -94,7 +93,7 @@ export default async function EtapasComPrazoPage({
       <div className="card overflow-hidden">
         <ConteudoUrl>
         {paginaDePrazos.length === 0 ? (
-          <ListaVazia mensagem="Nenhuma etapa com prazo. As etapas entram pela OS, em Adicionar etapas." />
+          temFiltro(sp) ? <SemResultado /> : <PrimeiraVez frase="Nenhuma etapa com prazo." texto="As etapas entram pela OS, em Adicionar etapas." acao={<Link href="/ordens" className="btn-secondary">Ver ordens de serviço</Link>} />
         ) : (
           <div className="divide-y divide-surface-border">
             {paginaDePrazos.map(({ p, atual }) => {

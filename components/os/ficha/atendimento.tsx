@@ -47,7 +47,8 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
   const atividades: any[] = os.atividades ?? [];
   // Parte 6: o atendimento de todas as visitas que começaram (o Precisa de você e o "N de M feitos" das recolhidas)
   const comecadas = useMemo(() => ordenarParaPainel(atividades).filter(visitaComAtendimento), [atividades]);
-  const atendimentos = useAtendimentoDasVisitas(os.id, comecadas);
+  const [tentativa, setTentativa] = useState(0);
+  const atendimentos = useAtendimentoDasVisitas(os.id, comecadas, tentativa);
   const grande = ehOsGrande(atividades);
   const pendentes = grande
     ? pendentesDaOs(comecadas.flatMap((a) => { const l = atendimentos[a.id]; return Array.isArray(l) ? [{ atividadeId: a.id, linhas: l }] : []; }), adicionais)
@@ -114,7 +115,7 @@ export const AtendimentoOs = forwardRef<HTMLElement, {
           <AtendimentoDaVisita
             osId={os.id}
             atividade={a}
-            atendimento={atendimentos[a.id]}
+            atendimento={atendimentos[a.id]} onTentar={() => setTentativa((n) => n + 1)}
             foco={focoDa(a.id)}
             adicionais={adicionais.filter((x) => x.atividadeId === a.id)}
             fotos={fotos.filter((f) => f.atividade?.id === a.id && f.origem === "EXECUCAO")}

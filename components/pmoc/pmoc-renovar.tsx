@@ -14,6 +14,7 @@ import { dataBR, hojeISO } from "@/lib/pmoc";
 import { rotuloFrequencia } from "@/lib/pmoc-cronograma";
 import { TEXTO_MOTIVO_FORA, avisosDaVigencia, dataValida, planejarRenovacao } from "@/lib/pmoc-renovacao";
 import type { PreviaRenovacao } from "@/lib/pmoc-renovacao-server";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
@@ -148,7 +149,7 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
               )}
             </>
           )}
-          {erro && <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2" data-erro-renovacao>{erro}</p>}
+          {erro && (previa ? <p role="alert" className="text-sm text-atrasado-texto" data-erro-renovacao>{erro}</p> : <ErroAoCarregar compacto oque="a renovação" motivo={erro} onTentar={() => void abrir()} data-erro-renovacao />)}
           <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
             <Button type="button" variant="secondary" onClick={() => setAberto(false)}>Cancelar</Button>
             <Button type="button" loading={renovando} disabled={!previa} onClick={renovar} data-confirmar-renovacao><RefreshCw className="w-4 h-4" /> Renovar</Button>

@@ -16,6 +16,7 @@ import type { ItemFila, SituacaoConferenciaOs } from "@/lib/materiais/conferenci
 import {
   faltaAntesDeAprovar, quemLancou, painelConferir, rotuloParaOlhar, urlConferirOs, type LinhaConferir,
 } from "@/lib/os/painel-conferir";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const TOM_DESTAQUE: Record<TipoDestaque, TomStatus> = { ESTOQUE_NEGATIVO: "atrasado", FORA_DO_PREVISTO: "atencao", SEM_MATERIAL: "previsto" };
 
@@ -53,12 +54,15 @@ export const PainelConferir = forwardRef<HTMLElement, {
   const router = useRouter();
   const [dados, setDados] = useState<Resposta | null>(null);
   const [carregando, setCarregando] = useState(true);
+  // Falha não é "nada para conferir": sem a leitura, a tela não diz a situação
+  const [falhou, setFalhou] = useState(false);
   const [enviando, setEnviando] = useState<null | "aprovar" | "proxima" | "faturar">(null);
   const [editando, setEditando] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     const r = await fetch(`/api/ordens/${os.id}/conferencia-materiais`, { cache: "no-store" }).catch(() => null);
     setDados(r?.ok ? await r.json() : null);
+    setFalhou(!r?.ok);
     setCarregando(false);
   }, [os.id]);
   useEffect(() => { void carregar(); }, [carregar]);
@@ -135,6 +139,8 @@ export const PainelConferir = forwardRef<HTMLElement, {
 
       {carregando ? (
         <div className="py-6 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-ink-subtle" aria-label="Carregando" /></div>
+      ) : falhou ? (
+        <ErroAoCarregar compacto oque="a conferência" onTentar={() => { setCarregando(true); void carregar(); }} />
       ) : !pendente ? (
         <p className="px-4 sm:px-5 pb-4 text-sm text-ink-muted inline-flex items-center gap-1.5" data-conferir-fora>
           <CheckCheck className="w-4 h-4 text-ok" aria-hidden />
@@ -159,7 +165,7 @@ export const PainelConferir = forwardRef<HTMLElement, {
               <LinhaPainel key={l.chave} osId={os.id} linha={l} verValores={verValores} podeEditar={podeEditar}
                 editando={editando === l.chave} onEditar={(v) => setEditando(v ? l.chave : null)} onMudou={mudou} onDecidir={onDecidir} />
             ))}
-            {resumo.linhas.length === 0 && <li className="px-5 py-4 text-sm text-ink-muted">Nada lançado nem cobrado nesta OS.</li>}
+            {resumo.linhas.length === 0 && <li><PrimeiraVez compacto frase="Nada lançado nem cobrado nesta OS." /></li>}
           </ul>
 
           <div className="px-4 sm:px-5 py-4 border-t border-surface-linha space-y-3 bg-surface-page/40" data-rodape-conferir>

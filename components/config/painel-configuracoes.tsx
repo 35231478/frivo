@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import {
   ITENS_SEM_CARTAO, SECOES_CONFIGURACOES, hrefAbaConfig, hrefSecaoConfig, itemCasaComBusca, itemConfig, type ItemConfig, type SecaoConfigId,
 } from "@/lib/navegacao/configuracoes";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 interface Props {
   /** Itens que o perfil pode abrir (ids) — a filtragem por permissão é feita no servidor */
@@ -155,7 +156,7 @@ export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNe
         {achados ? (
           <section aria-label="Resultado da busca" data-resultado-busca-config>
             {achados.length === 0 ? (
-              <p className="py-10 text-center text-sm text-ink-muted" data-busca-vazia>Nenhuma configuração encontrada.</p>
+              <SemResultado busca={busca.trim()} rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} data-busca-vazia />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">{achados.map((i) => cartao(i, i.grupo))}</div>
             )}

@@ -15,6 +15,7 @@ import { CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 const AJUDA = "O que os clientes retiveram (ISS, IRRF, PIS, COFINS, CSLL e INSS), pela competência, como na DRE. Use para conferir as guias com o contador.";
 const TEXTO_SEM_ICMS = "Sem ICMS e IPI: são impostos de produto (NF-e); aqui só entram as retenções das notas de serviço.";
@@ -101,7 +102,7 @@ export function RetencoesView({ relatorio: r, anos }: { relatorio: RelatorioRete
       </GradeCards>
 
       <section className="card overflow-hidden" data-secao-retencoes="notas">
-        {r.itens.length === 0 ? <p className="px-4 py-6 text-sm text-ink-muted" data-sem-retencoes>Nenhuma nota com retenção em {periodo}.</p> : (
+        {r.itens.length === 0 ? <SemResultado periodo frase={`Nenhuma nota com retenção em ${periodo}.`} data-sem-retencoes /> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm" data-tabela-impostos>
               <thead className="bg-surface-alt text-ink-muted">

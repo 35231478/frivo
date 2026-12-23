@@ -25,6 +25,7 @@ import {
   CONSELHOS, CONSELHO_PADRAO, MSG_RNP, RNP_DIGITOS, comporRegistro, detalhesRt, limparRnp, nomeComFormacao, ordenarRts, separarRegistro,
   type ResponsavelTecnicoItem,
 } from "@/lib/rt/registro";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 type Item = ResponsavelTecnicoItem;
 type Erros = Partial<Record<"nome" | "cpf" | "telefone" | "numero" | "formacao" | "email" | "rnp" | "registroUf" | "colaboradorId" | "geral", string>>;
@@ -248,7 +249,7 @@ export function ResponsaveisTecnicos({ inicial, podeEditar, podePrincipal }: {
   return (
     <div className="space-y-3" data-sem-aviso data-lista-rt>
       {lista.length === 0 && editando !== "novo" && (
-        <p className="text-sm text-ink-muted py-2" data-rt-vazio>Nenhum responsável técnico cadastrado.</p>
+        <PrimeiraVez frase="Nenhum responsável técnico cadastrado." data-rt-vazio />
       )}
 
       {lista.length > 0 && (

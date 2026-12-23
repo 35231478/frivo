@@ -4,11 +4,7 @@ import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/compo
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import {
-  BellOff,
-  CheckCircle2, ChevronRight, FileUp, FileWarning, FileX, HardHat, Pencil, Phone, Plane, Plus,
-  UserX, Users, UsersRound, Ban, Sheet,
-} from "lucide-react";
+import { BellOff, CheckCircle2, ChevronRight, FileUp, FileWarning, FileX, Pencil, Phone, Plane, UserX, Users, UsersRound, Ban, Sheet } from "lucide-react";
 import { GavetaEquipes } from "@/components/equipes/gaveta-equipes";
 import { PARAMS_GAVETA, inicioDaGaveta } from "@/lib/equipes/endereco";
 import { cn, formatarCpfCnpj, formatarData, formatarTelefone } from "@/lib/utils";
@@ -28,9 +24,10 @@ import { textoSemNotificacoes } from "@/lib/push/regras-app";
 import { toast } from "@/components/ui/avisos";
 import type { FiltrosColaboradores, OrdemColaboradores } from "@/lib/colaborador-listagem";
 import { GavetaImportacao } from "@/components/importacao/importar-planilha";
-import { Button } from "@/components/ui/button";
 import { MSG_RT_SEM_CREA, ROTULO_CAMPO, ROTULO_RT, gravarFuncao } from "@/lib/colaborador/funcao";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 
 export type ColaboradorLinha = {
@@ -158,17 +155,9 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
         {itens.length === 0 ? (
           <div className="bg-white border border-surface-border rounded-card overflow-hidden">
             <BarraDaLista esquerda={contadoresUi} />
-            <div className="text-center py-16">
-            <HardHat className="w-10 h-10 text-ink-subtle mx-auto mb-3" />
-            <p className="text-ink font-medium">{f.q ? `Nenhum colaborador encontrado para “${f.q}”` : "Nenhum colaborador encontrado"}</p>
-            {filtrosAtivos > 0 && <p className="text-sm text-ink-muted mt-1">Ajuste a busca ou os filtros.</p>}
-            {filtrosAtivos > 0 && <button onClick={limpar} className="mt-4 text-sm font-medium text-primary-600 hover:text-primary-700">Limpar filtros</button>}
-            {filtrosAtivos === 0 && podeGerenciar && (
-              <Button type="button" className="mt-4" onClick={() => setNovoAberto(true)} data-vazio-novo>
-                <Plus className="w-4 h-4" /> Novo colaborador
-              </Button>
-            )}
-          </div>
+            {filtrosAtivos > 0
+              ? <SemResultado busca={f.q} onLimpar={limpar} />
+              : <PrimeiraVez frase="Nenhum colaborador cadastrado." acao={podeGerenciar && <AcaoVazio rotulo="Novo colaborador" onClick={() => setNovoAberto(true)} data-vazio-novo />} />}
           </div>
         ) : (
           <>

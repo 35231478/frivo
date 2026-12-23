@@ -16,6 +16,7 @@ import {
   type FiltroPeriodo, type Lado, type NoRelacao, type OpcaoChip, type Ordem, type ParamsRelacao, type Relacao, type ValoresRelacao,
 } from "@/lib/financeiro/relacao-contas";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export interface RelacaoContasViewProps {
   relacao: Relacao;
@@ -189,9 +190,7 @@ export function RelacaoContasView({ relacao, params, permitidos, hoje }: Relacao
               </thead>
               <tbody className="divide-y divide-surface-border">
                 {linhas.length === 0 && (
-                  <tr><td colSpan={niveis + COLUNAS_VALOR.length} className="px-4 py-10 text-center text-ink-muted" data-sem-contas>
-                    Nenhuma conta neste período.
-                  </td></tr>
+                  <tr><td colSpan={niveis + COLUNAS_VALOR.length} data-sem-contas><SemResultado periodo frase="Nenhuma conta neste período." /></td></tr>
                 )}
                 {linhas.map((l) => (
                   <tr key={l.chave} className="hover:bg-surface-alt/50" data-linha-relacao={l.chave}>
@@ -312,8 +311,8 @@ function PainelLista({ id, titulo, opcoes, marcados: iniciais, pesquisar = true,
           </div>
         )}
         <div className="max-h-60 overflow-auto">
-          {opcoes.length === 0 && <p className="px-3 py-2 text-ink-muted" data-chip-vazio>Nenhum valor neste mês.</p>}
-          {opcoes.length > 0 && visiveis.length === 0 && <p className="px-3 py-2 text-ink-muted">Nada encontrado.</p>}
+          {opcoes.length === 0 && <PrimeiraVez compacto frase="Nenhum valor neste mês." data-chip-vazio />}
+          {opcoes.length > 0 && visiveis.length === 0 && <SemResultado compacto busca={busca} rotulo="Limpar pesquisa" onLimpar={() => setBusca("")} />}
           {visiveis.map((o) => (
             <label key={o.valor} className="flex items-center gap-2 px-3 py-2 hover:bg-surface-alt/60">
               <input type="checkbox" className={caixa} checked={marcados.has(o.valor)} data-opcao={o.valor} {...dados.opcao?.(o.valor)}

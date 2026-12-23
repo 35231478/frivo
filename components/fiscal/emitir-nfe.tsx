@@ -26,6 +26,7 @@ import type { Pendencia } from "@/lib/nfse/nota";
 import { CancelarNfe, CartaCorrecaoNfe, SituacaoEventosNfe } from "@/components/fiscal/eventos-nfe";
 import { BotoesArquivosNfe } from "@/components/fiscal/arquivos-nfe-ui";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 export type OrigemNfeTela = { tipo: "RECEITA" | "ORCAMENTO"; id: string };
 
@@ -439,13 +440,15 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
  */
 export function NfeDaOrigem({ origem }: { origem: OrigemNfeTela }) {
   const [notas, setNotas] = useState<NotaNfeTela[] | null>(null);
+  const [falhou, setFalhou] = useState(false);
   const [aberto, setAberto] = useState(false);
   const carregar = useCallback(async () => {
     try {
+      setFalhou(false);
       const res = await fetch(`/api/fiscal/nfe?origem=${origem.tipo}&id=${encodeURIComponent(origem.id)}`);
       const d = await lerJson(res);
-      setNotas(res.ok ? d.notas : []);
-    } catch { setNotas([]); }
+      if (res.ok) setNotas(d.notas); else setFalhou(true);
+    } catch { setFalhou(true); }
   }, [origem.tipo, origem.id]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -458,8 +461,9 @@ export function NfeDaOrigem({ origem }: { origem: OrigemNfeTela }) {
         <h3 className="font-semibold text-ink">NF-e de produto</h3>
         {notas && !atual && <Button size="sm" onClick={() => setAberto(true)} data-acao="abrir-emitir-nfe">Emitir NF-e</Button>}
       </div>
-      {notas === null && <p className="text-sm text-ink-muted">Carregando…</p>}
-      {notas && !atual && !canceladas.length && <p className="text-sm text-ink-muted" data-nfe-vazio>Nenhuma NF-e emitida para os produtos deste orçamento.</p>}
+      {falhou && <ErroAoCarregar compacto oque="as NF-e" onTentar={() => void carregar()} />}
+      {notas === null && !falhou && <p className="text-sm text-ink-muted">Carregando…</p>}
+      {notas && !atual && !canceladas.length && <PrimeiraVez compacto frase="Nenhuma NF-e emitida." data-nfe-vazio />}
       {acompanhamento.nota && <ResultadoNfe {...acompanhamento} nota={acompanhamento.nota} />}
       {canceladas.length > 0 && (
         <ul className="space-y-1.5 border-t border-surface-border pt-3" data-nfe-canceladas>

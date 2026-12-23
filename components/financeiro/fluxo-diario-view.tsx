@@ -18,6 +18,7 @@ import { TransferenciaGaveta, type ContaTransferencia } from "@/components/finan
 import { AlternarVisaoFluxo } from "@/components/financeiro/alternar-visao-fluxo";
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { hrefAnalise } from "@/lib/financeiro/analise-categorias";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface FluxoDiarioViewProps {
   /** "AAAA-MM" */
@@ -111,9 +112,8 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
       </div>
 
       {p.vazio ? (
-        <div className="card flex flex-col items-center gap-3 py-12 text-center" data-fluxo-vazio>
-          <p className="text-sm font-medium text-ink">Nenhuma movimentação em {nomeMes}.</p>
-          <MenuNovoLancamento podeReceber={p.podeReceber} onTransferencia={novaTransferencia} />
+        <div className="card">
+          <SemResultado periodo frase={`Nenhuma movimentação em ${nomeMes}.`} acao={<MenuNovoLancamento podeReceber={p.podeReceber} onTransferencia={novaTransferencia} />} data-fluxo-vazio />
         </div>
       ) : (
         <>

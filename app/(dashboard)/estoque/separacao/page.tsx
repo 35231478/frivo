@@ -14,8 +14,8 @@ import { Dica } from "@/components/ui/dica";
 import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { AbasDaTela } from "@/components/layout/abas-da-tela";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { PLANILHA } from "@/lib/planilha";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export const metadata: Metadata = { title: "A separar" };
 export const dynamic = "force-dynamic";
@@ -41,7 +41,7 @@ export default async function FilaSeparacaoPage() {
 
       <div className="card overflow-hidden">
         {fila.length === 0 ? (
-          <ListaVazia mensagem="Nada a separar. Quando uma OS com material for criada, ela aparece aqui." />
+          <PrimeiraVez frase="Nada a separar." texto="A OS com material aparece aqui." />
         ) : (
           <TabelaPro
             tela="estoque-separacao"

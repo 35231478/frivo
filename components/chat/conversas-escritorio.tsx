@@ -20,6 +20,7 @@ import { DivisoriaLista, useLarguraLista } from "@/components/chat/largura-lista
 import {
   filtrarConversas, horaDaLista, iniciais, textoDaUltima, urlConversaEscritorio, urlConversaPessoa, urlConversaSetor, type ConversaResumo, type PessoaResumo,
 } from "@/lib/chat/regras";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type SemConversa = { osId: string; osNumero: string; cliente: string };
 type Visao = "pessoas" | "os";
@@ -239,15 +240,14 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto">
             {erro && (
-              <p className="text-xs text-atrasado px-3 py-2 flex items-center justify-between gap-2" role="alert" data-erro-lista>
-                <span>{erro}</span>
-                <button type="button" onClick={() => void carregar(visao, busca, setor)} className="shrink-0 font-semibold underline" data-tentar-lista>Tentar de novo</button>
-              </p>
+              <ErroAoCarregar compacto oque="as conversas" motivo={erro} onTentar={() => void carregar(visao, busca, setor)} />
             )}
             {lista === null ? (erro ? null : <p className="text-sm text-ink-muted p-4">Carregando…</p>)
               : visao === "pessoas" ? (
                 !pessoasVisiveis.length ? (
-                  <p className="text-sm text-ink-muted p-4" data-sem-conversas>{soNaoLidas ? "Nenhuma conversa com mensagem por ler." : busca ? "Ninguém encontrado." : "Nenhum técnico com acesso ao app."}</p>
+                  soNaoLidas || busca
+                    ? <SemResultado busca={busca} frase={soNaoLidas ? "Nenhuma conversa com mensagem por ler." : undefined} onLimpar={() => { setBusca(""); setSoNaoLidas(false); }} data-sem-conversas />
+                    : <PrimeiraVez frase="Nenhum colaborador com acesso ao app." data-sem-conversas />
                 ) : (
                   <ul>
                     {pessoasVisiveis.map((p) => {
@@ -289,7 +289,9 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
                   </ul>
                 )
               ) : !conversasVisiveis.length && !semConversa.length ? (
-                <p className="text-sm text-ink-muted p-4" data-sem-conversas>{soNaoLidas ? "Nenhuma conversa com mensagem por ler." : busca ? "Nenhuma conversa encontrada." : "Nenhuma conversa ainda."}</p>
+                soNaoLidas || busca
+                  ? <SemResultado busca={busca} frase={soNaoLidas ? "Nenhuma conversa com mensagem por ler." : undefined} onLimpar={() => { setBusca(""); setSoNaoLidas(false); }} data-sem-conversas />
+                  : <PrimeiraVez frase="Nenhuma conversa iniciada." data-sem-conversas />
               ) : (
                 <ul>
                   {conversasVisiveis.map((c) => {

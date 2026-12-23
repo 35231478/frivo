@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { LogoBanco } from "@/components/financeiro/logo-banco";
-import { CartaoNumero, Painel, TituloSecao, Vazio } from "@/components/dashboard/ui";
+import { CartaoNumero, Painel, TituloSecao } from "@/components/dashboard/ui";
 import { Rs } from "@/components/dashboard/valores";
 import { Dica } from "@/components/ui/dica";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -11,6 +11,7 @@ import {
   type ParteFinanceira,
 } from "@/lib/dashboard/visao-geral";
 import type { DadosBloco, LadoFinanceiro } from "@/lib/dashboard/visao-geral-server";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /**
  * As seções da Visão geral (18/12). Os números são grandes e centrados, a cor fica só no valor (verde no que entra,
@@ -101,7 +102,7 @@ export function SecaoSaldo({ d, verExtrato }: { d: DadosBloco["saldo"]; verExtra
         <Rs valor={d.total} className="block font-display text-[22px] font-medium text-ink" />
         <span className="block text-xs text-ink-muted mt-1">Valor total</span>
       </Link>
-      {d.contas.length === 0 ? <Vazio>Nenhuma conta cadastrada.</Vazio> : (
+      {d.contas.length === 0 ? <PrimeiraVez compacto frase="Nenhuma conta cadastrada." /> : (
         <ul className="mt-4 divide-y divide-surface-linha border-t border-surface-linha max-h-64 overflow-y-auto" data-contas-painel>
           {d.contas.map((c) => {
             const corpo = (
@@ -166,7 +167,7 @@ export function SecaoFaturamento({ d }: { d: DadosBloco["faturamento"] }) {
 export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; className?: string }) {
   return (
     <Painel id="equipe" titulo="Equipe hoje" className={className}>
-      {d.linhas.length === 0 ? <Vazio>Nenhuma atividade hoje.</Vazio> : (
+      {d.linhas.length === 0 ? <PrimeiraVez compacto frase="Nenhuma atividade hoje." /> : (
         <div className="-mx-5 -my-5 overflow-x-auto">
           <table className="w-full text-sm" data-tabela-equipe>
             <thead>
@@ -208,7 +209,7 @@ export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; classNa
 export function SecaoVencimentos({ d }: { d: DadosBloco["vencimentos"] }) {
   return (
     <Painel id="vencimentos" titulo="Vence nos próximos dias">
-      {d.itens.length === 0 ? <Vazio>Nada vence nos próximos dias.</Vazio> : (
+      {d.itens.length === 0 ? <PrimeiraVez compacto frase="Nada vence nos próximos dias." /> : (
         <ul className="-my-2 divide-y divide-surface-linha" data-lista-vencimentos>
           {d.itens.map((i) => (
             <li key={`${i.fonte}-${i.href}-${i.titulo}`}>

@@ -36,6 +36,7 @@ import { DICA_RESPONSAVEL_DO_VEICULO } from "@/lib/veiculos/responsavel-padrao";
 import { VEICULO_AVISO_DIAS_PADRAO, avisoDoVencimento, diasParaVencer, rotuloVencendo, tipoTemDespesa } from "@/lib/veiculos/despesas";
 import { chaveHojeBR } from "@/lib/fuso";
 import { equipesDoMotorista, type EquipeResumo } from "@/lib/veiculos/equipe-do-motorista";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 type Aba = "identificacao" | "responsavel" | "documentos" | "manutencoes" | "checklists";
 
@@ -281,7 +282,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   const listaDocumentos = (
     <>
       {documentos.length === 0 ? (
-        <p className="text-sm text-ink-subtle py-4 text-center border border-dashed border-surface-border rounded-lg">Nenhum documento adicionado.</p>
+        <PrimeiraVez compacto frase="Nenhum documento adicionado." />
       ) : (
         <div className="space-y-3">
           {documentos.map((doc, i) => {
@@ -722,7 +723,7 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
   return (
     <FormSection title="Histórico de manutenções">
       {manutencoes.length === 0 ? (
-        <p className="text-sm text-ink-subtle py-4 text-center border border-dashed border-surface-border rounded-lg">Nenhuma manutenção registrada.</p>
+        <PrimeiraVez compacto frase="Nenhuma manutenção registrada." />
       ) : (
         <div className="space-y-2">
           {manutencoes.map((mn) => (

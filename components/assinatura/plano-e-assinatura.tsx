@@ -14,6 +14,7 @@ import type { TelaAssinatura } from "@/lib/assinatura/servidor";
 import type { PreviaCupom } from "@/lib/assinatura/cupons-servidor";
 import type { PreviaPlano } from "@/lib/assinatura/cupons";
 import { Input } from "@/components/ui/input";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const TOM_FASE: Record<FaseAcesso, TomStatus> = {
   SEM_ASSINATURA: "previsto", ISENTA: "acento", TESTE: "previsto", EM_DIA: "ok", CARENCIA: "atencao", LEITURA: "atrasado",
@@ -363,7 +364,7 @@ export function PlanoEAssinatura({ inicial, cupomInicial }: Props) {
       <section className="bg-white border border-surface-border rounded-card shadow-card" data-faturas>
         <h2 className="font-display text-lg font-semibold text-ink px-4 sm:px-5 pt-4">Faturas</h2>
         {cobrancas.length === 0 ? (
-          <p className="px-4 sm:px-5 py-4 text-sm text-ink-muted" data-sem-faturas>Nenhuma fatura ainda.</p>
+          <PrimeiraVez compacto frase="Nenhuma fatura emitida." data-sem-faturas />
         ) : (
           <ul className="mt-2 divide-y divide-surface-border">
             {cobrancas.map((c) => (

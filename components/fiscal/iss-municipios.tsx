@@ -12,6 +12,7 @@ import { CampoMunicipio } from "@/components/municipios/campo-municipio";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { UFS } from "@/lib/admissao/admissao";
 import { RETENCOES_FEDERAIS_MUNICIPIO, resumoRegra, rotuloMunicipio, type CampoFederalMunicipio, type RegraIssMunicipio } from "@/lib/fiscal/iss-municipio";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Rascunho = { id?: string; cidade: string; uf: string; aliquotaISS: string; issRetido: boolean; issDevidoNoLocal: boolean; observacao: string } & Record<CampoFederalMunicipio, boolean>;
 const VAZIO: Rascunho = { cidade: "", uf: "", aliquotaISS: "", issRetido: false, issDevidoNoLocal: false, observacao: "", retIr: false, retPis: false, retCofins: false, retCsll: false, retInss: false };
@@ -31,10 +32,11 @@ export function IssMunicipios() {
   const [form, setForm] = useState<Rascunho | null>(null);
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const [falhou, setFalhou] = useState(false);
 
   const carregar = useCallback(async () => {
     const r = await fetch("/api/fiscal/iss-municipios").catch(() => null);
-    setLista(r?.ok ? await r.json() : []);
+    if (r?.ok) { setLista(await r.json()); setFalhou(false); } else setFalhou(true);
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
   // Atalho do cadastro de serviço (…&secao=dados-fiscais#iss-municipios): a tela abre já nesta seção
@@ -90,8 +92,9 @@ export function IssMunicipios() {
         A regra de uma cidade vale para o ISS quando ela é o município de incidência. Marque &ldquo;ISS devido no local&rdquo; só quando a lei do serviço exigir.
       </p>
 
+      {falhou && !lista && <ErroAoCarregar compacto oque="as cidades" onTentar={() => void carregar()} />}
       {lista && lista.length === 0 && !form && (
-        <p data-sem-municipios className="text-xs text-ink-muted">Nenhuma cidade na tabela.</p>
+        <PrimeiraVez compacto frase="Nenhuma cidade cadastrada." data-sem-municipios />
       )}
       {lista && lista.length > 0 && (
         <ul className="divide-y divide-surface-border rounded-lg border border-surface-border" data-lista-municipios>

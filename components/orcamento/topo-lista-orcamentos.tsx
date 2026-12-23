@@ -14,6 +14,7 @@ import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
 import { escreverLista, lerLista, type ParamChip } from "@/lib/orcamentos/filtros-chips";
 import { FILTRO_A_FATURAR, FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { cn } from "@/lib/utils";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 type Opcao = { value: string; label: string };
 
@@ -55,7 +56,9 @@ function ListaMarcar({ def, escolhidos, aoMudar }: { def: ChipDef; escolhidos: s
             </button>
           );
         })}
-        {!opcoes.length && <p className="px-2 py-2 text-sm text-ink-muted" data-chip-vazio>{filtro.trim() ? `Nada com “${filtro}”.` : def.vazio ?? "Nada para escolher."}</p>}
+        {!opcoes.length && (filtro.trim()
+          ? <SemResultado compacto busca={filtro.trim()} rotulo="Limpar pesquisa" onLimpar={() => setFiltro("")} data-chip-vazio />
+          : <PrimeiraVez compacto frase={def.vazio ?? "Nada para escolher."} data-chip-vazio />)}
       </div>
     </div>
   );

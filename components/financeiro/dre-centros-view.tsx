@@ -17,6 +17,7 @@ import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface DreCentrosViewProps {
   periodo: PeriodoTela;
@@ -100,7 +101,7 @@ export function DreCentrosView(p: DreCentrosViewProps) {
           </p>
         </div>
         {vazio ? (
-          <p className="px-3 py-6 text-sm text-ink-muted text-center" data-vazio>Nenhum lançamento neste período.</p>
+          <SemResultado periodo frase="Nenhum lançamento neste período." data-vazio />
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">

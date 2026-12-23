@@ -13,6 +13,7 @@ import { confirmar } from "@/components/ui/avisos";
 import {
   aplicarFaixasSugeridas, ehCalculada, GASES, GRANDEZA, grandezaDoItem, NOME_GAS, type Gas, type Grandeza, type MudancaFaixa,
 } from "@/lib/checklist/faixas";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface ItemTela {
   chave: string; id?: string; texto: string; pedirFoto: boolean; pedirObservacao: boolean; respostas?: number;
@@ -153,10 +154,7 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
     return (
       <div className="space-y-3">
         {barra}
-        <div className="flex flex-col items-start gap-2 py-4" data-checklist-erro>
-          <p role="alert" className="text-sm text-atrasado-texto">{erroLeitura}</p>
-          <Button type="button" variant="secondary" size="sm" onClick={() => setRecarga((n) => n + 1)} data-tentar-de-novo>Tentar de novo</Button>
-        </div>
+        <ErroAoCarregar oque="o checklist" motivo={erroLeitura} onTentar={() => setRecarga((n) => n + 1)} data-checklist-erro />
         {modal}
       </div>
     );
@@ -388,7 +386,7 @@ function ModalModelo({ tipoId, tiposOs, modelo, temGeral, modelos, onFechar, onS
         </label>
         <fieldset className="space-y-1.5">
           <legend className="text-sm font-semibold text-ink">Vale para os tipos de OS…</legend>
-          {visiveis.length === 0 && <p className="text-sm text-ink-muted">Nenhum tipo de OS cadastrado.</p>}
+          {visiveis.length === 0 && <PrimeiraVez compacto frase="Nenhum tipo de OS cadastrado." />}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
             {visiveis.map((t) => (
               <label key={t.id} className={cn("flex items-center gap-2 min-h-[44px] rounded-lg px-2", emOutro.has(t.id) ? "opacity-60 cursor-not-allowed" : "hover:bg-surface-linha cursor-pointer")} data-tipo-os-opcao={t.id}>

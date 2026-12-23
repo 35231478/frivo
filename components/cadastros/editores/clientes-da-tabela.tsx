@@ -5,6 +5,7 @@ import { Search, X } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
 import type { ClienteDaTabela } from "@/lib/precos/clientes-tabela";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * "Clientes desta tabela" no editor da tabela de preços: os ligados (com X para tirar) e a busca para adicionar.
@@ -18,6 +19,7 @@ export function ClientesDaTabela({ tabelaId, clientes, onMudar, podeEditar, carr
   const [resultado, setResultado] = useState<ClienteDaTabela[]>([]);
   const [buscando, setBuscando] = useState(false);
   const [erroBusca, setErroBusca] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const caixa = useRef<HTMLDivElement>(null);
   // Qualquer id serve na busca (a rota é por tabela, mas a busca não depende dela): "nova" antes de criar
   const base = `/api/cadastros/tabelas-preco/${tabelaId ?? "nova"}/clientes`;
@@ -34,7 +36,7 @@ export function ClientesDaTabela({ tabelaId, clientes, onMudar, podeEditar, carr
         .finally(() => { if (!cancelado) setBuscando(false); });
     }, 250);
     return () => { cancelado = true; clearTimeout(t); };
-  }, [q, aberta, base]);
+  }, [q, aberta, base, tentativa]);
 
   useEffect(() => {
     if (!aberta) return;
@@ -71,8 +73,8 @@ export function ClientesDaTabela({ tabelaId, clientes, onMudar, podeEditar, carr
               className="absolute z-20 left-0 right-0 mt-1 max-h-64 overflow-y-auto bg-white border border-surface-border rounded-lg shadow-card divide-y divide-surface-border"
               data-opcoes-cliente-tabela>
               {buscando && !opcoes.length && <li className="px-3 py-3 text-sm text-ink-subtle">Buscando…</li>}
-              {!buscando && erroBusca && <li role="alert" className="px-3 py-3 text-sm text-atrasado-texto">Não foi possível buscar os clientes.</li>}
-              {!buscando && !erroBusca && !opcoes.length && <li className="px-3 py-3 text-sm text-ink-subtle italic">Nenhum cliente para adicionar.</li>}
+              {!buscando && erroBusca && <li><ErroAoCarregar compacto oque="os clientes" onTentar={() => setTentativa((n) => n + 1)} /></li>}
+              {!buscando && !erroBusca && !opcoes.length && <li>{q.trim() ? <SemResultado compacto busca={q.trim()} onLimpar={() => setQ("")} /> : <PrimeiraVez compacto frase="Nenhum cliente para adicionar." />}</li>}
               {opcoes.map((c) => (
                 <li key={c.id} role="option" aria-selected={false}>
                   <button type="button" onClick={() => adicionar(c)} className="w-full text-left flex items-center gap-2 px-3 min-h-[44px] hover:bg-primary-50" data-opcao-cliente-tabela={c.id}>
@@ -89,7 +91,7 @@ export function ClientesDaTabela({ tabelaId, clientes, onMudar, podeEditar, carr
       )}
 
       {carregando && <p className="text-sm text-ink-subtle py-2">Carregando clientes…</p>}
-      {!carregando && !clientes.length && <p className="text-sm text-ink-subtle italic py-2" data-sem-clientes>Nenhum cliente nesta tabela.</p>}
+      {!carregando && !clientes.length && <PrimeiraVez compacto frase="Nenhum cliente nesta tabela." data-sem-clientes />}
       {!!clientes.length && (
         <ul className="flex flex-wrap gap-1.5" data-lista-clientes-tabela>
           {clientes.map((c) => (

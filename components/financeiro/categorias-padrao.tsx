@@ -8,6 +8,7 @@ import { toast } from "@/components/ui/avisos";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { categoriaSugerida, OPERACOES_PADRAO, type CategoriaPlano, type SecaoOperacao } from "@/lib/financeiro/plano-categorias";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const SECOES: { id: SecaoOperacao; titulo: string; texto: string }[] = [
   { id: "FRIVO", titulo: "Receitas automáticas", texto: "A conta a receber que o Frivo cria sozinho já nasce com esta categoria." },
@@ -26,19 +27,21 @@ export function ConfigurarCategoriasPadrao({ aberto, onFechar, itens, podeEditar
   const [gravados, setGravados] = useState<Record<string, string> | null>(null);
   const [valores, setValores] = useState<Record<string, string>>({});
   const [salvando, setSalvando] = useState(false);
+  const [falhou, setFalhou] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     if (!aberto) return;
-    setGravados(null);
+    setGravados(null); setFalhou(null);
     void (async () => {
-      const r = await fetch("/api/categorias-financeiras/padrao", { cache: "no-store" });
-      const d = await r.json().catch(() => null);
-      if (!r.ok) { toast(d?.erro ?? "Não foi possível carregar as categorias padrão. Tente de novo.", "erro"); return; }
+      const r = await fetch("/api/categorias-financeiras/padrao", { cache: "no-store" }).catch(() => null);
+      const d = await r?.json().catch(() => null);
+      if (!r?.ok) { setFalhou(d?.erro ?? "Sem conexão."); return; }
       const g = (d?.padroes ?? {}) as Record<string, string>;
       setGravados(g);
       setValores(Object.fromEntries(OPERACOES_PADRAO.map((o) => [o.id, g[o.id] ?? categoriaSugerida(o, itens)?.id ?? ""])));
     })();
-  }, [aberto, itens]);
+  }, [aberto, itens, tentativa]);
 
   const mudou = useMemo(() => !!gravados && OPERACOES_PADRAO.some((o) => (valores[o.id] ?? "") !== (gravados[o.id] ?? "")), [gravados, valores]);
 
@@ -68,7 +71,7 @@ export function ConfigurarCategoriasPadrao({ aberto, onFechar, itens, podeEditar
       }
     >
       {!gravados ? (
-        <p className="text-sm text-ink-muted p-4">Carregando…</p>
+        falhou ? <ErroAoCarregar oque="as categorias padrão" motivo={falhou} onTentar={() => setTentativa((n) => n + 1)} /> : <p className="text-sm text-ink-muted p-4">Carregando…</p>
       ) : (
         <div className="space-y-6" data-categorias-padrao>
           {SECOES.map((s) => (

@@ -17,6 +17,7 @@ import { FormField } from "@/components/ui/form-field";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export interface GruposDreModalProps {
   aberto: boolean;
@@ -95,9 +96,7 @@ export function GruposDreModal(p: GruposDreModalProps) {
             <Button onClick={novo} data-novo-grupo-dre><Plus className="w-4 h-4" /> Novo grupo</Button>
           </div>
           {linhas.length === 0 && (
-            <p className="rounded-lg border border-dashed border-surface-border px-4 py-6 text-center text-sm text-ink-muted" data-grupos-dre-vazio>
-              Nenhum grupo ainda. A DRE usa os grupos do plano de categorias.
-            </p>
+            <PrimeiraVez compacto frase="Nenhum grupo cadastrado." texto="A DRE usa os grupos do plano de categorias." data-grupos-dre-vazio />
           )}
           {linhas.map((l) => (
             <section key={l.secao} data-linha-grupos={l.secao}>

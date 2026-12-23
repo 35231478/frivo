@@ -12,6 +12,8 @@ import { neutro } from "@/lib/ui/tokens";
 import { formatarMoeda } from "@/lib/utils";
 import { retangulosEan13 } from "@/lib/produtos/ean";
 import { TAMANHOS_ETIQUETA_PRODUTO, type TamanhoEtiquetaProduto } from "@/lib/produtos/etiqueta";
+import { AcaoVazio } from "@/components/listagem/acao-vazio";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export interface EtiquetaProduto {
   id: string; nome: string; codigo: number | null; preco: number | null; unidade: string;
@@ -42,10 +44,7 @@ export function EtiquetasProdutoClient({ etiquetas, empresa, voltar }: { etiquet
 
   if (!etiquetas.length) {
     return (
-      <div className="max-w-xl mx-auto text-center py-16 px-4" data-sem-etiquetas>
-        <p className="text-ink-muted">Nenhum produto selecionado para a etiqueta.</p>
-        <Link href={voltar} className="text-primary-600 hover:underline text-sm mt-2 inline-block">Voltar para produtos</Link>
-      </div>
+      <PrimeiraVez frase="Nenhum produto selecionado para a etiqueta." acao={<AcaoVazio rotulo="Voltar para produtos" href={voltar} />} data-sem-etiquetas />
     );
   }
 

@@ -22,6 +22,7 @@ import { dataBR, FREQUENCIAS, LABEL_FREQUENCIA, LIMITE_OS_DA_OBRA, type Frequenc
 import type { PreviaEtapa } from "@/lib/projetos/geracao";
 import type { OpcoesProjeto, ProjetoTela } from "@/lib/projetos/servidor";
 import type { OsCandidata, OsDaObraTela } from "@/lib/projetos/os-server";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const numTexto = (v: number | null) => (v === null ? "" : String(v).replace(".", ","));
 /** "1 OS movida", "3 OS movidas" (PRJ-11: sem "(s)") */
@@ -73,9 +74,8 @@ export function ProjetoOs({ projeto, os, opcoes, podeEditar }: { projeto: Projet
       </div>
 
       {!lista.length ? (
-        <div className="card py-10 text-center space-y-1" data-os-vazio>
-          <p className="text-sm font-medium text-ink">Nenhuma OS</p>
-          {podeGerar && !os.length && <p className="text-xs text-ink-muted">Gere as OS a partir das etapas.</p>}
+        <div className="card">
+          {os.length ? <SemResultado frase="Nenhuma OS com este filtro." onLimpar={() => { setEtapa(""); setCanceladas(true); }} data-os-vazio /> : <PrimeiraVez frase="Nenhuma OS gerada." texto={podeGerar ? "Gere as OS a partir das etapas." : undefined} data-os-vazio />}
         </div>
       ) : (
         <ul className="card divide-y divide-surface-border" data-lista-os-obra>
@@ -200,7 +200,7 @@ function GerarOs({ projeto, opcoes, onFechar }: { projeto: ProjetoTela; opcoes: 
           <label className="inline-flex items-center gap-2 text-sm text-ink min-h-[40px]"><input type="checkbox" checked={sabado} onChange={(e) => { setSabado(e.target.checked); setPrevia(null); }} className="w-4 h-4 rounded border-surface-border" data-gerar-sabado /> Sábado</label>
           <label className="inline-flex items-center gap-2 text-sm text-ink min-h-[40px]"><input type="checkbox" checked={domingo} onChange={(e) => { setDomingo(e.target.checked); setPrevia(null); }} className="w-4 h-4 rounded border-surface-border" data-gerar-domingo /> Domingo</label>
         </fieldset>
-        {!linhas.length ? <p className="text-sm text-ink-muted" data-sem-etapas>A obra ainda não tem etapas.</p> : (
+        {!linhas.length ? <PrimeiraVez compacto frase="Nenhuma etapa nesta obra." data-sem-etapas /> : (
           <ul className="space-y-2 max-h-[50vh] overflow-y-auto pr-1">
             {linhas.map((l) => {
               const e = etapaDe(l.id);
@@ -315,17 +315,18 @@ function Reagendar({ projetoId, onFechar }: { projetoId: string; onFechar: () =>
 export function CancelarFuturas({ projeto, onFechar, motivoSugerido }: { projeto: Pick<ProjetoTela, "id" | "etapas">; onFechar: () => void; motivoSugerido?: string }) {
   const router = useRouter();
   const [etapaId, setEtapaId] = useState("");
+  const [falhou, setFalhou] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const [impacto, setImpacto] = useState<{ numero: string; dia: string; etapa: string | null }[] | null>(null);
   const [motivo, setMotivo] = useState(motivoSugerido ?? "");
   const [ocupado, setOcupado] = useState(false);
   const erros = useErrosDoFormulario();
   const url = `/api/projetos/${projeto.id}/os/cancelar`;
   useEffect(() => {
-    setImpacto(null);
+    setImpacto(null); setFalhou(null);
     fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ etapaId: etapaId || null, confirmar: false }) })
-      .then((r) => r.json()).then((d) => (d?.erro ? erros.definirGeral(d.erro) : setImpacto(d.impacto))).catch(() => erros.definirGeral("Sem conexão. Tente de novo."));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url, etapaId]);
+      .then(async (r) => { const d = await r.json().catch(() => null); if (r.ok && d) setImpacto(d.impacto); else setFalhou(d?.erro ?? "Não foi possível carregar."); }).catch(() => setFalhou("Sem conexão."));
+  }, [url, etapaId, tentativa]);
 
   async function cancelar() {
     if (!erros.validar(motivo.trim().length >= 3 ? {} : { motivo: "Informe o motivo (mín. 3 caracteres)." })) return;
@@ -351,7 +352,7 @@ export function CancelarFuturas({ projeto, onFechar, motivoSugerido }: { projeto
               {projeto.etapas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
             </Select>
           </FormField>
-          {!impacto ? <p className="text-sm text-ink-muted">Calculando…</p> : !impacto.length ? <p className="text-sm text-ink" data-cancelar-nada>Nenhuma OS futura que ainda não começou.</p> : (
+          {falhou && !impacto ? <ErroAoCarregar compacto oque="as OS futuras" motivo={falhou} onTentar={() => setTentativa((n) => n + 1)} /> : !impacto ? <p className="text-sm text-ink-muted">Calculando…</p> : !impacto.length ? <PrimeiraVez compacto frase="Nenhuma OS futura que ainda não começou." data-cancelar-nada /> : (
             <div className="text-sm" data-cancelar-impacto>
               <p className="font-semibold text-ink">{impacto.length} {impacto.length === 1 ? "OS sai" : "OS saem"} da agenda</p>
               <ul className="text-ink-muted max-h-48 overflow-y-auto">{impacto.map((x) => <li key={x.numero} className="tabular-nums">{x.numero} · {dataBR(x.dia)}{x.etapa ? ` · ${x.etapa}` : ""}</li>)}</ul>
@@ -378,15 +379,16 @@ export function CancelarFuturas({ projeto, onFechar, motivoSugerido }: { projeto
 function LigarOs({ projeto, onFechar }: { projeto: ProjetoTela; onFechar: () => void }) {
   const router = useRouter();
   const [candidatas, setCandidatas] = useState<OsCandidata[] | null>(null);
+  const [falhou, setFalhou] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const [osId, setOsId] = useState("");
   const [etapaId, setEtapaId] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const erros = useErrosDoFormulario();
   useEffect(() => {
     fetch(`/api/projetos/${projeto.id}/os/candidatas`)
-      .then((r) => r.json()).then((d) => (d?.erro ? erros.definirGeral(d.erro) : setCandidatas(d.os))).catch(() => erros.definirGeral("Sem conexão. Tente de novo."));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projeto.id]);
+      .then(async (r) => { const d = await r.json().catch(() => null); if (r.ok && d) setCandidatas(d.os); else setFalhou(d?.erro ?? "Não foi possível carregar."); }).catch(() => setFalhou("Sem conexão."));
+  }, [projeto.id, tentativa]);
   const opcoesOs = (candidatas ?? []).map((c) => ({
     value: c.id, label: [c.numero, LABELS_STATUS_OS[c.status] ?? c.status, `aberta em ${dataBR(c.aberta)}`, c.local].filter(Boolean).join(" · "),
     atributos: { "data-os-candidata": c.numero },
@@ -410,8 +412,9 @@ function LigarOs({ projeto, onFechar }: { projeto: ProjetoTela; onFechar: () => 
         <div ref={erros.ref} className="space-y-4" data-ligar-os>
           {erros.temErros && <ResumoDeErros />}
           <FormField label="OS do cliente" required name="numero">
-            {!candidatas ? <p className="text-sm text-ink-muted">Carregando…</p>
-              : !candidatas.length ? <p className="text-sm text-ink-muted" data-sem-candidatas>Nenhuma OS deste cliente fora de obra.</p>
+            {falhou && !candidatas ? <ErroAoCarregar compacto oque="as OS do cliente" motivo={falhou} onTentar={() => { setFalhou(null); setTentativa((n) => n + 1); }} />
+              : !candidatas ? <p className="text-sm text-ink-muted">Carregando…</p>
+              : !candidatas.length ? <PrimeiraVez compacto frase="Nenhuma OS deste cliente fora de obra." data-sem-candidatas />
               : <BuscaSelect value={osId} onChange={(v) => { setOsId(v); erros.limpar("numero"); }} options={opcoesOs} placeholder="Escolha a OS" rotulo="OS do cliente" atributos={{ "data-campo-os": true }} />}
           </FormField>
           <FormField label="Etapa" name="etapaId">

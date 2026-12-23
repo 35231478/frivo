@@ -34,6 +34,7 @@ import { semSinalDeAtencao } from "@/lib/reembolso/sinais";
 import { ROTULO_QUANDO, type QuandoTipo } from "@/lib/reembolso/config";
 import { gruposDoSeletor, previaDespesaEmpresa, type ContaDaEmpresa } from "@/lib/financeiro/despesa-campo-conta";
 import type { DespesaEscritorio, DespesaExcluida, SituacoesDespesas } from "@/lib/execucao/despesas";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 type Filtro = StatusDespesa | "TODAS" | "EXCLUIDAS";
 /** FIN-90: as situações viram os cards de cima (o padrão das listas do Financeiro), com a quantidade e o valor */
@@ -231,10 +232,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
       )}
 
       {erroLista && (
-        <div className="rounded-card bg-white border border-surface-border p-6 flex flex-col items-center gap-3 text-center" data-despesas-erro>
-          <p role="alert" className="text-sm text-atrasado-texto">{erroLista}</p>
-          <Button variant="secondary" onClick={() => void carregar()} data-tentar-de-novo>Tentar de novo</Button>
-        </div>
+        <div className="rounded-card bg-white border border-surface-border"><ErroAoCarregar oque="as despesas" motivo={erroLista} onTentar={() => void carregar()} data-despesas-erro /></div>
       )}
       {lista === null && !erroLista && <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>}
       {lista && filtro === "EXCLUIDAS" && (excluidas.length ? (
@@ -249,11 +247,11 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
             </li>
           ))}
         </ul>
-      ) : <p className="rounded-card bg-white border border-surface-border p-6 text-sm text-ink-muted text-center" data-vazio>Nenhuma despesa excluída nos últimos 90 dias.</p>)}
+      ) : <PrimeiraVez frase="Nenhuma despesa excluída nos últimos 90 dias." data-vazio />)}
       {lista && !lista.length && filtro !== "EXCLUIDAS" && (
-        <p className="rounded-card bg-white border border-surface-border p-6 text-sm text-ink-muted text-center" data-vazio>
-          {filtrosAtivos ? "Nenhuma despesa com estes filtros." : filtro === "PENDENTE" ? "Nenhuma despesa esperando aprovação." : "Nenhuma despesa."}
-        </p>
+        filtrosAtivos
+          ? <SemResultado frase="Nenhuma despesa com estes filtros." onLimpar={() => navegar(Object.fromEntries(["periodo", "ref", "de", "ate", "os", "colaborador", "categoria", "sinal"].map((k) => [k, null])))} data-vazio />
+          : <PrimeiraVez frase={filtro === "PENDENTE" ? "Nenhuma despesa esperando aprovação." : "Nenhuma despesa."} data-vazio />
       )}
       {lista && lista.length > 0 && (
         <ul className="space-y-2">

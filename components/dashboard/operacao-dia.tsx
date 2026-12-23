@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
-import { Painel, Vazio } from "@/components/dashboard/ui";
+import { Painel } from "@/components/dashboard/ui";
 import { COR_SITUACAO, ROTULO_SITUACAO, estiloSituacao } from "@/lib/operacao/situacao";
 import {
   concluidasDoDia, contagemPorSituacao, diaAnterior, diaSeguinte, faixasDoDia, fimPrevisto, hrefCalendarioDia, hrefPainelDia,
@@ -9,6 +9,7 @@ import {
 } from "@/lib/dashboard/operacao-dia";
 import { horaBR } from "@/lib/fuso";
 import type { DadosBloco } from "@/lib/dashboard/visao-geral-server";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /**
  * "Operação do dia" do Painel operacional (o Início do Field): à esquerda, o dia com as setas, "X de Y atividades
@@ -91,7 +92,7 @@ export function SecaoOperacao({ d, verCalendario }: { d: DadosBloco["operacao"];
         </div>
 
         <div className="min-w-0" data-lista-dia>
-          {faixas.length === 0 ? <Vazio>Nenhuma atividade neste dia.</Vazio> : (
+          {faixas.length === 0 ? <PrimeiraVez compacto frase="Nenhuma atividade neste dia." /> : (
             <div className="max-h-[26rem] overflow-y-auto -mr-2 pr-2 space-y-4">
               {faixas.map((f) => (
                 <div key={f.rotulo} data-faixa={f.rotulo}>

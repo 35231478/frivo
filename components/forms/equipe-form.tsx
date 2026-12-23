@@ -12,6 +12,7 @@ import { FormField, FormSection } from "@/components/ui/form-field";
 import { Modal } from "@/components/ui/modal";
 import { AlertCircle, AlertTriangle, Check, Search, Trash2, Truck, Upload } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 interface VeiculoOpt { id: string; placa: string; modelo: string; equipe: { id: string; nome: string } | null; inativo: boolean }
 
@@ -144,7 +145,7 @@ export function EquipeForm({ initialData, voltarPara = "/colaboradores?equipes=1
         <FormSection title="Veículos">
           <FormField label="Veículos da equipe" dica="Marque todos os veículos que ficam com esta equipe.">
             {veiculos.length === 0 ? (
-              <p className="text-sm text-ink-subtle">Nenhum veículo cadastrado.</p>
+              <PrimeiraVez compacto frase="Nenhum veículo cadastrado." />
             ) : (
               <>
               {/* Frota grande: pesquisa por placa ou modelo (os marcados contam à parte, para não sumirem de vista) */}
@@ -157,7 +158,7 @@ export function EquipeForm({ initialData, voltarPara = "/colaboradores?equipes=1
                   <span className="text-xs text-ink-muted" data-veiculos-marcados>{veiculoIds.length === 1 ? "1 marcado" : `${veiculoIds.length} marcados`}</span>
                 </div>
               )}
-              {veiculosVisiveis.length === 0 && <p className="text-sm text-ink-subtle" data-veiculos-sem-resultado>Nenhum veículo com “{buscaVeiculo.trim()}”.</p>}
+              {veiculosVisiveis.length === 0 && <SemResultado compacto busca={buscaVeiculo.trim()} rotulo="Limpar pesquisa" onLimpar={() => setBuscaVeiculo("")} data-veiculos-sem-resultado />}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" data-veiculos-equipe>
                 {veiculosVisiveis.map((v) => {
                   const sel = veiculoIds.includes(v.id);

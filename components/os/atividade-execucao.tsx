@@ -4,7 +4,6 @@ import { confirmar } from "@/components/ui/avisos";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
   ArrowLeft, QrCode, X, CircleCheck, AlertCircle, Loader2, HardDrive, ListPlus, Lock, ClipboardCheck,
@@ -18,6 +17,7 @@ import { ModalConcluirComRetorno, buscarOfertaRetorno, textoRetornoCombinado } f
 import type { OfertaRetorno } from "@/lib/retornos/ao-concluir";
 import type { ProximaManutencao } from "@/lib/retornos/regras";
 import { completo, faltasEquipamento, paraPendencia, textoFaltas, verificarConclusao, type DispensaEquipamento, type ResultadoConclusao, type StatusItem } from "@/lib/execucao/pendencias";
+import { PrimeiraVez, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 interface Props {
   osId: string;
@@ -69,11 +69,13 @@ export function AtividadeExecucao({ osId, atividadeId, titulo, osNumero, tipoOs 
   const [pendencias, setPendencias] = useState<Pendencias | null>(null);
   const [concluindo, setConcluindo] = useState(false);
   const [ofertaRetorno, setOfertaRetorno] = useState<OfertaRetorno | null>(null);
+  const [falhou, setFalhou] = useState(false);
   const primeiraCarga = useRef(true);
 
   const carregar = useCallback(async () => {
-    const r = await fetch(`${base}/execucao`);
-    if (!r.ok) { setMensagem({ tipo: "erro", texto: "Não foi possível carregar a execução." }); return; }
+    setFalhou(false);
+    const r = await fetch(`${base}/execucao`).catch(() => null);
+    if (!r?.ok) { setFalhou(true); return; }
     const d: ExecucaoTela = await r.json();
     setExec(d);
     if (primeiraCarga.current) {
@@ -256,7 +258,8 @@ export function AtividadeExecucao({ osId, atividadeId, titulo, osNumero, tipoOs 
       )}
 
       {!exec ? (
-        <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-ink-subtle" /></div>
+        falhou ? <ErroAoCarregar oque="a execução" onTentar={() => void carregar()} />
+        : <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-ink-subtle" /></div>
       ) : (
         <>
           {somenteLeitura && (
@@ -293,13 +296,8 @@ export function AtividadeExecucao({ osId, atividadeId, titulo, osNumero, tipoOs 
           </div>
 
           {exec.equipamentos.length === 0 ? (
-            <p className="text-sm text-ink-muted text-center py-8 flex flex-col items-center gap-2 bg-white rounded-card border border-dashed border-surface-border" data-sem-equipamentos>
-              <HardDrive className="w-6 h-6 text-ink-subtle" />
-              Nenhum equipamento nesta atividade.
-              {!somenteLeitura && (exec.conclusao.dispensa
-                ? <span className="text-xs text-ink-muted px-6">{exec.conclusao.dispensa.texto}</span>
-                : <span className="text-xs text-ink-muted px-6">Leia o QR Code do equipamento ou escolha na lista. Para concluir, é preciso ao menos 1 equipamento atendido.</span>)}
-            </p>
+            <PrimeiraVez icone={HardDrive} frase="Nenhum equipamento nesta atividade."
+              texto={somenteLeitura ? undefined : exec.conclusao.dispensa ? exec.conclusao.dispensa.texto : "Leia o QR Code do equipamento ou escolha na lista. Para concluir, é preciso ao menos 1 equipamento atendido."} data-sem-equipamentos />
           ) : (
             <div className="space-y-3">
               {exec.equipamentos.map((e) => (

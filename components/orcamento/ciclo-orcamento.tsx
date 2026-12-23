@@ -3,6 +3,7 @@ import { cn, formatarData } from "@/lib/utils";
 import {
   CLASSE_ETAPA, LABELS_ETAPA, ROTULO_EVENTO, etapaCiclo, marcosCiclo, type EtapaCiclo, type OrcamentoCiclo,
 } from "@/lib/orcamentos/ciclo";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export interface EventoLinha {
   id: string;
@@ -90,7 +91,7 @@ export function CicloOrcamento({ orcamento, eventos, agora = new Date() }: { orc
       <div>
         <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-2">Linha do tempo</p>
         {eventos.length === 0 ? (
-          <p className="text-sm text-ink-muted" data-sem-eventos>Nenhum envio registrado ainda.</p>
+          <PrimeiraVez compacto frase="Nenhum envio registrado." data-sem-eventos />
         ) : (
           <ul className="space-y-2" data-linha-do-tempo>
             {eventos.map((ev) => {

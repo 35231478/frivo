@@ -2,9 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Camera, ChevronDown, Download, Eye, FileText, ImagePlus, Search, LayoutGrid, Loader2, Paperclip, Pencil, Trash2, Upload, Wrench, AlertTriangle,
-} from "lucide-react";
+import { Camera, ChevronDown, Download, Eye, FileText, ImagePlus, Search, LayoutGrid, Loader2, Pencil, Trash2, Upload, Wrench, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
@@ -23,6 +21,7 @@ import { Dica } from "@/components/ui/dica";
 import { RecolhidoFrivo } from "@/components/os/ficha/geral-field";
 import { ANEXOS_MAX, cartoesDeAnexos, filtrarAnexos, tituloAnexos, totalDeAnexos, type AceiteComAssinatura, type CartaoAnexo } from "@/lib/os/ficha/anexos-field";
 import { TITULO_APP } from "@/lib/colaborador/app";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 const ACCEPT_DOCUMENTO = ".pdf,.doc,.docx,.xls,.xlsx";
 
@@ -192,10 +191,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
           <span className="text-xs text-ink-muted">({galeria.documentos.length})</span>
         </div>
         {galeria.documentos.length === 0 ? (
-          <p className="text-sm text-ink-muted rounded-lg border border-dashed border-surface-border px-4 py-4 flex items-center gap-2" data-documentos-vazio>
-            <Paperclip className="w-4 h-4 shrink-0 text-ink-subtle" aria-hidden="true" />
-            Nenhum documento. Laudos, ART, notas e planilhas (PDF, DOC, XLS) entram aqui — sem precisar de equipamento.
-          </p>
+          <PrimeiraVez compacto frase="Nenhum documento nesta OS." texto="Laudos, ART, notas e planilhas (PDF, DOC, XLS) entram aqui, sem precisar de equipamento." data-documentos-vazio />
         ) : (
           <ul className="divide-y divide-surface-linha rounded-lg border border-surface-border bg-white">
             {galeria.documentos.map((d) => (
@@ -311,9 +307,7 @@ function SecaoFotos({ secao: s, podeEditar, onAbrir, onAdicionar, onExcluir, onE
         )}
       </div>
       {s.fotos.length === 0 ? (
-        <p className="px-4 py-3 text-sm text-ink-subtle" data-secao-vazia>
-          {s.geral ? "Nenhuma foto geral (fachada, quadro elétrico, área de trabalho…)." : "Nenhuma foto deste equipamento ainda."}
-        </p>
+        <PrimeiraVez compacto frase={s.geral ? "Nenhuma foto geral." : "Nenhuma foto deste equipamento."} texto={s.geral ? "Fachada, quadro elétrico, área de trabalho." : undefined} data-secao-vazia />
       ) : (
         <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 p-3 sm:p-4">
           {s.fotos.map((f, i) => {
@@ -590,9 +584,9 @@ function ListaDeAnexos({ galeria, aceite, podeEditar, enviandoDoc, onFoto, onDoc
         Até {ANEXOS_MAX} anexos por OS. Fotos até 3 MB (JPG, PNG, WEBP ou HEIC) e documentos até 5 MB (PDF, DOC ou XLS).
       </p>
       {visiveis.length === 0 ? (
-        <p className="text-sm text-ink-muted rounded-lg border border-dashed border-surface-border px-4 py-6 text-center" data-anexos-vazio>
-          {cartoes.length ? "Nenhum anexo com essa busca." : "Nenhum anexo nesta OS. As fotos da execução entram aqui sozinhas."}
-        </p>
+        cartoes.length
+          ? <SemResultado busca={busca.trim()} onLimpar={() => setBusca("")} data-anexos-vazio />
+          : <PrimeiraVez frase="Nenhum anexo nesta OS." texto="As fotos da execução entram aqui sozinhas." data-anexos-vazio />
       ) : (
         <ul className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4" data-grade-anexos>
           {visiveis.map((c) => <li key={c.chave}><CartaoDeAnexo c={c} onAbrirFoto={onAbrirFoto} /></li>)}

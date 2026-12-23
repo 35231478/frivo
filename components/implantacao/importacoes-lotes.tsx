@@ -12,6 +12,7 @@ import { IMPORTACOES, type EntidadeImportacao } from "@/lib/importacao/entidades
 import { CADASTROS_DO_LOTE, resumoContagens, ROTULO_SITUACAO, situacaoDoLote } from "@/lib/importacao/lotes-regras";
 import type { ItemDesfazer, LoteLista, PreviaDesfazer } from "@/lib/importacao/lotes";
 import { ENTIDADE_FOTOS, NOME_FOTOS } from "@/lib/importacao/fotos-equipamentos-regras";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 const nomePlanilha = (e: string) => {
   const p = e === ENTIDADE_FOTOS ? NOME_FOTOS.plural : IMPORTACOES[e as EntidadeImportacao]?.plural ?? e;
@@ -106,7 +107,7 @@ export function ImportacoesLotes({ lotes, compacto = false }: {
         </div>
       )}
       {lotes.length === 0 ? (
-        <p className="text-sm text-ink-muted" data-lotes-vazio>Nenhuma importação ainda.</p>
+        <PrimeiraVez frase="Nenhuma importação feita." data-lotes-vazio />
       ) : (
         <ul className="divide-y divide-surface-border -mx-1">
           {lotes.map((l) => {

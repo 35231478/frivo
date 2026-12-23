@@ -23,6 +23,7 @@ import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { somarDiasIso } from "@/lib/os/sugestao-prazo";
 import { LABELS_PRIORIDADE } from "@/lib/utils";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 /** Os campos PRÓPRIOS da OS que vão pelo PUT (o dia e a hora vão pelo PATCH do reagendar). */
 const CAMPOS = ["responsavelId", "prazoExecucao", "prioridade", "descricao", "observacoes", "quantidadePrevista", "tipoOsId"] as const;
@@ -311,7 +312,7 @@ export function EditarOs({
                 </li>
               ))}
             </ul>
-          ) : <p className="text-ink-muted">Nenhum equipamento vinculado.</p>}
+          ) : <PrimeiraVez compacto frase="Nenhum equipamento vinculado." />}
         </div>
 
         {/* A25: quantos equipamentos a OS deve atender (o aviso de previsto x vinculado fica no Resumo da OS) */}

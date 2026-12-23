@@ -7,6 +7,7 @@ import { Select } from "@/components/ui/select";
 import { rotuloMes } from "@/lib/financeiro/relacao-contas";
 import { nomeDoZip } from "@/lib/contador/pacote";
 import type { AvisoFechamento } from "@/lib/contador/fechamento";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /** O que vai no arquivo do mês (curto: a lista completa está no LEIA-ME de dentro do ZIP) */
 const CONTEUDO = [
@@ -21,6 +22,7 @@ const CONTEUDO = [
 export function ConferenciaFechamento({ mes, inicial }: { mes: string; inicial?: { mes: string; avisos: AvisoFechamento[] } }) {
   const [dados, setDados] = useState(inicial ?? null);
   const [erro, setErro] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     if (dados?.mes === mes) return;
     let vivo = true;
@@ -30,9 +32,9 @@ export function ConferenciaFechamento({ mes, inicial }: { mes: string; inicial?:
       .then((d) => { if (vivo) setDados(d); })
       .catch(() => { if (vivo) setErro(true); });
     return () => { vivo = false; };
-  }, [mes, dados?.mes]);
+  }, [mes, dados?.mes, tentativa]);
 
-  if (erro) return <p className="text-sm text-ink-muted" data-conferencia-erro>Não foi possível conferir o mês agora.</p>;
+  if (erro) return <ErroAoCarregar compacto oque="a conferência do mês" onTentar={() => setTentativa((n) => n + 1)} data-conferencia-erro />;
   if (!dados || dados.mes !== mes) return <p className="text-sm text-ink-muted" role="status">Conferindo o mês…</p>;
   if (!dados.avisos.length) {
     return (

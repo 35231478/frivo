@@ -6,9 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
 import { cn, formatarData } from "@/lib/utils";
-import { Camera, ChevronRight, Eye, Pencil, QrCode, Sheet, FileUp,
-  Building2, MapPin, ShieldAlert, ShieldX, CheckCircle2, CalendarCheck, Thermometer, PowerOff, AlertTriangle,
-} from "lucide-react";
+import { Camera, ChevronRight, Eye, Pencil, QrCode, Sheet, FileUp, Building2, MapPin, ShieldAlert, ShieldX, CheckCircle2, CalendarCheck, PowerOff, AlertTriangle } from "lucide-react";
 import type { OpcaoBusca } from "@/components/ui/busca-select";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
@@ -30,6 +28,7 @@ import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
 import { FiltroBusca, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 export type EquipLinha = {
   id: string;
@@ -152,12 +151,9 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
         {itens.length === 0 ? (
           <div className="bg-white border border-surface-border rounded-card overflow-hidden">
             <BarraDaLista esquerda={contadoresUi} />
-            <div className="text-center py-16">
-              <Thermometer className="w-10 h-10 text-ink-subtle mx-auto mb-3" />
-              <p className="text-ink font-medium">{filtrosAtivos ? "Nenhum equipamento encontrado" : "Nenhum equipamento cadastrado"}</p>
-              {filtrosAtivos && <button onClick={limpar} className="mt-4 text-sm font-medium text-primary-600 hover:text-primary-700">Limpar filtros</button>}
-              {!filtrosAtivos && podeCriar && <div className="mt-3"><AcaoVazio rotulo="Novo equipamento" href={hrefNovoEquipamento(f)} /></div>}
-            </div>
+            {filtrosAtivos
+              ? <SemResultado busca={f.q} onLimpar={limpar} />
+              : <PrimeiraVez frase="Nenhum equipamento cadastrado." acao={podeCriar && <AcaoVazio rotulo="Novo equipamento" href={hrefNovoEquipamento(f)} />} />}
           </div>
         ) : (
           <>

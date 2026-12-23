@@ -3,7 +3,7 @@
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
-import { CampoBusca, ListaVazia, Paginacao, SelectFiltro, sugerirPorUrl } from "@/components/listagem/listagem-ui";
+import { CampoBusca, Paginacao, SelectFiltro, sugerirPorUrl } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
 import { Dica } from "@/components/ui/dica";
@@ -24,6 +24,7 @@ import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-li
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { progressoDaVigencia, textoRestante } from "@/lib/contratos/termino";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 interface ContratoView {
   id: string; numero: string; cliente: string; clienteLogo: string | null; periodicidade: string; valorMensal: number | null;
@@ -163,11 +164,9 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
         <div className={cn("transition-opacity", pendente && "opacity-60")} aria-busy={pendente}>
         {contratos.length === 0 ? (
           <div className="pb-2">
-            <ListaVazia mensagem="Nenhum contrato encontrado" busca={buscaLocal || undefined} onLimpar={limpar}
-              acao={podeCriar && filtrosAtivos === 0 ? <AcaoVazio rotulo="Novo contrato" href="/contratos/novo" /> : undefined} />
-            {filtrosAtivos > 0 && !buscaLocal && (
-              <p className="text-center -mt-1"><button type="button" onClick={limpar} className="text-sm text-primary-600 hover:underline">Limpar filtros</button></p>
-            )}
+            {filtrosAtivos > 0 || buscaLocal
+              ? <SemResultado busca={buscaLocal} onLimpar={limpar} />
+              : <PrimeiraVez frase="Nenhum contrato cadastrado." acao={podeCriar && <AcaoVazio rotulo="Novo contrato" href="/contratos/novo" />} />}
           </div>
         ) : (<>
         {/* Celular: os contadores e um cartão por contrato */}

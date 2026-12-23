@@ -16,6 +16,7 @@ import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { GraficoMensal } from "@/components/relatorios/grafico-mensal";
 import { Dica } from "@/components/ui/dica";
 import { VisoesCentros } from "@/components/financeiro/centros-lancamentos-view";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface CentrosAnaliseViewProps {
   periodo: PeriodoTela;
@@ -93,7 +94,7 @@ export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
       </div>
 
       {vazio ? (
-        <div className="card px-3 py-8 text-sm text-ink-muted text-center" data-vazio>Nenhuma conta com valor neste período.</div>
+        <div className="card"><SemResultado periodo frase="Nenhuma conta com valor neste período." data-vazio /></div>
       ) : (
         <>
           <section className="card py-3" data-grafico-centros>

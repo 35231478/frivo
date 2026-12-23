@@ -10,6 +10,7 @@ import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-ca
 import { BarraFiltros } from "@/components/listagem/barra-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface HistoricoViewProps {
   linhas: LinhaHistorico[];
@@ -61,9 +62,7 @@ export function HistoricoView(p: HistoricoViewProps) {
 
       <div className="card overflow-hidden">
         {linhas.length === 0 ? (
-          <p className="text-sm text-ink-muted text-center py-10" data-lista-vazia>
-            {p.q ? "Nenhuma ação com esta busca no período" : "Nenhuma ação no período"}
-          </p>
+          p.q ? <SemResultado busca={p.q} onLimpar={() => setBusca("")} /> : <SemResultado periodo frase="Nenhuma ação no período." />
         ) : (
           <TabelaPro
             tela="historico-financeiro"

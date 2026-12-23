@@ -14,6 +14,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface SituacaoOrcamentosViewProps extends Omit<SituacaoOrcamentos, "etapa"> {
   periodo: PeriodoTela;
@@ -61,7 +62,7 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
       </div>
 
       {p.total.quantidade === 0 ? (
-        <div className="card px-3 py-6 text-sm text-ink-muted text-center" data-vazio>Nenhum orçamento criado no período.</div>
+        <div className="card"><SemResultado periodo frase="Nenhum orçamento criado no período." data-vazio /></div>
       ) : (
         <>
           <div className="card overflow-hidden" data-etapas-orcamentos>
@@ -117,7 +118,7 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
               <span className="text-xs text-ink-muted">{plural(p.orcamentos.length)}</span>
             </div>
             {p.orcamentos.length === 0 ? (
-              <p className="px-3 py-6 text-sm text-ink-muted text-center">Nenhum orçamento nesta etapa.</p>
+              <SemResultado compacto frase="Nenhum orçamento nesta etapa." />
             ) : (
               <div className="overflow-x-auto">
                 <table className="min-w-full text-sm">

@@ -11,6 +11,7 @@ import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { GraficoMensal } from "@/components/relatorios/grafico-mensal";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 export interface ComprasViewProps extends ComprasPorCategoria {
   periodo: PeriodoTela;
@@ -45,7 +46,7 @@ export function ComprasView(p: ComprasViewProps) {
       </div>
 
       {p.linhas.length === 0 ? (
-        <div className="card px-3 py-8 text-sm text-ink-muted text-center" data-vazio>Nenhuma compra no período.</div>
+        <div className="card"><SemResultado periodo frase="Nenhuma compra no período." data-vazio /></div>
       ) : (
         <>
           <section className="card py-3" data-grafico-compras>

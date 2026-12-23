@@ -52,6 +52,7 @@ import { EntregaModal, ProjetoEntrega } from "@/components/projetos/projeto-entr
 import { SugestaoObra } from "@/components/projetos/sugestao-obra";
 import type { SugestaoTela } from "@/lib/projetos/sugestao-server";
 import { ProjetoAditivos } from "@/components/projetos/projeto-aditivos";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export const ABAS_PROJETO = ["resumo", "etapas", "contrato", "aditivos", "custo", "materiais", "os", "diario", "entrega", "documentos", "financeiro", "medicoes", "historico"] as const;
 
@@ -334,7 +335,7 @@ function Resumo({ projeto, os, irPara, resultado, medicoes, custoReal, comparaca
               </li>
             ))}
           </ul>
-        ) : <p className="text-sm text-ink-muted" data-sem-proximas>Nenhuma OS agendada</p>}
+        ) : <PrimeiraVez compacto frase="Nenhuma OS agendada." data-sem-proximas />}
       </section>
       <section className="card p-4 space-y-2" data-bloco-atrasadas>
         <h2 className="text-sm font-semibold text-ink">OS atrasadas</h2>
@@ -344,7 +345,7 @@ function Resumo({ projeto, os, irPara, resultado, medicoes, custoReal, comparaca
             <ul className="text-sm space-y-0.5">{atrasadas.slice(0, 5).map((o) => <li key={o.vinculoId}><Link href={`/ordens/${o.osId}`} className="text-acento hover:underline tabular-nums">{o.numero}</Link> <span className="text-ink-muted">{dataBR(o.dia)}</span></li>)}</ul>
             {atrasadas.length > 5 && <button type="button" className="text-xs text-acento hover:underline" onClick={() => irPara("os")}>Ver todas</button>}
           </>
-        ) : <p className="text-sm text-ink-muted" data-sem-atrasadas>Nenhuma</p>}
+        ) : <PrimeiraVez compacto frase="Nenhuma atrasada." data-sem-atrasadas />}
       </section>
       <section className="card p-4 lg:col-span-3">
         {motivoVisivel && (
@@ -377,7 +378,7 @@ const SITUACOES_COM_ANDAMENTO: readonly Situacao[] = ["APROVADO", "EM_EXECUCAO",
 /* ───────── Histórico ───────── */
 
 function Historico({ projeto }: { projeto: Projeto }) {
-  if (!projeto.historico.length) return <p className="text-sm text-ink-muted py-8 text-center" data-historico-vazio>Nenhum registro.</p>;
+  if (!projeto.historico.length) return <PrimeiraVez compacto frase="Nenhum registro." data-historico-vazio />;
   return (
     <ol className="card divide-y divide-surface-border" data-historico>
       {projeto.historico.map((h) => (

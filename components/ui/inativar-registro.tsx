@@ -12,6 +12,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { Acao } from "@/lib/permissoes";
 import { entidadeENome, textoInativar as textoPadraoInativar, textoReativar as textoPadraoReativar } from "@/lib/cadastros/regras-arquivar";
 import { AVISO_SEM_USO, soAvisoSemUso } from "@/lib/cadastros/impacto-textos";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 /**
  * Botão "Inativar / Reativar" com confirmação, para cadastros com soft-delete
@@ -76,6 +77,7 @@ export function InativarRegistro({
   const [aberto, setAberto] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState("");
+  const [falhaVinculos, setFalhaVinculos] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [impacto, setImpacto] = useState<{ bloqueio: string | null; avisos: string[]; usuarioVinculado?: { id: string; nome: string; email: string } | null } | null>(null);
   // Colaborador que também é usuário: inativar o login junto (mesma regra de Configurações › Usuários)
@@ -95,15 +97,15 @@ export function InativarRegistro({
 
   async function abrir(e?: React.MouseEvent) {
     e?.preventDefault(); e?.stopPropagation();
-    setAberto(true); setErro(""); setMotivo(""); setImpacto(null); setInativarUsuario(false);
+    setAberto(true); setErro(""); setFalhaVinculos(null); setMotivo(""); setImpacto(null); setInativarUsuario(false);
     if (!ativo) return;
     setChecando(true);
     try {
       const res = await fetch(`${url}/impacto`, { cache: "no-store" });
       const d = await res.json().catch(() => null);
       if (res.ok && d) setImpacto(d);
-      else setErro(d?.erro ?? "Não foi possível verificar os vínculos. Tente de novo.");
-    } catch { setErro("Sem conexão. Tente de novo."); } finally { setChecando(false); }
+      else setFalhaVinculos(d?.erro ?? "Não foi possível carregar.");
+    } catch { setFalhaVinculos("Sem conexão."); } finally { setChecando(false); }
   }
 
   async function confirmar() {
@@ -189,6 +191,7 @@ export function InativarRegistro({
             </label>
           )}
 
+          {falhaVinculos && <ErroAoCarregar compacto oque="os vínculos" motivo={falhaVinculos} onTentar={() => void abrir()} />}
           {erro && (
             <div className="flex items-start gap-2 text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> <span>{erro}</span>

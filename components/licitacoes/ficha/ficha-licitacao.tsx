@@ -9,7 +9,6 @@ import { Tabs } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/avisos";
-import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { FormLicitacao, valorParaCampo } from "@/components/licitacoes/form-licitacao";
 import { FormEtapa } from "@/components/licitacoes/acoes-licitacao";
 import { LeituraLicitacao } from "@/components/licitacoes/leitura-licitacao";
@@ -23,6 +22,7 @@ import { AbaHabilitacao } from "@/components/licitacoes/ficha/aba-habilitacao";
 import { AbaPlanilha } from "@/components/licitacoes/ficha/aba-planilha";
 import { AbaDisputa } from "@/components/licitacoes/ficha/aba-disputa";
 import { AbaExecucao } from "@/components/licitacoes/ficha/aba-execucao";
+import { ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const TOM_ETAPA: Record<string, TomStatus> = { GANHA: "ok", PERDIDA: "atrasado", DESISTIDA: "previsto" };
 const ABAS = ["resumo", "edital", "habilitacao", "planilha", "disputa", "execucao"] as const;
@@ -115,7 +115,7 @@ export function FichaLicitacaoTela({ id, abaInicial, podeEditar, temIA, podeCria
     return r;
   };
 
-  if (erro) return <ErroAoCarregar mensagem={erro} onTentar={() => void recarregar()} />;
+  if (erro) return <ErroAoCarregar oque="a licitação" motivo={erro} onTentar={() => void recarregar()} />;
   if (!f) return <p className="py-10 text-center text-sm text-ink-muted" role="status" data-carregando-ficha>Carregando a licitação</p>;
   const l = f.licitacao;
   const ganha = l.etapa === "GANHA";

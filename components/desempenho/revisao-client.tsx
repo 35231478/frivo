@@ -11,7 +11,6 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Modal } from "@/components/ui/modal";
-import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { Select } from "@/components/ui/select";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,6 +21,7 @@ import {
 } from "@/lib/desempenho/regras";
 import type { ListaDePenalidades, PenalidadeNaLista } from "@/lib/desempenho/penalidades-server";
 import { CabecalhoDesempenho, Erro, JSON_HEADERS, type PodeDesempenho } from "./comum";
+import { PrimeiraVez, SemResultado, ErroAoCarregar } from "@/components/ui/sem-dado";
 
 const TOM_SITUACAO: Record<SituacaoPenalidade, TomStatus> = { A_REVISAR: "atencao", CONTA: "atrasado", NAO_CONTA: "previsto" };
 const TOM_TIPO: Record<TipoPenalidade, TomStatus> = { RETORNO: "acento", RESSALVA: "atencao", RECLAMACAO: "previsto" };
@@ -98,10 +98,10 @@ export function RevisaoDesempenho({ pode }: { pode: PodeDesempenho }) {
             <option value="">Todas</option>
           </Select>
         </div>
-        {erro && <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border-b border-atrasado/20 px-4 py-2" data-erro-revisao>{erro}</p>}
-        {!dados ? (!erro && <p className="text-sm text-ink-muted px-4 py-6 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>)
-          : !dados.ativo ? <ListaVazia mensagem="O Desempenho ainda não foi configurado nesta empresa." />
-          : dados.itens.length === 0 ? <ListaVazia mensagem={filtro === "A_REVISAR" ? "Nada esperando revisão." : "Nenhum item nesta situação."} />
+        {dados && erro && <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro border-b border-atrasado/20 px-4 py-2" data-erro-revisao>{erro}</p>}
+        {!dados ? (erro ? <ErroAoCarregar oque="a revisão" motivo={erro} onTentar={() => void carregar(filtro)} data-erro-revisao /> : <p className="text-sm text-ink-muted px-4 py-6 flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>)
+          : !dados.ativo ? <PrimeiraVez frase="Desempenho não configurado nesta empresa." texto="A configuração fica em Desempenho › Configuração." />
+          : dados.itens.length === 0 ? filtro === "A_REVISAR" ? <PrimeiraVez icone={CheckCircle2} frase="Nada esperando revisão." /> : filtro === "" ? <PrimeiraVez frase="Nenhum item registrado." /> : <SemResultado frase="Nenhum item nesta situação." onLimpar={() => setFiltro("")} rotulo="Ver todas" />
           : (
             <ul className="divide-y divide-surface-border" data-lista-revisao>
               {dados.itens.map((p) => (

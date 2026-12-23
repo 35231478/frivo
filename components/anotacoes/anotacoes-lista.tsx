@@ -9,11 +9,10 @@ import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
-import {
-  IMAGENS_MAX, ROTULO_STATUS, STATUS_ANOTACAO, exportarMarkdown, type StatusAnotacao,
-} from "@/lib/anotacoes/regras";
+import { IMAGENS_MAX, ROTULO_STATUS, exportarMarkdown, type StatusAnotacao } from "@/lib/anotacoes/regras";
 import { anexarNaAnotacao, urlDaImagem } from "@/lib/anotacoes/imagem-cliente";
 import { BotaoAnexarImagem, MiniaturasAnotacao } from "@/components/anotacoes/imagens";
+import { PrimeiraVez, SemResultado } from "@/components/ui/sem-dado";
 
 /**
  * MINHAS ANOTAÇÕES — a lista, agrupada por TELA (é a chave normalizada: /ordens/:id?aba=materiais,
@@ -174,8 +173,10 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
       </div>
 
       {!grupos.length ? (
-        <div className="bg-white rounded-card border border-dashed border-surface-border p-10 text-center" data-lista-vazia>
-          <p className="text-sm text-ink-muted">Nenhuma anotação neste filtro.</p>
+        <div className="bg-white rounded-card border border-surface-border">
+          {anotacoes.length === 0
+            ? <PrimeiraVez frase="Nenhuma anotação registrada." />
+            : <SemResultado frase="Nenhuma anotação nesta situação." onLimpar={() => setFiltro("todas")} rotulo="Ver todas" />}
         </div>
       ) : (
         grupos.map(([tela, itens]) => (

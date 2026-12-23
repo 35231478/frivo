@@ -13,6 +13,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { SemResultado } from "@/components/ui/sem-dado";
 
 type Giro = ReturnType<typeof giroEAbc>;
 export interface GiroAbcViewProps extends Giro {
@@ -61,7 +62,7 @@ export function GiroAbcView(p: GiroAbcViewProps) {
       </div>
 
       {linhas.length === 0 ? (
-        <div className="card px-3 py-8 text-sm text-ink-muted text-center" data-vazio>Nenhum produto com saldo ou movimento no período.</div>
+        <div className="card"><SemResultado periodo frase="Nenhum produto com saldo ou movimento no período." data-vazio /></div>
       ) : (
         <section className="card overflow-hidden" data-tabela-giro>
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">

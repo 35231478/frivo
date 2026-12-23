@@ -26,6 +26,7 @@ import { GavetaOsCalendario, diaDoCartao } from "@/components/calendario/gaveta-
 import { ROTULO_SEM_HORARIO, textoDaHora } from "@/lib/calendario/grid";
 import { rotuloEquipe } from "@/lib/atividade-equipe";
 import { rotuloDaOs } from "@/lib/os/rotulo";
+import { PrimeiraVez } from "@/components/ui/sem-dado";
 
 export interface CardOs {
   /** Chave única do card (OS + dia): uma OS com visitas em dias diferentes gera um card por dia. */
@@ -780,7 +781,7 @@ function ModalDia({
     <Modal aberto onFechar={onClose} titulo={diaPorExtenso(dateKey)} tamanho="sm">
         <p className="-mt-2 mb-3 text-xs text-ink-muted" data-total-dia>{eventos.length} {eventos.length === 1 ? "ordem de serviço" : "ordens de serviço"}</p>
         <div className="space-y-2" data-lista-dia>
-          {eventos.length === 0 && <p className="text-sm text-ink-subtle text-center py-6">Nenhuma OS neste dia.</p>}
+          {eventos.length === 0 && <PrimeiraVez compacto frase="Nenhuma OS neste dia." />}
           {/* Agenda (anotação do Edione, 07/12): primeiro as com hora; depois o grupo "A definir horário" */}
           {(() => { const { comHora, aDefinir } = separarPorHorario(eventos); return [...comHora, ...aDefinir]; })().map((card, i, todos) => (
             <div key={card.chave} className="space-y-2">
