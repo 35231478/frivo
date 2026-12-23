@@ -29,6 +29,19 @@ function optanteSimplesDe(v: unknown): boolean | null {
   return null;
 }
 
+/** CNAE da consulta (número ou "43.22-3-02") → 7 dígitos, com o zero da frente; "" = não veio */
+function cnaeDe(v: unknown): string {
+  const d = String(v ?? "").replace(/\D/g, "");
+  return d.length >= 6 && d.length <= 7 && Number(d) > 0 ? d.padStart(7, "0") : "";
+}
+
+/** Data de abertura (AAAA-MM-DD ou DD/MM/AAAA) → AAAA-MM-DD; "" = não veio */
+function diaDe(v: unknown): string {
+  const t = String(v ?? "").trim();
+  const br = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t);
+  return br ? `${br[3]}-${br[2]}-${br[1]}` : /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0, 10) : "";
+}
+
 async function consultarBrasilApi(cnpj: string) {
   const res = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`, {
     headers: {
@@ -57,6 +70,8 @@ async function consultarBrasilApi(cnpj: string) {
     estado: data.uf ?? "",
     cep: formatarCep(data.cep),
     optanteSimples: optanteSimplesDe(data.opcao_pelo_simples),
+    cnae: cnaeDe(data.cnae_fiscal),
+    dataAbertura: diaDe(data.data_inicio_atividade),
   };
 }
 
@@ -86,6 +101,8 @@ async function consultarReceitaWs(cnpj: string) {
     estado: data.uf ?? "",
     cep: formatarCep(data.cep),
     optanteSimples: optanteSimplesDe(data.simples?.optante),
+    cnae: cnaeDe(data.atividade_principal?.[0]?.code),
+    dataAbertura: diaDe(data.abertura),
   };
 }
 

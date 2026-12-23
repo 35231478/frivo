@@ -42,7 +42,7 @@ export function TabelasPrecoTela() {
           return fim ? <span className="tabular-nums">{dataBR(fim)}</span> : <span className="text-ink-muted">Indefinida</span>;
         }
         if (col === "regraPercentual") {
-          const regra = regraDaTabela({ regraPercentual: t.regraPercentual, regraAplicaEm: t.regraAplicaEm as string | null });
+          const regra = regraDaTabela({ regraPercentual: t.regraPercentual, regraValor: t.regraValor, regraAplicaEm: t.regraAplicaEm as string | null });
           if (!regra) return <span className="text-ink-muted" data-regra-tabela>Manual</span>;
           const [pct, onde] = metodoDeAjuste(regra).split(" em ");
           return <span className="inline-flex flex-col" data-regra-tabela title={metodoDeAjuste(regra)}><span className="tabular-nums">{pct}</span><span className="text-xs text-ink-subtle truncate">{onde}</span></span>;

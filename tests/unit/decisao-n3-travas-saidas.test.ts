@@ -137,8 +137,8 @@ describe("N3 — trava da localização obrigatória: Sincronização e Sair", (
     await abrirApp({ config: { exigirLocalizacao: true, rastrearLocalizacao: true } });
     await clicar($("[data-trava-sair]"));
     await ate(() => !!$("[data-confirmacao]"), "a pergunta");
-    expect(texto($("[data-confirmacao]"))).toContain("Sair com gravações no aparelho?");
-    expect(texto($("[data-confirmacao]"))).toContain("Há 1 gravação no aparelho");
+    expect(texto($("[data-confirmacao]"))).toContain("Sair com gravações no celular?");
+    expect(texto($("[data-confirmacao]"))).toContain("Há 1 gravação no celular");
     await clicar($("[data-confirmar-nao]"));
     expect(signOut).not.toHaveBeenCalled();
     await clicar($("[data-trava-sair]"));

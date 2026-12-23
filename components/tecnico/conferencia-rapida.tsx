@@ -251,7 +251,7 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
           <div className="space-y-3" data-escolha-equipamento>
             {x.equipamentos.length || outrosDaUnidade.length ? (
               <SeletorEquipamento
-                secoes={[{ rotulo: "Nesta OS", equipamentos: x.equipamentos.map((e) => e.equipamento) }, { rotulo: "Outros da unidade", equipamentos: outrosDaUnidade }]}
+                secoes={[{ rotulo: "Nesta OS", equipamentos: x.equipamentos.map((e) => e.equipamento) }, { rotulo: "Outros do local", equipamentos: outrosDaUnidade }]}
                 qrDe={(id) => r.equipamentosUnidade.find((u) => u.id === id)?.qr?.codigo}
                 onEscolher={(id) => { const g = escolher; setEscolher(null); void resolver(g, { tipo: "equipamento", equipamentoId: id, por: "tecnico" }); }} />
             ) : <p className="text-sm text-ink-muted">Nenhum equipamento neste local: cadastre pelo “Etiquetar novo”.</p>}

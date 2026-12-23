@@ -78,7 +78,8 @@ describe.skipIf(!URL_PG)("Números que saem do sistema: orçamentos e contratos 
     await prisma.orcamento.update({ where: { id: r.json.id }, data: { validadeEm: civil(validade) } });
     return r.json.id as string;
   };
-  const enviar = (id: string) => prisma.orcamento.update({ where: { id }, data: { status: "ENVIADO", enviadoEm: new Date() } });
+  // O banco grava criadoEm pela hora real; aqui segue o relógio do teste, senão a lista do mês sai vazia a partir de janeiro
+  const enviar = (id: string) => prisma.orcamento.update({ where: { id }, data: { status: "ENVIADO", enviadoEm: new Date(), criadoEm: new Date() } });
 
   beforeAll(async () => {
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=12`;

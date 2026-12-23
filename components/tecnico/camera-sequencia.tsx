@@ -210,7 +210,7 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite, onde,
 
   async function apagar(t: Tirada) {
     if (!t.desfazer) return;
-    try { await t.desfazer(); } catch { toast("A foto não pôde ser apagada. Tente de novo.", "erro"); return; }
+    try { await t.desfazer(); } catch { toast("A foto não pôde ser excluída. Tente de novo.", "erro"); return; }
     setTiradas((ts) => ts.filter((x) => x.id !== t.id));
     setEscolhida(null);
     toast(MSG_FOTO_APAGADA);

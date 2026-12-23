@@ -1,10 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import { Bot, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ConversaFrivoIA, type EstadoIA } from "@/components/ia/conversa-frivo-ia";
+import { FalhaAoCarregar } from "@/components/ui/falha-ao-carregar";
+import type { ConversaFrivoIA as Conversa, EstadoIA } from "@/components/ia/conversa-frivo-ia";
+
+/**
+ * Abertura no celular: a conversa (leitura de documento, XML da NF-e, cartões de proposta...) só baixa quando o painel
+ * abre, ou um pouco antes (dedo ou mouse no ícone). Antes ela vinha no JavaScript de todas as telas do painel
+ */
+const carregarConversa = () => import("@/components/ia/conversa-frivo-ia");
+const preCarregar = () => { carregarConversa().catch(() => {}); };
+const ConversaFrivoIA = dynamic<ComponentProps<typeof Conversa>>(() => carregarConversa().then((m) => m.ConversaFrivoIA, () => FalhaAoCarregar), {
+  ssr: false,
+  loading: () => <div className="flex-1" aria-busy="true" data-conversa-carregando />,
+});
 
 /**
  * Painel de chat do Frivo IA (aberto pelo ícone no topo). Só pergunta e mostra respostas: a IA lê dados
@@ -48,7 +61,7 @@ export function FrivoIA() {
 
   return (
     <>
-      <button type="button" onClick={() => setAberto(true)} data-acao="abrir-frivo-ia"
+      <button type="button" onClick={() => setAberto(true)} onPointerEnter={preCarregar} onFocus={preCarregar} data-acao="abrir-frivo-ia"
         title="Frivo IA" aria-label="Frivo IA" aria-haspopup="dialog" aria-expanded={aberto}
         className={cn("p-2 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt transition-colors", aberto && "text-primary-600 bg-surface-alt")}>
         <Bot className="w-5 h-5" aria-hidden />
