@@ -4,7 +4,7 @@ import { Dica } from "@/components/ui/dica";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { cn, formatarMoeda, LABELS_STATUS_MEDICAO } from "@/lib/utils";
 import {
-  numeroFatura, percentualDoTotal, ROTULO_STATUS_FATURAMENTO, rotuloParcial, statusFaturamento,
+  numeroFatura, percentualDoTotal, ROTULO_STATUS_FATURAMENTO, rotuloParcial, rotuloStatusMedicao, statusFaturamento,
   type FaturamentoOrigem,
 } from "@/lib/faturamento/fatura";
 
@@ -53,7 +53,7 @@ export function HistoricoFaturas({ f, podeVer = true, atualId }: { f: Faturament
             <span className="font-mono text-ink" data-rotulo-fatura>Fatura {numeroFatura(x.numero)}</span>
             {parte && <span className="text-xs text-ink-muted" data-parte>{parte}</span>}
             {atual && <span className="text-[11px] font-medium text-primary-700" data-fatura-atual>Esta venda</span>}
-            <StatusPill tom={TOM_MEDICAO[x.status] ?? "previsto"} tamanho="sm">{LABELS_STATUS_MEDICAO[x.status] ?? x.status}</StatusPill>
+            <StatusPill tom={TOM_MEDICAO[x.status] ?? "previsto"} tamanho="sm">{rotuloStatusMedicao({ status: x.status, avulsa: true }, LABELS_STATUS_MEDICAO)}</StatusPill>
             {x.nfNumero && <span className="text-xs text-ink-muted" data-nf>NF {x.nfNumero}</span>}
             <span className="ml-auto tabular-nums font-medium text-ink" data-valor-fatura>{formatarMoeda(x.valor)}</span>
             {podeVer && !atual && (

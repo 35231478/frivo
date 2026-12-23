@@ -7,7 +7,7 @@ import { vinculosDaOs } from "@/lib/os/ficha/vinculos-field";
 import { totalDeAnexos } from "@/lib/os/ficha/anexos-field";
 import { OsSeparacao, materiaisDaOs } from "@/components/os/os-separacao";
 import { PainelConferir } from "@/components/os/conferir/painel-conferir";
-import { conferirEFaturar } from "@/lib/os/painel-conferir";
+import { conferirEFaturar, faturadaPorInteiro } from "@/lib/os/painel-conferir";
 import { produtosForaDaSeparacao, resumoSeparacao } from "@/lib/estoque/separacao";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { OsAdicionais } from "@/components/os/os-adicionais";
@@ -408,7 +408,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
           {/* Parte 5c: o painel Conferir (o que foi lançado e o que vai para a fatura, numa lista só), logo abaixo */}
           {conferindo && (
             <PainelConferir ref={conferirRef} os={os} verValores={verValores} podeEditar={pode("ordens", "editar")}
-              faturarJunto={conferirEFaturar({ conferir: pode("ordens", "conferirMateriais"), faturar: temFinanceiro && pode("financeiro", "medicoes"), concluir: pode("ordens", "concluir") }, { contrato: !!os.contrato, nadaACobrar: !!os.nadaACobrar })}
+              faturarJunto={conferirEFaturar({ conferir: pode("ordens", "conferirMateriais"), faturar: temFinanceiro && pode("financeiro", "medicoes"), concluir: pode("ordens", "concluir") }, { contrato: !!os.contrato, nadaACobrar: !!os.nadaACobrar, faturada: faturadaPorInteiro(os) })}
               onFechar={() => setConferindo(false)} onMudou={() => { setVersaoMateriais((v) => v + 1); router.refresh(); }}
               onDecidir={() => irAoDestino({ tipo: "bloco", bloco: "adicionais" })} />
           )}

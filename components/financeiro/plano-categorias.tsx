@@ -16,6 +16,8 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { usePodeCriar } from "@/components/ui/select-cadastro-rapido";
 import { permissaoCriarCadastro, permissaoEditarCadastro } from "@/components/cadastros/seletor-cadastro";
 import { ConfigurarCategoriasPadrao } from "@/components/financeiro/categorias-padrao";
+import { BaixarPlanilha } from "@/components/importacao/baixar-planilha";
+import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
 import { CADASTROS } from "@/lib/cadastros/registro";
 import { corDado } from "@/lib/ui/tokens";
 import { cn } from "@/lib/utils";
@@ -175,6 +177,8 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
           <CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar categorias…" rotulo="Pesquisar categorias pelo nome ou pelo número do grupo" />
         </div>
         <div className="flex flex-wrap sm:flex-nowrap gap-2 sm:ml-auto shrink-0">
+          <BaixarPlanilha entidade="categorias-financeiras" className="flex-1 sm:flex-none" />
+          {podeCriar && <ImportarPlanilha entidade="categorias-financeiras" onConcluido={() => void carregar()} className="flex-1 sm:flex-none" />}
           <Button variant="secondary" onClick={() => setPadraoAberto(true)} className="flex-1 sm:flex-none" data-configurar-padrao>
             <Settings2 className="w-4 h-4" /> Configurar categorias padrão
           </Button>
