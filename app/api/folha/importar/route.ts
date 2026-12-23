@@ -4,6 +4,8 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { ErroPlanilha, MAX_BYTES_PLANILHA, lerPlanilha } from "@/lib/folha/planilha";
+import { horasParaGravar } from "@/lib/folha/horas-mes";
+import type { Regime } from "@/lib/folha/calculo";
 import { analisarPlanilha, chaveNome, funcaoPeloCargo, type LinhaImportada } from "@/lib/folha/importacao";
 import { conferirEmailsDoLoginNaFolha } from "@/lib/folha/email-login-server";
 import { textoComErros } from "@/lib/importacao/erro-linha";
@@ -18,12 +20,17 @@ import type { Permissoes } from "@/lib/permissoes";
 
 export const maxDuration = 60;
 
-function dadosFolha(d: LinhaImportada) {
+type FolhaDeAntes = { regime: string; horasMes: number; diasMes: number | null } | null;
+
+function dadosFolha(d: LinhaImportada, antes: FolhaDeAntes) {
   // Só o que veio preenchido (ao atualizar, vazio = mantém o que já estava)
   const f: Record<string, unknown> = { regime: d.regime };
   const campos = ["valorDiaria", "diasMes", "horasMes", "adicionalTipo", "adicionalPercent", "adicionalValor", "horasExtrasValor",
     "valeTransporte", "descontaVt", "valeAlimentacao", "planoSaude", "outrosBeneficios", "descontos"] as const;
   for (const c of campos) if (d[c] !== undefined) f[c] = d[c];
+  // Sem as horas na planilha: diarista = dias × 8 h; os demais, 220 h. As horas digitadas antes na ficha ficam
+  const horas = horasParaGravar(d, antes && { ...antes, regime: antes.regime as Regime });
+  if (horas !== undefined) f.horasMes = horas;
   return f;
 }
 
@@ -40,7 +47,7 @@ export async function POST(req: NextRequest) {
   const atualizarExistentes = form.get("atualizar") === "1";
 
   const [existentes, cargos, equipes] = await Promise.all([
-    prisma.tecnico.findMany({ where: { empresaId }, select: { id: true, cpf: true, nome: true } }),
+    prisma.tecnico.findMany({ where: { empresaId }, select: { id: true, cpf: true, nome: true, folha: { select: { regime: true, horasMes: true, diasMes: true } } } }),
     prisma.cargo.findMany({ where: { empresaId }, select: { id: true, nome: true } }),
     prisma.equipe.findMany({ where: { empresaId, status: "ATIVA" }, select: { id: true, nome: true } }),
   ]);
@@ -77,11 +84,12 @@ export async function POST(req: NextRequest) {
         const c = await tx.cargo.create({ data: { empresaId, nome } });
         idCargo.set(chaveNome(nome), c.id);
       }
+      const folhaDe = new Map(existentes.map((e) => [e.id, e.folha]));
       let criados = 0, atualizados = 0;
       for (const l of gravar) {
         const d = l.dados!;
         const cargoId = d.cargo ? idCargo.get(chaveNome(d.cargo)) : undefined;
-        const folha = dadosFolha(d);
+        const folha = dadosFolha(d, l.status === "atualizar" ? folhaDe.get(l.existenteId!) ?? null : null);
         if (l.status === "novo") {
           const tipo = funcaoPeloCargo(d.cargo);
           await tx.tecnico.create({
