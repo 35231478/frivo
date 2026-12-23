@@ -66,6 +66,21 @@ export const cobraAParte = (modo: ModoMateriaisCampo | null | undefined) => modo
  */
 export const materialTemCaminhoProprio = (modo: ModoMateriaisCampo | null | undefined) => modo === "JUNTO_FATURA" || modo === "A_PARTE";
 
+/** O contrato, no que decide o caminho do material de campo */
+export interface ContratoDoMaterial { materiaisCampo?: string | null; materiaisCampoDesde?: Date | null }
+/**
+ * Este item da OS é cobrado pelo caminho próprio do contrato (fatura do mês ou fatura dos materiais), e por isso não
+ * entra na medição da OS nem na consolidação. O material conferido antes de o contrato escolher a opção fica como sempre
+ * foi (o caminho próprio não o leva: é o mesmo corte de `whereConferido`), e o que não é material de campo nunca sai.
+ */
+export function materialPeloContrato(
+  item: { materialCampoId?: string | null; conferirCampo?: boolean; conferidoCampoEm?: Date | null }, contrato: ContratoDoMaterial | null | undefined,
+): boolean {
+  if (!item.materialCampoId || !contrato || !materialTemCaminhoProprio(contrato.materiaisCampo as ModoMateriaisCampo | null)) return false;
+  if (item.conferirCampo || !contrato.materiaisCampoDesde) return true;
+  return !!item.conferidoCampoEm && item.conferidoCampoEm >= contrato.materiaisCampoDesde;
+}
+
 export interface MaterialConferido {
   itemId: string; osId: string; osNumero: string; descricao: string; produtoId: string | null;
   quantidade: number; valorUnitario: number; valorTotal: number;

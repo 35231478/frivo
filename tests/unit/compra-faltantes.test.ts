@@ -44,6 +44,17 @@ describe("faltantesDoOrcamento", () => {
     expect(r.find((f) => f.produtoId === "cap")).toMatchObject({ falta: 4, solicitado: 2.5, aSolicitar: 1.5, pedidos: [{ id: "p1", numero: "PCI-1", status: "COTANDO" }] });
     expect(r.find((f) => f.produtoId === "tubo")).toMatchObject({ solicitado: 0, aSolicitar: 3, pedidos: [] });
   });
+  it("o que já saiu para este orçamento abate a necessidade; o déficit de outras OS não entra quando está tudo reservado", () => {
+    const f = (disponivel: number, reservado: number, usado: number) =>
+      faltantesDoOrcamento(new Map([["cap", 4]]), [P("cap", disponivel)], [], new Map([["cap", { reservado, usado }]]))[0]?.falta ?? 0;
+    expect(f(0, 4, 0)).toBe(0);
+    expect(f(0, 0, 4)).toBe(0);
+    expect(f(-7, 0, 4)).toBe(0);
+    expect(f(0, 1, 1)).toBe(2);
+    expect(f(-2, 4, 0)).toBe(2);
+    expect(f(-9, 4, 0)).toBe(4);
+    expect(f(-9, 5, 0)).toBe(4);
+  });
   it("pedido além do que falta: a solicitar é 0 (nunca negativo)", () => {
     const r = faltantesDoOrcamento(new Map([["cap", 3]]), [P("cap", 0)], [{ id: "p1", numero: "PCI-1", status: "SOLICITADO", itens: [{ produtoId: "cap", quantidade: 10 }] }]);
     expect(r[0]).toMatchObject({ falta: 3, solicitado: 10, aSolicitar: 0 });

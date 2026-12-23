@@ -173,6 +173,20 @@ describe("central da OS (números-chave, pagamento, o que falta)", () => {
   });
 });
 
+describe("o que falta faturar na OS de contrato e de garantia", () => {
+  const os = (extra: Partial<OsCentralEntrada>): OsCentralEntrada => ({
+    status: "CONCLUIDA", statusManual: true, previsaoConclusao: null, prazoExecucao: null, dataConclusao: null, contratoId: "ct",
+    atividades: [], itensOrcamento: [], orcamentos: [], medicoes: [], ...extra,
+  } as OsCentralEntrada);
+  const faltas = (extra: Partial<OsCentralEntrada>) => centralDaOs(os(extra)).falta.filter((f) => f.chave.startsWith("faturar")).map((f) => [f.chave, f.aba]);
+  it("sem nada a medir não pede a medição; o material à parte pede o Faturar materiais, na aba Produtos; garantia não pede nada", () => {
+    expect(faltas({})).toEqual([["faturar", "financeiro"]]);
+    expect(faltas({ nadaACobrar: true })).toEqual([]);
+    expect(faltas({ nadaACobrar: true, materiaisAFaturar: 2 })).toEqual([["faturar-materiais", "produtos"]]);
+    expect(faltas({ contratoId: null, emGarantia: true, nadaACobrar: true })).toEqual([]);
+  });
+});
+
 describe("as abas da OS (eram as seções e, antes, as abas da central)", () => {
   it("os links antigos (?aba=prazos, formularios, orcamentos…) abrem a aba que as absorveu (os casos em os-ficha-secoes.test)", () => {
     expect([undefined, "resumo", "geral", "historico", "prazos", "formularios", "atividades", "orcamentos", "orcamento", "compras", "anexos", "financeiro", "conversa", "xyz"].map((a) => destinoDoLink(a).aba))

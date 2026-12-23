@@ -18,6 +18,7 @@ import { ErroCobrancaMedicao, cobrarMedicaoNaTransacao, gerarContaReceberDaMedic
 import { ErroConta, parcelarConta } from "@/lib/financeiro/parcelas-server";
 import { dividirEmParcelas, MAX_PARCELAS } from "@/lib/financeiro/parcelas";
 import { faturamentoDaOrigem, itensFaturaveisDaOs, travarOrigens } from "@/lib/faturamento-os";
+import { msgCobradoPelaObra, obrasQueCobram } from "@/lib/projetos/obra-que-cobra-server";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { chaveDiaCivil, chaveHojeBR, partesBR } from "@/lib/fuso";
 import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
@@ -229,6 +230,9 @@ export async function faturarOrcamento(p: { empresaId: string; usuarioId: string
   if (fat.saldo <= 0 && fat.ultima) return { tipo: "existente", fatura: { id: fat.ultima.id, numero: fat.ultima.numero } };
   const motivo = motivoNaoFaturarOrcamento(orc);
   if (motivo) return { tipo: "bloqueado", erro: motivo };
+  // O orçamento virou obra e ela já lançou a cobrança: faturar aqui cobraria o cliente duas vezes
+  const obra = (await obrasQueCobram(p.empresaId, [orc.id])).get(orc.id);
+  if (obra) return { tipo: "bloqueado", erro: msgCobradoPelaObra(obra.numero) };
   // O cliente exige o pedido dele e o orçamento ainda não tem (nem foi liberado): não fatura (lib/pedido-cliente)
   const semPedido = await travaFaturarOrcamento(p.empresaId, orc.id);
   if (semPedido) return { tipo: "bloqueado", erro: semPedido };
@@ -251,7 +255,7 @@ export async function faturarOrcamento(p: { empresaId: string; usuarioId: string
 export async function faturarOs(p: { empresaId: string; usuarioId: string; osId: string; parcelamento?: ParcelamentoFaturar | null; parcial?: PedidoParcial | null }): Promise<ResultadoFaturar> {
   const os = await prisma.ordemServico.findFirst({
     where: { id: p.osId, empresaId: p.empresaId },
-    select: { id: true, numero: true, status: true, contratoId: true, emGarantia: true, clienteId: true, descricao: true, vendedorId: true, orcamentoOrigem: { select: { vendedorId: true, dataVenda: true, categoriaId: true, centroCustoId: true, contaBancariaId: true, formaPagamento: true, observacaoPagamento: true } }, cliente: { select: { diaFaturamento: true } }, pedidoCliente: { select: { numero: true } } },
+    select: { id: true, numero: true, status: true, contratoId: true, emGarantia: true, clienteId: true, descricao: true, vendedorId: true, orcamentoOrigemId: true, orcamentoOrigem: { select: { vendedorId: true, dataVenda: true, categoriaId: true, centroCustoId: true, contaBancariaId: true, formaPagamento: true, observacaoPagamento: true } }, cliente: { select: { diaFaturamento: true } }, pedidoCliente: { select: { numero: true } } },
   });
   if (!os) return { tipo: "nao-encontrado" };
   const { itens, adicionais } = await itensFaturaveisDaOs(os.id);
@@ -263,6 +267,8 @@ export async function faturarOs(p: { empresaId: string; usuarioId: string; osId:
   if (fat.saldo <= 0 && fat.ultima) return { tipo: "existente", fatura: { id: fat.ultima.id, numero: fat.ultima.numero } };
   const motivo = motivoNaoFaturarOs(os);
   if (motivo) return { tipo: "bloqueado", erro: motivo };
+  const obra = os.orcamentoOrigemId ? (await obrasQueCobram(p.empresaId, [os.orcamentoOrigemId])).get(os.orcamentoOrigemId) : null;
+  if (obra) return { tipo: "bloqueado", erro: msgCobradoPelaObra(obra.numero) };
   // O cliente exige o pedido dele e a OS ainda não tem (nem foi liberada): não fatura (lib/pedido-cliente)
   const semPedido = await travaFaturarOs(p.empresaId, os.id);
   if (semPedido) return { tipo: "bloqueado", erro: semPedido };

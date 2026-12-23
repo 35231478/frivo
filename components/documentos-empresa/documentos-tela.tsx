@@ -1,5 +1,6 @@
 "use client";
 
+import { semAcento } from "@/lib/listagem";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ExternalLink, FileText, Pencil, RefreshCw, Settings2, Trash2 } from "lucide-react";
@@ -63,8 +64,8 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
   useEffect(() => { void carregar(); }, [carregar]);
 
   const filtrados = useMemo(() => {
-    const t = texto.trim().toLowerCase();
-    return (dados?.documentos ?? []).filter((d) => !t || d.nome.toLowerCase().includes(t) || (d.numero ?? "").toLowerCase().includes(t) || (d.responsavelNome ?? "").toLowerCase().includes(t));
+    const t = semAcento(texto);
+    return (dados?.documentos ?? []).filter((d) => !t || [d.nome, d.numero ?? "", d.responsavelNome ?? ""].some((x) => semAcento(x).includes(t)));
   }, [dados, texto]);
   // Os tipos que quase todo edital pede e ainda não estão cadastrados
   const faltam = useMemo(() => {

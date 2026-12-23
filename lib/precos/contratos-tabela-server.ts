@@ -1,3 +1,5 @@
+import { ignorarAcento } from "@/lib/busca-sem-acento";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { LIMITE_BUSCA_CONTRATOS, type ContratoDaTabela } from "@/lib/precos/contratos-tabela";
 
@@ -31,7 +33,7 @@ export async function contratosDaTabela(empresaId: string, tabelaId: string): Pr
 export async function buscarContratosParaTabela(empresaId: string, q: string): Promise<ContratoDaTabela[]> {
   const termo = q.trim();
   const linhas = await prisma.contrato.findMany({
-    where: {
+    where: await ignorarAcento<Prisma.ContratoWhereInput>("Contrato", empresaId, {
       empresaId, status: "ATIVO",
       ...(termo && {
         OR: [
@@ -40,7 +42,7 @@ export async function buscarContratosParaTabela(empresaId: string, q: string): P
           { cliente: { nomeFantasia: { contains: termo, mode: "insensitive" as const } } },
         ],
       }),
-    },
+    }),
     select: SELECT, orderBy: { numero: "asc" }, take: LIMITE_BUSCA_CONTRATOS,
   });
   return linhas.map(paraSaida);

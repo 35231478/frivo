@@ -337,10 +337,11 @@ describe.skipIf(!URL_PG)("empresa grande: os números de antes e de depois são 
     let comAlgo = 0, comPrecoAprovado = 0;
     for (const id of ids) {
       const um = await itensFaturaveisDaOs(id);
-      const { itens, adicionais, executados } = lote.get(id)!;
+      const { itens, adicionais } = lote.get(id)!;
       expect(JSON.stringify({ itens, adicionais }), id).toBe(JSON.stringify(um));
       if (um.itens.length || um.adicionais.length) comAlgo++;
-      if (JSON.stringify(itens) !== JSON.stringify(executados)) comPrecoAprovado++;
+      const lista = new Map((await prisma.osItemOrcamento.findMany({ where: { ordemServicoId: id }, select: { id: true, valorTotal: true } })).map((i: any) => [i.id, Number(i.valorTotal)]));
+      if (itens.some((i) => Number(i.valorTotal) !== lista.get(i.id))) comPrecoAprovado++;
     }
     expect(comAlgo).toBeGreaterThan(100);
     expect(comPrecoAprovado).toBe(12); // as OS dos orçamentos com desconto (o preço mudou de verdade)

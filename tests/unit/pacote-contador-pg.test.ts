@@ -169,6 +169,11 @@ describe.skipIf(!URL_PG)("pacote mensal do contador (PostgreSQL real)", () => {
     expect(z["notas-recebidas/nfe/nfe-1-4800.xml"].toString()).toBe(XML_4800);
     expect(z["notas-recebidas/nfe/nfe-1-4800.pdf"].subarray(0, 5).toString()).toBe("%PDF-");
     expect(z["relatorios/dre-2026-11.pdf"].subarray(0, 5).toString()).toBe("%PDF-");
+    // Caçada 25: as duas planilhas da Relação saem com o valor no formato de número (a do fechamento saía crua)
+    for (const nome of ["contas-a-receber-e-a-pagar", "contas-pagas-e-recebidas"]) {
+      const aba = Object.entries(lerZip(z[`relatorios/${nome}-2026-11.xlsx`])).find(([k]) => k.includes("worksheets/"))![1].toString();
+      expect(aba, nome).toMatch(/<c r="D\d+" s="2"/);
+    }
     const leia = z["LEIA-ME.txt"].toString();
     expect(leia).toContain("Mês: Novembro de 2026");
     expect(leia).toContain("NFS-e emitidas no mês (3)");

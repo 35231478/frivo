@@ -17,7 +17,7 @@ import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/compon
 import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { CampoBusca, ListaVazia, Paginacao, SkeletonLista } from "@/components/listagem/listagem-ui";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
-import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
+import { semAcento, TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import { AbasSituacao, type AbaAtivosInativos } from "@/components/listagem/abas-situacao";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
@@ -253,9 +253,9 @@ export function TelaFormularios() {
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
-  const q = busca.trim().toLowerCase();
+  const q = semAcento(busca);
   const daAba = aba === "inativos" ? inativos : formularios;
-  const filtrados = useMemo(() => (daAba ?? []).filter((f) => (!q || f.nome.toLowerCase().includes(q))
+  const filtrados = useMemo(() => (daAba ?? []).filter((f) => (!q || semAcento(f.nome).includes(q))
     && (!filtroVisibilidade || (f.visibilidade ?? "PUBLICO") === filtroVisibilidade)
     && dentroDoPeriodo(f.criadoEm, filtroCriacao) && dentroDoPeriodo(f.atualizadoEm, filtroAtualizacao)), [daAba, q, filtroVisibilidade, filtroCriacao, filtroAtualizacao]);
   const comFiltro = !!q || !!filtroVisibilidade || !!filtroCriacao || !!filtroAtualizacao;

@@ -1,3 +1,4 @@
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { idsNoEscopo } from "@/lib/escopo/proprios-server";
 import { gravarFrete, linhaDoFrete, NumeroEmUso, numeroEscolhido } from "@/lib/orcamentos/frete-e-numero-server";
 import { prepararEscolha } from "@/lib/clientes/escolha-server";
@@ -63,7 +64,7 @@ export async function GET(req: NextRequest) {
   }
 
   const orcamentos = await prisma.orcamento.findMany({
-    where: comEscopo(where, filtroOrcamentos(session.user)), // COM-1: "Ver só os próprios"
+    where: comEscopo(await ignorarAcento("Orcamento", empresaId, where), filtroOrcamentos(session.user)), // COM-1: "Ver só os próprios"
     include: {
       cliente: { select: { id: true, nome: true, nomeFantasia: true } },
       _count: { select: { ordensServico: true } },

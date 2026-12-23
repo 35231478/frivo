@@ -1,5 +1,6 @@
 "use client";
 
+import { semAcento } from "@/lib/listagem";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -41,7 +42,7 @@ export function SeletorContas({ contas, escolhidas, navegar, titulo = "Conta" }:
   const rotulo = todas ? "Selecionar todas"
     : escolhidas.length === 1 ? opcoes.find((o) => o.id === escolhidas[0])?.nome ?? "1 conta"
     : escolhidas.length === 0 ? "Nenhuma conta" : `${escolhidas.length} contas`;
-  const visiveis = opcoes.filter((o) => o.nome.toLowerCase().includes(busca.trim().toLowerCase()));
+  const visiveis = opcoes.filter((o) => semAcento(o.nome).includes(semAcento(busca)));
   const marcarTodas = marcadas.size === opcoes.length;
   const alternar = (id: string) => setMarcadas((m) => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const aplicar = () => {

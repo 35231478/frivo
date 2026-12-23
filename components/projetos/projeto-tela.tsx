@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { StatusPill } from "@/components/ui/status-pill";
 import { MenuAcoes, ItemMenu, SeparadorMenu } from "@/components/ui/menu-acoes";
-import { InativarRegistro } from "@/components/ui/inativar-registro";
+import { AvisosImpacto, InativarRegistro } from "@/components/ui/inativar-registro";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -22,7 +22,7 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { numeroDigitado, type ErrosDeCampo } from "@/lib/forms/erros";
 import { formatarMoeda } from "@/lib/utils";
 import {
-  dataBR, hojeISO, labelAcao, LABEL_SITUACAO, MSG_AVANCO, MSG_MOTIVO_AVANCO, MSG_MOTIVO_OBRIGATORIO, prazoDaObra, rotuloTransicao,
+  avisoContasDaObra, dataBR, hojeISO, labelAcao, LABEL_SITUACAO, MSG_AVANCO, MSG_MOTIVO_AVANCO, MSG_MOTIVO_OBRIGATORIO, prazoDaObra, rotuloTransicao,
   SITUACOES_COM_MOTIVO, somaDosPesos, textoPercentual, textoPrazo, TOM_SITUACAO, TRANSICOES, type Situacao,
 } from "@/lib/projetos/regras";
 import type { OpcoesProjeto, ProjetoTela as Projeto } from "@/lib/projetos/servidor";
@@ -408,6 +408,8 @@ function MudarSituacao({ projeto, para, onFechar, aoMudar }: { projeto: Projeto;
   const encerra = para === "CANCELADO" || para === "ENTREGUE";
   const nFuturas = useContagemFuturas(encerra ? urlFuturasDaObra(projeto.id) : null);
   const [cancelarOs, setCancelarOs] = useState(true);
+  // As contas da obra não saem com ela: quem cancela sabe antes
+  const nContas = useContagemFuturas(para === "CANCELADO" ? `/api/projetos/${projeto.id}/situacao` : null, "contas");
 
   async function confirmar() {
     if (pedeMotivo && !erros.validar(motivo.trim() ? {} : { motivo: MSG_MOTIVO_OBRIGATORIO })) return;
@@ -432,6 +434,7 @@ function MudarSituacao({ projeto, para, onFechar, aoMudar }: { projeto: Projeto;
         <div ref={erros.ref} className="space-y-4" data-mudar-situacao={para}>
           {erros.temErros && <ResumoDeErros />}
           <p className="text-sm text-ink">{LABEL_SITUACAO[projeto.situacao]} → <strong>{LABEL_SITUACAO[para]}</strong></p>
+          {!!nContas && <AvisosImpacto avisos={[avisoContasDaObra(nContas)]} />}
           <FormField label="Motivo" required={pedeMotivo} name="motivo">
             <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={1000} placeholder={pedeMotivo ? "" : "Opcional"} data-motivo-situacao-campo />
           </FormField>

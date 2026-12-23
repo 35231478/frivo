@@ -1,3 +1,4 @@
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MapPin } from "lucide-react";
@@ -50,7 +51,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
     medicoes ? medicoes.then((pm) => (filtroMedicao === "emitir" ? pm.aEmitir : [...new Set(pm.aguardando.map((a) => a.projetoId))])) : null,
     soComAlerta ? lerAlertas() : null,
   ]);
-  const base = whereProjetos(empresaId, f, hoje);
+  const base = await ignorarAcento("Projeto", empresaId, whereProjetos(empresaId, f, hoje));
   const ids = [idsMedicao, alertasDoFiltro ? [...alertasDoFiltro.keys()] : null].filter((x): x is string[] => !!x);
   const where = ids.length ? { AND: [base, ...ids.map((l) => ({ id: { in: l } }))] } : base;
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);

@@ -69,7 +69,7 @@ export async function GET(req: NextRequest) {
   const sp = paramsDe(new URL(req.url).searchParams) as Record<string, string | undefined>;
   // O mesmo filtro (período pelo vencimento, card, busca, Conta, Mais filtros) e a mesma ordem da tela
   const agora = new Date();
-  const f = filtroListaReceber(empresaId, sp, agora);
+  const f = await filtroListaReceber(empresaId, sp, agora);
   const consulta = await consultaNaOrdemReceber(f, { skip: 0, take: Infinity }, agora);
 
   const [contas, categorias] = await Promise.all([

@@ -381,10 +381,12 @@ export async function refazerProposta(empresaId: string, projetoId: string, medi
   if (!m) throw new ErroProjeto(null, MSG_MEDICAO_NAO_ENCONTRADA, 404);
   if (!podeEditarMedicao(m.situacao)) throw new ErroProjeto(null, MSG_SO_RASCUNHO, 409);
   const fim = dataISO(m.periodoFim)!;
-  const [fracao, { anterior }] = await Promise.all([fracaoExecutadaAte(prisma, projetoId, fim), medidoPelasOutras(prisma, projetoId, medicaoId, m.numero)]);
+  // Caçada 28ª volta: desconta TODAS as outras medições. A recusada que voltou a rascunho com outra já feita depois
+  // propunha de novo o que aquela mediu (passava de 100%, ou media mais do que foi executado)
+  const [fracao, { todas }] = await Promise.all([fracaoExecutadaAte(prisma, projetoId, fim), medidoPelasOutras(prisma, projetoId, medicaoId, m.numero)]);
   const linhas = m.itens.map((l) => {
     const etapa = l.itemId ? l.item?.etapaId ?? null : l.etapaId;
-    return { id: l.id, quantidadePeriodo: quantidadeProposta({ quantidadeContratada: Number(l.quantidadeContratada), quantidadeAnterior: anterior.get(chaveLinha(l)) ?? 0 }, etapa ? fracao.get(etapa) ?? null : null) };
+    return { id: l.id, quantidadePeriodo: quantidadeProposta({ quantidadeContratada: Number(l.quantidadeContratada), quantidadeAnterior: todas.get(chaveLinha(l)) ?? 0 }, etapa ? fracao.get(etapa) ?? null : null) };
   });
   return salvarMedicao(empresaId, projetoId, medicaoId, { periodoInicio: dataISO(m.periodoInicio)!, periodoFim: fim, observacao: m.observacao, linhas }, quem, null, "Refez a proposta pela execução");
 }

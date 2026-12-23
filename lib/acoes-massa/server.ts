@@ -1,4 +1,4 @@
-import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
+import { BUSCA_SEM_ACENTO, ignorarAcento } from "@/lib/busca-sem-acento";
 import { prisma } from "@/lib/prisma";
 import { protegerFormula } from "@/lib/exportacao/formula";
 import { documentoCsv } from "@/lib/exportacao/arquivos";
@@ -162,7 +162,7 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
       const ve = { clientes: podeVerClientes(p), fornecedores: podeVerFornecedores(p) };
       const { where } = whereClientes(empresaId, sp, sp.busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, sp.busca) : [], ve);
       const dosClientes = await pegar(prisma.cliente.findMany({ where, select: { id: true }, orderBy: { nome: "asc" }, take }), prisma.cliente.count({ where }));
-      const whereAvulsos = abaTemFornecedoresAvulsos(abaPerfil(sp.perfil, ve), ve) ? whereFornecedoresAvulsos(empresaId, sp) : null;
+      const whereAvulsos = abaTemFornecedoresAvulsos(abaPerfil(sp.perfil, ve), ve) ? await ignorarAcento("Fornecedor", empresaId, whereFornecedoresAvulsos(empresaId, sp)) : null;
       if (!whereAvulsos) return dosClientes;
       const [avulsos, nAvulsos] = await Promise.all([
         prisma.fornecedor.findMany({ where: whereAvulsos, select: { id: true }, orderBy: { nome: "asc" }, take }), prisma.fornecedor.count({ where: whereAvulsos }),
@@ -172,13 +172,13 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
     case "orcamentos": {
       // "Vencendo" usa o prazo do aviso da empresa, como a lista e o painel de pendências
       const dias = sp.validade === FILTRO_VENCENDO ? await diasOrcamentoVencendo(empresaId) : undefined;
-      const where = comEscopo(whereOrcamentos(empresaId, sp, new Date(), dias), filtroOrcamentos(quem));
+      const where = comEscopo(await ignorarAcento("Orcamento", empresaId, whereOrcamentos(empresaId, sp, new Date(), dias)), filtroOrcamentos(quem));
       return pegar(prisma.orcamento.findMany({ where, select: { id: true }, orderBy: { criadoEm: "desc" }, take }), prisma.orcamento.count({ where }));
     }
     case "contratos": {
       // "Vencendo" usa os dias de aviso da empresa, como a lista
       const dias = sp.status === "VENCENDO" ? await diasAvisoContratoDaEmpresa(empresaId) : undefined;
-      const where = whereContratos(empresaId, spDaListaContratos(sp), new Date(), dias);
+      const where = await ignorarAcento("Contrato", empresaId, whereContratos(empresaId, spDaListaContratos(sp), new Date(), dias));
       return pegar(prisma.contrato.findMany({ where, select: { id: true }, take }), prisma.contrato.count({ where }));
     }
     case "veiculos": {
@@ -201,7 +201,7 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
     case "faturas": {
       // O mesmo período (pela criação, padrão "todos") e o mesmo where da lista de faturas
       const periodo = lerPeriodo({ ...sp, de: sp.de ?? sp.dataInicio, ate: sp.ate ?? sp.dataFim }, new Date(), { permitirTodos: true, padrao: "todos" });
-      const where = whereMedicoes(empresaId, sp, periodo);
+      const where = await ignorarAcento("Medicao", empresaId, whereMedicoes(empresaId, sp, periodo));
       return pegar(prisma.medicao.findMany({ where, select: { id: true }, orderBy: { criadoEm: "desc" }, take }), prisma.medicao.count({ where }));
     }
   }

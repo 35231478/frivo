@@ -147,7 +147,7 @@ describe.skipIf(!URL_PG)("Frivo IA › ferramentas da Fase 1 (PostgreSQL real)",
   it("'O que entra esta semana?': em aberto na semana = as linhas da lista com o mesmo filtro", async () => {
     const { filtroListaReceber } = await import("@/lib/financeiro/lista-receber-server");
     const r = await rodar("contas_receber", { situacao: "em_aberto", periodo: "semana" });
-    const linhas = await prisma.contaReceber.findMany({ where: filtroListaReceber("e1", { card: "EM_ABERTO", periodo: "semana" }, AGORA).where, select: { id: true, valor: true, valorRecebido: true } });
+    const linhas = await prisma.contaReceber.findMany({ where: (await filtroListaReceber("e1", { card: "EM_ABERTO", periodo: "semana" }, AGORA)).where, select: { id: true, valor: true, valorRecebido: true } });
     expect(linhas.map((l: any) => l.id).sort()).toEqual(["s1", "s2", "v2"]);
     expect(r.quantidade).toBe(linhas.length);
     expect(r.total).toBe(linhas.reduce((s: number, l: any) => s + Number(l.valor) - Number(l.valorRecebido), 0));

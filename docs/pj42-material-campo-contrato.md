@@ -44,7 +44,7 @@ O material conferido depois que a medição do mês foi gerada vai para a mediç
 ## Como nunca sai cobrado duas vezes
 
 - **A linha da fatura guarda o item:** cada linha de material guarda o item da OS que cobra (`medicao_itens.os_item_id`). Só entra material que não está numa fatura viva, e dentro da transação os itens são trancados e conferidos de novo.
-- **Consolidação:** no contrato que escolheu uma opção, a consolidação dos serviços da OS ("Consolidados na fatura do mês") não leva mais o material de campo, porque ele tem caminho próprio. No contrato "Como antes", a consolidação continua igual.
+- **Consolidação:** no contrato que escolheu uma opção, a consolidação dos serviços da OS ("Consolidados na fatura do mês") não leva mais o material de campo, porque ele tem caminho próprio. No contrato "Como antes", a consolidação leva o material conferido como produto, a mesma linha da OS faturada solta.
 - **OS cancelada:** fica fora da fatura.
 
 ## O banco (🔵)

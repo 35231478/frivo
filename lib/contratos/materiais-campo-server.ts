@@ -18,6 +18,7 @@ import { vencimentoAvulso } from "@/lib/faturamento/fatura";
 import { partesBR } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/aceite";
 import { cobrarMedicaoNaTransacao, ErroCobrancaMedicao } from "@/lib/financeiro-server";
+import { MSG_OS_GARANTIA_NAO_COBRA } from "@/lib/garantia/regras";
 import { travaFaturarOs } from "@/lib/pedido-cliente/server";
 import {
   cobraAParte, ehModoMateriaisCampo, linhaDoMaterial, MSG_FATURAR_MATERIAIS_SEM_MODO, MSG_MATERIAIS_A_CONFERIR,
@@ -124,12 +125,14 @@ export type ResultadoFaturarMateriais =
 export async function faturarMateriaisDaOs(p: { empresaId: string; usuarioId: string; osId: string }): Promise<ResultadoFaturarMateriais> {
   const os = await prisma.ordemServico.findFirst({
     where: { id: p.osId, empresaId: p.empresaId },
-    select: { id: true, numero: true, status: true, clienteId: true, cliente: { select: { diaFaturamento: true } }, pedidoCliente: { select: { numero: true } } },
+    select: { id: true, numero: true, status: true, emGarantia: true, clienteId: true, cliente: { select: { diaFaturamento: true } }, pedidoCliente: { select: { numero: true } } },
   });
   if (!os) return { tipo: "nao-encontrado" };
   const ct = await contratoDaOs(os.id);
   if (!ct || !cobraAParte(ct.modo)) return { tipo: "bloqueado", erro: MSG_FATURAR_MATERIAIS_SEM_MODO };
   if (os.status === "CANCELADA") return { tipo: "bloqueado", erro: "OS cancelada: nada a faturar." };
+  // Lote 8: a OS de garantia não gera cobrança, nem do material (a fatura do mês já a pulava)
+  if (os.emGarantia) return { tipo: "bloqueado", erro: MSG_OS_GARANTIA_NAO_COBRA };
   const aConferir = await prisma.osItemOrcamento.count({ where: { ordemServicoId: os.id, conferirCampo: true } });
   if (aConferir > 0) return { tipo: "bloqueado", erro: MSG_MATERIAIS_A_CONFERIR };
   // O cliente exige o pedido dele e a OS ainda não tem: não fatura (a mesma trava do "Faturar" da OS)

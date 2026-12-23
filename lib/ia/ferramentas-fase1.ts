@@ -102,7 +102,7 @@ const schemaFinanceiro = (situacoes: readonly string[]) => ({
 /** Contas a receber de um filtro de lista, por cliente: o total e a quantidade da tela, e cada cliente com o link dele */
 export async function receberPorCliente(ctx: ContextoIA, sp: ParamsLista, titulo: string) {
   const agora = ctx.agora ?? new Date();
-  const f = filtroListaReceber(ctx.empresaId, sp, agora);
+  const f = await filtroListaReceber(ctx.empresaId, sp, agora);
   const [total, grupos] = await Promise.all([
     prisma.contaReceber.aggregate({ where: f.where, _sum: { valor: true, valorRecebido: true }, _count: { _all: true } }),
     prisma.contaReceber.groupBy({
