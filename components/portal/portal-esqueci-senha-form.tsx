@@ -37,7 +37,7 @@ export function PortalEsqueciSenhaForm() {
   if (mensagem) return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-lg font-semibold text-ink">Verifique o seu e-mail</h2>
+        <h2 className="text-lg font-semibold text-ink">Confira o e-mail</h2>
       </div>
       <p role="status" className="bg-ok-claro border border-ok/20 text-ok-texto text-sm rounded-lg px-3 py-2.5 flex items-start gap-2">
         <MailCheck className="w-4 h-4 shrink-0 mt-0.5" /> {mensagem}
