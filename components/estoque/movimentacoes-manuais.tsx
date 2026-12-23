@@ -94,7 +94,7 @@ function Corpo({ linhas, contagem, aba, total, pagina, porPagina, periodo, produ
           <TabelaPro
             tela="movimentacoes-manuais" quebra="md" vazia={vazia}
             colunas={[
-              { id: "data", titulo: "Data", largura: 140, obrigatoria: true },
+              { id: "data", titulo: "Data", largura: 152, obrigatoria: true },
               { id: "tipo", titulo: "Tipo", largura: 170, obrigatoria: true },
               { id: "produto", titulo: "Produto", minimo: 200, obrigatoria: true, classe: "truncate" },
               { id: "local", titulo: "Local", largura: 230, classe: "truncate" },
