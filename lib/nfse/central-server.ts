@@ -9,6 +9,7 @@ import { LABEL_STATUS_NOTA, type StatusNota } from "@/lib/nfse/nota";
 import { marcarAvisosVistos } from "@/lib/nfse/webhook-server";
 import { BOM, dinheiro, documentoCsv, linhaCsv } from "@/lib/exportacao/arquivos";
 import { formatarData } from "@/lib/utils";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import {
   dataDaNota, NEGOCIACOES, negociacaoDaNota, notaComFalha, GRUPOS_SITUACAO, lerFiltros, STATUS_EM_ABERTO, whereAbertas, whereFaturaEmAberto,
   whereNotas, wherePeriodo, type FiltrosCentral, type GrupoSituacao,
@@ -94,7 +95,7 @@ function abertaParaTela(m: Awaited<ReturnType<typeof buscarAbertas>>[number]): N
   return {
     id: PREFIXO_ABERTA + m.id, status: STATUS_EM_ABERTO, statusLabel: m.nfseRascunho ? "Rascunho" : "Em aberto",
     numero: null, rpsNumero: null, rpsSerie: null, autorizadaEm: null, criadoEm: m.criadoEm.toISOString(),
-    tomadorNome: m.cliente.nomeFantasia ?? m.cliente.nome, tomadorCpfCnpj: m.cliente.cpfCnpj ?? "", origem: "MEDICAO",
+    tomadorNome: nomeExibido(m.cliente), tomadorCpfCnpj: m.cliente.cpfCnpj ?? "", origem: "MEDICAO",
     medicaoId: m.id, medicaoNumero: m.numero, medicaoRotulo: rotuloMedicao(m), contratoId: m.contratoId,
     ordemServicoId: null, osNumero: null, valorServicos: Number(m.valorLiquido), ambiente: "", motivo: null,
     temPdf: false, temXml: false, temRascunho: !!m.nfseRascunho, cancelamentoStatus: null,
@@ -139,7 +140,7 @@ async function opcoesDosFiltros(empresaId: string) {
     prisma.servico.findMany({ where: { empresaId }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
   ]);
   return {
-    clientes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })),
+    clientes: clientes.map((c) => ({ value: c.id, label: nomeExibido(c) })),
     servicos: servicos.map((v) => ({ value: v.id, label: v.nome })),
   };
 }
