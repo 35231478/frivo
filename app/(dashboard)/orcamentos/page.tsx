@@ -16,11 +16,16 @@ import { PainelTotaisOrcamentos } from "@/components/orcamento/painel-totais-orc
 import { cn, formatarData, formatarMoeda, LABELS_TIPO_ORCAMENTO, CLASSE_TIPO_ORCAMENTO } from "@/lib/utils";
 import { tiposDaListaOrcamentos } from "@/lib/orcamentos/tipos-lista-server";
 import { FILTRO_VENCENDO, dataDaEtapa, etapaCiclo } from "@/lib/orcamentos/ciclo";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
 import { pode } from "@/lib/permissoes";
+import { AvatarCliente } from "@/components/ui/avatar-cliente";
+import { notasDosOrcamentos, type NotaDaLinha } from "@/lib/orcamentos/notas-lista-server";
+import { temModulo } from "@/lib/modulos/servidor";
 import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
 import Link from "next/link";
 import { TopoListaOrcamentos } from "@/components/orcamento/topo-lista-orcamentos";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { BarraDaLista } from "@/components/listagem/filtros-lista";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { Dica } from "@/components/ui/dica";
@@ -38,6 +43,21 @@ import { condListaAFaturar } from "@/lib/financeiro/a-faturar";
 export const metadata: Metadata = { title: "Orçamentos" };
 
 const AJUDA = "Cancelar não exclui nada, e o orçamento pode ser reaberto. Aprovado vira OS ou contrato em Gerar OS ou Gerar contrato.";
+
+/** O registro que nasceu como venda, ao lado do cliente (como no Conta Azul) */
+const EtiquetaVenda = () => <span className="shrink-0 rounded-full bg-primary-50 px-2 py-0.5 text-xs font-medium text-primary-700" data-etiqueta-venda>Venda</span>;
+
+/** As notas autorizadas ou, com produtos e sem NF-e, o atalho para emitir. As duas abrem a aba Cobrança */
+function NotaDaLinhaOrcamento({ orcamentoId, notas, podeEmitir }: { orcamentoId: string; notas: NotaDaLinha[]; podeEmitir: boolean }) {
+  const emitir = podeEmitir && !notas.some((n) => n.rotulo.startsWith("NF-e"));
+  if (!notas.length && !emitir) return <span className="text-ink-muted">—</span>;
+  return (
+    <Link prefetch={false} href={`/orcamentos/${orcamentoId}?aba=cobranca`} className="text-primary-600 hover:underline" data-nota-orcamento
+      title={notas.map((n) => `${n.rotulo}${n.teste ? " (homologação, sem valor fiscal)" : ""}`).join(", ") || undefined}>
+      {notas.length ? <>{notas[0].rotulo}{notas.length > 1 && ` +${notas.length - 1}`}{notas[0].teste && <span className="text-ink-muted"> teste</span>}</> : "Emitir NF-e"}
+    </Link>
+  );
+}
 
 export default async function OrcamentosPage({
   searchParams,
@@ -92,7 +112,7 @@ export default async function OrcamentosPage({
     prisma.usuario.findMany({ where: { empresaId, orcamentosCriados: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     // Parte 18e: chip "Marcadores" (a lista da empresa, a mesma da OS; o desativado ainda em uso continua) e
     // chip "Contratante" (só quem já é contratante de algum orçamento)
-    prisma.osMarcador.findMany({ where: { empresaId, OR: [{ ativo: true }, { vinculosOrcamento: { some: {} } }] }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.osMarcador.findMany({ where: { empresaId, OR: [{ ativo: true }, { vinculosOrcamento: { some: {} } }] }, select: { id: true, nome: true, _count: { select: { vinculosOrcamento: true } } }, orderBy: { nome: "asc" } }),
     prisma.cliente.findMany({ where: { empresaId, orcamentosContratados: { some: {} } }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
     // CO-21: o filtro e a coluna Tipo só com alguma proposta de contrato na empresa
     tiposDaListaOrcamentos(empresaId),
@@ -107,12 +127,22 @@ export default async function OrcamentosPage({
     include: {
       cliente: { select: { id: true, nome: true, nomeFantasia: true, logo: true } },
       vendedor: { select: { nome: true } },
-      _count: { select: { ordensServico: true } },
+      // Colunas do Field (op04): Contratante, Marcadores e a OS, com o link
+      contratante: { select: { nome: true, nomeFantasia: true } },
+      marcadores: { select: { marcador: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } },
+      osGerada: { select: { id: true, numero: true } },
+      _count: { select: { produtos: true } },
+      ordensServico: { select: { ordemServico: { select: { id: true, numero: true } } }, orderBy: { ordemServico: { criadoEm: "asc" } } },
     },
     orderBy,
     ...janela(pagina, porPagina),
   }) : [];
   const pedidos = await pedidoDosOrcamentos(empresaId, orcamentos.map((o) => o.id));
+  // Nota fiscal (como no Conta Azul): para quem vê o Financeiro, com o módulo ligado; "Emitir NF-e" só para quem emite
+  const u = session.user;
+  const verNotas = pode(u.permissoes, "financeiro", "visualizar", u.role) && (await temModulo(empresaId, "financeiro"));
+  const podeNfe = verNotas && pode(u.permissoes, "financeiro", "emitirNfe", u.role);
+  const notas = verNotas ? await notasDosOrcamentos(empresaId, orcamentos.map((o) => o.id)) : null;
   // A faixa da tabela: o período (pela criação) e os contadores do funil do período
   const faixa = <FaixaOrcamentos periodo={periodoTela(periodo)} resumo={resumo} resumoPedido={resumoPedido} />;
 
@@ -150,6 +180,7 @@ export default async function OrcamentosPage({
         <>
         <BarraDaLista esquerda={faixa} className="md:hidden" />
         {/* Celular: um cartão por orçamento */}
+        <LugarBarraCartoes tela="orcamentos" className="md:hidden" />
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
           {orcamentos.map((o) => (
             <li key={o.id} data-cartao={o.id} className="flex items-start gap-3 px-4 py-3">
@@ -157,7 +188,7 @@ export default async function OrcamentosPage({
               <Link prefetch={false} href={`/orcamentos/${o.id}`} className="min-w-0 flex-1">
                 <p className="text-sm font-mono font-semibold text-primary-600">{o.codigo}</p>
                 <p className="text-sm text-ink font-medium truncate" title={o.nome} data-nome-orcamento>{o.nome}</p>
-                <p className="text-xs text-ink-muted truncate" title={o.cliente.nomeFantasia ?? o.cliente.nome}>{o.cliente.nomeFantasia ?? o.cliente.nome} · {formatarData(o.criadoEm)}{o.validadeEm && ` · válido até ${formatarData(o.validadeEm)}`}</p>
+                <p className="text-xs text-ink-muted truncate" title={nomeExibido(o.cliente)}>{o.dataVenda ? "Venda · " : ""}{nomeExibido(o.cliente)} · {formatarData(o.criadoEm)}{o.validadeEm && ` · válido até ${formatarData(o.validadeEm)}`}</p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} />
                   <EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} />
@@ -173,37 +204,67 @@ export default async function OrcamentosPage({
             tela="orcamentos" padrao="criado" barra={faixa}
             colunas={[
               ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
-              { id: "codigo", titulo: "Código", largura: 120, ordenar: "codigo", obrigatoria: true, classe: "truncate" },
+              { id: "codigo", titulo: "Código", largura: 92, ordenar: "codigo", obrigatoria: true, classe: "truncate" },
+              // Na ordem do Field. Contratante e Marcadores: abertas só na empresa que usa (as duas seguem em "Colunas")
+              { id: "cliente", titulo: "Cliente", largura: 180, ordenar: "cliente", classe: "truncate" },
+              { id: "contratante", titulo: "Contratante", largura: 108, oculta: contratantes.length === 0, classe: "truncate" },
               { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, classe: "truncate" },
-              { id: "cliente", titulo: "Cliente", largura: 220, ordenar: "cliente", classe: "truncate" },
+              { id: "marcadores", titulo: "Marcadores", largura: 100, saiSemEspaco: 2, oculta: !marcadores.some((m) => m._count.vinculosOrcamento > 0), classe: "truncate" },
+              { id: "os", titulo: "OS", largura: 80, classe: "truncate" },
               ...(tipos.length ? [{ id: "tipo", titulo: "Tipo", largura: 128, oculta: true, classe: "truncate" }] : []),
               // COM-1: quem vendeu (escondida por padrão; liga em "Colunas")
               { id: "vendedor", titulo: "Vendedor", largura: 160, oculta: true, classe: "truncate" },
-              { id: "status", titulo: "Situação", largura: 196, ordenar: "status" },
-              { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, ordenar: "valor", obrigatoria: true },
-              { id: "validade", titulo: "Validade", largura: 92 },
-              { id: "os", titulo: "OS", alinhar: "centro", largura: 48, oculta: true },
-              { id: "criado", titulo: "Criado", largura: 92, ordenar: "criado" },
+              // Mais larga só quando algum da página tem a etiqueta do pedido ao lado da situação
+              { id: "status", titulo: "Situação", largura: pedidos.size ? 196 : 124, ordenar: "status" },
+              { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 108, ordenar: "valor", obrigatoria: true },
+              ...(notas ? [{ id: "nota", titulo: "Nota fiscal", largura: 100, classe: "truncate" }] : []),
+              { id: "validade", titulo: "Validade", largura: 90 },
+              { id: "criado", titulo: "Criado", largura: 90, ordenar: "criado", saiSemEspaco: 1 },
               { id: "acoes", titulo: "Editar", fixa: true, largura: 52, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
             ]}
             linhas={orcamentos.map((o) => {
-              const cliente = o.cliente.nomeFantasia ?? o.cliente.nome;
+              const cliente = nomeExibido(o.cliente);
+              const contratante = o.contratante ? nomeExibido(o.contratante) : "";
+              // A OS gerada pela aprovação primeiro; sem ela, as vinculadas
+              const ordens = [...new Map([...(o.osGerada ? [o.osGerada] : []), ...o.ordensServico.map((v) => v.ordemServico)].map((os) => [os.id, os])).values()];
               return {
                 id: o.id,
                 atributos: { "data-linha-orcamento": o.id }, href: `/orcamentos/${o.id}`,
-                titulos: { nome: o.nome, cliente },
+                titulos: { nome: o.nome, cliente, contratante, marcadores: o.marcadores.map((m) => m.marcador.nome).join(", "), os: ordens.map((os) => os.numero).join(", ") },
                 celulas: {
                   sel: massa ? <CheckboxLinha id={o.id} rotulo={o.codigo} /> : null,
                   codigo: <Link prefetch={false} href={`/orcamentos/${o.id}`} title={o.codigo} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{o.codigo}</Link>,
                   // Uma linha só: o texto inteiro aparece no hover
                   nome: <span className={PLANILHA.nome} data-nome-orcamento>{o.nome}</span>,
-                  cliente: <span className="text-ink" data-cliente-orcamento>{cliente}</span>,
+                  cliente: (
+                    <span className="flex min-w-0 items-center gap-2 text-ink" data-cliente-orcamento>
+                      <AvatarCliente nome={cliente} logoUrl={o.cliente.logo} size={20} />
+                      <span className="truncate">{cliente}</span>
+                      {o.dataVenda && <EtiquetaVenda />}
+                    </span>
+                  ),
+                  contratante: <span className="text-ink">{contratante || "—"}</span>,
+                  marcadores: o.marcadores.length ? (
+                    <span className="inline-flex items-center gap-1" data-marcadores-linha>
+                      {o.marcadores.map(({ marcador: m }) => (
+                        <span key={m.id} className="inline-flex items-center gap-1 rounded-full bg-surface-alt px-2 py-0.5 text-xs text-ink">
+                          <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: m.cor }} aria-hidden />{m.nome}
+                        </span>
+                      ))}
+                    </span>
+                  ) : <span className="text-ink-muted">—</span>,
                   tipo: <span className={CLASSE_TIPO_ORCAMENTO[o.tipo]}>{LABELS_TIPO_ORCAMENTO[o.tipo]}</span>,
                   vendedor: <span className="text-ink" data-vendedor-orcamento>{o.vendedor?.nome ?? "—"}</span>,
                   status: <span className="inline-flex flex-wrap items-center gap-1"><PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} compacta /><EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} /></span>,
                   valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{valorSemMoeda(Number(o.totalGeral))}</span>,
+                  nota: <NotaDaLinhaOrcamento orcamentoId={o.id} notas={notas?.get(o.id) ?? []} podeEmitir={podeNfe && o._count.produtos > 0 && (o.status === "APROVADO" || o.status === "CONVERTIDA")} />,
                   validade: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-validade>{o.validadeEm ? formatarData(o.validadeEm) : "—"}</span>,
-                  os: <span className="tabular-nums text-ink-muted">{o._count.ordensServico}</span>,
+                  os: ordens.length ? (
+                    <span data-os-da-linha>
+                      <Link prefetch={false} href={`/ordens/${ordens[0].id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{ordens[0].numero}</Link>
+                      {ordens.length > 1 && <span className="text-ink-muted"> +{ordens.length - 1}</span>}
+                    </span>
+                  ) : <span className="text-ink-muted">—</span>,
                   criado: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(o.criadoEm)}</span>,
                   // Como no Field, só o Editar na linha: PDF e Cancelar ficam no Mais ações do orçamento aberto, e-mail e WhatsApp no Compartilhar
                   acoes: (

@@ -9,7 +9,7 @@
  *  - a página e o Exportar (PDF, planilha, CSV) com a permissão do Fluxo de caixa; sem ela, 403 e sem-permissão.
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/centros-categorias-pg
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
@@ -219,6 +219,9 @@ describe.skipIf(!URL_PG)("Análise por centros de custo e gráfico por categoria
   });
 
   it("as páginas e o Exportar: PDF, planilha e CSV; 403 e sem-permissão sem o Fluxo de caixa", async () => {
+    // "Este ano" é o ano dos lançamentos do teste (2026): com o relógio real, falharia a partir de janeiro
+    vi.useFakeTimers({ toFake: ["Date"], now: AGORA });
+    onTestFinished(() => { vi.useRealTimers(); });
     const { default: PaginaCentros } = await import("@/app/(dashboard)/financeiro/relatorios/analise-centros/page");
     const { default: PaginaCat } = await import("@/app/(dashboard)/financeiro/relatorios/categorias-mensal/page");
     const h = renderToStaticMarkup(await PaginaCentros({ searchParams: Promise.resolve(MAR_ABR) }));

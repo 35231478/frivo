@@ -132,9 +132,13 @@ describe.skipIf(!URL_PG)("Inventário por planilha (PostgreSQL real)", () => {
   });
 
   it("confirmar: contagem PLANILHA em conferência, saldo e custo de agora; nada muda até aprovar; aprovar lança as diferenças", async () => {
-    const r = await enviar(CSV, { etapa: "confirmar", observacao: "Inventário de fim de ano" });
+    // Com a linha 5 em erro, nada é criado; sem ela, a contagem entra inteira
+    const recusada = await enviar(CSV, { etapa: "confirmar" });
+    expect(recusada).toMatchObject({ status: 400, json: { erro: "1 linha está com erro. Nada foi gravado. Corrija a planilha e envie de novo." } });
+    expect(await prisma.contagemEstoque.count()).toBe(0);
+    const r = await enviar(CSV.split("\n").filter((_, i) => i !== 4).join("\n"), { etapa: "confirmar", observacao: "Inventário de fim de ano" });
     expect(r.status, JSON.stringify(r.json)).toBe(201);
-    expect(r.json).toMatchObject({ numero: "CNT-1", contados: 3, naoContados: 0, erros: 1 });
+    expect(r.json).toMatchObject({ numero: "CNT-1", contados: 3, naoContados: 0, erros: 0 });
     const c = await prisma.contagemEstoque.findUnique({ where: { id: r.json.id }, include: { itens: { orderBy: { produtoId: "asc" } } } });
     expect(c).toMatchObject({ empresaId: "e1", origem: "PLANILHA", situacao: "CONFERENCIA", responsavelId: "u-gestor", criadoPorId: "u-gestor", observacao: "Inventário de fim de ano", localTipo: "ALMOXARIFADO" });
     expect(c.concluidaEm).toBeTruthy();
@@ -160,7 +164,7 @@ describe.skipIf(!URL_PG)("Inventário por planilha (PostgreSQL real)", () => {
   });
 
   it("sem linha válida = 400 e nada gravado; sem a coluna = 400", async () => {
-    const r = await enviar("codigo;produto;quantidade_contada\n1;Tubo;\n9;Outra;3", { etapa: "confirmar" });
+    const r = await enviar("codigo;produto;quantidade_contada\n1;Tubo;", { etapa: "confirmar" });
     expect(r.status).toBe(400);
     expect(r.json.erro).toMatch(/Nenhuma linha com quantidade válida/);
     expect((await enviar("codigo;produto\n1;Tubo")).json.erro).toMatch(/quantidade_contada/);

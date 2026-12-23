@@ -3,6 +3,7 @@ import { nomeDaEmpresa } from "@/lib/empresa/nome";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { dataBR, dataISO, hojeISO } from "@/lib/pmoc";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { acaoEnvio, bloqueioEnvio, caminhoPublicoDocumento, caminhoPublicoRelatorio, envioSchema, mensagemEnvio, mensagemRelatorioMensal, vigenciaEncerradaEm } from "@/lib/pmoc-avisos";
 import { competenciaValida, rotuloCompetencia } from "@/lib/pmoc-relatorio-mensal";
 import { destinoDoCliente, registrarHistorico, tokenDoPlano } from "@/lib/pmoc-documento-server";
@@ -74,7 +75,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!email) return NextResponse.json({ erro: "O cliente não tem e-mail no cadastro. Cadastre o e-mail do contato principal ou envie por WhatsApp." }, { status: 422 });
     const r = await enviarEmail(empresaId, {
       tipo: mes ? "PMOC_RELATORIO_MENSAL" : "PMOC_DOCUMENTO", para: email, referenciaId: id, referenciaTipo: "Pmoc",
-      variaveis: { cliente_nome: p.cliente.nomeFantasia ?? p.cliente.nome, pmoc_nome: p.nome, vigencia, link_documento: publicUrl, ...(mes ? { mes_referencia: rotuloCompetencia(mes) } : {}) },
+      variaveis: { cliente_nome: nomeExibido(p.cliente), pmoc_nome: p.nome, vigencia, link_documento: publicUrl, ...(mes ? { mes_referencia: rotuloCompetencia(mes) } : {}) },
     }).catch(() => ({ ok: false, erro: "Erro no envio." }));
     emailEnviado = r.ok;
     if (r.ok) await historico(email);

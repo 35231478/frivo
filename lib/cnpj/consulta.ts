@@ -7,6 +7,10 @@ export type DadosCnpj = {
   bairro: string; cidade: string; estado: string; cep: string; optanteSimples: boolean | null;
   /** A situação cadastral na Receita ("ATIVA", "BAIXADA"…); vazia quando o provedor não diz. */
   situacao: string;
+  /** 7 dígitos; vazio quando não veio. */
+  cnae: string;
+  /** AAAA-MM-DD; vazia quando não veio. */
+  dataAbertura: string;
 };
 
 export type ResultadoCnpj = { ok: true; dados: DadosCnpj } | { ok: false; status: number; erro: string };
@@ -35,6 +39,19 @@ function optanteSimplesDe(v: unknown): boolean | null {
     if (s === "não" || s === "nao" || s === "false") return false;
   }
   return null;
+}
+
+/** CNAE da consulta (número ou "43.22-3-02") → 7 dígitos, com o zero da frente; "" = não veio */
+function cnaeDe(v: unknown): string {
+  const d = String(v ?? "").replace(/\D/g, "");
+  return d.length >= 6 && d.length <= 7 && Number(d) > 0 ? d.padStart(7, "0") : "";
+}
+
+/** Data de abertura (AAAA-MM-DD ou DD/MM/AAAA) → AAAA-MM-DD; "" = não veio */
+function diaDe(v: unknown): string {
+  const t = String(v ?? "").trim();
+  const br = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t);
+  return br ? `${br[3]}-${br[2]}-${br[1]}` : /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0, 10) : "";
 }
 
 async function consultarBrasilApi(cnpj: string) {
@@ -66,6 +83,8 @@ async function consultarBrasilApi(cnpj: string) {
     cep: formatarCep(data.cep),
     optanteSimples: optanteSimplesDe(data.opcao_pelo_simples),
     situacao: String(data.descricao_situacao_cadastral ?? ""),
+    cnae: cnaeDe(data.cnae_fiscal),
+    dataAbertura: diaDe(data.data_inicio_atividade),
   };
 }
 
@@ -96,6 +115,8 @@ async function consultarReceitaWs(cnpj: string) {
     cep: formatarCep(data.cep),
     optanteSimples: optanteSimplesDe(data.simples?.optante),
     situacao: String(data.situacao ?? ""),
+    cnae: cnaeDe(data.atividade_principal?.[0]?.code),
+    dataAbertura: diaDe(data.abertura),
   };
 }
 

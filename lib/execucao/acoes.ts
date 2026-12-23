@@ -4,6 +4,7 @@
  * apaga o que já subiu e, repetida, dá o mesmo resultado (fotos/serviços com o id gerado no aparelho
  * — `clientId` — não duplicam). O técnico só CAPTURA: medição é número + unidade, sem avaliar.
  */
+import { guardaPrimeiro } from "@/lib/execucao/primeiro-autor";
 import { quantidadeDoCampo } from "@/lib/projetos/os-server";
 import { congelarAoConcluir } from "@/lib/projetos/apontamentos-server";
 import { congelarModelosAoIniciar, filtroItensDosModelos, modelosDaAtividade, SELECT_ATIVIDADE_MODELO } from "@/lib/checklist/modelos-server";
@@ -124,7 +125,7 @@ export async function responderItem(ctx: ContextoExecucao, itemId: string, d: Re
   const observacao = d.observacao === undefined ? undefined : (d.observacao ?? "").trim() || null;
   const atual = await prisma.checklistResposta.findUnique({
     where: { atividadeId_equipamentoId_itemId: { atividadeId, equipamentoId, itemId } },
-    select: { unidade: true, valor: true, status: true },
+    select: { unidade: true, valor: true, status: true, respondidoPorId: true, primeiroPorId: true },
   });
   // Desmarcar o que já não está lá (outro técnico mudou a resposta depois): não apaga a resposta dele
   if (status === null && d.de && atual && atual.status !== d.de) status = undefined;
@@ -156,7 +157,7 @@ export async function responderItem(ctx: ContextoExecucao, itemId: string, d: Re
       ...(valor !== undefined && { valor }),
       ...(unidade !== undefined && { unidade }),
       ...faixa,
-      textoItem: item.texto, respondidoPorId: ctx.usuarioId, respondidoEm: agora,
+      textoItem: item.texto, respondidoPorId: ctx.usuarioId, respondidoEm: agora, ...guardaPrimeiro(atual, ctx.usuarioId),
     },
     select: { itemId: true, status: true, observacao: true, valor: true, unidade: true, foraDaFaixa: true },
   });
@@ -187,13 +188,15 @@ export async function gravarAudio(ctx: ContextoExecucao, itemId: string, dataUrl
   }
   const atividadeId = ctx.atividade.id;
   const equipamentoId = vinculo.equipamento.id;
+  const chave = { atividadeId_equipamentoId_itemId: { atividadeId, equipamentoId, itemId } };
+  const atual = await prisma.checklistResposta.findUnique({ where: chave, select: { respondidoPorId: true, primeiroPorId: true } });
   const r = await prisma.checklistResposta.upsert({
-    where: { atividadeId_equipamentoId_itemId: { atividadeId, equipamentoId, itemId } },
+    where: chave,
     create: {
       empresaId: ctx.empresaId, atividadeId, equipamentoId, itemId, textoItem: item.texto, audioUrl,
       respondidoPorId: ctx.usuarioId, respondidoEm: new Date(),
     },
-    update: { audioUrl, respondidoPorId: ctx.usuarioId, respondidoEm: new Date() },
+    update: { audioUrl, respondidoPorId: ctx.usuarioId, respondidoEm: new Date(), ...guardaPrimeiro(atual, ctx.usuarioId) },
     select: { id: true, itemId: true },
   });
   if (audioUrl) await marcarAtendido(vinculo);
@@ -217,18 +220,19 @@ export async function tudoOk(ctx: ContextoExecucao) {
   const modelos = atividade ? await modelosDaAtividade(atividade, [tipoId]) : new Map([[tipoId, null]]);
   const [itensDosModelos, respostas] = await Promise.all([
     prisma.checklistTipoItem.findMany({ where: { ...filtroItensDosModelos(ctx.empresaId, modelos), tipoResposta: "OK_ATENCAO_NA" }, select: { id: true, texto: true, tipoResposta: true, formatoResposta: true } }),
-    prisma.checklistResposta.findMany({ where: { atividadeId, equipamentoId }, select: { itemId: true, status: true } }),
+    prisma.checklistResposta.findMany({ where: { atividadeId, equipamentoId }, select: { itemId: true, status: true, respondidoPorId: true, primeiroPorId: true } }),
   ]);
   // T2 (8): com as abas Antes/Depois, "Foto antes"/"Foto depois" não estão no checklist: o "Tudo normal" não os marca
   // T2 (12): o texto longo precisa do texto do técnico: o "Tudo normal" não o responde
   const itens = itensDoPerfil(itensDosModelos, perfilDoTipoOs(atividade?.tipoOs)).filter((i) => tipoDoItem(i) === "OK_ATENCAO_NA");
   const comStatus = new Set(respostas.filter((r) => r.status).map((r) => r.itemId));
   const marcar = itens.filter((i) => !comStatus.has(i.id));
+  const gravadas = new Map(respostas.map((r) => [r.itemId, r]));
   const agora = new Date();
   await prisma.$transaction(marcar.map((i) => prisma.checklistResposta.upsert({
     where: { atividadeId_equipamentoId_itemId: { atividadeId, equipamentoId, itemId: i.id } },
     create: { empresaId: ctx.empresaId, atividadeId, equipamentoId, itemId: i.id, textoItem: i.texto, status: "OK", respondidoPorId: ctx.usuarioId, respondidoEm: agora },
-    update: { status: "OK", textoItem: i.texto, respondidoPorId: ctx.usuarioId, respondidoEm: agora },
+    update: { status: "OK", textoItem: i.texto, respondidoPorId: ctx.usuarioId, respondidoEm: agora, ...guardaPrimeiro(gravadas.get(i.id), ctx.usuarioId) },
   })));
   if (marcar.length) await marcarAtendido(vinculo);
   if (marcar.length) await espelharChecklistDaAtividade(prisma, ctx.empresaId, atividadeId);
@@ -318,7 +322,7 @@ export async function responderFormulario(ctx: ContextoExecucao, d: z.infer<type
     },
     select: { id: true, campoId: true, resposta: true, arquivoUrl: true, respondidoEm: true },
     });
-    await espelharResposta(tx, ctx.empresaId, { ...gravada, atividadeId, equipamentoId, formularioId });
+    await espelharResposta(tx, ctx.empresaId, { ...gravada, atividadeId, equipamentoId, formularioId, usuarioId: ctx.usuarioId });
     return { campoId: gravada.campoId, resposta: gravada.resposta, arquivoUrl: gravada.arquivoUrl };
   });
   if ((r.resposta ?? "").trim() || r.arquivoUrl) await marcarAtendido(vinculo);

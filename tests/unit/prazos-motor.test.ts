@@ -7,6 +7,7 @@
  *    só de expediente; uma regra por prioridade (não se herda de outra); só chamado de cliente em
  *    contrato; avisa antes de estourar; cumprido no prazo × com atraso.
  */
+import { whereVisitaComecou } from "@/lib/os/comecou";
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
@@ -77,7 +78,7 @@ describe("Prazo de execução — o prazo que vale", () => {
         { prazoExecucao: { lt: new Date("2026-11-18T00:00:00.000Z") } },
         // a data prevista vale como DIA (antes de hoje) ou como instante (antes do começo de hoje em
         // Brasília, 03:00 UTC) — menos o valor que é o próprio dia de hoje
-        { prazoExecucao: null, previsaoConclusao: { lt: new Date("2026-11-18T03:00:00.000Z"), not: new Date("2026-11-18T00:00:00.000Z") } },
+        { prazoExecucao: null, previsaoConclusao: { lt: new Date("2026-11-18T03:00:00.000Z"), not: new Date("2026-11-18T00:00:00.000Z") }, atividades: { none: whereVisitaComecou(br("2026-11-18", "22:00")) } },
       ],
     });
   });
@@ -365,8 +366,8 @@ describe("Prazo de execução — a regra de \"atrasada\" mora num lugar só", (
     expect(fonte("lib/prazo-server.ts")).toContain("where: comEscopo({ empresaId, ...whereOsAtrasada(agora) } as Prisma.OrdemServicoWhereInput, escopoOs)");
     expect(fonte("lib/ia/ferramentas.ts").match(/whereOsAtrasada\(agora\)\.OR/g)).toHaveLength(2);
     // o relatório de manutenções (a conta saiu da página para lib/contratos/relatorio-manutencoes-server, decisão C.2)
-    expect(fonte("lib/contratos/relatorio-manutencoes-server.ts")).toContain("diaCivilPassou(prazoEfetivo(os), agora)");
-    expect(fonte("lib/os/central.ts")).toContain("situacaoPrazo(prazoEfetivo(os), encerrada, agora)");
+    expect(fonte("lib/contratos/relatorio-manutencoes-server.ts")).toContain("osAtrasada(os, agora)");
+    expect(fonte("lib/os/central.ts")).toContain('situacaoPrazoExecucao({ ...os, status: encerrada ? "CONCLUIDA" : os.status }, agora)');
   });
 
   it("o status automático \"Agendada\" continua dependendo só da DATA PREVISTA (um prazo não agenda nada)", () => {

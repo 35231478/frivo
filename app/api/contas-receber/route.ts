@@ -5,17 +5,21 @@ import { prisma } from "@/lib/prisma";
 import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { diaDoCalendario, temCentavo } from "@/lib/validations";
 import { proximoNumeroContaReceber } from "@/lib/financeiro-server";
-import { ErroConta, corpoErroConta, parcelarConta, planoSchema } from "@/lib/financeiro/parcelas-server";
+import { ErroConta, corpoErroConta, parcelarConta, planoSchema, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
 import { ErroRateio, conferirRateio, gravarRateio, rateioSchema, type RateioConferido } from "@/lib/financeiro/rateio-receber-server";
 import { criarRepeticao, motivoRepeticao, regraDaEntrada, repeticaoSchema } from "@/lib/financeiro/recorrencia-receber-server";
 import { criarReceita, dadosDaReceita, DETALHE_LANCAMENTO_MANUAL, type EntradaReceita } from "@/lib/financeiro/nova-receita-server";
+import { motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
 import { conferirRetencaoAvulsa, retencaoAvulsaSchema, type CamposRetencaoAvulsa } from "@/lib/financeiro/retencao-avulsa";
 
 const schema = z.object({
-  clienteId: z.string().min(1, "Cliente é obrigatório"),
+  /** `semCliente`: a receita lançada pela conciliação bancária, onde o cliente é opcional (como no Conta Azul) */
+  clienteId: z.string().optional().nullable(),
+  semCliente: z.boolean().optional(),
   descricao: z.string().min(1, "Descrição é obrigatória"),
   // Categoria financeira pelo ID (o nome não é mais aceito: renomear a categoria desligava as contas)
   categoriaId: z.string().optional().nullable(),
@@ -47,6 +51,8 @@ const schema = z.object({
    * conta cobra), conferido no centavo. Não se combina com a repetição.
    */
   retencao: retencaoAvulsaSchema.optional().nullable(),
+  /** "Recebido", como no Conta Azul: o dia do recebimento do valor inteiro, gravado junto com a conta (só à vista) */
+  baixaEm: z.string().refine(diaDoCalendario, "Data do recebimento inválida").optional().nullable(),
 });
 
 export async function POST(req: NextRequest) {
@@ -71,14 +77,16 @@ export async function POST(req: NextRequest) {
     if (motivo) return erroNoCampo("repeticao", motivo);
   }
 
+  if (!d.clienteId && (!d.semCliente || regra)) return erroNoCampo("clienteId", "Cliente é obrigatório");
   // Cadastro único, fase 2: quem ainda não é Cliente é conferido aqui (permissão no servidor, sem gravar); a etiqueta
   // Cliente só é marcada depois das demais conferências, logo antes de gravar a conta
   const escolha = await prepararEscolha(guard.session.user, "cliente", d.clienteId, "clienteId");
   if (!escolha.ok) return escolha.resposta;
-  let cliente = escolha.paraConferir || !escolha.marca
-    ? await prisma.cliente.findFirst({ where: { id: escolha.paraConferir ?? d.clienteId, empresaId }, select: { cpfCnpj: true } })
-    : { cpfCnpj: null };
-  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
+  let cliente = !d.clienteId ? null
+    : escolha.paraConferir || !escolha.marca
+      ? await prisma.cliente.findFirst({ where: { id: escolha.paraConferir ?? d.clienteId, empresaId }, select: { cpfCnpj: true } })
+      : { cpfCnpj: null };
+  if (d.clienteId && !cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
 
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>;
   let centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
@@ -107,12 +115,28 @@ export async function POST(req: NextRequest) {
     if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
   }
 
+  if (d.baixaEm) {
+    const m = motivoBaixaAoLancar("receber", { dia: d.baixaEm, contaBancariaId: contaBancaria.contaBancariaId, parcelado: (d.parcelas?.length ?? 0) > 1, repetindo: !!regra });
+    if (m) return erroNoCampo(m.campo, m.erro);
+  }
+  /** "Recebido": o recebimento do valor inteiro, na mesma transação da conta */
+  const receberAoLancar = (tx: Prisma.TransactionClient, contaId: string) => registrarRecebimento(tx, {
+    empresaId, contaId, valor: d.valor, data: new Date(d.baixaEm!.slice(0, 10)), formaPagamento: d.formaPagamento ?? null,
+    contaBancariaId: contaBancaria.contaBancariaId ?? null, origem: "MANUAL", usuarioId: guard.session.user.id,
+  });
+  /** O mesmo aviso ao cliente do Informar recebimento */
+  const avisarRecebida = async (contaId: string) => {
+    if (!d.baixaEm) return;
+    const { enviarConfirmacaoPagamento } = await import("@/lib/email");
+    await enviarConfirmacaoPagamento(contaId).catch(() => {});
+  };
+
   if (regra) {
     // Repetir: a regra e TODAS as ocorrências de uma vez, na mesma transação (ou tudo, ou nada)
     const r = await prisma.$transaction((tx) => criarRepeticao(tx, {
       empresaId, usuarioId: guard.session.user.id, regra, rateio: rateio?.linhas ?? null,
       dados: {
-        clienteId: d.clienteId, clienteCnpj: cliente.cpfCnpj, descricao: d.descricao, valor: d.valor,
+        clienteId: d.clienteId!, clienteCnpj: cliente?.cpfCnpj ?? null, descricao: d.descricao, valor: d.valor,
         categoriaId: categoria.categoriaId ?? null, categoria: categoria.nome ?? null, centroCustoId: centro.centroCustoId ?? null,
         contaBancariaId: contaBancaria.contaBancariaId ?? null, banco: contaBancaria.banco ?? (d.banco || null),
         formaPagamento: d.formaPagamento || null, codigoReferencia: d.codigoReferencia || null, observacao: d.observacao || null, nsu: d.nsu || null,
@@ -126,8 +150,8 @@ export async function POST(req: NextRequest) {
 
   const parcelado = (d.parcelas?.length ?? 0) > 1;
   const entrada: EntradaReceita = {
-    clienteId: d.clienteId,
-    clienteCnpj: cliente.cpfCnpj,
+    clienteId: d.clienteId || null,
+    clienteCnpj: cliente?.cpfCnpj ?? null,
     descricao: d.descricao,
     categoriaId: categoria.categoriaId ?? null,
     categoria: categoria.nome ?? null,
@@ -146,7 +170,12 @@ export async function POST(req: NextRequest) {
   };
   if (!parcelado && !rateio) {
     // À vista, sem rateio: o caminho único da Nova receita (o mesmo da importação por planilha)
-    const conta = await prisma.$transaction((tx) => criarReceita(tx, { empresaId, usuarioId: guard.session.user.id, entrada }));
+    const conta = await prisma.$transaction(async (tx) => {
+      const c = await criarReceita(tx, { empresaId, usuarioId: guard.session.user.id, entrada });
+      if (d.baixaEm) await receberAoLancar(tx, c.id);
+      return c;
+    }, { timeout: 20_000 });
+    await avisarRecebida(conta.id);
     return NextResponse.json(conta, { status: 201 });
   }
   const numero = await proximoNumeroContaReceber(empresaId);
@@ -157,8 +186,10 @@ export async function POST(req: NextRequest) {
       const c = await tx.contaReceber.create({ data: dados });
       await gravarRateio(tx, { empresaId, contaId: c.id, linhas: rateio!.linhas });
       await registrarEventoCR({ empresaId, contaReceberId: c.id, tipo: "CRIADA", detalhe: DETALHE_LANCAMENTO_MANUAL, usuarioId: guard.session.user.id }, tx);
+      if (d.baixaEm) await receberAoLancar(tx, c.id);
       return c;
-    });
+    }, { timeout: 20_000 });
+    await avisarRecebida(conta.id);
     return NextResponse.json(conta, { status: 201 });
   }
   // Nasce parcelada: a conta (o lançamento) e as parcelas na MESMA transação — ou tudo, ou nada. Com rateio, ele é

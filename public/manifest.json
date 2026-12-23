@@ -2,6 +2,7 @@
   "name": "Frivo",
   "short_name": "Frivo",
   "description": "Sistema de Gestão para Climatização e Refrigeração",
+  "id": "/inicio",
   "start_url": "/inicio",
   "scope": "/",
   "display": "standalone",
@@ -20,6 +21,22 @@
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-384.png", "sizes": "384x384", "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ]
+    { "src": "/icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/icon-monocromatico-512.png", "sizes": "512x512", "type": "image/png", "purpose": "monochrome" }
+  ],
+  "shortcuts": [
+    { "name": "Nova despesa", "description": "Foto do recibo, PDF ou boleto", "url": "/financeiro/contas-pagar/nova?ler=1", "icons": [{ "src": "/icons/atalho-nova-despesa.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Nova OS", "url": "/ordens/nova", "icons": [{ "src": "/icons/atalho-nova-os.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Contas em atraso", "url": "/financeiro/relatorios/inadimplentes", "icons": [{ "src": "/icons/atalho-atrasados.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Agenda", "url": "/calendario", "icons": [{ "src": "/icons/atalho-agenda.png", "sizes": "192x192", "type": "image/png" }] }
+  ],
+  "share_target": {
+    "action": "/api/compartilhar",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [{ "name": "arquivos", "accept": ["application/pdf", "image/*", "text/xml", "application/xml", ".pdf", ".xml"] }]
+    }
+  }
 }

@@ -278,7 +278,7 @@ describe("ordenar pelo cabeçalho", () => {
     expect(ultimo().searchParams.get("dir")).toBe("desc");
     expect($('th[aria-sort="descending"]')).toBeTruthy();
     // Coluna sem `ordenar` no registro não vira botão
-    expect($('[data-ordenar="unidade"]')).toBeTruthy();
-    expect($$("[data-ordenar]").map((b) => b.getAttribute("data-ordenar"))).toEqual(["codigo", "nome", "uso", "categoriaProduto", "unidade", "valorPadrao", "estoqueMinimo"]); // E3.1: a categoria entre o nome e a unidade; "Orçamento E": o Uso (ordenável) logo após o nome
+    expect($('[data-ordenar="saldo"]')).toBeTruthy();
+    expect($$("[data-ordenar]").map((b) => b.getAttribute("data-ordenar"))).toEqual(["codigo", "nome", "uso", "categoriaProduto", "valorPadrao", "saldo"]); // E3.1: a categoria entre o nome e a unidade; "Orçamento E": o Uso (ordenável) logo após o nome
   });
 });

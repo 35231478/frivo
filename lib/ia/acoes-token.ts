@@ -11,6 +11,8 @@ export const TIPOS_ACAO = [
   "criar_os", "agendar_visita", "criar_cobranca",
   // Fase 6 (Sua semana): preparadas pela consulta, sem o modelo
   "gerar_os_pmoc", "renovar_contrato", "lembrete_cobranca", "faturar_mes",
+  // Tarefas pelo chat, grupo 1: contas a pagar e a receber
+  "criar_despesa", "baixar_pagar", "baixar_receber", "estornar_pagar", "estornar_receber", "vencimento_pagar", "vencimento_receber",
 ] as const;
 export type TipoAcao = (typeof TIPOS_ACAO)[number];
 

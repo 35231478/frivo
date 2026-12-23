@@ -117,7 +117,7 @@ describe.skipIf(!URL_PG)("cadastro público da empresa (PostgreSQL real)", () =>
   it("CNPJ de empresa que já usa o Frivo: recusado no pedido e na consulta, com ou sem máscara; CNPJ baixado na Receita também", async () => {
     expect(await srv.pedirCadastro(pedido({ cnpj: "90000021000108" }), ip(), AGORA, enviar)).toMatchObject({ ok: false, status: 409, erro: regras.MSG_CNPJ_JA_CADASTRADO });
     const dados = (situacao: string, extra: Record<string, string> = {}) => ({ ok: true as const, dados: {
-      nome: "X", nomeFantasia: "", email: "", telefone: "", endereco: "", numero: "", complemento: "", bairro: "", cidade: "", estado: "", cep: "", optanteSimples: null, situacao, ...extra,
+      nome: "X", nomeFantasia: "", email: "", telefone: "", endereco: "", numero: "", complemento: "", bairro: "", cidade: "", estado: "", cep: "", optanteSimples: null, situacao, cnae: "4322302", dataAbertura: "2015-03-10", ...extra,
     } });
     const receita = vi.fn(async () => dados("BAIXADA"));
     expect(await srv.consultarCnpjDoCadastro("90.000.021/0001-08", ip(), receita)).toMatchObject({ ok: false, status: 409, erro: regras.MSG_CNPJ_JA_CADASTRADO });

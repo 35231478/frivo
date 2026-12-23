@@ -124,14 +124,14 @@ describe("Contas a Pagar, lote do Conta Azul (P7)", () => {
     ]);
   });
 
-  it("Editar (o penúltimo, como no Conta Azul): com 1 marcada abre o Editar dela por cima do detalhe; com 2, fica apagado com o motivo", async () => {
+  it("Editar (o penúltimo, como no Conta Azul): com 2 marcadas abre a edição em lote; com 1, o Editar dela por cima do detalhe", async () => {
     await tela();
     await marcar("[data-tabela-pagar]", ["cp1", "cp2"]);
     await clicar($("[data-acoes-lote]"));
-    const editar = $<HTMLButtonElement>("[data-acao-lote=editar]")!;
-    expect(editar.disabled).toBe(true);
-    expect(txt(editar.querySelector("[data-editar-motivo]"))).toBe("marque 1 conta");
-    await clicar($("[data-acoes-lote]"));
+    await clicar($("[data-acao-lote=editar]"));
+    expect(txt($('[role="dialog"] h3'))).toBe("Editar 2 contas");
+    expect($<HTMLButtonElement>("[data-confirmar-lote]")!.disabled, "sem nada preenchido, nada a gravar").toBe(true);
+    await clicar($$('[role="dialog"] button').find((b) => txt(b) === "Cancelar")!);
     await marcar("[data-tabela-pagar]", ["cp2"]); // desmarca a CP-2: sobra a CP-1
     await clicar($("[data-acoes-lote]"));
     await clicar($("[data-acao-lote=editar]"));

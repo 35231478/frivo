@@ -19,6 +19,7 @@ import { somarDias } from "@/lib/assinatura/cupons";
 import type { LinhaPainel, painelDoDono } from "@/lib/assinatura/servidor";
 import type { EventoTela } from "@/lib/assinatura/cupons-servidor";
 import { CuponsDono } from "@/components/assinatura/cupons-dono";
+import { CustosDono } from "@/components/assinatura/custos-dono";
 
 type Painel = Awaited<ReturnType<typeof painelDoDono>>;
 
@@ -101,7 +102,7 @@ function CartaoPlano({ ordem, plano, aoSalvar }: { ordem: number; plano: PlanoTe
           <input type="checkbox" checked={licitacoes} onChange={(e) => setLicitacoes(e.target.checked)} data-plano-licitacoes /> Licitações
         </label>
       </fieldset>
-      <FormField label="Usos da Frivo IA no teste grátis" error={erros.limiteIaTeste} hint="Perguntas e pedidos à IA durante o teste. Em branco, ilimitado.">
+      <FormField label="Pedidos à Frivo IA no teste grátis" error={erros.limiteIaTeste} hint="Só o que a pessoa pede; o resumo automático da OS não conta. Aviso em 80%. Em branco, ilimitado.">
         <Input type="number" min={1} value={limiteIa} onChange={(e) => setLimiteIa(e.target.value)} data-plano-limite-ia />
       </FormField>
       <label className="flex items-center gap-2 text-sm text-ink">
@@ -285,6 +286,7 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
         { id: "empresas", label: "Empresas", badge: linhas.length },
         { id: "planos", label: "Planos" },
         { id: "cupons", label: "Cupons", badge: cupons.length },
+        { id: "custos", label: "Custos" },
       ]} defaultTab="empresas">
         {(aba) => (
           <>
@@ -298,6 +300,8 @@ export function PainelAssinaturas({ inicial }: { inicial: Painel }) {
         </div>
       </section>
       )}
+
+      {aba === "custos" && <CustosDono />}
 
       {aba === "cupons" && <CuponsDono cupons={cupons} planos={planos} aoMudar={(lista) => setPainel((x) => ({ ...x, cupons: lista }))} />}
 

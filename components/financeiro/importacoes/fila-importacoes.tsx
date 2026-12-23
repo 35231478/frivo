@@ -9,21 +9,27 @@
 import { useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, Ban, Download, FileText, Loader2, RotateCcw, ScanText, CheckCircle2, Upload, Wand2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Ban, ChevronDown, Download, FileText, Loader2, Paperclip, RotateCcw, ScanText, CheckCircle2, Upload, Wand2 } from "lucide-react";
 import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { InputDinheiro } from "@/components/ui/input-dinheiro";
 import { InputData } from "@/components/ui/input-data";
+import { Select } from "@/components/ui/select";
 import { StatusPill } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
-import { ABAS_FILA, LABEL_ORIGEM_FILA, MAX_ARQUIVOS_POR_ENVIO, agruparPorData, motivoNaoLancar, textoDuplicada, type AbaFila, type OrigemFila } from "@/lib/importacoes/fila";
+import { ABAS_FILA, LABEL_ORIGEM_FILA, MAX_ARQUIVOS_POR_ENVIO, TIPOS_FILTRO_FILA, agruparPorData, motivoNaoLancar, textoDuplicada, tipoParaFiltro, type AbaFila, type MaisCamposLancamento, type OrigemFila } from "@/lib/importacoes/fila";
 import type { DetalheFila, ItemFila, TelaFila } from "@/lib/importacoes/servidor";
 import type { TelaCaixaEmail } from "@/lib/importacoes/email-server";
 import { BotaoCaixaEmail } from "@/components/financeiro/importacoes/caixa-email";
+import { AnexarEmConta } from "@/components/financeiro/importacoes/anexar-em-conta";
+import { Automacoes } from "@/components/financeiro/conciliacao/janelas";
+import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
+import { Modal } from "@/components/ui/modal";
+import { LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 
 /** O rótulo dos botões do documento: escondido no celular e na coluna estreita (tela larga, documento ao lado do lançamento) */
 const SO_TEXTO_LARGO = "hidden sm:inline xl:hidden 2xl:inline";
@@ -138,8 +144,14 @@ export function FilaImportacoes({ tela, podeLancar, abertoNoCelular, ajuda, caix
   const { aba, contagem, itens, selecionado } = tela;
   const [marcados, setMarcados] = useState<string[]>([]);
   const [ocupado, setOcupado] = useState(false);
-  const grupos = useMemo(() => agruparPorData(itens), [itens]);
-  const visiveis = itens.map((i) => i.id);
+  const [tipo, setTipo] = useState("");
+  const [regras, setRegras] = useState(false);
+  const tipos = useMemo(() => TIPOS_FILTRO_FILA.filter((t) => itens.some((i) => tipoParaFiltro(i.tipoDocumento) === t.id)), [itens]);
+  // O filtro só vale enquanto o tipo existe na aba (lançar o último boleto não deixa a lista vazia)
+  const tipoVale = tipos.some((t) => t.id === tipo) ? tipo : "";
+  const mostrados = useMemo(() => (tipoVale ? itens.filter((i) => tipoParaFiltro(i.tipoDocumento) === tipoVale) : itens), [itens, tipoVale]);
+  const grupos = useMemo(() => agruparPorData(mostrados), [mostrados]);
+  const visiveis = mostrados.map((i) => i.id);
   const todos = marcados.length > 0 && visiveis.every((id) => marcados.includes(id));
   const marcar = (id: string) => setMarcados((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]));
 
@@ -165,11 +177,11 @@ export function FilaImportacoes({ tela, podeLancar, abertoNoCelular, ajuda, caix
     }
   }
 
-  const trocarAba = (a: AbaFila) => { setMarcados([]); router.push(hrefDoc(a)); };
+  const trocarAba = (a: AbaFila) => { setMarcados([]); setTipo(""); router.push(hrefDoc(a)); };
 
   return (
     <div className="space-y-4" data-fila-importacoes>
-      <CabecalhoLista titulo="Importações" ajuda={ajuda} total={contagem.pendentes} novo={podeLancar ? <>{caixaEmail?.ligado && <BotaoCaixaEmail inicial={caixaEmail} />}<BotaoEnviar aba={aba} /></> : null} />
+      <CabecalhoLista titulo="Importações" ajuda={ajuda} total={contagem.pendentes} novo={podeLancar ? <><button type="button" className="btn-secondary h-9 px-3 py-0" onClick={() => setRegras(true)} aria-label="Automações" title="Automações" data-abrir-automacoes><Wand2 className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">Automações</span></button>{caixaEmail?.ligado && <BotaoCaixaEmail inicial={caixaEmail} />}<BotaoEnviar aba={aba} /></> : null} />
       <AbasSituacao rotulo="Situação dos documentos" abas={ABAS_FILA.map((a) => ({ id: a.id, label: a.rotulo }))} valor={aba} onChange={trocarAba} contagem={contagem} />
 
       {!itens.length ? (
@@ -198,6 +210,12 @@ export function FilaImportacoes({ tela, podeLancar, abertoNoCelular, ajuda, caix
                 )}
               </div>
             )}
+            {tipos.length > 1 && (
+              <Select className="h-9 py-0 text-ink" value={tipoVale} onChange={(e) => { setTipo(e.target.value); setMarcados([]); }} aria-label="Tipo de documento" data-filtro-tipo>
+                <option value="">Todos os tipos</option>
+                {tipos.map((t) => <option key={t.id} value={t.id}>{t.rotulo}</option>)}
+              </Select>
+            )}
             {grupos.map((g) => (
               <div key={g.grupo} className="space-y-1.5">
                 <h2 className="px-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">{g.grupo}</h2>
@@ -213,6 +231,11 @@ export function FilaImportacoes({ tela, podeLancar, abertoNoCelular, ajuda, caix
             </div>
           ) : null}
         </div>
+      )}
+      {regras && (
+        <Modal aberto onFechar={() => setRegras(false)} titulo="Automações" tamanho="lg">
+          <Automacoes aberto deDocumentos onFechar={() => setRegras(false)} />
+        </Modal>
       )}
     </div>
   );
@@ -253,6 +276,9 @@ function Previa({ d }: { d: DetalheFila }) {
 function DocumentoAberto({ d, aba, podeLancar }: { d: DetalheFila; aba: AbaFila; podeLancar: boolean }) {
   const router = useRouter();
   const [f, setF] = useState(d.dados);
+  const [mais, setMais] = useState<MaisCamposLancamento>({});
+  const [maisAberto, setMaisAberto] = useState(false);
+  const [anexando, setAnexando] = useState(false);
   const [ocupado, setOcupado] = useState<null | "lancar" | "ler" | "descartar" | "restaurar">(null);
   const pendente = d.situacao === "PENDENTE";
   const bloqueio = motivoNaoLancar({ situacao: d.situacao, ...f });
@@ -263,7 +289,7 @@ function DocumentoAberto({ d, aba, podeLancar }: { d: DetalheFila; aba: AbaFila;
     if (d.duplicadas.length && !(await confirmar({ titulo: "Criar despesa", mensagem: `${textoDuplicada(d.duplicadas[0])} Criar a despesa mesmo assim?`, confirmarTexto: "Criar despesa" }))) return;
     setOcupado("lancar");
     try {
-      const { ok, d: r } = await postar(`/api/contas-pagar/importacoes/${d.id}/lancar`, { descricao: f.descricao, valor: f.valor, vencimento: f.vencimento, categoriaId: f.categoriaId || null });
+      const { ok, d: r } = await postar(`/api/contas-pagar/importacoes/${d.id}/lancar`, { descricao: f.descricao, valor: f.valor, vencimento: f.vencimento, categoriaId: f.categoriaId || null, ...mais });
       if (!ok) { toast(r.erro ?? "Não foi possível criar a despesa.", "erro"); return; }
       toast(`Conta ${r.numero} criada, com o arquivo anexado.`);
       router.push(hrefDoc(aba));
@@ -279,7 +305,7 @@ function DocumentoAberto({ d, aba, podeLancar }: { d: DetalheFila; aba: AbaFila;
         ? await postar(`/api/contas-pagar/importacoes/${d.id}/ler`)
         : await postar("/api/contas-pagar/importacoes/lote", { acao, ids: [d.id] });
       if (!ok) { toast(r.erro ?? "Não foi possível agora.", "erro"); return; }
-      if (acao === "ler") toast(r.lido ? "Documento lido. Confira os campos." : r.erro ?? "Não deu para ler. Preencha à mão.", r.lido ? undefined : "erro");
+      if (acao === "ler") toast(r.lido ? "Documento lido. Confira os campos." : r.erro ?? "Não foi possível ler. Preencha à mão.", r.lido ? undefined : "erro");
       else toast(acao === "descartar" ? "Documento descartado." : "Documento voltou para Pendentes.");
       if (acao !== "ler") router.push(hrefDoc(aba));
       router.refresh();
@@ -360,18 +386,53 @@ function DocumentoAberto({ d, aba, podeLancar }: { d: DetalheFila; aba: AbaFila;
           </FormField>
           <FormField label="Categoria" className="sm:col-span-2">
             <SeletorCategoria tipo="DESPESA" valor={f.categoriaId} onChange={(v) => upd("categoriaId", v || null)} placeholder="Selecione…" vazio="Sem categoria" disabled={!pendente || !podeLancar} nome="categoriaId" />
+            {pendente && d.categoriaDe && f.categoriaId === d.dados.categoriaId && (
+              <p className="mt-1 text-xs text-ink-muted" data-categoria-sugerida>{d.categoriaDe === "regra" ? "Sugerida pela regra de automação." : "Sugerida pela última despesa do fornecedor."}</p>
+            )}
           </FormField>
         </div>
 
         {pendente && podeLancar && (
+          <div>
+            <button type="button" onClick={() => setMaisAberto((v) => !v)} aria-expanded={maisAberto} className="inline-flex min-h-[36px] items-center gap-1 text-sm font-medium text-brand-700" data-mais-campos>
+              <ChevronDown className={cn("w-4 h-4 transition-transform", maisAberto && "rotate-180")} aria-hidden />Mais campos
+            </button>
+            {maisAberto && (
+              <div className="mt-2 grid gap-3 sm:grid-cols-2" data-campos-extras>
+                <FormField label="Competência">
+                  <InputData value={(mais.competencia !== undefined ? mais.competencia : d.padroes.competencia ?? f.vencimento) ?? ""} onChange={(v) => setMais((m) => ({ ...m, competencia: v || null }))} aria-label="Competência" />
+                </FormField>
+                <FormField label="Forma de pagamento">
+                  <Select value={mais.formaPagamento ?? ""} onChange={(e) => setMais((m) => ({ ...m, formaPagamento: (e.target.value || null) as MaisCamposLancamento["formaPagamento"] }))} data-campo-forma>
+                    <option value="">Não informada</option>
+                    {Object.entries(LABELS_FORMA_PAGAMENTO).map(([k, r]) => <option key={k} value={k}>{r}</option>)}
+                  </Select>
+                </FormField>
+                <FormField label="Centro de custo">
+                  <SeletorCadastro entidade="centros-custo" valor={mais.centroCustoId !== undefined ? mais.centroCustoId : d.padroes.centroCustoId} vazio="Sem centro de custo" onChange={(v) => setMais((m) => ({ ...m, centroCustoId: v || null }))} nome="centroCustoId" />
+                </FormField>
+                <FormField label="Conta">
+                  <SeletorCadastro entidade="contas-bancarias" valor={mais.contaBancariaId !== undefined ? mais.contaBancariaId : d.padroes.contaBancariaId} vazio="Sem conta" onChange={(v) => setMais((m) => ({ ...m, contaBancariaId: v || null }))} nome="contaBancariaId" />
+                </FormField>
+              </div>
+            )}
+          </div>
+        )}
+
+        {pendente && podeLancar && (
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-surface-border pt-3">
             {bloqueio && <span className="text-sm text-ink-muted flex-1" data-motivo-lancar>{bloqueio}</span>}
-            <button type="button" className="btn-primary" disabled={!!bloqueio || !!ocupado} onClick={lancar} title={bloqueio ?? undefined} data-criar-despesa>
+            <button type="button" className="btn-secondary max-sm:w-full" disabled={!!ocupado} onClick={() => setAnexando(true)} data-anexar-em-conta><Paperclip className="w-4 h-4" aria-hidden />Anexar a uma conta</button>
+            <button type="button" className="btn-primary max-sm:w-full" disabled={!!bloqueio || !!ocupado} onClick={lancar} title={bloqueio ?? undefined} data-criar-despesa>
               {ocupado === "lancar" ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <CheckCircle2 className="w-4 h-4" aria-hidden />}Criar despesa
             </button>
           </div>
         )}
       </section>
+      {anexando && (
+        <AnexarEmConta docId={d.id} aoFechar={() => setAnexando(false)}
+          aoAnexar={(numero) => { setAnexando(false); toast(`Arquivo anexado à conta ${numero}.`); router.push(hrefDoc(aba)); router.refresh(); }} />
+      )}
     </>
   );
 }

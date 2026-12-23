@@ -3,6 +3,7 @@
  * com a pontuação e o endereço inteiro (rua, número, bairro, cidade e CEP).
  */
 import type { DadosEmpresaEmail } from "@/lib/email-templates";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { enderecoEmLinha, type EnderecoPartes } from "@/lib/orcamentos/proposta";
 import { formatarTelefone } from "@/lib/utils";
 
@@ -19,7 +20,7 @@ type EmpresaLida = EnderecoPartes & {
 export function empresaDoEmail(e: EmpresaLida): DadosEmpresaEmail {
   const t = e.telefone?.trim() || e.celular?.trim();
   return {
-    nome: e.nomeFantasia ?? e.nome, telefone: t ? formatarTelefone(t) : null, email: e.email, site: e.site,
+    nome: nomeExibido(e), telefone: t ? formatarTelefone(t) : null, email: e.email, site: e.site,
     endereco: enderecoEmLinha(e), logo: e.logo,
   };
 }

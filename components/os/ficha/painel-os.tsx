@@ -107,7 +107,9 @@ export function PainelOs({ titulo, children }: { titulo: string; children: React
       const painel = painelRef.current;
       const outrasCamadas = [...document.querySelectorAll<HTMLElement>("[role=dialog], [role=alertdialog], [role=menu], [role=listbox]")]
         .filter((el) => el !== painel && el.getClientRects().length > 0).length;
-      if (escFechaPainelOs({ jaTratado: e.defaultPrevented, digitando: !!alvo?.closest?.("input, textarea, select, [contenteditable=true]"), outrasCamadas })) {
+      // Nova atividade aberta: o Esc com o foco num botão do formulário fechava a OS inteira e perdia o preenchido
+      const preenchendo = !!painel?.querySelector("[data-form-nova-atividade]");
+      if (escFechaPainelOs({ jaTratado: e.defaultPrevented, digitando: preenchendo || !!alvo?.closest?.("input, textarea, select, [contenteditable=true]"), outrasCamadas })) {
         e.preventDefault();
         fechar();
       }
