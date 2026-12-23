@@ -25,9 +25,9 @@ const logar = (permissoes: Permissoes = permissoesTotais()) => { sessao.atual = 
 async function excluir(id: string, novaId?: string) {
   const mod = await import("@/app/api/categorias-financeiras/plano/[id]/excluir/route");
   const url = `http://localhost/api/categorias-financeiras/plano/${id}/excluir`, ctx = { params: Promise.resolve({ id }) };
-  const res = novaId === undefined ? await mod.GET(new NextRequest(url), ctx)
+  const res: Response | undefined = novaId === undefined ? await mod.GET(new NextRequest(url), ctx)
     : await mod.POST(new NextRequest(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ novaId }) }), ctx);
-  return { status: res.status, json: await res.json() };
+  return { status: res!.status, json: await res!.json() };
 }
 async function centros(metodo: "GET" | "POST" | "PATCH", corpo?: unknown, id?: string, consulta = "") {
   const mod: any = id ? await import("@/app/api/cadastros/[entidade]/[id]/route") : await import("@/app/api/cadastros/[entidade]/route");
