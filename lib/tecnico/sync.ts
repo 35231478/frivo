@@ -13,7 +13,7 @@ import { naoConcluidaSchema, pausarSchema, retomarSchema } from "@/lib/pausas/re
 import { naoConcluirAtividade, pausarAtividade, retomarAtividade } from "@/lib/pausas/servidor";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { carregarContexto, type Ator, type ContextoExecucao } from "@/lib/execucao/contexto";
+import { carregarContexto, EM_GRAVACAO, type Ator, type ContextoExecucao } from "@/lib/execucao/contexto";
 import { conclusaoExigeResumo } from "@/lib/tecnico/config-app-server";
 import {
   adicionalSchema, adicionarFoto, adicionarFotoOs, classificarFotosOs, classificarFotosOsSchema, concluirAtividade, fotoOsSchema, removerFotoOs, concluirSchema, equipamentoSchema, formularioSchema, fotoAdicional, fotoAdicionalSchema, fotoSchema,
@@ -486,8 +486,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
 /** JSON puro (datas viram texto) para guardar o resultado. */
 const json = (v: unknown) => JSON.parse(JSON.stringify(v ?? null));
 
-/** A marca de "em gravação": reserva a operação antes de aplicar; o resultado entra no lugar dela no fim */
-const EM_GRAVACAO = { emGravacao: true };
+/** EM_GRAVACAO é a marca que reserva a operação antes de aplicar; o resultado entra no lugar dela no fim */
 const emGravacao = (r: unknown) => !!r && typeof r === "object" && (r as { emGravacao?: unknown }).emGravacao === true;
 /** Quem espera a outra gravação da mesma operação: olha de novo a cada passo, até o limite; depois, o app tenta de novo */
 const ESPERA_PASSO_MS = 150, ESPERA_LIMITE_MS = 8_000;

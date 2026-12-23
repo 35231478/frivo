@@ -43,12 +43,16 @@ export interface ContextoExecucao {
 export const DIAS_DEPOIS_DA_TROCA = 3;
 export const textoTecnicoTrocado = (oque: string) => `OS com outro técnico: ${oque} não entra mais. Fotos, respostas e medições entram.`;
 
+/** A marca da operação reservada pela sincronização (lib/tecnico/sync), antes de ser aplicada */
+export const EM_GRAVACAO = { emGravacao: true };
+
 /**
  * 23/12: o técnico trocado já tinha gravado nesta atividade (o servidor só aceita de quem está nela: a gravação aceita é
- * a prova de que ela era dele)? Quem nunca esteve continua recusado, como sempre.
+ * a prova de que ela era dele)? Quem nunca esteve continua recusado, como sempre. A reserva da operação que está sendo
+ * gravada agora não conta: ela existe antes de o servidor aceitar.
  */
 const estavaNaAtividade = async (ator: Ator, atividadeId: string) => !!(await prisma.syncOperacao.findFirst({
-  where: { empresaId: ator.empresaId, usuarioId: ator.usuarioId, atividadeId, processadoEm: { gte: new Date(Date.now() - DIAS_DEPOIS_DA_TROCA * 86_400_000) } },
+  where: { empresaId: ator.empresaId, usuarioId: ator.usuarioId, atividadeId, resultado: { not: EM_GRAVACAO }, processadoEm: { gte: new Date(Date.now() - DIAS_DEPOIS_DA_TROCA * 86_400_000) } },
   select: { id: true },
 }));
 

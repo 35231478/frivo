@@ -51,9 +51,8 @@ describe.skipIf(!URL_PG || !tem("lib/orcamentos/venda-server.ts"))("varredura: N
 });
 
 describe.skipIf(!URL_PG || !tem("lib/licitacoes/contrato-server.ts"))("varredura: contrato pela licitação", () => {
-  beforeAll(async () => {
-    if (!banco.prisma) await banco.subir();
-  }, 180_000);
+  // O bloco de cima derruba o banco dele: este sobe o próprio
+  beforeAll(() => banco.subir(), 180_000);
   it("a licitação de outra empresa não preenche nem se liga ao contrato", async () => {
     const LIB = "@/lib/licitacoes/contrato-server";
     const { contratoDaLicitacaoNaTela, licitacaoParaLigar, ligarContratoNaLicitacao } = await import(/* @vite-ignore */ LIB);

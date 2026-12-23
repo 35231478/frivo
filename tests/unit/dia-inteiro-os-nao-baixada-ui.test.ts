@@ -38,7 +38,7 @@ beforeEach(async () => {
   online = true; pedidos = 0; respostas = [];
   Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => online });
   const pedir = vi.fn(async (u: RequestInfo | URL) => {
-    if (!/\/api\/tecnico\/atividades\/aA$/.test(String(u))) return new Response("{}", { status: 200 });
+    if (!/\/api\/tecnico\/atividades\/aA$/.test(String(u))) return new Response(JSON.stringify({ resultados: [] }), { status: 200 });
     pedidos++;
     const s = respostas.shift() ?? 200;
     return new Response(JSON.stringify(s === 200 ? RETRATO : { erro: "falha" }), { status: s, headers: { "content-type": "application/json" } });
