@@ -148,7 +148,7 @@ describe("itens: unitário ↔ total e observação", () => {
     expect(campo(l, "unitario").value).toBe("500,00");
     expect(campo(l, "total").value).toBe("500,00");
     await digitar(campo(l, "quantidade"), "3");
-    expect(campo(linhas()[0], "total").value).toBe("1500,00");
+    expect(campo(linhas()[0], "total").value).toBe("1.500,00");
     await digitar(campo(linhas()[0], "total"), "100");
     expect(campo(linhas()[0], "unitario").value).toBe("33,33");
     expect($("[data-subtotal-grupo]")?.textContent).toContain("100,00");
