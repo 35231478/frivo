@@ -15,6 +15,7 @@ import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
 import { lerOrdem, ordemPrisma } from "@/lib/listagem";
 import { ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS } from "@/lib/listas/ordenacao";
 import type { Prisma } from "@prisma/client";
+import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
 function csvCampo(v: string | number | null | undefined): string {
   return `"${String(protegerFormula(String(v ?? ""))).replace(/"/g, '""')}"`;
@@ -74,6 +75,7 @@ export async function GET(req: NextRequest) {
   ].map(csvCampo).join(";"));
 
   const csv = "﻿" + [cabecalho.map(csvCampo).join(";"), ...corpo].join("\r\n");
+  await registrarExportacao(u, "Orçamentos", { linhas: linhas.length, formato: "csv" });
   return new Response(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

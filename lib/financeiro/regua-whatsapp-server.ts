@@ -82,13 +82,13 @@ export async function destinatariosWhatsapp(cliente: { id: string; whatsappFatur
   return [...new Set(prefs.map((p) => telefoneParaWhatsapp(p.contato.whatsapp)).filter((t): t is string => !!t))];
 }
 
-export type ResultadoWhatsapp = { ok: true; para: string } | { ok: false; erro: string; semDestinatario?: boolean };
+export type ResultadoWhatsapp = { ok: true; para: string; semConfirmacao?: boolean } | { ok: false; erro: string; semDestinatario?: boolean };
 
 /**
  * Manda o lembrete da etapa por WhatsApp a cada número de cobrança do cliente, com o modelo da etapa. Basta um número
  * receber para contar como enviado (o histórico da parcela mostra para quais foi).
  */
-export async function enviarLembreteWhatsapp(empresaId: string, contaReceberId: string, modelo: ModeloRegua, agora: Date = new Date()): Promise<ResultadoWhatsapp> {
+export async function enviarLembreteWhatsapp(empresaId: string, contaReceberId: string, modelo: ModeloRegua, agora: Date = new Date(), antesDeEnviar?: (para: string) => Promise<unknown>): Promise<ResultadoWhatsapp> {
   const c = await prisma.contaReceber.findFirst({
     where: { id: contaReceberId, empresaId },
     include: {
@@ -108,7 +108,7 @@ export async function enviarLembreteWhatsapp(empresaId: string, contaReceberId: 
   }, modelo.variaveis);
   const conteudo = { tipo: "modelo" as const, nome: modelo.nome, idioma: modelo.idioma, variaveis: valores, textoExibido: preencher(modelo.corpo, valores) };
 
-  const foram: string[] = [];
+  const foram: string[] = [], semResposta: string[] = [];
   let erro = "";
   for (const telefone of numeros) {
     const conversa = await prisma.whatsappConversa.upsert({
@@ -120,9 +120,13 @@ export async function enviarLembreteWhatsapp(empresaId: string, contaReceberId: 
       update: {},
       select: { id: true },
     });
+    await antesDeEnviar?.(numeros.map(formatarTelefone).join(", "));
     const r = await enviarNaConversa({ empresaId, conversaId: conversa.id, autorId: null, conteudo, agora });
     if (r.ok) foram.push(formatarTelefone(telefone));
+    else if (r.incerto) semResposta.push(formatarTelefone(telefone));
     else erro ||= r.erro;
   }
-  return foram.length ? { ok: true, para: foram.join(", ") } : { ok: false, erro: erro || "Não foi possível enviar." };
+  // A Meta não respondeu: pode ter saído. Conta como enviado, sem confirmação (o cliente não recebe a mesma parcela duas vezes)
+  if (!foram.length && semResposta.length) return { ok: true, para: semResposta.join(", "), semConfirmacao: true };
+  return foram.length ? { ok: true, para: foram.join(", ") } : { ok: false, erro: erro || "Não foi possível enviar. Tente de novo." };
 }

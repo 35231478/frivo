@@ -58,7 +58,7 @@ export function MarcadoresOrcamento({ orcamentoId, iniciais, opcoes, podeEditar 
       if (!r.ok) { toast(d.erro ?? "Não foi possível salvar os marcadores.", "erro"); return; }
       setMarcados(Array.isArray(d.marcadores) ? d.marcadores : novos);
       router.refresh();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(false); }
   }
 
   const alternar = (m: MarcadorOrc) => void gravar(marcados.some((x) => x.id === m.id) ? marcados.filter((x) => x.id !== m.id) : [...marcados, m]);
@@ -126,7 +126,7 @@ export function ContratanteOrcamento({ orcamentoId, clienteId, inicial, podeEdit
       setEscolhendo(false);
       toast(d.contratante ? "Contratante definido." : "Contratante retirado.");
       router.refresh();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(false); }
   }
 
   if (escolhendo) {

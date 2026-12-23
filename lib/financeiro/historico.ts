@@ -10,7 +10,9 @@
 export type FonteHistorico =
   | "receita-criada" | "receita-evento" | "recebimento" | "recebimento-estorno"
   | "despesa-criada" | "despesa-evento" | "pagamento" | "pagamento-estorno"
-  | "conciliacao" | "conciliacao-desfeita" | "transferencia" | "transferencia-excluida";
+  | "conciliacao" | "conciliacao-desfeita" | "transferencia" | "transferencia-excluida"
+  // As ações sensíveis sem histórico próprio (lib/auditoria/trilha): perfil, usuário, preço, comissão, exportação…
+  | "trilha";
 
 export interface LinhaHistorico {
   /** `${fonte}:${id do registro}`: única na página */
@@ -24,6 +26,8 @@ export interface LinhaHistorico {
   acao: string;
   /** Um complemento curto (o que mudou, o motivo), embaixo da ação */
   detalhe: string | null;
+  /** Na trilha: o que mudou, um por linha ("Campo: antes → depois"); o `detalhe` é o mesmo texto junto, para a busca */
+  mudancas?: string[];
   /** Valor da coluna Valor (R$), sempre positivo; nulo quando a ação não tem valor */
   valor: number | null;
   /** ENTRADA, SAIDA ou nada (transferência): a cor do valor */

@@ -197,7 +197,7 @@ export function decidirGravacao(
 }
 
 export const MSG_CORRECAO_FORA_DO_DIA = "O checklist do veículo só pode ser corrigido no mesmo dia.";
-export const MSG_CORRECAO_INATIVADO = "Este checklist foi excluído pelo escritório: não dá para corrigir.";
+export const MSG_CORRECAO_INATIVADO = "Checklist excluído pelo escritório: a correção não é possível.";
 
 /**
  * D13 — a correção vale até o fim do dia do checklist: o toque (relógio do aparelho, já conferido com a chegada) tem

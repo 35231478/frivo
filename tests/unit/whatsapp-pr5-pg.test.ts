@@ -349,6 +349,29 @@ describe.skipIf(!URL_PG)("Atendimento WhatsApp — PR 5: alarmes, resposta autom
       expect(s.map((m: any) => m.texto)).toEqual(["Mensagem recebida. O atendimento retorna a partir das 8h.", "Volto amanhã cedo."]);
     });
 
+    it("três mensagens seguidas, em avisos ao mesmo tempo: uma resposta", async () => {
+      const antes = (await saidas()).length;
+      vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(br("2027-04-10T21:00:00"));
+      for (const i of [1, 2, 3]) await avisar(avisoTexto(`wamid.JUNTAS${i}`, CLI, "Oi", br("2027-04-10T21:00:00")));
+      await Promise.all(depois.fila.splice(0).map((fn) => fn()));
+      vi.useRealTimers();
+      const agora3 = await saidas();
+      expect(agora3.length - antes).toBe(1);
+      await prisma.whatsappMensagem.delete({ where: { id: agora3.at(-1).id } }); // os casos seguintes contam as deles
+    });
+
+    it("a Meta aceitou e só a gravação falhou: conta como enviada (a rotina não manda de novo)", async () => {
+      const { enviarNaConversa } = await import("@/lib/whatsapp/enviar-server");
+      const agora = new Date();
+      await conversa("cvFalha", { abertaEm: agora, entrada: agora });
+      await prisma.$executeRawUnsafe(`ALTER TABLE "whatsapp_conversas" ADD CONSTRAINT "falha_ficticia" CHECK ("ultima_previa" IS DISTINCT FROM 'Mensagem de teste')`);
+      const r = await enviarNaConversa({ empresaId: "e1", conversaId: "cvFalha", autorId: null, conteudo: { tipo: "texto", texto: "Mensagem de teste" }, agora });
+      await prisma.$executeRawUnsafe(`ALTER TABLE "whatsapp_conversas" DROP CONSTRAINT "falha_ficticia"`);
+      expect(r).toMatchObject({ ok: true });
+      expect(await prisma.whatsappMensagem.findFirst({ where: { conversaId: "cvFalha" }, select: { status: true } })).toEqual({ status: "ENVIADA" });
+      await prisma.whatsappConversa.delete({ where: { id: "cvFalha" } });
+    });
+
     it("não sai se uma pessoa da equipe já respondeu nesta noite", async () => {
       const c = await prisma.whatsappConversa.findFirst({ where: { empresaId: "e1", telefone: CLI } });
       await prisma.whatsappConversa.update({ where: { id: c.id }, data: { ultimaSaidaEm: br("2027-04-09T19:30:00") } });

@@ -55,7 +55,7 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível carregar a renovação."); return; }
       setPrevia(d); setForm(d.proposta);
-    } catch { setErro("Erro de conexão."); }
+    } catch { setErro("Sem conexão. Tente de novo."); }
   }
   async function renovar() {
     setErro(""); setRenovando(true);
@@ -65,7 +65,7 @@ export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal
       if (!res.ok) { setErro(d.erro ?? "Não foi possível renovar o PMOC."); return; }
       setAberto(false);
       router.push(`/pmoc/${d.id}?renovado=1`);
-    } catch { setErro("Erro de conexão."); } finally { setRenovando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setRenovando(false); }
   }
 
   const rotulo = (id: string) => previa?.equipamentos.find((e) => e.id === id)?.rotulo ?? "Equipamento";

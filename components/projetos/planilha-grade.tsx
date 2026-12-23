@@ -684,7 +684,7 @@ function CopiarPlanilha({ base, planilha, temItens, onFechar, onCopiado }: { bas
     try {
       const res = await fetch(`${base}/copiar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ origemId: origem }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { setErro(d?.erro ?? "Não foi possível copiar."); return; }
+      if (!res.ok) { setErro(d?.erro ?? "Não foi possível copiar. Tente de novo."); return; }
       toast(`${d.itens} itens copiados.`); onCopiado();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupado(false); }
   }

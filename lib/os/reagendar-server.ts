@@ -19,6 +19,8 @@ export async function aposReagendarVisita(p: {
   previsaoAtual: Date | null;
   /** O texto do histórico ("Movida para 15/12/2026 às 10:30") */
   detalhes: string;
+  /** Técnicos que entraram na visita na mesma gravação: já recebem "Nova OS" com a data certa */
+  novos?: string[];
   /** "OS reagendada" (padrão) */
   acao?: string;
 }): Promise<void> {
@@ -26,7 +28,7 @@ export async function aposReagendarVisita(p: {
   const prevista = ultimaVisita(visitas);
   if (prevista && prevista.getTime() !== p.previsaoAtual?.getTime())
     await prisma.ordemServico.update({ where: { id: p.osId }, data: { previsaoConclusao: prevista } });
-  agendarPush(() => notificarReagendamento(p.empresaId, p.atividadeId, p.dataAnterior));
+  agendarPush(() => notificarReagendamento(p.empresaId, p.atividadeId, p.dataAnterior, p.novos));
   await prisma.osHistorico.create({ data: { ordemServicoId: p.osId, usuarioId: p.usuarioId, acao: p.acao ?? "OS reagendada", detalhes: p.detalhes } });
   await sincronizarStatusOs(p.osId, p.empresaId, p.usuarioId);
 }

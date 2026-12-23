@@ -42,7 +42,7 @@ export function VendedorTravado({ url, vendedor, podeTrocar, opcoes, dica }: {
       toast(`Vendedor trocado para ${d.vendedor?.nome ?? "a pessoa escolhida"}.`);
       setAberto(false); setNovo(""); setMotivo("");
       router.refresh();
-    } catch { setErro("Erro de conexão: nada foi trocado."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão: nada foi trocado. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (

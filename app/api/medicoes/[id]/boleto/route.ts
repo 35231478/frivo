@@ -20,6 +20,6 @@ export async function POST(_req: Request, { params }: Params) {
     return NextResponse.json(r, { status: r.emitidas.length ? 201 : 200 });
   } catch (e) {
     if (e instanceof ErroBoleto) return NextResponse.json({ erro: e.message }, { status: e.status });
-    return NextResponse.json({ erro: (e as Error)?.message ?? "Erro ao emitir boleto." }, { status: 502 });
+    return NextResponse.json({ erro: (e as Error)?.message ?? "Não foi possível emitir o boleto. Tente de novo." }, { status: 502 });
   }
 }

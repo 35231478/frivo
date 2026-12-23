@@ -163,6 +163,6 @@ describe.skipIf(!URL_PG)("P-13: Agenda com período (Ver mais 14 dias e Dias ant
   it("sem técnico ligado: o aviso de sempre, sem lista (também com período)", async () => {
     comoEscritorio();
     const r = (await agenda("?desde=-7&dias=7")).json;
-    expect(r).toEqual({ tecnico: null, aviso: "Seu usuário não está ligado a um técnico ativo. Fale com o escritório.", dias: [] });
+    expect(r).toEqual({ tecnico: null, aviso: "Seu usuário não está ligado a um colaborador ativo. Fale com o escritório.", dias: [] });
   });
 });

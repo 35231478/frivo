@@ -37,9 +37,9 @@ export function MenuNovoLancamento({ podeReceber, onTransferencia }: { podeReceb
       gatilho={<><Plus className="w-4 h-4" /> Nova <ChevronDown className="w-4 h-4" /></>}>
       {(fechar) => (
         <>
-          {podeReceber && <ItemMenu id="nova-receita" icone={TrendingUp} href={HREF_NOVA_RECEITA}><span className="flex-1">Receita</span><kbd className="text-[11px] text-ink-subtle">Alt+R</kbd></ItemMenu>}
-          <ItemMenu id="nova-despesa" icone={TrendingDown} href={HREF_NOVA_DESPESA}><span className="flex-1">Despesa</span><kbd className="text-[11px] text-ink-subtle">Alt+D</kbd></ItemMenu>
-          <ItemMenu id="nova-transferencia" icone={ArrowLeftRight} onClick={() => { fechar(); onTransferencia(); }}><span className="flex-1">Transferência</span><kbd className="text-[11px] text-ink-subtle">Alt+T</kbd></ItemMenu>
+          {podeReceber && <ItemMenu id="nova-receita" icone={TrendingUp} href={HREF_NOVA_RECEITA}><span className="flex-1">Receita</span><kbd className="max-lg:hidden text-[11px] text-ink-subtle">Alt+R</kbd></ItemMenu>}
+          <ItemMenu id="nova-despesa" icone={TrendingDown} href={HREF_NOVA_DESPESA}><span className="flex-1">Despesa</span><kbd className="max-lg:hidden text-[11px] text-ink-subtle">Alt+D</kbd></ItemMenu>
+          <ItemMenu id="nova-transferencia" icone={ArrowLeftRight} onClick={() => { fechar(); onTransferencia(); }}><span className="flex-1">Transferência</span><kbd className="max-lg:hidden text-[11px] text-ink-subtle">Alt+T</kbd></ItemMenu>
         </>
       )}
     </MenuAcoes>

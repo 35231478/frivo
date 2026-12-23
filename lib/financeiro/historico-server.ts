@@ -26,6 +26,7 @@ import {
 } from "@/lib/financeiro/historico";
 import { ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
+import { linhaDaTrilha, nomesDaEmpresa } from "@/lib/auditoria/historico-server";
 
 export const LIMITE_POR_FONTE = 1000;
 
@@ -34,7 +35,7 @@ const num = (v: unknown) => Math.round(Number(v ?? 0) * 100) / 100;
 const iso = (d: Date) => d.toISOString();
 
 /** As linhas do período, da mais recente para a mais antiga */
-export async function historicoDaEmpresa(empresaId: string, faixa: { gte?: Date | null; lt?: Date | null }, semFolha = false): Promise<LinhaHistorico[]> {
+export async function historicoDaEmpresa(empresaId: string, faixa: { gte?: Date | null; lt?: Date | null }, semFolha = false, tiposTrilha: string[] = []): Promise<LinhaHistorico[]> {
   const em = { ...(faixa.gte && { gte: faixa.gte }), ...(faixa.lt && { lt: faixa.lt }) };
   const quando = Object.keys(em).length ? em : undefined;
   const take = LIMITE_POR_FONTE;
@@ -43,7 +44,7 @@ export async function historicoDaEmpresa(empresaId: string, faixa: { gte?: Date 
   const [
     receitas, eventosReceita, recebimentos, estornosReceb,
     despesas, eventosDespesa, pagamentos, estornosPag,
-    conciliacoes, desfeitas, transferencias, excluidas,
+    conciliacoes, desfeitas, transferencias, excluidas, trilha,
   ] = await Promise.all([
     prisma.contaReceber.findMany({
       where: { empresaId, criadoEm: quando }, orderBy: { criadoEm: desc }, take,
@@ -96,7 +97,13 @@ export async function historicoDaEmpresa(empresaId: string, faixa: { gte?: Date 
       where: { empresaId, excluidaEm: quando ?? { not: null } }, orderBy: { excluidaEm: desc }, take,
       select: { id: true, descricao: true, valor: true, excluidaEm: true, excluidaPor: nome, contaOrigem: nome, contaDestino: nome },
     }),
+    tiposTrilha.length ? prisma.empresaEvento.findMany({
+      where: { empresaId, tipo: { in: tiposTrilha }, criadoEm: quando }, orderBy: { criadoEm: desc }, take,
+      select: { id: true, tipo: true, detalhe: true, usuarioId: true, criadoEm: true },
+    }) : [],
   ]);
+  // empresa_eventos guarda só o id da pessoa: o nome sai da mesma empresa
+  const pessoas = await nomesDaEmpresa(empresaId, trilha.map((t) => t.usuarioId));
 
   // Sem a permissão Folha: o lançamento de folha fica sem o nome, o detalhe, o valor e o link
   const folha = await folhaOculta(empresaId, semFolha);
@@ -175,6 +182,7 @@ export async function historicoDaEmpresa(empresaId: string, faixa: { gte?: Date 
     acao: `Excluiu a transferência ${entreAspas(t.descricao)}`, detalhe: `De ${t.contaOrigem.nome} para ${t.contaDestino.nome}`,
     valor: num(t.valor), sentido: null, href: null, lado: null,
   });
+  for (const t of trilha) linhas.push(linhaDaTrilha(t, pessoas));
   return ordenarHistorico(linhas.map((l) => (l.href && daFolha.has(l.href) ? { ...l, detalhe: null, valor: null, href: null } : l)));
 }
 

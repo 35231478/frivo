@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { signOut } from "next-auth/react";
+import { sair } from "@/lib/sair";
 import { Check, Eye, EyeOff, Loader2 } from "lucide-react";
 import { SENHA_MINIMA, problemaSenha } from "@/lib/acesso/senha";
 import { API_TROCAR_SENHA } from "@/lib/acesso/troca-obrigatoria";
@@ -42,7 +42,7 @@ export function TrocarSenhaObrigatoriaForm({ nome, email, destino }: { nome: str
       if (!r.ok) { erros.erroDaApi(d, "Não foi possível trocar a senha."); return; }
       // Carga completa: o cookie da sessão já volta regravado (sem a troca pendente)
       window.location.assign(destino);
-    } catch { erros.definirGeral("Erro de conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
 
   const cls = "min-h-[44px] text-base";
@@ -72,7 +72,7 @@ export function TrocarSenhaObrigatoriaForm({ nome, email, destino }: { nome: str
       <button type="submit" disabled={salvando} className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 bg-acento hover:bg-acento-hover text-white font-semibold rounded-lg py-2.5 disabled:opacity-60" data-salvar-senha>
         {salvando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Salvar e continuar
       </button>
-      <button type="button" onClick={() => signOut({ callbackUrl: "/login" })} className="w-full min-h-[44px] text-sm font-semibold text-ink-muted hover:text-ink" data-sair>
+      <button type="button" onClick={() => void sair()} className="w-full min-h-[44px] text-sm font-semibold text-ink-muted hover:text-ink" data-sair>
         Sair
       </button>
     </form>

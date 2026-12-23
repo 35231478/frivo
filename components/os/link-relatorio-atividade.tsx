@@ -54,7 +54,7 @@ export function LinkRelatorioAtividade({
       if (await copiarTexto(d.link)) avisarCopiado();
       else setMsg({ tipo: "erro", texto: `Não foi possível copiar. Selecione e copie: ${d.link}` });
     } catch {
-      setMsg({ tipo: "erro", texto: "Erro de conexão." });
+      setMsg({ tipo: "erro", texto: "Sem conexão. Tente de novo." });
     } finally {
       setGerando(null);
     }
@@ -75,7 +75,7 @@ export function LinkRelatorioAtividade({
       onNovoLink(d.link);
       setMsg({ tipo: "ok", texto: novo ? "Novo link gerado. O anterior não abre mais." : "Link cancelado. Não abre mais." });
     } catch {
-      setMsg({ tipo: "erro", texto: "Erro de conexão." });
+      setMsg({ tipo: "erro", texto: "Sem conexão. Tente de novo." });
     } finally {
       setGerando(null);
     }

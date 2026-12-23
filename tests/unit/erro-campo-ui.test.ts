@@ -143,10 +143,10 @@ describe("foco no primeiro erro", () => {
 
   it("sem erro de campo, o foco vai para a faixa (erro que não é de campo nenhum)", async () => {
     act(() => root.render(h(Exemplo)));
-    act(() => { api.erroDaApi({ erro: "Erro de conexão." }); });
+    act(() => { api.erroDaApi({ erro: "Sem conexão. Tente de novo." }); });
     await flush();
     expect(document.activeElement).toBe($("[data-resumo-erros]"));
-    expect($("[data-resumo-erros]")!.textContent).toBe("Erro de conexão.");
+    expect($("[data-resumo-erros]")!.textContent).toBe("Sem conexão. Tente de novo.");
   });
 });
 

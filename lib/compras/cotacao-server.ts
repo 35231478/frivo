@@ -209,9 +209,9 @@ export async function descartarCotacao(empresaId: string, usuarioId: string, ped
   });
 }
 
-/** Marca que o link foi enviado ao fornecedor (o WhatsApp ou o e-mail abriu) */
+/** Marca que o link foi enviado ao fornecedor (WhatsApp ou link copiado). Cada envio regrava: o link vale 180 dias desde o último */
 export async function marcarEnviada(empresaId: string, pedidoId: string, cotacaoId: string) {
-  await prisma.cotacaoCompra.updateMany({ where: { id: cotacaoId, pedidoId, empresaId, enviadaEm: null }, data: { enviadaEm: new Date() } });
+  await prisma.cotacaoCompra.updateMany({ where: { id: cotacaoId, pedidoId, empresaId }, data: { enviadaEm: new Date() } });
 }
 
 /** O que o fornecedor vê pelo link: a empresa, o pedido, os itens e a resposta dele (nada de preço de outro fornecedor) */

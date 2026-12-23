@@ -108,7 +108,7 @@ export function ImportarComIa({ tipo }: { tipo: TipoImportacaoIa }) {
         if (!r.ok) atualizarNaFila(id, { estado: "erro", erro: typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento." });
         else atualizarNaFila(id, { estado: "lido", leitura: d, arquivo });
       } catch {
-        atualizarNaFila(id, { estado: "erro", erro: "Erro de conexão." });
+        atualizarNaFila(id, { estado: "erro", erro: "Sem conexão. Tente de novo." });
       }
     }
   }

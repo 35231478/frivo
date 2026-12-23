@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, MessageSquareWarning } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
 import { AvaliacaoDoCliente } from "@/components/os/avaliacao-cliente";
 import { MSG_NOME, MSG_RESSALVA, NOME_MAX, NOME_MIN, RESSALVA_MAX, RESSALVA_MIN } from "@/lib/os/aceite";
 
@@ -52,7 +53,7 @@ export function AceitePublico({ token, rotulo, nomeSugerido, pedirAvaliacao = fa
         return;
       }
       router.refresh();
-    } catch { setErro("Erro de conexão. Tente novamente."); } finally { setEnviando(false); }
+    } catch { setErro(MSG_SEM_CONEXAO); } finally { setEnviando(false); }
   }
 
   const campo = "mt-1 w-full bg-white border border-surface-border rounded-lg px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10";

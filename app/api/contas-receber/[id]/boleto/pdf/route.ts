@@ -19,6 +19,6 @@ export async function GET(_: NextRequest, { params }: Params) {
     const pdf = await adaptadorDoBoleto(conta.boletoBanco).pdf(empresaId, conta.boletoId);
     return NextResponse.json({ pdf });
   } catch (e: any) {
-    return NextResponse.json({ erro: e?.message ?? "Erro ao baixar PDF." }, { status: 502 });
+    return NextResponse.json({ erro: e?.message ?? "Não foi possível baixar o PDF. Tente de novo." }, { status: 502 });
   }
 }

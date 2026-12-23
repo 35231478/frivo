@@ -83,7 +83,7 @@ export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, tiposO
       setLista(os); setConversas(wa); setTotal(os.length + wa.length);
       // Ver a gaveta é ver os chamados: o mais recente da lista vira o "último visto" do vigia
       gravarUltimoVisto(maisRecente(...os.map((s) => s.criadoEm), ...wa.map((c) => c.abertaEm)));
-    } catch (e) { setErro(e instanceof Error && e.message !== "Failed to fetch" ? e.message : "Erro de conexão."); }
+    } catch (e) { setErro(e instanceof Error && e.message !== "Failed to fetch" ? e.message : "Sem conexão. Tente de novo."); }
   }, [veOs, canalWhatsapp]);
 
   // Os dois canais numa fila só, na ordem de chegada (o chamado pela criação; a conversa pela abertura)

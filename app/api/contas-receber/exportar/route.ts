@@ -13,6 +13,7 @@ import { consultaNaOrdemReceber, filtroListaReceber, naOrdemDaConsulta } from "@
 import { ROTULO_ORIGEM_FILTRO, origemFiltroDaConta } from "@/lib/financeiro/lista-receber";
 import { parteDaContaReceber } from "@/lib/financeiro/rateio-parte";
 import { origemComLink } from "@/lib/financeiro/conta-receber-gestao";
+import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
 /** Teto do CSV: bem acima do dia a dia, sem deixar uma URL derrubar o servidor. */
 const MAX_LINHAS = 20000;
@@ -133,6 +134,7 @@ export async function GET(req: NextRequest) {
   }
   // Texto que começa com = + - @ sai com apóstrofo (contra fórmula; números não) — lib/exportacao/formula
   const csv = linhas.map((l) => l.map((x) => `"${String(protegerFormula(x)).replace(/"/g, '""')}"`).join(";")).join("\n");
+  await registrarExportacao(session.user!, "Contas a receber", { linhas: contas.length, formato: "csv" });
   return new NextResponse("﻿" + csv, {
     status: 200,
     headers: {

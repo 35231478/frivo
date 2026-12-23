@@ -157,7 +157,7 @@ export function BotaoLerDocumento<T = LeituraCompleta>({
       if (!r.ok) { setErro(typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento."); return; }
       setLinha(""); setColando(false); setAberto(false);
       onLido(d as T, arquivo);
-    } catch { setErro("Erro de conexão."); } finally { setLendo(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setLendo(false); }
   }
   const lerArquivo = (f: File | undefined) => { if (!f) return; const fd = new FormData(); fd.append("arquivo", f); void ler(fd, f); };
   // Foto: reduzida aqui (1600 px, JPEG) antes de ir para a IA, como a foto da etiqueta; PDF vai como está

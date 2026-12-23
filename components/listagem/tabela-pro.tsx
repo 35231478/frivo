@@ -603,7 +603,9 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                       key={c.id} scope="col" data-coluna={c.id}
                       // O título que não cabe quebra em até duas linhas (antes saía cortado com reticências)
                       className={cn(PLANILHA.th, al, "relative overflow-hidden", c.semTitulo && "py-0.5", c.grudada && GRUDADA_TH, classePresa(c, PRESA_TH), naoImprime(c))}
-                      style={estiloPresa(c)} data-presa={presas?.has(c.id) ? "" : undefined} title={c.dica}
+                      style={estiloPresa(c)} data-presa={presas?.has(c.id) ? "" : undefined}
+                      // o título inteiro no passar do mouse: a coluna muito estreita ainda corta a segunda linha
+                      title={c.dica ?? (c.cabecalho !== undefined || c.semTitulo ? undefined : c.titulo)}
                       aria-sort={ativa ? (ordenacao!.dir === "asc" ? "ascending" : "descending") : undefined}
                     >
                       {c.cabecalho !== undefined ? (

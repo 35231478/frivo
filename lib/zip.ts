@@ -15,6 +15,7 @@
  */
 
 import { deflateRawSync } from "node:zlib";
+import { partesBR } from "@/lib/fuso";
 
 export interface ArquivoZip {
   /** Caminho dentro do zip. Barra normal separa pasta; ".." e barra no começo são recusados. */
@@ -97,11 +98,12 @@ export function semRepetir(nomes: readonly string[]): string[] {
  * resolução. Antes de 1980 não existe no formato — vira 01/01/1980.
  */
 export function dataDos(d: Date): { hora: number; dia: number } {
-  const ano = d.getFullYear();
+  // O formato não guarda fuso: vai o relógio de Brasília (o do servidor, em UTC, punha 3 h a mais e virava o dia às 21h)
+  const { ano, mes, dia, hora, minuto, segundo } = partesBR(d);
   if (!Number.isFinite(ano) || ano < 1980) return { hora: 0, dia: (1 << 5) | 1 };
   return {
-    hora: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1),
-    dia: ((Math.min(ano, 2107) - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(),
+    hora: (hora << 11) | (minuto << 5) | (segundo >> 1),
+    dia: ((Math.min(ano, 2107) - 1980) << 9) | ((mes + 1) << 5) | dia,
   };
 }
 

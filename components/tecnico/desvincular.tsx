@@ -135,7 +135,7 @@ export function ModalDesvincular({ x, e, colegas, onFechar, onEscolher }: {
           </button>
           <button type="button" disabled={gravando} onClick={() => void escolher({ equipamentoId: e.equipamento.id, modo: "apagar" })} data-desvincular-apagar
             className={cn(ITEM_MENU_OS, "text-atrasado")}>
-            <Trash2 className="w-5 h-5" aria-hidden /> Desvincular e apagar
+            <Trash2 className="w-5 h-5" aria-hidden /> Desvincular e excluir
           </button>
           <button type="button" onClick={onFechar} data-voltar-desvincular className={ITEM_MENU_OS}>
             <ChevronLeft className="w-5 h-5 text-ink-muted" aria-hidden /> Voltar

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { Session } from "next-auth";
 import { emModoTecnico } from "@/lib/tecnico/modo";
 
-export const MSG_PAINEL_BLOQUEADO = "Esta área é do painel e não fica disponível no app do técnico.";
+export const MSG_PAINEL_BLOQUEADO = "Área do escritório: não abre no app do colaborador.";
 
 /**
  * Trava de servidor: nega as rotas/APIs do PAINEL para quem está no modo técnico (app de campo).

@@ -237,7 +237,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
       if (!r.ok) { setErroEmail(d.erro ?? MSG_COBRANCA_EMAIL.falhou); return; }
       toast(MSG_COBRANCA_EMAIL.enviado(d.para ?? conta.email ?? ""), "sucesso");
       fechar(); router.refresh(); onAlterada?.();
-    } catch { setErroEmail("Erro de conexão."); } finally { setEnviandoEmail(false); }
+    } catch { setErroEmail("Sem conexão. Tente de novo."); } finally { setEnviandoEmail(false); }
   }
   /** "Acessar cobrança" / "Gerar cobrança": o boleto emitido, a emissão (Inter ligado) ou o convite a configurar */
   function abrirBoleto() {
@@ -480,7 +480,7 @@ export async function conferirBoletoNoBanco(id: string): Promise<boolean> {
     if (!res.ok) { toast(d.erro ?? "Não foi possível consultar o banco.", "erro"); return false; }
     toast(TEXTO_CONFERENCIA[d.conferencia as keyof typeof TEXTO_CONFERENCIA] ?? `Situação no banco: ${d.situacaoBanco ?? "sem informação"}.`, d.conferencia === "PAGO" ? "sucesso" : "info");
     return !!d.mudou;
-  } catch { toast("Sem conexão. Tente novamente.", "erro"); return false; }
+  } catch { toast("Sem conexão. Tente de novo.", "erro"); return false; }
 }
 
 /** Abre o PDF do boleto (vem do Banco Inter pelo nosso servidor). */
@@ -494,8 +494,8 @@ export async function abrirPdfBoleto(id: string) {
       const url = URL.createObjectURL(blob);
       window.open(url, "_blank");
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } else toast(d.erro ?? "Erro ao baixar o boleto.", "erro");
-  } catch { toast("Sem conexão. Tente novamente.", "erro"); }
+    } else toast(d.erro ?? "Não foi possível baixar o boleto. Tente de novo.", "erro");
+  } catch { toast("Sem conexão. Tente de novo.", "erro"); }
 }
 
 const Erro = ({ texto }: { texto: string }) =>
@@ -510,8 +510,8 @@ async function enviarComResposta(url: string, method: string, corpo: unknown): P
   try {
     const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
     const dados = await res.json().catch(() => ({}));
-    return res.ok ? { erro: null, dados } : { erro: dados.erro ?? "Não foi possível salvar.", dados };
-  } catch { return { erro: "Sem conexão. Tente novamente.", dados: {} }; }
+    return res.ok ? { erro: null, dados } : { erro: dados.erro ?? "Não foi possível salvar. Tente de novo.", dados };
+  } catch { return { erro: "Sem conexão. Tente de novo.", dados: {} }; }
 }
 
 /** A ocorrência da repetição com próximas em aberto: a edição e o cancelamento perguntam o alcance */
@@ -1129,7 +1129,7 @@ function DesfazerRenegociacao({ conta, onPronto, onCancelar }: { conta: ContaAco
       if (!res.ok) { setErro(d.erro ?? "Não foi possível desfazer."); return; }
       toast(`Renegociação ${d.numero} desfeita: ${(d.originais as string[]).join(", ")} voltaram a receber.`, "sucesso");
       onPronto();
-    } catch { setErro("Sem conexão. Tente novamente."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
   return (
     <div className="space-y-4" data-desfazer-renegociacao>
@@ -1184,10 +1184,10 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ vencimento, mensagem: mensagem || undefined, descontoValor: desconto || undefined, ...encargos }),
       });
-      if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao emitir boleto."); return; }
+      if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível emitir o boleto. Tente de novo."); return; }
       const d = await res.json();
       onEmitido({ linhaDigitavel: d.boletoLinhaDigitavel ?? null, codigoBarras: d.boletoCodigoBarras ?? null, pix: d.boletoPixCopiaECola ?? null });
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (
@@ -1256,7 +1256,7 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
       if (!res.ok) { setErroVenc(d.erro ?? "O banco recusou a alteração."); return; }
       toast(`Vencimento alterado para ${formatarData(novoVenc)}.`);
       onAlterado();
-    } catch { setErroVenc("Sem conexão. Tente novamente."); } finally { setAlterando(false); }
+    } catch { setErroVenc("Sem conexão. Tente de novo."); } finally { setAlterando(false); }
   }
   const linha = boleto.linhaDigitavel ?? boleto.codigoBarras ?? "Ainda em emissão no banco. Use Conferir boleto no banco.";
 
@@ -1271,13 +1271,13 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
   }
 
   async function cancelar() {
-    if (!(await confirmar({ mensagem: `Cancelar este boleto no ${rotuloBancoDoBoleto(conta.boletoBanco)}?`, perigo: true, confirmarTexto: "Cancelar boleto", cancelarTexto: "Voltar" }))) return;
+    if (!(await confirmar({ titulo: `Cancelar o boleto no ${rotuloBancoDoBoleto(conta.boletoBanco)}?`, mensagem: "O boleto deixa de valer no banco, sem volta. A conta segue em aberto para um boleto novo.", perigo: true, confirmarTexto: "Cancelar boleto", cancelarTexto: "Voltar" }))) return;
     setCancelando(true);
     try {
       const res = await fetch(`/api/contas-receber/${conta.id}/boleto`, { method: "DELETE" });
       if (res.ok) onAlterado();
-      else { const e = await res.json(); toast(e.erro ?? "Erro ao cancelar.", "erro"); }
-    } catch { toast("Erro de conexão.", "erro"); } finally { setCancelando(false); }
+      else { const e = await res.json(); toast(e.erro ?? "Não foi possível cancelar. Tente de novo.", "erro"); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setCancelando(false); }
   }
 
   // O Pix do boleto só enquanto ele vale no banco
@@ -1307,7 +1307,7 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
       if (res.ok) toast(`Boleto enviado para ${conta.email}.`, "sucesso");
       else if (d.semConfiguracao) abrirMailto();
       else toast(d.erro ?? "Não foi possível enviar o boleto.", "erro");
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setEnviando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
   }
   function abrirMailto() {
     window.location.href = `mailto:${conta.email}?subject=${encodeURIComponent(`Boleto — ${conta.numero}`)}&body=${encodeURIComponent(msgBoleto)}`;
@@ -1342,7 +1342,7 @@ function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; bolet
         <div className="flex items-center justify-between gap-2 text-sm" data-link-publico>
           <span className="text-ink-muted truncate">Página do boleto para o cliente</span>
           <button type="button" className="inline-flex items-center gap-1 text-xs font-medium text-acento hover:text-acento-hover shrink-0"
-            onClick={() => navigator.clipboard.writeText(publico.link!).then(() => toast("Link copiado.", "sucesso"), () => toast("Não foi possível copiar.", "erro"))} data-copiar-link>
+            onClick={() => navigator.clipboard.writeText(publico.link!).then(() => toast("Link copiado.", "sucesso"), () => toast("Não foi possível copiar. Tente de novo.", "erro"))} data-copiar-link>
             <Copy className="w-3.5 h-3.5" /> Copiar link
           </button>
         </div>

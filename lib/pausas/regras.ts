@@ -32,7 +32,7 @@ export const MSG_MOTIVO_OBRIGATORIO = "Escolha o motivo da pausa.";
 export const MSG_TEXTO_OBRIGATORIO = "Escreva o motivo (pelo menos 3 letras).";
 export const MSG_JA_PAUSADA = "A atividade já está pausada.";
 export const MSG_NAO_PAUSADA = "A atividade não está pausada.";
-export const MSG_NAO_EM_ANDAMENTO = "Só dá para pausar a atividade em andamento (toque em “Cheguei” antes).";
+export const MSG_NAO_EM_ANDAMENTO = "Só a atividade em andamento pode ser pausada. Toque em “Cheguei” antes.";
 export const MSG_SO_IMPEDIMENTO = "Só uma pausa por impedimento encerra a visita como não concluída.";
 
 /** Os dados da operação "pausar" (vêm do aparelho; o servidor confere o motivo no cadastro) */

@@ -175,6 +175,6 @@ describe("UX-1: orçamento da OS avisa quando a gravação falha", () => {
     await digitar($("[data-descricao-item]"), "Gás R410A");
     await digitar($("[data-unitario-item]"), "100");
     await clicar($('[data-acao="salvar-item"]'));
-    expect($("[data-erro-orcamento]")!.textContent).toContain("Erro de conexão");
+    expect($("[data-erro-orcamento]")!.textContent).toContain("Sem conexão");
   });
 });

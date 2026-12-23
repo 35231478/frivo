@@ -53,7 +53,8 @@ async function chamar(rota: string, metodo = "GET", params: Record<string, strin
 }
 const op = (atividadeId: string, texto: string) => ({ id: randomUUID(), tipo: "comentario", atividadeId, em: new Date().toISOString(), dados: { clientId: randomUUID(), texto } });
 const sync = async (ops: unknown[]) => { comoTecnico(); return (await chamar("tecnico/sync", "POST", {}, { operacoes: ops })).json.resultados as any[]; };
-const esperarPush = () => new Promise((r) => setTimeout(r, 30));
+/** O aviso sai depois da resposta (fora do Next, sem ninguém esperar por ele): espera a lista parar de crescer */
+const esperarPush = async () => { for (let antes = -1; antes !== push.envios.length;) { antes = push.envios.length; await new Promise((r) => setTimeout(r, 250)); } };
 
 describe.skipIf(!URL_PG)("HOTFIX 2: o seletor de OS e a gravação na mesma fonte (PostgreSQL real)", () => {
   let prisma: any;
@@ -150,6 +151,7 @@ describe.skipIf(!URL_PG)("HOTFIX 2: o seletor de OS e a gravação na mesma font
   });
 
   it("o push do escritório: \"Mensagem nova · OS-4442 · Mercado Exemplo\", \"João Silva: Opa\"; mesma conversa, mesma tag", async () => {
+    await esperarPush(); // os da fila do teste anterior
     push.envios = [];
     await sync([op("a42", "Opa")]);
     await esperarPush();

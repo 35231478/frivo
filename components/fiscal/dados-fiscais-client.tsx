@@ -73,7 +73,7 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
     try {
       const r = await fetch("/api/fiscal/municipio");
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível buscar o município." }); return; }
+      if (!r.ok || !d.codigo) { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível buscar o município." }); return; }
       setF((s) => ({ ...s, codigoMunicipio: d.codigo, municipioNome: d.nome, municipioUf: d.uf }));
       setMsg(null);
     } catch { setMsg({ tipo: "erro", texto: "Sem conexão. Tente de novo." }); } finally { setOcupado(null); }
@@ -110,7 +110,7 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
         router.refresh();
       }
       // recusado aqui (senha errada, vencido, outro CNPJ…): o arquivo fica para tentar de novo, a senha não
-      if (!r.ok && !d.emitente) { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível salvar." }); return; }
+      if (!r.ok && !d.emitente) { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível salvar. Tente de novo." }); return; }
       // chegou ao servidor e foi processado: a senha e o arquivo saem da tela; a prefeitura já está guardada
       setArquivo(null); if (arquivoRef.current) arquivoRef.current.value = "";
       setPrefLogin(""); setRemoverPref(false);
@@ -279,7 +279,7 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
         <PassoAPassoCidade codigo={e.dados.codigoMunicipio} nomeInicial={e.dados.municipioNome ? `${e.dados.municipioNome}${e.dados.municipioUf ? `/${e.dados.municipioUf}` : ""}` : null} versao={[e.status, e.emitente?.sincronizadoEm, e.prefeitura?.atualizadaEm, e.certificado?.validoAte, e.dados.inscricaoMunicipal, e.dados.ambiente].join("|")} />
       </FormSection>
 
-      <FormSection title="Ambiente" icon={<FlaskConical className="w-4 h-4" />} dica="Homologação é o ambiente de testes do emissor de NFS-e: cadastro e notas sem valor fiscal. Passe para produção depois de validar a emissão. Produção emite notas válidas perante a prefeitura.">
+      <FormSection title="Ambiente" icon={<FlaskConical className="w-4 h-4" />} dica="Homologação é o ambiente de testes, com notas sem valor fiscal. Passe para Produção, que emite notas válidas, depois de validar a emissão.">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Ambiente do emissor de NFS-e">
           {(["HOMOLOGACAO", "PRODUCAO"] as Ambiente[]).map((a) => {
             const bloqueado = a === "PRODUCAO" && !producaoLiberada;
