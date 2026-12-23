@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, ChevronDown, FileCheck, Loader2, PauseCircle, PenLine, PlayCircle, RefreshCw, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -50,43 +50,13 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
   /** Item 5 (como no Field): o atalho Pausar no ativo e Retomar no suspenso (a mesma confirmação, com o motivo) */
   atalhoPausar?: boolean;
 }) {
-  const router = useRouter();
   const [status, setStatus] = useState(statusInicial);
   const [menuAberto, setMenuAberto] = useState(false);
   const [alvo, setAlvo] = useState<string | null>(null);
-  const [motivo, setMotivo] = useState("");
-  // O que a troca faria agora (saída de Ativo: OS agendadas e previsões canceladas), antes de confirmar
-  const [impacto, setImpacto] = useState<{ avisos: string[] } | "carregando" | null>(null);
-  const [salvando, setSalvando] = useState(false);
 
   if (!podeMudar) return <PilulaStatusContrato status={status} />;
 
-  function abrirConfirmacao(novo: string) {
-    setMenuAberto(false);
-    setMotivo("");
-    setAlvo(novo);
-    setImpacto("carregando");
-    fetch(`/api/contratos/${contratoId}/impacto?status=${encodeURIComponent(novo)}`, { cache: "no-store" })
-      .then(async (r) => { const d = await r.json().catch(() => null); setImpacto(r.ok && d ? { avisos: d.avisos ?? [] } : { avisos: [] }); })
-      .catch(() => setImpacto({ avisos: [] }));
-  }
-
-  async function confirmar() {
-    if (!alvo) return;
-    setSalvando(true);
-    try {
-      const res = await fetch(`/api/contratos/${contratoId}/status`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: alvo, motivo: motivo || undefined }),
-      });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d?.erro ?? "Erro ao alterar status.", "erro"); setAlvo(null); return; }
-      setStatus(alvo);
-      router.refresh();
-      toast(`Status alterado para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”.`);
-      setAlvo(null);
-    } catch { toast("Erro de conexão: o status não mudou.", "erro"); } finally { setSalvando(false); }
-  }
+  const abrirConfirmacao = (novo: string) => { setMenuAberto(false); setAlvo(novo); };
 
   return (
     <>
@@ -145,26 +115,64 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
         </button>
       )}
 
-      {/* Confirmação da mudança de status (Modal da casa: Esc, X, foco e voltar do aparelho; gravando, não fecha) */}
-      <Modal aberto={!!alvo} onFechar={() => { if (!salvando) setAlvo(null); }} tamanho="sm"
-        titulo={alvo ? `Mudar status para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”?` : ""}>
-        {alvo && (
-          <div className="space-y-4" data-confirmar-status-contrato={alvo}>
-            <p className="text-sm text-ink-muted">{STATUS_OPCOES.find((o) => o.valor === alvo)?.descricao}</p>
-            {impacto === "carregando"
-              ? <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Verificando o que muda…</p>
-              : <AvisosImpacto avisos={impacto?.avisos} />}
-            <div>
-              <label className="text-xs font-semibold text-ink">Motivo (opcional)</label>
-              <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} placeholder="Ex: distrato solicitado pelo cliente, pausa por inadimplência…" />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="secondary" onClick={() => setAlvo(null)} disabled={salvando}>Cancelar</Button>
-              <Button type="button" variant="primary" loading={salvando} disabled={impacto === "carregando"} onClick={confirmar}>Confirmar</Button>
-            </div>
-          </div>
-        )}
-      </Modal>
+      {alvo && <JanelaStatusContrato key={alvo} contratoId={contratoId} alvo={alvo} onFechar={() => setAlvo(null)} onMudou={setStatus} />}
     </>
+  );
+}
+
+/**
+ * A confirmação da mudança de status, comum ao menu da pílula e ao "Outras ações" do contrato (Encerrar, Cancelar): o
+ * que a troca faria agora (OS agendadas e previsões canceladas) e o motivo. Quem grava é PATCH /api/contratos/[id]/status.
+ */
+export function JanelaStatusContrato({ contratoId, alvo, onFechar, onMudou, titulo, confirmar: textoConfirmar = "Confirmar" }: {
+  contratoId: string; alvo: string; onFechar: () => void; onMudou?: (status: string) => void; titulo?: string; confirmar?: string;
+}) {
+  const router = useRouter();
+  const [motivo, setMotivo] = useState("");
+  // O que a troca faria agora (saída de Ativo: OS agendadas e previsões canceladas), antes de confirmar
+  const [impacto, setImpacto] = useState<{ avisos: string[] } | "carregando" | null>("carregando");
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    let vivo = true;
+    fetch(`/api/contratos/${contratoId}/impacto?status=${encodeURIComponent(alvo)}`, { cache: "no-store" })
+      .then(async (r) => { const d = await r.json().catch(() => null); if (vivo) setImpacto(r.ok && d ? { avisos: d.avisos ?? [] } : { avisos: [] }); })
+      .catch(() => { if (vivo) setImpacto({ avisos: [] }); });
+    return () => { vivo = false; };
+  }, [contratoId, alvo]);
+
+  async function confirmar() {
+    setSalvando(true);
+    try {
+      const res = await fetch(`/api/contratos/${contratoId}/status`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: alvo, motivo: motivo || undefined }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { toast(d?.erro ?? "Erro ao alterar status.", "erro"); onFechar(); return; }
+      onMudou?.(alvo);
+      router.refresh();
+      toast(`Status alterado para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”.`);
+      onFechar();
+    } catch { toast("Erro de conexão: o status não mudou.", "erro"); } finally { setSalvando(false); }
+  }
+
+  return (
+    <Modal aberto onFechar={() => { if (!salvando) onFechar(); }} tamanho="sm" titulo={titulo ?? `Mudar status para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”?`}>
+      <div className="space-y-4" data-confirmar-status-contrato={alvo}>
+        <p className="text-sm text-ink-muted">{STATUS_OPCOES.find((o) => o.valor === alvo)?.descricao}</p>
+        {impacto === "carregando"
+          ? <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Verificando o que muda…</p>
+          : <AvisosImpacto avisos={impacto?.avisos} />}
+        <div>
+          <label className="text-xs font-semibold text-ink">Motivo (opcional)</label>
+          <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} placeholder="Ex: distrato solicitado pelo cliente, pausa por inadimplência…" />
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onFechar} disabled={salvando}>Voltar</Button>
+          <Button type="button" variant="primary" loading={salvando} disabled={impacto === "carregando"} onClick={confirmar}>{textoConfirmar}</Button>
+        </div>
+      </div>
+    </Modal>
   );
 }

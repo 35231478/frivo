@@ -21,21 +21,32 @@ export function ExcluirCliente({ id, nome, className, rotulo = false }: { id: st
   );
 }
 
-/** Pergunta e exclui (o botão e o item "Excluir" do Mais ações da ficha); `aoExcluir`: para onde ir depois */
-export function useExcluirCliente(id: string, nome: string, aoExcluir?: () => void) {
+/**
+ * Pergunta e exclui (o item "Excluir" do Mais ações da ficha e da linha da lista); `aoExcluir`: para onde ir depois. Na
+ * linha a lista não calcula o histórico: o servidor confere ao apagar e, com histórico, a janela diz qual é e oferece
+ * Inativar (`aoInativar`, para quem pode).
+ */
+export function useExcluirCliente(id: string, nome: string, aoExcluir?: () => void, linha?: { url: string; aoInativar?: () => void }) {
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false);
   async function excluir() {
     const ok = await confirmar({
       titulo: `Excluir ${nome}?`,
-      mensagem: "Sem histórico: sai de vez, com os contatos e os locais. Esta ação não pode ser desfeita.",
+      mensagem: linha
+        ? "Só o cadastro sem histórico sai de vez, com os contatos e os locais. Esta ação não pode ser desfeita."
+        : "Sem histórico: sai de vez, com os contatos e os locais. Esta ação não pode ser desfeita.",
       confirmarTexto: "Excluir", perigo: true,
     });
     if (!ok) return;
     setOcupado(true);
-    const r = await fetch(`/api/clientes/${id}/excluir`, { method: "DELETE" }).catch(() => null);
+    const r = await fetch(linha?.url ?? `/api/clientes/${id}/excluir`, { method: "DELETE" }).catch(() => null);
     setOcupado(false);
     const j = await r?.json().catch(() => null);
+    if (r?.status === 409 && linha?.aoInativar && j?.historico?.length) {
+      const inativar = await confirmar({ titulo: `${nome} tem histórico`, mensagem: `Não pode ser excluído: há ${j.historico.join(", ")}. O caminho é inativar.`, confirmarTexto: "Inativar" });
+      if (inativar) linha.aoInativar();
+      return;
+    }
     if (!r?.ok) { toast(j?.erro ?? "Não foi possível excluir.", "erro"); return; }
     toast(`${nome} excluído.`);
     if (aoExcluir) aoExcluir(); else router.refresh();

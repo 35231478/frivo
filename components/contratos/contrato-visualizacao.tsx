@@ -3,14 +3,14 @@ import { rotuloDiaCurto } from "@/lib/orcamentos/recorrencia";
 import { categoriaDoContrato, textoCategoriaDoContrato } from "@/lib/contratos/categoria";
 import type { ReactNode } from "react";
 import {
-  Activity, BellRing, Building2, CalendarClock, CalendarDays, CalendarRange, ChevronLeft, ClipboardList, Copy, DollarSign, FileSignature,
+  Activity, BellRing, Building2, CalendarClock, CalendarDays, CalendarRange, ChevronLeft, ClipboardList, DollarSign, FileSignature,
   FileText, HardHat, History, MapPin, Paperclip, Pencil, Receipt, StickyNote, Thermometer, Timer, TrendingUp, Wrench,
 } from "lucide-react";
 import { FormSection } from "@/components/ui/form-field";
 import { AbrirArt } from "@/components/arts/abrir-art";
 import { StatusPill } from "@/components/ui/status-pill";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
-import { AtalhoDocumentacao } from "@/components/documentacao/atalho-documentacao";
+import { OutrasAcoesContrato } from "@/components/contratos/outras-acoes-contrato";
 import { ContratoDocumentos } from "@/components/forms/contrato-documentos";
 import { ContasReceberVinculadas } from "@/components/financeiro/contas-receber-vinculadas";
 import { AbasVisualizacao, type AbaVisualizacao } from "@/components/contratos/abas-visualizacao";
@@ -171,28 +171,24 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
                   {c.valorMensal != null && <> · <span className="tabular-nums" data-valor-contrato>{formatarMoeda(c.valorMensal)}</span>{passo > 1 ? ` ${textoFrequencia(passo)}` : "/mês"}</>}
                 </p>
                 <div className="flex items-center gap-1.5 flex-wrap mt-2" data-sinais-contrato>
-                  <MudarStatusContrato contratoId={c.id} status={c.status} podeMudar={p.podeEditar} podeCancelar={p.podeCancelar} atalhoPausar />
+                  <MudarStatusContrato key={c.status} contratoId={c.id} status={c.status} podeMudar={p.podeEditar} podeCancelar={p.podeCancelar} atalhoPausar />
                   <StatusPill tom={vig.tom} data-vigencia-contrato="">{vig.texto}</StatusPill>
                   {p.vendedor}
                 </div>
               </div>
             </div>
             <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto sm:justify-end" data-acoes-contrato>
-              {/* O contrato vai junto do envio só quando está ativo: é dos ativos que a tela de envio tira "quem atende" */}
-              <AtalhoDocumentacao clienteId={c.cliente.id} contratoId={c.status === "ATIVO" ? c.id : null} />
-              {/* CO-08 (decisão do Edione): um Renovar só. Com a faixa de vigência na tela (vencendo ou vencido), o Renovar
-                  é o dela; sem a faixa, fica o botão das ações */}
-              {p.renovacao && !p.renovacao.situacao && <RenovarContrato dados={p.renovacao} variante="botao" />}
-              {p.duplicarHref && (
-                <Link href={p.duplicarHref} data-duplicar-contrato className="btn-secondary min-h-[44px]" title="Novo contrato com os dados e os itens deste">
-                  <Copy className="w-4 h-4" aria-hidden /> Duplicar
-                </Link>
-              )}
+              {/* Como no Conta Azul (23/12): o menu Outras ações e o Renovar contrato em destaque, no fim */}
+              <OutrasAcoesContrato contrato={{ id: c.id, numero: c.numero, status: c.status, cliente: nomeCliente, clienteId: c.cliente.id }}
+                podeEditar={p.podeEditar} podeCancelar={p.podeCancelar} duplicarHref={p.duplicarHref} />
               {p.podeEditar && (
                 <Link href={`/contratos/${c.id}/editar`} data-editar-contrato className="btn-secondary min-h-[44px]">
                   <Pencil className="w-4 h-4" aria-hidden /> Editar
                 </Link>
               )}
+              {/* CO-08 (decisão do Edione): um Renovar só. Com a faixa de vigência na tela (vencendo ou vencido), o Renovar
+                  é o dela; sem a faixa, fica o botão das ações */}
+              {p.renovacao && !p.renovacao.situacao && <RenovarContrato dados={p.renovacao} variante="botao" />}
             </div>
           </div>
         </header>
