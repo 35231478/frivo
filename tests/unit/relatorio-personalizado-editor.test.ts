@@ -50,7 +50,7 @@ describe("a receita com o que mostrar", () => {
     const salvo = urlParaSalvar(URL_MONTADO, q.toString(), true);
     expect(salvo).not.toMatch(/pagina=|por=|editar=|personalizado=|mes=2026/);
     expect(receitaDaUrl(Object.fromEntries(new URLSearchParams(salvo.split("?")[1])), vendas.receita)).toMatchObject({ linhas: ["vendedor"], colunas: ["liquido"], colunaPor: "mes", grafico: "linhas" });
-    expect(resumoDosFiltros(salvo, true, ["modelo"])).toBe("Período: o atual · campos próprios");
+    expect(resumoDosFiltros(salvo, true, ["modelo"])).toBe("Período: este mês · campos próprios");
     expect(hrefDoPersonalizado(salvo, "p1")).toBe(`${salvo}&personalizado=p1`);
     expect(hrefDoPersonalizado("/financeiro/relatorios/dre?centro=c1", "p1")).toBe("/financeiro/relatorios/dre?centro=c1");
   });
