@@ -87,7 +87,7 @@ describe("Perfil › Avisos: 'exigido pela empresa' (P-02: o cartão do Meu dia 
     // Varredura g1-32: o passo curto; o porquê no (i)
     expect($("[data-avisos-passo]")!.textContent!.trim()).toBe("Ative as notificações.");
     const dica = $("[data-avisos-passo] [data-dica]")!;
-    expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toBe("Você fica sabendo na hora de OS nova, reagendada ou de recado do escritório.");
+    expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toBe("Avisa na hora de OS nova, reagendada ou de recado do escritório.");
   });
 
   it("feito (ativas neste aparelho) e com obrigatório: só o rótulo; sem obrigatório: Avisos não diz 'exigido'", async () => {

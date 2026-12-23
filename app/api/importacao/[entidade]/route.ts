@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ErroPlanilha, lerPlanilha } from "@/lib/folha/planilha";
 import { defPara } from "@/lib/importacao/entidades";
-import { analisar, ErroColunas, ErroImportacao, lerLigacoes, MAX_BYTES_IMPORTACAO } from "@/lib/importacao/motor";
+import { analisar, colunasDaLeitura, ErroColunas, ErroImportacao, lerLigacoes, MAX_BYTES_IMPORTACAO } from "@/lib/importacao/motor";
 import { carregarContexto, conferirEmailsUnicos, conferirObrigatoriosCliente, gravarImportacao } from "@/lib/importacao/servidor";
 import { exigirImportacao, type Ctx } from "@/lib/importacao/rotas";
 import { ehArquivoXml, MAX_ARQUIVOS_XML, tabelaDosXml, type XmlRecusado } from "@/lib/importacao/xml-nfe";
@@ -23,6 +23,7 @@ import { prisma } from "@/lib/prisma";
 export const maxDuration = 60;
 
 export async function POST(req: NextRequest, ctx: Ctx) {
+  const inicio = Date.now();
   const g = await exigirImportacao(ctx);
   if (!g.ok) return g.resposta;
   const def = defPara(g.entidade, g.permitido, g.papel);
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
       if (r.tabela.length < 2) return NextResponse.json({ erro: "Nenhum XML trouxe cliente para importar.", xmlRecusados }, { status: 400 });
       tabela = r.tabela;
     } else {
-      ligacoes = lerLigacoes(form.get("ligacoes"), def.colunas);
+      ligacoes = lerLigacoes(form.get("ligacoes"), colunasDaLeitura(def));
       tabela = lerPlanilha(Buffer.from(await arquivo.arrayBuffer()), arquivo.name ?? "", MAX_BYTES_IMPORTACAO);
     }
     const contexto = await carregarContexto(g.entidade, g.empresaId, g.podeAtualizar, g.permitido);
@@ -83,6 +84,6 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   // Toda importação confirmada vira um lote (Implantação › Importações), com o nome do arquivo
   const analiseOk = analise;
   const nomeLote = xml ? (arquivos.length === 1 ? arquivo.name || "nota.xml" : `${arquivos.length} XML de NF-e`) : arquivo.name ?? "planilha";
-  const r = await gravarImportacao(g.entidade, analiseOk, g.empresaId, { usuarioId: g.usuarioId, arquivo: nomeLote });
-  return NextResponse.json({ ok: true, criados: r.criados, atualizados: r.atualizados, comErro: r.erros.length, erros: r.erros, observacoes: r.observacoes, avisos: r.avisos, loteId: r.loteId });
+  const r = await gravarImportacao(g.entidade, analiseOk, g.empresaId, { usuarioId: g.usuarioId, arquivo: nomeLote, inicio });
+  return NextResponse.json({ ok: true, criados: r.criados, atualizados: r.atualizados, comErro: r.erros.length, erros: r.erros, fora: r.fora, pendentes: r.pendentes, observacoes: r.observacoes, avisos: r.avisos, loteId: r.loteId });
 }

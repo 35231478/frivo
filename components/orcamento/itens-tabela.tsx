@@ -10,7 +10,7 @@ import { AlertTriangle, Plus, Trash2, Search, X, Lock, MessageSquarePlus } from 
 import {
   CadastroRapidoModal, usePodeCriar, type CampoRapido, type EntidadeCadastro, type PermissaoCriar,
 } from "@/components/ui/select-cadastro-rapido";
-import { round2, totalDoItem, totalDoUnitario, unitarioDoTotal } from "@/lib/orcamentos/calculo";
+import { quantidadeDaLinha, round2, totalDoItem, totalDoUnitario, unitarioDoTotal } from "@/lib/orcamentos/calculo";
 import { valorDaLinha, type CobrancaMateriais, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
 import { useErrosCtx } from "@/components/ui/formulario-erros";
 import { catalogoDoCliente } from "@/lib/precos/catalogo-cliente";
@@ -305,7 +305,8 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
   const comMateriais = (it: ItemTabela) => !!it.materiais?.length;
   // Unitário e quantidade mandam no total; o total digitado manda no unitário.
   // Com materiais (E3.3): unitário/quantidade mudam a BASE (o total segue base + ajuste); o total digitado vira valor manual
-  function mudarQuantidade(it: ItemTabela, quantidade: number) {
+  function mudarQuantidade(it: ItemTabela, digitada: number) {
+    const quantidade = quantidadeDaLinha(digitada);
     if (comMateriais(it)) return atualizar(it.id, { quantidade });
     atualizar(it.id, { quantidade, valorTotal: totalEditavel ? totalDoUnitario(quantidade, it.valorUnitario) : it.valorTotal });
   }

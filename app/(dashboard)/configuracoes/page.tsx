@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { assinaturaDaEmpresaAparece } from "@/lib/assinatura/servidor";
 import { redirect } from "next/navigation";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { ITENS_CONFIGURACOES, grupoDaUrl, hrefSecaoConfig, itemConfig, podeVerItemConfig } from "@/lib/navegacao/configuracoes";
@@ -34,8 +35,10 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
     return null;
   };
   const moduloLigado = (i: (typeof ITENS_CONFIGURACOES)[number]) => moduloQueFecha(i) === null;
+  // Plano e assinatura: só com a cobrança ligada e para a empresa que o Frivo ligou (lib/assinatura/ligada)
+  const assinaturaAparece = empresaId ? await assinaturaDaEmpresaAparece(empresaId).catch(() => false) : false;
   const visiveis = ITENS_CONFIGURACOES
-    .filter((i) => podeVerItemConfig(i, permissoes, role) && moduloLigado(i))
+    .filter((i) => podeVerItemConfig(i, permissoes, role) && moduloLigado(i) && (i.id !== "assinatura" || assinaturaAparece))
     .map((i) => i.id);
   // A página se guarda sozinha (o middleware não exige "Configurações › Visualizar" aqui, para quem
   // tem só a permissão de um item — fiscal, admissão, modelos — chegar ao item dele): sem nenhum

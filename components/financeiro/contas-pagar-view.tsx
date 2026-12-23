@@ -33,6 +33,7 @@ import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { PainelTotais, type LinhaTotal } from "@/components/listagem/painel-totais";
+import { dicaDaParte, type PartePagar } from "@/lib/financeiro/rateio-parte";
 import { CHAVES_PAGAR, totaisPagar } from "@/lib/listagem/totais-selecao";
 import { rotuloSelecao, temFiltroAlemDoPeriodo } from "@/components/financeiro/contas-receber-view";
 import { rotuloCompetencia } from "@/lib/financeiro/conta-pagar-recorrencia";
@@ -52,6 +53,8 @@ const centrosDoRateio = (c: { rateio?: LinhaRateioView[] | null }) =>
 export interface ContaPagarView {
   id: string; numero: string; descricao: string;
   valorTotal: number; valorPago: number; saldoRestante: number;
+  /** Com filtro de categoria ou centro: a parte da conta com rateio que é do filtro (a lista mostra e soma só ela) */
+  parte?: PartePagar | null;
   dataVencimento: string | null; status: string;
   /** Categoria ligada (por id) e o texto antigo (só exibido quando não há vínculo) */
   categoriaId: string | null; categoria: string | null;
@@ -118,6 +121,9 @@ interface PropsPagar {
   abas?: AbaDaTela[];
 }
 
+/** Os valores que a lista mostra e soma: os da conta ou, no filtro, os da parte dela (as ações usam sempre os da conta) */
+const naLista = (c: ContaPagarView): ContaPagarView => (c.parte ? { ...c, ...c.parte } : c);
+
 /**
  * Contas a pagar no desenho do Conta Azul (docs/contas-pagar/proposta.md, Parte 2; P6), o mesmo do receber (PR 6):
  * período pelo VENCIMENTO, busca, Conta e "Mais filtros" na barra; a faixa do resumo do período (filtra a lista); a
@@ -166,7 +172,7 @@ function ContasPagarCorpo({
   const comStatus = useMemo(() => contas.map((c) => ({ c, sv: situacaoPagar(c.status, c.dataVencimento, c.agendadoEm) })), [contas]);
   // Painel do rodapé: totais do período (a faixa) ou só das marcadas (lib/listagem/totais-selecao)
   const selecionadas = useMemo(() => contas.filter((c) => selecionados.has(c.id)), [contas, selecionados]);
-  const totaisSelecao = useMemo(() => totaisPagar(selecionadas), [selecionadas]);
+  const totaisSelecao = useMemo(() => totaisPagar(selecionadas.map(naLista)), [selecionadas]);
 
   const acoes = (c: ContaPagarView) => (
     <ContaPagarAcoes conta={{
@@ -428,7 +434,8 @@ function ContasPagarCorpo({
                 { id: "acoes", titulo: "Ações", fixa: true, largura: 96, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
               ]}
               linhas={comStatus.map(({ c, sv }) => {
-                const aPagar = valorAPagar(c);
+                const v = naLista(c);
+                const aPagar = valorAPagar(v);
                 const pag = dataDaColunaPagamento(c);
                 return {
                   id: c.id,
@@ -447,8 +454,8 @@ function ContasPagarCorpo({
                     ),
                     resumo: <ResumoLancamento c={c} categorias={categorias} onAbrir={() => abrirDetalhe(c.id)} />,
                     total: (
-                      <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>
-                        {valorSemMoeda(c.valorTotal)}
+                      <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor title={dicaDaParte(c.parte, c.valorTotal)}>
+                        {valorSemMoeda(v.valorTotal)}
                         {c.valorEstimado && <span className="block text-[11px] font-normal text-atencao-texto" title="Valor estimado: ajuste quando o boleto chegar" data-selo-estimado>a confirmar</span>}
                       </span>
                     ),
@@ -496,7 +503,7 @@ function ContasPagarCorpo({
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-medium text-ink truncate">{c.fornecedor.nome}<MarcasFornecedor c={c} /></p>
                   <p className="font-bold text-ink shrink-0 tabular-nums text-right">
-                    {formatarMoeda(c.valorTotal)}
+                    <span title={dicaDaParte(c.parte, c.valorTotal)}>{formatarMoeda(naLista(c).valorTotal)}</span>
                     {c.valorEstimado && <span className="block text-[11px] font-normal text-atencao-texto" data-selo-estimado>a confirmar</span>}
                   </p>
                 </div>
@@ -504,7 +511,7 @@ function ContasPagarCorpo({
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
                   <span className={cn("inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full", sv.classe)}>{sv.label}</span>
                   <span className="text-xs text-ink-subtle">{c.dataVencimento ? `Vence ${formatarData(c.dataVencimento)}` : "Sem vencimento"}</span>
-                  {c.status === "PAGO_PARCIAL" && <span className="text-xs text-ink-muted">Falta {formatarMoeda(c.saldoRestante)}</span>}
+                  {c.status === "PAGO_PARCIAL" && <span className="text-xs text-ink-muted">Falta {formatarMoeda(naLista(c).saldoRestante)}</span>}
                   {c.notaCompra && <span className="text-xs text-acento">NF {c.notaCompra.numero}</span>}
                   {c.temBoleto && <Barcode className="w-3.5 h-3.5 text-primary-600" aria-label="Boleto colado" />}
                 </div>
