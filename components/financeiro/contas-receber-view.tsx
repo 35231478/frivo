@@ -388,16 +388,12 @@ function ContasReceberCorpo({
       {/* Impressão (PR 8): folha deitada, as colunas da tela cabem; janela aberta (gaveta, modal) não vai ao papel */}
       <style>{"@media print { @page { size: A4 landscape; margin: 1cm; } [role=dialog] { display: none !important; } }"}</style>
       {/* Celular deitado (844 px): o título fica inteiro e os botões descem para a linha de baixo; no computador, igual */}
-      <div className="flex items-center justify-between gap-3 max-lg:flex-wrap" data-topo-lista>
-        <h1 className="page-title min-w-0 lg:truncate">Contas a receber</h1>
+      <div className="flex items-center gap-3 max-lg:flex-wrap max-sm:flex-col max-sm:items-start" data-topo-lista>
+        {/* PRÉVIA: o título está na barra do alto e aqui ficam só os botões, à esquerda; no celular ele não cabe na barra e continua aqui */}
+        <h1 className="page-title sm:sr-only print:not-sr-only">Contas a receber</h1>
         <div className="flex items-center gap-2 shrink-0 print:hidden max-lg:flex-wrap max-lg:shrink" data-topo-botoes>
           {/* UX-8 (G14): o botão segue a MESMA permissão do POST de criação — nunca leva a um 403 */}
           {/* Faturar o mês (docs/faturar-o-mes.md): a mesma permissão do "A faturar" (Financeiro › Medições) */}
-          {podeFaturarMes && (
-            <Link href="/financeiro/faturar" className={cn(BOTAO_TOPO, "hidden md:inline-flex text-ink")} data-faturar-mes>
-              <Receipt className="w-4 h-4" /> Faturar o mês
-            </Link>
-          )}
           {podeCobrar && <BotaoNovaReceita />}
           {/* Os botões do topo na ordem do Conta Azul: Relatórios ▾, Importar ▾, Exportar, Imprimir. O Importar segue a
               permissão do Nova receita (lançar conta a receber); dele, só "Por planilha manualmente" — o "Com ajuda da IA"
@@ -424,6 +420,11 @@ function ContasReceberCorpo({
             <button type="button" onClick={exportar} className={BOTAO_TOPO} data-exportar><Download className="w-4 h-4" /> Exportar</button>
             <button type="button" onClick={imprimir} className={BOTAO_TOPO} data-imprimir><Printer className="w-4 h-4" /> Imprimir</button>
             {sincroniza && <SincronizarBoletos />}
+          {podeFaturarMes && (
+            <Link href="/financeiro/faturar" className={cn(BOTAO_TOPO, "hidden md:inline-flex text-ink")} data-faturar-mes>
+              <Receipt className="w-4 h-4" /> Faturar o mês
+            </Link>
+          )}
           </div>
           {/* Celular: os outros botões do topo num menu (a primeira conta cabe na primeira tela) */}
           <div className="md:hidden" data-menu-topo-celular>

@@ -226,6 +226,8 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
   const pathname = usePathname();
   const nomesTrilha = useNomesDaTrilha();
   // o Map é o mesmo objeto: o tamanho entra na dependência para redesenhar quando um nome chega
+  // PRÉVIA para escolha do Edione: não entra na master assim
+  const tituloNaBarra = pathname === "/financeiro/contas-receber" ? "Contas a receber" : null;
   const breadcrumb = useMemo(() => gerarBreadcrumb(pathname, nomesTrilha), [pathname, nomesTrilha, nomesTrilha.size]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [alertas, setAlertas] = useState<Alertas | null>(null);
@@ -379,8 +381,11 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
         <Menu className="w-5 h-5" />
       </button>
 
+      {/* PRÉVIA (só Contas a receber): o título da tela na barra do alto, no lugar do caminho, como no Conta Azul */}
+      {tituloNaBarra && <p className="hidden sm:block flex-1 min-w-0 truncate font-display text-2xl font-semibold text-ink" data-titulo-na-barra>{tituloNaBarra}</p>}
+
       {/* Breadcrumb */}
-      <nav className="hidden sm:flex items-center gap-1.5 text-sm min-w-0">
+      <nav className={tituloNaBarra ? "hidden" : "hidden sm:flex items-center gap-1.5 text-sm min-w-0"}>
         {/* O nome da empresa não quebra em duas linhas (em ~1200 px virava "Clima / Total") */}
         <Link href={ROTA_INICIO} className="text-ink-muted hover:text-primary-600 transition-colors whitespace-nowrap truncate max-w-[14rem] shrink-0" data-trilha-empresa>
           {usuario.empresaNome}
