@@ -12,7 +12,6 @@ const TELAS = [
   "components/arts/arts-tela.tsx",
   "components/arts/gaveta-art.tsx",
   "components/cadastros/telas/categorias-produto.tsx",
-  "components/cadastros/telas/kits-material.tsx",
   "components/cadastros/telas/modelos-prazo.tsx",
   "components/cadastros/telas/perfis-acesso.tsx",
   "components/cadastros/telas/tabelas-preco.tsx",

@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 /**
  * Frente F (item 4): a lista de produtos num DOM de verdade.
+ *  - como no Conta Azul: "0 registros selecionados" e Ações em lote sempre à vista; botão Ações na linha; clique edita;
+ *    tela cheia com Formato, código, quantidade e custo; Novo kit de produtos ao lado de Novo produto;
  *  - Clonar (linha): abre "Clonar <nome>" com os campos do produto, nome com "(cópia)", sem o GTIN e o código de
  *    origem; Salvar faz o POST de criação; sem "criar", não há Clonar;
  *  - "Salvar e criar outro": grava, avisa e deixa o formulário aberto e limpo;
@@ -84,10 +86,9 @@ async function tela(permissoes: Permissoes = permissoesTotais()) {
 describe("Clonar e Salvar e criar outro", () => {
   it("Clonar abre o novo com os campos do produto, nome com (cópia), sem GTIN e código de origem; Salvar cria", async () => {
     await tela();
-    // Decisão do Edione (#1347 com #1344): na linha só o Editar; o Clonar fica no Mais ações do registro aberto
-    expect(document.querySelector('table [data-clonar-cadastro="p1"]')).toBeNull();
-    await clicar(document.querySelector('button[aria-label="Editar Gás R410A"]'));
-    await clicar($('[data-mais-acoes-registro="p1"]'));
+    // Como no Conta Azul: o Clonar está no botão Ações da linha (e continua no registro aberto)
+    expect(txt($('table [data-mais-acoes-registro="p1"]'))).toBe("Ações");
+    await clicar($('table [data-mais-acoes-registro="p1"]'));
     await clicar($('[role="menu"] [data-clonar-cadastro="p1"]'));
     expect(txt(document.querySelector('[role="dialog"] h2, [role="dialog"] [data-titulo-gaveta]') ?? document.body)).toContain("Clonar Gás R410A");
     expect(campo("nome")!.value).toBe("Gás R410A (cópia)");
@@ -103,20 +104,22 @@ describe("Clonar e Salvar e criar outro", () => {
   it("sem permissão de criar: sem Clonar", async () => {
     await tela(montarPermissoes({ configuracoes: ["visualizar"] }));
     expect($('[data-clonar-cadastro="p1"]')).toBeNull();
-    expect($('[data-mais-acoes-registro="p1"]')).toBeNull();
+    // Só leitura: o menu fica com o que não grava, sem Editar, Inativar nem Excluir
+    await clicar($('table [data-mais-acoes-registro="p1"]'));
+    expect([...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map(txt)).toEqual(["Gerar etiqueta"]);
+    expect(document.querySelector('button[aria-label="Editar Gás R410A"]')).toBeNull();
   });
 
   it("Salvar e criar outro: grava, avisa e o formulário fica aberto e limpo", async () => {
     await tela();
     await clicar($('[data-acao="novo-cadastro"]'));
     await digitar(campo("nome"), "Filtro de ar");
-    // "Salvar e criar outro" é a seta do Salvar
-    expect($("[data-salvar-criar-outro]")).toBeNull();
-    await clicar($("[data-salvar-dividido] [data-salvar-mais]"));
+    // Cancelar à esquerda; Salvar e criar outro e Salvar à direita, os dois à vista
+    expect([...$("[data-salvar-criar-outro]")!.parentElement!.querySelectorAll("button")].map(txt)).toEqual(["Cancelar", "Salvar e criar outro", "Salvar"]);
     await clicar($("[data-salvar-criar-outro]"));
     expect(gravacoes().filter((c) => c.url === "/api/cadastros/produtos")).toHaveLength(1);
     expect(gravacoes()[0].corpo.nome).toBe("Filtro de ar");
-    expect($("[data-salvar-dividido] [data-salvar-mais]")).toBeTruthy();
+    expect($("[data-salvar-criar-outro]")).toBeTruthy();
     expect(campo("nome")!.value).toBe("");
     const { toast } = await import("@/components/ui/avisos");
     expect(vi.mocked(toast).mock.calls.map((c) => c[0])).toContain("Produto criado.");
@@ -134,10 +137,12 @@ describe("Clonar e Salvar e criar outro", () => {
 describe("Etiqueta e preço em lote", () => {
   it("Etiqueta da linha e do lote abrem a impressão com os ids", async () => {
     await tela();
-    await clicar($('[data-etiqueta-linha="p2"]'));
+    await clicar($('table [data-mais-acoes-registro="p2"]'));
+    await clicar($('[role="menu"] [data-etiqueta-linha="p2"]'));
     expect(vi.mocked(window.open).mock.calls[0][0]).toBe("/configuracoes/produtos/etiquetas?ids=p2");
     await clicar($('[data-selecao-linha="p1"]'));
     await clicar($('[data-selecao-linha="p2"]'));
+    await clicar($("[data-acoes-lote]"));
     await clicar($('[data-acao-massa="etiqueta"]'));
     expect(vi.mocked(window.open).mock.calls[1][0]).toBe("/configuracoes/produtos/etiquetas?ids=p1,p2");
   });
@@ -145,6 +150,7 @@ describe("Etiqueta e preço em lote", () => {
   it("Atualizar preço de venda: prévia (diminuir vai negativo), aplicar e Desfazer", async () => {
     await tela();
     await clicar($('[data-selecao-linha="p1"]'));
+    await clicar($("[data-acoes-lote]"));
     await clicar($('[data-acao-massa="atualizar-preco"]'));
     expect($("[data-form-reajuste]")).toBeTruthy();
     expect(($("[data-aplicar-reajuste]") as HTMLButtonElement).disabled).toBe(true);
@@ -169,7 +175,60 @@ describe("Etiqueta e preço em lote", () => {
     await tela(montarPermissoes({ configuracoes: ["visualizar"], relatorios: ["exportar"] }));
     expect($("[data-abrir-reajustes]")).toBeNull();
     await clicar($('[data-selecao-linha="p1"]'));
+    await clicar($("[data-acoes-lote]"));
     expect($('[data-acao-massa="etiqueta"]')).toBeTruthy();
     expect($('[data-acao-massa="atualizar-preco"]')).toBeNull();
+  });
+});
+
+describe("Lista e cadastro como no Conta Azul", () => {
+  it("a barra de seleção está sempre à vista, com Ações em lote desligado sem seleção", async () => {
+    await tela();
+    expect(txt($("[data-barra-fixa] [data-contagem]"))).toBe("0 registros selecionados");
+    expect(($("[data-acoes-lote]") as HTMLButtonElement).disabled).toBe(true);
+    await clicar($('[data-selecao-linha="p1"]'));
+    expect(txt($("[data-barra-fixa] [data-contagem]"))).toBe("1 registro selecionado");
+    expect(($("[data-acoes-lote]") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("Ações da linha: na ordem do Conta Azul; o clique na linha abre para editar", async () => {
+    await tela();
+    await clicar($('table [data-mais-acoes-registro="p1"]'));
+    expect([...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map(txt)).toEqual(["Ver saldo", "Lançar entrada", "Clonar", "Gerar etiqueta", "Inativar", "Excluir"]);
+    expect($('[data-item="ver-saldo"]')!.getAttribute("href")).toBe("/estoque/p1");
+    await clicar($('[data-item="lancar-entrada"]'));
+    expect(document.body.textContent).toContain("Lançar estoque · Gás R410A");
+    await clicar(botao("Cancelar"));
+    await clicar($('[data-ver-cadastro="p2"]') ?? document.querySelector("table tbody tr:nth-child(2) td:nth-child(3)"));
+    expect(campo("nome")!.value).toBe("Capacitor 35uF");
+  });
+
+  it("novo produto em tela cheia: Formato Simples, código, quantidade e custo vão na criação; trocar o formato tira o que não vale", async () => {
+    await tela();
+    await clicar($('[data-acao="novo-cadastro"]'));
+    expect($('[data-tamanho-janela="cheia"]')).toBeTruthy();
+    expect($('[data-escolher-formato="SIMPLES"]')!.getAttribute("aria-checked")).toBe("true");
+    await digitar(campo("nome"), "Filtro");
+    await digitar(campo("sku"), "FLT-1");
+    await digitar($("[data-quantidade-inicial]"), "8");
+    await digitar($("[data-custo-inicial]"), "12,50");
+    await clicar($('[data-escolher-formato="KIT"]'));
+    expect($("[data-quantidade-inicial]")).toBeNull();
+    expect($("[data-secao-itens-kit]")).toBeTruthy();
+    await clicar($('[data-escolher-formato="SIMPLES"]'));
+    expect(($("[data-quantidade-inicial]") as HTMLInputElement).value).toBe("");
+    await digitar($("[data-quantidade-inicial]"), "5");
+    await clicar(botao("Salvar"));
+    const post = gravacoes().find((c) => c.metodo === "POST" && c.url === "/api/cadastros/produtos")!;
+    expect(post.corpo).toMatchObject({ nome: "Filtro", sku: "FLT-1", formato: "SIMPLES", quantidadeInicial: "5" });
+    expect(post.corpo).not.toHaveProperty("custoInicial");
+    expect(post.corpo).not.toHaveProperty("itensKit");
+  });
+
+  it("Novo kit de produtos ao lado de Novo produto já abre no formato Kit", async () => {
+    await tela();
+    await clicar($('[data-acao="novo-kit"]'));
+    expect($('[data-escolher-formato="KIT"]')!.getAttribute("aria-checked")).toBe("true");
+    expect($("[data-estoque-inicial]")).toBeNull();
   });
 });

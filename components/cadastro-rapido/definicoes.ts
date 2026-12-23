@@ -391,7 +391,7 @@ function camposCatalogo(exemplo: string): CampoRapido[] {
   return [
     { nome: "nome", label: "Nome", obrigatorio: true, placeholder: exemplo },
     { nome: "unidade", label: "Unidade", colunas: 2, placeholder: "un" },
-    { nome: "valorPadrao", label: "Valor padrão (R$)", colunas: 4, inputMode: "decimal", placeholder: "0,00" },
+    { nome: "valorPadrao", label: "Valor de venda (R$)", colunas: 4, inputMode: "decimal", placeholder: "0,00" },
   ];
 }
 function valorNumero(v?: string): number | null {

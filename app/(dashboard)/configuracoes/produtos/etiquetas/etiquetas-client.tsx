@@ -14,7 +14,7 @@ import { retangulosEan13 } from "@/lib/produtos/ean";
 import { TAMANHOS_ETIQUETA_PRODUTO, type TamanhoEtiquetaProduto } from "@/lib/produtos/etiqueta";
 
 export interface EtiquetaProduto {
-  id: string; nome: string; codigo: number | null; preco: number | null; unidade: string;
+  id: string; nome: string; codigo: string | number | null; preco: number | null; unidade: string;
   local: string | null; gtin: string | null; ean13: string | null;
 }
 

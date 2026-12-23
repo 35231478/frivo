@@ -86,7 +86,7 @@ export async function desfazerReajuste(empresaId: string, usuarioId: string, rea
       if (!preco.has(i.produtoId) || preco.get(i.produtoId) !== i.depois) { mantidos++; continue; }
       await tx.produto.update({ where: { id: i.produtoId }, data: { valorPadrao: i.antes } });
       voltaram++;
-      naTrilha.push({ itemId: i.produtoId, mudancas: [mudou("Valor padrão", i.depois, i.antes, "moeda") ?? ""] });
+      naTrilha.push({ itemId: i.produtoId, mudancas: [mudou("Valor de venda", i.depois, i.antes, "moeda") ?? ""] });
     }
     await tx.produtoReajustePreco.update({ where: { id: reg.id }, data: { desfeitoEm: new Date(), desfeitoPorId: usuarioId } });
     // O reajuste em si já está em `itens`, que a ficha lê; o desfazer só fica aqui, item por item

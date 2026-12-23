@@ -17,7 +17,7 @@ import { Stamp,
   LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
   Truck, UsersRound, ClipboardCheck, Smartphone, Building2, RefreshCw, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
-  PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge, Tags,
+  PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Boxes, Package, FileBadge, Tags,
   CalendarClock, PackageOpen, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
   History, ShieldCheck, FileInput, FolderArchive,
   Target,
@@ -127,6 +127,8 @@ const OPERACIONAL: Secao[] = [
       {
         tipo: "grupo", label: "Estoque", icone: Package, itens: [
           { href: "/estoque", icone: Package, label: "Saldos e extrato" },
+          // Como no Conta Azul, o cadastro de produtos (e kits) abre pelo Estoque; o atalho das Configurações continua
+          { href: "/estoque/produtos", icone: Boxes, label: "Produtos", modulo: "configuracoes" },
           // "Estoque › Visualizar" escrito aqui: a rota não tem módulo no portão (o contador entra por "Financeiro › Fiscal")
           { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "estoque" },
           // Junção 16/12: A separar e A devolver são as duas filas de OS de quem separa material, abas da mesma tela

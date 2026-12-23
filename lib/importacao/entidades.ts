@@ -3,6 +3,7 @@
  * Produtos, serviços e fornecedores validam pelos MESMOS schemas do cadastro padronizado
  * (lib/cadastros/registro.ts): o que a tela recusa, a planilha também recusa.
  */
+import { limparSku } from "@/lib/produtos/codigo";
 import type { Celula } from "@/lib/folha/planilha";
 import { CADASTROS, camposSemPermissao, mensagemValidacao, type DefCadastro, type Requisito } from "@/lib/cadastros/registro";
 import { rotuloPermissao, type Acao } from "@/lib/permissoes";
@@ -690,7 +691,7 @@ export const COLUNAS_FISCAIS_PRODUTO: ColunaImportacao[] = [
   { chave: "cest", titulo: "cest", ajuda: `CEST com 7 dígitos, só para mercadoria com substituição tributária. ${FISCAL_PLANILHA}`, exemplo: "", apelidos: ["codigo_cest"] },
   { chave: "origem", titulo: "origem", ajuda: `Origem da mercadoria, de 0 a 8 (0 = Nacional; aceita também "0 - Nacional"). Vazio na NF-e = 0. ${FISCAL_PLANILHA}`, exemplo: "0", apelidos: ["origem_mercadoria", "origem_da_mercadoria", "procedencia"] },
   { chave: "unidade_tributavel", titulo: "unidade_tributavel", ajuda: `Unidade tributável (ex.: UN, KG). Vazio na NF-e = a unidade do produto. ${FISCAL_PLANILHA}`, exemplo: "UN", apelidos: ["unidade_tributaria", "un_tributavel", "utrib"] },
-  { chave: "ean", titulo: "ean", ajuda: `Código de barras (EAN/GTIN), opcional. Vazio na NF-e = SEM GTIN. ${FISCAL_PLANILHA}`, exemplo: "", apelidos: ["gtin", "codigo_barras", "codigo_de_barras", "ean13"] },
+  { chave: "ean", titulo: "ean", ajuda: `Código de barras (EAN/GTIN), opcional. Vazio na NF-e = SEM GTIN.`, exemplo: "", apelidos: ["gtin", "codigo_barras", "codigo_de_barras", "ean13"] },
 ];
 
 /** "0", "0 - Nacional", "0 – Nacional" ou "Nacional" → "0"; vazio = não muda */
@@ -707,6 +708,7 @@ const produtos: DefImportacao = {
   entidade: "produtos", singular: "produto", plural: "produtos", chaveDescricao: "id_sistema ou código; sem código, o nome",
   colunas: [
     { chave: "codigo", titulo: "codigo", ajuda: "Código do produto (número). Vazio = produto novo, o sistema gera o código. Preenchido = atualiza o produto com esse código.", exemplo: "", apelidos: ["cod", "codigo_produto"] },
+    { chave: "sku", titulo: "sku", ajuda: "Código (SKU) da empresa para o produto, com letras ou números. Um só por produto. Vazio = não muda.", exemplo: "GAS-R410A", apelidos: ["codigo_sku", "referencia", "ref"] },
     { chave: "nome", titulo: "nome", obrig: true, ajuda: "Nome do produto", exemplo: "Gás R410A cilindro 11 kg", apelidos: ["produto", "nome_do_produto", "nome_produto"] },
     { chave: "descricao", titulo: "descricao", ajuda: "Descrição", exemplo: "Fluido refrigerante" },
     { chave: "unidade", titulo: "unidade", ajuda: "Unidade (vazio = un)", exemplo: "kg", opcoes: UNIDADES_PRODUTO.map((u) => u.rotulo), apelidos: ["un", "und", "unid", "unidade_de_medida", "unidade_medida"] },
@@ -727,7 +729,7 @@ const produtos: DefImportacao = {
     prefixo: "cod:", erro: (c) => `codigo: não há produto com o código ${c} nesta empresa. Para um produto novo, deixe o código vazio (o sistema gera).`,
   }],
   exportar: (p) => ({
-    codigo: txt(p.codigo), nome: txt(p.nome), descricao: txt(p.descricao), unidade: rotuloDe(UNIDADES_PRODUTO, p.unidade),
+    codigo: txt(p.codigo), sku: txt(p.sku), nome: txt(p.nome), descricao: txt(p.descricao), unidade: rotuloDe(UNIDADES_PRODUTO, p.unidade),
     valor_padrao: num(p.valorPadrao, 2), estoque_minimo: num(p.estoqueMinimo), estoque_maximo: num(p.estoqueMaximo), uso: rotuloDe(OPCOES_USO_PRODUTO, p.uso),
     local_estoque: txt(p.localEstoque), codigo_origem: txt(p.codigoOrigem),
     ncm: txt(formatarNcm(p.ncm as string | null)), cest: txt(formatarCest(p.cest as string | null)), origem: txt(p.origemMercadoria),
@@ -759,9 +761,17 @@ const produtos: DefImportacao = {
     // O código de origem também acha o produto na 2ª importação da mesma planilha (antes do nome)
     const chaves = chavesItem(id, cod.codigo, rotulo);
     if (origem && !id && cod.codigo == null) chaves.unshift(`orig:${chaveNome(origem)}`);
+    // O Código (SKU) também acha o produto; com o código ou o id preenchidos, ele não pode ser o de outro
+    const sku = limparSku(v.sku)?.toLowerCase();
+    if (sku) {
+      const alvo = chaves.map((k) => ctx.existentes.get(k)).find(Boolean);
+      const dono = ctx.mapas?.skus?.get(sku);
+      if (!id && cod.codigo == null && ctx.existentes.has(`sku:${sku}`)) chaves.unshift(`sku:${sku}`);
+      else if (dono && dono !== alvo) erros.push(`sku: o código “${texto(v.sku)}” já é de outro produto.`);
+    }
     const r = validarPeloCadastro(CADASTROS.produtos, {
       nome: rotulo || undefined, descricao: texto(v.descricao), unidade: un.valor, valorPadrao: valor, estoqueMinimo: estoque, estoqueMaximo: maximo, uso: uso.valor,
-      localEstoque: texto(v.local_estoque), codigoOrigem: origem,
+      sku: texto(v.sku), localEstoque: texto(v.local_estoque), codigoOrigem: origem,
       ncm: texto(v.ncm), cest: texto(v.cest), origemMercadoria: origemMerc.valor, unidadeTributavel: texto(v.unidade_tributavel), gtin: texto(v.ean),
     }, erros, rotulo, chaves, ctx);
     return r.ok && avisos.length ? { ...r, avisos } : r;

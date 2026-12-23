@@ -119,7 +119,7 @@ export const NOMES_VINCULO: Record<string, string> = {
   notasCompra: "notas de compra", notasRecebidas: "notas recebidas", deParas: "vínculos com fornecedor", pedidosCompra: "pedidos de compra",
   orcamentoItens: "itens de orçamento", medicaoItens: "itens de medição", tabelaItens: "tabelas de preço", contratosPadrao: "contratos", contratoItens: "itens de contrato", itens: "itens",
   notasFiscaisItens: "notas fiscais", osItens: "itens de OS", materiais: "materiais do serviço", pedidoItens: "pedidos de compra",
-  movimentacoes: "movimentações de estoque", notaItens: "notas de compra", kitItens: "kits de material",
+  movimentacoes: "movimentações de estoque", notaItens: "notas de compra", kitItens: "kits de produtos",
   servicoMateriais: "materiais padrão de serviço", orcamentoMateriais: "materiais de orçamento", osMateriais: "materiais de OS",
   // NF-e de produto (PR1): a regra fiscal feita só para o produto segura o desfazer
   regrasFiscais: "regras fiscais",

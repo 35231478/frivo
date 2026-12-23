@@ -17,7 +17,9 @@ export async function GET(req: NextRequest) {
   if (q.length < 2 && !/^\d$/.test(q)) return NextResponse.json({ produtos: [] });
   const empresaId = guard.session.user!.empresaId;
   const achados = await prisma.produto.findMany({
-    where: { empresaId, ativo: true, OR: [
+    // Kit não se compra: o que entra são os produtos dele
+    where: { empresaId, ativo: true, kit: { is: null }, OR: [
+      { sku: { contains: q, mode: "insensitive" } },
       { nome: { contains: q, mode: "insensitive" } }, { descricao: { contains: q, mode: "insensitive" } },
       ...(/^\d{1,9}$/.test(q) ? [{ codigo: Number(q) }] : []),
     ] },

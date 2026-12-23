@@ -634,7 +634,7 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
         continue;
       }
       await tx.produto.update({ where: { id: it.produtoId!, empresaId }, data: { valorPadrao: preco, margemVenda: margem } });
-      const m = mudou("Valor padrão", it.produto!.valorPadrao, preco, "moeda");
+      const m = mudou("Valor de venda", it.produto!.valorPadrao, preco, "moeda");
       if (m) await registrarPrecos({ empresaId, usuarioId, acao: "Alterou o preço", itens: [{ itemId: it.produtoId!, mudancas: [m, "Pela nota de compra"] }] }, tx);
       precosAplicados.push({ produtoId: it.produtoId!, produto: it.produto!.nome, precoAnterior: it.produto!.valorPadrao == null ? null : Number(it.produto!.valorPadrao), preco, margem });
     }

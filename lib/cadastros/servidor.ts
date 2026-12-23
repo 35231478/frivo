@@ -209,12 +209,12 @@ async function contarUsos(entidade: EntidadeCadastro, id: string, empresaId: str
         prisma.tabelaPreco.count({ where: { empresaId, itens: { some: { produtoId: id } } } }),
         // E3.2: kits e composições de serviço que usam o produto (continuam valendo; a tela avisa "inativo")
         prisma.kitMaterial.count({ where: { empresaId, itens: { some: { produtoId: id } } } }),
-        prisma.servico.count({ where: { empresaId, materiais: { some: { produtoId: id } } } }),
+        prisma.servico.count({ where: { empresaId, materiais: { some: { OR: [{ produtoId: id }, { kit: { produtoId: id } }] } } } }),
       ]);
       return [
         { rotulo: pl(orc, "orçamento", "orçamentos"), total: orc }, { rotulo: pl(med, "medição", "medições"), total: med },
         { rotulo: pl(ped, "pedido de compra", "pedidos de compra"), total: ped }, { rotulo: pl(tab, "tabela de preço", "tabelas de preço"), total: tab },
-        { rotulo: pl(kits, "kit de material", "kits de material"), total: kits }, { rotulo: pl(serv, "serviço (materiais padrão)", "serviços (materiais padrão)"), total: serv },
+        { rotulo: pl(kits, "kit de produtos", "kits de produtos"), total: kits }, { rotulo: pl(serv, "serviço (materiais padrão)", "serviços (materiais padrão)"), total: serv },
       ];
     }
     case "servicos": {
@@ -290,18 +290,21 @@ export async function excluirCadastro(entidade: EntidadeCadastro, id: string, em
   if (!r) return { ok: false, status: 404, erro: "Não encontrado" };
   const bloqueio = ator ? await REGRAS[entidade]?.bloqueioAtivo?.(r as Registro, false, ator) : null;
   if (bloqueio) return { ok: false, status: 409, erro: bloqueio.replace("ser inativado", "ser excluído").replace("antes de inativar", "antes de excluir") };
-  const usos = await usosParaExcluir(entidade, id, empresaId);
+  const usos = await usosParaExcluir(entidade, r as Registro, empresaId);
   const o = def.feminino ? "a" : "o";
   if (usos.length) return { ok: false, status: 409, erro: `Em uso: ${juntar(usos.map((u) => u.rotulo))}. Para tirar ${o} ${def.singular} das novas escolhas, inative.` };
-  await tabela(def).delete({ where: { id } });
+  const excluir = REGRAS[entidade]?.excluir;
+  if (excluir) await excluir(r as Registro); else await tabela(def).delete({ where: { id } });
   await registrarTrilha({ empresaId, usuarioId: ator?.id, grupo: grupoDoCadastro(entidade), acao: `Excluiu ${oCadastro(def)}`, nome: String(r.nome ?? "") });
   return { ok: true };
 }
 
 /** Os usos que o cadastro já sabe contar, com o nome de sempre; sem nenhum, a conferência de todas as chaves do schema */
-async function usosParaExcluir(entidade: EntidadeCadastro, id: string, empresaId: string): Promise<Uso[]> {
-  const conhecidos = (await contarUsos(entidade, id, empresaId)).filter((u) => u.total > 0);
-  return conhecidos.length ? conhecidos : vinculosDoRegistro(CADASTROS[entidade].modelo, id);
+async function usosParaExcluir(entidade: EntidadeCadastro, registro: Registro, empresaId: string): Promise<Uso[]> {
+  const conhecidos = (await contarUsos(entidade, registro.id, empresaId)).filter((u) => u.total > 0);
+  if (conhecidos.length) return conhecidos;
+  const vinculos = await vinculosDoRegistro(CADASTROS[entidade].modelo, registro.id);
+  return vinculos.length ? vinculos : (await REGRAS[entidade]?.usosDoPar?.(registro)) ?? [];
 }
 
 /**
@@ -313,7 +316,7 @@ export async function impactoCadastro(entidade: EntidadeCadastro, id: string, em
   const r = await obterBruto(def, empresaId, id);
   if (!r) return null;
   const regras = REGRAS[entidade];
-  const vinculos = def.excluivel ? { vinculos: await usosParaExcluir(entidade, id, empresaId) } : {};
+  const vinculos = def.excluivel ? { vinculos: await usosParaExcluir(entidade, r as Registro, empresaId) } : {};
   const bloqueio = ator && regras?.bloqueioAtivo ? await regras.bloqueioAtivo(r as Registro, false, ator) : null;
   if (regras?.impacto) {
     const e = await regras.impacto(r as Registro, empresaId);

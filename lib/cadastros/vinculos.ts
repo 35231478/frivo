@@ -14,6 +14,8 @@ const PROPRIAS: Partial<Record<ModeloCadastro, readonly string[]>> = {
   tabelaPreco: ["TabelaPrecoItem"],
   prazoTemplate: ["PrazoEtapaTemplate"],
   kitMaterial: ["KitMaterialItem"],
+  // O kit que este produto representa (o uso dele é conferido à parte: especificos.ts › usosDoPar)
+  produto: ["KitMaterial"],
 };
 /** Colunas que guardam o id sem chave estrangeira no banco */
 const SEM_CHAVE: Partial<Record<ModeloCadastro, readonly [modelo: string, campo: string, lista?: boolean][]>> = {
@@ -35,7 +37,7 @@ const NOMES: Record<string, [string, string]> = {
   CotacaoCompra: ["cotação", "cotações"], DocumentoEmitido: ["documento emitido", "documentos emitidos"], Equipamento: ["equipamento", "equipamentos"],
   EstoqueTransferencia: ["transferência de estoque", "transferências de estoque"], FormTypeMapping: ["vínculo de formulário", "vínculos de formulário"],
   FormularioTemplate: ["formulário", "formulários"], FormularioVinculo: ["vínculo de formulário", "vínculos de formulário"],
-  KitMaterialItem: ["kit de material", "kits de material"], MedicaoItem: ["item de medição", "itens de medição"],
+  KitMaterialItem: ["kit de produtos", "kits de produtos"], MedicaoItem: ["item de medição", "itens de medição"],
   MovimentacaoEstoque: ["movimentação de estoque", "movimentações de estoque"], NotaCompra: ["nota de compra", "notas de compra"], NotaCompraItem: ["item de nota de compra", "itens de nota de compra"],
   NotaFiscalItem: ["item de nota fiscal", "itens de nota fiscal"], NotaRecebida: ["nota recebida", "notas recebidas"],
   OrcamentoIaItem: ["sugestão de orçamento", "sugestões de orçamento"], OrcamentoMaterial: ["material de orçamento", "materiais de orçamento"],

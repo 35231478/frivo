@@ -181,7 +181,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   "categorias-produto": "Categorias de produto",
   classificacoes: "Classificações",
   "horario-comercial": "Horário comercial",
-  "kits-material": "Kits de material",
+  "kits-material": "Kits de produtos",
   "modelos-documento": "Modelos de documento",
   "motivos-pausa": "Motivos de pausa",
   whatsapp: "WhatsApp",

@@ -1,3 +1,4 @@
+import { codigoDoProduto } from "@/lib/produtos/codigo";
 import type { Metadata } from "next";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { prisma } from "@/lib/prisma";
@@ -20,14 +21,14 @@ export default async function EtiquetasProdutoPage({ searchParams }: { searchPar
   const [empresa, produtos] = await Promise.all([
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true } }),
     ids.length
-      ? prisma.produto.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true, codigo: true, valorPadrao: true, unidade: true, gtin: true, localEstoque: true } })
+      ? prisma.produto.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true, codigo: true, sku: true, valorPadrao: true, unidade: true, gtin: true, localEstoque: true } })
       : Promise.resolve([]),
   ]);
   const ordem = new Map(ids.map((id, i) => [id, i]));
   const etiquetas = produtos
     .sort((a, b) => (ordem.get(a.id) ?? 0) - (ordem.get(b.id) ?? 0))
     .map((p) => ({
-      id: p.id, nome: p.nome, codigo: p.codigo, preco: p.valorPadrao == null ? null : Number(p.valorPadrao),
+      id: p.id, nome: p.nome, codigo: codigoDoProduto(p), preco: p.valorPadrao == null ? null : Number(p.valorPadrao),
       unidade: p.unidade, local: p.localEstoque, gtin: p.gtin, ean13: ean13DoGtin(p.gtin),
     }));
   return <EtiquetasProdutoClient etiquetas={etiquetas} empresa={empresa?.nomeFantasia || empresa?.nome || ""} voltar={hrefSecaoConfig("produtos")} />;

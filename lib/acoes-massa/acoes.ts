@@ -175,7 +175,7 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
   fornecedores: acoesCadastro("fornecedor", "fornecedores", false, ["financeiro", "fluxoCaixa"], [["configuracoes", "gerenciar"]]),
   "centros-custo": acoesCadastro("centro de custo", "centros de custo"),
   "categorias-produto": acoesCadastro("categoria de produto", "categorias de produto", true),
-  "kits-material": acoesCadastro("kit de material", "kits de material"),
+  "kits-material": acoesCadastro("kit de produtos", "kits de produtos"),
   // QR Codes: as três com "QR Codes › gerenciar" (a mesma permissão das ações da linha e das rotas /api/qrcodes)
   qrcodes: {
     modulo: "qrcodes", singular: "etiqueta", plural: "etiquetas",

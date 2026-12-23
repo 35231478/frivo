@@ -2,6 +2,7 @@
  * Importação por planilha — lado do servidor: permissões, contexto (o que já existe NA EMPRESA DA
  * SESSÃO) e gravação em lotes. Só cria e atualiza: nunca apaga, nunca inativa, nunca reativa.
  */
+import { colisaoDeSku } from "@/lib/produtos/codigo-server";
 import { encerrarConvitesAbertos } from "@/lib/acesso/convite-acesso";
 import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
 import { gravarItensDoContrato } from "@/lib/contratos/itens-server";
@@ -163,10 +164,13 @@ export async function carregarContexto(
     }
     case "servicos": { const ss = await prisma.servico.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true } }); porId(ss); porCodigo(ss); porNome(ss); break; }
     case "produtos": {
-      const ps = await prisma.produto.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true, codigoOrigem: true } });
+      const ps = await prisma.produto.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true, sku: true, codigoOrigem: true } });
       porId(ps); porCodigo(ps); porNome(ps);
       // O código do sistema anterior (codigo_origem): a 2ª importação da mesma planilha acha o produto por ele
       for (const p of ps) if (p.codigoOrigem) { const k = `orig:${chaveNome(p.codigoOrigem)}`; if (!existentes.has(k)) existentes.set(k, p.id); }
+      // O Código (SKU) da empresa: acha o produto e não se repete (o número à vista de quem não tem SKU também conta)
+      mapas.skus = new Map(ps.filter((p) => !p.sku && p.codigo != null).map((p) => [String(p.codigo), p.id]));
+      for (const p of ps) if (p.sku) { mapas.skus.set(p.sku.toLowerCase(), p.id); existentes.set(`sku:${p.sku.toLowerCase()}`, p.id); }
       break;
     }
     case "estoque": {
@@ -832,8 +836,12 @@ async function gravarLinha(entidade: EntidadeImportacao, l: LinhaAnalisada, empr
   const antes = comPreco ? await (tabela(entidade) as unknown as { findFirst(a: unknown): Promise<{ nome: string; valorPadrao: unknown } | null> })
     .findFirst({ where: { id: l.existenteId, empresaId }, select: { nome: true, valorPadrao: true } }) : null;
   await atualizar(tabela(entidade), { id: l.existenteId, empresaId }, dados);
+  // Kit de produtos: o nome e a descrição são os mesmos do kit que os serviços usam
+  if (entidade === "produtos" && (dados.nome !== undefined || dados.descricao !== undefined)) {
+    await prisma.kitMaterial.updateMany({ where: { produtoId: l.existenteId, empresaId }, data: { ...(dados.nome !== undefined && { nome: String(dados.nome) }), ...(dados.descricao !== undefined && { descricao: dados.descricao as string | null }) } });
+  }
   // O lote guarda quem e quando; o preço de antes só fica aqui
-  const m = antes && mudou("Valor padrão", antes.valorPadrao, dados.valorPadrao, "moeda");
+  const m = antes && mudou("Valor de venda", antes.valorPadrao, dados.valorPadrao, "moeda");
   if (m) await registrarPrecos({ empresaId, usuarioId, acao: "Alterou o preço", itens: [{ itemId: l.existenteId!, mudancas: [m, "Pela importação de planilha"] }] });
   return { r: "atualizado", id: l.existenteId };
 }
@@ -1023,6 +1031,7 @@ export async function gravarImportacao(
       const motivo = e instanceof ErroRefEmpresa || e instanceof ErroLinha || e instanceof ErroEstoque || e instanceof ErroConta ? e.message
         : e?.code === "P2002" && String((e as { meta?: { target?: unknown } }).meta?.target ?? "").includes("codigo")
           ? "Este código já é de outro cadastro (ou foi usado enquanto você importava). Gere a prévia de novo."
+        : entidade === "produtos" && colisaoDeSku(e) ? "sku: este código já é de outro produto."
         : e?.code === "P2002" ? `Já existe um registro com ${entidade === "veiculos" ? "esta placa" : entidade === "colaboradores" ? "este CPF" : entidade === "contratos" ? "este número de contrato" : "este documento"} (cadastrado enquanto você importava). Gere a prévia de novo.`
         : e?.message?.includes("não foi encontrado") ? e.message
         : "Não foi possível gravar esta linha.";

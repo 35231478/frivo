@@ -156,10 +156,10 @@ describe.skipIf(!URL_PG)("a trilha das ações sensíveis (PostgreSQL real)", ()
     await desfazerReajuste("e1", "uA", lote.reajusteId!);
     const ls = await precos("produtos", "p1");
     expect(ls.map((l: any) => [l.acao, l.mudancas[0], l.usuario])).toEqual([
-      ["Desfez o reajuste de preço", "Valor padrão: R$ 165,00 → R$ 150,00", "Ana Fictícia"],
-      ["Reajustou o preço em lote", "Valor padrão: R$ 150,00 → R$ 165,00", "Ana Fictícia"],
-      ["Alterou o preço", "Valor padrão: R$ 120,00 → R$ 150,00", "Ana Fictícia"],
-      ["Alterou o preço", "Valor padrão: R$ 100,00 → R$ 120,00", "Ana Fictícia"],
+      ["Desfez o reajuste de preço", "Valor de venda: R$ 165,00 → R$ 150,00", "Ana Fictícia"],
+      ["Reajustou o preço em lote", "Valor de venda: R$ 150,00 → R$ 165,00", "Ana Fictícia"],
+      ["Alterou o preço", "Valor de venda: R$ 120,00 → R$ 150,00", "Ana Fictícia"],
+      ["Alterou o preço", "Valor de venda: R$ 100,00 → R$ 120,00", "Ana Fictícia"],
     ]);
     expect(ls[1].mudancas).toEqual(expect.arrayContaining(["Motivo: Fornecedor", expect.stringMatching(/^Reajuste desfeito em /)]));
     expect(JSON.stringify(ls)).not.toMatch(/argem/);
@@ -236,7 +236,7 @@ describe.skipIf(!URL_PG)("a trilha das ações sensíveis (PostgreSQL real)", ()
     const { excluirSemUso } = await import("@/lib/cadastros/excluir-sem-uso");
     expect((await excluirSemUso("produtos", c.json.id, "e1", "uA")).ok).toBe(true);
     expect((await trilha()).map((l) => l.acao)).toEqual(["Excluiu o produto “Produto passageiro”", "Criou o produto “Produto passageiro”"]);
-    expect((await prisma.empresaEvento.findFirst({ where: { tipo: `TRILHA_PRECO:${c.json.id}` } })).detalhe.split("\n").map(plano)).toEqual(["Criou o produto", "Valor padrão: R$ 9,00"]);
+    expect((await prisma.empresaEvento.findFirst({ where: { tipo: `TRILHA_PRECO:${c.json.id}` } })).detalhe.split("\n").map(plano)).toEqual(["Criou o produto", "Valor de venda: R$ 9,00"]);
   });
 
   it("comissão: a regra e o teto", async () => {

@@ -1,7 +1,7 @@
 /**
  * Frente F (item 4): ATUALIZAR O PREÇO DE VENDA EM LOTE. Regra pura (sem banco), usada pela rota e pela janela.
  *
- * Como muda o preço de venda (o "Valor padrão" do produto):
+ * Como muda o preço de venda (o "Valor de venda" do produto):
  *  - PERCENTUAL: + ou − um percentual sobre o preço atual (10 = 10% acima; −5 = 5% abaixo);
  *  - VALOR: soma (ou subtrai, se negativo) um valor em R$ ao preço atual;
  *  - DEFINIR: o mesmo preço para todos.

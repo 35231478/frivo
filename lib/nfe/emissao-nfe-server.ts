@@ -10,6 +10,7 @@
  *  - consultarNfeProduto: pergunta a situação ao PlugNotas e grava (número, chave, protocolo, motivo);
  *  - reenviarNfeProduto: a nota com falha vai de novo, com o mesmo número, depois de corrigido o que faltava.
  */
+import { codigoDoProduto } from "@/lib/produtos/codigo";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ErroNfe } from "@/lib/nfe/erro-nfe";
@@ -42,7 +43,7 @@ const SELECT_CLIENTE = {
   estado: true, cep: true, codigoIbge: true,
 } as const;
 const SELECT_PRODUTO = {
-  id: true, codigo: true, nome: true, unidade: true, ncm: true, cest: true, gtin: true, origemMercadoria: true, unidadeTributavel: true,
+  id: true, codigo: true, sku: true, nome: true, unidade: true, ncm: true, cest: true, gtin: true, origemMercadoria: true, unidadeTributavel: true,
 } as const;
 const SELECT_LINHA_ORCAMENTO = { id: true, produtoId: true, descricao: true, quantidade: true, valorUnitario: true, ordem: true } as const;
 
@@ -179,7 +180,7 @@ function naturezaSugerida<N extends { id: string; tipo: string; destinatario: st
 
 /* ───────── Itens com a tributação ───────── */
 
-type ProdutoCarga = { id: string; codigo: number | null; nome: string; unidade: string; ncm: string | null; cest: string | null; gtin: string | null;
+type ProdutoCarga = { id: string; codigo: number | null; sku: string | null; nome: string; unidade: string; ncm: string | null; cest: string | null; gtin: string | null;
   origemMercadoria: string | null; unidadeTributavel: string | null };
 
 export interface ItemProposta {
@@ -219,7 +220,7 @@ async function itensDaNota(empresaId: string, linhas: { produtoId: string | null
     }
     const unidade = (p.unidade || "UN").trim().toUpperCase().slice(0, 6);
     itens.push({
-      produtoId: p.id, codigo: p.codigo != null ? String(p.codigo) : p.id.slice(-8), descricao: l.descricao || p.nome, ncm: p.ncm!, cest: p.cest,
+      produtoId: p.id, codigo: String(codigoDoProduto(p) ?? p.id.slice(-8)), descricao: l.descricao || p.nome, ncm: p.ncm!, cest: p.cest,
       gtin: p.gtin, origem: p.origemMercadoria ?? "0", unidade, unidadeTributavel: p.unidadeTributavel ?? unidade,
       quantidade: l.quantidade, valorUnitario: l.valorUnitario, cfop: t.tributacao.cfop, csosn: t.tributacao.csosn,
       aliquotaCreditoSn: t.tributacao.aliquotaCreditoSn, cstPis: t.tributacao.cstPis, cstCofins: t.tributacao.cstCofins, regraId: t.tributacao.regra.id,

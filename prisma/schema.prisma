@@ -2789,6 +2789,9 @@ model Produto {
   /// Código numérico do produto, sequencial por empresa (1, 2, 3…), gerado ao criar; único na empresa.
   /// Chave da planilha (exportar → editar → importar atualiza em vez de duplicar).
   codigo             Int?
+  /// Código (SKU) digitado pela empresa, como no Conta Azul: aparece no lugar do sequencial (lib/produtos/codigo).
+  /// Único na empresa sem diferença de maiúsculas (índice do prisma/sql/2027-07-06_produtos_sku_kit.sql). Vazio = o sequencial.
+  sku                String?
   nome               String
   descricao          String?
   unidade            String     @default("un")
@@ -2863,6 +2866,8 @@ model Produto {
   categoriaProduto   CategoriaProduto?         @relation(fields: [categoriaProdutoId], references: [id], onDelete: SetNull)
   tabelaExclusiva    TabelaPreco?              @relation("ProdutoTabelaExclusiva", fields: [tabelaExclusivaId], references: [id], onDelete: SetNull)
   kitItens           KitMaterialItem[]
+  /// Preenchido quando este produto É um kit de produtos (Formato Kit): a composição fica no kit
+  kit                KitMaterial?              @relation("ProdutoDoKit")
   servicoMateriais   ServicoMaterial[]
   servicoMateriaisEquipamento ServicoMaterialEquipamento[]
   orcamentoMateriais OrcamentoMaterial[]
@@ -6453,10 +6458,14 @@ model KitMaterial {
   /// serviço soma por metro a mais (ex.: R$ 150,00). Sem comprimento, o kit é como sempre. Ver lib/orcamentos/metros-linha
   comprimentoPadrao   Decimal? @map("comprimento_padrao") @db.Decimal(10, 2)
   valorMetroAdicional Decimal? @map("valor_metro_adicional") @db.Decimal(12, 2)
+  /// O produto que representa o kit na lista de Produtos (código, preço, situação). Vazio = kit antigo que ainda não abriu
+  /// a lista: o produto nasce sozinho (lib/produtos/kit-server)
+  produtoId    String?  @unique @map("produto_id")
   ativo        Boolean  @default(true)
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
+  produto          Produto?          @relation("ProdutoDoKit", fields: [produtoId], references: [id], onDelete: SetNull)
   empresa          Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   itens            KitMaterialItem[]
   servicoMateriais ServicoMaterial[]
@@ -6476,6 +6485,8 @@ model KitMaterialItem {
   /// cima em unidade inteira (barra de 2 m: 3 m = 2 barras, 5 m = 3 barras)
   escalaComprimento Boolean @default(false) @map("escala_comprimento")
   arredondaCima     Boolean @default(false) @map("arredonda_cima")
+  /// Valor unitário dentro do kit (vazio = o valor de venda do produto); a soma sugere o valor de venda do kit
+  valorUnitario     Decimal? @map("valor_unitario") @db.Decimal(10, 2)
 
   kit     KitMaterial @relation(fields: [kitId], references: [id], onDelete: Cascade)
   produto Produto     @relation(fields: [produtoId], references: [id], onDelete: Cascade)

@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { DollarSign, History, Tag, Undo2 } from "lucide-react";
+import { History, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { FormField } from "@/components/ui/form-field";
@@ -10,8 +9,6 @@ import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { useSelecaoMassa } from "@/components/acoes-massa/selecao";
-import { usePainelGaveta } from "@/components/ui/drawer";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { hrefEtiquetasProduto, MAX_ETIQUETAS_PRODUTO } from "@/lib/produtos/etiqueta";
 import type { TipoReajuste } from "@/lib/produtos/reajuste";
@@ -23,32 +20,10 @@ import type { TipoReajuste } from "@/lib/produtos/reajuste";
  *  - Reajustes de preço: os últimos lotes, com quem fez e o "Desfazer".
  */
 
-const BOTAO_BARRA = "shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-white hover:bg-surface-page px-3 py-1.5 text-sm font-medium whitespace-nowrap";
-const abrirEtiquetas = (ids: string[]) => window.open(hrefEtiquetasProduto(ids), "_blank", "noopener");
-
-/** Na linha: a etiqueta deste produto */
-export function EtiquetaDaLinha({ id, nome }: { id: string; nome: string }) {
-  return (
-    <button type="button" onClick={() => abrirEtiquetas([id])} data-etiqueta-linha={id}
-      className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded" title="Gerar etiqueta" aria-label={`Gerar etiqueta de ${nome}`}>
-      <Tag className="w-4 h-4" />
-    </button>
-  );
-}
-
-/** No lote: a etiqueta dos selecionados */
-export function EtiquetaDoLote() {
-  const sel = useSelecaoMassa();
-  const ids = [...sel.selecionados];
-  return (
-    <button type="button" className={BOTAO_BARRA} data-acao-massa="etiqueta"
-      onClick={() => {
-        if (ids.length > MAX_ETIQUETAS_PRODUTO) toast(`A etiqueta sai para os primeiros ${MAX_ETIQUETAS_PRODUTO} produtos (o máximo por impressão).`, "info");
-        abrirEtiquetas(ids);
-      }}>
-      <Tag className="w-4 h-4" /> Etiqueta
-    </button>
-  );
+/** A impressão das etiquetas dos produtos, em outra aba */
+export function abrirEtiquetas(ids: string[]) {
+  if (ids.length > MAX_ETIQUETAS_PRODUTO) toast(`A etiqueta sai para os primeiros ${MAX_ETIQUETAS_PRODUTO} produtos (o máximo por impressão).`, "info");
+  window.open(hrefEtiquetasProduto(ids), "_blank", "noopener");
 }
 
 interface Linha { produtoId: string; nome: string; codigo: number | null; antes: number | null; depois: number | null; motivo?: string }
@@ -75,13 +50,8 @@ export function tipoEValor(como: Como, digitado: string): { tipo: TipoReajuste; 
 const preco = (v: number | null) => (v == null ? "—" : formatarMoeda(v));
 const MSG_SEM_MUDANCA = "Nenhum preço muda com esse reajuste.";
 
-/** No lote: "Atualizar preço de venda" */
-export function ReajustePrecoDoLote({ recarregar }: { recarregar: () => void }) {
-  const sel = useSelecaoMassa();
-  const { pode } = usePermissoes();
-  // A janela sai da barra (que é fixa e deslocada): vai para o painel da gaveta, como a confirmação das outras ações
-  const painel = usePainelGaveta();
-  const [aberto, setAberto] = useState(false);
+/** "Atualizar preço de venda" dos produtos escolhidos (o menu Ações em lote abre já com os ids) */
+export function ReajustePrecoDoLote({ ids, onFechar, limpar, recarregar }: { ids: string[]; onFechar: () => void; limpar: () => void; recarregar: () => void }) {
   const [como, setComo] = useState<Como>("MAIS_PCT");
   const [valor, setValor] = useState("");
   const [motivo, setMotivo] = useState("");
@@ -89,12 +59,11 @@ export function ReajustePrecoDoLote({ recarregar }: { recarregar: () => void }) 
   const [erro, setErro] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [feito, setFeito] = useState<{ id: string; n: number } | null>(null);
-  const ids = [...sel.selecionados];
   const tv = tipoEValor(como, valor);
 
   // Prévia ao vivo (o servidor calcula com os preços de agora; só os produtos da empresa)
   useEffect(() => {
-    if (!aberto || feito) return;
+    if (feito) return;
     setPrevia(null); setErro("");
     if (!tv) return;
     const t = setTimeout(async () => {
@@ -105,12 +74,9 @@ export function ReajustePrecoDoLote({ recarregar }: { recarregar: () => void }) 
     }, 350);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aberto, como, valor, feito, ids.join(",")]);
+  }, [como, valor, feito, ids.join(",")]);
 
-  if (!pode("configuracoes", "gerenciar")) return null;
-
-  function abrir() { setComo("MAIS_PCT"); setValor(""); setMotivo(""); setPrevia(null); setErro(""); setFeito(null); setAberto(true); }
-  function fechar() { setAberto(false); if (feito) { sel.limpar(); recarregar(); } }
+  function fechar() { onFechar(); if (feito) { limpar(); recarregar(); } }
 
   async function aplicar() {
     if (!tv || !previa?.mudam.length) return;
@@ -129,16 +95,12 @@ export function ReajustePrecoDoLote({ recarregar }: { recarregar: () => void }) 
     setOcupado(true);
     const msg = await desfazerReajuste(feito.id);
     setOcupado(false);
-    if (msg) { toast(msg); setFeito(null); setAberto(false); sel.limpar(); recarregar(); }
+    if (msg) { toast(msg); limpar(); recarregar(); onFechar(); }
   }
 
   const campo = COMO.find((c) => c.id === como)!;
   return (
-    <>
-      <button type="button" onClick={abrir} className={BOTAO_BARRA} data-acao-massa="atualizar-preco">
-        <DollarSign className="w-4 h-4" /> Atualizar preço de venda
-      </button>
-      {aberto && createPortal(<Modal aberto={aberto} onFechar={fechar} titulo="Atualizar preço de venda" tamanho="lg">
+    <Modal aberto onFechar={fechar} titulo="Atualizar preço de venda" tamanho="lg">
         {feito ? (
           <div className="space-y-4" data-reajuste-feito>
             <p className="text-sm">Preço de venda atualizado em <strong>{feito.n}</strong> {feito.n === 1 ? "produto" : "produtos"}. Fica no histórico em “Reajustes de preço”.</p>
@@ -149,7 +111,7 @@ export function ReajustePrecoDoLote({ recarregar }: { recarregar: () => void }) 
           </div>
         ) : (
           <div className="space-y-4" data-form-reajuste>
-            <p className="text-sm text-ink-muted">{ids.length} {ids.length === 1 ? "produto selecionado" : "produtos selecionados"}. Muda o “Valor padrão” (preço de venda) do cadastro; orçamentos e OS já feitos ficam como estão.</p>
+            <p className="text-sm text-ink-muted">{ids.length} {ids.length === 1 ? "produto selecionado" : "produtos selecionados"}. Muda o Valor de venda do cadastro; orçamentos e OS já feitos ficam como estão.</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <FormField label="Como mudar" required>
                 <Select value={como} onChange={(e) => setComo(e.target.value as Como)} data-reajuste-como>
@@ -194,8 +156,7 @@ export function ReajustePrecoDoLote({ recarregar }: { recarregar: () => void }) 
             </div>
           </div>
         )}
-      </Modal>, painel ?? document.body)}
-    </>
+    </Modal>
   );
 }
 
@@ -246,7 +207,7 @@ export function HistoricoReajustes({ recarregar }: { recarregar: () => void }) {
         <div data-lista-reajustes>
           {erro && <p className="text-sm text-atrasado">{erro}</p>}
           {!erro && !lista && <p className="text-sm text-ink-muted">Carregando…</p>}
-          {lista && !lista.length && <p className="text-sm text-ink-muted">Nenhum reajuste ainda. Selecione produtos na lista e use “Atualizar preço de venda”.</p>}
+          {lista && !lista.length && <p className="text-sm text-ink-muted">Nenhum reajuste ainda. Atualizar preço de venda fica em Ações em lote.</p>}
           {lista && lista.length > 0 && (
             <ul className="divide-y divide-surface-linha">
               {lista.map((r) => (
