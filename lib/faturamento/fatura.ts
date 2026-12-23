@@ -280,8 +280,8 @@ export function statusFaturamento(f: { total: number; faturado: number }): Statu
   return saldoAFaturar(f.total, f.faturado) <= 0 ? "FATURADO" : "PARCIAL";
 }
 
-/** O pedido do modal: por valor OU por percentual do total da origem */
-export interface PedidoParcial { valor?: number | null; percentual?: number | null }
+/** O pedido do modal: por valor OU por percentual do total da origem. `confirmarRepetida`: outra parte igual à que já saiu, de propósito */
+export interface PedidoParcial { valor?: number | null; percentual?: number | null; confirmarRepetida?: boolean }
 
 /**
  * Valida a parte pedida contra o saldo. Percentual é sobre o TOTAL da origem (40% do orçamento), não sobre o saldo.

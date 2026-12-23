@@ -351,9 +351,10 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
       }
     });
 
-    it("clique duplo (duas emissões ao mesmo tempo): só uma leva de notas", async () => {
-      const [a, b] = await Promise.all([emitir(), emitir()]);
-      expect([a.status, b.status].sort()).toEqual([201, 409]);
+    it.each([2, 5, 20])("clique duplo e duas pessoas (%i emissões ao mesmo tempo): só uma leva de notas, e a outra recebe a frase", async (n) => {
+      const rs = await Promise.all(Array.from({ length: n }, () => emitir()));
+      expect(rs.map((r) => r.status).sort()).toEqual([201, ...Array(n - 1).fill(409)]);
+      for (const r of rs) if (r.status === 409) expect(r.json.erro).toMatch(/^[A-ZÀ-Ú].{10,}/);
       expect(await prisma.notaFiscal.count()).toBe(2);
       expect(pn.envios).toHaveLength(2);
     });
