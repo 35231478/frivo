@@ -11,7 +11,7 @@ import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { partesDoUso, usoEmDespesa, usoEmReceita, type CategoriaPlano, type TipoCategoria, type UsoCategoria } from "@/lib/financeiro/plano-categorias";
 
 /**
- * Excluir uma categoria em uso, como no Conta Azul: pede a Nova categoria e "Alterar e excluir categoria" leva os
+ * Excluir uma categoria em uso, como no Conta Azul: pede a Nova categoria e "Trocar e excluir categoria" leva os
  * lançamentos e contratos para ela. A que é padrão de uma operação só avisa e abre Configurar categorias financeiras
  * padrão. "Só inativar" é do Frivo: a categoria sai dos seletores e os lançamentos continuam com ela.
  */
@@ -72,7 +72,7 @@ export function ExcluirCategoriaEmUso({ categoria, itens, onFechar, aoConcluir, 
         {dados && !padrao && categoria.ativo !== false && <Button variant="secondary" loading={ocupado === "inativar"} disabled={!!ocupado} onClick={() => void gravar("inativar")} data-so-inativar>Só inativar</Button>}
         {padrao
           ? <Button onClick={abrirPadrao} data-abrir-padrao>Configurar categorias padrão</Button>
-          : <Button variant="danger" loading={ocupado === "trocar"} disabled={!dados || !!ocupado} onClick={() => void gravar("trocar")} data-alterar-e-excluir>Alterar e excluir categoria</Button>}
+          : <Button variant="danger" loading={ocupado === "trocar"} disabled={!dados || !!ocupado} onClick={() => void gravar("trocar")} data-alterar-e-excluir>Trocar e excluir categoria</Button>}
       </RodapeJanela>
     </Modal>
   );
