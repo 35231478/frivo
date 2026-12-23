@@ -58,7 +58,7 @@ describe("estrutura: 6 grupos com cartões; cada item tem id, tela e a rota anti
     // O cartão "NF-e de produto" tem o teste próprio logo abaixo
     const sub = (id: string) => SECOES_CONFIGURACOES.find((s) => s.id === id)!.subgrupos.map((g) => [g.titulo, !!g.avancado, g.itens.filter((i) => i.id !== "nfe-produto").map((i) => i.label)]);
     expect(sub("empresa")).toEqual([
-      ["", false, ["Dados da empresa", "Documentos da empresa", "Horário comercial", "Módulos", "Frivo IA", "Tela inicial", "Implantação"]],
+      ["", false, ["Dados da empresa", "Documentos da empresa", "Horário comercial", "Módulos", "Frivo IA", "Tela inicial", "Plano e assinatura", "Implantação"]],
       // O que quase ninguém muda fica atrás de "Mostrar avançado"
       // A Padronização de digitação saiu (08/12): a correção é na hora, ligada em Preferências
       ["Avançado", true, ["Numeração de documentos", "Exportar dados"]],
@@ -177,7 +177,8 @@ describe("página /configuracoes: aba, gaveta e permissão conferida no servidor
     const semModuloDesligado = ITENS_CONFIGURACOES.filter((i) => i.id !== "whatsapp" && i.id !== "documentos-empresa" && i.id !== "frivo-ia");
     expect(el.props.visiveis).toEqual(semModuloDesligado.filter((i) => !i.soAdmin).map((i) => i.id));
     logar(permissoesTotais(), "ADMIN");
-    expect((await pagina({})).props.visiveis).toEqual(semModuloDesligado.map((i) => i.id));
+    // Plano e assinatura: só para a empresa cuja cobrança o Frivo ligou (aqui, sem linha de assinatura: não aparece)
+    expect((await pagina({})).props.visiveis).toEqual(semModuloDesligado.filter((i) => i.id !== "assinatura").map((i) => i.id));
   }, 60_000);
 
   it("?secao=… abre a tela daquele item na gaveta, na aba dele (refresh reabre)", async () => {

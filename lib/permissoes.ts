@@ -270,12 +270,28 @@ export const rotuloPermissao = ([modulo, acao]: [string, Acao]) =>
  * Verifica permissão. Usuário com role ADMIN tem acesso total (administrador
  * master), independente do perfil.
  */
+/**
+ * Marca de somente leitura nas permissões DA SESSÃO (nunca gravada num perfil): a assinatura do Frivo em atraso depois
+ * da carência deixa a empresa toda só vendo, administrador incluído. Vai como um "módulo" a mais, para o tipo não mudar.
+ */
+export const MARCA_SOMENTE_LEITURA = "_somenteLeitura";
+export const comMarcaSomenteLeitura = (p: Permissoes | null | undefined): Permissoes => ({ ...(p ?? {}), [MARCA_SOMENTE_LEITURA]: { visualizar: true } });
+export const temMarcaSomenteLeitura = (p: Permissoes | null | undefined) => p?.[MARCA_SOMENTE_LEITURA]?.visualizar === true;
+/** As permissões do perfil sem a marca: para regras que restringem ou só leem (a marca nunca as liga nem desliga) */
+export const semMarcaSomenteLeitura = (p: Permissoes | null | undefined): Permissoes | null | undefined => {
+  if (!temMarcaSomenteLeitura(p)) return p;
+  const { [MARCA_SOMENTE_LEITURA]: _marca, ...resto } = p!;
+  return resto;
+};
+
 export function pode(
   permissoes: Permissoes | null | undefined,
   modulo: string,
   acao: Acao = "visualizar",
   role?: string,
 ): boolean {
+  // Somente leitura vale antes do papel: nem o administrador grava (o middleware recusa as gravações do mesmo jeito)
+  if (acao !== "visualizar" && temMarcaSomenteLeitura(permissoes)) return false;
   if (role === "ADMIN" || role === "SUPER_ADMIN") return true;
   if (modulo === "dashboard") return true;
   if (!permissoes) return false;
@@ -284,14 +300,15 @@ export function pode(
 
 /** O perfil tem a marca "Ocultar CPF, RG e documentos"? (o administrador nunca é limitado) */
 export const ocultaDadosPessoais = (permissoes: Permissoes | null | undefined, role?: string): boolean =>
-  role !== "ADMIN" && role !== "SUPER_ADMIN" && pode(permissoes, "equipes", "ocultarDadosPessoais", role);
+  role !== "ADMIN" && role !== "SUPER_ADMIN" && pode(semMarcaSomenteLeitura(permissoes), "equipes", "ocultarDadosPessoais", role);
 
 /**
  * CPF, RG e documentos do colaborador: quem gerencia colaboradores vê, a não ser que o perfil tenha a marca "Ocultar CPF,
  * RG e documentos" (o Supervisor pronto). O administrador vê sempre.
  */
 export function veDadosPessoais(permissoes: Permissoes | null | undefined, role?: string): boolean {
-  return pode(permissoes, "equipes", "gerenciar", role) && !ocultaDadosPessoais(permissoes, role);
+  // Ver é leitura: a marca de somente leitura (assinatura em atraso) não esconde nem revela o dado pessoal
+  return pode(semMarcaSomenteLeitura(permissoes), "equipes", "gerenciar", role) && !ocultaDadosPessoais(permissoes, role);
 }
 
 /**

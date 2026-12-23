@@ -15,6 +15,7 @@ import { veDadosPessoais, type Acao, type Permissoes } from "@/lib/permissoes";
 import { conferirPerfilNaFicha, gravarPerfilNoLogin, recusaEmailDoPainelNaFicha } from "@/lib/colaborador/perfil-do-login";
 import { comFotoPorEndereco } from "@/lib/colaborador/foto-server";
 import { ordenarRts } from "@/lib/rt/registro";
+import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
 
 /**
  * Quem pode LISTAR os colaboradores (nome, telefone, CREA): as telas que têm um seletor de colaborador.
@@ -87,6 +88,11 @@ export async function POST(req: NextRequest) {
   // tipo × tipoEquipe sempre coerentes no banco (sem equipe no corpo, ela sai do tipo); RT não fica sem CREA
   const funcao = funcaoDoCorpo(tipoCorpo, equipeCorpo);
   if (funcao.tipo === "RESPONSAVEL_TECNICO" && !rest.crea?.trim()) return erroNoCampo("crea", MSG_RT_SEM_CREA);
+  // Assinatura do Frivo: o técnico de campo novo precisa de vaga no plano (quem já está cadastrado não muda)
+  if (funcao.tipoEquipe === "CAMPO") {
+    const semVaga = await conferirVaga(empresaId, "tecnicos");
+    if (semVaga) return NextResponse.json({ erro: semVaga, limitePlano: "tecnicos" }, { status: 409 });
+  }
   // Leva J: a jornada em faixas (ou, de um cliente antigo, os campos antigos)
   const jornada = jornadaDoCorpo({ jornadaFaixas, jornadaEntrada, jornadaSaida, jornadaDias, jornadaEscala });
   // Veículo padrão (opcional) precisa ser da mesma empresa
