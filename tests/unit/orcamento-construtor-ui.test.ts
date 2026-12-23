@@ -124,9 +124,9 @@ describe("tipo de documento e validade", () => {
     const hoje = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
     const alvo = new Date(Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 10));
     const esperado = `${String(alvo.getUTCDate()).padStart(2, "0")}/${String(alvo.getUTCMonth() + 1).padStart(2, "0")}/${alvo.getUTCFullYear()}`;
-    expect($<HTMLInputElement>("input[aria-label='Validade']")!.value).toBe(esperado);
+    expect($<HTMLInputElement>("input[aria-label='Validade do orçamento']")!.value).toBe(esperado);
     // Princípio 7: a regra da validade fica no ⓘ do campo (balão no body), não no formulário
-    const dicaValidade = document.querySelector('[data-dica][aria-label="Ajuda: Validade"]')!;
+    const dicaValidade = document.querySelector('[data-dica][aria-label="Ajuda: Validade do orçamento"]')!;
     expect(document.getElementById(dicaValidade.getAttribute("aria-describedby")!)!.textContent).toContain("Padrão: 10 dias após a data do orçamento");
     expect(document.querySelector("[data-orcamento-form]")!.textContent).not.toContain("dias após a data do orçamento");
     await adicionar("Pesquisar serviço por nome ou código...", "Limpeza de split");
@@ -136,7 +136,7 @@ describe("tipo de documento e validade", () => {
 
   it("na edição a validade gravada é mantida (não troca pelo padrão)", async () => {
     await montar({ mode: "editar", inicial: { id: "o1", nome: "X", clienteId: "c1", validadeEm: "2026-12-31", descontoServicos: 0, tipoDescontoServicos: "VALOR", descontoProdutos: 0, tipoDescontoProdutos: "VALOR", issAliquota: 0, servicos: [], produtos: [], ordensServicoIds: [] } });
-    expect($<HTMLInputElement>("input[aria-label='Validade']")!.value).toBe("31/12/2026");
+    expect($<HTMLInputElement>("input[aria-label='Validade do orçamento']")!.value).toBe("31/12/2026");
   });
 });
 
@@ -148,7 +148,7 @@ describe("itens: unitário ↔ total e observação", () => {
     expect(campo(l, "unitario").value).toBe("500,00");
     expect(campo(l, "total").value).toBe("500,00");
     await digitar(campo(l, "quantidade"), "3");
-    expect(campo(linhas()[0], "total").value).toBe("1500,00");
+    expect(campo(linhas()[0], "total").value).toBe("1.500,00");
     await digitar(campo(linhas()[0], "total"), "100");
     expect(campo(linhas()[0], "unitario").value).toBe("33,33");
     expect($("[data-subtotal-grupo]")?.textContent).toContain("100,00");

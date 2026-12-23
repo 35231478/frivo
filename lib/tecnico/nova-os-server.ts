@@ -39,7 +39,7 @@ export async function buscarClientes(empresaId: string, busca: string): Promise<
     where: { empresaId, id: { in: ids } },
     select: {
       id: true, nome: true, nomeFantasia: true,
-      unidades: { where: { ativo: true }, select: { id: true, nome: true, cidade: true }, orderBy: [{ principal: "desc" }, { nome: "asc" }], take: 100 },
+      unidades: { where: { ativo: true }, select: { id: true, nome: true, cidade: true }, orderBy: [{ principal: "desc" }, { nome: "asc" }] },
     },
     orderBy: [{ nome: "asc" }, { id: "asc" }],
   });

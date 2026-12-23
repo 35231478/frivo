@@ -8,6 +8,18 @@ export const COOKIE_SESSAO = /^(__Secure-)?authjs\.session-token(\.\d+)?$/;
 /** O nome sem o número do pedaço (o Auth.js divide tokens grandes em nome.0, nome.1…) */
 export const nomeBaseDaSessao = (nome: string) => nome.replace(/\.\d+$/, "");
 
+/** O maior pedaço que o Auth.js grava (4096 do navegador menos o nome e os atributos) */
+const PEDACO = 4096 - 160;
+
+/**
+ * O token nos cookies em que o Auth.js o gravaria: um só até o limite, ou nome.0, nome.1… Com muitas permissões o token
+ * passa de 4 KB, e o navegador recusa um cookie maior que isso (a pessoa sairia do sistema ao trocar a senha).
+ */
+export function pedacosDaSessao(nome: string, token: string): { nome: string; valor: string }[] {
+  if (token.length <= PEDACO) return [{ nome, valor: token }];
+  return Array.from({ length: Math.ceil(token.length / PEDACO) }, (_, i) => ({ nome: `${nome}.${i}`, valor: token.slice(i * PEDACO, (i + 1) * PEDACO) }));
+}
+
 /**
  * Os atributos com que o Auth.js grava o cookie da sessão. Apagar ou regravar tem de usar OS MESMOS:
  * o navegador RECUSA um Set-Cookie de nome `__Secure-…` sem `Secure` — o cookie velho fica, o

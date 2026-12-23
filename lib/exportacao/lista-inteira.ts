@@ -12,3 +12,20 @@ export async function lerListaInteira<T>(buscar: (janela: { skip: number; take: 
     if (lote.length < take) return todas;
   }
 }
+
+/**
+ * A lista inteira na ordem da tela. Quando a ordem sai da regra (e não do banco), `ids` traz a ordem pronta: lê por lotes de
+ * ids, porque uma consulta só com dezenas de milhares de ids passa do limite de parâmetros do banco.
+ */
+export async function lerNaOrdem<T extends { id: string }>(
+  ids: readonly string[] | null, porJanela: (janela: { skip: number; take: number }) => Promise<T[]>, porIds: (ids: string[]) => Promise<T[]>, take = LOTE_LISTA,
+): Promise<T[]> {
+  if (!ids) return lerListaInteira(porJanela, take);
+  const todas: T[] = [];
+  for (let i = 0; i < ids.length; i += take) {
+    const lote = ids.slice(i, i + take);
+    const achadas = new Map((await porIds(lote)).map((x) => [x.id, x]));
+    for (const id of lote) { const x = achadas.get(id); if (x) todas.push(x); }
+  }
+  return todas;
+}

@@ -166,9 +166,13 @@ describe("4. sair sem salvar", () => {
     expect(devePerguntar({ sujo: true, enviadoEm: 1000, agora: 1000 + JANELA_DO_ENVIO_MS })).toBe(true);
   });
   it("as telas de edição usam o aviso (páginas de novo/editar, nova OS, perfil, dados da empresa)", () => {
-    for (const p of ["app/(dashboard)/clientes/novo/page.tsx", "app/(dashboard)/clientes/[id]/editar/page.tsx", "app/(dashboard)/orcamentos/novo/page.tsx",
+    for (const p of ["app/(dashboard)/clientes/novo/page.tsx", "app/(dashboard)/clientes/[id]/editar/page.tsx",
       "app/(dashboard)/veiculos/[id]/editar/page.tsx", "app/(dashboard)/financeiro/faturas/nova/page.tsx", "app/(dashboard)/colaboradores/novo/page.tsx"]) {
       expect(ler(p), p).toContain("<ProtegerSaida>");
+    }
+    // Orçamento e contrato: a janela "Descartar edições?" do Conta Azul (docs/linguagem/diferencas-de-nomes.md)
+    for (const p of ["app/(dashboard)/orcamentos/novo/page.tsx", "app/(dashboard)/contratos/novo/page.tsx"]) {
+      expect(ler(p), p).toContain("<ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}>");
     }
     expect(ler("app/(dashboard)/ordens/nova/page.tsx")).toContain("useAvisoSairSemSalvar(raizRef)");
     expect(ler("components/perfil/perfil-client.tsx")).toContain("useAvisoSairSemSalvar(raizRef)");

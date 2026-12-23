@@ -200,7 +200,7 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   });
   if (r.count !== 1) {
     const agora = await prisma.medicao.findFirst({ where: { id, empresaId }, select: SELECT_EXCLUSAO_MEDICAO });
-    const erro = (agora && motivoNaoExcluirMedicao(exclusaoDaMedicao(agora))) || "A medição mudou de status. Atualize a página.";
+    const erro = (agora && motivoNaoExcluirMedicao(exclusaoDaMedicao(agora))) || "A medição mudou de situação. Atualize a página.";
     return NextResponse.json({ erro }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
