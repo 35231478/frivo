@@ -330,7 +330,8 @@ export function OrcamentoForm({
   // recorrente (vira contrato em Contratos ao salvar; ou, marcado, vai ao cliente como proposta antes). Abrir um
   // orçamento que já existe nunca aprova nada sozinho: abre como Orçamento ou como proposta aguardando o cliente.
   const [modoVenda, setModoVenda] = useState<ModoVenda>(vendaPedida ?? (tipo === "PROPOSTA_CONTRATO" ? "RECORRENTE" : "ORCAMENTO"));
-  const [aguardarCliente, setAguardarCliente] = useState(mode !== "novo" && tipo === "PROPOSTA_CONTRATO");
+  // A cópia de uma proposta de contrato ("Clonar orçamento") também abre aguardando o cliente: clonar não cria contrato
+  const [aguardarCliente, setAguardarCliente] = useState((mode !== "novo" || !!copiaDe) && tipo === "PROPOSTA_CONTRATO");
   // Venda avulsa: à vista (1) ou em N parcelas mensais na aprovação
   const [parcelas, setParcelas] = useState<number>(inicial?.parcelas && inicial.parcelas > 1 ? inicial.parcelas : 1);
   // Enviar ao cliente por e-mail logo depois de salvar (pede Orçamentos › editar, como o Compartilhar)
