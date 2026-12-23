@@ -1,0 +1,235 @@
+/**
+ * Assinatura do Frivo: a conversa com o Asaas. Três modos, decididos só pelas variáveis de ambiente (modoAsaas):
+ *  - "real": ASAAS_API_KEY existe (o Edione cadastra na Vercel). Ambiente padrão: o SANDBOX do Asaas; produção só com
+ *    ASAAS_AMBIENTE=producao. A chave nunca sai do servidor, nunca vai para log, tela ou banco;
+ *  - "simulado": sem chave, fora de produção (desenvolvimento, testes, base de QA). Nada sai para a rede: os ids são
+ *    gerados aqui e o "pagamento" é uma tela de simulação do próprio Frivo, que dispara o mesmo tratamento do aviso;
+ *  - "desligado": sem chave, em produção. A tela mostra os planos, mas não deixa assinar nem começar teste.
+ *
+ * Dado de cartão nunca passa pelo Frivo: a assinatura é criada sem cartão e quem paga digita o cartão (ou paga o Pix ou
+ * o boleto) na página de pagamento do próprio Asaas (invoiceUrl da cobrança).
+ */
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import type { CobrancaAsaas } from "@/lib/assinatura/regras";
+
+export type ModoAsaas = "real" | "simulado" | "desligado";
+
+export function modoAsaas(env: NodeJS.ProcessEnv = process.env): ModoAsaas {
+  if (env.ASAAS_API_KEY?.trim()) return "real";
+  return env.NODE_ENV === "production" ? "desligado" : "simulado";
+}
+
+/** URL da API: o sandbox, a menos que ASAAS_AMBIENTE=producao. ASAAS_API_URL troca as duas (raro). */
+export function urlDaApi(env: NodeJS.ProcessEnv = process.env): string {
+  if (env.ASAAS_API_URL?.trim()) return env.ASAAS_API_URL.trim().replace(/\/+$/, "");
+  return env.ASAAS_AMBIENTE === "producao" ? "https://api.asaas.com/v3" : "https://api-sandbox.asaas.com/v3";
+}
+
+/** O cabeçalho em que o Asaas manda o token definido no cadastro do webhook. */
+export const CABECALHO_TOKEN_ASAAS = "asaas-access-token";
+
+/**
+ * O token do aviso confere com o cadastrado (ASAAS_WEBHOOK_TOKEN)? Comparação em tempo constante, sobre o hash (os
+ * tamanhos sempre batem). Sem token configurado, nada confere: todo aviso é recusado.
+ */
+export function tokenDoAvisoConfere(recebido: string | null | undefined, esperado: string | null | undefined = process.env.ASAAS_WEBHOOK_TOKEN): boolean {
+  if (!esperado?.trim() || !recebido) return false;
+  const a = createHash("sha256").update(recebido).digest();
+  const b = createHash("sha256").update(esperado.trim()).digest();
+  return timingSafeEqual(a, b);
+}
+
+export class ErroAsaas extends Error {
+  constructor(message: string, public status = 502) { super(message); }
+}
+
+export interface DadosCliente { nome: string; cpfCnpj: string; email: string; empresaId: string }
+export interface DadosAssinatura {
+  clienteId: string;
+  valorCentavos: number;
+  billingType: "CREDIT_CARD" | "PIX" | "BOLETO";
+  /** "AAAA-MM-DD" */
+  primeiroVencimento: string;
+  descricao: string;
+  empresaId: string;
+}
+
+export interface GatewayAsaas {
+  modo: Exclude<ModoAsaas, "desligado">;
+  criarCliente(d: DadosCliente): Promise<{ id: string }>;
+  /** Cria a assinatura recorrente (mensal) e devolve as cobranças que o Asaas já gerou para ela. */
+  criarAssinatura(d: DadosAssinatura): Promise<{ id: string; cobrancas: CobrancaAsaas[] }>;
+  /** Troca valor e forma; as cobranças em aberto passam a usar os novos. Devolve as cobranças da assinatura. */
+  atualizarAssinatura(id: string, d: Pick<DadosAssinatura, "valorCentavos" | "billingType" | "descricao">): Promise<{ cobrancas: CobrancaAsaas[] }>;
+  /**
+   * O fim do desconto do cupom: a assinatura volta ao preço cheio SEM mexer nas cobranças em aberto (a última com desconto
+   * continua com desconto); só as já geradas que vencem a partir do fim (`cobrancas`) passam ao preço cheio, uma a uma.
+   */
+  encerrarDesconto(
+    id: string,
+    d: Pick<DadosAssinatura, "valorCentavos" | "billingType" | "descricao">,
+    cobrancas: { id: string; vencimento: string; billingType: DadosAssinatura["billingType"] }[],
+  ): Promise<void>;
+  cobrancasDaAssinatura(id: string): Promise<CobrancaAsaas[]>;
+  /** A cobrança como está no Asaas agora (null = não existe mais). Confirma o aviso antes de aplicar. */
+  cobranca(id: string): Promise<CobrancaAsaas | null>;
+  /**
+   * Contra cobrança em dobro: o cliente e a assinatura ATIVA que o Asaas já tem para a empresa (externalReference). Uma
+   * resposta perdida (o Asaas criou, a resposta não chegou) faz o próximo clique achar e usar o que já existe.
+   */
+  clienteDaEmpresa(empresaId: string): Promise<{ id: string } | null>;
+  assinaturaAtivaDaEmpresa(empresaId: string): Promise<{ id: string } | null>;
+  /** A assinatura como está no Asaas agora (null = não existe mais). Confirma o aviso de cancelamento. */
+  assinatura(id: string): Promise<{ id: string; deleted: boolean; status: string } | null>;
+  /** Remove a assinatura no Asaas: para de gerar cobranças e remove as que estão em aberto (as pagas ficam). */
+  cancelarAssinatura(id: string): Promise<void>;
+}
+
+/* ───────────────────────── Real (API do Asaas) ───────────────────────── */
+
+function gatewayReal(env: NodeJS.ProcessEnv): GatewayAsaas {
+  const base = urlDaApi(env);
+  const chave = env.ASAAS_API_KEY!.trim();
+
+  async function pedir<T>(metodo: "GET" | "POST" | "DELETE", caminho: string, corpo?: unknown): Promise<T> {
+    let r: Response;
+    try {
+      r = await fetch(`${base}${caminho}`, {
+        method: metodo,
+        headers: { "Content-Type": "application/json", "User-Agent": "Frivo", access_token: chave },
+        body: corpo === undefined ? undefined : JSON.stringify(corpo),
+        cache: "no-store",
+        signal: AbortSignal.timeout(20_000),
+      });
+    } catch {
+      throw new ErroAsaas("Não foi possível falar com o Asaas agora. Tente de novo em instantes.");
+    }
+    const texto = await r.text();
+    let dados: unknown = null;
+    try { dados = texto ? JSON.parse(texto) : null; } catch { /* resposta sem JSON */ }
+    if (!r.ok) {
+      // Só a descrição do Asaas (nunca a chave nem o pedido) vai para a mensagem
+      const erros = (dados as { errors?: { description?: string }[] } | null)?.errors;
+      const descricao = erros?.map((e) => e.description).filter(Boolean).join(" ") || `Resposta ${r.status} do Asaas.`;
+      throw new ErroAsaas(descricao, r.status >= 500 ? 502 : r.status === 404 ? 404 : 422);
+    }
+    return dados as T;
+  }
+
+  const lista = async (id: string) => {
+    const r = await pedir<{ data?: CobrancaAsaas[] }>("GET", `/subscriptions/${encodeURIComponent(id)}/payments`);
+    return r?.data ?? [];
+  };
+
+  return {
+    modo: "real",
+    async criarCliente(d) {
+      const r = await pedir<{ id: string }>("POST", "/customers", {
+        name: d.nome, cpfCnpj: d.cpfCnpj, email: d.email, externalReference: d.empresaId, notificationDisabled: false,
+      });
+      return { id: r.id };
+    },
+    async criarAssinatura(d) {
+      const r = await pedir<{ id: string }>("POST", "/subscriptions", {
+        customer: d.clienteId, billingType: d.billingType, value: d.valorCentavos / 100, nextDueDate: d.primeiroVencimento,
+        cycle: "MONTHLY", description: d.descricao, externalReference: d.empresaId,
+      });
+      // A assinatura já existe no Asaas: a listagem que falhar não pode virar erro (o clique seguinte criaria outra). As
+      // cobranças que faltarem chegam pelo aviso de criação e pela conferência diária
+      return { id: r.id, cobrancas: await lista(r.id).catch(() => []) };
+    },
+    async atualizarAssinatura(id, d) {
+      await pedir("POST", `/subscriptions/${encodeURIComponent(id)}`, {
+        billingType: d.billingType, value: d.valorCentavos / 100, description: d.descricao, updatePendingPayments: true,
+      });
+      return { cobrancas: await lista(id) };
+    },
+    async encerrarDesconto(id, d, cobrancas) {
+      await pedir("POST", `/subscriptions/${encodeURIComponent(id)}`, {
+        billingType: d.billingType, value: d.valorCentavos / 100, description: d.descricao, updatePendingPayments: false,
+      });
+      for (const c of cobrancas) {
+        await pedir("POST", `/payments/${encodeURIComponent(c.id)}`, { billingType: c.billingType, value: d.valorCentavos / 100, dueDate: c.vencimento });
+      }
+    },
+    cobrancasDaAssinatura: lista,
+    async clienteDaEmpresa(empresaId) {
+      const r = await pedir<{ data?: { id: string; deleted?: boolean }[] }>("GET", `/customers?externalReference=${encodeURIComponent(empresaId)}`);
+      const c = (r?.data ?? []).find((x) => !x.deleted);
+      return c ? { id: c.id } : null;
+    },
+    async assinaturaAtivaDaEmpresa(empresaId) {
+      const r = await pedir<{ data?: { id: string; deleted?: boolean; status?: string }[] }>("GET", `/subscriptions?externalReference=${encodeURIComponent(empresaId)}&status=ACTIVE`);
+      const s = (r?.data ?? []).find((x) => !x.deleted && (!x.status || x.status === "ACTIVE"));
+      return s ? { id: s.id } : null;
+    },
+    async assinatura(id) {
+      try {
+        const r = await pedir<{ id: string; deleted?: boolean; status?: string }>("GET", `/subscriptions/${encodeURIComponent(id)}`);
+        return { id: r.id, deleted: r.deleted === true, status: r.status ?? "" };
+      } catch (e) {
+        if (e instanceof ErroAsaas && e.status === 404) return null;
+        throw e;
+      }
+    },
+    async cancelarAssinatura(id) {
+      try {
+        await pedir("DELETE", `/subscriptions/${encodeURIComponent(id)}`);
+      } catch (e) {
+        if (!(e instanceof ErroAsaas && e.status === 404)) throw e; // já removida: o que se queria
+      }
+    },
+    async cobranca(id) {
+      try {
+        return await pedir<CobrancaAsaas>("GET", `/payments/${encodeURIComponent(id)}`);
+      } catch (e) {
+        if (e instanceof ErroAsaas && e.status === 404) return null; // não existe mais no Asaas: removida
+        throw e;
+      }
+    },
+  };
+}
+
+/* ───────────────────────── Simulado (sem rede) ───────────────────────── */
+
+/** A página de pagamento da simulação (no lugar da página do Asaas). */
+export const linkDaSimulacao = (cobrancaAsaasId: string) => `/assinatura/simulacao/${encodeURIComponent(cobrancaAsaasId)}`;
+
+const idSimulado = (prefixo: string) => `sim_${prefixo}_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
+
+function cobrancaSimulada(assinatura: string, cliente: string, d: Pick<DadosAssinatura, "valorCentavos" | "billingType" | "primeiroVencimento">): CobrancaAsaas {
+  const id = idSimulado("pay");
+  return {
+    id, subscription: assinatura, customer: cliente, value: d.valorCentavos / 100, dueDate: d.primeiroVencimento,
+    status: "PENDING", billingType: d.billingType, invoiceUrl: linkDaSimulacao(id), paymentDate: null, confirmedDate: null, deleted: false,
+  };
+}
+
+function gatewaySimulado(): GatewayAsaas {
+  return {
+    modo: "simulado",
+    async criarCliente() { return { id: idSimulado("cus") }; },
+    async criarAssinatura(d) {
+      const id = idSimulado("sub");
+      return { id, cobrancas: [cobrancaSimulada(id, d.clienteId, d)] };
+    },
+    // Na simulação, trocar valor ou forma não gera cobrança nova: o servidor atualiza as que estão em aberto
+    async atualizarAssinatura() { return { cobrancas: [] }; },
+    async encerrarDesconto() { /* o servidor atualiza as faturas simuladas */ },
+    async cobrancasDaAssinatura() { return []; },
+    // Na simulação não há o que confirmar fora daqui: vale o que o aviso simulado traz
+    async cobranca() { return null; },
+    async clienteDaEmpresa() { return null; },
+    async assinaturaAtivaDaEmpresa() { return null; },
+    async assinatura() { return null; },
+    async cancelarAssinatura() { /* nada sai para a rede */ },
+  };
+}
+
+/** O gateway do modo atual (null = desligado). */
+export function gatewayAsaas(env: NodeJS.ProcessEnv = process.env): GatewayAsaas | null {
+  const modo = modoAsaas(env);
+  if (modo === "real") return gatewayReal(env);
+  if (modo === "simulado") return gatewaySimulado();
+  return null;
+}
