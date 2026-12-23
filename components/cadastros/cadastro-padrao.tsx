@@ -61,8 +61,8 @@ type Item = ItemCadastroTela;
 /** Editor próprio (perfis, modelos de encargos, usuários): abre/fecha e grava pela rota genérica. */
 export interface EditorCadastroProps {
   item: Item | null; aberto: boolean; onFechar: () => void; onSalvo: (item: Item) => void;
-  /** Clonar: o registro de onde vêm os dados do novo */
-  origem?: Item | null;
+  /** Clonar: registro NOVO que começa com os dados deste */
+  copiaDe?: Item | null;
 }
 /** A tela de detalhes de um registro (clique na linha): só leitura, com Voltar, Outras ações e Editar */
 export interface DetalheCadastroProps { item: Item | null; onFechar: () => void; onEditar: ((item: Item) => void) | null; acoes: ReactNode }
@@ -122,6 +122,8 @@ export interface GrupoFormProps {
   /** Campo sem a permissão própria: só leitura (e não é enviado) */
   bloqueado: (c: CampoCadastro) => boolean;
   item: ItemCadastroTela | null;
+  /** Clonar: o registro de onde vêm os dados (a lista dele entra no novo) */
+  copiaDe?: ItemCadastroTela | null;
 }
 
 /** Grava pela rota genérica (POST cria / PATCH edita) — usado pelos editores próprios. */
@@ -389,20 +391,20 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
   async function excluir(item: Item) {
     const o = def.feminino ? "a" : "o";
     const imp = await fetch(`/api/cadastros/${entidade}/${item.id}/impacto`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { bloqueio?: string | null; usos?: { rotulo: string }[]; vinculos?: { rotulo: string }[] } | null;
-    if (!imp) { toast("Não deu para conferir o uso agora. Tente de novo.", "erro"); return; }
+    if (!imp) { toast("Não foi possível conferir o uso. Tente de novo.", "erro"); return; }
     // O que não se pode inativar (perfil padrão, modelo padrão) também não se exclui: a mesma frase do servidor
     if (imp.bloqueio) { toast(imp.bloqueio.replace("ser inativado", "ser excluído").replace("antes de inativar", "antes de excluir"), "erro"); return; }
     const ligados = imp.vinculos ?? imp.usos;
     if (ligados?.length) {
       const usos = ligados.map((u) => u.rotulo).join(", ");
-      toast(`Não dá para excluir: em uso (${usos}). Inative para tirar das novas escolhas.`, "erro");
+      toast(`Exclusão bloqueada: em uso (${usos}). Inative para tirar das novas escolhas.`, "erro");
       return;
     }
-    const ok = await confirmar({ titulo: `Excluir ${o} ${def.singular}?`, mensagem: `“${item.nome}” não está em uso e sai de vez da lista. Não dá para desfazer.`, confirmarTexto: "Excluir", perigo: true });
+    const ok = await confirmar({ titulo: `Excluir ${o} ${def.singular}?`, mensagem: `“${item.nome}” não está em uso e sai de vez da lista. Esta ação não pode ser desfeita.`, confirmarTexto: "Excluir", perigo: true });
     if (!ok) return;
     const r = await fetch(`/api/cadastros/${entidade}/${item.id}/excluir`, { method: "POST" }).catch(() => null);
     const j = await r?.json().catch(() => null) as { erro?: string } | null;
-    if (!r?.ok) { toast(j?.erro ?? "Não deu para excluir agora.", "erro"); return false; }
+    if (!r?.ok) { toast(j?.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return false; }
     toast(`${Titulo} excluíd${o}.`);
     void carregar();
     return true;
@@ -661,7 +663,7 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
         // Editor próprio: depois de salvar recarrega (contagens e vínculos vêm do servidor)
         <Editor
           item={editando && editando !== "novo" ? editando : null} aberto={!!editando}
-          origem={origemClone} onFechar={fecharEditor} onSalvo={() => { avisarSalvo(); fecharEditor(); void carregar(); }}
+          copiaDe={editando === "novo" ? origemClone : null} onFechar={fecharEditor} onSalvo={() => { avisarSalvo(); fecharEditor(); void carregar(); }}
         />
       ) : (
         <FormularioCadastro
@@ -1101,7 +1103,7 @@ function FormularioCadastro({
                 </p>
               )}
               {Grupo ? (
-                <Grupo key={abertura} campos={campos} valores={form} mudar={mudar} bloqueado={bloqueado} item={item} />
+                <Grupo key={abertura} campos={campos} valores={form} mudar={mudar} bloqueado={bloqueado} item={item} copiaDe={origem} />
               ) : (
                 <div className="space-y-4">
                   {campos.map((c) => <CampoCadastroForm key={c.key} campo={c} valores={form} mudar={mudar} bloqueado={bloqueado(c)} />)}

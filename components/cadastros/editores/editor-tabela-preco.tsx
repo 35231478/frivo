@@ -29,7 +29,7 @@ const assinatura = (itens: ItemEdit[]) => JSON.stringify(itens.map((i) => [i.cat
 /**
  * Editor de tabela de preços (CadastroPadrao › tabelas-preco): nome, descrição e os itens (adicionados em massa).
  * D4 (05/12): sem o campo Tipo (não mandado: a tabela nova grava o padrão da coluna; a edição não mexe no gravado).
- * Em tela cheia, como no Conta Azul: os itens ficam numa tabela só (itens-tabela-preco). `origem` = clonar: a tabela
+ * Em tela cheia, como no Conta Azul: os itens ficam numa tabela só (itens-tabela-preco). `copiaDe` = clonar: a tabela
  * nova vem com a descrição, a regra e os preços da outra; o nome, a vigência, os clientes e os contratos, não.
  * Grava pela rota genérica; o valor final de cada item é recalculado no servidor. Não há mais "bloquear preço"
  * aqui: o preço que vem da tabela fica SEMPRE travado no orçamento e na OS, e quem pode mudar é decidido pela
@@ -38,7 +38,7 @@ const assinatura = (itens: ItemEdit[]) => JSON.stringify(itens.map((i) => [i.cat
  * Frente F (item 1): regra automática (% sobre o catálogo para os itens sem linha), vigência, rascunho (a tabela nova
  * pode ser guardada sem valer: "Salvar rascunho" / "Salvar e ativar") e os contratos da tabela (lib/precos/tabela-vigente).
  */
-export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, origem = null }: EditorCadastroProps) {
+export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, copiaDe = null }: EditorCadastroProps) {
   const [catalogo, setCatalogo] = useState<CatalogoItem[]>([]);
   const [erroCatalogo, setErroCatalogo] = useState(false);
   const [nome, setNome] = useState("");
@@ -86,13 +86,13 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, origem = nu
   const [contratosOk, setContratosOk] = useState(false);
   const [carregandoContratos, setCarregandoContratos] = useState(false);
   const mudouContratos = contratosOk && assinaturaClientes(contratos) !== contratosCarregados;
-  const regraInicial = useMemo(() => (item || !origem ? regraVigenciaDoItem(item) : { ...regraVigenciaDoItem(origem), inicio: "", fim: "" }), [item, origem]);
+  const regraInicial = useMemo(() => (item || !copiaDe ? regraVigenciaDoItem(item) : { ...regraVigenciaDoItem(copiaDe), inicio: "", fim: "" }), [item, copiaDe]);
   const mudouRegra = assinaturaRegra(regra) !== assinaturaRegra(regraInicial);
   const camposRegra = camposRegraVigencia(regra);
   const regraAtual = regraDaTabela(camposRegra);
 
   // PJ4.2 (decisão 16): fechar com mudança não salva (nome, descrição, os preços ou os clientes) pergunta antes
-  const mudouCabecalho = nome !== (item?.nome ?? "") || descricao !== (((item ?? origem)?.descricao as string | null) ?? "") || mudouRegra;
+  const mudouCabecalho = nome !== (item?.nome ?? "") || descricao !== (((item ?? copiaDe)?.descricao as string | null) ?? "") || mudouRegra;
   const mudouAlgo = sujo || mudouCabecalho || mudouClientes || mudouContratos;
   const fechar = useFecharComPergunta(aberto && mudouAlgo, onFechar);
 
@@ -127,14 +127,14 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, origem = nu
   useEffect(() => {
     if (!aberto) return;
     setErro("");
-    setNome(item?.nome ?? ""); setDescricao(((item ?? origem)?.descricao as string | null) ?? ""); setRegra(regraInicial);
-    setItens([]); setItensOk(!item && !origem); setSelReajuste(new Set()); setUltimoLote(null); setCarregados(assinatura([])); setRecarga(0);
-  }, [aberto, item, origem, regraInicial]);
+    setNome(item?.nome ?? (copiaDe ? `${copiaDe.nome} (cópia)` : "")); setDescricao(((item ?? copiaDe)?.descricao as string | null) ?? ""); setRegra(regraInicial);
+    setItens([]); setItensOk(!item && !copiaDe); setSelReajuste(new Set()); setUltimoLote(null); setCarregados(assinatura([])); setRecarga(0);
+  }, [aberto, item, copiaDe, regraInicial]);
 
   // Os itens (a lista não os traz: busca o registro completo) e o último reajuste. `recarga`: depois de reajustar ou
   // desfazer, vêm de novo do servidor (nome e descrição digitados ficam)
   useEffect(() => {
-    const id = item?.id ?? origem?.id;
+    const id = item?.id ?? copiaDe?.id;
     if (!aberto || !id) return;
     let cancelado = false;
     setCarregando(true);
@@ -147,7 +147,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, origem = nu
         .then((r) => (r.ok ? r.json() : null)).then((d) => { if (!cancelado) setUltimoLote(d?.ultimo ?? null); }).catch(() => {});
     }
     return () => { cancelado = true; };
-  }, [aberto, item, origem, recarga, podeReajustar]);
+  }, [aberto, item, copiaDe, recarga, podeReajustar]);
 
   const aposReajuste = () => { setReajustando(false); setRecarga((n) => n + 1); };
   const alternarReajuste = (dbId: string) => setSelReajuste((s) => { const n = new Set(s); if (n.has(dbId)) n.delete(dbId); else n.add(dbId); return n; });
@@ -209,7 +209,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo, origem = nu
   return (
     <Drawer
       aberto={aberto} onFechar={onFechar} alteracoesNaoSalvas={mudouAlgo}
-      titulo={item ? `Editar ${item.nome}` : origem ? `Clonar ${origem.nome}` : "Nova tabela de preços"}
+      titulo={item ? `Editar ${item.nome}` : copiaDe ? `Clonar ${copiaDe.nome}` : "Nova tabela de preços"}
       telaCheia
       rodape={<>
         {/* No celular, com os dois botões do rascunho, o Cancelar fica no X do topo (os três não cabem numa linha) */}

@@ -122,7 +122,7 @@ export function AbaExecucao({ f, podeEditar, acao, podeCriarContrato, podeCriarO
         {l.clienteId && (
           <div className="flex flex-wrap gap-2">
             {f.veContratos && podeCriarContrato && !f.contrato && (
-              <Link href={`/contratos/novo?clienteId=${l.clienteId}`} className="inline-flex items-center gap-1.5 rounded-md border border-surface-border bg-white px-3 py-1.5 text-xs font-medium text-acento hover:bg-acento-claro" data-gerar-contrato>
+              <Link href={`/contratos/novo?licitacaoId=${l.id}&clienteId=${l.clienteId}`} className="inline-flex items-center gap-1.5 rounded-md border border-surface-border bg-white px-3 py-1.5 text-xs font-medium text-acento hover:bg-acento-claro" data-gerar-contrato>
                 <FilePlus2 className="w-4 h-4" aria-hidden /> Gerar contrato
               </Link>
             )}

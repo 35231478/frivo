@@ -44,9 +44,11 @@ const fmtDica = { moeda: formatarMoeda, data: (d: string | Date) => formatarData
  * inline depois de "Solicitado": itens (produto, descrição, qtd, un.), valor estimado com a dica da
  * última compra, prazo, comprador (só quem tem Compras), fornecedor, motivo (avulso) e observação.
  */
-export function EditorPedido({ pedido, ordemServicoId, orcamentoId, projetoId, avulso, onSalvo, onCancelar }: {
+export function EditorPedido({ pedido, modelo, ordemServicoId, orcamentoId, projetoId, avulso, onSalvo, onCancelar }: {
   /** Editando este pedido; sem ele, cria um novo */
   pedido?: PedidoTela;
+  /** Duplicar: um pedido novo que começa com os itens deste */
+  modelo?: PedidoTela;
   ordemServicoId?: string;
   orcamentoId?: string;
   /** Projetos O-3: o pedido nasce na aba Materiais da obra */
@@ -64,12 +66,12 @@ export function EditorPedido({ pedido, ordemServicoId, orcamentoId, projetoId, a
   // Sugestão do estoque: só no pedido avulso novo, que é o de reposição
   const sugestoes = useSugestoesCompra(!editando && ehAvulso);
 
-  const [itens, setItens] = useState<ItemForm[]>(() => (pedido ? pedido.itens.map(doPedido) : [novoItem()]));
+  const [itens, setItens] = useState<ItemForm[]>(() => (pedido ? pedido.itens.map(doPedido) : modelo ? modelo.itens.map((i) => ({ ...doPedido(i), id: null })) : [novoItem()]));
   const [prazo, setPrazo] = useState(pedido?.prazoNecessario ?? "");
-  const [compradorId, setCompradorId] = useState(pedido?.comprador?.id ?? "");
-  const [fornecedorId, setFornecedorId] = useState(pedido?.fornecedor?.id ?? "");
-  const [motivo, setMotivo] = useState(pedido?.motivo ?? (ehAvulso ? MOTIVO_AVULSO_PADRAO : ""));
-  const [observacao, setObservacao] = useState(pedido?.observacao ?? "");
+  const [compradorId, setCompradorId] = useState((pedido ?? modelo)?.comprador?.id ?? "");
+  const [fornecedorId, setFornecedorId] = useState((pedido ?? modelo)?.fornecedor?.id ?? "");
+  const [motivo, setMotivo] = useState((pedido ?? modelo)?.motivo ?? (ehAvulso ? MOTIVO_AVULSO_PADRAO : ""));
+  const [observacao, setObservacao] = useState((pedido ?? modelo)?.observacao ?? "");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 

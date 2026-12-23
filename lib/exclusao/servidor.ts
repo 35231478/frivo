@@ -1,0 +1,175 @@
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { consultasPara, contarVinculos, type ConsultaVinculo } from "@/lib/cadastros/vinculos";
+import { impactoColaborador } from "@/lib/inativacao-server";
+import { apagarCopiasIaDoOrcamento } from "@/lib/ia/orcamento/documentos-server";
+import { podeEditarPedido, type UsuarioPedido } from "@/lib/compras/pedido";
+import { pode, type Permissoes } from "@/lib/permissoes";
+import { TIPOS_EXCLUIVEIS, type PreviaExclusao, type TipoExcluivel } from "@/lib/exclusao/tipos";
+
+type Tx = Prisma.TransactionClient;
+type Linha = Record<string, unknown> & { id: string };
+
+/**
+ * CE-01: excluir de vez o que foi criado por engano. Uso = qualquer registro que aponta para ele, aberto ou fechado
+ * (lido do schema: tabela nova entra sozinha). Várias dessas relações são Cascade ou SetNull no banco, então a
+ * conferência é aqui: dentro da transação, com a linha trancada (FOR UPDATE segura quem tentar criar um vínculo no meio).
+ */
+interface Def {
+  modelo: string;
+  tabela: string;
+  /** Partes do próprio registro: saem junto e não contam como uso */
+  partes?: readonly string[];
+  /** Ids sem chave estrangeira no banco */
+  soltos?: readonly (readonly [modelo: string, campo: string, lista?: boolean])[];
+  /** Usos que dependem do conteúdo (ex.: o evento de envio, e não o de criação) */
+  extras?: readonly ConsultaVinculo[];
+  nome: (r: Linha) => string;
+  /** O que impede pela situação do próprio registro */
+  trava?: (r: Linha, tx: Tx) => Promise<string | null> | string | null;
+  /** Partes que o banco não leva junto (Restrict) */
+  antes?: (id: string, tx: Tx) => Promise<unknown>;
+}
+
+const texto = (campo: string) => (r: Linha) => String(r[campo] ?? "");
+
+const DEFS: Record<TipoExcluivel, Def> = {
+  contrato: {
+    modelo: "Contrato", tabela: "contratos", nome: texto("numero"),
+    partes: ["ContratoItem", "ContratoRecorrenciaLocal", "ContratoPrazoAtendimento", "ContratoHistoricoStatus", "ContratoUnidade"],
+    trava: (r) => (r.origemOrcamentoId ? "Contrato gerado por um orçamento aprovado: cancele." : null),
+  },
+  orcamento: {
+    modelo: "Orcamento", tabela: "orcamentos", nome: texto("codigo"),
+    partes: ["OrcamentoAnexo", "OrcamentoIaDocumento", "OrcamentoIaMensagem", "OrcamentoIaItem", "OrcamentoIaAjuste", "OrcamentoEvento", "OrcamentoVersao",
+      "OrcamentoServico", "OrcamentoProduto", "OrcamentoDespesa", "OrcamentoMaterial", "OrcamentoMarcadorVinculo"],
+    soltos: [["PedidoClienteLembrete", "orcamentoId"]],
+    extras: [{ modelo: "OrcamentoEvento", where: (id) => ({ orcamentoId: id, tipo: { startsWith: "ENVIADO" } }) }],
+    trava: (r) => {
+      if (r.pedidoClienteId) return "Orçamento com pedido do cliente: cancele.";
+      return r.status !== "RASCUNHO" || r.enviadoEm || r.visualizadoEm ? "Só o rascunho que nunca foi enviado se exclui: cancele." : null;
+    },
+  },
+  obra: {
+    modelo: "Projeto", tabela: "projetos", nome: texto("numero"),
+    // A parcela é o plano; o que ela gerou é a conta a receber, que aponta para a obra e conta como uso
+    partes: ["ProjetoEtapa", "ProjetoHistorico", "ProjetoCapitulo", "ProjetoItem", "ProjetoParcela"],
+  },
+  pmoc: {
+    modelo: "Pmoc", tabela: "pmocs", nome: texto("nome"),
+    partes: ["PmocHistorico", "PmocAviso", "PmocEquipamento", "PmocAmbiente", "PmocCronograma"],
+    trava: async (r, tx) => {
+      if (r.status !== "RASCUNHO") return "PMOC publicado não se exclui: inative.";
+      const publicado = await tx.pmocHistorico.count({ where: { pmocId: r.id, acao: "Plano publicado" } });
+      return publicado ? "PMOC que já foi publicado não se exclui: inative." : null;
+    },
+  },
+  equipamento: {
+    modelo: "Equipamento", tabela: "equipamentos", nome: (r) => String(r.nome || [r.marca, r.modelo].filter(Boolean).join(" ") || "sem nome"),
+    partes: ["EquipamentoAlteracao"],
+    soltos: [["Qrcode", "canceladoEquipamentoId"], ["Comissao", "equipamentoId"], ["ComissaoRevisao", "equipamentoId"]],
+  },
+  equipe: { modelo: "Equipe", tabela: "equipes", nome: texto("nome"), partes: ["Tecnico"] },
+  colaborador: {
+    modelo: "Tecnico", tabela: "tecnicos", nome: texto("nome"),
+    partes: ["TecnicoPosicao", "ColaboradorFolha", "ColaboradorDependente", "DesempenhoParticipante", "TipoOs"],
+    soltos: [["ContratoRecorrenciaLocal", "tecnicoId"], ["DespesaCampoHistorico", "tecnicoId"], ["FolhaSnapshot", "colaboradorId"],
+      ["PmocOcorrencia", "indicadaPorTecnicoId"], ["Comissao", "tecnicoId"], ["ProjetoApontamento", "tecnicoId"]],
+    trava: async (r) => {
+      const usuario = (await impactoColaborador(r.id, String(r.empresaId)))?.usuarioVinculado;
+      return usuario ? "Colaborador com usuário de acesso: inative." : null;
+    },
+  },
+  veiculo: {
+    modelo: "Veiculo", tabela: "veiculos", nome: texto("placa"),
+    soltos: [["ContagemEstoque", "veiculoId"], ["AtividadeMaterial", "veiculoId"], ["EstoqueTransferencia", "veiculoId"]],
+  },
+  formulario: { modelo: "FormularioTemplate", tabela: "formulario_templates", nome: texto("nome"), partes: ["FormularioCampo", "FormularioHistorico"] },
+  "checklist-veiculo": { modelo: "ChecklistTemplate", tabela: "checklist_templates", nome: texto("nome"), partes: ["ChecklistItemTemplate"] },
+  "checklist-equipamento": {
+    modelo: "ChecklistModelo", tabela: "checklist_modelos", nome: texto("nome"), partes: ["ChecklistTipoItem"],
+    extras: [
+      { modelo: "ChecklistResposta", where: (id) => ({ item: { modeloId: id } }) },
+      { modelo: "FotoAtendimento", where: (id) => ({ item: { modeloId: id } }) },
+    ],
+    antes: (id, tx) => tx.checklistTipoItem.deleteMany({ where: { modeloId: id } }),
+  },
+  "regra-comissao": { modelo: "ComissaoRegra", tabela: "comissao_regras", nome: () => "" },
+  "pedido-compra": {
+    modelo: "PedidoCompraInterno", tabela: "pedidos_compra_interno", nome: texto("numero"), partes: ["PedidoCompraEvento", "PedidoCompraItem"],
+    extras: [{ modelo: "PedidoCompraEvento", where: (id) => ({ pedidoId: id, tipo: { startsWith: "ENVIADO" } }) }],
+    trava: (r) => (["CONCLUIDO", "ENTREGUE", "PARCIAL"].includes(String(r.status)) ? "Pedido concluído ou recebido em parte não se exclui." : null),
+  },
+};
+
+export type AtorExclusao = { id: string; empresaId: string; role?: string; permissoes?: unknown };
+type Falha = { ok: false; status: number; erro: string };
+
+const delegate = (modelo: string, db: Tx | typeof prisma) =>
+  (db as unknown as Record<string, { findFirst(a: object): Promise<Linha | null>; delete(a: object): Promise<unknown> }>)[modelo[0].toLowerCase() + modelo.slice(1)];
+
+const juntar = (p: string[]) => (p.length <= 1 ? p.join("") : `${p.slice(0, -1).join(", ")} e ${p[p.length - 1]}`);
+
+/** Consultas de uso do tipo (o teste confere que nenhuma tabela nova fica de fora) */
+export const consultasDoTipo = (tipo: TipoExcluivel): ConsultaVinculo[] => {
+  const d = DEFS[tipo];
+  return [...consultasPara(d.modelo, d.partes, d.soltos), ...(d.extras ?? [])];
+};
+
+async function motivoParaNao(tipo: TipoExcluivel, r: Linha, tx: Tx): Promise<string | null> {
+  const meta = TIPOS_EXCLUIVEIS[tipo];
+  const usos = await contarVinculos(consultasDoTipo(tipo), r.id, tx);
+  if (usos.length) return `Em uso: ${juntar(usos.map((u) => u.rotulo))}. Para tirar da rotina, ${meta.saida}.`;
+  return (await DEFS[tipo].trava?.(r, tx)) ?? null;
+}
+
+/** O registro da empresa, com a permissão conferida (o pedido de compra tem regra própria: quem pediu também mexe) */
+async function obter(tipo: TipoExcluivel, id: string, ator: AtorExclusao, db: Tx | typeof prisma): Promise<Linha | Falha> {
+  const meta = TIPOS_EXCLUIVEIS[tipo];
+  const permitido = pode(ator.permissoes as Permissoes, meta.modulo, meta.acao, ator.role)
+    // o modelo de checklist de veículo também é de quem gerencia Veículos (a mesma regra de criar e editar)
+    || (tipo === "checklist-veiculo" && pode(ator.permissoes as Permissoes, "veiculos", "gerenciar", ator.role));
+  if (!permitido && tipo !== "pedido-compra") return { ok: false, status: 403, erro: "Sem permissão para esta ação" };
+  const r = await delegate(DEFS[tipo].modelo, db).findFirst({ where: { id, empresaId: ator.empresaId } });
+  if (!r) return { ok: false, status: 404, erro: "Não encontrado" };
+  if (!permitido && !podeEditarPedido(ator as UsuarioPedido, r as never)) return { ok: false, status: 403, erro: "Sem permissão para esta ação" };
+  return r;
+}
+const ehFalha = (x: Linha | Falha): x is Falha => x.ok === false;
+
+/** Dá para excluir? Se não, por quê (a tela mostra antes de perguntar) */
+export async function previaExclusao(tipo: TipoExcluivel, id: string, ator: AtorExclusao): Promise<{ ok: true; previa: PreviaExclusao } | Falha> {
+  const r = await obter(tipo, id, ator, prisma);
+  if (ehFalha(r)) return r;
+  const motivo = await motivoParaNao(tipo, r, prisma as unknown as Tx);
+  return { ok: true, previa: { podeExcluir: !motivo, motivo } };
+}
+
+export async function excluirRegistro(tipo: TipoExcluivel, id: string, ator: AtorExclusao): Promise<{ ok: true } | Falha> {
+  const def = DEFS[tipo];
+  const antes = await previaExclusao(tipo, id, ator);
+  if (!antes.ok) return antes;
+  if (antes.previa.motivo) return { ok: false, status: 409, erro: antes.previa.motivo };
+  // A cópia dos documentos fora do Frivo sai antes: depois da exclusão não há mais como achar
+  if (tipo === "orcamento") await apagarCopiasIaDoOrcamento(ator.empresaId, id);
+  try {
+    return await prisma.$transaction(async (tx) => {
+      await tx.$queryRawUnsafe(`SELECT id FROM "${def.tabela}" WHERE id = $1 AND empresa_id = $2 FOR UPDATE`, id, ator.empresaId);
+      const r = await obter(tipo, id, ator, tx);
+      if (ehFalha(r)) return r;
+      const motivo = await motivoParaNao(tipo, r, tx);
+      if (motivo) return { ok: false as const, status: 409, erro: motivo };
+      await def.antes?.(id, tx);
+      await delegate(def.modelo, tx).delete({ where: { id } });
+      await tx.empresaEvento.create({ data: {
+        empresaId: ator.empresaId, usuarioId: ator.id, tipo: "REGISTRO_EXCLUIDO",
+        detalhe: [TIPOS_EXCLUIVEIS[tipo].singular, def.nome(r)].filter(Boolean).join(" ").slice(0, 200),
+      } });
+      return { ok: true as const };
+    }, { timeout: 20_000 });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && ["P2003", "P2014"].includes(e.code))
+      return { ok: false, status: 409, erro: `Em uso. Para tirar da rotina, ${TIPOS_EXCLUIVEIS[tipo].saida}.` };
+    throw e;
+  }
+}

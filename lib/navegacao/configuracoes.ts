@@ -1,5 +1,4 @@
-import { AlertTriangle, Bookmark, Bot, PackageCheck, PauseCircle, Receipt, Shapes, Smartphone, BadgeCheck,
-} from "lucide-react";
+import { AlertTriangle, ClipboardList, Truck, UserSquare2, Bookmark, Bot, PackageCheck, PauseCircle, Receipt, Shapes, Smartphone, BadgeCheck } from "lucide-react";
 import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import { ANCORA_IBSCBS } from "@/lib/nfse/ibscbs";
 import {
@@ -35,6 +34,12 @@ export interface ItemConfig {
   termos?: string[];
   /** O cartão abre a PÁGINA do item (`href`), não a gaveta: telas que vieram do menu lateral em 16/12 */
   pagina?: boolean;
+  /**
+   * JUNTAS NUM CARTÃO (22/12): a tela que divide o cartão com outra. `juntoDe` = o id do dono do cartão; o dono tem em
+   * `cartao` o nome e a linha do cartão. Na gaveta, uma troca entre as telas; na busca, cada uma aparece com o seu nome.
+   */
+  juntoDe?: string;
+  cartao?: { label: string; dica: string };
 }
 
 /** Um bloco de cartões dentro do grupo. `titulo` vazio = sem título; `avancado` = fechado até "Mostrar avançado" */
@@ -141,15 +146,12 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
         itens: [
           { id: "tipos-os", href: "/configuracoes/tipos-os", icone: ListChecks, label: "Tipos de OS", dica: "Cada tipo de OS com seu prazo, o que exige e o que o app mostra", termos: ["orçamento", "fotos", "equipamento obrigatório", "acompanhado por", "materiais ao concluir"] },
           { id: "formularios", href: "/configuracoes/formularios", icone: FileSpreadsheet, label: "Formulários", dica: "Checklists e formulários preenchidos nas atividades", termos: ["checklist", "questionário", "PMOC"] },
-          { id: "preferencias", href: "/configuracoes", icone: Cog, label: "Preferências", dica: "Regras de cadastro, OS e materiais", termos: ["andamento ao vivo", "avaliação", "prestação de contas", "previstos", "conferir materiais", "estoque do veículo", "obrigatório"] },
-          { id: "impressao-os", href: "/configuracoes/impressao-os", icone: Printer, label: "Impressão da OS", dica: "Seções do relatório da OS e o que o cliente vê", termos: ["relatório", "PDF", "higienização", "fotos"] },
+          // 22/12: "Preferências" virou três cartões, cada um com o nome do que muda (o id antigo segue nas regras da OS)
+          { id: "preferencias", href: "/configuracoes", icone: ClipboardList, label: "Regras da OS", dica: "Andamento ao vivo, avaliação do cliente, materiais e equipamentos previstos", termos: ["preferências", "prestação de contas", "previstos", "estrelas"] },
+          { id: "materiais-campo", href: "/configuracoes", icone: Truck, label: "Conferência e estoque do veículo", dica: "Conferir os materiais antes de faturar e o saldo de cada veículo", termos: ["preferências", "conferir materiais", "tolerância"] },
+          { id: "impressao-os", cartao: { label: "Relatório da OS", dica: "O que sai no relatório, quando ele vai ao cliente e a mensagem" }, href: "/configuracoes/impressao-os", icone: Printer, label: "Impressão da OS", dica: "Seções do relatório da OS e o que o cliente vê", termos: ["relatório", "PDF", "higienização", "fotos"] },
           // Leva 05/12 (R2): quando o relatório vai ao cliente (conferir antes ou automático) e o modelo da mensagem
-          { id: "envio-relatorio", href: "/configuracoes", modulo: "configuracoes", icone: Send, label: "Envio do relatório", dica: "Quando o relatório vai ao cliente e o modelo da mensagem", termos: ["relatório", "automático", "conferir", "mensagem", "OS concluída"] },
-          // OS igual ao Field (parte 12): as etiquetas da OS e as classificações da atividade, que nasciam só na OS
-          { id: "marcadores", href: "/configuracoes/marcadores", icone: Bookmark, label: "Marcadores", dica: "As etiquetas que marcam a OS e filtram a lista", termos: ["etiqueta", "tag", "marcador"] },
-          { id: "classificacoes", href: "/configuracoes/classificacoes", icone: Shapes, label: "Classificações da atividade", dica: "O que a atividade é para a empresa (Dados da atividade › Classificação)", termos: ["classificação", "atividade"] },
-          { id: "motivos-pausa", href: "/configuracoes/motivos-pausa", icone: PauseCircle, label: "Motivos de pausa", dica: "O que o técnico escolhe ao pausar uma atividade no app (impedimento ou intervalo)", termos: ["impedimento", "intervalo", "pausa"] },
-          { id: "prazos", href: "/configuracoes/prazos", icone: Clock, label: "Etapas com prazo", dica: "Modelos de etapas (compra de peça, aprovação…) com responsável e prazo, para usar nas OS", termos: ["etapa", "responsável", "compra de peça"] },
+          { id: "envio-relatorio", juntoDe: "impressao-os", href: "/configuracoes", modulo: "configuracoes", icone: Send, label: "Envio do relatório", dica: "Quando o relatório vai ao cliente e o modelo da mensagem", termos: ["relatório", "automático", "conferir", "mensagem", "OS concluída"] },
           // A34: quem trata cada tipo de ocorrência, escalonamento, avisos, lembretes e reincidência
           { id: "ocorrencias", href: "/configuracoes", modulo: "configuracoes", icone: AlertTriangle, label: "Pendências técnicas", dica: "Quem trata equipamento parado, em atenção, reclamação e impedimento, e os lembretes", termos: ["ocorrência", "parado", "atenção", "reclamação", "impedimento", "escalonamento", "reincidência", "lembrete", "comissão por indicação", "portal do cliente"] },
           // Retorno programado (09/12): dias de aviso antes da próxima manutenção e o texto da mensagem ao cliente.
@@ -163,9 +165,6 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "servicos", href: "/configuracoes/servicos", icone: Wrench, label: "Serviços", dica: "Serviços prestados, usados em OS e orçamentos", termos: ["serviço", "preço", "ISS por serviço"] },
           { id: "produtos", href: "/configuracoes/produtos", icone: Package, label: "Produtos", dica: "Peças e materiais usados nos serviços", termos: ["peça", "material"] },
           { id: "tabelas-preco", href: "/configuracoes/tabelas-preco", icone: Tags, label: "Tabelas de preços", dica: "Preços por serviço/produto, vinculados a clientes", termos: ["preço", "desconto"] },
-          { id: "kits-material", href: "/configuracoes/kits-material", icone: Boxes, label: "Kits de produtos", dica: "Conjuntos de produtos com quantidade (ex.: kit de instalação), reutilizados nos materiais padrão dos serviços", termos: ["kit", "instalação"] },
-          { id: "categorias-produto", href: "/configuracoes/categorias-produto", icone: Tags, label: "Categorias de produto", dica: "Grupos de produtos para listas, filtros e contagens", termos: ["grupo de produto"] },
-          { id: "marcas", href: "/configuracoes/marcas", icone: BadgeCheck, label: "Marcas", dica: "Marcas dos produtos, usadas nos filtros da lista", termos: ["fabricante"] },
         ],
       },
       {
@@ -176,6 +175,20 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "conferir-cadastro", href: "/equipamentos/conferir", pagina: true, modulo: "equipamentos", acao: "editar", icone: ClipboardCheck, label: "Conferir cadastro", dica: "O que o técnico alterou no cadastro em campo e modelos com tipos diferentes", termos: ["equipamento", "alterado em campo", "sugestão", "marca", "modelo"] },
           // 16/12: saiu do menu Frota; a permissão continua a da Frota (moduloDaRota) e some com a Frota desligada
           { id: "checklists-veiculo", href: "/configuracoes/checklists-veiculo", pagina: true, icone: ClipboardCheck, label: "Checklists de veículo", dica: "Modelos de checklist que os colaboradores preenchem no veículo", termos: ["frota", "veículo", "checklist veículo", "inspeção"] },
+        ],
+      },
+      {
+        // 22/12: listas que já nascem prontas ou que se criam na própria OS e no próprio produto
+        titulo: "Avançado", avancado: true,
+        itens: [
+          // OS igual ao Field (parte 12): as etiquetas da OS e as classificações da atividade
+          { id: "marcadores", cartao: { label: "Marcadores e classificações", dica: "As etiquetas da OS e o tipo de cada atividade, para filtrar as listas" }, href: "/configuracoes/marcadores", icone: Bookmark, label: "Marcadores", dica: "As etiquetas que marcam a OS e filtram a lista", termos: ["etiqueta", "tag", "marcador"] },
+          { id: "classificacoes", juntoDe: "marcadores", href: "/configuracoes/classificacoes", icone: Shapes, label: "Classificações da atividade", dica: "O que a atividade é para a empresa (Dados da atividade › Classificação)", termos: ["classificação", "atividade"] },
+          { id: "motivos-pausa", href: "/configuracoes/motivos-pausa", icone: PauseCircle, label: "Motivos de pausa", dica: "O que o técnico escolhe ao pausar uma atividade no app (impedimento ou intervalo)", termos: ["impedimento", "intervalo", "pausa"] },
+          { id: "prazos", href: "/configuracoes/prazos", icone: Clock, label: "Etapas com prazo", dica: "Modelos de etapas (compra de peça, aprovação…) com responsável e prazo, para usar nas OS", termos: ["etapa", "responsável", "compra de peça"] },
+          { id: "kits-material", href: "/configuracoes/kits-material", icone: Boxes, label: "Kits de produtos", dica: "Conjuntos de produtos com quantidade (ex.: kit de instalação), reutilizados nos materiais padrão dos serviços", termos: ["kit", "instalação"] },
+          { id: "categorias-produto", href: "/configuracoes/categorias-produto", icone: Tags, label: "Categorias de produto", dica: "Grupos de produtos para listas, filtros e contagens", termos: ["grupo de produto"] },
+          { id: "marcas", href: "/configuracoes/marcas", icone: BadgeCheck, label: "Marcas", dica: "Marcas dos produtos, usadas nos filtros da lista", termos: ["fabricante"] },
         ],
       },
     ],
@@ -201,13 +214,13 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           // Faturar o mês (PR4): o dia de corte e a geração automática (Financeiro › Medições, a permissão do "Gerar faturas")
           { id: "faturar-mes", href: "/configuracoes", modulo: "financeiro", acao: "medicoes", icone: CalendarCheck, label: "Faturar o mês", dica: "Dia de corte e a geração automática das faturas", termos: ["fatura", "corte", "automático", "medição"] },
           // Cobrança C1: a multa e os juros padrão de cada meio (boleto e Pix) numa tela só, com o aviso dos limites legais
-          { id: "cobrancas", href: "/configuracoes", modulo: "configuracoes", icone: BadgePercent, label: "Configurar cobranças", dica: "Multa e juros padrão do boleto e do Pix", termos: ["multa", "juros", "atraso", "boleto", "Pix", "encargos", "cobrança"] },
+          { id: "cobrancas", cartao: { label: "Cobrança", dica: "Multa e juros do atraso e os lembretes automáticos de vencimento" }, href: "/configuracoes", modulo: "configuracoes", icone: BadgePercent, label: "Multa e juros", dica: "Multa e juros padrão do boleto e do Pix", termos: ["multa", "juros", "atraso", "boleto", "Pix", "encargos", "cobrança"] },
+          // Cobrança C2: a régua de cobrança automática (lembretes por e-mail antes e depois do vencimento)
+          { id: "regua-cobranca", juntoDe: "cobrancas", href: "/configuracoes", modulo: "configuracoes", icone: BellRing, label: "Régua de cobrança", dica: "Lembretes automáticos antes e depois do vencimento", termos: ["lembrete", "cobrança", "atraso", "vencimento", "inadimplente", "e-mail", "Avisa"] },
           { id: "banco-inter", href: "/configuracoes/integracoes/inter", icone: Landmark, label: "Integrações bancárias", dica: "Os bancos que emitem boleto com Pix e dão baixa sozinhos.", termos: ["boleto", "Pix", "banco", "Inter", "certificado"] },
           { id: "dados-fiscais", href: "/configuracoes/dados-fiscais", modulo: "financeiro", acao: "fiscal", icone: FileBadge, label: "Dados fiscais (NFS-e)", dica: "Emitente de NFS-e: regime, município e certificado A1", termos: ["NFS-e", "nota fiscal", "certificado", "regime", "ISS por município", "inscrição municipal"] },
           // NF-e de produto (PR1): naturezas de operação e regras fiscais de saída (Financeiro › Fiscal)
           { id: "nfe-produto", href: "/configuracoes/nfe-produto", modulo: "financeiro", acao: "fiscal", icone: PackageCheck, label: "NF-e de produto", dica: "Naturezas, regras fiscais e série da nota de venda de produto", termos: ["NF-e", "série", "numeração", "nota de produto", "NCM", "CFOP", "CSOSN", "natureza de operação", "regra fiscal", "devolução", "remessa"] },
-          // Cobrança C2: a régua de cobrança automática (lembretes por e-mail antes e depois do vencimento)
-          { id: "regua-cobranca", href: "/configuracoes", modulo: "configuracoes", icone: BellRing, label: "Régua de cobrança", dica: "Lembretes automáticos antes e depois do vencimento", termos: ["lembrete", "cobrança", "atraso", "vencimento", "inadimplente", "e-mail", "Avisa"] },
           { id: "despesas-reembolso", href: "/configuracoes", modulo: "financeiro", acao: "fluxoCaixa", icone: Receipt, label: "Despesas de campo e reembolso", dica: "Limites por categoria, OS e foto obrigatórias e quando o colaborador é reembolsado", termos: ["reembolso", "despesa", "limite"] },
         ],
       },
@@ -220,8 +233,10 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
       {
         titulo: "",
         itens: [
+          { id: "cadastro-clientes", href: "/configuracoes", icone: UserSquare2, label: "Cadastro de clientes", dica: "O que é obrigatório para cadastrar um cliente", termos: ["preferências", "obrigatório", "campos obrigatórios"] },
           { id: "portal", href: "/configuracoes/portal", icone: Headset, label: "Portal do cliente", dica: "Tipos de problema, aparência, mensagem e tolerância da preventiva", termos: ["aceite", "chamado", "cor", "boas-vindas", "preventiva"] },
-          { id: "email", href: "/configuracoes/email", icone: Mail, label: "E-mail transacional", dica: "Envio de e-mails automáticos (remetente e modelos)", termos: ["remetente", "lembretes de orçamento", "boleto", "modelos de e-mail"] },
+          { id: "email", href: "/configuracoes/email", icone: Mail, label: "E-mails automáticos", cartao: { label: "E-mails automáticos", dica: "Remetente, avisos ao cliente, lembretes de orçamento e os textos" }, dica: "Remetente, avisos ao cliente e lembretes de orçamento", termos: ["e-mail transacional", "remetente", "lembretes de orçamento", "boleto", "modelos de e-mail"] },
+          { id: "email-templates", juntoDe: "email", href: "/configuracoes/email/templates", icone: Mail, label: "Modelos de e-mail", dica: "Assunto e corpo dos e-mails automáticos", termos: ["texto do e-mail", "assunto"] },
           // Atendimento WhatsApp (Fase 1): só aparece com o módulo ligado (Módulos) — a rota é do módulo "whatsapp"
           { id: "whatsapp", href: "/configuracoes/whatsapp", modulo: "atendimento", acao: "gerenciar", icone: MessageCircle, label: "WhatsApp", dica: "O número de WhatsApp da empresa: conexão com a Meta e o webhook", termos: ["Meta", "webhook"] },
           { id: "qr-code", href: "/configuracoes/qr-code", icone: QrCode, label: "QR Code", dica: "Página pública aberta pelo QR dos equipamentos", termos: ["etiqueta", "página pública"] },
@@ -231,18 +246,9 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
   },
 ];
 
-/**
- * Telas que abrem na gaveta sem cartão próprio: chegam por um link de dentro de outra tela
- * (ex.: "Modelos de e-mail", dentro de E-mail transacional). `origem`: a tela de onde se chega, com link de volta na gaveta.
- */
-export const ITENS_SEM_CARTAO: (ItemConfig & { aba: SecaoConfigId; origem: string })[] = [
-  { id: "email-templates", aba: "clientes", href: "/configuracoes/email/templates", icone: Mail, label: "Modelos de e-mail", dica: "Assunto e corpo dos e-mails automáticos", origem: "email" },
-];
-
 /** Todos os itens que abrem na gaveta, com a aba de cada um */
 export const ITENS_CONFIGURACOES: (ItemConfig & { aba: SecaoConfigId })[] = [
   ...SECOES_CONFIGURACOES.flatMap((s) => s.subgrupos.flatMap((g) => g.itens.map((i) => ({ ...i, aba: s.id })))),
-  ...ITENS_SEM_CARTAO,
 ];
 
 /**
@@ -265,15 +271,14 @@ export const ABAS_ANTIGAS: Record<string, SecaoConfigId> = { operacionais: "oper
 export const grupoDaUrl = (v: unknown): SecaoConfigId | null =>
   ehAbaConfig(v) ? v : typeof v === "string" && v in ABAS_ANTIGAS ? ABAS_ANTIGAS[v] : null;
 
-/** Texto sem acento e em minúsculas, para a busca */
-const normalizar = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-
-/** A busca do topo: o cartão aparece se o termo está no rótulo, na linha de ajuda, no grupo ou nas opções de dentro */
-export function itemCasaComBusca(i: ItemConfig, busca: string, grupo?: string) {
-  const q = normalizar(busca.trim());
-  if (!q) return true;
-  return [i.label, i.dica, grupo ?? "", ...(i.termos ?? [])].some((t) => normalizar(t).includes(q));
+/** As telas do mesmo cartão, na ordem (a própria, quando ela tem o cartão só para si) */
+export function telasDoCartao(id: string): ItemConfig[] {
+  const dono = itemConfig(id)?.juntoDe ?? id;
+  return ITENS_CONFIGURACOES.filter((i) => i.id === dono || i.juntoDe === dono);
 }
+
+/** O cartão aparece? A tela que divide o cartão só tem o próprio quando o dono não está à vista (perfil sem acesso a ele) */
+export const temCartao = (i: ItemConfig, visiveis: ReadonlySet<string>) => !i.juntoDe || !visiveis.has(i.juntoDe);
 
 /** Link da página de Configurações numa aba */
 export const hrefAbaConfig = (aba: SecaoConfigId) => `/configuracoes?aba=${aba}`;
