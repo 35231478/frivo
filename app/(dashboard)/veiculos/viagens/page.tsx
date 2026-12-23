@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
+import { podeExportar } from "@/lib/acoes-massa/acoes";
 import type { ParamsUrl } from "@/lib/listagem";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { carregarViagens } from "@/lib/viagens/lista-server";
@@ -19,5 +20,5 @@ export default async function ViagensPage({ searchParams }: { searchParams: Prom
   if (!pode(u.permissoes, "veiculos", "visualizar", u.role) || !pode(u.permissoes, "ordens", "visualizar", u.role)) redirect("/sem-permissao");
   const periodo = lerPeriodo(sp);
   const dados = await carregarViagens(u.empresaId, u, sp, periodo);
-  return <ViagensLista {...dados} periodo={periodoTela(periodo)} />;
+  return <ViagensLista {...dados} periodo={periodoTela(periodo)} exportar={podeExportar(u.permissoes, u.role, "veiculos")} />;
 }

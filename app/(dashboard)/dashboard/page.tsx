@@ -24,6 +24,8 @@ import { carregarImplantacao } from "@/lib/implantacao/servidor";
 import { destaqueNoPainel } from "@/lib/implantacao/etapas";
 import { SuaSemana } from "@/components/ia/sua-semana";
 import { iaNoTopo, MODULO_IA } from "@/lib/ia/ferramentas";
+import { PERGUNTAS_INICIO } from "@/lib/ia/entrada-inicio";
+import { filtroOrdens } from "@/lib/escopo/proprios";
 import { CampoPerguntaIA } from "@/components/dashboard/campo-pergunta-ia";
 import { CartoesRecentes } from "@/components/recentes/cartoes-recentes";
 import { listarRecentes } from "@/lib/recentes/servidor";
@@ -125,7 +127,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </div>
       </div>
 
-      {comIA && <CampoPerguntaIA podeAnexar={temModulo("financeiro") && podeVer("financeiro", "fluxoCaixa")} />}
+      {comIA && <CampoPerguntaIA podeAnexar={temModulo("financeiro") && podeVer("financeiro", "fluxoCaixa")}
+        perguntas={temModulo("ordens") && podeVer("ordens", "visualizar") && !Object.keys(filtroOrdens(session.user)).length ? PERGUNTAS_INICIO : []} />}
 
       {/* Frivo IA, Fase 6: Sua semana, só com o módulo ligado (cada cartão segue o perfil; sem nenhum, some) */}
       {temModulo(MODULO_IA) && <SuaSemana />}

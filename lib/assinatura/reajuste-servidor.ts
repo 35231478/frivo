@@ -26,7 +26,7 @@ export function emailDoReajuste(empresa: string, valorAtual: number, valorNovo: 
   const html = [
     `<p>O valor da assinatura do Frivo da ${escaparHtml(empresa)} passa de ${reais(valorAtual)} para ${reais(valorNovo)} por mês.</p>`,
     `<p>Vale nas faturas que vencem a partir de ${dataBR(data)}. As faturas anteriores não mudam.</p>`,
-    link ? `<p><a href="${escaparHtml(link)}">Abrir Plano e assinatura</a></p>` : "",
+    link ? `<p><a href="${escaparHtml(link)}">Abrir Plano e faturamento</a></p>` : "",
   ].join("");
   return { assunto, html };
 }
@@ -36,7 +36,7 @@ export function emailDoReajusteCancelado(empresa: string, valorAtual: number, da
   const html = [
     `<p>O reajuste da assinatura do Frivo da ${escaparHtml(empresa)} marcado para ${dataBR(data)} foi cancelado.</p>`,
     `<p>O valor continua ${reais(valorAtual)} por mês.</p>`,
-    link ? `<p><a href="${escaparHtml(link)}">Abrir Plano e assinatura</a></p>` : "",
+    link ? `<p><a href="${escaparHtml(link)}">Abrir Plano e faturamento</a></p>` : "",
   ].join("");
   return { assunto, html };
 }
@@ -149,7 +149,7 @@ export async function reajustesDoDia(agora: Date = new Date(), enviar: EnviarEma
         { valorCentavos: cobrado, billingType: BILLING_TYPE[forma], descricao: `Frivo - plano ${a.plano?.nome ?? ""}`.trim() },
         pendentes.map((c) => ({ id: c.asaasCobrancaId, vencimento: chaveDiaCivil(c.vencimento), billingType: BILLING_TYPE[(c.forma as FormaPagamento | null) ?? forma] })),
       );
-      if (pendentes.length) await prisma.cobrancaFrivo.updateMany({ where: { id: { in: pendentes.map((c) => c.id) } }, data: { valorCentavos: cobrado } });
+      if (pendentes.length) await prisma.cobrancaFrivo.updateMany({ where: { id: { in: pendentes.map((c) => c.id) } }, data: { valorCentavos: cobrado, valorCheioCentavos: novo } });
       await prisma.assinaturaFrivo.update({ where: { id: a.id }, data: { valorCentavos: cobrado, valorCheioCentavos: novo } });
       await registrarEvento(prisma, a.empresaId, "REAJUSTE", `Reajuste aplicado: ${reais(cobrado)} por mês a partir da fatura de ${dataBR(data)}.`);
       aplicados++;

@@ -9,6 +9,8 @@ import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, TAMANHO_OPER
  */
 export const ORDEM_LOCALIZACOES: MapaOrdem = {
   nome: (d) => ({ nome: d }),
+  documento: (d) => ({ cnpj: { sort: d, nulls: "last" } }),
+  criadoEm: (d) => ({ criadoEm: d }),
   cliente: (d) => ({ cliente: { nome: d } }),
   cidade: (d) => ({ cidade: { sort: d, nulls: "last" } }),
   equipamentos: (d) => ({ equipamentos: { _count: d } }),
@@ -21,6 +23,7 @@ export interface LinhaLocalizacao {
   endereco: string | null; cidade: string | null;
   contato: string | null; telefone: string | null;
   equipamentos: number;
+  documento: string | null; criadoEm: string;
 }
 
 type Endereco = { logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null };
@@ -44,7 +47,8 @@ async function whereBusca(empresaId: string, q: string): Promise<Prisma.UnidadeW
   ] };
 }
 
-export async function carregarLocalizacoes(empresaId: string, sp: ParamsUrl): Promise<{ linhas: LinhaLocalizacao[]; total: number; pagina: number; porPagina: number }> {
+/** `tudo`: a lista inteira do filtro, para a planilha */
+export async function carregarLocalizacoes(empresaId: string, sp: ParamsUrl, { tudo = false }: { tudo?: boolean } = {}): Promise<{ linhas: LinhaLocalizacao[]; total: number; pagina: number; porPagina: number }> {
   const { pagina: pedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
   const inativos = um(sp.inativos) === "1";
   const where: Prisma.UnidadeWhereInput = {
@@ -56,9 +60,9 @@ export async function carregarLocalizacoes(empresaId: string, sp: ParamsUrl): Pr
   const total = await prisma.unidade.count({ where });
   const pagina = paginaValida(pedida, porPagina, total);
   const locais = total === 0 ? [] : await prisma.unidade.findMany({
-    where, orderBy: ordemPrisma(lerOrdem(sp, ORDEM_LOCALIZACOES), ORDEM_LOCALIZACOES, ORDEM_PADRAO) as Prisma.UnidadeOrderByWithRelationInput[], ...janela(pagina, porPagina),
+    where, orderBy: ordemPrisma(lerOrdem(sp, ORDEM_LOCALIZACOES), ORDEM_LOCALIZACOES, ORDEM_PADRAO) as Prisma.UnidadeOrderByWithRelationInput[], ...(tudo ? {} : janela(pagina, porPagina)),
     select: {
-      id: true, nome: true, ativo: true, principal: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, telefone: true,
+      id: true, nome: true, ativo: true, principal: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, telefone: true, cnpj: true, criadoEm: true,
       cliente: { select: { id: true, nome: true, nomeFantasia: true, ativo: true } },
       contatoResponsavel: { select: { nome: true, telefone: true, whatsapp: true, ativo: true } },
       _count: { select: { equipamentos: true } },
@@ -73,7 +77,7 @@ export async function carregarLocalizacoes(empresaId: string, sp: ParamsUrl): Pr
         clienteId: u.cliente.id, cliente: (u.cliente.nomeFantasia ?? "").trim() || u.cliente.nome,
         endereco: enderecoCurto(u), cidade: [u.cidade, u.estado].filter(Boolean).join("/") || null,
         contato: contato?.nome ?? null, telefone: u.telefone || contato?.telefone || contato?.whatsapp || null,
-        equipamentos: u._count.equipamentos,
+        equipamentos: u._count.equipamentos, documento: u.cnpj, criadoEm: u.criadoEm.toISOString(),
       };
     }),
   };

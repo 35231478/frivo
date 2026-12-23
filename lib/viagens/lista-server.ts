@@ -29,7 +29,7 @@ export function duracaoDaViagem(saida: Date, chegada: Date | null): number | nul
 
 const nomeVeiculo = (v: { placa: string; marca: string | null; modelo: string }) => `${v.placa} · ${[v.marca, v.modelo].filter(Boolean).join(" ")}`;
 
-export async function carregarViagens(empresaId: string, quem: QuemVe, sp: ParamsUrl, periodo: Pick<Periodo, "gte" | "lt">) {
+export async function carregarViagens(empresaId: string, quem: QuemVe, sp: ParamsUrl, periodo: Pick<Periodo, "gte" | "lt">, { tudo = false }: { /** Sem paginar, para a planilha */ tudo?: boolean } = {}) {
   const veiculoId = um(sp.veiculo);
   const { pagina: pedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
   const [saidas, veiculos] = await Promise.all([
@@ -72,5 +72,5 @@ export async function carregarViagens(empresaId: string, quem: QuemVe, sp: Param
   }).filter((v) => !veiculoId || v.veiculoId === veiculoId);
   const pagina = paginaValida(pedida, porPagina, todas.length);
   const { skip, take } = janela(pagina, porPagina);
-  return { viagens: todas.slice(skip, skip + take), total: todas.length, pagina, porPagina, veiculos: veiculos.map((v) => ({ valor: v.id, nome: nomeVeiculo(v) })) };
+  return { viagens: tudo ? todas : todas.slice(skip, skip + take), total: todas.length, pagina, porPagina, veiculos: veiculos.map((v) => ({ valor: v.id, nome: nomeVeiculo(v) })) };
 }

@@ -16,7 +16,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
   const linhas = await prisma.clienteAlteracao.findMany({
     where: { clienteId: id, empresaId: u.empresaId },
-    orderBy: { criadoEm: "desc" },
+    orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
     take: 500,
     select: { id: true, acao: true, usuarioNome: true, alteracoes: true, criadoEm: true },
   });

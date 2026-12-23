@@ -169,12 +169,15 @@ const OPERACIONAL: Secao[] = [
           { href: "/veiculos/viagens", icone: Route, label: "Histórico de viagens", juntoCom: ["ordens", "visualizar"] },
         ],
       },
-      // Relatórios do operacional (lib/relatorios/operacional): a página reúne os relatórios, cada um pela permissão da
-      // tela dele. O Cumprimento de prazos (Relatórios › Visualizar) abre por ela e mantém o item aceso
-      { href: "/relatorios", icone: BarChart3, label: "Relatórios",
-        qualquer: [["ordens", "visualizar"], ["relatorios", "visualizar"], ["contratos", "visualizar"], ["desempenho", "visualizar"], ["estoque", "visualizar"]], abas: [
-          { href: "/ordens/cumprimento", modulo: "relatorios", acao: "visualizar", somenteAcao: true },
-        ] },
+      {
+        // Relatórios da operação (16/12): o SLA
+        tipo: "grupo", label: "Relatórios", icone: BarChart3, itens: [
+          // O relatório do SLA (prazo de atendimento e de execução): Relatórios › Visualizar
+          { href: "/ordens/cumprimento", icone: Timer, label: "Cumprimento de prazos", modulo: "relatorios", acao: "visualizar", somenteAcao: true },
+          // OP M2 (18/12, Edione): Conferir materiais saiu daqui; a conferência é feita dentro da OS, e o endereço antigo
+          // abre a lista de OS filtrada "OS a conferir"
+        ],
+      },
     ],
   },
 ];

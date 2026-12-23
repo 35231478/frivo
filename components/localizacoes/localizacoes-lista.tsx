@@ -2,19 +2,23 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { cn, formatarTelefone } from "@/lib/utils";
+import { FileSpreadsheet, QrCode } from "lucide-react";
+import { cn, formatarData, formatarTelefone } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
-import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
+import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { BuscaSimplesUrl, ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl, useListaUrl } from "@/components/listagem/lista-url";
+import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider, useSelecaoLinhas } from "@/components/listagem/selecao-linhas";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import type { LinhaLocalizacao } from "@/lib/localizacoes/lista-server";
 
-/** O local abre na ficha do cliente, onde ele é editado (a Geral, com os locais) */
-const hrefLocal = (l: LinhaLocalizacao) => `/clientes/${l.clienteId}?aba=enderecos`;
+const hrefLocal = (l: LinhaLocalizacao) => `/localizacoes/${l.id}`;
 
-function Topo({ total }: { total: number }) {
+interface Permissoes { exportar: boolean; etiquetas: boolean; novo: boolean }
+
+function Topo({ total, pode }: { total: number; pode: Permissoes }) {
+  const { selecionados, idsPagina } = useSelecaoLinhas();
   const { navegar, limpar, pendente } = useListaUrl();
   const sp = useSearchParams();
   const filtros: FiltroDef[] = [{
@@ -26,11 +30,19 @@ function Topo({ total }: { total: number }) {
       </label>
     ),
   }];
+  // As etiquetas são as dos equipamentos: dos locais marcados ou, sem marcar, dos desta página
+  const doQr = selecionados.size ? [...selecionados] : idsPagina;
+  const acoes: AcaoLista[] = [
+    ...(pode.etiquetas && doQr.length ? [{ id: "qr", icone: QrCode, dados: { "data-etiquetas": true } as const, href: `/qrcodes/imprimir?unidades=${doQr.join(",")}&de=/localizacoes`,
+      rotulo: selecionados.size ? `QR Code dos selecionados (${selecionados.size})` : "QR Code desta página" }] : []),
+    ...(pode.exportar && total > 0 ? [{ id: "exportar", rotulo: "Exportar para o Excel", icone: FileSpreadsheet, href: `/api/unidades/exportar?${sp.toString()}`, download: true, dados: { "data-exportar": true } as const }] : []),
+  ];
   return (
     <>
       <CabecalhoLista titulo="Localizações" total={total} carregando={pendente}
         busca={<BuscaSimplesUrl placeholder="Pesquisar localizações" rotulo="Pesquisar por local, cliente, endereço ou telefone" />}
-        filtros={<BotaoFiltros tela="localizacoes" filtros={filtros} navegar={navegar} />} />
+        filtros={<BotaoFiltros tela="localizacoes" filtros={filtros} navegar={navegar} />}
+        maisAcoes={<MaisAcoes acoes={acoes} />} novo={pode.novo && <BotaoNovo rotulo="Nova localização" href="/localizacoes/nova" dados={{ "data-nova-localizacao": true }} />} />
       <FiltrosAplicados filtros={filtros} navegar={navegar} onLimpar={limpar} />
     </>
   );
@@ -39,15 +51,17 @@ function Topo({ total }: { total: number }) {
 const Traco = () => <span className="text-ink-subtle">—</span>;
 
 /** Clientes › Localizações: um local por linha, de todos os clientes, com o endereço, o contato e os equipamentos */
-export function LocalizacoesLista({ linhas, total, pagina, porPagina, q, verEquipamentos }: {
+export function LocalizacoesLista({ linhas, total, pagina, porPagina, q, verEquipamentos, pode }: {
   linhas: LinhaLocalizacao[]; total: number; pagina: number; porPagina: number; q: string;
   /** O número de equipamentos abre a lista deles: só para quem vê Equipamentos */
   verEquipamentos: boolean;
+  pode: Permissoes;
 }) {
   return (
-    <ListaUrl chave="localizacoes" qAtual={q}>
+    <ListaUrl chave="localizacoes" qAtual={q} rota="/localizacoes">
+     <SelecaoLinhasProvider idsPagina={linhas.map((l) => l.id)}>
       <div className="space-y-3" data-pagina-localizacoes>
-        <Topo total={total} />
+        <Topo total={total} pode={pode} />
         <div className="card overflow-hidden">
           <ConteudoUrl>
             {linhas.length === 0 ? (
@@ -71,18 +85,24 @@ export function LocalizacoesLista({ linhas, total, pagina, porPagina, q, verEqui
                 </ul>
                 <TabelaProUrl tela="localizacoes" padrao="nome" atributos={{ "data-tabela-localizacoes": true }}
                   colunas={[
-                    { id: "nome", titulo: "Localização", ordenar: "nome", obrigatoria: true, minimo: 200 },
+                    { id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" },
+                    { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 200 },
+                    { id: "documento", titulo: "CPF/CNPJ", largura: 170, ordenar: "documento" },
                     { id: "cliente", titulo: "Cliente", ordenar: "cliente", minimo: 200 },
-                    { id: "endereco", titulo: "Endereço", minimo: 220, classe: "truncate" },
-                    { id: "cidade", titulo: "Cidade", largura: 170, ordenar: "cidade", classe: "truncate" },
-                    { id: "contato", titulo: "Contato", largura: 160, classe: "truncate" },
-                    { id: "telefone", titulo: "Telefone", largura: 150 },
-                    { id: "equipamentos", titulo: "Equipamentos", largura: 130, alinhar: "centro", ordenar: "equipamentos" },
+                    { id: "criadoEm", titulo: "Criado em", largura: 120, ordenar: "criadoEm" },
+                    { id: "endereco", titulo: "Endereço", oculta: true, minimo: 220, classe: "truncate" },
+                    { id: "cidade", titulo: "Cidade", oculta: true, largura: 170, ordenar: "cidade", classe: "truncate" },
+                    { id: "contato", titulo: "Contato", oculta: true, largura: 160, classe: "truncate" },
+                    { id: "telefone", titulo: "Telefone", oculta: true, largura: 150 },
+                    { id: "equipamentos", titulo: "Equipamentos", oculta: true, largura: 130, alinhar: "centro", ordenar: "equipamentos" },
                   ]}
                   linhas={linhas.map((l) => ({
                     id: l.id, href: hrefLocal(l), classe: l.ativo ? undefined : "opacity-60", atributos: { "data-localizacao": l.id },
                     titulos: { nome: l.nome, cliente: l.cliente, endereco: l.endereco ?? undefined },
                     celulas: {
+                      sel: <CheckboxSelecao id={l.id} rotulo={l.nome} />,
+                      documento: l.documento ? <span className={cn(PLANILHA.apagado, "tabular-nums")}>{l.documento}</span> : <Traco />,
+                      criadoEm: <span className={PLANILHA.data}>{formatarData(l.criadoEm)}</span>,
                       nome: (
                         <span className="flex items-center gap-2 min-w-0">
                           <Link prefetch={false} href={hrefLocal(l)} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{l.nome}</Link>
@@ -107,6 +127,7 @@ export function LocalizacoesLista({ linhas, total, pagina, porPagina, q, verEqui
           </div>
         </div>
       </div>
+     </SelecaoLinhasProvider>
     </ListaUrl>
   );
 }

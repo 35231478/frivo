@@ -6,7 +6,6 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { catalogoRelatorios, hrefManutencoes, modulosDoCatalogo, relatoriosFavoritos, relatoriosVisiveis, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
-import { voltaDoRelatorio } from "@/lib/relatorios/operacional";
 import type { Permissoes } from "@/lib/permissoes";
 
 const RAIZ = path.resolve(__dirname, "../..");
@@ -41,10 +40,7 @@ describe("O catálogo", () => {
     expect(r).toMatchObject({ nome: "Cumprimento de prazos", href: "/ordens/cumprimento?voltar=relatorios", modo: "pagina" });
     expect(r.exige).toEqual({ modulo: "relatorios", permissao: ["relatorios", "visualizar"], entrar: "ordens" });
     const pagina = ler("app/(dashboard)/ordens/cumprimento/page.tsx");
-    expect(pagina).toContain('href={voltaDoRelatorio(sp.voltar) ?? "/ordens"}');
-    expect(voltaDoRelatorio("relatorios")).toBe("/financeiro/relatorios");
-    expect(voltaDoRelatorio("operacional")).toBe("/relatorios");
-    expect(voltaDoRelatorio("outro")).toBeNull();
+    expect(pagina).toMatch(/href=\{sp\.voltar === "relatorios" \? URL_RELATORIOS : "\/ordens"\}/);
     expect(modulosDoCatalogo()).toContain("relatorios");
   });
 

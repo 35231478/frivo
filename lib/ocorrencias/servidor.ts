@@ -276,7 +276,7 @@ export async function sincronizarOcorrenciasDaOs(osId: string, empresaId: string
           const tipo = tipoDaSituacao(e.situacao);
           const abertas = await tx.pmocOcorrencia.findMany({
             where: { empresaId, ...ABERTA, equipamentoId: e.equipamentoId, tipo: { in: [...TIPOS_DO_EQUIPAMENTO] }, criadoEm: { lte: quando } },
-            orderBy: { criadoEm: "desc" }, select: { id: true, tipo: true, gravidade: true, osCorretivaId: true, orcamentoId: true },
+            orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true, tipo: true, gravidade: true, osCorretivaId: true, orcamentoId: true },
           });
           const evento = { situacaoEquipamento: e.situacao, ordemServicoId: os.id, atividadeId: a.id, usuarioId };
           if (tipo) {
@@ -502,12 +502,12 @@ export async function detalheOcorrencia(empresaId: string, id: string, tipos: Ti
     where: { id, empresaId, ...DO_A34, tipo: { in: tipos } },
     select: {
       id: true, atividadeId: true, equipamentoId: true, reincidenteDe: { select: { id: true, criadoEm: true, resolvidaEm: true } },
-      eventos: { orderBy: { criadoEm: "asc" }, select: { id: true, tipo: true, texto: true, criadoEm: true, usuarioId: true, atividadeId: true, ordemServicoId: true } },
+      eventos: { orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { id: true, tipo: true, texto: true, criadoEm: true, usuarioId: true, atividadeId: true, ordemServicoId: true } },
     },
   });
   if (!o) return null;
   const onde = ondeFotosDoProblema(empresaId, o);
-  const fotos = onde ? await prisma.fotoAtendimento.findMany({ where: onde, orderBy: { criadoEm: "desc" }, take: 12, select: { id: true, legenda: true, criadoEm: true } }) : [];
+  const fotos = onde ? await prisma.fotoAtendimento.findMany({ where: onde, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 12, select: { id: true, legenda: true, criadoEm: true } }) : [];
   const usuarios = new Map((await prisma.usuario.findMany({ where: { id: { in: o.eventos.map((e) => e.usuarioId).filter((x): x is string => !!x) } }, select: { id: true, nome: true } })).map((u) => [u.id, u.nome]));
   return {
     reincidenteDe: o.reincidenteDe ? { id: o.reincidenteDe.id, resolvidaEm: o.reincidenteDe.resolvidaEm?.toISOString() ?? null } : null,
@@ -529,7 +529,7 @@ export async function contarOcorrenciasDoSino(empresaId: string, usuarioId: stri
   const where: Prisma.PmocOcorrenciaWhereInput = { empresaId, ...ABERTA, tipo: { in: tipos }, responsaveis: { has: usuarioId } };
   const [n, ultima] = await Promise.all([
     prisma.pmocOcorrencia.count({ where }),
-    prisma.pmocOcorrencia.findFirst({ where, orderBy: { criadoEm: "desc" }, select: { id: true } }),
+    prisma.pmocOcorrencia.findFirst({ where, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true } }),
   ]);
   return { ocorrenciasComigo: n, ocorrenciaComigoId: ultima?.id ?? null };
 }

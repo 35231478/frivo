@@ -33,6 +33,8 @@ describe("D3: numeração das parcelas na renovação", () => {
   it("por mais N meses: o N que leva do fim atual ao fim novo (1 a 120); data avulsa ou para trás = null", () => {
     expect(mesesAteOFimNovo("2028-11-30", "2029-11-30")).toBe(12);
     expect(mesesAteOFimNovo("2027-01-31", "2027-02-28")).toBe(1);
+    expect(mesesAteOFimNovo("2027-02-28", "2027-03-31")).toBe(1);
+    expect(mesesAteOFimNovo("2027-02-28", "2028-02-29")).toBe(12);
     expect(mesesAteOFimNovo("2028-11-30", "2029-11-15")).toBeNull();
     expect(mesesAteOFimNovo("2028-11-30", "2028-10-31")).toBeNull();
     expect(mesesAteOFimNovo("2028-11-30", maisMeses("2028-11-30", 121))).toBeNull();

@@ -81,6 +81,5 @@ O menu continua o de 16/12. Mudou só o que a comparação pediu (linhas 1 a 5, 
 | Operações | Entrou Atividades do dia |
 | Equipes | Entrou Equipes, com a lista; montar continua na gaveta |
 | Frota | Entrou Histórico de viagens |
-| Relatórios | Página própria do operacional; Cumprimento de prazos fica dentro dela |
 
 O campo Pesquisar abre com Ctrl + K.
