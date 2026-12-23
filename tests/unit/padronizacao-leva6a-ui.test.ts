@@ -150,7 +150,7 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
       await abrirLista(permissoesTotais());
       const etiquetas = $$("[data-etiqueta-filtro]").map((e) => txt(e));
       expect(etiquetas).toEqual(expect.arrayContaining([
-        expect.stringContaining("Status: Vencido"), expect.stringContaining("Frequência: Trimestral"),
+        expect.stringContaining("Situação: Vencido"), expect.stringContaining("Frequência: Trimestral"),
         expect.stringContaining("Início da vigência: a partir de 01/01/2026"), expect.stringContaining("Valor: a partir de R$"),
         expect.stringContaining("Com os cancelados"),
       ]));
@@ -343,7 +343,7 @@ describe("Leva 6A — a edição do contrato (quem só visualiza abre a visualiz
     await abrirFicha(permissoesTotais());
     expect(botao("Salvar")).toBeTruthy();
     // o status muda pela visualização (ação, como o inativar do cliente): aqui é só a pílula
-    expect($("[title='Mudar status do contrato']")).toBeNull();
+    expect($("[title='Mudar situação do contrato']")).toBeNull();
     expect($("[data-status-contrato='ATIVO']")).toBeTruthy();
     expect($("[data-somente-leitura]")).toBeNull();
     expect($("fieldset[disabled]")).toBeNull();

@@ -31,6 +31,7 @@ import { ROTULO_MODO, ROTULO_SEM_MODO, type ModoMateriaisCampo } from "@/lib/con
 import { CONTRATO_OPCOES_ATIVAS } from "@/lib/contratos/opcoes-sem-rotina";
 import { mesesDaVigencia } from "@/lib/contratos/renovacao";
 import { contratoContaComoAtivo } from "@/lib/contratos/vigencia";
+import type { AcaoDaFicha } from "@/lib/contratos/acoes-linha";
 import { RenovarContrato, type DadosRenovacao } from "@/components/contratos/renovar-contrato";
 import { PRIORIDADES, textoDaRegra, type RegraAtendimento } from "@/lib/atendimento/prazo";
 import type { ContaResumo } from "@/lib/financeiro/conta-receber-server";
@@ -104,6 +105,8 @@ export interface ContratoVisualizacaoProps {
   vendedor: ReactNode | null;
   horarioComercial: string;
   abaInicial?: string | null;
+  /** Frente F, item 4: a ação da linha da lista que a ficha abre ao carregar (`?acao=renovar|encerrar`) */
+  acaoInicial?: AcaoDaFicha | null;
   /** Proposta 5.4: os dias de aviso do fim da vigência da empresa (a pílula fica em atenção dentro deles) */
   diasAviso: number;
   /** O Renovar (botão e faixa): null = a pessoa não edita contratos ou o contrato não se renova */
@@ -171,7 +174,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
                   {c.valorMensal != null && <> · <span className="tabular-nums" data-valor-contrato>{formatarMoeda(c.valorMensal)}</span>{passo > 1 ? ` ${textoFrequencia(passo)}` : "/mês"}</>}
                 </p>
                 <div className="flex items-center gap-1.5 flex-wrap mt-2" data-sinais-contrato>
-                  <MudarStatusContrato contratoId={c.id} status={c.status} podeMudar={p.podeEditar} podeCancelar={p.podeCancelar} atalhoPausar />
+                  <MudarStatusContrato contratoId={c.id} status={c.status} podeMudar={p.podeEditar} podeCancelar={p.podeCancelar} atalhoPausar abrirConfirmacaoDe={p.acaoInicial === "encerrar" ? "ENCERRADO" : null} />
                   <StatusPill tom={vig.tom} data-vigencia-contrato="">{vig.texto}</StatusPill>
                   {p.vendedor}
                 </div>
@@ -182,7 +185,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
               <AtalhoDocumentacao clienteId={c.cliente.id} contratoId={c.status === "ATIVO" ? c.id : null} />
               {/* CO-08 (decisão do Edione): um Renovar só. Com a faixa de vigência na tela (vencendo ou vencido), o Renovar
                   é o dela; sem a faixa, fica o botão das ações */}
-              {p.renovacao && !p.renovacao.situacao && <RenovarContrato dados={p.renovacao} variante="botao" />}
+              {p.renovacao && !p.renovacao.situacao && <RenovarContrato dados={p.renovacao} variante="botao" abrirAoCarregar={p.acaoInicial === "renovar"} />}
               {p.duplicarHref && (
                 <Link href={p.duplicarHref} data-duplicar-contrato className="btn-secondary min-h-[44px]" title="Novo contrato com os dados e os itens deste">
                   <Copy className="w-4 h-4" aria-hidden /> Duplicar
@@ -197,7 +200,7 @@ export function ContratoVisualizacao(p: ContratoVisualizacaoProps) {
           </div>
         </header>
 
-        {p.renovacao && <RenovarContrato dados={p.renovacao} variante="faixa" />}
+        {p.renovacao?.situacao && <RenovarContrato dados={p.renovacao} variante="faixa" abrirAoCarregar={p.acaoInicial === "renovar"} />}
         <AbasVisualizacao abas={abas} inicial={p.abaInicial} />
       </div>
     </div>
@@ -475,7 +478,7 @@ function PainelHistorico({ contrato: c, podeEditar, anoReajusteDesfazivel }: Con
           <p className="text-xs text-ink-muted" data-nota-aditivos>O termo aditivo assinado fica nos anexos, em “RT, ART e documentos”.</p>
         </div>
       </FormSection>
-      <FormSection title="Histórico de status" icon={<BellRing className="w-3.5 h-3.5" />}>
+      <FormSection title="Histórico de situação" icon={<BellRing className="w-3.5 h-3.5" />}>
         <HistoricoStatusContrato historico={c.historicoStatus} />
       </FormSection>
     </>
