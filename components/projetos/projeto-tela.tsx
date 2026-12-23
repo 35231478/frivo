@@ -1,5 +1,6 @@
 "use client";
 
+import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -135,7 +136,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
             {!projeto.ativo && pode("projetos", "editar") && (
               <InativarRegistro url={`/api/projetos/${projeto.id}`} modulo="projetos" acaoReativar="editar" ativo={false} nome={`${projeto.numero} — ${projeto.titulo}`} entidade="obra" feminino variante="botao" />
             )}
-            {(podeEditar || (projeto.ativo && pode("projetos", "excluir"))) && (
+            {(podeEditar || pode("projetos", "excluir")) && (
               <MenuAcoes rotulo="Mais ações da obra" largura="min-w-64" dadosGatilho={{ "data-menu-mais": "" }}
                 classeGatilho="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium"
                 gatilho={<>Mais <ChevronDown className="w-4 h-4" aria-hidden /></>}>
@@ -156,6 +157,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
                         <ItemMenu id="inativar" icone={Ban} perigo onClick={() => { fechar(); setInativando(true); }}>Inativar obra</ItemMenu>
                       </>
                     )}
+                    <ItemExcluirRegistro fechar={fechar} tipo="obra" id={projeto.id} nome={`${projeto.numero} — ${projeto.titulo}`} voltarPara="/projetos" />
                   </>
                 )}
               </MenuAcoes>

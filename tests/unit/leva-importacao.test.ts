@@ -162,9 +162,9 @@ describe("clientes (dedup por CNPJ/CPF)", () => {
       ["Bom", "39053344705", "", "", "", ""],
     ]);
     const p = await previa("clientes", arq);
-    expect(p.json.analise.resumo).toEqual({ total: 8, criar: 1, atualizar: 0, erros: 7, avisos: 0 });
+    expect(p.json.analise.resumo).toEqual({ total: 8, criar: 2, atualizar: 0, erros: 6, avisos: 0 });
     expect(statusDa(p, 2).erros).toContain("nome: obrigatório.");
-    expect(statusDa(p, 3).erros).toContain("cnpj_cpf: obrigatório.");
+    expect(statusDa(p, 3).erros).toEqual([]); // 22/12: cliente sem documento entra
     expect(statusDa(p, 4).erros[0]).toMatch(/cnpj_cpf: “11\.222\.333\/0001-82” não é um CNPJ/);
     expect(statusDa(p, 5).erros[0]).toMatch(/segmento “Aeroespacial” não existe\. Opções válidas: .*Saúde.*Residencial/);
     // Tabela inativa e tabela de outra empresa: não existem para esta importação; lista só as válidas
@@ -172,10 +172,11 @@ describe("clientes (dedup por CNPJ/CPF)", () => {
     expect(statusDa(p, 7).erros[0]).toBe("tabela_preco “Tabela da Outra” não existe. Opções válidas: Tabela VIP.");
     expect(statusDa(p, 8).erros[0]).toMatch(/email: “nao-e-email” não é um e-mail válido/);
     const c = await confirmar("clientes", arq);
-    expect(c.json).toMatchObject({ criados: 1, atualizados: 0, comErro: 7 });
-    expect(c.json.erros.map((e: any) => e.linha)).toEqual([2, 3, 4, 5, 6, 7, 8]);
+    expect(c.json).toMatchObject({ criados: 2, atualizados: 0, comErro: 6 });
+    expect(c.json.erros.map((e: any) => e.linha)).toEqual([2, 4, 5, 6, 7, 8]);
     expect(porNome("cliente", "Bom")).toBeTruthy();
-    expect(daEmpresa("cliente", "e1")).toHaveLength(2);
+    expect(porNome("cliente", "Sem documento")!.cpfCnpj ?? null).toBeNull();
+    expect(daEmpresa("cliente", "e1")).toHaveLength(3);
     // Nada de "lixo": nenhuma tabela/segmento criado
     expect(db.t.tabelaPreco).toHaveLength(3);
   });
@@ -363,7 +364,7 @@ describe("limites, cabeçalho e arquivo", () => {
   }, 30000);
 
   it("falta coluna obrigatória / planilha vazia / sem arquivo / nada válido → 400 com motivo", async () => {
-    expect((await previa("clientes", xlsx([["nome", "email"], ["A", "a@a.com"]]))).json.erro).toMatch(/Faltam colunas obrigatórias: cnpj_cpf/);
+    expect((await previa("clientes", xlsx([["cnpj_cpf", "email"], [CNPJ_A, "a@a.com"]]))).json.erro).toMatch(/Falta.*obrigatória.*nome/);
     expect((await previa("produtos", csv([["nome"]]))).json.erro).toMatch(/nenhuma linha preenchida/);
     expect((await previa("produtos", new File([""], "v.csv"))).status).toBe(400);
     const fd = new FormData(); fd.append("etapa", "previa");

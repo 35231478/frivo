@@ -10,6 +10,7 @@ import path from "node:path";
 
 const URL = process.env.PG_TESTE_URL;
 const ARQUIVO = path.resolve(__dirname, "../../prisma/sql/2027-07-03_garantia_retorno.sql");
+const CORTESIA = path.resolve(__dirname, "../../prisma/sql/2027-07-04_garantia_cortesia.sql");
 const SCHEMA = `teste_sql_garantia_${process.pid}`;
 
 function psql(args: string[]) {
@@ -19,7 +20,7 @@ function psql(args: string[]) {
   }).trim();
 }
 const sql = (q: string) => psql(["-c", q]);
-const rodar = () => psql(["-f", ARQUIVO]);
+const rodar = () => { psql(["-f", ARQUIVO]); psql(["-f", CORTESIA]); };
 
 describe.skipIf(!URL)("SQL de produção: garantia e retorno (PostgreSQL real)", () => {
   beforeAll(() => {
@@ -31,6 +32,13 @@ describe.skipIf(!URL)("SQL de produção: garantia e retorno (PostgreSQL real)",
       INSERT INTO "configuracoes" VALUES ('cfg1', 'e1');
       INSERT INTO "ordens_servico" VALUES ('os1', 'OS-1'), ('os2', 'OS-2');
       INSERT INTO "produtos" VALUES ('p1', 'Compressor');
+      CREATE TABLE "perfis_acesso" ("id" TEXT PRIMARY KEY, "tipo" TEXT NOT NULL, "permissoes" JSONB NOT NULL);
+      INSERT INTO "perfis_acesso" VALUES
+        ('adm', 'ADMINISTRADOR', '{"ordens": {"visualizar": true}}'),
+        ('sup', 'SUPERVISOR', '{"ordens": {"visualizar": true, "garantiaCortesia": false}}'),
+        ('sup2', 'SUPERVISOR', '{"ordens": {"editar": true}}'),
+        ('tec', 'TECNICO', '{"ordens": {"visualizar": true}}'),
+        ('vazio', 'ADMINISTRADOR', '{}');
     `);
     rodar();
     rodar();
@@ -46,6 +54,13 @@ describe.skipIf(!URL)("SQL de produção: garantia e retorno (PostgreSQL real)",
     expect(coluna("produtos", "garantia_fabricante_meses")).toBe("integer|YES|-");
     expect(sql(`SELECT garantia_servico_dias FROM configuracoes`)).toBe("90");
     expect(sql(`SELECT string_agg(em_garantia::text || ':' || COALESCE(garantia_de_os_id, '-'), ',' ORDER BY id) FROM ordens_servico`)).toBe("false:-,false:-");
+  });
+
+  it("cortesia: cria a coluna do motivo e liga a permissão só nos perfis Administrador e Supervisor que não a têm", () => {
+    expect(coluna("ordens_servico", "garantia_cortesia_motivo")).toBe("text|YES|-");
+    expect(sql(`SELECT string_agg(id || ':' || COALESCE(permissoes->'ordens'->>'garantiaCortesia', '-'), ',' ORDER BY id) FROM perfis_acesso`))
+      .toBe("adm:true,sup:false,sup2:true,tec:-,vazio:-");
+    expect(sql(`SELECT permissoes->'ordens'->>'editar' FROM perfis_acesso WHERE id = 'sup2'`)).toBe("true");
   });
 
   it("a chave da OS original é uma só (rodar 2x não duplica), aceita só OS existente e vira vazio se a original for apagada", () => {

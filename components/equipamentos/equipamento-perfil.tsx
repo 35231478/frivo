@@ -1,5 +1,6 @@
 "use client";
 
+import { ExcluirRegistro } from "@/components/exclusao/excluir-registro";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { cn, formatarData, formatarDataHora, LABELS_STATUS_OS } from "@/lib/utils";
@@ -249,6 +250,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
                 </Link>
               )}
               <EquipamentoAtivoBotao id={e.id} nome={titulo} ativo={e.ativo} variante="botao" />
+              <ExcluirRegistro tipo="equipamento" id={e.id} nome={titulo} variante="botao" voltarPara="/equipamentos" />
             </div>
           </div>
         </div>

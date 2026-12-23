@@ -136,6 +136,25 @@ describe.skipIf(!URL_PG)("CF-01 — campos obrigatórios do cadastro de clientes
     expect(outro.status).toBe(200);
   });
 
+  it("22/12: CPF/CNPJ não é obrigatório; vários clientes sem documento convivem; o informado é conferido e o repetido diz de quem é", async () => {
+    const a = await pedir("POST", { tipoPessoa: "FISICA", nome: "Sem Documento Um" });
+    const b = await pedir("POST", { tipoPessoa: "FISICA", nome: "Sem Documento Dois", cpfCnpj: "  " });
+    expect([a.status, b.status]).toEqual([201, 201]);
+    const gravados = await prisma.cliente.findMany({ where: { empresaId: "e1", nome: { startsWith: "Sem Documento" } } });
+    expect(gravados.map((c: any) => c.cpfCnpj)).toEqual([null, null]);
+    expect((await pedir("POST", { tipoPessoa: "FISICA", nome: "Errado", cpfCnpj: "529.982.247-24" })).status).toBe(400);
+    // Completar depois (nota ou boleto): grava; inválido e repetido são recusados
+    const [um, dois] = gravados;
+    expect((await pedir("PATCH", { cpfCnpj: "529.982.247-24" }, um.id)).status).toBe(400);
+    expect((await pedir("PATCH", { cpfCnpj: "529.982.247-25" }, um.id)).status).toBe(200);
+    const repetido = await pedir("PATCH", { cpfCnpj: "52998224725" }, dois.id);
+    expect(repetido.status).toBe(409);
+    expect(JSON.stringify(repetido.json)).toContain(um.nome);
+    const novo = await pedir("POST", { tipoPessoa: "FISICA", nome: "Terceiro", cpfCnpj: "529.982.247-25" });
+    expect(novo.status).toBe(409);
+    expect(JSON.stringify(novo.json)).toContain(um.nome);
+  });
+
   it("isolamento: a preferência de uma empresa não vale na outra", async () => {
     await preferencias("e2", { clienteEmailObrigatorio: true, clienteWhatsappObrigatorio: true, clienteTelefoneObrigatorio: true, clienteCepObrigatorio: true });
     const e1 = await pedir("POST", base());

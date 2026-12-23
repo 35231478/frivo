@@ -1,17 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Check, CheckCheck, Clock, FileText, Reply, RotateCcw, Thermometer } from "lucide-react";
+import { AlertCircle, Check, CheckCheck, Clock, FileText, Reply, RotateCcw, Thermometer, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { horaBR } from "@/lib/fuso";
 import { Citacao } from "@/components/chat/citacao";
 import { SeletorEquipamento } from "@/components/equipamento/seletor-equipamento";
 import { MOTIVO_EQUIPAMENTO, ROTULO_SEM_EQUIPAMENTO, type EquipamentoFotoTela } from "@/lib/chat/equipamento-foto";
-import { ARRASTE_RESPONDER_PX, estadoDaMensagem, podeResponder, ROTULO_ESTADO, TOQUE_LONGO_MS, type OsDoDia } from "@/lib/chat/regras";
+import { ARRASTE_RESPONDER_PX, estadoDaMensagem, podeApagar, podeResponder, ROTULO_ESTADO, TOQUE_LONGO_MS, type OsDoDia } from "@/lib/chat/regras";
 import { NOME_PAPEL, type ComentarioTela } from "@/lib/tecnico/comentarios";
 
-/** O espaço que o menu do balão precisa embaixo (três ações); menos que isso, abre para cima */
-const ALTURA_MENU_PX = 150;
+/** O espaço que o menu do balão precisa embaixo (quatro ações); menos que isso, abre para cima */
+const ALTURA_MENU_PX = 195;
 const ITEM_MENU = "flex w-full items-center gap-2 px-3 py-2 text-sm text-ink hover:bg-surface-alt touch-target";
 const ACAO = "text-xs font-semibold text-primary-700 touch-target";
 
@@ -34,7 +34,9 @@ function dicaEstado(m: ComentarioTela): string {
  * Responder (como no WhatsApp): no computador, o ícone ao passar o mouse e o menu do botão direito; no celular, arrastar
  * o balão para a direita ou o toque longo (o mesmo menu). A citação no topo do balão leva até a original.
  */
-export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder, onIrParaCitada, destacada, equipamentos, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio, onCancelar, urlFotoEquipamento }: {
+export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder, onIrParaCitada, destacada, equipamentos, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio, onCancelar, urlFotoEquipamento, onApagar }: {
+  /** Apagar a própria mensagem (até 15 minutos): pede a confirmação e devolve o erro, ou null */
+  onApagar?: (m: ComentarioTela) => Promise<string | null>;
   /**
    * N5 (app): a minha mensagem ainda "Enviando…" (na fila do aparelho) pode ser cancelada — some da conversa e da fila.
    * Se ela já estiver subindo, a tela avisa que já foi.
@@ -90,7 +92,8 @@ export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder,
   const fotoComOs = !!m.foto && !!m.os && !m.falhou && !!(m.id || m.clientId);
   const corrigir = fotoComOs && onCorrigirEquipamento && !!equipamentos?.length ? () => { setMenu(false); setAviso(null); setEscolhendo(true); } : undefined;
   const relatorio = fotoComOs && onRelatorio && !!m.id ? async () => { setMenu(false); setAviso(await onRelatorio(m, !m.foto?.noRelatorio)); } : undefined;
-  const temAcoes = !!(responder || corrigir || relatorio);
+  const apagar = onApagar && podeApagar(m) ? async () => { setMenu(false); setAviso(await onApagar(m)); } : undefined;
+  const temAcoes = !!(responder || corrigir || relatorio || apagar);
 
   // O menu fecha ao tocar fora ou com Esc
   useEffect(() => {
@@ -128,7 +131,7 @@ export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder,
 
   return (
     <li ref={raiz} className={cn("flex", m.meu ? "justify-end" : "justify-start")} data-mensagem={m.clientId ?? m.id ?? undefined} data-mensagem-id={m.id ?? undefined}
-      data-minha={m.meu || undefined} data-origem={m.origem} data-estado={estado ?? undefined} data-nova={m.novo || undefined} data-destacada={destacada || undefined}>
+      data-minha={m.meu || undefined} data-origem={m.origem} data-estado={estado ?? undefined} data-nova={m.novo || undefined} data-destacada={destacada || undefined} data-apagada={m.apagada || undefined}>
       <div className={cn("relative group flex items-center gap-1 max-w-[85%] sm:max-w-[70%]", m.meu && "flex-row-reverse")}>
       {arraste > 0 && (
         <span className="absolute -left-7 top-1/2 -translate-y-1/2 text-primary-600" style={{ opacity: Math.min(1, arraste / ARRASTE_RESPONDER_PX) }} aria-hidden data-arraste-responder>
@@ -185,7 +188,7 @@ export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder,
             onFechar={() => setEscolhendo(false)} />
         )}
         {aviso && <p className="text-xs text-atrasado" role="alert" data-aviso-balao>{aviso}</p>}
-        {m.texto && <p className="text-sm sm:text-[15px] text-ink whitespace-pre-line break-words">{m.texto}</p>}
+        {m.texto && <p className={cn("text-sm sm:text-[15px] whitespace-pre-line break-words", m.apagada ? "italic text-ink-muted" : "text-ink")}>{m.texto}</p>}
         <p className={cn("flex items-center justify-end gap-1 text-[11px]", estado === "falhou" ? "text-atrasado" : "text-ink-subtle")}>
           {estado === "falhou"
             ? <span data-falhou>{ROTULO_ESTADO.falhou}</span>
@@ -258,6 +261,11 @@ export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder,
           {relatorio && (
             <button type="button" role="menuitem" onClick={() => void relatorio()} data-menu-relatorio className={ITEM_MENU}>
               <FileText className="w-4 h-4 text-ink-muted" aria-hidden /> {m.foto?.noRelatorio ? "Tirar do relatório" : "Mostrar no relatório"}
+            </button>
+          )}
+          {apagar && (
+            <button type="button" role="menuitem" onClick={() => void apagar()} autoFocus={!responder && !corrigir} data-menu-apagar className={cn(ITEM_MENU, "text-atrasado-texto")}>
+              <Trash2 className="w-4 h-4" aria-hidden /> Excluir
             </button>
           )}
         </div>

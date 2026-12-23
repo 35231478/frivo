@@ -943,18 +943,24 @@ const contasBancarias: RegrasCadastro = {
     return itau ? "O boleto do Itaú cai nesta conta: desligue o Itaú ou troque a conta de recebimento antes de inativar." : null;
   },
   async impacto(c, empresaId) {
-    const [abertas, despesas] = await Promise.all([
+    const [abertas, despesas, contratos] = await Promise.all([
       prisma.contaReceber.count({ where: { empresaId, contaBancariaId: c.id, excluidaEm: null, status: { notIn: ["RECEBIDO", "CANCELADO", "PARCELADO", "PERDA", "RENEGOCIADO"] } } }),
       prisma.contaPagar.count({ where: { empresaId, contaBancariaId: c.id, status: { in: ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"] } } }),
+      prisma.contrato.count({ where: { empresaId, contaBancariaId: c.id, status: { notIn: ["ENCERRADO", "CANCELADO"] } } }),
     ]);
     const avisos: string[] = [];
     if (abertas) avisos.push(`Está em ${pl(abertas, "conta a receber em aberto", "contas a receber em aberto")}: seguem com esta conta (como “inativa”); só sai das próximas.`);
     if (despesas) avisos.push(`É a conta de pagamento de ${pl(despesas, "despesa em aberto", "despesas em aberto")}: seguem com ela.`);
+    if (contratos) {
+      const segue = contratos === 1 ? "segue" : "seguem";
+      avisos.push(`É a conta de recebimento de ${pl(contratos, "contrato", "contratos")}: ${segue} com ela até a troca.`);
+    }
     if (c.padrao) avisos.push("É a conta padrão: as cobranças e as despesas novas passam a vir sem conta marcada até outra virar padrão.");
     return {
       usos: [
         { rotulo: pl(abertas, "conta a receber em aberto", "contas a receber em aberto"), total: abertas },
         ...(despesas ? [{ rotulo: pl(despesas, "conta a pagar em aberto", "contas a pagar em aberto"), total: despesas }] : []),
+        ...(contratos ? [{ rotulo: pl(contratos, "contrato", "contratos"), total: contratos }] : []),
       ],
       avisos,
     };

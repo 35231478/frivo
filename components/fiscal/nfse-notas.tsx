@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
+import { CompletarCliente } from "@/components/clientes/completar-cliente";
 import { cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { formatarDocumento } from "@/lib/documento";
 import { aguardandoResposta, MAX_DISCRIMINACAO, type Pendencia } from "@/lib/nfse/nota";
@@ -54,7 +55,7 @@ interface Grupo {
 interface Previa {
   medicao: { id: string; numero: string; status: string; rotulo?: string; clienteId?: string | null }; ambiente: string; ambienteLabel: string;
   tomador: {
-    nome: string; cpfCnpj: string; email?: string | null; cep?: string | null; endereco?: string | null; numero?: string | null;
+    id: string; nome: string; cpfCnpj: string | null; tipoPessoa?: string | null; email?: string | null; cep?: string | null; endereco?: string | null; numero?: string | null;
     complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null;
     /** Frente F, item 3b: os e-mails sugeridos para receber a nota (não vão ao PlugNotas) */
     emails?: string[];
@@ -438,7 +439,8 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                 {previa.pendencias.filter((p) => p.area !== "item").map((p, i) => (
                   <li key={i} className="flex flex-wrap items-baseline gap-x-2" data-pendencia={p.area}>
                     <span className="text-atrasado-texto">• {p.texto}</span>
-                    {p.link && <a href={p.link} target="_blank" rel="noreferrer" className="text-xs text-acento hover:underline inline-flex items-center gap-1">{p.rotuloLink ?? "Corrigir"} <ExternalLink className="w-3 h-3" /></a>}
+                    {p.area === "tomador" && t ? <CompletarCliente clienteId={t.id} aoSalvar={() => void carregar()} className="text-xs text-acento hover:underline" />
+                      : p.link && <a href={p.link} target="_blank" rel="noreferrer" className="text-xs text-acento hover:underline inline-flex items-center gap-1">{p.rotuloLink ?? "Corrigir"} <ExternalLink className="w-3 h-3" /></a>}
                   </li>
                 ))}
               </ul>
@@ -477,8 +479,8 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
               {t && (
                 <BlocoNota titulo="Informações do cliente" data-bloco-nota="cliente">
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-tomador>
-                    <OpcoesNota rotulo="Tipo de pessoa" opcoes={OPCOES_PESSOA} valor={tipoDePessoa(t.cpfCnpj)} data-tipo-pessoa />
-                    <CampoNota rotulo={tipoDePessoa(t.cpfCnpj) === "FISICA" ? "CPF" : "CNPJ"} obrigatorio>{formatarDocumento(t.cpfCnpj)}</CampoNota>
+                    <OpcoesNota rotulo="Tipo de pessoa" opcoes={OPCOES_PESSOA} valor={(t.cpfCnpj ? tipoDePessoa(t.cpfCnpj) : t.tipoPessoa === "FISICA" ? "FISICA" : "JURIDICA")} data-tipo-pessoa />
+                    <CampoNota rotulo={(t.cpfCnpj ? tipoDePessoa(t.cpfCnpj) : t.tipoPessoa === "FISICA" ? "FISICA" : "JURIDICA") === "FISICA" ? "CPF" : "CNPJ"} obrigatorio>{formatarDocumento(t.cpfCnpj ?? "") || "—"}</CampoNota>
                     <CampoNota rotulo="Cliente" className="sm:col-span-2" obrigatorio data-tomador-nome>{t.nome}</CampoNota>
                     <CampoNota rotulo="CEP" obrigatorio>{t.cep}</CampoNota>
                     <CampoNota rotulo="Endereço" className="sm:col-span-2" obrigatorio>{t.endereco}</CampoNota>
