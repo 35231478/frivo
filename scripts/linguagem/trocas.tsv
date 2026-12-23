@@ -773,7 +773,7 @@ erros	Configuração inválida.	Configuração inválida. Confira os campos e te
 erros	Configuração inválida.	Configuração inválida. Confira os campos e tente de novo.	testes
 erros	Conta a pagar não encontrada.	Conta a pagar não encontrada. Atualize a página.	*
 erros	Conta bancária não encontrada	Conta bancária não encontrada. Atualize a página.	*
-erros	Conta não encontrada	Conta não encontrada. Atualize a página.	*
+erros	Conta não encontrada	Conta não encontrada. Atualize a página.	*	lib/financeiro/boleto-server.ts
 erros	Conta não encontrada (ou excluída).	Conta não encontrada ou excluída. Atualize a página.	*
 erros	Conta não encontrada (ou excluída).	Conta não encontrada ou excluída. Atualize a página.	testes
 erros	Conta não encontrada.	Conta não encontrada. Atualize a página.	*
