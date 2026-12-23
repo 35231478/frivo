@@ -230,6 +230,11 @@ export function custosDosItens(n: Pick<NotaNfe, "itens" | "totais">): Map<number
   return new Map(n.itens.map((i, k) => [i.numeroItem, Math.max(0, c(i.valorTotal) + c(i.acrescimo) + partes[k]) / 100]));
 }
 
+/** O custo completo de cada item da nota (número do item → reais), do XML. Nota sem XML legível: vazio (vale o valor do item) */
+export function custosDaNota(xml: string): Map<number, number> {
+  try { return custosDosItens(lerNfe(xml)); } catch { return new Map(); }
+}
+
 /**
  * O custo por unidade da NOTA de cada item (o que `converterItem` divide pelo fator). Item sem acréscimo nem desconto: o
  * valor unitário como veio, com as casas dele. Nota sem XML legível: vazio (quem chama usa o valor unitário).
