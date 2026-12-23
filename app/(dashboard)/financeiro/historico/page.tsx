@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
-import { lerPeriodo, periodoTela } from "@/lib/periodo";
+import { hojeBR, lerPeriodo, periodoTela } from "@/lib/periodo";
 import { lerPaginacao, paginaValida, um } from "@/lib/listagem";
 import { filtrarHistorico, ordenarHistorico } from "@/lib/financeiro/historico";
 import { historicoDaEmpresa } from "@/lib/financeiro/historico-server";
 import { HistoricoView } from "@/components/historico/historico-view";
+import { NovaNoHistorico } from "@/components/financeiro/nova-no-historico";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { tiposDoFinanceiro } from "@/lib/auditoria/trilha";
 
@@ -35,6 +36,7 @@ export default async function HistoricoFinanceiroPage({ searchParams }: { search
   return (
     <HistoricoView
       chave="historico-financeiro" comValor
+      acoes={<NovaNoHistorico podeReceber={pode(u.permissoes, "financeiro", "contasReceber", u.role)} hoje={hojeBR()} />}
       linhas={todas.slice((pagina - 1) * porPagina, pagina * porPagina)}
       periodo={periodoTela(periodo)} q={q} dir={dir}
       total={todas.length} pagina={pagina} porPagina={porPagina}

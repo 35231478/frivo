@@ -129,9 +129,11 @@ export function AlternarVisao({ visao, onTrocar }: { visao: Visao; onTrocar: (v:
  * Escolher uma sugestão: `onEscolher` (abre o registro) ou, sem ele, aplica o nome como filtro.
  * Quem chama faz o debounce do filtro da lista; as sugestões têm o próprio debounce (300 ms).
  */
-export function CampoBusca({ valor, onChange, placeholder, rotulo, sugerir, onEscolher, carregando, atalho = true }: {
+export function CampoBusca({ valor, onChange, placeholder, rotulo, sugerir, onEscolher, carregando, atalho = true, botaoLupa = false }: {
   valor: string; onChange: (v: string) => void; placeholder: string; rotulo?: string;
   sugerir?: (q: string) => Promise<Sugestao[]>; onEscolher?: (s: Sugestao) => void; carregando?: boolean; atalho?: boolean;
+  /** Como no Conta Azul: a lupa é um botão à direita do campo (a lista já filtra enquanto a pessoa digita) */
+  botaoLupa?: boolean;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const caixa = useRef<HTMLDivElement>(null);
@@ -183,7 +185,7 @@ export function CampoBusca({ valor, onChange, placeholder, rotulo, sugerir, onEs
   const aberto = focado && sugestoes.length > 0 && valor.trim().length >= 2;
   return (
     <div className="relative" ref={caixa} data-campo-busca>
-      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle pointer-events-none" />
+      {!botaoLupa && <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle pointer-events-none" />}
       <input
         ref={ref} type="search" value={valor} placeholder={placeholder} aria-label={rotulo ?? placeholder}
         role="combobox" aria-expanded={aberto} aria-autocomplete="list" autoComplete="off" data-busca
@@ -196,9 +198,16 @@ export function CampoBusca({ valor, onChange, placeholder, rotulo, sugerir, onEs
           else if (e.key === "ArrowUp") { e.preventDefault(); setDestaque((i) => Math.max(i - 1, -1)); }
           else if (e.key === "Enter" && destaque >= 0) { e.preventDefault(); escolher(sugestoes[destaque]); }
         }}
-        className="w-full bg-white border border-surface-campo rounded-lg pl-9 pr-16 py-2 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-acento focus:ring-4 focus:ring-acento/15 [&::-webkit-search-cancel-button]:hidden"
+        className={cn("w-full bg-white border border-surface-campo rounded-lg py-2 text-sm", botaoLupa ? "pl-3 pr-24" : "pl-9 pr-16",
+          "text-ink placeholder:text-ink-subtle focus:outline-none focus:border-acento focus:ring-4 focus:ring-acento/15 [&::-webkit-search-cancel-button]:hidden")}
       />
-      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+      {botaoLupa && (
+        <button type="button" onClick={() => { onChange(valor); ref.current?.focus(); }} title="Pesquisar" aria-label="Pesquisar" data-botao-lupa
+          className="absolute right-0 inset-y-0 w-10 grid place-items-center rounded-r-lg border border-surface-campo text-ink-muted hover:text-ink hover:bg-surface-alt">
+          <Search className="w-4 h-4" aria-hidden />
+        </button>
+      )}
+      <span className={cn("absolute top-1/2 -translate-y-1/2 flex items-center gap-1.5", botaoLupa ? "right-12" : "right-2.5")}>
         {carregando && <Loader2 className="w-3.5 h-3.5 text-ink-subtle animate-spin" aria-label="Buscando" />}
         {valor ? (
           <button type="button" onClick={limpar} className="text-ink-subtle hover:text-ink p-0.5" title="Limpar busca" aria-label="Limpar busca" data-limpar-busca>

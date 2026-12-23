@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
 import { situacaoDoCertificadoPem } from "@/lib/financeiro/certificado-banco";
 import type { TomStatus } from "@/components/ui/status-pill";
-import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
+import { saldosDaEmpresa, type Db } from "@/lib/financeiro/movimentos-server";
 
 export interface SituacaoBoletoConta { tom: TomStatus; texto: string; codigo: "LIGADA" | "VENCENDO" | "VENCIDO" | "ERRO" | "DESLIGADA"; causa?: string }
 
@@ -63,38 +63,47 @@ export async function dadosDasContas(empresaId: string, contas: { id: string }[]
 /** A conta que vem marcada nas cobranças e nas despesas novas (ativa); null = nenhuma escolhida */
 export { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 
-/** O motivo que impede excluir a conta (null = pode): movimento ou boleto ligado */
-export async function motivoNaoExcluirConta(empresaId: string, id: string): Promise<string | null> {
-  const [cobrancas, recebimentos, despesas, pagamentos, integ, transferencias, cartoes, extratos] = await Promise.all([
-    prisma.contaReceber.count({ where: { empresaId, contaBancariaId: id } }),
-    prisma.contaReceberRecebimento.count({ where: { empresaId, contaBancariaId: id } }),
-    prisma.contaPagar.count({ where: { empresaId, contaBancariaId: id } }),
-    prisma.pagamentoContaPagar.count({ where: { contaPagar: { empresaId }, contaBancariaId: id } }),
-    prisma.integracaoInter.count({ where: { empresaId, contaBancariaId: id } }),
+/** Onde a conta já foi usada, com a contagem de cada lugar (vazio = nunca foi usada: pode sair de vez) */
+export async function usosDaConta(empresaId: string, id: string, db: Db = prisma): Promise<string[]> {
+  const [cobrancas, recebimentos, despesas, pagamentos, transferencias, cartoes, extratos] = await Promise.all([
+    db.contaReceber.count({ where: { empresaId, contaBancariaId: id } }),
+    db.contaReceberRecebimento.count({ where: { empresaId, contaBancariaId: id } }),
+    db.contaPagar.count({ where: { empresaId, contaBancariaId: id } }),
+    db.pagamentoContaPagar.count({ where: { contaPagar: { empresaId }, contaBancariaId: id } }),
     // Também a excluída: ela fica no histórico, presa à conta
-    prisma.transferenciaConta.count({ where: { empresaId, OR: [{ contaOrigemId: id }, { contaDestinoId: id }] } }),
+    db.transferenciaConta.count({ where: { empresaId, OR: [{ contaOrigemId: id }, { contaDestinoId: id }] } }),
     // Cartão de crédito (Parte 6): a conta de onde a fatura é paga
-    prisma.contaBancaria.count({ where: { empresaId, contaPagamentoId: id } }),
+    db.contaBancaria.count({ where: { empresaId, contaPagamentoId: id } }),
     // Conciliação bancária (Parte 7): as importações de extrato nela (uma por arquivo importado)
-    prisma.extratoImportacao.count({ where: { empresaId, contaBancariaId: id } }),
+    db.extratoImportacao.count({ where: { empresaId, contaBancariaId: id } }),
   ]);
-  if (cobrancas || recebimentos || despesas || pagamentos || transferencias || cartoes || extratos) {
-    const partes = [
-      cobrancas && `${cobrancas} ${cobrancas === 1 ? "cobrança usa" : "cobranças usam"} esta conta`,
-      recebimentos && `${recebimentos} ${recebimentos === 1 ? "recebimento caiu" : "recebimentos caíram"} nela`,
-      despesas && `${despesas} ${despesas === 1 ? "despesa sai" : "despesas saem"} dela`,
-      pagamentos && `${pagamentos} ${pagamentos === 1 ? "pagamento saiu" : "pagamentos saíram"} dela`,
-      transferencias && `${transferencias} ${transferencias === 1 ? "transferência passa" : "transferências passam"} por ela`,
-      cartoes && `${cartoes} ${cartoes === 1 ? "cartão tem a fatura paga" : "cartões têm a fatura paga"} por ela`,
-      extratos && `${extratos} ${extratos === 1 ? "arquivo de extrato foi importado" : "arquivos de extrato foram importados"} nela`,
-    ].filter(Boolean) as string[];
-    const lista = partes.length > 1 ? `${partes.slice(0, -1).join(", ")} e ${partes.at(-1)}` : partes[0];
-    return `Excluir bloqueado: ${lista}. Inative para tirá-la dos lançamentos novos.`;
-  }
-  if (integ) return "Excluir bloqueado: o boleto cai nesta conta. Desligue “Emite boleto” antes.";
+  return [
+    cobrancas && `${cobrancas} ${cobrancas === 1 ? "cobrança usa" : "cobranças usam"} esta conta`,
+    recebimentos && `${recebimentos} ${recebimentos === 1 ? "recebimento caiu" : "recebimentos caíram"} nela`,
+    despesas && `${despesas} ${despesas === 1 ? "despesa sai" : "despesas saem"} dela`,
+    pagamentos && `${pagamentos} ${pagamentos === 1 ? "pagamento saiu" : "pagamentos saíram"} dela`,
+    transferencias && `${transferencias} ${transferencias === 1 ? "transferência passa" : "transferências passam"} por ela`,
+    cartoes && `${cartoes} ${cartoes === 1 ? "cartão tem a fatura paga" : "cartões têm a fatura paga"} por ela`,
+    extratos && `${extratos} ${extratos === 1 ? "arquivo de extrato foi importado" : "arquivos de extrato foram importados"} nela`,
+  ].filter((x): x is string => !!x);
+}
+
+/** O boleto ligado a esta conta (Inter ou Itaú) impede excluir: o dinheiro cairia numa conta que não existe */
+export async function bloqueioBoletoDaConta(empresaId: string, id: string, db: Db = prisma): Promise<string | null> {
+  if (await db.integracaoInter.count({ where: { empresaId, contaBancariaId: id } })) return "Excluir bloqueado: o boleto cai nesta conta. Desligue “Emite boleto” antes.";
   // O Itaú ligado com esta conta de recebimento (a conta do Inter segue a regra de cima, sem mudar)
-  if (await prisma.integracaoBancaria.count({ where: { empresaId, contaBancariaId: id, ativo: true } })) {
+  if (await db.integracaoBancaria.count({ where: { empresaId, contaBancariaId: id, ativo: true } })) {
     return "Excluir bloqueado: o boleto do Itaú cai nesta conta. Desligue o Itaú ou troque a conta de recebimento em Integrações bancárias antes.";
   }
   return null;
+}
+
+/** O motivo que impede apagar a conta de vez (null = pode): movimento ou boleto ligado */
+export async function motivoNaoExcluirConta(empresaId: string, id: string, db: Db = prisma): Promise<string | null> {
+  const partes = await usosDaConta(empresaId, id, db);
+  if (partes.length) {
+    const lista = partes.length > 1 ? `${partes.slice(0, -1).join(", ")} e ${partes.at(-1)}` : partes[0];
+    return `Excluir bloqueado: ${lista}. Inative para tirá-la dos lançamentos novos.`;
+  }
+  return bloqueioBoletoDaConta(empresaId, id, db);
 }

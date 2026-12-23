@@ -131,7 +131,7 @@ describe("As telas", () => {
 
   it("a conta que paga um cartão não se exclui", () => {
     const s = ler("lib/financeiro/contas-bancarias-server.ts");
-    expect(s).toMatch(/prisma\.contaBancaria\.count\(\{ where: \{ empresaId, contaPagamentoId: id \} \}\)/);
+    expect(s).toMatch(/db\.contaBancaria\.count\(\{ where: \{ empresaId, contaPagamentoId: id \} \}\)/);
     expect(s).toMatch(/cartão tem a fatura paga/);
   });
 
@@ -139,7 +139,7 @@ describe("As telas", () => {
     const v = ler("components/financeiro/contas-financeiras-view.tsx");
     const titulos = [...v.matchAll(/\{ id: "(\w+)", titulo: "([^"]+)"/g)].map((m) => m[2]);
     expect(titulos).toEqual(["Banco", "Nome da conta", "Tipo de conta", "Situação", "Conciliações", "Extrato bancário", "Saldo atual", "Ações"]);
-    expect(v).toMatch(/Pesquisar pelo nome da conta/);
+    expect(v).toMatch(/Pesquise pelo nome da conta/);
     expect(v).toMatch(/Nova conta financeira/);
     expect(v).toMatch(/podeVerDetalhe \? `\/financeiro\/contas-financeiras\/\$\{c\.id\}` : undefined/);
     const pg = ler("app/(dashboard)/financeiro/contas-financeiras/page.tsx");
@@ -180,12 +180,12 @@ describe("As telas", () => {
 
   it("o cadastro: os três passos, Salvar só no fim, os rótulos do Conta Azul com o nome do Frivo", () => {
     const g = ler("components/cadastros/editores/editor-conta-financeira.tsx");
-    for (const t of ["Escolha o tipo de conta", "Preencha os dados", "Informe o saldo", "Outras opções:", "Início dos lançamentos no Frivo",
+    for (const t of ["Escolha o tipo de conta", "Preencha os dados", "Informe o saldo", "Defina a forma de cadastro", "Outras opções:", "Início dos lançamentos no Frivo",
       "Saldo final da conta no dia anterior", "Use esta conta como padrão ao criar receitas e despesas.", "Agência (sem dígito)", "Conta (com dígito)",
       "Modalidade da conta", "Últimos 4 números do cartão", "Bandeira do cartão", "Emissor do cartão", "Conta padrão para pagamento", "Dia do fechamento", "Dia do vencimento"]) {
       expect(g).toContain(t);
     }
-    expect(g).toMatch(/const podeSalvar = feitos\.has\(1\) && feitos\.has\(2\) && saldoOk && !salvando;/);
+    expect(g).toMatch(/const podeSalvar = feitos\.has\(1\) && feitos\.has\(2\) && formaOk && saldoOk && !salvando;/);
     expect(g).toMatch(/limparParaTipo\(tipo, \{ \.\.\.dados\(\), saldoInicial, saldoInicialEm \}\)/);
   });
 

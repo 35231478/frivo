@@ -58,13 +58,13 @@ describe("Cadastro de conta bancária — validação", async () => {
 });
 
 describe("Contas financeiras — gaveta e tela (docs/fluxo-extrato, Parte 6)", () => {
-  it("Excluir: a lista pergunta, o servidor confere; com movimento, o motivo e a saída Inativar", () => {
+  it("Excluir: o servidor confere antes; sem uso, pergunta e apaga; com lançamentos, a janela que pede a outra conta", () => {
     // o Excluir saiu para um ajudante comum à lista e à página da conta (docs/financeiro/paridade-demais-telas.md, Parte 3)
     expect(ler("components/financeiro/contas-financeiras-view.tsx")).toMatch(/excluirContaFinanceira\(c\)/);
     const tela = ler("components/financeiro/excluir-conta-financeira.ts");
-    expect(tela).toMatch(/fetch\(`\/api\/contas-bancarias\/\$\{encodeURIComponent\(c\.id\)\}`, \{ method: "DELETE" \}\)/);
-    expect(tela).toMatch(/res\?\.status === 409 && \/Inative\/\.test\(erro\)/);
-    expect(tela).toMatch(/confirmarTexto: "Inativar"/);
+    expect(tela).toMatch(/fetch\(`\$\{base\}\/encerrar`/);
+    expect(tela).toMatch(/fetch\(base, \{ method: "DELETE" \}\)/);
+    expect(tela).toMatch(/EVENTO_ENCERRAR_CONTA/);
   });
 
   it("a gaveta: banco da lista com busca, Emite boleto só para quem configura o banco e só Inter; segredo nenhum", () => {

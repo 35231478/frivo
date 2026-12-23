@@ -17,7 +17,7 @@ import { EditorContaFinanceira, type ContaParaCartao } from "@/components/cadast
 import type { ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
 import { excluirContaFinanceira, mudarAtivoConta } from "@/components/financeiro/excluir-conta-financeira";
 import { LogoBanco } from "@/components/financeiro/logo-banco";
-import { RodapeTelaCheia, TelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
+import { TelaCheia, useTelaCheia } from "@/components/ui/tela-cheia";
 
 /** A conta (lib/financeiro/contas-financeiras-server › ContaFinanceiraTela, como item do cadastro) */
 export type ContaParaEditar = ItemCadastroTela & {
@@ -53,8 +53,7 @@ export function ContaFinanceiraEditar({ conta, contas, podeVerDetalhe, hoje }: C
 
   async function excluir() {
     const r = await excluirContaFinanceira(conta);
-    if (r === "excluida") router.push(LISTA);
-    else if (r === "inativada") router.refresh();
+    if (r) { router.push(LISTA); router.refresh(); }
   }
   async function reativar() {
     if (await mudarAtivoConta(conta, true)) router.refresh();
@@ -78,14 +77,14 @@ export function ContaFinanceiraEditar({ conta, contas, podeVerDetalhe, hoje }: C
   ];
 
   // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx): o nome na barra do título, com o tipo e o banco
-  // ao lado e Ações ▾ à direita; o X, o Voltar (no rodapé fixo) e o Esc voltam para onde a pessoa estava
+  // ao lado, Ações ▾ e Voltar à direita; o X, o Voltar e o Esc voltam para onde a pessoa estava
   return (
     <TelaCheia titulo={conta.nome} lista={LISTA} dados={{ "data-pagina-conta": conta.id }}
       aoLadoDoTitulo={<>
         <LogoBanco codigoBanco={conta.codigoBanco} banco={conta.bancoNome} semBanco={tipo === "CAIXINHA" ? "Caixinha, sem banco" : "Sem banco"} />
         <span data-tipo-conta>{tipo ? ROTULO_TIPO[tipo] : "Conta financeira"}{conta.ativo ? "" : " · inativa"}</span>
       </>}
-      acoes={
+      acoes={<>
         <MenuAcoes rotulo="Ações" largura="w-60" dadosGatilho={{ "data-acoes-conta": "pagina" }}
           classeGatilho="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink hover:bg-surface-alt transition-colors"
           gatilho={<>Ações <ChevronDown className="w-4 h-4" /></>}>
@@ -98,12 +97,9 @@ export function ContaFinanceiraEditar({ conta, contas, podeVerDetalhe, hoje }: C
             </>
           )}
         </MenuAcoes>
-      }>
-    <div className="space-y-4">
-      <RodapeTelaCheia>
         <VoltarDaTela />
-      </RodapeTelaCheia>
-
+      </>}>
+    <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-2 items-start">
         <Cartao titulo="Informações da conta" completo={!!tipo} botao="Editar informações" aoEditar={() => setEditando("dados")} dados="informacoes">
           <dl className="space-y-3">
@@ -157,10 +153,10 @@ export function ContaFinanceiraEditar({ conta, contas, podeVerDetalhe, hoje }: C
   );
 }
 
-/** O Voltar do rodapé fixo: o mesmo que o X */
+/** O Voltar, ao lado de Ações como no Conta Azul: o mesmo que o X (no celular, só o X, por falta de largura) */
 function VoltarDaTela() {
   const telaCheia = useTelaCheia();
-  return <Button type="button" variant="secondary" onClick={() => telaCheia?.voltar()} data-voltar-lista>Voltar</Button>;
+  return <Button type="button" variant="secondary" className="max-sm:hidden" onClick={() => telaCheia?.voltar()} data-voltar-lista>Voltar</Button>;
 }
 
 function Cartao({ titulo, completo, botao, aoEditar, dados, children }: {

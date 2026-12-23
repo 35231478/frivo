@@ -25,8 +25,11 @@ interface ModalProps {
    * como sempre. Usado no app do técnico (menu "Mais ações", "Detalhes" e comentários da OS).
    */
   folha?: boolean;
-  /** Ocupa a tela inteira, com o conteúdo numa coluna no meio (as configurações que o Conta Azul abre em página própria) */
-  telaCheia?: boolean;
+  /**
+   * Ocupa a tela inteira, com o conteúdo numa coluna no meio (as configurações que o Conta Azul abre em página própria).
+   * "larga": o conteúdo na largura das páginas (o cadastro em passos, que ocupa a largura toda)
+   */
+  telaCheia?: boolean | "larga";
 }
 
 /**
@@ -134,7 +137,7 @@ export function Modal({ aberto, onFechar, titulo, children, tamanho = "pequena",
           <button type="button" onClick={fechar} aria-label="Fechar" className="p-1 -mr-1 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-page relative before:absolute before:-inset-2 before:content-['']"><X className="w-5 h-5" /></button>
         </div>
         {/* Só o meio rola (sem levar a página junto). scroll-pb: o campo levado à vista fica acima do rodapé preso */}
-        <div ref={corpoRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 scroll-pt-4 scroll-pb-24" data-corpo-janela>{telaCheia ? <div className="mx-auto w-full max-w-5xl" /* largura-propria: diálogo: o conteúdo da janela em tela cheia */>{children}</div> : children}</div>
+        <div ref={corpoRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 scroll-pt-4 scroll-pb-24" data-corpo-janela>{telaCheia ? <div className={cn("mx-auto w-full", telaCheia !== "larga" && "max-w-5xl")} /* largura-propria: diálogo: o conteúdo da janela em tela cheia */>{children}</div> : children}</div>
       </div>
     </div>
   );

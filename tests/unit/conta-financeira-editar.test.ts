@@ -65,10 +65,10 @@ describe("A página da conta (Editar da lista)", () => {
     expect(lista).toMatch(/aba=pendentes/);
   });
 
-  it("Excluir com movimento oferece Inativar; Inativar e Reativar usam o cadastro padronizado", () => {
+  it("Excluir com lançamentos abre a janela que pede a outra conta; Inativar e Reativar usam o cadastro padronizado", () => {
     const ex = ler("components/financeiro/excluir-conta-financeira.ts");
     expect(ex).toMatch(/method: "DELETE"/);
-    expect(ex).toMatch(/res\?\.status === 409 && \/Inative\//);
+    expect(ex).toMatch(/if \(!situacao\.semUso\)[\s\S]*EVENTO_ENCERRAR_CONTA/);
     expect(ex).toMatch(/\/api\/cadastros\/contas-bancarias\//);
   });
 
