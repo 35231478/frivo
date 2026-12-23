@@ -288,10 +288,11 @@ describe("a leva não tocou no cálculo, na emissão nem nos vínculos", () => {
     for (const arq of arquivosIntocados) expect(ler(arq).length, arq).toBeGreaterThan(0);
   });
 
-  it("em lib/folha/server.ts só o retorno do fechamento mudou: o que é GRAVADO continua igual", () => {
+  it("em lib/folha/server.ts a foto continua montada e gravada do mesmo jeito", () => {
     const src = ler("lib/folha/server.ts");
     // a foto é montada e gravada do mesmo jeito (o teste de PostgreSQL confere o conteúdo)
-    expect(src).toContain("const { linhas } = await folhaAtual(empresaId, competencia);");
+    // Caçada (folha): os dados são lidos depois da trava do mês, na mesma transação que grava a foto
+    expect(src).toContain("const { linhas } = await lerFolha(tx, empresaId, competencia);");
     expect(src).toContain("deleteMany({ where: { empresaId, competencia } })");
     expect(src).toContain("tx.folhaSnapshot.createMany({ data })");
     // o acréscimo é só contagem devolvida para o aviso da tela
