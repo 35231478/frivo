@@ -34,7 +34,7 @@ export const URL_ORCAMENTOS_A_FAZER = `/ordens?orcamento=${FILTRO_ORCAMENTO_A_FA
 export type TomPendencia = "atrasado" | "atencao" | "acento";
 export type AreaPendencia = "operacao" | "comercial" | "financeiro" | "estoque";
 /** A chave do ícone (a tela traduz para o componente: components/alertas/icones-pendencia) */
-export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento" | "contrato" | "veiculo" | "equipamento" | "licitacao" | "retorno" | "duplicada" | "semNfse" | "rotina";
+export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio" | "documento" | "contrato" | "veiculo" | "equipamento" | "licitacao" | "retorno" | "duplicada" | "semNfse" | "rotina" | "exportacao";
 
 /** Os números que o catálogo usa (o retorno de contarSino tem todos) */
 export interface DadosPendencias {
@@ -83,6 +83,8 @@ export interface DadosPendencias {
   receitasSemNfse?: number; receitasSemNfseTotal?: number; receitaSemNfseMedicaoId?: string | null;
   /** Rotinas: as rotinas automáticas com falha na empresa e a frase da mais recente (o problema e o que fazer) */
   rotinasComFalha?: number; rotinaComFalha?: { texto: string; href: string } | null;
+  /** LGPD: exportação completa gerada por outro administrador nos últimos dias, e a frase da mais recente */
+  exportacoesCompletas?: number; exportacaoCompletaId?: string | null; exportacaoCompletaTexto?: string | null;
   foraDoNumero?: {
     contasPagarHoje: number; contasReceberHoje: number; pedidosAguardando?: number; pedidosAguardandoTotal?: number;
     /** Lacunas do Conta Azul: as contas a pagar e a receber vencidas (de qualquer data) */
@@ -474,6 +476,13 @@ export const PENDENCIAS = {
     valor: (d) => d.rotinasComFalha ?? 0,
     detalhe: (d) => d.rotinaComFalha?.texto ?? null,
     href: (d) => d.rotinaComFalha?.href ?? "/pendencias",
+  },
+  exportacoesCompletas: {
+    // LGPD: outro administrador gerou a exportação completa (salário e documentos); o detalhe diz quem e quando
+    area: "operacao", rotulo: "Backup da conta gerado", tom: "atencao", icone: "exportacao", escopo: "exportacaoCompleta",
+    valor: (d) => d.exportacoesCompletas ?? 0,
+    detalhe: (d) => d.exportacaoCompletaTexto ?? null,
+    href: () => "/configuracoes?secao=exportar-dados",
   },
   receitasSemNfse: {
     // Cobrança C5: fatura de serviço com o pedido do cliente recebido e ainda sem nota (o card "Em aberto" da central)

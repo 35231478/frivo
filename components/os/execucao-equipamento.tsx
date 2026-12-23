@@ -285,8 +285,10 @@ function Fotos({ fotos, somenteLeitura, onRemover, onAdicionar, dataAttr }: {
 }
 
 /** Um campo do formulário do tipo; grava ao sair do campo (texto) ou ao escolher (botões/lista/foto). */
-export function CampoFormulario({ campo: c, valor, somenteLeitura, onSalvar }: {
+export function CampoFormulario({ campo: c, valor, somenteLeitura, semRotulo = false, onSalvar }: {
   campo: CampoTela; valor?: { resposta: string | null; arquivoUrl: string | null }; somenteLeitura: boolean;
+  /** Quem chama já mostra o texto da pergunta (a aba Formulários da OS numera) */
+  semRotulo?: boolean;
   onSalvar: (v: { resposta?: string | null; arquivoUrl?: string | null }) => void;
 }) {
   const fotoRef = useRef<HTMLInputElement>(null);
@@ -303,10 +305,10 @@ export function CampoFormulario({ campo: c, valor, somenteLeitura, onSalvar }: {
   };
   return (
     <div className="space-y-1" data-campo-form={c.id}>
-      <label className={cn("text-sm font-medium", c.ativo ? "text-ink" : "text-ink-muted")}>
+      {!semRotulo && <label className={cn("text-sm font-medium", c.ativo ? "text-ink" : "text-ink-muted")}>
         {c.label}{c.obrigatorio && <span className="text-atrasado ml-0.5">*</span>}{!c.ativo && <span className="ml-1 text-[10px]">(removido)</span>}
-      </label>
-      {c.descricao?.trim() && <p className="text-xs text-ink-muted" data-descricao-campo>{c.descricao}</p>}
+      </label>}
+      {!semRotulo && c.descricao?.trim() && <p className="text-xs text-ink-muted" data-descricao-campo>{c.descricao}</p>}
       {c.tipo === "TEXTO_CURTO" && <Input defaultValue={v} disabled={somenteLeitura} onBlur={(e) => aoSair(e.target.value)} aria-label={c.label} />}
       {c.tipo === "TEXTO_LONGO" && <Textarea rows={2} defaultValue={v} disabled={somenteLeitura} onBlur={(e) => aoSair(e.target.value)} aria-label={c.label} />}
       {c.tipo === "NUMERO" && <CampoNumero campo={c} valor={v} somenteLeitura={somenteLeitura} onSair={aoSair} />}
@@ -314,7 +316,7 @@ export function CampoFormulario({ campo: c, valor, somenteLeitura, onSalvar }: {
       {c.tipo === "ASSINATURA" && <Input defaultValue={v} disabled={somenteLeitura} placeholder="Nome de quem assina" aria-label={c.label}
         onBlur={(e) => { if (e.target.value !== v) onSalvar({ resposta: e.target.value, arquivoUrl: e.target.value }); }} />}
       {c.tipo === "SIM_NAO" && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {respostasSimNao(c).map((op) => (
             <button key={op} type="button" disabled={somenteLeitura} aria-pressed={v === op} onClick={() => onSalvar({ resposta: op })} data-resposta-sim-nao={op}
               className={cn("px-4 py-2 rounded-lg text-sm font-medium border", v === op ? (op === ATENCAO ? "bg-atencao border-atencao text-white" : "bg-primary-600 border-primary-600 text-white") : "bg-white border-surface-border text-ink-muted")}>{op}</button>

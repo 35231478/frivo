@@ -13,16 +13,16 @@
  */
 export type SemSessao = { tipo: "api"; mensagem?: string } | { tipo: "login"; motivo: "expirou" | null };
 
-export const MSG_SESSAO_EXPIRADA_API = "Sua sessão expirou. Entre de novo: o que está no aparelho continua guardado.";
+export const MSG_SESSAO_EXPIRADA_API = "Sua sessão expirou. Entre de novo: o que está no celular continua guardado.";
 /** A API do escritório sem sessão: nada foi gravado (o formulário continua na tela com o que foi digitado) */
 export const MSG_SESSAO_EXPIRADA_ESCRITORIO = "Sessão expirada: nada foi salvo. Entre de novo para continuar.";
 /** O aviso do login quando o app do técnico perdeu a sessão */
-export const MSG_SESSAO_EXPIRADA = "Sua sessão expirou. Entre de novo: o que você fez sem sinal continua guardado no aparelho e sobe depois.";
+export const MSG_SESSAO_EXPIRADA = "Sua sessão expirou. Entre de novo: o que você fez sem sinal continua guardado no celular e sobe depois.";
 
 /** A18: o "Entrar de novo" do app (Perfil › Sincronização): o login com o motivo, voltando para o app */
 export const URL_ENTRAR_DE_NOVO = "/login?callbackUrl=%2Ftecnico&motivo=expirou";
 /** A18: o porquê ao lado do botão (nada se perde ao entrar de novo) */
-export const MSG_ENTRAR_DE_NOVO = "Nada se perde: o que está no aparelho continua guardado e sobe depois que você entrar.";
+export const MSG_ENTRAR_DE_NOVO = "Nada se perde: o que está no celular continua guardado e sobe depois que você entrar.";
 
 const doApp =(p: string) => p === "/tecnico" || p.startsWith("/tecnico/");
 

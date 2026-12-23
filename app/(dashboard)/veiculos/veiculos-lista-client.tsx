@@ -21,8 +21,8 @@ import { PLANILHA } from "@/lib/planilha";
 import { ChecklistSelo, DocumentoSelo, RevisaoSelo, VeiculoStatusSelo } from "@/components/veiculos/selos";
 import type { FiltrosVeiculos, OrdemVeiculos } from "@/lib/veiculo-listagem";
 import { VEICULO_AVISO_DIAS_PADRAO } from "@/lib/veiculos/despesas";
-import { GavetaImportacao } from "@/components/importacao/importar-planilha";
-import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/entidades";
+import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
+import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/permissoes-exportacao";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 
 export type VeiculoLinha = {
@@ -36,6 +36,7 @@ export type VeiculoLinha = {
   documento: { situacao: "vencido" | "vencendo"; nome: string; data: string } | null;
   revisao: { situacao: "vencida" | "proxima"; data: string | null; km: number | null } | null;
   checklistHoje: string | null;
+  criadoEm?: string | null;
 };
 
 interface Props {
@@ -219,9 +220,9 @@ function filtrosVeiculos({ f, tipos, navegar, diasAviso, usaChecklist }: {
     },
     {
       // Os atalhos dos indicadores (documentos, revisão, checklist)
-      id: "aviso", label: "Situação", params: ["aviso"], etiqueta: () => `Situação: ${avisos.find((a) => a.value === f.aviso)?.label ?? f.aviso}`,
+      id: "aviso", label: "Avisos", params: ["aviso"], etiqueta: () => `Avisos: ${avisos.find((a) => a.value === f.aviso)?.label ?? f.aviso}`,
       render: () => (
-        <SelectFiltro rotulo="Situação" valor={f.aviso} onChange={(v) => navegar({ aviso: v || null, ...(v && f.status === "inativo" ? { status: null } : {}) })} vazio="Todas" className={largo} opcoes={avisos} />
+        <SelectFiltro rotulo="Avisos" valor={f.aviso} onChange={(v) => navegar({ aviso: v || null, ...(v && f.status === "inativo" ? { status: null } : {}) })} vazio="Todas" className={largo} opcoes={avisos} />
       ),
     },
   ];
@@ -257,6 +258,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "combustivel", titulo: "Combustível", largura: 120, classe: "truncate", oculta: true },
   { id: "cor", titulo: "Cor", largura: 96, classe: "truncate", oculta: true },
   { id: "renavam", titulo: "RENAVAM", ordenar: "renavam", largura: 130, oculta: true },
+  { id: "km", titulo: "Quilometragem", largura: 120, alinhar: "direita", oculta: true },
   { id: "criadoEm", titulo: "Criado em", ordenar: "criadoEm", largura: 124, oculta: true },
   // 3 ícones de 28px + respiro
   { id: "acoes", titulo: "Editar", fixa: true, largura: 84, alinhar: "direita", classe: "py-0.5" },
@@ -298,7 +300,6 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, podeChecklist, barr
               : vazio,
             cor: v.cor ? <span className={PLANILHA.apagado}>{v.cor}</span> : vazio,
             renavam: v.renavam ? <span className="tabular-nums" data-renavam>{v.renavam}</span> : vazio,
-            criadoEm: <span className={PLANILHA.data}>{formatarData(v.criadoEm)}</span>,
             responsavel: v.responsavel || v.equipe ? (
               <span className="flex items-center gap-1.5 min-w-0">
                 {v.equipe && <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: v.equipe.cor }} title={v.equipe.nome} />}
@@ -307,6 +308,8 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar, podeChecklist, barr
             ) : <span className="text-ink-subtle">—</span>,
             avisos: <Avisos v={v} vazio={<span className="text-xs text-ink-subtle">—</span>} />,
             status: <VeiculoStatusSelo status={v.status} />,
+            km: v.km != null ? <span className="tabular-nums">{v.km.toLocaleString("pt-BR")} km</span> : <span className="text-ink-subtle">—</span>,
+            criadoEm: v.criadoEm ? <span className={PLANILHA.data}>{formatarData(v.criadoEm)}</span> : <span className="text-ink-subtle">—</span>,
             acoes: (
               <span className="inline-flex items-center justify-end gap-0.5" data-acoes-veiculo={v.id}>
                 {podeChecklist && v.status !== "INATIVO" && (

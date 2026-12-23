@@ -16,6 +16,7 @@ import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
 import { GraficoFluxoMensal } from "@/components/financeiro/grafico-fluxo-mensal";
 import { AlternarVisaoFluxo } from "@/components/financeiro/alternar-visao-fluxo";
+import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 
 export interface FluxoMensalViewProps {
   ano: number;
@@ -60,6 +61,7 @@ export function FluxoMensalView(p: FluxoMensalViewProps) {
   const alternar = (k: string) => setAbertos((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const tudo = () => new Set<string>(["recebimentos", "pagamentos",
     ...p.gruposRecebimento.map((g) => `recebimentos:${g.rotulo}`), ...p.gruposPagamento.map((g) => `pagamentos:${g.rotulo}`)]);
+  const quadro = useQuadroRelatorio({ titulo: `Fluxo de caixa mensal ${p.ano}`, niveis: { algumAberto: abertos.size > 0, expandir: () => setAbertos(tudo()), recolher: () => setAbertos(new Set()) } });
   const exportar = `/api/financeiro/fluxo-caixa/exportar?${new URLSearchParams({ visao: "mensal", ano: String(p.ano), ...(p.contasParam && { contas: p.contasParam }), ...(p.ver !== "ambos" && { ver: p.ver }) })}`;
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
   const campo = "h-9 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink";
@@ -104,15 +106,15 @@ export function FluxoMensalView(p: FluxoMensalViewProps) {
           </select>
         </label>
         <Button onClick={filtrar} variant={mudouFiltro ? "primary" : "secondary"} data-filtrar-relatorio><Filter className="w-4 h-4" /> Filtrar relatório</Button>
-        <a href={exportar} className={cn(botao, "sm:ml-auto")} data-exportar-mensal><Download className="w-4 h-4" /> Exportar</a>
+        <a href={exportar} download className={cn(botao, "sm:ml-auto")} data-exportar-mensal><Download className="w-4 h-4" /> Exportar</a>
       </div>
 
       <div className="card-padded">
         <GraficoFluxoMensal meses={p.meses} ver={p.ver} contasParam={p.contasParam} />
       </div>
 
-      <div className="card overflow-hidden">
-        <div className="flex items-center justify-end px-3 py-2 border-b border-surface-border">
+      <div {...quadro.cartao}>
+        <div className="max-lg:hidden flex items-center justify-end px-3 py-2 border-b border-surface-border">
           <MenuAcoes rotulo="Expandir ou recolher" largura="min-w-48" dadosGatilho={{ "data-expandir": "menu" }} classeGatilho={botao}
             gatilho={<><ChevronsUpDown className="w-4 h-4" /> Expandir/Recolher <ChevronDown className="w-4 h-4" /></>}>
             {(fechar) => (
@@ -123,11 +125,12 @@ export function FluxoMensalView(p: FluxoMensalViewProps) {
             )}
           </MenuAcoes>
         </div>
-        <div className="overflow-x-auto">
+        {quadro.barra}
+        <div {...quadro.rolagem}>
           <table className="min-w-full text-sm" data-tabela-mensal>
             <thead className="bg-surface-alt/60 text-xs text-ink-muted">
               <tr>
-                <th rowSpan={lados.length > 1 ? 2 : 1} className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 min-w-[220px]">Categoria</th>
+                <th rowSpan={lados.length > 1 ? 2 : 1} className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-36 sm:w-auto sm:min-w-[220px]">Categoria</th>
                 {colunas.map((c) => (
                   <th key={c.chave} colSpan={lados.length} className="text-center font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap" data-coluna-mes={c.chave} data-total-preso={c.chave === "total" ? "" : undefined}>{c.rotulo}</th>
                 ))}
@@ -147,17 +150,17 @@ export function FluxoMensalView(p: FluxoMensalViewProps) {
                 const porCat = (d: Omit<MesFluxo, "mes">) => (grupo === "recebimentos" ? d.recebimentosPorCategoria : d.pagamentosPorCategoria);
                 const linhaCategoria = (nome: string, recuo: string) => (
                   <tr key={`${grupo}-${nome}`} data-categoria-mensal={nome} data-grupo={grupo}>
-                    <th scope="row" className={cn("sticky left-0 z-10 bg-white text-left font-normal text-ink-muted pr-3 py-1.5 whitespace-nowrap", recuo)}>{nome}</th>
+                    <th scope="row" className={cn("sticky left-0 z-10 bg-white text-left font-normal text-ink-muted pr-3 py-1.5 sm:whitespace-nowrap max-sm:text-xs", recuo)}>{nome}</th>
                     {colunas.map((c) => celulas(porCat(c.dados)[nome] ?? { previsto: 0, realizado: 0 }, l.saida, c.chave))}
                   </tr>
                 );
                 return (
                   <Fragment key={l.chave}>
                     <tr className={cn(l.destaque ? "bg-surface-alt/40 font-semibold" : grupo ? "font-semibold" : "")} data-linha-mensal={l.chave}>
-                      <th scope="row" className={cn("sticky left-0 z-10 text-left px-3 py-2 font-[inherit] whitespace-nowrap", l.destaque ? "bg-surface-alt" : "bg-white")}>
+                      <th scope="row" className={cn("sticky left-0 z-10 text-left px-3 py-2 font-[inherit] sm:whitespace-nowrap max-sm:text-xs", l.destaque ? "bg-surface-alt" : "bg-white")}>
                         {grupo ? (
-                          <button type="button" onClick={() => alternar(grupo)} className="inline-flex items-center gap-1.5 text-ink hover:text-acento" aria-expanded={aberto} data-abrir-grupo={grupo}>
-                            {aberto ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />} {l.rotulo}
+                          <button type="button" onClick={() => alternar(grupo)} className="inline-flex items-center gap-1.5 text-left text-ink hover:text-acento" aria-expanded={aberto} data-abrir-grupo={grupo}>
+                            {aberto ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />} {l.rotulo}
                           </button>
                         ) : <span className="text-ink">{l.rotulo}</span>}
                       </th>
@@ -165,20 +168,20 @@ export function FluxoMensalView(p: FluxoMensalViewProps) {
                     </tr>
                     {/* Total › grupo do plano (3.01…, como o CA) › categoria. Plano sem grupos: as categorias direto */}
                     {grupo && aberto && gruposDe(grupo).map((g) => {
-                      if (!g.rotulo) return g.categorias.map((nome) => linhaCategoria(nome, "pl-9"));
+                      if (!g.rotulo) return g.categorias.map((nome) => linhaCategoria(nome, "pl-6 sm:pl-9"));
                       const chave = `${grupo}:${g.rotulo}`;
                       const gAberto = abertos.has(chave);
                       return (
                         <Fragment key={chave}>
                           <tr className="font-medium" data-grupo-mensal={g.rotulo} data-grupo={grupo}>
-                            <th scope="row" className="sticky left-0 z-10 bg-white text-left font-[inherit] pl-7 pr-3 py-1.5 whitespace-nowrap">
-                              <button type="button" onClick={() => alternar(chave)} className="inline-flex items-center gap-1.5 text-ink hover:text-acento" aria-expanded={gAberto} data-abrir-grupo-plano={g.rotulo}>
-                                {gAberto ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />} {g.rotulo}
+                            <th scope="row" className="sticky left-0 z-10 bg-white text-left font-[inherit] pl-5 sm:pl-7 pr-3 py-1.5 sm:whitespace-nowrap max-sm:text-xs">
+                              <button type="button" onClick={() => alternar(chave)} className="inline-flex items-center gap-1.5 text-left text-ink hover:text-acento" aria-expanded={gAberto} data-abrir-grupo-plano={g.rotulo}>
+                                {gAberto ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />} {g.rotulo}
                               </button>
                             </th>
                             {colunas.map((c) => celulas(parDoGrupo(porCat(c.dados), g), l.saida, c.chave))}
                           </tr>
-                          {gAberto && g.categorias.map((nome) => linhaCategoria(nome, "pl-[3.75rem]"))}
+                          {gAberto && g.categorias.map((nome) => linhaCategoria(nome, "pl-8 sm:pl-[3.75rem]"))}
                         </Fragment>
                       );
                     })}

@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Veículos" };
 const selectLinha = {
   id: true, placa: true, marca: true, modelo: true, ano: true, anoModelo: true, combustivel: true, cor: true, renavam: true, criadoEm: true,
   tipo: true, status: true, quilometragemAtual: true, proximaRevisaoKm: true, proximaRevisaoData: true,
-  seguroVencimento: true, atualizadoEm: true,
+  seguroVencimento: true, atualizadoEm: true, criadoEm: true,
   responsavel: { select: { nome: true } },
   equipe: { select: { nome: true, cor: true } },
 } as const;
@@ -109,6 +109,7 @@ export default async function VeiculosPage({ searchParams }: { searchParams: Pro
       renavam: v.renavam,
       criadoEm: v.criadoEm.toISOString(),
       tipo: v.tipo,
+      criadoEm: v.criadoEm.toISOString(),
       tipoLabel: TIPOS_VEICULO[v.tipo] ?? v.tipo,
       status: v.status,
       km: v.quilometragemAtual,

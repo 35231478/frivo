@@ -266,7 +266,7 @@ describe.skipIf(!URL_PG)("Exportar dados da empresa — PostgreSQL real", () => 
       expect(ms[0]).toMatchObject({ numero: "MED-A", contrato: "CT-EMPRESA-A", referencia: "03/2026", valor_total: "900,00", valor_liquido: "900,00", id_sistema: "e1-med" });
       const ns = comoObjetos(arquivos["21-nfse.csv"]);
       expect(ns).toHaveLength(1);
-      expect(ns[0]).toMatchObject({ numero: "NF-A", situacao: "Autorizada", ambiente: "Homologação (testes)", tomador: "Tomador EMPRESA-A", medicao: "MED-A", valor_servicos: "900,00", id_sistema: "e1-nf" });
+      expect(ns[0]).toMatchObject({ numero: "NF-A", situacao: "Emitida", ambiente: "Homologação (testes)", tomador: "Tomador EMPRESA-A", medicao: "MED-A", valor_servicos: "900,00", id_sistema: "e1-nf" });
     });
 
     it("o LEIA-ME: empresa, data, quem gerou e o que cada arquivo tem", () => {

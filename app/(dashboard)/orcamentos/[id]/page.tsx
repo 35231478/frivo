@@ -30,6 +30,7 @@ import { faturamentoDoOrcamento } from "@/lib/faturamento/faturar-server";
 import { faturaDoOrcamento } from "@/lib/faturamento/fatura";
 import { ContasReceberVinculadas } from "@/components/financeiro/contas-receber-vinculadas";
 import { contasVinculadas } from "@/lib/financeiro/conta-receber-server";
+import { DadosDaVendaAberta } from "@/components/orcamento/dados-da-venda";
 import { dataDaEtapa, etapaCiclo } from "@/lib/orcamentos/ciclo";
 import { marcarRespostaVista } from "@/lib/orcamentos/ciclo-server";
 import { pode } from "@/lib/permissoes";
@@ -98,7 +99,6 @@ export default async function OrcamentoDetalhePage({
   const eventos = await prisma.orcamentoEvento.findMany({
     where: { orcamentoId: id, empresaId },
     orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
-    take: 50,
     select: { id: true, tipo: true, detalhe: true, ip: true, criadoEm: true, usuario: { select: { nome: true } } },
   });
   // Acessos por local (#607, item f): o acesso do portal com que o cliente aprovou (vazio = aprovado sem login)
@@ -174,17 +174,19 @@ export default async function OrcamentoDetalhePage({
   // PC2-13: o cliente pediu ajuste pelo link e o orçamento voltou para rascunho
   const ajuste = ajusteEmAberto(orcamento.status, eventos);
 
+  const dadosDaVenda = await DadosDaVendaAberta({ orcamento });
   const geral = (
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-6" data-aba-conteudo="geral">
       <div className="space-y-6 min-w-0">
         {ajuste && <AvisoAjustePedido ajuste={ajuste} />}
         <section className="card-padded" data-dados-orcamento>
-          <h3 className="card-title mb-4">Dados do orçamento</h3>
+          <h3 className="card-title mb-4">{orcamento.dataVenda ? "Identificação" : "Dados do orçamento"}</h3>
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
             <Campo rotulo="Código"><span className="font-mono">{orcamento.codigo}</span></Campo>
             <Campo rotulo="Nome">{orcamento.nome}</Campo>
             <Campo rotulo="Situação"><PilulaEtapa etapa={etapa} desde={dataDaEtapa(orcamento, agora)} /></Campo>
-            <Campo rotulo="Validade">{orcamento.validadeEm ? formatarData(orcamento.validadeEm) : "Sem validade"}</Campo>
+            {/* A venda não vence: sem validade, o campo não aparece */}
+            {(orcamento.validadeEm || !orcamento.dataVenda) && <Campo rotulo="Validade">{orcamento.validadeEm ? formatarData(orcamento.validadeEm) : "Sem validade"}</Campo>}
             <Campo rotulo="Tipo de venda"><span data-tipo-venda-detalhe>{rotuloTipoDeVenda(orcamento.tipo)}</span></Campo>
             <Campo rotulo="Condição de pagamento"><span data-condicao-pagamento-detalhe>{rotuloCondicaoPagamento(orcamento.tipo, orcamento.parcelas)}</span></Campo>
             <Campo rotulo="Criado por">{orcamento.criadoPor.nome} · {formatarData(orcamento.criadoEm)}</Campo>
@@ -212,6 +214,8 @@ export default async function OrcamentoDetalhePage({
             </div>
           )}
         </section>
+
+        {dadosDaVenda}
 
         {obraDoOrcamento.mostrar && (
           <div className="card-padded" data-secao-gerar-obra>
@@ -249,7 +253,8 @@ export default async function OrcamentoDetalhePage({
           </Link>
         )}
         {orcamento.contratoGerado && locaisDoPlano && locaisDoPlano.length > 0 && (
-          <PlanosDaProposta contratoId={orcamento.contratoGerado.id} locais={locaisDoPlano} podeCriar={pode(u.permissoes, "pmoc", "criar", u.role)} />
+          <PlanosDaProposta contratoId={orcamento.contratoGerado.id} clienteId={orcamento.clienteId} locais={locaisDoPlano}
+            podeCriar={pode(u.permissoes, "pmoc", "criar", u.role)} podeEditar={pode(u.permissoes, "pmoc", "editar", u.role)} />
         )}
         <div className="card-padded">
           {/* Sem pedidos, uma linha só (título e Solicitar compra): nada de cartão vazio */}

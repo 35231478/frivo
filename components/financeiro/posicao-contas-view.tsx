@@ -11,9 +11,11 @@ import {
 } from "@/lib/financeiro/posicao-contas";
 import type { PeriodoTela } from "@/lib/periodo";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
+import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 
 export interface PosicaoContasViewProps {
   periodo: PeriodoTela;
@@ -37,9 +39,11 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
   const navegar = useNavegarRelatorio(URL_POSICAO);
   const qtd = p.pagina?.total ?? p.linhas.length;
   const [busca, setBusca] = useState(p.busca ?? "");
+  const quadro = useQuadroRelatorio({ titulo: TITULO_POSICAO });
   const receber = p.lado === "receber";
   const params = { lado: p.lado === p.lados[0] ? null : p.lado, busca: p.busca, ...paramsDoPeriodo(p.periodo) };
   const pessoa = rotuloPessoa(p.lado);
+  const { visiveis, rodape } = useAosPoucos(p.linhas, `${p.lado}|${p.busca ?? ""}|${p.periodo.rotulo}`);
   const cards = [
     { k: "emAberto", rotulo: "Em aberto", v: valor(p.total.emAberto), sub: `${p.total.emAbertoQtd} ${p.total.emAbertoQtd === 1 ? "conta" : "contas"}`, forte: true },
     { k: "vencido", rotulo: "Vencido", v: valor(p.total.vencido) },
@@ -80,7 +84,7 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
           {p.busca ? `Nenhum ${pessoa.toLowerCase()} com "${p.busca}" no período.` : `Nenhuma conta a ${receber ? "receber" : "pagar"} no período.`}
         </div>
       ) : (
-        <div className="card overflow-hidden" data-tabela-posicao>
+        <div {...quadro.cartao} data-tabela-posicao>
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
               Por {pessoa.toLowerCase()}
@@ -88,7 +92,8 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
             </h2>
             <span className="text-xs text-ink-muted">{qtd} {receber ? (qtd === 1 ? "cliente" : "clientes") : (qtd === 1 ? "fornecedor" : "fornecedores")}</span>
           </div>
-          <div className="overflow-x-auto">
+          {quadro.barra}
+          <div {...quadro.rolagem}>
             <table className="min-w-full text-sm">
               <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                 <tr>
@@ -104,7 +109,7 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border">
-                {p.linhas.map((l) => (
+                {(p.pagina ? p.linhas : visiveis).map((l) => (
                   <tr key={l.chave || "sem"} className="hover:bg-surface-alt/40" data-pessoa-posicao={l.chave || "sem"}>
                     <th scope="row" className={cn("sticky left-0 z-10 bg-white text-left px-3 py-2 font-medium max-sm:text-xs", l.chave ? "text-ink" : "text-ink-muted italic")}>{l.nome}</th>
                     <td className={cn(celula, "text-ink-muted")}>{l.contas}</td>
@@ -131,7 +136,7 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
               </tbody>
             </table>
           </div>
-          {p.pagina && <PaginacaoRelatorio {...p.pagina} rotulo={receber ? "clientes" : "fornecedores"} />}
+          {p.pagina ? <PaginacaoRelatorio {...p.pagina} rotulo={receber ? "clientes" : "fornecedores"} /> : rodape}
         </div>
       )}
     </div>

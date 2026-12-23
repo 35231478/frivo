@@ -31,8 +31,8 @@ function LinhaAtividade({ a }: { a: AtividadePainel }) {
           {fim && <span className="block">{`~${fim}`}</span>}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-sm text-ink truncate" data-servico>{a.tipo ?? a.titulo}</span>
-          <span className="block text-xs text-ink-muted truncate">{a.cliente} · <span className="tabular-nums">{a.numero}</span></span>
+          <span className="block text-sm text-ink sm:truncate" data-servico>{a.tipo ?? a.titulo}</span>
+          <span className="block text-xs text-ink-muted sm:truncate">{a.cliente} · <span className="tabular-nums">{a.numero}</span></span>
         </span>
         {/* O selo da situação, com a bolinha na mesma cor da barra e da contagem (como no Início do Field) */}
         <span className="self-start shrink-0 inline-flex items-center gap-1.5 rounded-full bg-surface-alt px-2 py-0.5 text-[11px] font-medium text-ink max-sm:hidden"

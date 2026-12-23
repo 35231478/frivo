@@ -82,7 +82,7 @@ export function BotaoRota({ rota, className, vertical, icone }: {
                 <Navigation className="w-5 h-5 text-primary-700" /> {a.nome}
               </a>
             ))}
-            <p className="flex justify-center pt-1"><Dica rotulo="App de rota" texto="O app escolhido fica lembrado neste aparelho. Troque em Perfil › App de rota." /></p>
+            <p className="flex justify-center pt-1"><Dica rotulo="App de rota" texto="O app escolhido fica lembrado neste celular. Troque em Perfil › App de rota." /></p>
           </div>
         </Modal>
       )}
@@ -113,7 +113,7 @@ export function RotaSemEndereco({ className, vertical, icone }: { className?: st
     <button type="button" disabled data-rota-sem-endereco
       className={cn("flex-1 inline-flex flex-col items-center justify-center gap-0.5 py-2 text-sm font-semibold text-ink-subtle touch-target", className)}>
       <span className="inline-flex items-center gap-2"><Navigation className="w-4 h-4" /> Como chegar</span>
-      <span className="text-[11px] font-normal text-ink-muted" data-aviso-sem-endereco>Sem endereço no cadastro</span>
+      <span className="text-xs font-normal text-ink-muted" data-aviso-sem-endereco>Sem endereço no cadastro</span>
     </button>
   );
 }
@@ -140,7 +140,7 @@ export function PreferenciaRota() {
   const escolhido = preferido && apps.some((a) => a.id === preferido) ? preferido : null;
   return (
     <div className="bg-white rounded-card border border-surface-border p-4 space-y-3" data-preferencia-rota>
-      <p className="text-sm text-ink-muted" id="rotulo-app-rota">App que abre em “Como chegar”, neste aparelho.</p>
+      <p className="text-sm text-ink-muted" id="rotulo-app-rota">App que abre em “Como chegar”, neste celular.</p>
       <div className={cn("grid gap-2", opcoes.length > 3 ? "grid-cols-2" : "grid-cols-3")} role="group" aria-labelledby="rotulo-app-rota">
         {opcoes.map((o) => (
           <button key={o.id ?? "perguntar"} type="button" aria-pressed={escolhido === o.id} onClick={() => gravar(o.id)} data-opcao-rota={o.id ?? "perguntar"}

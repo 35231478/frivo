@@ -33,6 +33,8 @@ import { tiposQuePodeTratar } from "@/lib/ocorrencias/regras";
 import { contarAbertas } from "@/lib/ocorrencias/servidor";
 import { avisoIbsCbsDaEmpresa } from "@/lib/nfse/ibscbs-server";
 import { AvisoIbsCbs } from "@/components/fiscal/aviso-ibscbs";
+import { encerramentoVigente } from "@/lib/encerramento/servidor";
+import { AvisoContaEncerrando } from "@/components/encerramento/aviso-conta-encerrando";
 import { iaNoTopo } from "@/lib/ia/ferramentas";
 import { estadoDaEmpresa } from "@/lib/assinatura/servidor";
 import { textoDaFaixa } from "@/lib/assinatura/regras";
@@ -70,12 +72,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const confereCadastro = pode(session.user.permissoes, "equipamentos", "editar", session.user.role);
   // Reforma tributária: o aviso fino do topo, só para quem pode preencher os Dados fiscais
   // O contador (somente leitura) tem "Fiscal" para ver as notas, mas não preenche configuração nenhuma
+  // Conta em encerramento: o administrador consulta, sem alterar nada (lib/encerramento/bloqueio)
+  const contaEncerrando = session.user.contaEncerrando === true;
   // Assinatura do Frivo em atraso depois da carência: a empresa toda fica em somente leitura (o middleware recusa as
   // gravações; aqui as telas escondem os botões de alterar, como no perfil Contador)
   const assinaturaBloqueada = session.user.assinaturaBloqueada === true;
-  const somenteLeitura = session.user.somenteLeitura === true || assinaturaBloqueada;
+  const somenteLeitura = session.user.somenteLeitura === true || assinaturaBloqueada || contaEncerrando;
   const cuidaDoFiscal = pode(session.user.permissoes, "financeiro", "fiscal", session.user.role) && !somenteLeitura;
-  const [avatarUrl, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas, alteracoesAConferir, avisoIbsCbs, assinatura] = await Promise.all([
+  const [avatarUrl, desligados, empresaNome, rotasDesligadas, ocorrenciasAbertas, alteracoesAConferir, avisoIbsCbs, encerramento, assinatura] = await Promise.all([
     fotoDoUsuarioPorEndereco(session.user.empresaId, session.user.id).catch(() => null),
     modulosDesligados(session.user.empresaId),
     nomeDaEmpresa(session.user.empresaId),
@@ -83,6 +87,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     contarAbertas(session.user.empresaId, tiposOcorrencia).catch(() => 0),
     confereCadastro ? contarAlteracoesPendentes(session.user.empresaId).catch(() => 0) : Promise.resolve(0),
     cuidaDoFiscal ? avisoIbsCbsDaEmpresa(session.user.empresaId).catch(() => false) : Promise.resolve(false),
+    contaEncerrando ? encerramentoVigente(session.user.empresaId).catch(() => null) : Promise.resolve(null),
     // A faixa da assinatura (fim do teste, atraso, somente leitura): falha de leitura não derruba a página
     // Sem a cobrança ligada (sem a chave do Asaas em produção), nenhuma faixa de assinatura
     cobrancaLigada() ? estadoDaEmpresa(session.user.empresaId).catch(() => null) : Promise.resolve(null),
@@ -125,7 +130,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <MobileShell session={sessao} avatarUrl={avatarUrl} />
           <div className="flex flex-col flex-1 min-w-0 overflow-hidden print:block print:overflow-visible">
             <Header session={sessao} avatarUrl={avatarUrl} frivoIA={frivoIA} />
-            {assinatura && textoAssinatura && <AvisoAssinatura fase={assinatura.estado.fase} texto={textoAssinatura} admin={adminDaEmpresa} cancelada={assinatura.estado.cancelada === true} />}
+            {contaEncerrando && <AvisoContaEncerrando reativarAte={encerramento?.reativarAte.toISOString() ?? null} />}
+            {!contaEncerrando && assinatura && textoAssinatura && <AvisoAssinatura fase={assinatura.estado.fase} texto={textoAssinatura} admin={adminDaEmpresa} cancelada={assinatura.estado.cancelada === true} />}
             {session.user.somenteLeitura === true && <AvisoSomenteLeitura />}
             {avisoIbsCbs && <AvisoIbsCbs />}
             <InstallBanner />

@@ -33,7 +33,11 @@ const montar = async () => {
 const botao = () => document.querySelector<HTMLButtonElement>('[data-acao="abrir-frivo-ia"]');
 const abrir = async () => {
   await act(async () => { botao()!.click(); });
-  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  // A conversa só baixa quando o painel abre: espera ela chegar
+  await vi.waitFor(async () => {
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(document.querySelector("[data-conversa-carregando]")).toBeNull();
+  }, { timeout: 30_000 });
 };
 
 describe("o ícone do Frivo IA no topo", () => {

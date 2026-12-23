@@ -4,7 +4,8 @@ import { ehFoto } from "@/lib/anexos-enviar";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { CampoCep } from "@/components/ui/campo-cep";
 import { enderecoDoCep } from "@/lib/cep";
-import { useState, useRef, useEffect, useId, KeyboardEvent, type ReactNode } from "react";
+import { useState, useRef, useEffect, KeyboardEvent, type ReactNode } from "react";
+import { useIdDoForm } from "@/components/ui/use-id-do-form";
 import { useForm, Controller } from "react-hook-form";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -87,7 +88,7 @@ type EstadoAcessoInicial = EstadoAcesso & { empresaNome?: string | null };
 export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosPessoais = true, podeFolha = false, podeAcesso = false, abaInicial, acessoInicial, podeAdmissao = false, admissao = null, cargosAdmissao = [], validadeAdmissao = 7, documentosIniciais = [], podeExcluirDocumento = false, contratoAssinado = null, podeGerarDocumento = false, podeDisciplinar = false, modelosDocumento = [], emitidosIniciais = [], assinatura, pagamento }: ColaboradorFormProps & { somenteLeitura?: boolean; verDadosPessoais?: boolean; podeFolha?: boolean; podeAcesso?: boolean; /** A aba que já abre (?aba=acesso, logo depois de cadastrar) */ abaInicial?: string; acessoInicial?: EstadoAcessoInicial; podeAdmissao?: boolean; admissao?: AdmissaoDoRh | null; cargosAdmissao?: OpcaoCargo[]; validadeAdmissao?: number; documentosIniciais?: DocumentoLinha[]; podeExcluirDocumento?: boolean; contratoAssinado?: ContratoAssinado | null; podeGerarDocumento?: boolean; podeDisciplinar?: boolean; modelosDocumento?: ModeloDaLista[]; emitidosIniciais?: EmitidoDaTela[] }) {
   const router = useRouter();
   const painel = usePainelSobreLista();
-  const idForm = useId();
+  const idForm = useIdDoForm();
   const isEditing = !!initialData;
   // EQ-08: inativar é só o botão do cabeçalho (e o Demitir). Já inativo, o Status mostra "Inativo", travado
   // (reativar também é no cabeçalho)
@@ -464,9 +465,9 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
                 <FormField label="Data de admissão" name="dataAdmissao" formato="data">
                   <Controller name="dataAdmissao" control={control} render={({ field }) => <InputData value={(field.value as string) ?? ""} onChange={field.onChange} aria-label="Data de admissão" />} />
                 </FormField>
-                <FormField label="Status" name="statusColaborador">
+                <FormField label="Situação" name="statusColaborador">
                   {/* Já inativo: o valor fica INATIVO (defaultValues) e a tela só mostra; um select travado mandaria vazio */}
-                  {jaInativo ? <Input value="Inativo" readOnly disabled aria-label="Status" data-status-inativo /> : (
+                  {jaInativo ? <Input value="Inativo" readOnly disabled aria-label="Situação" data-status-inativo /> : (
                   <Select {...register("statusColaborador")} data-status-colaborador>
                     <option value="ATIVO">Ativo</option>
                     <option value="FERIAS">Férias</option>

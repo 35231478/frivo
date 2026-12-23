@@ -5,7 +5,7 @@ import { ErroEstoque, movimentar } from "@/lib/estoque/servidor";
 import { bloqueiaSaidaSemEstoque } from "@/lib/estoque/bloqueio";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { arred, situacaoEstoque, type Situacao } from "@/lib/estoque/regras";
-import { aDevolver, faltaSeparar, pendenteDevolucao, planoSeparacao, precisaSeparar, produtosForaDaSeparacao, resumoSeparacao, situacaoDoMaterial, type EstadoSeparacao, type MaterialSeparavel, type ProdutoForaDaSeparacao, type SituacaoMaterial } from "@/lib/estoque/separacao";
+import { aDevolver, faltaPorProduto, faltaSeparar, pendenteDevolucao, planoSeparacao, precisaSeparar, produtosForaDaSeparacao, resumoSeparacao, situacaoDoMaterial, type EstadoSeparacao, type MaterialSeparavel, type ProdutoForaDaSeparacao, type SituacaoMaterial } from "@/lib/estoque/separacao";
 
 /**
  * Estoque E4.1 — separação de material da OS, lado do banco: a fila "A separar", os materiais de uma OS com o saldo
@@ -96,6 +96,8 @@ export interface OsNaFila {
   aSeparar: number; total: number; parciais: number;
   /** Os primeiros que faltam (para a lista bater o olho) */
   faltam: { descricao: string; falta: number; unidade: string }[];
+  /** Há mais produtos a separar além dos listados em `faltam` */
+  maisFaltam: boolean;
 }
 
 /**
@@ -113,20 +115,25 @@ export async function filaSeparacao(empresaId: string, escopo: Prisma.OrdemServi
     orderBy: [{ ordemServicoId: "asc" }, { ordem: "asc" }, { id: "asc" }],
   });
   const porOs = new Map<string, OsNaFila>();
+  const pendentes = new Map<string, MaterialSeparavel[]>();
   for (const m of materiais) {
     const s = paraSeparavel(m);
     const os = m.ordemServico;
     const linha = porOs.get(os.id) ?? {
       id: os.id, numero: os.numero, chamadoNumero: os.chamadoNumero, status: os.status, descricao: os.descricao, previsaoConclusao: os.previsaoConclusao, criadoEm: os.criadoEm,
-      cliente: os.cliente.nomeFantasia || os.cliente.nome, unidade: os.unidade?.nome ?? null, aSeparar: 0, total: 0, parciais: 0, faltam: [],
+      cliente: os.cliente.nomeFantasia || os.cliente.nome, unidade: os.unidade?.nome ?? null, aSeparar: 0, total: 0, parciais: 0, faltam: [], maisFaltam: false,
     };
     linha.total++;
     if (precisaSeparar(s)) {
       linha.aSeparar++;
       if (s.quantidadeSeparada > 0) linha.parciais++;
-      if (linha.faltam.length < 3) linha.faltam.push({ descricao: s.descricao, falta: faltaSeparar(s), unidade: s.unidade });
+      pendentes.set(os.id, [...(pendentes.get(os.id) ?? []), s]);
     }
     porOs.set(os.id, linha);
+  }
+  for (const [id, ms] of pendentes) {
+    const faltam = faltaPorProduto(ms);
+    Object.assign(porOs.get(id)!, { faltam: faltam.slice(0, 3), maisFaltam: faltam.length > 3 });
   }
   return [...porOs.values()].filter((o) => o.aSeparar > 0).sort((a, b) => {
     const pa = a.previsaoConclusao?.getTime() ?? Infinity, pb = b.previsaoConclusao?.getTime() ?? Infinity;

@@ -24,7 +24,7 @@ export function textoSemEquipamentoNoApp(s: SituacaoSemEquipamento): { oQueFazer
     ? `${n === 1 ? "O equipamento desta OS ainda não foi atendido" : `Os ${n} equipamentos desta OS ainda não foram atendidos`}: abra ${n === 1 ? "o equipamento" : "um deles"} e responda o checklist.`
     : !s.temEquipamentos
       ? "Esta OS precisa de um equipamento atendido para concluir."
-      : `Para concluir, vincule pelo menos 1 equipamento e responda o checklist dele: ${s.temQr ? "leia o QR Code ou escolha na lista" : "escolha na lista"} da unidade.`;
+      : `Para concluir, vincule pelo menos 1 equipamento e responda o checklist dele: ${s.temQr ? "leia o QR Code ou escolha na lista" : "escolha na lista"} do local.`;
   const saida = !s.podeJustificar
     ? "Serviço sem equipamento (visita técnica, vistoria)? Fale com o escritório: ele libera a conclusão."
     : MSG_JUSTIFICAR_SEM_SINAL;

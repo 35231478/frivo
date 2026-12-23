@@ -20,6 +20,8 @@ import { lerBytes } from "@/lib/arquivos/servidor";
 import { arquivoDaArtDoPlano } from "@/lib/arts/art-server";
 import { laudoAtual, parametrosDoBanco } from "@/lib/pmoc-laudos";
 import { diasAvisoLaudo } from "@/lib/pmoc-laudos-server";
+import { assinaturasDosPlanos } from "@/lib/pmoc-assinatura-server";
+import { cpfMascarado } from "@/lib/pmoc-assinatura";
 import { enderecoEmLinha } from "@/lib/orcamentos/proposta";
 import { pdfPeloConteudo, versaoDoConteudo } from "@/lib/pdf-pelo-conteudo";
 
@@ -48,7 +50,7 @@ export interface LinhaHistorico {
 export async function historicoDoPlano(pmocId: string, empresaId: string): Promise<LinhaHistorico[] | null> {
   const p = await prisma.pmoc.findFirst({
     where: { id: pmocId, empresaId },
-    select: { historico: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 200, select: { id: true, acao: true, detalhes: true, criadoEm: true, usuario: { select: { nome: true } } } } },
+    select: { historico: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true, acao: true, detalhes: true, criadoEm: true, usuario: { select: { nome: true } } } } },
   });
   if (!p) return null;
   // A linha que aponta para outro plano guarda o id dele nos detalhes: sai do texto e vira o link
@@ -199,6 +201,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
   const doCadastro = p.artId ? await arquivoDaArtDoPlano(p.empresaId, p.artId, p.contratoId) : null;
   const bytesArt = doCadastro ? await lerBytes(doCadastro) : p.artArquivo ? decodificarDataUrl(p.artArquivo) : null;
   const nomeArt = doCadastro ? doCadastro.nome : p.artArquivoNome;
+  const assinado = (await assinaturasDosPlanos(p.empresaId, [p.id])).get(p.id);
   return {
     pmocId: p.id, empresaId: p.empresaId, status: p.status, ativo: p.ativo,
     dados: {
@@ -212,6 +215,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
         equipamentoRotulo: l.equipamento ? [l.equipamento.patrimonio, l.equipamento.nome || `${l.equipamento.marca} ${l.equipamento.modelo}`.trim()].filter(Boolean).join(" · ") : null,
       })),
       atividades, textoPadrao: config.textoPadrao, geradoEm: agora,
+      assinaturaCliente: assinado && assinado.situacao !== "SEM" ? { situacao: assinado.situacao, nome: assinado.nome ?? "", cpf: cpfMascarado(assinado.cpf), em: assinado.em!, imagem: assinado.imagem } : null,
       laudos: locais.map(([unidadeId, local]) => {
         const l = laudoAtual(laudos.filter((x) => x.unidadeId === unidadeId));
         return { local, laudo: l ? { dataColeta: dataISO(l.dataColeta)!, laboratorio: l.laboratorio, validade: dataISO(l.validade)!, resultado: l.resultado, observacao: l.observacao, parametros: parametrosDoBanco(l.parametros) ?? undefined } : null };

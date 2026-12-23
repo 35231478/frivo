@@ -7,7 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
 import { cn, formatarData } from "@/lib/utils";
 import { Camera, ChevronRight, Eye, Pencil, QrCode, Sheet, FileUp,
-  Building2, MapPin, ShieldAlert, ShieldX, CheckCircle2, CalendarCheck, Thermometer, PowerOff, AlertTriangle,
+  Building2, MapPin, ShieldAlert, ShieldX, CheckCircle2, CalendarCheck, Thermometer, PowerOff, AlertTriangle, BookOpen,
 } from "lucide-react";
 import type { OpcaoBusca } from "@/components/ui/busca-select";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -24,7 +24,7 @@ import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AlternarVisao, CampoBusca, sugerirPorUrl, Paginacao, SelectFiltro } from "@/components/listagem/listagem-ui";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
-import { GavetaImportacao } from "@/components/importacao/importar-planilha";
+import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
@@ -38,7 +38,7 @@ export type EquipLinha = {
   tipo: string; tipoLabel: string; capacidade: string | null;
   setor: string | null; ambiente: string | null;
   garantiaAte: string | null; ativo: boolean; qrcodeId: string | null;
-  /** Colunas opcionais do Field (Colunas › Início da garantia, Cadastrado em) */
+  /** Colunas opcionais do Field (Colunas › Início da garantia, Criado em) */
   garantiaInicio?: string | null; criadoEm?: string;
   foto: string | null;
   clienteId: string; cliente: string; unidadeId: string; unidade: string;
@@ -90,6 +90,7 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
   const { pode } = usePermissoes();
   // Campo-ponte: sem o módulo QR Codes somem o atalho "Sem QR", o filtro de QR e o botão da linha
   const temQr = useModulos().tem("qrcodes");
+  const temManuais = useModulos().tem("frivoIa");
   const podeCriar = pode("equipamentos", "criar");
   const podeEditar = pode("equipamentos", "editar");
   // URL = fonte da verdade; filtros salvos e visão lista/cards (mesmo hook da listagem de Veículos)
@@ -126,6 +127,8 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
   const maisAcoes: AcaoLista[] = [
     ...(podeCriar ? [{ id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "equipamentos" } } satisfies AcaoLista] : []),
     ...(pode("equipamentos", "visualizar") ? [{ id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "/api/importacao/equipamentos/exportar", download: true, dados: { "data-exportar-equipamentos": "" } } satisfies AcaoLista] : []),
+    // Frivo IA › manuais: o PDF do manual ou a tabela de códigos por marca e modelo (o técnico consulta no app)
+    ...(temManuais ? [{ id: "manuais", rotulo: "Manuais", icone: BookOpen, href: "/equipamentos/manuais", dados: { "data-ir-manuais": "" } } satisfies AcaoLista] : []),
     ...(temQr && pode("qrcodes", "visualizar") ? [{ id: "qrcodes", rotulo: "QR Codes", icone: QrCode, href: "/qrcodes", separar: true, dados: { "data-ir-qrcodes": "" } } satisfies AcaoLista] : []),
   ];
 
@@ -328,8 +331,9 @@ const COLUNAS: ColunaPro[] = [
   { id: "garantia", titulo: "Garantia", largura: 108, ordenar: "garantia" },
   { id: "ultimo", titulo: "Últ. atend.", largura: 112, ordenar: "ultimo" },
   // As colunas do Field que o Frivo mostra sob pedido (Colunas): escondidas por padrão
-  { id: "numeroSerie", titulo: "Número de série", largura: 140, classe: "truncate", ordenar: "serie", oculta: true },
+  { id: "serie", titulo: "Número de série", largura: 140, classe: "truncate", ordenar: "serie", oculta: true },
   { id: "modelo", titulo: "Modelo", largura: 150, classe: "truncate", ordenar: "modelo", oculta: true },
+  { id: "tipo", titulo: "Tipo", largura: 130, classe: "truncate", oculta: true },
   { id: "situacao", titulo: "Situação", largura: 104, ordenar: "situacao", oculta: true },
   { id: "garantiaInicio", titulo: "Início da garantia", largura: 130, ordenar: "garantiaInicio", oculta: true },
   { id: "criadoEm", titulo: "Criado em", largura: 124, ordenar: "criadoEm", oculta: true },
@@ -388,10 +392,11 @@ function Tabela({
             ultimo: e.ultimoAtendimento
               ? <span className={PLANILHA.data} title={haQuanto(e.ultimoAtendimento) ?? undefined}>{formatarData(e.ultimoAtendimento)}</span>
               : <span className="text-ink-subtle">—</span>,
-            numeroSerie: e.numeroSerie ? <span className={PLANILHA.apagado} title={e.numeroSerie}>{e.numeroSerie}</span> : <span className="text-ink-subtle">—</span>,
+            serie: e.numeroSerie ? <span className={PLANILHA.apagado} title={e.numeroSerie}>{e.numeroSerie}</span> : <span className="text-ink-subtle">—</span>,
             modelo: e.modelo ? <span className="text-ink" title={e.modelo}>{e.modelo}</span> : <span className="text-ink-subtle">—</span>,
             // Uma situação por equipamento: a última registrada em campo (Parado, Atenção) ou Ativo e Inativo
             situacao: e.ativo && (e.situacao === "PARADO" || e.situacao === "COM_RESTRICAO") ? <SituacaoSelo situacao={e.situacao} /> : <StatusSelo ativo={e.ativo} />,
+            tipo: e.tipo || <span className="text-ink-subtle">—</span>,
             garantiaInicio: e.garantiaInicio ? <span className={PLANILHA.data}>{formatarData(e.garantiaInicio)}</span> : <span className="text-ink-subtle">—</span>,
             criadoEm: e.criadoEm ? <span className={PLANILHA.data}>{formatarData(e.criadoEm)}</span> : <span className="text-ink-subtle">—</span>,
             acoes: <AcoesLinha e={e} podeEditar={podeEditar} />,

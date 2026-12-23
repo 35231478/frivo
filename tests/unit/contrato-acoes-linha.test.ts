@@ -154,11 +154,11 @@ describe("telas ligadas", () => {
     expect(v).toContain('abrirConfirmacaoDe={p.acaoInicial === "encerrar" ? "ENCERRADO" : null}');
     expect(v.match(/abrirAoCarregar=\{p\.acaoInicial === "renovar"\}/g)?.length).toBe(2);
   });
-  it("reajustes: a seleção só do que pode ser aplicado, pela mesma rota e com o valor esperado", () => {
+  it("reajustes: aplica só o que pode dos marcados, pela mesma rota e com os valores da prévia", () => {
     const s = ler("components/contratos/reajustes-view.tsx");
-    expect(s).toContain("const marcaveis = podeDecidir ? mostradas.filter(aplicavelNoLote).map((l) => l.contratoId) : [];");
-    expect(s).toContain('body: JSON.stringify({ ano: l.aniversario.ano, acao: "APLICAR", valorEsperado: l.valorAtual })');
-    expect(s).toContain("textoConfirmacaoLote(alvo)");
+    expect(s).toContain("const lote = linhasDoLote(mostradas, selecionados);");
+    expect(s).toContain('body: JSON.stringify({ ano: l.aniversario.ano, acao: "APLICAR", valorEsperado: l.valorAtual, valorNovoEsperado: l.valorNovo })');
+    expect(s).toContain("textoConfirmacaoLote(alvo, marcados.length - alvo.length)");
     expect(s).toContain("data-aplicar-lote");
   });
 });

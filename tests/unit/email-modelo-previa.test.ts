@@ -21,8 +21,8 @@ describe("prévia dos modelos de e-mail", () => {
   });
 
   it("o editor mostra o assunto resolvido acima da prévia", () => {
-    const src = readFileSync("components/config/email-templates-client.tsx", "utf8");
+    const src = readFileSync("components/config/editor-modelo-email.tsx", "utf8");
     expect(src).toContain("data-previa-assunto");
-    expect(src).toMatch(/substituirVariaveis\(assunto, amostra\)/);
+    expect(src).toMatch(/substituirVariaveis\(assunto, exemplos\)/);
   });
 });
