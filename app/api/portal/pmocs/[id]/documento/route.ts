@@ -1,18 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { gerarDocumento, respostaPdf } from "@/lib/pmoc-documento-server";
-import { ondePlanoDoPortal } from "@/lib/pmoc-portal-server";
+import { ondeDocumentoDoPortal } from "@/lib/pmoc-portal-server";
 import { guardaPortalDocumentos } from "@/lib/pmoc-portal-rotas";
 
 /**
  * GET — PMOC PR C (C1): o documento do plano (PDF, gerado na hora) para o cliente no portal. Só o plano PUBLICADO e
  * ativo do cliente da sessão; o de outro cliente, o rascunho e o inativo dão 404. ?inline=1 abre no navegador.
+ * D-21: o Usuário de local abre também o plano de outro local que cobre equipamentos do local dele.
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const g = await guardaPortalDocumentos();
   if (g.resposta) return g.resposta;
   const { id } = await params;
-  const p = await prisma.pmoc.findFirst({ where: { id, ...ondePlanoDoPortal(g.empresaId, g.clienteId, new Date(), g.locais) }, select: { id: true } });
+  const p = await prisma.pmoc.findFirst({ where: { id, ...ondeDocumentoDoPortal(g.empresaId, g.clienteId, new Date(), g.locais) }, select: { id: true } });
   if (!p) return NextResponse.json({ erro: "Plano não encontrado." }, { status: 404 });
   const pdf = await gerarDocumento({ id: p.id, empresaId: g.empresaId }, new Date(), req.nextUrl.origin); // os números de OS abrem o relatório delas
   if (!pdf) return NextResponse.json({ erro: "Plano não encontrado." }, { status: 404 });

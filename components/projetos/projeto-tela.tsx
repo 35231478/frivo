@@ -41,6 +41,8 @@ import type { OrcadoRealizado } from "@/lib/projetos/orcado-realizado";
 import { AvisosCustoCartao, OrcadoRealizadoCartao, type AvisosCustoObra } from "@/components/projetos/orcado-realizado";
 import type { FinanceiroMedicoes } from "@/lib/projetos/medicao-financeiro-server";
 import { CancelarFuturas, ProjetoOs } from "@/components/projetos/projeto-os";
+import { CaixaOsFuturas, textoCancelarFuturas, useContagemFuturas } from "@/components/ui/caixa-os-futuras";
+import { cancelarFuturasDaObra, urlFuturasDaObra } from "@/components/projetos/futuras-da-obra";
 import { ProjetoMateriais } from "@/components/projetos/projeto-materiais";
 import { MedicoesAntigasObra } from "@/components/projetos/medicoes-antigas";
 import type { MedicaoAntigaDaObra } from "@/lib/projetos/medicao-antiga-server";
@@ -220,8 +222,9 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
       )}
       {mudarPara && <MudarSituacao projeto={projeto} para={mudarPara} onFechar={() => setMudarPara(null)}
         aoMudar={(para, motivo) => {
-          // Pausar ou cancelar a obra: as OS futuras que ainda não começaram podem sair da agenda (o impacto antes)
-          if ((para === "PAUSADO" || para === "CANCELADO") && futuras > 0 && pode("ordens", "excluir")) setCancelarFuturas(`Obra ${projeto.numero} ${para === "PAUSADO" ? "pausada" : "cancelada"}: ${motivo}`);
+          // Pausar a obra: as OS futuras que ainda não começaram podem sair da agenda (o impacto antes).
+          // Cancelar pergunta na própria janela, com a caixa marcada (D-22).
+          if (para === "PAUSADO" && futuras > 0 && pode("ordens", "excluir")) setCancelarFuturas(`Obra ${projeto.numero} pausada: ${motivo}`);
         }} />}
       {cancelarFuturas !== null && <CancelarFuturas projeto={projeto} motivoSugerido={cancelarFuturas} onFechar={() => setCancelarFuturas(null)} />}
       {ajustando && <AjustarAvanco projeto={projeto} onFechar={() => setAjustando(false)} />}
@@ -396,6 +399,10 @@ function MudarSituacao({ projeto, para, onFechar, aoMudar }: { projeto: Projeto;
   const erros = useErrosDoFormulario();
   const pedeMotivo = SITUACOES_COM_MOTIVO.includes(para);
   const titulo = `${rotuloTransicao(projeto.situacao, para)}?`;
+  // D-22: cancelar a obra pergunta, com a caixa marcada, se as OS futuras não iniciadas saem da agenda
+  const encerra = para === "CANCELADO" || para === "ENTREGUE";
+  const nFuturas = useContagemFuturas(encerra ? urlFuturasDaObra(projeto.id) : null);
+  const [cancelarOs, setCancelarOs] = useState(true);
 
   async function confirmar() {
     if (pedeMotivo && !erros.validar(motivo.trim() ? {} : { motivo: MSG_MOTIVO_OBRIGATORIO })) return;
@@ -404,7 +411,11 @@ function MudarSituacao({ projeto, para, onFechar, aoMudar }: { projeto: Projeto;
       const res = await fetch(`/api/projetos/${projeto.id}/situacao`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ situacao: para, motivo: motivo.trim() || null }) });
       const d = await res.json().catch(() => null);
       if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível mudar a situação."); return; }
-      toast(`Obra ${LABEL_SITUACAO[para].toLowerCase()}.`);
+      if (encerra && nFuturas && cancelarOs) {
+        const rotulo = para === "CANCELADO" ? "cancelada" : "entregue";
+        const r = await cancelarFuturasDaObra(projeto.id, `Obra ${projeto.numero} ${rotulo}${motivo.trim() ? `: ${motivo.trim()}` : "."}`);
+        toast(`Obra ${rotulo}. ${r.texto}`, r.ok ? "sucesso" : "erro");
+      } else toast(`Obra ${LABEL_SITUACAO[para].toLowerCase()}.`);
       onFechar(); router.refresh();
       aoMudar?.(para, motivo.trim());
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
@@ -419,6 +430,7 @@ function MudarSituacao({ projeto, para, onFechar, aoMudar }: { projeto: Projeto;
           <FormField label="Motivo" required={pedeMotivo} name="motivo">
             <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={1000} placeholder={pedeMotivo ? "" : "Opcional"} data-motivo-situacao-campo />
           </FormField>
+          <CaixaOsFuturas id={para === "CANCELADO" ? "cancelar-obra" : "entregar-obra"} n={nFuturas} marcado={cancelarOs} onChange={setCancelarOs} texto={textoCancelarFuturas} detalhe="Saem da Agenda, do app e do portal." />
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onFechar}>Voltar</Button>
             <Button variant={para === "CANCELADO" ? "danger" : "primary"} onClick={confirmar} loading={salvando} data-confirmar-situacao>{rotuloTransicao(projeto.situacao, para)}</Button>
