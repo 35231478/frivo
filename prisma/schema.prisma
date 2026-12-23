@@ -31,6 +31,8 @@ enum Role {
 enum TipoPessoa {
   FISICA
   JURIDICA
+  /// Frente F, item 5: cadastro estrangeiro (documento livre no cpfCnpj, país em `pais`)
+  ESTRANGEIRA
 }
 
 enum TipoTecnico {
@@ -574,6 +576,7 @@ model Empresa {
   folhaSnapshots          FolhaSnapshot[]
   folhaLancamentos        FolhaLancamento[]
   issMunicipios           IssMunicipio[]
+  servicoMunicipios       ServicoMunicipio[]
   veiculos                Veiculo[]
   equipes                 Equipe[]
   checklistTemplates      ChecklistTemplate[]
@@ -613,6 +616,9 @@ model Empresa {
   formTypeMappings        FormTypeMapping[]
 
   configuracao    Configuracao?
+  assinaturaFrivo AssinaturaFrivo?
+  cuponsFrivoUsados CupomFrivoUso[]
+  eventosAssinaturaFrivo AssinaturaFrivoEvento[]
   /// Frivo IA, Fase 6: os níveis de autonomia por tipo de ação (lib/ia/autonomia)
   iaAutonomias    IaAutonomia[]
   integracaoInter IntegracaoInter?
@@ -1769,7 +1775,7 @@ model Cliente {
   tipoPessoa                 TipoPessoa       @default(JURIDICA) @map("tipo_pessoa")
   nome                       String
   nomeFantasia               String?          @map("nome_fantasia")
-  cpfCnpj                    String           @map("cpf_cnpj")
+  cpfCnpj                    String?          @map("cpf_cnpj")
   inscricaoEstadual          String?          @map("inscricao_estadual")
   // Informações fiscais (alimentam o tomador da NFS-e e, no futuro, o destinatário da NF de produto)
   optanteSimples             Boolean?         @map("optante_simples")
@@ -1825,6 +1831,14 @@ model Cliente {
   boletoUnicoMensal    Boolean            @default(false) @map("boleto_unico_mensal")
   emailsFaturamento    String[]           @map("emails_faturamento")
   whatsappFaturamento  String?            @map("whatsapp_faturamento")
+
+  /// Cadastro único (Frente F, item 5): o perfil Transportadora. O perfil Fornecedor é o fornecedor ligado (`fornecedor`)
+  /// Tela única (22/12): a etiqueta Cliente. Desmarcar só muda esta coluna. SQL: 2027-07-01_cadastro_unico_perfil_cliente
+  perfilCliente        Boolean            @default(true) @map("perfil_cliente")
+  /// Sem uso na tela desde 22/12 (o Edione tirou a Transportadora); fica no banco
+  perfilTransportadora Boolean            @default(false) @map("perfil_transportadora")
+  /// O país do cadastro estrangeiro (tipoPessoa ESTRANGEIRA)
+  pais                 String?
 
   // Preferências de e-mail
   emailReceberBoletos      Boolean  @default(true) @map("email_receber_boletos")
@@ -1888,6 +1902,8 @@ model Cliente {
   /// Retorno programado: as próximas manutenções combinadas (aviso, não OS)
   retornosProgramados RetornoProgramado[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
+  /// Cadastro único (Frente F, item 5): o fornecedor do mesmo cadastro (perfil Fornecedor)
+  fornecedor Fornecedor?
 
   /// Acessos por local (#607, item f): o Usuário de local aprova o orçamento do local dele pelo portal. Desligado =
   /// só o Administrador (e quem não tem papel) aprova; o link público do orçamento continua valendo para quem o tem.
@@ -2766,6 +2782,8 @@ model Servico {
   materiais         ServicoMaterial[]
   /// Leva campo (item 16): material padrão POR EQUIPAMENTO no app (pode variar pela capacidade). Vazio = o app não sugere
   materiaisEquipamento ServicoMaterialEquipamento[]
+  /// Impostos por cidade de prestação (Frente F, item 7): a regra de ISS deste serviço numa cidade. Vazio = como sempre
+  municipios        ServicoMunicipio[]
 
   @@unique([empresaId, codigo])
   @@index([tabelaExclusivaId])
@@ -6581,6 +6599,10 @@ model Fornecedor {
   /// Padrões aprendidos na nota de compra (E2.1): a próxima nota deste fornecedor já vem com eles
   categoriaPadraoId   String?  @map("categoria_padrao_id")
   centroCustoPadraoId String?  @map("centro_custo_padrao_id")
+  /// Cadastro único (Frente F, item 5): o cliente do mesmo cadastro (perfil Fornecedor dele). Apagar o cliente desliga
+  clienteId           String?  @unique @map("cliente_id")
+  /// Tela única (22/12): a etiqueta Fornecedor. Desmarcar só muda esta coluna (a ligação e as contas ficam)
+  perfilFornecedor    Boolean  @default(true) @map("perfil_fornecedor")
   ativo               Boolean  @default(true)
   criadoEm            DateTime @default(now()) @map("criado_em")
   atualizadoEm        DateTime @updatedAt @map("atualizado_em")
@@ -6588,6 +6610,7 @@ model Fornecedor {
   empresa           Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   categoriaPadrao   CategoriaFinanceira?      @relation(fields: [categoriaPadraoId], references: [id], onDelete: SetNull)
   centroCustoPadrao CentroCusto?              @relation(fields: [centroCustoPadraoId], references: [id], onDelete: SetNull)
+  cliente           Cliente?                  @relation(fields: [clienteId], references: [id], onDelete: SetNull)
   contasPagar       ContaPagar[]
   recorrenciasPagar ContaPagarRecorrencia[]
   notasCompra       NotaCompra[]
@@ -10477,6 +10500,204 @@ model EmpresaEvento {
   @@map("empresa_eventos")
 }
 
+/// Assinatura do Frivo (o Frivo cobrando as empresas pelo Asaas): os planos que o dono do Frivo configura (no máximo 2;
+/// valor nulo = "a definir", ainda não contratável). Valor em centavos, por mês.
+model PlanoFrivo {
+  id            String   @id @default(cuid())
+  ordem         Int      @unique
+  nome          String
+  valorCentavos Int?     @map("valor_centavos")
+  diasTeste     Int      @default(0) @map("dias_teste")
+  ativo         Boolean  @default(true)
+  /// O que o plano inclui, em uma frase (aparece no cartão do plano)
+  descricao     String?
+  /// Técnicos ativos (equipe de campo) e usuários de escritório ativos; null = sem limite (ou a preencher)
+  limiteTecnicos           Int?    @map("limite_tecnicos")
+  limiteUsuariosEscritorio Int?    @map("limite_usuarios_escritorio")
+  /// Recursos que só existem em alguns planos
+  frivoIa       Boolean  @default(false) @map("frivo_ia")
+  licitacoes    Boolean  @default(false)
+  /// Usos da Frivo IA durante o teste grátis; null = sem limite
+  limiteIaTeste Int?     @map("limite_ia_teste")
+  criadoEm      DateTime @default(now()) @map("criado_em")
+  atualizadoEm  DateTime @updatedAt @map("atualizado_em")
+
+  assinaturas AssinaturaFrivo[]
+  cupons      CupomFrivo[]
+
+  @@map("planos_frivo")
+}
+
+/// A assinatura de uma empresa (uma por empresa). Sem registro = sem assinatura (uso livre, como antes). Situação:
+/// TESTE, ATIVA ou ISENTA. O atraso não é gravado: sai das cobranças em aberto (lib/assinatura/regras › estadoDoAcesso).
+model AssinaturaFrivo {
+  id                String    @id @default(cuid())
+  empresaId         String    @unique @map("empresa_id")
+  planoId           String?   @map("plano_id")
+  situacao          String    @default("TESTE")
+  testeAte          DateTime? @map("teste_ate")
+  formaPagamento    String?   @map("forma_pagamento")
+  valorCentavos     Int?      @map("valor_centavos")
+  asaasClienteId    String?   @map("asaas_cliente_id")
+  asaasAssinaturaId String?   @unique @map("asaas_assinatura_id")
+  assinandoEm       DateTime? @map("assinando_em")
+  primeiroPagamentoEm DateTime? @map("primeiro_pagamento_em")
+  /// Avisos do fim do teste já mandados por e-mail (os dias que faltavam: 7, 3, 1), para não repetir
+  avisosTeste         Int[]     @default([]) @map("avisos_teste")
+  /// Cupom em uso (um por assinatura). Os termos ficam no uso (cupons_frivo_usos): mudar o cupom não muda quem já usou
+  cupomId             String?   @map("cupom_id")
+  /// O preço cheio contratado (sem o desconto do cupom); valorCentavos é o que o Asaas cobra agora
+  valorCheioCentavos  Int?      @map("valor_cheio_centavos")
+  /// Vencimento da 1ª fatura com o preço cheio (o desconto vale nas faturas que vencem antes). null = sem fim
+  descontoAte         DateTime? @map("desconto_ate") @db.Date
+  /// Quando o aviso do fim do desconto saiu (e-mail e tela), 7 dias antes da 1ª fatura com o preço cheio
+  descontoAvisadoEm   DateTime? @map("desconto_avisado_em")
+  /// Quando o valor da assinatura no Asaas voltou ao preço cheio
+  descontoEncerradoEm DateTime? @map("desconto_encerrado_em")
+  /// O 1º dia do teste grátis (os dias grátis do cupom contam daqui: "60 dias no total")
+  testeDesde          DateTime? @map("teste_desde") @db.Date
+  /// Até quando vale o preço garantido pelo cupom (informativo: o preço de quem assinou já não muda)
+  precoGarantidoAte   DateTime? @map("preco_garantido_ate") @db.Date
+  /// Reajuste agendado pelo dono: o novo preço cheio e o vencimento da 1ª fatura com ele. Nada muda sozinho no fim da
+  /// garantia: o preço só muda por aqui, com aviso por e-mail 30 dias antes
+  reajusteCentavos    Int?      @map("reajuste_centavos")
+  reajusteEm          DateTime? @map("reajuste_em") @db.Date
+  /// Quando o aviso do reajuste saiu (e-mail aos administradores, 30 dias antes)
+  reajusteAvisadoEm   DateTime? @map("reajuste_avisado_em")
+  /// Quando o valor da assinatura no Asaas mudou para o reajustado
+  reajusteAplicadoEm  DateTime? @map("reajuste_aplicado_em")
+  /// Cancelada (pelo painel do Frivo ou no Asaas): quando, e o último dia de uso normal (o fim do mês pago). Depois,
+  /// somente leitura; assinar de novo limpa os dois
+  canceladaEm         DateTime? @map("cancelada_em")
+  acessoAte           DateTime? @map("acesso_ate") @db.Date
+  /// Quem cancelou: EMPRESA (o administrador, pela tela), FRIVO (o dono, pelo painel) ou ASAAS; e o motivo (opcional,
+  /// só quando a empresa cancela). Assinar de novo limpa os dois
+  canceladaPor        String?   @map("cancelada_por") @db.VarChar(20)
+  cancelamentoMotivo  String?   @map("cancelamento_motivo")
+  /// O e-mail que recebe a cobrança do Asaas (null = o e-mail do cadastro da empresa)
+  emailCobranca       String?   @map("email_cobranca")
+  criadoEm          DateTime  @default(now()) @map("criado_em")
+  atualizadoEm      DateTime  @updatedAt @map("atualizado_em")
+
+  empresa   Empresa         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  plano     PlanoFrivo?     @relation(fields: [planoId], references: [id], onDelete: SetNull)
+  cupom     CupomFrivo?     @relation(fields: [cupomId], references: [id], onDelete: SetNull)
+  cobrancas CobrancaFrivo[]
+
+  @@map("assinaturas_frivo")
+}
+
+/// Cupom da assinatura do Frivo (o dono cria no painel). Código sem diferenciar maiúscula (gravado em maiúsculas).
+/// Benefícios: dias de teste no total e/ou desconto (PERCENTUAL, VALOR_FIXO em centavos ou PRECO_GARANTIDO) por N meses.
+/// Uma vez por CNPJ; o limite de usos é conferido no próprio UPDATE (dois cadastros ao mesmo tempo não passam do limite).
+model CupomFrivo {
+  id                  String    @id @default(cuid())
+  codigo              String    @unique
+  diasTeste           Int?      @map("dias_teste")
+  tipoDesconto        String?   @map("tipo_desconto")
+  valorDesconto       Int?      @map("valor_desconto")
+  meses               Int?
+  planoId             String?   @map("plano_id")
+  validoAte           DateTime? @map("valido_ate") @db.Date
+  limiteUsos          Int?      @map("limite_usos")
+  usos                Int       @default(0)
+  primeiraContratacao Boolean   @default(true) @map("primeira_contratacao")
+  pausado             Boolean   @default(false)
+  criadoEm            DateTime  @default(now()) @map("criado_em")
+  atualizadoEm        DateTime  @updatedAt @map("atualizado_em")
+
+  plano       PlanoFrivo?       @relation(fields: [planoId], references: [id], onDelete: SetNull)
+  usosLista   CupomFrivoUso[]
+  assinaturas AssinaturaFrivo[]
+
+  @@map("cupons_frivo")
+}
+
+/// Quem usou o cupom, com os termos do dia em que usou (o cupom editado depois não muda este uso).
+model CupomFrivoUso {
+  id                  String   @id @default(cuid())
+  cupomId             String   @map("cupom_id")
+  empresaId           String   @map("empresa_id")
+  /// Só os dígitos: o mesmo CNPJ não usa o mesmo cupom duas vezes, nem com outro cadastro
+  cnpj                String
+  diasTeste           Int?     @map("dias_teste")
+  tipoDesconto        String?  @map("tipo_desconto")
+  valorDesconto       Int?     @map("valor_desconto")
+  meses               Int?
+  planoId             String?  @map("plano_id")
+  /// O preço do plano no dia do uso (o preço garantido)
+  precoTravadoCentavos Int?    @map("preco_travado_centavos")
+  /// EMPRESA (o administrador da empresa) ou DONO (o dono do Frivo, pelo painel)
+  origem              String   @default("EMPRESA")
+  criadoEm            DateTime @default(now()) @map("criado_em")
+
+  cupom   CupomFrivo @relation(fields: [cupomId], references: [id], onDelete: Restrict)
+  empresa Empresa    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([cupomId, cnpj])
+  @@index([empresaId])
+  @@map("cupons_frivo_usos")
+}
+
+/// O histórico da assinatura de cada empresa (teste, assinatura, cupom, prorrogação, troca de plano, isenção).
+model AssinaturaFrivoEvento {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  tipo      String
+  descricao String
+  /// Quem fez (nome, como estava no dia); null = o sistema (cron, aviso do Asaas)
+  autorNome String?  @map("autor_nome")
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, criadoEm])
+  @@map("assinaturas_frivo_eventos")
+}
+
+/// Cada fatura da assinatura (uma cobrança do Asaas). O link é a página de pagamento do Asaas (cartão, Pix ou boleto):
+/// o Frivo nunca recebe nem guarda dado de cartão. Situação: PENDENTE, PAGA, VENCIDA, ESTORNADA ou CANCELADA.
+model CobrancaFrivo {
+  id              String    @id @default(cuid())
+  assinaturaId    String    @map("assinatura_id")
+  empresaId       String    @map("empresa_id")
+  asaasCobrancaId String    @unique @map("asaas_cobranca_id")
+  valorCentavos   Int       @map("valor_centavos")
+  vencimento      DateTime  @db.Date
+  situacao        String    @default("PENDENTE")
+  forma           String?
+  linkPagamento   String?   @map("link_pagamento")
+  pagaEm          DateTime? @map("paga_em")
+  /// O plano e o preço cheio (sem o cupom) desta fatura, como estavam nela
+  planoNome          String? @map("plano_nome")
+  valorCheioCentavos Int?    @map("valor_cheio_centavos")
+  /// Só a bandeira e os 4 últimos dígitos do cartão que pagou (o Asaas não manda o resto, e nada mais é gravado)
+  cartaoBandeira  String?   @map("cartao_bandeira") @db.VarChar(20)
+  cartaoFinal     String?   @map("cartao_final") @db.VarChar(4)
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
+
+  assinatura AssinaturaFrivo @relation(fields: [assinaturaId], references: [id], onDelete: Cascade)
+
+  @@index([assinaturaId, vencimento])
+  @@index([empresaId])
+  @@map("cobrancas_frivo")
+}
+
+/// Os avisos (webhooks) do Asaas já recebidos: o id do evento é único, então o aviso repetido não é aplicado duas vezes.
+/// Só o necessário fica gravado (nada do corpo, que pode trazer o final do cartão).
+model AvisoAsaas {
+  id              String    @id @default(cuid())
+  eventoId        String    @unique @map("evento_id")
+  tipo            String
+  asaasCobrancaId String?   @map("asaas_cobranca_id")
+  resultado       String?
+  recebidoEm      DateTime  @default(now()) @map("recebido_em")
+  processadoEm    DateTime? @map("processado_em")
+
+  @@map("avisos_asaas")
+}
+
 /// Leva I.2 — o reajuste em massa da tabela de preço: o lote (o antes e o depois de cada item) para "Desfazer"
 model TabelaPrecoReajuste {
   id            String    @id @default(cuid())
@@ -11449,6 +11670,37 @@ model IssMunicipio {
 
   @@unique([empresaId, chave])
   @@map("iss_municipios")
+}
+
+/// Impostos por cidade de prestação NO SERVIÇO (Frente F, item 7; prisma/sql/2027-06-30_servico_municipios.sql): a regra
+/// de ISS de UM serviço numa cidade. Vale por cima da cidade em ISS por município (que vale para todos os serviços), que
+/// vale por cima do cadastro do serviço. Campo vazio = cai na regra de baixo. Um jeito só: servicoNaIncidencia.
+model ServicoMunicipio {
+  id               String   @id @default(cuid())
+  empresaId        String   @map("empresa_id")
+  servicoId        String   @map("servico_id")
+  uf               String
+  cidade           String
+  /// "UF|nome normalizado", a mesma chave de iss_municipios
+  chave            String
+  codigoIbge       String?  @map("codigo_ibge")
+  /// Vazio = a da cidade em ISS por município; sem ela, a do serviço
+  aliquotaISS      Decimal? @map("aliquota_iss") @db.Decimal(5, 2)
+  issRetido        Boolean  @default(false) @map("iss_retido")
+  /// Exceção da LC 116, art. 3º, só para este serviço nesta cidade
+  issDevidoNoLocal Boolean  @default(false) @map("iss_devido_no_local")
+  /// Código de tributação desta cidade (vai na nota quando o ISS é devido aqui); vazio = o do serviço
+  codigoMunicipal  String?  @map("codigo_municipal")
+  observacao       String?
+  criadoEm         DateTime @default(now()) @map("criado_em")
+  atualizadoEm     DateTime @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  servico Servico @relation(fields: [servicoId], references: [id], onDelete: Cascade)
+
+  @@unique([servicoId, chave])
+  @@index([empresaId])
+  @@map("servico_municipios")
 }
 
 /// ATENDIMENTO WHATSAPP (Fase 1, PR 1) — o número de WhatsApp da EMPRESA, ligado direto à WhatsApp Cloud API da Meta

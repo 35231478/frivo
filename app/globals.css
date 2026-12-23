@@ -574,6 +574,11 @@ html:has(.app-tecnico-rolagem) body {
 [data-rodape-janela] > [data-cancelar-janela] { order: -1; margin-right: auto; }
 /* Na gaveta com os botões num bloco próprio, o bloco ocupa a largura do rodapé: sem isso o Cancelar fica colado ao Salvar */
 [data-rodape-acoes] > [data-rodape-janela] { flex: 1 1 auto; }
+/* Janela de confirmação no celular: os dois botões na largura toda, a ação em cima e o Cancelar embaixo */
+@media (max-width: 639px) {
+  [data-confirmacao] [data-rodape-janela] { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+  [data-confirmacao] [data-rodape-janela] > [data-cancelar-janela] { order: 1; margin-right: 0; }
+}
 [data-corpo-janela] [data-rodape-janela] {
   position: sticky;
   bottom: 0;

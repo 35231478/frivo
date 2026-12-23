@@ -13,6 +13,9 @@
  * Uma linha CONCILIADO cujo lançamento do Frivo deixou de valer (recebimento ou pagamento estornado, conta cancelada
  * ou excluída, transferência excluída) volta a contar como pendente: nada fica preso a um movimento que não existe.
  */
+import { escolhaMarcaTipo } from "@/lib/clientes/escolha";
+import { conferirEscolhaSemGravar, resolverEscolha } from "@/lib/clientes/escolha-server";
+import type { Permite } from "@/lib/clientes/perfis-server";
 import { SEM_PERMISSAO_DESPESA_CONCILIACAO, SEM_PERMISSAO_RECEITA_CONCILIACAO } from "@/lib/financeiro/conciliacao-permissao";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -526,8 +529,8 @@ export interface DadosNovoLancamento {
  * Novo lançamento a partir da linha do banco: a receita (com o cliente) ou a despesa, já recebida ou paga na data,
  * no valor e na conta da linha, e já conciliada. Valor, data e conta nunca são digitados: vêm do banco.
  */
-export async function novoLancamento(p: { empresaId: string; usuarioId: string | null; itemId: string; dados: DadosNovoLancamento; podeReceber?: boolean; podePagar?: boolean }, agora = new Date(), db: typeof prisma = prisma): Promise<Resultado<{ itemId: string; contaId: string }>> {
-  const d = p.dados;
+export async function novoLancamento(p: { empresaId: string; usuarioId: string | null; itemId: string; dados: DadosNovoLancamento; podeReceber?: boolean; podePagar?: boolean; marcarTipo?: { usuarioNome: string; permite: Permite } }, agora = new Date(), db: typeof prisma = prisma): Promise<Resultado<{ itemId: string; contaId: string }>> {
+  let d = p.dados;
   const previa = await db.extratoItem.findFirst({ where: { id: p.itemId, empresaId: p.empresaId }, select: { valor: true } });
   if (!previa) return falha(404, MSG.itemNaoEncontrado);
   const entrada = cent(previa.valor) > 0;
@@ -543,10 +546,20 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>, centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
   let fornecedor: Awaited<ReturnType<typeof fornecedorParaGravar>> = {};
   let cliente: { cpfCnpj: string | null } | null = null;
+  const papel = entrada ? "cliente" as const : "fornecedor" as const;
+  const campoContraparte = entrada ? "clienteId" : "fornecedorId";
+  const marca = escolhaMarcaTipo(papel, d.contraparteId);
   try {
     categoria = await categoriaParaGravar(d.categoriaId, p.empresaId, null, entrada ? "RECEITA" : "DESPESA");
     centro = await centroCustoParaGravar(d.centroCustoId || null, p.empresaId);
-    if (entrada) {
+    // Cadastro único, fase 2: a entrada ligada a quem é só Fornecedor ganha a etiqueta Cliente; a saída ligada a quem é
+    // só Cliente ganha a etiqueta Fornecedor (com a linha no Histórico do cadastro). Aqui só confere (permissão,
+    // empresa, inativo), sem gravar; a etiqueta é marcada na MESMA transação que cria a conta e a baixa
+    if (marca) {
+      if (!p.marcarTipo) return falha(403, "Sem permissão para marcar o tipo do cadastro.", { [campoContraparte]: "Sem permissão para marcar o tipo do cadastro." });
+      const r = await conferirEscolhaSemGravar(db, { empresaId: p.empresaId, usuarioId: p.usuarioId, usuarioNome: p.marcarTipo.usuarioNome }, papel, d.contraparteId, p.marcarTipo.permite);
+      if (!r.ok) return falha(r.status, r.motivo, { [campoContraparte]: r.motivo });
+    } else if (entrada) {
       cliente = await db.cliente.findFirst({ where: { id: d.contraparteId!, empresaId: p.empresaId }, select: { cpfCnpj: true } });
       if (!cliente) return falha(400, "Cliente não encontrado.", { clienteId: "Cliente não encontrado." });
     } else fornecedor = await fornecedorParaGravar(d.contraparteId || null, p.empresaId);
@@ -558,6 +571,17 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
   return emTransacao(async (tx) => {
     const item = await linhaParaConciliar(tx, p.empresaId, p.itemId, p.usuarioId, agora);
     const valor = reais(Math.abs(item.centavos));
+    if (marca && p.marcarTipo) {
+      // A etiqueta que falta, junto com a conta: se a linha já foi conciliada por outra pessoa, nada fica marcado
+      const r = await resolverEscolha(tx, { empresaId: p.empresaId, usuarioId: p.usuarioId, usuarioNome: p.marcarTipo.usuarioNome }, papel, d.contraparteId, p.marcarTipo.permite);
+      if (!r.ok || !r.id) throw new ErroConta(r.ok ? 400 : r.status, r.ok ? "Cadastro não encontrado." : r.motivo);
+      d = { ...d, contraparteId: r.id };
+      if (entrada) cliente = await tx.cliente.findFirst({ where: { id: r.id, empresaId: p.empresaId }, select: { cpfCnpj: true } });
+      else {
+        const f = await tx.fornecedor.findFirst({ where: { id: r.id, empresaId: p.empresaId }, select: { nome: true, documento: true } });
+        fornecedor = { fornecedorId: r.id, nome: f?.nome ?? "", documento: f?.documento ?? null };
+      }
+    }
     if (entrada) {
       const conta = await tx.contaReceber.create({
         data: {

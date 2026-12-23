@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { marcarSemCampo } from "@/lib/clientes/escolha-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { ErroRecebidas } from "@/lib/notas-recebidas/servidor";
@@ -18,7 +19,7 @@ export async function POST(_req: Request, { params }: Params) {
   if (!(await temModulo(empresaId, "financeiro"))) return NextResponse.json({ erro: "O módulo Financeiro está desligado nesta empresa." }, { status: 403 });
   const { id } = await params;
   try {
-    return NextResponse.json(await gerarConta(empresaId, id, guard.session.user!.id ?? null), { status: 201 });
+    return NextResponse.json(await gerarConta(empresaId, id, guard.session.user!.id ?? null, marcarSemCampo(guard.session.user!)), { status: 201 });
   } catch (e) {
     if (e instanceof ErroRecebidas) return NextResponse.json({ erro: e.message }, { status: e.status });
     throw e;
