@@ -26,7 +26,9 @@ export function SplashScreen() {
   if (!visivel) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-surface-page anim-splash-out">
+    // splash-app: só aparece no app instalado, já no HTML do servidor (app/globals.css). Antes, no navegador comum, a
+    // camada cobria a tela até a página hidratar: com a internet lenta, o conteúdo ficava escondido por segundos
+    <div className="splash-app fixed inset-0 z-[100] flex-col items-center justify-center gap-4 bg-surface-page anim-splash-out">
       <FrivoMark size={88} />
       <div className="flex flex-col items-center leading-none">
         {/* Sem o "by Termofrio": o app instalado é de qualquer empresa */}

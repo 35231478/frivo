@@ -124,7 +124,7 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline gap-2 min-w-0">
                           {p.codigo != null && <span className={cn(PLANILHA.codigo, "shrink-0 text-ink-muted")} data-codigo-cartao>{p.codigo}</span>}
-                          <Link prefetch={false} href={`/estoque/${p.id}`} className="font-semibold text-ink hover:text-primary-600 truncate">{p.nome}</Link>
+                          <Link prefetch={false} href={`/estoque/${p.id}`} className="font-semibold text-ink hover:text-primary-600 truncate" title={p.nome}>{p.nome}</Link>
                           {!p.ativo && <span className="shrink-0 text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativo</span>}
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">

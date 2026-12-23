@@ -5,14 +5,17 @@
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
-import { motivoBanco, motivoEndereco, exigirBancoDeTeste, hostLocal } from "../robo/seguranca.mjs";
+import { motivoBanco, motivoEndereco, exigirBancoDeTeste, hostLocal, CENARIOS_EMPRESA } from "../robo/seguranca.mjs";
 import { ambienteDoServidor } from "../robo/servidor.mjs";
 import { padraoDaPasta, regexDoPadrao, resolverDinamicas, descobrirRotas, areaDaRota, moduloDaRota, caminhoComTokenInexistente } from "../robo/rotas.mjs";
 import { excecaoDe, EXCECOES } from "../robo/excecoes.mjs";
 import { ocorrenciasDoJson, resultadoDoJson } from "../robo/reaplicar-excecoes.mjs";
 import { montarRelatorio, normalizarDetalhe } from "../robo/relatorio.mjs";
 import { cpfValido, cnpjValido, CADASTROS_FORA } from "../robo/formularios.mjs";
-import { NUNCA_CLICAR } from "../robo/explorar.mjs";
+import { NUNCA_CLICAR, FORA_DA_VARREDURA } from "../robo/explorar.mjs";
+import { PERFIS } from "../robo/perfis.mjs";
+import { TIPOS, contarGiros } from "../robo/checagens.mjs";
+import { REDE_LENTA } from "../robo/navegador.mjs";
 import { permissoesCitadas, rotaDoArquivo, montarUrl, handlersDaApi, API_FORA, ID_FALSO } from "../robo/permissoes-api.mjs";
 import { emailPermissao } from "../robo/permissoes-catalogo.mjs";
 import { montarRelatorioPermissoes } from "../robo/permissoes-relatorio.mjs";
@@ -93,6 +96,55 @@ describe("robô: travas de segurança", () => {
     expect(NUNCA_CLICAR.test("Saída de material")).toBe(false);
     expect(CADASTROS_FORA.some((c: { rota: RegExp }) => c.rota.test("/financeiro/contas-receber/nova"))).toBe(true);
     expect(CADASTROS_FORA.some((c: { rota: RegExp }) => c.rota.test("/clientes/novo"))).toBe(false);
+  });
+});
+
+describe("robô: todo clique (perfis, larguras e o que fica de fora)", () => {
+  it("os quatro perfis do escritório clicam no computador e no celular de madrugada; no PR, cada largura tem um", () => {
+    const escritorio = ["admin", "financeiro", "supervisor", "tecnico"].map((id) => PERFIS.find((p) => p.id === id));
+    for (const p of escritorio) expect(p?.telasDeClique, p?.id).toEqual(expect.arrayContaining(["390", "1440"]));
+    const rapido = new Set(escritorio.flatMap((p) => p!.telasDeCliqueRapido ?? p!.telasDeClique));
+    expect([...rapido].sort()).toEqual(["1440", "390"]);
+    // o financeiro e o supervisor clicam em tudo o que alcançam (o resto cai em /sem-permissao)
+    expect((PERFIS.find((p) => p.id === "financeiro")!.explorar as (r: string) => boolean)("/clientes")).toBe(true);
+    expect((PERFIS.find((p) => p.id === "supervisor")!.explorar as (r: string) => boolean)("/ordens")).toBe(true);
+  });
+
+  it("envio para fora, boleto e nota não são clicados; o resto é", () => {
+    for (const t of ["Enviar", "Enviar por e-mail", "Enviar pelo WhatsApp", "Reenviar link", "Emitir NFS-e", "Emitir nota", "Boleto", "Gerar boleto", "Boletos em lote", "Segunda via", "Cancelar nota", "Cancelar boleto", "Imprimir DANFE"]) {
+      expect(FORA_DA_VARREDURA.test(t), t).toBe(true);
+    }
+    for (const t of ["Salvar", "Cancelar", "Filtrar", "Nova receita", "Notas fiscais", "NFS-e", "Ordenar por valor", "Exportar", "Fechar"]) {
+      expect(FORA_DA_VARREDURA.test(t), t).toBe(false);
+    }
+  });
+
+  it("os achados novos têm título e gravidade", () => {
+    expect(TIPOS["janela-nao-fecha"]).toMatchObject({ gravidade: "media" });
+    expect(TIPOS["texto-cortado"].titulo).toMatch(/cortado/);
+    expect(TIPOS["rolagem-horizontal"].titulo).toBe("Rolagem para o lado");
+  });
+});
+
+describe("robô: cenários difíceis (empresa vazia, módulos desligados, internet lenta)", () => {
+  it("as duas empresas dos cenários têm os quatro perfis, com e-mails de teste (nenhum sai para fora)", () => {
+    for (const c of Object.values(CENARIOS_EMPRESA)) {
+      expect(Object.keys(c.usuarios).sort()).toEqual(["admin", "financeiro", "supervisor", "tecnico"]);
+      for (const e of Object.values(c.usuarios)) expect(e).toMatch(/@robo-[a-z]+\.exemplo$/);
+    }
+    expect(CENARIOS_EMPRESA.vazia.usuarios.admin).not.toBe(CENARIOS_EMPRESA.modulos.usuarios.admin);
+  });
+
+  it("internet lenta: cada pedido espera e a banda é de um 3G fraco", () => {
+    expect(REDE_LENTA.atrasoMs).toBeGreaterThanOrEqual(300);
+    expect(REDE_LENTA.baixarKbps).toBeLessThanOrEqual(2000);
+  });
+
+  it("o que gira por mais tempo que o prazo é achado; o esqueleto da tela vazia não conta", () => {
+    expect(TIPOS["botao-girando"]).toMatchObject({ gravidade: "media" });
+    expect(TIPOS["tela-girando"]).toMatchObject({ gravidade: "media" });
+    expect(String(contarGiros)).toContain(".animate-spin");
+    expect(String(contarGiros)).not.toContain("animate-pulse");
   });
 });
 

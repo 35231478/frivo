@@ -26,6 +26,7 @@ import { corpoDoPagamento, motivoValorPagamento, type PainelEmpilhado } from "@/
 import { hrefDetalhePagar } from "@/lib/financeiro/movimentos";
 import type { ControlePainel } from "@/components/financeiro/conta-receber-acoes";
 import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
+import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
 
 export interface ContaPagarAcao {
   id: string; numero: string; fornecedor: string;
@@ -78,6 +79,15 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
   const podeEstornar = podeMexer && conta.valorPago > 0 && !motivoNaoEstornarPagamento(conta, {});
   const [painelLocal, setPainelLocal] = useState<PainelEmpilhado | null>(null);
   const ctlPainel: ControlePainel = painel ?? { atual: painelLocal, abrir: setPainelLocal, fechar: () => setPainelLocal(null) };
+  // "Editar" pedido de fora (o menu da linha do extrato e da competência) para a conta paga ou cancelada: o motivo
+  // na hora e o detalhe fica aberto, sem pedir ao servidor o formulário que ele recusaria (409)
+  // (só com a conta carregada: enquanto carrega, o detalhe passa um marcador vazio)
+  const motivoFechada = conta.id ? motivoNaoEditarContaPagar(conta) : null;
+  useEffect(() => {
+    if (onPainel || ctlPainel.atual !== "editar" || !motivoFechada) return;
+    toast(motivoFechada, "info");
+    ctlPainel.fechar();
+  }, [onPainel, ctlPainel.atual, motivoFechada]); // eslint-disable-line react-hooks/exhaustive-deps
   const pronto = () => { fechar(); router.refresh(); onAlterada?.(); };
 
   // P7: Marcar / Desmarcar como agendado, pela mesma rota do lote (uma conta só; as mesmas regras e permissão)
@@ -144,7 +154,7 @@ export function useAcoesContaPagar({ conta, contaPadraoId, painel, onPainel, onA
           onPronto={() => { ctlPainel.fechar(); depoisDoVoltar(() => router.refresh()); onAlterada?.(); }} />
       )}
       {/* PR E: o "Editar lançamento" empilhado (Voltar volta um nível). Monta só aberto: cada vez, a conta como está */}
-      {!onPainel && conta.id && ctlPainel.atual === "editar" && (
+      {!onPainel && conta.id && ctlPainel.atual === "editar" && !motivoFechada && (
         <EditarLancamentoPagar id={conta.id} numero={conta.numero} onCancelar={ctlPainel.fechar}
           onPronto={() => { ctlPainel.fechar(); depoisDoVoltar(() => router.refresh()); onAlterada?.(); }}
           onSalvoInformar={() => { ctlPainel.abrir("pagar"); router.refresh(); onAlterada?.(); }} />

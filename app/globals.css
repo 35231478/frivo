@@ -599,3 +599,7 @@ html:has(.app-tecnico-rolagem) body {
    browserslist padrão: sem ele, o cabeçalho fixo dos formulários (bg-surface-page/90 backdrop-blur, Novo contrato)
    deixa os campos de baixo aparecerem por trás do Salvar. Os navegadores que já aplicam backdrop-filter ignoram. */
 .backdrop-blur { -webkit-backdrop-filter: blur(8px); }
+
+/* Splash do app instalado (components/pwa/splash-screen.tsx): no navegador comum não aparece nem antes de hidratar */
+.splash-app { display: none; }
+@media (display-mode: standalone) { .splash-app { display: flex; } }

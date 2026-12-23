@@ -228,9 +228,12 @@ export function TelaCheia({ titulo, dica, lista, aoLadoDoTitulo, acoes, children
         <header className="shrink-0 h-[calc(4rem+var(--area-segura-topo))] pt-[var(--area-segura-topo)] bg-white border-b border-surface-border print:hidden" data-tela-cheia-barra>
           <div className={cn(FAIXA_TELA_CHEIA, "h-full flex items-center gap-3")} style={faixa}>
             <div className="min-w-0 flex-1 flex items-center gap-x-3 gap-y-1">
-              <h1 id={idTitulo} className="font-display text-lg sm:text-[22px] font-semibold text-ink truncate" data-titulo-tela-cheia>
-                {titulo}
-                {dica && <Dica texto={dica} rotulo={titulo} className="ml-1.5" lado="direita" />}
+              {/* o texto corta com reticências (o inteiro no title) e a (i) fica sempre à vista: no celular, com as ações
+                  ao lado, o título longo empurrava a (i) para fora */}
+              <h1 id={idTitulo} className="min-w-0 flex items-center font-display text-lg sm:text-[22px] font-semibold text-ink"
+                title={titulo} data-titulo-tela-cheia>
+                <span className="truncate">{titulo}</span>
+                {dica && <Dica texto={dica} rotulo={titulo} className="ml-1.5 shrink-0" lado="direita" />}
               </h1>
               {aoLadoDoTitulo && <div className="hidden sm:flex items-center gap-2 min-w-0 text-xs text-ink-muted" data-ao-lado-do-titulo>{aoLadoDoTitulo}</div>}
             </div>

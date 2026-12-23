@@ -138,8 +138,8 @@ export function ChecklistDiarioConfig({ inicial, modelos, colaboradores, podeGer
                 <label className={cn("flex items-center gap-2 rounded px-1.5 py-1", !x.veiculo && "text-ink-subtle")}>
                   <input type="checkbox" checked={c.tecnicos.includes(x.id)} data-diario-colaborador={x.id}
                     onChange={(e) => muda({ tecnicos: e.target.checked ? [...c.tecnicos, x.id] : c.tecnicos.filter((t) => t !== x.id) })} />
-                  <span className="min-w-0 truncate">{x.nome}</span>
-                  <span className="ml-auto font-mono text-xs text-ink-muted">{x.veiculo ?? "sem veículo padrão"}</span>
+                  <span className="min-w-0 truncate" title={x.nome}>{x.nome}</span>
+                  <span className="ml-auto shrink-0 font-mono text-xs text-ink-muted">{x.veiculo ?? "sem veículo padrão"}</span>
                 </label>
               </li>
             ))}

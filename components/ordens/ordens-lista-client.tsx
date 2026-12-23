@@ -526,7 +526,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               { id: "equipe", titulo: "Equipe", largura: 168, alinhar: "direita" },
               { id: "marcadores", titulo: "Marcadores", largura: 180, oculta: true },
               // Só o Editar (o lápis do Field). Cancelar fica no Mais opções da OS aberta, como no Field.
-              { id: "acoes", titulo: "Editar", fixa: true, largura: 52, alinhar: "direita", classe: "py-0.5" },
+              { id: "acoes", titulo: "Editar", fixa: true, largura: 60, alinhar: "direita", classe: "py-0.5" },
             ]}
             linhas={ordens.map((os) => ({
               id: os.id,
