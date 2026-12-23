@@ -35,7 +35,7 @@ const NATUREZA_ATE_2: readonly Natureza[] = ["dinheiro", "nota", "boleto", "mens
 
 export const TIPOS_AUTONOMIA = [
   "gerar_os_pmoc", "abrir_os", "agendar_visita", "renovar_contrato", "criar_cobranca", "faturar_mes", "lembrete_cobranca",
-  "lancar_despesa", "dar_baixa", "mudar_vencimento",
+  "lancar_despesa", "dar_baixa", "mudar_vencimento", "mudar_os",
 ] as const;
 export type TipoAutonomia = (typeof TIPOS_AUTONOMIA)[number];
 
@@ -51,7 +51,7 @@ export interface DefAutonomia {
 export const AUTONOMIA: Record<TipoAutonomia, DefAutonomia> = {
   gerar_os_pmoc: { rotulo: "Gerar as OS do PMOC", onde: "Sua semana: OS do PMOC a gerar", natureza: ["operacao"], temRotina: true },
   abrir_os: { rotulo: "Abrir OS", onde: "Chat e Sua semana: equipamento com problema repetido", natureza: ["operacao"], temRotina: false },
-  agendar_visita: { rotulo: "Agendar visita", onde: "Chat e Sua semana: técnico com agenda vazia", natureza: ["operacao"], temRotina: false },
+  agendar_visita: { rotulo: "Agendar visita", onde: "Chat (visita nova, dia e técnico) e Sua semana: técnico com agenda vazia", natureza: ["operacao"], temRotina: false },
   renovar_contrato: { rotulo: "Renovar contrato", onde: "Sua semana: contratos vencendo", natureza: ["operacao", "dinheiro"], temRotina: false },
   criar_cobranca: { rotulo: "Lançar cobrança", onde: "Chat", natureza: ["dinheiro"], temRotina: false },
   faturar_mes: { rotulo: "Gerar as faturas do mês", onde: "Sua semana: faturamento do mês", natureza: ["dinheiro", "nota", "boleto"], temRotina: false },
@@ -59,6 +59,7 @@ export const AUTONOMIA: Record<TipoAutonomia, DefAutonomia> = {
   lancar_despesa: { rotulo: "Lançar despesa", onde: "Chat", natureza: ["dinheiro"], temRotina: false },
   dar_baixa: { rotulo: "Informar pagamento ou recebimento", onde: "Chat: baixa e estorno", natureza: ["dinheiro"], temRotina: false },
   mudar_vencimento: { rotulo: "Alterar vencimento", onde: "Chat: contas a pagar e a receber", natureza: ["dinheiro"], temRotina: false },
+  mudar_os: { rotulo: "Alterar OS", onde: "Chat: cancelar visita, prioridade, prazo e comentário", natureza: ["operacao"], temRotina: false },
 };
 
 export const ehTipoAutonomia = (v: unknown): v is TipoAutonomia => typeof v === "string" && (TIPOS_AUTONOMIA as readonly string[]).includes(v);
@@ -125,6 +126,11 @@ export const AUTONOMIA_DA_ACAO: Record<string, TipoAutonomia> = {
   estornar_receber: "dar_baixa",
   vencimento_pagar: "mudar_vencimento",
   vencimento_receber: "mudar_vencimento",
+  trocar_tecnico: "agendar_visita",
+  nova_visita: "agendar_visita",
+  cancelar_visita: "mudar_os",
+  ajustar_os: "mudar_os",
+  comentar_os: "mudar_os",
 };
 
 export const MSG_NIVEL_SEM_PREPARO = "A empresa deixou esta ação só para mostrar. Faça pela tela de origem.";

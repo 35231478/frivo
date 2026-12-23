@@ -113,6 +113,13 @@ const PEDIDO: Record<string, RegExp> = {
   preparar_baixa: /\b(pagu?ei|pagou|pagamos|pagaram|pag[ao]s?|recebi|recebeu|recebemos|receberam|recebid[ao]s?|bai?xa\w*|quit\w*|liquid\w*|caiu|cairam|entrou|entraram|deposit\w*)\b/,
   preparar_estorno: /\b(desfa[zsc]\w*|desfez|estorn\w*|revert\w*|volt[ae]r?|anul\w*|can[cs]el\w*|tir[ae]r?|errad[ao]|engano)\b/,
   preparar_vencimento: /\b(jog[aeu]\w*|empurr\w*|adi[ae]r?|prorrog\w*|mud[ae]r?|troc[ae]r?|troqu\w*|alter[ae]r?|pass?[ae]r?|posterg\w*|antecip\w*|remarc\w*|bot[ae]r?|poe|coloc\w*|deix[ae]r?|transfer\w*)\b/,
+  // OS e agenda (grupo 2)
+  preparar_troca_tecnico: /\b(tro[ckq]\w*|q?u?em vai|substitu\w*|mud[ae]r?|coloc\w*|poe|bot[ae]r?|mand[ae]r?|no lugar)\b/,
+  preparar_visita: /\b(marc[ao]r?|marqu\w*|agend\w*|encaix\w*|(?:mais uma|outra|nova) vi[sz]ita)\b/,
+  preparar_cancelamento_visita: /\b(can[cs]el\w*|desmarc\w*|suspend\w*|tir[ae]r?)\b/,
+  preparar_ajuste_os: /\b(poe|coloc\w*|bot[ae]r?|mud[ae]r?|alter[ae]r?|deix[ae]r?|pass?[ae]r?|sub[ei]r?|baix[ae]r?|tro[ckq]\w*|aument\w*|estend\w*|prorrog\w*|adi[ae]r?)\b.{0,60}\b(ur[gj]\w*|priori\w*|prazo\w*|critic\w*|emergenc\w*|alta|baixa|normal)\b|\bprioriz\w*|\be urgente\b/,
+  preparar_comentario: /\b(anot\w*|coment\w*|registr\w*|avis[ae]r?|escrev\w*|poe|coloc\w*|bot[ae]r?|deix[ae]r?|recado|observacao)\b/,
+  preparar_os_pmoc: /\b([gj]er\w*|cri[ae]r?|abr[aei]\w*|fa[czs]\w*|lanc\w*|prepar\w*|solt\w*)\b.{0,60}\bpmo\w*/,
 };
 /** As ações com pedido conferido (o teste confere que toda preparar_* está aqui) */
 export const ACOES_COM_PEDIDO = Object.keys(PEDIDO);

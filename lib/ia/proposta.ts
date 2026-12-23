@@ -11,6 +11,7 @@ import { hrefInterno } from "@/lib/ia/lista";
 const TIPOS = [
   "criar_os", "agendar_visita", "criar_cobranca", "gerar_os_pmoc", "renovar_contrato", "lembrete_cobranca", "faturar_mes",
   "criar_despesa", "baixar_pagar", "baixar_receber", "estornar_pagar", "estornar_receber", "vencimento_pagar", "vencimento_receber",
+  "trocar_tecnico", "nova_visita", "cancelar_visita", "ajustar_os", "comentar_os",
 ] as const;
 export type TipoAcaoTela = (typeof TIPOS)[number];
 

@@ -44,7 +44,7 @@ type Resultado = { proposta: PropostaIA } | Pendencia;
 export type ResultadoAcao = Resultado;
 
 const ddmm = (d: Date) => { const [, m, x] = chaveDiaBR(d).split("-"); return `${x}/${m}`; };
-const quando = (d: Date) => `${ddmm(d)} às ${horaBR(d)}`;
+export const quando = (d: Date) => `${ddmm(d)} às ${horaBR(d)}`;
 
 /** "AAAA-MM-DD" + "HH:MM" → o instante em Brasília (null se a data não existe) */
 export function instanteDe(diaTxt: string, horaTxt: string): Date | null {
@@ -65,7 +65,7 @@ export function selar(ctx: ContextoIA, tipo: TipoAcao, dados: Record<string, unk
  * Cadastro único, fase 2: busca em todos os cadastros. Quem ainda não é Cliente vem com o valor de prefixo (o mesmo
  * do campo de escolher) e o cartão avisa que, ao confirmar, ganha a etiqueta Cliente (a rota confere a permissão).
  */
-async function acharCliente(termo: string, ctx: ContextoIA) {
+export async function acharCliente(termo: string, ctx: ContextoIA) {
   const podeEditar = pode(ctx.permissoes, "clientes", "editar", ctx.role);
   const podeCriar = pode(ctx.permissoes, "clientes", "criar", ctx.role);
   // Fase 7 da Frivo IA: a busca tolerante (sem acento, com erro de digitação); entre parecidos, a pessoa escolhe
@@ -98,11 +98,11 @@ async function acharCliente(termo: string, ctx: ContextoIA) {
 }
 
 /** O aviso do cartão quando o cadastro ainda não é Cliente (o mesmo do campo de escolher) */
-const avisoDoCliente = (c: { nome: string; nomeFantasia: string | null; falta: boolean }) =>
+export const avisoDoCliente = (c: { nome: string; nomeFantasia: string | null; falta: boolean }) =>
   c.falta ? [avisoMarcarTipo(nomeCli(c) ?? c.nome, "cliente").mensagem] : [];
 
 /** Técnico ativo da empresa pelo nome */
-async function acharTecnico(termo: string, ctx: ContextoIA) {
+export async function acharTecnico(termo: string, ctx: ContextoIA) {
   const lista = await acharTecnicosIA(termo, ctx.empresaId, { take: 6, ativos: true });
   const igual = lista.filter((x) => semAcento(x.nome.trim().toLowerCase()) === semAcento(termo.trim().toLowerCase()));
   if (lista.length === 1 || igual.length === 1) return { tecnico: igual.length === 1 ? igual[0] : lista[0] };
@@ -130,7 +130,7 @@ export async function agendaDoDia(tecnico: { id: string; nome: string }, quandoE
   return [`${tecnico.nome} já tem ${n} ${n > 1 ? "visitas" : "visita"} em ${ddmm(quandoEm)}: ${horas.slice(0, 4).join(", ")}${n > 4 ? "…" : ""}.`];
 }
 
-const passou = (d: Date, ctx: ContextoIA) => d.getTime() < (ctx.agora ?? new Date()).getTime();
+export const passou = (d: Date, ctx: ContextoIA) => d.getTime() < (ctx.agora ?? new Date()).getTime();
 
 // ---------------------------------------------------------------------------------------------------------------
 // Nova OS
@@ -202,6 +202,7 @@ const entradaAgenda = z.object({
   data: dia,
   hora,
   tecnico: textoCurto(120).optional(),
+  visita: dia.optional(),
 }).strict();
 
 async function prepararAgenda(i: z.infer<typeof entradaAgenda>, ctx: ContextoIA): Promise<Resultado> {
@@ -211,15 +212,23 @@ async function prepararAgenda(i: z.infer<typeof entradaAgenda>, ctx: ContextoIA)
     select: {
       id: true, numero: true, status: true, cliente: { select: { nome: true, nomeFantasia: true } },
       atividades: {
-        where: { status: "AGENDADA" }, orderBy: { criadoEm: "asc" }, take: 1,
+        where: { status: "AGENDADA" }, orderBy: [{ dataAgendada: "asc" }, { criadoEm: "asc" }],
         select: { id: true, titulo: true, dataAgendada: true, semHorario: true, tecnico: { select: { id: true, nome: true } } },
       },
     },
   });
   if (!os) return { erro: `OS ${t(i.os, 30)} não encontrada.` };
   if (os.status === "CONCLUIDA" || os.status === "CANCELADA") return { erro: `A ${os.numero} está ${os.status === "CONCLUIDA" ? "concluída" : "cancelada"}.` };
-  const atividade = os.atividades[0];
-  if (!atividade) return { erro: `A ${os.numero} não tem visita por fazer. Para uma visita nova, use a tela da OS.` };
+  // Sem visita por fazer, "agenda a OS-108 pra Ana na quinta às 14h" é a visita que falta marcar (import tardio: os dois arquivos se usam)
+  if (!os.atividades.length) {
+    const { prepararVisita } = await import("@/lib/ia/ferramentas-os");
+    return prepararVisita({ os: i.os, tecnico: i.tecnico, data: i.data, hora: i.hora }, ctx);
+  }
+  const doDia = i.visita ? os.atividades.filter((a) => a.dataAgendada && chaveDiaBR(a.dataAgendada) === i.visita) : os.atividades;
+  if (!doDia.length) return { erro: `A ${os.numero} não tem visita nesse dia. Visitas por fazer: ${os.atividades.slice(0, 4).map((a) => (a.dataAgendada ? quando(a.dataAgendada) : "sem data")).join("; ")}.` };
+  // Mais de uma visita por fazer: a pessoa diz qual (antes, valia a primeira sem avisar)
+  if (doDia.length > 1) return { escolher: "visita", opcoes: doDia.slice(0, 5).map((a) => `${a.dataAgendada ? quando(a.dataAgendada) : "sem data"}, ${a.tecnico?.nome ?? "sem técnico"}`) };
+  const atividade = doDia[0];
   const novo = instanteDe(i.data, i.hora);
   if (!novo) return { erro: "Data inválida." };
   if (passou(novo, ctx)) return { erro: "A data e a hora já passaram." };
@@ -334,6 +343,7 @@ export const FERRAMENTAS_ACOES: Ferramenta[] = [
         data: { type: "string", description: "Dia, AAAA-MM-DD" },
         hora: { type: "string", description: "Hora, HH:MM" },
         tecnico: { type: "string", description: "Nome do técnico, só se for trocar" },
+        visita: { type: "string", description: "Dia em que a visita está hoje, AAAA-MM-DD, só se a pessoa disse" },
       },
       required: ["os", "data", "hora"],
     },

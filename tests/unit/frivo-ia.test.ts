@@ -114,6 +114,8 @@ const EXEMPLO: Record<string, unknown> = {
   // Os formulários dos equipamentos (só leitura): a prova com duas empresas está em tests/unit/frivo-ia-formularios-prova-pg
   formularios_alertas: { tipo: "todos", de: "2026-10-01", ate: "2026-10-31", cliente: "Hosp", medida: "pressão" },
   formularios_repeticoes: { equipamento: "LG" },
+  // Tarefas pelo chat, grupo 2
+  tecnicos_livres: { dia: "2026-10-21" }, historico_equipamento: { equipamento: "LG" }, chamados_do_cliente: {},
 };
 
 describe("ferramentas oferecidas conforme a permissão do perfil", () => {
@@ -173,7 +175,8 @@ describe("isolamento por empresa", () => {
     // sua_semana (Fase 6) roda as consultas das telas (Faturar o mês, Inadimplentes, cronograma do PMOC): o isolamento
     // dela é provado no PostgreSQL real, com duas empresas (tests/unit/frivo-ia-semana-pg)
     // procurar_lancamento lê as contas e as baixas inteiras: idem, em tests/unit/frivo-ia-tarefas-contas-pg
-    for (const f of FERRAMENTAS.filter((x) => !["fluxo_mes", "sua_semana", "procurar_lancamento"].includes(x.nome) && !x.nome.startsWith("preparar_"))) {
+    // falta_conferir conta pelo painel de Pendências inteiro: idem, em tests/unit/frivo-ia-tarefas-os-pg
+    for (const f of FERRAMENTAS.filter((x) => !["fluxo_mes", "sua_semana", "procurar_lancamento", "falta_conferir"].includes(x.nome) && !x.nome.startsWith("preparar_"))) {
       banco.chamadas.length = 0;
       const r = await executarFerramenta(f.nome, EXEMPLO[f.nome], c);
       expect(r.ok, `${f.nome}: ${JSON.stringify(r)}`).toBe(true);

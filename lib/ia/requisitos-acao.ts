@@ -20,4 +20,9 @@ export const REQUISITOS_ACAO: Record<TipoAcao, { exige: Requisito[]; mostraValor
   estornar_receber: { exige: [["financeiro", "contasReceber"]], mostraValores: true },
   vencimento_pagar: { exige: [["financeiro", "fluxoCaixa"]], mostraValores: true },
   vencimento_receber: { exige: [["financeiro", "contasReceber"]], mostraValores: true },
+  trocar_tecnico: { exige: [["ordens", "editar"]] },
+  nova_visita: { exige: [["ordens", "editar"]] },
+  cancelar_visita: { exige: [["ordens", "editar"]] },
+  ajustar_os: { exige: [["ordens", "editar"]] },
+  comentar_os: { exige: [["ordens", "editar"]] },
 };

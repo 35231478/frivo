@@ -16,6 +16,7 @@ import { POST as lembreteRota } from "@/app/api/financeiro/inadimplentes/lembret
 import { POST as faturarMesRota } from "@/app/api/faturar-mes/route";
 import { executarCronograma } from "@/lib/pmoc-cronograma-server";
 import { executarContas } from "@/app/api/ia/acoes/executar-contas";
+import { executarOs } from "@/app/api/ia/acoes/executar-os";
 import { REQUISITOS_ACAO } from "@/lib/ia/requisitos-acao";
 import { AUTONOMIA_DA_ACAO, MSG_NIVEL_SEM_PREPARO } from "@/lib/ia/autonomia";
 import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
@@ -44,6 +45,7 @@ const ROTULO: Record<TipoAcao, string> = {
   gerar_os_pmoc: "Gerar as OS do PMOC", renovar_contrato: "Renovar contrato", lembrete_cobranca: "Lembrete de cobrança", faturar_mes: "Gerar as faturas do mês",
   criar_despesa: "Nova despesa", baixar_pagar: "Informar pagamento", baixar_receber: "Informar recebimento", estornar_pagar: "Estornar pagamento", estornar_receber: "Estornar recebimento",
   vencimento_pagar: "Alterar vencimento (a pagar)", vencimento_receber: "Alterar vencimento (a receber)",
+  trocar_tecnico: "Trocar técnico da visita", nova_visita: "Nova visita", cancelar_visita: "Cancelar visita", ajustar_os: "Alterar prioridade ou prazo", comentar_os: "Novo comentário na OS",
 };
 const NOTA_HISTORICO = "Pelo chat do Frivo IA, com confirmação na tela.";
 const OBSERVACAO = `Lançada ${NOTA_HISTORICO.charAt(0).toLowerCase()}${NOTA_HISTORICO.slice(1)}`;
@@ -120,6 +122,8 @@ async function executar(c: ConteudoProposta, ctx: ContextoIA, base: string): Pro
   if (semana) return semana;
   const contas = await executarContas(c, ctx, { pedido: (caminho, dados) => pedido(base, caminho, "POST", dados), erroDa, nota: OBSERVACAO });
   if (contas) return contas;
+  const os = await executarOs(c, ctx, { pedido: (caminho, metodo, dados) => pedido(base, caminho, metodo, dados), erroDa, nota: NOTA_HISTORICO });
+  if (os) return os;
   const d = c.dados as Record<string, any>;
   if (c.tipo === "criar_os") {
     const r = await criarOs(pedido(base, "/api/ordens", "POST", d));

@@ -128,11 +128,13 @@ describe("ação que ninguém pediu", () => {
     const DAS_FALAS: Record<string, string[]> = {
       preparar_despesa: ["01", "02", "03"], preparar_cobranca: ["04", "19"], preparar_baixa: ["05", "06", "07", "08", "09"],
       preparar_estorno: ["10"], preparar_vencimento: ["24"], preparar_os: ["31"], preparar_agendamento: ["32"],
+      preparar_troca_tecnico: ["33"], preparar_os_pmoc: ["47"], preparar_visita: ["48"], preparar_cancelamento_visita: ["49"], preparar_ajuste_os: ["50"], preparar_comentario: ["51"],
     };
     for (const [acao, ns] of Object.entries(DAS_FALAS)) for (const n of ns) for (const f of tarefas.get(n)!) {
       expect(acaoSemPedido(acao, { valor: undefined }, [f]) ?? "", `${acao}: ${f}`).not.toMatch(/não pediu/);
     }
-    for (const acao of ["preparar_despesa", "preparar_baixa", "preparar_estorno", "preparar_vencimento", "preparar_agendamento"]) {
+    for (const acao of ["preparar_despesa", "preparar_baixa", "preparar_estorno", "preparar_vencimento", "preparar_agendamento",
+      "preparar_troca_tecnico", "preparar_os_pmoc", "preparar_visita", "preparar_cancelamento_visita", "preparar_ajuste_os", "preparar_comentario"]) {
       for (const f of ["Resumo da OS-108", "Quais contas a pagar vencem esta semana?", "o que tenho a receber este mês?", "ok"]) {
         expect(acaoSemPedido(acao, {}, [f]), `${acao}: ${f}`).toMatch(/não pediu/);
       }
