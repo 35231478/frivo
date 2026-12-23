@@ -71,7 +71,7 @@ O robô roda também com a empresa vazia, com os módulos opcionais desligados e
 | Módulos desligados | 1006 | 2150 | 12 | 4 |
 | Internet lenta, celular (administrador e financeiro) | 366 | 1352 | 0 | 0 |
 
-Estes números são do robô antigo, que deixava passar botão morto (seção seguinte). Na internet lenta, o prazo acabou com 75 das 267 rotas do celular por abrir.
+Estes números são do robô antigo, que deixava passar botão morto (seção seguinte). Na internet lenta, 75 das 267 rotas não foram abertas no celular: 58 do portal, das telas públicas e do app do técnico, fora dos perfis daquela rodada, e 17 de um registro que nenhuma tela levou a abrir.
 
 ### Corrigidos no sistema
 
