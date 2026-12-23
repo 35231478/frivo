@@ -67,6 +67,29 @@ Depois da correção do robô, ainda aparecem diferenças de hidratação (#418)
 
 Próximo passo: rodar o robô em modo de desenvolvimento (`--dev`) só nessas telas, que mostra o texto da diferença, como foi feito para achar as marcas do robô. Até lá, o achado fica no relatório da madrugada.
 
+## Cenários difíceis (23/12)
+
+O robô roda também com a empresa vazia, com os módulos opcionais desligados e com a internet lenta. São os 4 perfis, no computador e no celular. Ele passou a acusar o botão que segue girando depois de 12 s e a tela que não termina de carregar.
+
+| Cenário | Telas | Cliques | Achados | Fora a hidratação |
+| --- | --- | --- | --- | --- |
+| Empresa vazia | 1043 | 5417 | 47 | 16 |
+| Módulos desligados | ver relatório | ver relatório | 12 | 4 |
+| Internet lenta | rodando | rodando | | |
+
+### Corrigidos no sistema
+
+- **Abertura do app instalado:** no navegador comum, a camada "frivo" cobria a tela até a página hidratar. Com a internet lenta, escondia o título por segundos. Agora só aparece no app instalado, já pelo CSS.
+- **Título das telas cheias** (Nova receita, Nova despesa, Nova fatura, Novo pedido avulso): no celular, com as ações ao lado, a (i) saía do quadro. O texto corta com reticências, o inteiro fica no title e a (i) fica à vista.
+- **Passos da implantação** (Início, empresa vazia): a situação cortada da etapa aparece inteira ao passar o mouse.
+- **Contas a pagar, Editar:** enquanto a conta carrega, o Editar não fecha mais (o marcador vazio vinha como cancelado).
+
+### Conferidos e sem defeito
+
+- **Relação de contas, Atualizar girando 13 s:** a rodada tinha três navegadores e duas varreduras ao mesmo tempo. Sozinho, o Atualizar volta na hora.
+- **Encargos sem o módulo de folha, "não abriu":** de novo, abre o aviso do módulo desligado. Foi uma navegação interrompida.
+- **Erros 500 de categorias e do Início:** a base local estava sem duas colunas novas do master. Não é defeito do sistema.
+
 ## Como rodar de novo
 
 Ver `tests/robo/README.md`. Para refazer só as telas de um relatório:

@@ -139,13 +139,13 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
                   {e.feita ? <Check className="w-4 h-4" /> : e.dispensada ? <Minus className="w-4 h-4" /> : e.numero ?? <Plus className="w-4 h-4" />}
                 </span>
                 <button type="button" onClick={() => alternar(e.id)} aria-expanded={aberta} aria-controls={`etapa-${e.id}`}
-                  className="order-2 min-w-0 flex-1 text-left group" data-abrir-etapa={e.id}>
+                  className="order-2 min-w-0 flex-1 text-left group" title={`${e.titulo}: ${situacao(e)}`} data-abrir-etapa={e.id}>
                   <span className="block text-sm font-semibold text-ink group-hover:text-primary-700">
                     {e.titulo}
                     {e.opcional && <span className="ml-2 rounded-full border border-surface-border bg-surface-alt px-2 py-0.5 text-[11px] font-medium text-ink-muted align-middle" data-etapa-opcional>Opcional</span>}
                     <span className="sr-only">{e.feita ? " (feita)" : e.dispensada ? " (não se aplica / para depois)" : e.opcional ? " (opcional: não conta no progresso)" : " (a fazer)"}</span>
                   </span>
-                  <span className="block text-xs text-ink-muted truncate" title={situacao(e)} data-situacao-etapa>{situacao(e)}</span>
+                  <span className="block text-xs text-ink-muted truncate" data-situacao-etapa>{situacao(e)}</span>
                 </button>
                 {acao && (
                   <span className="order-4 basis-full pl-10 sm:order-3 sm:basis-auto sm:pl-0 shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1" data-acao-principal={acao.tipo}>
