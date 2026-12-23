@@ -16,7 +16,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { NextRequest } from "next/server";
-import { permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { montarPermissoes, permissoesTotais, PRESETS, type Permissoes } from "@/lib/permissoes";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_garantia_retorno_${process.pid}`;
@@ -214,6 +214,29 @@ describe.skipIf(!URL_PG)("Lote 8: garantia e retorno (PostgreSQL real)", () => {
     const outra = await chamar("ordens/[id]/garantia", "PUT", { id }, { emGarantia: true });
     expect([403, 404]).toContain(outra.status);
     expect((await prisma.ordemServico.findUnique({ where: { id }, select: { emGarantia: true } })).emGarantia).toBe(false);
+  });
+
+  it("por perfil: a consulta pede Criar OS; marcar pede Editar OS, e o papel Técnico não marca", async () => {
+    logar();
+    const { id } = (await novaOs(["eqA"])).json;
+    const ver = () => chamar("garantia/consulta", "GET", {}, undefined, "?equipamentoIds=eqA&unidadeId=un1").then((r) => r.status);
+    const marcar = () => chamar("ordens/[id]/garantia", "PUT", { id }, { emGarantia: false }).then((r) => r.status);
+    const esperado: [string, number, number][] = [
+      ["ADMINISTRADOR", 200, 200], ["SUPERVISOR", 200, 200], ["ADMINISTRATIVO", 403, 200],
+      ["FINANCEIRO", 403, 403], ["AUXILIAR", 403, 403], ["CONTADOR", 403, 403],
+    ];
+    try {
+      for (const [perfil, consulta, marca] of esperado) {
+        logar("e1", PRESETS[perfil]);
+        expect([perfil, await ver(), await marcar()]).toEqual([perfil, consulta, marca]);
+      }
+      logar("e1", PRESETS.TECNICO);
+      sessao.atual.user.role = "TECNICO";
+      expect(await marcar()).toBe(403);
+      // "Ver só os próprios": a OS de outra pessoa não existe para quem tem a marca
+      logar("e1", montarPermissoes({ ordens: ["visualizar", "editar", "verSoProprios"] }), "u3");
+      expect(await marcar()).toBe(404);
+    } finally { logar(); }
   });
 
   it("portal: a reclamação vai ligada à OS do serviço em garantia, com a garantia no evento", async () => {
