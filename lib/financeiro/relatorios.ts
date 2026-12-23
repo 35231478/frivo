@@ -3,6 +3,7 @@ import { TITULO_IMPOSTOS_NOTAS, URL_IMPOSTOS_NOTAS } from "@/lib/financeiro/impo
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { hrefDre } from "@/lib/financeiro/dre";
 import { TITULO_VENDAS_CLIENTES, TITULO_VENDAS_VENDEDORES, URL_VENDAS_CLIENTES, URL_VENDAS_VENDEDORES } from "@/lib/financeiro/vendas-relatorios";
+import { TITULO_ITENS, TITULO_RELACAO_VENDAS, URL_ITENS_VENDIDOS, URL_RELACAO_VENDAS } from "@/lib/financeiro/vendas-detalhe";
 import { TITULO_DRE_CENTROS, URL_DRE_CENTROS } from "@/lib/financeiro/dre-centros";
 import { TITULO_MARGEM, URL_MARGEM } from "@/lib/financeiro/margem";
 import { URL_INADIMPLENTES } from "@/lib/financeiro/inadimplentes";
@@ -165,6 +166,12 @@ export function catalogoRelatorios(ano: number): { id: string; nome: string; rel
           descricao: "Os maiores clientes do período, com a parte de cada um, e os clientes há mais tempo sem comprar." },
         { id: "vendas-vendedores", nome: TITULO_VENDAS_VENDEDORES, href: URL_VENDAS_VENDEDORES, modo: "pagina", exige: RECEBER,
           descricao: "O que cada vendedor vendeu no período: o valor, as vendas, os clientes e o ticket médio." },
+        { id: "vendas-relacao", nome: TITULO_RELACAO_VENDAS, href: URL_RELACAO_VENDAS, modo: "pagina", exige: RECEBER,
+          descricao: "Cada venda do período com o cliente, o vendedor e a situação (recebida, em aberto ou vencida), e o total por mês." },
+        { id: "servicos-prestados", nome: TITULO_ITENS.servico, href: `${URL_ITENS_VENDIDOS}?tipo=servico`, modo: "pagina", exige: RECEBER,
+          descricao: "Cada serviço vendido no período: a quantidade, o valor, os clientes e o que já foi recebido." },
+        { id: "produtos-vendidos", nome: TITULO_ITENS.produto, href: `${URL_ITENS_VENDIDOS}?tipo=produto`, modo: "pagina", exige: RECEBER,
+          descricao: "Cada produto vendido no período: a quantidade, o valor, os clientes e o que já foi recebido." },
         { id: "faturamento-contratos", nome: "Faturamento de contratos", href: "/financeiro/faturamento-contratos", modo: "pagina",
           exige: { modulo: "financeiro", permissao: ["financeiro", "medicoes"] },
           descricao: "Cada contrato com faturamento no mês: a medição, a nota fiscal, o boleto e o que falhou." },
