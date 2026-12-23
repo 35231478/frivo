@@ -15,6 +15,7 @@ import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { BuscaSimplesUrl, ConteudoUrl, ListaUrl } from "@/components/listagem/lista-url";
 import { BotaoLancamentos } from "@/components/folha/botao-lancamentos";
 import { contagemColaboradores, filtrarFolha } from "@/lib/folha/lista";
+import { DEMITIDO_NO_MES } from "@/lib/folha/quem-entra";
 import { saldoDosLancamentos, valorHoraExtraSugerido } from "@/lib/folha/lancamentos";
 import { PLANILHA } from "@/lib/planilha";
 import { AlertTriangle, BadgeDollarSign, Clock, FileSpreadsheet, Percent, Settings2, Users, Wallet } from "lucide-react";
@@ -213,7 +214,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
                             <Link prefetch={false} href={`/financeiro/custo-pessoal/colaborador/${l.id}`} className="text-sm font-semibold text-ink hover:text-primary-600 block">
                               <span className="text-ink-subtle font-normal tabular-nums mr-1.5" data-numero-linha>{i + 1}.</span>{l.nome}
                             </Link>
-                            <p className="text-xs text-ink-muted">{l.funcao} · {REGIME_LABEL[l.regime]}{l.equipe ? ` · ${l.equipe}` : ""}</p>
+                            <p className="text-xs text-ink-muted">{l.funcao} · {REGIME_LABEL[l.regime]}{l.equipe ? ` · ${l.equipe}` : ""}{l.demitidoNoMes ? ` · ${DEMITIDO_NO_MES}` : ""}</p>
                           </div>
                           <div className="text-right shrink-0">
                             <p className={cn(PLANILHA.numero, "text-sm font-semibold text-ink")}>{l.semDados ? "—" : formatarMoeda(l.custo.total)}</p>
@@ -261,7 +262,7 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
                 nome: (
                   <>
                     <Link prefetch={false} href={`/financeiro/custo-pessoal/colaborador/${l.id}`} className="font-medium text-ink hover:text-primary-600">{l.nome}</Link>
-                    <p className="text-xs text-ink-muted truncate">{l.funcao}{l.equipe ? ` · ${l.equipe}` : ""}{l.admitidoNoMes ? " · admitido neste mês" : ""}</p>
+                    <p className="text-xs text-ink-muted truncate">{l.funcao}{l.equipe ? ` · ${l.equipe}` : ""}{l.admitidoNoMes ? " · admitido neste mês" : ""}{l.demitidoNoMes ? ` · ${DEMITIDO_NO_MES}` : ""}</p>
                   </>
                 ),
                 contrato: <span className={PLANILHA.apagado}>{REGIME_LABEL[l.regime]}</span>,

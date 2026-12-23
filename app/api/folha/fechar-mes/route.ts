@@ -22,6 +22,6 @@ export async function POST(req: NextRequest) {
   if (parsed.data.competencia > competenciaDe(ano, mes)) return NextResponse.json({ erro: "Mês futuro não pode ser fechado" }, { status: 400 });
 
   const r = await fecharMes(session.user!.empresaId, parsed.data.competencia, session.user!.name ?? session.user!.email ?? "usuário");
-  if (!r.colaboradores) return NextResponse.json({ erro: `Ninguém na folha de ${rotuloCompetencia(parsed.data.competencia, true)}: todos foram admitidos depois. Nada mudou.` }, { status: 409 });
+  if (!r.colaboradores) return NextResponse.json({ erro: `Ninguém na folha de ${rotuloCompetencia(parsed.data.competencia, true)}: ninguém trabalhou nesse mês. Nada mudou.` }, { status: 409 });
   return NextResponse.json({ ok: true, ...r });
 }
