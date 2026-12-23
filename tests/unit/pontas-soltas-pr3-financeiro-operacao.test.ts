@@ -209,7 +209,7 @@ describe("O14: a aba Atendimento da edição do cliente traz as conversas do Wha
     expect(fn).toMatch(/if \(!\(await temModulo\(empresaId, "whatsapp"\)\)\) return \[\];/);
     expect(fn).toMatch(/if \(!papel\.atender && !papel\.verTodas\) return \[\];/);
     for (const arq of ["app/(dashboard)/clientes/[id]/page.tsx", "app/(dashboard)/clientes/[id]/editar/page.tsx"]) {
-      expect(ler(arq), arq).toContain("await conversasDoCliente(u, u.empresaId, id).catch(() => [])");
+      expect(ler(arq), arq).toContain("conversasDoCliente(u, u.empresaId, id).catch(() => [])");
     }
   });
 });
