@@ -24,7 +24,7 @@ export interface ItemFaixa {
  * Não sabe de que lista é: os rótulos, as cores, as dicas e a unidade vêm de quem usa. Hoje é a do contas a receber;
  * o contas a pagar entra no PR dele (P6). As outras listas seguem com o `CardResumo` (com ícones) até decidir.
  */
-export function FaixaResumo({ itens, ativo, onEscolher, unidade }: {
+export function FaixaResumo({ itens, ativo, onEscolher, unidade, quantidadeNoRotulo = false }: {
   itens: ItemFaixa[];
   /**
    * O id da parte marcada (o filtro ligado); "" ou um id que não está nos itens = nenhuma. Uma lista marca várias: o
@@ -34,6 +34,8 @@ export function FaixaResumo({ itens, ativo, onEscolher, unidade }: {
   onEscolher: (id: string) => void;
   /** ["conta", "contas"] para a quantidade embaixo do valor */
   unidade: [string, string];
+  /** "Ativos (40)": a quantidade ao lado do rótulo, sem a linha de baixo */
+  quantidadeNoRotulo?: boolean;
 }) {
   return (
     // No papel a faixa vai inteira, as 5 partes lado a lado (a folha é mais estreita que o "md" da tela)
@@ -48,9 +50,11 @@ export function FaixaResumo({ itens, ativo, onEscolher, unidade }: {
                 className={cn("block w-full h-full text-left px-3 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-primary-500",
                   marcado ? "bg-acento-claro ring-2 ring-inset ring-primary-200" : "hover:bg-surface-alt")}
               >
-                <span className={cn("block text-[11px] text-ink-muted truncate", c.dica && "pr-5")}>{c.rotulo}</span>
+                <span className={cn("block text-[11px] text-ink-muted truncate", c.dica && "pr-5")}>
+                  {c.rotulo}{quantidadeNoRotulo && <span className="tabular-nums" data-card-qtd title={`${c.q} ${c.q === 1 ? unidade[0] : unidade[1]}`}> ({c.q.toLocaleString("pt-BR")})</span>}
+                </span>
                 <span className={cn("block font-display text-base font-bold tabular-nums leading-tight mt-0.5", c.cor)} data-card-valor>{valorSemMoeda(c.v)}</span>
-                <span className="block text-[10px] text-ink-muted" data-card-qtd>{c.q} {c.q === 1 ? unidade[0] : unidade[1]}</span>
+                {!quantidadeNoRotulo && <span className="block text-[10px] text-ink-muted" data-card-qtd>{c.q} {c.q === 1 ? unidade[0] : unidade[1]}</span>}
               </button>
               {c.dica && <span className="absolute top-1.5 right-2 print:hidden"><Dica texto={c.dica} rotulo={c.rotulo} /></span>}
             </div>

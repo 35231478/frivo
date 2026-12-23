@@ -168,8 +168,8 @@ describe("telas ligadas", () => {
   it("lista: a coluna Ações (só para quem edita) e o menu também no celular", () => {
     const s = ler("components/contratos/contratos-lista-client.tsx");
     expect(s).toContain('const podeEditar = pode("contratos", "editar");');
-    expect(s).toContain('...(podeEditar ? [{ id: "acoes", titulo: "Ações"');
-    expect(s).toContain("acoes: podeEditar ? <AcoesDaLinha ct={ct} podeEditar /> : null");
+    expect(s).toContain('...(podeEditar || temReajusteRecente ? [{ id: "acoes", titulo: "Ações"');
+    expect(s).toContain("{podeEditar && <AcoesComBotao><AcoesDaLinha ct={ct} podeEditar /></AcoesComBotao>}"); // o botão "Ações" da linha
     expect(s).toContain("<AcoesDaLinha ct={ct} podeEditar={podeEditar} />");
     expect(s).toContain("acoesDaLinhaContrato(ct, { podeEditar })");
   });

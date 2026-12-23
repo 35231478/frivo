@@ -259,13 +259,15 @@ export function lerTamanhoPreferido(): number | null {
  * Rodapé da lista: "Mostrando 26–50 de 312 clientes" + itens por página (25/50/100, lembrado) +
  * anterior / números / próxima. A página fica na URL (ou no estado, para quem passa `onNavegar` próprio).
  */
-export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo, estilo, padrao = TAMANHO_PADRAO }: {
+export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo, estilo, padrao = TAMANHO_PADRAO, irPara = false }: {
   total: number; pagina: number; porPagina: number; rotulo?: string;
   /** O tamanho com que a lista abre (sem ?por= na URL): 25 no operacional, 50 no resto. */
   padrao?: number;
   onNavegar: (mudancas: Record<string, string | null>, manterPagina?: boolean) => void;
   /** "field": o rodapé das listas do operacional, como no Field (o financeiro segue o Conta Azul). */
   estilo?: "field";
+  /** O campo "Ir para página", como no Conta Azul (só com mais de uma página) */
+  irPara?: boolean;
 }) {
   if (total <= 0) return null;
   if (estilo === "field") return <PaginacaoField total={total} pagina={pagina} porPagina={porPagina} onNavegar={onNavegar} padrao={padrao} />;
@@ -303,8 +305,27 @@ export function Paginacao({ total, pagina, porPagina, onNavegar, rotulo, estilo,
         <button type="button" disabled={pagina >= totalPaginas} onClick={() => ir(pagina + 1)} className={cn(btn, "border-surface-border bg-white text-ink-muted hover:text-primary-600")} title="Próxima página" aria-label="Próxima página" data-pagina-proxima>
           <ChevronRight className="w-4 h-4 mx-auto" />
         </button>
+        {irPara && totalPaginas > 1 && <IrParaPagina totalPaginas={totalPaginas} onIr={ir} />}
       </div>
     </div>
+  );
+}
+
+/** "Ir para página [__] Ir": o Enter também vai; fora da faixa, vai para a primeira ou a última */
+function IrParaPagina({ totalPaginas, onIr }: { totalPaginas: number; onIr: (pagina: number) => void }) {
+  const [texto, setTexto] = useState("");
+  const n = Number(texto);
+  const valida = texto.trim() !== "" && Number.isInteger(n) && n >= 1;
+  return (
+    <form className="flex items-center gap-1.5 ml-2 print:hidden" data-ir-para-pagina
+      onSubmit={(e) => { e.preventDefault(); if (!valida) return; onIr(Math.min(n, totalPaginas)); setTexto(""); }}>
+      <label className="flex items-center gap-1.5 text-ink-muted whitespace-nowrap">
+        Ir para página
+        <input type="text" inputMode="numeric" value={texto} onChange={(e) => setTexto(e.target.value.replace(/\D/g, "").slice(0, 5))}
+          className="w-14 h-9 px-2 rounded-lg border border-surface-border bg-white text-sm text-ink text-center tabular-nums focus:outline-none focus:border-primary-500" />
+      </label>
+      <button type="submit" disabled={!valida} className="h-9 px-3 rounded-lg border border-surface-border bg-white text-sm font-semibold text-primary-700 hover:border-primary-300 disabled:opacity-40 disabled:pointer-events-none">Ir</button>
+    </form>
   );
 }
 

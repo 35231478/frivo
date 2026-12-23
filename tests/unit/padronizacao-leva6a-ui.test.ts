@@ -157,9 +157,9 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
         expect.stringContaining("Com os cancelados"),
       ]));
       await clicar($("[data-abrir-filtros]"));
-      for (const id of ["status", "frequencia", "cliente", "vigencia", "valor", "cancelados"]) expect($(`[data-cartao-filtro='${id}']`), id).toBeTruthy();
+      for (const id of ["status", "frequencia", "cliente", "servico", "forma", "ultimoReajuste", "aniversario", "vigencia", "valor", "cancelados"]) expect($(`[data-cartao-filtro='${id}']`), id).toBeTruthy();
       expect([...document.querySelectorAll("[data-cartao-filtro='status'] option")].map((o) => (o as HTMLOptionElement).value))
-        .toEqual(["", "ATIVOS", "ATIVO", "AGUARDANDO_ASSINATURA", "SUSPENSO", "EM_RENOVACAO", "ENCERRADO", "CANCELADO", "VENCENDO", "VENCIDO"]);
+        .toEqual(["", "TODOS", "ATIVO", "AGUARDANDO_ASSINATURA", "SUSPENSO", "EM_RENOVACAO", "ENCERRADO", "CANCELADO", "VENCENDO", "VENCIDO"]);
       // CO-20: a frequência oferece só o que o formulário do contrato aceita (sem Semanal e Quinzenal)
       expect([...document.querySelectorAll("[data-cartao-filtro='frequencia'] option")].map((o) => (o as HTMLOptionElement).value))
         .toEqual(["", "MENSAL", "BIMESTRAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL"]);
@@ -171,18 +171,17 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
     } finally { PARAMS.valor = ""; }
   });
 
-  it("item 4: os cartões do alto (Encerrados, Vencidos, Vencendo, Ativos, Todos) com quantidade e R$; o clique liga o status", async () => {
+  it("os quatro quadros do Conta Azul (Encerrados, Próximos do término, Ativos, Todos), com a quantidade ao lado do nome; o clique liga a situação", async () => {
     await abrirLista(permissoesTotais());
-    expect($$("[data-card]").map((c) => c.getAttribute("data-card"))).toEqual(["encerrados", "vencidos", "vencendo", "ativos", "todos"]);
+    expect($$("[data-card]").map((c) => c.getAttribute("data-card"))).toEqual(["encerrados", "vencendo", "ativos", "todos"]);
     const ativos = $("[data-card='ativos']")!;
-    expect(txt(ativos)).toContain("Ativos (R$/mês)");
+    expect(txt(ativos)).toContain("Ativos (1)");
     expect(txt(ativos)).toContain("1.200,00");
-    expect(txt(ativos)).toContain("1 contrato");
-    // sem status na URL, o marcado é Todos
-    expect($("[data-card='todos']")!.getAttribute("aria-pressed")).toBe("true");
+    // sem situação na URL, a lista abre em Ativos
+    expect(ativos.getAttribute("aria-pressed")).toBe("true");
     nav.replace.mockClear();
-    await clicar(ativos);
-    expect(String(nav.replace.mock.calls[0][0])).toContain("status=ATIVOS");
+    await clicar($("[data-card='todos']"));
+    expect(String(nav.replace.mock.calls[0][0])).toContain("status=TODOS");
   });
 
   it("a tabela é a TabelaPro (colunas escolhíveis) e os totais ficam na faixa de cima", async () => {
@@ -211,11 +210,10 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
     expect($("h1")!.textContent).toContain("Contratos");
   });
 
-  it("lista vazia usa o componente da casa e fala da busca", async () => {
+  it("lista vazia: o cabeçalho da tabela e a barra da seleção continuam, com a mensagem no lugar das linhas", async () => {
     await abrirLista(permissoesTotais(), []);
-    expect($("[data-lista-vazia]")).toBeTruthy();
-    expect(txt($("[data-lista-vazia]"))).toContain("Nenhum contrato encontrado");
-    expect($("[data-tabela-contratos]")).toBeNull();
+    expect(txt($("[data-tabela-contratos] [data-lista-vazia]"))).toContain("Nenhum resultado encontrado");
+    expect($("[data-tabela-contratos] th[data-coluna='numero']")).toBeTruthy();
   });
 
   it("no celular há um cartão por contrato (a tabela é só do desktop)", async () => {
