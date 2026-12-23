@@ -50,7 +50,7 @@ export function SituacaoContratosView(p: SituacaoContratosViewProps) {
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-situacao-contratos>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Vencimento" dica="Pela data de vencimento das cobranças." />
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
-          Situação
+          Cobranças
           <select value={p.situacao ?? ""} onChange={(e) => navegar({ situacao: e.target.value || null })} data-filtro-situacao
             className="h-9 w-44 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink">
             <option value="">Todas</option>
@@ -89,8 +89,8 @@ export function SituacaoContratosView(p: SituacaoContratosViewProps) {
             <table className="min-w-full text-sm">
               <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                 <tr>
-                  <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-36 sm:min-w-[260px]">Contrato</th>
-                  <th className="text-left font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">Situação do contrato</th>
+                  <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-36 sm:min-w-[260px]">Número e cliente</th>
+                  <th className="text-left font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">Contrato</th>
                   <th className="text-left font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">Cobranças</th>
                   <th className="text-left font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">Vendedor</th>
                   <th className="text-left font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">Recorrência</th>
