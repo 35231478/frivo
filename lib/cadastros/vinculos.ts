@@ -17,7 +17,8 @@ const PROPRIAS: Partial<Record<ModeloComVinculo, readonly string[]>> = {
   tabelaPreco: ["TabelaPrecoItem"],
   prazoTemplate: ["PrazoEtapaTemplate"],
   kitMaterial: ["KitMaterialItem"],
-  unidade: ["ContatoClienteLocal"],
+  // Os anexos e o histórico do local são do cadastro, como os do cliente
+  unidade: ["ContatoClienteLocal", "UnidadeAnexo", "UnidadeAlteracao"],
 };
 /** Colunas que guardam o id sem chave estrangeira no banco */
 const SEM_CHAVE: Partial<Record<ModeloComVinculo, readonly [modelo: string, campo: string, lista?: boolean][]>> = {

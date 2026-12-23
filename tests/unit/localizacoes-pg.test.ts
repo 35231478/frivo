@@ -34,12 +34,12 @@ const req = (url: string, metodo = "GET", corpo?: unknown) => new NextRequest(`h
 
 describe.skipIf(!URL_PG)("Localizações (PostgreSQL real)", () => {
   let prisma: any, url: string;
-  const historico = async (id: string) => (await (await import("@/app/api/unidades/[id]/alteracoes/route")).GET(req("/x"), ps({ id }))).json();
+  const historico = async (id: string) => (await (await import("@/app/api/unidades/[id]/alteracoes/route")).GET(req("/x"), ps({ id })))!.json();
   const local = () => import("@/app/api/unidades/[id]/route");
   const enviar = async (id: string, a: { bytes: Uint8Array; nome: string; tipo: string }) => {
     const f = new FormData();
     f.append("arquivo", new File([new Uint8Array(a.bytes)], a.nome, { type: a.tipo }));
-    const r = await (await import("@/app/api/unidades/[id]/anexos/route")).POST(new NextRequest("http://localhost/x", { method: "POST", body: f }), ps({ id }));
+    const r = (await (await import("@/app/api/unidades/[id]/anexos/route")).POST(new NextRequest("http://localhost/x", { method: "POST", body: f }), ps({ id })))!;
     return { status: r.status, json: await r.json() };
   };
 
@@ -106,8 +106,13 @@ describe.skipIf(!URL_PG)("Localizações (PostgreSQL real)", () => {
     await PUT(req("/x", "PUT", { _marcarPrincipal: true }), ps({ id: "l1" }));
     // O local de antes do histórico mostra a criação, sem autor
     expect((await historico("l2")).registros).toMatchObject([{ acao: "CRIADO", quem: null }]);
+    // O histórico e os anexos são do cadastro: não impedem excluir o local nem o cliente sem uso
+    const { previaExcluirLocal, excluirLocal } = await import("@/lib/clientes/excluir-local");
+    expect(await previaExcluirLocal(id, "e1")).toMatchObject({ podeExcluir: true });
     logar("e2");
     expect(await historico(id)).toEqual({ erro: "Local não encontrado" });
+    expect(await excluirLocal(id, "e1")).toEqual({ ok: true });
+    expect(await prisma.unidadeAlteracao.count({ where: { unidadeId: id } })).toBe(0);
   });
 
   it("o local principal não é inativado", async () => {
@@ -125,15 +130,15 @@ describe.skipIf(!URL_PG)("Localizações (PostgreSQL real)", () => {
     expect(await prisma.unidadeAnexo.findUnique({ where: { id: a.json.id } })).toMatchObject({ conteudo: "", arquivoPendente: false, criadoPorId: "u1" });
     const item = await import("@/app/api/unidades/[id]/anexos/[anexoId]/route");
     const baixar = () => item.GET(req("/x"), ps({ id: "l1", anexoId: a.json.id }));
-    expect(new Uint8Array(await (await baixar()).arrayBuffer())).toEqual(new Uint8Array(PDF));
+    expect(new Uint8Array(await (await baixar())!.arrayBuffer())).toEqual(new Uint8Array(PDF));
     logar("e2");
-    expect((await baixar()).status).toBe(404);
+    expect((await baixar())!.status).toBe(404);
     expect((await enviar("l1", pdf)).status).toBe(404);
     logar("e1", so(["clientes", "visualizar"]));
     expect((await enviar("l1", pdf)).status).toBe(403);
-    expect((await item.DELETE(req("/x", "DELETE"), ps({ id: "l1", anexoId: a.json.id }))).status).toBe(403);
+    expect((await item.DELETE(req("/x", "DELETE"), ps({ id: "l1", anexoId: a.json.id })))!.status).toBe(403);
     logar();
-    expect((await item.DELETE(req("/x", "DELETE"), ps({ id: "l1", anexoId: a.json.id }))).status).toBe(200);
+    expect((await item.DELETE(req("/x", "DELETE"), ps({ id: "l1", anexoId: a.json.id })))!.status).toBe(200);
     const excluidos = await import("@/app/api/anexos-excluidos/route");
     const q = "/api/anexos-excluidos?origem=UNIDADE&dono=l1";
     expect(await (await excluidos.GET(req(q))).json()).toMatchObject([{ id: a.json.id, nome: "planta.pdf" }]);
@@ -141,7 +146,7 @@ describe.skipIf(!URL_PG)("Localizações (PostgreSQL real)", () => {
     expect((await excluidos.GET(req(q))).status).toBe(404);
     logar();
     expect((await excluidos.POST(req(q, "POST", { id: a.json.id }))).status).toBe(200);
-    expect((await baixar()).status).toBe(200);
+    expect((await baixar())!.status).toBe(200);
   });
 
   it("atendimento: só as atividades do local aberto", async () => {
@@ -185,6 +190,10 @@ describe.skipIf(!URL_PG)("Localizações (PostgreSQL real)", () => {
     expect((await carregarLocal("e1", "l1", { equipamentos: false, contratos: false, pmoc: false, projetos: false }))!.anexos).toBeNull();
     expect((await (await local()).PUT(req("/x", "PUT", { clienteId: "c1", nome: "Depósito B" }), ps({ id: "l2" }))).status).toBe(200);
     expect((await historico("l2")).registros).toHaveLength(1);
+    // Excluir o local e conferir o histórico do cliente não dependem das tabelas novas
+    await prisma.unidade.create({ data: { id: "l9", empresaId: "e1", clienteId: "c1", nome: "Provisório" } });
+    expect(await (await import("@/lib/clientes/excluir-local")).excluirLocal("l9", "e1")).toEqual({ ok: true });
+    expect([...await (await import("@/lib/clientes/exclusao-server")).historicoDosClientes("e1", ["c1"])]).toHaveLength(1);
     psql(["-f", ARQUIVO]); psql(["-f", ARQUIVO]);
     const falta = execFileSync(prismaBin, ["migrate", "diff", "--from-url", url, "--to-schema-datamodel", "prisma/schema.prisma", "--script"], { cwd: RAIZ, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
     expect(falta).not.toMatch(/unidade_anexos|unidade_alteracoes/);
