@@ -114,18 +114,19 @@ describe.skipIf(!URL_PG)("Lista de compras (PostgreSQL real)", () => {
 
   it("os recorrentes vêm antes das compras, e a página corta as duas como uma lista só", async () => {
     for (let i = 0; i < 25; i++) await pedido();
+    const lista25 = (sp: Record<string, string> = {}) => lista({ por: "25", ...sp });
     for (const nome of ["Filtros do mês", "Gás R410"]) await prisma.pedidoCompraRecorrencia.create({ data: {
       empresaId: "e1", nome, frequencia: "MENSAL", proximaEm: diaCivilDeChave(VENC), solicitanteId: "uAdm",
       itens: { create: [{ empresaId: "e1", ordem: 0, descricao: "Filtro", quantidade: 1, unidade: "un" }] },
     } });
-    const um = await lista(); const dois = await lista({ pagina: "2" });
+    const um = await lista25(); const dois = await lista25({ pagina: "2" });
     expect(um.total).toBe(27);
     expect(um.regras).toHaveLength(2);
     expect(um.regras.length + um.linhas.length).toBe(um.porPagina);
     expect(dois.regras).toHaveLength(0);
     const ids = [...um.linhas, ...dois.linhas].map((l) => l.id);
     expect(new Set(ids).size).toBe(ids.length);
-    if (um.porPagina * 2 >= 27) expect(ids).toHaveLength(25);
+    expect(ids).toHaveLength(25);
     const so = await lista({ mov: "recorrente" });
     expect([so.regras.length, so.linhas.length, so.total]).toEqual([2, 0, 2]);
     expect((await lista({}, usuario(permissoesTotais(), "uOutra", "e2"))).total).toBe(0);

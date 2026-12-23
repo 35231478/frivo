@@ -23,7 +23,8 @@ const ler = (rel: string) => readFileSync(path.join(RAIZ, rel), "utf8");
 
 const NOTAS = "app/(dashboard)/estoque/notas/page.tsx";
 const NOTA = "app/(dashboard)/estoque/notas/[id]/page.tsx";
-const PEDIDOS = "app/(dashboard)/compras/pedidos/page.tsx";
+// A lista de Compras é desenhada inteira no componente (como no Conta Azul); a página só carrega
+const PEDIDOS = "components/compras/lista-compras.tsx";
 const PEDIDO = "app/(dashboard)/compras/pedidos/[id]/page.tsx";
 const NOVO = "app/(dashboard)/compras/pedidos/novo/page.tsx";
 const TELAS = [NOTAS, NOTA, PEDIDOS, PEDIDO, NOVO];
@@ -69,11 +70,15 @@ describe("o ⓘ e o vocabulário", () => {
     for (const arq of [PEDIDOS, PEDIDO]) {
       const ajuda = ler(arq).match(/^const AJUDA = ["`](.*)["`];$/m)![1];
       // O do pedido lê o ciclo da própria lista de status (CICLO_PEDIDO); o texto montado é conferido em pontas-soltas-pr3-estoque
-      if (arq === PEDIDO) expect(ler(arq)).toMatch(/const CICLO = .*CICLO_PEDIDO/);
-      expect(ajuda, arq).toMatch(arq === PEDIDO ? /\$\{CICLO\}/ : /Solicitado/);
-      // ES-14 (varredura 16/12): o do pedido ficou curto; o Concluído dele vem do ${CICLO}
-      if (arq === PEDIDOS) expect(ajuda, arq).toMatch(/Concluído/);
-      expect(ajuda, arq).toMatch(/Notas de compra/);
+      if (arq === PEDIDO) {
+        expect(ler(arq)).toMatch(/const CICLO = .*CICLO_PEDIDO/);
+        expect(ajuda, arq).toMatch(/\$\{CICLO\}/);
+        expect(ajuda, arq).toMatch(/Notas de compra/);
+      } else {
+        // O da lista conta o que está nela e o que a Compra faz
+        expect(ajuda, arq).toMatch(/Cotações, pedidos e compras/);
+        expect(ajuda, arq).toMatch(/entra no estoque e gera as contas a pagar/);
+      }
     }
   });
 
@@ -89,14 +94,14 @@ describe("o ⓘ e o vocabulário", () => {
 });
 
 describe("as duas listas na tabela da casa", () => {
-  for (const [arq, tela] of [[NOTAS, "notas-compra"], [PEDIDOS, "pedidos-compra"]] as const) {
+  for (const [arq, tela] of [[NOTAS, "notas-compra"], [PEDIDOS, "compras"]] as const) {
     it(`${tela}: TabelaProUrl com cartões no celular, e nenhuma <table> à mão`, () => {
       // A lista de notas é desenhada em components/compras/notas-lista (a linha abre a visualização rápida): lê os dois
       const src = arq === NOTAS ? ler(arq) + ler("components/compras/notas-lista.tsx") : ler(arq);
       expect(src, arq).toContain('from "@/components/listagem/lista-url"');
-      expect(src, arq).toContain(`<TabelaProUrl`);
+      expect(src, arq).toMatch(arq === NOTAS ? /<TabelaProUrl/ : /<TabelaPro\s/);
       expect(src, arq).toContain(`tela="${tela}"`);
-      expect(src, arq).toContain("cartoes={");
+      if (arq === NOTAS) expect(src, arq).toContain("cartoes={");
       expect(src, arq).toContain("data-cartoes");
       expect(src, arq).not.toMatch(/<table[\s>]/);
       expect(src, arq).not.toMatch(/<thead[\s>]/);
@@ -151,9 +156,9 @@ describe("prioridade 1: botão sensível só com permissão", () => {
     expect(src).toContain("data-sem-lancar");
   });
 
-  it("novo pedido avulso: botão só com Compras › gerenciar, e a página também barra", () => {
-    expect(ler(PEDIDOS)).toContain("<TopoListaPedidos total={total} podeCriar={podeCriar}");
-    expect(ler("components/compras/topo-lista-pedidos.tsx")).toContain('novo={podeCriar ? <BotaoNovo rotulo="Novo pedido avulso" href="/compras/pedidos/novo"');
+  it("Nova compra: botão só com Compras › gerenciar, e a página também barra", () => {
+    expect(ler("app/(dashboard)/compras/pedidos/page.tsx")).toContain('podeCriar={pode(u.permissoes, "compras", "gerenciar", u.role)}');
+    expect(ler(PEDIDOS)).toMatch(/novo=\{podeCriar \? \(\s*<BotaoNovo rotulo="Nova compra"/);
     expect(ler(NOVO)).toContain('if (!pode(u.permissoes, "compras", "gerenciar", u.role)) redirect("/sem-permissao");');
   });
 

@@ -121,13 +121,15 @@ export async function carregarCompras(u: UsuarioPedido & { empresaId: string }, 
   const antes = faixa === "TODOS" ? regras.length : 0;
   const pedidos = faixa === "RECORRENTE" || take === daPagina.length ? [] : await prisma.pedidoCompraInterno.findMany({
     where: faixa === "TODOS" ? filtro : { AND: [filtro, WHERE_FAIXA[faixa]] },
-    include: INCLUDE_PEDIDO, orderBy: [{ criadoEm: "desc" }, { id: "asc" }], skip: Math.max(0, skip - antes), take: take - daPagina.length,
+    include: { ...INCLUDE_PEDIDO, notasCompra: { select: { id: true, numero: true } } }, orderBy: [{ criadoEm: "desc" }, { id: "asc" }], skip: Math.max(0, skip - antes), take: take - daPagina.length,
   });
   const linhas: LinhaCompra[] = pedidos.map((p) => {
     const t = pedidoParaTela(p, u);
     return {
       id: t.id, numero: t.numero, status: t.status, statusEm: t.statusEm, movimento: t.compra!.movimento, tipoCompra: t.compra!.tipoCompra,
-      data: t.compra!.dataCompra ?? chaveDiaBR(p.criadoEm), previsao: t.prazoNecessario, notas: t.notas.map((n) => ({ id: n.notaId, numero: n.numero })),
+      data: t.compra!.dataCompra ?? chaveDiaBR(p.criadoEm), previsao: t.prazoNecessario, 
+      // A nota pode estar ligada por item ou ao pedido inteiro
+      notas: [...new Map([...t.notas.map((n) => ({ id: n.notaId, numero: n.numero })), ...p.notasCompra].map((n) => [n.id, n])).values()],
       fornecedor: t.fornecedor ? { nome: t.fornecedor.nome, email: t.fornecedor.email ?? null, telefone: t.fornecedor.telefone ?? null } : null,
       valor: valorDaLinha(t), itens: t.itens.map((i) => `${i.descricao} (${i.quantidade.toLocaleString("pt-BR")} ${i.unidade})`).join(", "),
       origem: t.origem, motivo: t.motivo ?? null, comprador: t.comprador?.nome ?? null, tokenPublico: t.tokenPublico,
