@@ -17,6 +17,7 @@ import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { condContratoAtivo, condContratoVencendo, condContratoVencido, contratoVencido } from "@/lib/contratos/vigencia";
 import { situacaoDaVigencia } from "@/lib/contratos/renovacao";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
+import { AtualizarSelecionados } from "@/components/contratos/atualizar-contratos";
 import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 
 export const metadata: Metadata = { title: "Contratos" };
@@ -145,7 +146,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       veCobrancas={veCobrancas}
       opcoesClientes={opcoesDeClientes(clientes)}
     />
-    <BarraAcoesMassa />
+    <BarraAcoesMassa lugar="celular" extra={<AtualizarSelecionados contratos={view.map((c) => ({ id: c.id, numero: c.numero, cliente: c.cliente }))} />} />
     </SelecaoMassaProvider>
   );
 }

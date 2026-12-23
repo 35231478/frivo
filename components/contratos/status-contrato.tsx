@@ -57,16 +57,9 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
   /** Frente F, item 4: o "Encerrar" da linha da lista abre a ficha já na confirmação deste status (`?acao=encerrar`) */
   abrirConfirmacaoDe?: string | null;
 }) {
-  const router = useRouter();
   const [status, setStatus] = useState(statusInicial);
   const [menuAberto, setMenuAberto] = useState(false);
   const [alvo, setAlvo] = useState<string | null>(null);
-  const [motivo, setMotivo] = useState("");
-  // O que a troca faria agora (saída de Ativo: OS agendadas e previsões canceladas), antes de confirmar
-  const [impacto, setImpacto] = useState<{ avisos: string[]; sugestao?: SugestaoEncerramento } | "carregando" | null>(null);
-  // D5: ao Encerrar, o proporcional e a multa sugeridos (editáveis); só viram cobrança no Confirmar
-  const [cobrar, setCobrar] = useState<CobrarAoEncerrar>(SEM_COBRAR);
-  const [salvando, setSalvando] = useState(false);
   // Aberta pela lista: a mesma confirmação do menu (com o impacto e o motivo); o status atual não se confirma de novo
   useEffect(() => {
     if (!abrirConfirmacaoDe) return;
@@ -77,37 +70,7 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
 
   if (!podeMudar) return <PilulaStatusContrato status={status} />;
 
-  function abrirConfirmacao(novo: string) {
-    setMenuAberto(false);
-    setMotivo("");
-    setAlvo(novo);
-    setImpacto("carregando");
-    setCobrar(SEM_COBRAR);
-    fetch(`/api/contratos/${contratoId}/impacto?status=${encodeURIComponent(novo)}`, { cache: "no-store" })
-      .then(async (r) => {
-        const d = await r.json().catch(() => null);
-        setImpacto(r.ok && d ? { avisos: d.avisos ?? [], sugestao: d.sugestao } : { avisos: [] });
-        setCobrar(cobrarDaSugestao(r.ok ? d?.sugestao : null));
-      })
-      .catch(() => setImpacto({ avisos: [] }));
-  }
-
-  async function confirmar() {
-    if (!alvo) return;
-    setSalvando(true);
-    try {
-      const res = await fetch(`/api/contratos/${contratoId}/status`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: alvo, motivo: motivo || undefined, ...corpoDoCobrar(alvo, impacto, cobrar) }),
-      });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d?.erro ?? "Não foi possível mudar a situação.", "erro"); setAlvo(null); return; }
-      setStatus(alvo);
-      router.refresh();
-      toast(d?.multa ? `Contrato encerrado. Multa lançada: ${d.multa.numero}.` : `Situação alterada para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”.`);
-      setAlvo(null);
-    } catch { toast("Erro de conexão: a situação não mudou.", "erro"); } finally { setSalvando(false); }
-  }
+  function abrirConfirmacao(novo: string) { setMenuAberto(false); setAlvo(novo); }
 
   return (
     <>
@@ -166,29 +129,7 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
         </button>
       )}
 
-      {/* Confirmação da mudança de status (Modal da casa: Esc, X, foco e voltar do aparelho; gravando, não fecha) */}
-      <Modal aberto={!!alvo} onFechar={() => { if (!salvando) setAlvo(null); }} tamanho="sm"
-        titulo={alvo ? `Mudar a situação para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”?` : ""}>
-        {alvo && (
-          <div className="space-y-4" data-confirmar-status-contrato={alvo}>
-            <p className="text-sm text-ink-muted">{STATUS_OPCOES.find((o) => o.valor === alvo)?.descricao}</p>
-            {impacto === "carregando"
-              ? <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Verificando o que muda…</p>
-              : <AvisosImpacto avisos={impacto?.avisos} />}
-            {alvo === "ENCERRADO" && impacto !== "carregando" && impacto?.sugestao && (
-              <CobrarAoEncerrarCampos sugestao={impacto.sugestao} valor={cobrar} onChange={setCobrar} />
-            )}
-            <div>
-              <label className="text-xs font-semibold text-ink">Motivo (opcional)</label>
-              <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} placeholder="Ex: distrato solicitado pelo cliente, pausa por inadimplência…" />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="secondary" onClick={() => setAlvo(null)} disabled={salvando}>Cancelar</Button>
-              <Button type="button" variant="primary" loading={salvando} disabled={impacto === "carregando" || !cobrarValido(cobrar)} onClick={confirmar}>Confirmar</Button>
-            </div>
-          </div>
-        )}
-      </Modal>
+      {alvo && <JanelaStatusContrato key={alvo} contratoId={contratoId} alvo={alvo} onFechar={() => setAlvo(null)} onMudou={setStatus} />}
     </>
   );
 }
@@ -267,5 +208,72 @@ function CobrarAoEncerrarCampos({ sugestao, valor, onChange }: { sugestao: Suges
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * A confirmação da mudança de status, comum ao menu da pílula e ao "Outras ações" do contrato (Encerrar, Cancelar): o
+ * que a troca faria agora (OS agendadas e previsões canceladas) e o motivo. Quem grava é PATCH /api/contratos/[id]/status.
+ */
+export function JanelaStatusContrato({ contratoId, alvo, onFechar, onMudou, titulo, confirmar: textoConfirmar = "Confirmar" }: {
+  contratoId: string; alvo: string; onFechar: () => void; onMudou?: (status: string) => void; titulo?: string; confirmar?: string;
+}) {
+  const router = useRouter();
+  const [motivo, setMotivo] = useState("");
+  // O que a troca faria agora (saída de Ativo: OS agendadas e previsões canceladas), antes de confirmar
+  const [impacto, setImpacto] = useState<{ avisos: string[]; sugestao?: SugestaoEncerramento } | "carregando" | null>("carregando");
+  // D5: ao Encerrar, o proporcional e a multa sugeridos (editáveis); só viram cobrança no Confirmar
+  const [cobrar, setCobrar] = useState<CobrarAoEncerrar>(SEM_COBRAR);
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    let vivo = true;
+    fetch(`/api/contratos/${contratoId}/impacto?status=${encodeURIComponent(alvo)}`, { cache: "no-store" })
+      .then(async (r) => {
+        const d = await r.json().catch(() => null);
+        if (!vivo) return;
+        setImpacto(r.ok && d ? { avisos: d.avisos ?? [], sugestao: d.sugestao } : { avisos: [] });
+        setCobrar(cobrarDaSugestao(r.ok ? d?.sugestao : null));
+      })
+      .catch(() => { if (vivo) setImpacto({ avisos: [] }); });
+    return () => { vivo = false; };
+  }, [contratoId, alvo]);
+
+  async function confirmar() {
+    setSalvando(true);
+    try {
+      const res = await fetch(`/api/contratos/${contratoId}/status`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: alvo, motivo: motivo || undefined, ...corpoDoCobrar(alvo, impacto, cobrar) }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { toast(d?.erro ?? "Não foi possível mudar a situação.", "erro"); onFechar(); return; }
+      onMudou?.(alvo);
+      router.refresh();
+      toast(d?.multa ? `Contrato encerrado. Multa lançada: ${d.multa.numero}.` : `Situação alterada para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”.`);
+      onFechar();
+    } catch { toast("Erro de conexão: a situação não mudou.", "erro"); } finally { setSalvando(false); }
+  }
+
+  return (
+    <Modal aberto onFechar={() => { if (!salvando) onFechar(); }} tamanho="sm" titulo={titulo ?? `Mudar a situação para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”?`}>
+      <div className="space-y-4" data-confirmar-status-contrato={alvo}>
+        <p className="text-sm text-ink-muted">{STATUS_OPCOES.find((o) => o.valor === alvo)?.descricao}</p>
+        {impacto === "carregando"
+          ? <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Verificando o que muda…</p>
+          : <AvisosImpacto avisos={impacto?.avisos} />}
+        {alvo === "ENCERRADO" && impacto !== "carregando" && impacto?.sugestao && (
+          <CobrarAoEncerrarCampos sugestao={impacto.sugestao} valor={cobrar} onChange={setCobrar} />
+        )}
+        <div>
+          <label className="text-xs font-semibold text-ink">Motivo (opcional)</label>
+          <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} placeholder="Ex: distrato solicitado pelo cliente, pausa por inadimplência…" />
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onFechar} disabled={salvando}>Voltar</Button>
+          <Button type="button" variant="primary" loading={salvando} disabled={impacto === "carregando" || !cobrarValido(cobrar)} onClick={confirmar}>{textoConfirmar}</Button>
+        </div>
+      </div>
+    </Modal>
   );
 }
