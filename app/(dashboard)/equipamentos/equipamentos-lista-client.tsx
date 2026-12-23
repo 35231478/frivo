@@ -7,7 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
 import { cn, formatarData } from "@/lib/utils";
 import { Camera, ChevronRight, Eye, Pencil, QrCode, Sheet, FileUp,
-  Building2, MapPin, ShieldAlert, ShieldX, CheckCircle2, CalendarCheck, Thermometer, PowerOff, AlertTriangle,
+  Building2, MapPin, ShieldAlert, ShieldX, CheckCircle2, CalendarCheck, Thermometer, PowerOff, AlertTriangle, BookOpen,
 } from "lucide-react";
 import type { OpcaoBusca } from "@/components/ui/busca-select";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -89,6 +89,7 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
   const { pode } = usePermissoes();
   // Campo-ponte: sem o módulo QR Codes somem o atalho "Sem QR", o filtro de QR e o botão da linha
   const temQr = useModulos().tem("qrcodes");
+  const temManuais = useModulos().tem("frivoIa");
   const podeCriar = pode("equipamentos", "criar");
   const podeEditar = pode("equipamentos", "editar");
   // URL = fonte da verdade; filtros salvos e visão lista/cards (mesmo hook da listagem de Veículos)
@@ -125,6 +126,8 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
   const maisAcoes: AcaoLista[] = [
     ...(podeCriar ? [{ id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "equipamentos" } } satisfies AcaoLista] : []),
     ...(pode("equipamentos", "visualizar") ? [{ id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "/api/importacao/equipamentos/exportar", download: true, dados: { "data-exportar-equipamentos": "" } } satisfies AcaoLista] : []),
+    // Frivo IA › manuais: o PDF do manual ou a tabela de códigos por marca e modelo (o técnico consulta no app)
+    ...(temManuais ? [{ id: "manuais", rotulo: "Manuais", icone: BookOpen, href: "/equipamentos/manuais", dados: { "data-ir-manuais": "" } } satisfies AcaoLista] : []),
     ...(temQr && pode("qrcodes", "visualizar") ? [{ id: "qrcodes", rotulo: "QR Codes", icone: QrCode, href: "/qrcodes", separar: true, dados: { "data-ir-qrcodes": "" } } satisfies AcaoLista] : []),
   ];
 
