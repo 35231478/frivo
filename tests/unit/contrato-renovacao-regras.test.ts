@@ -36,6 +36,9 @@ describe("datas", () => {
     expect(maisMeses("2027-01-31", 1)).toBe("2027-02-28");
     expect(maisMeses("2028-01-31", 1)).toBe("2028-02-29");
     expect(fimSugerido("2028-02-29")).toBe("2029-02-28");
+    // termina no último dia do mês: continua no último dia, sem deixar 29/02 fora da vigência
+    expect(fimSugerido("2027-02-28")).toBe("2028-02-29");
+    expect(fimSugerido("2027-02-27")).toBe("2028-02-27");
     expect(dataDaChave("2027-08-31")).toBe("31/08/2027");
   });
 });
@@ -99,11 +102,12 @@ describe("fim novo, valor total e histórico", () => {
 });
 
 describe("o reajuste que vai junto", () => {
-  const sug = (situacao: string) => ({ situacao } as any);
-  it("só o aniversário que já chegou (pendente ou adiado); o que vem chegando fica para o mês dele", () => {
+  const sug = (situacao: string, aplicavel = true) => ({ situacao, percentual: 5, aplicavel } as any);
+  it("o que já pode ser aplicado; o que ainda está longe, sem percentual ou sem aceite fica para Reajustes", () => {
     expect(reajusteNaRenovacao(null)).toBeNull();
     expect(reajusteNaRenovacao(sug("PENDENTE"))!.aplicavel).toBe(true);
     expect(reajusteNaRenovacao(sug("ADIADO"))!.aplicavel).toBe(true);
-    expect(reajusteNaRenovacao(sug("EM_BREVE"))!.aplicavel).toBe(false);
+    expect(reajusteNaRenovacao(sug("EM_BREVE", false))!.aplicavel).toBe(false);
+    expect(reajusteNaRenovacao({ ...sug("PENDENTE"), percentual: 0 })).toBeNull();
   });
 });

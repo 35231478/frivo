@@ -21,7 +21,7 @@ export async function responderAssinatura<T>(fn: () => Promise<T>): Promise<Next
   try {
     return NextResponse.json(await fn(), { headers: SEM_CACHE });
   } catch (e) {
-    if (e instanceof ErroAssinatura) return NextResponse.json({ erro: e.message }, { status: e.status, headers: SEM_CACHE });
+    if (e instanceof ErroAssinatura) return NextResponse.json({ erro: e.message, ...(e.campo ? { campos: { [e.campo]: e.message } } : {}) }, { status: e.status, headers: SEM_CACHE });
     console.error("[assinatura]", e instanceof Error ? e.message : e);
     return NextResponse.json({ erro: "Não foi possível concluir agora. Tente de novo." }, { status: 500, headers: SEM_CACHE });
   }

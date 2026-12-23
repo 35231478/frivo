@@ -47,9 +47,9 @@ const linha = (id: string, extra: Partial<any> = {}) => ({
   erro: null, avisos: [], downloads: [], ...extra,
 });
 
-async function montar(inicial: any[]) {
+async function montar(inicial: any[], confirmarCom: "senha" | "codigo" = "senha") {
   const { ExportarDadosClient } = await import("@/components/config/exportar-dados-client");
-  await act(async () => { root.render(createElement(ExportarDadosClient, { inicial })); });
+  await act(async () => { root.render(createElement(ExportarDadosClient, { inicial, usuarioId: "ana", confirmarCom })); });
 }
 const $ = (s: string) => caixa.querySelector(s) as HTMLElement | null;
 const $$ = (s: string) => [...caixa.querySelectorAll(s)] as HTMLElement[];
@@ -129,5 +129,46 @@ describe("Exportar dados — tela", () => {
     await montar([]);
     await act(async () => { $("[data-gerar-exportacao]")!.click(); });
     expect($("[data-exportar-erro]")?.textContent).toBe("Já há uma exportação sendo gerada. Espere ela terminar.");
+  });
+
+  it("exportação completa: pede a senha, manda no POST e mostra a recusa no campo", async () => {
+    await montar([]);
+    await act(async () => { $("[data-abrir-completa]")!.click(); });
+    const form = document.querySelector("[data-form-completa]") as HTMLFormElement;
+    expect(form.textContent).toContain("dados pessoais e salários");
+    const enviar = () => act(async () => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    await enviar();
+    expect(pedidos).toEqual([]);
+    expect(form.textContent).toContain("Informe a senha.");
+    const senha = form.querySelector('input[type="password"]') as HTMLInputElement;
+    const digitar = (v: string) => act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(senha), "value")!.set!.call(senha, v);
+      senha.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await digitar("errada");
+    resposta = new Response(JSON.stringify({ erro: "Senha incorreta.", campos: { confirmacao: "Senha incorreta." } }), { status: 400 });
+    await enviar();
+    expect(form.textContent).toContain("Senha incorreta.");
+    expect(senha.value).toBe("");
+    resposta = null;
+    await digitar("certa-ficticia");
+    await enviar();
+    expect(pedidos.filter((p) => p.startsWith("POST")).at(-1)).toBe('POST /api/configuracoes/exportar-dados {"parte":"completa","comFotos":true,"confirmacao":"certa-ficticia"}');
+    expect(document.querySelector("[data-form-completa]")).toBeNull();
+  });
+
+  it("com a verificação em duas etapas ligada, o campo é o código", async () => {
+    await montar([], "codigo");
+    await act(async () => { $("[data-abrir-completa]")!.click(); });
+    const form = document.querySelector("[data-form-completa]") as HTMLFormElement;
+    expect(form.textContent).toContain("Código de verificação");
+    expect(form.querySelector('input[type="password"]')).toBeNull();
+  });
+
+  it("a completa de outro administrador aparece na lista, sem o botão de baixar", async () => {
+    await montar([linha("minha", { parte: "completa", usuarioId: "ana" }), linha("dela", { parte: "completa", usuarioId: "bia" }), linha("comum", { usuarioId: "bia" })]);
+    expect($$("[data-baixar-exportacao]").map((b) => b.dataset.baixarExportacao)).toEqual(["minha", "comum"]);
+    expect($('[data-exportacao="dela"]')!.textContent).toContain("só pode ser baixada por quem a gerou");
+    expect($('[data-exportacao="dela"] [data-exportacao-detalhe]')!.textContent).toContain("Exportação completa");
   });
 });

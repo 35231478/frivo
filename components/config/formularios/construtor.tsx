@@ -487,7 +487,7 @@ function ConfigNumero({ c, n, onChange }: { c: PerguntaTela; n: number; onChange
 }
 
 /** A prévia: o celular do técnico com o componente real do app (responde de mentira, nada grava) */
-function PreviaCelular({ perguntas, nome }: { perguntas: PerguntaTela[]; nome: string }) {
+export function PreviaCelular({ perguntas, nome }: { perguntas: PerguntaTela[]; nome: string }) {
   const [respostas, setRespostas] = useState<Record<string, { resposta: string | null; arquivoUrl: string | null }>>({});
   // a prévia segue as condições: a pergunta condicional aparece quando a resposta de mentira atende a condição
   const porChave = new Map(perguntas.map((c) => [c._k, c]));

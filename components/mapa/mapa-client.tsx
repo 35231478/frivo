@@ -321,7 +321,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
                         <Link href={`/ordens/${a.osId}`} className="px-4 py-2 flex items-center gap-2 text-sm hover:bg-surface-alt">
                           <span className="w-2.5 h-2.5 rounded-full shrink-0" style={estiloSituacao(a.situacao)} aria-hidden />
                           <span className="min-w-0 flex-1 truncate">{rotuloDaOs(a.numero)} · {a.cliente}</span>
-                          <span className="text-xs text-ink-muted shrink-0">{a.inicio && !a.semHorario ? horaBR(a.inicio) : "sem horário"}</span>
+                          <span className="text-xs text-ink-muted shrink-0">{a.desde ? `desde ${a.desde}` : a.inicio && !a.semHorario ? horaBR(a.inicio) : "sem horário"}</span>
                         </Link>
                       </li>
                     ))}

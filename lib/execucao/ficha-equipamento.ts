@@ -125,7 +125,6 @@ export async function fichasDeEquipamentos(empresaId: string, equipamentoIds: re
         ],
       },
       orderBy: [{ data: "desc" }, { criadoEm: "desc" }],
-      take: 200,
       select: { id: true, equipamentoId: true, tipo: true, descricao: true, data: true, gravidade: true },
     }) : Promise.resolve([]),
     // Os últimos atendimentos CONCLUÍDOS de cada equipamento (outra visita), numa consulta só

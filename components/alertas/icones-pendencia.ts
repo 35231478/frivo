@@ -1,5 +1,5 @@
 /** O ícone e a cor de cada pendência (lib/alertas/pendencias): o mesmo no painel e no sino. */
-import { CopyCheck, RefreshCwOff, FileX2, FileBadge, Gavel, BellOff, CalendarClock, PauseCircle, FileSignature, HandCoins, MessageCircle, MessageSquareReply, PackageMinus, Receipt, ShieldAlert, Timer, UserX, Wallet, type LucideIcon, Building2, FileText, ClipboardCheck, FileCheck, CalendarRange, Truck } from "lucide-react";
+import { DatabaseBackup, CopyCheck, RefreshCwOff, FileX2, FileBadge, Gavel, BellOff, CalendarClock, PauseCircle, FileSignature, HandCoins, MessageCircle, MessageSquareReply, PackageMinus, Receipt, ShieldAlert, Timer, UserX, Wallet, type LucideIcon, Building2, FileText, ClipboardCheck, FileCheck, CalendarRange, Truck } from "lucide-react";
 import type { IconePendencia, TomPendencia } from "@/lib/alertas/pendencias";
 
 export const ICONE_PENDENCIA: Record<IconePendencia, LucideIcon> = {
@@ -13,6 +13,7 @@ export const ICONE_PENDENCIA: Record<IconePendencia, LucideIcon> = {
   duplicada: CopyCheck, semNfse: FileX2,
   // Rotinas: rotina automática ou aviso de fora com falha
   rotina: RefreshCwOff,
+  exportacao: DatabaseBackup,
 };
 
 /** A cor do ícone pelo tom (tokens da identidade) */

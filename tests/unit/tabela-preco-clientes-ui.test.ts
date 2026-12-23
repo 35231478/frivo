@@ -131,7 +131,7 @@ describe("Clientes desta tabela, no editor da tabela de preços", () => {
   it("tabela nova: o PUT vai para o id criado; se os clientes falham, salvar de novo edita a mesma tabela", async () => {
     respostas["PUT /api/cadastros/tabelas-preco/"] = { status: 500, corpo: { erro: "falhou" } };
     await editor(null);
-    await digitar($("input[placeholder='Ex.: Contrato, Belma']"), "Belma");
+    await digitar($("input[placeholder='Ex.: Contrato, Varejo']"), "Belma");
     await buscar();
     await clicar("[data-opcao-cliente-tabela='c-sem']");
     await clicar(botao("Salvar e ativar"));

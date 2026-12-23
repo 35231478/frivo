@@ -10,6 +10,7 @@ import { chaveDiaBR, chaveDiaCivil, diaCivilDeChave, diasAteDiaCivil, hojeDiaCiv
 import { CARD_SO_COBRANCAS, condCardPeriodoPagar, condCardPeriodoReceber, condPeriodoVencimento } from "@/lib/listas/filtros";
 import { whereAtividades } from "@/lib/atividades/lista";
 import { atividadesDoDia } from "@/lib/operacao/atividades-do-dia-server";
+import { ondeDiaDeHoje } from "@/lib/os/em-curso-server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import type { AtividadePainel } from "@/lib/dashboard/operacao-dia";
 import { saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
@@ -102,7 +103,7 @@ export async function dadosAtencao(empresaId: string, quem: QuemVe | undefined, 
  * situações e a mesma regra do dia) e, dos técnicos delas, o nome e a foto (para os rostos de "em paralelo").
  */
 export async function dadosOperacao(empresaId: string, quem: QuemVe | undefined, dia: string, agora = new Date()) {
-  const lista = await atividadesDoDia(empresaId, quem ?? {}, dia, agora);
+  const lista = await atividadesDoDia(empresaId, quem ?? {}, dia, agora, { emCurso: true });
   const ids = [...new Set(lista.flatMap((a) => a.tecnicoIds))];
   const [tecnicos, fotos] = ids.length
     ? await Promise.all([
@@ -112,7 +113,7 @@ export async function dadosOperacao(empresaId: string, quem: QuemVe | undefined,
     : [[], new Map<string, string>()];
   const atividades: AtividadePainel[] = lista.map((a) => ({
     id: a.id, osId: a.osId, numero: a.numero, cliente: a.cliente, titulo: a.titulo, inicio: a.inicio, semHorario: a.semHorario,
-    duracaoMin: a.duracaoMin, situacao: a.situacao, tecnicoIds: a.tecnicoIds,
+    duracaoMin: a.duracaoMin, situacao: a.situacao, tecnicoIds: a.tecnicoIds, desde: a.desde,
   }));
   return {
     dia, hoje: hojeBR(agora), atividades,
@@ -130,7 +131,7 @@ export async function dadosOperacao(empresaId: string, quem: QuemVe | undefined,
 export async function dadosSaldo(empresaId: string, agora = new Date()) {
   const [contas, saldos, conciliacao] = await Promise.all([
     prisma.contaBancaria.findMany({
-      where: { empresaId, ativo: true }, take: 50,
+      where: { empresaId, ativo: true },
       orderBy: [{ padrao: "desc" }, { nome: "asc" }],
       select: { id: true, nome: true, codigoBanco: true, banco: true, tipo: true },
     }),
@@ -191,10 +192,10 @@ export async function dadosEquipe(empresaId: string, agora = new Date(), eo: Esc
   const dia = await dadosOsDoDia(empresaId, agora, eo);
   const pendentes = dia.total ? await prisma.atividadeOs.findMany({
     where: {
-      empresaId, dataAgendada: { gte: inicioHojeBR(agora), lt: inicioHojeBR(agora, 1) }, status: { in: ["AGENDADA", "EM_ANDAMENTO"] },
+      empresaId, AND: [await ondeDiaDeHoje(empresaId, agora)], status: { in: ["AGENDADA", "EM_ANDAMENTO"] },
       ordemServico: comEscopo({ status: { not: "CANCELADA" } } as EscopoOs, eo),
     },
-    orderBy: [{ dataAgendada: "asc" }, { id: "asc" }], take: 200,
+    orderBy: [{ dataAgendada: "asc" }, { id: "asc" }],
     select: {
       tecnicoId: true, status: true, dataAgendada: true, semHorario: true, iniciadaEm: true,
       ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
@@ -252,11 +253,11 @@ export async function dadosVencimentos(empresaId: string, ver: ReadonlySet<Fonte
       .filter((a) => a.tipo === "VENCENDO" && a.dataExpiracao >= hojeChave)
       .map((a): ItemVencimento => ({ fonte: "pmoc", data: a.dataExpiracao, titulo: `PMOC ${a.nome}`, detalhe: a.cliente, href: `/pmoc/${a.pmocId}` }))) : [],
     ver.has("documentosEmpresa") ? configDocumentos(empresaId).then(({ avisoDias }) => prisma.documentoEmpresa.findMany({
-      where: { empresaId, substituidoPorId: null, validoAte: { gte: hoje, lte: ate(avisoDias) } }, take: 50,
+      where: { empresaId, substituidoPorId: null, validoAte: { gte: hoje, lte: ate(avisoDias) } },
       orderBy: { validoAte: "asc" }, select: { id: true, nome: true, validoAte: true },
     })).then((xs) => xs.map((d): ItemVencimento => ({ fonte: "documentosEmpresa", data: chaveDiaCivil(d.validoAte!), titulo: d.nome, detalhe: "Documento da empresa", href: "/documentos-empresa" }))) : [],
     ver.has("equipamentos") ? prazosAvisoDaEmpresa(empresaId).then((p) => prisma.equipamento.findMany({
-      where: { empresaId, ativo: true, garantiaAte: { gte: hoje, lte: ate(p.garantiaEquipamento) } }, take: 50,
+      where: { empresaId, ativo: true, garantiaAte: { gte: hoje, lte: ate(p.garantiaEquipamento) } },
       orderBy: { garantiaAte: "asc" },
       select: { id: true, nome: true, marca: true, modelo: true, garantiaAte: true, unidade: { select: { cliente: { select: { nome: true, nomeFantasia: true } } } } },
     })).then((xs) => xs.map((e): ItemVencimento => ({
@@ -267,11 +268,11 @@ export async function dadosVencimentos(empresaId: string, ver: ReadonlySet<Fonte
       const janela = { gte: hoje, lte: ate(dias) };
       const [docs, veiculos] = await Promise.all([
         prisma.veiculoDocumento.findMany({
-          where: { veiculo: { empresaId, status: { not: "INATIVO" } }, dataVencimento: janela }, take: 50, orderBy: { dataVencimento: "asc" },
+          where: { veiculo: { empresaId, status: { not: "INATIVO" } }, dataVencimento: janela }, orderBy: { dataVencimento: "asc" },
           select: { nome: true, dataVencimento: true, veiculo: { select: { id: true, placa: true } } },
         }),
         prisma.veiculo.findMany({
-          where: { empresaId, status: { not: "INATIVO" }, OR: [{ seguroVencimento: janela }, { proximaRevisaoData: janela }] }, take: 50,
+          where: { empresaId, status: { not: "INATIVO" }, OR: [{ seguroVencimento: janela }, { proximaRevisaoData: janela }] },
           select: { id: true, placa: true, modelo: true, seguroVencimento: true, proximaRevisaoData: true },
         }),
       ]);
@@ -285,7 +286,7 @@ export async function dadosVencimentos(empresaId: string, ver: ReadonlySet<Fonte
       ];
     }) : [],
     ver.has("contratos") ? diasAvisoContratoDaEmpresa(empresaId).then((dias) => prisma.contrato.findMany({
-      where: { empresaId, ...condContratoVencendo(dias, agora) }, take: 50, orderBy: { dataFim: "asc" },
+      where: { empresaId, ...condContratoVencendo(dias, agora) }, orderBy: { dataFim: "asc" },
       select: { id: true, numero: true, dataFim: true, cliente: { select: { nome: true, nomeFantasia: true } } },
     })).then((xs) => xs.map((c): ItemVencimento => ({ fonte: "contratos", data: chaveDiaCivil(c.dataFim!), titulo: `Contrato ${c.numero}`, detalhe: nomeCliente(c.cliente), href: `/contratos/${c.id}` }))) : [],
   ]);

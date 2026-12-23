@@ -297,7 +297,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
   // Como no Field, a gaveta mostra a data do recorte com que a lista abriu; apagar a data mostra todas
   const abertaDe = get("criadoDe") || (periodo.tipo === "criadas" ? periodo.dias?.de ?? "" : "");
   const filtrosOs: FiltroDef[] = [
-          { id: "numero", label: "Número da OS", params: ["numero"], etiqueta: () => `Número: ${get("numero")}`, render: () => <FiltroTextoUrl param="numero" navegar={(m) => setParams(m)} placeholder="Número ou parte dele" rotulo="Número da OS" /> },
+          { id: "numero", label: "Identificador", params: ["numero"], etiqueta: () => `Identificador: ${get("numero")}`, render: () => <FiltroTextoUrl param="numero" navegar={(m) => setParams(m)} placeholder="Número ou parte dele" rotulo="Número da OS" /> },
           { id: "descricao", label: "Descrição", params: ["descricao"], etiqueta: () => `Descrição: ${get("descricao")}`, render: () => <FiltroTextoUrl param="descricao" navegar={(m) => setParams(m)} placeholder="Uma palavra da descrição" rotulo="Descrição" /> },
           { id: "tipoOsId", label: "Tipo de OS", params: ["tipoOsId"], etiqueta: () => `Tipo de OS: ${get("tipoOsId").split(",").filter(Boolean).map((v) => rotuloDe(opcoes.tiposOs, v)).join(", ")}`, render: () => (
             <FiltroEscolhas opcoes={opcoes.tiposOs} valor={get("tipoOsId")} onChange={(v) => setParams({ tipoOsId: v })} rotulo="Tipo de OS" />
@@ -512,7 +512,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 56, cabecalho: <CheckboxPaginaComMenu />, classe: "pl-3" }] : []),
               // A ordem do Field: Identificador, Tipo, Cliente e Localização; depois, o Status e o resto. O que não cabe
               // rola para o lado (nenhuma coluna some por falta de espaço), com o número e o Editar presos nas pontas
-              { id: "numero", titulo: "Número", largura: 90, ordenar: "numero", obrigatoria: true },
+              { id: "numero", titulo: "Identificador", largura: 140, ordenar: "numero", obrigatoria: true },
               // O tipo das atividades da OS (mais de um: separados por vírgula, inteiros no título)
               { id: "tipo", titulo: "Tipo de OS", largura: 190, ordenar: "tipo" },
               { id: "cliente", titulo: "Cliente", largura: 260, cresce: true, ordenar: "cliente" },

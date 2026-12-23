@@ -10,6 +10,7 @@ import { carregarHistoricoEquipamento } from "@/lib/equipamento-historico";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 import { inicioHojeBR } from "@/lib/fuso";
+import { chegadasAbertas } from "@/lib/os/em-curso-server";
 import { lerValorQr, MSG_QR_NAO_RECONHECIDO, paraFicha, type FichaEquipamento } from "@/lib/tecnico/qr-campo";
 
 /**
@@ -47,13 +48,15 @@ export async function GET(req: NextRequest) {
   // Uma atividade DELE, aberta, de hoje (ou começada antes e não concluída), com este equipamento vinculado
   const inicio = inicioHojeBR();
   const fim = inicioHojeBR(new Date(), 1);
+  // …ou em que ele já chegou quando o dia virou (lib/os/em-curso-server)
+  const chegou = [...(await chegadasAbertas({ empresaId, equipamentos: { some: { equipamentoId: eq.id } } })).keys()];
   const hoje = await prisma.atividadeOs.findFirst({
     where: {
       // Escopo e janela de hoje em AND: os dois usam OR (um não pode sobrescrever o outro)
       empresaId, equipamentos: { some: { equipamentoId: eq.id } },
       AND: [
         filtroEscopo(escopoDaSessao(guard.session)),
-        { OR: [{ status: { in: ["AGENDADA", "EM_ANDAMENTO"] }, dataAgendada: { gte: inicio, lt: fim } }, { status: "EM_ANDAMENTO", dataAgendada: { lt: inicio } }] },
+        { OR: [{ status: { in: ["AGENDADA", "EM_ANDAMENTO"] }, dataAgendada: { gte: inicio, lt: fim } }, { status: "EM_ANDAMENTO", dataAgendada: { lt: inicio } }, { status: "EM_ANDAMENTO", dataAgendada: null }, { id: { in: chegou } }] },
       ],
     },
     orderBy: [{ status: "asc" }, { dataAgendada: "asc" }],

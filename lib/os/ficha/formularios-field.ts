@@ -101,6 +101,10 @@ export function pontosParaGravar(opcoes: string[], pontos: Record<string, number
 /** "(0 pts.)", "(1 pt.)", "(5 pts.)" */
 export const textoPontos = (n: number) => `(${n} ${Math.abs(n) === 1 ? "pt." : "pts."})`;
 
+/** O formulário pontua? Alguma opção de alguma pergunta vale ponto. O checklist e o formulário sem pontos não mostram "(0 pts.)". */
+export const formularioAvaliado = (perguntas: readonly PerguntaDoFormulario[]) =>
+  perguntas.some((p) => (p.opcoes ?? []).some((o) => o.pontos !== 0));
+
 export const somaDosPontos = (perguntas: readonly PerguntaDoFormulario[]) =>
   perguntas.reduce((t, p) => t + (p.opcoes ?? []).filter((o) => o.marcada).reduce((s, o) => s + o.pontos, 0), 0);
 

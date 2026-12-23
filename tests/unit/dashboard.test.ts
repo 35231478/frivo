@@ -188,7 +188,7 @@ describe("consultas do dashboard", () => {
     }
   });
 
-  it("listas são curtas (take) — nada de carregar tabelas inteiras", async () => {
+  it("listas têm take ou recorte de datas: nada de carregar tabelas inteiras", async () => {
     const { carregarBlocos } = await import("@/lib/dashboard/visao-geral-server");
     // O saldo e o fluxo usam os motores da tela de Contas financeiras e do Extrato (saldosDaEmpresa, extratoDaEmpresa),
     // que somam os movimentos com as próprias regras: o painel mostra o mesmo número daquelas telas
@@ -197,7 +197,15 @@ describe("consultas do dashboard", () => {
     // precisa ser a mesma da lista que o link abre (?faturar=1); só os campos da soma, nenhuma linha vai para a tela
     const listas = chamadas.filter((c) => c.alvo.endsWith(".findMany") && !c.alvo.startsWith("tecnico.") && !c.alvo.startsWith("equipe.") && !c.alvo.startsWith("pmocAviso.") && !c.alvo.startsWith("orcamento."));
     expect(listas.length).toBeGreaterThan(0);
-    expect(listas.filter((l) => !(l.args?.take > 0)).map((l) => l.alvo)).toEqual([]);
+    // Sem take ficam as leituras com recorte de datas (atrasadas de hoje e o que vence nos próximos dias): o painel mostra a
+    // quantidade, e com teto a contagem parava em 50 ou 200 sem avisar (volume, 22/12)
+    // A visita em curso de outro dia (lib/os/em-curso-server) também fica sem teto: só o EM ANDAMENTO e o "Cheguei" sem
+    // início, com recorte de data. Com teto, a contagem do dia sairia menor sem avisar
+    const emCurso = (l: (typeof listas)[number]) => l.alvo === "atividadeOs.findMany" && (l.args?.where?.status === "EM_ANDAMENTO" && !!l.args.where.pausas
+      || !!l.args?.where?.AND?.some?.((w: any) => w?.avisosCliente?.some?.evento === "CHEGOU" && w.dataAgendada?.lt));
+    expect(listas.filter((l) => !(l.args?.take > 0) && !emCurso(l)).map((l) => l.alvo).sort()).toEqual([
+      "atividadeOs.findMany", "contrato.findMany", "documentoEmpresa.findMany", "equipamento.findMany", "pmoc.findMany", "veiculo.findMany", "veiculoDocumento.findMany",
+    ]);
   });
 
   it("uma seção com erro (ex.: coluna faltando no banco) não derruba as outras", async () => {
