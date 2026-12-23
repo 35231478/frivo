@@ -27,7 +27,7 @@ import { arquivoMargem, tabelaMargem } from "@/lib/financeiro/margem";
 import { margemDaEmpresa } from "@/lib/financeiro/margem-server";
 import { chipsDaUrl, niveisDaUrl, type ParamsRelacao } from "@/lib/financeiro/relacao-contas";
 import { ladosPermitidos, relacaoContasDaEmpresa } from "@/lib/financeiro/relacao-contas-server";
-import { desenharRelacaoContas, linhasPlanilha, nomeDoArquivo, titulosPlanilha } from "@/lib/financeiro/relacao-contas-exportar";
+import { desenharRelacaoContas, FORMATOS_PLANILHA, linhasPlanilha, nomeDoArquivo, titulosPlanilha } from "@/lib/financeiro/relacao-contas-exportar";
 import {
   HISTORICO_POR_AGENDAMENTO, LIMITE_ANEXOS_BYTES, MAX_AGENDAMENTOS, MSG_LIMITE, MSG_SEM_EMAIL, MSG_SEM_PERMISSAO, RELATORIOS_AGENDAVEIS,
   chaveAutomatica, lerAgendamento, listaDoEmail, nomeDoRelatorio, periodoDoEnvio, proximoEnvio, diasDeEnvio, situacaoDosEnvios, tabelaDre,
@@ -184,7 +184,7 @@ export async function gerarRelatorio(id: string, c: Contexto): Promise<ArquivoAg
       const relacao = await relacaoContasDaEmpresa(c.empresaId, params, c.agora, semFolhaPara(c.quem));
       if (c.formato === "XLSX") {
         const linhas = [titulosPlanilha(params), ...linhasPlanilha(relacao)];
-        return [{ nome: nomeDoArquivo("xlsx", params), bytes: new Uint8Array(gerarXlsx([{ nome: "Relação", linhas, larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16] }])) }];
+        return [{ nome: nomeDoArquivo("xlsx", params), bytes: new Uint8Array(gerarXlsx([{ nome: "Relação", linhas, larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16], formatos: FORMATOS_PLANILHA }])) }];
       }
       const { pdf } = await desenharRelacaoContas({ relacao, params, empresa: c.empresa.nome, logo: c.empresa.logo, geradoEm: geradoEmTabela(c.agora) });
       return [{ nome: nomeDoArquivo("pdf", params), bytes: pdf }];

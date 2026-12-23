@@ -284,7 +284,7 @@ describe("importar o XML", () => {
 
   it("avisa quando as duplicatas não batem com o valor da nota", async () => {
     const r = await importar(XML1.replace("<vDup>583.10</vDup></dup>\n      </cobr>", "<vDup>500.00</vDup></dup>\n      </cobr>"));
-    expect(r.json.avisos).toEqual(["As duplicatas somam 1666.20 e a nota 1749.30: as contas a pagar seguem as duplicatas."]);
+    expect(r.json.avisos).toEqual(["As duplicatas somam R$ 1.666,20 e a nota R$ 1.749,30: as contas a pagar seguem as duplicatas."]);
   });
 });
 
