@@ -151,7 +151,7 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
       const etiquetas = $$("[data-etiqueta-filtro]").map((e) => txt(e));
       expect(etiquetas).toEqual(expect.arrayContaining([
         expect.stringContaining("Situação: Vencido"), expect.stringContaining("Frequência: Trimestral"),
-        expect.stringContaining("Início da vigência: a partir de 01/01/2026"), expect.stringContaining("Valor: a partir de R$"),
+        expect.stringContaining("Data de início: a partir de 01/01/2026"), expect.stringContaining("Valor: a partir de R$"),
         expect.stringContaining("Com os cancelados"),
       ]));
       await clicar($("[data-abrir-filtros]"));

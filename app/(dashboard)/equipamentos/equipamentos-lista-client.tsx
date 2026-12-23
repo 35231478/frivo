@@ -332,7 +332,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "ultimo", titulo: "Últ. atend.", largura: 96, ordenar: "ultimo" },
   // As colunas do Field que o Frivo mostra sob pedido (Colunas): escondidas por padrão
   { id: "garantiaInicio", titulo: "Início da garantia", largura: 110, oculta: true },
-  { id: "criadoEm", titulo: "Cadastrado em", largura: 104, oculta: true },
+  { id: "criadoEm", titulo: "Criado em", largura: 104, oculta: true },
   // 4 ícones de 28px + respiro: abaixo disso a célula estoura e a tabela ganha rolagem lateral
   { id: "acoes", titulo: "Editar", fixa: true, largura: 84, alinhar: "direita", classe: "py-0.5" },
 ];

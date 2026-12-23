@@ -232,9 +232,9 @@ function PainelContrato({ contrato: c, veClientes, diasAviso, podeEditar }: Cont
         ["Valor total da vigência", c.valorTotal != null ? formatarMoeda(c.valorTotal) : null],
       ]} />
       <Secao id="vigencia" titulo="Vigência" icone={<CalendarDays className="w-3.5 h-3.5" />} linhas={[
-        ["Início", formatarData(c.dataInicio)],
-        ["Fim", c.dataFim ? formatarData(c.dataFim) : "Indeterminado"],
-        ["Duração", meses != null ? `${meses} ${meses === 1 ? "mês" : "meses"}` : "Indeterminada"],
+        ["Data de início", formatarData(c.dataInicio)],
+        ["Data de término", c.dataFim ? formatarData(c.dataFim) : "Indeterminado"],
+        ["Vigência total", meses != null ? `${meses} ${meses === 1 ? "mês" : "meses"}` : "Indeterminada"],
         ["Situação", vigencia(c, diasAviso).texto],
       ]} />
       <FormSection title="Reajuste anual" icon={<TrendingUp className="w-3.5 h-3.5" />}>
@@ -482,7 +482,7 @@ function PainelHistorico({ contrato: c, podeEditar, anoReajusteDesfazivel }: Con
     <>
       <FormSection
         title="Aditivos e reajustes" icon={<TrendingUp className="w-3.5 h-3.5" />}
-        dica="Aditivo não é um registro à parte: o termo assinado fica nos anexos (RT, ART e documentos), as mudanças de valor nos reajustes e as de situação no histórico de status."
+        dica="Aditivo não é um registro à parte: o termo assinado fica nos anexos (RT, ART e documentos), as mudanças de valor nos reajustes e as de situação no histórico de situação."
       >
         <div className="space-y-3">
           {c.reajustes.length > 0

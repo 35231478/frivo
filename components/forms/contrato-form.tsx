@@ -756,8 +756,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
             </FormField>
           </FormGrid>
           <FormGrid cols={3}>
-            <FormField label="Status" required name="status"
-              hint={isEditing ? "Mude o status na visualização do contrato" : statusVal === "AGUARDANDO_ASSINATURA" ? "As cobranças começam quando o contrato for ativado" : undefined}>
+            <FormField label="Situação" required name="status"
+              hint={isEditing ? "Mude a situação na visualização do contrato" : statusVal === "AGUARDANDO_ASSINATURA" ? "As cobranças começam quando o contrato for ativado" : undefined}>
               {isEditing ? (
                 <div className="flex h-10 items-center">
                   <PilulaStatusContrato status={statusVal} />
@@ -768,15 +768,15 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                 </Select>
               )}
             </FormField>
-            <FormField label="Início da vigência" required name="dataInicio" formato="data">
-              <Controller name="dataInicio" control={control} render={({ field }) => <InputData value={(field.value as string) ?? ""} onChange={field.onChange} aria-label="Início da vigência" />} />
+            <FormField label="Data de início" required name="dataInicio" formato="data">
+              <Controller name="dataInicio" control={control} render={({ field }) => <InputData value={(field.value as string) ?? ""} onChange={field.onChange} aria-label="Data de início" />} />
             </FormField>
-            <FormField label="Fim da vigência" hint="Em branco = indeterminado" name="dataFim" formato="data">
-              <Controller name="dataFim" control={control} render={({ field }) => <InputData value={(field.value as string) ?? ""} onChange={field.onChange} aria-label="Fim da vigência" />} />
+            <FormField label="Data de término" hint="Em branco = indeterminado" name="dataFim" formato="data">
+              <Controller name="dataFim" control={control} render={({ field }) => <InputData value={(field.value as string) ?? ""} onChange={field.onChange} aria-label="Data de término" />} />
             </FormField>
           </FormGrid>
           <p className="flex items-center gap-1.5 text-xs text-ink-muted -mt-2">
-            <CalendarDays className="w-3.5 h-3.5" /> Duração da vigência: <span className="font-semibold text-ink">{duracaoTexto}</span>
+            <CalendarDays className="w-3.5 h-3.5" /> Vigência total: <span className="font-semibold text-ink">{duracaoTexto}</span>
           </p>
         </FormSection>
 
@@ -855,7 +855,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                 )} />
               </FormField>
             </FormGrid>
-            {vendedor && <p className="text-xs text-ink-muted" data-vendedor-classificacao>O vendedor do contrato fica no alto da tela, ao lado do status (com o Trocar vendedor).</p>}
+            {vendedor && <p className="text-xs text-ink-muted" data-vendedor-classificacao>O vendedor do contrato fica no alto da tela, ao lado da situação (com o Trocar vendedor).</p>}
           </div>
 
           {/* PR2 (como no CA): informações de pagamento que cada cobrança leva para o Contas a Receber */}
@@ -1327,7 +1327,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           </FormField>
         </FormSection>
 
-        <FormSection title="Histórico de status" icon={<History className="w-3.5 h-3.5" />}>
+        <FormSection title="Histórico de situação" icon={<History className="w-3.5 h-3.5" />}>
           <HistoricoStatusContrato historico={isEditing ? historicoStatus : []} />
         </FormSection>
       </Painel>

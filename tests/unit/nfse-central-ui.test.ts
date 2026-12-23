@@ -54,7 +54,7 @@ const clicar = async (el: Element | null) => { expect(el).toBeTruthy(); await ac
 const ultimaUrl = () => String(nav.replace.mock.calls.at(-1)?.[0] ?? "");
 
 const linha = (o: Partial<NotaLinha> & { id: string; status: NotaLinha["status"] }): NotaLinha => ({
-  statusLabel: { ENVIANDO: "Enviando", PROCESSANDO: "Processando na prefeitura", CONCLUIDO: "Autorizada", REJEITADO: "Rejeitada", CANCELADO: "Cancelada", INTERROMPIDO: "Interrompida" }[o.status],
+  statusLabel: { ENVIANDO: "Em transmissão", PROCESSANDO: "Em transmissão", CONCLUIDO: "Emitida", REJEITADO: "Falha na emissão", CANCELADO: "Cancelada", INTERROMPIDO: "Interrompida" }[o.status],
   numero: null, autorizadaEm: null, criadoEm: "2026-10-15T15:00:00.000Z", tomadorNome: "Hospital Santa Clara", tomadorCpfCnpj: "60701190000104",
   origem: "MEDICAO", medicaoId: "m1", medicaoNumero: "MED-2026-0009", medicaoRotulo: null, ordemServicoId: null, osNumero: null, valorServicos: 180,
   ambiente: "HOMOLOGACAO", motivo: null, temPdf: false, temXml: false, ...o,
@@ -219,7 +219,7 @@ describe("lista", () => {
   it("tabela: situação, número, data, tomador, venda (fatura ou OS, com link), valor e ambiente", async () => {
     await tela();
     const a = linhaTabela("nA");
-    expect(txt($("[data-situacao]", a))).toBe("Autorizada");
+    expect(txt($("[data-situacao]", a))).toBe("Emitida");
     expect($("[data-situacao]", a)!.getAttribute("data-tom")).toBe("ok");
     expect(txt(a)).toContain("2026000122");
     expect(txt(a)).toContain("16/10/2026"); // data da autorização
@@ -353,7 +353,7 @@ describe("ações por status (menu ⋮)", () => {
     const m = await abrirMenu("nC");
     await clicar($('[data-item="reconsultar"]', m));
     expect(chamadas).toEqual([{ url: "/api/fiscal/notas/nC/consultar", metodo: "POST" }]);
-    expect(avisos.toasts).toEqual([["Nota autorizada.", "sucesso"]]);
+    expect(avisos.toasts).toEqual([["Nota emitida.", "sucesso"]]);
     expect(nav.refresh).toHaveBeenCalledTimes(1);
     respostas["POST /api/fiscal/notas/nC/consultar"] = { status: 502, corpo: { erro: "O PlugNotas não respondeu a tempo. Tente de novo." } };
     await clicar($('[data-item="reconsultar"]', await abrirMenu("nC")));
