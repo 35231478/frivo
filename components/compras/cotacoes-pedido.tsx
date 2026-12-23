@@ -57,7 +57,7 @@ export function CotacoesPedido({ pedidoId, numero, empresa, prazo, inicial, pode
     try {
       const r = await fetch(`/api/pedidos-compra/${pedidoId}/cotacoes/${c.id}/${tipo}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo ?? {}) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) return j.erro ?? "Não foi possível concluir.";
+      if (!r.ok) return j.erro ?? "Não foi possível concluir. Tente de novo.";
       return null;
     } catch { return "Sem conexão. Tente de novo."; } finally { setOcupado(null); }
   }
@@ -223,7 +223,7 @@ export function CotacoesPedido({ pedidoId, numero, empresa, prazo, inicial, pode
             <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar fornecedor" className="pl-9" aria-label="Pesquisar fornecedor" data-busca-fornecedor-cotacao />
           </div>
           <ul className="max-h-72 overflow-y-auto divide-y divide-surface-border border border-surface-border rounded-lg" data-opcoes-fornecedor-cotacao>
-            {opcoes.length === 0 && <li className="px-3 py-3 text-sm text-ink-subtle">{!fornecedores.length ? "Nenhum fornecedor ativo cadastrado." : busca.trim() ? "Nenhum fornecedor encontrado." : "Todos os fornecedores ativos já têm cotação neste pedido."}</li>}
+            {opcoes.length === 0 && <li className="px-3 py-3 text-sm text-ink-subtle">{!fornecedores.length ? "Nenhum fornecedor ativo. Cadastre em Financeiro › Fornecedores." : busca.trim() ? "Nenhum fornecedor encontrado." : "Todos os fornecedores ativos já têm cotação neste pedido."}</li>}
             {opcoes.map((f) => (
               <li key={f.id}>
                 <label className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-surface-alt">

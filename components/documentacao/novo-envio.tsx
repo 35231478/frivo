@@ -50,7 +50,7 @@ const SAIDAS: { via: Via; rotulo: string; ajuda: string; icone: React.ComponentT
   { via: "EMAIL", rotulo: "Enviar e-mail", ajuda: "O e-mail leva o link, não os anexos.", icone: Mail },
 ];
 
-const AJUDA_LOTE = "Para a renovação anual: vários clientes de uma vez. Cada cliente recebe o link dele, com os documentos de quem atende a ele e os destinatários do cadastro dele. Nenhum cliente vê o link nem o e-mail de outro.";
+const AJUDA_LOTE = "Vários clientes de uma vez: cada um recebe o próprio link, com os documentos de quem o atende. Nenhum cliente vê o link nem o e-mail de outro.";
 
 const destinoNovo = (clienteId: string, clienteNome: string): Destino => ({
   clienteId, clienteNome, contratoId: "", contratos: [], pessoas: [], marcados: [], carregando: true, erro: "",
@@ -134,7 +134,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
         };
       });
     } catch {
-      mudar(clienteId, (d) => ({ ...d, carregando: false, erro: "Erro de conexão. Tente de novo." }));
+      mudar(clienteId, (d) => ({ ...d, carregando: false, erro: "Sem conexão. Tente de novo." }));
     }
   }, [mudar]);
 
@@ -201,7 +201,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
       if (!res.ok) { mudar(d.clienteId, (x) => ({ ...x, previaErro: data?.erro ?? "Não foi possível montar a prévia." })); return; }
       mudar(d.clienteId, (x) => ({ ...x, previa: data as Previa, ciente: false }));
     } catch {
-      mudar(d.clienteId, (x) => ({ ...x, previaErro: "Erro de conexão. Tente de novo." }));
+      mudar(d.clienteId, (x) => ({ ...x, previaErro: "Sem conexão. Tente de novo." }));
     }
   }, [mudar, selecaoDe]);
 
@@ -262,7 +262,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
         deFora: destinos.filter((d) => !prontos.includes(d)).map((d) => ({ clienteNome: d.clienteNome, motivo: porQueNaoVai(d, via) })),
       });
     } catch {
-      setErro("Erro de conexão. Tente de novo."); toast("Erro de conexão. Tente de novo.", "erro");
+      setErro("Sem conexão. Tente de novo."); toast("Sem conexão. Tente de novo.", "erro");
     } finally { setEnviando(false); }
   }
 
@@ -311,7 +311,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
               <>
                 <FormField label="Cliente" required>
                   <div data-cliente>
-                    <ClienteCombobox value={unico?.clienteId ?? ""} initialLabel={unico?.clienteNome} onChange={(id, c) => escolherCliente(id, c ? c.nomeFantasia ?? c.nome : "")} />
+                    <ClienteCombobox soDoTipo value={unico?.clienteId ?? ""} initialLabel={unico?.clienteNome} onChange={(id, c) => escolherCliente(id, c ? c.nomeFantasia ?? c.nome : "")} />
                   </div>
                 </FormField>
                 {unico && blocoQuem(unico)}
@@ -320,7 +320,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
               <>
                 <FormField label="Clientes do lote" required hint={`Até ${CLIENTES_NO_LOTE_MAX} por vez. Cada cliente recebe o próprio link.`}>
                   <div data-cliente-lote>
-                    <ClienteCombobox key={chaveCombo} value="" onChange={(id, c) => escolherCliente(id, c ? c.nomeFantasia ?? c.nome : "")} />
+                    <ClienteCombobox soDoTipo key={chaveCombo} value="" onChange={(id, c) => escolherCliente(id, c ? c.nomeFantasia ?? c.nome : "")} />
                   </div>
                 </FormField>
                 {destinos.length > 0 && (
@@ -370,7 +370,7 @@ export function NovoEnvio({ equipes, colaboradores, inicial }: {
             <fieldset className="space-y-3" data-tipos>
               <legend className="text-sm font-semibold text-ink flex items-center gap-1.5">
                 Tipos de documento
-                <Dica rotulo="Tipos de documento" texto="ASO, NR-10, NR-35 e ficha de EPI já vêm marcados: é o que quase todo técnico tem e o cliente costuma exigir. NR-13, integração, contrato e documento pessoal só vão se alguém marcar. Advertência e dado bancário nunca saem por aqui." />
+                <Dica rotulo="Tipos de documento" texto="ASO, NR-10, NR-35 e ficha de EPI já vêm marcados; os demais só vão se marcados. Advertência e dado bancário nunca saem por aqui." />
               </legend>
               {categoriasEnviaveisPorGrupo().map((g) => (
                 <div key={g.grupo} data-grupo-tipos={g.grupo}>

@@ -125,7 +125,7 @@ export function PaginacaoUrl({ total, pagina, porPagina, rotulo, estilo, padrao 
 export function LimparBuscaUrl() {
   const { setBusca, busca } = useLista();
   if (!busca) return null;
-  return <button type="button" onClick={() => setBusca("")} className="text-sm text-primary-600 hover:underline">Limpar busca</button>;
+  return <button type="button" onClick={() => setBusca("")} className="text-sm text-primary-600 hover:underline">Limpar pesquisa</button>;
 }
 
 /** Data (início/fim de período) na URL. */

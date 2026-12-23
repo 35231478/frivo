@@ -73,7 +73,7 @@ export function MedicaoRetencoes({ medicaoId, base, liquido, gravadas, sugestao,
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(alvo),
       });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(j.erro ?? "Não foi possível salvar."); return; }
+      if (!res.ok) { setErro(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       toast(j.contaReceber ? `Retenções salvas. ${j.contaReceber.numero}: ${formatarMoeda(j.contaReceber.valor)}.` : "Retenções salvas.");
       router.refresh();
       onFechar?.();

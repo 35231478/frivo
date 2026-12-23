@@ -88,7 +88,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
       setSelecionados(new Set());
       setMostraAdd(false);
       carregar();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   // T5: o que foi apagado ao desvincular (recuperável até concluir a OS)
@@ -116,7 +116,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
     }
     setErro("");
     const res = await fetch(`${base}/equipamentos/${vinculoId}`, { method: "DELETE" }).catch(() => null);
-    if (!res) { setErro("Erro de conexão."); return; }
+    if (!res) { setErro("Sem conexão. Tente de novo."); return; }
     if (!res.ok) {
       const d = await res.json().catch(() => ({}));
       // O servidor achou registros (observação, material): a pergunta, com o que existe
@@ -128,7 +128,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
 
   async function desvincularCom(e: EquipamentoTela, d: { modo: "apagar" } | { modo: "mover"; destinoId: string }): Promise<string | null> {
     const res = await fetch(`${base}/equipamentos/${e.vinculoId}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }).catch(() => null);
-    if (!res) return "Erro de conexão.";
+    if (!res) return "Sem conexão. Tente de novo.";
     if (!res.ok) return (await res.json().catch(() => ({}))).erro ?? "Não foi possível remover.";
     setPergunta(null);
     carregar();
@@ -139,7 +139,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
   async function recuperar(removidoId: string) {
     setErro("");
     const res = await fetch(`/api/ordens/${osId}/equipamentos-removidos/${removidoId}`, { method: "POST" }).catch(() => null);
-    if (!res) { setErro("Erro de conexão."); return; }
+    if (!res) { setErro("Sem conexão. Tente de novo."); return; }
     if (!res.ok) { setErro((await res.json().catch(() => ({}))).erro ?? "Não foi possível recuperar."); return; }
     carregar();
     carregarRemovidos();

@@ -41,6 +41,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, orcamentoId: r.orcamentoId, codigo: r.codigo });
   } catch (e) {
     console.error("[publico/leads] Erro ao processar lead:", e);
-    return NextResponse.json({ success: false, error: "Erro ao processar o lead." }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Não foi possível processar o lead. Tente de novo." }, { status: 500 });
   }
 }

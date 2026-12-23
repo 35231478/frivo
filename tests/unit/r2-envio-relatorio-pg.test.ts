@@ -479,6 +479,18 @@ describe.skipIf(!URL_PG)("Envio do relatório ao cliente (PostgreSQL real)", () 
       expect(resend.enviados).toHaveLength(1);
     });
 
+    it("AUTOMATICO: dois contatos com o mesmo e-mail recebem um relatório só", async () => {
+      await modo("AUTOMATICO");
+      await prisma.contatoCliente.create({ data: { id: "kDobro", empresaId: "e1", clienteId: "c1", nome: "Portaria", email: "Manutencao@hospital.exemplo" } });
+      await prisma.comunicacaoPreferencia.create({ data: { empresaId: "e1", clienteId: "c1", contatoId: "kDobro", tipo: "ORDENS", canal: "EMAIL" } });
+      const x = await os({ status: "EM_ANDAMENTO" });
+      const antes = resend.enviados.length;
+      expect((await chamar("ordens/[id]", "PUT", { id: x.id }, { status: "CONCLUIDA" })).status).toBe(200);
+      expect(resend.enviados.length - antes).toBe(1);
+      await prisma.comunicacaoPreferencia.deleteMany({ where: { contatoId: "kDobro" } });
+      await prisma.contatoCliente.delete({ where: { id: "kDobro" } });
+    });
+
     it("AUTOMATICO pelo app do técnico: a última atividade conclui a OS e o relatório sai", async () => {
       await modo("AUTOMATICO");
       const x = await os({ status: "EM_ANDAMENTO", atividade: "EM_ANDAMENTO" });

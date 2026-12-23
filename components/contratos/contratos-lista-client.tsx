@@ -61,7 +61,7 @@ const STATUS_ATIVOS = "ATIVOS";
 
 /** Princípio 7: o que a tela mostra fica no ⓘ do título, não num parágrafo acima da lista. */
 // Os dias de aviso da empresa aparecem no atalho "Vencendo" do resumo (resumo.diasAviso); aqui o texto é fixo
-const AJUDA = "O valor é o de cada cobrança. Ativos são os contratos com status Ativo ou Em renovação. Vencido é o ativo com a vigência já passada: continua ativo e não encerra sozinho. Os cartões do alto filtram a lista.";
+const AJUDA = "O valor é o de cada cobrança; ativos são os contratos com situação Ativo ou Em renovação. Vencido é o ativo com a vigência já passada: continua ativo e não encerra sozinho.";
 
 export function ContratosListaClient({ contratos, total, pagina, porPagina, somaMensalFiltrada, somaAnualFiltrada, resumo, opcoesClientes, hoje: hojeProp, veCobrancas = true }: {
   contratos: ContratoView[]; total: number; pagina: number; porPagina: number; somaMensalFiltrada: number; somaAnualFiltrada: number; resumo: Resumo; opcoesClientes: OpcaoBusca[];
@@ -207,7 +207,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             { id: "cliente", titulo: "Cliente", ordenar: "cliente", minimo: 200, classe: "truncate" },
             // 1366: as colunas do dia a dia à vista; Frequência, Valor/ano, Início e Próxima OS ligam no menu Colunas
             { id: "frequencia", titulo: "Frequência", largura: 128, oculta: true },
-            { id: "valor", titulo: "Valor da cobrança", ordenar: "valorMensal", largura: 140, alinhar: "direita" },
+            { id: "valor", titulo: "Valor da cobrança", ordenar: "valorMensal", largura: 156, alinhar: "direita" },
             { id: "ano", titulo: "Valor/ano", largura: 124, alinhar: "direita", oculta: true },
             ...(veCobrancas ? [{ id: "proximoVencimento", titulo: "Próximo vencimento", dica: "A cobrança em aberto mais antiga do contrato (a previsão ou a conta já liberada).", largura: 136 }] : []),
             { id: "inicio", titulo: "Início", ordenar: "dataInicio", largura: 104, oculta: true },

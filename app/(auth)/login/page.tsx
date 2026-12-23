@@ -14,7 +14,7 @@ export default function LoginPage() {
   return (
     // O fundo do dia (public/login/): o formulário vem primeiro, a foto entra depois com fade; sem ela, o fundo limpo
     <FundoDoLogin>
-        <LimparCachesDaSessao />
+        <LimparCachesDaSessao app />
         <div className={cn("flex flex-col items-center mb-8", FAIXA)} data-faixa-login>
           <FrivoLogo size="lg" variant="dark" />
           <p className="text-ink-muted text-sm text-center mt-4">
@@ -25,7 +25,7 @@ export default function LoginPage() {
         <div className="bg-white rounded-card shadow-card group-data-[com-foto]:shadow-elevated p-8 border border-surface-border">
           <div className="mb-6">
             <h2 className="text-xl font-bold text-ink">Entrar na sua conta</h2>
-            <p className="text-sm text-ink-muted mt-1">Painel de gestão e app do técnico</p>
+            <p className="text-sm text-ink-muted mt-1">Painel de gestão e app do colaborador</p>
           </div>
           <Suspense fallback={<div className="text-sm text-ink-muted">Carregando…</div>}>
             <LoginForm />

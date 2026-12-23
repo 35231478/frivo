@@ -4,6 +4,8 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { folhaColaboradorSchema } from "@/lib/folha/validacao";
 import { calcularCusto } from "@/lib/folha/calculo";
 import { dadosDoColaborador, garantirModelosPadrao, listarModelos, modeloAplicado } from "@/lib/folha/server";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { diferencas, type CampoTrilha } from "@/lib/auditoria/trilha";
 
 /**
  * Seção "Dados financeiros / Folha" do colaborador. Só com "Financeiro › Custo de pessoal"
@@ -11,6 +13,16 @@ import { dadosDoColaborador, garantirModelosPadrao, listarModelos, modeloAplicad
  */
 
 type Params = { params: Promise<{ id: string }> };
+
+const CAMPOS_TRILHA: CampoTrilha[] = [
+  { key: "salario", label: "Salário", formato: "moeda" }, { key: "regime", label: "Tipo de contrato" }, { key: "valorDiaria", label: "Valor da diária", formato: "moeda" },
+  { key: "diasMes", label: "Dias no mês" }, { key: "horasMes", label: "Horas no mês" }, { key: "adicionalTipo", label: "Adicional" },
+  { key: "adicionalPercent", label: "Percentual do adicional", formato: "percentual" }, { key: "adicionalValor", label: "Valor do adicional", formato: "moeda" },
+  { key: "horasExtrasValor", label: "Horas extras", formato: "moeda" }, { key: "valeTransporte", label: "Vale-transporte", formato: "moeda" },
+  { key: "descontaVt", label: "Desconta o vale-transporte", formato: "simnao" }, { key: "valeAlimentacao", label: "Vale-alimentação", formato: "moeda" },
+  { key: "planoSaude", label: "Plano de saúde", formato: "moeda" }, { key: "outrosBeneficios", label: "Outros benefícios", formato: "moeda" },
+  { key: "descontos", label: "Descontos", formato: "moeda" }, { key: "modelo", label: "Modelo de encargos" }, { key: "observacoes", label: "Observações" },
+];
 
 const n = (v: unknown) => (v == null ? null : Number(v));
 
@@ -95,6 +107,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     modeloEncargosId: modeloEncargosId || null,
     observacoes: d.observacoes || null,
   };
+  const antes = await carregar(id, empresaId);
   await prisma.$transaction([
     prisma.tecnico.update({ where: { id }, data: { salario: salario ?? null } }),
     prisma.colaboradorFolha.upsert({
@@ -103,5 +116,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
       update: dados,
     }),
   ]);
-  return NextResponse.json(await carregar(id, empresaId));
+  const depois = await carregar(id, empresaId);
+  if (antes && depois) {
+    const doModelo = (r: typeof depois) => ({ ...r.folha, modelo: r.modelos.find((m) => m.id === r.folha.modeloEncargosId)?.nome ?? null });
+    const mudancas = diferencas(CAMPOS_TRILHA, doModelo(antes), doModelo(depois));
+    if (mudancas.length) await registrarTrilha({ empresaId, usuarioId: guard.session.user!.id, grupo: "FOLHA", acao: "Alterou os dados de folha de", nome: antes.colaborador.nome, mudancas });
+  }
+  return NextResponse.json(depois);
 }

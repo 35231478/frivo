@@ -13,7 +13,7 @@ const RAIZ = path.resolve(__dirname, "../..");
 const ANTERIOR = path.join(RAIZ, "prisma/sql/2027-05-09_licitacoes.sql");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-05-10_licitacao_datas.sql");
 // Os SQL seguintes que mudam as mesmas tabelas (cada um com o seu teste): a comparação com o Prisma vale depois deles
-const DEPOIS = [path.join(RAIZ, "prisma/sql/2027-07-02_licitacoes_ponta_a_ponta.sql")];
+const DEPOIS = ["prisma/sql/2027-07-02_licitacoes_ponta_a_ponta.sql", "prisma/sql/2027-07-03_licitacao_obra.sql"].map((f) => path.join(RAIZ, f));
 const SCHEMA = `teste_licit_datas_sql_${process.pid}`;
 const PRISMA = `teste_licit_datas_sql_prisma_${process.pid}`;
 

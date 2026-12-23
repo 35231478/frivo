@@ -57,9 +57,9 @@ export function CobrancasConfig() {
     const corpo = Object.fromEntries(MEIOS_COBRANCA.map((m) => [m, { multaPercentual: lerPercentual(textos[m].multa), jurosPercentualMes: lerPercentual(textos[m].juros) }]));
     try {
       const res = await fetch("/api/configuracoes/cobrancas", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-      if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar.")); return; }
+      if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar. Tente de novo.")); return; }
       toast(MSG_COBRANCAS.salvo);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (

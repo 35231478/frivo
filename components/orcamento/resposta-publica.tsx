@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, MessageSquareText, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AprovacaoPublica } from "@/components/orcamento/aprovacao-publica";
+import { MSG_SEM_CONEXAO, foiRespondido } from "@/lib/publico/ja-respondido";
 import { cn } from "@/lib/utils";
 import { MOTIVO_RECUSA_MAX, MOTIVO_RECUSA_MIN, MOTIVOS_RECUSA } from "@/lib/orcamentos/ciclo";
 import { AJUSTE_MAX, AJUSTE_MIN } from "@/lib/orcamentos/ajuste";
@@ -43,12 +44,13 @@ export function PedidoAjustePublico({ token, onVoltar }: { token: string; onVolt
       });
       if (!res.ok) {
         const e = await res.json().catch(() => ({}));
+        if (foiRespondido(e)) router.refresh(); // a resposta de antes se perdeu: a página mostra o que vale
         setErro(e.erro ?? "Não foi possível registrar o pedido de ajuste.");
         return;
       }
       router.refresh();
     } catch {
-      setErro("Erro de conexão. Tente novamente.");
+      setErro(MSG_SEM_CONEXAO);
     } finally {
       setEnviando(false);
     }
@@ -60,7 +62,7 @@ export function PedidoAjustePublico({ token, onVoltar }: { token: string; onVolt
         <h3 className="text-lg font-bold text-ink flex items-center gap-2">
           <MessageSquareText className="w-5 h-5 text-acento" aria-hidden /> Pedir ajuste
         </h3>
-        <button type="button" onClick={onVoltar} className="text-xs text-ink-muted hover:text-ink">voltar</button>
+        <button type="button" onClick={onVoltar} className="-my-2 -mr-2 min-h-[44px] px-2 text-sm text-ink-muted hover:text-ink">Voltar</button>
       </div>
       {erro && (
         <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 flex items-center gap-2" role="alert">
@@ -103,12 +105,13 @@ export function RecusaPublica({ token, onVoltar }: { token: string; onVoltar: ()
       });
       if (!res.ok) {
         const e = await res.json().catch(() => ({}));
+        if (foiRespondido(e)) router.refresh(); // a resposta de antes se perdeu: a página mostra o que vale
         setErro(e.erro ?? "Não foi possível registrar a recusa.");
         return;
       }
       router.refresh();
     } catch {
-      setErro("Erro de conexão. Tente novamente.");
+      setErro(MSG_SEM_CONEXAO);
     } finally {
       setEnviando(false);
     }
@@ -120,7 +123,7 @@ export function RecusaPublica({ token, onVoltar }: { token: string; onVoltar: ()
         <h3 className="text-lg font-bold text-ink flex items-center gap-2">
           <XCircle className="w-5 h-5 text-atrasado" aria-hidden /> Recusar a proposta
         </h3>
-        <button type="button" onClick={onVoltar} className="text-xs text-ink-muted hover:text-ink">voltar</button>
+        <button type="button" onClick={onVoltar} className="-my-2 -mr-2 min-h-[44px] px-2 text-sm text-ink-muted hover:text-ink">Voltar</button>
       </div>
       {erro && (
         <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 flex items-center gap-2" role="alert">

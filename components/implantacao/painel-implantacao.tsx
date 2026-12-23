@@ -139,7 +139,7 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
                   {e.feita ? <Check className="w-4 h-4" /> : e.dispensada ? <Minus className="w-4 h-4" /> : e.numero ?? <Plus className="w-4 h-4" />}
                 </span>
                 <button type="button" onClick={() => alternar(e.id)} aria-expanded={aberta} aria-controls={`etapa-${e.id}`}
-                  className="order-2 min-w-0 flex-1 text-left group" data-abrir-etapa={e.id}>
+                  className="order-2 min-w-0 flex-1 text-left group" title={`${e.titulo}: ${situacao(e)}`} data-abrir-etapa={e.id}>
                   <span className="block text-sm font-semibold text-ink group-hover:text-primary-700">
                     {e.titulo}
                     {e.opcional && <span className="ml-2 rounded-full border border-surface-border bg-surface-alt px-2 py-0.5 text-[11px] font-medium text-ink-muted align-middle" data-etapa-opcional>Opcional</span>}

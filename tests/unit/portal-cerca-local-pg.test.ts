@@ -249,6 +249,19 @@ describe.skipIf(!URL_PG)("cerca do local: o Usuário de local não vê nada de o
     expect(criada).toEqual({ unidadeId: "uS", contatoOrigemId: "ctRui" });
   });
 
+  it("caçada P4-4: chamado não abre em local inativo, nem pelo equipamento dele", async () => {
+    await entrar("ctCarlos");
+    const chamados = await import("@/app/api/portal/chamados/route");
+    await prisma.unidade.update({ where: { id: "uN" }, data: { ativo: false } });
+    try {
+      const noLocal = await post(chamados, "/api/portal/chamados", { unidadeId: "uN", descricao: "Ar do local fechado", urgencia: "NORMAL" });
+      expect(noLocal.status).toBe(400);
+      const peloEquip = await post(chamados, "/api/portal/chamados", { equipamentoId: "eqN", descricao: "Ar do local fechado", urgencia: "NORMAL" });
+      expect(peloEquip.status).toBe(400);
+      expect(await prisma.ordemServico.count({ where: { descricao: { contains: "local fechado" } } })).toBe(0);
+    } finally { await prisma.unidade.update({ where: { id: "uN" }, data: { ativo: true } }); }
+  });
+
   it("o Administrador e o contato sem papel (todos os de hoje) seguem vendo as duas unidades", async () => {
     for (const id of ["ctCarlos", "ctPaula"]) {
       await entrar(id);

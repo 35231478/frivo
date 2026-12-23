@@ -51,6 +51,7 @@ beforeEach(() => {
     "GET /api/cadastros/categorias-financeiras": { status: 200, corpo: [] },
     // FIN-23: a troca de cliente pesquisa no cadastro (ClienteCombobox), não numa lista vinda da página
     "GET /api/clientes": { status: 200, corpo: CLIENTES },
+    "GET /api/escolha-cadastro?papel=cliente": { status: 200, corpo: CLIENTES.map((c) => ({ valor: c.id, nome: c.nome, tipo: "Cliente", falta: false })) },
     "PUT /api/contas-receber/": { status: 200, corpo: { ok: true } },
     "DELETE /api/contas-receber/": { status: 200, corpo: { ok: true } },
   };
@@ -121,6 +122,29 @@ async function menu(conta: Record<string, unknown> = {}) {
 const itemMenu = (id: string) => $(`[data-menu-acoes] [data-item="${id}"]`);
 const desabilitado = (id: string) => itemMenu(id)?.hasAttribute("data-desabilitado") ?? false;
 const motivo = (id: string) => itemMenu(id)?.getAttribute("title") ?? null;
+
+describe("Enviar cobrança por e-mail (prova 22/12)", () => {
+  it("sem o e-mail da empresa: a prévia e só o Abrir e-mail", async () => {
+    await menu();
+    await clicar(itemMenu("cobrar-email"));
+    expect($("[data-enviar-cobranca-email]")).toBeNull();
+    expect($("[data-abrir-email]")).not.toBeNull();
+    expect(txt($('[role="dialog"]'))).toContain("Prévia para fin@hosp.com");
+  });
+  it("com o e-mail da empresa: Enviar pelo sistema; o erro da rota fica na janela; deu certo, fecha", async () => {
+    respostas["POST /api/contas-receber/cr1/cobrar-email"] = { status: 400, corpo: { erro: "O cliente não tem e-mail de cobrança." } };
+    await menu({ remetente: { empresa: "Clima Total", pix: null, emailAtivo: true } });
+    await clicar(itemMenu("cobrar-email"));
+    expect(txt($("[data-cobranca-email-sistema]"))).toContain('Vai o modelo "Cobrança em atraso"');
+    expect($("[data-abrir-email]")).not.toBeNull();
+    await clicar($("[data-enviar-cobranca-email]"));
+    expect(enviados("POST").map((c) => c.url)).toContain("/api/contas-receber/cr1/cobrar-email");
+    expect(txt($("[data-erro-cobranca-email]"))).toBe("O cliente não tem e-mail de cobrança.");
+    respostas["POST /api/contas-receber/cr1/cobrar-email"] = { status: 200, corpo: { ok: true, para: "fin@hosp.com", cc: [] } };
+    await clicar($("[data-enviar-cobranca-email]"));
+    expect($("[data-cobranca-email-sistema]")).toBeNull();
+  });
+});
 
 describe("menu ⋮ por situação", () => {
   it("conta manual em aberto: tudo à mão; recibo apagado com o motivo; excluir liberado", async () => {

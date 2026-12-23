@@ -176,7 +176,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
       [CNPJ_A, "", "", "LG", "S4", "", "", "", "", "", "", "q-B"], // 4: id da outra empresa
       [CNPJ_A, "", "", "LG", "S4", "", "", "", "", "LGX-0001", "", "q-sem"], // 5: id de um, série de outro
     ]));
-    expect(erroDa(r, 2)).toMatch(/numero_serie: “DUP-9” já está em 2 equipamentos desta empresa — não dá para saber qual atualizar/);
+    expect(erroDa(r, 2)).toMatch(/numero_serie: “DUP-9” já está em 2 equipamentos desta empresa — não é possível saber qual atualizar/);
     expect(erroDa(r, 3)).toMatch(/nº de série “C2-123” é de um equipamento de outro cliente/);
     expect(erroDa(r, 4)).toMatch(/id_sistema “q-B” não é de nenhum equipamento desta empresa/);
     expect(erroDa(r, 5)).toMatch(/aponta para equipamentos diferentes/);
@@ -247,7 +247,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 2 — equipamentos (PostgreSQL rea
     logar(montarPermissoes({ equipamentos: ["visualizar", "criar"] }));
     const r = await previa(csv([CAB, [CNPJ_A, "", "", "LG", "S4", "", "", "", "", "LGX-0001", "", ""], [CNPJ_A, "", "", "LG", "S4", "", "", "", "", "NOVA-1", "", ""]]));
     expect(r.status).toBe(200);
-    expect(erroDa(r, 2)).toMatch(/Já existe equipamento com este nº de série e você não tem permissão para editar/);
+    expect(erroDa(r, 2)).toMatch(/Já existe equipamento com este nº de série e o perfil não tem permissão para editar/);
     expect(linhaDa(r, 3).status).toBe("criar");
 
     logar(montarPermissoes({ clientes: ["visualizar", "criar", "editar"] }));

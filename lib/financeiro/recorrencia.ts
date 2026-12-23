@@ -295,8 +295,8 @@ export function diaCivilValido(v: unknown): v is string {
 }
 const partes = (iso: string) => { const [a, m, d] = iso.slice(0, 10).split("-").map(Number); return { ano: a, mes: m, dia: d }; };
 const iso = (ano: number, mes: number, dia: number) => `${String(ano).padStart(4, "0")}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
-/** A data local (o motor do contrato trabalha nela) de volta para o dia civil */
-const daData = (d: Date) => iso(d.getFullYear(), d.getMonth() + 1, d.getDate());
+/** O Date do motor do contrato (dia civil, meia-noite UTC) de volta para "AAAA-MM-DD" */
+const daData = (d: Date) => iso(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
 
 /** "AAAA-MM-DD" + n meses, no mesmo dia (31/01 + 1 mês = o último dia de fevereiro) */
 export function somarMesesNoDia(dia: string, meses: number, diaDoMesAlvo?: number): string {
@@ -307,7 +307,7 @@ export function somarMesesNoDia(dia: string, meses: number, diaDoMesAlvo?: numbe
 /** "AAAA-MM-DD" + n dias */
 export function somarDiasNoDia(dia: string, dias: number): string {
   const p = partes(dia);
-  return daData(new Date(p.ano, p.mes - 1, p.dia + dias));
+  return daData(new Date(Date.UTC(p.ano, p.mes - 1, p.dia + dias)));
 }
 
 /** O vencimento da ocorrência `n` (1 = a primeira), já com o ajuste de fim de semana */
@@ -319,7 +319,7 @@ export function vencimentoDaOcorrenciaN(r: Pick<RegraComFim, "unidade" | "passo"
         const alvo = somarMeses(p.ano, p.mes, k * passoEmMeses(r.unidade, r.passo));
         return diaDoMes(alvo.ano, alvo.mes - 1, Math.max(MIN_DIA, Math.min(MAX_DIA, r.diaVencimento)));
       })()
-    : new Date(p.ano, p.mes - 1, p.dia + k * passoEmDias(r.unidade, r.passo));
+    : new Date(Date.UTC(p.ano, p.mes - 1, p.dia + k * passoEmDias(r.unidade, r.passo)));
   return daData(ajustarFimDeSemana(bruto, r.ajusteDiaNaoUtil ?? "MANTER"));
 }
 

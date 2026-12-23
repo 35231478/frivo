@@ -137,7 +137,7 @@ export async function POST(req: NextRequest) {
     },
   });
 
-  await gravarPerfilNoLogin(empresaId, perfil.login);
+  await gravarPerfilNoLogin(empresaId, perfil.login, session.user!.id);
 
   // Salário só pela seção de folha (financeiro.folha): não volta na resposta do cadastro geral
   const { salario: _, ...resto } = tecnico;

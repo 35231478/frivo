@@ -36,7 +36,7 @@ export function resultadoDoJson(json, mdAntigo = "") {
   return {
     modo: json.modo, geradoEm: json.geradoEm, commit: json.commit, duracaoMin: json.duracaoMin,
     rotas: { ...r.rotas, naoCobertas: json.naoCobertas ?? [] },
-    telasAbertas: r.telasAbertas, cliques: r.cliques, escritasBloqueadas: escritas, prazoEsgotado: prazo,
+    telasAbertas: r.telasAbertas, cliques: r.cliques, escritasBloqueadas: escritas, foraPorRegra: r.foraPorRegra, prazoEsgotado: prazo,
     perfis: json.perfis, achados: ocorrenciasDoJson(json), cadastros: json.cadastros ?? [], rede: json.rede,
   };
 }

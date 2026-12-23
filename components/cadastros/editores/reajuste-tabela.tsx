@@ -36,7 +36,7 @@ async function postar(u: string, corpo: unknown): Promise<{ ok: boolean; d: any 
     const r = await fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
     return { ok: r.ok, d: await r.json().catch(() => null) };
   } catch {
-    return { ok: false, d: { erro: "Erro de conexão." } };
+    return { ok: false, d: { erro: "Sem conexão. Tente de novo." } };
   }
 }
 

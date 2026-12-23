@@ -76,6 +76,8 @@ export interface RelatorioMensal {
   ocorrenciasAbertas: LinhaOcorrenciaMes[];
   /** Manutenções de meses anteriores atrasadas ou não realizadas */
   pendenciasAnteriores: LinhaPendenciaAnterior[];
+  /** Fiscalização (22/12): o registro do mês sai pronto para assinar — o RT (nome, registro, ART) e o estabelecimento */
+  assinaturas: { rt: string[]; estabelecimento: string };
   geradoEm: string;
   nomeArquivo: string;
 }
@@ -191,6 +193,15 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
     ocorrencias: ocorrencias.filter((o) => o.data >= inicioMes && o.data <= fim).map(linhaOcorrencia),
     ocorrenciasAbertas: ocorrencias.filter((o) => o.data < inicioMes && o.situacao !== "RESOLVIDA").map(linhaOcorrencia),
     pendenciasAnteriores,
+    assinaturas: {
+      rt: [
+        txt(d.pmoc.rtNome) || "Responsável Técnico",
+        ["Responsável Técnico", registroRt(d.pmoc.rtCrea)].filter(Boolean).join(" · "),
+        // Como no documento do plano (rotuloArt): o número que já começa com "ART" não ganha o prefixo de novo
+        ...(txt(d.pmoc.artNumero) ? [/^art\b/i.test(txt(d.pmoc.artNumero)) ? txt(d.pmoc.artNumero) : `ART nº ${txt(d.pmoc.artNumero)}`] : []),
+      ],
+      estabelecimento: cliente,
+    },
     geradoEm: dataBR(hoje),
     nomeArquivo: nomeArquivoRelatorio(d.pmoc.nome, mes),
   };

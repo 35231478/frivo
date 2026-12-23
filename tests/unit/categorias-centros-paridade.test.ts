@@ -39,7 +39,8 @@ describe("Centros de custo em Financeiro › Cadastros", () => {
     const menu = ler("components/layout/sidebar.tsx");
     const i = menu.indexOf('href: "/financeiro/categorias"');
     const j = menu.indexOf('href: "/financeiro/centros-custo"');
-    const k = menu.indexOf('href: "/financeiro/fornecedores"');
+    // Tela única (22/12): Fornecedores abre a lista Clientes e fornecedores na aba Fornecedores
+    const k = menu.indexOf('href: "/clientes?perfil=fornecedores"');
     expect(i).toBeGreaterThan(0);
     expect(j).toBeGreaterThan(i);
     expect(k).toBeGreaterThan(j);

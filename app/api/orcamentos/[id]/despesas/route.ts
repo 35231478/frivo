@@ -15,6 +15,6 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   const parsed = despesaSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
-  const r = await alterarDespesa(guard.session.user!.empresaId, id, { tipo: "criar", dados: parsed.data });
+  const r = await alterarDespesa(guard.session.user!.empresaId, id, { tipo: "criar", dados: parsed.data }, guard.session.user!.id);
   return r.ok ? NextResponse.json(r, { status: 201 }) : NextResponse.json({ erro: r.erro }, { status: r.status });
 }

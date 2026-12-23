@@ -208,7 +208,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
       const data = await res.json().catch(() => ({}));
       if (res.ok) router.push(`/financeiro/faturas/${data.id}`);
       else setErroAcao(data.erro ?? "Não foi possível gerar a medição.");
-    } catch { setErroAcao("Erro de conexão."); } finally { setGerandoMedicao(false); }
+    } catch { setErroAcao("Sem conexão. Tente de novo."); } finally { setGerandoMedicao(false); }
   }
 
   function abrirConferir() {
@@ -326,7 +326,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
       </div>
     ),
     cobranca: () => (
-      <OsFinanceiro osId={os.id} temContrato={!!os.contrato} concluida={os.status === "CONCLUIDA"} fatura={os.fatura ?? null} faturamento={os.faturamento ?? null} nadaACobrar={!!os.nadaACobrar} medicoes={os.medicoes} itensOrcamento={os.itensOrcamento} contasReceber={os.contasReceber ?? []} abrirNfse={abrirNfse} onAbriuNfse={() => setAbrirNfse(false)} onAba={irPara} pedidoCliente={os.pedidoClienteSituacao ?? null} />
+      <OsFinanceiro osId={os.id} temContrato={!!os.contrato} concluida={os.status === "CONCLUIDA"} fatura={os.fatura ?? null} faturamento={os.faturamento ?? null} nadaACobrar={!!os.nadaACobrar} emGarantia={!!os.emGarantia} medicoes={os.medicoes} itensOrcamento={os.itensOrcamento} contasReceber={os.contasReceber ?? []} abrirNfse={abrirNfse} onAbriuNfse={() => setAbrirNfse(false)} onAba={irPara} pedidoCliente={os.pedidoClienteSituacao ?? null} />
     ),
     anexos: () => (
       <div className="space-y-4">

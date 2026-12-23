@@ -220,12 +220,12 @@ describe.skipIf(!URL_PG)("Números que saem do sistema: comissão, estoque e lic
       expect(r.status, r.texto).toBe(201);
       return r.json.id as string;
     };
-    // 21h de Brasília = meia-noite UTC do dia seguinte
+    // 21h de Brasília = meia-noite UTC do dia seguinte: o instante leva 1 milésimo, para não ser lido como dia sem hora (lib/fuso)
     const hoje = await nova({ numero: "PE 1/2026", sessaoEm: "2026-12-31T21:00", valorEstimado: "100.000,01", valorProposta: "91.333,33" });
     await nova({ numero: "PE 2/2026", sessaoEm: "2026-12-31T23:30", valorEstimado: "5.000,00" });
     const lista = (await chamar("licitacoes", "GET")).json.licitacoes;
     const l = lista.find((x: any) => x.id === hoje);
-    expect([l.valorEstimado, l.valorProposta, l.sessaoEm]).toEqual([100000.01, 91333.33, "2027-01-01T00:00:00.000Z"]);
+    expect([l.valorEstimado, l.valorProposta, l.sessaoEm]).toEqual([100000.01, 91333.33, "2027-01-01T00:00:00.001Z"]);
     const { sessaoNoCartao } = await import("@/lib/licitacoes/regras");
     const { situacaoData } = await import("@/lib/licitacoes/datas");
     expect(lista.map((x: any) => sessaoNoCartao(x.sessaoEm)?.texto)).toEqual(["Hoje 21:00", "Hoje 23:30"]);

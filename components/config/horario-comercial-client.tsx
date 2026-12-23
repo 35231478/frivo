@@ -41,7 +41,7 @@ export function HorarioComercialClient({ inicial, podeEditar }: { inicial: Horar
     try {
       const r = await fetch("/api/configuracoes/horario-comercial", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lido.data) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setMsg(j.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { setMsg(j.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       toast("Horário comercial salvo. Vale para os prazos de atendimento calculados daqui em diante.");
     } catch {
       setMsg("Sem conexão. Tente de novo.");
