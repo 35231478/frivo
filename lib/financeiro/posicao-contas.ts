@@ -8,6 +8,8 @@
  * Regras puras; o servidor em posicao-contas-server.ts.
  */
 import { valoresDaParcela, type Lado, type ParcelaRelacao } from "@/lib/financeiro/relacao-contas";
+import type { Base } from "@/lib/relatorios/fontes";
+import { ROTULO_BASE } from "@/lib/relatorios/modelos";
 import type { RelatorioTabela } from "@/lib/relatorios/tabela";
 
 export const TITULO_POSICAO = "Posição de contas por cliente/fornecedor";
@@ -25,6 +27,13 @@ const SEM_PESSOA: Record<LadoPosicao, string> = { receber: "Sem cliente", pagar:
 const BAIXADO: Record<LadoPosicao, string> = { receber: "Recebido", pagar: "Pago" };
 export const rotuloPessoa = (l: LadoPosicao) => PESSOA[l];
 export const rotuloBaixado = (l: LadoPosicao) => BAIXADO[l];
+
+/** O recebido líquido (o que entrou na conta) ou bruto (antes da tarifa do banco). O pagar não tem tarifa */
+export const VALORES_POSICAO = ["liquido", "bruto"] as const;
+export type ValorPosicao = (typeof VALORES_POSICAO)[number];
+export const ROTULO_VALOR_POSICAO: Record<ValorPosicao, string> = { liquido: "Valor líquido", bruto: "Valor bruto" };
+export const AJUDA_VALOR_POSICAO = "O líquido é o que entrou na conta. O bruto soma a tarifa que o banco descontou.";
+export const valorPosicaoDaUrl = (v: string | null | undefined): ValorPosicao => (v === "bruto" ? "bruto" : "liquido");
 
 /** O lado da URL dentro dos que a pessoa vê (o primeiro deles quando falta ou não pode) */
 export function ladoPosicaoDaUrl(v: string | null | undefined, permitidos: readonly LadoPosicao[]): LadoPosicao {
@@ -69,7 +78,7 @@ const diasEntre = (de: string, ate: string) => Math.round((Date.parse(`${ate}T00
  * Agrupa as parcelas de um lado por cliente ou fornecedor (centavos inteiros na soma; reais na saída). Quem mais tem em
  * aberto primeiro, depois o nome; "Sem cliente"/"Sem fornecedor" no fim. `busca` filtra pelo nome, sem acento.
  */
-export function montarPosicao(o: { parcelas: readonly Pick<ParcelaRelacao, "lado" | "nome" | "pessoa" | "vencimento" | "aberto" | "baixado" | "perda">[]; lado: LadoPosicao; hoje: string; busca?: string | null }): PosicaoContas {
+export function montarPosicao(o: { parcelas: readonly Pick<ParcelaRelacao, "lado" | "nome" | "pessoa" | "vencimento" | "aberto" | "baixado" | "perda" | "tarifa">[]; lado: LadoPosicao; hoje: string; busca?: string | null; valor?: ValorPosicao }): PosicaoContas {
   const grupos = new Map<string, { nome: string; v: ValoresPosicao; maisAntigo: string | null; proximo: string | null }>();
   const busca = semAcento(o.busca?.trim() ?? "");
   for (const p of o.parcelas) {
@@ -87,7 +96,7 @@ export function montarPosicao(o: { parcelas: readonly Pick<ParcelaRelacao, "lado
     g.v.vencido += vencido;
     g.v.aVencer += aVencer;
     g.v.emAberto += Math.abs(val.emAberto);
-    g.v.baixado += Math.abs(val.baixado);
+    g.v.baixado += Math.abs(val.baixado) + (o.valor === "bruto" ? p.tarifa ?? 0 : 0);
     g.v.perda += Math.abs(val.perda);
     if (vencido && p.vencimento && (!g.maisAntigo || p.vencimento < g.maisAntigo)) g.maisAntigo = p.vencimento;
     // O próximo vencimento é de hoje em diante (a previsão de contrato vencida fica a vencer, mas não é "próximo")
@@ -112,13 +121,16 @@ export function montarPosicao(o: { parcelas: readonly Pick<ParcelaRelacao, "lado
   };
 }
 
-export interface ParamsPosicao { lado?: string | null; busca?: string | null; mes?: string | null; de?: string | null; ate?: string | null; periodo?: string | null; ref?: string | null }
+export interface ParamsPosicao { lado?: string | null; busca?: string | null; mes?: string | null; de?: string | null; ate?: string | null; periodo?: string | null; ref?: string | null; base?: Base | null; valor?: ValorPosicao | null; filtros?: Record<string, string | null> }
 
 /** A tela ou, com `formato`, o Exportar (só o que difere do padrão vai na URL) */
 export function hrefPosicao(p: ParamsPosicao = {}, formato?: string): string {
   const q = new URLSearchParams();
   if (formato) q.set("formato", formato);
   for (const k of ["lado", "busca", "mes", "de", "ate", "periodo", "ref"] as const) { const v = p[k]; if (v) q.set(k, v); }
+  if (p.base && p.base !== "vencimento") q.set("base", p.base);
+  if (p.valor === "bruto") q.set("valor", "bruto");
+  for (const [k, v] of Object.entries(p.filtros ?? {})) if (v) q.set(k, v);
   const s = q.toString();
   return `${formato ? API_POSICAO : URL_POSICAO}${s ? `?${s}` : ""}`;
 }
@@ -137,7 +149,7 @@ export function arquivoPosicao(lado: LadoPosicao, dias: { de: string | null; ate
 export const dataCurta = (dia: string | null) => (dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : null);
 
 /** O Exportar: uma linha por cliente ou fornecedor e o total (no receber, a coluna da perda) */
-export function tabelaPosicao(p: PosicaoContas, o: { rotuloPeriodo: string; busca?: string | null; arquivo: string }): RelatorioTabela {
+export function tabelaPosicao(p: PosicaoContas, o: { rotuloPeriodo: string; busca?: string | null; arquivo: string; base?: Base; valor?: ValorPosicao; filtros?: string[] }): RelatorioTabela {
   const receber = p.lado === "receber";
   const linha = (nome: string, v: ValoresPosicao, extra?: { maiorAtraso: number | null; proximo: string | null }) => [
     nome, v.contas, v.vencido, v.aVencer, v.emAberto, v.baixado, ...(receber ? [v.perda] : []),
@@ -145,7 +157,7 @@ export function tabelaPosicao(p: PosicaoContas, o: { rotuloPeriodo: string; busc
   ];
   return {
     titulo: `${TITULO_POSICAO}: ${ROTULO_LADO_POSICAO[p.lado].toLowerCase()}`,
-    filtros: [`Vencimento: ${o.rotuloPeriodo}`, ...(o.busca?.trim() ? [`${PESSOA[p.lado]}: ${o.busca.trim()}`] : [])],
+    filtros: [`${ROTULO_BASE[o.base ?? "vencimento"]}: ${o.rotuloPeriodo}`, ...(o.busca?.trim() ? [`${PESSOA[p.lado]}: ${o.busca.trim()}`] : []), ...(o.valor === "bruto" ? ["Recebido: valor bruto"] : []), ...(o.filtros ?? [])],
     secoes: [{
       titulo: ROTULO_LADO_POSICAO[p.lado],
       larguraPrimeiraPdf: 150,

@@ -297,7 +297,7 @@ describe.skipIf(!URL_PG)("Relatórios do Operacional (PostgreSQL real)", () => {
       expect((await pedir(`aba=${aba}&formato=xlsx&mes=2026-12`)).status, aba).toBe(200);
     }
     const csv = Buffer.from(await (await pedir("aba=atividades&lista=concluidas&em=2026-12-19&formato=csv&mes=2026-12")).arrayBuffer()).toString("utf8");
-    expect(csv.trim().split(/\r?\n/)).toHaveLength(3); // o cabeçalho e as duas do dia 19
+    expect(csv.trim().split(/\r?\n\r?\n/)[0].split(/\r?\n/)).toHaveLength(3); // o cabeçalho e as duas do dia 19; o período e os filtros vêm depois, no fim
     expect(csv).toContain("Visita sim1");
     expect(csv).toContain("Visita sim2");
   });

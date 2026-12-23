@@ -1,5 +1,6 @@
 "use client";
 
+import { servicosVendidos } from "@/lib/servicos/tipo";
 import { useRouter } from "next/navigation";
 import { MotivoFalha } from "@/components/fiscal/motivo-falha";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -460,7 +461,7 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                   {previa.itensSemServico.map((it) => (
                     <div key={it.id} className="grid sm:grid-cols-[1fr_16rem] gap-2 items-center" data-item-sem-servico={it.id}>
                       <span className="text-sm text-ink">{it.descricao} <span className="text-ink-muted">· {formatarMoeda(it.valorTotal)}</span></span>
-                      <SeletorCadastro entidade="servicos" semCriar valor="" placeholder="Escolha o serviço…" disabled={vinculando === it.id} onChange={(id) => vincular(it.id, id)} />
+                      <SeletorCadastro entidade="servicos" filtrar={servicosVendidos} semCriar valor="" placeholder="Escolha o serviço…" disabled={vinculando === it.id} onChange={(id) => vincular(it.id, id)} />
                     </div>
                   ))}
                 </div>

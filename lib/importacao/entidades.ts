@@ -3,6 +3,9 @@
  * Produtos, serviços e fornecedores validam pelos MESMOS schemas do cadastro padronizado
  * (lib/cadastros/registro.ts): o que a tela recusa, a planilha também recusa.
  */
+import { chaveSigla, rotuloUnidade } from "@/lib/estoque/unidades-medida";
+import { limparSku } from "@/lib/produtos/codigo";
+import { LABEL_TIPO_SERVICO } from "@/lib/servicos/tipo";
 import { avisoMarcarTipo, PREFIXO_CADASTRO_CLIENTE, PREFIXO_SO_FORNECEDOR } from "@/lib/clientes/escolha";
 import type { Celula } from "@/lib/folha/planilha";
 import { CADASTROS, camposSemPermissao, mensagemValidacao, type DefCadastro, type Requisito } from "@/lib/cadastros/registro";
@@ -75,12 +78,17 @@ const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "
 const opcoesDeLabels = (m: Record<string, string>): OpcaoRef[] => Object.entries(m).map(([valor, rotulo]) => ({ valor, rotulo }));
 /** Apelidos de unidade que as pessoas digitam */
 const APELIDOS_UNIDADE: Record<string, string[]> = {
-  un: ["und", "unid", "unidade", "pc", "peca", "peça"], kg: ["quilo", "quilograma", "kilo"],
+  un: ["und", "unid", "unidade"], pc: ["peca", "peça", "pç"], kg: ["quilo", "quilograma", "kilo"],
   m: ["metro", "metro linear", "mt"], m2: ["m²", "metro quadrado"], hora: ["h", "horas", "hr"],
+  br: ["barra"], cx: ["caixa"], cil: ["cilindro"], cj: ["conjunto", "conj"], gl: ["galão", "galao"], g: ["grama", "gr"], lt: ["lata"],
+  l: ["litro", "litros", "lts"], m3: ["m³", "metro cubico", "metro cúbico"], ml: ["mililitro"], pct: ["pacote"], rl: ["rolo"], sc: ["saco"], tb: ["tubo"],
 };
 const unidadesDe = (def: DefCadastro): OpcaoRef[] =>
   (def.campos.find((c) => c.key === "unidade")?.opcoes ?? []).map((o) => ({ valor: o.value, rotulo: o.label, aceitos: APELIDOS_UNIDADE[o.value] ?? [] }));
 export const UNIDADES_PRODUTO = unidadesDe(CADASTROS.produtos);
+/** As unidades de medida da empresa como opções da planilha: a sigla, o nome e os apelidos de cada uma */
+export const refsDeUnidades = (unidades: readonly { sigla: string; nome: string }[]): OpcaoRef[] =>
+  unidades.map((u) => ({ valor: u.sigla, rotulo: rotuloUnidade(u), aceitos: [u.nome, ...(APELIDOS_UNIDADE[chaveSigla(u.sigla)] ?? [])] }));
 export const UNIDADES_SERVICO = unidadesDe(CADASTROS.servicos);
 
 /** Número de uma coluna: vazio = não informado; texto que não é número = erro (nunca vira zero). */
@@ -671,6 +679,16 @@ function chavesItem(id: string | undefined, cod: string | number | null | undefi
   return [...(id ? [`id:${id}`] : []), ...(cod != null ? [`cod:${cod}`] : []), ...(!id && cod == null ? [`nome:${chaveNome(rotulo)}`] : [])];
 }
 
+/** A coluna de custo só existe na planilha de quem vê o custo de compra */
+const veCusto = (permitido: (m: string, a: Acao) => boolean, papel?: string) => papel !== "TECNICO" && podeVerCustoDeCompra(permitido);
+
+/** O Tipo do serviço na planilha, com os nomes que o Conta Azul e outras planilhas usam */
+export const OPCOES_TIPO_SERVICO: OpcaoRef[] = [
+  { valor: "PRESTADO", rotulo: LABEL_TIPO_SERVICO.PRESTADO, aceitos: ["prestados", "servico prestado", "venda"] },
+  { valor: "TOMADO", rotulo: LABEL_TIPO_SERVICO.TOMADO, aceitos: ["tomados", "servico tomado", "contratado", "terceiros"] },
+  { valor: "AMBOS", rotulo: LABEL_TIPO_SERVICO.AMBOS, aceitos: ["ambos", "os dois", "prestados e tomados", "prestado/tomado"] },
+];
+
 const servicos: DefImportacao = {
   entidade: "servicos", singular: "serviço", plural: "serviços", chaveDescricao: "id_sistema ou código; sem código, o nome",
   colunas: [
@@ -679,6 +697,8 @@ const servicos: DefImportacao = {
     { chave: "descricao", titulo: "descricao", ajuda: "Descrição", exemplo: "Limpeza de filtros e serpentina" },
     { chave: "unidade", titulo: "unidade", ajuda: "Unidade de cobrança (vazio = un)", exemplo: "un", opcoes: UNIDADES_SERVICO.map((u) => u.rotulo), apelidos: ["un", "und"] },
     { chave: "valor_padrao", tipo: "valor", titulo: "valor_padrao", ajuda: "Valor em R$ (ex.: 250,00)", exemplo: "250,00", apelidos: ["valor", "preco", "preco_padrao", ...APELIDOS_PRECO_VENDA] },
+    { chave: "tipo", titulo: "tipo", ajuda: "Prestado (vendido pela empresa), Tomado (contratado de terceiros) ou Prestado e tomado. Vazio = Prestado no serviço novo.", exemplo: "Prestado", opcoes: OPCOES_TIPO_SERVICO.map((o) => o.rotulo), apelidos: ["tipo_do_servico", "tipo_servico"] },
+    { chave: "valor_custo", tipo: "valor", titulo: "valor_custo", ajuda: "Opcional: valor de custo em R$ (ex.: 120,00)", exemplo: "120,00", apelidos: ["custo", "preco_custo", "preco_de_custo", "valor_de_custo"], restrita: veCusto },
     { chave: "codigo_municipal", titulo: "codigo_municipal", ajuda: "Código de tributação na prefeitura (NFS-e). Dado fiscal: exige a permissão Financeiro › Fiscal (NFS-e)", exemplo: "", apelidos: ["codigo_servico"] },
     { chave: "codigo_lc116", titulo: "codigo_lc116", ajuda: "Item da LC 116 (ex.: 14.01). Dado fiscal: exige a permissão Financeiro › Fiscal (NFS-e)", exemplo: "14.01", apelidos: ["lc116", "item_lc116"] },
     { chave: "aliquota_iss", titulo: "aliquota_iss", ajuda: "Alíquota de ISS em % (0 a 100). Dado fiscal: exige a permissão Financeiro › Fiscal (NFS-e)", exemplo: "5", apelidos: ["iss"] },
@@ -687,7 +707,7 @@ const servicos: DefImportacao = {
   chavesQueExistem: [chaveIdQueExiste("serviço")],
   exportar: (s) => ({
     codigo: txt(s.codigo), nome: txt(s.nome), descricao: txt(s.descricao), unidade: rotuloDe(UNIDADES_SERVICO, s.unidade),
-    valor_padrao: num(s.valorPadrao, 2), codigo_municipal: txt(s.codigoMunicipal), codigo_lc116: txt(s.codigoLc116),
+    valor_padrao: num(s.valorPadrao, 2), tipo: rotuloDe(OPCOES_TIPO_SERVICO, s.tipo), valor_custo: num(s.valorCusto, 2), codigo_municipal: txt(s.codigoMunicipal), codigo_lc116: txt(s.codigoLc116),
     aliquota_iss: num(s.aliquotaISS), id_sistema: txt(s.id),
   }),
   validar(v, ctx) {
@@ -700,10 +720,13 @@ const servicos: DefImportacao = {
     if (cod.erro) erros.push(`codigo: ${cod.erro}`);
     const un = opcao(v.unidade, UNIDADES_SERVICO, "unidade");
     if (un.erro) erros.push(un.erro);
+    const tipo = opcao(v.tipo, OPCOES_TIPO_SERVICO, "tipo");
+    if (tipo.erro) erros.push(tipo.erro);
     const valor = lerNumero(v.valor_padrao, "valor_padrao", erros);
+    const custo = lerNumero(v.valor_custo, "valor_custo", erros);
     const iss = lerNumero(v.aliquota_iss, "aliquota_iss", erros);
     return validarPeloCadastro(CADASTROS.servicos, {
-      codigo: cod.codigo ?? undefined, nome: rotulo || undefined, descricao: texto(v.descricao), unidade: un.valor, valorPadrao: valor,
+      codigo: cod.codigo ?? undefined, nome: rotulo || undefined, descricao: texto(v.descricao), unidade: un.valor, valorPadrao: valor, tipo: tipo.valor, valorCusto: custo,
       codigoMunicipal: texto(v.codigo_municipal), codigoLc116: texto(v.codigo_lc116), aliquotaISS: iss,
     }, erros, rotulo, chavesItem(id, cod.codigo, rotulo), ctx);
   },
@@ -722,7 +745,7 @@ export const COLUNAS_FISCAIS_PRODUTO: ColunaImportacao[] = [
   { chave: "cest", titulo: "cest", ajuda: `CEST com 7 dígitos, só para mercadoria com substituição tributária. ${FISCAL_PLANILHA}`, exemplo: "", apelidos: ["codigo_cest"] },
   { chave: "origem", titulo: "origem", ajuda: `Origem da mercadoria, de 0 a 8 (0 = Nacional; aceita também "0 - Nacional"). Vazio na NF-e = 0. ${FISCAL_PLANILHA}`, exemplo: "0", apelidos: ["origem_mercadoria", "origem_da_mercadoria", "procedencia"] },
   { chave: "unidade_tributavel", titulo: "unidade_tributavel", ajuda: `Unidade tributável (ex.: UN, KG). Vazio na NF-e = a unidade do produto. ${FISCAL_PLANILHA}`, exemplo: "UN", apelidos: ["unidade_tributaria", "un_tributavel", "utrib"] },
-  { chave: "ean", titulo: "ean", ajuda: `Código de barras (EAN/GTIN), opcional. Vazio na NF-e = SEM GTIN. ${FISCAL_PLANILHA}`, exemplo: "", apelidos: ["gtin", "codigo_barras", "codigo_de_barras", "ean13"] },
+  { chave: "ean", titulo: "ean", ajuda: `Código de barras (EAN/GTIN), opcional. Vazio na NF-e = SEM GTIN.`, exemplo: "", apelidos: ["gtin", "codigo_barras", "codigo_de_barras", "ean13"] },
 ];
 
 /** "0", "0 - Nacional", "0 – Nacional" ou "Nacional" → "0"; vazio = não muda */
@@ -739,6 +762,7 @@ const produtos: DefImportacao = {
   entidade: "produtos", singular: "produto", plural: "produtos", chaveDescricao: "id_sistema ou código; sem código, o nome",
   colunas: [
     { chave: "codigo", titulo: "codigo", ajuda: "Código do produto (número). Vazio = produto novo, o sistema gera o código. Preenchido = atualiza o produto com esse código.", exemplo: "", apelidos: ["cod", "codigo_produto"] },
+    { chave: "sku", titulo: "sku", ajuda: "Código (SKU) da empresa para o produto, com letras ou números. Um só por produto. Vazio = não muda.", exemplo: "GAS-R410A", apelidos: ["codigo_sku", "referencia", "ref"] },
     { chave: "nome", titulo: "nome", obrig: true, ajuda: "Nome do produto", exemplo: "Fluido R410A cilindro 11 kg", apelidos: ["produto", "nome_do_produto", "nome_produto", "descricao", "descricao_do_produto"] },
     { chave: "descricao", titulo: "descricao", ajuda: "Descrição", exemplo: "Fluido refrigerante" },
     { chave: "unidade", titulo: "unidade", ajuda: "Unidade (vazio = un)", exemplo: "kg", opcoes: UNIDADES_PRODUTO.map((u) => u.rotulo), apelidos: ["un", "und", "unid", "unidade_de_medida", "unidade_medida"] },
@@ -758,8 +782,8 @@ const produtos: DefImportacao = {
   chavesQueExistem: [chaveIdQueExiste("produto"), {
     prefixo: "cod:", erro: (c) => `codigo: não há produto com o código ${c} nesta empresa. Para um produto novo, deixe o código vazio (o sistema gera).`,
   }],
-  exportar: (p) => ({
-    codigo: txt(p.codigo), nome: txt(p.nome), descricao: txt(p.descricao), unidade: rotuloDe(UNIDADES_PRODUTO, p.unidade),
+  exportar: (p, refs) => ({
+    codigo: txt(p.codigo), sku: txt(p.sku), nome: txt(p.nome), descricao: txt(p.descricao), unidade: rotuloDe(refs.unidade ?? UNIDADES_PRODUTO, p.unidade),
     valor_padrao: num(p.valorPadrao, 2), estoque_minimo: num(p.estoqueMinimo), estoque_maximo: num(p.estoqueMaximo), uso: rotuloDe(OPCOES_USO_PRODUTO, p.uso),
     local_estoque: txt(p.localEstoque), codigo_origem: txt(p.codigoOrigem),
     ncm: txt(formatarNcm(p.ncm as string | null)), cest: txt(formatarCest(p.cest as string | null)), origem: txt(p.origemMercadoria),
@@ -779,7 +803,7 @@ const produtos: DefImportacao = {
     if (cod.erro) erros.push(`codigo: ${cod.erro}`);
     const origem = doSistemaAnterior ? codTxt : texto(v.codigo_origem);
     const avisos = doSistemaAnterior && !ctx.existentes.has(`orig:${chaveNome(codTxt)}`) ? [`codigo: “${codTxt}” é do sistema anterior: fica como código de origem, e o Frivo dá o número.`] : [];
-    const un = opcao(v.unidade, UNIDADES_PRODUTO, "unidade");
+    const un = opcao(v.unidade, ctx.refs.unidade ?? UNIDADES_PRODUTO, "unidade");
     if (un.erro) erros.push(un.erro);
     const valor = lerNumero(v.valor_padrao, "valor_padrao", erros);
     const estoque = lerNumero(v.estoque_minimo, "estoque_minimo", erros, { inteiro: true });
@@ -792,9 +816,17 @@ const produtos: DefImportacao = {
     // O código de origem também acha o produto na 2ª importação da mesma planilha (antes do nome)
     const chaves = chavesItem(id, cod.codigo, rotulo);
     if (origem && !id && cod.codigo == null) chaves.unshift(`orig:${chaveNome(origem)}`);
+    // O Código (SKU) também acha o produto; com o código ou o id preenchidos, ele não pode ser o de outro
+    const sku = limparSku(v.sku)?.toLowerCase();
+    if (sku) {
+      const alvo = chaves.map((k) => ctx.existentes.get(k)).find(Boolean);
+      const dono = ctx.mapas?.skus?.get(sku);
+      if (!id && cod.codigo == null && ctx.existentes.has(`sku:${sku}`)) chaves.unshift(`sku:${sku}`);
+      else if (dono && dono !== alvo) erros.push(`sku: o código “${texto(v.sku)}” já é de outro produto.`);
+    }
     const r = validarPeloCadastro(CADASTROS.produtos, {
       nome: rotulo || undefined, descricao: texto(v.descricao), unidade: un.valor, valorPadrao: valor, estoqueMinimo: estoque, estoqueMaximo: maximo, uso: uso.valor,
-      localEstoque: texto(v.local_estoque), codigoOrigem: origem,
+      sku: texto(v.sku), localEstoque: texto(v.local_estoque), codigoOrigem: origem,
       ncm: texto(v.ncm), cest: texto(v.cest), origemMercadoria: mercadoria.valor, unidadeTributavel: texto(v.unidade_tributavel), gtin: texto(v.ean),
     }, erros, rotulo, chaves, ctx);
     return r.ok && avisos.length ? { ...r, avisos } : r;
@@ -804,7 +836,6 @@ const produtos: DefImportacao = {
 /* ───────── Estoque inicial (o saldo de um produto JÁ cadastrado: código → id_sistema → nome) ───────── */
 const fmtQtd = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 /** Ver custo (último custo de compra): a coluna de custo só existe para quem tem a permissão — e nunca para o papel TECNICO (usuarioVeCustoDeCompra). */
-const veCusto = (permitido: (m: string, a: Acao) => boolean, papel?: string) => papel !== "TECNICO" && podeVerCustoDeCompra(permitido);
 
 const estoque: DefImportacao = {
   entidade: "estoque", singular: "produto", plural: "saldos de estoque", chaveDescricao: "código, id_sistema ou nome do produto",

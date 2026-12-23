@@ -1,8 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Estoque E3.2 — as telas num DOM de verdade (happy-dom), API simulada:
- *  - Kits de material: lista com itens, custo de referência (com "sem custo") e uso; editor próprio com os itens
- *    (produto + quantidade, pílula do comportamento, custo) que grava `itens` pela rota genérica;
+ *  - Kits de produtos: moram na lista de Produtos; novo e edição com itens, valor por item e a soma no Valor de venda;
  *  - Serviço › seção "Materiais padrão": carrega a composição sem contar como mudança (salvar sem mexer não manda
  *    `materiais`); adicionar material/kit manda o JSON; o kit aparece aberto nos itens (kit vivo) × quantidade;
  *    override por linha; resumo do custo dos inclusos (só informativo); serviço sem composição = aviso neutro.
@@ -27,8 +26,8 @@ const chamadas: { url: string; metodo: string; corpo: any }[] = [];
 const CAT_PECA = { id: "cPecas", nome: "Peças", comportamento: "VENDA_A_PARTE" };
 const CAT_MAT = { id: "cMat", nome: "Materiais", comportamento: "INCLUSO_NO_SERVICO" };
 const PRODUTOS = [
-  { id: "p1", codigo: 1, nome: "Gás R410A", unidade: "kg", ativo: true, categoriaProdutoId: "cMat", categoriaProduto: CAT_MAT },
-  { id: "p2", codigo: 2, nome: "Capacitor", unidade: "un", ativo: true, categoriaProdutoId: "cPecas", categoriaProduto: CAT_PECA },
+  { id: "p1", codigo: 1, nome: "Gás R410A", unidade: "kg", valorPadrao: "100", ativo: true, categoriaProdutoId: "cMat", categoriaProduto: CAT_MAT },
+  { id: "p2", codigo: 2, nome: "Capacitor", unidade: "un", valorPadrao: "40", ativo: true, categoriaProdutoId: "cPecas", categoriaProduto: CAT_PECA },
   { id: "p3", codigo: 3, nome: "Suporte", unidade: "un", ativo: true, categoriaProdutoId: null, categoriaProduto: null },
 ];
 const KITS = [
@@ -36,6 +35,7 @@ const KITS = [
     itens: [{ produtoId: "p1", quantidade: "0.5", produto: PRODUTOS[0] }, { produtoId: "p3", quantidade: "2", produto: PRODUTOS[2] }] },
   { id: "k2", nome: "Kit vazio", descricao: null, ativo: true, _count: { servicoMateriais: 0 }, custoReferencia: { total: 0, semCusto: [] }, itens: [] },
 ];
+const PRODUTO_KIT = { id: "pk1", codigo: 9, nome: "Kit instalação", unidade: "un", ativo: true, controlaEstoque: false, saldo: "0", valorPadrao: "300", categoriaProduto: null, _count: { variacoes: 0 }, kit: { id: "k1", itens: KITS[0].itens } };
 const SERVICOS = [
   { id: "s1", codigo: "INST01", nome: "Instalação split", unidade: "un", valorPadrao: 350, ativo: true, _count: { materiais: 2 } },
   { id: "s2", codigo: "LIMP01", nome: "Limpeza", unidade: "un", valorPadrao: 150, ativo: true, _count: { materiais: 0 } },
@@ -51,7 +51,7 @@ beforeAll(async () => {
   // simulado e o teste passaria a ler um `toast` que não é o da tela
   await import("@/components/ui/avisos");
   for (const m of [
-    () => import("@/components/config/telas/kits-material"),
+    () => import("@/components/config/telas/produtos"),
     () => import("@/components/config/telas/servicos"),
     () => import("@/components/providers/permissoes-provider"),
   ]) await m();
@@ -67,7 +67,11 @@ beforeEach(() => {
     const pagina = (itens: unknown[]) => json({ itens, total: itens.length, pagina: 1, porPagina: 50, contagens: { ativos: itens.length, inativos: 0, todos: itens.length } });
     if (u.pathname.startsWith("/api/preferencias/") || u.pathname === "/api/fiscal/apoio-servico") return json({ valor: null, cnaeEmpresa: null, issEmpresa: null, servicos: [] });
     if (u.pathname === "/api/estoque/custos") return json({ custos: CUSTOS });
-    if (u.pathname === "/api/cadastros/produtos") return u.searchParams.has("pagina") ? pagina(PRODUTOS) : json(PRODUTOS);
+    if (u.pathname === "/api/cadastros/produtos") {
+      if (metodo === "POST") return json({ id: "pNovo", ...corpo, ativo: true }, 201);
+      return u.searchParams.has("pagina") ? pagina(u.searchParams.get("formato") === "KIT" ? [PRODUTO_KIT] : PRODUTOS) : json([...PRODUTOS, PRODUTO_KIT]);
+    }
+    if (u.pathname === "/api/cadastros/produtos/pk1") return json({ ...PRODUTO_KIT, ...corpo });
     if (u.pathname === "/api/cadastros/categorias-produto") return json([CAT_PECA, CAT_MAT]);
     if (u.pathname === "/api/cadastros/kits-material") {
       if (metodo === "POST") return json({ id: "kNovo", ...corpo, ativo: true, itens: [] }, 201);
@@ -112,58 +116,61 @@ async function montar(el: React.ReactElement) {
 }
 const gravacoes = (entidade: string) => chamadas.filter((c) => c.url.startsWith(`/api/cadastros/${entidade}`) && (c.metodo === "POST" || c.metodo === "PATCH"));
 
-describe("Kits de material", () => {
-  it("lista: itens, custo de referência (com 'sem custo' honesto) e uso; o ⓘ da tela explica o kit vivo", async () => {
-    const { TelaKitsMaterial } = await import("@/components/config/telas/kits-material");
-    await montar(createElement(TelaKitsMaterial));
-    expect($$("[data-cadastro=kits-material] thead th").map(txt)).toEqual(expect.arrayContaining(["Kit", "Itens", "Custo ref.", "Serviços"]));
-    const linhas = $$("[data-cadastro=kits-material] tbody tr");
-    expect(linhas).toHaveLength(2);
-    expect(txt(linhas[0])).toContain("2 itens");
-    // VO-23 (cobertura do operacional): o plural é escrito ("2 serviços"), não "2 serviço(s)"
-    expect(txt(linhas[0])).toContain("2 serviços");
-    const custo = linhas[0].querySelector("[data-custo-kit]")!;
-    expect(custo.getAttribute("data-custo-kit")).toBe("25");
-    expect(txt(custo)).toMatch(/R\$\s?25,00 \(1 sem custo\)/);
-    expect(txt(linhas[1])).toContain("—"); // kit vazio: sem itens, sem custo
-    expect(document.body.textContent).toContain("Alterar o kit muda os serviços que o usam");
+describe("Kits de produtos (na lista de Produtos)", () => {
+  const abrirKits = async () => {
+    const { TelaProdutos } = await import("@/components/config/telas/produtos");
+    await montar(createElement(TelaProdutos, { soKits: true }));
+  };
+  it("a entrada Kits de produtos pede só os kits, sem mostrar o filtro nem o Novo produto", async () => {
+    await abrirKits();
+    expect(chamadas.find((c) => c.url.includes("pagina="))!.url).toContain("formato=KIT");
+    expect($("[data-acao=novo-kit]")).not.toBeNull();
+    expect($("[data-acao=novo-cadastro]")).toBeNull();
   });
 
-  it("editor: itens com produto + quantidade (pílula do comportamento e custo); grava nome + itens pela rota genérica; a conferência pura barra quantidade zero", async () => {
-    const { TelaKitsMaterial } = await import("@/components/config/telas/kits-material");
-    await montar(createElement(TelaKitsMaterial));
-    await clicar($("[data-acao=novo-cadastro]"));
-    expect($("[data-editor-kit]")).not.toBeNull();
-    expect($$("[data-item-kit]")).toHaveLength(0);
-    await clicar($("[data-acao=add-item-kit]"));
+  it("novo kit: valor unitário e total por item, soma no Valor de venda até a pessoa digitar outro; kit não é oferecido como item", async () => {
+    await abrirKits();
+    await clicar($("[data-acao=novo-kit]"));
+    expect($("[data-escolher-formato=KIT]")!.getAttribute("aria-checked")).toBe("true");
+    expect($("[data-estoque-inicial]")).toBeNull(); // o kit não tem estoque próprio
     await clicar($("[data-acao=add-item-kit]"));
     expect($$("[data-item-kit]")).toHaveLength(2);
     const selects = $$("[data-item-kit] [name=produtoId]");
-    // Produtos ativos da empresa, na lista do campo com busca; sem "+ Novo" (semCriar)
     const lista = await abrirBusca(selects[0], "produto do kit");
     expect(opcoesDaBusca(lista)).toEqual(["1 · Gás R410A", "2 · Capacitor", "3 · Suporte"]);
-    expect(lista.querySelector("[data-acao-busca]")).toBeNull();
-    expect(txt(selects[0])).toContain("Selecione…"); // o vazio é o estado do campo
     await escolher(selects[0], "p1"); await digitar($$("[data-quantidade-item]")[0], "0,5");
-    await escolher(selects[1], "p2"); await digitar($$("[data-quantidade-item]")[1], "0");
-    // Pílulas pela categoria e custo × quantidade (p1 50 × 0,5 = 25)
+    await escolher(selects[1], "p2"); await digitar($$("[data-quantidade-item]")[1], "2");
+    // p1 100 × 0,5 = 50; p2 40 × 2 = 80
+    expect($$("[data-total-item]").map(txt)).toEqual([expect.stringMatching(/50,00/), expect.stringMatching(/80,00/)]);
+    expect($("[data-soma-kit]")!.getAttribute("data-soma-kit")).toBe("130");
+    expect($("[data-custo-kit]")!.getAttribute("data-custo-kit")).toBe("85"); // 50 × 0,5 + 30 × 2
     expect($$("[data-item-kit] [data-comportamento]").map((e) => e.getAttribute("data-comportamento"))).toEqual(["INCLUSO_NO_SERVICO", "VENDA_A_PARTE"]);
-    expect(txt($$("[data-item-kit]")[0])).toMatch(/R\$\s?25,00/);
-    expect($("[data-custo-kit]")!.getAttribute("data-custo-kit")).toBe("25");
-    await digitar($('[data-editor-kit] input[maxlength="120"]'), "Kit teste");
-    await clicar(botao("Criar"));
-    expect(txt($("[role=alert]"))).toMatch(/maior que zero/);
-    expect(gravacoes("kits-material")).toHaveLength(0);
-    await digitar($$("[data-quantidade-item]")[1], "2");
-    await clicar(botao("Criar"));
-    expect(gravacoes("kits-material").map((c) => [c.metodo, c.corpo])).toEqual([["POST", { nome: "Kit teste", descricao: null, itens: [{ produtoId: "p1", quantidade: 0.5 }, { produtoId: "p2", quantidade: 2 }] }]]);
-    // Editar um kit existente: carrega os itens do registro único e manda só o que está na tela
-    await clicar($$('button[aria-label^="Editar"]')[0]);
-    expect(chamadas.some((c) => c.url === "/api/cadastros/kits-material/k1")).toBe(true);
-    expect($$("[data-item-kit]")).toHaveLength(2);
-    await clicar($$('[data-item-kit] button[aria-label^="Tirar"]')[1]);
+    const venda = () => $<HTMLInputElement>('[data-campo-nome="valorPadrao"] input')!;
+    expect(venda().value).toBe("130,00");
+    await digitar($$("[data-valor-item]")[1], "35");
+    expect(venda().value).toBe("120,00");
+    await digitar(venda(), "110,00");
+    await digitar($$("[data-quantidade-item]")[1], "1");
+    expect(venda().value).toBe("110,00");
+    await digitar($('input[placeholder^="Ex.: Fluido"]'), "Kit teste");
     await clicar(botao("Salvar"));
-    expect(gravacoes("kits-material").at(-1)).toMatchObject({ metodo: "PATCH", url: "/api/cadastros/kits-material/k1", corpo: { nome: "Kit instalação", itens: [{ produtoId: "p1", quantidade: 0.5 }] } });
+    const [g] = gravacoes("produtos");
+    expect(g).toMatchObject({ metodo: "POST", corpo: { nome: "Kit teste", formato: "KIT", valorPadrao: "110,00" } });
+    expect(JSON.parse(g.corpo.itensKit)).toEqual([{ produtoId: "p1", quantidade: 0.5, valorUnitario: null }, { produtoId: "p2", quantidade: 1, valorUnitario: 35 }]);
+    expect(g.corpo).not.toHaveProperty("controlaEstoque");
+  });
+
+  it("editar: carrega os itens sem mudar o preço e só manda o que mudou", async () => {
+    await abrirKits();
+    await clicar($$('button[title="Editar Kit instalação"]')[0]);
+    expect($("[data-formato-gravado]")!.getAttribute("data-formato-gravado")).toBe("KIT");
+    expect($$("[data-item-kit]")).toHaveLength(2);
+    await clicar($$('[data-item-kit] button[aria-label^="Remover"]')[1]);
+    await clicar(botao("Salvar"));
+    const [g] = gravacoes("produtos");
+    expect(g).toMatchObject({ metodo: "PATCH", url: "/api/cadastros/produtos/pk1" });
+    expect(Object.keys(g.corpo)).toEqual(["itensKit"]);
+    expect(JSON.parse(g.corpo.itensKit)).toEqual([{ produtoId: "p1", quantidade: 0.5, valorUnitario: null }]);
   });
 });
 
@@ -171,14 +178,15 @@ describe("Serviço › Materiais padrão", () => {
   const abrirServico = async (i: number) => {
     const { TelaServicos } = await import("@/components/config/telas/servicos");
     await montar(createElement(TelaServicos));
-    await clicar($$('button[aria-label^="Editar"]')[i]);
+    await clicar($$('[data-linha] button[aria-label^="Editar"]')[i]);
     await esperar();
   };
 
   it("lista: coluna Materiais (contagem); seção carrega a composição com o kit aberto × quantidade e o resumo do custo dos inclusos; salvar sem mexer NÃO manda `materiais`", async () => {
     await abrirServico(0);
-    expect($$("[data-cadastro=servicos] thead th").map(txt)).toContain("Materiais");
-    expect($$("[data-cadastro=servicos] tbody tr").map((l) => txt(l.querySelector("[data-materiais]")) || "—")).toEqual(["2 linhas", "—"]);
+    // Como no Conta Azul, a lista abre com menos colunas: Materiais fica no menu Colunas
+    const { CADASTROS } = await import("@/lib/cadastros/registro");
+    expect(CADASTROS.servicos.colunas.find((c) => c.key === "materiais")).toMatchObject({ label: "Materiais", oculta: true });
     const secao = $("[data-secao-materiais]")!;
     expect(secao).not.toBeNull();
     expect(secao.getAttribute("data-linhas")).toBe("2");
@@ -231,7 +239,7 @@ describe("Serviço › Materiais padrão", () => {
       { produtoId: null, kitId: "k1", quantidade: 1, comportamento: null },
     ]);
     // Tirar as duas linhas e salvar manda [] (limpa a composição)
-    await clicar($$('button[aria-label^="Editar"]')[1]);
+    await clicar($$('[data-linha] button[aria-label^="Editar"]')[1]);
     await esperar();
     await clicar($("[data-acao=add-material]"));
     await clicar($('[data-linha-material] button[aria-label^="Tirar"]'));

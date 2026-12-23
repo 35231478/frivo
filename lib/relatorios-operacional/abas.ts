@@ -5,6 +5,7 @@
  * Todo número é um link para a lista que o formou: `hrefLista` monta o endereço da lista com os MESMOS filtros da aba, e
  * o servidor conta e lista pelo mesmo filtro (lib/relatorios-operacional/*-server). O total da lista é o número.
  */
+import { chaveDiaBR } from "@/lib/fuso";
 import { lerPeriodo, PARAMS_PERIODO, type Periodo } from "@/lib/periodo";
 import { um, type ParamsUrl } from "@/lib/listagem";
 
@@ -14,6 +15,15 @@ export const ABAS = [
   { id: "atividades", label: "Atividades" },
   { id: "avaliacoes", label: "Avaliações" },
   { id: "colaboradores", label: "Colaboradores" },
+  { id: "formularios", label: "Formulários" },
+  { id: "pontuacao", label: "Pontuação de formulários" },
+  { id: "mapa", label: "Mapa de calor" },
+  { id: "orcamentos", label: "Orçamentos" },
+  { id: "ordens", label: "Ordens de serviço" },
+  { id: "prazos", label: "Prazos" },
+  { id: "veiculos", label: "Veículos" },
+  { id: "despesas", label: "Despesas" },
+  { id: "climatizacao", label: "Climatização" },
 ] as const;
 export type AbaRelatorio = (typeof ABAS)[number]["id"];
 
@@ -22,8 +32,16 @@ export const lerAba = (v: string | string[] | undefined): AbaRelatorio => {
   return ABAS.find((a) => a.id === t)?.id ?? "atividades";
 };
 
-/** Os filtros que valem em todas as abas: trocar de aba mantém o período, o cliente, o colaborador e o tipo de OS */
-export const PARAMS_FILTRO = ["clienteId", "tecnicoId", "tipoOsId"] as const;
+/** Os filtros da tela. Trocar de aba mantém todos; cada aba mostra e usa os seus (`filtrosDaAba`) */
+export const PARAMS_FILTRO = ["clienteId", "tecnicoId", "tipoOsId", "vendedorId", "contratoId", "veiculoId", "categoria"] as const;
+export type ParamFiltro = (typeof PARAMS_FILTRO)[number];
+
+/** O orçamento não tem colaborador nem tipo de OS: a aba filtra pelo vendedor. Os prazos são os do contrato. */
+const FILTROS_DA_ABA: Partial<Record<AbaRelatorio, readonly ParamFiltro[]>> = {
+  orcamentos: ["clienteId", "vendedorId"], prazos: ["clienteId", "contratoId", "tecnicoId", "tipoOsId"],
+  veiculos: ["tecnicoId", "veiculoId"], despesas: ["clienteId", "tecnicoId", "categoria"], climatizacao: ["clienteId", "tecnicoId"],
+};
+export const filtrosDaAba = (aba: AbaRelatorio): readonly ParamFiltro[] => FILTROS_DA_ABA[aba] ?? ["clienteId", "tecnicoId", "tipoOsId"];
 
 export interface FiltrosRelatorio {
   periodo: Periodo;
@@ -31,10 +49,18 @@ export interface FiltrosRelatorio {
   tecnicoId: string | null;
   /** O id do tipo de OS, ou SEM_TIPO (a atividade sem tipo) */
   tipoOsId: string | null;
+  /** O vendedor do orçamento (aba Orçamentos) e o contrato da OS (aba Prazos) */
+  vendedorId: string | null;
+  contratoId: string | null;
+  /** O veículo (aba Veículos) e o tipo de despesa (aba Despesas) */
+  veiculoId: string | null;
+  categoria: string | null;
 }
 
 /** A atividade sem tipo de OS (a fatia "Sem tipo" da distribuição) */
 export const SEM_TIPO = "sem";
+/** A OS sem tipo próprio cujas atividades são de tipos diferentes (a distribuição da aba Ordens de serviço) */
+export const VARIOS_TIPOS = "varios";
 
 /** O período abre nos últimos 7 dias, como no Field */
 export function lerFiltros(sp: ParamsUrl, agora: Date): FiltrosRelatorio {
@@ -42,6 +68,8 @@ export function lerFiltros(sp: ParamsUrl, agora: Date): FiltrosRelatorio {
   return {
     periodo: lerPeriodo(sp, agora, { permitirTodos: true, padrao: "7d" }),
     clienteId: texto("clienteId"), tecnicoId: texto("tecnicoId"), tipoOsId: texto("tipoOsId"),
+    vendedorId: texto("vendedorId"), contratoId: texto("contratoId"),
+    veiculoId: texto("veiculoId"), categoria: texto("categoria"),
   };
 }
 
@@ -55,8 +83,17 @@ export function paramsDaTela(sp: ParamsUrl): Record<string, string> {
   return saida;
 }
 
-export function hrefAba(aba: AbaRelatorio, sp: ParamsUrl = {}): string {
-  return `${URL_RELATORIOS_OPERACIONAIS}?${new URLSearchParams({ aba, ...paramsDaTela(sp) })}`;
+/** `form`: o formulário escolhido na aba Formulários (só ela o guarda) */
+export function hrefAba(aba: AbaRelatorio, sp: ParamsUrl = {}, form?: string | null): string {
+  return `${URL_RELATORIOS_OPERACIONAIS}?${new URLSearchParams({ aba, ...paramsDaTela(sp), ...(form && { form }) })}`;
+}
+
+/**
+ * O Cumprimento de prazos abre no mês, como sempre abriu: no endereço antigo e no PDF do cliente, sem período pedido, o
+ * mês de hoje vai escrito no endereço (a aba, sem nada, abre nos últimos 7 dias).
+ */
+export function comMesPadrao(sp: ParamsUrl, agora: Date): ParamsUrl {
+  return Object.keys(PARAMS_PERIODO).some((k) => um(sp[k])) ? sp : { ...sp, mes: chaveDiaBR(agora).slice(0, 7) };
 }
 
 /* ───────── as listas (o que cada número abre) ───────── */
@@ -70,9 +107,26 @@ export const ROTULO_CARTAO: Record<CartaoAtividades, string> = {
   pausadas: "Pausadas", impedidas: "Impedidas", concluidas: "Concluídas", canceladas: "Canceladas",
 };
 
-/** `periodo`: todas as atividades do período (a distribuição por tipo de OS) · `avaliacoes`: as OS avaliadas */
-export const LISTAS = [...CARTOES_ATIVIDADES, "periodo", "avaliacoes"] as const;
+/**
+ * `periodo`: todas as atividades do período (a distribuição por tipo de OS e o mapa) · `avaliacoes`: as OS avaliadas ·
+ * `formularios`: os formulários respondidos · `pontuados`: os respondidos que valem pontos ·
+ * `os-*`: as ordens de serviço · `orc-*`: os orçamentos · `prazos`: as OS com prazo · `vei-*`: os veículos (e `vei-usos`,
+ * os dias de uso) · `des-*`: as despesas de campo · `pmoc`: as manutenções do plano · `retornos` e `garantias`: as OS que voltaram
+ */
+export const LISTAS_OS = ["os-abertas", "os-concluidas", "os-atrasadas"] as const;
+export type ListaOs = (typeof LISTAS_OS)[number];
+export const LISTAS_ORCAMENTO = ["orc-aprovados", "orc-recusados", "orc-produtos", "orc-servicos", "orc-despesas"] as const;
+export type ListaOrcamento = (typeof LISTAS_ORCAMENTO)[number];
+export const LISTAS_VEICULO = ["vei-uso", "vei-parados", "vei-manutencao", "vei-todos", "vei-usos"] as const;
+export type ListaVeiculo = (typeof LISTAS_VEICULO)[number];
+export const LISTAS_DESPESA = ["des-total", "des-reembolsadas", "des-pendentes", "des-empresa"] as const;
+export type ListaDespesa = (typeof LISTAS_DESPESA)[number];
+export const LISTAS = [...CARTOES_ATIVIDADES, "periodo", "avaliacoes", "formularios", "pontuados", ...LISTAS_OS, ...LISTAS_ORCAMENTO, "prazos", ...LISTAS_VEICULO, ...LISTAS_DESPESA, "pmoc", "retornos", "garantias"] as const;
 export type ListaRelatorio = (typeof LISTAS)[number];
+export const ehListaOs = (l: ListaRelatorio): l is ListaOs => (LISTAS_OS as readonly string[]).includes(l);
+export const ehListaOrcamento = (l: ListaRelatorio): l is ListaOrcamento => (LISTAS_ORCAMENTO as readonly string[]).includes(l);
+export const ehListaVeiculo = (l: ListaRelatorio): l is ListaVeiculo => (LISTAS_VEICULO as readonly string[]).includes(l);
+export const ehListaDespesa = (l: ListaRelatorio): l is ListaDespesa => (LISTAS_DESPESA as readonly string[]).includes(l);
 
 /** O recorte de uma lista além dos filtros da tela */
 export interface RecorteLista {
@@ -85,7 +139,27 @@ export interface RecorteLista {
   colab: string | null;
   /** O tipo de OS da fatia da distribuição (id ou SEM_TIPO) */
   tipo: string | null;
+  /** O formulário (lib/relatorios-operacional/formularios › chaveForm) */
+  form?: string | null;
+  /** A pergunta do formulário e, nela, a resposta marcada */
+  campo?: string | null;
+  valor?: string | null;
+  /** O mapa: o id do local, COM_LOCAL (as que estão no mapa) ou SEM_LOCAL (as que não têm o endereço no mapa) */
+  local?: string | null;
+  /** Os prazos (lib/prazos/cumprimento): qual deles, em que situação e com que motivo. `sit` é também a situação no PMOC */
+  prazo?: string | null;
+  sit?: string | null;
+  motivo?: string | null;
+  /** O veículo da linha, o tipo de despesa da barra e o equipamento que voltou */
+  veiculo?: string | null;
+  cat?: string | null;
+  equip?: string | null;
 }
+export const COM_LOCAL = "com";
+export const SEM_LOCAL = "sem";
+
+/** O recorte que vai no endereço, além de `lista` */
+const RECORTES = ["em", "nota", "colab", "tipo", "form", "campo", "valor", "local", "prazo", "sit", "motivo", "veiculo", "cat", "equip"] as const;
 
 const RE_EM = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
 
@@ -97,17 +171,25 @@ export function lerLista(sp: ParamsUrl): RecorteLista | null {
   return {
     lista, em: RE_EM.test(um(sp.em)) ? um(sp.em) : null, nota: Number.isInteger(nota) && nota >= 1 && nota <= 5 ? nota : null,
     colab: um(sp.colab).slice(0, 64) || null, tipo: um(sp.tipo).slice(0, 64) || null,
+    ...Object.fromEntries((["form", "campo", "valor", "local", "prazo", "sit", "motivo", "veiculo", "cat", "equip"] as const).flatMap((k) => { const v = um(sp[k]).slice(0, 300); return v ? [[k, v]] : []; })),
   };
 }
 
 /** O endereço da lista que formou o número */
-export function hrefLista(aba: AbaRelatorio, sp: ParamsUrl, r: { lista: ListaRelatorio } & Partial<Record<"em" | "nota" | "colab" | "tipo", string | number | null>>): string {
+export function hrefLista(aba: AbaRelatorio, sp: ParamsUrl, r: { lista: ListaRelatorio } & Partial<Record<(typeof RECORTES)[number], string | number | null>>): string {
   const q = new URLSearchParams({ aba, ...paramsDaTela(sp), lista: r.lista });
-  for (const k of ["em", "nota", "colab", "tipo"] as const) if (r[k] !== null && r[k] !== undefined && r[k] !== "") q.set(k, String(r[k]));
+  for (const k of RECORTES) if (r[k] !== null && r[k] !== undefined && r[k] !== "") q.set(k, String(r[k]));
   return `${URL_RELATORIOS_OPERACIONAIS}?${q}`;
 }
 
-export const PARAMS_LISTA = ["lista", "em", "nota", "colab", "tipo", "pagina"] as const;
+export const PARAMS_LISTA = ["lista", ...RECORTES, "pagina"] as const;
+
+/** O PDF do cliente do Cumprimento de prazos, com o período e os filtros da tela */
+export function hrefPdfDoCliente(sp: ParamsUrl): string {
+  const p = paramsDaTela(sp);
+  if (!Object.keys(PARAMS_PERIODO).some((k) => p[k])) p.periodo = "7d";
+  return `/api/relatorios/cumprimento-prazos?${new URLSearchParams(p)}`;
+}
 
 /** O Exportar: a aba (ou a lista aberta) com os filtros da tela */
 export function hrefExportar(aba: AbaRelatorio, sp: ParamsUrl, formato: "pdf" | "xlsx" | "csv"): string {

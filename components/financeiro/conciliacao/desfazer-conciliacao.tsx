@@ -22,17 +22,16 @@ const FEITO: Record<ModoDesfazer, string> = {
 };
 
 /**
- * Desfazer conciliação com as 3 opções do Conta Azul (lib/financeiro/conciliacao-desfazer): só desfazer, voltar o
- * lançamento para em aberto ou excluí-lo. A opção que não serve fica desabilitada com o motivo (fatura, contrato,
+ * Desfazer conciliação com as 3 opções do Conta Azul (lib/financeiro/conciliacao-desfazer), em três cartões lado a lado,
+ * cada um com o próprio botão: só desfazer, voltar o lançamento para em aberto ou excluí-lo. Um clique conclui. A opção que não serve fica desabilitada com o motivo (fatura, contrato,
  * boleto pago no banco...). `movimento` é a linha do extrato ("r-", "p-", "ts-", "te-" e o id).
  */
 export function DesfazerConciliacao({ movimento, onFechar }: { movimento: string; onFechar: (feito: boolean) => void }) {
   const [previa, setPrevia] = useState<PreviaDesfazer | null>(null);
   const [erroPrevia, setErroPrevia] = useState("");
-  const [modo, setModo] = useState<ModoDesfazer>("MANTER");
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState("");
-  const [enviando, setEnviando] = useState(false);
+  const [enviando, setEnviando] = useState<ModoDesfazer | null>(null);
 
   useEffect(() => {
     let vivo = true;
@@ -46,16 +45,15 @@ export function DesfazerConciliacao({ movimento, onFechar }: { movimento: string
     return () => { vivo = false; };
   }, [movimento]);
 
-  async function desfazer() {
-    if (!previa) return;
-    if (modo !== "MANTER" && motivo.trim().length < 3) { setErro("Informe o motivo."); return; }
-    setErro(""); setEnviando(true);
+  async function desfazer(modo: ModoDesfazer) {
+    if (!previa || enviando) return;
+    setErro(""); setEnviando(modo);
     const r = await fetch("/api/financeiro/conciliacao/desfazer", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ movimento, modo, ...(modo !== "MANTER" && { motivo: motivo.trim() }) }),
+      body: JSON.stringify({ movimento, modo, ...(modo !== "MANTER" && motivo.trim() && { motivo: motivo.trim() }) }),
     }).catch(() => null);
     const d = await r?.json().catch(() => null);
-    setEnviando(false);
+    setEnviando(null);
     if (!r?.ok) { setErro(d?.erro ?? "Não foi possível desfazer a conciliação."); return; }
     toast(FEITO[modo]);
     onFechar(true);
@@ -93,37 +91,32 @@ export function DesfazerConciliacao({ movimento, onFechar }: { movimento: string
         ))}
       </div>
 
-      <div className="space-y-2" role="radiogroup" aria-label="Como desfazer">
+      <div className="grid gap-3 md:grid-cols-3" data-cartoes-desfazer>
         {MODOS_DESFAZER.map((m) => {
           const motivoBloqueio = bloqueio(m);
           return (
-            <label key={m} className={cn("flex items-start gap-2 rounded-lg border px-3 py-2 text-sm", motivoBloqueio ? "border-surface-border opacity-70 cursor-not-allowed" : "cursor-pointer", modo === m ? "border-primary-500 bg-primary-50" : "border-surface-border")} data-modo-desfazer={m} data-bloqueado={motivoBloqueio ? "" : undefined}>
-              <input type="radio" name="modo-desfazer" className="mt-1" checked={modo === m} disabled={!!motivoBloqueio} onChange={() => { setModo(m); setErro(""); }} />
-              <span className="min-w-0">
-                <span className="font-medium text-ink">{opcoes[m].titulo}</span>
-                <span className="block text-xs text-ink-muted">{opcoes[m].texto}</span>
-                {motivoBloqueio && <span className="block text-xs text-atrasado-texto mt-0.5" data-motivo-bloqueio>{motivoBloqueio}</span>}
-              </span>
-            </label>
+            <section key={m} className="flex flex-col gap-3 rounded-card border border-surface-border bg-white p-4" data-modo-desfazer={m} data-bloqueado={motivoBloqueio ? "" : undefined}>
+              <div className="flex-1 space-y-1">
+                <h4 className="text-sm font-semibold text-ink">{opcoes[m].titulo}</h4>
+                <p className="text-xs text-ink-muted">{opcoes[m].texto}</p>
+                {m === "EXCLUIR" && !motivoBloqueio && previa.outrasLinhas > 0 && <p className="text-xs text-ink-muted" data-aviso-outra-conta>{MSG_OUTRA_CONTA}</p>}
+                {motivoBloqueio && <p className="text-xs text-atrasado-texto" data-motivo-bloqueio>{motivoBloqueio}</p>}
+              </div>
+              <Button variant={m === "MANTER" ? "primary" : m === "ESTORNAR" ? "secondary" : "danger"} className="w-full" disabled={!!motivoBloqueio || (!!enviando && enviando !== m)}
+                loading={enviando === m} onClick={() => void desfazer(m)} data-confirmar-desfazer={m}>{opcoes[m].botao}</Button>
+            </section>
           );
         })}
       </div>
 
-      <div className="space-y-1 text-xs text-ink-muted">
-        <p>{MSG_LINHA_PENDENTE}</p>
-        {modo === "EXCLUIR" && previa.outrasLinhas > 0 && <p data-aviso-outra-conta>{MSG_OUTRA_CONTA}</p>}
-        {modo !== "MANTER" && <p>{NADA_CANCELA}</p>}
-      </div>
+      <p className="text-xs text-ink-muted">{MSG_LINHA_PENDENTE} {NADA_CANCELA}</p>
 
-      {modo !== "MANTER" && (
-        <FormField label="Motivo" required>
-          <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={500} aria-label="Motivo" data-motivo-desfazer />
-        </FormField>
-      )}
+      <FormField label="Motivo (opcional)">
+        <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={500} aria-label="Motivo" placeholder="Fica no histórico do lançamento" data-motivo-desfazer />
+      </FormField>
 
-      <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
-        <Button variant="secondary" onClick={() => onFechar(false)} disabled={enviando}>Voltar</Button>
-        <Button variant={modo === "MANTER" ? "primary" : "danger"} onClick={desfazer} loading={enviando} data-confirmar-desfazer={modo}>{opcoes[modo].botao}</Button>
+      <div className="flex justify-end">
+        <Button variant="secondary" onClick={() => onFechar(false)} disabled={!!enviando}>Voltar</Button>
       </div>
     </div>
   );

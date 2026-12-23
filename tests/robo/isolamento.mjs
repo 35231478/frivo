@@ -61,7 +61,7 @@ const PARAMETROS = [
 const ENTIDADES = {
   cargos: "Cargo", "categorias-financeiras": "CategoriaFinanceira", "centros-custo": "CentroCusto", "contas-bancarias": "ContaBancaria", fornecedores: "Fornecedor", produtos: "Produto", servicos: "Servico", "tabelas-preco": "TabelaPreco",
   "tipos-os": "TipoOs", "tipos-problema": "TipoProblema", "tipos-equipamento": "TipoEquipamentoCustom", perfis: "PerfilAcesso", "perfis-acesso": "PerfilAcesso", usuarios: "Usuario", equipes: "Equipe", veiculos: "Veiculo", "categorias-produto": "CategoriaProduto",
-  "kits-material": "KitMaterial", "prazo-templates": "PrazoTemplate", "termo-templates": "TermoReferenciaTemplate", "motivos-pausa": "MotivoPausa", "motivos-urgencia": "MotivoUrgencia", "checklist-modelos": "ChecklistModelo", colaboradores: "Tecnico", clientes: "Cliente", unidades: "Unidade", equipamentos: "Equipamento",
+  "kits-material": "KitMaterial", "unidades-medida": "UnidadeMedida", "locais-estoque": "LocalEstoque", "prazo-templates": "PrazoTemplate", "termo-templates": "TermoReferenciaTemplate", "motivos-pausa": "MotivoPausa", "motivos-urgencia": "MotivoUrgencia", "checklist-modelos": "ChecklistModelo", colaboradores: "Tecnico", clientes: "Cliente", unidades: "Unidade", equipamentos: "Equipamento",
 };
 const OUTROS = { entidade: Object.keys(ENTIDADES), planilha: ["custo", "venda", "orcamento"], banco: ["inter", "itau"], chave: ["listas"] };
 

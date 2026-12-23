@@ -185,6 +185,8 @@ export async function escolherCotacao(empresaId: string, usuarioId: string, pedi
       else semPreco++;
     }
     await tx.pedidoCompraInterno.update({ where: { id: pedidoId }, data: { fornecedorId: c.fornecedorId } });
+    // Escolheu o fornecedor: a Cotação de compra vira Pedido de compra
+    await tx.pedidoCompraInterno.updateMany({ where: { id: pedidoId, movimento: "COTACAO" }, data: { movimento: "PEDIDO", status: "SOLICITADO", statusEm: agora } });
     const itens = await itensDoPedido(pedidoId, tx);
     const { total } = totalDaCotacao(itens, { frete: c.frete == null ? null : Number(c.frete), precos: c.precos.map((p) => ({ pedidoItemId: p.pedidoItemId, valorUnitario: p.valorUnitario == null ? null : Number(p.valorUnitario), disponivel: p.disponivel })) });
     await registrarEventoPedido({

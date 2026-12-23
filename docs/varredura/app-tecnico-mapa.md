@@ -177,6 +177,28 @@ Conferido no banco ao fim do dia, OS por OS:
 - No iPhone simulado a câmera do app fica bloqueada e o teste usa uma foto antiga da pasta. O app trata como foto da
   galeria e carimba a data original dela, como deve. A correção do relógio foi conferida na câmera do app, no Android.
 
+## Um dia inteiro da equipe (23/12)
+
+5 equipes, 9 técnicos e 30 OS, das 7h às 18h, com os imprevistos. Números, tabela por OS e decisões:
+`docs/app-tecnico/um-dia-inteiro.md`. Prints: `docs/varredura/prints/app-tecnico/um-dia-inteiro/`.
+
+| Tela | Botão / ação | Resultado | Nota |
+| --- | --- | --- | --- |
+| Meu dia | abrir com o servidor lento | corrigido | mostrava só o esqueleto; agora a lista guardada aparece em 1 segundo |
+| Meu dia | cartão parado | corrigido | sem o número da OS e com "Pausada por outro" |
+| OS | abrir quando a baixa falhou, com sinal | corrigido | "OS fora do celular" sem saída; agora "OS não baixada" com "Tentar de novo" |
+| OS | dois técnicos na mesma OS | corrigido | o que o colega fez aparece ao concluir, ao voltar à lista e ao voltar ao app |
+| OS | técnico trocado enquanto estava sem internet | corrigido | fotos, respostas e medições entram por até 3 dias; material, serviço extra e conclusão não |
+| Concluir | gravação anterior que falhou | corrigido | o "Concluir" espera; antes passava na frente e a outra era recusada |
+| Concluir | "Concluir mesmo assim" | corrigido | ficava fora da tela |
+| Concluir | "Concluir com menos equipamentos?" | corrigido | não aparece quando a quantidade prevista foi atendida |
+| Confirmação do cliente | "Cliente não assinou", com motivo | corrigido | não havia onde registrar |
+| Equipamento | aviso de erro da foto no rodapé | corrigido | espremia os botões |
+| Servidor | muitas OS abertas ao mesmo tempo | corrigido | a conta da comissão segurava a empresa inteira por 10 segundos |
+| Acesso encerrado | cópias das OS na memória do app | corrigido | ficavam até fechar o app |
+| Escritório | emergência concluída sem serviço na OS | fora | não é cobrada nem gera comissão, sem aviso |
+| Equipamento | nova OS urgente com o técnico dentro do equipamento | decisão | depende só da notificação do celular |
+
 ## Defeitos do teste de campo de 19/12, conferidos na master
 
 | Defeito | Resultado |

@@ -67,9 +67,9 @@ describe("ordem das colunas (componente compartilhado)", () => {
     expect(preferenciaVazia({ larguras: {} })).toBe(true);
   });
 
-  it("as colunas da lista de notas: o padrão enxuto de hoje, o resto escondido; sem a coluna do olho (ES-11)", () => {
-    expect(COLUNAS_NOTAS.filter((c) => !c.oculta && !c.fixa).map((c) => c.id)).toEqual(["nf", "fornecedor", "emissao", "valor", "itens", "situacao"]);
-    expect(COLUNAS_NOTAS.filter((c) => c.oculta).map((c) => c.id)).toEqual(["serie", "chave", "cnpj", "entrada", "produtos", "frete", "desconto", "icms", "icmsSt", "ipi", "pedido", "lancadoPor"]);
+  it("as colunas da lista de notas na ordem do Conta Azul (linhas 661 e 663), o resto escondido; sem a coluna do olho (ES-11)", () => {
+    expect(COLUNAS_NOTAS.filter((c) => !c.oculta && !c.fixa).map((c) => c.id)).toEqual(["emissao", "fornecedor", "nf", "valor", "arquivo", "situacao"]);
+    expect(COLUNAS_NOTAS.filter((c) => c.oculta).map((c) => c.id)).toEqual(["chave", "cnpj", "entrada", "servico", "produtos", "frete", "desconto", "icms", "icmsSt", "ipi", "itens", "pedido", "lancadoPor"]);
     expect(COLUNAS_NOTAS.map((c) => c.id)).not.toContain("ver");
   });
 });
@@ -126,12 +126,14 @@ describe("a DANFE lida do XML", () => {
 
 describe("o período da lista de notas", () => {
   const agora = new Date("2026-11-27T15:00:00Z");
-  it("pela emissão (padrão) ou pela entrada; todo o período por padrão (nada some)", () => {
+  it("pela emissão (padrão) ou pela entrada; abre no mês atual (linha 662), menos no atalho Sem obra", () => {
     expect(campoDataNota({})).toBe("dataEmissao");
     expect(campoDataNota({ data: "entrada" })).toBe("lancadaEm");
     expect(campoDataNota({ data: "outra" })).toBe("dataEmissao");
-    expect(periodoNotas({}, agora).tipo).toBe("todos");
-    expect(whereNotasCompra("e1", {}, agora)).toEqual({ empresaId: "e1" });
+    expect(periodoNotas({}, agora).tipo).toBe("mes");
+    expect(whereNotasCompra("e1", {}, agora).dataEmissao).toEqual({ gte: new Date("2026-11-01T03:00:00.000Z"), lt: new Date("2026-12-01T03:00:00.000Z") });
+    expect(whereNotasCompra("e1", { semObra: "1" }, agora)).toEqual({ empresaId: "e1" });
+    expect(whereNotasCompra("e1", { periodo: "todos" }, agora)).toEqual({ empresaId: "e1" });
     // "Hoje" em Brasília: de 00h às 24h de 27/11 (03h UTC a 03h UTC)
     const hoje = { gte: new Date("2026-11-27T03:00:00.000Z"), lt: new Date("2026-11-28T03:00:00.000Z") };
     expect(whereNotasCompra("e1", { periodo: "hoje" }, agora)).toEqual({ empresaId: "e1", dataEmissao: hoje });

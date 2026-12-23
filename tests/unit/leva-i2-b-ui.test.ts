@@ -195,7 +195,7 @@ describe("6. editor da tabela de preço — reajuste em massa", () => {
     expect(chamadas.find((c) => c.metodo === "POST" && c.url.endsWith("/reajustes"))!.corpo).toEqual({ tipo: "VALOR", valor: -5, motivo: "", previa: true });
     await clicar($$<HTMLButtonElement>("[data-modal-reajuste] button").find((b) => b.textContent?.trim() === "Cancelar"));
     // Mexer num preço sem salvar: reajustar e desfazer desligam (o reajuste vale sobre o gravado)
-    const valor = $$<HTMLInputElement>('input[type="number"]').find((i) => i.value === "150")!;
+    const valor = $$<HTMLInputElement>("[data-preco-item]").find((i) => i.value === "150,00")!;
     await digitar(valor, "151");
     expect(($("[data-reajustar-precos]") as HTMLButtonElement).disabled).toBe(true);
     expect(($("[data-desfazer-reajuste]") as HTMLButtonElement).disabled).toBe(true);

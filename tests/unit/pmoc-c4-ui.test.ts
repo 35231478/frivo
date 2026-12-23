@@ -45,7 +45,7 @@ const $ = <T extends Element = HTMLElement>(s: string) => (document.body.querySe
 const $$ = (s: string) => [...document.body.querySelectorAll(s)] as HTMLElement[];
 const texto = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 /** Os avisos (toasts) ficam na pilha global entre os testes: vale o último */
-const ultimoToast = (tipo = "sucesso") => { const l = document.querySelectorAll(`[data-toast='${tipo}']`); return texto(l[l.length - 1] ?? null); };
+const ultimoToast = (tipo = "sucesso") => { const l = document.querySelectorAll(`[data-toast='${tipo}'] [data-toast-texto]`); return texto(l[l.length - 1] ?? null); };
 const esperar = async () => { for (let i = 0; i < 6; i++) await act(async () => { await new Promise((r) => setTimeout(r, 2)); }); };
 const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
 const escolher = async (el: Element | null, valor: string) => {
@@ -158,6 +158,15 @@ describe("C4: o relatório do mês no 'Enviar ao cliente'", () => {
     await escolher($("[data-o-que-enviar]"), "2027-02");
     expect(texto($("[data-aprovacao-texto]"))).toBe(APROV.texto);
     expect($("[data-aprovar-mes]") ?? $("[data-desfazer-aprovacao]")).toBeNull();
+  });
+
+  it("o RT com só 'Visualizar' aprova o mês em 'Ver documento', sem os canais de envio", async () => {
+    respostas["GET /api/pmocs/p1/aprovacao"] = { status: 200, corpo: { souRt: true, aprovaveis: ["2027-02"], aprovacoes: [] } };
+    await abrirEditor({}, montarPermissoes({ pmoc: ["visualizar"] }));
+    await clicar($("[data-ver-documentos]"));
+    await escolher($("[data-o-que-enviar]"), "2027-02");
+    expect($("[data-aprovar-mes='2027-02']")).toBeTruthy();
+    expect($("[data-canal]")).toBeNull();
   });
 
   it("plano que ainda não começou: só o documento, sem a escolha", async () => {

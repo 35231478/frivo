@@ -6,6 +6,7 @@ import { AlertTriangle, Paperclip, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/ui/form-field";
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { toast } from "@/components/ui/avisos";
 import { MSG_CONCILIADO } from "@/lib/financeiro/lancamento-conciliado";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -45,7 +46,7 @@ export function EditarLancamentoConciliado({ l, onFechar, onSalvo, onDesfazer }:
     setSalvando(true);
     try {
       const rota = l.lista === "pagar" ? `/api/contas-pagar/${encodeURIComponent(l.id)}` : `/api/contas-receber/${encodeURIComponent(l.id)}`;
-      const res = await fetch(rota, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ descricao: descricao.trim() }) }).catch(() => null);
+      const res = await gravarConferindoMudanca(rota, { descricao: descricao.trim(), antes: { descricao: l.descricao } }).catch(() => null);
       if (!res?.ok) { toast((await res?.json().catch(() => null))?.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast("Descrição salva.");
       onSalvo();

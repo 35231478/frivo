@@ -3,6 +3,18 @@ export const LABEL_STATUS_NOTA = { IMPORTADA: "Importada", CONCILIADA: "Concilia
 export const COR_STATUS_NOTA: Record<keyof typeof LABEL_STATUS_NOTA, string> = {
   IMPORTADA: "bg-atencao-claro text-atencao-texto", CONCILIADA: "bg-primary-50 text-primary-700", LANCADA: "bg-success-50 text-success-700",
 };
+/**
+ * As situações do filtro da lista de Notas de compra, por aba. NF-e: a que chegou e ainda não virou compra ("A informar"),
+ * as três da nota de compra e a ligada direto a uma conta. NFS-e: as das notas recebidas. "Sem lançar" junta o que pede ação.
+ */
+const DA_NFE = { PENDENTES: "Sem lançar", A_INFORMAR: "A informar", ...LABEL_STATUS_NOTA, VINCULADA: "Vinculada" } as const;
+const DA_NFSE = { PENDENTES: "Sem lançar", A_INFORMAR: "A informar", IMPORTADA: "Importada automaticamente", VINCULADA: "Vinculada" } as const;
+export type SituacaoDaLista = keyof typeof DA_NFE;
+export const situacoesDaLista = (tipo: "NFE" | "NFSE"): { value: string; label: string }[] =>
+  Object.entries(tipo === "NFE" ? DA_NFE : DA_NFSE).map(([value, label]) => ({ value, label }));
+export const ehSituacaoDaLista = (v: unknown, tipo: "NFE" | "NFSE"): v is SituacaoDaLista =>
+  typeof v === "string" && Object.hasOwn(tipo === "NFE" ? DA_NFE : DA_NFSE, v);
+
 /** Chave de acesso em blocos de 4 (como no DANFE) */
 export const chaveEmBlocos = (c: string) => c.replace(/(\d{4})(?=\d)/g, "$1 ");
 

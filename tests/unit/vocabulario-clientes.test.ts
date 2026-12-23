@@ -42,7 +42,7 @@ describe("vocabulário único nas telas de Clientes", () => {
 
   it("o endereço principal (de cobrança) continua \"Endereço\": é o campo de rua, não o local", () => {
     const form = semComentarios("components/forms/cliente-form.tsx");
-    expect(form).toContain('title="Endereço principal"');
-    expect(form).toContain('label: "Locais"');
+    expect(form).toContain('"Endereço principal"');
+    expect(form).toContain('titulo="Locais"');
   });
 });

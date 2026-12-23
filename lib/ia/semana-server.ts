@@ -20,6 +20,7 @@ import type { PropostaIA } from "@/lib/ia/proposta";
 import { REQUISITOS_ACAO } from "@/lib/ia/requisitos-acao";
 import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
 import type { NivelAutonomia } from "@/lib/ia/autonomia";
+import { porNome } from "@/lib/ia/nomes-server";
 import { ehTecnico, escopoOs, lista, nomeCli, podeCtx, t, type ContextoIA, type ItemListaIA } from "@/lib/ia/base";
 import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import {
@@ -74,21 +75,56 @@ const itens = (titulo: string, href: string, n: number, xs: ItemListaIA[], total
 
 /* ───────── OS do PMOC a gerar ───────── */
 
-async function cartaoPmoc(ctx: ContextoIA): Promise<Montado | null> {
-  if (!podeVer(ctx, "pmoc")) return null;
+/** Os planos publicados com OS a gerar ou equipamento a incluir, e o dia de cada OS que falta */
+async function pmocPendentes(ctx: ContextoIA) {
   const agora = ctx.agora ?? new Date();
   const planos = await prisma.pmoc.findMany({
     where: { empresaId: ctx.empresaId, status: "PUBLICADO", dataExpiracao: { gte: new Date(`${chaveDiaBR(agora)}T00:00:00Z`) } },
     orderBy: { nome: "asc" },
     select: { id: true, nome: true, cliente: { select: { nome: true, nomeFantasia: true } } },
   });
-  const pendentes: { id: string; nome: string; cliente: string | null; criar: number; incluir: number }[] = [];
+  const pendentes: { id: string; nome: string; cliente: string | null; criar: number; incluir: number; dias: string[] }[] = [];
   for (const p of planos) {
     const c = await carregarCronograma(prisma, p.id, ctx.empresaId);
     if (!c) continue;
     const plano = planejarCronograma(c.estado, agora);
-    if (plano.criar.length || plano.incluir.length) pendentes.push({ id: p.id, nome: p.nome, cliente: nomeCli(p.cliente), criar: plano.criar.length, incluir: plano.incluir.length });
+    if (plano.criar.length || plano.incluir.length) {
+      pendentes.push({ id: p.id, nome: p.nome, cliente: nomeCli(p.cliente), criar: plano.criar.length, incluir: plano.incluir.length, dias: plano.criar.map((o) => chaveDiaBR(o.data)) });
+    }
   }
+  return pendentes;
+}
+
+/** Tarefas pelo chat, grupo 2: "gera as OS do PMOC desse mês". O mesmo cartão de Sua semana, com o período que vai nascer */
+export async function prepararOsPmoc(ctx: ContextoIA) {
+  if (!podeVer(ctx, "pmoc")) return { erro: "O perfil não tem acesso ao PMOC." };
+  const pendentes = await pmocPendentes(ctx);
+  if (!pendentes.length) return { erro: "Nada a gerar: os cronogramas do PMOC estão em dia." };
+  const agoraVao = pendentes.slice(0, PLANOS_POR_VEZ);
+  const dias = agoraVao.flatMap((p) => p.dias).sort();
+  const incluir = agoraVao.reduce((s, p) => s + p.incluir, 0);
+  const br = (k: string) => k.split("-").reverse().join("/");
+  const mes = chaveDiaBR(ctx.agora ?? new Date()).slice(0, 7);
+  const noMes = dias.filter((d) => d.slice(0, 7) === mes).length;
+  const linhas = [
+    ...agoraVao.slice(0, 5).map((p) => `${p.nome}: ${p.criar} OS${p.incluir ? `, ${plural(p.incluir, ["equipamento a incluir", "equipamentos a incluir"])}` : ""}`),
+    ...(agoraVao.length > 5 ? [`Outros planos: ${agoraVao.length - 5}`] : []),
+    `OS a gerar: ${dias.length}${dias.length ? ` (${noMes} neste mês)` : ""}`,
+    ...(dias.length ? [`Período: ${dias[0] === dias.at(-1) ? br(dias[0]) : `de ${br(dias[0])} a ${br(dias.at(-1)!)}`}`] : []),
+    ...(incluir ? [`Equipamentos a incluir em OS que já existem: ${incluir}`] : []),
+  ];
+  const avisos = [
+    ...(dias.length > noMes ? ["O cronograma gera todas as OS que faltam até o fim do plano, não só as deste mês."] : []),
+    ...(pendentes.length > PLANOS_POR_VEZ ? [`Entram os primeiros ${PLANOS_POR_VEZ} de ${pendentes.length} planos. Os outros ficam para a próxima confirmação.`] : []),
+  ];
+  const token = assinarProposta({ tipo: "gerar_os_pmoc", dados: { pmocIds: agoraVao.map((p) => p.id) }, empresaId: ctx.empresaId, usuarioId: ctx.usuarioId }, (ctx.agora ?? new Date()).getTime());
+  if (!token) return { erro: "As ações pelo chat não estão disponíveis neste servidor." };
+  return { proposta: { tipo: "gerar_os_pmoc" as const, titulo: "Gerar as OS do PMOC", linhas, avisos, token, registros: agoraVao.slice(0, 6).map((p) => ({ rotulo: t(p.nome, 60)!, href: `/pmoc/${p.id}` })) } };
+}
+
+async function cartaoPmoc(ctx: ContextoIA): Promise<Montado | null> {
+  if (!podeVer(ctx, "pmoc")) return null;
+  const pendentes = await pmocPendentes(ctx);
   const numero = pendentes.reduce((s, p) => s + p.criar, 0);
   const agoraVao = pendentes.slice(0, PLANOS_POR_VEZ);
   const xs: ItemListaIA[] = pendentes.map((p) => ({
@@ -210,7 +246,7 @@ async function cartaoAgenda(ctx: ContextoIA): Promise<Montado | null> {
   const inicio = inicioDiaBR(a, m - 1, d);
   const fim = new Date(inicio.getTime() + DIAS_AGENDA * 86_400_000);
   const [tecnicos, visitas] = await Promise.all([
-    prisma.tecnico.findMany({ where: { empresaId: ctx.empresaId, ativo: true, tipo: "TECNICO_CAMPO" }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+    prisma.tecnico.findMany({ where: { empresaId: ctx.empresaId, ativo: true, tipo: "TECNICO_CAMPO" }, select: { id: true, nome: true } }).then((l) => l.sort(porNome)),
     prisma.atividadeOs.findMany({
       where: { empresaId: ctx.empresaId, status: { not: "CANCELADA" }, dataAgendada: { gte: inicio, lt: fim } },
       select: { dataAgendada: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } } },

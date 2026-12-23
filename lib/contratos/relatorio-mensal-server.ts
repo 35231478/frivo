@@ -3,6 +3,7 @@
  * cliente da sessão), os planos do PMOC ligados a ele, as preventivas (lib/portal/conformidade-server), os chamados do
  * mês e o cumprimento dos prazos (lib/prazos/cumprimento-server), e devolve o PDF. Gerado na hora: não grava nada.
  */
+import { empresaDoTimbre } from "@/lib/pdf/timbre-server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { registroCompletoRt } from "@/lib/rt/registro";
@@ -137,6 +138,6 @@ export type ResultadoRelatorioMensal =
 export async function gerarRelatorioMensalContrato(ref: { empresaId: string; contratoId: string; clienteId?: string }, mes: unknown, agora = new Date()): Promise<ResultadoRelatorioMensal> {
   const r = await dadosDoRelatorioMensal(ref, mes, agora);
   if (!r.ok) return r;
-  const modelo = montarRelatorioMensal(r.dados);
-  return { ok: true, arquivo: await gerarPdfRelatorioMensalContrato(modelo), modelo };
+  const modelo = montarRelatorioMensal(r.dados), empresa = await empresaDoTimbre(ref.empresaId);
+  return { ok: true, arquivo: await gerarPdfRelatorioMensalContrato(modelo, empresa ?? { nome: modelo.empresa, cnpj: "" }), modelo };
 }

@@ -42,10 +42,11 @@ export function destinoDaTelaCheia(lista: string, veioDe: string | null, atual: 
 
 /**
  * O Esc pode fechar a tela cheia? Não quando outra janela, menu ou lista aberta está na tela (o Esc é dela). A própria
- * tela cheia é um diálogo e não conta (o `escPodeSair` das páginas veria ela).
+ * tela cheia é um diálogo e não conta (o `escPodeSair` das páginas veria ela), nem a seção aberta de um formulário
+ * (`data-secao-recolhe`): é conteúdo da tela, não uma janela.
  */
 export function escFechaTelaCheia(raiz: HTMLElement | null, doc: Pick<Document, "querySelectorAll"> = document): boolean {
-  const outras = [...doc.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [aria-expanded="true"]')]
+  const outras = [...doc.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [aria-expanded="true"]:not([data-secao-recolhe])')]
     .filter((el) => el !== raiz && el.getClientRects().length > 0);
   return outras.length === 0;
 }
@@ -66,8 +67,10 @@ export function primeiroCampo(corpo: HTMLElement, { comDesabilitado = false }: {
 /* ───────── O contexto: o voltar e o rodapé ───────── */
 
 interface Ctx {
-  /** O X, o Voltar e o Esc. `salvo`: depois de gravar, sem perguntar e com a lista atualizada */
-  voltar: (opcoes?: { salvo?: boolean }) => void;
+  /** O X, o Voltar e o Esc. `salvo`: depois de gravar, sem perguntar e com a lista atualizada. `recarregar`: quando o
+   *  destino é este endereço (a ficha que a camada da lista intercepta), carrega a página: pelo router a ida é cancelada
+   *  pelo refresh e o formulário salvo ficava na tela (como em abrirFichaCriada) */
+  voltar: (opcoes?: { salvo?: boolean; recarregar?: string }) => void;
   rodape: HTMLElement | null;
   registrarRodape: () => () => void;
   /** À direita na barra do título, antes do X (Ler documento da Nova despesa) */
@@ -92,7 +95,10 @@ export function RodapeTelaCheia({ children, fora }: { children: ReactNode; fora?
  * O Cancelar de um formulário que abre dentro e fora da tela cheia (as telas do operacional também abrem como painel
  * sobre a lista): dentro, volta para onde a pessoa estava, com o aviso de sair sem salvar; fora, `aoSairFora`.
  */
-export function SairDaTela({ aoSairFora, rotulo = "Cancelar", className }: { aoSairFora: () => void; rotulo?: string; className?: string }) {
+export function SairDaTela({ aoSairFora = () => {}, rotulo = "Cancelar", className }: {
+  /** Só para a tela que também abre fora da tela cheia */
+  aoSairFora?: () => void; rotulo?: string; className?: string;
+}) {
   const ctx = useTelaCheia();
   return (
     <Button type="button" variant="secondary" className={className} onClick={() => (ctx ? ctx.voltar() : aoSairFora())} data-sair-da-tela>
@@ -107,10 +113,12 @@ export function AcoesTelaCheia({ children }: { children: ReactNode }) {
   return ctx?.acoes ? createPortal(children, ctx.acoes) : null;
 }
 
-export function TelaCheia({ titulo, dica, lista, aoLadoDoTitulo, acoes, children, dados }: {
+export function TelaCheia({ titulo, dica, nomeDaDica, lista, aoLadoDoTitulo, acoes, children, dados }: {
   titulo: string;
   /** O (i) ao lado do título, como nas páginas */
   dica?: ReactNode;
+  /** O nome à vista ao lado do (i): "Ajuda rápida" */
+  nomeDaDica?: string;
   /** A lista de quem a tela é (para onde o X leva quando a tela foi aberta por link ou recarregada) */
   lista: string;
   /** Ao lado do título: o número, a origem ("Venda: N"), um botão como Ler documento */
@@ -135,7 +143,7 @@ export function TelaCheia({ titulo, dica, lista, aoLadoDoTitulo, acoes, children
     veioDe.current = origemDaTela(enderecoAtual());
   }, []);
 
-  const voltar = useCallback((opcoes?: { salvo?: boolean }) => {
+  const voltar = useCallback((opcoes?: { salvo?: boolean; recarregar?: string }) => {
     if (saindo.current) return;
     const ir = () => {
       saindo.current = true;
@@ -149,6 +157,7 @@ export function TelaCheia({ titulo, dica, lista, aoLadoDoTitulo, acoes, children
         window.history.go(-passos);
         return;
       }
+      if (opcoes?.recarregar && destino.split(/[?#]/)[0] === opcoes.recarregar) { window.location.assign(destino); return; }
       router.push(destino, { scroll: false });
       if (opcoes?.salvo) router.refresh();
     };
@@ -233,7 +242,7 @@ export function TelaCheia({ titulo, dica, lista, aoLadoDoTitulo, acoes, children
               <h1 id={idTitulo} className="min-w-0 flex items-center font-display text-lg sm:text-[22px] font-semibold text-ink"
                 title={titulo} data-titulo-tela-cheia>
                 <span className="truncate">{titulo}</span>
-                {dica && <Dica texto={dica} rotulo={titulo} className="ml-1.5 shrink-0" lado="direita" />}
+                {dica && <Dica texto={dica} rotulo={titulo} nome={nomeDaDica} className="ml-1.5 shrink-0" lado="direita" />}
               </h1>
               {aoLadoDoTitulo && <div className="hidden sm:flex items-center gap-2 min-w-0 text-xs text-ink-muted" data-ao-lado-do-titulo>{aoLadoDoTitulo}</div>}
             </div>
@@ -244,7 +253,7 @@ export function TelaCheia({ titulo, dica, lista, aoLadoDoTitulo, acoes, children
             </button>
           </div>
         </header>
-        <div ref={corpoRef} className="flex-1 overflow-y-auto overscroll-contain print:overflow-visible" data-tela-cheia-corpo>
+        <div ref={corpoRef} className="relative flex-1 overflow-y-auto overscroll-contain print:overflow-visible" data-tela-cheia-corpo>
           <div className={cn(FAIXA_TELA_CHEIA, "pt-4", comRodape ? "pb-4" : "pb-[calc(1rem+var(--area-segura-baixo))]")} style={faixa}>{children}</div>
         </div>
         <footer className={cn("shrink-0 pb-[var(--area-segura-baixo)] bg-white border-t border-surface-border print:hidden", !comRodape && "hidden")} data-rodape-tela-cheia>

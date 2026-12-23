@@ -148,6 +148,24 @@ describe.skipIf(!URL_PG)("Compras por categoria e relatórios do estoque (Postgr
     expect([itens.total.valor, itens.linhasTotal, itens.pagina]).toEqual([7000.5, 4, 1]);
   });
 
+  it("compras por fornecedor: cada mês aberto por fornecedor, com o total das Compras por categoria", async () => {
+    const { relatorioMontado } = await import("@/lib/relatorios/montado-server");
+    const { modeloPorId } = await import("@/lib/relatorios/modelos");
+    const quem = { id: "uA", permissoes: permissoesTotais(), role: "ADMIN" };
+    const r = await relatorioMontado("e1", modeloPorId("compras-fornecedor")!, {}, quem, AGORA);
+    const k = (id: string) => r.quadro.colunas.findIndex((c) => c.id === id);
+    expect(r.quadro.linhas.map((l) => [l.celulas[k("liquido")], l.filhas!.map((f) => [f.rotulo, f.celulas[k("notas")], f.celulas[k("liquido")]])])).toEqual([
+      [6500.5, [["Distribuidora Exemplo", 2, 5300], ["Ferragens Fictícias", 1, 1200.5]]],
+      [800, [["Distribuidora Exemplo", 1, 800]]],
+    ]);
+    expect([r.quadro.total![k("notas")], r.quadro.total![k("liquido")]]).toEqual([4, 7300.5]);
+    // O item detalhado fecha com o valor da nota: bruto − desconto + frete e outros
+    const { comprasDetalheDaEmpresa } = await import("@/lib/financeiro/compras-relatorio-server");
+    const itens = (await comprasDetalheDaEmpresa("e1", { visao: "itens", por: "25" }, {}, AGORA)).itens!;
+    for (const i of itens.linhas) expect(Math.round((i.bruto - i.desconto + i.acrescimo) * 100), i.nome).toBe(Math.round(i.valor * 100));
+    expect(itens.linhas.map((i) => [i.bruto, i.acrescimo])).toEqual([[4000, 81.63], [900, 18.37], [1200.5, 0], [800, 0]]);
+  });
+
   it("giro e curva ABC: o saldo de antes lido do razão, o consumo líquido, o médio até hoje e o custo médio", async () => {
     const { giroDaEmpresa } = await import("@/lib/estoque/relatorios-estoque-server");
     const r = await giroDaEmpresa("e1", { mes: "2026-03" }, AGORA);
@@ -202,7 +220,7 @@ describe.skipIf(!URL_PG)("Compras por categoria e relatórios do estoque (Postgr
       expect((await rotas.compras(req("x", `formato=pdf&visao=${visao}`))).status).toBe(200);
     }
     const giro = await rotas.giro(req("estoque/relatorios/giro-abc", "formato=csv&mes=2026-03&classe=A"));
-    expect(giro.headers.get("content-disposition")).toContain("giro-e-curva-abc-2026-03.csv");
+    expect(giro.headers.get("content-disposition")).toContain("giro-de-estoque-2026-03.csv");
     const tg = await giro.text();
     expect(tg).toContain("Gás R-410A");
     expect(tg).not.toContain("Capacitor");

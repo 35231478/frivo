@@ -128,15 +128,31 @@ describe("ação que ninguém pediu", () => {
     const DAS_FALAS: Record<string, string[]> = {
       preparar_despesa: ["01", "02", "03"], preparar_cobranca: ["04", "19"], preparar_baixa: ["05", "06", "07", "08", "09"],
       preparar_estorno: ["10"], preparar_vencimento: ["24"], preparar_os: ["31"], preparar_agendamento: ["32"],
+      preparar_troca_tecnico: ["33"], preparar_os_pmoc: ["47"], preparar_visita: ["48"], preparar_cancelamento_visita: ["49"], preparar_ajuste_os: ["50"], preparar_comentario: ["51"],
+      preparar_despesa_os: ["39"], preparar_orcamento: ["40"], preparar_aprovacao: ["41"], preparar_os_orcamento: ["42"], preparar_faturamento_os: ["43"],
+      preparar_cliente: ["44"], preparar_local: ["45"], preparar_equipamento: ["46"], preparar_renovacao: ["55"],
+      preparar_transferencia: ["11"], preparar_extrato: ["12", "13", "14", "15", "16", "17"], preparar_boleto: ["20", "21"], preparar_nota: ["18"], preparar_acordo: ["23"],
+      preparar_mudanca_conta: ["25", "26", "28", "29"], preparar_contador: ["30"],
     };
     for (const [acao, ns] of Object.entries(DAS_FALAS)) for (const n of ns) for (const f of tarefas.get(n)!) {
       expect(acaoSemPedido(acao, { valor: undefined }, [f]) ?? "", `${acao}: ${f}`).not.toMatch(/não pediu/);
     }
-    for (const acao of ["preparar_despesa", "preparar_baixa", "preparar_estorno", "preparar_vencimento", "preparar_agendamento"]) {
+    for (const acao of ["preparar_despesa", "preparar_baixa", "preparar_estorno", "preparar_vencimento", "preparar_agendamento",
+      "preparar_troca_tecnico", "preparar_os_pmoc", "preparar_visita", "preparar_cancelamento_visita", "preparar_ajuste_os", "preparar_comentario",
+      "preparar_despesa_os", "preparar_orcamento", "preparar_aprovacao", "preparar_os_orcamento", "preparar_faturamento_os", "preparar_cliente", "preparar_local", "preparar_equipamento", "preparar_renovacao",
+      "preparar_transferencia", "preparar_extrato", "preparar_boleto", "preparar_nota", "preparar_acordo", "preparar_mudanca_conta", "preparar_contador"]) {
       for (const f of ["Resumo da OS-108", "Quais contas a pagar vencem esta semana?", "o que tenho a receber este mês?", "ok"]) {
         expect(acaoSemPedido(acao, {}, [f]), `${acao}: ${f}`).toMatch(/não pediu/);
       }
     }
+  });
+
+  it("transferência e acordo: valor, juros e desconto só os digitados", () => {
+    expect(acaoSemPedido("preparar_transferencia", { valor: 2000 }, ["passa dois mil do itaú pro caixa"])).toBeNull();
+    expect(acaoSemPedido("preparar_transferencia", { valor: 20000 }, ["passa 2000 do itaú pro caixa"])).toMatch(/valor/);
+    expect(acaoSemPedido("preparar_acordo", { vezes: 4 }, ["o hospital quer pagar os atrasados em 4x"])).toBeNull();
+    expect(acaoSemPedido("preparar_acordo", { vezes: 4, juros: 100 }, ["o hospital quer pagar os atrasados em 4x com 100 de juros"])).toBeNull();
+    expect(acaoSemPedido("preparar_acordo", { vezes: 4, desconto: 50 }, ["o hospital quer pagar os atrasados em 4x"])).toMatch(/digitou/);
   });
 
   it("despesa e baixa: o valor é o que a pessoa digitou, nunca o de um registro", () => {
@@ -145,6 +161,14 @@ describe("ação que ninguém pediu", () => {
     expect(acaoSemPedido("preparar_baixa", { quem: "Enel" }, ["paguei a conta da Enel hoje"])).toBeNull();
     expect(acaoSemPedido("preparar_baixa", { quem: "Enel", valor: 640 }, ["paguei a conta da Enel hoje"])).toMatch(/sem o valor/);
     expect(acaoSemPedido("preparar_baixa", { valor: 2750 }, ["o bom preço pagou os dois mil setecentos e cinquenta no pix"])).toBeNull();
+  });
+
+  it("orçamento: cada preço é o que a pessoa digitou", () => {
+    const itens = (...valores: number[]) => ({ cliente: "Bom Preço", itens: valores.map((valor) => ({ descricao: "Limpeza", valor })) });
+    expect(acaoSemPedido("preparar_orcamento", itens(1200), ["faz um orçamento pro Bom Preço, limpeza do self por 1.200"])).toBeNull();
+    expect(acaoSemPedido("preparar_orcamento", itens(1200, 300), ["faz um orçamento pro Bom Preço, limpeza do self por 1.200"])).toMatch(/preço de cada item/);
+    expect(acaoSemPedido("preparar_orcamento", { cliente: "Bom Preço", itens: [{ descricao: "Limpeza" }] }, ["faz um orçamento pro Bom Preço, limpeza do self"])).toBeNull();
+    expect(acaoSemPedido("preparar_despesa_os", { valor: 45 }, ["lança o estacionamento na OS-103"])).toMatch(/valor/);
   });
 
   it("valores do texto: R$, milhar, centavos e 'mil'", () => {

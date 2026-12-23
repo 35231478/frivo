@@ -11,6 +11,7 @@ const TIPOS: [string, RegExp][] = [
   ["PMOC", /^PMOC_/],
   ["Obra", /^PROJETO_/],
   ["Orçamento", /^ORCAMENTO_/],
+  ["Venda", /^VENDA_/],
   ["Ordem de serviço", /^(OS_|TECNICO_|RELATORIO_SERVICO|VISITA_)/],
   ["Contrato", /^(CONTRATO_|CARTA_REAJUSTE)/],
   ["Pedido de compra", /^PEDIDO_/],

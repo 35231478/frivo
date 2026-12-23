@@ -562,6 +562,10 @@ html:has(.app-tecnico-rolagem) body {
   [data-tabela-planilha] th .truncate,
   [data-tabela-planilha] td .truncate,
   [data-tabela-planilha] td.truncate { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+  /* O título que ordena é um botão, e o Chrome não repete botão no cabeçalho da 2ª folha em diante (saía em branco):
+     no papel ele vai como texto */
+  [data-tabela-planilha] th[data-titulo-papel] > button { display: none !important; }
+  [data-tabela-planilha] th[data-titulo-papel]::before { content: attr(data-titulo-papel); }
   /* O título que na tela quebra em até duas linhas, no papel mostra tudo */
   [data-tabela-planilha] th .line-clamp-2 { -webkit-line-clamp: unset !important; overflow: visible !important; }
   [data-tabela-planilha] td .line-clamp-2 { -webkit-line-clamp: unset !important; overflow: visible !important; }
@@ -627,6 +631,26 @@ html:has(.app-tecnico-rolagem) body {
   tbody [data-total-preso], thead [data-total-preso] { box-shadow: inset 1px 0 0 theme("colors.surface.border"); }
   [data-total-preso="realizado"] { min-width: 7.5rem; }
   [data-total-preso="previsto"] { right: 7.5rem; }
+  /* Com a coluna Diferença são três: Previsto, Realizado e Diferença */
+  [data-lados="3"] [data-total-preso="diferenca"] { min-width: 7.5rem; }
+  [data-lados="3"] [data-total-preso="realizado"] { right: 7.5rem; }
+  [data-lados="3"] [data-total-preso="previsto"] { right: 15rem; }
+}
+
+/* O quadro do relatório com o topo comum (components/relatorios/cabecalho-relatorio.tsx): cada tabela rola dentro do
+   cartão dela, com os títulos das colunas presos no alto; na tela cheia, o quadro inteiro cobre a página. */
+@media screen {
+  :has(> [data-cabecalho-relatorio]) :is(.overflow-x-auto, [data-rolagem-relatorio]):has(> table) { max-height: 72dvh; overflow-y: auto; }
+  :has(> [data-cabecalho-relatorio]) :is(.overflow-x-auto, [data-rolagem-relatorio]) > table > thead { @apply bg-surface-alt; position: sticky; top: 0; z-index: 20; }
+  :has(> [data-cabecalho-relatorio="tela-cheia"]) {
+    @apply bg-white; position: fixed; inset: 0; z-index: 50; margin: 0 !important; overflow: auto; overscroll-behavior: contain;
+    padding: calc(1rem + var(--area-segura-topo)) 1rem calc(1rem + var(--area-segura-baixo));
+  }
+  :has(> [data-cabecalho-relatorio="tela-cheia"]) :is(.overflow-x-auto, [data-rolagem-relatorio]):has(> table) { max-height: 88dvh; }
+}
+/* No celular, a tabela de vários meses já traz a Tela cheia dela (quadro-relatorio.tsx): um botão só */
+@media (max-width: 1023px) {
+  :has(> [data-cabecalho-relatorio]):has([data-barra-quadro]) > [data-cabecalho-relatorio] [data-tela-cheia] { display: none; }
 }
 
 /* A ⓘ (components/ui/dica.tsx): alvo de toque de 44 px em volta do ícone, só na tela de toque. Com mouse os 13 px a

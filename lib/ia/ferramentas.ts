@@ -19,19 +19,25 @@ import { dadosFinanceiro } from "@/lib/dashboard/dados";
 import { whereOsSemTecnico } from "@/lib/os/sem-tecnico";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import {
-  dataBR, diaBR, diaOuDataBR, ehTecnico, escopoOs, filtroNumero, nomeCli, num, podeCtx, t, textoCurto, verFinanceiro, type ContextoIA, type Ferramenta,
+  dataBR, diaBR, diaOuDataBR, ehTecnico, escopoOs, filtroNumero, lista as listaIA, nomeCli, num, podeCtx, t, textoCurto, verFinanceiro, type ContextoIA, type Ferramenta,
 } from "@/lib/ia/base";
 import { acharClientesIA, acharTecnicosIA } from "@/lib/ia/nomes-server";
-import { normalizarFala, palavrasDaFala } from "@/lib/ia/entender";
+import { acharEquipamentosIA, rotuloEquipamento, lugarDoEquipamento } from "@/lib/ia/achar-equipamento-server";
 import { contratoVencido } from "@/lib/contratos/vigencia";
 import { equivalenteEmMeses, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { FERRAMENTAS_FASE1 } from "@/lib/ia/ferramentas-fase1";
-import { LABELS_STATUS_CONTRATO, LABELS_TIPO_CONTRATO } from "@/lib/utils";
+import { LABELS_STATUS_CONTRATO, LABELS_STATUS_OS, LABELS_TIPO_CONTRATO } from "@/lib/utils";
 import { FERRAMENTAS_ACOES } from "@/lib/ia/ferramentas-acoes";
 import { FERRAMENTAS_CONTAS } from "@/lib/ia/ferramentas-contas";
 import { FERRAMENTAS_SEMANA } from "@/lib/ia/ferramentas-semana";
 import { FERRAMENTAS_FORMULARIOS } from "@/lib/ia/ferramentas-formularios";
+import { FERRAMENTAS_OS } from "@/lib/ia/ferramentas-os";
+import { FERRAMENTAS_COMERCIAL } from "@/lib/ia/ferramentas-comercial";
+import { FERRAMENTAS_CADASTRO } from "@/lib/ia/ferramentas-cadastro";
+import { FERRAMENTAS_OPERACAO } from "@/lib/ia/ferramentas-operacao";
+import { FERRAMENTAS_BANCO } from "@/lib/ia/ferramentas-banco";
+import { FERRAMENTAS_COBRANCA } from "@/lib/ia/ferramentas-cobranca";
 import { FERRAMENTAS_RELATORIO } from "@/lib/ia/ferramentas-relatorio";
 
 export type { ContextoIA, Ferramenta, ItemListaIA, ListaIA } from "@/lib/ia/base";
@@ -42,6 +48,14 @@ const ABERTAS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO",
 /** O equivalente do contrato em `meses` meses, com a conta da lista de Contratos */
 const equivalente = (c: { periodicidade: string | null; valorMensal: unknown }, meses: number) =>
   equivalenteEmMeses([{ periodicidade: c.periodicidade, _sum: { valorMensal: c.valorMensal } }], meses);
+
+/** A lista de OS com link, para a resposta que cita OS (todo número traz o registro) */
+const listaDeOs = (titulo: string, href: string, total: number, os: { id: string; numero: string; status: string; cliente: { nome: string; nomeFantasia: string | null } | null; previsaoConclusao?: Date | null; prazoExecucao?: Date | null }[], max: number) =>
+  listaIA(titulo, href, total, os.map((o) => {
+    const prazo = o.prazoExecucao ?? o.previsaoConclusao;
+    return { rotulo: `${o.numero} · ${nomeCli(o.cliente) ?? "Cliente"}`, detalhe: [LABELS_STATUS_OS[o.status] ?? o.status, prazo ? `prazo ${diaBR(prazo)}` : null].filter(Boolean).join(" · "), href: `/ordens/${o.id}` };
+  }), max, undefined, ["OS", "OS"]);
+const HREF_ATRASADAS = "/ordens?prazo=atrasadas&periodo=todos";
 
 type MedicaoDaOs = { id: string; numero: string; status: string; valorTotal: unknown; valorLiquido: unknown; dataVencimento: Date | null; criadoEm: Date };
 /**
@@ -73,7 +87,7 @@ async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
       unidade: { select: { nome: true, logradouro: true, numero: true, bairro: true, cidade: true, estado: true } },
       contrato: { select: { numero: true, tipo: true } },
       responsavel: { select: { nome: true } },
-      equipamento: { select: { marca: true, modelo: true, numeroSerie: true, setor: true, localizacao: true } },
+      equipamento: { select: { id: true, nome: true, marca: true, modelo: true, numeroSerie: true, setor: true, localizacao: true } },
       atividades: {
         orderBy: { dataAgendada: "asc" },
         select: {
@@ -86,7 +100,7 @@ async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
           equipamentos: {
             select: {
               feito: true, feitoEm: true,
-              equipamento: { select: { marca: true, modelo: true, numeroSerie: true, setor: true, localizacao: true, capacidade: true, fluido: true } },
+              equipamento: { select: { id: true, nome: true, marca: true, modelo: true, numeroSerie: true, setor: true, localizacao: true, capacidade: true, fluido: true } },
             },
           },
           ...(detalhado ? {
@@ -112,6 +126,8 @@ async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
   const eqp = (e: { marca: string; modelo: string; numeroSerie: string | null; setor?: string | null; localizacao?: string | null } | null) =>
     e ? [e.marca, e.modelo, e.numeroSerie && `série ${e.numeroSerie}`, e.setor, e.localizacao].filter(Boolean).join(" · ") : null;
   const u = os.unidade;
+  const equipamentos = [...new Map([os.equipamento, ...os.atividades.flatMap((a: any) => a.equipamentos.map((e: any) => e.equipamento))]
+    .filter((e): e is NonNullable<typeof os.equipamento> => !!e?.id).map((e) => [e.id, e])).values()];
   return {
     encontrada: true,
     numero: os.numero, chamado: os.chamadoNumero, status: os.status, prioridade: os.prioridade, origem: os.origem,
@@ -146,6 +162,9 @@ async function carregarOs(numero: string, ctx: ContextoIA, detalhado: boolean) {
     // As faturas com item desta OS (medicoesDaOs)
     ...(fin && "medicaoItens" in os ? { medicoes: medicoesDaOs((os as unknown as { medicaoItens: { valorTotal: unknown; medicao: MedicaoDaOs }[] }).medicaoItens) } : {}),
     observacaoPermissao: fin ? undefined : "Valores financeiros omitidos: o perfil do usuário não tem acesso ao financeiro.",
+    // O link da OS e o da ficha de cada equipamento dela
+    listas: [listaIA(`${os.numero} · ${nomeCli(os.cliente) ?? "Cliente"}`, `/ordens/${os.id}`, equipamentos.length,
+      podeCtx(ctx, "equipamentos") ? equipamentos.map((e) => ({ rotulo: rotuloEquipamento(e), detalhe: [e.setor, e.numeroSerie && `série ${e.numeroSerie}`].filter(Boolean).join(" · "), href: `/equipamentos/${e.id}` })) : [], 5)],
   };
 }
 
@@ -232,7 +251,7 @@ export const FERRAMENTAS: Ferramenta[] = [
         prisma.ordemServico.findMany({
           where: comEscopo(where, escopoOs(ctx)), take: i.limite ?? 10, orderBy: { criadoEm: "desc" },
           select: {
-            numero: true, status: true, prioridade: true, descricao: true, previsaoConclusao: true,
+            id: true, numero: true, status: true, prioridade: true, descricao: true, previsaoConclusao: true, prazoExecucao: true,
             cliente: { select: { nome: true, nomeFantasia: true } },
             atividades: { take: 1, orderBy: { dataAgendada: "asc" }, where: { status: { not: "CANCELADA" } }, select: { dataAgendada: true, tecnico: { select: { nome: true } } } },
           },
@@ -244,6 +263,7 @@ export const FERRAMENTAS: Ferramenta[] = [
           numero: o.numero, cliente: nomeCli(o.cliente), status: o.status, prioridade: o.prioridade, descricao: t(o.descricao, 120),
           agendada: dataBR(o.atividades[0]?.dataAgendada), tecnico: o.atividades[0]?.tecnico?.nome ?? null, previsao: diaOuDataBR(o.previsaoConclusao),
         })),
+        ...(lista.length && { listas: [listaDeOs(i.apenasAtrasadas ? "OS atrasadas" : "Ordens de serviço", i.apenasAtrasadas ? HREF_ATRASADAS : "/ordens?periodo=todos", total, lista, 20)] }),
       };
     },
   },
@@ -263,12 +283,14 @@ export const FERRAMENTAS: Ferramenta[] = [
       const ini = i.periodo === "mes" ? inicioMesBR(agora) : i.periodo === "semana" ? segunda : inicioHojeBR(agora);
       const fim = i.periodo === "hoje" ? inicioHojeBR(agora, 1) : i.periodo === "semana" ? inicioHojeBR(agora, 7 - desdeSegunda) : inicioMesBR(agora, 1);
       const E = ctx.empresaId;
-      const [abertas, atrasadas, concluidas, agendadas, porTecnico] = await Promise.all([
+      const whereAtrasadas = comEscopo({ empresaId: E, status: { in: [...ABERTAS] }, OR: whereOsAtrasada(agora).OR }, escopoOs(ctx));
+      const [abertas, atrasadas, concluidas, agendadas, porTecnico, asAtrasadas] = await Promise.all([
         prisma.ordemServico.count({ where: comEscopo({ empresaId: E, status: { in: [...ABERTAS] } }, escopoOs(ctx)) }),
-        prisma.ordemServico.count({ where: comEscopo({ empresaId: E, status: { in: [...ABERTAS] }, OR: whereOsAtrasada(agora).OR }, escopoOs(ctx)) }),
+        prisma.ordemServico.count({ where: whereAtrasadas }),
         prisma.ordemServico.count({ where: comEscopo({ empresaId: E, status: "CONCLUIDA", dataConclusao: { gte: ini, lt: fim } }, escopoOs(ctx)) }),
         prisma.atividadeOs.count({ where: { empresaId: E, ordemServico: escopoOs(ctx), dataAgendada: { gte: ini, lt: fim }, status: { not: "CANCELADA" } } }),
         prisma.atividadeOs.groupBy({ by: ["tecnicoId", "status"], where: { empresaId: E, ordemServico: escopoOs(ctx), dataAgendada: { gte: ini, lt: fim }, status: { not: "CANCELADA" } }, _count: { _all: true } }),
+        prisma.ordemServico.findMany({ where: whereAtrasadas, orderBy: { criadoEm: "asc" }, take: 10, select: { id: true, numero: true, status: true, previsaoConclusao: true, prazoExecucao: true, cliente: { select: { nome: true, nomeFantasia: true } } } }),
       ]);
       const ids = [...new Set(porTecnico.map((g) => g.tecnicoId).filter((x): x is string => !!x))];
       const tecs = ids.length ? await prisma.tecnico.findMany({ where: { empresaId: E, id: { in: ids } }, select: { id: true, nome: true } }) : [];
@@ -285,6 +307,7 @@ export const FERRAMENTAS: Ferramenta[] = [
         periodo: i.periodo, de: chaveDiaBR(ini), ate: chaveDiaBR(new Date(fim.getTime() - 1)),
         osAbertas: abertas, osAtrasadas: atrasadas, osConcluidasNoPeriodo: concluidas, atividadesAgendadasNoPeriodo: agendadas,
         atividadesPorTecnico: [...linhas.values()].sort((a, b) => b.total - a.total),
+        ...(asAtrasadas.length && { listas: [listaDeOs("OS atrasadas", HREF_ATRASADAS, atrasadas, asAtrasadas, 10)] }),
       };
     },
   },
@@ -328,7 +351,7 @@ export const FERRAMENTAS: Ferramenta[] = [
         take: 5, orderBy: { nome: "asc" },
         // select explícito: nunca dados de acesso ao portal (senhas)
         select: {
-          id: true, nome: true, nomeFantasia: true, cpfCnpj: true, email: true, telefone: true, ativo: true,
+          id: true, nome: true, nomeFantasia: true, cpfCnpj: true, email: true, telefone: true, celular: true, ativo: true,
           unidades: { where: { ativo: true }, take: 3, select: { nome: true, cidade: true, estado: true } },
           _count: { select: { contratos: { where: { status: "ATIVO" } }, ordensServico: { where: comEscopo({ status: { in: [...ABERTAS] } }, escopoOs(ctx)) } } },
         },
@@ -336,11 +359,15 @@ export const FERRAMENTAS: Ferramenta[] = [
       return {
         encontrados: lista.length,
         clientes: lista.map((c) => ({
-          nome: c.nome, nomeFantasia: c.nomeFantasia, documento: c.cpfCnpj, email: c.email, telefone: c.telefone, ativo: c.ativo,
+          nome: c.nome, nomeFantasia: c.nomeFantasia, documento: c.cpfCnpj, email: c.email, telefone: c.telefone, celular: c.celular, ativo: c.ativo,
           locais: c.unidades.map((u) => [u.nome, u.cidade, u.estado].filter(Boolean).join(" - ")),
           ...(podeCtx(ctx, "contratos", "visualizar") && { contratosAtivos: c._count.contratos }),
           ...(podeCtx(ctx, "ordens", "visualizar") && { osAbertas: c._count.ordensServico }),
         })),
+        // O cadastro com o link, abaixo da resposta
+        listas: [listaIA("Clientes", lista.length === 1 ? `/clientes/${lista[0].id}` : "/clientes", lista.length, lista.map((c) => ({
+          rotulo: nomeCli(c) ?? c.nome, detalhe: [c.celular, c.telefone, c.email].filter(Boolean).join(" · ") || "Sem telefone no cadastro", href: `/clientes/${c.id}`,
+        })), 5, undefined, ["cliente", "clientes"])],
       };
     },
   },
@@ -351,30 +378,14 @@ export const FERRAMENTAS: Ferramenta[] = [
     schema: { type: "object", properties: { termo: { type: "string" } }, required: ["termo"], additionalProperties: false },
     exige: [["equipamentos", "visualizar"]],
     executar: async (i, ctx) => {
-      const c = { contains: i.termo, mode: "insensitive" as const };
-      let where: any = { empresaId: ctx.empresaId, OR: [{ numeroSerie: c }, { patrimonio: c }, { marca: c }, { modelo: c }, { nome: c }] };
-      if (!(await prisma.equipamento.count({ where }))) {
-        // Fase 7: "split da UTI", "camara fria" (sem acento), "do hospital": cada palavra em algum campo, sem acento
-        const palavras = palavrasDaFala(normalizarFala(i.termo)).filter((p) => p.length >= 2);
-        const candidatos = palavras.length ? await prisma.equipamento.findMany({
-          where: { empresaId: ctx.empresaId }, take: 5000, orderBy: { atualizadoEm: "desc" },
-          select: {
-            id: true, numeroSerie: true, patrimonio: true, marca: true, modelo: true, nome: true, setor: true, localizacao: true,
-            unidade: { select: { nome: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
-          },
-        }) : [];
-        const ids = candidatos.filter((e) => {
-          // o local e o cliente também contam: "os equipamentos do hospital", "o split da loja centro"
-          const texto = ` ${normalizarFala([e.numeroSerie, e.patrimonio, e.marca, e.modelo, e.nome, e.setor, e.localizacao, e.unidade?.nome, e.unidade?.cliente?.nome, e.unidade?.cliente?.nomeFantasia].filter(Boolean).join(" "))} `;
-          return palavras.every((p) => texto.includes(` ${p}`));
-        }).map((e) => e.id);
-        where = { empresaId: ctx.empresaId, id: { in: ids } };
-      }
+      // Fase 7 e grupo 2: "split da UTI", "o casete do salão": sem acento, com o lugar, o cliente e erro de digitação
+      const achados = await acharEquipamentosIA(i.termo, ctx.empresaId);
+      if (!achados.length) return { encontrados: 0, equipamentos: [], mensagem: `Nenhum equipamento com "${t(i.termo, 80)}" nesta empresa.` };
       const lista = await prisma.equipamento.findMany({
-        where,
+        where: { empresaId: ctx.empresaId, id: { in: achados.map((e) => e.id) } },
         take: 8, orderBy: { atualizadoEm: "desc" },
         select: {
-          marca: true, modelo: true, nome: true, numeroSerie: true, patrimonio: true, tipo: true, capacidade: true, fluido: true,
+          id: true, marca: true, modelo: true, nome: true, numeroSerie: true, patrimonio: true, tipo: true, capacidade: true, fluido: true,
           setor: true, localizacao: true, garantiaAte: true, ativo: true,
           unidade: { select: { nome: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
           _count: { select: { atividades: true } },
@@ -387,6 +398,9 @@ export const FERRAMENTAS: Ferramenta[] = [
           capacidade: e.capacidade, fluido: e.fluido, cliente: nomeCli(e.unidade?.cliente), unidade: e.unidade?.nome ?? null,
           setor: e.setor, ambiente: e.localizacao, garantiaAte: diaBR(e.garantiaAte), ativo: e.ativo, atendimentos: e._count.atividades,
         })),
+        listas: [listaIA("Equipamentos", lista.length === 1 ? `/equipamentos/${lista[0].id}` : "/equipamentos", achados.length, lista.map((e) => ({
+          rotulo: rotuloEquipamento(e), detalhe: [lugarDoEquipamento(e), e.garantiaAte ? `garantia até ${diaBR(e.garantiaAte)}` : null].filter(Boolean).join(" · "), href: `/equipamentos/${e.id}`,
+        })), 8, undefined, ["equipamento", "equipamentos"])],
       };
     },
   },
@@ -434,6 +448,15 @@ export const FERRAMENTAS: Ferramenta[] = [
   ...FERRAMENTAS_SEMANA,
   // Tarefas pelo chat, grupo 1: contas a pagar e a receber (preparar_* só propõe)
   ...FERRAMENTAS_CONTAS,
+  // Tarefas pelo chat, grupo 2: OS e agenda (lib/ia/ferramentas-os prepara; lib/ia/ferramentas-operacao só lê)
+  ...FERRAMENTAS_OS,
+  // Orçamento, faturamento, contrato, cadastro e estoque (grupo 3 das tarefas pelo chat)
+  ...FERRAMENTAS_COMERCIAL,
+  ...FERRAMENTAS_CADASTRO,
+  ...FERRAMENTAS_OPERACAO,
+  // Tarefas pelo chat, grupo 4: banco, boleto, nota e contador
+  ...FERRAMENTAS_BANCO,
+  ...FERRAMENTAS_COBRANCA,
   // Achar um relatório pela descrição: só o link com o período, sem valor
   ...FERRAMENTAS_RELATORIO,
 ];

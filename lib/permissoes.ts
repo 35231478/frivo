@@ -8,7 +8,7 @@ import { corDado } from "@/lib/ui/tokens";
 export type Acao =
   | "visualizar" | "criar" | "editar" | "excluir" | "concluir" | "aprovar"
   | "gerenciar" | "medicoes" | "contasReceber" | "fluxoCaixa" | "folha" | "fiscal" | "perdas" | "checklist" | "exportar"
-  | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso" | "encargosBoleto" | "conciliar" | "emitirNfe" | "cancelarNfse"
+  | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso" | "encargosBoleto" | "conciliar" | "emitirNfe" | "cancelarNfse" | "fecharMes"
   | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais" | "concluirSemFotos" | "reabrir" | "garantiaCortesia"
   | "ocultarDadosPessoais" | "tratarParado" | "tratarAtencao" | "tratarReclamacao" | "tratarImpedimento";
 
@@ -52,6 +52,7 @@ export const ACOES_LABEL: Record<Acao, string> = {
   encargosBoleto: "Mudar multa e juros do boleto",
   conciliar: "Conciliar extrato",
   emitirNfe: "Emitir NF-e",
+  fecharMes: "Fechar e reabrir o mês",
   cancelarNfse: "Cancelar NFS-e",
   contar: "Contar estoque",
   aprovarContagem: "Aprovar contagem",
@@ -184,11 +185,14 @@ export const SECOES: SecaoDef[] = [
       // "emitirNfe" = NF-e de produto (PR2): emitir, cancelar e corrigir a nota de venda de produto. Separada de "fiscal"
       // (que configura o emitente, as regras e a série). Perfil gravado antes não a tem (nenhum UPDATE em perfis): o
       // dono liga em Configurações › Perfis de acesso; o administrador tem sempre; o Financeiro novo nasce com ela.
+      // "fecharMes" = Fechamento do mês: fechar e reabrir o mês do financeiro (mês fechado não aceita lançar, mudar nem
+      // excluir naquela competência). Perfil gravado antes não a tem (nenhum UPDATE em perfis): o dono liga em
+      // Configurações › Perfis de acesso; o administrador tem sempre; o Financeiro novo nasce com ela.
       // "cancelarNfse" = cancelar (ou substituir) a NFS-e autorizada e registrar o cancelamento feito na prefeitura
       // (lib/nfse/cancelamento-server). Separada de "fiscal": quem emite não cancela sem o dono ligar. Perfil gravado antes
       // não a tem (nenhum UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem sempre;
       // o Financeiro novo nasce com ela.
-      { id: "financeiro", label: "Financeiro", icone: "Wallet", acoes: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "conciliar", "folha", "fiscal", "perdas", "anteciparReembolso", "encargosBoleto", "emitirNfe", "cancelarNfse"] },
+      { id: "financeiro", label: "Financeiro", icone: "Wallet", acoes: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "conciliar", "folha", "fiscal", "perdas", "anteciparReembolso", "encargosBoleto", "emitirNfe", "cancelarNfse", "fecharMes"] },
     ],
   },
   {
@@ -419,6 +423,7 @@ const ROTA_MODULO: Record<string, string> = {
   veiculos: "veiculos",
   estoque: "estoque",
   configuracoes: "configuracoes",
+  servicos: "configuracoes",
   compras: "compras",
   "leads-site": "orcamentos",   // leads do site são orçamentos (nome/WhatsApp/valores)
   atendimento: "atendimento",   // Atendimento WhatsApp: sem "visualizar" — entra quem tem alguma ação
@@ -464,6 +469,9 @@ export function moduloDaRota(pathname: string): string | null {
   // Exceção (ESTOQUE-CONTAGEM): as contagens são de quem tem "Estoque › Contar" ou "Aprovar contagem", mesmo sem
   // "Estoque › Visualizar" (quem só conta) — a página confere a ação sozinha
   if (seg === "estoque" && segs[1] === "contagens") return null;
+  // Estoque › Produtos é o cadastro das Configurações aberto pelo menu do Estoque: a mesma permissão
+  // (o mesmo vale para Tabelas de preços, Categorias de produto e Marcas)
+  if (seg === "estoque" && ["produtos", "tabelas-preco", "categorias-produto", "marcas"].includes(segs[1])) return "configuracoes";
   // Exceção (Acesso e contador, PR 3): as NOTAS RECEBIDAS (as NF-e de compra) são de quem tem "Estoque › Visualizar" OU
   // "Financeiro › Fiscal" (o contador vê as notas recebidas sem ver o estoque) — a página confere sozinha
   // (`podeVerNotasRecebidas`)
@@ -564,7 +572,7 @@ export const PRESETS: Record<string, Permissoes> = {
     ordens: ["visualizar"],
     orcamentos: ["visualizar", "criar", "editar", "aprovar"],
     contratos: ["visualizar", "criar", "editar", "excluir"],
-    financeiro: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "conciliar", "folha", "fiscal", "emitirNfe", "cancelarNfse"],
+    financeiro: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "conciliar", "folha", "fiscal", "emitirNfe", "cancelarNfse", "fecharMes"],
     compras: ["visualizar", "gerenciar"],
     estoque: ["visualizar"],
     documentosEmpresa: ["visualizar", "criar", "editar", "excluir"],

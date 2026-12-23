@@ -70,7 +70,7 @@ async function escrever(el: Element | null, v: string) {
   await esperar();
 }
 const gravacoes = () => chamadas.filter((c) => c.metodo !== "GET");
-const toasts = () => $$("[data-toast]").map((t) => txt(t));
+const toasts = () => $$("[data-toast] [data-toast-texto]").map((t) => txt(t));
 async function montar(elemento: React.ReactElement) {
   if (root) { act(() => root!.unmount()); caixa.remove(); }
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);

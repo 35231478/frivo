@@ -104,6 +104,13 @@ describe.skipIf(!URL_PG)("Orçamento 18c: despesas (PostgreSQL real)", () => {
     expect(r.json.despesa).toMatchObject({ descricao: "Deslocamento", quantidade: 3, valorUnitario: 75.5, valorTotal: 226.5 });
     expect(await totais()).toEqual([250.5, 1375.5]);
     expect((await chamar("orcamentos/[id]/despesas/[despesaId]", "PATCH", {}, { id: orcId, despesaId: despId })).status).toBe(400);
+    // Cada mudança fica no histórico, com o antes e o depois
+    const ev = await prisma.orcamentoEvento.findMany({ where: { orcamentoId: orcId, tipo: "CAMPOS" }, orderBy: { criadoEm: "asc" } });
+    expect(ev.map((e: any) => e.detalhe.replace(/\u00a0/g, " "))).toEqual([
+      "Despesa\t\tDeslocamento · 2 × R$ 75,50",
+      "Despesa\t\tPedágio · 1 × R$ 24,00",
+      "Despesa: Deslocamento\t2 × R$ 75,50\t3 × R$ 75,50",
+    ]);
   });
 
   it("salvar o formulário e editar uma linha não perdem as despesas nem as tiram do total", async () => {

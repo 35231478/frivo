@@ -4,7 +4,7 @@
  *  - na página da Nova receita/despesa e do Editar, o Esc é o Voltar (router.back), como no Conta Azul;
  *  - com uma janela, um menu ou uma lista aberta, o Esc é deles e não sai da tela;
  *  - o aviso de sair da página (ProtegerSaida) com o texto do lançamento pergunta "Descartar edições?" com
- *    "Descartar edições" e "Voltar à edição" (as palavras do CA); sem `texto`, continua o "Sair sem salvar?" das outras telas.
+ *    "Descartar edições" e "Voltar à edição" (as palavras do CA); sem `texto`, continua o "Descartar edições?" das outras telas.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -131,8 +131,8 @@ describe("a pergunta do Conta Azul ao sair com alteração", () => {
     expect($("[data-campo]")).not.toBeNull();
   });
 
-  it("sem o texto do lançamento, as outras telas continuam com 'Sair sem salvar?'", async () => {
+  it("sem o texto do lançamento, as outras telas perguntam o mesmo: 'Descartar edições?'", async () => {
     await montarProtegido();
-    expect(txt($("[data-confirmacao]"))).toContain("Sair sem salvar?");
+    expect(txt($("[data-confirmacao]"))).toContain("Descartar edições?");
   });
 });

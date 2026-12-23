@@ -3,6 +3,7 @@ import { orcamentoJaFaturado } from "@/lib/faturamento-os";
 import { motivoDaLinhaDoOrcamento } from "@/lib/edicao-contexto";
 import { round2, totalDoUnitario } from "@/lib/orcamentos/calculo";
 import { registrarMudancaDeTotal } from "@/lib/orcamentos/ciclo-server";
+import { registrarCampos, retratoDoOrcamento } from "@/lib/orcamentos/historico-campos-server";
 
 /**
  * Parte 18c: as DESPESAS do orçamento (a 3ª tabela da aba Itens, como no Field): deslocamento, estadia,
@@ -43,6 +44,7 @@ export async function alterarDespesa(empresaId: string, orcamentoId: string, aca
     // Trava a linha do orçamento: duas despesas lançadas ao mesmo tempo não perdem a soma uma da outra
     await tx.$queryRaw`SELECT 1 FROM "orcamentos" WHERE "id" = ${orcamentoId} FOR UPDATE`;
     const antes = await tx.orcamento.findUniqueOrThrow({ where: { id: orcamentoId }, select: { totalGeral: true, totalDespesas: true } });
+    const retrato = await retratoDoOrcamento(tx, orcamentoId);
     let despesa: DespesaTela | null = null;
     if (acao.tipo === "criar") {
       const d = acao.dados;
@@ -68,6 +70,7 @@ export async function alterarDespesa(empresaId: string, orcamentoId: string, aca
     const totalGeral = round2(n(antes.totalGeral) - n(antes.totalDespesas) + totalDespesas);
     await tx.orcamento.update({ where: { id: orcamentoId }, data: { totalDespesas, totalGeral } });
     await registrarMudancaDeTotal({ empresaId, orcamentoId, usuarioId, antes: antes.totalGeral, depois: totalGeral }, tx);
+    await registrarCampos(tx, { empresaId, orcamentoId, usuarioId, antes: retrato });
     return { ok: true as const, despesa, totalDespesas, totalGeral };
   });
 }

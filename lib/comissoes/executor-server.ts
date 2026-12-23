@@ -35,6 +35,16 @@ export const JANELA_GERACAO_DIAS = 180;
 const chaveDaUnidade = (u: { atividadeId: string | null; equipamentoId: string | null; linhaId: string }) => `${u.atividadeId ?? "-"}:${u.equipamentoId ?? "-"}:${u.linhaId}`;
 
 const travarEmpresa = (tx: Prisma.TransactionClient, empresaId: string) => tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtext(${`comissoes:${empresaId}`}))`;
+/**
+ * Um dia inteiro (23/12): abrir uma OS no app refaz a comissão DELA. Com a trava da empresa inteira, 5 técnicos abrindo
+ * o app juntos ficavam em fila, cada um segurando uma conexão, e o servidor parava 10 s. A conta de OS dadas trava só
+ * essas OS e divide a trava da empresa: OS diferentes andam juntas; a conta da empresa inteira (o fechamento, a troca
+ * de regra) continua esperando e barrando todas.
+ */
+async function travarOs(tx: Prisma.TransactionClient, empresaId: string, osIds: readonly string[]) {
+  await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock_shared(hashtext(${`comissoes:${empresaId}`}))`;
+  for (const id of [...new Set(osIds)].sort()) await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtext(${`comissoes-os:${id}`}))`;
+}
 
 /**
  * Prefixo do "usuário" de quem não tem login. QA-59 (decisão do Edione): colaborador sem login continua colaborador —
@@ -111,7 +121,7 @@ export async function sincronizarExecutor(empresaId: string, filtro: { osIds?: s
   const nome = (l: { id: string; nome: string }[], id?: string | null) => l.find((x) => x.id === id)?.nome ?? null;
 
   return prisma.$transaction(async (tx) => {
-    await travarEmpresa(tx, empresaId);
+    await (filtro.osIds ? travarOs(tx, empresaId, filtro.osIds) : travarEmpresa(tx, empresaId));
     const r = { ...vazio };
     for (const osId of await osDaConta(tx, empresaId, filtro, agora)) {
       const feito = await sincronizarOs(tx, { empresaId, osId, regras, quandoHoje, liquida, dias, agora, equipeDesde, nomeRegra: (rg) => descricaoDaRegra(rg, { pessoa: nome(nomesU, rg.usuarioId), cargo: nome(nomesC, rg.cargoId), servico: nome(nomesS, rg.servicoId) }) });
@@ -188,7 +198,7 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
     // A trava de qualidade: o relatório do equipamento completo (a mesma regra que libera a conclusão no app)
     const atividadesComFeito = os.atividades.filter((a) => [...ultimo.values(), ...refeitos].some((u) => u.atividadeId === a.id));
     const relatorios = atividadesComFeito.length
-      ? await relatoriosDasAtividades(c.empresaId, atividadesComFeito.map((a) => ({ id: a.id, tipoOsId: a.tipoOsId, concluidaEm: a.concluidaEm ?? c.agora })))
+      ? await relatoriosDasAtividades(c.empresaId, atividadesComFeito.map((a) => ({ id: a.id, tipoOsId: a.tipoOsId, concluidaEm: a.concluidaEm ?? c.agora })), tx)
       : new Map();
     const completo = (atividadeId: string, equipamentoId: string) => (relatorios.get(atividadeId) ?? []).some((x: { equipamentoId: string; completo: boolean }) => x.equipamentoId === equipamentoId && x.completo);
     const atendidos: Atendido[] = [

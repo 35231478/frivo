@@ -73,10 +73,10 @@ describe("os ambientes no PDF do documento", () => {
     const pdf = await gerarPdfDocumento(montarDocumento(dados(AMBIENTES)));
     const texto = await textoDoPdf(pdf.bytes);
     for (const t of [
-      "3. Relação dos ambientes climatizados", "AMBIENTE", "EQUIPAMENTOS", "CAPACIDADE", "INSTALADA (BTU/H)", "ÁREA (M²)", "OCUPANTES", "FIXOS", "FLUTUANTES",
-      "CARGA TÉRMICA", "Recepção", "Bloco A", "AC-01, AC-02", "21.000", "42,5", "Auditório", "AC-03, AC-04", "60.000", "1 não somado", "120*", "72.000",
+      "3. Relação dos ambientes climatizados", "Ambiente", "Equipamentos", "Capacidade instalada (BTU/h)", "Área (m²)", "Ocupantes fixos", "Ocupantes flutuantes",
+      "Carga térmica", "Recepção", "Bloco A", "AC-01, AC-02", "21.000", "42,5", "Auditório", "AC-03, AC-04", "60.000", "1 não somado", "120*", "72.000",
       "Total", "162,5*", "100", "* Área estimada.", "4. Cronograma de manutenção", "5. Planejado × executado", "6. Planejamento das atividades", "7. Ocorrências",
-    ]) expect(texto, t).toContain(t);
+    ]) expect(texto.replace(/\n/g, " "), t).toContain(t);
     expect(texto.indexOf("2. Equipamentos cobertos")).toBeLessThan(texto.indexOf("3. Relação dos ambientes climatizados"));
     expect(texto.indexOf("3. Relação dos ambientes climatizados")).toBeLessThan(texto.indexOf("4. Cronograma de manutenção"));
     expect(texto).not.toContain("3. Cronograma de manutenção");
@@ -101,11 +101,11 @@ describe("os ambientes no PDF do documento", () => {
     const muitos = Array.from({ length: 70 }, (_, i) => amb(`m${i}`, `Sala ${String(i + 1).padStart(2, "0")}`, "Bloco B", { areaM2: 10, ocupantesFixos: 1, ocupantesFlutuantes: 2 }));
     const pdf = await gerarPdfDocumento(montarDocumento(dados(muitos)));
     const texto = await textoDoPdf(pdf.bytes);
-    expect(texto.split("\n").filter((l) => l === "FLUTUANTES").length).toBeGreaterThanOrEqual(2);
+    expect(texto.split("\n").filter((l) => l === "flutuantes").length).toBeGreaterThanOrEqual(2);
     expect(texto).toContain("Sala 70");
     expect(texto).toContain("700"); // a área total
     expect(texto).toContain("140"); // os flutuantes
-    // Retrato até a tabela acabar; o cronograma começa na folha em paisagem (nenhuma folha só com o título)
-    expect((await paginasDe(pdf.bytes)).slice(1, 4).every(([w, h]) => w < h)).toBe(true);
+    // O documento inteiro em pé
+    expect((await paginasDe(pdf.bytes)).every(([w, h]) => w < h)).toBe(true);
   });
 });

@@ -149,15 +149,12 @@ describe("OS concluída: Faturar, não Agendar visita", () => {
   });
 });
 
-describe("Novo contrato a 390: o cabeçalho fixo", () => {
-  it("encosta no topo da área que rola (o respiro do main) e é opaco", () => {
+describe("Novo contrato a 390: a tela cheia no lugar do cabeçalho fixo", () => {
+  it("a barra do título e o rodapé são da tela cheia: nada do formulário passa por trás ao rolar", () => {
     const f = ler("components/forms/contrato-form.tsx");
-    const cab = f.match(/<div className="(sticky[^"]*)" data-cabecalho-contrato>/)?.[1] ?? "";
-    expect(cab).toContain("-top-4 sm:-top-6");
-    expect(cab).toMatch(/\bbg-surface-page\b(?!\/)/);
-    expect(cab).not.toContain("backdrop-blur");
-    // o respiro que o -top compensa
-    expect(ler("app/(dashboard)/layout.tsx")).toMatch(/id="conteudo-scroll" className="[^"]*\bp-4 sm:p-6\b/);
+    expect(f).toContain("<RodapeTelaCheia>");
+    expect(f).not.toContain("data-cabecalho-contrato");
+    expect(f).not.toMatch(/\bsticky\b|backdrop-blur/);
   });
 });
 

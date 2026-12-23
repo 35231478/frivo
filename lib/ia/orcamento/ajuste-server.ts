@@ -32,6 +32,7 @@ import { textoDaTrilha } from "@/lib/precos/trava-tabela";
 import { conferirCatalogoDoCliente } from "@/lib/precos/catalogo-cliente-server";
 import { ErroRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
+import { registrarCampos, retratoDoOrcamento } from "@/lib/orcamentos/historico-campos-server";
 import { ErroIA } from "@/lib/ia/assistente";
 
 const TIMEOUT_MS = 120_000;
@@ -327,6 +328,7 @@ async function gravarRetrato(o: OrcamentoLido, r: RetratoOrcamento, quem: QuemAj
     if (!agora || agora.status !== "RASCUNHO") throw new ErroAjuste(MSG_SO_RASCUNHO, 409);
     if (agora.atualizadoEm.getTime() !== o.atualizadoEm.getTime()) throw new ErroAjuste(MSG_MUDOU_DESDE_PREVIA, 409);
     const versao = await criarVersao(tx, o, atual, antesDe.nome, antesDe.origem, quem.id);
+    const retrato = await retratoDoOrcamento(tx, o.id);
     await apagarItensOrcamento(tx, o.id);
     await gravarItensOrcamento(tx, o.id, valores);
     const depois = await tx.orcamento.update({ where: { id: o.id }, data: valores.campos, select: { atualizadoEm: true } });
@@ -334,6 +336,7 @@ async function gravarRetrato(o: OrcamentoLido, r: RetratoOrcamento, quem: QuemAj
       await registrarEvento({ empresaId, orcamentoId: o.id, tipo: "PRECO_TABELA", usuarioId: quem.id, detalhe: textoDaTrilha(trava.alteracoes, trava.veredito.motivo) }, tx);
     }
     await registrarEvento({ empresaId, orcamentoId: o.id, tipo: extra.evento.tipo, usuarioId: quem.id, detalhe: extra.evento.detalhe }, tx);
+    await registrarCampos(tx, { empresaId, orcamentoId: o.id, usuarioId: quem.id, antes: retrato });
     if (extra.dentro) await extra.dentro(tx, versao.id, depois.atualizadoEm);
     return { versaoAntesId: versao.id, atualizadoEm: depois.atualizadoEm, totalGeral: valores.totais.totalGeral };
   }, { timeout: 30_000 });

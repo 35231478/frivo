@@ -378,6 +378,7 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
       const r = await consultar(n1.id);
       expect(r.json).toMatchObject({ status: "CONCLUIDO", numero: "1001", codigoVerificacao: "AB12-CD34", motivo: null });
       [n1, n2] = await notasDb();
+      expect(n1.rpsNumero).toBe("77"); // `numero` do resumo do PlugNotas é o do RPS, e não o da NFS-e
       expect(n1.autorizadaEm).toEqual(new Date(Date.UTC(2026, 9, 29, 3)));
       expect(n1.eventos.at(-1)).toMatchObject({ tipo: "STATUS", status: "CONCLUIDO", mensagem: "Autorizada: NFS-e nº 1001." });
       let m = await prisma.medicao.findUnique({ where: { id: "m1" }, include: { nfs: true } });

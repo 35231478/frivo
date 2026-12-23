@@ -13,6 +13,13 @@ export const TIPOS_ACAO = [
   "gerar_os_pmoc", "renovar_contrato", "lembrete_cobranca", "faturar_mes",
   // Tarefas pelo chat, grupo 1: contas a pagar e a receber
   "criar_despesa", "baixar_pagar", "baixar_receber", "estornar_pagar", "estornar_receber", "vencimento_pagar", "vencimento_receber",
+  // Tarefas pelo chat, grupo 2: OS e agenda
+  "trocar_tecnico", "nova_visita", "cancelar_visita", "ajustar_os", "comentar_os",
+  // Tarefas pelo chat, grupo 3: orçamento, faturamento e cadastro
+  "despesa_os", "novo_orcamento", "aprovar_orcamento", "os_do_orcamento", "faturar_os", "novo_cliente", "novo_local", "novo_equipamento",
+  // Tarefas pelo chat, grupo 4: banco, boleto, nota e contador
+  "transferir", "importar_extrato", "conciliar", "lancar_extrato", "desfazer_conciliacao", "gerar_boleto", "enviar_boleto", "emitir_nota", "renegociar",
+  "trocar_conta_pagar", "trocar_conta_receber", "excluir_pagar", "excluir_receber", "anexar_pagar", "anexar_receber", "enviar_contador",
 ] as const;
 export type TipoAcao = (typeof TIPOS_ACAO)[number];
 

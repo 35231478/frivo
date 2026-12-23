@@ -29,7 +29,7 @@ export default async function NovaContaPagarPage({ searchParams }: { searchParam
   return (
     // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx). O botão Ler documento (Frivo IA, Fase 2) vai
     // de dentro da Nova despesa para a barra do título
-    <TelaCheia titulo="Nova despesa" dica={AJUDA} lista="/financeiro/contas-pagar">
+    <TelaCheia titulo="Nova despesa" dica={AJUDA} nomeDaDica="Ajuda rápida" lista="/financeiro/contas-pagar">
       <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}>
         <NovaDespesa contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} copia={copia ?? undefined} documentoId={documento ?? null} importacaoId={importacao ?? null} lerAoEntrar={ler === "1"}
           cabecalho={{ titulo: "Nova despesa", dica: AJUDA, voltar: "/financeiro/contas-pagar" }} />

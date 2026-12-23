@@ -1,10 +1,13 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Star } from "lucide-react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Pencil, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFiltrosFavoritos } from "@/components/listagem/gaveta-filtros";
 import { SalvarPersonalizado } from "@/components/financeiro/relatorios-personalizados";
+import { hrefEditar } from "@/lib/relatorios/editar";
 
 /** A chave dos favoritos dos relatórios (a mesma rota das preferências: "filtros:relatorios", uma lista de ids, por usuário) */
 export const TELA_FAVORITOS_RELATORIOS = "relatorios";
@@ -24,17 +27,29 @@ export function EstrelaRelatorio({ id, nome, favorito, alternar }: { id: string;
   );
 }
 
-/** O título do relatório aberto com a estrela e o Salvar filtros (aba Personalizados) ao lado */
-export function TituloComEstrela({ id, nome, children }: { id: string; nome: string; children: ReactNode }) {
+/** "Editar", ao lado do título: as linhas, as colunas, os totais e o gráfico do relatório */
+export function EditarRelatorio({ href }: { href: string }) {
+  return (
+    <Link prefetch={false} href={href} data-editar-relatorio
+      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors">
+      <Pencil className="w-4 h-4" aria-hidden /> Editar
+    </Link>
+  );
+}
+
+/** O título do relatório aberto com a estrela, o Editar e o Salvar filtros (aba Personalizados) ao lado. `editar`: false esconde */
+export function TituloComEstrela({ id, nome, editar, children }: { id: string; nome: string; editar?: string | false; children: ReactNode }) {
+  const sp = useSearchParams();
+  const href = editar === false ? null : editar ?? hrefEditar(id, sp ?? new URLSearchParams());
   const { favoritos, alternar } = useFiltrosFavoritos(TELA_FAVORITOS_RELATORIOS);
   return (
-    // No celular o Salvar filtros vai para a linha de baixo: ao lado, ele quebrava em duas e espremia o título
+    // No celular o Editar e o Salvar filtros vão para a linha de baixo: ao lado, quebravam em duas linhas e espremiam o título
     <div className="flex items-center gap-1.5 min-w-0 max-sm:flex-wrap" data-titulo-relatorio={id}>
       <div className="flex items-center gap-1.5 min-w-0 max-sm:basis-full">
         {children}
         <EstrelaRelatorio id={id} nome={nome} favorito={favoritos.includes(id)} alternar={alternar} />
       </div>
-      <span className="ml-1.5 max-sm:ml-0 max-sm:my-1"><SalvarPersonalizado nome={nome} /></span>
+      <span className="ml-1.5 max-sm:ml-0 max-sm:my-1 inline-flex items-center gap-2 flex-wrap">{href && <EditarRelatorio href={href} />}<SalvarPersonalizado nome={nome} /></span>
     </div>
   );
 }

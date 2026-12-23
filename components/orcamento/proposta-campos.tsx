@@ -7,17 +7,17 @@ import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
 import {
-  FREQUENCIAS_RECORRENCIA, LABELS_PERIODICIDADE, LABELS_PERFIL_FATURAMENTO,
-  VARIAVEIS_TERMO, formatarData, formatarMoeda,
+  LABELS_PERFIL_FATURAMENTO,
+  VARIAVEIS_TERMO, formatarMoeda,
 } from "@/lib/utils";
 import { FileText, Wrench, Clock } from "lucide-react";
-import { InputData } from "@/components/ui/input-data";
 import { CampoArt } from "@/components/arts/campo-art";
 import { EquipamentosCobertos, type EquipamentoDaProposta, type LocalDaProposta } from "@/components/orcamento/equipamentos-cobertos";
 import { useState } from "react";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { rotuloRt } from "@/lib/rt/registro";
-import { OPCOES_DIA_DO_MES, dataPrimeiraVenda, dataTermino, textoVigencia, maxOcorrencias, mesesDasOcorrencias, ocorrenciasDosMeses } from "@/lib/orcamentos/recorrencia";
+import { OPCOES_DIA_DO_MES } from "@/lib/orcamentos/recorrencia";
+import { RecorrenciaCampos } from "@/components/orcamento/recorrencia-campos";
 
 export interface PropostaState {
   valorMensal: string;
@@ -65,25 +65,11 @@ interface PropostaCamposProps {
   totalItens?: number;
 }
 
-const VIGENCIAS = [6, 12, 24, 36];
-/** "Repetir venda a cada" (como no CA): a periodicidade do contrato */
-const REPETIR_A_CADA: Record<string, string> = { MENSAL: "1 mês", BIMESTRAL: "2 meses", TRIMESTRAL: "3 meses", SEMESTRAL: "6 meses", ANUAL: "1 ano" };
-
 export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, equipamentos, clienteId = "", locais = [], onCadastrados, totalItens = 0 }: PropostaCamposProps) {
   const temEquipamentos = useModulos().tem("equipamentos");
   // Termos de referência saiu de Configurações (Edione, 07/12): o bloco só aparece na proposta antiga que já tem termo.
   // Fica aberto enquanto a tela estiver montada, mesmo se o texto for apagado durante a edição.
   const [mostrarTermo] = useState(() => !!proposta.termoReferencia?.trim());
-  const vigencia = proposta.vigenciaMeses ? Number(proposta.vigenciaMeses) : null;
-  // Vigência fora das opções prontas (18 meses, por exemplo): Término em "Personalizar…", em número de ocorrências
-  const [personalizado, setPersonalizado] = useState(() => !!vigencia && !VIGENCIAS.includes(vigencia));
-  const ocorrencias = ocorrenciasDosMeses(vigencia ?? 12, proposta.frequenciaContrato);
-  const termino = dataTermino(proposta.dataInicioContrato, vigencia);
-  const primeiraVenda = dataPrimeiraVenda(proposta.dataInicioContrato, proposta.diaFaturamento ? Number(proposta.diaFaturamento) : null);
-  const Calculado = ({ valor, attr }: { valor: string; attr: string }) => (
-    <div className="flex h-10 items-center rounded-lg border border-surface-border bg-surface-alt/60 px-3 text-sm font-medium text-ink" {...{ [attr]: "" }}>{valor}</div>
-  );
-
   function aplicarTemplate(id: string) {
     const t = termoTemplates.find((x) => x.id === id);
     if (t) onChange({ termoReferencia: t.conteudo });
@@ -97,62 +83,22 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
     <div className="space-y-6">
       {/* Configurações de recorrência (22/12, como no Conta Azul): a venda recorrente é o contrato; estes campos vão para ele */}
       <div className="card-padded" data-recorrencia>
-        <FormSection title="Configurações de recorrência">
-          <FormGrid cols={3}>
-            <FormField label="Repetir venda a cada" dica="De quanto em quanto tempo a venda se repete. No contrato, é o Repetir a cada.">
-              <Select value={proposta.frequenciaContrato} onChange={(e) => onChange({ frequenciaContrato: e.target.value, ...(personalizado && vigencia ? { vigenciaMeses: String(mesesDasOcorrencias(ocorrencias, e.target.value)) } : {}) })} data-repetir-a-cada>
-                {FREQUENCIAS_RECORRENCIA.map((f) => (
-                  <option key={f} value={f}>{REPETIR_A_CADA[f] ?? LABELS_PERIODICIDADE[f]}</option>
-                ))}
-              </Select>
-            </FormField>
-            <FormField label="Data de início">
-              <InputData value={proposta.dataInicioContrato}
-                onChange={(v) => onChange({ dataInicioContrato: v })} />
-            </FormField>
-            <FormField label="Dia da geração das vendas" dica="Dia do mês em que a venda do período é gerada, de 1 a 30 ou o último dia do mês. A geração sozinha no dia se liga no contrato.">
-              <Select value={proposta.diaFaturamento} onChange={(e) => onChange({ diaFaturamento: e.target.value })} placeholder="Selecione..." data-dia-geracao>
-                {OPCOES_DIA_DO_MES.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
-              </Select>
-            </FormField>
-            <FormField label="Data da primeira venda" hint="Calculada" dica="O dia da geração no mês do início. Se esse dia já passou quando o contrato começa, a primeira venda sai no próprio dia do início.">
-              <Calculado valor={primeiraVenda ? formatarData(primeiraVenda) : "—"} attr="data-primeira-venda" />
-            </FormField>
-            <FormField label="Término" dica="Em quantos meses o contrato termina. Personalizar: após o número de ocorrências informado. Indeterminado: sem data de término.">
-              <Select value={personalizado ? "PERSONALIZAR" : proposta.vigenciaMeses} data-termino
-                onChange={(e) => {
-                  const v = e.target.value;
-                  setPersonalizado(v === "PERSONALIZAR");
-                  onChange({ vigenciaMeses: v === "PERSONALIZAR" ? String(mesesDasOcorrencias(ocorrencias, proposta.frequenciaContrato)) : v });
-                }}>
-                {VIGENCIAS.map((m) => <option key={m} value={m}>Após {m} meses</option>)}
-                <option value="PERSONALIZAR">Personalizar…</option>
-                <option value="">Indeterminado</option>
-              </Select>
-            </FormField>
-            {personalizado && (
-              <FormField label="Após quantas ocorrências" required dica={`Quantas vendas o contrato gera, de 1 a ${maxOcorrencias(proposta.frequenciaContrato)} nesta frequência.`}>
-                <Input type="number" inputMode="numeric" min="1" max={maxOcorrencias(proposta.frequenciaContrato)} value={vigencia ? String(ocorrencias) : ""} data-ocorrencias
-                  onChange={(e) => onChange({ vigenciaMeses: e.target.value ? String(mesesDasOcorrencias(Number(e.target.value), proposta.frequenciaContrato)) : "" })}
-                  onBlur={() => { if (!vigencia) onChange({ vigenciaMeses: String(mesesDasOcorrencias(12, proposta.frequenciaContrato)) }); }} />
-              </FormField>
-            )}
-            <FormField label="Data de término" hint="Calculada">
-              <Calculado valor={termino ? formatarData(termino) : vigencia ? "—" : "Sem término"} attr="data-data-termino" />
-            </FormField>
-            <FormField label="Vigência total" hint="Calculada">
-              <Calculado valor={textoVigencia(vigencia)} attr="data-vigencia-total" />
-            </FormField>
-            <FormField label="Vencer sempre no dia" dica="O dia do vencimento de cada venda. Em branco, vence no dia da geração.">
-              <Select value={proposta.diaVencimentoContrato} onChange={(e) => onChange({ diaVencimentoContrato: e.target.value })} placeholder="No dia da geração" data-vencer-no-dia>
-                {OPCOES_DIA_DO_MES.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
-              </Select>
-            </FormField>
-          </FormGrid>
-          <p className="text-xs text-ink-muted" data-envio-no-contrato>
-            A geração e o envio automáticos ficam no contrato, em Faturamento automático, desligados por padrão.
-          </p>
-        </FormSection>
+        <RecorrenciaCampos
+          valor={{ frequencia: proposta.frequenciaContrato, inicio: proposta.dataInicioContrato, diaGeracao: proposta.diaFaturamento, meses: proposta.vigenciaMeses }}
+          onChange={(p) => onChange({
+            ...(p.frequencia !== undefined && { frequenciaContrato: p.frequencia }), ...(p.inicio !== undefined && { dataInicioContrato: p.inicio }),
+            ...(p.diaGeracao !== undefined && { diaFaturamento: p.diaGeracao }), ...(p.meses !== undefined && { vigenciaMeses: p.meses }),
+          })}
+        >
+          <FormField label="Vencer sempre no dia" dica="O dia do vencimento de cada venda. Em branco, vence no dia da geração.">
+            <Select value={proposta.diaVencimentoContrato} onChange={(e) => onChange({ diaVencimentoContrato: e.target.value })} placeholder="No dia da geração" data-vencer-no-dia>
+              {OPCOES_DIA_DO_MES.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+            </Select>
+          </FormField>
+        </RecorrenciaCampos>
+        <p className="mt-4 text-xs text-ink-muted" data-envio-no-contrato>
+          A geração e o envio automáticos ficam no contrato, em Faturamento automático, desligados por padrão.
+        </p>
       </div>
 
       {/* Dados do contrato proposto */}
@@ -232,7 +178,7 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
       <div className="card-padded">
         <FormSection title="Escopo dos serviços">
           <div className="flex items-center gap-2 text-xs text-ink-muted mb-1">
-            <Wrench className="w-3.5 h-3.5" /> Os serviços inclusos são os listados na tabela de <strong>Serviços</strong> acima.
+            <Wrench className="w-3.5 h-3.5" /> Os serviços inclusos são os listados em <strong>Itens inclusos no contrato</strong>.
           </div>
           <FormGrid cols={2}>
             <FormField label="Visitas por período" dica="Quantidade de visitas em cada ciclo de recorrência.">

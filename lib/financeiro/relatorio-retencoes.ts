@@ -1,3 +1,4 @@
+import type { FormatoTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import { RETENCOES, type ChaveRetencao, type LinhaRetencao } from "@/lib/financeiro/retencoes";
 import type { CategoriaDre, MovimentoDre } from "@/lib/financeiro/dre";
 import { rotuloFatura } from "@/lib/faturamento/fatura-detalhe";
@@ -136,7 +137,8 @@ function queryRetencoes(p: ParamsRetencoes) {
   return q.toString();
 }
 export const hrefRetencoes = (p: ParamsRetencoes) => `${URL_RETENCOES}?${queryRetencoes(p)}`;
-export const hrefExportarRetencoes = (p: ParamsRetencoes) => `/api/financeiro/relatorios/retencoes?${queryRetencoes(p)}`;
+/** O Exportar (sem formato, a planilha do Excel) */
+export const hrefExportarRetencoes = (p: ParamsRetencoes, formato?: FormatoTabela) => `/api/financeiro/relatorios/retencoes?${queryRetencoes(p)}${formato ? `&formato=${formato}` : ""}`;
 /** O período do pedido em dias ("AAAA-MM-DD") */
 export function diasDoPeriodo(ano: number, mes: number | null): { de: string; ate: string } {
   const mm = (m: number) => String(m).padStart(2, "0");
@@ -220,6 +222,20 @@ export function planilhaRetencoes(r: RelatorioRetencoes): { nome: string; linhas
       formatos: reais(2, 4 + CHAVES_RETENCAO.length),
     },
   ];
+}
+
+/** As mesmas abas como relatório em tabela: o PDF e o CSV */
+export function tabelaRetencoes(r: RelatorioRetencoes): RelatorioTabela {
+  const situacao = SITUACOES_RETENCAO.find((s) => s.id === r.filtro.situacao)?.rotulo, cliente = r.clientes.find((c) => c.id === r.filtro.cliente)?.nome;
+  return {
+    titulo: TITULO_RETENCOES, arquivo: nomeArquivoRetencoes(r.ano, r.mes).replace(/\.xlsx$/, ""),
+    filtros: [`Período: ${r.mes ? `${MESES_RETENCOES[r.mes - 1]} de ${r.ano}` : r.ano}`, `Situação da nota: ${situacao ?? "Todas"}`, `Cliente: ${cliente ?? "Todos"}`],
+    secoes: planilhaRetencoes(r).map((aba) => ({
+      titulo: aba.nome, larguraPrimeiraPdf: aba.nome === "Notas" ? 60 : 110,
+      colunas: aba.linhas[0].map((t, i) => ({ titulo: String(t), largura: aba.larguras[i], tipo: aba.formatos[i] === "valor" ? "valor" as const : t === "Lançamentos" ? "numero" as const : "texto" as const })),
+      linhas: aba.linhas.slice(1).map((celulas, i, todas) => ({ celulas, estilo: i === todas.length - 1 ? "total" as const : "normal" as const })),
+    })),
+  };
 }
 
 export const nomeArquivoRetencoes = (ano: number, mes: number | null) => `retencoes-${ano}${mes ? `-${String(mes).padStart(2, "0")}` : ""}.xlsx`;

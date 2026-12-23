@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDownCircle, ArrowLeftRight, ArrowUpCircle, Calculator, ChevronDown, ClipboardList, FileSignature, Package, Plus, ShoppingCart, Truck, UserPlus, Wrench } from "lucide-react";
+import { ArrowDownCircle, ArrowLeftRight, ArrowUpCircle, Calculator, ChevronDown, ClipboardList, FileSignature, Package, Plus, ShoppingBag, ShoppingCart, Truck, UserPlus, Wrench } from "lucide-react";
 import dynamic from "next/dynamic";
 import type { ContaTransferencia } from "@/components/financeiro/transferencia-gaveta";
 import { toast } from "@/components/ui/avisos";
@@ -18,6 +18,7 @@ const TransferenciaGaveta = dynamic(() => import("@/components/financeiro/transf
 const ITENS: Record<ItemNovo, { rotulo: string; href: string; icone: typeof Plus }> = {
   os: { rotulo: "Ordem de serviço", href: HREF_NOVO.os, icone: ClipboardList },
   orcamento: { rotulo: "Orçamento", href: HREF_NOVO.orcamento, icone: Calculator },
+  venda: { rotulo: "Venda", href: HREF_NOVO.venda, icone: ShoppingBag },
   cliente: { rotulo: "Cliente", href: HREF_NOVO.cliente, icone: UserPlus },
   contrato: { rotulo: "Contrato", href: HREF_NOVO.contrato, icone: FileSignature },
   fornecedor: { rotulo: "Fornecedor", href: HREF_NOVO.fornecedor, icone: Truck },

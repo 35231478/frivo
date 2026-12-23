@@ -155,27 +155,14 @@ describe("F7: mensagem do boleto", () => {
   });
 });
 
-describe("F10: card 'Em aberto' das notas fiscais", () => {
-  it("leva o período da central às medições (sem período na URL: o mês que a central mostra)", async () => {
-    const { hrefMedicoesEmAberto } = await import("@/components/fiscal/notas-central");
-    const h = (sp: string, mes: string | null = "2026-11") => hrefMedicoesEmAberto(new URLSearchParams(sp), mes);
-    // nota=sem: o mesmo recorte do card (medições aprovadas ainda sem nota)
-    expect(h("")).toBe("/financeiro/faturas?status=PC_RECEBIDO&nota=sem&mes=2026-11");
-    expect(h("mes=2026-09&q=hospital&situacao=falha")).toBe("/financeiro/faturas?status=PC_RECEBIDO&nota=sem&mes=2026-09");
-    expect(h("periodo=todos")).toBe("/financeiro/faturas?status=PC_RECEBIDO&nota=sem&periodo=todos");
-    expect(h("de=2026-10-05&ate=2026-10-20")).toBe("/financeiro/faturas?status=PC_RECEBIDO&nota=sem&de=2026-10-05&ate=2026-10-20");
-    expect(h("periodo=semana&ref=2026-11-09")).toBe("/financeiro/faturas?status=PC_RECEBIDO&nota=sem&periodo=semana&ref=2026-11-09");
-  });
-
-  it("as duas telas leem o mesmo período dos mesmos parâmetros (a medição pela data de criação)", async () => {
-    const { lerPeriodo } = await import("@/lib/periodo");
+describe("F10: parte 'Em aberto' das notas fiscais", () => {
+  it("as faturas em aberto entram na lista com o período da central, pela data de criação (o mesmo recorte do quadro)", async () => {
+    const { lerFiltros, whereAbertas } = await import("@/lib/nfse/central");
     const agora = new Date("2026-11-15T15:00:00.000Z");
-    for (const sp of ["", "mes=2026-09", "periodo=todos", "de=2026-10-05&ate=2026-10-20", "periodo=semana&ref=2026-11-09"]) {
-      const central = lerPeriodo(Object.fromEntries(new URLSearchParams(sp)), agora, { permitirTodos: true });
-      const { hrefMedicoesEmAberto } = await import("@/components/fiscal/notas-central");
-      const destino = Object.fromEntries(new URL(hrefMedicoesEmAberto(new URLSearchParams(sp), central.mes), "http://x").searchParams);
-      const medicoes = lerPeriodo(destino, agora, { permitirTodos: true, padrao: "todos" });
-      expect([medicoes.gte?.toISOString(), medicoes.lt?.toISOString()], sp).toEqual([central.gte?.toISOString(), central.lt?.toISOString()]);
+    for (const sp of ["", "mes=2026-09", "de=2026-10-05&ate=2026-10-20", "periodo=semana&ref=2026-11-09"]) {
+      const f = lerFiltros({ situacao: "aberto", ...Object.fromEntries(new URLSearchParams(sp)) }, agora);
+      expect(whereAbertas("e1", f)!.AND, sp).toEqual([{ criadoEm: { gte: f.periodo.gte, lt: f.periodo.lt } }]);
     }
+    expect(whereAbertas("e1", lerFiltros({ situacao: "aberto", periodo: "todos" }, agora))!.AND).toEqual([]);
   });
 });

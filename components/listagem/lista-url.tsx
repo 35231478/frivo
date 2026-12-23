@@ -97,11 +97,11 @@ export function ThOrdUrl({ label, k, padrao, className }: { label: string; k: st
 }
 
 /** A tabela profissional ordenando pela URL (?ordem=&dir=); sem ordem escolhida, `padrao` aparece como ativo. */
-export function TabelaProUrl({ padrao, ...props }: Omit<TabelaProProps, "ordenacao"> & { padrao?: string }) {
+export function TabelaProUrl({ padrao, dirPadrao = "asc", ...props }: Omit<TabelaProProps, "ordenacao"> & { padrao?: string; /** O sentido da ordem de abertura */ dirPadrao?: "asc" | "desc" }) {
   const { navegar } = useLista();
   const sp = useSearchParams();
   const ordem = sp.get("ordem") || padrao || null;
-  const dir = sp.get("dir") === "desc" ? "desc" : "asc";
+  const dir = (sp.get("ordem") ? sp.get("dir") : dirPadrao) === "desc" ? "desc" : "asc";
   return (
     <TabelaPro
       {...props}

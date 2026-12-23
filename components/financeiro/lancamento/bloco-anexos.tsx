@@ -12,7 +12,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Tabs } from "@/components/ui/tabs";
 import { tamanhoEmPalavras } from "@/lib/colaborador/documentos";
 import {
-  ACCEPT_ANEXO_RECEBER, MSG_TIPO_ANEXO_RECEBER, ROTA_RECEBER, TIPOS_ANEXO_RECEBER, erroDoArquivo, hrefAnexo, motivoAnexoRecusado, type AnexoReceberView,
+  ACCEPT_ANEXO_RECEBER, MSG_TIPO_ANEXO_RECEBER, ROTA_RECEBER, ROTA_TRANSFERENCIA, TIPOS_ANEXO_RECEBER, erroDoArquivo, hrefAnexo, motivoAnexoRecusado, type AnexoReceberView,
   type RotaContas,
 } from "@/lib/financeiro/anexos-receber";
 
@@ -53,14 +53,19 @@ export async function enviarAnexos(contaId: string, arquivos: readonly File[], r
 /** O servidor põe o nome na frente ("“x.pdf”: …"); no aviso o nome já vem antes */
 const semNome = (m: string) => String(m).replace(/^“[^”]*”:\s*/, "");
 
-/** Escolher ou arrastar PDF e imagem, mais de um. Um <label>: tocar abre o seletor do aparelho. */
-export function EscolherAnexos({ onEscolher, ocupado = false }: { onEscolher: (arquivos: File[]) => void; ocupado?: boolean }) {
+/**
+ * Escolher ou arrastar PDF e imagem, mais de um. Um <label>: tocar abre o seletor do aparelho. `um`: um arquivo só;
+ * `aceita` e `legenda`: outros tipos e limite (o manual do equipamento).
+ */
+export function EscolherAnexos({ onEscolher, ocupado = false, um = false, aceita = ACCEPT_ANEXO_RECEBER, legenda = `PDF ou imagem, até ${ROTULO_LIMITE_ANEXO} cada` }: {
+  onEscolher: (arquivos: File[]) => void; ocupado?: boolean; um?: boolean; aceita?: string; legenda?: string;
+}) {
   const [arrastando, setArrastando] = useState(false);
   const soltar = (e: DragEvent) => {
     e.preventDefault();
     setArrastando(false);
     const fs = [...(e.dataTransfer?.files ?? [])];
-    if (fs.length && !ocupado) onEscolher(fs);
+    if (fs.length && !ocupado) onEscolher(um ? fs.slice(0, 1) : fs);
   };
   return (
     <label data-escolher-anexos
@@ -70,7 +75,7 @@ export function EscolherAnexos({ onEscolher, ocupado = false }: { onEscolher: (a
         arrastando ? "border-acento bg-acento-claro" : "border-surface-border hover:border-acento/60 hover:bg-surface-alt/40",
         ocupado && "opacity-60 cursor-wait",
       )}>
-      <input type="file" multiple accept={ACCEPT_ANEXO_RECEBER} className="sr-only" disabled={ocupado} data-input-anexos
+      <input type="file" multiple={!um} accept={aceita} className="sr-only" disabled={ocupado} data-input-anexos
         // O FormField de fora limpa o erro a cada "digitação"; aqui quem decide o erro é a conferência dos arquivos
         onInput={(e) => e.stopPropagation()}
         onChange={(e) => { e.stopPropagation(); const fs = [...(e.target.files ?? [])]; e.target.value = ""; if (fs.length) onEscolher(fs); }} />
@@ -78,8 +83,8 @@ export function EscolherAnexos({ onEscolher, ocupado = false }: { onEscolher: (a
         {ocupado ? <Loader2 className="w-4 h-4 animate-spin" /> : <Paperclip className="w-4 h-4" />}
       </span>
       <span className="min-w-0 text-sm">
-        <span className="block font-medium text-ink">Arraste os arquivos aqui ou clique para escolher</span>
-        <span className="block text-xs text-ink-muted">PDF ou imagem, até {ROTULO_LIMITE_ANEXO} cada</span>
+        <span className="block font-medium text-ink">{um ? "Arraste o arquivo aqui ou clique para escolher" : "Arraste os arquivos aqui ou clique para escolher"}</span>
+        <span className="block text-xs text-ink-muted">{legenda}</span>
       </span>
     </label>
   );
@@ -175,6 +180,7 @@ export function AnexosDaConta({ contaId, onQuantidade, rota = ROTA_RECEBER }: { 
   const [erro, setErro] = useState<string | null>(null);
   const [excluidos, setExcluidos] = useState(0);
   const [removendo, setRemovendo] = useState<string | null>(null);
+  const deOnde = rota === ROTA_TRANSFERENCIA ? "da transferência" : rota === "/api/pedidos-compra" ? "desta compra" : "desta conta";
 
   useEffect(() => {
     let vivo = true;
@@ -193,7 +199,7 @@ export function AnexosDaConta({ contaId, onQuantidade, rota = ROTA_RECEBER }: { 
 
   async function remover(id: string) {
     const a = anexos?.find((x) => x.id === id);
-    if (!a || !(await confirmar({ titulo: "Remover o anexo?", mensagem: `“${a.nome}” sai desta conta e pode ser recuperado por ${DIAS_ANEXO_EXCLUIDO} dias.`, confirmarTexto: "Remover", perigo: true }))) return;
+    if (!a || !(await confirmar({ titulo: "Remover o anexo?", mensagem: `“${a.nome}” sai ${deOnde}${rota === ROTA_TRANSFERENCIA ? ". Esta ação não pode ser desfeita." : ` e pode ser recuperado por ${DIAS_ANEXO_EXCLUIDO} dias.`}`, confirmarTexto: "Remover", perigo: true }))) return;
     setRemovendo(id);
     try {
       const res = await fetch(hrefAnexo(rota, contaId, id), { method: "DELETE" });
@@ -212,7 +218,7 @@ export function AnexosDaConta({ contaId, onQuantidade, rota = ROTA_RECEBER }: { 
         ? <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando…</p>
         : <ListaAnexos itens={anexos.map((a) => ({ chave: a.id, nome: a.nome, tamanho: a.tamanho, tipo: a.tipo, href: hrefAnexo(rota, contaId, a.id) }))}
             onRemover={remover} removendo={removendo} vazio="Nenhum anexo." />}
-      <AnexosExcluidos origem={rota === ROTA_RECEBER ? "CONTA_RECEBER" : "CONTA_PAGAR"} donoId={contaId} versao={excluidos} aoRecuperar={() => void recarregar()} />
+{rota !== ROTA_TRANSFERENCIA && <AnexosExcluidos origem={rota === ROTA_RECEBER ? "CONTA_RECEBER" : rota === "/api/pedidos-compra" ? "PEDIDO_COMPRA" : "CONTA_PAGAR"} donoId={contaId} versao={excluidos} aoRecuperar={() => void recarregar()} />}
     </div>
   );
 }

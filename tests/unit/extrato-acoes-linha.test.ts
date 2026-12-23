@@ -47,7 +47,7 @@ describe("as ações da linha, na ordem do Conta Azul", () => {
     expect(v).toMatch(/l\.conciliada\s*\?\s*setConciliado\(/);
     const j = ler("components/financeiro/editar-lancamento-conciliado.tsx");
     expect(j).toContain("Desfazer a conciliação");
-    expect(j).toMatch(/JSON\.stringify\(\{ descricao: descricao\.trim\(\) \}\)/);
+    expect(j).toContain("{ descricao: descricao.trim(), antes: { descricao: l.descricao } }");
   });
 });
 

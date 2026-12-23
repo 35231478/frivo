@@ -190,7 +190,7 @@ describe.skipIf(!URL_PG)("Vendas por cliente e por vendedor (PostgreSQL real)", 
       ["2026-12-01", "Condomínio Exemplo", "FAT-2", "Ana Souza", 500, 0, 500, 500, "vencida"],
     ]);
     // O mesmo total das Vendas por cliente e da receita bruta da DRE (as entradas da competência do ano)
-    expect(r.total).toEqual({ vendas: 6, valor: 9200, recebido: 3610, aberto: 5500, vencido: 4500 });
+    expect(r.total).toEqual({ vendas: 6, bruto: 9200, desconto: 0, valor: 9200, recebido: 3610, aberto: 5500, vencido: 4500 });
     const { movimentosDoAno } = await import("@/lib/financeiro/dre-server");
     const dre = await movimentosDoAno("e1", "competencia", 2026, AGORA);
     const entradas = (juros: boolean) => Math.round(dre.filter((m) => m.tipo === "ENTRADA" && String(m.categoriaId).startsWith("encargo:") === juros).reduce((t, m) => t + m.valor * 100, 0)) / 100;
@@ -234,6 +234,76 @@ describe.skipIf(!URL_PG)("Vendas por cliente e por vendedor (PostgreSQL real)", 
     // Junho: só a fatura do Bruno
     const junho = await itensVendidosDaEmpresa("e1", { mes: "2026-06", tipo: "produto" }, AGORA);
     expect(junho.linhas.map((l) => [l.nome, l.valor])).toEqual([["Filtro de ar", 1000]]);
+  });
+
+  it("os relatórios prontos de vendas somam o mesmo que a Relação de vendas; o que fica fora aparece no aviso", async () => {
+    const { relatorioMontado, tabelaDoMontado } = await import("@/lib/relatorios/montado-server");
+    const { modeloPorId } = await import("@/lib/relatorios/modelos");
+    const admin = { id: "uA", permissoes: permissoesTotais(), role: "ADMIN" };
+    const abrir = (id: string, sp: Record<string, string> = {}, quem: any = admin) => relatorioMontado("e1", modeloPorId(id)!, sp, quem, AGORA);
+    const total = (r: any, col: string) => r.quadro.total[r.quadro.colunas.findIndex((c: any) => c.id === col)];
+    const mes = await abrir("vendas-mes");
+    expect(mes.quadro.linhas.map((l: any) => l.rotulo)).toHaveLength(6);
+    expect([total(mes, "liquido"), total(mes, "vendas")]).toEqual([9200, 6]);
+    expect(mes.quadro.grafico!.pontos.map((x: any) => x.valores[0])).toEqual([2000, 3000, 1500, 1200, 1000, 500]);
+    const vend = await abrir("vendedores-situacao");
+    expect(["liquido", "vencer", "vencido", "recebido"].map((c) => total(vend, c))).toEqual([9200, 1000, 4500, 3610]);
+    expect(vend.quadro.linhas.map((l: any) => l.rotulo)).toEqual(["Sem vendedor", "Bruno Vendas", "Ana Souza", "Carla Lima"]);
+    const serv = await abrir("servicos-detalhe"), prod = await abrir("produtos-detalhe");
+    expect([total(serv, "liquido"), total(prod, "liquido"), serv.quadro.linhas.length, prod.quadro.linhas.length]).toEqual([4625, 1375, 5, 2]);
+    expect(serv.avisos).toEqual([expect.stringMatching(/^2 vendas sem itens ficam fora: R\$\s3\.200,00\.$/)]);
+    const cs = await abrir("cliente-servico");
+    expect(total(cs, "liquido")).toBe(6000);
+    expect(cs.quadro.linhas.find((l: any) => l.rotulo === "Indústria Exemplo")!.filhas!.map((f: any) => [f.rotulo, f.celulas[f.celulas.length - 5]])).toEqual([["Filtro de ar", 1000], ["Manutenção preventiva", 2000]]);
+    const pv = await abrir("produtos-vendedor");
+    expect(pv.quadro.linhas.map((l: any) => l.rotulo).sort()).toEqual(["Bruno Vendas", "Carla Lima"]);
+    // A pílula filtra a tela e vai escrita no arquivo
+    const ana = await abrir("vendas-mes", { f_vendedor: "uA" });
+    expect(total(ana, "liquido")).toBe(1500);
+    expect(tabelaDoMontado(ana).filtros).toContain("Vendedor: Ana Souza");
+  });
+
+  it("o CMV: custo médio do estoque pela quantidade; produto sem custo no aviso; sem a permissão do custo, nada dele sai", async () => {
+    const { relatorioMontado } = await import("@/lib/relatorios/montado-server");
+    const { modeloPorId } = await import("@/lib/relatorios/modelos");
+    const total = (r: any, col: string) => r.quadro.total[r.quadro.colunas.findIndex((c: any) => c.id === col)];
+    const admin = { id: "uA", permissoes: permissoesTotais(), role: "ADMIN" };
+    const antes = await relatorioMontado("e1", modeloPorId("cmv")!, {}, admin, AGORA);
+    expect(antes.avisos).toContain("1 produto sem custo no estoque: fora do custo total.");
+    await prisma.movimentacaoEstoque.create({ data: { empresaId: "e1", produtoId: "p1", tipo: "ENTRADA", origem: "COMPRA", quantidade: 10, saldoApos: 10, custoUnitario: 80, criadoEm: dia("2026-01-05") } });
+    const r = await relatorioMontado("e1", modeloPorId("cmv")!, {}, admin, AGORA);
+    expect([total(r, "quantidade"), total(r, "custoMedio"), total(r, "custo")]).toEqual([6, 80, 480]);
+    expect(r.avisos.some((a: string) => a.includes("sem custo"))).toBe(false);
+    // Contas a receber sem o custo: a receita pedida no endereço não traz a coluna, e o CMV não abre
+    const semCusto = montarPermissoes({ financeiro: ["contasReceber"] });
+    const s = await relatorioMontado("e1", modeloPorId("cmv")!, { colunas: "custo,custoMedio,quantidade" }, { id: "uA", permissoes: semCusto, role: "OPERADOR" }, AGORA);
+    expect(JSON.stringify([s.campos, s.receita, s.quadro])).not.toMatch(/custo/i);
+    const { GET } = await import("@/app/api/financeiro/relatorios/consulta/route");
+    const { default: Pagina } = await import("@/app/(dashboard)/financeiro/relatorios/consulta/page");
+    const req = (q: string) => new NextRequest(`http://localhost/api/financeiro/relatorios/consulta?${q}`);
+    entrar(semCusto);
+    expect((await GET(req("modelo=cmv&formato=csv"))).status).toBe(403);
+    await expect(Pagina({ searchParams: Promise.resolve({ modelo: "cmv" }) })).rejects.toThrow("redirect /sem-permissao");
+    expect((await GET(req("modelo=produtos-detalhe&formato=csv"))).status).toBe(200);
+    entrar();
+    expect((await GET(req("modelo=nao-existe&formato=csv"))).status).toBe(404);
+    const csv = await GET(req("modelo=vendas-mes&formato=csv&de=2026-01-01&ate=2026-12-31"));
+    expect(csv.headers.get("content-disposition")).toContain("total-de-vendas-por-mes-2026.csv");
+    expect(await csv.text()).not.toContain("Cliente da outra");
+    for (const id of ["vendas-mes", "servicos-detalhe", "produtos-detalhe", "cliente-servico", "produtos-vendedor", "cmv", "vendedores-situacao", "compras-fornecedor", "vencimento-grafico", "categorias-situacao", "centros-situacao", "relacao-lancamentos"]) {
+      for (const f of ["pdf", "xlsx"]) expect((await GET(req(`modelo=${id}&formato=${f}`))).status, `${id} ${f}`).toBe(200);
+      expect(renderToStaticMarkup(await Pagina({ searchParams: Promise.resolve({ modelo: id }) })), id).toContain(modeloPorId(id)!.nome.replace(/&/g, "&amp;"));
+    }
+    sessao.atual = null;
+    expect((await GET(req("modelo=vendas-mes"))).status).toBe(401);
+    entrar();
+  });
+
+  it("a Relação de vendas detalhada: nota, negociação, bruto e desconto; o líquido é o valor da venda", async () => {
+    const { relacaoVendasDaEmpresa } = await import("@/lib/financeiro/vendas-relatorios-server");
+    const antes = await relacaoVendasDaEmpresa("e1", {}, {}, AGORA);
+    for (const l of antes.linhas as any[]) expect(Math.round((l.bruto - l.desconto) * 100), l.origem).toBe(Math.round(l.valor * 100));
+    expect((antes.linhas as any[]).map((l) => l.negociacao)).toEqual(["Avulsa", "Avulsa", "Orçamento", "Avulsa", "Contrato", "Contrato"]);
   });
 
   it("as páginas e o Exportar: PDF, planilha e CSV; sem o Contas a receber, 403 e sem-permissão", async () => {

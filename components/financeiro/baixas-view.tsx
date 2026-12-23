@@ -2,21 +2,24 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, HandCoins } from "lucide-react";
+import { HandCoins } from "lucide-react";
 import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
-import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import {
-  AJUDA_BAIXAS, LADOS_BAIXAS, ROTULO_LADO_BAIXAS, SUB_BAIXAS, TITULO_BAIXAS, colunasBaixas, dataBaixa, hrefBaixas, nomeDaPessoa, rotuloForma,
+  AJUDA_BAIXAS, LADOS_BAIXAS, ROTULO_LADO_BAIXAS, SUB_BAIXAS, TITULO_LADO_BAIXAS, colunasBaixas, dataBaixa, hrefBaixas, nomeDaPessoa, rotuloForma,
   type BaixaAnalise, type ColunaBaixas, type ContaBaixas, type LadoBaixas, type ValoresBaixas,
 } from "@/lib/financeiro/baixas";
 import type { PeriodoTela } from "@/lib/periodo";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { Dica } from "@/components/ui/dica";
-import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
+import { FaixaPilulas, FiltrarPeriodoPor } from "@/components/relatorios/pilulas-filtro";
+import type { Base } from "@/lib/relatorios/fontes";
+import { ROTULO_BASE } from "@/lib/relatorios/modelos";
+import { filtrosParaUrl, type FiltroMontado } from "@/lib/relatorios/montador";
+import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 
 export interface BaixasViewProps {
   periodo: PeriodoTela;
@@ -30,9 +33,11 @@ export interface BaixasViewProps {
   total: ValoresBaixas;
   porConta: ContaBaixas[];
   pagina?: { pagina: number; porPagina: number; total: number };
+  base?: Base;
+  filtros?: FiltroMontado[];
 }
 
-const valor = (v: number) => (v ? valorSemMoeda(v) : "–");
+const valor = valorSemMoeda;
 const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border";
 
 /**
@@ -41,14 +46,14 @@ const celula = "px-3 py-2 text-right tabular-nums whitespace-nowrap border-l bor
  * desconto, a tarifa e o que entrou ou saiu. O Exportar leva as duas tabelas.
  */
 export function BaixasView(p: BaixasViewProps) {
-  const contas = useQuadroRelatorio({ titulo: TITULO_BAIXAS });
-  const lista = useQuadroRelatorio({ titulo: TITULO_BAIXAS });
+  const contas = useQuadroRelatorio({ titulo: TITULO_LADO_BAIXAS[p.lado] });
+  const lista = useQuadroRelatorio({ titulo: TITULO_LADO_BAIXAS[p.lado] });
   const router = useRouter();
   const sp = useSearchParams();
   const cols = colunasBaixas(p.lado);
-  const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
+  const base = p.base ?? "baixa", filtros = p.filtros ?? [];
   const params = {
-    lado: p.lado, conta: p.conta,
+    lado: p.lado, conta: p.conta, base, filtros: filtrosParaUrl(filtros),
     mes: p.periodo.mes, de: p.periodo.de, ate: p.periodo.ate, periodo: p.periodo.tipo === "mes" || p.periodo.tipo === "intervalo" ? null : p.periodo.tipo, ref: p.periodo.ref ?? null,
   };
   const navegar = (m: Record<string, string | null>) => {
@@ -78,31 +83,21 @@ export function BaixasView(p: BaixasViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-baixas={p.lado}>
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><HandCoins className="w-5 h-5 text-ink-muted" /></div>
-          <div>
-            <TituloComEstrela id="baixas" nome={TITULO_BAIXAS}>
-              <h1 className="page-title">{TITULO_BAIXAS}</h1>
-            </TituloComEstrela>
-            <p className="text-sm text-ink-muted">{SUB_BAIXAS}</p>
-          </div>
-        </div>
-        <Link href={URL_RELATORIOS} className={botao} data-voltar-relatorios><ArrowLeft className="w-4 h-4" /> Relatórios</Link>
-      </div>
+      <CabecalhoRelatorio id={p.lado === "pagar" ? "baixas-pagar" : "baixas"} icone={<HandCoins className="w-5 h-5 text-ink-muted" />} titulo={TITULO_LADO_BAIXAS[p.lado]} sub={SUB_BAIXAS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-baixas>
-        <BarraPeriodo periodo={p.periodo} navegar={navegar} rotulo="Data da baixa" dica="O dia em que o dinheiro entrou ou saiu (o recebimento ou o pagamento informado). Estornos não entram." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo={base === "baixa" ? "Data da baixa" : ROTULO_BASE[base]} dica="O dia em que o dinheiro entrou ou saiu (o recebimento ou o pagamento informado). Estornos não entram." />
         {p.lados.length > 1 && (
           <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-alt border border-surface-border h-9" role="group" aria-label="Recebimentos ou pagamentos" data-lado-baixas>
             {LADOS_BAIXAS.filter((l) => p.lados.includes(l)).map((l) => (
-              <button key={l} type="button" onClick={() => navegar({ lado: l === "receber" ? null : l, conta: null })} aria-pressed={p.lado === l} data-lado={l}
+              <button key={l} type="button" onClick={() => navegar({ lado: l, conta: null, ...Object.fromEntries(Object.keys(filtrosParaUrl(filtros)).map((k) => [k, null])) })} aria-pressed={p.lado === l} data-lado={l}
                 className={cn("px-3 py-1 text-sm font-medium rounded-md transition-colors", p.lado === l ? "bg-white text-ink shadow-sm" : "text-ink-muted hover:text-ink")}>
                 {ROTULO_LADO_BAIXAS[l]}
               </button>
             ))}
           </div>
         )}
+        <FiltrarPeriodoPor base={base} padrao="baixa" navegar={navegar} />
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           Conta
           <select value={p.conta ?? ""} onChange={(e) => navegar({ conta: e.target.value || null })} className="h-9 w-56 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink" data-filtro-conta>
@@ -112,6 +107,8 @@ export function BaixasView(p: BaixasViewProps) {
         </label>
         <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefBaixas(params, f)} /></div>
       </div>
+
+      <FaixaPilulas filtros={filtros} navegar={navegar} />
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-baixas>
         {cards.map((c) => (
@@ -175,6 +172,8 @@ export function BaixasView(p: BaixasViewProps) {
                   <tr>
                     <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-24">Data</th>
                     <th className="text-left font-semibold px-3 py-2 min-w-[220px]">{nomeDaPessoa(p.lado)} e descrição</th>
+                    <th className="text-left font-semibold px-3 py-2 min-w-[150px]">Categoria</th>
+                    <th className="text-left font-semibold px-3 py-2 min-w-[140px]">Centro de custo</th>
                     <th className="text-left font-semibold px-3 py-2 whitespace-nowrap">Conta</th>
                     <th className="text-left font-semibold px-3 py-2">Forma</th>
                     {cols.map((c) => <th key={c.chave} className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">{c.titulo}</th>)}
@@ -190,6 +189,8 @@ export function BaixasView(p: BaixasViewProps) {
                           : <span className="font-medium text-ink">{b.nome}</span>}
                         <span className="block text-xs text-ink-muted max-sm:line-clamp-2 sm:truncate max-w-[18rem]">{b.descricao}</span>
                       </td>
+                      <td className="px-3 py-2 text-ink-muted">{b.categoria || "–"}</td>
+                      <td className="px-3 py-2 text-ink-muted">{b.centro || "–"}</td>
                       <td className="px-3 py-2 text-ink-muted whitespace-nowrap">{b.contaNome}</td>
                       <td className="px-3 py-2 text-ink-muted whitespace-nowrap">{rotuloForma(b.forma) || "–"}</td>
                       <Valores v={b} />
@@ -197,7 +198,7 @@ export function BaixasView(p: BaixasViewProps) {
                   ))}
                   <tr className="bg-surface-alt/40 font-semibold" data-baixa="total">
                     <td className="sticky left-0 z-10 bg-surface-alt px-3 py-2 text-ink max-sm:text-xs" colSpan={1}>Total</td>
-                    <td className="px-3 py-2 text-ink-muted font-normal" colSpan={3}>{p.total.quantidade.toLocaleString("pt-BR")} {p.total.quantidade === 1 ? "baixa" : "baixas"}</td>
+                    <td className="px-3 py-2 text-ink-muted font-normal" colSpan={5}>{p.total.quantidade.toLocaleString("pt-BR")} {p.total.quantidade === 1 ? "baixa" : "baixas"}</td>
                     <Valores v={p.total} forte />
                   </tr>
                 </tbody>

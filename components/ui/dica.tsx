@@ -36,11 +36,13 @@ const ESPACO_MINIMO = 140;
  * (depois de um instante, para a dica não piscar ao correr o mouse pela lista) e no foco do teclado dentro do
  * conteúdo; fecha ao sair, no blur e no Esc. O elemento filho ganha o `aria-describedby` do balão.
  */
-export function Dica({ texto, rotulo, className, lado = "centro", children }: {
+export function Dica({ texto, rotulo, className, lado = "centro", nome, children }: {
   texto: ReactNode;
   /** Do que a dica fala (ex.: "CNAE"): vira o nome acessível do botão */
   rotulo?: string;
   className?: string;
+  /** Um nome à vista ao lado do ⓘ (ex.: "Ajuda rápida", no título da Nova receita, como no Conta Azul) */
+  nome?: string;
   /** Alinhamento preferido do balão em relação ao ícone (é ajustado para caber na tela) */
   lado?: "centro" | "direita" | "esquerda";
   /** O conteúdo que mostra a dica ao passar o mouse (no lugar do ⓘ). Um elemento só: ele recebe o aria-describedby */
@@ -174,7 +176,7 @@ export function Dica({ texto, rotulo, className, lado = "centro", children }: {
         // A regra fica no globals.css (`.alvo-dica`): a variante arbitrária punha um "@" no HTML
         className="alvo-dica p-0.5 rounded-full text-ink-subtle hover:text-acento focus:outline-none focus-visible:ring-2 focus-visible:ring-acento/40 relative before:absolute before:content-['']"
       >
-        <Info className="w-3.5 h-3.5" aria-hidden />
+        {nome ? <span className="inline-flex items-center gap-1 px-1 text-sm font-medium text-acento whitespace-nowrap"><Info className="w-4 h-4" aria-hidden /><span className="hidden sm:inline" data-dica-nome>{nome}</span></span> : <Info className="w-3.5 h-3.5" aria-hidden />}
       </button>
       {balaoNoPortal}
     </span>

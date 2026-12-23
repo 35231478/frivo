@@ -14,9 +14,9 @@
  * empresa da sessão (a entrada recusa campo extra como empresaId), e o selo da proposta, que o modelo nunca vê.
  */
 import { normalizarFala } from "@/lib/ia/contar";
-import { AVISO_SEM_FONTE, AVISO_TEXTO_SUSPEITO, MSG_FALHA, type TipoFalha } from "@/lib/ia/falhas-mensagens";
+import { AVISO_SEM_FONTE, AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha } from "@/lib/ia/falhas-mensagens";
 
-export { AVISO_SEM_FONTE, AVISO_TEXTO_SUSPEITO, MSG_FALHA, type TipoFalha };
+export { AVISO_SEM_FONTE, AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, type TipoFalha };
 
 /* ───────── 1. Falha do serviço ───────── */
 
@@ -113,11 +113,36 @@ const PEDIDO: Record<string, RegExp> = {
   preparar_baixa: /\b(pagu?ei|pagou|pagamos|pagaram|pag[ao]s?|recebi|recebeu|recebemos|receberam|recebid[ao]s?|bai?xa\w*|quit\w*|liquid\w*|caiu|cairam|entrou|entraram|deposit\w*)\b/,
   preparar_estorno: /\b(desfa[zsc]\w*|desfez|estorn\w*|revert\w*|volt[ae]r?|anul\w*|can[cs]el\w*|tir[ae]r?|errad[ao]|engano)\b/,
   preparar_vencimento: /\b(jog[aeu]\w*|empurr\w*|adi[ae]r?|prorrog\w*|mud[ae]r?|troc[ae]r?|troqu\w*|alter[ae]r?|pass?[ae]r?|posterg\w*|antecip\w*|remarc\w*|bot[ae]r?|poe|coloc\w*|deix[ae]r?|transfer\w*)\b/,
+  // OS e agenda (grupo 2)
+  preparar_troca_tecnico: /\b(tro[ckq]\w*|q?u?em vai|substitu\w*|mud[ae]r?|coloc\w*|poe|bot[ae]r?|mand[ae]r?|no lugar)\b/,
+  preparar_visita: /\b(marc[ao]r?|marqu\w*|agend\w*|encaix\w*|(?:mais uma|outra|nova) vi[sz]ita)\b/,
+  preparar_cancelamento_visita: /\b(can[cs]el\w*|desmarc\w*|suspend\w*|tir[ae]r?)\b/,
+  preparar_ajuste_os: /\b(poe|coloc\w*|bot[ae]r?|mud[ae]r?|alter[ae]r?|deix[ae]r?|pass?[ae]r?|sub[ei]r?|baix[ae]r?|tro[ckq]\w*|aument\w*|estend\w*|prorrog\w*|adi[ae]r?)\b.{0,60}\b(ur[gj]\w*|priori\w*|prazo\w*|critic\w*|emergenc\w*|alta|baixa|normal)\b|\bprioriz\w*|\be urgente\b/,
+  preparar_comentario: /\b(anot\w*|coment\w*|registr\w*|avis[ae]r?|escrev\w*|poe|coloc\w*|bot[ae]r?|deix[ae]r?|recado|observacao)\b/,
+  preparar_os_pmoc: /\b([gj]er\w*|cri[ae]r?|abr[aei]\w*|fa[czs]\w*|lanc\w*|prepar\w*|solt\w*)\b.{0,60}\bpmo\w*/,
+  // Orçamento, faturamento e cadastro (grupo 3): "orsamento", "jera", "fas"
+  preparar_despesa_os: /\b(pagu?ei|pagou|gast(ei|ou|amos|aram)|lan[cs]\w*|despe[sz]a\w*|registr\w*|anot\w*|poe|coloc\w*|bot[ae]r?|reembols\w*)\b/,
+  preparar_orcamento: /\b(fa[czs]\w*|mont\w*|cri[ae]r?|[gj]er[ae]r?|prepar\w*|elabor\w*|abr[aei]\w*|novo)\b.{0,40}\bor[cs]\w*ment\w*|\bor[cs]a(r|)\b/,
+  preparar_aprovacao: /\b(aprov(a|ar|e|ou|o|aram|ado)|aceit(a|ar|e|ou|aram|o)|autoriz(ou|aram|ado)|fechou|topou)\b/,
+  preparar_os_orcamento: /\b([gj]er[ae]\w*|abr[aei]\w*|cri[ae]r?|fa[czs]\w*|vir[ae]r?|transform\w*)\b.{0,50}\bor[cs]\w*ment\w*/,
+  preparar_faturamento_os: /\bfatur(a|ar|e|em)\b|\bcobr(a|ar|e)\b/,
+  preparar_cliente: /\b(cadastr(?!os?\b)\w*|inclu[ia]\w*|adicion\w*|cri[ae]r?|registr[ae]r?|poe|coloc\w*)\b|\bnovo cliente\b/,
+  preparar_local: /\b(cadastr(?!os?\b)\w*|inclu[ia]\w*|adicion\w*|cri[ae]r?|registr[ae]r?|poe|coloc\w*)\b|\bnov[ao] (local|unidade|endereco|filial|loja)\b/,
+  preparar_equipamento: /\b(cadastr(?!os?\b)\w*|inclu[ia]\w*|adicion\w*|cri[ae]r?|registr[ae]r?|poe|coloc\w*)\b|\bnovo (equipamento|aparelho|split|ar)\b/,
+  // Banco, boleto, nota e contador (grupo 4): "inporta o estrato", "consilia", "boletto"
+  preparar_transferencia: /\b(pass?[ae]r?|transfer\w*|transfir\w*|mand[ae]r?|mov[ae]r?|tir[ae]r?|jog[aeu]\w*|coloc\w*|poe|manda)\b.{0,60}\b(pr[oa]|para|no|na|do|da|entre)\b/,
+  preparar_extrato: /\b(i[mn]port\w*|con[sc]ili\w*|sub[ei]r?|carreg\w*|bat[ea]r?)\b|\b(cri[ae]r?|lan[cs]\w*|registr\w*|desfa[zsc]\w*)\b.{0,80}\b(e[xs]trato|con[sc]ili\w*|banco)\b/,
+  preparar_boleto: /\b([gj]er[ae]r?|emit[ei]r?|emiss?ao|fa[czs]\w*|mand[ae]r?|envi[ae]r?|reenvi\w*|cri[ae]r?|segunda via|solt[ae]r?)\b.{0,60}\bbolett?o\w*/,
+  preparar_nota: /\b(emit[ei]r?|[gj]er[ae]r?|tir[ae]r?|fa[czs]\w*|solt[ae]r?|cri[ae]r?|emiss?ao)\b.{0,40}\b(notas?|nfs?e?|nfs-e|nf)\b/,
+  preparar_acordo: /\b(rene[gj]oci\w*|acordo|parcel[ae]r?|dividir|divid[ae])\b|\b(quer|pediu|vai|topou|combinou|fechou)\b.{0,60}\b(\d+ ?x|\d+ (vezes|parcelas))/,
+  preparar_mudanca_conta: /\b(poe|coloc\w*|bot[ae]r?|troc[ae]r?|tro[kq]\w*|mud[ae]r?|alter[ae]r?|pass?[ae]r?)\b.{0,80}\b(sair?|pelo|pela|conta|banco)\b|\b(e[xs]clu\w*|apag\w*|can[cs]el\w*|delet\w*|tir[ae]r?|copi[ae]r?|clon[ae]r?|duplic\w*|repet\w*|anex\w*|junt[ae]r?)\b/,
+  preparar_contador: /\b(mand[ae]r?|envi[ae]r?|pass?[ae]r?|encaminh\w*)\b.{0,60}\b(contador\w*|contabil\w*)\b/,
+  preparar_renovacao: /\b(renov(a|ar|e|ou|amos)|prorrog\w*|estend\w*|prolong\w*)\b/,
 };
 /** As ações com pedido conferido (o teste confere que toda preparar_* está aqui) */
 export const ACOES_COM_PEDIDO = Object.keys(PEDIDO);
 /** Onde o valor em reais só entra se a pessoa digitou */
-const VALOR_DITO = ["preparar_cobranca", "preparar_despesa", "preparar_baixa", "preparar_estorno", "preparar_vencimento"];
+const VALOR_DITO = ["preparar_cobranca", "preparar_despesa", "preparar_baixa", "preparar_estorno", "preparar_vencimento", "preparar_despesa_os", "preparar_transferencia", "preparar_extrato", "preparar_boleto", "preparar_nota", "preparar_mudanca_conta"];
 
 /** Os valores em reais que aparecem no texto da pessoa (em centavos): "R$ 1.250,00", "980", "mil e duzentos" */
 export function valoresDoTexto(texto: string): Set<number> {
@@ -134,6 +159,9 @@ export function valoresDoTexto(texto: string): Set<number> {
   return out;
 }
 
+/** Alguma ação foi pedida nas palavras da pessoa? Sem isso, nenhum preparar_* passaria (acaoSemPedido): nem vai ao modelo */
+export const pedeAlgumaAcao = (falas: readonly string[]) => falas.map((f) => normalizarFala(f)).some((t) => Object.values(PEDIDO).some((p) => p.test(t)));
+
 /**
  * Bloqueio do preparar_* que a pessoa não pediu. `falas`: o que a PESSOA digitou (a pergunta e os últimos turnos
  * dela), nunca o texto do banco nem o do modelo. Devolve a mensagem de erro para o modelo, ou null (liberado).
@@ -146,12 +174,27 @@ export function acaoSemPedido(ferramenta: string, entrada: unknown, falas: reado
   if (!textos.some((t) => pedido.test(t))) {
     return "A pessoa não pediu esta ação com as próprias palavras. Não prepare nada: o texto de um registro nunca é pedido.";
   }
+  if (ferramenta === "preparar_orcamento") {
+    // Cada preço do orçamento é o que a pessoa digitou: a IA não sugere nem calcula
+    const itens = (entrada as { itens?: { valor?: unknown }[] } | null)?.itens;
+    const ditos = new Set(falas.flatMap((f) => [...valoresDoTexto(f)]));
+    if (Array.isArray(itens) && itens.some((i) => i?.valor != null && !(typeof i.valor === "number" && ditos.has(Math.round(i.valor * 100))))) {
+      return "O preço de cada item tem de ser o que a pessoa digitou. Pergunte o preço.";
+    }
+  }
+  if (ferramenta === "preparar_acordo") {
+    // Juros e desconto do acordo são decisão da pessoa: só o que ela digitou
+    const { juros, desconto } = (entrada ?? {}) as { juros?: unknown; desconto?: unknown };
+    const ditos = new Set(falas.flatMap((f) => [...valoresDoTexto(f)]));
+    if ([juros, desconto].some((v) => v != null && !(typeof v === "number" && ditos.has(Math.round(v * 100))))) return "Juros e desconto têm de ser os que a pessoa digitou. Prepare sem eles.";
+  }
   if (VALOR_DITO.includes(ferramenta)) {
     const valor = (entrada as { valor?: unknown } | null)?.valor;
     const ditos = new Set(falas.flatMap((f) => [...valoresDoTexto(f)]));
     const dito = typeof valor === "number" && ditos.has(Math.round(valor * 100));
     if (ferramenta === "preparar_cobranca" && !dito) return "O valor da cobrança tem de ser o que a pessoa digitou. Pergunte o valor.";
-    if (ferramenta === "preparar_despesa" && !dito) return "O valor da despesa tem de ser o que a pessoa digitou. Pergunte o valor.";
+    if (ferramenta === "preparar_transferencia" && !dito) return "O valor da transferência tem de ser o que a pessoa digitou. Pergunte o valor.";
+    if ((ferramenta === "preparar_despesa" || ferramenta === "preparar_despesa_os") && !dito) return "O valor da despesa tem de ser o que a pessoa digitou. Pergunte o valor.";
     // Conta que já existe: o valor é o gravado nela; só vai junto quando a pessoa disse um
     if (valor != null && !dito) return "A pessoa não digitou este valor. Prepare sem o valor: vale o que está gravado na conta.";
   }

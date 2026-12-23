@@ -7,6 +7,7 @@
  * só muda aqui, junto com o lançamento — então saldo = soma do razão, sempre.
  */
 import { Prisma } from "@prisma/client";
+import { JANELA_ESTOQUE_MS, msgRepetida } from "@/lib/ao-mesmo-tempo/repetida";
 import { prisma } from "@/lib/prisma";
 import { ErroRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -18,6 +19,8 @@ import { custosMedios } from "@/lib/estoque/custo";
 
 /** Regra de negócio recusada (vira 400 na API). */
 export class ErroEstoque extends Error {}
+/** A mesma entrada ou saída já lançada há instantes (a tela pergunta se é para lançar outra) */
+export class ErroEstoqueRepetido extends ErroEstoque {}
 
 export interface Movimentar {
   empresaId: string;
@@ -32,13 +35,20 @@ export interface Movimentar {
   refId?: string | null;
   /** Sobrescreve a origem padrão da operação (ex.: ENTRADA vinda de inventário inicial) */
   origem?: OrigemMov;
-  /** De onde saiu/entrou (ex.: o veículo do técnico no uso em campo) — coluna local_id do razão */
+  /**
+   * Onde entrou ou saiu (local_id do razão): um local de estoque ou um veículo. Sem o campo, vale o local padrão da
+   * empresa; `null` é o principal (lib/estoque/locais). Quem chama confere se o local é da empresa.
+   */
   localId?: string | null;
   /**
    * Lacunas de Compras e Estoque: recusa a saída que deixaria o saldo negativo (Configurações › Preferências ›
    * "Bloquear saída sem estoque", lida por quem chama em lib/estoque/bloqueio). Sem isto, o negativo passa com aviso.
    */
   bloquearNegativo?: boolean;
+  /** Quando aconteceu (sem ela, agora). Data passada entra no lugar dela no razão, e os saldos dos lançamentos seguintes acompanham */
+  data?: Date | null;
+  /** Lançamento da tela: a mesma entrada ou saída chegando quase junto é recusada com quem lançou e a hora */
+  conferirRepetida?: boolean;
 }
 
 export interface Movimentado {
@@ -96,6 +106,16 @@ async function lancarNaTransacao(tx: Prisma.TransactionClient, m: Movimentar): P
   if (m.operacao === "AJUSTE" && delta === 0) throw new ErroEstoque("O saldo já é esse — não há o que ajustar.");
   // Sem saldo, não há o que valorizar: a próxima entrada com custo já recomeça o custo médio
   if (m.operacao === "CUSTO_MEDIO" && !(saldoAtual > 0)) throw new ErroEstoque("Sem saldo, o custo médio recomeça na próxima entrada com custo.");
+  if (m.conferirRepetida && (m.operacao === "ENTRADA" || m.operacao === "SAIDA")) {
+    const igual = await tx.movimentacaoEstoque.findFirst({
+      where: {
+        empresaId: m.empresaId, produtoId: m.produtoId, tipo, origem: m.origem ?? origem, quantidade: delta, refId: null, localId: m.localId ?? null,
+        criadoEm: { gte: new Date(Date.now() - JANELA_ESTOQUE_MS) },
+      },
+      orderBy: { criadoEm: "desc" }, select: { criadoEm: true, usuario: { select: { nome: true } } },
+    });
+    if (igual) throw new ErroEstoqueRepetido(msgRepetida(`${m.operacao === "ENTRADA" ? "Entrada" : "Saída"} de ${formatarQtd(Math.abs(delta))} ${atual.unidade}`, igual.usuario?.nome, igual.criadoEm));
+  }
   if (m.bloquearNegativo && delta < 0 && arred(saldoAtual + delta) < 0)
     throw new ErroEstoque(`Saldo insuficiente: há ${formatarQtd(saldoAtual)} ${atual.unidade} e a saída é de ${formatarQtd(-delta)} ${atual.unidade}. A empresa bloqueia saída sem estoque.`);
 
@@ -104,21 +124,42 @@ async function lancarNaTransacao(tx: Prisma.TransactionClient, m: Movimentar): P
     data: { saldo: { increment: delta } },
     select: { saldo: true },
   });
-  const saldoApos = arred(Number(novo.saldo));
+  const localId = m.localId === undefined ? await localPadraoGravado(tx, m.empresaId) : m.localId;
+  const saldoApos = m.data ? await encaixarNaData(tx, m.empresaId, m.produtoId, m.data, delta, arred(Number(novo.saldo))) : arred(Number(novo.saldo));
   const mov = await tx.movimentacaoEstoque.create({
     data: {
       empresaId: m.empresaId, produtoId: m.produtoId, tipo, origem: m.origem ?? origem,
       quantidade: delta, saldoApos,
       custoUnitario: m.custoUnitario ?? null, refId: m.refId ?? null,
-      observacao: m.observacao?.trim() || null, usuarioId: m.usuarioId ?? null, localId: m.localId ?? null,
+      observacao: m.observacao?.trim() || null, usuarioId: m.usuarioId ?? null, localId,
+      ...(m.data && { data: m.data }),
     },
     select: { id: true },
   });
   return {
     movimentacao: { id: mov.id, tipo, origem: m.origem ?? origem, quantidade: delta, saldoApos },
-    saldo: saldoApos,
-    aviso: avisoSaldo(saldoApos, atual.unidade),
+    saldo: arred(Number(novo.saldo)),
+    aviso: avisoSaldo(arred(Number(novo.saldo)), atual.unidade),
   };
+}
+
+/** O local padrão, como o razão grava: vazio quando ele é o principal (ou a empresa ainda não tem locais) */
+async function localPadraoGravado(tx: Prisma.TransactionClient, empresaId: string): Promise<string | null> {
+  const l = await tx.localEstoque.findFirst({ where: { empresaId, padrao: true, principal: false, ativo: true }, select: { id: true } });
+  return l?.id ?? null;
+}
+
+/**
+ * O lançamento com data passada: o saldo depois dele é o do último lançamento até aquela data mais o que ele trouxe, e o
+ * saldo depois de cada lançamento seguinte anda junto. Assim o extrato, a contagem e o custo médio, que leem pela data,
+ * continuam batendo com o saldo do produto (a linha do produto já está travada por quem chama).
+ */
+async function encaixarNaData(tx: Prisma.TransactionClient, empresaId: string, produtoId: string, data: Date, delta: number, saldoAtual: number): Promise<number> {
+  const depois = { empresaId, produtoId, data: { gt: data } };
+  const { _sum, _count } = await tx.movimentacaoEstoque.aggregate({ where: depois, _sum: { quantidade: true }, _count: { _all: true } });
+  if (!_count._all) return saldoAtual;
+  await tx.movimentacaoEstoque.updateMany({ where: depois, data: { saldoApos: { increment: delta } } });
+  return arred(saldoAtual - Number(_sum.quantidade ?? 0));
 }
 
 /* ───────── Lista ───────── */
@@ -244,7 +285,7 @@ const SELECT_LINHA = {
  * A lista da tela Estoque (paginada). `comCusto` (quem pode ver custo — lib/estoque/custo-acesso ›
  * usuarioVeCustoDeCompra) acrescenta o custo médio de cada linha, calculado em lote para a página inteira.
  */
-export async function listarEstoque(empresaId: string, sp: ParamsUrl, opcoes: { comCusto?: boolean } = {}) {
+export async function listarEstoque(empresaId: string, sp: ParamsUrl, opcoes: { comCusto?: boolean; /** Todos de uma vez (o Exportar) */ todos?: boolean } = {}) {
   const busca = um(sp.busca), inativos = um(sp.inativos), sit = um(sp.situacao), uso = um(sp.uso), abaPedida = um(sp.aba);
   const situacao = (Object.prototype.hasOwnProperty.call(FILTROS_SITUACAO, sit) ? sit : "") as FiltroSituacao | "";
   const aba: AbaEstoque = ehAbaEstoque(abaPedida) ? abaPedida : "todos";
@@ -266,7 +307,7 @@ export async function listarEstoque(empresaId: string, sp: ParamsUrl, opcoes: { 
   const total = ids.length;
   const pagina = paginaValida(pedida, porPagina, total);
   const { skip, take } = janela(pagina, porPagina);
-  const daPagina = ids.slice(skip, skip + take);
+  const daPagina = opcoes.todos ? ids : ids.slice(skip, skip + take);
   let itens = daPagina.length
     ? (await prisma.produto.findMany({ where: { id: { in: daPagina }, empresaId }, select: SELECT_LINHA, orderBy })).map((p) => ({ ...linha(p), reservado: reservados.get(p.id) ?? 0 }))
     : [];

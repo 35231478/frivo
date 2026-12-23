@@ -5,6 +5,7 @@ import { pode } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
 import { arquivoDreCentros, tabelaDreCentros } from "@/lib/financeiro/dre-centros";
 import { dreCentrosDaEmpresa } from "@/lib/financeiro/dre-centros-server";
+import { filtrosEmTexto } from "@/lib/relatorios/montador";
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
 
@@ -26,6 +27,6 @@ export async function GET(req: NextRequest) {
     dreCentrosDaEmpresa(u.empresaId, sp, agora),
     prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, logo: true } }),
   ]);
-  const tabela = tabelaDreCentros(d, { rotuloPeriodo: d.periodo.rotulo, arquivo: arquivoDreCentros(d.periodo.dias ?? null, d.periodo.mes) });
+  const tabela = tabelaDreCentros(d, { rotuloPeriodo: d.periodo.rotulo, arquivo: arquivoDreCentros(d.periodo.dias ?? null, d.periodo.mes, d.base), base: d.base, filtros: filtrosEmTexto(d.filtros) });
   return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora, quem: u });
 }

@@ -20,6 +20,8 @@ import { copiaDoOrcamento } from "@/lib/orcamentos/copia";
 import { tituloDoFormulario } from "@/lib/orcamentos/venda";
 import { vendaParaOFormulario } from "@/lib/orcamentos/venda-server";
 import { chaveHojeBR } from "@/lib/fuso";
+import { NovaVendaOuContrato } from "@/components/contratos/nova-venda-contrato";
+import { dadosDoNovoContrato } from "@/lib/contratos/novo-server";
 
 /** ?venda=avulsa|recorrente abre como venda: o título da aba também (lib/orcamentos/venda) */
 const tipoPedido = (venda?: string) => (venda === "avulsa" ? "AVULSA" as const : venda === "recorrente" ? "RECORRENTE" as const : undefined);
@@ -30,11 +32,13 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 export default async function NovoOrcamentoPage({
   searchParams,
 }: {
-  searchParams: Promise<{ clienteId?: string; osId?: string; conversa?: string; ocorrencias?: string; retornoId?: string; copiarDe?: string; venda?: string }>;
+  searchParams: Promise<{ clienteId?: string; osId?: string; conversa?: string; ocorrencias?: string; retornoId?: string; copiarDe?: string; venda?: string; item?: string }>;
 }) {
-  const { clienteId: clientePedido, osId, conversa, ocorrencias: idsOcorrencias, retornoId, copiarDe, venda } = await searchParams;
+  const { clienteId: clientePedido, osId, conversa, ocorrencias: idsOcorrencias, retornoId, copiarDe, venda, item } = await searchParams;
   // "Vender" na lista de clientes (como a Nova venda do Conta Azul): ?venda=avulsa abre com Venda avulsa marcada
   const vendaInicial = tipoPedido(venda);
+  // Nova venda de produto / de serviço (o menu da lista)
+  const itemInicial = item === "produto" ? "PRODUTO" as const : "SERVICO" as const;
   const session = await exigirModuloNaPagina("orcamentos"); // Loja de Módulos: desligado, redireciona e explica
   // Sem permissão de criar: volta para a lista (o botão "Novo orçamento" já fica oculto; a API também recusa)
   if (!pode(session.user.permissoes, "orcamentos", "criar", session.user.role)) redirect("/orcamentos");
@@ -90,9 +94,14 @@ export default async function NovoOrcamentoPage({
     const destinatarioInicial = dados.destinatarioInicial && retorno.unidadeId ? { ...dados.destinatarioInicial, unidadeId: retorno.unidadeId } : dados.destinatarioInicial;
     return (
       <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}>
-        <OrcamentoForm mode="novo" venda={dadosVenda} vendaInicial={vendaInicial} {...dados} destinatarioInicial={destinatarioInicial} descricaoInicial={retorno.descricao} retornoProgramado={{ id: retorno.id, rotulo: retorno.rotulo }} />
+        <OrcamentoForm mode="novo" venda={dadosVenda} vendaInicial={vendaInicial} itemInicial={itemInicial} {...dados} destinatarioInicial={destinatarioInicial} descricaoInicial={retorno.descricao} retornoProgramado={{ id: retorno.id, rotulo: retorno.rotulo }} />
       </ProtegerSaida>
     );
   }
-  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><OrcamentoForm mode="novo" venda={dadosVenda} vendaInicial={vendaInicial} conversaWhatsapp={conversaWhatsapp} {...dados} /></ProtegerSaida>;
+  // Venda recorrente = o contrato, no mesmo formulário (components/contratos/nova-venda-contrato). Fora da conversa, da OS e
+  // das ocorrências: nelas o que nasce fica ligado ao orçamento
+  const soVenda = !conversaWhatsapp && !osVisivel && !ocorrencias && pode(session.user.permissoes, "contratos", "criar", session.user.role)
+    && empresaTemModulo(await modulosDesligados(empresaId), "contratos");
+  const contrato = soVenda ? await dadosDoNovoContrato(session.user) : null;
+  return <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><NovaVendaOuContrato mode="novo" venda={dadosVenda} vendaInicial={vendaInicial} itemInicial={itemInicial} conversaWhatsapp={conversaWhatsapp} contrato={contrato} {...dados} /></ProtegerSaida>;
 }

@@ -11,6 +11,7 @@ import path from "node:path";
 
 const URL = process.env.PG_TESTE_URL;
 const ARQUIVO = path.resolve(__dirname, "../../prisma/sql/2027-06-30_agendador_relatorios.sql");
+const ARQUIVO_2 = path.resolve(__dirname, "../../prisma/sql/2027-07-07_agendador_periodo_recorrencia.sql");
 const SCHEMA = `teste_sql_agendador_${process.pid}`;
 
 function psql(args: string[]) {
@@ -31,6 +32,16 @@ describe("SQL do agendador: só aditivo", () => {
     expect(texto).not.toMatch(/\b(DROP|DELETE|UPDATE|TRUNCATE|RENAME)\b/i);
     expect([...texto.matchAll(/CREATE TABLE IF NOT EXISTS "(\w+)"/g)].map((m) => m[1])).toEqual(["agendamentos_relatorio", "agendamento_relatorio_envios"]);
     expect([...texto.matchAll(/ALTER TABLE "(\w+)"/g)].map((m) => m[1])).toEqual(["agendamentos_relatorio", "agendamento_relatorio_envios"]);
+  });
+});
+
+describe("SQL do período por relatório e da recorrência: só aditivo", () => {
+  it("só colunas novas em agendamentos_relatorio, repetível", () => {
+    const texto = readFileSync(ARQUIVO_2, "utf8").replace(/--.*$/gm, "");
+    expect(texto).not.toMatch(/\b(DROP|DELETE|UPDATE|TRUNCATE|RENAME|TYPE)\b/i);
+    const linhas = texto.split("\n").filter((l) => l.trim() && !/^(BEGIN|COMMIT);$/.test(l.trim()));
+    for (const l of linhas) expect(l).toMatch(/^ALTER TABLE "agendamentos_relatorio" ADD COLUMN IF NOT EXISTS /);
+    expect(linhas).toHaveLength(8);
   });
 });
 

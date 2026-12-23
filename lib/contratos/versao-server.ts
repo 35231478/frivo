@@ -8,8 +8,6 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
-export const MSG_CONTRATO_MUDOU = "O contrato foi alterado por outra pessoa enquanto estava aberto. Recarregue para ver a versão atual.";
-
 /** Fora da conta: o que muda por outro caminho e o formulário não regrava */
 const FORA = new Set(["atualizadoEm", "criadoEm", "status", "vendedorId", "reajusteAdiadoAte", "materiaisCampoDesde", "documento", "tabelaPrecoId", "valorTotal"]);
 

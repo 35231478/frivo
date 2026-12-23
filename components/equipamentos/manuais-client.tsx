@@ -1,18 +1,20 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { BookOpen, FileSpreadsheet, FileText, Loader2, Trash2, Upload } from "lucide-react";
+import { AndamentoDoManual, useEnvioDeManual } from "@/components/equipamentos/envio-manual";
+import { EscolherAnexos, ListaAnexos } from "@/components/financeiro/lancamento/bloco-anexos";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
-import { cn, formatarData } from "@/lib/utils";
-import { formatarUsd } from "@/lib/ia/uso";
-import { hrefDaFonte } from "@/lib/manuais/regras";
+import { formatarData } from "@/lib/utils";
+import { MSG, hrefDaFonte } from "@/lib/manuais/regras";
 import type { ManualNaLista } from "@/lib/manuais/servidor";
 
 /**
  * Frivo IA › Equipamentos › Manuais (o servidor carrega; aqui o envio e a lista). O envio leva marca, modelo (vazio =
- * todos os modelos da marca) e o arquivo; o PDF é lido na hora e a lista mostra o custo de cada leitura.
+ * todos os modelos da marca) e o arquivo, com a barra de andamento; o PDF é lido na hora. O custo da leitura não aparece
+ * aqui: é do painel do dono do Frivo.
  */
 const AJUDA = "O técnico consulta no app, dentro do equipamento, pelo código do erro ou pelo assunto. A resposta sai só destes arquivos, com o documento e a página. Tabela em CSV: colunas código e descrição; causa, solução, marca e modelo são opcionais.";
 
@@ -28,34 +30,21 @@ export function ManuaisClient({ inicial, podeEnviar, podeExcluir }: { inicial: M
   const [marca, setMarca] = useState("");
   const [modelo, setModelo] = useState("");
   const [arquivo, setArquivo] = useState<File | null>(null);
-  const [enviando, setEnviando] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
-  const entrada = useRef<HTMLInputElement>(null);
-  const custoTotal = manuais.reduce((s, m) => s + m.custoUsd, 0);
-
-  async function enviar(ev: React.FormEvent) {
-    ev.preventDefault();
-    if (!arquivo) { setErro("Escolha o arquivo do manual."); return; }
-    if (!marca.trim()) { setErro("Informe a marca."); return; }
-    setEnviando(true); setErro(null);
-    const form = new FormData();
-    form.set("marca", marca); form.set("modelo", modelo); form.set("arquivo", arquivo);
-    try {
-      const r = await fetch("/api/manuais", { method: "POST", body: form });
-      const d = await r.json().catch(() => null);
-      if (!r.ok) { setErro(d?.erro ?? "Manual não gravado. Tente de novo."); return; }
-      const novos: ManualNaLista[] = d.manuais ?? [];
-      setManuais((m) => [...novos, ...m.filter((x) => !novos.some((n) => n.id === x.id))]);
-      const n = novos[0];
-      const custo = novos.reduce((s, x) => s + x.custoUsd, 0);
-      toast(n?.tipo === "PDF"
-        ? `Manual guardado: ${n.paginas} páginas, ${n.codigos} códigos. Leitura: ${formatarUsd(custo)}.`
+  const envio = useEnvioDeManual(({ manuais: novos, repetido }) => {
+    setManuais((m) => [...novos, ...m.filter((x) => !novos.some((n) => n.id === x.id))]);
+    const n = novos[0];
+    toast(repetido ? `${n.nome} já estava na lista.`
+      : n?.tipo === "PDF" ? `Manual guardado: ${n.paginas} páginas, ${n.codigos} códigos.`
         : `Tabela guardada: ${novos.reduce((s, x) => s + x.codigos, 0)} códigos.`);
-      setArquivo(null); setModelo("");
-      if (entrada.current) entrada.current.value = "";
-    } catch {
-      setErro("Sem conexão com o servidor. Tente de novo.");
-    } finally { setEnviando(false); }
+    setArquivo(null); setModelo("");
+  });
+  const { enviando } = envio;
+
+  function enviar(ev: React.FormEvent) {
+    ev.preventDefault();
+    if (!marca.trim()) { envio.avisar(MSG.marca); return; }
+    if (!arquivo) { envio.avisar(MSG.escolha); return; }
+    void envio.enviar(arquivo, marca, modelo);
   }
 
   async function excluir(m: ManualNaLista) {
@@ -73,7 +62,7 @@ export function ManuaisClient({ inicial, podeEnviar, podeExcluir }: { inicial: M
 
       {podeEnviar && (
         <form onSubmit={enviar} className="bg-white rounded-card border border-surface-border p-4 space-y-3" data-manuais-envio>
-          <div className="grid gap-3 sm:grid-cols-[1fr_1fr_2fr_auto] sm:items-end">
+          <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1">
               <span className="text-sm font-medium text-ink">Marca</span>
               <input className="input-base" value={marca} onChange={(e) => setMarca(e.target.value)} maxLength={80} placeholder="LG" data-manual-marca />
@@ -84,17 +73,19 @@ export function ManuaisClient({ inicial, podeEnviar, podeExcluir }: { inicial: M
               </span>
               <input className="input-base" value={modelo} onChange={(e) => setModelo(e.target.value)} maxLength={120} placeholder="Todos os modelos" data-manual-modelo />
             </label>
-            <label className="block space-y-1">
-              <span className="text-sm font-medium text-ink">Arquivo (PDF até 4 MB ou CSV)</span>
-              <input ref={entrada} type="file" accept=".pdf,.csv,application/pdf,text/csv" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)}
-                className="block w-full text-sm text-ink file:mr-3 file:btn-secondary file:py-2" data-manual-arquivo />
-            </label>
+          </div>
+          {arquivo
+            ? <ListaAnexos itens={[{ chave: "manual", nome: arquivo.name, tamanho: arquivo.size, tipo: arquivo.type }]}
+                onRemover={enviando ? undefined : () => { setArquivo(null); envio.avisar(null); }} />
+            : <EscolherAnexos um aceita=".pdf,.csv,application/pdf,text/csv" legenda="PDF até 50 MB ou tabela em CSV"
+                onEscolher={([f]) => { setArquivo(f); envio.avisar(null); }} />}
+          <AndamentoDoManual envio={envio} />
+          <div className="flex justify-end">
             <button type="submit" className="btn-primary" disabled={enviando} data-manual-enviar>
               {enviando ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <Upload className="w-4 h-4" aria-hidden />}
-              {enviando ? "Lendo o manual" : "Enviar manual"}
+              Enviar manual
             </button>
           </div>
-          {erro && <p className="text-sm text-atrasado" role="alert" data-manual-erro>{erro}</p>}
         </form>
       )}
 
@@ -117,7 +108,6 @@ export function ManuaisClient({ inicial, podeEnviar, podeExcluir }: { inicial: M
                   <span>{m.tipo === "PDF" ? `${m.paginas} páginas` : "Tabela CSV"}</span>
                   <span data-manual-codigos>{m.codigos} códigos</span>
                   <span>{tamanho(m.arquivoTamanho)}</span>
-                  <span data-manual-custo>Leitura {m.tipo === "PDF" ? formatarUsd(m.custoUsd) : "sem custo"}</span>
                   <span>{[m.criadoPor, formatarData(m.criadoEm)].filter(Boolean).join(", ")}</span>
                 </p>
                 {SITUACAO[m.situacao] && <p className="text-xs text-atencao-texto" data-manual-situacao={m.situacao}>{SITUACAO[m.situacao]}</p>}
@@ -130,9 +120,6 @@ export function ManuaisClient({ inicial, podeEnviar, podeExcluir }: { inicial: M
             </li>
           ))}
         </ul>
-      )}
-      {manuais.length > 0 && (
-        <p className={cn("text-xs text-ink-muted px-1")} data-manuais-custo-total>Custo das leituras: {formatarUsd(custoTotal)}</p>
       )}
     </div>
   );

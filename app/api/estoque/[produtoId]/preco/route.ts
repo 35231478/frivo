@@ -34,7 +34,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (preco == null || !(preco > 0)) return NextResponse.json({ erro: "Não foi possível calcular o preço com essa margem." }, { status: 400 });
   const margemVenda = d.modo === "margem" ? arred2(d.margem) : null;
   await prisma.produto.update({ where: { id: produtoId, empresaId }, data: { valorPadrao: preco, margemVenda } });
-  const m = mudou("Valor padrão", produto.valorPadrao, preco, "moeda");
+  const m = mudou("Valor de venda", produto.valorPadrao, preco, "moeda");
   if (m) await registrarPrecos({ empresaId, usuarioId: guard.session.user!.id, acao: "Alterou o preço", itens: [{ itemId: produtoId, mudancas: [m, "Pelo estoque"] }] });
 
   // Custo, margem e markup voltam só para quem pode ver custo de compra (lib/estoque/custo-acesso); a tela usa só o preço

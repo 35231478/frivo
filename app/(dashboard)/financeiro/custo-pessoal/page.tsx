@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Dica } from "@/components/ui/dica";
+import { ExportarDaTela } from "@/components/relatorios/exportar-da-tela";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
@@ -16,7 +17,7 @@ import { BotaoLancamentos } from "@/components/folha/botao-lancamentos";
 import { contagemColaboradores, filtrarFolha } from "@/lib/folha/lista";
 import { saldoDosLancamentos, valorHoraExtraSugerido } from "@/lib/folha/lancamentos";
 import { PLANILHA } from "@/lib/planilha";
-import { AlertTriangle, BadgeDollarSign, Clock, FileSpreadsheet, Percent, Settings2, Users } from "lucide-react";
+import { AlertTriangle, BadgeDollarSign, Clock, FileSpreadsheet, Percent, Settings2, Users, Wallet } from "lucide-react";
 
 export const metadata: Metadata = { title: "Custo de pessoal" };
 
@@ -75,12 +76,18 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {!semDadosNoMes && <ExportarDaTela id="custo-pessoal" />}
           <Link href="/financeiro/custo-pessoal/encargos" className="btn-secondary inline-flex items-center gap-1.5 text-sm">
             <Settings2 className="w-4 h-4" /> Encargos
           </Link>
           <Link href="/financeiro/custo-pessoal/importar" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-acao="importar-planilha">
             <FileSpreadsheet className="w-4 h-4" /> Importar planilha
           </Link>
+          {historico.length > 0 && (
+            <Link href="/financeiro/custo-pessoal/lancar" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-acao="lancar-no-financeiro">
+              <Wallet className="w-4 h-4" /> Lançar no financeiro
+            </Link>
+          )}
           <FecharMes competencia={competencia} rotulo={rotuloCompetencia(competencia, true)} jaFechado={fechadoAtual} semDados={semDadosNoMes} />
         </div>
       </div>

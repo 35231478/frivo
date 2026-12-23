@@ -7,6 +7,7 @@ import { contratoCobraNaCompetencia, passoCobranca } from "@/lib/financeiro/cont
 import { parcelaDoContrato } from "@/lib/contratos/parcela";
 import { chaveDiaCivil, partesBR } from "@/lib/fuso";
 import { detalheSoEstaParcela, type ProximaParcela } from "@/lib/contratos/valor-contrato";
+import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 type ContratoDaParcela = { id: string; dataInicio: Date; dataFim: Date | null; periodicidade: string | null };
@@ -38,7 +39,11 @@ export async function proximaParcelaPrevista(db: Db, c: ContratoDaParcela, hoje 
  * "Apenas a parcela prevista": só ela leva o valor novo, com o evento na linha do tempo dela. A escrita confere de novo
  * que ainda é previsão pura (no meio do caminho ela pode ter virado medição ou boleto). Devolve se mudou.
  */
-export async function valorSoNaParcela(db: Db, o: { empresaId: string; contratoNumero: string; parcela: ProximaParcela; valor: number; usuarioId: string | null }): Promise<boolean> {
+export function valorSoNaParcela(db: Prisma.TransactionClient, o: { empresaId: string; contratoNumero: string; parcela: ProximaParcela; valor: number; usuarioId: string | null }): Promise<boolean> {
+  return comMesAberto(db, o.empresaId, { receber: { id: o.parcela.id } }, () => valorSoNaParcelaSemTrava(db, o));
+}
+
+async function valorSoNaParcelaSemTrava(db: Prisma.TransactionClient, o: { empresaId: string; contratoNumero: string; parcela: ProximaParcela; valor: number; usuarioId: string | null }): Promise<boolean> {
   const r = await db.contaReceber.updateMany({
     where: { id: o.parcela.id, empresaId: o.empresaId, status: "PREVISTO", medicaoId: null, lancamentoId: null, OR: [{ boletoStatus: null }, { boletoStatus: { not: "EMITIDO" } }] },
     data: { valor: o.valor },

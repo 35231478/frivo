@@ -79,7 +79,7 @@ describe("Página App do colaborador", () => {
     expect(Object.keys(corpo).every((k) => k.startsWith("app"))).toBe(true);
     // Leva 4B: o aviso de gravação deixou de ser uma faixa fixa na página e passou a ser o toast padrão
     expect($("[data-sucesso]")).toBeNull();
-    expect($$("[data-toast='sucesso']").map((t) => t.textContent)).toEqual(["Preferências do app salvas."]);
+    expect($$("[data-toast='sucesso'] [data-toast-texto]").map((t) => t.textContent)).toEqual(["Preferências do app salvas."]);
     expect(refresh).toHaveBeenCalled();
   });
 

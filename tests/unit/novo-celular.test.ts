@@ -25,7 +25,7 @@ async function itens(permissoes: unknown, role: string) {
 describe("Novo no menu Mais do celular", () => {
   it("mostra só o que a pessoa pode criar, e some para quem não cria nada", async () => {
     expect((await itens(permissoesTotais(), "ADMIN")).lista).toEqual([
-      "/ordens/nova", "/orcamentos/novo", "/clientes/novo", "/contratos/novo",
+      "/ordens/nova", "/orcamentos/novo", "/orcamentos/novo?venda=avulsa", "/clientes/novo", "/contratos/novo",
       "/clientes/novo?perfil=fornecedor", "/configuracoes?aba=operacao&secao=produtos&novo=1", "/configuracoes?aba=operacao&secao=servicos&novo=1", "/compras/pedidos/novo",
       "/financeiro/contas-receber/nova", "/financeiro/contas-pagar/nova",
     ]);

@@ -76,6 +76,14 @@ describe("Configurações › Portal do cliente", () => {
     expect(avisos.toasts).toEqual([]);
   });
 
+  it("limites de vídeo: abre com o da empresa e salva os dois como número", async () => {
+    leitura = { status: 200, corpo: { portalVideosPorChamado: 3, portalVideosPorDia: 7 } };
+    await abrir();
+    expect([$<HTMLInputElement>("[data-videos-chamado]")!.value, $<HTMLInputElement>("[data-videos-dia]")!.value]).toEqual(["3", "7"]);
+    await clicar("[data-salvar-portal]");
+    expect(puts()[0].corpo).toMatchObject({ portalVideosPorChamado: 3, portalVideosPorDia: 7 });
+  });
+
   it("sem conexão ao salvar: avisa (antes ficava mudo)", async () => {
     gravacao = "offline";
     await abrir();

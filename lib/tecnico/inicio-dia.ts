@@ -90,6 +90,8 @@ export function desdeQuando(iso: string | null | undefined, agora: number = Date
 export function textoPausada(motivo: string | null | undefined): string {
   const m = (motivo ?? "").trim().replace(/\.+$/, "");
   if (!m) return "Pausada";
+  // 23/12: o motivo "Outro" virava "Pausada por outro", que se lê como outra pessoa
+  if (/^outros?( motivos?)?$/i.test(m)) return "Pausada por outro motivo";
   const sigla = /^[A-ZÀ-Ý]{2}/.test(m);
   const minuscula = sigla ? m : m.charAt(0).toLocaleLowerCase("pt-BR") + m.slice(1);
   if (/^aguardando\b/i.test(m)) return `Pausada, ${minuscula}`;

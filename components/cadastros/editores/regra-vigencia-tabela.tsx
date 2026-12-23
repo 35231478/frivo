@@ -6,7 +6,8 @@ import { Select } from "@/components/ui/select";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { SecaoRecolhivel } from "@/components/ui/secao-recolhivel";
 import { formatarMoeda } from "@/lib/utils";
-import { erroVigencia, precoPelaRegra, type AplicaEm } from "@/lib/precos/tabela-vigente";
+import { arredondamentoDaRegra, erroVigencia, precoPelaRegra, type AplicaEm } from "@/lib/precos/tabela-vigente";
+import { ARREDONDAMENTOS, LABEL_ARREDONDAMENTO, type Arredondamento } from "@/lib/produtos/reajuste";
 
 /**
  * Frente F (item 1): a regra automática e a vigência da tabela de preço, no editor.
@@ -17,7 +18,7 @@ import { erroVigencia, precoPelaRegra, type AplicaEm } from "@/lib/precos/tabela
 export type SentidoRegra = "" | "DESCONTO" | "ACRESCIMO";
 /** Em que a regra é escrita: percentual (padrão) ou reais, como no Conta Azul (`percentual` guarda o número digitado) */
 export type UnidadeRegra = "PERCENTUAL" | "REAIS";
-export interface RegraVigenciaEdit { sentido: SentidoRegra; unidade?: UnidadeRegra; percentual: string; aplicaEm: AplicaEm; inicio: string; fim: string }
+export interface RegraVigenciaEdit { sentido: SentidoRegra; unidade?: UnidadeRegra; percentual: string; aplicaEm: AplicaEm; arredondar?: Arredondamento; inicio: string; fim: string }
 
 export const REGRA_VAZIA: RegraVigenciaEdit = { sentido: "", percentual: "", aplicaEm: "TODOS", inicio: "", fim: "" };
 
@@ -33,6 +34,7 @@ export function regraVigenciaDoItem(item: Record<string, unknown> | null | undef
     ...(emReais && { unidade: "REAIS" as const }),
     sentido: p == null || !Number.isFinite(p) || p === 0 ? "" : p < 0 ? "DESCONTO" : "ACRESCIMO",
     percentual: p == null || !Number.isFinite(p) || p === 0 ? "" : String(Math.abs(p)),
+    ...(item.regraArredondamento != null && { arredondar: arredondamentoDaRegra(item.regraArredondamento) }),
     aplicaEm: aplica, inicio: dia(item.vigenciaInicio), fim: dia(item.vigenciaFim),
   };
 }
@@ -46,6 +48,7 @@ export function camposRegraVigencia(r: RegraVigenciaEdit) {
     regraPercentual: r.unidade === "REAIS" ? null : comSinal,
     regraValor: r.unidade === "REAIS" ? comSinal : null,
     regraAplicaEm: comRegra ? r.aplicaEm : null,
+    regraArredondamento: comRegra && r.arredondar && r.arredondar !== "NENHUM" ? r.arredondar : null,
     vigenciaInicio: r.inicio || null,
     vigenciaFim: r.fim || null,
   };
@@ -67,8 +70,8 @@ export const assinaturaRegra = (r: RegraVigenciaEdit) => JSON.stringify(camposRe
 
 export function RegraVigenciaTabela({ valor, onMudar }: { valor: RegraVigenciaEdit; onMudar: (r: RegraVigenciaEdit) => void }) {
   const set = (p: Partial<RegraVigenciaEdit>) => onMudar({ ...valor, ...p });
-  const { regraPercentual, regraValor } = camposRegraVigencia(valor);
-  const exemplo = regraPercentual != null || regraValor != null ? precoPelaRegra(100, regraPercentual ?? 0, regraValor) : null;
+  const { regraPercentual, regraValor, regraArredondamento } = camposRegraVigencia(valor);
+  const exemplo = regraPercentual != null || regraValor != null ? precoPelaRegra(100, regraPercentual ?? 0, regraValor, arredondamentoDaRegra(regraArredondamento)) : null;
   const emReais = valor.unidade === "REAIS";
   const onde = { TODOS: "serviço ou produto", SERVICOS: "serviço", PRODUTOS: "produto" }[valor.aplicaEm];
   const erroDatas = erroVigencia(valor.inicio, valor.fim);
@@ -103,6 +106,13 @@ export function RegraVigenciaTabela({ valor, onMudar }: { valor: RegraVigenciaEd
                 <option value="TODOS">Serviços e produtos</option>
                 <option value="SERVICOS">Só serviços</option>
                 <option value="PRODUTOS">Só produtos</option>
+              </Select>
+            </FormField>
+          )}
+          {valor.sentido && (
+            <FormField label="Arredondamento" dica="O preço calculado sobe até o final escolhido. O preço próprio de um item não muda.">
+              <Select value={valor.arredondar ?? "NENHUM"} onChange={(e) => set({ arredondar: e.target.value as Arredondamento })} data-regra-arredondar>
+                {ARREDONDAMENTOS.map((a) => <option key={a} value={a}>{LABEL_ARREDONDAMENTO[a]}</option>)}
               </Select>
             </FormField>
           )}

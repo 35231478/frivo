@@ -102,6 +102,9 @@ describe("Produtos", () => {
   it("coluna Categoria: só o nome; sem categoria = 'Sem categoria'; Material × Peça na coluna Uso", async () => {
     const { TelaProdutos } = await import("@/components/config/telas/produtos");
     await montar(createElement(TelaProdutos));
+    // Escondidas por padrão, como no Conta Azul: ligadas no menu Colunas
+    await clicar($("[data-cadastro=produtos] [data-colunas-menu]"));
+    for (const c of ["categoriaProduto", "uso"]) await clicar($(`[data-coluna-opcao="${c}"]`));
     expect($$("[data-cadastro=produtos] thead th").map(txt)).toEqual(expect.arrayContaining(["Categoria", "Uso"]));
     const linhas = $$("[data-cadastro=produtos] tbody tr");
     expect(linhas).toHaveLength(2);
@@ -169,7 +172,7 @@ describe("Categorias de produto", () => {
     expect($$("[data-cadastro=categorias-produto] thead th").map(txt).filter((t) => t !== "Selecionar a página").slice(0, 2)).toEqual(["Categoria", "Produtos"]);
     const linhas = $$("[data-cadastro=categorias-produto] tbody tr");
     // VO-23 (cobertura do operacional): o plural é escrito ("1 produto"), não "1 produto(s)"
-    expect(txt(linhas[0])).toMatch(/^Peças de reposição\s*1 produto$/);
+    expect(txt(linhas[0])).toMatch(/^Peças de reposição\s*1 produto(Editar|Excluir|$)/);
     expect(txt(linhas[1])).toMatch(/^Materiais de instalação\/consumo\s*—/);
     expect(linhas.some((l) => l.querySelector("[data-comportamento]"))).toBe(false);
     await clicar($("[data-acao=novo-cadastro]"));

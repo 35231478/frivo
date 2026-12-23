@@ -3,10 +3,12 @@
  * tests/pdfs/gerar.mjs; aqui fica o que a sustenta: o total no mesmo grupo da última linha e o cabeçalho único.
  */
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CorpoTabela, DOC, LinhaAssinatura } from "@/components/documento/estilo-documento";
 import { EmPartes, TimbreEmpresa } from "@/components/documento/timbre-empresa";
+import { CabecalhoListaImpressa } from "@/components/financeiro/cabecalho-lista-impressa";
 import { MedicaoDocumento } from "@/components/medicao/medicao-documento";
 
 const EMPRESA = { nome: "Clima Fictícia Ltda", cnpj: "11222333000181", telefone: "6533334444", email: "contato@ficticia.example.com", logo: "data:image/png;base64,AAAA" };
@@ -65,4 +67,20 @@ describe("LinhaAssinatura: o nome, CPF ou CNPJ, e nunca sozinha numa folha", () 
     expect(linha(null)).not.toMatch(/CPF|CNPJ/);
   });
   it("fica com o conteúdo de cima", () => expect(linha(null)).toMatch(/break-inside-avoid break-before-avoid/));
+});
+
+describe("listas de contas a pagar e a receber no papel", () => {
+  it("o cabeçalho é o dos outros documentos, só no papel, com a página X de Y no pé", () => {
+    const h = renderToStaticMarkup(createElement(CabecalhoListaImpressa, { empresa: EMPRESA, titulo: "Contas a pagar" }));
+    expect(h).toMatch(/^<div class="hidden print:block"/);
+    expect(h).toContain("data-logo-empresa");
+    expect(h).toContain("CONTAS A PAGAR");
+    expect(h).toContain("counter(page)");
+    expect(h).toContain("counter(pages)");
+  });
+  it("o título que ordena sai como texto no papel: o Chrome não repete botão no cabeçalho da 2ª folha", () => {
+    const css = readFileSync("app/globals.css", "utf8");
+    expect(css).toContain("[data-tabela-planilha] th[data-titulo-papel] > button { display: none !important; }");
+    expect(css).toContain("[data-tabela-planilha] th[data-titulo-papel]::before { content: attr(data-titulo-papel); }");
+  });
 });

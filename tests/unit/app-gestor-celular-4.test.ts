@@ -16,7 +16,7 @@ function Quadro({ aberto }: { aberto?: boolean }) {
 }
 
 describe("relatório largo no celular: uma tabela só, com Recolher e Tela cheia", () => {
-  it.each(["dre-view", "dre-centros-view", "fluxo-mensal-view", "categorias-mensal-view", "posicao-contas-view", "vendas-clientes-view"])("%s usa o quadro comum", (tela) => {
+  it.each(["dre-centros-view", "categorias-mensal-view", "posicao-contas-view", "vendas-clientes-view"])("%s usa o quadro comum", (tela) => {
     const s = ler(`${FIN}${tela}.tsx`);
     expect(s).toContain("useQuadroRelatorio({");
     const n = s.split("{...quadro.cartao}").length - 1;
@@ -25,8 +25,17 @@ describe("relatório largo no celular: uma tabela só, com Recolher e Tela cheia
     expect(s.split("{...quadro.rolagem}").length - 1).toBe(n);
   });
 
-  it.each(["dre-view", "dre-centros-view", "fluxo-mensal-view"])("%s: os níveis recolhem pela barra do quadro", (tela) => {
+  it.each(["dre-centros-view"])("%s: os níveis recolhem pela barra do quadro", (tela) => {
     expect(ler(`${FIN}${tela}.tsx`)).toMatch(/useQuadroRelatorio\(\{[^\n]*niveis: \{ algumAberto/);
+  });
+
+  it.each(["dre-view", "fluxo-mensal-view"])("%s usa a moldura do relatório, com os níveis e a tela cheia em qualquer largura", (tela) => {
+    expect(ler(`${FIN}${tela}.tsx`)).toMatch(/<MolduraRelatorio [\s\S]*niveis=\{\{ tudoAberto/);
+    const moldura = ler("components/relatorios/moldura-relatorio.tsx");
+    for (const parte of ["data-expandir-tudo", "data-tela-cheia", "fixed inset-0 !m-0", 'max-h-[72dvh]', "useTelaCheia("]) expect(moldura).toContain(parte);
+    // A camada (Esc e voltar do aparelho saem) é a mesma de todos os relatórios
+    expect(ler("components/relatorios/usar-tela-cheia.ts")).toContain("abrirCamada({ fechar: sair })");
+    expect(moldura).toMatch(/CABECALHO_PRESO = "sticky top-0/);
   });
 
   it("a barra só existe abaixo do computador e a rolagem fica dentro da tabela, com o cabeçalho preso", () => {
@@ -42,26 +51,31 @@ describe("relatório largo no celular: uma tabela só, com Recolher e Tela cheia
   });
 
   it("a primeira coluna é estreita e quebra linha no celular (eram 323 de 346 px na DRE)", () => {
-    for (const v of ["dre-view", "dre-centros-view"]) {
+    expect(ler(`${FIN}dre-view.tsx`)).toContain("max-sm:!min-w-40 sm:min-w-[260px]");
+    expect(ler(`${FIN}fluxo-mensal-view.tsx`)).toContain("max-sm:!min-w-40 sm:min-w-[220px]");
+    for (const v of ["dre-centros-view"]) {
       const dre = ler(`${FIN}${v}.tsx`);
       expect(dre).toContain("max-sm:!min-w-40 sm:min-w-[260px]");
       // O recuo é do bloco (vale para todas as linhas do texto), e o botão não centraliza o texto que quebra
       expect(dre).toContain("max-sm:block max-sm:pl-4 sm:pl-[1.375rem]");
       expect(dre.match(/gap-1\.5 max-sm:gap-0\.5 text-left/g)).toHaveLength(2);
     }
-    expect(ler(`${FIN}fluxo-mensal-view.tsx`)).toMatch(/w-36[^"]*sm:/);
     expect(ler(`${FIN}categorias-mensal-view.tsx`)).toMatch(/w-36 sm:w-auto sm:min-w-\[11rem\]/);
   });
 });
 
 describe("Exportar dentro do menu do celular", () => {
-  it.each(["contas-receber", "contas-pagar", "extrato", "competencia", "analise-categorias"])("%s baixa por link: trocar o endereço era cancelado ao fechar o menu", (v) => {
+  it.each(["contas-receber", "contas-pagar", "extrato", "competencia"])("%s baixa por link: trocar o endereço era cancelado ao fechar o menu", (v) => {
     const s = ler(`${FIN}${v}-view.tsx`);
     expect(s).toMatch(/baixarPeloLink\(`\/api\/[^`]*exportar/);
     expect(s).not.toMatch(/location\.href = `\/api\/[^`]*exportar/);
   });
-  it.each(["fluxo-diario", "fluxo-mensal", "despesas-campo"])("%s: o link do Exportar é de baixar", (v) => {
-    expect(ler(`${FIN}${v}-view.tsx`)).toMatch(/(exportar[^>]*`\} download>|href=\{exportar\} download )/);
+  it("despesas-campo: o link do Exportar é de baixar", () => {
+    expect(ler(`${FIN}despesas-campo-view.tsx`)).toMatch(/(exportar[^>]*`\} download>|href=\{exportar\} download )/);
+  });
+  it.each(["dre", "fluxo-diario", "fluxo-mensal", "analise-categorias", "inadimplentes"])("%s: o Exportar é o menu dos relatórios, com planilha e CSV de baixar", (v) => {
+    expect(ler(`${FIN}${v}-view.tsx`)).toMatch(/<ExportarRelatorio |<MolduraRelatorio [\s\S]*exportar=\{/);
+    expect(ler("components/relatorios/exportar-relatorio.tsx").match(/href=\{href\("(xlsx|csv)"\)\} download/g)).toHaveLength(2);
   });
 });
 

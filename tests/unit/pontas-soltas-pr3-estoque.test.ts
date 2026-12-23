@@ -87,7 +87,6 @@ vi.mock("@/components/compras/conciliacao-nota", () => ({ ConciliacaoNota: () =>
 vi.mock("@/components/compras/pedido-da-nota", () => ({ PedidoDaNota: () => null }));
 vi.mock("@/components/compras/descartar-nota", () => ({ DescartarNota: () => null }));
 vi.mock("@/components/projetos/obra-da-nota", () => ({ ObraDaNota: () => null }));
-vi.mock("@/components/estoque/lancar-estoque", () => ({ LancarEstoque: () => null }));
 vi.mock("@/components/estoque/estoque-barra", () => ({ TopoListaEstoque: () => null, ContadoresEstoque: () => null, AbasEstoque: () => null }));
 vi.mock("@/components/estoque/situacao", () => ({ SaldoQtd: () => null, SeloSituacao: () => null }));
 vi.mock("@/components/importacao/importar-planilha", () => ({ ImportarPlanilha: () => null }));
@@ -167,7 +166,7 @@ describe("E11: nota lançada com o Financeiro desligado", () => {
   it("ligado: a frase e o cartão de contas como antes", async () => {
     est.modulos = { financeiro: true };
     const html = await abrir();
-    expect(html).toContain("Nota lançada: 1 entrada no estoque e 0 contas a pagar.");
+    expect(html).toContain("Nota lançada: 1 entrada no estoque, sem conta a pagar.");
     expect(html).toMatch(/Contas a pagar · R\$\s0,00/);
     expect(html).toContain("data-contas-da-nota");
     expect(html.match(/data-pedido-da-conta/g)).toHaveLength(1);
