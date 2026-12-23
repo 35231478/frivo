@@ -86,6 +86,9 @@ describe.skipIf(!URL_PG)("Relatórios: Orçamentos, Ordens de serviço e Prazos 
     await o("ap3", "APROVADO", 0, 33.33, { assinadoEm: dia("18", "23:30"), vendedorId: "uJ" }); // 19/12 em UTC
     await o("apAntigo", "CONVERTIDA", 10, 0, { criadoEm: dia("20") }); // sem a data da resposta: o dia em que foi criado
     await o("apFora", "APROVADO", 5000, 0, { assinadoEm: dia("16", "23:59") });
+    // Vendas diretas: contam na data da venda, não no dia em que foram digitadas (que grava a resposta também)
+    await o("vd1", "APROVADO", 500, 0, { dataVenda: civil("19"), assinadoEm: dia("23"), clienteId: "c2" });
+    await o("vdFora", "APROVADO", 7000, 0, { dataVenda: civil("10"), assinadoEm: dia("22") });
     await o("rec1", "REPROVADO", 70, 7.77, { recusadoEm: dia("22"), vendedorId: "uV" });
     await o("env", "ENVIADO", 999, 0, { criadoEm: dia("20") }); await o("canc", "RASCUNHO", 999, 0, { criadoEm: dia("20") });
     await prisma.orcamento.create({ data: { id: "orZ", empresaId: "e2", codigo: "ORC-0001", nome: "x", clienteId: "cZ", criadoPorId: "uZ", tokenPublico: "tk-z", status: "APROVADO", assinadoEm: dia("20"), totalServicos: 1, totalGeral: 1 } });
@@ -121,10 +124,10 @@ describe.skipIf(!URL_PG)("Relatórios: Orçamentos, Ordens de serviço e Prazos 
   it("Orçamentos: os valores em reais, no dia da resposta em Brasília", async () => {
     const p = await orc.painelOrcamentos(ctx());
     expect([p.aprovados, p.recusados, p.produtos, p.servicos]).toEqual([
-      { quantos: 4, valor: 1343.63 }, { quantos: 1, valor: 77.77 }, { quantos: 2, valor: 233.53 }, { quantos: 3, valor: 1110.1 },
+      { quantos: 5, valor: 1843.63 }, { quantos: 1, valor: 77.77 }, { quantos: 2, valor: 233.53 }, { quantos: 4, valor: 1610.1 },
     ]);
-    expect(p.serieAprovados.pontos.filter((x) => x.valor)).toEqual([{ chave: "2026-12-18", valor: 333.63 }, { chave: "2026-12-20", valor: 10 }, { chave: "2026-12-23", valor: 1000 }]);
-    expect(await ids(ctx(), r("orc-aprovados"))).toEqual(["ap1", "ap2", "ap3", "apAntigo"]);
+    expect(p.serieAprovados.pontos.filter((x) => x.valor)).toEqual([{ chave: "2026-12-18", valor: 333.63 }, { chave: "2026-12-19", valor: 500 }, { chave: "2026-12-20", valor: 10 }, { chave: "2026-12-23", valor: 1000 }]);
+    expect(await ids(ctx(), r("orc-aprovados"))).toEqual(["ap1", "ap2", "ap3", "apAntigo", "vd1"]);
   });
 
   it("Ordens de serviço: abertas pela abertura do chamado, concluídas pela conclusão, e o tipo da ficha", async () => {

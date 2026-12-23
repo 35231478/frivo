@@ -36,6 +36,7 @@ import { carregarContextoDespesas, gravarDespesa, prepararDespesas, type Preparo
 import { registrarPrecos } from "@/lib/auditoria/trilha-server";
 import { mudou } from "@/lib/auditoria/trilha";
 import { BANCOS } from "@/lib/financeiro/bancos";
+import { motivoSemPadrao } from "@/lib/financeiro/contas-financeiras";
 
 export { PERMISSOES_IMPORTACAO };
 export { PERMISSOES_EXPORTACAO } from "@/lib/importacao/entidades";
@@ -289,7 +290,9 @@ export async function carregarContexto(
       break;
     }
     case "contas-bancarias": {
-      porNome(await prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true } }));
+      const contas = await prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true, tipo: true, ativo: true, padrao: true } });
+      porNome(contas);
+      mapas.contaSemPadrao = new Map(contas.flatMap((c) => { const m = c.padrao ? null : motivoSemPadrao(c); return m ? [[c.id, m]] : []; }));
       mapas.bancos = new Map(BANCOS.map((b) => [b.codigo, b.nome]));
       mapas.bancosPorNome = new Map(BANCOS.map((b) => [chaveNome(b.nome), b.codigo]));
       break;

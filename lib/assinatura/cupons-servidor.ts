@@ -192,6 +192,11 @@ async function cupomParaEmpresa(codigoTexto: unknown, empresaId: string, agora: 
   }
   if (a?.situacao === "ISENTA") throw new ErroAssinatura("A empresa é isenta: não há assinatura a pagar.", 409);
   if (cupom.primeiraContratacao && a?.primeiroPagamentoEm) throw new ErroAssinatura(msgCupomPrimeiraContratacao(cupom.codigo), 409);
+  // O cupom que só dá dias de teste, quando os dias não valem, não daria nada: gastaria a vaga e o único cupom da empresa
+  if (cupom.diasTeste && !cupom.tipoDesconto) {
+    const semEfeito = await diasDoCupomValem(a, empresaId);
+    if (semEfeito) throw new ErroAssinatura(semEfeito, 409);
+  }
   return { cupom, cnpj, assinatura: a as Assinatura | null };
 }
 

@@ -166,7 +166,6 @@ export const msgCupomJaUsadoCnpj = (codigo: string) => `Este CNPJ já usou o cup
 export const msgCupomOutroPlano = (codigo: string, plano: string) => `O cupom ${codigo} vale só para o plano ${plano}.`;
 export const msgCupomPrimeiraContratacao = (codigo: string) => `O cupom ${codigo} vale só para a primeira contratação.`;
 export const msgJaTemCupom = (codigo: string) => `A empresa já usa o cupom ${codigo}. Vale um cupom por empresa.`;
-export const MSG_DIAS_DEPOIS_DE_ASSINAR = "Dias de teste valem antes de escolher a forma de pagamento. Esta empresa já escolheu.";
 export const MSG_FATURA_MINIMA = `Com este desconto, a fatura fica abaixo do mínimo do Asaas (${reais(VALOR_MINIMO_FATURA_CENTAVOS)}).`;
 
 /** A prévia que a empresa vê antes de confirmar: preço cheio, desconto, valor e até quando vale. */

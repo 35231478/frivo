@@ -6,6 +6,7 @@
  */
 import type { Celula } from "@/lib/folha/planilha";
 import { tipoDocumento } from "@/lib/documento";
+import { clienteSemDocumentoPeloNome } from "@/lib/clientes/sem-documento";
 import { IMPORTACOES } from "@/lib/importacao/entidades";
 import { chaveNome, normalizar, numero, opcao, texto, type Analise, type ContextoImportacao, type DefImportacao, type LinhaAnalisada, type OpcaoRef } from "@/lib/importacao/motor";
 import { MAX_CODIGO_REFERENCIA, MAX_DESCRICAO_RECEITA, MAX_NSU_RECEITA, MAX_OBSERVACAO_RECEITA, OPCOES_FORMA_RECEITA } from "@/lib/importacao/receitas";
@@ -82,7 +83,11 @@ export function pessoaDaLinha(nomeCel: Celula, docCel: Celula): { nome?: string;
 
 /** Quem é a pessoa da linha no cadastro: o documento (como a planilha de cada lado procura) ou "não existe" */
 function acharCliente(p: { nome?: string; doc?: string }, m: Record<string, Map<string, string>>): { doc: string } | { erro: string } | null {
-  if (p.doc) return m.clientes?.has(p.doc) ? { doc: p.doc } : null;
+  if (p.doc && m.clientes?.has(p.doc)) return { doc: p.doc };
+  // O cadastro com o mesmo nome e sem documento é o mesmo cliente (o documento da planilha não muda o cadastro). A
+  // planilha de receitas o acha pelo nome escrito no lugar do documento (lib/clientes/sem-documento)
+  if (p.nome && clienteSemDocumentoPeloNome(p.nome, m.clientes) && !m.clientesNomeAmbiguos?.has(chaveNome(p.nome))) return { doc: p.nome };
+  if (p.doc) return null;
   const k = chaveNome(p.nome!);
   if (m.clientesNomeAmbiguos?.has(k)) return { erro: `cliente_ou_fornecedor: há mais de um cliente com o nome “${p.nome}”. Preencha o cnpj_cpf.` };
   const doc = m.clientesNome?.get(k);

@@ -217,8 +217,9 @@ export function lerPlano(corpo: unknown): { ok: true; dados: DadosPlano } | { ok
 export function situacaoDoStatus(status: unknown): SituacaoCobranca | null {
   switch (status) {
     case "PENDING": case "AWAITING_RISK_ANALYSIS": return "PENDENTE";
-    case "CONFIRMED": case "RECEIVED": case "RECEIVED_IN_CASH": return "PAGA";
-    case "OVERDUE": case "DUNNING_REQUESTED": case "DUNNING_RECEIVED": return "VENCIDA";
+    // DUNNING_RECEIVED = recuperada: o cliente pagou a cobrança negativada
+    case "CONFIRMED": case "RECEIVED": case "RECEIVED_IN_CASH": case "DUNNING_RECEIVED": return "PAGA";
+    case "OVERDUE": case "DUNNING_REQUESTED": return "VENCIDA";
     case "REFUNDED": case "REFUND_REQUESTED": case "REFUND_IN_PROGRESS":
     case "CHARGEBACK_REQUESTED": case "CHARGEBACK_DISPUTE": case "AWAITING_CHARGEBACK_REVERSAL": return "ESTORNADA";
     default: return null;
@@ -248,7 +249,7 @@ export const EVENTOS_DE_COBRANCA = new Set([
   "PAYMENT_RESTORED", "PAYMENT_REFUNDED", "PAYMENT_PARTIALLY_REFUNDED", "PAYMENT_REFUND_IN_PROGRESS",
   "PAYMENT_RECEIVED_IN_CASH_UNDONE", "PAYMENT_CHARGEBACK_REQUESTED", "PAYMENT_CHARGEBACK_DISPUTE",
   "PAYMENT_AWAITING_CHARGEBACK_REVERSAL", "PAYMENT_AWAITING_RISK_ANALYSIS", "PAYMENT_APPROVED_BY_RISK_ANALYSIS",
-  "PAYMENT_REPROVED_BY_RISK_ANALYSIS", "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED",
+  "PAYMENT_REPROVED_BY_RISK_ANALYSIS", "PAYMENT_CREDIT_CARD_CAPTURE_REFUSED", "PAYMENT_DUNNING_REQUESTED", "PAYMENT_DUNNING_RECEIVED",
 ]);
 
 /** A cobrança como vem do Asaas (só os campos usados; o resto do corpo nem é lido). */
@@ -419,7 +420,7 @@ export function faseIaNoTeste(usados: number, limite: number): FaseIaNoTeste {
 
 /** O texto quando os pedidos do teste acabam: o que aconteceu e o que fazer */
 export function msgIaTesteAcabou(limite: number): string {
-  return `Os ${limite} pedidos à Frivo IA do teste grátis acabaram. Para continuar, assine em Configurações › Plano e assinatura.`;
+  return `Os ${limite} pedidos à Frivo IA do teste grátis acabaram. Para continuar, assine em Configurações › Plano e faturamento.`;
 }
 
 /** O aviso a partir de 80%: quantos pedidos ainda restam */
