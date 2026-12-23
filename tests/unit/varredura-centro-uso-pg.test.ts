@@ -5,6 +5,7 @@
  *  - o centro só no rateio de uma conta a receber aparece como "1 conta a receber (1 em aberto)";
  *  - o centro só no rateio de uma conta a pagar conta no pagar;
  *  - o centro sem uso continua com o aviso de que não está em uso.
+ * Auditoria padrão CA: o centro de custo se exclui, como no CA, mas só sem nenhum uso (em uso, 409 e o caminho é inativar).
  *   PG_TESTE_URL="postgresql://postgres:postgres@localhost:5432/postgres" npx vitest run tests/unit/varredura-centro-uso-pg
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -101,5 +102,21 @@ describe.skipIf(!URL_PG)("VF-10: o uso do centro de custo conta o receber e o ra
     const i = await impacto("vazio");
     expect(i.status).toBe(200);
     expect(i.json.avisos).toEqual([AVISO_SEM_USO]);
+  });
+
+  it("Excluir (auditoria padrão CA): o centro em uso no rateio recusa, o sem uso sai de vez", async () => {
+    const { POST } = await import("@/app/api/cadastros/[entidade]/[id]/excluir/route");
+    const excluir = async (id: string) => {
+      const res = await POST(new NextRequest(`http://localhost/api/cadastros/centros-custo/${id}/excluir`, { method: "POST" }), { params: Promise.resolve({ entidade: "centros-custo", id }) } as any);
+      return { status: res.status as number, json: await res.json() };
+    };
+    const emUso = await excluir("frota");
+    expect(emUso.status).toBe(409);
+    expect(emUso.json.erro).toContain("1 rateio de conta a pagar");
+    expect(await prisma.centroCusto.count({ where: { id: "frota" } })).toBe(1);
+
+    const livre = await excluir("vazio");
+    expect(livre.status).toBe(200);
+    expect(await prisma.centroCusto.count({ where: { id: "vazio" } })).toBe(0);
   });
 });

@@ -159,6 +159,14 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
     expect(await eventos("crA")).toHaveLength(1);
   });
 
+  it("caçada FI-10: depois da rotina, a prévia do dia mostra o que já saiu como 'Já enviado' (antes ficava vazia)", async () => {
+    const por = Object.fromEntries((await srv.previaDoDia("e1")).map((i) => [i.contaId, i]));
+    expect(por.crA).toMatchObject({ etapa: -3, motivo: srv.MSG_JA_ENVIADO });
+    expect(por.crD).toMatchObject({ etapa: 7, motivo: srv.MSG_JA_ENVIADO });
+    // o que não saiu continua com o motivo dele
+    expect(por.crK3.motivo).toBe("O cliente não recebe lembretes por e-mail");
+  });
+
   it("amanhã: a parcela que tinha outro e-mail recebe o D0 (na janela); as outras esperam a próxima etapa", async () => {
     const amanha = new Date(Date.now() + DIA_MS);
     const r = await srv.processarReguaCobranca({ agora: amanha });
@@ -314,6 +322,21 @@ describe.skipIf(!URL_PG)("Cobrança C2: régua de cobrança por e-mail (PostgreS
     const r = await chamar("configuracoes/regua-cobranca/previa", "GET");
     expect(r.status).toBe(200);
     expect(r.json.itens.map((i: any) => i.contaId)).toEqual(["cr9"]); // a prévia mostra mesmo com a régua desligada
+  });
+
+  it("caçada FI-9: com o módulo Financeiro desligado, a prévia não lista clientes nem valores", async () => {
+    const { esquecerModulos } = await import("@/lib/modulos/servidor");
+    logar({ empresaId: "e2" });
+    await prisma.empresaModulo.create({ data: { empresaId: "e2", modulo: "financeiro", ativo: false } });
+    esquecerModulos("e2");
+    try {
+      const r = await chamar("configuracoes/regua-cobranca/previa", "GET");
+      expect(r.status).toBe(200);
+      expect(r.json.itens).toEqual([]);
+    } finally {
+      await prisma.empresaModulo.deleteMany({ where: { empresaId: "e2", modulo: "financeiro" } });
+      esquecerModulos("e2");
+    }
   });
 
   it("a rotina só roda com o segredo do cron", async () => {

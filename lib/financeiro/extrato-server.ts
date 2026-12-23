@@ -25,7 +25,7 @@ import {
 import { faturasDaConta } from "@/lib/financeiro/fatura-cartao-server";
 import { rotuloMesFatura } from "@/lib/financeiro/fatura-cartao";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
-import { juntarFolhaDoCaixa } from "@/lib/financeiro/sigilo-folha";
+import { juntarFolhaDoCaixa, separarParteDaFolha } from "@/lib/financeiro/sigilo-folha";
 
 /** Os parâmetros da URL que filtram a lista (o período e a conta escolhem as linhas e o saldo) */
 export const PARAMS_FILTRO_EXTRATO = ["q", "card", "categoria", "centro", "pessoa", "situacao", "tipo", "conciliacao", ...PARAMS_FAIXA_EXTRATO, ...PARAMS_LANCAMENTO_EXTRATO] as const;
@@ -103,13 +103,20 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
     }),
   ]);
   const folha = await folhaOculta(empresaId, opts.semFolha, db);
-  const realizados = juntarFolhaDoCaixa(movimentosRealizados(fontes, faixaDetalhe.dias), folha);
+  // Com filtro de categoria ou centro, a parte do rateio sai de cada conta de folha antes de juntar
+  const doFiltro = { categoria: um(sp.categoria), centro: um(sp.centro) };
+  const rateiosDaFolha = folha.size && temFiltroDeClassificacao(doFiltro)
+    ? await rateiosPorConta(empresaId, [...folha].map((id) => ({ lista: "pagar" as const, id })), db) : new Map<string, never>();
+  const juntar = <T extends Parameters<typeof juntarFolhaDoCaixa>[0][number]>(linhas: readonly T[]): T[] => juntarFolhaDoCaixa(
+    separarParteDaFolha(linhas, (l) => (l.origem === "PAGAMENTO" || l.origem === "PAGAR") && folha.has(l.contaId), (l) => rateiosDaFolha.get(`pagar:${l.contaId}`), doFiltro),
+    folha, !!doFiltro.centro);
+  const realizados = juntar(movimentosRealizados(fontes, faixaDetalhe.dias));
   const abertos = [
-    ...juntarFolhaDoCaixa(linhasEmAberto({
+    ...juntar(linhasEmAberto({
       receber: receber.map((c) => ({ ...c, nome: c.cliente.nomeFantasia ?? c.cliente.nome })),
       // A conta de onde a despesa vai sair (a conta de pagamento, P0 do contas a pagar); sem ela, "(Em branco)"
       pagar: pagar.map((c) => ({ ...c, nome: fornecedorDaConta(c).nome })),
-    }, hoje), folha),
+    }, hoje)),
     // Respostas do Edione: a fatura fechada do cartão entra no previsto como a transferência que vai pagá-la
     ...linhasDeFaturas(await faturasPrevistas(empresaId, agora, db), hoje),
   ];

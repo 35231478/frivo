@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { mapaDeModulos } from "@/lib/modulos/servidor";
 import { anoBR } from "@/lib/fuso";
-import { relatoriosVisiveis } from "@/lib/financeiro/relatorios";
+import { modulosDoCatalogo, relatoriosVisiveis } from "@/lib/financeiro/relatorios";
 import { RelatoriosView } from "@/components/financeiro/relatorios-view";
 import { agendaveisDe } from "@/lib/relatorios/agendador-server";
 import { relatoriosPersonalizaveis } from "@/lib/financeiro/relatorios-personalizados";
@@ -19,14 +19,20 @@ export const metadata: Metadata = { title: "Relatórios" };
 export default async function RelatoriosPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
   const session = await exigirModuloNaPagina("financeiro");
   const u = session.user;
-  const modulos = await mapaDeModulos(u.empresaId, ["financeiro", "estoque", "contratos", "relatorios"]);
+  const modulos = await mapaDeModulos(u.empresaId, modulosDoCatalogo());
   const grupos = relatoriosVisiveis(anoBR(), u, (m) => modulos[m] !== false);
   if (grupos.length === 0) redirect("/sem-permissao");
   // O agendador abre para quem vê algum relatório que ele sabe mandar por e-mail
   const agendador = agendaveisDe(u, (m) => modulos[m] !== false).length > 0;
   // Lacunas do Conta Azul: a aba Personalizados (os salvos da empresa cujo relatório de base a pessoa abre)
-  const personalizaveis = relatoriosPersonalizaveis(grupos);
-  const personalizados = await listarPersonalizados({ id: u.id!, empresaId: u.empresaId, role: u.role, permissoes: u.permissoes }, personalizaveis);
+  const personalizados = await listarPersonalizados({ id: u.id!, empresaId: u.empresaId, role: u.role, permissoes: u.permissoes }, relatoriosPersonalizaveis(grupos));
   const { aba } = await searchParams;
-  return <RelatoriosView grupos={grupos} agendador={agendador} personalizaveis={personalizaveis} personalizados={personalizados} abaInicial={aba === "personalizados" || aba === "favoritos" ? aba : "padrao"} />;
+  return (
+    <RelatoriosView
+      grupos={grupos}
+      agendador={agendador}
+      personalizados={personalizados}
+      abaInicial={aba === "personalizados" || aba === "favoritos" ? aba : "padrao"}
+    />
+  );
 }

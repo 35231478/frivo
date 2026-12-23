@@ -116,7 +116,7 @@ describe("where", () => {
     const abertas = (sp: Record<string, string>) => whereAbertas("e1", lerFiltros(sp, agora));
     expect(abertas({})).toMatchObject({ empresaId: "e1", status: "PC_RECEBIDO" });
     expect(abertas({ situacao: "aberto", ambiente: "PRODUCAO" })).not.toBeNull(); // a nota ainda não existe: o ambiente não vale
-    for (const sp of [{ situacao: "falha" }, { ambiente: "PRODUCAO" }, { numero: "10" }, { rps: "7" }]) expect(abertas(sp as Record<string, string>)).toBeNull();
+    for (const sp of [{ situacao: "falha" }, { ambiente: "PRODUCAO" }, { numero: "10" }, { rps: "7" }] as Record<string, string>[]) expect(abertas(sp)).toBeNull();
     expect(abertas({ negociacao: "contrato" })!.AND).toContainEqual({ contratoId: { not: null } });
     expect(abertas({ negociacao: "avulsa" })!.AND).toContainEqual({ contratoId: null });
     expect(lerFiltros({ situacao: "inventada", negociacao: "outra" }, agora)).toMatchObject({ situacao: null, negociacao: null });
