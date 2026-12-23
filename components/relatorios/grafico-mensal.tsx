@@ -22,23 +22,23 @@ export interface GraficoMensalProps {
   titulo: string;
 }
 
-const L = 76, R = 12, T = 12, B = 28, H = 260, MINIMO = 560, MAX_ROTULO = 16;
+const L = 76, R = 12, T = 12, B = 28, H = 260, POR_PONTO = 18, MAX_ROTULO = 16;
 
 export function GraficoMensal({ meses, series, tipo, titulo, numero }: GraficoMensalProps) {
   const porExtenso = (v: number) => (numero ? v.toLocaleString("pt-BR") : formatarMoeda(v));
   const [foco, setFoco] = useState<number | null>(null);
-  // O desenho na largura real da área (o texto fica em 11px em qualquer tela); abaixo do mínimo, rola de lado
+  // O desenho na largura real da área (o texto fica em 11px em qualquer tela); com menos de 18px por ponto, rola de lado
   const caixa = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(720);
   useEffect(() => {
     const el = caixa.current;
     if (!el) return;
-    const medir = () => setW(Math.max(MINIMO, Math.round(el.clientWidth)));
+    const medir = () => setW(Math.max(L + R + POR_PONTO * meses.length, Math.round(el.clientWidth)));
     medir();
     const ro = new ResizeObserver(medir);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [meses.length]);
   const eixo = tipo === "empilhadas" ? eixoDasBarras(series) : eixoDasLinhas(series);
   const n = Math.max(1, meses.length);
   const larg = (W - L - R) / n;

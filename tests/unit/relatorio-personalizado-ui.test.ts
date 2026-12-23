@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { catalogoRelatorios } from "@/lib/financeiro/relatorios";
 import { modeloPorId } from "@/lib/relatorios/modelos";
 import { camposDaFonte } from "@/lib/relatorios/fontes";
 
@@ -91,6 +92,9 @@ describe("a página de Relatórios", () => {
     expect($$("[data-faixa-abas] button, [role=tab], nav button").map((b) => b.textContent)).toEqual(["Favoritos", "Padrão", "Personalizados"]);
     expect($$("[data-abrir-grupo]").map((b) => b.textContent)).toEqual(["DREConfigurável", "Vendas"]);
     expect($$("[data-configurar-grupo]").map((a) => a.getAttribute("href"))).toEqual(["/financeiro/relatorios/dre/configurar"]);
+    // Com os grupos do catálogo de verdade, a Visão de caixa também leva à configuração dela
+    await abrir({ grupos: catalogoRelatorios(2026) });
+    expect($$("[data-configurar-grupo]").map((a) => a.getAttribute("href"))).toEqual(["/financeiro/relatorios/dre/configurar", "/financeiro/relatorios/visao-de-caixa/configurar"]);
     await abrir({ configura: false, novo: false });
     expect([$("[data-selo-configuravel]"), $("[data-novo-personalizado]")]).toEqual([null, null]);
   });

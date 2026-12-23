@@ -43,7 +43,7 @@ function LinhaRelatorio({ r, favorito, alternar }: { r: Relatorio; favorito: boo
 }
 
 /** A tela que configura as linhas do grupo: o selo "Configurável" e a engrenagem, para quem pode configurar */
-const CONFIGURAR: Record<string, string> = { dre: "/financeiro/relatorios/dre/configurar", "visao-de-caixa": "/financeiro/relatorios/visao-de-caixa/configurar" };
+const CONFIGURAR: Record<string, string> = { dre: "/financeiro/relatorios/dre/configurar", "visao-caixa": "/financeiro/relatorios/visao-de-caixa/configurar" };
 
 /** O grupo que abre e fecha (na aba Padrão, fechado ao abrir a página, como no Conta Azul; nos Favoritos, aberto) */
 function Grupo({ g, favoritos, alternar, abre = false, configurar }: { g: GrupoRelatorios; favoritos: string[]; alternar: (id: string) => void; abre?: boolean; configurar?: string | null }) {
