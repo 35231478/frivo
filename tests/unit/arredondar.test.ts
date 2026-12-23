@@ -19,7 +19,7 @@ import { valorDoMovimento } from "@/lib/estoque/relatorios-estoque";
 import { calcularTotaisMedicao } from "@/lib/medicao-helpers";
 
 /** quantidade em décimos e preço em centavos → centavos exatos, com o meio para cima */
-const exato = (decimos: number, centavos: number) => Number((BigInt(decimos) * BigInt(centavos) + 5n) / 10n) / 100;
+const exato = (decimos: number, centavos: number) => Math.floor((decimos * centavos + 5) / 10) / 100;
 
 describe("o centavo do meio (F9-1)", () => {
   it("quantidade × preço dá o mesmo que a conta exata", () => {
