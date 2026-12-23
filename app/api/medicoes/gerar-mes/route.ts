@@ -3,7 +3,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { anoBR, mesBR } from "@/lib/fuso";
 import { contratoCobraNaCompetencia, passoCobranca } from "@/lib/financeiro/contrato-previsao";
-import { cobrancaDoContrato, contaLancadaDoContrato, gerarMedicaoDeContratos } from "@/lib/faturamento/medicao-contrato-server";
+import { cobrancaDoContrato, contaLancadaDoContrato, contratosQueCobram, gerarMedicaoDeContratos } from "@/lib/faturamento/medicao-contrato-server";
 
 /**
  * Gera as medições mensais de todos os clientes com contrato ativo.
@@ -30,10 +30,7 @@ export async function POST(req: NextRequest) {
   const mes = Number(body?.mes) || mesBR(agora);
   const ano = Number(body?.ano) || anoBR(agora);
 
-  const ativos = await prisma.contrato.findMany({
-    where: { empresaId, status: "ATIVO" },
-    include: { cliente: true },
-  });
+  const ativos = await contratosQueCobram(prisma, empresaId, ano, mes);
   const naVigencia = ativos.filter((c) => contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes));
   const foraDaVigencia = ativos.filter((c) => !naVigencia.includes(c)).map((c) => c.numero);
   const noPeriodo = naVigencia.filter((c) => contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c.periodicidade)));

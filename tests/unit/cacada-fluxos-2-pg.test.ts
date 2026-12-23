@@ -76,9 +76,9 @@ describe.skipIf(!URL_PG)("Caça aos fluxos, rodada 2 (PostgreSQL real)", () => {
     expect((await chamar("contratos/[id]", "PUT", { id }, { ...corpo, itens: item(1500), aplicarValor: "PROXIMA" })).status).toBe(200);
     expect(await previsoes(id)).toEqual([["PREVISTO", 1500], ["PREVISTO", 1000]]);
 
-    // Suspender e reativar não perde o combinado
+    // Suspender e reativar não perde o combinado (a parcela do mês fica, como no Conta Azul; a seguinte sai e volta)
     expect((await chamar("contratos/[id]/status", "PATCH", { id }, { status: "SUSPENSO" })).status).toBe(200);
-    expect((await previsoes(id))[0][0]).toBe("CANCELADO");
+    expect(await previsoes(id)).toEqual([["PREVISTO", 1500], ["CANCELADO", 1000]]);
     expect((await chamar("contratos/[id]/status", "PATCH", { id }, { status: "ATIVO" })).status).toBe(200);
     expect(await previsoes(id)).toEqual([["PREVISTO", 1500], ["PREVISTO", 1000]]);
 

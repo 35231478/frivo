@@ -20,7 +20,7 @@ import { inicioDiaBR } from "@/lib/fuso";
 import { enviarMedicao } from "@/lib/email";
 import { valoresPrevistos } from "@/lib/contratos/valor-parcela-server";
 import { contratoCobraNaCompetencia, passoCobranca, rotuloReferencia, valorMensalDe } from "@/lib/financeiro/contrato-previsao";
-import { cobrancaDoContrato, contaLancadaDoContrato, gerarMedicaoDeContratos, montarFatura, type ResultadoMedicaoContrato } from "@/lib/faturamento/medicao-contrato-server";
+import { cobrancaDoContrato, contaLancadaDoContrato, contratosQueCobram, gerarMedicaoDeContratos, montarFatura, type ResultadoMedicaoContrato } from "@/lib/faturamento/medicao-contrato-server";
 import { faturaDaOs, faturaDoOrcamento, numeroFatura, SELECT_ORC } from "@/lib/faturamento/fatura";
 import { itensFaturaveisDaOs, orcamentoJaFaturado, osJaFaturada } from "@/lib/faturamento-os";
 import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
@@ -65,7 +65,7 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
   const doCliente = (id: string) => porCliente.get(id) ?? { cliente: null as unknown as Cliente, contratos: [], linhas: [] };
 
   // ── Contratos: os mesmos do "Gerar medições do mês" (vigência, período de cobrança; o automático é da rotina) ──
-  const ativos = await prisma.contrato.findMany({ where: { empresaId, status: "ATIVO" }, include: { cliente: true }, orderBy: { numero: "asc" } });
+  const ativos = await contratosQueCobram(prisma, empresaId, ano, mes);
   const devidos = ativos.filter((c) => contratoCobraNaCompetencia(c.dataInicio, c.dataFim, ano, mes, passoCobranca(c.periodicidade)));
   const contratosNaFatura: (Contrato & { cliente: Cliente })[] = [];
   const consolidadoAuto = new Set<string>();
