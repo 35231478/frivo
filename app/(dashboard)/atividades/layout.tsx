@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { CarregandoLista } from "@/components/layout/carregando-lista";
 import { MemoriaDaRolagem } from "@/components/os/ficha/painel-os";
 
 /**
@@ -10,7 +9,7 @@ import { MemoriaDaRolagem } from "@/components/os/ficha/painel-os";
 export default function AtividadesLayout({ children, camada }: { children: ReactNode; camada: ReactNode }) {
   return (
     <>
-      <div className="contents" data-lista-sob-painel><CarregandoLista>{children}</CarregandoLista></div>
+      <div className="contents" data-lista-sob-painel>{children}</div>
       {camada}
       <MemoriaDaRolagem />
     </>
