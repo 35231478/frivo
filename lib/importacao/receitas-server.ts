@@ -58,6 +58,11 @@ export async function carregarContextoReceitas(
   ]);
   mapas.clientes = new Map(clientes.map((c) => [c.cpfCnpj.replace(/\D/g, ""), c.id]));
   mapas.nomesClientes = new Map(clientes.map((c) => [c.id, c.nome]));
+  // Pelo nome (a planilha única, lib/importacao/lancamentos): só o nome que é de um cliente só
+  const docsDoNome = new Map<string, Set<string>>();
+  for (const c of clientes) docsDoNome.set(chaveNome(c.nome), (docsDoNome.get(chaveNome(c.nome)) ?? new Set()).add(c.cpfCnpj.replace(/\D/g, "")));
+  mapas.clientesNome = new Map([...docsDoNome].filter(([, ds]) => ds.size === 1 && [...ds][0]).map(([k, ds]) => [k, [...ds][0]]));
+  mapas.clientesNomeAmbiguos = new Map([...docsDoNome].filter(([, ds]) => ds.size > 1).map(([k, ds]) => [k, String(ds.size)]));
 
   // Categoria: de receita (ou "A classificar"), ativa, e não grupo — a regra do seletor da Nova receita
   const cat = porNome(categorias, (c) => c.ativo && !c.grupo && c.tipo !== "DESPESA",

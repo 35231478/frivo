@@ -340,10 +340,10 @@ function ExtratoTela(p: ExtratoViewProps) {
           </MenuAcoes>
           <button type="button" onClick={exportar} className={botao} data-exportar-extrato><Download className="w-4 h-4" /> Exportar</button>
           <button type="button" onClick={imprimir} className={botao} data-imprimir-extrato><Printer className="w-4 h-4" /> Imprimir</button>
-          {/* Importar ▾ depois do Imprimir, como no Conta Azul. De lá, só "Por planilha manualmente": a importação de
-              receitas do Contas a receber (o mesmo assistente, voltando para cá); o "Com ajuda da IA" ainda não existe.
-              Lançar receita é a permissão do Nova receita */}
-          {p.podeReceber && !somenteLeitura && (
+          {/* Importar ▾ depois do Imprimir, como no Conta Azul. De lá, só "Por planilha manualmente": a planilha
+              única de receitas e despesas (voltando para cá); o "Com ajuda da IA" ainda não existe. Entra quem lança um dos
+              dois lados */}
+          {(p.podeReceber || p.podeVerPagar) && !somenteLeitura && (
             <MenuAcoes rotulo="Importar" largura="min-w-60" dadosGatilho={{ "data-importar": "menu" }} classeGatilho={botao}
               gatilho={<><FileUp className="w-4 h-4" /> Importar <ChevronDown className="w-4 h-4" /></>}>
               {() => <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={hrefImportarReceitas("extrato")}>Por planilha manualmente</ItemMenu>}

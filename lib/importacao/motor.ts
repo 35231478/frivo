@@ -380,7 +380,7 @@ export function linhasExportacao(def: DefImportacao, registros: Record<string, u
 
 
 /** Modelo: cabeçalho + 1 linha de exemplo preenchida; aba de instruções com obrigatórias e opções. */
-export function linhasModelo(def: DefImportacao, refs: Record<string, OpcaoRef[]> = {}, o: { exportada?: boolean } = {}) {
+export function linhasModelo(def: DefImportacao, refs: Record<string, OpcaoRef[]> = {}, o: { exportada?: boolean; exemplos?: number } = {}) {
   const cabecalho = def.colunas.map((c) => c.titulo);
   const exemplo = def.colunas.map((c) => c.exemplo);
   const instrucoes = [
@@ -389,7 +389,7 @@ export function linhasModelo(def: DefImportacao, refs: Record<string, OpcaoRef[]
     [],
     o.exportada
       ? ["Importante", "", `Esta planilha veio do sistema: edite e envie de volta em “Importar planilha”. Cada linha ATUALIZA o seu cadastro pelo id_sistema — não altere essa coluna. Linhas novas (id_sistema vazio) são cadastradas.`, ""]
-      : ["Importante", "", `A linha de exemplo (linha 2) é só um modelo: apague ou troque pelos seus dados antes de enviar.`, ""],
+      : ["Importante", "", o.exemplos === 2 ? "As linhas de exemplo (2 e 3) são só um modelo: apague ou troque pelos seus dados antes de enviar." : `A linha de exemplo (linha 2) é só um modelo: apague ou troque pelos seus dados antes de enviar.`, ""],
     // A planilha que só cadastra (contratos, PMOC, receitas, despesas) diz isso no lugar do "são atualizados"
     ["", "", def.soCadastra ?? `${def.plural[0].toUpperCase()}${def.plural.slice(1)} que já existem (mesmo ${def.chaveDescricao}) são ${def.feminino ? "ATUALIZADAS" : "ATUALIZADOS"}; células vazias não apagam nada.`, ""],
     ...(def.avisoPrevia ? [["", "", def.avisoPrevia, ""]] : []),

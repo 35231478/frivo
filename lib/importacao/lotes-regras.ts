@@ -71,6 +71,11 @@ export const CADASTROS_DO_LOTE: Record<string, CadastroDoLote> = {
   },
 };
 
+/** O lote da planilha única (lib/importacao/lancamentos): os itens são receitas e despesas, cada um com a regra dele */
+export const LOTE_LANCAMENTOS = "lancamentos";
+/** O lote cujo desfazer EXCLUI (conta lançada não se apaga) em vez de apagar */
+export const loteDeContas = (entidade: string) => entidade === LOTE_LANCAMENTOS || !!CADASTROS_DO_LOTE[entidade]?.exclusaoLogica;
+
 /** Tolerância entre o fim da gravação e o registro do lote (o lote é criado logo depois de gravar tudo) */
 export const TOLERANCIA_ALTERADO_MS = 2000;
 

@@ -47,6 +47,8 @@ export async function carregarContextoDespesas(
   for (const f of ativos) porNomeF.set(chaveNome(f.nome), [...(porNomeF.get(chaveNome(f.nome)) ?? []), f.id]);
   mapas.fornecedoresNome = new Map([...porNomeF].filter(([, ids]) => ids.length === 1).map(([k, ids]) => [k, ids[0]]));
   mapas.fornecedoresNomeAmbiguos = new Map([...porNomeF].filter(([, ids]) => ids.length > 1).map(([k, ids]) => [k, String(ids.length)]));
+  // O que ainda não tem documento: a planilha única reconhece pelo nome mesmo quando ela traz o CNPJ
+  mapas.fornecedoresSemDoc = new Map(ativos.filter((f) => !f.documento && porNomeF.get(chaveNome(f.nome))!.length === 1).map((f) => [chaveNome(f.nome), f.id]));
   mapas.fornecedoresInativos = new Map(fornecedores.filter((f) => !f.ativo).flatMap((f) => {
     const d = (f.documento ?? "").replace(/\D/g, "");
     return [[chaveNome(f.nome), f.nome] as [string, string], ...(d ? [[d, f.nome] as [string, string]] : [])];
