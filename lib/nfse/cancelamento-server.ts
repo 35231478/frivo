@@ -16,8 +16,10 @@
  * Nenhuma chamada à Produção do PlugNotas nesta fase: a nota de Produção só é cancelada com a emissão em Produção
  * liberada (NFSE_EMISSAO_PRODUCAO=liberada), a mesma chave da emissão.
  */
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
+import { comMesAberto, ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { cidadeDoEmissor } from "@/lib/nfse/cidade-server";
 import { lerConsulta } from "@/lib/nfse/nota";
@@ -291,13 +293,19 @@ export async function aplicarEfeitos(notaId: string, usuarioId: string | null) {
   if (efeitos.includes("CONTA_RECEBER") && n.contaReceber) {
     const cr = n.contaReceber;
     const motivo = `${nome} cancelada (${rotuloMotivo(n.cancelamentoCodigo)}): ${n.cancelamentoMotivo ?? ""}`.slice(0, 500);
-    const virou = await prisma.contaReceber.updateMany({
+    // Conta de mês fechado não muda: a nota sai (a prefeitura já respondeu), a conta fica e o histórico diz por quê
+    let mesFechado: string | null = null;
+    const virou = await prisma.$transaction((tx) => comMesAberto(tx, n.empresaId, { receber: { id: cr.id } }, () => tx.contaReceber.updateMany({
       where: {
         id: cr.id, empresaId: n.empresaId, excluidaEm: null, valorRecebido: 0,
         status: { notIn: ["RECEBIDO", "CANCELADO", "PARCELADO", "PERDA", "RENEGOCIADO"] },
         OR: [{ boletoStatus: null }, { boletoStatus: { in: ["CANCELADO"] } }],
       },
       data: { status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: motivo },
+    }))).catch((e) => {
+      if (!(e instanceof ErroMesFechado)) throw e;
+      mesFechado = e.message;
+      return { count: 0 };
     });
     if (virou.count) {
       await registrarEventoCR({ empresaId: n.empresaId, contaReceberId: cr.id, tipo: "CANCELADA", detalhe: motivo, usuarioId });
@@ -305,7 +313,7 @@ export async function aplicarEfeitos(notaId: string, usuarioId: string | null) {
     } else {
       // Mudou entre o pedido e a resposta da prefeitura (recebida, boleto emitido): fica como está e o histórico diz
       const atual = await prisma.contaReceber.findUnique({ where: { id: cr.id }, select: { numero: true, status: true, valorRecebido: true, boletoStatus: true } });
-      const porque = bloqueioDaConta(atual ? { ...atual, valorRecebido: Number(atual.valorRecebido) } : null) ?? "Ela mudou desde o pedido.";
+      const porque = mesFechado ?? bloqueioDaConta(atual ? { ...atual, valorRecebido: Number(atual.valorRecebido) } : null) ?? "Ela mudou desde o pedido.";
       await evento(n.id, usuarioId, null, `A conta a receber ${cr.numero} não foi cancelada: ${porque}`);
     }
   }
@@ -377,11 +385,12 @@ export async function desistirDaSubstituicao(ator: Ator, notaId: string) {
 
 /**
  * A emissão pela fatura pergunta: estes serviços estão numa nota que vai ser substituída? Devolve a nota antiga (o id
- * do PlugNotas vai na nota nova como `idNotaSubstituida`).
+ * do PlugNotas vai na nota nova como `idNotaSubstituida`). `db` é a transação da emissão: outra conexão, com a medição
+ * travada e muitos pedidos ao mesmo tempo, esperaria por uma vaga que não vem.
  */
-export async function notaASubstituir(medicaoId: string, medicaoItemIds: string[]) {
+export async function notaASubstituir(db: Prisma.TransactionClient, medicaoId: string, medicaoItemIds: string[]) {
   if (!medicaoItemIds.length) return null;
-  return prisma.notaFiscal.findFirst({
+  return db.notaFiscal.findFirst({
     where: { medicaoId, status: "CONCLUIDO", cancelamentoStatus: "SUBSTITUINDO", itens: { some: { medicaoItemId: { in: medicaoItemIds } } } },
     select: { id: true, plugnotasId: true, numero: true, cancelamentoCodigo: true, cancelamentoMotivo: true },
   });

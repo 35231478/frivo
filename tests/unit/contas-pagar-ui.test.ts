@@ -10,6 +10,7 @@
  *    perder o período; "Limpar" tira os filtros; vazio no período oferece "Ver todo o período";
  *  - celular: cartões (nada de tabela cortada), com o ⋮.
  */
+import { LINHA_VENCIDA } from "@/components/financeiro/linha-conta";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -119,7 +120,8 @@ describe("período + cards do período", () => {
 
   it("vazio no período: mensagem do mês e 'Ver todo o período' (no desktop e no celular)", async () => {
     await montarTela({ contas: [], total: 0, totalFiltrado: 0, totalAberto: 0 });
-    expect(txt($("[data-tabela-pagar] [data-lista-vazia] p"))).toBe("Nenhuma conta a pagar em novembro de 2026");
+    expect(txt($("[data-tabela-pagar] [data-lista-vazia] p"))).toBe("Nenhum resultado encontrado");
+    expect(txt($("[data-tabela-pagar] [data-motivo-vazio]"))).toBe("Nenhuma conta a pagar em novembro de 2026.");
     expect($("[data-cartoes-pagar] [data-ver-todo-periodo]")).not.toBeNull();
     await clicar($("[data-tabela-pagar] [data-ver-todo-periodo]"));
     expect(ultimaUrl()).toBe("/financeiro/contas-pagar?periodo=todos");
@@ -129,7 +131,7 @@ describe("período + cards do período", () => {
 
   it("FIN-22: card ligado e nada nele: diz qual card, oferece tirar o filtro e some com o painel de totais vazio", async () => {
     await montarTela({ contas: [], total: 0, totalFiltrado: 0, totalAberto: 0, filtros: { ...props().filtros, card: "VENCIDO" } });
-    expect(txt($("[data-tabela-pagar] [data-lista-vazia] p"))).toBe("Nenhuma conta vencida em novembro de 2026");
+    expect(txt($("[data-tabela-pagar] [data-motivo-vazio]"))).toBe("Nenhuma conta vencida em novembro de 2026.");
     expect($("[data-tabela-pagar] [data-ver-todo-periodo]")).toBeNull();
     expect($("[data-total-filtrado]")).toBeNull();
     expect($("[data-painel-totais]")).toBeNull();
@@ -170,11 +172,13 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     expect(txt($("[data-centro-custo]", $("[data-linha-conta=cp1]")!))).toBe("Obra Shopping Norte");
   });
 
-  it("vencida e paga em parte: linha destacada, 'Vencido', o que falta embaixo do valor, NF com link e boleto", async () => {
+  it("vencida e paga em parte: barra vermelha, 'Em aberto' e há quantos dias venceu, o que falta embaixo do valor, NF com link e boleto", async () => {
     await montarTela();
     const l2 = $("[data-linha-conta=cp2]")!;
-    expect(l2.className).toContain("bg-atrasado-claro");
-    expect(txt($("[data-situacao]", l2))).toBe("Vencido 13 dias");
+    expect(l2.className).toContain(LINHA_VENCIDA);
+    expect(l2.className).not.toContain("bg-atrasado-claro");
+    expect(txt($("[data-situacao]", l2))).toBe("Em aberto");
+    expect(txt($("[data-venceu-ha]", l2))).toBe("venceu há 13 dias");
     // P6: o que falta tem coluna própria ("A pagar")
     expect(txt($("[data-valor]", l2))).toBe("98.765,40");
     expect(txt($("[data-a-pagar]", l2))).toBe("98.000,00");
@@ -209,14 +213,14 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     // primeira ocorrência de uma regra (a que já é de uma regra mostra "ver-recorrencia" no lugar)
     // P6: a ordem do Conta Azul (Informar pagamento, Editar lançamento, Ver detalhes do lançamento), depois os do Frivo
     // P7: "Marcar como agendado" logo depois do Editar, como no Conta Azul
-    expect(await itens("cp1")).toEqual(["pagar", "editar", "agendar", "detalhes", "historico", "tornar-recorrente", "clonar", "cancelar"]);
+    expect(await itens("cp1")).toEqual(["pagar", "editar", "agendar", "detalhes", "clonar-lancamento", "historico", "tornar-recorrente", "cancelar"]);
     // Quitada: nem pagar nem editar. "Tornar recorrente" continua, e de propósito — "esta despesa
     // que acabei de pagar se repete todo mês" é o caso comum, e virar regra não mexe em um centavo
     // da conta paga (ela mantém número, pagamentos e histórico e vira a primeira ocorrência).
     // (leva 4 de cadastros) Quitada também não CANCELA: o dinheiro já saiu, e cancelar sumiria com a
     // saída do caixa. Antes o menu oferecia "Cancelar" e a rota aceitava; agora os dois recusam.
     // D10 (decisões 05/12): a quitada tem pagamento, então oferece "Estornar pagamento" (mesma permissão de pagar)
-    expect(await itens("cp3")).toEqual(["detalhes", "historico", "recibo", "estornar", "tornar-recorrente", "clonar", "editar", "cancelar"]);
+    expect(await itens("cp3")).toEqual(["detalhes", "clonar-lancamento", "historico", "recibo", "estornar", "tornar-recorrente", "editar", "cancelar"]);
     // CE-06: na quitada, Editar e Cancelar ficam desligados, com o motivo
     await clicar($("[data-linha-conta=cp3] [data-acao=menu]"));
     for (const id of ["editar", "cancelar"]) expect($(`[data-menu-acoes] [data-item=${id}]`)!.getAttribute("title"), id).toMatch(/[Ee]storn/);
@@ -236,7 +240,7 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
 });
 
 describe("busca e painel de filtros", () => {
-  it("'Mais filtros': nenhum campo à vista por padrão; escolher 'Centro de custo' no menu mostra o select (inativos marcados) e a escolha vai na hora para a URL sem perder o período; os ativos aparecem sozinhos com o contador; 'Limpar filtros' tira", async () => {
+  it("'Mais filtros': nenhum campo à vista por padrão; escolher 'Centro de custo' no menu mostra o select (inativos marcados) e a escolha vai na hora para a URL sem perder o período; os ativos aparecem como etiquetas com o contador; a etiqueta abre o campo; 'Limpar filtros' tira", async () => {
     nav.qs = "mes=2026-10&card=VENCIDO";
     await montarTela();
     expect($("[data-painel-filtros]")).toBeNull(); // nada escolhido, nada ativo
@@ -256,7 +260,11 @@ describe("busca e painel de filtros", () => {
     expect(ultimaUrl()).toBe("/financeiro/contas-pagar?mes=2026-10&card=VENCIDO&centro=ccObra");
     nav.qs = "mes=2026-10&centro=ccObra&origem=NF";
     await montarTela({ filtros: { ...props().filtros, centro: "ccObra", origem: "NF" } });
-    expect($$("[data-filtro-caixa]").map((c) => c.getAttribute("data-filtro-caixa"))).toEqual(["centro", "origem"]); // os ativos aparecem sozinhos
+    // Como no Conta Azul: "Mais filtros selecionados", uma etiqueta por filtro ativo
+    expect($$("[data-etiqueta-filtro]").map((c) => c.getAttribute("data-etiqueta-filtro"))).toEqual(["centro", "origem"]);
+    expect(txt($("[data-etiqueta-filtro=centro]"))).toContain("Obra Shopping Norte");
+    expect($$("[data-filtro-caixa]")).toHaveLength(0);
+    await clicar($("[data-etiqueta-filtro=centro] button"));
     expect(txt($("[data-filtros-ativos]"))).toBe("2");
     expect(valorDaBusca($("[data-filtro=centro]"), "centro de custo")).toBe("ccObra"); // marcado
     await clicar($("[data-limpar-filtros]"));

@@ -4,7 +4,7 @@
  *  - na página da Nova receita/despesa e do Editar, o Esc é o Voltar (router.back), como no Conta Azul;
  *  - com uma janela, um menu ou uma lista aberta, o Esc é deles e não sai da tela;
  *  - o aviso de sair da página (ProtegerSaida) com o texto do lançamento pergunta "Descartar edições?" com
- *    "Descartar edições" e "Voltar à edição" (as palavras do CA); sem `texto`, continua o "Sair sem salvar?" das outras telas.
+ *    "Descartar edições" e "Voltar à edição" (as palavras do CA); sem `texto`, continua o "Descartar edições?" das outras telas.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -58,6 +58,36 @@ describe("Esc na página do lançamento", () => {
     expect(nav.back).toHaveBeenCalledTimes(1);
   });
 
+  // 23/12: a pergunta abria e o mesmo toque no Esc já a fechava (parecia que o Esc não fazia nada)
+  it("na tela cheia, com alteração, o Esc abre a pergunta e ela fica aberta; o Esc seguinte volta à edição", async () => {
+    const { FormLancamento } = await import("@/components/financeiro/lancamento/form-lancamento");
+    const { TelaCheia } = await import("@/components/ui/tela-cheia");
+    const { ProtegerSaida } = await import("@/components/ui/proteger-saida");
+    await montar(createElement(TelaCheia, {
+      titulo: "Nova despesa", lista: "/financeiro/contas-pagar",
+      children: createElement(ProtegerSaida, { texto: TEXTO_DESCARTAR_EDICOES, children: createElement(FormLancamento, { tipo: "despesa" }) }),
+    }));
+    const rotulo = [...document.querySelectorAll("label")].find((l) => txt(l).startsWith("Descrição"))!;
+    const campo = document.getElementById(rotulo.htmlFor) as HTMLInputElement;
+    expect(campo).toBeTruthy();
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(campo, "Teste");
+      campo.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    // No navegador, a pergunta entra na tela entre um ouvinte e outro do mesmo toque e já o recebe (ela ouve no documento):
+    // o Esc que abre a pergunta tem que parar na tela cheia
+    const chegou = vi.fn();
+    document.addEventListener("keydown", chegou, true);
+    await esc();
+    document.removeEventListener("keydown", chegou, true);
+    expect(chegou).not.toHaveBeenCalled();
+    expect(txt($("[data-confirmacao]"))).toContain("Descartar edições?");
+    await esc();
+    expect($("[data-confirmacao]")).toBeNull();
+    expect(campo.value).toBe("Teste");
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+
   it("com um menu, uma lista ou uma janela aberta, o Esc é dela: não sai da tela", async () => {
     const { FormLancamento } = await import("@/components/financeiro/lancamento/form-lancamento");
     await montar(createElement(FormLancamento, { tipo: "receita" }));
@@ -101,8 +131,8 @@ describe("a pergunta do Conta Azul ao sair com alteração", () => {
     expect($("[data-campo]")).not.toBeNull();
   });
 
-  it("sem o texto do lançamento, as outras telas continuam com 'Sair sem salvar?'", async () => {
+  it("sem o texto do lançamento, as outras telas perguntam o mesmo: 'Descartar edições?'", async () => {
     await montarProtegido();
-    expect(txt($("[data-confirmacao]"))).toContain("Sair sem salvar?");
+    expect(txt($("[data-confirmacao]"))).toContain("Descartar edições?");
   });
 });

@@ -59,7 +59,7 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
   });
 
   beforeEach(async () => {
-    for (const t of ["notaFiscalEvento", "notaFiscalItem", "notaFiscal", "medicaoNf", "medicao", "ordemServico", "cliente", "usuario", "empresa"]) await prisma[t].deleteMany({});
+    for (const t of ["nfseRascunho", "notaFiscalEvento", "notaFiscalItem", "notaFiscal", "medicaoNf", "medicao", "ordemServico", "servico", "cliente", "usuario", "empresa"]) await prisma[t].deleteMany({});
     await prisma.empresa.createMany({ data: [{ id: "e1", nome: "Clima Total", cnpj: "12345678000190", email: "e@x.com" }, { id: "e2", nome: "Outra", cnpj: "98765432000110", email: "o@x.com" }] });
     await prisma.usuario.create({ data: { id: "u1", empresaId: "e1", nome: "Ana", email: "a@x.com", senha: "x" } });
     await prisma.cliente.createMany({ data: [{ id: "c1", empresaId: "e1", nome: "Hospital Santa Clara", cpfCnpj: "60.701.190/0001-04" }, { id: "c2", empresaId: "e2", nome: "Outro", cpfCnpj: "11.222.333/0001-81" }] });
@@ -98,10 +98,11 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
   it("outubro (padrão = mês corrente): pela data fiscal, mais recentes primeiro; outra empresa nunca", async () => {
     const r = await carregar();
     expect(r.filtros.periodo).toMatchObject({ tipo: "mes", mes: "2026-10", rotulo: "Outubro de 2026" });
-    expect(ids(r)).toEqual(["nB", "nG", "nE", "nD", "nC", "nA"]); // a cancelada (nF) fica fora da lista padrão
-    expect(r.total).toBe(6);
+    // as faturas em aberto (m8 e m2) entram na própria lista, pela data delas; a cancelada (nF) fica fora da lista padrão
+    expect(ids(r)).toEqual(["nB", "nG", "nE", "nD", "nC", "fatura:m8", "fatura:m2", "nA"]);
+    expect(r.total).toBe(8);
     // "Mostrar cancelados" (cancelados=1) ou o grupo "Canceladas" trazem a nF de volta
-    expect(ids(await carregar({ cancelados: "1" }))).toEqual(["nB", "nG", "nE", "nD", "nC", "nF", "nA"]);
+    expect(ids(await carregar({ cancelados: "1" }))).toEqual(["nB", "nG", "nE", "nD", "nC", "fatura:m8", "fatura:m2", "nF", "nA"]);
   });
 
   it("cards do período: em aberto (medições), transmissão, emitidas, falha, canceladas, total", async () => {
@@ -120,23 +121,49 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
     expect((await carregar({ ambiente: "PRODUCAO" })).resumo).toMatchObject({ transmissao: { q: 1, v: 5 }, emitidas: { q: 0, v: 0 }, total: { q: 0, v: 0 } });
   });
 
-  it("o link do card Em aberto lista exatamente as medições que ele conta (auditoria 05/12, F10)", async () => {
-    const { whereMedicoes } = await import("@/lib/listas/filtros");
-    const { hrefMedicoesEmAberto } = await import("@/components/fiscal/notas-central");
-    const link = new URL(hrefMedicoesEmAberto(new URLSearchParams(), "2026-10"), "http://x");
-    const sp = Object.fromEntries(link.searchParams);
-    expect(sp).toMatchObject({ status: "PC_RECEBIDO", nota: "sem", mes: "2026-10" });
-    const periodo = { gte: d("2026-10-01T03:00:00Z"), lt: d("2026-11-01T03:00:00Z") };
-    const lista = await prisma.medicao.findMany({ where: whereMedicoes("e1", sp, periodo), select: { id: true, valorLiquido: true }, orderBy: { id: "asc" } });
-    expect(lista.map((m: any) => m.id)).toEqual(["m2", "m8"]);
-    expect(lista.reduce((s: number, m: any) => s + Number(m.valorLiquido), 0)).toBe((await carregar()).resumo.aberto.v);
-    // sem o filtro, a lista traz também a com NF à mão e a com nota viva (o desencontro de antes)
-    const semFiltro = await prisma.medicao.findMany({ where: whereMedicoes("e1", { status: "PC_RECEBIDO" }, periodo), select: { id: true } });
-    expect(semFiltro.map((m: any) => m.id).sort()).toEqual(["m2", "m3", "m4", "m8"]);
+  it("Em aberto: a lista traz exatamente as faturas que o quadro conta, com o rascunho marcado; outra empresa nunca", async () => {
+    await prisma.nfseRascunho.create({ data: { empresaId: "e1", medicaoId: "m2" } });
+    const r = await carregar({ situacao: "aberto" });
+    expect(ids(r)).toEqual(["fatura:m8", "fatura:m2"]);
+    expect(r.notas.reduce((t, n) => t + n.valorServicos, 0)).toBe(r.resumo.aberto.v);
+    expect(r.total).toBe(r.resumo.aberto.q);
+    expect(r.notas.map((n) => [n.status, n.statusLabel, n.temRascunho])).toEqual([["EM_ABERTO", "Em aberto", false], ["EM_ABERTO", "Rascunho", true]]);
+    expect(r.notas[1]).toMatchObject({ medicaoId: "m2", medicaoNumero: "MED-2026-0010", valorServicos: 1200, ambiente: "", numero: null });
+    // a outra empresa vê só as dela: a m7 tem nota viva; sem ela, volta a ficar em aberto
+    const daE2 = async () => ids(await central.carregarCentral("e2", { situacao: "aberto" }, AGORA));
+    expect(await daE2()).toEqual([]);
+    await prisma.notaFiscal.delete({ where: { id: "nJ" } });
+    expect(await daE2()).toEqual(["fatura:m7"]);
+  });
+
+  it("Mais filtros: cliente, serviço, número da venda, da NFS-e e do RPS, e tipo de negociação", async () => {
+    await prisma.notaFiscal.update({ where: { id: "nA" }, data: { rpsNumero: "77", rpsSerie: "1" } });
+    await prisma.servico.create({ data: { id: "s1", empresaId: "e1", nome: "Instalação split" } });
+    await prisma.notaFiscalItem.create({ data: { notaId: "nC", servicoId: "s1", descricao: "Instalação split", quantidade: 1, valorTotal: 70 } });
+    expect(ids(await carregar({ servicoId: "s1" }))).toEqual(["nC"]);
+    expect(ids(await carregar({ numero: "0150" }))).toEqual(["nB"]);
+    expect(ids(await carregar({ rps: "77" }))).toEqual(["nA"]);
+    expect(ids(await carregar({ venda: "8802" }))).toEqual(["nB"]);
+    expect(ids(await carregar({ venda: "0015" }))).toEqual(["nD", "fatura:m8"]);
+    expect(ids(await carregar({ negociacao: "contrato" }))).toEqual([]);
+    expect(ids(await carregar({ negociacao: "avulsa" }))).toEqual(["nB", "nG", "nE", "nD", "nC", "fatura:m8", "fatura:m2", "nA"]);
+    expect((await carregar({ clienteId: "c1" })).total).toBe(8);
+    expect(ids(await carregar({ clienteId: "c2" }))).toEqual([]); // cliente de outra empresa não traz nada
+    const { opcoes } = await carregar();
+    expect(opcoes).toEqual({ clientes: [{ value: "c1", label: "Hospital Santa Clara" }], servicos: [{ value: "s1", label: "Instalação split" }] });
+  });
+
+  it("situacao=aberto: a lista traz exatamente as faturas que o card conta, com a pesquisa", async () => {
+    const d = await carregar({ situacao: "aberto" });
+    expect(ids(d)).toEqual(["fatura:m8", "fatura:m2"]);
+    expect([d.total, d.notas.reduce((s, n) => s + n.valorServicos, 0)]).toEqual([d.resumo.aberto.q, d.resumo.aberto.v]);
+    expect(ids(await carregar({ situacao: "aberto", q: "0010" }))).toEqual(["fatura:m2"]);
+    expect(ids(await carregar({ situacao: "aberto", q: "%" }))).toEqual([]);
+    expect(ids(await carregar({ situacao: "aberto", mes: "2026-09" }))).toEqual(["fatura:m6"]);
   });
 
   it("‹ mês anterior / seguinte ›: setembro e novembro", async () => {
-    expect(ids(await carregar({ mes: "2026-09" }))).toEqual(["nI"]);
+    expect(ids(await carregar({ mes: "2026-09" }))).toEqual(["nI", "fatura:m6"]);
     expect(ids(await carregar({ mes: "2026-11" }))).toEqual(["nH"]);
     expect((await carregar({ mes: "2026-09" })).resumo.aberto).toEqual({ q: 1, v: 30 });
   });
@@ -152,7 +179,7 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
     expect(ids(await carregar({ q: "supermercado" }))).toEqual(["nD"]);
     expect(ids(await carregar({ q: "11.222.333" }))).toEqual(["nD"]);
     expect(ids(await carregar({ q: "OS-2026-8802" }))).toEqual(["nB"]);
-    expect(ids(await carregar({ q: "MED-2026-0015" }))).toEqual(["nD"]);
+    expect(ids(await carregar({ q: "MED-2026-0015" }))).toEqual(["nD", "fatura:m8"]);
     expect(ids(await carregar({ q: "nada-disso" }))).toEqual([]);
   });
 
@@ -165,13 +192,36 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
     expect(ids(await carregar({ ambiente: "HOMOLOGACAO", situacao: "transmissao" }))).toEqual(["nC"]);
   });
 
+  it("ordem por valor (os dois lados) e por data mais antiga, com a paginação na ordem escolhida", async () => {
+    expect(ids(await carregar({ ordem: "valor" }))).toEqual(["nB", "fatura:m2", "nD", "fatura:m8", "nA", "nC", "nE", "nG"]);
+    expect(ids(await carregar({ ordem: "valor", dir: "asc" }))).toEqual(["nG", "nE", "nC", "nA", "nD", "fatura:m8", "fatura:m2", "nB"]);
+    expect(ids(await carregar({ dir: "asc" }))).toEqual(["nA", "fatura:m2", "fatura:m8", "nC", "nD", "nE", "nG", "nB"]);
+  });
+
+  it("Exportar: o CSV do filtro da tela, só da empresa da sessão; sem Fiscal = 403", async () => {
+    const { GET } = await import("@/app/api/fiscal/notas/exportar/route");
+    const exportar = async (busca = "") => { const r = await GET(new NextRequest(`http://localhost/api/fiscal/notas/exportar${busca}`)); return { status: r.status, tipo: r.headers.get("content-type"), texto: await r.text() }; };
+    const r = await exportar("?mes=2026-10&ordem=valor");
+    expect([r.status, r.tipo]).toEqual([200, "text/csv; charset=utf-8"]);
+    const linhas = r.texto.trim().split(/\r?\n/);
+    expect(linhas).toHaveLength(9); // cabeçalho + as 6 notas e as 2 faturas em aberto do mês
+    expect(linhas[1]).toContain("2026000150");
+    expect(linhas[1]).toContain("1450,00");
+    expect(linhas.find((l) => l.includes("Bom Preço"))).toContain("código não permitido"); // o motivo da falha vai junto
+    expect(r.texto).not.toMatch(/999,00|plugnotas/i);
+    logar(FISCAL, "e2");
+    expect((await exportar("?mes=2026-10")).texto).toContain("999,00");
+    logar(SO_MEDICOES);
+    expect((await exportar("?mes=2026-10")).status).toBe(403);
+  });
+
   it("paginação no padrão (25 por página); página além do fim volta para a última", async () => {
     await prisma.notaFiscal.createMany({ data: Array.from({ length: 30 }, (_, i) => nota(`x${String(i).padStart(2, "0")}`, { status: "PROCESSANDO", criadoEm: d(`2026-10-03T${String(i % 24).padStart(2, "0")}:${String(i).padStart(2, "0")}:00Z`) })) });
     const p1 = await carregar({ por: "25" });
-    expect([p1.total, p1.notas.length, p1.pagina, p1.porPagina]).toEqual([36, 25, 1, 25]); // a cancelada (nF) fora do padrão
+    expect([p1.total, p1.notas.length, p1.pagina, p1.porPagina]).toEqual([38, 25, 1, 25]); // 36 notas (a cancelada fora) + 2 em aberto
     const p2 = await carregar({ por: "25", pagina: "2" });
-    expect([p2.notas.length, p2.pagina]).toEqual([11, 2]);
-    expect(new Set([...ids(p1), ...ids(p2)]).size).toBe(36);
+    expect([p2.notas.length, p2.pagina]).toEqual([13, 2]);
+    expect(new Set([...ids(p1), ...ids(p2)]).size).toBe(38);
     expect((await carregar({ por: "25", pagina: "9" })).pagina).toBe(2);
   });
 

@@ -48,7 +48,7 @@ vi.mock("@/lib/prisma", async () => {
         pedidoCompra: por(T, "pedidoCompraInterno", c.pedidoCompraId), fornecedorCadastro: por(T, "fornecedor", c.fornecedorId),
         categoriaFinanceira: por(T, "categoriaFinanceira", c.categoriaId), pagamentos: [],
         // P3: as linhas do rateio (estas contas não têm)
-        rateios: [],
+        rateios: [], anexos: [],
         // PR C: o que o detalhe (detalheContaPagar) lê; estas contas não têm eventos, reembolso nem comissão
         eventos: [], criadoEm: c.criadoEm ?? new Date("2026-11-05T12:00:00Z"), _count: { despesasReembolso: 0, fechamentoLinhas: 0 },
       }),
@@ -426,7 +426,7 @@ describe("preço de venda na linha (rascunho; vai para o produto ao lançar)", (
     expect(prod("pCap")).toMatchObject({ valorPadrao: 39.9, margemVenda: null });
     const tubo = T("produto").find((p) => p.nome === "Tubo de cobre 1/4");
     // tubo: 15 M × 12,3333 (185,00) → custo 12,3333/M; margem 25% → 16,44
-    expect(tubo).toMatchObject({ unidade: "M", valorPadrao: 16.44, margemVenda: 25 });
+    expect(tubo).toMatchObject({ unidade: "m", valorPadrao: 16.44, margemVenda: 25 });
   });
 
   it("trocar o produto do item sem mandar preço tira o rascunho de preço (era de outro produto)", async () => {

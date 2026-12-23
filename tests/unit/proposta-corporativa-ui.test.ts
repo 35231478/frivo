@@ -190,7 +190,7 @@ describe("construtor: padrões, destinatário e campos corporativos", () => {
 
   // A tela não escolhe mais tipo (a proposta será redefinida): o jeito de ver a tela de proposta é
   // abrir uma que já está gravada.
-  it("Proposta de Contrato já gravada: os blocos do orçamento comum (condições, normas, Para:) somem", async () => {
+  it("Proposta de Contrato já gravada: os blocos do orçamento comum (condições, normas, Para:) somem; fica o local", async () => {
     await montarForm();
     expect($("[data-condicoes-comerciais]")).toBeTruthy();
     act(() => root.unmount()); caixa.remove();
@@ -201,7 +201,9 @@ describe("construtor: padrões, destinatário e campos corporativos", () => {
         proposta: { responsavelTecnicoId: null, artNumero: null, valorMensal: "900" },
       } });
     expect($("[data-condicoes-comerciais]")).toBeNull();
-    expect($("[data-destinatario]")).toBeNull();
+    // PMOC do zero (23/12): a proposta mostra o local que o contrato cobre, e não o endereço do "Para:"
+    expect($("[data-destinatario]")?.textContent).toContain("Local");
+    expect($("[data-destinatario]")?.textContent).not.toContain("Para:");
   });
 
   it("edição: abre com o que o orçamento gravou (não com os padrões)", async () => {
@@ -251,7 +253,7 @@ describe("Configurações › Orçamentos e propostas", () => {
       issAliquota: "0", aprovacaoGeraOs: true, aprovacaoGeraCobranca: true,
     });
     // Leva 3 da padronização: a confirmação do salvar é o toast (não mais a caixa verde na tela)
-    expect([...document.querySelectorAll("[data-toast='sucesso']")].map((t) => t.textContent?.trim())).toEqual(["Padrões salvos. Valem para os próximos orçamentos."]);
+    expect([...document.querySelectorAll("[data-toast='sucesso'] [data-toast-texto]")].map((t) => t.textContent?.trim())).toEqual(["Padrões salvos. Valem para os próximos orçamentos."]);
     expect(document.querySelector("[data-erro-padroes-orcamento]")).toBeNull();
   });
   it("erro do servidor aparece; sem permissão de gerenciar = só leitura (sem botão salvar)", async () => {

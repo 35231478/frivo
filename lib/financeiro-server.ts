@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { faturamentoDaOrigem, orcamentoJaFaturado, travarParaFaturar } from "@/lib/faturamento-os";
 import { aFaturar, chaveMesBR } from "@/lib/financeiro/a-faturar";
 import { formatarData, formatarMoeda } from "@/lib/utils";
-import { diaCivilPassou, hojeDiaCivil, inicioMesDiaCivil, partesBR } from "@/lib/fuso";
+import { diaCivilPassou, diaCivilUTC, hojeDiaCivil, inicioMesDiaCivil, partesBR } from "@/lib/fuso";
 import { calcularVencimento } from "@/lib/medicao-helpers";
 import { condVencidaSemAviso, whereListaPagar, whereListaReceber } from "@/lib/listas/filtros";
 import { filtrosPainel } from "@/lib/financeiro/painel-links";
@@ -24,6 +24,7 @@ import {
 } from "@/lib/financeiro/contrato-previsao";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 import { mensalidadesDaFatura } from "@/lib/contratos/itens";
+import { ErroMesFechado, comMesAberto, exigirMesAberto, mesFechadoDasContas, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -199,7 +200,7 @@ async function repartirPorContrato(
           // PR2: a classificação e o pagamento do contrato (sem categoria no contrato, a padrão)
           ...camposDaCobranca(ct, ct.categoriaId ? null : await categoriaPadraoId(tx, m.empresaId, "CONTRATO")),
           ...(ocupada
-            ? { numero: await proximoNumeroContaReceber(m.empresaId, tx) }
+            ? { numero: await proximoNumeroContaReceber(m.empresaId, tx), dataCompetencia: competenciaDaFatura(m) }
             : { contratoId: id, refAno: ano, refMes: mes, numero: `${ct.numero}/${ano}${mm}` }),
         },
       });
@@ -225,7 +226,25 @@ async function repartirPorContrato(
   return tx.contaReceber.findUnique({ where: { id: alvos[0].conta.id } });
 }
 
+/**
+ * A competência da cobrança que não ocupa o mês de um contrato (fatura avulsa, Adicional): o mês da fatura, no dia em que
+ * ela é gerada; fatura de outro mês, no último dia dele. Sem isto a DRE e a Margem usavam o vencimento, e o serviço de
+ * dezembro que vence em janeiro virava receita de janeiro, longe do custo dele.
+ */
+export function competenciaDaFatura(m: { mes: number | null; ano: number | null }, hoje: Date = hojeDiaCivil()): Date {
+  if (!m.mes || !m.ano || (hoje.getUTCFullYear() === m.ano && hoje.getUTCMonth() + 1 === m.mes)) return hoje;
+  return diaCivilUTC(m.ano, m.mes, 0);
+}
+
 async function contaDaMedicao(tx: Prisma.TransactionClient, medicaoId: string) {
+  const m = await tx.medicao.findUnique({ where: { id: medicaoId }, select: { empresaId: true, clienteId: true } });
+  if (!m) return null;
+  // As contas que a cobrança pode mexer: as da medição e as previsões do cliente que ela pode adotar
+  const receber = { OR: [{ medicaoId }, { lancamento: { medicaoId } }, { clienteId: m.clienteId, medicaoId: null, status: "PREVISTO" as const }] };
+  return recusaComo((msg) => new ErroCobrancaMedicao(msg), () => comMesAberto(tx, m.empresaId, { receber }, () => contaDaMedicaoSemTrava(tx, medicaoId)));
+}
+
+async function contaDaMedicaoSemTrava(tx: Prisma.TransactionClient, medicaoId: string) {
   await tx.$queryRaw`SELECT id FROM medicoes WHERE id = ${medicaoId} FOR UPDATE`;
   const medicao = await tx.medicao.findUnique({
     where: { id: medicaoId },
@@ -312,7 +331,10 @@ async function contaDaMedicao(tx: Prisma.TransactionClient, medicaoId: string) {
     const [adotada] = previsoes;
     const conta = await tx.contaReceber.update({
       where: { id: adotada.id },
-      data: { medicaoId: medicao.id, status, valor, dataVencimento: medicao.dataVencimento ?? adotada.dataVencimento },
+      data: {
+        medicaoId: medicao.id, status, valor, dataVencimento: medicao.dataVencimento ?? adotada.dataVencimento,
+        ...(!adotada.dataCompetencia && !(adotada.refMes && adotada.refAno) && { dataCompetencia: competenciaDaFatura(medicao) }),
+      },
     });
     await tx.contaReceberEvento.create({
       data: {
@@ -351,6 +373,7 @@ async function contaDaMedicao(tx: Prisma.TransactionClient, medicaoId: string) {
       contratoId: medicao.contratoId ?? null,
       refMes: ocupaMes ? medicao.mes : null,
       refAno: ocupaMes ? medicao.ano : null,
+      dataCompetencia: ocupaMes ? null : competenciaDaFatura(medicao),
       numero,
       descricao: medicao.descricao || `Medição ${medicao.numero}`,
       valor,
@@ -398,6 +421,7 @@ export async function gerarContaReceberDoOrcamento(orcamentoId: string) {
       if (orcamento.tipo === "PROPOSTA_CONTRATO") return null;
       if (await orcamentoJaFaturado(orcamentoId, tx)) return null;
 
+      await exigirMesAberto(tx, orcamento.empresaId, [orcamento.validadeEm]);
       const numero = await proximoNumeroContaReceber(orcamento.empresaId, tx);
 
       return tx.contaReceber.create({
@@ -438,7 +462,13 @@ function motivoSemPrevisao(ct: { numero: string; status: string; dataInicio: Dat
  * - previsões de orçamento que ela absorveu: revivem;
  * - conta criada só para esta medição: cancelada.
  */
-export async function desfazerContasDaMedicao(m: { id: string; numero: string; empresaId: string }, usuarioId?: string | null, db: Db = prisma) {
+export function desfazerContasDaMedicao(m: { id: string; numero: string; empresaId: string }, usuarioId: string | null | undefined, db: Prisma.TransactionClient) {
+  return comMesAberto(db, m.empresaId, {
+    receber: { OR: [{ medicaoId: m.id }, { lancamento: { medicaoId: m.id } }, { motivoCancelamento: motivoFaturadaNaMedicao(m.numero) }] },
+  }, () => desfazerContasDaMedicaoSemTrava(m, usuarioId, db));
+}
+
+async function desfazerContasDaMedicaoSemTrava(m: { id: string; numero: string; empresaId: string }, usuarioId: string | null | undefined, db: Prisma.TransactionClient) {
   const evento = (contaReceberId: string, tipo: string, detalhe: string) =>
     db.contaReceberEvento.create({ data: { empresaId: m.empresaId, contaReceberId, tipo, detalhe, usuarioId: usuarioId ?? null } });
   const vinculadas = await db.contaReceber.findMany({
@@ -605,17 +635,11 @@ export async function criarMedicaoDeRelatorio(relatorioId: string) {
     });
 
     await tx.relatorioOs.update({ where: { id: relatorioId }, data: { medicaoId: medicao.id } });
+    // A conta nasce junto, exceto quando aguarda agrupamento (perfil fatura única): recusada, a medição também não fica
+    if (perfil !== "FATURA_UNICA") await cobrarMedicaoNaTransacao(tx, medicao.id);
     return { medicao, nova: true };
   }, { timeout: 20_000 });
-  if (!r.medicao || !r.nova) return r.medicao;
-  const medicao = r.medicao;
-
-  // Gera conta a receber, exceto quando aguarda agrupamento (perfil fatura única)
-  if (perfil !== "FATURA_UNICA") {
-    await gerarContaReceberDaMedicao(medicao.id);
-  }
-
-  return medicao;
+  return r.medicao;
 }
 
 // ─────────────────────────────────────────────
@@ -824,7 +848,7 @@ export function previsoesQueFicamDoContrato(contratoId: string, status: string |
  * medição, ou saiu um boleto, no meio do caminho, ela fica como está). Devolve se cancelou.
  */
 async function cancelarPrevisaoDoContrato(c: { id: string; empresaId: string }, motivo: string, usuarioId?: string | null) {
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction((tx) => comMesAberto(tx, c.empresaId, { receber: { id: c.id } }, async () => {
     const r = await tx.contaReceber.updateMany({
       where: { id: c.id, status: "PREVISTO", medicaoId: null, OR: [{ boletoStatus: null }, { boletoStatus: { not: "EMITIDO" } }] },
       data: { status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: motivo },
@@ -834,7 +858,8 @@ async function cancelarPrevisaoDoContrato(c: { id: string; empresaId: string }, 
       data: { empresaId: c.empresaId, contaReceberId: c.id, tipo: "CANCELADA", detalhe: detalheCancelamento(motivo), usuarioId: usuarioId ?? null },
     });
     return true;
-  });
+    // A previsão de um mês fechado fica como está: o mês não muda por causa do contrato
+  })).catch((e) => { if (e instanceof ErroMesFechado) return false; throw e; });
 }
 
 /**
@@ -882,7 +907,9 @@ export async function sincronizarPrevisoesDoContrato(contratoId: string, antes: 
   if (mudouClassificacao(antes, contrato)) {
     const catPadrao = contrato.categoriaId ? null : await categoriaPadraoId(prisma, contrato.empresaId, "CONTRATO");
     const saem = new Set(plano.cancelar.map((c) => c.id));
-    const ids = abertas.map((p) => p.id).filter((id) => !saem.has(id));
+    // As de mês fechado ficam com a classificação que tinham
+    const fechadas = await mesFechadoDasContas(contrato.empresaId, "receber", abertas.map((p) => p.id));
+    const ids = abertas.map((p) => p.id).filter((id) => !saem.has(id) && !fechadas.has(id));
     if (ids.length) {
       const campos = camposDaCobranca(contrato, catPadrao);
       await prisma.contaReceber.updateMany({ where: { id: { in: ids }, status: "PREVISTO", medicaoId: null }, data: semObservacao(campos) });

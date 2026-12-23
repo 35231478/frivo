@@ -13,13 +13,15 @@ import { defPara, familiaDe, IMPORTACOES, MODULO_DA_IMPORTACAO, REQUISITO_FAMILI
 import { plural } from "@/lib/texto/plural";
 import type { Analise, ColunaImportacao, LigacaoColunas, Ligacoes, LinhaAnalisada, StatusLinha } from "@/lib/importacao/motor";
 import { colunasDaLeitura } from "@/lib/importacao/motor";
+import { errosPorColuna } from "@/lib/importacao/formato-coluna";
 
 /** O resumo antes e depois de gravar, com o plural escrito */
 const textoNovos = (n: number, feminino: boolean) => (feminino ? (n === 1 ? "nova" : "novas") : n === 1 ? "novo" : "novos");
 const textoFora = (n: number) => (n === 1 ? "A linha marcada como de fora não entra (não é erro)." : `As ${n} linhas marcadas como de fora não entram (não é erro).`);
 /** Os contadores da prévia (criar, atualizar, com erro, de fora): 4 quebram em 2 + 2 no celular */
 const GRADE_CONTADORES: Record<number, string> = { 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-2 sm:grid-cols-4" };
-const textoErros = (n: number) => (n === 1 ? "A linha com erro fica de fora." : `As ${n} linhas com erro ficam de fora.`);
+/** Tudo ou nada: com uma linha em erro, nenhuma entra */
+export const textoErros = (n: number) => `Nenhuma linha entra enquanto houver erro. Corrija ${n === 1 ? "a linha marcada" : `as ${n} linhas marcadas`} e envie a planilha de novo.`;
 const textoFeitos = (n: number, raiz: string, feminino: boolean) => raiz + (feminino ? "a" : "o") + (n === 1 ? "" : "s");
 /** O rótulo do contador da prévia: "1 será criada", "4 serão criados" (o gênero da planilha) */
 const textoSera = (n: number, raiz: string, feminino: boolean) => `${n === 1 ? "será" : "serão"} ${textoFeitos(n, raiz, feminino)}`;
@@ -28,7 +30,8 @@ const textoAvisos = (n: number) => (n === 1 ? "1 linha entra com aviso para revi
 /**
  * Importação em massa por planilha — o MESMO componente nas listas de clientes, fornecedores,
  * serviços e produtos. Modelo → envio → prévia (nada gravado) → confirmar (o servidor analisa o
- * arquivo de novo e grava) → resultado + planilha de erros para corrigir e subir de novo.
+ * arquivo de novo e grava tudo ou nada) → resultado. Com erro, a confirmação fica fechada e a planilha com os erros
+ * (todas as linhas, com o motivo) volta para corrigir e subir de novo.
  * Clientes abre a família inteira (clientes → unidades → contatos, ligados pelo CNPJ/CPF).
  * "Ligar colunas": a planilha de outro sistema (cabeçalhos diferentes) entra sem renomear nada.
  */
@@ -36,22 +39,7 @@ const textoAvisos = (n: number) => (n === 1 ? "1 linha entra com aviso para revi
 type LinhaPrevia = Omit<LinhaAnalisada, "dados" | "existenteId" | "chave">;
 type LinhaErro = Pick<LinhaAnalisada, "linha" | "rotulo" | "erros" | "valores">;
 type LinhaAviso = Pick<LinhaAnalisada, "linha" | "rotulo" | "valores"> & { avisos: string[] };
-/** A planilha grande em várias idas: o total gravado, os erros e o que falta da última, o "de fora" da primeira */
-const somarIdas = (a: Resultado, b: Resultado): Resultado => ({
-  ...b, criados: a.criados + b.criados, atualizados: a.atualizados + b.atualizados, fora: a.fora, avisos: [...(a.avisos ?? []), ...(b.avisos ?? [])],
-  observacoes: somarObservacoes([...(a.observacoes ?? []), ...(b.observacoes ?? [])]),
-});
-/** "802 receitas entraram recebidas…" + "743 receitas entraram recebidas…" = uma frase com 1545; as outras, sem repetir */
-function somarObservacoes(obs: string[]) {
-  const total = new Map<string, number>();
-  for (const o of obs) {
-    const m = /^(\d+) (.*)$/.exec(o);
-    const k = m ? `#${m[2]}` : o;
-    total.set(k, (total.get(k) ?? 0) + (m ? Number(m[1]) : 0));
-  }
-  return [...total].map(([k, n]) => (k.startsWith("#") ? `${n} ${k.slice(1)}` : k));
-}
-interface Resultado { criados: number; atualizados: number; comErro: number; erros: LinhaErro[]; fora?: Pick<LinhaAnalisada, "linha" | "rotulo" | "erros">[]; observacoes?: string[]; avisos?: LinhaAviso[]; pendentes?: number }
+interface Resultado { criados: number; atualizados: number; fora?: Pick<LinhaAnalisada, "linha" | "rotulo" | "erros">[]; observacoes?: string[]; avisos?: LinhaAviso[] }
 
 const STATUS: Record<StatusLinha, { rotulo: string; cls: string }> = {
   criar: { rotulo: "Criar", cls: "bg-success-50 text-success-700 border-success-200" },
@@ -174,7 +162,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
   const [ligar, setLigar] = useState<LigacaoColunas | null>(null);
 
   // lig: null = sem ligação (arquivo novo); ausente = a ligação atual
-  async function enviar(confirmar: boolean, arqs: File[] = arquivos, lig: Ligacoes | null | undefined = ligacoes, anterior?: Resultado) {
+  async function enviar(confirmar: boolean, arqs: File[] = arquivos, lig: Ligacoes | null | undefined = ligacoes) {
     if (!arqs.length) return;
     setErro("");
     setEtapa(confirmar ? "gravando" : "analisando");
@@ -189,10 +177,11 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
         // Faltou coluna obrigatória: em vez de só recusar, abre o "Ligar colunas" com a planilha dela
         if (d.ligar) { setLigar(d.ligar); setAnalise(null); setEtapa("escolher"); return; }
         setXmlRecusados(d.xmlRecusados ?? []);
+        // O cadastro mudou depois da prévia e uma linha passou a ter erro: a prévia nova mostra qual
+        if (d.analise) { setAnalise(d.analise); setFiltro("erro"); }
         setErro(d.erro ?? "Não foi possível ler a planilha."); setEtapa(confirmar ? "previa" : "escolher"); return;
       }
-      // "Salvar o que falta": soma com a ida anterior; o que ela gravou volta como "Já lançada" e não é "de fora"
-      if (confirmar) { setResultado(anterior ? somarIdas(anterior, d) : d); setEtapa("feito"); onConcluido?.(); }
+      if (confirmar) { setResultado(d); setEtapa("feito"); onConcluido?.(); }
       else { setXmlRecusados(d.xmlRecusados ?? []); setAnalise(d.analise); setLigar(null); setPodeAtualizar(d.podeAtualizar !== false); setFiltro("todos"); setEtapa("previa"); }
     } catch {
       setErro("Sem conexão. Tente de novo.");
@@ -227,6 +216,8 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
   const gravaveis = analise ? analise.resumo.criar + analise.resumo.atualizar : 0;
   const linhas = analise?.linhas.filter((l) => filtro === "todos" || (filtro === "aviso" ? l.status !== "erro" && !!l.avisos?.length : l.status === filtro)) ?? [];
   const nAvisos = analise?.resumo.avisos ?? 0;
+  // Quase toda linha com erro na mesma coluna: a coluna da planilha é que está trocada
+  const colunasTrocadas = analise ? errosPorColuna(analise.linhas, colunasDaLeitura(def).map((c) => c.titulo)).filter((c) => c.trocada) : [];
 
   return (
     <div className="space-y-5" data-importacao={entidade}>
@@ -298,7 +289,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
               Vários de uma vez (até 500 notas e 5 MB juntos). Nenhum dado é gravado antes da confirmação.
               <Dica rotulo="Notas que ficam de fora" lado="direita" texto="Ficam de fora, com o motivo: nota de compra, de outra empresa, para a própria empresa, sem destinatário ou repetida. Arquivo que não é NF-e também fica de fora." />
             </p>
-          ) : <p className="text-xs text-ink-muted">Excel (.xlsx) ou CSV, até 5 MB e 5.000 linhas. Nenhum dado é gravado antes da confirmação.</p>}
+          ) : <p className="text-xs text-ink-muted">Excel (.xlsx) ou CSV, até 5 MB e 5.000 linhas. A planilha entra inteira ou não entra.</p>}
           {xmlRecusados.length > 0 && (
             <div className="text-xs space-y-1" data-xml-recusados>
               <p className="font-medium text-atencao-texto">{xmlRecusados.length === 1 ? "1 arquivo ficou de fora:" : `${xmlRecusados.length} arquivos ficaram de fora:`}</p>
@@ -339,8 +330,19 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
                   </button>
                 ))}
             </div>
+            {colunasTrocadas.length > 0 && (
+              <div className="rounded-lg border border-atencao bg-atencao-claro px-3 py-2 text-sm text-atencao-texto space-y-1" data-coluna-trocada>
+                {colunasTrocadas.map((c) => (
+                  <p key={c.coluna}>
+                    <strong>{c.coluna}</strong>: {c.linhas} de {analise.resumo.total} linhas com erro.
+                    {analise.colunas.ligadas[c.coluna] && <> Está ligada à coluna “{analise.colunas.ligadas[c.coluna]}” da planilha, que parece ser a errada.</>}
+                  </p>
+                ))}
+                {!ligar && !ehXml && <button type="button" onClick={() => setLigar(analise.colunas)} className="font-medium underline" data-acao="corrigir-ligacao">Corrigir a ligação das colunas</button>}
+              </div>
+            )}
             {!podeAtualizar && (
-              <p className="text-xs text-atencao-texto">Você pode criar mas não editar {def.plural}: quem já existe aparece como erro e não é alterado.</p>
+              <p className="text-xs text-atencao-texto">Sem permissão para editar {def.plural}: a linha de quem já existe é erro. Retire-a da planilha para importar o resto.</p>
             )}
             {def.avisoPrevia && <p className="text-xs text-ink-muted" data-aviso-previa>{def.avisoPrevia}</p>}
             {analise.colunasIgnoradas.length > 0 && (
@@ -368,18 +370,18 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
           </ul>
           <div className="px-4 py-4 border-t border-surface-border space-y-3">
             <p className="text-sm text-ink">
-              {gravaveis > 0
-                ? <>Serão {def.feminino ? "gravadas" : "gravados"} <strong>{analise.resumo.criar}</strong> {textoNovos(analise.resumo.criar, !!def.feminino)}{!def.soCadastra && <> e <strong>{analise.resumo.atualizar}</strong> {analise.resumo.atualizar === 1 ? "atualização" : "atualizações"}</>}.{analise.resumo.erros > 0 && <> {textoErros(analise.resumo.erros)}</>}{!!analise.resumo.fora && <> {textoFora(analise.resumo.fora)}</>}{nAvisos > 0 && <> {textoAvisos(nAvisos)}</>}</>
-                : analise.resumo.erros === 0 && (analise.resumo.fora ?? 0) > 0 ? "Nada a gravar: tudo já está no Frivo." : "Nada a gravar: corrija a planilha e envie de novo."}
+              {analise.resumo.erros > 0 ? <span className="text-atrasado-texto" data-bloqueada>{textoErros(analise.resumo.erros)}</span> : gravaveis > 0
+                ? <>Serão {def.feminino ? "gravadas" : "gravados"} <strong>{analise.resumo.criar}</strong> {textoNovos(analise.resumo.criar, !!def.feminino)}{!def.soCadastra && <> e <strong>{analise.resumo.atualizar}</strong> {analise.resumo.atualizar === 1 ? "atualização" : "atualizações"}</>}.{!!analise.resumo.fora && <> {textoFora(analise.resumo.fora)}</>}{nAvisos > 0 && <> {textoAvisos(nAvisos)}</>}</>
+                : (analise.resumo.fora ?? 0) > 0 ? "Nada a gravar: tudo já está no Frivo." : "Nenhuma linha para gravar."}
             </p>
             <div className="flex flex-wrap gap-2 justify-end">
               {analise.resumo.erros > 0 && (
-                <Button type="button" variant="ghost" onClick={() => planilhaErros(analise.linhas.filter((l) => l.status === "erro"))} loading={baixando}>
-                  <Download className="w-4 h-4" /> Planilha de erros
+                <Button type="button" variant="primary" onClick={() => planilhaErros(analise.linhas)} loading={baixando} data-acao="baixar-erros">
+                  <Download className="w-4 h-4" /> Planilha com os erros
                 </Button>
               )}
               <Button type="button" variant="secondary" onClick={recomecar}>Cancelar</Button>
-              <Button type="button" onClick={() => enviar(true)} disabled={gravaveis === 0} loading={etapa === "gravando"} data-acao="confirmar-importacao">
+              <Button type="button" onClick={() => enviar(true)} disabled={gravaveis === 0 || analise.resumo.erros > 0} loading={etapa === "gravando"} data-acao="confirmar-importacao">
                 Confirmar importação
               </Button>
             </div>
@@ -390,17 +392,10 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
       {/* 4. Resultado */}
       {etapa === "feito" && resultado && (
         <section className="card-padded space-y-3" data-resultado>
-          <p className="flex items-center gap-2 text-base font-semibold text-ink"><CheckCircle2 className="w-5 h-5 text-success-600" /> {resultado.pendentes ? "Parte gravada" : "Importação concluída"}</p>
+          <p className="flex items-center gap-2 text-base font-semibold text-ink"><CheckCircle2 className="w-5 h-5 text-success-600" /> Importação concluída</p>
           <p className="text-sm text-ink" data-resumo-final>
-            <strong>{resultado.criados}</strong> {textoFeitos(resultado.criados, "criad", !!def.feminino)}, {!def.soCadastra && <><strong>{resultado.atualizados}</strong> {textoFeitos(resultado.atualizados, "atualizad", !!def.feminino)}, </>}<strong>{resultado.comErro}</strong> com erro{!!resultado.fora?.length && <>, <strong>{resultado.fora.length}</strong> {resultado.fora.length === 1 ? "ficou" : "ficaram"} de fora</>}.
+            <strong>{resultado.criados}</strong> {textoFeitos(resultado.criados, "criad", !!def.feminino)}{!def.soCadastra && <>, <strong>{resultado.atualizados}</strong> {textoFeitos(resultado.atualizados, "atualizad", !!def.feminino)}</>}{!!resultado.fora?.length && <>, <strong>{resultado.fora.length}</strong> {resultado.fora.length === 1 ? "ficou" : "ficaram"} de fora</>}.
           </p>
-          {!!resultado.pendentes && (
-            // Planilha grande: o que não coube nesta ida grava enviando o mesmo arquivo de novo (o que entrou não duplica)
-            <div className="rounded-lg border border-atencao bg-atencao-claro px-3 py-2 space-y-2" data-pendentes={resultado.pendentes}>
-              <p className="text-sm text-atencao-texto">Faltam <strong>{resultado.pendentes}</strong> {resultado.pendentes === 1 ? "linha" : "linhas"}: a planilha é grande para uma vez só. O que já entrou não se repete.</p>
-              <Button type="button" onClick={() => void enviar(true, arquivos, ligacoes, resultado)} data-acao="gravar-resto">Salvar o que falta</Button>
-            </div>
-          )}
           {!!resultado.observacoes?.length && (
             <ul className="text-sm text-ink-muted space-y-0.5" data-observacoes>
               {resultado.observacoes.map((o) => <li key={o}>{o}</li>)}
@@ -424,21 +419,7 @@ export function AssistenteImportacao({ entidade, onConcluido, depois, pelaNota =
               </ul>
             </div>
           )}
-          {resultado.comErro > 0 && (
-            <>
-              <ul className="text-xs text-atrasado space-y-0.5 max-h-48 overflow-y-auto">
-                {resultado.erros.slice(0, 50).map((e) => <li key={e.linha}>linha {e.linha}{e.rotulo ? ` (${e.rotulo})` : ""}: {e.erros.join(" ")}</li>)}
-                {resultado.erros.length > 50 && <li>… e mais {resultado.erros.length - 50} — veja todas na planilha de erros.</li>}
-              </ul>
-              <p className="text-xs text-ink-muted">Baixe a planilha de erros, corrija as linhas (motivo na última coluna) e importe novamente.</p>
-            </>
-          )}
           <div className="flex flex-wrap gap-2">
-            {resultado.comErro > 0 && (
-              <Button type="button" onClick={() => planilhaErros(resultado.erros)} loading={baixando} data-acao="baixar-erros">
-                <Download className="w-4 h-4" /> Baixar planilha de erros
-              </Button>
-            )}
             {!!resultado.avisos?.length && (
               <Button type="button" variant="secondary" onClick={() => planilhaErros(resultado.avisos!.map((a) => ({ linha: a.linha, rotulo: a.rotulo, valores: a.valores, erros: a.avisos })), "avisos")} loading={baixando} data-acao="baixar-avisos">
                 <Download className="w-4 h-4" /> Baixar avisos (para revisar)

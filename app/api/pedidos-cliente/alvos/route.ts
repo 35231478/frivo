@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { idsNoEscopo } from "@/lib/escopo/proprios-server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { SELECT_PEDIDO_ORCAMENTO, SELECT_PEDIDO_OS, situacaoDaOs, situacaoDoOrcamento, totalLigado, valoresDasOs } from "@/lib/pedido-cliente/server";
 import { aguardandoPedido } from "@/lib/pedido-cliente/regra";
 import { podeLiberarSemPedido } from "@/lib/pedido-cliente/acesso";
@@ -50,7 +51,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     itens,
     mesmoCliente: new Set(itens.map((i) => i.clienteId)).size <= 1,
-    cliente: c ? { nome: c.nomeFantasia ?? c.nome, comprasNome: c.comprasNome, comprasEmail: c.comprasEmail, comprasTelefone: c.comprasTelefone } : null,
+    cliente: c ? { nome: nomeExibido(c), comprasNome: c.comprasNome, comprasEmail: c.comprasEmail, comprasTelefone: c.comprasTelefone } : null,
     total: await totalLigado(oss.map((o) => o.id), orcs.map((o) => o.id)),
     podeLiberar: podeLiberarSemPedido(session),
   });

@@ -24,6 +24,12 @@ describe("tipo do vídeo pelos bytes", () => {
   });
 });
 
+it("limite de vídeos: de 1 a 100, inteiro", async () => {
+  const { limiteDeVideosSchema: l } = await import("@/lib/portal/limite-video");
+  expect([1, 5, 100].every((n) => l.safeParse(n).success)).toBe(true);
+  expect([0, -1, 101, 1.5, null, "5", NaN].some((n) => l.safeParse(n).success)).toBe(false);
+});
+
 describe("envio em partes", () => {
   it("manda na ordem, com o mesmo id, e informa o andamento", async () => {
     const partes: string[] = [], andamento: number[] = [];

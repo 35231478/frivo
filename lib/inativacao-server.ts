@@ -4,6 +4,7 @@ import { formatarData, formatarMoeda } from "@/lib/utils";
 import { orcamentoJaFaturado } from "@/lib/faturamento-os";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { avisosInativarCliente, avisosInativarContato, avisosInativarEndereco, bloqueioInativarEndereco } from "@/lib/cadastros/regras-arquivar";
+import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 /**
  * Regras de inativação (soft-delete) de Orçamentos, Colaboradores, Equipes e Veículos.
@@ -38,8 +39,10 @@ const lista = (itens: string[], max = 3) => itens.slice(0, max).join(", ") + (it
  * A previsão antiga (conta PREVISTO que a aprovação criava antes da Opção A, sem medição e sem
  * boleto) não bloqueia: é cancelada junto, com motivo e evento (cancelarPrevistasDoOrcamento).
  * O bloqueio por OS em execução continua como era (não é do financeiro).
+ * `semFinanceiro`: quem cancela a venda inteira (lib/nfe/venda-da-nota-server) confere a fatura e as contas à parte e as
+ * cancela antes; aqui ficam só as outras travas.
  */
-export async function impactoOrcamento(id: string, empresaId: string): Promise<Impacto | null> {
+export async function impactoOrcamento(id: string, empresaId: string, op: { semFinanceiro?: boolean } = {}): Promise<Impacto | null> {
   const o = await prisma.orcamento.findFirst({
     where: { id, empresaId },
     select: {
@@ -63,7 +66,7 @@ export async function impactoOrcamento(id: string, empresaId: string): Promise<I
       avisos,
     };
   }
-  const faturado = await orcamentoJaFaturado(id);
+  const faturado = op.semFinanceiro ? null : await orcamentoJaFaturado(id);
   if (faturado) {
     const rotulo = faturado.avulsa ? `fatura ${faturado.numero.replace(/^MED-/, "")}` : `medição ${faturado.numero}`;
     return {
@@ -73,7 +76,7 @@ export async function impactoOrcamento(id: string, empresaId: string): Promise<I
   }
   const previstas = o.contasReceber.filter(previstaAntigaCancelavel);
   const cobrancas = o.contasReceber.filter((c) => !previstaAntigaCancelavel(c));
-  if (cobrancas.length) {
+  if (cobrancas.length && !op.semFinanceiro) {
     return {
       bloqueio: `Este orçamento já tem cobrança no financeiro (${lista(cobrancas.map((c) => `conta a receber ${c.numero}`))}). Cancele ou estorne no Contas a Receber antes de cancelar o orçamento.`,
       avisos,
@@ -105,8 +108,16 @@ function previstaAntigaCancelavel(c: { status: string; medicaoId: string | null;
  * status CANCELADO com motivo e evento — nada é apagado. Confere de novo na própria escrita (só
  * cancela o que ainda é previsão pura). Devolve quantas cancelou.
  */
-export async function cancelarPrevistasDoOrcamento(
-  db: Prisma.TransactionClient | typeof prisma,
+export function cancelarPrevistasDoOrcamento(
+  db: Prisma.TransactionClient,
+  orc: { id: string; codigo: string; empresaId: string },
+  usuarioId?: string | null,
+) {
+  return comMesAberto(db, orc.empresaId, { receber: { orcamentoId: orc.id } }, () => cancelarPrevistasDoOrcamentoSemTrava(db, orc, usuarioId));
+}
+
+async function cancelarPrevistasDoOrcamentoSemTrava(
+  db: Prisma.TransactionClient,
   orc: { id: string; codigo: string; empresaId: string },
   usuarioId?: string | null,
 ) {

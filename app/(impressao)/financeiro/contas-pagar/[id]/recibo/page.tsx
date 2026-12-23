@@ -5,8 +5,9 @@ import { ArrowLeft } from "lucide-react";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
+import { Dado, DOC, EstiloFolha, LinhaAssinatura, ValorTotal } from "@/components/documento/estilo-documento";
 import { BotaoImprimir } from "@/components/compras/botao-imprimir";
-import { formatarCpfCnpj, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
+import { cn, formatarCpfCnpj, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { valorPorExtenso } from "@/lib/financeiro/conta-receber-gestao";
 import { hrefContaPagar } from "@/lib/financeiro/movimentos";
 import { MSG_RECIBO_PAGAR, motivoNaoReciboPagar, recebedorDoRecibo } from "@/lib/financeiro/recibo-pagamento";
@@ -73,34 +74,29 @@ export default async function ReciboPagarPage({ params }: { params: Promise<{ id
 
   return (
     <>
-      <style>{`
-        @page { size: A4; margin: 1.5cm; }
-        @media print { html, body { background: white !important; } .print-hide { display: none !important; } }
-      `}</style>
+      <EstiloFolha />
       <div className="min-h-screen bg-surface-page py-4 sm:py-6 print:min-h-0 print:bg-white print:py-0">
         <div className="print-hide max-w-3xl mx-auto mb-3 px-3 sm:px-0">{voltar}</div>
         <div className="max-w-3xl mx-auto bg-white p-4 sm:p-6 md:p-10 sm:rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" data-recibo-pagar={conta.numero}>
           <CabecalhoDocumento empresa={empresa} rotulo="Recibo" numero={conta.numero} titulo="Recibo" />
-          <div className="py-8 space-y-6 text-ink">
-            <p className="text-right text-2xl font-bold" data-recibo-valor>{formatarMoeda(valor)}</p>
-            <p className="text-base leading-relaxed" data-recibo-texto>
+          <div className="py-6 print:py-4 space-y-5 print:space-y-4 text-ink">
+            <div className="ml-auto w-full sm:w-80"><ValorTotal rotulo="Valor pago" valor={formatarMoeda(valor)} atributos={{ "data-recibo-valor": "" }} /></div>
+            <p className="text-base print:text-sm leading-relaxed whitespace-pre-line [overflow-wrap:anywhere] [orphans:3] [widows:3]" data-recibo-texto>
               Recebi de <strong>{empresa.nome}</strong>{empresa.cnpj ? `, CNPJ ${formatarCpfCnpj(empresa.cnpj)},` : ","} a importância de{" "}
               <strong>{formatarMoeda(valor)}</strong> ({valorPorExtenso(valor)}), referente a: {conta.descricao}.
             </p>
-            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-              <div><dt className="text-ink-muted">Data do pagamento</dt><dd className="font-medium">{formatarData(pagoEm)}</dd></div>
-              <div><dt className="text-ink-muted">Forma de pagamento</dt><dd className="font-medium">{conta.formaPagamento ? LABELS_FORMA_PAGAMENTO[conta.formaPagamento] : "—"}</dd></div>
+            {/* Quem assina é quem recebeu: o fornecedor. Os dados, a data e a assinatura saem na mesma folha */}
+            <div className={cn("space-y-3 break-inside-avoid", DOC.texto)}>
+            <dl className="grid grid-cols-2 gap-3">
+              <Dado rotulo="Data do pagamento">{formatarData(pagoEm)}</Dado>
+              <Dado rotulo="Forma de pagamento">{conta.formaPagamento ? LABELS_FORMA_PAGAMENTO[conta.formaPagamento] : "Não informada"}</Dado>
             </dl>
-            <p className="text-sm">Para clareza, firmo o presente recibo.</p>
-            <p className="text-sm">{cidade}{formatarData(pagoEm, "dd 'de' MMMM 'de' yyyy")}.</p>
-            {/* Quem assina é quem recebeu: o fornecedor */}
-            <div className="pt-12 flex flex-col items-center text-sm" data-recibo-assinatura>
-              <div className="w-72 max-w-full border-t border-ink" />
-              <p className="font-semibold mt-1">{recebedor.nome}</p>
-              {recebedor.documento && <p className="text-ink-muted">CPF/CNPJ {formatarCpfCnpj(recebedor.documento)}</p>}
+              <p>Para clareza, firmo o presente recibo.</p>
+              <p>{cidade}{formatarData(pagoEm, "dd 'de' MMMM 'de' yyyy")}.</p>
+              <LinhaAssinatura nome={recebedor.nome} documento={recebedor.documento} data-recibo-assinatura="" />
             </div>
           </div>
-          <div data-recibo-rodape><RodapeDocumento empresa={empresa}>Recibo Nº {conta.numero}</RodapeDocumento></div>
+          <div data-recibo-rodape><RodapeDocumento empresa={empresa} documento={`Recibo Nº ${conta.numero}`} /></div>
         </div>
         <BotaoImprimir />
       </div>

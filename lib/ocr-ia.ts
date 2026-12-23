@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { registrarUsoServico } from "@/lib/custos/registrar";
 
 /**
  * Infraestrutura comum de leitura de fotos por IA (Claude com visão), usada pelo
@@ -34,8 +35,14 @@ export function lerDataUrl(dataUrl: unknown): { mediaType: (typeof TIPOS_IMAGEM)
   return { mediaType, base64: m[2] };
 }
 
-export async function chamarClaude(prompt: string, schema: object, imagem: { mediaType: (typeof TIPOS_IMAGEM)[number]; base64: string }): Promise<unknown> {
-  return (await chamarClaudeArquivo(prompt, schema, { tipo: "imagem", ...imagem })).dados;
+/**
+ * Leitura de foto (etiqueta, placa, CRLV). Com `empresaId`, os tokens vão para uso_servicos_frivo (o custo por empresa
+ * no painel do dono do Frivo); a gravação nunca atrapalha a leitura.
+ */
+export async function chamarClaude(prompt: string, schema: object, imagem: { mediaType: (typeof TIPOS_IMAGEM)[number]; base64: string }, empresaId?: string): Promise<unknown> {
+  const r = await chamarClaudeArquivo(prompt, schema, { tipo: "imagem", ...imagem });
+  if (empresaId) await registrarUsoServico({ empresaId, item: "leitura-foto", tokens: r.uso });
+  return r.dados;
 }
 
 /** A foto (JPG/PNG/WEBP) ou o PDF que vai para a leitura */
@@ -55,7 +62,7 @@ export type ClienteOcr = Pick<Anthropic, "beta">;
  */
 export async function chamarClaudeArquivo(
   prompt: string, schema: object, arquivo: ArquivoOcr,
-  opts: { cliente?: ClienteOcr; timeoutMs?: number } = {},
+  opts: { cliente?: ClienteOcr; timeoutMs?: number; maxTokens?: number } = {},
 ): Promise<{ dados: unknown; uso: UsoOcr; modelo: string }> {
   if (!opts.cliente && !process.env.ANTHROPIC_API_KEY) throw new ErroOcr("Leitura por IA indisponível: a chave da Anthropic não está configurada.", 503);
   const client = opts.cliente ?? new Anthropic({ timeout: opts.timeoutMs ?? TIMEOUT_MS, maxRetries: 1 });
@@ -66,7 +73,7 @@ export async function chamarClaudeArquivo(
   try {
     resposta = await client.beta.messages.create({
       model: MODELO_OCR,
-      max_tokens: 4000,
+      max_tokens: opts.maxTokens ?? 4000,
       // Leitura de etiqueta é tarefa simples: esforço baixo = mais rápido e barato
       output_config: { effort: "low", format: { type: "json_schema", schema: schema as Record<string, unknown> } },
       // Se o modelo recusar por política, a API refaz no modelo recomendado (sem lista fixa para manter)

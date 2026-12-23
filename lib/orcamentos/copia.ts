@@ -18,6 +18,9 @@ export interface OrcamentoParaCopiar {
   nome: string;
   clienteId: string;
   validadeEm?: Date | string | null;
+  dataVenda?: string | null;
+  dataOrcamento?: string | null;
+  parcelasPlano?: unknown;
   issAliquota: number;
   cobrancaMateriais?: string | null;
   servicos: Linha[];
@@ -29,12 +32,14 @@ export interface OrcamentoParaCopiar {
 
 export function copiaDoOrcamento<T extends OrcamentoParaCopiar>(
   original: T,
-  { cobrancaMateriais, responsaveisTecnicos, responsavelPadrao }: {
+  { cobrancaMateriais, responsaveisTecnicos, responsavelPadrao, hoje }: {
     /** A regra de cobrança dos materiais da empresa hoje (Configurações › Orçamentos) */
     cobrancaMateriais?: string | null;
     /** Os responsáveis técnicos que a empresa tem hoje: o do original só fica se ainda estiver entre eles */
     responsaveisTecnicos: string[];
     responsavelPadrao?: string | null;
+    /** O dia de hoje (AAAA-MM-DD), a data da venda na cópia */
+    hoje?: string;
   },
 ) {
   const { id: _id, codigo: _codigo, validadeEm: _validade, osPreCarregadas: _os, proposta, servicos, produtos, ordensServicoIds: _ordens, ...resto } = original;
@@ -50,6 +55,10 @@ export function copiaDoOrcamento<T extends OrcamentoParaCopiar>(
     produtos: produtos.map(semId) as T["produtos"],
     ordensServicoIds: [] as string[],
     validadeEm: null,
+    // Nova venda: a cópia de uma venda é venda, com a data de hoje; os vencimentos são refeitos a partir dela
+    dataVenda: original.dataVenda ? hoje ?? original.dataVenda : null,
+    dataOrcamento: hoje ?? null,
+    parcelasPlano: null,
     cobrancaMateriais: cobrancaMateriais ?? null,
     proposta: proposta
       ? { ...proposta, artId: null, artNumero: null, responsavelTecnicoId: rt && responsaveisTecnicos.includes(rt) ? rt : responsavelPadrao ?? null }

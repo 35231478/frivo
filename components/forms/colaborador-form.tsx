@@ -81,7 +81,7 @@ type EstadoAcessoInicial = EstadoAcesso & { empresaNome?: string | null };
  * `podeAdmissao` (permissão "Admissão digital › gerenciar") mostra a aba "Admissão": o convite, o
  * progresso do link e a prova da assinatura.
  */
-export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosPessoais = true, podeFolha = false, podeAcesso = false, abaInicial, acessoInicial, podeAdmissao = false, admissao = null, cargosAdmissao = [], validadeAdmissao = 7, documentosIniciais = [], podeExcluirDocumento = false, contratoAssinado = null, podeGerarDocumento = false, podeDisciplinar = false, modelosDocumento = [], emitidosIniciais = [] }: ColaboradorFormProps & { somenteLeitura?: boolean; verDadosPessoais?: boolean; podeFolha?: boolean; podeAcesso?: boolean; /** A aba que já abre (?aba=acesso, logo depois de cadastrar) */ abaInicial?: string; acessoInicial?: EstadoAcessoInicial; podeAdmissao?: boolean; admissao?: AdmissaoDoRh | null; cargosAdmissao?: OpcaoCargo[]; validadeAdmissao?: number; documentosIniciais?: DocumentoLinha[]; podeExcluirDocumento?: boolean; contratoAssinado?: ContratoAssinado | null; podeGerarDocumento?: boolean; podeDisciplinar?: boolean; modelosDocumento?: ModeloDaLista[]; emitidosIniciais?: EmitidoDaTela[] }) {
+export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosPessoais = true, podeFolha = false, podeAcesso = false, abaInicial, acessoInicial, podeAdmissao = false, admissao = null, cargosAdmissao = [], validadeAdmissao = 7, documentosIniciais = [], podeExcluirDocumento = false, contratoAssinado = null, podeGerarDocumento = false, podeDisciplinar = false, modelosDocumento = [], emitidosIniciais = [], preencher }: ColaboradorFormProps & { /** Cadastro novo da própria pessoa (Primeiros passos › Eu atendo em campo): nome e e-mail do login */ preencher?: { nome: string; email: string }; somenteLeitura?: boolean; verDadosPessoais?: boolean; podeFolha?: boolean; podeAcesso?: boolean; /** A aba que já abre (?aba=acesso, logo depois de cadastrar) */ abaInicial?: string; acessoInicial?: EstadoAcessoInicial; podeAdmissao?: boolean; admissao?: AdmissaoDoRh | null; cargosAdmissao?: OpcaoCargo[]; validadeAdmissao?: number; documentosIniciais?: DocumentoLinha[]; podeExcluirDocumento?: boolean; contratoAssinado?: ContratoAssinado | null; podeGerarDocumento?: boolean; podeDisciplinar?: boolean; modelosDocumento?: ModeloDaLista[]; emitidosIniciais?: EmitidoDaTela[] }) {
   const router = useRouter();
   const painel = usePainelSobreLista();
   const idForm = useIdDoForm();
@@ -177,7 +177,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, verDadosP
           statusColaborador: jaInativo ? "INATIVO" : initialData.statusColaborador ?? "ATIVO",
           observacoes: initialData.observacoes ?? "",
         }
-      : { tipo: "TECNICO_CAMPO", statusColaborador: "ATIVO" },
+      : { tipo: "TECNICO_CAMPO", statusColaborador: "ATIVO", ...preencher },
   });
 
 

@@ -138,7 +138,7 @@ describe("leitura da NF-e (layout 4.00)", () => {
       [2, "CAP-35UF", "CAPACITOR 35UF 440V", "85322590", "5102", "PC", 10, 18.45, 184.5, null],
       [3, "TUB-14-15", "TUBO COBRE FLEXIVEL 1/4 ROLO 15M", "74111010", "5102", "M", 15, 12.3333333333, 185, null],
     ]);
-    expect(n.totais).toEqual({ produtos: 1749.3, frete: 0, desconto: 0, outros: 0, ipi: 0, st: 0, nota: 1749.3 });
+    expect(n.totais).toEqual({ produtos: 1749.3, frete: 0, desconto: 0, seguro: 0, outros: 0, ipi: 0, st: 0, nota: 1749.3 });
     expect(n.duplicatas).toEqual([
       { numero: "001", vencimento: "2026-11-14", valor: 583.1 },
       { numero: "002", vencimento: "2026-12-14", valor: 583.1 },
@@ -298,7 +298,7 @@ describe("conciliação", () => {
     const r = await conciliarApi(id, [{ itemId: cap.id, produtoId: "pCap" }, { itemId: tubo.id, novo: { nome: "Tubo de cobre 1/4" } }]);
     expect(r).toEqual({ status: 200, json: { status: "CONCILIADA", faltam: 0 } });
     const novo = T("produto").find((p) => p.nome === "Tubo de cobre 1/4");
-    expect(novo).toMatchObject({ empresaId: "e1", unidade: "M" });
+    expect(novo).toMatchObject({ empresaId: "e1", unidade: "m" });
     expect(itensDa(id).map((i) => i.produtoId)).toEqual(["pGas", "pCap", novo.id]);
     expect(T("notaCompra")[0].status).toBe("CONCILIADA");
     // trocar um vínculo continua permitido antes de lançar
@@ -343,7 +343,7 @@ describe("lançar a nota", () => {
     expect(r.json.entradas).toEqual([
       { itemId: expect.any(String), produto: "Gás R410A 11,35 kg", unidade: "un", quantidade: 2, custoUnitario: 689.9, fator: 1, saldo: 3 },
       { itemId: expect.any(String), produto: "Capacitor 35uF", unidade: "un", quantidade: 10, custoUnitario: 18.45, fator: 1, saldo: 10 },
-      { itemId: expect.any(String), produto: "Tubo de cobre 1/4", unidade: "M", quantidade: 15, custoUnitario: 12.3333, fator: 1, saldo: 15 },
+      { itemId: expect.any(String), produto: "Tubo de cobre 1/4", unidade: "m", quantidade: 15, custoUnitario: 12.3333, fator: 1, saldo: 15 },
     ]);
     expect(T("movimentacaoEstoque").map((m) => [m.produtoId, m.tipo, m.origem, m.quantidade, m.saldoApos, m.custoUnitario, m.refId, m.usuarioId])).toEqual([
       ["pGas", "ENTRADA", "COMPRA", 2, 3, 689.9, id, "u1"],

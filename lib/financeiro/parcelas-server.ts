@@ -13,8 +13,10 @@ import { rotuloBancoDoBoleto } from "@/lib/bancos/registro";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil } from "@/lib/fuso";
+import { JANELA_DINHEIRO_MS, msgRepetida, REPETIDA } from "@/lib/ao-mesmo-tempo/repetida";
 import { faixasDiaOuInstante, lerPeriodo } from "@/lib/periodo";
 import { formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
+import { ErroConta, corpoErroConta } from "@/lib/financeiro/erro-conta";
 import { motivoNaoReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
 import {
@@ -23,6 +25,7 @@ import {
 } from "@/lib/financeiro/parcelas";
 import { motivoRateioInvalido, principalDoRateio, rateioPorParcela, temRateio } from "@/lib/financeiro/rateio";
 import { gravarRateio, lerRateio, redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
+import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -32,14 +35,7 @@ export const planoSchema = z.array(z.object({
   valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number()),
 })).max(MAX_PARCELAS);
 
-/** Recusa de regra com o status HTTP certo (409 = estado da conta; 400 = dado enviado) */
-export class ErroConta extends Error {
-  /** `extra`: o que a tela precisa além da mensagem (ex.: `codigo: "CONCILIADO"` e as linhas do banco ligadas) */
-  constructor(public status: number, mensagem: string, public extra?: Record<string, unknown>) { super(mensagem); }
-}
-
-/** O corpo JSON de um ErroConta nas rotas: `{ erro, ...extra }` */
-export const corpoErroConta = (e: ErroConta) => ({ erro: e.message, ...(e.extra ?? {}) });
+export { ErroConta, corpoErroConta };
 
 export const travarConta = (tx: Prisma.TransactionClient, id: string) => tx.$queryRaw`SELECT id FROM contas_receber WHERE id = ${id} FOR UPDATE`;
 
@@ -83,13 +79,19 @@ export interface NovoRecebimento {
   multa?: number;
   /** PR B do detalhe: a tarifa que o banco descontou (entra a menos no caixa; a conta quita assim mesmo) */
   tarifa?: number;
+  /** A pessoa informou na tela: o mesmo valor, na mesma data e na mesma conta, já registrado hoje, é recusado com quem e a hora */
+  conferirRepetida?: boolean;
 }
 
 /**
  * Baixa (total ou parcial) numa transação, com a conta TRANCADA: dois cliques/webhooks ao mesmo tempo
  * não recebem duas vezes. Recusa (ErroConta) o que a regra não deixa.
  */
-export async function registrarRecebimento(tx: Prisma.TransactionClient, p: NovoRecebimento) {
+export function registrarRecebimento(tx: Prisma.TransactionClient, p: NovoRecebimento) {
+  return comMesAberto(tx, p.empresaId, { receber: { id: p.contaId } }, () => registrarRecebimentoSemTrava(tx, p));
+}
+
+async function registrarRecebimentoSemTrava(tx: Prisma.TransactionClient, p: NovoRecebimento) {
   await travarConta(tx, p.contaId);
   const conta = await tx.contaReceber.findFirst({
     where: { id: p.contaId, empresaId: p.empresaId, excluidaEm: null },
@@ -106,6 +108,16 @@ export async function registrarRecebimento(tx: Prisma.TransactionClient, p: Novo
   if (p.origem === "MANUAL" || p.origem === "RECUPERACAO") {
     const comBoleto = motivoParcialComBoleto(conta, valor);
     if (comBoleto) throw new ErroConta(409, comBoleto);
+  }
+  if (p.conferirRepetida) {
+    const igual = await tx.contaReceberRecebimento.findFirst({
+      where: {
+        contaReceberId: conta.id, estornadoEm: null, valor, data: p.data, contaBancariaId: p.contaBancariaId ?? conta.contaBancariaId ?? null,
+        criadoEm: { gte: new Date(Date.now() - JANELA_DINHEIRO_MS) },
+      },
+      orderBy: { criadoEm: "desc" }, select: { criadoEm: true, usuario: { select: { nome: true } } },
+    });
+    if (igual) throw new ErroConta(409, msgRepetida(`Recebimento de ${formatarMoeda(valor)}`, igual.usuario?.nome, igual.criadoEm), { ...REPETIDA });
   }
   const quitou = quitaConta(conta, valor);
   const recebidoDepois = Math.round((Number(conta.valorRecebido) + valor) * 100) / 100;
@@ -264,7 +276,18 @@ export async function recebidoNoPeriodo(empresaId: string, faixa: Faixa, db: Db 
 export const saldoDoAgregado = (a: { _sum?: { valor?: unknown; valorRecebido?: unknown } | null }) =>
   Math.round((Number(a._sum?.valor ?? 0) - Number(a._sum?.valorRecebido ?? 0)) * 100) / 100;
 
-export interface PedidoParcelar { empresaId: string; contaId: string; parcelas: ParcelaPlano[]; usuarioId?: string | null }
+/** O que a parcela tem de próprio (renegociação): sem isso, herda da conta dividida */
+export interface ParcelaComDados extends ParcelaPlano {
+  formaPagamento?: FormaPagamento | null; contaBancariaId?: string | null; descricao?: string | null;
+  descontoAntecipado?: number | null; lembreteDiasAntes?: number | null;
+  /** Vai no histórico da parcela, depois de "Parcela 1/3 de CR-1" */
+  detalhe?: string | null;
+}
+export interface PedidoParcelar {
+  empresaId: string; contaId: string; parcelas: ParcelaComDados[]; usuarioId?: string | null;
+  /** A renegociação aceita mais parcelas que o parcelamento comum */
+  maximo?: number;
+}
 
 /**
  * Divide a conta em parcelas (com a conta TRANCADA). A conta vira o lançamento (PARCELADO); cada
@@ -272,14 +295,18 @@ export interface PedidoParcelar { empresaId: string; contaId: string; parcelas: 
  * próprios. Conta com rateio (PR 3): cada parcela recebe o rateio na proporção do valor dela, e as parcelas
  * somadas fecham com o rateio da conta (rateioPorParcela, VF-25), e a categoria e o centro da parcela são os da maior linha dela. Devolve as parcelas criadas.
  */
-export async function parcelarConta(tx: Prisma.TransactionClient, p: PedidoParcelar) {
+export function parcelarConta(tx: Prisma.TransactionClient, p: PedidoParcelar) {
+  return comMesAberto(tx, p.empresaId, { receber: { id: p.contaId } }, () => parcelarContaSemTrava(tx, p));
+}
+
+async function parcelarContaSemTrava(tx: Prisma.TransactionClient, p: PedidoParcelar) {
   await travarConta(tx, p.contaId);
   const conta = await tx.contaReceber.findFirst({ where: { id: p.contaId, empresaId: p.empresaId } });
   if (!conta) throw new ErroConta(404, "Conta não encontrada.");
   const m = motivoNaoParcelar(conta);
   if (m) throw new ErroConta(409, m);
   const total = Number(conta.valor);
-  const invalido = motivoPlanoInvalido(total, p.parcelas);
+  const invalido = motivoPlanoInvalido(total, p.parcelas, p.maximo);
   if (invalido) throw new ErroConta(400, invalido);
   const n = p.parcelas.length;
   // Rateio: o de cada parcela, conferido ANTES de mexer em qualquer coisa (parcela pequena demais não divide)
@@ -308,9 +335,11 @@ export async function parcelarConta(tx: Prisma.TransactionClient, p: PedidoParce
     const nova = await tx.contaReceber.create({
       data: {
         empresaId: conta.empresaId, clienteId: conta.clienteId, clienteCnpj: conta.clienteCnpj,
-        numero: numeroParcela(conta.numero, i), descricao: descricaoParcela(conta.descricao, i, n),
+        numero: numeroParcela(conta.numero, i), descricao: descricaoParcela(parc.descricao?.trim() || conta.descricao, i, n),
         valor: parc.valor, status, dataVencimento: new Date(`${parc.vencimento}T00:00:00.000Z`),
-        formaPagamento: conta.formaPagamento, banco: conta.banco, contaBancariaId: conta.contaBancariaId,
+        formaPagamento: parc.formaPagamento ?? parc.forma ?? conta.formaPagamento,
+        ...(parc.contaBancariaId ? { banco: null, contaBancariaId: parc.contaBancariaId } : { banco: conta.banco, contaBancariaId: conta.contaBancariaId }),
+        descontoAntecipado: parc.descontoAntecipado ?? null, lembreteDiasAntes: parc.lembreteDiasAntes ?? null,
         ...(principal
           ? { categoriaId: principal.categoriaId, categoria: nomes.get(principal.categoriaId ?? "") ?? null, centroCustoId: principal.centroCustoId }
           : { categoriaId: conta.categoriaId, categoria: conta.categoria, centroCustoId: conta.centroCustoId }),
@@ -321,7 +350,7 @@ export async function parcelarConta(tx: Prisma.TransactionClient, p: PedidoParce
     });
     if (rateios) await gravarRateio(tx, { empresaId: conta.empresaId, contaId: nova.id, linhas: rateios[k] });
     await tx.contaReceberEvento.create({
-      data: { empresaId: conta.empresaId, contaReceberId: nova.id, tipo: "CRIADA", usuarioId: p.usuarioId ?? null, detalhe: `Parcela ${i}/${n} de ${conta.numero}` },
+      data: { empresaId: conta.empresaId, contaReceberId: nova.id, tipo: "CRIADA", usuarioId: p.usuarioId ?? null, detalhe: [`Parcela ${i}/${n} de ${conta.numero}`, parc.detalhe].filter(Boolean).join(" · ") },
     });
     criadas.push(nova);
   }
@@ -339,7 +368,11 @@ export async function parcelarConta(tx: Prisma.TransactionClient, p: PedidoParce
  * proporção. Só enquanto nenhuma parcela teve recebimento, boleto emitido ou foi cancelada; senão
  * devolve o motivo e não mexe em nada.
  */
-export async function reajustarParcelas(tx: Prisma.TransactionClient, p: { empresaId: string; lancamentoId: string; novoTotal: number; usuarioId?: string | null; motivo: string }): Promise<string | null> {
+export function reajustarParcelas(tx: Prisma.TransactionClient, p: { empresaId: string; lancamentoId: string; novoTotal: number; usuarioId?: string | null; motivo: string }): Promise<string | null> {
+  return comMesAberto(tx, p.empresaId, { receber: { id: p.lancamentoId } }, () => reajustarParcelasSemTrava(tx, p));
+}
+
+async function reajustarParcelasSemTrava(tx: Prisma.TransactionClient, p: { empresaId: string; lancamentoId: string; novoTotal: number; usuarioId?: string | null; motivo: string }): Promise<string | null> {
   const lanc = await tx.contaReceber.findFirst({ where: { id: p.lancamentoId, empresaId: p.empresaId, status: "PARCELADO" }, select: { id: true, valor: true } });
   if (!lanc) return "Conta parcelada não encontrada.";
   const parcelas = await tx.contaReceber.findMany({ where: { lancamentoId: lanc.id, excluidaEm: null }, orderBy: { parcelaNumero: "asc" } });

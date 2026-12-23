@@ -53,6 +53,9 @@ export class ErroEmissao extends Error {
   constructor(message: string, public status = 400, public pendencias?: Pendencia[]) { super(message); }
 }
 
+/** Muitos pedidos ao mesmo tempo, e este não teve vez */
+export const MSG_EMISSAO_SEM_VEZ = "Muitas emissões ao mesmo tempo. Nenhuma nota foi emitida. Tente de novo em instantes.";
+
 /** Emissão em PRODUÇÃO: fechada nesta leva (começamos em homologação). Abre com NFSE_EMISSAO_PRODUCAO=liberada */
 export const producaoLiberada = () => process.env.NFSE_EMISSAO_PRODUCAO === "liberada";
 /** Intervalo mínimo entre duas consultas da mesma nota (a tela consulta sozinha enquanto processa) */
@@ -101,7 +104,7 @@ async function carregar(empresaId: string, medicaoId: string) {
         cliente: true,
         // Contratos PR2: a observação da nota do contrato vai no fim da discriminação
         contrato: { select: { observacaoNota: true } },
-        itens: { orderBy: { ordem: "asc" }, include: { servico: { select: SELECT_SERVICO }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true } } } },
+        itens: { orderBy: { ordem: "asc" }, include: { servico: { select: SELECT_SERVICO }, orcamento: { select: { observacaoNota: true } }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true, orcamentoOrigem: { select: { observacaoNota: true } } } } } },
         nfs: true,
         contasReceber: { where: { status: { not: "CANCELADO" } }, orderBy: { criadoEm: "asc" }, select: { id: true, contratoId: true, refAno: true, refMes: true, contrato: { select: { observacaoNota: true, numero: true, dataInicio: true, dataFim: true, periodicidade: true } } } },
         notasFiscais: { select: { id: true, status: true, numero: true, cancelamentoStatus: true, itens: { select: { medicaoItemId: true } } } },
@@ -127,10 +130,11 @@ type Carga = Awaited<ReturnType<typeof carregar>>;
 
 /**
  * Contratos PR2: a observação da nota do contrato da medição. Medição de vários contratos do mesmo cliente: as de cada
- * um (sem repetir), na ordem das cobranças.
+ * um (sem repetir), na ordem das cobranças. Nova venda (23/12): e a que foi escrita na venda faturada (direto ou pela OS).
  */
 function observacaoDaNota(c: Carga): string | null {
-  const textos = [c.medicao.contrato?.observacaoNota, ...c.medicao.contasReceber.map((cr) => cr.contrato?.observacaoNota)]
+  const textos = [c.medicao.contrato?.observacaoNota, ...c.medicao.contasReceber.map((cr) => cr.contrato?.observacaoNota),
+    ...c.medicao.itens.map((i) => i.orcamento?.observacaoNota ?? i.ordemServico?.orcamentoOrigem?.observacaoNota)]
     .map((t) => t?.trim()).filter((t): t is string => !!t);
   return [...new Set(textos)].join(" ") || null;
 }
@@ -321,7 +325,7 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
     if (ocupados.length) throw new ErroEmissao("Outra emissão desta medição acabou de começar. Atualize a tela.", 409);
     const criadas = [];
     for (const g of grupos) {
-      const substitui = await notaASubstituir(medicaoId, g.itens.map(({ item }) => item.id));
+      const substitui = await notaASubstituir(tx, medicaoId, g.itens.map(({ item }) => item.id));
       criadas.push(await tx.notaFiscal.create({
         data: {
           empresaId, medicaoId, ordemServicoId: o.ordemServicoId ?? null, clienteId: p.c.medicao.clienteId, contaReceberId,
@@ -343,6 +347,10 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
       }));
     }
     return criadas;
+  }, { timeout: 20_000, maxWait: 10_000 }).catch((e) => {
+    // Sem vez no banco a tempo: a transação voltou inteira e nada foi ao PlugNotas (o envio vem depois dela)
+    if (["P2024", "P2028"].includes((e as { code?: string })?.code ?? "")) throw new ErroEmissao(MSG_EMISSAO_SEM_VEZ, 503);
+    throw e;
   });
 
   const osIds = [o.ordemServicoId, ...p.c.medicao.itens.map((i) => i.ordemServicoId)];
@@ -388,6 +396,8 @@ export async function aplicarSituacao(nota: NotaBanco, r: ResultadoConsulta, usu
     plugnotasId: nota.plugnotasId ?? r.id,
     status: novo,
     numero: r.numero ?? nota.numero,
+    rpsNumero: r.rpsNumero ?? nota.rpsNumero,
+    rpsSerie: r.rpsSerie ?? nota.rpsSerie,
     codigoVerificacao: r.codigoVerificacao ?? nota.codigoVerificacao,
     pdfUrl: r.pdf ?? nota.pdfUrl,
     xmlUrl: r.xml ?? nota.xmlUrl,
@@ -527,10 +537,10 @@ const SELECT_NOTA = {
   eventos: { orderBy: { criadoEm: "desc" as const }, select: { tipo: true, status: true, mensagem: true, criadoEm: true, usuario: { select: { nome: true } } } },
 } as const;
 
-export async function listarNotas(empresaId: string, filtro: { medicaoId?: string; ordemServicoId?: string }) {
+export async function listarNotas(empresaId: string, filtro: { medicaoId?: string; ordemServicoId?: string; /** A fatura que cobre a OS: a do orçamento aprovado não tem a OS nos itens */ faturaDaOs?: string | null }) {
   const where = filtro.medicaoId
     ? { empresaId, medicaoId: filtro.medicaoId }
-    : { empresaId, OR: [{ ordemServicoId: filtro.ordemServicoId }, { itens: { some: { medicaoItem: { ordemServicoId: filtro.ordemServicoId } } } }] };
+    : { empresaId, OR: [{ ordemServicoId: filtro.ordemServicoId }, { itens: { some: { medicaoItem: { ordemServicoId: filtro.ordemServicoId } } } }, ...(filtro.faturaDaOs ? [{ medicaoId: filtro.faturaDaOs }] : [])] };
   const notas = await prisma.notaFiscal.findMany({ where, orderBy: { criadoEm: "desc" }, select: SELECT_NOTA });
   return notas.map((n) => ({
     ...n,

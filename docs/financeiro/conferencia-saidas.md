@@ -108,7 +108,7 @@ Só o item 2 foi mudado.
 2. **Fatura com retenção para o cliente.** Decidido em 22/12 e feito: e-mail, portal e PDF mostram Valor da fatura (950,02), Impostos retidos (49,40) e Valor a pagar (900,62), em destaque e igual ao boleto.
 3. **Comissão de renegociação com juros ou desconto.** Visto no código, sem teste: os juros adiantam a comissão, e com desconto uma parte nunca é liberada. Recomendação: usar a proporção paga da conta nova.
 4. **Quantidade com três casas no orçamento, no contrato e na OS.** O sistema guarda duas: 2,345 m vira 2,35 m, e o total agora segue o que aparece. Guardar três casas pede mudança no banco.
-5. **Dinheiro recebido em conta inativa ou antes do saldo inicial.** O recebido do mês conta; o fluxo de caixa, não. Recomendação: a Frivo IA avisar a diferença.
+5. **Dinheiro recebido em conta inativa ou antes do saldo inicial.** Corrigido em 23/12: o fluxo de caixa também conta. Ver [diferencas-de-regra.md](diferencas-de-regra.md).
 6. **Mensalidade prevista de contrato.** O Gráfico de vendas inclui; o faturado da Frivo IA, não. Recomendação: a IA dizer que não inclui.
 7. **Pacote do contador.** A relação de contas segue o vencimento, e a DRE, a competência; no mesmo mês, não fecham entre si. Recomendação: uma nota no LEIA-ME do pacote.
 8. **Pagamento parcial no portal.** Visto no código: o cliente vê o saldo, mas não o que já pagou daquela conta. Recomendação: mostrar.

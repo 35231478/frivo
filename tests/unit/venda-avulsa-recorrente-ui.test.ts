@@ -92,6 +92,8 @@ async function escolher(el: HTMLSelectElement | null, v: string) {
   await esperar();
 }
 async function adicionarServico() {
+  // A venda nova abre só com descrição e valor: os itens aparecem ao ligar Detalhar itens
+  if (!$("[data-itens-da-venda]")) await clicar($("[data-detalhar-itens] [role=switch]"));
   await digitar($("input[placeholder='Pesquisar serviço por nome ou código...']"), "Limpe");
   await clicar($$("button").find((b) => b.textContent?.includes("Limpeza de split")));
 }
@@ -354,7 +356,7 @@ describe("Venda recorrente: configurações de recorrência (como no Conta Azul)
     expect($$<HTMLOptionElement>("[data-repetir-a-cada] option").map((o) => o.textContent)).toEqual(["1 mês", "2 meses", "3 meses", "6 meses", "1 ano"]);
     const dias = $$<HTMLOptionElement>("[data-dia-geracao] option").map((o) => o.textContent);
     expect([dias.length, dias[1], dias[30], dias[31]]).toEqual([32, "1º dia do mês", "30º dia do mês", "Último dia do mês"]);
-    expect($$<HTMLOptionElement>("[data-termino] option").map((o) => o.textContent)).toEqual(["Após 6 meses", "Após 12 meses", "Após 24 meses", "Após 36 meses", "Indeterminado"]);
+    expect($$<HTMLOptionElement>("[data-termino] option").map((o) => o.textContent)).toEqual(["Após 6 meses", "Após 12 meses", "Após 24 meses", "Após 36 meses", "Personalizar…", "Indeterminado"]);
 
     const inicio = $("[data-recorrencia] input:not([type=hidden])") as HTMLInputElement;
     await digitar(inicio, "20/01/2027");

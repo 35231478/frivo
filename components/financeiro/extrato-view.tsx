@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import { baixarPeloLink } from "@/lib/baixar-cliente";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BarChart3, ChevronDown, Copy, Download, Eye, FileSpreadsheet, FileText, FileUp, Link2, Paperclip, Pencil, Printer, Trash2, Unlink, Wallet, X } from "lucide-react";
@@ -47,6 +48,8 @@ import { DetalheContaPagar } from "@/components/financeiro/detalhe/detalhe-conta
 import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
 import { PARAM_DESPESA, PARAM_DETALHE } from "@/lib/financeiro/detalhe-lancamento";
 import { depoisDoVoltar } from "@/components/financeiro/detalhe/depois-do-voltar";
+import { MovimentacoesPorDia } from "@/components/financeiro/conciliacao/movimentacoes-por-dia";
+import type { CartaoDia } from "@/lib/financeiro/movimentacoes-dia";
 
 /** Uma linha do extrato já pronta para a tela (sem o que a tela não usa) */
 export type LinhaExtratoTela = Pick<LinhaExtrato,
@@ -94,7 +97,16 @@ export interface ExtratoViewProps {
    * A aba Movimentações do detalhe da conta (Parte 6): o mesmo extrato, travado nesta conta. O título, o período e o
    * filtro de conta ficam no topo do detalhe
    */
-  contaTravada?: { id: string };
+  contaTravada?: {
+    id: string;
+    /** Por dia, como no Conta Azul (o Frivo e o banco lado a lado), ou a Lista de sempre, com as ações em lote */
+    ver?: "dias" | "lista";
+    /** Os cartões de cada dia (só com `ver` = dias) */
+    dias?: CartaoDia<LinhaExtratoTela>[];
+    /** Já importou extrato: há o lado do banco */
+    comBanco?: boolean;
+    hrefPendentes?: string | null;
+  };
 }
 
 /** Selo e cor da situação (as cores das listas de receber e pagar) */
@@ -174,7 +186,7 @@ function ExtratoTela(p: ExtratoViewProps) {
     sp.set("travada", travada);
     return `?${sp.toString()}`;
   };
-  const exportar = () => { window.location.href = `/api/financeiro/extrato/exportar${query()}`; };
+  const exportar = () => { baixarPeloLink(`/api/financeiro/extrato/exportar${query()}`); };
   const imprimir = () => { window.open(`/financeiro/extrato/imprimir${query()}`, "_blank", "noopener"); };
 
   const nomeCentro = (id: string | null) => (id ? centros.find((c) => c.id === id)?.nome ?? "" : "");
@@ -209,6 +221,7 @@ function ExtratoTela(p: ExtratoViewProps) {
   }
   // Desfazer conciliação (Parte 7): a janela com as 3 opções do Conta Azul (só desfazer, voltar para em aberto, excluir)
   const desfazerConciliacao = (l: Pick<LinhaExtratoTela, "id">) => setDesfazer(l.id);
+  const porDia = p.contaTravada?.ver === "dias" ? p.contaTravada.dias ?? [] : null;
   // As ações da linha, na ordem do Conta Azul (docs/financeiro/paridade-demais-telas.md, Parte 1). Transferência:
   // editar e excluir a transferência. Receita e despesa: Editar, Desfazer conciliação, Ver comprovante, Ver detalhes,
   // Clonar e Excluir lançamento, cada uma no fluxo que já existe (lib/financeiro/extrato-acoes)
@@ -261,6 +274,17 @@ function ExtratoTela(p: ExtratoViewProps) {
     );
   };
 
+  /** O lançamento conciliado que é de outro período (Movimentações por dia): daqui, só dá para desfazer */
+  const AcoesDeFora = ({ id }: { id: string }) => (somenteLeitura ? null : (
+    <MenuAcoes rotulo="Ações do lançamento" largura="min-w-56">
+      {(fechar) => <ItemMenu id="desfazer-conciliacao" icone={Unlink} desabilitado={!podeConc} motivo={podeConc ? null : SEM_PERMISSAO_CONCILIAR} onClick={() => { fechar(); desfazerConciliacao({ id }); }}>Desfazer conciliação</ItemMenu>}
+    </MenuAcoes>
+  ));
+  const aoAbrirLinha = (l: LinhaExtratoTela) => {
+    const idT = idTransferencia(l), noPainel = contaNoPainel(l);
+    return idT ? (somenteLeitura ? undefined : () => setTransferencia(idT)) : noPainel ? () => abrirNoPainel(noPainel) : undefined;
+  };
+
   const Situacao = ({ l }: { l: LinhaExtratoTela }) => {
     const s = selo(l);
     if (!s) return <span className="text-ink-subtle">{ROTULO_SITUACAO_EXTRATO.SALDO_INICIAL}</span>;
@@ -310,6 +334,21 @@ function ExtratoTela(p: ExtratoViewProps) {
         )}
         <div className="flex flex-wrap items-center justify-end gap-2">
           <MenuNovoLancamento podeReceber={p.podeReceber} onTransferencia={novaTransferencia} />
+          {/* Celular: o Nova à vista e o resto no ⋮, como no Contas a receber (eram três linhas de botões) */}
+          <div className="md:hidden" data-menu-topo-celular>
+            <MenuAcoes rotulo="Mais opções" largura="min-w-64">
+              {(f) => (
+                <>
+                  <ItemMenu id="fluxo-mensal" icone={BarChart3} href={hrefFluxoMensal(Number(p.hoje.slice(0, 4)))}>Fluxo de caixa mensal</ItemMenu>
+                  <ItemMenu id="relatorios-financeiros" icone={FileText} href={URL_RELATORIOS}>Relatórios financeiros</ItemMenu>
+                  <ItemMenu id="exportar" icone={Download} onClick={() => { f(); exportar(); }}>Exportar</ItemMenu>
+                  <ItemMenu id="imprimir" icone={Printer} onClick={() => { f(); imprimir(); }}>Imprimir</ItemMenu>
+                  {p.podeReceber && !somenteLeitura && <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={hrefImportarReceitas("extrato")}>Importar por planilha</ItemMenu>}
+                </>
+              )}
+            </MenuAcoes>
+          </div>
+          <div className="hidden md:contents" data-botoes-topo>
           <MenuAcoes rotulo="Relatórios" largura="min-w-56" dadosGatilho={{ "data-relatorios": "menu" }} classeGatilho={botao}
             gatilho={<><BarChart3 className="w-4 h-4" /> Relatórios <ChevronDown className="w-4 h-4" /></>}>
             {/* Os dois do Conta Azul, na ordem dele (conferido em 11/12) */}
@@ -322,15 +361,16 @@ function ExtratoTela(p: ExtratoViewProps) {
           </MenuAcoes>
           <button type="button" onClick={exportar} className={botao} data-exportar-extrato><Download className="w-4 h-4" /> Exportar</button>
           <button type="button" onClick={imprimir} className={botao} data-imprimir-extrato><Printer className="w-4 h-4" /> Imprimir</button>
-          {/* Importar ▾ depois do Imprimir, como no Conta Azul. De lá, só "Por planilha manualmente": a importação de
-              receitas do Contas a receber (o mesmo assistente, voltando para cá); o "Com ajuda da IA" ainda não existe.
-              Lançar receita é a permissão do Nova receita */}
-          {p.podeReceber && !somenteLeitura && (
+          {/* Importar ▾ depois do Imprimir, como no Conta Azul. De lá, só "Por planilha manualmente": a planilha
+              única de receitas e despesas (voltando para cá); o "Com ajuda da IA" ainda não existe. Entra quem lança um dos
+              dois lados */}
+          {(p.podeReceber || p.podeVerPagar) && !somenteLeitura && (
             <MenuAcoes rotulo="Importar" largura="min-w-60" dadosGatilho={{ "data-importar": "menu" }} classeGatilho={botao}
               gatilho={<><FileUp className="w-4 h-4" /> Importar <ChevronDown className="w-4 h-4" /></>}>
               {() => <ItemMenu id="importar-planilha" icone={FileSpreadsheet} href={hrefImportarReceitas("extrato")}>Por planilha manualmente</ItemMenu>}
             </MenuAcoes>
           )}
+          </div>
         </div>
       </div>
 
@@ -416,7 +456,20 @@ function ExtratoTela(p: ExtratoViewProps) {
             dica: c.key === "TOTAL" ? `Receitas menos despesas do período, de ${faixa}. Com busca ou filtro, só os lançamentos filtrados.` : undefined };
         })} />
 
-      <div className="card overflow-hidden">
+      {travada && p.contaTravada?.ver && (
+        <div className="flex justify-end" role="group" aria-label="Como ver as movimentações" data-ver-movimentacoes={p.contaTravada.ver}>
+          {([["dias", "Por dia"], ["lista", "Lista"]] as const).map(([v, r]) => (
+            <button key={v} type="button" onClick={() => navegar({ ver: v })} aria-pressed={p.contaTravada?.ver === v} data-ver={v}
+              className={cn("px-3 py-1.5 text-sm font-medium border first:rounded-l-lg last:rounded-r-lg last:-ml-px", p.contaTravada?.ver === v ? "relative border-primary-600 bg-primary-50 text-primary-700" : "border-surface-border bg-white text-ink-muted hover:bg-surface-alt")}>{r}</button>
+          ))}
+        </div>
+      )}
+      {porDia && (
+        <MovimentacoesPorDia dias={porDia} comBanco={!!p.contaTravada?.comBanco} hrefPendentes={p.contaTravada?.hrefPendentes ?? null} vazio={<Vazio />}
+          resumo={(l) => <Resumo l={l} />} aoAbrir={aoAbrirLinha}
+          acoes={(l) => <AcoesComBotao>{"origem" in l ? <Acoes l={l} /> : <AcoesDeFora id={l.id} />}</AcoesComBotao>} />
+      )}
+      {!porDia && <div className="card overflow-hidden">
         {linhas.length === 0 ? <Vazio /> : (
           <TabelaPro
             tela="extrato"
@@ -478,8 +531,7 @@ function ExtratoTela(p: ExtratoViewProps) {
             linhas={linhas.map((l) => ({
               id: l.id,
               href: hrefLinha(l),
-              aoAbrir: idTransferencia(l) ? (somenteLeitura ? undefined : () => setTransferencia(idTransferencia(l)))
-                : contaNoPainel(l) ? () => abrirNoPainel(contaNoPainel(l)!) : undefined,
+              aoAbrir: aoAbrirLinha(l),
               atributos: { "data-linha-extrato": l.id, "data-realizada": l.realizada ? "" : undefined },
               classe: selecionados.has(l.id) ? "bg-primary-50" : l.situacao === "VENCIDO" ? "even:bg-atrasado-claro bg-atrasado-claro hover:bg-atrasado-claro/70" : undefined,
               celulas: {
@@ -516,7 +568,7 @@ function ExtratoTela(p: ExtratoViewProps) {
           </div>
           <Paginacao total={total} pagina={pagina} porPagina={porPagina} onNavegar={navegar} rotulo="lançamentos" />
         </div>
-      </div>
+      </div>}
 
       {/* Com a barra da seleção na tela, um respiro no fim para o rodapé rolar acima dela */}
       {marcadas.length > 0 && <div className="h-24 md:hidden" aria-hidden data-espaco-barra />}
@@ -546,7 +598,7 @@ function ExtratoTela(p: ExtratoViewProps) {
         )}
       </Modal>
 
-      <Modal aberto={!!desfazer} onFechar={() => setDesfazer(null)} titulo="Desfazer conciliação">
+      <Modal aberto={!!desfazer} onFechar={() => setDesfazer(null)} titulo="Desfazer conciliação" tamanho="grande">
         {desfazer && <DesfazerConciliacao movimento={desfazer} onFechar={(feito) => { setDesfazer(null); if (feito) router.refresh(); }} />}
       </Modal>
       <Modal aberto={!!exclusao} onFechar={() => setExclusao(null)} titulo="Excluir lançamento">

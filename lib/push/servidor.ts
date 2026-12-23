@@ -48,7 +48,7 @@ export interface PedidoPush {
 
 /** O módulo da empresa de cada aviso do escritório: desligado, o aviso não sai (o toque abriria uma tela desligada) */
 const MODULO_DO_TIPO: Partial<Record<TipoPush, string>> = {
-  DESPESA: "financeiro", ORCAMENTO_RESPOSTA: "orcamentos", ESTOQUE_NEGATIVO: "estoque", WHATSAPP_ALARME: "whatsapp",
+  DESPESA: "financeiro", PAGAMENTO_RECEBIDO: "financeiro", CONTA_VENCE: "financeiro", ORCAMENTO_RESPOSTA: "orcamentos", ESTOQUE_NEGATIVO: "estoque", WHATSAPP_ALARME: "whatsapp",
 };
 
 async function registroNoEscopo(usuarioId: string, q: QuemRecebe, pedido: PedidoPush): Promise<boolean> {
@@ -150,7 +150,7 @@ export async function mandarParaAparelhos(usuarioId: string, mensagem: MensagemP
     const servico = servicoDoEndpoint(a.endpoint);
     let resposta: { status: number | null; corpo: string | null };
     try {
-      const r = await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, corpo, { TTL: TTL_SEGUNDOS, urgency: "high" });
+      const r = await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, corpo, { TTL: mensagem.validadeSegundos ?? TTL_SEGUNDOS, urgency: "high" });
       resposta = { status: r?.statusCode ?? 201, corpo: null };
     } catch (e) {
       const err = e as { statusCode?: number; body?: string; message?: string };

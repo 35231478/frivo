@@ -131,7 +131,7 @@ describe.skipIf(!URL_PG)("F10: Conciliação bancária (PostgreSQL real)", () =>
 
   it("importar: entra uma vez; de novo, nada repete; arquivo errado e conta da outra empresa não passam", async () => {
     const r = await importar("c1", EXTRATO);
-    expect([r.status, r.json]).toEqual([201, { novos: 9, repetidos: 0, inicio: "2026-11-01", fim: "2026-12-09" }]);
+    expect([r.status, r.json]).toEqual([201, { importacaoId: expect.any(String), novos: 9, repetidos: 0, arquivados: 0, conciliados: 0, inicio: "2026-11-01", fim: "2026-12-09" }]);
     expect((await importar("c1", EXTRATO)).json).toMatchObject({ novos: 0, repetidos: 9 });
     expect((await importar("c1", "data;valor")).status).toBe(400);
     expect((await importar("c9", EXTRATO)).status).toBe(404);
@@ -174,7 +174,7 @@ describe.skipIf(!URL_PG)("F10: Conciliação bancária (PostgreSQL real)", () =>
     expect((await prisma.contaPagar.findUnique({ where: { id: "cp2" } })).status).toBe("PENDENTE");
   });
 
-  it("novo lançamento: a despesa sem fornecedor; a receita pede o cliente", async () => {
+  it("novo lançamento: a despesa sem fornecedor; na receita o cliente é opcional, mas não pode ser de outra empresa", async () => {
     const d = await srv.novoLancamento({ empresaId: "e1", usuarioId: "u1", itemId: item.A5, dados: { descricao: "Gasolina", categoriaId: "catD" } }, AGORA);
     expect(d.ok).toBe(true);
     const cp = await prisma.contaPagar.findUnique({ where: { id: (d as any).contaId }, include: { pagamentos: true } });
@@ -182,8 +182,6 @@ describe.skipIf(!URL_PG)("F10: Conciliação bancária (PostgreSQL real)", () =>
     // VF-17: a despesa nasce com a competência na data do banco, como a receita (o Clonar abria com ela vazia)
     expect(cp.dataCompetencia?.toISOString()).toBe(cp.dataVencimento?.toISOString());
 
-    const semCliente = await srv.novoLancamento({ empresaId: "e1", usuarioId: "u1", itemId: item.A6, dados: { descricao: "Avulso", categoriaId: "catR" } }, AGORA);
-    expect(semCliente).toMatchObject({ ok: false, status: 400, campos: { clienteId: "Escolha o cliente." } });
     const daOutra = await srv.novoLancamento({ empresaId: "e1", usuarioId: "u1", itemId: item.A6, dados: { descricao: "Avulso", categoriaId: "catR", contraparteId: "cli9" } }, AGORA);
     expect(daOutra).toMatchObject({ ok: false, status: 400 });
     const r = await srv.novoLancamento({ empresaId: "e1", usuarioId: "u1", itemId: item.A6, dados: { descricao: "Avulso", categoriaId: "catR", contraparteId: "cli1" } }, AGORA);
@@ -237,7 +235,7 @@ describe.skipIf(!URL_PG)("F10: Conciliação bancária (PostgreSQL real)", () =>
   it("preferências: gravam por empresa", async () => {
     expect((await chamar(`${BASE}/preferencias`, "PUT", {}, { exata: true, aproximada: false })).status).toBe(200);
     expect((await chamar(`${BASE}/preferencias`, "GET")).json).toMatchObject({ exata: true, aproximada: false });
-    expect(await srv.preferenciasDaEmpresa("e2")).toEqual({ exata: true, aproximada: true });
+    expect(await srv.preferenciasDaEmpresa("e2")).toEqual({ exata: true, aproximada: true, conciliarExata: false, conciliarAproximada: false });
   });
 
   it("a conta com extrato importado não se exclui; a lista mostra as pendências", async () => {

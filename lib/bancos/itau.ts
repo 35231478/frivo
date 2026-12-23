@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { chaveHojeBR } from "@/lib/fuso";
 import { formatarData } from "@/lib/utils";
 import { situacaoDoCertificadoPem } from "@/lib/financeiro/certificado-banco";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { faltasDoPagador, textoFaltasDoPagador } from "@/lib/financeiro/boleto-situacao";
 import { descriptografar } from "@/lib/crypto";
 import type { AdaptadorBanco, BoletoEmitido } from "@/lib/bancos/tipos";
@@ -141,7 +142,7 @@ export const adaptadorItau: AdaptadorBanco = {
       nossoNumero: conta.boletoNossoNumero ?? p.nossoNumero,
       seuNumero: conta.numero,
       pagador: {
-        nome: cli?.nomeFantasia ?? cli?.nome ?? "",
+        nome: cli ? nomeExibido(cli) : "",
         documento: conta.clienteCnpj ?? cli?.cpfCnpj ?? "",
         endereco: juntar([cli?.endereco, cli?.numero].filter(Boolean).join(", "), cli?.bairro, cli?.cidade && cli?.estado ? `${cli.cidade}/${cli.estado}` : cli?.cidade, cli?.cep),
       },

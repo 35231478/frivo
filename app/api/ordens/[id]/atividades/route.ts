@@ -44,7 +44,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   const empresaId = session.user!.empresaId;
 
-  const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true, clienteId: true, status: true, statusManual: true } });
+  const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true, clienteId: true, status: true, statusManual: true, equipamentoId: true } });
   if (!os) return NextResponse.json({ erro: "Ordem de serviço não encontrada" }, { status: 404 });
   // Atividade nova tira a OS de Concluída: pede "Reabrir OS" (na OS ajustada à mão a situação não anda sozinha)
   if (!os.statusManual && concluidaTravada(os.status, session.user!.permissoes, session.user!.role))
@@ -58,7 +58,12 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (atividadeAnteriorId && !(await prisma.atividadeOs.findFirst({ where: { id: atividadeAnteriorId, ordemServicoId: id, empresaId }, select: { id: true } }))) {
     return NextResponse.json({ erro: "A atividade anterior não é desta OS." }, { status: 400 });
   }
-  const equipamentoIds = [...new Set(parsed.data.equipamentoIds ?? [])];
+  let equipamentoIds = [...new Set(parsed.data.equipamentoIds ?? [])];
+  // O equipamento da OS (o que o cliente escolheu no portal ou no QR Code) vai com a primeira atividade: sem isto, o
+  // colaborador via "Nenhum equipamento nesta OS". Só o equipamento ativo
+  if (parsed.data.equipamentoIds === undefined && !atividadeAnteriorId && os.equipamentoId && (await temModulo(empresaId, "equipamentos"))
+    && !(await prisma.atividadeOs.count({ where: { ordemServicoId: id, empresaId } }))
+    && !(await equipamentosDoCliente(empresaId, os.clienteId, [os.equipamentoId])).erro) equipamentoIds = [os.equipamentoId];
   const refazer = new Set((parsed.data.refazer ?? []).filter((x) => equipamentoIds.includes(x)));
   if (equipamentoIds.length) {
     if (!(await temModulo(empresaId, "equipamentos"))) return NextResponse.json({ erro: MSG_MODULO_DESLIGADO("equipamentos") }, { status: 403 });

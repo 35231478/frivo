@@ -23,15 +23,15 @@ const PDF = (marca: string) => new TextEncoder().encode(`%PDF-1.4\n% ${marca}\n1
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 
 const ia = vi.hoisted(() => ({ chamadas: 0, falha: null as null | { msg: string; status: number }, leitura: null as any }));
-vi.mock("@/lib/financeiro/documento-despesa-ia", async (original) => {
-  const mod = await original<typeof import("@/lib/financeiro/documento-despesa-ia")>();
+vi.mock("@/lib/financeiro/documentos-varios-ia", async (original) => {
+  const mod = await original<typeof import("@/lib/financeiro/documentos-varios-ia")>();
   const { ErroDocumento } = await import("@/lib/financeiro/documento-despesa");
   return {
     ...mod,
-    lerDocumentoComIa: vi.fn(async () => {
+    lerDocumentosComIa: vi.fn(async () => {
       ia.chamadas++;
       if (ia.falha) throw new ErroDocumento(ia.falha.msg, ia.falha.status);
-      return { leitura: ia.leitura, uso: { entrada: 10, saida: 5, cacheLeitura: 0, cacheEscrita: 0 }, modelo: "modelo-teste" };
+      return { leituras: [ia.leitura], uso: { entrada: 10, saida: 5, cacheLeitura: 0, cacheEscrita: 0 }, modelo: "modelo-teste" };
     }),
   };
 });
@@ -116,7 +116,7 @@ describe.skipIf(!URL_PG)("Importações: a fila única (PostgreSQL real)", () =>
     expect(r.json.recebidos.map((x: any) => x.nome)).toEqual(["nfe-4800.xml", "boleto-nuvem.pdf", "cupom.png"]);
     expect(r.json.recusados).toEqual([
       { nome: "planilha.xlsx", erro: "Envie o XML da NF-e, o PDF ou a foto do documento." },
-      { nome: "outro.xml", erro: "Este XML não é de uma NF-e." },
+      { nome: "outro.xml", erro: "Este XML não é de uma NF-e nem de uma NFS-e." },
     ]);
     const [xml, pdf, png] = await Promise.all(r.json.recebidos.map((x: any) => doc(x.id)));
     expect([xml.tipo, pdf.tipo, png.tipo]).toEqual(["application/xml", "application/pdf", "image/png"]);
@@ -201,10 +201,10 @@ describe.skipIf(!URL_PG)("Importações: a fila única (PostgreSQL real)", () =>
     expect(await doc(pdf.id)).toMatchObject({ situacao: "LANCADO", contaPagarId: conta.id, resolvidoPorId: "u-e1" });
     // De novo: 409
     r = await chamar(rota, "POST", { params: { id: pdf.id }, corpo: {} });
-    expect([r.status, r.json.erro]).toEqual([409, "Este documento já virou conta a pagar."]);
+    expect([r.status, r.json.erro]).toEqual([409, "Este documento já foi lançado."]);
     // A tela: Lançado, com a conta
     const lancado = await srv.detalheDoDocumento("e1", pdf.id);
-    expect(lancado).toMatchObject({ situacao: "LANCADO", conta: { id: conta.id }, bloqueio: "Este documento já virou conta a pagar.", duplicadas: [] });
+    expect(lancado).toMatchObject({ situacao: "LANCADO", conta: { id: conta.id }, bloqueio: "Este documento já foi lançado.", duplicadas: [] });
   });
 
   it("lote: lançar (o que falta valor fica com o motivo), descartar e restaurar; outra empresa não muda", async () => {

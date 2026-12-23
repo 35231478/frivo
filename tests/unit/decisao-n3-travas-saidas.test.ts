@@ -69,7 +69,7 @@ async function ate(cond: () => boolean, msg = "condição") {
 const $ = (s: string) => document.querySelector(s) as HTMLElement | null;
 const texto = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 const clicar = async (el: HTMLElement | null) => { expect(el).toBeTruthy(); await act(async () => { el!.click(); }); await esperar(3); };
-const toasts = () => [...document.querySelectorAll("[data-toast]")].map((t) => texto(t));
+const toasts = () => [...document.querySelectorAll("[data-toast] [data-toast-texto]")].map((t) => texto(t));
 
 async function abrirApp({ porteiro = null, config = {} }: { porteiro?: ResumoPorteiro | null; config?: Partial<ConfigApp> } = {}) {
   const { AppTecnico } = await import("@/components/tecnico/app-tecnico");
@@ -137,8 +137,8 @@ describe("N3 — trava da localização obrigatória: Sincronização e Sair", (
     await abrirApp({ config: { exigirLocalizacao: true, rastrearLocalizacao: true } });
     await clicar($("[data-trava-sair]"));
     await ate(() => !!$("[data-confirmacao]"), "a pergunta");
-    expect(texto($("[data-confirmacao]"))).toContain("Sair com gravações no aparelho?");
-    expect(texto($("[data-confirmacao]"))).toContain("Há 1 gravação no aparelho");
+    expect(texto($("[data-confirmacao]"))).toContain("Sair com gravações no celular?");
+    expect(texto($("[data-confirmacao]"))).toContain("Há 1 gravação no celular");
     await clicar($("[data-confirmar-nao]"));
     expect(signOut).not.toHaveBeenCalled();
     await clicar($("[data-trava-sair]"));

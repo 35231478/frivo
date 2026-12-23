@@ -432,8 +432,7 @@ describe("troca de senha (Meu perfil › Segurança)", () => {
     const res = await PATCH(new NextRequest("http://localhost/api/perfil/senha", {
       method: "PATCH", body: JSON.stringify(corpo), headers: { "content-type": "application/json", cookie },
     }));
-    const novo = res.headers.getSetCookie().find((x) => x.startsWith(`${COOKIE}=`)) ?? "";
-    return { status: res.status, json: await res.json(), cookie: novo.split(";")[0], setCookie: novo };
+    return { status: res.status, json: await res.json(), ...cookieGravado(res) };
   }
   const logarAna = () => { sessao.atual = { user: { id: "u1", empresaId: "e1", role: "OPERADOR", permissoes: {} } }; };
 
@@ -532,7 +531,8 @@ describe("logout", () => {
       method: "POST", body: new URLSearchParams({ csrfToken, callbackUrl: "http://localhost/login" }),
       headers: { "content-type": "application/x-www-form-urlencoded", "x-auth-return-redirect": "1", cookie: `${cookieCsrf}; ${r.cookie}` },
     }));
-    const apagado = res.headers.getSetCookie().find((x) => x.startsWith(`${COOKIE}=`))!;
+    expect(cookieGravado(res).cookie).toBe(""); // nenhum pedaço fica com valor
+    const apagado = cookieGravado(res).setCookie;
     expect(apagado).toMatch(new RegExp(`^${COOKIE.replace(".", "\\.")}(\\.\\d+)?=;`));
     expect(apagado).toMatch(/Max-Age=0|Expires=Thu, 01 Jan 1970/i);
     expect((await res.json()).url).toBe("http://localhost/login");

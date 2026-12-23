@@ -1,10 +1,11 @@
 import { HREF_NOVO, type ItemNovo } from "@/lib/dashboard/visao-geral";
+import { podePerfilFornecedor } from "@/lib/clientes/perfis";
 import type { Acao } from "@/lib/permissoes";
 
 /**
  * Atalhos de teclado do menu Novo (paridade com o Conta Azul), em qualquer tela do painel: Alt + a letra do que criar,
  * como no "Novo registro" do Conta Azul (mesmas letras onde o item existe lá: Alt+R receita, Alt+D despesa, Alt+O
- * orçamento, Alt+L cliente, Alt+B contrato; a OS é Alt+S). No Mac é Option + a letra: vale a TECLA física (e.code), porque
+ * orçamento, Alt+L cliente, Alt+B contrato, Alt+F fornecedor, Alt+X produto, Alt+Q serviço, Alt+P compra; a OS é Alt+S). No Mac é Option + a letra: vale a TECLA física (e.code), porque
  * Option+letra digita outro caractere (Option+R = ®). Ctrl+Alt (o AltGr do Windows) é de digitar: passa direto.
  * Também vale N e depois a letra (dois toques), para quem tem o Alt preso pelo navegador ou pelo sistema.
  * Não valem com o foco num campo de texto (lá a tecla é texto) nem com uma janela aberta. Cada pessoa só tem o atalho do
@@ -20,6 +21,10 @@ export const ATALHOS_NOVO: { item: ItemNovo; tecla: string; rotulo: string }[] =
   { item: "orcamento", tecla: "o", rotulo: "Orçamento" },
   { item: "cliente", tecla: "l", rotulo: "Cliente" },
   { item: "contrato", tecla: "b", rotulo: "Contrato" },
+  { item: "fornecedor", tecla: "f", rotulo: "Fornecedor" },
+  { item: "produto", tecla: "x", rotulo: "Produto" },
+  { item: "servico", tecla: "q", rotulo: "Serviço" },
+  { item: "compra", tecla: "p", rotulo: "Compra" },
   { item: "receber", tecla: "r", rotulo: "Conta a receber" },
   { item: "pagar", tecla: "d", rotulo: "Conta a pagar" },
 ];
@@ -37,7 +42,7 @@ export const textoAtalhoDoisToques = (item: ItemNovo) => {
 
 /**
  * O que a pessoa pode criar, com as mesmas regras do Novo dos painéis: OS com Ordens › criar; orçamento com o módulo e
- * Orçamentos › criar; receita e despesa com Contas a receber / Fluxo de caixa (o `pode` da tela já responde "não" ao
+ * Orçamentos › criar; fornecedor, produto e serviço como nos cadastros deles; compra com Compras › gerenciar; receita e despesa com Contas a receber / Fluxo de caixa (o `pode` da tela já responde "não" ao
  * perfil somente leitura).
  */
 export function itensNovoPermitidos(p: (modulo: string, acao?: Acao) => boolean, temModulo: (m: string) => boolean): ItemNovo[] {
@@ -46,6 +51,10 @@ export function itensNovoPermitidos(p: (modulo: string, acao?: Acao) => boolean,
     orcamento: temModulo("orcamentos") && p("orcamentos", "criar"),
     cliente: p("clientes", "criar"),
     contrato: temModulo("contratos") && p("contratos", "criar"),
+    fornecedor: podePerfilFornecedor(p),
+    produto: p("configuracoes", "gerenciar"),
+    servico: p("configuracoes", "gerenciar"),
+    compra: temModulo("compras") && p("compras", "gerenciar"),
     receber: p("financeiro", "contasReceber"),
     pagar: p("financeiro", "fluxoCaixa"),
   };
@@ -60,6 +69,24 @@ export function focoEmCampoDeTexto(el: { tagName?: string; type?: string; isCont
   if (tag === "TEXTAREA" || tag === "SELECT") return true;
   if (tag !== "INPUT") return false;
   return !["checkbox", "radio", "button", "submit", "reset", "range", "color", "file"].includes((el.type ?? "text").toLowerCase());
+}
+
+/**
+ * A letra de um Alt + letra pela tecla física (no Mac, Option+R digita ®), ou "" quando não é Alt + letra (com Ctrl,
+ * ⌘ ou AltGr é do navegador ou de digitar). Serve ao Nova ▾ do extrato (Alt+R, Alt+D, Alt+T).
+ */
+export function letraComAlt(e: TeclaAtalho): string {
+  if (!e.altKey || e.ctrlKey || e.metaKey) return "";
+  return /^Key([A-Z])$/.exec(e.code ?? "")?.[1]?.toLowerCase() ?? (e.key.length === 1 ? e.key.toLowerCase() : "");
+}
+
+/**
+ * A tecla é da tela, não do atalho? Com o foco num campo de texto (a letra é texto) ou com uma janela aberta (a tecla é
+ * dela); a tecla presa (repeat) ou já tratada também não abre nada. A mesma regra do atalho geral e do Nova ▾ do
+ * extrato (prova de 22/12: o Alt+R digitado na busca do extrato abria a Nova receita).
+ */
+export function teclaDaTela(e: { defaultPrevented?: boolean; repeat?: boolean }, doc: Pick<Document, "activeElement" | "querySelector">): boolean {
+  return !!e.defaultPrevented || !!e.repeat || focoEmCampoDeTexto(doc.activeElement as HTMLElement | null) || !!doc.querySelector('[aria-modal="true"]');
 }
 
 export interface TeclaAtalho { key: string; code?: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }

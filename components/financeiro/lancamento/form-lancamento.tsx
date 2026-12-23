@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, ChevronDown, Copy, FilePlus2 } from "lucide-react";
 import { LABELS_FORMA_PAGAMENTO, cn } from "@/lib/utils";
@@ -30,12 +30,15 @@ import {
   type ConfigRepeticao, type RegraComFim,
 } from "@/lib/financeiro/recorrencia";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
+import { ROTULO_BAIXA, diaDaBaixa, motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
+import { ValorGrande } from "@/components/financeiro/detalhe/painel-detalhe";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { GradeRetencoes, alvoDasLinhas, detalheDasLinhas, linhasCompletas, linhasIniciais, type LinhasRetencao } from "@/components/medicao/medicao-retencoes";
 import { motivoRetencaoInvalida } from "@/lib/financeiro/retencoes";
 import { avisoRegraDesligada, sugestaoAvulsaComRegra } from "@/lib/financeiro/retencao-avulsa";
 import type { RegimeCliente, RegraRetencao } from "@/lib/financeiro/regra-retencao";
-import { BlocoRateio } from "@/components/financeiro/lancamento/bloco-rateio";
+import { CampoLapis } from "@/components/financeiro/lancamento/campo-lapis";
+import { BlocoRateio, ChaveRateio } from "@/components/financeiro/lancamento/bloco-rateio";
 import { AbasObservacoesAnexo, AnexosDaConta, EscolherAnexos, ListaAnexos, conferirArquivos, enviarAnexos } from "@/components/financeiro/lancamento/bloco-anexos";
 import { avisoAnexosNaoEnviados } from "@/lib/financeiro/anexos-receber";
 import {
@@ -117,7 +120,7 @@ function daConta(c: CamposDaConta): Form {
 export type DestaqueCampo = "lido" | "conferir" | "naoLido" | "sugerido";
 export type CampoDestacavel = "contraparte" | "dataCompetencia" | "descricao" | "valor" | "codigoReferencia" | "dataVencimento" | "forma" | "categoria";
 export interface PreenchimentoDocumento {
-  campos: { contraparteId?: string; competencia?: string; descricao?: string; valor?: number | null; codigoReferencia?: string; vencimento?: string | null; forma?: string; categoriaId?: string };
+  campos: { contraparteId?: string; competencia?: string; descricao?: string; valor?: number | null; codigoReferencia?: string; vencimento?: string | null; forma?: string; categoriaId?: string; centroCustoId?: string };
   /** As duplicatas da nota (duas ou mais): a conta abre parcelada com estes vencimentos e valores */
   parcelas?: ParcelaPlano[];
   destaques: Partial<Record<CampoDestacavel, DestaqueCampo>>;
@@ -150,7 +153,7 @@ function doDocumento(d: PreenchimentoDocumento, contaPadraoId: string | null, ca
     ...base,
     contraparteId: c.contraparteId ?? "", competencia: c.competencia ?? base.competencia, descricao: c.descricao ?? "",
     valor: c.valor ?? null, codigoReferencia: c.codigoReferencia ?? "", forma: c.forma ?? "",
-    categoriaId: c.categoriaId || base.categoriaId,
+    categoriaId: c.categoriaId || base.categoriaId, centroCustoId: c.centroCustoId || base.centroCustoId,
     // Sem vencimento lido, fica vazio para a pessoa informar (nunca o padrão calculado, que pareceria lido)
     vencimento: c.vencimento ?? "",
     parcelamento: n >= 2 && OPCOES_PARCELAMENTO.includes(n) ? n : "AVISTA",
@@ -171,6 +174,8 @@ export interface EstadoDoLancamento {
   vencimento: string | null;
   /** A repetição está ligada (os campos de parcela e vencimento saem) */
   repetindo: boolean;
+  /** A conta de pagamento ou de recebimento escolhida ("" = nenhuma) */
+  contaBancariaId: string;
 }
 
 /** Um encaixe: um pedaço de tela pronto, ou uma função do estado da tela */
@@ -221,6 +226,11 @@ export interface EdicaoLancamento {
   semRateio?: boolean;
   /** A contraparte não troca (a conta da nota, do reembolso, da comissão): o motivo, abaixo do campo */
   contraparteTravada?: string | null;
+  /** O bloco do alto do Conta Azul: "Recorrente" (Sim ou Não) e o "Valor total" grande */
+  recorrente?: boolean;
+  /** Os nomes da categoria e do centro de custo: no Editar aparecem como texto, com o lápis (CampoLapis) */
+  categoriaNome?: string | null;
+  centroCustoNome?: string | null;
   /** O colaborador da conta: entra no grupo mesmo inativo */
   colaborador?: { id: string; nome: string } | null;
   /** O aviso de salvo, a partir da resposta da rota */
@@ -252,6 +262,8 @@ export interface FormLancamentoProps {
   copia?: CamposDaConta;
   /** Ler documento (Frivo IA, Fase 2): a Nova abre com o que foi lido, cada campo marcado (lido, conferir, não achado) */
   documento?: PreenchimentoDocumento;
+  /** O arquivo que já entra no Anexo sem ter sido lido (compartilhado do celular) */
+  anexoInicial?: File | null;
   /** Depois de gravar (antes de sair ou de abrir a próxima): quem abriu pela leitura limpa o que leu */
   aoSalvar?: () => void;
   /** Para onde o Salvar leva (padrão: a lista). O Importar com ajuda da IA volta para a fila de documentos */
@@ -267,6 +279,13 @@ export interface FormLancamentoProps {
    * "Valor" é o da nota e a conta sai pelo líquido. `aliquotaIss`: a da empresa (a grade já a traz, desmarcada)
    */
   retencao?: { aliquotaIss: number | null; regra?: RegraRetencao | null };
+  /**
+   * A Nova por cima de outra tela (a conciliação bancária): Voltar volta para ela e salvar devolve o id da conta
+   * criada, sem ir para a lista. Uma conta só: sem parcelar, repetir nem o Salvar ▾; o cliente é opcional, como lá.
+   * `inteira` (o documento de Importações): parcela, repete e pede o cliente, como a página da Nova. `estreito`: o
+   * formulário divide a tela com o arquivo, e as linhas de campos cabem na metade.
+   */
+  noPainelNova?: { onVoltar: () => void; onCriada: (id: string, e: EstadoDoLancamento) => void; inteira?: boolean; estreito?: boolean };
 }
 
 /**
@@ -275,8 +294,9 @@ export interface FormLancamentoProps {
  * com Voltar e Salvar ▾. O tipo decide a contraparte (cliente obrigatório × fornecedor opcional), as categorias, o nome da conta,
  * o NSU (só na receita), a rota e os avisos (lib/financeiro/lancamento.ts).
  */
-export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, documento, aoSalvar, voltarPara, cadastroContraparte, validarEncaixes, confirmarAntesDeSalvar, retencao }: FormLancamentoProps) {
-  const cfg = CONFIG_LANCAMENTO[tipo];
+export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = "", encaixes = {}, extras, edicao, copia, documento, anexoInicial, aoSalvar, voltarPara, cadastroContraparte, validarEncaixes, confirmarAntesDeSalvar, retencao, noPainelNova }: FormLancamentoProps) {
+  const umaConta = !!noPainelNova && !noPainelNova.inteira, estreito = !!noPainelNova?.estreito;
+  const cfg = umaConta ? { ...CONFIG_LANCAMENTO[tipo], contraparteObrigatoria: false } : CONFIG_LANCAMENTO[tipo];
   const router = useRouter();
   const erros = useErrosDoFormulario();
   const [salvando, setSalvando] = useState(false);
@@ -285,7 +305,8 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   // Empilhado no detalhe (noPainel), o Esc é da camada do painel
   // Na tela cheia (components/ui/tela-cheia.tsx), o Esc, o X e o Voltar são dela: voltam para a tela de onde a pessoa veio
   const telaCheia = useTelaCheia();
-  const naPagina = !edicao?.noPainel && !telaCheia;
+  const voltarNoPainel = edicao?.noPainel?.onVoltar ?? noPainelNova?.onVoltar;
+  const naPagina = !voltarNoPainel && !telaCheia;
   useEffect(() => {
     if (!naPagina || salvando) return;
     const tecla = (e: KeyboardEvent) => {
@@ -336,7 +357,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const upd = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   // Aba Anexo: os arquivos escolhidos ficam aqui e só sobem DEPOIS que a conta é criada (com o id dela). O documento
   // lido pelo Ler documento já entra aqui (a pessoa pode tirar antes de salvar)
-  const [anexos, setAnexos] = useState<File[]>(() => (cfg.temAnexo && comDocumento && documento?.arquivo ? [documento.arquivo] : []));
+  const [anexos, setAnexos] = useState<File[]>(() => (!cfg.temAnexo ? [] : comDocumento && documento?.arquivo ? [documento.arquivo] : anexoInicial ? [anexoInicial] : []));
   const escolherAnexos = (lista: File[]) => {
     const { aceitos, erro } = conferirArquivos(lista);
     erros.definirCampo("anexos", erro);
@@ -350,6 +371,15 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const vencimento = f.vencimento ?? vencimentoPadrao(f.competencia, f.parcelamento);
   const intervalo: IntervaloParcelas = f.intervalo === "DIAS" ? { tipo: "DIAS", dias: Number(f.dias) } : { tipo: "MENSAL" };
   const motivoIntervalo = parcelado ? motivoIntervaloInvalido(intervalo) : null;
+
+  // "Pago" (despesa) e "Recebido" (receita), como no Conta Azul: só à vista, sem repetir. A data segue o vencimento (até
+  // hoje) enquanto a pessoa não escolher outra
+  const lado = tipo === "receita" ? "receber" : "pagar";
+  const aceitaBaixa = !edicao && !repetir && !parcelado;
+  const [baixado, setBaixado] = useState(false);
+  const [diaBaixa, setDiaBaixa] = useState<string | null>(null);
+  const comBaixa = aceitaBaixa && baixado;
+  const baixaEm = diaBaixa ?? diaDaBaixa(vencimento, chaveHojeBR());
 
   // Retenções na fonte (Nova receita): o "Valor" é o da nota; a conta, as parcelas e o rateio vão pelo líquido
   // Com a regra automática da empresa (Dados fiscais), a grade vem marcada pelo regime do cliente e pelo valor, até o
@@ -397,7 +427,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const plano = ajuste?.chave === chavePlano ? ajuste.plano : planoBase;
   const motivoPlano = parcelado && plano.length ? motivoPlanoInvalido(valorConta ?? 0, plano) : null;
   const mudarLinha = (i: number, campo: keyof ParcelaPlano, v: string) => setAjuste({ chave: chavePlano, plano: mudarParcela(plano, i, campo, v) });
-  const estado: EstadoDoLancamento = { contraparteId: f.contraparteId, descricao: f.descricao, valor: f.valor, forma: f.forma, parcelado, vencimento, repetindo: repetir };
+  const estado: EstadoDoLancamento = { contraparteId: f.contraparteId, descricao: f.descricao, valor: f.valor, forma: f.forma, parcelado, vencimento, repetindo: repetir, contaBancariaId: f.contaBancariaId };
 
   // Rateio: ligar leva a categoria e o centro escolhidos para a 1ª linha; desligar (pela chave ou ao sobrar uma linha)
   // traz de volta os da maior linha
@@ -452,6 +482,10 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       if (motivo) c.retencao = motivo;
     }
     if (cfg.temNsu && f.informarNsu && !f.nsu.trim()) c.nsu = "Informe o NSU ou desmarque a opção.";
+    if (comBaixa) {
+      const m = motivoBaixaAoLancar(lado, { dia: baixaEm, contaBancariaId: f.contaBancariaId, parcelado, repetindo: repetir });
+      if (m) c[m.campo] = m.erro;
+    }
     // A regra só se confere com o resto em ordem (a descrição, o valor e as datas já têm o erro no campo deles)
     if (regra && f.competencia && !c.descricao && !c.valor) {
       const motivo = motivoRegraComFim({ ...regra, descricao: f.descricao, valor: f.valor }, "Informe a descrição.");
@@ -516,10 +550,13 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
           ...dados,
           ...(repetir && { repeticao: { ...f.repeticao, ...(diaCobranca && { diaVencimento: diaCobranca }) } }),
         }, typeof extras === "function" ? extras(estado) : extras),
+        ...(comBaixa && { baixaEm }),
         ...(comRetencao && { retencao: { valorBruto: f.valor, aliquotas: alvoDasLinhas(linhasRet) } }),
+        ...(umaConta && tipo === "receita" && !f.contraparteId && { clienteId: null, semCliente: true }),
       };
       const res = await fetch(cfg.rota, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), cfg.avisoErro); return; }
+      const avisoUma = comBaixa ? ROTULO_BAIXA[lado].aviso : cfg.avisoUma;
       // Os anexos vão para a conta que o POST devolveu (no parcelado, o lançamento; na repetição, a 1ª ocorrência).
       // Arquivo que falhar não desfaz a conta: o aviso diz qual não foi
       const criada = await res.json().catch(() => null);
@@ -534,27 +571,82 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
         const lista = guardarUltima(ultimas, f.repeticao);
         setUltimas(lista);
         try { window.localStorage.setItem(chaveUltimasRepeticoes(tipo), JSON.stringify(lista)); } catch { /* navegador sem armazenamento */ }
-      } else if (falhas.length) toast(avisoAnexosNaoEnviados(parcelado ? avisoParcelas(plano.length) : cfg.avisoUma, falhas), "erro");
-      else toast(parcelado ? avisoParcelas(plano.length) : cfg.avisoUma);
+      } else if (falhas.length) toast(avisoAnexosNaoEnviados(parcelado ? avisoParcelas(plano.length) : avisoUma, falhas), "erro");
+      else toast(parcelado ? avisoParcelas(plano.length) : avisoUma);
       marcarFormularioSalvo();
       aoSalvar?.();
+      if (noPainelNova) { if (contaDosAnexos) noPainelNova.onCriada(contaDosAnexos, estado); else noPainelNova.onVoltar(); return; }
       if (depois === "voltar") return sairDepoisDeSalvar();
       // Clonar: tudo continua preenchido, menos os anexos. Nova em branco: competência hoje e a conta padrão.
       setAnexos([]);
       setComDocumento(false);
-      if (depois === "nova") { setF(vazio(contaPadraoId, categoriaInicial)); setAjuste(null); setReter(false); setGradeMexida(false); setLinhasRet(sugestaoRetencao()); setVersao((v) => v + 1); }
+      if (depois === "nova") { setF(vazio(contaPadraoId, categoriaInicial)); setAjuste(null); setBaixado(false); setDiaBaixa(null); setReter(false); setGradeMexida(false); setLinhasRet(sugestaoRetencao()); setVersao((v) => v + 1); }
       erros.limparTudo();
       window.scrollTo?.({ top: 0, behavior: "smooth" });
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
+  // ── Os campos do primeiro bloco: a Nova e o Editar os arrumam em linhas diferentes (como no Conta Azul) ──
+  // No painel estreito (documento de Importações) não há linha de várias colunas no computador
+  const largo = estreito ? "col-span-2" : "col-span-2 lg:col-span-1";
+  const noLapis = (rotulo: string, texto: string | null | undefined, nome: string, campo: ReactElement<{ id?: string }>) =>
+    (edicao ? <CampoLapis rotulo={rotulo} texto={texto} forcar={!!erros.erroDe(nome)}>{campo}</CampoLapis> : campo);
+  const campoContraparte = (className?: string) => (
+    <FormField label={cfg.contraparte} name={cfg.campoContraparte} valor={f.contraparteId} required={cfg.contraparteObrigatoria}
+      hint={edicao?.contraparteTravada ?? destaque("contraparte").hint} className={cn(className, destaque("contraparte").className)}>
+      {tipo === "receita"
+        ? <ClienteCombobox value={f.contraparteId} onChange={(v) => upd("contraparteId", v)} initialLabel={comDocumento ? documento?.rotuloContraparte : undefined} />
+        // Cadastro único, fase 2: o campo único busca em todos os cadastros; quem é só Cliente ganha a etiqueta
+        // Fornecedor ao salvar (o aviso aparece ao escolher). Os colaboradores ficam num grupo no fim
+        : <CampoCadastro papel="fornecedor" value={f.contraparteId} placeholder="Opcional" disabled={!!edicao?.contraparteTravada}
+            semCriar={!!edicao} adicionais={opcoesColaboradores(colaboradores, f.contraparteId).map((o) => ({ valor: o.value, nome: o.label, grupo: o.secao }))}
+            onChange={(v) => upd("contraparteId", v)} nome={cfg.campoContraparte}
+            sugestaoCriar={!edicao && comDocumento ? cadastroContraparte ?? null : null} editavel={!edicao?.contraparteTravada} />}
+    </FormField>
+  );
+  const campoCompetencia = () => (
+    <FormField label="Data de competência" name="dataCompetencia" valor={f.competencia} required={!legado.competencia} dica={cfg.ajudaCompetencia}
+      {...destaque("dataCompetencia")}>
+      <InputData value={f.competencia} onChange={(v) => upd("competencia", v)} aria-label="Data de competência" />
+    </FormField>
+  );
+  const campoDescricao = (className?: string) => (
+    <FormField label="Descrição" name="descricao" required hint={destaque("descricao").hint} className={cn(className, destaque("descricao").className)}>
+      {noLapis("Descrição", edicao?.conta.descricao, "descricao", <Input value={f.descricao} onChange={(e) => upd("descricao", e.target.value)} maxLength={500} />)}
+    </FormField>
+  );
+  const campoValor = () => (
+    <FormField label={repetir ? "Valor de cada ocorrência" : comRetencao ? "Valor da nota" : "Valor"} name="valor" valor={f.valor} required {...destaque("valor")}>
+      <InputDinheiro valor={f.valor} onChange={(v) => upd("valor", v)} />
+    </FormField>
+  );
+  const campoCategoria = (className?: string) => (
+    <FormField label="Categoria" name="categoriaId" valor={f.categoriaId} required={!legado.categoria} hint={destaque("categoria").hint}
+      className={cn(className, destaque("categoria").className)}>
+      {noLapis("Categoria", edicao?.conta.categoriaId ? edicao.categoriaNome : null, "categoriaId",
+        <SeletorCategoria tipo={cfg.tipoCategoria} valor={f.categoriaId} placeholder="Selecione…" onChange={(v) => upd("categoriaId", v)} nome="categoriaId" />)}
+    </FormField>
+  );
+  const campoCentro = () => (
+    <FormField label="Centro de custo">
+      {noLapis("Centro de custo", edicao?.centroCustoNome, "centroCustoId",
+        <SeletorCadastro entidade="centros-custo" valor={f.centroCustoId} vazio="Opcional" editavel onChange={(v) => upd("centroCustoId", v)} nome="centroCustoId" />)}
+    </FormField>
+  );
+  const campoCodigo = (className?: string | false) => (
+    <FormField label="Código de referência" name="codigoReferencia" dica={cfg.ajudaCodigo} hint={destaque("codigoReferencia").hint}
+      className={cn(className, destaque("codigoReferencia").className)}>
+      <Input value={f.codigoReferencia} onChange={(e) => upd("codigoReferencia", e.target.value)} maxLength={MAX_CODIGO_REFERENCIA} placeholder="Opcional" />
+    </FormField>
+  );
+
   const botoesDoRodape = (
     <>
-            <Button type="button" variant="secondary" onClick={() => (edicao?.noPainel ? edicao.noPainel.onVoltar() : telaCheia ? telaCheia.voltar() : router.back())} disabled={salvando && !!edicao?.noPainel} data-voltar>Voltar</Button>
+            <Button type="button" variant="secondary" onClick={() => (voltarNoPainel ? voltarNoPainel() : telaCheia ? telaCheia.voltar() : router.back())} disabled={salvando && !!voltarNoPainel} data-voltar>Voltar</Button>
             {edicao?.noPainel?.informar ? (
               <div className="flex items-center justify-end gap-2 min-w-0">
-                <MenuAcoes rotulo="Mais opções de salvar" largura="min-w-64" ocupado={false} dadosGatilho={{ "data-mais-salvar": "" }}
-                  gatilho={<>Mais <ChevronDown className="w-4 h-4" /></>}
+                <MenuAcoes rotulo="Outras ações" largura="min-w-64" ocupado={false} dadosGatilho={{ "data-mais-salvar": "" }}
+                  gatilho={<><span className="sm:hidden">Mais</span><span className="hidden sm:inline">Outras ações</span> <ChevronDown className="w-4 h-4" /></>}
                   classeGatilho="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-lg text-sm font-semibold bg-white border border-surface-border text-ink hover:bg-surface-alt whitespace-nowrap">
                   {(fechar) => (
                     <ItemMenu id="salvar-informar" icone={CheckCircle2} desabilitado={!!edicao.noPainel!.informar!.motivo || salvando} motivo={edicao.noPainel!.informar!.motivo}
@@ -565,7 +657,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
                 </MenuAcoes>
                 <Button type="button" loading={salvando} onClick={() => salvar("voltar")} data-salvar>Salvar</Button>
               </div>
-            ) : edicao ? (
+            ) : edicao || noPainelNova ? (
               <Button type="button" loading={salvando} onClick={() => salvar("voltar")} data-salvar>Salvar</Button>
             ) : (
             <div className="inline-flex" data-salvar-dividido>
@@ -586,7 +678,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   );
   // O rodapé de antes: o cartão preso ao pé da página (e do detalhe, empilhado)
   const rodapeDaPagina = (
-    <div className={cn("sticky z-20", edicao?.noPainel ? "bottom-0" : "bottom-0 lg:bottom-4")} data-rodape-lancamento>
+    <div className={cn("sticky z-20", voltarNoPainel ? "bottom-0" : "bottom-0 lg:bottom-4")} data-rodape-lancamento>
       <div className="flex items-center justify-between gap-3 bg-white/95 backdrop-blur border border-surface-border rounded-card shadow-lg px-4 py-3">
         {botoesDoRodape}
       </div>
@@ -601,63 +693,47 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
 
         <section className={CARD} aria-labelledby="titulo-info-lancamento" data-bloco="informacoes">
           <h2 id="titulo-info-lancamento" className={TITULO}>Informações do lançamento</h2>
-          {/* Como no CA (Nova receita, 22/12): a contraparte sozinha na 1ª linha; na 2ª, competência, descrição e valor.
-              No celular, como antes: a contraparte em cima, competência e valor lado a lado e a descrição embaixo */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" data-linha-contraparte>
-            <FormField label={cfg.contraparte} name={cfg.campoContraparte} valor={f.contraparteId} required={cfg.contraparteObrigatoria}
-              hint={edicao?.contraparteTravada ?? destaque("contraparte").hint} className={destaque("contraparte").className}>
-              {tipo === "receita"
-                ? <ClienteCombobox value={f.contraparteId} onChange={(v) => upd("contraparteId", v)} initialLabel={comDocumento ? documento?.rotuloContraparte : undefined} />
-                // Cadastro único, fase 2: o campo único busca em todos os cadastros; quem é só Cliente ganha a etiqueta
-                // Fornecedor ao salvar (o aviso aparece ao escolher). Os colaboradores ficam num grupo no fim
-                : <CampoCadastro papel="fornecedor" value={f.contraparteId} placeholder="Opcional" disabled={!!edicao?.contraparteTravada}
-                    semCriar={!!edicao} adicionais={opcoesColaboradores(colaboradores, f.contraparteId).map((o) => ({ valor: o.value, nome: o.label, grupo: o.secao }))}
-                    onChange={(v) => upd("contraparteId", v)} nome={cfg.campoContraparte}
-                    sugestaoCriar={!edicao && comDocumento ? cadastroContraparte ?? null : null} editavel={!edicao?.contraparteTravada} />}
-            </FormField>
-          </div>
-          <div className="grid grid-cols-2 grid-flow-row-dense lg:grid-flow-row lg:grid-cols-[210px_minmax(0,1fr)_200px] gap-4" data-linha-descricao>
-            <FormField label="Data de competência" name="dataCompetencia" valor={f.competencia} required={!legado.competencia} dica={cfg.ajudaCompetencia}
-              {...destaque("dataCompetencia")}>
-              <InputData value={f.competencia} onChange={(v) => upd("competencia", v)} aria-label="Data de competência" />
-            </FormField>
-            <FormField label="Descrição" name="descricao" required hint={destaque("descricao").hint} className={cn("col-span-2 lg:col-span-1", destaque("descricao").className)}>
-              <Input value={f.descricao} onChange={(e) => upd("descricao", e.target.value)} maxLength={500} />
-            </FormField>
-            <FormField label={repetir ? "Valor de cada ocorrência" : comRetencao ? "Valor da nota" : "Valor"} name="valor" valor={f.valor} required {...destaque("valor")}>
-              <InputDinheiro valor={f.valor} onChange={(v) => upd("valor", v)} />
-            </FormField>
-          </div>
+          {edicao ? (
+            // Como no Editar do Conta Azul: contraparte, código e competência na mesma linha, com a categoria ao lado; a
+            // categoria, o centro de custo e a descrição como texto, com o lápis que abre o campo
+            <div className="flex flex-col-reverse md:flex-row md:items-start gap-4">
+              <div className={cn("flex-1 min-w-0 grid grid-cols-2 gap-4", !estreito && "lg:grid-cols-[minmax(0,1.7fr)_repeat(3,minmax(0,1fr))]")} data-linhas-editar>
+                {campoContraparte(largo)}
+                {campoCodigo()}
+                {campoCompetencia()}
+                {!comRateio && campoCategoria(largo)}
+                {campoDescricao(largo)}
+                {!comRateio && campoCentro()}
+                {campoValor()}
+                {edicao.recorrente !== undefined && <FormField label="Recorrente"><p className="text-sm text-ink py-2" data-campo-recorrente>{edicao.recorrente ? "Sim" : "Não"}</p></FormField>}
+                {aceitaRateio && <ChaveRateio ligada={f.rateio} onChange={ligarRateio} />}
+              </div>
+              {edicao.recorrente !== undefined && <ValorGrande rotulo="Valor total" valor={valorConta ?? 0} />}
+            </div>
+          ) : (
+            // Como na Nova do Conta Azul: contraparte, competência, descrição e valor na mesma linha. No celular, a
+            // contraparte em cima, competência e valor lado a lado e a descrição embaixo
+            <div className={cn("grid grid-cols-2 grid-flow-row-dense gap-4", !estreito && "lg:grid-flow-row lg:grid-cols-[minmax(0,1.2fr)_180px_minmax(0,1.5fr)_190px]")} data-linha-contraparte>
+              {campoContraparte(largo)}
+              {campoCompetencia()}
+              {campoDescricao(largo)}
+              {campoValor()}
+            </div>
+          )}
           {mostrar(encaixes.aoLadoDaContraparte, estado) && (
             <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)] gap-4">
               <div data-encaixe="contraparte">{mostrar(encaixes.aoLadoDaContraparte, estado)}</div>
             </div>
           )}
           {/* Como no CA: a chave "Habilitar rateio" abre a linha, antes de Categoria, Centro de custo e Código */}
-          <div className={cn("grid grid-cols-2 gap-4", aceitaRateio ? "lg:grid-cols-[auto_1fr_1fr_200px]" : "lg:grid-cols-[1fr_1fr_200px]")}>
-            {aceitaRateio && (
-              <label className="col-span-2 lg:col-span-1 flex flex-col gap-1.5 cursor-pointer select-none" data-habilitar-rateio>
-                <span className="text-sm font-medium text-ink">Habilitar rateio</span>
-                <span className="relative inline-flex h-[38px] items-center">
-                  <input type="checkbox" role="switch" checked={f.rateio} onChange={(e) => ligarRateio(e.target.checked)} className="peer sr-only" />
-                  <span aria-hidden className="relative inline-flex h-[26px] w-[46px] shrink-0 rounded-full bg-surface-border transition-colors peer-checked:bg-acento peer-focus-visible:ring-2 peer-focus-visible:ring-acento peer-focus-visible:ring-offset-2 after:absolute after:top-[3px] after:left-[3px] after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5" />
-                </span>
-              </label>
-            )}
-            {!comRateio && <>
-              <FormField label="Categoria" name="categoriaId" valor={f.categoriaId} required={!legado.categoria} hint={destaque("categoria").hint}
-                className={cn("col-span-2 lg:col-span-1", destaque("categoria").className)}>
-                <SeletorCategoria tipo={cfg.tipoCategoria} valor={f.categoriaId} placeholder="Selecione…" onChange={(v) => upd("categoriaId", v)} nome="categoriaId" />
-              </FormField>
-              <FormField label="Centro de custo">
-                <SeletorCadastro entidade="centros-custo" valor={f.centroCustoId} vazio="Opcional" editavel onChange={(v) => upd("centroCustoId", v)} nome="centroCustoId" />
-              </FormField>
-            </>}
-            <FormField label="Código de referência" name="codigoReferencia" dica={cfg.ajudaCodigo} hint={destaque("codigoReferencia").hint}
-              className={cn(comRateio && (aceitaRateio ? "col-span-2 lg:col-span-1 lg:col-start-4" : "col-span-2 lg:col-span-1 lg:col-start-3"), destaque("codigoReferencia").className)}>
-              <Input value={f.codigoReferencia} onChange={(e) => upd("codigoReferencia", e.target.value)} maxLength={MAX_CODIGO_REFERENCIA} placeholder="Opcional" />
-            </FormField>
-          </div>
+          {!edicao && (
+            <div className={cn("grid grid-cols-2 gap-4", estreito ? "" : aceitaRateio ? "lg:grid-cols-[auto_1fr_1fr_200px]" : "lg:grid-cols-[1fr_1fr_200px]")}>
+              {aceitaRateio && <ChaveRateio ligada={f.rateio} onChange={ligarRateio} />}
+              {!comRateio && campoCategoria(largo)}
+              {!comRateio && campoCentro()}
+              {campoCodigo(comRateio && cn(largo, !estreito && (aceitaRateio ? "lg:col-start-4" : "lg:col-start-3")))}
+            </div>
+          )}
           {comRateio && (
             <BlocoRateio tipoCategoria={cfg.tipoCategoria} total={valorConta ?? 0} linhas={linhasRateio}
               onChange={(ls) => upd("rateioBase", { linhas: ls, total: valorConta ?? 0 })} onDesligar={desligarCom} />
@@ -707,10 +783,10 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
 
         <section className={CARD} aria-labelledby="titulo-condicao" data-bloco="condicao">
           {/* Repetir lançamento?: no alto do cartão, logo acima do título Condição de pagamento (a posição do CA, a11) */}
-          {cfg.temRepeticao && !edicao && <ChaveRepetir ligada={f.repetir} onChange={ligarRepeticao} />}
+          {cfg.temRepeticao && !edicao && !umaConta && <ChaveRepetir ligada={f.repetir} onChange={ligarRepeticao} />}
           <h2 id="titulo-condicao" className={TITULO}>Condição de pagamento</h2>
-          <div className={cn("grid grid-cols-2 gap-4", parcelado ? "lg:grid-cols-[150px_190px_190px_1fr_1.3fr]" : comDia ? "lg:grid-cols-[220px_170px_190px_1fr_1.3fr]" : repetir ? "lg:grid-cols-[220px_190px_1fr_1.3fr]" : edicao ? "lg:grid-cols-[190px_1fr_1.3fr]" : "lg:grid-cols-[150px_190px_1fr_1.3fr]")}>
-            {edicao ? null : repetir ? (
+          <div className={cn("grid grid-cols-2 gap-4", estreito ? "" : parcelado ? "lg:grid-cols-[150px_190px_190px_1fr_1.3fr]" : comDia ? "lg:grid-cols-[220px_170px_190px_1fr_1.3fr]" : repetir ? "lg:grid-cols-[220px_190px_1fr_1.3fr]" : edicao || umaConta ? "lg:grid-cols-[190px_1fr_1.3fr]" : "lg:grid-cols-[150px_190px_1fr_1.3fr]")}>
+            {edicao || umaConta ? null : repetir ? (
               <FormField label="Configurações de repetição" name="repeticao" valor={f.repeticao} required className="col-span-2 lg:col-span-1">
                 <ConfiguracaoRepeticao valor={f.repeticao} ultimas={ultimas} onChange={(c) => upd("repeticao", c)} />
               </FormField>
@@ -756,13 +832,28 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
                 {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </Select>
             </FormField>
-            <FormField label={cfg.rotuloConta} className="col-span-2 lg:col-span-1"
+            <FormField label={cfg.rotuloConta} name="contaBancariaId" valor={f.contaBancariaId} required={comBaixa} className="col-span-2 lg:col-span-1"
               hint={contaPadraoId && f.contaBancariaId === contaPadraoId ? "Conta padrão da empresa" : undefined}>
               <SeletorCadastro entidade="contas-bancarias" valor={f.contaBancariaId} vazio="Não definida" editavel onChange={(v) => upd("contaBancariaId", v)} nome="contaBancariaId" />
             </FormField>
           </div>
           {repetir && mostrar(encaixes.naRepeticao, estado) && <div data-encaixe="repeticao">{mostrar(encaixes.naRepeticao, estado)}</div>}
           {mostrar(encaixes.abaixoDaForma, estado) && <div data-encaixe="forma">{mostrar(encaixes.abaixoDaForma, estado)}</div>}
+          {aceitaBaixa && (
+            <div className="flex flex-wrap items-start gap-x-8 gap-y-2">
+              <div className="w-fit" data-baixa-ao-lancar>
+                <label className="inline-flex h-[38px] items-center gap-2 text-sm text-ink cursor-pointer select-none">
+                  <input type="checkbox" checked={baixado} onChange={(e) => setBaixado(e.target.checked)} data-pago />
+                  {ROTULO_BAIXA[lado].chave}
+                </label>
+              </div>
+              {comBaixa && (
+                <FormField label={ROTULO_BAIXA[lado].data} name="baixaEm" valor={baixaEm} required className="w-[190px]">
+                  <InputData value={baixaEm} onChange={setDiaBaixa} aria-label={ROTULO_BAIXA[lado].data} />
+                </FormField>
+              )}
+            </div>
+          )}
           {cfg.temNsu && <div className="space-y-3">
             <label className="inline-flex items-center gap-2 text-sm text-ink cursor-pointer" data-informar-nsu>
               <input type="checkbox" checked={f.informarNsu} onChange={(e) => upd("informarNsu", e.target.checked)} />
@@ -828,7 +919,7 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
         {/* No celular, bottom-0: o sticky conta a partir do padding do <main> (pb-24, que já passa da barra de baixo). Com
             bottom-20 ele subia mais 80px e, no fim da rolagem, cobria o fim do último cartão (a aba Anexo) */}
                 {/* Na tela cheia, o rodapé fixo dela (Voltar à esquerda e Salvar à direita, nas bordas do conteúdo) */}
-        {edicao?.noPainel ? rodapeDaPagina : (
+        {voltarNoPainel ? rodapeDaPagina : (
           <RodapeTelaCheia fora={rodapeDaPagina}>
             <div className="flex items-center justify-between gap-3" data-rodape-lancamento="tela-cheia">{botoesDoRodape}</div>
           </RodapeTelaCheia>

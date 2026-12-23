@@ -187,6 +187,9 @@ export function textoDispensa(motivo: MotivoDispensa, extra?: string | null): st
   return `Conclusão sem equipamento autorizada${extra ? `: “${extra}”` : ""}.`;
 }
 
+/** O aviso detalha até aqui e conta o resto: com 200 equipamentos eram 175 KB de texto num aviso. A lista inteira vai em `pendencias` */
+export const PENDENCIAS_NO_AVISO = 4;
+
 /**
  * Pode concluir? Se não, o que falta — por equipamento, com mensagem pronta. `dispensa`: a atividade
  * tem saída da exigência de equipamento (tipo, recorrente ou justificada).
@@ -202,8 +205,9 @@ export function verificarConclusao(equipamentos: EquipamentoParaPendencia[], dis
   const pendencias = atendidos
     .map((e) => ({ equipamentoId: e.equipamentoId, titulo: e.titulo, ...faltasEquipamento(e) }))
     .filter((p) => !completo(p));
+  const resto = pendencias.length - PENDENCIAS_NO_AVISO;
   const mensagem = pendencias.length
-    ? `Para concluir, falta: ${pendencias.map((p) => `${p.titulo} — ${textoFaltas(p)}`).join(" | ")}.`
+    ? `Para concluir, falta: ${pendencias.slice(0, PENDENCIAS_NO_AVISO).map((p) => `${p.titulo} — ${textoFaltas(p)}`).join(" | ")}${resto > 0 ? ` | e mais ${resto === 1 ? "1 equipamento" : `${resto} equipamentos`}` : ""}.`
     : null;
   return { ok: !pendencias.length, semEquipamento: false, dispensa: null, pendencias, atendidos: atendidos.length, naoAtendidos, mensagem };
 }
@@ -223,11 +227,11 @@ export function contarFotosPorItem(fotos: { itemId: string | null }[]): Record<s
 
 /** Monta a entrada das regras a partir do equipamento como a tela/servidor o carregam. */
 export function paraPendencia(x: {
-  feito: boolean; equipamento: { id: string; titulo: string; tag: string | null; local: string | null };
+  feito: boolean; equipamento: { id: string; titulo: string; tag: string | null; local: string | null; unidade?: string | null };
   itens: ItemExecucao[]; respostas: Record<string, RespostaItem>; fotos: { itemId: string | null }[]; formulario: FormularioExecucao | null;
-}): EquipamentoParaPendencia {
+}, /** OS em várias lojas: a pendência diz de qual ("Sala 01 · Loja 03") */ comLocal = false): EquipamentoParaPendencia {
   return {
-    equipamentoId: x.equipamento.id, titulo: rotuloCurto(x.equipamento), feito: x.feito, itens: x.itens, respostas: x.respostas,
+    equipamentoId: x.equipamento.id, titulo: [rotuloCurto(x.equipamento), comLocal && x.equipamento.unidade].filter(Boolean).join(" · "), feito: x.feito, itens: x.itens, respostas: x.respostas,
     fotosPorItem: contarFotosPorItem(x.fotos), formulario: x.formulario,
   };
 }

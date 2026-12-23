@@ -479,7 +479,7 @@ export const PENDENCIAS = {
   },
   exportacoesCompletas: {
     // LGPD: outro administrador gerou a exportação completa (salário e documentos); o detalhe diz quem e quando
-    area: "operacao", rotulo: "Exportação completa dos dados", tom: "atencao", icone: "exportacao", escopo: "exportacaoCompleta",
+    area: "operacao", rotulo: "Backup da conta gerado", tom: "atencao", icone: "exportacao", escopo: "exportacaoCompleta",
     valor: (d) => d.exportacoesCompletas ?? 0,
     detalhe: (d) => d.exportacaoCompletaTexto ?? null,
     href: () => "/configuracoes?secao=exportar-dados",

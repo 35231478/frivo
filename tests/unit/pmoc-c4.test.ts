@@ -190,7 +190,7 @@ describe("fiscalização: o registro do mês sai pronto para assinar", () => {
     const r = montarRelatorioMensal(dados(EXECUCOES), "2027-02", ATENDIMENTOS);
     expect(r.assinaturas).toEqual({
       rt: ["Eng. Paula Rezende (fictícia)", "Responsável Técnico · CREA-GO 000000", "ART-0000-FICT"],
-      estabelecimento: "Clínica Boa Saúde (fictícia)", aprovacao: null,
+      estabelecimento: "Clínica Boa Saúde (fictícia)", aprovacao: null, alteracao: null,
     });
     const texto = await textoDoPdf((await gerarPdfRelatorioMensal(r)).bytes);
     for (const t of ["4. Assinaturas", "As assinaturas de quem executou estão no relatório de cada OS", "Eng. Paula Rezende (fictícia)", "ART-0000-FICT", "Responsável pelo estabelecimento"]) expect(texto, t).toContain(t);

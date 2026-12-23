@@ -7,17 +7,17 @@
   "exclamacao": 0,
   "titleCase": 0,
   "textoLongo": 0,
-  "termo": 9,
-  "tom": 16,
+  "termo": 4,
+  "tom": 12,
   "fraseLonga": 14,
-  "orientacao": 13
+  "orientacao": 12
  },
  "totaisExcecoes": {
   "emoji": 0,
   "hex": 0,
   "informal": 1,
   "exclamacao": 0,
-  "titleCase": 10,
+  "titleCase": 9,
   "textoLongo": 9,
   "termo": 0,
   "tom": 0,
@@ -34,8 +34,7 @@
   "termo": {
    "app/api/tecnico/atividades/[atividadeId]/etiqueta/route.ts": 1,
    "app/api/tecnico/atividades/[atividadeId]/tipo-pela-foto/route.ts": 1,
-   "components/cadastros/editores/checklist-tipo.tsx": 2,
-   "lib/importacao/entidades.ts": 5
+   "components/cadastros/editores/checklist-tipo.tsx": 2
   },
   "tom": {
    "lib/acesso/recuperacao.ts": 1,
@@ -45,10 +44,7 @@
    "lib/desempenho/fechamento-server.ts": 1,
    "lib/financeiro/parcelas-server.ts": 1,
    "lib/financeiro/renegociacao-server.ts": 2,
-   "lib/importacao/despesas-server.ts": 1,
    "lib/importacao/fotos-equipamentos-server.ts": 1,
-   "lib/importacao/receitas-server.ts": 1,
-   "lib/importacao/servidor.ts": 2,
    "lib/os/ficha/os-grande.ts": 1,
    "lib/relatorio-os/situacao.ts": 1
   },
@@ -70,7 +66,6 @@
    "app/(publico)/qr/[token]/not-found.tsx": 1,
    "components/config/checklist-diario-config.tsx": 1,
    "components/financeiro/campos-recorrencia.tsx": 1,
-   "components/financeiro/conta-financeira-editar.tsx": 1,
    "components/fiscal/dados-fiscais-client.tsx": 1,
    "components/forms/cliente-form.tsx": 1,
    "components/ia/conversa-frivo-ia.tsx": 2,
@@ -92,8 +87,8 @@
   "exclamacao": {},
   "titleCase": {
    "components/financeiro/conciliacao/aba-pendentes.tsx": {
-    "n": 2,
-    "motivo": "\"Lançamentos do Frivo\" e \"Lançamento do Frivo\": Frivo é nome próprio (o par de \"Lançamentos do banco\", como no Conta Azul)."
+    "n": 1,
+    "motivo": "\"Lançamentos do Frivo\": Frivo é nome próprio (o par de \"Lançamentos do banco\", como no Conta Azul)."
    },
    "components/forms/colaborador-form.tsx": {
     "n": 2,

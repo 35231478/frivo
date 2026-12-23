@@ -12,7 +12,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { montarPermissoes } from "@/lib/permissoes";
-import type { DadosCentral, NotaLinha } from "@/lib/nfse/central-server";
+import { MSG_EMITIR_SELECAO } from "@/lib/nfse/central";
+import { PermissoesProvider } from "@/components/providers/permissoes-provider";
+import type { DadosCentral, DetalheNota, NotaLinha } from "@/lib/nfse/central-server";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 Object.defineProperty(window, "innerWidth", { configurable: true, value: 1440 }); // tela larga: o menu lateral abre (Leva I: < 1280 px começa recolhido)
@@ -54,10 +56,10 @@ const clicar = async (el: Element | null) => { expect(el).toBeTruthy(); await ac
 const ultimaUrl = () => String(nav.replace.mock.calls.at(-1)?.[0] ?? "");
 
 const linha = (o: Partial<NotaLinha> & { id: string; status: NotaLinha["status"] }): NotaLinha => ({
-  statusLabel: { ENVIANDO: "Em transmissão", PROCESSANDO: "Em transmissão", CONCLUIDO: "Emitida", REJEITADO: "Falha na emissão", CANCELADO: "Cancelada", INTERROMPIDO: "Interrompida" }[o.status],
+  statusLabel: { EM_ABERTO: "Em aberto", ENVIANDO: "Em transmissão", PROCESSANDO: "Em transmissão", CONCLUIDO: "Emitida", REJEITADO: "Falha na emissão", CANCELADO: "Cancelada", INTERROMPIDO: "Interrompida" }[o.status],
   numero: null, autorizadaEm: null, criadoEm: "2026-10-15T15:00:00.000Z", tomadorNome: "Hospital Santa Clara", tomadorCpfCnpj: "60701190000104",
-  origem: "MEDICAO", medicaoId: "m1", medicaoNumero: "MED-2026-0009", medicaoRotulo: null, ordemServicoId: null, osNumero: null, valorServicos: 180,
-  ambiente: "HOMOLOGACAO", motivo: null, temPdf: false, temXml: false, cancelamentoStatus: null, ...o,
+  contratoId: null, origem: "MEDICAO", medicaoId: "m1", medicaoNumero: "MED-2026-0009", medicaoRotulo: null, ordemServicoId: null, osNumero: null, valorServicos: 180,
+  ambiente: "HOMOLOGACAO", motivo: null, temPdf: false, temXml: false, rpsNumero: null, rpsSerie: null, temRascunho: false, cancelamentoStatus: null, ...o,
 });
 const NOTAS: NotaLinha[] = [
   linha({ id: "nA", status: "CONCLUIDO", numero: "2026000122", autorizadaEm: "2026-10-16T13:00:00.000Z", temPdf: true, temXml: true }),
@@ -67,19 +69,22 @@ const NOTAS: NotaLinha[] = [
   linha({ id: "nF", status: "CANCELADO", numero: "2026000100", valorServicos: 40 }),
 ];
 const DADOS = (o: Partial<DadosCentral> = {}): DadosCentral => ({
-  notas: NOTAS, total: NOTAS.length, pagina: 1, porPagina: 50,
+  notas: NOTAS, total: NOTAS.length, pagina: 1, porPagina: 50, temNoLote: true,
   resumo: { aberto: { q: 2, v: 1500 }, transmissao: { q: 1, v: 70 }, emitidas: { q: 2, v: 1630 }, falha: { q: 1, v: 300 }, canceladas: { q: 1, v: 40 }, total: { q: 2, v: 1630 } },
-  filtros: { q: "", situacao: "", ambiente: "", periodo: { tipo: "mes", mes: "2026-03", de: null, ate: null, rotulo: "Março de 2026" } },
+  opcoes: { clientes: [{ value: "c1", label: "Hospital Santa Clara" }], servicos: [{ value: "s1", label: "Instalação split 18k" }] },
+  filtros: { q: "", situacao: "", ambiente: "", clienteId: "", servicoId: "", venda: "", numero: "", rps: "", negociacao: "", ordem: "data", dir: "desc", periodo: { tipo: "mes", mes: "2026-03", de: null, ate: null, rotulo: "Março de 2026" } },
   ...o,
 });
-async function tela(d: DadosCentral = DADOS(), permissoes?: ReturnType<typeof montarPermissoes>) {
+/** `permissoes`: true = administrador; um conjunto = o operador com ele; sem nada, sem o provedor */
+async function tela(d: DadosCentral = DADOS(), permissoes?: ReturnType<typeof montarPermissoes> | true) {
   const { NotasCentralView } = await import("@/components/fiscal/notas-central");
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
   root = createRoot(caixa);
   const vista = createElement(NotasCentralView, { dados: d });
-  await act(async () => { root.render(permissoes ? createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: vista }) : vista); });
+  const acesso = permissoes === true ? { role: "ADMIN", permissoes: montarPermissoes({}) } : { role: "OPERADOR", permissoes: permissoes! };
+  await act(async () => { root.render(permissoes ? createElement(PermissoesProvider, { ...acesso, children: vista }) : vista); });
   await esperar();
 }
 const linhaTabela = (id: string) => $(`[data-tabela] [data-nota="${id}"]`)!;
@@ -90,27 +95,29 @@ async function abrirMenu(id: string) {
 const itens = (menu: Element) => $$("[data-item]", menu).map((i) => [i.getAttribute("data-item"), i.hasAttribute("data-desabilitado")]);
 
 describe("cards e cabeçalho", () => {
-  it("título, os seis cards do Conta Azul com valor e quantidade; 'Em aberto' leva às faturas aprovadas sem nota", async () => {
+  it("título, a faixa do Conta Azul com a quantidade no rótulo e o valor; 'Em aberto' filtra a própria lista", async () => {
     await tela();
     expect(txt($("h1"))).toBe("Notas fiscais de serviço");
     const card = (id: string) => [txt($(`[data-card="${id}"] [data-card-valor]`)), txt($(`[data-card="${id}"] [data-card-qtd]`))];
     // a ordem do Conta Azul: Em aberto, Em transmissão, Emitidas, Com falha, Canceladas e Total do período
-    expect($$("[data-cards] [data-card]").map((c) => [c.getAttribute("data-card"), txt($("p", c))])).toEqual([
-      ["aberto", "Em aberto"], ["transmissao", "Em transmissão"], ["emitidas", "Emitidas"], ["falha", "Com falha"], ["canceladas", "Canceladas"], ["periodo", "Total do período"],
+    expect($$("[data-cards] [data-card]").map((c) => [c.getAttribute("data-card"), txt($("[data-card-rotulo]", c))])).toEqual([
+      ["aberto", "Em aberto (2)"], ["transmissao", "Em transmissão (1)"], ["emitidas", "Emitidas (2)"], ["falha", "Com falha (1)"], ["canceladas", "Canceladas (1)"], ["periodo", "Total do período (5)"],
     ]);
-    expect(card("aberto")).toEqual(["R$ 1.500,00", "2 faturas sem nota"]);
-    expect(card("transmissao")).toEqual(["R$ 70,00", "1 nota"]);
-    expect(card("emitidas")).toEqual(["R$ 1.630,00", "2 notas"]);
-    expect(card("falha")).toEqual(["R$ 300,00", "1 nota"]);
-    expect(card("canceladas")).toEqual(["R$ 40,00", "1 nota"]);
+    expect(card("aberto")).toEqual(["R$ 1.500,00", "(2)"]);
+    expect(card("transmissao")).toEqual(["R$ 70,00", "(1)"]);
+    expect(card("emitidas")).toEqual(["R$ 1.630,00", "(2)"]);
+    expect(card("falha")).toEqual(["R$ 300,00", "(1)"]);
+    expect(card("canceladas")).toEqual(["R$ 40,00", "(1)"]);
     // Total do período: em aberto + transmissão + emitidas (não repete "Emitidas"; sem as canceladas e sem as com falha:
     // a fatura da nota com falha continua em aberto ou foi emitida de novo, e contava duas vezes — caçada fiscal F-1)
-    expect(card("periodo")).toEqual(["R$ 3.200,00", "2 faturas · 3 notas"]);
-    expect($('[data-card="periodo"]')!.tagName).toBe("DIV"); // sem filtro de situação, não há o que limpar
+    expect(card("periodo")).toEqual(["R$ 3.200,00", "(5)"]);
+    expect($('[data-card="periodo"]')!.getAttribute("aria-pressed")).toBe("true"); // sem filtro de situação, é a parte marcada
     // FIN-70: sem o card "Total emitido", que repetia "Emitidas"
     expect($('[data-card="total"]')).toBeNull();
-    // auditoria 05/12, F10: o link leva o período que a central mostra (sem período na URL: o mês dela)
-    expect($('[data-card="aberto"]')!.getAttribute("href")).toBe("/financeiro/faturas?status=PC_RECEBIDO&nota=sem&mes=2026-03");
+    // As faturas em aberto estão na lista: a parte filtra, como as outras (antes levava a Faturas)
+    expect($('[data-card="aberto"]')!.hasAttribute("href")).toBe(false);
+    await clicar($('[data-card="aberto"]'));
+    expect(ultimaUrl()).toBe("/financeiro/notas-fiscais?situacao=aberto");
   });
 
   it("clicar num card filtra a situação; clicar de novo tira o filtro", async () => {
@@ -137,7 +144,7 @@ describe("cards e cabeçalho", () => {
     const botao = $('[data-card-caixa="aberto"] [data-dica]')!;
     await clicar(botao);
     const balao = document.getElementById(botao.getAttribute("aria-describedby")!)!;
-    expect([balao.hidden, txt(balao), botao.getAttribute("aria-label")]).toEqual([false, "Faturas aprovadas no período (pedido de compra recebido) ainda sem NFS-e.", "Ajuda: Em aberto"]);
+    expect([balao.hidden, txt(balao), botao.getAttribute("aria-label")]).toEqual([false, "Faturas do período prontas para virar nota: aprovadas, com o pedido do cliente recebido, ainda sem NFS-e.", "Ajuda: Em aberto"]);
   });
 });
 
@@ -206,11 +213,35 @@ describe("período, busca e filtros (na URL)", () => {
     await clicar($("[data-mais-filtros]")); await clicar($("[data-filtro-opcao=ambiente]"));
     await sel("[data-filtro-ambiente]", "PRODUCAO");
     expect(ultimaUrl()).toContain("ambiente=PRODUCAO");
-    expect($$("[data-filtro-situacao] option").map(txt)).toEqual(["Todas as situações", "Em transmissão", "Emitidas", "Com falha", "Canceladas"]);
+    expect($$("[data-filtro-situacao] option").map(txt)).toEqual(["Todas as situações", "Em aberto", "Em transmissão", "Emitidas", "Com falha", "Canceladas"]);
   });
 
-  it("vazio: mensagem do período e 'Limpar busca'", async () => {
+  it("Mais filtros: cliente, serviço, números (venda, NFS-e e RPS) e tipo de negociação vão para a URL", async () => {
+    await tela();
+    await clicar($("[data-mais-filtros]"));
+    expect($$("[data-filtro-opcao]").map((o) => o.getAttribute("data-filtro-opcao"))).toEqual(expect.arrayContaining(["situacao", "cliente", "servico", "venda", "numero", "rps", "negociacao", "ambiente"]));
+    await clicar($("[data-filtro-opcao=numero]"));
+    const campo = $('[data-filtro-texto="Número da NFS-e"]') as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(campo, " 2026000122 ");
+      campo.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { campo.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+    expect(ultimaUrl()).toBe("/financeiro/notas-fiscais?numero=2026000122");
+    await clicar($("[data-mais-filtros]")); await clicar($("[data-filtro-opcao=negociacao]"));
+    const sel = $("[data-filtro-negociacao]") as HTMLSelectElement;
+    expect($$("option", sel).map(txt)).toEqual(["Todos os tipos", "Venda avulsa", "Contrato"]);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(sel, "contrato");
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(ultimaUrl()).toContain("negociacao=contrato");
+  });
+
+  it("vazio: o cabeçalho da tabela continua, com a mensagem do período e 'Limpar busca'", async () => {
     await tela(DADOS({ notas: [], total: 0, filtros: { ...DADOS().filtros, q: "xyz" } }));
+    expect($$("[data-tabela] th").map(txt)).toEqual(expect.arrayContaining(["Cliente", "Valor (R$)"]));
+    expect(txt($("[data-tabela-vazia]"))).toContain("Nenhuma nota em março de 2026");
     expect(txt($("[data-lista-vazia]"))).toContain("Nenhuma nota em março de 2026");
     await clicar([...caixa.querySelectorAll("button")].find((b) => txt(b) === "Limpar busca")!);
     expect(ultimaUrl()).toBe("/financeiro/notas-fiscais");
@@ -296,11 +327,11 @@ describe("ações por status (menu ⋮)", () => {
   it("rejeitada: corrigir e reemitir (abre a emissão na medição); sem cancelar nem reconsultar", async () => {
     await tela();
     const m = await abrirMenu("nD");
-    expect(itens(m)).toEqual([["detalhes", false], ["origem", false], ["pdf", true], ["xml", true], ["reemitir", false], ["excluir", false]]);
+    expect(itens(m)).toEqual([["detalhes", false], ["origem", false], ["reemitir", false], ["excluir", false]]);
     expect($('[data-item="reemitir"]', m)!.getAttribute("href")).toBe("/financeiro/faturas/m8?nfse=emitir#nfse");
   });
 
-  it("rejeitada: Excluir nota com falha confirma, chama o DELETE e recarrega a lista; erro do servidor vira aviso", async () => {
+  it("rejeitada: Excluir nota confirma, chama o DELETE e recarrega a lista; erro do servidor vira aviso", async () => {
     respostas["DELETE /api/fiscal/notas/nD"] = { status: 200, corpo: { ok: true } };
     await tela();
     await clicar($('[data-item="excluir"]', await abrirMenu("nD")));
@@ -312,7 +343,12 @@ describe("ações por status (menu ⋮)", () => {
     expect(avisos.toasts.at(-1)).toEqual(["Só a nota com falha (rejeitada ou interrompida) pode ser excluída.", "erro"]);
   });
 
-  it("cancelada: só ver e abrir a origem (arquivos desabilitados)", async () => {
+  it("cancelada com arquivo no PlugNotas: PDF e XML continuam para baixar", async () => {
+    await tela(DADOS({ notas: [linha({ id: "nF", status: "CANCELADO", numero: "2026000100", temPdf: true, temXml: true })] }));
+    expect(itens(await abrirMenu("nF"))).toEqual([["detalhes", false], ["origem", false], ["pdf", false], ["xml", false]]);
+  });
+
+  it("cancelada sem arquivo no PlugNotas: só ver e abrir a origem", async () => {
     await tela();
     const m = await abrirMenu("nF");
     expect(itens(m)).toEqual([["detalhes", false], ["origem", false], ["pdf", true], ["xml", true]]);
@@ -365,8 +401,98 @@ describe("ações por status (menu ⋮)", () => {
   });
 });
 
-describe("gaveta de detalhes", () => {
+describe("linha em aberto (a fatura ainda sem NFS-e)", () => {
+  const ABERTA = linha({ id: "fatura:m2", status: "EM_ABERTO", medicaoId: "m2", medicaoNumero: "MED-2026-0010", contratoId: "ct9", valorServicos: 1200, ambiente: "" });
+  const RASCUNHO = linha({ id: "fatura:m3", status: "EM_ABERTO", statusLabel: "Rascunho", medicaoId: "m3", medicaoNumero: "MED-2026-0011", ambiente: "", temRascunho: true });
+
+  it("Ações: emitir pela fatura, ver o contrato e abrir a fatura; sem PDF, XML nem excluir", async () => {
+    await tela(DADOS({ notas: [ABERTA] }), true);
+    expect(txt($("[data-situacao]", linhaTabela("fatura:m2")))).toBe("Em aberto");
+    expect(txt($("[data-negociacao]", linhaTabela("fatura:m2")))).toBe("Contrato");
+    const m = await abrirMenu("fatura:m2");
+    expect(itens(m)).toEqual([["emitir", false], ["contrato", false], ["origem", false]]);
+    // A emissão da fatura abre na própria lista (cliques, tarefa 18)
+    await clicar($('[data-item="emitir"]', m));
+    expect(chamadas.at(-1)!.url).toBe("/api/fiscal/notas?medicaoId=m2&previa=1");
+  });
+
+  it("sem permissão de Faturas, a linha em aberto aparece sem ação (a página da fatura recusaria)", async () => {
+    await tela(DADOS({ notas: [ABERTA, NOTAS[0]] }));
+    expect($('[data-acao="menu"]', linhaTabela("fatura:m2"))).toBeNull();
+    expect($('[data-acao="menu"]', linhaTabela("nA"))).toBeTruthy();
+  });
+
+  it("com rascunho: Descartar rascunho confirma, chama o DELETE da fatura e recarrega", async () => {
+    respostas["DELETE /api/fiscal/notas/rascunho?medicaoId=m3"] = { status: 200, corpo: { ok: true } };
+    await tela(DADOS({ notas: [RASCUNHO] }), true);
+    expect(txt($("[data-situacao]", linhaTabela("fatura:m3")))).toBe("Rascunho");
+    await clicar($('[data-item="descartar-rascunho"]', await abrirMenu("fatura:m3")));
+    expect(chamadas.filter((c) => c.metodo === "DELETE")).toEqual([{ url: "/api/fiscal/notas/rascunho?medicaoId=m3", metodo: "DELETE" }]);
+    expect(avisos.toasts.at(-1)).toEqual(["Rascunho descartado.", "sucesso"]);
+    expect(nav.refresh).toHaveBeenCalled();
+  });
+
+  it("marcada, libera Emitir notas fiscais, como a com falha", async () => {
+    await tela(DADOS({ notas: [ABERTA, ...NOTAS] }), true);
+    await clicar($('[data-tabela] [data-selecao-linha="fatura:m2"]'));
+    expect(($("[data-barra-selecao] [data-emitir-selecionadas]") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("RPS embaixo do número, quando o PlugNotas informou", async () => {
+    await tela(DADOS({ notas: [linha({ id: "nA", status: "CONCLUIDO", numero: "2026000122", rpsNumero: "77", rpsSerie: "1" }), NOTAS[1]] }));
+    expect(txt($("[data-rps]", linhaTabela("nA")))).toBe("RPS 77");
+    expect($("[data-rps]", linhaTabela("nB"))).toBeNull();
+  });
+});
+
+// 23/12: a tela ponto a ponto com o Conta Azul
+describe("como no Conta Azul: seleção, falha na linha, ordem e topo", () => {
+  it("a barra fica sempre à vista: 0 registros e Emitir apagado; só a em aberto e a com falha saem, pela fatura delas", async () => {
+    await tela(undefined, true);
+    const barra = () => $("[data-barra-selecao]")!;
+    const emitir = () => $("[data-emitir-selecionadas]", barra()) as HTMLButtonElement;
+    expect(txt($("[data-barra-contagem]", barra()))).toBe("0 registros selecionados");
+    expect([emitir().disabled, emitir().title]).toEqual([true, MSG_EMITIR_SELECAO.semNota]);
+    expect($("[data-barra-selecao-celular]")).toBeNull();
+    await clicar($("[data-tabela] [data-selecao-linha=nA]"));
+    expect(txt($("[data-barra-contagem]", barra()))).toBe("1 registro selecionado");
+    expect([emitir().disabled, emitir().title]).toEqual([true, MSG_EMITIR_SELECAO.semEmissao]);
+    await clicar($("[data-tabela] [data-selecao-linha=nD]"));
+    expect(emitir().disabled).toBe(false);
+    expect($("[data-barra-selecao-celular]")).toBeTruthy();
+  });
+
+  it("a linha com falha tem a borda vermelha; as outras não", async () => {
+    await tela(undefined, true);
+    expect($$("[data-tabela] [data-com-falha]").map((l) => l.getAttribute("data-nota"))).toEqual(["nD"]);
+    expect(linhaTabela("nD").className).toContain("shadow-atrasado");
+    expect(linhaTabela("nA").className).not.toContain("shadow-atrasado");
+  });
+
+  it("Ações: o botão diz Ações; nota de contrato leva ao contrato para quem o vê", async () => {
+    await tela(DADOS({ notas: [linha({ id: "nD", status: "REJEITADO", contratoId: "ct9" })] }), true);
+    expect(txt($('[data-acao="menu"]', linhaTabela("nD")))).toBe("Ações");
+    const m = await abrirMenu("nD");
+    expect(itens(m).map(([i]) => i)).toEqual(["detalhes", "contrato", "origem", "reemitir", "excluir"]);
+    expect($('[data-item="contrato"]', m)!.getAttribute("href")).toBe("/contratos/ct9");
+    expect([txt($('[data-item="detalhes"]', m)), txt($('[data-item="excluir"]', m))]).toEqual(["Visualizar NFS-e", "Excluir nota"]);
+  });
+
+  it("Data e Valor ordenam na URL; o topo tem Nova venda, Exportar, Imprimir e Mais ações", async () => {
+    await tela(undefined, true);
+    const th = (t: string) => $$("[data-tabela] th").find((h) => txt(h).startsWith(t))!;
+    await clicar($("button", th("Valor (R$)")));
+    expect(ultimaUrl()).toBe("/financeiro/notas-fiscais?ordem=valor");
+    await clicar($("button", th("Data")));
+    expect(ultimaUrl()).toBe("/financeiro/notas-fiscais?dir=asc");
+    expect($("[data-nova-venda]")!.getAttribute("href")).toBe("/financeiro/faturas/nova");
+    expect([$("[data-exportar]"), $("[data-imprimir]"), $("[data-mais-acoes-notas]")].every(Boolean)).toBe(true);
+  });
+});
+
+describe("a nota em tela própria", () => {
   const DETALHE = {
+    clienteId: "c1", tomador: null,
     ...linha({ id: "nD", status: "REJEITADO", valorServicos: 300, motivo: "E-SP 105: o código de serviço 140601 não é permitido.", medicaoId: "m8", medicaoNumero: "MED-2026-0015" }),
     codigoVerificacao: null, protocolo: "b0c1-0001", codigoLc116: "14.06", codigoTributacao: "140601", aliquotaIss: 5, issRetido: false,
     valorDesconto: 30, discriminacao: "Instalação de equipamento de ar-condicionado. | Instalação split 18k", emitidaPor: "Administrador",
@@ -378,11 +504,24 @@ describe("gaveta de detalhes", () => {
     ],
   };
 
-  it("abre pelo olho: motivo, dados fiscais, valores, discriminação, itens, histórico e ações do status", async () => {
-    respostas["GET /api/fiscal/notas/nD"] = { status: 200, corpo: DETALHE };
+  const telaNota = async (n: object, permissoes?: ReturnType<typeof montarPermissoes>) => {
+    const { TelaNota } = await import("@/components/fiscal/visualizar-nota");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    caixa = document.createElement("div");
+    document.body.appendChild(caixa);
+    root = createRoot(caixa);
+    const vista = createElement(TelaNota, { nota: n as DetalheNota });
+    await act(async () => { root.render(permissoes ? createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: vista }) : vista); });
+    await esperar();
+  };
+
+  it("Visualizar NFS-e na linha é link para a tela da nota", async () => {
     await tela();
-    await clicar($('[data-acao="detalhes"]', linhaTabela("nD")));
-    expect(chamadas).toEqual([{ url: "/api/fiscal/notas/nD", metodo: "GET" }]);
+    expect($('[data-item="detalhes"]', await abrirMenu("nD"))!.getAttribute("href")).toBe("/financeiro/notas-fiscais/nD");
+  });
+
+  it("mostra o motivo, dados fiscais, valores, discriminação, itens, histórico e ações do status", async () => {
+    await telaNota(DETALHE);
     const g = $("[data-gaveta-nota]", document.body)!;
     expect(txt($("[data-gaveta-motivo]", g))).toBe("Motivo da rejeiçãoE-SP 105: o código de serviço 140601 não é permitido.");
     // blocos do Conta Azul, com os totais ao lado
@@ -403,22 +542,35 @@ describe("gaveta de detalhes", () => {
     expect($('[data-gaveta="reemitir"]', acoes)!.getAttribute("href")).toBe("/financeiro/faturas/m8?nfse=emitir#nfse");
   });
 
-  it("autorizada: PDF/XML e origem no rodapé; nota não encontrada vira aviso", async () => {
-    respostas["GET /api/fiscal/notas/nA"] = { status: 200, corpo: { ...DETALHE, ...linha({ id: "nA", status: "CONCLUIDO", numero: "2026000122", temPdf: true, temXml: true }), motivo: null } };
-    await tela();
-    await clicar($('[data-acao="detalhes"]', linhaTabela("nA")));
+  it("autorizada: PDF, XML e origem no rodapé; sem motivo; RPS com a série", async () => {
+    await telaNota({ ...DETALHE, ...linha({ id: "nA", status: "CONCLUIDO", numero: "2026000122", temPdf: true, temXml: true, rpsNumero: "77", rpsSerie: "1" }), motivo: null });
     expect($$("[data-gaveta-acoes] [data-gaveta]", document.body).map((a) => a.getAttribute("data-gaveta"))).toEqual(["pdf", "xml", "origem"]);
     expect($("[data-gaveta-motivo]", document.body)).toBeNull();
-    await act(async () => root.unmount()); caixa.remove();
-    await tela();
-    await clicar($('[data-acao="detalhes"]', linhaTabela("nC")));
-    expect(txt($("[data-gaveta-erro]", document.body))).toBe("Nota não encontrada.");
+    expect(txt($("[data-gaveta-rps]", document.body))).toBe("RPS77 · série 1");
+  });
+
+  it("Cancelar nota na tela da nota: só com a permissão própria; abre a mesma janela da lista e mostra o pedido em andamento", async () => {
+    const emitida = { ...DETALHE, ...linha({ id: "nA", status: "CONCLUIDO", numero: "2026000122" }), motivo: null };
+    respostas["GET /api/fiscal/notas/nA/cancelamento"] = { status: 409, corpo: { erro: "Sem dados." } };
+    await telaNota(emitida, montarPermissoes({ financeiro: ["visualizar", "fiscal"] }));
+    expect($('[data-gaveta="cancelar"]', document.body)).toBeNull();
+    act(() => root.unmount());
+    await telaNota({ ...emitida, cancelamentoStatus: "EM_ANALISE" }, montarPermissoes({ financeiro: ["visualizar", "fiscal", "cancelarNfse"] }));
+    expect(txt($("[data-gaveta-pedido-cancelamento]", document.body))).toBe("Cancelamento em análise");
+    await clicar($('[data-gaveta="cancelar"]', document.body));
+    expect(chamadas.map((c) => c.url)).toContain("/api/fiscal/notas/nA/cancelamento");
+  });
+
+  it("Excluir na tela da nota: confirma, exclui e volta para a lista", async () => {
+    respostas["DELETE /api/fiscal/notas/nD"] = { status: 200, corpo: { ok: true } };
+    await telaNota(DETALHE);
+    await clicar($('[data-gaveta="excluir"]', document.body));
+    expect(chamadas).toEqual([{ url: "/api/fiscal/notas/nD", metodo: "DELETE" }]);
+    expect(nav.push.mock.calls.length + nav.replace.mock.calls.length).toBeGreaterThan(0);
   });
 
   it("enviando com aviso do envio (sem resposta ainda): não aparece como 'motivo da rejeição'; reconsultar no rodapé", async () => {
-    respostas["GET /api/fiscal/notas/nC"] = { status: 200, corpo: { ...DETALHE, ...linha({ id: "nC", status: "ENVIANDO" }), motivo: "O PlugNotas não respondeu a tempo. Consultando o status…" } };
-    await tela();
-    await clicar($('[data-acao="detalhes"]', linhaTabela("nC")));
+    await telaNota({ ...DETALHE, ...linha({ id: "nC", status: "ENVIANDO" }), motivo: "O PlugNotas não respondeu a tempo. Consultando o status…" });
     expect($("[data-gaveta-nota]", document.body)).toBeTruthy();
     expect($("[data-gaveta-motivo]", document.body)).toBeNull();
     expect($$("[data-gaveta-acoes] [data-gaveta]", document.body).map((a) => a.getAttribute("data-gaveta"))).toEqual(["reconsultar", "origem"]);
@@ -459,7 +611,7 @@ describe("seleção de linhas + painel de totais", () => {
     expect(txt($("[data-painel-titulo]"))).toBe("Totais do período");
     expect(txt($("[data-painel-subtitulo]"))).toBe("Março de 2026");
     expect(txt($("[data-painel-total]"))).toBe("R$ 1.630,00");
-    expect($$("[data-painel-linha]").map((l) => l.getAttribute("data-painel-linha"))).toEqual(["transmissao", "emitidas", "falha", "canceladas"]);
+    expect($$("[data-painel-linha]").map((l) => l.getAttribute("data-painel-linha"))).toEqual(["aberto", "transmissao", "emitidas", "falha", "canceladas"]);
     expect([valor("emitidas"), qtd("emitidas"), valor("falha")]).toEqual(["R$ 1.630,00", "2 notas", "R$ 300,00"]);
 
     await clicar($("[data-tabela] [data-selecao-linha=nA]"));   // autorizada 180
@@ -496,10 +648,10 @@ describe("Total do período sem conta em dobro (caçada fiscal F-1)", () => {
     const zero = { q: 0, v: 0 };
     // a primeira NFS-e falhou (1.000 em "Com falha") e a segunda saiu (1.000 em "Emitidas")
     const r = { aberto: zero, transmissao: zero, emitidas: { q: 1, v: 1000 }, falha: { q: 1, v: 1000 }, canceladas: zero, total: { q: 1, v: 1000 } };
-    expect(totalDoPeriodo(r)).toEqual({ v: 1000, legenda: "0 faturas · 1 nota" });
+    expect(totalDoPeriodo(r)).toEqual({ v: 1000, q: 1, legenda: "0 faturas · 1 nota" });
     // só a falha, sem reemitir: a fatura continua "Em aberto" (só nota viva a tira de lá) e conta uma vez
     const s = { ...r, aberto: { q: 1, v: 1000 }, emitidas: zero, total: zero };
-    expect(totalDoPeriodo(s)).toEqual({ v: 1000, legenda: "1 fatura · 0 notas" });
+    expect(totalDoPeriodo(s)).toEqual({ v: 1000, q: 1, legenda: "1 fatura · 0 notas" });
   });
 });
 

@@ -27,6 +27,7 @@ export interface EquipamentoDaVisita {
   equipamento: {
     id: string; titulo: string; descricao: string | null; tag: string | null; local: string | null; marca: string | null;
     setor: string | null; ambiente: string | null; capacidade: string | null; tipo: { id: string; nome: string } | null;
+    /** O local (unidade): a visita em várias lojas diz qual é */ unidade?: string | null;
   };
   itens: Pick<ItemExecucao, "id" | "texto" | "tipoResposta" | "unidade">[];
   respostas: Record<string, Pick<RespostaItem, "status" | "observacao" | "valor" | "unidade">>;
@@ -97,12 +98,12 @@ export function resumoDoChecklist(e: Pick<EquipamentoDaVisita, "itens" | "respos
 }
 
 /** A linha do equipamento na visita: o mesmo desenho e o mesmo estado do app do técnico */
-export function linhaDaVisita(e: EquipamentoDaVisita, feito: { em: Data | null; por: string | null } | null = null): LinhaDaVisita {
+export function linhaDaVisita(e: EquipamentoDaVisita, feito: { em: Data | null; por: string | null } | null = null, comLocal = false): LinhaDaVisita {
   const l = linhaDoEquipamento({
     titulo: e.equipamento.titulo, descricao: e.equipamento.descricao, tag: e.equipamento.tag, local: e.equipamento.local,
     marca: e.equipamento.marca, setor: e.equipamento.setor, ambiente: e.equipamento.ambiente, tipo: e.equipamento.tipo,
-    capacidade: e.equipamento.capacidade,
-  } as Parameters<typeof linhaDoEquipamento>[0]);
+    capacidade: e.equipamento.capacidade, unidade: e.equipamento.unidade,
+  } as Parameters<typeof linhaDoEquipamento>[0], { comLocal });
   // A regra do chip é a do app; o que ela lê da execução tem o mesmo formato (sem as fotos mínimas: o escritório
   // não pede foto, só mostra)
   const estado = estadoDoEquipamento({ ...e, fotos: e.fotos as EquipamentoTela["fotos"] } as unknown as EquipamentoTela);

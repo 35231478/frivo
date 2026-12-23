@@ -12,6 +12,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 
 export interface VendasVendedoresViewProps {
   periodo: PeriodoTela;
@@ -26,6 +27,7 @@ const th = "text-right font-semibold px-3 py-2 border-l border-surface-border wh
 
 /** Vendas por vendedor (lib/financeiro/vendas-relatorios.ts): o período pela competência (padrão: o ano), um vendedor por linha */
 export function VendasVendedoresView(p: VendasVendedoresViewProps) {
+  const quadro = useQuadroRelatorio({ titulo: TITULO_VENDAS_VENDEDORES });
   const navegar = useNavegarRelatorio(URL_VENDAS_VENDEDORES);
   const params = paramsDoPeriodo(p.periodo);
   const vendedores = p.linhas.filter((l) => l.vendedorId).length;
@@ -50,7 +52,7 @@ export function VendasVendedoresView(p: VendasVendedoresViewProps) {
       {p.linhas.length === 0 ? (
         <div className="card px-3 py-6 text-sm text-ink-muted text-center" data-vazio>Nenhuma venda no período.</div>
       ) : (
-        <div className="card overflow-hidden" data-tabela-vendedores>
+        <div {...quadro.cartao} data-tabela-vendedores>
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
               Por vendedor
@@ -58,7 +60,8 @@ export function VendasVendedoresView(p: VendasVendedoresViewProps) {
             </h2>
             <span className="text-xs text-ink-muted">{p.linhas.length} {p.linhas.length === 1 ? "linha" : "linhas"}</span>
           </div>
-          <div className="overflow-x-auto">
+          {quadro.barra}
+          <div {...quadro.rolagem}>
             <table className="min-w-full text-sm">
               <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                 <tr>

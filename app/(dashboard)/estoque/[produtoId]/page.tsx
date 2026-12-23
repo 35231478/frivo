@@ -67,7 +67,7 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
             <div className="p-2 bg-surface-alt rounded-lg"><Package className="w-5 h-5 text-ink-muted" /></div>
             <div className="min-w-0">
               <h1 className="page-title flex items-center gap-1.5 min-w-0">
-                <span className="truncate">{p.nome}</span>
+                <span className="min-w-0 break-words sm:truncate" title={p.nome}>{p.nome}</span>
                 <Dica texto={AJUDA} rotulo="Extrato do estoque" lado="direita" />
               </h1>
               <p className="text-xs text-ink-muted">Extrato do estoque{!p.ativo && " · produto inativo"}{!p.controlaEstoque && " · não controla estoque"}</p>

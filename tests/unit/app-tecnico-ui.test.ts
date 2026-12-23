@@ -328,7 +328,7 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
     expect($$("a[href^='tel:']")).toEqual([]);
     // Na próxima OS (o destaque): "Cheguei", a rota e o "A caminho" discreto embaixo; as de depois, compactas, sem
     // ações (tocar abre). Sem Câmera (a foto é no local)
-    expect(acoes($("[data-cartao=aB]")!)).toEqual(["Cheguei", "Como chegar", "Avisar que estou a caminho"]);
+    expect(acoes($("[data-cartao=aB]")!)).toEqual(["Como chegar", "Cheguei", "Avisar que estou a caminho"]);
     expect(acoes(c)).toEqual([]);
     expect(c.textContent).toContain("Hospital Santa Luzia");
     act(() => root.unmount()); caixa.remove();
@@ -676,7 +676,7 @@ describe("execução guiada", () => {
     expect(alvoPulo.some((el) => (el as HTMLElement).getAttribute("data-item") === "i1")).toBe(true);
     await foto($("[data-item=i1] input[data-foto-input]"));
     await esperarAte(() => !!$("[data-item=i1] [data-miniatura]"), "miniatura da foto");
-    expect($("[data-item=i1] [data-miniatura]")!.textContent).toContain("no aparelho");
+    expect($("[data-item=i1] [data-miniatura]")!.textContent).toContain("no celular");
     // UX-7 (Y9): depois de anexar, o botão confirma — e (G11) o progresso tem legenda
     expect($$("[data-item=i1] button").some((b) => b.textContent!.includes("Foto registrada (1)"))).toBe(true);
     // App-campo 3 (PR C): a legenda do progresso foi para a dica ao lado do número (tela curta: o TUDO OK sobe)
@@ -781,7 +781,7 @@ describe("execução guiada", () => {
     expect($("[data-foto-servico]")!.textContent).toContain("Placa da condensadora");
     // g2-14: o rótulo único do equipamento (sem "TAG", sem repetir a sala)
     expect($("[data-foto-servico] [data-referencia-foto]")!.textContent).toBe("Split Sala 1 · AC-01");
-    expect($("[data-foto-servico]")!.textContent).toContain("no aparelho");
+    expect($("[data-foto-servico]")!.textContent).toContain("no celular");
 
     await tirar();
     await esperarAte(() => !!$("[data-modal-foto-servico]"), "classificar a 2ª");
@@ -881,18 +881,18 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     expect((await fila()).map((o) => [o.tipo, (o as any).dados?.status ?? null])).toEqual([["iniciar", null], ["tudoOk", null], ["resposta", "NAO_SE_APLICA"], ["resposta", "OK"]]);
   });
 
-  it("g3-04 · Atenção com o texto digitado: o X pergunta 'Sair sem salvar?' antes de perder o texto", async () => {
+  it("g3-04 · Atenção com o texto digitado: o X pergunta 'Descartar edições?' antes de perder o texto", async () => {
     await offline("eqA");
     await clicar($("[data-item=i2] [data-chip=ATENCAO]"));
     await digitar($("[data-modal-atencao] textarea"), "Bandeja com lodo");
     const xDaFolha = () => $("[data-modal-atencao]")!.closest("[role=dialog]")!.querySelector<HTMLElement>("button[aria-label='Fechar']");
-    // sem host de avisos, cai no confirm do navegador: "Continuar editando" fica com o texto
+    // sem host de avisos, cai no confirm do navegador: "Voltar à edição" fica com o texto
     const pergunta = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     await clicar(xDaFolha());
     expect(pergunta).toHaveBeenCalledTimes(1);
-    expect(pergunta).toHaveBeenCalledWith("As alterações deste formulário ainda não foram salvas.");
+    expect(pergunta).toHaveBeenCalledWith("Todas as edições feitas serão perdidas.");
     expect($<HTMLTextAreaElement>("[data-modal-atencao] textarea")!.value).toBe("Bandeja com lodo");
-    // "Sair sem salvar": fecha e o item não muda
+    // "Descartar edições": fecha e o item não muda
     await clicar(xDaFolha());
     await esperarAte(() => !$("[data-modal-atencao]"), "modal fechado");
     expect(pergunta).toHaveBeenCalledTimes(2);

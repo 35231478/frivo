@@ -47,8 +47,10 @@ export interface DadosTopo {
   atualizadoEm: string;
   etapa: EtapaCiclo;
   tokenPublico: string;
-  /** Rascunho e com Orçamentos › Editar */
+  /** Rascunho com Orçamentos › Editar, ou venda aprovada também com Aprovar */
   podeEditar: boolean;
+  /** Venda com data (aprovada, ainda se envia ao cliente) */
+  venda?: boolean;
 }
 
 /**
@@ -169,7 +171,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
   const motivoEditar = topo.podeEditar ? null : topo.etapa === "EXPIRADO" ? MOTIVO_REABRA
     : topo.etapa === "RASCUNHO" ? "Sem permissão para editar orçamentos." : "Só o rascunho se edita: use Reabrir.";
   const cancelavel = !["CANCELADO", "CONVERTIDO"].includes(topo.etapa) && pode("orcamentos", "excluir");
-  const semCompartilhar = motivoSemCompartilhar(topo.etapa, pode("orcamentos", "editar"));
+  const semCompartilhar = motivoSemCompartilhar(topo.etapa, pode("orcamentos", "editar"), topo.venda);
   const resposta = respostaPorFora(topo.etapa, { aprova: pode("orcamentos", "aprovar"), edita: pode("orcamentos", "editar") });
   const [aprovando, setAprovando] = useState(false);
 
@@ -226,12 +228,12 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
     // App instalado no iPhone: o topo branco desce abaixo do relógio (no computador a área vale 0)
     <header className="shrink-0 flex items-center gap-3 px-4 sm:px-6 py-3 pt-[calc(0.75rem+var(--area-segura-topo))] bg-white border-b border-surface-border" data-topo-orcamento>
       {topo.podeEditar ? (
-        <Link href={`/orcamentos/${topo.id}/editar`} className="w-9 h-9 rounded-full bg-primary-50 text-primary-600 inline-flex items-center justify-center hover:bg-primary-100"
+        <Link href={`/orcamentos/${topo.id}/editar`} className="shrink-0 w-9 h-9 rounded-full bg-primary-50 text-primary-600 inline-flex items-center justify-center hover:bg-primary-100"
           aria-label="Editar o orçamento" title="Editar o orçamento" data-lapis-orcamento>
           <Pencil className="w-4 h-4" aria-hidden />
         </Link>
       ) : (
-        <span className="w-9 h-9 rounded-full bg-surface-alt text-ink-muted inline-flex items-center justify-center" title={motivoEditar ?? undefined} aria-label={motivoEditar ?? "Editar"} data-lapis-orcamento="travado">
+        <span className="shrink-0 w-9 h-9 rounded-full bg-surface-alt text-ink-muted inline-flex items-center justify-center" title={motivoEditar ?? undefined} aria-label={motivoEditar ?? "Editar"} data-lapis-orcamento="travado">
           <Pencil className="w-4 h-4" aria-hidden />
         </span>
       )}
@@ -248,6 +250,13 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
           </button>
         )}
         <ReabrirVencido orcamentoId={topo.id} aberto={reabrindoVencido} onFechar={() => setReabrindoVencido(false)} onReaberto={() => router.refresh()} />
+        {/* Rascunho ou enviado: aprovar é o próximo passo (a OS e a cobrança nascem daí); no celular fica nas abas vazias e em Mais ações */}
+        {resposta.aprovou && (
+          <button type="button" onClick={() => setAprovando(true)} disabled={ocupado} data-registrar-aprovacao="topo"
+            className={cn(BOTAO, "hidden lg:inline-flex text-primary-700 border-primary-200 hover:bg-primary-50")}>
+            <CheckCircle2 className="w-4 h-4" aria-hidden /> Cliente aprovou
+          </button>
+        )}
         <MenuAcoes rotulo="Mais ações" ocupado={ocupado} classeGatilho={BOTAO} dadosGatilho={{ "data-mais-acoes": "" }}
           gatilho={<><span aria-hidden>···</span> <span className="hidden sm:inline">Mais ações</span></>}>
           {(f) => (

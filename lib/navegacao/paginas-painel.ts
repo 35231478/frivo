@@ -8,7 +8,7 @@
  * (ou entrada sem página) quebra o teste.
  */
 export const PAGINAS_DO_PAINEL: readonly string[] = [
-  "/admin/assinaturas", "/admin/empresas", "/admin/rotinas", "/admissoes", "/assinatura/simulacao/[id]", "/anotacoes", "/arts", "/atendimento", "/atividades", "/calendario",
+  "/admin/assinaturas", "/admin/empresas", "/admin/empresas/encerramentos", "/admin/empresas/guarda", "/admin/rotinas", "/admissoes", "/assinatura/simulacao/[id]", "/anotacoes", "/arts", "/atendimento", "/atividades", "/calendario",
   "/clientes", "/clientes/[id]", "/clientes/[id]/editar", "/clientes/fornecedor/[id]", "/clientes/novo",
   "/colaboradores", "/colaboradores/[id]/editar", "/colaboradores/novo",
   "/compras/pedidos", "/compras/pedidos/[id]", "/compras/pedidos/novo", "/compras/recorrentes",
@@ -23,7 +23,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/configuracoes/retornos", "/configuracoes/servicos", "/configuracoes/tabelas-preco", "/configuracoes/termos", "/configuracoes/tipos-equipamento",
   "/configuracoes/tipos-os", "/configuracoes/usuarios", "/configuracoes/whatsapp",
   "/contratos", "/contratos/[id]", "/contratos/[id]/editar", "/contratos/novo", "/contratos/reajustes", "/contratos/relatorio",
-  "/conversas", "/dashboard",
+  "/compartilhar", "/conversas", "/dashboard",
   "/desempenho", "/desempenho/colaborador/[id]", "/desempenho/configuracao", "/desempenho/fechamento",
   "/desempenho/premiacoes", "/desempenho/revisao",
   "/documentacao-equipe", "/documentacao-equipe/novo", "/documentos-empresa",
@@ -37,16 +37,16 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/financeiro/contas-pagar/[id]/editar", "/financeiro/contas-pagar/duplicadas", "/financeiro/contas-pagar/importar", "/financeiro/contas-pagar/nova", "/financeiro/contas-receber", "/financeiro/relatorios/baixas", "/financeiro/relatorios/vendas-clientes", "/financeiro/relatorios/vendas-vendedores", "/financeiro/relatorios/vendas-relacao", "/financeiro/relatorios/vendas-itens",
   "/financeiro/contas-receber/importar", "/financeiro/contas-receber/nova", "/financeiro/custo-pessoal", "/financeiro/custo-pessoal/colaborador",
   "/financeiro/relatorios/impostos-notas",
-  "/financeiro/custo-pessoal/colaborador/[id]", "/financeiro/custo-pessoal/encargos", "/financeiro/custo-pessoal/importar",
+  "/financeiro/custo-pessoal/colaborador/[id]", "/financeiro/custo-pessoal/encargos", "/financeiro/custo-pessoal/importar", "/financeiro/custo-pessoal/lancar", "/financeiro/custo-pessoal/configurar-lancamento",
   "/financeiro/competencia", "/financeiro/competencia/imprimir", "/financeiro/despesas-campo", "/financeiro/extrato", "/financeiro/extrato/imprimir", "/financeiro/faturamento-contratos", "/financeiro/faturar", "/financeiro/faturas", "/financeiro/faturas/[id]", "/financeiro/faturas/[id]/editar", "/financeiro/faturas/nova", "/financeiro/relatorios/margem", "/financeiro/relatorios/analise-centros", "/financeiro/relatorios/categorias-mensal",
   "/financeiro/fiscal", "/financeiro/fluxo-caixa", "/financeiro/fluxo-caixa/categorias", "/financeiro/fluxo-caixa/imprimir", "/financeiro/fornecedores", "/financeiro/historico", "/financeiro/importacoes", "/financeiro/relatorios/dre", "/financeiro/relatorios/visao-de-caixa","/financeiro/medicoes",
-  "/financeiro/agendador", "/financeiro/fechamento", "/financeiro/notas-fiscais", "/financeiro/notas-recebidas", "/financeiro/relatorios", "/financeiro/relatorios/dre-centro-custo", "/financeiro/relatorios/inadimplentes", "/financeiro/relatorios/relacao-contas", "/financeiro/relatorios/posicao-contas", "/financeiro/relatorios/situacao-contratos", "/financeiro/relatorios/situacao-orcamentos", "/financeiro/relatorios/retencoes",
+  "/financeiro/agendador", "/financeiro/fechamento", "/financeiro/notas-fiscais", "/financeiro/notas-fiscais/[id]", "/financeiro/notas-recebidas", "/financeiro/relatorios", "/financeiro/relatorios/dre-centro-custo", "/financeiro/relatorios/inadimplentes", "/financeiro/relatorios/relacao-contas", "/financeiro/relatorios/posicao-contas", "/financeiro/relatorios/situacao-contratos", "/financeiro/relatorios/situacao-orcamentos", "/financeiro/relatorios/retencoes",
   "/frivo-ia", "/instalar", "/leads-site", "/licitacoes", "/licitacoes/[id]", "/linha-do-tempo", "/mapa",
   "/ocorrencias",
   "/orcamentos", "/orcamentos/[id]", "/orcamentos/[id]/editar", "/orcamentos/novo",
   "/ordens", "/ordens/[id]", "/ordens/[id]/atividades/[id]/executar", "/ordens/conferir-materiais", "/ordens/cumprimento", "/ordens/etapas", "/ordens/nova",
   "/pendencias", "/perfil", "/perfis-acesso", "/pmoc", "/pmoc/[id]", "/pmoc/novo", "/prazos", "/projetos", "/projetos/[id]",
-  "/qrcodes", "/qrcodes/imprimir", "/retornos", "/retornos/confirmar","/sem-permissao",
+  "/qrcodes", "/qrcodes/imprimir", "/relatorios", "/retornos", "/retornos/confirmar","/sem-permissao",
   "/tecnicos", "/tecnicos/[id]/editar", "/tecnicos/novo",
   "/veiculos", "/veiculos/[id]/editar", "/veiculos/checklist", "/veiculos/novo",
 ];

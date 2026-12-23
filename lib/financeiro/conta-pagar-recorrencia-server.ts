@@ -32,6 +32,8 @@ import {
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { diferencas, mudou } from "@/lib/auditoria/trilha";
 import { ehRepeticaoDeFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { ErroMesFechado, comMesAberto, exigirMesAberto, mesFechadoDasContas } from "@/lib/financeiro/mes-fechado-server";
+import { diaDaDespesa } from "@/lib/financeiro/competencia";
 
 /** Meses à frente que uma regra sem término mantém gerados */
 export const HORIZONTE_MESES = 12;
@@ -220,9 +222,9 @@ export const observacaoAoCancelar = (atual: string | null | undefined, motivo: s
  * Cancela as ocorrências em aberto. O porquê do sistema vai para a observação, DEPOIS do que a pessoa escreveu (antes
  * o texto fixo apagava a observação, VF-31). `motivoCancelamento` só leva o motivo que a pessoa digitou (D12).
  */
-async function cancelarContas(ids: string[], motivo: string, motivoCancelamento?: string) {
+async function cancelarContas(empresaId: string, ids: string[], motivo: string, motivoCancelamento?: string) {
   if (ids.length === 0) return 0;
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction((tx) => comMesAberto(tx, empresaId, { pagar: { id: { in: ids } } }, async () => {
     const abertas = await tx.contaPagar.findMany({
       where: { id: { in: ids }, status: { in: ["PENDENTE", "VENCIDO"] }, valorPago: 0 },
       select: { id: true, observacao: true },
@@ -237,7 +239,7 @@ async function cancelarContas(ids: string[], motivo: string, motivoCancelamento?
       canceladas += count;
     }
     return canceladas;
-  });
+  }));
 }
 
 /** Pular UMA ocorrência: a conta é cancelada (status, nunca delete) e a regra continua valendo. */
@@ -248,7 +250,7 @@ export async function pularOcorrencia(empresaId: string, contaId: string, motivo
   if (!ocorrenciaEditavel({ id: conta.id, refAno: conta.refAno, refMes: conta.refMes, status: conta.status, valorPago: Number(conta.valorPago) })) {
     throw new ErroRecorrencia(MSG_CONTA_PAGA, 409);
   }
-  await cancelarContas([conta.id], "Ocorrência pulada: a despesa recorrente continua valendo.", motivoCancelamento);
+  await cancelarContas(empresaId, [conta.id], "Ocorrência pulada: a despesa recorrente continua valendo.", motivoCancelamento);
   return { ok: true };
 }
 
@@ -359,6 +361,8 @@ export async function criarRepeticaoPagar(tx: Prisma.TransactionClient, p: {
   const rateio = p.rateio && temRateio(p.rateio) ? p.rateio : null;
   const [ia, im] = regra.competenciaInicial.slice(0, 7).split("-").map(Number);
   const mensal = porMes(regra.unidade);
+  const ocorrencias = ocorrenciasDaRegra(regra);
+  await exigirMesAberto(tx, empresaId, ocorrencias.map((o) => o.competencia));
   const recorrencia = await tx.contaPagarRecorrencia.create({
     data: {
       empresaId, descricao: dados.descricao.trim(), favorecidoNome: dados.fornecedorNome, fornecedorId: dados.fornecedorId,
@@ -374,7 +378,6 @@ export async function criarRepeticaoPagar(tx: Prisma.TransactionClient, p: {
       criadoPorId: p.usuarioId,
     },
   });
-  const ocorrencias = ocorrenciasDaRegra(regra);
   const contas: { id: string; numero: string; recorrenciaNumero: number | null }[] = [];
   for (const o of ocorrencias) {
     const [ca, cm] = o.competencia.slice(0, 7).split("-").map(Number);
@@ -408,6 +411,7 @@ export async function pausarRecorrencia(empresaId: string, id: string, usuarioId
   const regra = await buscarRegra(empresaId, id);
   if (regra.situacao === "ENCERRADA") throw new ErroRecorrencia(MSG_ENCERRADA, 409);
   const canceladas = await cancelarContas(
+    empresaId,
     futurasEmAberto(await contasDaRecorrencia(id), competenciaCorrente()).map((c) => c.id),
     MSG_PAUSADA,
   );
@@ -454,6 +458,7 @@ export async function encerrarRecorrencia(empresaId: string, id: string, motivo?
   const regra = await buscarRegra(empresaId, id);
   if (regra.situacao === "ENCERRADA") return { canceladas: 0, jaEncerrada: true };
   const canceladas = await cancelarContas(
+    empresaId,
     futurasEmAberto(await contasDaRecorrencia(id), competenciaCorrente()).map((c) => c.id),
     "Despesa recorrente encerrada: esta ocorrência não será cobrada.",
   );
@@ -536,7 +541,7 @@ export async function atualizarRecorrencia(empresaId: string, id: string, d: Par
   const geradas = await gerarContasDaRecorrencia(id);
   // término pode ter encolhido: o que ficou fora da regra sai do caminho
   const fora = await ocorrenciasForaDaRegra(atualizada, alvo);
-  const canceladas = await cancelarContas(fora, "Fora do período da despesa recorrente: ocorrência cancelada.");
+  const canceladas = await cancelarContas(empresaId, fora, "Fora do período da despesa recorrente: ocorrência cancelada.");
   return { atualizadas: futuras.length, geradas, canceladas };
 }
 
@@ -594,6 +599,9 @@ export async function editarOcorrenciaComEscopo(
   const contas = await contasDaRecorrencia(conta.recorrenciaId);
   const lista = contas.map((c) => ({ id: c.id, refAno: c.refAno, refMes: c.refMes, recorrenciaNumero: c.recorrenciaNumero, status: c.status, valorPago: Number(c.valorPago) }));
   const alcance = ocorrenciasDoEscopo(lista, alvo, escopo);
+  // Conferido antes de mexer na regra: a ocorrência de um mês fechado não muda
+  const fechadas = await mesFechadoDasContas(empresaId, "pagar", alcance.map((c) => c.id));
+  if (fechadas.size) throw new ErroMesFechado([...fechadas.values()]);
   let terminoNovo = false;
   /** O que a série faz com o vencimento que cai no fim de semana: vale também para as próximas que ganham o dia novo */
   let ajusteDiaNaoUtil = "MANTER";
@@ -647,7 +655,7 @@ export async function editarOcorrenciaComEscopo(
     // O término novo: nasce o que passou a caber e sai do caminho o que ficou depois do fim
     const atualizada = await buscarRegra(empresaId, conta.recorrenciaId);
     await gerarContasDaRecorrencia(atualizada.id);
-    await cancelarContas(await ocorrenciasForaDaRegra(atualizada, competenciaCorrente()), "Fora do período da despesa recorrente: ocorrência cancelada.");
+    await cancelarContas(empresaId, await ocorrenciasForaDaRegra(atualizada, competenciaCorrente()), "Fora do período da despesa recorrente: ocorrência cancelada.");
   }
   return { alcancadas: alcance.length };
 }
@@ -655,8 +663,8 @@ export async function editarOcorrenciaComEscopo(
 /* ───────── tornar uma conta avulsa em recorrente ───────── */
 
 /** O rateio da conta, no valor da regra (null quando a conta não tem rateio ou o valor não dá para dividir) */
-async function rateioParaRegra(contaId: string, valor: number): Promise<LinhaRateio[] | null> {
-  const linhas = await lerRateioPagar(prisma, contaId);
+async function rateioParaRegra(contaId: string, valor: number, db: Db = prisma): Promise<LinhaRateio[] | null> {
+  const linhas = await lerRateioPagar(db, contaId);
   if (!temRateio(linhas)) return null;
   const novas = distribuirRateio(linhas, valor);
   return motivoRateioInvalido(valor, novas) ? null : novas;
@@ -668,41 +676,49 @@ async function rateioParaRegra(contaId: string, valor: number): Promise<LinhaRat
  * a competência, e as próximas ocorrências nascem a partir dela.
  */
 export async function tornarContaRecorrente(empresaId: string, contaId: string, d: Omit<DadosRecorrencia, "descricao" | "favorecidoNome" | "inicioAno" | "inicioMes"> & Partial<Pick<DadosRecorrencia, "descricao" | "favorecidoNome" | "inicioAno" | "inicioMes">>, usuarioId?: string | null) {
-  const conta = await prisma.contaPagar.findFirst({ where: { id: contaId, empresaId } });
-  if (!conta) throw new ErroRecorrencia("Conta não encontrada.", 404);
-  if (conta.recorrenciaId) throw new ErroRecorrencia(MSG_JA_RECORRENTE, 409);
-  if (conta.status === "CANCELADO") throw new ErroRecorrencia("Conta cancelada não vira despesa recorrente.", 409);
+  return prisma.$transaction(async (tx) => {
+    // A conta fica travada até o fim: dois pedidos juntos não criam duas regras (e as contas de cada uma)
+    await tx.$executeRaw`SELECT id FROM contas_pagar WHERE id = ${contaId} AND empresa_id = ${empresaId} FOR UPDATE`;
+    const conta = await tx.contaPagar.findFirst({ where: { id: contaId, empresaId } });
+    if (!conta) throw new ErroRecorrencia("Conta não encontrada.", 404);
+    if (conta.recorrenciaId) throw new ErroRecorrencia(MSG_JA_RECORRENTE, 409);
+    if (conta.status === "CANCELADO") throw new ErroRecorrencia("Conta cancelada não vira despesa recorrente.", 409);
 
-  const base = conta.dataVencimento ?? hojeDiaCivil();
-  const inicio = { ano: d.inicioAno ?? base.getUTCFullYear(), mes: d.inicioMes ?? base.getUTCMonth() + 1 };
-  const { regra } = await criarRecorrencia(empresaId, {
-    ...d,
-    descricao: d.descricao ?? conta.descricao,
-    favorecidoNome: d.favorecidoNome ?? conta.fornecedor,
-    fornecedorId: d.fornecedorId ?? conta.fornecedorId,
-    tecnicoId: d.tecnicoId ?? conta.tecnicoId,
-    categoriaId: d.categoriaId ?? conta.categoriaId,
-    centroCustoId: d.centroCustoId ?? conta.centroCustoId,
-    formaPagamento: d.formaPagamento ?? conta.formaPagamento,
-    contaBancariaId: d.contaBancariaId ?? conta.contaBancariaId,
-    codigoReferencia: d.codigoReferencia ?? conta.codigoReferencia,
-    // a conta com rateio repete o rateio (as linhas no valor da regra)
-    rateio: d.rateio ?? await rateioParaRegra(conta.id, d.valor ?? Number(conta.valorTotal)),
-    valor: d.valor ?? Number(conta.valorTotal),
-    inicioAno: inicio.ano,
-    inicioMes: inicio.mes,
-  }, usuarioId);
+    const base = conta.dataVencimento ?? hojeDiaCivil();
+    const inicio = { ano: d.inicioAno ?? base.getUTCFullYear(), mes: d.inicioMes ?? base.getUTCMonth() + 1 };
+    // O mês de referência da repetição pode mudar a competência da conta sem data própria
+    const ref = { refAno: inicio.ano, refMes: inicio.mes };
+    if (diaDaDespesa(conta).slice(0, 7) !== diaDaDespesa({ ...conta, ...ref }).slice(0, 7))
+      await exigirMesAberto(tx, empresaId, [diaDaDespesa(conta), diaDaDespesa({ ...conta, ...ref })]);
+    const { regra } = await criarRecorrenciaNa(tx, empresaId, {
+      ...d,
+      descricao: d.descricao ?? conta.descricao,
+      favorecidoNome: d.favorecidoNome ?? conta.fornecedor,
+      fornecedorId: d.fornecedorId ?? conta.fornecedorId,
+      tecnicoId: d.tecnicoId ?? conta.tecnicoId,
+      categoriaId: d.categoriaId ?? conta.categoriaId,
+      centroCustoId: d.centroCustoId ?? conta.centroCustoId,
+      formaPagamento: d.formaPagamento ?? conta.formaPagamento,
+      contaBancariaId: d.contaBancariaId ?? conta.contaBancariaId,
+      codigoReferencia: d.codigoReferencia ?? conta.codigoReferencia,
+      // a conta com rateio repete o rateio (as linhas no valor da regra)
+      rateio: d.rateio ?? await rateioParaRegra(conta.id, d.valor ?? Number(conta.valorTotal), tx),
+      valor: d.valor ?? Number(conta.valorTotal),
+      inicioAno: inicio.ano,
+      inicioMes: inicio.mes,
+    }, usuarioId);
 
-  // a conta que já existia passa a ser a ocorrência daquela competência (sem duplicar)
-  const duplicada = await prisma.contaPagar.findFirst({
-    where: { recorrenciaId: regra.id, refAno: inicio.ano, refMes: inicio.mes },
-    select: { id: true, recorrenciaNumero: true },
-  });
-  // nasceu agora, sem histórico (o rateio dela sai junto, em cascata)
-  if (duplicada) await prisma.contaPagar.delete({ where: { id: duplicada.id } });
-  await prisma.contaPagar.update({
-    where: { id: conta.id },
-    data: { recorrenciaId: regra.id, refAno: inicio.ano, refMes: inicio.mes, recorrenciaNumero: duplicada?.recorrenciaNumero ?? null },
-  });
-  return { regra };
+    // a conta que já existia passa a ser a ocorrência daquela competência (sem duplicar)
+    const duplicada = await tx.contaPagar.findFirst({
+      where: { recorrenciaId: regra.id, refAno: inicio.ano, refMes: inicio.mes },
+      select: { id: true, recorrenciaNumero: true },
+    });
+    // nasceu agora, sem histórico (o rateio dela sai junto, em cascata)
+    if (duplicada) await tx.contaPagar.delete({ where: { id: duplicada.id } });
+    await tx.contaPagar.update({
+      where: { id: conta.id },
+      data: { recorrenciaId: regra.id, refAno: inicio.ano, refMes: inicio.mes, recorrenciaNumero: duplicada?.recorrenciaNumero ?? null },
+    });
+    return { regra };
+  }, { timeout: 60_000, maxWait: 10_000 });
 }

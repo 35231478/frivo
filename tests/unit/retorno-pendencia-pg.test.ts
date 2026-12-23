@@ -88,8 +88,8 @@ describe.skipIf(!URL_PG)("Retorno programado: pendência Confirmar manutenção 
     ] });
     const eq = (id: string, nome: string, unidadeId: string) => ({ id, empresaId: "e1", unidadeId, tipo: "AR_CONDICIONADO_SPLIT", marca: "Marca", modelo: "M1", nome });
     await prisma.equipamento.createMany({ data: [eq("eqSala", "Split sala", "un1"), eq("eqQuarto", "Split quarto 1", "un1"), eq("eqLoja", "Split balcão", "unC3")] });
-    await prisma.tipoOs.create({ data: { id: "tPrev", empresaId: "e1", nome: "Manutenção preventiva" } });
     await prisma.tecnico.create({ data: { id: "t1", empresaId: "e1", nome: "João Silva", cpf: "11122233344", telefone: "11999990000" } });
+    await prisma.tipoOs.create({ data: { id: "tPrev", empresaId: "e1", nome: "Manutenção preventiva", colaboradoresCompetentes: { connect: { id: "t1" } } } });
     await prisma.contrato.create({ data: { id: "k1", empresaId: "e1", clienteId: "c2", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", dataInicio: new Date("2026-01-01"), dataFim: new Date("2028-12-31") } });
 
     // A última visita da Casa: OS concluída com R$ 380
@@ -206,7 +206,7 @@ describe.skipIf(!URL_PG)("Retorno programado: pendência Confirmar manutenção 
 
     const corpo = (retornoId: string, clienteId = "c1") => ({
       clienteId, unidadeId: clienteId === "c1" ? "un1" : "unC3", descricao: p.json.descricao, prioridade: "NORMAL", retornoId,
-      execucao: { tipoOsId: null, dataAgendada: null, semHorario: true, tecnicoIds: ["t1"], responsavelId: "t1" },
+      execucao: { tipoOsId: "tPrev", dataAgendada: null, semHorario: true, tecnicoIds: ["t1"], responsavelId: "t1" },
     });
     // Outro cliente: a OS é criada e o retorno fica como estava
     const outra = await json(await ordens.POST(post("/api/ordens", corpo("rCasa", "c3"))));

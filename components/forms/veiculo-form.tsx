@@ -226,6 +226,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
       const criadas = Number(salvo?.despesas?.criadas ?? 0);
       const contas = criadas === 1 ? " Conta a pagar gerada." : criadas > 1 ? ` ${criadas} contas a pagar geradas.` : "";
       toast((isEditing ? "Veículo salvo." : "Veículo cadastrado.") + contas);
+      // A despesa do documento num mês fechado não foi lançada: o motivo fica na tela
+      if (salvo?.despesas?.aviso) toast(salvo.despesas.aviso, "erro");
       // No painel sobre a lista (como no Field), volta à lista como estava; fora dele, à lista
       if (painel) painel.fechar(); else router.push("/veiculos");
       router.refresh();
@@ -479,11 +481,11 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
       <input ref={docRef} type="file" accept="application/pdf,image/*" onChange={handleDocFile} className="hidden" />
 
       <div className="bg-white rounded-card shadow-card border border-surface-border overflow-hidden">
-        <nav className="flex gap-1.5 overflow-x-auto px-4 pt-4 pb-4 border-b border-surface-border">
+        <nav className="flex gap-1.5 overflow-x-auto px-4 pt-4 pb-4 border-b border-surface-border" role="tablist" aria-label="Seções do veículo">
           {ABAS.map((t) => {
             const ativa = aba === t.id;
             return (
-              <button key={t.id} type="button" onClick={() => setAba(t.id)}
+              <button key={t.id} type="button" role="tab" aria-selected={ativa} onClick={() => setAba(t.id)}
                 className={cn(
                   "flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-card whitespace-nowrap transition-all",
                   ativa ? "bg-primary-500 text-white shadow-sm" : "text-ink-muted hover:text-ink hover:bg-surface-alt",

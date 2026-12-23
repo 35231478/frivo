@@ -90,13 +90,14 @@ describe.skipIf(!URL_PG)("Acabamento: ações da lista, forma de pagamento e doc
     const { default: P } = await import("@/app/(dashboard)/orcamentos/page");
     return renderToStaticMarkup(await P({ searchParams: Promise.resolve({}) }));
   };
-  it("como no Field, a linha tem só o Editar (PDF, e-mail e WhatsApp ficam no orçamento aberto)", async () => {
+  it("como no Conta Azul, cada linha tem o aviãozinho e o botão Ações", async () => {
     // Auditoria de padrão Field, lote 3 (docs/os-field/auditoria/lote3.md): o bloqueio do envio (encerrado e vencido)
     // continua na rota de envio, testado abaixo com o mesmo motivo
     const h = await lista();
     for (const id of ["oRasc", "oEnv", "oApr", "oVenc"]) {
       expect(h).toContain(`href="/orcamentos/${id}"`);
-      expect(h).toContain(`data-editar-orcamento="${id}"`);
+      expect(h).toContain(`data-acoes-da-linha="${id}"`);
+      expect(h).toContain(`data-acoes-negociacao="${id}"`);
     }
     expect(h).not.toContain("data-enviar-email-linha");
     expect(h).not.toContain("data-enviar-whatsapp-linha");
@@ -152,7 +153,7 @@ describe.skipIf(!URL_PG)("Acabamento: ações da lista, forma de pagamento e doc
     const h = renderToStaticMarkup(await Imprimir({ params: Promise.resolve({ token: r.json.tokenPublico }) }));
     expect(texto(h)).toContain("Forma de pagamento Parcelado no boleto em 6x");
     expect(h).toContain("data-tabela-planilha");
-    expect(texto(h)).toContain("Total (R$)");
+    expect(texto(h)).toContain("Valor total (R$)");
     expect(texto(h)).toMatch(/Total geral R\$ 1\.050,00/);
   });
 

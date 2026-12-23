@@ -53,6 +53,14 @@ export async function PUT(req: NextRequest) {
   return NextResponse.json({ ok: true });
 }
 
+/** Remove a chave do Resend guardada. O resto fica; sem chave, nenhum e-mail automático sai (lib/email › completo). */
+export async function DELETE() {
+  const guard = await exigirPermissao("configuracoes", "gerenciar");
+  if (guard.erro) return guard.resposta;
+  await prisma.emailConfig.updateMany({ where: { empresaId: guard.session.user.empresaId }, data: { apiKey: null } });
+  return NextResponse.json({ ok: true });
+}
+
 /** Envia e-mail de teste para o e-mail informado (ou do admin logado). */
 export async function POST(req: NextRequest) {
   const guard = await exigirPermissao("configuracoes", "gerenciar");

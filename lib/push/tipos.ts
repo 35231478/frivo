@@ -18,7 +18,7 @@ import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export type TipoPush =
   | "OS_NOVA" | "OS_REAGENDADA" | "OS_CANCELADA" | "ATIVIDADE_ESQUECIDA" | "OS_COMENTARIO" | "ACEITE"
-  | "DESPESA" | "SOLICITACAO_PORTAL" | "ORCAMENTO_RESPOSTA" | "FATURA_APROVADA" | "ESTOQUE_NEGATIVO" | "PEDIDO_CLIENTE" | "IMPEDIMENTO" | "WHATSAPP_ALARME" | "OCORRENCIA" | "TESTE";
+  | "DESPESA" | "SOLICITACAO_PORTAL" | "ORCAMENTO_RESPOSTA" | "FATURA_APROVADA" | "ESTOQUE_NEGATIVO" | "PEDIDO_CLIENTE" | "IMPEDIMENTO" | "WHATSAPP_ALARME" | "OCORRENCIA" | "PAGAMENTO_RECEBIDO" | "CONTA_VENCE" | "TESTE";
 
 export interface QuemRecebe {
   permissoes: Permissoes | null | undefined;
@@ -42,6 +42,9 @@ const p = (q: QuemRecebe, modulo: string, acao: Parameters<typeof pode>[2]) => p
 /** Tem atividades próprias (modo técnico, ou ligado a um técnico do cadastro) */
 const tecnico = (q: QuemRecebe) => q.restrito || !!q.temTecnico;
 const escritorio = (q: QuemRecebe) => !q.restrito;
+/** As mesmas permissões do Resumo financeiro por e-mail: a pagar e a receber */
+export const vePagar = (q: QuemRecebe) => p(q, "financeiro", "visualizar");
+export const veReceber = (q: QuemRecebe) => p(q, "financeiro", "contasReceber");
 const veOrdens = (q: QuemRecebe) => p(q, "ordens", "visualizar");
 /** D1 (varredura do chat): quem atende um setor recebe o push do setor com Conversas, mesmo sem OS › Visualizar */
 const veConversas = (q: QuemRecebe) => p(q, "conversas", "visualizar");
@@ -49,7 +52,7 @@ const veConversas = (q: QuemRecebe) => p(q, "conversas", "visualizar");
 /** A ordem é a da tela de preferências. `TESTE` não aparece (é o botão "Enviar teste"). */
 export const TIPOS_PUSH: DefTipo[] = [
   { id: "OS_NOVA", rotulo: "Nova OS atribuída", dica: "Atividade nova para o colaborador: cliente, data e hora. Tocar abre a OS no app.", podeReceber: tecnico },
-  { id: "OS_REAGENDADA", rotulo: "OS reagendada", dica: "A data ou a hora de uma atividade sua mudou.", podeReceber: tecnico },
+  { id: "OS_REAGENDADA", rotulo: "OS reagendada", dica: "A data ou a hora de uma atividade mudou, ou ela passou para outro técnico.", podeReceber: tecnico },
   { id: "OS_CANCELADA", rotulo: "OS cancelada", dica: "Uma OS com atividade do colaborador foi cancelada.", podeReceber: tecnico },
   { id: "IMPEDIMENTO", rotulo: "Atividade pausada por impedimento", dica: "O técnico pausou a atividade por um impedimento (falta de peça, cliente ausente, acesso negado…). Pausa de almoço não avisa.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   { id: "ATIVIDADE_ESQUECIDA", rotulo: "Atividade esquecida em andamento", dica: "Atividade em andamento além do limite da empresa ou desde outro dia. O técnico recebe a dele; o escritório, todas.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
@@ -61,6 +64,8 @@ export const TIPOS_PUSH: DefTipo[] = [
   { id: "ORCAMENTO_RESPOSTA", rotulo: "Orçamento respondido pelo cliente", dica: "O cliente aprovou, recusou ou pediu ajuste num orçamento pelo link.", podeReceber: (q) => escritorio(q) && p(q, "orcamentos", "visualizar") },
   { id: "FATURA_APROVADA", rotulo: "Fatura aprovada pelo cliente", dica: "O cliente aprovou a fatura pelo link ou pelo portal. O próximo passo é a nota ou o pedido de compra.", podeReceber: (q) => escritorio(q) && p(q, "financeiro", "medicoes") },
   { id: "PEDIDO_CLIENTE", rotulo: "Pedido do cliente recebido pelo portal", dica: "O comprador do cliente anexou o pedido de compra no portal. Confira e confirme (ou recuse) para liberar o faturamento.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
+  { id: "PAGAMENTO_RECEBIDO", rotulo: "Pagamento recebido", dica: "Boleto pago no banco ou recebimento registrado por outra pessoa. Tocar abre a conta.", podeReceber: (q) => escritorio(q) && veReceber(q) },
+  { id: "CONTA_VENCE", rotulo: "Contas que vencem hoje", dica: "Um aviso por dia, de manhã, com as contas a pagar e a receber que vencem no dia.", podeReceber: (q) => escritorio(q) && (vePagar(q) || veReceber(q)) },
   // A34: a ocorrência que esta pessoa trata (aberta, escalonada para ela ou parada na etapa além do lembrete)
   { id: "OCORRENCIA", rotulo: "Pendências técnicas a tratar", dica: "Equipamento parado ou em atenção, reclamação do cliente ou impedimento em campo: quando abre, quando escalona e quando fica parada na etapa.", podeReceber: (q) => tiposQuePodeTratar(q.permissoes, q.role).length > 0 },
   { id: "ESTOQUE_NEGATIVO", rotulo: "Saldo negativo por uso em campo", dica: "O material lançado em campo deixou um produto com saldo negativo.", podeReceber: (q) => escritorio(q) && p(q, "estoque", "visualizar") },
@@ -111,6 +116,8 @@ export function deveReceber(q: QuemRecebe, pref: PreferenciaPush, tipo: TipoPush
 /* ───────── Os textos (curtos: título com o que é, corpo com o contexto) ───────── */
 
 export interface MensagemPush {
+  /** Por quanto tempo o serviço de push guarda o aviso para o aparelho sem internet; ausente = o padrão do envio */
+  validadeSegundos?: number;
   titulo: string;
   corpo: string;
   /** Para onde o toque leva (caminho interno) */
@@ -316,6 +323,29 @@ export function msgImpedimento(a: { osNumero: string; tecnico?: string | null; m
 /** A34: a ocorrência aberta, escalonada ou parada na etapa (o porquê vem em `motivo`) */
 export function msgOcorrencia(a: { id: string; motivo: string; tipo: string; titulo: string; cliente?: string | null }): MensagemPush {
   return { titulo: `${curto(a.motivo, 50)}: ${curto(a.tipo, 40)}`, corpo: juntar(a.titulo, a.cliente), url: `/ocorrencias?id=${encodeURIComponent(a.id)}`, tag: `ocorrencia-${a.id}`, acao: "Ver a pendência" };
+}
+
+const reais = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
+
+/** O pagamento entrou: pelo banco (boleto pago) ou registrado por outra pessoa */
+export function msgPagamentoRecebido(a: { contaId: string; numero: string; cliente?: string | null; valor: number; boleto: boolean; pessoa?: string | null; parcial?: boolean }): MensagemPush {
+  return {
+    titulo: `${a.parcial ? "Recebimento parcial" : "Pagamento recebido"}: ${reais(a.valor)}`,
+    corpo: juntar(curto(a.cliente, 60), a.numero, a.boleto ? "boleto pago" : a.pessoa ? `registrado por ${curto(a.pessoa, 40)}` : null),
+    url: `/financeiro/contas-receber?conta=${encodeURIComponent(a.contaId)}`, tag: `recebimento-${a.contaId}`, acao: "Ver a conta",
+  };
+}
+
+/** As contas do dia, só com o lado que a pessoa vê; null = nada vence hoje */
+export function msgContasDoDia(a: { pagar: { q: number; v: number } | null; receber: { q: number; v: number } | null; urls: { pagar: string; receber: string } }): MensagemPush | null {
+  const pagar = a.pagar?.q ? a.pagar : null, receber = a.receber?.q ? a.receber : null;
+  const total = (pagar?.q ?? 0) + (receber?.q ?? 0);
+  if (!total) return null;
+  return {
+    titulo: total === 1 ? "1 conta vence hoje" : `${total} contas vencem hoje`,
+    corpo: juntar(pagar && `A pagar: ${reais(pagar.v)} (${pagar.q})`, receber && `A receber: ${reais(receber.v)} (${receber.q})`),
+    url: pagar && receber ? "/financeiro" : pagar ? a.urls.pagar : a.urls.receber, tag: "contas-do-dia", acao: "Ver",
+  };
 }
 
 export function msgEstoqueNegativo(a: { produto: string; saldo: number; unidade?: string | null; osNumero?: string | null }): MensagemPush {

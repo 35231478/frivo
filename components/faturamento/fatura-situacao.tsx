@@ -7,14 +7,16 @@ import type { ItemDentro, PassoDoTempo } from "@/lib/faturamento/fatura-detalhe"
  * Faturar o mês (PR2): o topo do detalhe da fatura, no padrão do detalhe do lançamento. Situação, valor e vencimento;
  * a linha do tempo (gerada, enviada, aprovada, nota, boleto, paga); e, embaixo, as ações (o próximo passo em destaque).
  */
-export function FaturaSituacao({ status, rotuloSituacao, total, aReceber, vencimento, cliente, passos, children }: {
+export function FaturaSituacao({ status, rotuloSituacao, total, aReceber, recebido = 0, vencimento, cliente, passos, children }: {
   status: string;
   /** O nome da situação na tela (rotuloStatusMedicao: "Liberada", "A emitir"); sem ele, o do status */
   rotuloSituacao?: string;
   /** O valor dos serviços (a base da nota) */
   total: number;
-  /** O que a conta a receber cobra: o total menos as retenções */
+  /** O que ainda falta entrar: o total menos as retenções e o já recebido (na paga, o líquido) */
   aReceber: number;
+  /** O que já entrou de uma fatura recebida em parte (0 = nada) */
+  recebido?: number;
   vencimento: Date | string | null;
   cliente: { id: string; nome: string };
   passos: PassoDoTempo[];
@@ -42,6 +44,7 @@ export function FaturaSituacao({ status, rotuloSituacao, total, aReceber, vencim
           {/* O líquido cobrado (total − retenções): na fatura paga ele já entrou, não está "a receber" */}
           <dt className="text-xs text-ink-muted">{status === "PAGO" ? "Recebido" : "A receber"}</dt>
           <dd className="mt-1 text-sm font-semibold tabular-nums" data-a-receber-fatura>{formatarMoeda(aReceber)}</dd>
+          {recebido > 0 && <dd className="text-xs text-ink-muted tabular-nums" data-recebido-fatura>Recebido {formatarMoeda(recebido)}</dd>}
         </div>
         <div>
           <dt className="text-xs text-ink-muted">Vencimento</dt>

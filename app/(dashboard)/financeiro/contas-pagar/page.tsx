@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
+import { contasDeVeiculo, origemDaContaPagar } from "@/lib/financeiro/extrato-lancamento-server";
+import { hrefAnexoPagar } from "@/lib/financeiro/anexos-receber";
 import { CAMPO_CARD_PAGAR, CARDS_PERIODO_PAGAR, condCardPeriodoPagar, condPeriodoVencimento } from "@/lib/listas/filtros";
 import { periodoTela } from "@/lib/periodo";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
@@ -88,6 +90,9 @@ export default async function ContasPagarPage({
           pedidoCompra: { select: { numero: true } }, notaCompra: { select: { id: true, numero: true } },
           centroCusto: { select: { id: true, nome: true, ativo: true } },
           fornecedorCadastro: { select: { id: true, nome: true, documento: true, ativo: true } },
+          // O clipe da linha (o arquivo não vem) e a coluna Origem do lançamento
+          anexos: { select: { id: true, nome: true }, orderBy: { criadoEm: "asc" } },
+          despesaCampo: { select: { id: true } }, _count: { select: { despesasReembolso: true, fechamentoLinhas: true } },
           // Rateio (P3): as categorias da conta, com nome e cor, e os centros de cada linha
           rateios: {
             orderBy: [{ ordem: "asc" }, { id: "asc" }],
@@ -102,7 +107,7 @@ export default async function ContasPagarPage({
   const contas = naOrdemDaConsulta(doBanco, consulta?.ids ?? null);
 
   // O "5/12" da repetição (P4), como o das parcelas
-  const repeticao = await numerosDaRepeticao(empresaId, contas);
+  const [repeticao, deVeiculo] = await Promise.all([numerosDaRepeticao(empresaId, contas), contasDeVeiculo(empresaId, contas.map((c) => c.id))]);
 
   const resumo = Object.fromEntries(CARDS_PERIODO_PAGAR.map((k, i) => {
     const a = aggCards[i] as { _sum?: Record<string, unknown>; _count: number };
@@ -128,6 +133,8 @@ export default async function ContasPagarPage({
         dataPagamento: c.dataPagamento ? c.dataPagamento.toISOString() : null,
         previsaoPagamento: c.previsaoPagamento ? c.previsaoPagamento.toISOString() : null,
         formaPagamento: c.formaPagamento ?? null,
+        codigoReferencia: c.codigoReferencia ?? null, origem: origemDaContaPagar(c, deVeiculo.has(c.id)),
+        anexos: c.anexos.map((a) => ({ nome: a.nome, href: hrefAnexoPagar(c.id, a.id) })),
         dataCompetencia: c.dataCompetencia ? c.dataCompetencia.toISOString() : null,
         contaBancariaNome: c.contaBancaria?.nome ?? null,
         projetoId: c.projetoId ?? null, projetoNumero: c.projeto?.numero ?? null,
@@ -135,6 +142,7 @@ export default async function ContasPagarPage({
         agendadoEm: c.agendadoEm ? c.agendadoEm.toISOString() : null,
         // Parcela, duplicata ou ocorrência da repetição: o mesmo "N/M" no resumo
         parcelaNumero: c.parcelaNumero ?? repeticao.get(c.id)?.numero ?? null,
+        ehParcela: !!c.lancamentoId && !!c.parcelaNumero,
         parcelaTotal: c.parcelaNumero ? c.parcelaTotal ?? null : repeticao.get(c.id)?.total ?? null,
         rateio: c.rateios.length ? c.rateios.map((r) => ({
           categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual), categoriaNome: r.categoria.nome, categoriaCor: r.categoria.cor,

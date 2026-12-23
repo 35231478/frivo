@@ -202,7 +202,7 @@ describe.skipIf(!URL_PG)("O cliente com a resposta perdida (PostgreSQL real)", (
         { id: "osCanc", empresaId: "e1", clienteId: "c1", numero: "OS-913", descricao: "x", status: "CANCELADA", criadoPorId: "uGestor" },
       ] });
     });
-    beforeEach(async () => { guarda = armazenamentoEmMemoria(); (await import("@/lib/arquivos/armazenamento")).definirArmazenamento(guarda); });
+    beforeEach(async () => { await prisma.portalVideoEnvio.deleteMany(); await prisma.configuracao.deleteMany({ where: { empresaId: "e1" } }); guarda = armazenamentoEmMemoria(); (await import("@/lib/arquivos/armazenamento")).definirArmazenamento(guarda); });
     afterAll(async () => { (await import("@/lib/arquivos/armazenamento")).definirArmazenamento(undefined); });
 
     it("em partes, com parte e fim repetidos: um anexo só, as partes somem, a empresa é avisada e o cliente assiste", async () => {
@@ -224,6 +224,57 @@ describe.skipIf(!URL_PG)("O cliente com a resposta perdida (PostgreSQL real)", (
       expect((await ver("osV", a[0].id)).status).toBe(302);
       const interno = await prisma.osAnexo.create({ data: { ordemServicoId: "osV", nome: "interno.mp4", tipo: "video/mp4", tamanho: 1, conteudo: "" } });
       expect((await ver("osV", interno.id)).status).toBe(404);
+    });
+    const limites = (portalVideosPorChamado: number, portalVideosPorDia: number) =>
+      prisma.configuracao.upsert({ where: { empresaId: "e1" }, create: { empresaId: "e1", portalVideosPorChamado, portalVideosPorDia }, update: { portalVideosPorChamado, portalVideosPorDia } });
+    const novaOs = (id: string, clienteId = "c1") => prisma.ordemServico.create({ data: { id, empresaId: "e1", clienteId, unidadeId: clienteId === "c1" ? "un1" : null, numero: id, descricao: "x", status: "AGENDADA", criadoPorId: "uGestor" } });
+    const n = (i: number) => `envio-limite-${String(i).padStart(6, "0")}`;
+    it("limite por chamado: conta os prontos e o que está pela metade; o parado libera a vaga depois de uma hora", async () => {
+      await novaOs("osL1"); await limites(2, 50);
+      const curto = bytes(500), longo = bytes(PARTE + 500);
+      expect((await parte("osL1", curto, 0, 1, n(1))).status).toBe(201);
+      expect((await parte("osL1", longo, 0, 2, n(2))).status).toBe(200);
+      const cheio = await parte("osL1", curto, 0, 1, n(3));
+      expect(cheio).toMatchObject({ status: 429, json: { erro: expect.stringContaining("2 vídeos por chamado") } });
+      // O que já tinha a vaga recomeça e termina
+      expect((await parte("osL1", longo, 0, 2, n(2))).status).toBe(200);
+      await prisma.portalVideoEnvio.updateMany({ where: { clientId: { endsWith: n(2) } }, data: { criadoEm: new Date(Date.now() - 2 * 3_600_000) } });
+      expect((await parte("osL1", curto, 0, 1, n(3))).status).toBe(201);
+      expect((await parte("osL1", curto, 0, 1, n(4))).status).toBe(429);
+      expect(await prisma.osAnexo.count({ where: { ordemServicoId: "osL1" } })).toBe(2);
+    });
+    it("limite por dia: soma os chamados do cliente e os envios que não terminam; o outro cliente e o dia seguinte têm o próprio", async () => {
+      await novaOs("osD1"); await novaOs("osD2"); await novaOs("osD3", "c2"); await limites(50, 2);
+      const longo = bytes(PARTE + 500);
+      expect((await parte("osD1", longo, 0, 2, n(11))).status).toBe(200);
+      expect((await parte("osD2", longo, 0, 2, n(12))).status).toBe(200);
+      expect(await parte("osD2", longo, 0, 2, n(13))).toMatchObject({ status: 429, json: { erro: expect.stringContaining("por dia") } });
+      // Outro contato do mesmo cliente não abre outra conta
+      portal.sessao = contato({ id: "k2", name: "Rui Lima" });
+      expect((await parte("osD1", longo, 0, 2, n(14))).status).toBe(429);
+      portal.sessao = contato({ clienteId: "c2", clienteNome: "Outro" });
+      expect((await parte("osD3", longo, 0, 2, n(15))).status).toBe(200);
+      portal.sessao = contato();
+      await prisma.portalVideoEnvio.updateMany({ where: { clienteId: "c1" }, data: { criadoEm: new Date(Date.now() - 25 * 3_600_000) } });
+      expect((await parte("osD2", longo, 0, 2, n(16))).status).toBe(200);
+    });
+    it("parte sem o começo, com outro total ou de envio vencido não é guardada", async () => {
+      await novaOs("osP1");
+      const longo = bytes(2 * PARTE + 500);
+      expect(await parte("osP1", longo, 1, 3, n(21))).toMatchObject({ status: 409, json: { recomecar: true } });
+      expect(guarda.arquivos.size).toBe(0);
+      expect((await parte("osP1", longo, 0, 3, n(21))).status).toBe(200);
+      expect((await parte("osP1", longo, 1, 4, n(21))).status).toBe(409);
+      expect((await parte("osP1", longo, 1, 3, n(21))).status).toBe(200);
+      await prisma.portalVideoEnvio.updateMany({ data: { criadoEm: new Date(Date.now() - 25 * 3_600_000) } });
+      expect((await parte("osP1", longo, 2, 3, n(21))).status).toBe(409);
+      expect(guarda.arquivos.size).toBe(2);
+    });
+    it("oito envios ao mesmo tempo não passam do limite", async () => {
+      await novaOs("osC1"); await limites(3, 50);
+      const r = await Promise.all(Array.from({ length: 8 }, (_, i) => parte("osC1", bytes(PARTE + 500), 0, 2, n(30 + i))));
+      expect(r.filter((x) => x.status === 200)).toHaveLength(3);
+      expect(r.filter((x) => x.status === 429)).toHaveLength(5);
     });
     it("falta uma parte: pede para recomeçar; não é vídeo: recusa; chamado de outro cliente, de outro local ou cancelado: não entra", async () => {
       const v = bytes(PARTE + 10);

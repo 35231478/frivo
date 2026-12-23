@@ -243,7 +243,7 @@ describe.skipIf(!URL_PG)("exportação completa", () => {
     expect((await baixar(id)).status).toBe(200);
     const trilha = await banco.prisma.empresaEvento.findMany({ where: { empresaId: A, tipo: "TRILHA_EXPORTACAO" }, orderBy: { criadoEm: "asc" } });
     expect(trilha.map((t: any) => [t.usuarioId, t.detalhe.split("\n")[0]])).toEqual([
-      [ANA, "Pediu a exportação completa dos dados"], [ANA, "Baixou a exportação completa dos dados"],
+      [ANA, "Pediu o Backup da conta"], [ANA, "Baixou o Backup da conta"],
     ]);
     // Vencida
     await banco.prisma.exportacaoDados.update({ where: { id }, data: { expiraEm: new Date(Date.now() - 1000) } });

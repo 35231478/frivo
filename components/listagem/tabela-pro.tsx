@@ -2,19 +2,21 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PointerEventReact, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, GripVertical, RotateCcw, Settings2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, GripVertical, RotateCcw, CirclePlus, Settings2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { CAMADA } from "@/lib/ui/camadas";
 import { posicaoFlutuante, type PosicaoFlutuante } from "@/lib/ui/flutuante";
 import { cliqueAbreLinha, destinoDoClique, teclaAbreLinha } from "@/lib/listagem/abrir-linha";
 import { PLANILHA } from "@/lib/planilha";
+import { BarraCartoes } from "@/components/listagem/barra-cartoes";
 import { useLinhasSelecionadas } from "@/components/listagem/selecao-linhas";
 import { ALTURA_BARRA, colunasPresas, deslocamentoBarra, fundoVisivel } from "@/lib/listagem/rolagem-horizontal";
-import { colunasQueSaem, largurasQueCabem, ordemDeSaida, pisoDaColuna } from "@/lib/listagem/caber";
+import { colunasQueSaem, larguraQueSobra, largurasQueCabem, ordemDeSaida, pisoDaColuna } from "@/lib/listagem/caber";
+import { deslocamentoCabecalho, ID_ROLAGEM } from "@/lib/listagem/barra-presa";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import {
-  ajustarPreferencia, chaveTabela, LARGURA_MIN, lerPreferenciaTabela, moverColuna, ocultasEfetivas, ordenarColunas, PREFERENCIA_VAZIA,
+  ajustarPreferencia, chaveTabela, colunasVistas, LARGURA_MIN, lerPreferenciaTabela, moverColuna, ocultasEfetivas, ordenarColunas, PREFERENCIA_VAZIA,
   preferenciaVazia, type PreferenciaTabela,
 } from "@/lib/preferencias";
 
@@ -31,7 +33,8 @@ import {
  *   números tabulares, código com a mesma fonte em todas as telas, nome só em peso.
  * - Preferência POR USUÁRIO (larguras + colunas + ordem) pela rota /api/preferencias/tabela:<tela>, com o
  *   localStorage como reserva enquanto carrega ou se a API falhar.
- * - No celular não há tabela: a tela passa os seus cartões em `cartoes`.
+ * - No celular não há tabela: a tela passa os seus cartões em `cartoes`, e a barra Selecionar a página e Ordenar vem
+ *   em cima deles. Com os cartões fora daqui, ela entra no `<LugarBarraCartoes tela>` que a tela puser acima deles.
  *
  * As células chegam prontas (ReactNode): a página do servidor monta os links e pílulas como sempre fez
  * e o componente cuida só de larguras, colunas visíveis e estilo. Uma coluna SEM `largura` é a
@@ -59,6 +62,8 @@ const PRESA_TH = "sticky z-[2] bg-surface-alt";
  * SEMPRE à vista. Trilho claro, alça na cor do texto apagado; no Firefox, a fina com as mesmas cores.
  */
 const BARRA_DESENHADA = "[scrollbar-width:thin] [scrollbar-color:rgb(0_0_0/0.3)_transparent] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-track]:bg-surface-alt [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-ink/30 hover:[&::-webkit-scrollbar-thumb]:bg-ink/50";
+/** O cabeçalho preso no alto (`cabecalhoPreso`): a distância vem da barra presa da lista (lib/listagem/barra-presa) */
+const TH_NO_ALTO = "sticky z-[4] top-[var(--topo-preso,0px)] bg-surface-alt shadow-[inset_0_-1px_0_rgb(0_0_0/0.1)] print:static print:shadow-none";
 const PRESA_SOMBRA = "shadow-[6px_0_6px_-6px_rgb(0_0_0/0.18)]";
 
 export interface ColunaPro {
@@ -76,10 +81,14 @@ export interface ColunaPro {
   largura?: number;
   /** Largura mínima ao arrastar (px) */
   minimo?: number;
+  /** Coluna elástica: o espaço que as outras deixam para ela quando falta largura (padrão: LARGURA_ELASTICA) */
+  reserva?: number;
   /** Não pode ser escondida */
   obrigatoria?: boolean;
   /** Escondida por padrão (o usuário liga no menu) */
   oculta?: boolean;
+  /** Coluna acrescentada depois, com `oculta`: não aparece sozinha para quem já escolheu as colunas (lib/preferencias) */
+  nova?: boolean;
   /**
    * Sai quando a tabela não cabe na tela (1 sai primeiro; lib/listagem/caber), para não rolar na horizontal. Só para
    * quem não escolheu as colunas: a coluna continua no menu "Colunas", desmarcada, e quem a liga passa a vê-la sempre.
@@ -92,6 +101,8 @@ export interface ColunaPro {
    * cada uma até o seu piso (pisoDaColuna: o valor fica inteiro); coluna sem título e coluna fixa nunca encolhem.
    */
   encolhe?: boolean;
+  /** Com `larguraReal`: a coluna que fica com o espaço que sobra numa tela larga (a largura declarada é o mínimo dela) */
+  cresce?: boolean;
   /** Coluna de serviço (checkbox, ações): não redimensiona, não entra no menu e é sempre visível */
   fixa?: boolean;
   /**
@@ -151,6 +162,8 @@ export interface TabelaProProps {
   /** Quebra entre cartões e tabela: "md" (listas) ou "sm" (cadastros) */
   quebra?: "sm" | "md";
   className?: string;
+  /** Sem linhas, o cabeçalho continua e isto entra no lugar delas, na largura toda (como no Conta Azul) */
+  vazia?: ReactNode;
   /** Atributos extras do <table> (data-* que os testes de cada tela já usam) */
   atributos?: Record<string, string | boolean | undefined>;
   /**
@@ -168,6 +181,21 @@ export interface TabelaProProps {
    * Nova OS). Sem ele, o botão fica na faixa de cima da tabela.
    */
   slotColunas?: string;
+  /**
+   * Como no Field (pedido do Edione, 23/12): cada coluna fica com a largura declarada. Nenhuma encolhe nem some por falta
+   * de espaço: a tabela rola para o lado, com a primeira coluna e a de ações presas nas pontas.
+   */
+  larguraReal?: boolean;
+  /**
+   * O cabeçalho fica à vista ao rolar a página, embaixo da barra presa da lista (components/listagem/barra-presa).
+   * A tabela que cabe usa `sticky`; a que rola na horizontal desce o cabeçalho a cada rolagem.
+   */
+  cabecalhoPreso?: boolean;
+  /**
+   * Como no Conta Azul: escolher as colunas é um ⊕ no fim do cabeçalho da tabela (na última coluna de serviço, a de
+   * ações), no lugar do botão "Colunas" da faixa de cima. Sem coluna de serviço no fim, o botão continua na faixa.
+   */
+  colunasNoCabecalho?: boolean;
 }
 
 export interface PreferenciaAntiga { tela: string; migrar: (p: PreferenciaTabela) => PreferenciaTabela | null }
@@ -275,11 +303,13 @@ export function abrirRegistro(href: string, destino: "mesma-aba" | "nova-aba", r
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, barraDireita, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga, slotColunas }: TabelaProProps) {
+export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, barraDireita, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga, slotColunas, larguraReal = false, colunasNoCabecalho, cabecalhoPreso, vazia }: TabelaProProps) {
   const { pref, gravar } = usePreferenciaTabela(tela, colunas, preferencia === "usuario", preferenciaAntiga);
   // O botão "Colunas" no alto da tela (o elemento com o id `slotColunas`), quando a tela pede
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => { setSlot(slotColunas ? document.getElementById(slotColunas) : null); }, [slotColunas]);
+  const [lugarBarra, setLugarBarra] = useState<Element | null>(null);
+  useEffect(() => { setLugarBarra(document.querySelector(`[data-lugar-barra-cartoes="${tela}"]`)); }, [tela]);
   const roteador = useRoteadorSeguro();
   // Linhas marcadas (seleção em massa ou seleção simples da lista em volta): ganham o realce permanente
   const selecionados = useLinhasSelecionadas();
@@ -333,6 +363,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
   };
   const ocultas = useMemo(() => {
     const base = ocultasEfetivas(pref, colunas);
+    if (larguraReal) return base;
     // Quem escolheu as colunas no menu vê exatamente o que escolheu (as de texto ainda encolhem, abaixo)
     if (pref.ocultas) return base;
     const candidatas = ordenadas.filter((c) => c.fixa || !base.has(c.id));
@@ -342,18 +373,24 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
       id: c.id, sai: c.saiSemEspaco, fixa: c.fixa, obrigatoria: c.obrigatoria, semTitulo: c.semTitulo, valor: c.alinhar === "direita",
     })));
     const saem = colunasQueSaem(
-      candidatas.map((c) => ({ id: c.id, largura: pisoDe(c) ?? larguraDesenho(c), sai: fila.get(c.id) })),
+      candidatas.map((c) => ({ id: c.id, largura: pisoDe(c) ?? larguraDesenho(c) ?? c.reserva, sai: fila.get(c.id) })),
       larguraCaixa,
     );
     return saem.size ? new Set([...base, ...saem]) : base;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pref, colunas, ordenadas, larguraCaixa]);
+  }, [pref, colunas, ordenadas, larguraCaixa, larguraReal]);
   const visiveis = useMemo(() => ordenadas.filter((c) => c.fixa || !ocultas.has(c.id)), [ordenadas, ocultas]);
   // As de texto encolhem até a soma caber
   const encolhidas = useMemo(
-    () => largurasQueCabem(visiveis.map((c) => ({ id: c.id, largura: larguraDesenho(c), piso: pisoDe(c) })), larguraCaixa),
+    () => {
+      const medidas = visiveis.map((c) => ({ id: c.id, largura: larguraDesenho(c) ?? c.reserva, piso: pisoDe(c) }));
+      if (!larguraReal) return largurasQueCabem(medidas, larguraCaixa);
+      // Largura real: ninguém encolhe; o que sobra vai para uma coluna só (a que a pessoa ajustou fica como ela deixou)
+      const quem = visiveis.find((c) => c.cresce && pref.larguras[c.id] === undefined) ?? visiveis.filter((c) => !c.fixa).at(-1);
+      return larguraQueSobra(medidas, quem?.id, larguraCaixa);
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [visiveis, pref.larguras, larguraCaixa],
+    [visiveis, pref.larguras, larguraCaixa, larguraReal],
   );
   const largura = (c: ColunaPro): number | undefined => {
     if (arrastando?.id === c.id) return arrastando.px;
@@ -361,7 +398,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
   };
   const minimo = (c: ColunaPro) => c.minimo ?? LARGURA_MIN;
   // Soma das larguras fixas (+ um respiro para a elástica): abaixo disso a tabela rola na horizontal
-  const minWidth = visiveis.reduce((s, c) => s + (largura(c) ?? 160), 0);
+  const minWidth = visiveis.reduce((s, c) => s + (largura(c) ?? c.reserva ?? 160), 0);
 
   const iniciarArraste = (c: ColunaPro) => (e: PointerEventReact<HTMLSpanElement>) => {
     if (e.button !== 0) return;
@@ -389,7 +426,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
     if (c.obrigatoria || c.fixa) return;
     const prox = new Set(ocultas);
     if (prox.has(c.id)) prox.delete(c.id); else prox.add(c.id);
-    gravar({ ...pref, ocultas: colunas.filter((x) => prox.has(x.id)).map((x) => x.id) });
+    gravar({ ...pref, ocultas: colunas.filter((x) => prox.has(x.id)).map((x) => x.id), ...colunasVistas(colunas) });
   };
   const restaurar = () => { gravar(PREFERENCIA_VAZIA); setMenu(false); setAviso("Colunas restauradas ao padrão."); };
   const personalizada = !preferenciaVazia(pref);
@@ -401,7 +438,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
   const escondiveis = noMenu.filter((c) => !c.obrigatoria);
   const todasVisiveis = escondiveis.every((c) => !ocultas.has(c.id));
   const alternarTodas = () => {
-    gravar({ ...pref, ocultas: todasVisiveis ? escondiveis.map((c) => c.id) : [] });
+    gravar({ ...pref, ocultas: todasVisiveis ? escondiveis.map((c) => c.id) : [], ...colunasVistas(colunas) });
     setAviso(todasVisiveis ? "Só as colunas obrigatórias ficaram." : "Todas as colunas à vista.");
   };
 
@@ -466,6 +503,8 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
 
   // ── Rolagem horizontal (lib/listagem/rolagem-horizontal): a barra no pé da área visível e a 1ª coluna presa ──
   const { rolagemRef, barraRef, conteudoBarraRef, larguraVisivel, transborda } = useRolagemHorizontal(minWidth);
+  const grudaNoAlto = !!cabecalhoPreso && !transborda;
+  const cabecalhoRef = useCabecalhoPreso(!!cabecalhoPreso && transborda);
   // A largura medida volta para o cálculo das colunas que cabem (antes de pintar, sem piscar a rolagem)
   useLayoutEffect(() => { if (larguraVisivel && larguraVisivel !== larguraCaixa) setLarguraCaixa(larguraVisivel); }, [larguraVisivel, larguraCaixa]);
   const presas = useMemo(
@@ -483,16 +522,19 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
   // Coluna de serviço (caixa de marcar, ações): não vai ao papel
   const naoImprime = (c: ColunaPro) => (c.fixa ? "print:hidden" : undefined);
 
+  const ultimaColuna = visiveis.at(-1);
+  const noCabecalho = !!colunasNoCabecalho && !slot && !!ultimaColuna?.fixa && ultimaColuna.cabecalho === undefined;
   const controleColunas = (
           <div ref={menuRef} className="relative shrink-0">
             <button
               ref={botaoMenuRef} type="button" onClick={() => setMenu((v) => !v)} aria-haspopup="menu" aria-expanded={menu} data-colunas-menu
-              className={cn("inline-flex items-center gap-1.5 rounded-md font-semibold border transition-colors",
+              aria-label={noCabecalho ? "Colunas" : undefined}
+              className={noCabecalho ? cn("inline-flex items-center justify-center w-7 h-7 rounded-full hover:bg-primary-50", personalizada || menu ? "text-primary-700" : "text-primary-600") : cn("inline-flex items-center gap-1.5 rounded-md font-semibold border transition-colors",
                 slot ? "h-9 px-3 text-sm rounded-lg" : "h-7 px-2 text-xs",
                 menu || personalizada ? "bg-primary-50 border-primary-200 text-primary-700" : slot ? "bg-white border-primary-200 text-primary-700 hover:bg-primary-50" : "bg-white border-surface-border text-ink-muted hover:text-primary-700 hover:bg-primary-50")}
               title="Escolher as colunas e restaurar o padrão"
             >
-              <Settings2 className={slot ? "w-4 h-4" : "w-3.5 h-3.5"} aria-hidden /> Colunas
+              {noCabecalho ? <CirclePlus className="w-4 h-4" aria-hidden /> : <><Settings2 className={slot ? "w-4 h-4" : "w-3.5 h-3.5"} aria-hidden /> Colunas</>}
             </button>
             {menu && posMenu && createPortal(
               <div ref={listaMenuRef} role="menu" aria-label="Colunas" style={posMenu}
@@ -575,30 +617,31 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
 
   return (
     <div className={className} data-tabela-pro={tela}>
-      {cartoes !== undefined && <div className={esconder}>{cartoes}</div>}
+      {cartoes !== undefined && <div className={esconder}>{linhas.length > 0 && <BarraCartoes colunas={colunas} ordenacao={ordenacao} />}{cartoes}</div>}
+      {cartoes === undefined && lugarBarra && createPortal(<BarraCartoes colunas={colunas} ordenacao={ordenacao} />, lugarBarra)}
       <div className={mostrar}>
         {/* Faixa de cima: o que a tela quiser à esquerda; "Colunas" à direita. Com o "Colunas" no alto da tela
             (slotColunas) e sem nada à esquerda, a faixa some */}
-        {(!slot || barra || barraDireita) && (
+        {((!slot && !noCabecalho) || barra || barraDireita) && (
           <div className="flex items-center justify-between gap-3 px-3 py-1.5 border-b border-surface-border print:hidden">
             <div className="min-w-0 text-xs text-ink-muted">{barra}</div>
             {/* Sem nada à direita, o "Colunas" fica direto na faixa (o mesmo DOM de antes nas outras telas) */}
             {barraDireita ? (
               <div className="flex items-center gap-2 shrink-0">
                 {barraDireita}
-                {!slot && controleColunas}
+                {!slot && !noCabecalho && controleColunas}
               </div>
-            ) : !slot && controleColunas}
+            ) : !slot && !noCabecalho && controleColunas}
           </div>
         )}
         {slot && createPortal(controleColunas, slot)}
         {/* A barra nativa some (a flutuante, logo abaixo, faz o papel dela e fica sempre à vista) */}
-        <div ref={rolagemRef} className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden print:overflow-visible" data-rolagem-tabela>
+        <div ref={rolagemRef} className={cn(grudaNoAlto ? "overflow-visible" : "overflow-x-auto", "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden print:overflow-visible")} data-rolagem-tabela>
           <table className={cn(PLANILHA.tabela, "table-fixed print:!min-w-0", arrastando && "select-none")} data-tabela-planilha style={{ minWidth }} {...atributos}>
             <colgroup>
               {visiveis.map((c) => <col key={c.id} data-col={c.id} className={naoImprime(c)} style={largura(c) ? { width: largura(c) } : undefined} />)}
             </colgroup>
-            <thead>
+            <thead ref={cabecalhoRef} className={cabecalhoPreso && transborda ? "relative z-[4] print:!transform-none" : undefined}>
               <tr className={PLANILHA.cabecalho}>
                 {visiveis.map((c) => {
                   const al = ALINHAR[c.alinhar ?? "esquerda"];
@@ -608,7 +651,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                     <th
                       key={c.id} scope="col" data-coluna={c.id}
                       // O título que não cabe quebra em até duas linhas (antes saía cortado com reticências)
-                      className={cn(PLANILHA.th, al, "relative overflow-hidden", c.semTitulo && "py-0.5", c.grudada && GRUDADA_TH, classePresa(c, PRESA_TH), naoImprime(c))}
+                      className={cn(PLANILHA.th, al, "relative overflow-hidden", c.semTitulo && "py-0.5", grudaNoAlto && TH_NO_ALTO, cabecalhoPreso && transborda && "bg-surface-alt", c.grudada && GRUDADA_TH, classePresa(c, PRESA_TH), naoImprime(c))}
                       style={estiloPresa(c)} data-presa={presas?.has(c.id) ? "" : undefined}
                       // o título inteiro no passar do mouse: a coluna muito estreita ainda corta a segunda linha
                       title={c.dica ?? (c.cabecalho !== undefined || c.semTitulo ? undefined : c.titulo)}
@@ -616,6 +659,8 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
                     >
                       {c.cabecalho !== undefined ? (
                         <>{c.cabecalho}<span className="sr-only">{c.titulo}</span></>
+                      ) : noCabecalho && c.id === ultimaColuna!.id ? (
+                        <span className="flex justify-end normal-case tracking-normal print:hidden"><span className="sr-only">{c.titulo}</span>{controleColunas}</span>
                       ) : c.semTitulo ? (
                         <span className="sr-only">{c.titulo}</span>
                       ) : ordenavel ? (
@@ -642,6 +687,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
               </tr>
             </thead>
             <tbody>
+              {linhas.length === 0 && vazia !== undefined && <tr data-tabela-vazia=""><td colSpan={visiveis.length}>{vazia}</td></tr>}
               {linhas.map((l, i) => {
                 const abre = !!(l.href || l.aoAbrir);
                 const abreGrupo = l.grupo && l.grupo.chave !== linhas[i - 1]?.grupo?.chave;
@@ -705,6 +751,33 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
       </div>
     </div>
   );
+}
+
+/** O cabeçalho da tabela que rola na horizontal (nela o `sticky` não alcança a página): desce junto com a rolagem */
+function useCabecalhoPreso(ligado: boolean) {
+  const ref = useRef<HTMLTableSectionElement>(null);
+  useLayoutEffect(() => {
+    const cabecalho = ref.current, area = document.getElementById(ID_ROLAGEM);
+    if (!ligado || !cabecalho || !area) return;
+    let quadro = 0;
+    const posicionar = () => {
+      quadro = 0;
+      const tabela = cabecalho.parentElement!.getBoundingClientRect();
+      const desce = deslocamentoCabecalho({ areaTopo: area.getBoundingClientRect().top, tabelaTopo: tabela.top, tabelaAltura: tabela.height, cabecalhoAltura: cabecalho.offsetHeight });
+      cabecalho.style.transform = desce ? `translateY(${desce}px)` : "";
+    };
+    const agendar = () => { if (!quadro) quadro = requestAnimationFrame(posicionar); };
+    posicionar();
+    area.addEventListener("scroll", agendar, { passive: true });
+    window.addEventListener("resize", agendar);
+    return () => {
+      if (quadro) cancelAnimationFrame(quadro);
+      area.removeEventListener("scroll", agendar);
+      window.removeEventListener("resize", agendar);
+      cabecalho.style.transform = "";
+    };
+  }, [ligado]);
+  return ref;
 }
 
 /**

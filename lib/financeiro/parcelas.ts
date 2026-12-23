@@ -12,7 +12,15 @@ export const MIN_PARCELAS = 2;
 export const MAX_PARCELAS = 48;
 
 /** Uma parcela do plano: vencimento "AAAA-MM-DD" (dia civil) e valor em reais */
-export interface ParcelaPlano { vencimento: string; valor: number }
+export interface ParcelaPlano {
+  vencimento: string;
+  valor: number;
+  /** A forma de receber desta parcela, quando não é a da conta (entrada no PIX, o resto no boleto) */
+  forma?: FormaDaParcela | null;
+}
+/** O enum FormaPagamento do financeiro */
+export type FormaDaParcela = "BOLETO" | "PIX" | "TRANSFERENCIA" | "DINHEIRO" | "CARTAO" | "CHEQUE";
+export const FORMAS_DA_PARCELA: readonly FormaDaParcela[] = ["PIX", "BOLETO", "CARTAO", "TRANSFERENCIA", "DINHEIRO", "CHEQUE"];
 
 const cent = (v: number) => Math.round(Number(v) * 100);
 const reais = (c: number) => c / 100;
@@ -94,9 +102,9 @@ const DIA = /^\d{4}-\d{2}-\d{2}$/;
 export const diaValido = (v: string) => DIA.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 
 /** O plano não vale: quantidade fora de 2–48, valor ≤ 0, data inválida ou soma diferente do total */
-export function motivoPlanoInvalido(total: number, parcelas: ParcelaPlano[]): string | null {
+export function motivoPlanoInvalido(total: number, parcelas: ParcelaPlano[], maximo = MAX_PARCELAS): string | null {
   if (parcelas.length < MIN_PARCELAS) return `Divida em pelo menos ${MIN_PARCELAS} parcelas.`;
-  if (parcelas.length > MAX_PARCELAS) return `No máximo ${MAX_PARCELAS} parcelas.`;
+  if (parcelas.length > maximo) return `No máximo ${maximo} parcelas.`;
   for (const [i, p] of parcelas.entries()) {
     if (!p.vencimento || !diaValido(p.vencimento)) return `Informe o vencimento da parcela ${i + 1}.`;
     if (!(cent(p.valor) > 0)) return `A parcela ${i + 1} precisa ter valor maior que zero.`;

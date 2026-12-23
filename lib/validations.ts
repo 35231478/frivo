@@ -19,7 +19,7 @@ import {
   StatusColaborador, TipoVeiculo, StatusVeiculo, StatusEquipe,
   TipoManutencaoVeiculo, TipoDocumentoVeiculo, FrequenciaChecklist, TipoItemChecklist,
   TipoComunicacao, CanalComunicacao,
-} from "@prisma/client";
+} from "@/lib/prisma/enums"; // os mesmos do Prisma, sem o cliente inteiro no navegador (lib/prisma/enums.ts)
 import { anoBR, mesBR } from "@/lib/fuso";
 import { assinaturaPngNoTeto, ehAssinaturaPng, MSG_ASSINATURA_GRANDE_PUBLICA } from "@/lib/assinatura-png";
 import { regrasAtendimentoSchema } from "@/lib/atendimento/prazo";
@@ -808,6 +808,27 @@ export const orcamentoSchema = z.object({
   prazoEmergencial: intOpcional(0, 100000),
   prazoNormal: intOpcional(0, 100000),
   horarioAtendimento: z.string().optional().nullable(),
+
+  // Nova venda (lib/orcamentos/venda): ausente = mantém o gravado; null = limpa
+  dataVenda: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data da venda inválida").nullable()).optional(),
+  /** A data do orçamento (a venda usa a dataVenda); ausente ou vazia = mantém, e no novo o dia de hoje */
+  dataOrcamento: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data do orçamento inválida").optional()),
+  /** Natureza de operação da NF-e; vazia = a sugerida pelo cadastro do cliente */
+  naturezaId: z.string().max(40).nullable().optional(),
+  categoriaId: z.string().max(40).nullable().optional(),
+  centroCustoId: z.string().max(40).nullable().optional(),
+  contaBancariaId: z.string().max(40).nullable().optional(),
+  /** Os vencimentos e valores escolhidos (1 = à vista); a soma é acertada para o total do servidor */
+  parcelasPlano: z.array(z.object({
+    vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Vencimento inválido"),
+    valor: z.coerce.number().nonnegative("Valor da parcela não pode ser negativo"),
+    /** Vazia = a forma da venda */
+    forma: z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).nullish(),
+  })).min(1).max(48, "No máximo 48 parcelas").nullable().optional(),
+  observacaoPagamento: z.string().max(1000, "Observações de pagamento: no máximo 1000 caracteres.").nullable().optional(),
+  observacaoNota: z.string().max(500, "Observação da nota: no máximo 500 caracteres.").nullable().optional(),
+  /** Só ao criar, com Orçamentos › Trocar vendedor; sem ele, o vendedor é quem cria */
+  vendedorId: z.string().max(40).nullable().optional(),
 });
 
 export const termoTemplateSchema = z.object({
@@ -1078,6 +1099,8 @@ export const pagamentoContaPagarSchema = z.object({
   /** PR D: a parte de `jurosMulta` que é multa, e o desconto do fornecedor na quitação (o servidor confere) */
   multa: z.number().min(0).optional().nullable(),
   desconto: z.number().min(0).optional().nullable(),
+  /** Outro lançamento igual de propósito (lib/ao-mesmo-tempo/repetida) */
+  confirmarRepetida: z.boolean().optional(),
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;

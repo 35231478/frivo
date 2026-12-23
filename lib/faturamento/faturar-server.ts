@@ -14,7 +14,7 @@
  */
 
 import { prisma } from "@/lib/prisma";
-import { gerarContaReceberDaMedicao } from "@/lib/financeiro-server";
+import { ErroCobrancaMedicao, cobrarMedicaoNaTransacao, gerarContaReceberDaMedicao } from "@/lib/financeiro-server";
 import { ErroConta, parcelarConta } from "@/lib/financeiro/parcelas-server";
 import { dividirEmParcelas, MAX_PARCELAS } from "@/lib/financeiro/parcelas";
 import { faturamentoDaOrigem, itensFaturaveisDaOs, travarOrigens } from "@/lib/faturamento-os";
@@ -26,6 +26,13 @@ import { proximoNumero } from "@/lib/numeracao-server";
 import { travaFaturarOrcamento, travaFaturarOs } from "@/lib/pedido-cliente/server";
 import { travaFaturarCampoDaOs } from "@/lib/os/material-campo-cobranca-server";
 import { rotuloDaOs } from "@/lib/os/aceite";
+import { formatarMoeda } from "@/lib/utils";
+import { JANELA_DINHEIRO_MS, msgRepetida, REPETIDA } from "@/lib/ao-mesmo-tempo/repetida";
+import type { Prisma } from "@prisma/client";
+import type { ParcelaPlano } from "@/lib/financeiro/parcelas";
+import { lerPlano, planoNoTotal } from "@/lib/orcamentos/venda";
+import { comMesAberto, ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
+import { classificacaoDaConta } from "@/lib/orcamentos/venda-server";
 import {
   faturaDaOs, faturaDoOrcamento, faturaParcial, motivoNaoFaturarOrcamento, motivoNaoFaturarOs, numeroFatura, percentualDoTotal,
   rotuloParcial, SELECT_ORC, validarParcial, vencimentoAvulso, type Fatura, type PedidoParcial,
@@ -35,7 +42,7 @@ export interface FaturaResumo { id: string; numero: string }
 export interface ParteFaturada { percentual: number; valor: number; saldoRestante: number }
 export type ResultadoFaturar =
   | { tipo: "nao-encontrado" }
-  | { tipo: "bloqueado"; erro: string }
+  | { tipo: "bloqueado"; erro: string; repetida?: true }
   | { tipo: "vazio"; erro: string }
   | { tipo: "existente"; fatura: FaturaResumo }
   | { tipo: "criada"; fatura: FaturaResumo; parcelas?: number; avisoParcelas?: string; avisoEstoque?: string; parcial?: ParteFaturada };
@@ -48,6 +55,23 @@ export interface ParcelamentoFaturar {
 }
 
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+/** A mesma parte desta origem, já faturada hoje: quem faturou e a hora (a origem está travada por quem chama) */
+async function parteRepetida(tx: Tx, origem: { orcamentoId?: string; osId?: string }, valorLiquido: number): Promise<string | null> {
+  const igual = await tx.medicao.findFirst({
+    where: {
+      faturaParcial: true, valorLiquido, status: { not: "CANCELADA" }, criadoEm: { gte: new Date(Date.now() - JANELA_DINHEIRO_MS) },
+      itens: { some: origem.osId ? { ordemServicoId: origem.osId } : { orcamentoId: origem.orcamentoId } },
+    },
+    orderBy: { criadoEm: "desc" }, select: { criadoEm: true },
+  });
+  if (!igual) return null;
+  const feito = origem.osId
+    ? await tx.osHistorico.findFirst({ where: { ordemServicoId: origem.osId, acao: "OS faturada" }, orderBy: { criadoEm: "desc" }, select: { usuario: { select: { nome: true } } } })
+    : await tx.orcamentoEvento.findFirst({ where: { orcamentoId: origem.orcamentoId, tipo: "FATURADO" }, orderBy: { criadoEm: "desc" }, select: { usuario: { select: { nome: true } } } });
+  return msgRepetida(`Fatura parcial de ${formatarMoeda(valorLiquido)}`, feito?.usuario?.nome, igual.criadoEm);
+}
+
 interface Origem {
   empresaId: string;
   usuarioId: string;
@@ -67,9 +91,21 @@ interface Origem {
   parcelamento?: ParcelamentoFaturar | null;
   /** "Faturar parcial": a parte pedida (valor ou percentual do total). Ausente = "Faturar" (o saldo) */
   parcial?: PedidoParcial | null;
+  /** Nova venda: a classificação que a conta leva e os vencimentos escolhidos (só na fatura cheia) */
+  classificacao?: Prisma.ContaReceberUncheckedUpdateInput;
+  plano?: ParcelaPlano[] | null;
 }
 
 async function criarFatura(o: Origem): Promise<ResultadoFaturar> {
+  try {
+    return await criarFaturaComConta(o);
+  } catch (e) {
+    if (e instanceof ErroCobrancaMedicao) return { tipo: "bloqueado", erro: e.message };
+    throw e;
+  }
+}
+
+async function criarFaturaComConta(o: Origem): Promise<ResultadoFaturar> {
   const agora = partesBR();
   const r = await prisma.$transaction(async (tx) => {
     await travarOrigens(tx, { osIds: o.origem.osId ? [o.origem.osId] : [], orcamentoIds: o.origem.orcamentoId ? [o.origem.orcamentoId] : [] });
@@ -90,6 +126,10 @@ async function criarFatura(o: Origem): Promise<ResultadoFaturar> {
     const percentual = percentualDoTotal(valor, fat.total);
     const fatura = ehParcial ? faturaParcial(o.fatura, valor, rotuloParcial(percentual)) : o.fatura;
     if (!fatura.linhas.length || fatura.valorLiquido <= 0) return { tipo: "vazio" as const, erro: "Nada a faturar nesta parte." };
+    if (o.parcial && !o.parcial.confirmarRepetida) {
+      const repetida = await parteRepetida(tx, o.origem, fatura.valorLiquido);
+      if (repetida) return { tipo: "bloqueado" as const, erro: repetida, ...REPETIDA };
+    }
     const descricao = (ehParcial ? `Parcial ${rotuloParcial(percentual).replace(/^parcial /, "")} — ${o.descricao}` : o.descricao).slice(0, 300);
     // Retenções herdadas dos serviços, sobre o valor desta fatura (parcial: proporcional, pela mesma regra)
     const ret = await retencoesHerdadas(o.empresaId, { valorTotal: fatura.valorTotal, valorLiquido: fatura.valorLiquido, linhas: fatura.linhas }, { clienteId: o.clienteId });
@@ -103,7 +143,8 @@ async function criarFatura(o: Origem): Promise<ResultadoFaturar> {
         mes: agora.mes + 1, ano: agora.ano, descricao,
         // D3: o avulso vai direto para a nota (a aprovação do cliente é só da medição de contrato)
         status: "PC_RECEBIDO", dataAprovacao: new Date(), pcNumero: o.pcNumero ?? null, pcRecebidoEm: o.pcNumero ? new Date() : null,
-        dataVencimento: vencimentoAvulso(o.diaFaturamento, { ano: agora.ano, mes0: agora.mes, dia: agora.dia }),
+        dataVencimento: o.plano?.length && !ehParcial ? new Date(`${o.plano[0].vencimento}T00:00:00.000Z`)
+          : vencimentoAvulso(o.diaFaturamento, { ano: agora.ano, mes0: agora.mes, dia: agora.dia }),
         valorTotal: fatura.valorTotal, descontoValor: fatura.descontoValor, valorLiquido: fatura.valorLiquido,
         // Retenções herdadas dos serviços: a conta a receber/boleto sai pelo líquido
         ...ret.campos, valorRetencoes: ret.total,
@@ -121,25 +162,37 @@ async function criarFatura(o: Origem): Promise<ResultadoFaturar> {
     const saldoRestante = Math.round((fat.saldo - fatura.valorLiquido) * 100) / 100;
     await o.registrar(tx, criada.numero, `Fatura ${numeroFatura(criada.numero)}${ehParcial ? ` (${rotuloParcial(percentual)})` : ""}`);
     // QA-38: o produto vendido sem OS sai do estoque agora (o da OS sai no consumo dela)
+    // A conta nasce junto: recusada (mês fechado), a fatura também não fica
+    const daVenda = await cobrarMedicaoNaTransacao(tx, criada.id);
+    // Nova venda: categoria, centro de custo, conta, forma, competência e observação, antes de dividir (as parcelas copiam)
+    const classificacao = o.classificacao;
+    if (classificacao && Object.keys(classificacao).length)
+      await comMesAberto(tx, o.empresaId, { receber: { id: daVenda.id } }, () => tx.contaReceber.update({ where: { id: daVenda.id }, data: classificacao }));
     const avisos = await acertarVendaDaFatura(tx, { empresaId: o.empresaId, usuarioId: o.usuarioId }, criada.id);
     return {
       tipo: "criada" as const, fatura: criada, ...(avisos.length ? { avisoEstoque: avisos.join(" ") } : {}),
       ...(ehParcial ? { parcial: { percentual, valor: fatura.valorLiquido, saldoRestante } } : {}),
     };
-  }, { timeout: 20_000 });
+  }, { timeout: 20_000 }).catch((e) => {
+    // A competência da venda é de um mês fechado: nada nasce, e a tela diz por quê
+    if (e instanceof ErroMesFechado) return { tipo: "bloqueado" as const, erro: e.message };
+    throw e;
+  });
 
   // A cobrança: conta a receber pelo líquido (a previsão do orçamento, se houver, vira esta conta)
   if (r.tipo !== "criada") return r;
   const conta = await gerarContaReceberDaMedicao(r.fatura.id);
   // Parcelada no próprio Faturar: o valor final da conta dividido em N parcelas mensais. A fatura já
   // existe: se o parcelamento for recusado, ela fica inteira e o aviso volta para a tela
-  const parc = o.parcelamento;
+  // Os vencimentos escolhidos na venda valem como estão, no valor final da conta (com retenção, na proporção)
+  const plano = o.plano && o.plano.length > 1 && !r.parcial ? o.plano : null;
+  const parc: ParcelamentoFaturar | null | undefined = plano ? { quantidade: plano.length } : o.parcelamento;
   if (conta && parc && parc.quantidade > 1) {
     try {
       const qtd = Math.min(MAX_PARCELAS, Math.floor(parc.quantidade));
       await prisma.$transaction((tx) => parcelarConta(tx, {
         empresaId: o.empresaId, contaId: conta.id, usuarioId: o.usuarioId,
-        parcelas: dividirEmParcelas(Number(conta.valor), qtd, parc.primeiroVencimento || (conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : chaveHojeBR(30))),
+        parcelas: plano ? planoNoTotal(plano, Number(conta.valor)) : dividirEmParcelas(Number(conta.valor), qtd, parc.primeiroVencimento || (conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento) : chaveHojeBR(30))),
       }), { timeout: 20_000 });
       return { ...r, parcelas: qtd };
     } catch (e) {
@@ -151,8 +204,11 @@ async function criarFatura(o: Origem): Promise<ResultadoFaturar> {
 }
 
 
-/** Faturar o orçamento aprovado (com ou sem OS): os itens como o cliente aprovou. `parcial`: só a parte pedida */
-export async function faturarOrcamento(p: { empresaId: string; usuarioId: string; orcamentoId: string; parcelamento?: ParcelamentoFaturar | null; parcial?: PedidoParcial | null }): Promise<ResultadoFaturar> {
+/**
+ * Faturar o orçamento aprovado (com ou sem OS): os itens como o cliente aprovou. `parcial`: só a parte pedida.
+ * `usarPlano` (a aprovação): os vencimentos escolhidos na venda. No Faturar manual, quem fatura escolhe as parcelas.
+ */
+export async function faturarOrcamento(p: { empresaId: string; usuarioId: string; orcamentoId: string; parcelamento?: ParcelamentoFaturar | null; parcial?: PedidoParcial | null; usarPlano?: boolean }): Promise<ResultadoFaturar> {
   const orc = await prisma.orcamento.findFirst({ where: { id: p.orcamentoId, empresaId: p.empresaId }, select: SELECT_ORC });
   if (!orc) return { tipo: "nao-encontrado" };
   const fatura = faturaDoOrcamento(orc);
@@ -174,8 +230,8 @@ export async function faturarOrcamento(p: { empresaId: string; usuarioId: string
   if (!fatura.linhas.length || fatura.valorLiquido <= 0) return { tipo: "vazio", erro: "Nada a faturar: o orçamento não tem itens com valor." };
   return criarFatura({
     empresaId: p.empresaId, usuarioId: p.usuarioId, clienteId: orc.clienteId, vendedorId: orc.vendedorId, diaFaturamento: orc.cliente.diaFaturamento,
-    descricao: `Orçamento ${orc.codigo} — ${orc.nome}`.slice(0, 300), fatura, origem: { orcamentoId: orc.id }, pcNumero: orc.pedidoCliente?.numero ?? null,
-    parcelamento: p.parcelamento, parcial: p.parcial,
+    descricao: `${orc.dataVenda ? "Venda" : "Orçamento"} ${orc.codigo} — ${orc.nome}`.slice(0, 300), fatura, origem: { orcamentoId: orc.id }, pcNumero: orc.pedidoCliente?.numero ?? null,
+    parcelamento: p.parcelamento, parcial: p.parcial, classificacao: classificacaoDaConta(orc), plano: p.usarPlano && !p.parcial ? lerPlano(orc.parcelasPlano) : null,
     registrar: (tx, _numero, detalhe) => registrarEvento({ empresaId: p.empresaId, orcamentoId: orc.id, tipo: "FATURADO", detalhe, usuarioId: p.usuarioId }, tx),
   });
 }
@@ -184,7 +240,7 @@ export async function faturarOrcamento(p: { empresaId: string; usuarioId: string
 export async function faturarOs(p: { empresaId: string; usuarioId: string; osId: string; parcelamento?: ParcelamentoFaturar | null; parcial?: PedidoParcial | null }): Promise<ResultadoFaturar> {
   const os = await prisma.ordemServico.findFirst({
     where: { id: p.osId, empresaId: p.empresaId },
-    select: { id: true, numero: true, status: true, contratoId: true, emGarantia: true, clienteId: true, descricao: true, vendedorId: true, orcamentoOrigem: { select: { vendedorId: true } }, cliente: { select: { diaFaturamento: true } }, pedidoCliente: { select: { numero: true } } },
+    select: { id: true, numero: true, status: true, contratoId: true, emGarantia: true, clienteId: true, descricao: true, vendedorId: true, orcamentoOrigem: { select: { vendedorId: true, dataVenda: true, categoriaId: true, centroCustoId: true, contaBancariaId: true, formaPagamento: true, observacaoPagamento: true } }, cliente: { select: { diaFaturamento: true } }, pedidoCliente: { select: { numero: true } } },
   });
   if (!os) return { tipo: "nao-encontrado" };
   const { itens, adicionais } = await itensFaturaveisDaOs(os.id);
@@ -209,7 +265,7 @@ export async function faturarOs(p: { empresaId: string; usuarioId: string; osId:
   return criarFatura({
     empresaId: p.empresaId, usuarioId: p.usuarioId, clienteId: os.clienteId, vendedorId: os.vendedorId ?? os.orcamentoOrigem?.vendedorId ?? null, diaFaturamento: os.cliente.diaFaturamento,
     descricao: `${rotuloDaOs(os.numero)}${titulo ? ` — ${titulo}` : ""}`.slice(0, 300), fatura, origem: { osId: os.id }, pcNumero: os.pedidoCliente?.numero ?? null,
-    parcelamento: p.parcelamento, parcial: p.parcial,
+    parcelamento: p.parcelamento, parcial: p.parcial, classificacao: os.orcamentoOrigem ? classificacaoDaConta(os.orcamentoOrigem) : undefined,
     registrar: (tx, _numero, detalhe) => tx.osHistorico.create({
       data: { ordemServicoId: os.id, usuarioId: p.usuarioId, acao: "OS faturada", detalhes: detalhe },
     }),

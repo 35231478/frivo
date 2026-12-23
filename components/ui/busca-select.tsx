@@ -8,6 +8,8 @@ import { Search, X, ChevronDown, Plus } from "lucide-react";
 export interface OpcaoBusca {
   value: string;
   label: string;
+  /** Outro texto que acha a opção e não aparece (ex.: o CNAE só com os números) */
+  busca?: string;
   /** Marcado como inativo (fica na lista porque é o valor atual do registro) */
   inativo?: boolean;
   /** Texto do `title` (o rótulo inteiro quando a linha é cortada) */
@@ -42,6 +44,8 @@ interface BuscaSelectProps {
   atributos?: Record<string, string | boolean | undefined>;
   id?: string;
   nome?: string;
+  /** Algo dentro do campo, antes do × (o raio da sugestão, a seta que traz a sugestão de volta) */
+  selo?: ReactNode;
 }
 
 /** Quantas opções a lista desenha de uma vez (o resto espera a busca apertar) */
@@ -64,7 +68,7 @@ const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLo
  */
 export function BuscaSelect({
   value, onChange, options, placeholder = "Selecione…", className, disabled,
-  rotulo, acao, atributos, id, nome,
+  rotulo, acao, atributos, id, nome, selo,
 }: BuscaSelectProps) {
   const [aberto, setAberto] = useState(false);
   const [query, setQuery] = useState("");
@@ -89,7 +93,7 @@ export function BuscaSelect({
 
   const selecionada = options.find((o) => o.value === value);
   const q = semAcento(query.trim());
-  const filtradas = q ? options.filter((o) => semAcento(o.label).includes(q)) : options;
+  const filtradas = q ? options.filter((o) => semAcento(o.busca ? `${o.label} ${o.busca}` : o.label).includes(q)) : options;
   const visiveis = filtradas.slice(0, TETO);
   const escondidas = filtradas.length - visiveis.length;
 
@@ -147,6 +151,7 @@ export function BuscaSelect({
           {selecionada ? <ComIcone o={selecionada} /> : placeholder}
         </span>
         <span className="flex items-center gap-1 shrink-0">
+          {selo}
           {value && !disabled && (
             <span role="button" tabIndex={-1} aria-label="Limpar" data-limpar-busca
               className="p-0.5 -m-0.5 rounded text-ink-subtle hover:text-ink"

@@ -22,10 +22,14 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import {
   SEM_PERMISSAO_PERDAS, abrirPdfBoleto, conferirBoletoNoBanco, hrefRecibo, useAcoesContaReceber, type Categoria, type ContaAcoes,
 } from "@/components/financeiro/conta-receber-acoes";
+import { NfeDaOrigem } from "@/components/fiscal/emitir-nfe";
 import { Bloco, Campo, PainelDetalhe, QuadroValores, Recolhivel, Subtitulo, TabelaMovimentos, ValorGrande, type LinhaMovimento } from "@/components/financeiro/detalhe/painel-detalhe";
+import { AvisoMesFechado } from "@/components/financeiro/detalhe/aviso-mes-fechado";
 import { EditorInline } from "@/components/financeiro/detalhe/editor-inline";
+import { TabelaCategorias } from "@/components/financeiro/detalhe/tabela-categorias";
+import { InformacoesDoLancamento, RateioDoLancamento, type DadosDoLancamento } from "@/components/financeiro/detalhe/blocos-informar";
 import { cn, formatarData, formatarDataHora, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
-import { statusVisualReceber } from "@/lib/financeiro-status";
+import { situacaoNaTela, statusVisualReceber, textoVencida } from "@/lib/financeiro-status";
 import { LABEL_STATUS_NOTA, type StatusNota } from "@/lib/nfse/nota";
 import {
   hrefContrato, hrefFatura, hrefObra, hrefOrcamento, hrefOs, ROTULO_EVENTO_CR, ROTULO_ORIGEM, type OrigemConta,
@@ -33,8 +37,8 @@ import {
 import { ROTULO_BOLETO } from "@/lib/financeiro/boleto-situacao";
 import type { Detalhamento } from "@/lib/financeiro/retencoes";
 import { ORIGEM_RECEBIMENTO, motivoNaoEstornar } from "@/lib/financeiro/perda-estorno";
-import { rotuloNoConjunto } from "@/lib/financeiro/parcelas";
-import { rotuloCategorias, temRateio, type LinhaRateioView } from "@/lib/financeiro/rateio";
+import { numeroNoConjunto, rotuloNoConjunto } from "@/lib/financeiro/parcelas";
+import { temRateio, type LinhaRateioView } from "@/lib/financeiro/rateio";
 import type { FaturamentoOrigem } from "@/lib/faturamento/fatura";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { hrefAnexoReceber, type AnexoReceberView } from "@/lib/financeiro/anexos-receber";
@@ -94,9 +98,11 @@ export interface DetalheConta {
   clienteId?: string; whatsapp?: string | null; email?: string | null; notificacaoEnviadaEm?: string | null;
   centroCustoId?: string | null; contaBancariaId?: string | null;
   boletoEmitidoEm?: string | null; boletoVencimento?: string | null; boletoLinhaDigitavel?: string | null; boletoCodigoBarras?: string | null; boletoPixCopiaECola?: string | null;
-  boletoBanco?: string | null;
+  boletoBanco?: string | null; descontoAntecipado?: number | null; lembreteDiasAntes?: number | null;
   valorPerda?: number | null; recorrenciaId?: string | null; recorrenciaProximas?: number; recorrente?: boolean;
   projetoId?: string | null; projetoMedicaoId?: string | null; projetoMedicaoNumero?: number | null; projetoRetencao?: boolean | null;
+  /** "AAAA-MM": o mês fechado em que a conta conta na competência */
+  mesFechado?: string | null;
   contexto?: { interAtivo: boolean; remetente: { empresa: string; pix: string | null; emailAtivo?: boolean } | null; contaPadraoId: string | null };
 }
 
@@ -107,7 +113,7 @@ export function acoesDoDetalhe(d: DetalheConta): ContaAcoes {
     dataVencimento: d.dataVencimento, status: d.status, banco: d.banco,
     clienteId: d.clienteId ?? d.cliente.id, clienteNome: d.cliente.nome, whatsapp: d.whatsapp ?? null, email: d.email ?? null,
     notificacaoEnviadaEm: d.notificacaoEnviadaEm ?? null, formaPagamento: d.formaPagamento, observacao: d.observacao,
-    centroCustoId: d.centroCustoId ?? null, contaBancariaId: d.contaBancariaId ?? null,
+    centroCustoId: d.centroCustoId ?? null, centroCustoNome: d.centroCusto?.nome ?? null, contaBancariaId: d.contaBancariaId ?? null,
     dataCompetencia: d.dataCompetencia ?? null, codigoReferencia: d.codigoReferencia ?? null, nsu: d.nsu ?? null, previsaoRecebimento: d.previsaoRecebimento ?? null,
     medicaoId: d.medicaoId ?? d.medicao?.id ?? null, orcamentoId: d.orcamentoId ?? d.orcamento?.id ?? null, contratoId: d.contratoId ?? d.contrato?.id ?? null,
     medicaoNumero: d.medicao?.numero ?? null, orcamentoCodigo: d.orcamento?.codigo ?? null, contratoNumero: d.contrato?.numero ?? null, medicaoAvulsa: d.medicao?.avulsa ?? null,
@@ -117,7 +123,7 @@ export function acoesDoDetalhe(d: DetalheConta): ContaAcoes {
     interAtivo: d.contexto?.interAtivo ?? false, remetente: d.contexto?.remetente ?? undefined, contaPadraoId: d.contexto?.contaPadraoId ?? null,
     boletoStatus: d.boleto?.status ?? null, boletoEmitidoEm: d.boletoEmitidoEm ?? d.boleto?.emitidoEm ?? null, boletoVencimento: d.boletoVencimento ?? d.boleto?.vencimento ?? null,
     boletoLinhaDigitavel: d.boletoLinhaDigitavel ?? d.boleto?.linhaDigitavel ?? null, boletoCodigoBarras: d.boletoCodigoBarras ?? null, boletoPixCopiaECola: d.boletoPixCopiaECola ?? null,
-    boletoBanco: d.boletoBanco ?? d.boleto?.banco ?? null,
+    boletoBanco: d.boletoBanco ?? d.boleto?.banco ?? null, descontoAntecipado: d.descontoAntecipado ?? null,
     valorRecebido: d.valorRecebido ?? 0,
     lancamentoId: d.lancamentoId ?? null, lancamentoNumero: d.lancamento?.numero ?? null, parcelaNumero: d.parcelaNumero ?? null, parcelaTotal: d.parcelaTotal ?? null,
     recorrenciaId: d.recorrenciaId ?? null, recorrenciaNumero: d.recorrenciaNumero ?? null, recorrenciaTotal: d.recorrenciaTotal ?? null, recorrenciaProximas: d.recorrenciaProximas ?? 0,
@@ -126,6 +132,19 @@ export function acoesDoDetalhe(d: DetalheConta): ContaAcoes {
     renegociacao: !!d.renegociacao, renegociadaEmNumero: d.renegociadaEm?.numero ?? null,
     rateio: temRateio(d.rateio) ? d.rateio! : null,
     valorBruto: d.valorBruto ?? null,
+  };
+}
+
+/** A categoria como os detalhes mostram: a do cadastro, a de antes do cadastro ou o traço */
+const nomeDaCategoria = (d: DetalheConta) => (d.categoriaFinanceira ? `${d.categoriaFinanceira.nome}${d.categoriaFinanceira.ativo ? "" : " (inativa)"}` : d.categoria ? `${d.categoria} (sem cadastro)` : "—");
+/** Os blocos do "Informar recebimento" */
+function dadosDoLancamento(d: DetalheConta, podeEditar: boolean): DadosDoLancamento {
+  return {
+    tipo: "receita", id: d.id, pessoa: d.cliente.nome, codigoReferencia: d.codigoReferencia ?? null, competencia: d.dataCompetencia ?? null,
+    categoriaId: d.categoriaId ?? null, categoria: nomeDaCategoria(d),
+    centroCustoId: d.centroCustoId ?? d.centroCusto?.id ?? null, centroCusto: d.centroCusto ? `${d.centroCusto.nome}${d.centroCusto.ativo ? "" : " (inativo)"}` : null,
+    recorrente: !!(d.recorrente || d.recorrenciaNumero), vencimento: d.dataVencimento, parcela: numeroNoConjunto(d),
+    descricao: d.descricao, valor: d.valor, rateio: d.rateio ?? null, podeLapis: podeEditar && d.status !== "PARCELADO",
   };
 }
 
@@ -145,12 +164,14 @@ const ROT = ROTULOS_LANCAMENTO.receita;
 const ABERTAS = new Set(["PREVISTO", "A_RECEBER", "ATRASADO"]);
 const forma = (f: string | null | undefined) => (f ? LABELS_FORMA_PAGAMENTO[f] ?? f : "—");
 const data = (d: string | null | undefined) => (d ? formatarData(d) : "—");
+/** "venceu há 3 dias · o que falta receber" */
+const juntar = (...t: (string | false | null)[]) => t.filter(Boolean).join(" · ") || undefined;
 /** Os botões "Ações ▾" e "Outras ações ▾" (gatilho do menu) */
 const GATILHO = "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-sm font-semibold text-acento bg-acento-claro hover:bg-acento-claro/70 whitespace-nowrap";
 const GATILHO_RODAPE = "inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-semibold bg-white border border-surface-border text-ink hover:bg-surface-alt whitespace-nowrap";
 const BOTAO_SECAO = "inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold text-white bg-acento hover:bg-acento-hover";
 
-type Secao = "observacoes" | "anexos" | "categorias" | "parcelas" | "renegociacao" | "faturas" | "itens" | "documentos" | "historico";
+type Secao = "observacoes" | "anexos" | "categorias" | "parcelas" | "renegociacao" | "faturas" | "itens" | "documentos" | "historico" | "nfe";
 
 /**
  * "Detalhes da receita" / "Detalhes da parcela 2/3" — o painel de Contas a receber no desenho do Conta Azul
@@ -208,10 +229,17 @@ export function DetalheContaReceber({ id, onFechar, onAbrirConta, contaDaLista, 
   const listaCategorias = (categorias ?? (cad.itens as unknown as Categoria[]));
 
   // A linha da lista não traz a retenção na fonte: vem do detalhe (trava o valor no Editar)
-  const conta: ContaAcoes | null = d ? (contaDaLista && contaDaLista.id === d.id ? { ...contaDaLista, valorBruto: d.valorBruto ?? null } : acoesDoDetalhe(d)) : null;
+  const conta: ContaAcoes | null = d ? (contaDaLista && contaDaLista.id === d.id ? { ...contaDaLista, valorBruto: d.valorBruto ?? null, centroCustoNome: d.centroCusto?.nome ?? null } : acoesDoDetalhe(d)) : null;
   const alterada = useCallback(() => { recarregar(); onAlterada?.(); }, [recarregar, onAlterada]);
   const controle = painel !== undefined && onAbrirPainel && onFecharPainel ? { atual: painel, abrir: onAbrirPainel, fechar: onFecharPainel } : undefined;
-  const acoes = useAcoesContaReceber({ conta: conta ?? CONTA_VAZIA, categorias: listaCategorias, onAlterada: alterada, painel: controle });
+  const lancamento = d ? dadosDoLancamento(d, podeEditar) : null;
+  const acoes = useAcoesContaReceber({
+    conta: conta ?? CONTA_VAZIA, categorias: listaCategorias, onAlterada: alterada, painel: controle,
+    blocosInformar: lancamento ? {
+      antes: <InformacoesDoLancamento d={lancamento} categorias={listaCategorias as unknown as ItemCadastro[]} onGravado={() => { alterada(); router.refresh(); }} />,
+      depois: <RateioDoLancamento d={lancamento} />,
+    } : undefined,
+  });
 
   const titulo = d ? tituloDoDetalhe("receita", d) : ROT.titulo;
   return (
@@ -222,6 +250,7 @@ export function DetalheContaReceber({ id, onFechar, onAbrirConta, contaDaLista, 
       )}>
       {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-detalhe>{erro}</p>}
       {!d && !erro && <p className="flex items-center gap-2 text-sm text-ink-muted" data-carregando-detalhe><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>}
+      {d && <AvisoMesFechado mes={d.mesFechado} />}
       {d && conta && (
         <Corpo d={d} conta={conta} acoes={acoes} podeEditar={podeEditar} temNfse={temNfse} categorias={listaCategorias}
           onAbrirConta={onAbrirConta} recarregar={() => { recarregar(); router.refresh(); onAlterada?.(); }} registrarAbrirSecao={(f) => { abrirSecaoRef.current = f; }} />
@@ -328,6 +357,7 @@ function Corpo({ d, conta, acoes, podeEditar, temNfse, categorias, onAbrirConta,
 }) {
   const { regras, abrir } = acoes;
   const ehParcela = !!d.lancamentoId;
+  const podeNfe = usePermissoes().pode("financeiro", "emitirNfe") && !ehParcela && d.status !== "CANCELADO";
   const [abertas, setAbertas] = useState<Set<Secao>>(new Set());
   const [editandoObs, setEditandoObs] = useState(false);
   const [gerindoAnexos, setGerindoAnexos] = useState(false);
@@ -360,7 +390,7 @@ function Corpo({ d, conta, acoes, podeEditar, temNfse, categorias, onAbrirConta,
   const [catRascunho, setCatRascunho] = useState("");
   const [centroRascunho, setCentroRascunho] = useState("");
   const [descRascunho, setDescRascunho] = useState("");
-  const nomeCategoria = d.categoriaFinanceira ? `${d.categoriaFinanceira.nome}${d.categoriaFinanceira.ativo ? "" : " (inativa)"}` : d.categoria ? `${d.categoria} (sem cadastro)` : "—";
+  const nomeCategoria = nomeDaCategoria(d);
   const centrosRateio = comRateio ? [...new Set(d.rateio!.flatMap((l) => l.centros.map((c) => c.nome ?? c.centroCustoId)))] : [];
   const nomeCentro = comRateio
     ? (centrosRateio.length === 0 ? "—" : centrosRateio.length === 1 ? centrosRateio[0] : `${centrosRateio.length} informados`)
@@ -391,7 +421,7 @@ function Corpo({ d, conta, acoes, podeEditar, temNfse, categorias, onAbrirConta,
       onSalvar={podeLapis ? () => gravar({ descricao: descRascunho.trim() }, "Descrição alterada.") : undefined}
       campo={<Input value={descRascunho} onChange={(e) => setDescRascunho(e.target.value)} maxLength={500} aria-label="Descrição" autoFocus data-input-descricao />} />
   );
-  const cliente = <Link href={`/clientes/${d.cliente.id}`} className="text-acento hover:underline" data-link-cliente>{d.cliente.nome}</Link>;
+  const cliente = d.cliente.id ? <Link href={`/clientes/${d.cliente.id}`} className="text-acento hover:underline" data-link-cliente>{d.cliente.nome}</Link> : d.cliente.nome;
 
   const quadro = useMemo(() => {
     if (d.status === "PARCELADO") {
@@ -504,7 +534,7 @@ function Corpo({ d, conta, acoes, podeEditar, temNfse, categorias, onAbrirConta,
 
       <div ref={(el) => { refs.current.categorias = el; }}>
         <Recolhivel titulo="Informações de categoria e centro de custo" aberto={abertas.has("categorias")} onAlternar={() => alternar("categorias")} dados={{ "data-secao": "categorias" }}>
-          <TabelaCategorias d={d} nomeCategoria={nomeCategoria} />
+          <TabelaCategorias rateio={d.rateio} nomeCategoria={nomeCategoria} nomeCentro={d.centroCusto?.nome ?? null} valor={d.valor} />
         </Recolhivel>
       </div>
 
@@ -540,6 +570,12 @@ function Corpo({ d, conta, acoes, podeEditar, temNfse, categorias, onAbrirConta,
       {(d.boleto || d.notas.length > 0) && (
         <Recolhivel titulo="Boleto e notas fiscais" aberto={abertas.has("documentos")} onAlternar={() => alternar("documentos")} dados={{ "data-secao": "documentos" }}>
           <Documentos d={d} temNfse={temNfse} onAlterada={recarregar} />
+        </Recolhivel>
+      )}
+      {/* A NF-e de produto sai daqui (saiu do menu da linha): só a receita original, a parcela sai pelo lançamento */}
+      {podeNfe && (
+        <Recolhivel titulo="NF-e de produto" aberto={abertas.has("nfe")} onAlternar={() => alternar("nfe")} dados={{ "data-secao": "nfe" }}>
+          {abertas.has("nfe") && <NfeDaOrigem origem={{ tipo: "RECEITA", id: d.id }} />}
         </Recolhivel>
       )}
       <Recolhivel titulo="Histórico" aberto={abertas.has("historico")} onAlternar={() => alternar("historico")} dados={{ "data-secao": "historico" }}>
@@ -616,7 +652,7 @@ function Avisos({ d, onAbrirConta }: { d: DetalheConta; onAbrirConta: (id: strin
 
 function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirConta: (id: string) => void): LinhaMovimento[] {
   const { regras, abrir, reabrir, abrirBoleto, baixarPdfBoleto, conferirNoBanco } = acoes;
-  const sv = statusVisualReceber(d.status, d.dataVencimento);
+  const sv = situacaoNaTela(statusVisualReceber(d.status, d.dataVencimento));
   const nomeConta = d.contaBancaria ? `${d.contaBancaria.nome}${d.contaBancaria.ativo ? "" : " (inativa)"}` : d.banco ?? "—";
   const temBoleto = !!d.boleto && d.boleto.status !== "CANCELADO";
   // O ícone do boleto (como no Conta Azul): abre a cobrança (linha digitável, PDF, enviar, conferir)
@@ -636,10 +672,10 @@ function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirCont
   // O lançamento parcelado: uma linha por parcela (o dinheiro e as ações estão nelas)
   if (d.status === "PARCELADO") {
     for (const p of d.parcelas ?? []) {
-      const svp = statusVisualReceber(p.status, p.dataVencimento);
+      const svp = situacaoNaTela(statusVisualReceber(p.status, p.dataVencimento));
       linhas.push({
         id: `parcela-${p.id}`, vencimento: data(p.dataVencimento), forma: forma(d.formaPagamento), conta: nomeConta,
-        valor: p.valor, juros: 0, desconto: 0, situacao: { rotulo: svp.label, classe: svp.classe, detalhe: `Parcela ${rotuloNoConjunto(p.parcelaNumero, p.parcelaTotal)}` },
+        valor: p.valor, juros: 0, desconto: 0, situacao: { rotulo: svp.label, classe: svp.classe, detalhe: juntar(`Parcela ${rotuloNoConjunto(p.parcelaNumero, p.parcelaTotal)}`, textoVencida(svp)) },
         dados: { "data-linha-parcela": p.id },
         acoes: menu(`parcela-${p.id}`, (f) => (
           <ItemMenu icone={Eye} onClick={() => { f(); onAbrirConta(p.id); }} id="ver-parcela">Ver detalhes da parcela</ItemMenu>
@@ -692,7 +728,7 @@ function useLinhas(d: DetalheConta, conta: ContaAcoes, acoes: Acoes, onAbrirCont
     const emitido = regras.boletoEmitido;
     linhas.push({
       id: "em-aberto", vencimento: data(d.dataVencimento), forma: forma(d.formaPagamento), conta: nomeConta, valor: d.saldo ?? d.valor, juros: 0, desconto: 0,
-      situacao: { rotulo: sv.label, classe: sv.classe, detalhe: (d.valorRecebido ?? 0) > 0 ? "o que falta receber" : undefined },
+      situacao: { rotulo: sv.label, classe: sv.classe, detalhe: juntar(textoVencida(sv), (d.valorRecebido ?? 0) > 0 && "o que falta receber") },
       boleto: emitido ? icone : null, dados: { "data-linha-aberta": "" },
       acoes: menu("em-aberto", (f) => (
         <>
@@ -771,43 +807,11 @@ function FormObservacao({ inicial, onSalvar, onCancelar }: { inicial: string; on
   );
 }
 
-/** "Informações de categoria e centro de custo": o rateio (ou a categoria e o centro únicos) */
-function TabelaCategorias({ d, nomeCategoria }: { d: DetalheConta; nomeCategoria: string }) {
-  const pct = (v: number) => `${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %`;
-  const linhas = temRateio(d.rateio)
-    ? d.rateio!.flatMap((l) => (l.centros.length ? l.centros.map((c, i) => ({
-      chave: `${l.categoriaId}-${c.centroCustoId}`, categoria: i === 0 ? l.categoriaNome ?? "—" : "", centro: c.nome ?? "—",
-      percentual: l.centros.length > 1 ? c.percentual : l.percentual, valor: c.valor, categoriaId: l.categoriaId,
-    })) : [{ chave: l.categoriaId, categoria: l.categoriaNome ?? "—", centro: "—", percentual: l.percentual, valor: l.valor, categoriaId: l.categoriaId }]))
-    : [{ chave: "unica", categoria: nomeCategoria, centro: d.centroCusto?.nome ?? "—", percentual: 100, valor: d.valor, categoriaId: "unica" }];
-  return (
-    <div className="overflow-x-auto" data-detalhe-rateio>
-      <table className="w-full text-sm">
-        <thead><tr className="text-left text-xs text-ink-muted">
-          <th className="py-1.5 pr-3 font-semibold">Categoria</th><th className="py-1.5 pr-3 font-semibold">Centro de custo</th>
-          <th className="py-1.5 pr-3 font-semibold text-right">%</th><th className="py-1.5 font-semibold text-right">Valor</th>
-        </tr></thead>
-        <tbody className="divide-y divide-surface-linha">
-          {linhas.map((l) => (
-            <tr key={l.chave} data-linha-rateio-detalhe={l.categoriaId}>
-              <td className="py-2 pr-3 text-ink">{l.categoria}</td>
-              <td className="py-2 pr-3 text-ink-muted">{l.centro}</td>
-              <td className="py-2 pr-3 text-right tabular-nums text-ink-muted">{pct(l.percentual)}</td>
-              <td className="py-2 text-right tabular-nums text-ink">{formatarMoeda(l.valor)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {temRateio(d.rateio) && <p className="text-xs text-ink-muted mt-2">{rotuloCategorias(d.rateio!.length)} no rateio. Mude no Editar.</p>}
-    </div>
-  );
-}
-
 function ListaParcelas({ d, onAbrirConta }: { d: DetalheConta; onAbrirConta: (id: string) => void }) {
   return (
     <ul className="divide-y divide-surface-border text-sm border border-surface-border rounded-lg" data-detalhe-parcelas>
       {d.parcelas!.map((p) => {
-        const svp = statusVisualReceber(p.status, p.dataVencimento);
+        const svp = situacaoNaTela(statusVisualReceber(p.status, p.dataVencimento));
         const atual = p.id === d.id;
         const linha = (
           <>

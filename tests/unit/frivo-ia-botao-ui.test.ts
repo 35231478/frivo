@@ -33,11 +33,15 @@ const montar = async () => {
 const botao = () => document.querySelector<HTMLButtonElement>('[data-acao="abrir-frivo-ia"]');
 const abrir = async () => {
   await act(async () => { botao()!.click(); });
-  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  // A conversa só baixa quando o painel abre: espera ela chegar
+  await vi.waitFor(async () => {
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(document.querySelector("[data-conversa-carregando]")).toBeNull();
+  }, { timeout: 30_000 });
 };
 
 describe("o ícone do Frivo IA no topo", () => {
-  it("é um ícone só, com o tooltip Frivo IA, no lugar onde foi posto (não flutua) e sem consultar nada antes do clique", async () => {
+  it("é um ícone só, com o tooltip Frivo IA, no lugar onde foi posto (não flutua) e sem alerta aberto, nenhuma contagem", async () => {
     await montar();
     const b = botao()!;
     expect(b).toBeTruthy();
@@ -46,7 +50,8 @@ describe("o ícone do Frivo IA no topo", () => {
     expect(b.getAttribute("aria-label")).toBe("Frivo IA");
     expect(b.textContent).toBe("");
     expect(b.className).not.toMatch(/\bfixed\b|bottom-|shadow|rounded-full|gradient|animate-/);
-    expect((globalThis as any).fetch).not.toHaveBeenCalled();
+    // Antes do clique, só a contagem dos alertas; a conversa e o modelo não são consultados
+    expect((globalThis as any).fetch.mock.calls.map((c: any[]) => c[0])).toEqual(["/api/ia/alertas"]);
   });
 
   it("o clique abre o mesmo painel", async () => {

@@ -1,4 +1,3 @@
-import { Pencil } from "lucide-react";
 import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/components/acoes-massa/selecao";
 import { comEscopo, filtroOrcamentos, filtroOrdens } from "@/lib/escopo/proprios";
 import { indicadorVistorias } from "@/lib/orcamentos/pendencia-server";
@@ -8,7 +7,7 @@ import { temAcaoMassa } from "@/lib/acoes-massa/acoes";
 import type { Metadata } from "next";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
-import { CARDS_PERIODO_ORCAMENTOS, condCardPeriodoOrcamentos, condPeriodoCriacao, whereListaOrcamentos } from "@/lib/listas/filtros";
+import { CARDS_PERIODO_ORCAMENTOS, condCardPeriodoOrcamentos, condNegociacao, condPeriodoOrcamentos, whereListaOrcamentos } from "@/lib/listas/filtros";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { FaixaOrcamentos, VerTodoPeriodo, type ResumoOrcamentos } from "@/components/orcamento/orcamentos-periodo";
@@ -16,11 +15,16 @@ import { PainelTotaisOrcamentos } from "@/components/orcamento/painel-totais-orc
 import { cn, formatarData, formatarMoeda, LABELS_TIPO_ORCAMENTO, CLASSE_TIPO_ORCAMENTO } from "@/lib/utils";
 import { tiposDaListaOrcamentos } from "@/lib/orcamentos/tipos-lista-server";
 import { FILTRO_VENCENDO, dataDaEtapa, etapaCiclo } from "@/lib/orcamentos/ciclo";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
 import { pode } from "@/lib/permissoes";
+import { AvatarCliente } from "@/components/ui/avatar-cliente";
+import { notasDosOrcamentos, type NotaDaLinha } from "@/lib/orcamentos/notas-lista-server";
+import { temModulo } from "@/lib/modulos/servidor";
 import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
 import Link from "next/link";
 import { TopoListaOrcamentos } from "@/components/orcamento/topo-lista-orcamentos";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { BarraDaLista } from "@/components/listagem/filtros-lista";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { Dica } from "@/components/ui/dica";
@@ -31,6 +35,7 @@ import { ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS } from "@/lib/listas/ordenaca
 import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { pedidoDosOrcamentos, resumoOrcamentosAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
+import { AcoesDaNegociacao } from "@/components/orcamento/linha-da-lista";
 import { AcaoMassaPedido } from "@/components/pedido-cliente/acao-massa-pedido";
 import { opcoesDeClientes } from "@/lib/clientes/opcoes";
 import { condListaAFaturar } from "@/lib/financeiro/a-faturar";
@@ -38,6 +43,25 @@ import { condListaAFaturar } from "@/lib/financeiro/a-faturar";
 export const metadata: Metadata = { title: "Orçamentos" };
 
 const AJUDA = "Cancelar não exclui nada, e o orçamento pode ser reaberto. Aprovado vira OS ou contrato em Gerar OS ou Gerar contrato.";
+
+/** O que a linha é, embaixo do nome do cliente (como no Conta Azul) */
+const EtiquetaNegociacao = ({ venda }: { venda: boolean }) => (
+  <span className={cn("shrink-0 rounded-full px-2 text-[11px] font-medium leading-4", venda ? "bg-primary-50 text-primary-700" : "bg-surface-alt text-ink-muted")} data-etiqueta-negociacao={venda ? "venda" : "orcamento"}>
+    {venda ? "Venda" : "Orçamento"}
+  </span>
+);
+
+/** As notas autorizadas ou, com produtos e sem NF-e, o atalho para emitir. As duas abrem a aba Cobrança */
+function NotaDaLinhaOrcamento({ orcamentoId, notas, podeEmitir }: { orcamentoId: string; notas: NotaDaLinha[]; podeEmitir: boolean }) {
+  const emitir = podeEmitir && !notas.some((n) => n.rotulo.startsWith("NF-e"));
+  if (!notas.length && !emitir) return <span className="text-ink-muted">—</span>;
+  return (
+    <Link prefetch={false} href={`/orcamentos/${orcamentoId}?aba=cobranca`} className="text-primary-600 hover:underline" data-nota-orcamento
+      title={notas.map((n) => `${n.rotulo}${n.teste ? " (homologação, sem valor fiscal)" : ""}`).join(", ") || undefined}>
+      {notas.length ? <>{notas[0].rotulo}{notas.length > 1 && ` +${notas.length - 1}`}{notas[0].teste && <span className="text-ink-muted"> teste</span>}</> : "Emitir NF-e"}
+    </Link>
+  );
+}
 
 export default async function OrcamentosPage({
   searchParams,
@@ -55,7 +79,7 @@ export default async function OrcamentosPage({
   const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_ORCAMENTOS), ORDEM_ORCAMENTOS, ORDEM_PADRAO_ORCAMENTOS) as Prisma.OrcamentoOrderByWithRelationInput[];
 
   const agora = new Date();
-  // Período (padrão da casa) pela DATA DE CRIAÇÃO: mês com ‹ ›, intervalo ou todo o período — na URL.
+  // Período (padrão da casa) pela DATA do orçamento ou da venda: mês com ‹ ›, intervalo ou todo o período — na URL.
   // As datas antigas do painel (dataInicio/dataFim) viraram o período.
   const periodo = lerPeriodo(sp, agora, { permitirTodos: true });
   // "Vencendo" (painel de pendências): o prazo do aviso "vence em X dias" da empresa
@@ -66,10 +90,10 @@ export default async function OrcamentosPage({
   const aFaturar = await condListaAFaturar(empresaId, sp, agora);
   const lista = comEscopo(whereListaOrcamentos(empresaId, sp, periodo, agora, diasVencendo ?? undefined), escopo);
   const where = aFaturar ? { AND: [lista, aFaturar] } : lista;
-  // Cards de funil: só o período (busca e demais filtros mexem só na lista)
-  const noPeriodo = condPeriodoCriacao(periodo);
+  // Cards de funil: o período, o tipo de negociação e o tipo de item (busca e demais filtros mexem só na lista)
+  const noPeriodo = condPeriodoOrcamentos(periodo);
   const soma = (c: string) => prisma.orcamento.aggregate({
-    where: { empresaId, AND: [noPeriodo ?? {}, condCardPeriodoOrcamentos(c, agora) ?? {}, escopo] as object[] },
+    where: { empresaId, AND: [noPeriodo ?? {}, ...condNegociacao(sp), condCardPeriodoOrcamentos(c, agora) ?? {}, escopo] as object[] },
     _sum: { totalGeral: true }, _count: true,
   });
 
@@ -92,7 +116,7 @@ export default async function OrcamentosPage({
     prisma.usuario.findMany({ where: { empresaId, orcamentosCriados: { some: {} } }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     // Parte 18e: chip "Marcadores" (a lista da empresa, a mesma da OS; o desativado ainda em uso continua) e
     // chip "Contratante" (só quem já é contratante de algum orçamento)
-    prisma.osMarcador.findMany({ where: { empresaId, OR: [{ ativo: true }, { vinculosOrcamento: { some: {} } }] }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.osMarcador.findMany({ where: { empresaId, OR: [{ ativo: true }, { vinculosOrcamento: { some: {} } }, { vinculosCliente: { some: {} } }] }, select: { id: true, nome: true, _count: { select: { vinculosOrcamento: true } } }, orderBy: { nome: "asc" } }),
     prisma.cliente.findMany({ where: { empresaId, orcamentosContratados: { some: {} } }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
     // CO-21: o filtro e a coluna Tipo só com alguma proposta de contrato na empresa
     tiposDaListaOrcamentos(empresaId),
@@ -107,14 +131,30 @@ export default async function OrcamentosPage({
     include: {
       cliente: { select: { id: true, nome: true, nomeFantasia: true, logo: true } },
       vendedor: { select: { nome: true } },
-      _count: { select: { ordensServico: true } },
+      // Colunas do Field (op04): Contratante, Marcadores e a OS, com o link
+      contratante: { select: { nome: true, nomeFantasia: true } },
+      marcadores: { select: { marcador: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } },
+      osGerada: { select: { id: true, numero: true } },
+      _count: { select: { produtos: true } },
+      ordensServico: { select: { ordemServico: { select: { id: true, numero: true } } }, orderBy: { ordemServico: { criadoEm: "asc" } } },
     },
     orderBy,
     ...janela(pagina, porPagina),
   }) : [];
   const pedidos = await pedidoDosOrcamentos(empresaId, orcamentos.map((o) => o.id));
-  // A faixa da tabela: o período (pela criação) e os contadores do funil do período
+  // Nota fiscal (como no Conta Azul): para quem vê o Financeiro, com o módulo ligado; "Emitir NF-e" só para quem emite
+  const u = session.user;
+  const verNotas = pode(u.permissoes, "financeiro", "visualizar", u.role) && (await temModulo(empresaId, "financeiro"));
+  const podeNfe = verNotas && pode(u.permissoes, "financeiro", "emitirNfe", u.role);
+  const notas = verNotas ? await notasDosOrcamentos(empresaId, orcamentos.map((o) => o.id)) : null;
+  // A faixa da lista: o período (pela data), Todos/Vendas/Orçamentos e os contadores do funil do período
   const faixa = <FaixaOrcamentos periodo={periodoTela(periodo)} resumo={resumo} resumoPedido={resumoPedido} />;
+  // A barra da seleção, sempre à vista no computador (no celular ela só aparece com algo marcado)
+  const extra = usaPedido ? <AcaoMassaPedido /> : null;
+  const barraSelecao = massa ? <BarraAcoesMassa lugar="tabela" extra={extra} /> : undefined;
+  const linhaDaAcao = (o: (typeof orcamentos)[number]) => ({
+    id: o.id, codigo: o.codigo, tokenPublico: o.tokenPublico, status: o.status, etapa: etapaCiclo(o, agora), venda: !!o.dataVenda, proposta: o.tipo !== "COMUM",
+  });
 
   return (
     <SelecaoMassaProvider entidade="orcamentos" idsPagina={orcamentos.map((o) => o.id)} total={total}>
@@ -128,6 +168,7 @@ export default async function OrcamentosPage({
           { param: "moeda", rotulo: "Moeda", opcoes: [...MOEDAS] },
           { param: "clienteId", rotulo: "Cliente", opcoes: opcoesDeClientes(clientes), busca: true },
           { param: "marcadorId", rotulo: "Marcadores", opcoes: marcadores.map((m) => ({ value: m.id, label: m.nome })), busca: true, vazio: "Nenhum marcador. Cadastre em Configurações › Marcadores." },
+          { param: "marcadorClienteId", rotulo: "Marcadores do cliente", opcoes: marcadores.map((m) => ({ value: m.id, label: m.nome })), busca: true, vazio: "Nenhum marcador. Cadastre em Configurações › Marcadores." },
           { param: "contratanteId", rotulo: "Contratante", opcoes: opcoesDeClientes(contratantes), busca: true, vazio: "Nenhum orçamento com contratante ainda." },
           { param: "criadoPorId", rotulo: "Criado por", opcoes: autores.map((a) => ({ value: a.id, label: a.nome })), busca: true },
         ]}
@@ -135,21 +176,22 @@ export default async function OrcamentosPage({
 
       <div className="card overflow-hidden">
         <ConteudoUrl>
+        <BarraDaLista esquerda={faixa} />
         {orcamentos.length === 0 ? (
           <>
-          <BarraDaLista esquerda={faixa} />
+          {barraSelecao && <BarraDaLista esquerda={barraSelecao} className="hidden md:flex" />}
           <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
             <p className="text-sm font-medium text-ink">{periodo.tipo === "todos" ? "Nenhum orçamento encontrado" : `Nenhum orçamento em ${periodo.tipo === "mes" ? periodo.rotulo.toLowerCase() : "o período"}`}</p>
             {busca && <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>}
             <LimparBuscaUrl />
             {periodo.tipo !== "todos" && <VerTodoPeriodo />}
-            {!busca && podeCriar && <AcaoVazio rotulo="Novo orçamento" href="/orcamentos/novo" />}
+            {!busca && podeCriar && <AcaoVazio rotulo={sp.negociacao === "VENDA" ? "Nova venda" : "Novo orçamento"} href={sp.negociacao === "VENDA" ? "/orcamentos/novo?venda=avulsa" : "/orcamentos/novo"} />}
           </div>
           </>
         ) : (
         <>
-        <BarraDaLista esquerda={faixa} className="md:hidden" />
         {/* Celular: um cartão por orçamento */}
+        <LugarBarraCartoes tela="orcamentos" className="md:hidden" />
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
           {orcamentos.map((o) => (
             <li key={o.id} data-cartao={o.id} className="flex items-start gap-3 px-4 py-3">
@@ -157,61 +199,91 @@ export default async function OrcamentosPage({
               <Link prefetch={false} href={`/orcamentos/${o.id}`} className="min-w-0 flex-1">
                 <p className="text-sm font-mono font-semibold text-primary-600">{o.codigo}</p>
                 <p className="text-sm text-ink font-medium truncate" title={o.nome} data-nome-orcamento>{o.nome}</p>
-                <p className="text-xs text-ink-muted truncate" title={o.cliente.nomeFantasia ?? o.cliente.nome}>{o.cliente.nomeFantasia ?? o.cliente.nome} · {formatarData(o.criadoEm)}{o.validadeEm && ` · válido até ${formatarData(o.validadeEm)}`}</p>
+                <p className="text-xs text-ink-muted truncate" title={nomeExibido(o.cliente)}>{o.dataVenda ? "Venda" : "Orçamento"} · {nomeExibido(o.cliente)} · {formatarData(o.dataOrcamento ?? o.criadoEm)}{o.validadeEm && ` · válido até ${formatarData(o.validadeEm)}`}</p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} />
                   <EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} />
                   <span className="text-sm font-semibold text-ink ml-auto tabular-nums">{formatarMoeda(Number(o.totalGeral))}</span>
                 </div>
               </Link>
+              <AcoesDaNegociacao linha={linhaDaAcao(o)} cartao />
             </li>
           ))}
         </ul>
         {/* Desktop: a tabela profissional (components/listagem/tabela-pro — colunas redimensionáveis, menu "Colunas", preferência por usuário) */}
         <div data-tabela-orcamentos>
           <TabelaProUrl
-            tela="orcamentos" padrao="criado" barra={faixa}
+            tela="orcamentos" padrao="data" dirPadrao="desc" barra={barraSelecao}
             colunas={[
               ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
-              { id: "codigo", titulo: "Código", largura: 120, ordenar: "codigo", obrigatoria: true, classe: "truncate" },
+              { id: "data", titulo: "Data", largura: 88, ordenar: "data", obrigatoria: true },
+              { id: "codigo", titulo: "Número", largura: 88, ordenar: "codigo", obrigatoria: true, classe: "truncate" },
+              // Na ordem do Field. Contratante e Marcadores: abertas só na empresa que usa (as duas seguem em "Colunas")
+              { id: "cliente", titulo: "Cliente", largura: 180, ordenar: "cliente", classe: "truncate" },
+              { id: "contratante", titulo: "Contratante", largura: 108, oculta: contratantes.length === 0, classe: "truncate" },
               { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, classe: "truncate" },
-              { id: "cliente", titulo: "Cliente", largura: 220, ordenar: "cliente", classe: "truncate" },
+              { id: "marcadores", titulo: "Marcadores", largura: 100, saiSemEspaco: 2, oculta: !marcadores.some((m) => m._count.vinculosOrcamento > 0), classe: "truncate" },
+              { id: "os", titulo: "OS", largura: 80, saiSemEspaco: 3, classe: "truncate" },
               ...(tipos.length ? [{ id: "tipo", titulo: "Tipo", largura: 128, oculta: true, classe: "truncate" }] : []),
               // COM-1: quem vendeu (escondida por padrão; liga em "Colunas")
               { id: "vendedor", titulo: "Vendedor", largura: 160, oculta: true, classe: "truncate" },
-              { id: "status", titulo: "Situação", largura: 196, ordenar: "status" },
-              { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, ordenar: "valor", obrigatoria: true },
-              { id: "validade", titulo: "Validade", largura: 92 },
-              { id: "os", titulo: "OS", alinhar: "centro", largura: 48, oculta: true },
-              { id: "criado", titulo: "Criado", largura: 92, ordenar: "criado" },
-              { id: "acoes", titulo: "Editar", fixa: true, largura: 52, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
+              // Mais larga só quando algum da página tem a etiqueta do pedido ao lado da situação
+              { id: "status", titulo: "Situação", largura: pedidos.size ? 196 : 124, ordenar: "status" },
+              { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 108, ordenar: "valor", obrigatoria: true },
+              ...(notas ? [{ id: "nota", titulo: "Nota fiscal", largura: 100, classe: "truncate" }] : []),
+              { id: "validade", titulo: "Validade", largura: 90, saiSemEspaco: 1 },
+              { id: "criado", titulo: "Criado", largura: 90, ordenar: "criado", oculta: true },
+              { id: "acoes", titulo: "Ações", fixa: true, largura: 124, alinhar: "direita", classe: "py-0.5" },
             ]}
             linhas={orcamentos.map((o) => {
-              const cliente = o.cliente.nomeFantasia ?? o.cliente.nome;
+              const cliente = nomeExibido(o.cliente);
+              const contratante = o.contratante ? nomeExibido(o.contratante) : "";
+              // A OS gerada pela aprovação primeiro; sem ela, as vinculadas
+              const ordens = [...new Map([...(o.osGerada ? [o.osGerada] : []), ...o.ordensServico.map((v) => v.ordemServico)].map((os) => [os.id, os])).values()];
               return {
                 id: o.id,
                 atributos: { "data-linha-orcamento": o.id }, href: `/orcamentos/${o.id}`,
-                titulos: { nome: o.nome, cliente },
+                titulos: { nome: o.nome, cliente, contratante, marcadores: o.marcadores.map((m) => m.marcador.nome).join(", "), os: ordens.map((os) => os.numero).join(", ") },
                 celulas: {
                   sel: massa ? <CheckboxLinha id={o.id} rotulo={o.codigo} /> : null,
+                  data: <span className={cn(PLANILHA.data, "text-ink")} data-data-orcamento>{formatarData(o.dataOrcamento ?? o.criadoEm)}</span>,
                   codigo: <Link prefetch={false} href={`/orcamentos/${o.id}`} title={o.codigo} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{o.codigo}</Link>,
                   // Uma linha só: o texto inteiro aparece no hover
                   nome: <span className={PLANILHA.nome} data-nome-orcamento>{o.nome}</span>,
-                  cliente: <span className="text-ink" data-cliente-orcamento>{cliente}</span>,
+                  cliente: (
+                    <span className="flex min-w-0 items-center gap-2 text-ink" data-cliente-orcamento>
+                      <AvatarCliente nome={cliente} logoUrl={o.cliente.logo} size={20} />
+                      <span className="flex min-w-0 flex-col items-start gap-0.5 leading-tight">
+                        <span className="max-w-full truncate">{cliente}</span>
+                        <EtiquetaNegociacao venda={!!o.dataVenda} />
+                      </span>
+                    </span>
+                  ),
+                  contratante: <span className="text-ink">{contratante || "—"}</span>,
+                  marcadores: o.marcadores.length ? (
+                    <span className="inline-flex items-center gap-1" data-marcadores-linha>
+                      {o.marcadores.map(({ marcador: m }) => (
+                        <span key={m.id} className="inline-flex items-center gap-1 rounded-full bg-surface-alt px-2 py-0.5 text-xs text-ink">
+                          <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: m.cor }} aria-hidden />{m.nome}
+                        </span>
+                      ))}
+                    </span>
+                  ) : <span className="text-ink-muted">—</span>,
                   tipo: <span className={CLASSE_TIPO_ORCAMENTO[o.tipo]}>{LABELS_TIPO_ORCAMENTO[o.tipo]}</span>,
                   vendedor: <span className="text-ink" data-vendedor-orcamento>{o.vendedor?.nome ?? "—"}</span>,
                   status: <span className="inline-flex flex-wrap items-center gap-1"><PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} compacta /><EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} /></span>,
                   valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{valorSemMoeda(Number(o.totalGeral))}</span>,
+                  nota: <NotaDaLinhaOrcamento orcamentoId={o.id} notas={notas?.get(o.id) ?? []} podeEmitir={podeNfe && o._count.produtos > 0 && (o.status === "APROVADO" || o.status === "CONVERTIDA")} />,
                   validade: <span className={cn(PLANILHA.data, PLANILHA.apagado)} data-validade>{o.validadeEm ? formatarData(o.validadeEm) : "—"}</span>,
-                  os: <span className="tabular-nums text-ink-muted">{o._count.ordensServico}</span>,
+                  os: ordens.length ? (
+                    <span data-os-da-linha>
+                      <Link prefetch={false} href={`/ordens/${ordens[0].id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{ordens[0].numero}</Link>
+                      {ordens.length > 1 && <span className="text-ink-muted"> +{ordens.length - 1}</span>}
+                    </span>
+                  ) : <span className="text-ink-muted">—</span>,
                   criado: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(o.criadoEm)}</span>,
-                  // Como no Field, só o Editar na linha: PDF e Cancelar ficam no Mais ações do orçamento aberto, e-mail e WhatsApp no Compartilhar
-                  acoes: (
-                    <Link href={`/orcamentos/${o.id}`} title="Editar" aria-label={`Editar ${o.codigo}`} data-editar-orcamento={o.id}
-                      className="inline-flex p-1.5 rounded-md text-ink-muted hover:text-primary-600 hover:bg-primary-50">
-                      <Pencil className="w-4 h-4" aria-hidden />
-                    </Link>
-                  ),
+                  // Como no Conta Azul: o aviãozinho e o botão Ações
+                  acoes: <AcoesDaNegociacao linha={linhaDaAcao(o)} />,
                 },
               };
             })}
@@ -232,7 +304,7 @@ export default async function OrcamentosPage({
       {vistorias && <IndicadorVistoriasOrcamento dados={vistorias} rotuloPeriodo={periodo.rotulo} />}
     </div>
     </ListaUrl>
-    <BarraAcoesMassa extra={usaPedido ? <AcaoMassaPedido /> : null} />
+    <BarraAcoesMassa lugar="celular" extra={extra} />
     </SelecaoMassaProvider>
   );
 }

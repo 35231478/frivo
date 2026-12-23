@@ -16,7 +16,7 @@ import { BotaoLancamentos } from "@/components/folha/botao-lancamentos";
 import { contagemColaboradores, filtrarFolha } from "@/lib/folha/lista";
 import { saldoDosLancamentos, valorHoraExtraSugerido } from "@/lib/folha/lancamentos";
 import { PLANILHA } from "@/lib/planilha";
-import { AlertTriangle, BadgeDollarSign, Clock, FileSpreadsheet, Percent, Settings2, Users } from "lucide-react";
+import { AlertTriangle, BadgeDollarSign, Clock, FileSpreadsheet, Percent, Settings2, Users, Wallet } from "lucide-react";
 
 export const metadata: Metadata = { title: "Custo de pessoal" };
 
@@ -81,6 +81,11 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
           <Link href="/financeiro/custo-pessoal/importar" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-acao="importar-planilha">
             <FileSpreadsheet className="w-4 h-4" /> Importar planilha
           </Link>
+          {historico.length > 0 && (
+            <Link href="/financeiro/custo-pessoal/lancar" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-acao="lancar-no-financeiro">
+              <Wallet className="w-4 h-4" /> Lançar no financeiro
+            </Link>
+          )}
           <FecharMes competencia={competencia} rotulo={rotuloCompetencia(competencia, true)} jaFechado={fechadoAtual} semDados={semDadosNoMes} />
         </div>
       </div>
@@ -203,10 +208,10 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
                       <li key={l.id} className="px-4 py-3" data-colaborador={l.id}>
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <Link prefetch={false} href={`/financeiro/custo-pessoal/colaborador/${l.id}`} className="text-sm font-semibold text-ink hover:text-primary-600 block truncate">
+                            <Link prefetch={false} href={`/financeiro/custo-pessoal/colaborador/${l.id}`} className="text-sm font-semibold text-ink hover:text-primary-600 block">
                               <span className="text-ink-subtle font-normal tabular-nums mr-1.5" data-numero-linha>{i + 1}.</span>{l.nome}
                             </Link>
-                            <p className="text-xs text-ink-muted truncate">{l.funcao} · {REGIME_LABEL[l.regime]}{l.equipe ? ` · ${l.equipe}` : ""}</p>
+                            <p className="text-xs text-ink-muted">{l.funcao} · {REGIME_LABEL[l.regime]}{l.equipe ? ` · ${l.equipe}` : ""}</p>
                           </div>
                           <div className="text-right shrink-0">
                             <p className={cn(PLANILHA.numero, "text-sm font-semibold text-ink")}>{l.semDados ? "—" : formatarMoeda(l.custo.total)}</p>
@@ -324,7 +329,7 @@ function Distribuicao({ titulo, itens, total }: { titulo: string; itens: { chave
           {itens.map((i) => (
             <li key={i.chave} className="min-w-0" title={`${i.chave}: ${formatarMoeda(i.total)}`}>
               <div className="flex items-baseline justify-between gap-3 text-sm">
-                <span className="text-ink truncate">{i.chave} <span className="text-xs text-ink-muted">· {i.qtd}</span></span>
+                <span className="min-w-0 text-ink sm:truncate">{i.chave} <span className="text-xs text-ink-muted">· {i.qtd}</span></span>
                 <span className="text-ink font-medium tabular-nums whitespace-nowrap">
                   {formatarMoeda(i.total)} <span className="text-xs text-ink-muted">{total > 0 ? `${Math.round((i.total / total) * 100)}%` : ""}</span>
                 </span>

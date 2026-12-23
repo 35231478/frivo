@@ -10,6 +10,7 @@
  *  - gaveta de detalhes (origem com links, itens, documentos, histórico) e ?conta= abrindo direto;
  *  - celular: cartão por conta com o ⋮; vínculo "Conta a receber: CR-…" com Abrir.
  */
+import { LINHA_VENCIDA } from "@/components/financeiro/linha-conta";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -126,7 +127,8 @@ const motivo = (id: string) => itemMenu(id)?.getAttribute("title") ?? null;
 describe("Enviar cobrança por e-mail (prova 22/12)", () => {
   it("sem o e-mail da empresa: a prévia e só o Abrir e-mail", async () => {
     await menu();
-    await clicar(itemMenu("cobrar-email"));
+    await clicar(itemMenu("cobrar"));
+    await clicar($("[data-canal=email]"));
     expect($("[data-enviar-cobranca-email]")).toBeNull();
     expect($("[data-abrir-email]")).not.toBeNull();
     expect(txt($('[role="dialog"]'))).toContain("Prévia para fin@hosp.com");
@@ -134,7 +136,8 @@ describe("Enviar cobrança por e-mail (prova 22/12)", () => {
   it("com o e-mail da empresa: Enviar pelo sistema; o erro da rota fica na janela; deu certo, fecha", async () => {
     respostas["POST /api/contas-receber/cr1/cobrar-email"] = { status: 400, corpo: { erro: "O cliente não tem e-mail de cobrança." } };
     await menu({ remetente: { empresa: "Clima Total", pix: null, emailAtivo: true } });
-    await clicar(itemMenu("cobrar-email"));
+    await clicar(itemMenu("cobrar"));
+    await clicar($("[data-canal=email]"));
     expect(txt($("[data-cobranca-email-sistema]"))).toContain('Vai o modelo "Cobrança em atraso"');
     expect($("[data-abrir-email]")).not.toBeNull();
     await clicar($("[data-enviar-cobranca-email]"));
@@ -146,20 +149,63 @@ describe("Enviar cobrança por e-mail (prova 22/12)", () => {
   });
 });
 
+describe("Cobrança sem forma de pagamento (empresa nova)", () => {
+  const boleto = { boletoStatus: "EMITIDO", boletoLinhaDigitavel: "07790.00116 12345.678901" };
+  // "Enviar cobrança" é um item só no menu: o canal se escolhe na janela
+  const abrirCobranca = async (canal: string) => { await clicar(itemMenu("cobrar")); await clicar($(`[data-canal=${canal}]`)); };
+  for (const canal of ["whatsapp", "email"]) {
+    it(`${canal}: sem chave PIX nem boleto, avisa e leva a Dados da empresa`, async () => {
+      await menu({ remetente: { empresa: "Clima Total", pix: null } });
+      await abrirCobranca(canal);
+      expect(txt($("[data-sem-forma-de-pagar]"))).toBe("Mensagem sem forma de pagamento. Informar chave PIX");
+      expect($("[data-sem-forma-de-pagar] a")!.getAttribute("href")).toBe("/configuracoes?aba=empresa&secao=empresa#chave-pix");
+    });
+  }
+  it("com a chave PIX, ou com o boleto emitido, nada de aviso", async () => {
+    await menu({ remetente: { empresa: "Clima Total", pix: "contato@clima.com" } });
+    await abrirCobranca("whatsapp");
+    expect(txt($('[role="dialog"]'))).toContain("Chave PIX: contato@clima.com");
+    expect($("[data-sem-forma-de-pagar]")).toBeNull();
+    await menu({ remetente: { empresa: "Clima Total", pix: null }, ...boleto });
+    await abrirCobranca("whatsapp");
+    expect($("[data-sem-forma-de-pagar]")).toBeNull();
+  });
+});
+
 describe("menu ⋮ por situação", () => {
-  it("conta manual em aberto: tudo à mão; recibo apagado com o motivo; excluir liberado", async () => {
+  it("conta manual em aberto: só os do Conta Azul, sem ícone e na mesma cor; excluir liberado", async () => {
     await menu();
     expect($$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"))).toEqual([
       // PR 6: a ordem do Conta Azul (com "Marcar como perda" de volta ao ⋮; também continua no Editar);
-      // depois, separados, os extras do Frivo
-      "boleto", "cobrar-whatsapp", "cobrar-email", "cancelar", "receber", "editar", "perda", "detalhes", "excluir", "renegociar",
-      "clonar", "parcelar", "recibo", "emitir-nfe",
+      // Parcelar, Conferir boleto no banco, recibo e NF-e saíram da linha: ficam no detalhe da conta
+      "boleto", "boleto-pdf", "cobrar", "cancelar", "receber", "editar", "perda", "detalhes", "clonar-lancamento", "excluir", "renegociar",
     ]);
-    expect(desabilitado("parcelar")).toBe(false);
+    // Download e Cancelar ficam sempre no menu, apagados quando não servem
+    expect(desabilitado("boleto-pdf")).toBe(true);
+    expect(motivo("boleto-pdf")).toBe("Esta conta não tem boleto emitido.");
     expect(desabilitado("excluir")).toBe(false);
-    expect(desabilitado("recibo")).toBe(true);
-    expect(motivo("recibo")).toBe("O recibo sai depois de informar o recebimento.");
-    expect(itemMenu("recibo")!.querySelector("[data-dica]")).not.toBeNull();
+    for (const id of ["boleto", "cobrar", "receber", "excluir"]) {
+      expect(itemMenu(id)!.querySelector("svg"), id).toBeNull();
+      expect(itemMenu(id)!.className, id).toContain("text-ink");
+      expect(itemMenu(id)!.className, id).not.toContain("text-atrasado");
+    }
+  });
+
+  it("Enviar cobrança é um item só e pergunta o canal; sem WhatsApp, só o e-mail; sem nenhum, apagado com o motivo", async () => {
+    await menu({ whatsapp: "11999990000", email: "fin@hosp.com" });
+    expect(txt(itemMenu("cobrar"))).toBe("Enviar cobrança");
+    await clicar(itemMenu("cobrar"));
+    expect($$("[data-escolher-canal] [data-canal]").map((b) => (b as HTMLButtonElement).disabled)).toEqual([false, false]);
+    await clicar($("[data-canal=whatsapp]"));
+    expect(txt($('[role="dialog"] h3'))).toBe("Enviar cobrança por WhatsApp");
+    act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
+    await menu({ whatsapp: null, email: "fin@hosp.com" });
+    await clicar(itemMenu("cobrar"));
+    expect($$("[data-escolher-canal] [data-canal]").map((b) => (b as HTMLButtonElement).disabled)).toEqual([true, false]);
+    act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
+    await menu({ whatsapp: null, email: null });
+    expect(desabilitado("cobrar")).toBe(true);
+    expect(motivo("cobrar")).toBe("Cliente sem WhatsApp e sem e-mail no cadastro.");
   });
 
   it("conta de medição: excluir apagado com ⓘ 'use Cancelar'; com nota fiscal, o motivo é a nota", async () => {
@@ -180,17 +226,15 @@ describe("menu ⋮ por situação", () => {
     expect(motivo("excluir")).toBe("Cancele o boleto antes de excluir.");
   });
 
-  it("boleto emitido: 'Conferir boleto no banco' direto no menu; pago no banco dá baixa, avisa e atualiza a lista", async () => {
+  it("Conferir boleto no banco (do detalhe da conta): pago no banco dá baixa e avisa", async () => {
     respostas["POST /api/contas-receber/cr1/boleto/situacao"] = { status: 200, corpo: { conferencia: "PAGO", situacaoBanco: "RECEBIDO", mudou: true } };
-    await menu({ boletoStatus: "EMITIDO", boletoLinhaDigitavel: "0779" });
-    expect(txt(itemMenu("boleto-conferir"))).toBe("Conferir boleto no banco");
-    await clicar(itemMenu("boleto-conferir"));
+    const { conferirBoletoNoBanco } = await import("@/components/financeiro/conta-receber-acoes");
+    expect(await conferirBoletoNoBanco("cr1")).toBe(true);
     expect(chamadas.filter((c) => c.metodo === "POST").map((c) => c.url)).toEqual(["/api/contas-receber/cr1/boleto/situacao"]);
     expect(avisos.toast).toHaveBeenCalledWith("Pago no banco: a conta foi baixada.", "sucesso");
-    expect(nav.refresh).toHaveBeenCalled();
   });
 
-  it("sem boleto emitido, o menu não tem 'Conferir boleto no banco'", async () => {
+  it("o menu da linha não tem 'Conferir boleto no banco'", async () => {
     await menu();
     expect(itemMenu("boleto-conferir")).toBeNull();
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
@@ -198,14 +242,13 @@ describe("menu ⋮ por situação", () => {
     expect(itemMenu("boleto-conferir")).toBeNull();
   });
 
-  it("recebida: sem receber/cobrar/cancelar; recibo liberado (abre em nova aba)", async () => {
+  it("recebida: sem receber nem cobrar; Cancelar apagado com o motivo; o recibo fica no detalhe", async () => {
     await menu({ status: "RECEBIDO" });
     const ids = $$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"));
     // A baixa antiga (sem histórico de recebimentos) pode ser estornada
-    expect(ids).toEqual(["editar", "detalhes", "excluir", "clonar", "estornar", "recibo", "emitir-nfe"]); // PR 6: a ordem do Conta Azul, depois os extras
-    const r = itemMenu("recibo") as HTMLAnchorElement;
-    expect(r.getAttribute("href")).toBe("/financeiro/contas-receber/cr1/recibo");
-    expect(r.getAttribute("target")).toBe("_blank");
+    expect(ids).toEqual(["boleto-pdf", "cancelar", "editar", "detalhes", "clonar-lancamento", "excluir", "estornar"]);
+    expect(desabilitado("cancelar")).toBe(true);
+    expect(motivo("cancelar")).toBe("Conta recebida não pode ser cancelada.");
   });
 
   it("Ver detalhes chama a gaveta; item apagado não faz nada", async () => {
@@ -582,7 +625,8 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     const cat = linha.querySelector<HTMLElement>("[data-categoria]")!; // uma linha só, com o nome inteiro no title
     expect(cat.className).toContain("truncate");
     expect(cat.title).toContain("Categoria antiga");
-    expect(linha.className).toContain("bg-atrasado-claro"); // vencida continua destacada
+    expect(linha.className).toContain(LINHA_VENCIDA); // vencida: a barra vermelha, sem fundo rosa
+    expect(linha.className).not.toContain("bg-atrasado-claro");
     const valor = linha.querySelector("[data-valor]")!;
     expect(txt(valor)).toBe("98.765,40");
     expect(valor.className).toContain("text-right");

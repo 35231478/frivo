@@ -68,6 +68,7 @@ describe.skipIf(!URL_PG)("Decisões D16 e D17 (PostgreSQL real)", () => {
       { id: "u2", empresaId: "e2", nome: "Beto", email: "b@x.com", senha: "x" },
     ] });
     await prisma.tecnico.create({ data: { id: "t1", empresaId: "e1", nome: "João Fictício", cpf: "11122233344", telefone: "11999990000" } });
+    await prisma.tipoOs.create({ data: { id: "tp1", empresaId: "e1", nome: "Corretiva", colaboradoresCompetentes: { connect: { id: "t1" } } } });
     await prisma.cliente.createMany({ data: [
       { id: "c1", empresaId: "e1", nome: "Hospital Fictício", nomeFantasia: "HF", cpfCnpj: "11222333000181", telefone: "1133334444", email: "contato@hf.exemplo", cidade: "Recife", endereco: "Rua A" },
       { id: "c2", empresaId: "e1", nome: "Padaria Fictícia", cpfCnpj: "11222333000262", telefone: "1155556666", cidade: "Olinda" },
@@ -154,7 +155,7 @@ describe.skipIf(!URL_PG)("Decisões D16 e D17 (PostgreSQL real)", () => {
       try {
         const r = await criarOs({
           clienteId: "c1", unidadeId: "un1", descricao: "Atendimento ao equipamento Split Recepção.", prioridade: "NORMAL",
-          equipamentoIds: ["eqA"], execucao: { tecnicoIds: ["t1"], responsavelId: "t1" },
+          equipamentoIds: ["eqA"], execucao: { tipoOsId: "tp1", tecnicoIds: ["t1"], responsavelId: "t1" },
         });
         expect(r.status).toBe(201);
         const os = await prisma.ordemServico.findUnique({ where: { id: r.json.id }, include: { atividades: { include: { equipamentos: true } } } });
@@ -170,7 +171,7 @@ describe.skipIf(!URL_PG)("Decisões D16 e D17 (PostgreSQL real)", () => {
       for (const id of ["eqOutraEmpresa", "eqOutroCliente", "naoExiste"]) {
         const r = await criarOs({
           clienteId: "c1", unidadeId: "un1", descricao: "Atendimento ao equipamento.", prioridade: "NORMAL",
-          equipamentoIds: [id], execucao: { tecnicoIds: ["t1"], responsavelId: "t1" },
+          equipamentoIds: [id], execucao: { tipoOsId: "tp1", tecnicoIds: ["t1"], responsavelId: "t1" },
         });
         expect(r.status, id).toBe(400);
         expect(r.json.erro).toContain("outro cliente");

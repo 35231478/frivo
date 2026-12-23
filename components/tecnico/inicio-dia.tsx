@@ -10,7 +10,7 @@
  *    (ou "Cheguei" antes de chegar) e a rota;
  *  - PARADO: as pausadas e as de dias anteriores (menos a que atravessou a meia-noite, que segue em destaque), com o motivo e desde quando, e "Retomar";
  *  - DEPOIS: as outras OS do dia, em cartões compactos (sem mais nada: "Nada mais agendado hoje");
- *  - o "+" acima da barra de baixo abre a gaveta com "Nova OS", "Escanear etiqueta" e "Lançar despesa".
+ *  - o "+" na linha do "Hoje" abre a gaveta com "Nova OS", "Escanear etiqueta" e "Lançar despesa".
  * Movimento só com função e curto (150 a 250 ms), desligado com prefers-reduced-motion (app/globals.css, "inicio").
  * Sem gradiente, sem borda colorida na esquerda dos cartões, toques de 44 px ou mais.
  */
@@ -45,7 +45,7 @@ import { SEM_OS } from "@/lib/tecnico/despesas";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import type { EstadoSync } from "@/lib/tecnico/offline/motor";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
-import { horaBR } from "@/lib/fuso";
+import { chaveDiaBR, horaBR } from "@/lib/fuso";
 
 /** Prioridades que merecem destaque no cartão (texto simples, sem cor de alerta) */
 const PRIORIDADE: Record<string, string> = { ALTA: "Prioridade alta", URGENTE: "Urgente", CRITICO: "Crítica" };
@@ -82,14 +82,15 @@ export function situacaoNoInicio(c: CartaoTela, fila: OperacaoFila[], op: { guar
 
 /* ───────── topo ───────── */
 
-/** O topo da tela inicial: a data pequena em cinza, "Hoje" grande e a quantidade de serviços à direita */
-export function CabecalhoInicio({ contador }: { contador: string | null }) {
+/** O topo da tela inicial: a data pequena em cinza, "Hoje" grande, a quantidade de serviços e o "+" (`acao`) à direita */
+export function CabecalhoInicio({ contador, acao }: { contador: string | null; acao?: ReactNode }) {
   return (
     <header className="space-y-0.5" data-cabecalho-inicio>
       <p className="text-sm text-ink-muted" data-data-dia>{dataLongaBR()}</p>
-      <div className="flex items-baseline justify-between gap-3">
-        <h1 className="text-3xl font-bold text-ink leading-tight">Hoje</h1>
-        {contador && <p className="text-base font-semibold text-ink-muted tabular-nums" data-resumo-dia>{contador}</p>}
+      <div className="flex items-center gap-3">
+        <h1 className="mr-auto text-3xl font-bold text-ink leading-tight">Hoje</h1>
+        {contador && <p className="text-base font-semibold text-ink-muted tabular-nums whitespace-nowrap" data-resumo-dia>{contador}</p>}
+        {acao}
       </div>
     </header>
   );
@@ -173,7 +174,18 @@ export function IndicadorPuxar({ puxado, atualizando }: { puxado: number; atuali
 
 /* ───────── aviso de conexão ───────── */
 
-export interface ListaDoAparelho { baixadoEm: number | null; doAparelho: boolean; erro?: string; dados: unknown }
+export interface ListaDoAparelho {
+  baixadoEm: number | null; doAparelho: boolean; erro?: string; dados: unknown;
+  /** A guardada está na tela e a nova ainda está vindo: ainda não se sabe se a lista está velha */ conferindo?: boolean;
+}
+
+const diaMes = (ms: number) => chaveDiaBR(new Date(ms)).split("-").slice(1).reverse().join("/");
+const mesmoDia = (a: number, b: number) => chaveDiaBR(new Date(a)) === chaveDiaBR(new Date(b));
+/** "às 10:45"; a lista de outro dia diz o dia: "em 22/12 às 18:02" */
+const quandoFoi = (em: number, agora: number) => `${mesmoDia(em, agora) ? "" : `em ${diaMes(em)} `}às ${horaBR(em)}`;
+/** "Lista das 10:45."; a de outro dia: "Lista de 22/12, 18:02." */
+const listaDe = (em: number, agora: number) => (mesmoDia(em, agora) ? `Lista das ${horaBR(em)}.` : `Lista de ${diaMes(em)}, ${horaBR(em)}.`);
+
 export type AvisoConexao = { causa: "sem-internet" | "nao-enviada" | "sessao" | "recusado" | "nao-atualizou" | "lista-velha"; texto: string; acao: "sincronizacao" | "tentar" | null };
 
 /**
@@ -182,19 +194,19 @@ export type AvisoConexao = { causa: "sem-internet" | "nao-enviada" | "sessao" | 
  * nada: o "Atualizado às" saiu (puxar a tela atualiza).
  */
 export function avisoDaConexao(e: Pick<EstadoSync, "situacao" | "pendentes" | "erros" | "recusaEnvio">, lista: ListaDoAparelho | null, agora: number = Date.now()): AvisoConexao | null {
-  const hora = lista?.baixadoEm ? horaBR(lista.baixadoEm) : null;
+  const em = lista?.baixadoEm ?? null;
   if (e.situacao === "offline") {
     const fila = e.pendentes === 1 ? "1 gravação" : `${e.pendentes} gravações`;
-    return { causa: "sem-internet", texto: `Sem internet.${hora && lista?.dados ? ` Lista guardada às ${hora}.` : ""}${e.pendentes ? ` ${fila} no celular, sobe quando voltar.` : ""}`, acao: null };
+    return { causa: "sem-internet", texto: `Sem internet.${em && lista?.dados ? ` Lista guardada ${quandoFoi(em, agora)}.` : ""}${e.pendentes ? ` ${fila} no celular, sobe quando voltar.` : ""}`, acao: null };
   }
   if (e.situacao === "erro" || e.situacao === "sessao" || e.situacao === "recusado") {
     const r = rotuloSync(e as EstadoSync);
     const texto = e.situacao === "erro" ? `${r.texto}.` : `${r.texto}. ${r.detalhe}.`;
     return { causa: e.situacao === "erro" ? "nao-enviada" : e.situacao, texto, acao: "sincronizacao" };
   }
-  if (!lista?.dados || !hora) return null;
-  if (lista.doAparelho) return { causa: "nao-atualizou", texto: `Não foi possível atualizar. Lista das ${hora}.`, acao: "tentar" };
-  if (listaVelha(lista.baixadoEm, agora)) return { causa: "lista-velha", texto: `Lista das ${hora}.`, acao: "tentar" };
+  if (!lista?.dados || !em || lista.conferindo) return null;
+  if (lista.doAparelho) return { causa: "nao-atualizou", texto: `Não foi possível atualizar. ${listaDe(em, agora)}`, acao: "tentar" };
+  if (listaVelha(lista.baixadoEm, agora)) return { causa: "lista-velha", texto: listaDe(em, agora), acao: "tentar" };
   return null;
 }
 
@@ -314,7 +326,10 @@ export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraE
         )}
 
         <div className="space-y-1" data-acoes-cartao>
+        {/* A rota à esquerda: o botão largo fica à direita, ao alcance do polegar */}
         <div className="flex gap-2">
+          {rota ? <BotaoRota rota={rota} icone className="toque-inicio w-[52px] h-[52px] rounded-card bg-white/15 text-white active:bg-white/25" />
+            : semEndereco && <RotaSemEndereco icone className="w-[52px] h-[52px] rounded-card bg-white/10 text-white/50" />}
           {entra ? (
             <button type="button" onClick={() => { toqueLeve(); abrir(); }} className={BOTAO} data-continuar>Continuar</button>
           ) : podeChegar ? (
@@ -322,8 +337,6 @@ export function CartaoDestaque({ c, fila, guardado, listaEm, emAndamento, outraE
           ) : (
             <button type="button" onClick={abrir} className={BOTAO} data-abrir-os>Abrir OS</button>
           )}
-          {rota ? <BotaoRota rota={rota} icone className="toque-inicio w-[52px] h-[52px] rounded-card bg-white/15 text-white active:bg-white/25" />
-            : semEndereco && <RotaSemEndereco icone className="w-[52px] h-[52px] rounded-card bg-white/10 text-white/50" />}
         </div>
         {podeChegar && estado === "antes" && config.avisarCliente && (
           <button type="button" onClick={aCaminhoAgora} disabled={!!tocando} data-aviso="A_CAMINHO"
@@ -441,7 +454,7 @@ export function CartaoCompacto({ c, fila, guardado, listaEm, comentariosNovos = 
 /** Sem mais nada depois: "Nada mais agendado hoje" e "Ver agenda" (o dia vazio, num cartão) */
 export function NadaMaisHoje({ vazio }: { vazio: boolean }) {
   // Dia vazio: um cartão com o aviso e o "Ver agenda" ao lado. Depois dos cartões: a linha discreta, com o "Ver agenda"
-  // embaixo (como no desenho), longe do botão "+" que fica no canto de baixo à direita
+  // embaixo (como no desenho)
   if (vazio) return (
     <div className={cn(CARTAO, "flex items-center gap-2 pl-4 pr-1 py-1 min-h-[64px]")} data-nada-mais data-dia-vazio>
       <p className="min-w-0 flex-1 text-sm font-semibold text-ink">Nada agendado hoje</p>
@@ -495,7 +508,7 @@ export function EsqueletoInicio() {
 type Atalho = "nova-os" | "qr" | "despesa";
 
 /**
- * O botão "+" acima da barra de baixo (no lugar da fileira "Ler QR / Lançar despesa" do topo): abre a gaveta com
+ * O botão "+" na linha do "Hoje" (decisão do Edione, 23/12: flutuando no canto de baixo, cobria botões): abre a gaveta com
  * "Escanear etiqueta" e "Lançar despesa" (e as comissões, na empresa que paga). Cada um some com a opção desligada;
  * sem nenhum, o "+" não aparece.
  */
@@ -525,9 +538,8 @@ export function BotaoMais({ atividadeIds }: { atividadeIds: string[] }) {
   return (
     <>
       <button type="button" onClick={() => { toqueLeve(); setAberta(true); }} aria-label={rotuloBotaoMais({ novaOs, qr, despesa, comissoes: !!comissao?.ativo })} aria-haspopup="dialog" aria-expanded={aberta} data-botao-mais
-        className="toque-inicio fixed z-20 w-14 h-14 rounded-full bg-primary-800 text-white shadow-elevated inline-flex items-center justify-center active:bg-primary-900"
-        style={{ right: "max(1rem, calc((100vw - 42rem) / 2 + 1rem))", bottom: "calc(var(--tec-barra, 6rem) + 0.75rem)" }}>
-        <Plus className="w-7 h-7" aria-hidden />
+        className="toque-inicio shrink-0 w-12 h-12 rounded-full bg-primary-800 text-white inline-flex items-center justify-center active:bg-primary-900">
+        <Plus className="w-6 h-6" aria-hidden />
       </button>
       {aberta && <GavetaMais novaOs={novaOs} qr={qr} despesa={despesa} onFechar={fechar} onEscolher={(a) => { setAberta(false); setAtalho(a); }} />}
       {atalho === "nova-os" && <NovaOs onFechar={() => setAtalho(null)} />}

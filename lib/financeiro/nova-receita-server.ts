@@ -9,13 +9,15 @@ import type { FormaPagamento, Prisma } from "@prisma/client";
 import { proximoNumeroContaReceber } from "@/lib/financeiro-server";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import type { CamposRetencaoAvulsa } from "@/lib/financeiro/retencao-avulsa";
+import { exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 /** O detalhe do evento "Criada" da Nova receita */
 export const DETALHE_LANCAMENTO_MANUAL = "Lançamento manual";
 
 /** O que a conta grava, já conferido (as referências são da empresa) */
 export interface EntradaReceita {
-  clienteId: string;
+  /** null: a receita lançada pela conciliação bancária sem cliente */
+  clienteId: string | null;
   /** O documento do cliente (cópia, como a Nova receita grava) */
   clienteCnpj: string | null;
   descricao: string;
@@ -46,9 +48,10 @@ export function dadosDaReceita(empresaId: string, numero: string, e: EntradaRece
 /** Cria a conta (número da empresa + conta + evento "Criada"), dentro da transação de quem chama */
 export async function criarReceita(
   tx: Prisma.TransactionClient,
-  p: { empresaId: string; usuarioId?: string | null; entrada: EntradaReceita; detalhe?: string },
+  p: { empresaId: string; usuarioId?: string | null; entrada: EntradaReceita; detalhe?: string; /** Já reservado por quem chama (importação por planilha) */ numero?: string },
 ) {
-  const numero = await proximoNumeroContaReceber(p.empresaId, tx);
+  await exigirMesAberto(tx, p.empresaId, [p.entrada.dataCompetencia ?? p.entrada.dataVencimento]);
+  const numero = p.numero ?? await proximoNumeroContaReceber(p.empresaId, tx);
   const conta = await tx.contaReceber.create({ data: dadosDaReceita(p.empresaId, numero, p.entrada) });
   await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: conta.id, tipo: "CRIADA", detalhe: p.detalhe ?? DETALHE_LANCAMENTO_MANUAL, usuarioId: p.usuarioId ?? null }, tx);
   return conta;

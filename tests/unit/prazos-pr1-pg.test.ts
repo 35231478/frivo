@@ -49,7 +49,7 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 1: prazo de execução × data pre
 
   const novaOs = (corpo: Record<string, unknown>, execucao: Record<string, unknown> = {}) => chamar("ordens", "POST", {}, {
     clienteId: "c1", unidadeId: "un1", descricao: "Preventiva mensal", prioridade: "NORMAL", ...corpo,
-    execucao: { dataAgendada: null, tecnicoIds: ["t1"], responsavelId: "t1", ...execucao },
+    execucao: { tipoOsId: "tpSem", dataAgendada: null, tecnicoIds: ["t1"], responsavelId: "t1", ...execucao },
   });
   const lerOs = (id: string) => prisma.ordemServico.findUnique({ where: { id } });
   /** OS gravada direto (como as que já existem no banco) */

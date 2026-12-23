@@ -4,10 +4,11 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Archive, Ban, ChevronDown, ChevronLeft, ExternalLink, FileBarChart, FileDown, FileText, Lock, MoreHorizontal,
-  Copy, PenLine, Pencil, Receipt, RotateCcw, Send, Share2, SlidersHorizontal,
+  Copy, PenLine, Pencil, Printer, Receipt, RotateCcw, Send, Share2, SlidersHorizontal,
   UserRound, X,
 } from "lucide-react";
 import { cn, formatarDataHora, LABELS_STATUS_OS } from "@/lib/utils";
+import { faturadaPorInteiro } from "@/lib/os/painel-conferir";
 import { ROTULO_ESTAGIO } from "@/lib/os/status";
 import type { CentralOs } from "@/lib/os/central";
 import { estadoDoAceite } from "@/lib/os/aceite";
@@ -15,6 +16,7 @@ import { prazoEfetivo } from "@/lib/os/prazo-execucao";
 import { motivoDaTrava, situacaoDaOs } from "@/lib/edicao-contexto";
 import { entradaDaSituacao, fraseDaSituacao, type TomSituacao } from "@/lib/os/ficha/situacao";
 import { comQuemEsta, passosDaTrilha, ROTULO_ETAPA_TRILHA, type SituacaoConferir } from "@/lib/os/conferencia";
+import { tudoFaturado } from "@/lib/faturamento/fatura";
 import { proximaAcao, type DestinoAcao, type ProximaAcao } from "@/lib/os/ficha/proxima-acao";
 import { destinoDaPendencia } from "@/lib/os/abas";
 import { useAgoraNoNavegador } from "@/lib/ui/use-agora";
@@ -83,7 +85,7 @@ function useSituacaoDaOs(os: any, central: CentralOs) {
 
   // A próxima ação (lib/os/ficha/proxima-acao): o momento E o que quem olha pode fazer
   const { acao, tambem, aguardando } = proximaAcao({
-    estagio: status.exibido, falta: central.falta, contrato: !!os.contrato, nadaACobrar: !!os.nadaACobrar,
+    estagio: status.exibido, falta: central.falta, contrato: !!os.contrato, nadaACobrar: !!os.nadaACobrar, jaFaturada: tudoFaturado(os.faturamento) || faturadaPorInteiro(os),
     adicionaisAAvaliar: (os.servicosAdicionais ?? []).filter((s: any) => s.statusCobranca === "A_AVALIAR").length,
   }, {
     editar: podeEditar, concluir: pode("ordens", "concluir"),
@@ -180,7 +182,7 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
             <div className="min-w-0 flex items-center gap-x-2.5 gap-y-0.5 flex-wrap self-center">
               <h1 className="font-display text-xl sm:text-[22px] font-bold text-ink tracking-tight tabular-nums">{tituloDaOs(os.chamadoNumero ?? os.numero)}</h1>
               {/* Lote 8: "Em garantia" de cara, ao lado do número */}
-              <SeloGarantiaOs garantia={os.garantia} />
+              <span className="hidden sm:inline-flex empty:hidden"><SeloGarantiaOs garantia={os.garantia} /></span>
               {atualizadoEm && <span className="hidden sm:inline text-xs text-ink-muted" data-atualizado-em>Atualizado em {atualizadoEm}</span>}
             </div>
           </div>
@@ -204,6 +206,7 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
                     {itensMais.saldo && <ItemMenu icone={Receipt} onClick={() => { fechar(); onIr({ tipo: "aba", aba: "financeiro" }); }} dados={{ "data-mais-faturar-saldo": "" }}>Faturar o saldo</ItemMenu>}
                     {itensMais.fatura && <LinkMenu href={`/financeiro/faturas/${ultimaFatura.id}`} icone={Receipt} mesmaAba dados={{ "data-abrir-fatura": ultimaFatura.id }}>Ver a fatura</LinkMenu>}
                     {itensMais.arquivar && <ItemMenu icone={Archive} onClick={() => { fechar(); setArquivando(true); }} dados={{ "data-mais-arquivar-atividades": "" }}>Arquivar atividades</ItemMenu>}
+                    <LinkMenu href={`/ordens/${os.id}/relatorio?imprimir=1`} icone={Printer} dados={{ "data-mais-imprimir": "" }}>Imprimir</LinkMenu>
                     <LinkMenu href={`/ordens/${os.id}/relatorio`} icone={ExternalLink} dados={{ "data-mais-abrir-relatorio": "" }}>Abrir relatório</LinkMenu>
                     {pode("ordens", "criar") && <LinkMenu href={hrefDuplicar} icone={Copy} mesmaAba dados={{ "data-mais-duplicar": "" }}>Duplicar OS</LinkMenu>}
                     {frivo && <SeparadorMenu />}
@@ -231,6 +234,8 @@ export function CabecalhoFicha({ os, central, onIr, abas, onAtualizado, gerarMed
             )}
           </div>
         </div>
+        {/* No celular, o selo tem a linha dele: ao lado do número passaria por baixo dos botões */}
+        <div className="sm:hidden mt-2 empty:hidden" data-selo-garantia-celular><SeloGarantiaOs garantia={os.garantia} /></div>
         {abas && <div className="mt-3 -mb-4">{abas}</div>}
       </header>
 

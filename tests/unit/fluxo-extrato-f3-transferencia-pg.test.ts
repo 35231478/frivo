@@ -144,7 +144,7 @@ describe.skipIf(!URL_PG)("F3: a transferência entre contas (PostgreSQL real)", 
     await prisma.contrato.create({ data: { id: "ct-fi45", empresaId: "e1", clienteId: "cli-fi45", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: dia("2026-01-01"), contaBancariaId: "livre" } });
     await prisma.contaPagarRecorrencia.create({ data: { id: "rp-fi45", empresaId: "e1", descricao: "Aluguel", favorecidoNome: "Imobiliária", diaVencimento: 10, valor: 800, inicioAno: 2026, inicioMes: 1, contaBancariaId: "livre" } });
     expect(await motivoNaoExcluirConta("e1", "livre")).toBe(
-      "Excluir bloqueado: 1 contrato recebe nela e 1 recorrência usa esta conta. Inative para tirá-la dos lançamentos novos, ou troque a conta neles antes de excluir.");
+      "Excluir bloqueado: 1 contrato recebe nela e 1 recorrência usa esta conta. Inative para tirá-la dos lançamentos novos.");
     // outra empresa: o mesmo id de conta não conta os contratos de e1
     expect(await motivoNaoExcluirConta("e2", "livre")).toBeNull();
     await prisma.contaPagarRecorrencia.delete({ where: { id: "rp-fi45" } });

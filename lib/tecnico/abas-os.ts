@@ -47,10 +47,11 @@ const normalizar = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toL
 export function equipamentoBateBusca(e: {
   titulo: string; tag?: string | null; local?: string | null; tipo?: { nome: string } | null; fabricante?: string | null; numeroSerie?: string | null;
   /** Item 17: a sala e o bloco do cadastro (o `local` de retrato antigo já traz os dois) */ ambiente?: string | null; setor?: string | null; marca?: string | null;
+  /** O local (OS com várias lojas: "loja 3 sala 1") */ unidade?: string | null;
 }, busca: string, /** Item 17: o código do QR da etiqueta */ qr?: string | null): boolean {
   const palavras = normalizar(busca).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   if (!palavras.length) return true;
-  const alvo = normalizar([e.titulo, e.tag, e.local, e.ambiente, e.setor, e.tipo?.nome, e.fabricante, e.marca, e.numeroSerie, qr].filter(Boolean).join(" "))
+  const alvo = normalizar([e.titulo, e.tag, e.local, e.ambiente, e.setor, e.unidade, e.tipo?.nome, e.fabricante, e.marca, e.numeroSerie, qr].filter(Boolean).join(" "))
     .split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   return palavras.every((p) => alvo.some((w) => (p.length === 1 ? w === p : w.startsWith(p))));
 }
