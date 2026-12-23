@@ -32,7 +32,9 @@ describe("relatório largo no celular: uma tabela só, com Recolher e Tela cheia
   it.each(["dre-view", "fluxo-mensal-view"])("%s usa a moldura do relatório, com os níveis e a tela cheia em qualquer largura", (tela) => {
     expect(ler(`${FIN}${tela}.tsx`)).toMatch(/<MolduraRelatorio [\s\S]*niveis=\{\{ tudoAberto/);
     const moldura = ler("components/relatorios/moldura-relatorio.tsx");
-    for (const parte of ["data-expandir-tudo", "data-tela-cheia", "fixed inset-0 !m-0", 'max-h-[72dvh]', "abrirCamada({ fechar: sair })"]) expect(moldura).toContain(parte);
+    for (const parte of ["data-expandir-tudo", "data-tela-cheia", "fixed inset-0 !m-0", 'max-h-[72dvh]', "useTelaCheia("]) expect(moldura).toContain(parte);
+    // A camada (Esc e voltar do aparelho saem) é a mesma de todos os relatórios
+    expect(ler("components/relatorios/usar-tela-cheia.ts")).toContain("abrirCamada({ fechar: sair })");
     expect(moldura).toMatch(/CABECALHO_PRESO = "sticky top-0/);
   });
 

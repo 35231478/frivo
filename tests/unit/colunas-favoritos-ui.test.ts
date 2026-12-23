@@ -92,8 +92,9 @@ describe("2. a estrela dentro do relatório", () => {
     const lista = ler("lib/financeiro/relatorios.ts");
     for (const [arq, ids] of casos) {
       const fonte = ler(`components/financeiro/${arq}`);
-      // Na moldura dos relatórios, a estrela vem dela
-      expect(fonte.includes("<MolduraRelatorio id=") ? ler("components/relatorios/moldura-relatorio.tsx") : fonte, arq).toContain("<TituloComEstrela id=");
+      // Na moldura e no cabeçalho dos relatórios, a estrela vem deles
+      const moldura = fonte.includes("<MolduraRelatorio id="), cabecalho = fonte.includes("<CabecalhoRelatorio id=");
+      expect(moldura ? ler("components/relatorios/moldura-relatorio.tsx") : cabecalho ? ler("components/relatorios/cabecalho-relatorio.tsx") : fonte, arq).toMatch(/<TituloComEstrela\s+id=/);
       for (const id of ids) {
         expect(fonte, `${arq} usa ${id}`).toContain(id);
         expect(lista, `${id} existe na lista de Relatórios`).toContain(`id: ${id}`);
