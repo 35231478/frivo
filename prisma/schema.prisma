@@ -8593,6 +8593,10 @@ model EmpresaFiscal {
   /// Por que o cadastro automático no PlugNotas não deu certo (sem segredos)
   webhookErro            String?   @map("webhook_erro")
   webhookRecebidoEm      DateTime? @map("webhook_recebido_em")
+  /// Prazo da prefeitura para cancelar a NFS-e pelo emissor (lib/nfse/cancelamento): DIAS (n dias corridos depois da
+  /// autorização) | MES_SEGUINTE (até o dia n do mês seguinte ao da emissão). NULL = não informado (a prefeitura decide)
+  cancelamentoPrazoTipo  String?   @map("cancelamento_prazo_tipo") @db.VarChar(20)
+  cancelamentoPrazoValor Int?      @map("cancelamento_prazo_valor")
   /// NOTAS RECEBIDAS (prisma/sql/2027-06-24_notas_recebidas.sql): a busca automática ligada no PlugNotas, a última
   /// busca que deu certo e o último erro (sem segredos; o certificado vencido ou recusado aparece aqui)
   recebidasAtiva         Boolean   @default(false) @map("recebidas_ativa")
@@ -8692,6 +8696,30 @@ model NotaFiscal {
   /// Frente F, item 3b: os e-mails escolhidos na emissão para receber o PDF e o XML ("Enviar por e-mail"). Não vão ao
   /// PlugNotas: o tomador continua com um e-mail só (o de cobrança). Vazio = notas de antes (vale o de cobrança).
   emailsEnvio       String[]  @default([]) @map("emails_envio")
+  /// Cancelamento da nota autorizada (lib/nfse/cancelamento*): PENDENTE (pedido ao emissor) | EM_ANALISE (a prefeitura
+  /// demora) | REJEITADO (recusado; a nota segue autorizada) | CONCLUIDO | SUBSTITUINDO (uma nota nova vai substituí-la).
+  /// NULL = nunca pedido. SQL: prisma/sql/2027-07-04_nfse_cancelamento.sql
+  cancelamentoStatus    String?   @map("cancelamento_status") @db.VarChar(20)
+  /// 1 erro na emissão | 2 serviço não prestado | 9 outros (os códigos do Padrão Nacional e do ABRASF)
+  cancelamentoCodigo    String?   @map("cancelamento_codigo") @db.VarChar(2)
+  /// O motivo escrito por quem pediu (obrigatório)
+  cancelamentoMotivo    String?   @map("cancelamento_motivo")
+  /// A resposta da prefeitura/emissor (o motivo da recusa, "Cancelamento homologado"), sem segredos
+  cancelamentoResposta  String?   @map("cancelamento_resposta")
+  cancelamentoProtocolo String?   @map("cancelamento_protocolo")
+  /// EMISSOR (pelo PlugNotas) | PREFEITURA (feito no portal da prefeitura e registrado aqui) | SUBSTITUICAO
+  cancelamentoVia       String?   @map("cancelamento_via") @db.VarChar(20)
+  cancelamentoPedidoEm  DateTime? @map("cancelamento_pedido_em")
+  cancelamentoPedidoPor String?   @map("cancelamento_pedido_por")
+  canceladaEm           DateTime? @map("cancelada_em")
+  /// O que a pessoa confirmou que muda quando a prefeitura cancelar: FATURA (tira o nº da nota da fatura) e/ou
+  /// CONTA_RECEBER (cancela a conta a receber). Vazio = nada muda além da nota
+  cancelamentoEfeitos   String[]  @default([]) @map("cancelamento_efeitos")
+  /// Quando os efeitos foram aplicados (NULL = ainda não)
+  cancelamentoEfeitosEm DateTime? @map("cancelamento_efeitos_em")
+  /// A nota que esta substitui (a prefeitura cancela a antiga quando autoriza esta). Sem @unique: a substituta
+  /// rejeitada fica no histórico e a próxima tentativa aponta para a mesma nota
+  substituiNotaId       String?   @map("substitui_nota_id")
   criadoEm          DateTime  @default(now()) @map("criado_em")
   atualizadoEm      DateTime  @updatedAt @map("atualizado_em")
 
@@ -8703,8 +8731,12 @@ model NotaFiscal {
   emitidaPor   Usuario?           @relation("NotaFiscalEmissor", fields: [emitidaPorId], references: [id], onDelete: SetNull)
   itens        NotaFiscalItem[]
   eventos      NotaFiscalEvento[]
+  substitui    NotaFiscal?        @relation("NotaSubstituicao", fields: [substituiNotaId], references: [id], onDelete: SetNull)
+  substitutas NotaFiscal[]        @relation("NotaSubstituicao")
 
   @@index([empresaId, status])
+  @@index([cancelamentoStatus])
+  @@index([substituiNotaId])
   @@index([medicaoId])
   @@index([ordemServicoId])
   @@index([contaReceberId])
@@ -8732,7 +8764,7 @@ model NotaFiscalItem {
   @@map("notas_fiscais_itens")
 }
 
-/// Histórico da nota: ENVIO | CONSULTA | STATUS | ERRO
+/// Histórico da nota: ENVIO | CONSULTA | STATUS | ERRO | CANCELAMENTO
 model NotaFiscalEvento {
   id        String   @id @default(cuid())
   notaId    String   @map("nota_id")

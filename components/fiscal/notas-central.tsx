@@ -41,6 +41,8 @@ import type { DadosCentral, DetalheNota, NotaLinha } from "@/lib/nfse/central-se
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { LoteNotas } from "@/components/fiscal/lote-notas";
 import { SituacaoEmissao } from "@/components/fiscal/situacao-emissao";
+import { abrirCancelamentoNfse, CancelarNfse } from "@/components/fiscal/cancelar-nfse";
+import { MSG_CANCELAR, rotuloDoPedido } from "@/lib/nfse/cancelamento";
 import type { SituacaoEmissaoTela } from "@/lib/nfse/situacao-emissao-server";
 
 /**
@@ -264,6 +266,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
 
       <GavetaNota id={detalheId} versao={versaoDetalhe} onFechar={() => setDetalheId(null)}
         onReconsultar={reconsultar} onExcluir={excluir} consultando={!!detalheId && consultando === detalheId} />
+      <CancelarNfse onMudou={() => setVersaoDetalhe((v) => v + 1)} />
     </div>
   );
 }
@@ -282,6 +285,7 @@ function Situacao({ n }: { n: NotaLinha }) {
       {falhou && n.motivo && (
         <p className="text-xs text-atrasado-texto line-clamp-2 flex gap-1" title={n.motivo} data-motivo><AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />{n.motivo}</p>
       )}
+      {rotuloDoPedido(n.status, n.cancelamentoStatus) && <p className="text-xs text-atencao-texto" data-pedido-cancelamento={n.cancelamentoStatus}>{rotuloDoPedido(n.status, n.cancelamentoStatus)}</p>}
     </div>
   );
 }
@@ -318,8 +322,9 @@ function Ambiente({ a }: { a: string }) {
 
 /* ───────── Ações por nota: ícone de detalhes + menu ⋮ (components/ui/menu-acoes) ───────── */
 function AcoesNota({ n, onDetalhes, onReconsultar, onExcluir, consultando }: { n: NotaLinha; onDetalhes: () => void; onReconsultar: () => void; onExcluir: () => void; consultando: boolean }) {
-  const { somenteLeitura } = usePermissoes();
+  const { somenteLeitura, pode } = usePermissoes();
   const a = somenteLeitura ? acoesDeLeitura(acoesDaNota(n)) : acoesDaNota(n);
+  const podeCancelar = pode("financeiro", "cancelarNfse");
   return (
     <div className="inline-flex items-center gap-1">
       <button type="button" onClick={onDetalhes} title="Ver detalhes" aria-label="Ver detalhes" className="p-1.5 rounded text-ink-muted hover:text-primary-600" data-acao="detalhes"><Eye className="w-4 h-4" /></button>
@@ -332,7 +337,7 @@ function AcoesNota({ n, onDetalhes, onReconsultar, onExcluir, consultando }: { n
             <ItemMenu icone={Download} href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} desabilitado={!a.xml} motivo={motivoSemArquivo(n.status, "xml")} id="xml">Baixar XML</ItemMenu>
             {a.reconsultar && <ItemMenu icone={RefreshCw} onClick={() => { fechar(); onReconsultar(); }} id="reconsultar">Reconsultar status</ItemMenu>}
             {a.reemitir && <ItemMenu icone={RotateCcw} href={a.reemitir} id="reemitir">Corrigir e reemitir</ItemMenu>}
-            {a.cancelar && <ItemMenu icone={Ban} desabilitado motivo="Em breve: o cancelamento pelo PlugNotas ainda não está disponível." perigo id="cancelar">Cancelar nota</ItemMenu>}
+            {a.cancelar && <ItemMenu icone={Ban} onClick={() => { fechar(); abrirCancelamentoNfse(n.id); }} desabilitado={!podeCancelar} motivo={MSG_CANCELAR.semPermissao} perigo id="cancelar">{MSG_CANCELAR.menu}</ItemMenu>}
             {a.excluir && <ItemMenu icone={Trash2} onClick={() => { fechar(); onExcluir(); }} perigo id="excluir">{MSG_EXCLUIR_NOTA.item}</ItemMenu>}
           </>
         )}
@@ -358,7 +363,7 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, onExcluir, consultand
   }, [id, versao]);
 
   const n = nota && nota.id === id ? nota : null;
-  const { somenteLeitura } = usePermissoes();
+  const { somenteLeitura, pode } = usePermissoes();
   const a = n ? (somenteLeitura ? acoesDeLeitura(acoesDaNota(n)) : acoesDaNota(n)) : null;
   const t = n?.tomador ?? null;
   const desc = n ? descricaoLc116(n.codigoLc116) : null;
@@ -371,6 +376,7 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, onExcluir, consultand
             <div className="flex flex-wrap items-center gap-2">
               <StatusPill tom={TOM_STATUS_NOTA[n.status] ?? "previsto"} data-gaveta-situacao={n.status}>{n.statusLabel}</StatusPill>
               <Ambiente a={n.ambiente} />
+              {rotuloDoPedido(n.status, n.cancelamentoStatus) && <span className="text-xs text-atencao-texto" data-gaveta-pedido-cancelamento>{rotuloDoPedido(n.status, n.cancelamentoStatus)}</span>}
             </div>
             {(n.status === "REJEITADO" || n.status === "INTERROMPIDO") && n.motivo && (
               <MotivoFalha motivo={n.motivo} clienteId={n.clienteId} dados={{ "data-gaveta-motivo": "" }}
@@ -472,6 +478,7 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, onExcluir, consultand
                 {a.xml && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="xml"><Download className="w-4 h-4" /> XML</a>}
                 {a.origem && <Link prefetch={false} href={a.origem} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="origem"><ExternalLink className="w-4 h-4" /> Abrir origem</Link>}
                 {a.excluir && <button type="button" onClick={() => onExcluir(n.id)} disabled={consultando} className="btn-danger inline-flex items-center gap-1.5 text-sm" data-gaveta="excluir"><Trash2 className="w-4 h-4" /> Excluir</button>}
+                {a.cancelar && pode("financeiro", "cancelarNfse") && <button type="button" onClick={() => abrirCancelamentoNfse(n.id)} className="btn-danger inline-flex items-center gap-1.5 text-sm" data-gaveta="cancelar"><Ban className="w-4 h-4" /> {MSG_CANCELAR.menu}</button>}
               </div>
             )}
           </div>

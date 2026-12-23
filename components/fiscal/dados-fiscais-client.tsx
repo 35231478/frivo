@@ -18,6 +18,7 @@ import { ACEITA_CERTIFICADO, ehArquivoCertificado, LABEL_AMBIENTE, LABEL_REGIME,
 import type { EmitenteTela } from "@/lib/nfse/emitente-server";
 import { AvisoPlugNotas } from "@/components/fiscal/aviso-plugnotas";
 import { PassoAPassoCidade } from "@/components/fiscal/passo-a-passo-cidade";
+import { PrazoCancelamento } from "@/components/fiscal/prazo-cancelamento";
 import { ANCORA_IBSCBS, ATIVIDADES_SN, LABEL_ATIVIDADE_SN, pedeDadosIbsCbs, pendenciasIbsCbs, type AtividadeSn } from "@/lib/nfse/ibscbs";
 
 const AJUDA_CERTIFICADO = "Arquivo do certificado digital A1, com extensão .pfx ou .p12.";
@@ -193,6 +194,7 @@ export function DadosFiscaisClient({ inicial }: { inicial: EmitenteTela }) {
       </div>
 
       <div id="aviso-emissor" className="scroll-mt-4"><AvisoPlugNotas webhook={e.webhook} onAtualizar={(webhook) => setE((s) => ({ ...s, webhook }))} /></div>
+      <div id="cancelamento-nfse" className="scroll-mt-4"><PrazoCancelamento /></div>
 
       <FormSection title="Tributação" icon={<ShieldCheck className="w-4 h-4" />}>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
