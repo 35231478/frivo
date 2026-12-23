@@ -368,4 +368,4 @@ export function gateDoChamado(d: { obrigatorio: boolean; pendentes: number; emer
   if (!d.obrigatorio || d.pendentes <= 0) return "LIVRE";
   return d.emergencia ? "EMERGENCIA" : "BLOQUEADO";
 }
-export const MSG_GATE = "Antes de abrir um novo chamado, confirme os serviços pendentes — ou abra como emergência.";
+export const MSG_GATE = "Antes de abrir um novo chamado, confirme os serviços pendentes ou abra como emergência.";

@@ -112,7 +112,7 @@ describe("lista de OS igual ao Field", () => {
     // a mesma faixa no celular e na tabela do desktop: a última é a da tabela
     const barra = $$("[data-contadores-lista]").at(-1)!;
     const ids = [...barra.querySelectorAll("[data-contador]")].map((b) => b.getAttribute("data-contador")!.split("-")[0]);
-    expect(ids).toEqual(["pedido", "agenda", "material"]); // sem o "Pedido recebido — conferir" e sem o "Orçamento a fazer" (zero)
+    expect(ids).toEqual(["pedido", "agenda", "material"]); // sem o "Pedido recebido, a conferir" e sem o "Orçamento a fazer" (zero)
     expect(txt(barra.querySelector('[data-contador^="pedido-"]'))).toBe("4Aguardando pedido · R$ 2.050,00");
     expect($$("[data-periodo] [data-mes-rotulo]").length).toBeGreaterThan(0);
     await clicar(barra.querySelector('[data-contador^="agenda-"]'));

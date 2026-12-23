@@ -369,7 +369,7 @@ export function AnotacoesFerramenta({ usuarioId = "" }: { usuarioId?: string }) 
     const r = await fetch(`/api/anotacoes/${id}`, {
       method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }),
     }).catch(() => null);
-    if (!r?.ok) { toast("Não foi possível mudar o status.", "erro"); return; }
+    if (!r?.ok) { toast("Não foi possível mudar a situação da anotação.", "erro"); return; }
     setAberto(null);
     await carregar();
   }

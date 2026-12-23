@@ -8,7 +8,7 @@ import { obrasDoPortal } from "@/lib/projetos/portal-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { BarraAvanco } from "@/components/projetos/barra-avanco";
 
-export const metadata: Metadata = { title: "Portal — Obras" };
+export const metadata: Metadata = { title: "Portal · Obras" };
 export const dynamic = "force-dynamic";
 
 /** As obras do cliente no portal: a situação, o avanço e o prazo de cada uma */

@@ -62,7 +62,7 @@ function capaDaFicha(d: Desenho, dados: DadosFicha) {
   d.caixa(0, 0, d.largura, 92, C.acentoClaro);
   d.escrever(d.caber(dados.empresa.nome, d.util, 9, d.negrito), MARGEM, 22, { tamanho: 9, fonte: d.negrito, cor: C.acento });
   d.escrever("Ficha de Admissão", MARGEM, 40, { tamanho: 20, fonte: d.negrito });
-  d.escrever("Dados para o eSocial — evento S-2200", MARGEM, 66, { tamanho: 9, cor: C.apoio });
+  d.escrever("Dados para o eSocial (evento S-2200)", MARGEM, 66, { tamanho: 9, cor: C.apoio });
   d.y = 112;
 
   d.tituloGrande(dados.colaborador.nome, 15, 22);
@@ -108,7 +108,7 @@ function blocoDependentes(d: Desenho, numero: number, dependentes: DependenteFic
 
 async function desenharFicha(dados: DadosFicha): Promise<{ bytes: Uint8Array; paginas: number }> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`Ficha de Admissão — ${dados.colaborador.nome}`);
+  doc.setTitle(`Ficha de admissão · ${dados.colaborador.nome}`);
   doc.setAuthor(dados.empresa.nome);
   doc.setSubject("Ficha de Admissão (eSocial S-2200)");
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
@@ -117,7 +117,7 @@ async function desenharFicha(dados: DadosFicha): Promise<{ bytes: Uint8Array; pa
     doc,
     await doc.embedFont(StandardFonts.Helvetica),
     await doc.embedFont(StandardFonts.HelveticaBold),
-    { empresa: dados.empresa.nome, titulo: `Ficha de Admissão — ${dados.colaborador.nome}`, geradoEm: dados.geradoEm },
+    { empresa: dados.empresa.nome, titulo: `Ficha de admissão · ${dados.colaborador.nome}`, geradoEm: dados.geradoEm },
   );
 
   capaDaFicha(d, dados);
@@ -178,7 +178,7 @@ export interface DadosContratoPdf {
  */
 export async function gerarContratoPdf(dados: DadosContratoPdf): Promise<ArquivoGerado & { paginas: number }> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`Contrato assinado — ${dados.colaborador.nome}`);
+  doc.setTitle(`Contrato assinado · ${dados.colaborador.nome}`);
   doc.setAuthor(dados.empresa.nome);
   doc.setSubject("Contrato de trabalho assinado eletronicamente");
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
@@ -187,7 +187,7 @@ export async function gerarContratoPdf(dados: DadosContratoPdf): Promise<Arquivo
     doc,
     await doc.embedFont(StandardFonts.Helvetica),
     await doc.embedFont(StandardFonts.HelveticaBold),
-    { empresa: dados.empresa.nome, titulo: `Contrato assinado — ${dados.colaborador.nome}`, geradoEm: dados.geradoEm },
+    { empresa: dados.empresa.nome, titulo: `Contrato assinado · ${dados.colaborador.nome}`, geradoEm: dados.geradoEm },
   );
 
   d.novaPagina();

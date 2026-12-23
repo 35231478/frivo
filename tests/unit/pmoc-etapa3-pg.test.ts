@@ -230,7 +230,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     expect((await chamar("plano", "PUT", { id, corpo: corpoPlano({ artArquivo: dataUrl(PNG, "image/png"), artArquivoNome: "art.png" }) })).status).toBe(200);
     const comImagem = await chamar("documento", "GET", { id });
     expect(await paginasDe(comImagem.bytes!)).toHaveLength(semArt + 1);
-    expect(await textoDoPdf(comImagem.bytes!)).toContain("Anexo — ART nº 28027230241234567");
+    expect(await textoDoPdf(comImagem.bytes!)).toContain("Anexo: ART nº 28027230241234567");
     // excluir
     expect((await chamar("plano", "PUT", { id, corpo: corpoPlano({ removerArt: true }) })).status).toBe(200);
     expect(await paginasDe((await chamar("documento", "GET", { id })).bytes!)).toHaveLength(semArt);
@@ -350,7 +350,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     expect(email.enviar).not.toHaveBeenCalled();
     const mailto = new URL(r.json.mailtoUrl);
     expect(decodeURIComponent(mailto.pathname)).toBe("adm@hospital.com.br");
-    expect(mailto.searchParams.get("subject")).toBe("PMOC 2027 — Hospital — Clima Total");
+    expect(mailto.searchParams.get("subject")).toBe("PMOC 2027 — Hospital · Clima Total");
     expect(mailto.searchParams.get("body")).toContain(r.json.publicUrl);
     const link = await chamar("enviar", "POST", { id, corpo: { canal: "LINK" } });
     expect(link.json).toMatchObject({ canal: "LINK", publicUrl: r.json.publicUrl, para: null });

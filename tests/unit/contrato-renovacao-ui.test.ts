@@ -111,7 +111,7 @@ describe("diálogo Renovar", () => {
     await montar(createElement(RenovarContrato, { dados: dados() as any, variante: "botao" }));
     await clicar($("[data-renovar-contrato]"));
     expect(($("#renovacao-fim") as HTMLInputElement).value).toBe("31/12/2027");
-    expect(txt($("[data-dialogo-renovacao]"))).toContain("Fim atual da vigência: 31/12/2026");
+    expect(txt($("[data-dialogo-renovacao]"))).toContain("Data de término atual: 31/12/2026");
     await clicar($("[data-confirmar-renovacao]"));
     expect(chamadas).toEqual([{ url: "/api/contratos/ct-1/renovacao", metodo: "POST", corpo: { fimNovo: "2027-12-31", fimEsperado: "2026-12-31", reajuste: null } }]);
     expect(ctx.toasts).toEqual([["Contrato renovado até 31/12/2027.", undefined]]);

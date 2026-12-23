@@ -63,7 +63,7 @@ describe("Lançar estoque", () => {
     await montar(2);
     expect($('[role="dialog"]')).toBeNull();
     await clicar($("[data-lancar]"));
-    expect(texto()).toContain("Lançar estoque · Gás R410A");
+    expect(texto()).toContain("Nova movimentação · Gás R410A");
     expect(texto()).toContain("Saldo atual: 2 kg");
     await digitar("valor", "10");
     await digitar("custo", "45,90");
@@ -71,7 +71,7 @@ describe("Lançar estoque", () => {
     expect($("[data-previa]")!.textContent).toBe("Lançamento: +10 kg → saldo fica 12 kg");
     await enviar();
     expect(enviados).toEqual([{ url: "/api/estoque/p1/movimentacoes", corpo: { operacao: "ENTRADA", quantidade: 10, custoUnitario: 45.9, observacao: "NF 77" } }]);
-    // Sucesso é toast (padrão da casa); o modal fica com o saldo e o "Lançar outro"
+    // Sucesso é toast (padrão da casa); o modal fica com o saldo e o "Nova movimentação"
     expect(avisos.lista).toEqual([["Entrada lançada. Saldo agora: 12 kg.", "sucesso"]]);
     expect($("[data-lancamento-feito]")!.textContent).toContain("Saldo agora: 12 kg");
     expect($('[role="alert"]')).toBeNull();
@@ -152,8 +152,8 @@ describe("Lançar estoque", () => {
     await enviar();
     expect($('[role="alert"]')!.textContent).toContain("o saldo ficou negativo (-0,5 kg)");
     expect(enviados.at(-1)!.corpo).toEqual({ operacao: "ENTRADA", quantidade: 0.5 }); // sem custo digitado: não manda custo
-    // "Lançar outro" volta ao formulário limpo
-    await clicar(botao("Lançar outro"));
+    // "Nova movimentação" volta ao formulário limpo
+    await clicar(botao("Nova movimentação"));
     expect($<HTMLInputElement>('input[name="valor"]')!.value).toBe("");
   });
 });

@@ -58,7 +58,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     : mensagemEnvio({ contato: destino.contato, nomePmoc: p.nome, empresa: empresaNome, url: publicUrl, vigencia: `${dataBR(p.dataInicio)} a ${dataBR(p.dataExpiracao)}`, encerradaEm });
   const whatsappUrl = telefone ? whatsappLink(telefone, mensagem) : `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
   const plano = /pmoc/i.test(p.nome) ? p.nome : `PMOC ${p.nome}`;
-  const assunto = mes ? `Relatório de ${rotuloCompetencia(mes)} — ${plano}` : `${plano} — ${empresaNome}`;
+  const assunto = mes ? `Relatório de ${rotuloCompetencia(mes)} · ${plano}` : `${plano} · ${empresaNome}`;
   const mailtoUrl = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(mensagem)}`;
   const historico = (detalhes: string | null) => registrarHistorico(prisma, {
     pmocId: id, usuarioId: session.user!.id, acao: acaoEnvio(canal, mes),

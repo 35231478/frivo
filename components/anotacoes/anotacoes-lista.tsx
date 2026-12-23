@@ -72,7 +72,7 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
       method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }),
     }).catch(() => null);
     setOcupado(null);
-    if (!r?.ok) { toast("Não foi possível mudar o status.", "erro"); return; }
+    if (!r?.ok) { toast("Não foi possível mudar a situação da anotação.", "erro"); return; }
     toast(`Anotação marcada como ${ROTULO_STATUS[status].toLowerCase()}.`);
     router.refresh();
   }

@@ -365,7 +365,7 @@ export function itensAguardando(d: DadosAguardando): ItemAguardando[] {
   }
   for (const c of d.contratosVencendo) {
     itens.push({
-      chave: `ct:${c.numero}`, tipo: "contrato", principal: `Contrato ${c.numero}`, apoio: [`Fim da vigência ${dia(c.fim)}`],
+      chave: `ct:${c.numero}`, tipo: "contrato", principal: `Contrato ${c.numero}`, apoio: [`Data de término: ${dia(c.fim)}`],
       valor: null, estado: { tom: "andamento", rotulo: c.dias <= 0 ? "Hoje" : c.dias === 1 ? "1 dia" : `${c.dias} dias` },
       href: null, externo: false, acao: null,
     });

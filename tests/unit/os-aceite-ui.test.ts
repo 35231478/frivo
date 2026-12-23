@@ -630,10 +630,10 @@ describe("Portal do cliente: pendências e o novo chamado", () => {
     expect($("[data-chamado-bloqueado]")).toBeNull();
     expect(texto($("[data-chamado-emergencia]"))).toBe("Chamado de emergência. As confirmações continuam pendentes para depois.");
     await digitar("form textarea", "Chiller parado, UTI sem climatização");
-    respostas["POST /api/portal/chamados"] = { status: 409, corpo: { erro: "Antes de abrir um novo chamado, confirme os serviços pendentes — ou abra como emergência." } };
+    respostas["POST /api/portal/chamados"] = { status: 409, corpo: { erro: "Antes de abrir um novo chamado, confirme os serviços pendentes ou abra como emergência." } };
     await clicar($("form button[type='submit']"));
     expect(pedidos[0].corpo).toMatchObject({ descricao: "Chiller parado, UTI sem climatização", emergencia: true });
-    expect(texto($("form"))).toContain("Antes de abrir um novo chamado, confirme os serviços pendentes — ou abra como emergência.");
+    expect(texto($("form"))).toContain("Antes de abrir um novo chamado, confirme os serviços pendentes ou abra como emergência.");
     expect(navegacao.push).not.toHaveBeenCalled();
     respostas["POST /api/portal/chamados"] = { status: 201, corpo: { id: "novo2" } };
     await clicar($("form button[type='submit']"));

@@ -295,7 +295,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         body: JSON.stringify({ status: novoStatus, ...(proximaManutencao && { proximaManutencao }) }),
       });
     } catch {
-      setErroStatus("Sem conexão: o status não mudou. Tente de novo.");
+      setErroStatus("Sem conexão: a situação não mudou. Tente de novo.");
       return;
     } finally { setConcluindoRetorno(false); setConcluirComRetorno(null); }
     if (res.ok) {
@@ -306,7 +306,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       onMudou?.();
     } else {
       const e = await res.json().catch(() => ({}));
-      setErroStatus(e?.erro ?? "Não foi possível alterar o status da atividade.");
+      setErroStatus(e?.erro ?? "Não foi possível mudar a situação da atividade.");
       if (e?.semEquipamento) setTravadaSemEquip(atividadeId);
     }
   }

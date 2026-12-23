@@ -524,7 +524,7 @@ export async function enviarAditivo(empresaId: string, projetoId: string, aditiv
   return {
     canal, publicUrl, emailEnviado, erroEmail, para: canal === "EMAIL" ? email : canal === "WHATSAPP" ? telefone : null,
     whatsappUrl: telefone ? whatsappLink(telefone, mensagem) : `https://wa.me/?text=${encodeURIComponent(mensagem)}`,
-    mailtoUrl: `mailto:${encodeURIComponent(email ?? "")}?subject=${encodeURIComponent(`${tituloAditivo(a.numero)} — obra ${nomeObra}`)}&body=${encodeURIComponent(mensagem)}`,
+    mailtoUrl: `mailto:${encodeURIComponent(email ?? "")}?subject=${encodeURIComponent(`${tituloAditivo(a.numero)} da obra ${nomeObra}`)}&body=${encodeURIComponent(mensagem)}`,
   };
 }
 

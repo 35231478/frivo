@@ -12,7 +12,7 @@ import { SemAcesso } from "@/components/portal/sem-acesso";
 import { StatusPill } from "@/components/ui/status-pill";
 import { formatarMoeda } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Portal — Orçamentos" };
+export const metadata: Metadata = { title: "Portal · Orçamentos" };
 export const dynamic = "force-dynamic";
 
 /** O histórico guarda bastante, mas não sem fim: os mais recentes primeiro */

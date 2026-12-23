@@ -121,7 +121,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
     { id: "encerrados", rotulo: "Encerrados (R$/mês)", v: c.encerrados.v, q: c.encerrados.q, cor: "text-ink-muted", dica: "Contratos na situação Encerrado." },
     {
       id: "vencidos", rotulo: "Vencidos (R$/mês)", v: c.vencidos.v, q: c.vencidos.q, cor: c.vencidos.q > 0 ? "text-atrasado-texto" : "text-ink",
-      dica: "Contratos ativos com o fim da vigência já passado: continuam ativos até alguém renovar ou encerrar.",
+      dica: "Contratos ativos com a data de término já passada: continuam ativos até alguém renovar ou encerrar.",
     },
     {
       id: "vencendo", rotulo: "Vencendo (R$/mês)", v: c.vencendo.v, q: c.vencendo.q, cor: c.vencendo.q > 0 ? "text-atencao-texto" : "text-ink",
@@ -207,21 +207,21 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
             { id: "numero", titulo: "Número", ordenar: "numero", obrigatoria: true, largura: 120 },
             { id: "cliente", titulo: "Cliente", ordenar: "cliente", minimo: 200, classe: "truncate" },
-            // 1366: as colunas do dia a dia à vista; Frequência, Valor/ano, Início e Próxima OS ligam no menu Colunas
+            // 1366: as colunas do dia a dia à vista; Frequência, Valor/ano, Data de início e Próxima OS ligam no menu Colunas
             { id: "frequencia", titulo: "Frequência", largura: 128, oculta: true },
             { id: "valor", titulo: "Valor da cobrança", ordenar: "valorMensal", largura: 140, alinhar: "direita" },
             { id: "ano", titulo: "Valor/ano", largura: 124, alinhar: "direita", oculta: true },
             ...(veCobrancas ? [{ id: "proximoVencimento", titulo: "Próximo vencimento", dica: "A cobrança em aberto mais antiga do contrato (a previsão ou a conta já liberada).", largura: 136 }] : []),
-            { id: "inicio", titulo: "Início", ordenar: "dataInicio", largura: 104, oculta: true },
-            { id: "fim", titulo: "Término", ordenar: "dataFim", largura: 150 },
-            { id: "progresso", titulo: "Progresso", dica: "Quanto da vigência já passou, do início ao término.", largura: 120 },
+            { id: "inicio", titulo: "Data de início", ordenar: "dataInicio", largura: 104, oculta: true },
+            { id: "fim", titulo: "Data de término", ordenar: "dataFim", largura: 150 },
+            { id: "progresso", titulo: "Progresso", dica: "Quanto da vigência já passou, da data de início à data de término.", largura: 120 },
             { id: "status", titulo: "Situação", ordenar: "status", largura: 140 },
             { id: "proximaOs", titulo: "Próxima OS", largura: 160, classe: "truncate", oculta: true },
           ]}
           linhas={contratos.map((ct) => ({
             id: ct.id, atributos: { "data-contrato": ct.id }, href: `/contratos/${ct.id}`,
             classe: cn(ct.vencido && "bg-atrasado-claro/60 hover:bg-atrasado-claro", (ct.status === "ENCERRADO" || ct.status === "CANCELADO") && "opacity-60"),
-            titulos: { cliente: ct.cliente, fim: ct.dataFim ? undefined : "Sem data de fim: vigência indeterminada" },
+            titulos: { cliente: ct.cliente, fim: ct.dataFim ? undefined : "Sem data de término: vigência indeterminada" },
             celulas: {
               sel: massa ? <CheckboxLinha id={ct.id} rotulo={ct.numero} /> : null,
               numero: <Link prefetch={false} href={`/contratos/${ct.id}`} className={cn(PLANILHA.codigo, "text-primary-600 hover:underline")}>{ct.numero}</Link>,

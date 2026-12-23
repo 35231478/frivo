@@ -89,7 +89,7 @@ describe("POR-14: sem artigo antes do nome da empresa", () => {
 describe("EML-06: a nova senha do portal tem modelo próprio", () => {
   it("o contato do cliente lê \"portal do cliente\", e a validade na mesma unidade da tela", () => {
     const t = TEMPLATES_PADRAO.find((x) => x.tipo === "PORTAL_RECUPERACAO_SENHA")!;
-    expect(t.assunto).toBe("Nova senha do portal do cliente — {{empresa_nome}}");
+    expect(t.assunto).toBe("Nova senha do portal do cliente · {{empresa_nome}}");
     expect(t.corpo).toContain("portal do cliente");
     expect(t.corpo).not.toContain("sistema");
     const s = ler("lib/portal/recuperacao.ts");

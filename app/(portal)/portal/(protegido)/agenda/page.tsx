@@ -24,7 +24,7 @@ const ATIVIDADES_TECNICOS = {
   },
 };
 
-export const metadata: Metadata = { title: "Portal — Agenda" };
+export const metadata: Metadata = { title: "Portal · Agenda" };
 export const dynamic = "force-dynamic";
 
 export default async function PortalAgenda(props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {

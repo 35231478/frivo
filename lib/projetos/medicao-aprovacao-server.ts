@@ -100,7 +100,7 @@ export async function enviarMedicao(empresaId: string, projetoId: string, medica
   return {
     canal, publicUrl, emailEnviado, erroEmail, para: canal === "EMAIL" ? email : canal === "WHATSAPP" ? telefone : null,
     whatsappUrl: telefone ? whatsappLink(telefone, mensagem) : `https://wa.me/?text=${encodeURIComponent(mensagem)}`,
-    mailtoUrl: `mailto:${encodeURIComponent(email ?? "")}?subject=${encodeURIComponent(`${tituloMedicao(m.numero)} — obra ${obra}`)}&body=${encodeURIComponent(mensagem)}`,
+    mailtoUrl: `mailto:${encodeURIComponent(email ?? "")}?subject=${encodeURIComponent(`${tituloMedicao(m.numero)} da obra ${obra}`)}&body=${encodeURIComponent(mensagem)}`,
   };
 }
 

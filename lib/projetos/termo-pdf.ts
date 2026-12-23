@@ -34,7 +34,7 @@ function topo(d: Desenho, t: TermoEntrega, logo: PDFImage | null) {
   d.escrever(sub, d.largura - MARGEM - d.normal.widthOfTextAtSize(sub, 9.5), 50, { tamanho: 9.5, cor: C.branco });
   d.y = 122;
   d.campos([
-    { rotulo: "Obra", valor: `${t.obra.numero} — ${t.obra.titulo}` },
+    { rotulo: "Obra", valor: `${t.obra.numero} · ${t.obra.titulo}` },
     { rotulo: "Cliente", valor: [t.obra.cliente, t.obra.cpfCnpj].filter(Boolean).join(" · ") },
     ...(t.obra.local ? [{ rotulo: "Local", valor: t.obra.local }] : []),
     { rotulo: "Data da entrega", valor: t.obra.dataEntrega ? dataBR(t.obra.dataEntrega) : "Na assinatura deste termo" },
@@ -97,7 +97,7 @@ function assinatura(d: Desenho, t: TermoEntrega, n: number, imagem: PDFImage | n
 
 export async function gerarPdfTermo(t: TermoEntrega): Promise<TermoPdf> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`${t.obra.numero} — Termo de entrega`); doc.setAuthor(t.empresa.nome); doc.setSubject("Termo de entrega da obra");
+  doc.setTitle(`${t.obra.numero} · Termo de entrega`); doc.setAuthor(t.empresa.nome); doc.setSubject("Termo de entrega da obra");
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
   const d = new Desenho(doc, await doc.embedFont(StandardFonts.Helvetica), await doc.embedFont(StandardFonts.HelveticaBold),
     { empresa: t.empresa.nome, titulo: `${t.obra.numero} · Termo de entrega`, geradoEm: dataBR(t.emitidoEm) });

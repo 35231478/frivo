@@ -361,7 +361,7 @@ export function adicionaisDe(ativs: Atividade[]): AdicionalRelatorio[] {
     return {
       id: s.id, descricao: s.descricao, atividade: a.titulo, statusCobranca: s.statusCobranca, criadoPor: s.criadoPor?.nome ?? null,
       equipamento: eq ? [eq.titulo, eq.tag && `TAG ${eq.tag}`].filter(Boolean).join(" · ") : null,
-      fotos: s.fotos.map((f, i) => ({ url: f.url ?? "", legenda: f.legenda?.trim() || `Adicional — foto ${i + 1}`, ...(f.id && { ref: refFoto("sa", f.id) }) })),
+      fotos: s.fotos.map((f, i) => ({ url: f.url ?? "", legenda: f.legenda?.trim() || `Adicional, foto ${i + 1}`, ...(f.id && { ref: refFoto("sa", f.id) }) })),
     };
   }));
 }

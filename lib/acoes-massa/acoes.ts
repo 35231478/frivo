@@ -118,7 +118,7 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
     acoes: {
       inativar: {
         rotulo: "Suspender", feito: "suspensos", permissao: [["contratos", "editar"]], perigo: true, comMotivo: true,
-        impacto: "Os contratos passam para Suspenso (a mudança entra no histórico de status de cada um). Encerrados e cancelados não mudam. Eles podem ser reativados depois.",
+        impacto: "Os contratos passam para Suspenso (a mudança entra no histórico de situação de cada um). Encerrados e cancelados não mudam. Eles podem ser reativados depois.",
       },
       reativar: { rotulo: "Reativar", feito: "reativados", permissao: [["contratos", "editar"]], impacto: "Contratos suspensos voltam para Ativo (com registro no histórico). Encerrados ou cancelados só pela tela do contrato." },
     },

@@ -264,7 +264,7 @@ describe.skipIf(!URL_PG)("CF-06: uma escolha só para o relatório na conclusão
       await modo("AUTOMATICO");
       await concluida();
       expect(resend.enviados).toHaveLength(1);
-      expect(resend.enviados[0].subject).toMatch(/^Ordem de serviço .+ concluída — Clima Total$/);
+      expect(resend.enviados[0].subject).toMatch(/^Ordem de serviço .+ concluída · Clima Total$/);
       expect(resend.enviados[0].html).toContain("Seu Jorge"); // a mensagem do Envio do relatório, não o texto antigo
       expect(resend.enviados[0].html).toMatch(/\/r\/[A-Za-z0-9]{12}/);
       await gravar({ corpo: "<p>{{contato_nome}}, a {{numero_os}} terminou.</p>" });
@@ -272,7 +272,7 @@ describe.skipIf(!URL_PG)("CF-06: uma escolha só para o relatório na conclusão
       expect(resend.enviados[1].html).toMatch(/Seu Jorge, a OS-\d+ terminou\./);
       await gravar({ ativo: false });
       await concluida();
-      expect(resend.enviados[2].subject).toBe("Relatório de serviço — Clima Total");
+      expect(resend.enviados[2].subject).toBe("Relatório de serviço · Clima Total");
     } finally { await prisma.emailTemplate.deleteMany({ where: { empresaId: "e1", tipo: "OS_CONCLUIDA" } }); }
   });
 

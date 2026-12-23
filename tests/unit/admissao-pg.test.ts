@@ -270,7 +270,7 @@ describe.skipIf(!URL_PG)("Admissão digital (PostgreSQL real)", () => {
     expect(r.json.admissao).toMatchObject({ envios: 1, enviadoCanal: "EMAIL", enviadoPara: "marina@exemplo.com · WhatsApp 11988887777" });
     const [email] = correio.enviados;
     expect(email).toMatchObject({ empresaId: "e1", tipo: "ADMISSAO_CONVITE", para: "marina@exemplo.com", referenciaTipo: "Admissao" });
-    expect(email.variaveis).toMatchObject({ colaborador_nome: "Marina Alves", cargo_nome: "Técnico de refrigeração", validade_link: "7 dia(s)" });
+    expect(email.variaveis).toMatchObject({ colaborador_nome: "Marina Alves", cargo_nome: "Técnico de refrigeração", validade_link: "7 dias" });
     expect(email.variaveis.link_admissao).toContain(a.token);
 
     correio.ativo = false;

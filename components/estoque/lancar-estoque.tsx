@@ -81,10 +81,10 @@ export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoL
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v.data),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(j.erro ?? "Não foi possível lançar."); return; }
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar a movimentação. Tente de novo."); return; }
       setFeito({ saldo: j.saldo, aviso: j.aviso ?? null });
       // Confirmação no lugar de sempre (toast da casa); o aviso de saldo negativo fica no modal,
-      // que não some sozinho e ainda oferece "Lançar outro".
+      // que não some sozinho e ainda oferece "Nova movimentação".
       toast(op === "CUSTO_MEDIO" ? `${FEITO[op]}: R$ ${valor.trim()} por ${un}.` : `${FEITO[op]}. Saldo agora: ${formatarQtd(j.saldo)} ${un}.`);
       router.refresh();
     } catch {
@@ -97,9 +97,9 @@ export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoL
   return (
     <>
       <Button type="button" size="sm" variant={compacto ? "secondary" : "primary"} onClick={abrir} data-lancar={produto.id}>
-        <PackagePlus className="w-3.5 h-3.5" /> Lançar
+        <PackagePlus className="w-3.5 h-3.5" /> Movimentar
       </Button>
-      <Modal aberto={aberto} onFechar={fechar} titulo={`Lançar estoque · ${produto.nome}`} tamanho="sm">
+      <Modal aberto={aberto} onFechar={fechar} titulo={`Nova movimentação · ${produto.nome}`} tamanho="sm">
         {feito ? (
           <div className="space-y-4" data-lancamento-feito>
             <p className="flex items-center gap-2 text-sm font-semibold text-success-700" data-saldo-depois>
@@ -111,13 +111,13 @@ export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoL
               </p>
             )}
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="secondary" onClick={abrir}>Lançar outro</Button>
+              <Button type="button" variant="secondary" onClick={abrir}>Nova movimentação</Button>
               <Button type="button" onClick={fechar}>Fechar</Button>
             </div>
           </div>
         ) : (
           <form onSubmit={enviar} className="space-y-4" noValidate>
-            <div role="tablist" aria-label="Tipo de lançamento" className={cn("grid gap-1 p-1 bg-surface-alt rounded-lg", ops.length === 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3")}>
+            <div role="tablist" aria-label="Tipo de movimentação" className={cn("grid gap-1 p-1 bg-surface-alt rounded-lg", ops.length === 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3")}>
               {ops.map((o) => (
                 // data-op: o teste e o print escolhem a aba
                 <button
@@ -153,7 +153,7 @@ export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoL
             {erro && <p role="alert" className="text-sm text-atrasado font-medium">{erro}</p>}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="secondary" onClick={fechar}>Cancelar</Button>
-              <Button type="submit" loading={enviando}>Lançar</Button>
+              <Button type="submit" loading={enviando}>Salvar</Button>
             </div>
           </form>
         )}

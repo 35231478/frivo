@@ -24,8 +24,8 @@ export function TopoListaPmoc({ total, ajuda, podeCriar, podeEditar, status }: {
   const [configurando, setConfigurando] = useState(false);
   const filtros: FiltroDef[] = [
     {
-      id: "status", label: "Status", params: ["status"], etiqueta: () => `Status: ${status.find((o) => o.value === sp.get("status"))?.label ?? sp.get("status")}`,
-      render: () => <FiltroSelectUrl param="status" vazio="Todos os status" rotulo="Status" className="w-full" opcoes={status} />,
+      id: "status", label: "Situação", params: ["status"], etiqueta: () => `Situação: ${status.find((o) => o.value === sp.get("status"))?.label ?? sp.get("status")}`,
+      render: () => <FiltroSelectUrl param="status" vazio="Todas as situações" rotulo="Situação" className="w-full" opcoes={status} />,
     },
     { id: "atrasadas", label: "OS atrasadas", params: ["atrasadas"], etiqueta: () => "Só com OS atrasadas", render: () => <FiltroCanceladosUrl navegar={navegar} param="atrasadas" rotulo="Só com OS atrasadas" /> },
     { id: "inativos", label: "Inativos", params: ["inativos"], etiqueta: () => "Com os inativos", render: () => <FiltroCanceladosUrl navegar={navegar} param="inativos" rotulo="Mostrar inativos" /> },

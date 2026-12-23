@@ -1,4 +1,4 @@
-# Diferenças de nomes: Frivo, Conta Azul e Field (passada 12, 23/12/2026)
+# Diferenças de nomes: Frivo, Conta Azul e Field (passadas 12 e 13, 23/12/2026)
 
 Comparação palavra por palavra de menu, título, botão, coluna, filtro, situação, ação da linha, ação em lote, campo e aviso.
 Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (CA). OS, atividades, equipamentos, formulários, equipes e frota usam a do Field.
@@ -12,7 +12,7 @@ Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (C
 
 **Resultado**
 
-- **Corrigido:** trocado neste PR.
+- **Corrigido:** trocado na passada 12 ou, quando a linha diz "(13)", na passada 13.
 - **Fica:** diferente por decisão, com a decisão ao lado.
 - **Igual:** mesma palavra.
 - **Decidir:** duas regras apontam para lados diferentes. Fica como está até a resposta do Edione.
@@ -51,6 +51,18 @@ Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (C
 | Inadimplentes, título (print) | Inadimplentes | Análise de inadimplentes | Fica: a tela do Frivo é o relatório, que no CA também se chama Análise de inadimplentes |
 | Inadimplentes, abas (print) | Atrasadas, Em andamento, Resolvidas | Os mesmos | Igual |
 | Painel do financeiro (print) | A receber, A pagar, Vencidos, Vencem hoje, Contas financeiras, Fluxo de caixa diário, Ocultar valores | Os mesmos | Igual |
+| Centros de custo, coluna (doc) | Nome | Centro de custo | **Corrigido** (13) |
+| Centros de custo, ações (doc) | Editar, Excluir, Inativar no botão Ações | Lápis, Excluir e Inativar na linha | Fica: regra dos ícones na linha (`docs/padronizacao-leva4a.md`) |
+| Fornecedores, colunas | Falta print | Fornecedor, CNPJ / CPF | **Corrigido** (13) para Nome e CPF/CNPJ, os nomes da lista de clientes |
+| Contas financeiras, colunas (doc) | Banco, Nome da conta, Tipo, Conciliações, Extrato bancário | Os mesmos, com Tipo de conta, Situação e Saldo atual | Igual. Situação e Saldo atual só existem no Frivo |
+| Conta financeira aberta (doc) | Editar informações, Editar saldo inicial, Editar saldo da conta, Excluir conta | Os mesmos | Igual |
+| Categorias (doc) | Cadastrar, Configurar categorias padrão, Categorias de receita, Categorias de despesa | Os mesmos, e A classificar | Igual. A classificar só existe no Frivo |
+| Extrato, ações da linha (doc) | Editar lançamento, Desfazer conciliação, Ver comprovante, Ver detalhes do lançamento, Clonar lançamento, Excluir lançamento | Os mesmos | Igual |
+| Extrato, faixa (doc) | Receitas em aberto, Receitas realizadas, Despesas em aberto, Despesas realizadas, Total do período | Os mesmos | Igual |
+| Visão de competência, colunas (doc) | Competência, Origem, Resumo, Cond. pagto, Valor | Competência, Origem do lançamento, Resumo do lançamento, Cond. pagto, Valor (R$) | Igual |
+| Fluxo de caixa, tabela (doc) | Data, Recebimentos, Pagamentos, Transferências (entrada), Transferências (saída), Saldo final | Os mesmos | Igual |
+| Fluxo de caixa mensal e DRE, botão (doc) | Filtrar relatório | O mesmo | Fica: relatório tem o botão próprio. Mais filtros vale para lista |
+| Relatórios, abas (doc) | Favoritos, Padrão, Personalizados, Antigos | Favoritos, Padrão | Não é nome: o Frivo não tem relatório personalizado |
 | Medições, filtro (doc) | Situação | Status | **Corrigido** |
 | Situação dos contratos, coluna e planilha (doc) | Situação | Status | **Corrigido** |
 
@@ -93,13 +105,41 @@ Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (C
 | Novo contrato (print) | Vendedor responsável | Vendedor, no alto da tela | Fica: decisão COM-1.2 |
 | Contratos, faixa (doc) | Encerrados, Vencidos, Vencendo, Ativos, Todos | Os mesmos | Igual |
 | Todas as listas, botão dos filtros (print) | Mais filtros, com a seta, na linha da busca | Filtros | **Corrigido** em 23/12: Mais filtros em todas as listas, Mapa, Linha do tempo e Agenda; com um filtro só, ele fica à vista e o botão não existe |
+| Orçamentos, coluna, orçamento aberto e planilhas (doc) | Número | Código na tela, Identificador e Código nas planilhas | **Corrigido** (13): Número em todos |
+| Orçamentos, coluna (doc) | Data | Criado | **Corrigido** (13) |
+| Orçamentos, planilha da seleção (doc) | Situação | Status | **Corrigido** (13) |
+| Orçamentos, topo (doc) | Nova venda de produto, Nova venda de serviço, Novo orçamento | Novo orçamento | Não é nome: no Frivo a venda começa pelo orçamento |
+| Orçamentos, faixa (doc) | Cancelados, Previstos, Aprovados, Total | Aprovados, Vencidos, Recusados, Total do período | Fica: situações do orçamento do Frivo |
+| Contratos, colunas (print) | Data de início, Data de término | Início, Término | **Corrigido** (13) |
+| Contratos, planilha da seleção (print) | Situação, Data de início, Data de término | Status, Início, Fim, Periodicidade | **Corrigido** (13), com Frequência, o nome do filtro |
+| Renovar contrato (print) | Data de término | Fim atual da vigência, Novo fim da vigência | **Corrigido** (13) para Data de término atual e Nova data de término |
+| Contrato vencendo no portal (print) | Data de término | Fim da vigência | **Corrigido** (13) |
+| Planilha de importação de contratos (print) | Data de início, Data de término | Início da vigência, Fim da vigência | Depois: o arquivo está em quatro PRs abertos. Entra quando eles saírem |
+| Filtros de contratos, medições e pedidos, opção vazia | Falta print | Toda frequência, Todos tipos, Todos clientes, Todos compradores, Toda origem | **Corrigido** (13) para Todas as frequências, Todos os tipos, Todos os clientes, Todos, Todas |
 | Nova tabela de preços (print) | Nome da tabela de preços | Nome | **Corrigido** |
 | Nova tabela de preços (print) | Regra de ajuste de preços, Operação | Regra automática, Sobre o catálogo | **Corrigido** |
 | Nova tabela de preços (print) | Somar, Subtrair | Acréscimo, Desconto | Fica: no Frivo a regra é só percentual |
 | Nova tabela de preços (print) | Data de início de vigência, Data de término de vigência | Vale a partir de, Vale até | **Corrigido** |
 | Nova tabela de preços (print) | Salvar como rascunho, Salvar e ativar | Salvar rascunho, Salvar e ativar | **Corrigido** |
 | Histórico do orçamento e do pedido de compra | Situação | Status alterado | **Corrigido** para Situação alterada |
-| Lista de orçamentos e vendas, Contratos vazio, Produtos, Situação de estoque, Compras | Falta print nesta sessão | — | Falta print |
+
+## Produtos, estoque, compras e cadastros (Conta Azul)
+
+| Tela | Conta Azul | Frivo | Resultado |
+|---|---|---|---|
+| Produtos, coluna e campo (doc) | Preço de venda | Valor padrão | **Corrigido** (13), também no cadastro rápido e no reajuste em lote |
+| Serviços, coluna e campo | Falta print | Valor padrão | Fica até o print |
+| Produtos, coluna (doc) | SKU | Cód. | Decidir: Código é a palavra da busca, da etiqueta e da nota no Frivo |
+| Produtos, coluna (doc) | Formato, Estoque disponível, Situação | Formato, Disponível (no Estoque), abas Ativos, Inativos e Todos | Igual no nome |
+| Estoque, título (doc) | Situação de estoque | Estoque | Fica: menu aprovado em 16/12 |
+| Estoque, abas (doc) | Disponível, Reservado, Esgotado, Todos | Os mesmos | Igual |
+| Estoque, coluna (doc) | Preço de venda | Preço | **Corrigido** (13) |
+| Estoque, colunas (doc) | Reservado, Disponível, Custo total | Os mesmos, e Custo médio | Igual |
+| Estoque, botão da linha e janela (doc) | Nova movimentação | Lançar, Lançar estoque, Lançar outro, Tipo de lançamento | **Corrigido** (13): Movimentar na linha, Nova movimentação na janela, Tipo de movimentação e Salvar |
+| Estoque, operações (doc) | Adicionar entrada, Adicionar saída, Ajuste de custo médio | Entrada, Saída, Ajuste, Custo médio | Fica: são as abas da janela Nova movimentação |
+| Estoque, topo (doc) | Novo inventário, Exportar | Novo inventário, Exportar para o Excel | Igual |
+| Compras: pedidos, recorrentes e notas de compra | Falta print | Pedidos de compra, Recorrentes, Notas de compra | Falta print |
+| Clientes, topo e situação (doc) | Cadastrar cliente; Ativo, Inativo | Novo cliente; Arquivados | Fica: Clientes segue o Field (decisão de 11/12, `docs/os-field/cliques-cadastros.md`) |
 
 ## Operacional (Field)
 
@@ -136,6 +176,24 @@ Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (C
 | Colaboradores, colunas (print) | CPF/CNPJ, E-mail, Admissão, Demissão | CPF, E-mail, Admissão, Demissão | Igual. Colaborador só tem CPF |
 | Veículos, coluna e filtro | Falta print | Status | Fica: `docs/linguagem/passada-modulos.md` |
 | Veículos, segundo filtro | Falta print | Situação, para documentos e revisão | **Corrigido** para Avisos, o nome da coluna |
+| OS, planilhas (print) | Identificador | Número | **Corrigido** (13) |
+| OS, planilha da seleção | Falta print | Aberta em, Concluída em | **Corrigido** (13) para Data de abertura e Data de conclusão, os nomes da outra planilha |
+| OS, filtro | Falta print | Técnico responsável; a coluna é Responsável | **Corrigido** (13) para Responsável |
+| Atividade, mensagens e histórico (print) | Situação | Status da atividade | **Corrigido** (13) |
+| Cumprimento de prazos, coluna (print) | Identificador | Nº | **Corrigido** (13) |
+| Linha do tempo e Mapa, filtro de quem executa | Falta print | Técnico; em Atividades e na Nova OS, Colaborador | Decidir: pergunta aberta desde 16/12 (OP M9) |
+| Equipamentos, etiqueta do filtro Local | Localização | Unidade: nome | **Corrigido** (13) para Local: nome |
+| Perfis de acesso (doc) | Grupos de permissões | Perfis de acesso | Fica: decisão de 11/12 (`docs/os-field/cliques-cadastros.md`) |
+| Perfis de acesso, coluna (doc) | Status | Situação | Fica: Situação é a palavra do guia quando não há regra do módulo |
+| PMOC, coluna, filtro e etiqueta | Não existe no Field | Status | **Corrigido** (13) para Situação |
+| QR Codes, coluna, filtro e etiqueta | Não existe no Field | Status; a planilha dizia Situação | **Corrigido** (13) para Situação |
+| Checklists de veículo, coluna e detalhe | Não existe no Field | Status; o checklist diário dizia Situação | **Corrigido** (13) para Situação |
+| Cliente aberto, abas (doc) | Geral, Atendimento, Modelos, Anexos, Campos customizados, Histórico | Geral, Anexos, Histórico, Portal, Comunicação | Não é nome: Modelos e Campos customizados não existem no Frivo; Atendimento está no Histórico (decisão de 17/12) |
+| Equipamento aberto, abas (doc) | Geral, Anexos, Atendimento, Histórico | Os mesmos, e Visão geral e Formulários | Igual |
+| Colaborador aberto (doc) | Inativar, Demitir, Habilidades, Jornada | Os mesmos, e Readmitir | Igual |
+| Orçamento aberto, abas (doc) | Geral, Itens, Anexos, Histórico | Os mesmos | Igual |
+| Agenda, Linha do tempo e Mapa, botões e legenda | Falta print | Mais filtros, Permitir arrastar atividades, Enquadrar todos | Falta print |
+| App do colaborador | Falta print | Todas as telas | Falta print. O app foi revisto só contra o glossário (`docs/linguagem/passada-app-campo.md`) |
 | Formulários, topo (print) | Exportar modelo, Exportar para Excel, Duplicar, Arquivar | Exportar modelo, Exportar planilha, Duplicar, Arquivar | **Corrigido** para Exportar para o Excel, o nome das outras listas |
 | Formulários, abas e campos (print) | Formulário, Vínculos, Histórico, Definições gerais, Nome, Visibilidade, Descrição, Formulário avaliado | Os mesmos | Igual |
 | Formulários, tipos de pergunta (print) | Resposta curta, Resposta longa, Numérica, Múltipla seleção, Seleção única, Lista, Data, Hora, Assinatura, Imagem, Múltiplas imagens, Telefone, Moeda, E-mail, Documento | Os mesmos | Igual. Sim / Não só existe no Frivo |
@@ -161,8 +219,11 @@ Com estes prints, a comparação fecha.
 3. Cadastro de um equipamento e de um colaborador.
 4. Mapa, Linha do tempo e Calendário.
 5. Aviso que aparece depois de salvar uma OS.
+6. App do colaborador: início, OS do dia, execução e conclusão.
 
 ## Para decidir
 
 1. **Botão dos filtros**: decidido em 23/12, Mais filtros em todas as listas.
 2. **Conta vencida:** Vencido N dias (hoje) ou Em aberto com a barra vermelha, como no CA? Sugestão: Vencido N dias, que informa mais.
+3. **Quem executa a OS, nos filtros da Linha do tempo e do Mapa:** Técnico (hoje) ou Colaborador, como em Atividades? Sugestão: Colaborador.
+4. **Código do produto:** Código (hoje) ou SKU, como no CA? Sugestão: Código, que o colaborador e o cliente entendem.

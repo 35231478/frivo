@@ -139,7 +139,7 @@ export function PedidoCompraPortal({ itens, enviados }: { itens: ItemPortal[]; e
                         i.diasEsperando ? `há ${i.diasEsperando} dia${i.diasEsperando === 1 ? "" : "s"}` : null,
                       ].filter(Boolean).join(" · ")}
                     </p>
-                    {i.emConferencia && <p className="text-xs font-semibold text-acento mt-1" data-em-conferencia>Pedido nº {i.emConferencia.numero} enviado — em conferência</p>}
+                    {i.emConferencia && <p className="text-xs font-semibold text-acento mt-1" data-em-conferencia>Pedido nº {i.emConferencia.numero} enviado, em conferência</p>}
                   </div>
                   <div className="text-right shrink-0">
                     {i.valor > 0 && <p className="text-sm font-semibold text-ink">{reais(i.valor)}</p>}

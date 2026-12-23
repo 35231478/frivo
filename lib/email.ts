@@ -166,7 +166,7 @@ export async function enviarEmailTeste(empresaId: string, para: string): Promise
   try {
     const resend = new Resend(cfg.apiKeyDecrypted!);
     const from = cfg.nomeRemetente ? `${cfg.nomeRemetente} <${cfg.remetente}>` : cfg.remetente!;
-    const res = await resend.emails.send({ from, to: para, replyTo: cfg.replyTo ?? undefined, subject: "Teste de configuração — Frivo", html } as any);
+    const res = await resend.emails.send({ from, to: para, replyTo: cfg.replyTo ?? undefined, subject: "Teste de configuração · Frivo", html } as any);
     if ((res as any)?.error) return { ok: false, erro: (res as any).error.message };
     return { ok: true };
   } catch (e: any) { return { ok: false, erro: e?.message ?? "Erro no envio." }; }

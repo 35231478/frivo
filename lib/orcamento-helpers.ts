@@ -155,7 +155,7 @@ export function buildMailtoLink(
   codigo: string,
   publicUrl: string,
 ): string {
-  const assunto = `Orçamento ${codigo} — ${empresaNome}`;
+  const assunto = `Orçamento ${codigo} · ${empresaNome}`;
   const corpo =
     `${saudacao()}\n\nSegue o orçamento ${codigo} para avaliação:\n\n${publicUrl}\n\n` +
     `A aprovação pode ser feita digitalmente pelo link acima.\n\n` +

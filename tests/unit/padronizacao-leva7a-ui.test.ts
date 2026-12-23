@@ -5,7 +5,7 @@
  * novo, nenhum material separado, nenhuma confirmação de sucesso — e o motivo aparece.
  *
  *  - lançar movimento: sucesso vira toast da casa (com a operação e o saldo novo) e o modal fica com
- *    o saldo e o "Lançar outro"; 403 mantém o formulário, com o erro na tela e sem toast;
+ *    o saldo e o "Nova movimentação"; 403 mantém o formulário, com o erro na tela e sem toast;
  *  - separação: 403 não mexe no que está na tela (nem quantidade separada, nem situação);
  *  - devolução: idem.
  */
@@ -95,7 +95,7 @@ describe("lançar movimento", () => {
     expect(avisos.lista).toEqual([["Entrada lançada. Saldo agora: 14 un.", "sucesso"]]);
     // o modal fica com o saldo e o atalho de lançar outro (o toast some sozinho)
     expect(txt($("[data-lancamento-feito]"))).toContain("Saldo agora: 14 un");
-    expect(txt($("[data-lancamento-feito]"))).toContain("Lançar outro");
+    expect(txt($("[data-lancamento-feito]"))).toContain("Nova movimentação");
   });
 
   it("ajuste diz o que foi no toast (ES-5: o Inventário virou o Ajuste)", async () => {

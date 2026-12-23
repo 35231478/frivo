@@ -43,13 +43,13 @@ async function escolher(el: Element | null, v: string) {
 }
 
 const LISTA = [
-  { id: "s1", numero: "CHM-1", canal: "Portal do cliente", prioridade: "ALTA", descricao: "[Vazando água / pingando] Split da recepção pingando", criadoEm: "2026-12-03T12:00:00.000Z", urgenciaCliente: "Urgente — Equipamento parado", cliente: "Clínica Fictícia", endereco: "Matriz", equipamento: "Split recepção", contato: null, fotos: 0 },
+  { id: "s1", numero: "CHM-1", canal: "Portal do cliente", prioridade: "ALTA", descricao: "[Vazando água / pingando] Split da recepção pingando", criadoEm: "2026-12-03T12:00:00.000Z", urgenciaCliente: "Urgente: Equipamento parado", cliente: "Clínica Fictícia", endereco: "Matriz", equipamento: "Split recepção", contato: null, fotos: 0 },
   { id: "s2", numero: "CHM-2", canal: "Portal do cliente", prioridade: "NORMAL", descricao: "Barulho no split", criadoEm: "2026-12-03T13:00:00.000Z", urgenciaCliente: null, cliente: "Clínica Fictícia", endereco: "Anexo", equipamento: null, contato: null, fotos: 0 },
 ];
 const ACEITE_S1 = {
   id: "s1", numero: "CHM-1", cliente: "Clínica Fictícia", unidadeId: "un1", unidade: "Matriz",
   descricao: "[Vazando água / pingando] Split da recepção pingando", descricaoOriginal: "[Vazando água / pingando] Split da recepção pingando",
-  observacoes: null, prioridade: "ALTA", urgenciaCliente: "Urgente — Equipamento parado", tipoProblema: "Vazando água / pingando", tipoOsSugeridoId: "to1",
+  observacoes: null, prioridade: "ALTA", urgenciaCliente: "Urgente: Equipamento parado", tipoProblema: "Vazando água / pingando", tipoOsSugeridoId: "to1",
   equipamentoId: "eq9", equipamentos: [{ id: "eq9", nome: "Split recepção" }, { id: "eq8", nome: "Split sala 2" }],
   contrato: { modo: "travado", contratoId: "ct1", opcoes: [{ id: "ct1", numero: "CT-38" }] },
 };
@@ -128,7 +128,7 @@ describe("aceitar na gaveta de Solicitações", () => {
     expect($("[data-tipo-os-aceite]")!.compareDocumentPosition($("[data-aceite-gaveta] [data-seletor-execucao]")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // preenchido: prioridade da urgência, tipo de OS sugerido, equipamento do cliente, contrato travado
     expect($<HTMLSelectElement>("[data-prioridade-aceite]")!.value).toBe("ALTA");
-    expect(txt($("[data-aceite-gaveta] [data-urgencia-cliente]"))).toBe("Cliente informou: Urgente — Equipamento parado");
+    expect(txt($("[data-aceite-gaveta] [data-urgencia-cliente]"))).toBe("Cliente informou: Urgente: Equipamento parado");
     expect($<HTMLSelectElement>("[data-tipo-os-aceite]")!.value).toBe("to1");
     expect([...$<HTMLSelectElement>("[data-tipo-os-aceite]")!.options].map((o) => o.text)).toEqual(["Sem tipo", "Corretiva", "Preventiva"]);
     expect(chamadas.some((c) => c.url.startsWith("/api/tipos-os")), "os tipos vêm da página").toBe(false);

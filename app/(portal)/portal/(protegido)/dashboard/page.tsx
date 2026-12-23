@@ -28,7 +28,7 @@ import { AtencaoPortal } from "@/components/portal/atencao-portal";
 import { FiltroLocalPortal } from "@/components/portal/filtro-local-portal";
 import { linkDoOrcamentoNoPortal, linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
 
-export const metadata: Metadata = { title: "Portal — Início" };
+export const metadata: Metadata = { title: "Portal · Início" };
 export const dynamic = "force-dynamic";
 
 const ABERTOS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA"] as const;

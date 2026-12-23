@@ -41,7 +41,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "sel", titulo: "Selecionar", fixa: true, largura: 36, semTitulo: true, classe: "pl-3" },
   { id: "codigo", titulo: "Código", largura: 150, obrigatoria: true },
   { id: "equipamento", titulo: "Equipamento", obrigatoria: true, minimo: 180, classe: "truncate" },
-  { id: "status", titulo: "Status", largura: 100 },
+  { id: "status", titulo: "Situação", largura: 100 },
   { id: "motivo", titulo: "Motivo", largura: 240, classe: "truncate" },
   { id: "criado", titulo: "Criado em", largura: 110 },
   { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, largura: 128, alinhar: "direita" },
@@ -202,9 +202,9 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
       ),
     },
     {
-      id: "status", label: "Status", params: ["status"], etiqueta: () => `Status: ${FILTROS_STATUS_QR.find((f) => f.valor === get("status"))?.rotulo ?? get("status")}`,
+      id: "status", label: "Situação", params: ["status"], etiqueta: () => `Situação: ${FILTROS_STATUS_QR.find((f) => f.valor === get("status"))?.rotulo ?? get("status")}`,
       render: () => (
-        <Select value={get("status")} onChange={(e) => navegar({ status: e.target.value || null })} aria-label="Status" className="w-full" data-filtro-status>
+        <Select value={get("status")} onChange={(e) => navegar({ status: e.target.value || null })} aria-label="Situação" className="w-full" data-filtro-status>
           {FILTROS_STATUS_QR.map((f) => <option key={f.valor} value={f.valor}>{f.rotulo}</option>)}
         </Select>
       ),

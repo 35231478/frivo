@@ -188,7 +188,7 @@ export function ChecklistsPreenchidos({ veiculoId, colaboradores, onMudou }: {
     { id: "modelo", titulo: "Modelo de checklist", minimo: 160, classe: "truncate", oculta: !!veiculoId },
     veiculoId ? { id: "colaborador", titulo: "Colaborador", minimo: 140, classe: "truncate" } : { id: "colaborador", titulo: "Colaborador", largura: 150, classe: "truncate" },
     ...(aba === "inativos" ? [] : [{ id: "itens", titulo: "Itens", largura: 150 }]),
-    { id: "status", titulo: "Status", largura: 116 },
+    { id: "status", titulo: "Situação", largura: 116 },
     ...(aba === "inativos" ? [{ id: "inativado", titulo: "Inativado em", largura: 190, classe: "truncate" }] : []),
     { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 104, alinhar: "direita" as const, classe: "py-0.5" },
   ];
@@ -350,7 +350,7 @@ export function PainelDoChecklist({ aberto, colaboradores, podeEditar, onFechar,
               <div><dt className="text-xs text-ink-muted">Veículo</dt><dd className="text-ink">{d.veiculo.placa} · {d.veiculo.modelo}</dd></div>
               <div><dt className="text-xs text-ink-muted">Modelo de checklist</dt><dd className="text-ink">{d.template.nome}</dd></div>
               <div><dt className="text-xs text-ink-muted">Preenchido em</dt><dd className="text-ink">{formatarDataHora(d.criadoEm)}</dd></div>
-              <div><dt className="text-xs text-ink-muted">Status</dt><dd>{selo(d.status)}</dd></div>
+              <div><dt className="text-xs text-ink-muted">Situação</dt><dd>{selo(d.status)}</dd></div>
               {d.editadoEm && <div className="col-span-2" data-editado><dt className="text-xs text-ink-muted">Última edição</dt><dd className="text-ink">{formatarDataHora(d.editadoEm)}{d.editadoPor ? ` · ${d.editadoPor.nome}` : ""}</dd></div>}
               {!!d.correcoes?.length && (
                 <div className="col-span-2" data-correcoes-checklist>

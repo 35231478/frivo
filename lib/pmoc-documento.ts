@@ -366,7 +366,7 @@ export function linhasDosLaudos(d: Pick<DadosDocumento, "laudos" | "diasAvisoLau
     return {
       local, coleta: dataBR(laudo.dataColeta), laboratorio: txt(laudo.laboratorio) || "—", validade: dataBR(laudo.validade),
       resultado: LABEL_RESULTADO[laudo.resultado as ResultadoLaudo] ?? laudo.resultado,
-      situacao: `${LABEL_SITUACAO_LAUDO[s.situacao]} — ${textoSituacaoLaudo(s).replace(/^V/, "v")}`, observacao: txt(laudo.observacao),
+      situacao: `${LABEL_SITUACAO_LAUDO[s.situacao]}, ${textoSituacaoLaudo(s).replace(/^V/, "v")}`, observacao: txt(laudo.observacao),
     };
   });
 }

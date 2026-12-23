@@ -149,7 +149,7 @@ export function ReajustePrecoDoLote({ recarregar }: { recarregar: () => void }) 
           </div>
         ) : (
           <div className="space-y-4" data-form-reajuste>
-            <p className="text-sm text-ink-muted">{ids.length} {ids.length === 1 ? "produto selecionado" : "produtos selecionados"}. Muda o “Valor padrão” (preço de venda) do cadastro; orçamentos e OS já feitos ficam como estão.</p>
+            <p className="text-sm text-ink-muted">{ids.length} {ids.length === 1 ? "produto selecionado" : "produtos selecionados"}. Muda o preço de venda do cadastro; orçamentos e OS já feitos ficam como estão.</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <FormField label="Como mudar" required>
                 <Select value={como} onChange={(e) => setComo(e.target.value as Como)} data-reajuste-como>

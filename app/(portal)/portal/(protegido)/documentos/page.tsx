@@ -30,7 +30,7 @@ function textoDoVencimento(dias: number): string {
   return `vence em ${dias} dias`;
 }
 
-export const metadata: Metadata = { title: "Portal — Documentos" };
+export const metadata: Metadata = { title: "Portal · Documentos" };
 export const dynamic = "force-dynamic";
 
 export default async function PortalDocumentos(props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {

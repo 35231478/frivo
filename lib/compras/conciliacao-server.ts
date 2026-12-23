@@ -288,7 +288,7 @@ export async function avisarSolicitanteNf(pedidoId: string, notaId: string) {
       empresa: empresaDoEmail(p.empresa),
       corpoHtml: corpo, botaoLabel: "Abrir o pedido", botaoUrl: `${baseUrl()}/compras/pedidos/${p.id}`,
     });
-    return await enviarEmailAoUsuario(p.empresaId, { id: p.solicitante.id, email: p.solicitante.email }, "PEDIDO_NF", `Pedido ${p.numero}: chegou a NF ${n.numero} — ${status}`, html);
+    return await enviarEmailAoUsuario(p.empresaId, { id: p.solicitante.id, email: p.solicitante.email }, "PEDIDO_NF", `Pedido ${p.numero}: chegou a NF ${n.numero}, ${status}`, html);
   } catch {
     return { ok: false, erro: "Falha ao avisar o solicitante." };
   }

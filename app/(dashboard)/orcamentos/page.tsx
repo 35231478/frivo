@@ -179,7 +179,7 @@ export default async function OrcamentosPage({
             tela="orcamentos" padrao="criado" barra={faixa}
             colunas={[
               ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
-              { id: "codigo", titulo: "Código", largura: 120, ordenar: "codigo", obrigatoria: true, classe: "truncate" },
+              { id: "codigo", titulo: "Número", largura: 120, ordenar: "codigo", obrigatoria: true, classe: "truncate" },
               { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, classe: "truncate" },
               { id: "cliente", titulo: "Cliente", largura: 220, ordenar: "cliente", classe: "truncate" },
               ...(tipos.length ? [{ id: "tipo", titulo: "Tipo", largura: 128, oculta: true, classe: "truncate" }] : []),
@@ -189,7 +189,7 @@ export default async function OrcamentosPage({
               { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, ordenar: "valor", obrigatoria: true },
               { id: "validade", titulo: "Validade", largura: 92 },
               { id: "os", titulo: "OS", alinhar: "centro", largura: 48, oculta: true },
-              { id: "criado", titulo: "Criado", largura: 92, ordenar: "criado" },
+              { id: "criado", titulo: "Data", largura: 92, ordenar: "criado" },
               { id: "acoes", titulo: "Ações", fixa: true, largura: 136, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
             ]}
             linhas={orcamentos.map((o) => {

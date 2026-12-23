@@ -59,7 +59,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       detalhe = `${f.nome} · ${f.email}`;
     } else {
       // Sem o Resend configurado: abre o e-mail do usuário, já com o link do PC
-      const assunto = `Pedido de Compra ${pedido.numero} — ${await nomeDaEmpresa(empresaId)}`.trim();
+      const assunto = `Pedido de compra ${pedido.numero} · ${await nomeDaEmpresa(empresaId)}`.trim();
       const texto = `${saudacao(f.nome)}\n\nSegue o Pedido de Compra ${pedido.numero} para cotação${pedido.prazoNecessario ? ` (necessário até ${formatarData(pedido.prazoNecessario)})` : ""}:\n${publicUrl}\n\nInforme preço, validade e prazo de entrega de cada item.`;
       mailtoUrl = `mailto:${encodeURIComponent(f.email.trim())}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(texto)}`;
       detalhe = `pelo e-mail do usuário, para ${f.email}`;

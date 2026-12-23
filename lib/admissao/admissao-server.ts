@@ -37,6 +37,7 @@ import { escaparHtml, montarEmailHtml } from "@/lib/email-templates";
 import { validarDataUrl, validarFoto } from "@/lib/anexos-server";
 import { categoriaDoPedido } from "@/lib/colaborador/documentos";
 import { enviarEmailAoUsuario } from "@/lib/notificacoes-email/servidor";
+import { plural } from "@/lib/texto/plural";
 import {
   CODIGO_MAX_TENTATIVAS, CODIGO_TAMANHO, CODIGO_VALIDADE_MIN, DOCUMENTOS_PADRAO, MSG_CANCELADA, MSG_CPF_CONVITE, rotulosDosDocs,
   MSG_CODIGO_ERRADO, MSG_CODIGO_FORMATO, MSG_CODIGO_VENCIDO, MSG_EMAIL_NAO_VERIFICADO, MSG_SEM_EMAIL_AGUARDANDO_RH,
@@ -396,7 +397,7 @@ export async function reenviarConvite(
         tipo: TEMPLATE_CONVITE, para, referenciaId: a.id, referenciaTipo: "Admissao",
         variaveis: {
           colaborador_nome: a.colaborador.nome, cargo_nome: a.colaborador.cargo?.nome ?? "",
-          link_admissao: url, validade_link: `${dias} dia(s)`,
+          link_admissao: url, validade_link: plural(dias, "dia", "dias"),
         },
       });
     } catch (e) {

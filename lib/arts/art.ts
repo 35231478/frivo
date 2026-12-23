@@ -195,7 +195,7 @@ export function linhasRenovacao(d: DadosRenovacao): { rotulo: string; valor: str
   }
   if (d.contrato) {
     add("Contrato", `nº ${d.contrato.numero}`);
-    add("Vigência do contrato", d.aguardandoContrato ? `${d.contrato.vigencia} — aguardando renovação do contrato` : d.contrato.vigencia);
+    add("Vigência do contrato", d.aguardandoContrato ? `${d.contrato.vigencia}, aguardando renovação do contrato` : d.contrato.vigencia);
     add("Valor mensal", d.contrato.valorMensal);
     add("Valor do período", d.contrato.valorPeriodo);
   }

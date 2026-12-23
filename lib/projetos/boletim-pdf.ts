@@ -42,7 +42,7 @@ function topo(d: Desenho, b: Boletim, logo: PDFImage | null) {
   d.escrever(situacao, d.largura - MARGEM - d.negrito.widthOfTextAtSize(situacao, 9), 76, { tamanho: 9, fonte: d.negrito, cor: C.branco });
   d.y = 136;
   d.campos([
-    { rotulo: "Obra", valor: `${b.obra.numero} — ${b.obra.titulo}` },
+    { rotulo: "Obra", valor: `${b.obra.numero} · ${b.obra.titulo}` },
     { rotulo: "Cliente", valor: [b.obra.cliente, b.obra.cpfCnpj].filter(Boolean).join(" · ") },
     ...(b.obra.local ? [{ rotulo: "Local", valor: b.obra.local }] : []),
   ], { colunas: 3 });
@@ -151,7 +151,7 @@ function anexo(d: Desenho, b: Boletim) {
 
 export async function gerarPdfBoletim(b: Boletim, op: { lerFoto?: LerFotoDiario } = {}): Promise<BoletimPdf> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`${b.obra.numero} — ${b.medicao.titulo}`); doc.setAuthor(b.empresa.nome); doc.setSubject("Boletim de medição");
+  doc.setTitle(`${b.obra.numero} · ${b.medicao.titulo}`); doc.setAuthor(b.empresa.nome); doc.setSubject("Boletim de medição");
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
   const d = new Desenho(doc, await doc.embedFont(StandardFonts.Helvetica), await doc.embedFont(StandardFonts.HelveticaBold),
     { empresa: b.empresa.nome, titulo: `${b.obra.numero} · ${b.medicao.titulo} · ${b.medicao.periodo}`, geradoEm: dataBR(b.emitidoEm) });

@@ -216,7 +216,7 @@ export async function criarLeadDoSite(entrada: unknown, fonte = "Calculadora de 
   const dest = process.env.TERMOFRIO_EMAIL_NOTIFICACAO;
   if (dest) {
     try {
-      await enviarEmailInterno(empresaId, dest, `Novo lead do site — ${data.nome} (${orcamento.codigo})`, montarEmailLead(data, orcamento.codigo));
+      await enviarEmailInterno(empresaId, dest, `Novo lead do site · ${data.nome} (${orcamento.codigo})`, montarEmailLead(data, orcamento.codigo));
     } catch (e) {
       console.error("[lead-site] Falha ao enviar notificação por e-mail:", e);
     }

@@ -251,7 +251,7 @@ function filtrosEquipamentos({ f, clienteDaLista, opcoes, navegar, usaSituacao, 
     // O local depende do cliente: as opções vêm do servidor, então o filtro só aparece com o cliente já aplicado
     ...((f.cliente || f.unidade) && f.cliente === clienteDaLista ? [{
       id: "unidade", label: "Local", params: ["unidade"],
-      etiqueta: () => `Unidade: ${rotuloDe(opcoes.unidades, f.unidade)}`,
+      etiqueta: () => `Local: ${rotuloDe(opcoes.unidades, f.unidade)}`,
       render: () => (
         <FiltroBusca valor={f.unidade} onChange={(v) => navegar({ unidade: v || null, setor: null })} opcoes={opcoes.unidades} rotulo="Local" vazio="Todos os locais" param="unidade" />
       ),
