@@ -36,7 +36,7 @@ export function DetalheTabelaPreco({ item, onFechar, onEditar, acoes }: DetalheC
     return () => { vivo = false; };
   }, [item, veCusto]);
 
-  const t = item as (NonNullable<typeof item> & TabelaParaVigencia) | null;
+  const t = item as (NonNullable<typeof item> & TabelaParaVigencia & Parameters<typeof regraDaTabela>[0]) | null;
   const regra = t ? regraDaTabela(t) : null;
   const usos = t ? [t._count?.clientes ? plural(t._count.clientes, "cliente", "clientes") : null, t._count?.contratos ? plural(t._count.contratos, "contrato", "contratos") : null].filter(Boolean) : [];
   return (
