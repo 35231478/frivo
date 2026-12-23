@@ -5,7 +5,7 @@
  * (mensalidade dos contratos, OS concluídas, orçamentos executados), tudo marcado; desmarcar deixa para o próximo
  * faturamento. "Gerar faturas" faz uma fatura por cliente e mostra o resumo (faturas, notas, o que ficou de fora).
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, FileCheck2, Receipt } from "lucide-react";
@@ -14,10 +14,12 @@ import { Dica } from "@/components/ui/dica";
 import { Modal } from "@/components/ui/modal";
 import { StatusPill } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { Paginacao } from "@/components/listagem/listagem-ui";
 import { plural } from "@/lib/texto/plural";
 import { numeroFatura } from "@/lib/faturamento/fatura";
 import {
-  chaveCompetencia, chavesValidas, competenciaVizinha, marcacaoInicial, podeMarcar, rotuloCompetencia, totaisDoCliente, totaisGerais,
+  chaveCompetencia, chavesValidas, clientesDaPagina, competenciaVizinha, marcacaoInicial, podeMarcar, POR_PAGINA_FATURAR, rotuloCompetencia,
+  selecaoDaPagina, totaisDeTudo, totaisDoCliente, totaisGerais,
   type AFaturar, type ClienteAFaturar, type FaturaGerada, type LinhaAFaturar, type ResumoFaturamento,
 } from "@/lib/faturamento/faturar-mes";
 
@@ -134,7 +136,7 @@ function BlocoCliente({ cliente, marcadas, setMarcadas }: {
 
 function textoNota(f: FaturaGerada) {
   if (f.caminho === "aprovacao") return "Enviada para o cliente aprovar";
-  if (f.nota === "autorizada") return "Nota autorizada";
+  if (f.nota === "autorizada") return "Nota emitida";
   if (f.nota === "enviada") return "Nota enviada à prefeitura";
   return "Nota não emitida";
 }
@@ -192,7 +194,10 @@ function ResumoGerado({ resumo, onFechar }: { resumo: ResumoFaturamento; onFecha
   );
 }
 
-export function FaturarMesView({ dados }: { dados: AFaturar }) {
+/** "1.248 clientes": a contagem com o ponto de milhar (a tela em páginas mostra o total de todas) */
+const qtd = (n: number, um: string, varios: string) => plural(n, um, varios).replace(/^\d+/, n.toLocaleString("pt-BR"));
+
+export function FaturarMesView({ dados, notaJunto = false }: { dados: AFaturar; /** "Gerar faturas" também emite a NFS-e (módulo fiscal e permissão) */ notaJunto?: boolean }) {
   const router = useRouter();
   const [marcadas, setMarcadas] = useState<Set<string>>(() => marcacaoInicial(dados));
   // Depois do "Gerar faturas" (ou outra competência) a lista é outra: tudo o que pode ser cobrado volta marcado
@@ -201,13 +206,37 @@ export function FaturarMesView({ dados }: { dados: AFaturar }) {
   const [resumo, setResumo] = useState<ResumoFaturamento | null>(null);
   const t = useMemo(() => totaisGerais(dados, marcadas), [dados, marcadas]);
   const comp = dados.competencia;
+  // Em páginas, como as listas (50 clientes por página): só a página aparece; a marcação vale para todas
+  const [pagina, setPagina] = useState(1);
+  const [porPagina, setPorPagina] = useState(POR_PAGINA_FATURAR);
+  useEffect(() => { setPagina(1); }, [dados]);
+  const topo = useRef<HTMLDivElement>(null);
+  const daPagina = useMemo(() => clientesDaPagina(dados, pagina, porPagina), [dados, pagina, porPagina]);
+  const tudo = useMemo(() => totaisDeTudo(dados), [dados]);
+  const sel = useMemo(() => selecaoDaPagina(dados, daPagina, marcadas), [dados, daPagina, marcadas]);
+  const nClientes = dados.clientes.length;
+  const variasPaginas = nClientes > porPagina;
+  function navegar(m: Record<string, string | null>) {
+    if ("por" in m) { setPorPagina(Number(m.por ?? POR_PAGINA_FATURAR)); setPagina(1); }
+    else setPagina(Number(m.pagina ?? 1));
+    topo.current?.scrollIntoView({ block: "start" });
+  }
+  function alternarPagina() {
+    setMarcadas((s) => {
+      const n = new Set(s);
+      for (const k of sel.livresDaPagina) (sel.pagina ? n.delete(k) : n.add(k));
+      return n;
+    });
+  }
 
   async function gerar() {
     if (!t.clientes || gerando) return;
+    // A nota não tem volta simples: a confirmação diz que ela também sai
+    const avisoNota = notaJunto ? " As NFS-e são emitidas junto." : "";
     const ok = await confirmar({
       titulo: "Gerar faturas",
       // Quem tem "Com aprovação" recebe o boletim de medição; os outros, a nota (a etiqueta e a dica do cliente dizem)
-      mensagem: `Faturas de ${plural(t.clientes, "cliente", "clientes")}, total de ${formatarMoeda(t.bruto)}.`,
+      mensagem: `Faturas de ${plural(t.clientes, "cliente", "clientes")}, total de ${formatarMoeda(t.bruto)}.${avisoNota}`,
       confirmarTexto: "Gerar faturas",
     });
     if (!ok) return;
@@ -242,6 +271,38 @@ export function FaturarMesView({ dados }: { dados: AFaturar }) {
         </div>
       </div>
 
+      {nClientes > 0 && (
+        <div ref={topo} className="card flex items-center justify-between gap-x-6 gap-y-2 flex-wrap px-4 py-3 scroll-mt-20" data-topo-a-faturar>
+          <div className="flex items-center gap-3">
+            <Caixa
+              marcada={sel.pagina} parcial={!sel.pagina && sel.alguma} desabilitada={!sel.livresDaPagina.length} onChange={alternarPagina}
+              rotulo={variasPaginas ? "Marcar os clientes desta página" : "Marcar tudo"} data-marcar-pagina
+            />
+            {/* O que há para faturar em TODAS as páginas (o marcado fica no rodapé) */}
+            <p className="text-sm text-ink-muted" data-tudo-a-faturar>
+              <span className="font-semibold text-ink">{qtd(nClientes, "cliente", "clientes")}</span>
+              {" · "}{qtd(tudo.itens, "item", "itens")}{" · "}
+              <span className="font-semibold text-ink tabular-nums" data-tudo-total>{formatarMoeda(tudo.bruto)}</span> a faturar
+            </p>
+          </div>
+          <div className="flex items-center gap-2 text-sm" data-selecao-todas>
+            {sel.tudo ? (
+              <>
+                <span className="text-ink-muted">{nClientes > 1 ? `Todos os ${nClientes.toLocaleString("pt-BR")} clientes estão marcados.` : "Tudo marcado."}</span>
+                <button type="button" className="text-acento hover:text-acento-hover underline underline-offset-2" onClick={() => setMarcadas(new Set())} data-desmarcar-todos>Desmarcar todos</button>
+              </>
+            ) : (
+              <>
+                {sel.pagina && variasPaginas && <span className="text-ink-muted">Os {daPagina.length.toLocaleString("pt-BR")} clientes desta página estão marcados.</span>}
+                <button type="button" className="text-acento hover:text-acento-hover underline underline-offset-2" onClick={() => setMarcadas(marcacaoInicial(dados))} data-selecionar-todos>
+                  {nClientes > 1 ? `Selecionar todos os ${nClientes.toLocaleString("pt-BR")} clientes` : "Selecionar tudo"}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {dados.clientes.length === 0 ? (
         <div className="card flex flex-col items-center gap-2 py-12 text-center" data-nada-a-faturar>
           <FileCheck2 className="w-6 h-6 text-ink-subtle" />
@@ -249,15 +310,17 @@ export function FaturarMesView({ dados }: { dados: AFaturar }) {
           <p className="text-sm text-ink-muted">Os contratos do mês já foram cobrados e não há OS ou orçamento executado sem fatura.</p>
         </div>
       ) : (
-        dados.clientes.map((c) => <BlocoCliente key={c.id} cliente={c} marcadas={marcadas} setMarcadas={setMarcadas} />)
+        daPagina.map((c) => <BlocoCliente key={c.id} cliente={c} marcadas={marcadas} setMarcadas={setMarcadas} />)
       )}
+
+      <Paginacao total={nClientes} pagina={pagina} porPagina={porPagina} rotulo="clientes" padrao={POR_PAGINA_FATURAR} onNavegar={navegar} />
 
       {dados.clientes.length > 0 && (
         <div className="sticky bottom-0 z-10 -mx-1 px-1" data-rodape-a-faturar>
           {/* Celular: quebra linha, e o Gerar faturas vai para baixo, na largura toda (antes ficava fora da tela) */}
           <div className="card flex items-center justify-between gap-6 px-5 py-3 shadow-lg max-md:flex-wrap max-md:gap-3 max-md:px-4">
             <p className="text-sm text-ink-muted" data-contagem>
-              {t.itens ? `${plural(t.clientes, "cliente", "clientes")} · ${plural(t.itens, "item marcado", "itens marcados")}` : "Nada marcado"}
+              {t.itens ? `${qtd(t.clientes, "cliente", "clientes")} · ${qtd(t.itens, "item marcado", "itens marcados")}` : "Nada marcado"}
             </p>
             <div className="flex items-center gap-8 max-md:w-full max-md:flex-wrap max-md:gap-x-4 max-md:gap-y-2 max-md:justify-between">
               <div className="text-right"><p className="text-xs text-ink-muted">Total bruto</p><p className="text-sm font-semibold tabular-nums" data-total-bruto>{formatarMoeda(t.bruto)}</p></div>

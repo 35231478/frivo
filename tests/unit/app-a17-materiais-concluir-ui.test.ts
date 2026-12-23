@@ -229,7 +229,7 @@ describe("Obrigatório: a lista pronta e a trava", () => {
     await clicar($("[data-nao-usei-material]"));
     expect(await fila()).toEqual([{ tipo: "semMaterial", dados: { marcar: true } }]);
     await esperarAte(() => passo() === "sem-material", "o passo marcado");
-    expect(texto($("[data-sem-material-quem]"))).toBe("12:00 no aparelho");
+    expect(texto($("[data-sem-material-quem]"))).toBe("12:00 no celular");
     expect($("[data-material-padrao]")).toBeNull();
     expect($("[data-trava-materiais]")).toBeNull();
     expect(concluirDesligado()).toBe(false);

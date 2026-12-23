@@ -80,6 +80,15 @@ const iso = (d: Data) => (d ? new Date(d).toISOString() : null);
 const menor = (ds: Data[]) => ds.map(iso).filter(Boolean).sort()[0] ?? null;
 const maior = (ds: Data[]) => ds.map(iso).filter(Boolean).sort().at(-1) ?? null;
 
+/** Quanto da fatura já entrou e quanto falta (as cobranças dela: a conta única ou as parcelas) */
+export function recebidoDaFatura(liquido: number, contas: { status: string; valor: unknown; valorRecebido?: unknown }[]): { recebido: number; falta: number } {
+  const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
+  // Baixa antiga não gravava o valor recebido: a conta recebida vale pelo valor dela. Juros não contam (não abatem a fatura)
+  const entrou = contas.reduce((t, c) => t + (c.status === "RECEBIDO" ? cent(c.valor) : Math.min(cent(c.valor), cent(c.valorRecebido))), 0);
+  const recebido = Math.min(cent(liquido), entrou);
+  return { recebido: recebido / 100, falta: (cent(liquido) - recebido) / 100 };
+}
+
 /**
  * A linha do tempo da fatura, na ordem do ciclo. A nota vale autorizada (a do PlugNotas) ou registrada à mão; o boleto,
  * emitido no banco ou registrado à mão; paga, a data do pagamento da fatura ou do último recebimento das contas.

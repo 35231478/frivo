@@ -4,7 +4,7 @@ import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
 import { podeVerDadosPagamento, semDestinoDePagamento } from "@/lib/reembolso/pagamento";
 import { modulosDesligados } from "@/lib/modulos/servidor";
-import { contaPagarSchema } from "@/lib/validations";
+import { contaPagarSchema, diaDoCalendario } from "@/lib/validations";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { marcarFornecedorAoLancar } from "@/lib/clientes/perfis-server";
 import { podePerfilFornecedor } from "@/lib/clientes/perfis";
@@ -24,6 +24,8 @@ import { conferirRateioDespesa, gravarRateioPagar, rateioDasParcelas } from "@/l
 import { motivoRepeticao, regraDaEntrada, repeticaoSchema } from "@/lib/financeiro/recorrencia-receber-server";
 import { criarRepeticaoPagar } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { condicoesDaFolha, recusaVirarFolha, semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
+import { motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
+import { registrarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
 
 /**
  * O corpo + o rateio (P3): a conta dividida entre categorias (e cada linha entre centros). Com ele, a categoria e o
@@ -39,6 +41,8 @@ const schema = contaPagarSchema.extend({
   repeticao: repeticaoSchema.optional().nullable(),
   /** Valor a confirmar (energia, água, cartão): só com a repetição; cada conta nasce "a confirmar" */
   valorEstimado: z.boolean().optional(),
+  /** "Pago", como no Conta Azul: o dia do pagamento do valor inteiro, gravado junto com a conta (só à vista) */
+  baixaEm: z.string().refine(diaDoCalendario, "Data do pagamento inválida").optional().nullable(),
   /**
    * Frivo IA, Fase 2 (Ler documento): a chave da NF-e lida, gravada em cada conta (a nota parcelada leva a mesma chave
    * em todas as parcelas). Conferida pelo dígito verificador; não vai na repetição (uma nota não se repete).
@@ -140,6 +144,11 @@ export async function POST(req: NextRequest) {
   try { obra = await obraParaGravar(d.projetoId, empresaId); }
   catch (e) { if (e instanceof ErroObraDaConta) return erroNoCampo("projetoId", e.message, e.status); throw e; }
 
+  if (d.baixaEm) {
+    const m = motivoBaixaAoLancar("pagar", { dia: d.baixaEm, contaBancariaId: contaPagamento.contaBancariaId, parcelado, repetindo: !!regra });
+    if (m) return erroNoCampo(m.campo, m.erro);
+  }
+
   const quem = { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" };
   // Fase 2: quem é só Cliente ganha a etiqueta Fornecedor depois de todas as conferências, logo antes da conta. Lançar
   // despesa já exige Financeiro › Fluxo de caixa, a mesma permissão de marcar a etiqueta Fornecedor
@@ -186,12 +195,20 @@ export async function POST(req: NextRequest) {
     criadoPorId: guard.session.user.id ?? null,
   }) };
   if (!parcelado) {
-    // Com rateio: a conta e as linhas na MESMA transação
+    // Com rateio: a conta e as linhas na MESMA transação. "Pago": o pagamento também (ou tudo, ou nada)
     const conta = await prisma.$transaction(async (tx) => {
       const c = await tx.contaPagar.create({ data: { ...dados, ...boleto.dados } });
       if (rateios[0]) await gravarRateioPagar(tx, { empresaId, contaId: c.id, linhas: rateios[0] });
-      return c;
-    });
+      if (!d.baixaEm) return c;
+      const { conta: paga } = await registrarPagamentoPagar(tx, {
+        empresaId, contaId: c.id,
+        pagamento: {
+          valor: d.valorTotal, dataPagamento: new Date(d.baixaEm.slice(0, 10)), formaPagamento: d.formaPagamento || null,
+          contaBancariaId: contaPagamento.contaBancariaId ?? null, banco: contaPagamento.banco ?? d.banco ?? null, usuarioId: guard.session.user.id ?? null,
+        },
+      });
+      return paga ?? c;
+    }, { timeout: 20_000 });
     if (conta.projetoId) await registrarContaNaObra(empresaId, quem, null, conta.projetoId, conta);
     return NextResponse.json(conta, { status: 201 });
   }

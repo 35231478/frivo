@@ -14,7 +14,7 @@ vi.mock("@/lib/prisma", async () => {
   const { criarPrisma } = await import("./helpers/banco-memoria");
   return {
     prisma: criarPrisma(db, {
-      cliente: () => ({ _count: { unidades: 0, ordensServico: 0, contratos: 0 }, responsavelTecnico: null, contatosCliente: [] }),
+      cliente: () => ({ _count: { unidades: 0, ordensServico: 0, contratos: 0 }, responsavelTecnico: null, contatosCliente: [], marcadores: [] }),
     }),
   };
 });

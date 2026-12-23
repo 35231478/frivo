@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { baixarPeloLink } from "@/lib/baixar-cliente";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Download, PieChart } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
@@ -39,7 +40,7 @@ export function AnaliseCategoriasView(p: AnaliseCategoriasViewProps) {
     const s = q.toString();
     router.push(`/financeiro/fluxo-caixa/categorias${s ? `?${s}` : ""}`);
   };
-  const exportar = () => { window.location.href = `/api/financeiro/fluxo-caixa/exportar?visao=categorias&${new URLSearchParams(window.location.search)}`; };
+  const exportar = () => { baixarPeloLink(`/api/financeiro/fluxo-caixa/exportar?visao=categorias&${new URLSearchParams(window.location.search)}`); };
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
 
   return (
@@ -107,7 +108,7 @@ function Secao({ titulo, itens, total, cor, tipo, p }: {
             const corpo = (
               <>
                 <div className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="text-ink truncate" title={i.nome}>{i.nome}</span>
+                  <span className="min-w-0 text-ink sm:truncate" title={i.nome}>{i.nome}</span>
                   <span className="shrink-0 tabular-nums text-ink"><span className="text-ink-muted mr-2">{i.percentual.toLocaleString("pt-BR")}%</span>{formatarMoeda(i.valor)}</span>
                 </div>
                 <div className="mt-1.5 h-2 rounded-full bg-surface-alt overflow-hidden" aria-hidden>

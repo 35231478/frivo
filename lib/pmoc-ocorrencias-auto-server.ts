@@ -43,14 +43,21 @@ export async function semDerrubar(oque: string, fazer: () => Promise<unknown>): 
  * ativo e no cliente do plano. Com mais de um (não deveria: B-1), o que vence por último.
  */
 export async function planoVigenteDoEquipamento(db: Db, empresaId: string, equipamentoId: string, diaIso: string): Promise<{ id: string; clienteId: string } | null> {
+  return (await planosVigentesDosEquipamentos(db, empresaId, [equipamentoId], diaIso)).get(equipamentoId) ?? null;
+}
+
+/** O mesmo, para todos de uma vez: a OS de 200 equipamentos fazia 4 idas ao banco por equipamento (800 por abertura) */
+export async function planosVigentesDosEquipamentos(db: Db, empresaId: string, equipamentoIds: string[], diaIso: string): Promise<Map<string, { id: string; clienteId: string }>> {
+  if (!equipamentoIds.length) return new Map();
   const d = dia(diaIso);
   const ligacoes = await db.pmocEquipamento.findMany({
-    where: { equipamentoId, pmoc: { empresaId, ativo: true, status: "PUBLICADO", dataInicio: { lte: d }, dataExpiracao: { gte: d } } },
-    select: { pmoc: { select: { id: true, clienteId: true, dataExpiracao: true } }, equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } },
+    where: { equipamentoId: { in: equipamentoIds }, pmoc: { empresaId, ativo: true, status: "PUBLICADO", dataInicio: { lte: d }, dataExpiracao: { gte: d } } },
+    select: { equipamentoId: true, pmoc: { select: { id: true, clienteId: true, dataExpiracao: true } }, equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } },
   });
-  const p = ligacoes.filter((l) => cobertoPeloPlano(l.equipamento, l.pmoc.clienteId)).map((l) => l.pmoc)
-    .sort((a, b) => b.dataExpiracao.getTime() - a.dataExpiracao.getTime())[0];
-  return p ? { id: p.id, clienteId: p.clienteId } : null;
+  const planos = new Map<string, { id: string; clienteId: string }>();
+  for (const l of ligacoes.filter((x) => cobertoPeloPlano(x.equipamento, x.pmoc.clienteId)).sort((a, b) => b.pmoc.dataExpiracao.getTime() - a.pmoc.dataExpiracao.getTime()))
+    if (!planos.has(l.equipamentoId)) planos.set(l.equipamentoId, { id: l.pmoc.id, clienteId: l.pmoc.clienteId });
+  return planos;
 }
 
 /**
@@ -246,15 +253,22 @@ export async function sincronizarOcorrenciasDaOs(osId: string, empresaId: string
       return;
     }
 
+    // Os que ainda não têm ocorrência: o plano e a ocorrência ligada à mão de todos, numa consulta cada
+    const semOcorrencia = alvos.filter((id) => !autos.some((x) => x.equipamentoId === id));
+    const equipsSem = semOcorrencia.filter((id): id is string => !!id);
+    const manuais = new Set(semOcorrencia.length ? (await tx.pmocOcorrencia.findMany({
+      where: { empresaId, ordemServicoId: os.id, origem: { notIn: [...ORIGENS_AUTOMATICAS] }, ativo: true, tipo: null }, select: { equipamentoId: true },
+    })).map((x) => x.equipamentoId) : []);
+    const planos = await planosVigentesDosEquipamentos(tx, empresaId, equipsSem, diaDaAbertura(os));
+
     for (const equipamentoId of alvos) {
       const o = autos.find((x) => x.equipamentoId === equipamentoId);
       const fim = fimDaOs(os, equipamentoId);
       if (!o) {
         // Nada de duplicar a ocorrência que o escritório já ligou à mesma OS e equipamento (ou ao local, sem equipamento)
-        const manual = await tx.pmocOcorrencia.count({ where: { empresaId, ordemServicoId: os.id, equipamentoId, origem: { notIn: [...ORIGENS_AUTOMATICAS] }, ativo: true, tipo: null } });
-        if (manual) continue;
+        if (manuais.has(equipamentoId)) continue;
         const plano = equipamentoId
-          ? await planoVigenteDoEquipamento(tx, empresaId, equipamentoId, diaDaAbertura(os))
+          ? planos.get(equipamentoId)
           : os.unidadeId ? await planoVigenteDoLocal(tx, empresaId, os.unidadeId, os.clienteId, diaDaAbertura(os)) : null;
         if (!plano || plano.clienteId !== os.clienteId) continue;
         await criarDaOs(tx, { empresaId, pmocId: plano.id, os, equipamentoId, usuarioId, vista: null, historico: true });
@@ -286,7 +300,7 @@ export async function sincronizarOcorrenciasDaOs(osId: string, empresaId: string
       await tx.pmocOcorrencia.update({ where: { id: o.id }, data: { ativo: false } });
       await registrarHistorico(tx, { pmocId: o.pmocId, usuarioId, acao: o.equipamentoId ? ACAO_AUTO_FORA_DA_OS : ACAO_AUTO_LOCAL_COM_EQUIPAMENTO, detalhes: `${os.numero} · ${o.descricao.replace(/\s+/g, " ")}`.slice(0, 400) });
     }
-  });
+  }, { timeout: 60_000, maxWait: 10_000 }); // 200 equipamentos passam dos 5 s de sempre, e a transação caía no meio
 }
 
 /* ───────── 3. trazer do período (o retroativo, com confirmação) ───────── */
@@ -329,7 +343,7 @@ async function candidatosDoPeriodo(pmocId: string, empresaId: string, agora: Dat
       empresaId, clienteId: j.plano.clienteId, unidadeId: j.plano.unidadeId, status: { not: "CANCELADA" }, criadoEm: { gte: inicio, lt: fim },
       equipamentoId: null, atividades: { none: { equipamentos: { some: {} } } },
     },
-    select: SELECT_OS, orderBy: { criadoEm: "asc" }, take: 500,
+    select: SELECT_OS, orderBy: { criadoEm: "asc" },
   })).filter(geraOcorrencia);
   if (!cobertos.length && !doLocal.length) return vazio;
 
@@ -339,14 +353,14 @@ async function candidatosDoPeriodo(pmocId: string, empresaId: string, agora: Dat
         empresaId, equipamentoId: { in: cobertos }, respondidoEm: { gte: inicio, lt: fim }, OR: [{ status: "ATENCAO" }, { foraDaFaixa: true }],
         pmocOcorrencia: { is: null }, atividade: { status: { not: "CANCELADA" }, ordemServico: { status: { not: "CANCELADA" } } },
       },
-      select: { ...SELECT_RESPOSTA, atividadeId: true, equipamentoId: true, itemId: true }, orderBy: { respondidoEm: "asc" }, take: 500,
+      select: { ...SELECT_RESPOSTA, atividadeId: true, equipamentoId: true, itemId: true }, orderBy: { respondidoEm: "asc" },
     }),
     prisma.ordemServico.findMany({
       where: {
         empresaId, clienteId: j.plano.clienteId, status: { not: "CANCELADA" }, criadoEm: { gte: inicio, lt: fim },
         OR: [{ equipamentoId: { in: cobertos } }, { atividades: { some: { equipamentos: { some: { equipamentoId: { in: cobertos } } } } } }],
       },
-      select: SELECT_OS, orderBy: { criadoEm: "asc" }, take: 500,
+      select: SELECT_OS, orderBy: { criadoEm: "asc" },
     }),
   ]);
   const jaLigadas = new Set((await prisma.pmocOcorrencia.findMany({

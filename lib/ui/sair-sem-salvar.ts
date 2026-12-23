@@ -25,7 +25,7 @@ export type TextoSairSemSalvar = { titulo: string; mensagem: string; confirmarTe
  */
 export const TEXTO_DESCARTAR_EDICOES: TextoSairSemSalvar = {
   titulo: "Descartar edições?",
-  mensagem: "Você perderá todas as edições feitas.",
+  mensagem: "Todas as edições feitas serão perdidas.",
   confirmarTexto: "Descartar edições",
   cancelarTexto: "Voltar à edição",
 };

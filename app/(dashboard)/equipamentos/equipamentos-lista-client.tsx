@@ -7,7 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
 import { cn, formatarData } from "@/lib/utils";
 import { Camera, ChevronRight, Eye, Pencil, QrCode, Sheet, FileUp,
-  Building2, MapPin, ShieldAlert, ShieldX, CheckCircle2, CalendarCheck, Thermometer, PowerOff, AlertTriangle,
+  Building2, MapPin, ShieldAlert, ShieldX, CheckCircle2, CalendarCheck, Thermometer, PowerOff, AlertTriangle, BookOpen,
 } from "lucide-react";
 import type { OpcaoBusca } from "@/components/ui/busca-select";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -20,11 +20,12 @@ import type { FiltrosListagem, OrdemListagem } from "@/lib/equipamento-listagem"
 import { FILTROS_SITUACAO, ROTULO_FILTRO_SITUACAO } from "@/lib/equipamento/situacao-filtro";
 import { DIAS_FORA_DA_FAIXA } from "@/lib/checklist/faixas";
 import type { SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
+import { BarraCartoes } from "@/components/listagem/barra-cartoes";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AlternarVisao, CampoBusca, sugerirPorUrl, Paginacao, SelectFiltro } from "@/components/listagem/listagem-ui";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
-import { GavetaImportacao } from "@/components/importacao/importar-planilha";
+import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
@@ -90,6 +91,7 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
   const { pode } = usePermissoes();
   // Campo-ponte: sem o módulo QR Codes somem o atalho "Sem QR", o filtro de QR e o botão da linha
   const temQr = useModulos().tem("qrcodes");
+  const temManuais = useModulos().tem("frivoIa");
   const podeCriar = pode("equipamentos", "criar");
   const podeEditar = pode("equipamentos", "editar");
   // URL = fonte da verdade; filtros salvos e visão lista/cards (mesmo hook da listagem de Veículos)
@@ -126,6 +128,8 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
   const maisAcoes: AcaoLista[] = [
     ...(podeCriar ? [{ id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "equipamentos" } } satisfies AcaoLista] : []),
     ...(pode("equipamentos", "visualizar") ? [{ id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "/api/importacao/equipamentos/exportar", download: true, dados: { "data-exportar-equipamentos": "" } } satisfies AcaoLista] : []),
+    // Frivo IA › manuais: o PDF do manual ou a tabela de códigos por marca e modelo (o técnico consulta no app)
+    ...(temManuais ? [{ id: "manuais", rotulo: "Manuais", icone: BookOpen, href: "/equipamentos/manuais", dados: { "data-ir-manuais": "" } } satisfies AcaoLista] : []),
     ...(temQr && pode("qrcodes", "visualizar") ? [{ id: "qrcodes", rotulo: "QR Codes", icone: QrCode, href: "/qrcodes", separar: true, dados: { "data-ir-qrcodes": "" } } satisfies AcaoLista] : []),
   ];
 
@@ -164,6 +168,8 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
             {/* Celular: lista compacta (sempre) */}
             <div className="md:hidden bg-white border border-surface-border rounded-card overflow-hidden">
               <BarraDaLista esquerda={contadoresUi} />
+              <BarraCartoes colunas={[...(massa ? [{ id: "sel", titulo: "Selecionar a página", cabecalho: <CheckboxPagina /> }] : []), ...COLUNAS]}
+                ordenacao={{ ativa: f.ordem, dir: f.dir, onOrdenar: (k) => ordenar(k as OrdemListagem) }} />
               <div className="divide-y divide-surface-border">
                 {itens.map((e) => (
                   <div key={e.id} className="flex items-stretch">
@@ -328,8 +334,11 @@ const COLUNAS: ColunaPro[] = [
   { id: "garantia", titulo: "Garantia", largura: 96, ordenar: "garantia" },
   { id: "ultimo", titulo: "Últ. atend.", largura: 96, ordenar: "ultimo" },
   // As colunas do Field que o Frivo mostra sob pedido (Colunas): escondidas por padrão
+  { id: "serie", titulo: "Nº de série", largura: 130, classe: "truncate", oculta: true },
+  { id: "modelo", titulo: "Modelo", largura: 140, classe: "truncate", oculta: true },
+  { id: "tipo", titulo: "Tipo", largura: 130, classe: "truncate", oculta: true },
   { id: "garantiaInicio", titulo: "Início da garantia", largura: 110, oculta: true },
-  { id: "criadoEm", titulo: "Cadastrado em", largura: 104, oculta: true },
+  { id: "criadoEm", titulo: "Criado em", largura: 104, oculta: true },
   // 4 ícones de 28px + respiro: abaixo disso a célula estoura e a tabela ganha rolagem lateral
   { id: "acoes", titulo: "Editar", fixa: true, largura: 84, alinhar: "direita", classe: "py-0.5" },
 ];
@@ -385,6 +394,9 @@ function Tabela({
             ultimo: e.ultimoAtendimento
               ? <span className={PLANILHA.data} title={haQuanto(e.ultimoAtendimento) ?? undefined}>{formatarData(e.ultimoAtendimento)}</span>
               : <span className="text-ink-subtle">—</span>,
+            serie: e.numeroSerie ? <span className={PLANILHA.codigo}>{e.numeroSerie}</span> : <span className="text-ink-subtle">—</span>,
+            modelo: e.modelo || <span className="text-ink-subtle">—</span>,
+            tipo: e.tipo || <span className="text-ink-subtle">—</span>,
             garantiaInicio: e.garantiaInicio ? <span className={PLANILHA.data}>{formatarData(e.garantiaInicio)}</span> : <span className="text-ink-subtle">—</span>,
             criadoEm: e.criadoEm ? <span className={PLANILHA.data}>{formatarData(e.criadoEm)}</span> : <span className="text-ink-subtle">—</span>,
             acoes: <AcoesLinha e={e} podeEditar={podeEditar} />,

@@ -56,7 +56,7 @@ async function lerManutencoes(ctx: ContextoRelatorio): Promise<ManutencaoLida[]>
   const peloColaborador = !!tecnicoId || soProprios(ctx.quem, "ordens");
   const porPlano = await execucoesDosPlanos(prisma, planos.map((p) => p.id), {
     periodo: { ...(de && { gte: de }), lte: ate }, ...(peloColaborador && { ordemServico: { AND: [whereOs(ctx), whereOsDoColaborador(tecnicoId)] } }),
-  });
+  }, ctx.agora);
   const hoje = hojeISO(ctx.agora);
   return planos.flatMap((p) => cumprimentoDoPlano(porPlano.get(p.id) ?? [], { dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)! }, hoje).execucoes
     .flatMap((x) => (naContagem(x.situacao) ? [{ id: x.execucaoId, pmocId: p.id, cronogramaId: x.cronogramaId, equipamentoId: x.equipamentoId, dia: x.dia, situacao: x.situacao, osId: x.osId }] : [])));

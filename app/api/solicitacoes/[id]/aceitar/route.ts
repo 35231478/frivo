@@ -100,6 +100,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         prioridade: d.prioridade as any,
         unidadeId,
         contratoId,
+        ...(tipoOsId && { tipoOsId }),
         equipamentoId: equipamentoId ?? os.equipamentoId,
         observacoes: d.observacoes || null,
         previsaoConclusao: quando,

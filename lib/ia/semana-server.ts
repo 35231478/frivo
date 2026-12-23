@@ -28,6 +28,7 @@ import {
 } from "@/lib/ia/semana";
 import { carregarCronograma } from "@/lib/pmoc-cronograma-server";
 import { planejarCronograma } from "@/lib/pmoc-cronograma";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { condContratoVencendo } from "@/lib/contratos/vigencia";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
 import { fimMaisMeses } from "@/lib/contratos/renovacao";
@@ -44,9 +45,10 @@ import { ultimoFeitoPelaRotina } from "@/lib/ia/autonomia-rotina-server";
 import { formatarDataHora } from "@/lib/utils";
 
 export const ORIGEM_SEMANA = "sua_semana";
+/** Quantos planos de PMOC uma confirmação gera (a rota para em 30 s): com mais, o cartão diz e volta com os que faltam */
+const PLANOS_POR_VEZ = 50;
 /** A leitura de Sua semana entra no registro no máximo uma vez por hora por pessoa (o Painel abre muitas vezes) */
 const REGISTRO_A_CADA_MS = 60 * 60_000;
-const MAX_PLANOS = 100;
 
 /** A mesma conta de lib/ia/ferramentas › podeUsar (aqui sem importar o registro das ferramentas, que importa este arquivo) */
 const podeUsar = (r: { exige: [string, Parameters<typeof podeCtx>[2]][]; mostraValores?: boolean }, ctx: ContextoIA) =>
@@ -77,7 +79,7 @@ async function cartaoPmoc(ctx: ContextoIA): Promise<Montado | null> {
   const agora = ctx.agora ?? new Date();
   const planos = await prisma.pmoc.findMany({
     where: { empresaId: ctx.empresaId, status: "PUBLICADO", dataExpiracao: { gte: new Date(`${chaveDiaBR(agora)}T00:00:00Z`) } },
-    orderBy: { nome: "asc" }, take: MAX_PLANOS,
+    orderBy: { nome: "asc" },
     select: { id: true, nome: true, cliente: { select: { nome: true, nomeFantasia: true } } },
   });
   const pendentes: { id: string; nome: string; cliente: string | null; criar: number; incluir: number }[] = [];
@@ -88,15 +90,17 @@ async function cartaoPmoc(ctx: ContextoIA): Promise<Montado | null> {
     if (plano.criar.length || plano.incluir.length) pendentes.push({ id: p.id, nome: p.nome, cliente: nomeCli(p.cliente), criar: plano.criar.length, incluir: plano.incluir.length });
   }
   const numero = pendentes.reduce((s, p) => s + p.criar, 0);
+  const agoraVao = pendentes.slice(0, PLANOS_POR_VEZ);
   const xs: ItemListaIA[] = pendentes.map((p) => ({
     rotulo: t(p.nome, 80)!, href: `/pmoc/${p.id}`,
     detalhe: [p.cliente, p.criar ? plural(p.criar, ["OS a gerar", "OS a gerar"]) : null, p.incluir ? plural(p.incluir, ["equipamento a incluir", "equipamentos a incluir"]) : null].filter(Boolean).join(" · "),
   }));
   return {
     base: { numero, ...itens("OS do PMOC a gerar", "/pmoc", pendentes.length, xs), legenda: pendentes.length ? plural(pendentes.length, ["plano", "planos"]) : undefined },
-    preparar: pendentes.length ? async () => selar(ctx, "gerar_os_pmoc", { pmocIds: pendentes.map((p) => p.id) }, "Gerar as OS do PMOC", [
-      `Planos: ${pendentes.slice(0, 3).map((p) => p.nome).join(", ")}${pendentes.length > 3 ? ` e mais ${pendentes.length - 3}` : ""}`,
-      `OS a gerar: ${numero}`,
+    preparar: pendentes.length ? async () => selar(ctx, "gerar_os_pmoc", { pmocIds: agoraVao.map((p) => p.id) }, "Gerar as OS do PMOC", [
+      `Planos: ${agoraVao.slice(0, 3).map((p) => p.nome).join(", ")}${agoraVao.length > 3 ? ` e mais ${agoraVao.length - 3}` : ""}`,
+      `OS a gerar: ${agoraVao.reduce((s, p) => s + p.criar, 0)}`,
+      ...(pendentes.length > PLANOS_POR_VEZ ? [`Primeiros ${PLANOS_POR_VEZ} de ${pendentes.length} planos. Os outros ficam para a próxima confirmação.`] : []),
       "Só cria o que falta; não muda data nem cancela.",
     ]) : undefined,
   };
@@ -153,7 +157,7 @@ async function cartaoDevendo(ctx: ContextoIA): Promise<Montado | null> {
     preparar: async () => {
       if (!alvo) return { acao: null, semAcao: a.clientes.length ? "Nenhum cliente devendo tem WhatsApp ou e-mail de cobrança." : null };
       const empresa = await prisma.empresa.findUnique({ where: { id: ctx.empresaId }, select: { nome: true, nomeFantasia: true, pixChave: true } });
-      const msg = mensagemLembreteCliente({ parcelas: alvo.parcelas, formatar: formatarMoeda, pix: empresa?.pixChave, empresa: empresa?.nomeFantasia ?? empresa?.nome });
+      const msg = mensagemLembreteCliente({ parcelas: alvo.parcelas, formatar: formatarMoeda, pix: empresa?.pixChave, empresa: empresa ? nomeExibido(empresa) : undefined });
       const canal = alvo.whatsapp ? "whatsapp" : "email";
       const url = canal === "whatsapp"
         ? whatsappLink(alvo.whatsapp!, msg)
@@ -206,10 +210,10 @@ async function cartaoAgenda(ctx: ContextoIA): Promise<Montado | null> {
   const inicio = inicioDiaBR(a, m - 1, d);
   const fim = new Date(inicio.getTime() + DIAS_AGENDA * 86_400_000);
   const [tecnicos, visitas] = await Promise.all([
-    prisma.tecnico.findMany({ where: { empresaId: ctx.empresaId, ativo: true, tipo: "TECNICO_CAMPO" }, orderBy: { nome: "asc" }, take: 200, select: { id: true, nome: true } }),
+    prisma.tecnico.findMany({ where: { empresaId: ctx.empresaId, ativo: true, tipo: "TECNICO_CAMPO" }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
     prisma.atividadeOs.findMany({
       where: { empresaId: ctx.empresaId, status: { not: "CANCELADA" }, dataAgendada: { gte: inicio, lt: fim } },
-      take: 5000, select: { dataAgendada: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } } },
+      select: { dataAgendada: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } } },
     }),
   ]);
   const ocupados = new Map<string, Set<string>>();
@@ -262,11 +266,11 @@ async function cartaoRepetido(ctx: ContextoIA): Promise<Montado | null> {
   const desde = new Date(agora.getTime() - JANELA_REPETIDO_DIAS * 86_400_000);
   const respostas = await prisma.checklistResposta.findMany({
     where: { empresaId: ctx.empresaId, status: "ATENCAO", respondidoEm: { gte: desde } },
-    orderBy: { respondidoEm: "desc" }, take: 5000,
+    orderBy: { respondidoEm: "desc" },
     select: { equipamentoId: true, atividadeId: true, textoItem: true, respondidoEm: true },
   });
   const repetidos = equipamentosRepetidos(respostas.map((r) => ({ equipamentoId: r.equipamentoId, atividadeId: r.atividadeId, textoItem: r.textoItem, em: r.respondidoEm })));
-  const ids = repetidos.slice(0, 50).map((r) => r.equipamentoId);
+  const ids = repetidos.map((r) => r.equipamentoId);
   const equips = ids.length ? await prisma.equipamento.findMany({
     where: { empresaId: ctx.empresaId, id: { in: ids }, ativo: true },
     select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true, unidade: { select: { id: true, nome: true, clienteId: true, cliente: { select: { nome: true, nomeFantasia: true } } } } },
@@ -287,18 +291,21 @@ async function cartaoRepetido(ctx: ContextoIA): Promise<Montado | null> {
     preparar: alvo ? async () => {
       const e = porId.get(alvo.equipamentoId)!;
       if (!e.unidade) return { acao: null, semAcao: "O equipamento não tem local." };
-      const ultima = await prisma.atividadeOs.findUnique({ where: { id: alvo.ultimaAtividadeId }, select: { tecnico: { select: { id: true, nome: true, ativo: true } } } });
+      const ultima = await prisma.atividadeOs.findUnique({ where: { id: alvo.ultimaAtividadeId }, select: { tecnico: { select: { id: true, nome: true, ativo: true } }, tipoOs: { select: { id: true, nome: true, ativo: true } } } });
       const tec = ultima?.tecnico?.ativo ? ultima.tecnico : null;
       if (!tec) return { acao: null, semAcao: "A última visita não tem técnico ativo para propor." };
-      const prep = await prepararExecucao(ctx.empresaId, { tecnicoId: tec.id });
+      const tipo = ultima?.tipoOs?.ativo ? ultima.tipoOs : null;
+      if (!tipo) return { acao: null, semAcao: "A última visita não tem tipo de OS ativo para propor." };
+      const prep = await prepararExecucao(ctx.empresaId, { tipoOsId: tipo.id, tecnicoId: tec.id });
       if ("erro" in prep) return { acao: null, semAcao: prep.erro };
       const descricao = `Verificar ${nomeEq(e)}: Atenção em ${alvo.visitas} visitas nos últimos ${JANELA_REPETIDO_DIAS} dias (${alvo.itens.slice(0, 3).join(", ")}).`;
       return selar(ctx, "criar_os", {
-        clienteId: e.unidade.clienteId, unidadeId: e.unidade.id, descricao, prioridade: "ALTA", execucao: { tecnicoId: tec.id }, equipamentoIds: [e.id],
+        clienteId: e.unidade.clienteId, unidadeId: e.unidade.id, descricao, prioridade: "ALTA", execucao: { tipoOsId: tipo.id, tecnicoId: tec.id }, equipamentoIds: [e.id],
       }, "Nova OS", [
         `Cliente: ${nomeCli(e.unidade.cliente)}`,
         `Local: ${e.unidade.nome}`,
         `Equipamento: ${nomeEq(e)}${e.patrimonio ? ` (${e.patrimonio})` : ""}`,
+        `Tipo de OS: ${tipo.nome}`,
         `Serviço: ${t(descricao, 160)}`,
         `Quem executa: ${tec.nome} (a última visita)`,
         "Quando: sem data (agendar depois)",

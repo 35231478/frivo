@@ -10,11 +10,12 @@
  * Concluir, à conferência das fotos e a qualquer tela que precise escolher um equipamento.
  */
 import { useMemo, useState, type ReactNode } from "react";
-import { Check, Minus, Search } from "lucide-react";
+import { Check, ChevronDown, Minus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CARTAO } from "@/components/tecnico/grade";
 import type { EquipamentoInfo } from "@/lib/tecnico/offline/tipos";
-import { cabecalhoDoBloco, gruposPorBloco, linhaDoEquipamento, partesCurtas, ROTULO_SEM_BLOCO } from "@/lib/tecnico/equipamento-na-lista";
+import { LOTE } from "@/lib/listagem/em-lotes";
+import { cabecalhoDoBloco, gruposPorBloco, linhaDoEquipamento, partesCurtas, rotuloDoGrupo, temVariosLocais, type GrupoDaLista } from "@/lib/tecnico/equipamento-na-lista";
 import { ROTULO_ESTADO_EQUIPAMENTO, type EstadoEquipamento } from "@/lib/tecnico/estado-do-equipamento";
 import { equipamentoBateBusca } from "@/lib/tecnico/abas-os";
 
@@ -48,7 +49,7 @@ export function ChipEstado({ estado, rotulo }: { estado: EstadoEquipamento; /** 
   );
 }
 
-type InfoDoCartao = Pick<EquipamentoInfo, "id" | "titulo" | "descricao" | "tag" | "local" | "marca" | "setor" | "ambiente"> & Partial<Pick<EquipamentoInfo, "tipo" | "capacidade">>;
+type InfoDoCartao = Pick<EquipamentoInfo, "id" | "titulo" | "descricao" | "tag" | "local" | "marca" | "setor" | "ambiente"> & Partial<Pick<EquipamentoInfo, "tipo" | "capacidade" | "unidade">>;
 
 /**
  * Força-tarefa do app (direção A): na lista da OS, o estado vira um MARCADOR à esquerda — vazio (falta), com o ponto
@@ -135,31 +136,54 @@ export function CartaoEquipamento({ equipamento, qr, estado, extra, onClick, cla
  * Os cartões agrupados por bloco (ordem natural de bloco e sala). O cabeçalho de cada grupo fica preso no topo ao rolar:
  * na página, logo abaixo do topo do app (--tec-topo); dentro de um modal, no topo dele (`noModal`). `feitos`: com
  * andamento, o progresso do bloco ("BLOCO ADM · 2 de 6"); sem, só o nome do bloco.
+ * OS grande (mais de LOTE equipamentos) em mais de um grupo: cada grupo abre e fecha no toque; começa aberto o do
+ * `atual` (o próximo a fazer) e, sem ele, o primeiro. Na pesquisa (`aberta`), todos ficam abertos.
  */
-export function ListaPorBloco<T extends { equipamento: InfoDoCartao }>({ itens, feitos, noModal, children }: {
+export function ListaPorBloco<T extends { equipamento: InfoDoCartao }>({ itens, feitos, noModal, comLocal, atual, aberta, children }: {
   itens: readonly T[]; feitos?: (itens: readonly T[]) => number; noModal?: boolean;
+  /** A lista vem filtrada de uma com vários locais: o grupo continua dizendo o local */ comLocal?: boolean;
+  /** O equipamento do próximo passo: o grupo dele começa aberto */ atual?: string | null;
+  /** Mostra todos os grupos abertos (há uma pesquisa) */ aberta?: boolean;
   /** Um item da lista (o `li` em volta já existe) */ children: (item: T) => ReactNode;
 }) {
-  const grupos = gruposPorBloco(itens);
+  const grupos = gruposPorBloco(itens, { comLocal });
+  const recolhe = !aberta && grupos.length > 1 && itens.length > LOTE;
+  // O que a pessoa abriu ou fechou vale mais que o começo
+  const [mexidos, setMexidos] = useState<Record<string, boolean>>({});
+  const chaveDe = (g: GrupoDaLista<T>) => `${g.local ?? ""}|${g.bloco ?? ""}`;
+  const doAtual = grupos.find((g) => g.itens.some((e) => e.equipamento.id === atual)) ?? grupos[0];
   return (
     <div className="space-y-3" data-lista-por-bloco>
-      {grupos.map((g) => (
-        <section key={g.bloco ?? ""} data-grupo-bloco={g.bloco ?? ""}>
+      {grupos.map((g) => {
+        const k = chaveDe(g);
+        const aberto = !recolhe || (mexidos[k] ?? g === doAtual);
+        const rotulo = feitos ? cabecalhoDoBloco(g.bloco, feitos(g.itens), g.itens.length, g.local) : rotuloDoGrupo(g);
+        return (
+        <section key={k} data-grupo-bloco={g.bloco ?? ""} data-grupo-local={g.local ?? undefined} data-aberto={recolhe ? String(aberto) : undefined}>
           {/* g2-12: o rótulo de grupo em texto normal com peso, sem maiúsculas gritadas (padrão visual, TITULO_GRUPO) */}
           <h3 className={cn("sticky z-10 -mx-1 px-1 py-1.5 text-sm font-semibold text-ink-muted bg-surface-page", noModal ? "top-0 bg-white" : "top-[var(--tec-topo,0px)]")}
             data-rotulo-bloco>
-            {feitos ? cabecalhoDoBloco(g.bloco, feitos(g.itens), g.itens.length) : g.bloco ?? ROTULO_SEM_BLOCO}
+            {recolhe ? (
+              <button type="button" onClick={() => setMexidos((m) => ({ ...m, [k]: !aberto }))} aria-expanded={aberto} data-abrir-grupo
+                className="w-full min-h-[44px] flex items-center justify-between gap-2 text-left touch-target">
+                <span className="min-w-0 break-words">{rotulo}</span>
+                <ChevronDown className={cn("w-5 h-5 shrink-0 transition-transform", aberto && "rotate-180")} aria-hidden />
+              </button>
+            ) : rotulo}
           </h3>
-          <ul className="space-y-2" data-lista-equipamentos>
-            {g.itens.map((e) => <li key={e.equipamento.id} className="relative" data-item-bloco={e.equipamento.id}>{children(e)}</li>)}
-          </ul>
+          {aberto && (
+            <ul className="space-y-2" data-lista-equipamentos>
+              {g.itens.map((e) => <li key={e.equipamento.id} className="relative" data-item-bloco={e.equipamento.id}>{children(e)}</li>)}
+            </ul>
+          )}
         </section>
-      ))}
+        );
+      })}
     </div>
   );
 }
 
-/** Uma seção do seletor ("Nesta OS", "Outros da unidade"); sem rótulo, a lista vai direto */
+/** Uma seção do seletor ("Nesta OS", "Outros do local"); sem rótulo, a lista vai direto */
 export interface SecaoDoSeletor { rotulo?: string; equipamentos: readonly InfoDoCartao[] }
 
 /**
@@ -175,6 +199,7 @@ export function SeletorEquipamento({ secoes, onEscolher, qrDe, estadoDe, noModal
   const filtradas = useMemo(() => secoes.map((s) => ({
     rotulo: s.rotulo, itens: s.equipamentos.filter((q) => equipamentoBateBusca(q, busca, qrDe?.(q.id))).map((q) => ({ equipamento: q })),
   })).filter((s) => s.itens.length), [secoes, busca, qrDe]);
+  const comLocal = useMemo(() => temVariosLocais(secoes.flatMap((s) => s.equipamentos.map((equipamento) => ({ equipamento })))), [secoes]);
   const total = secoes.reduce((n, s) => n + s.equipamentos.length, 0);
   return (
     <div className="space-y-3" data-seletor-equipamento>
@@ -189,7 +214,7 @@ export function SeletorEquipamento({ secoes, onEscolher, qrDe, estadoDe, noModal
       {filtradas.map((s) => (
         <div key={s.rotulo ?? ""} className="space-y-2" data-secao-seletor={s.rotulo ?? ""}>
           {s.rotulo && <p className="text-sm font-semibold text-ink">{s.rotulo}</p>}
-          <ListaPorBloco itens={s.itens} noModal={noModal}>
+          <ListaPorBloco itens={s.itens} noModal={noModal} comLocal={comLocal} aberta={!!busca.trim()}>
             {(e) => <CartaoEquipamento equipamento={e.equipamento} qr={qrDe?.(e.equipamento.id)} estado={estadoDe?.(e.equipamento.id)}
               onClick={() => onEscolher(e.equipamento.id)} data-opcao-equipamento={e.equipamento.id} />}
           </ListaPorBloco>

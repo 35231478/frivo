@@ -6,7 +6,13 @@
  * tela mostra é o que o servidor montou e conferiu. O selo (`token`) não vai para o modelo.
  */
 
-export type TipoAcaoTela = "criar_os" | "agendar_visita" | "criar_cobranca" | "gerar_os_pmoc" | "renovar_contrato" | "lembrete_cobranca" | "faturar_mes";
+import { hrefInterno } from "@/lib/ia/lista";
+
+const TIPOS = [
+  "criar_os", "agendar_visita", "criar_cobranca", "gerar_os_pmoc", "renovar_contrato", "lembrete_cobranca", "faturar_mes",
+  "criar_despesa", "baixar_pagar", "baixar_receber", "estornar_pagar", "estornar_receber", "vencimento_pagar", "vencimento_receber",
+] as const;
+export type TipoAcaoTela = (typeof TIPOS)[number];
 
 export interface PropostaIA {
   tipo: TipoAcaoTela;
@@ -16,6 +22,8 @@ export interface PropostaIA {
   linhas: string[];
   /** O que a consulta achou e merece atenção (a agenda do técnico no dia, por exemplo) */
   avisos: string[];
+  /** Os registros citados, com o link da tela de cada um (tarefas pelo chat: todo número traz o link) */
+  registros?: { rotulo: string; href: string }[];
   /** O selo do servidor: só com ele o Confirmar grava */
   token: string;
 }
@@ -31,7 +39,6 @@ export interface FeitoIA {
 export const abrirValido = (u: unknown): u is string => typeof u === "string" && u.length <= 8000 && (/^https:\/\/wa\.me\/\d+\?text=/.test(u) || /^mailto:[^\s]+$/.test(u));
 
 const MAX_PROPOSTAS = 2;
-const TIPOS: readonly string[] = ["criar_os", "agendar_visita", "criar_cobranca", "gerar_os_pmoc", "renovar_contrato", "lembrete_cobranca", "faturar_mes"];
 const textos = (v: unknown, max: number) =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x.trim()).slice(0, max).map((x) => x.slice(0, 300)) : null;
 
@@ -40,9 +47,11 @@ export function propostaValida(v: unknown): PropostaIA | null {
   const p = v as Record<string, unknown>;
   const linhas = textos(p.linhas, 12);
   const avisos = textos(p.avisos ?? [], 4);
-  if (typeof p.tipo !== "string" || !TIPOS.includes(p.tipo) || typeof p.titulo !== "string" || !p.titulo.trim()
+  const registros = (Array.isArray(p.registros) ? p.registros as Record<string, unknown>[] : [])
+    .filter((r) => typeof r?.rotulo === "string" && !!r.rotulo && hrefInterno(r.href)).slice(0, 6).map((r) => ({ rotulo: String(r.rotulo).slice(0, 60), href: String(r.href) }));
+  if (typeof p.tipo !== "string" || !(TIPOS as readonly string[]).includes(p.tipo) || typeof p.titulo !== "string" || !p.titulo.trim()
     || typeof p.token !== "string" || !p.token || !linhas?.length || !avisos) return null;
-  return { tipo: p.tipo as TipoAcaoTela, titulo: p.titulo.slice(0, 80), linhas, avisos, token: p.token };
+  return { tipo: p.tipo as TipoAcaoTela, titulo: p.titulo.slice(0, 80), linhas, avisos, token: p.token, ...(registros.length && { registros }) };
 }
 
 /** As propostas dos resultados das ferramentas (a última de cada tipo; no máximo 2 por resposta). Aceita a proposta no

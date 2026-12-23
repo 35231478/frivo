@@ -96,7 +96,7 @@ describe("a aba Anexos", () => {
   };
   it("o contador conta fotos, documentos e a assinatura; não trava em 20", () => {
     expect(tituloAnexos(3)).toBe("Lista de anexos (3/20)");
-    expect(tituloAnexos(25)).toBe("Lista de anexos (25/20)");
+    expect(tituloAnexos(25)).toBe("Lista de anexos (25)"); // passou de 20 (fotos da execução): só o total
     expect(totalDeAnexos(galeria, { assinatura: "data:image/png;base64,AA" })).toBe(4);
     expect(totalDeAnexos(galeria, null)).toBe(3);
     expect(totalDeAnexos(null, null)).toBe(0);
@@ -108,5 +108,17 @@ describe("a aba Anexos", () => {
     expect(filtrarAnexos(c, "laudo").map((x) => x.chave)).toEqual(["doc:d1"]);
     expect(filtrarAnexos(c, "assinatura").map((x) => x.tipo)).toEqual(["assinatura"]);
     expect(filtrarAnexos(c, "  ")).toHaveLength(4);
+  });
+});
+
+describe("formularioAvaliado: o formulário pontua?", () => {
+  const p = (pontos: number[]) => ({ id: "x", texto: "x", resposta: null, opcoes: pontos.map((n, i) => ({ texto: `o${i}`, pontos: n, marcada: false })), observacao: null, fotos: [], alerta: false, arquivo: null });
+  it("checklist e formulário sem pontos: não; qualquer opção com ponto: sim", async () => {
+    const { formularioAvaliado } = await import("@/lib/os/ficha/formularios-field");
+    expect(formularioAvaliado([p([0, 0, 0])])).toBe(false);
+    expect(formularioAvaliado([{ ...p([]), opcoes: null }])).toBe(false);
+    expect(formularioAvaliado([])).toBe(false);
+    expect(formularioAvaliado([p([0, 0]), p([0, 5])])).toBe(true);
+    expect(formularioAvaliado([p([-2, 0])])).toBe(true);
   });
 });

@@ -5,6 +5,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { enviarEmail } from "@/lib/email";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { linkDoPortal } from "@/lib/portal/senha-provisoria";
 import { temModulo } from "@/lib/modulos/servidor";
 import {
@@ -37,7 +38,7 @@ export async function avisarRecusaPorEmail(empresaId: string, pedidoId: string, 
     const env = await enviarEmail(empresaId, {
       tipo: TIPO_EMAIL_RECUSADO, para,
       variaveis: variaveisRecusa({
-        contatoNome: contato?.nome ?? p.cliente.comprasNome, clienteNome: p.cliente.nomeFantasia ?? p.cliente.nome, numero: p.numero,
+        contatoNome: contato?.nome ?? p.cliente.comprasNome, clienteNome: nomeExibido(p.cliente), numero: p.numero,
         motivo: p.motivoRecusa ?? "", itens: [...oss.map((o) => o.numero), ...orcs.map((o) => tituloDoOrcamentoParaOCliente({ codigo: o.codigo }))],
         // Loja de Módulos: com o Portal desligado o e-mail (o motivo) vai igual, só sem o botão para o portal
         link: (await temModulo(empresaId, "portal")) ? linkDoPortal(baseUrl(), ROTA_PORTAL_PEDIDO) : "",

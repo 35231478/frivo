@@ -10,7 +10,7 @@ import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-ca
 import { CampoBusca, type Opcao } from "@/components/listagem/listagem-ui";
 import { CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
-import { GavetaImportacao } from "@/components/importacao/importar-planilha";
+import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 
 /**

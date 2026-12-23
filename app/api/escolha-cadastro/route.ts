@@ -11,7 +11,7 @@ import { ehTecnicoPuro } from "@/lib/tecnico/modo";
 import { opcoesDeEscolha, permiteDoUsuario } from "@/lib/clientes/escolha-server";
 
 /** As mesmas de GET /api/clientes (a lista completa ou a mínima de quem abre OS) */
-export const LER_PAPEL_CLIENTE: [string, Acao][] = [["clientes", "visualizar"], ["pmoc", "criar"], ["pmoc", "editar"], ["projetos", "criar"], ["projetos", "editar"], ["ordens", "criar"]];
+const LER_PAPEL_CLIENTE: [string, Acao][] = [["clientes", "visualizar"], ["pmoc", "criar"], ["pmoc", "editar"], ["projetos", "criar"], ["projetos", "editar"], ["ordens", "criar"]];
 
 /**
  * O telefone do cliente é do escritório: o técnico nunca vê o número (regra do Edione), e quem só abre OS recebe a

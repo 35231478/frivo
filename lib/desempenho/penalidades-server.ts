@@ -177,7 +177,7 @@ export async function listarPenalidades(empresaId: string, filtro: { situacao?: 
   const [itens, aRevisar, colaboradores] = await Promise.all([
     prisma.desempenhoPenalidade.findMany({
       where: { empresaId, ...ITENS_QUE_VALEM, ...(filtro.situacao && { situacao: filtro.situacao }), ...(filtro.competencia && { competencia: filtro.competencia }) },
-      orderBy: [{ dataFato: "desc" }, { id: "desc" }], take: 300, select: SELECT_PENALIDADE,
+      orderBy: [{ dataFato: "desc" }, { id: "desc" }], select: SELECT_PENALIDADE,
     }),
     contarARevisar(empresaId, fechadas),
     prisma.desempenhoParticipante.findMany({ where: { empresaId }, orderBy: { tecnico: { nome: "asc" } }, select: { tecnico: { select: { id: true, nome: true } } } }),

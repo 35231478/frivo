@@ -13,6 +13,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { tiposParaCadastro } from "@/lib/execucao/cadastro-campo";
@@ -170,11 +171,10 @@ async function nomesDosTipos(empresaId: string, ids: (string | null)[]): Promise
 }
 
 /** Equipamentos › Conferir cadastro › Alterados em campo: a conferir (padrão) ou tudo, do mais novo para o mais antigo */
-export async function listarAlteracoes(empresaId: string, f: { situacao?: "pendentes" | "todas"; equipamentoId?: string; take?: number } = {}): Promise<AlteracaoNaLista[]> {
+export async function listarAlteracoes(empresaId: string, f: { situacao?: "pendentes" | "todas"; equipamentoId?: string } = {}): Promise<AlteracaoNaLista[]> {
   const linhas = await prisma.equipamentoAlteracaoCampo.findMany({
     where: { empresaId, ...(f.situacao !== "todas" && { situacao: "PENDENTE" }), ...(f.equipamentoId && { equipamentoId: f.equipamentoId }) },
     orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
-    take: Math.min(f.take ?? 300, 500),
     select: {
       id: true, campo: true, valorAntes: true, valorDepois: true, origem: true, aplicada: true, situacao: true, criadoEm: true, decididoEm: true,
       por: { select: { nome: true } }, decididoPor: { select: { nome: true } },
@@ -200,7 +200,7 @@ export async function listarAlteracoes(empresaId: string, f: { situacao?: "pende
       os: l.ordemServico ? { id: l.ordemServico.id, numero: l.ordemServico.numero } : null,
       equipamento: {
         id: e.id, titulo: tituloDoEquipamento(e),
-        cliente: e.unidade.cliente.nomeFantasia ?? e.unidade.cliente.nome, unidade: e.unidade.nome,
+        cliente: nomeExibido(e.unidade.cliente), unidade: e.unidade.nome,
         local: [e.setor, e.localizacao].map(valorLimpo).filter(Boolean).join(" · ") || null,
       },
     };
@@ -221,7 +221,7 @@ export const SEM_CADASTROS_A_CONFERIR = { cadastrosAConferir: 0, cadastroAConfer
  */
 export async function contarCadastrosAConferir(empresaId: string): Promise<typeof SEM_CADASTROS_A_CONFERIR> {
   const grupos = await prisma.equipamentoAlteracaoCampo.groupBy({
-    by: ["equipamentoId"], where: { empresaId, situacao: "PENDENTE", equipamento: { empresaId } }, orderBy: { equipamentoId: "asc" }, take: 1000,
+    by: ["equipamentoId"], where: { empresaId, situacao: "PENDENTE", equipamento: { empresaId } }, orderBy: { equipamentoId: "asc" },
   });
   return { cadastrosAConferir: grupos.length, cadastroAConferirEquipamentoId: grupos.length === 1 ? grupos[0].equipamentoId : null };
 }

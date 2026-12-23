@@ -124,9 +124,9 @@ describe("tipo de documento e validade", () => {
     const hoje = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
     const alvo = new Date(Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 10));
     const esperado = `${String(alvo.getUTCDate()).padStart(2, "0")}/${String(alvo.getUTCMonth() + 1).padStart(2, "0")}/${alvo.getUTCFullYear()}`;
-    expect($<HTMLInputElement>("input[aria-label='Validade']")!.value).toBe(esperado);
+    expect($<HTMLInputElement>("input[aria-label='Validade do orçamento']")!.value).toBe(esperado);
     // Princípio 7: a regra da validade fica no ⓘ do campo (balão no body), não no formulário
-    const dicaValidade = document.querySelector('[data-dica][aria-label="Ajuda: Validade"]')!;
+    const dicaValidade = document.querySelector('[data-dica][aria-label="Ajuda: Validade do orçamento"]')!;
     expect(document.getElementById(dicaValidade.getAttribute("aria-describedby")!)!.textContent).toContain("Padrão: 10 dias após a data do orçamento");
     expect(document.querySelector("[data-orcamento-form]")!.textContent).not.toContain("dias após a data do orçamento");
     await adicionar("Pesquisar serviço por nome ou código...", "Limpeza de split");
@@ -136,7 +136,7 @@ describe("tipo de documento e validade", () => {
 
   it("na edição a validade gravada é mantida (não troca pelo padrão)", async () => {
     await montar({ mode: "editar", inicial: { id: "o1", nome: "X", clienteId: "c1", validadeEm: "2026-12-31", descontoServicos: 0, tipoDescontoServicos: "VALOR", descontoProdutos: 0, tipoDescontoProdutos: "VALOR", issAliquota: 0, servicos: [], produtos: [], ordensServicoIds: [] } });
-    expect($<HTMLInputElement>("input[aria-label='Validade']")!.value).toBe("31/12/2026");
+    expect($<HTMLInputElement>("input[aria-label='Validade do orçamento']")!.value).toBe("31/12/2026");
   });
 });
 
@@ -148,7 +148,7 @@ describe("itens: unitário ↔ total e observação", () => {
     expect(campo(l, "unitario").value).toBe("500,00");
     expect(campo(l, "total").value).toBe("500,00");
     await digitar(campo(l, "quantidade"), "3");
-    expect(campo(linhas()[0], "total").value).toBe("1500,00");
+    expect(campo(linhas()[0], "total").value).toBe("1.500,00");
     await digitar(campo(linhas()[0], "total"), "100");
     expect(campo(linhas()[0], "unitario").value).toBe("33,33");
     expect($("[data-subtotal-grupo]")?.textContent).toContain("100,00");
@@ -353,15 +353,15 @@ describe("documento do orçamento: cliente (ISS embutido) × interno (linha de I
     const d = await html("cliente");
     expect(texto(d)).not.toMatch(/ISS/);
     expect(d.querySelector("[data-impostos-inclusos]")?.textContent).toBe("Valores com impostos inclusos.");
-    const linhasServ = [...d.querySelectorAll("tbody")][0].querySelectorAll("tr");
+    const linhasServ = d.querySelectorAll("[data-grupo-documento='serviços'] tr[data-linha-item]");
     // 900 e 100 crescem 5% (ISS) → 945 e 105; subtotal 1050; desconto 105; total 945
     // Estilo planilha: colunas numéricas sem "R$" (o cabeçalho diz "(R$)"), 2 casas, alinhadas pela vírgula
     const cel = (tr: Element, k: string) => tr.querySelector(`[data-${k}]`)?.textContent;
     expect([cel(linhasServ[0], "qtd"), cel(linhasServ[0], "unitario"), cel(linhasServ[0], "total-item")]).toEqual(["2", "472,50", "945,00"]);
     expect(cel(linhasServ[1], "total-item")).toBe("105,00");
     expect(texto(linhasServ[0].querySelector("[data-qtd-unitario-celular]")!)).toBe("2 × R$ 472,50");
-    expect([...d.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["#", "Descrição", "Qtd", "Unitário (R$)", "Total (R$)", "#", "Descrição", "Qtd", "Unitário (R$)", "Total (R$)"].slice(0, d.querySelectorAll("thead th").length));
-    // Subtotais fora da tabela (num tfoot a impressão repetiria o "Subtotal" em toda página)
+    expect([...d.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["#", "Descrição", "Quantidade", "Valor unitário (R$)", "Valor total (R$)", "#", "Descrição", "Quantidade", "Valor unitário (R$)", "Valor total (R$)"].slice(0, d.querySelectorAll("thead th").length));
+    // Os subtotais no grupo da última linha, nunca num tfoot (num tfoot a impressão repetiria o "Subtotal" em toda página)
     expect(d.querySelector("tfoot")).toBeNull();
     const rodape = texto(d.querySelector("[data-subtotais-grupo='serviços']")!);
     expect(rodape).toContain("Subtotal serviços");
@@ -378,7 +378,7 @@ describe("documento do orçamento: cliente (ISS embutido) × interno (linha de I
     expect(d.querySelector("[data-impostos-inclusos]")).toBeNull();
     expect(texto(d.querySelector("[data-linha-iss-documento]")!)).toContain("ISS (5%)");
     expect(texto(d.querySelector("[data-linha-iss-documento]")!)).toContain("+ R$ 45,00");
-    const linhasServ = [...d.querySelectorAll("tbody")][0].querySelectorAll("tr");
+    const linhasServ = d.querySelectorAll("[data-grupo-documento='serviços'] tr[data-linha-item]");
     const cel = (tr: Element, k: string) => tr.querySelector(`[data-${k}]`)?.textContent;
     expect(cel(linhasServ[0], "unitario")).toBe("450,00");
     expect([cel(linhasServ[1], "qtd"), cel(linhasServ[1], "unitario"), cel(linhasServ[1], "total-item")]).toEqual(["3", "33,33", "100,00"]);

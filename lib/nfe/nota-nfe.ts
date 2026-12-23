@@ -21,7 +21,7 @@ export const STATUS_NFE = ["ENVIANDO", "PROCESSANDO", "CONCLUIDO", "REJEITADO", 
 export type StatusNfe = (typeof STATUS_NFE)[number];
 export const LABEL_STATUS_NFE: Record<StatusNfe, string> = {
   ENVIANDO: "Em transmissão", PROCESSANDO: "Em transmissão", CONCLUIDO: "Emitida",
-  REJEITADO: "Com falha", DENEGADO: "Denegada", CANCELADO: "Cancelada",
+  REJEITADO: "Falha na emissão", DENEGADO: "Denegada", CANCELADO: "Cancelada",
 };
 /** Ainda esperando a SEFAZ: a tela consulta de novo */
 export const aguardandoNfe = (s: string) => s === "ENVIANDO" || s === "PROCESSANDO";
@@ -307,6 +307,10 @@ export interface DadosNfe {
   informacoesComplementares: string | null;
   /** a empresa apura IBS/CBS pelo regime regular (fora do Simples, ou optante do regime regular) */
   ibscbsRegimeRegular: boolean;
+  /** Nota de entrada (a devolução de venda); sem isto, é de saída */
+  entrada?: boolean;
+  /** Na devolução: a chave da nota que está sendo devolvida */
+  chaveReferenciada?: string | null;
 }
 
 /** A classificação do IBS/CBS vai no item? Só no regime regular e com classificação de 6 dígitos */
@@ -348,9 +352,10 @@ export function corpoNfePlugNotas(n: DadosNfe) {
     finalidade: String(n.finalidade),
     serie: n.serie,
     numero: String(n.numero),
-    saida: true,
+    saida: !n.entrada,
     consumidorFinal: n.consumidorFinal,
     presencial: n.finalidade === 4 ? "0" : "9",
+    ...(n.chaveReferenciada ? { notaReferenciada: { nfe: [{ chave: n.chaveReferenciada }] } } : {}),
     emitente: { cpfCnpj: digitos(n.emitenteCnpj) },
     destinatario: {
       cpfCnpj: digitos(d.cpfCnpj ?? ""),

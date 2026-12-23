@@ -21,12 +21,12 @@ export interface NumerosDoPlano {
 }
 
 /** As execuções (com a OS) de cada plano */
-export async function execucoesDosPlanos(db: Db, pmocIds: string[], where: Prisma.PmocExecucaoWhereInput = {}): Promise<Map<string, ExecucaoExistente[]>> {
+export async function execucoesDosPlanos(db: Db, pmocIds: string[], where: Prisma.PmocExecucaoWhereInput = {}, agora: Date = new Date()): Promise<Map<string, ExecucaoExistente[]>> {
   const linhas = await db.pmocExecucao.findMany({
     where: { pmocId: { in: pmocIds }, ...where },
     select: { id: true, pmocId: true, cronogramaId: true, equipamentoId: true, periodo: true, dataPrevista: true, ordemServicoId: true },
   });
-  const ordens = await carregarOs(db, [...new Set(linhas.map((x) => x.ordemServicoId).filter((id): id is string => !!id))]);
+  const ordens = await carregarOs(db, [...new Set(linhas.map((x) => x.ordemServicoId).filter((id): id is string => !!id))], agora);
   const porPlano = new Map<string, ExecucaoExistente[]>(pmocIds.map((id) => [id, []]));
   for (const x of linhas) {
     porPlano.get(x.pmocId)!.push({
@@ -42,7 +42,7 @@ export async function numerosDosPlanos(
   pmocs: { id: string; dataInicio: Date; dataExpiracao: Date }[], agora: Date = new Date(), db: Db = prisma,
 ): Promise<Map<string, NumerosDoPlano>> {
   if (!pmocs.length) return new Map();
-  const porPlano = await execucoesDosPlanos(db, pmocs.map((p) => p.id));
+  const porPlano = await execucoesDosPlanos(db, pmocs.map((p) => p.id), {}, agora);
   const hoje = hojeISO(agora);
   return new Map(pmocs.map((p) => {
     const c = cumprimentoDoPlano(porPlano.get(p.id) ?? [], { dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)! }, hoje);
@@ -65,7 +65,7 @@ export async function contarOsPmocAtrasadas(empresaId: string, agora: Date = new
   const porPlano = await execucoesDosPlanos(db, planos.map((p) => p.id), {
     ordemServico: { status: { notIn: ["CONCLUIDA", "CANCELADA"] } },
     OR: [{ dataPrevista: { lt: agora } }, { ordemServico: { atividades: { some: { dataAgendada: { lt: agora } } } } }],
-  });
+  }, agora);
   const hoje = hojeISO(agora);
   let os = 0;
   const comAtraso: string[] = [];

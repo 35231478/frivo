@@ -138,7 +138,7 @@ describe("leitura da NF-e (layout 4.00)", () => {
       [2, "CAP-35UF", "CAPACITOR 35UF 440V", "85322590", "5102", "PC", 10, 18.45, 184.5, null],
       [3, "TUB-14-15", "TUBO COBRE FLEXIVEL 1/4 ROLO 15M", "74111010", "5102", "M", 15, 12.3333333333, 185, null],
     ]);
-    expect(n.totais).toEqual({ produtos: 1749.3, frete: 0, desconto: 0, outros: 0, ipi: 0, st: 0, nota: 1749.3 });
+    expect(n.totais).toEqual({ produtos: 1749.3, frete: 0, desconto: 0, seguro: 0, outros: 0, ipi: 0, st: 0, nota: 1749.3 });
     expect(n.duplicatas).toEqual([
       { numero: "001", vencimento: "2026-11-14", valor: 583.1 },
       { numero: "002", vencimento: "2026-12-14", valor: 583.1 },

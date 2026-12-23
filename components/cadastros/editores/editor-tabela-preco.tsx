@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { FormField, FormGrid } from "@/components/ui/form-field";
+import { SecaoRecolhivel } from "@/components/ui/secao-recolhivel";
 import { Drawer } from "@/components/ui/drawer";
 import { useFecharComPergunta } from "@/components/ui/fechar-com-pergunta";
 import { cn, formatarMoeda } from "@/lib/utils";
@@ -257,7 +258,7 @@ export function EditorTabelaPreco({ item, copiaDe, aberto, onFechar, onSalvo }: 
         {/* No celular, com os dois botões do rascunho, o Cancelar fica no X do topo (os três não cabem numa linha) */}
         <Button type="button" variant="secondary" onClick={() => void fechar()} className={emRascunho ? "hidden sm:inline-flex" : undefined} data-cancelar-gaveta>Cancelar</Button>
         {emRascunho ? (<>
-          <Button type="button" variant="secondary" loading={salvando} disabled={carregando} onClick={() => void salvar(true)} className="whitespace-nowrap" data-salvar-rascunho><FileText className="w-4 h-4 hidden sm:block" /> Salvar rascunho</Button>
+          <Button type="button" variant="secondary" loading={salvando} disabled={carregando} onClick={() => void salvar(true)} className="whitespace-nowrap" data-salvar-rascunho><FileText className="w-4 h-4 hidden sm:block" /> Salvar como rascunho</Button>
           <Button type="button" loading={salvando} disabled={carregando} onClick={() => void salvar(false)} className="whitespace-nowrap" data-publicar-tabela><Check className="w-4 h-4 hidden sm:block" /> Salvar e ativar</Button>
         </>) : (
           <Button type="button" loading={salvando} disabled={carregando} onClick={() => void salvar()}><Check className="w-4 h-4" /> Salvar</Button>
@@ -269,8 +270,12 @@ export function EditorTabelaPreco({ item, copiaDe, aberto, onFechar, onSalvo }: 
         {item && item.rascunho === true && item.ativo !== false && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2" data-aviso-rascunho>Rascunho: a tabela ainda não vale para os clientes e contratos ligados. Ative quando estiver pronta.</p>}
         {item && item.ativo === false && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2">Tabela inativa: os clientes ligados a ela usam os preços do catálogo até ela ser reativada.</p>}
 
-        <FormField label="Nome" required><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Contrato, Belma" maxLength={120} /></FormField>
-        <FormField label="Descrição"><Textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={2} /></FormField>
+        <SecaoRecolhivel titulo="Identificação">
+          <div className="space-y-4">
+            <FormField label="Nome da tabela de preços" required><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Contrato, Varejo" maxLength={120} /></FormField>
+            <FormField label="Descrição"><Textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={2} /></FormField>
+          </div>
+        </SecaoRecolhivel>
 
         <RegraVigenciaTabela valor={regra} onMudar={setRegra} />
 
@@ -281,9 +286,8 @@ export function EditorTabelaPreco({ item, copiaDe, aberto, onFechar, onSalvo }: 
           <ContratosDaTabela tabelaId={item?.id ?? criada} contratos={contratos} onMudar={setContratos} podeEditar={podeEditarContratos && contratosOk} carregando={carregandoContratos} />
         )}
 
-        <div>
-          <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
-            <h5 className="text-xs font-bold text-ink-muted uppercase tracking-wider">Itens da tabela</h5>
+        <SecaoRecolhivel titulo="Itens da tabela">
+          <div className="flex items-center justify-end gap-2 flex-wrap mb-2 empty:hidden">
             {podeReajustar && itensOk && itens.some((i) => i.dbId) && (
               <div className="flex items-center gap-2" data-acoes-reajuste>
                 {sujo && <Dica texto={dicaSujo} rotulo="Reajuste" />}
@@ -298,7 +302,7 @@ export function EditorTabelaPreco({ item, copiaDe, aberto, onFechar, onSalvo }: 
 
           <div className="space-y-2 mt-3">
             {carregando && <p className="text-sm text-ink-subtle text-center py-4">Carregando itens…</p>}
-            {!carregando && itens.length === 0 && <p className="text-sm text-ink-subtle text-center py-4 italic">{camposRegraVigencia(regra).regraPercentual != null ? "Nenhum item com preço próprio: vale a regra automática para todo o catálogo." : "Nenhum item. Pesquise um serviço ou produto acima."}</p>}
+            {!carregando && itens.length === 0 && <p className="text-sm text-ink-subtle text-center py-4 italic">{(camposRegraVigencia(regra).regraPercentual ?? camposRegraVigencia(regra).regraValor) != null ? "Nenhum item com preço próprio: vale a regra de ajuste para todo o catálogo." : "Nenhum item. Pesquise um serviço ou produto acima."}</p>}
             {itens.map((it) => {
               const valorFinal = calcularValorFinalTabela(it.tipoPreco, it.valorFixo === "" ? 0 : Number(it.valorFixo), it.descontoPercent === "" ? 0 : Number(it.descontoPercent), it.valorPadrao);
               return (
@@ -336,7 +340,7 @@ export function EditorTabelaPreco({ item, copiaDe, aberto, onFechar, onSalvo }: 
               );
             })}
           </div>
-        </div>
+        </SecaoRecolhivel>
       </div>
       {podeReajustar && item && (
         <ModalReajuste aberto={reajustando} tabelaId={item.id} itemIds={idsReajuste} onFechar={() => setReajustando(false)} onAplicado={() => { setSelReajuste(new Set()); aposReajuste(); }} />

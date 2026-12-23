@@ -21,7 +21,7 @@ export function useAgora(passoMs = 30_000): Date {
 }
 
 /** O ponto verde no canto do avatar: o app esteve ativo nos últimos 2 minutos */
-export function PontoPresenca({ estado, agora }: { estado: EstadoTecnico | null | undefined; agora: Date }) {
+export function PontoPresenca({ estado, agora }: { estado: Pick<EstadoTecnico, "contatoEm"> | null | undefined; agora: Date }) {
   if (presencaDoTecnico(estado?.contatoEm, agora, false)?.tipo !== "ONLINE") return null;
   return (
     <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-ok ring-2 ring-white" data-ponto-presenca role="img" aria-label="No app agora" title="No app agora" />

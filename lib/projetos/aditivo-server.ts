@@ -19,6 +19,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR } from "@/lib/fuso";
 import { nomeDaEmpresa } from "@/lib/empresa/nome";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { emailConfigAtiva, enviarEmail } from "@/lib/email";
 import { emailContatoPrincipal, whatsappContatoPrincipal } from "@/lib/cliente/cobranca-destino";
 import { whatsappLink } from "@/lib/utils";
@@ -242,7 +243,7 @@ export async function carregarAditivo(empresaId: string, projetoId: string, adit
       ...SELECT_LISTA, observacao: true, prazoAnterior: true, enviadoEm: true, aprovadoEm: true, aprovacaoOrigem: true, aprovadoPorNome: true, aprovadoPorDocumento: true,
       recusadoEm: true, recusaMotivo: true, canceladoEm: true, cancelamentoMotivo: true, atualizadoEm: true, tokenPublico: true,
       itens: { orderBy: { ordem: "asc" }, select: { id: true, tipo: true, itemId: true, capitulo: true, codigo: true, descricao: true, unidade: true, quantidadeAnterior: true, quantidade: true, valorUnitario: true, custoUnitario: true, etapaId: true, valor: true, item: { select: { quantidade: true } } } },
-      eventos: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 100, select: { id: true, acao: true, usuarioNome: true, detalhes: true, criadoEm: true } },
+      eventos: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true, acao: true, usuarioNome: true, detalhes: true, criadoEm: true } },
     },
   });
   if (!a) throw new ErroProjeto(null, MSG_ADITIVO_NAO_ENCONTRADO, 404);
@@ -507,7 +508,7 @@ export async function enviarAditivo(empresaId: string, projetoId: string, aditiv
       if (!email) throw new ErroProjeto(null, "O cliente não tem e-mail no cadastro. Cadastre o e-mail ou envie por WhatsApp.", 422);
       const r = await enviarEmail(empresaId, {
         tipo: "PROJETO_ADITIVO", para: email, referenciaId: a.id, referenciaTipo: "ProjetoAditivo",
-        variaveis: { cliente_nome: obra.cliente.nomeFantasia ?? obra.cliente.nome, aditivo: tituloAditivo(a.numero), obra: nomeObra, valor: reais(Number(a.valor)), link_documento: publicUrl },
+        variaveis: { cliente_nome: nomeExibido(obra.cliente), aditivo: tituloAditivo(a.numero), obra: nomeObra, valor: reais(Number(a.valor)), link_documento: publicUrl },
       }).catch(() => ({ ok: false, erro: "Erro no envio." }));
       emailEnviado = r.ok;
       if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail.";

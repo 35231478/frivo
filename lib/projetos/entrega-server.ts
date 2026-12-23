@@ -18,6 +18,7 @@ import { gerarQrCodeEquipamento } from "@/lib/qrcode-server";
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
 import { criarPrimeiraAtividade, prepararExecucao, proximoNumeroOs } from "@/lib/os/abertura";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { emailConfigAtiva, enviarEmail } from "@/lib/email";
 import { emailContatoPrincipal, whatsappContatoPrincipal } from "@/lib/cliente/cobranca-destino";
 import { whatsappLink } from "@/lib/utils";
@@ -432,7 +433,7 @@ export async function enviarTermo(empresaId: string, projetoId: string, canal: C
       if (!email) throw new ErroProjeto(null, "O cliente não tem e-mail no cadastro. Cadastre o e-mail ou envie por WhatsApp.", 422);
       const r = await enviarEmail(empresaId, {
         tipo: "PROJETO_TERMO_ENTREGA", para: email, referenciaId: p.id, referenciaTipo: "Projeto",
-        variaveis: { cliente_nome: p.cliente.nomeFantasia ?? p.cliente.nome, obra: nomeObra, link_documento: publicUrl },
+        variaveis: { cliente_nome: nomeExibido(p.cliente), obra: nomeObra, link_documento: publicUrl },
       }).catch(() => ({ ok: false, erro: "Erro no envio." }));
       emailEnviado = r.ok;
       if (!r.ok) erroEmail = r.erro ?? "Não foi possível enviar o e-mail.";
@@ -617,7 +618,7 @@ export type TermoEntrega = NonNullable<Awaited<ReturnType<typeof carregarTermo>>
 export async function obrasEntreguesDoCliente(empresaId: string, clienteId: string, agora = new Date()) {
   const l = await prisma.projeto.findMany({
     where: { empresaId, clienteId, ativo: true, situacao: { in: ["ENTREGUE", "ENCERRADO"] }, dataEntrega: { not: null } },
-    orderBy: [{ dataEntrega: "desc" }, { numero: "desc" }], take: 20,
+    orderBy: [{ dataEntrega: "desc" }, { numero: "desc" }],
     select: { id: true, numero: true, titulo: true, dataEntrega: true, garantiaMeses: true },
   });
   // GER-05: "vencendo" nos dias de aviso da garantia da obra da empresa

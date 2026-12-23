@@ -222,9 +222,9 @@ describe.skipIf(!URL_PG)("Faturamento parcial (PostgreSQL real)", () => {
     expect(await resumo(orc.id)).toMatchObject({ faturado: 1000, saldo: 0, status: "FATURADO", n: 2 });
   });
 
-  it("5 pedidos de 30% ao mesmo tempo → 3 faturas (201) e 2 recusados (409): nunca passa do total", async () => {
+  it("5 pedidos de 30% ao mesmo tempo, com a repetição confirmada → 3 faturas (201) e 2 recusados (409): nunca passa do total", async () => {
     const orc = await novoOrcamento();
-    const rs = await Promise.all(Array.from({ length: 5 }, () => faturarOrc(orc.id, { parcial: { percentual: 30 } })));
+    const rs = await Promise.all(Array.from({ length: 5 }, () => faturarOrc(orc.id, { parcial: { percentual: 30 }, confirmarRepetida: true })));
     expect(rs.filter((x) => x.status === 201)).toHaveLength(3);
     expect(rs.filter((x) => x.status === 409)).toHaveLength(2);
     expect(await resumo(orc.id)).toEqual({ total: 1000, faturado: 900, saldo: 100, status: "PARCIAL", n: 3 });
@@ -436,7 +436,7 @@ describe.skipIf(!URL_PG)("Faturamento parcial (PostgreSQL real)", () => {
     try {
       const orcB = await novoOrcamento({ empresaId: "e2", clienteId: "cX", servicos: [{ servicoId: null, descricao: "Serviço", v: 800 }] });
       const b2 = await faturarOrc(orcB.id, { parcial: { percentual: 50 } });
-      await faturarOrc(orcB.id, { parcial: { percentual: 50 } });
+      await faturarOrc(orcB.id, { parcial: { percentual: 50 }, confirmarRepetida: true });
       const contaB = (await vivas({ medicaoId: b2.json.id }))[0];
       expect((await detalhesDaConta("e2", contaB.id))!.faturamento!.faturas).toHaveLength(2);
       expect((await detalhesDaConta("e2", contaB.id))!.faturamento).toMatchObject({ total: 800 });

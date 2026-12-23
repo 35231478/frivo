@@ -6,20 +6,29 @@ import { erroDoMarcador, nomeDoCadastro } from "@/lib/os/ficha/dados-novos-field
 
 /**
  * MARCADORES da OS (OS igual ao Field, parte 7): a lista de cada empresa (nome e cor), marcada em Dados da OS.
- *  - GET (OS › Visualizar): os ativos, por nome;
- *  - POST { nome, cor } (OS › Editar): cria um, pelo "+ Adicionar" da própria OS. Nome repetido na empresa: 409.
+ *  - GET (OS ou Clientes › Visualizar): os ativos, por nome;
+ *  - POST { nome, cor } (OS ou Clientes › Editar): cria um, pelo "+ Adicionar" da OS ou do cliente. Nome repetido na
+ *    empresa: 409.
  */
 const SELECT = { id: true, nome: true, cor: true } as const;
 
+/** A lista é uma só: entra quem tem a permissão na OS ou no cadastro do cliente */
+async function exigirOsOuCliente(acao: "visualizar" | "editar") {
+  const daOs = await exigirPermissao("ordens", acao);
+  if (!daOs.erro) return daOs;
+  const doCliente = await exigirPermissao("clientes", acao);
+  return doCliente.erro ? daOs : doCliente;
+}
+
 export async function GET() {
-  const guard = await exigirPermissao("ordens", "visualizar");
+  const guard = await exigirOsOuCliente("visualizar");
   if (guard.erro) return guard.resposta;
   const lista = await prisma.osMarcador.findMany({ where: { empresaId: guard.session.user.empresaId, ativo: true }, select: SELECT, orderBy: { nome: "asc" } });
   return NextResponse.json(lista);
 }
 
 export async function POST(req: NextRequest) {
-  const guard = await exigirPermissao("ordens", "editar");
+  const guard = await exigirOsOuCliente("editar");
   if (guard.erro) return guard.resposta;
   const bloqueio = bloqueioPainelTecnico(guard.session);
   if (bloqueio) return bloqueio;

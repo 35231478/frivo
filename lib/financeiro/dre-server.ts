@@ -2,7 +2,7 @@
  * DRE e Visão de caixa no servidor (lib/financeiro/dre.ts): só da empresa.
  * - DRE (competência): as linhas da Visão de competência do ano (as mesmas regras da tela de Competência) e as
  *   retenções na fonte das faturas: a receita bruta vai pelo valor da nota e as retenções saem em Deduções (17/12).
- *   A perda de contas a receber sai em linha própria, em Despesas operacionais (D-13, lib/financeiro/perdas-dre).
+ *   A perda de contas a receber sai em linha própria, em Outras despesas, as não operacionais (D-13 e 23/12, lib/financeiro/perdas-dre).
  *   Juros, multa, desconto e tarifa entram na data da baixa, cada um na categoria padrão dele (22/12).
  * - Visão de caixa (realizado): as linhas realizadas do extrato do ano que mexem no saldo, sem transferência e sem
  *   saldo inicial (as mesmas do Fluxo de caixa realizado).
@@ -50,7 +50,7 @@ export async function movimentosDoAno(empresaId: string, base: BaseDre, ano: num
   if (base === "competencia") return (await movimentosCompetencia(empresaId, faixa, agora, db)).movimentos;
   // Todas as contas, também as inativadas depois: o recebido numa conta encerrada continua sendo receita daquele mês
   // (como na DRE de competência e na Análise de pagamentos e recebimentos; caçada de relatórios RL2-1)
-  const e = await extratoDaEmpresa(empresaId, faixa, agora, db, { todasAsContas: true });
+  const e = await extratoDaEmpresa(empresaId, faixa, agora, db);
   const itens = e.linhas.filter((l) => l.realizada && l.movimentaSaldo && !foraDosTotais(l))
     .map((l) => ({ m: { tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId }, conta: contaDaLinha(l) }));
   return (await dividirPelosRateios(empresaId, itens, db)).movimentos;

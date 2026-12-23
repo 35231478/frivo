@@ -8,7 +8,7 @@
  * (ou entrada sem página) quebra o teste.
  */
 export const PAGINAS_DO_PAINEL: readonly string[] = [
-  "/admin/assinaturas", "/admin/empresas", "/admin/rotinas", "/admissoes", "/assinatura/simulacao/[id]", "/anotacoes", "/arts", "/atendimento", "/atividades", "/calendario",
+  "/admin/assinaturas", "/admin/empresas", "/admin/empresas/encerramentos", "/admin/empresas/guarda", "/admin/rotinas", "/admissoes", "/assinatura/simulacao/[id]", "/anotacoes", "/arts", "/atendimento", "/atividades", "/calendario",
   "/clientes", "/clientes/[id]", "/clientes/[id]/editar", "/clientes/fornecedor/[id]", "/clientes/novo",
   "/colaboradores", "/colaboradores/[id]/editar", "/colaboradores/novo",
   "/compras/pedidos", "/compras/pedidos/[id]", "/compras/pedidos/novo", "/compras/recorrentes",
@@ -23,11 +23,11 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/configuracoes/retornos", "/configuracoes/servicos", "/configuracoes/tabelas-preco", "/configuracoes/termos", "/configuracoes/tipos-equipamento",
   "/configuracoes/tipos-os", "/configuracoes/usuarios", "/configuracoes/whatsapp",
   "/contratos", "/contratos/[id]", "/contratos/[id]/editar", "/contratos/novo", "/contratos/reajustes", "/contratos/relatorio",
-  "/conversas", "/dashboard",
+  "/compartilhar", "/conversas", "/dashboard",
   "/desempenho", "/desempenho/colaborador/[id]", "/desempenho/configuracao", "/desempenho/fechamento",
   "/desempenho/premiacoes", "/desempenho/revisao",
   "/documentacao-equipe", "/documentacao-equipe/novo", "/documentos-empresa",
-  "/equipamentos", "/equipamentos/[id]", "/equipamentos/conferir","/equipamentos/[id]/editar", "/equipamentos/novo", "/equipamentos/novo/foto",
+  "/equipamentos", "/equipamentos/[id]", "/equipamentos/conferir", "/equipamentos/manuais", "/equipamentos/[id]/editar", "/equipamentos/novo", "/equipamentos/novo/foto",
   "/equipes", "/equipes/[id]/editar", "/equipes/app-colaborador", "/equipes/app-colaborador/metricas", "/equipes/montador", "/equipes/novo",
   "/estoque", "/estoque/[id]", "/estoque/contagens", "/estoque/contagens/[id]", "/estoque/contagens/[id]/contar",
   "/estoque/devolucao", "/estoque/devolucao/[id]", "/estoque/notas", "/estoque/notas/[id]", "/estoque/separacao",

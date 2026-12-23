@@ -6,6 +6,7 @@
 import { prisma } from "@/lib/prisma";
 import { contratoCobraNaCompetencia, passoCobranca, textoFrequencia, valorMensalDe } from "@/lib/financeiro/contrato-previsao";
 import { diaDeFaturar } from "@/lib/faturamento/rotina-contratos";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { rotuloStatusMedicao } from "@/lib/faturamento/fatura";
 import { faturaSemAprovacao } from "@/lib/faturamento/fatura-detalhe";
 import { LABELS_STATUS_CONTA_RECEBER, LABELS_STATUS_MEDICAO } from "@/lib/utils";
@@ -97,7 +98,7 @@ export async function painelFaturamentoContratos(empresaId: string, ano: number,
     const e = porContrato.get(c.id);
     vistos.add(c.id);
     linhas.push({
-      contratoId: c.id, contratoNumero: c.numero, cliente: c.cliente.nomeFantasia ?? c.cliente.nome, valor: valorMensalDe(c),
+      contratoId: c.id, contratoNumero: c.numero, cliente: nomeExibido(c.cliente), valor: valorMensalDe(c),
       frequencia: textoFrequencia(passoCobranca(c.periodicidade)), aprovacaoAutomatica: c.aprovacaoAutomatica,
       previsto: e ? null : previsto,
       execucao: e ? {
@@ -165,7 +166,7 @@ export async function contratosManuaisDoMes(empresaId: string, ano: number, mes:
     const pelaConta = conta?.medicao && conta.medicao.status !== "CANCELADA" ? conta.medicao : null;
     const medicao = diretas.find((m) => m.contratoId === c.id) ?? pelaConta;
     return {
-      contratoId: c.id, contratoNumero: c.numero, cliente: c.cliente.nomeFantasia ?? c.cliente.nome, valor: valorMensalDe(c),
+      contratoId: c.id, contratoNumero: c.numero, cliente: nomeExibido(c.cliente), valor: valorMensalDe(c),
       medicao: medicao ? { id: medicao.id, numero: medicao.numero, status: medicao.status, situacao: situacaoDaFatura(medicao) } : null,
       // Conta lançada sem medição (recebida direto ou lançada à mão): já está cobrado
       conta: !medicao && conta && conta.status !== "PREVISTO"

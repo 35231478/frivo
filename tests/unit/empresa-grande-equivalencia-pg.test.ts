@@ -7,8 +7,8 @@
  *    conta, transferência excluída, conta cancelada e excluída, horário perto da meia-noite de Brasília e conta com e
  *    sem data de saldo inicial;
  *  - extrato: o saldo anterior somado no banco contra o histórico inteiro, linha a linha (saldo corrido e totais);
- *  - filas de conferência e A faturar: um "OU" de vários "existe" virou uma consulta por ramo (idsAteOTeto); mesma
- *    lista, mesma ordem e mesmo teto de leitura (com empates de data e OS sem data passando do teto);
+ *  - filas de conferência e A faturar: um "OU" de vários "existe" virou uma consulta por ramo (idsDosRamos); mesma
+ *    lista e mesma ordem, sem teto (com empates de data e OS sem data);
  *  - A faturar do mês: os itens, as travas (pedido do cliente, material a conferir), o "já faturada", a montagem da
  *    fatura e as retenções de milhares de OS em lote (ou com memória de leituras) contra uma OS por vez.
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/empresa-grande-equivalencia-pg
@@ -258,8 +258,8 @@ describe.skipIf(!URL_PG)("empresa grande: os números de antes e de depois são 
     expect(conferidos).toBeGreaterThanOrEqual(30);
   });
 
-  it("filas de conferência e A faturar: uma consulta por ramo = o OU antigo (mesma lista, mesma ordem, mesmo teto)", async () => {
-    const { idsAteOTeto, ALGO_A_COBRAR, LIMITE_LEITURA_FILA } = await import("@/lib/materiais/conferencia-server");
+  it("filas de conferência e A faturar: uma consulta por ramo = o OU antigo (mesma lista e mesma ordem, sem teto)", async () => {
+    const { idsDosRamos, ALGO_A_COBRAR } = await import("@/lib/materiais/conferencia-server");
     const bases = [
       { empresaId: "e1", status: "CONCLUIDA" },
       { empresaId: "e1", status: "CONCLUIDA", materiaisConferidosEm: null },
@@ -271,19 +271,18 @@ describe.skipIf(!URL_PG)("empresa grande: os números de antes e de depois são 
       ALGO_A_COBRAR,
       [{ materiaisCampo: { some: { removidoEm: null } } }, { itensOrcamento: { some: { executado: true } } }],
       [{ servicosAdicionais: { some: { statusCobranca: "COBRAR" } } }],
-      // quase todas as OS (toda OS tem atividade): passa do teto, com várias OS na mesma data bem no corte
+      // quase todas as OS (toda OS tem atividade): milhares, com várias na mesma data (o desempate pelo id)
       [{ atividades: { some: { status: "CONCLUIDA" } } }, { itensOrcamento: { some: {} } }],
     ];
-    let comTeto = 0;
+    let maior = 0;
     for (const base of bases) for (const r of ramos) for (const dir of ["asc", "desc"] as const) {
       const orderBy = [{ dataConclusao: dir }, { id: "asc" }];
-      const antigo = await prisma.ordemServico.findMany({ where: { AND: [base, { OR: r }] }, orderBy, take: LIMITE_LEITURA_FILA, select: { id: true } });
-      const ids = await idsAteOTeto(base as any, r as any, dir);
-      const novo = ids.length ? await prisma.ordemServico.findMany({ where: { id: { in: ids } }, orderBy, take: LIMITE_LEITURA_FILA, select: { id: true } }) : [];
-      expect(novo.map((o: any) => o.id), `${JSON.stringify(base)} ${dir}`).toEqual(antigo.map((o: any) => o.id));
-      if (antigo.length === LIMITE_LEITURA_FILA) comTeto++;
+      const antigo = await prisma.ordemServico.findMany({ where: { AND: [base, { OR: r }] }, orderBy, select: { id: true } });
+      const novo = await idsDosRamos(base as any, r as any, dir);
+      expect(novo, `${JSON.stringify(base)} ${dir}`).toEqual(antigo.map((o: any) => o.id));
+      maior = Math.max(maior, antigo.length);
     }
-    expect(comTeto).toBeGreaterThan(0); // pelo menos um caso passou do teto (o corte com empate foi exercitado)
+    expect(maior).toBeGreaterThan(1000); // passou do teto antigo da fila
   });
 
   it("A faturar do mês: travas, 'já faturada', montagem da fatura e retenções em lote = uma OS por vez", async () => {

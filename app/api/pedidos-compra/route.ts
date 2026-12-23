@@ -7,6 +7,7 @@ import { pode, type Permissoes } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { pedidoCompraSchema } from "@/lib/validations";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { formatarData, whatsappLink } from "@/lib/utils";
 import { diaCivilDeChave } from "@/lib/fuso";
 import { MOTIVO_AVULSO_PADRAO } from "@/lib/compras/pedido";
@@ -65,7 +66,6 @@ export async function GET(req: NextRequest) {
       where: { ...where, fornecedorId, ...(status ? {} : { status: { not: "CANCELADO" } }) },
       select: { id: true, numero: true },
       orderBy: { criadoEm: "desc" },
-      take: 50,
     });
     return NextResponse.json(resumo);
   }
@@ -82,7 +82,8 @@ export async function GET(req: NextRequest) {
       projeto: { select: { id: true, numero: true, titulo: true } },
     },
     orderBy: { criadoEm: "desc" },
-    take: 200,
+    // Dentro de uma OS, orçamento, obra ou situação: todos. Sem filtro, os 200 mais recentes (nenhuma tela pede a lista solta)
+    ...(ordemServicoId || orcamentoId || projetoId || status ? {} : { take: 200 }),
   });
   return NextResponse.json(pedidos);
 }
@@ -197,7 +198,7 @@ export async function POST(req: NextRequest) {
   // Aviso ao comprador designado (WhatsApp com o link do pedido)
   const link = `${req.nextUrl.origin}/compras/pedidos/${pedido.id}`;
   const origemTxt = pedido.ordemServico
-    ? `OS: ${pedido.ordemServico.numero} — ${pedido.ordemServico.cliente.nomeFantasia ?? pedido.ordemServico.cliente.nome}`
+    ? `OS: ${pedido.ordemServico.numero} — ${nomeExibido(pedido.ordemServico.cliente)}`
     : pedido.orcamento ? `Orçamento: ${pedido.orcamento.codigo}`
       : pedido.projeto ? `Obra: ${pedido.projeto.numero} — ${pedido.projeto.titulo}` : `Avulso: ${pedido.motivo}`;
   const mensagem =

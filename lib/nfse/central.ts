@@ -24,6 +24,7 @@ export const AMBIENTES_FILTRO = ["HOMOLOGACAO", "PRODUCAO"] as const;
 export { lerPeriodo, mesAtual, mesVizinho, rotuloMes, type Periodo } from "@/lib/periodo";
 
 /* ───────── Filtros da URL ───────── */
+export type OrdemNotas = "data" | "valor";
 export interface FiltrosCentral {
   periodo: Periodo;
   q: string;
@@ -31,6 +32,9 @@ export interface FiltrosCentral {
   ambiente: (typeof AMBIENTES_FILTRO)[number] | null;
   /** "Mostrar cancelados" (padrão da casa): por padrão as canceladas ficam fora da lista */
   cancelados: boolean;
+  /** A coluna que ordena (Data ou Valor, como no Conta Azul) e o sentido: por padrão a data, da mais nova para a mais antiga */
+  ordem: OrdemNotas;
+  dir: "asc" | "desc";
   pagina: number;
   porPagina: number;
 }
@@ -43,6 +47,8 @@ export function lerFiltros(sp: ParamsUrl, agora = new Date()): FiltrosCentral {
     situacao: ehGrupo(situacao) ? situacao : null,
     ambiente: (AMBIENTES_FILTRO as readonly string[]).includes(ambiente) ? (ambiente as FiltrosCentral["ambiente"]) : null,
     cancelados: um(sp.cancelados) === "1",
+    ordem: um(sp.ordem) === "valor" ? "valor" : "data",
+    dir: um(sp.dir) === "asc" ? "asc" : "desc",
     ...lerPaginacao(sp),
   };
 }
@@ -94,16 +100,23 @@ export interface NotaAcoes {
   status: string;
   medicaoId: string | null;
   ordemServicoId: string | null;
+  /** O contrato da fatura de onde a nota saiu */
+  contratoId?: string | null;
   temPdf: boolean;
   temXml: boolean;
 }
 export interface Acoes {
   origem: string | null;
+  /** "Visualizar contrato": a nota da cobrança de um contrato */
+  contrato: string | null;
   pdf: boolean;
   xml: boolean;
   reconsultar: boolean;
-  /** Cancelar: só para autorizada; o cancelamento pelo PlugNotas ainda não existe (fica desabilitado, "em breve") */
-  cancelar: "em-breve" | null;
+  /**
+   * Cancelar (lib/nfse/cancelamento): a nota autorizada sem pedido em andamento abre o "Cancelar nota fiscal"; com o
+   * pedido em andamento, a mesma janela mostra a situação. A permissão própria (Cancelar NFS-e) a tela confere
+   */
+  cancelar: boolean;
   /** Rejeitada/interrompida: abre a emissão da medição (onde a tela mostra o que corrigir) */
   reemitir: string | null;
   /**
@@ -114,6 +127,7 @@ export interface Acoes {
 }
 
 export const hrefMedicao = (id: string) => `/financeiro/faturas/${id}`;
+export const hrefContrato = (id: string) => `/contratos/${id}`;
 export const hrefOs = (id: string) => `/ordens/${id}`;
 /** A origem: a OS quando a nota partiu dela; senão a medição */
 export function hrefOrigem(n: Pick<NotaAcoes, "medicaoId" | "ordemServicoId"> & { origem?: string }) {
@@ -127,10 +141,11 @@ export function acoesDaNota(n: NotaAcoes & { origem?: string }): Acoes {
   const falhou = n.status === "REJEITADO" || n.status === "INTERROMPIDO";
   return {
     origem: hrefOrigem(n),
+    contrato: n.contratoId ? hrefContrato(n.contratoId) : null,
     pdf: autorizada && n.temPdf,
     xml: autorizada && n.temXml,
     reconsultar: aguardandoResposta(n.status),
-    cancelar: autorizada ? "em-breve" : null,
+    cancelar: autorizada,
     reemitir: falhou && n.medicaoId ? `${hrefMedicao(n.medicaoId)}?nfse=emitir#nfse` : null,
     excluir: falhou,
   };
@@ -141,7 +156,7 @@ export function acoesDaNota(n: NotaAcoes & { origem?: string }): Acoes {
  * Cancelar, Excluir) e a origem (a OS e a medição, que esse perfil não abre)
  */
 export function acoesDeLeitura(a: Acoes): Acoes {
-  return { ...a, origem: null, reconsultar: false, cancelar: null, reemitir: null, excluir: false };
+  return { ...a, origem: null, contrato: null, reconsultar: false, cancelar: false, reemitir: null, excluir: false };
 }
 
 /** Por que o PDF/XML não está disponível (dica do botão desabilitado) */
@@ -158,9 +173,24 @@ export const TOM_STATUS_NOTA: Record<string, "ok" | "atencao" | "atrasado" | "pr
 /** Os status em que a nota pode ser excluída: não foi autorizada pela prefeitura (a falha da central) */
 export const STATUS_NOTA_EXCLUIVEL = ["REJEITADO", "INTERROMPIDO"] as const;
 
+/** A nota com falha: não foi autorizada (rejeitada pela prefeitura ou com o envio interrompido) */
+export const notaComFalha = (status: string) => (STATUS_NOTA_EXCLUIVEL as readonly string[]).includes(status);
+
+/**
+ * "Emitir notas fiscais" da seleção: das notas marcadas, as com falha voltam a ser emitidas pela fatura delas (uma vez
+ * por fatura). As outras já foram enviadas ou canceladas e ficam de fora.
+ */
+export function faturasParaReemitir(notas: readonly { status: string; medicaoId: string | null }[]): string[] {
+  return [...new Set(notas.filter((n) => notaComFalha(n.status) && n.medicaoId).map((n) => n.medicaoId!))];
+}
+export const MSG_EMITIR_SELECAO = {
+  semNota: "Selecione as notas com falha para emitir de novo.",
+  semFalha: "Só a nota com falha é emitida de novo. As selecionadas já foram enviadas ou canceladas.",
+} as const;
+
 /** Os textos do "Excluir nota com falha" (fora do JSX: a régua de despoluição pede textos longos em constantes) */
 export const MSG_EXCLUIR_NOTA = {
-  item: "Excluir nota com falha",
+  item: "Excluir nota",
   titulo: "Excluir nota com falha",
   pergunta: "A nota não foi autorizada pela prefeitura e sai da lista. Os serviços dela continuam livres para emitir uma nota nova. Excluir?",
   confirmar: "Excluir",

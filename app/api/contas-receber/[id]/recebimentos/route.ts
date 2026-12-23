@@ -1,3 +1,5 @@
+import { agendarPush } from "@/lib/push/eventos";
+import { notificarRecebimento } from "@/lib/push/eventos-financeiro";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { diaQueExiste } from "@/lib/validations";
@@ -28,6 +30,8 @@ const schema = z.object({
    * eles, 0. Ver motivoEncargosRecebimento.
    */
   juros: encargo, multa: encargo, desconto: encargo, tarifa: encargo,
+  /** Outro lançamento igual de propósito (lib/ao-mesmo-tempo/repetida) */
+  confirmarRepetida: z.boolean().optional(),
 });
 
 /** Histórico de recebimentos da conta (gaveta de detalhes) */
@@ -86,7 +90,9 @@ export async function POST(req: NextRequest, { params }: Params) {
       origem: "MANUAL", observacao: d.comentario?.trim() || null, usuarioId: guard.session.user!.id,
       // O Frivo grava juros e multa juntos em jurosMulta (relatórios antigos); a multa fica também à parte
       jurosMulta: enc.juros + enc.multa, multa: enc.multa, desconto: enc.desconto, tarifa: enc.tarifa,
+      conferirRepetida: !d.confirmarRepetida,
     }), { timeout: 20_000 });
+    agendarPush(() => notificarRecebimento(empresaId, r.recebimentoId));
     if (r.quitou) {
       const { enviarConfirmacaoPagamento } = await import("@/lib/email");
       await enviarConfirmacaoPagamento(id).catch(() => {});
