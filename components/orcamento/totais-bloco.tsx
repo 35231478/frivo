@@ -22,6 +22,8 @@ interface TotaisBlocoProps {
   onUsarIssEmpresa?: () => void;
   /** Onde o ISS é devido: "ISS devido em Senador Canedo/GO (município do prestador)" */
   issFrase?: string | null;
+  /** "Total do orçamento" ou "Total da venda" */
+  rotuloTotal?: string;
   /** Custo e margem (só para quem tem "Orçamentos › Ver custo e margem") */
   margem?: React.ReactNode;
 }
@@ -34,7 +36,7 @@ const pct = (v: number) => `${String(v).replace(".", ",")}%`;
  * TOTAL GERAL. O ISS aparece aqui (tela interna); no documento do cliente vem embutido nos preços.
  */
 export function TotaisBloco({
-  totais: t, descontoServicos, descontoProdutos, onDescontoServicos, onDescontoProdutos, issAliquotaEmpresa, onUsarIssEmpresa, issFrase, margem,
+  totais: t, descontoServicos, descontoProdutos, onDescontoServicos, onDescontoProdutos, issAliquotaEmpresa, onUsarIssEmpresa, issFrase, rotuloTotal = "Total do orçamento", margem,
 }: TotaisBlocoProps) {
   const issDiferente = issAliquotaEmpresa != null && issAliquotaEmpresa !== t.issAliquota;
   return (
@@ -75,21 +77,43 @@ export function TotaisBloco({
         <Linha label="Total produtos" valor={t.totalProdutos} bold dado="total-produtos" />
       </section>
 
-      <div className="pt-3 border-t-2 border-success-500/40 flex items-center justify-between gap-3">
-        <span className="text-sm font-bold uppercase tracking-wider text-ink-muted">Total geral</span>
-        <span className="text-2xl font-bold text-success-700 tabular-nums" data-valor="total-geral">{formatarMoeda(t.totalGeral)}</span>
+      {/* A conta inteira numa linha, como no Conta Azul: Itens − Desconto (+ ISS) = Total líquido */}
+      <div className="pt-3 border-t-2 border-success-500/40 space-y-2" data-conta-total>
+        <p className="text-sm font-bold text-ink">{rotuloTotal}</p>
+        <dl className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+          <Parte rotulo="Itens (R$)" valor={t.subtotalServicos + t.subtotalProdutos + t.totalDespesas} dado="itens" />
+          <Parte sinal="−" rotulo="Desconto (R$)" valor={t.descontoTotal} dado="desconto" />
+          {t.valorIss > 0 && <Parte sinal="+" rotulo="ISS (R$)" valor={t.valorIss} dado="iss-total" />}
+          <div className="ml-auto text-right">
+            <dt className="text-xs text-ink-muted">Total líquido (R$)</dt>
+            <dd className="text-2xl font-bold text-success-700 tabular-nums" data-valor="total-geral">{formatarMoeda(t.totalGeral)}</dd>
+          </div>
+        </dl>
       </div>
       {margem}
     </div>
   );
 }
 
+function Parte({ rotulo, valor, sinal, dado }: { rotulo: string; valor: number; sinal?: string; dado: string }) {
+  return (
+    <div>
+      <dt className="text-xs text-ink-muted">{rotulo}</dt>
+      <dd className="text-sm font-semibold text-ink tabular-nums" data-valor={dado}>{sinal && <span className="mr-1 text-ink-muted" aria-hidden>{sinal}</span>}{textoDesconto(valor) || "0,00"}</dd>
+    </div>
+  );
+}
+
+/** O número do desconto como se escreve: 1.250,50 em R$; no percentual, só as casas que tem (12,5) */
+const textoDesconto = (v: number, tipo: TipoDesconto = "VALOR") =>
+  (!v ? "" : v.toLocaleString("pt-BR", tipo === "PERCENTUAL" ? { maximumFractionDigits: 2 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+
 function DescontoGrupo({ rotulo, estado, onChange, aplicado, dado }: {
   rotulo: string; estado: DescontoGrupoState; onChange: (d: DescontoGrupoState) => void; aplicado: number; dado: string;
 }) {
-  const [texto, setTexto] = useState(estado.valor ? String(estado.valor).replace(".", ",") : "");
+  const [texto, setTexto] = useState(textoDesconto(estado.valor, estado.tipo));
   const focado = useRef(false);
-  useEffect(() => { if (!focado.current) setTexto(estado.valor ? String(estado.valor).replace(".", ",") : ""); }, [estado.valor]);
+  useEffect(() => { if (!focado.current) setTexto(textoDesconto(estado.valor, estado.tipo)); }, [estado.valor, estado.tipo]);
   const limitado = estado.tipo === "PERCENTUAL" ? estado.valor > 100 : false;
   return (
     <div className="space-y-1" data-desconto-grupo={dado}>
@@ -103,7 +127,7 @@ function DescontoGrupo({ rotulo, estado, onChange, aplicado, dado }: {
             placeholder="0"
             aria-labelledby={`rot-${dado}`}
             onFocus={() => { focado.current = true; }}
-            onBlur={() => { focado.current = false; setTexto(estado.valor ? String(estado.valor).replace(".", ",") : ""); }}
+            onBlur={() => { focado.current = false; setTexto(textoDesconto(estado.valor, estado.tipo)); }}
             onChange={(e) => {
               const v = e.target.value.replace(/[^\d.,]/g, "");
               setTexto(v);

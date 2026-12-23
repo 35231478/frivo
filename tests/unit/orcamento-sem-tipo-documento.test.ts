@@ -144,9 +144,11 @@ describe("a proposta que já existe não é convertida em silêncio", () => {
     expect(corpo.tipo).toBe("PROPOSTA_CONTRATO");
   });
 
-  it("e continua sendo a tela da proposta (sem os blocos do orçamento comum)", async () => {
+  it("e continua sendo a tela da proposta (sem os blocos do orçamento comum, com o local)", async () => {
     await montar({ mode: "editar", inicial: PROPOSTA_GRAVADA });
     expect($("[data-condicoes-comerciais]")).toBeNull();
-    expect($("[data-destinatario]")).toBeNull();
+    // PMOC do zero (23/12): a proposta mostra o local que o contrato cobre, e não o endereço do "Para:"
+    expect($("[data-destinatario]")?.textContent).toContain("Local");
+    expect($("[data-destinatario]")?.textContent).not.toContain("Para:");
   });
 });

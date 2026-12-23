@@ -10,10 +10,11 @@ import type { FotoRelatorio } from "@/lib/relatorio-os/dados";
  * para todos os relatórios em tela e impressão.
  *  - Célula PREENCHIDA, sem faixas nas laterais; a foto encosta embaixo, onde fica a marca d'água (data, hora e GPS).
  *    Em pé, retrato 3:4; deitada, 4:3 (DOC-06).
- *  - 3 por linha no celular e 4 a partir do tablet; a grade pequena (fotos gerais da OS) 4 e 6.
+ *  - 3 por linha, no celular, no tablet e no papel, como no Field (23/12; antes, 4 a partir do tablet); a grade
+ *    pequena (fotos gerais da OS) 4 e 6.
  *  - Faixas "Antes do serviço" e "Depois do serviço" (com a quantidade) e, por último, as demais; a legenda que só
  *    repete a faixa sai. DOC-05: as faixas seguem nas mesmas linhas, o título em cima da primeira foto de cada uma.
- *  - Impressão: as fotos vão em LINHAS de 4 (6 na pequena), cada linha um bloco que não se parte entre páginas (o
+ *  - Impressão: as fotos vão em LINHAS de 3 (6 na pequena), cada linha um bloco que não se parte entre páginas (o
  *    Safari ignora `break-inside` dentro de grade). Na tela, as linhas somem (`contents`) e a grade decide as colunas.
  *    `cabeca` (o cabeçalho de quem chama) vai no mesmo bloco da primeira linha.
  *  - Toque: abre a galeria em tela cheia (components/ui/lightbox) com todas as fotos do grupo, setas, deslizar,
@@ -21,18 +22,18 @@ import type { FotoRelatorio } from "@/lib/relatorio-os/dados";
  */
 export const SEM_QUEBRA: CSSProperties = { breakInside: "avoid", pageBreakInside: "avoid" };
 export const PRESO_AO_SEGUINTE: CSSProperties = { breakAfter: "avoid", pageBreakAfter: "avoid" };
-/** Fotos por linha na impressão (e a partir do tablet) */
-export const FOTOS_POR_LINHA = 4;
+/** Fotos por linha na tela e na impressão */
+export const FOTOS_POR_LINHA = 3;
 /** Grade pequena (fotos gerais da OS, até 60): 6 por linha, a legenda só na galeria */
 export const FOTOS_POR_LINHA_PEQUENA = 6;
 
 /** As colunas na tela (classes inteiras: o Tailwind só gera o que aparece escrito) */
 const GRADE = {
-  normal: "grid grid-cols-3 sm:grid-cols-4 gap-2 print:block",
+  normal: "grid grid-cols-3 gap-2 print:block",
   pequena: "grid grid-cols-4 sm:grid-cols-6 gap-1.5 print:block",
 };
 /** Na impressão, a largura de cada foto na linha: a coluna descontados os vãos (gap-2 = 0,5rem; gap-1.5 = 0,375rem) */
-const LARGURA_IMPRESSAO = { normal: "print:w-[calc((100%-1.5rem)/4)]", pequena: "print:w-[calc((100%-1.875rem)/6)]" };
+const LARGURA_IMPRESSAO = { normal: "print:w-[calc((100%-1rem)/3)]", pequena: "print:w-[calc((100%-1.875rem)/6)]" };
 
 /**
  * A foto na célula, preenchida e encostada embaixo (onde fica a marca d'água): em pé, no retrato 3:4; DOC-06: deitada,
@@ -80,7 +81,7 @@ export function FotosRelatorio({ fotos, cabeca, tituloUnico = true, pequena = fa
     return { src, baixar: src, nomeArquivo: `foto-${i + 1}.jpg`, titulo: legenda ?? faixa, detalhes: legenda ? [faixa] : [] };
   });
   // DOC-05: as faixas seguem uma depois da outra nas MESMAS linhas (antes, cada faixa abria uma linha própria e, com 1
-  // foto, a linha usava 1/4 da largura: cerca de uma folha de fotos por equipamento). O título da faixa vai em cima da
+  // foto, a linha usava uma coluna só: cerca de uma folha de fotos por equipamento). O título da faixa vai em cima da
   // primeira foto dela; as outras células guardam a mesma altura, para as fotos da linha ficarem alinhadas.
   const celulas = faixas.flatMap((f) => f.fotos.map((foto, k) => ({ foto, faixa: f, primeira: k === 0 })));
   const linhas = emLinhas(celulas.map((c, i) => ({ ...c, i })), porLinha);

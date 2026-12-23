@@ -21,6 +21,7 @@
 import { acertoNaRotina, falhaNaRotina } from "@/lib/rotinas/servidor";
 import { temModulo } from "@/lib/modulos/servidor";
 import { linkDoPortal } from "@/lib/portal/senha-provisoria";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { enviarEmail } from "@/lib/email";
@@ -132,7 +133,7 @@ export async function processarLembretesPedido(agora: Date = new Date(), op: { e
     const cfg = c.empresa.configuracao;
     try {
       const r = await lembrarCliente(
-        { id: c.id, empresaId: c.empresaId, nome: c.nomeFantasia ?? c.nome, comprasNome: c.comprasNome, comprasEmail: c.comprasEmail, pedidoLembretesAtivo: c.pedidoLembretesAtivo },
+        { id: c.id, empresaId: c.empresaId, nome: nomeExibido(c), comprasNome: c.comprasNome, comprasEmail: c.comprasEmail, pedidoLembretesAtivo: c.pedidoLembretesAtivo },
         { ativo: cfg?.pedidoLembretesAtivo ?? true, regua: reguaEfetiva(cfg?.pedidoLembretesDias) }, agora, op.enviar,
       );
       if (r === "enviado") { resumo.enviados++; await acertoNaRotina(c.empresaId); }

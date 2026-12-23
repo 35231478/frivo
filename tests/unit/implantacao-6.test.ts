@@ -55,7 +55,8 @@ describe("datas da planilha", () => {
     for (const v of ["31/02/2026", "10/13/2026", "amanhã", "01/01/1850", "2026-02-30"]) {
       const e: string[] = [];
       expect(lerData(v, "data_inicio", e)).toBeUndefined();
-      expect(e).toEqual([`data_inicio: “${v}” não é uma data (use dd/mm/aaaa).`]);
+      expect(e).toEqual([v === "31/02/2026" || v === "01/01/1850" ? `data_inicio: “${v}” não existe no calendário. Corrija a data (dd/mm/aaaa).`
+        : v === "10/13/2026" ? `data_inicio: “${v}” está em mês/dia/ano. Escreva 13/10/2026.` : `data_inicio: “${v}” não é uma data (use dd/mm/aaaa).`]);
     }
     const e: string[] = [];
     expect(lerData(29, "d", e)).toBeUndefined(); // número pequeno não é data
@@ -107,7 +108,7 @@ describe("contratos (motor)", () => {
     const sem = validar("contratos", { cnpj_cpf: CNPJ_A, tipo: "corretiva", data_inicio: "01/02/2026" }, ctx({ mapas: { ...ctx().mapas, unidades: new Map() } }));
     expect(sem).toMatchObject({ ok: true, dados: { unidadeIds: [] } });
     const longo = validar("contratos", { numero: "X".repeat(41), cnpj_cpf: CNPJ_A, tipo: "corretiva", data_inicio: "01/02/2026", dia_vencimento: "0", valor_mensal: "abc" }, ctx());
-    expect((longo as any).erros).toEqual(["numero: no máximo 40 caracteres.", "valor_mensal: “abc” não é um número.", "dia_vencimento: de 1 a 31."]);
+    expect((longo as any).erros).toEqual(["numero: no máximo 40 caracteres.", "valor_mensal: “abc” não é um número. Escreva como 1250,00.", "dia_vencimento: de 1 a 31."]);
     const doc = validar("contratos", { cnpj_cpf: "123", tipo: "corretiva", data_inicio: "01/02/2026" }, ctx());
     expect((doc as any).erros.join()).toMatch(/não é um CNPJ/);
   });

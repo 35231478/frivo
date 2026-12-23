@@ -8,7 +8,7 @@ export const VALIDADE_DIAS = 7;
 
 /** LGPD: a exportação completa (lib/exportacao/completa), com salário e documento pessoal */
 export const PARTE_COMPLETA = "completa";
-export const ROTULO_COMPLETA = "Exportação completa";
+export const ROTULO_COMPLETA = "Backup da conta";
 /** O link dela vale menos que o da comum */
 export const VALIDADE_COMPLETA_HORAS = 24;
 /** A ⓘ do cartão da exportação completa */
@@ -38,7 +38,7 @@ export const MSG_JA_GERANDO = "Já há uma exportação sendo gerada. Espere ela
 export const MSG_CAIU = "A geração parou no meio (tempo esgotado). Gere de novo, por parte ou sem fotos.";
 export const MSG_FOTOS_DEMAIS = "Fotos demais para um arquivo só. Gere sem fotos, ou por parte.";
 export const MSG_VENCIDA = "O link desta exportação venceu. Gere outra.";
-export const MSG_SO_QUEM_GEROU = "A exportação completa só pode ser baixada por quem a gerou.";
+export const MSG_SO_QUEM_GEROU = "O Backup da conta só pode ser baixado por quem o gerou.";
 export const MSG_NAO_PRONTA = "Esta exportação ainda não está pronta.";
 
 export interface LinhaExportacao {

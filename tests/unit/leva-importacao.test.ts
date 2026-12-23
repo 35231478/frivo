@@ -22,6 +22,7 @@ import { analisar, chaveNome, mapearCabecalho, MAX_LINHAS_IMPORTACAO, numero, op
 import { defPara, IMPORTACOES } from "@/lib/importacao/entidades";
 import { cnpjValido, cpfValido, formatarDocumento, tipoDocumento } from "@/lib/documento";
 import type { Banco } from "./helpers/banco-memoria";
+import { corrigindoErros } from "../util/importacao-corrigida";
 
 const db = vi.hoisted(() => ({ t: {}, escritas: [], seq: 0 }) as unknown as Banco);
 vi.mock("@/lib/prisma", async () => {
@@ -85,7 +86,7 @@ type Planilha = (string | number | null)[][];
 const xlsx = (linhas: Planilha) => new File([new Uint8Array(gerarXlsx([{ nome: "Dados", linhas: linhas.map((l) => l.map((c) => (c == null ? "" : String(c)))) }]))], "dados.xlsx");
 const csv = (linhas: Planilha) => new File([gerarCsv(linhas.map((l) => l.map((c) => (c == null ? "" : String(c)))))], "dados.csv", { type: "text/csv" });
 
-async function importar(entidade: string, arquivo: File, etapa: "previa" | "confirmar") {
+async function enviarPlanilha(entidade: string, arquivo: File, etapa: "previa" | "confirmar") {
   const fd = new FormData();
   fd.append("arquivo", arquivo);
   fd.append("etapa", etapa);
@@ -93,6 +94,7 @@ async function importar(entidade: string, arquivo: File, etapa: "previa" | "conf
   const res: Response = await (await rota()).POST(req, { params: Promise.resolve({ entidade }) });
   return { status: res.status, json: await res.json().catch(() => null) as any };
 }
+const importar = corrigindoErros(enviarPlanilha);
 const previa = (e: string, a: File) => importar(e, a, "previa");
 const confirmar = (e: string, a: File) => importar(e, a, "confirmar");
 
@@ -215,7 +217,7 @@ describe("fornecedores (dedup por CNPJ/CPF; sem documento, pelo nome)", () => {
 
   it("CPF inválido é erro e não derruba a linha boa", async () => {
     const p = await previa("fornecedores", csv([["nome", "cnpj_cpf"], ["Zé Gás", "111.111.111-11"], ["Bom", ""]]));
-    expect(statusDa(p, 2).erros[0]).toMatch(/não é um CNPJ \(14 dígitos\) nem um CPF \(11 dígitos\) válido/);
+    expect(statusDa(p, 2).erros[0]).toMatch(/não é um CPF válido, o dígito verificador não confere\. Corrija o número\./);
     expect(statusDa(p, 3).status).toBe("criar");
   });
 });
@@ -255,7 +257,7 @@ describe("serviços e produtos (dedup pelo nome; números validados)", () => {
     const p = await previa("produtos", arq);
     expect(p.json.analise.resumo).toEqual({ total: 5, criar: 1, atualizar: 1, erros: 3, avisos: 0 });
     expect(statusDa(p, 2).erros[0]).toBe("unidade “caixa” não existe. Opções válidas: Unidade (un), Quilograma (kg), Metro linear (m), Metro quadrado (m²).");
-    expect(statusDa(p, 3).erros).toEqual(["valor_padrao: “dez reais” não é um número."]);
+    expect(statusDa(p, 3).erros).toEqual(["valor_padrao: “dez reais” não é um número. Escreva como 1250,00."]);
     expect(statusDa(p, 4).erros).toEqual(["estoque_minimo: use um número inteiro (veio 2.5)."]);
     const c = await confirmar("produtos", arq);
     expect(c.json).toMatchObject({ criados: 1, atualizados: 1, comErro: 3 });
@@ -297,9 +299,7 @@ describe("empresa sempre da sessão", () => {
   it("gravação confere a empresa de novo: se o registro mudou de empresa entre a análise e a gravação, vira erro", async () => {
     const { gravarImportacao } = await import("@/lib/importacao/servidor");
     const analise = analisar([["nome"], ["Gás R410A"]], IMPORTACOES.produtos, { existentes: new Map([["nome:gas r410a", "p-B"]]), refs: {}, podeAtualizar: true });
-    const r = await gravarImportacao("produtos", analise, "e1");
-    expect(r).toMatchObject({ criados: 0, atualizados: 0 });
-    expect(r.erros[0].erros[0]).toMatch(/não foi encontrado na sua empresa/);
+    await expect(gravarImportacao("produtos", analise, "e1")).rejects.toThrow(/^Linha 2 \(Gás R410A\): O registro a atualizar não foi encontrado na sua empresa\. Nada foi gravado\.$/);
     expect(linha("produto", "p-B").nome).toBe("Filtro");
   });
 });
@@ -334,7 +334,7 @@ describe("permissão por cadastro", () => {
     const arq = xlsx([["nome", "cnpj_cpf"], ["Hospital Renomeado", CNPJ_A], ["Novo", CPF_A]]);
     const p = await previa("clientes", arq);
     expect(p.json.podeAtualizar).toBe(false);
-    expect(statusDa(p, 2).erros[0]).toBe("Já existe cliente com este CNPJ/CPF e o perfil não tem permissão para editar: a atualização não é possível. Peça a permissão ou importe só os novos.");
+    expect(statusDa(p, 2).erros[0]).toBe("Já existe cliente com este CNPJ/CPF e falta a permissão de editar. Retire a linha da planilha.");
     const c = await confirmar("clientes", arq);
     expect(c.json).toMatchObject({ criados: 1, atualizados: 0, comErro: 1 });
     expect(linha("cliente", "c-hosp").nome).toBe("Hospital Antigo");
@@ -357,7 +357,7 @@ describe("limites, cabeçalho e arquivo", () => {
     expect(escreveu()).toBe(false);
   });
 
-  it("5.000 linhas exatas: grava todas em lotes", async () => {
+  it("5.000 linhas exatas: grava todas", async () => {
     const linhas: Planilha = [["nome", "valor_padrao"], ...Array.from({ length: MAX_LINHAS_IMPORTACAO }, (_, i) => [`Item ${i}`, String(i)])];
     const r = await confirmar("produtos", csv(linhas));
     expect(r.json).toMatchObject({ criados: 5000, atualizados: 0, comErro: 0 });
@@ -372,7 +372,7 @@ describe("limites, cabeçalho e arquivo", () => {
     expect(res.status).toBe(400);
     const nada = await confirmar("produtos", csv([["nome", "valor_padrao"], ["X", "abc"]]));
     expect(nada.status).toBe(400);
-    expect(nada.json.erro).toMatch(/Nenhuma linha válida/);
+    expect(nada.json.erro).toMatch(/1 linha está com erro\. Nada foi gravado/);
     expect(escreveu()).toBe(false);
   });
 
@@ -448,7 +448,7 @@ describe("modelo e planilha de erros", () => {
     expect(t[0]).toEqual([...IMPORTACOES.produtos.colunas.map((x) => x.titulo), "linha_original", "motivo_do_erro"]);
     // Colunas do modelo: codigo, sku, nome, descricao, unidade, valor_padrao, estoque_minimo, estoque_maximo, uso ("Orçamento E"),
     // local_estoque e codigo_origem (Anotações 02/12), os dados fiscais da NF-e (PR6), id_sistema
-    expect(t[1].map((c) => c ?? "")).toEqual(["", "", "Ruim", "", "", "abc", "", "", "", "", "", "", "", "", "", "", "", "3", "valor_padrao: “abc” não é um número."]);
+    expect(t[1].map((c) => c ?? "")).toEqual(["", "", "Ruim", "", "", "abc", "", "", "", "", "", "", "", "", "", "", "", "3", "valor_padrao: “abc” não é um número. Escreva como 1250,00."]);
     expect(t).toHaveLength(2);
   });
 });

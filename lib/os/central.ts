@@ -1,6 +1,6 @@
 import { statusVisualReceber } from "@/lib/financeiro-status";
-import { atividadeEncerrada, situacaoPrazo, textoPrazo } from "@/lib/os/prazos";
-import { prazoEfetivo } from "@/lib/os/prazo-execucao";
+import { atividadeEncerrada, situacaoPrazoAtividade, textoPrazo } from "@/lib/os/prazos";
+import { situacaoPrazoExecucao } from "@/lib/os/prazo-execucao";
 import { medicaoValida, resumoStatus, type EstagioOs } from "@/lib/os/status";
 import { aDevolver, semConsumoInformado, type MaterialSeparavel } from "@/lib/estoque/separacao";
 import { contarEquipamentosAtendidos } from "@/lib/os/equipamentos-atendidos";
@@ -18,6 +18,8 @@ export interface AtividadeCentral {
   tecnico?: { nome: string } | null; equipe?: { nome: string } | null; tecnicosEquipe?: unknown[];
   /** `equipamentoId` identifica o equipamento: o mesmo, atendido em duas atividades, conta uma vez */
   equipamentos?: { feito: boolean; equipamentoId?: string | null }[];
+  /** Os toques do técnico (o "Cheguei" que atravessou a meia-noite: lib/os/comecou) */
+  avisosCliente?: { evento: string; registradoEm: Date | string }[];
   /** A atividade é uma VISITA do plano de visitas da OS (OS em campanha) */
   planoVisitasId?: string | null;
 }
@@ -132,8 +134,8 @@ export function centralDaOs(os: OsCentralEntrada, agora: Date = new Date()) {
   const medido = os.medicoes.filter(medicaoValida).reduce((s, m) => s + num(m.valorTotal), 0);
   const pagamento = situacaoPagamento(os, orcado);
 
-  const prazoOs = situacaoPrazo(prazoEfetivo(os), encerrada, agora);
-  const prazosAtividades = ativas.map((a) => ({ id: a.id, ...situacaoPrazo(a.prazo, atividadeEncerrada(a.status), agora) }));
+  const prazoOs = situacaoPrazoExecucao({ ...os, status: encerrada ? "CONCLUIDA" : os.status }, agora);
+  const prazosAtividades = ativas.map((a) => ({ id: a.id, ...situacaoPrazoAtividade(a, agora) }));
   const atividadesAtrasadas = prazosAtividades.filter((p) => p.situacao === "ATRASADO").length;
 
   // O que falta — do mais urgente ao mais burocrático; cada item leva à aba onde se resolve

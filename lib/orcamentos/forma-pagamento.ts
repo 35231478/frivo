@@ -69,6 +69,25 @@ export function lerFormaPagamento(texto: string | null | undefined): EscolhaPaga
   return { opcao: OPCAO_OUTRO, parcelas: PARCELAS_PADRAO, outro: t };
 }
 
+const PARCELADO_BOLETO = "PARCELADO_BOLETO";
+
+/** A forma "Parcelado no boleto em Nx" manda na Condição de pagamento; as outras não dizem em quantas a cobrança sai (null) */
+export function parcelasDaForma(texto: string | null | undefined): number | null {
+  const e = lerFormaPagamento(texto);
+  return e.opcao === PARCELADO_BOLETO ? e.parcelas : null;
+}
+
+/**
+ * A Condição de pagamento mudou: o "Parcelado no boleto" acompanha, para o documento do cliente e a cobrança dizerem o
+ * mesmo número. À vista vira "Boleto à vista"; acima de 12x (fora da lista) vira texto. As outras formas ficam como estão.
+ */
+export function formaComParcelas(texto: string, parcelas: number): string {
+  if (parcelasDaForma(texto) === null) return texto;
+  if (parcelas < PARCELAS_MIN) return textoFormaPagamento({ opcao: "BOLETO_A_VISTA", parcelas: PARCELAS_PADRAO, outro: "" });
+  if (parcelas > PARCELAS_MAX) return `Parcelado no boleto em ${parcelas}x`;
+  return textoFormaPagamento({ opcao: PARCELADO_BOLETO, parcelas, outro: "" });
+}
+
 /** As formas em que um recebimento é registrado (o enum FormaPagamento do financeiro) */
 export type FormaRecebimento = "BOLETO" | "PIX" | "TRANSFERENCIA" | "DINHEIRO" | "CARTAO" | "CHEQUE";
 

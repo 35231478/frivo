@@ -10,6 +10,7 @@
 import { prisma } from "@/lib/prisma";
 import { lerPeriodo } from "@/lib/periodo";
 import { anoBR } from "@/lib/fuso";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { NAO_E_RENEGOCIACAO } from "@/lib/listas/filtros";
 import { ondeCompetenciaDaReceita, type Db } from "@/lib/financeiro/movimentos-server";
 import { diaDaReceita } from "@/lib/financeiro/competencia";
@@ -17,6 +18,7 @@ import { baseRetencoes, calcularRetencoes, naProporcao, retencoesDaMedicao, rete
 import {
   diasDoPeriodo, lerAnoRetencoes, lerFiltroRetencoes, lerMesRetencoes, montarRelatorioRetencoes, type ItemRetencao, type RelatorioRetencoes,
 } from "@/lib/financeiro/relatorio-retencoes";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 /** Os serviços antes do desconto: sem produto, o total da fatura; com produto, só os itens de serviço */
 function brutoServicos(m: { valorTotal: unknown; itens: { tipo?: string | null; valorTotal: unknown }[] }): number {
@@ -88,7 +90,7 @@ export async function retencoesDoPeriodo(empresaId: string, dias: { de: string; 
     const brutoCheio = m ? Math.max(brutoServicos(m), cheias.bruto) : cheias.bruto;
     const bruto = d === cheias ? brutoCheio : Math.max(naProporcao(brutoCheio, valem), d.bruto);
     itens.push({
-      contaId: c.id, medicaoId: m?.id ?? null, numero: m?.numero ?? c.numero, dia, clienteId: c.cliente.id, cliente: c.cliente.nomeFantasia ?? c.cliente.nome,
+      contaId: c.id, medicaoId: m?.id ?? null, numero: m?.numero ?? c.numero, dia, clienteId: c.cliente?.id ?? "", cliente: nomeDoCliente(c.cliente),
       categoriaId: c.categoriaId, centroCustoId: c.centroCustoId, base: d.bruto, linhas: d.linhas, total: d.total,
       bruto, desconto: (Math.round(bruto * 100) - Math.round(d.bruto * 100)) / 100, notas: [],
     });

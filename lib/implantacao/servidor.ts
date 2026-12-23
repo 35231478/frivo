@@ -32,12 +32,12 @@ export async function contarImplantacao(empresaId: string): Promise<Contagens> {
   // Etapa opcional "Fotos dos equipamentos": conta sem ler as fotos (só se a lista tem alguma)
   const equipamentosComFoto = await prisma.equipamento.count({ where: { empresaId, ativo: true, NOT: { fotos: { isEmpty: true } } } });
   // O login do app é um usuário com o papel de técnico (o cadastro do colaborador se liga a ele pelo e-mail).
-  // Etapa opcional "Financeiro" (mudança de sistema): contas com saldo, plano, centros, fornecedores e as contas lançadas
-  const [colaboradoresComApp, servicos, contasFinanceiras, ordens, contasComSaldo, categorias, centrosCusto, fornecedores, contasReceber, contasPagar] = await Promise.all([
+  // As contagens do financeiro são da etapa opcional da mudança de sistema: contas com saldo, plano, centros, fornecedores e as contas lançadas
+  const [colaboradoresComApp, servicos, ordens, contasFinanceiras, contasComSaldo, categorias, centrosCusto, fornecedores, contasReceber, contasPagar] = await Promise.all([
     prisma.usuario.count({ where: { empresaId, ativo: true, role: "TECNICO" } }),
     prisma.servico.count({ where: { empresaId, ativo: true } }),
-    prisma.contaBancaria.count({ where: { empresaId, ativo: true } }),
     prisma.ordemServico.count({ where: { empresaId } }),
+    prisma.contaBancaria.count({ where: { empresaId, ativo: true } }),
     prisma.contaBancaria.count({ where: { empresaId, ativo: true, saldoInicialEm: { not: null } } }),
     prisma.categoriaFinanceira.count({ where: { empresaId, ativo: true, grupo: false } }),
     prisma.centroCusto.count({ where: { empresaId, ativo: true } }),

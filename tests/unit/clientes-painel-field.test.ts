@@ -48,7 +48,7 @@ describe("cliente por cima da lista (como no Field)", () => {
     expect(mais).not.toMatch(/rotuloInativar=|rotuloReativar=|rquivad/);
     expect(mais).toMatch(/textoInativar=\{TEXTO_INATIVAR_CLIENTE\}/);
     expect(fonte("components/forms/cliente-form.tsx")).toMatch(/<MaisAcoesCliente /);
-    expect(fonte("lib/clientes/cabecalho.ts")).toMatch(/TEXTO_INATIVAR_CLIENTE = "O cliente sai da lista e volta pelo filtro Inativos\. Nada é apagado/);
+    expect(fonte("lib/clientes/cabecalho.ts")).toMatch(/TEXTO_INATIVAR_CLIENTE = "O cadastro sai da lista e fica na situação Inativo\. Nada é apagado/);
   });
 
   it("abas na consulta: Geral, Anexos e Histórico (com o antigo Atendimento, IN-20); depois Portal e Comunicação", () => {

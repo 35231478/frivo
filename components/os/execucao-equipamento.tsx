@@ -77,7 +77,9 @@ export function situacaoEquipamento(e: EquipamentoTela): { rotulo: string; class
  * foto e a observação que cada item pede), as fotos DELE, a observação e o formulário do tipo. Cada
  * toque grava na hora, só aquele campo.
  */
-export function EquipamentoExecucaoCard({ e, aberto, onAlternar, acoes, somenteLeitura }: {
+export function EquipamentoExecucaoCard({ e, aberto, onAlternar, acoes, somenteLeitura, comLocal = false }: {
+  /** A OS atende mais de um local: o cartão diz qual */
+  comLocal?: boolean;
   e: EquipamentoTela; aberto: boolean; onAlternar: () => void; acoes: AcoesEquipamento; somenteLeitura: boolean;
 }) {
   const fotoRef = useRef<HTMLInputElement>(null);
@@ -102,7 +104,7 @@ export function EquipamentoExecucaoCard({ e, aberto, onAlternar, acoes, somenteL
             <span className="font-semibold text-ink">{eq.titulo}</span>
             {eq.tag && <span className="font-mono text-[10px] font-semibold border border-surface-border rounded px-1.5 py-0.5 text-ink-muted">TAG {eq.tag}</span>}
           </span>
-          <span className="block text-xs text-ink-muted mt-0.5">{[eq.tipo?.nome, eq.local, eq.fabricante].filter(Boolean).join(" · ")}</span>
+          <span className="block text-xs text-ink-muted mt-0.5">{[comLocal && eq.unidade, eq.tipo?.nome, eq.local, eq.fabricante].filter(Boolean).join(" · ")}</span>
           {totalAtivos > 0 && <span className="block text-[11px] text-ink-muted mt-0.5" data-progresso>{respondidos} de {totalAtivos} itens respondidos</span>}
         </span>
         <span className={cn("text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap", sit.classe)} data-chip-situacao>{sit.rotulo}</span>
@@ -285,8 +287,10 @@ function Fotos({ fotos, somenteLeitura, onRemover, onAdicionar, dataAttr }: {
 }
 
 /** Um campo do formulário do tipo; grava ao sair do campo (texto) ou ao escolher (botões/lista/foto). */
-export function CampoFormulario({ campo: c, valor, somenteLeitura, onSalvar }: {
+export function CampoFormulario({ campo: c, valor, somenteLeitura, semRotulo = false, onSalvar }: {
   campo: CampoTela; valor?: { resposta: string | null; arquivoUrl: string | null }; somenteLeitura: boolean;
+  /** Quem chama já mostra o texto da pergunta (a aba Formulários da OS numera) */
+  semRotulo?: boolean;
   onSalvar: (v: { resposta?: string | null; arquivoUrl?: string | null }) => void;
 }) {
   const fotoRef = useRef<HTMLInputElement>(null);
@@ -303,10 +307,10 @@ export function CampoFormulario({ campo: c, valor, somenteLeitura, onSalvar }: {
   };
   return (
     <div className="space-y-1" data-campo-form={c.id}>
-      <label className={cn("text-sm font-medium", c.ativo ? "text-ink" : "text-ink-muted")}>
+      {!semRotulo && <label className={cn("text-sm font-medium", c.ativo ? "text-ink" : "text-ink-muted")}>
         {c.label}{c.obrigatorio && <span className="text-atrasado ml-0.5">*</span>}{!c.ativo && <span className="ml-1 text-[10px]">(removido)</span>}
-      </label>
-      {c.descricao?.trim() && <p className="text-xs text-ink-muted" data-descricao-campo>{c.descricao}</p>}
+      </label>}
+      {!semRotulo && c.descricao?.trim() && <p className="text-xs text-ink-muted" data-descricao-campo>{c.descricao}</p>}
       {c.tipo === "TEXTO_CURTO" && <Input defaultValue={v} disabled={somenteLeitura} onBlur={(e) => aoSair(e.target.value)} aria-label={c.label} />}
       {c.tipo === "TEXTO_LONGO" && <Textarea rows={2} defaultValue={v} disabled={somenteLeitura} onBlur={(e) => aoSair(e.target.value)} aria-label={c.label} />}
       {c.tipo === "NUMERO" && <CampoNumero campo={c} valor={v} somenteLeitura={somenteLeitura} onSair={aoSair} />}

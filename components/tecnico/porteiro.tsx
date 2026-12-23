@@ -113,7 +113,7 @@ export function usePorteiro(resumo: ResumoPorteiro | null | undefined, opcoes: {
 /** Varredura g1-39: o checklist enviado diz uma coisa só — registrado (com sinal) ou guardado (sem sinal) */
 export const textoChecklistEnviado = (semSinal: boolean) => (semSinal ? "Checklist guardado. Sobe quando o sinal voltar." : "Checklist registrado.");
 /** A correção (fora da varredura) continua com o aviso de sem sinal à parte */
-const MSG_CHECKLIST_SEM_SINAL_LONGA = "Sem sinal agora: o checklist ficou no aparelho e sobe sozinho quando o sinal voltar.";
+const MSG_CHECKLIST_SEM_SINAL_LONGA = "Sem sinal agora: o checklist ficou no celular e sobe sozinho quando o sinal voltar.";
 /** Varredura g1-40 */
 export const MSG_SEM_VEICULO_HOJE = "Registrado: sem o veículo hoje.";
 export const ROTULO_NAO_VOU_USAR = "Não vou usar";

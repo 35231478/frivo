@@ -184,6 +184,8 @@ export interface OsDaExecucao {
   equipamentoIds: string[];
   /** Os que o técnico já marcou como atendidos */
   feitos: string[];
+  /** Alguma visita já começou (lib/os/comecou): a data passada não é atraso */
+  comecou?: boolean;
   /** A OS foi dividida em visitas diárias (lib/os/visitas): o reagendamento do cronograma não mexe nela */
   emVisitas?: boolean;
 }

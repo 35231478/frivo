@@ -1,6 +1,6 @@
 /**
  * D-13 (aprovada pelo Edione), PostgreSQL real:
- *  - a perda entra na DRE de competência como despesa, numa linha própria (04 Despesas operacionais), no mês da perda,
+ *  - a perda entra na DRE de competência como despesa, numa linha própria (08 Outras despesas, as não operacionais), no mês da perda,
  *    pelo valor que continua perdido; a receita original fica; a Visão de caixa não muda (perda não é dinheiro);
  *  - na recuperação parcial, o que o cliente pagou sai da perda e o resto continua perda (na conta e na DRE);
  *  - a DRE por centro mostra a perda no centro da conta; outra empresa não entra.
@@ -69,9 +69,9 @@ describe.skipIf(!URL_PG)("D-13: perda na DRE e recuperação parcial (PostgreSQL
   const dre = async (base: "competencia" | "caixa") => (await import("@/lib/financeiro/dre-server")).dreDaEmpresa("e1", base, { ano });
   const secao = (d: any, s: string) => d.linhas.find((l: any) => l.tipo === "secao" && l.secao.secao === s)?.secao;
   const resultado = (d: any) => d.linhas.find((l: any) => l.tipo === "resultado" && l.resultado === "RESULTADO_LIQUIDO").valores;
-  const perda = (d: any) => secao(d, "DESPESAS_OPERACIONAIS")?.grupos.find((g: any) => g.id === "DESPESAS_OPERACIONAIS:perdas-receber");
+  const perda = (d: any) => secao(d, "OUTRAS_DESPESAS")?.grupos.find((g: any) => g.id === "OUTRAS_DESPESAS:perdas-receber");
 
-  it("sem perda, nenhuma linha de perdas; marcada, a perda sai em Despesas operacionais no mês, pelo saldo perdido", async () => {
+  it("sem perda, nenhuma linha de perdas; marcada, a perda sai em Outras despesas no mês, pelo saldo perdido", async () => {
     const antes = await dre("competencia");
     expect(perda(antes)).toBeUndefined();
     expect(resultado(antes)[12]).toBe(3200.5);
@@ -79,7 +79,7 @@ describe.skipIf(!URL_PG)("D-13: perda na DRE e recuperação parcial (PostgreSQL
     await prisma.$transaction((tx: any) => marcarPerda(tx, { empresaId: "e1", contaId: "cr2", motivo: "Cliente sumiu", usuarioId: "uA" }));
     const d = await dre("competencia");
     const g = perda(d);
-    expect(g.rotulo).toMatch(/^04\.\d+ Perdas com contas a receber$/);
+    expect(g.rotulo).toMatch(/^08\.\d+ Perdas com contas a receber$/);
     expect(g.categorias.map((c: any) => c.rotulo)).toEqual(["Contas dadas como perda"]);
     expect([g.valores[mes], g.valores[12]]).toEqual([-2200.5, -2200.5]);
     // A receita original fica; o resultado passa a mostrar só o que entrou (1.000)

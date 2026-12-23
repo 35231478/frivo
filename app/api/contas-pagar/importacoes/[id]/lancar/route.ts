@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { FormaPagamento } from "@prisma/client";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
@@ -11,6 +12,10 @@ const schema = z.object({
   valor: z.number().positive().max(999_999_999).nullable().optional(),
   vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   categoriaId: z.string().max(50).nullable().optional(),
+  competencia: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  centroCustoId: z.string().max(50).nullable().optional(),
+  contaBancariaId: z.string().max(50).nullable().optional(),
+  formaPagamento: z.nativeEnum(FormaPagamento).nullable().optional(),
 });
 
 /**

@@ -252,4 +252,62 @@ describe.skipIf(!URL_PG)("Importações: a fila única (PostgreSQL real)", () =>
     logar(VE, "e2");
     expect((await chamar(rota, "GET", { params: { id: pdf.id } })).status).toBe(404);
   });
+
+  it("anexar a uma conta que já existe: a parecida primeiro, o arquivo vira anexo, nunca duas vezes, empresa e folha", async () => {
+    logar(LANCA);
+    const rota = "contas-pagar/importacoes/[id]/conta";
+    ia.leitura = leituraBoleto({ valor: 777, numeroDocumento: "777" });
+    const id = (await enviar([{ nome: "boleto-777.pdf", bytes: PDF("777") }])).json.recebidos[0].id;
+    await ler(id);
+    const conta = (cid: string, extra: object = {}) => prisma.contaPagar.create({ data: { id: cid, empresaId: "e1", numero: cid.toUpperCase(), fornecedor: "Nuvemconta", fornecedorCnpj: "11444777000161", descricao: "Sistema de dezembro", valorTotal: 777, saldoRestante: 777, dataVencimento: new Date("2026-12-20T00:00:00Z"), ...extra } });
+    await conta("cp-certa");
+    await conta("cp-outro-valor", { valorTotal: 10, saldoRestante: 0, status: "PAGO_TOTAL" });
+    await conta("cp-cancelada", { status: "CANCELADO" });
+    await prisma.categoriaFinanceira.create({ data: { id: "cat-folha", empresaId: "e1", nome: "Salários", tipo: "DESPESA" } });
+    await conta("cp-folha", { categoriaId: "cat-folha" });
+    await conta("cp-e2", { empresaId: "e2" });
+    const mod = await import("@/app/api/contas-pagar/importacoes/[id]/conta/route");
+    const listar = async (q = "") => ((await (await mod.GET(new NextRequest(`http://localhost/api/x?q=${q}`), { params: Promise.resolve({ id }) })).json()) as any).contas as any[];
+    const contas = await listar();
+    expect(contas[0]).toMatchObject({ id: "cp-certa", parecida: true, valor: 777, vencimento: "2026-12-20" });
+    expect(contas.find((c) => c.id === "cp-outro-valor")).toMatchObject({ paga: true, parecida: false });
+    for (const fora of ["cp-cancelada", "cp-folha", "cp-e2"]) expect(contas.map((c) => c.id)).not.toContain(fora);
+    expect((await listar("cp-outro")).map((c) => c.id)).toEqual(["cp-outro-valor"]);
+
+    const anexar = (contaId: string) => chamar(rota, "POST", { params: { id }, corpo: { contaId } });
+    expect((await anexar("cp-e2")).status).toBe(404);
+    expect((await anexar("cp-folha")).status).toBe(404);
+    expect((await anexar("cp-cancelada")).status).toBe(409);
+    logar(VE);
+    expect((await anexar("cp-certa")).status).toBe(403);
+    logar(LANCA, "e2");
+    expect((await anexar("cp-e2")).status).toBe(404);
+    logar(LANCA);
+    // Dois pedidos juntos: um só anexa
+    const rs = await Promise.all([anexar("cp-certa"), anexar("cp-certa")]);
+    expect(rs.map((r) => r.status).sort()).toEqual([200, 409]);
+    const c = await prisma.contaPagar.findUnique({ where: { id: "cp-certa" }, include: { anexos: true } });
+    expect(c.anexos.map((a: any) => a.nome)).toEqual(["boleto-777.pdf"]);
+    expect(Number(c.valorTotal)).toBe(777);
+    expect(await doc(id)).toMatchObject({ situacao: "LANCADO", contaPagarId: "cp-certa", resolvidoPorId: "u-e1" });
+  });
+
+  it("Mais campos: competência, forma, conta e centro trocados na tela vão para a conta; de outra empresa, recusa", async () => {
+    logar(LANCA);
+    await prisma.contaBancaria.create({ data: { id: "cb-1", empresaId: "e1", nome: "Caixa" } });
+    await prisma.contaBancaria.create({ data: { id: "cb-e2", empresaId: "e2", nome: "Da outra" } });
+    await prisma.centroCusto.create({ data: { id: "cc-1", empresaId: "e1", nome: "Obras" } });
+    ia.leitura = leituraBoleto({ valor: 55, numeroDocumento: "55" });
+    const id = (await enviar([{ nome: "boleto-55.pdf", bytes: PDF("55") }])).json.recebidos[0].id;
+    await ler(id);
+    expect(await srv.detalheDoDocumento("e1", id)).toMatchObject({ categoriaDe: "regra", padroes: { competencia: "2026-12-13" } });
+    const lancar = (corpo: object) => chamar("contas-pagar/importacoes/[id]/lancar", "POST", { params: { id }, corpo });
+    expect((await lancar({ contaBancariaId: "cb-e2" })).status).toBe(400);
+    expect((await lancar({ formaPagamento: "INVENTADA" })).status).toBe(400);
+    const r = await lancar({ competencia: "2026-11-30", formaPagamento: "PIX", contaBancariaId: "cb-1", centroCustoId: "cc-1" });
+    expect(r.status).toBe(201);
+    expect(await prisma.contaPagar.findUnique({ where: { id: r.json.contaId } })).toMatchObject({
+      dataCompetencia: new Date("2026-11-30T00:00:00Z"), formaPagamento: "PIX", contaBancariaId: "cb-1", centroCustoId: "cc-1",
+    });
+  });
 });

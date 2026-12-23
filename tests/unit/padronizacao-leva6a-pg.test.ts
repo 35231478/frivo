@@ -16,6 +16,10 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { anoBR } from "@/lib/fuso";
+
+/** O ano corrente: o reajuste em aberto é sempre o do aniversário de janeiro deste ano (um ano fixo venceria) */
+const ANO = anoBR();
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_leva6a_${process.pid}`;
@@ -58,7 +62,7 @@ describe.skipIf(!URL_PG)("Leva 6A — Contratos (PostgreSQL real)", () => {
 
   const DADOS_NOVO = {
     clienteId: "c1", numero: "CT-99", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", periodicidade: "MENSAL",
-    valorMensal: 900, dataInicio: "2026-02-01", dataFim: "2027-02-01",
+    valorMensal: 900, dataInicio: `${ANO}-02-01`, dataFim: `${ANO + 1}-02-01`,
   };
 
   beforeAll(async () => {
@@ -105,13 +109,13 @@ describe.skipIf(!URL_PG)("Leva 6A — Contratos (PostgreSQL real)", () => {
     await prisma.contrato.deleteMany({});
     await prisma.contrato.create({ data: {
       id: "ct1", empresaId: "e1", clienteId: "c1", numero: "CT-18", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO",
-      periodicidade: "MENSAL", valorMensal: 1200, dataInicio: new Date("2025-01-10"), dataFim: new Date("2027-01-10"),
+      periodicidade: "MENSAL", valorMensal: 1200, dataInicio: new Date(`${ANO - 1}-01-10`), dataFim: new Date(`${ANO + 1}-01-10`),
       recorrencia: true, frequenciaRecorrencia: "MENSAL", diaRecorrencia: 10,
       reajusteAtivo: true, reajusteIndice: "PERCENTUAL_FIXO", reajustePercentual: 5,
     } });
     await prisma.contrato.create({ data: {
       id: "ctE2", empresaId: "e2", clienteId: "cE2", numero: "CT-E2", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO",
-      periodicidade: "MENSAL", valorMensal: 500, dataInicio: new Date("2025-01-10"),
+      periodicidade: "MENSAL", valorMensal: 500, dataInicio: new Date(`${ANO - 1}-01-10`),
     } });
     como();
   });
@@ -181,7 +185,7 @@ describe.skipIf(!URL_PG)("Leva 6A — Contratos (PostgreSQL real)", () => {
   /* ───── reajuste ───── */
   it("POST .../reajuste: sem Contratos › editar é 403, o valor não muda e nada entra no histórico", async () => {
     como(montarPermissoes({ contratos: ["visualizar"] }));
-    const r = await reajustar("ct1", { ano: 2026, acao: "APLICAR", valorEsperado: 1200 });
+    const r = await reajustar("ct1", { ano: ANO, acao: "APLICAR", valorEsperado: 1200 });
     expect(r.status).toBe(403);
     expect(await valorDe("ct1")).toBe(1200);
     expect(await prisma.reajusteContrato.count({})).toBe(0);
@@ -189,22 +193,22 @@ describe.skipIf(!URL_PG)("Leva 6A — Contratos (PostgreSQL real)", () => {
 
   it("POST .../reajuste: com a permissão aplica, e o valor esperado protege de aplicar duas vezes", async () => {
     como(montarPermissoes({ contratos: ["editar"] }));
-    const r = await reajustar("ct1", { ano: 2026, acao: "APLICAR", valorEsperado: 1200 });
+    const r = await reajustar("ct1", { ano: ANO, acao: "APLICAR", valorEsperado: 1200 });
     expect(r.status, JSON.stringify(r.json)).toBe(200);
     expect(await valorDe("ct1")).toBe(1260);
 
     // o mesmo pedido de novo: o valor de partida já não é 1200 — recusa e nada muda
-    const r2 = await reajustar("ct1", { ano: 2026, acao: "APLICAR", valorEsperado: 1200 });
+    const r2 = await reajustar("ct1", { ano: ANO, acao: "APLICAR", valorEsperado: 1200 });
     expect(r2.status).not.toBe(200);
     expect(await valorDe("ct1")).toBe(1260);
   });
 
   it("POST .../reajuste: dispensar não mexe no valor, só registra a decisão", async () => {
     como(montarPermissoes({ contratos: ["editar"] }));
-    const r = await reajustar("ct1", { ano: 2026, acao: "DISPENSAR", motivo: "cliente negociou manter" });
+    const r = await reajustar("ct1", { ano: ANO, acao: "DISPENSAR", motivo: "cliente negociou manter" });
     expect(r.status, JSON.stringify(r.json)).toBe(200);
     expect(await valorDe("ct1")).toBe(1200);
     const d = await prisma.reajusteContrato.findFirst({});
-    expect([d.situacao, d.anoReferencia, d.motivo]).toEqual(["DISPENSADO", 2026, "cliente negociou manter"]);
+    expect([d.situacao, d.anoReferencia, d.motivo]).toEqual(["DISPENSADO", ANO, "cliente negociou manter"]);
   });
 });

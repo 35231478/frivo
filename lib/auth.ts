@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { loginSchema } from "@/lib/validations";
 import { authConfig } from "@/auth.config";
 import { permissoesDoUsuario } from "@/lib/permissoes";
+import { entraNoEncerramento } from "@/lib/encerramento/acesso-server";
 import { acessoAtual } from "@/lib/acesso/acesso-atual";
 import { conferirTokenAtivo } from "@/lib/sessao-ativa";
 import { apagarTentativas, conferirBloqueio, HASH_FICTICIO, ipDaRequisicao, limparTentativas, registrarTentativa } from "@/lib/acesso/limite";
@@ -85,9 +86,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         });
 
         const senhaCorreta = await bcrypt.compare(senha, usuario?.senha ?? HASH_FICTICIO);
-        if (!usuario || !usuario.empresa.ativo || !senhaCorreta) {
-          return null;
-        }
+        if (!usuario || !senhaCorreta) return null;
+        // Empresa inativa: ninguém entra, menos o administrador da conta em encerramento, em somente leitura (lib/encerramento)
+        const contaEncerrando = await entraNoEncerramento({ role: usuario.role, empresaId: usuario.empresaId, empresaAtiva: usuario.empresa.ativo });
+        if (!usuario.empresa.ativo && !contaEncerrando) return null;
         // Técnico ligado a este usuário (mesmo e-mail): liga o modo técnico para o técnico puro
         const tecnico = await tecnicoDoUsuario(usuario.empresaId, usuario.email);
         // SEG-01: o login do app de um colaborador demitido ou inativado não entra (mesma resposta da senha errada,
@@ -137,6 +139,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           ativarDoisFatores: precisaAtivarDoisFatores(usuario),
           // Perfil somente leitura (o Contador): o middleware recusa as gravações (lib/acesso/somente-leitura)
           somenteLeitura: acessoAtual(usuario).somenteLeitura,
+          contaEncerrando,
           // Assinatura do Frivo em atraso depois da carência: entra, mas só consulta (lib/assinatura/bloqueio)
           assinaturaBloqueada: assinaturaBloqueadaDe(usuario.empresa.assinaturaFrivo),
           assinaturaCancelada: assinaturaCanceladaDe(usuario.empresa.assinaturaFrivo),
