@@ -3,6 +3,7 @@
  * SESSÃO) e gravação em lotes. Só cria e atualiza: nunca apaga, nunca inativa, nunca reativa.
  */
 import { encerrarConvitesAbertos } from "@/lib/acesso/convite-acesso";
+import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
 import { gravarItensDoContrato } from "@/lib/contratos/itens-server";
 import { itensDaCobranca } from "@/lib/contratos/itens";
 import type { Prisma } from "@prisma/client";
@@ -651,6 +652,11 @@ async function gravarColaborador(l: LinhaAnalisada, dados: Record<string, unknow
   if (dados.cargoId) await validarRefEmpresa("cargo", dados.cargoId as string, empresaId, "Cargo", { novoAtivo: true });
   delete dados.cargoNovo; // já virou cargoId (resolverCargos)
   if (l.status === "criar") {
+    // Assinatura do Frivo: técnico de campo novo precisa de vaga no plano (a linha que passa do limite fica de fora)
+    if ((dados.tipoEquipe ?? "CAMPO") === "CAMPO") {
+      const semVaga = await conferirVaga(empresaId, "tecnicos");
+      if (semVaga) throw new ErroLinha(semVaga);
+    }
     // Sem telefone entra vazio (a coluna é obrigatória), como na planilha da folha; a prévia avisou
     const novo = await prisma.tecnico.create({ data: { ...(dados as Prisma.TecnicoUncheckedCreateInput), telefone: (dados.telefone as string | undefined) ?? "", empresaId, ativo: true }, select: { id: true } });
     return { r: "criado", id: novo.id };
