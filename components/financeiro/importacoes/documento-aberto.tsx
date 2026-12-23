@@ -6,7 +6,7 @@
  * Anexar ao que o Frivo encontrou, Pesquisar lançamento, Transformar em receita ou despesa e Descartar. Com os marcados, o
  * mesmo em lote. "Criar" no lote usa o que foi lido, sem abrir o formulário.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowDown, ArrowDownUp, ArrowUp, Ban, ChevronDown, Download, FileText, Loader2, Paperclip, Pencil, RotateCcw, ScanText, Search, Wand2 } from "lucide-react";
@@ -77,9 +77,10 @@ export function MenuTransformar({ desabilitado, podeReceber, onEscolher }: { des
   );
 }
 
-function Previa({ d }: { d: DetalheFila }) {
+/** `pagina`: a prévia do PDF abre nela (a chave remonta o visor: só trocar o #page não o move) */
+function Previa({ d, pagina }: { d: DetalheFila; pagina: number | null }) {
   const url = `/api/contas-pagar/importacoes/${d.id}/arquivo`;
-  if (d.tipo === "application/pdf") return <iframe src={url} title={d.nome} className="h-[45vh] w-full xl:h-[620px] rounded-md border border-surface-border bg-white" data-previa-pdf />;
+  if (d.tipo === "application/pdf") return <iframe key={pagina ?? 0} src={pagina ? `${url}#page=${pagina}` : url} title={d.nome} className="h-[45vh] w-full xl:h-[620px] rounded-md border border-surface-border bg-white" data-previa-pdf />;
   if (d.tipo.startsWith("image/")) return <img src={url} alt={d.nome} className="max-h-[45vh] w-full xl:max-h-[620px] rounded-md border border-surface-border bg-white object-contain" data-previa-imagem />;
   const l = d.leitura;
   return (
@@ -107,11 +108,18 @@ export function DocumentoAberto({ lancamentos, podeLancar, podeReceber, contaPad
   const [ocupado, setOcupado] = useState(false);
   const [marcados, setMarcados] = useState<string[]>([]);
   const [buscando, setBuscando] = useState<DetalheFila | null>(null);
+  const [pagina, setPagina] = useState<number | null>(null);
+  const secaoDoArquivo = useRef<HTMLElement>(null);
   const pendentes = lancamentos.filter((l) => l.situacao === "PENDENTE").map((l) => l.id);
   const descartados = lancamentos.filter((l) => l.situacao === "DESCARTADO").map((l) => l.id);
   const vivos = marcados.filter((id) => pendentes.includes(id));
   const noFormulario = lancamentos.find((l) => l.id === criando && l.situacao === "PENDENTE") ?? null;
 
+  /** A prévia na página do lançamento; no celular, ela fica acima dos cartões */
+  function verPagina(n: number) {
+    setPagina(n);
+    secaoDoArquivo.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  }
   /** Resolveu o último do arquivo: volta para a lista. Se ainda há lançamento, a tela só se atualiza */
   function resolvidos(ids: string[]) {
     setMarcados([]);
@@ -149,7 +157,7 @@ export function DocumentoAberto({ lancamentos, podeLancar, podeReceber, contaPad
 
   return (
     <>
-      <section className={cn("card p-4 space-y-3 min-w-0", noFormulario && "xl:sticky xl:top-4")} data-documento-aberto={arquivo.id}>
+      <section ref={secaoDoArquivo} className={cn("card p-4 space-y-3 min-w-0", noFormulario && "xl:sticky xl:top-4")} data-documento-aberto={arquivo.id}>
         <div className="flex flex-wrap items-start gap-2">
           <FileText className="mt-0.5 w-5 h-5 shrink-0 text-primary-700" aria-hidden />
           <div className="min-w-0 flex-1">
@@ -165,7 +173,7 @@ export function DocumentoAberto({ lancamentos, podeLancar, podeReceber, contaPad
             <button type="button" className="btn-secondary h-8 py-0 text-xs" disabled={ocupado} onClick={() => lote("restaurar", descartados)} data-restaurar-documento><RotateCcw className="w-4 h-4" aria-hidden />Restaurar</button>
           )}
         </div>
-        <Previa d={arquivo} />
+        <Previa d={arquivo} pagina={noFormulario?.leitura?.pagina ?? pagina} />
       </section>
 
       {noFormulario ? (
@@ -204,7 +212,7 @@ export function DocumentoAberto({ lancamentos, podeLancar, podeReceber, contaPad
             </div>
           )}
           {lancamentos.map((l) => (
-            <CartaoLancamento key={l.id} d={l} podeLancar={podeLancar} podeReceber={podeReceber} ocupado={ocupado} marcado={vivos.includes(l.id)}
+            <CartaoLancamento key={l.id} d={l} onVerPagina={arquivo.tipo === "application/pdf" && lancamentos.length > 1 ? verPagina : null} podeLancar={podeLancar} podeReceber={podeReceber} ocupado={ocupado} marcado={vivos.includes(l.id)}
               onMarcar={() => setMarcados((m) => (m.includes(l.id) ? m.filter((x) => x !== l.id) : [...m, l.id]))}
               onCriar={() => onCriar(l.id)} onBuscar={() => setBuscando(l)} onAnexar={(p, editar) => anexar(l, p, editar)} onLote={(acao, para) => lote(acao, [l.id], para)} />
           ))}
@@ -216,8 +224,8 @@ export function DocumentoAberto({ lancamentos, podeLancar, podeReceber, contaPad
   );
 }
 
-function CartaoLancamento({ d, podeLancar, podeReceber, ocupado, marcado, onMarcar, onCriar, onBuscar, onAnexar, onLote }: {
-  d: DetalheFila; podeLancar: boolean; podeReceber: boolean; ocupado: boolean; marcado: boolean;
+function CartaoLancamento({ d, onVerPagina, podeLancar, podeReceber, ocupado, marcado, onMarcar, onCriar, onBuscar, onAnexar, onLote }: {
+  d: DetalheFila; onVerPagina: ((pagina: number) => void) | null; podeLancar: boolean; podeReceber: boolean; ocupado: boolean; marcado: boolean;
   onMarcar: () => void; onCriar: () => void; onBuscar: () => void; onAnexar: (l: LancamentoParecido, editar?: boolean) => void; onLote: (acao: AcaoLote, para?: TipoLancamentoFila) => void;
 }) {
   const categorias = useCadastro("categorias-financeiras");
@@ -241,6 +249,7 @@ function CartaoLancamento({ d, podeLancar, podeReceber, ocupado, marcado, onMarc
         </span>
         <div className="min-w-0 flex-1">
           <p className="break-words text-sm font-medium text-ink" data-descricao-lancamento>{d.dados.descricao || "Sem descrição"}</p>
+          {onVerPagina && l?.pagina && <button type="button" className="mt-0.5 text-xs text-primary-700 hover:underline" title="Ver no arquivo" onClick={() => onVerPagina(l.pagina!)} data-ver-pagina={l.pagina}>Página {l.pagina}</button>}
           {!pendente && <p className="mt-0.5 text-xs text-ink-muted" data-gravado-por>{d.situacao === "DESCARTADO" ? "Descartado" : d.gravadoPorRegra ? `Criado pela regra ${d.gravadoPorRegra}` : d.anexado ? "Anexado a uma conta que já existia" : "Conta criada"}</p>}
         </div>
         <p className="whitespace-nowrap font-semibold tabular-nums text-ink" data-valor-lancamento>{d.dados.valor != null ? formatarMoeda(d.dados.valor) : "Sem valor"}</p>
