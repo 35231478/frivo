@@ -9,6 +9,9 @@ import type { ConfigApp } from "@/lib/tecnico/config-app";
 import { dataHoraMarca } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { useAoSairDaTela } from "@/lib/tecnico/ao-sair-da-tela";
+import { useDitado } from "@/components/voz/use-ditado";
+
+export { useDitado };
 import { fotoTiradaAgora, MSG_SO_CAMERA, podeGaleria, type OndeFoto } from "@/lib/tecnico/camera";
 // Varredura do app (22/12): o caminho da foto é importado junto do app, nunca na hora do clique. Sem sinal (e sem o
 // service worker com os arquivos guardados), o import tardio esperava o código até o prazo do navegador: o botão da
@@ -138,9 +141,6 @@ export function Miniatura({ src, alt, pendente, onRemover, jaConfirma }: {
  * Sem sinal: grava o áudio (fica no aparelho e sobe na sincronização; vale como observação) — ou digita.
  */
 
-type Reconhecedor = { lang: string; interimResults: boolean; continuous: boolean; start(): void; stop(): void; onresult: ((e: any) => void) | null; onend: (() => void) | null; onerror: ((e: any) => void) | null };
-const ctorReconhecedor = (): (new () => Reconhecedor) | null =>
-  typeof window === "undefined" ? null : ((window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition ?? null);
 export const podeGravar = () => typeof window !== "undefined" && typeof (window as any).MediaRecorder === "function" && !!navigator.mediaDevices?.getUserMedia;
 
 export const MAX_AUDIO_S = 120;
@@ -149,53 +149,6 @@ export function blobParaDataUrl(b: Blob): Promise<string> {
   return new Promise((ok, falha) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => falha(r.error); r.readAsDataURL(b); });
 }
 
-/**
- * O DITADO (voz → texto), um jeito só para todo campo de texto do app: o reconhecimento do aparelho em pt-BR,
- * somando o que foi falado ao que já estava escrito. Sem sinal (o reconhecimento do navegador precisa de internet)
- * ou sem suporte, `pode` é falso e o botão não aparece: o campo segue no teclado.
- */
-export function useDitado({ texto, aoMudar, aoFim, desabilitado, semSinal = "Sem sinal para ditar: digite.", continuo }: {
-  texto: string; aoMudar: (t: string) => void; aoFim?: (t: string) => void; desabilitado?: boolean;
-  /** O aviso quando o sinal cai no meio do ditado (o campo com gravação oferece o áudio) */ semSinal?: string;
-  /** Ouve até tocar de novo (o relato longo do "Contar o que foi feito"); ausente = para na primeira pausa */ continuo?: boolean;
-}) {
-  const [ouvindo, setOuvindo] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
-  const [online, setOnline] = useState(true);
-  const rec = useRef<Reconhecedor | null>(null);
-  useEffect(() => {
-    const atualizar = () => setOnline(navigator.onLine !== false);
-    atualizar();
-    window.addEventListener("online", atualizar); window.addEventListener("offline", atualizar);
-    return () => { window.removeEventListener("online", atualizar); window.removeEventListener("offline", atualizar); rec.current?.stop(); };
-  }, []);
-  const Ctor = ctorReconhecedor();
-  const pode = !!Ctor && online && !desabilitado;
-
-  function iniciar() {
-    if (!Ctor) return;
-    setAviso(null);
-    const r = new Ctor();
-    r.lang = "pt-BR"; r.interimResults = true; r.continuous = !!continuo;
-    const antes = texto.trim();
-    let ultimo = texto;
-    r.onresult = (e: any) => {
-      let falado = "";
-      for (let i = 0; i < e.results.length; i++) falado += e.results[i][0].transcript;
-      ultimo = [antes, falado.trim()].filter(Boolean).join(" ");
-      aoMudar(ultimo);
-    };
-    r.onerror = (e: any) => {
-      setAviso(e?.error === "network" ? semSinal : e?.error === "not-allowed" ? "Libere o microfone para ditar." : "Não entendi. Tente de novo ou digite.");
-    };
-    r.onend = () => { setOuvindo(false); rec.current = null; aoFim?.(ultimo); };
-    rec.current = r;
-    setOuvindo(true);
-    r.start();
-  }
-  const alternar = () => (ouvindo ? rec.current?.stop() : iniciar());
-  return { pode, ouvindo, alternar, aviso, setAviso, online, suportado: !!Ctor };
-}
 
 /**
  * O "Ditar" (microfone), igual em todo o app; tocar de novo para de ouvir. Varredura g2-47: só o ícone, redondo, com

@@ -12661,3 +12661,39 @@ model RotinaMarca {
   @@unique([rotina, empresaId, chave])
   @@map("rotina_marcas")
 }
+
+/// Frivo IA, Fase 9: o RESUMO DA MANHÃ de cada pessoa (gestor). Desligado por padrão: a linha só existe depois que a
+/// pessoa salva. `canal` = "email" ou "whatsapp"; `hora` = a hora de Brasília (5 a 9) a partir da qual sai; `telefone`
+/// = o número do WhatsApp (só dígitos, com DDD). Sem chave estrangeira, como os outros registros da Frivo IA.
+model ResumoManhaConfig {
+  usuarioId    String   @id @map("usuario_id")
+  empresaId    String   @map("empresa_id")
+  ativo        Boolean  @default(false)
+  canal        String   @default("email")
+  hora         Int      @default(7)
+  telefone     String?
+  atualizadoEm DateTime @default(now()) @updatedAt @map("atualizado_em")
+
+  @@index([empresaId])
+  @@index([ativo, hora])
+  @@map("resumo_manha_config")
+}
+
+/// Frivo IA, Fase 9: cada resumo da manhã que saiu (ou falhou, ou foi simulado). Um por pessoa e dia: a chave única
+/// segura o cron que roda mais de uma vez. `linhas` = o texto que saiu, linha por linha.
+model ResumoManhaEnvio {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  usuarioId String   @map("usuario_id")
+  dia       DateTime @db.Date
+  canal     String
+  /// ENVIADO, FALHOU ou SIMULADO
+  situacao  String
+  linhas    String
+  erro      String?
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  @@unique([usuarioId, dia])
+  @@index([empresaId, criadoEm])
+  @@map("resumo_manha_envios")
+}

@@ -22,6 +22,7 @@ import { NotificacoesEmail } from "@/components/perfil/notificacoes-email";
 import { PreferenciaTelaInicial } from "@/components/inicio/preferencia-tela-inicial";
 import { MinhasComissoes } from "@/components/perfil/minhas-comissoes";
 import { DoisFatores } from "@/components/perfil/dois-fatores";
+import { ResumoManha } from "@/components/perfil/resumo-manha";
 import { abaInicialDoPerfil, abasDoPerfil, alteracoesDoPerfil, linhaDaConta, type AbaPerfil } from "@/lib/perfil/abas";
 
 interface Initial {
@@ -85,7 +86,7 @@ function Bloco({ titulo, descricao, children, rodape, ...dados }: {
  * Preferências (as notificações deste aparelho; só existe quando o push está ligado). As regras moram em
  * lib/perfil/abas.
  */
-export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, notificacoes = false, telaInicial = false, emails = false, abaNaUrl = false, abaPedida, semComissoes = false, cabecalhoCompacto = false }: {
+export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, notificacoes = false, telaInicial = false, emails = false, resumoManha = false, abaNaUrl = false, abaPedida, semComissoes = false, cabecalhoCompacto = false }: {
   initial: Initial;
   /** Foto nova salva (o app do técnico atualiza o topo na hora) */
   onAvatar?: (avatar: string) => void;
@@ -100,6 +101,8 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
   telaInicial?: boolean;
   /** Painel: os avisos por e-mail que a pessoa recebe (lib/notificacoes-email), na aba Preferências */
   emails?: boolean;
+  /** Painel, quem não é técnico: o resumo da manhã da Frivo IA (Fase 9), na aba Preferências */
+  resumoManha?: boolean;
   /** Painel: a aba acompanha a URL (?aba=), para o refresh e os links voltarem na mesma aba */
   abaNaUrl?: boolean;
   abaPedida?: string | null;
@@ -115,7 +118,7 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
   const { update } = useSession();
   // COM-1: a aba "Comissões" só aparece quando a empresa usa comissão (o servidor diz; nada de comissão sem regra)
   const [comissoes, setComissoes] = useState(false);
-  const abas = abasDoPerfil({ notificacoes, comissoes, telaInicial, emails });
+  const abas = abasDoPerfil({ notificacoes, comissoes, telaInicial, emails, resumoManha });
   const [aba, setAba] = useState<AbaPerfil>(() => abaInicialDoPerfil(abaPedida, abas));
   // ERRO NO CAMPO: cada recusa no campo dela; a da foto (não é campo) na faixa. Cada aba valida só o que é dela.
   const erros = useErrosDoFormulario();
@@ -407,6 +410,12 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
             {ativa === "preferencias" && notificacoes && (
               <Bloco titulo="Notificações" descricao="Avisos deste aparelho, mesmo com o Frivo fechado." data-bloco="notificacoes">
                 <NotificacoesAparelho modo="escritorio" />
+              </Bloco>
+            )}
+
+            {ativa === "preferencias" && resumoManha && (
+              <Bloco titulo="Resumo da manhã" descricao="A Frivo IA manda o essencial do dia, na hora escolhida." data-bloco="resumo-manha">
+                <ResumoManha telefonePerfil={initial.telefone} />
               </Bloco>
             )}
 
