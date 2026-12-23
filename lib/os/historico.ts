@@ -82,6 +82,10 @@ export function textoStatusOs(alvo: string | null): string | null {
   return r ? `OS ${r.charAt(0).toLowerCase()}${r.slice(1)}` : null;
 }
 
+/** O detalhe do "Por dia" sem código interno: "EM_ANDAMENTO → CONCLUIDA" vira "Em execução → Concluída" */
+const nomeDoCodigo = (c: string) => (Object.hasOwn(ROTULO_STATUS_OS, c) ? ROTULO_STATUS_OS[c] : c);
+export const semCodigoDeStatus = (t: string) => t.replace(/([A-Z_]+) → ([A-Z_]+)/g, (_, de: string, para: string) => `${nomeDoCodigo(de)} → ${nomeDoCodigo(para)}`);
+
 /** Um evento como o gestor lê: título sem código, detalhe sem o rabicho técnico. */
 export function traduzir(e: EventoHistorico): { titulo: string; detalhe: string | null } {
   const det = e.detalhes ? semApp(e.detalhes) : null;
