@@ -93,7 +93,7 @@ export function GiroAbcView(p: GiroAbcViewProps) {
                 {linhas.map((l) => (
                   <tr key={l.produtoId} className="hover:bg-surface-alt/40" data-produto-giro={l.produtoId}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal">
-                      <Link href={`/estoque/${l.produtoId}`} className="block font-medium text-ink hover:underline truncate max-w-[9rem] sm:max-w-[18rem] max-sm:text-xs">
+                      <Link href={`/estoque/${l.produtoId}`} title={`${l.codigo != null ? `${l.codigo} · ` : ""}${l.nome}`} className="block font-medium text-ink hover:underline truncate max-w-[9rem] sm:max-w-[18rem] max-sm:text-xs">
                         {l.codigo != null ? `${l.codigo} · ` : ""}{l.nome}
                       </Link>
                       <span className="block text-xs text-ink-muted truncate max-w-[9rem] sm:max-w-[18rem]">{[l.unidade, l.categoria].filter(Boolean).join(" · ")}</span>
