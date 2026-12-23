@@ -100,6 +100,9 @@ export const NOMES_VINCULO: Record<string, string> = {
   comissaoTetos: "tetos de comissão",
   // NF-e de produto (PR3): a nota emitida para o cliente, o orçamento, a receita ou o usuário segura o desfazer
   notasProduto: "NF-e de produto",
+  // Frente F (#1328): cadastro único (o cliente que também é fornecedor) e impostos do serviço por cidade de prestação
+  fornecedor: "cadastro como fornecedor",
+  municipios: "impostos por cidade",
   unidades: "unidades", contratos: "contratos", documentacaoEnvios: "envios de documentação", ordensServico: "ordens de serviço",
   anexos: "anexos", contatosCliente: "contatos", comunicacaoPreferencias: "preferências de comunicação", interacoes: "interações",
   orcamentos: "orçamentos", orcamentosContratados: "orçamentos como contratante", pedidosCliente: "pedidos do cliente", medicoes: "medições", contasReceber: "contas a receber", notasFiscais: "notas fiscais", pmocs: "PMOC",
