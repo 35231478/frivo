@@ -8,7 +8,8 @@ import {
 import { TextoItemDocumento, type ItemDoc } from "@/components/orcamento/orcamento-documento";
 import { rotuloRt } from "@/lib/rt/registro";
 import { enderecoEmLinha, numeroFormalOrcamento, quantidadesAlinhadas } from "@/lib/orcamentos/proposta";
-import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
+import { CabecalhoDocumento, EmPartes, RodapeDocumento, semCepSolto } from "@/components/documento/timbre-empresa";
+import { DOC, ValorTotal } from "@/components/documento/estilo-documento";
 import { rotuloDocumento } from "@/lib/documento";
 
 
@@ -76,8 +77,8 @@ function n(v: unknown): number {
   return typeof v === "number" ? v : Number(v ?? 0);
 }
 
-const TITULO = "text-xs uppercase tracking-wider text-ink-muted font-semibold mb-3 break-after-avoid";
-const SECAO = "py-5 border-b border-surface-border";
+const TITULO = DOC.titulo;
+const SECAO = `${DOC.secao} border-b border-surface-border`;
 
 /** "Em até 4 horas" (o campo guarda horas) */
 const horas = (h: number) => `Em até ${h} ${h === 1 ? "hora" : "horas"}`;
@@ -131,22 +132,19 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
 
       <section className={`${SECAO} break-inside-avoid`} data-contratante>
         <h2 className={TITULO}>Contratante</h2>
-        <p className="font-semibold text-ink">{cliente.nomeFantasia ?? cliente.nome}</p>
+        <p className={DOC.destaque}>{cliente.nomeFantasia ?? cliente.nome}</p>
         {/* QA-18: a razão social embaixo só quando é outra (fantasia igual à razão: o nome uma vez) */}
         {cliente.nomeFantasia && cliente.nomeFantasia.trim() !== cliente.nome.trim() && <p className="text-xs text-ink-muted" data-contratante-razao>{cliente.nome}</p>}
         {cliente.cpfCnpj?.trim() && <p className="text-sm print:text-xs text-ink-muted">{rotuloDocumento(cliente.cpfCnpj)} {formatarCpfCnpj(cliente.cpfCnpj)}</p>}
-        {endereco && <p className="text-sm print:text-xs text-ink-muted">{endereco}</p>}
-        {contato && <p className="text-sm print:text-xs text-ink-muted [overflow-wrap:anywhere]">{contato}</p>}
+        {endereco && <p className="text-sm print:text-xs text-ink-muted">{semCepSolto(endereco)}</p>}
+        {contato && <p className="text-sm print:text-xs text-ink-muted [overflow-wrap:anywhere]"><EmPartes texto={contato} /></p>}
       </section>
 
       <section className={SECAO}>
         <h2 className={TITULO}>Objeto da proposta</h2>
-        <p className="text-base print:text-[13px] font-semibold text-ink">{o.nome}</p>
+        <p className={DOC.destaque}>{o.nome}</p>
         {o.descricao?.trim() && o.descricao.trim() !== o.nome.trim() && <TextoCorrido texto={o.descricao} className="text-sm print:text-xs mt-2" />}
-        <div className="mt-4 flex justify-between items-center gap-3 rounded-md bg-primary-50 px-3 py-2 break-inside-avoid print:[print-color-adjust:exact]">
-          <span className="text-xs font-bold uppercase tracking-wider text-primary-700">Valor mensal</span>
-          <span className="text-lg print:text-base font-bold text-primary-700 tabular-nums" data-valor-mensal>{formatarMoeda(n(o.valorMensal))}</span>
-        </div>
+        <div className={`mt-4 print:mt-3 ${DOC.presoAoDeCima}`}><ValorTotal rotulo="Valor mensal" valor={formatarMoeda(n(o.valorMensal))} atributos={{ "data-valor-mensal": "" }} /></div>
       </section>
 
       {condicoes.length > 0 && (
@@ -159,18 +157,18 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
       {o.servicos.length > 0 && (
         <section className={SECAO} data-escopo-proposta>
           <h2 className={TITULO}>Serviços incluídos</h2>
-          <table className="w-full text-sm print:text-[11px]">
+          <table className={DOC.tabela}>
             <thead className="[display:table-header-group]">
-              <tr className="bg-surface-alt border-b border-surface-border print:[print-color-adjust:exact]">
-                <th scope="col" className="text-left px-2 py-1.5 font-semibold text-ink-muted text-xs uppercase">Serviço</th>
-                <th scope="col" className="text-right px-2 py-1.5 font-semibold text-ink-muted text-xs uppercase w-28">Quantidade</th>
+              <tr className={DOC.cabecalho}>
+                <th scope="col" className={`${DOC.th} text-left`}>Descrição</th>
+                <th scope="col" className={`${DOC.th} text-right w-28`}>Quantidade</th>
               </tr>
             </thead>
             <tbody>
               {o.servicos.map((s, i) => (
-                <tr key={i} className={`border-b border-surface-border ${quebraDaLinha(s.descricao, s.observacao)}`}>
-                  <td className="px-2 py-2 print:py-1 text-ink [overflow-wrap:anywhere]"><TextoItemDocumento item={s} /></td>
-                  <td className="px-2 py-2 print:py-1 text-right text-ink-muted tabular-nums whitespace-nowrap">{qtds[i]}</td>
+                <tr key={i} className={`${DOC.linha} ${DOC.zebra(i)} ${quebraDaLinha(s.descricao, s.observacao)}`}>
+                  <td className={`${DOC.td} text-ink [overflow-wrap:anywhere]`}><TextoItemDocumento item={s} /></td>
+                  <td className={`${DOC.td} ${DOC.numero} text-ink-muted`}>{qtds[i]}</td>
                 </tr>
               ))}
             </tbody>
@@ -179,9 +177,9 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
       )}
 
       {equipamentos.length > 0 && (
-        <section className={SECAO} data-equipamentos-proposta>
+        <section className={`${SECAO}${equipamentos.length <= 12 ? " break-inside-avoid" : ""}`} data-equipamentos-proposta>
           <h2 className={TITULO}>Equipamentos cobertos ({equipamentos.length})</h2>
-          <ul className="sm:columns-2 gap-x-8 text-sm print:text-[11px] text-ink">
+          <ul className="grid sm:grid-cols-2 gap-x-8 text-sm print:text-[11px] leading-snug text-ink">
             {equipamentos.map((e) => <li key={e.id} className="break-inside-avoid py-0.5">{e.rotulo}</li>)}
           </ul>
         </section>
@@ -201,12 +199,13 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
         </section>
       )}
 
-      <section className="py-5 break-inside-avoid" data-aprovacao-proposta>
+      {/* A assinatura nunca fica sozinha na última folha: leva junto a seção de cima */}
+      <section className={`${DOC.secao} ${DOC.presoAoDeCima}`} data-aprovacao-proposta>
         <h2 className={TITULO}>Aprovação</h2>
         {aprovada ? (
           o.assinaturaUrl || o.assinadoPor ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-1 text-sm">
+              <div className="space-y-1 text-sm print:text-xs">
                 {o.assinadoPor && <div><span className="text-ink-muted">Aprovado por:</span> <span className="font-semibold">{o.assinadoPor}</span></div>}
                 {o.assinadoCpf && <div><span className="text-ink-muted">CPF:</span> {formatarCpfCnpj(o.assinadoCpf)}</div>}
                 {o.assinadoEm && <div><span className="text-ink-muted">Data:</span> {formatarData(o.assinadoEm, "dd/MM/yyyy 'às' HH:mm")}</div>}
@@ -232,7 +231,7 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
         )}
       </section>
 
-      <RodapeDocumento empresa={empresa}>Proposta Nº {numeroFormalOrcamento(o.codigo)}</RodapeDocumento>
+      <RodapeDocumento empresa={empresa} documento={`Proposta Nº ${numeroFormalOrcamento(o.codigo)}`} />
     </div>
   );
 }

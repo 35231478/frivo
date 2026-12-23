@@ -1,0 +1,92 @@
+# PDFs do Frivo: um padrão só
+
+Regra do Edione: aparência profissional, sem cara de IA nem de modelo pronto, sem página vazia, sem quebra de página ruim, sem cabeçalho cortado e sem coluna com abreviação bagunçada.
+
+## O padrão
+
+| Item | Regra |
+|---|---|
+| Folha | A4, margem de 1,5 cm |
+| Cabeçalho | Logo e dados da empresa à esquerda; documento, número e emissão à direita; título no centro |
+| Logo | Ocupa a altura do cabeçalho, com largura até o limite. A larga e a alta ficam legíveis |
+| Letra | Inter. Corpo 12, tabela 11, título de seção 13 em negrito, total 16 |
+| Título de seção | Nunca sozinho no pé da folha |
+| Tabela | Nome da coluna por extenso; cabeçalho repetido em cada folha; a linha não parte (só a de mais de 900 letras) |
+| Valores | À direita, com 2 casas; o R$ fica no nome da coluna |
+| Total | Sempre na folha da última linha |
+| Rodapé | Em toda folha: documento, empresa e CNPJ à esquerda; "Página X de Y" à direita |
+| Data e moeda | 23/12/2026 e R$ 1.234,56 |
+
+O que a norma exige no PMOC e no laudo não muda.
+
+Os documentos que saem pela impressão do navegador usam `components/documento/estilo-documento.tsx` e `timbre-empresa.tsx`. Os que o servidor monta usam `lib/pdf/desenho.ts`.
+
+## Como conferir
+
+```bash
+node tests/pdfs/gerar.mjs --saida /tmp/pdfs --imagens
+```
+
+Gera cada documento com dados fictícios em 7 arquivos: 1 item, 40 itens, nome e endereço muito longos, sem logo, logo larga, logo alta e texto de 3 páginas. Avisa folha vazia ou quase vazia, título no pé da folha, total separado da última linha, texto fora da folha e folha sem numeração.
+
+```bash
+node tests/pdfs/gerar.mjs --saida /tmp/pdfs --itens 1-75 --so medicao
+```
+
+Gera um arquivo por quantidade de itens e acha a quebra ruim que só aparece numa delas. O gerador não roda na CI.
+
+## Documentos
+
+| Documento | Como sai | Lote | Situação |
+|---|---|---|---|
+| Orçamento | Navegador | 1 | Pronto |
+| Proposta de contrato | Navegador | 1 | Pronto |
+| Medição | Navegador | 1 | Pronto |
+| Fatura | Navegador | 1 | Pronto |
+| Pedido de compra | Navegador | 1 | Pronto |
+| Recibo de conta a receber | Navegador | 2 | A fazer |
+| Recibo de conta a pagar | Navegador | 2 | A fazer |
+| Proposta de licitação | Navegador | 2 | A fazer |
+| Extrato, fluxo de caixa e competência | Navegador | 2 | A fazer |
+| Contas a pagar e a receber (impressão da lista) | Navegador | 2 | A fazer |
+| Contrato, laudo e outros modelos de documento | Servidor | 3 | A fazer |
+| Carta de reajuste | Servidor | 3 | A fazer |
+| Relatório mensal do contrato | Servidor | 3 | A fazer |
+| Relação de contas e relatórios em tabela | Servidor | 3 | A fazer |
+| Cumprimento de prazos | Servidor | 3 | A fazer |
+| Obra: termo de entrega | Servidor | 4 | A fazer |
+| Obra: aditivo | Servidor | 4 | A fazer |
+| Obra: boletim de medição | Servidor | 4 | A fazer |
+| Obra: relatório | Servidor | 4 | A fazer |
+| Obra: diário | Servidor | 4 | A fazer |
+| PMOC | Servidor | 5 | A fazer |
+| Relatório mensal do PMOC | Servidor | 5 | A fazer |
+| Ficha de admissão | Servidor | 5 | A fazer |
+| Ficha do cliente | Navegador | 5 | A fazer |
+| Etiquetas de equipamento e de produto | Navegador | 5 | A fazer |
+| Relatório da OS | Navegador e servidor | 6 | Depois do #1352 e do #1462 |
+| Relatório da atividade | Navegador e servidor | 6 | Depois do #1352 e do #1462 |
+| Relatórios anexos à medição | Navegador | 6 | Depois do #1352 e do #1462 |
+| Boleto | Servidor | Fora | Formato do banco |
+| DANFE | Servidor | Fora | Formato da Receita |
+
+**Recibo de comissão:** não encontrei um documento com esse nome no sistema. O pagamento de comissão que vira conta a pagar usa o recibo de conta a pagar.
+
+## Lote 1
+
+| Defeito | Antes | Depois |
+|---|---|---|
+| Total em folha separada dos itens, na medição (1 a 75 itens) | 12 de 75 | 0 |
+| Total em folha separada dos itens, no orçamento (1 a 90 itens) | 11 de 90 | 0 |
+| Última folha só com a linha do rodapé | Medição 6 de 75, pedido 5 de 75, orçamento 7 de 90, proposta 6 de 90 | 0 |
+| Logo larga (6 para 1) | 2,1 × 0,4 cm | 4,2 × 0,7 cm |
+| Colunas "Qtd", "Unitário" e "Total" | Diferentes em cada documento | Quantidade, Valor unitário (R$), Valor total (R$) |
+| Medição e fatura | Outra tabela, outra letra, total em verde | Iguais ao orçamento |
+| Pedido de compra | "Referente a:" partido e colunas em duas linhas | Uma linha |
+| CEP e CNPJ do rodapé | Partiam no fim da linha | Inteiros |
+
+Imagens das páginas em `docs/varredura/pdfs/lote1`, com o nome do documento, o grupo de casos (`itens`, `longo`, `logo`) e `antes` ou `depois`.
+
+## Espera decisão do Edione
+
+- **Sem logo cadastrada:** a medição e a fatura mostram só o nome; os outros mostram um quadrado com as iniciais (PROP-D4). Ficou como estava.

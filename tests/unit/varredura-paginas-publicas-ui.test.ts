@@ -81,7 +81,8 @@ describe("DOC-03: as fotos carregam na impressão", () => {
     for (const f of ["app/(publico)/relatorio/os/[token]/imprimir/page.tsx", "app/(publico)/relatorio/[token]/imprimir/page.tsx", "app/(publico)/medicao/[token]/imprimir/page.tsx",
       "app/(impressao)/financeiro/contas-receber/[id]/recibo/page.tsx", "app/(impressao)/ordens/[id]/relatorio/page.tsx", "app/(publico)/orcamento/[token]/imprimir/page.tsx"]) {
       const s = ler(f);
-      expect(s, f).toContain("html, body { background: white !important; }");
+      // A folha única dos documentos (EstiloFolha) ou o estilo da própria página
+      expect(s.includes("<EstiloFolha />") ? ler("components/documento/estilo-documento.tsx") : s, f).toContain("html, body { background: white !important; }");
       expect(s, f).toContain("print:min-h-0");
     }
   });
