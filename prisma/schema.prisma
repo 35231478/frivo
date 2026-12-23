@@ -714,6 +714,8 @@ model Empresa {
   formulariosVinculos     FormularioVinculo[]
   formulariosHistorico    FormularioHistorico[]
   formulariosPreenchimentos FormularioPreenchimento[]
+  portalVideoEnvios       PortalVideoEnvio[]
+
   @@map("empresas")
 }
 
@@ -973,6 +975,9 @@ model Configuracao {
   /// Portal, rodada 3 (PR 3): dias depois do fim do mês de competência em que a preventiva do PMOC ainda conta como
   /// em dia (no portal e no relatório mensal do contrato). 0 = só dentro do mês de competência (padrão)
   preventivaToleranciaDias Int    @default(0) @map("preventiva_tolerancia_dias")
+  /// Portal: quantos vídeos o cliente envia em cada chamado e por dia, somando os chamados dele (lib/portal/limite-video)
+  portalVideosPorChamado  Int     @default(5) @map("portal_videos_por_chamado")
+  portalVideosPorDia      Int     @default(10) @map("portal_videos_por_dia")
   /// Leva 05/12 (R2): o envio do relatório ao cliente. CONFERIR (padrão) = o escritório confere e envia na OS;
   /// AUTOMATICO = sai por e-mail aos contatos marcados quando a OS conclui (lib/relatorio-envio)
   relatorioEnvioModo       String  @default("CONFERIR") @map("relatorio_envio_modo")
@@ -3520,6 +3525,8 @@ model OrdemServico {
   /// Retorno programado: os combinados ao concluir esta OS e o que esta OS atendeu (Cliente confirmou)
   retornosCombinados       RetornoProgramado[] @relation("RetornoOsOrigem")
   retornosAtendidos        RetornoProgramado[] @relation("RetornoOsGerada")
+  portalVideoEnvios       PortalVideoEnvio[]
+
   @@unique([numero, empresaId])
   @@index([empresaId, status])
   @@index([empresaId, criadoEm])
@@ -4849,6 +4856,27 @@ enum StatusMedicao {
   RASCUNHO
   ENVIADA
   APROVADA
+}
+
+/// Portal: a vaga de cada vídeo do chamado, aberta antes da primeira parte. Conta também o envio que nunca termina.
+model PortalVideoEnvio {
+  id               String    @id @default(cuid())
+  empresaId        String    @map("empresa_id")
+  clienteId        String    @map("cliente_id")
+  contatoClienteId String    @map("contato_cliente_id")
+  ordemServicoId   String    @map("ordem_servico_id")
+  /// O mesmo de os_anexos.client_id
+  clientId         String    @unique @map("client_id")
+  partes           Int
+  criadoEm         DateTime  @default(now()) @map("criado_em")
+  concluidoEm      DateTime? @map("concluido_em")
+
+  empresa      Empresa      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  ordemServico OrdemServico @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, clienteId, criadoEm])
+  @@index([ordemServicoId])
+  @@map("portal_video_envios")
 }
 
 // ─────────────────────────────────────────────

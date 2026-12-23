@@ -11,6 +11,7 @@ import { toast } from "@/components/ui/avisos";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { Check, Upload, X } from "lucide-react";
 import { TOLERANCIA_MAXIMA_DIAS } from "@/lib/portal/conformidade";
+import { VIDEOS_LIMITE_MAXIMO, VIDEOS_POR_CHAMADO_PADRAO, VIDEOS_POR_DIA_PADRAO } from "@/lib/portal/limite-video";
 import { erroDoArquivoDeLogo } from "@/lib/portal/logo";
 
 /**
@@ -26,6 +27,8 @@ export function PortalConfigClient() {
   const [aceiteObrigatorio, setAceiteObrigatorio] = useState(false);
   // Rodada 3 (PR 3): dias depois do fim do mês de competência em que a preventiva do PMOC ainda conta como em dia
   const [tolerancia, setTolerancia] = useState("0");
+  const [videosChamado, setVideosChamado] = useState(String(VIDEOS_POR_CHAMADO_PADRAO));
+  const [videosDia, setVideosDia] = useState(String(VIDEOS_POR_DIA_PADRAO));
   const [salvando, setSalvando] = useState(false);
   const [carregado, setCarregado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -37,6 +40,8 @@ export function PortalConfigClient() {
       if (c?.portalLogo) setLogo(c.portalLogo);
       setAceiteObrigatorio(!!c?.portalAceiteObrigatorio);
       setTolerancia(String(c?.preventivaToleranciaDias ?? 0));
+      setVideosChamado(String(c?.portalVideosPorChamado ?? VIDEOS_POR_CHAMADO_PADRAO));
+      setVideosDia(String(c?.portalVideosPorDia ?? VIDEOS_POR_DIA_PADRAO));
       setCarregado(true);
     }).catch(() => setErro("Não foi possível carregar a configuração do portal. Recarregue a página."));
   }, []);
@@ -59,6 +64,7 @@ export function PortalConfigClient() {
         body: JSON.stringify({
           portalCorPrimaria: cor, portalBoasVindas: boasVindas || null, portalLogo: logo, portalAceiteObrigatorio: aceiteObrigatorio,
           preventivaToleranciaDias: tolerancia.trim() === "" ? 0 : Number(tolerancia),
+          portalVideosPorChamado: Number(videosChamado), portalVideosPorDia: Number(videosDia),
         }),
       });
       if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar. Tente de novo.")); return; }
@@ -109,6 +115,16 @@ export function PortalConfigClient() {
         >
           <Input type="number" inputMode="numeric" min={0} max={TOLERANCIA_MAXIMA_DIAS} step={1} value={tolerancia} onChange={(e) => setTolerancia(e.target.value)} className="w-28 tabular-nums" />
         </FormField>
+      </div>
+      <div className="border-t border-surface-border pt-3" data-config-limite-videos>
+        <FormGrid cols={2}>
+          <FormField label="Vídeos por chamado" dica="Quantos vídeos o cliente envia em cada chamado, pelo portal.">
+            <Input type="number" inputMode="numeric" min={1} max={VIDEOS_LIMITE_MAXIMO} step={1} value={videosChamado} onChange={(e) => setVideosChamado(e.target.value)} className="w-28 tabular-nums" data-videos-chamado />
+          </FormField>
+          <FormField label="Vídeos por dia" dica="Quantos vídeos cada cliente envia por dia, somando os chamados. O envio interrompido também conta.">
+            <Input type="number" inputMode="numeric" min={1} max={VIDEOS_LIMITE_MAXIMO} step={1} value={videosDia} onChange={(e) => setVideosDia(e.target.value)} className="w-28 tabular-nums" data-videos-dia />
+          </FormField>
+        </FormGrid>
       </div>
       </fieldset>
       {podeEditar ? (
