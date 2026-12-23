@@ -39,6 +39,8 @@ describe.skipIf(!URL_PG)("CO-06 — Desfazer reajuste (PostgreSQL real)", () => 
   let prisma: any;
   let desfazivel: (empresaId: string, contratoId: string) => Promise<{ id: string; ano: number } | null>;
   const agora = partesBR(new Date());
+  /** O contrato começou em janeiro do ano passado: o aniversário em aberto é sempre o de janeiro deste ano */
+  const ANO = agora.ano;
   const competenciaAtual = { refAno: agora.ano, refMes: agora.mes + 1 };
 
   beforeAll(async () => {
@@ -75,12 +77,12 @@ describe.skipIf(!URL_PG)("CO-06 — Desfazer reajuste (PostgreSQL real)", () => 
     await prisma.contrato.deleteMany({});
     await prisma.contrato.create({ data: {
       id: "ct1", empresaId: "e1", clienteId: "c1", numero: "CT-18", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO",
-      periodicidade: "MENSAL", valorMensal: 1200, dataInicio: new Date("2025-01-10"), dataFim: new Date("2027-01-10"),
+      periodicidade: "MENSAL", valorMensal: 1200, dataInicio: new Date(`${ANO - 1}-01-10`), dataFim: new Date(`${ANO + 1}-01-10`),
       recorrencia: true, frequenciaRecorrencia: "MENSAL", diaRecorrencia: 10,
       reajusteAtivo: true, reajusteIndice: "PERCENTUAL_FIXO", reajustePercentual: 5,
     } });
     como();
-    const r = await reajuste("ct1", { acao: "APLICAR", ano: 2026, valorEsperado: 1200 });
+    const r = await reajuste("ct1", { acao: "APLICAR", ano: ANO, valorEsperado: 1200 });
     expect(r.status, JSON.stringify(r.json)).toBe(200);
     expect(await valorDe("ct1")).toBe(1260);
   });
@@ -88,25 +90,25 @@ describe.skipIf(!URL_PG)("CO-06 — Desfazer reajuste (PostgreSQL real)", () => 
   const valorDe = async (id: string) => Number((await prisma.contrato.findUnique({ where: { id }, select: { valorMensal: true } })).valorMensal);
 
   it("desfazer volta o valor, registra quem desfez e reabre o aniversário (aplica de novo)", async () => {
-    expect(await desfazivel("e1", "ct1")).toMatchObject({ ano: 2026 });
-    const r = await reajuste("ct1", { acao: "DESFAZER", ano: 2026 });
+    expect(await desfazivel("e1", "ct1")).toMatchObject({ ano: ANO });
+    const r = await reajuste("ct1", { acao: "DESFAZER", ano: ANO });
     expect(r.status, JSON.stringify(r.json)).toBe(200);
-    expect(r.json.texto).toContain("Reajuste de 2026 desfeito");
+    expect(r.json.texto).toContain(`Reajuste de ${ANO} desfeito`);
     expect(await valorDe("ct1")).toBe(1200);
 
     const h = await prisma.reajusteContrato.findFirst({ where: { contratoId: "ct1" } });
     expect([h.situacao, h.anoReferencia, h.anoDesfeito, h.desfeitoPorNome, Number(h.valorAnterior), Number(h.valorNovo)])
-      .toEqual(["APLICADO", null, 2026, "Ana Souza", 1200, 1260]);
+      .toEqual(["APLICADO", null, ANO, "Ana Souza", 1200, 1260]);
     expect(h.desfeitoEm).toBeInstanceOf(Date);
     expect(await desfazivel("e1", "ct1")).toBeNull();
 
     // desfazer de novo não faz nada (nada aplicado): 409 e o valor fica
-    const de_novo = await reajuste("ct1", { acao: "DESFAZER", ano: 2026 });
+    const de_novo = await reajuste("ct1", { acao: "DESFAZER", ano: ANO });
     expect(de_novo.status).toBe(409);
     expect(await valorDe("ct1")).toBe(1200);
 
     // o aniversário voltou para "a aplicar": aplica de novo
-    const outra = await reajuste("ct1", { acao: "APLICAR", ano: 2026, valorEsperado: 1200 });
+    const outra = await reajuste("ct1", { acao: "APLICAR", ano: ANO, valorEsperado: 1200 });
     expect(outra.status, JSON.stringify(outra.json)).toBe(200);
     expect(await valorDe("ct1")).toBe(1260);
     expect(await prisma.reajusteContrato.count({ where: { contratoId: "ct1" } })).toBe(2);
@@ -116,8 +118,8 @@ describe.skipIf(!URL_PG)("CO-06 — Desfazer reajuste (PostgreSQL real)", () => 
     await prisma.contaReceber.create({ data: {
       empresaId: "e1", clienteId: "c1", contratoId: "ct1", ...competenciaAtual, numero: "CR-1", descricao: "Previsão", valor: 1260, status: "PREVISTO",
     } });
-    expect(await desfazivel("e1", "ct1")).toMatchObject({ ano: 2026 });
-    const r = await reajuste("ct1", { acao: "DESFAZER", ano: 2026 });
+    expect(await desfazivel("e1", "ct1")).toMatchObject({ ano: ANO });
+    const r = await reajuste("ct1", { acao: "DESFAZER", ano: ANO });
     expect(r.status, JSON.stringify(r.json)).toBe(200);
     expect(await valorDe("ct1")).toBe(1200);
   });
@@ -127,7 +129,7 @@ describe.skipIf(!URL_PG)("CO-06 — Desfazer reajuste (PostgreSQL real)", () => 
       empresaId: "e1", clienteId: "c1", contratoId: "ct1", ...competenciaAtual, numero: "CR-2", descricao: "Mensalidade", valor: 1260, status: "A_RECEBER",
     } });
     expect(await desfazivel("e1", "ct1")).toBeNull();
-    const r = await reajuste("ct1", { acao: "DESFAZER", ano: 2026 });
+    const r = await reajuste("ct1", { acao: "DESFAZER", ano: ANO });
     expect(r.status).toBe(409);
     expect(r.json.erro).toContain("Já saiu cobrança com o valor reajustado");
     expect(await valorDe("ct1")).toBe(1260);
@@ -139,21 +141,21 @@ describe.skipIf(!URL_PG)("CO-06 — Desfazer reajuste (PostgreSQL real)", () => 
       empresaId: "e1", clienteId: "c1", contratoId: "ct1", numero: "MED-1", ano: agora.ano, mes: agora.mes + 1, status: "APROVADA", tokenPublico: "tok-med-1",
     } });
     expect(await desfazivel("e1", "ct1")).toBeNull();
-    expect((await reajuste("ct1", { acao: "DESFAZER", ano: 2026 })).status).toBe(409);
+    expect((await reajuste("ct1", { acao: "DESFAZER", ano: ANO })).status).toBe(409);
     expect(await valorDe("ct1")).toBe(1260);
   });
 
   it("cobrança de competência anterior ao reajuste não trava", async () => {
     await prisma.contaReceber.create({ data: {
-      empresaId: "e1", clienteId: "c1", contratoId: "ct1", refAno: 2025, refMes: 3, numero: "CR-3", descricao: "Mensalidade antiga", valor: 1200, status: "RECEBIDO",
-      criadoEm: new Date("2025-03-01"),
+      empresaId: "e1", clienteId: "c1", contratoId: "ct1", refAno: ANO - 1, refMes: 3, numero: "CR-3", descricao: "Mensalidade antiga", valor: 1200, status: "RECEBIDO",
+      criadoEm: new Date(`${ANO - 1}-03-01`),
     } });
-    expect(await desfazivel("e1", "ct1")).toMatchObject({ ano: 2026 });
+    expect(await desfazivel("e1", "ct1")).toMatchObject({ ano: ANO });
   });
 
   it("contrato de outra empresa: 404 e nada muda", async () => {
     como(EDITA, "e2");
-    const r = await reajuste("ct1", { acao: "DESFAZER", ano: 2026 });
+    const r = await reajuste("ct1", { acao: "DESFAZER", ano: ANO });
     expect(r.status).toBe(404);
     expect(await valorDe("ct1")).toBe(1260);
     expect(await desfazivel("e2", "ct1")).toBeNull();
@@ -161,7 +163,7 @@ describe.skipIf(!URL_PG)("CO-06 — Desfazer reajuste (PostgreSQL real)", () => 
 
   it("sem Contratos › Editar (a permissão de aplicar): 403 e nada muda", async () => {
     como(montarPermissoes({ contratos: ["visualizar"] }));
-    const r = await reajuste("ct1", { acao: "DESFAZER", ano: 2026 });
+    const r = await reajuste("ct1", { acao: "DESFAZER", ano: ANO });
     expect(r.status).toBe(403);
     expect(await valorDe("ct1")).toBe(1260);
     expect((await prisma.reajusteContrato.findFirst({ where: { contratoId: "ct1" } })).desfeitoEm).toBeNull();
@@ -170,7 +172,7 @@ describe.skipIf(!URL_PG)("CO-06 — Desfazer reajuste (PostgreSQL real)", () => 
   it("se o valor do contrato mudou depois do reajuste, não desfaz (409)", async () => {
     await prisma.contrato.update({ where: { id: "ct1" }, data: { valorMensal: 1500 } });
     expect(await desfazivel("e1", "ct1")).toBeNull();
-    expect((await reajuste("ct1", { acao: "DESFAZER", ano: 2026 })).status).toBe(409);
+    expect((await reajuste("ct1", { acao: "DESFAZER", ano: ANO })).status).toBe(409);
     expect(await valorDe("ct1")).toBe(1500);
   });
 });

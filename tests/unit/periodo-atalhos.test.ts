@@ -28,7 +28,7 @@ describe("aritmética de dias (sem fuso)", () => {
 
 describe("atalhos", () => {
   it("a lista do menu, na ordem", () => {
-    expect(ATALHOS.map((a) => a.nome)).toEqual(["Hoje", "Esta semana", "Este mês", "Este ano", "Últimos 30 dias", "Últimos 12 meses", "Todo o período", "Período personalizado"]);
+    expect(ATALHOS.map((a) => a.nome)).toEqual(["Hoje", "Esta semana", "Este mês", "Este ano", "Últimos 7 dias", "Últimos 30 dias", "Últimos 12 meses", "Todo o período", "Período personalizado"]);
     expect(nomeAtalho("30d")).toBe("Últimos 30 dias");
   });
   it("hoje: o dia de Brasília; navegado traz o dia da semana e vai para a URL", () => {

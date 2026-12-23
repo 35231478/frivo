@@ -2,13 +2,14 @@
 
 import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { PADRAO_ENCARGOS } from "@/lib/config/padroes";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { AlertTriangle, Scale } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
+import { Drawer } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { FormField, FormGrid } from "@/components/ui/form-field";
-import { erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
+import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
 import { ENCARGO_MAXIMO } from "@/lib/financeiro/boleto-encargos";
 import {
   MEIOS_COBRANCA, MSG_COBRANCAS, ROTULO_MEIO_COBRANCA, avisosLegais, lerPercentual, motivoNaoSalvarEncargos,
@@ -24,22 +25,33 @@ const USO_DO_MEIO: Record<MeioCobranca, string> = {
   PIX: "Sugerido no Informar recebimento da parcela paga com atraso",
 };
 
+/** O campo do percentual com o % à direita */
+function InputPercentual(props: ComponentProps<typeof Input>) {
+  return (
+    <div className="relative">
+      <Input type="number" step="0.01" min={0} max={ENCARGO_MAXIMO} inputMode="decimal" {...props} className="pr-9" />
+      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-muted" aria-hidden>%</span>
+    </div>
+  );
+}
+
+const deEncargos = (d: EncargosPorMeio): Textos => ({
+  BOLETO: { multa: String(d.BOLETO.multaPercentual), juros: String(d.BOLETO.jurosPercentualMes) },
+  PIX: { multa: String(d.PIX.multaPercentual), juros: String(d.PIX.jurosPercentualMes) },
+});
+
 /**
- * Configurações › Multa e juros: a multa e os juros padrão do boleto e do Pix numa tela só, com o aviso dos
+ * Configurações › Configurar cobranças (e a gaveta da tela Inadimplentes): a multa e os juros padrão do boleto e do Pix numa tela só, com o aviso dos
  * limites legais. Salvar só depois de ler o que está gravado: antes (ou se a leitura falhar) os campos vazios
  * gravariam 0%. Editar: Configurações › gerenciar.
  */
-export function CobrancasConfig() {
+function useCobrancas(aoSalvar?: () => void) {
   const podeEditar = usePodeGerenciarConfig();
   const [textos, setTextos] = useState<Textos>(VAZIO);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [leitura, setLeitura] = useState<"lendo" | "ok" | "falhou">("lendo");
-
-  const deEncargos = (d: EncargosPorMeio): Textos => ({
-    BOLETO: { multa: String(d.BOLETO.multaPercentual), juros: String(d.BOLETO.jurosPercentualMes) },
-    PIX: { multa: String(d.PIX.multaPercentual), juros: String(d.PIX.jurosPercentualMes) },
-  });
+  const [mudou, setMudou] = useState(false);
 
   useEffect(() => {
     fetch("/api/configuracoes/cobrancas").then((r) => (r.ok ? r.json() : null)).then((d: EncargosPorMeio | null) => {
@@ -49,7 +61,7 @@ export function CobrancasConfig() {
     }).catch(() => setLeitura("falhou"));
   }, []);
 
-  const mudar = (m: MeioCobranca, campo: "multa" | "juros", v: string) => setTextos((t) => ({ ...t, [m]: { ...t[m], [campo]: v } }));
+  const mudar = (m: MeioCobranca, campo: "multa" | "juros", v: string) => { setMudou(true); setTextos((t) => ({ ...t, [m]: { ...t[m], [campo]: v } })); };
 
   async function salvar() {
     if (leitura !== "ok") return;
@@ -61,9 +73,24 @@ export function CobrancasConfig() {
       const res = await fetch("/api/configuracoes/cobrancas", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar. Tente de novo.")); return; }
       toast(MSG_COBRANCAS.salvo);
+      setMudou(false);
+      aoSalvar?.();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
+  function voltarAoPadrao() {
+    setMudou(true);
+    setTextos({
+      BOLETO: { multa: String(PADRAO_ENCARGOS.boletoMultaPercentual), juros: String(PADRAO_ENCARGOS.boletoJurosMesPercentual) },
+      PIX: { multa: String(PADRAO_ENCARGOS.pixMultaPercentual), juros: String(PADRAO_ENCARGOS.pixJurosMesPercentual) },
+    });
+    setErro("");
+  }
+
+  return { podeEditar, textos, salvando, erro, leitura, mudou, mudar, salvar, voltarAoPadrao };
+}
+
+function CamposCobrancas({ podeEditar, textos, mudar, leitura, erro }: ReturnType<typeof useCobrancas>) {
   return (
     <div className="space-y-4" data-config-cobrancas>
       <fieldset disabled={!podeEditar} className="min-w-0 space-y-4">
@@ -75,13 +102,14 @@ export function CobrancasConfig() {
                 <h3 className="text-sm font-semibold text-ink">{ROTULO_MEIO_COBRANCA[m]}</h3>
                 <p className="text-xs text-ink-muted">{USO_DO_MEIO[m]}</p>
               </div>
+              <h4 className="text-xs font-medium text-ink-muted">Multa e juros por atraso</h4>
               <FormGrid>
-                <FormField label="Multa por atraso (%)" hint={`De 0 a ${ENCARGO_MAXIMO}`}>
-                  <Input type="number" step="0.01" min={0} max={ENCARGO_MAXIMO} inputMode="decimal" value={textos[m].multa}
+                <FormField label="Multa por atraso" hint={`De 0 a ${ENCARGO_MAXIMO}`}>
+                  <InputPercentual value={textos[m].multa}
                     onChange={(e) => mudar(m, "multa", e.target.value)} aria-label={`Multa por atraso do ${ROTULO_MEIO_COBRANCA[m]} (%)`} data-multa-meio={m} />
                 </FormField>
-                <FormField label="Juros ao mês (%)" hint={`De 0 a ${ENCARGO_MAXIMO}`}>
-                  <Input type="number" step="0.01" min={0} max={ENCARGO_MAXIMO} inputMode="decimal" value={textos[m].juros}
+                <FormField label="Juros ao mês" hint={`De 0 a ${ENCARGO_MAXIMO}`}>
+                  <InputPercentual value={textos[m].juros}
                     onChange={(e) => mudar(m, "juros", e.target.value)} aria-label={`Juros ao mês do ${ROTULO_MEIO_COBRANCA[m]} (%)`} data-juros-meio={m} />
                 </FormField>
               </FormGrid>
@@ -101,18 +129,44 @@ export function CobrancasConfig() {
       </p>
       {leitura === "falhou" && <p role="alert" className="text-sm text-atrasado-texto" data-encargos-falha-leitura>{MSG_COBRANCAS.falhaLeitura}</p>}
       {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
-      {podeEditar && (
+    </div>
+  );
+}
+
+export function CobrancasConfig() {
+  const c = useCobrancas();
+  return (
+    <div className="space-y-4">
+      <CamposCobrancas {...c} />
+      {c.podeEditar && (
         <div className="flex flex-wrap justify-end gap-2">
-          <VoltarAoPadrao disabled={leitura !== "ok"} aplicar={() => {
-            setTextos({
-              BOLETO: { multa: String(PADRAO_ENCARGOS.boletoMultaPercentual), juros: String(PADRAO_ENCARGOS.boletoJurosMesPercentual) },
-              PIX: { multa: String(PADRAO_ENCARGOS.pixMultaPercentual), juros: String(PADRAO_ENCARGOS.pixJurosMesPercentual) },
-            });
-            setErro("");
-          }} />
-          <Button type="button" loading={salvando} disabled={leitura !== "ok"} onClick={salvar} data-salvar-encargos>Salvar</Button>
+          <VoltarAoPadrao disabled={c.leitura !== "ok"} aplicar={c.voltarAoPadrao} />
+          <Button type="button" loading={c.salvando} disabled={c.leitura !== "ok"} onClick={c.salvar} data-salvar-encargos>Salvar</Button>
         </div>
       )}
     </div>
+  );
+}
+
+/** A mesma tela na gaveta, com Cancelar e Salvar no rodapé */
+export function GavetaCobrancas({ aberta, onFechar }: { aberta: boolean; onFechar: () => void }) {
+  return aberta ? <ConteudoGaveta onFechar={onFechar} /> : null;
+}
+
+function ConteudoGaveta({ onFechar }: { onFechar: () => void }) {
+  const c = useCobrancas(onFechar);
+  return (
+    <Drawer aberto onFechar={onFechar} titulo="Configurar cobranças" tamanho="media" alteracoesNaoSalvas={c.mudou}
+      rodape={
+        <>
+          <Button type="button" variant="secondary" onClick={onFechar} data-cancelar-cobrancas>{c.podeEditar ? "Cancelar" : "Fechar"}</Button>
+          {c.podeEditar && <Button type="button" loading={c.salvando} disabled={c.leitura !== "ok"} onClick={c.salvar} data-salvar-encargos>Salvar</Button>}
+        </>
+      }>
+      <div className="space-y-4" data-gaveta-cobrancas>
+        {!c.podeEditar && <SomenteLeitura />}
+        <CamposCobrancas {...c} />
+      </div>
+    </Drawer>
   );
 }

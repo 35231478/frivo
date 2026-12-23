@@ -73,7 +73,8 @@ describe("DOC-03: as fotos carregam na impressão", () => {
   });
 
   it("o AutoPrint e o relatório interno da OS usam o mesmo carregamento", () => {
-    expect(ler("components/orcamento/auto-print.tsx")).toContain("carregarTodasAsFotos()");
+    expect(ler("components/orcamento/auto-print.tsx")).toContain("useImprimirComFotos()");
+    expect(ler("components/relatorio/barra-relatorio-os.tsx")).toContain("useImprimirComFotos()");
     expect(ler("app/(impressao)/ordens/[id]/relatorio/page.tsx")).toContain("<FotosNaImpressao />");
   });
 
@@ -81,7 +82,8 @@ describe("DOC-03: as fotos carregam na impressão", () => {
     for (const f of ["app/(publico)/relatorio/os/[token]/imprimir/page.tsx", "app/(publico)/relatorio/[token]/imprimir/page.tsx", "app/(publico)/medicao/[token]/imprimir/page.tsx",
       "app/(impressao)/financeiro/contas-receber/[id]/recibo/page.tsx", "app/(impressao)/ordens/[id]/relatorio/page.tsx", "app/(publico)/orcamento/[token]/imprimir/page.tsx"]) {
       const s = ler(f);
-      expect(s, f).toContain("html, body { background: white !important; }");
+      // A folha única dos documentos (EstiloFolha) ou o estilo da própria página
+      expect(s.includes("<EstiloFolha />") ? ler("components/documento/estilo-documento.tsx") : s, f).toContain("html, body { background: white !important; }");
       expect(s, f).toContain("print:min-h-0");
     }
   });

@@ -12,7 +12,7 @@
  *  - Cassete salão (Restaurante): OS-107 11/12 Rafaela, tudo OK; OS-117 14/12 Rafael, filtro em Atenção e sucção baixa;
  *  - Split recepção (Hospital): OS-113 02/12 Ana, corrente alta e o formulário "Inspeção do gabinete" em Atenção;
  *  - Self mercearia (Bom Preço): OS-115 10/10 e OS-114 03/12, Bruno; correia em Atenção nas duas (OS do vendedor);
- *  - na OS-103 (Corretiva) o mesmo formulário em Atenção NÃO aparece na tela: o vínculo é só da Preventiva;
+ *  - na OS-103 (Corretiva) o mesmo formulário em Atenção: o vínculo é só da Preventiva, mas o respondido continua na OS (#1462);
  *  - Frio Norte (outra empresa): um filtro SIGILOSO em Atenção que nunca pode aparecer.
  */
 import { dia, hora } from "./semente";
@@ -138,7 +138,7 @@ export async function semearFormularios(prisma: any) {
   await prisma.formTypeMapping.create({ data: { empresaId: "e1", tipoEquipamentoId: "te-split", tipoOsId: "to-prev", formularioTemplateId: "fi" } });
   await prisma.respostaFormularioEquipamento.createMany({ data: [
     { id: "rf1", empresaId: "e1", atividadeId: "a113", equipamentoId: "eq1", formularioId: "fi", campoId: "fi1", resposta: "Atenção", respondidoEm: hora("2026-12-02T10:05") },
-    // na Corretiva o formulário não está vinculado: a aba não mostra
+    // na Corretiva o formulário não está vinculado: o respondido continua na aba (#1462)
     { id: "rf2", empresaId: "e1", atividadeId: "a103", equipamentoId: "eq2", formularioId: "fi", campoId: "fi1", resposta: "Atenção", respondidoEm: hora("2026-12-15T10:05") },
   ] });
   void dia;

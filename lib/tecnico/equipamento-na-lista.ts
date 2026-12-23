@@ -12,12 +12,14 @@
  * relatório faz quando falta a sala): na lista, quem não tem sala mostra o nome, e o bloco continua sendo o grupo.
  * Puro (sem React): vale no aparelho, sem sinal.
  */
+import { variosLocais } from "@/lib/listagem/em-lotes";
+import { comparaNatural } from "@/lib/utils";
 import { formatarCapacidade, marcaPadronizada } from "@/lib/equipamento-descricao";
 import { ordemDosEquipamentos, tituloDoEquipamento } from "@/lib/relatorio-os/resumo-equipamentos";
 import type { EquipamentoInfo, EquipamentoTela } from "@/lib/tecnico/offline/tipos";
 import { semTravessao, textoQr } from "@/lib/tecnico/linha-os";
 
-type Info = Pick<EquipamentoInfo, "titulo" | "descricao" | "tag" | "local" | "marca" | "setor" | "ambiente"> & Partial<Pick<EquipamentoInfo, "tipo" | "capacidade">>;
+type Info = Pick<EquipamentoInfo, "titulo" | "descricao" | "tag" | "local" | "marca" | "setor" | "ambiente"> & Partial<Pick<EquipamentoInfo, "tipo" | "capacidade" | "unidade">>;
 
 const limpo = (v: string | null | undefined) => (v ?? "").replace(/\s+/g, " ").trim() || null;
 const chave = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
@@ -58,6 +60,8 @@ export interface LinhaEquipamento {
   /** A marca, escrita de um jeito só (marcaPadronizada) */
   marca: string | null;
   tag: string | null;
+  /** O local (unidade), só quando a OS tem equipamentos em mais de um: a "Sala 01" existe em todas as lojas */
+  unidade?: string | null;
 }
 
 /** O tipo curto com a capacidade ("Split Hi-Wall (parede)" de 9000 BTU/h → "Split 9.000"); null = sem tipo */
@@ -73,7 +77,7 @@ export function tipoCurto(q: Pick<Info, "descricao" | "tipo" | "capacidade">): s
 }
 
 /** As partes da linha do equipamento (a tela junta; `semBloco` quando o grupo da lista já diz o bloco) */
-export function linhaDoEquipamento(q: Info): LinhaEquipamento {
+export function linhaDoEquipamento(q: Info, op: { /** A OS tem mais de um local: diz qual é */ comLocal?: boolean } = {}): LinhaEquipamento {
   const { sala: salaDoCadastro, bloco } = salaEBloco(q);
   // QA-16: sala igual ao bloco (o cadastro repetiu o local nos dois campos): o local fica uma vez, no bloco (o cabeçalho
   // do grupo), e o texto grande é o nome do equipamento, como no equipamento sem sala
@@ -93,7 +97,7 @@ export function linhaDoEquipamento(q: Info): LinhaEquipamento {
   const tirar = [grande, descricao, sala, tipoSemCapacidade, nomeDoTipoCurto(q)].filter((t): t is string => !!t).map(chave).sort((a, b) => b.length - a.length);
   const sobra = titulo ? tirar.reduce((k, t) => (t ? k.replace(t, "") : k), chave(titulo)) : "";
   const nome = titulo && sobra ? titulo : null;
-  return { sala: grande, bloco, nome, tipo, tipoCurto: tipo ? tipoCurto(q) : null, marca: limpo(marcaPadronizada(q.marca)), tag: limpo(q.tag) };
+  return { sala: grande, bloco, nome, tipo, tipoCurto: tipo ? tipoCurto(q) : null, marca: limpo(marcaPadronizada(q.marca)), tag: limpo(q.tag), ...(op.comLocal && limpo(q.unidade) && { unidade: limpo(q.unidade) }) };
 }
 
 /**
@@ -105,9 +109,12 @@ export function textoCurto(l: LinhaEquipamento, qr?: string | null): string {
   return partesCurtas(l, qr).map(([, v]) => v).join(" · ");
 }
 
+type ParteCurta = ["unidade" | "nome" | "tipo" | "marca" | "qr" | "tag", string];
+
 /** As partes da linha curta, com a chave de cada uma (a tela marca cada parte: data-tipo-equip, data-qr-equip…) */
-export function partesCurtas(l: LinhaEquipamento, qr?: string | null): ["nome" | "tipo" | "marca" | "qr" | "tag", string][] {
-  const partes: ["nome" | "tipo" | "marca" | "qr" | "tag", string][] = [];
+export function partesCurtas(l: LinhaEquipamento, qr?: string | null): ParteCurta[] {
+  const partes: ParteCurta[] = [];
+  if (l.unidade) partes.push(["unidade", l.unidade]);
   if (l.nome) partes.push(["nome", l.nome]);
   if (l.tipoCurto) partes.push(["tipo", l.tipoCurto]);
   if (l.marca) partes.push(["marca", l.marca]);
@@ -132,36 +139,51 @@ export function rotuloCurtoEquipamento(q: Pick<Info, "titulo" | "tag" | "local" 
  * próprio, ele vem depois do bloco ("Bloco A · Evaporadora 2 · Split Hi-Wall 12.000 BTU/h · LG")
  */
 export function textoDaLinha(l: LinhaEquipamento, op: { semBloco?: boolean } = {}): string {
-  return [op.semBloco ? null : l.bloco, l.nome, l.tipo, l.marca].filter(Boolean).join(" · ");
+  return [l.unidade, op.semBloco ? null : l.bloco, l.nome, l.tipo, l.marca].filter(Boolean).join(" · ");
 }
 
 /**
  * A ordem do app: bloco, sala e nome (o comparador do relatório); empate: a ordem da OS. Os sem bloco vão para o fim
  * (como o grupo "Sem setor" da lista agrupada e da lista da unidade): a lista na tela e o "Próximo" andam juntos.
+ * OS em mais de um local (12 lojas): o local vem antes de tudo, para terminar uma loja e passar à outra.
  */
 export function ordemNoApp<T extends { equipamento: Info }>(lista: readonly T[]): T[] {
+  const porLocal = temVariosLocais(lista);
   return lista.map((e, i) => ({ e, i, k: comoNoRelatorio(e.equipamento) }))
-    .sort((a, b) => (a.k.local.complemento ? 0 : 1) - (b.k.local.complemento ? 0 : 1) || ordemDosEquipamentos(a.k, b.k) || a.i - b.i)
+    .sort((a, b) => (porLocal ? comparaNatural(a.e.equipamento.unidade, b.e.equipamento.unidade) : 0)
+      || (a.k.local.complemento ? 0 : 1) - (b.k.local.complemento ? 0 : 1) || ordemDosEquipamentos(a.k, b.k) || a.i - b.i)
     .map((x) => x.e);
 }
 
-export interface GrupoDaLista<T> { bloco: string | null; itens: T[] }
+/** A lista tem equipamento de mais de um local (unidade): o local entra na ordem, no grupo e no rótulo */
+export const temVariosLocais = (lista: readonly { equipamento: Info }[]) => variosLocais(lista.map((e) => e.equipamento.unidade));
+
+export interface GrupoDaLista<T> {
+  bloco: string | null;
+  itens: T[];
+  /** O local (unidade), só quando a lista tem mais de um */
+  local?: string | null;
+}
 
 /**
  * A lista agrupada por bloco, na ordem do app (bloco e sala em ordem natural: "Sala de aula 2" antes de "Sala de aula
  * 10"). Item 17: SEMPRE agrupada, cada grupo com o cabeçalho e o progresso dele; sem bloco cadastrado, o grupo
  * "Sem bloco" (no fim, ou o único quando a empresa não usa bloco). Vale para qualquer lista de equipamentos (só
- * precisa do `equipamento` de cada item).
+ * precisa do `equipamento` de cada item). Lista com mais de um local: o grupo é o local com o bloco ("Loja 01 · Bloco A"),
+ * porque a "Sala 01" existe em todas as lojas.
  */
-export function gruposPorBloco<T extends { equipamento: Info }>(lista: readonly T[]): GrupoDaLista<T>[] {
+export function gruposPorBloco<T extends { equipamento: Info }>(lista: readonly T[], op: { /** A lista está filtrada de uma com vários locais */ comLocal?: boolean } = {}): GrupoDaLista<T>[] {
+  const porLocal = op.comLocal || temVariosLocais(lista);
   const mapa = new Map<string, GrupoDaLista<T>>();
   for (const e of ordemNoApp(lista)) {
     const bloco = salaEBloco(e.equipamento).bloco;
-    const k = bloco ? chave(bloco) : "";
-    if (!mapa.has(k)) mapa.set(k, { bloco, itens: [] });
+    const local = porLocal ? limpo(e.equipamento.unidade) ?? SEM_LOCAL : null;
+    const k = `${local ? chave(local) : ""}|${bloco ? chave(bloco) : ""}`;
+    if (!mapa.has(k)) mapa.set(k, { bloco, itens: [], ...(local && { local }) });
     mapa.get(k)!.itens.push(e);
   }
-  return [...mapa.entries()].sort(([a], [b]) => (a === "" ? 1 : 0) - (b === "" ? 1 : 0)).map(([, g]) => g);
+  // ordemNoApp já deixa os sem bloco no fim (de cada local)
+  return [...mapa.values()];
 }
 
 /**
@@ -169,10 +191,16 @@ export function gruposPorBloco<T extends { equipamento: Info }>(lista: readonly 
  * "Sem setor", o nome combinado no padrão visual e o da lista da unidade
  */
 export const ROTULO_SEM_BLOCO = "Sem setor";
+/** Lista com vários locais: o equipamento sem local no cadastro */
+const SEM_LOCAL = "Sem local";
+
+/** O nome do grupo: o bloco ("Sem setor" sem ele); com vários locais, "Loja 01 · Bloco A" ou só "Loja 01" */
+export const rotuloDoGrupo = (g: Pick<GrupoDaLista<unknown>, "bloco" | "local">) =>
+  g.local ? [g.local, g.bloco].filter(Boolean).join(" · ") : g.bloco ?? ROTULO_SEM_BLOCO;
 
 /** O cabeçalho do grupo: "Bloco ADM · 2 de 6" (g2-12: sem maiúsculas gritadas; o progresso é o do contador da aba) */
-export function cabecalhoDoBloco(bloco: string | null, feitos: number, total: number): string {
-  return `${bloco ?? ROTULO_SEM_BLOCO} · ${textoPosicao(feitos, total)}`;
+export function cabecalhoDoBloco(bloco: string | null, feitos: number, total: number, local?: string | null): string {
+  return `${rotuloDoGrupo({ bloco, local })} · ${textoPosicao(feitos, total)}`;
 }
 
 /** A posição do equipamento na ordem do app ("2 de 7"); 0 = fora da lista */
@@ -195,5 +223,5 @@ export function destinoDoProximo(x: { equipamentos: readonly EquipamentoTela[] }
   const e = id ? x.equipamentos.find((q) => q.equipamento.id === id) : null;
   if (!e) return null;
   const { posicao, total } = posicaoNoApp(x.equipamentos, e.equipamento.id);
-  return { linha: linhaDoEquipamento(e.equipamento), posicao, total, qr: qrDe?.(e.equipamento.id) ?? null };
+  return { linha: linhaDoEquipamento(e.equipamento, { comLocal: temVariosLocais(x.equipamentos) }), posicao, total, qr: qrDe?.(e.equipamento.id) ?? null };
 }

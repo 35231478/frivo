@@ -47,7 +47,7 @@ describe("Ações ▾ na linha", () => {
 
   it("as quatro listas do financeiro ligam o botão na célula de ações", () => {
     for (const f of ["contas-receber-view", "contas-pagar-view", "extrato-view", "competencia-view"]) {
-      expect(readFileSync(`components/financeiro/${f}.tsx`, "utf8"), f).toMatch(/acoes: <AcoesComBotao>/);
+      expect(readFileSync(`components/financeiro/${f}.tsx`, "utf8"), f).toMatch(/acoes: (?:<AcoesComBotao>|\([^;]*?data-icones-linha>[^;]*?<AcoesComBotao>)/);
     }
   });
 });

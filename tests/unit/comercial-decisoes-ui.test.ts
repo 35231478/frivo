@@ -190,7 +190,7 @@ async function contrato(props: Record<string, unknown> = {}, reajustes: unknown[
     diasAviso: 60, renovacao: RENOVACAO, os: null, cronogramas: null, duplicarHref: null, ...props,
   } as any));
 }
-const renovares = () => $$("button").filter((b) => txt(b) === "Renovar");
+const renovares = () => $$("button").filter((b) => txt(b) === "Renovar contrato");
 
 describe("CO-08: um Renovar só na visualização do contrato", () => {
   it("fora dos dias de aviso: só o Renovar das ações, e ele abre o diálogo", async () => {

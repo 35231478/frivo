@@ -23,6 +23,8 @@ vi.mock("@/components/ui/avisos", () => ({ toast: (m: string) => avisos.toasts.p
 let root: Root | null = null; let caixa: HTMLDivElement;
 let pedidos: { url: string; metodo: string; form?: Record<string, string> }[];
 let previaVazia = false;
+/** Com a linha 5 em erro (a primeira prévia do teste); corrigida, sai */
+let comErro = false;
 
 const PREVIA = {
   produtos: 3, semQuantidade: 1,
@@ -32,14 +34,14 @@ const PREVIA = {
 
 beforeEach(() => {
   avisos.toasts = []; nav.push.mockClear(); nav.replace.mockClear(); nav.params = new URLSearchParams();
-  pedidos = []; previaVazia = false;
+  pedidos = []; previaVazia = false; comErro = false;
   vi.stubGlobal("fetch", vi.fn(async (entrada: RequestInfo | URL, init?: RequestInit) => {
     const url = String(entrada); const metodo = init?.method ?? "GET";
     const form = init?.body instanceof FormData ? Object.fromEntries([...init.body.entries()].map(([k, v]) => [k, typeof v === "string" ? v : `arquivo:${(v as File).name}`])) : undefined;
     pedidos.push({ url, metodo, form });
     let r: unknown = {}; let status = 200;
-    if (url === "/api/estoque/contagens/planilha" && form?.etapa === "previa") r = previaVazia ? { ...PREVIA, contadas: [] } : PREVIA;
-    else if (url === "/api/estoque/contagens/planilha" && form?.etapa === "confirmar") { r = { id: "c9", numero: "CNT-9", contados: 2, naoContados: 1, erros: 1 }; status = 201; }
+    if (url === "/api/estoque/contagens/planilha" && form?.etapa === "previa") r = { ...PREVIA, ...(previaVazia && { contadas: [] }), ...(!comErro && { erros: [] }) };
+    else if (url === "/api/estoque/contagens/planilha" && form?.etapa === "confirmar") { r = { id: "c9", numero: "CNT-9", contados: 2, naoContados: 1, erros: 0 }; status = 201; }
     return new Response(JSON.stringify(r), { status, headers: { "content-type": "application/json" } });
   }));
 });
@@ -87,12 +89,18 @@ describe("Nova contagem por planilha", () => {
     await selecionar("categoriaProdutoId", "cat-gas");
     expect($("[data-baixar-inventario]")!.getAttribute("href")).toBe("/api/estoque/contagens/planilha/modelo?local=VEICULO&veiculoId=v1&categoriaProdutoId=cat-gas");
 
+    comErro = true;
     await escolherArquivo();
     expect(planilhas()[0].form).toMatchObject({ etapa: "previa", local: "VEICULO", veiculoId: "v1", categoriaProdutoId: "cat-gas", arquivo: "arquivo:inventario.xlsx" });
     expect(texto($("[data-previa-resumo]"))).toBe("2 produtos com quantidade · 1 sem quantidade (ficam como não contados) · 1 linha com erro");
     expect(texto($('[data-erro-linha="5"]'))).toMatch(/^Linha 5 · código 9: O produto de código 9 não está/);
 
     const btn = $("[data-criar-inventario]") as HTMLButtonElement;
+    // Tudo ou nada: com uma linha em erro não cria; corrigida, cria
+    expect(btn.disabled).toBe(true);
+    expect(texto($("[data-bloqueada]"))).toBe("Nenhuma linha entra enquanto houver erro. Corrija a planilha e envie de novo.");
+    comErro = false;
+    await escolherArquivo();
     expect(btn.disabled).toBe(false);
     await clicar(btn);
     expect(planilhas().at(-1)!.form).toMatchObject({ etapa: "confirmar", local: "VEICULO", veiculoId: "v1" });

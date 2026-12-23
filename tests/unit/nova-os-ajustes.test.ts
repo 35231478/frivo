@@ -43,7 +43,7 @@ beforeEach(() => {
     "/api/equipamentos": { status: 200, corpo: EQUIPAMENTOS },
     "/api/contratos": { status: 200, corpo: [] },
     "/api/tipos-os": { status: 200, corpo: [] },
-    "/api/tecnicos": { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [] }, { id: "t2", nome: "Maria Souza", competencias: [] }] },
+    "/api/tecnicos": { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [{ id: "tp1" }] }, { id: "t2", nome: "Maria Souza", competencias: [{ id: "tp1" }] }] },
     // t9 não está na lista de colaboradores (inativo): não aparece entre os integrantes
     "/api/equipes": { status: 200, corpo: [
       { id: "eq1", nome: "Alfa", cor: "#0EA5E9", liderId: "t2", membroIds: ["t1", "t2", "t9"] },
@@ -73,8 +73,9 @@ const EQUIPAMENTOS = [
     unidadeId: "un2", unidade: { id: "un2", nome: "Anexo — Bloco B" }, tipoEquipamento: null },
 ];
 
-async function montar(url: string, permissoes = permissoesTotais()) {
-  window.history.replaceState(null, "", url);
+/** O tipo é obrigatório (23/12): por padrão a tela já abre com um; `semTipo` deixa o campo vazio */
+async function montar(url: string, permissoes = permissoesTotais(), semTipo = false) {
+  window.history.replaceState(null, "", semTipo ? url : `${url}${url.includes("?") ? "&" : "?"}tipoOsId=tp1`);
   const [{ PermissoesProvider }, { default: NovaOrdemPage }] = await Promise.all([
     import("@/components/providers/permissoes-provider"), import("@/app/(dashboard)/ordens/nova/page"),
   ]);
@@ -142,23 +143,23 @@ const contador = () => txt($d("[data-contador-gaveta]"));
 const escolhidosNaPagina = () => $$("[data-equipamento-escolhido]").map((o) => o.getAttribute("data-equipamento-escolhido"));
 
 describe("datas da Nova OS", () => {
-  it("“Agendar para” (data e hora) fica nas informações gerais; “Prazo para concluir” (data) em quem executa; sem “Previsão de conclusão”", async () => {
+  it("F3 (como no Field): “Agendar para” (data e hora) fica na atividade; “Prazo para concluir” (data) nas informações gerais; sem “Previsão de conclusão”", async () => {
     await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
     expect(caixa.textContent).not.toContain("Previsão de conclusão");
 
     const agendar = campo("Agendar para")!;
-    expect(secao("Informações gerais")!.contains(agendar)).toBe(true);
+    expect(secao("Atividades (1/20)")!.contains(agendar)).toBe(true);
     expect(agendar.querySelector("input[aria-label='Agendar para — data']")).not.toBeNull();
     expect(agendar.querySelector("input[aria-label='Agendar para — hora']")).not.toBeNull();
     // Princípio 7: a explicação vai para o ⓘ do rótulo
     const dicaAgendar = agendar.querySelector("[data-dica]")!;
     expect(dicaAgendar.getAttribute("aria-label")).toBe("Ajuda: Agendar para");
     // Agenda (anotação do Edione, 07/12): mudança intencional, agendar exige horário (vem com a padrão da empresa)
-    expect(document.getElementById(dicaAgendar.getAttribute("aria-describedby")!)!.textContent).toBe("Opcional. Data e hora da primeira atividade, exibidas na agenda. A hora já vem com a padrão da empresa.");
+    expect(document.getElementById(dicaAgendar.getAttribute("aria-describedby")!)!.textContent).toBe("Data e hora da primeira atividade, exibidas na agenda. Já vem para hoje; dá para trocar ou deixar sem data.");
     expect(txt(agendar)).not.toContain("calendário");
 
     const prazo = campo("Prazo para concluir")!;
-    expect(secao("Quem executa")!.contains(prazo)).toBe(true);
+    expect(secao("Informações gerais")!.contains(prazo)).toBe(true);
     expect(prazo.querySelectorAll("input[data-input-data]")).toHaveLength(1);
     expect(prazo.querySelector("[data-input-hora]")).toBeNull(); // só a data
     const dicaPrazo = prazo.querySelector("[data-dica]")!;
@@ -258,14 +259,89 @@ describe("datas da Nova OS", () => {
     expect(nav.push).toHaveBeenCalledWith("/ordens/osNova");
   });
 
-  it("os dois campos são opcionais: sem eles vai vazio (sem prazo, sem agendamento)", async () => {
+  it("os dois campos são opcionais: a data já vem para hoje e “Deixar sem data” tira (sem prazo, sem agendamento)", async () => {
     await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
     await clicar($("[data-seletor-equipe] button"));
     await clicar($('[data-opcao-equipe="eq2"]'));
+    expect($<HTMLInputElement>("input[aria-label='Agendar para — data']")!.value).not.toBe("");
+    await clicar($("[data-sem-data]"));
     await abrirOs();
     expect(post()!.corpo.prazoExecucao).toBe("");
     expect("previsaoConclusao" in post()!.corpo).toBe(false);
     expect(post()!.corpo.execucao.dataAgendada).toBeNull();
+  });
+});
+
+describe("F3: a Nova OS como a gaveta do Field", () => {
+  const equipe = async (raiz: Element, id: string) => {
+    await clicar(raiz.querySelector("[data-seletor-equipe] button"));
+    await clicar(raiz.querySelector(`[data-opcao-equipe="${id}"]`));
+  };
+  const visita = (n: number) => $(`[data-visita-nova="${n}"]`)!;
+
+  it("abre com a 1ª atividade para hoje; outra atividade entra, é cobrada quando falta quem executa e vai junto com os detalhes", async () => {
+    respostas["/api/classificacoes-atividade"] = { status: 200, corpo: [{ id: "cl1", nome: "Corretiva" }] };
+    await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
+    await equipe(visita(1), "eq2");
+    await clicar(visita(1).querySelector("[data-abrir-detalhes-visita]"));
+    await escolher(visita(1).querySelector("[data-classificacao-visita]"), "cl1");
+    await digitar(visita(1).querySelector("[data-duracao-visita]"), "90");
+    await digitar(visita(1).querySelector("[data-observacao-visita]"), "Levar escada");
+    await clicar($("[data-nova-atividade]"));
+    expect(secao("Atividades (2/20)")).not.toBeNull();
+    await abrirOs();
+    expect(post()).toBeUndefined(); // falta quem executa a segunda
+    expect(txt(visita(2))).toContain("executa");
+    await equipe(visita(2), "eq1");
+    await abrirOs();
+    const { execucao, outrasAtividades } = post()!.corpo;
+    expect(execucao).toMatchObject({ classificacaoId: "cl1", duracaoMin: 90, observacao: "Levar escada" });
+    expect(Date.parse(execucao.dataAgendada)).toBeGreaterThan(0);
+    expect(outrasAtividades).toHaveLength(1);
+    expect(outrasAtividades[0]).toMatchObject({ equipeId: "eq1", dataAgendada: null });
+    expect(nav.push).toHaveBeenCalledWith("/ordens/osNova");
+  });
+
+  it("a atividade a mais pode ser excluída; a primeira fica", async () => {
+    await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
+    await clicar($("[data-nova-atividade]"));
+    await clicar($("[data-excluir-visita]"));
+    expect($$("[data-visita-nova]")).toHaveLength(1);
+    expect($("[data-excluir-visita]")).toBeNull();
+  });
+
+  it("anexos: escolhidos antes, sobem depois de criada; o que falha fica com Tentar de novo e a OS não é criada outra vez", async () => {
+    let falhar = true;
+    const real = fetch as any;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (url !== "/api/ordens/osNova/anexos") return real(url, init);
+      chamadas.push({ url, metodo: "POST", corpo: null });
+      return falhar ? new Response(JSON.stringify({ erro: "Fora do ar." }), { status: 500 }) : new Response(JSON.stringify({ tipo: "documento", documento: { id: "d1" } }), { status: 201 });
+    }));
+    await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
+    await equipe(visita(1), "eq2");
+    const arquivo = new File(["%PDF-1.4 teste"], "projeto.pdf", { type: "application/pdf" });
+    const input = $<HTMLInputElement>("[data-anexos-nova-os] input[type=file]")!;
+    Object.defineProperty(input, "files", { value: [arquivo], configurable: true });
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+    await esperar();
+    expect($$("[data-anexo-escolhido]")).toHaveLength(1);
+    await abrirOs(); await esperar();
+    expect(nav.push).not.toHaveBeenCalled();
+    expect(txt($("[data-envio-falhas]"))).toContain("projeto.pdf");
+    falhar = false;
+    await clicar($("[data-envio-tentar]")); await esperar();
+    await clicar([...caixa.querySelectorAll("button")].find((b) => txt(b) === "Ver ordem de serviço") ?? null);
+    expect(nav.push).toHaveBeenCalledWith("/ordens/osNova");
+    expect(chamadas.filter((c) => c.metodo === "POST" && c.url === "/api/ordens")).toHaveLength(1);
+  });
+
+  it("sem a permissão de editar a OS, não há anexos (a rota pede Editar)", async () => {
+    const p = permissoesVazias() as any;
+    p.ordens = { ...p.ordens, visualizar: true, criar: true };
+    await montar("/ordens/nova?clienteId=c1", p);
+    expect($("[data-anexos-nova-os]")).toBeNull();
+    expect($("[data-nova-atividade]")).not.toBeNull();
   });
 });
 

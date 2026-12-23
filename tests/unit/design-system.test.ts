@@ -166,6 +166,12 @@ describe("regras da identidade nas telas varridas", () => {
     expect(src).not.toMatch(HEX);
   });
 
+  it("a barra vermelha da conta vencida (exceção registrada) tem uma definição só, usada nas duas listas", () => {
+    const comBarra = casos.map(([, f]) => f).filter((f) => /inset_3px_0_0_/.test(ler(f)));
+    expect([...new Set(comBarra)]).toEqual(["components/financeiro/linha-conta.tsx"]);
+    expect(ler("docs/design-system.md")).toMatch(/Exceção registrada: a conta vencida/);
+  });
+
   // EXCEÇÕES REGISTRADAS (pedido de produto, docs/design-system.md): no evento do calendário e na linha da OS
   // do Meu dia o status é uma barra fina à esquerda. Só ali — não vira padrão de card.
   it("a barra de status à esquerda existe SÓ no evento do calendário (exceção registrada, não padrão); a lista de equipamentos usa o chip", () => {

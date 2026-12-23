@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { LogoBanco } from "@/components/financeiro/logo-banco";
 import { CartaoNumero, Painel, TituloSecao, Vazio } from "@/components/dashboard/ui";
+import { LadosReceberPagar } from "@/components/dashboard/receber-pagar";
+import type { ItemMenuPainel } from "@/components/dashboard/menu-painel";
 import { Rs } from "@/components/dashboard/valores";
 import { Dica } from "@/components/ui/dica";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -10,6 +12,7 @@ import {
   dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_SOLICITACOES, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, textoMaiorAtraso, textoOrigens,
   type ParteFinanceira,
 } from "@/lib/dashboard/visao-geral";
+import { ladoVisivel, type LadoPainel } from "@/lib/dashboard/preferencia-painel";
 import type { DadosBloco, LadoFinanceiro } from "@/lib/dashboard/visao-geral-server";
 
 /**
@@ -58,17 +61,20 @@ function LinhaAFaturar({ a, verLista }: { a: { valor: number; quantidade: number
   );
 }
 
-export function SecaoReceberPagar({ d, novaReceita, novaDespesa, verOrcamentos = false }: {
+export function SecaoReceberPagar({ d, novaReceita, novaDespesa, verOrcamentos = false, lado, relatorio }: {
   d: DadosBloco["receber-pagar"]; novaReceita: Acao; novaDespesa: Acao;
   /** Abre a lista do A faturar (Orçamentos › visualizar, com o módulo ligado) */
   verOrcamentos?: boolean;
+  /** O lado que a pessoa escolheu ver (guardado na conta) */
+  lado?: LadoPainel;
+  /** À direita, na linha do seletor (a Relação de contas) */
+  relatorio?: React.ReactNode;
 }) {
   const rodape = d.aFaturar && d.aFaturar.quantidade > 0 ? <LinhaAFaturar a={d.aFaturar} verLista={verOrcamentos} /> : null;
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-5" data-bloco="receber-pagar">
-      {d.receber && <LadoReceberPagar id="receber" titulo="A receber" lado={d.receber} acao={novaReceita} tom="entrada" href={hrefReceber} rodape={rodape} />}
-      <LadoReceberPagar id="pagar" titulo="A pagar" lado={d.pagar} acao={novaDespesa} tom="saida" href={hrefPagar} />
-    </div>
+    <LadosReceberPagar inicial={ladoVisivel(lado, !!d.receber)} acao={relatorio}
+      receber={d.receber && <LadoReceberPagar id="receber" titulo="A receber" lado={d.receber} acao={novaReceita} tom="entrada" href={hrefReceber} rodape={rodape} />}
+      pagar={<LadoReceberPagar id="pagar" titulo="A pagar" lado={d.pagar} acao={novaDespesa} tom="saida" href={hrefPagar} />} />
   );
 }
 
@@ -108,8 +114,8 @@ export function SecaoSaldo({ d, verExtrato }: { d: DadosBloco["saldo"]; verExtra
               <>
                 <LogoBanco codigoBanco={c.codigoBanco} banco={c.banco} />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm text-ink truncate">{c.nome}</span>
-                  <span className="block text-xs text-ink-muted truncate">{c.bancoNome}</span>
+                  <span className="block text-sm text-ink sm:truncate">{c.nome}</span>
+                  <span className="block text-xs text-ink-muted sm:truncate">{c.bancoNome}</span>
                 </span>
                 <Rs valor={c.saldo} className="text-sm text-ink" />
               </>
@@ -155,12 +161,12 @@ export function SecaoSaldo({ d, verExtrato }: { d: DadosBloco["saldo"]; verExtra
   );
 }
 
-export function SecaoFluxo({ d }: { d: DadosBloco["fluxo"] }) {
-  return <Painel id="fluxo" titulo="Fluxo de caixa diário"><GraficoFluxoPainel dias={d.dias} /></Painel>;
+export function SecaoFluxo({ d, menu }: { d: DadosBloco["fluxo"]; menu?: ItemMenuPainel[] }) {
+  return <Painel id="fluxo" titulo="Fluxo de caixa diário" menu={menu}><GraficoFluxoPainel dias={d.dias} /></Painel>;
 }
 
-export function SecaoFaturamento({ d }: { d: DadosBloco["faturamento"] }) {
-  return <Painel id="faturamento" titulo={`Gráfico de vendas ${d.ano}`}><GraficoFaturamento meses={d.meses} mesAtual={d.mesAtual} /></Painel>;
+export function SecaoFaturamento({ d, naCompetencia = false, novaFatura = null, menu }: { d: DadosBloco["faturamento"]; naCompetencia?: boolean; novaFatura?: { rotulo: string; href: string } | null; menu?: ItemMenuPainel[] }) {
+  return <Painel id="faturamento" titulo={`Gráfico de vendas ${d.ano}`} link={novaFatura} menu={menu}><GraficoFaturamento meses={d.meses} mesAtual={d.mesAtual} naCompetencia={naCompetencia} /></Painel>;
 }
 
 export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; className?: string }) {
@@ -186,7 +192,7 @@ export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; classNa
                     <td className="px-5 py-2.5 text-ink max-sm:pr-2">{l.nome}</td>
                     <td className="px-3 py-2.5 text-ink-muted whitespace-nowrap max-sm:hidden">{l.equipe ?? "—"}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums text-ink">{l.concluidas}/{l.total}</td>
-                    <td className="px-3 py-2.5 min-w-0 max-w-[9rem] sm:max-w-[16rem] max-sm:pr-5">
+                    <td className="px-3 py-2.5 min-w-0 max-w-[9rem] sm:max-w-[16rem] max-sm:pr-5 max-sm:[&_a]:whitespace-normal max-sm:[&_a>span]:block">
                       {l.atual
                         ? <Link href={`/ordens/${l.atual.osId}`} className="block truncate text-ink hover:underline" data-atual-os={l.atual.numero} title={`${l.atual.numero} ${l.atual.cliente}`}><span className="tabular-nums text-ink-muted mr-1.5">{l.atual.numero}</span>{l.atual.cliente}</Link>
                         : <span className="text-ink-muted">—</span>}
@@ -215,8 +221,8 @@ export function SecaoVencimentos({ d }: { d: DadosBloco["vencimentos"] }) {
               <Link href={i.href} className="flex items-baseline gap-3 py-2.5 hover:bg-surface-alt -mx-2 px-2 rounded-md" data-vencimento={i.fonte}>
                 <span className="w-14 shrink-0 text-xs tabular-nums text-ink-muted" data-data-vencimento>{dataVencimento(i.data, d.hoje)}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm text-ink truncate">{i.titulo}</span>
-                  {i.detalhe && <span className="block text-xs text-ink-muted truncate">{i.detalhe}</span>}
+                  <span className="block text-sm text-ink sm:truncate">{i.titulo}</span>
+                  {i.detalhe && <span className="block text-xs text-ink-muted sm:truncate">{i.detalhe}</span>}
                 </span>
               </Link>
             </li>

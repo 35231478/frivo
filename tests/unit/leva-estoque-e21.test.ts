@@ -48,7 +48,7 @@ vi.mock("@/lib/prisma", async () => {
         pedidoCompra: por(T, "pedidoCompraInterno", c.pedidoCompraId), fornecedorCadastro: por(T, "fornecedor", c.fornecedorId),
         categoriaFinanceira: por(T, "categoriaFinanceira", c.categoriaId), pagamentos: [],
         // P3: as linhas do rateio (estas contas não têm)
-        rateios: [],
+        rateios: [], anexos: [],
         // PR C: o que o detalhe (detalheContaPagar) lê; estas contas não têm eventos, reembolso nem comissão
         eventos: [], criadoEm: c.criadoEm ?? new Date("2026-11-05T12:00:00Z"), _count: { despesasReembolso: 0, fechamentoLinhas: 0 },
       }),

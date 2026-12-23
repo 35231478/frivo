@@ -7,6 +7,7 @@ import { pode } from "@/lib/permissoes";
 import { cn } from "@/lib/utils";
 import { contarCobertos, dataBR, lerFiltrosPmoc, mensagemListaVazia, wherePmoc, LABELS_STATUS_PMOC } from "@/lib/pmoc";
 import { PmocStatusSelo } from "@/components/pmoc/pmoc-status-selo";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { TopoListaPmoc } from "@/components/pmoc/topo-lista-pmoc";
 import { configPmoc } from "@/lib/pmoc-documento-server";
 import { contarOsPmocAtrasadas, numerosDosPlanos } from "@/lib/pmoc-cumprimento-server";
@@ -103,7 +104,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
                 </span>
                 <PmocStatusSelo pmoc={p} diasAviso={diasAviso} />
               </div>
-              <p className="text-sm text-ink-muted">{p.cliente.nomeFantasia ?? p.cliente.nome}</p>
+              <p className="text-sm text-ink-muted">{nomeExibido(p.cliente)}</p>
               <p className="text-xs text-ink-muted flex items-center gap-1"><MapPin className="w-3 h-3" aria-hidden /> {local(p.unidade)}</p>
               <div className="flex items-center justify-between">
                 <span className="text-xs text-ink-subtle">
@@ -144,7 +145,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
                   {!p.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
                 </span>
               ),
-              cliente: <span className={PLANILHA.apagado}>{p.cliente.nomeFantasia ?? p.cliente.nome}</span>,
+              cliente: <span className={PLANILHA.apagado}>{nomeExibido(p.cliente)}</span>,
               local: <span className={PLANILHA.apagado}>{local(p.unidade)}</span>,
               equipamentos: <span className={cn(PLANILHA.apagado, "tabular-nums")}>{cobertos(p)}</span>,
               status: <PmocStatusSelo pmoc={p} diasAviso={diasAviso} />,

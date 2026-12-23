@@ -17,6 +17,7 @@ import { pode } from "@/lib/permissoes";
 import { confirmarRetorno, ErroRetornoFechado, travarRetornoAberto } from "@/lib/retornos/pendencia-server";
 import { orcamentoSchema } from "@/lib/validations";
 import { camposCondicoes, montarValoresOrcamento, montarCamposProposta } from "@/lib/orcamento-helpers";
+import { camposDaVenda, conferirVenda, vendedorAtivo } from "@/lib/orcamentos/venda-server";
 import { nomeDoOrcamento } from "@/lib/orcamentos/nome-server";
 import { destinatarioSugerido, padroesOrcamento, validadeDoPadrao, validarDestinatario } from "@/lib/orcamentos/padroes-server";
 import { periodoInstanteBR } from "@/lib/fuso";
@@ -101,6 +102,7 @@ export async function POST(req: NextRequest) {
       validarRefsEmpresa("servico", data.servicos.map((s) => s.catalogoId), empresaId, "Serviço do catálogo"),
       validarRefsEmpresa("produto", data.produtos.map((p) => p.catalogoId), empresaId, "Produto do catálogo"),
       validarDestinatario(empresaId, data.clienteId, data.unidadeId, data.contatoClienteId),
+      conferirVenda(empresaId, data),
       // E3.3: materiais das linhas de serviço (regra pura + produtos da empresa)
       validarMateriaisDoOrcamento(empresaId, data.servicos),
       // Anotações 03/12: item exclusivo da tabela de preço de outro cliente não entra (lib/precos/catalogo-cliente)
@@ -142,6 +144,14 @@ export async function POST(req: NextRequest) {
   }
   // A OS que dá o contexto (o "Para:" sugerido e o nome automático): as vinculadas ou, sem elas, a de origem
   const osDoContexto = data.ordensServicoIds.length || !data.osOrigemId ? data.ordensServicoIds : [data.osOrigemId];
+
+  // Nova venda: outro vendedor só com "Trocar vendedor" (COM-1); fica na linha do tempo
+  const outroVendedor = data.vendedorId && data.vendedorId !== usuarioId ? data.vendedorId : null;
+  if (outroVendedor && !pode(session.user!.permissoes as Permissoes, "orcamentos", "trocarVendedor", session.user!.role)) {
+    return NextResponse.json({ erro: "Escolher outro vendedor pede a permissão Orçamentos › Trocar vendedor." }, { status: 403 });
+  }
+  const vendedorEscolhido = outroVendedor ? await vendedorAtivo(empresaId, outroVendedor) : null;
+  if (outroVendedor && !vendedorEscolhido) return erroNoCampo("vendedorId", "O vendedor precisa ser um usuário ativo da empresa.", 400);
 
   const tokenPublico = crypto.randomUUID();
   // Campo que não veio = padrão de Configurações (validade, garantias, não incluso, normas, RT padrão)
@@ -209,11 +219,12 @@ export async function POST(req: NextRequest) {
           contatoClienteId: data.contatoClienteId === undefined ? sugerido!.contatoClienteId : data.contatoClienteId || null,
           criadoPorId: usuarioId,
           // COM-1: o vendedor nasce = quem criou (travado; só "Trocar vendedor" muda, com motivo na trilha)
-          vendedorId: vendedorIndicado ?? usuarioId,
+          vendedorId: vendedorEscolhido?.id ?? vendedorIndicado ?? usuarioId,
           descricao: data.descricao ?? null,
           observacao: data.observacao ?? null,
           validadeEm: data.validadeEm === undefined ? validadeDoPadrao(padroes.validadeDias) : data.validadeEm ? new Date(data.validadeEm) : null,
           ...valores.campos,
+          ...camposDaVenda(data, valores.totais.totalGeral),
           tokenPublico,
           ...proposta,
           osOrigemId: data.osOrigemId || null,
@@ -226,6 +237,9 @@ export async function POST(req: NextRequest) {
       await gravarItensOrcamento(tx, criado.id, valores);
       if (trava.alteracoes.length && trava.veredito.ok && trava.veredito.motivo) {
         await registrarEvento({ empresaId, orcamentoId: criado.id, tipo: "PRECO_TABELA", usuarioId, detalhe: textoDaTrilha(trava.alteracoes, trava.veredito.motivo) }, tx);
+      }
+      if (vendedorEscolhido) {
+        await registrarEvento({ empresaId, orcamentoId: criado.id, tipo: "VENDEDOR", usuarioId, detalhe: `Vendedor: ${vendedorEscolhido.nome}, escolhido ao criar` }, tx);
       }
       // Clone: a trilha dos dois diz de onde veio e para onde foi (o original não muda em nada além da linha na trilha)
       if (copiaDe) {
@@ -251,7 +265,7 @@ export async function POST(req: NextRequest) {
   // A34: as ocorrências escolhidas ficam ligadas ao orçamento (nunca derruba o orçamento)
   if (tiposOcorrencia.length) {
     await semDerrubarOcorrencias("orçamento", () => ligarOcorrenciasAoOrcamento(empresaId, data.ocorrenciaIds!, orcamento, usuarioId!, tiposOcorrencia));
-    if (vendedorIndicado && vendedorIndicado !== usuarioId) {
+    if (!vendedorEscolhido && vendedorIndicado && vendedorIndicado !== usuarioId) {
       await semDerrubarOcorrencias("trilha do vendedor", () => registrarEvento({ empresaId, orcamentoId: orcamento.id, tipo: "VENDEDOR", usuarioId: usuarioId!, detalhe: "Vendedor: o técnico que indicou as pendências (comissão por indicação, Configurações › Pendências técnicas)." }));
     }
   }

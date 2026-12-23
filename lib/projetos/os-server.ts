@@ -112,7 +112,7 @@ async function criarOs(tx: Tx, o: Obra, novas: OsPlanejada[], ator: AtorObra): P
     const quando = meioDia(n.dia);
     const os = await tx.ordemServico.create({
       data: {
-        empresaId: ator.empresaId, numero: numeros[i], clienteId: o.clienteId, unidadeId: o.unidadeId, criadoPorId: ator.usuarioId,
+        empresaId: ator.empresaId, numero: numeros[i], clienteId: o.clienteId, unidadeId: o.unidadeId, criadoPorId: ator.usuarioId, tipoOsId: e.tipoOsId,
         status: "AGENDADA", origem: "MANUAL", prioridade: "NORMAL", descricao: descricaoDaOs(e.nome, o),
         previsaoConclusao: quando, prazoExecucao: paraData(n.prazo),
         atividades: { create: { empresaId: ator.empresaId, tipoOsId: e.tipoOsId, titulo: tipos.get(e.tipoOsId ?? "") ?? e.nome, status: "AGENDADA", dataAgendada: naHora(n.dia, horaPadrao), semHorario: false, ...executor } },

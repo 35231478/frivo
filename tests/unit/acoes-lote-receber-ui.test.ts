@@ -118,22 +118,28 @@ describe("Ações em lote do receber (PR 7)", () => {
     expect(txt($("[data-confirmar-lote]"))).toBe("Cancelar (1)");
   });
 
-  it("Editar (o penúltimo, como no Conta Azul): com 1 marcada abre o Editar dela por cima do detalhe; com 2, fica apagado com o motivo", async () => {
+  it("Editar (o penúltimo, como no Conta Azul): com 2 marcadas edita as duas, só o preenchido; com 1, abre o Editar dela por cima do detalhe", async () => {
     await tela();
     await marcar(["cr1", "cr4"]);
     await clicar($("[data-acoes-lote]"));
-    const editar = $<HTMLButtonElement>("[data-acao-lote=editar]")!;
-    expect(editar.disabled).toBe(true);
-    expect(txt(editar.querySelector("[data-editar-motivo]"))).toBe("marque 1 conta");
-    await clicar(editar);
-    expect($("[data-menu-lote]")).not.toBeNull(); // não fez nada: o menu continua aberto
+    await clicar($("[data-acao-lote=editar]"));
+    expect(txt($('[role="dialog"] h3'))).toBe("Editar 2 contas");
     expect(window.location.search).not.toContain("painel=");
-    await clicar($("[data-acoes-lote]"));
-    await marcar(["cr4"]); // desmarca a CR-4: sobra a CR-1
+    respostas["PUT /api/contas-receber/cr1"] = { status: 200, corpo: {} };
+    respostas["PUT /api/contas-receber/cr4"] = { status: 409, corpo: { erro: "Cancele o boleto antes." } };
+    await digitar($("[data-observacao-lote]"), "Conferida");
+    await clicar($("[data-confirmar-lote]"));
+    // cada conta pela gravação do Editar dela, só com o que foi preenchido
+    expect(chamadas.filter((c) => c.metodo === "PUT" && c.url.startsWith("/api/contas-receber/")).map((c) => [c.url, c.corpo])).toEqual([
+      ["/api/contas-receber/cr1", { observacao: "Conferida" }], ["/api/contas-receber/cr4", { observacao: "Conferida" }],
+    ]);
+    expect(txt($("[data-feitas]"))).toBe("1 editada");
+    expect($$("[data-ignorada]").map(txt)).toEqual(["CR-4 Cancele o boleto antes."]);
+    await clicar($("[data-fechar-lote]"));
+    await marcar(["cr1"]); // a seleção foi limpa: marca só a CR-1
     await clicar($("[data-acoes-lote]"));
     const so1 = $<HTMLButtonElement>("[data-acao-lote=editar]")!;
     expect(so1.disabled).toBe(false);
-    expect(so1.querySelector("[data-editar-motivo]")).toBeNull();
     await clicar(so1);
     expect($("[data-menu-lote]")).toBeNull();
     expect(window.location.search).toContain("conta=cr1&painel=editar");

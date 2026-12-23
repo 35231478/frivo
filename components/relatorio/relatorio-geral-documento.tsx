@@ -2,6 +2,7 @@ import { formatarData, nomeMes, TITULO_RELATORIO } from "@/lib/utils";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
 import { AssinaturaRt, DadosClienteContrato, EquipamentosTabela, type EmpresaInfo, type ClienteInfo, type ContratoInfo, type EquipamentoInfo } from "./cabecalho-relatorio";
 import { SecaoAtividade, type AtividadeSecao } from "./secao-atividade";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { BlocosEquipamentos, SecaoAdicionais, SecaoFotosServico } from "./relatorio-os-documento";
 import type { AdicionalRelatorio, BlocoEquipamento, FotoRelatorio } from "@/lib/relatorio-os/dados";
 import { nomesTecnicosAtividade, textoTecnicosDaOs } from "@/lib/atividade-equipe";
@@ -99,7 +100,7 @@ export function RelatorioGeralDocumento({ relatorio, empresa, os, equipamentos, 
             )}
           </div>
           <div className="border-t border-ink/40 pt-1 text-sm text-center">
-            <p className="text-ink-muted">{os.cliente.nomeFantasia ?? os.cliente.nome}</p>
+            <p className="text-ink-muted">{nomeExibido(os.cliente)}</p>
             <p className="text-xs text-ink-subtle">Cliente</p>
           </div>
         </div>

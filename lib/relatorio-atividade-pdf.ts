@@ -20,7 +20,7 @@
  * Revisão do relatório ao cliente (REL-4453), o mesmo da página: o tempo em serviço (lib/relatorio-os/horas: só o total parado, nunca o motivo); a tabela do resumo
  * NUMERADA, com o checklist igual em todos numa linha só ("Em todos os 32"); o equipamento com o número, a sala, as
  * exceções do checklist e as fotos (sem repetir a identificação, a situação, o que precisa e as observações, que já
- * estão na tabela); as fotos 4 por linha, em pé preenchendo a célula 3:4 (encostadas embaixo, onde fica a marca
+ * estão na tabela); as fotos 3 por linha, em pé preenchendo a célula 3:4 (encostadas embaixo, onde fica a marca
  * d'água) e sem fundo cinza nas laterais; e a "Execução técnica" com o serviço, a equipe e quem acompanhou.
  */
 import { PDFDocument, StandardFonts, clip, endPath, popGraphicsState, pushGraphicsState, rectangle, type PDFImage, type RGB } from "pdf-lib";
@@ -174,8 +174,8 @@ function avisoFotos(d: Desenho, c: ContagemFotos) {
 
 /* ───────── Grade de fotos ───────── */
 
-/** 4 por linha; a grade pequena (as fotos gerais da OS, até 60) leva 6, como na página */
-const POR_LINHA = 4, POR_LINHA_PEQUENA = 6, VAO = 8, ALTURA_TITULO_FAIXA = 16;
+/** 3 por linha, como no Field e na página; a grade pequena (as fotos gerais da OS, até 60) leva 6, como na página */
+const POR_LINHA = 3, POR_LINHA_PEQUENA = 6, VAO = 8, ALTURA_TITULO_FAIXA = 16;
 /** O título de seção (Desenho.secao), o tamanho do relato e quantas linhas do fim dele descem junto com o fecho */
 const ALTURA_SECAO = 36, TAM_TEXTO = 9.5, LINHAS_COM_O_FECHO = 2;
 /** A linha do técnico e a do cliente (com a assinatura colhida, a altura dela acima da linha) */

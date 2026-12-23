@@ -1,10 +1,27 @@
 import { prisma } from "@/lib/prisma";
 import { enviarEmailInterno } from "@/lib/email";
-import { CHAVE_PREFERENCIA_EMAIL, emailLigado, lerPreferenciaEmail, type PreferenciaEmail, type TipoEmail } from "./tipos";
+import { CHAVE_PREFERENCIA_EMAIL, emailLigado, lerPreferenciaEmail, type DefTipoEmail, type PreferenciaEmail, type TipoEmail } from "./tipos";
 
 export async function lerPreferenciaEmailDe(usuarioId: string): Promise<PreferenciaEmail> {
   const linha = await prisma.preferenciaUsuario.findUnique({ where: { usuarioId_chave: { usuarioId, chave: CHAVE_PREFERENCIA_EMAIL } }, select: { valor: true } });
   return lerPreferenciaEmail(linha?.valor);
+}
+
+/** Guarda as escolhas de uma pessoa (só dos avisos que ela recebe) e devolve o que mudou */
+export async function gravarPreferenciaEmailDe(usuarioId: string, tipos: DefTipoEmail[], pedido: PreferenciaEmail): Promise<{ rotulo: string; ligado: boolean }[]> {
+  const atual = await lerPreferenciaEmailDe(usuarioId);
+  const mudou = tipos.flatMap((t) => {
+    const ligado = pedido[t.id];
+    if (ligado === undefined) return [];
+    const antes = emailLigado(atual, t.id);
+    atual[t.id] = ligado;
+    return antes === ligado ? [] : [{ rotulo: t.rotulo, ligado }];
+  });
+  await prisma.preferenciaUsuario.upsert({
+    where: { usuarioId_chave: { usuarioId, chave: CHAVE_PREFERENCIA_EMAIL } },
+    update: { valor: atual }, create: { usuarioId, chave: CHAVE_PREFERENCIA_EMAIL, valor: atual },
+  });
+  return mudou;
 }
 
 /** Dos usuários dados, os que DESLIGARAM este aviso por e-mail (uma consulta para a lista toda) */

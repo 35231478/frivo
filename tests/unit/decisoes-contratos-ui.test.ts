@@ -40,7 +40,7 @@ beforeAll(async () => {
   await import("@/components/acoes-massa/selecao");
   await import("@/components/contratos/contratos-lista-client");
 }, 180_000);
-afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; localStorage.clear(); });
 
 // "Agora": 05/12/2026 ao meio-dia em Brasília
 const AGORA = new Date("2026-12-05T15:00:00.000Z");
@@ -107,7 +107,14 @@ describe("D14 na lista /contratos", () => {
 // que vencem logo entram em "Vence nos próximos dias" (tests/unit/visao-geral-ui.test.ts)
 
 describe("Contratos item 4 na lista: Término, Restam, Progresso e Próximo vencimento", () => {
+  it("Progresso não aparece por padrão, como no Conta Azul: fica em Colunas", async () => {
+    await abrirLista([linha("ct-longe", "ATIVO", "2027-06-01T00:00:00.000Z")], undefined, "2026-12-05");
+    expect(txt($("[data-contrato='ct-longe'] [data-restam]"))).toBe("Restam 5 meses");
+    expect($("[data-contrato='ct-longe'] [data-progresso]")).toBeNull();
+  });
+
   it("término com 'Restam X meses' (amarelo perto do fim), barra de progresso e a próxima cobrança (vencida em vermelho)", async () => {
+    localStorage.setItem("frivo:tabela:contratos", JSON.stringify({ larguras: {}, ocultas: [] })); // todas as colunas ligadas
     await abrirLista([
       // 01/12/2025 a 01/06/2027, hoje 05/12/2026: restam 5 meses; 370 de 548 dias = 68%
       { ...linha("ct-longe", "ATIVO", "2027-06-01T00:00:00.000Z"), proximoVencimento: { id: "cr1", data: "2026-12-10T00:00:00.000Z", valor: 1000, status: "PREVISTO" } },

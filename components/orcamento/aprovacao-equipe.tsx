@@ -70,3 +70,15 @@ export function JanelaClienteAprovou({ orcamentoId, aberto, onFechar }: { orcame
     </Modal>
   );
 }
+
+/** O botão que abre a janela, nas abas OS e Cobrança vazias: a OS e a conta a receber nascem da aprovação. */
+export function RegistrarAprovacao({ orcamentoId, mostrar }: { orcamentoId: string; mostrar: boolean }) {
+  const [aberto, setAberto] = useState(false);
+  if (!mostrar) return null;
+  return (
+    <>
+      <Button type="button" onClick={() => setAberto(true)} data-registrar-aprovacao>Registrar aprovação</Button>
+      <JanelaClienteAprovou orcamentoId={orcamentoId} aberto={aberto} onFechar={() => setAberto(false)} />
+    </>
+  );
+}

@@ -95,7 +95,7 @@ describe.skipIf(!URL_PG)("PJ4.2b — as 5 decisões das comissões (PostgreSQL r
     const m = await prisma.medicao.findFirst({ where: { itens: { some: { orcamentoId: id } } }, orderBy: { criadoEm: "desc" } });
     return { medicaoId: m.id as string, conta: await contaDaFatura(m.id) };
   }
-  const receber = (empresa: string, contaId: string, valor: number, data = hoje()) => { logar(`adm${empresa}`); return chamar("contas-receber/[id]/recebimentos", "POST", { id: contaId }, { valor, data }); };
+  const receber = (empresa: string, contaId: string, valor: number, data = hoje(), outra = {}) => { logar(`adm${empresa}`); return chamar("contas-receber/[id]/recebimentos", "POST", { id: contaId }, { valor, data, ...outra }); };
 
   beforeAll(async () => {
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=12`;
@@ -167,8 +167,8 @@ describe.skipIf(!URL_PG)("PJ4.2b — as 5 decisões das comissões (PostgreSQL r
     // Metade da fatura: 5.100 ÷ 10.200 (a base é o FATURADO: a venda está toda faturada) = 50% → 255,00 liberados
     expect((await receber("e1", conta.id, 5100)).status).toBe(201);
     expect(await daVenda("vene1", o.id)).toMatchObject({ liberada: 255, prevista: 255 });
-    // Toda a fatura: 10.200 ÷ 10.200 = 100% → 510,00 (o resto nunca fica previsto para sempre)
-    expect((await receber("e1", conta.id, 5100)).status).toBe(201);
+    // Toda a fatura: 10.200 ÷ 10.200 = 100% → 510,00 (o resto nunca fica previsto para sempre). A segunda metade é igual à primeira: vai confirmada
+    expect((await receber("e1", conta.id, 5100, hoje(), { confirmarRepetida: true })).status).toBe(201);
     expect(await daVenda("vene1", o.id)).toMatchObject({ liberada: 510, prevista: 0 });
     // O relatório por recebimento do mês mostra a comissão inteira
     logar("adme1");

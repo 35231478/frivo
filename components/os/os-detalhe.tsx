@@ -8,6 +8,7 @@ import { totalDeAnexos } from "@/lib/os/ficha/anexos-field";
 import { OsSeparacao, materiaisDaOs } from "@/components/os/os-separacao";
 import { PainelConferir } from "@/components/os/conferir/painel-conferir";
 import { conferirEFaturar } from "@/lib/os/painel-conferir";
+import { tudoFaturado } from "@/lib/faturamento/fatura";
 import { produtosForaDaSeparacao, resumoSeparacao } from "@/lib/estoque/separacao";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { OsAdicionais } from "@/components/os/os-adicionais";
@@ -18,6 +19,7 @@ import { DadosDaOs, DadosDoCliente, RecolhidoFrivo, ResumoDaOs } from "@/compone
 import { EditarAtividadePagina, TrilhaEditarAtividade } from "@/components/os/ficha/editar-atividade";
 import { toast } from "@/components/ui/avisos";
 import { useFaixaDeAbas } from "@/components/ui/aba-ativa-visivel";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import type { DestinoAcao } from "@/lib/os/ficha/proxima-acao";
 import { AtendimentoOs, visitaComAtendimento } from "@/components/os/ficha/atendimento";
 import { FichaOs } from "@/components/os/ficha/ficha-os";
@@ -33,7 +35,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { centralDaOs } from "@/lib/os/central";
 import { situacaoDaOs } from "@/lib/edicao-contexto";
 import {
-  TITULO_ABA, abasComPendencia, abasVisiveis, conversaDaAncora, destinoDoLink, destinoPermitido, linkDaAba, numeroDaAba,
+  TITULO_ABA, abasComPendencia, faltaNaAba, abasVisiveis, conversaDaAncora, destinoDoLink, destinoPermitido, linkDaAba, numeroDaAba,
   type AbaOs, type ConversaOs, type DestinoDoLink,
 } from "@/lib/os/abas";
 import { resumoDosPrazos } from "@/lib/os/ficha/secoes";
@@ -98,7 +100,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const [prazosAberto, setPrazosAberto] = useState(destinoInicial.foco === "prazos");
   const prazosRef = useRef<HTMLElement>(null);
   // "Relatórios do cliente" (recolhido na aba Anexos): o link ?aba=relatorios e o "ver relatório" da visita já abrem
-  const [relatoriosAbertos, setRelatoriosAbertos] = useState(abaInicial === "relatorios");
+  const [abrirRelatorios, setAbrirRelatorios] = useState(abaInicial === "relatorios" ? 1 : 0);
   const [versaoNaoLidas, setVersaoNaoLidas] = useState(0);
   const naoLidas = useNaoLidasDaOs(initialOs.id, versaoNaoLidas);
   const [gerandoMedicao, setGerandoMedicao] = useState(false);
@@ -151,6 +153,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
   const painelRef = useRef<HTMLElement>(null);
   const [painelDestacado, setPainelDestacado] = useState(false);
   const destaqueTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Cada "Agendar visita" da OS sem atividade abre o formulário da nova (o número muda a cada pedido) */
+  const [pedirNova, setPedirNova] = useState(0);
   function irAoPainel() {
     painelRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
     painelRef.current?.focus?.({ preventScroll: true });
@@ -197,7 +201,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
 
   /** Um id de aba (de hoje ou antiga), de pendência ou de clique: a aba, o atendimento ou os prazos */
   function irPara(id: string) {
-    if (id === "relatorios") setRelatoriosAbertos(true);
+    if (id === "relatorios") setAbrirRelatorios((v) => v + 1);
     irAoDestinoDoLink(destinoDoLink(id));
   }
 
@@ -229,6 +233,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
       // "Agendar visita" com a atividade já criada e sem data: abre a atividade, onde a data se escolhe
       const semData = d.agendar ? (os.atividades ?? []).find((a: any) => a.status === "AGENDADA" && !a.dataAgendada) : null;
       if (semData) { setEditandoAtividade(semData); return; }
+      // OS sem atividade: "Agendar visita" já abre o formulário da nova atividade no painel
+      if (d.nova) setPedirNova((v) => v + 1);
       setTimeout(irAoPainel, 0); return;
     }
     if (d.tipo === "conferir") { abrirConferir(); return; }
@@ -263,7 +269,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
 
   const conteudo: Record<Exclude<AbaOs, "geral">, () => React.ReactNode> = {
     formularios: () => (
-      <FormulariosAba osId={os.id} fotos={os.galeria?.fotos ?? []} podeEditar={pode("ordens", "editar")} onContagem={setFormulariosQtd}
+      <FormulariosAba osId={os.id} fotos={os.galeria?.fotos ?? []} podeEditar={pode("ordens", "editar")} onContagem={setFormulariosQtd} onMudou={() => router.refresh()}
         onVerVisita={(atividadeId) => {
           trocarAba("geral");
           setAbrirVisita((v) => ({ id: atividadeId, vez: (v?.vez ?? 0) + 1 }));
@@ -330,15 +336,11 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
     ),
     anexos: () => (
       <div className="space-y-4">
-        {/* OS igual ao Field (parte 3): a lista de anexos do Field; as fotos por equipamento e os documentos, recolhidos */}
+        {/* OS igual ao Field: uma lista só; os relatórios do cliente (enviar, reenviar, ver) são um filtro dela */}
         <section data-secao-anexos>
-          <OsFotosAnexos field aceite={os.aceite ?? null} osId={os.id} galeria={os.galeria ?? { equipamentos: [], fotos: [], documentos: [] }}
+          <OsFotosAnexos field aceite={os.aceite ?? null} osId={os.id} abrirRelatorios={abrirRelatorios} relatorios={<OsRelatorios osId={os.id} nadaACobrar={!!os.nadaACobrar} />} galeria={os.galeria ?? { equipamentos: [], fotos: [], documentos: [] }}
             onMudou={(galeria) => setOs((prev: any) => ({ ...prev, galeria }))} />
         </section>
-        {/* Frivo: os relatórios do cliente (enviar, reenviar, ver), recolhidos no fim */}
-        <RecolhidoFrivo titulo="Relatórios do cliente" resumo="Enviar, reenviar e ver o relatório de cada visita" dados="relatorios-cliente" abertoInicial={relatoriosAbertos}>
-          <section data-secao-relatorios><OsRelatorios osId={os.id} nadaACobrar={!!os.nadaACobrar} /></section>
-        </RecolhidoFrivo>
       </div>
     ),
     comentarios: () => <ComentariosAba osId={os.id} podeResponder={pode("ordens", "editar")} equipesAtiva={os.conversaOsAtiva !== false} conversa={conversa} naoLidas={naoLidas} />,
@@ -363,7 +365,8 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
               <span className={cn("ml-0.5 min-w-[1.125rem] rounded-full px-1 text-center text-[11px] font-semibold leading-[1.125rem] tabular-nums",
                 aba === a ? "bg-acento text-white" : "bg-acento-claro text-acento")} data-numero-aba={n} aria-label={a === "comentarios" ? `${n} não lidas` : `${n} itens`}>{n > 99 ? "99+" : n}</span>
             )}
-            {comPendencia.has(a) && <span className="ml-0.5 w-2 h-2 rounded-full bg-atencao" data-pendencia-aba aria-label="pendente" />}
+            {/* O ponto diz o que falta: ao passar o mouse e na leitura de tela (o mesmo texto do "Também falta") */}
+            {comPendencia.has(a) && <span className="ml-0.5 w-2 h-2 rounded-full bg-atencao" role="img" data-pendencia-aba title={faltaNaAba(central.falta, a)} aria-label={faltaNaAba(central.falta, a)} />}
           </button>
         );
       })}
@@ -395,7 +398,6 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
         /* Parte 2: Editar atividade toma o lugar da Geral, como no Field ("‹ Geral › Editar atividade" no lugar das abas) */
         <div className="os-central">
           <EditarAtividadePagina key={editandoAtividade.id} osId={os.id} atividade={editandoAtividade}
-            onFechar={() => setEditandoAtividade(null)}
             onSalvo={() => { setEditandoAtividade(null); toast("Atividade salva."); router.refresh(); }} />
         </div>
       ) : aba === "geral" ? (
@@ -408,7 +410,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
           {/* Parte 5c: o painel Conferir (o que foi lançado e o que vai para a fatura, numa lista só), logo abaixo */}
           {conferindo && (
             <PainelConferir ref={conferirRef} os={os} verValores={verValores} podeEditar={pode("ordens", "editar")}
-              faturarJunto={conferirEFaturar({ conferir: pode("ordens", "conferirMateriais"), faturar: temFinanceiro && pode("financeiro", "medicoes"), concluir: pode("ordens", "concluir") }, { contrato: !!os.contrato, nadaACobrar: !!os.nadaACobrar })}
+              faturarJunto={conferirEFaturar({ conferir: pode("ordens", "conferirMateriais"), faturar: temFinanceiro && pode("financeiro", "medicoes"), concluir: pode("ordens", "concluir") }, { contrato: !!os.contrato, nadaACobrar: !!os.nadaACobrar, jaFaturada: tudoFaturado(os.faturamento) })}
               onFechar={() => setConferindo(false)} onMudou={() => { setVersaoMateriais((v) => v + 1); router.refresh(); }}
               onDecidir={() => irAoDestino({ tipo: "bloco", bloco: "adicionais" })} />
           )}
@@ -434,19 +436,20 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
         </aside>
 
         <div className="os-col-atendimento space-y-4 min-w-0" data-coluna-atendimento>
-          {/* Pedido da sessão App: o "Cheguei" que não avisou o cliente (lib/os/aviso-chegada), até o "Ciente" */}
-          <AvisoChegadaOs osId={os.id} clienteId={os.cliente?.id} avisos={os.avisosChegada ?? []} />
-          {/* Item 4 (PMOC 12/2026): o equipamento do cliente que não está no plano vigente do local — incluir? */}
-          <ForaDoPlanoOs osId={os.id} itens={os.foraDoPlano ?? []} />
-
           {/* O ATENDIMENTO NA FRENTE (parte 2): as visitas, com os equipamentos atendidos */}
-          <AtendimentoOs ref={painelRef} os={os} destacado={painelDestacado} onMudou={() => router.refresh()} onVerRelatorio={() => irPara("relatorios")} abrirVisita={abrirVisita}
+          <AtendimentoOs ref={painelRef} os={os} destacado={painelDestacado} onMudou={() => router.refresh()} onVerRelatorio={() => irPara("relatorios")} abrirVisita={abrirVisita} abrirNova={pedirNova}
             onEditarAtividade={(a) => { setEditandoAtividade(a); document.querySelector("[data-os-central]")?.scrollIntoView?.({ block: "start" }); }}
             rodape={
               /* Aceite do cliente: a prova de quem confirmou fecha o atendimento. Aguardando, sem faixa: o status está na frase
                  do topo e enviar, copiar o link e colher a assinatura estão no botão "Pedir a confirmação do cliente" ou no Compartilhar */
-              <AceiteNaOs controle={pedidoAceite} numero={os.numero} cliente={os.cliente?.nomeFantasia ?? os.cliente?.nome ?? ""} />
+              <AceiteNaOs controle={pedidoAceite} numero={os.numero} cliente={os.cliente ? nomeExibido(os.cliente) : ""} />
             } />
+
+          {/* Avisos do Frivo embaixo das atividades: como no Field, elas começam no alto da coluna. O "Cheguei" que não avisou o
+              cliente (lib/os/aviso-chegada) também está em Pendências, até o "Ciente" */}
+          <AvisoChegadaOs osId={os.id} clienteId={os.cliente?.id} avisos={os.avisosChegada ?? []} />
+          {/* Item 4 (PMOC 12/2026): o equipamento do cliente que não está no plano vigente do local — incluir? */}
+          <ForaDoPlanoOs osId={os.id} itens={os.foraDoPlano ?? []} />
 
           {/* Serviços adicionais pedidos na visita: os das visitas que já começaram aparecem no equipamento, dentro do
               atendimento; aqui ficam os das outras */}

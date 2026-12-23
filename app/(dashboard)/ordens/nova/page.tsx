@@ -15,7 +15,7 @@ import type { ErrosDeCampo } from "@/lib/forms/erros";
 import { LABELS_PRIORIDADE } from "@/lib/utils";
 import { EditarNoContexto, SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, UNIDADE, EQUIPAMENTO, TIPO_OS } from "@/components/cadastro-rapido/definicoes";
-import { CalendarClock, Link2, Lock, Wrench, X } from "lucide-react";
+import { CalendarClock, Link2, Lock, Plus, Wrench, X } from "lucide-react";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, aplicarExecutor, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { msgSemCompetencia, semCompetenciaNoTipo } from "@/components/os/seletor-tecnicos";
 import { Sugestao, useSugestoesAbertura } from "@/components/os/sugestao-abertura";
@@ -27,10 +27,17 @@ import { detalheEquipamento, rotuloEquipamento, type EquipamentoResumo } from "@
 import { InputData } from "@/components/ui/input-data";
 import { InputDataHora } from "@/components/ui/input-data-hora";
 import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
-import { chaveDiaCivil, chaveHojeBR, deLocalBR } from "@/lib/fuso";
+import { chaveDiaCivil } from "@/lib/fuso";
 import { useAgora } from "@/lib/ui/use-agora";
 import { prazoPadrao } from "@/lib/os/prazo-execucao";
 import { ehRegraContrato, type RegraContratoTela as RegraContrato } from "@/lib/contratos/contrato-do-chamado";
+import { AnexosNovaOs, useAnexosDaNovaOs } from "@/components/os/nova/anexos-nova-os";
+import { SituacaoDoEnvio } from "@/components/anexos/envio";
+import { CartaoVisita, DETALHES_VAZIOS, DetalhesDaVisita, corpoDetalhes, corpoVisita, erroDaVisita, useClassificacoes, visitaNova, type DetalhesVisita, type VisitaNova } from "@/components/os/nova/visita-nova-os";
+import { MarcadoresOs, type Marcador } from "@/components/os/ficha/marcadores-os";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { textoContador } from "@/lib/os/ficha/editar-atividade";
+import { DESCRICAO_OS_MAX, MAX_ATIVIDADES_ABERTURA, MSG_SEM_TIPO_OS, agendaDeHoje } from "@/lib/os/nova-os";
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
 
 type Item = { id: string; nome: string; nomeFantasia?: string | null };
@@ -80,6 +87,27 @@ export default function NovaOrdemPage() {
   const [agendarPara, setAgendarPara] = useState("");
   // Agenda (anotação do Edione, 07/12): agendar exige horário; o dia escolhido já traz a hora padrão da empresa
   const horaPadrao = useHoraPadraoAgenda();
+  // Como no Field: a 1ª atividade já vem para hoje; a pessoa troca ou tira. O dia que veio no endereço vale mais, e
+  // depois que alguém mexe no campo a sugestão não volta
+  const [agendaMexida, setAgendaMexida] = useState(false);
+  const mudarAgenda = (v: string) => { setAgendaMexida(true); setAgendarPara(v); };
+  useEffect(() => {
+    if (agendaMexida || new URLSearchParams(window.location.search).get("agendarPara")) return;
+    setAgendarPara(agendaDeHoje(new Date(), horaPadrao));
+  }, [horaPadrao, agendaMexida]);
+  // Os detalhes da 1ª atividade e as outras atividades da abertura (até 20 no total)
+  const { pode } = usePermissoes();
+  const podeEditarOs = pode("ordens", "editar");
+  const classificacoes = useClassificacoes();
+  const [detalhes, setDetalhes] = useState<DetalhesVisita>(DETALHES_VAZIOS);
+  const [outras, setOutras] = useState<VisitaNova[]>([]);
+  const proximaChave = useRef(1);
+  const mudarOutra = (chave: number, v: Partial<VisitaNova>) => setOutras((l) => l.map((x) => (x.chave === chave ? { ...x, ...v } : x)));
+  const [marcadores, setMarcadores] = useState<Marcador[]>([]);
+  // Os anexos sobem depois de a OS ser criada; com `criada`, a tela só termina o envio (não cria outra OS)
+  const [arquivos, setArquivos] = useState<File[]>([]);
+  const { envio, enviarPara } = useAnexosDaNovaOs();
+  const [criada, setCriada] = useState<{ id: string; numero?: string } | null>(null);
   // PRAZO SUGERIDO pelo tipo de OS: o dia agendado + os dias do tipo. Enquanto a pessoa não mexe no
   // campo, ele acompanha o tipo e o agendamento; depois que ela digita (ou apaga), vale o que ela pôs.
   const [prazoMexido, setPrazoMexido] = useState(false);
@@ -217,8 +245,11 @@ export default function NovaOrdemPage() {
 
 
   async function salvar() {
+    if (criada) { router.push(`/ordens/${criada.id}`); return; }
     const faltando: ErrosDeCampo = {};
     if (!escolhaCliente) faltando.clienteId = "Selecione o cliente.";
+    // Como no Field (decisão do Edione, 23/12): a OS aberta no escritório tem tipo
+    if (!tipoOsId) faltando.tipoOsId = MSG_SEM_TIPO_OS;
     if (horaRuim) faltando.agendarPara = horaRuim;
     if (!temExecutor(execucao)) { setFaltaExecutor(true); faltando.execucao = MSG_SEM_EXECUTOR_TELA; }
     // QA-36: quem está na atividade sem a competência no tipo trava aqui mesmo (antes ia ao servidor e voltava 400)
@@ -231,7 +262,14 @@ export default function NovaOrdemPage() {
       raizRef.current?.querySelector('[data-campo-nome="execucao"]')?.scrollIntoView({ block: "center", behavior: "smooth" });
       return;
     }
+    const comErro = outras.map((v) => ({ ...v, erro: erroDaVisita(v, opcoesExecucao.tecnicos, tipoOsId) }));
+    const primeiraComErro = comErro.findIndex((v) => v.erro);
+    if (primeiraComErro >= 0) setOutras(comErro);
     if (!erros.validar(faltando)) return;
+    if (primeiraComErro >= 0) {
+      raizRef.current?.querySelector(`[data-visita-nova="${primeiraComErro + 2}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
     setSalvando(true);
     try {
       const res = await fetch("/api/ordens", {
@@ -247,11 +285,18 @@ export default function NovaOrdemPage() {
           ...(emGarantia && garantiaVigente ? { emGarantia: true } : {}),
           ...(emGarantia && garantiaCortesia ? { emGarantia: true, garantiaCortesiaMotivo: motivoCortesia } : {}),
           // dataAgendada: instante (ISO) da hora de Brasília escolhida
-          execucao: { tipoOsId: tipoOsId || null, dataAgendada: agendarPara || null, ...corpoExecucao(execucao) },
+          execucao: { tipoOsId: tipoOsId || null, dataAgendada: agendarPara || null, ...corpoExecucao(execucao), ...corpoDetalhes(detalhes) },
+          ...(outras.length ? { outrasAtividades: outras.map((v) => corpoVisita(v, tipoOsId)) } : {}),
+          ...(marcadores.length ? { marcadorIds: marcadores.map((m) => m.id) } : {}),
         }),
       });
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao criar OS."); return; }
       const os = await res.json();
+      if (arquivos.length) {
+        setCriada({ id: os.id, numero: os.numero });
+        // O que não subiu fica na tela, com o motivo e o "Tentar de novo"
+        if (await enviarPara(os.id, arquivos)) return;
+      }
       router.push(`/ordens/${os.id}`);
     } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setSalvando(false); }
   }
@@ -274,6 +319,15 @@ export default function NovaOrdemPage() {
           </div>
         )}
 
+        {criada && (
+          <div className="space-y-3 rounded-lg border border-surface-border bg-surface-alt px-4 py-3" data-os-criada>
+            <p className="text-sm text-ink">{criada.numero ? `${criada.numero} criada.` : "Ordem de serviço criada."} {salvando || envio.enviando ? "Os anexos estão sendo enviados." : envio.falhas.length ? "Há anexos que não foram enviados." : "Anexos enviados."}</p>
+            <SituacaoDoEnvio envio={envio} />
+          </div>
+        )}
+        {/* Como no Field: os dados da OS à esquerda e as atividades à direita (no celular, uma embaixo da outra) */}
+        <div className={criada ? "hidden" : "grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"} data-colunas-nova-os>
+        <div className="min-w-0 space-y-6">
         <FormSection title="Informações gerais">
           <FormField label="Cliente" required name="clienteId" valor={escolhaCliente}>
             {/* Cadastro único, fase 2: o campo único busca em todos os cadastros e mostra o tipo ao lado do nome */}
@@ -333,23 +387,43 @@ export default function NovaOrdemPage() {
             )}
           </FormGrid>
           <FormGrid>
+            <FormField label="Tipo de OS" required name="tipoOsId" valor={tipoOsId} dica="Filtra os colaboradores pela competência no tipo de serviço.">
+              {/* UX-8 (Y3): tipo novo nasce aqui mesmo, sem abandonar a OS */}
+              <SelectCadastroRapido
+                value={tipoOsId} onChange={setTipoOsId}
+                opcoes={tiposOs.filter((t) => t.ativo !== false).map((t) => ({ value: t.id, label: t.nome }))}
+                entidade={TIPO_OS.entidade} placeholder="Selecione o tipo de OS"
+                campos={TIPO_OS.campos} campoBusca="nome" permissao={TIPO_OS.permissao} linkCadastroCompleto={TIPO_OS.link}
+                criar={async (v) => {
+                  const t = await TIPO_OS.criar(v);
+                  setTiposOs((l) => [...l, { id: t.id, nome: t.nome, ativo: true }]);
+                  return { value: t.id, label: t.nome };
+                }}
+                edicao={TIPO_OS.edicao(tiposOs, (t) => setTiposOs((l) => l.map((x) => (x.id === t.id ? { ...x, ...t } : x))))}
+              />
+              {sugestoes.tipoOs && (
+                <Sugestao oQue="tipo" atributo="tipo" nome={sugestoes.tipoOs.nome} vezes={sugestoes.tipoOs.vezes}
+                  escondida={!!tipoOsId} onUsar={() => setTipoOsId(sugestoes.tipoOs!.id)} />
+              )}
+            </FormField>
+            {/* O prazo da OS: é o que a central usa para dizer se está no prazo ou atrasada */}
+            <FormField label="Prazo para concluir" name="prazoExecucao" formato="data" dica="Opcional. Após esta data, a OS é sinalizada como atrasada. Se o tipo de OS tem prazo padrão, o campo já vem sugerido a partir do dia agendado — dá para ajustar."
+              hint={prazoSugerido && !prazoMexido ? `Sugerido pelo tipo de OS: ${diasDoTipo === 0 ? "no dia agendado" : `${diasDoTipo} dia${diasDoTipo === 1 ? "" : "s"} após o agendamento`}.` : undefined}>
+              <InputData aria-label="Prazo para concluir" value={form.prazoExecucao} onChange={(v) => { setPrazoMexido(true); setForm((f) => ({ ...f, prazoExecucao: v })); }} />
+              {prazoMexido && prazoSugerido && form.prazoExecucao !== prazoSugerido && (
+                <button type="button" onClick={() => setPrazoMexido(false)} className="text-xs font-medium text-acento hover:underline text-left" data-usar-prazo-sugerido>
+                  Usar o prazo do tipo de OS ({prazoSugerido.split("-").reverse().join("/")})
+                </button>
+              )}
+            </FormField>
+          </FormGrid>
+          <FormGrid>
             <FormField label="Prioridade" required>
               <Select value={form.prioridade} onChange={(e) => setForm((f) => ({ ...f, prioridade: e.target.value }))}>
                 {Object.entries(LABELS_PRIORIDADE).map(([v, l]) => (<option key={v} value={v}>{l}</option>))}
               </Select>
             </FormField>
-            {/* Data e hora da 1ª atividade (é ela que aparece no calendário) */}
-            <FormField label="Agendar para" name="agendarPara" valor={agendarPara} dica="Opcional. Data e hora da primeira atividade, exibidas na agenda. A hora já vem com a padrão da empresa."
-              hint={agendarPara ? undefined : "Sem data, a OS não aparece no app do colaborador."}>
-                <InputDataHora aria-label="Agendar para" value={agendarPara} horaPadrao={horaPadrao}
-                  onChange={setAgendarPara} onProblema={aoProblemaHora} />
-                {!agendarPara && (
-                  <button type="button" onClick={() => { const d = deLocalBR(`${chaveHojeBR()}T${horaPadrao}`); if (d) setAgendarPara(d.toISOString()); }}
-                    className="text-xs font-medium text-acento hover:underline text-left" data-agendar-hoje>
-                    Agendar para hoje
-                  </button>
-                )}
-              </FormField>
+            <MarcadoresOs osId={null} iniciais={marcadores} podeEditar podeCadastrar={podeEditarOs} onMudar={setMarcadores} />
           </FormGrid>
           {/* Só com contrato (é ele que promete prazo de atendimento) */}
           {form.contratoId && (
@@ -437,43 +511,48 @@ export default function NovaOrdemPage() {
           </FormSection>
         )}
 
+
+
+        <FormSection title="Descrição">
+          <FormField label="Descreva o serviço ou problema" required name="descricao" hint={textoContador(form.descricao, DESCRICAO_OS_MAX)}>
+            <Textarea value={form.descricao} onChange={(e) => setForm((f) => ({ ...f, descricao: e.target.value.slice(0, DESCRICAO_OS_MAX) }))} rows={4} placeholder="Descreva o que precisa ser feito…" />
+          </FormField>
+          <FormField label="Observações">
+            <Textarea value={form.observacoes} onChange={(e) => setForm((f) => ({ ...f, observacoes: e.target.value }))} rows={2} placeholder="Informações adicionais…" />
+          </FormField>
+        </FormSection>
+
+        {podeEditarOs && (
+          <FormSection title={arquivos.length ? `Anexos (${arquivos.length})` : "Anexos"}>
+            <AnexosNovaOs arquivos={arquivos} onChange={setArquivos} travado={salvando || !!criada} />
+          </FormSection>
+        )}
+        </div>
+
+        <div className="min-w-0 space-y-6" data-atividades-nova-os>
         {/* Lote 8: garantia do serviço anterior, do equipamento e das peças, antes de escolher quem executa */}
         <AvisoGarantiaNovaOs consulta={garantia} emGarantia={emGarantia && (garantiaVigente || garantiaCortesia)} onEmGarantia={setEmGarantia}
           motivoCortesia={motivoCortesia} onMotivoCortesia={setMotivoCortesia}
           onUsarTecnico={execDoServico ? () => { setExecucao(execDoServico); setFaltaExecutor(false); } : null} />
 
-        <FormSection title="Quem executa">
-          <FormGrid>
-            <FormField label="Tipo de OS" dica="Filtra os colaboradores pela competência no tipo de serviço.">
-              {/* UX-8 (Y3): tipo novo nasce aqui mesmo, sem abandonar a OS */}
-              <SelectCadastroRapido
-                value={tipoOsId} onChange={setTipoOsId}
-                opcoes={tiposOs.filter((t) => t.ativo !== false).map((t) => ({ value: t.id, label: t.nome }))}
-                entidade={TIPO_OS.entidade} placeholder="Sem tipo definido"
-                campos={TIPO_OS.campos} campoBusca="nome" permissao={TIPO_OS.permissao} linkCadastroCompleto={TIPO_OS.link}
-                criar={async (v) => {
-                  const t = await TIPO_OS.criar(v);
-                  setTiposOs((l) => [...l, { id: t.id, nome: t.nome, ativo: true }]);
-                  return { value: t.id, label: t.nome };
-                }}
-                edicao={TIPO_OS.edicao(tiposOs, (t) => setTiposOs((l) => l.map((x) => (x.id === t.id ? { ...x, ...t } : x))))}
-              />
-              {sugestoes.tipoOs && (
-                <Sugestao oQue="tipo" atributo="tipo" nome={sugestoes.tipoOs.nome} vezes={sugestoes.tipoOs.vezes}
-                  escondida={!!tipoOsId} onUsar={() => setTipoOsId(sugestoes.tipoOs!.id)} />
-              )}
-            </FormField>
-            {/* O prazo da OS: é o que a central usa para dizer se está no prazo ou atrasada */}
-            <FormField label="Prazo para concluir" name="prazoExecucao" formato="data" dica="Opcional. Após esta data, a OS é sinalizada como atrasada. Se o tipo de OS tem prazo padrão, o campo já vem sugerido a partir do dia agendado — dá para ajustar."
-              hint={prazoSugerido && !prazoMexido ? `Sugerido pelo tipo de OS: ${diasDoTipo === 0 ? "no dia agendado" : `${diasDoTipo} dia${diasDoTipo === 1 ? "" : "s"} após o agendamento`}.` : undefined}>
-              <InputData aria-label="Prazo para concluir" value={form.prazoExecucao} onChange={(v) => { setPrazoMexido(true); setForm((f) => ({ ...f, prazoExecucao: v })); }} />
-              {prazoMexido && prazoSugerido && form.prazoExecucao !== prazoSugerido && (
-                <button type="button" onClick={() => setPrazoMexido(false)} className="text-xs font-medium text-acento hover:underline text-left" data-usar-prazo-sugerido>
-                  Usar o prazo do tipo de OS ({prazoSugerido.split("-").reverse().join("/")})
-                </button>
-              )}
-            </FormField>
-          </FormGrid>
+        <FormSection title={`Atividades (${outras.length + 1}/${MAX_ATIVIDADES_ABERTURA})`}>
+          <div className="rounded-lg border border-surface-border p-4 space-y-4" data-visita-nova="1" role="group" aria-label="Atividade 1">
+            <p className="text-sm font-semibold text-ink">Atividade 1</p>
+            {/* Data e hora da 1ª atividade (é ela que aparece no calendário) */}
+            <FormField label="Agendar para" name="agendarPara" valor={agendarPara} dica="Data e hora da primeira atividade, exibidas na agenda. Já vem para hoje; dá para trocar ou deixar sem data."
+              hint={agendarPara ? undefined : "Sem data, a OS não aparece no app do colaborador."}>
+                <InputDataHora aria-label="Agendar para" value={agendarPara} horaPadrao={horaPadrao}
+                  onChange={mudarAgenda} onProblema={aoProblemaHora} />
+                {agendarPara && (
+                  <button type="button" onClick={() => mudarAgenda("")} className="text-xs font-medium text-acento hover:underline text-left" data-sem-data>Deixar sem data</button>
+                )}
+                {!agendarPara && (
+                  <button type="button" onClick={() => mudarAgenda(agendaDeHoje(new Date(), horaPadrao))}
+                    className="text-xs font-medium text-acento hover:underline text-left" data-agendar-hoje>
+                    Agendar para hoje
+                  </button>
+                )}
+              </FormField>
           {/* O valor muda com as pessoas, o tipo de OS e a competência habilitada pelo atalho: qualquer troca tira o erro
               do campo (QA-36) */}
           <FormField label="Equipe ou colaboradores" required name="execucao"
@@ -484,21 +563,25 @@ export default function NovaOrdemPage() {
                 escondida={temExecutor(execucao)} onUsar={() => { setExecucao(execSugerido); setFaltaExecutor(false); }} />
             )}
           </FormField>
+            <DetalhesDaVisita valor={detalhes} onChange={(d) => setDetalhes((x) => ({ ...x, ...d }))} classificacoes={classificacoes} />
+          </div>
+          {outras.map((v, i) => (
+            <CartaoVisita key={v.chave} numero={i + 2} visita={v} tipoOsId={tipoOsId} opcoes={opcoesExecucao} horaPadrao={horaPadrao} classificacoes={classificacoes}
+              onChange={(m) => mudarOutra(v.chave, m)} onExcluir={() => setOutras((l) => l.filter((x) => x.chave !== v.chave))} />
+          ))}
+          {outras.length + 1 < MAX_ATIVIDADES_ABERTURA && (
+            <Button type="button" variant="secondary" onClick={() => setOutras((l) => [...l, visitaNova(proximaChave.current++)])} data-nova-atividade>
+              <Plus className="w-4 h-4" aria-hidden /> Nova atividade
+            </Button>
+          )}
         </FormSection>
-
-        <FormSection title="Descrição">
-          <FormField label="Descreva o serviço ou problema" required name="descricao">
-            <Textarea value={form.descricao} onChange={(e) => setForm((f) => ({ ...f, descricao: e.target.value }))} rows={4} placeholder="Descreva o que precisa ser feito…" />
-          </FormField>
-          <FormField label="Observações">
-            <Textarea value={form.observacoes} onChange={(e) => setForm((f) => ({ ...f, observacoes: e.target.value }))} rows={2} placeholder="Informações adicionais…" />
-          </FormField>
-        </FormSection>
+        </div>
+        </div>
 
         <RodapeTelaCheia>
           <div className="flex items-center justify-end gap-3" data-rodape-os="tela-cheia">
             <SairDaTela aoSairFora={() => router.back()} />
-            <Button loading={salvando} onClick={salvar}>Abrir ordem de serviço</Button>
+            <Button loading={salvando || envio.enviando} onClick={salvar}>{criada ? "Ver ordem de serviço" : "Abrir ordem de serviço"}</Button>
           </div>
         </RodapeTelaCheia>
       </div>

@@ -79,7 +79,7 @@ describe("o portão do middleware: a regra estrutural", () => {
     const soAcao = itensDoMenu.filter((i) => i.somenteAcao);
     expect(soAcao.map((i) => i.href).sort()).toEqual([
       "/admissoes", "/documentacao-equipe", "/estoque/devolucao", "/estoque/separacao",
-      "/ordens/cumprimento",
+      "/ordens/cumprimento", "/relatorios",
     ]);
     for (const i of soAcao) {
       // ou fica fora do portão, ou o portão é do PRÓPRIO módulo da ação e ele não tem "visualizar"
