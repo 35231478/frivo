@@ -70,7 +70,7 @@ export function ExcluirContagem({ id, numero }: { id: string; numero: string }) 
     try {
       const res = await fetch(`/api/estoque/contagens/${id}`, { method: "DELETE" });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(j.erro ?? "Não foi possível excluir.", "erro"); return; }
+      if (!res.ok) { toast(j.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
       toast("Contagem excluída.");
       router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }

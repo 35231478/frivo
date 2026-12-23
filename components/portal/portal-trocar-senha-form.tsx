@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, Eye, EyeOff, Loader2 } from "lucide-react";
 import { SENHA_MINIMA, problemaSenha } from "@/lib/acesso/senha";
+import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
 import { API_TROCA_PORTAL, ROTA_INICIO_PORTAL } from "@/lib/portal/senha-provisoria";
 import { RequisitosSenha } from "@/components/auth/requisitos-senha";
 import { FormField } from "@/components/ui/form-field";
@@ -40,7 +41,7 @@ export function PortalTrocarSenhaForm({ nome, email }: { nome: string; email: st
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { erros.erroDaApi(d, "Não foi possível trocar a senha."); return; }
       window.location.assign(ROTA_INICIO_PORTAL);
-    } catch { erros.definirGeral("Erro de conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
+    } catch { erros.definirGeral(MSG_SEM_CONEXAO); erros.focar(); } finally { setSalvando(false); }
   }
 
   const cls = "min-h-[44px]";

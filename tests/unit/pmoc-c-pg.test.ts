@@ -251,6 +251,33 @@ describe.skipIf(!URL_PG)("PMOC PR C (PostgreSQL real)", () => {
     });
   });
 
+  describe("fiscalização — o registro do mês no portal", () => {
+    it("planosDoPortal traz os meses do relatório; a rota abre o PDF do mês do plano do cliente e recusa o resto", async () => {
+      const { planosDoPortal } = await import("@/lib/pmoc-portal-server");
+      const p1 = (await planosDoPortal("e1", "c1", { verOS: false, locais: null }, AGORA)).find((p) => p.id === "p1")!;
+      expect(p1.meses).toEqual(["2027-03", "2027-02", "2027-01"]);
+      expect(p1.rtContato).toBeNull();
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(AGORA); // a rota usa o relógio: o mês de março de 2027 é o atual
+      try {
+        comoContato("c1");
+        const r = await rota("portal/pmocs/[id]/relatorio-mensal", "GET", { id: "p1" }, undefined, "?mes=2027-02");
+        expect([r.status, r.res.headers.get("content-type")]).toEqual([200, "application/pdf"]);
+        expect(Buffer.from(await r.res.arrayBuffer()).subarray(0, 5).toString()).toBe("%PDF-");
+        for (const mes of ["2027-04", "2026-12", "x", ""]) expect((await rota("portal/pmocs/[id]/relatorio-mensal", "GET", { id: "p1" }, undefined, `?mes=${mes}`)).status, mes).toBe(400);
+        for (const id of ["pRascunho", "pInativo", "pDelta"]) expect((await rota("portal/pmocs/[id]/relatorio-mensal", "GET", { id }, undefined, "?mes=2027-02")).status, id).toBe(404);
+        comoContato("c2");
+        expect((await rota("portal/pmocs/[id]/relatorio-mensal", "GET", { id: "p1" }, undefined, "?mes=2027-02")).status).toBe(404);
+        comoContato("c1", { verOS: true, verDocumentos: false });
+        expect((await rota("portal/pmocs/[id]/relatorio-mensal", "GET", { id: "p1" }, undefined, "?mes=2027-02")).status).toBe(403);
+        sessao.portal = null;
+        expect((await rota("portal/pmocs/[id]/relatorio-mensal", "GET", { id: "p1" }, undefined, "?mes=2027-02")).status).toBe(401);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   describe("C2 — o QR do equipamento", () => {
     it("coberto pelo plano em vigor: até quando, o RT e o registro, a última e a próxima DO PLANO para o equipamento", async () => {
       const { pmocDoEquipamento } = await import("@/lib/pmoc-qr-server");

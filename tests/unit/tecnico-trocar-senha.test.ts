@@ -223,7 +223,7 @@ describe("app do técnico › Perfil › Meus dados › Segurança (o único lug
     responder = () => Promise.reject(new TypeError("Failed to fetch"));
     await abrirSeguranca("offline");
     await preencher(SENHA_ANTIGA, "Nova-senha9", "Nova-senha9"); await enviar();
-    expect(erro()).toBe("Erro de conexão.");
+    expect(erro()).toBe("Sem conexão. Tente de novo.");
     expect(campos().map((c) => c.value)).toEqual([SENHA_ANTIGA, "Nova-senha9", "Nova-senha9"]);
     expect(botoes("Trocar senha").at(-1)!.disabled).toBe(false); // dá para tentar de novo quando o sinal voltar
   });

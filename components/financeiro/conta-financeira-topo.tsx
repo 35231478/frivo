@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Archive, ChevronDown, FileText, FileUp, Pencil, Settings2, Wallet } from "lucide-react";
+import { Archive, BarChart3, ChevronDown, FileText, FileUp, Pencil, Settings2, Wallet } from "lucide-react";
 import { formatarMoeda } from "@/lib/utils";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
@@ -39,8 +39,8 @@ export interface ContaFinanceiraTopoProps {
  * O topo do detalhe da conta (docs/fluxo-extrato/proposta.md, Parte 6), como no Conta Azul: o título "Contas
  * financeiras / (nome)", o seletor de conta, Ações da conta ▾ (Editar conta e integração, Editar saldo inicial da
  * conta, Importar extrato (.OFX), Configurar conciliação, Ver lançamentos arquivados e, na conta que emite boleto,
- * Configurar boletos), o mês, a última importação, o Saldo atual no Frivo e o Valor pendente de conciliação. A Análise
- * por categorias entra com a parte dela (F7).
+ * Configurar boletos), Análise por categorias (a do Fluxo de caixa, já nesta conta e neste mês), o mês, a última
+ * importação, o Saldo atual no Frivo e o Valor pendente de conciliação.
  */
 const brDia = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
 
@@ -63,6 +63,13 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
     router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
   }
   const [editando, setEditando] = useState<null | "conta" | "saldo">(null);
+  // O mesmo período da tela (mes, ref, de/ate) e esta conta
+  const hrefAnalise = (() => {
+    const q = new URLSearchParams();
+    for (const k of ["periodo", "mes", "ref", "de", "ate"]) { const v = sp.get(k); if (v) q.set(k, v); }
+    q.set("contas", conta.id);
+    return `/financeiro/fluxo-caixa/categorias?${q.toString()}`;
+  })();
 
   function trocarConta(id: string) {
     const sp = new URLSearchParams(window.location.search);
@@ -114,6 +121,10 @@ export function ContaFinanceiraTopo({ conta, contas, periodo, podeEditar, hoje, 
                 )}
               </MenuAcoes>
             )}
+            {/* Como no Conta Azul: ao lado de Ações da conta; abre a análise do Fluxo de caixa filtrada nesta conta e no mês */}
+            <Link href={hrefAnalise} className={`${botao} h-10`} data-analise-categorias>
+              <BarChart3 className="w-4 h-4" aria-hidden /> Análise por categorias
+            </Link>
           </div>
           <BarraPeriodo periodo={periodo} navegar={navegar} somenteMes rotulo="Mês" />
         </div>

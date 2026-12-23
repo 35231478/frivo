@@ -58,7 +58,7 @@ export function ProximaManutencao({ clienteId, podeGerenciar }: { clienteId: str
     });
     if (!ok) return;
     const resp = await fetch(`/api/clientes/${clienteId}/retornos/${r.id}`, { method: "DELETE" });
-    if (!resp.ok) { toast((await resp.json().catch(() => ({}))).erro ?? "Não foi possível excluir.", "erro"); return; }
+    if (!resp.ok) { toast((await resp.json().catch(() => ({}))).erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
     toast("Retorno excluído.");
     void carregar();
   }
@@ -168,7 +168,7 @@ function FormularioRetorno({ clienteId, opcoes, atual, onFechar, onSalvo }: {
         method: atual ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErros(j.campos ?? {}); setErro(j.campos ? null : (j.erro ?? "Não foi possível salvar.")); return; }
+      if (!r.ok) { setErros(j.campos ?? {}); setErro(j.campos ? null : (j.erro ?? "Não foi possível salvar. Tente de novo.")); return; }
       toast(atual ? "Retorno salvo." : "Retorno combinado.");
       onSalvo();
     } catch {

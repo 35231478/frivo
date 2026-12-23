@@ -5,6 +5,7 @@ import { Send } from "lucide-react";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { FormField } from "@/components/ui/form-field";
 import { Textarea } from "@/components/ui/textarea";
+import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 
 interface Unidade { id: string; nome: string }
@@ -35,7 +36,7 @@ export function ReclamacaoForm({ unidades, equipamentos, inicial }: { unidades: 
       });
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao registrar a reclamação."); return; }
       setEnviada(true);
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setEnviando(false); }
+    } catch { erros.definirGeral(MSG_SEM_CONEXAO); erros.focar(); } finally { setEnviando(false); }
   }
 
   if (enviada) {

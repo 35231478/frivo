@@ -130,10 +130,10 @@ export function GerarDocumento({
         body: JSON.stringify(dados),
       });
       const json = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(json?.erro ?? "Não foi possível concluir."); return null; }
+      if (!r.ok) { setErro(json?.erro ?? "Não foi possível concluir. Tente de novo."); return null; }
       return json;
     } catch {
-      setErro("Erro de conexão. Tente novamente.");
+      setErro("Sem conexão. Tente de novo.");
       return null;
     } finally {
       setOcupado(false);

@@ -19,7 +19,7 @@ export { DURACAO_PADRAO_MIN, PASSO_MIN };
 
 /** As recusas do mover (a da OS fechada é a mesma do arrastar da Agenda) */
 export const MSG_OS_FECHADA = "Não é possível reagendar OS concluída ou cancelada.";
-export const MSG_JA_COMECOU = "Esta atividade já começou: não dá para mover. Abra a OS para ajustar.";
+export const MSG_JA_COMECOU = "Atividade já iniciada não muda de horário aqui. Abra a OS para ajustar.";
 export const MSG_SEM_TECNICO = "Solte a atividade na linha de um técnico.";
 
 /** O eixo padrão (horas cheias) */

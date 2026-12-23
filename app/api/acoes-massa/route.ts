@@ -1,3 +1,4 @@
+import { comLoteDePush } from "@/lib/push/eventos";
 import { MSG_MODULO_DESLIGADO, moduloDaPermissao, permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { NextRequest, NextResponse } from "next/server";
@@ -13,6 +14,7 @@ import type { ResultadoItem } from "@/lib/acoes-massa/regras";
 import { chaveHojeBR } from "@/lib/fuso";
 import { camposParaAplicar } from "@/lib/nfse/aplicar-fiscal";
 import { prepararDefinirCategoria } from "@/lib/acoes-massa/categoria-produtos";
+import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
 /**
  * Ações em massa — endpoint ÚNICO (a tela não faz uma chamada por registro).
@@ -59,7 +61,7 @@ export async function POST(req: NextRequest) {
   const permissoes = user.permissoes as Permissoes;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Requisição inválida", detalhes: parsed.error.flatten() }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Pedido inválido. Atualize a página e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
   const { entidade, acao, motivo, lote } = parsed.data;
   const empresaId = user.empresaId;
   const quem = { usuarioId: user.id, usuario: user.name ?? user.email, empresaId };
@@ -80,6 +82,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ erro: "Sem permissão para exportar (precisa ver a lista e de “Relatórios › Exportar”)" }, { status: 403 });
     const linhas = await linhasExportacao(entidade, ids, empresaId); // só registros da empresa da sessão
     registrar({ ...quem, entidade, acao, total: ids.length, exportados: linhas.length - 1 });
+    await registrarExportacao(user, `Lista selecionada (${entidade})`, { linhas: linhas.length - 1, formato: "csv" });
     return new NextResponse(gerarCsvExportacao(linhas), {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
@@ -127,7 +130,8 @@ export async function POST(req: NextRequest) {
   const resultados: ItemResultado[] = [];
 
   // Um por vez (regras com contadores, como o número do QR, e para não esgotar o banco)
-  for (const itemId of ids) {
+  // Os avisos aos técnicos saem juntos no fim: 50 OS canceladas de uma vez são um resumo por pessoa, e não 50 avisos
+  await comLoteDePush(async () => { for (const itemId of ids) {
     const rotulo = nomes.get(itemId) ?? itemId;
     if (Date.now() - inicio > PRAZO_MS) {
       resultados.push({ id: itemId, rotulo, ok: false, codigo: "nao_processado", motivo: "Não processado: tempo esgotado. Selecione de novo e repita." });
@@ -150,7 +154,7 @@ export async function POST(req: NextRequest) {
     resultados.push(r.ok
       ? { id: itemId, rotulo, ok: true, detalhe: r.detalhe, ...(r.dados?.qrcodeId ? { qrcodeId: r.dados.qrcodeId as string } : {}) }
       : { id: itemId, rotulo, ok: false, codigo: r.codigo, motivo: r.motivo });
-  }
+  } });
 
   const feitas = resultados.filter((r) => r.ok).length;
   registrar({

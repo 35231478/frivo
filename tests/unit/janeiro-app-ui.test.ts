@@ -111,7 +111,7 @@ describe("login depois de a sessão do app vencer", () => {
     expect(t).toContain('const cls = "min-h-[44px] text-base";');
     expect(t).toContain("<Input type={mostrar ? \"text\" : \"password\"} value={atual}");
     const p = lerArq("app/(auth)/login/page.tsx");
-    expect(p).toContain("Painel de gestão e app do técnico");
+    expect(p).toContain("Painel de gestão e app do colaborador");
     expect(p).not.toContain("Acesse o painel de gestão");
   });
 });

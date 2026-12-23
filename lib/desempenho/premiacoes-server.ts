@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import type { premiacaoSchema } from "./regras";
 import { ErroDesempenho, type Ator } from "./erros";
 import { garantirDesempenho } from "./servidor";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 export const MSG_PREMIACAO_NAO_ENCONTRADA = "Premiação não encontrada.";
 
@@ -55,8 +56,10 @@ export async function atualizarPremiacao(ator: Ator, id: string, d: z.infer<type
 }
 
 export async function excluirPremiacao(ator: Ator, id: string) {
+  const era = await prisma.desempenhoPremiacao.findFirst({ where: { id, empresaId: ator.empresaId }, select: { titulo: true, competencia: true } });
   const { count } = await prisma.desempenhoPremiacao.deleteMany({ where: { id, empresaId: ator.empresaId } });
   if (!count) throw new ErroDesempenho(MSG_PREMIACAO_NAO_ENCONTRADA, 404);
+  await registrarTrilha({ empresaId: ator.empresaId, usuarioId: ator.usuarioId, grupo: "COMISSAO", acao: "Excluiu a premiação", nome: era?.titulo, mudancas: era ? [`Mês: ${era.competencia.split("-").reverse().join("/")}`] : [] });
   return { ok: true };
 }
 

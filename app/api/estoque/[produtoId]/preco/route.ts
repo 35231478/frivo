@@ -5,6 +5,8 @@ import { custosMedios } from "@/lib/estoque/custo";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { arred2, margemSobreVenda, markupSobreCusto, precoPorMargem, precoVendaSchema } from "@/lib/estoque/preco";
+import { registrarPrecos } from "@/lib/auditoria/trilha-server";
+import { mudou } from "@/lib/auditoria/trilha";
 
 type Params = { params: Promise<{ produtoId: string }> };
 
@@ -24,7 +26,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const parsed = precoVendaSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos." }, { status: 400 });
 
-  const produto = await prisma.produto.findFirst({ where: { id: produtoId, empresaId }, select: { id: true } });
+  const produto = await prisma.produto.findFirst({ where: { id: produtoId, empresaId }, select: { id: true, nome: true, valorPadrao: true } });
   if (!produto) return NextResponse.json({ erro: "Produto não encontrado" }, { status: 404 });
 
   const d = parsed.data;
@@ -32,6 +34,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (preco == null || !(preco > 0)) return NextResponse.json({ erro: "Não foi possível calcular o preço com essa margem." }, { status: 400 });
   const margemVenda = d.modo === "margem" ? arred2(d.margem) : null;
   await prisma.produto.update({ where: { id: produtoId, empresaId }, data: { valorPadrao: preco, margemVenda } });
+  const m = mudou("Valor padrão", produto.valorPadrao, preco, "moeda");
+  if (m) await registrarPrecos({ empresaId, usuarioId: guard.session.user!.id, acao: "Alterou o preço", itens: [{ itemId: produtoId, mudancas: [m, "Pelo estoque"] }] });
 
   // Custo, margem e markup voltam só para quem pode ver custo de compra (lib/estoque/custo-acesso); a tela usa só o preço
   const u = guard.session.user!;

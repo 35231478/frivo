@@ -3,6 +3,8 @@
  * Tudo filtrado pela empresa da sessão: id de outra empresa não entra (nem na prévia).
  */
 import { prisma } from "@/lib/prisma";
+import { registrarPrecos, type PrecoMudado } from "@/lib/auditoria/trilha-server";
+import { mudou } from "@/lib/auditoria/trilha";
 import { itensDoReajuste, precoReajustado, textoDoReajuste, type DadosReajuste, type ItemReajuste, type TipoReajuste } from "@/lib/produtos/reajuste";
 
 export class ErroReajuste extends Error {
@@ -79,12 +81,16 @@ export async function desfazerReajuste(empresaId: string, usuarioId: string, rea
     const preco = new Map(atuais.map((p) => [p.id, numero(p.valorPadrao)]));
     let voltaram = 0;
     let mantidos = 0;
+    const naTrilha: PrecoMudado[] = [];
     for (const i of itens) {
       if (!preco.has(i.produtoId) || preco.get(i.produtoId) !== i.depois) { mantidos++; continue; }
       await tx.produto.update({ where: { id: i.produtoId }, data: { valorPadrao: i.antes } });
       voltaram++;
+      naTrilha.push({ itemId: i.produtoId, mudancas: [mudou("Valor padrão", i.depois, i.antes, "moeda") ?? ""] });
     }
     await tx.produtoReajustePreco.update({ where: { id: reg.id }, data: { desfeitoEm: new Date(), desfeitoPorId: usuarioId } });
+    // O reajuste em si já está em `itens`, que a ficha lê; o desfazer só fica aqui, item por item
+    await registrarPrecos({ empresaId, usuarioId, acao: "Desfez o reajuste de preço", itens: naTrilha }, tx);
     return { voltaram, mantidos };
   });
 }

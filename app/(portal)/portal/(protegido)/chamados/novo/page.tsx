@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { partesNovas } from "@/lib/publico/local";
 import { redirect } from "next/navigation";
+import { armazenamentoLigado } from "@/lib/arquivos/armazenamento";
 import { prisma } from "@/lib/prisma";
 import { requirePortalSession, escopoDasOs, locaisDoPortal } from "@/lib/portal-server";
 import { locaisDoContato } from "@/lib/portal/escopo-local";
@@ -28,7 +29,7 @@ export default async function NovoChamadoPage({ searchParams }: { searchParams: 
   const [unidades, equipamentos, tipos, pendencias, obrigatorio, motivos] = await Promise.all([
     locaisDoPortal(user, { soAtivos: true }),
     // Loja de Módulos: Equipamentos desligado = o chamado abre sem escolher equipamento (o servidor também ignora)
-    !(await temModulo(user.empresaId, "equipamentos")) ? Promise.resolve([]) : prisma.equipamento.findMany({ where: { empresaId: user.empresaId, ativo: true, unidade: { clienteId: user.clienteId, ...(meusLocais ? { id: { in: meusLocais } } : {}) } }, select: { id: true, nome: true, marca: true, modelo: true, tipo: true, capacidade: true, setor: true, localizacao: true, unidadeId: true, tipoEquipamento: { select: { nome: true } } }, orderBy: [{ nome: "asc" }, { marca: "asc" }] }),
+    !(await temModulo(user.empresaId, "equipamentos")) ? Promise.resolve([]) : prisma.equipamento.findMany({ where: { empresaId: user.empresaId, ativo: true, unidade: { clienteId: user.clienteId, ativo: true, ...(meusLocais ? { id: { in: meusLocais } } : {}) } }, select: { id: true, nome: true, marca: true, modelo: true, tipo: true, capacidade: true, setor: true, localizacao: true, unidadeId: true, tipoEquipamento: { select: { nome: true } } }, orderBy: [{ nome: "asc" }, { marca: "asc" }] }),
     // Rodada 2 (B+C): os tipos na ordem da empresa (a lista padrão nasce na 1ª leitura de quem não tem nenhum) e os motivos
     tiposProblemaDaEmpresa(user.empresaId),
     // PC-03: só as confirmações que o contato pode ver e fazer (quem só abre chamados, as do que abriu)
@@ -60,6 +61,7 @@ export default async function NovoChamadoPage({ searchParams }: { searchParams: 
         tiposProblema={tipos}
         motivos={motivos}
         prazos={prazos}
+        aceitaVideo={await armazenamentoLigado()}
       />
     </div>
   );

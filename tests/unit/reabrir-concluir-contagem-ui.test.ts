@@ -34,8 +34,11 @@ const equip = (id: string, titulo: string, ambiente: string | null, setor: strin
   id, titulo, descricao: "Split", fabricante: "LG", tag: null, numeroSerie: null, local: ambiente, unidade: "Matriz", ativo: true,
   tipo: { id: "te1", nome: "Split Hi-Wall" }, garantiaAte: null, marca: "LG", capacidade: "12000", setor, ambiente,
 });
-type Eq = { id: string; titulo: string; ambiente: string | null; setor: string | null; respostas?: Record<string, unknown> };
+type Eq = { id: string; titulo: string; ambiente: string | null; setor: string | null; respostas?: Record<string, unknown>; aFazer?: boolean };
+/** O tipo de OS da atividade (null = sem tipo, como antes) */
+let tipoOsTeste: Record<string, unknown> | null = null;
 const vinculo = (e: Eq) => {
+  if (e.aFazer) return { vinculoId: `v-${e.id}`, feito: false, observacao: null, equipamento: equip(e.id, e.titulo, e.ambiente, e.setor), itens: ITENS, respostas: {}, fotos: [], formulario: null, faltas: vazio, completo: false };
   const respostas = (e.respostas ?? { i1: r({ status: "OK" }), i2: r({ status: "OK" }) }) as Record<string, { status: string | null }>;
   const fotos = Object.entries(respostas).filter(([, x]) => x.status === "ATENCAO").map(([itemId]) => ({ id: `f-${e.id}-${itemId}`, clientId: null, itemId, momento: null }));
   return {
@@ -44,10 +47,10 @@ const vinculo = (e: Eq) => {
   };
 };
 const execucao = (eqs: Eq[]) => ({
-  atividade: { id: "aA", titulo: "Preventiva", status: "EM_ANDAMENTO", tipoOs: null }, os: { id: "osA", numero: "OS-1", status: "ABERTA", clienteId: "c1", unidadeId: "un1" },
+  atividade: { id: "aA", titulo: "Preventiva", status: "EM_ANDAMENTO", tipoOs: tipoOsTeste }, os: { id: "osA", numero: "OS-1", status: "ABERTA", clienteId: "c1", unidadeId: "un1" },
   bloqueada: false, adicionais: [], avisos: {}, materiais: [], comentarios: [],
   equipamentos: eqs.map(vinculo),
-  conclusao: { ok: true, semEquipamento: false, pendencias: [], atendidos: eqs.length, naoAtendidos: 0, mensagem: null, dispensa: null },
+  conclusao: { ok: true, semEquipamento: false, pendencias: [], atendidos: eqs.filter((e) => !e.aFazer).length, naoAtendidos: 0, mensagem: null, dispensa: null },
 });
 const retrato = (eqs: Eq[], cartaoExtra: object = {}, naUnidade: Eq[] = eqs): RetratoAtividade => ({
   cartao: {
@@ -69,6 +72,7 @@ const fetchApp = vi.fn(async () => { throw new TypeError("Failed to fetch"); });
 let root: Root | null = null; let caixa: HTMLDivElement | null = null; let banco: BancoTecnico; let motor: MotorSync;
 beforeAll(async () => { await Promise.all([import("@/components/tecnico/contexto"), import("@/components/tecnico/execucao")]); }, 120_000);
 beforeEach(async () => {
+  tipoOsTeste = null;
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(MEIO_DIA);
   (globalThis as any).indexedDB = new IDBFactory();
   sessionStorage.clear(); localStorage.clear();
@@ -92,7 +96,7 @@ const botao = () => $<HTMLButtonElement>("[data-confirmar-conclusao]")!;
 const concluidas = async () => (await banco.fila()).filter((o) => o.tipo === "concluir").map((o: any) => o.dados);
 const USUARIO = { id: "uT", nome: "Técnico", email: "t@x.com", empresaNome: "Empresa", podeGravar: true };
 
-async function abrir(eqs: Eq[] = OS, cartaoExtra: object = {}, naUnidade: Eq[] = eqs, config = CONFIG_APP_PADRAO) {
+async function abrir(eqs: Eq[] = OS, cartaoExtra: object = {}, naUnidade: Eq[] = eqs, config = CONFIG_APP_PADRAO, op: { antes?: boolean } = {}) {
   await banco.guardarRetrato(retrato(eqs, cartaoExtra, naUnidade), Date.now());
   const { ProvedorTecnico, useVista } = await import("@/components/tecnico/contexto");
   const { VistaOs } = await import("@/components/tecnico/execucao");
@@ -104,11 +108,13 @@ async function abrir(eqs: Eq[] = OS, cartaoExtra: object = {}, naUnidade: Eq[] =
   await esperar();
   if (!$("[data-concluir-atividade]")) await clicar($("[data-mais-acoes]"));
   await clicar($("[data-concluir-atividade]"));
+  if (op.antes) { await esperarAte(() => !!$("[data-antes-de-concluir]"), "Antes de concluir"); return; }
   await esperarAte(() => !!area(), "Concluir aberto");
 }
 
+import { TIPOS_OS_PADRAO } from "@/lib/empresa/padroes";
 import {
-  motivoSegundaConfirmacao, pedeTodosOsAparelhos, registradosNaVisita, resumoDaVisita, semRegistroNoLocal, textoRegistrados, textoResumoDaVisita,
+  avisaNaoAtendidosDoTipo, motivoSegundaConfirmacao, pedeTodosOsAparelhos, registradosNaVisita, resumoDaVisita, semRegistroNoLocal, textoRegistrados, textoResumoDaVisita,
 } from "@/lib/tecnico/conferir-conclusao";
 
 describe("item 4: regras puras da segunda confirmação", () => {
@@ -216,5 +222,61 @@ describe("app de campo, item 1: o resumo e o local sem registro", () => {
     expect(texto($("[data-motivo-segunda-confirmacao]"))).toBe("6 equipamentos deste local estão sem registro nesta visita.");
     await clicar(botao());
     expect(await concluidas()).toHaveLength(1);
+  });
+});
+
+describe("menos toques (decisão do Edione, 22/12): a pergunta só no tipo com 'Avisar equipamentos não atendidos'", () => {
+  it("regra do tipo: a escolha vale; sem escolha, avisa quando o tipo exige equipamento; sem tipo, avisa", () => {
+    expect(avisaNaoAtendidosDoTipo({ avisarNaoAtendidos: false, exigeEquipamento: true })).toBe(false);
+    expect(avisaNaoAtendidosDoTipo({ avisarNaoAtendidos: true, exigeEquipamento: false })).toBe(true);
+    expect(avisaNaoAtendidosDoTipo({ avisarNaoAtendidos: null, exigeEquipamento: true })).toBe(true);
+    expect(avisaNaoAtendidosDoTipo({ avisarNaoAtendidos: null, exigeEquipamento: false })).toBe(false);
+    expect(avisaNaoAtendidosDoTipo(null)).toBe(true);
+    // a mesma regra para o nome que for: o nome do tipo não decide nada
+    expect(avisaNaoAtendidosDoTipo({ nome: "Manutenção preventiva", avisarNaoAtendidos: false } as never)).toBe(false);
+    expect(motivoSegundaConfirmacao({ avisar: false, registrados: 1, previsto: 6, semRegistro: 5, textos: ["todos os aparelhos"] })).toBeNull();
+    expect(motivoSegundaConfirmacao({ avisar: true, registrados: 1, semRegistro: 5 })).toBe("5 equipamentos deste local estão sem registro nesta visita.");
+  });
+
+  it("cadastro do Tipo de OS (escritório): 'Avisar equipamentos não atendidos' com Padrão, Avisar e Não avisar", async () => {
+    const { CADASTROS } = await import("@/lib/cadastros/registro");
+    const def = CADASTROS["tipos-os"];
+    const campo = def.campos.find((c) => c.key === "avisarNaoAtendidos")!;
+    expect(campo.label).toBe("Avisar equipamentos não atendidos");
+    expect(campo.opcoes!.map((o) => o.label)).toEqual(["Padrão", "Avisar", "Não avisar"]);
+    expect((def.schemaEditar as any).parse({ avisarNaoAtendidos: "false" })).toEqual({ avisarNaoAtendidos: false });
+    expect((def.schemaEditar as any).parse({ avisarNaoAtendidos: "true" })).toEqual({ avisarNaoAtendidos: true });
+    expect((def.schemaEditar as any).parse({ avisarNaoAtendidos: "" })).toEqual({ avisarNaoAtendidos: null });
+    expect((def.schemaCriar as any).parse({ nome: "Novo" }).avisarNaoAtendidos).toBeNull();
+    expect((def.schemaEditar as any).safeParse({ avisarNaoAtendidos: "talvez" }).success).toBe(false);
+  });
+
+  it("os tipos padrão da empresa nova: ligado na preventiva e no PMOC (os que exigem equipamento), desligado no conserto", () => {
+    expect(TIPOS_OS_PADRAO.every((t) => t.avisarNaoAtendidos === t.exigeEquipamento)).toBe(true);
+    expect(TIPOS_OS_PADRAO.filter((t) => t.avisarNaoAtendidos).length).toBe(2);
+  });
+
+  it("conserto (tipo com 'Não avisar'): o local tem 6 sem registro e a OS prevê 6; conclui no primeiro toque", async () => {
+    tipoOsTeste = { id: "tC", nome: "Conserto", cor: "#3b82f6", avisarNaoAtendidos: false };
+    await abrir(UM, { equipamentosPrevistos: 6, descricao: "Ver todos os aparelhos" }, [...UM, ...SEIS]);
+    await clicar(botao());
+    expect($("[data-segunda-confirmacao]")).toBeNull();
+    expect(await concluidas()).toHaveLength(1);
+  });
+
+  it("preventiva (tipo com 'Avisar'): o mesmo caso pergunta antes de concluir", async () => {
+    tipoOsTeste = { id: "tP", nome: "Qualquer nome", cor: "#3b82f6", avisarNaoAtendidos: true };
+    await abrir(UM, {}, [...UM, ...SEIS]);
+    await clicar(botao());
+    expect(await concluidas()).toEqual([]);
+    expect(texto($("[data-motivo-segunda-confirmacao]"))).toBe("6 equipamentos deste local estão sem registro nesta visita.");
+  });
+
+  it("conserto com vários equipamentos já na OS e um sem atender: a folha 'Antes de concluir' avisa (qualquer tipo)", async () => {
+    tipoOsTeste = { id: "tC", nome: "Conserto", cor: "#3b82f6", avisarNaoAtendidos: false };
+    await abrir([...OS, { id: "e3", titulo: "Split 3", ambiente: "Sala 103", setor: "Bloco A", aFazer: true }], {}, undefined, CONFIG_APP_PADRAO, { antes: true });
+    expect($("[data-ficam-nao-atendidos]")).toBeTruthy();
+    expect(texto($("[data-antes-de-concluir]"))).toContain("Split 3");
+    expect(await concluidas()).toEqual([]);
   });
 });

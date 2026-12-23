@@ -192,6 +192,22 @@ describe.skipIf(!URL_PG)("A1: antes e depois automático pelo app (PostgreSQL re
     expect(porEq).toEqual({ eq1: null, eq2: gravado });
   });
 
+  it("menos toques (22/12): o Desfazer do início automático volta a sem início; o próximo início grava a hora dele", async () => {
+    comoTecnico();
+    const t1 = new Date(Date.now() - 6 * 60_000).toISOString();
+    expect((await sync([limpeza("aA", "eq1", t1)]))[0]).toMatchObject({ ok: true });
+    expect(await iniciada("aA", "eq1")).not.toBeNull();
+    const [d] = await sync([{ ...limpeza("aA", "eq1", new Date().toISOString()), dados: { desfazer: true } }]);
+    expect(d).toMatchObject({ ok: true, status: 200, dados: { limpezaIniciadaEm: null } });
+    expect(await iniciada("aA", "eq1")).toBeNull();
+    const t2 = new Date(Date.now() - 60_000).toISOString();
+    await sync([limpeza("aA", "eq1", t2)]);
+    expect(Math.abs((await iniciada("aA", "eq1"))!.getTime() - Date.parse(t2))).toBeLessThan(2_000);
+    // volta como estava para os testes seguintes
+    await sync([{ ...limpeza("aA", "eq1", new Date().toISOString()), dados: { desfazer: true } }]);
+    expect(await iniciada("aA", "eq1")).toBeNull();
+  });
+
   it("recusada não trava a atividade; concluída: mudar o grupo entra (como a foto), 'Iniciar limpeza' não", async () => {
     comoTecnico();
     const res = await sync([

@@ -38,7 +38,7 @@ const COR_FREQ: Record<string, string> = {
 };
 
 /** Princípio 7: o que a tela mostra fica no ⓘ do título, não num parágrafo acima da lista. */
-const AJUDA = "Uma linha por contrato com manutenção prevista no mês escolhido. O progresso é das atividades da OS do mês. Atrasado é previsão vencida sem conclusão. A OS do mês vem do plano de manutenção (PMOC) ligado ao contrato.";
+const AJUDA = "Uma linha por contrato com manutenção prevista no mês, com o progresso das atividades da OS do plano. Atrasado é previsão vencida sem conclusão.";
 
 /**
  * `deRelatorios`: aberto pela página Relatórios (`?voltar=relatorios`): a seta volta para ela, e a troca de mês guarda a

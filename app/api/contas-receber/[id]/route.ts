@@ -10,7 +10,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { vencimentoOriginalAoTrocar } from "@/lib/financeiro/vencimento-original";
 import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
-import { contaReceberUpdateSchema } from "@/lib/validations";
+import { contaReceberUpdateSchema, diaQueExiste } from "@/lib/validations";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import {
@@ -30,6 +30,8 @@ import { aplicarNasProximas, cancelarProximas, type MudancasDaOcorrencia } from 
  * regra; editar leva a mesma mudança, menos as datas, e cancelar cancela as próximas).
  */
 const schemaEdicao = contaReceberUpdateSchema.extend({ rateio: rateioSchema.optional().nullable(), alcance: z.enum(ALCANCES).optional() });
+const MSG_VALOR_E_BAIXA = "Salve primeiro o novo valor da conta e depois informe o recebimento.";
+const MSG_DATA_RECEBIMENTO = "Data do recebimento inválida.";
 const MSG_STATUS_PELA_ACAO = "Para marcar como perda, reabrir, renegociar ou parcelar, use a ação da conta.";
 const textoRateio = (ls: readonly LinhaRateio[]) => (temRateio(ls) ? rotuloCategorias(ls.length) : "sem rateio");
 
@@ -80,6 +82,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const d = parsed.data;
   // D-14: a baixa não tem data futura (como no Informar recebimento)
   if (d.status === "RECEBIDO" && baixaFutura(d.dataRecebimento)) return erroNoCampo("dataRecebimento", msgBaixaFutura("Data do recebimento"));
+  // Caçada do financeiro FI-5: "2026-02-30" virava 02/03 calado na baixa pela edição (o Informar recebimento já recusava)
+  if (d.dataRecebimento && !diaQueExiste(d.dataRecebimento)) return erroNoCampo("dataRecebimento", MSG_DATA_RECEBIMENTO);
   // Conciliada com o extrato do banco: só a descrição (e os anexos, pela rota deles), como no Conta Azul
   const travadaConciliada = motivoEdicaoConciliada(await contaConciliada(empresaId, "receber", id), d);
   if (travadaConciliada) return NextResponse.json({ erro: travadaConciliada }, { status: 409 });
@@ -101,6 +105,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const m = motivoNaoCancelar(regra);
     if (m) return NextResponse.json({ erro: m }, { status: 409 });
     if (!d.motivoCancelamento || d.motivoCancelamento.length < 3) return NextResponse.json({ erro: "Informe o motivo do cancelamento." }, { status: 400 });
+  }
+  // Caçada do financeiro FI-4: a baixa registra o saldo de ANTES; com o valor trocado no mesmo PUT a conta ficava
+  // "Recebido" com saldo (R$ 1.000 recebido numa conta que passou a R$ 1.500). Primeiro o valor, depois a baixa
+  if (d.status === "RECEBIDO" && mudaStatus && d.valor !== undefined && Number(d.valor) !== Number(existente.valor)) {
+    return NextResponse.json({ erro: MSG_VALOR_E_BAIXA }, { status: 409 });
   }
   // Valor e vencimento travados (recebida/cancelada, boleto emitido, nota fiscal emitida)
   const travas = travasDaConta(regra);

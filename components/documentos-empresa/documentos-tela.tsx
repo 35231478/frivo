@@ -56,7 +56,7 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
     setErroLista(null);
     const r = await fetch(`/api/documentos-empresa${anteriores ? "?anteriores=1" : ""}`).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
-    if (!r) { setDados(null); setErroLista("Erro de conexão: os documentos não foram carregados."); return; }
+    if (!r) { setDados(null); setErroLista("Sem conexão: os documentos não foram carregados. Tente de novo."); return; }
     if (!r.ok || !Array.isArray(d?.documentos)) { setDados(null); setErroLista(d?.erro ?? "Não foi possível carregar os documentos."); return; }
     setDados(d);
   }, [anteriores]);
@@ -83,11 +83,24 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
     valores: { ...documentoVazio(d.tipo), nome: d.tipo === "OUTRO" ? d.nome : "", responsavelId: d.responsavelId ?? "", renovaId: d.id },
   });
 
+  // Vindo da habilitação da licitação: ?novo=TIPO abre o cadastro do tipo; ?renovar=ID, a renovação. Abre uma vez e
+  // tira o pedido da URL (voltar ou recarregar não reabre)
+  const pedidoUrl = sp.get("novo") ?? sp.get("renovar");
+  useEffect(() => {
+    if (!dados || !pedidoUrl) return;
+    const tipo = sp.get("novo");
+    const doc = sp.get("renovar") ? dados.documentos.find((d) => d.id === sp.get("renovar")) : null;
+    if (podeCriar && tipo && TIPOS_DOCUMENTO.some((t) => t.id === tipo)) novo(tipo);
+    else if (podeCriar && doc) renovar(doc);
+    navegar({ novo: null, renovar: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dados, pedidoUrl]);
+
   async function excluir(d: DocumentoLinha) {
     const ok = await confirmar({ titulo: "Excluir documento", mensagem: `Excluir "${d.nome}" e o arquivo dele? Esta ação não pode ser desfeita.`, confirmarTexto: "Excluir", perigo: true });
     if (!ok) return;
     const r = await fetch(`/api/documentos-empresa/${d.id}`, { method: "DELETE" }).catch(() => null);
-    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível excluir.", "erro"); return; }
+    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
     toast("Documento excluído."); await carregar();
   }
 
@@ -102,7 +115,7 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
     const r = await fetch("/api/documentos-empresa/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sites) }).catch(() => null);
     const d = await r?.json().catch(() => null);
     setSalvandoSites(false);
-    if (!r?.ok) { setErrosSites({ geral: d?.erro ?? "Não foi possível salvar.", ...(d?.campos ?? {}) }); return; }
+    if (!r?.ok) { setErrosSites({ geral: d?.erro ?? "Não foi possível salvar. Tente de novo.", ...(d?.campos ?? {}) }); return; }
     setSites(null); toast("Configuração salva."); await carregar();
   }
 
@@ -129,7 +142,7 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
       )}
 
       {erroLista !== null && <ErroAoCarregar mensagem={erroLista} onTentar={() => void carregar()} />}
-      {dados && !filtrados.length && <p className="text-sm text-ink-muted" data-sem-documentos>{texto ? "Nada encontrado." : "Nenhum documento cadastrado."}</p>}
+      {dados && !filtrados.length && <p className="text-sm text-ink-muted" data-sem-documentos>{texto ? "Nada encontrado." : "Nenhum documento cadastrado. Use Novo documento para incluir."}</p>}
 
       {GRUPOS_DOCUMENTO.map((g) => {
         const doGrupo = filtrados.filter((d) => d.grupo === g);

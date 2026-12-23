@@ -163,7 +163,7 @@ export function LaudosQualidadeAr({ unidadeId, unidadeNome, podeRegistrar, podeE
         <h3 className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">
           <Wind className="w-4 h-4 text-primary-600" aria-hidden /> Laudos da qualidade do ar
           {unidadeNome && <span className="font-normal text-ink-muted">· {unidadeNome}</span>}
-          <Dica rotulo="Sobre o laudo da qualidade do ar" texto="A análise da qualidade do ar do ambiente climatizado (RE ANVISA 09/2003), feita por laboratório. O laudo é do local: vale para todos os planos dele. O atual é o da coleta mais recente; ele aparece no plano, no portal do cliente e, perto da validade, no sino e nas Pendências (a antecedência fica em PMOC › Configurações)." />
+          <Dica rotulo="Sobre o laudo da qualidade do ar" texto="Análise da qualidade do ar feita por laboratório (RE ANVISA 09/2003); o laudo é do local e vale para todos os planos dele. Vale o da coleta mais recente, que avisa no sino perto da validade." />
         </h3>
         {podeRegistrar && (
           <Button type="button" variant="secondary" size="sm" onClick={() => setRegistrando(true)} data-registrar-laudo>

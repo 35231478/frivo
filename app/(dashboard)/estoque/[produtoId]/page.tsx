@@ -19,6 +19,7 @@ import { RecalcularSaldo } from "@/components/estoque/recalcular-saldo";
 import { SaldoQtd, SeloSituacao } from "@/components/estoque/situacao";
 import { PrecoVenda } from "@/components/estoque/preco-venda";
 import { ConteudoUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { HistoricoPreco } from "@/components/historico/historico-preco";
 import { Dica } from "@/components/ui/dica";
 
 export const metadata: Metadata = { title: "Extrato do estoque" };
@@ -103,6 +104,13 @@ export default async function ExtratoEstoquePage({ params, searchParams }: {
               margemVenda={extra?.margemVenda == null ? null : Number(extra.margemVenda)}
               podeEditar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)}
             />
+            {/* A mesma permissão da ficha do produto; remonta quando o preço muda, para já trazer a mudança */}
+            {pode(u.permissoes, "configuracoes", "visualizar", u.role) && (
+              <details className="mt-3 border-t border-surface-border pt-3">
+                <summary className="cursor-pointer text-sm font-medium text-primary-700">Histórico de preço</summary>
+                <HistoricoPreco key={String(extra?.valorPadrao)} entidade="produtos" id={p.id} semTitulo />
+              </details>
+            )}
           </div>
           <div className="card p-4" data-dados-fiscais>
             <p className="text-sm font-semibold text-ink flex items-center gap-2 mb-2"><FileText className="w-4 h-4 text-primary-600" /> Dados fiscais <Dica texto="Vêm do XML da nota de compra quando o produto é criado ou vinculado por ela." rotulo="Dados fiscais" /></p>

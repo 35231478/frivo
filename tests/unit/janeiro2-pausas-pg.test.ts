@@ -229,7 +229,7 @@ describe.skipIf(!URL_PG)("D1 — pausar / impedimento (PostgreSQL real)", () => 
   it("pausar só em andamento; concluir pausada fecha a pausa na hora da conclusão", async () => {
     comoTecnico();
     const [r0] = await sync([pausar("aE", { motivoId: motivo("Cliente ausente").id, motivo: "Cliente ausente" })]);
-    expect(r0).toMatchObject({ ok: false, status: 409, erro: "Só dá para pausar a atividade em andamento (toque em “Cheguei” antes)." });
+    expect(r0).toMatchObject({ ok: false, status: 409, erro: "Só a atividade em andamento pode ser pausada. Toque em “Cheguei” antes." });
     // aB está pausada (almoço): concluir sem retomar
     const [r1] = await sync([op("concluir", "aB", { dados: {} })]);
     expect(r1.ok).toBe(true);

@@ -163,7 +163,7 @@ export function GavetaPedido({ aberto, onFechar, alvo, pedidoId = null, onConclu
               </p>
             )}
             {liberando ? (
-              <FormField label="Motivo da liberação" hint="Fica no histórico, com o seu nome." error={tentou && !limparMotivo(motivo) ? MSG_MOTIVO : undefined}>
+              <FormField label="Motivo da liberação" hint="Fica no histórico, com o nome de quem liberou." error={tentou && !limparMotivo(motivo) ? MSG_MOTIVO : undefined}>
                 <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={300} data-motivo-liberacao placeholder="Ex.: atendimento emergencial autorizado pelo gerente do cliente" />
               </FormField>
             ) : (

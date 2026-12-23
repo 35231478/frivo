@@ -12,6 +12,8 @@ import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { JanelaClienteAprovou } from "@/components/orcamento/aprovacao-equipe";
+import { ReabrirVencido } from "@/components/orcamento/reabrir-vencido";
+import { mostraReabrir, pedeValidadeAoReabrir } from "@/lib/orcamentos/reabrir";
 import {
   AVISO_VENCIDO, MOTIVO_REABRA, ROTA_LISTA_ORCAMENTOS, ROTULO_ABA, comoReabrir, fecharPainelOrcamento, motivoSemCompartilhar, respostaPorFora,
   type AbaOrcamento, type ModoPainelOrcamento,
@@ -175,18 +177,21 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
     try {
       const r = await fetch(url, { ...init, headers: { "Content-Type": "application/json" } });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível concluir.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return; }
       toast(ok);
       router.refresh();
     } catch {
-      toast("Erro de conexão.", "erro");
+      toast("Sem conexão. Tente de novo.", "erro");
     } finally {
       setOcupado(false);
     }
   }
 
+  // Vencido: reabre já com a validade nova (janela própria, em vez da confirmação)
+  const [reabrindoVencido, setReabrindoVencido] = useState(false);
   async function aoReabrir() {
     if (reabrir.tipo === "nao") return;
+    if (pedeValidadeAoReabrir(topo.etapa)) { setReabrindoVencido(true); return; }
     const sim = await confirmar({
       titulo: "Reabrir o orçamento?",
       mensagem: reabrir.tipo === "reativar"
@@ -235,10 +240,13 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
       </div>
       <div className="ml-auto flex items-center gap-2 shrink-0">
         {ia}
-        <button type="button" onClick={aoReabrir} disabled={!podeReabrir || ocupado} title={motivoReabrir ?? "Voltar para rascunho para editar e enviar de novo"}
-          aria-label="Reabrir" className={cn(BOTAO, podeReabrir && "text-primary-700 border-primary-200 hover:bg-primary-50")} data-reabrir>
-          <RotateCcw className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Reabrir</span>
-        </button>
+        {mostraReabrir(topo.etapa) && (
+          <button type="button" onClick={aoReabrir} disabled={!podeReabrir || ocupado} title={motivoReabrir ?? "Voltar para rascunho para editar e enviar de novo"}
+            aria-label="Reabrir" className={cn(BOTAO, podeReabrir && "text-primary-700 border-primary-200 hover:bg-primary-50")} data-reabrir>
+            <RotateCcw className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Reabrir</span>
+          </button>
+        )}
+        <ReabrirVencido orcamentoId={topo.id} aberto={reabrindoVencido} onFechar={() => setReabrindoVencido(false)} onReaberto={() => router.refresh()} />
         <MenuAcoes rotulo="Mais ações" ocupado={ocupado} classeGatilho={BOTAO} dadosGatilho={{ "data-mais-acoes": "" }}
           gatilho={<><span aria-hidden>···</span> <span className="hidden sm:inline">Mais ações</span></>}>
           {(f) => (

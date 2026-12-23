@@ -127,7 +127,7 @@ export function EmitirNfeLote({ origens, aberto, onFechar, onConcluido }: {
       const d = await lerJson(res);
       if (!res.ok || !Array.isArray(d?.origens)) { setErro(d?.erro ?? "Não foi possível conferir as receitas."); setConferencia(null); return; }
       setConferencia(d);
-    } catch { setErro("Sem conexão. Tente novamente."); } finally { setConferindo(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setConferindo(false); }
   }, [chaves]);
 
   useEffect(() => {

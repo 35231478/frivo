@@ -228,7 +228,7 @@ describe("C7 — Tipos de equipamento › aba Formulários", () => {
     respostas["PUT /api/tipos-equipamento/te1/formularios/v1"] = "rede";
     const chave = $("button[title='Obrigatório para concluir a visita']");
     await clicar(chave);
-    expect(texto($("[data-erro-vinculos]"))).toContain("Erro de conexão");
+    expect(texto($("[data-erro-vinculos]"))).toContain("Sem conexão");
     expect(chave!.className).not.toContain("bg-success-50");
   });
 });

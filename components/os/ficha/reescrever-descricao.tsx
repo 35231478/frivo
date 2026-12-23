@@ -22,7 +22,7 @@ export function ReescreverDescricao({ osId, descricao, onAtualizado }: { osId: s
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.texto) { setErro(d.erro ?? "Não foi possível reescrever o texto."); return; }
       setSugestao(d.texto);
-    } catch { setErro("Erro de conexão."); } finally { setPedindo(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setPedindo(false); }
   }
 
   async function usar() {
@@ -34,7 +34,7 @@ export function ReescreverDescricao({ osId, descricao, onAtualizado }: { osId: s
       if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar a descrição."); return; }
       onAtualizado?.({ descricao: sugestao });
       setSugestao(null);
-    } catch { setErro("Erro de conexão."); } finally { setGravando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setGravando(false); }
   }
 
   return (

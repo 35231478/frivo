@@ -6,12 +6,20 @@ import { getPortalSession, type PortalSession } from "@/lib/auth-portal";
 import { ROTA_TROCA_PORTAL } from "@/lib/portal/senha-provisoria";
 import { acento, neutro } from "@/lib/ui/tokens";
 import { escopoDoLocal, locaisDoContato } from "@/lib/portal/escopo-local";
+import { modulosDoPortal } from "@/lib/portal/modulos-server";
 
-/** Garante uma sessão de portal; sem sessão, o login; com a troca de senha pendente, a tela de troca. */
+/** A página do portal desligado pela empresa (Loja de Módulos) */
+export const ROTA_PORTAL_INDISPONIVEL = "/portal/indisponivel";
+
+/**
+ * Garante uma sessão de portal; sem sessão, o login; com a troca de senha pendente, a tela de troca; com o portal
+ * desligado pela empresa, a página do portal indisponível (caçada P4-3: cada página confere, não só o layout).
+ */
 export async function requirePortalSession(): Promise<PortalSession> {
   const sessao = await getPortalSession({ comTroca: true });
   if (!sessao?.user) redirect("/portal/login");
   if (sessao.user.trocarSenha) redirect(ROTA_TROCA_PORTAL);
+  if (!(await modulosDoPortal(sessao.user.empresaId)).portal) redirect(ROTA_PORTAL_INDISPONIVEL);
   return sessao;
 }
 

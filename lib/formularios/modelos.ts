@@ -41,7 +41,7 @@ export const MODELOS_FORMULARIO: readonly ModeloFormulario[] = [
     campos: montar([
       ["TEXTO_LONGO", "Defeito relatado pelo cliente", OBR],
       ["FOTO", "Foto do defeito"],
-      ["SELECAO_UNICA", "Causa encontrada", { obrigatorio: true, opcoes: ["Elétrica", "Vazamento de gás", "Placa eletrônica", "Componente mecânico", "Dreno obstruído", "Instalação", "Outra"] }],
+      ["SELECAO_UNICA", "Causa encontrada", { obrigatorio: true, opcoes: ["Elétrica", "Vazamento de fluido refrigerante", "Placa eletrônica", "Componente mecânico", "Dreno obstruído", "Instalação", "Outra"] }],
       ["TEXTO_LONGO", "Diagnóstico e serviço realizado", OBR],
       ["TEXTO_LONGO", "Peças substituídas"],
       ["NUMERO", "Pressão de sucção após o reparo", num("psi")],

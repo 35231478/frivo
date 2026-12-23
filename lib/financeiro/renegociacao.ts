@@ -8,7 +8,7 @@
  * concedido — ficam em colunas próprias da conta nova e não inflam o faturamento (que continua sendo o
  * das cobranças originais). Desfazer: só enquanto nenhum dinheiro se mexeu nas cobranças novas.
  */
-import { MIN_PARCELAS, motivoPlanoInvalido, saldoDaConta, type ParcelaPlano } from "@/lib/financeiro/parcelas";
+import { diaValido, MIN_PARCELAS, motivoPlanoInvalido, saldoDaConta, type ParcelaPlano } from "@/lib/financeiro/parcelas";
 
 const cent = (v: number) => Math.round(v * 100);
 const reais = (c: number) => Math.round(c) / 100;
@@ -72,7 +72,8 @@ export function motivoEncargosInvalidos(saldo: number, e: Encargos): string | nu
 export function motivoPlanoRenegociacao(total: number, plano: ParcelaPlano[]): string | null {
   if (!plano.length) return "Informe o vencimento.";
   if (plano.length === 1) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(plano[0].vencimento ?? "")) return "Informe o vencimento.";
+    // Caçada do financeiro FI-7: o mesmo dia que existe do parcelamento (30/02 virava 02/03 na renegociação à vista)
+    if (!diaValido(plano[0].vencimento ?? "")) return "Informe o vencimento.";
     if (cent(plano[0].valor) !== cent(total)) return `O valor tem que ser o total da renegociação (${brl(total)}).`;
     return null;
   }
@@ -111,7 +112,7 @@ export interface CobrancaDaRenegociacao { numero: string; status: string; valorR
 export function motivoNaoDesfazer(r: { status: string }, cobrancas: CobrancaDaRenegociacao[]): string | null {
   if (r.status === "CANCELADO") return "Esta renegociação já foi desfeita.";
   for (const c of cobrancas) {
-    if (c.status === "RECEBIDO" || Number(c.valorRecebido ?? 0) > 0) return `Já entrou dinheiro em ${c.numero}: não dá para desfazer.`;
+    if (c.status === "RECEBIDO" || Number(c.valorRecebido ?? 0) > 0) return `Já entrou dinheiro em ${c.numero}: a renegociação não pode ser desfeita.`;
     if (c.boletoStatus === "EMITIDO") return `Boleto emitido em ${c.numero}: cancele o boleto antes.`;
     if (c.status === "PERDA") return `${c.numero} está em perda: reverta a perda antes.`;
     if (c.status === "RENEGOCIADO") return `${c.numero} foi renegociada de novo: desfaça aquela renegociação antes.`;

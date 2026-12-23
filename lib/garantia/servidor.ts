@@ -1,0 +1,154 @@
+/**
+ * GARANTIA E RETORNO — leitura no banco (lote 8). Sempre dentro da empresa da sessão.
+ * A regra (prazo, textos, quando pode marcar) está em lib/garantia/regras.ts.
+ */
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
+import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
+import { situacaoGarantia, type SituacaoGarantia } from "@/lib/equipamento-garantia";
+import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
+import { movimentosDasOs } from "@/lib/estoque/custo-os-server";
+import {
+  GARANTIA_SERVICO_DIAS_PADRAO, fimGarantiaPeca, fimGarantiaServico, motivoNaoMarcarGarantia, rotuloDaOsDe, situacaoDoFim,
+  type PecaEmGarantia, type ServicoAnterior,
+} from "./regras";
+
+export async function garantiaServicoDias(empresaId: string): Promise<number> {
+  const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { garantiaServicoDias: true } });
+  return cfg?.garantiaServicoDias ?? GARANTIA_SERVICO_DIAS_PADRAO;
+}
+
+export interface AlvoDaGarantia { equipamentoIds: string[]; unidadeId?: string | null }
+
+/**
+ * O último serviço CONCLUÍDO antes de `referencia` no mesmo equipamento (o da OS ou o atendido numa atividade
+ * concluída). Sem equipamento: o último no mesmo local. A situação da garantia é a da data de referência (a abertura
+ * da OS nova): a OS aberta dentro do prazo continua "em garantia" depois que o prazo passa.
+ */
+export async function servicoAnterior(
+  empresaId: string, alvo: AlvoDaGarantia, opts: { referencia?: Date; excetoOsId?: string; dias?: number; osId?: string | null } = {},
+): Promise<ServicoAnterior | null> {
+  const referencia = opts.referencia ?? new Date();
+  const ids = [...new Set(alvo.equipamentoIds.filter(Boolean))];
+  if (!opts.osId && !ids.length && !alvo.unidadeId) return null;
+  const base: Prisma.OrdemServicoWhereInput = {
+    empresaId, status: "CONCLUIDA", dataConclusao: { not: null, lte: referencia },
+    ...(opts.excetoOsId && { id: { not: opts.excetoOsId } }),
+  };
+  // `osId`: a OS original já gravada na OS de garantia (não procura outra)
+  const where: Prisma.OrdemServicoWhereInput = opts.osId ? { empresaId, id: opts.osId } : ids.length
+    ? { ...base, OR: [{ equipamentoId: { in: ids } }, { atividades: { some: { status: "CONCLUIDA", equipamentos: { some: { equipamentoId: { in: ids } } } } } }] }
+    : { ...base, unidadeId: alvo.unidadeId! };
+  const os = await prisma.ordemServico.findFirst({
+    where, orderBy: [{ dataConclusao: "desc" }, { id: "desc" }],
+    select: {
+      id: true, numero: true, chamadoNumero: true, dataConclusao: true, equipamentoId: true,
+      equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true } },
+      atividades: {
+        where: { status: "CONCLUIDA" },
+        select: { ...SELECT_QUEM_CONTA, equipamentos: { select: { equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true } } } } },
+      },
+      materiaisCampo: {
+        where: { doCliente: false, produto: { garantiaFabricanteMeses: { gt: 0 } } },
+        select: { descricao: true, produto: { select: { nome: true, garantiaFabricanteMeses: true } } },
+      },
+    },
+  });
+  if (!os?.dataConclusao) return null;
+
+  const dias = opts.dias ?? (await garantiaServicoDias(empresaId));
+  const fim = fimGarantiaServico(os.dataConclusao, dias);
+  const tecnicoIds = [...new Set(os.atividades.flatMap((a) => quemConta(a)))];
+  const nomes = tecnicoIds.length
+    ? new Map((await prisma.tecnico.findMany({ where: { id: { in: tecnicoIds }, empresaId }, select: { id: true, nome: true } })).map((t) => [t.id, t.nome]))
+    : new Map<string, string>();
+  // O equipamento em comum (quando a busca foi por equipamento)
+  const equipamentos = [os.equipamento, ...os.atividades.flatMap((a) => a.equipamentos.map((e) => e.equipamento))].filter((e): e is NonNullable<typeof e> => !!e);
+  const emComum = equipamentos.find((e) => ids.includes(e.id)) ?? null;
+  const pecas = new Map<string, PecaEmGarantia>();
+  for (const m of os.materiaisCampo) {
+    const meses = m.produto?.garantiaFabricanteMeses ?? 0;
+    if (meses <= 0) continue;
+    const nome = m.produto?.nome ?? m.descricao;
+    const fimPeca = fimGarantiaPeca(os.dataConclusao, meses);
+    pecas.set(nome, { nome, fim: fimPeca.toISOString(), situacao: situacaoDoFim(fimPeca, referencia) });
+  }
+  return {
+    osId: os.id, rotulo: rotuloDaOsDe(os), concluidaEm: os.dataConclusao.toISOString(), fim: fim.toISOString(),
+    situacao: situacaoDoFim(fim, referencia), porLocal: !ids.length,
+    equipamento: emComum ? rotuloDoEquipamento(emComum) : null,
+    tecnicos: tecnicoIds.filter((id) => nomes.has(id)).map((id) => ({ id, nome: nomes.get(id)! })),
+    pecas: [...pecas.values()],
+  };
+}
+
+/** A garantia do fabricante dos equipamentos (a mesma situação da ficha do equipamento: vigente, vencendo, vencida). */
+export async function garantiaDosEquipamentos(empresaId: string, equipamentoIds: string[], hoje: Date = new Date()) {
+  const ids = [...new Set(equipamentoIds.filter(Boolean))];
+  if (!ids.length) return [];
+  const [lista, prazos] = await Promise.all([
+    prisma.equipamento.findMany({ where: { id: { in: ids }, empresaId, garantiaAte: { not: null } }, select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true, garantiaAte: true } }),
+    prazosAvisoDaEmpresa(empresaId),
+  ]);
+  return lista
+    .map((e) => ({ id: e.id, rotulo: rotuloDoEquipamento(e), fim: e.garantiaAte!.toISOString(), situacao: situacaoGarantia(e.garantiaAte, hoje, prazos.garantiaEquipamento) as SituacaoGarantia }))
+    .sort((a, b) => a.rotulo.localeCompare(b.rotulo, "pt-BR"));
+}
+
+/** Os equipamentos da OS: o da OS e os das atividades não canceladas. */
+export async function equipamentosDaOs(empresaId: string, osId: string): Promise<string[]> {
+  const os = await prisma.ordemServico.findFirst({
+    where: { id: osId, empresaId },
+    select: { equipamentoId: true, atividades: { where: { status: { not: "CANCELADA" } }, select: { equipamentos: { select: { equipamentoId: true } } } } },
+  });
+  if (!os) return [];
+  return [...new Set([os.equipamentoId, ...os.atividades.flatMap((a) => a.equipamentos.map((e) => e.equipamentoId))].filter((x): x is string => !!x))];
+}
+
+/**
+ * O CUSTO da OS de garantia: as peças que saíram do estoque para a OS, pelo custo de compra da data (a mesma regra da
+ * margem, lib/estoque/custo-os), e as despesas de campo aprovadas. Mão de obra não entra: não há custo por hora do técnico.
+ */
+export async function custoDaGarantia(empresaId: string, osId: string): Promise<{ materiais: number; despesas: number; total: number }> {
+  const [movimentos, despesas] = await Promise.all([
+    movimentosDasOs(prisma, empresaId, { osIds: [osId] }),
+    prisma.despesaCampo.aggregate({ where: { empresaId, ordemServicoId: osId, status: "APROVADA" }, _sum: { valor: true } }),
+  ]);
+  const arred = (v: number) => Math.round(v * 100) / 100;
+  // O valor já vem positivo na saída e negativo no estorno
+  const materiais = arred(movimentos.reduce((t, m) => t + (m.valor ?? 0), 0));
+  const desp = arred(Number(despesas._sum.valor ?? 0));
+  return { materiais, despesas: desp, total: arred(materiais + desp) };
+}
+
+export interface GarantiaNaOs {
+  emGarantia: boolean;
+  /** Na OS de garantia, a OS original gravada; nas outras, o último serviço no mesmo equipamento ou local */
+  servico: ServicoAnterior | null;
+  equipamentos: { id: string; rotulo: string; fim: string; situacao: SituacaoGarantia }[];
+  /** Só na OS de garantia e para quem vê custo */
+  custo: { materiais: number; despesas: number; total: number } | null;
+  /** Por que não dá para marcar como garantia (null = dá) */
+  motivoNaoMarcar: string | null;
+}
+
+/** O que o topo da OS mostra de garantia (lote 8). Tolerante: quem chama segura o erro e a OS abre sem o selo. */
+export async function garantiaNaOs(
+  empresaId: string,
+  os: { id: string; status: string; criadoEm: Date; unidadeId: string | null; emGarantia: boolean; garantiaDeOsId: string | null },
+  opts: { verCusto: boolean; temFatura: boolean },
+): Promise<GarantiaNaOs> {
+  const equipamentoIds = await equipamentosDaOs(empresaId, os.id);
+  const [servico, equipamentos, custo] = await Promise.all([
+    os.emGarantia && os.garantiaDeOsId
+      ? servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId }, { referencia: os.criadoEm, osId: os.garantiaDeOsId })
+      : servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId }, { referencia: os.criadoEm, excetoOsId: os.id }),
+    garantiaDosEquipamentos(empresaId, equipamentoIds),
+    os.emGarantia && opts.verCusto ? custoDaGarantia(empresaId, os.id) : null,
+  ]);
+  return {
+    emGarantia: os.emGarantia, servico, equipamentos, custo,
+    motivoNaoMarcar: os.emGarantia ? null : motivoNaoMarcarGarantia({ servico, temFatura: opts.temFatura, cancelada: os.status === "CANCELADA" }),
+  };
+}

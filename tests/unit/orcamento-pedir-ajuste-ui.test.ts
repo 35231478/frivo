@@ -93,7 +93,7 @@ describe("Pedir ajuste no link do orçamento", () => {
     await clicar($("[data-confirmar-ajuste]"));
     expect($("[role=alert]")?.textContent).toContain("Orçamento vencido: a validade terminou.");
     expect(nav.refresh).not.toHaveBeenCalled();
-    await clicar([...document.querySelectorAll("[data-form-ajuste] button")].find((b) => b.textContent === "voltar") ?? null);
+    await clicar([...document.querySelectorAll("[data-form-ajuste] button")].find((b) => b.textContent === "Voltar") ?? null);
     expect($("[data-abrir-ajuste]")).not.toBeNull();
   });
 });
