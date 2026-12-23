@@ -8,6 +8,10 @@ Frivo são do banco de demonstração (Polar Climatização), em 1440 e 390, e f
 Exceções do Edione: a Agenda fica como está. Contratos, estoque, compras e financeiro seguem o Conta Azul. O que só o
 Frivo tem (climatização, PMOC, QR) continua, encaixado no desenho. Nada de cor, logo ou marca do Field.
 
+**Lista viva das diferenças:** `docs/os-field/diferencas-field.csv`, uma linha numerada por diferença, com o peso (muda o
+trabalho, incomoda ou detalhe) e a situação (corrigir, em PR, ou fica por decisão do Edione). As tabelas deste documento
+são o histórico dos lotes já feitos. Primeira volta em 23/12, sobre a master com o Pacote I e o 35231478/frivo#1450.
+
 Gravidade: **alta** quando muda o que o usuário consegue fazer ou onde acha as coisas; **média** quando a tela fica
 visivelmente diferente; **baixa** quando é detalhe.
 
@@ -292,4 +296,5 @@ seguinte.
 17. **Central de notificações** e uma notificação aberta.
 18. **Relatórios**: a página inicial e os relatórios do operacional.
 19. **Telas com erro e carregando**: qualquer uma (sem internet, por exemplo).
-20. **No celular (390)**: a lista de OS, a OS aberta e as Atividades abertas no navegador do telefone.
+20. **Nome da coluna** de situação na lista de OS (Status ou Situação) e os avisos que aparecem depois de salvar.
+21. **No celular (390)**: a lista de OS, a OS aberta e as Atividades abertas no navegador do telefone.
