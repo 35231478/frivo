@@ -1,0 +1,114 @@
+// @vitest-environment happy-dom
+/**
+ * PMOC do zero (telas): escolher os equipamentos por busca, por local ou todos; cadastrar o levantamento em quantidade
+ * sem sair da proposta; publicar todos os planos com a ART informada uma vez; e o link de assinatura.
+ */
+import { createElement, useState } from "react";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const h = vi.hoisted(() => ({ refresh: vi.fn(), pode: vi.fn(() => true), confirmar: vi.fn(async () => true), toast: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: h.refresh, push: vi.fn() }) }));
+vi.mock("@/components/providers/permissoes-provider", () => ({ usePermissoes: () => ({ pode: h.pode }) }));
+vi.mock("@/components/ui/avisos", () => ({ confirmar: h.confirmar, toast: h.toast }));
+vi.mock("@/components/arts/campo-art", () => ({
+  CampoArt: ({ onChange }: any) => createElement("button", { type: "button", "data-escolher-art": true, onClick: () => onChange("art1", "ART-1") }, "ART"),
+}));
+
+import { EquipamentosCobertos } from "@/components/orcamento/equipamentos-cobertos";
+import { PublicarEAssinar } from "@/components/pmoc/publicar-e-assinar";
+import type { LocalDoContrato } from "@/lib/pmoc-do-contrato";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+let raiz: Root, caixa: HTMLDivElement;
+beforeEach(() => { caixa = document.createElement("div"); document.body.appendChild(caixa); raiz = createRoot(caixa); vi.clearAllMocks(); h.pode.mockReturnValue(true); h.confirmar.mockResolvedValue(true); });
+afterEach(async () => { await act(async () => raiz.unmount()); caixa.remove(); vi.unstubAllGlobals(); });
+const el = (s: string) => document.querySelector(s) as HTMLElement | null;
+const clicar = (s: string | Element) => act(async () => { (typeof s === "string" ? el(s)! : (s as HTMLElement)).click(); await new Promise((r) => setTimeout(r, 0)); });
+const digitar = (s: string, v: string) => act(async () => {
+  const i = el(s) as HTMLInputElement;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(i, v);
+  i.dispatchEvent(new Event("input", { bubbles: true }));
+});
+
+describe("EquipamentosCobertos", () => {
+  const lista = Array.from({ length: 40 }, (_, i) => ({ id: `q${i}`, rotulo: `Split ${i}`, localId: i < 20 ? "u1" : "u2", local: i < 20 ? "Sede" : "Anexo", detalhe: `Sala ${i}` }));
+  let ids: string[] = [];
+  function Tela({ equipamentos = lista }: { equipamentos?: typeof lista }) {
+    const [s, setS] = useState<string[]>([]);
+    ids = s;
+    return createElement(EquipamentosCobertos, { clienteId: "c1", equipamentos, locais: [{ id: "u1", nome: "Sede" }, { id: "u2", nome: "Anexo" }], selecionados: s, onChange: setS, onCadastrados: vi.fn() });
+  }
+
+  it("lista grande abre recolhida por local; marca o local, a busca e todos, com a contagem", async () => {
+    await act(async () => raiz.render(createElement(Tela)));
+    expect(document.querySelectorAll("label").length).toBe(0);
+    await clicar("[data-grupo-local=Anexo] [data-marcar-local]");
+    expect(ids).toHaveLength(20);
+    expect(el("[data-contagem-cobertos]")!.textContent).toBe("20 de 40");
+    await digitar("[data-busca-equipamento]", "sede sala 12");
+    expect(document.querySelectorAll("label").length).toBe(1);
+    await clicar("[data-marcar-todos]");
+    expect(ids).toHaveLength(21);
+    await digitar("[data-busca-equipamento]", "");
+    await clicar("[data-marcar-todos]");
+    expect(ids).toHaveLength(40);
+    await clicar("[data-marcar-todos]");
+    expect(ids).toHaveLength(0);
+  });
+
+  it("sem equipamento, o levantamento entra em quantidade e já fica marcado", async () => {
+    const f = vi.fn(async (url: string, o?: any) => (url.includes("em-quantidade")
+      ? { ok: true, json: async () => ({ ids: Array.from({ length: JSON.parse(o.body).quantidade }, (_, i) => `n${i}`) }) } : { ok: true, json: async () => [] }));
+    vi.stubGlobal("fetch", f);
+    await act(async () => raiz.render(createElement(Tela, { equipamentos: [] })));
+    await clicar("[data-adicionar-equipamentos]");
+    await clicar("[data-lote-adicionar]");
+    expect(f.mock.calls.filter(([u]) => u.includes("em-quantidade"))).toHaveLength(0); // faltam local, marca e modelo
+    await act(async () => { const s = el("[data-lote-local]") as HTMLSelectElement; s.value = "u1"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+    await digitar("[data-lote-marca]", "LG"); await digitar("[data-lote-modelo]", "S4"); await digitar("[data-lote-quantidade]", "20");
+    await act(async () => { el("[data-lote-adicionar]")!.click(); el("[data-lote-adicionar]")!.click(); await new Promise((r) => setTimeout(r, 0)); });
+    expect(f.mock.calls.filter(([u]) => u.includes("em-quantidade"))).toHaveLength(1); // o duplo clique não duplica
+    expect(ids).toHaveLength(20);
+    expect(el("[data-equipamentos-em-quantidade]")).toBeNull();
+  });
+
+  it("sem permissão de cadastrar equipamento, o botão não aparece", async () => {
+    h.pode.mockReturnValue(false);
+    await act(async () => raiz.render(createElement(Tela)));
+    expect(el("[data-adicionar-equipamentos]")).toBeNull();
+  });
+});
+
+describe("PublicarEAssinar", () => {
+  const rascunho = (id: string, falta: string[]): LocalDoContrato => ({ unidadeId: id, nome: id, plano: { id, nome: `PMOC ${id}`, status: "RASCUNHO", falta } });
+  const tela = (locais: LocalDoContrato[]) => act(async () => raiz.render(createElement(PublicarEAssinar, { contratoId: "k", clienteId: "c1", locais })));
+
+  it("pede a ART uma vez, publica todos e mostra o motivo do que não passou", async () => {
+    const f = vi.fn(async (url: string) => (url.includes("/b/") ? { ok: false, json: async () => ({ erro: "Equipamento em outro plano." }) } : { ok: true, json: async () => ({ osGeradas: 12 }) }));
+    vi.stubGlobal("fetch", f);
+    await tela([rascunho("a", ["número da ART"]), rascunho("b", ["número da ART"])]);
+    expect(el("[data-publicar-todos]")!.textContent).toContain("Publicar os 2 planos");
+    await clicar("[data-publicar-todos]");
+    expect([el("[data-erro-publicar]")!.textContent, f.mock.calls.length]).toEqual(["Informe a ART para publicar.", 0]);
+    await clicar("[data-escolher-art]");
+    await clicar("[data-publicar-todos]");
+    expect(f.mock.calls.map(([u]) => u)).toEqual(["/api/pmocs/do-contrato/completar", "/api/pmocs/a/publicar", "/api/pmocs/b/publicar"]);
+    expect(el("[data-falhas-publicar]")!.textContent).toBe("PMOC b: Equipamento em outro plano.");
+    expect(h.toast).toHaveBeenCalledWith("1 plano publicado, 12 OS geradas.");
+    expect(h.refresh).toHaveBeenCalled();
+  });
+
+  it("publicados sem assinatura: copia o link do contrato; tudo assinado: o bloco some", async () => {
+    const escrever = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { clipboard: { writeText: escrever } });
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ url: "https://x/relatorio/pmoc-assinatura/t" }) })));
+    const p = (situacao: "SEM" | "ASSINADO"): LocalDoContrato => ({ unidadeId: "u", nome: "U", plano: { id: "p", nome: "P", status: "PUBLICADO", falta: [], assinatura: { situacao, nome: "Ana", em: "2026-12-22T15:00:00Z" } } });
+    await tela([p("SEM")]);
+    await clicar("[data-assinatura-link]");
+    expect(escrever).toHaveBeenCalledWith("https://x/relatorio/pmoc-assinatura/t");
+    await tela([p("ASSINADO")]);
+    expect(el("[data-publicar-e-assinar]")).toBeNull();
+  });
+});

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { FileBadge, Plus } from "lucide-react";
 import { dataBR, dataISO, efeitoDoContrato, LABELS_STATUS_PMOC, situacaoPmoc } from "@/lib/pmoc";
-import { planosQueTerminamAntes } from "@/lib/pmoc-do-contrato";
+import { planosQueTerminamAntes, type LocalDoContrato } from "@/lib/pmoc-do-contrato";
+import { PublicarEAssinar } from "@/components/pmoc/publicar-e-assinar";
 import { Dica } from "@/components/ui/dica";
 import { CriarPlanosDosLocais } from "@/components/pmoc/criar-planos-dos-locais";
 
@@ -39,11 +40,13 @@ export function PlanosDoContrato({ planos }: { planos: PlanoDoContrato[] }) {
  * do contrato renovado com o plano da vigência anterior, que para de gerar OS no fim dele.
  * `contratoStatus` (D4): suspenso pausa os planos publicados, cancelado/encerrado os encerra; reativado, voltam.
  */
-export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga = false, locaisSemPlano = null, contratoFim = null, contratoStatus = null }: {
+export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga = false, locaisSemPlano = null, contratoFim = null, contratoStatus = null, publicar = null }: {
   planos: PlanoDoContrato[]; novoHref: string | null; recorrenciaAntiga?: boolean;
   locaisSemPlano?: { contratoId: string; nomes: string[] } | null;
   contratoFim?: string | null;
   contratoStatus?: string | null;
+  /** PMOC › Editar: publicar todos os rascunhos e pedir a assinatura do cliente (o mesmo bloco da proposta) */
+  publicar?: { contratoId: string; clienteId: string; locais: LocalDoContrato[] } | null;
 }) {
   const contrato = contratoStatus ? { status: contratoStatus } : null;
   const efeito = planos.length ? efeitoDoContrato(contrato) : null;
@@ -85,6 +88,7 @@ export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga
           })}
         </ul>
       )}
+      {publicar && <PublicarEAssinar {...publicar} />}
       {locaisSemPlano && locaisSemPlano.nomes.length > 0 && <CriarPlanosDosLocais contratoId={locaisSemPlano.contratoId} nomes={locaisSemPlano.nomes} />}
       {novoHref && (
         <Link href={novoHref} data-novo-plano

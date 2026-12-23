@@ -418,12 +418,16 @@ export function linhasAssinaturaRt(m: Pick<ModeloDocumento, "rt" | "art">): stri
   ];
 }
 
-function assinaturas(d: Desenho, m: ModeloDocumento) {
+/** O desenho da assinatura do cliente (PNG), já embutido no documento */
+type ComAssinatura = Desenho & { assinaturaCliente?: PDFImage | null };
+
+function assinaturas(d: ComAssinatura, m: ModeloDocumento) {
   const largura = (d.util - 40) / 2;
   const rt = linhasAssinaturaRt(m);
   const cliente = m.identificacao[0]?.campos[0]?.valor ?? "";
   // O nome comprido desce de linha: numa assinatura ele não pode sair cortado
-  const nomeRt = d.linhas(rt[0], largura, 9.5, d.negrito), nomeCliente = cliente ? d.linhas(cliente, largura, 8.5) : [];
+  const nomeRt = d.linhas(rt[0], largura, 9.5, d.negrito);
+  const nomeCliente = [...(cliente ? [cliente] : []), ...(m.assinaturaCliente?.linhas ?? [])].flatMap((l) => d.linhas(l, largura, 8.5));
   const demaisRt = rt.slice(1).flatMap((l) => d.linhas(l, largura, 8.5));
   const altura = 20 + Math.max((nomeRt.length - 1) * 12 + demaisRt.length * 12, nomeCliente.length * 12);
   d.garantir(Math.max(120, 34 + altura));
@@ -434,6 +438,11 @@ function assinaturas(d: Desenho, m: ModeloDocumento) {
     nome.forEach((l, i) => d.escrever(l, x, d.y + 6 + i * 12, { tamanho: 9.5, fonte: d.negrito }));
     demais.forEach((l, i) => d.escrever(l, x, d.y + 8 + nome.length * 12 + i * 12, { tamanho: 8.5, cor: C.apoio }));
   };
+  // A assinatura do cliente no sistema fica em cima da linha dele; sem ela, a linha em branco para assinar no papel
+  if (d.assinaturaCliente) {
+    const i = d.assinaturaCliente, escala = Math.min(150 / i.width, 44 / i.height, 1), w = i.width * escala, h = i.height * escala;
+    d.pagina.drawImage(i, { x: MARGEM + largura + 40 + (largura - w) / 2, y: d.altura - d.y + 2, width: w, height: h });
+  }
   bloco(MARGEM, nomeRt, demaisRt);
   bloco(MARGEM + largura + 40, ["Responsável pelo estabelecimento"], nomeCliente);
   d.y += Math.max(56, altura);
@@ -465,10 +474,11 @@ async function desenhar(m: ModeloDocumento, art: ArquivoArt | null, semArt: "GRA
   const doc = await PDFDocument.create();
   doc.setTitle(nomeComPmoc(m.nome)); doc.setAuthor(m.empresa.nome); doc.setSubject("Plano de Manutenção, Operação e Controle");
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
-  const d = new Desenho(doc, await doc.embedFont(StandardFonts.Helvetica), await doc.embedFont(StandardFonts.HelveticaBold),
+  const d: ComAssinatura = new Desenho(doc, await doc.embedFont(StandardFonts.Helvetica), await doc.embedFont(StandardFonts.HelveticaBold),
     { empresa: m.empresa.nome, titulo: nomeComPmoc(m.nome), geradoEm: m.geradoEm });
 
   capa(d, m, await embutirLogo(doc, m.empresa.logo));
+  d.assinaturaCliente = await embutirLogo(doc, m.assinaturaCliente?.imagem ?? null);
 
   d.novaPagina();
   d.secao(1, "Apresentação e base normativa");

@@ -20,7 +20,7 @@ import { LABELS_GRAVIDADE, ROTULO_GERAL, contarOcorrencias, resumoDasOcorrencias
 import { chaveDiaBR } from "@/lib/fuso";
 import { LABEL_RESULTADO, LABEL_SITUACAO_LAUDO, situacaoLaudo, textoSituacaoLaudo, type ResultadoLaudo } from "@/lib/pmoc-laudos";
 import { ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, textoPercentual, resumoDoCumprimento, type SituacaoExecucao } from "@/lib/pmoc-cumprimento";
-import { LABELS_TIPO_EQUIPAMENTO, LABELS_TRATAMENTO_FIM_SEMANA, formatarCpfCnpj } from "@/lib/utils";
+import { LABELS_TIPO_EQUIPAMENTO, LABELS_TRATAMENTO_FIM_SEMANA, formatarCpfCnpj, formatarDataHora } from "@/lib/utils";
 import { setorESala } from "@/lib/equipamento/rotulo-sala";
 import { registroCompletoRt } from "@/lib/rt/registro";
 import { linhasDosAmbientes, textoArea, textoBtuh, totaisDosAmbientes, type AmbienteDados } from "@/lib/pmoc-ambientes";
@@ -98,6 +98,8 @@ export interface DadosDocumento {
   diasAvisoLaudo?: number;
   /** A relação dos ambientes climatizados do plano (ausente ou vazia = a seção não sai) */
   ambientes?: AmbienteDados[];
+  /** A última assinatura do cliente no sistema (ausente = nenhuma) */
+  assinaturaCliente?: { situacao: "ASSINADO" | "ALTERADO"; nome: string; cpf: string; em: string; imagem: string | null } | null;
   /** Texto técnico padrão da EMPRESA (usado quando o plano não tem o seu) */
   textoPadrao?: string | null;
   geradoEm: Date;
@@ -152,6 +154,15 @@ export interface AmbientesDoc {
 }
 export interface PlanejamentoDoc { tipo: string; equipamentos: number; atividades: string[]; formularios: { servico: string; nome: string; campos: string[] }[] }
 
+/** O que o documento diz da assinatura do cliente: quem, CPF e quando; plano alterado depois sai sem o desenho */
+export function assinaturaNoDocumento(a: NonNullable<DadosDocumento["assinaturaCliente"]>): AssinaturaClienteDoc {
+  if (a.situacao === "ALTERADO") return { linhas: [`Plano alterado depois da assinatura de ${formatarDataHora(a.em)}.`], imagem: null };
+  return { linhas: [`${a.nome}${a.cpf ? ` · CPF ${a.cpf}` : ""}`, `Assinado no sistema em ${formatarDataHora(a.em)}`], imagem: a.imagem };
+}
+
+/** `linhas` descem abaixo do nome do cliente; `imagem` (PNG em data URL) só quando o plano não mudou depois da assinatura */
+export interface AssinaturaClienteDoc { linhas: string[]; imagem: string | null }
+
 export interface ModeloDocumento {
   nome: string;
   status: StatusExibidoPmoc | "INATIVO"; statusRotulo: string;
@@ -181,6 +192,8 @@ export interface ModeloDocumento {
   ambientes: AmbientesDoc | null;
   /** B4: planejado × executado (null = o plano ainda não gerou nenhuma OS) */
   cumprimento: CumprimentoDoc | null;
+  /** A assinatura do cliente no sistema (ausente = só a linha em branco para assinar no papel) */
+  assinaturaCliente?: AssinaturaClienteDoc;
   geradoEm: string;
   nomeArquivo: string;
 }
@@ -521,6 +534,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
     servicos, itens, meses, cronograma, totalExecucoes, observacoes, planejamento,
     ocorrencias, resumoOcorrencias: resumoDasOcorrencias(contarOcorrencias(registradas)),
     cumprimento: montarCumprimento(d, (id) => nomesDoItem.get(id)?.tipoOsNome ?? "Serviço"),
+    ...(d.assinaturaCliente ? { assinaturaCliente: assinaturaNoDocumento(d.assinaturaCliente) } : {}),
     laudos: linhasDosLaudos(d),
     ambientes: montarAmbientes(d.ambientes, ativos),
     geradoEm: dataBR(chaveDiaBR(d.geradoEm)),

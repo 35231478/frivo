@@ -48,8 +48,8 @@ export async function POST(_req: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: "A proposta precisa estar aprovada pelo cliente para ser convertida." }, { status: 400 });
   }
 
-  // Unidades cobertas: derivadas dos equipamentos selecionados na proposta
-  const unidadeIds = orcamento.equipamentosCobertos.length
+  // Unidades cobertas: derivadas dos equipamentos selecionados na proposta; sem equipamento escolhido, o local da proposta
+  let unidadeIds = orcamento.equipamentosCobertos.length
     ? [...new Set(
         (await prisma.equipamento.findMany({
           where: { id: { in: orcamento.equipamentosCobertos }, empresaId },
@@ -57,8 +57,14 @@ export async function POST(_req: NextRequest, { params }: Params) {
         })).map((e) => e.unidadeId),
       )]
     : [];
+  if (!unidadeIds.length && orcamento.unidadeId && (await prisma.unidade.findFirst({ where: { id: orcamento.unidadeId, empresaId, clienteId: orcamento.clienteId }, select: { id: true } })))
+    unidadeIds = [orcamento.unidadeId];
 
-  const contrato = await prisma.$transaction(async (tx) => {
+  const r = await prisma.$transaction(async (tx) => {
+    // Clique duplo, duas abas, duas pessoas: a segunda conversão espera e recebe o contrato da primeira (antes, erro 500)
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`contrato-da-proposta:${orcamento.id}`}))`;
+    const ja = await tx.contrato.findUnique({ where: { origemOrcamentoId: orcamento.id }, select: { id: true, numero: true } });
+    if (ja) return { ja };
     // Número pelo contador da empresa, sob trava, na mesma transação do INSERT
     const numero = await proximoNumero(tx, empresaId, "contrato");
     const novo = await tx.contrato.create({
@@ -121,8 +127,10 @@ export async function POST(_req: NextRequest, { params }: Params) {
       },
     });
 
-    return novo;
+    return { novo };
   });
+  if (r.ja) return NextResponse.json({ contratoId: r.ja.id, numero: r.ja.numero, jaExistia: true });
+  const contrato = r.novo;
 
   // COM-1.2: a proposta virou contrato ATIVO — o contrato está fechado: gera a comissão do vendedor
   const { comissoesDoContratoNoStatus } = await import("@/lib/comissoes/contrato-server");

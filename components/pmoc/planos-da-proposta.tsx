@@ -7,7 +7,21 @@ import { ArrowRight, FileBadge, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
-import { locaisSemPlano, resumoDosRascunhos, type LocalDoContrato, type ResultadoRascunhos } from "@/lib/pmoc-do-contrato";
+import { PublicarEAssinar } from "@/components/pmoc/publicar-e-assinar";
+import { formatarData } from "@/lib/utils";
+import { locaisSemPlano, resumoDosRascunhos, type LocalDoContrato, type PlanoDoLocal, type ResultadoRascunhos } from "@/lib/pmoc-do-contrato";
+
+/** "Rascunho · 17 equipamentos · Falta: número da ART" / "Publicado · 17 equipamentos · Assinado por Ana em 22/12/2026" */
+export function situacaoDoPlano(p: PlanoDoLocal): string {
+  const a = p.assinatura;
+  return [
+    p.status === "PUBLICADO" ? "Publicado" : "Rascunho",
+    p.equipamentos != null && (p.equipamentos === 1 ? "1 equipamento" : `${p.equipamentos} equipamentos`),
+    !!p.falta?.length && `Falta: ${p.falta.join(", ")}`,
+    p.status === "PUBLICADO" && a?.situacao === "ASSINADO" && `Assinado por ${a.nome} em ${formatarData(a.em!)}`,
+    p.status === "PUBLICADO" && a?.situacao === "ALTERADO" && `Alterado depois da assinatura de ${formatarData(a.em!)}`,
+  ].filter(Boolean).join(" · ");
+}
 
 /**
  * A proposta de contrato convertida oferece os planos de manutenção: um rascunho por local do contrato, já preenchido
@@ -16,7 +30,11 @@ import { locaisSemPlano, resumoDosRascunhos, type LocalDoContrato, type Resultad
  *
  * `podeCriar`: PMOC › Criar com o módulo ligado (sem ela, só a lista dos planos).
  */
-export function PlanosDaProposta({ contratoId, locais, podeCriar }: { contratoId: string; locais: LocalDoContrato[]; podeCriar: boolean }) {
+export function PlanosDaProposta({ contratoId, clienteId, locais, podeCriar, podeEditar = false }: {
+  contratoId: string; clienteId?: string; locais: LocalDoContrato[]; podeCriar: boolean;
+  /** PMOC › Editar: publicar todos e pedir a assinatura do cliente daqui */
+  podeEditar?: boolean;
+}) {
   const router = useRouter();
   const [criando, setCriando] = useState(false);
   const [erro, setErro] = useState("");
@@ -38,6 +56,7 @@ export function PlanosDaProposta({ contratoId, locais, podeCriar }: { contratoId
   }
 
   const novos = new Set(criados.map((c) => c.id));
+  const tudoAssinado = comPlano.length > 0 && !faltam.length && comPlano.every((l) => l.plano!.assinatura?.situacao === "ASSINADO");
   return (
     <section className="card-padded space-y-3" data-planos-da-proposta>
       <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -59,11 +78,15 @@ export function PlanosDaProposta({ contratoId, locais, podeCriar }: { contratoId
         )}
       </div>
       {erro && <p className="text-sm text-atrasado" role="alert" data-erro-planos>{erro}</p>}
+      {podeEditar && clienteId && <PublicarEAssinar contratoId={contratoId} clienteId={clienteId} locais={locais} />}
+      {tudoAssinado && <p className="text-sm font-medium text-ok-texto" data-planos-assinados>{comPlano.length === 1 ? "Plano publicado e assinado pelo cliente." : `${comPlano.length} planos publicados e assinados pelo cliente.`}</p>}
       {comPlano.length > 0 && (
         <ul className="divide-y divide-surface-border border border-surface-border rounded-lg">
           {comPlano.map((l) => (
             <li key={l.unidadeId} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-              <span className="min-w-0 truncate"><span className="text-ink-muted">{l.nome}:</span> <span className="font-medium text-ink">{l.plano!.nome}</span></span>
+              <span className="min-w-0 truncate"><span className="text-ink-muted">{l.nome}:</span> <span className="font-medium text-ink">{l.plano!.nome}</span>
+                {l.plano!.status && <span className="block truncate text-xs text-ink-muted" data-situacao-do-plano={l.plano!.status}>{situacaoDoPlano(l.plano!)}</span>}
+              </span>
               <Link href={`/pmoc/${l.plano!.id}`} className="inline-flex items-center gap-1 font-medium text-primary-600 hover:underline shrink-0" data-plano-do-local={l.plano!.id}>
                 {novos.has(l.plano!.id) ? "Conferir e publicar" : "Abrir o plano"} <ArrowRight className="w-3.5 h-3.5" aria-hidden />
               </Link>

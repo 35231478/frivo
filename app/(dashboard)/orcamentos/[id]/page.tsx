@@ -247,7 +247,8 @@ export default async function OrcamentoDetalhePage({
           </Link>
         )}
         {orcamento.contratoGerado && locaisDoPlano && locaisDoPlano.length > 0 && (
-          <PlanosDaProposta contratoId={orcamento.contratoGerado.id} locais={locaisDoPlano} podeCriar={pode(u.permissoes, "pmoc", "criar", u.role)} />
+          <PlanosDaProposta contratoId={orcamento.contratoGerado.id} clienteId={orcamento.clienteId} locais={locaisDoPlano}
+            podeCriar={pode(u.permissoes, "pmoc", "criar", u.role)} podeEditar={pode(u.permissoes, "pmoc", "editar", u.role)} />
         )}
         <div className="card-padded">
           <ComprasSecao orcamentoId={orcamento.id} />

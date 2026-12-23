@@ -44,6 +44,7 @@ import { ItensSugeridosDaOs } from "@/components/orcamento/itens-sugeridos-da-os
 import { ItensDosDocumentos } from "@/components/orcamento/itens-dos-documentos";
 import { linhasDosDocumentos, type LinhaDosDocumentos } from "@/lib/ia/orcamento/itens";
 import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
+import type { EquipamentoDaProposta } from "@/components/orcamento/equipamentos-cobertos";
 import {
   FormaPagamentoCampo, GARANTIAS_PECAS_SUGERIDAS, GARANTIAS_SERVICO_SUGERIDAS, NaoInclusoCampo, NormasCampo,
 } from "@/components/orcamento/campos-corporativos";
@@ -72,10 +73,7 @@ interface TermoTemplateOpt {
   conteudo: string;
 }
 
-interface EquipamentoOpt {
-  id: string;
-  rotulo: string;
-}
+type EquipamentoOpt = EquipamentoDaProposta;
 
 interface PropostaInicial {
   valorMensal?: number | null;
@@ -340,6 +338,7 @@ export function OrcamentoForm({
     inicial ? propostaInicialToState(inicial.proposta) : { ...PROPOSTA_VAZIA, responsavelTecnicoId: padroes?.responsavelTecnicoId ?? "" },
   );
   const [equipamentos, setEquipamentos] = useState<EquipamentoOpt[]>([]);
+  const [versaoEquipamentos, setVersaoEquipamentos] = useState(0); // o lote cadastrado na proposta: relê a lista
   const patchProposta = (patch: Partial<PropostaState>) => setProposta((p) => ({ ...p, ...patch }));
 
   const [nome, setNome] = useState(inicial?.nome ?? nomeInicial ?? "");
@@ -443,20 +442,23 @@ export function OrcamentoForm({
   useEffect(() => {
     if (!clienteId) { setEquipamentos([]); return; }
     let ativo = true;
-    fetch(`/api/equipamentos?clienteId=${clienteId}`)
+    fetch(`/api/equipamentos?resumo=1&clienteId=${clienteId}`)
       .then((r) => r.json())
       .then((d: any[]) => {
         if (!ativo) return;
         setEquipamentos(
           (Array.isArray(d) ? d : []).map((e) => ({
             id: e.id,
-            rotulo: rotuloEquipamentoCoberto(e),
+            rotulo: rotuloEquipamentoCoberto({ ...e, unidade: null }),
+            localId: e.unidadeId,
+            local: e.unidade?.nome,
+            detalhe: [e.patrimonio, e.localizacao || e.setor].filter(Boolean).join(" · ") || null,
           })),
         );
       })
       .catch(() => { if (ativo) setEquipamentos([]); });
     return () => { ativo = false; };
-  }, [clienteId]);
+  }, [clienteId, versaoEquipamentos]);
 
   // O mesmo cálculo que o servidor grava (lib/orcamentos/calculo.ts)
   // E3.3: as peças (venda à parte) dos materiais de cada serviço viram linhas de produto derivadas (só leitura)
@@ -880,10 +882,12 @@ export function OrcamentoForm({
               <InputData value={validadeEm} onChange={setValidadeEm} aria-label="Validade" />
             </FormField>
           </FormGrid>
-          {tipo !== "PROPOSTA_CONTRATO" && clienteId && (
+          {clienteId && (
             <div data-destinatario>
               <FormGrid cols={2}>
-                <FormField label="Unidade (endereço do “Para:”)" dica={osOrigem
+                <FormField label={tipo === "PROPOSTA_CONTRATO" ? "Local" : "Unidade (endereço do “Para:”)"} dica={tipo === "PROPOSTA_CONTRATO"
+                  ? "Com equipamentos marcados, o contrato cobre os locais deles. Sem nenhum marcado, cobre este local."
+                  : osOrigem
                   ? `O endereço onde a ${rotuloDaOs(osOrigem.numero)} foi feita. O orçamento que nasce da OS é para o mesmo local.`
                   : "Endereço exibido no campo “Para:” do documento. Em branco, é usado o endereço do cadastro do cliente."}>
                   <div className="flex items-center gap-1.5" data-campo-com-edicao="unidade">
@@ -1090,6 +1094,10 @@ export function OrcamentoForm({
           tecnicos={tecnicos}
           termoTemplates={termoTemplates}
           equipamentos={equipamentos}
+          clienteId={clienteId}
+          locais={destinos.unidades}
+          onCadastrados={() => { setVersaoEquipamentos((n) => n + 1); setVersaoDestinos((n) => n + 1); }}
+          totalItens={Math.round((totais.totalGeral + Number.EPSILON) * 100) / 100}
         />
       )}
 
