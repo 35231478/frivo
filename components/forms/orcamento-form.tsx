@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useIdDoForm } from "@/components/ui/use-id-do-form";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -292,7 +293,7 @@ export function OrcamentoForm({
   emailAtivo = false,
 }: OrcamentoFormProps) {
   const router = useRouter();
-  const idForm = useId();
+  const idForm = useIdDoForm();
 
   // Listas locais: itens criados no cadastro rápido entram aqui sem recarregar a página
   const [clientes] = useState<ClienteOpt[]>(clientesIniciais);
