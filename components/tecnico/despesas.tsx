@@ -493,7 +493,7 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, reenviar, onFech
         </div>
         {avisoLimite && <p className="rounded-card bg-surface-alt p-3 text-sm text-ink" role="status" data-aviso-limite>{avisoLimite}</p>}
         {/* O botão e o que falta presos na base da folha, como no Pausar: antes, o "Lançar" nascia abaixo da tela */}
-        <div className="sticky bottom-0 -mx-1 px-1 pt-2 pb-1 bg-white space-y-1" data-rodape-despesa>
+        <div className="sticky bottom-0 -mx-1 px-1 pt-2 pb-1 bg-white space-y-1 after:absolute after:inset-x-0 after:top-full after:h-5 after:bg-white after:content-['']" data-rodape-despesa>
           <button type="button" disabled={!pronta || gravando} onClick={lancar} data-salvar-despesa
             className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold disabled:opacity-40 touch-target">{reenviar ? "Reenviar" : corrigir ? "Salvar correção" : "Lançar"}</button>
           {!pronta && falta.length > 0 && <p className="text-sm text-ink-muted text-center" data-falta-despesa>{textoFaltaDespesa(falta)}</p>}

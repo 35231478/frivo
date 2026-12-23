@@ -1276,7 +1276,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
           {justificado && (
             <div className="rounded-card border border-surface-border bg-surface-alt px-3 py-2 text-sm text-ink" data-sem-equipamento-justificado>
               <span className="font-semibold">Sem equipamento:</span> {justificado}
-              <button type="button" onClick={() => { setJustificado(null); setEtapa("antes"); }} className="ml-2 underline font-semibold" data-trocar-motivo>Trocar</button>
+              <button type="button" onClick={() => { setJustificado(null); setEtapa("antes"); }} className="ml-2 underline font-semibold relative before:absolute before:-inset-3 before:content-['']" data-trocar-motivo>Trocar</button>
             </div>
           )}
           {/* Direção A: o cartão escuro do alto, como na OS: quantos equipamentos foram registrados e o resumo deles

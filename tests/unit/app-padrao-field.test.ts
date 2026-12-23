@@ -68,9 +68,14 @@ describe("cores e lugar do botão", () => {
     expect(ponto).not.toMatch(/atencao/);
   });
 
+  it("Concluir sem equipamento: o 'Trocar' do motivo tem 44 px de área de toque (20 do texto e 12 de cada lado)", () => {
+    expect(semComentario("components/tecnico/execucao.tsx")).toMatch(/before:-inset-3[^>]*data-trocar-motivo/);
+  });
   it("Lançar despesa: o botão e o que falta ficam presos na base da folha, ao alcance do polegar", () => {
     const rodape = semComentario("components/tecnico/despesas.tsx").match(/<div className="([^"]*)" data-rodape-despesa>[\s\S]*?<\/div>/)!;
     expect(rodape[1]).toContain("sticky bottom-0");
+    // A margem de baixo da janela (p-5) fica coberta: sem isso, o formulário aparecia numa faixa sob o botão
+    for (const f of ["components/tecnico/despesas.tsx", "components/tecnico/pausa.tsx"]) expect(semComentario(f)).toMatch(/after:top-full after:h-5 after:bg-white[^"]*" data-rodape-(despesa|pausar)/);
     expect(rodape[0]).toContain("data-salvar-despesa");
     expect(rodape[0]).toContain("data-falta-despesa");
   });

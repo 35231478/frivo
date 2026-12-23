@@ -21,7 +21,7 @@ detalhe.
 
 | Tela | Como é no Field | Como está no Frivo | Tamanho | O que fazer |
 |---|---|---|---|---|
-| Meu dia | falta print | O "+" fixo cobria o "Como chegar" do cartão: 40 dos 52 px de largura em 360 × 800 | Grande | **Corrigido:** a rota passou para a esquerda e o botão largo, para a direita |
+| Meu dia | falta print | O "+" fixo cobria o "Como chegar" do cartão: 40 dos 52 px de largura em 360 × 800 | Grande | **Corrigido:** a rota passou para a esquerda e fica livre. O "+" ainda encosta na ponta do botão largo: 40 dos 236 px em 360 × 800, nada em 390 × 844 |
 | Meu dia | falta print | O "+" encosta no "Retomar" de um cartão parado quando os dois param na mesma altura | Pequena | Fica: tocar no cartão abre a mesma OS, e rolar a tela descobre o botão |
 | Meu dia | falta print | Ordem: OS em andamento, paradas, próximas e concluídas. O botão principal fica no cartão, a um toque | Pequena | Fica por decisão (desenho escolhido pelo Edione) |
 | OS aberta | Computador: cliente, local e endereço, dados da OS e a atividade, com "Duração estimada". Celular: falta print | A duração aparecia em minutos corridos ("900 min") | Média | **Corrigido:** "15 h", "1 h 30 min" |
@@ -35,10 +35,13 @@ detalhe.
 | Formulário | Computador: situação, quem respondeu e quando. Celular: falta print | O app mostra quanto falta ("Faltam 18") e, no toque, a lista do que falta | Pequena | Fica por decisão |
 | Fotos | Computador: miniaturas com legenda em cada uma e aviso de quantas ainda cabem. Celular: falta print | Fotos separadas em Antes e Depois, sem legenda | Média | Precisa de decisão: legenda por foto é mais digitação para o técnico |
 | Fotos | falta print | "Apagar foto", "Apagar áudio" | Pequena | **Corrigido:** "Excluir foto", "Excluir áudio" |
-| Assinatura | falta print | Nome de quem recebeu, assinatura com o dedo e "Confirmar" | Pequena | Fica |
+| Assinatura | falta print | Nome de quem recebeu, assinatura com o dedo (ou em tela cheia), nota opcional e "Confirmar" | Pequena | Fica |
 | Minha assinatura | falta print | Quadro para assinar e "Salvar assinatura" na mesma tela | Pequena | Fica |
-| Resumo (concluir) | Computador: "Descrição da conclusão" com contador, início e conclusão com ajuste. Celular: falta print | "Resumo" já escrito pelo app, "Horário de término", "Acompanhado por", "Precisa de orçamento" e o botão no fim da folha | Média | Fica: o resumo pronto poupa digitação. O nome "Descrição da conclusão" é uma decisão do Edione |
+| Resumo (concluir) | Computador: "Descrição da conclusão" com contador, início e conclusão com ajuste. Celular: falta print | "Resumo" já escrito pelo app quando há equipamento, "Horário de término", "Acompanhado por", "Precisa de orçamento" e o botão no fim da folha | Média | Fica: o resumo pronto poupa digitação. O nome "Descrição da conclusão" é uma decisão do Edione |
+| Resumo (concluir) | falta print | O "Concluir atividade" fica no fim da folha, 140 px abaixo da tela em 390 × 844 | Média | Precisa de decisão: preso na base, poupa a rolagem; no fim, faz o técnico passar por materiais e acompanhante |
+| Resumo (concluir) | falta print | O "Trocar" do motivo sem equipamento tinha 20 px de altura | Média | **Corrigido:** 44 px de área de toque |
 | Despesas | falta print | Em "Lançar despesa", o botão "Lançar" nascia 135 px abaixo da tela, em 390 × 844 | Grande | **Corrigido:** o botão e o que falta ficam presos na base da folha |
+| Despesas e Pausar | falta print | Uma faixa de 20 px do formulário aparecia embaixo do botão preso na base | Pequena | **Corrigido:** a faixa fica coberta |
 | Despesas | falta print | "A empresa te reembolsa." | Pequena | **Corrigido:** "A empresa reembolsa." |
 | Materiais | falta print | Aba própria com "Adicionar material"; ao concluir, "Confirmar o previsto" ou "Não usei material" | Pequena | Fica por decisão (material antes de concluir) |
 | Chat | Computador: comentários internos e externos numa aba da OS. Celular: falta print | A OS em andamento tinha ponto marrom; no Meu dia e na Agenda, o mesmo estado é verde | Média | **Corrigido:** verde em andamento e cinza pausada. Vale também na tela Conversas do escritório |
@@ -48,7 +51,7 @@ detalhe.
 | Todas | falta print | O telefone era chamado de "aparelho" em cerca de 60 textos; no app, aparelho é o de ar | Média | **Corrigido:** "celular" (as exceções estão no fim) |
 | Todas | falta print | Letra de 10 e 11 px em conteúdo: "Sugestão" da situação, quantidade de OS na semana, valores do Perfil, OS no Chat, foto ainda não enviada | Média | **Corrigido:** 12 px |
 | Todas | falta print | Letra de 10,5 e 11 px nos rótulos da barra de baixo, nos ícones do topo da OS, nos contadores e na hora das mensagens | Pequena | Fica por decisão (cabe em 360 px sem cortar) |
-| Todas | falta print | Área de toque: todas as medidas têm 44 px ou mais | Nenhuma | Conferido |
+| Todas | falta print | Área de toque nas demais telas medidas: 44 px ou mais | Nenhuma | Conferido |
 | Todas | falta print | No topo da OS, o tipo aparece cortado quando é comprido ("Higieniz… · OS-1285") | Pequena | Fica: o número da OS nunca corta, e o tipo inteiro está no cartão logo abaixo |
 
 ## O que ficou e por quê
@@ -64,6 +67,8 @@ detalhe.
 ## Decisões para o Edione
 
 - **Legenda por foto**, como no Field no computador, ou seguir só com Antes e Depois. Recomendação: seguir como está.
+- **"Concluir atividade" preso na base da folha** ou no fim, como hoje. Recomendação: manter no fim, porque a rolagem
+  passa pelo que ainda pode faltar.
 - **"Resumo" ou "Descrição da conclusão"**, o nome que o Field usa no computador. Recomendação: manter "Resumo", mais
   curto.
 
