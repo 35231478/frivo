@@ -26,6 +26,10 @@ import { enderecoAnexoComentarioNoPortal, textoTamanho } from "@/lib/os/ficha/co
 import { VideoDoChamado } from "@/components/portal/video-do-chamado";
 import { MARCA_VIDEO, enderecoDoVideo } from "@/lib/portal/video";
 import { armazenamentoLigado } from "@/lib/arquivos/armazenamento";
+import { CancelarChamado } from "@/components/portal/cancelar-chamado";
+import { TextoComentario } from "@/components/portal/texto-comentario";
+import { dentroDoPrazoDoComentario } from "@/lib/portal/voltas";
+import { bloqueioDoChamado } from "@/lib/portal/voltas-server";
 import { linkDoRelatorioNoPortal } from "@/lib/portal/paginas-publicas";
 
 export const metadata: Metadata = { title: "Portal — Chamado" };
@@ -131,6 +135,9 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
   const atual = marcos.find((m) => m.situacao === "atual");
   const estadoTopo = atual?.etapa === "a-caminho" && atual.tom ? { tom: atual.tom, rotulo: atual.rotulo } : estado;
 
+  // O cliente cancela o chamado que abriu, enquanto ninguém saiu para atender (a rota confere de novo)
+  const podeCancelar = !!user.permissoes?.abrirChamados && !(await bloqueioDoChamado({ ...user, escopo: escopoDasOs(user) }, os.id)).bloqueio;
+
   return (
     <div className="space-y-6">
       <PortalTitulo
@@ -144,7 +151,12 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
             {natureza === "chamado" && <span className="tabular-nums" data-abertura-chamado>Abertura {formatarData(os.criadoEm, "dd/MM/yyyy HH:mm")}</span>}
           </span>
         }
-        acoes={<PontoEstado tom={estadoTopo.tom} rotulo={estadoTopo.rotulo} className="text-sm" data-status-chamado={os.status} />}
+        acoes={
+          <span className="flex flex-wrap items-center gap-3">
+            <PontoEstado tom={estadoTopo.tom} rotulo={estadoTopo.rotulo} className="text-sm" data-status-chamado={os.status} />
+            {podeCancelar && <CancelarChamado osId={os.id} />}
+          </span>
+        }
       />
 
       {/* Rodada 3 (PR 2): a confirmação no padrão visual (rótulo, estado e a ação); a data e quem confirmou ficam na linha do tempo */}
@@ -207,8 +219,8 @@ export default async function PortalChamadoDetalhe({ params, searchParams }: { p
               <ol className="space-y-3" data-comentarios-chamado>
                 {comentarios.map((c) => (
                   <li key={c.id} className={c.doCliente ? "rounded-lg border border-acento/30 bg-acento-claro p-3 ml-6" : "rounded-lg border border-surface-border p-3 mr-6"} data-comentario-chamado data-de={c.doCliente ? "cliente" : "equipe"}>
-                    <p className="text-xs text-ink-muted"><span className="font-medium text-ink">{c.meu ? "Você" : c.autor}</span>{!c.doCliente && " · Equipe"} · {formatarDataHora(c.criadoEm)}</p>
-                    {c.texto && <p className="mt-1 text-sm text-ink whitespace-pre-wrap break-words">{c.texto}</p>}
+                    <p className="text-xs text-ink-muted"><span className="font-medium text-ink">{c.meu ? "Você" : c.autor}</span>{!c.doCliente && " · Equipe"} · {formatarDataHora(c.criadoEm)}{c.editadoEm && " · Corrigido"}</p>
+                    <TextoComentario osId={os.id} id={c.id} texto={c.texto} podeCorrigir={c.meu && os.status !== "CANCELADA" && dentroDoPrazoDoComentario(c.criadoEm)} />
                     {c.anexos.length > 0 && (
                       <ul className="mt-2 flex flex-wrap gap-2">
                         {c.anexos.map((a) => (

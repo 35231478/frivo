@@ -39,7 +39,7 @@ describe("medição: excluir só o rascunho limpo", () => {
 
 describe("conta a pagar: paga não cancela nem edita", () => {
   it("cancelar uma a uma: paga, paga em parte e cancelada não; em aberto sim (a mesma regra do lote)", () => {
-    expect(motivoNaoCancelarContaPagar({ status: "PAGO_TOTAL" })).toBe("Conta paga não pode ser cancelada.");
+    expect(motivoNaoCancelarContaPagar({ status: "PAGO_TOTAL" })).toBe("Conta paga: estorne o pagamento antes de cancelar.");
     expect(motivoNaoCancelarContaPagar({ status: "CANCELADO" })).toBe("Esta conta já está cancelada.");
     expect(motivoNaoCancelarContaPagar({ status: "PAGO_PARCIAL", valorPago: 300 })).toBe("Já tem pagamento lançado: estorne o pagamento antes de cancelar.");
     for (const status of ["PENDENTE", "VENCIDO"]) expect(motivoNaoCancelarContaPagar({ status })).toBeNull();

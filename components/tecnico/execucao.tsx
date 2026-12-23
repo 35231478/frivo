@@ -1223,8 +1223,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const resumoEquip = resumoDaVisita(x.equipamentos);
   const porEquipamento = !!conferencia && !x.dispensaEquipamento && !justificado && (x.equipamentos?.length ?? 0) > 0;
   const semRegistro = porEquipamento ? semRegistroNoLocal(conferencia!.idsDoLocal ?? null, x.equipamentos) : 0;
-  // Menos toques (decisão do Edione, 22/12): só no tipo com "Avisar equipamentos não atendidos" (padrão: o que exige
-  // equipamento); no conserto e nos demais, conclui direto
+  // Menos toques (decisão do Edione, 22/12): só no tipo com "Avisar equipamentos não atendidos" (preventiva,
+  // PMOC e higienização); no conserto e nos demais, conclui direto
   const menosQuePedido = motivoSegundaConfirmacao({ avisar: x.atividade.tipoOs?.avisarNaoAtendidos !== false, registrados, previsto: conferencia?.previsto, textos: conferencia?.textos, naUnidade: conferencia?.naUnidade, semRegistro });
   const [confirmandoMenos, setConfirmandoMenos] = useState(false);
   const irAoEquipamento = (id: string, nasFotos?: boolean) => { onFechar(); irPara({ ver: "os", a: x.atividade.id, e: id, ...(nasFotos && { fotos: true }) }); };

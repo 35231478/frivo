@@ -63,7 +63,7 @@ export const temDespesaDeCampo = (c: { despesaCampo?: { id: string } | null; _co
  */
 export function motivoNaoCancelarContaPagar(c: ContaPagarSituacao): string | null {
   if (c.status === "CANCELADO") return "Esta conta já está cancelada.";
-  if (c.status === "PAGO_TOTAL") return "Conta paga não pode ser cancelada.";
+  if (c.status === "PAGO_TOTAL") return "Conta paga: estorne o pagamento antes de cancelar.";
   if (c.status === "PAGO_PARCIAL" || Number(c.valorPago ?? 0) > 0) return MSG_CANCELAR_COM_PAGAMENTO;
   return null;
 }
