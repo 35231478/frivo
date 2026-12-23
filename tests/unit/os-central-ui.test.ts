@@ -149,9 +149,12 @@ const fixture = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
+/** O prazo próprio vencido: compromisso com o cliente, atrasa mesmo com a visita em andamento (lib/os/comecou) */
+const PRAZO_VENCIDO = { prazoExecucao: "2026-10-28T00:00:00.000Z" };
+
 describe("cabeçalho-resumo da OS", () => {
   it("a situação numa frase (status pelos FATOS, atraso à parte), trilha mínima, cliente/local, prazo no dia certo; sem os números-chave", async () => {
-    await montar(fixture());
+    await montar(fixture(PRAZO_VENCIDO));
     expect($("[data-cabecalho-os] h1")?.textContent).toBe("OS-2026-0301");
     // gravado AGENDADA, mas há atividade em andamento: diz Em execução (sem ajuste manual)
     expect($("[data-status-os]")?.getAttribute("data-status-os")).toBe("EM_ANDAMENTO");
@@ -175,9 +178,9 @@ describe("cabeçalho-resumo da OS", () => {
     expect([$("[data-numeros-chave]"), $("[data-barra-progresso]"), $("[data-numero]")]).toEqual([null, null, null]);
     // em execução, nada a decidir: "Acompanhar" para quem opera; o resto em "Também falta" (o atraso da OS já está na frase)
     expect($("[data-proxima-acao]")?.getAttribute("data-proxima-acao")).toBe("acompanhar");
-    expect(texto("[data-abrir-tambem-falta]")).toBe("Também falta (2)");
+    expect(texto("[data-abrir-tambem-falta]")).toBe("Também falta (1)"); // a visita em andamento não é atividade atrasada
     await clicar($("[data-abrir-tambem-falta]"));
-    expect($$("[data-tambem-falta-item]").map((b) => b.getAttribute("data-tambem-falta-item"))).toEqual(["atividade-atrasada", "sla-atrasado"]);
+    expect($$("[data-tambem-falta-item]").map((b) => b.getAttribute("data-tambem-falta-item"))).toEqual(["sla-atrasado"]);
     // Leva F: ao rolar, o topo fica preso (desktop), com fundo sólido, encostado no topo da área que rola
     const presa = $("[data-cabecalho-os]")!;
     expect(presa.className.split(/\s+/)).toEqual(expect.arrayContaining(["md:sticky", "md:-top-6", "z-20", "bg-surface-page", "border-b"]));
@@ -206,7 +209,7 @@ describe("cabeçalho-resumo da OS", () => {
   });
 
   it("ATRASO JUSTIFICADO: a ficha ganha o selo com o motivo, e a OS continua aparecendo atrasada; sem justificativa, sem selo", async () => {
-    await montar(fixture({ prazos: [], atrasoJustificadoMotivo: "CLIENTE_AUSENTE", atrasoJustificadoObs: "Portaria fechada", atrasoJustificadoEm: "2026-10-29T15:00:00.000Z", atrasoJustificadoPor: { id: "u1", nome: "Ana Gestora" } }));
+    await montar(fixture({ ...PRAZO_VENCIDO, prazos: [], atrasoJustificadoMotivo: "CLIENTE_AUSENTE", atrasoJustificadoObs: "Portaria fechada", atrasoJustificadoEm: "2026-10-29T15:00:00.000Z", atrasoJustificadoPor: { id: "u1", nome: "Ana Gestora" } }));
     expect(texto("[data-selo-justificado]")).toBe("Atraso justificado: cliente ausente");
     expect($("[data-selo-justificado]")?.getAttribute("data-selo-justificado")).toBe("CLIENTE_AUSENTE");
     expect($("[data-selo-justificado]")?.closest("[data-prazo-os]")).toBeTruthy();
@@ -218,12 +221,21 @@ describe("cabeçalho-resumo da OS", () => {
     expect(texto("[data-cartao='prazos'] [data-autor-atraso]")).toContain("Ana Gestora · 29/10/2026");
   });
 
-  it("OS antiga (sem prazo próprio): o prazo é o dia previsto, como sempre", async () => {
-    await montar(fixture({ prazos: [] }));
+  it("OS antiga (sem prazo próprio): o prazo é o dia previsto, e atrasa enquanto a visita não começa", async () => {
+    await montar(fixture({ prazos: [], atividades: [atividade("a1", { dataAgendada: "2026-10-28T13:00:00Z" })] }));
     // atrasada e NÃO justificada: nada de selo de justificativa
     expect($("[data-selo-justificado]")).toBeNull();
     expect(datasDoResumo()).toMatchObject({ "Data prevista": "28/10/2026", Prazo: "28/10/2026" });
     expect($("[data-prazo-os]")?.getAttribute("data-prazo-os")).toBe("ATRASADO");
+  });
+
+  it("OS sem prazo próprio e com a visita já em andamento: passou do dia previsto, mas não está atrasada", async () => {
+    await montar(fixture({ prazos: [] }));
+    expect($("[data-prazo-os]")?.getAttribute("data-prazo-os")).toBe("EM_ANDAMENTO");
+    expect(frase()).toBe("Em execução · 1 de 2 visitas concluídas");
+    expect($("[data-atraso-os]")).toBeNull();
+    expect(resumoDaSecao("prazos")).toBe("Prazo da OS: em andamento");
+    expect(alertaDaSecao("prazos")).toBe(false);
   });
 
   it("Faturada: concluída com medição e conta paga", async () => {
@@ -333,7 +345,7 @@ describe("parte 1b: a OS num painel por cima da lista, com o X", () => {
 describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que falta", () => {
   it("as abas na ordem do Field, a Geral na frente; trocar de aba grava o link; Prazos e etapas fica na Geral e acende", async () => {
     const replace = vi.spyOn(window.history, "replaceState");
-    await montar(fixture());
+    await montar(fixture(PRAZO_VENCIDO));
     expect(abas()).toEqual(["geral", "formularios", "vinculos", "produtos", "servicos", "despesas", "movimentacoes", "anexos", "orcamentos", "comentarios", "historico", "cobranca"]);
     expect(texto("[data-abas-os]")).toBe("GeralFormulários0Vínculos1ProdutosServiçosDespesasMovimentaçõesAnexos0Orçamentos1ComentáriosHistóricoCobrança");
     expect(abaAtiva()).toBe("geral");
@@ -350,7 +362,7 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
     expect(alertaDaSecao("prazos")).toBe(true);
     expect(chamadas.some((c) => c.url === "/api/ordens/os1/prazos")).toBe(false);
     await abrirSecao("prazos");
-    expect($$("[data-cartao='prazos'] [data-linha-prazo]").map((l) => l.getAttribute("data-linha-prazo"))).toEqual(["ATRASADO", "ATRASADO"]);
+    expect($$("[data-cartao='prazos'] [data-linha-prazo]").map((l) => l.getAttribute("data-linha-prazo"))).toEqual(["ATRASADO", "EM_ANDAMENTO"]); // o prazo da OS venceu; a visita está em andamento
     expect(chamadas.some((c) => c.metodo === "GET" && c.url === "/api/ordens/os1/prazos")).toBe(true);
     // cada aba mostra o que estava na seção, sem mudar
     await abrirAba("produtos");
@@ -594,8 +606,10 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
   });
 
   it("Atividades no painel: chip de atraso no fuso certo e o formulário respondido marcado no cartão", async () => {
-    await montar(fixture());
-    expect($$("[data-prazo-atividade]").map((c) => [c.getAttribute("data-prazo-atividade"), c.textContent])).toEqual([["ATRASADO", "Atrasada 3 dias"]]);
+    const base = fixture();
+    await montar({ ...base, atividades: [...base.atividades, atividade("a4", { prazo: "2026-10-27T00:00:00.000Z" })] });
+    // a que já começou não está atrasada; a que não começou, sim
+    expect($$("[data-prazo-atividade]").map((c) => [c.getAttribute("data-prazo-atividade"), c.textContent]).sort()).toEqual([["ATRASADO", "Atrasada 3 dias"], ["EM_ANDAMENTO", "Em andamento"]]);
     expect($$("[data-formulario-respondido]")).toHaveLength(1);
   });
 
@@ -637,7 +651,7 @@ describe("status: ajuste manual discreto, aviso de divergência e volta ao autom
   it("manual que diverge dos fatos AVISA com quem/quando; Voltar ao automático manda voltarAutomatico e some o aviso", async () => {
     respostas["PUT /api/ordens/os1"] = { status: 200, corpo: { id: "os1", status: "EM_ANDAMENTO", statusManual: false } };
     await montar(fixture({
-      status: "AGUARDANDO_PECA", statusManual: true,
+      ...PRAZO_VENCIDO, status: "AGUARDANDO_PECA", statusManual: true,
       historico: [{ id: "h2", acao: "Status ajustado manualmente", detalhes: "EM_ANDAMENTO → AGUARDANDO_PECA", criadoEm: "2026-10-29T18:30:00Z", usuario: { nome: "Carla Souza" } }],
     }));
     expect(frase()).toBe("Aguardando Peça · ajustado à mão por Carla Souza · atrasada 2 dias");
