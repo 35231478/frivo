@@ -4,6 +4,11 @@
  * desfazer do lote, o cancelamento da despesa importada que não teve movimento. Tudo da empresa da sessão. O molde é
  * lib/importacao/receitas-server.
  */
+import type { Acao } from "@/lib/permissoes";
+import type { MarcarSemCampo } from "@/lib/clientes/escolha-server";
+import { marcarFornecedorAoLancar } from "@/lib/clientes/perfis-server";
+import { podePerfilFornecedor } from "@/lib/clientes/perfis";
+import { PREFIXO_CADASTRO_CLIENTE } from "@/lib/clientes/escolha";
 import type { FormaPagamento, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveNome, tipoChave, type LinhaAnalisada, type OpcaoRef } from "@/lib/importacao/motor";
@@ -22,6 +27,7 @@ type Tx = Prisma.TransactionClient;
 /** O contexto da planilha de despesas: tudo DA EMPRESA da sessão */
 export async function carregarContextoDespesas(
   empresaId: string, existentes: Map<string, string>, refs: Record<string, OpcaoRef[]>, mapas: Record<string, Map<string, string>>,
+  permitido?: (m: string, a: Acao) => boolean,
 ) {
   const [fornecedores, categorias, centros, contas, cps] = await Promise.all([
     prisma.fornecedor.findMany({ where: { empresaId }, select: { id: true, nome: true, documento: true, ativo: true } }),
@@ -52,6 +58,20 @@ export async function carregarContextoDespesas(
     return [[chaveNome(f.nome), f.nome] as [string, string], ...(d ? [[d, f.nome] as [string, string]] : [])];
   }));
   mapas.nomesFornecedores = new Map(fornecedores.map((f) => [f.id, f.nome]));
+  // Cadastro único, fase 2: o CPF/CNPJ de quem é só Cliente também casa; a linha avisa e, ao gravar, o cadastro ganha
+  // a etiqueta Fornecedor. Só para quem pode marcar Fornecedor (conferido de novo ao gravar)
+  if (permitido && podePerfilFornecedor(permitido)) {
+    const soCliente = await prisma.cliente.findMany({
+      where: { empresaId, ativo: true, cpfCnpj: { not: null }, OR: [{ fornecedor: null }, { fornecedor: { perfilFornecedor: false } }] },
+      select: { id: true, nome: true, cpfCnpj: true },
+    });
+    for (const c of soCliente) {
+      const doc = (c.cpfCnpj ?? "").replace(/\D/g, "");
+      if (!doc || mapas.fornecedoresDoc.has(doc) || mapas.fornecedoresDocAmbiguos.has(doc) || mapas.fornecedoresInativos.has(doc)) continue;
+      mapas.fornecedoresDoc.set(doc, `${PREFIXO_CADASTRO_CLIENTE}${c.id}`);
+      mapas.nomesFornecedores.set(`${PREFIXO_CADASTRO_CLIENTE}${c.id}`, c.nome);
+    }
+  }
 
   // Categoria: de despesa (ou "A classificar"), ativa, e não grupo — a regra do seletor da Nova despesa
   const cat = porNome(categorias, (c) => c.ativo && !c.grupo && c.tipo !== "RECEITA",
@@ -104,8 +124,16 @@ interface DadosLinhaDespesa {
  * não existe e cria pelo caminho da Nova despesa (criarDespesa). Com data do pagamento, registra o pagamento TOTAL
  * pela função do "Informar pagamento" da linha, na mesma transação.
  */
-export async function gravarDespesa(_l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, usuarioId: string | null) {
+export async function gravarDespesa(_l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, usuarioId: string | null, marcar?: MarcarSemCampo | null) {
   const d = dados as unknown as DadosLinhaDespesa;
+  // Cadastro único, fase 2: quem é só Cliente ganha a etiqueta Fornecedor (com a linha no Histórico) antes da despesa
+  if (d.fornecedorId?.startsWith(PREFIXO_CADASTRO_CLIENTE)) {
+    if (!marcar?.podeFornecedor) throw new ErroLinha("fornecedor: o cadastro é só Cliente e falta permissão para marcar a etiqueta Fornecedor (Financeiro › Fluxo de caixa).");
+    const clienteId = d.fornecedorId.slice(PREFIXO_CADASTRO_CLIENTE.length);
+    const r = await prisma.$transaction((tx) => marcarFornecedorAoLancar(tx, { empresaId, usuarioId: marcar.usuarioId, usuarioNome: marcar.usuarioNome }, clienteId, true));
+    if (!r.ok) throw new ErroLinha(`fornecedor: ${r.motivo}`);
+    d.fornecedorId = r.fornecedorId;
+  }
   const fornecedor = await fornecedorParaGravar(d.fornecedorId ?? null, empresaId)
     .catch(() => { throw new ErroLinha("fornecedor: o fornecedor não foi encontrado (ou ficou inativo) nesta empresa. Gere a prévia de novo."); });
   const categoria = await categoriaParaGravar(d.categoriaId ?? null, empresaId, null, "DESPESA");
