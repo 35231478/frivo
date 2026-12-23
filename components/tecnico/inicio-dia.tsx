@@ -88,8 +88,8 @@ export function CabecalhoInicio({ contador, acao }: { contador: string | null; a
     <header className="space-y-0.5" data-cabecalho-inicio>
       <p className="text-sm text-ink-muted" data-data-dia>{dataLongaBR()}</p>
       <div className="flex items-center gap-3">
-        <h1 className="text-3xl font-bold text-ink leading-tight">Hoje</h1>
-        {contador && <p className="ml-auto text-base font-semibold text-ink-muted tabular-nums whitespace-nowrap" data-resumo-dia>{contador}</p>}
+        <h1 className="mr-auto text-3xl font-bold text-ink leading-tight">Hoje</h1>
+        {contador && <p className="text-base font-semibold text-ink-muted tabular-nums whitespace-nowrap" data-resumo-dia>{contador}</p>}
         {acao}
       </div>
     </header>
