@@ -11,6 +11,7 @@ import { protegerFormula } from "@/lib/exportacao/formula";
 import { conjuntoCsv, dinheiro, documentoCsv } from "@/lib/exportacao/arquivos";
 import { consultaNaOrdemReceber, filtroListaReceber, naOrdemDaConsulta } from "@/lib/financeiro/lista-receber-server";
 import { ROTULO_ORIGEM_FILTRO, origemFiltroDaConta } from "@/lib/financeiro/lista-receber";
+import { parteDaContaReceber } from "@/lib/financeiro/rateio-parte";
 import { origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
@@ -66,7 +67,7 @@ export async function GET(req: NextRequest) {
         centroCusto: { select: { nome: true } },
         rateios: {
           orderBy: [{ ordem: "asc" }, { id: "asc" }],
-          select: { valor: true, percentual: true, categoria: { select: { nome: true } }, centros: { orderBy: { id: "asc" }, select: { centroCusto: { select: { nome: true } } } } },
+          select: { categoriaId: true, valor: true, percentual: true, categoria: { select: { nome: true } }, centros: { orderBy: { id: "asc" }, select: { centroCustoId: true, valor: true, percentual: true, centroCusto: { select: { nome: true } } } } },
         },
         ...RELACOES_ORIGEM,
         lancamento: { select: DOCUMENTOS },
@@ -85,6 +86,8 @@ export async function GET(req: NextRequest) {
     // Parcela: a origem é a do lançamento (a parcela não tem documento próprio)
     const o = c.lancamento ?? c;
     const temRateio = c.rateios.length >= 2;
+    // Com filtro de categoria ou centro, a parte filtrada da conta, como na tela (a coluna Rateio leva os valores cheios)
+    const v = { status: c.status, valor: Number(c.valor), valorRecebido: Number(c.valorRecebido), ...parteDaContaReceber(c, c.rateios, f.parte) };
     const centros = temRateio
       ? [...new Set(c.rateios.flatMap((r) => r.centros.map((x) => x.centroCusto.nome)))].join(", ")
       : c.centroCusto?.nome ?? "";
@@ -106,12 +109,12 @@ export async function GET(req: NextRequest) {
       c.descricao,
       categoriaDaConta({ categoriaId: c.categoriaId, categoria: c.categoria }, categorias)?.nome ?? "",
       data(c.dataVencimento),
-      reais(Number(c.valor)),
+      reais(v.valor),
       sv.label,
       // A parcela ("2/3"), a ocorrência da repetição ("5/12") ou a cobrança do contrato ("7/12"; sem fim, "7")
       conjuntoCsv(numeroNoConjunto(serieDaConta(c))),
-      reais(recebidoDaConta(c)),
-      reais(saldoDaConta(c)),
+      reais(recebidoDaConta(v)),
+      reais(saldoDaConta(v)),
       // PR 8: as colunas que a lista ganhou (PRs 1 a 6)
       data(c.previsaoRecebimento),
       data(c.dataRecebimento),

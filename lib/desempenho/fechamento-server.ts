@@ -16,6 +16,7 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import type { z } from "zod";
+import { hojeDiaCivil } from "@/lib/fuso";
 import { gerarCsv } from "@/lib/folha/planilha";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
 import { comissoesDoMes, empresaUsaComissao, lancamentosDoTeto, movimentosAbertos, sincronizarComissoes, tetosAtivos, type ExcedenteDoMes } from "@/lib/comissoes/servidor";
@@ -34,7 +35,6 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_INATIVO, desempenhoAtivo, painelAoVivo, premiacoesDoMes } from "./servidor";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
-import { hojeDiaCivil } from "@/lib/fuso";
 
 export const MSG_FECHAMENTO_NAO_ENCONTRADO = "Fechamento não encontrado.";
 export const MSG_JA_REABERTO = "Este fechamento já foi reaberto.";

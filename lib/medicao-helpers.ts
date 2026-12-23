@@ -1,5 +1,6 @@
 import type { MedicaoItemInput } from "./validations";
 import { diaCivilUTC, partesBR } from "@/lib/fuso";
+import { round2, totalDoUnitario } from "@/lib/orcamentos/calculo";
 
 export interface TotaisMedicao {
   valorTotal: number;
@@ -7,12 +8,9 @@ export interface TotaisMedicao {
   valorLiquido: number;
 }
 
-function round2(v: number) {
-  return Math.round(v * 100) / 100;
-}
-
 /**
  * Calcula os totais de uma medição a partir dos itens e do desconto.
+ * Cada linha entra já em centavos (como fica gravada): a soma das linhas é o total.
  * Aceita desconto em valor (R$) e em percentual; ambos são somados.
  */
 export function calcularTotaisMedicao(
@@ -20,18 +18,15 @@ export function calcularTotaisMedicao(
   descontoValor: number,
   descontoPercent: number,
 ): TotaisMedicao {
-  const valorTotal = itens.reduce(
-    (acc, it) => acc + (Number(it.quantidade) || 0) * (Number(it.valorUnitario) || 0),
-    0,
-  );
+  const valorTotal = round2(itens.reduce((acc, it) => acc + totalDoUnitario(it.quantidade, it.valorUnitario), 0));
 
   const descPercentual = valorTotal * ((Number(descontoPercent) || 0) / 100);
-  const desconto = Math.min(valorTotal, (Number(descontoValor) || 0) + descPercentual);
+  const desconto = round2(Math.min(valorTotal, (Number(descontoValor) || 0) + descPercentual));
   const valorLiquido = Math.max(0, valorTotal - desconto);
 
   return {
-    valorTotal: round2(valorTotal),
-    desconto: round2(desconto),
+    valorTotal,
+    desconto,
     valorLiquido: round2(valorLiquido),
   };
 }

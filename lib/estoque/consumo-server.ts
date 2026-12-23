@@ -4,7 +4,7 @@ import { arred, formatarQtd } from "@/lib/estoque/regras";
 import { medicaoValida } from "@/lib/os/status";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { planoConsumo, planoDesfazerConsumo } from "@/lib/estoque/separacao";
-import { ErroSeparacao, paraSeparavel, separacaoDaOs, type SeparacaoDaOs } from "@/lib/estoque/separacao-server";
+import { ErroSeparacao, paraSeparavel, separacaoDaOs, travarMateriais, type SeparacaoDaOs } from "@/lib/estoque/separacao-server";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 
 /**
@@ -33,6 +33,7 @@ export async function consumirMateriais(empresaId: string, osId: string, usuario
     const os = await tx.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, numero: true, chamadoNumero: true, status: true } });
     if (!os) return null;
     if (os.status === "CANCELADA") throw new ErroSeparacao("OS cancelada: não há consumo a informar.");
+    await travarMateriais(tx, osId);
     const materiais = await tx.osMaterial.findMany({ where: { id: { in: ids }, ordemServicoId: osId }, select: SELECT });
     if (materiais.length !== ids.length) throw new ErroSeparacao("Material não pertence a esta OS.");
     const alvoDe = new Map(alvos.map((a) => [a.id, a.quantidade]));
@@ -80,6 +81,7 @@ export async function desfazerConsumo(empresaId: string, osId: string, usuarioId
     const os = await tx.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, numero: true, chamadoNumero: true } });
     if (!os) return null;
     if (await osFinalizada(osId)) throw new ErroSeparacao("OS finalizada: o consumo não pode mais ser desfeito.");
+    await travarMateriais(tx, osId);
     const m = await tx.osMaterial.findFirst({ where: { id: materialId, ordemServicoId: osId }, select: SELECT });
     if (!m) throw new ErroSeparacao("Material não pertence a esta OS.");
     // Consumo que veio do app (uso em campo): desfazer aqui deixaria o lançamento do técnico sem baixa — corrige-se lá

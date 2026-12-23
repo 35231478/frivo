@@ -26,7 +26,7 @@ export function PerfilDadosForm({ inicial }: { inicial: DadosIniciais }) {
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
     setSalvo(false);
-    if (!erros.validar(nome.trim().length < 3 ? { nome: "Informe o seu nome." } : {})) return;
+    if (!erros.validar(nome.trim().length < 3 ? { nome: "Informe o nome." } : {})) return;
     setSalvando(true);
     try {
       const r = await fetch(API_PERFIL_PORTAL, {
