@@ -66,6 +66,7 @@ describe("F12: o menu do Financeiro na ordem do Conta Azul", () => {
       "Contas financeiras",
       "Notas fiscais",
       "Notas recebidas",
+      "Importações", // #1291: a fila de arquivos que viram despesa
       "Relatórios",
       "Fechamento do mês", // saída dos dados (22/12): o mês inteiro para o contador
       "Histórico",

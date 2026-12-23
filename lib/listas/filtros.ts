@@ -28,6 +28,7 @@ import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 /** As OS com material de campo esperando a conferência do escritório (PJ4.2, item 17) */
 export const WHERE_MATERIAL_A_CONFERIR = { itensOrcamento: { some: { conferirCampo: true, materialCampoId: { not: null } } } } as const;
 import { FILTRO_SEM_TECNICO, whereOsSemTecnico } from "@/lib/os/sem-tecnico";
+import { abaPerfil, whereClientesDaAba } from "@/lib/clientes/perfis";
 
 type SP = Record<string, string | undefined>;
 
@@ -174,7 +175,7 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
  * "Só inadimplentes" (anotação do Edione: o status aparece só como aviso de inadimplente); ?status= dos links antigos
  * continua valendo.
  */
-export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = []) {
+export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], ve: { clientes: boolean; fornecedores: boolean } = { clientes: true, fornecedores: true }) {
   const statusFiltro = sp.inadimplentes === "1" ? "INADIMPLENTE" as const
     : (["SEM_HISTORICO", "ADIMPLENTE", "INADIMPLENTE"] as const).find((s) => s === sp.status);
   // Por padrão lista só os ativos; "Mostrar inativos" mostra só os inativos (anotação do Edione)
@@ -194,6 +195,8 @@ export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = []) 
   if (sp.segmento) where.segmento = sp.segmento;
   // Etiqueta do cliente (Geral › Adicionar etiquetas): a grafia é a da empresa (a rota de gravar unifica)
   if (sp.etiqueta?.trim()) where.etiquetas = { has: sp.etiqueta.trim() };
+  // Tela única (22/12): a aba Todos, Clientes (o padrão) ou Fornecedores, dentro do que a pessoa vê (lib/clientes/perfis)
+  where.AND = [...(where.AND ?? []), whereClientesDaAba(abaPerfil(sp.perfil, ve), ve)];
   return { where };
 }
 
@@ -317,6 +320,17 @@ export const condMesmaLinhaDoRateio = (categoriaId: string, centroCustoId: strin
   ({ OR: [{ rateios: { none: {} } }, { rateios: { some: { categoriaId, centros: { some: { centroCustoId } } } } }] });
 
 /** where de Contas a Receber a partir da URL (busca, painel de filtros, chips de status e cartão). */
+/** A busca pelos números da origem da conta a receber: contrato, OS, venda (orçamento), fatura (medição) e nota fiscal */
+export function buscaPelaOrigemReceber(q: string): object[] {
+  const tem = { contains: q, mode: "insensitive" as const };
+  return [
+    { contrato: { numero: tem } },
+    { orcamento: { OR: [{ codigo: tem }, { ordensServico: { some: { ordemServico: { numero: tem } } } }] } },
+    { medicao: { OR: [{ numero: tem }, { nfNumero: tem }, { contrato: { numero: tem } }] } },
+    { notasFiscais: { some: { OR: [{ numero: tem }, { ordemServico: { numero: tem } }] } } },
+  ];
+}
+
 export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()) {
   // Excluída (exclusão lógica) não aparece em lugar nenhum da lista/exportação; a conta PARCELADA
   // (o lançamento) também não — as cobranças dela são as parcelas, que aparecem cada uma na sua linha
@@ -333,6 +347,10 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
         // PR 6: o texto antigo do banco (as contas velhas que só têm ele; o filtro "Banco" saiu)
         { banco: { contains: q, mode: "insensitive" } },
         { cliente: { OR: [{ nome: { contains: q, mode: "insensitive" } }, { nomeFantasia: { contains: q, mode: "insensitive" } }] } },
+        // 22/12 (como no CA): o número do contrato, da OS, da venda (orçamento), da fatura e da nota também acham a conta.
+        // A parcela não tem origem própria: acha pela do lançamento dela
+        ...buscaPelaOrigemReceber(q),
+        { lancamento: { OR: buscaPelaOrigemReceber(q) } },
       ],
     });
   }

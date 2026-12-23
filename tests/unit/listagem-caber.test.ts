@@ -3,7 +3,7 @@
  * da largura disponível.
  */
 import { describe, expect, it } from "vitest";
-import { LARGURA_ELASTICA, PISO_TEXTO, PISO_VALOR, colunasQueSaem, largurasQueCabem, pisoDaColuna } from "@/lib/listagem/caber";
+import { LARGURA_ELASTICA, PISO_TEXTO, PISO_VALOR, colunasQueSaem, ordemDeSaida, largurasQueCabem, pisoDaColuna } from "@/lib/listagem/caber";
 
 const COLUNAS = [
   { id: "numero", largura: 176 },
@@ -99,5 +99,36 @@ describe("largurasQueCabem: as colunas encolhem até o piso antes de alguma sair
     expect(pisoDaColuna("Saldo atual", 200, { valor: true })).toBe(140);
     // "Transferências" (14 letras) inteira: 112 + 16
     expect(pisoDaColuna("Transferências (entrada) (R$)", 150, { valor: true })).toBe(128);
+  });
+});
+
+describe("ordemDeSaida: o corte automático vale para todas as listas (pedido do Edione, 22/12)", () => {
+  const ordem = (cs: Parameters<typeof ordemDeSaida>[0]) => [...ordemDeSaida(cs).entries()].sort((a, b) => a[1] - b[1]).map(([id]) => id);
+
+  it("sem ordem declarada: texto antes de valor, da direita para a esquerda; a 1ª coluna de dados fica", () => {
+    expect(ordem([
+      { id: "sel", fixa: true },
+      { id: "data" },
+      { id: "descricao", obrigatoria: true },
+      { id: "categoria" },
+      { id: "valor", valor: true },
+      { id: "situacao" },
+      { id: "saldo", valor: true },
+      { id: "acoes", fixa: true, semTitulo: true },
+    ])).toEqual(["situacao", "categoria", "saldo", "valor"]);
+  });
+
+  it("a ordem declarada vem primeiro; depois a automática continua com as outras", () => {
+    expect(ordem([
+      { id: "nome" },
+      { id: "tipo", sai: 1 },
+      { id: "obs" },
+      { id: "conciliacoes", sai: 2 },
+      { id: "total", valor: true },
+    ])).toEqual(["tipo", "conciliacoes", "obs", "total"]);
+  });
+
+  it("fixa, obrigatória e sem título nunca saem", () => {
+    expect(ordem([{ id: "a" }, { id: "b", fixa: true }, { id: "c", obrigatoria: true, sai: 1 }, { id: "d", semTitulo: true }])).toEqual([]);
   });
 });
