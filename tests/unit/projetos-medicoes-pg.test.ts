@@ -274,7 +274,7 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR B — as medições da obra (PostgreS
   it("enviar: o rascunho vira Enviada ao cliente; WhatsApp, e-mail e link, cada um na trilha; nada medido não vai", async () => {
     await prisma.cliente.update({ where: { id: "c1" }, data: { celular: "11987654321", email: "obras@aurora.exemplo" } });
     const id = await nova("2027-01-01", "2027-01-31");
-    expect((await chamar("enviar", "POST", { id: obra, medicaoId: id, corpo: { canal: "FAX" } })).json.erro).toBe("Canal de envio inválido. Atualize a página e tente de novo.");
+    expect((await chamar("enviar", "POST", { id: obra, medicaoId: id, corpo: { canal: "FAX" } })).json.erro).toBe("Canal de envio inválido.");
     const r = await chamar("enviar", "POST", { id: obra, medicaoId: id, corpo: { canal: "LINK" } });
     expect(r.status).toBe(200);
     expect(r.json.publicUrl).toBe(`http://localhost/obra/medicao/${await token(id)}`);
