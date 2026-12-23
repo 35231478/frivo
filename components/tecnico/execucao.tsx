@@ -165,7 +165,9 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   /** Endereço antigo do último equipamento (…&fim=1): só sai do endereço (app de campo, item 1) */ fim?: boolean;
   /** Acabou de chegar ("Cheguei"): segue para o primeiro equipamento a fazer */ primeiro?: boolean;
 }) {
-  const { retrato, tela, fila, aEnviar, registrar, carregando, semSinal, baixar } = useAtividade(atividadeId);
+  const { retrato, tela, fila, aEnviar, registrar, carregando, semSinal, baixar, atualizar } = useAtividade(atividadeId);
+  // 23/12: de volta à lista, o que o colega fez nesta OS enquanto o técnico estava no equipamento
+  useEffect(() => { if (!equipamentoId) atualizar(); }, [equipamentoId, atualizar]);
   // Equipamento no centro: depois do "Cheguei", a OS vai direto ao primeiro equipamento a fazer. A OS fica no
   // histórico (o "voltar" do celular volta a ela); sem equipamento a fazer, fica na OS.
   const pronta = !!tela && podeEntrar(tela.atividade.status, tela.avisos);
@@ -332,6 +334,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   function abrirConcluir() {
     // Foto sem equipamento não fica para trás: concluir espera a conferência
     if (aConferir > 0) { toast(MSG_IDENTIFICAR_FOTOS, "info"); setConferindo(true); return; }
+    // 23/12: a cópia nova chega com a folha aberta; o que o colega já fez some da lista do que falta
+    void motor?.baixarRetrato(atividadeId);
     setConcluir(true);
   }
   function aoAcao(tipo: AcaoOs["tipo"] | "a-caminho") {

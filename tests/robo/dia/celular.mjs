@@ -24,7 +24,7 @@ function contarToques() {
   }, true);
 }
 /** O toque é de foto (a câmera ou o botão que abre a câmera)? Fica fora da conta da preventiva simples. */
-export const toqueDeFoto = (t) => /^c[âa]mera/i.test(t.d) || /fotograf|^c[âa]mera|foto|obturador/i.test(t.r);
+export const toqueDeFoto = (t) => !!t.foto || /^c[âa]mera/i.test(t.d) || /fotograf|^c[âa]mera|foto|obturador/i.test(t.r);
 
 export async function ligarCelular({ base, pessoa, email, pasta, tamanho = 390, motor = "chromium", local = [-16.6869, -49.2648] }) {
   const pw = await carregarPlaywright();
@@ -39,7 +39,7 @@ export async function ligarCelular({ base, pessoa, email, pasta, tamanho = 390, 
     locale: "pt-BR", timezoneId: "America/Sao_Paulo", permissions: ["geolocation", ...(chromium ? ["camera", "microphone"] : [])], geolocation: { latitude: local[0], longitude: local[1], accuracy: 10 },
   });
   const cel = { pessoa, ctx, toques: [], erros: [], respostas: [], os: null, semSinal: false, tamanho, pasta, ligado: true };
-  await ctx.exposeBinding("__toque", (_, x) => { cel.toques.push({ ...x, os: cel.os, h: hhmm(), t: Date.now() }); });
+  await ctx.exposeBinding("__toque", (_, x) => { cel.toques.push({ ...x, foto: !!cel.naFoto, os: cel.os, h: hhmm(), t: Date.now() }); });
   await ctx.addInitScript(scriptRelogio(deslocamento()));
   await ctx.addInitScript(`(${contarToques})();`);
   await ctx.addInitScript(`(() => { const f = () => { if (document.getElementById("__seg")) return; const s = document.createElement("style"); s.id = "__seg"; s.textContent = "html:root{--area-segura-topo:${t.topo}px;--area-segura-baixo:${t.baixo}px}"; document.documentElement?.appendChild(s); }; f(); document.addEventListener("DOMContentLoaded", f); })();`);

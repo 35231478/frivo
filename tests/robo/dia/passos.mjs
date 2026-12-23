@@ -30,7 +30,8 @@ async function fecharCamera(cel) {
 }
 const cameraAberta = async (cel) => /^Câmera/.test((await folha(cel).count()) ? (await folha(cel).getAttribute("aria-label")) ?? "" : "");
 /** A câmera aberta passa sozinha de uma foto pedida para a outra e fecha na última. */
-async function sequencia(cel) {
+const sequencia = (cel) => naFoto(cel, () => sequenciaAgora(cel));
+async function sequenciaAgora(cel) {
   for (let j = 0; j < 8 && (await cameraAberta(cel)); j++) {
     const titulo = await folha(cel).getAttribute("aria-label");
     if (/fotos? (antes|depois)$/i.test(titulo)) break;
@@ -46,7 +47,10 @@ export async function abrirCamera(cel, alvo, arquivo = FOTO) {
   if (fc) { await fc.setFiles(arquivo); await cel.esperar(1300); return false; }
   return true;
 }
-export async function fotografar(cel, alvo, { quantas = 1, semFechar = false } = {}) {
+/** Os toques daqui são de foto (no iPhone o botão da tela chama a câmera do celular, com outro nome) */
+const naFoto = async (cel, fazer) => { cel.naFoto = true; try { return await fazer(); } finally { cel.naFoto = false; } };
+export const fotografar = (cel, alvo, o) => naFoto(cel, () => fotografarAgora(cel, alvo, o));
+async function fotografarAgora(cel, alvo, { quantas = 1, semFechar = false } = {}) {
   if (!(await abrirCamera(cel, alvo))) return;
   for (let i = 0; i < quantas; i++) await disparar(cel);
   if (!semFechar) await fecharCamera(cel);

@@ -352,6 +352,8 @@ export function useVista(): Vista | null {
 
 /** As esperas entre uma tentativa e outra de baixar a OS que não está no aparelho */
 export const ESPERAS_BAIXAR_MS = [2000, 5000, 15000, 30000, 60000] as const;
+/** A cópia da OS aberta há mais que isto é buscada de novo ao voltar ao app ou à lista de equipamentos */
+export const RETRATO_VELHO_MS = 60_000;
 
 export function useAtividade(atividadeId: string) {
   const { motor, estado, usuario } = useTecnico();
@@ -375,8 +377,10 @@ export function useAtividade(atividadeId: string) {
 
   // Ao abrir: retrato novo do servidor (se houver sinal)
   const [tentativa, setTentativa] = useState(0);
+  const pedidoEm = useRef(0);
   const baixar = useCallback(() => {
     if (!motor) return;
+    pedidoEm.current = Date.now();
     setBaixando(true);
     motor.baixarRetrato(atividadeId).finally(() => setBaixando(false));
   }, [motor, atividadeId]);
@@ -390,6 +394,15 @@ export function useAtividade(atividadeId: string) {
     const t = window.setTimeout(() => { setTentativa(tentativa + 1); baixar(); }, ESPERAS_BAIXAR_MS[tentativa]);
     return () => window.clearTimeout(t);
   }, [faltaBaixar, semSinal, tentativa, baixar]);
+  // 23/12: dois técnicos na mesma OS. A OS aberta ficava com a cópia da hora em que foi aberta: o que o colega fez
+  // depois não aparecia, e o Concluir dizia que faltava. Voltar ao app ou à lista de equipamentos busca a cópia nova
+  const atualizar = useCallback(() => { if (Date.now() - pedidoEm.current >= RETRATO_VELHO_MS) baixar(); }, [baixar]);
+  useEffect(() => {
+    const aoVoltar = () => { if (document.visibilityState === "visible") atualizar(); };
+    window.addEventListener("online", aoVoltar);
+    document.addEventListener("visibilitychange", aoVoltar);
+    return () => { window.removeEventListener("online", aoVoltar); document.removeEventListener("visibilitychange", aoVoltar); };
+  }, [atualizar]);
 
   // OS igual ao Field (parte 14): a 1ª abertura da atividade neste aparelho vai na fila como "visualizada" (a hora do
   // toque, com ou sem sinal). Uma vez por aparelho; o servidor só grava a 1ª de todas e só a do técnico da atividade
@@ -434,5 +447,5 @@ export function useAtividade(atividadeId: string) {
   }, [motor, tela?.atividade.status, fila, atividadeId]);
 
   const aEnviar = fila.filter((o) => o.estado !== "enviada").length;
-  return { retrato, tela, fila, aEnviar, registrar, carregando: carregando || (!retrato && baixando), baixando, semSinal, baixar };
+  return { retrato, tela, fila, aEnviar, registrar, carregando: carregando || (!retrato && baixando), baixando, semSinal, baixar, atualizar };
 }

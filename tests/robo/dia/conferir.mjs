@@ -63,7 +63,7 @@ for (const o of [...d.os].sort((a, b) => a.n - b.n)) {
   const os = osDb.find((x) => x.id === o.os) ?? sql(`select id,numero,status from ordens_servico where id='${o.os}'`)[0];
   if (f.concluida && os.status !== "CONCLUIDA") erro(`concluída no app, "${os.status}" no escritório`);
   if (f.assinatura === "sim" && !(aceite?.situacao === "CONFIRMADO" && aceite.ass)) erro("a assinatura não chegou ao escritório");
-  if (f.assinatura === "recusada" && !/recus/i.test(JSON.stringify(aceite) + JSON.stringify(sql(`select detalhes, acao from os_historico where ordem_servico_id='${o.os}'`)))) erro("a recusa da assinatura não aparece no escritório");
+  if (f.assinatura === "recusada" && !/não assinou/i.test(JSON.stringify(aceite) + JSON.stringify(sql(`select detalhes, acao from os_historico where ordem_servico_id='${o.os}'`)))) erro("a recusa da assinatura não aparece no escritório");
 
   // 2. o cliente, sem sessão, no link do relatório
   let cli = null;
@@ -79,7 +79,7 @@ for (const o of [...d.os].sort((a, b) => a.n - b.n)) {
       const noTexto = o.eqs.filter((_, i) => true).length;
       const texto = h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
       const salas = new Set([...texto.matchAll(/Sala (\d\d)/g)].map((m) => m[1])).size;
-      cli = { status: r.status, fotos: refs.size, salas, assinado: /Confirmado|Assinad|Recebido por/i.test(texto), telefone: /\(62\) 90000/.test(texto) };
+      cli = { status: r.status, fotos: refs.size, salas, assinado: /Confirmado|Assinad|Recebido por/i.test(texto) };
       fs.mkdirSync(path.join(pasta, "relatorios"), { recursive: true }); fs.writeFileSync(path.join(pasta, "relatorios", `${o.n}.html`), r.corpo);
       if (r.status !== 200) erro(`o relatório do cliente respondeu ${r.status}`);
       else {
@@ -110,6 +110,6 @@ for (const o of [...d.os].sort((a, b) => a.n - b.n)) {
     cliente: cli, financeiro: fin, comissao: { soma, pessoas: [...new Set(com.map((x) => x.quem.split(" ")[0]))] } });
 }
 fs.writeFileSync(path.join(pasta, "conferencia.json"), JSON.stringify({ linhas, problemas }, null, 1));
-for (const l of linhas) console.log([l.n, l.os, l.tipo, l.qtd, l.quem, `toques ${l.toques} (${l.semFoto} sem foto)`, `telas ${l.telas}`, `${l.segundos}s`, l.escritorio.status, `fotos ${l.app.fotos}/${l.escritorio.fotos}/${l.cliente?.fotos ?? "-"}`, `mat ${l.escritorio.materiais.map((m) => m.q).join("+") || 0}`, l.escritorio.aceite?.situacao ?? "-", l.cliente ? `cliente ${l.cliente.status}, ${l.cliente.salas} equip.${l.cliente.telefone ? ", TELEFONE" : ""}` : "-", `R$ ${l.financeiro?.conta ?? l.financeiro?.erro ?? "-"}`, `com ${l.comissao.soma} ${l.comissao.pessoas.join("/")}`].join(" · "));
+for (const l of linhas) console.log([l.n, l.os, l.tipo, l.qtd, l.quem, `toques ${l.toques} (${l.semFoto} sem foto)`, `telas ${l.telas}`, `${l.segundos}s`, l.escritorio.status, `fotos ${l.app.fotos}/${l.escritorio.fotos}/${l.cliente?.fotos ?? "-"}`, `mat ${l.escritorio.materiais.map((m) => m.q).join("+") || 0}`, l.escritorio.aceite?.situacao ?? "-", l.cliente ? `cliente ${l.cliente.status}, ${l.cliente.salas} equip.` : "-", `R$ ${l.financeiro?.conta ?? l.financeiro?.erro ?? "-"}`, `com ${l.comissao.soma} ${l.comissao.pessoas.join("/")}`].join(" · "));
 console.log(`\n${problemas.length} diferença(s):`); for (const p of problemas) console.log("- " + p);
 await admin.dispose(); await cliente.dispose();
