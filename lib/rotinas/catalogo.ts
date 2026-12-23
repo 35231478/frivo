@@ -76,6 +76,11 @@ export const ROTINAS = {
     acao: "Confira o cartão do banco em Integrações bancárias.", href: "/configuracoes/integracoes/inter", registrada: false,
     observacao: "Caminho do Inter: não grava aqui. A situação vem do cartão de cada banco.",
   },
+  "boletos-pendentes": {
+    nome: "Boletos sem resposta do banco", origem: "AGENDADA", caminho: "/api/cron/boletos-pendentes", cron: "*/15 0-2,9-23 * * *",
+    acao: "Confira as contas com aviso de boleto em Contas a receber.", href: "/financeiro/contas-receber?boleto=problema&periodo=todos",
+    observacao: "De 15 em 15 minutos, das 6h à meia-noite. Só as empresas com o pedido confirmado do Inter ligado.",
+  },
   "regua-cobranca": {
     nome: "Régua de cobrança", origem: "AGENDADA", caminho: "/api/cron/regua-cobranca", cron: "31 12 * * *",
     acao: "Confira o e-mail e o WhatsApp em Configurações › Régua de cobrança.", href: hrefSecaoConfig("regua-cobranca"),

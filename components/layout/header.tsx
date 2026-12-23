@@ -386,6 +386,7 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
       {podeVer("veiculos") && <AlertaItem href={hrefDocumentosVencendo(alertas?.documentosVencendo, alertas?.documentoVencendoVeiculoId)} icone={FileWarning} cor="text-atencao" label="Documentos de veículo vencendo" valor={alertas?.documentosVencendo ?? 0} {...toque("documentosVencendo")} />}
       {podeVer("veiculos") && <AlertaItem href="/veiculos?status=manutencao" icone={Wrench} cor="text-acento" label="Veículos em manutenção" valor={alertas?.veiculosManutencao ?? 0} {...toque("veiculosManutencao")} />}
       {podeVer("financeiro", "contasReceber") && <AlertaItem href={hrefBoletosPagosHoje()} icone={Barcode} cor="text-ok" label="Boletos pagos hoje" valor={alertas?.boletosPagos ?? 0} {...toque("boletosPagos")} />}
+      {podeVer("financeiro", "contasReceber") && (alertas?.boletosAConferir ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.boletosAConferir, alertas?.boletoAConferirId, (id) => `/financeiro/contas-receber?conta=${id}`, "/financeiro/contas-receber?boleto=problema&periodo=todos")} icone={Barcode} cor="text-atrasado" label="Boletos a conferir no banco" valor={alertas?.boletosAConferir ?? 0} {...toque("boletosAConferir")} />}
     </>
   ).props.children).filter((el) => isValidElement<{ valor: number }>(el) && el.props.valor > 0);
 

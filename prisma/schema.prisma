@@ -1213,6 +1213,16 @@ model IntegracaoInter {
   ultimoErroEm     DateTime?  @map("ultimo_erro_em")
   /// Quando o aviso de pagamento (webhook) ficou registrado no banco; vazio = o banco não sabe para onde avisar
   webhookRegistradoEm DateTime? @map("webhook_registrado_em")
+  /// Correção da emissão (docs/financeiro/boleto-inter-correcao.md): uma chave por ponto, desligada = a emissão de antes.
+  /// 1: anota o pedido e procura no banco antes de repetir. 2 e 3 só valem com a 1 ligada
+  boletoConfirmar     Boolean   @default(false) @map("boleto_confirmar")
+  /// 2: falha passageira do banco tenta de novo no mesmo dia; recusa por dado errado vira pendência na hora
+  boletoNovaTentativa Boolean   @default(false) @map("boleto_nova_tentativa")
+  /// 5: no máximo 5 emissões por vez, com o limite de chamadas por minuto do banco
+  boletoFila          Boolean   @default(false) @map("boleto_fila")
+  /// As chamadas ao banco no minuto em curso (só com a fila ligada)
+  chamadasDesde       DateTime? @map("chamadas_desde")
+  chamadas            Int       @default(0)
   criadoEm      DateTime      @default(now()) @map("criado_em")
   atualizadoEm  DateTime      @updatedAt @map("atualizado_em")
 
@@ -6006,6 +6016,19 @@ model ContaReceber {
   boletoStatus         BoletoStatus? @map("boleto_status")
   /// Por qual banco o boleto saiu (lib/bancos: INTER, ITAU...). Vazio = Banco Inter (os boletos de antes)
   boletoBanco          String?       @map("boleto_banco") @db.VarChar(20)
+  /// O pedido de boleto ao Inter em andamento (lib/financeiro/boleto-pedido); vazio = nenhum. ENVIANDO | A_CONFIRMAR |
+  /// DOIS | DIVERGE | FILA | NOVA_TENTATIVA | FALHOU | RECUSADO
+  boletoPedidoSituacao String?       @map("boleto_pedido_situacao") @db.VarChar(20)
+  /// Quando o banco foi chamado pela primeira vez neste pedido (o prazo de repetir conta daqui)
+  boletoPedidoEm       DateTime?     @map("boleto_pedido_em")
+  /// Quem está com o pedido na mão, até quando (outra rotina ou clique espera)
+  boletoPedidoAte      DateTime?     @map("boleto_pedido_ate")
+  /// Quando a rotina olha de novo
+  boletoPedidoProxima  DateTime?     @map("boleto_pedido_proxima")
+  /// Os dados enviados (a repetição manda os mesmos) e as opções de quem pediu
+  boletoPedidoDados    Json?         @map("boleto_pedido_dados")
+  /// O que a pessoa precisa saber: a resposta do banco ou os códigos encontrados
+  boletoPedidoAviso    String?       @map("boleto_pedido_aviso") @db.Text
 
   // Categoria financeira: o vínculo é o ID (Leva 5.1). `categoria` (nome) fica como histórico/fallback
   // das contas antigas cujo nome não casou com nenhuma categoria cadastrada.

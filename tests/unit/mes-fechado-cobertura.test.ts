@@ -17,6 +17,7 @@ const ISENTOS: Record<string, string> = {
   "app/api/contas-receber/[id]/notificar/route.ts": "só a data do aviso ao cliente",
   "lib/importacao/receitas-server.ts": "a receita nasce, é estornada e excluída pelas funções que têm a trava; aqui, só a ligação com o contrato",
   "lib/financeiro/boleto-conferir-server.ts": "só os códigos e a situação do boleto; o que o banco recebeu sempre entra",
+  "lib/financeiro/boleto-pedido-server.ts": "só o pedido ao banco, os códigos e a situação do boleto; competência, valor e vencimento da conta não mudam",
   "lib/financeiro/boleto-server.ts": "emissão do boleto: códigos e vencimento; a rota fixa a competência antes",
   "lib/financeiro/cobrar-por-email-server.ts": "só a data da cobrança por e-mail",
   "lib/financeiro/encerrar-conta-server.ts": "troca só a conta bancária das contas em aberto; competência, valor e categoria não mudam",

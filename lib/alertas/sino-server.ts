@@ -67,6 +67,7 @@ import { papelNoAtendimento } from "@/lib/whatsapp/atendimento";
 import { contarOrcamentosAFazer, SEM_ORCAMENTOS_A_FAZER } from "@/lib/orcamentos/pendencia-server";
 import { SEM_RELATORIOS_SEM_CONTATO, contarRelatoriosSemContato } from "@/lib/relatorio-envio/server";
 import { contarAvisosChegada, SEM_AVISOS_CHEGADA } from "@/lib/os/aviso-chegada-server";
+import { contarBoletosAConferir, SEM_BOLETOS_A_CONFERIR } from "@/lib/financeiro/boleto-pedido-aviso";
 import { contarContratosVencendo, SEM_CONTRATOS_VENCENDO } from "@/lib/contratos/renovacao-server";
 
 /** A fatura aprovada pelo cliente fica no sino até a nota sair, por no máximo estes dias */
@@ -165,6 +166,12 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     ? avisosDeRotinas(empresaId, agora).then((l) => ({ rotinasComFalha: l.length, rotinaComFalha: l[0] ? { texto: textoDoAviso(l[0]), href: l[0].href } : null }))
       .catch((err) => { console.error("[sino] rotinas", err); return { rotinasComFalha: 0, rotinaComFalha: null }; })
     : Promise.resolve({ rotinasComFalha: 0, rotinaComFalha: null });
+
+  // Boleto do Inter que o banco não confirmou, recusou ou tem em dobro (lib/financeiro/boleto-pedido): só na empresa com
+  // a chave ligada; nunca derruba o sino
+  const boletosAConferir = e.boletos && temFinanceiro
+    ? contarBoletosAConferir(empresaId, agora).catch((err) => { console.error("[sino] boletos a conferir", err); return SEM_BOLETOS_A_CONFERIR; })
+    : Promise.resolve(SEM_BOLETOS_A_CONFERIR);
 
   // LGPD: outro administrador gerou a exportação completa dos dados (nunca derruba o sino)
   const exportacaoCompleta = e.exportacaoCompleta
@@ -387,6 +394,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     ...(await semNfse),
     ...(await rotinas),
     ...(await exportacaoCompleta),
+    ...(await boletosAConferir),
   };
   const conferenciaMateriais = { materiaisAConferir: pendentesConferencia.length, materialAConferirOsId: pendentesConferencia.length === 1 ? pendentesConferencia[0] : null };
   // Pedido da sessão App: o "Cheguei" que não avisou o cliente, sem "Ciente" (só o painel; nunca derruba o painel)

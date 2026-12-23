@@ -25,7 +25,7 @@ export const AVISOS_DO_NUMERO = {
   prazosVencidos: null, etapasVencendoHoje: null, atendimentosAtraso: null, chamadosPortal: null, pedidosPendentes: null,
   atendimentoVencendo: null, atendimentoEstourado: null,
   checklistPendente: null, checklistsComAlertas: "checklistAlertaId", checklistNaoVaiUsar: null, documentosVencendo: "documentoVencendoVeiculoId", veiculosManutencao: null,
-  boletosPagos: null, orcamentosRespondidos: "orcamentoRespondidoId", leadsSite: "leadSiteId", nfPedidos: "nfPedidoId",
+  boletosPagos: null, boletosAConferir: "boletoAConferirId", orcamentosRespondidos: "orcamentoRespondidoId", leadsSite: "leadSiteId", nfPedidos: "nfPedidoId",
   nfseAutorizadas: "nfseAutorizadaMedicaoId", nfseRejeitadas: "nfseRejeitadaMedicaoId", nfseAguardando: "nfseAguardandoMedicaoId",
   faturasAprovadas: "faturaAprovadaId", faturamentoContratos: null, reajustesContrato: null, separacoesPendentes: null, devolucoesPendentes: null,
   pmocsVencendo: null, pmocsExpirados: null, laudosVencendo: null, laudosVencidos: null, ocorrenciasNovas: "ocorrenciaNovaId",

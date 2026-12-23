@@ -4,6 +4,8 @@ import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { saudacao } from "@/lib/mensagens/saudacao";
 import { AvisoMesFechado } from "@/components/financeiro/detalhe/aviso-mes-fechado";
 import { AvisoConciliado, lerBloqueioConciliado, MSG_LINHA_VOLTOU, type BloqueioConciliado } from "@/components/financeiro/aviso-conciliado";
+import { ProcurarBoleto } from "@/components/financeiro/pedido-boleto";
+import type { PedidoNaTela } from "@/lib/financeiro/boleto-pedido";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDescartarEdicoes } from "@/components/financeiro/detalhe/use-descartar-edicoes";
@@ -110,6 +112,8 @@ export interface ContaAcoes {
   /** A conta bancária padrão da empresa: vem marcada ao informar o recebimento de uma conta sem conta (pergunta 7) */
   contaPadraoId?: string | null;
   boletoStatus: string | null;
+  /** O pedido de boleto que o banco ainda não resolveu */
+  pedidoBoleto?: PedidoNaTela | null;
   boletoEmitidoEm: string | null;
   boletoVencimento: string | null;
   boletoLinhaDigitavel: string | null;
@@ -217,7 +221,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
   const pronto = () => { fechar(); if (ctlPainel.atual === "editar") ctlPainel.fechar(); depoisDoVoltar(() => router.refresh()); onAlterada?.(); };
   const ehParcela = !!conta.lancamentoId;
 
-  const regra = { ...conta, notas: conta.notas ?? [] };
+  const regra = { ...conta, notas: conta.notas ?? [], boletoPedidoSituacao: conta.pedidoBoleto?.situacao ?? null };
   const emPerda = conta.status === "PERDA";
   const renegociada = conta.status === "RENEGOCIADO";
   // Em perda: nada de cobrar/receber direto — o caminho é "Reverter perda". Renegociada: o dinheiro está na renegociação
@@ -369,7 +373,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
       </Modal>
 
       <Modal aberto={modal === "boletoEmitir"} onFechar={fechar} titulo={conta.boletoStatus === "VENCIDO" || conta.boletoStatus === "CANCELADO" ? "Emitir segunda via" : "Emitir boleto"}>
-        <EmitirBoleto conta={conta} onEmitido={(b) => { setBoleto(b); setModal("boletoEmitido"); router.refresh(); onAlterada?.(); }} />
+        <EmitirBoleto conta={conta} onEmitido={(b) => { setBoleto(b); setModal("boletoEmitido"); router.refresh(); onAlterada?.(); }} onEspera={() => { fechar(); router.refresh(); onAlterada?.(); }} />
       </Modal>
       <Modal aberto={modal === "boletoEmitido"} onFechar={fechar} titulo="Boleto">
         <BoletoEmitido conta={conta} boleto={boleto} onAlterado={pronto} />
@@ -1221,7 +1225,11 @@ const descontoCombinado = (c: Pick<ContaAcoes, "descontoAntecipado" | "dataVenci
 /** Os códigos do boleto emitido: linha digitável, código de barras e o Pix do boleto */
 export type CodigosBoleto = { linhaDigitavel: string | null; codigoBarras: string | null; pix: string | null };
 
-export function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: CodigosBoleto, vencimento: string) => void }) {
+export function EmitirBoleto({ conta, onEmitido, onEspera }: {
+  conta: ContaAcoes; onEmitido: (b: CodigosBoleto, vencimento: string) => void;
+  /** O banco ainda não confirmou (ou a fila está cheia): nada a mostrar, a rotina segue sozinha */
+  onEspera?: () => void;
+}) {
   // Segunda via (o boleto anterior venceu ou foi cancelado no banco): vencimento já passado vira daqui a 3 dias
   const segundaVia = conta.boletoStatus === "VENCIDO" || conta.boletoStatus === "CANCELADO";
   const [vencimento, setVencimento] = useState(() => {
@@ -1256,12 +1264,28 @@ export function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitid
       });
       if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível emitir o boleto. Tente de novo."); return; }
       const d = await res.json();
+      if (d.emEspera) { toast(d.texto, "info"); onEspera?.(); return; }
       onEmitido({ linhaDigitavel: d.boletoLinhaDigitavel ?? null, codigoBarras: d.boletoCodigoBarras ?? null, pix: d.boletoPixCopiaECola ?? null }, vencimento);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
+  const pedido = conta.pedidoBoleto;
+  const situacaoDoPedido = pedido && (
+    <p className={cn("rounded-lg p-3 text-sm", pedido.atencao ? "bg-atrasado-claro text-atrasado-texto" : "bg-atencao-claro text-atencao-texto")} data-pedido-janela={pedido.situacao}>
+      <strong>{pedido.rotulo}.</strong> {pedido.texto}
+    </p>
+  );
+  // O banco pode ter o boleto: só procurar, sem os campos de outra emissão
+  if (pedido && pedido.botao !== "EMITIR") return (
+    <div className="space-y-4">
+      {situacaoDoPedido}
+      {pedido.botao === "PROCURAR" && <div className="flex justify-end"><ProcurarBoleto contaId={conta.id} onFim={() => onEspera?.()} /></div>}
+    </div>
+  );
+
   return (
     <div className="space-y-4">
+      {situacaoDoPedido}
       <Erro texto={erro} />
       {erro.startsWith(PREFIXO_FALTAS_PAGADOR) && (
         <CompletarCliente clienteId={conta.clienteId} aoSalvar={() => setErro("")} />
@@ -1285,7 +1309,7 @@ export function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitid
       )}
       <FormField label="Mensagem / instrução"><Textarea value={mensagem} onChange={(e) => setMensagem(e.target.value)} rows={2} placeholder="Instrução que aparece no boleto" /></FormField>
       <div className="flex justify-end gap-2">
-        <Button loading={salvando} onClick={emitir} data-emitir-boleto><FileText className="w-4 h-4" /> {segundaVia ? "Emitir segunda via" : "Emitir boleto"}</Button>
+        <Button loading={salvando} onClick={emitir} data-emitir-boleto><FileText className="w-4 h-4" /> {pedido ? "Emitir de novo" : segundaVia ? "Emitir segunda via" : "Emitir boleto"}</Button>
       </div>
     </div>
   );
