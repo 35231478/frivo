@@ -113,6 +113,35 @@ describe("C4: o relatório do mês no 'Enviar ao cliente'", () => {
     expect(pedidos.filter((p) => p.metodo === "POST").map((p) => p.corpo)).toEqual([{ canal: "LINK" }]); // como antes do C4
   });
 
+  it("D-28: o RT aprova o mês encerrado e desfaz; quem não é o RT só vê; o mês aberto não aprova", async () => {
+    const APROV = { mes: "2027-02", texto: "Aprovado no sistema por Eng. Paula · CREA-GO 1 em 15/03/2027 às 12:00.", aprovadoEm: AGORA.toISOString() };
+    respostas["GET /api/pmocs/p1/aprovacao"] = { status: 200, corpo: { souRt: true, aprovaveis: ["2027-02", "2027-01", "2026-12", "2026-11"], aprovacoes: [] } };
+    respostas["POST /api/pmocs/p1/aprovacao"] = { status: 200, corpo: APROV };
+    await abrirEnvio();
+    expect($("[data-aprovacao-mes]")).toBeNull(); // o documento do plano não tem aprovação
+    await escolher($("[data-o-que-enviar]"), "2027-03");
+    expect(texto($("[data-sem-aprovacao]"))).toBe("O mês ainda não terminou.");
+    expect($("[data-aprovar-mes]")).toBeNull();
+    await escolher($("[data-o-que-enviar]"), "2027-02");
+    expect(texto($("[data-sem-aprovacao]"))).toBe("Mês ainda não aprovado.");
+    respostas["GET /api/pmocs/p1/aprovacao"] = { status: 200, corpo: { souRt: true, aprovaveis: ["2027-02"], aprovacoes: [APROV] } };
+    await clicar($("[data-aprovar-mes='2027-02']"));
+    expect(pedidos.filter((p) => p.url.endsWith("/aprovacao") && p.metodo !== "GET").map((p) => [p.metodo, p.corpo])).toEqual([["POST", { mes: "2027-02" }]]);
+    expect(texto($("[data-aprovacao-texto]"))).toBe(APROV.texto);
+    expect(texto($("[data-aprovacao-texto]"))).not.toMatch(/substitu/i);
+    expect(ultimoToast()).toBe("Registro de Fevereiro de 2027 aprovado.");
+    respostas["DELETE /api/pmocs/p1/aprovacao"] = { status: 200, corpo: { ok: true } };
+    respostas["GET /api/pmocs/p1/aprovacao"] = { status: 200, corpo: { souRt: true, aprovaveis: ["2027-02"], aprovacoes: [] } };
+    await clicar($("[data-desfazer-aprovacao='2027-02']"));
+    expect(texto($("[data-sem-aprovacao]"))).toBe("Mês ainda não aprovado.");
+    // quem não é o RT vê a aprovação, sem botão
+    respostas["GET /api/pmocs/p1/aprovacao"] = { status: 200, corpo: { souRt: false, aprovaveis: ["2027-02"], aprovacoes: [APROV] } };
+    await abrirEnvio();
+    await escolher($("[data-o-que-enviar]"), "2027-02");
+    expect(texto($("[data-aprovacao-texto]"))).toBe(APROV.texto);
+    expect($("[data-aprovar-mes]") ?? $("[data-desfazer-aprovacao]")).toBeNull();
+  });
+
   it("plano que ainda não começou: só o documento, sem a escolha", async () => {
     await abrirEditor({ inicial: plano({ dataInicio: "2027-04-01", dataExpiracao: "2028-03-31" }) });
     await clicar($("[data-enviar-cliente]"));

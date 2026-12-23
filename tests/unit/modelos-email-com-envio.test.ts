@@ -6,7 +6,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { TEMPLATES_PADRAO, TEMPLATES_PARA_CARREGAR, substituirVariaveis } from "@/lib/email-templates";
-import { CORPO_ANTIGO_OS_CONCLUIDA, modeloAtual, modeloDoAutomatico } from "@/lib/relatorio-envio/modelo";
+import { CORPO_ANTIGO_OS_CONCLUIDA, CORPO_ANTIGO_OS_CONCLUIDA_REVISADO, modeloAtual, modeloDoAutomatico } from "@/lib/relatorio-envio/modelo";
 import { amostraDoModelo, variaveisDoModelo, variaveisSemValor } from "@/lib/email-variaveis";
 
 const RAIZ = path.resolve(__dirname, "../..");
@@ -57,6 +57,7 @@ describe("modelos de e-mail", () => {
     expect(modeloDoAutomatico([salvo(R, { assunto: "Meu relatório" }), salvo(C, { assunto: "Terminamos" })])).toBe(C);
     // a cópia antiga nunca editada leva a mensagem da empresa; a editada fica como está
     expect(modeloAtual(salvo(C, { corpo: CORPO_ANTIGO_OS_CONCLUIDA })).corpo).toBe("{{mensagem_relatorio}}");
+    expect(modeloAtual(salvo(C, { corpo: CORPO_ANTIGO_OS_CONCLUIDA_REVISADO })).corpo).toBe("{{mensagem_relatorio}}");
     expect(modeloAtual(salvo(C, { corpo: "<p>Meu texto</p>" })).corpo).toBe("<p>Meu texto</p>");
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { VoltarAoPadrao } from "@/components/config/voltar-ao-padrao";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/avisos";
@@ -52,7 +53,7 @@ export function TelaInicialClient({ inicial, podeEditar, ocultas = [] }: {
       {podeEditar ? (
         <div className="flex justify-end gap-2">
           {(escolha.escritorio !== PADRAO_EMPRESA.escritorio || escolha.campo !== PADRAO_EMPRESA.campo) && (
-            <Button type="button" variant="secondary" onClick={() => setEscolha({ ...PADRAO_EMPRESA })}>Restaurar padrão</Button>
+            <VoltarAoPadrao aplicar={() => setEscolha({ ...PADRAO_EMPRESA })} />
           )}
           <Button type="button" onClick={salvar} loading={salvando} disabled={!alterado} data-salvar-tela-inicial>Salvar</Button>
         </div>

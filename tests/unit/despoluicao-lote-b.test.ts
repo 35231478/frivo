@@ -71,7 +71,7 @@ describe("operacional e técnico", () => {
     expect(ler("components/os/os-separacao.tsx")).toContain("Em branco, assume o separado.");
     expect(ler("components/os/os-separacao.tsx")).not.toContain("Padrão = ");
     const perfil = ler("components/perfil/perfil-client.tsx");
-    expect(perfil).toContain('import { toast } from "@/components/ui/avisos";');
+    expect(perfil).toMatch(/import \{[^}]*\btoast\b[^}]*\} from "@\/components\/ui\/avisos";/);
     expect(perfil).not.toMatch(/setToast|mostrarToast|fixed top-5 right-5/);
     expect(perfil).not.toMatch(/toast\([^)]*!["'`]/);
   });

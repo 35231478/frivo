@@ -6,14 +6,16 @@ import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { osJaFaturada } from "@/lib/faturamento-os";
 import { equipamentosDaOs, servicoAnterior } from "@/lib/garantia/servidor";
-import { motivoNaoMarcarGarantia } from "@/lib/garantia/regras";
+import { historicoCortesia, lerMotivoCortesia, motivoNaoMarcarGarantia } from "@/lib/garantia/regras";
+import { pode } from "@/lib/permissoes";
 
 /**
  * PUT { emGarantia } (topo da OS › "Marcar como garantia" / "Cobrar normalmente"): liga a OS ao último serviço concluído
  * no mesmo equipamento (ou local) e deixa de cobrar. Só marca com o serviço anterior AINDA em garantia na abertura desta
- * OS, sem fatura e não cancelada (lib/garantia/regras). Desmarcar volta a cobrar. O antes e o depois ficam no Histórico.
+ * OS, sem fatura e não cancelada (lib/garantia/regras). Fora do prazo, só por CORTESIA: com { motivo } e a permissão
+ * "Dar garantia fora do prazo". Desmarcar volta a cobrar. O antes e o depois ficam no Histórico.
  */
-const corpoSchema = z.object({ emGarantia: z.boolean() }).strict();
+const corpoSchema = z.object({ emGarantia: z.boolean(), motivo: z.string().max(2000).optional() }).strict();
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = await exigirPermissao("ordens", "editar");
@@ -35,7 +37,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!corpo.data.emGarantia) {
     if (!os.emGarantia) return NextResponse.json({ emGarantia: false, garantiaDeOsId: os.garantiaDeOsId });
     await prisma.$transaction([
-      prisma.ordemServico.update({ where: { id }, data: { emGarantia: false } }),
+      prisma.ordemServico.update({ where: { id }, data: { emGarantia: false, garantiaCortesiaMotivo: null } }),
       prisma.osHistorico.create({
         data: { ordemServicoId: id, usuarioId, acao: "Garantia retirada", detalhes: "A OS volta a ser cobrada.", alteracoes: { mudancas: [{ campo: "Garantia", antes: "Sim", depois: "Não" }] } },
       }),
@@ -45,12 +47,20 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const [equipamentoIds, fatura] = await Promise.all([equipamentosDaOs(empresaId, id), osJaFaturada(id)]);
   const servico = await servicoAnterior(empresaId, { equipamentoIds, unidadeId: os.unidadeId }, { referencia: os.criadoEm, excetoOsId: id });
-  const motivo = motivoNaoMarcarGarantia({ servico, temFatura: !!fatura, cancelada: os.status === "CANCELADA" });
+  const { permissoes, role } = guard.session.user;
+  const cortesia = { pode: pode(permissoes, "ordens", "garantiaCortesia", role), motivo: lerMotivoCortesia(corpo.data.motivo) };
+  const motivo = motivoNaoMarcarGarantia({ servico, temFatura: !!fatura, cancelada: os.status === "CANCELADA", cortesia });
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
+  // Cortesia só quando o prazo já venceu: no prazo, o motivo é ignorado
+  const porCortesia = servico!.situacao !== "vigente" ? cortesia.motivo : null;
   await prisma.$transaction([
-    prisma.ordemServico.update({ where: { id }, data: { emGarantia: true, garantiaDeOsId: servico!.osId } }),
+    prisma.ordemServico.update({ where: { id }, data: { emGarantia: true, garantiaDeOsId: servico!.osId, garantiaCortesiaMotivo: porCortesia } }),
     prisma.osHistorico.create({
-      data: {
+      data: porCortesia ? {
+        ordemServicoId: id, usuarioId, acao: "Marcada como garantia por cortesia",
+        detalhes: historicoCortesia(servico!, porCortesia),
+        alteracoes: { mudancas: [{ campo: "Garantia", antes: "Não", depois: `Cortesia (${servico!.rotulo})` }] },
+      } : {
         ordemServicoId: id, usuarioId, acao: "Marcada como garantia", detalhes: `Garantia do serviço da ${servico!.rotulo}. A OS não gera cobrança.`,
         alteracoes: { mudancas: [{ campo: "Garantia", antes: "Não", depois: `Sim (${servico!.rotulo})` }] },
       },

@@ -38,7 +38,7 @@ const $$ = (sel: string) => [...caixa.querySelectorAll(sel)];
 const bloco = (dado: string) => blocoDe(caixa, dado);
 const pagina = () => $("[data-formulario-contrato]")!;
 
-async function montar(permissoes: Permissoes = permissoesTotais(), initialData?: any, planosManutencao?: any, desligados: string[] = []) {
+async function montar(permissoes: Permissoes = permissoesTotais(), initialData?: any, planosManutencao?: any, desligados: string[] = [], outras: Record<string, unknown> = {}) {
   const { ContratoForm } = await import("@/components/forms/contrato-form");
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
   const { ModulosProvider } = await import("@/components/providers/modulos-provider");
@@ -46,7 +46,7 @@ async function montar(permissoes: Permissoes = permissoesTotais(), initialData?:
   document.body.appendChild(caixa);
   root = createRoot(caixa);
   await act(async () => {
-    const form = createElement(ContratoForm, { initialData, planosManutencao });
+    const form = createElement(ContratoForm, { initialData, planosManutencao, ...outras });
     root.render(createElement(ModulosProvider, { desligados, children: createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: form }) }));
   });
   await flush();
@@ -151,15 +151,15 @@ describe("uma página só, na ordem da venda", () => {
     const marcas = ["data-informacoes-contrato", "data-classificacao", "data-recorrencia", "data-itens-do-contrato", "data-valor-do-contrato", "data-informacoes-pagamento"];
     const seletor = [...marcas.map((m) => `[${m}]`), "[data-bloco-recolhido]"].join(",");
     expect($$(seletor).map((e) => e.getAttribute("data-bloco-recolhido") ?? marcas.find((m) => e.hasAttribute(m)))).toEqual([
-      ...marcas, "envio-automatico", "observacoes-pagamento", "informacoes-fiscais", "atendimento", "reajuste", "descricao", "opcoes-avancadas",
+      ...marcas, "envio-automatico", "observacoes-pagamento", "informacoes-fiscais", "atendimento", "reajuste", "multa", "descricao", "opcoes-avancadas",
     ]);
-    for (const d of ["envio-automatico", "observacoes-pagamento", "informacoes-fiscais", "atendimento", "reajuste", "descricao", "opcoes-avancadas"]) expect(bloco(d).open).toBe(false);
+    for (const d of ["envio-automatico", "observacoes-pagamento", "informacoes-fiscais", "atendimento", "reajuste", "multa", "descricao", "opcoes-avancadas"]) expect(bloco(d).open).toBe(false);
     const t = pagina().textContent!;
     for (const campo of ["Cliente", "Número do contrato", "Repetir venda a cada", "Data de início", "Dia da geração das vendas", "Data da primeira venda", "Término", "Data de término",
       "Valor mensal", "Valor total", "Categoria financeira", "Centro de custo", "Forma de pagamento", "Conta de recebimento", "Vencer sempre no"]) expect(t).toContain(campo);
   });
 
-  it("já vem preenchido como no Conta Azul: início e dia da geração de hoje, 12 meses, vencimento no dia da geração, com as próximas datas", async () => {
+  it("já vem preenchido como no Conta Azul: início e dia da geração de hoje, 12 meses, 30 dias para vencer, com as próximas datas", async () => {
     await montar();
     const hoje = chaveHojeBR();
     const br = (d: string) => d.split("-").reverse().join("/");
@@ -168,17 +168,42 @@ describe("uma página só, na ordem da venda", () => {
     expect($("[data-primeira-venda]")!.textContent).toBe(br(hoje));
     expect($<HTMLSelectElement>("[data-termino]")!.value).toBe("12");
     expect(frequenciaNaTela(caixa)).toBe("MENSAL");
-    expect($<HTMLSelectElement>("[data-vencer-no]")!.value).toBe("GERACAO");
+    expect($<HTMLSelectElement>("[data-vencer-no]")!.value).toBe("DIAS");
     const datas = $("[data-vencimentos]")!.getAttribute("data-vencimentos")!.split(",");
     expect(datas).toHaveLength(4);
-    expect(datas[0]).toBe(hoje);
-    // "Dias após a geração" e o dia fixo mudam as datas na hora
+    expect(datas[0]).toBe(new Date(Date.parse(hoje) + 30 * 86_400_000).toISOString().slice(0, 10));
+    // "No dia da geração", "Dias após a geração" e o dia fixo mudam as datas na hora
     const vencer = $<HTMLSelectElement>("[data-vencer-no]")!;
+    await act(async () => { vencer.value = "GERACAO"; vencer.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect($("[data-vencimentos]")!.getAttribute("data-vencimentos")!.split(",")[0]).toBe(hoje);
     await act(async () => { vencer.value = "DIAS"; vencer.dispatchEvent(new Event("change", { bubbles: true })); });
     expect($<HTMLInputElement>('input[name="diasAposVencimento"]')!.value).toBe("30");
     await act(async () => { vencer.value = "10"; vencer.dispatchEvent(new Event("change", { bubbles: true })); });
     expect($("[data-vencimentos]")!.getAttribute("data-vencimentos")!.split(",").every((d) => d.endsWith("-10"))).toBe(true);
     expect($('input[name="diasAposVencimento"]')).toBeNull();
+  });
+
+  it("No dia da geração grava 0 dias (vazio, no dia 1, valeria 30)", async () => {
+    await montar();
+    const vencer = $<HTMLSelectElement>("[data-vencer-no]")!;
+    await act(async () => { vencer.value = "GERACAO"; vencer.dispatchEvent(new Event("change", { bubbles: true })); });
+    await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
+    expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo).toMatchObject({ tipoVencimento: "DIAS_APOS_FATURAMENTO", diasAposVencimento: 0 });
+  });
+
+  it("licitação ganha: cliente, itens, vigência da ata e o aviso já vêm preenchidos; salvar liga a licitação", async () => {
+    await montar(undefined, undefined, undefined, [], { daLicitacao: {
+      licitacaoId: "lic1", numeroLicitacao: "PE-10/2027", clienteId: "c1", dataInicio: "2027-02-20", dataFim: "2028-02-19", descricaoServicos: "Manutenção dos aparelhos",
+      itens: [{ servicoId: null, descricao: "Visita mensal", quantidade: 2, valorUnitario: 300 }], meses: 12, porMes: true, precoFinal: true,
+    } });
+    expect($("[data-contrato-da-licitacao=lic1]")!.textContent).toContain("PE-10/2027 (quantidades por mês, 12 meses de ata)");
+    expect($<HTMLInputElement>('input[aria-label="Data de início"]')!.value).toBe("20/02/2027");
+    expect($<HTMLSelectElement>("[data-termino]")!.value).toBe("12");
+    await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
+    expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo).toMatchObject({
+      origemLicitacaoId: "lic1", clienteId: "c1", dataInicio: "2027-02-20", dataFim: "2028-02-19",
+      itens: [{ descricao: "Visita mensal", quantidade: 2, valorUnitario: 300 }],
+    });
   });
 
   it("o local da prestação sai do cadastro do cliente ou dos locais do contrato, sem digitar", async () => {
@@ -215,6 +240,19 @@ describe("uma página só, na ordem da venda", () => {
     const post = chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo;
     expect(post).toMatchObject({ status: "AGUARDANDO_ASSINATURA", dataInicio: chaveHojeBR(), diaFaturamento: Number(chaveHojeBR().slice(8)) });
     expect(post.dataFim).toBeTruthy(); // 12 meses, calculado
+  });
+
+  it("a multa de rescisão (D5) é opcional: sem multa por padrão; em % ou em valor, vai no salvar", async () => {
+    await montar();
+    const m = bloco("multa");
+    const tipo = m.querySelector<HTMLSelectElement>("[data-multa-rescisao-tipo]")!;
+    expect(tipo.value).toBe("");
+    expect(m.querySelector("[data-multa-rescisao]")).toBeNull();
+    await act(async () => { tipo.value = "PERCENTUAL"; tipo.dispatchEvent(new Event("change", { bubbles: true })); });
+    await flush();
+    await digitar(m.querySelector<HTMLInputElement>("[data-multa-rescisao]")!, "20");
+    await clicar($$("button").find((b) => b.textContent?.trim() === "Salvar")!);
+    expect(chamadas.find((c) => c.metodo === "POST" && c.url === "/api/contratos")!.corpo).toMatchObject({ multaRescisaoTipo: "PERCENTUAL", multaRescisao: 20 });
   });
 
   it("o que saiu não aparece em lugar nenhum (itens inclusos, visitas, RT na NFS-e)", async () => {
@@ -290,7 +328,7 @@ describe("1º local coberto vem do cadastro do cliente", () => {
   });
 
   it("contrato que já tem locais: não mexe", async () => {
-    rotas["GET /api/unidades?clienteId=c1"] = [{ id: "u-filial", nome: "Filial", logradouro: "Rua B", numero: "5" }];
+    rotas["GET /api/unidades?clienteId=c1&manter=u-filial"] = [{ id: "u-filial", nome: "Filial", logradouro: "Rua B", numero: "5" }];
     nav.sp = new URLSearchParams();
     await montar(permissoesTotais(), {
       id: "ct1", clienteId: "c1", numero: "CT-1", tipo: "LOCACAO", status: "ATIVO", periodicidade: "TRIMESTRAL", dataInicio: new Date("2026-01-01"),

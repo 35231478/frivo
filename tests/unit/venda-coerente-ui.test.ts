@@ -160,11 +160,10 @@ describe("contrato: cliente carregando", () => {
     expect($("[data-vazio-seletor]")?.textContent).toBe("Nenhum cliente cadastrado");
   });
 
-  it("o formulário do contrato liga o carregando até a lista de clientes chegar", () => {
+  it("o formulário do contrato não espera a lista de clientes: o campo único pesquisa no servidor", () => {
     const f = fs.readFileSync(path.resolve(__dirname, "../../components/forms/contrato-form.tsx"), "utf8");
-    expect(f).toContain("const [clientesCarregando, setClientesCarregando] = useState(true);");
-    expect(f).toMatch(/fetch\("\/api\/clientes"\)[^\n]*\.finally\(\(\) => setClientesCarregando\(false\)\)/);
-    expect(f).toContain("carregando={clientesCarregando}");
+    expect(f).not.toContain('fetch("/api/clientes")');
+    expect(f).toContain("<ClienteCombobox");
   });
 });
 

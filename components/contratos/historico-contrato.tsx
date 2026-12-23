@@ -18,7 +18,7 @@ export type ReajusteItem = {
 
 /** A coluna Decisão: aplicado (com o índice), dispensado (com o motivo) ou aplicado e desfeito (quando e por quem) */
 function textoDecisao(r: ReajusteItem): string {
-  if (r.situacao === "DISPENSADO") return `Dispensado${r.motivo ? ` · ${r.motivo}` : ""}`;
+  if (r.situacao === "DISPENSADO") return `Dispensado${r.motivo ? ` · ${r.motivo}` : ""}${r.desfeitoEm ? ` · desfeito em ${formatarData(r.desfeitoEm)}${r.desfeitoPorNome ? ` por ${r.desfeitoPorNome}` : ""}` : ""}`;
   const aplicado = `Aplicado${r.indice && r.indice !== "PERCENTUAL_FIXO" ? ` · ${LABELS_INDICE_REAJUSTE[r.indice] ?? r.indice}` : ""}`;
   if (!r.desfeitoEm) return aplicado;
   return `${aplicado} · desfeito em ${formatarData(r.desfeitoEm)}${r.desfeitoPorNome ? ` por ${r.desfeitoPorNome}` : ""}`;
@@ -31,12 +31,16 @@ function textoDecisao(r: ReajusteItem): string {
  *  - status: cada mudança (de → para), com o motivo e quem mudou; a troca de vendedor (COM-1.2), a renovação e a mudança
  *    de valor (D2) ficam aqui com o status igual antes e depois, com o título pelo motivo.
  */
-export function HistoricoReajustes({ reajustes, desfazer = null }: {
+export function HistoricoReajustes({ reajustes, desfazer = null, dispensaDe = null }: {
   reajustes: ReajusteItem[];
   /** O reajuste que ainda se desfaz (Contratos › Editar e nenhuma cobrança com o valor novo); null = nenhum */
   desfazer?: { contratoId: string; id: string; ano: number | null } | null;
+  /** CE-11: o contrato em que a última dispensa se desfaz (Contratos › Editar); null = não */
+  dispensaDe?: string | null;
 }) {
   if (!reajustes.length) return null;
+  const ultimoAno = Math.max(...reajustes.map((r) => r.anoReferencia ?? 0));
+  const acoes = !!desfazer || (!!dispensaDe && reajustes.some((r) => r.situacao === "DISPENSADO" && r.anoReferencia === ultimoAno));
   return (
     <div className="overflow-x-auto" data-historico-reajustes>
       <p className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-2">Histórico de reajustes</p>
@@ -50,7 +54,7 @@ export function HistoricoReajustes({ reajustes, desfazer = null }: {
             <th className={cn(PLANILHA.th, "text-right")}>De (R$)</th>
             <th className={cn(PLANILHA.th, "text-right")}>Para (R$)</th>
             <th className={cn(PLANILHA.th, "text-left")}>Por</th>
-            {desfazer && <th className={PLANILHA.th}><span className="sr-only">Ações</span></th>}
+            {acoes && <th className={PLANILHA.th}><span className="sr-only">Ações</span></th>}
           </tr>
         </thead>
         <tbody>
@@ -63,9 +67,12 @@ export function HistoricoReajustes({ reajustes, desfazer = null }: {
               <td className={cn(PLANILHA.td, PLANILHA.numero, "text-ink-muted")}>{valorSemMoeda(Number(r.valorAnterior))}</td>
               <td className={cn(PLANILHA.td, PLANILHA.numero, "font-medium text-ink")}>{valorSemMoeda(Number(r.valorNovo))}</td>
               <td className={PLANILHA.td}>{r.usuario?.nome ?? "—"}</td>
-              {desfazer && (
+              {acoes && (
                 <td className={cn(PLANILHA.td, "text-right")}>
-                  {r.id === desfazer.id && (
+                  {dispensaDe && r.situacao === "DISPENSADO" && !r.desfeitoEm && r.anoReferencia === ultimoAno && (
+                    <DesfazerReajuste contratoId={dispensaDe} ano={ultimoAno} valorAnterior={Number(r.valorAnterior)} dispensado />
+                  )}
+                  {desfazer && r.id === desfazer.id && (
                     <DesfazerReajuste contratoId={desfazer.contratoId} ano={desfazer.ano} valorAnterior={Number(r.valorAnterior)} />
                   )}
                 </td>

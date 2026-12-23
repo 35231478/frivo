@@ -2,7 +2,7 @@
  * A17 (segunda rodada, item 1): ESTOQUE DO VEÍCULO.
  *
  * O saldo do produto continua UM só (o da empresa, lib/estoque/servidor). O veículo tem um saldo de acompanhamento,
- * ligado em Configurações › Preferências ("Controlar estoque do veículo", padrão desligado):
+ * ligado em Configurações › Conferência e estoque do veículo ("Controlar estoque do veículo", padrão desligado):
  *
  *   saldo do veículo = base + carregado depois da base − usado em campo depois da base
  *
@@ -123,7 +123,7 @@ export interface DadosCarregado {
  * estoque e quantidade não positiva.
  */
 export async function registrarCarregado(empresaId: string, usuarioId: string, d: DadosCarregado) {
-  if (!(await controlaEstoqueVeiculo(empresaId))) throw new ErroCarregado(409, "O estoque do veículo está desligado (Configurações › Preferências).");
+  if (!(await controlaEstoqueVeiculo(empresaId))) throw new ErroCarregado(409, "O estoque do veículo está desligado (Configurações › Conferência e estoque do veículo).");
   if (!(Number.isFinite(d.quantidade) && d.quantidade > 0)) throw new ErroCarregado(400, "A quantidade precisa ser maior que zero.");
   const [veiculo, produto] = await Promise.all([
     prisma.veiculo.findFirst({ where: { id: d.veiculoId, empresaId }, select: { id: true } }),

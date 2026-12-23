@@ -377,7 +377,7 @@ function PainelFaturamento({ contrato: c, cobrancas, podeAbrirConta, veFaturamen
   const vencimento = c.tipoVencimento === "DIA_FIXO_MES"
     ? `${LABELS_TIPO_VENCIMENTO.DIA_FIXO_MES}${c.diaFixoMes ? `: dia ${c.diaFixoMes}` : ""}`
     : c.tipoVencimento === "DIAS_APOS_FATURAMENTO"
-      ? `${LABELS_TIPO_VENCIMENTO.DIAS_APOS_FATURAMENTO}${c.diasAposVencimento != null ? `: ${c.diasAposVencimento} dias` : ""}`
+      ? c.diasAposVencimento === 0 ? "Dia da geração" : `${LABELS_TIPO_VENCIMENTO.DIAS_APOS_FATURAMENTO}${c.diasAposVencimento != null ? `: ${c.diasAposVencimento} dias` : ""}`
       : null;
   const etapas = [c.faturamentoAutomatico && "medição", c.aprovacaoAutomatica && "aprovação", c.emitirNfseAuto && (c.nfseSoQuandoPago ? "NFS-e quando paga" : "NFS-e"), c.emitirBoletoAuto && "boleto"].filter(Boolean) as string[];
   return (
@@ -515,7 +515,7 @@ function PainelHistorico({ contrato: c, podeEditar, reajusteDesfazivel }: Contra
       >
         <div className="space-y-3">
           {c.reajustes.length > 0
-            ? <HistoricoReajustes reajustes={c.reajustes} desfazer={podeEditar && reajusteDesfazivel ? { contratoId: c.id, ...reajusteDesfazivel } : null} />
+            ? <HistoricoReajustes reajustes={c.reajustes} desfazer={podeEditar && reajusteDesfazivel ? { contratoId: c.id, ...reajusteDesfazivel } : null} dispensaDe={podeEditar ? c.id : null} />
             : <p className="text-sm text-ink-muted" data-sem-reajustes>Nenhum reajuste decidido.</p>}
           {/* Não existe "aditivo de contrato" como registro: o termo assinado vai nos anexos; valor e situação ficam aqui */}
           <p className="text-xs text-ink-muted" data-nota-aditivos>O termo aditivo assinado fica em “Contrato assinado e anexos”.</p>

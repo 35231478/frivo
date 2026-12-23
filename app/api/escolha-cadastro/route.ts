@@ -5,14 +5,20 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { pode, type Acao } from "@/lib/permissoes";
+import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
 import { CADASTROS } from "@/lib/cadastros/registro";
+import { ehTecnicoPuro } from "@/lib/tecnico/modo";
 import { opcoesDeEscolha, permiteDoUsuario } from "@/lib/clientes/escolha-server";
 
 /** As mesmas de GET /api/clientes (a lista completa ou a mínima de quem abre OS) */
 export const LER_PAPEL_CLIENTE: [string, Acao][] = [["clientes", "visualizar"], ["pmoc", "criar"], ["pmoc", "editar"], ["projetos", "criar"], ["projetos", "editar"], ["ordens", "criar"]];
-/** D16: quem só abre OS recebe a lista mínima, sem telefone */
-const lerTelefone = LER_PAPEL_CLIENTE.filter(([m]) => m !== "ordens");
+
+/**
+ * O telefone do cliente é do escritório: o técnico nunca vê o número (regra do Edione), e quem só abre OS recebe a
+ * lista mínima, sem telefone (D16, como em GET /api/clientes).
+ */
+const veTelefone = (u: { permissoes: Permissoes; role: string }) =>
+  !ehTecnicoPuro(u.role, u.permissoes) && LER_PAPEL_CLIENTE.some(([m, a]) => m !== "ordens" && pode(u.permissoes, m, a, u.role));
 
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -22,6 +28,5 @@ export async function GET(req: NextRequest) {
   const papel = sp.get("papel") === "fornecedor" ? "fornecedor" : "cliente";
   const ler = papel === "cliente" ? LER_PAPEL_CLIENTE : (CADASTROS.fornecedores.permissoes.listar ?? []);
   if (!ler.some(([m, a]) => pode(u.permissoes, m, a as Acao, u.role))) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
-  const comTelefone = papel === "cliente" && lerTelefone.some(([m, a]) => pode(u.permissoes, m, a, u.role));
-  return NextResponse.json(await opcoesDeEscolha(u.empresaId, papel, permiteDoUsuario(u), sp.get("atual"), comTelefone));
+  return NextResponse.json(await opcoesDeEscolha(u.empresaId, papel, permiteDoUsuario(u), sp.get("atual"), veTelefone(u)));
 }

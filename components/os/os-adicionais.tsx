@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Sparkles } from "lucide-react";
+import { Pencil, Sparkles, Trash2 } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ROTULO_COBRANCA, type StatusCobranca } from "@/lib/execucao/adicional";
 import { ehTecnicoPuro } from "@/lib/tecnico/modo";
@@ -40,6 +42,10 @@ export function OsAdicionais({ osId, adicionais, embutido }: {
   const [cobrando, setCobrando] = useState<AdicionalOs | null>(null);
   const [preco, setPreco] = useState("");
   const [erroPreco, setErroPreco] = useState("");
+  // CE-14: corrigir a descrição e excluir o que foi registrado por engano
+  const [corrigindo, setCorrigindo] = useState<AdicionalOs | null>(null);
+  const [novaDescricao, setNovaDescricao] = useState("");
+  const [salvandoTexto, setSalvandoTexto] = useState(false);
   if (!lista.length) return null;
   const aAvaliar = lista.filter((a) => a.statusCobranca === "A_AVALIAR").length;
 
@@ -60,6 +66,35 @@ export function OsAdicionais({ osId, adicionais, embutido }: {
     const a = cobrando;
     setCobrando(null);
     void mudar(a, "COBRAR", valor);
+  }
+
+  /** Já avaliado: diz o que fazer antes. true = pode seguir */
+  async function livre(a: AdicionalOs) {
+    if (a.statusCobranca === "A_AVALIAR") return true;
+    await confirmar({ titulo: "Cobrança já decidida", mensagem: "Volte a cobrança para A avaliar antes de corrigir ou excluir.", confirmarTexto: "Fechar", soAviso: true });
+    return false;
+  }
+  async function chamar(a: AdicionalOs, method: "PATCH" | "DELETE", corpo?: object) {
+    const r = await fetch(`/api/ordens/${osId}/servicos-adicionais/${a.id}`, { method, ...(corpo && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }) }).catch(() => null);
+    if (r?.ok) return true;
+    toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível salvar.", "erro");
+    return false;
+  }
+  async function salvarTexto() {
+    const texto = novaDescricao.trim();
+    if (!corrigindo || !texto) return;
+    setSalvandoTexto(true);
+    const ok = await chamar(corrigindo, "PATCH", { descricao: texto });
+    setSalvandoTexto(false);
+    if (!ok) return;
+    setLista((l) => l.map((x) => (x.id === corrigindo.id ? { ...x, descricao: texto } : x)));
+    setCorrigindo(null); toast("Serviço adicional corrigido.");
+  }
+  async function excluir(a: AdicionalOs) {
+    if (!(await livre(a))) return;
+    if (!(await confirmar({ titulo: "Excluir o serviço adicional?", mensagem: "A descrição e as fotos dele são apagadas.", confirmarTexto: "Excluir", perigo: true }))) return;
+    if (!(await chamar(a, "DELETE"))) return;
+    setLista((l) => l.filter((x) => x.id !== a.id)); toast("Serviço adicional excluído.");
   }
 
   async function mudar(a: AdicionalOs, statusCobranca: StatusCobranca, valor?: number) {
@@ -103,6 +138,12 @@ export function OsAdicionais({ osId, adicionais, embutido }: {
                     ))}
                   </div>
                 )}
+                {decide && (
+                  <div className="flex gap-1 -ml-2">
+                    <Button type="button" size="sm" variant="ghost" data-corrigir-adicional={a.id} onClick={async () => { if (await livre(a)) { setNovaDescricao(a.descricao); setCorrigindo(a); } }}><Pencil className="w-3.5 h-3.5" aria-hidden /> Editar</Button>
+                    <Button type="button" size="sm" variant="ghost" data-excluir-adicional={a.id} onClick={() => excluir(a)}><Trash2 className="w-3.5 h-3.5" aria-hidden /> Excluir</Button>
+                  </div>
+                )}
               </div>
               {decide ? (
                 <div className="flex sm:flex-col gap-1 shrink-0" role="group" aria-label="Cobrança">
@@ -120,6 +161,16 @@ export function OsAdicionais({ osId, adicionais, embutido }: {
           );
         })}
       </ul>
+
+      <Modal aberto={!!corrigindo} onFechar={() => setCorrigindo(null)} titulo="Editar serviço adicional" tamanho="sm">
+        <div className="space-y-4" data-modal-corrigir-adicional>
+          <Textarea value={novaDescricao} onChange={(e) => setNovaDescricao(e.target.value)} rows={4} maxLength={2000} aria-label="Descrição" />
+          <div className="flex gap-2 justify-end">
+            <Button type="button" variant="secondary" onClick={() => setCorrigindo(null)}>Cancelar</Button>
+            <Button type="button" onClick={salvarTexto} loading={salvandoTexto} disabled={!novaDescricao.trim()} data-salvar-adicional>Salvar</Button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal aberto={!!cobrando} onFechar={() => setCobrando(null)} titulo="Preço do serviço adicional" tamanho="sm">
         <div className="space-y-4" data-modal-preco-adicional>

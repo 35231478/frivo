@@ -22,7 +22,7 @@ import { tituloDoOrcamentoParaOCliente } from "@/lib/orcamentos/proposta";
 
 /* ───────── a situação do pedido ───────── */
 
-export const SITUACOES_PEDIDO = ["CONFIRMADO", "CONFERIR", "RECUSADO", "RESOLVIDO"] as const;
+export const SITUACOES_PEDIDO = ["CONFIRMADO", "CONFERIR", "RECUSADO", "RESOLVIDO", "RETIRADO"] as const;
 export type SituacaoPedidoCliente = (typeof SITUACOES_PEDIDO)[number];
 export const ehSituacaoPedido = (v: unknown): v is SituacaoPedidoCliente => typeof v === "string" && (SITUACOES_PEDIDO as readonly string[]).includes(v);
 
@@ -34,10 +34,13 @@ export const ROTULO_SITUACAO_PORTAL: Record<SituacaoPedidoCliente, string> = {
   CONFIRMADO: "Confirmado",
   RECUSADO: "Recusado",
   RESOLVIDO: "Resolvido por outro meio",
+  RETIRADO: "Retirado",
 };
 /** O porquê do "Resolvido por outro meio" (o balão no portal) */
 export const DICA_RESOLVIDO_PORTAL = "Os serviços deste pedido foram resolvidos pela equipe por outro caminho (outro pedido, liberação ou cancelamento). Nenhuma ação é necessária.";
 export const MSG_PEDIDO_RESOLVIDO = "Este pedido foi encerrado: os serviços dele já não aguardam pedido de compra.";
+/** O cliente retirou o pedido antes da conferência (lib/portal/voltas-server) */
+export const MSG_PEDIDO_RETIRADO = "O cliente retirou este pedido antes da conferência. Os serviços voltaram a aguardar o pedido de compra.";
 export const ACAO_TRILHA_RESOLVIDO = "Pedido de compra do portal encerrado (resolvido por outro meio)";
 
 /**

@@ -106,6 +106,17 @@ describe("Encerrar com proporcional e multa (D5)", () => {
     expect(ctx.toasts.at(-1)?.[0]).toBe("Contrato encerrado. Multa lançada: CR-9.");
   });
 
+  it("Outras ações › Encerrar contrato abre a mesma janela, com a mesma sugestão", async () => {
+    stubFetch((c) => [200, c.metodo === "GET" ? { avisos: [], sugestao: SUGESTAO } : { ok: true, multa: { id: "m1", numero: "CR-9" } }]);
+    const { OutrasAcoesContrato } = await import("@/components/contratos/outras-acoes-contrato");
+    await montar(createElement(OutrasAcoesContrato, { contrato: { id: "ct-1", numero: "CT-1", status: "ATIVO", cliente: "Hotel Serra Azul", clienteId: "c1" }, podeEditar: true, podeCancelar: true, duplicarHref: null, abrir: "encerrar" }));
+    expect(caixaDe("[data-sugestao-multa]").checked).toBe(true);
+    await clicar(caixaDe("[data-sugestao-multa]"));
+    await clicar([...document.querySelectorAll("[data-confirmar-status-contrato] button")].find((b) => txt(b) === "Encerrar contrato"));
+    expect(chamadas.at(-1)).toMatchObject({ metodo: "PATCH", corpo: { status: "ENCERRADO", proporcional: { contaId: "cr-fev", valor: 637.24 } } });
+    expect(chamadas.at(-1)!.corpo.multa).toBeUndefined();
+  });
+
   it("desmarcado não vai: nada é cobrado sozinho", async () => {
     await abrirEncerrar(SUGESTAO);
     await clicar(caixaDe("[data-sugestao-proporcional]"));

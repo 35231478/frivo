@@ -84,16 +84,16 @@ describe("o cabeçalho do plano: a ação principal e o menu 'Mais'", () => {
   it("rascunho → Publicar; vigente → Enviar ao cliente; expirado → Renovar; inativo → Reativar (o resto no 'Mais')", async () => {
     await abrirEditor({ inicial: plano({ status: "RASCUNHO" }) });
     expect(principal()).toBe("publicar");
-    expect(await itensDoMais()).toEqual(["baixar", "enviar", "renovar", "copiar", "inativar"]);
+    expect(await itensDoMais()).toEqual(["baixar", "enviar", "renovar", "copiar", "inativar", "excluir"]);
     await abrirEditor();
     expect(principal()).toBe("enviar");
-    expect(await itensDoMais()).toEqual(["baixar", "rascunho", "renovar", "copiar", "inativar"]);
+    expect(await itensDoMais()).toEqual(["baixar", "rascunho", "renovar", "copiar", "inativar", "excluir"]);
     await abrirEditor({ inicial: plano({ dataInicio: "2025-11-01", dataExpiracao: "2026-10-31" }) });
     expect(principal()).toBe("renovar");
-    expect(await itensDoMais()).toEqual(["baixar", "enviar", "rascunho", "copiar", "inativar"]);
+    expect(await itensDoMais()).toEqual(["baixar", "enviar", "rascunho", "copiar", "inativar", "excluir"]);
     await abrirEditor({ inicial: plano({ ativo: false }) });
     expect(principal()).toBe("reativar");
-    expect(await itensDoMais()).toEqual(["baixar", "enviar", "renovar", "copiar"]);
+    expect(await itensDoMais()).toEqual(["baixar", "enviar", "renovar", "copiar", "excluir"]);
   });
   it("no celular, o cabeçalho cabe numa linha: a ação principal e o 'Mais' (antes eram até 7 botões)", async () => {
     await abrirEditor();

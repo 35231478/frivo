@@ -72,11 +72,11 @@ describe("galeria de fotos do equipamento", () => {
     expect(onChange).toHaveBeenCalledWith(["data:image/jpeg;base64,REDUZIDA-etiqueta.jpg"]);
   });
 
-  it("várias de uma vez: todas reduzidas; arquivo que não é JPG/PNG/WEBP nem é lido, com aviso", async () => {
+  it("várias de uma vez: todas reduzidas; arquivo que não é imagem nem é lido, com aviso", async () => {
     const onChange = await escolher(["data:image/jpeg;base64,JA"], [arquivo("a.jpg", 4_000_000), arquivo("manual.pdf", 9_000_000, "application/pdf"), arquivo("b.png", 5_000_000, "image/png")]);
     expect(reducoes.chamadas.map((c) => c.nome)).toEqual(["a.jpg", "b.png"]);
     expect(onChange).toHaveBeenCalledWith(["data:image/jpeg;base64,JA", "data:image/jpeg;base64,REDUZIDA-a.jpg", "data:image/jpeg;base64,REDUZIDA-b.png"]);
-    expect(document.body.textContent).toContain("Apenas JPG, PNG ou WEBP são aceitos.");
+    expect(document.body.textContent).toContain("Só entram imagens (JPG, PNG, WEBP ou HEIC).");
   });
 
   it("no máximo 5 fotos: o que passa do limite não é lido", async () => {
@@ -84,13 +84,14 @@ describe("galeria de fotos do equipamento", () => {
     const onChange = await escolher(quatro, [arquivo("c.jpg", 3_000_000), arquivo("d.jpg", 3_000_000)]);
     expect(reducoes.chamadas.map((c) => c.nome)).toEqual(["c.jpg"]);
     expect(onChange.mock.calls[0][0]).toHaveLength(5);
+    expect(document.body.textContent).toContain("Máximo de 5 imagens: 1 de fora.");
   });
 
   it("foto que não dá para ler não trava as outras: entra a boa e a pessoa é avisada", async () => {
     reducoes.falhar = "ruim.jpg";
     const onChange = await escolher([], [arquivo("ruim.jpg", 2_000_000), arquivo("boa.jpg", 2_000_000)]);
     expect(onChange).toHaveBeenCalledWith(["data:image/jpeg;base64,REDUZIDA-boa.jpg"]);
-    expect(document.body.textContent).toContain("Não foi possível ler uma das imagens. Tente outra foto.");
+    expect(document.body.textContent).toContain("“ruim.jpg”: Não foi possível abrir a imagem. Escolha outro arquivo.");
   });
 });
 

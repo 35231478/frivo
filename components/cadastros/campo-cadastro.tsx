@@ -8,11 +8,14 @@
  *    … ganha também a etiqueta Fornecedor") e, abaixo do campo, a linha que lembra. Quem marca é a rota, ao salvar
  *    (lib/clientes/escolha-server.ts), com a permissão conferida no servidor;
  *  - busca sem acento, por palavras em qualquer ordem e pelo CPF/CNPJ, como o seletor de cliente de sempre;
+ *  - no papel cliente, o celular e o telefone ao lado do documento e na busca: com o cliente na ligação, o fim do
+ *    número já acha. A rota só manda o número para o escritório, nunca para o técnico;
  *  - "Novo cliente" / "Novo fornecedor" no fim, para quem pode criar.
  */
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, Plus, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { cpfValido } from "@/lib/documento";
 import { useCampo } from "@/components/ui/campo-contexto";
 import { confirmar } from "@/components/ui/avisos";
 import { CadastroRapidoModal, EditarNoContexto, usePodeCriar, type EdicaoDoSelecionado } from "@/components/ui/select-cadastro-rapido";
@@ -20,7 +23,7 @@ import { CLIENTE } from "@/components/cadastro-rapido/definicoes";
 import { CADASTROS } from "@/lib/cadastros/registro";
 import { alvoDoCadastro, camposRapidos, permissaoCriarCadastro, permissaoEditarCadastro, valoresDoItem } from "@/components/cadastros/seletor-cadastro";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
-import { avisoMarcarTipo, lembreteMarcarTipo, type OpcaoEscolha, type PapelEscolha } from "@/lib/clientes/escolha";
+import { avisoMarcarTipo, lembreteMarcarTipo, telefonesDoCadastro, type OpcaoEscolha, type PapelEscolha } from "@/lib/clientes/escolha";
 
 /** Busca sem acento e sem caixa: "clinica" acha "Clínica", "hotel ipe" acha "Hotel Ipê" (anotação do Edione, 16/12) */
 export const semAcento = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -29,37 +32,39 @@ export const semAcento = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, ""
 export const CLIENTES_SEM_BUSCA = 8;
 export const CLIENTES_NA_BUSCA = 30;
 
-/** O mínimo que a busca precisa de cada opção */
-export interface OpcaoBuscavel { nome: string; nomeFantasia?: string | null; cpfCnpj?: string | null; fones?: readonly string[] }
+/** A busca inteira é um telefone ("(62) 98888-0001", "+55 62 98888 0001")? Os dígitos dele, sem o 55 do país; senão "" */
+export function numeroDeTelefone(busca: string): string {
+  if (/[^\d\s().+-]/.test(busca)) return "";
+  const d = busca.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
+  return d.length >= 4 ? d : "";
+}
 
-const soDigitos = (t: string) => t.replace(/\D/g, "");
-/** O telefone que bateu com a pesquisa ("1040" acha (62) 90000-1040): aparece na linha, para conferir com quem está ligando */
-export const foneAchado = (o: OpcaoBuscavel, busca: string): string | null => {
-  const n = soDigitos(busca);
-  return n.length >= 4 ? o.fones?.find((f) => soDigitos(f).includes(n)) ?? null : null;
-};
+/** O mínimo que a busca precisa de cada opção */
+export interface OpcaoBuscavel { nome: string; nomeFantasia?: string | null; cpfCnpj?: string | null; telefones?: string[] }
 
 /**
  * O filtro da busca (anotação do Edione em Nova receita, "o filtro de busca não funciona"; 17/12):
  *  - filtra já da primeira letra;
  *  - cada palavra em qualquer ordem, no fantasia ou na razão social: "vitta clinica" acha "Clínica Vitta";
- *  - número procura também no CPF/CNPJ, com ou sem pontuação ("88.712" acha 88.712.044/0001-96), e no telefone;
+ *  - número procura também no CPF/CNPJ, com ou sem pontuação ("88.712" acha 88.712.044/0001-96);
+ *  - número com 4 dígitos ou mais procura também no telefone e no celular ("1040" acha (62) 90000-1040);
  *  - quem começa com o que foi digitado vem primeiro; `restantes` = quantos ficaram de fora da lista.
  */
 export function filtrarClientes<T extends OpcaoBuscavel>(clientes: readonly T[], busca: string): { lista: T[]; restantes: number } {
   const palavras = semAcento(busca.trim()).split(/\s+/).filter(Boolean);
   if (!palavras.length) return { lista: clientes.slice(0, CLIENTES_SEM_BUSCA), restantes: Math.max(0, clientes.length - CLIENTES_SEM_BUSCA) };
-  // O telefone inteiro ("(62) 90000-1040") tem espaço no meio: vale a busca toda, e não palavra por palavra
-  const soNumero = !/\p{L}/u.test(busca);
+  const numero = numeroDeTelefone(busca);
   const achados = clientes.filter((c) => {
-    if (soNumero && foneAchado(c, busca)) return true;
+    const fones = (c.telefones ?? []).map((f) => f.replace(/\D/g, ""));
+    if (numero && fones.some((f) => f.includes(numero))) return true;
     const texto = semAcento(`${c.nomeFantasia ?? ""} ${c.nome}`);
     const doc = (c.cpfCnpj ?? "").replace(/\D/g, "");
     return palavras.every((p) => {
       if (texto.includes(p)) return true;
       const digitos = p.replace(/\D/g, "");
       // Só compara o documento quando a palavra tem número (sem número, "contém vazio" acharia todo cadastro com CNPJ)
-      return !!digitos && digitos.length === p.replace(/[.\-/]/g, "").length && doc.includes(digitos);
+      if (!digitos || digitos.length !== p.replace(/[.\-/]/g, "").length) return false;
+      return doc.includes(digitos) || (digitos.length >= 4 && fones.some((f) => f.includes(digitos)));
     });
   });
   const inicio = palavras.join(" ");
@@ -215,11 +220,14 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
     }
   }
 
-  /** O que foi pesquisado já vai no cadastro: o nome, ou o CPF/CNPJ quando são só números */
+  /** O que foi pesquisado já vai no cadastro: o nome, ou o CPF/CNPJ quando são só números (ou o telefone do cliente) */
   function abrirCadastro() {
     const numero = termo.replace(/[.\-/\s]/g, "");
     const documento = /^\d+$/.test(numero);
-    if (ehCliente) {
+    const fone = numeroDeTelefone(termo);
+    if (ehCliente && (fone.length === 10 || (fone.length === 11 && !cpfValido(fone)))) {
+      setCadastrando({ ...CLIENTE.valoresIniciais, telefone: termo });
+    } else if (ehCliente) {
       setCadastrando({ ...CLIENTE.valoresIniciais, ...(termo ? (documento ? { cpfCnpj: numero, tipoPessoa: numero.length === 11 ? "FISICA" : "JURIDICA" } : { nome: termo }) : {}) });
     } else {
       setCadastrando({ ...(sugestaoCriar?.valores ?? {}), ...(termo ? (documento ? { documento: numero } : { nome: termo }) : {}) });
@@ -229,7 +237,7 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
   }
   function limpar() { setRotuloEscolhido(""); setBusca(""); onChange(""); }
 
-  const vazio = placeholder ?? (ehCliente ? "Nome ou CNPJ do cliente" : "Nome ou CNPJ do fornecedor");
+  const vazio = placeholder ?? (ehCliente ? (opcoes.some((o) => o.telefones?.length) ? "Nome, CNPJ ou telefone do cliente" : "Nome ou CNPJ do cliente") : "Nome ou CNPJ do fornecedor");
   const tipoEscolhido = escolhida?.tipo;
   let grupoAnterior = "";
 
@@ -316,8 +324,9 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
                         <span className="text-sm text-ink truncate">{label}</span>
                         {l.k === "cad" && <span className="shrink-0 text-xs text-ink-muted" data-tipo-opcao>{l.o.tipo}</span>}
                       </span>
-                      {l.k === "cad" && l.o.cpfCnpj && <span className="block text-xs text-ink-muted">{formatarDoc(l.o.cpfCnpj)}</span>}
-                      {l.k === "cad" && foneAchado(l.o, busca) && <span className="block text-xs text-ink-muted" data-fone-opcao>{foneAchado(l.o, busca)}</span>}
+                      {l.k === "cad" && (l.o.cpfCnpj || !!l.o.telefones?.length) && (
+                        <span className="block text-xs text-ink-muted" data-detalhe-opcao>{[formatarDoc(l.o.cpfCnpj), ...(l.o.telefones ?? [])].filter(Boolean).join(" · ")}</span>
+                      )}
                       {l.k === "extra" && l.o.detalhe && <span className="block text-xs text-ink-muted">{l.o.detalhe}</span>}
                     </span>
                   </button>
@@ -345,7 +354,7 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
           campos={ehCliente ? CLIENTE.campos : camposRapidos(defForn)} valoresIniciais={cadastrando ?? undefined}
           linkCadastroCompleto={ehCliente ? CLIENTE.link : "/clientes/novo?perfil=fornecedor"}
           criar={async (v) => {
-            let c: { id: string; nome: string; nomeFantasia?: string | null; cpfCnpj?: string | null; documento?: string | null };
+            let c: { id: string; nome: string; nomeFantasia?: string | null; cpfCnpj?: string | null; documento?: string | null; telefone?: string | null; celular?: string | null };
             if (ehCliente) c = await CLIENTE.criar(v) as typeof c;
             else {
               const r = await fetch("/api/cadastros/fornecedores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v) });
@@ -353,7 +362,7 @@ export function CampoCadastro({ papel, value, onChange, initialLabel, error, dis
               if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível criar o fornecedor.");
               c = d;
             }
-            const novo: OpcaoEscolha = { valor: c.id, nome: c.nome, nomeFantasia: c.nomeFantasia ?? null, cpfCnpj: c.cpfCnpj ?? c.documento ?? null, tipo: ehCliente ? "Cliente" : "Fornecedor", falta: false };
+            const novo: OpcaoEscolha = { valor: c.id, nome: c.nome, nomeFantasia: c.nomeFantasia ?? null, cpfCnpj: c.cpfCnpj ?? c.documento ?? null, tipo: ehCliente ? "Cliente" : "Fornecedor", falta: false, ...(ehCliente ? { telefones: telefonesDoCadastro(c) } : {}) };
             criado.current = { id: novo.valor, nome: novo.nome, nomeFantasia: novo.nomeFantasia, cpfCnpj: novo.cpfCnpj, tipo: novo.tipo, falta: false };
             setOpcoes((l) => [...l, novo]);
             return { value: novo.valor, label: rotuloDe(novo) };

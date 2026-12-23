@@ -43,7 +43,7 @@ export interface DetalhePagar {
   projeto: { id: string; numero: string; titulo: string } | null;
   notaCompra: { id: string; numero: string; serie: string } | null;
   pedidoCompra: { id: string; numero: string } | null;
-  recorrencia: { id: string; texto: string } | null;
+  recorrencia: { id: string; situacao: string; texto: string } | null;
   recorrenciaId: string | null;
   /** O "2/3" da parcela, da duplicata ou da repetição */
   parcelaNumero: number | null; parcelaTotal: number | null; lancamentoId: string | null;
@@ -84,7 +84,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { p
       centroCusto: { select: { nome: true, ativo: true } },
       projeto: { select: { id: true, numero: true, titulo: true } },
       fornecedorCadastro: { select: { id: true, nome: true, documento: true, ativo: true } },
-      recorrencia: { select: { id: true, passoMeses: true, diaVencimento: true } },
+      recorrencia: { select: { id: true, passoMeses: true, diaVencimento: true, situacao: true } },
       tecnico: { select: { id: true, nome: true } },
       contaBancaria: { select: { nome: true, ativo: true } },
       despesaCampo: { select: { id: true } },
@@ -159,7 +159,7 @@ export async function detalheContaPagar(empresaId: string, id: string, quem: { p
     anexos,
     projeto: c.projeto, notaCompra: c.notaCompra, pedidoCompra: c.pedidoCompra,
     recorrencia: c.recorrencia ? {
-      id: c.recorrencia.id,
+      id: c.recorrencia.id, situacao: c.recorrencia.situacao,
       texto: `${textoFrequencia(c.recorrencia.passoMeses)}, dia ${c.recorrencia.diaVencimento}${c.refAno && c.refMes ? ` · ${rotuloCompetencia(c.refAno, c.refMes)}` : ""}`,
     } : null,
     recorrenciaId: c.recorrenciaId,
