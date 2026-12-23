@@ -6,7 +6,9 @@ import { dia, hora } from "./semente";
 
 export async function semearOperacao(prisma: any) {
   await prisma.configuracao.create({ data: { empresaId: "e1", conferenciaDesde: dia("2026-12-01") } });
-  await prisma.tipoOs.createMany({ data: [{ id: "tp1", empresaId: "e1", nome: "Preventiva PMOC" }, { id: "tp2", empresaId: "e1", nome: "Corretiva" }] });
+  // O tp1 vem da semente comum (Corretiva, com todos); aqui ele é a preventiva, sem competência marcada
+  await prisma.tipoOs.update({ where: { id: "tp1" }, data: { nome: "Preventiva PMOC", colaboradoresCompetentes: { set: [] } } });
+  await prisma.tipoOs.create({ data: { id: "tp2", empresaId: "e1", nome: "Corretiva" } });
   // Corretiva: só o Rafael e o Bruno têm a competência
   await prisma.tipoOs.update({ where: { id: "tp2" }, data: { colaboradoresCompetentes: { connect: [{ id: "t1" }, { id: "t4" }] } } });
   await prisma.atividadeOs.update({ where: { id: "a103" }, data: { tipoOsId: "tp2" } });

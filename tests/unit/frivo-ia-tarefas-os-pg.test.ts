@@ -100,6 +100,9 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: OS e agenda (PostgreSQL r
     process.env.DATABASE_URL = url;
     (globalThis as any).prisma = undefined;
     prisma = (await import("@/lib/prisma")).prisma;
+    // A ordem de um banco que ignora o espaço (o da CI): nela, Rafaela Souza vem antes de Rafael Lima. A resposta não pode depender disso
+    await prisma.$executeRawUnsafe(`CREATE COLLATION "${SCHEMA}".ignora_espaco (provider = icu, locale = 'pt-u-ka-shifted')`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE "${SCHEMA}".tecnicos ALTER COLUMN nome TYPE text COLLATE "${SCHEMA}".ignora_espaco`);
     await import("@/app/api/ia/acoes/route");
   });
   beforeEach(async () => {
@@ -118,12 +121,15 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: OS e agenda (PostgreSQL r
 
   /* ───────── o que grava, pelo cartão ───────── */
 
-  it("31: abrir uma OS com técnico, dia e hora", async () => {
+  it("31: abrir uma OS com técnico, dia e hora; sem histórico do cliente, pergunta o tipo", async () => {
+    const semTipo = await perguntar(falas("31")[0].texto, "preparar_os", { cliente: "padaria sao joao", descricao: "Câmara fria sem gelar", tecnico: "rafael lima", data: "2026-12-16", hora: "09:00" });
+    expect(semTipo.texto).toContain("Há mais de um tipo de OS parecido: Corretiva; Preventiva PMOC");
+    expect(semTipo.propostas ?? []).toEqual([]);
     const p = await preparar("31", "preparar_os", (f) => ({
       cliente: trecho(f, /para a (padaria sao joao)|(?:pra) (padaria sao joao)/.test(f) ? /(padaria sao joao)/ : /(padaria sao joao)/), descricao: "Câmara fria sem gelar",
-      tecnico: trecho(f, /o (rafael lima) vai/), data: quando(f), hora: horas(f),
+      tecnico: trecho(f, /o (rafael lima) vai/), data: quando(f), hora: horas(f), tipo: "Corretiva",
     }), "Nova OS");
-    expect(p.linhas).toEqual(["Cliente: Padaria São João", "Local: Loja Centro", "Serviço: Câmara fria sem gelar", "Quem executa: Rafael Lima", "Quando: 16/12 às 09:00", "Prioridade: Normal"]);
+    expect(p.linhas).toEqual(["Cliente: Padaria São João", "Local: Loja Centro", "Tipo de OS: Corretiva", "Serviço: Câmara fria sem gelar", "Quem executa: Rafael Lima", "Quando: 16/12 às 09:00", "Prioridade: Normal"]);
     const r = await confirmar(p.token);
     expect(r.status, r.texto).toBe(200);
     const nova = await prisma.ordemServico.findFirst({ where: { empresaId: "e1", descricao: "Câmara fria sem gelar" }, include: { atividades: true } });
@@ -214,6 +220,14 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: OS e agenda (PostgreSQL r
   });
 
   /* ───────── o que só responde ───────── */
+
+  it("a ordem dos técnicos não depende do banco", async () => {
+    const doBanco = await prisma.tecnico.findMany({ where: { empresaId: "e1", nome: { startsWith: "Rafa" } }, orderBy: { nome: "asc" }, select: { nome: true } });
+    expect(doBanco.map((x: any) => x.nome)).toEqual(["Rafaela Souza", "Rafael Lima"]);
+    const { acharTecnicosIA } = await import("@/lib/ia/nomes-server");
+    expect((await acharTecnicosIA("Rafa", "e1")).map((x) => x.nome)).toEqual(["Rafael Lima", "Rafaela Souza"]);
+    expect((await acharTecnicosIA("Rafa", "e1", { take: 1 })).map((x) => x.nome)).toEqual(["Rafael Lima"]);
+  });
 
   it("34: quem está livre amanhã, com quem tem visita e quem está fora", async () => {
     const r = await consultar("34", "tecnicos_livres", (f) => ({ dia: quando(f) }));
