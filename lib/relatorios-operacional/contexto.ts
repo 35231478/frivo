@@ -4,6 +4,7 @@
  */
 import { ehTecnicoPuro } from "@/lib/tecnico/modo";
 import { filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
+import { periodoDiaCivil } from "@/lib/fuso";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import type { Prisma } from "@prisma/client";
 import type { ParamsUrl } from "@/lib/listagem";
@@ -67,6 +68,9 @@ export function whereTipoDaOs(tipo: string | null): Prisma.OrdemServicoWhereInpu
   if (tipo === SEM_TIPO) return { tipoOsId: null, atividades: { none: { ...VIVA, tipoOsId: { not: null } } } };
   return { OR: [{ tipoOsId: tipo }, { tipoOsId: null, atividades: { some: { ...VIVA, tipoOsId: tipo } } }] };
 }
+
+/** O período em dias civis, para a coluna que guarda só o dia */
+export const diasDoPeriodo = (ctx: ContextoRelatorio) => periodoDiaCivil(ctx.filtros.periodo.dias?.de, ctx.filtros.periodo.dias?.ate);
 
 /** A OS do colaborador: aquela em que ele está em uma atividade */
 export const whereOsDoColaborador = (tecnicoId: string | null): Prisma.OrdemServicoWhereInput => (tecnicoId ? { atividades: { some: whereColaborador(tecnicoId) } } : {});

@@ -24,13 +24,13 @@ const Contagem = ({ n, ativa }: { n?: number; ativa: boolean }) => (n ? (
  * As mesmas abas, para a tela cuja aba fica na URL e é montada no servidor (ex.: Fluxo de caixa, `?aba=`):
  * cada aba é um link (o "voltar" do navegador e o link compartilhado funcionam).
  */
-export function AbasLink({ tabs, active, rotulo }: { tabs: { id: string; label: string; href: string; badge?: number }[]; active: string; rotulo?: string }) {
+export function AbasLink({ tabs, active, rotulo, compacta }: { tabs: { id: string; label: string; href: string; badge?: number }[]; active: string; rotulo?: string; /** Muitas abas: menos espaço entre elas */ compacta?: boolean }) {
   const faixa = useFaixaDeAbas<HTMLDivElement>(active);
   return (
     <div ref={faixa} className="border-b border-surface-border overflow-x-auto" data-faixa-abas>
-      <nav className="flex gap-1 -mb-px px-1" aria-label={rotulo}>
+      <nav className={cn("flex -mb-px", !compacta && "gap-1 px-1")} aria-label={rotulo}>
         {tabs.map((tab) => (
-          <Link key={tab.id} href={tab.href} data-aba={tab.id} aria-current={active === tab.id ? "page" : undefined} className={classeAba(active === tab.id)}>
+          <Link key={tab.id} href={tab.href} data-aba={tab.id} aria-current={active === tab.id ? "page" : undefined} className={cn(classeAba(active === tab.id), compacta && "px-3")}>
             {tab.label}
             <Contagem n={tab.badge} ativa={active === tab.id} />
           </Link>
