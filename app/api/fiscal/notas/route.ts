@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
   // automática da tela (?nfse=emitir, depois do Faturar) também não abre
   const podeEmitir = pode(user.permissoes as Permissoes, "financeiro", "fiscal", user.role) && (await temModulo(empresaId, "fiscal"));
   try {
-    const notas = await listarNotas(empresaId, osId ? { ordemServicoId: osId } : { medicaoId: medicaoId! });
+    const notas = await listarNotas(empresaId, osId ? { ordemServicoId: osId, faturaDaOs: medicaoId } : { medicaoId: medicaoId! });
     // Quem cuida do fiscal viu o resultado das notas: sai do sino
     // (o somente leitura, como o Contador, só olha: o aviso fica para quem cuida do fiscal)
     if (podeEmitir && !emSomenteLeitura(user)) await marcarAvisosVistos(empresaId, notas.map((n) => n.id));
