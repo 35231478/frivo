@@ -30,6 +30,8 @@ import { faturamentoDoOrcamento } from "@/lib/faturamento/faturar-server";
 import { faturaDoOrcamento } from "@/lib/faturamento/fatura";
 import { ContasReceberVinculadas } from "@/components/financeiro/contas-receber-vinculadas";
 import { contasVinculadas } from "@/lib/financeiro/conta-receber-server";
+import { NotasFiscais } from "@/components/fiscal/nfse-notas";
+import { motivoNaoEmitirNota } from "@/lib/faturamento/fatura";
 import { DadosDaVendaAberta } from "@/components/orcamento/dados-da-venda";
 import { dataDaEtapa, etapaCiclo } from "@/lib/orcamentos/ciclo";
 import { marcarRespostaVista } from "@/lib/orcamentos/ciclo-server";
@@ -110,6 +112,9 @@ export default async function OrcamentoDetalhePage({
 
   // auditoria 05/12, O3: editar (e o "Editar" das ações) só com "Orçamentos › Editar", a mesma exigência da API
   const podeEditar = orcamento.status === "RASCUNHO" && pode(session.user.permissoes, "orcamentos", "editar", session.user.role);
+  // A venda aprovada se edita sem nota nem recebimento (a tela de edição confere e diz o motivo quando não dá)
+  const podeEditarVenda = orcamento.status === "APROVADO" && !!orcamento.dataVenda
+    && pode(session.user.permissoes, "orcamentos", "editar", session.user.role) && pode(session.user.permissoes, "orcamentos", "aprovar", session.user.role);
   const [pedidos, precosTabela] = await Promise.all([
     pedidoDosOrcamentos(empresaId, [orcamento.id]),
     // O lápis da linha: sem "Alterar preço de tabela", o item da tabela do cliente não mostra o campo de preço
@@ -140,6 +145,9 @@ export default async function OrcamentoDetalhePage({
     ? await faturamentoDoOrcamento(orcamento.id, empresaId) : null;
   const temFaturas = !!faturamento && (faturamento.faturas.length > 0 || !!faturamento.outra);
   const faturaExistente = faturamento?.outra ?? null;
+  // NFS-e da venda na própria aba Cobrança: com uma fatura só (em partes, a nota sai de cada fatura)
+  const faturaDaNota = orcamento.dataVenda && orcamento.servicos.length > 0 && faturamento?.faturas.length === 1
+    && pode(u.permissoes, "financeiro", "fiscal", u.role) ? faturamento.faturas[0] : null;
   const obraDoOrcamento = await obraDoOrcamentoNaTela(empresaId, orcamento, u);
   // A proposta convertida oferece os planos de manutenção do contrato (em rascunho, já preenchidos): quem vê PMOC, com o módulo
   const locaisDoPlano = ehProposta && orcamento.contratoGerado && pode(u.permissoes, "pmoc", "visualizar", u.role) && (await temModulo(empresaId, "pmoc"))
@@ -382,7 +390,12 @@ export default async function OrcamentoDetalhePage({
         {/* NF-e de produto (PR3): o orçamento aprovado com produtos, para quem pode Emitir NF-e */}
         {podeNfe && (
           <div className="card-padded" data-secao-nfe-produto>
-            <NfeDaOrigem origem={{ tipo: "ORCAMENTO", id: orcamento.id }} />
+            <NfeDaOrigem origem={{ tipo: "ORCAMENTO", id: orcamento.id }} abrirEmissao={sp.emitir === "nfe"} />
+          </div>
+        )}
+        {faturaDaNota && (
+          <div className="card-padded" data-secao-nfse-venda>
+            <NotasFiscais medicaoId={faturaDaNota.id} origem="MEDICAO" abrirEmissao={sp.emitir === "nfse"} motivoTravado={motivoNaoEmitirNota(faturaDaNota)} />
           </div>
         )}
         {contasReceber.length > 0 && (
@@ -404,12 +417,12 @@ export default async function OrcamentoDetalhePage({
         aba={aba}
         abas={[{ id: "geral" }, { id: "itens", total: totalComDespesas }, { id: "anexos", total: orcamento.anexos.length }, { id: "historico" }, { id: "os", total: orcamento.ordensServico.length }, { id: "cobranca", total: Math.max(contasReceber.length, faturamento?.faturas.length ?? 0) }]}
         topo={{
-          id: orcamento.id, codigo: orcamento.codigo, nome: orcamento.nome, etapa, tokenPublico: orcamento.tokenPublico, podeEditar,
+          id: orcamento.id, codigo: orcamento.codigo, nome: orcamento.nome, etapa, tokenPublico: orcamento.tokenPublico, podeEditar: podeEditar || podeEditarVenda, venda: !!orcamento.dataVenda,
           atualizadoEm: formatarData(orcamento.atualizadoEm, "dd/MM/yyyy HH:mm"),
         }}
         compartilhar={
           <AcoesEnvio orcamentoId={orcamento.id} codigo={orcamento.codigo} tokenPublico={orcamento.tokenPublico} status={orcamento.status}
-            etapa={etapa} jaEnviadoPorEmail={jaEnviadoPorEmail} />
+            etapa={etapa} jaEnviadoPorEmail={jaEnviadoPorEmail} venda={!!orcamento.dataVenda} />
         }
         ia={comIa ? <ElaborarComIA orcamentoId={orcamento.id} codigo={orcamento.codigo} podeEditar={podeEditarMarcas && orcamento.status !== "CANCELADO"}
           aviso={orcamento.status === "CANCELADO" ? MSG_CANCELADO : undefined}

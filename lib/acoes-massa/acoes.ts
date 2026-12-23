@@ -114,6 +114,12 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
   orcamentos: {
     modulo: "orcamentos", singular: "orçamento", plural: "orçamentos",
     acoes: {
+      // Como no Conta Azul: a NFS-e da fatura de cada venda marcada (lib/nfse/emitir-orcamento-server)
+      "emitir-nfse": {
+        rotulo: "Gerar notas fiscais de serviço", feito: "enviadas", permissao: [["financeiro", "fiscal"]], resultado: ["venda com nota enviada", "vendas com nota enviada"],
+        tamanhoParte: 10, titulo: "Gerar notas fiscais de serviço de",
+        impacto: "A NFS-e sai da fatura de cada venda, no ambiente dos Dados fiscais. A que não puder emitir aparece no resultado com o motivo.",
+      },
       inativar: {
         rotulo: "Cancelar", feito: "cancelados", permissao: [["orcamentos", "excluir"]], perigo: true,
         impacto: "Os orçamentos passam para Cancelado (o link público mostra \"cancelado\" e os lembretes param). Orçamentos convertidos em contrato, no financeiro ou aprovados em execução não são cancelados e aparecem no resultado com o motivo.",

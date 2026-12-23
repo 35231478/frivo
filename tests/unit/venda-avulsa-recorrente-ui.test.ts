@@ -92,6 +92,8 @@ async function escolher(el: HTMLSelectElement | null, v: string) {
   await esperar();
 }
 async function adicionarServico() {
+  // A venda nova abre só com descrição e valor: os itens aparecem ao ligar Detalhar itens
+  if (!$("[data-itens-da-venda]")) await clicar($("[data-detalhar-itens] [role=switch]"));
   await digitar($("input[placeholder='Pesquisar serviço por nome ou código...']"), "Limpe");
   await clicar($$("button").find((b) => b.textContent?.includes("Limpeza de split")));
 }

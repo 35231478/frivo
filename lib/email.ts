@@ -531,7 +531,7 @@ export async function enviarOrcamento(orcamentoId: string): Promise<ResultadoEma
   const dest = montarDestinatarios([...aosCuidados, ...await getEmailsComunicacao(o.cliente.id, TipoComunicacao.ORCAMENTOS, { unidadeId: o.unidadeId })], o.cliente);
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
   const r = await enviarEmail(o.empresaId, {
-    tipo: "ORCAMENTO_ENVIADO", para: dest.para, cc: dest.cc, referenciaId: o.id, referenciaTipo: "Orcamento",
+    tipo: o.status === "APROVADO" && o.dataVenda ? "VENDA_ENVIADA" : "ORCAMENTO_ENVIADO", para: dest.para, cc: dest.cc, referenciaId: o.id, referenciaTipo: "Orcamento",
     variaveis: { cliente_nome: nomeExibido(o.cliente), cliente_cnpj: formatarCpfCnpj(o.cliente.cpfCnpj), numero_orcamento: numeroDoOrcamentoParaOCliente(o.codigo), valor: formatarMoeda(Number(o.totalGeral)), link_orcamento: `${baseUrl()}/orcamento/${o.tokenPublico}` },
   });
   return { ...r, para: dest.para, cc: dest.cc };

@@ -47,8 +47,10 @@ export interface DadosTopo {
   atualizadoEm: string;
   etapa: EtapaCiclo;
   tokenPublico: string;
-  /** Rascunho e com Orçamentos › Editar */
+  /** Rascunho com Orçamentos › Editar, ou venda aprovada também com Aprovar */
   podeEditar: boolean;
+  /** Venda com data (aprovada, ainda se envia ao cliente) */
+  venda?: boolean;
 }
 
 /**
@@ -169,7 +171,7 @@ function TopoOrcamento({ topo, fechar, abrirCompartilhar, ia }: { topo: DadosTop
   const motivoEditar = topo.podeEditar ? null : topo.etapa === "EXPIRADO" ? MOTIVO_REABRA
     : topo.etapa === "RASCUNHO" ? "Sem permissão para editar orçamentos." : "Só o rascunho se edita: use Reabrir.";
   const cancelavel = !["CANCELADO", "CONVERTIDO"].includes(topo.etapa) && pode("orcamentos", "excluir");
-  const semCompartilhar = motivoSemCompartilhar(topo.etapa, pode("orcamentos", "editar"));
+  const semCompartilhar = motivoSemCompartilhar(topo.etapa, pode("orcamentos", "editar"), topo.venda);
   const resposta = respostaPorFora(topo.etapa, { aprova: pode("orcamentos", "aprovar"), edita: pode("orcamentos", "editar") });
   const [aprovando, setAprovando] = useState(false);
 

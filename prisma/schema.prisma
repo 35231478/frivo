@@ -5112,6 +5112,10 @@ model Orcamento {
   parcelasPlano           Json?             @map("parcelas_plano")
   observacaoPagamento     String?           @map("observacao_pagamento") @db.Text
   observacaoNota          String?           @map("observacao_nota") @db.Text
+  /// A data do orçamento ou da venda: a que a lista mostra e o período usa (na venda, igual a dataVenda). A natureza de
+  /// operação da venda vai para a NF-e (vazio = a sugerida). SQL: prisma/sql/2027-07-07_venda_data_natureza.sql
+  dataOrcamento           DateTime?         @default(dbgenerated("((now() AT TIME ZONE 'America/Sao_Paulo'::text))::date")) @map("data_orcamento") @db.Date
+  naturezaId              String?           @map("natureza_id")
   /// Garantias (texto curto: "90 dias", "Conforme fabricante"); saem nas Condições do documento
   garantiaServico         String?           @map("garantia_servico")
   garantiaPecas           String?           @map("garantia_pecas")
@@ -5233,6 +5237,9 @@ model Orcamento {
   @@index([categoriaId])
   @@index([centroCustoId])
   @@index([contaBancariaId])
+  natureza      NaturezaOperacao?    @relation("OrcamentoNatureza", fields: [naturezaId], references: [id], onDelete: SetNull)
+  @@index([naturezaId])
+  @@index([empresaId, dataOrcamento])
 
   @@unique([codigo, empresaId])
   @@index([empresaId, status])
@@ -12965,6 +12972,7 @@ model NaturezaOperacao {
 
   empresa Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   regras  RegraFiscalProduto[]
+  orcamentos Orcamento[] @relation("OrcamentoNatureza")
 
   @@unique([empresaId, nome])
   @@map("naturezas_operacao")

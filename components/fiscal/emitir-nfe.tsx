@@ -441,7 +441,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
  * As NF-e de uma origem (na aba Cobrança do orçamento): a situação da última, o botão de emitir quando ainda não há
  * nota e o histórico das canceladas.
  */
-export function NfeDaOrigem({ origem }: { origem: OrigemNfeTela }) {
+export function NfeDaOrigem({ origem, abrirEmissao = false }: { origem: OrigemNfeTela; /** Abre a emissão ao carregar, uma vez ("Salvar e emitir nota fiscal") */ abrirEmissao?: boolean }) {
   const [notas, setNotas] = useState<NotaNfeTela[] | null>(null);
   const [aberto, setAberto] = useState(false);
   const carregar = useCallback(async () => {
@@ -455,6 +455,12 @@ export function NfeDaOrigem({ origem }: { origem: OrigemNfeTela }) {
 
   const atual = notas?.find((n) => n.status !== "CANCELADO") ?? null;
   const canceladas = notas?.filter((n) => n.status === "CANCELADO") ?? [];
+  const abriu = useRef(false);
+  useEffect(() => {
+    if (!abrirEmissao || abriu.current || !notas) return;
+    abriu.current = true;
+    if (!atual) setAberto(true);
+  }, [abrirEmissao, notas, atual]);
   const acompanhamento = useNotaNfe(atual, () => void carregar());
   return (
     <div className="space-y-3" data-nfe-origem={origem.tipo}>

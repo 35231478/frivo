@@ -69,13 +69,14 @@ export function comoReabrir(etapa: EtapaCiclo): ComoReabrir {
  * Reabrir e a resposta do cliente por fora ficam no topo e em Mais ações. Sem nada para enviar, o botão fica
  * desligado com o motivo. Enviar exige Orçamentos › editar, como a rota de envio.
  */
-export function motivoSemCompartilhar(etapa: EtapaCiclo, editaOrcamentos: boolean): string | null {
+export function motivoSemCompartilhar(etapa: EtapaCiclo, editaOrcamentos: boolean, venda = false): string | null {
   if (!editaOrcamentos) return "Sem permissão para enviar orçamentos.";
   switch (etapa) {
     case "RASCUNHO": case "ENVIADO": case "VISUALIZADO": case "RECUSADO": return null;
     case "EXPIRADO": return "Orçamento vencido: use Reabrir para enviar de novo.";
     case "CANCELADO": return "Orçamento cancelado: use Reabrir para enviar de novo.";
-    case "APROVADO": return "Aprovado: não há mais o que enviar.";
+    // A venda aprovada vai ao cliente como pedido de venda
+    case "APROVADO": return venda ? null : "Aprovado: não há mais o que enviar.";
     case "CONVERTIDO": return "Convertido em contrato: não há mais o que enviar.";
   }
 }
