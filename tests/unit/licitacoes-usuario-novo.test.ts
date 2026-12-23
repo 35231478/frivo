@@ -145,3 +145,11 @@ describe("7. perdida guarda o motivo, e a ficha mostra a observação do resulta
     expect(d).toMatch(/\{l\.resultadoObs && \(\s+<div className="col-span-2 sm:col-span-4" data-resultado-obs>\s+<dt className="text-xs text-ink-muted">Observação<\/dt>/);
   });
 });
+
+describe("8. lista enquanto carrega (a 390 parecia vazia)", () => {
+  it("mostra o carregando até os dados chegarem, em Abertas, Datas e Encerradas", () => {
+    const t = readFileSync(path.resolve(__dirname, "../..", "components/licitacoes/licitacoes-tela.tsx"), "utf8");
+    expect(t).toContain('{(aba === "datas" ? !todasDatas : !dados) && erroLista === null && (');
+    expect(t).toContain('aria-busy="true" aria-label="Carregando as licitações" data-carregando-licitacoes');
+  });
+});
