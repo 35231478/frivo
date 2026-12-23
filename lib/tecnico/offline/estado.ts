@@ -298,7 +298,9 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       // Equipamento novo, cadastrado em campo: já entra na OS (vinculado, ainda não atendido) com o
       // checklist do tipo escolhido — sem sinal, o técnico segue a execução nele normalmente
       if (x.equipamentos.some((e) => e.equipamento.id === op.dados.id)) return x;
-      const { tipoEquipamentoId, ...equipamento } = apresentarCadastro(op.dados, r.cadastro?.tipos ?? []);
+      const { tipoEquipamentoId, ...semLoja } = apresentarCadastro(op.dados, r.cadastro?.tipos ?? []);
+      // O cadastro em campo é sempre na loja da OS: sem o nome dela, a lista diria "Sem local" até sincronizar
+      const equipamento = { ...semLoja, unidade: r.cartao.unidade ?? null };
       const novo: EquipamentoTela = {
         vinculoId: null, feito: false, observacao: null, equipamento, itens: tipoEquipamentoId ? (r.checklistsPorTipo[tipoEquipamentoId] ?? []) : [],
         respostas: {}, fotos: [], formulario: null, faltas: { semResposta: [], semFoto: [], semObservacao: [], formulario: null }, completo: false, pendente: true,
