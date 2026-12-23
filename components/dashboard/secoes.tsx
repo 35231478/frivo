@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { LogoBanco } from "@/components/financeiro/logo-banco";
 import { CartaoNumero, Painel, TituloSecao, Vazio } from "@/components/dashboard/ui";
+import { LadosReceberPagar } from "@/components/dashboard/receber-pagar";
+import type { ItemMenuPainel } from "@/components/dashboard/menu-painel";
 import { Rs } from "@/components/dashboard/valores";
 import { Dica } from "@/components/ui/dica";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -10,6 +12,7 @@ import {
   dataVencimento, HREF_ATIVIDADES_ATRASADAS, HREF_SOLICITACOES, HREF_VER_VENCIMENTOS, hrefPagar, hrefReceber, textoMaiorAtraso, textoOrigens,
   type ParteFinanceira,
 } from "@/lib/dashboard/visao-geral";
+import { ladoVisivel, type LadoPainel } from "@/lib/dashboard/preferencia-painel";
 import type { DadosBloco, LadoFinanceiro } from "@/lib/dashboard/visao-geral-server";
 
 /**
@@ -58,17 +61,18 @@ function LinhaAFaturar({ a, verLista }: { a: { valor: number; quantidade: number
   );
 }
 
-export function SecaoReceberPagar({ d, novaReceita, novaDespesa, verOrcamentos = false }: {
+export function SecaoReceberPagar({ d, novaReceita, novaDespesa, verOrcamentos = false, lado }: {
   d: DadosBloco["receber-pagar"]; novaReceita: Acao; novaDespesa: Acao;
   /** Abre a lista do A faturar (Orçamentos › visualizar, com o módulo ligado) */
   verOrcamentos?: boolean;
+  /** O lado que a pessoa escolheu ver (guardado na conta) */
+  lado?: LadoPainel;
 }) {
   const rodape = d.aFaturar && d.aFaturar.quantidade > 0 ? <LinhaAFaturar a={d.aFaturar} verLista={verOrcamentos} /> : null;
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-5" data-bloco="receber-pagar">
-      {d.receber && <LadoReceberPagar id="receber" titulo="A receber" lado={d.receber} acao={novaReceita} tom="entrada" href={hrefReceber} rodape={rodape} />}
-      <LadoReceberPagar id="pagar" titulo="A pagar" lado={d.pagar} acao={novaDespesa} tom="saida" href={hrefPagar} />
-    </div>
+    <LadosReceberPagar inicial={ladoVisivel(lado, !!d.receber)}
+      receber={d.receber && <LadoReceberPagar id="receber" titulo="A receber" lado={d.receber} acao={novaReceita} tom="entrada" href={hrefReceber} rodape={rodape} />}
+      pagar={<LadoReceberPagar id="pagar" titulo="A pagar" lado={d.pagar} acao={novaDespesa} tom="saida" href={hrefPagar} />} />
   );
 }
 
@@ -155,12 +159,12 @@ export function SecaoSaldo({ d, verExtrato }: { d: DadosBloco["saldo"]; verExtra
   );
 }
 
-export function SecaoFluxo({ d }: { d: DadosBloco["fluxo"] }) {
-  return <Painel id="fluxo" titulo="Fluxo de caixa diário"><GraficoFluxoPainel dias={d.dias} /></Painel>;
+export function SecaoFluxo({ d, menu }: { d: DadosBloco["fluxo"]; menu?: ItemMenuPainel[] }) {
+  return <Painel id="fluxo" titulo="Fluxo de caixa diário" menu={menu}><GraficoFluxoPainel dias={d.dias} /></Painel>;
 }
 
-export function SecaoFaturamento({ d }: { d: DadosBloco["faturamento"] }) {
-  return <Painel id="faturamento" titulo={`Gráfico de vendas ${d.ano}`}><GraficoFaturamento meses={d.meses} mesAtual={d.mesAtual} /></Painel>;
+export function SecaoFaturamento({ d, menu }: { d: DadosBloco["faturamento"]; menu?: ItemMenuPainel[] }) {
+  return <Painel id="faturamento" titulo={`Gráfico de vendas ${d.ano}`} menu={menu}><GraficoFaturamento meses={d.meses} mesAtual={d.mesAtual} /></Painel>;
 }
 
 export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; className?: string }) {
