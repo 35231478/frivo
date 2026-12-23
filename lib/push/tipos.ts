@@ -110,6 +110,8 @@ export function deveReceber(q: QuemRecebe, pref: PreferenciaPush, tipo: TipoPush
 /* ───────── Os textos (curtos: título com o que é, corpo com o contexto) ───────── */
 
 export interface MensagemPush {
+  /** Por quanto tempo o serviço de push guarda o aviso para o aparelho sem internet; ausente = o padrão do envio */
+  validadeSegundos?: number;
   titulo: string;
   corpo: string;
   /** Para onde o toque leva (caminho interno) */
@@ -120,8 +122,6 @@ export interface MensagemPush {
   acao?: string;
   /** CHAT-1.3: o ícone (caminho interno: a imagem da conversa com o escritório); ausente = o do Frivo */
   icone?: string;
-  /** Por quanto tempo o serviço de push guarda o aviso para o aparelho sem internet; ausente = o padrão do envio */
-  validadeSegundos?: number;
 }
 
 /**
