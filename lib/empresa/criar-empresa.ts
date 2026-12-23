@@ -85,7 +85,7 @@ export async function criarEmpresa(d: NovaEmpresa): Promise<ResultadoNovaEmpresa
         select: { id: true },
       });
       // O relatório da OS já nasce com os horários de cada visita (só na empresa nova; as que existem não mudam)
-      await tx.configuracao.create({ data: { empresaId: empresa.id, relatorioOsConfig: CONFIG_RELATORIO_EMPRESA_NOVA } });
+      await tx.configuracao.create({ data: { empresaId: empresa.id, relatorioOsConfig: { tempos: { ...CONFIG_RELATORIO_EMPRESA_NOVA.tempos } } } });
       const { perfis, tiposOs } = await completarPadroesDaEmpresa(tx, empresa.id);
       // Projetos (O-1): o modelo de etapas de exemplo (fornecer e instalar climatização). Só na empresa NOVA: as que já
       // existem não ganham nada, e "completar padrões" não o cria.
