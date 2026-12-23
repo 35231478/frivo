@@ -214,8 +214,8 @@ describe.skipIf(!URL_PG)("Conciliação: desfazer com as 3 opções (PostgreSQL 
     expect(await receita("cr6")).toMatchObject({ status: "RECEBIDO" });
   });
 
-  it("motivo obrigatório para voltar para em aberto e para excluir; nada muda", async () => {
-    const r = await desfazer(`p-${pag.P1}`, "ESTORNAR", null);
+  it("o motivo é opcional, mas um motivo curto demais volta; nada muda", async () => {
+    const r = await desfazer(`p-${pag.P1}`, "ESTORNAR", "x");
     expect(r.status).toBe(400);
     expect(r.json.erro).toMatch(/motivo/i);
     expect(await situacao("B3")).toBe("CONCILIADO");

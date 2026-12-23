@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, Calculator, ChevronDown, FileBadge, FileUp, KeyRound, Loader2, Power, RefreshCw } from "lucide-react";
+import { AlertTriangle, Calculator, ChevronDown, FileBadge, FileUp, KeyRound, Loader2, Power } from "lucide-react";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BarraDaLista, BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
@@ -23,6 +23,7 @@ import { LABEL_SITUACAO_RECEBIDA, serieNumero, SITUACOES_RECEBIDA, TOM_SITUACAO_
 import { LABEL_MANIFESTACAO } from "@/lib/notas-recebidas/nfe";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import type { DadosRecebidas, NotaRecebidaLinha } from "@/lib/notas-recebidas/servidor";
+import { AtualizarRecebidas, mensagemDaBusca } from "@/components/fiscal/atualizar-recebidas";
 import { AcoesRecebida, ReprocessarChaves } from "@/components/fiscal/recebidas-acoes";
 
 const SITUACOES = SITUACOES_RECEBIDA.map((s) => ({ value: s, label: LABEL_SITUACAO_RECEBIDA[s] }));
@@ -43,8 +44,6 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
 }) {
   const { navegar, pendente } = useListaUrl();
   const sp = useSearchParams();
-  const router = useRouter();
-  const [atualizando, setAtualizando] = useState(false);
   const [reprocessando, setReprocessando] = useState(false);
   const [importando, setImportando] = useState(false);
   const filtros: FiltroDef[] = [{
@@ -56,21 +55,6 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
   const acoes: AcaoLista[] = [
     ...(podeContador ? [{ id: "contador", rotulo: "Enviar ao contador", icone: Calculator, href: hrefSecaoConfig("contador"), dados: { "data-enviar-contador": "" } }] : []),
   ];
-
-  async function atualizar() {
-    setAtualizando(true);
-    try {
-      const r = await fetch("/api/fiscal/recebidas/atualizar", { method: "POST" });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível buscar as notas agora.", "erro"); router.refresh(); return; }
-      toast(d.motivo === "cedo" ? "A lista acabou de ser atualizada." : mensagemDaBusca(d.novas ?? 0, !!d.incompleta, d.importadas ?? 0));
-      router.refresh();
-    } catch {
-      toast("Sem conexão. Tente de novo.", "erro");
-    } finally {
-      setAtualizando(false);
-    }
-  }
 
   return (
     <>
@@ -94,12 +78,7 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
             {acoes.length > 0 && <MaisAcoes acoes={acoes} />}
           </>
         ) : null}
-        novo={podeAtualizar ? (
-          <button type="button" onClick={atualizar} disabled={atualizando} className="btn-primary shrink-0 h-9 py-0" data-atualizar-recebidas>
-            {atualizando ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <RefreshCw className="w-4 h-4" aria-hidden />}
-            <span className="hidden sm:inline">Atualizar lista</span><span className="sm:hidden">Atualizar</span>
-          </button>
-        ) : null}
+        novo={podeAtualizar ? <AtualizarRecebidas /> : null}
       />
       <FiltrosAplicados filtros={filtros} navegar={navegar} />
       <div className="contents">
@@ -112,12 +91,6 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
       </div>
     </>
   );
-}
-
-export function mensagemDaBusca(novas: number, incompleta: boolean, importadas = 0) {
-  const base = novas === 0 ? "Nenhuma nota nova." : novas === 1 ? "1 nota nova." : `${novas} notas novas.`;
-  const contas = importadas === 0 ? "" : importadas === 1 ? " 1 conta a pagar gerada." : ` ${importadas} contas a pagar geradas.`;
-  return `${base}${contas}${incompleta ? " As demais entram na próxima atualização." : ""}`;
 }
 
 /**
@@ -212,7 +185,7 @@ export const COLUNAS_RECEBIDAS: ColunaPro[] = [
  * A situação (as do Conta Azul) e, embaixo, o que ajuda a decidir: a conta a pagar ligada (com o link) ou, na nota
  * "A informar", a conta que parece ser a mesma (mesmo fornecedor e valor).
  */
-function Situacao({ n }: { n: NotaRecebidaLinha }) {
+export function Situacao({ n }: { n: NotaRecebidaLinha }) {
   return (
     <span className="inline-flex flex-col items-start gap-0.5">
       <span className="inline-flex flex-wrap items-center gap-1">
@@ -236,7 +209,7 @@ function Situacao({ n }: { n: NotaRecebidaLinha }) {
 }
 
 /** NF-e: a manifestação (a ciência é do PlugNotas; a conclusiva, da empresa) e o XML completo que ainda não chegou */
-function Manifestacao({ n }: { n: NotaRecebidaLinha }) {
+export function Manifestacao({ n }: { n: NotaRecebidaLinha }) {
   const m = n.manifestacao!;
   const nome = m.atual ? LABEL_MANIFESTACAO[m.atual] : "Sem manifestação";
   const sufixo = m.situacao === "PROCESSANDO" && m.atual !== "CIENCIA" ? " · enviada" : m.situacao === "REJEITADA" ? " · recusada pela SEFAZ" : "";
@@ -252,7 +225,7 @@ function Manifestacao({ n }: { n: NotaRecebidaLinha }) {
 }
 
 /** O valor da nota e, quando há retenção, o que a conta paga (o líquido) */
-function Valor({ n, celula }: { n: NotaRecebidaLinha; celula?: boolean }) {
+export function Valor({ n, celula }: { n: NotaRecebidaLinha; celula?: boolean }) {
   return (
     <span className={cn("inline-flex flex-col", celula ? "items-end" : "items-start")}>
       <span className={cn(celula ? PLANILHA.numero : "text-sm tabular-nums", "font-semibold text-ink")} data-valor>

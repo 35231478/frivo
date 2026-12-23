@@ -46,6 +46,8 @@ interface BuscaSelectProps {
   nome?: string;
   /** As opções ainda estão vindo: a lista aberta diz isso em vez de "Nenhum resultado" */
   carregando?: boolean;
+  /** Algo dentro do campo, antes do × (o raio da sugestão, a seta que traz a sugestão de volta) */
+  selo?: ReactNode;
 }
 
 /** Quantas opções a lista desenha de uma vez (o resto espera a busca apertar) */
@@ -68,7 +70,7 @@ const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLo
  */
 export function BuscaSelect({
   value, onChange, options, placeholder = "Selecione…", className, disabled,
-  rotulo, acao, atributos, id, nome, carregando,
+  rotulo, acao, atributos, id, nome, carregando, selo,
 }: BuscaSelectProps) {
   const [aberto, setAberto] = useState(false);
   const [query, setQuery] = useState("");
@@ -154,6 +156,7 @@ export function BuscaSelect({
           {selecionada ? <ComIcone o={selecionada} /> : placeholder}
         </span>
         <span className="flex items-center gap-1 shrink-0">
+          {selo}
           {value && !disabled && (
             <span role="button" tabIndex={-1} aria-label="Limpar" data-limpar-busca
               className="p-0.5 -m-0.5 rounded text-ink-subtle hover:text-ink"

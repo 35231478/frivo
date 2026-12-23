@@ -197,7 +197,10 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
       const nadaACobrar = os.status === "CONCLUIDA" && !fatura && (os.emGarantia || (
         faturamento ? faturamento.total <= 0 && faturamento.faturas.length === 0
           : !!os.contrato && (await itensFaturaveisDaOs(os.id).then(({ itens, adicionais }) => itens.length === 0 && adicionais.length === 0))));
-      return { fatura: veCobranca ? fatura : faturaSemValor(fatura), notaEmitida, faturamento, nadaACobrar };
+      // Os itens executados pelo preço que a fatura usa (o aprovado no orçamento de origem): o painel Conferir soma por ele
+      const precosAprovados = veCobranca && os.orcamentoOrigem && os.status === "CONCLUIDA"
+        ? Object.fromEntries((await itensFaturaveisDaOs(os.id)).itens.map((i) => [i.id, { valorUnitario: Number(i.valorUnitario), valorTotal: Number(i.valorTotal) }])) : null;
+      return { fatura: veCobranca ? fatura : faturaSemValor(fatura), notaEmitida, faturamento, nadaACobrar, precosAprovados };
     })(),
     // E4.2: a amarra da empresa (a central mostra "não conclui sem isso" quando ligada)
     prisma.configuracao.findUnique({ where: { empresaId }, select: { osExigirPrestacaoMaterial: true, orcamentoCobrancaMateriais: true, conversaOsAtiva: true, osAndamentoAoVivo: true } }),
@@ -257,7 +260,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
   const itensOrcamento = verCusto ? os.itensOrcamento : semCustoNosItensOs(os.itensOrcamento);
   // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
   // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
-  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, garantia, conferencia, notaEmitida, pmoc, foraDoPlano, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
+  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, medicaoItens: undefined, orcamentos: orcamentosVisiveis(os.orcamentos, u), conversasWhatsapp, avisosChegada, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, despesasQtd, formulariosQtd, vinculosQtd, fatura, faturamento: veCobranca ? faturamento : null, nadaACobrar, precosAprovados: cobranca.precosAprovados, garantia, conferencia, notaEmitida, pmoc, foraDoPlano, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // A26: a conversa da OS entre as equipes (Equipes › App do colaborador; padrão ligada)
     conversaOsAtiva: cfg?.conversaOsAtiva ?? true,
     aoVivoDesde,

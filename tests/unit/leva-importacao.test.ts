@@ -19,7 +19,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { permissoesTotais, permissoesVazias, type Permissoes } from "@/lib/permissoes";
 import { gerarCsv, gerarXlsx, lerCsv, lerXlsx } from "@/lib/folha/planilha";
 import { analisar, chaveNome, mapearCabecalho, MAX_LINHAS_IMPORTACAO, numero, opcao, type ContextoImportacao } from "@/lib/importacao/motor";
-import { IMPORTACOES } from "@/lib/importacao/entidades";
+import { defPara, IMPORTACOES } from "@/lib/importacao/entidades";
 import { cnpjValido, cpfValido, formatarDocumento, tipoDocumento } from "@/lib/documento";
 import type { Banco } from "./helpers/banco-memoria";
 import { corrigindoErros } from "../util/importacao-corrigida";
@@ -236,9 +236,19 @@ describe("serviços e produtos (dedup pelo nome; números validados)", () => {
     expect(linha("servico", "s-B").valorPadrao).toBe(999);
   });
 
+  it("serviço: tipo e valor de custo entram e saem na planilha; tipo desconhecido é erro com as opções; sem ver custo, a coluna nem existe", async () => {
+    const c = await confirmar("servicos", xlsx([["nome", "tipo", "valor_custo"], ["Içamento com guindaste", "tomado", "1.200,00"], ["Laudo elétrico", "ambos", ""], ["Outro", "qualquer", ""]]));
+    expect(c.json).toMatchObject({ criados: 2, comErro: 1 });
+    expect(c.json.erros[0].erros?.[0] ?? JSON.stringify(c.json.erros[0])).toMatch(/Prestado, Tomado, Prestado e tomado/);
+    expect(porNome("servico", "Içamento com guindaste")).toMatchObject({ tipo: "TOMADO", valorCusto: 1200 });
+    expect(porNome("servico", "Laudo elétrico")).toMatchObject({ tipo: "AMBOS" });
+    expect(IMPORTACOES.servicos.exportar!({ nome: "X", tipo: "TOMADO", valorCusto: 1200 }, {} as never)).toMatchObject({ tipo: "Tomado" });
+    expect(defPara("servicos", (m, a) => !(m === "estoque" || (m === "configuracoes" && a !== "visualizar") || m === "financeiro"), "TECNICO").colunas.some((x) => x.chave === "valor_custo")).toBe(false);
+  });
+
   it("produto: número inválido, estoque não inteiro e unidade inexistente são erro (com as opções); as outras linhas entram", async () => {
     const arq = xlsx([["nome", "unidade", "valor_padrao", "estoque_minimo"],
-      ["Filtro secador", "caixa", "10", "1"],
+      ["Filtro secador", "fardo", "10", "1"],
       ["Tubo de cobre", "metro", "dez reais", ""],
       ["Fita", "un", "5", "2,5"],
       ["GÁS r410a", "quilo", "1.234,56", "3"],
@@ -246,7 +256,7 @@ describe("serviços e produtos (dedup pelo nome; números validados)", () => {
     ]);
     const p = await previa("produtos", arq);
     expect(p.json.analise.resumo).toEqual({ total: 5, criar: 1, atualizar: 1, erros: 3, avisos: 0 });
-    expect(statusDa(p, 2).erros[0]).toBe("unidade “caixa” não existe. Opções válidas: Unidade (un), Quilograma (kg), Metro linear (m), Metro quadrado (m²).");
+    expect(statusDa(p, 2).erros[0]).toMatch(/^unidade “fardo” não existe\. Opções válidas: Unidade \(un\), Quilograma \(kg\), .*Caixa \(cx\)/);
     expect(statusDa(p, 3).erros).toEqual(["valor_padrao: “dez reais” não é um número. Escreva como 1250,00."]);
     expect(statusDa(p, 4).erros).toEqual(["estoque_minimo: use um número inteiro (veio 2.5)."]);
     const c = await confirmar("produtos", arq);
@@ -436,9 +446,9 @@ describe("modelo e planilha de erros", () => {
     expect(r.status).toBe(200);
     const t = lerXlsx(Buffer.from(await r.arrayBuffer()));
     expect(t[0]).toEqual([...IMPORTACOES.produtos.colunas.map((x) => x.titulo), "linha_original", "motivo_do_erro"]);
-    // Colunas do modelo: codigo, nome, descricao, unidade, valor_padrao, estoque_minimo, estoque_maximo, uso ("Orçamento E"),
+    // Colunas do modelo: codigo, sku, nome, descricao, unidade, valor_padrao, estoque_minimo, estoque_maximo, uso ("Orçamento E"),
     // local_estoque e codigo_origem (Anotações 02/12), os dados fiscais da NF-e (PR6), id_sistema
-    expect(t[1].map((c) => c ?? "")).toEqual(["", "Ruim", "", "", "abc", "", "", "", "", "", "", "", "", "", "", "", "3", "valor_padrao: “abc” não é um número. Escreva como 1250,00."]);
+    expect(t[1].map((c) => c ?? "")).toEqual(["", "", "Ruim", "", "", "abc", "", "", "", "", "", "", "", "", "", "", "", "3", "valor_padrao: “abc” não é um número. Escreva como 1250,00."]);
     expect(t).toHaveLength(2);
   });
 });

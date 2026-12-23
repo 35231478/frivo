@@ -29,16 +29,15 @@ export interface OrcamentoDosItens {
  * Total. As contas são as do cálculo único (lib/orcamentos/calculo): o desconto é o dos grupos (serviços e produtos),
  * o ISS dos serviços aparece em linha própria (é a tela do escritório) e as despesas somam como vieram.
  *
- * Editar: o lápis de cada linha (serviço e produto: "Editando este item do orçamento"; despesa: a janela dela). Incluir
- * produto ou serviço abre o formulário do orçamento (catálogo, materiais e preço de tabela); despesa, a janela
- * "Adicionar despesa". Tudo só no rascunho; o vencido fica travado até o Reabrir (`travado`).
+ * Editar é um jeito só, como no Conta Azul: produtos e serviços mudam no formulário do orçamento (catálogo, materiais e
+ * preço de tabela). A despesa, que não está no formulário, tem a janela dela. Só no rascunho; o vencido fica travado
+ * até o Reabrir (`travado`).
  */
-export function ItensOrcamento({ orcamento, podeEditar, faturado, naTabela, travado }: {
+export function ItensOrcamento({ orcamento, podeEditar, faturado, travado }: {
   orcamento: OrcamentoDosItens;
   /** Rascunho e Orçamentos › Editar */
   podeEditar: boolean;
   faturado: boolean;
-  naTabela: string[];
   /** O vencido: "use Reabrir para editar". Nada se edita (sem lápis e sem incluir) */
   travado: string | null;
 }) {
@@ -54,13 +53,12 @@ export function ItensOrcamento({ orcamento, podeEditar, faturado, naTabela, trav
     servicos: { itens: linhas(o.servicos), subtotal: t.subtotalServicos, desconto: t.descontoServicos, total: t.totalServicos, issAliquota: t.issAliquota, valorIss: t.valorIss },
     despesas: { itens: linhas(o.despesas), subtotal: t.totalDespesas, desconto: 0, total: t.totalDespesas },
   };
-  const edicao = travado ? undefined : { orcamentoId: o.id, faturado, status: o.status, naTabela };
   const motivoDespesa = travado ?? motivoDaLinhaDoOrcamento({}, { status: o.status, faturado });
   const incluir = podeEditar && !travado;
   const subtotal = t.subtotalServicos + t.subtotalProdutos + t.totalDespesas;
 
   const linkFormulario = (rotulo: string, chave: string) => incluir ? (
-    <Link href={`/orcamentos/${o.id}/editar`} className="btn-outline !px-3 !py-1.5" data-incluir-item={chave}>
+    <Link href={`/orcamentos/${o.id}/editar`} className="btn-outline !px-3 !py-1.5" data-editar-itens={chave}>
       <Pencil className="w-3.5 h-3.5" aria-hidden /> {rotulo}
     </Link>
   ) : null;
@@ -76,15 +74,15 @@ export function ItensOrcamento({ orcamento, podeEditar, faturado, naTabela, trav
     <div className="space-y-2" data-itens-orcamento>
       <div className="border-b border-surface-border pb-2" data-grupo-itens="produtos">
         {o.produtos.length ? (
-          <TabelaGrupo titulo="Produtos" rotulo="produtos" tipoCatalogo="produto" itens={o.produtos} grupo={grupos.produtos} edicao={edicao}
-            cabecalho={cabecalho("Produtos", o.produtos.length, linkFormulario("Incluir produto", "produto"))} />
+          <TabelaGrupo titulo="Produtos" rotulo="produtos" tipoCatalogo="produto" itens={o.produtos} grupo={grupos.produtos}
+            cabecalho={cabecalho("Produtos", o.produtos.length, linkFormulario("Editar produtos", "produto"))} />
         ) : <section className="py-4">{cabecalho("Produtos", 0, linkFormulario("Incluir produto", "produto"))}{vazio("Nenhum produto.", "produtos")}</section>}
       </div>
       <div className="border-b border-surface-border pb-2" data-grupo-itens="servicos">
         {o.servicos.length ? (
-          <TabelaGrupo titulo="Serviços" rotulo="serviços" tipoCatalogo="servico" itens={o.servicos} grupo={grupos.servicos} edicao={edicao}
+          <TabelaGrupo titulo="Serviços" rotulo="serviços" tipoCatalogo="servico" itens={o.servicos} grupo={grupos.servicos}
             opcoes={opcoesDoDocumento(o)} regraMateriais={o.cobrancaMateriais}
-            cabecalho={cabecalho("Serviços", o.servicos.length, linkFormulario("Incluir serviço", "servico"))} />
+            cabecalho={cabecalho("Serviços", o.servicos.length, linkFormulario("Editar serviços", "servico"))} />
         ) : <section className="py-4">{cabecalho("Serviços", 0, linkFormulario("Incluir serviço", "servico"))}{vazio("Nenhum serviço.", "servicos")}</section>}
       </div>
       <div className="border-b border-surface-border pb-2" data-grupo-itens="despesas">

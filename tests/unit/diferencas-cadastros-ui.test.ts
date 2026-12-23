@@ -69,7 +69,7 @@ describe("Seções do formulário", () => {
       expect([...saiu].sort(), def.entidade).toEqual(def.campos.map((c) => c.key).sort());
       expect(new Set(saiu).size, def.entidade).toBe(saiu.length);
     }
-    expect(secoesDoFormulario(CADASTROS.produtos.campos).map((s) => s.titulo).slice(0, 2)).toEqual(["Informações do produto", "Estoque"]);
+    expect(secoesDoFormulario(CADASTROS.produtos.campos).map((s) => s.titulo).slice(0, 4)).toEqual(["Informações do produto", "Variações", "Produtos do kit", "Estoque"]);
     const { camposRapidos } = await import("@/components/cadastros/seletor-cadastro");
     expect(camposRapidos(CADASTROS.produtos).map((c) => c.nome)).toEqual(expect.arrayContaining(["nome", "valorPadrao", "unidade"]));
   });

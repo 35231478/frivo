@@ -78,9 +78,9 @@ describe("IN-10: telefone, celular e e-mail do cadastro", () => {
     expect(txt($('[data-campo-cliente="email"]'))).toBe("—");
   });
 
-  it("a edição traz os três em Dados (Identificação), já preenchidos, e o salvar manda o que mudou", async () => {
+  it("a edição traz os três em Dados gerais, já preenchidos, e o salvar manda o que mudou", async () => {
     await montar({ initialData: CLIENTE });
-    expect($('[data-aba="geral"]')!.getAttribute("aria-selected")).toBe("true");
+    expect($('[data-aba="geral"]')!.getAttribute("aria-expanded")).toBe("true");
     const painel = $('[data-aba-painel="geral"] [data-contato-do-cadastro]')!;
     expect(painel).toBeTruthy();
     expect($$("label", painel).map(txt)).toEqual(["Telefone", "Celular", "E-mail"]);
@@ -165,7 +165,7 @@ describe("IN-20: Inativo e a aba Histórico", () => {
     expect($("[data-editar-cliente]")!.getAttribute("href")).toBe("/clientes/cl1/editar?aba=historico");
     await act(async () => root.unmount()); caixa.remove();
     await montar({ initialData: CLIENTE, abaInicial: "atendimento" });
-    expect($('[data-aba="historico"]')!.getAttribute("aria-selected")).toBe("true");
+    expect($('[data-aba="historico"]')!.getAttribute("aria-expanded")).toBe("true");
     expect($('[data-aba="atendimento"]')).toBeNull();
   });
 });

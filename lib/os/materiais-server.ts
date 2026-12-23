@@ -8,9 +8,11 @@ import { camposMetrosDoMaterial } from "@/lib/orcamentos/metros-linha";
 import { prepararItemOs, type EntradaItemOs, type ItemOsPreparado } from "@/lib/os/materiais";
 import { custoDoMaterialOs } from "@/lib/os/custo";
 import { custosMedios } from "@/lib/estoque/custo";
+import { arred } from "@/lib/estoque/regras";
 import { comportamentoDoProduto } from "@/lib/estoque/categoria";
 import { regraDoContrato } from "@/lib/contratos/materiais-campo";
 import { temModulo } from "@/lib/modulos/servidor";
+import { kitsDosProdutos, type KitVendido } from "@/lib/produtos/kit-server";
 
 /**
  * Estoque E3.3b — lado do servidor dos itens da OS com materiais/peças. A regra é a pura (lib/os/materiais +
@@ -125,7 +127,11 @@ export async function materialDoProdutoAvulso(tx: Tx, itemId: string) {
       ordemServico: { select: { empresaId: true } }, produto: { select: { nome: true, unidade: true, controlaEstoque: true } }, materiais: { select: { id: true }, take: 1 },
     },
   });
-  if (!i || i.tipo !== "PRODUTO" || !i.produtoId || i.materialId || i.materialCampoId || !i.produto?.controlaEstoque) return;
+  if (!i || i.tipo !== "PRODUTO" || !i.produtoId || i.materialId || i.materialCampoId) return;
+  // Kit de produtos: o físico são os itens dele, um material para cada
+  const kit = (await kitsDosProdutos(i.ordemServico.empresaId, [i.produtoId], tx)).get(i.produtoId);
+  if (kit) return materiaisDoKitAvulso(tx, itemId, { ordemServicoId: i.ordemServicoId, empresaId: i.ordemServico.empresaId, quantidade: Number(i.quantidade) }, kit);
+  if (!i.produto?.controlaEstoque) return;
   if (i.materiais.length) { await tx.osMaterial.update({ where: { id: i.materiais[0].id }, data: { quantidade: i.quantidade, valorVendaUnit: i.valorUnitario } }); return; }
   const { empresaId } = i.ordemServico;
   if (!(Number(i.quantidade) > 0) || !(await temModulo(empresaId, "estoque"))) return;
@@ -134,6 +140,29 @@ export async function materialDoProdutoAvulso(tx: Tx, itemId: string) {
     ordemServicoId: i.ordemServicoId, osItemId: itemId, produtoId: i.produtoId, descricao: i.produto.nome, unidade: i.produto.unidade || "un",
     comportamento: "VENDA_A_PARTE", quantidade: i.quantidade, quantidadePadrao: i.quantidade, valorVendaUnit: i.valorUnitario, custoUnit: custo, origem: "AVULSO",
   } });
+}
+
+/**
+ * O kit vendido na OS: um material por item que controla estoque, na quantidade do item × a do kit. O valor fica todo na
+ * linha do kit (o material não cobra nada). Mudou a quantidade da linha: cada material acompanha; o que já existe nunca some.
+ */
+async function materiaisDoKitAvulso(tx: Tx, itemId: string, linha: { ordemServicoId: string; empresaId: string; quantidade: number }, kit: KitVendido) {
+  if (!(linha.quantidade > 0)) return;
+  const fisicos = kit.itens.filter((c) => c.controlaEstoque);
+  const existentes = new Map((await tx.osMaterial.findMany({ where: { osItemId: itemId, produtoId: { not: null } }, select: { id: true, produtoId: true } })).map((m) => [m.produtoId!, m.id]));
+  const novos = fisicos.filter((c) => !existentes.has(c.produtoId));
+  const custos = novos.length ? await custosMedios(linha.empresaId, novos.map((c) => c.produtoId), tx) : new Map<string, number>();
+  const comEstoque = await temModulo(linha.empresaId, "estoque");
+  for (const [ordem, c] of fisicos.entries()) {
+    const quantidade = arred(c.quantidade * linha.quantidade);
+    const ja = existentes.get(c.produtoId);
+    if (ja) { await tx.osMaterial.update({ where: { id: ja }, data: { quantidade } }); continue; }
+    if (!comEstoque || !(quantidade > 0)) continue;
+    await tx.osMaterial.create({ data: {
+      ordemServicoId: linha.ordemServicoId, osItemId: itemId, produtoId: c.produtoId, descricao: c.nome, unidade: c.unidade, comportamento: "INCLUSO_NO_SERVICO",
+      quantidade, quantidadePadrao: quantidade, valorVendaUnit: 0, custoUnit: custos.get(c.produtoId) ?? null, origem: "KIT", kitNome: kit.nome, ordem,
+    } });
+  }
 }
 
 /** Cria o item da OS (serviço com materiais → snapshot + peças derivadas) no fim da lista. */

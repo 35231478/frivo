@@ -1,0 +1,211 @@
+/**
+ * IMPORTAÇÕES como no Conta Azul (auditoria de 23/12, linhas 253 a 259), com o servidor e as rotas reais num PostgreSQL:
+ *  - um PDF com três lançamentos: três linhas, um arquivo na lista; ler de novo refaz, e para quando um já virou conta;
+ *  - a NFS-e que a própria empresa emitiu entra como receita; Transformar em; receita pede cliente e Contas a receber;
+ *  - Encontramos e Buscar lançamento; Anexar numa conta que já existe, sem criar outra; o mesmo arquivo, um anexo só;
+ *  - o formulário inteiro salvo a partir do documento (documentoImportadoId): dois cliques, uma conta;
+ *  - as regras próprias de Importações, que gravam sozinhas e não valem na conciliação.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { NextRequest } from "next/server";
+import { montarPermissoes, type Permissoes } from "@/lib/permissoes";
+import { xmlNfseNacional } from "./helpers/nfse-nacional";
+
+const URL_PG = process.env.PG_TESTE_URL;
+const SCHEMA = `teste_importacoes_lanc_${process.pid}`;
+const RAIZ = path.resolve(__dirname, "../..");
+const PDF = (marca: string) => new TextEncoder().encode(`%PDF-1.4\n% ${marca}\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n`);
+
+const ia = vi.hoisted(() => ({ leituras: [] as any[] }));
+vi.mock("@/lib/financeiro/documentos-varios-ia", async (original) => ({
+  ...(await original<object>()),
+  lerDocumentosComIa: vi.fn(async () => ({ leituras: ia.leituras, uso: { entrada: 10, saida: 5, cacheLeitura: 0, cacheEscrita: 0 }, modelo: "modelo-teste" })),
+}));
+const sessao = vi.hoisted(() => ({ atual: null as any }));
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+
+const TUDO = montarPermissoes({ financeiro: ["visualizar", "fluxoCaixa", "contasReceber"] });
+const SO_PAGAR = montarPermissoes({ financeiro: ["visualizar", "fluxoCaixa"] });
+const logar = (permissoes: Permissoes, empresaId = "e1") => {
+  sessao.atual = { user: { id: `u-${empresaId}`, name: "x", email: "x@x.com", empresaId, empresaNome: "x", role: "OPERADOR", permissoes } };
+};
+async function chamar(rota: string, metodo: string, o: { params?: Record<string, string>; corpo?: unknown; q?: string } = {}) {
+  const mod = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
+  const init = { method: metodo, ...(o.corpo !== undefined && { body: JSON.stringify(o.corpo), headers: { "Content-Type": "application/json" } }) };
+  const res: Response = await mod[metodo](new NextRequest(`http://localhost/api/x${o.q ?? ""}`, init as any), { params: Promise.resolve(o.params ?? {}) });
+  return { status: res.status, json: await res.json().catch(() => null) };
+}
+const leitura = (o: Record<string, unknown> = {}) => ({
+  origem: "ia", tipo: "RECIBO", fornecedorDocumento: null, fornecedorNome: "Posto Avenida", numeroDocumento: null, dataEmissao: "2026-12-10", valor: 100,
+  vencimento: "2026-12-28", parcelas: [], linhaDigitavel: null, codigoBarras: null, chaveNfe: null, destinatarioDocumento: null, destinatarioNome: null,
+  descricao: null, fornecedorTelefone: null, fornecedorEmail: null, fornecedorEndereco: null, duvidosos: [], ...o,
+});
+const FATURA = [leitura({ descricao: "Combustível" }), leitura({ fornecedorNome: "Refrigas", fornecedorDocumento: "33444555000162", valor: 250.5, descricao: "Gás R410A" }), leitura({ fornecedorNome: "Hotel Central", valor: 380 })];
+
+describe.skipIf(!URL_PG)("Importações: os lançamentos de um arquivo (PostgreSQL real)", () => {
+  let prisma: any;
+  let srv: typeof import("@/lib/importacoes/servidor");
+  const LOTE = "contas-pagar/importacoes/lote", ANEXAR = "contas-pagar/importacoes/[id]/anexar", AUTO = "contas-pagar/importacoes/automacoes";
+  const doc = (id: string) => prisma.documentoImportado.findUnique({ where: { id } });
+  /** Recebe e lê: o id da primeira linha e o resultado da leitura */
+  async function entrar(marca: string, leituras: unknown[], empresaId = "e1") {
+    ia.leituras = leituras;
+    const r = await srv.receberArquivos(empresaId, `u-${empresaId}`, [{ nome: `${marca}.pdf`, bytes: PDF(marca) }]);
+    const id = r.recebidos[0].id;
+    return { id, lido: await srv.lerDocumento(empresaId, `u-${empresaId}`, id, { comIa: true }) };
+  }
+  const partes = async (id: string) => prisma.documentoImportado.findMany({ where: { OR: [{ id }, { documentoOrigemId: id }] }, orderBy: { parte: "asc" } });
+
+  beforeAll(async () => {
+    const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=10`;
+    execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
+    process.env.DATABASE_URL = url;
+    (globalThis as any).prisma = undefined;
+    ({ prisma } = await import("@/lib/prisma"));
+    srv = await import("@/lib/importacoes/servidor");
+    await prisma.empresa.createMany({ data: [
+      { id: "e1", nome: "Clima Total Ltda", cnpj: "12345678000190", email: "a@x.com" }, { id: "e2", nome: "Outra Ltda", cnpj: "98765432000110", email: "b@x.com" },
+    ] });
+    await prisma.usuario.createMany({ data: ["e1", "e2"].map((e) => ({ id: `u-${e}`, empresaId: e, nome: "Ana", email: `ana-${e}@x.com`, senha: "x" })) });
+    await prisma.categoriaFinanceira.createMany({ data: [
+      { id: "cat-frota", empresaId: "e1", nome: "Combustível", tipo: "DESPESA" }, { id: "cat-serv", empresaId: "e1", nome: "Serviços", tipo: "RECEITA" },
+    ] });
+    await prisma.fornecedor.create({ data: { id: "f-refrigas", empresaId: "e1", nome: "Refrigas", documento: "33.444.555/0001-62" } });
+    await prisma.cliente.create({ data: { id: "cli-1", empresaId: "e1", nome: "Hospital Modelo", cpfCnpj: "44555666000181" } });
+  }, 120_000);
+  afterAll(async () => {
+    await prisma?.$disconnect();
+    execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
+  });
+  beforeEach(() => logar(TUDO));
+
+  it("um PDF com três lançamentos: três linhas, um arquivo na lista; ler de novo refaz até um virar conta", async () => {
+    const { id, lido } = await entrar("fatura", FATURA);
+    expect(lido).toEqual({ lido: true, erro: null, lancamentos: 3 });
+    const tela = await srv.carregarFila("e1", { aba: "pendentes" });
+    expect(tela.contagem.pendentes).toBe(1);
+    expect(tela.itens).toHaveLength(1);
+    expect(tela.itens[0]).toMatchObject({ id, titulo: "fatura.pdf", valor: 730.5 });
+    expect(tela.itens[0].ids).toHaveLength(3);
+    expect(tela.lancamentos.map((l) => [l.parte, l.dados.valor])).toEqual([[1, 100], [2, 250.5], [3, 380]]);
+    // O arquivo é um só: a 2ª linha abre o da 1ª; o mesmo PDF de novo volta como repetido
+    const [, segunda] = await partes(id);
+    expect((await srv.arquivoDoDocumento("e1", segunda.id))?.id).toBe(id);
+    expect((await srv.receberArquivos("e1", "u-e1", [{ nome: "x.pdf", bytes: PDF("fatura") }])).repetidos).toHaveLength(1);
+    // Ler de novo, pedido pela 2ª linha: refaz as três
+    await srv.lerDocumento("e1", "u-e1", segunda.id, { comIa: true });
+    const novas = await partes(id);
+    expect(novas).toHaveLength(3);
+    // Uma virou conta: ler de novo não apaga nada
+    const r = await chamar(LOTE, "POST", { corpo: { acao: "lancar", ids: [novas[1].id] } });
+    expect(r.json.resultados[0]).toMatchObject({ ok: true });
+    ia.leituras = [leitura()];
+    expect(await srv.lerDocumento("e1", "u-e1", id, { comIa: true })).toEqual({ lido: false, erro: null });
+    expect((await partes(id)).map((p: any) => p.situacao)).toEqual(["PENDENTE", "LANCADO", "PENDENTE"]);
+    const conta = await prisma.contaPagar.findFirst({ where: { documentosImportados: { some: { id: novas[1].id } } }, include: { anexos: true } });
+    expect(conta.fornecedorId).toBe("f-refrigas");
+    expect(conta.anexos.map((a: any) => a.nome)).toEqual(["fatura.pdf"]);
+    expect((await srv.carregarFila("e1", { aba: "lancados", filtro: "RECIBO" })).itens).toHaveLength(1);
+    expect((await srv.carregarFila("e1", { aba: "lancados", filtro: "BOLETO" })).itens).toHaveLength(0);
+  });
+
+  it("a NFS-e que a empresa emitiu entra como receita; receita pede cliente e a permissão de Contas a receber", async () => {
+    const xml = new TextEncoder().encode(xmlNfseNacional({ emitenteCnpj: "12345678000190" }).replace(/(<toma>[\s\S]*?<CNPJ>)\d+/, "$144555666000181"));
+    const { recebidos } = await srv.receberArquivos("e1", "u-e1", [{ nome: "nfse.xml", bytes: xml }]);
+    const id = recebidos[0].id;
+    expect(await srv.lerDocumento("e1", null, id, { comIa: false })).toEqual({ lido: true, erro: null });
+    expect(await srv.detalheDoDocumento("e1", id)).toMatchObject({ tipoLancamento: "RECEITA", cliente: { id: "cli-1" }, fornecedor: null, bloqueio: "Falta o vencimento." });
+    const { id: recibo } = await entrar("recibo-cliente", [leitura({ destinatarioDocumento: "44555666000181", destinatarioNome: "Hospital Modelo", valor: 900, descricao: "Manutenção" })]);
+    expect((await doc(recibo)).tipoLancamento).toBe("DESPESA");
+    expect((await chamar(LOTE, "POST", { corpo: { acao: "transformar", ids: [recibo] } })).status).toBe(400);
+    expect((await chamar(LOTE, "POST", { corpo: { acao: "transformar", ids: [recibo], para: "RECEITA" } })).json).toEqual({ alterados: 1 });
+    logar(SO_PAGAR);
+    expect((await chamar(LOTE, "POST", { corpo: { acao: "lancar", ids: [recibo] } })).json.resultados[0]).toMatchObject({ ok: false, erro: expect.stringContaining("Contas a receber") });
+    expect((await doc(recibo)).situacao).toBe("PENDENTE");
+    logar(TUDO);
+    expect((await chamar(LOTE, "POST", { corpo: { acao: "lancar", ids: [recibo] } })).json.resultados[0]).toMatchObject({ ok: true });
+    const cr = await prisma.contaReceber.findFirst({ where: { empresaId: "e1", clienteId: "cli-1" }, include: { anexos: true } });
+    expect(Number(cr.valor)).toBe(900);
+    expect(cr.anexos).toHaveLength(1);
+    expect(await doc(recibo)).toMatchObject({ situacao: "LANCADO", contaReceberId: cr.id, contaPagarId: null });
+    // Sem cliente lido nem na regra: fica na fila com o motivo
+    const { id: semCliente } = await entrar("sem-cliente", [leitura()]);
+    await srv.transformar("e1", [semCliente], "RECEITA");
+    expect((await chamar(LOTE, "POST", { corpo: { acao: "lancar", ids: [semCliente] } })).json.resultados[0].ok).toBe(false);
+  });
+
+  it("Encontramos, Buscar lançamento e Anexar: o arquivo vai para a conta que já existe; o mesmo arquivo, um anexo só", async () => {
+    const cp = await prisma.contaPagar.create({ data: { id: "cp-luz", empresaId: "e1", numero: "CP-9001", descricao: "Energia elétrica dezembro", fornecedor: "Energisa", valorTotal: 510, saldoRestante: 510, dataVencimento: new Date("2026-12-27T00:00:00Z") } });
+    await prisma.contaPagar.create({ data: { id: "cp-e2", empresaId: "e2", numero: "CP-0001", descricao: "Energia elétrica", fornecedor: "Energisa", valorTotal: 510, saldoRestante: 510, dataVencimento: new Date("2026-12-27T00:00:00Z") } });
+    const { id } = await entrar("luz", [leitura({ fornecedorNome: "Energisa", valor: 510 }), leitura({ fornecedorNome: "Energisa", valor: 12 })]);
+    const [a, b] = await partes(id);
+    expect((await srv.detalheDoDocumento("e1", a.id))!.encontrados).toMatchObject([{ id: "cp-luz", emAberto: 510, motivo: "valor" }]);
+    const BUSCAR = "contas-pagar/importacoes/buscar";
+    expect((await chamar(BUSCAR, "GET", { q: "?tipo=DESPESA&q=eletrica&valor=510" })).json).toMatchObject({ total: 1, lancamentos: [{ id: "cp-luz" }] });
+    expect((await chamar(BUSCAR, "GET", { q: "?tipo=DESPESA&q=eletrica&situacao=BAIXADAS" })).json.total).toBe(0);
+    logar(SO_PAGAR);
+    expect((await chamar(BUSCAR, "GET", { q: "?tipo=RECEITA" })).status).toBe(403);
+    const cr = await prisma.contaReceber.findFirst({ where: { empresaId: "e1" } });
+    expect((await chamar(ANEXAR, "POST", { params: { id: a.id }, corpo: { contaId: cr.id, tipo: "RECEITA" } })).status).toBe(403);
+    logar(TUDO);
+    expect((await chamar(ANEXAR, "POST", { params: { id: a.id }, corpo: { contaId: "cp-e2", tipo: "DESPESA" } })).status).toBe(404);
+    const antes = await prisma.contaPagar.count({ where: { empresaId: "e1" } });
+    const dois = await Promise.all([0, 1].map(() => chamar(ANEXAR, "POST", { params: { id: a.id }, corpo: { contaId: "cp-luz", tipo: "DESPESA" } })));
+    expect(dois.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect((await chamar(ANEXAR, "POST", { params: { id: b.id }, corpo: { contaId: "cp-luz", tipo: "DESPESA" } })).json).toMatchObject({ numero: "CP-9001" });
+    expect(await prisma.contaPagar.count({ where: { empresaId: "e1" } })).toBe(antes);
+    expect(await prisma.contaPagarAnexo.count({ where: { contaPagarId: "cp-luz" } })).toBe(1);
+    expect(await doc(a.id)).toMatchObject({ situacao: "LANCADO", anexado: true, contaPagarId: "cp-luz" });
+    // Nada mudou na conta além do anexo
+    expect(await prisma.contaPagar.findUnique({ where: { id: "cp-luz" }, select: { status: true, descricao: true } })).toEqual({ status: cp.status, descricao: cp.descricao });
+  });
+
+  it("o formulário inteiro: dois cliques, uma conta com o anexo; recusado, o documento volta para Pendentes", async () => {
+    const { id } = await entrar("formulario", [leitura({ valor: 77 })]);
+    const corpo = { descricao: "Combustível do carro 2", valorTotal: 77, dataVencimento: "2026-12-28", categoriaId: "cat-frota", documentoImportadoId: id };
+    expect((await chamar("contas-pagar", "POST", { corpo: { ...corpo, descricao: "" } })).status).toBe(400);
+    expect(await doc(id)).toMatchObject({ situacao: "PENDENTE", resolvidoEm: null });
+    const r = await Promise.all([0, 1].map(() => chamar("contas-pagar", "POST", { corpo })));
+    expect(r.map((x) => x.status).sort()).toEqual([201, 409]);
+    const contas = await prisma.contaPagar.findMany({ where: { empresaId: "e1", descricao: corpo.descricao }, include: { anexos: true } });
+    expect(contas).toHaveLength(1);
+    expect(contas[0].anexos.map((a: any) => a.nome)).toEqual(["formulario.pdf"]);
+    expect(await doc(id)).toMatchObject({ situacao: "LANCADO", contaPagarId: contas[0].id, anexado: false });
+    // Outra empresa não usa o documento desta
+    const { id: outro } = await entrar("so-da-e1", [leitura({ valor: 5 })]);
+    logar(TUDO, "e2");
+    expect((await chamar("contas-pagar", "POST", { corpo: { ...corpo, categoriaId: null, documentoImportadoId: outro } })).status).toBe(409);
+    expect((await doc(outro)).situacao).toBe("PENDENTE");
+    logar(TUDO);
+    const rec = await chamar("contas-receber", "POST", { corpo: { clienteId: "cli-1", descricao: "Manutenção avulsa", valor: 5, dataVencimento: "2026-12-28", documentoImportadoId: outro } });
+    expect(rec.status).toBe(201);
+    expect(await doc(outro)).toMatchObject({ situacao: "LANCADO", tipoLancamento: "RECEITA", contaPagarId: null });
+    expect((await doc(outro)).contaReceberId).toBeTruthy();
+  });
+
+  it("a regra de Importações: separada da conciliação, grava sozinha só o que está inteiro e sem parecido", async () => {
+    const regra = { tipo: "DESPESA", nome: "Posto da frota", conciliar: true, categoriaId: "cat-frota", condicoes: [{ campo: "CONTRAPARTE", operador: "CONTEM", valor: "auto posto" }, { campo: "VALOR", operador: "MENOR", valor: "500" }] };
+    expect((await chamar(AUTO, "POST", { corpo: regra })).status).toBe(201);
+    logar(SO_PAGAR);
+    expect((await chamar(AUTO, "POST", { corpo: { ...regra, tipo: "RECEITA", categoriaId: null } })).status).toBe(403);
+    logar(TUDO);
+    expect((await chamar(AUTO, "GET")).json.automacoes).toHaveLength(1);
+    const { automacoesDaEmpresa } = await import("@/lib/financeiro/conciliacao-server");
+    expect(await automacoesDaEmpresa("e1")).toEqual([]);
+
+    const posto = (o = {}) => leitura({ fornecedorNome: "Auto Posto Sol", valor: 210, ...o });
+    const certo = await entrar("posto-1", [posto()]);
+    expect(certo.lido).toMatchObject({ lido: true, gravados: 1 });
+    const d = await srv.detalheDoDocumento("e1", certo.id);
+    expect(d).toMatchObject({ situacao: "LANCADO", gravadoPorRegra: "Posto da frota", conta: { tipo: "DESPESA" } });
+    expect(await prisma.contaPagar.findUnique({ where: { id: d!.conta!.id }, select: { categoriaId: true } })).toEqual({ categoriaId: "cat-frota" });
+    // Já existe uma conta em aberto igual, campo lido com dúvida, ou fora da condição: fica em Pendentes
+    for (const [marca, l] of [["posto-2", posto()], ["posto-3", posto({ valor: 220, duvidosos: ["valor"] })], ["posto-4", posto({ valor: 900 })]] as const) {
+      const r = await entrar(marca, [l]);
+      expect(r.lido.gravados, marca).toBeUndefined();
+      expect((await doc(r.id)).situacao, marca).toBe("PENDENTE");
+    }
+  });
+});

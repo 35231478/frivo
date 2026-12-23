@@ -170,7 +170,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
       "Eng. Paula Reis", "SP-5061234567", "28027230241234567", "Clima Total", "CNPJ 12.345.678/0001-90",
       "AC-001", "Split da recepção", "48.000 BTU/h", "36.000 BTU/h", "Matriz", "2º andar · UTI 1",
       "Manutenção Preventiva", "Limpeza Química", "Postergar para segunda-feira", "26/04", "Limpar os filtros de ar", "Verificar o dreno de condensado",
-    ]) expect(texto, t).toContain(t);
+    ]) expect(texto.replace(/\n/g, " "), t).toContain(t);
     for (const norma of ["13.589/2018", "3.523/GM/MS", "RE nº 09/2003", "NBR 13971", "NBR 16401"]) expect(texto, norma).toContain(norma);
     // O serviço que vale em cada mês: 10 meses da leve e 2 da química, por equipamento — nunca os dois no mesmo mês
     const vezes = (codigo: string) => texto.split("\n").filter((l) => l === codigo).length;
@@ -357,7 +357,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     expect(await historico(id)).toEqual([["Documento enviado por e-mail", "pelo e-mail do usuário, para adm@hospital.com.br", "uA"], ["Link do documento copiado", null, "uA"]]);
   });
 
-  it("ENVIAR — bloqueios e RBAC: só plano publicado e ativo; quem só visualiza envia; sem o módulo, técnico e outra empresa não", async () => {
+  it("ENVIAR — bloqueios e RBAC: só plano publicado e ativo; quem edita envia; quem só visualiza baixa e não envia; sem o módulo, técnico e outra empresa não", async () => {
     const rascunho = await plano({ status: "RASCUNHO" }), inativo = await plano({ ativo: false }), id = await plano();
     for (const canal of ["WHATSAPP", "EMAIL", "LINK"]) {
       expect(await chamar("enviar", "POST", { id: rascunho, corpo: { canal } })).toMatchObject({ status: 409, json: { erro: "Publique o plano antes de enviar ao cliente." } });
@@ -366,7 +366,12 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     expect(await prisma.pmoc.count({ where: { tokenPublico: { not: null } } })).toBe(0); // envio recusado não cria link
     for (const corpo of [{}, { canal: "SMS" }, null]) expect(await chamar("enviar", "POST", { id, corpo })).toMatchObject({ status: 400, json: { erro: "Canal de envio inválido." } });
 
-    comPmoc(["visualizar"]); // "baixar e enviar respeitam PMOC › Visualizar"
+    // Decisão do Edione (23/12): enviar pede PMOC › Editar; quem só visualiza vê e baixa
+    comPmoc(["visualizar"]);
+    for (const canal of ["WHATSAPP", "EMAIL", "LINK"]) expect((await chamar("enviar", "POST", { id, corpo: { canal } })).status).toBe(403);
+    expect(await prisma.pmoc.count({ where: { tokenPublico: { not: null } } })).toBe(0); // recusado: nem cria o link
+    expect((await chamar("documento", "GET", { id })).status).toBe(200);
+    comPmoc(["visualizar", "editar"]);
     expect((await chamar("enviar", "POST", { id, corpo: { canal: "LINK" } })).status).toBe(200);
     semModulo();
     expect((await chamar("enviar", "POST", { id, corpo: { canal: "LINK" } })).status).toBe(403);

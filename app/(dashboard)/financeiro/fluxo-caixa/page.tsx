@@ -49,7 +49,7 @@ export default async function FluxoCaixaPage({ searchParams }: { searchParams: P
       escolhidas={[...f.escolhidas]} contasParam={f.contasParam}
       podeReceber={pode(u.permissoes, "financeiro", "contasReceber", u.role)}
       contasTransferencia={f.contas.map((c) => ({ id: c.id, nome: c.nome, ativo: c.ativo, saldo: saldos.porConta.get(c.id) ?? 0 }))}
-      hoje={f.hoje}
+      hoje={f.hoje} comprasPrevistas={f.comprasPrevistas}
     />
   );
 }

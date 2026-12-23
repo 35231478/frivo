@@ -88,7 +88,9 @@ async function escolher(el: HTMLSelectElement | null, v: string) {
   await esperar();
 }
 async function adicionarServico() {
-  await digitar($("input[placeholder='Pesquisar serviço por nome ou código...']"), "Limpe");
+  // A venda nova abre só com descrição e valor: os itens aparecem ao ligar Detalhar itens
+  if (!$("[data-itens-da-venda]")) await clicar($("[data-detalhar-itens] [role=switch]"));
+  await digitar($("input[placeholder='Pesquisar serviço ou produto por nome ou código...']"), "Limpe");
   await clicar($$("button").find((b) => b.textContent?.includes("Limpeza de split")));
 }
 const salvar = async () => { await act(async () => { $("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); }); await esperar(); await esperar(); };
@@ -106,34 +108,38 @@ describe("a tela muda com o tipo", () => {
     await montar({ venda: VENDA });
     expect(titulo()).toContain("Novo orçamento");
     expect(campos().some((c) => c.startsWith("Validade"))).toBe(true);
-    expect($("[data-situacao-venda]")).toBeNull();
-    expect($("[data-classificacao-venda]")).toBeNull();
+    expect($<HTMLSelectElement>("[data-situacao-venda]")!.value).toBe("EM_ANDAMENTO");
     expect($("[data-vendedor-venda]")).not.toBeNull();
+    // A ordem do Conta Azul: tipo, situação, número, cliente e data
+    expect(campos().slice(0, 7).filter((c) => /^(Situação|Número|Cliente|Data)/.test(c)).map((c) => c.split(" ")[0])).toEqual(["Situação", "Número", "Cliente", "Data"]);
 
     await clicar($("[data-tipo-venda-opcao=AVULSA]"));
     expect(titulo()).toContain("Nova venda");
-    for (const s of ["[data-situacao-venda]", "[data-numero-venda]", "[data-classificacao-venda]", "[data-pagamento-venda]", "[data-bloco-recolhido=observacoes-pagamento]", "[data-bloco-recolhido=informacoes-fiscais]"]) expect($(s), s).not.toBeNull();
-    expect($("[data-numero-venda]")!.textContent).toBe("ORC-2027-0010");
+    for (const s of ["[data-situacao-venda]", "[data-numero-venda]", "[data-campo-nome=categoriaId]", "[data-campo-nome=centroCustoId]", "[data-pagamento-venda]", "[data-bloco-recolhido=observacoes-pagamento]", "[data-bloco-recolhido=informacoes-fiscais]"]) expect($(s), s).not.toBeNull();
+    expect($<HTMLInputElement>("[data-numero-venda]")!.value).toBe("ORC-2027-0010");
+    expect($<HTMLSelectElement>("[data-situacao-venda]")!.value).toBe("APROVADA");
     expect(campos().some((c) => c.startsWith("Validade"))).toBe(false);
     expect(document.body.textContent).toContain("Total da venda");
 
     await clicar($("[data-tipo-venda-opcao=RECORRENTE]"));
     expect(titulo()).toContain("Nova venda recorrente");
-    expect($("[data-classificacao-venda]")).not.toBeNull();
-    expect($("[data-situacao-venda]")).toBeNull();
+    expect($("[data-campo-nome=categoriaId]")).not.toBeNull();
     expect($("[data-parcelas-orcamento]")).toBeNull();
 
     await clicar($("[data-tipo-venda-opcao=ORCAMENTO]"));
     expect(titulo()).toContain("Novo orçamento");
-    expect($("[data-pagamento-venda]")).toBeNull();
+    expect($<HTMLSelectElement>("[data-situacao-venda]")!.value).toBe("EM_ANDAMENTO");
+    expect($("[data-pagamento-venda]")).not.toBeNull();
   });
 
-  it("orçamento salvo: nada de venda no corpo", async () => {
+  it("orçamento sem mexer em nada: sem data da venda, sem vencimento e sem número no corpo", async () => {
     await montar({ venda: VENDA });
     await adicionarServico();
     await salvar();
     expect(postOrcamento()).toMatchObject({ dataVenda: null, parcelasPlano: null, categoriaId: null, contaBancariaId: null, observacaoPagamento: null });
     expect(postOrcamento()).not.toHaveProperty("vendedorId");
+    expect(postOrcamento()).not.toHaveProperty("codigo");
+    expect(aprovacoes()).toHaveLength(0);
   });
 
   it("dentro da OS não há campo de venda nem chave dela no corpo", async () => {
@@ -203,6 +209,204 @@ describe("salvar a venda", () => {
     act(() => root.unmount()); caixa.remove();
     await avulsa({ venda: { ...VENDA, podeTrocar: false } });
     expect($<HTMLSelectElement>("[data-vendedor-venda]")!.disabled).toBe(true);
+  });
+});
+
+describe("venda sem detalhar itens", () => {
+  const simples = async (d: string, v: string) => { await digitar($("[data-descricao-simples]"), d); await digitar($("[data-valor-simples]"), v); };
+  it("abre só com descrição e valor; vira um serviço livre", async () => {
+    await montar({ venda: VENDA, vendaInicial: "AVULSA" });
+    expect($("[data-itens-da-venda]")).toBeNull();
+    expect($("[data-detalhar-itens]")!.getAttribute("data-detalhar-itens")).toBe("0");
+    await salvar();
+    expect(postOrcamento()).toBeUndefined();
+    expect(document.body.textContent).toContain("Informe a descrição.");
+    await simples("Conserto de compressor", "850,5");
+    await salvar();
+    expect(postOrcamento()).toMatchObject({ produtos: [], servicos: [{ catalogoId: null, descricao: "Conserto de compressor", quantidade: 1, valorUnitario: 850.5, valorTotal: 850.5 }] });
+    expect(postOrcamento().parcelasPlano[0].valor).toBe(850.5);
+    expect(aprovacoes()).toHaveLength(1);
+  });
+  it("Nova venda de produto: a linha é de produto, e trocar o tipo leva a linha junto", async () => {
+    await montar({ venda: VENDA, vendaInicial: "AVULSA", itemInicial: "PRODUTO" });
+    await simples("Controle remoto", "120");
+    await escolher($<HTMLSelectElement>("[data-tipo-simples]"), "SERVICO");
+    await escolher($<HTMLSelectElement>("[data-tipo-simples]"), "PRODUTO");
+    await salvar();
+    expect(postOrcamento()).toMatchObject({ servicos: [], produtos: [{ descricao: "Controle remoto", valorUnitario: 120 }] });
+  });
+  it("com item do cadastro, Detalhar itens não desliga; no orçamento não há a chave", async () => {
+    await avulsa();
+    await adicionarServico();
+    expect($<HTMLButtonElement>("[data-detalhar-itens] [role=switch]")!.disabled).toBe(true);
+    await clicar($("[data-tipo-venda-opcao=ORCAMENTO]"));
+    expect($("[data-detalhar-itens]")).toBeNull();
+    expect($("[data-itens-da-venda]")).not.toBeNull();
+  });
+});
+
+describe("Conta Azul: forma por parcela, natureza, cliente, data e nota", () => {
+  it("cada parcela com a sua forma, e a forma fica quando o vencimento muda", async () => {
+    await avulsa();
+    await adicionarServico();
+    await escolher($<HTMLSelectElement>("[data-parcelas-orcamento]"), "2");
+    await clicar($("[data-editar-parcelas]"));
+    await escolher($<HTMLSelectElement>("[data-forma-parcela='1']"), "PIX");
+    await digitar($("[data-campo-nome=parcelasPlano] input"), "10/02/2027");
+    await salvar();
+    expect(postOrcamento().parcelasPlano).toEqual([{ vencimento: "2027-02-10", valor: 250, forma: "PIX" }, { vencimento: "2027-03-10", valor: 250, forma: null }]);
+  });
+  it("natureza: vem a do perfil do cliente (só com produto) e vai no corpo quando é outra", async () => {
+    respostas["GET /api/orcamentos/destinatario"] = { status: 200, corpo: { unidades: [], contatos: [], cliente: { cidade: null, estado: null, inadimplente: true, perfilNfe: "CONTRIBUINTE" } } };
+    const naturezas = [{ id: "n1", nome: "Venda a consumidor", tipo: "VENDA", destinatario: "NAO_CONTRIBUINTE" }, { id: "n2", nome: "Venda a contribuinte", tipo: "VENDA", destinatario: "CONTRIBUINTE" }];
+    await montar({ venda: { ...VENDA, naturezas }, vendaInicial: "AVULSA", itemInicial: "PRODUTO" });
+    expect($("[data-inadimplente]")).not.toBeNull();
+    expect($("[data-atalho-do-cliente] a")!.getAttribute("href")).toBe("/clientes/c1");
+    expect($("[data-natureza-venda]")).toBeNull();
+    await digitar($("[data-descricao-simples]"), "Controle"); await digitar($("[data-valor-simples]"), "100");
+    expect($<HTMLSelectElement>("[data-natureza-venda]")!.value).toBe("n2");
+    await escolher($<HTMLSelectElement>("[data-natureza-venda]"), "n1");
+    await salvar();
+    expect(postOrcamento().naturezaId).toBe("n1");
+  });
+  it("orçamento: a data vai no corpo", async () => {
+    await montar({ venda: VENDA });
+    await digitar($("[data-campo-nome=dataOrcamento] input"), "05/01/2027");
+    await adicionarServico();
+    await salvar();
+    expect(postOrcamento()).toMatchObject({ dataOrcamento: "2027-01-05", dataVenda: null });
+  });
+  it("Salvar e emitir nota fiscal: registra a venda e abre a Cobrança com a emissão", async () => {
+    await avulsa();
+    await adicionarServico();
+    await clicar($("[data-salvar-e-emitir]"));
+    await esperar();
+    expect(aprovacoes()).toHaveLength(1);
+    expect(foiPara.concat(rota.replace).some((u) => u.includes("/orcamentos/o1?aba=cobranca&emitir=nfse"))).toBe(true);
+  });
+  it("em andamento ou sem permissão fiscal, o botão não aparece", async () => {
+    await avulsa();
+    await escolher($<HTMLSelectElement>("[data-situacao-venda]"), "EM_ANDAMENTO");
+    expect($("[data-salvar-e-emitir]")).toBeNull();
+    act(() => root.unmount()); caixa.remove();
+    const p = permissoesTotais() as any; p.financeiro.fiscal = false; p.financeiro.emitirNfe = false;
+    await montar({ venda: VENDA }, p); await clicar($("[data-tipo-venda-opcao=AVULSA]"));
+    expect($("[data-salvar-e-emitir]")).toBeNull();
+  });
+});
+
+describe("lote 2: número, itens, desconto, frete e rodapé", () => {
+  const PRODUTOS = [{ id: "p1", nome: "Capacitor", descricao: null, unidade: "UN", valorPadrao: 100 }];
+  const adicionarProduto = async () => {
+    await digitar($("input[placeholder='Pesquisar serviço ou produto por nome ou código...']"), "Capac");
+    await clicar($("[data-opcao-catalogo=p1]"));
+  };
+  const valor = (d: string) => $(`[data-valor=${d}]`)!.textContent;
+
+  it("orçamento Aprovado: salvar registra a aprovação; trocar o tipo volta a situação dele", async () => {
+    await montar({ venda: VENDA });
+    await escolher($<HTMLSelectElement>("[data-situacao-venda]"), "APROVADA");
+    await adicionarServico();
+    await salvar();
+    expect(postOrcamento()).toMatchObject({ dataVenda: null });
+    expect(postOrcamento().parcelasPlano).toHaveLength(1);
+    expect(aprovacoes()[0].corpo.observacao).toBe("Aprovação registrada no formulário");
+    await clicar($("[data-tipo-venda-opcao=AVULSA]")); await clicar($("[data-tipo-venda-opcao=ORCAMENTO]"));
+    expect($<HTMLSelectElement>("[data-situacao-venda]")!.value).toBe("EM_ANDAMENTO");
+  });
+  it("orçamento em andamento: o vencimento é opcional; escolhido, vai no corpo", async () => {
+    await montar({ venda: VENDA });
+    await adicionarServico();
+    await digitar($("[data-campo-nome=parcelasPlano] input"), "10/03/2027");
+    await salvar();
+    expect(postOrcamento().parcelasPlano).toEqual([{ vencimento: "2027-03-10", valor: 500 }]);
+  });
+  it("número trocado vai no corpo; o repetido volta no campo", async () => {
+    respostas["POST /api/orcamentos"] = { status: 409, corpo: { erro: "O número ORC-7 já está em uso.", campos: { codigo: "O número ORC-7 já está em uso." } } };
+    await avulsa();
+    await adicionarServico();
+    await digitar($("[data-numero-venda]"), "ORC-7");
+    await salvar();
+    expect(postOrcamento().codigo).toBe("ORC-7");
+    expect($("[data-campo-nome=codigo] [data-erro-campo]")?.textContent ?? $("[data-campo-nome=codigo]")!.textContent).toContain("já está em uso");
+  });
+  it("uma tabela só: serviço e produto na mesma lista, separados no corpo; a linha em branco escolhe o tipo", async () => {
+    await montar({ venda: VENDA, catalogoProdutos: PRODUTOS });
+    expect($$("[data-itens-da-venda] [role=table]")).toHaveLength(1);
+    await adicionarProduto(); await adicionarServico();
+    expect($$("[data-item-linha]").map((l) => l.getAttribute("data-grupo"))).toEqual(["SERVICO", "PRODUTO"]);
+    await clicar($$("button").find((b) => b.textContent?.includes("Linha em branco")));
+    await digitar($$<HTMLInputElement>("[data-item-linha][data-grupo=SERVICO] input[aria-label='Descrição do item']")[1], "Suporte");
+    await escolher($$<HTMLSelectElement>("select[data-grupo-item]")[0], "PRODUTO");
+    await salvar();
+    expect(postOrcamento().servicos.map((l: any) => l.descricao)).toEqual(["Limpeza de split"]);
+    expect(postOrcamento().produtos.map((l: any) => l.descricao)).toEqual(["Suporte", "Capacitor"]);
+  });
+  it("um desconto só: em R$ é repartido entre serviços e produtos; o frete entra no total", async () => {
+    await montar({ venda: VENDA, catalogoProdutos: PRODUTOS });
+    await adicionarServico();
+    expect($("[data-frete]")).toBeNull();
+    await adicionarProduto();
+    await digitar($("[data-desconto-valor]"), "60");
+    await digitar($("[data-frete]"), "40");
+    expect([valor("itens"), valor("desconto"), valor("frete")].map((v) => v!.replace(/[^\d,.]/g, ""))).toEqual(["600,00", "60,00", "40,00"]);
+    expect(valor("total-geral")).toContain("580,00");
+    await salvar();
+    expect(postOrcamento()).toMatchObject({ descontoServicos: 50, tipoDescontoServicos: "VALOR", descontoProdutos: 10, tipoDescontoProdutos: "VALOR", frete: 40 });
+  });
+  it("registro antigo com um desconto em cada grupo: abrir e salvar não muda; outro desconto vale para os dois", async () => {
+    respostas["PUT /api/orcamentos/o9"] = { status: 200, corpo: { id: "o9" } };
+    await montar({ mode: "editar", venda: VENDA, inicial: { id: "o9", nome: "X", clienteId: "c1", tipo: "COMUM", issAliquota: 0, ordensServicoIds: [], descontoServicos: 10, tipoDescontoServicos: "PERCENTUAL", descontoProdutos: 5, tipoDescontoProdutos: "VALOR",
+      servicos: [{ id: "a", descricao: "Limpeza", quantidade: 1, valorUnitario: 500, valorTotal: 500 }], produtos: [{ id: "b", descricao: "Filtro", quantidade: 1, valorUnitario: 100, valorTotal: 100 }] } });
+    expect($("[data-descontos-diferentes]")).not.toBeNull();
+    await salvar();
+    const put = () => chamadas.filter((c) => c.metodo === "PUT").at(-1)!.corpo;
+    expect(put()).toMatchObject({ descontoServicos: 10, tipoDescontoServicos: "PERCENTUAL", descontoProdutos: 5, tipoDescontoProdutos: "VALOR" });
+    await clicar($("[data-desconto-tipo=PERCENTUAL]"));
+    await digitar($("[data-desconto-valor]"), "20");
+    await salvar();
+    expect(put()).toMatchObject({ descontoServicos: 20, tipoDescontoServicos: "PERCENTUAL", descontoProdutos: 20, tipoDescontoProdutos: "PERCENTUAL" });
+  });
+  it("rodapé: Cancelar antes do Salvar, e a seta com outra venda e imprimir", async () => {
+    respostas["POST /api/orcamentos"] = { status: 201, corpo: { id: "o1", tokenPublico: "tok1" } };
+    await avulsa();
+    const textos = $$("[data-rodape-orcamento] button").map((b) => b.textContent!.trim()).filter(Boolean);
+    expect([textos[0], textos.includes("Salvar")]).toEqual(["Cancelar", true]);
+    await adicionarServico();
+    await clicar($("[data-salvar-mais]"));
+    expect($$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"))).toEqual(["salvar-emitir", "salvar-outra", "salvar-imprimir"]);
+    await clicar($("[data-item=salvar-imprimir]")); await esperar();
+    expect(foiPara.at(-1)).toBe("/orcamento/tok1/imprimir");
+    await clicar($("[data-salvar-mais]")); await clicar($("[data-item=salvar-outra]")); await esperar();
+    expect(foiPara.at(-1)).toBe("/orcamentos/novo?venda=avulsa");
+  });
+});
+
+describe("Criar venda e venda aprovada", () => {
+  const INICIAL = { id: "o9", codigo: "ORC-9", nome: "Manutenção", clienteId: "c1", tipo: "COMUM", produtos: [], ordensServicoIds: [], descontoServicos: 0, descontoProdutos: 0, issAliquota: 0,
+    dataOrcamento: "2026-11-01", servicos: [{ servicoId: "s1", catalogoId: "s1", descricao: "Limpeza de split", quantidade: 1, valorUnitario: 500, valorTotal: 500, unidade: "UN" }] };
+  beforeEach(() => { respostas["PUT /api/orcamentos/o9"] = { status: 200, corpo: { id: "o9", vendaEditada: { aviso: null, fatura: null } } }; });
+  const put = () => chamadas.find((c) => c.metodo === "PUT")?.corpo;
+
+  it("rascunho: abre como venda aprovada de hoje, e salvar registra a aprovação", async () => {
+    await montar({ mode: "editar", venda: VENDA, criarVenda: true, inicial: INICIAL });
+    expect(titulo()).toContain("Nova venda ORC-9");
+    expect($$<HTMLInputElement>("[data-tipo-venda-opcao]").filter((o) => !o.disabled).map((o) => o.dataset.tipoVendaOpcao)).toEqual(["AVULSA"]);
+    expect($<HTMLSelectElement>("[data-situacao-venda]")!.value).toBe("APROVADA");
+    await salvar();
+    expect(put().dataVenda).not.toBe("2026-11-01");
+    expect(put().dataVenda).toMatch(/^\d{4}-/);
+    expect(aprovacoes()).toHaveLength(1);
+  });
+  it("aprovada: salvar só manda o PUT (o servidor refaz a cobrança); itens travados avisam o motivo", async () => {
+    await montar({ mode: "editar", venda: VENDA, aprovada: { travaItens: "A OS 12 já começou: os itens não mudam." }, inicial: { ...INICIAL, dataVenda: "2026-11-01" } });
+    expect($<HTMLSelectElement>("[data-situacao-venda]")!.disabled).toBe(true);
+    expect($("[data-itens-travados]")!.textContent).toContain("A OS 12 já começou");
+    expect($<HTMLFieldSetElement>("[data-itens-da-venda]")!.disabled).toBe(true);
+    await salvar();
+    expect(put()).toMatchObject({ dataVenda: "2026-11-01" });
+    expect(aprovacoes()).toHaveLength(0);
+    expect(foiPara).toContain("/orcamentos/o9");
   });
 });
 

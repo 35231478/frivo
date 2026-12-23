@@ -130,9 +130,13 @@ export function AlternarVisao({ visao, onTrocar }: { visao: Visao; onTrocar: (v:
  * Escolher uma sugestão: `onEscolher` (abre o registro) ou, sem ele, aplica o nome como filtro.
  * Quem chama faz o debounce do filtro da lista; as sugestões têm o próprio debounce (300 ms).
  */
-export function CampoBusca({ valor: daTela, onChange: avisarTela, placeholder, rotulo, sugerir, onEscolher, carregando, atalho = true }: {
+export function CampoBusca({ valor: daTela, onChange: avisarTela, placeholder, rotulo, sugerir, onEscolher, carregando, atalho = true, botaoLupa = false, aoConfirmar = false }: {
   valor: string; onChange: (v: string) => void; placeholder: string; rotulo?: string;
   sugerir?: (q: string) => Promise<Sugestao[]>; onEscolher?: (s: Sugestao) => void; carregando?: boolean; atalho?: boolean;
+  /** Como no Conta Azul: a lupa é um botão à direita do campo (a lista já filtra enquanto a pessoa digita) */
+  botaoLupa?: boolean;
+  /** Como no Conta Azul: a lupa é um botão e a pesquisa roda no clique dela ou no Enter (não ao digitar) */
+  aoConfirmar?: boolean;
 }) {
   const [valor, onChange] = useTextoNaHora(daTela, avisarTela);
   const ref = useRef<HTMLInputElement>(null);
@@ -141,6 +145,12 @@ export function CampoBusca({ valor: daTela, onChange: avisarTela, placeholder, r
   const [sugestoes, setSugestoes] = useState<Sugestao[]>([]);
   const [destaque, setDestaque] = useState(-1);
   const digitou = useRef(false);
+  // Com a lupa de botão, o que se digita fica aqui até o Enter ou o clique; o valor mudando por fora (Limpar filtros,
+  // a outra pesquisa da tela) vale
+  const [rascunho, setRascunho] = useState(valor);
+  useEffect(() => { setRascunho(valor); }, [valor]);
+  const texto = aoConfirmar ? rascunho : valor, comLupa = botaoLupa || aoConfirmar;
+  const pesquisar = () => { if (rascunho !== valor) onChange(rascunho); };
 
   // Atalho "/": foca a busca (fora de campos de texto)
   useEffect(() => {
@@ -180,29 +190,31 @@ export function CampoBusca({ valor: daTela, onChange: avisarTela, placeholder, r
     setSugestoes([]); setFocado(false);
     if (onEscolher) onEscolher(sug); else onChange(sug.rotulo);
   }
-  function limpar() { digitou.current = false; setSugestoes([]); onChange(""); ref.current?.focus(); }
+  function limpar() { digitou.current = false; setSugestoes([]); setRascunho(""); onChange(""); ref.current?.focus(); }
 
   const aberto = focado && sugestoes.length > 0 && valor.trim().length >= 2;
   return (
     <div className="relative" ref={caixa} data-campo-busca>
-      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle pointer-events-none" />
+      {!comLupa && <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle pointer-events-none" />}
       <input
-        ref={ref} type="search" value={valor} placeholder={placeholder} aria-label={rotulo ?? placeholder}
+        ref={ref} type="search" value={texto} placeholder={placeholder} aria-label={rotulo ?? placeholder}
         role="combobox" aria-expanded={aberto} aria-autocomplete="list" autoComplete="off" data-busca
-        onChange={(e) => { digitou.current = true; onChange(e.target.value); }}
+        onChange={(e) => { digitou.current = true; if (aoConfirmar) setRascunho(e.target.value); else onChange(e.target.value); }}
         onFocus={() => setFocado(true)}
         onKeyDown={(e) => {
           if (e.key === "Escape") { setFocado(false); return; }
+          if (aoConfirmar && e.key === "Enter" && !(aberto && destaque >= 0)) { e.preventDefault(); pesquisar(); return; }
           if (!aberto) return;
           if (e.key === "ArrowDown") { e.preventDefault(); setDestaque((i) => Math.min(i + 1, sugestoes.length - 1)); }
           else if (e.key === "ArrowUp") { e.preventDefault(); setDestaque((i) => Math.max(i - 1, -1)); }
           else if (e.key === "Enter" && destaque >= 0) { e.preventDefault(); escolher(sugestoes[destaque]); }
         }}
-        className="w-full bg-white border border-surface-campo rounded-lg pl-9 pr-16 py-2 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-acento focus:ring-4 focus:ring-acento/15 [&::-webkit-search-cancel-button]:hidden"
+        className={cn("w-full bg-white border border-surface-campo rounded-lg py-2 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-acento focus:ring-4 focus:ring-acento/15 [&::-webkit-search-cancel-button]:hidden",
+          comLupa ? "pl-3 pr-[4.75rem]" : "pl-9 pr-16")}
       />
-      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+      <span className={cn("absolute top-1/2 -translate-y-1/2 flex items-center gap-1.5", comLupa ? "right-12" : "right-2.5")}>
         {carregando && <Loader2 className="w-3.5 h-3.5 text-ink-subtle animate-spin" aria-label="Buscando" />}
-        {valor ? (
+        {texto ? (
           <button type="button" onClick={limpar} className="text-ink-subtle hover:text-ink p-0.5" title="Limpar busca" aria-label="Limpar busca" data-limpar-busca>
             <X className="w-4 h-4" />
           </button>
@@ -210,6 +222,12 @@ export function CampoBusca({ valor: daTela, onChange: avisarTela, placeholder, r
           <kbd className="hidden md:inline-block text-[10px] font-medium text-ink-subtle border border-surface-border rounded px-1.5 py-0.5" title="Atalho: / foca a busca">/</kbd>
         ) : null}
       </span>
+      {comLupa && (
+        <button type="button" onClick={() => { if (aoConfirmar) pesquisar(); else { onChange(valor); ref.current?.focus(); } }} title="Pesquisar" aria-label="Pesquisar" data-pesquisar={aoConfirmar || undefined} data-botao-lupa
+          className="absolute right-px inset-y-px w-10 inline-flex items-center justify-center rounded-r-[7px] border-l border-surface-border bg-white text-primary-600 hover:bg-primary-50">
+          <Search className="w-4 h-4" aria-hidden />
+        </button>
+      )}
       {aberto && (
         <ul role="listbox" className="absolute z-40 left-0 right-0 mt-1 bg-white border border-surface-border rounded-lg shadow-elevated py-1 text-sm" data-sugestoes>
           {sugestoes.map((sug, i) => (

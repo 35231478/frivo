@@ -142,7 +142,7 @@ describe("medição é faturamento: não há porta de saída", () => {
 
   it("desfazer devolve a conta ao previsto, sem apagar", () => {
     const src = ler("lib/financeiro-server.ts");
-    const fn = src.slice(src.indexOf("export async function desfazerContasDaMedicao"));
+    const fn = src.slice(src.indexOf("async function desfazerContasDaMedicaoSemTrava"));
     expect(fn).toContain('status: "PREVISTO"');
     expect(fn.slice(0, 2000)).not.toContain("contaReceber.delete");
   });

@@ -201,3 +201,16 @@ function RateioCentros({ linha, numero, onFechar, onAplicar }: {
     </Modal>
   );
 }
+
+/** "Habilitar rateio": a chave liga e desliga do Conta Azul, ao lado da categoria (a Nova, o Editar da despesa e o da receita) */
+export function ChaveRateio({ ligada, onChange }: { ligada: boolean; onChange: (ligada: boolean) => void }) {
+  return (
+    <label className="col-span-2 lg:col-span-1 flex flex-col gap-1.5 cursor-pointer select-none" data-habilitar-rateio>
+      <span className="text-sm font-medium text-ink">Habilitar rateio</span>
+      <span className="relative inline-flex h-[38px] items-center">
+        <input type="checkbox" role="switch" checked={ligada} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
+        <span aria-hidden className="relative inline-flex h-[26px] w-[46px] shrink-0 rounded-full bg-surface-border transition-colors peer-checked:bg-acento peer-focus-visible:ring-2 peer-focus-visible:ring-acento peer-focus-visible:ring-offset-2 after:absolute after:top-[3px] after:left-[3px] after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5" />
+      </span>
+    </label>
+  );
+}

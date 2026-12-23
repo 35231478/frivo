@@ -110,6 +110,8 @@ describe("validação do pedido no pagar", () => {
     expect(motivoPedidoInvalido("vencimento", { vencimento: { modo: "data", data: "", campo: "ambos" } }, "pagar")).toBe("Informe a nova data.");
     expect(motivoPedidoInvalido("conta", {}, "pagar")).toBe("Escolha a conta de pagamento.");
     expect(motivoPedidoInvalido("agendar", {}, "pagar")).toBeNull();
-    expect(motivoPedidoInvalido("emAberto", { motivo: "x" }, "pagar")).not.toBeNull();
+    expect(motivoPedidoInvalido("emAberto", {}, "pagar")).toBeNull(); // só confirma, como no Conta Azul
+    expect(motivoPedidoInvalido("vencimento", { vencimento: { modo: "datas" } }, "pagar")).toBe("Informe o novo vencimento ou a nova previsão de pagamento.");
+    expect(motivoPedidoInvalido("vencimento", { vencimento: { modo: "datas", previsao: "2026-12-10" } }, "pagar")).toBeNull();
   });
 });

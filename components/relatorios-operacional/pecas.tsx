@@ -80,7 +80,7 @@ export function BarrasDistribuicao({ itens, total, rotulo }: { itens: { id: stri
         const pct = total ? (i.quantas / total) * 100 : 0;
         const corpo = (
           <>
-            <span className="w-32 sm:w-40 shrink-0 truncate text-ink" title={i.texto}>{i.nome}</span>
+            <span className="w-28 sm:w-40 shrink-0 truncate text-ink" title={i.texto}>{i.nome}</span>
             <span className="flex-1 h-2.5 rounded-sm bg-surface-alt overflow-hidden"><span className="block h-full rounded-sm bg-acento" style={{ width: `${(i.quantas / maior) * 100}%` }} /></span>
             <span className="w-10 text-right tabular-nums font-semibold text-ink">{i.quantas.toLocaleString("pt-BR")}</span>
             <span className="w-12 text-right tabular-nums text-ink-muted">{pct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</span>

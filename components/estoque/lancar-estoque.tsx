@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, PackagePlus } from "lucide-react";
+import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,9 +46,15 @@ function lerNumero(v: string): number | null {
  * Lançamento manual de estoque (Entrada / Saída / Ajuste; ES-5: o Inventário virou o Ajuste) — só aparece para quem tem
  * "Estoque › gerenciar". Grava pela API (lançamento + saldo juntos) e atualiza a página.
  */
-export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoLancamento; compacto?: boolean }) {
+export function LancarEstoque({ produto, compacto = false, abrirAoMontar = false, onFechar, aoLancar }: {
+  produto: ProdutoLancamento; compacto?: boolean;
+  /** Aberto por um menu (o Ações da lista de produtos): sem botão próprio, a janela já nasce aberta */
+  abrirAoMontar?: boolean; onFechar?: () => void;
+  /** A lista carregada no navegador relê por aqui */
+  aoLancar?: () => void;
+}) {
   const router = useRouter();
-  const [aberto, setAberto] = useState(false);
+  const [aberto, setAberto] = useState(abrirAoMontar);
   const [op, setOp] = useState<Op>("ENTRADA");
   const [valor, setValor] = useState("");
   const [custo, setCusto] = useState("");
@@ -57,7 +64,7 @@ export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoL
   const [feito, setFeito] = useState<{ saldo: number; aviso: string | null } | null>(null);
 
   const abrir = () => { setOp("ENTRADA"); setValor(""); setCusto(""); setObs(""); setErro(null); setFeito(null); setAberto(true); };
-  const fechar = () => setAberto(false);
+  const fechar = () => { setAberto(false); onFechar?.(); };
 
   const n = lerNumero(valor);
   const previa = op !== "CUSTO_MEDIO" && n != null && n >= 0 ? calcularMovimento(op, produto.saldo, n) : null;
@@ -77,9 +84,7 @@ export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoL
     if (op === "AJUSTE" && previa && previa.delta === 0) { setErro("O saldo já é esse — não há o que ajustar."); return; }
     setErro(null); setEnviando(true);
     try {
-      const r = await fetch(`/api/estoque/${produto.id}/movimentacoes`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(v.data),
-      });
+      const r = await enviarConferindoRepetida(`/api/estoque/${produto.id}/movimentacoes`, v.data);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(j.erro ?? "Não foi possível lançar."); return; }
       setFeito({ saldo: j.saldo, aviso: j.aviso ?? null });
@@ -87,6 +92,7 @@ export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoL
       // que não some sozinho e ainda oferece "Lançar outro".
       toast(op === "CUSTO_MEDIO" ? `${FEITO[op]}: R$ ${valor.trim()} por ${un}.` : `${FEITO[op]}. Saldo agora: ${formatarQtd(j.saldo)} ${un}.`);
       router.refresh();
+      aoLancar?.();
     } catch {
       setErro("Sem conexão. Tente de novo.");
     } finally {
@@ -96,9 +102,11 @@ export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoL
 
   return (
     <>
-      <Button type="button" size="sm" variant={compacto ? "secondary" : "primary"} onClick={abrir} data-lancar={produto.id}>
-        <PackagePlus className="w-3.5 h-3.5" /> Lançar
-      </Button>
+      {!abrirAoMontar && (
+        <Button type="button" size="sm" variant={compacto ? "secondary" : "primary"} onClick={abrir} data-lancar={produto.id}>
+          <PackagePlus className="w-3.5 h-3.5" /> Lançar
+        </Button>
+      )}
       <Modal aberto={aberto} onFechar={fechar} titulo={`Lançar estoque · ${produto.nome}`} tamanho="sm">
         {feito ? (
           <div className="space-y-4" data-lancamento-feito>

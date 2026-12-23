@@ -122,8 +122,8 @@ async function adicionar(busca: string, nome: string) {
   await digitar($(`input[placeholder='${busca}']`), nome.slice(0, 5));
   await clicar($$("button").find((b) => b.textContent?.includes(nome)));
 }
-const linhasServico = () => $$("[aria-label='Serviços'] [data-item-linha]");
-const linhasProduto = () => $$("[aria-label='Produtos'] [data-item-linha]");
+const linhasServico = () => $$("[data-item-linha][data-grupo=SERVICO]");
+const linhasProduto = () => $$("[data-item-linha][data-grupo=PRODUTO]");
 const campo = (linha: Element, c: string) => linha.querySelector<HTMLInputElement>(`[data-campo='${c}']`)!;
 /** Anotações 01/12: o painel nasce recolhido; abre todos (como a pessoa clica em "Materiais (N)") */
 async function abrirMateriais() {
@@ -140,7 +140,7 @@ async function salvar() {
 describe("materiais e peças no construtor", () => {
   it("serviço com composição entra com o painel (kit explodido, pílulas, custo interno); tubo 3→5 ajusta a linha (+40); a peça vira linha de produto derivada; o payload leva o snapshot e não manda a peça", async () => {
     await montarForm();
-    await adicionar("Pesquisar serviço por nome ou código...", "Instalação split");
+    await adicionar("Pesquisar serviço ou produto por nome ou código...", "Instalação split");
     expect(chamadas.some((c) => c.url === "/api/orcamentos/materiais-padrao?servicoId=s1&clienteId=c1")).toBe(true);
     const painel = $("[data-materiais-linha]")!;
     expect(painel).not.toBeNull();
@@ -172,7 +172,7 @@ describe("materiais e peças no construtor", () => {
     expect($("[data-ajuste]")!.getAttribute("data-ajuste")).toBe("40");
     expect(txt($("[data-material='tubo'] [data-diferenca]"))).toMatch(/\+R\$\s?40,00/);
     expect(campo(linhasServico()[0], "total").value).toBe("840,00");
-    expect(txt($("[aria-label='Serviços']")!.closest("div")!.parentElement!.querySelector("[data-subtotal-grupo]"))).toMatch(/840,00/);
+    expect(txt($("[data-valor=subtotal-servicos]"))).toMatch(/840,00/);
     // Peça 1 → 2: a linha de produto derivada acompanha; o serviço não muda
     await digitar(materialQtd("cap"), "2");
     expect(txt(linhasProduto()[0].querySelector("[data-campo='total']"))).toMatch(/160,00/);
@@ -203,7 +203,7 @@ describe("materiais e peças no construtor", () => {
 
   it("valor manual na linha (badge + Recalcular); 'tirar' material da composição = não usado (abate 60); avulso entra integral; serviço sem composição ganha o painel sob demanda", async () => {
     await montarForm();
-    await adicionar("Pesquisar serviço por nome ou código...", "Instalação split");
+    await adicionar("Pesquisar serviço ou produto por nome ou código...", "Instalação split");
     await abrirMateriais();
     await digitar(materialQtd("tubo"), "5");
     // Total digitado na mão
@@ -231,7 +231,7 @@ describe("materiais e peças no construtor", () => {
     await clicar($("[data-material='fita'] button[aria-label^='Tirar']"));
     expect($("[data-materiais-linha]")!.getAttribute("data-total-materiais")).toBe("4");
     // Serviço sem composição: nada é buscado; "+ Materiais" abre o painel vazio
-    await adicionar("Pesquisar serviço por nome ou código...", "Limpeza");
+    await adicionar("Pesquisar serviço ou produto por nome ou código...", "Limpeza");
     expect(chamadas.filter((c) => c.url.includes("materiais-padrao?servicoId=")).map((c) => c.url)).toEqual(["/api/orcamentos/materiais-padrao?servicoId=s1&clienteId=c1"]);
     expect($$("[data-materiais-linha]")).toHaveLength(1);
     await clicar($("[data-adicionar-materiais]"));
@@ -300,9 +300,12 @@ describe("'Definir categoria' em massa (tela de Produtos)", () => {
     act(() => root.unmount()); caixa.remove();
     await montarProdutos(montarPermissoes({ configuracoes: ["visualizar", "gerenciar"] }));
     await selecionar("Gás R410A", "Capacitor");
+    await clicar($("[data-acoes-lote]"));
     await clicar(botaoDefinir());
     expect($("[data-modal-massa]")).not.toBeNull();
     expect(txt($("[data-modal-massa]"))).toContain("Definir categoria 2 produtos");
+    // O formulário baixa sob demanda (ver barra.tsx): na primeira abertura ele pode chegar depois do modal
+    await vi.waitFor(() => expect($("[data-form-definir-categoria] select[name='categoriaProdutoId']")).not.toBeNull(), { timeout: 5000 });
     const sel = $<HTMLSelectElement>("[data-form-definir-categoria] select[name='categoriaProdutoId']")!;
     expect([...sel.options].map((o) => [o.value, o.textContent])).toEqual([["__", "Escolha…"], ["", "Sem categoria (tirar a categoria)"], ["cPecas", "Peças — Peça"], ["cMat", "Materiais — Material"]]);
     expect(confirmar().disabled).toBe(true);
@@ -315,6 +318,7 @@ describe("'Definir categoria' em massa (tela de Produtos)", () => {
     // "Sem categoria" manda null
     await clicar($("[data-modal-massa] button[aria-label='Fechar']"));
     await selecionar("Gás R410A");
+    await clicar($("[data-acoes-lote]"));
     await clicar(botaoDefinir());
     await escolher($("[data-form-definir-categoria] select[name='categoriaProdutoId']"), "");
     await clicar(confirmar());

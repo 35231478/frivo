@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { kitsDosProdutos } from "@/lib/produtos/kit-server";
 import { custoMedioMovel, type EntradaComCusto } from "@/lib/estoque/regras";
 
 /**
@@ -35,7 +36,7 @@ export async function ultimosCustos(
  * produto na nota de compra (a base do aviso "o custo mudou"). O que já foi gravado (custo do material no orçamento, na
  * OS, comissão) não é recalculado. O último custo (ultimosCustos, acima) fica para a exportação e a estimativa de compra.
  * `excetoNotaId` ignora as entradas desta nota; `antesDe` olha só o que entrou antes (a nota já lançada compara com o
- * custo médio de antes dela).
+ * custo médio de antes dela). O kit de produtos não tem entrada: vale a soma do custo médio dos itens dele.
  */
 export async function custosMedios(
   empresaId: string, produtoIds: string[], db: Prisma.TransactionClient | typeof prisma = prisma,
@@ -68,6 +69,14 @@ export async function custosMedios(
   for (const [produtoId, entradas] of porProduto) {
     const medio = custoMedioMovel(entradas);
     if (medio != null) medios.set(produtoId, medio);
+  }
+  const kits = await kitsDosProdutos(empresaId, ids.filter((id) => !medios.has(id)), db);
+  if (kits.size) {
+    const itens = await custosMedios(empresaId, [...kits.values()].flatMap((k) => k.itens.map((i) => i.produtoId)), db, opcoes);
+    for (const [id, k] of kits) {
+      const conhecidos = k.itens.filter((i) => itens.has(i.produtoId));
+      if (conhecidos.length) medios.set(id, Math.round(conhecidos.reduce((s, i) => s + itens.get(i.produtoId)! * i.quantidade, 0) * 100) / 100);
+    }
   }
   return medios;
 }

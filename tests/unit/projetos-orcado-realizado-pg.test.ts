@@ -148,8 +148,8 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR C — orçado × realizado e os aviso
     const { contarNotasSemObra } = await import("@/lib/projetos/orcado-realizado-server");
     expect(await contarNotasSemObra("e1")).toBe(1);
     // A lista de notas com o filtro do aviso traz só ela
-    const { listarNotas } = await import("@/lib/compras/notas");
-    expect((await listarNotas("e1", {}, { semObra: "1" })).notas.map((n: any) => n.id)).toEqual([n1.id]);
+    const { carregarListaNotas } = await import("@/lib/compras/notas-lista-server");
+    expect((await carregarListaNotas("e1", { semObra: "1" }, { comRecebidas: true })).linhas.map((l) => l.id)).toEqual([n1.id]);
 
     expect(await contarAvisosDeCusto("e1")).toEqual({
       osObraSemMaterial: 1, osObraSemMaterialObraId: obra, notasSemObra: 1, notaSemObraId: n1.id, obrasCustoAcima: 1, obraCustoAcimaId: obra,

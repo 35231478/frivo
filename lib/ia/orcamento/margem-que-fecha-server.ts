@@ -27,7 +27,7 @@ export async function orcamentosDecididos(empresaId: string, agora: Date = new D
     where: { empresaId, status: { in: [...GANHOS, ...PERDIDOS] }, criadoEm: { gte: desde } },
     orderBy: { criadoEm: "desc" }, take: ORCAMENTOS_MAX,
     select: {
-      id: true, status: true, criadoEm: true, clienteId: true, totalGeral: true, valorIss: true,
+      id: true, status: true, criadoEm: true, clienteId: true, totalGeral: true, valorIss: true, despesas: { where: { frete: true }, select: { valorTotal: true } },
       cliente: { select: { nome: true, nomeFantasia: true } },
       servicos: { select: { descricao: true, servico: { select: { nome: true, categoria: true } }, materiais: { select: { custoUnit: true, quantidade: true } } } },
       produtos: { select: { produtoId: true, quantidade: true, materialId: true } },
@@ -61,7 +61,9 @@ export async function orcamentosDecididos(empresaId: string, agora: Date = new D
       produtos: o.produtos.map((p) => ({ catalogoId: p.produtoId, quantidade: p.quantidade, derivada: !!p.materialId })),
       servicos: o.servicos.map((s) => ({ materiais: s.materiais.map((m) => ({ custoUnit: m.custoUnit == null ? null : Number(m.custoUnit), quantidade: m.quantidade })) })),
     }, (id) => custoNaData(id, o.criadoEm));
-    const r = resumoMargem(Number(o.totalGeral) - Number(o.valorIss), custos);
+    // O frete é repasse: não é lucro, como no formulário
+    const frete = o.despesas.reduce((s, d) => s + Number(d.valorTotal), 0);
+    const r = resumoMargem(Number(o.totalGeral) - Number(o.valorIss) - frete, custos);
     // Margem conhecida: tem custo, nenhum item sem custo e houve venda
     if (r.semCusto > 0 || !(r.custo > 0) || !(r.venda > 0) || r.margem == null) continue;
     lista.push({

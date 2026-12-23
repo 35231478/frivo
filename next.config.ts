@@ -74,8 +74,9 @@ export const cacheDoServiceWorker: RuntimeCaching[] = [
     },
   },
   {
-    // Imagens e ícones
-    urlPattern: ({ request }: { request: Request }) => request.destination === "image",
+    // Imagens e ícones do Frivo. Os de outro site (quadros e ícones do mapa) o navegador busca sozinho: buscados pelo
+    // service worker, passam a valer pelo connect-src da CSP, que não os libera, e o mapa ficava em branco
+    urlPattern: ({ request, sameOrigin }: { request: Request; sameOrigin: boolean }) => sameOrigin && request.destination === "image",
     handler: "StaleWhileRevalidate",
     options: {
       plugins: [paginaSemInternet],
@@ -84,9 +85,9 @@ export const cacheDoServiceWorker: RuntimeCaching[] = [
     },
   },
   {
-    // Assets estáticos (JS/CSS/fontes)
-    urlPattern: ({ request }: { request: Request }) =>
-      ["style", "script", "worker", "font"].includes(request.destination),
+    // Assets estáticos (JS/CSS/fontes) do Frivo; o CSS do mapa vem de outro site (ver a regra das imagens)
+    urlPattern: ({ request, sameOrigin }: { request: Request; sameOrigin: boolean }) =>
+      sameOrigin && ["style", "script", "worker", "font"].includes(request.destination),
     handler: "StaleWhileRevalidate",
     options: {
       plugins: [paginaSemInternet],

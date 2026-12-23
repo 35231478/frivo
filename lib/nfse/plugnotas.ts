@@ -175,6 +175,12 @@ export async function salvarEmpresa(ambiente: Ambiente, corpo: CorpoEmpresaPlugN
   return existe ? "atualizado" : "cadastrado";
 }
 
+/** Muda o próximo número de uma série do RPS/DPS (ou cadastra a série): PATCH só com a numeração, o resto do cadastro fica */
+export async function gravarNumeracaoRps(ambiente: Ambiente, cnpj: string, n: { serie: string; numero: number }): Promise<void> {
+  const r = await chamar(ambiente, `/empresa/${cnpj}`, { method: "PATCH", json: { nfse: { config: { rps: { numeracao: [{ serie: n.serie, numero: n.numero }] } } } } });
+  if (!r.ok) throw falha(r);
+}
+
 /* ───────── NFS-e ───────── */
 
 /**

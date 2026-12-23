@@ -24,12 +24,14 @@ const PROPOSTA = {
   avisos: ["Rafael Souza já tem 1 visita em 23/12: 08:00."],
 };
 
+let proposta: Record<string, unknown> = PROPOSTA;
 let caixa: HTMLDivElement; let root: Root;
 let acao: { status: number; corpo: unknown } | "falha";
 const chamadas: { url: string; corpo: any }[] = [];
 beforeEach(() => {
   window.sessionStorage.clear();
   chamadas.length = 0;
+  proposta = PROPOSTA;
   acao = { status: 200, corpo: { feito: { texto: "OS-1260 aberta.", href: "/ordens/os1" } } };
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
@@ -38,7 +40,7 @@ beforeEach(() => {
       if (acao === "falha") throw new TypeError("Failed to fetch");
       return new Response(JSON.stringify(acao.corpo), { status: acao.status, headers: { "Content-Type": "application/json" } });
     }
-    return new Response(JSON.stringify({ resposta: "Preparei a OS abaixo. Confira e confirme.", ferramentas: ["preparar_os"], listas: [], propostas: [PROPOSTA] }), { status: 200, headers: { "Content-Type": "application/json" } });
+    return new Response(JSON.stringify({ resposta: "Preparei a OS abaixo. Confira e confirme.", ferramentas: ["preparar_os"], listas: [], propostas: [proposta] }), { status: 200, headers: { "Content-Type": "application/json" } });
   }));
 });
 afterEach(() => {
@@ -70,6 +72,34 @@ async function perguntar(p = "Abre uma OS para a Padaria, ar pingando, com o Raf
 const clicar = async (sel: string) => { await act(async () => { $<HTMLButtonElement>(sel)!.click(); }); await esperar(); };
 
 describe("Chat da Frivo IA: proposta com confirmação na tela", () => {
+  it("despesa da OS: com a foto obrigatória, o Confirmar espera o cupom e manda a foto junto do selo", async () => {
+    proposta = { ...PROPOSTA, tipo: "despesa_os", titulo: "Despesa da OS", linhas: ["OS: OS-1260", "Valor: R$ 45,00"], avisos: [], comprovante: "obrigatorio" };
+    await montar();
+    await perguntar("Lança 45 de estacionamento na OS-1260");
+    expect($<HTMLButtonElement>("[data-confirmar-proposta]")!.disabled).toBe(true);
+    expect(txt($("[data-proposta-ia]"))).toContain("Anexar foto do cupom (obrigatória)");
+    const campo = $<HTMLInputElement>("[data-anexar-comprovante]")!;
+    const foto = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0])], "cupom.png", { type: "image/png" });
+    Object.defineProperty(campo, "files", { value: [foto], configurable: true });
+    await act(async () => { campo.dispatchEvent(new Event("change", { bubbles: true })); });
+    await vi.waitFor(() => expect($("[data-comprovante-anexado]")).not.toBeNull());
+    expect(txt($("[data-comprovante-anexado]"))).toContain("cupom.png");
+    await clicar("[data-confirmar-proposta]");
+    const envio = chamadas.find((c) => c.url === "/api/ia/acoes")!;
+    expect(envio.corpo).toEqual({ token: "selo.assinado", comprovante: expect.stringMatching(/^data:image\/png;base64,/) });
+    // A foto não fica na conversa guardada
+    expect(JSON.stringify({ ...window.sessionStorage })).not.toContain("base64");
+  });
+
+  it("com a foto opcional, confirma sem ela", async () => {
+    proposta = { ...PROPOSTA, tipo: "despesa_os", titulo: "Despesa da OS", comprovante: "opcional" };
+    await montar();
+    await perguntar("Lança 45 de estacionamento na OS-1260");
+    expect(txt($("[data-proposta-ia]"))).not.toContain("obrigatória");
+    await clicar("[data-confirmar-proposta]");
+    expect(chamadas.find((c) => c.url === "/api/ia/acoes")!.corpo).toEqual({ token: "selo.assinado" });
+  });
+
   it("o cartão com as linhas e o aviso; Confirmar manda só o selo e mostra o que foi feito", async () => {
     await montar();
     await perguntar();

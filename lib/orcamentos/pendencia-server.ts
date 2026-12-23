@@ -26,7 +26,7 @@ import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
 import { carregarGaleria, equipamentosDaOs } from "@/lib/os/galeria-server";
 import {
   DIAS_PENDENCIA_PADRAO, WHERE_OS_ORCAMENTO_A_FAZER, estadoDaPendencia, pedeOrcamento, textoDaOrigem, textoDoPrazo,
-  whereAtividadePedeOrcamento, type IndicadorVistorias, type OrigemPendencia,
+  type OrigemPendencia,
 } from "@/lib/orcamentos/pendencia";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { textoDoPedido } from "@/lib/tecnico/medidas";
@@ -411,26 +411,4 @@ export async function processarAvisosPendencias(agora = new Date()) {
     else r[campo] += (await semDerrubarPendencia(() => avisarPendenciasJuntas(g.empresaId, g.ids, g.etapa, agora))) ?? 0;
   }
   return r;
-}
-
-/* ───────── o indicador (Orçamentos, no período) ───────── */
-
-/**
- * Vistorias concluídas x orçamentos enviados x aprovados, no período: as OS concluídas no período (data de conclusão)
- * em que uma atividade pede orçamento (o tipo ou o técnico); delas, quantas têm orçamento nascido já enviado ao
- * cliente, e quantas têm um aprovado. Conta OS (o funil não passa de 100%). COM-1: no escopo das OS.
- */
-export async function indicadorVistorias(empresaId: string, periodo: { gte?: Date; lt?: Date }, eo: Prisma.OrdemServicoWhereInput = {}): Promise<IndicadorVistorias> {
-  const base = comEscopo({
-    empresaId, status: "CONCLUIDA",
-    ...((periodo.gte || periodo.lt) && { dataConclusao: { ...(periodo.gte && { gte: periodo.gte }), ...(periodo.lt && { lt: periodo.lt }) } }),
-    atividades: { some: whereAtividadePedeOrcamento() },
-  } as Prisma.OrdemServicoWhereInput, eo);
-  const [concluidas, enviados, aprovados] = await Promise.all([
-    prisma.ordemServico.count({ where: base }),
-    // Enviado: saiu para o cliente (ou o cliente já respondeu: aprovado/recusado sem registro de envio)
-    prisma.ordemServico.count({ where: { AND: [base, { orcamentosNascidos: { some: { OR: [{ enviadoEm: { not: null } }, { status: { in: ["APROVADO", "REPROVADO", "CONVERTIDA"] } }] } } }] } }),
-    prisma.ordemServico.count({ where: { AND: [base, { orcamentosNascidos: { some: { status: { in: ["APROVADO", "CONVERTIDA"] } } } }] } }),
-  ]);
-  return { concluidas, enviados, aprovados };
 }

@@ -272,13 +272,13 @@ describe("ordenar pelo cabeçalho", () => {
     expect(nav.sp.get("ordem")).toBe("valorPadrao");
     expect(nav.sp.get("dir")).toBeNull();
     expect(ultimo().searchParams.get("ordem")).toBe("valorPadrao");
-    expect($('th[aria-sort="ascending"]')?.textContent).toContain("Valor padrão");
+    expect($('th[aria-sort="ascending"]')?.textContent).toContain("Valor (R$)");
     await clicar($('[data-ordenar="valorPadrao"]'));
     expect(nav.sp.get("dir")).toBe("desc");
     expect(ultimo().searchParams.get("dir")).toBe("desc");
     expect($('th[aria-sort="descending"]')).toBeTruthy();
     // Coluna sem `ordenar` no registro não vira botão
     expect($('[data-ordenar="saldo"]')).toBeTruthy();
-    expect($$("[data-ordenar]").map((b) => b.getAttribute("data-ordenar"))).toEqual(["codigo", "nome", "uso", "categoriaProduto", "valorPadrao", "saldo"]); // E3.1: a categoria entre o nome e a unidade; "Orçamento E": o Uso (ordenável) logo após o nome
+    expect($$("[data-ordenar]").map((b) => b.getAttribute("data-ordenar"))).toEqual(["nome", "codigo", "saldo", "valorPadrao"]); // E3.1: a categoria entre o nome e a unidade; "Orçamento E": o Uso (ordenável) logo após o nome
   });
 });
