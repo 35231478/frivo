@@ -31,7 +31,7 @@ interface MedicaoResumo { id: string; numero: string; status: string; valorTotal
  * liberada) e abre a emissão da NFS-e. OS de contrato: entra numa medição oficial ("Gerar medição").
  * A antiga "medição interna" (OsMedicao) saiu: nunca virava conta a receber.
  */
-export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento, nadaACobrar, emGarantia = false, medicoes: iniciais, itensOrcamento, contasReceber = [], abrirNfse, onAbriuNfse, onAba, pedidoCliente = null }: {
+export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento, nadaACobrar, materiaisCampo = null, emGarantia = false, medicoes: iniciais, itensOrcamento, contasReceber = [], abrirNfse, onAbriuNfse, onAba, pedidoCliente = null }: {
   /** O pedido do cliente desta OS (a etiqueta ao lado do Faturar); null = o cliente não exige */
   pedidoCliente?: PedidoDaLinha | null;
   /** Lote 8: OS de garantia (não gera cobrança) */
@@ -45,6 +45,8 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
   faturamento?: FaturamentoOrigem | null;
   /** QA-04: concluída sem nada a cobrar (nenhum item executado nem adicional "Cobrar" com preço) */
   nadaACobrar?: boolean;
+  /** PJ4.2: como o contrato cobra o material de campo (a parte dele não entra na medição da OS) */
+  materiaisCampo?: string | null;
   /** Contas a receber da OS (medição ou orçamento ligado) — o outro lado do vínculo da conta */
   contasReceber?: ContaVinculada[];
   /** Botão "Emitir NFS-e" do cabeçalho: abre a emissão ao chegar na aba */
@@ -57,6 +59,10 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
   // Loja de Módulos: Financeiro desligado = a aba mostra o histórico (medições, contas), sem faturar nem gerar medição
   const temFinanceiro = useModulos().tem("financeiro");
   const semNadaACobrar = temFinanceiro && temContrato && !!nadaACobrar;
+  // O material de campo que o contrato cobra por fora: diz onde ele é cobrado, em vez de "nada a cobrar"
+  const materialPorFora = !(materiaisCampo === "A_PARTE" || materiaisCampo === "JUNTO_FATURA") || !itensOrcamento.some((i: any) => i.materialCampoId) ? null
+    : materiaisCampo === "A_PARTE" ? "Nada a medir nesta OS: o material de campo é faturado à parte, na aba Produtos."
+      : "Nada a medir nesta OS: o material de campo entra na medição do mês do contrato.";
   const [medicoes] = useState(iniciais);
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState("");
@@ -125,8 +131,8 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
         // QA-04: a OS de contrato sem nada a cobrar (de R$ 0) não gera medição (a rota recusaria): diz isso no lugar
         // do "ainda não entrou em nenhuma medição", que prometia uma medição que não vem
         <p className="text-sm text-ink-muted text-center py-6" data-nada-a-cobrar-contrato>
-          Nada a cobrar nesta OS: nenhum item executado nem serviço adicional &quot;Cobrar&quot; com preço. O atendimento fica coberto pelo contrato.{" "}
-          {onAba && (
+          {materialPorFora ?? <>Nada a cobrar nesta OS: nenhum item executado nem serviço adicional &quot;Cobrar&quot; com preço. O atendimento fica coberto pelo contrato.</>}{" "}
+          {onAba && !materialPorFora && (
             <button type="button" onClick={() => onAba("comercial")} className="font-semibold text-primary-600 hover:underline" data-ir-comercial>
               Ver os itens (aba Serviços)
             </button>

@@ -178,6 +178,53 @@ describe.skipIf(!URL_PG)("Compra dos faltantes do orçamento (PostgreSQL real)",
     expect(lista.at(-1)).toMatchObject({ orcamentoId: orc, ordemServicoId: "osG", status: "SOLICITADO" });
   });
 
+  it("o que a OS deste orçamento já separou ou usou não falta de novo; o recebido em parte sai do pedido aberto", async () => {
+    await prisma.pedidoCompraInterno.updateMany({ where: { orcamentoId: orc }, data: { status: "CANCELADO" } });
+    const falta = async () => Object.fromEntries((await get()).json.faltantes.map((f: any) => [f.produtoId, [f.falta, f.solicitado, f.aSolicitar]]));
+    ADMIN();
+    expect(await falta()).toEqual({ cap: [5, 0, 5], gas: [2, 0, 2], tubo: [3, 0, 3] });
+    // Chegaram 5 capacitores (saldo 4), 2 de gás (saldo 3) e 3 de tubo (saldo 3), e a OS separou tudo: saldos em 0
+    const item = await prisma.osItemOrcamento.create({ data: { ordemServicoId: "osG", tipo: "SERVICO", descricao: "Instalação", quantidade: 1, valorUnitario: 1, valorTotal: 1 } });
+    const m = (produtoId: string, quantidade: number, extra = {}) => prisma.osMaterial.create({ data: { ordemServicoId: "osG", osItemId: item.id, produtoId, descricao: produtoId, unidade: "un", comportamento: "INCLUSO_NO_SERVICO", origem: "SOLTO", quantidade, quantidadePadrao: quantidade, valorVendaUnit: 0, quantidadeSeparada: quantidade, ...extra } });
+    const antes = await prisma.produto.findMany({ where: { empresaId: "e1" }, select: { id: true, saldo: true } });
+    const saldo = (id: string, v: unknown) => prisma.produto.update({ where: { id }, data: { saldo: v } });
+    await saldo("cap", 0); await saldo("gas", 0); await saldo("tubo", 0);
+    const cap = await m("cap", 4); await m("gas", 3, { quantidadeConsumida: 3 }); const tubo = await m("tubo", 3);
+    expect(await falta()).toEqual({});
+    expect((await post()).json).toEqual({ erro: "Nenhum item deste orçamento está faltando no estoque." });
+    // Usado por inteiro, o saldo negativo de depois é acerto do estoque; só reservado, falta a parte que não existia
+    await saldo("gas", -9); await saldo("cap", -9); await saldo("tubo", -1);
+    expect(await falta()).toEqual({ cap: [4, 0, 4], tubo: [1, 0, 1] });
+    // Devolvido ao estoque: volta a contar pelo saldo
+    await saldo("cap", 1); await saldo("tubo", 0);
+    await prisma.osMaterial.update({ where: { id: cap.id }, data: { quantidadeDevolvida: 1 } });
+    expect(await falta()).toEqual({});
+    // Outra OS levou o saldo: falta só o que ainda não saiu para este orçamento, e o pedido aberto vale pelo que não chegou
+    await saldo("cap", 0); await prisma.osMaterial.delete({ where: { id: tubo.id } });
+    const pc = await prisma.pedidoCompraInterno.create({ data: { empresaId: "e1", numero: "PCI-PARC", solicitanteId: "u1", orcamentoId: orc, status: "PARCIAL", itens: { create: [{ produtoId: "tubo", descricao: "Tubo", quantidade: 3, unidade: "un" }] } }, include: { itens: true } });
+    expect(await falta()).toEqual({ cap: [1, 0, 1], tubo: [3, 3, 0] });
+    await prisma.pedidoCompraRecebimento.create({ data: { empresaId: "e1", pedidoId: pc.id, valorProdutos: 1, valorTotal: 1, itens: { create: [{ pedidoItemId: pc.itens[0].id, produtoId: "tubo", quantidade: 1, valorUnitario: 1, custoUnitario: 1 }] } } });
+    await saldo("tubo", 1);
+    expect(await falta()).toEqual({ cap: [1, 0, 1], tubo: [2, 2, 0] });
+    await prisma.osItemOrcamento.delete({ where: { id: item.id } });
+    for (const p of antes) await saldo(p.id, p.saldo);
+    await prisma.pedidoCompraInterno.updateMany({ where: { orcamentoId: orc }, data: { status: "CANCELADO" } });
+  });
+
+  it("vendido sem OS: a baixa da venda não faz faltar o que havia; o que saiu sem ter continua faltando", async () => {
+    const antes = (await prisma.produto.findUnique({ where: { id: "gas" }, select: { saldo: true } })).saldo;
+    await prisma.produto.update({ where: { id: "gas" }, data: { saldo: 0 } });
+    const mov = (await prisma.movimentacaoEstoque.create({ data: { empresaId: "e1", produtoId: "gas", tipo: "SAIDA", origem: "AJUSTE", refId: `venda:orc:${orc}`, quantidade: -3, saldoApos: 0 } })).id;
+    ADMIN();
+    const gas = async () => (await get()).json.faltantes.find((f: any) => f.produtoId === "gas")?.falta ?? 0;
+    expect(await gas()).toBe(0);
+    await prisma.produto.update({ where: { id: "gas" }, data: { saldo: -2 } });
+    expect(await gas()).toBe(2);
+    await prisma.movimentacaoEstoque.delete({ where: { id: mov } });
+    expect(await gas()).toBe(5);
+    await prisma.produto.update({ where: { id: "gas" }, data: { saldo: antes } });
+  });
+
   it("corrida: cinco cliques ao mesmo tempo, com o que criar, criam UM pedido só (a trava por orçamento)", async () => {
     await prisma.pedidoCompraInterno.updateMany({ where: { orcamentoId: orc }, data: { status: "CANCELADO" } });
     const antes = (await pedidos()).length;

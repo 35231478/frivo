@@ -1,3 +1,4 @@
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/components/acoes-massa/selecao";
 import { comEscopo, filtroOrcamentos, filtroOrdens } from "@/lib/escopo/proprios";
 import { FILTRO_VISTORIAS, contarVistoriasSemOrcamento, vistoriasSemOrcamento } from "@/lib/orcamentos/vistorias-lista-server";
@@ -90,7 +91,7 @@ export default async function OrcamentosPage({
   const escopo = filtroOrcamentos(session.user);
   // ?faturar=1 (o "A faturar" do Painel financeiro): os orçamentos da mesma função do número (lib/financeiro/a-faturar)
   const aFaturar = await condListaAFaturar(empresaId, sp, agora);
-  const lista = comEscopo(whereListaOrcamentos(empresaId, sp, periodo, agora, diasVencendo ?? undefined), escopo);
+  const lista = comEscopo(await ignorarAcento("Orcamento", empresaId, whereListaOrcamentos(empresaId, sp, periodo, agora, diasVencendo ?? undefined)), escopo);
   const where = aFaturar ? { AND: [lista, aFaturar] } : lista;
   // Quadros da lista: o período, o tipo de negociação e o tipo de item (busca e demais filtros mexem só na lista)
   const noPeriodo = condPeriodoOrcamentos(periodo);

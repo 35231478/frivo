@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
   const { session } = guard;
   const empresaId = session.user!.empresaId;
 
-  const body = await req.json();
+  const body = await req.json().catch(() => null);
   const parsed = veiculoSchema.safeParse(body);
   if (!parsed.success) return erroDeValidacao(parsed.error);
 

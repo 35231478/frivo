@@ -4,6 +4,8 @@
  * Previsão dos próximos serviços de clientes sem contrato, por mês, com a quantidade e o valor estimado. É só previsão:
  * não entra em faturamento nem nos números de OS. Os números do topo não dependem do filtro nem da busca.
  */
+import { ignorarAcento } from "@/lib/busca-sem-acento";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { dataISO, hojeISO } from "@/lib/pmoc";
 import { configDoRetorno } from "@/lib/retornos/config-servidor";
@@ -86,12 +88,12 @@ export async function retornosPrevistos(empresaId: string, filtro: FiltroRetorno
   const contem = { contains: termo, mode: "insensitive" as const };
   const ordem = ordemDoFiltro(filtro);
   const linhas = await prisma.retornoProgramado.findMany({
-    where: {
+    where: await ignorarAcento<Prisma.RetornoProgramadoWhereInput>("RetornoProgramado", empresaId, {
       empresaId,
       ...(situacoes ? { situacao: { in: [...situacoes] } } : {}),
       ...(situacoes?.every(retornoEmAberto) ? SEM_CONTRATO : {}),
       ...(termo ? { OR: [{ cliente: { nome: contem } }, { cliente: { nomeFantasia: contem } }, { unidade: { nome: contem } }] } : {}),
-    },
+    }),
     orderBy: [{ dataPrevista: ordem }, { criadoEm: ordem }],
     take: LIMITE_LISTA_RETORNOS + 1,
     select: {

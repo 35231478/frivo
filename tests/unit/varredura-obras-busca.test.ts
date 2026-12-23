@@ -13,6 +13,7 @@ import path from "node:path";
 const chamadas: any[] = [];
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    $queryRaw: async () => [], // nenhuma outra forma gravada do texto (lib/busca-sem-acento)
     projeto: {
       findMany: async (args: any) => {
         chamadas.push(args);

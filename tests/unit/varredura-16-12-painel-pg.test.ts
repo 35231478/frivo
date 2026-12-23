@@ -111,7 +111,7 @@ describe.skipIf(!URL_PG)("Varredura 16/12: os números do Painel e as listas que
   /** As linhas da lista com os filtros da URL (o where e o período da página) */
   const listaReceber = async (sp: Record<string, string>) => {
     const { filtroListaReceber } = await import("@/lib/financeiro/lista-receber-server");
-    const rows = await prisma.contaReceber.findMany({ where: filtroListaReceber("e1", sp, AGORA).where, select: { id: true }, orderBy: { id: "asc" } });
+    const rows = await prisma.contaReceber.findMany({ where: (await filtroListaReceber("e1", sp, AGORA)).where, select: { id: true }, orderBy: { id: "asc" } });
     return rows.map((r: { id: string }) => r.id);
   };
   const listaPagar = async (sp: Record<string, string>) => {

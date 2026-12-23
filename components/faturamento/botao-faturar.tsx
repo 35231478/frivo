@@ -130,7 +130,7 @@ export function BotaoFaturar({ url, origem, fatura, faturamento, valor, itens, p
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <ResumoFaturamento f={f} />
           {podeAgir && (
-            <div className="flex items-center gap-2 w-full sm:w-auto sm:ml-auto">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:ml-auto">
               <select value={parcelas} onChange={(e) => setParcelas(Number(e.target.value))} aria-label="Parcelas" className={CLASSE_SELECT} data-faturar-parcelas>
                 {OPCOES_PARCELAS.map((n) => <option key={n} value={n}>{n === 1 ? "À vista" : `Em ${n}×`}</option>)}
               </select>

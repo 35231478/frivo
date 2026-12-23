@@ -1,5 +1,7 @@
+import { ignorarAcento } from "@/lib/busca-sem-acento";
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ranquearSugestoes } from "@/lib/listagem";
 import { custosMedios } from "@/lib/estoque/custo";
@@ -19,11 +21,11 @@ export async function GET(req: NextRequest) {
   const empresaId = guard.session.user!.empresaId;
   const achados = await prisma.produto.findMany({
     // Kit não se compra: o que entra são os produtos dele
-    where: { empresaId, ativo: true, kit: { is: null }, OR: [
+    where: await ignorarAcento("Produto", empresaId, { empresaId, ativo: true, kit: { is: null }, OR: [
       { sku: { contains: q, mode: "insensitive" } },
       { nome: { contains: q, mode: "insensitive" } }, { descricao: { contains: q, mode: "insensitive" } },
       ...(/^\d{1,9}$/.test(q) ? [{ codigo: Number(q) }] : []),
-    ] },
+    ] } satisfies Prisma.ProdutoWhereInput),
     select: { id: true, codigo: true, nome: true, unidade: true, saldo: true, valorPadrao: true, margemVenda: true, ncm: true, cest: true, gtin: true, origemMercadoria: true, unidadeTributavel: true, conversoesCompra: SELECT_CONVERSOES }, orderBy: [{ nome: "asc" }, { id: "asc" }], take: 2000,
   });
   const ranqueados = ranquearSugestoes(achados.map((p) => ({ ...p, rotulo: p.nome, detalhe: p.codigo == null ? null : String(p.codigo) })), q, 8);

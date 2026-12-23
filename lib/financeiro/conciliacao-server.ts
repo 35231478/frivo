@@ -13,6 +13,7 @@
  * Uma linha CONCILIADO cujo lançamento do Frivo deixou de valer (recebimento ou pagamento estornado, conta cancelada
  * ou excluída, transferência excluída) volta a contar como pendente: nada fica preso a um movimento que não existe.
  */
+import { semAcento } from "@/lib/listagem";
 import { lotesDeIds } from "@/lib/lotes-ids";
 import { escolhaMarcaTipo } from "@/lib/clientes/escolha";
 import { conferirEscolhaSemGravar, resolverEscolha } from "@/lib/clientes/escolha-server";
@@ -385,14 +386,18 @@ export async function sugestoesDasLinhas(empresaId: string, linhas: LinhaBanco[]
       },
     }),
   ]);
-  const historico = new Map<string, { categoriaId: string; entrada: boolean }>();
+  // Um histórico para cada lado: "PIX" que entra e "PIX" que sai têm a mesma descrição, e a última de um lado não
+  // pode apagar a sugestão do outro
+  const historico = { entradas: new Map<string, { categoriaId: string; entrada: boolean }>(), saidas: new Map<string, { categoriaId: string; entrada: boolean }>() };
+  const doLado = (valor: number) => (valor > 0 ? historico.entradas : historico.saidas);
   for (const l of ligacoes) {
     const categoriaId = l.recebimento?.contaReceber.categoriaId ?? l.pagamento?.contaPagar.categoriaId;
     const chave = chaveDaDescricao(l.extratoItem.descricao);
-    if (categoriaId && chave && !historico.has(chave)) historico.set(chave, { categoriaId, entrada: cent(l.extratoItem.valor) > 0 });
+    const valor = cent(l.extratoItem.valor), lado = doLado(valor);
+    if (categoriaId && chave && !lado.has(chave)) lado.set(chave, { categoriaId, entrada: valor > 0 });
   }
   const r: Record<string, SugestaoLancamento> = {};
-  for (const l of linhas) { const s = sugestaoDaLinha(l, automacoes, historico); if (s) r[l.id] = s; }
+  for (const l of linhas) { const s = sugestaoDaLinha(l, automacoes, doLado(cent(l.valor))); if (s) r[l.id] = s; }
   return r;
 }
 
@@ -794,10 +799,10 @@ export async function arquivadosDaConta(empresaId: string, contaId: string, dias
     }),
     db.extratoItem.findMany({ where: { empresaId, contaBancariaId: contaId, situacao: "ARQUIVADO", NOT: { data: faixa } }, select: { data: true } }),
   ]);
-  const t = q.trim().toLowerCase();
+  const t = semAcento(q);
   const linhas: LinhaArquivada[] = itens
     .map((i) => ({ ...linhaDaTela(i), arquivadoEm: i.arquivadoEm ? i.arquivadoEm.toISOString() : null, repetida: i.arquivadoMotivo === MOTIVO_REPETIDA }))
-    .filter((l) => !t || l.descricao.toLowerCase().includes(t) || (l.documento ?? "").toLowerCase().includes(t));
+    .filter((l) => !t || semAcento(l.descricao).includes(t) || semAcento(l.documento ?? "").includes(t));
   const meses = [...new Set(fora.map((f) => chaveDiaCivil(f.data).slice(0, 7)))].sort();
   return { linhas, outrosMeses: meses.map((mes) => ({ mes, quantidade: fora.filter((f) => chaveDiaCivil(f.data).startsWith(mes)).length })) };
 }

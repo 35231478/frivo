@@ -9,6 +9,7 @@
  *    OS gerada); uma medição de contrato/manual viva cobre tudo (faturamentoDaOrigem);
  *  - transição segura: orçamento que ainda tem a conta Prevista antiga (criada na aprovação antes da
  *    Opção A) NÃO entra — ela já está no Contas a Receber; contar os dois seria contar em dobro;
+ *  - o orçamento que virou obra: o que a obra já lançou no Contas a Receber sai do saldo (lib/projetos/obra-que-cobra-server);
  *  - mês da previsão: a previsão de conclusão da OS gerada do orçamento; sem OS (ou sem previsão),
  *    o mês corrente (D2: "para faturar agora"). Previsão já passada e ainda não faturado também cai
  *    no mês corrente — o dinheiro continua a faturar, não some num mês que já passou.
@@ -17,6 +18,7 @@ import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil, partesBR } from "@/lib/fuso";
 import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { faturamentoDaOrigem, orcamentosComFatura } from "@/lib/faturamento-os";
+import { obrasQueCobram } from "@/lib/projetos/obra-que-cobra-server";
 import { FILTRO_A_FATURAR } from "@/lib/orcamentos/ciclo";
 
 export interface ItemAFaturar {
@@ -69,13 +71,15 @@ export async function itensAFaturar(empresaId: string, agora = new Date()): Prom
     orderBy: { codigo: "asc" },
   });
   // Sem fatura nenhuma, o saldo é o total: só quem tem fatura é conferido um a um
-  const comFatura = await orcamentosComFatura(candidatos.map((o) => o.id));
+  const ids = candidatos.map((o) => o.id);
+  const [comFatura, comObra] = await Promise.all([orcamentosComFatura(ids), obrasQueCobram(empresaId, ids)]);
   const itens: ItemAFaturar[] = [];
   for (const o of candidatos) {
     const total = Number(o.totalGeral);
     if (total <= 0) continue;
     // P5: só o saldo não faturado entra na previsão (zero = já faturado por inteiro)
-    const valor = comFatura.has(o.id) ? (await faturamentoDaOrigem(prisma, { orcamentoId: o.id }, total)).saldo : Math.round(total * 100) / 100;
+    const saldo = comFatura.has(o.id) ? (await faturamentoDaOrigem(prisma, { orcamentoId: o.id }, total)).saldo : Math.round(total * 100) / 100;
+    const valor = Math.round((saldo - (comObra.get(o.id)?.cobrado ?? 0)) * 100) / 100;
     if (valor <= 0) continue;
     const { mes, origem } = mesDaPrevisao(o.osGerada, agora);
     itens.push({

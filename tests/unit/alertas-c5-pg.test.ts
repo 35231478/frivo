@@ -218,7 +218,7 @@ describe.skipIf(!URL_PG)("Cobrança C5: alertas no sino (PostgreSQL real)", () =
     const href = hrefBoletosPagosHoje(AGORA);
     expect(href).toBe("/financeiro/contas-receber?card=RECEBIDO&periodo=todos&boleto=pago&recDe=2027-02-05&recAte=2027-02-05");
     const sp = Object.fromEntries(new URL(href, "http://x").searchParams);
-    const naLista = await prisma.contaReceber.findMany({ where: filtroListaReceber("e1", sp, AGORA).where, select: { id: true } });
+    const naLista = await prisma.contaReceber.findMany({ where: (await filtroListaReceber("e1", sp, AGORA)).where, select: { id: true } });
     expect(naLista.map((c: { id: string }) => c.id).filter((id: string) => id.startsWith("bp"))).toEqual(["bp1"]);
     expect((await contar()).boletosPagos).toBe(1);
     await prisma.contaReceber.deleteMany({ where: { id: { startsWith: "bp" } } });

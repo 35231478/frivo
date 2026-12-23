@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { materialPeloContrato, type ContratoDoMaterial } from "@/lib/contratos/materiais-campo";
 import { precosAprovadosNaOs } from "@/lib/faturamento/fatura";
 
 export interface MedicaoDaOs {
@@ -38,6 +39,18 @@ export async function osJaFaturada(osId: string, db: Db = prisma, ignorar?: stri
     }),
   ]);
   return item?.medicao ?? relatorio?.medicao ?? origem?.medicao ?? null;
+}
+
+/**
+ * A fatura viva que cobra o material de campo da OS de contrato: na "Cobrança à parte" e no "Junto na fatura do mês" a linha
+ * aponta para o item da OS, e não para a OS, então a `osJaFaturada` não a vê. Não impede faturar o resto da OS; impede
+ * cancelar a OS, marcar como garantia e mexer no item cobrado. Com `item`, só o daquele item (ou do uso em campo dele).
+ */
+export async function materialJaFaturado(osId: string, item: { id?: string; materialCampoId?: string } = {}, db: Db = prisma): Promise<MedicaoDaOs | null> {
+  const linha = await db.medicaoItem.findFirst({
+    where: { medicao: VIVA, osItem: { is: { ...item, ordemServicoId: osId } } }, select: { medicao: { select: SELECT_MED } },
+  });
+  return linha?.medicao ?? null;
 }
 
 /**
@@ -124,12 +137,11 @@ export async function travarParaFaturar(tx: Prisma.TransactionClient, o: {
  * O que a OS tem PARA faturar (itens executados + adicionais marcados "Cobrar" com preço).
  * A mensalidade do contrato NUNCA entra aqui: ela é cobrada pelo faturamento mensal do contrato.
  */
-export async function itensFaturaveisDaOs(osId: string, op: { semMaterialCampo?: boolean } = {}) {
+export async function itensFaturaveisDaOs(osId: string) {
   const [executados, adicionais, os] = await Promise.all([
     prisma.osItemOrcamento.findMany({
-      // PJ4.2 (item 17): o material de campo do contrato que escolheu como cobrá-lo tem caminho próprio (fatura do mês
-      // ou fatura dos materiais): a consolidação dos serviços da OS não o leva
-      where: { ordemServicoId: osId, executado: true, ...(op.semMaterialCampo ? { materialCampoId: null } : {}) }, orderBy: [{ ordem: "asc" }, { id: "asc" }],
+      // O material de campo que já está numa fatura viva (ligada ao item) não é cobrado de novo pela OS
+      where: { ordemServicoId: osId, executado: true, faturadoEm: { none: { medicao: viva() } } }, orderBy: [{ ordem: "asc" }, { id: "asc" }],
       // O serviço do orçamento de origem (copiado pelo "Gerar OS") leva os dados fiscais até a nota
       include: { orcamentoServico: { select: { servicoId: true } } },
     }),
@@ -140,10 +152,17 @@ export async function itensFaturaveisDaOs(osId: string, op: { semMaterialCampo?:
     }),
     // Orçamento de ponta a ponta (22/12): o item que veio do orçamento é cobrado pelo preço que o cliente aprovou
     // (desconto de cada grupo e ISS), não pelo preço de lista copiado no "Gerar OS"
-    prisma.ordemServico.findUnique({ where: { id: osId }, select: { orcamentoOrigem: { select: SELECT_ORC_DA_OS } } }),
+    prisma.ordemServico.findUnique({ where: { id: osId }, select: { contrato: { select: SELECT_CT_DO_MATERIAL }, orcamentoOrigem: { select: SELECT_ORC_DA_OS } } }),
   ]);
-  return { itens: comPrecoAprovado(executados, orcamentoDaOs(os)), adicionais };
+  return { itens: comPrecoAprovado(semOsDoContrato(executados, os?.contrato), orcamentoDaOs(os)), adicionais };
 }
+
+const SELECT_CT_DO_MATERIAL = { materiaisCampo: true, materiaisCampoDesde: true } as const;
+/**
+ * PJ4.2 (item 17): o material de campo do contrato que escolheu como cobrá-lo tem caminho próprio (fatura do mês ou
+ * fatura dos materiais). Nenhum faturamento da OS o leva: nem a consolidação, nem o "Gerar medição" da OS.
+ */
+const semOsDoContrato = (itens: ItemExecutado[], ct: ContratoDoMaterial | null | undefined) => (ct ? itens.filter((i) => !materialPeloContrato(i, ct)) : itens);
 
 type ItemExecutado = Prisma.OsItemOrcamentoGetPayload<{ include: { orcamentoServico: { select: { servicoId: true } } } }>;
 type OrcamentoDeOrigem = Parameters<typeof precosAprovadosNaOs>[1];
@@ -167,34 +186,32 @@ export function comPrecoAprovado(executados: ItemExecutado[], orc: OrcamentoDeOr
  * O mesmo de `itensFaturaveisDaOs` para muitas OS de uma vez: 2 consultas por lote de OS no lugar de 2 por OS (o
  * "A faturar" de uma empresa grande tem milhares de OS concluídas no ano). Cada OS recebe os itens e os adicionais na
  * mesma ordem da consulta de uma OS só; a OS sem nada a cobrar vem com as duas listas vazias.
- * `itens` vem pelo preço aprovado, como em `itensFaturaveisDaOs` sem filtro; `executados` (preço de lista) e `orcamento`
- * servem a quem tira o material de campo: o preço aprovado é refeito com o que sobrou (comPrecoAprovado).
+ * `itens` vem pelo preço aprovado e sem o material que o contrato cobra por fora, como em `itensFaturaveisDaOs`.
  */
 export async function itensFaturaveisDasOs(osIds: string[]) {
-  type Itens = Awaited<ReturnType<typeof itensFaturaveisDaOs>> & { executados: ItemExecutado[]; orcamento: OrcamentoDeOrigem };
-  const saida = new Map<string, Itens>(osIds.map((id) => [id, { itens: [], adicionais: [], executados: [], orcamento: null }]));
+  const saida = new Map<string, Awaited<ReturnType<typeof itensFaturaveisDaOs>>>(osIds.map((id) => [id, { itens: [], adicionais: [] }]));
   const unicos = [...saida.keys()];
   for (let i = 0; i < unicos.length; i += LOTE_OS) {
     const lote = unicos.slice(i, i + LOTE_OS);
     const [itens, adicionais, origens] = await Promise.all([
       prisma.osItemOrcamento.findMany({
-        where: { ordemServicoId: { in: lote }, executado: true }, orderBy: [{ ordem: "asc" }, { id: "asc" }],
+        where: { ordemServicoId: { in: lote }, executado: true, faturadoEm: { none: { medicao: viva() } } }, orderBy: [{ ordem: "asc" }, { id: "asc" }],
         include: { orcamentoServico: { select: { servicoId: true } } },
       }),
       prisma.servicoAdicional.findMany({
         where: { ordemServicoId: { in: lote }, statusCobranca: "COBRAR", valor: { gt: 0 } },
         orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
       }),
-      // Só as OS geradas de orçamento (o resto não muda de preço)
+      // Só as OS geradas de orçamento (o resto não muda de preço) e as de contrato que cobra o material de campo por fora
       prisma.ordemServico.findMany({
-        where: { id: { in: lote }, orcamentoOrigemId: { not: null } }, select: { id: true, orcamentoOrigem: { select: SELECT_ORC_DA_OS } },
+        where: { id: { in: lote }, OR: [{ orcamentoOrigemId: { not: null } }, { contrato: { is: { materiaisCampo: { not: null } } } }] },
+        select: { id: true, contrato: { select: SELECT_CT_DO_MATERIAL }, orcamentoOrigem: { select: SELECT_ORC_DA_OS } },
       }),
     ]);
-    for (const it of itens) saida.get(it.ordemServicoId)?.executados.push(it);
+    for (const it of itens) saida.get(it.ordemServicoId)?.itens.push(it);
     for (const ad of adicionais) saida.get(ad.ordemServicoId)?.adicionais.push(ad);
-    for (const o of origens) { const s = saida.get(o.id); if (s) s.orcamento = orcamentoDaOs(o); }
+    for (const o of origens) { const s = saida.get(o.id); if (s) s.itens = comPrecoAprovado(semOsDoContrato(s.itens, o.contrato), orcamentoDaOs(o)); }
   }
-  for (const s of saida.values()) s.itens = comPrecoAprovado(s.executados, s.orcamento);
   return saida;
 }
 

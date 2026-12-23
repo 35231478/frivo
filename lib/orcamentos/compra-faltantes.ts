@@ -6,7 +6,8 @@
  * UMA vez, pelo material. Produto que não controla estoque não entra (não há disponível para comparar).
  *
  * FALTA — a MESMA regra da leva B (lib/orcamentos/estoque-margem → faltaNoEstoque): necessidade − disponível, onde o
- * disponível é o saldo do produto (já líquido das reservas da OS).
+ * disponível é o saldo do produto (já líquido das reservas da OS). O que a OS deste orçamento já separou ou usou, e o que
+ * a venda faturada já tirou, saiu do saldo PARA este orçamento: abate a necessidade, senão a mesma peça faltaria de novo.
  *
  * IDEMPOTENTE — o que já está em pedido de compra ABERTO deste orçamento conta como "já solicitado" e sai do que falta
  * pedir. Sem nada a pedir: nada nasce. Com algo a pedir e um pedido deste orçamento ainda "Solicitado" (não foi ao
@@ -44,9 +45,9 @@ export interface Faltante {
   unidade: string;
   necessario: number;
   disponivel: number;
-  /** necessário − disponível (o que o estoque não cobre) */
+  /** o que ainda não saiu para este orçamento − disponível (o que o estoque não cobre) */
   falta: number;
-  /** já pedido em pedidos de compra abertos deste orçamento */
+  /** já pedido em pedidos de compra abertos deste orçamento e ainda não recebido */
   solicitado: number;
   /** o que ainda falta pedir (falta − solicitado, nunca negativo) */
   aSolicitar: number;
@@ -54,20 +55,29 @@ export interface Faltante {
   pedidos: { id: string; numero: string; status: string }[];
 }
 
+/** O que já saiu do estoque para este orçamento: `reservado` espera na separação da OS, `usado` não volta */
+export interface SaidaDoOrcamento { reservado: number; usado: number }
+
 /** Os produtos do orçamento que o estoque não cobre, com o que já foi pedido e o que ainda falta pedir. */
 export function faltantesDoOrcamento(
   necessidade: ReadonlyMap<string, number>,
   produtos: readonly ProdutoEstoque[],
   pedidos: readonly PedidoAbertoResumo[],
+  saiu: ReadonlyMap<string, SaidaDoOrcamento> = new Map(),
 ): Faltante[] {
   const abertos = pedidos.filter((p) => !pedidoEncerrado(p.status));
   const r: Faltante[] = [];
   for (const p of produtos) {
     if (!p.controlaEstoque) continue;
     const necessario = necessidade.get(p.id) ?? 0;
-    const falta = faltaNoEstoque(necessario, p.disponivel) ?? 0;
+    const { reservado, usado } = saiu.get(p.id) ?? { reservado: 0, usado: 0 };
+    // Tudo já usado: o saldo negativo que ficou é acerto de estoque, não falta deste orçamento
+    if (arred(necessario - usado) <= 0) continue;
+    const resta = Math.max(0, arred(necessario - usado - reservado));
+    // Tudo reservado com o saldo negativo: falta a parte da reserva que não existia, nunca mais do que ela
+    const falta = resta > 0 ? faltaNoEstoque(resta, p.disponivel) ?? 0 : Math.min(arred(necessario - usado), Math.max(0, -p.disponivel));
     if (falta <= 0) continue;
-    const comEle = abertos.filter((pc) => pc.itens.some((i) => i.produtoId === p.id));
+    const comEle = abertos.filter((pc) => pc.itens.some((i) => i.produtoId === p.id && n(i.quantidade) > 0));
     const solicitado = arred(comEle.reduce((s, pc) => s + pc.itens.filter((i) => i.produtoId === p.id).reduce((a, i) => a + n(i.quantidade), 0), 0));
     r.push({
       produtoId: p.id, descricao: p.nome, unidade: p.unidade || "un", necessario, disponivel: p.disponivel, falta, solicitado,

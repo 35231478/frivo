@@ -1,4 +1,4 @@
-import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
+import { BUSCA_SEM_ACENTO, ignorarAcento } from "@/lib/busca-sem-acento";
 import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/components/acoes-massa/selecao";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { temAcaoMassa, type AcaoItem } from "@/lib/acoes-massa/acoes";
@@ -75,10 +75,10 @@ export default async function ClientesPage({
   const { where: whereSemAba } = whereClientes(empresaId, { ...filtroSp, perfil: "todos" }, semAcento, { clientes: true, fornecedores: true });
   // Quem existe só como fornecedor (sem cliente ligado) entra nas abas Todos e Fornecedores. Os filtros que só
   // existem no cliente (segmento, marcador, situação financeira) deixam esses de fora.
-  const whereAvulsos = ve.fornecedores ? whereFornecedoresAvulsos(empresaId, filtroSp) : null;
+  const whereAvulsos = ve.fornecedores ? await ignorarAcento("Fornecedor", empresaId, whereFornecedoresAvulsos(empresaId, filtroSp)) : null;
   // A faixa Ativo, Inativo e Todos: a aba e os filtros de agora, nas duas situações
   const { where: whereSituacoes } = whereClientes(empresaId, { ...filtroSp, inativos: "todos" }, semAcento, ve);
-  const avulsosSituacoes = ve.fornecedores && abaTemFornecedoresAvulsos(aba, ve) ? whereFornecedoresAvulsos(empresaId, { ...filtroSp, inativos: "todos" }) : null;
+  const avulsosSituacoes = ve.fornecedores && abaTemFornecedoresAvulsos(aba, ve) ? await ignorarAcento("Fornecedor", empresaId, whereFornecedoresAvulsos(empresaId, { ...filtroSp, inativos: "todos" })) : null;
 
   const incluir = {
     // COM-1.1: com "Ver só os próprios", a contagem de OS é só a das OS da pessoa (nada que revele o volume dos outros)
