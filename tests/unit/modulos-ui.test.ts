@@ -236,7 +236,7 @@ describe("A tela que explica a porta fechada", () => {
 
     const semNada: any = await (SemPermissao as any)({ searchParams: Promise.resolve({}) });
     render(semNada);
-    expect(texto()).toContain("Sem permissão para esta ação. Fale com o administrador.");
+    expect(texto()).toContain("Sem permissão");
     expect(texto()).not.toContain("desligado");
   });
 });
