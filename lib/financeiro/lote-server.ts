@@ -20,6 +20,7 @@ import { vencimentoOriginalAoTrocar } from "@/lib/financeiro/vencimento-original
 import {
   chaveDoVencimento, motivoLotePagar, motivoLoteReceber, novoVencimento, resumoLote, type AcaoLote, type ItemLote, type ParamsVencimento,
 } from "@/lib/financeiro/acoes-lote";
+import { ErroMesFechado, comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 /**
  * Ações em lote nas contas — o servidor. Um pedido = UMA transação: as elegíveis são feitas todas
@@ -111,7 +112,7 @@ export async function executarLoteReceber(p: PedidoLote): Promise<ResultadoLote>
     const quitadas: string[] = [];
     let total = 0;
 
-    for (const item of resumo.elegiveis) {
+    const umaConta = async (item: (typeof resumo.elegiveis)[number]) => {
       const c = contas.get(item.id)!;
       if (p.acao === "baixar") {
         try {
@@ -124,14 +125,14 @@ export async function executarLoteReceber(p: PedidoLote): Promise<ResultadoLote>
           feitas.push({ id: c.id, numero: c.numero, detalhe: `${formatarMoeda(r.valor)} em ${formatarData(diaCivilDeChave(p.data!)!)}` });
         } catch (e) {
           // A regra já foi conferida acima; se mesmo assim a baixa recusou, a conta sai como ignorada (sem derrubar o lote)
-          if (e instanceof ErroConta) { resumo.ignoradas.push({ ...item, motivo: e.message }); continue; }
+          if (e instanceof ErroConta) { resumo.ignoradas.push({ ...item, motivo: e.message }); return; }
           throw e;
         }
       } else if (p.acao === "emAberto") {
         // O MESMO estorno da linha ("Estornar recebimento"), para cada recebimento que vale; sem histórico de
         // recebimentos, a baixa antiga. Conta a conta, cada estorno grava o evento e reabre a medição de origem
         const alvos: (string | null)[] = c.recebimentos.length ? c.recebimentos.map((r) => r.id) : temBaixaAntiga(c) ? [null] : [];
-        if (!alvos.length) { resumo.ignoradas.push({ ...item, motivo: "Nenhum recebimento para estornar." }); continue; }
+        if (!alvos.length) { resumo.ignoradas.push({ ...item, motivo: "Nenhum recebimento para estornar." }); return; }
         let estornado = 0;
         let recusou: string | null = null;
         for (const [k, recebimentoId] of alvos.entries()) {
@@ -144,7 +145,7 @@ export async function executarLoteReceber(p: PedidoLote): Promise<ResultadoLote>
             throw e;
           }
         }
-        if (recusou) { resumo.ignoradas.push({ ...item, motivo: recusou }); continue; }
+        if (recusou) { resumo.ignoradas.push({ ...item, motivo: recusou }); return; }
         total = Math.round((total + estornado) * 100) / 100;
         feitas.push({ id: c.id, numero: c.numero, detalhe: `Estorno de ${formatarMoeda(estornado)}: volta a faltar` });
       } else if (p.acao === "vencimento" && p.vencimento!.campo === "previsao") {
@@ -168,7 +169,7 @@ export async function executarLoteReceber(p: PedidoLote): Promise<ResultadoLote>
         // O Editar da linha: com rateio, as linhas vão para o valor novo, na proporção (e os campos de sempre seguem a
         // maior); a regra pura já tirou a conta cujo rateio não fecha
         const motivo = await redistribuirRateioDaConta(tx, { empresaId: p.empresaId, contaId: c.id, novoTotal: p.valor! });
-        if (motivo) { resumo.ignoradas.push({ ...item, motivo }); continue; }
+        if (motivo) { resumo.ignoradas.push({ ...item, motivo }); return; }
         await tx.contaReceber.update({ where: { id: c.id }, data: { valor: p.valor! } });
         const texto = descreverAlteracoes({ valor: Number(c.valor) }, { valor: p.valor! });
         await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: c.id, tipo: "EDITADA", detalhe: texto + SUFIXO, usuarioId: p.usuarioId }, tx);
@@ -185,9 +186,20 @@ export async function executarLoteReceber(p: PedidoLote): Promise<ResultadoLote>
           where: { id: c.id, empresaId: p.empresaId, excluidaEm: null, status: { notIn: ["RECEBIDO", "CANCELADO", "PARCELADO", "PERDA", "RENEGOCIADO"] }, valorRecebido: 0 },
           data: { status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: p.motivo!.trim() },
         });
-        if (!virou.count) { resumo.ignoradas.push({ ...item, motivo: "Esta conta já está cancelada (ou mudou)." }); continue; }
+        if (!virou.count) { resumo.ignoradas.push({ ...item, motivo: "Esta conta já está cancelada (ou mudou)." }); return; }
         await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: c.id, tipo: "CANCELADA", detalhe: p.motivo!.trim() + SUFIXO, usuarioId: p.usuarioId }, tx);
         feitas.push({ id: c.id, numero: c.numero, detalhe: "Cancelada" });
+      }
+    };
+    // A conta de um mês fechado sai como ignorada, com o motivo, sem nada gravado; as outras seguem
+    for (const item of resumo.elegiveis) {
+      const antes = { feitas: feitas.length, quitadas: quitadas.length, total };
+      try {
+        await comMesAberto(tx, p.empresaId, { receber: { id: item.id } }, () => umaConta(item));
+      } catch (e) {
+        if (!(e instanceof ErroMesFechado)) throw e;
+        feitas.length = antes.feitas; quitadas.length = antes.quitadas; total = antes.total;
+        resumo.ignoradas.push({ ...item, motivo: e.message });
       }
     }
     return { feitas, quitadas, total, ignoradas: resumo.ignoradas.map((i) => ({ id: i.id, numero: i.numero, motivo: i.motivo! })) };
@@ -235,7 +247,7 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
       : []).map((b) => [b.id, b.nome]));
     const campo = p.vencimento?.campo ?? "vencimento";
 
-    for (const item of resumo.elegiveis) {
+    const umaConta = async (item: (typeof resumo.elegiveis)[number]) => {
       const c = contas.get(item.id)!;
       if (p.acao === "baixar") {
         const data = diaCivilDeChave(p.data!)!;
@@ -252,7 +264,7 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
         feitas.push({ id: c.id, numero: c.numero, detalhe: `${formatarMoeda(item.saldo)} em ${formatarData(data)}` });
       } else if (p.acao === "emAberto") {
         // O MESMO estorno da linha ("Estornar pagamento"), para cada pagamento que vale: fica riscado no histórico
-        if (!c.pagamentos.length) { resumo.ignoradas.push({ ...item, motivo: "Nenhum pagamento para estornar." }); continue; }
+        if (!c.pagamentos.length) { resumo.ignoradas.push({ ...item, motivo: "Nenhum pagamento para estornar." }); return; }
         let estornado = 0;
         for (const pg of c.pagamentos) {
           const r = await estornarPagamentoPagar(tx, { empresaId: p.empresaId, contaId: c.id, pagamentoId: pg.id, motivo: p.motivo!, usuarioId: p.usuarioId });
@@ -304,6 +316,17 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
         await registrarEventoCP({ empresaId: p.empresaId, contaPagarId: c.id, tipo: "EDITADA", detalhe: feitas.at(-1)?.detalhe, usuarioId: p.usuarioId }, tx);
       } else if (p.acao === "cancelar") {
         await registrarEventoCP({ empresaId: p.empresaId, contaPagarId: c.id, tipo: "CANCELADA", detalhe: p.motivo, usuarioId: p.usuarioId }, tx);
+      }
+    };
+    // A conta de um mês fechado sai como ignorada, com o motivo, sem nada gravado; as outras seguem
+    for (const item of resumo.elegiveis) {
+      const antes = { feitas: feitas.length, total };
+      try {
+        await comMesAberto(tx, p.empresaId, { pagar: { id: item.id } }, () => umaConta(item));
+      } catch (e) {
+        if (!(e instanceof ErroMesFechado)) throw e;
+        feitas.length = antes.feitas; total = antes.total;
+        resumo.ignoradas.push({ ...item, motivo: e.message });
       }
     }
     return {

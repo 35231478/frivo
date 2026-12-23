@@ -17,7 +17,8 @@ import {
   motivoSelecaoInvalida, motivoTextoDesfazer, totalRenegociacao,
 } from "@/lib/financeiro/renegociacao";
 import { avisoCompetenciaMantida, mesPorExtenso, type CompetenciaDaRenegociacao } from "@/lib/financeiro/renegociacao-competencia";
-import { diasDaCompetencia, mesesFechados } from "@/lib/financeiro/renegociacao-competencia-server";
+import { diasDaCompetencia } from "@/lib/financeiro/renegociacao-competencia-server";
+import { comMesAberto, mesesFechados } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -49,7 +50,11 @@ const dia = (v: string) => new Date(`${v}T00:00:00.000Z`);
  * originais ficam RENEGOCIADO apontando para ela. O que já foi recebido nas originais fica onde está. O saldo passa a
  * contar na competência de hoje, menos o da cobrança de um mês já fechado (renegociacao-competencia.ts).
  */
-export async function renegociar(tx: Tx, p: PedidoRenegociar) {
+export function renegociar(tx: Tx, p: PedidoRenegociar) {
+  return comMesAberto(tx, p.empresaId, { receber: { OR: [{ id: { in: p.contaIds } }, { renegociadas: { some: { id: { in: p.contaIds } } } }] } }, () => renegociarSemTrava(tx, p));
+}
+
+async function renegociarSemTrava(tx: Tx, p: PedidoRenegociar) {
   const ids = [...new Set(p.contaIds)].sort();
   if (!ids.length) throw new ErroConta(400, "Escolha pelo menos uma conta.");
   if (ids.length > MAX_RENEGOCIAR) throw new ErroConta(400, `No máximo ${MAX_RENEGOCIAR} contas por renegociação.`);
@@ -157,7 +162,11 @@ async function raizDaRenegociacao(tx: Tx, empresaId: string, contaId: string) {
  * Desfaz a renegociação: só enquanto nenhuma cobrança nova teve dinheiro, boleto, perda ou outra
  * renegociação. A conta nova (e as parcelas) é cancelada com o motivo; as originais voltam a receber.
  */
-export async function desfazerRenegociacao(tx: Tx, p: { empresaId: string; contaId: string; motivo: string; usuarioId?: string | null }) {
+export function desfazerRenegociacao(tx: Tx, p: { empresaId: string; contaId: string; motivo: string; usuarioId?: string | null }) {
+  return comMesAberto(tx, p.empresaId, { receber: { OR: [{ id: p.contaId }, { renegociadaEm: { OR: [{ id: p.contaId }, { parcelas: { some: { id: p.contaId } } }] } }] } }, () => desfazerRenegociacaoSemTrava(tx, p));
+}
+
+async function desfazerRenegociacaoSemTrava(tx: Tx, p: { empresaId: string; contaId: string; motivo: string; usuarioId?: string | null }) {
   const inv = motivoTextoDesfazer(p.motivo);
   if (inv) throw new ErroConta(400, inv);
   const motivo = p.motivo.trim().slice(0, 500);

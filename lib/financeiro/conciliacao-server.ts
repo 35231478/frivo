@@ -41,6 +41,7 @@ import {
 } from "@/lib/financeiro/conciliacao";
 import { ROTULO_FOLHA } from "@/lib/financeiro/sigilo-folha";
 import { contasDeFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
 export type Resultado<T = object> = ({ ok: true } & T) | { ok: false; status: number; erro: string; campos?: Record<string, string> };
@@ -586,6 +587,7 @@ export async function novoLancamento(p: { empresaId: string; usuarioId: string |
   const descricao = d.descricao.trim().slice(0, 300);
   return emTransacao(async (tx) => {
     const item = await linhaParaConciliar(tx, p.empresaId, p.itemId, p.usuarioId, agora);
+    await exigirMesAberto(tx, p.empresaId, [item.data]);
     const valor = reais(Math.abs(item.centavos));
     if (marca && p.marcarTipo) {
       // A etiqueta que falta, junto com a conta: se a linha já foi conciliada por outra pessoa, nada fica marcado

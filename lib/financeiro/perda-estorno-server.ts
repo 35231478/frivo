@@ -13,6 +13,7 @@ import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import {
   inicioJanelaPerdas, motivoNaoEstornar, motivoNaoMarcarPerda, motivoNaoReverterPerda, motivoTextoInvalido,
 } from "@/lib/financeiro/perda-estorno";
+import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -30,7 +31,11 @@ async function contaDaEmpresa(tx: Tx, empresaId: string, id: string) {
  * Marca a cobrança como PERDA: o saldo (valor − recebido) sai do a receber e fica registrado como
  * perdido. O que já entrou continua recebido; a nota fiscal e a medição não mudam (a medição não fica paga).
  */
-export async function marcarPerda(tx: Tx, p: { empresaId: string; contaId: string; motivo?: string | null; usuarioId?: string | null }) {
+export function marcarPerda(tx: Tx, p: { empresaId: string; contaId: string; motivo?: string | null; usuarioId?: string | null }) {
+  return comMesAberto(tx, p.empresaId, { receber: { id: p.contaId } }, () => marcarPerdaSemTrava(tx, p));
+}
+
+async function marcarPerdaSemTrava(tx: Tx, p: { empresaId: string; contaId: string; motivo?: string | null; usuarioId?: string | null }) {
   // Motivo é OPCIONAL (fica como rastro na linha do tempo quando informado).
   const c = await contaDaEmpresa(tx, p.empresaId, p.contaId);
   const m = motivoNaoMarcarPerda(c);
@@ -67,7 +72,11 @@ export interface ReversaoPerda {
  * D-13 (aprovada pelo Edione): recuperar MENOS que o perdido registra o recebimento e o resto continua como perda (a
  * conta não volta a "em aberto"); a DRE passa a mostrar só o resto na linha de perdas.
  */
-export async function reverterPerda(tx: Tx, p: ReversaoPerda) {
+export function reverterPerda(tx: Tx, p: ReversaoPerda) {
+  return comMesAberto(tx, p.empresaId, { receber: { id: p.contaId } }, () => reverterPerdaSemTrava(tx, p));
+}
+
+async function reverterPerdaSemTrava(tx: Tx, p: ReversaoPerda) {
   const c = await contaDaEmpresa(tx, p.empresaId, p.contaId);
   const m = motivoNaoReverterPerda(c);
   if (m) throw new ErroConta(409, m);
@@ -151,7 +160,11 @@ async function medicaoDaCobranca(tx: Tx, c: { medicaoId: string | null; lancamen
  * Recebimento conciliado com o extrato do banco: recusa (409, `codigo: "CONCILIADO"`); com `desfazerConciliacao`, desfaz
  * a conciliação da linha do banco na mesma transação (ela volta para as pendentes) e estorna.
  */
-export async function estornarRecebimento(tx: Tx, p: { empresaId: string; contaId: string; recebimentoId?: string | null; motivo: string; usuarioId?: string | null; lote?: boolean; desfazerConciliacao?: boolean; ofereceDesfazer?: boolean }) {
+export function estornarRecebimento(tx: Tx, p: { empresaId: string; contaId: string; recebimentoId?: string | null; motivo: string; usuarioId?: string | null; lote?: boolean; desfazerConciliacao?: boolean; ofereceDesfazer?: boolean }) {
+  return comMesAberto(tx, p.empresaId, { receber: { id: p.contaId } }, () => estornarRecebimentoSemTrava(tx, p));
+}
+
+async function estornarRecebimentoSemTrava(tx: Tx, p: { empresaId: string; contaId: string; recebimentoId?: string | null; motivo: string; usuarioId?: string | null; lote?: boolean; desfazerConciliacao?: boolean; ofereceDesfazer?: boolean }) {
   const invalido = motivoTextoInvalido(p.motivo, "o motivo do estorno");
   if (invalido) throw new ErroConta(400, invalido);
   const motivo = p.motivo.trim().slice(0, 500);

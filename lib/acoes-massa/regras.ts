@@ -23,6 +23,7 @@ import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 import { grupoDoCadastro, oCadastro } from "@/lib/auditoria/cadastro";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
+import { ErroMesFechado } from "@/lib/financeiro/mes-fechado-server";
 
 /**
  * Regras de inativar/reativar POR REGISTRO — a mesma função atende a ação individual (rotas
@@ -185,13 +186,14 @@ export async function cancelarOrcamento(id: string, ctx: ContextoItem): Promise<
   const impacto = await impactoOrcamento(id, ctx.empresaId);
   if (impacto?.bloqueio) return falha("bloqueado", impacto.bloqueio);
   // Opção A (P2): a previsão antiga (conta PREVISTO da aprovação) é cancelada junto, com motivo e evento
-  await prisma.$transaction(async (tx) => {
+  const recusa = await prisma.$transaction(async (tx) => {
     await tx.orcamento.update({ where: { id }, data: { status: "CANCELADO", lembretesAtivos: false } });
     await cancelarPrevistasDoOrcamento(tx, { id, codigo: o.codigo, empresaId: ctx.empresaId }, ctx.usuarioId);
     await reabrirRetornosDe(tx, ctx.empresaId, { orcamentoId: id });
     // Quem cancelou e quando, também em massa (a tela de Leads do site mostra isso)
     await registrarEvento({ empresaId: ctx.empresaId, orcamentoId: id, tipo: "STATUS", usuarioId: ctx.usuarioId, detalhe: "Cancelado" }, tx);
-  });
+  }).then(() => null, (e) => { if (e instanceof ErroMesFechado) return e.message; throw e; });
+  if (recusa) return falha("bloqueado", recusa);
   // A vistoria que pediu este orçamento volta à fila "Orçamento a fazer"
   await semDerrubarPendencia(() => reabrirPendenciasDoOrcamento(ctx.empresaId, { id, codigo: o.codigo }, ctx.usuarioId));
   // Frivo IA, Fase 3: os documentos do "Elaborar com a IA" saem da Anthropic (no Frivo ficam, como os anexos)

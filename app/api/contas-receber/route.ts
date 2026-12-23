@@ -13,6 +13,8 @@ import { ErroRateio, conferirRateio, gravarRateio, rateioSchema, type RateioConf
 import { criarRepeticao, motivoRepeticao, regraDaEntrada, repeticaoSchema } from "@/lib/financeiro/recorrencia-receber-server";
 import { criarReceita, dadosDaReceita, DETALHE_LANCAMENTO_MANUAL, type EntradaReceita } from "@/lib/financeiro/nova-receita-server";
 import { conferirRetencaoAvulsa, retencaoAvulsaSchema, type CamposRetencaoAvulsa } from "@/lib/financeiro/retencao-avulsa";
+import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
+import { exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 const schema = z.object({
   clienteId: z.string().min(1, "Cliente é obrigatório"),
@@ -50,6 +52,10 @@ const schema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  return comRecusaDaConta(() => lancar(req));
+}
+
+async function lancar(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "contasReceber");
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user.empresaId;
@@ -154,6 +160,7 @@ export async function POST(req: NextRequest) {
   if (!parcelado) {
     // Com rateio: a conta e as linhas na MESMA transação
     const conta = await prisma.$transaction(async (tx) => {
+      await exigirMesAberto(tx, empresaId, [dados.dataCompetencia ?? dados.dataVencimento]);
       const c = await tx.contaReceber.create({ data: dados });
       await gravarRateio(tx, { empresaId, contaId: c.id, linhas: rateio!.linhas });
       await registrarEventoCR({ empresaId, contaReceberId: c.id, tipo: "CRIADA", detalhe: DETALHE_LANCAMENTO_MANUAL, usuarioId: guard.session.user.id }, tx);
@@ -165,6 +172,7 @@ export async function POST(req: NextRequest) {
   // gravado no lançamento antes de parcelar, e cada parcela recebe o dela (parcelarConta)
   try {
     const r = await prisma.$transaction(async (tx) => {
+      await exigirMesAberto(tx, empresaId, [dados.dataCompetencia ?? dados.dataVencimento]);
       const conta = await tx.contaReceber.create({ data: dados });
       if (rateio) await gravarRateio(tx, { empresaId, contaId: conta.id, linhas: rateio.linhas });
       await registrarEventoCR({ empresaId, contaReceberId: conta.id, tipo: "CRIADA", detalhe: DETALHE_LANCAMENTO_MANUAL, usuarioId: guard.session.user.id }, tx);

@@ -692,6 +692,7 @@ model Empresa {
   agendamentosRelatorio AgendamentoRelatorio[]
   relatorioEnvios RelatorioEnvio[]
   pacotesContador PacoteContadorEnvio[]
+  financeiroFechamentos FinanceiroFechamento[]
   relatoriosPersonalizados RelatorioPersonalizado[]
   /// T5 (leva de campo 05/12): equipamentos desvinculados de OS com o que foi apagado (recuperável)
   osEquipamentosRemovidos OsEquipamentoRemovido[]
@@ -1463,6 +1464,7 @@ model Usuario {
   conversaSetores      ConversaSetorAtendente[]
 
   folhaLancamentosCriados FolhaLancamento[] @relation("FolhaLancamentoCriadoPor")
+  financeiroFechamentos FinanceiroFechamento[] @relation("FinanceiroFechamentoUsuario")
 
   /// Atendimento WhatsApp (Fase 1)
   whatsappContasCriadas       WhatsappConta[]    @relation("WhatsappContaCriadaPor")
@@ -12749,6 +12751,29 @@ model PacoteContadorEnvio {
 
   @@index([empresaId, criadoEm])
   @@map("pacotes_contador_envios")
+}
+
+/// Fechamento do mês à mão: quem fechou e quem reabriu cada mês do financeiro (lib/financeiro/mes-fechado). Uma linha
+/// por ato, nunca alterada: o mês está fechado quando o ato mais recente é FECHAR
+/// (prisma/sql/2027-07-06_fechamento_do_mes.sql)
+model FinanceiroFechamento {
+  id          String   @id @default(cuid())
+  empresaId   String   @map("empresa_id")
+  /// "AAAA-MM"
+  competencia String   @db.VarChar(7)
+  /// FECHAR | REABRIR
+  acao        String
+  motivo      String?
+  usuarioId   String?  @map("usuario_id")
+  /// O nome fica gravado: apagar o usuário não apaga o registro
+  usuarioNome String   @map("usuario_nome")
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  usuario Usuario? @relation("FinanceiroFechamentoUsuario", fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId, competencia, criadoEm])
+  @@map("financeiro_fechamentos")
 }
 
 /// NF-e de produto (PR3): a nota de venda, remessa ou devolução de PRODUTO (modelo 55), emitida pelo PlugNotas (só o

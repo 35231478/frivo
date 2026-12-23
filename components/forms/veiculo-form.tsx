@@ -224,6 +224,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
       const criadas = Number(salvo?.despesas?.criadas ?? 0);
       const contas = criadas === 1 ? " Conta a pagar gerada." : criadas > 1 ? ` ${criadas} contas a pagar geradas.` : "";
       toast((isEditing ? "Veículo salvo." : "Veículo cadastrado.") + contas);
+      // A despesa do documento num mês fechado não foi lançada: o motivo fica na tela
+      if (salvo?.despesas?.aviso) toast(salvo.despesas.aviso, "erro");
       // No painel sobre a lista (como no Field), volta à lista como estava; fora dele, à lista
       if (painel) painel.fechar(); else router.push("/veiculos");
       router.refresh();

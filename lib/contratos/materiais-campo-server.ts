@@ -17,7 +17,7 @@ import { proximoNumero } from "@/lib/numeracao-server";
 import { vencimentoAvulso } from "@/lib/faturamento/fatura";
 import { partesBR } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/aceite";
-import { gerarContaReceberDaMedicao } from "@/lib/financeiro-server";
+import { cobrarMedicaoNaTransacao, ErroCobrancaMedicao } from "@/lib/financeiro-server";
 import { travaFaturarOs } from "@/lib/pedido-cliente/server";
 import {
   cobraAParte, ehModoMateriaisCampo, linhaDoMaterial, MSG_FATURAR_MATERIAIS_SEM_MODO, MSG_MATERIAIS_A_CONFERIR,
@@ -156,10 +156,11 @@ export async function faturarMateriaisDaOs(p: { empresaId: string; usuarioId: st
       select: { id: true, numero: true },
     });
     await tx.osHistorico.create({ data: { ordemServicoId: os.id, usuarioId: p.usuarioId, acao: "Materiais de campo faturados", detalhes: `Fatura ${criada.numero}: ${materiais.length} ${materiais.length === 1 ? "material" : "materiais"}` } });
+    await cobrarMedicaoNaTransacao(tx, criada.id);
     return criada;
-  }, { timeout: 20_000 });
+  }, { timeout: 20_000 }).catch((e) => { if (e instanceof ErroCobrancaMedicao) return { recusa: e.message }; throw e; });
   if (!r) return { tipo: "bloqueado", erro: "Um destes materiais acabou de entrar em outra fatura. Atualize a OS." };
-  await gerarContaReceberDaMedicao(r.id);
+  if ("recusa" in r) return { tipo: "bloqueado", erro: r.recusa };
   return { tipo: "criada", fatura: r, total, itens: materiais.length };
 }
 

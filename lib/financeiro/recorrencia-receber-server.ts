@@ -21,6 +21,7 @@ import { UNIDADES, motivoRegraComFim, ocorrenciasDaRegra, type RegraComFim } fro
 import { distribuirRateio, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { ocorrenciaEmAberto } from "@/lib/financeiro/conta-receber-gestao";
 import { camposDoPrincipal, gravarRateio, lerRateio } from "@/lib/financeiro/rateio-receber-server";
+import { comMesAberto, exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -87,6 +88,8 @@ export async function criarRepeticao(tx: Prisma.TransactionClient, p: {
 }) {
   const { empresaId, regra, dados } = p;
   const rateio = p.rateio && temRateio(p.rateio) ? p.rateio : null;
+  const ocorrencias = ocorrenciasDaRegra(regra);
+  await exigirMesAberto(tx, empresaId, ocorrencias.map((o) => o.competencia));
   const recorrencia = await tx.contaReceberRecorrencia.create({
     data: {
       empresaId, clienteId: dados.clienteId, descricao: dados.descricao, valor: dados.valor,
@@ -98,7 +101,6 @@ export async function criarRepeticao(tx: Prisma.TransactionClient, p: {
       ocorrencias: regra.ocorrencias, criadoPorId: p.usuarioId,
     },
   });
-  const ocorrencias = ocorrenciasDaRegra(regra);
   const numeros = await reservarNumeros(tx, empresaId, "conta_receber", ocorrencias.length);
   const contas = await tx.contaReceber.createManyAndReturn({
     data: ocorrencias.map((o, i) => ({
@@ -198,7 +200,14 @@ export const textoDasMudancas = (m: MudancasDaOcorrencia) =>
  * Leva as mudanças para as próximas em aberto da regra, e para a própria regra (que passa a valer daqui em diante).
  * Na transação de quem chama. Devolve as contas alteradas.
  */
-export async function aplicarNasProximas(tx: Prisma.TransactionClient, p: {
+export function aplicarNasProximas(tx: Prisma.TransactionClient, p: {
+  empresaId: string; usuarioId: string | null; origem: { numero: string; recorrenciaId: string; recorrenciaNumero: number };
+  mudancas: MudancasDaOcorrencia;
+}) {
+  return comMesAberto(tx, p.empresaId, { receber: { recorrenciaId: p.origem.recorrenciaId } }, () => aplicarNasProximasSemTrava(tx, p));
+}
+
+async function aplicarNasProximasSemTrava(tx: Prisma.TransactionClient, p: {
   empresaId: string; usuarioId: string | null; origem: { numero: string; recorrenciaId: string; recorrenciaNumero: number };
   mudancas: MudancasDaOcorrencia;
 }) {
@@ -243,7 +252,13 @@ export async function aplicarNasProximas(tx: Prisma.TransactionClient, p: {
 }
 
 /** Cancela as próximas em aberto da regra, com o mesmo motivo. Devolve quantas. */
-export async function cancelarProximas(tx: Prisma.TransactionClient, p: {
+export function cancelarProximas(tx: Prisma.TransactionClient, p: {
+  empresaId: string; usuarioId: string | null; origem: { numero: string; recorrenciaId: string; recorrenciaNumero: number }; motivo: string;
+}) {
+  return comMesAberto(tx, p.empresaId, { receber: { recorrenciaId: p.origem.recorrenciaId } }, () => cancelarProximasSemTrava(tx, p));
+}
+
+async function cancelarProximasSemTrava(tx: Prisma.TransactionClient, p: {
   empresaId: string; usuarioId: string | null; origem: { numero: string; recorrenciaId: string; recorrenciaNumero: number }; motivo: string;
 }) {
   const proximas = await proximasEmAberto(tx, { empresaId: p.empresaId, recorrenciaId: p.origem.recorrenciaId, depoisDe: p.origem.recorrenciaNumero });

@@ -27,6 +27,8 @@ import { conferirRateioDespesa, gravarRateioPagar, lerRateioPagar } from "@/lib/
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
 import { descreverAlteracoes, type AlteracaoConta } from "@/lib/financeiro/conta-receber-gestao";
 import { recusaFolha, recusaVirarFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
+import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 /**
  * O corpo da edição + o rateio (P3): uma lista troca as linhas; null tira o rateio (a categoria e o centro de custo
@@ -59,6 +61,10 @@ export async function GET(_: NextRequest, { params }: Params) {
 }
 
 export async function PUT(req: NextRequest, { params }: Params) {
+  return comRecusaDaConta(() => editar(req, { params }));
+}
+
+async function editar(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
@@ -199,6 +205,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
         ...(d.dataVencimento !== undefined && { dataVencimento: d.dataVencimento ? new Date(d.dataVencimento) : null }),
       });
     } catch (e) {
+      if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
       if (e instanceof ErroRecorrencia) return NextResponse.json({ erro: e.message }, { status: e.status });
       throw e;
     }
@@ -206,7 +213,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const valorEVencimentoAqui = !alcance;
 
   // A conta e as linhas do rateio na MESMA transação
-  await prisma.$transaction(async (tx) => {
+  await prisma.$transaction((tx) => comMesAberto(tx, empresaId, { pagar: { id } }, async () => {
     await tx.contaPagar.update({
       where: { id },
       data: {
@@ -242,7 +249,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       empresaId, contaPagarId: id, tipo: "EDITADA", usuarioId: guard.session.user.id ?? null,
       detalhe: oQueMudou(existente, d, { valorEVencimentoAqui, categoriaId: categoria.categoriaId, centroCustoId: centro.centroCustoId, contaBancariaId: contaPagamento.contaBancariaId }),
     }, tx);
-  });
+  }));
   if (obra.projetoId !== undefined) await registrarContaNaObra(empresaId, { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" }, existente.projetoId, obra.projetoId, { numero: existente.numero, descricao: d.descricao ?? existente.descricao, valorTotal: d.valorTotal ?? existente.valorTotal });
   const conta = await recalcularContaPagar(id);
   return NextResponse.json(alcance ? { ...conta, ...alcance } : conta);
@@ -271,14 +278,14 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const lido = lerMotivoCancelamento(await req.json().catch(() => null));
   if (lido.erro !== undefined) return NextResponse.json({ erro: lido.erro, campo: "motivo" }, { status: 400 });
   try {
-    await prisma.$transaction(async (tx) => {
+    await prisma.$transaction((tx) => comMesAberto(tx, empresaId, { pagar: { id } }, async () => {
       // Pagamento conciliado com o extrato do banco: não cancela sem desfazer a conciliação (lib/financeiro/conciliacao-guarda)
       await exigirSemConciliacao(tx, { empresaId, alvo: { contasPagar: [id] }, acao: "cancelar" });
       // Outra aba pode ter informado um pagamento desde a leitura: o banco confere de novo na hora de gravar
       const { count } = await tx.contaPagar.updateMany({ where: { id, empresaId, ...CANCELAVEL }, data: { status: "CANCELADO", motivoCancelamento: lido.motivo } });
       if (!count) throw new ErroConta(409, motivoNaoCancelarContaPagar(await tx.contaPagar.findUniqueOrThrow({ where: { id } })) ?? "A conta mudou. Atualize a tela e tente de novo.");
       await tx.contaPagarEvento.create({ data: { empresaId, contaPagarId: id, tipo: "CANCELADA", detalhe: lido.motivo || null, usuarioId: guard.session.user.id ?? null } });
-    });
+    }));
   } catch (e) {
     if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     throw e;

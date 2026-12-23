@@ -21,6 +21,7 @@ import { estornarRecebimento } from "@/lib/financeiro/perda-estorno-server";
 import { motivoNaoExcluir } from "@/lib/financeiro/conta-receber-gestao";
 import { excluirContaReceber } from "@/lib/financeiro/conta-receber-server";
 import { ehRenegociacao } from "@/lib/financeiro/renegociacao-server";
+import { recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
 
@@ -128,7 +129,11 @@ interface DadosLinhaReceita {
  * não existe e cria pelo caminho da Nova receita (criarReceita). Com data do recebimento, registra o recebimento
  * TOTAL pela função do "Informar recebimento" da linha, na mesma transação. Não envia o e-mail de confirmação.
  */
-export async function gravarReceita(l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, usuarioId: string | null, arquivo?: string, marcar?: MarcarSemCampo | null) {
+export function gravarReceita(l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, usuarioId: string | null, arquivo?: string, marcar?: MarcarSemCampo | null) {
+  return recusaComo((m) => new ErroLinha(m), () => gravarReceitaSemTrava(l, dados, empresaId, usuarioId, arquivo, marcar));
+}
+
+async function gravarReceitaSemTrava(l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, usuarioId: string | null, arquivo?: string, marcar?: MarcarSemCampo | null) {
   const d = dados as unknown as DadosLinhaReceita;
   // Cadastro único, fase 2: quem é só Fornecedor ganha a etiqueta Cliente (com a linha no Histórico) antes da receita
   if (d.clienteId.startsWith(PREFIXO_SO_FORNECEDOR)) {

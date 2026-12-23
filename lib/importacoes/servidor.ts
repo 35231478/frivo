@@ -31,6 +31,7 @@ import {
   ABAS_FILA, MAX_ARQUIVOS_POR_ENVIO, MAX_LOTE, TAMANHO_MAX_DOCUMENTO, dadosIniciais, motivoNaoLancar, regraQueCasa,
   situacaoDaAba, tituloDoDocumento, type AbaFila, type DadosLancamento, type OrigemFila, type RegraFila, type SituacaoFila,
 } from "@/lib/importacoes/fila";
+import { recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 export class ErroFila extends Error {
   constructor(msg: string, public status = 400) { super(msg); }
@@ -291,7 +292,11 @@ export interface ResultadoLancar { id: string; ok: boolean; contaId?: string; nu
  * está Pendente e o que falta valor, vencimento ou descrição. Fornecedor fora da transação (a chave única recusada lá
  * dentro desfaria tudo); a linha é "pega" e a conta nasce na mesma transação.
  */
-export async function lancarDocumento(empresaId: string, usuarioId: string | null, id: string, ajuste: Partial<DadosLancamento> = {}): Promise<ResultadoLancar> {
+export function lancarDocumento(empresaId: string, usuarioId: string | null, id: string, ajuste: Partial<DadosLancamento> = {}): Promise<ResultadoLancar> {
+  return recusaComo((m) => new ErroFila(m, 409), () => lancarDocumentoSemTrava(empresaId, usuarioId, id, ajuste));
+}
+
+async function lancarDocumentoSemTrava(empresaId: string, usuarioId: string | null, id: string, ajuste: Partial<DadosLancamento> = {}): Promise<ResultadoLancar> {
   const det = await detalheDoDocumento(empresaId, id);
   if (!det) throw new ErroFila("Documento não encontrado.", 404);
   const dados: DadosLancamento = {

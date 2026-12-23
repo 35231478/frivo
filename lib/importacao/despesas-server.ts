@@ -21,6 +21,7 @@ import { estornarPagamentoPagar, registrarPagamentoPagar } from "@/lib/financeir
 import { motivoSemConta } from "@/lib/financeiro/conta-obrigatoria";
 import { motivoNaoCancelarContaPagar } from "@/lib/cadastros/regras-arquivar";
 import { registrarEventoCP } from "@/lib/financeiro/conta-pagar-evento-server";
+import { comMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
 
@@ -124,7 +125,11 @@ interface DadosLinhaDespesa {
  * não existe e cria pelo caminho da Nova despesa (criarDespesa). Com data do pagamento, registra o pagamento TOTAL
  * pela função do "Informar pagamento" da linha, na mesma transação.
  */
-export async function gravarDespesa(_l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, usuarioId: string | null, marcar?: MarcarSemCampo | null) {
+export function gravarDespesa(_l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, usuarioId: string | null, marcar?: MarcarSemCampo | null) {
+  return recusaComo((m) => new ErroLinha(m), () => gravarDespesaSemTrava(_l, dados, empresaId, usuarioId, marcar));
+}
+
+async function gravarDespesaSemTrava(_l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string, usuarioId: string | null, marcar?: MarcarSemCampo | null) {
   const d = dados as unknown as DadosLinhaDespesa;
   // Cadastro único, fase 2: quem é só Cliente ganha a etiqueta Fornecedor (com a linha no Histórico) antes da despesa
   if (d.fornecedorId?.startsWith(PREFIXO_CADASTRO_CLIENTE)) {
@@ -184,7 +189,11 @@ export const pagamentoDaImportacao = (loteEm: Date): Prisma.PagamentoContaPagarW
  * totais; o registro e o histórico ficam). Conta lançada não se apaga. Algo fora do lugar → erro, e o desfazer
  * inteiro volta atrás.
  */
-export async function excluirDespesaImportada(tx: Tx, p: { empresaId: string; contaId: string; loteEm: Date; usuarioId: string | null }) {
+export function excluirDespesaImportada(tx: Tx, p: { empresaId: string; contaId: string; loteEm: Date; usuarioId: string | null }) {
+  return comMesAberto(tx, p.empresaId, { pagar: { id: p.contaId } }, () => excluirDespesaImportadaSemTrava(tx, p));
+}
+
+async function excluirDespesaImportadaSemTrava(tx: Tx, p: { empresaId: string; contaId: string; loteEm: Date; usuarioId: string | null }) {
   const pgs = await tx.pagamentoContaPagar.findMany({
     where: { contaPagarId: p.contaId, contaPagar: { empresaId: p.empresaId }, estornadoEm: null, ...pagamentoDaImportacao(p.loteEm) }, select: { id: true },
   });

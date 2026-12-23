@@ -258,7 +258,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         await acertarVendaDaFatura(tx, { empresaId, usuarioId: session.user!.id }, id);
         await trilha(`Cancelou a ${rotuloMedicao(medicao)}`, [`Situação anterior: ${LABELS_STATUS_MEDICAO[agora.status] ?? agora.status}`], tx);
         return null;
-      }, { timeout: 20_000 });
+      }, { timeout: 20_000 }).catch((e) => { if (e instanceof ErroConta) return { erro: e.message }; throw e; });
       if (recusa) return NextResponse.json(recusa, { status: 409 });
       return NextResponse.json({ ok: true, status: "CANCELADA" });
     }

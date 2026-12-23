@@ -14,7 +14,7 @@
  */
 
 import { prisma } from "@/lib/prisma";
-import { gerarContaReceberDaMedicao } from "@/lib/financeiro-server";
+import { ErroCobrancaMedicao, cobrarMedicaoNaTransacao, gerarContaReceberDaMedicao } from "@/lib/financeiro-server";
 import { ErroConta, parcelarConta } from "@/lib/financeiro/parcelas-server";
 import { dividirEmParcelas, MAX_PARCELAS } from "@/lib/financeiro/parcelas";
 import { faturamentoDaOrigem, itensFaturaveisDaOs, travarOrigens } from "@/lib/faturamento-os";
@@ -70,6 +70,15 @@ interface Origem {
 }
 
 async function criarFatura(o: Origem): Promise<ResultadoFaturar> {
+  try {
+    return await criarFaturaComConta(o);
+  } catch (e) {
+    if (e instanceof ErroCobrancaMedicao) return { tipo: "bloqueado", erro: e.message };
+    throw e;
+  }
+}
+
+async function criarFaturaComConta(o: Origem): Promise<ResultadoFaturar> {
   const agora = partesBR();
   const r = await prisma.$transaction(async (tx) => {
     await travarOrigens(tx, { osIds: o.origem.osId ? [o.origem.osId] : [], orcamentoIds: o.origem.orcamentoId ? [o.origem.orcamentoId] : [] });
@@ -121,6 +130,8 @@ async function criarFatura(o: Origem): Promise<ResultadoFaturar> {
     const saldoRestante = Math.round((fat.saldo - fatura.valorLiquido) * 100) / 100;
     await o.registrar(tx, criada.numero, `Fatura ${numeroFatura(criada.numero)}${ehParcial ? ` (${rotuloParcial(percentual)})` : ""}`);
     // QA-38: o produto vendido sem OS sai do estoque agora (o da OS sai no consumo dela)
+    // A conta nasce junto: recusada (mês fechado), a fatura também não fica
+    await cobrarMedicaoNaTransacao(tx, criada.id);
     const avisos = await acertarVendaDaFatura(tx, { empresaId: o.empresaId, usuarioId: o.usuarioId }, criada.id);
     return {
       tipo: "criada" as const, fatura: criada, ...(avisos.length ? { avisoEstoque: avisos.join(" ") } : {}),

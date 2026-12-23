@@ -23,6 +23,7 @@ import { criarDespesa } from "@/lib/financeiro/nova-despesa-server";
 import { dadosDaConta, geraSozinha, janelaDuplicidade, motivoNaoGerar, pareceMesmaConta } from "@/lib/notas-recebidas/conta";
 import { ErroRecebidas } from "@/lib/notas-recebidas/servidor";
 import { condicoesDaFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -150,7 +151,11 @@ export interface ResultadoGerar { contaId: string; numero: string; fornecedorCri
  * Gera a conta a pagar da nota. `usuarioId` null = a rotina (sozinha). Recusa nota cancelada ou que já tem conta. A
  * nota é "pega" (A informar → Importada) na mesma transação que cria a conta: ou as duas coisas, ou nenhuma.
  */
-export async function gerarConta(empresaId: string, notaId: string, usuarioId: string | null, marcar?: MarcarSemCampo | null): Promise<ResultadoGerar> {
+export function gerarConta(empresaId: string, notaId: string, usuarioId: string | null, marcar?: MarcarSemCampo | null): Promise<ResultadoGerar> {
+  return recusaComo((m) => new ErroRecebidas(m, 409), () => gerarContaSemTrava(empresaId, notaId, usuarioId, marcar));
+}
+
+async function gerarContaSemTrava(empresaId: string, notaId: string, usuarioId: string | null, marcar?: MarcarSemCampo | null): Promise<ResultadoGerar> {
   await soltarContaCancelada(prisma, empresaId, notaId);
   const n = await notaDaEmpresa(prisma, empresaId, notaId);
   if (n.tipo !== "NFSE") throw new ErroRecebidas("Por enquanto só a NFS-e gera a conta por aqui.", 409);
