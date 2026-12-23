@@ -12,6 +12,7 @@
  *    mais do que está em aberto é recusado: o crédito com o fornecedor vai no Financeiro.
  */
 import type { Prisma } from "@prisma/client";
+import { JANELA_DINHEIRO_MS, msgRepetida } from "@/lib/ao-mesmo-tempo/repetida";
 import { prisma } from "@/lib/prisma";
 import { movimentar, ErroEstoque } from "@/lib/estoque/servidor";
 import { bloqueiaSaidaSemEstoque } from "@/lib/estoque/bloqueio";
@@ -26,7 +27,7 @@ export { recebidoDoItem };
 import { formatarMoeda } from "@/lib/utils";
 
 type Tx = Prisma.TransactionClient;
-export class ErroRecebimento extends Error { constructor(readonly status: number, msg: string) { super(msg); } }
+export class ErroRecebimento extends Error { constructor(readonly status: number, msg: string, readonly repetida = false) { super(msg); } }
 
 const quatro = (n: number) => Math.round(n * 10_000) / 10_000;
 const qtd = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
@@ -54,7 +55,7 @@ export interface ResultadoRecebimento {
   avisos: string[];
 }
 
-export async function receberPedido(p: { empresaId: string; usuarioId: string; pedidoId: string; corpo: CorpoRecebimento }): Promise<ResultadoRecebimento> {
+export async function receberPedido(p: { empresaId: string; usuarioId: string; pedidoId: string; corpo: CorpoRecebimento; confirmarRepetida?: boolean }): Promise<ResultadoRecebimento> {
   const { empresaId, usuarioId, pedidoId, corpo } = p;
   const [temFinanceiro, temEstoque] = await Promise.all([temModulo(empresaId, "financeiro"), temModulo(empresaId, "estoque")]);
   return prisma.$transaction(async (tx) => {
@@ -86,6 +87,18 @@ export async function receberPedido(p: { empresaId: string; usuarioId: string; p
       if (!it.produtoId) throw new ErroRecebimento(400, `${it.descricao}: escolha o produto do item (Editar) para dar entrada no estoque.`);
       const falta = quatro(Number(it.quantidade) - recebidoDoItem(it));
       if (i.quantidade > falta + 1e-6) throw new ErroRecebimento(400, `${it.descricao}: falta receber ${qtd(Math.max(0, falta))} ${it.unidade}; informado ${qtd(i.quantidade)}.`);
+    }
+
+    if (!p.confirmarRepetida) {
+      const ultimo = await tx.pedidoCompraRecebimento.findFirst({
+        where: { empresaId, pedidoId, criadoEm: { gte: new Date(Date.now() - JANELA_DINHEIRO_MS) } }, orderBy: { criadoEm: "desc" },
+        select: { criadoEm: true, usuarioId: true, itens: { select: { pedidoItemId: true, quantidade: true, quantidadeDevolvida: true } } },
+      });
+      const chegou = new Map(ultimo?.itens.filter((i) => !Number(i.quantidadeDevolvida)).map((i) => [i.pedidoItemId, quatro(Number(i.quantidade))]));
+      if (ultimo && chegou.size === pedidos.length && pedidos.every((i) => chegou.get(i.pedidoItemId) === quatro(i.quantidade))) {
+        const quem = ultimo.usuarioId ? await tx.usuario.findUnique({ where: { id: ultimo.usuarioId }, select: { nome: true } }) : null;
+        throw new ErroRecebimento(409, msgRepetida(`Recebimento igual do pedido ${pedido.numero}`, quem?.nome, ultimo.criadoEm), true);
+      }
     }
 
     const valorProdutosBruto = pedidos.reduce((s, i) => s + i.quantidade * i.valorUnitario, 0);
