@@ -42,12 +42,12 @@ export interface MontadoViewProps {
 /** O valor de uma célula como a tela mostra */
 export function textoDaCelula(v: string | number | null, tipo: ColunaMontada["tipo"]): string {
   if (v === null || v === "") return "";
-  if (typeof v === "string") return tipo === "data" ? dataCurta(v) : /^\d{4}-\d{2}$/.test(v) ? mesCurto(v) : v;
+  if (typeof v === "string") return tipo === "data" ? dataCurta(v) : tipo === "mes" ? mesCurto(v) : v;
   if (tipo === "percentual") return `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
   if (tipo === "numero") return v.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
   return valorSemMoeda(v);
 }
-const ehTexto = (c: ColunaMontada) => c.tipo === "texto" || c.tipo === "data";
+const ehTexto = (c: ColunaMontada) => c.tipo === "texto" || c.tipo === "data" || c.tipo === "mes";
 const todasAsChaves = (linhas: readonly LinhaMontada[]): string[] => linhas.flatMap((l) => (l.filhas ? [l.chave, ...todasAsChaves(l.filhas)] : []));
 const celula = "px-3 py-2 border-l border-surface-border whitespace-nowrap";
 

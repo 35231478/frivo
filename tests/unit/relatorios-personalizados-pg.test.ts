@@ -37,7 +37,7 @@ describe("regras do relatório personalizado", () => {
     const q = "?ano=2026&centro=c1&pagina=2&formato=xlsx";
     expect(urlParaSalvar(DRE, q, true)).toBe(`${DRE}?centro=c1`);
     expect(urlParaSalvar(DRE, q, false)).toBe(`${DRE}?ano=2026&centro=c1`);
-    expect(urlParaSalvar("/financeiro/relatorios/baixas", "?periodo=mes&mes=2026-11&lado=pagar", true)).toBe("/financeiro/relatorios/baixas?lado=pagar");
+    expect(urlParaSalvar("/financeiro/relatorios/baixas", "?periodo=mes&mes=2026-11&lado=pagar", true)).toBe("/financeiro/relatorios/baixas?periodo=mes&lado=pagar");
     expect(urlParaSalvar("/financeiro/relatorios/margem", "", true)).toBe("/financeiro/relatorios/margem");
   });
 

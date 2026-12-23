@@ -3,7 +3,7 @@
  * e somar. Regras puras; a busca fica em fontes-server.ts. Os números são os mesmos dos relatórios que já existem: a
  * venda é a receita da DRE, a compra é a nota lançada, a parcela é a da Relação de contas e o caixa é o Extrato.
  */
-import type { Campo } from "@/lib/relatorios/montador";
+import type { Campo, Receita, Registro } from "@/lib/relatorios/montador";
 
 export const FONTES = ["vendas", "itens-venda", "compras", "itens-compra", "lancamentos", "caixa"] as const;
 export type Fonte = (typeof FONTES)[number];
@@ -109,11 +109,27 @@ export const CAMPOS: Record<Fonte, Campo[]> = {
     texto("categoria", "Categoria", { vazio: "Sem categoria", filtro: true, largura: 24 }),
     texto("centro", "Centro de custo", { vazio: "Sem centro de custo", filtro: true, largura: 20 }),
     texto("conta", "Conta", { vazio: "Sem conta informada", filtro: true, largura: 18 }),
-    { id: "lancamentos", titulo: "Lançamentos", papel: "medida", tipo: "numero", conta: { soma: "" } },
+    { id: "lancamentos", titulo: "Lançamentos", papel: "medida", tipo: "numero", conta: { distintos: "lancamento" } },
     soma("entradas", "Entradas", undefined, "saidas"), soma("saidas", "Saídas"), soma("valor", "Valor"),
     { id: "saldo", titulo: "Saldo", papel: "medida", tipo: "valor", conta: { doRegistro: "saldo" }, ajuda: "O saldo das contas depois do lançamento. O vencido em aberto não muda o saldo." },
   ],
 };
+/**
+ * O caixa sem agrupar por categoria nem centro: as partes do rateio voltam a ser um lançamento só, com os nomes juntos
+ * ("Material, Escritório"), como no Extrato. Com uma pílula marcada, a linha soma só a parte que passou.
+ */
+export function juntarCaixa(registros: readonly Registro[], receita: Pick<Receita, "linhas" | "colunaPor">): Registro[] {
+  if ([...receita.linhas, receita.colunaPor].some((c) => c === "categoria" || c === "centro")) return [...registros];
+  const juntos = new Map<string, Registro>();
+  const nomes = (a: unknown, b: unknown) => [...new Set([a, b].flatMap((x) => (x ? String(x).split(", ") : [])))].join(", ") || null;
+  for (const r of registros) {
+    const id = r.ids?.lancamento ?? r.chave, ja = juntos.get(id);
+    if (!ja) { juntos.set(id, r); continue; }
+    const soma = (k: string) => (Math.round(Number(ja.v[k] ?? 0) * 100) + Math.round(Number(r.v[k] ?? 0) * 100)) / 100;
+    juntos.set(id, { ...ja, v: { ...ja.v, categoria: nomes(ja.v.categoria, r.v.categoria), centro: nomes(ja.v.centro, r.v.centro), entradas: soma("entradas"), saidas: soma("saidas"), valor: soma("valor") } });
+  }
+  return [...juntos.values()];
+}
 /** Os campos com o custo de compra: só para quem vê custo */
 export const CAMPOS_DE_CUSTO = ["custoMedio", "custo"];
 export const camposDaFonte = (fonte: Fonte, comCusto: boolean): Campo[] => (comCusto ? CAMPOS[fonte] : CAMPOS[fonte].filter((c) => !CAMPOS_DE_CUSTO.includes(c.id)));

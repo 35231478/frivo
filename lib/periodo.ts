@@ -166,9 +166,11 @@ export function lerPeriodo(sp: ParamsUrl, agora = new Date(), o: { permitirTodos
   };
   if (atalho === "7d" || atalho === "30d" || atalho === "12m") return ultimos(atalho, refUrl ?? hoje);
   const mesUrl = RE_MES.test(um(sp.mes)) ? um(sp.mes) : null;
-  if (!mesUrl && o.padrao === "todos") return todos();
-  if (!mesUrl && o.padrao === "criadas") return criadas();
-  if (!mesUrl && o.padrao === "7d") return ultimos("7d", hoje);
+  // "periodo=mes", sem o mês, é o mês de hoje também na tela que abre em outro período (o relatório salvo com "período atual")
+  const semMes = !mesUrl && atalho !== "mes";
+  if (semMes && o.padrao === "todos") return todos();
+  if (semMes && o.padrao === "criadas") return criadas();
+  if (semMes && o.padrao === "7d") return ultimos("7d", hoje);
   const mes = mesUrl ?? mesAtual(agora);
   const [ano, m] = mes.split("-").map(Number);
   const ultimo = new Date(Date.UTC(ano, m, 0)).getUTCDate();
