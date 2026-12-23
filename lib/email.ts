@@ -1,13 +1,14 @@
 import { modeloAtual } from "@/lib/relatorio-envio/modelo";
 import { Resend } from "resend";
 import { descricaoParaCobranca, saldoDaConta } from "@/lib/financeiro/parcelas";
+import { aPagarDaFatura } from "@/lib/financeiro/retencoes";
 import { serieDaConta } from "@/lib/financeiro/serie";
 import { numeroDoOrcamentoParaOCliente } from "@/lib/orcamentos/proposta";
 import { TipoContato, TipoComunicacao, CanalComunicacao } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
 import { emailContatoPrincipal } from "@/lib/cliente/cobranca-destino";
-import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, textoPrazo, blocoPixDoBoleto, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
+import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, quadroDeValores, textoPrazo, blocoPixDoBoleto, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
 import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
 import { formatarCpfCnpj, formatarMoeda, formatarData, nomeMes } from "@/lib/utils";
 import { valoresDoRecibo } from "@/lib/financeiro/recibo";
@@ -63,6 +64,8 @@ export async function enviarEmail(empresaId: string, p: {
   para: string | string[];
   cc?: string[];
   variaveis: Record<string, string>;
+  /** Linhas de valor depois do texto (rótulo e valor; a última em destaque). Saem também no modelo que a empresa editou */
+  valores?: { rotulo: string; valor: string }[];
   referenciaId?: string;
   referenciaTipo?: string;
   /**
@@ -113,7 +116,7 @@ export async function enviarEmail(empresaId: string, p: {
   };
 
   const assunto = substituirVariaveis(assuntoBase, vars);
-  const corpoHtml = substituirVariaveisHtml(corpoBase, vars);
+  const corpoHtml = substituirVariaveisHtml(corpoBase, vars) + quadroDeValores(p.valores);
   const botaoUrl = def?.botaoVar ? vars[def.botaoVar] : undefined;
   const logo = await logoEmLinha(visual?.portalLogo || empresa.logo);
   const html = montarEmailHtml({ empresa: dadosEmpresa, corpoHtml, botaoLabel: botaoUrl ? def?.botaoLabel : undefined, botaoUrl: botaoUrl || undefined, cor: visual?.portalCorPrimaria, logoSrc: logo ? `cid:${CID_LOGO}` : null });
@@ -386,6 +389,22 @@ export async function enviarLembreteRegua(contaReceberId: string, etapa: number,
   return r.ok ? { ...r, para: dest.para, cc: dest.cc } : r;
 }
 
+/**
+ * "Enviar cobrança por e-mail" da linha da conta (prova de 22/12, como no Conta Azul: o e-mail sai pelo sistema, não
+ * pelo programa de e-mail de quem usa). O mesmo envio da régua: até o vencimento, o modelo "Lembrete de vencimento";
+ * vencida, o "Cobrança em atraso", com os destinatários da cobrança e a preferência "receber lembretes" do cliente.
+ */
+export async function enviarCobrancaManual(contaReceberId: string): Promise<ResultadoEmail & { semDestinatario?: boolean }> {
+  const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, select: { dataVencimento: true } });
+  if (!c) return { ok: false, erro: "Conta não encontrada." };
+  return enviarLembreteRegua(contaReceberId, etapaDaCobrancaManual(c.dataVencimento));
+}
+
+/** A etapa da régua que a cobrança manual usa: 0 até o vencimento (lembrete); depois, os dias de atraso (cobrança) */
+export function etapaDaCobrancaManual(vencimento: Date | null): number {
+  return Math.max(0, -(diasAteDiaCivil(vencimento) ?? 0));
+}
+
 export async function enviarConfirmacaoPagamento(contaReceberId: string): Promise<ResultadoEmail> {
   const c = await prisma.contaReceber.findUnique({ where: { id: contaReceberId }, include: { cliente: true, recebimentos: { where: { estornadoEm: null }, orderBy: { data: "asc" }, select: { data: true, formaPagamento: true, valor: true, jurosMulta: true, desconto: true } }, recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } } });
   if (!c) return { ok: false, erro: "Conta não encontrada." };
@@ -407,9 +426,14 @@ export async function enviarMedicao(medicaoId: string): Promise<ResultadoEmail> 
   if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
   const ref = m.mes ? `${nomeMes(m.mes)}/${m.ano ?? ""}` : (m.numero ?? "");
   const link = m.tokenPublico ? `${baseUrl()}/medicao/${m.tokenPublico}` : "";
+  const pagar = aPagarDaFatura(m);
   const r = await enviarEmail(m.empresaId, {
     tipo: "MEDICAO_DISPONIVEL", para: dest.para, cc: dest.cc, referenciaId: m.id, referenciaTipo: "Medicao",
     variaveis: { cliente_nome: m.cliente.nomeFantasia ?? m.cliente.nome, mes_referencia: ref, valor: formatarMoeda(Number(m.valorLiquido)), link_documento: link },
+    valores: pagar ? [
+      { rotulo: "Valor da fatura", valor: formatarMoeda(pagar.fatura) }, { rotulo: "Impostos retidos", valor: `- ${formatarMoeda(pagar.retido)}` },
+      { rotulo: "Valor a pagar", valor: formatarMoeda(pagar.aPagar) },
+    ] : undefined,
   });
   // SEG-12: o link enviado vale 180 dias a partir deste envio (lib/publico/validade)
   if (r.ok && link) await prisma.medicao.update({ where: { id: m.id }, data: { linkEnviadoEm: new Date() } }).catch(() => {});

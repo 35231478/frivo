@@ -1,4 +1,6 @@
 import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
+import { prepararEscolha } from "@/lib/clientes/escolha-server";
+import { PREFIXO_CADASTRO_CLIENTE } from "@/lib/clientes/escolha";
 import { ErroConta, corpoErroConta } from "@/lib/financeiro/parcelas-server";
 import { contaConciliada } from "@/lib/financeiro/lancamento-conciliado-server";
 import { motivoEdicaoConciliada, soCamposLivres } from "@/lib/financeiro/lancamento-conciliado";
@@ -34,6 +36,8 @@ const schemaEdicao = contaPagarUpdateSchema.extend({
   rateio: rateioSchema.optional().nullable(),
   /** Regra antiga sem fim, no "esta e as próximas": o término, contando esta conta (P4, sempre com fim) */
   ocorrencias: z.number().int().optional(),
+  /** Cadastro único, fase 2: trocar para quem é só Cliente (o campo manda `cadastro:<id>`); ganha a etiqueta Fornecedor */
+  cadastroClienteId: z.string().trim().optional().nullable(),
 });
 
 type Params = { params: Promise<{ id: string }> };
@@ -91,12 +95,24 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const trocaContraparte = d.tecnicoId !== undefined;
   if (trocaContraparte) {
     if (d.fornecedorId && d.tecnicoId) return erroNoCampo("fornecedorId", "Escolha o fornecedor ou o colaborador, não os dois.");
-    const mudou = (d.fornecedorId || null) !== existente.fornecedorId || (d.tecnicoId || null) !== existente.tecnicoId;
+    const mudou = !!d.cadastroClienteId || (d.fornecedorId || null) !== existente.fornecedorId || (d.tecnicoId || null) !== existente.tecnicoId;
     const travada = motivoContraparteTravada({
       notaCompraId: existente.notaCompraId, reembolsoTipo: existente.reembolsoTipo,
       deDespesaCampo: ehReembolsoDeCampo(existente), deComissao: existente._count.fechamentoLinhas > 0,
     });
     if (mudou && travada) return erroNoCampo("fornecedorId", travada, 409);
+  }
+
+  // Cadastro único, fase 2: quem é só Cliente ganha a etiqueta Fornecedor (com a linha no Histórico) e a conta grava o
+  // fornecedor dele. Permissão conferida no servidor; outra empresa e cadastro inativo são recusados
+  let marcarFornecedor: (() => Promise<{ ok: true; id: string | null } | { ok: false; resposta: Response }>) | null = null;
+  if (d.cadastroClienteId) {
+    if (d.tecnicoId) return erroNoCampo("fornecedorId", "Escolha o fornecedor ou o colaborador, não os dois.");
+    const p = await prepararEscolha(guard.session.user!, "fornecedor", `${PREFIXO_CADASTRO_CLIENTE}${d.cadastroClienteId}`, "fornecedorId");
+    if (!p.ok) return p.resposta;
+    marcarFornecedor = p.gravar;
+    // Conferido sem gravar: até marcar, a conta segue com o fornecedor atual nas conferências abaixo
+    d.fornecedorId = undefined;
   }
 
   // Categoria nova precisa ser ativa e da empresa; manter a atual (mesmo inativa) é aceito
@@ -159,6 +175,16 @@ export async function PUT(req: NextRequest, { params }: Params) {
   let obra: { projetoId?: string | null } = {};
   try { obra = await obraParaGravar(d.projetoId, empresaId, existente); }
   catch (e) { if (e instanceof ErroObraDaConta) return erroNoCampo("projetoId", e.message, e.status); throw e; }
+
+  // Cadastro único, fase 2: tudo conferido; quem era só Cliente ganha a etiqueta Fornecedor e a conta grava o
+  // fornecedor dele
+  if (marcarFornecedor) {
+    const g = await marcarFornecedor();
+    if (!g.ok) return g.resposta;
+    const f = g.id ? await prisma.fornecedor.findFirst({ where: { id: g.id, empresaId }, select: { nome: true, documento: true } }) : null;
+    if (!g.id || !f) return erroNoCampo("fornecedorId", "Cadastro não encontrado.");
+    fornecedor = { fornecedorId: g.id, nome: f.nome, documento: f.documento };
+  }
 
   // DESPESA RECORRENTE: com alcance "esta e as próximas", valor e vencimento mudam a REGRA daqui para a
   // frente e passam às futuras em aberto. Os demais campos (descrição, categoria, fornecedor, boleto, obra…)
@@ -237,7 +263,8 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   if (!existente) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
 
   // Cancelar (não excluir) para preservar histórico; paga, no todo ou em parte, não cancela (sumiria com a saída do caixa);
-  // a despesa de campo (reembolso) também não
+  // a despesa de campo (reembolso) também não. Pacote D: vale a regra mais protetora (#1319), com pagamento lançado o
+  // aviso pede o estorno antes; o pagamento conciliado é barrado no estorno, pela guarda da conciliação
   const motivo = motivoNaoCancelarContaPagar(existente) ?? (temDespesaDeCampo(existente) ? MSG_CANCELAR_DESPESA_CAMPO : null);
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
   // D12 (05/12): o motivo é pedido e fica na conta, com a mesma regra do cancelamento em lote

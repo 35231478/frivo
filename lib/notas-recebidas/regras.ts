@@ -55,6 +55,8 @@ export interface NfseLida {
   valorLiquido: number | null;
   emitente: { documento: string; nome: string };
   tomadorDocumento: string | null;
+  /** O nome do tomador (a Nova receita lida da NFS-e mostra quando o cliente não está cadastrado) */
+  tomadorNome: string | null;
   descricao: string | null;
   /** 1 = produção, 2 = homologação (tpAmb) */
   ambiente: "PRODUCAO" | "HOMOLOGACAO" | null;
@@ -130,6 +132,7 @@ export function lerNfseNacional(xml: string): NfseLida {
     valorLiquido: numero(no(inf.valores)?.vLiq),
     emitente: { documento: documentoEmitente, nome: txt(emit?.xNome) || txt(prest?.xNome) || txt(emit?.xFant) || documentoEmitente },
     tomadorDocumento: digitos(toma?.CNPJ) || digitos(toma?.CPF) || null,
+    tomadorNome: opc(toma?.xNome),
     descricao: opc(no(no(dps?.serv)?.cServ)?.xDescServ),
     ambiente: tpAmb === "1" ? "PRODUCAO" : tpAmb === "2" ? "HOMOLOGACAO" : null,
   };

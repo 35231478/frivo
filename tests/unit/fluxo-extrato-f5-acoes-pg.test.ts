@@ -149,4 +149,34 @@ describe.skipIf(!URL_PG)("F5: ações em lote do extrato (PostgreSQL real)", () 
     luz = await prisma.contaPagar.findUnique({ where: { id: "luz" } });
     expect([luz.agendadoEm, luz.agendadoPorId]).toEqual([null, null]);
   });
+
+  it("caçada FI4-1 e FI4-2: Alterar conta respeita o boleto emitido e a liquidação do boleto, e anota a troca na despesa e no pagamento", async () => {
+    await prisma.contaReceber.create({ data: {
+      id: "boleto", empresaId: "e1", clienteId: "c1", numero: "CR-boleto", descricao: "Manutenção", valor: 500, status: "A_RECEBER",
+      dataVencimento: dia("2026-12-22"), contaBancariaId: "inter", boletoStatus: "EMITIDO",
+    } });
+    await prisma.contaReceber.create({ data: {
+      id: "liquidada", empresaId: "e1", clienteId: "c1", numero: "CR-liq", descricao: "Manutenção", valor: 90, valorRecebido: 90, status: "RECEBIDO", contaBancariaId: "inter",
+    } });
+    await prisma.contaReceberRecebimento.create({ data: { id: "rbol", empresaId: "e1", contaReceberId: "liquidada", valor: 90, data: dia("2026-12-05"), contaBancariaId: "inter", origem: "BOLETO" } });
+    const r = await srv.executarLoteExtrato({ ...base, acao: "conta", linhas: ["ar-boleto", "r-rbol"], contaBancariaId: "itau" });
+    expect(r.feitas).toEqual([]);
+    expect(r.ignoradas.map((i: any) => i.motivo)).toEqual(["Boleto emitido: a conta é a do boleto.", srv.MSG_RECEBIMENTO_BOLETO]);
+    expect((await prisma.contaReceber.findUnique({ where: { id: "boleto" } })).contaBancariaId).toBe("inter");
+    expect((await prisma.contaReceberRecebimento.findUnique({ where: { id: "rbol" } })).contaBancariaId).toBe("inter");
+
+    // A despesa e o pagamento: a troca aparece na linha do tempo da despesa
+    await prisma.contaPagar.create({ data: {
+      id: "gas", empresaId: "e1", numero: "CP-gas", fornecedor: "Posto", descricao: "Combustível", valorTotal: 150, valorPago: 150, saldoRestante: 0,
+      status: "PAGO_TOTAL", dataVencimento: dia("2026-12-04"), contaBancariaId: "itau",
+    } });
+    await prisma.pagamentoContaPagar.create({ data: { id: "pgas", contaPagarId: "gas", valor: 150, dataPagamento: dia("2026-12-04"), contaBancariaId: "itau" } });
+    const d = await srv.executarLoteExtrato({ ...base, acao: "conta", linhas: ["ap-luz", "p-pgas"], contaBancariaId: "inter" });
+    expect(d.feitas.length).toBe(2);
+    const eventos = await prisma.contaPagarEvento.findMany({ where: { contaPagarId: { in: ["luz", "gas"] } }, orderBy: { criadoEm: "asc" } });
+    expect(eventos.map((e: any) => [e.contaPagarId, e.tipo, e.detalhe])).toEqual([
+      ["luz", "EDITADA", "Conta: Itaú → Inter PJ (ação em lote do extrato)"],
+      ["gas", "EDITADA", "Conta: Itaú → Inter PJ (pagamento de 04/12/2026) (ação em lote do extrato)"],
+    ]);
+  });
 });

@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { conferenciaDoMes } from "@/lib/contador/fechamento-server";
 import { avisosDoFechamento } from "@/lib/contador/fechamento";
 import { conferirMes } from "@/lib/contador/pacote";
-import { guardaDoFechamento, SEM_CACHE } from "@/lib/contador/pacote-rotas";
+import { guardaDoFechamento, responderPacote, SEM_CACHE } from "@/lib/contador/pacote-rotas";
+import { exigirFinanceiroDoPacote } from "@/lib/contador/pacote-server";
 import { chaveHojeBR } from "@/lib/fuso";
 
 /**
@@ -15,6 +16,9 @@ export async function GET(req: NextRequest) {
   const mes = req.nextUrl.searchParams.get("mes") ?? "";
   const erro = conferirMes(mes, chaveHojeBR());
   if (erro) return NextResponse.json({ erro }, { status: 400, headers: SEM_CACHE });
-  const avisos = avisosDoFechamento(await conferenciaDoMes(g.ator.empresaId, mes), mes);
-  return NextResponse.json({ mes, avisos }, { headers: SEM_CACHE });
+  return responderPacote(async () => {
+    await exigirFinanceiroDoPacote(g.ator.empresaId);
+    const avisos = avisosDoFechamento(await conferenciaDoMes(g.ator.empresaId, mes), mes);
+    return NextResponse.json({ mes, avisos }, { headers: SEM_CACHE });
+  });
 }

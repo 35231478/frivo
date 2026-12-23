@@ -35,10 +35,10 @@ const GRUPOS = { [GRUPO_APP_TIPO_OS]: SecaoAppTipoOs };
  * Tipos de OS no padrão: abas Ativos / Inativos / Todos, busca, Novo / Editar / Inativar conforme a
  * permissão, impacto antes de inativar e cartões no celular (antes era uma tabela própria, sem nada disso).
  */
-export function TiposOsTela() {
+export function TiposOsTela({ titulo }: { titulo?: string } = {}) {
   return (
     <CadastroPadrao
-      entidade="tipos-os"
+      entidade="tipos-os" titulo={titulo}
       grupos={GRUPOS}
       aviso={(recarregar) => <ModelosTiposOs onCriados={recarregar} />}
       ajuda="O tipo de cada atividade define a cor na agenda, os formulários, o que a conclusão exige, o prazo padrão e as abas do app. Inativar retira o tipo das novas escolhas; as OS lançadas não mudam."

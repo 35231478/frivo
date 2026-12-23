@@ -6,10 +6,10 @@ import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { ErroTecnicos, gravarTecnicos, resolverTecnicos } from "@/lib/atividade-tecnicos";
 import { visitasDosTecnicosNoDia } from "@/lib/calendario/sugestao-server";
-import { instanteBR, partesBR } from "@/lib/fuso";
+import { chaveDiaBR, instanteBR, partesBR } from "@/lib/fuso";
 import { lerDia, limitesDoDia } from "@/lib/operacao/atividades-do-dia-server";
 import { aposReagendarVisita } from "@/lib/os/reagendar-server";
-import { MSG_JA_COMECOU, MSG_OS_FECHADA, MSG_SEM_TECNICO, conflitosNoHorario, textoDoConflito, trocaDeTecnico } from "@/lib/linha-do-tempo/regras";
+import { MSG_JA_COMECOU, MSG_LINHA_MUDOU, MSG_OS_FECHADA, MSG_SEM_TECNICO, conflitosNoHorario, telaVelha, textoDoConflito, trocaDeTecnico } from "@/lib/linha-do-tempo/regras";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 
 const corpoSchema = z.object({
@@ -70,6 +70,11 @@ export async function POST(req: NextRequest) {
 
   // Quem executa depois de mover: troca só quem estava na linha de origem
   const atuais = [ativ.tecnicoId, ...ativ.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x);
+  // VO-44: a tela de quem arrastou estava velha (outra pessoa mudou o dia ou o técnico da visita). Antes, o técnico novo
+  // entrava junto com o que já estava lá e a resposta era "ok"
+  if (telaVelha({ diaAtual: ativ.dataAgendada ? chaveDiaBR(ativ.dataAgendada) : null, executores: atuais }, { dia, de })) {
+    return NextResponse.json({ erro: MSG_LINHA_MUDOU, codigo: "MUDOU" }, { status: 409 });
+  }
   const trocaTecnico = de !== para;
   const nova = trocaTecnico ? trocaDeTecnico({ tecnicoIds: atuais, responsavelId: ativ.tecnicoId }, de, para) : { tecnicoIds: atuais, responsavelId: ativ.tecnicoId };
   let tecnicos: Awaited<ReturnType<typeof resolverTecnicos>> | null = null;
@@ -89,19 +94,31 @@ export async function POST(req: NextRequest) {
   const [a, m, d] = dia.split("-").map(Number);
   const quando = instanteBR(a, m - 1, d, hh, mm);
   const executores = tecnicos ? [tecnicos.responsavel, ...tecnicos.outros].filter((x): x is string => !!x) : nova.tecnicoIds;
-  const outras = await visitasDosTecnicosNoDia(prisma, empresaId, executores, limitesDoDia(dia), ativ.id);
-  const conflitos = conflitosNoHorario(
-    outras.filter((o) => o.dataAgendada).map((o) => { const p = partesBR(o.dataAgendada!); return { id: o.id, inicioMin: p.hora * 60 + p.minuto, duracaoMin: o.duracaoMin, rotulo: rotuloDaOs(o.ordemServico.numero) }; }),
-    hh * 60 + mm, ativ.duracaoMin,
-  );
-  if (conflitos.length && !confirmarConflito) {
+  // VO-45: conferir e gravar numa transação só, com a visita e o dia de cada executor travados. Antes, dois gestores
+  // pondo visitas no mesmo horário do mesmo técnico ao mesmo tempo passavam os dois pela conferência, sem aviso.
+  const res = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM atividades_os WHERE id = ${ativ.id} FOR UPDATE`;
+    for (const t of [...executores].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`agenda-dia:${t}:${dia}`}))`;
+    // Com a visita travada: alguém mudou o técnico ou o dia entre a leitura e a trava?
+    const agora = await tx.atividadeOs.findUnique({ where: { id: ativ.id }, select: { dataAgendada: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } } } });
+    const deNovo = [agora?.tecnicoId, ...(agora?.tecnicosEquipe ?? []).map((t) => t.tecnicoId)].filter((x): x is string => !!x);
+    if (!agora || [...deNovo].sort().join() !== [...atuais].sort().join() || agora.dataAgendada?.getTime() !== ativ.dataAgendada?.getTime()) return { mudou: true as const };
+    const outras = await visitasDosTecnicosNoDia(tx, empresaId, executores, limitesDoDia(dia), ativ.id);
+    const conflitos = conflitosNoHorario(
+      outras.filter((o) => o.dataAgendada).map((o) => { const p = partesBR(o.dataAgendada!); return { id: o.id, inicioMin: p.hora * 60 + p.minuto, duracaoMin: o.duracaoMin, rotulo: rotuloDaOs(o.ordemServico.numero) }; }),
+      hh * 60 + mm, ativ.duracaoMin,
+    );
+    if (conflitos.length && !confirmarConflito) return { conflitos };
+    await tx.atividadeOs.update({ where: { id: ativ.id }, data: { dataAgendada: quando, semHorario: false } });
+    const novos = tecnicos ? await gravarTecnicos(tx, ativ.id, tecnicos) : [];
+    return { conflitos, novos, gravou: true as const };
+  });
+  if ("mudou" in res) return NextResponse.json({ erro: MSG_LINHA_MUDOU, codigo: "MUDOU" }, { status: 409 });
+  const { conflitos } = res;
+  if (!("gravou" in res)) {
     return NextResponse.json({ erro: `Conflito de horário: ${conflitos.map(textoDoConflito).join(", ")}.`, conflitos: conflitos.map(textoDoConflito) }, { status: 409 });
   }
-
-  const novos = await prisma.$transaction(async (tx) => {
-    await tx.atividadeOs.update({ where: { id: ativ.id }, data: { dataAgendada: quando, semHorario: false } });
-    return tecnicos ? gravarTecnicos(tx, ativ.id, tecnicos) : [];
-  });
+  const { novos } = res;
   const nomes = trocaTecnico ? await prisma.tecnico.findMany({ where: { id: { in: [de, para].filter((x): x is string => !!x) }, empresaId }, select: { id: true, nome: true } }) : [];
   const nome = (id: string | null) => nomes.find((t) => t.id === id)?.nome ?? "sem técnico";
   const detalhes = `Movida para ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${a} às ${hora} na Linha do tempo`

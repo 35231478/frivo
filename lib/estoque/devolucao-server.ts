@@ -5,7 +5,7 @@ import { movimentar } from "@/lib/estoque/servidor";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { osJaFaturada } from "@/lib/faturamento-os";
 import { aDevolver, planoDesfazerDevolucao, planoDevolucao, textoPortaoPrestacao } from "@/lib/estoque/separacao";
-import { ErroSeparacao, paraSeparavel, separacaoDaOs, type SeparacaoDaOs } from "@/lib/estoque/separacao-server";
+import { ErroSeparacao, paraSeparavel, separacaoDaOs, travarMateriais, type SeparacaoDaOs } from "@/lib/estoque/separacao-server";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 
 /**
@@ -77,6 +77,7 @@ export async function devolverMateriais(empresaId: string, osId: string, usuario
     const os = await tx.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, numero: true, chamadoNumero: true, status: true } });
     if (!os) return null;
     const cancelada = os.status === "CANCELADA";
+    await travarMateriais(tx, osId);
     const materiais = await tx.osMaterial.findMany({ where: { id: { in: ids }, ordemServicoId: osId }, select: SELECT });
     if (materiais.length !== ids.length) throw new ErroSeparacao("Material não pertence a esta OS.");
     const avisos: string[] = [];
@@ -107,6 +108,7 @@ export async function desfazerDevolucao(empresaId: string, osId: string, usuario
     const os = await tx.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, numero: true, chamadoNumero: true } });
     if (!os) return null;
     if (await osJaFaturada(osId)) throw new ErroSeparacao("OS já faturada: a devolução não pode mais ser desfeita.");
+    await travarMateriais(tx, osId);
     const m = await tx.osMaterial.findFirst({ where: { id: materialId, ordemServicoId: osId }, select: SELECT });
     if (!m) throw new ErroSeparacao("Material não pertence a esta OS.");
     const plano = planoDesfazerDevolucao(paraSeparavel(m));

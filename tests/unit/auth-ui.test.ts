@@ -149,7 +149,7 @@ describe("esqueci minha senha", () => {
     await digitar($('input[type="email"]'), " ana@x.com ");
     await enviar();
     expect(chamadas).toEqual([{ url: "/api/publico/esqueci-senha", metodo: "POST", corpo: { email: "ana@x.com" } }]);
-    expect(texto()).toMatch(/Verifique o seu e-mail/);
+    expect(texto()).toMatch(/Confira o e-mail/);
     expect(texto()).toMatch(/Se este e-mail estiver cadastrado/);
     expect($('a[href="/login"]')).toBeTruthy();
   });
@@ -164,7 +164,7 @@ describe("esqueci minha senha", () => {
     await digitar($('input[type="email"]'), "ana@x.com");
     await enviar();
     expect(texto()).toMatch(/Aguarde 60 min/);
-    expect(texto()).not.toMatch(/Verifique o seu e-mail/);
+    expect(texto()).not.toMatch(/Confira o e-mail/);
   });
 });
 

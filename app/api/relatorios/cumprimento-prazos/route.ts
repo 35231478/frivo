@@ -1,5 +1,6 @@
-import { type NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
+import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { respostaPdfArquivo } from "@/lib/pdf/resposta";
 import { lerPeriodo } from "@/lib/periodo";
@@ -14,12 +15,15 @@ import { alvoDoRelatorio, relatorioCumprimento } from "@/lib/prazos/cumprimento-
  * nunca um segundo relatório com outra conta. `?ver=1` abre no navegador; sem isso, baixa.
  *
  * Permissão: Relatórios › Exportar. Ver a tela (Relatórios › Visualizar) não basta — mandar um
- * documento ao cliente é outro ato.
+ * documento ao cliente é outro ato. E Exportar sozinho também não: é o exportar das listas (núcleo), ligado em
+ * perfis que não veem os relatórios; o PDF é o retrato da tela, então pede as duas (caçada de relatórios RL2-3).
  */
 export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("relatorios", "exportar");
   if (guard.erro) return guard.resposta;
-  const empresaId = guard.session.user!.empresaId;
+  const u = guard.session.user!;
+  if (!pode(u.permissoes, "relatorios", "visualizar", u.role)) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+  const empresaId = u.empresaId;
   // "Exportar" também é o exportar das listas (núcleo): o gate do módulo aqui é pela rota, não pela permissão
   const desligado = await exigirModuloNaApi(empresaId, "relatorios");
   if (desligado) return desligado;

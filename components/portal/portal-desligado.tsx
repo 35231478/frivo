@@ -11,7 +11,7 @@ export function PortalDesligado({ secao = false }: { secao?: boolean }) {
       {secao ? (
         <PortalVazio icone={PowerOff} titulo="Esta seção não está disponível." texto="Fale com a empresa pelos canais de sempre." />
       ) : (
-        <PortalVazio icone={PowerOff} titulo="O portal do cliente não está disponível no momento." texto="Fale com a empresa pelos canais de sempre. O seu histórico continua guardado." />
+        <PortalVazio icone={PowerOff} titulo="O portal do cliente não está disponível no momento." texto="Fale com a empresa pelos canais de sempre. O histórico continua guardado." />
       )}
     </div>
   );

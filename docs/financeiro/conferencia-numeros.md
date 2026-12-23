@@ -91,8 +91,40 @@ Todos os vencidos a receber, de qualquer mês: 1.933,33. De 1 a 30 dias, 1.033,3
 |---|---:|---:|---:|---:|
 | Receita bruta | 4.050,00 | 12.500,00 | 1.223,45 | 17.773,45 |
 | Impostos retidos | 0,00 | -650,00 | 0,00 | -650,00 |
-| Custos e despesas | -1.200,00 | -2.845,50 | -3.775,40 | -7.820,90 |
-| Resultado | 2.850,00 | 9.004,50 | -2.551,95 | 9.302,55 |
+| Custos e despesas | -1.200,00 | -2.870,50 | -3.775,40 | -7.845,90 |
+| Juros e multas recebidos | 32,34 | 0,00 | 56,00 | 88,34 |
+| Desconto obtido | 0,00 | 40,00 | 0,00 | 40,00 |
+| Juros e multas pagos | 0,00 | -15,00 | 0,00 | -15,00 |
+| Desconto concedido e tarifa | -52,50 | 0,00 | 0,00 | -52,50 |
+| Perda (R10, decisão D-13) | | | 250,00 | 250,00 |
+| Resultado | 2.829,84 | 9.004,50 | -2.745,95 | 9.088,39 |
+
+O lançamento entra pelo valor dele, na competência dele. Juros, multa, desconto e tarifa entram na data da baixa, cada um
+na categoria padrão dele. Os 56,00 de dezembro são os juros e a multa da renegociação da R9, feita em 22/12.
+
+### Cards do contas a receber
+
+| | Vencidos | Vencem hoje | A vencer | Recebidos | Perdas | Total |
+|---|---:|---:|---:|---:|---:|---:|
+| Outubro | 0,00 | 0,00 | 0,00 | 3.000,00 | 250,00 | 3.250,00 |
+| Novembro | 900,00 | 0,00 | 0,00 | 933,33 | 0,00 | 1.833,33 |
+| Dezembro | 1.033,33 | 9.350,00 | 956,00 | 123,45 | 0,00 | 11.462,78 |
+
+A conta renegociada (800,00, de outubro) sai, e a parcela nova (856,00) entra em dezembro.
+
+### Com filtro, em dezembro
+
+| Filtro | Contas a pagar e extrato | Competência |
+|---|---:|---:|
+| Categoria Escritório | 390,00 (90,00 da P7 e 300,00 dos 1.000,00 da P9) | 790,00 (mais 400,00 da P5) |
+| Categoria Instalação | 333,33 (300,00 da R5 e 33,33 dos 100,00 da R11) | |
+| Centro Sede, a receber | 66,66 | 66,66 |
+| Centro Sede, a pagar em aberto | 1.590,00 | |
+
+### Parcela cancelada com imposto retido
+
+10.000,00 com ISS de 5% e IR de 1,5%, em duas parcelas de 4.675,00. Cancelada uma: bruto 5.000,00, ISS 250,00, IR 75,00 e
+4.675,00 a cobrar. Canceladas as duas: nada.
 
 ### Fluxo de caixa mensal
 
@@ -114,7 +146,7 @@ fato. Por isso 19.375,21 e 19.321,72 são diferentes, e os dois estão certos.
 | Retenções de novembro | Bruto 10.000,00; ISS 500,00; IR 150,00; líquido 9.350,00 |
 | Relação de contas de dezembro | Em aberto 8.349,33; a vencer -134,00; vence hoje 9.350,00; vencido -866,67; baixado -261,95 |
 | Relação de contas de outubro | Baixado 1.779,84; perda 250,00 |
-| DRE por centro de custo, dezembro | Campo -543,21; Sede -2.008,74; total -2.551,95 |
+| DRE por centro de custo, dezembro | Campo -737,21; Sede -2.008,74; total -2.745,95 (com a perda de 250,00 do R10, D-13) |
 | Margem da OS 1 e da obra | Receita 999,99; material 320,00; mão de obra 50,00; despesa 85,40; lucro 544,59 (54,5%) |
 | Margem do contrato | 1.234,56 em novembro e 1.302,46 em dezembro: 2.537,02 |
 | Comissão | 50,00: 16,67 em novembro e 33,33 em dezembro |
@@ -152,14 +184,24 @@ Os prints estão em `docs/financeiro/prints/numeros-*-antes-*` e `docs/financeir
 - 23h de 31/12: tudo ainda é de dezembro. À meia-noite de Brasília, vira janeiro.
 - Paginação: mudar de página não muda o total do filtro nem o do período.
 
-## 5. Diferenças que ficaram, para decidir
+## 5. Decisões de 22/12, como no Conta Azul
 
-- **Encargos na competência.** Na despesa, juros e desconto do pagamento mudam o valor da competência; na receita, não. É a
-  decisão D-03 da `docs/varredura/cobertura-financeiro-portal.md`.
-- **Perda.** A conta dada como perda continua na receita da competência e da DRE.
-- **Renegociação nos cards.** O Total do período conta a conta original, e não a renegociada. Em dezembro, os cards somam
-  856,00 a mais que o Total. O texto de ajuda do card explica.
-- **Faturamento do painel inicial.** Soma pelo vencimento; o PR #1300 já muda para a competência.
-- **Retenção com parcela cancelada.** O imposto retido continua inteiro quando uma parcela da conta é cancelada.
-- **Valor da conta rateada no filtro.** Com o filtro de uma categoria, o extrato e a competência mostram a conta pelo valor
-  inteiro; o fluxo mensal e a análise por categorias somam só a parte da categoria.
+| | Decisão | Antes | Agora |
+|---|---|---|---|
+| 1 | Encargos na competência e na DRE | O pagamento com juros ou desconto mudava o valor da despesa; na receita, os encargos não entravam. Resultado de outubro: 2.850,00 | O lançamento fica pelo valor dele, e cada encargo entra na data da baixa, na categoria padrão dele. Resultado de outubro: 2.829,84 |
+| 2 | Conta renegociada nos cards | Total de dezembro: 10.606,78, com 856,00 a mais na soma dos outros cards | Total de dezembro: 11.462,78, igual à soma dos outros cards |
+| 3 | Imposto da parcela cancelada | 650,00 | 325,00, com uma das duas parcelas cancelada |
+| 4 | Filtro de categoria ou centro na conta rateada | A P9 aparecia por 1.000,00 em Escritório | Aparece por 300,00. O valor da conta está na dica do valor e no detalhe |
+
+Como cada regra funciona nos casos menos comuns:
+
+- **Sem categoria padrão configurada:** o encargo usa a categoria do plano com o nome sugerido em Configurações. Se ela não
+  existir, a DRE mostra uma linha própria para ele.
+- **Baixa estornada:** os encargos dela saem.
+- **Renegociação:** os juros, a multa e o desconto combinados entram no dia da renegociação.
+- **Conta renegociada que já tinha recebido uma parte:** essa parte continua em Recebidos e no Total.
+- **Saldo do extrato:** continua o da conta inteira, com filtro ou sem.
+- **Visão de caixa da DRE:** não mudou. A baixa inteira fica na categoria da conta.
+
+O que fica fora desta conferência: a conta dada como perda na DRE (D-13, em outra sessão) e o faturamento do painel inicial
+por competência ([PR #1300](https://github.com/35231478/frivo/pull/1300)).

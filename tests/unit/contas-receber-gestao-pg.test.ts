@@ -128,9 +128,9 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
 
   it("vínculos: de outra empresa = 400; escolha NOVA inativa = 400; manter a inativa que já tinha = 200", async () => {
     const c = await conta({ contaBancariaId: "cbI" });
-    expect((await item("PUT", c.id, { contaBancariaId: "cbX" })).json.erro).toBe("Conta bancária inválido(a).");
-    expect((await item("PUT", c.id, { centroCustoId: "ccX" })).json.erro).toBe("Centro de custo inválido(a).");
-    expect((await item("PUT", c.id, { categoriaId: "catI" })).json.erro).toBe("Categoria financeira inativo(a): escolha um(a) ativo(a).");
+    expect((await item("PUT", c.id, { contaBancariaId: "cbX" })).json.erro).toBe("Conta bancária: opção inválida. Escolha de novo.");
+    expect((await item("PUT", c.id, { centroCustoId: "ccX" })).json.erro).toBe("Centro de custo: opção inválida. Escolha de novo.");
+    expect((await item("PUT", c.id, { categoriaId: "catI" })).json.erro).toBe("Categoria financeira: opção inativa. Escolha uma ativa.");
     const outra = await conta();
     expect((await item("PUT", outra.id, { contaBancariaId: "cbI" })).status).toBe(400);
     expect((await item("PUT", c.id, { contaBancariaId: "cbI", descricao: "Mantém a conta antiga" })).status).toBe(200);
@@ -138,7 +138,7 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
 
   it("cliente: troca só na conta manual (cnpj acompanha); de orçamento = 409; de outra empresa = 400", async () => {
     const c = await conta();
-    expect((await item("PUT", c.id, { clienteId: "cX" })).json.erro).toBe("Cliente inválido(a).");
+    expect((await item("PUT", c.id, { clienteId: "cX" })).json.erro).toBe("Cliente: opção inválida. Escolha de novo.");
     expect((await item("PUT", c.id, { clienteId: "c2" })).status).toBe(200);
     expect(await prisma.contaReceber.findUnique({ where: { id: c.id } })).toMatchObject({ clienteId: "c2", clienteCnpj: "11222333000262" });
     expect((await eventos(c.id)).at(-1)?.[1]).toContain("Cliente: Hospital Santa Luzia → Padaria Pão Dourado");
@@ -201,6 +201,22 @@ describe.skipIf(!URL_PG)("Contas a Receber — gestão (PostgreSQL real)", () =>
     expect((await prisma.contaReceber.findUnique({ where: { id: recebida.id } })).status).toBe("RECEBIDO");
     // o mesmo status (a tela manda o que já está) continua valendo, com a edição junto
     expect((await item("PUT", aberta.id, { status: "A_RECEBER", descricao: "Manutenção preventiva" })).status).toBe(200);
+  });
+
+  it("caçada FI-4 e FI-5: baixa com o valor trocado no mesmo PUT e data de recebimento que não existe", async () => {
+    // FI-4: a baixa registrava o saldo de antes e o valor novo ficava gravado: "Recebido" com saldo
+    const c = await conta();
+    const valorAntes = Number(c.valor);
+    const r = await item("PUT", c.id, { status: "RECEBIDO", dataRecebimento: "2026-11-18", valor: valorAntes + 500 });
+    expect([r.status, r.json.erro]).toEqual([409, "Salve primeiro o novo valor da conta e depois informe o recebimento."]);
+    expect(await prisma.contaReceber.findUnique({ where: { id: c.id } })).toMatchObject({ status: "A_RECEBER" });
+    // o mesmo valor junto da baixa continua valendo
+    expect((await item("PUT", c.id, { status: "RECEBIDO", dataRecebimento: "2026-11-18", valor: valorAntes })).status).toBe(200);
+    // FI-5: 30/02 não vira 02/03
+    const d = await conta();
+    const r2 = await item("PUT", d.id, { status: "RECEBIDO", dataRecebimento: "2026-02-30" });
+    expect(r2.status).toBe(400);
+    expect((await prisma.contaReceber.findUnique({ where: { id: d.id } })).status).toBe("A_RECEBER");
   });
 
   it("cancelar: exige motivo; grava data/motivo e o evento; boleto emitido ou recebida = 409", async () => {

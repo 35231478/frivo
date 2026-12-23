@@ -8,6 +8,8 @@ import { LABELS_SEGMENTO } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
+import { ABAS_PERFIL, hrefNovoCadastro, type AbaPerfil } from "@/lib/clientes/perfis";
+import { cn } from "@/lib/utils";
 import { BuscaUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { GavetaImportacao } from "@/components/importacao/importar-planilha";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
@@ -29,7 +31,13 @@ const ROTULO_STATUS_FINANCEIRO: Record<string, string> = { INADIMPLENTE: "Só in
  * "Customizados" do Field não tem par no Frivo (não há cadastro de campos customizados): fica escrito em
  * docs/os-field/cliques-cadastros.md.
  */
-export function TopoListaClientes({ podeCriar, etiquetas = [], total }: { podeCriar: boolean; etiquetas?: string[]; total: number }) {
+export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "clientes", abas = [], podeNovoCadastro = podeCriar }: {
+  podeCriar: boolean; etiquetas?: string[]; total: number;
+  /** Tela única (22/12): a aba aberta e as que a pessoa vê, com a contagem de cada uma */
+  aba?: AbaPerfil; abas?: { id: AbaPerfil; n: number }[];
+  /** "Novo cadastro" aparece para quem cria cliente ou grava fornecedor */
+  podeNovoCadastro?: boolean;
+}) {
   const { navegar, limpar, pendente } = useListaUrl();
   const sp = useSearchParams();
   const { pode } = usePermissoes();
@@ -88,12 +96,13 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total }: { podeCr
   return (
     <>
       <CabecalhoLista
-        titulo="Clientes" total={total} carregando={pendente}
-        busca={<BuscaUrl lista="clientes" placeholder="Pesquisar clientes" rotulo="Pesquisar por nome, fantasia ou CPF/CNPJ" />}
+        titulo="Clientes e fornecedores" total={total} carregando={pendente}
+        busca={<BuscaUrl lista="clientes" placeholder="Pesquisar cadastros" rotulo="Pesquisar por nome, fantasia ou CPF/CNPJ" />}
         filtros={<BotaoFiltros tela="clientes" filtros={filtros} navegar={navegar} />}
         maisAcoes={<MaisAcoes acoes={maisAcoes} />}
-        novo={podeCriar ? <BotaoNovo rotulo="Novo cliente" href="/clientes/novo" dados={{ "data-novo-cliente": "" }} /> : null}
+        novo={podeNovoCadastro ? <BotaoNovo rotulo="Novo cadastro" href={hrefNovoCadastro(aba)} dados={{ "data-novo-cliente": "" }} /> : null}
       />
+      {abas.length > 1 && <AbasPerfil aba={aba} abas={abas} onTrocar={(id) => navegar({ perfil: id === "clientes" ? null : id, pagina: null })} />}
       <FiltrosAplicados filtros={filtros} navegar={navegar} onLimpar={limpar} />
       {podeCriar && <GavetaImportacao entidade="clientes" aberto={importando} onFechar={() => setImportando(false)} />}
       {podeCriar && <GavetaImportacao entidade="clientes" pelaNota aberto={importandoNota} onFechar={() => setImportandoNota(false)} />}
@@ -134,5 +143,23 @@ function MapaClientes({ aberto, onFechar, consulta }: { aberto: boolean; onFecha
         )}
       </div>
     </Modal>
+  );
+}
+
+/** Todos, Clientes e Fornecedores, com a contagem de cada um (como as abas do Conta Azul) */
+function AbasPerfil({ aba, abas, onTrocar }: { aba: AbaPerfil; abas: { id: AbaPerfil; n: number }[]; onTrocar: (id: AbaPerfil) => void }) {
+  return (
+    <div role="tablist" aria-label="Perfil" className="flex border-b border-surface-border overflow-x-auto" data-abas-perfil>
+      {abas.map((a) => {
+        const ativa = a.id === aba;
+        return (
+          <button key={a.id} type="button" role="tab" aria-selected={ativa} onClick={() => !ativa && onTrocar(a.id)} data-aba-perfil={a.id}
+            className={cn("flex-1 sm:flex-none min-h-[44px] px-4 sm:px-6 border-b-2 -mb-px text-sm font-medium whitespace-nowrap transition-colors",
+              ativa ? "border-acento text-acento" : "border-transparent text-ink-muted hover:text-ink")}>
+            {ABAS_PERFIL[a.id]} <span className={cn("ml-1 tabular-nums text-xs", ativa ? "text-acento" : "text-ink-subtle")} data-contagem-aba>{a.n.toLocaleString("pt-BR")}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }

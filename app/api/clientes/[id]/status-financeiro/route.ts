@@ -30,6 +30,8 @@ export async function GET(_: NextRequest, { params }: Params) {
   const u = session.user!;
   const veFinanceiro = veFinanceiroDoCliente((m, a) => pode(u.permissoes, m, a, u.role)) && (await temModulo(empresaId, "financeiro"));
   const { emAtraso: _emAtraso, ...valores } = valoresDoCabecalho(dados, veFinanceiro);
-  // Perdas nos últimos 12 meses: alerta informativo (não bloqueia) no cadastro e antes de atender
-  return NextResponse.json({ status: dados.status, ...valores, perdas12m });
+  // Perdas nos últimos 12 meses: alerta informativo (não bloqueia) no cadastro e antes de atender. Caçada FI-8: o valor
+  // em R$ só para quem vê o financeiro (a mesma regra da FI-3); quem atende vê só que houve perda
+  const perdas = perdas12m && !veFinanceiro ? { qtd: perdas12m.qtd, ultimaEm: perdas12m.ultimaEm } : perdas12m;
+  return NextResponse.json({ status: dados.status, ...valores, perdas12m: perdas });
 }

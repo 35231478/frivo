@@ -7,17 +7,10 @@ import { chaveHojeBR } from "@/lib/fuso";
 import { whereOrdensDaLista } from "@/lib/listas/filtros-server";
 import { atrasoJustificado, prazoEfetivo, rotuloMotivoAtraso, rotuloResponsabilidadeAtraso, situacaoPrazoExecucao } from "@/lib/os/prazo-execucao";
 import { formatarDiaCivil, textoPrazo } from "@/lib/os/prazos";
+import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
+import { SORT_ORDENS } from "@/lib/os/lista-server";
 import { protegerFormula } from "@/lib/exportacao/formula";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
-
-const SORT_MAP: Record<string, (dir: "asc" | "desc") => any> = {
-  numero: (dir) => ({ numero: dir }),
-  cliente: (dir) => ({ cliente: { nome: dir } }),
-  criadoEm: (dir) => ({ criadoEm: dir }),
-  previsaoConclusao: (dir) => ({ previsaoConclusao: dir }),
-  status: (dir) => ({ status: dir }),
-  prioridade: (dir) => ({ prioridade: dir }),
-};
 
 function csvCampo(v: string | null | undefined): string {
   // Texto que começa com = + - @ sai com apóstrofo (contra fórmula; números não) — lib/exportacao/formula
@@ -34,7 +27,7 @@ export async function GET(req: NextRequest) {
   const empresaId = session.user!.empresaId;
   const sp = req.nextUrl.searchParams;
 
-  const sort = sp.get("sort") && SORT_MAP[sp.get("sort")!] ? sp.get("sort")! : "criadoEm";
+  const sort = sp.get("sort") && SORT_ORDENS[sp.get("sort")!] ? sp.get("sort")! : "criadoEm";
   const dir: "asc" | "desc" = sp.get("dir") === "asc" ? "asc" : "desc";
 
   // O MESMO filtro da lista (lib/listas/filtros.ts): o arquivo traz o que a tela está mostrando —
@@ -42,18 +35,19 @@ export async function GET(req: NextRequest) {
   const agora = new Date();
   const where = await whereOrdensDaLista(empresaId, Object.fromEntries(sp), agora, session.user); // COM-1: escopo
 
-  const ordens = await prisma.ordemServico.findMany({
+  const ordens = await lerListaInteira((janela) => prisma.ordemServico.findMany({
     where,
     include: {
       cliente: { select: { nome: true, nomeFantasia: true } },
       responsavel: { select: { nome: true } },
       atividades: { select: { tipoOs: { select: { nome: true } } } },
     },
-    orderBy: SORT_MAP[sort](dir),
-    take: 5000,
-  });
+    // a mesma ordem da lista, com o mesmo desempate
+    orderBy: [SORT_ORDENS[sort](dir), { id: "asc" }],
+    ...janela,
+  }));
 
-  const cabecalho = ["Número", "Cliente", "Tipo", "Status", "Prioridade", "Técnico", "Data abertura", "Data prevista", "Prazo", "Situação do prazo", "Atraso justificado", "Causa do atraso", "Conclusão"];
+  const cabecalho = ["Número", "Cliente", "Tipo de OS", "Status", "Prioridade", "Responsável", "Data de abertura", "Data prevista", "Prazo", "Situação do prazo", "Atraso justificado", "Causa do atraso", "Data de conclusão"];
   const linhas = ordens.map((o) => {
     const tipos = [...new Set(o.atividades.map((a) => a.tipoOs?.nome).filter(Boolean))].join(" / ");
     return [

@@ -75,8 +75,9 @@ export async function baixasDoPeriodo(
       if (folha.has(p.contaPagar.id)) pagosDaFolha.add(p.id);
       out.push({
         id: p.id, dia: chaveDiaCivil(p.dataPagamento), contaBancariaId: p.contaBancariaId,
-        // O pagamento antigo sem conta guarda o nome do banco que foi digitado
-        contaNome: p.contaBancariaId ? nomeConta(p.contaBancariaId) : p.banco?.trim() || ROTULO_SEM_CONTA,
+        // O pagamento antigo sem conta guarda o nome do banco que foi digitado. A linha diz as duas coisas: ela entra em
+        // "Sem conta informada" no filtro e no Por conta (só "Itaú" na linha parecia uma conta que a tabela não tinha)
+        contaNome: p.contaBancariaId ? nomeConta(p.contaBancariaId) : p.banco?.trim() ? `${ROTULO_SEM_CONTA} (${p.banco.trim()})` : ROTULO_SEM_CONTA,
         nome: fornecedorDaConta(p.contaPagar).nome, descricao: p.contaPagar.descricao, forma: p.formaPagamento,
         ...baixaDePagamento(p), href: hrefDetalhePagar(p.contaPagar.id),
       });

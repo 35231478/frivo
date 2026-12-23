@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { marcarSemCampo } from "@/lib/clientes/escolha-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { ErroRecebidas } from "@/lib/notas-recebidas/servidor";
 import { gerarCompra } from "@/lib/notas-recebidas/compra-server";
@@ -17,7 +18,7 @@ export async function POST(_req: Request, { params }: Params) {
   const u = guard.session.user!;
   const { id } = await params;
   try {
-    return NextResponse.json(await gerarCompra(u.empresaId, id, u.id ?? null), { status: 201 });
+    return NextResponse.json(await gerarCompra(u.empresaId, id, u.id ?? null, marcarSemCampo(u)), { status: 201 });
   } catch (e) {
     if (e instanceof ErroRecebidas) return NextResponse.json({ erro: e.message }, { status: e.status });
     throw e;

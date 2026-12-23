@@ -27,7 +27,7 @@ function casa(row: Linha, where: Linha = {}): boolean {
     if (k === "NOT") return !casa(row, v);
     if (ehObjeto(v)) {
       // Chave composta (ex.: cpf_empresaId): nenhum operador, só campos — casa com a própria linha
-      const OPERADORES = ["in", "notIn", "not", "has", "contains", "equals", "some", "lt", "lte", "gt", "gte", "is", "isNot"];
+      const OPERADORES = ["in", "notIn", "not", "has", "contains", "equals", "some", "none", "lt", "lte", "gt", "gte", "is", "isNot"];
       if (!(k in row) && !Object.keys(v).some((op) => OPERADORES.includes(op))) return casa(row, v);
       if ("in" in v) return v.in.includes(row[k]);
       if ("notIn" in v) return !v.notIn.includes(row[k]);
@@ -36,6 +36,10 @@ function casa(row: Linha, where: Linha = {}): boolean {
       if ("contains" in v) return String(row[k] ?? "").toLowerCase().includes(String(v.contains).toLowerCase());
       if ("equals" in v) return v.mode === "insensitive" ? String(row[k] ?? "").toLowerCase() === String(v.equals).toLowerCase() : row[k] === v.equals;
       if ("some" in v) return (row[k] ?? []).some((x: Linha) => casa(x, v.some));
+      // Lista de relação ausente na linha de teste = vazia (como no Prisma: "nenhum" casa)
+      if ("none" in v) return !(row[k] ?? []).some((x: Linha) => casa(x, v.none));
+      // Relação 1-1 ausente na linha de teste = sem relação: { isNot: null } não casa
+      if ("isNot" in v && v.isNot === null && Object.keys(v).length === 1) return row[k] != null;
       if (["lt", "lte", "gt", "gte"].some((op) => op in v)) {
         if (row[k] == null) return false; // NULL não compara (como no SQL)
         const n = Number(row[k]);

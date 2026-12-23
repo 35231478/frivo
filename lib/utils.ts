@@ -40,8 +40,10 @@ export function formatarMoeda(valor: number | null | undefined): string {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Math.abs(valor) < 0.005 ? 0 : valor);
 }
 
-export function formatarCpfCnpj(valor: string): string {
-  const numeros = valor.replace(/\D/g, "");
+export function formatarCpfCnpj(valor: string | null | undefined): string {
+  // CPF/CNPJ não é obrigatório no cadastro (tela única, 22/12): sem documento, nada
+  const numeros = (valor ?? "").replace(/\D/g, "");
+  if (!numeros) return "";
   if (numeros.length === 11) {
     return numeros.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
   }
