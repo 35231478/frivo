@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { enviarEmail } from "@/lib/email";
 import { arquivoNota, ErroEmissao } from "@/lib/nfse/emissao-server";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { normalizarEmails } from "@/lib/nfse/emails";
 import { emailsSugeridos } from "@/lib/nfse/emails-server";
 import { formatarMoeda } from "@/lib/utils";
@@ -40,7 +41,7 @@ export async function enviarNotaPorEmail(empresaId: string, notaId: string, emai
   const r = await enviarEmail(empresaId, {
     tipo: "NFSE_EMITIDA", para, cc, referenciaId: nota.id, referenciaTipo: "NotaFiscal",
     variaveis: {
-      cliente_nome: n.cliente.nomeFantasia ?? n.cliente.nome,
+      cliente_nome: nomeExibido(n.cliente),
       numero_nota: n.numero ?? "",
       referencia: n.medicao?.numero ? `a medição ${n.medicao.numero}` : "o serviço prestado",
       valor: formatarMoeda(Number(n.valorServicos) - Number(n.valorDesconto)),

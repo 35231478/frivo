@@ -6,7 +6,7 @@
  * não trava: passar de 20 continua permitido (decisão do Edione).
  */
 
-import type { FotoGaleria, DocumentoGaleria } from "@/lib/os/galeria";
+import type { FotoGaleria, DocumentoGaleria, EquipamentoGaleria } from "@/lib/os/galeria";
 
 export const ANEXOS_MAX = 20;
 
@@ -26,6 +26,8 @@ export interface CartaoAnexo {
   tipo: TipoCartaoAnexo;
   /** O título do cartão; vazio = "Sem título" */
   titulo: string;
+  /** De que equipamento é a foto ("Sala 01 · Loja 03"); null = geral da OS, documento ou assinatura */
+  equipamento?: string | null;
   /** A linha de baixo: a data e a hora */
   em: string | null;
   /** A imagem do cartão (foto e assinatura) */
@@ -41,10 +43,12 @@ export interface CartaoAnexo {
 const data = (d: string | Date | null | undefined) => (d ? (typeof d === "string" ? d : d.toISOString()) : null);
 
 /** Os cartões da grade, do mais novo para o mais antigo; a assinatura no fim, como o último passo do atendimento */
-export function cartoesDeAnexos(galeria: { fotos: FotoGaleria[]; documentos: DocumentoGaleria[] }, aceite: AceiteComAssinatura | null | undefined): CartaoAnexo[] {
+export function cartoesDeAnexos(galeria: { fotos: FotoGaleria[]; documentos: DocumentoGaleria[]; equipamentos?: EquipamentoGaleria[] }, aceite: AceiteComAssinatura | null | undefined): CartaoAnexo[] {
+  const nomes = new Map((galeria.equipamentos ?? []).map((e) => [e.id, [e.titulo, e.unidade].filter(Boolean).join(" · ")]));
   const fotos: CartaoAnexo[] = galeria.fotos.map((f) => ({
     chave: f.chave, tipo: "foto", titulo: (f.legenda ?? "").trim(), em: f.enviadoEm, imagem: f.mini ?? f.src, src: f.src,
-    busca: [f.legenda, f.atividade?.titulo, f.item].filter(Boolean).join(" "), foto: f,
+    equipamento: (f.equipamentoId && nomes.get(f.equipamentoId)) || null,
+    busca: [f.legenda, f.atividade?.titulo, f.item, f.equipamentoId && nomes.get(f.equipamentoId)].filter(Boolean).join(" "), foto: f,
   }));
   const documentos: CartaoAnexo[] = galeria.documentos.map((d) => ({
     chave: `doc:${d.id}`, tipo: "documento", titulo: (d.legenda ?? "").trim() || d.nome, em: d.enviadoEm, imagem: null, src: d.src,
@@ -71,6 +75,8 @@ export const contarAnexos = (cartoes: readonly CartaoAnexo[]) => ({
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export function filtrarAnexos(cartoes: readonly CartaoAnexo[], busca: string): CartaoAnexo[] {
-  const termo = semAcento(busca.trim());
-  return termo ? cartoes.filter((c) => semAcento(`${c.titulo} ${c.busca}`).includes(termo)) : [...cartoes];
+  // Cada palavra em qualquer lugar: "sala 01 loja 03" acha a foto da "Sala 01 · Loja 03"
+  const palavras = semAcento(busca).split(/\s+/).filter(Boolean);
+  if (!palavras.length) return [...cartoes];
+  return cartoes.filter((c) => { const alvo = semAcento(`${c.titulo} ${c.busca}`); return palavras.every((p) => alvo.includes(p)); });
 }

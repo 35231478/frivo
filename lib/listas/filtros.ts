@@ -24,6 +24,7 @@ import { CONTRATO_AVISO_DIAS_PADRAO } from "@/lib/contratos/renovacao";
 import { condFaturaReceber, condOrigemReceber, contasDoFiltro } from "@/lib/financeiro/lista-receber";
 import { condOrigemPagar } from "@/lib/financeiro/lista-pagar";
 import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
+import { valorPesquisado } from "@/lib/financeiro/valor-pesquisado";
 
 /** As OS com material de campo esperando a conferência do escritório (PJ4.2, item 17) */
 export const WHERE_MATERIAL_A_CONFERIR = { itensOrcamento: { some: { conferirCampo: true, materialCampoId: { not: null } } } } as const;
@@ -208,8 +209,8 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
 export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], ve: { clientes: boolean; fornecedores: boolean } = { clientes: true, fornecedores: true }) {
   const statusFiltro = sp.inadimplentes === "1" ? "INADIMPLENTE" as const
     : (["SEM_HISTORICO", "ADIMPLENTE", "INADIMPLENTE"] as const).find((s) => s === sp.status);
-  // Por padrão lista só os ativos; "Mostrar inativos" mostra só os inativos (anotação do Edione)
-  const where: any = { empresaId, ativo: sp.inativos !== "1" };
+  // Por padrão lista só os ativos; Inativo (?inativos=1) mostra só os inativos e Todos (?inativos=todos), os dois
+  const where: any = { empresaId, ...situacaoDoCadastro(sp.inativos) };
   if (statusFiltro) Object.assign(where, whereStatusFinanceiroCliente(statusFiltro));
   if (sp.busca) {
     where.OR = [
@@ -229,6 +230,27 @@ export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], 
   // Tela única (22/12): a aba Todos, Clientes (o padrão) ou Fornecedores, dentro do que a pessoa vê (lib/clientes/perfis)
   where.AND = [...(where.AND ?? []), whereClientesDaAba(abaPerfil(sp.perfil, ve), ve)];
   return { where };
+}
+
+/** A situação da lista de clientes e fornecedores (?inativos=): Ativo (o padrão), Inativo ou Todos */
+export const situacaoDoCadastro = (inativos: string | undefined) => (inativos === "todos" ? {} : { ativo: inativos !== "1" });
+
+/**
+ * Quem existe só como fornecedor (sem cliente ligado), com a mesma busca e situação da lista. Os filtros que só existem
+ * no cliente (segmento, marcador, situação financeira) deixam esses de fora: null.
+ */
+export function whereFornecedoresAvulsos(empresaId: string, sp: SP) {
+  if (sp.segmento || sp.status || sp.inadimplentes || sp.etiqueta || sp.marcadorId) return null;
+  const busca = (sp.busca ?? "").trim();
+  const dig = busca.replace(/\D/g, "");
+  return {
+    empresaId, clienteId: null, perfilFornecedor: true, ...situacaoDoCadastro(sp.inativos),
+    ...(busca && { OR: [
+      { nome: { contains: busca, mode: "insensitive" as const } },
+      { email: { contains: busca, mode: "insensitive" as const } },
+      ...(dig.length >= 3 ? [{ documento: { contains: dig } }, { telefone: { contains: dig } }] : []),
+    ] }),
+  };
 }
 
 /** Status gravado antigo na URL → etapa do ciclo (links antigos continuam funcionando) */
@@ -373,9 +395,12 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   const where: any = { empresaId, excluidaEm: null };
   const and: any[] = [{ status: { not: "PARCELADO" } }];
   const q = literalNaBusca((sp.q ?? "").trim());
+  const valorQ = valorPesquisado(sp.q);
   if (q) {
     and.push({
       OR: [
+        // Como no Conta Azul: "1.234,56" também acha pelo valor
+        ...(valorQ !== null ? [{ valor: valorQ }] : []),
         { numero: { contains: q, mode: "insensitive" } },
         { descricao: { contains: q, mode: "insensitive" } },
         // Nova receita: o código que o cliente usa (pedido de compra) também acha a conta
@@ -417,7 +442,8 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   const cadastro = periodoInstanteBR(sp.cadDe, sp.cadAte);
   if (cadastro) and.push({ criadoEm: cadastro });
   const previsao = periodoDiaCivil(sp.prevDe, sp.prevAte);
-  if (previsao) and.push({ previsaoRecebimento: previsao });
+  // A conta sem previsão vale pelo vencimento, como no Conta Azul e no Previsto do Fluxo de caixa mensal
+  if (previsao) and.push({ OR: [{ previsaoRecebimento: previsao }, { previsaoRecebimento: null, dataVencimento: previsao }] });
   // Como o "Recebido este mês" do painel: o recebimento gravado com hora vale pelo dia de Brasília
   const recebimento = faixasDiaOuInstante(lerPeriodo({ de: sp.recDe, ate: sp.recAte }, agora, { padrao: "todos" }));
   if (recebimento) and.push(condRecebidaNoPeriodo(recebimento));
@@ -667,7 +693,10 @@ export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar 
   else if (!mostrarCancelados(sp)) where.status = { not: "CANCELADO" };
   // Busca por texto: no nome do cadastro ligado, no texto antigo, na descrição e no número
   const buscaFornecedor = sp.fornecedor ? literalNaBusca(sp.fornecedor) : "";
+  const valorBusca = valorPesquisado(sp.fornecedor);
   if (buscaFornecedor) where.OR = [
+    // Como no Conta Azul: "1.234,56" também acha pelo valor
+    ...(valorBusca !== null ? [{ valorTotal: valorBusca }] : []),
     { fornecedorCadastro: { nome: { contains: buscaFornecedor, mode: "insensitive" } } },
     { fornecedor: { contains: buscaFornecedor, mode: "insensitive" } },
     { descricao: { contains: buscaFornecedor, mode: "insensitive" } },
@@ -708,7 +737,8 @@ export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar 
   const cadastro = periodoInstanteBR(sp.cadDe, sp.cadAte);
   if (cadastro) porRateio.push({ criadoEm: cadastro });
   const previsao = periodoDiaCivil(sp.prevDe, sp.prevAte);
-  if (previsao) porRateio.push({ previsaoPagamento: previsao });
+  // A conta sem previsão vale pelo vencimento, como no receber
+  if (previsao) porRateio.push({ OR: [{ previsaoPagamento: previsao }, { previsaoPagamento: null, dataVencimento: previsao }] });
   // Como no "Recebimento" do receber: a conta que teve pagamento no período, o parcial também; o estornado não
   const pagamento = periodoDiaCivil(sp.pagDe, sp.pagAte);
   if (pagamento) porRateio.push({ OR: [{ dataPagamento: pagamento }, { pagamentos: { some: { dataPagamento: pagamento, estornadoEm: null } } }] });

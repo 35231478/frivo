@@ -118,7 +118,7 @@ describe("ações por nota", () => {
 
   it("autorizada: PDF/XML (se o PlugNotas disponibilizou), cancelar (abre a janela de cancelamento); sem reconsultar nem reemitir", () => {
     expect(acoesDaNota({ ...base, status: "CONCLUIDO" })).toEqual({
-      origem: "/financeiro/faturas/m1", pdf: true, xml: true, reconsultar: false, cancelar: true, reemitir: null, excluir: false,
+      origem: "/financeiro/faturas/m1", contrato: null, pdf: true, xml: true, reconsultar: false, cancelar: true, reemitir: null, excluir: false,
     });
     expect(acoesDaNota({ ...base, status: "CONCLUIDO", temPdf: false, temXml: false })).toMatchObject({ pdf: false, xml: false });
   });
@@ -137,7 +137,7 @@ describe("ações por nota", () => {
   });
 
   it("cancelada: nada além de ver e abrir a origem", () => {
-    expect(acoesDaNota({ ...base, status: "CANCELADO" })).toEqual({ origem: "/financeiro/faturas/m1", pdf: false, xml: false, reconsultar: false, cancelar: false, reemitir: null, excluir: false });
+    expect(acoesDaNota({ ...base, status: "CANCELADO" })).toEqual({ origem: "/financeiro/faturas/m1", contrato: null, pdf: false, xml: false, reconsultar: false, cancelar: false, reemitir: null, excluir: false });
   });
 
   it("origem: a OS quando a nota partiu dela; senão a medição; sem nada, null", () => {

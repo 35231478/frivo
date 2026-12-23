@@ -5,6 +5,7 @@ import { DICA_SEM_AGENDAMENTO, FILTRO_SEM_AGENDAMENTO } from "@/lib/listas/filtr
 import { FILTRO_SEM_TECNICO } from "@/lib/os/sem-tecnico";
 import { ALERTAS_ATENDIMENTO, ROTULO_FILTRO_ATENDIMENTO } from "@/lib/atendimento/prazo";
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { CampoBusca, Paginacao, sugerirPorUrl } from "@/components/listagem/listagem-ui";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
 import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados";
@@ -488,6 +489,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
           </div>
         </>) : (<>
           <BarraDaLista esquerda={faixa} className="md:hidden" />
+          <LugarBarraCartoes tela="ordens" className="md:hidden" />
           {/* Celular: a lista vira cartões (não há tabela na tela pequena). No desktop, só a tabela (a visão em cartões saiu) */}
           <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 md:hidden" data-cartoes>
             {ordens.map((os) => (

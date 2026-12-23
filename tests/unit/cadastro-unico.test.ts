@@ -148,8 +148,8 @@ describe("tela única discreta: coluna Tipo em texto e duas caixas pequenas no f
     expect(pagina).toContain('perfis: <span className={PLANILHA.apagado} data-tipo-cadastro>{textoDoTipo(l.perfis)}</span>');
     expect(pagina).toContain('<p className="text-xs text-ink-muted truncate" data-tipo-cadastro>{textoDoTipo(l.perfis)}</p>');
     expect(pagina).toContain('<p className="text-xs text-ink-muted truncate" data-tipo-cadastro>{textoDoTipo(perfis)}</p>');
-    // O lápis do só fornecedor tem a mesma área de toque dos outros (a linha volta à altura normal)
-    expect(pagina).toMatch(/className=\{cn\(ALVO_TOQUE, "p-1\.5 rounded[^"]*"\)\} aria-label=\{`Editar \$\{f\.nome\}`\}/);
+    // O só fornecedor tem o mesmo menu Ações dos outros
+    expect(pagina).toContain("<AcoesComBotao><ClienteAcoes id={f.id} nome={f.nome} ativo={f.ativo} avulso /></AcoesComBotao>");
     // Vários de uma vez: em Mais ações da seleção
     const lote = ler("components/clientes/etiquetas-perfil.tsx");
     expect(lote).toContain('<MenuAcoes rotulo="Mais ações"');

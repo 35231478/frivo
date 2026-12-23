@@ -18,7 +18,8 @@ import { MOTIVO_CORTESIA_MAX, MOTIVO_CORTESIA_MIN, mostrarServicoAnterior, nomes
 import type { GarantiaNaOs } from "@/lib/garantia/servidor";
 import { Dica } from "@/components/ui/dica";
 
-const SELO = "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap";
+// No celular o selo quebra em duas linhas: numa só, passava por baixo dos botões do topo
+const SELO = "inline-flex items-center gap-1 text-[11px] leading-tight font-semibold px-2 py-0.5 rounded-lg sm:rounded-full sm:whitespace-nowrap [&>svg]:shrink-0";
 
 /** O selo ao lado do número da OS */
 export function SeloGarantiaOs({ garantia }: { garantia: GarantiaNaOs | null | undefined }) {

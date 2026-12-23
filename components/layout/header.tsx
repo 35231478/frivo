@@ -26,7 +26,8 @@ import type { GrupoSituacao } from "@/lib/nfse/central";
 import { temPaginaNoPainel } from "@/lib/navegacao/paginas-painel";
 import { gruposDaBusca } from "@/lib/busca/global";
 import { BuscaGlobal } from "@/components/layout/busca-global";
-import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
+import { NovoDoTopo } from "@/components/dashboard/novo-registro";
+import { MenuPessoa } from "@/components/layout/menu-pessoa";
 import { hrefBoletosPagosHoje } from "@/lib/financeiro/boleto-problema";
 
 /**
@@ -45,6 +46,7 @@ interface HeaderProps {
 const ROTULOS_ROTA: Record<string, string> = {
   dashboard: "Painel",
   admin: "Administração",
+  guarda: "Prazos de guarda",
   projetos: "Obras",
   clientes: "Clientes e fornecedores",
   equipamentos: "Equipamentos",
@@ -72,6 +74,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   "contas-bancarias": "Contas bancárias",
   "contas-financeiras": "Contas financeiras",
   historico: "Histórico",
+  compartilhar: "Arquivo recebido",
   importacoes: "Importações",
   faturas: "Faturas",
   perfil: "Meu Perfil",
@@ -414,9 +417,12 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
         })}
       </nav>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1 sm:gap-3">
         {/* Busca do topo (auditoria 05/12, D1): só para quem vê ao menos um dos grupos (permissão e módulo ligado) */}
         {gruposDaBusca(usuario, new Set(desligados)).length > 0 && <BuscaGlobal />}
+
+        {/* O "Novo" em todas as telas, como no Conta Azul */}
+        <NovoDoTopo />
 
         {/* Frivo IA: um ícone discreto, como o assistente no topo do CA; abre o mesmo painel */}
         {frivoIA && <FrivoIA />}
@@ -459,15 +465,11 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
           )}
         </div>
 
-        <div className="w-px h-8 bg-surface-border" />
+        <div className="hidden sm:block w-px h-8 bg-surface-border" />
 
         {/* Avatar / usuário */}
         <div className="flex items-center gap-2.5">
-          <div className="text-right hidden sm:block">
-            <p className="text-sm font-semibold text-ink leading-tight">{usuario.name}</p>
-            <p className="text-xs text-ink-muted leading-tight">{usuario.email}</p>
-          </div>
-          <AvatarTecnico nome={usuario.name} fotoUrl={avatarUrl} size={36} title="" />
+          <MenuPessoa nome={usuario.name} email={usuario.email} avatarUrl={avatarUrl} />
           <button
             onClick={() => void sair()}
             className="text-ink-muted hover:text-atrasado hover:bg-atrasado-claro transition-colors p-2 rounded-lg max-lg:min-w-11 max-lg:min-h-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center"

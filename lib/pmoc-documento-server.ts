@@ -12,6 +12,7 @@ import { cobertoPeloPlano, dataISO } from "@/lib/pmoc";
 import { carregarCronograma } from "@/lib/pmoc-cronograma-server";
 import { descricaoEquipamento, linkRelatorioCliente, montarDocumento, type AtividadesDoTipo, type DadosDocumento } from "@/lib/pmoc-documento";
 import { externaDoCadastro, textoExterna } from "@/lib/equipamento-externa";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { gerarPdfDocumento, type ArquivoArt, type DocumentoPdf } from "@/lib/pmoc-documento-pdf";
 import { CONFIG_PMOC_PADRAO, type ConfigPmoc } from "@/lib/pmoc-avisos";
 import { lerReferencia } from "@/lib/pmoc-renovacao";
@@ -205,7 +206,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
   return {
     pmocId: p.id, empresaId: p.empresaId, status: p.status, ativo: p.ativo,
     dados: {
-      empresa: { nome: p.empresa.nomeFantasia ?? p.empresa.nome, cnpj: p.empresa.cnpj, telefone: p.empresa.telefone ?? p.empresa.celular, email: p.empresa.email, site: p.empresa.site, endereco: enderecoEmLinha(p.empresa), logo: p.empresa.logo },
+      empresa: { nome: nomeExibido(p.empresa), cnpj: p.empresa.cnpj, telefone: p.empresa.telefone ?? p.empresa.celular, email: p.empresa.email, site: p.empresa.site, endereco: enderecoEmLinha(p.empresa), logo: p.empresa.logo },
       pmoc: { nome: p.nome, descricao: p.descricao, status: p.status, ativo: p.ativo, contrato: p.contrato, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!, rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, artArquivoNome: nomeArt,
         rtRegistroUf: p.responsavelTecnico?.registroUf ?? null, rtRnp: p.responsavelTecnico?.rnp ?? null,
         rtContato: [p.responsavelTecnico?.telefone, p.responsavelTecnico?.email].map((v) => (v ?? "").trim()).filter(Boolean).join(" · ") || null },

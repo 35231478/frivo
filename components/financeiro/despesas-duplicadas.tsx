@@ -68,7 +68,7 @@ export function DespesasDuplicadas({ grupos }: { grupos: GrupoNaTela[] }) {
             <li key={g.chave} className="card overflow-hidden" data-grupo-duplicado={g.chave}>
               <div className="flex items-start sm:items-center justify-between gap-3 px-4 py-3 border-b border-surface-border flex-col sm:flex-row">
                 <div className="min-w-0">
-                  <p className="font-semibold text-ink truncate" data-grupo-fornecedor>{g.fornecedor}</p>
+                  <p className="font-semibold text-ink sm:truncate" data-grupo-fornecedor>{g.fornecedor}</p>
                   <p className="text-sm text-ink-muted">
                     <span className="font-medium text-ink tabular-nums" data-grupo-valor>{formatarMoeda(g.valor)}</span>
                     {" · "}vencimento <span data-grupo-vencimento>{dia(g.vencimento)}</span>{" · "}{g.contas.length} contas
@@ -81,12 +81,12 @@ export function DespesasDuplicadas({ grupos }: { grupos: GrupoNaTela[] }) {
               </div>
               <ul className="divide-y divide-surface-border">
                 {g.contas.map((c) => (
-                  <li key={c.id} className="flex items-center gap-3 px-4 py-2.5 text-sm" data-conta-duplicada={c.id}>
+                  <li key={c.id} className="flex items-center gap-3 max-sm:flex-wrap max-sm:gap-y-1 px-4 py-2.5 text-sm" data-conta-duplicada={c.id}>
                     <span className="text-ink-muted tabular-nums whitespace-nowrap shrink-0">nº {c.numero}</span>
-                    <span className="min-w-0 flex-1 truncate text-ink" title={c.descricao}>{c.descricao}</span>
-                    <span className="hidden sm:inline text-ink-muted whitespace-nowrap" data-conta-status>{LABELS_STATUS_CONTA_PAGAR[c.status] ?? c.status}</span>
-                    {c.conferida && <span className="hidden sm:inline text-xs text-ok whitespace-nowrap" data-conta-conferida>conferida</span>}
-                    <Link href={c.href} className="inline-flex items-center gap-1 text-primary-600 hover:underline whitespace-nowrap shrink-0" data-abrir-conta>
+                    <span className="min-w-0 flex-1 max-sm:order-last max-sm:basis-full sm:truncate text-ink" title={c.descricao}>{c.descricao}</span>
+                    <span className="text-ink-muted whitespace-nowrap" data-conta-status>{LABELS_STATUS_CONTA_PAGAR[c.status] ?? c.status}</span>
+                    {c.conferida && <span className="text-xs text-ok whitespace-nowrap" data-conta-conferida>conferida</span>}
+                    <Link href={c.href} className="inline-flex items-center gap-1 text-primary-600 hover:underline whitespace-nowrap shrink-0 max-sm:ml-auto max-sm:py-2" data-abrir-conta>
                       Abrir <ExternalLink className="w-3.5 h-3.5" aria-hidden />
                     </Link>
                   </li>

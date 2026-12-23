@@ -108,6 +108,28 @@ async function montarExecucao() {
   const { AtividadeExecucao } = await import("@/components/os/atividade-execucao");
   await montar(createElement(AtividadeExecucao, { osId: "os1", atividadeId: "a1", titulo: "Preventiva", osNumero: "OS-2026-0001", tipoOs: null }));
 }
+
+describe("OS de 200 equipamentos em 12 lojas", () => {
+  it("25 cartões por vez, até o equipamento aberto; o cartão diz a loja; o que falta também vem em lotes", async () => {
+    const equips = Array.from({ length: 200 }, (_, i) => {
+      const e = eqTela(`e${i}`, "Sala 01", { feito: i < 180 });
+      e.equipamento.unidade = `Loja ${i % 12 + 1}`;
+      return e;
+    });
+    respostas[`${BASE}/execucao`] = { status: 200, corpo: execucao(equips, { conclusao: verificarConclusao(equips.map((e) => paraPendencia(e, true))) }) };
+    await montarExecucao();
+    const cartoes = $$("[data-equipamento-card]").length;
+    expect(cartoes).toBeGreaterThanOrEqual(25);
+    expect(cartoes).toBeLessThan(200);
+    expect(caixa.textContent).toContain("Loja 12 · Split Hi-Wall");
+    await clicar($$("button").find((b) => /Concluir/.test(b.textContent ?? "")) ?? null);
+    expect($$("[data-pendencias] li")).toHaveLength(25);
+    expect(txt("[data-pendencias] li")).toContain("Loja 1");
+    await clicar($("[data-pendencias] [data-ver-mais]"));
+    expect($$("[data-pendencias] li")).toHaveLength(50);
+    expect(escritas()).toEqual([]);
+  });
+});
 const card = (id: string) => $(`[data-equipamento-card="${id}"]`)!;
 const botaoResposta = (id: string, item: string, s: string) => card(id).querySelector(`[data-item="${item}"] [data-resposta="${s}"]`);
 

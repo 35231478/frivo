@@ -98,8 +98,8 @@ describe("3. clientes: Segmento e Satisfação fora do padrão", () => {
     const pagina = fonte("app/(dashboard)/clientes/page.tsx");
     expect(pagina).toContain('{ id: "segmento", titulo: "Segmento", largura: 140, ordenar: "segmento", classe: "truncate", oculta: true }');
     // (leva 3) a Satisfação passou a ser a média do aceite das OS: calculada, sem ordenar pela coluna. Cadastros iguais
-    // ao Field: é a coluna "Média de avaliação" do Field e voltou ao padrão
-    expect(pagina).toContain('{ id: "satisfacao", titulo: "Média de avaliação", largura: 150 }');
+    // ao Field: é a coluna "Média de avaliação" do Field; desde 23/12 o padrão é o do Conta Azul e ela fica em Colunas
+    expect(pagina).toContain('{ id: "satisfacao", titulo: "Média de avaliação", largura: 150, oculta: true }');
     // sem preferência salva, a regra da tabela esconde exatamente as duas
     const ocultas = ocultasEfetivas(PREFERENCIA_VAZIA, [{ id: "nome" }, { id: "segmento", oculta: true }, { id: "satisfacao", oculta: true }, { id: "os" }] as any);
     expect([...ocultas].sort()).toEqual(["satisfacao", "segmento"]);
@@ -184,7 +184,7 @@ describe("4. ficha do cliente: consulta, com Editar como ação", () => {
     expect(lista).not.toContain("/editar`");
     expect(lista.match(/`\/clientes\/\$\{c\.id\}`/g)?.length).toBe(3);
     expect(fonte("lib/listas/sugestoes.ts")).toContain("href: `/clientes/${c.id}` })");
-    expect(fonte("components/clientes/cliente-acoes.tsx")).toContain("const fichaHref = podeEditar ? `/clientes/${id}/editar` : `/clientes/${id}`;");
+    expect(fonte("components/clientes/cliente-acoes.tsx")).toContain("href={avulso ? ficha : `${ficha}/editar`}");
     expect(fonte("app/(dashboard)/clientes/[id]/page.tsx")).toContain("<ClienteForm consulta abaInicial={aba}");
   });
 });

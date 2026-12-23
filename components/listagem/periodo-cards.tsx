@@ -151,7 +151,7 @@ export function CardResumo({ id, rotulo, icone: Icone, cor, q, v, legenda, unida
     <>
       {/* Tile compacto (estilo Conta Azul): rótulo pequeno + ícone discreto numa linha, valor logo abaixo */}
       <div className="flex items-center justify-between gap-1">
-        <p className="text-[11px] text-ink-muted truncate">{rotulo}</p>
+        <p className="text-[11px] text-ink-muted max-md:leading-tight md:truncate">{rotulo}</p>
         {/* Com ⓘ, o ícone do card abre espaço para ele (o ⓘ fica no canto): senão os dois se sobrepõem */}
         {ativo ? <X className={cn("w-3.5 h-3.5 text-ink-subtle shrink-0", dica && "mr-5")} /> : <Icone className={cn("w-4 h-4 shrink-0 opacity-80", cor, dica && "mr-5")} />}
       </div>

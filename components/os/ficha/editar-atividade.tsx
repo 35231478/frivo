@@ -21,7 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
 import { InputDataHora } from "@/components/ui/input-data-hora";
-import { SeletorExecucao, corpoExecucao, temExecutor, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { SeletorExecucao, corpoExecucao, temExecutor, useExecutorUnico, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { conhecidosDaAtividade } from "@/components/os/seletor-tecnicos";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -90,6 +90,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onSalvo }: {
     classificacaoId: a.classificacao?.id ?? a.classificacaoId ?? "",
   });
   const [execucao, setExecucao] = useState<ValorExecucao>(() => valorExecucaoDaAtividade(a));
+  useExecutorUnico(true, opcoesExecucao, f.tipoOsId, execucao, setExecucao);
   // VO-40: o que a tela abriu, para mandar só o que mudou (outra pessoa pode ter trocado a equipe ou a data enquanto
   // esta tela estava aberta; mandar tudo de novo desfazia a troca dela sem aviso)
   const [inicialF] = useState(() => f);

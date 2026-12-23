@@ -12,7 +12,9 @@ import { prisma } from "@/lib/prisma";
 import { hojeBR, lerPeriodo, periodoTela, type PeriodoTela } from "@/lib/periodo";
 import { um, type ParamsUrl } from "@/lib/listagem";
 import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import type { Db } from "@/lib/financeiro/movimentos-server";
+import { custosNaObra } from "@/lib/compras/custo-na-obra-server";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
 import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
 import { reajustarValores } from "@/lib/financeiro/parcelas";
@@ -56,8 +58,8 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
       select: { ordemServicoId: true, valor: true, categoria: true, data: true },
     }),
     // Os itens das notas lançadas ligados a uma obra que não deram entrada no estoque (o que entrou conta na saída)
-    db.$queryRaw<{ projeto_id: string; valor: Prisma.Decimal; data: Date }[]>`
-      SELECT i.projeto_id, i.valor_total AS valor, n.data_emissao AS data
+    db.$queryRaw<{ projeto_id: string; valor: Prisma.Decimal; data: Date; nota_id: string; numero_item: number }[]>`
+      SELECT i.projeto_id, i.valor_total AS valor, n.data_emissao AS data, n.id AS nota_id, i.numero_item
       FROM notas_compra_itens i JOIN notas_compra n ON n.id = i.nota_id
       WHERE n.empresa_id = ${empresaId} AND n.status = 'LANCADA' AND i.projeto_id IS NOT NULL
         AND n.data_emissao >= ${larga.gte} AND n.data_emissao < ${larga.lt}
@@ -86,7 +88,7 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   const receitas = competencia.todas.filter((l) => l.lista === "receber" && !l.encargo); // juros, multa, desconto e tarifa da baixa não são receita do serviço
   const retido = new Map<string, number>();
   // Em lotes (lib/lotes-ids): 3 anos de receitas passam de 27 mil ids, perto do limite de parâmetros do PostgreSQL
-  const contas = await emLotesDeIds(receitas.map((l) => l.contaId), (lote) => db.contaReceber.findMany({
+  const contas = await emLotesDeIds([...new Set([...receitas.map((l) => l.contaId), ...retencoes.map((r) => r.contaId)])], (lote) => db.contaReceber.findMany({
     where: { empresaId, id: { in: lote } },
     select: { id: true, medicaoId: true, orcamentoId: true, contratoId: true, projetoId: true, medicao: { select: { contratoId: true } } },
   }));
@@ -95,7 +97,7 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   const valorDaConta = new Map<string, number>();
   for (const l of receitas) valorDaConta.set(l.contaId, (valorDaConta.get(l.contaId) ?? 0) + l.valor);
   for (const r of retencoes) {
-    const daFatura = r.medicaoId ? contas.filter((c) => c.medicaoId === r.medicaoId).map((c) => c.id) : [];
+    const daFatura = r.medicaoId ? contas.filter((c) => c.medicaoId === r.medicaoId && valorDaConta.has(c.id)).map((c) => c.id) : [];
     const soma = daFatura.reduce((s, id) => s + valorDaConta.get(id)!, 0);
     let falta = r.total;
     (daFatura.length > 1 && soma > 0 ? daFatura : [r.contaId]).forEach((id, k, xs) => {
@@ -147,10 +149,17 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
 
   // A receita: a conta da fatura vai às OS dos itens na proporção de cada um; a obra e o contrato levam a conta inteira
   // quando ela é deles (o campo na conta, ou o contrato da fatura); senão, a parte das OS deles
-  for (const l of receitas) {
+  // A retenção é da nota e fica no mês dela: entra uma vez, na linha do dia original. Sem essa linha no período (o saldo
+  // renegociado foi para outro mês, renegociacao-competencia.ts), entra sozinha no dia da nota
+  const comRetencao = new Set(receitas.filter((l) => !l.renegociada).map((l) => l.contaId));
+  const retencoesSozinhas = [...retido].filter(([id]) => !comRetencao.has(id)).flatMap(([contaId, valor]) => {
+    const r = retencoes.find((x) => x.contaId === contaId);
+    return r ? [{ contaId, valor, dia: r.dia, renegociada: undefined, sozinha: true }] : [];
+  });
+  for (const l of [...receitas, ...retencoesSozinhas]) {
     const c = origem.get(l.contaId);
     if (!c) continue;
-    const valor = r2(l.valor + (retido.get(l.contaId) ?? 0));
+    const valor = r2(l.valor + (l.renegociada || "sozinha" in l ? 0 : retido.get(l.contaId) ?? 0));
     const obraInteira = c.projetoId ?? null;
     const contratoInteiro = c.contratoId ?? c.medicao?.contratoId ?? null;
     if (obraInteira || contratoInteiro) empurrar({ tipo: "receita", valor, dia: l.dia, obra: obraInteira, contrato: contratoInteiro });
@@ -188,7 +197,8 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
     const k = daOs(d.ordemServicoId!);
     if (k) empurrar({ tipo: d.categoria === "MATERIAL" ? "material" : "despesaCampo", valor: Number(d.valor), dia: chaveDiaCivil(d.data), ...k });
   }
-  for (const n of notas) empurrar({ tipo: "material", valor: Number(n.valor), dia: chaveDiaCivil(n.data), obra: n.projeto_id });
+  const custoDosItens = await custosNaObra(empresaId, notas.map((n) => ({ notaId: n.nota_id, numeroItem: n.numero_item, valor: n.valor })), db);
+  for (const [k, n] of notas.entries()) empurrar({ tipo: "material", valor: custoDosItens[k], dia: chaveDiaCivil(n.data), obra: n.projeto_id });
   // A conta que já conta por outra fonte (nota, reembolso, colaborador) não entra de novo
   for (const c of pagar) {
     if (!contaAceitaObra(c)) continue;
@@ -196,7 +206,7 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   }
 
   /* ── O que cada linha mostra ── */
-  const nomeCliente = (c: { nome: string; nomeFantasia: string | null } | null | undefined) => (c ? c.nomeFantasia ?? c.nome : "");
+  const nomeCliente = (c: { nome: string; nomeFantasia: string | null } | null | undefined) => (c ? nomeExibido(c) : "");
   const obraIds = [...new Set(lancamentos.flatMap((l) => (l.obra ? [l.obra] : [])))];
   const contratoIds = [...new Set(lancamentos.flatMap((l) => (l.contrato ? [l.contrato] : [])))];
   const [obras, contratos] = await Promise.all([

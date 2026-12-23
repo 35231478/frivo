@@ -24,6 +24,7 @@ import {
 } from "@/lib/os/galeria";
 import { LinhaDaGaleria } from "@/components/os/linha-da-galeria";
 import { Dica } from "@/components/ui/dica";
+import { useLotes, VerMaisLote } from "@/components/ui/em-lotes";
 import {
   ANEXOS_MAX, cartoesDeAnexos, contarAnexos, filtrarAnexos, filtrarPorTipo, tituloAnexos, totalDeAnexos, type AceiteComAssinatura, type CartaoAnexo, type FiltroAnexos,
 } from "@/lib/os/ficha/anexos-field";
@@ -94,6 +95,8 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
   const nomeSecao = useMemo(() => new Map(secoes.map((s) => [s.chave, s.titulo])), [secoes]);
   const total = galeria.fotos.length;
   const comFoto = secoes.filter((s) => !s.geral && s.fotos.length).length;
+  // OS grande: 25 equipamentos por vez (200 seções com fotos travavam a aba)
+  const lotesSecoes = useLotes(secoes.length);
   const secaoAberta = lightbox ? secoes.find((s) => s.chave === lightbox.secao) : null;
 
   /** Revisão do relatório ao cliente: a foto sai ou não no relatório do link (fica no histórico da OS) */
@@ -210,7 +213,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
   const corpo = (
     <>
       <div className="space-y-4">
-        {secoes.map((s) => (
+        {secoes.slice(0, lotesSecoes.mostrados).map((s) => (
           <SecaoFotos
             key={s.chave} secao={s} podeEditar={podeEditar}
             onAbrir={(indice) => setLightbox({ secao: s.chave, indice })}
@@ -220,6 +223,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
             onNoRelatorio={marcarNoRelatorio}
           />
         ))}
+        <VerMaisLote {...lotesSecoes} />
       </div>
 
       <section className="space-y-3" data-secao-documentos aria-labelledby="titulo-documentos">
@@ -371,13 +375,17 @@ function SecaoFotos({ secao: s, podeEditar, onAbrir, onAdicionar, onExcluir, onE
  * O cartão da foto, o mesmo na lista e no agrupado por equipamento: a imagem que amplia, a origem, a legenda (com o lápis),
  * a atividade, quem e quando, "No relatório" e excluir.
  */
-function CartaoFoto({ foto: f, podeEditar, onAbrir, onExcluir, onEditarLegenda, onNoRelatorio }: { foto: FotoGaleria; podeEditar: boolean; onAbrir: () => void } & AcoesDaFoto) {
+function CartaoFoto({ foto: f, equipamento, podeEditar, onAbrir, onExcluir, onEditarLegenda, onNoRelatorio }: {
+  foto: FotoGaleria; podeEditar: boolean; onAbrir: () => void;
+  /** De que equipamento é a foto, na lista única (no agrupado, o título da seção já diz) */
+  equipamento?: string | null;
+} & AcoesDaFoto) {
   const origem = origemFoto(f);
   const trava = travaExclusao(f);
   return (
     <div className="relative flex w-full min-w-0 flex-col rounded-lg border border-surface-border overflow-hidden bg-white" data-foto={f.chave} data-cartao-anexo="foto">
       <button type="button" onClick={onAbrir} className="relative block aspect-[4/3] bg-surface-page focus:outline-none focus-visible:ring-2 focus-visible:ring-acento"
-        aria-label={`Ampliar foto: ${f.legenda}`}>
+        aria-label={`Ampliar foto: ${[f.legenda, equipamento].filter(Boolean).join(", ")}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={f.mini ?? f.src} alt="" loading="lazy" className="w-full h-full object-cover" data-foto-grade />
         {/* Embaixo à esquerda: em cima à direita fica o botão de excluir, e "App do colaborador" não cabe ao lado dele */}
@@ -394,6 +402,7 @@ function CartaoFoto({ foto: f, podeEditar, onAbrir, onExcluir, onEditarLegenda, 
             </button>
           )}
         </div>
+        {equipamento && <p className="text-xs text-ink truncate" title={equipamento} data-equipamento-anexo>{equipamento}</p>}
         {f.atividade && <p className="text-xs text-ink-muted truncate" title={f.atividade.titulo}>{f.atividade.titulo}</p>}
         <p className="text-[11px] text-ink-subtle truncate" title={quemQuando(f)}>{quemQuando(f)}</p>
         {/* T2 (20): a foto que o técnico escolheu da galeria do celular, com a data em que foi tirada (a linha
@@ -536,7 +545,7 @@ function ModalEnviarFoto({ osId, equipamentos, referenciaInicial, onFechar, onEn
           <span className="text-sm font-medium text-ink">A que esta foto se refere? <span className="text-atrasado" aria-hidden="true">*</span></span>
           <Select value={referencia} onChange={(e) => setReferencia(e.target.value)} required aria-required="true" error={tentou && !referencia}
             placeholder="Escolha o equipamento ou “Geral da OS”" data-referencia-foto>
-            {equipamentos.map((e) => <option key={e.id} value={e.id}>{e.titulo}{e.detalhe ? ` — ${e.detalhe}` : ""}</option>)}
+            {equipamentos.map((e) => <option key={e.id} value={e.id}>{e.titulo}{e.unidade || e.detalhe ? ` — ${[e.unidade, e.detalhe].filter(Boolean).join(" · ")}` : ""}</option>)}
             <option value={REFERENCIA_GERAL}>Geral da OS (não é de um equipamento)</option>
           </Select>
           {!equipamentos.length && <span className="block text-xs text-ink-muted">Sem equipamento vinculado: use “Geral da OS” ou vincule um no painel de Atividades.</span>}
@@ -653,9 +662,13 @@ function ListaDeAnexos({ galeria, secoes, aceite, podeEditar, enviandoDoc, onFot
   const conta = contarAnexos(cartoes);
   const visiveis = filtrarAnexos(filtrarPorTipo(cartoes, filtro), busca);
   const n = totalDeAnexos(galeria, aceite);
+  const lotes = useLotes(visiveis.length, `${filtro}|${busca}`, { tamanho: LOTE_ANEXOS });
   const porEquipamento = agrupar && (filtro === "todos" || filtro === "fotos");
   const chavesVisiveis = new Set(visiveis.map((c) => c.chave));
   const semFoto = visiveis.filter((c) => !c.foto);
+  // OS grande: 25 equipamentos por vez (200 seções com fotos travavam a aba)
+  const grupos = porEquipamento ? secoes.map((s) => ({ ...s, fotos: s.fotos.filter((f) => chavesVisiveis.has(f.chave)) })).filter((s) => !busca.trim() || s.fotos.length) : [];
+  const lotesGrupos = useLotes(grupos.length, busca);
   const filtros: { id: FiltroAnexos; rotulo: string }[] = [
     { id: "todos", rotulo: `Todos (${conta.todos})` }, { id: "fotos", rotulo: `Fotos (${conta.fotos})` }, { id: "documentos", rotulo: `Documentos (${conta.documentos})` },
     ...(relatorios ? [{ id: "relatorios" as const, rotulo: "Relatórios" }] : []),
@@ -666,7 +679,7 @@ function ListaDeAnexos({ galeria, secoes, aceite, podeEditar, enviandoDoc, onFot
       {lista.map((c) => (
         <li key={c.chave} className="flex">
           {c.foto
-            ? <CartaoFoto foto={c.foto} podeEditar={podeEditar} onAbrir={() => onAbrirFoto(c.foto!)} {...acoes} />
+            ? <CartaoFoto foto={c.foto} equipamento={c.equipamento} podeEditar={podeEditar} onAbrir={() => onAbrirFoto(c.foto!)} {...acoes} />
             : <CartaoDeAnexo c={c} podeEditar={podeEditar} onExcluir={onExcluirDocumento} />}
         </li>
       ))}
@@ -717,19 +730,23 @@ function ListaDeAnexos({ galeria, secoes, aceite, podeEditar, enviandoDoc, onFot
       {filtro === "relatorios" ? <section data-secao-relatorios>{relatorios}</section>
         : porEquipamento ? (
           <div className="space-y-4" data-anexos-por-equipamento>
-            {secoes.map((s) => ({ ...s, fotos: s.fotos.filter((f) => chavesVisiveis.has(f.chave)) })).filter((s) => !busca.trim() || s.fotos.length).map((s) => (
+            {grupos.slice(0, lotesGrupos.mostrados).map((s) => (
               <SecaoFotos key={s.chave} secao={s} podeEditar={podeEditar} onAbrir={(i) => onAbrirFoto(s.fotos[i])} onAdicionar={() => onFoto(s.chave)} {...acoes} />
             ))}
+            <VerMaisLote {...lotesGrupos} />
             {semFoto.length > 0 && <div className="space-y-3"><h4 className="text-sm font-semibold text-ink">Documentos</h4>{grade(semFoto)}</div>}
           </div>
         ) : visiveis.length === 0 ? (
           <p className="text-sm text-ink-muted rounded-lg border border-dashed border-surface-border px-4 py-6 text-center" data-anexos-vazio>
             {busca.trim() ? "Nenhum anexo com essa busca." : cartoes.length ? "Nenhum anexo neste filtro." : "Nenhum anexo nesta OS. As fotos da execução entram aqui sozinhas."}
           </p>
-        ) : grade(visiveis)}
+        ) : <>{grade(visiveis.slice(0, lotes.mostrados))}<VerMaisLote {...lotes} /></>}
     </section>
   );
 }
+
+/** Múltiplo de 2, 3 e 4 colunas: a última linha da grade fica completa */
+const LOTE_ANEXOS = 24;
 
 /** O cartão do documento, do vídeo ou da assinatura: abrir pela imagem; baixar e excluir embaixo */
 function CartaoDeAnexo({ c, podeEditar, onExcluir }: { c: CartaoAnexo; podeEditar: boolean; onExcluir: (d: DocumentoGaleria) => void }) {

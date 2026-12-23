@@ -33,6 +33,21 @@ const CLASSES: Record<string, string> = {
   AGENDADO: "bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-200",
 };
 
+/** O selo "Em aberto" da conta vencida na tela (o amarelo do Conta Azul) */
+const CLASSE_EM_ABERTO = "bg-atencao-claro text-atencao-texto";
+
+/**
+ * Decisão do dono (auditoria do padrão Conta Azul, linhas 11 e 63): NA TELA, a conta vencida mostra "Em aberto"; o atraso
+ * é a barra vermelha da linha e o "venceu há N dias" embaixo do vencimento. A regra (chave, cards, filtros e planilha)
+ * continua a de `statusVisualReceber` e `statusVisualPagar`.
+ */
+export function situacaoNaTela(sv: StatusVisual): StatusVisual {
+  return sv.chave === "VENCIDO" ? { ...sv, label: "Em aberto", classe: CLASSE_EM_ABERTO } : sv;
+}
+/** "venceu há 3 dias" (null = não venceu) */
+export const textoVencida = (sv: Pick<StatusVisual, "chave" | "diasAtraso">): string | null =>
+  sv.chave === "VENCIDO" && sv.diasAtraso > 0 ? `venceu há ${sv.diasAtraso} ${sv.diasAtraso === 1 ? "dia" : "dias"}` : null;
+
 /**
  * Dias de hoje (em Brasília) até o vencimento (negativo = vencida). null se sem data. O vencimento
  * é dia civil: no próprio dia é "Vence hoje" até a meia-noite de Brasília, em qualquer navegador.

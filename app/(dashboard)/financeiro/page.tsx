@@ -8,11 +8,15 @@ import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { aplicarPreferencia, blocosPermitidos, COOKIE_PAINEL, larguraNaGrade, lerPreferencia, type BlocoId } from "@/lib/dashboard/blocos";
 import { carregarBlocos, type DadosBloco } from "@/lib/dashboard/visao-geral-server";
-import { COOKIE_OCULTAR_VALORES, HREF_NOVO, NOVO_DO_PAINEL, valoresOcultos, type ItemNovo } from "@/lib/dashboard/visao-geral";
+import { COOKIE_OCULTAR_VALORES, HREF_NOVO, valoresOcultos, type ItemNovo } from "@/lib/dashboard/visao-geral";
+import { CHAVE_PREFERENCIA_PAINEL, lerPreferenciaPainel } from "@/lib/dashboard/preferencia-painel";
+import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
+import { TITULO_VENDAS_CLIENTES, TITULO_VENDAS_VENDEDORES, URL_VENDAS_CLIENTES, URL_VENDAS_VENDEDORES } from "@/lib/financeiro/vendas-relatorios";
+import { prisma } from "@/lib/prisma";
+import { hojeBR } from "@/lib/periodo";
 import { PersonalizarDashboard } from "@/components/dashboard/personalizar-dashboard";
 import { BlocoComErro } from "@/components/dashboard/ui";
 import { BotaoOcultarValores, ValoresDoPainel } from "@/components/dashboard/valores";
-import { NovoRegistro } from "@/components/dashboard/novo-registro";
 import { SecaoFaturamento, SecaoFluxo, SecaoReceberPagar, SecaoSaldo } from "@/components/dashboard/secoes";
 
 export const metadata: Metadata = { title: "Painel financeiro" };
@@ -31,7 +35,12 @@ export default async function FinanceiroDashboardPage() {
   const permissoes = user.permissoes as Permissoes;
   if (!pode(permissoes, "financeiro", "visualizar", user.role)) redirect("/sem-permissao");
   const podeVer = (modulo: string, acao: string = "visualizar") => pode(permissoes, modulo, acao as never, user.role);
-  const [jar, desligados] = await Promise.all([cookies(), modulosDesligados(user.empresaId)]);
+  const [jar, desligados, daConta] = await Promise.all([
+    cookies(), modulosDesligados(user.empresaId),
+    // As escolhas guardadas na conta (valores ocultos e lado); se a leitura falhar, vale o padrão
+    prisma.preferenciaUsuario.findUnique({ where: { usuarioId_chave: { usuarioId: user.id, chave: CHAVE_PREFERENCIA_PAINEL } }, select: { valor: true } }).catch(() => null),
+  ]);
+  const escolhas = lerPreferenciaPainel(daConta?.valor);
 
   // Seções que o perfil pode ver, na ordem/visibilidade escolhidas pelo usuário (cookie deste navegador)
   const pref = lerPreferencia(jar.get(COOKIE_PAINEL.financeiro)?.value);
@@ -39,17 +48,30 @@ export default async function FinanceiroDashboardPage() {
   const dados = await carregarBlocos(visiveis.map((b) => b.id), { empresaId: user.empresaId, podeVer, quem: user });
 
   // O que o perfil pode criar (as mesmas exigências das telas de cadastro). O perfil somente leitura
-  // (Contador) não cria nada: o Novo e os atalhos somem.
+  // (Contador) não cria nada: os atalhos somem.
   const gravaAqui = !user.somenteLeitura;
   const podeCriar: Partial<Record<ItemNovo, boolean>> = {
     receber: podeVer("financeiro", "contasReceber") && gravaAqui,
     pagar: podeVer("financeiro", "fluxoCaixa") && gravaAqui,
   };
-  const itensNovo = NOVO_DO_PAINEL.financeiro.filter((k) => podeCriar[k]);
   const acao = (k: ItemNovo, rotulo: string) => (podeCriar[k] ? { rotulo, href: HREF_NOVO[k] } : null);
+  // Como o "+ Nova venda" do Conta Azul, em cima do gráfico de vendas (a mesma permissão da tela da Nova fatura)
+  const novaFatura = podeVer("financeiro", "medicoes") && gravaAqui ? { rotulo: "Nova fatura", href: "/financeiro/faturas/nova" } : null;
   const largura = larguraNaGrade(visiveis);
   // O A faturar abre a lista de orçamentos: só com a permissão dela e o módulo ligado
   const verOrcamentos = podeVer("orcamentos") && empresaTemModulo(desligados, "orcamentos");
+
+  // O menu ⋮ dos gráficos: os relatórios que detalham cada um, com a mesma permissão da tela de Relatórios
+  const relatorios = {
+    fluxo: podeVer("financeiro", "fluxoCaixa") ? [
+      { id: "fluxo-diario", rotulo: "Ver relatório", href: "/financeiro/fluxo-caixa" },
+      { id: "fluxo-mensal", rotulo: "Fluxo de caixa mensal", href: hrefFluxoMensal(Number(hojeBR().slice(0, 4))) },
+    ] : [],
+    vendas: podeVer("financeiro", "contasReceber") ? [
+      { id: "vendas-clientes", rotulo: TITULO_VENDAS_CLIENTES, href: URL_VENDAS_CLIENTES },
+      { id: "vendas-vendedores", rotulo: TITULO_VENDAS_VENDEDORES, href: URL_VENDAS_VENDEDORES },
+    ] : [],
+  };
 
   function renderizar(id: BlocoId) {
     const d = dados[id];
@@ -57,26 +79,25 @@ export default async function FinanceiroDashboardPage() {
     if (!d || "erro" in d) return <BlocoComErro id={id} titulo={titulo} />;
     switch (id) {
       case "receber-pagar": return (
-        <>
-          {/* Como no Conta Azul: o relatório das duas listas, à direita, acima de A receber e A pagar */}
-          <div className="flex justify-end mb-2">
+        <SecaoReceberPagar d={d as DadosBloco["receber-pagar"]} novaReceita={acao("receber", "Nova receita")} novaDespesa={acao("pagar", "Nova despesa")} verOrcamentos={verOrcamentos} lado={escolhas.lado}
+          // Como no Conta Azul: o relatório das duas listas, à direita, acima de A receber e A pagar
+          relatorio={
             <Link href="/financeiro/relatorios/relacao-contas" data-relacao-contas
               className="inline-flex items-center px-3 py-1.5 rounded-lg border border-surface-border bg-white text-sm text-ink hover:bg-surface-alt transition-colors">
               Relação de contas a receber/pagar
             </Link>
-          </div>
-          <SecaoReceberPagar d={d as DadosBloco["receber-pagar"]} novaReceita={acao("receber", "Nova receita")} novaDespesa={acao("pagar", "Nova despesa")} verOrcamentos={verOrcamentos} />
-        </>
+          } />
       );
       case "saldo": return <SecaoSaldo d={d as DadosBloco["saldo"]} verExtrato={podeVer("financeiro", "fluxoCaixa")} />;
-      case "fluxo": return <SecaoFluxo d={d as DadosBloco["fluxo"]} />;
-      case "faturamento": return <SecaoFaturamento d={d as DadosBloco["faturamento"]} />;
+      case "fluxo": return <SecaoFluxo d={d as DadosBloco["fluxo"]} menu={relatorios.fluxo} />;
+      // A barra abre a Visão de competência (a mesma soma) para quem a vê: Financeiro › Fluxo de caixa
+      case "faturamento": return <SecaoFaturamento d={d as DadosBloco["faturamento"]} naCompetencia={podeVer("financeiro", "fluxoCaixa")} novaFatura={novaFatura} menu={relatorios.vendas} />;
       default: return null;
     }
   }
 
   return (
-    <ValoresDoPainel usuarioId={user.id} iniciais={valoresOcultos(jar.get(COOKIE_OCULTAR_VALORES)?.value, user.id)}>
+    <ValoresDoPainel usuarioId={user.id} iniciais={escolhas.ocultarValores ?? valoresOcultos(jar.get(COOKIE_OCULTAR_VALORES)?.value, user.id)}>
       <div className="space-y-6" data-visao-geral data-painel="financeiro">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-xl font-medium text-ink" data-painel-titulo>Painel financeiro</h1>
@@ -88,7 +109,6 @@ export default async function FinanceiroDashboardPage() {
               />
             )}
             {visiveis.length > 0 && <BotaoOcultarValores />}
-            <NovoRegistro itens={itensNovo} />
           </div>
         </div>
 

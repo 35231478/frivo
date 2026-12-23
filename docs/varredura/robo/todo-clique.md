@@ -55,17 +55,11 @@ Novidades nas checagens:
 
 ### Em aberto
 
-- Diferença de hidratação (#418) que sobrou depois da correção do robô, em parte das listas e do portal, quase sempre depois de um clique: a investigação está na seção abaixo. A varredura da madrugada segue acusando, tela por tela.
+- Diferença de hidratação (#418) que sobrou depois da correção do robô, em parte das listas e do portal, quase sempre depois de um clique: a causa está na seção abaixo.
 
-## Hidratação que sobrou
+## Hidratação (#418)
 
-Depois da correção do robô, ainda aparecem diferenças de hidratação (#418) em algumas telas (listas do financeiro, OS nova, detalhes de cliente, equipamento e OS, portal). O que já se sabe:
-
-- Aparecem só depois de um clique do robô, nunca no carregamento limpo da tela (conferido três vezes, inclusive com o navegador em outro fuso).
-- Não são do fuso: com o servidor no horário de Brasília, igual ao navegador, seguem aparecendo (7 telas na rodada de conferência).
-- Não se repetem de uma rodada para outra nas mesmas telas: a lista muda a cada rodada.
-
-Próximo passo: rodar o robô em modo de desenvolvimento (`--dev`) só nessas telas, que mostra o texto da diferença, como foi feito para achar as marcas do robô. Até lá, o achado fica no relatório da madrugada.
+A causa foi achada e corrigida no #1483: o React que vem no Next 15 perdia o lugar na leitura do HTML quando um pedaço da tela chegava na hora de montar. Detalhes em `docs/varredura/erro-418.md`, naquele PR.
 
 ## Cenários difíceis (23/12)
 
@@ -75,7 +69,9 @@ O robô roda também com a empresa vazia, com os módulos opcionais desligados e
 | --- | --- | --- | --- | --- |
 | Empresa vazia | 1043 | 5417 | 47 | 16 |
 | Módulos desligados | 1006 | 2150 | 12 | 4 |
-| Internet lenta | rodando | rodando | | |
+| Internet lenta, celular (administrador e financeiro) | 366 | 1352 | 0 | 0 |
+
+Estes números são do robô antigo, que deixava passar botão morto (seção seguinte). Na internet lenta, 75 das 267 rotas não foram abertas no celular: 58 do portal, das telas públicas e do app do técnico, fora dos perfis daquela rodada, e 17 de um registro que nenhuma tela levou a abrir.
 
 ### Corrigidos no sistema
 
@@ -89,6 +85,26 @@ O robô roda também com a empresa vazia, com os módulos opcionais desligados e
 - **Relação de contas, Atualizar girando 13 s:** a rodada tinha três navegadores e duas varreduras ao mesmo tempo. Sozinho, o Atualizar volta na hora.
 - **Encargos sem o módulo de folha, "não abriu":** de novo, abre o aviso do módulo desligado. Foi uma navegação interrompida.
 - **Erros 500 de categorias e do Início:** a base local estava sem duas colunas novas do master. Não é defeito do sistema.
+
+## Botão morto que o robô não via (23/12)
+
+O robô contava como efeito o foco sair do botão clicado antes. Isso acontece em qualquer clique, então um botão morto só aparecia se fosse o primeiro da tela. Os zeros de "botão que não faz nada" das rodadas anteriores não valem.
+
+Agora só conta o foco que vai para outro lugar. `tests/unit/robo-ja-ativo-ui.test.ts` confere os dois casos.
+
+### O que ele achou depois disso
+
+| Tela | Achado | Situação |
+|---|---|---|
+| Orçamento, colaborador e fatura novos | O salvar do rodapé às vezes não fazia nada | Corrigido em PR próprio (`useIdDoForm`) |
+| DRE e DRE por centro de custo, sem lançamentos | "Expandir/Recolher" abria um menu sem o que abrir | O menu não aparece |
+| Contratos | "Valor da cobrança" e "Próximo vencimento" cortados no cabeçalho | Colunas mais largas |
+| Estoque, extrato do produto, e Clientes, no celular | Nome cortado | Nome inteiro |
+| Editar veículo | Abas sem dizer qual está aberta | `role="tab"` e `aria-selected` |
+| Contas a pagar, a receber e faturas, "Imprimir" | Alarme falso: a página recarregava e o robô perdia o registro da impressão | Corrigido no robô |
+| Plano e faturamento, "não encontrada" | De propósito, sem a cobrança do Frivo ligada na empresa | Exceção com motivo |
+
+O filtro que girava sem fim na internet lenta tem a mesma causa da tela que não abria depois do clique. Quem resolve é a correção geral do #1502 (`lib/navegacao/soltar-troca.ts`).
 
 ## Como rodar de novo
 

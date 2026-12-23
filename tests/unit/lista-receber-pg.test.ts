@@ -160,7 +160,9 @@ describe.skipIf(!URL_PG)("Contas a receber, a lista do PR 6 (PostgreSQL real)", 
     await prisma.contaReceber.update({ where: { id: "CT" }, data: { dataCompetencia: null } });
     await prisma.contaReceber.update({ where: { id: "M-A" }, data: { previsaoRecebimento: d("2026-11-25") } });
     expect(await numeros({ prevDe: "2026-11-25", prevAte: "2026-11-25" })).toEqual(["M-A"]);
-    expect(await numeros({ prevDe: "2026-11-26" })).toEqual([]);
+    // Com a previsão, o vencimento dela não conta; sem previsão, vale o vencimento, como no Previsto do Fluxo de caixa
+    expect(await numeros({ prevDe: "2026-11-20", prevAte: "2026-11-20" })).not.toContain("M-A");
+    expect((await numeros({ prevDe: "2026-11-26" })).sort()).toEqual(["NOVA", "PARC"]);
     expect((await tela({ q: "M-A" })).contas[0].previsaoRecebimento).toMatch(/^2026-11-25/);
     await prisma.contaReceber.update({ where: { id: "M-A" }, data: { previsaoRecebimento: null } });
   });

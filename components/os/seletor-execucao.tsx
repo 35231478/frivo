@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Car } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BuscaSelect } from "@/components/ui/busca-select";
@@ -83,6 +83,23 @@ export function aplicarExecutor(
   if (tipoOsId && !(t.competencias ?? []).some((c) => c.id === tipoOsId)) return null;
   const base: ValorTecnicos = { tecnicoIds: [t.id], responsavelId: t.id, equipeId: null };
   return { ...base, veiculoId: sugerirVeiculo(base, opcoes.veiculos, veiculoDe).veiculoId };
+}
+
+/**
+ * A empresa com UM colaborador só (quem trabalha sozinho): a visita sem ninguém já vem com ele. Com dois ou mais, ou
+ * com alguém já escolhido, nada muda.
+ */
+export function useExecutorUnico(ligado: boolean, opcoes: OpcoesExecucao, tipoOsId: string, valor: ValorExecucao, aplicar: (v: ValorExecucao) => void) {
+  const vazio = !temExecutor(valor);
+  const feito = useRef(false);
+  useEffect(() => {
+    if (!ligado) { feito.current = false; return; }
+    if (opcoes.carregando || feito.current) return;
+    feito.current = true;
+    if (!vazio || opcoes.tecnicos.length !== 1) return;
+    const unico = aplicarExecutor({ tipo: "tecnico", id: opcoes.tecnicos[0].id }, opcoes, tipoOsId);
+    if (unico) aplicar(unico);
+  }, [ligado, opcoes, tipoOsId, vazio, aplicar]);
 }
 
 /**

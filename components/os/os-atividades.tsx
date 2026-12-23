@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { cn, formatarData, formatarInstante } from "@/lib/utils";
 import { AtividadeEquipamentos } from "@/components/os/atividade-equipamentos";
-import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useExecutorUnico, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { MSG_SEM_EXECUTOR_TELA, atividadeSemExecutor } from "@/lib/atividade-equipe";
 import { conhecidosDaAtividade } from "@/components/os/seletor-tecnicos";
 import { Plus, X, Check, ChevronDown, ChevronRight, Wrench, User, Users, Smartphone, Pencil, Trash2, Loader2, AlertTriangle, Car, Share2, Archive, ArchiveRestore, MoreHorizontal, RotateCcw, Star } from "lucide-react";
@@ -23,7 +23,7 @@ import { SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
 import { TIPO_OS } from "@/components/cadastro-rapido/definicoes";
 import { InputData } from "@/components/ui/input-data";
 import { ConcluirSemEquipamento } from "@/components/os/concluir-sem-equipamento";
-import { atividadeEncerrada, chaveDiaCivil, situacaoPrazo, textoPrazo } from "@/lib/os/prazos";
+import { atividadeEncerrada, chaveDiaCivil, situacaoPrazoAtividade, textoPrazo } from "@/lib/os/prazos";
 import { InputDataHora, MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
 import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
 import { numerarVisitas } from "@/lib/os/visitas";
@@ -70,7 +70,7 @@ export const ATIVIDADES_MAX = 20;
  * (o formulário abre logo abaixo dele); sem isso, o botão fica no rodapé da lista, como sempre.
  * `antesDaLista`: o que vai entre o cabeçalho e a lista (o plano de visitas da OS em campanha).
  */
-export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar, onEditarAtividade, tipoOsPadrao = "", semNova = false }: {
+export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId, onMudou, novaNoTopo, cabecalho, antesDaLista, atendimento, noCabecalho, abrir, field, onCompartilhar, onEditarAtividade, tipoOsPadrao = "", semNova = false, abrirNova = 0 }: {
   osId: string; atividades: any[]; clienteId?: string; unidadeId?: string | null; onMudou?: () => void;
   /** OS igual ao Field (parte 7): a atividade nova já vem com o Tipo de OS da OS */
   tipoOsPadrao?: string;
@@ -97,6 +97,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   onEditarAtividade?: (a: any) => void;
   /** OS concluída e sem "Reabrir OS": não há atividade nova (tiraria a OS de Concluída) */
   semNova?: boolean;
+  /** "Agendar visita" da OS sem atividade: abre o formulário da nova; o número muda a cada pedido (0 = nenhum) */
+  abrirNova?: number;
 }) {
   const [atividades, setAtividades] = useState(iniciais);
   // Agenda (anotação do Edione, 07/12): o dia escolhido já traz a hora padrão da empresa
@@ -107,6 +109,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
     if (abrir) setExpandido((s) => (s.has(abrir.id) ? s : new Set(s).add(abrir.id)));
   }, [abrir]);
   const [mostraForm, setMostraForm] = useState(false);
+  useEffect(() => { if (abrirNova && !semNova) setMostraForm(true); }, [abrirNova, semNova]);
   const [filtro, setFiltro] = useState("");
   const [tiposOs, setTiposOs] = useState<any[]>([]);
   const [salvando, setSalvando] = useState(false);
@@ -138,6 +141,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   // Editar / excluir atividade
   const [editando, setEditando] = useState<any | null>(null);
   const [formEdicao, setFormEdicao] = useState({ titulo: "", tipoOsId: "", dataAgendada: "", prazo: "", duracaoMin: "", observacao: "" });
+  useExecutorUnico(!!editando, opcoesExecucao, formEdicao.tipoOsId, tecnicosEdicao, setTecnicosEdicao);
+  useExecutorUnico(mostraForm, opcoesExecucao, form.tipoOsId, tecnicosNova, setTecnicosNova);
   const [excluindo, setExcluindo] = useState<any | null>(null);
   const [processando, setProcessando] = useState(false);
   const [erroModal, setErroModal] = useState("");
@@ -700,7 +705,7 @@ const COR_CHIP_PRAZO: Record<string, string> = { ATRASADO: "bg-atrasado-claro te
 /** Prazo próprio da atividade, com atraso contado no dia de Brasília. Concluída/cancelada não mostra. */
 function ChipPrazo({ a }: { a: any }) {
   if (!a.prazo || atividadeEncerrada(a.status)) return null;
-  const s = situacaoPrazo(a.prazo, false);
+  const s = situacaoPrazoAtividade(a);
   return <span data-prazo-atividade={s.situacao} className={cn("text-[10px] font-medium px-1.5 py-0.5 rounded-full", COR_CHIP_PRAZO[s.situacao])}>{textoPrazo(s, true)}</span>;
 }
 

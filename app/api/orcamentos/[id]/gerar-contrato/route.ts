@@ -62,10 +62,10 @@ export async function POST(_req: NextRequest, { params }: Params) {
     unidadeIds = [orcamento.unidadeId];
 
   const r = await prisma.$transaction(async (tx) => {
-    // Clique duplo, duas abas, duas pessoas: a segunda conversão espera e recebe o contrato da primeira (antes, erro 500)
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`contrato-da-proposta:${orcamento.id}`}))`;
-    const ja = await tx.contrato.findUnique({ where: { origemOrcamentoId: orcamento.id }, select: { id: true, numero: true } });
-    if (ja) return { ja };
+    // Dois cliques ou duas pessoas: a proposta fica travada até o contrato nascer, e quem chega depois é levado a ele
+    await tx.$executeRaw`SELECT id FROM orcamentos WHERE id = ${id} AND empresa_id = ${empresaId} FOR UPDATE`;
+    const existente = await tx.contrato.findUnique({ where: { origemOrcamentoId: id } });
+    if (existente) return { contrato: existente, jaExistia: true };
     // Número pelo contador da empresa, sob trava, na mesma transação do INSERT
     const numero = await proximoNumero(tx, empresaId, "contrato");
     const novo = await tx.contrato.create({
@@ -130,10 +130,10 @@ export async function POST(_req: NextRequest, { params }: Params) {
       },
     });
 
-    return { novo };
+    return { contrato: novo, jaExistia: false };
   });
-  if (r.ja) return NextResponse.json({ contratoId: r.ja.id, numero: r.ja.numero, jaExistia: true });
-  const contrato = r.novo;
+  const { contrato } = r;
+  if (r.jaExistia) return NextResponse.json({ contratoId: contrato.id, numero: contrato.numero, jaExistia: true });
 
   // COM-1.2: a proposta virou contrato ATIVO — o contrato está fechado: gera a comissão do vendedor
   const { comissoesDoContratoNoStatus } = await import("@/lib/comissoes/contrato-server");

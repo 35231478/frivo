@@ -372,18 +372,21 @@ describe("QR Codes (impressão)", () => {
 // e a reativação também confirmada. Antes eram dois botões próprios com um confirmar() e um texto só dele.
 // IN-20 (decisão do Edione, 17/12): na linha, como na ficha, nos locais e nos contatos: Inativar e Reativar,
 // com o texto do filtro Inativos.
-// Tela única (22/12, decisão do Edione): na linha da lista fica só Editar (ou o olho); Inativar e Reativar foram para
-// "Mais ações" do cadastro aberto (components/clientes/mais-acoes-cliente), com a mesma confirmação (InativarRegistro).
+// 23/12 (pedido do Edione, como no Conta Azul): a linha da lista tem o menu Ações (Editar, Inativar, Vender, Orçar e
+// Excluir); o cadastro aberto continua com Mais ações. A confirmação é a mesma nos dois (InativarRegistro).
 describe("Clientes: ações da linha e Mais ações do cadastro aberto", () => {
+  let daLinha: [string, string | null][] = [];
   async function abrir(permissoes: Permissoes, ativo = true) {
     const { ClienteAcoes } = await import("@/components/clientes/cliente-acoes");
     const { MaisAcoesCliente } = await import("@/components/clientes/mais-acoes-cliente");
     await montar(createElement("div", null,
-      createElement(ClienteAcoes, { id: "c1", nome: "Padaria Pão Quente" }),
+      createElement(ClienteAcoes, { id: "c1", nome: "Padaria Pão Quente", ativo }),
       createElement(MaisAcoesCliente, { id: "c1", nome: "Padaria Pão Quente", ativo, excluivel: false, aoMudarAtivo: () => {} }),
     ), permissoes);
-    // A linha só tem o lápis (ou o olho)
-    expect($('[data-acoes-cliente="c1"]')!.querySelectorAll("a, button")).toHaveLength(1);
+    // A linha: o menu Ações, com os itens de quem está logado
+    await clicar($('[data-acoes-cliente="c1"] [data-acao="menu"]'));
+    daLinha = [...document.querySelectorAll("[data-menu-acoes] [data-item]")].map((i) => [i.getAttribute("data-item")!, i.getAttribute("href")]);
+    await clicar(document.querySelector("[data-menu-acoes]")!.previousElementSibling);
     await clicar($('[data-mais-acoes-cliente="c1"]'));
   }
   const P = (acoes: ("visualizar" | "criar" | "editar" | "excluir")[]) => montarPermissoes({ clientes: acoes });
@@ -393,24 +396,22 @@ describe("Clientes: ações da linha e Mais ações do cadastro aberto", () => {
   const dialogo = () => $('[role="dialog"]');
   beforeEach(() => { respostas["GET /api/clientes/c1/impacto"] = { status: 200, corpo: { bloqueio: null, avisos: [] } }; });
 
-  it("quem só visualiza: abre a ficha para ver (olho), sem Inativar nem Reativar", async () => {
+  it("quem só visualiza: abre a ficha para ver, sem Inativar nem Reativar", async () => {
     await abrir(P(["visualizar"]));
-    expect($("[data-abrir-cliente]")!.getAttribute("aria-label")).toBe("Ver Padaria Pão Quente");
-    // (leva 2) o olho abre a FICHA em consulta, não o formulário de edição
-    expect($("[data-abrir-cliente]")!.getAttribute("href")).toBe("/clientes/c1");
+    // (leva 2) abre a FICHA em consulta, não o formulário de edição
+    expect(daLinha).toEqual([["visualizar", "/clientes/c1"]]);
     expect(inativarBtn()).toBeNull();
     expect(reativarBtn()).toBeNull();
   });
 
-  it("editar sem excluir: lápis, sem Inativar; excluir sem editar: Inativar, e a ficha abre para ver", async () => {
+  it("editar sem excluir: Editar, sem Inativar; excluir sem editar: Inativar, e a ficha abre para ver", async () => {
     await abrir(P(["visualizar", "editar"]));
-    expect($("[data-abrir-cliente]")!.getAttribute("aria-label")).toBe("Editar Padaria Pão Quente");
-    expect($("[data-abrir-cliente]")!.getAttribute("href")).toBe("/clientes/c1/editar"); // o lápis vai direto para a edição
+    expect(daLinha).toEqual([["editar", "/clientes/c1/editar"]]); // Editar vai direto para a edição
     expect(inativarBtn()).toBeNull();
     expect(reativarBtn()).toBeNull(); // cliente ativo não tem o que reativar
     act(() => root.unmount());
     await abrir(P(["visualizar", "excluir"]));
-    expect($("[data-abrir-cliente]")!.getAttribute("aria-label")).toBe("Ver Padaria Pão Quente");
+    expect(daLinha).toEqual([["visualizar", "/clientes/c1"], ["inativar", null], ["excluir", null]]);
     expect(inativarBtn()).toBeTruthy();
   });
 
@@ -429,7 +430,7 @@ describe("Clientes: ações da linha e Mais ações do cadastro aberto", () => {
     await abrir(P(["visualizar", "editar", "excluir"]));
     await clicar(inativarBtn());
     expect(txt(dialogo())).toContain("Inativar cliente Padaria Pão Quente?");
-    expect(txt(dialogo())).toContain("O cliente sai da lista e volta pelo filtro Inativos. Nada é apagado");
+    expect(txt(dialogo())).toContain("O cadastro sai da lista e fica na situação Inativo. Nada é apagado");
     expect(txt($("[data-avisos]"))).toContain("Tem 1 contrato ativo (CT-1)");
     // sem campo de motivo: o cliente não tem onde guardar (e o servidor não lê)
     expect($("textarea", dialogo()!)).toBeNull();
@@ -713,6 +714,8 @@ describe("CNPJ no cadastro rápido de cliente — as regras puras", () => {
     const rotulos = { nome: "Nome / Razão social", nomeFantasia: "Nome fantasia", telefone: "Telefone", email: "E-mail" };
     expect(notaDaSugestao(["nome", "nomeFantasia", "telefone"], rotulos, "Dados da Receita Federal")).toBe("Dados da Receita Federal: nome / razão social, nome fantasia e telefone. Confira antes de salvar.");
     expect(notaDaSugestao(["nome", "nomeFantasia", "telefone", "email"], rotulos, "Dados da Receita Federal")).toBe("Dados da Receita Federal: nome / razão social, nome fantasia, telefone e e-mail. Confira antes de salvar.");
+    // Sigla fica em maiúsculas
+    expect(notaDaSugestao(["cep", "estado"], { cep: "CEP", estado: "UF" }, "Dados da Receita Federal")).toBe("Dados da Receita Federal: CEP e UF. Confira antes de salvar.");
     expect(notaDaSugestao(["telefone"], rotulos, "Dados da Receita Federal")).toBe("Dados da Receita Federal: telefone. Confira antes de salvar.");
     expect(notaDaSugestao(["nome", "telefone"], rotulos, "Dados da Receita Federal")).toBe("Dados da Receita Federal: nome / razão social e telefone. Confira antes de salvar.");
     expect(notaDaSugestao([], rotulos, "Dados da Receita Federal")).toBe("Dados da Receita Federal: nada a preencher, os campos já estavam preenchidos.");
@@ -804,8 +807,11 @@ describe("CNPJ no cadastro rápido de cliente — na tela", () => {
     const corpos = gravacoes().filter((c) => c.url === "/api/clientes").map((c) => c.corpo);
     expect(corpos[0]).toEqual({ tipoPessoa: "JURIDICA", nome: "Padaria Ltda", cpfCnpj: "45.723.174/0001-10", email: "contato@padaria.com.br" });
     expect(corpos[1]).toEqual({ tipoPessoa: "JURIDICA", nome: "Padaria Ltda", cpfCnpj: "45.723.174/0001-10" });
-    expect(CLIENTE.campos.map((c) => c.nome)).toEqual(["tipoPessoa", "cpfCnpj", "nome", "nomeFantasia", "telefone", "email"]);
-    expect(CLIENTE.campos.find((c) => c.nome === "email")!.obrigatorio).toBeFalsy();
+    expect(CLIENTE.campos.map((c) => c.nome)).toEqual(["tipoPessoa", "cpfCnpj", "nome", "nomeFantasia", "telefone", "email", "cep", "logradouro", "numero", "bairro", "cidade", "estado"]);
+    expect(CLIENTE.campos.filter((c) => c.obrigatorio).map((c) => c.nome)).toEqual(["tipoPessoa", "nome"]);
+    // Empresa nova: o endereço vai junto e vira o local do cliente (a OS não nasce "Sem local")
+    await CLIENTE.criar({ tipoPessoa: "JURIDICA", cpfCnpj: "45723174000110", nome: "Padaria Ltda", cep: "74083-010", logradouro: "Rua 10", numero: "45", cidade: "Goiânia", estado: "GO" });
+    expect(gravacoes().filter((c) => c.url === "/api/clientes").at(-1)!.corpo).toMatchObject({ cep: "74083-010", endereco: "Rua 10", numero: "45", cidade: "Goiânia", estado: "GO" });
   });
 
   it("não preenche no escuro: o que já foi digitado NÃO é trocado, e a frase lista só o que entrou", async () => {
@@ -894,7 +900,7 @@ describe("as telas da leva seguem o padrão (varredura)", () => {
     expect(pagina).not.toContain("Novo Cadastro");
     // o botão de criar continua atrás da permissão (cadastros iguais ao Field: o alto da lista está em TopoListaClientes)
     // (quem cria cliente ou grava fornecedor: o formulário único decide a etiqueta)
-    expect(pagina).toMatch(/<TopoListaClientes podeCriar=\{podeCriar\} marcadores=\{marcadores\} total=\{total\} aba=\{aba\} abas=\{abas\} podeNovoCadastro=\{podeCriar \|\| podeFornecedor\} \/>/);
+    expect(pagina).toMatch(/<TopoListaClientes podeCriar=\{podeCriar\} marcadores=\{marcadores\} total=\{total\} aba=\{aba\} abas=\{abas\} podeNovoCadastro=\{podeCriar \|\| podeFornecedor\} situacoes=\{situacoes\} \/>/);
     expect(fonte("components/clientes/topo-lista-clientes.tsx")).toMatch(/novo=\{podeNovoCadastro \? <BotaoNovo rotulo="Novo cadastro" href=\{hrefNovoCadastro\(aba\)\}/);
   });
 

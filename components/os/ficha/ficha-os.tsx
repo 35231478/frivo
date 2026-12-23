@@ -13,6 +13,7 @@ import { Card, CardTitulo } from "@/components/ui/card";
 import { EditarNoContexto } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { ObraDaOsInfo } from "@/components/projetos/obra-da-os";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { formatarDataHora, LABELS_PRIORIDADE } from "@/lib/utils";
@@ -44,7 +45,7 @@ export function FichaOs({ os, central, onAtualizado, mais = false }: {
           {/* a prioridade saiu do topo (o Field não tem): fica aqui */}
           {mais && os.prioridade && <Info rotulo="Prioridade"><span data-prioridade-os={os.prioridade}>{LABELS_PRIORIDADE[os.prioridade] ?? os.prioridade}</span></Info>}
           {!mais && <Info rotulo="Cliente" acao={<EditarNoContexto id={os.cliente.id} rotulo="Editar o cadastro do cliente" edicao={CLIENTE.edicao()} />}>
-            {os.cliente.nomeFantasia ?? os.cliente.nome}
+            {nomeExibido(os.cliente)}
           </Info>}
           {!mais && os.unidade && (
             <Info rotulo="Local" acao={<EditarNoContexto id={os.unidade.id} rotulo="Editar o cadastro do local"

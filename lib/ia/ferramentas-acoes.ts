@@ -28,6 +28,8 @@ import type { PropostaIA } from "@/lib/ia/proposta";
 import { escopoOs, filtroNumero, nomeCli, t, textoCurto, type ContextoIA, type Ferramenta } from "@/lib/ia/base";
 import { AUTONOMIA_DA_ACAO, MSG_NIVEL_SEM_PREPARO } from "@/lib/ia/autonomia";
 import { autonomiaDaEmpresa } from "@/lib/ia/autonomia-server";
+import { dividirEmParcelas, MAX_PARCELAS, motivoPlanoInvalido } from "@/lib/financeiro/parcelas";
+import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 
 const PRIORIDADES = ["BAIXA", "NORMAL", "ALTA", "URGENTE"] as const;
 const ROTULO_PRIORIDADE: Record<string, string> = { BAIXA: "Baixa", NORMAL: "Normal", ALTA: "Alta", URGENTE: "Urgente" };
@@ -40,6 +42,7 @@ const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora no formato HH:M
 /** O que volta ao modelo quando falta algo ou o nome bate com mais de um registro (nada é proposto) */
 type Pendencia = { faltando: string } | { escolher: string; opcoes: string[] } | { erro: string };
 type Resultado = { proposta: PropostaIA } | Pendencia;
+export type ResultadoAcao = Resultado;
 
 const ddmm = (d: Date) => { const [, m, x] = chaveDiaBR(d).split("-"); return `${x}/${m}`; };
 const quando = (d: Date) => `${ddmm(d)} às ${horaBR(d)}`;
@@ -52,10 +55,10 @@ export function instanteDe(diaTxt: string, horaTxt: string): Date | null {
   return chaveDiaBR(x) === diaTxt ? x : null;
 }
 
-function selar(ctx: ContextoIA, tipo: TipoAcao, dados: Record<string, unknown>, titulo: string, linhas: string[], avisos: string[]): Resultado {
+export function selar(ctx: ContextoIA, tipo: TipoAcao, dados: Record<string, unknown>, titulo: string, linhas: string[], avisos: string[], registros?: PropostaIA["registros"]): Resultado {
   const token = assinarProposta({ tipo, dados, empresaId: ctx.empresaId, usuarioId: ctx.usuarioId }, (ctx.agora ?? new Date()).getTime());
   if (!token) return { erro: "As ações pelo chat não estão disponíveis neste servidor." };
-  return { proposta: { tipo, titulo, linhas, avisos, token } };
+  return { proposta: { tipo, titulo, linhas, avisos, token, ...(registros?.length && { registros }) } };
 }
 
 /**
@@ -281,25 +284,40 @@ const entradaCobranca = z.object({
   valor: z.number().positive("Valor maior que zero").max(10_000_000),
   vencimento: dia,
   forma: z.enum(FORMAS).optional(),
+  parcelas: z.number().int().min(1).max(MAX_PARCELAS).optional(),
+  valorDaParcela: z.boolean().optional(),
 }).strict();
 
+const diaDoPlano = (k: string) => k.split("-").reverse().join("/");
+
 async function prepararCobranca(i: z.infer<typeof entradaCobranca>, ctx: ContextoIA): Promise<Resultado> {
-  const valor = Math.round(i.valor * 100) / 100;
-  if (valor <= 0 || Math.abs(valor - i.valor) > 1e-9) return { erro: "Valor com mais de duas casas decimais." };
+  const dito = Math.round(i.valor * 100) / 100;
+  if (dito <= 0 || Math.abs(dito - i.valor) > 1e-9) return { erro: "Valor com mais de duas casas decimais." };
+  // Em 2 ou mais vezes: o plano do financeiro (os centavos que sobram vão na 1ª). "10x de 150" = o valor é o da parcela
+  const vezes = (i.parcelas ?? 1) > 1 ? i.parcelas! : 0;
+  const valor = vezes && i.valorDaParcela ? Math.round(dito * 100) * vezes / 100 : dito;
   const venc = instanteDe(i.vencimento, "12:00");
   if (!venc) return { erro: "Vencimento inválido." };
   const c = await acharCliente(i.cliente, ctx);
   if (!("cliente" in c)) return c as Pendencia;
   const cliente = c.cliente!;
+  const plano = vezes ? dividirEmParcelas(valor, vezes, i.vencimento) : null;
+  const motivo = plano && motivoPlanoInvalido(valor, plano);
+  if (motivo) return { erro: motivo };
+  // A conta de recebimento padrão, como a tela já traz marcada
+  const contaBancariaId = await contaPadraoDaEmpresa(ctx.empresaId);
   const hoje = chaveDiaBR(ctx.agora ?? new Date());
   const avisos = [...avisoDoCliente(cliente), ...(i.vencimento < hoje ? ["O vencimento já passou: a conta nasce vencida."] : [])];
   return selar(ctx, "criar_cobranca", {
     clienteId: cliente.id, descricao: i.descricao, valor, dataVencimento: i.vencimento, ...(i.forma && { formaPagamento: i.forma }),
+    ...(contaBancariaId && { contaBancariaId }), ...(plano && { parcelas: plano }),
   }, "Nova cobrança", [
     `Cliente: ${nomeCli(cliente)}`,
     `Descrição: ${t(i.descricao, 160)}`,
     `Valor: ${formatarMoeda(valor)}`,
-    `Vencimento: ${i.vencimento.split("-").reverse().join("/")}`,
+    plano
+      ? `Parcelas: ${plano.length}, ${plano.length <= 4 ? plano.map((p) => `${formatarMoeda(p.valor)} em ${diaDoPlano(p.vencimento)}`).join("; ") : `de ${formatarMoeda(plano.at(-1)!.valor)}, de ${diaDoPlano(plano[0].vencimento)} a ${diaDoPlano(plano.at(-1)!.vencimento)}`}`
+      : `Vencimento: ${diaDoPlano(i.vencimento)}`,
     `Forma: ${i.forma ? ROTULO_FORMA[i.forma] : "a definir"}`,
   ], avisos);
 }
@@ -355,7 +373,7 @@ export const FERRAMENTAS_ACOES: Ferramenta[] = [
   },
   {
     nome: "preparar_cobranca",
-    descricao: `Prepara uma conta a receber (cobrança) para a pessoa confirmar na tela. ${proposta} Valor e vencimento só os que o usuário disse: nunca calcule, estime nem sugira valor. Não emite boleto.`,
+    descricao: `Prepara uma conta a receber (cobrança) para a pessoa confirmar na tela. ${proposta} Valor e vencimento só os que o usuário disse: nunca calcule, estime nem sugira valor. Não emite boleto. Em várias vezes ("em 3 vezes", "3x"), use parcelas; o vencimento é o da primeira.`,
     entrada: entradaCobranca,
     schema: {
       type: "object",
@@ -363,8 +381,10 @@ export const FERRAMENTAS_ACOES: Ferramenta[] = [
         cliente: { type: "string", description: "Nome, nome fantasia ou CNPJ/CPF do cliente" },
         descricao: { type: "string", description: "Do que é a cobrança" },
         valor: { type: "number", description: "Valor em reais, como o usuário disse" },
-        vencimento: { type: "string", description: "Vencimento, AAAA-MM-DD" },
+        vencimento: { type: "string", description: "Vencimento (o da primeira parcela), AAAA-MM-DD" },
         forma: { type: "string", enum: [...FORMAS] },
+        parcelas: { type: "integer", description: "Em quantas vezes" },
+        valorDaParcela: { type: "boolean", description: "true quando o valor dito é o de cada parcela" },
       },
       required: ["cliente", "descricao", "valor", "vencimento"],
     },

@@ -4,6 +4,7 @@ import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { prisma } from "@/lib/prisma";
 import { formatarData, LABELS_STATUS_OS, LABELS_PRIORIDADE } from "@/lib/utils";
 import { chaveHojeBR } from "@/lib/fuso";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { whereOrdensDaLista } from "@/lib/listas/filtros-server";
 import { atrasoJustificado, prazoEfetivo, rotuloMotivoAtraso, rotuloResponsabilidadeAtraso, situacaoPrazoExecucao } from "@/lib/os/prazo-execucao";
 import { formatarDiaCivil, textoPrazo } from "@/lib/os/prazos";
@@ -12,6 +13,7 @@ import { SORT_ORDENS, SORT_TIPO } from "@/lib/os/lista-server";
 import { compararPorTipo, tiposDaOs } from "@/lib/os/ordem-por-tipo";
 import { protegerFormula } from "@/lib/exportacao/formula";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
+import { SELECT_COMECOU } from "@/lib/os/comecou";
 
 function csvCampo(v: string | null | undefined): string {
   // Texto que começa com = + - @ sai com apóstrofo (contra fórmula; números não) — lib/exportacao/formula
@@ -41,7 +43,7 @@ export async function GET(req: NextRequest) {
     include: {
       cliente: { select: { nome: true, nomeFantasia: true } },
       responsavel: { select: { nome: true } },
-      atividades: { select: { tipoOs: { select: { nome: true } } } },
+      atividades: { select: { ...SELECT_COMECOU, tipoOs: { select: { nome: true } } } },
     },
     // a mesma ordem da lista, com o mesmo desempate
     orderBy: [SORT_ORDENS[sort](dir), { id: "asc" }],
@@ -59,7 +61,7 @@ export async function GET(req: NextRequest) {
     const tipos = [...new Set(o.atividades.map((a) => a.tipoOs?.nome).filter(Boolean))].join(" / ");
     return [
       o.chamadoNumero ?? o.numero,
-      o.cliente.nomeFantasia ?? o.cliente.nome,
+      nomeExibido(o.cliente),
       tipos || "—",
       LABELS_STATUS_OS[o.status] ?? o.status,
       LABELS_PRIORIDADE[o.prioridade] ?? o.prioridade,

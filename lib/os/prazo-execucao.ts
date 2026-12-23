@@ -14,6 +14,7 @@
  */
 import { z } from "zod";
 import { chaveDiaBR, chaveDiaCivil, chaveHojeBR, diaCivilDeChave, hojeDiaCivil, inicioHojeBR } from "@/lib/fuso";
+import { visitaComecou, whereVisitaComecou, type VisitaLida } from "@/lib/os/comecou";
 import { situacaoPrazo, textoPrazo } from "@/lib/os/prazos";
 import { competenciaCurta, competenciaDe, concluidaNoPrazo, diaDeReferencia } from "@/lib/desempenho/regras";
 import { pode, type Permissoes } from "@/lib/permissoes";
@@ -40,17 +41,25 @@ export function prazoEfetivo(os: DatasDaOs): Date | null {
   return base ? diaCivilDeChave(chaveDiaCivil(base)) : null;
 }
 
-/** Situação do prazo de execução hoje (em Brasília): no prazo, vence hoje, atrasada… */
-export const situacaoPrazoExecucao = (os: DatasDaOs & { status: string }, agora: Date = new Date()) =>
-  situacaoPrazo(prazoEfetivo(os), osEncerrada(os.status), agora);
+/**
+ * Situação do prazo de execução hoje (em Brasília): no prazo, vence hoje, atrasada… Sem prazo próprio, o que vale é o
+ * dia da visita: a que já começou (lib/os/comecou) não está atrasada. O prazo próprio é compromisso: vencido, atrasa.
+ */
+export function situacaoPrazoExecucao(os: OsComVisitas, agora: Date = new Date()): ReturnType<typeof situacaoPrazo> {
+  const s = situacaoPrazo(prazoEfetivo(os), osEncerrada(os.status), agora);
+  return s.situacao === "ATRASADO" && !temPrazoProprio(os) && (os.atividades ?? []).some((a) => visitaComecou(a, agora))
+    ? { situacao: "EM_ANDAMENTO", diasAtraso: 0, diasRestantes: 0 } : s;
+}
+/** A OS com as visitas dela: quem chama `osAtrasada` traz `atividades` (SELECT_COMECOU) */
+export type OsComVisitas = DatasDaOs & { status: string; atividades?: VisitaLida[] };
 
-/** A regra única de "OS atrasada": aberta e com o dia do prazo já passado em Brasília. */
-export const osAtrasada = (os: DatasDaOs & { status: string }, agora: Date = new Date()) =>
+/** A regra única de "OS atrasada": aberta, com o dia do prazo já passado em Brasília e a visita ainda por começar. */
+export const osAtrasada = (os: OsComVisitas, agora: Date = new Date()) =>
   situacaoPrazoExecucao(os, agora).situacao === "ATRASADO";
 
 /**
  * A MESMA regra como filtro do banco (dashboard, sino, lista): OS aberta com o prazo vencido — o
- * próprio ou, sem ele, a data prevista. Junte com `empresaId`.
+ * próprio ou, sem ele, a data prevista sem visita começada. Junte com `empresaId`.
  */
 export function whereOsAtrasada(agora: Date = new Date()) {
   const hoje = hojeDiaCivil(agora);
@@ -58,7 +67,7 @@ export function whereOsAtrasada(agora: Date = new Date()) {
     status: { notIn: [...STATUS_FINAIS_OS] },
     OR: [
       { prazoExecucao: { lt: hoje } },
-      { prazoExecucao: null, previsaoConclusao: previstaAntesDe(agora) },
+      { prazoExecucao: null, previsaoConclusao: previstaAntesDe(agora), atividades: { none: whereVisitaComecou(agora) } },
     ],
   };
 }
@@ -244,6 +253,7 @@ export interface AtividadeParaAtraso {
   prazo?: Date | string | null;
   dataAgendada?: Date | string | null;
   concluidaEm?: Date | string | null;
+  avisosCliente?: VisitaLida["avisosCliente"];
 }
 export interface OsParaAtraso extends DatasDaOs {
   status: string;
@@ -254,13 +264,14 @@ export interface OsParaAtraso extends DatasDaOs {
 /**
  * A atividade está (ou ficou) atrasada? A atividade CONCLUÍDA é julgada pela regra única do
  * desempenho (`concluidaNoPrazo`, lib/desempenho/regras): o que aqui se pode justificar é exatamente o
- * que lá conta como atraso. Ainda aberta, atrasou se o dia de referência (o prazo próprio ou, sem
- * ele, o dia agendado) já passou em Brasília. Cancelada não atrasa.
+ * que lá conta como atraso. Ainda por começar (lib/os/comecou), atrasou se o dia de referência (o prazo
+ * próprio ou, sem ele, o dia agendado) já passou em Brasília. A que já começou e a cancelada não atrasam.
  */
 export function atividadeAtrasou(a: AtividadeParaAtraso, agora: Date = new Date()): boolean {
   if (a.status === "CANCELADA") return false;
   const datas = { prazo: a.prazo ?? null, dataAgendada: a.dataAgendada ?? null };
   if (a.status === "CONCLUIDA") return concluidaNoPrazo({ ...datas, concluidaEm: a.concluidaEm ?? null }) === false;
+  if (visitaComecou(a, agora)) return false;
   const referencia = diaDeReferencia(datas);
   return !!referencia && chaveHojeBR(0, agora) > referencia;
 }

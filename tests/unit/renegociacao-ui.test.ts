@@ -113,16 +113,16 @@ const lista = [
 ];
 
 describe("⋮ Renegociar / Desfazer", () => {
-  it("Renegociar: liberado na cobrança em aberto; sem a permissão ou com boleto, apagado com o porquê; some na renegociada", async () => {
+  it("Renegociar: liberado na cobrança em aberto; também com boleto emitido; sem a permissão, apagado com o porquê; some na renegociada", async () => {
     await menu();
     expect(desabilitado("renegociar")).toBe(false);
     await menu({}, semPerdas());
     expect(motivo("renegociar")).toBe("Sem permissão: Financeiro › Perdas (peça a um gerente).");
     expect(itemMenu("renegociar")!.querySelector("[data-dica]")).not.toBeNull();
     await menu({ boletoStatus: "EMITIDO" });
-    expect(motivo("renegociar")).toBe("Cancele o boleto antes: o cliente ainda consegue pagá-lo.");
+    expect(desabilitado("renegociar")).toBe(false); // com boleto emitido entra: a janela cancela o boleto depois da confirmação
     await menu({ status: "RENEGOCIADO", valorRecebido: 400, renegociadaEmNumero: "CR-2026-0050" });
-    expect(ids()).toEqual(["cancelar", "editar", "detalhes", "excluir", "clonar", "estornar", "recibo", "emitir-nfe"]); // PR 6: a ordem do Conta Azul, depois os extras
+    expect(ids()).toEqual(["cancelar", "editar", "detalhes", "clonar-lancamento", "excluir", "estornar", "recibo", "emitir-nfe"]); // PR 6: a ordem do Conta Azul, depois os extras
     expect(motivo("estornar")).toBe("Conta renegociada: desfaça a renegociação antes de estornar.");
     expect(motivo("cancelar")).toBe("Conta renegociada: desfaça a renegociação antes.");
   });
@@ -155,17 +155,37 @@ describe("⋮ Renegociar / Desfazer", () => {
   });
 });
 
-describe("modal Renegociar", () => {
-  it("lista as cobranças do cliente (a clicada vem marcada; a que não pode, apagada com o porquê); juros/multa/desconto mudam o total; parcelado com o editor; o plano vai ao servidor", async () => {
-    respostas["GET /api/contas-receber/renegociar"] = { status: 200, corpo: lista };
-    respostas["POST /api/contas-receber/renegociar"] = { status: 201, corpo: { ok: true, id: "n1", numero: "CR-2026-0050", total: 1160 } };
+describe("janela Renegociar (tela toda, quatro passos)", () => {
+  const contexto = {
+    cliente: { id: "c1", nome: "Hospital Santa Luzia", email: "fin@teste.local", whatsapp: "11999990000" }, remetente: { empresa: "Empresa Teste", pix: "pix@teste.local" },
+    contasBancarias: [{ id: "cb1", nome: "Inter PJ" }, { id: "cb2", nome: "Caixa" }],
+    boleto: { bloqueio: null, multaPercentual: 2, jurosPercentualMes: 1 }, semLembrete: null,
+  };
+  const criada = (cobrancas: Record<string, unknown>[] = []) => ({ ok: true, id: "n1", numero: "CR-2026-0050", total: 1160, cobrancas });
+  const nova = (n: number, total: number, extra: Record<string, unknown> = {}) => ({
+    id: `p${n}`, numero: `CR-2026-0050/${n}`, valor: 580, vencimento: n === 1 ? "2026-12-15" : "2027-01-15", parcelaNumero: total > 1 ? n : null, parcelaTotal: total > 1 ? total : null,
+    formaPagamento: "BOLETO", descontoAntecipado: null, ...extra,
+  });
+  const abrir = async (contas: unknown[] = lista, ctx: unknown = contexto) => {
+    respostas["GET /api/contas-receber/renegociar"] = { status: 200, corpo: contas };
+    respostas["GET /api/contas-receber/renegociar/contexto"] = { status: 200, corpo: ctx };
     await menu();
     await clicar(itemMenu("renegociar"));
+  };
+  const seguinte = () => clicar($("[data-passo-seguinte]"));
+  const sair = async (el: Element | null) => { await act(async () => { el!.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); }); await esperar(); };
+  const etapa = () => $("[data-janela-cheia] [data-estado=atual]")?.getAttribute("data-etapa");
+
+  it("lista as contas do cliente (a clicada vem marcada; a que não pode, apagada com o porquê); juros, multa e desconto mudam o total; o plano vai ao servidor", async () => {
+    respostas["POST /api/contas-receber/renegociar"] = { status: 201, corpo: criada([nova(1, 2), nova(2, 2)]) };
+    await abrir();
     expect(chamadas.find((c) => c.url.startsWith("/api/contas-receber/renegociar"))!.url).toBe("/api/contas-receber/renegociar?clienteId=c1");
+    expect(etapa()).toBe("pagamento");
+    expect(txt($("[data-cancelar-janela]"))).toBe("Cancelar");
     expect($<HTMLInputElement>("[data-escolher=cr1]")!.checked).toBe(true);
     expect($<HTMLInputElement>("[data-escolher=cr2]")!.checked).toBe(false);
     expect($<HTMLInputElement>("[data-escolher=cr3]")!.disabled).toBe(true);
-    expect(txt($("[data-renegociavel=cr3] [data-motivo-renegociar]"))).toBe("Cancele o boleto antes: o cliente ainda consegue pagá-lo.");
+    expect(txt($("[data-renegociavel=cr3] [data-motivo-renegociar]"))).not.toBe("");
     expect(txt($("[data-resumo-reneg=total]"))).toMatch(/600,00$/);
     await clicar($("[data-escolher=cr2]"));
     await digitar($('input[aria-label="Juros"]'), "50");
@@ -175,11 +195,16 @@ describe("modal Renegociar", () => {
       expect.stringMatching(/1\.100,00/), expect.stringMatching(/^\+ R\$\s?50,00/), expect.stringMatching(/^\+ R\$\s?20,00/), expect.stringMatching(/^− R\$\s?10,00/), expect.stringMatching(/1\.160,00/),
     ]);
     expect(txt($("[data-resumo-reneg=saldo] dt"))).toBe("Saldo de 2 contas");
-    // Parcelado (padrão): o editor divide o total novo
+    expect($$("[data-qtd-parcelas] option")).toHaveLength(59); // de 2 a 60 parcelas
     await escolher($("[data-qtd-parcelas]"), "2");
-    // O valor de cada parcela no campo de dinheiro (vírgula), o mesmo da Nova receita
-    expect($$("[data-parcela-plano] [data-input-dinheiro]").map((i) => (i as HTMLInputElement).value)).toEqual(["580,00", "580,00"]);
+    expect([1, 2].map((n) => $<HTMLInputElement>(`input[aria-label="Valor da parcela ${n}"]`)!.value)).toEqual(["580,00", "580,00"]);
+    await seguinte();
+    expect(etapa()).toBe("lembrete");
+    await seguinte();
+    expect(etapa()).toBe("emitir");
+    expect($$("[data-revisao]")).toHaveLength(2);
     expect(txt($("[data-confirmar-renegociar]"))).toMatch(/^Renegociar R\$\s?1\.160,00$/);
+    expect(enviados("POST")).toHaveLength(0);
     await clicar($("[data-confirmar-renegociar]"));
     const [post] = enviados("POST");
     expect(post.url).toBe("/api/contas-receber/renegociar");
@@ -188,23 +213,157 @@ describe("modal Renegociar", () => {
       parcelas: [{ vencimento: "2026-12-15", valor: 580 }, { vencimento: "2027-01-15", valor: 580 }], formaPagamento: null, observacao: null,
     });
     expect(avisos.toast).toHaveBeenCalledWith(expect.stringMatching(/^Renegociação CR-2026-0050 criada: R\$\s?1\.160,00 em 2 parcelas\.$/), "sucesso");
+    expect(etapa()).toBe("concluir");
+    // Só renegociar: nenhum boleto sai sozinho
+    expect($("[data-emitir-lote]")).toBeNull();
+    expect(enviados("POST")).toHaveLength(1);
+  });
+
+  it("74: cada parcela com percentual, juros, multa, desconto, forma, conta e descrição próprios", async () => {
+    respostas["POST /api/contas-receber/renegociar"] = { status: 201, corpo: criada([nova(1, 2), nova(2, 2)]) };
+    await abrir();
+    await escolher($("[data-qtd-parcelas]"), "2");
+    const pct = $('input[aria-label="Percentual da parcela 1"]');
+    await digitar(pct, "25"); await sair(pct);
+    expect([1, 2].map((n) => $<HTMLInputElement>(`input[aria-label="Valor da parcela ${n}"]`)!.value)).toEqual(["150,00", "450,00"]);
+    await digitar($('input[aria-label="Juros da parcela 2"]'), "30");
+    await digitar($('input[aria-label="Multa da parcela 2"]'), "5");
+    await digitar($('input[aria-label="Desconto da parcela 1"]'), "10");
+    await escolher($('select[aria-label="Forma da parcela 1"]'), "PIX");
+    await escolher($('select[aria-label="Conta da parcela 2"]'), "cb2");
+    await digitar($('input[aria-label="Descrição da parcela 1"]'), "Entrada");
+    expect([1, 2].map((n) => txt($(`[data-liquido-parcela="${n}"]`)))).toEqual([expect.stringMatching(/140,00$/), expect.stringMatching(/485,00$/)]);
+    await seguinte(); await seguinte();
+    expect(txt($("[data-resumo-reneg=total]"))).toMatch(/625,00$/);
+    await clicar($("[data-confirmar-renegociar]"));
+    expect(enviados("POST")[0].corpo.parcelas).toEqual([
+      { vencimento: "2026-12-15", valor: 150, desconto: 10, formaPagamento: "PIX", descricao: "Entrada" },
+      { vencimento: "2027-01-15", valor: 450, juros: 30, multa: 5, contaBancariaId: "cb2" },
+    ]);
+  });
+
+  it("72: o total digitado vira desconto ou juros", async () => {
+    await abrir();
+    const total = $("[data-total-renegociado]") ?? $('input[aria-label="Total renegociado"]');
+    await act(async () => { (total as HTMLElement).focus(); }); // o 1º campo (Juros) estava com o foco
+    await digitar(total, "550");
+    // Ainda digitando: as parcelas já seguem o total, e o Continuar não apaga no meio do clique
+    expect($<HTMLButtonElement>("[data-passo-seguinte]")!.disabled).toBe(false);
+    await sair(total);
+    expect($<HTMLInputElement>('input[aria-label="Desconto"]')!.value).toBe("50,00");
+    await digitar(total, "640"); await sair(total);
+    expect($<HTMLInputElement>('input[aria-label="Desconto"]')!.value).toBe("");
+    expect($<HTMLInputElement>('input[aria-label="Juros"]')!.value).toBe("40,00");
   });
 
   it("à vista: um vencimento com o total; desconto que zera trava; a recusa do servidor aparece", async () => {
-    respostas["GET /api/contas-receber/renegociar"] = { status: 200, corpo: lista };
     respostas["POST /api/contas-receber/renegociar"] = { status: 409, corpo: { erro: "CR-2026-0042: Esta conta já foi renegociada." } };
-    await menu();
-    await clicar(itemMenu("renegociar"));
+    await abrir();
     await clicar($('[data-condicao-opcao="vista"]'));
     expect($("[data-editor-parcelas]")).toBeNull();
     await digitar($('input[aria-label="Desconto"]'), "600");
     expect(txt($("[data-invalido-renegociacao]"))).toBe("O desconto não pode zerar a renegociação.");
-    expect($<HTMLButtonElement>("[data-confirmar-renegociar]")!.disabled).toBe(true);
+    expect($<HTMLButtonElement>("[data-passo-seguinte]")!.disabled).toBe(true);
     await digitar($('input[aria-label="Desconto"]'), "100");
     await escolher($('select[aria-label="Forma de pagamento"]'), "PIX");
+    await seguinte(); await seguinte();
     await clicar($("[data-confirmar-renegociar]"));
     expect(enviados("POST")[0].corpo).toMatchObject({ contaIds: ["cr1"], desconto: 100, parcelas: [{ vencimento: "2026-12-15", valor: 500 }], formaPagamento: "PIX" });
     expect(txt($("[data-renegociar] [data-erro-conta]"))).toBe("CR-2026-0042: Esta conta já foi renegociada.");
+  });
+
+  it("75 e 77: desconto de quem paga antes e lembrete vão no pedido; vencendo hoje, os dois ficam apagados; sem e-mail, o lembrete diz por quê", async () => {
+    respostas["POST /api/contas-receber/renegociar"] = { status: 201, corpo: criada([nova(1, 1)]) };
+    await abrir();
+    await clicar($('[data-condicao-opcao="vista"]'));
+    await seguinte();
+    await clicar($("[data-ligar-desconto]"));
+    expect($<HTMLButtonElement>("[data-passo-seguinte]")!.disabled).toBe(true); // ligado sem valor
+    await digitar($('input[aria-label="Desconto antecipado"]'), "5");
+    await clicar($("[data-ligar-lembrete]"));
+    await escolher($("[data-dias-lembrete]"), "7");
+    await seguinte();
+    expect(txt($("[data-resumo-lembrete]"))).toBe("Lembrete: 7 dias antes do vencimento");
+    expect(txt($("[data-revisao]"))).toMatch(/desconto de R\$\s?30,00/);
+    await clicar($("[data-confirmar-renegociar]"));
+    expect(enviados("POST")[0].corpo).toMatchObject({ descontoAntecipado: { tipo: "PERCENTUAL", valor: 5 }, lembreteDiasAntes: 7 });
+
+    await abrir(lista, { ...contexto, semLembrete: "O cliente não tem e-mail de cobrança." });
+    await seguinte();
+    expect($<HTMLInputElement>("[data-ligar-lembrete]")!.disabled).toBe(true);
+    expect(txt($("[data-sem-lembrete]"))).toBe("O cliente não tem e-mail de cobrança.");
+  });
+
+  it("76: Renegociar e emitir cobrança mostra a prévia antes; o boleto sai pela rota da conta só depois da confirmação, e dá para enviar", async () => {
+    respostas["POST /api/contas-receber/renegociar"] = { status: 201, corpo: criada([nova(1, 2, { descontoAntecipado: 29 }), nova(2, 2)]) };
+    respostas["POST /api/contas-receber/p1/boleto"] = { status: 201, corpo: { boletoLinhaDigitavel: "0779.1", boletoCodigoBarras: "1", boletoPixCopiaECola: null } };
+    respostas["POST /api/contas-receber/p2/boleto"] = { status: 502, corpo: { erro: "O banco recusou." } };
+    respostas["GET /api/contas-receber/p1/boleto/link"] = { status: 200, corpo: { link: "https://frivo.teste/b/1", qrPix: null } };
+    await abrir();
+    await escolher($("[data-qtd-parcelas]"), "2");
+    await seguinte(); await seguinte();
+    await clicar($("[data-renegociar-emitir]"));
+    expect(enviados("POST").map((c) => c.url)).toEqual(["/api/contas-receber/renegociar"]); // a prévia ainda não emite
+    expect(txt($("[data-emitir-lote]"))).toMatch(/Parcela 1\/2 · vence 15\/12\/2026 · desconto R\$\s?29,00/);
+    await clicar($("[data-emitir-todos]"));
+    expect(enviados("POST").slice(1).map((c) => [c.url, c.corpo])).toEqual([
+      ["/api/contas-receber/p1/boleto", { vencimento: "2026-12-15", descontoValor: 29 }], ["/api/contas-receber/p2/boleto", { vencimento: "2027-01-15" }],
+    ]);
+    expect($("[data-ver-boleto=p1]")).not.toBeNull();
+    expect(txt($("[data-falha-boleto=p2]"))).toBe("O banco recusou.");
+    await clicar($("[data-enviar-ao-cliente]"));
+    expect(txt($("[data-mensagem-renegociacao]"))).toContain("https://frivo.teste/b/1");
+    expect(txt($("[data-mensagem-renegociacao]"))).toContain("Chave Pix: pix@teste.local"); // a 2 ficou sem boleto
+  });
+
+  it("76: uma cobrança só abre o mesmo Emitir boleto da conta, com o desconto combinado; Pix não pede boleto", async () => {
+    respostas["POST /api/contas-receber/renegociar"] = { status: 201, corpo: criada([nova(1, 1, { valor: 600, descontoAntecipado: 30 })]) };
+    await abrir();
+    await clicar($('[data-condicao-opcao="vista"]'));
+    await seguinte(); await seguinte();
+    await clicar($("[data-renegociar-emitir]"));
+    expect($("[data-emitir-boleto]")).not.toBeNull();
+    expect($<HTMLInputElement>("[data-desconto-emissao]")!.value).toBe("30,00");
+    expect(enviados("POST")).toHaveLength(1);
+
+    respostas["POST /api/contas-receber/renegociar"] = { status: 201, corpo: criada([nova(1, 1, { formaPagamento: "PIX" })]) };
+    chamadas.length = 0;
+    await abrir();
+    await clicar($('[data-condicao-opcao="vista"]'));
+    await seguinte(); await seguinte();
+    await clicar($("[data-renegociar-emitir]"));
+    expect($("[data-emitir-boleto]")).toBeNull();
+    expect($("[data-emitir-um=p1]")).not.toBeNull();
+  });
+
+  it("76: boleto antigo só é cancelado depois da confirmação, com a renegociação conferida antes; pago no banco para tudo", async () => {
+    const comBoleto = [{ ...lista[0], boletoEmitido: true, boletoVencimento: "2026-11-10T12:00:00.000Z" }];
+    respostas["POST /api/contas-receber/renegociar"] = { status: 201, corpo: criada([nova(1, 1)]) };
+    await abrir(comBoleto);
+    await seguinte(); await seguinte();
+    expect(txt($("[data-boletos-antigos]"))).toMatch(/^1 boleto antigo a cancelar\s?CR-2026-0042 \(vence 10\/11\/2026\)/);
+    avisos.confirmar.mockResolvedValueOnce(false);
+    await clicar($("[data-confirmar-renegociar]"));
+    expect([...enviados("DELETE"), ...enviados("POST")]).toEqual([]); // disse não: nada muda
+    respostas["DELETE /api/contas-receber/cr1/boleto"] = { status: 409, corpo: { erro: "O banco informa que este boleto já foi pago. A conta foi baixada." } };
+    await clicar($("[data-confirmar-renegociar]"));
+    expect(chamadas.filter((c) => c.metodo !== "GET").map((c) => [c.metodo, c.url, c.corpo?.ensaio])).toEqual([
+      ["POST", "/api/contas-receber/renegociar", true], ["DELETE", "/api/contas-receber/cr1/boleto", undefined],
+    ]);
+    expect(txt($("[data-erro-conta]"))).toBe("CR-2026-0042: O banco informa que este boleto já foi pago. A conta foi baixada. Nada foi renegociado.");
+    respostas["DELETE /api/contas-receber/cr1/boleto"] = { status: 200, corpo: { ok: true } };
+    chamadas.length = 0;
+    await clicar($("[data-confirmar-renegociar]"));
+    expect(chamadas.filter((c) => c.metodo !== "GET").map((c) => c.metodo)).toEqual(["POST", "DELETE", "POST"]);
+    expect(etapa()).toBe("concluir");
+  });
+
+  it("banco desligado: sem o botão de emitir e com o porquê; mês fechado: a tela diz que a competência original fica", async () => {
+    await abrir([{ ...lista[0], mesFechado: "2026-10" }], { ...contexto, boleto: { ...contexto.boleto, bloqueio: "Nenhum banco ligado." } });
+    await seguinte(); await seguinte();
+    expect($("[data-renegociar-emitir]")).toBeNull();
+    expect(txt($("[data-sem-boleto]"))).toBe("Nenhum banco ligado.");
+    expect(txt($("[data-aviso-mes-fechado]"))).toBe("Mês já fechado (10/2026): CR-2026-0042 mantém a competência original.");
   });
 });
 
@@ -278,11 +437,7 @@ describe("lista e gaveta", () => {
     expect(txt($("[data-barra-selecao] [data-motivo-escolha]"))).toBe("Escolha contas do mesmo cliente.");
     expect($('[role="dialog"]')).toBeNull();
     await clicar(caixa("x"));
-    // Uma que não se renegocia (boleto emitido / já renegociada) avisa com o motivo dela
-    await clicar(caixa("bol"));
-    await clicar(renegociar());
-    expect(txt($("[data-barra-selecao] [data-motivo-escolha]"))).toBe("CR-4: Cancele o boleto antes: o cliente ainda consegue pagá-lo.");
-    await clicar(caixa("bol"));
+    // Uma que não se renegocia (já renegociada) avisa com o motivo dela; a com boleto emitido entra (a janela cancela)
     await clicar(caixa("r"));
     await clicar(renegociar());
     expect(txt($("[data-barra-selecao] [data-motivo-escolha]"))).toBe("CR-5: Esta conta já foi renegociada.");

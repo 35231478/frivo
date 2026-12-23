@@ -1035,7 +1035,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       {isEditing && (
         <Painel ativo={aba === "comunicacao"} id="comunicacao">
           <FormSection title="Preferências de comunicação" icon={<Send className="w-3.5 h-3.5" />} dica={`Quais contatos recebem cada tipo de comunicação e por qual canal. Os contatos ficam na aba ${consulta ? "Geral" : "Dados"}.`}>
-            <fieldset disabled={consulta} className="min-w-0"><ComunicacaoPreferencias clienteId={initialData!.id} ativo={aba === "comunicacao"} onGerenciar={irParaContatos} linkContatos={linkContatos} /></fieldset>
+            <fieldset disabled={consulta || !podeCliente} className="min-w-0"><ComunicacaoPreferencias clienteId={initialData!.id} ativo={aba === "comunicacao"} onGerenciar={irParaContatos} linkContatos={linkContatos} /></fieldset>
           </FormSection>
         </Painel>
       )}
@@ -1043,7 +1043,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       <Painel ativo={aba === "documentos"} id="documentos">
         <FormSection title="Anexos" icon={<Paperclip className="w-3.5 h-3.5" />}>
           {isEditing
-            ? <AnexosManager clienteId={initialData!.id} anexosIniciais={initialData!.anexos ?? []} somenteLeitura={consulta} />
+            ? <AnexosManager clienteId={initialData!.id} anexosIniciais={initialData!.anexos ?? []} somenteLeitura={consulta || !podeCliente} />
             : <AnexosLocal anexos={anexosNovos} onChange={setAnexosNovos} />}
         </FormSection>
       </Painel>

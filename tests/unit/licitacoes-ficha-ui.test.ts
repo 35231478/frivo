@@ -170,12 +170,13 @@ describe("Licitações: a ficha na tela", () => {
     expect(disputa).toMatch(/basis-\[calc\(100%-9rem\)\] truncate/);
     const proposta = ler("app/(impressao)/licitacoes/[id]/proposta/page.tsx");
     expect(proposta).toContain('const SO_LARGO = "hidden sm:table-cell print:table-cell";');
-    // Item, Un., Qtd. e Preço unitário: no cabeçalho e na linha
-    expect(proposta.match(/\$\{SO_LARGO\}/g)).toHaveLength(8);
+    // Item, Unidade, Quantidade e Valor unitário: no cabeçalho e na linha
+    expect(proposta.match(/, SO_LARGO\)\}/g)).toHaveLength(8);
     expect(proposta).toMatch(/sm:hidden print:hidden" data-proposta-item-celular/);
     // Na folha: o valor global sai uma vez só, e o rodapé não cria uma última folha vazia
-    expect(proposta).toContain('<tfoot className="table-row-group">');
-    expect(proposta).toContain("<RodapeDocumento empresa={empresa} />");
+    expect(proposta).not.toContain("<tfoot");
+    expect(proposta).toMatch(/<CorpoTabela [\s\S]*?rotulo="Valor global"/);
+    expect(proposta).toContain("<RodapeDocumento empresa={empresa} documento={");
   });
 
   it("Disputa: lance abaixo do piso avisa antes de registrar", async () => {

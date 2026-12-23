@@ -41,7 +41,7 @@ const abrir = async () => {
 };
 
 describe("o ícone do Frivo IA no topo", () => {
-  it("é um ícone só, com o tooltip Frivo IA, no lugar onde foi posto (não flutua) e sem consultar nada antes do clique", async () => {
+  it("é um ícone só, com o tooltip Frivo IA, no lugar onde foi posto (não flutua) e sem alerta aberto, nenhuma contagem", async () => {
     await montar();
     const b = botao()!;
     expect(b).toBeTruthy();
@@ -50,7 +50,8 @@ describe("o ícone do Frivo IA no topo", () => {
     expect(b.getAttribute("aria-label")).toBe("Frivo IA");
     expect(b.textContent).toBe("");
     expect(b.className).not.toMatch(/\bfixed\b|bottom-|shadow|rounded-full|gradient|animate-/);
-    expect((globalThis as any).fetch).not.toHaveBeenCalled();
+    // Antes do clique, só a contagem dos alertas; a conversa e o modelo não são consultados
+    expect((globalThis as any).fetch.mock.calls.map((c: any[]) => c[0])).toEqual(["/api/ia/alertas"]);
   });
 
   it("o clique abre o mesmo painel", async () => {

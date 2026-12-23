@@ -44,7 +44,7 @@ describe.skipIf(!URL_PG)("Nova despesa: fornecedor opcional, competência, códi
     process.env.NEXTAUTH_SECRET ||= "segredo-de-teste-0123456789abcdef";
     (globalThis as any).prisma = undefined;
     ({ prisma } = await import("@/lib/prisma"));
-    for (const r of ["contas-pagar", "contas-pagar/[id]"]) await import(/* @vite-ignore */ `@/app/api/${r}/route`);
+    for (const r of ["contas-pagar", "contas-pagar/[id]", "contas-receber"]) await import(/* @vite-ignore */ `@/app/api/${r}/route`);
 
     await prisma.empresa.createMany({ data: [
       { id: "e1", nome: "Polar Clima", cnpj: "12.345.678/0001-90", email: "e@x.com" },
@@ -135,6 +135,49 @@ describe.skipIf(!URL_PG)("Nova despesa: fornecedor opcional, competência, códi
     const semValor = await nova({ valorTotal: 1000, parcelas: [{ vencimento: "2027-01-10", valor: 1000 }, { vencimento: "2027-02-10", valor: 0 }] });
     expect(semValor.status).toBe(400);
     expect(await contas()).toBe(antes);
+  });
+
+  it("Pago: a conta à vista nasce paga, com um pagamento do valor inteiro na conta escolhida; com rateio também", async () => {
+    await prisma.categoriaFinanceira.createMany({ data: [
+      { id: "k1", empresaId: "e1", nome: "Tarifas", tipo: "DESPESA" }, { id: "k2", empresaId: "e1", nome: "Impostos", tipo: "DESPESA" },
+    ], skipDuplicates: true });
+    const r = await nova({ valorTotal: 77.7, dataVencimento: "2026-01-20", formaPagamento: "PIX", contaBancariaId: "inter", baixaEm: "2026-01-20" });
+    expect(r.status).toBe(201);
+    expect(r.json.status).toBe("PAGO_TOTAL");
+    const c = await prisma.contaPagar.findUnique({ where: { id: r.json.id }, include: { pagamentos: true } });
+    expect([c.status, Number(c.valorPago), Number(c.saldoRestante)]).toEqual(["PAGO_TOTAL", 77.7, 0]);
+    expect(c.pagamentos.map((p: any) => [Number(p.valor), p.dataPagamento.toISOString().slice(0, 10), p.formaPagamento, p.contaBancariaId, p.banco, p.usuarioId]))
+      .toEqual([[77.7, "2026-01-20", "PIX", "inter", "Inter PJ", "uA"]]);
+    const comRateio = await nova({ valorTotal: 100, dataVencimento: "2026-01-20", baixaEm: "2026-01-21", rateio: [{ categoriaId: "k1", valor: 60, centros: [] }, { categoriaId: "k2", valor: 40, centros: [] }] });
+    expect(comRateio.json.status, JSON.stringify(comRateio.json)).toBe("PAGO_TOTAL");
+  });
+
+  it("Pago recusado (data futura, sem conta, parcelado, conta de outra empresa): 400 e nada gravado", async () => {
+    const antes = await contas(); const pagos = await prisma.pagamentoContaPagar.count();
+    const ok = { valorTotal: 100, dataVencimento: "2026-01-20" };
+    const futura = await nova({ ...ok, baixaEm: "2099-01-01" });
+    expect([futura.status, Object.keys(futura.json.campos)]).toEqual([400, ["baixaEm"]]);
+    const semConta = await nova({ ...ok, baixaEm: "2026-01-20", contaBancariaId: null });
+    expect([semConta.status, Object.keys(semConta.json.campos)]).toEqual([400, ["contaBancariaId"]]);
+    expect((await nova({ ...ok, baixaEm: "2026-01-20", parcelas: [{ vencimento: "2026-01-20", valor: 50 }, { vencimento: "2026-02-20", valor: 50 }] })).status).toBe(400);
+    expect((await nova({ ...ok, baixaEm: "2026-01-20", contaBancariaId: "daOutra" })).status).toBe(400);
+    expect((await nova({ ...ok, baixaEm: "31/01/2026" })).status).toBe(400);
+    expect([await contas(), await prisma.pagamentoContaPagar.count()]).toEqual([antes, pagos]);
+  });
+
+  it("Recebido: a receita à vista nasce recebida, com o recebimento do valor inteiro; data futura = 400", async () => {
+    await prisma.cliente.createMany({ data: [{ id: "cli1", empresaId: "e1", nome: "Hotel Exemplo", cpfCnpj: "11222333000181" }], skipDuplicates: true });
+    const receita = (corpo: Record<string, unknown>) => chamar("contas-receber", "POST", { clienteId: "cli1", descricao: "Visita avulsa", valor: 250, dataVencimento: "2026-01-20", contaBancariaId: "inter", ...corpo });
+    const r = await receita({ baixaEm: "2026-01-22", formaPagamento: "DINHEIRO" });
+    expect(r.status).toBe(201);
+    const c = await prisma.contaReceber.findUnique({ where: { id: r.json.id }, include: { recebimentos: true, eventos: true } });
+    expect([c.status, Number(c.valorRecebido), c.dataRecebimento.toISOString().slice(0, 10)]).toEqual(["RECEBIDO", 250, "2026-01-22"]);
+    expect(c.recebimentos.map((x: any) => [Number(x.valor), x.contaBancariaId, x.formaPagamento])).toEqual([[250, "inter", "DINHEIRO"]]);
+    expect(c.eventos.map((e: any) => e.tipo).sort()).toEqual(["CRIADA", "RECEBIDA"]);
+    const antes = await prisma.contaReceber.count();
+    expect((await receita({ baixaEm: "2099-01-01" })).status).toBe(400);
+    expect((await receita({ baixaEm: "2026-01-22", contaBancariaId: null })).status).toBe(400);
+    expect(await prisma.contaReceber.count()).toBe(antes);
   });
 
   it("isolamento: o parcelado da outra empresa nasce lá, com a conta padrão de lá, e não aparece aqui", async () => {
