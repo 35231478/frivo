@@ -93,7 +93,11 @@ export async function combinarAoConcluir(
   const atividade = os.atividades.find((a) => a.id === atividadeId);
   const equipamentos = await atendidos(empresaId, os);
   const valor = (await valoresDasOs([osId])).get(osId) ?? 0;
-  const r = await prisma.retornoProgramado.create({
+  const r = await prisma.$transaction(async (tx) => {
+    // Um retorno por OS, mesmo com o Concluir enviado duas vezes
+    await tx.$queryRaw`SELECT "id" FROM "ordens_servico" WHERE "id" = ${osId} FOR UPDATE`;
+    if (await tx.retornoProgramado.count({ where: { empresaId, osOrigemId: osId } })) return null;
+    return tx.retornoProgramado.create({
     data: {
       empresaId, clienteId: os.clienteId, unidadeId: os.unidadeId, tipoOsId: atividade?.tipoOsId ?? null,
       dataPrevista: new Date(`${c.dataPrevista}T00:00:00.000Z`), valorEstimado: valor > 0 ? valor : null,
@@ -101,6 +105,8 @@ export async function combinarAoConcluir(
       equipamentos: { create: equipamentos.map((e) => ({ equipamentoId: e.id })) },
     },
     select: { id: true },
+    });
   });
+  if (!r) return falha(409, MSG_RETORNO_JA_COMBINADO);
   return { ok: true, id: r.id, dataPrevista: c.dataPrevista };
 }

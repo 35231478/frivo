@@ -17,6 +17,11 @@ type Falha = { ok: false; status: number; erro: string };
 const falha = (status: number, erro: string): Falha => ({ ok: false, status, erro });
 const num = (v: unknown) => (v == null ? null : Number(v));
 
+/** Uma mudança de preços por vez na mesma tabela: o editor, o reajuste e o desfazer esperam um pelo outro */
+export async function travarTabela(tx: Prisma.TransactionClient, empresaId: string, tabelaId: string): Promise<void> {
+  await tx.$queryRaw`SELECT "id" FROM "tabelas_preco" WHERE "id" = ${tabelaId} AND "empresa_id" = ${empresaId} FOR UPDATE`;
+}
+
 /** Os itens da tabela como estão agora (null = a tabela não é desta empresa) */
 export async function itensDaTabela(empresaId: string, tabelaId: string, db: Db = prisma): Promise<ItemDaTabela[] | null> {
   const t = await db.tabelaPreco.findFirst({
@@ -43,6 +48,9 @@ export async function itensDaTabela(empresaId: string, tabelaId: string, db: Db 
 
 /** Só o último reajuste se desfaz; desfeito ele, nada mais até o próximo reajuste */
 export const MSG_SEM_REAJUSTE_PARA_DESFAZER = "Só o último reajuste pode ser desfeito, e não há um para desfazer nesta tabela.";
+
+const REPETIDO_MS = 15_000;
+export const MSG_REAJUSTE_REPETIDO = "Este reajuste acabou de ser aplicado nesta tabela. Confira os preços antes de aplicar outro.";
 
 export interface ResumoLote { id: string; tipo: string; valor: number; motivo: string; criadoEm: Date; usuarioNome: string | null; itens: number }
 
@@ -90,8 +98,15 @@ export async function reajustarTabela(o: {
   const pedido = { tipo: c.tipo as TipoReajuste, valor: Number(c.valor), itemIds: (c.itemIds as string[] | undefined) ?? null };
 
   return prisma.$transaction(async (tx) => {
+    if (!previa) await travarTabela(tx, o.empresaId, o.tabelaId);
     const itens = await itensDaTabela(o.empresaId, o.tabelaId, tx);
     if (!itens) return falha(404, "Tabela de preço não encontrada.");
+    // O clique repetido: o mesmo reajuste, da mesma pessoa, segundos depois, somaria 10% sobre 10%
+    if (!previa) {
+      const ultimo = await loteAtivo(o.empresaId, o.tabelaId, tx);
+      if (ultimo && ultimo.usuarioId === o.usuarioId && ultimo.tipo === pedido.tipo && Number(ultimo.valor) === pedido.valor
+        && ultimo.motivo === String(c.motivo).trim() && Date.now() - ultimo.criadoEm.getTime() < REPETIDO_MS) return falha(409, MSG_REAJUSTE_REPETIDO);
+    }
     const p = previaDoReajuste(itens, pedido);
     if (!p.ok) return falha(400, p.erro);
     if (previa) return { ok: true as const, previa: true, linhas: p.linhas };
@@ -116,6 +131,7 @@ export async function reajustarTabela(o: {
 export async function desfazerReajuste(o: { empresaId: string; usuarioId: string | null; tabelaId: string; previa: boolean }):
   Promise<{ ok: true; previa: boolean; lote: { id: string; tipo: string; valor: number; motivo: string; criadoEm: Date }; plano: PlanoDesfazer } | Falha> {
   return prisma.$transaction(async (tx) => {
+    if (!o.previa) await travarTabela(tx, o.empresaId, o.tabelaId);
     const itens = await itensDaTabela(o.empresaId, o.tabelaId, tx);
     if (!itens) return falha(404, "Tabela de preço não encontrada.");
     const lote = await loteAtivo(o.empresaId, o.tabelaId, tx);

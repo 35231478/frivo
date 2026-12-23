@@ -162,7 +162,7 @@ export function ItensTabelaPreco({ catalogo, erroCatalogo = false, itens, onMuda
                             <Input inputMode="decimal" autoComplete="off" className="w-28 text-right" aria-label={`${desconto ? "Desconto" : "Preço"} de ${c.nome} nesta tabela`} data-preco-item
                               value={desconto ? it.descontoPercent : it.valorFixo} onChange={(e) => patch(it._id, desconto ? { descontoPercent: e.target.value } : { valorFixo: e.target.value })} />
                           </span>
-                          {desconto && <span className="text-xs text-ink-muted tabular-nums" data-valor-final>{formatarMoeda(final)}</span>}
+                          {desconto && <span className="text-xs text-ink-muted tabular-nums" data-valor-final>{it.valorPadrao > 0 ? formatarMoeda(final) : "Sem preço cadastrado: digita-se no orçamento"}</span>}
                         </span>
                       ) : <span className={cn("tabular-nums whitespace-nowrap", it ? "font-semibold text-ink" : "text-ink-muted")} data-valor-final>{formatarMoeda(final)}</span>}
                     </td>

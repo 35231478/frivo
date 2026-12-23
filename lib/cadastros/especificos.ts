@@ -26,6 +26,9 @@ import { ErroRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref
 import { hojeBR } from "@/lib/periodo";
 import { errosDaConta, ehTipoConta, limparParaTipo, type DadosConta } from "@/lib/financeiro/contas-financeiras";
 import { calcularValorFinalTabela } from "@/lib/tabela-preco-helpers";
+import { formatarMoeda } from "@/lib/utils";
+import { juntarItens } from "@/lib/precos/juntar-itens";
+import { travarTabela } from "@/lib/precos/reajuste-tabela-server";
 import { senhaInicialAleatoria } from "@/lib/usuarios/convite";
 import { criarConvite, estadoDoConvite } from "@/lib/acesso/convite-acesso";
 import { situacaoDoAcesso } from "@/lib/acesso/convite-estado";
@@ -421,6 +424,24 @@ async function montarItensTabela(itens: ItemTabela[], empresaId: string, jaTinha
   }));
 }
 
+/** Os itens a gravar, juntados com o que outra pessoa mudou enquanto o editor estava aberto (lib/precos/juntar-itens) */
+async function itensParaGravar(tx: Prisma.TransactionClient, tabelaId: string, itens: ItemTabela[], antes?: ItemTabela[]) {
+  const linhas = await tx.tabelaPrecoItem.findMany({
+    where: { tabelaId }, select: { servicoId: true, produtoId: true, tipoPreco: true, valorFixo: true, descontoPercent: true, bloqueado: true, servico: { select: { nome: true } }, produto: { select: { nome: true } } },
+  });
+  const numero = (v: unknown) => (v == null ? null : Number(v));
+  const atuais = linhas.map(({ servico: _s, produto: _p, ...l }): ItemTabela => ({ ...l, valorFixo: numero(l.valorFixo), descontoPercent: numero(l.descontoPercent) }));
+  if (!antes) return { itens, atuais };
+  const r = juntarItens(antes, itens, atuais);
+  if (!r.conflitos.length) return { itens: r.itens, atuais };
+  const mudados = r.conflitos.map((k) => {
+    const l = linhas.find((x) => k === (x.servicoId ? `s:${x.servicoId}` : `p:${x.produtoId}`));
+    if (!l) return "um item que saiu da tabela";
+    return `${(l.servico ?? l.produto)?.nome} (${l.tipoPreco === "DESCONTO_PERCENTUAL" ? `${numero(l.descontoPercent) ?? 0}% de desconto` : formatarMoeda(numero(l.valorFixo) ?? 0)})`;
+  });
+  return { conflitos: `Outra pessoa mudou nesta tabela: ${mudados.slice(0, 3).join(", ")}${mudados.length > 3 ? ` e mais ${mudados.length - 3}` : ""}. Nada foi salvo: abra a tabela de novo para ver os preços de agora.` };
+}
+
 const comRef = async (fn: () => Promise<Gravacao>): Promise<Gravacao> => {
   try { return await fn(); } catch (e) { if (e instanceof ErroRefEmpresa) return falha(400, e.message); throw e; }
 };
@@ -453,7 +474,7 @@ function camposDaRegraEVigencia(d: Record<string, unknown>, existente?: Record<s
 
 const tabelasPreco: RegrasCadastro = {
   criar: (dados, ator) => comRef(async () => {
-    const { itens, ...d } = dados as { itens: ItemTabela[] } & Record<string, unknown>;
+    const { itens, itensAntes: _semAntes, ...d } = dados as { itens: ItemTabela[] } & Record<string, unknown>;
     const erroRegra = camposDaRegraEVigencia(d);
     if (erroRegra) return { ok: false, status: 400, erro: erroRegra };
     const linhas = await montarItensTabela(itens, ator.empresaId);
@@ -462,14 +483,20 @@ const tabelasPreco: RegrasCadastro = {
   }),
   // Parcial: sem `itens` no corpo, os itens não mudam (renomear nunca apaga preço)
   editar: (existente, dados, ator) => comRef(async () => {
-    const { itens, ...d } = dados as { itens?: ItemTabela[] } & Record<string, unknown>;
+    const { itens, itensAntes, ...d } = dados as { itens?: ItemTabela[]; itensAntes?: ItemTabela[] } & Record<string, unknown>;
     const erroRegra = camposDaRegraEVigencia(d, existente as Record<string, unknown>);
     if (erroRegra) return { ok: false, status: 400, erro: erroRegra };
-    const linhas = itens && await montarItensTabela(itens, ator.empresaId, (existente.itens ?? []) as { servicoId?: unknown; produtoId?: unknown }[]);
-    const item = await prisma.tabelaPreco.update({
-      where: { id: existente.id }, data: { ...(d as any), ...(linhas && { itens: { deleteMany: {}, create: linhas } }) },
-    });
-    return { ok: true, item };
+    return prisma.$transaction(async (tx): Promise<Gravacao> => {
+      // A trava é a mesma do reajuste: quem chega depois junta o que mudou com o que já foi gravado
+      await travarTabela(tx, ator.empresaId, existente.id);
+      const lista = itens && await itensParaGravar(tx, existente.id, itens, itensAntes);
+      if (lista && "conflitos" in lista) return falha(409, lista.conflitos);
+      const linhas = lista && await montarItensTabela(lista.itens, ator.empresaId, lista.atuais);
+      const item = await tx.tabelaPreco.update({
+        where: { id: existente.id }, data: { ...(d as any), ...(linhas && { itens: { deleteMany: {}, create: linhas } }) },
+      });
+      return { ok: true, item };
+    }, { timeout: 20_000 });
   }),
   async impacto(t, empresaId) {
     const [clientes, contratos] = await Promise.all([
