@@ -6,6 +6,7 @@ import { contasVinculadas } from "@/lib/financeiro/conta-receber-server";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { MedicaoDocumento, SELECT_CLIENTE_DOCUMENTO, SELECT_EMPRESA_DOCUMENTO } from "@/components/medicao/medicao-documento";
+import { desfazerDaFatura } from "@/lib/faturamento/desfazer-passo-server";
 import { MedicaoAcoes } from "@/components/medicao/medicao-acoes";
 import { NotasFiscais } from "@/components/fiscal/nfse-notas";
 import { PageHeader } from "@/components/ui/page-header";
@@ -173,6 +174,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
         cliente={{ id: medicao.cliente.id, nome: medicao.cliente.nome }} passos={passos}>
         <MedicaoAcoes
           medicaoId={medicao.id}
+          clienteId={medicao.cliente.id}
           numero={medicao.numero}
           tokenPublico={medicao.tokenPublico}
           status={medicao.status}
@@ -183,6 +185,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           contaSugerida={contaSugerida}
           proximo={proximo?.chave ?? null}
           emiteNota={emiteNota}
+          desfazer={await desfazerDaFatura(medicao)}
         />
       </FaturaSituacao>
 

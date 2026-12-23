@@ -343,15 +343,15 @@ describe.skipIf(!URL_PG)("PMOC PR C (PostgreSQL real)", () => {
       expect((await planosDoPortal("e1", "c1", { verOS: true, locais: null }, AGORA)).find((p) => p.id === "p1")!.laudos[0]).not.toHaveProperty("historico");
     });
 
-    it("5: o plano encerrado fica no portal por 12 meses (com o selo) e depois some — da lista, do documento e da ART", async () => {
+    it("5: o plano encerrado fica no portal por 5 anos (D-27; com o selo) e depois some — da lista, do documento e da ART", async () => {
       const { planosDoPortal, limiteEncerradoNoPortal } = await import("@/lib/pmoc-portal-server");
-      expect(limiteEncerradoNoPortal(AGORA)).toBe("2026-03-10");
-      // pVencido expirou em 31/12/2026: em 10/03/2027 ainda aparece; em 01/01/2028 (12 meses e 1 dia depois), não
+      expect(limiteEncerradoNoPortal(AGORA)).toBe("2022-03-10");
+      // pVencido expirou em 31/12/2026: em 10/03/2027 ainda aparece; em 01/01/2032 (5 anos e 1 dia depois), não
       expect((await planosDoPortal("e1", "c1", { verOS: false, locais: null }, AGORA)).map((p) => p.id)).toContain("pVencido");
-      expect((await planosDoPortal("e1", "c1", { verOS: false, locais: null }, new Date("2027-12-31T15:00:00Z"))).map((p) => p.id)).toContain("pVencido");
-      expect((await planosDoPortal("e1", "c1", { verOS: false, locais: null }, new Date("2028-01-01T15:00:00Z"))).map((p) => p.id)).not.toContain("pVencido");
+      expect((await planosDoPortal("e1", "c1", { verOS: false, locais: null }, new Date("2031-12-31T15:00:00Z"))).map((p) => p.id)).toContain("pVencido");
+      expect((await planosDoPortal("e1", "c1", { verOS: false, locais: null }, new Date("2032-01-01T15:00:00Z"))).map((p) => p.id)).not.toContain("pVencido");
       comoContato("c1");
-      vi.setSystemTime(new Date("2028-01-01T15:00:00Z"));
+      vi.setSystemTime(new Date("2032-01-01T15:00:00Z"));
       expect((await rota("portal/pmocs/[id]/documento", "GET", { id: "pVencido" })).status).toBe(404);
       vi.setSystemTime(AGORA);
       expect((await rota("portal/pmocs/[id]/documento", "GET", { id: "pVencido" })).status).toBe(200);
@@ -483,6 +483,75 @@ describe.skipIf(!URL_PG)("PMOC PR C (PostgreSQL real)", () => {
       expect((await pagina()).status).toBe(403);
       comoSoVer();
       expect((await pagina(p1.itens[19].id)).json.itens).toHaveLength(5);
+    });
+  });
+  describe("D-25 e D-28 — os valores do laudo e a aprovação do mês pelo RT", () => {
+    it("D-25: o laudo grava os valores medidos (opcionais), recusa valor inválido e a trilha registra a mudança", async () => {
+      comoAdmin();
+      const ruim = await laudo({ ...VALIDO, unidadeId: "u4", parametro_co2: "muito" });
+      expect(ruim.status).toBe(400);
+      const r = await laudo({ ...VALIDO, unidadeId: "u4", parametro_co2: "1.250", parametro_umidade: "52,5", parametro_fungos: "" });
+      expect(r.status).toBe(201);
+      const lista = (await rota("pmocs/laudos", "GET", {}, undefined, "?unidade=u4")).json.laudos;
+      const atual = lista.find((l: any) => l.id === r.json.id);
+      expect(atual.parametros).toEqual({ co2: 1250, umidade: 52.5 });
+      const { dataColeta, laboratorio, validade, resultado } = VALIDO;
+      expect((await rota("pmocs/laudos/[laudoId]", "PATCH", { laudoId: atual.id }, { dataColeta, laboratorio, validade, resultado, parametros: { co2: "900" } })).status).toBe(200);
+      const depois = (await rota("pmocs/laudos", "GET", {}, undefined, "?unidade=u4")).json.laudos.find((l: any) => l.id === atual.id);
+      expect(depois.parametros).toEqual({ co2: 900 });
+      expect(depois.historico.map((h: any) => h.detalhes ?? h.texto ?? JSON.stringify(h)).join(" ")).toContain("Valores medidos alterados");
+      // sem nenhum valor, volta a null
+      expect((await rota("pmocs/laudos/[laudoId]", "PATCH", { laudoId: atual.id }, { dataColeta, laboratorio, validade, resultado, parametros: {} })).status).toBe(200);
+      expect((await prisma.laudoQualidadeAr.findUnique({ where: { id: atual.id } })).parametros).toBeNull();
+    });
+
+    it("D-28: só o RT do plano aprova o mês encerrado; desfazer volta; o PDF do mês mostra a aprovação; a trilha registra", async () => {
+      await prisma.tecnico.create({ data: { id: "tRT", empresaId: "e1", nome: "Eng. Paula Rezende (fictícia)", cpf: "rt1", telefone: "1", email: "rt@x.test", crea: "CREA-GO 000123" } });
+      await prisma.pmoc.create({ data: { id: "pRT", empresaId: "e1", clienteId: "c2", unidadeId: "u3", nome: "PMOC pRT", dataInicio: dia("2027-01-01"), dataExpiracao: dia("2027-12-31"), status: "PUBLICADO", responsavelTecnicoId: "tRT", rtNome: "Eng. Paula Rezende (fictícia)", rtCrea: "CREA-GO 000123" } });
+      const comoRt = (tecnicoId: string | null = "tRT") => { sessao.atual = { user: { id: "uA", name: "Ana", email: "a@x.test", empresaId: "e1", role: "ADMIN", permissoes: TOTAIS, tecnicoId } }; };
+      try {
+        // quem não é o RT vê, mas não aprova
+        comoAdmin();
+        const g = await rota("pmocs/[id]/aprovacao", "GET", { id: "pRT" });
+        expect(g.status).toBe(200);
+        expect(g.json).toEqual({ souRt: false, aprovaveis: ["2027-02", "2027-01"], aprovacoes: [] });
+        expect((await rota("pmocs/[id]/aprovacao", "POST", { id: "pRT" }, { mes: "2027-02" })).status).toBe(403);
+        comoRt("t1");
+        expect((await rota("pmocs/[id]/aprovacao", "POST", { id: "pRT" }, { mes: "2027-02" })).status).toBe(403);
+        // o RT: mês aberto ou fora da vigência não; o encerrado sim
+        comoRt();
+        expect((await rota("pmocs/[id]/aprovacao", "POST", { id: "pRT" }, { mes: "2027-03" })).status).toBe(400);
+        expect((await rota("pmocs/[id]/aprovacao", "POST", { id: "pRT" }, { mes: "2026-12" })).status).toBe(400);
+        const a = await rota("pmocs/[id]/aprovacao", "POST", { id: "pRT" }, { mes: "2027-02" });
+        expect(a.status).toBe(200);
+        expect(a.json.texto).toBe("Aprovado no sistema por Eng. Paula Rezende (fictícia) · CREA-GO 000123 em 10/03/2027 às 12:00.");
+        // aprovar de novo não duplica
+        expect((await rota("pmocs/[id]/aprovacao", "POST", { id: "pRT" }, { mes: "2027-02" })).status).toBe(200);
+        expect(await prisma.pmocAprovacaoMes.count({ where: { pmocId: "pRT" } })).toBe(1);
+        expect((await rota("pmocs/[id]/aprovacao", "GET", { id: "pRT" })).json.aprovacoes.map((x: any) => x.mes)).toEqual(["2027-02"]);
+        // o PDF do mês traz a aprovação
+        const { gerarRelatorioMensal } = await import("@/lib/pmoc-relatorio-mensal-server");
+        const rel = await gerarRelatorioMensal({ id: "pRT", empresaId: "e1" }, "2027-02", AGORA, null);
+        expect(rel.ok && rel.modelo.assinaturas.aprovacao).toBe(a.json.texto);
+        // a outra empresa não vê o plano
+        comoAdmin("e2");
+        expect((await rota("pmocs/[id]/aprovacao", "GET", { id: "pRT" })).status).toBe(404);
+        // desfazer: só o RT; depois o PDF sai sem a aprovação
+        comoAdmin();
+        expect((await rota("pmocs/[id]/aprovacao", "DELETE", { id: "pRT" }, { mes: "2027-02" })).status).toBe(403);
+        comoRt();
+        expect((await rota("pmocs/[id]/aprovacao", "DELETE", { id: "pRT" }, { mes: "2027-02" })).status).toBe(200);
+        expect((await rota("pmocs/[id]/aprovacao", "DELETE", { id: "pRT" }, { mes: "2027-02" })).status).toBe(404);
+        const rel2 = await gerarRelatorioMensal({ id: "pRT", empresaId: "e1" }, "2027-02", AGORA, null);
+        expect(rel2.ok && rel2.modelo.assinaturas.aprovacao).toBeNull();
+        const trilha = await prisma.pmocHistorico.findMany({ where: { pmocId: "pRT" }, orderBy: { criadoEm: "asc" }, select: { acao: true } });
+        expect(trilha.map((t: any) => t.acao)).toEqual(["Aprovou o mês", "Aprovou o mês", "Desfez a aprovação do mês"]);
+        // o plano em rascunho não aprova
+        await prisma.pmoc.update({ where: { id: "pRT" }, data: { status: "RASCUNHO" } });
+        expect((await rota("pmocs/[id]/aprovacao", "POST", { id: "pRT" }, { mes: "2027-02" })).status).toBe(400);
+      } finally {
+        await prisma.pmoc.update({ where: { id: "pRT" }, data: { ativo: false } });
+      }
     });
   });
 });

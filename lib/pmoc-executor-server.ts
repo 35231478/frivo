@@ -53,6 +53,18 @@ export async function validarExecutor(
   }
 }
 
+/**
+ * O executor que o plano ou o item JÁ usa e que foi inativado depois: salvar sem trocar é aceito (a tela o mostra como
+ * inativo e a OS gerada nasce para atribuir). Escolher um inativo continua recusado por `validarExecutor`.
+ */
+export async function executorMantidoInativo(empresaId: string, novo: Executor, gravado: Executor): Promise<boolean> {
+  if (novo.tecnicoId !== gravado.tecnicoId || novo.equipeId !== gravado.equipeId) return false;
+  if (novo.tecnicoId) return !!(await prisma.tecnico.findFirst({ where: { id: novo.tecnicoId, empresaId, ativo: false }, select: { id: true } }));
+  if (!novo.equipeId) return false;
+  const eq = await lerEquipe(prisma, empresaId, novo.equipeId, null);
+  return !!eq && (eq.status !== "ATIVA" || !eq.membros.some((m) => m.ativo));
+}
+
 export type Composicao = { responsavel: string; outros: string[]; equipeId: string | null };
 
 /** Quem entra na OS que o cronograma vai gerar; `{ motivo }` quando ninguém pode (a OS nasce sem técnico) */
@@ -95,6 +107,9 @@ export async function validarExecutorDoPlano(
   const e = { tecnicoId: d.tecnicoPadraoId ?? null, equipeId: d.equipePadraoId ?? null };
   // Um campo só na tela ("Quem executa"): o erro do técnico e o da equipe caem nele
   const campos = { tecnico: "executorPadrao", equipe: "executorPadrao" };
+  const gravado = pmocId && (e.tecnicoId || e.equipeId)
+    ? await prisma.pmoc.findFirst({ where: { id: pmocId, empresaId }, select: { tecnicoPadraoId: true, equipePadraoId: true } }) : null;
+  if (gravado && await executorMantidoInativo(empresaId, e, { tecnicoId: gravado.tecnicoPadraoId, equipeId: gravado.equipePadraoId })) return;
   await validarExecutor(empresaId, e, null, campos);
   if (!pmocId || (!e.tecnicoId && !e.equipeId)) return;
   const itens = await prisma.pmocCronograma.findMany({

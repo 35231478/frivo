@@ -13,7 +13,8 @@ import { prisma } from "@/lib/prisma";
 import { WHERE_QR_NAO_CANCELADO } from "@/lib/qrcode-server";
 import { agendarPush, notificarMensagem } from "@/lib/push/eventos";
 import { decodificarDataUrl, validarDataUrl } from "@/lib/anexos-server";
-import { CACHE_MINIATURA_SEGUNDOS, camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servidor";
+import { horaBR } from "@/lib/fuso";
+import { apagarNuncaReferenciado, CACHE_MINIATURA_SEGUNDOS, camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servidor";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import { atividadesDoTecnico } from "@/lib/tecnico/escopo";
@@ -28,7 +29,7 @@ import {
   DIAS_SINO_COMENTARIOS, FOTO_TAMANHO_MAX, MINIATURA_TAMANHO_MAX, MSG_COMENTARIO_DUPLICADO, osComNovidade, ordenarComentarios,
   type ComentarioTela, type DadosComentario, type OrigemComentario,
 } from "@/lib/tecnico/comentarios";
-import { lidasPelaResposta, MSG_CITADA_NAO_ENCONTRADA, MSG_OS_CANCELADA, ROTULO_CITACAO_INDISPONIVEL, somenteLeitura, trechoDaCitacao } from "@/lib/chat/regras";
+import { dentroDoPrazoDeApagar, lidasPelaResposta, MSG_APAGADA, MSG_APAGAR_NO_RELATORIO, MSG_APAGAR_SO_AUTOR, MSG_PRAZO_APAGAR, MSG_CITADA_NAO_ENCONTRADA, MSG_OS_CANCELADA, ROTULO_CITACAO_INDISPONIVEL, somenteLeitura, trechoDaCitacao } from "@/lib/chat/regras";
 import type { RefCitacao } from "@/lib/tecnico/comentarios";
 import { daConversaOs, encarregadoDe, setorDe, SO_PRINCIPAL, type Canal } from "@/lib/chat/canais";
 import { DO_APP } from "@/lib/colaborador/app";
@@ -45,7 +46,7 @@ const equipTela = (e: NomeEquip | null | undefined) => (e ? { id: e.id, titulo: 
 
 export const SELECT_MENSAGEM = {
   id: true, clientId: true, texto: true, autorNome: true, origem: true, criadoEm: true, usuarioId: true, lidaEm: true, lidaPorId: true,
-  ordemServicoId: true, paraUsuarioId: true, canal: true,
+  ordemServicoId: true, paraUsuarioId: true, canal: true, apagadaEm: true,
   atividade: { select: { titulo: true } },
   // A foto: só a miniatura (a inteira, `conteudo`, só ao ampliar) e o equipamento dela
   foto: { select: { id: true, miniatura: true, equipamentoOrigem: true, noRelatorio: true, equipamento: { select: SELECT_NOME_EQUIP }, equipamentoSugerido: { select: SELECT_NOME_EQUIP } } },
@@ -67,6 +68,7 @@ type Linha = {
   foto?: { id: string; miniatura?: string; equipamentoOrigem?: string | null; noRelatorio?: boolean; equipamento?: NomeEquip | null; equipamentoSugerido?: NomeEquip | null } | null;
   paraUsuarioId?: string | null;
   canal?: string;
+  apagadaEm?: Date | null;
   ordemServico?: { id: string; numero: string; cliente: { nome: string; nomeFantasia: string | null } | null; unidade?: { nome: string } | null } | null;
   respostaA?: { id: string; clientId: string | null; autorNome: string; texto: string; usuarioId: string; foto: { id?: string; miniatura?: string } | null } | null;
 };
@@ -97,6 +99,7 @@ export const apresentar = (c: Linha, usuarioId: string, nomes: Map<string, strin
   ...(c.canal === "ENCARREGADO" && { canal: "ENCARREGADO" as const, papel: c.paraUsuarioId ? "encarregado" as const : "tecnico" as const }),
   ...(c.canal === "SETOR" && { canal: "SETOR" as const }),
   ...(c.canal === "OS" && { canal: "OS" as const }),
+  ...(c.apagadaEm && { apagada: true }),
   respostaA: c.respostaA ? {
     id: c.respostaA.id, clientId: c.respostaA.clientId, autor: c.respostaA.autorNome, meu: c.respostaA.usuarioId === usuarioId,
     texto: trechoDaCitacao(c.respostaA.texto, !!c.respostaA.foto), miniatura: c.respostaA.foto ? miniaturaDe(c.respostaA.foto, miniatura) : null,
@@ -445,6 +448,41 @@ export async function fotoNoRelatorio(a: { empresaId: string; usuarioId: string;
         acao: a.noRelatorio ? "Foto do chat incluída no relatório" : "Foto do chat retirada do relatório", detalhes: deQuem(m),
       } }),
     ]);
+  }
+  return { ok: true, status: 200, dados: { comentario: await mensagemApresentada(a.empresaId, m.id, a.usuarioId) } };
+}
+
+/**
+ * O autor apaga a PRÓPRIA mensagem em até 15 minutos (a hora é a do servidor). O texto sai do banco e vira "Mensagem
+ * apagada" — a citação, a prévia da lista e a busca, que leem o texto, mostram o mesmo —, e a foto é apagada com o
+ * arquivo dela. Vale em qualquer conversa. Repetir não muda nada. Na OS, o histórico guarda que foi apagada (sem o texto).
+ */
+export async function apagarMensagem(a: { empresaId: string; usuarioId: string; comentarioId: string; doApp: boolean }, agora: Date = new Date()): Promise<Resultado<{ comentario: ComentarioTela }>> {
+  const m = await prisma.osComentario.findFirst({
+    where: { id: a.comentarioId, empresaId: a.empresaId },
+    select: { id: true, usuarioId: true, criadoEm: true, apagadaEm: true, canal: true, ordemServicoId: true, ordemServico: { select: { status: true } }, foto: { select: { noRelatorio: true, chaveArquivo: true, chaveMiniatura: true } } },
+  });
+  // A de outra pessoa: a mesma resposta de "não existe" (não confirma mensagem de conversa que quem pede não vê)
+  if (!m || m.usuarioId !== a.usuarioId) return { ok: false, status: 404, erro: MSG_APAGAR_SO_AUTOR };
+  if (!m.apagadaEm) {
+    if (somenteLeitura(m.ordemServico?.status)) return { ok: false, status: 409, erro: MSG_OS_CANCELADA };
+    if (!dentroDoPrazoDeApagar(m.criadoEm, agora)) return { ok: false, status: 409, erro: MSG_PRAZO_APAGAR };
+    const apagou = await prisma.$transaction(async (tx) => {
+      // A foto que está no relatório fica: a condição vai no próprio apagar (alguém pode pô-la no relatório agora)
+      const { count } = await tx.osComentario.updateMany({
+        where: { id: m.id, apagadaEm: null, OR: [{ foto: { is: null } }, { foto: { is: { noRelatorio: false } } }] }, data: { texto: MSG_APAGADA, apagadaEm: agora },
+      });
+      if (!count) return false;
+      await tx.osComentarioFoto.deleteMany({ where: { comentarioId: m.id } });
+      // O histórico da OS só para as conversas que a OS mostra (a do setor e a do encarregado são reservadas)
+      if (m.ordemServicoId && (m.canal === "PRINCIPAL" || m.canal === "OS")) {
+        await tx.osHistorico.create({ data: { ordemServicoId: m.ordemServicoId, usuarioId: a.usuarioId, acao: "Mensagem do chat apagada", detalhes: `Enviada às ${horaBR(m.criadoEm)}${m.foto ? ", com foto" : ""}${a.doApp ? ` ${DO_APP}` : ""}` } });
+      }
+      return true;
+    });
+    if (!apagou && !(await prisma.osComentario.count({ where: { id: m.id, apagadaEm: { not: null } } }))) return { ok: false, status: 409, erro: MSG_APAGAR_NO_RELATORIO };
+    // O arquivo sai do armazenamento só se nada mais aponta para ele (uma falha aqui não desfaz o apagar)
+    if (apagou) for (const chave of [m.foto?.chaveArquivo, m.foto?.chaveMiniatura]) if (chave) await apagarNuncaReferenciado(chave).catch(() => false);
   }
   return { ok: true, status: 200, dados: { comentario: await mensagemApresentada(a.empresaId, m.id, a.usuarioId) } };
 }

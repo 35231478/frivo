@@ -9,6 +9,7 @@ import { SELECT_ANEXO_PAGAR, anexoPagarParaView, anexosDaContaPagar, contaPagarP
 import { TAMANHO_MAX_XML } from "@/lib/compras/nfe";
 import { anexoXmlNfe } from "@/lib/financeiro/documento-despesa-server";
 import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { anexoRepetido } from "@/lib/anexos-excluidos-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -57,6 +58,10 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!v.ok) return erroNoCampo("anexos", erroDoArquivo(file.name || "arquivo", v.erro));
     validos.push(v.arquivo);
   }
+
+  // O mesmo arquivo de novo (reenvio depois de uma queda, clique dobrado): a tela envia um por pedido
+  const igual = validos.length === 1 && await anexoRepetido("CONTA_PAGAR", empresaId, id, validos[0]);
+  if (igual) return NextResponse.json([{ ...anexoPagarParaView(await prisma.contaPagarAnexo.findUniqueOrThrow({ where: { id: igual }, select: SELECT_ANEXO_PAGAR })), repetido: true }]);
 
   const gs = await Promise.all(validos.map((a) => guardar(empresaId, "conta-pagar-anexo", decodificarDataUrl(a.conteudo) ?? new Uint8Array(), a.tipo)));
   const criados = await criarComArquivo(gs.map((g) => (g.ok ? g : null)), () => prisma.$transaction(async (tx) => {

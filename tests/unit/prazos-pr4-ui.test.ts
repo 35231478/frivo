@@ -333,10 +333,10 @@ describe("Configurações › Horário comercial", () => {
     expect(toasts()).toHaveLength(antes);
   });
 
-  it("\"Restaurar padrão\" volta a segunda a sexta, das 8h às 18h — e só grava quando salvar", async () => {
+  it("\"Voltar ao padrão\" volta a segunda a sexta, das 8h às 18h — e só grava quando salvar", async () => {
     await montarHorario({ dias: [{ dia: 0, inicio: "09:00", fim: "13:00" }, { dia: 6, inicio: "09:00", fim: "13:00" }] });
     expect(resumo()).toContain("sábado e domingo, das 9h às 13h");
-    await clicar([...document.querySelectorAll("button")].find((b) => txt(b) === "Restaurar padrão")!);
+    await clicar([...document.querySelectorAll("button")].find((b) => txt(b) === "Voltar ao padrão")!);
     expect([1, 2, 3, 4, 5, 6, 0].map(ligado)).toEqual([true, true, true, true, true, false, false]);
     expect(resumo()).toContain("segunda a sexta, das 8h às 18h");
     expect(gravacoes()).toEqual([]);
@@ -345,7 +345,7 @@ describe("Configurações › Horário comercial", () => {
   it("sem Configurações › gerenciar: lê, mas não muda nem salva", async () => {
     await montarHorario(PADRAO, false);
     expect($("[data-salvar-horario]")).toBeNull();
-    expect([...document.querySelectorAll("button")].some((b) => txt(b) === "Restaurar padrão")).toBe(false);
+    expect([...document.querySelectorAll("button")].some((b) => txt(b) === "Voltar ao padrão")).toBe(false);
     expect($$<HTMLButtonElement>("[role='switch']").every((b) => b.disabled)).toBe(true);
     expect($$<HTMLInputElement>("[data-dia] input").every((i) => i.disabled)).toBe(true);
     expect(txt($("[data-somente-leitura]"))).toContain("Configurações › gerenciar");

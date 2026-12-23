@@ -88,8 +88,10 @@ describe("a decisão (resolverTelaInicial)", () => {
   it("app de campo = modo técnico (o mesmo que trava o técnico no app), não o aparelho", () => {
     expect(contextoDoUsuario(tecnico)).toBe("campo");
     expect(contextoDoUsuario({ role: "OPERADOR", permissoes: PRESETS.TECNICO, tecnicoId: "t1" })).toBe("campo");
-    // técnico puro por permissão mas sem vínculo: segue no sistema (escritório), como o modo técnico
-    expect(contextoDoUsuario({ role: "OPERADOR", permissoes: PRESETS.TECNICO, tecnicoId: null })).toBe("escritorio");
+    // Pacote F: o perfil de Técnico sem ficha ligada vai ao app, que avisa "não está ligado a um técnico ativo"
+    expect(contextoDoUsuario({ role: "OPERADOR", permissoes: PRESETS.TECNICO, tecnicoId: null })).toBe("campo");
+    // perfil só de consulta (menos que o de Técnico) sem ficha: segue no escritório
+    expect(contextoDoUsuario(comCalendario)).toBe("escritorio");
     expect(contextoDoUsuario(admin)).toBe("escritorio");
     expect(contextoDoUsuario(null)).toBe("escritorio");
     // o técnico com permissão de calendário NÃO vai ao Calendário do escritório: o app de campo dele é Meu dia

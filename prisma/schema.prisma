@@ -600,6 +600,7 @@ model Empresa {
   anexosReceber           ContaReceberAnexo[]
   anexosPagar             ContaPagarAnexo[]
   anexosFornecedor        FornecedorAnexo[]
+  anexosExcluidos         AnexoExcluido[]
   centrosCusto            CentroCusto[]
   categoriasProduto       CategoriaProduto[]
   contasBancarias         ContaBancaria[]
@@ -653,6 +654,7 @@ model Empresa {
   comissaoLancamentos        ComissaoLancamento[]
   comissaoTetos              ComissaoTeto[]
   comissaoRevisoes           ComissaoRevisao[]
+  comissaoRevisaoTrocas ComissaoRevisaoTroca[]
 
   admissoes              Admissao[]
   admissaoConfig         AdmissaoConfig?
@@ -1387,6 +1389,7 @@ model Usuario {
   fornecedorAnexos       FornecedorAnexo[]           @relation("FornecedorAnexoAutor")
   documentosImportados   DocumentoImportado[]        @relation("DocumentoImportadoPor")
   documentosResolvidos   DocumentoImportado[]        @relation("DocumentoResolvidoPor")
+  anexosExcluidos        AnexoExcluido[]             @relation("AnexoExcluidoPor")
   orcamentoEventos       OrcamentoEvento[]           @relation("OrcamentoEventoAutor")
   contaReceberEventos    ContaReceberEvento[]        @relation("ContaReceberEventoUsuario")
   recebimentosReceber    ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoUsuario")
@@ -3095,8 +3098,8 @@ model TipoOs {
   orcamentoPelaSituacao  Boolean @default(true) @map("orcamento_pela_situacao")
   /// Menos toques (decisão do Edione, 22/12): "Avisar equipamentos não atendidos" — no Concluir do app, a pergunta
   /// "Concluir com menos equipamentos?" (equipamentos do local sem registro, previsto da OS, "todos os aparelhos").
-  /// Vazio = o padrão: avisa quando o tipo exige equipamento (preventiva, PMOC, higienização); conserto e visita
-  /// concluem direto. A regra é lib/tecnico/conferir-conclusao › avisaNaoAtendidosDoTipo (nunca pelo nome do tipo)
+  /// Vazio = o padrão: avisa quando o tipo exige equipamento e usa o checklist geral; os tipos antigos são marcados uma
+  /// vez pelo arquivo _preencher.sql. A regra é lib/tecnico/conferir-conclusao › avisaNaoAtendidosDoTipo (nunca pelo nome do tipo)
   avisarNaoAtendidos     Boolean? @map("avisar_nao_atendidos")
   /// Relatório ao cliente (revisão do REL-4453): o limite de fotos POR EQUIPAMENTO no relatório da atividade deste tipo
   /// (Configurações › Impressão da OS). Vazio = todas (o padrão). Com limite, a divisão justa leva antes e depois
@@ -3461,6 +3464,8 @@ model OrdemServico {
   emGarantia               Boolean   @default(false) @map("em_garantia")
   /// Lote 8: a OS do serviço original de que esta volta (garantia ou retorno). Apagar a original deixa vazio.
   garantiaDeOsId           String?   @map("garantia_de_os_id")
+  /// Lote 8: garantia por CORTESIA (fora do prazo, com a permissão "Dar garantia fora do prazo"): o motivo. Vazio = no prazo
+  garantiaCortesiaMotivo   String?   @map("garantia_cortesia_motivo")
   observacoes              String?
   /// A17: a conferência dos materiais do campo pelo escritório (fila "Conferir materiais"): quando e quem
   materiaisConferidosEm    DateTime?          @map("materiais_conferidos_em")
@@ -4451,6 +4456,8 @@ model OsComentario {
   canal          String    @default("PRINCIPAL")
   /// CHAT-2 (PR B): o setor da mensagem (só no canal SETOR)
   setorId        String?   @map("setor_id")
+  /// Quando o autor apagou a mensagem (até 15 minutos depois de enviar): o texto vira "Mensagem apagada" e a foto sai
+  apagadaEm      DateTime? @map("apagada_em")
 
   ordemServico OrdemServico?     @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
   setor        ConversaSetor?    @relation(fields: [setorId], references: [id], onDelete: Restrict)
@@ -6700,6 +6707,35 @@ model FornecedorAnexo {
   @@index([empresaId])
   @@index([chaveArquivo])
   @@map("fornecedor_anexos")
+}
+
+/// Anexos excluídos (cliente, fornecedor, contrato, orçamento, OS e contas): a linha sai da tabela dela e fica aqui por
+/// 30 dias, para o "Recuperar" (lib/anexos-excluidos-server.ts)
+model AnexoExcluido {
+  /// O mesmo id que o anexo tinha: recuperado, os links de antes voltam a valer
+  id              String   @id
+  empresaId       String   @map("empresa_id")
+  /// CLIENTE | FORNECEDOR | CONTRATO | ORCAMENTO | OS | CONTA_PAGAR | CONTA_RECEBER
+  origem          String
+  /// O id do cadastro, da OS ou da conta de onde saiu
+  donoId          String   @map("dono_id")
+  nome            String
+  tipo            String
+  tamanho         Int
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  /// As demais colunas da linha (legenda, equipamento, categoria, ordem…)
+  dados           Json
+  excluidoPorId   String?  @map("excluido_por_id")
+  excluidoEm      DateTime @default(now()) @map("excluido_em")
+
+  empresa     Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  excluidoPor Usuario? @relation("AnexoExcluidoPor", fields: [excluidoPorId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId, origem, donoId])
+  @@index([chaveArquivo])
+  @@index([excluidoEm])
+  @@map("anexos_excluidos")
 }
 
 model ContaPagar {
@@ -8987,6 +9023,8 @@ model Pmoc {
   artId String? @map("art_id")
   art   Art?    @relation(fields: [artId], references: [id], onDelete: SetNull)
 
+  /// D-28: a aprovação de cada mês pelo RT no sistema (opcional)
+  aprovacoesMes PmocAprovacaoMes[]
   @@index([artId])
 
   @@index([empresaId, ativo])
@@ -9138,6 +9176,29 @@ model ArtRenovacao {
 //  - PmocConfiguracao: o padrão da EMPRESA — quantos dias antes avisar e o texto técnico dos planos novos.
 // ─────────────────────────────────────────────
 
+/// D-28: o RT do plano aprova o registro do mês no sistema (opcional; não substitui a assinatura). Desfazer marca
+/// `ativo = false` e guarda quando; aprovar de novo reativa com a data nova.
+model PmocAprovacaoMes {
+  id            String    @id @default(cuid())
+  empresaId     String    @map("empresa_id")
+  pmocId        String    @map("pmoc_id")
+  /// "AAAA-MM"
+  mes           String
+  rtTecnicoId   String?   @map("rt_tecnico_id")
+  rtNome        String    @map("rt_nome")
+  rtRegistro    String?   @map("rt_registro")
+  aprovadoPorId String?   @map("aprovado_por_id")
+  aprovadoEm    DateTime  @default(now()) @map("aprovado_em")
+  ativo         Boolean   @default(true)
+  desfeitoEm    DateTime? @map("desfeito_em")
+
+  pmoc Pmoc @relation(fields: [pmocId], references: [id], onDelete: Cascade)
+
+  @@unique([pmocId, mes])
+  @@index([empresaId])
+  @@map("pmoc_aprovacoes_mes")
+}
+
 model PmocHistorico {
   id        String   @id @default(cuid())
   pmocId    String   @map("pmoc_id")
@@ -9183,6 +9244,8 @@ model LaudoQualidadeAr {
   /// "CONFORME" | "NAO_CONFORME" (texto, sem enum)
   resultado       String
   observacao      String?  @db.Text
+  /// D-25: os valores medidos, opcionais ({ co2, temperatura, umidade, velocidade, aerodispersoides, fungos, relacaoIE })
+  parametros      Json?
   arquivoNome     String   @map("arquivo_nome")
   arquivoTipo     String   @map("arquivo_tipo")
   arquivoTamanho  Int      @map("arquivo_tamanho")
@@ -9986,10 +10049,36 @@ model ComissaoRevisao {
   empresa   Empresa      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   comissao  Comissao     @relation(fields: [comissaoId], references: [id], onDelete: Cascade)
   osRetorno OrdemServico @relation("ComissaoRevisaoOsRetorno", fields: [osRetornoId], references: [id], onDelete: Cascade)
+  trocas    ComissaoRevisaoTroca[]
 
   @@unique([comissaoId, osRetornoId])
   @@index([empresaId, situacao])
   @@map("comissao_revisoes")
+}
+
+/// COM-2: a decisão da revisão trocada antes de o mês fechar — o que era, o que ficou, quem trocou e por quê
+model ComissaoRevisaoTroca {
+  id             String   @id @default(cuid())
+  empresaId      String   @map("empresa_id")
+  revisaoId      String   @map("revisao_id")
+  /// ESTORNAR | MANTER
+  de             String
+  para           String
+  /// O motivo, quem decidiu e quando, da decisão que saiu
+  motivoAnterior String?  @map("motivo_anterior")
+  decididoPorAnterior String? @map("decidido_por_anterior")
+  decididoEmAnterior DateTime? @map("decidido_em_anterior")
+  motivo         String
+  porId          String?  @map("por_id")
+  porNome        String   @map("por_nome")
+  criadoEm       DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  revisao ComissaoRevisao @relation(fields: [revisaoId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId])
+  @@index([revisaoId, criadoEm])
+  @@map("comissao_revisao_trocas")
 }
 
 // ─────────────────────────────────────────────
@@ -10554,7 +10643,8 @@ model PedidoCliente {
   atualizadoEm        DateTime  @default(now()) @updatedAt @map("atualizado_em")
   /// PC-2: ESCRITORIO (informado pela equipe) | PORTAL (anexado pelo comprador no portal)
   origem              String    @default("ESCRITORIO")
-  /// PC-2: CONFIRMADO | CONFERIR (o do portal, até o escritório conferir) | RECUSADO (com o motivo, que o cliente vê)
+  /// PC-2: CONFIRMADO | CONFERIR (o do portal, até o escritório conferir) | RECUSADO (com o motivo, que o cliente vê) |
+  /// RESOLVIDO (nada mais espera por ele) | RETIRADO (o cliente retirou no portal antes da conferência)
   situacao            String    @default("CONFIRMADO")
   /// PC-2: as OS e orçamentos que o comprador disse que o pedido cobre (só ligam de verdade ao confirmar)
   osPropostas         String[]  @default([]) @map("os_propostas")
@@ -12517,6 +12607,8 @@ model OsComentarioExterno {
   doCliente        Boolean @default(false) @map("do_cliente")
   /// Parte 16: o contato do portal que escreveu (vazio nos da equipe)
   contatoClienteId String? @map("contato_cliente_id")
+  /// Quando o cliente corrigiu a resposta dele no portal (até 15 minutos); o texto de antes fica no histórico da OS
+  editadoEm        DateTime? @map("editado_em")
 
   empresa        Empresa             @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   ordemServico   OrdemServico        @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
