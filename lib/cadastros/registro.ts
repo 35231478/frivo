@@ -688,7 +688,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // Como no Conta Azul: estoque disponível (com a unidade), custo médio e valor de venda; o resto, no menu Colunas
       { key: "saldo", label: "Estoque disponível", ordenar: "saldo", largura: 132, aDireita: true },
       { key: "custoMedio", label: "Custo médio (R$)", formato: "moeda", largura: 120, aDireita: true },
-      { key: "valorPadrao", label: "Valor de venda (R$)", formato: "moeda", ordenar: "valorPadrao" },
+      { key: "valorPadrao", label: "Valor (R$)", formato: "moeda", ordenar: "valorPadrao" },
       { key: "unidade", label: "Unidade", ordenar: "unidade", oculta: true },
       { key: "estoqueMinimo", label: "Est. mín.", ordenar: "estoqueMinimo", oculta: true, aDireita: true },
       { key: "estoqueMaximo", label: "Est. máx.", ordenar: "estoqueMaximo", oculta: true, aDireita: true },
@@ -769,7 +769,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "nome", label: "Nome", ordenar: "nome", larga: true }, { key: "codigo", label: "Código", formato: "codigo", ordenar: "codigo" },
       { key: "tipo", label: "Tipo", rotulos: LABEL_TIPO_SERVICO, ordenar: "tipo" },
       { key: "valorCusto", label: "Valor de custo (R$)", formato: "moeda", ordenar: "valorCusto" },
-      { key: "valorPadrao", label: "Valor de venda (R$)", formato: "moeda", ordenar: "valorPadrao" },
+      { key: "valorPadrao", label: "Valor (R$)", formato: "moeda", ordenar: "valorPadrao" },
       { key: "unidade", label: "Unidade", ordenar: "unidade", oculta: true },
       { key: "materiais", label: "Materiais", ordenar: (dir) => ({ materiais: { _count: dir } }), oculta: true },
       { key: "codigoLc116", label: "LC 116", ordenar: "codigoLc116", oculta: true },

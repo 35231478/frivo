@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   avisoTabelaNaoVale, diaIso, erroVigencia, hojeBrasilia, motivoNaoVale, precoNaTabela, precoPelaRegra, regraDaTabela,
-  regraValePara, situacaoDaTabela, tabelaVale, textoDaRegra, situacaoCurtaDaTabela, whereSituacaoTabela, metodoDeAjuste,
+  regraValePara, situacaoDaTabela, tabelaVale, textoDaRegra, situacaoCurtaDaTabela, whereSituacaoTabela, whereTipoTabela, metodoDeAjuste,
 } from "@/lib/precos/tabela-vigente";
 import { CADASTROS, whereCadastro } from "@/lib/cadastros/registro";
 import { camposRegraVigencia, erroRegraVigencia, regraVigenciaDoItem } from "@/components/cadastros/editores/regra-vigencia-tabela";
@@ -97,7 +97,7 @@ describe("regra automática", () => {
 describe("editor: regra e vigência ida e volta", () => {
   it("desconto de 20% vira −20; acréscimo vira positivo; sem sentido, sem regra", () => {
     const base = { percentual: "20", aplicaEm: "PRODUTOS" as const, inicio: "2027-01-01", fim: "" };
-    expect(camposRegraVigencia({ ...base, sentido: "DESCONTO" })).toEqual({ regraPercentual: -20, regraValor: null, regraAplicaEm: "PRODUTOS", vigenciaInicio: "2027-01-01", vigenciaFim: null });
+    expect(camposRegraVigencia({ ...base, sentido: "DESCONTO" })).toEqual({ regraPercentual: -20, regraValor: null, regraAplicaEm: "PRODUTOS", regraArredondamento: null, vigenciaInicio: "2027-01-01", vigenciaFim: null });
     expect(camposRegraVigencia({ ...base, sentido: "ACRESCIMO" }).regraPercentual).toBe(20);
     expect(camposRegraVigencia({ ...base, sentido: "" })).toMatchObject({ regraPercentual: null, regraAplicaEm: null });
   });
@@ -140,7 +140,7 @@ describe("lista: situação curta, método de ajuste e filtro Situação", () =>
   });
   it("whereCadastro: o filtro calculado entra num AND; valor fora das opções é ignorado", () => {
     const def = CADASTROS["tabelas-preco"];
-    expect(whereCadastro(def, "e1", { ativo: "sim", filtros: { situacao: "rascunhos" } })).toEqual({ empresaId: "e1", ativo: true, AND: [{ rascunho: true }] });
-    expect(whereCadastro(def, "e1", { ativo: "sim", filtros: { situacao: "rascunho; drop" } })).toEqual({ empresaId: "e1", ativo: true });
+    expect(whereCadastro(def, "e1", { ativo: "sim", filtros: { tipo: "ambos" } })).toEqual({ empresaId: "e1", ativo: true, AND: [whereTipoTabela("ambos")] });
+    expect(whereCadastro(def, "e1", { ativo: "sim", filtros: { tipo: "ambos; drop" } })).toEqual({ empresaId: "e1", ativo: true });
   });
 });

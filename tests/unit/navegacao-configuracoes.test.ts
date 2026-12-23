@@ -69,7 +69,7 @@ describe("estrutura: 6 grupos com cartões; cada item tem id, tela e a rota anti
     expect(sub("equipe")).toEqual([["", false, ["App do colaborador", "Cargos", "Admissão digital", "Modelos de documento"]]]);
     expect(sub("operacao")).toEqual([
       ["Ordens de serviço", false, ["Tipos de OS", "Formulários", "Preferências", "Impressão da OS", "Envio do relatório", "Marcadores", "Classificações da atividade", "Motivos de pausa", "Etapas com prazo", "Pendências técnicas", "Retorno programado"]],
-      ["Catálogo", false, ["Serviços", "Produtos", "Tabelas de preços", "Kits de produtos", "Categorias de produto"]],
+      ["Catálogo", false, ["Serviços", "Produtos", "Tabelas de preços", "Kits de produtos", "Categorias de produto", "Marcas"]],
       ["Equipamentos e frota", false, ["Tipos de equipamento", "Conferir cadastro", "Checklists de veículo"]],
     ]);
     expect(sub("comercial")).toEqual([

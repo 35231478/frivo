@@ -14,7 +14,7 @@ describe("auditoria padrão CA, parte 2", () => {
     expect(def.colunas.map((c) => c.label)).toEqual(["Código", "Centro de custo", "Situação", "Contas a pagar"]);
     expect(def.excluivel).toBe(true);
     // a aba Todos não ganha uma segunda Situação
-    expect(ler("components/cadastros/cadastro-padrao.tsx")).toMatch(/aba === "todos" && !colunasDef\.some\(\(c\) => c\.label === "Situação"\)/);
+    expect(ler("components/cadastros/cadastro-padrao.tsx")).toMatch(/\(aba === "todos" \|\| contaAzul\) && !colunasDef\.some\(\(c\) => c\.label === "Situação"\)/);
     // o excluir conta todos os vínculos do centro antes de apagar
     const srv = ler("lib/cadastros/servidor.ts");
     for (const rel of ["contasPagar", "contasReceber", "rateiosPagar", "rateiosReceber", "recorrenciasPagar", "recorrenciasReceber", "contratos", "fornecedoresPadrao", "notasCompra", "conciliacaoAutomacoes"]) {
