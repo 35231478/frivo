@@ -62,7 +62,8 @@ describe("OS › Conversa no escritório (CHAT-1: a mesma conversa da tela Conve
     respostas["GET /api/conversas/os1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação. Fale com o administrador." } };
     const { ComentariosOs } = await import("@/components/os/comentarios-os");
     await montar(createElement(ComentariosOs, { osId: "os1", podeResponder: false }));
-    expect(txt($("[data-mensagens] [role='alert']"))).toBe("Sem permissão para esta ação. Fale com o administrador.");
+    expect($("[data-mensagens] [data-sem-dado='sem-permissao']"), "403 usa o quadro Sem permissão").toBeTruthy();
+    expect(txt($("[data-mensagens] [data-sem-dado]"))).toContain("administrador");
     expect($("[data-sem-mensagens]")).toBeNull();
   });
 
@@ -70,7 +71,8 @@ describe("OS › Conversa no escritório (CHAT-1: a mesma conversa da tela Conve
     respostas["GET /api/conversas/os1"] = { status: 502, corpo: { erro: "Falha temporária", conversa: CONVERSA, mensagens: [] } };
     const { ComentariosOs } = await import("@/components/os/comentarios-os");
     await montar(createElement(ComentariosOs, { osId: "os1", podeResponder: false }));
-    expect(txt($("[data-mensagens] [role='alert']"))).toBe("Falha temporária");
+    expect(txt($("[data-mensagens] [role='alert']"))).toContain("Não foi possível carregar a conversa.");
+    expect(txt($("[data-mensagens] [role='alert']"))).toContain("Falha temporária");
   });
 });
 
