@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MSG, assuntoPerigoso, codigoNoTexto, codigosDaPergunta, conferirCodigo, cortarTrecho, forcaDoModelo, hrefDaFonte, lerTabelaCsv,
-  marcaCombina, normalizarCodigo, paginaComCodigos, pontosDaPagina, posicaoDoCodigo, rotuloDaFonte, termosDaPergunta, trechoDaPagina,
+  marcaCombina, normalizarCodigo, paginaComCodigos, pontosDaPagina, posicaoDoCodigo, rotuloDaFonte, termosDaPergunta, textoDaTabela, trechoDaPagina,
 } from "@/lib/manuais/regras";
 
 describe("códigos de erro", () => {
@@ -96,6 +96,11 @@ describe("tabela CSV", () => {
       { marca: null, modelo: null, codigo: "E2", descricao: "Sensor", causa: null, solucao: null, linha: 3 },
     ] });
     expect(lerTabelaCsv("code,description,cause\nF1,Room sensor,Broken")).toMatchObject({ ok: true, linhas: [{ codigo: "F1", descricao: "Room sensor", causa: "Broken" }] });
+    // o CSV do Excel no Brasil sai em Windows-1252; o UTF-8 continua valendo
+    const csv = "Código;Descrição;Solução\nE1;Falha na comunicação;Conferir a ligação";
+    const linhas = [{ codigo: "E1", descricao: "Falha na comunicação", solucao: "Conferir a ligação" }];
+    expect(lerTabelaCsv(textoDaTabela(new Uint8Array(Buffer.from(csv, "latin1"))))).toMatchObject({ ok: true, linhas });
+    expect(lerTabelaCsv(textoDaTabela(new TextEncoder().encode(csv)))).toMatchObject({ ok: true, linhas });
     expect(lerTabelaCsv("nome;valor\nA;1")).toEqual({ ok: false, erro: MSG.tabelaSemColunas });
     expect(lerTabelaCsv("codigo;descricao\n")).toEqual({ ok: false, erro: MSG.tabelaVazia });
   });

@@ -256,6 +256,23 @@ describe.skipIf(!URL_PG)("Manuais da empresa: leitura, pergunta com citação e 
     expect(await prisma.manualEquipamento.count({ where: { empresaId: "e1", marca: "LG" } })).toBe(1);
   });
 
+  it("limite por hora: o PDF não chama a IA nem grava; a tabela CSV entra", async () => {
+    const { LIMITE_POR_HORA } = await import("@/lib/ia/assistente");
+    await prisma.iaUso.createMany({ data: Array.from({ length: LIMITE_POR_HORA }, () => ({ empresaId: "e1", usuarioId: "u1", modelo: "m", pergunta: "teste do limite" })) });
+    try {
+      const antes = await prisma.manualEquipamento.count();
+      const ia = clienteIA(LIDOS);
+      await expect(srv.enviarManual("e1", "u1", { marca: "Elgin", arquivo: { nome: "elgin.pdf", bytes: await pdfDeTexto(PAGINAS_CASSETE) } }, { cliente: ia.cliente }))
+        .rejects.toMatchObject({ message: regras.MSG.limiteHora, status: 429 });
+      expect(ia.pedidos).toHaveLength(0);
+      expect(await prisma.manualEquipamento.count()).toBe(antes);
+      const csv = await srv.enviarManual("e1", "u1", { marca: "Consul", arquivo: { nome: "consul.csv", bytes: new TextEncoder().encode("codigo;descricao\nE1;Sensor") } });
+      await srv.excluirManual("e1", csv.manuais[0].id);
+    } finally {
+      await prisma.iaUso.deleteMany({ where: { pergunta: "teste do limite" } });
+    }
+  });
+
   it("sem a chave da IA ou com a IA fora do ar: o manual entra com as páginas e a busca no texto funciona", async () => {
     delete process.env.ANTHROPIC_API_KEY;
     const bytes = await pdfDeTexto(PAGINAS_CASSETE);

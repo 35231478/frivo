@@ -37,6 +37,7 @@ export const MSG = {
   perigoso: "Elétrica, fluido refrigerante e pressão: siga só o manual do fabricante. Nada aqui foi deduzido.",
   semMarca: "Equipamento sem marca no cadastro. Corrija o cadastro para buscar o manual.",
   perguntaVazia: "Digite o código do erro ou a dúvida.",
+  limiteHora: "Limite de leituras por hora atingido. Tente mais tarde ou envie a tabela em CSV.",
 } as const;
 
 /* ───────── Texto normalizado (sem acento, minúsculo) com a mesma posição do original ───────── */
@@ -239,6 +240,15 @@ function campos(linha: string, sep: string): string[] {
   }
   out.push(atual);
   return out.map((s) => s.trim());
+}
+
+/** O texto do CSV: UTF-8 ou, quando os bytes não são UTF-8, Windows-1252 (o "Salvar como CSV" do Excel no Brasil) */
+export function textoDaTabela(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
 }
 
 /**

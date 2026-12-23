@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { lerBytes, respostaDoArquivo } from "@/lib/arquivos/servidor";
 import { arquivoDoManual } from "@/lib/manuais/servidor";
-import { lerTabelaCsv, type LinhaTabela } from "@/lib/manuais/regras";
+import { lerTabelaCsv, textoDaTabela, type LinhaTabela } from "@/lib/manuais/regras";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (l.tipoManual !== "TABELA" || !inline) return respostaDoArquivo(empresaId, l, inline);
 
   const bytes = await lerBytes(l);
-  const lida = bytes ? lerTabelaCsv(new TextDecoder("utf-8").decode(bytes)) : null;
+  const lida = bytes ? lerTabelaCsv(textoDaTabela(bytes)) : null;
   if (!lida?.ok) return NextResponse.json({ erro: "Arquivo indisponível no momento. Tente de novo em instantes." }, { status: 503 });
   const linha = Number(req.nextUrl.searchParams.get("linha") ?? 0);
   // Só as colunas que a tabela enviada preenche; no celular cada linha vira um bloco com o nome da coluna.

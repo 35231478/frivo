@@ -11,11 +11,12 @@
 import { prisma } from "@/lib/prisma";
 import { camposDoArquivo, criarComArquivo, guardar, type LinhaArquivo } from "@/lib/arquivos/servidor";
 import { identificarTipo, nomeSeguro } from "@/lib/anexos";
+import { LIMITE_POR_HORA, perguntasNaUltimaHora } from "@/lib/ia/assistente";
 import { ErroManual, lerManualPdf, type ClienteLeitura } from "@/lib/manuais/leitura-server";
 import {
   MAX_BYTES_PDF, MAX_BYTES_TABELA, MAX_PERGUNTA, MSG, assuntoPerigoso, codigosDaPergunta, cortarTrecho, forcaDoModelo,
   hrefDaFonte, lerTabelaCsv, marcaCombina, normalizarCodigo, pontosDaPagina, posicaoDoCodigo, termosDaPergunta,
-  trechoDaPagina, type Fonte, type RespostaCodigo, type RespostaManual, type RespostaTrecho,
+  textoDaTabela, trechoDaPagina, type Fonte, type RespostaCodigo, type RespostaManual, type RespostaTrecho,
 } from "@/lib/manuais/regras";
 
 export { ErroManual };
@@ -68,7 +69,7 @@ export async function enviarManual(
   const mime = tipo === "PDF" ? "application/pdf" : "text/csv";
 
   if (tipo === "TABELA") {
-    const lida = lerTabelaCsv(new TextDecoder("utf-8").decode(bytes));
+    const lida = lerTabelaCsv(textoDaTabela(bytes));
     if (!lida.ok) throw new ErroManual(lida.erro, 422);
     // as linhas por marca e modelo (sem as colunas, vale o que foi informado no envio)
     const grupos = new Map<string, { marca: string; modelo: string | null; linhas: typeof lida.linhas }>();
@@ -106,6 +107,8 @@ export async function enviarManual(
   }
 
   // PDF: a leitura (páginas sempre; códigos pela IA, conferidos) e o custo medido
+  // o mesmo limite por hora das outras leituras com IA; a tabela CSV não passa por aqui (não usa a IA)
+  if ((await perguntasNaUltimaHora(usuarioId)) >= LIMITE_POR_HORA) throw new ErroManual(MSG.limiteHora, 429);
   const inicio = Date.now();
   const leitura = await lerManualPdf(bytes, op);
   const g = await guardar(empresaId, "manual-equipamento", bytes, mime);
