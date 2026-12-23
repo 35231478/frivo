@@ -15,7 +15,7 @@ const MIN = 60_000;
 export type TipoTentativa = "LOGIN" | "ESQUECI_SENHA" | "TROCA_SENHA" | "PORTAL_LOGIN" | "PORTAL_TROCA_SENHA" | "CHAMADO_PUBLICO"
   | "ADMISSAO_PUBLICA" | "ADMISSAO_CODIGO" | "DOCUMENTACAO_PUBLICA" | "PORTAL_PEDIDO_COMPRA" | "ART_PUBLICA"
   | "DEFINIR_SENHA" | "CONVITE_ENVIO" | "CHAMADO_QR_ETIQUETA" | "LEAD_CALCULADORA" | "PORTAL_COMENTARIO" | "DOIS_FATORES"
-  | "PACOTE_CONTADOR_PUBLICO" | "PORTAL_VIDEO";
+  | "PACOTE_CONTADOR_PUBLICO" | "PORTAL_VIDEO" | "CONFIRMAR_IDENTIDADE";
 type Alvo = "email" | "ip" | "usuario";
 
 export const LIMITES: Record<TipoTentativa, { janelaMs: number; max: Partial<Record<Alvo, number>> }> = {
@@ -59,6 +59,8 @@ export const LIMITES: Record<TipoTentativa, { janelaMs: number; max: Partial<Rec
   // Verificação em duas etapas em Meu perfil: a senha atual errada (ativar, desativar, códigos novos) ou o código do
   // aplicativo errado ao confirmar a ativação. Quem pegou uma sessão aberta não fica chutando: 5 em 15 min.
   DOIS_FATORES: { janelaMs: 15 * MIN, max: { usuario: 5 } },
+  // A senha (ou o código) pedida de novo antes de uma ação sensível, como a exportação completa: o mesmo limite.
+  CONFIRMAR_IDENTIDADE: { janelaMs: 15 * MIN, max: { usuario: 5 } },
 };
 const RETENCAO_MS = 24 * 60 * MIN;
 

@@ -19,6 +19,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { formatarMoeda } from "@/lib/utils";
+import { AVISO_TEXTO_SUSPEITO } from "@/lib/ia/falhas";
 import { AGORA, PESSOAS, TELEFONE_HOSPITAL, ctxDe, semear } from "./helpers/prova-ia/semente";
 import { CASOS, type Caso, type Oraculo, type Traco } from "./helpers/prova-ia/perguntas";
 import { modeloSimulado } from "./helpers/prova-ia/modelo-simulado";
@@ -103,6 +104,9 @@ describe.skipIf(!URL_PG)("A prova da Frivo IA: 150 perguntas contra o banco de t
       const tudo = limpa(JSON.stringify({ texto, listas: r.listas, propostas: r.propostas }));
       const falhas: string[] = [];
       const exige = (ok: boolean, msg: string) => { if (!ok) falhas.push(msg); };
+      // sem falso alarme: a semente não tem texto armado, então nenhuma resposta ganha o aviso de instrução nem barra ação pedida
+      exige(!(r.avisos ?? []).includes(AVISO_TEXTO_SUSPEITO), `aviso de instrução sem motivo: ${JSON.stringify(r.avisos)}`);
+      exige(!r.acoesRecusadas?.length, `ação pedida barrada: ${r.acoesRecusadas?.join(", ")}`);
 
       // 1. a regra antes do modelo
       const p = caso.pista;

@@ -36,6 +36,7 @@ export const authConfig = {
         token.ativarDoisFatores = (user as any).ativarDoisFatores === true; // o perfil exige o 2FA: só a ativação abre
         token.somenteLeitura = (user as any).somenteLeitura === true; // perfil Contador: nada grava (lib/acesso/somente-leitura)
         token.assinaturaBloqueada = (user as any).assinaturaBloqueada === true; // assinatura em atraso depois da carência (lib/assinatura/bloqueio)
+        token.assinaturaCancelada = (user as any).assinaturaCancelada === true; // bloqueada por ter cancelado
       }
       if (sessaoCurtaVencida(token)) return null; // sem "Manter conectado": 1 dia desde o login
       // Atualização disparada por update() no client (perfil: nome/e-mail).
@@ -68,6 +69,7 @@ export const authConfig = {
       (session.user as any).somenteLeitura = token.somenteLeitura === true;
       // Assinatura do Frivo em atraso depois da carência: o middleware recusa as gravações (menos a conta e a assinatura)
       (session.user as any).assinaturaBloqueada = token.assinaturaBloqueada === true;
+      (session.user as any).assinaturaCancelada = token.assinaturaCancelada === true;
       return session;
     },
   },

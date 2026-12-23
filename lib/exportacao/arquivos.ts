@@ -191,7 +191,7 @@ export function leiaMe(i: InfoLeiaMe): string {
 }
 
 /** Nome do .zip: "frivo-dados-<empresa>-<parte>-<aaaa-mm-dd>.zip", só com letras, números e hífen. */
-export function nomeDoZip(empresa: string, parte: Parte, quando: Date): string {
+export function nomeDoZip(empresa: string, parte: Parte | "completa", quando: Date): string {
   const slug = empresa.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "empresa";
   return `frivo-dados-${slug}${parte === "tudo" ? "" : `-${parte}`}-${chaveDiaBR(quando)}.zip`;
 }
@@ -201,7 +201,7 @@ export const DICA_EXPORTAR =
   "Gera um .zip com uma planilha por cadastro (clientes, unidades, contatos, equipamentos, produtos e estoque, colaboradores, veículos, " +
   "contratos, PMOC), as OS e os orçamentos com os itens, e as contas a receber e a pagar, mais um LEIA-ME. As planilhas abrem no Excel " +
   "(CSV com ponto e vírgula) e os cadastros saem com as mesmas colunas da Implantação, para restaurar em outra empresa. Com fotos, " +
-  "leva também as fotos das OS e dos equipamentos. Ficam de fora: outros anexos, senhas, salários e documentos pessoais. O arquivo " +
+  "leva também as fotos das OS e dos equipamentos. Salários, documentos pessoais e outros anexos saem só na exportação completa. O arquivo " +
   "fica pronto em segundo plano, o link vale 7 dias e cada download fica registrado com quem baixou e quando.";
 
 /** Só o administrador da empresa exporta (o servidor confere; a tela só esconde). */

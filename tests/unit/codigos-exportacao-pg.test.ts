@@ -190,9 +190,10 @@ describe.skipIf(!URL_PG)("Códigos e planilha de ida e volta (PostgreSQL real)",
     const novo = (nome: string) => t[0].map((c) => (c === "nome" ? nome : c === "unidade" ? "un" : ""));
     const linhas = [t[0], ...corpo, novo("Relé"), novo("Termostato")];
     const p = await importar("produtos", linhas, "previa");
-    expect(p.json.analise.resumo).toMatchObject({ criar: 2, atualizar: corpo.length, erros: 0 });
+    // A planilha que saiu do Frivo volta igual: só o nome editado atualiza; o resto fica de fora (já está igual)
+    expect(p.json.analise.resumo).toMatchObject({ criar: 2, atualizar: 1, fora: corpo.length - 1, erros: 0 });
     const c = await importar("produtos", linhas, "confirmar");
-    expect(c.json).toMatchObject({ criados: 2, atualizados: corpo.length, comErro: 0 });
+    expect(c.json).toMatchObject({ criados: 2, atualizados: 1, comErro: 0 });
     const depois = await produtos();
     expect(depois).toHaveLength(total + 2);
     expect(depois.find((x: any) => x.id === "p1")).toMatchObject({ codigo: 1, nome: "Gás R410A cilindro 11,35 kg" });
