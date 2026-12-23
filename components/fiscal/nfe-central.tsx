@@ -228,6 +228,9 @@ function AcoesCentral() {
   params.delete("tipo"); params.delete("pagina");
   const href = (formato: "xlsx" | "csv") => { const p = new URLSearchParams(params); p.set("formato", formato); return `/api/fiscal/nfe/exportar?${p.toString()}`; };
   const contador = pode("configuracoes", "gerenciar");
+  // Caçada FC3-8: "Em aberto" lista orçamentos sem nota; a planilha saía com todas as notas do período
+  const emAberto = params.get("situacao") === "aberto";
+  const semPlanilha = emAberto ? "Em aberto lista orçamentos, não notas: escolha outra situação para exportar as notas." : null;
   return (
     <MenuAcoes rotulo="Ações" largura="min-w-60" dadosGatilho={{ "data-acoes-nfe": "" }}
       classeGatilho="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors"
@@ -236,8 +239,8 @@ function AcoesCentral() {
         <>
           <ItemMenu id="contador" icone={Calculator} href={hrefSecaoConfig("contador")} onClick={fechar}
             desabilitado={!contador} motivo={contador ? null : "Só quem gerencia as configurações envia o pacote ao contador."}>Enviar NF-e ao contador</ItemMenu>
-          <ItemMenu id="exportar-xlsx" icone={FileSpreadsheet} href={href("xlsx")} download onClick={fechar} dados={{ "data-exportar": "xlsx" }}>Exportar planilha</ItemMenu>
-          <ItemMenu id="exportar-csv" icone={FileText} href={href("csv")} download onClick={fechar} dados={{ "data-exportar": "csv" }}>Exportar CSV</ItemMenu>
+          <ItemMenu id="exportar-xlsx" icone={FileSpreadsheet} href={href("xlsx")} download onClick={fechar} desabilitado={emAberto} motivo={semPlanilha} dados={{ "data-exportar": "xlsx" }}>Exportar planilha</ItemMenu>
+          <ItemMenu id="exportar-csv" icone={FileText} href={href("csv")} download onClick={fechar} desabilitado={emAberto} motivo={semPlanilha} dados={{ "data-exportar": "csv" }}>Exportar CSV</ItemMenu>
         </>
       )}
     </MenuAcoes>
