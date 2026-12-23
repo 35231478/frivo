@@ -66,9 +66,9 @@ describe("g1-24: o título da barra interna", () => {
 
 describe("g1-25/27: a trava de localização", () => {
   it("procurando, bloqueada e sem GPS", () => {
-    expect(textoTravaLocalizacao("verificando")).toEqual({ titulo: "Procurando sua localização…", botao: "Permitir localização", texto: null });
+    expect(textoTravaLocalizacao("verificando")).toEqual({ titulo: "Procurando a localização…", botao: "Permitir localização", texto: null });
     expect(textoTravaLocalizacao("negada")).toEqual({ titulo: "Localização bloqueada", botao: "Tentar de novo", texto: null });
-    expect(textoTravaLocalizacao("sem-suporte")).toEqual({ titulo: "Localização indisponível", botao: null, texto: "Este aparelho não informa a localização. Use um celular com GPS." });
+    expect(textoTravaLocalizacao("sem-suporte")).toEqual({ titulo: "Localização indisponível", botao: null, texto: "Este celular não informa a localização. Use um celular com GPS." });
   });
 });
 
@@ -88,9 +88,9 @@ describe("g1-33/38/39/40/49/58: textos curtos", () => {
     expect(MSG_SEM_PIX).toBe("Meus dados de pagamento (Pix) não estão cadastrados.");
   });
   it("Sair com gravações no aparelho, com o plural certo (os textos do g4-32)", () => {
-    expect(TITULO_SAIR_COM_GRAVACOES).toBe("Sair com gravações no aparelho?");
-    expect(textoSairComGravacoes(1)).toBe("Há 1 gravação no aparelho. Ficam guardadas e sobem na próxima entrada neste celular.");
-    expect(textoSairComGravacoes(4)).toBe("Há 4 gravações no aparelho. Ficam guardadas e sobem na próxima entrada neste celular.");
+    expect(TITULO_SAIR_COM_GRAVACOES).toBe("Sair com gravações no celular?");
+    expect(textoSairComGravacoes(1)).toBe("Há 1 gravação no celular. Ficam guardadas e sobem na próxima entrada neste celular.");
+    expect(textoSairComGravacoes(4)).toBe("Há 4 gravações no celular. Ficam guardadas e sobem na próxima entrada neste celular.");
   });
   it("o checklist do veículo: um toast só", () => {
     expect(textoChecklistEnviado(false)).toBe("Checklist registrado.");

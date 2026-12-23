@@ -7,9 +7,12 @@ import { permissaoDeModuloDesligado, type ModulosDesligados } from "@/lib/modulo
  * confere de novo, por item, em /api/acoes-massa.
  *
  * Ações reversíveis e seguras: inativar/reativar (soft-delete), exportar, gerar QR e aplicar
- * dados fiscais nos serviços (só os campos preenchidos). Exclusão definitiva em massa não existe de propósito.
+ * dados fiscais nos serviços (só os campos preenchidos).
  *
- * A ÚNICA exceção irreversível é "cancelar" etiqueta QR (anotações de 02/12): etiqueta perdida/danificada precisa
+ * Exclusão definitiva em massa: só na tela Clientes e fornecedores (pedido do Edione, 23/12, como no Conta Azul) e só do
+ * cadastro SEM nenhum histórico; com OS, orçamento, contrato, nota ou conta, o item é recusado com o motivo.
+ *
+ * A outra exceção irreversível é "cancelar" etiqueta QR (anotações de 02/12): etiqueta perdida/danificada precisa
  * morrer de vez para o equipamento receber outra — e nada é apagado (a etiqueta fica no banco, cancelada, com
  * motivo, quem, quando e de qual equipamento era). Ação irreversível leva `irreversivel` (a tela sempre pede a
  * confirmação reforçada, mesmo para um item só) e `motivoObrigatorio`.
@@ -27,7 +30,7 @@ export const ENTIDADES = [
 ] as const;
 export type Entidade = (typeof ENTIDADES)[number];
 
-export const ACOES_ITEM = ["inativar", "reativar", "gerar-qr", "aplicar-fiscal", "definir-categoria", "cancelar", "emitir-nfse"] as const;
+export const ACOES_ITEM = ["inativar", "reativar", "gerar-qr", "aplicar-fiscal", "definir-categoria", "cancelar", "emitir-nfse", "excluir"] as const;
 export type AcaoItem = (typeof ACOES_ITEM)[number];
 
 /** Por requisição: acima disso o servidor recusa (evita timeout). A tela manda em partes menores. */
@@ -96,11 +99,16 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
     },
   },
   clientes: {
-    modulo: "clientes", singular: "cliente", plural: "clientes",
+    // A tela é única (Clientes e fornecedores): a seleção traz os dois ("f:<id>" = quem é só fornecedor)
+    modulo: "clientes", singular: "cadastro", plural: "cadastros",
     acoes: {
       // IN-20: Inativar e Reativar, como na ficha, nos locais e nos contatos (volta pelo filtro Inativos)
-      inativar: { rotulo: "Inativar", feito: "inativados", permissao: [["clientes", "excluir"]], perigo: true, impacto: "Os clientes saem da lista padrão e dos seletores e voltam pelo filtro Inativos. OS, contratos e financeiro ficam, e eles podem ser reativados depois." },
-      reativar: { rotulo: "Reativar", feito: "reativados", permissao: [["clientes", "editar"]], impacto: "Os clientes voltam à lista e aos seletores." },
+      inativar: { rotulo: "Inativar", feito: "inativados", permissao: [["clientes", "excluir"]], perigo: true, impacto: "Os cadastros saem da lista e dos campos de escolher, e continuam na situação Inativo. Nada é apagado: OS, contratos e financeiro ficam." },
+      reativar: { rotulo: "Reativar", feito: "reativados", permissao: [["clientes", "editar"]], impacto: "Os cadastros voltam à lista e aos campos de escolher." },
+      excluir: {
+        rotulo: "Excluir", feito: "excluídos", permissao: [["clientes", "excluir"]], perigo: true, irreversivel: true, resultado: ["excluído", "excluídos"],
+        impacto: "Só o cadastro sem nenhum histórico sai de vez, com os contatos e os locais. O que tem OS, orçamento, contrato, nota ou conta fica como está e aparece no resultado com o motivo.",
+      },
     },
   },
   orcamentos: {

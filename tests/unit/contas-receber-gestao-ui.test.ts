@@ -10,6 +10,7 @@
  *  - gaveta de detalhes (origem com links, itens, documentos, histórico) e ?conta= abrindo direto;
  *  - celular: cartão por conta com o ⋮; vínculo "Conta a receber: CR-…" com Abrir.
  */
+import { LINHA_VENCIDA } from "@/components/financeiro/linha-conta";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -146,14 +147,35 @@ describe("Enviar cobrança por e-mail (prova 22/12)", () => {
   });
 });
 
+describe("Cobrança sem forma de pagamento (empresa nova)", () => {
+  const boleto = { boletoStatus: "EMITIDO", boletoLinhaDigitavel: "07790.00116 12345.678901" };
+  for (const canal of ["cobrar-whatsapp", "cobrar-email"]) {
+    it(`${canal}: sem chave PIX nem boleto, avisa e leva a Dados da empresa`, async () => {
+      await menu({ remetente: { empresa: "Clima Total", pix: null } });
+      await clicar(itemMenu(canal));
+      expect(txt($("[data-sem-forma-de-pagar]"))).toBe("Mensagem sem forma de pagamento. Informar chave PIX");
+      expect($("[data-sem-forma-de-pagar] a")!.getAttribute("href")).toBe("/configuracoes?aba=empresa&secao=empresa#chave-pix");
+    });
+  }
+  it("com a chave PIX, ou com o boleto emitido, nada de aviso", async () => {
+    await menu({ remetente: { empresa: "Clima Total", pix: "contato@clima.com" } });
+    await clicar(itemMenu("cobrar-whatsapp"));
+    expect(txt($('[role="dialog"]'))).toContain("Chave PIX: contato@clima.com");
+    expect($("[data-sem-forma-de-pagar]")).toBeNull();
+    await menu({ remetente: { empresa: "Clima Total", pix: null }, ...boleto });
+    await clicar(itemMenu("cobrar-whatsapp"));
+    expect($("[data-sem-forma-de-pagar]")).toBeNull();
+  });
+});
+
 describe("menu ⋮ por situação", () => {
   it("conta manual em aberto: tudo à mão; recibo apagado com o motivo; excluir liberado", async () => {
     await menu();
     expect($$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"))).toEqual([
       // PR 6: a ordem do Conta Azul (com "Marcar como perda" de volta ao ⋮; também continua no Editar);
       // depois, separados, os extras do Frivo
-      "boleto", "cobrar-whatsapp", "cobrar-email", "cancelar", "receber", "editar", "perda", "detalhes", "excluir", "renegociar",
-      "clonar", "parcelar", "recibo", "emitir-nfe",
+      "boleto", "cobrar-whatsapp", "cobrar-email", "cancelar", "receber", "editar", "perda", "detalhes", "clonar-lancamento", "excluir", "renegociar",
+      "parcelar", "recibo", "emitir-nfe",
     ]);
     expect(desabilitado("parcelar")).toBe(false);
     expect(desabilitado("excluir")).toBe(false);
@@ -202,7 +224,7 @@ describe("menu ⋮ por situação", () => {
     await menu({ status: "RECEBIDO" });
     const ids = $$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"));
     // A baixa antiga (sem histórico de recebimentos) pode ser estornada
-    expect(ids).toEqual(["editar", "detalhes", "excluir", "clonar", "estornar", "recibo", "emitir-nfe"]); // PR 6: a ordem do Conta Azul, depois os extras
+    expect(ids).toEqual(["editar", "detalhes", "clonar-lancamento", "excluir", "estornar", "recibo", "emitir-nfe"]); // PR 6: a ordem do Conta Azul, depois os extras
     const r = itemMenu("recibo") as HTMLAnchorElement;
     expect(r.getAttribute("href")).toBe("/financeiro/contas-receber/cr1/recibo");
     expect(r.getAttribute("target")).toBe("_blank");
@@ -583,7 +605,8 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     const cat = linha.querySelector<HTMLElement>("[data-categoria]")!; // uma linha só, com o nome inteiro no title
     expect(cat.className).toContain("truncate");
     expect(cat.title).toContain("Categoria antiga");
-    expect(linha.className).toContain("bg-atrasado-claro"); // vencida continua destacada
+    expect(linha.className).toContain(LINHA_VENCIDA); // vencida: a barra vermelha, sem fundo rosa
+    expect(linha.className).not.toContain("bg-atrasado-claro");
     const valor = linha.querySelector("[data-valor]")!;
     expect(txt(valor)).toBe("98.765,40");
     expect(valor.className).toContain("text-right");

@@ -28,15 +28,33 @@ import { locaisDasLinhas, municipioDoPrestador, municipiosDosLocais, regrasIss }
 import { baseRetencoes, calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
 import { ambienteDisponivel, baixarNfse, consultarEmpresa, consultarNfse, emiteNoPadraoNacional, emitirNfse, ErroPlugNotas, mensagemLimpa } from "@/lib/nfse/plugnotas";
 import { LABEL_AMBIENTE, type Ambiente } from "@/lib/nfse/regras";
+import { concluirSubstituicao, notaASubstituir } from "@/lib/nfse/cancelamento-server";
 import {
   agruparNotas, aguardandoResposta, corpoNotaPlugNotas, levaIbsCbs, pendenciasIbsCbs, LABEL_STATUS_NOTA, lerConsulta, locaisDoGrupo, pendenciasEmitente, pendenciasItens,
   pendenciasMedicao, pendenciasNotas, pendenciasTomador, statusVivo,
   type GrupoNota, type ItemEmissao, type Pendencia, type ResultadoConsulta, type StatusNota, type TomadorEmissao,
 } from "@/lib/nfse/nota";
 
+/**
+ * A nota nova que substitui outra leva o id da antiga no PlugNotas; no Padrão Nacional também o código (9 = outros) e
+ * o motivo escrito por quem pediu a substituição
+ */
+async function camposDaSubstituicao(substituiNotaId: string | null, padraoNacional: boolean) {
+  if (!substituiNotaId) return {};
+  const antiga = await prisma.notaFiscal.findUnique({ where: { id: substituiNotaId }, select: { plugnotasId: true, cancelamentoMotivo: true } });
+  if (!antiga?.plugnotasId) return {};
+  return {
+    idNotaSubstituida: antiga.plugnotasId,
+    ...(padraoNacional ? { codigoMotivoNfseSubstituida: "9", motivoNfseSubstituida: antiga.cancelamentoMotivo ?? "Substituição a pedido do prestador" } : {}),
+  };
+}
+
 export class ErroEmissao extends Error {
   constructor(message: string, public status = 400, public pendencias?: Pendencia[]) { super(message); }
 }
+
+/** Muitos pedidos ao mesmo tempo, e este não teve vez */
+export const MSG_EMISSAO_SEM_VEZ = "Muitas emissões ao mesmo tempo. Nenhuma nota foi emitida. Tente de novo em instantes.";
 
 /** Emissão em PRODUÇÃO: fechada nesta leva (começamos em homologação). Abre com NFSE_EMISSAO_PRODUCAO=liberada */
 export const producaoLiberada = () => process.env.NFSE_EMISSAO_PRODUCAO === "liberada";
@@ -86,10 +104,10 @@ async function carregar(empresaId: string, medicaoId: string) {
         cliente: true,
         // Contratos PR2: a observação da nota do contrato vai no fim da discriminação
         contrato: { select: { observacaoNota: true } },
-        itens: { orderBy: { ordem: "asc" }, include: { servico: { select: SELECT_SERVICO }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true } } } },
+        itens: { orderBy: { ordem: "asc" }, include: { servico: { select: SELECT_SERVICO }, orcamento: { select: { observacaoNota: true } }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true, orcamentoOrigem: { select: { observacaoNota: true } } } } } },
         nfs: true,
         contasReceber: { where: { status: { not: "CANCELADO" } }, orderBy: { criadoEm: "asc" }, select: { id: true, contratoId: true, refAno: true, refMes: true, contrato: { select: { observacaoNota: true, numero: true, dataInicio: true, dataFim: true, periodicidade: true } } } },
-        notasFiscais: { select: { id: true, status: true, numero: true, itens: { select: { medicaoItemId: true } } } },
+        notasFiscais: { select: { id: true, status: true, numero: true, cancelamentoStatus: true, itens: { select: { medicaoItemId: true } } } },
       },
     }),
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { cnaePrincipal: true, fiscal: true } }),
@@ -112,10 +130,11 @@ type Carga = Awaited<ReturnType<typeof carregar>>;
 
 /**
  * Contratos PR2: a observação da nota do contrato da medição. Medição de vários contratos do mesmo cliente: as de cada
- * um (sem repetir), na ordem das cobranças.
+ * um (sem repetir), na ordem das cobranças. Nova venda (23/12): e a que foi escrita na venda faturada (direto ou pela OS).
  */
 function observacaoDaNota(c: Carga): string | null {
-  const textos = [c.medicao.contrato?.observacaoNota, ...c.medicao.contasReceber.map((cr) => cr.contrato?.observacaoNota)]
+  const textos = [c.medicao.contrato?.observacaoNota, ...c.medicao.contasReceber.map((cr) => cr.contrato?.observacaoNota),
+    ...c.medicao.itens.map((i) => i.orcamento?.observacaoNota ?? i.ordemServico?.orcamentoOrigem?.observacaoNota)]
     .map((t) => t?.trim()).filter((t): t is string => !!t);
   return [...new Set(textos)].join(" ") || null;
 }
@@ -137,7 +156,8 @@ const ambienteDe = (fiscal: Carga["fiscal"]): Ambiente => (fiscal?.ambiente === 
 
 /** Itens da medição com o que a emissão precisa (e se já estão numa nota viva) */
 function itensDe(c: Carga): ItemEmissao[] {
-  const emNota = new Set(c.medicao.notasFiscais.filter((n) => statusVivo(n.status)).flatMap((n) => n.itens.map((i) => i.medicaoItemId)));
+  // A nota que vai ser substituída (lib/nfse/cancelamento-server) solta os serviços para a nota nova
+  const emNota = new Set(c.medicao.notasFiscais.filter((n) => statusVivo(n.status) && n.cancelamentoStatus !== "SUBSTITUINDO").flatMap((n) => n.itens.map((i) => i.medicaoItemId)));
   return c.medicao.itens.map((it, k) => ({
     id: it.id,
     tipo: it.tipo,
@@ -296,15 +316,20 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
   const notas = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM medicoes WHERE id = ${medicaoId} FOR UPDATE`;
     const ocupados = await tx.notaFiscalItem.findMany({
-      where: { medicaoItemId: { in: grupos.flatMap((g) => g.itens.map(({ item }) => item.id)) }, nota: { status: { in: ["ENVIANDO", "PROCESSANDO", "CONCLUIDO"] } } },
+      where: {
+        medicaoItemId: { in: grupos.flatMap((g) => g.itens.map(({ item }) => item.id)) },
+        nota: { status: { in: ["ENVIANDO", "PROCESSANDO", "CONCLUIDO"] }, OR: [{ cancelamentoStatus: null }, { cancelamentoStatus: { not: "SUBSTITUINDO" } }] },
+      },
       select: { id: true },
     });
     if (ocupados.length) throw new ErroEmissao("Outra emissão desta medição acabou de começar. Atualize a tela.", 409);
     const criadas = [];
     for (const g of grupos) {
+      const substitui = await notaASubstituir(tx, medicaoId, g.itens.map(({ item }) => item.id));
       criadas.push(await tx.notaFiscal.create({
         data: {
           empresaId, medicaoId, ordemServicoId: o.ordemServicoId ?? null, clienteId: p.c.medicao.clienteId, contaReceberId,
+          substituiNotaId: substitui?.id ?? null,
           origem: o.origem, ambiente: p.ambiente, status: "ENVIANDO", grupo: g.chave,
           codigoLc116: g.codigoLc116, codigoTributacao: g.codigoTributacao, aliquotaIss: g.aliquota, issRetido: g.retido,
           // a classificação do IBS/CBS que vai na nota (só no Padrão Nacional)
@@ -322,16 +347,23 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
       }));
     }
     return criadas;
+  }, { timeout: 20_000, maxWait: 10_000 }).catch((e) => {
+    // Sem vez no banco a tempo: a transação voltou inteira e nada foi ao PlugNotas (o envio vem depois dela)
+    if (["P2024", "P2028"].includes((e as { code?: string })?.code ?? "")) throw new ErroEmissao(MSG_EMISSAO_SEM_VEZ, 503);
+    throw e;
   });
 
   const osIds = [o.ordemServicoId, ...p.c.medicao.itens.map((i) => i.ordemServicoId)];
   const resultado = [];
   for (const [i, nota] of notas.entries()) {
     const g = grupos[i];
-    const corpo = corpoNotaPlugNotas({
-      id: nota.id, prestadorCnpj, tomador: p.tomador, servico: g.servico, discriminacao: g.discriminacao,
-      valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, retencoes: g.retencoes, padraoNacional, ibscbs: g.ibscbs,
-    });
+    const corpo = {
+      ...corpoNotaPlugNotas({
+        id: nota.id, prestadorCnpj, tomador: p.tomador, servico: g.servico, discriminacao: g.discriminacao,
+        valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, retencoes: g.retencoes, padraoNacional, ibscbs: g.ibscbs,
+      }),
+      ...(await camposDaSubstituicao(nota.substituiNotaId, padraoNacional)),
+    };
     try {
       const r = await emitirNfse(p.ambiente, corpo);
       await prisma.notaFiscal.update({ where: { id: nota.id }, data: { plugnotasId: r.id, protocolo: r.protocolo, status: "PROCESSANDO", motivo: null } });
@@ -421,6 +453,8 @@ export async function aplicarEfeitosAutorizacao(notaId: string, usuarioId: strin
 }
 
 async function efeitosAutorizacao(notaId: string, usuarioId: string | null) {
+  // Substituta autorizada: a antiga sai antes (cancelada, e o nº dela fora da fatura) para a conta abaixo não a contar
+  await concluirSubstituicao(notaId, usuarioId);
   const nota = await prisma.notaFiscal.findUnique({ where: { id: notaId } });
   if (!nota?.medicaoId) return;
   const medicao = await prisma.medicao.findUnique({
@@ -498,13 +532,13 @@ const SELECT_NOTA = {
   medicao: { select: { id: true, numero: true, avulsa: true } },
   emitidaPor: { select: { nome: true } },
   itens: { select: { descricao: true, valorTotal: true } },
-  eventos: { orderBy: { criadoEm: "desc" as const }, take: 20, select: { tipo: true, status: true, mensagem: true, criadoEm: true, usuario: { select: { nome: true } } } },
+  eventos: { orderBy: { criadoEm: "desc" as const }, select: { tipo: true, status: true, mensagem: true, criadoEm: true, usuario: { select: { nome: true } } } },
 } as const;
 
-export async function listarNotas(empresaId: string, filtro: { medicaoId?: string; ordemServicoId?: string }) {
+export async function listarNotas(empresaId: string, filtro: { medicaoId?: string; ordemServicoId?: string; /** A fatura que cobre a OS: a do orçamento aprovado não tem a OS nos itens */ faturaDaOs?: string | null }) {
   const where = filtro.medicaoId
     ? { empresaId, medicaoId: filtro.medicaoId }
-    : { empresaId, OR: [{ ordemServicoId: filtro.ordemServicoId }, { itens: { some: { medicaoItem: { ordemServicoId: filtro.ordemServicoId } } } }] };
+    : { empresaId, OR: [{ ordemServicoId: filtro.ordemServicoId }, { itens: { some: { medicaoItem: { ordemServicoId: filtro.ordemServicoId } } } }, ...(filtro.faturaDaOs ? [{ medicaoId: filtro.faturaDaOs }] : [])] };
   const notas = await prisma.notaFiscal.findMany({ where, orderBy: { criadoEm: "desc" }, select: SELECT_NOTA });
   return notas.map((n) => ({
     ...n,

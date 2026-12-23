@@ -66,6 +66,22 @@ describe.skipIf(!URL_PG)("Gráfico de vendas do Painel financeiro (PostgreSQL re
     expect(d.meses.reduce((s, m) => s + m.valor, 0)).toBe(5550);
   });
 
+  it("a barra do mês abre a Visão de competência nas receitas, que soma o mesmo (prova de 22/12)", async () => {
+    const { dadosFaturamento } = await import("@/lib/dashboard/visao-geral-server");
+    const { competenciaDaEmpresa } = await import("@/lib/financeiro/competencia-server");
+    const { hrefFaturamentoMes } = await import("@/lib/dashboard/visao-geral");
+    const d = await dadosFaturamento("e1", AGORA);
+    for (const m of d.meses.filter((x) => ["2026-03", "2026-05", "2026-06", "2026-07"].includes(x.mes))) {
+      const href = hrefFaturamentoMes(m.mes, true);
+      expect(href).toBe(`/financeiro/competencia?mes=${m.mes}&card=RECEITAS`);
+      const sp = Object.fromEntries(new URL(href, "http://x").searchParams);
+      const c = await competenciaDaEmpresa("e1", sp, AGORA);
+      expect(c.totais.receitas.v, m.mes).toBe(m.valor);
+    }
+    // Sem a competência (sem Fluxo de caixa), a lista de contas a receber do mês, como antes
+    expect(hrefFaturamentoMes("2026-03")).toContain("/financeiro/contas-receber?");
+  });
+
   it("só da empresa", async () => {
     const { dadosFaturamento } = await import("@/lib/dashboard/visao-geral-server");
     const d = await dadosFaturamento("e2", AGORA);

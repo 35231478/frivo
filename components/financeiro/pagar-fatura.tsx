@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Wallet } from "lucide-react";
+import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { formatarMoeda } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -51,9 +52,7 @@ export function PagarFatura({ cartaoId, mes, aPagar, contas, contaPadraoId, hoje
     if (Object.keys(c).length) return;
     setSalvando(true);
     try {
-      const r = await fetch(`/api/contas-bancarias/${encodeURIComponent(cartaoId)}/pagar-fatura`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mes, ...f }),
-      });
+      const r = await enviarConferindoRepetida(`/api/contas-bancarias/${encodeURIComponent(cartaoId)}/pagar-fatura`, { mes, ...f });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErros(d.campos ?? {}); toast(d.erro ?? "Não foi possível registrar o pagamento.", "erro"); return; }
       toast(MSG_PAGAR_FATURA.pago(rotuloMesFatura(mes)));

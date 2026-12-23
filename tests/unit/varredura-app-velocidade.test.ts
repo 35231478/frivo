@@ -157,7 +157,7 @@ describe("g1-09 e g2-71: o que só carrega quando abre", () => {
   it("câmeras do Meu dia, do veículo e do primeiro acesso: só ao abrir", () => {
     expect(ler("components/tecnico/qr-equipamento.tsx")).toContain('const ScannerQR = dynamic(() => import("@/components/os/scanner-qr")');
     expect(ler("components/tecnico/fotos-veiculo-app.tsx")).toContain('const CameraSequencia = dynamic(() => import("@/components/tecnico/camera-sequencia")');
-    const guia = ler("components/tecnico/primeiro-acesso.tsx");
+    const guia = ler("components/tecnico/primeiro-acesso-telas.tsx");
     expect(guia).not.toMatch(/^import .* from "@\/lib\/qr\/leitor";/m);
     expect(guia).toContain('await import("@/lib/qr/leitor")');
   });

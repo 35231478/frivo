@@ -1,4 +1,5 @@
 import { fabricanteDistinto } from "@/lib/equipamento-descricao";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 /**
  * Como o equipamento aparece nas telas de QR Codes. Marca e modelo sozinhos não bastam: um prédio tem
@@ -19,7 +20,7 @@ export const localEquipamentoQr = (e: EquipamentoDoQr) => junta([e.unidade?.nome
 
 /** No seletor de vincular: nome e, depois do travessão, cliente, unidade e ambiente */
 export function rotuloParaVincular(e: EquipamentoDoQr): string {
-  const cliente = e.unidade?.cliente ? e.unidade.cliente.nomeFantasia ?? e.unidade.cliente.nome : null;
+  const cliente = e.unidade?.cliente ? nomeExibido(e.unidade.cliente) : null;
   const onde = junta([cliente, e.unidade?.nome, e.localizacao]);
   return onde ? `${nomeEquipamentoQr(e)} — ${onde}` : nomeEquipamentoQr(e);
 }

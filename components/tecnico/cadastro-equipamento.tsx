@@ -165,7 +165,7 @@ function AvisoSerieCampo({ numero, atividadeId, ignorarId, daUnidade, tipos, naO
           <ul className="space-y-1.5">
             {locais.map((l) => (
               <li key={l.id} data-serie-origem={l.origem}>
-                <span className="block">{[l.titulo, l.local].filter(Boolean).join(" — ")}{l.origem === "fila" ? " (cadastrado neste aparelho)" : naOs.has(l.id) ? " (já está nesta OS)" : ""}</span>
+                <span className="block">{[l.titulo, l.local].filter(Boolean).join(" — ")}{l.origem === "fila" ? " (cadastrado neste celular)" : naOs.has(l.id) ? " (já está nesta OS)" : ""}</span>
                 {l.origem === "unidade" && !naOs.has(l.id) && (
                   <button type="button" onClick={() => onVincular(l.id)} data-vincular-existente={l.id}
                     className="mt-1 inline-flex items-center rounded-card border border-surface-border bg-white px-3 text-sm font-semibold text-ink touch-target">Vincular este à OS</button>
@@ -536,7 +536,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
       await registrar([{ tipo: "cadastrarEquipamento", atividadeId, dados }]);
       salvo.current = true;
       leiturasDepois(dados);
-      toast(semSinal() ? "Equipamento guardado no aparelho: sobe quando houver sinal." : "Equipamento cadastrado e vinculado à OS.");
+      toast(semSinal() ? "Equipamento guardado no celular: sobe quando houver sinal." : "Equipamento cadastrado e vinculado à OS.");
       if (aoCadastrar) { await aoCadastrar(id); onFechar(); return; }
       if (aoCadastrarOutroIgual) {
         setCadastrado({

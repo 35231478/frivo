@@ -154,7 +154,7 @@ describe("A17: equipamento tirado da OS pelo escritório", () => {
     await abrir(retrato({ equipamentos: [vinculo("eqA", "Split Sala 1")] })); // o escritório tirou o eqB
     const aviso = $("[data-equipamento-fora-da-os='eqB']");
     expect(texto(aviso)).toContain("Split Sala 2 saiu da OS");
-    expect(texto(aviso)).toContain("2 gravações dele neste aparelho não vão entrar");
+    expect(texto(aviso)).toContain("2 gravações dele neste celular não vão entrar");
     await clicar(aviso!.querySelector("[data-descartar-equipamento-fora]"));
     expect(texto()).toContain("Descartar o que não subiu?");
     await clicar($("[data-confirmar-sim]"));

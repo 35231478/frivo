@@ -253,7 +253,7 @@ export const ROTULO_EVENTO: Record<string, string> = {
   RECUSADO: "Recusado pelo cliente",
   // PC2-13: o cliente pediu ajuste pelo link (o orçamento voltou para rascunho), com quem pediu e o comentário
   AJUSTE_PEDIDO: "Ajuste pedido pelo cliente",
-  STATUS: "Status alterado",
+  STATUS: "Situação alterada",
   // Auditoria: o total mudou numa edição, com o antes e o depois no detalhe
   VALOR: "Valor alterado",
   EDITADO: "Orçamento editado",

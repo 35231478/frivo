@@ -127,9 +127,9 @@ describe("construtor: padrões, destinatário e campos corporativos", () => {
   it("o novo abre com os padrões de Configurações (validade em dias, garantias, não incluso, normas, RT) e tudo vai no payload", async () => {
     await montarForm();
     const alvo = validadePadrao(chaveHojeBR(), 15);
-    expect($<HTMLInputElement>("input[aria-label='Validade']")!.value).toBe(`${alvo.slice(8, 10)}/${alvo.slice(5, 7)}/${alvo.slice(0, 4)}`);
+    expect($<HTMLInputElement>("input[aria-label='Validade do orçamento']")!.value).toBe(`${alvo.slice(8, 10)}/${alvo.slice(5, 7)}/${alvo.slice(0, 4)}`);
     // Princípio 7: a regra da validade fica no ⓘ do campo (balão no body), não no formulário
-    const dicaValidade = document.querySelector('[data-dica][aria-label="Ajuda: Validade"]')!;
+    const dicaValidade = document.querySelector('[data-dica][aria-label="Ajuda: Validade do orçamento"]')!;
     expect(document.getElementById(dicaValidade.getAttribute("aria-describedby")!)!.textContent).toContain("Padrão: 15 dias após a data do orçamento");
     expect(document.querySelector("[data-orcamento-form]")!.textContent).not.toContain("dias após a data do orçamento");
     expect($<HTMLInputElement>("[data-garantia-servico]")!.value).toBe("90 dias");
@@ -190,7 +190,7 @@ describe("construtor: padrões, destinatário e campos corporativos", () => {
 
   // A tela não escolhe mais tipo (a proposta será redefinida): o jeito de ver a tela de proposta é
   // abrir uma que já está gravada.
-  it("Proposta de Contrato já gravada: os blocos do orçamento comum (condições, normas, Para:) somem", async () => {
+  it("Proposta de Contrato já gravada: os blocos do orçamento comum (condições, normas, Para:) somem; fica o local", async () => {
     await montarForm();
     expect($("[data-condicoes-comerciais]")).toBeTruthy();
     act(() => root.unmount()); caixa.remove();
@@ -201,7 +201,9 @@ describe("construtor: padrões, destinatário e campos corporativos", () => {
         proposta: { responsavelTecnicoId: null, artNumero: null, valorMensal: "900" },
       } });
     expect($("[data-condicoes-comerciais]")).toBeNull();
-    expect($("[data-destinatario]")).toBeNull();
+    // PMOC do zero (23/12): a proposta mostra o local que o contrato cobre, e não o endereço do "Para:"
+    expect($("[data-destinatario]")?.textContent).toContain("Local");
+    expect($("[data-destinatario]")?.textContent).not.toContain("Para:");
   });
 
   it("edição: abre com o que o orçamento gravou (não com os padrões)", async () => {

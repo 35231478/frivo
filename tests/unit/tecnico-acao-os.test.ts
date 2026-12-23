@@ -60,6 +60,6 @@ describe("faixa da OS: uma por vez", () => {
 describe("textos", () => {
   it("conferir e a enviar, no singular e no plural", () => {
     expect([rotuloConferir(1), rotuloConferir(4)]).toEqual(["Conferir 1 foto", "Conferir 4 fotos"]);
-    expect([textoAEnviar(1), textoAEnviar(2)]).toEqual(["1 gravação desta OS no aparelho", "2 gravações desta OS no aparelho"]);
+    expect([textoAEnviar(1), textoAEnviar(2)]).toEqual(["1 gravação desta OS no celular", "2 gravações desta OS no celular"]);
   });
 });

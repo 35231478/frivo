@@ -174,7 +174,7 @@ describe.skipIf(!URL_PG)("F10: Conciliação bancária (PostgreSQL real)", () =>
     expect((await prisma.contaPagar.findUnique({ where: { id: "cp2" } })).status).toBe("PENDENTE");
   });
 
-  it("novo lançamento: a despesa sem fornecedor; a receita pede o cliente", async () => {
+  it("novo lançamento: a despesa sem fornecedor; na receita o cliente é opcional, mas não pode ser de outra empresa", async () => {
     const d = await srv.novoLancamento({ empresaId: "e1", usuarioId: "u1", itemId: item.A5, dados: { descricao: "Gasolina", categoriaId: "catD" } }, AGORA);
     expect(d.ok).toBe(true);
     const cp = await prisma.contaPagar.findUnique({ where: { id: (d as any).contaId }, include: { pagamentos: true } });
@@ -182,8 +182,6 @@ describe.skipIf(!URL_PG)("F10: Conciliação bancária (PostgreSQL real)", () =>
     // VF-17: a despesa nasce com a competência na data do banco, como a receita (o Clonar abria com ela vazia)
     expect(cp.dataCompetencia?.toISOString()).toBe(cp.dataVencimento?.toISOString());
 
-    const semCliente = await srv.novoLancamento({ empresaId: "e1", usuarioId: "u1", itemId: item.A6, dados: { descricao: "Avulso", categoriaId: "catR" } }, AGORA);
-    expect(semCliente).toMatchObject({ ok: false, status: 400, campos: { clienteId: "Escolha o cliente." } });
     const daOutra = await srv.novoLancamento({ empresaId: "e1", usuarioId: "u1", itemId: item.A6, dados: { descricao: "Avulso", categoriaId: "catR", contraparteId: "cli9" } }, AGORA);
     expect(daOutra).toMatchObject({ ok: false, status: 400 });
     const r = await srv.novoLancamento({ empresaId: "e1", usuarioId: "u1", itemId: item.A6, dados: { descricao: "Avulso", categoriaId: "catR", contraparteId: "cli1" } }, AGORA);

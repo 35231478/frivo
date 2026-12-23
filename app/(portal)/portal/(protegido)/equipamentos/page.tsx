@@ -23,7 +23,7 @@ const texto = (v: string | string[] | undefined) => (typeof v === "string" ? v.s
 export default async function PortalEquipamentos(props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const sessao = await requirePortalSession();
   const sp = (await props?.searchParams) ?? {};
-  const inicial: FiltroEquipamentos = { q: texto(sp.q), local: texto(sp.local), tipo: texto(sp.tipo), situacao: texto(sp.situacao), agrupar: texto(sp.agrupar) };
+  const inicial: FiltroEquipamentos = { q: texto(sp.q), local: texto(sp.local), tipo: texto(sp.tipo), situacao: texto(sp.situacao), agrupar: texto(sp.agrupar), lotes: texto(sp.lotes) };
   if (!exigePermissao(sessao, "verEquipamentos")) return <SemAcesso />;
   // Loja de Módulos: Equipamentos desligado na empresa = a seção não está disponível
   if (!(await temModulo(sessao.user.empresaId, "equipamentos"))) return <PortalDesligado secao />;

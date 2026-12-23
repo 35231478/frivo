@@ -21,5 +21,6 @@ export const ehTitulo = (p: string) => p.trim().length <= 90 && !p.trim().includ
 
 /** Acima disto a linha da tabela pode ser partida entre folhas (inteira, deixaria quase uma folha em branco antes dela) */
 export const LINHA_LONGA = 900;
+export const linhaLonga = (...textos: (string | null | undefined)[]) => textos.reduce((s, t) => s + (t?.length ?? 0), 0) > LINHA_LONGA;
 export const quebraDaLinha = (...textos: (string | null | undefined)[]) =>
-  textos.reduce((s, t) => s + (t?.length ?? 0), 0) > LINHA_LONGA ? "break-inside-auto [&>td]:align-top [orphans:3] [widows:3]" : "break-inside-avoid";
+  linhaLonga(...textos) ? "break-inside-auto [&>td]:align-top [orphans:3] [widows:3]" : "break-inside-avoid";

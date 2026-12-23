@@ -81,7 +81,7 @@ export async function dadosDoColaborador(empresaId: string, tecnicoId: string, d
 export async function dadosPagamentoParaFicha(empresaId: string, tecnicoId: string) {
   const [c, trilha] = await Promise.all([
     dadosDoColaborador(empresaId, tecnicoId),
-    prisma.colaboradorPagamentoEvento.findMany({ where: { empresaId, tecnicoId }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 30, select: { id: true, criadoEm: true, detalhes: true, pixTrocado: true, usuarioId: true } }),
+    prisma.colaboradorPagamentoEvento.findMany({ where: { empresaId, tecnicoId }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true, criadoEm: true, detalhes: true, pixTrocado: true, usuarioId: true } }),
   ]);
   if (!c) return null;
   const ids = [...new Set(trilha.map((t) => t.usuarioId).filter((x): x is string => !!x))];

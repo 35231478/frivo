@@ -133,7 +133,7 @@ const fixture = (extra: Record<string, unknown> = {}) => ({
   cliente: { id: "c1", nome: "Hospital Santa Clara Ltda", nomeFantasia: "Hospital Santa Clara" },
   unidade: { id: "un1", nome: "Bloco B", cidade: "Florianópolis", estado: "SC" }, unidadeId: "un1", contrato: null,
   responsavel: { id: "u1", nome: "Ana Gestora" }, criadoPor: { id: "u1", nome: "Ana Gestora" },
-  criadoEm: "2026-10-20T13:00:00.000Z", previsaoConclusao: "2026-10-28T00:00:00.000Z", dataInicio: null, dataConclusao: null,
+  criadoEm: "2026-10-20T13:00:00.000Z", previsaoConclusao: "2026-10-28T00:00:00.000Z", prazoExecucao: "2026-10-28T00:00:00.000Z", dataInicio: null, dataConclusao: null,
   descricao: "Manutenção corretiva nos splits do bloco B", observacoes: null,
   atividades: [
     atividade("a1", { status: "CONCLUIDA", equipamentos: [{ feito: true }, { feito: true }], resumo: "Filtros limpos" }),
@@ -175,9 +175,9 @@ describe("cabeçalho-resumo da OS", () => {
     expect([$("[data-numeros-chave]"), $("[data-barra-progresso]"), $("[data-numero]")]).toEqual([null, null, null]);
     // em execução, nada a decidir: "Acompanhar" para quem opera; o resto em "Também falta" (o atraso da OS já está na frase)
     expect($("[data-proxima-acao]")?.getAttribute("data-proxima-acao")).toBe("acompanhar");
-    expect(texto("[data-abrir-tambem-falta]")).toBe("Também falta (2)");
+    expect(texto("[data-abrir-tambem-falta]")).toBe("Também falta (1)");
     await clicar($("[data-abrir-tambem-falta]"));
-    expect($$("[data-tambem-falta-item]").map((b) => b.getAttribute("data-tambem-falta-item"))).toEqual(["atividade-atrasada", "sla-atrasado"]);
+    expect($$("[data-tambem-falta-item]").map((b) => b.getAttribute("data-tambem-falta-item"))).toEqual(["sla-atrasado"]); // a visita em andamento não é atraso
     // Leva F: ao rolar, o topo fica preso (desktop), com fundo sólido, encostado no topo da área que rola
     const presa = $("[data-cabecalho-os]")!;
     expect(presa.className.split(/\s+/)).toEqual(expect.arrayContaining(["md:sticky", "md:-top-6", "z-20", "bg-surface-page", "border-b"]));
@@ -218,8 +218,11 @@ describe("cabeçalho-resumo da OS", () => {
     expect(texto("[data-cartao='prazos'] [data-autor-atraso]")).toContain("Ana Gestora · 29/10/2026");
   });
 
-  it("OS antiga (sem prazo próprio): o prazo é o dia previsto, como sempre", async () => {
-    await montar(fixture({ prazos: [] }));
+  it("OS antiga (sem prazo próprio): o prazo é o dia previsto; com a visita já começada, não está atrasada", async () => {
+    await montar(fixture({ prazos: [], prazoExecucao: null }));
+    expect($("[data-prazo-os]")?.getAttribute("data-prazo-os")).toBe("EM_ANDAMENTO");
+    act(() => root.unmount()); caixa.remove();
+    await montar(fixture({ prazos: [], prazoExecucao: null, atividades: [atividade("a1", { dataAgendada: "2026-10-28T13:00:00Z" })] }));
     // atrasada e NÃO justificada: nada de selo de justificativa
     expect($("[data-selo-justificado]")).toBeNull();
     expect(datasDoResumo()).toMatchObject({ "Data prevista": "28/10/2026", Prazo: "28/10/2026" });
@@ -350,7 +353,7 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
     expect(alertaDaSecao("prazos")).toBe(true);
     expect(chamadas.some((c) => c.url === "/api/ordens/os1/prazos")).toBe(false);
     await abrirSecao("prazos");
-    expect($$("[data-cartao='prazos'] [data-linha-prazo]").map((l) => l.getAttribute("data-linha-prazo"))).toEqual(["ATRASADO", "ATRASADO"]);
+    expect($$("[data-cartao='prazos'] [data-linha-prazo]").map((l) => l.getAttribute("data-linha-prazo"))).toEqual(["ATRASADO", "EM_ANDAMENTO"]);
     expect(chamadas.some((c) => c.metodo === "GET" && c.url === "/api/ordens/os1/prazos")).toBe(true);
     // cada aba mostra o que estava na seção, sem mudar
     await abrirAba("produtos");
@@ -594,13 +597,18 @@ describe("as abas do Field (eram as seções e a gaveta), o atendimento e o que 
   });
 
   it("Atividades no painel: chip de atraso no fuso certo e o formulário respondido marcado no cartão", async () => {
+    // a que não começou e passou do dia atrasa; a já iniciada, não (lib/os/comecou)
     await montar(fixture());
+    expect($$("[data-prazo-atividade]").map((c) => c.getAttribute("data-prazo-atividade"))).toEqual(["EM_ANDAMENTO"]);
+    act(() => root.unmount()); caixa.remove();
+    const os = fixture(); os.atividades[1].status = "AGENDADA";
+    await montar(os);
     expect($$("[data-prazo-atividade]").map((c) => [c.getAttribute("data-prazo-atividade"), c.textContent])).toEqual([["ATRASADO", "Atrasada 3 dias"]]);
     expect($$("[data-formulario-respondido]")).toHaveLength(1);
   });
 
   it("OS sem nada pendente: nada acende e não há 'Também falta'", async () => {
-    await montar(fixture({ status: "AGENDADA", previsaoConclusao: null, prazos: [], atividades: [atividade("a1", { dataAgendada: "2026-11-02T13:00:00Z" })] }));
+    await montar(fixture({ status: "AGENDADA", previsaoConclusao: null, prazoExecucao: null, prazos: [], atividades: [atividade("a1", { dataAgendada: "2026-11-02T13:00:00Z" })] }));
     expect($("[data-status-os]")?.getAttribute("data-status-os")).toBe("AGENDADA");
     expect($$("[data-alerta-secao]")).toHaveLength(0);
     expect($$("[data-pendencia-aba]")).toHaveLength(0);

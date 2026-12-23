@@ -1,5 +1,7 @@
 "use client";
 
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
+import { SecaoRecolhivel } from "@/components/ui/secao-recolhivel";
 import { useFiltrosLembrados } from "@/components/listagem/use-filtros-lembrados";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { corDado } from "@/lib/ui/tokens";
@@ -32,6 +34,7 @@ import { CampoBusca, ListaVazia, Paginacao, SkeletonLista, sugerirPorUrl } from 
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
+import { motivoParaExcluir } from "@/lib/cadastros/texto-excluir";
 import { GavetaImportacao, ImportarPlanilha } from "@/components/importacao/importar-planilha";
 import { BaixarPlanilha } from "@/components/importacao/baixar-planilha";
 import { ehEntidadeImportacao, PERMISSOES_EXPORTACAO, type EntidadeImportacao } from "@/lib/importacao/entidades";
@@ -244,7 +247,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
   const nIcones = 2 + (def.excluivel ? 1 : 0) + (def.clonavel ? 1 : 0) + (acoesLinha ? 1 : 0);
   // Com o Excluir, a coluna tem pelo menos 128 (caçada de cadastros). Cada ícone ocupa 32 px (28 do botão e o espaço) e
   // a célula tem 16 de respiro: com três ícones, 96 deixava a tabela 4 px mais larga que a área (rolava para o lado)
-  const larguraAcoes = Math.max(16 + nIcones * 32, def.excluivel ? 128 : 96);
+  const larguraAcoes = Math.max(16 + nIcones * 32, def.excluivel || acoesLinha ? 128 : 96);
   // QA-62: no celular as ações viram um ⋮ só (AcoesLinha), com 44 px por ação
   // Clonar, Inativar / Reativar e Excluir: na linha (cadastros de apoio) ou, no cabeçalho de lista (titulo), no Mais
   // ações do registro aberto, como no Field (a linha fica só com o Editar)
@@ -318,10 +321,11 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
   // Excluir de vez (cadastros `excluivel`): primeiro o impacto; em uso, diz onde e que o caminho é inativar
   async function excluir(item: Item) {
     const o = def.feminino ? "a" : "o";
-    const imp = await fetch(`/api/cadastros/${entidade}/${item.id}/impacto`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { bloqueio?: string | null; usos?: { rotulo: string }[]; vinculos?: { rotulo: string }[] } | null;
+    const imp = await fetch(`/api/cadastros/${entidade}/${item.id}/impacto`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { bloqueio?: string | null; bloqueioExcluir?: string | null; usos?: { rotulo: string }[]; vinculos?: { rotulo: string }[] } | null;
     if (!imp) { toast("Não foi possível conferir o uso. Tente de novo.", "erro"); return; }
     // O que não se pode inativar (perfil padrão, modelo padrão) também não se exclui: a mesma frase do servidor
-    if (imp.bloqueio) { toast(imp.bloqueio.replace("ser inativado", "ser excluído").replace("antes de inativar", "antes de excluir"), "erro"); return; }
+    if (imp.bloqueio) { toast(motivoParaExcluir(imp.bloqueio), "erro"); return; }
+    if (imp.bloqueioExcluir) { toast(imp.bloqueioExcluir, "erro"); return; }
     const ligados = imp.vinculos ?? imp.usos;
     if (ligados?.length) {
       const usos = ligados.map((u) => u.rotulo).join(", ");
@@ -421,6 +425,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
         ) : (
           <div className={cn("space-y-3 transition-opacity", carregando && "opacity-60")} aria-busy={carregando}>
             {/* Celular: cada registro vira um cartão */}
+            <LugarBarraCartoes tela={`cadastro-${entidade}`} className="sm:hidden [&>div]:border-0 [&>div]:px-3" />
             <ul className="sm:hidden space-y-2" data-cartoes>
               {itens.map((item) => (
                 <li key={item.id} data-cartao={item.id} className={cn("relative border border-surface-border rounded-lg bg-white p-3", !item.ativo && "text-ink-muted")}>
@@ -442,7 +447,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
                       )}
                       {!item.ativo && <span className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted">Inativo</span>}
                       <dl className="mt-1.5 grid grid-cols-[auto,1fr] gap-x-2 gap-y-0.5 text-xs">
-                        {def.colunas.slice(nTitulo).map((col, i) => (
+                        {def.colunas.slice(nTitulo).map((col, i) => !col.oculta && (
                           <div key={col.key} className="contents">
                             <dt className="text-ink-subtle">{col.label}</dt>
                             {/* CNPJ / CPF inteiro, como na tabela (em 390 o cartão cortava "11.222.333/0001…"); só quebra se não couber */}
@@ -465,7 +470,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos, 
                 ...def.colunas.map((col, i) => ({
                   id: col.key, titulo: col.label, ordenar: col.ordenar ? col.key : undefined,
                   // A 1ª coluna (ou código + nome) identifica o registro: fica sempre; valores em R$ à direita
-                  obrigatoria: i < nTitulo, alinhar: col.formato === "moeda" ? "direita" as const : undefined,
+                  obrigatoria: i < nTitulo, alinhar: col.formato === "moeda" || col.aDireita ? "direita" as const : undefined, oculta: col.oculta,
                   // CNPJ / CPF formatado (18 caracteres) cabe inteiro: em 140 saía "11.222.333/000…"
                   largura: col.largura ?? (col.formato === "codigo" ? 80 : col.formato === "moeda" ? 120 : col.key === "documento" ? 168 : i >= nTitulo && !col.larga ? 140 : undefined),
                   classe: "truncate",
@@ -700,8 +705,9 @@ function VisualizacaoCadastro({ def, titulo, item, celula, onFechar, onEditar, s
           )}
           <dl className="space-y-3">
             {def.campos.filter((c) => c.tipo !== "estruturado").map((c) => {
-              const cabecalho = c.grupo && c.grupo !== grupoAnterior ? c.grupo : null;
-              grupoAnterior = c.grupo;
+              const daSecao = secaoDoCampo(c);
+              const cabecalho = daSecao && daSecao !== grupoAnterior ? daSecao : null;
+              grupoAnterior = daSecao;
               return (
                 <div key={c.key}>
                   {cabecalho && <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted pt-2 pb-1 border-b border-surface-border mb-3">{cabecalho}</h4>}
@@ -716,6 +722,20 @@ function VisualizacaoCadastro({ def, titulo, item, celula, onFechar, onEditar, s
       )}
     </Drawer>
   );
+}
+
+/** A seção em que o campo aparece: a do desenho ou a do grupo */
+const secaoDoCampo = (c: CampoCadastro) => c.secao ?? c.grupo;
+/** Os campos juntos por seção, na ordem do registro (campos seguidos sem seção formam um bloco sem título) */
+export function secoesDoFormulario(campos: readonly CampoCadastro[]): { titulo: string | undefined; campos: CampoCadastro[] }[] {
+  const blocos: { titulo: string | undefined; campos: CampoCadastro[] }[] = [];
+  for (const c of campos) {
+    const titulo = secaoDoCampo(c);
+    const ultimo = blocos.at(-1);
+    const bloco = titulo ? blocos.find((b) => b.titulo === titulo) : ultimo && !ultimo.titulo ? ultimo : undefined;
+    if (bloco) bloco.campos.push(c); else blocos.push({ titulo, campos: [c] });
+  }
+  return blocos;
 }
 
 /* ───────── Painel de criar/editar ───────── */
@@ -792,7 +812,6 @@ function FormularioCadastro({
   // PJ4.2 (decisão 16): só nas gavetas que guardam rascunho, e só com mudança não salva
   const mudou = !!editando && def.campos.some((c) => (form[c.key] ?? "") !== (item ? valorParaForm(c, item[c.key]) : vazioParaForm(def, c)));
   const fechar = useFecharComPergunta(!!def.perguntarAoFechar && mudou, onFechar);
-  let grupoAnterior: string | undefined;
   return (
     <Drawer
       aberto={!!editando} onFechar={onFechar} alteracoesNaoSalvas={def.perguntarAoFechar ? mudou : undefined}
@@ -828,27 +847,27 @@ function FormularioCadastro({
         </div>
       )}
       <div className="space-y-4">
-        {def.campos.map((c) => {
-          const cabecalho = c.grupo && c.grupo !== grupoAnterior ? c.grupo : null;
-          grupoAnterior = c.grupo;
-          const travado = cabecalho ? def.campos.find((x) => x.grupo === cabecalho && bloqueado(x)) : undefined;
-          const Grupo = c.grupo ? grupos[c.grupo] : undefined;
-          if (Grupo && !cabecalho) return null; // o grupo inteiro já saiu no primeiro campo dele
-          return (
-            <div key={c.key}>
-              {cabecalho && <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted pt-2 pb-1 border-b border-surface-border mb-3">{cabecalho}</h4>}
+        {secoesDoFormulario(def.campos).map(({ titulo: secao, campos }) => {
+          const travado = secao ? campos.find(bloqueado) : undefined;
+          const Grupo = secao ? grupos[secao] : undefined;
+          const conteudo = (
+            <>
               {travado && (
                 <p data-somente-leitura className="text-xs text-ink-muted bg-surface-page border border-surface-border rounded-lg px-3 py-2 mb-3">
                   Somente leitura: alterar estes dados exige a permissão {rotuloPermissao(travado.permissao!)}.
                 </p>
               )}
               {Grupo ? (
-                <Grupo key={abertura} campos={def.campos.filter((x) => x.grupo === c.grupo)} valores={form} mudar={mudar} bloqueado={bloqueado} item={item} copiaDe={origem} />
+                <Grupo key={abertura} campos={campos} valores={form} mudar={mudar} bloqueado={bloqueado} item={item} copiaDe={origem} />
               ) : (
-                <CampoCadastroForm campo={c} valores={form} mudar={mudar} bloqueado={bloqueado(c)} />
+                <div className="space-y-4">
+                  {campos.map((c) => <CampoCadastroForm key={c.key} campo={c} valores={form} mudar={mudar} bloqueado={bloqueado(c)} />)}
+                </div>
               )}
-            </div>
+            </>
           );
+          // Como no Conta Azul, a seção com título abre e fecha; sem título (cadastro curto), os campos ficam soltos
+          return secao ? <SecaoRecolhivel key={secao} titulo={secao}>{conteudo}</SecaoRecolhivel> : <div key={campos[0].key}>{conteudo}</div>;
         })}
         {item && secaoRegistro && <div key={`${item.id}-${abertura}`}>{secaoRegistro(item, "editar")}</div>}
       </div>
@@ -863,7 +882,7 @@ export function GrupoDuasColunas({ campos, valores, mudar, bloqueado }: GrupoFor
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3" data-grupo-colunas>
       {campos.map((c) => (
-        <CampoCadastroForm key={c.key} campo={c} valores={valores} mudar={mudar} bloqueado={bloqueado(c)} className={c.tipo === "textarea" ? "sm:col-span-2" : undefined} />
+        <CampoCadastroForm key={c.key} campo={c} valores={valores} mudar={mudar} bloqueado={bloqueado(c)} className={c.tipo === "textarea" || c.tipo === "booleano" || c.key === "nome" ? "sm:col-span-2" : undefined} />
       ))}
     </div>
   );

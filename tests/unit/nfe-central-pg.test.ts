@@ -259,7 +259,7 @@ describe.skipIf(!URL_PG)("NF-e de produto: arquivos, e-mail e aba NF-e (PostgreS
     expect(linhas[0]).toBe("Série;NF;Emissão;Cliente/Fornecedor;CPF/CNPJ;Tipo;Natureza;Situação;Valor (R$);Chave de acesso;Venda");
     expect(linhas).toHaveLength(5);
     expect(texto).not.toContain("Cliente da outra");
-    expect(texto).toMatch(/;Saída;Venda;Com falha;/);
+    expect(texto).toMatch(/;Saída;Venda;Falha na emissão;/);
     const soFalha = (await (await baixarPlanilha("periodo=todos&formato=csv&situacao=falha")).text()).trim().split("\r\n");
     expect(soFalha).toHaveLength(2);
     expect(soFalha[1]).toMatch(/ORCCANC$/);

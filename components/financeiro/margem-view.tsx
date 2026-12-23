@@ -16,6 +16,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { Dica } from "@/components/ui/dica";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
+import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 
 export interface MargemViewProps {
   periodo: PeriodoTela;
@@ -49,6 +50,8 @@ function Celula({ c, v, forte }: { c: ColunaMargem; v: ValoresMargem; forte?: bo
  * escolhida com o clique). O Exportar leva as duas tabelas.
  */
 export function MargemView(p: MargemViewProps) {
+  const quadro = useQuadroRelatorio({ titulo: TITULO_MARGEM });
+  const meses = useQuadroRelatorio({ titulo: "Lucro bruto e margem por mês" });
   const router = useRouter();
   const sp = useSearchParams();
   const cols = colunasMargem(p.visao);
@@ -113,18 +116,20 @@ export function MargemView(p: MargemViewProps) {
         ))}
       </div>
 
-      <div className="card overflow-hidden">
+      <div {...quadro.cartao}>
         <div className="flex items-center justify-between gap-3 px-3 py-2 border-b border-surface-border">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink" data-legenda-margem>
             Margem {visaoNaFrase(p.visao)}
             <Dica rotulo="De onde vem cada valor" texto="Receita pela competência e material pelo custo de compra na data; mão de obra são as horas concluídas × o custo por hora de quem trabalhou. Despesa de campo entra quando aprovada, e terceiros, pelas contas a pagar da obra." />
           </h2>
-          <p className="text-xs text-ink-muted max-sm:hidden">Clique na linha para ver o mês a mês</p>
+          {!vazio && <p className="text-xs text-ink-muted max-sm:text-right" data-aviso-linha><span className="lg:hidden">Toque</span><span className="max-lg:hidden">Clique</span> na linha para ver o mês a mês</p>}
         </div>
         {vazio ? (
           <p className="px-3 py-6 text-sm text-ink-muted text-center" data-vazio>Nenhuma receita nem custo neste período.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {quadro.barra}
+          <div {...quadro.rolagem}>
             <table className="min-w-full text-sm" data-tabela-margem>
               <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                 <tr>
@@ -142,7 +147,7 @@ export function MargemView(p: MargemViewProps) {
                         {l.href ? (
                           <Link href={l.href} onClick={(e) => e.stopPropagation()} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-entidade>{l.rotulo}</Link>
                         ) : <span className="font-medium text-ink">{l.rotulo}</span>}
-                        {l.detalhe && <span className="block text-xs text-ink-muted truncate max-w-[9rem] sm:max-w-[22rem]">{l.detalhe}</span>}
+                        {l.detalhe && <span className="block text-xs text-ink-muted sm:truncate max-w-[9rem] sm:max-w-[22rem]">{l.detalhe}</span>}
                       </th>
                       {cols.map((c) => <Celula key={c.chave} c={c} v={l} />)}
                     </tr>
@@ -155,12 +160,13 @@ export function MargemView(p: MargemViewProps) {
               </tbody>
             </table>
           </div>
+          </>
         )}
         {!vazio && p.pagina && <PaginacaoRelatorio {...p.pagina} rotulo="linhas" />}
       </div>
 
       {!vazio && (
-        <div className="card overflow-hidden" data-mes-a-mes>
+        <div {...meses.cartao} data-mes-a-mes>
           <div className="flex items-center justify-between gap-3 px-3 py-2 border-b border-surface-border flex-wrap">
             <h2 className="text-sm font-semibold text-ink">Lucro bruto e margem por mês</h2>
             {p.item ? (
@@ -170,7 +176,8 @@ export function MargemView(p: MargemViewProps) {
               </span>
             ) : <span className="text-xs text-ink-muted">Todas as linhas {visaoNaFrase(p.visao)}</span>}
           </div>
-          <div className="overflow-x-auto">
+          {meses.barra}
+          <div {...meses.rolagem}>
             <table className="min-w-full text-sm" data-tabela-meses>
               <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                 <tr>

@@ -55,7 +55,7 @@ export { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 export function lerValorReceita(v: Celula, erros: string[], op: { saida?: boolean } = {}): number | undefined {
   let n = numero(v);
   if (n === undefined) { erros.push("valor: obrigatório."); return undefined; }
-  if (Number.isNaN(n)) { erros.push(`valor: “${String(v).trim()}” não é um número.`); return undefined; }
+  if (Number.isNaN(n)) { erros.push(`valor: “${String(v).trim()}” não é um número. Escreva como 1250,00.`); return undefined; }
   // A planilha do Conta Azul marca a saída com o sinal de menos ("-154,00"): nas despesas o sinal é aceito e some; nas
   // receitas, a linha negativa é uma despesa que veio no arquivo errado
   if (n < 0) {
@@ -93,8 +93,9 @@ export function chaveReceita(p: { clienteId: string; codigoReferencia?: string |
  * de "sem código" sempre (a linha sem código que repete uma conta com código também é a mesma receita) e a de
  * código quando ela tem. Sem vencimento, nenhuma.
  */
-export function chavesDaConta(c: { clienteId: string; codigoReferencia?: string | null; descricao: string; dataVencimento: Date | string | null; valor: unknown }): string[] {
-  if (!c.dataVencimento) return [];
+export function chavesDaConta(c: { clienteId: string | null; codigoReferencia?: string | null; descricao: string; dataVencimento: Date | string | null; valor: unknown }): string[] {
+  // Sem cliente (entrada criada pela conciliação), não há com quem comparar a planilha
+  if (!c.dataVencimento || !c.clienteId) return [];
   const vencimento = (c.dataVencimento instanceof Date ? c.dataVencimento.toISOString() : String(c.dataVencimento)).slice(0, 10);
   const base = { clienteId: c.clienteId, descricao: c.descricao, vencimento, valor: Number(c.valor) };
   const cod = c.codigoReferencia?.trim();
@@ -136,3 +137,46 @@ export const NOTA_DESFAZER_RECEITAS =
   "registro e o histórico ficam). A que entrou recebida pela planilha tem esse recebimento estornado antes. Fica a " +
   "receita que teve movimento depois da importação (outro recebimento, boleto, nota fiscal, renegociação, perda, " +
   "anexo ou edição).";
+
+/* ───────────────────────── Ligar a receita ao contrato (virada de sistema) ───────────────────────── */
+
+/**
+ * Coluna opcional "contrato": na virada, a mensalidade que o sistema antigo já cobrou entra LIGADA ao contrato e à
+ * competência (contratoId + refAno/refMes). É a mesma ligação da cobrança que o Frivo gera: a rotina de faturamento
+ * e o painel de contratos tratam esse mês como já cobrado e não cobram de novo quando o contrato for ativado.
+ */
+export const AJUDA_CONTRATO_RECEITA =
+  "Número do contrato (como ficou no Frivo, ex.: CT-101) quando a receita é a mensalidade de um contrato. Liga a receita ao contrato no mês da competência: o Frivo não cobra esse mês de novo ao ativar o contrato";
+
+/** O número do contrato comparável: sem diferença de maiúsculas e de espaços */
+export const chaveNumeroContrato = (n: string) => n.trim().replace(/\s+/g, "").toUpperCase();
+
+/** O id do contrato da coluna: o número exato (sem maiúsculas e espaços) ou, só com dígitos, o CT-dígitos ("101" → CT-101) */
+export function contratoDaLinha(t: string, porNumero: Map<string, string> | undefined): string | undefined {
+  if (!porNumero) return undefined;
+  const k = chaveNumeroContrato(t);
+  return porNumero.get(k) ?? (/^\d+$/.test(k) ? porNumero.get(`CT-${Number(k)}`) : undefined);
+}
+
+/** A competência do contrato a que a receita pertence: o mês da data de competência (vazia = do vencimento) */
+export function refDaReceita(competencia: string): { refAno: number; refMes: number } {
+  const [a, m] = competencia.split("-").map(Number);
+  return { refAno: a, refMes: m };
+}
+
+/** A chave contrato + mês da cobrança ligada (para recusar o mês que já tem cobrança) */
+export const chaveCobrancaDoMes = (contratoId: string, refAno: number, refMes: number) => `${contratoId}:${refAno}-${refMes}`;
+
+/** "Contratos: 37 mensalidades ligadas (12/2026: 30, 01/2027: 7)": o que a importação ligou, para a conferência */
+export function resumoLigadasAContrato(refs: { refAno: number; refMes: number }[]): string | null {
+  if (!refs.length) return null;
+  const porMes = new Map<string, number>();
+  for (const r of [...refs].sort((a, b) => a.refAno - b.refAno || a.refMes - b.refMes)) {
+    const k = `${String(r.refMes).padStart(2, "0")}/${r.refAno}`;
+    porMes.set(k, (porMes.get(k) ?? 0) + 1);
+  }
+  // Até 3 meses, cada um com a quantidade; mais que isso, só de onde a onde (pouco texto na tela)
+  const ks = [...porMes.keys()];
+  const meses = ks.length <= 3 ? [...porMes].map(([k, n]) => `${k}: ${n}`).join(", ") : `de ${ks[0]} a ${ks[ks.length - 1]}`;
+  return `${refs.length} ${refs.length === 1 ? "receita ficou ligada" : "receitas ficaram ligadas"} a contrato (${meses}): o Frivo não cobra esses meses de novo ao ativar os contratos.`;
+}

@@ -244,7 +244,7 @@ describe("com conferência: vale na hora, sem sinal", () => {
     expect($("[data-folha-corrigir]")).toBeNull();
     expect(texto($("[data-ficha-sala]"))).toBe("Sala 2");
     expect(texto($('[data-ficha-linha="tipo"] dd'))).toBe("Piso teto");
-    expect(texto($('[data-ficha-correcao="corrigida"]'))).toBe("Corrigido neste aparelho: Tipo, Sala");
+    expect(texto($('[data-ficha-correcao="corrigida"]'))).toBe("Corrigido neste celular: Tipo, Sala");
     // sem sinal: nada foi enviado ainda; com sinal, sobe
     expect(enviadas).toEqual([]);
     online = true;
@@ -258,7 +258,7 @@ describe("com conferência: vale na hora, sem sinal", () => {
     await digitar($("[aria-label='Unidade da capacidade']"), "TR");
     await clicar($("[data-corrigir-salvar]"));
     expect((await filaCorrecoes())[0].dados.campos).toEqual({ capacidade: "2 TR" });
-    expect(texto($('[data-ficha-correcao="corrigida"]'))).toBe("Corrigido neste aparelho: Capacidade");
+    expect(texto($('[data-ficha-correcao="corrigida"]'))).toBe("Corrigido neste celular: Capacidade");
   });
 
   it("foto do cadastro: fora da folha; o cadastro sem foto continua com o 'Adicionar foto' da ficha (fotoCadastroEquipamento)", async () => {

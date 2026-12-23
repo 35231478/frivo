@@ -5,6 +5,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { hojeBR, lerPeriodo, periodoTela } from "@/lib/periodo";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { parcelasPorData } from "@/lib/financeiro/relacao-contas-server";
 import { montarSituacaoContratos, situacaoContratoDaUrl, type CobrancaContrato } from "@/lib/financeiro/situacao-contratos";
 
@@ -14,7 +15,7 @@ export function periodoDoAno(sp: Record<string, string | undefined>, agora: Date
   return lerPeriodo(semPeriodo ? { ...sp, periodo: "ano" } : sp, agora, { permitirTodos: true });
 }
 
-const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => c.nomeFantasia ?? c.nome;
+const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => nomeExibido(c);
 
 export async function situacaoContratosDaEmpresa(empresaId: string, sp: Record<string, string | undefined>, agora = new Date()) {
   const periodo = periodoDoAno(sp, agora);

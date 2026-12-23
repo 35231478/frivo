@@ -90,6 +90,13 @@ export function CartaoPropostaIA({ proposta, aoMudar, aoAbrir }: {
       <ul className="mt-1.5 space-y-0.5 pl-[1.375rem] text-ink">
         {proposta.linhas.map((l) => <li key={l} className="break-words">{l}</li>)}
       </ul>
+      {!!proposta.registros?.length && (
+        <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 pl-[1.375rem]" data-registros-proposta>
+          {proposta.registros.map((r) => (
+            <Link key={r.href} href={r.href} onClick={aoAbrir} className="text-acento hover:underline">Abrir {r.rotulo}</Link>
+          ))}
+        </p>
+      )}
       {proposta.avisos.map((a) => (
         <p key={a} className="mt-1.5 flex items-start gap-1.5 text-atencao-texto" data-aviso-proposta>
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />{a}

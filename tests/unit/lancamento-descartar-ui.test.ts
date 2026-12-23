@@ -58,6 +58,36 @@ describe("Esc na página do lançamento", () => {
     expect(nav.back).toHaveBeenCalledTimes(1);
   });
 
+  // 23/12: a pergunta abria e o mesmo toque no Esc já a fechava (parecia que o Esc não fazia nada)
+  it("na tela cheia, com alteração, o Esc abre a pergunta e ela fica aberta; o Esc seguinte volta à edição", async () => {
+    const { FormLancamento } = await import("@/components/financeiro/lancamento/form-lancamento");
+    const { TelaCheia } = await import("@/components/ui/tela-cheia");
+    const { ProtegerSaida } = await import("@/components/ui/proteger-saida");
+    await montar(createElement(TelaCheia, {
+      titulo: "Nova despesa", lista: "/financeiro/contas-pagar",
+      children: createElement(ProtegerSaida, { texto: TEXTO_DESCARTAR_EDICOES, children: createElement(FormLancamento, { tipo: "despesa" }) }),
+    }));
+    const rotulo = [...document.querySelectorAll("label")].find((l) => txt(l).startsWith("Descrição"))!;
+    const campo = document.getElementById(rotulo.htmlFor) as HTMLInputElement;
+    expect(campo).toBeTruthy();
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(campo, "Teste");
+      campo.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    // No navegador, a pergunta entra na tela entre um ouvinte e outro do mesmo toque e já o recebe (ela ouve no documento):
+    // o Esc que abre a pergunta tem que parar na tela cheia
+    const chegou = vi.fn();
+    document.addEventListener("keydown", chegou, true);
+    await esc();
+    document.removeEventListener("keydown", chegou, true);
+    expect(chegou).not.toHaveBeenCalled();
+    expect(txt($("[data-confirmacao]"))).toContain("Descartar edições?");
+    await esc();
+    expect($("[data-confirmacao]")).toBeNull();
+    expect(campo.value).toBe("Teste");
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+
   it("com um menu, uma lista ou uma janela aberta, o Esc é dela: não sai da tela", async () => {
     const { FormLancamento } = await import("@/components/financeiro/lancamento/form-lancamento");
     await montar(createElement(FormLancamento, { tipo: "receita" }));
@@ -94,7 +124,7 @@ describe("a pergunta do Conta Azul ao sair com alteração", () => {
     expect(txt(pergunta)).toContain("Descartar edições?");
     const botoes = [...pergunta!.querySelectorAll("button")].map(txt);
     expect(botoes).toEqual(expect.arrayContaining(["Descartar edições", "Voltar à edição"]));
-    expect(txt(pergunta)).toContain("Você perderá todas as edições feitas.");
+    expect(txt(pergunta)).toContain("Todas as edições feitas serão perdidas.");
     await act(async () => { [...pergunta!.querySelectorAll("button")].find((b) => txt(b) === "Voltar à edição")!.click(); });
     await esperar();
     expect($("[data-confirmacao]")).toBeNull();

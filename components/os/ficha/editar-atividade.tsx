@@ -22,7 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
 import { InputDataHora } from "@/components/ui/input-data-hora";
-import { SeletorExecucao, corpoExecucao, temExecutor, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { SeletorExecucao, corpoExecucao, temExecutor, useExecutorUnico, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useHoraPadraoAgenda } from "@/hooks/use-hora-padrao-agenda";
@@ -87,6 +87,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
     classificacaoId: a.classificacao?.id ?? a.classificacaoId ?? "",
   });
   const [execucao, setExecucao] = useState<ValorExecucao>(() => valorExecucaoDaAtividade(a));
+  useExecutorUnico(true, opcoesExecucao, f.tipoOsId, execucao, setExecucao);
   // VO-40: o que a tela abriu, para mandar só o que mudou (outra pessoa pode ter trocado a equipe ou a data enquanto
   // esta tela estava aberta; mandar tudo de novo desfazia a troca dela sem aviso)
   const [inicialF] = useState(() => f);
@@ -181,7 +182,7 @@ export function EditarAtividadePagina({ osId, atividade: a, onFechar, onSalvo }:
             <Input type="number" min={0} value={f.duracaoMin} onChange={(e) => mudar({ duracaoMin: e.target.value })} aria-label="Duração estimada" />
           </FormField>
           <FormField label="Data e hora do agendamento" required>
-            <InputDataHora value={f.dataAgendada} onChange={(v) => mudar({ dataAgendada: v })} aria-label="Data/hora agendada" horaPadrao={horaPadrao} onProblema={setHoraRuim} />
+            <InputDataHora value={f.dataAgendada} onChange={(v) => mudar({ dataAgendada: v })} aria-label="Data/hora do agendamento" horaPadrao={horaPadrao} onProblema={setHoraRuim} />
           </FormField>
         </div>
         <FormField label="Observação da atividade">

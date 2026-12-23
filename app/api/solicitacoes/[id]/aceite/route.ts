@@ -3,6 +3,7 @@ import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { prisma } from "@/lib/prisma";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { SOLICITACAO_PENDENTE, ehOrigemSolicitacao, separarDescricao } from "@/lib/solicitacoes";
 import { textoUrgenciaCliente } from "@/lib/portal/chamado-urgencia";
@@ -49,11 +50,10 @@ export async function GET(_req: NextRequest, { params }: Params) {
       where: { empresaId, ativo: true, unidade: { clienteId: os.clienteId }, ...(os.unidadeId ? { unidadeId: os.unidadeId } : {}) },
       select: { id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, setor: true, localizacao: true, tipoEquipamento: { select: { nome: true } } },
       orderBy: [{ nome: "asc" }, { marca: "asc" }],
-      take: 500,
     }),
     comContratos ? contratoDoChamado(empresaId, os.clienteId, os.unidadeId) : null,
   ]);
-  // O equipamento do cliente fica na lista mesmo se for de outro local ou estiver fora dos 500
+  // O equipamento do cliente fica na lista mesmo se for de outro local
   const vinculado = os.equipamentoId && !equipamentos.some((e) => e.id === os.equipamentoId)
     ? await prisma.equipamento.findFirst({ where: { id: os.equipamentoId, empresaId }, select: { id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, setor: true, localizacao: true, tipoEquipamento: { select: { nome: true } } } })
     : null;
@@ -64,7 +64,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
   return NextResponse.json({
     id: os.id,
     numero: os.chamadoNumero ?? os.numero,
-    cliente: os.cliente.nomeFantasia ?? os.cliente.nome,
+    cliente: nomeExibido(os.cliente),
     unidadeId: os.unidadeId,
     unidade: os.unidade?.nome ?? null,
     descricao: texto,

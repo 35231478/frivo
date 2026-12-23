@@ -126,10 +126,26 @@ describe.skipIf(!URL_PG)("NFS-e em lote: o zip do período (PostgreSQL real)", (
     const csv = zip["resumo.csv"].replace(/^\uFEFF/, "").trim().split("\r\n");
     expect(csv[0]).toBe("Número;Data;Situação;Tomador;CPF/CNPJ;Valor dos serviços;ISS retido;Código de verificação;Observação");
     // Pela data da nota: a cancelada (05/11) primeiro
-    expect(csv.slice(1).map((l) => l.split(";").slice(0, 3).join(" "))).toEqual(["2026002 05/11/2026 Cancelada", "2026001 10/11/2026 Autorizada", "2026003 20/11/2026 Autorizada"]);
+    expect(csv.slice(1).map((l) => l.split(";").slice(0, 3).join(" "))).toEqual(["2026002 05/11/2026 Cancelada", "2026001 10/11/2026 Emitida", "2026003 20/11/2026 Emitida"]);
     expect(csv[3]).toContain("XML não baixou: Arquivo indisponível no PlugNotas.");
     // Nem homologação, nem rejeitada, nem dezembro, nem a outra empresa foram pedidas ao PlugNotas
     expect(plug.pedidos.some((p) => /pn-00[4-7]/.test(p))).toBe(false);
+  });
+
+  it("a tela sabe antes do clique se o período tem nota para o zip: só homologação não conta", async () => {
+    const { carregarCentral } = await import("@/lib/nfse/central-server");
+    const { prisma: banco } = await import("@/lib/prisma");
+    const base = await banco.notaFiscal.findFirstOrThrow({ where: { ambiente: "HOMOLOGACAO", empresaId: "e1" } });
+    await banco.notaFiscal.update({ where: { id: base.id }, data: { autorizadaEm: new Date("2026-09-10T15:00:00Z") } });
+    try {
+      const setembro = await carregarCentral("e1", { mes: "2026-09" });
+      expect(setembro.notas).toHaveLength(1);
+      expect(setembro.temNoLote).toBe(false);
+      // com um filtro que esvazia a lista, o lote continua disponível: ele leva o período inteiro
+      expect((await carregarCentral("e1", { mes: "2026-11", q: "nada-com-esse-nome" })).temNoLote).toBe(true);
+    } finally {
+      await banco.notaFiscal.update({ where: { id: base.id }, data: { autorizadaEm: base.autorizadaEm } });
+    }
   });
 
   it("período sem nota: 404 com o motivo; a outra empresa baixa só a nota dela", async () => {

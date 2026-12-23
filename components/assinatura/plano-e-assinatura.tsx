@@ -8,7 +8,7 @@ import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
 import {
-  CARENCIA_DIAS, FORMAS_PAGAMENTO, ROTULO_FORMA, dataBR, emAberto, planoContratavel, reais, rotuloDoCartao,
+  CARENCIA_DIAS, FORMAS_PAGAMENTO, msgIaTesteAcabou, msgIaTesteAviso, ROTULO_FORMA, dataBR, emAberto, planoContratavel, reais, rotuloDoCartao,
   type FaseAcesso, type FormaPagamento, type PlanoTela,
 } from "@/lib/assinatura/regras";
 import type { TelaAssinatura } from "@/lib/assinatura/servidor";
@@ -101,9 +101,11 @@ function UsoDoPlano({ vagas, ia }: { vagas: TelaAssinatura["vagas"]; ia: TelaAss
   const linhas = [
     { id: "tecnicos", rotulo: "Técnicos", ...vagas.tecnicos },
     { id: "usuarios", rotulo: "Usuários de escritório", ...vagas.usuarios },
-    ...(ia ? [{ id: "ia", rotulo: "Frivo IA no teste", usados: ia.usados, limite: ia.limite as number | null }] : []),
+    ...(ia ? [{ id: "ia", rotulo: "Pedidos à Frivo IA no teste", usados: ia.usados, limite: ia.limite as number | null }] : []),
   ];
-  const noLimite = linhas.some((l) => l.limite !== null && l.usados >= l.limite);
+  // As vagas: no limite, mudar de plano. A IA no teste tem o próprio aviso (a partir de 80% e quando acaba)
+  const noLimite = linhas.some((l) => l.id !== "ia" && l.limite !== null && l.usados >= l.limite);
+  const avisoIa = !ia || ia.fase === "livre" ? null : ia.fase === "acabou" ? msgIaTesteAcabou(ia.limite) : msgIaTesteAviso(ia.usados, ia.limite);
   return (
     <div className="space-y-2" data-uso-plano>
       <h4 className="text-sm font-semibold text-ink">Uso do plano</h4>
@@ -114,6 +116,7 @@ function UsoDoPlano({ vagas, ia }: { vagas: TelaAssinatura["vagas"]; ia: TelaAss
           </Linha>
         ))}
       </dl>
+      {avisoIa && <p className="text-sm text-atencao-texto" data-aviso-ia-teste={ia!.fase}>{avisoIa}</p>}
       {noLimite && <p className="text-sm text-atencao-texto" data-no-limite>No limite do plano. Quem já está cadastrado continua; para cadastrar mais, mude de plano.</p>}
     </div>
   );
@@ -322,70 +325,116 @@ export function PlanoEAssinatura({ inicial, cupomInicial, abaInicial = "resumo" 
         </div>
         <div className="p-4 sm:p-5 space-y-4">
         {temPlano ? (
-          <article className="border border-acento rounded-card lg:max-w-xl" data-situacao>
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-surface-border">
-              <h3 className="font-display text-base font-semibold text-ink">Plano atual</h3>
-              <StatusPill tom={assinatura!.situacao === "CANCELADA" ? "atencao" : TOM_FASE[estado.fase]} data-fase={estado.fase}>{tela.rotulo}</StatusPill>
-            </div>
-            <div className="p-4 space-y-4">
-              {frase && <p className={cn("rounded-lg px-3 py-2 text-sm", estado.fase === "TESTE" ? "bg-acento-claro text-ink" : "bg-atencao-claro text-atencao-texto")} data-frase-situacao>{frase}</p>}
-              <dl className="space-y-3" data-plano-atual>
-                <Linha rotulo="Plano" forte>{assinatura!.planoNome}</Linha>
-                <Linha rotulo="Recorrência" forte>{RECORRENCIA}</Linha>
-                <Linha rotulo="Período" forte dados={{ "data-periodo": "" }}>{periodoBR(resumo.periodo)}</Linha>
-              </dl>
-              <div className="space-y-2">
-                <h4 className="text-sm font-semibold text-ink">Valores detalhados</h4>
-                <dl className="space-y-2">
-                  <Linha rotulo="Valor pago" dados={{ "data-valor-pago": "" }}>
-                    {resumo.valorPagoCentavos !== null ? reais(resumo.valorPagoCentavos) : resumo.noTeste ? "Sem cobrança no teste" : aPagar ? "Em aberto" : "Nenhum pagamento"}
-                  </Linha>
-                  <Linha rotulo="Valor original do plano" dados={{ "data-valor-original": "" }}>{reais(resumo.valorOriginalCentavos)}</Linha>
-                </dl>
+          <div className="grid gap-4 lg:grid-cols-2 items-start" data-plano-e-pagamento>
+            <article className="border border-acento rounded-card" data-situacao>
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-surface-border">
+                <h3 className="font-display text-base font-semibold text-ink">Plano atual</h3>
+                <StatusPill tom={assinatura!.situacao === "CANCELADA" ? "atencao" : TOM_FASE[estado.fase]} data-fase={estado.fase}>{tela.rotulo}</StatusPill>
               </div>
-              {(cupomAtual || assinatura!.reajuste) && (
-                <div className="space-y-2 border-t border-dashed border-surface-border pt-3 text-sm text-ink">
-                  {cupomAtual && (
-                    <p className="flex items-start gap-1.5" data-cupom-atual={cupomAtual.codigo}>
-                      <Ticket className="w-3.5 h-3.5 mt-0.5 text-acento shrink-0" aria-hidden />
-                      <span>{cupomAtual.encerrado ? `Cupom ${cupomAtual.codigo} encerrado` : <>Cupom {cupomAtual.codigo}: {cupomAtual.resumo}
-                        {cupomAtual.descontoAte ? `. Válido até ${dataBR(cupomAtual.descontoAte)}` : ""}
-                        {cupomAtual.precoGarantidoAte ? `. Preço garantido até ${dataBR(cupomAtual.precoGarantidoAte)}` : ""}</>}</span>
-                    </p>
-                  )}
-                  {assinatura!.reajuste && (
-                    <p className="flex items-start gap-1.5" data-reajuste-cliente={assinatura!.reajuste.data}>
-                      <CalendarClock className="w-3.5 h-3.5 mt-0.5 text-acento shrink-0" aria-hidden />
-                      <span>Novo valor: {reais(assinatura!.reajuste.valorCentavos)} por mês nas faturas a partir de {dataBR(assinatura!.reajuste.data)}.</span>
-                    </p>
-                  )}
+              <div className="p-4 space-y-4">
+                {frase && <p className={cn("rounded-lg px-3 py-2 text-sm", estado.fase === "TESTE" ? "bg-acento-claro text-ink" : "bg-atencao-claro text-atencao-texto")} data-frase-situacao>{frase}</p>}
+                <dl className="space-y-3" data-plano-atual>
+                  <Linha rotulo="Plano" forte>{assinatura!.planoNome}</Linha>
+                  <Linha rotulo="Recorrência" forte>{RECORRENCIA}</Linha>
+                  <Linha rotulo="Período" forte dados={{ "data-periodo": "" }}>{periodoBR(resumo.periodo)}</Linha>
+                </dl>
+                <div className="space-y-2">
+                  <h4 className="text-sm font-semibold text-ink">Valores detalhados</h4>
+                  <dl className="space-y-2">
+                    <Linha rotulo="Valor pago" dados={{ "data-valor-pago": "" }}>
+                      {resumo.valorPagoCentavos !== null ? reais(resumo.valorPagoCentavos) : resumo.noTeste ? "Sem cobrança no teste" : aPagar ? "Em aberto" : "Nenhum pagamento"}
+                    </Linha>
+                    <Linha rotulo="Valor original do plano" dados={{ "data-valor-original": "" }}>{reais(resumo.valorOriginalCentavos)}</Linha>
+                  </dl>
                 </div>
-              )}
-              <UsoDoPlano vagas={tela.vagas} ia={tela.iaNoTeste} />
-            </div>
-            {!desligada && (
-              <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-t border-surface-border">
-                {assinatura!.cancelar && (
-                  <button type="button" className="mr-auto py-2 text-sm text-ink-muted underline-offset-2 hover:underline hover:text-atrasado-texto" disabled={enviando} onClick={() => setCancelando(true)} data-abrir-cancelar>
-                    Cancelar assinatura
-                  </button>
+                {(cupomAtual || assinatura!.reajuste) && (
+                  <div className="space-y-2 border-t border-dashed border-surface-border pt-3 text-sm text-ink">
+                    {cupomAtual && (
+                      <p className="flex items-start gap-1.5" data-cupom-atual={cupomAtual.codigo}>
+                        <Ticket className="w-3.5 h-3.5 mt-0.5 text-acento shrink-0" aria-hidden />
+                        <span>{cupomAtual.encerrado ? `Cupom ${cupomAtual.codigo} encerrado` : <>Cupom {cupomAtual.codigo}: {cupomAtual.resumo}
+                          {cupomAtual.descontoAte ? `. Válido até ${dataBR(cupomAtual.descontoAte)}` : ""}
+                          {cupomAtual.precoGarantidoAte ? `. Preço garantido até ${dataBR(cupomAtual.precoGarantidoAte)}` : ""}</>}</span>
+                      </p>
+                    )}
+                    {assinatura!.reajuste && (
+                      <p className="flex items-start gap-1.5" data-reajuste-cliente={assinatura!.reajuste.data}>
+                        <CalendarClock className="w-3.5 h-3.5 mt-0.5 text-acento shrink-0" aria-hidden />
+                        <span>Novo valor: {reais(assinatura!.reajuste.valorCentavos)} por mês nas faturas a partir de {dataBR(assinatura!.reajuste.data)}.</span>
+                      </p>
+                    )}
+                  </div>
                 )}
-                <div className="ml-auto flex flex-wrap gap-2">
-                  {pagarJa && (
-                    <a href={pagarJa.link!} target="_blank" rel="noopener noreferrer" className="btn-primary" data-pagar-agora>
-                      <ExternalLink className="w-4 h-4" aria-hidden /> Pagar {reais(pagarJa.valorCentavos)}
-                    </a>
-                  )}
-                  {assinatura!.reativar && <button type="button" className="btn-primary" disabled={enviando} onClick={reativar} data-reativar>Reativar assinatura</button>}
-                  {!vendoPlanos && (
-                    <button type="button" className={assinatura!.assinou || assinatura!.reativar || pagarJa ? "btn-secondary" : "btn-primary"} disabled={enviando} onClick={() => setVendoPlanos(true)} data-ver-planos>
-                      {assinatura!.assinou ? "Mudar de plano" : "Escolher plano"}
+                <UsoDoPlano vagas={tela.vagas} ia={tela.iaNoTeste} />
+              </div>
+              {!desligada && (
+                <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-t border-surface-border">
+                  {assinatura!.cancelar && (
+                    <button type="button" className="mr-auto py-2 text-sm text-ink-muted underline-offset-2 hover:underline hover:text-atrasado-texto" disabled={enviando} onClick={() => setCancelando(true)} data-abrir-cancelar>
+                      Cancelar assinatura
                     </button>
                   )}
+                  <div className="ml-auto flex flex-wrap gap-2">
+                    {pagarJa && (
+                      <a href={pagarJa.link!} target="_blank" rel="noopener noreferrer" className="btn-primary" data-pagar-agora>
+                        <ExternalLink className="w-4 h-4" aria-hidden /> Pagar {reais(pagarJa.valorCentavos)}
+                      </a>
+                    )}
+                    {assinatura!.reativar && <button type="button" className="btn-primary" disabled={enviando} onClick={reativar} data-reativar>Reativar assinatura</button>}
+                    {!vendoPlanos && (
+                      <button type="button" className={assinatura!.assinou || assinatura!.reativar || pagarJa ? "btn-secondary" : "btn-primary"} disabled={enviando} onClick={() => setVendoPlanos(true)} data-ver-planos>
+                        {assinatura!.assinou ? "Mudar de plano" : "Escolher plano"}
+                      </button>
+                    )}
+                  </div>
                 </div>
+              )}
+            </article>
+            {/* Ao lado do plano no escritório; no celular, um embaixo do outro */}
+            {(resumo.proxima || (assinatura!.assinou && assinatura!.formaPagamento)) && (
+              <div className="grid gap-4">
+                {resumo.proxima && (
+                  <article className="border border-surface-border rounded-card" data-proxima-renovacao>
+                    <h3 className="font-display text-base font-semibold text-ink px-4 py-3 border-b border-surface-border">Próxima renovação</h3>
+                    <div className="flex flex-wrap items-end gap-x-8 gap-y-4 p-4">
+                      {([
+                        ["recorrencia", "Recorrência", RECORRENCIA], ["data", "Próxima renovação", dataBR(resumo.proxima.data)],
+                        ["forma", "Forma de pagamento", assinatura?.formaPagamento ? ROTULO_FORMA[assinatura.formaPagamento] : "–"], ["valor", "Valor", reais(resumo.proxima.valorCentavos)],
+                      ] as const).map(([id, rotulo, valor]) => (
+                        <div key={id} data-renovacao={id}>
+                          <p className="text-sm text-ink-muted">{rotulo}</p>
+                          <p className="font-semibold text-ink tabular-nums">{valor}</p>
+                        </div>
+                      ))}
+                      {aPagar && !pagarJa && aPagar.vencimento === resumo.proxima.data && (
+                        <a href={aPagar.link!} target="_blank" rel="noopener noreferrer" className="btn-secondary sm:ml-auto" data-antecipar>Pagar agora</a>
+                      )}
+                    </div>
+                  </article>
+                )}
+                {assinatura?.assinou && assinatura.formaPagamento && (
+                  <article className="border border-surface-border rounded-card" data-forma-atual={assinatura.formaPagamento}>
+                    <h3 className="font-display text-base font-semibold text-ink px-4 py-3 border-b border-surface-border">Forma de pagamento</h3>
+                    <div className="flex flex-wrap items-end gap-x-8 gap-y-4 p-4">
+                      <div>
+                        <p className="text-sm text-ink-muted">Forma de pagamento</p>
+                        <p className="font-semibold text-ink">{ROTULO_FORMA[assinatura.formaPagamento]}</p>
+                      </div>
+                      {assinatura.formaPagamento === "CARTAO" && (
+                        <div data-cartao>
+                          <p className="text-sm text-ink-muted">Cartão</p>
+                          <p className="font-semibold text-ink tabular-nums">{resumo.cartao ? rotuloDoCartao(resumo.cartao) : "Informado ao pagar a fatura"}</p>
+                        </div>
+                      )}
+                      {!desligada && (
+                        <button type="button" className="btn-secondary sm:ml-auto" disabled={enviando} onClick={() => { setForma(assinatura.formaPagamento!); setAlterandoForma(true); }} data-alterar-forma>Editar</button>
+                      )}
+                    </div>
+                  </article>
+                )}
               </div>
             )}
-          </article>
+          </div>
         ) : frase && <p className="text-sm text-ink-muted" data-frase-situacao>{frase}</p>}
         {desligada && (
           <p className="text-sm text-ink-muted" data-desligada>A assinatura pelo Frivo ainda não está disponível.</p>
@@ -512,47 +561,7 @@ export function PlanoEAssinatura({ inicial, cupomInicial, abaInicial = "resumo" 
         </Modal>
       )}
 
-      {resumo.proxima && (
-        <section className="bg-white border border-surface-border rounded-card shadow-card" data-proxima-renovacao>
-          <h2 className="font-display text-lg font-semibold text-ink px-4 sm:px-5 py-4 border-b border-surface-border">Próxima renovação</h2>
-          <div className="flex flex-wrap items-end gap-x-8 gap-y-4 p-4 sm:p-5">
-            {([
-              ["recorrencia", "Recorrência", RECORRENCIA], ["data", "Próxima renovação", dataBR(resumo.proxima.data)],
-              ["forma", "Forma de pagamento", assinatura?.formaPagamento ? ROTULO_FORMA[assinatura.formaPagamento] : "–"], ["valor", "Valor", reais(resumo.proxima.valorCentavos)],
-            ] as const).map(([id, rotulo, valor]) => (
-              <div key={id} data-renovacao={id}>
-                <p className="text-sm text-ink-muted">{rotulo}</p>
-                <p className="font-semibold text-ink tabular-nums">{valor}</p>
-              </div>
-            ))}
-            {aPagar && !pagarJa && aPagar.vencimento === resumo.proxima.data && (
-              <a href={aPagar.link!} target="_blank" rel="noopener noreferrer" className="btn-secondary sm:ml-auto" data-antecipar>Pagar agora</a>
-            )}
-          </div>
-        </section>
-      )}
-
-      {assinatura?.assinou && assinatura.formaPagamento && (
-        <section className="bg-white border border-surface-border rounded-card shadow-card" data-forma-atual={assinatura.formaPagamento}>
-          <h2 className="font-display text-lg font-semibold text-ink px-4 sm:px-5 py-4 border-b border-surface-border">Forma de pagamento</h2>
-          <div className="flex flex-wrap items-end gap-x-8 gap-y-4 p-4 sm:p-5">
-            <div>
-              <p className="text-sm text-ink-muted">Forma de pagamento</p>
-              <p className="font-semibold text-ink">{ROTULO_FORMA[assinatura.formaPagamento]}</p>
-            </div>
-            {assinatura.formaPagamento === "CARTAO" && (
-              <div data-cartao>
-                <p className="text-sm text-ink-muted">Cartão</p>
-                <p className="font-semibold text-ink tabular-nums">{resumo.cartao ? rotuloDoCartao(resumo.cartao) : "Informado ao pagar a fatura"}</p>
-              </div>
-            )}
-            {!desligada && (
-              <button type="button" className="btn-secondary sm:ml-auto" disabled={enviando} onClick={() => { setForma(assinatura.formaPagamento!); setAlterandoForma(true); }} data-alterar-forma>Editar</button>
-            )}
-          </div>
-        </section>
-      )}
-      <Modal aberto={alterandoForma} onFechar={() => setAlterandoForma(false)} titulo="Editar a forma de pagamento">
+      <Modal aberto={alterandoForma} onFechar={() => setAlterandoForma(false)} titulo="Editar forma de pagamento">
         <div className="space-y-4" data-janela-forma>
           <EscolhaDaForma nome="atual" forma={forma} onForma={setForma} />
           {forma === "CARTAO" && assinatura?.formaPagamento === "CARTAO" && (

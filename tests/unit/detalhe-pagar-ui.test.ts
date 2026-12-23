@@ -186,7 +186,7 @@ describe("PR C — o painel Detalhes da despesa", () => {
     const rodape = $("[data-rodape-detalhe]")!;
     expect([...rodape.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? txt(b))).toEqual(["Voltar", "Outras ações", "Informar pagamento"]);
     await clicar($("[data-outras-acoes]"));
-    expect(itensDoMenu().map(([k]) => k)).toEqual(["adicionar-anexos", "adicionar-observacao", "editar", "agendar", "historico", "adicionar-boleto", "tornar-recorrente", "clonar", "cancelar"]);
+    expect(itensDoMenu().map(([k]) => k)).toEqual(["adicionar-anexos", "adicionar-observacao", "editar", "agendar", "clonar-lancamento", "historico", "adicionar-boleto", "tornar-recorrente", "cancelar"]);
   });
 
   it("Marcar como agendado (da linha): a rota do lote, uma conta só; o painel relê a conta", async () => {
@@ -425,7 +425,7 @@ describe("PR E — Editar lançamento empilhado", () => {
       await tecla("Escape");
       const pergunta = $("[data-confirmacao]");
       expect(txt(pergunta)).toContain("Descartar edições?");
-      expect(txt(pergunta)).toContain("Você perderá todas as edições feitas.");
+      expect(txt(pergunta)).toContain("Todas as edições feitas serão perdidas.");
       // Esc na pergunta é o "Voltar à edição": o painel fica, com o que foi digitado
       await tecla("Escape");
       expect($("[data-confirmacao]")).toBeNull();

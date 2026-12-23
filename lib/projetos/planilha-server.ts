@@ -233,7 +233,7 @@ export async function exportarPlanilha(empresaId: string, projetoId: string, pla
 /** As outras obras da empresa que têm esta planilha (para o "Copiar de outra obra") */
 export async function obrasComPlanilha(empresaId: string, projetoId: string, planilha: Planilha) {
   const l = await prisma.projeto.findMany({
-    where: { empresaId, id: { not: projetoId }, itens: { some: { planilha } } }, orderBy: { criadoEm: "desc" }, take: 100,
+    where: { empresaId, id: { not: projetoId }, itens: { some: { planilha } } }, orderBy: { criadoEm: "desc" },
     select: { id: true, numero: true, titulo: true, _count: { select: { itens: { where: { planilha } } } } },
   });
   return l.map((p) => ({ id: p.id, numero: p.numero, titulo: p.titulo, itens: p._count.itens }));

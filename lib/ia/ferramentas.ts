@@ -28,7 +28,10 @@ import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { FERRAMENTAS_FASE1 } from "@/lib/ia/ferramentas-fase1";
 import { LABELS_STATUS_CONTRATO, LABELS_TIPO_CONTRATO } from "@/lib/utils";
 import { FERRAMENTAS_ACOES } from "@/lib/ia/ferramentas-acoes";
+import { FERRAMENTAS_CONTAS } from "@/lib/ia/ferramentas-contas";
 import { FERRAMENTAS_SEMANA } from "@/lib/ia/ferramentas-semana";
+import { FERRAMENTAS_FORMULARIOS } from "@/lib/ia/ferramentas-formularios";
+import { FERRAMENTAS_RELATORIO } from "@/lib/ia/ferramentas-relatorio";
 
 export type { ContextoIA, Ferramenta, ItemListaIA, ListaIA } from "@/lib/ia/base";
 
@@ -418,26 +421,34 @@ export const FERRAMENTAS: Ferramenta[] = [
     },
   },
   ...FERRAMENTAS_FASE1,
+  // Os formulários e checklists dos equipamentos (só leitura, a regra da aba Formulários da OS)
+  ...FERRAMENTAS_FORMULARIOS,
   // Fase 5: só preparam (nível 2); gravar é o Confirmar da tela
   ...FERRAMENTAS_ACOES,
   // Fase 6: Sua semana (consulta e regra; as ações vêm preparadas como as da Fase 5)
   ...FERRAMENTAS_SEMANA,
+  // Tarefas pelo chat, grupo 1: contas a pagar e a receber (preparar_* só propõe)
+  ...FERRAMENTAS_CONTAS,
+  // Achar um relatório pela descrição: só o link com o período, sem valor
+  ...FERRAMENTAS_RELATORIO,
 ];
 
 const POR_NOME = new Map(FERRAMENTAS.map((f) => [f.nome, f]));
 /** A ferramenta pelo nome (o Confirmar da Fase 5 confere de novo a permissão da que preparou) */
 export const ferramentaPorNome = (nome: string) => POR_NOME.get(nome);
 
-export function podeUsar(f: Pick<Ferramenta, "exige" | "mostraValores">, ctx: ContextoIA) {
+export function podeUsar(f: Pick<Ferramenta, "exige" | "exigeUma" | "mostraValores">, ctx: ContextoIA) {
   if (f.mostraValores && ehTecnico(ctx)) return false;
+  if (f.exigeUma && !f.exigeUma.some(([m, a]) => podeCtx(ctx, m, a))) return false;
   return f.exige.every(([m, a]) => podeCtx(ctx, m, a) && !permissaoDeModuloDesligado(ctx.desligados, m, a));
 }
 
 /** Ferramentas que este usuário pode usar (só elas são oferecidas à IA). */
 export function ferramentasDisponiveis(ctx: ContextoIA) {
   const fs = FERRAMENTAS.filter((f) => podeUsar(f, ctx));
-  // Sua semana (Fase 6) serve vários assuntos e não pede permissão própria: sozinha, não abre o Frivo IA para o perfil
-  return fs.some((f) => f.nome !== "sua_semana") ? fs : [];
+  // Sem permissão própria (servem vários assuntos): sozinhas, não abrem o Frivo IA para o perfil. O técnico não abre relatório
+  const abrem = fs.some((f) => f.exige.length > 0);
+  return abrem ? fs.filter((f) => f.nome !== "abrir_relatorio" || !ehTecnico(ctx)) : [];
 }
 
 /** O id do módulo Frivo IA no catálogo (lib/modulos/catalogo): vendido à parte, nasce desligado. */
@@ -457,6 +468,12 @@ export function iaNoTopo(configurada: boolean, ctx: ContextoIA) {
 
 export type ResultadoFerramenta = { ok: true; dados: unknown } | { ok: false; erro: string };
 
+/** O parâmetro que a IA manda como null é o mesmo que não mandar */
+const semNulos = (entrada: unknown) =>
+  entrada && typeof entrada === "object" && !Array.isArray(entrada)
+    ? Object.fromEntries(Object.entries(entrada).filter(([, v]) => v !== null))
+    : entrada ?? {};
+
 /**
  * Executa uma ferramenta pedida pela IA. Confere de novo a permissão (defesa em profundidade:
  * a IA pode "inventar" uma ferramenta que não recebeu) e valida a entrada antes de consultar.
@@ -465,7 +482,7 @@ export async function executarFerramenta(nome: string, entrada: unknown, ctx: Co
   const f = POR_NOME.get(nome);
   if (!f) return { ok: false, erro: `Ferramenta "${nome}" não existe.` };
   if (!podeUsar(f, ctx)) return { ok: false, erro: "O perfil deste usuário não tem permissão para esta informação." };
-  const parsed = f.entrada.safeParse(entrada ?? {});
+  const parsed = f.entrada.safeParse(semNulos(entrada));
   if (!parsed.success) return { ok: false, erro: `Parâmetros inválidos: ${parsed.error.issues.map((x) => x.message).join("; ")}` };
   try {
     return { ok: true, dados: await f.executar(parsed.data, ctx) };

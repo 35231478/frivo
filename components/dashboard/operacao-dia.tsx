@@ -30,11 +30,11 @@ function LinhaAtividade({ a }: { a: AtividadePainel }) {
           {fim && <span className="block">{`~${fim}`}</span>}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-sm text-ink truncate">{a.cliente}</span>
-          <span className="block text-xs text-ink-muted truncate"><span className="tabular-nums">{a.numero}</span> · {a.titulo}</span>
+          <span className="block text-sm text-ink sm:truncate">{a.cliente}</span>
+          <span className="block text-xs text-ink-muted sm:truncate"><span className="tabular-nums">{a.numero}</span> · {a.titulo}</span>
         </span>
         {/* O selo da situação, com a bolinha na mesma cor da barra e da contagem (como no Início do Field) */}
-        <span className="self-start shrink-0 inline-flex items-center gap-1.5 rounded-full bg-surface-alt px-2 py-0.5 text-[11px] font-medium text-ink max-sm:hidden"
+        <span className="self-start shrink-0 inline-flex items-center gap-1.5 rounded-full bg-surface-alt px-2 py-0.5 text-[11px] font-medium text-ink"
           data-situacao={a.situacao}>
           <span aria-hidden className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: COR_SITUACAO[a.situacao].borda }} />
           {ROTULO_SITUACAO[a.situacao]}

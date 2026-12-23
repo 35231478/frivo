@@ -11,6 +11,8 @@ import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { FotoEquipamento } from "@/components/portal/foto-equipamento";
 import { PortalVazio, diaBR } from "@/components/portal/portal-ui";
 import { hojeISO } from "@/lib/pmoc";
+import { VerMaisLote } from "@/components/ui/em-lotes";
+import { cortarGrupos, LOTE, quantosMostrar } from "@/lib/listagem/em-lotes";
 import { useFiltroPortal } from "@/components/portal/use-filtro-portal";
 import { resumoDoPmoc, textoDaConformidade } from "@/lib/portal/conformidade";
 import {
@@ -182,12 +184,12 @@ function Tabela({ itens, barra, colunas, hoje }: { itens: EquipamentoPortal[]; b
 }
 
 /** `hoje` ("AAAA-MM-DD", o dia em Brasília) vem do servidor: o ano da competência só aparece quando não é o de hoje */
-const FILTRO_PADRAO = { q: "", local: "", tipo: "", situacao: "", agrupar: "" };
+const FILTRO_PADRAO = { q: "", local: "", tipo: "", situacao: "", agrupar: "", lotes: "" };
 export type FiltroEquipamentos = Partial<typeof FILTRO_PADRAO>;
 
 export function EquipamentosPortal({ equipamentos, empresaNome, hoje = hojeISO(), inicial = {} }: {
   equipamentos: EquipamentoPortal[]; empresaNome: string; hoje?: string;
-  /** O filtro da URL (?q=&local=&tipo=&situacao=&agrupar=1) */
+  /** O filtro da URL (?q=&local=&tipo=&situacao=&agrupar=1&lotes=2) */
   inicial?: FiltroEquipamentos;
 }) {
   // PC-26: o filtro fica na URL e volta ao sair do detalhe do equipamento
@@ -195,11 +197,15 @@ export function EquipamentosPortal({ equipamentos, empresaNome, hoje = hojeISO()
   const { q: busca, local, tipo } = filtro.valores;
   const situacao = filtro.valores.situacao as SituacaoEquipPortal | "";
   const porLocal = filtro.valores.agrupar === "1";
-  const setBusca = (v: string) => filtro.definir("q", v);
-  const setLocal = (v: string) => filtro.definir("local", v);
-  const setTipo = (v: string) => filtro.definir("tipo", v);
-  const setSituacao = (v: SituacaoEquipPortal | "") => filtro.definir("situacao", v);
-  const setPorLocal = (v: boolean) => filtro.definir("agrupar", v ? "1" : "");
+  // Cliente com 200 equipamentos: 25 por vez. O tanto aberto vai na URL (voltar do detalhe devolve a mesma lista) e
+  // volta ao começo quando o filtro muda
+  const lotes = Math.min(40, Math.max(1, Number.parseInt(filtro.valores.lotes, 10) || 1));
+  const filtrar = <K extends keyof typeof FILTRO_PADRAO>(k: K, v: string) => { filtro.definir(k, v); filtro.definir("lotes", ""); };
+  const setBusca = (v: string) => filtrar("q", v);
+  const setLocal = (v: string) => filtrar("local", v);
+  const setTipo = (v: string) => filtrar("tipo", v);
+  const setSituacao = (v: SituacaoEquipPortal | "") => filtrar("situacao", v);
+  const setPorLocal = (v: boolean) => filtrar("agrupar", v ? "1" : "");
 
   const opcoes = useMemo(() => opcoesFiltrosPortal(equipamentos), [equipamentos]);
   const contagem = useMemo(() => contarSituacoes(equipamentos), [equipamentos]);
@@ -209,7 +215,8 @@ export function EquipamentosPortal({ equipamentos, empresaNome, hoje = hojeISO()
     [equipamentos, programacao],
   );
   const filtrados = useMemo(() => filtrarEquipamentosPortal(equipamentos, { busca, local, tipo, situacao }), [equipamentos, busca, local, tipo, situacao]);
-  const grupos = useMemo(() => (porLocal ? agruparPorLocal(filtrados) : null), [porLocal, filtrados]);
+  const mostrados = quantosMostrar(filtrados.length, lotes);
+  const grupos = useMemo(() => (porLocal ? cortarGrupos(agruparPorLocal(filtrados), mostrados) : null), [porLocal, filtrados, mostrados]);
   const filtrando = !!(busca || local || tipo || situacao);
   const limpar = () => filtro.limpar();
 
@@ -264,15 +271,16 @@ export function EquipamentosPortal({ equipamentos, empresaNome, hoje = hojeISO()
             {grupos.map((g) => (
               <section key={g.localId} data-grupo-local={g.localId}>
                 <h2 className="px-4 py-2.5 bg-surface-page border-b border-surface-border text-xs font-semibold text-ink-muted uppercase tracking-wider">
-                  {g.local} <span className="font-normal normal-case tracking-normal tabular-nums">{g.itens.length}</span>
+                  {g.local} <span className="font-normal normal-case tracking-normal tabular-nums">{g.total}</span>
                 </h2>
                 <Tabela itens={g.itens} colunas={colunas} hoje={hoje} />
               </section>
             ))}
           </div>
         ) : (
-          <Tabela itens={filtrados} barra={contador} colunas={colunas} hoje={hoje} />
+          <Tabela itens={filtrados.slice(0, mostrados)} barra={contador} colunas={colunas} hoje={hoje} />
         )}
+        <VerMaisLote mostrados={mostrados} total={filtrados.length} tamanho={LOTE} mais={() => filtro.definir("lotes", String(lotes + 1))} className="px-4 py-3 border-t border-surface-border" />
         {filtrando && filtrados.length > 0 && (
           <div className="px-4 py-2 border-t border-surface-border text-xs text-ink-muted flex items-center justify-between">
             {/* PC-12: na tabela o contador já está na faixa de cima; aqui só no celular e no agrupado (sem a faixa) */}

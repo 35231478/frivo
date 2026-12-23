@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { prisma } from "@/lib/prisma";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { SOLICITACAO_PENDENTE, separarDescricao } from "@/lib/solicitacoes";
@@ -48,7 +49,7 @@ export async function GET() {
       urgenciaCliente: textoUrgenciaCliente(s.urgenciaCliente, s.motivoUrgenciaCliente),
       descricao: texto,
       criadoEm: s.criadoEm,
-      cliente: s.cliente.nomeFantasia ?? s.cliente.nome,
+      cliente: nomeExibido(s.cliente),
       endereco: s.unidade
         ? [s.unidade.nome, [s.unidade.logradouro, s.unidade.numero].filter(Boolean).join(", "), s.unidade.bairro, s.unidade.cidade].filter(Boolean).join(" — ")
         : null,

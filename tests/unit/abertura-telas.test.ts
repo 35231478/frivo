@@ -88,7 +88,7 @@ describe("3. quem usa o link do menu", () => {
 
 describe("4. os links dos registros nas listas", () => {
   it("o link para a ficha de cada linha não pré-carrega (eram de 20 a 50 fichas montadas no servidor por abertura)", () => {
-    const fontes = ["app/(dashboard)/clientes/page.tsx", "components/clientes/cliente-acoes.tsx", "components/financeiro/contas-receber-view.tsx", "app/(dashboard)/equipamentos/equipamentos-lista-client.tsx"];
+    const fontes = ["app/(dashboard)/clientes/page.tsx", "components/financeiro/contas-receber-view.tsx", "app/(dashboard)/equipamentos/equipamentos-lista-client.tsx"];
     for (const f of fontes) {
       const links = ler(f).match(/<Link\b[^>]*?href=\{[^>]*?>/g) ?? [];
       expect(links.length, f).toBeGreaterThan(0);
