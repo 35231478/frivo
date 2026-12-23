@@ -5,6 +5,7 @@ import { CAMADA } from "@/lib/ui/camadas";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { textoDeErroParaTela } from "@/lib/ui/erro-generico";
 import { CLASSE_JANELA } from "@/lib/ui/janela";
 
 /**
@@ -62,7 +63,8 @@ const avisar = () => ouvintes.forEach((f) => f());
 /** Mostra um toast no canto da tela (some sozinho; "erro" fica mais tempo). */
 export function toast(mensagem: string, tipo: TipoToast = "sucesso") {
   const id = proximoId++;
-  estado.toasts = [...estado.toasts, { id, mensagem, tipo }];
+  // O erro genérico da API ("Não autorizado", "Dados inválidos") sai com a frase da casa e a ação
+  estado.toasts = [...estado.toasts, { id, mensagem: tipo === "erro" ? textoDeErroParaTela(mensagem) : mensagem, tipo }];
   avisar();
   setTimeout(() => {
     estado.toasts = estado.toasts.filter((t) => t.id !== id);

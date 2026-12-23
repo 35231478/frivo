@@ -1,5 +1,5 @@
 {
- "geradoEm": "2026-12-23",
+ "geradoEm": "2026-12-22",
  "totais": {
   "emoji": 0,
   "hex": 0,
@@ -8,8 +8,8 @@
   "titleCase": 0,
   "textoLongo": 0,
   "termo": 28,
-  "tom": 23,
-  "fraseLonga": 14,
+  "tom": 22,
+  "fraseLonga": 20,
   "orientacao": 14
  },
  "totaisExcecoes": {
@@ -57,6 +57,7 @@
    "lib/utils.ts": 1
   },
   "tom": {
+   "components/comissoes/relatorio-comissoes.tsx": 1,
    "lib/acesso/recuperacao.ts": 1,
    "lib/acesso/sem-sessao.ts": 2,
    "lib/admissao/admissao-server.ts": 1,
@@ -69,20 +70,24 @@
    "lib/financeiro/renegociacao-server.ts": 2,
    "lib/importacao/despesas-server.ts": 1,
    "lib/importacao/fotos-equipamentos-server.ts": 1,
+   "lib/importacao/motor.ts": 1,
    "lib/importacao/receitas-server.ts": 1,
    "lib/importacao/servidor.ts": 2,
-   "lib/orcamentos/aprovacao-equipe-server.ts": 1,
    "lib/os/ficha/os-grande.ts": 1,
    "lib/relatorio-os/situacao.ts": 1,
-   "lib/tecnico/primeiro-acesso.ts": 1,
-   "lib/tecnico/primeiros-dias.ts": 1,
    "lib/ui/sair-sem-salvar.ts": 1
   },
   "fraseLonga": {
+   "components/admissao/painel-admissao.tsx": 1,
+   "components/cadastros/telas/tipos-os.tsx": 1,
    "components/financeiro/campos-recorrencia.tsx": 1,
+   "components/financeiro/despesas-campo-view.tsx": 1,
+   "components/financeiro/margem-view.tsx": 1,
+   "components/financeiro/retencoes-view.tsx": 1,
    "components/fiscal/iss-municipios.tsx": 1,
    "components/forms/configuracoes-client.tsx": 4,
    "components/implantacao/importar-fotos-equipamentos.tsx": 1,
+   "components/pmoc/planos-da-proposta.tsx": 1,
    "components/pmoc/pmoc-config-botao.tsx": 1,
    "lib/cadastros/registro.ts": 1,
    "lib/email-templates.ts": 1,

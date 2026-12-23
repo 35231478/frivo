@@ -5,6 +5,6 @@
 import { saudacao } from "@/lib/mensagens/saudacao";
 
 export function mensagemDoConvite(d: { nome: string; quemConvidou: string; clienteNome: string; link: string; validadeHoras: number }): string {
-  return `${saudacao(d.nome)} ${d.quemConvidou} liberou o seu acesso ao portal do cliente ${d.clienteNome}.\n` +
-    `Crie a sua senha por este link (vale ${d.validadeHoras} horas): ${d.link}`;
+  return `${saudacao(d.nome)} ${d.quemConvidou} liberou o acesso ao portal do cliente ${d.clienteNome}.\n` +
+    `Crie a senha por este link (vale ${d.validadeHoras} horas): ${d.link}`;
 }
