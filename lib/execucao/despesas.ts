@@ -359,7 +359,7 @@ export async function despesasDoColaborador(ator: Ator): Promise<DespesaTela[] |
   if (!tecnicoId) return null;
   const desde = new Date(Date.now() - 90 * 86_400_000);
   const [l, cfg] = await Promise.all([
-    prisma.despesaCampo.findMany({ where: { empresaId: ator.empresaId, tecnicoId, data: { gte: desde } }, orderBy: [{ data: "desc" }, { criadoEm: "desc" }], take: 200, select: SELECT_TELA }),
+    prisma.despesaCampo.findMany({ where: { empresaId: ator.empresaId, tecnicoId, data: { gte: desde } }, orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }], take: 200, select: SELECT_TELA }),
     configDaEmpresa(ator.empresaId),
   ]);
   return l.map((d) => paraTela(d, cfg.quando));
@@ -503,7 +503,7 @@ export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {})
   const ids = [...new Set(l.map((d) => d.decididoPorId).filter((x): x is string => !!x))];
   const [nomes, trilha] = await Promise.all([
     ids.length ? prisma.usuario.findMany({ where: { id: { in: ids }, empresaId }, select: { id: true, nome: true } }).then((us) => new Map(us.map((u) => [u.id, u.nome]))) : new Map<string, string>(),
-    l.length ? prisma.despesaCampoHistorico.findMany({ where: { empresaId, acao: "EDITADA", despesaId: { in: l.map((d) => d.id) } }, orderBy: { criadoEm: "desc" }, select: { despesaId: true, criadoEm: true, detalhes: true } }) : [],
+    l.length ? prisma.despesaCampoHistorico.findMany({ where: { empresaId, acao: "EDITADA", despesaId: { in: l.map((d) => d.id) } }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { despesaId: true, criadoEm: true, detalhes: true } }) : [],
   ]);
   const correcoes = new Map<string, { em: string; detalhes: string }[]>();
   for (const t of trilha) (correcoes.get(t.despesaId) ?? correcoes.set(t.despesaId, []).get(t.despesaId)!).push({ em: t.criadoEm.toISOString(), detalhes: t.detalhes });
@@ -535,7 +535,7 @@ export async function contarExcluidas(empresaId: string): Promise<number> {
 /** D7 — as excluídas pelo colaborador nos últimos 90 dias (a trilha), da mais recente */
 export async function despesasExcluidas(empresaId: string): Promise<DespesaExcluida[]> {
   const desde = new Date(Date.now() - 90 * 86_400_000);
-  const l = await prisma.despesaCampoHistorico.findMany({ where: { empresaId, acao: "EXCLUIDA", criadoEm: { gte: desde } }, orderBy: { criadoEm: "desc" }, take: 100, select: { despesaId: true, tecnicoId: true, usuarioId: true, criadoEm: true, detalhes: true } });
+  const l = await prisma.despesaCampoHistorico.findMany({ where: { empresaId, acao: "EXCLUIDA", criadoEm: { gte: desde } }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 100, select: { despesaId: true, tecnicoId: true, usuarioId: true, criadoEm: true, detalhes: true } });
   const tecs = [...new Set(l.map((x) => x.tecnicoId))];
   const nomes = new Map((tecs.length ? await prisma.tecnico.findMany({ where: { id: { in: tecs }, empresaId }, select: { id: true, nome: true } }) : []).map((t) => [t.id, t.nome]));
   const doEscritorio = l.filter((x) => x.detalhes.startsWith(PREFIXO_EXCLUIDA_ESCRITORIO) && x.usuarioId);
