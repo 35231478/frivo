@@ -25,6 +25,17 @@ const centavos = (n: number) => Math.round(n * 100) / 100;
 /** Rótulo único da diferença acima do saldo (modal, histórico, ficha da conta) */
 export const ROTULO_JUROS_MULTA = "Juros ou multa";
 
+/** Os pagamentos de pé que mudaram o total da conta (para `valorLancadoPagar`) */
+export const PAGAMENTOS_COM_ENCARGO = {
+  where: { estornadoEm: null, OR: [{ jurosMulta: { gt: 0 } }, { desconto: { gt: 0 } }] }, select: { jurosMulta: true, desconto: true },
+};
+/**
+ * O valor que a despesa tinha antes de pagar: os juros, a multa e o desconto são daquele pagamento e não se repetem na
+ * cópia nem nas próximas ocorrências.
+ */
+export const valorLancadoPagar = (c: { valorTotal: unknown; pagamentos: readonly { jurosMulta: unknown; desconto: unknown }[] }): number =>
+  centavos(c.pagamentos.reduce((s, p) => s - Number(p.jurosMulta ?? 0) + Number(p.desconto ?? 0), Number(c.valorTotal)));
+
 /** D11: quanto do pagamento passa do saldo (0 quando paga até o saldo) */
 export function jurosMultaDoPagamento(valor: number, saldo: number): number {
   const v = centavos(Number(valor) || 0);
