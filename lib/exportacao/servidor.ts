@@ -16,6 +16,7 @@ import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { rotuloCategorias } from "@/lib/financeiro/rateio";
 import { numerosDaRepeticao } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { SO_COBRANCAS } from "@/lib/financeiro/parcelas-server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDoClienteNaPlanilha } from "@/lib/clientes/sem-documento";
 import { defPara, OPCOES_PERIODICIDADE, OPCOES_TIPO_CONTRATO, type EntidadeImportacao } from "@/lib/importacao/entidades";
@@ -260,7 +261,7 @@ const referencia = (mes: number | null, ano: number | null) => (mes && ano ? `${
 const RATEIOS = {
   orderBy: [{ ordem: "asc" }, { id: "asc" }],
   select: { valor: true, percentual: true, categoria: { select: { nome: true } }, centros: { orderBy: { id: "asc" }, select: { centroCusto: { select: { nome: true } } } } },
-} as const;
+} satisfies Prisma.ContaReceber$rateiosArgs & Prisma.ContaPagar$rateiosArgs;
 interface RateioLido { valor: unknown; percentual: unknown; categoria: { nome: string }; centros: { centroCusto: { nome: string } }[] }
 
 /** Categoria, centro de custo e rateio da conta, como a tela mostra */
