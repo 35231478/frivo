@@ -13,6 +13,7 @@ import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import {
   inicioJanelaPerdas, motivoNaoEstornar, motivoNaoMarcarPerda, motivoNaoReverterPerda, motivoTextoInvalido,
 } from "@/lib/financeiro/perda-estorno";
+import { nomeDoCliente, SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -276,13 +277,13 @@ export async function relatorioPerdas(empresaId: string, faixa: { gte?: Date | n
     db.contaReceber.groupBy({ by: ["clienteId"], where, _sum: { valorPerda: true }, _count: { _all: true }, orderBy: { _sum: { valorPerda: "desc" } } }),
     db.contaReceber.aggregate({ where, _sum: { valorPerda: true }, _count: true }),
   ]);
-  const nomes = new Map((await db.cliente.findMany({ where: { id: { in: porCliente.map((g) => g.clienteId) }, empresaId }, select: { id: true, nome: true, nomeFantasia: true } }))
+  const nomes = new Map((await db.cliente.findMany({ where: { id: { in: porCliente.flatMap((g) => (g.clienteId ? [g.clienteId] : [])) }, empresaId }, select: { id: true, nome: true, nomeFantasia: true } }))
     .map((c) => [c.id, c.nomeFantasia ?? c.nome]));
   return {
     total: { valor: reais(Number(total._sum.valorPerda ?? 0)), qtd: total._count, clientes: porCliente.length },
-    clientes: porCliente.map((g) => ({ clienteId: g.clienteId, nome: nomes.get(g.clienteId) ?? "—", qtd: g._count._all, valor: reais(Number(g._sum.valorPerda ?? 0)) })),
+    clientes: porCliente.map((g) => ({ clienteId: g.clienteId ?? "", nome: nomes.get(g.clienteId ?? "") ?? SEM_CLIENTE, qtd: g._count._all, valor: reais(Number(g._sum.valorPerda ?? 0)) })),
     linhas: linhas.map((l) => ({
-      id: l.id, numero: l.numero, descricao: l.descricao, cliente: l.cliente.nomeFantasia ?? l.cliente.nome, clienteId: l.clienteId,
+      id: l.id, numero: l.numero, descricao: l.descricao, cliente: nomeDoCliente(l.cliente), clienteId: l.clienteId ?? "",
       valor: Number(l.valor), recebido: Number(l.valorRecebido), valorPerda: Number(l.valorPerda ?? 0),
       perdaEm: l.perdaEm, motivo: l.motivoPerda, vencimento: l.dataVencimento, por: l.perdaPor?.nome ?? null,
     })),

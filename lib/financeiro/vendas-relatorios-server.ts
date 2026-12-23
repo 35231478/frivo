@@ -13,9 +13,10 @@ import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server"
 import {
   clientesSemComprar, faixaSemComprarDaUrl, vendasPorCliente, vendasPorVendedor, visaoClientesDaUrl, type Venda,
 } from "@/lib/financeiro/vendas-relatorios";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 type Sp = Record<string, string | undefined>;
-const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => c.nomeFantasia ?? c.nome;
+const nomeCliente = nomeDoCliente;
 const cent = (v: number) => Math.round(v * 100);
 /** Todo o histórico, para a última compra de cada cliente */
 const DESDE_SEMPRE = "2000-01-01";
@@ -56,7 +57,7 @@ export async function vendasDaEmpresa(empresaId: string, dias: { de: string; ate
     if (dia < dias.de || dia > dias.ate) return [];
     const vendedor = c.medicao?.vendedor ?? c.orcamento?.vendedor ?? c.contrato?.vendedor ?? c.medicao?.contrato?.vendedor ?? null;
     return [{
-      contaId: c.id, clienteId: c.clienteId, cliente: nomeCliente(c.cliente), dia,
+      contaId: c.id, clienteId: c.clienteId ?? "", cliente: nomeCliente(c.cliente), dia,
       valor: (cent(Number(c.valor)) + (retido.get(c.id) ?? 0)) / 100,
       vendedorId: vendedor?.id ?? null, vendedor: vendedor?.nome ?? null,
     }];

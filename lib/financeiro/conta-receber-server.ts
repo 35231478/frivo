@@ -20,6 +20,7 @@ import { anexosDaGaveta } from "@/lib/financeiro/anexos-receber-server";
 import { formatarMoeda, LABELS_STATUS_CONTA_RECEBER } from "@/lib/utils";
 import { contarProximasEmAberto } from "@/lib/financeiro/recorrencia-receber-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 type Cliente = Prisma.TransactionClient | typeof prisma;
 
@@ -192,9 +193,9 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     id: c.id, numero: c.numero, descricao: c.descricao, valor: num(c.valor), status: c.status,
     valorBruto: conta.valorBruto == null ? null : num(conta.valorBruto),
     // Painel "Detalhe do lançamento" (PR A): o que as ações da conta precisam quando ela não está na página da lista
-    clienteId: c.cliente.id,
-    whatsapp: c.cliente.whatsappFaturamento ?? c.cliente.celular ?? c.cliente.telefone ?? null,
-    email: c.cliente.emailsFaturamento?.[0] ?? c.cliente.email ?? null,
+    clienteId: c.cliente?.id ?? "",
+    whatsapp: c.cliente?.whatsappFaturamento ?? c.cliente?.celular ?? c.cliente?.telefone ?? null,
+    email: c.cliente?.emailsFaturamento?.[0] ?? c.cliente?.email ?? null,
     centroCustoId: c.centroCustoId, contaBancariaId: c.contaBancariaId,
     boletoEmitidoEm: c.boletoEmitidoEm, boletoVencimento: c.boletoVencimento, boletoLinhaDigitavel: c.boletoLinhaDigitavel,
     boletoCodigoBarras: c.boletoCodigoBarras, boletoPixCopiaECola: c.boletoPixCopiaECola, boletoBanco: c.boletoBanco,
@@ -244,7 +245,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
       centros: r.centros.map((x) => ({ centroCustoId: x.centroCustoId, valor: num(x.valor), percentual: num(x.percentual), nome: x.centroCusto.nome })),
     })),
     anexos,
-    cliente: { id: c.cliente.id, nome: c.cliente.nomeFantasia ?? c.cliente.nome, cpfCnpj: c.clienteCnpj ?? c.cliente.cpfCnpj },
+    cliente: { id: c.cliente?.id ?? "", nome: nomeDoCliente(c.cliente), cpfCnpj: c.clienteCnpj ?? c.cliente?.cpfCnpj ?? null },
     origem: origemDaConta(c),
     medicao: c.medicao ? { id: c.medicao.id, numero: c.medicao.numero, avulsa: c.medicao.avulsa, rotulo: rotuloMedicao(c.medicao), relatorios: relatoriosDaOs(c.medicao.relatorios) } : null,
     // Faturas da venda (origem faturada em partes); null quando é fatura única (sem consolidação a mostrar)

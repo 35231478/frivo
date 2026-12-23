@@ -23,6 +23,7 @@ import { toast } from "@/components/ui/avisos";
 import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { MarcarPerda, SEM_PERMISSAO_PERDAS } from "@/components/financeiro/conta-receber-acoes";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
+import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 
 export interface InadimplentesViewProps {
   analise: AnaliseInadimplentes;
@@ -96,7 +97,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
         desabilitado={!c.whatsapp && !c.email} motivo={!c.whatsapp && !c.email ? MSG_INADIMPLENTES.semContato : null}
         dados={{ "data-enviar-lembrete": c.clienteId }}>Enviar lembrete</ItemMenu>
       <ItemMenu id="renegociar" icone={Repeat} onClick={() => { fechar(); setAcao({ tipo: "renegociar", cliente: c }); }}
-        desabilitado={!podePerdas} motivo={podePerdas ? null : SEM_PERMISSAO_PERDAS}
+        desabilitado={!podePerdas || !c.clienteId} motivo={!podePerdas ? SEM_PERMISSAO_PERDAS : c.clienteId ? null : MSG_SEM_CLIENTE}
         dados={{ "data-renegociar-cliente": c.clienteId }}>Renegociar</ItemMenu>
       <ItemMenu id="historico" icone={History} onClick={() => { fechar(); setAcao({ tipo: "historico", cliente: c }); }}
         dados={{ "data-historico-cliente": c.clienteId }}>Histórico de cobranças</ItemMenu>

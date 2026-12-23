@@ -15,7 +15,8 @@ export const DETALHE_LANCAMENTO_MANUAL = "Lançamento manual";
 
 /** O que a conta grava, já conferido (as referências são da empresa) */
 export interface EntradaReceita {
-  clienteId: string;
+  /** null: a receita lançada pela conciliação bancária sem cliente */
+  clienteId: string | null;
   /** O documento do cliente (cópia, como a Nova receita grava) */
   clienteCnpj: string | null;
   descricao: string;

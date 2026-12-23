@@ -23,6 +23,7 @@ import { faturasDaConta } from "@/lib/financeiro/fatura-cartao-server";
 import { rotuloMesFatura } from "@/lib/financeiro/fatura-cartao";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 import { juntarFolhaDoCaixa } from "@/lib/financeiro/sigilo-folha";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 /** Os parâmetros da URL que filtram a lista (o período e a conta escolhem as linhas e o saldo) */
 export const PARAMS_FILTRO_EXTRATO = ["q", "card", "categoria", "centro", "pessoa", "situacao", "tipo", "conciliacao", ...PARAMS_FAIXA_EXTRATO, ...PARAMS_LANCAMENTO_EXTRATO] as const;
@@ -98,7 +99,7 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   const realizados = juntarFolhaDoCaixa(movimentosRealizados(fontes, faixaDoSaldo(desde, ateRealizado, agora).dias), folha);
   const abertos = [
     ...juntarFolhaDoCaixa(linhasEmAberto({
-      receber: receber.map((c) => ({ ...c, nome: c.cliente.nomeFantasia ?? c.cliente.nome })),
+      receber: receber.map((c) => ({ ...c, nome: nomeDoCliente(c.cliente) })),
       // A conta de onde a despesa vai sair (a conta de pagamento, P0 do contas a pagar); sem ela, "(Em branco)"
       pagar: pagar.map((c) => ({ ...c, nome: fornecedorDaConta(c).nome })),
     }, hoje), folha),

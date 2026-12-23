@@ -13,6 +13,7 @@ import { consultaNaOrdemReceber, filtroListaReceber, naOrdemDaConsulta } from "@
 import { ROTULO_ORIGEM_FILTRO, origemFiltroDaConta } from "@/lib/financeiro/lista-receber";
 import { origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 /** Teto do CSV: bem acima do dia a dia, sem deixar uma URL derrubar o servidor. */
 const MAX_LINHAS = 20000;
@@ -101,8 +102,8 @@ export async function GET(req: NextRequest) {
     });
     linhas.push([
       c.numero,
-      c.cliente.nomeFantasia ?? c.cliente.nome,
-      documentoCsv(c.clienteCnpj ?? c.cliente.cpfCnpj),
+      c.cliente ? nomeDoCliente(c.cliente) : "",
+      documentoCsv(c.clienteCnpj ?? c.cliente?.cpfCnpj ?? null),
       c.descricao,
       categoriaDaConta({ categoriaId: c.categoriaId, categoria: c.categoria }, categorias)?.nome ?? "",
       data(c.dataVencimento),

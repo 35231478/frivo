@@ -26,6 +26,8 @@ export interface ContaGestao {
   renegociacao?: boolean;
   /** Receita avulsa com retenção na fonte: o valor da nota (o valor da conta é o líquido) */
   valorBruto?: unknown;
+  /** Receita sem cliente (a entrada criada pela conciliação): informar o cliente pode mesmo depois de recebida */
+  semCliente?: boolean;
 }
 
 /** Receita avulsa com retenção na fonte: o valor é o da nota menos as retenções gravadas */
@@ -153,6 +155,7 @@ export const ocorrenciaEmAberto = (c: ContaGestao): boolean => !travasDaConta(c)
 
 /** Cliente só muda na conta manual sem boleto nem nota (nas outras, ele vem da origem). */
 export function motivoNaoTrocarCliente(c: ContaGestao): string | null {
+  if (c.semCliente && origemDaConta(c) === "MANUAL" && c.status !== "CANCELADO") return null;
   if (c.lancamentoId || c.status === "PARCELADO") return "O cliente vem do lançamento parcelado.";
   if (origemDaConta(c) !== "MANUAL") return "O cliente vem da origem da conta.";
   if (boletoAtivo(c.boletoStatus)) return "Boleto emitido para este cliente: cancele o boleto para trocar.";

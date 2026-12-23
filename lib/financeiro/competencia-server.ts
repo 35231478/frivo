@@ -15,6 +15,7 @@ import { classificacaoDoRateio } from "@/lib/financeiro/rateio-filtro";
 import { faixaDaColuna, FORNECEDOR_DA_CONTA, type Db } from "@/lib/financeiro/movimentos-server";
 import { cardCompetencia, lerOrdem, montarCompetencia, type Competencia, type FiltrosCompetencia, type OrdemCompetencia } from "@/lib/financeiro/competencia";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 const somaCentavos = (valores: readonly unknown[]) => valores.reduce<number>((t, v) => t + Math.round(Number(v) * 100), 0) / 100;
 
@@ -94,7 +95,7 @@ export async function competenciaDaEmpresa(empresaId: string, sp: ParamsUrl, ago
   const dir = um(sp.dir) === "desc" ? "desc" : "asc";
   const c = montarCompetencia({
     receitas: receber.filter((r) => r.status !== "PARCELADO" || r.parcelas.length > 0).map(({ parcelas, rateios, ...r }) => ({
-      ...r, rateio: classificacaoDoRateio(rateios), nome: r.cliente.nomeFantasia ?? r.cliente.nome,
+      ...r, rateio: classificacaoDoRateio(rateios), nome: nomeDoCliente(r.cliente),
       origemFrivo: origemComLink({
         ...r, medicaoNumero: r.medicao?.numero, medicaoAvulsa: r.medicao?.avulsa, orcamentoCodigo: r.orcamento?.codigo,
         contratoNumero: r.contrato?.numero, projetoNumero: r.projeto?.numero, projetoMedicaoNumero: r.projetoMedicao?.numero ?? null,

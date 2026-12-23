@@ -535,7 +535,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
   /** "Salvar e informar recebimento": gravou; troca este painel pelo Informar recebimento */
   onSalvoInformar: () => void;
 }) {
-  const regra = { ...conta, notas: conta.notas ?? [] };
+  const regra = { ...conta, notas: conta.notas ?? [], semCliente: !conta.clienteId };
   const travas = travasDaConta(regra);
   const naoTrocarCliente = motivoNaoTrocarCliente(regra);
   const origem = origemComLink(conta);

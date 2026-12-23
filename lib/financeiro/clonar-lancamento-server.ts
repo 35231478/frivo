@@ -25,7 +25,7 @@ export async function camposParaClonar(empresaId: string, lado: "receber" | "pag
   const c = await prisma.contaReceber.findFirst({ where: { id, empresaId, excluidaEm: null } });
   if (!c) return null;
   return {
-    contraparteId: c.clienteId, competencia: dia(c.dataCompetencia), descricao: c.descricao, valor: Number(c.valor),
+    contraparteId: c.clienteId ?? "", competencia: dia(c.dataCompetencia), descricao: c.descricao, valor: Number(c.valor),
     categoriaId: c.categoriaId, centroCustoId: c.centroCustoId, codigoReferencia: c.codigoReferencia, vencimento: dia(c.dataVencimento),
     forma: c.formaPagamento, contaBancariaId: c.contaBancariaId, observacao: c.observacao, rateio: await lerRateio(prisma, c.id),
   };

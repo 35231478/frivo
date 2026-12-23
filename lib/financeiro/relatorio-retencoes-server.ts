@@ -16,6 +16,7 @@ import { baseRetencoes, calcularRetencoes, retencoesDaMedicao } from "@/lib/fina
 import {
   diasDoPeriodo, lerAnoRetencoes, lerFiltroRetencoes, lerMesRetencoes, montarRelatorioRetencoes, type ItemRetencao, type RelatorioRetencoes,
 } from "@/lib/financeiro/relatorio-retencoes";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 /** Os serviços antes do desconto: sem produto, o total da fatura; com produto, só os itens de serviço */
 function brutoServicos(m: { valorTotal: unknown; itens: { tipo?: string | null; valorTotal: unknown }[] }): number {
@@ -81,7 +82,7 @@ export async function retencoesDoPeriodo(empresaId: string, dias: { de: string; 
     if (!d?.linhas.length) continue;
     const bruto = m ? Math.max(brutoServicos(m), d.bruto) : d.bruto;
     itens.push({
-      contaId: c.id, medicaoId: m?.id ?? null, numero: m?.numero ?? c.numero, dia, clienteId: c.cliente.id, cliente: c.cliente.nomeFantasia ?? c.cliente.nome,
+      contaId: c.id, medicaoId: m?.id ?? null, numero: m?.numero ?? c.numero, dia, clienteId: c.cliente?.id ?? "", cliente: nomeDoCliente(c.cliente),
       categoriaId: c.categoriaId, centroCustoId: c.centroCustoId, base: d.bruto, linhas: d.linhas, total: d.total,
       bruto, desconto: (Math.round(bruto * 100) - Math.round(d.bruto * 100)) / 100, notas: [],
     });

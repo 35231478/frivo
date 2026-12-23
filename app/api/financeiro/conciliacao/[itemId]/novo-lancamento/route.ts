@@ -15,7 +15,7 @@ const schema = z.object({
 /**
  * POST — Novo lançamento a partir da linha do banco (docs/fluxo-extrato/proposta.md, Parte 7): a receita ou a
  * despesa já recebida ou paga na data, no valor e na conta da linha, e já conciliada. Corpo: descricao, categoriaId,
- * contraparteId (cliente na entrada, obrigatório; fornecedor na saída, opcional) e centroCustoId.
+ * contraparteId (cliente na entrada, fornecedor na saída; opcional) e centroCustoId.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ itemId: string }> }) {
   const g = await exigirConciliar();

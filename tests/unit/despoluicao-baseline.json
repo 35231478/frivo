@@ -17,7 +17,7 @@
   "hex": 0,
   "informal": 1,
   "exclamacao": 0,
-  "titleCase": 10,
+  "titleCase": 9,
   "textoLongo": 9,
   "termo": 0,
   "tom": 0,
@@ -99,8 +99,8 @@
   "exclamacao": {},
   "titleCase": {
    "components/financeiro/conciliacao/aba-pendentes.tsx": {
-    "n": 2,
-    "motivo": "\"Lançamentos do Frivo\" e \"Lançamento do Frivo\": Frivo é nome próprio (o par de \"Lançamentos do banco\", como no Conta Azul)."
+    "n": 1,
+    "motivo": "\"Lançamentos do Frivo\": Frivo é nome próprio (o par de \"Lançamentos do banco\", como no Conta Azul)."
    },
    "components/forms/colaborador-form.tsx": {
     "n": 2,

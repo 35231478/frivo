@@ -53,5 +53,5 @@ export async function metadataImpressaoRecibo(id: string, empresaId: string | un
   const c = empresaId
     ? await prisma.contaReceber.findFirst({ where: { id, empresaId }, select: { numero: true, cliente: { select: { nome: true } } } })
     : null;
-  return tituloDeArquivo(c ? [`Recibo ${c.numero}`, c.cliente.nome] : [], "Recibo");
+  return tituloDeArquivo(c ? [`Recibo ${c.numero}`, ...(c.cliente ? [c.cliente.nome] : [])] : [], "Recibo");
 }
