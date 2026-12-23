@@ -117,7 +117,7 @@ async function salvarPlanoSemTrava(empresaId: string, projetoId: string, d: Plan
     if (travadaQueSai) throw new ErroProjeto(null, `A ${LABEL_TIPO_LINHA[travadaQueSai.tipo as TipoLinha].toLowerCase()} de ${reais(Number(travadaQueSai.valor))} não pode sair do plano: ${travadaDe(travadaQueSai)}`, 409);
 
     const recusa = await recusaPlanoJaFaturado(tx, {
-      orcamentoId: obra.orcamentoId, vigente: valorFechado === null ? null : valorFechado + obra.aditivos.reduce((s, a) => s + Number(a.valor), 0),
+      projetoId, orcamentoId: obra.orcamentoId, vigente: valorFechado === null ? null : valorFechado + obra.aditivos.reduce((s, a) => s + Number(a.valor), 0),
       antes: obra.parcelas.reduce((s, l) => s + Number(l.valor), 0), depois: d.linhas.reduce((s, l) => s + l.valor, 0),
       planoMudou: obra.planoRecebimento !== d.plano, mede: planoMede(d.plano),
     });

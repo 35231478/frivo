@@ -3,7 +3,8 @@
  *  - a obra já lançou contas: o "A faturar" desconta o que ela lançou, e o Faturar do orçamento, o da OS gerada e o
  *    Faturar o mês recusam; a obra que mede cobra desde o plano, mesmo sem conta;
  *  - o orçamento já faturado: o plano da obra só lança o que falta faturar;
- *  - obra inativa, conta cancelada e obra sem plano não mudam nada.
+ *  - conta cancelada e obra sem plano não mudam nada; a obra inativa ou cancelada com conta viva continua cobrando;
+ *  - cancelar o orçamento, gerar contrato dele e a fatura única do cliente também conhecem a obra.
  *
  *   PG_TESTE_URL=postgresql://… npx vitest run tests/unit/obra-que-cobra-pg
  */
@@ -102,12 +103,12 @@ describe.skipIf(!URL_PG)("O orçamento que virou obra (PostgreSQL real)", () => 
     expect(await contasVivas()).toBe(10000);
   });
 
-  it("a obra lançou uma parte: o A faturar mostra só o resto; a obra inativa ou a conta cancelada não descontam", async () => {
+  it("a obra lançou uma parte: o A faturar mostra só o resto; a conta cancelada não desconta", async () => {
     await plano("ENTRADA_PARCELAS", [["2027-01-10", 4000]]);
     expect(await aFaturar()).toEqual({ valor: 6000, quantidade: 1 });
+    // Inativar a obra não tira a conta dela do Contas a Receber: o valor não pode contar duas vezes
     await prisma.projeto.update({ where: { id: obra }, data: { ativo: false } });
-    expect(await aFaturar()).toEqual({ valor: 10000, quantidade: 1 });
-    await prisma.projeto.update({ where: { id: obra }, data: { ativo: true } });
+    expect(await aFaturar()).toEqual({ valor: 6000, quantidade: 1 });
     await prisma.contaReceber.updateMany({ where: { projetoId: obra }, data: { status: "CANCELADO" } });
     expect(await aFaturar()).toEqual({ valor: 10000, quantidade: 1 });
   });
@@ -162,5 +163,66 @@ describe.skipIf(!URL_PG)("O orçamento que virou obra (PostgreSQL real)", () => 
     expect((await mudar("2027-03-10", 10000)).status).toBe(200);
     expect((await mudar("2027-03-10", 5000)).status).toBe(200);
     expect((await mudar("2027-03-10", 6000)).status).toBe(409);
+  });
+
+  it("a obra anterior, inativa, deixou contas: a nova obra do mesmo orçamento só lança o que falta", async () => {
+    await plano("ENTRADA_PARCELAS", [["2027-01-10", 10000]]);
+    await prisma.projeto.update({ where: { id: obra }, data: { ativo: false } });
+    obra = (await prisma.projeto.create({ data: { empresaId: "e1", numero: `OBR-${n}B`, titulo: "Sede", clienteId: "c1", criadoPorId: "uA", situacao: "APROVADO", valorFechado: 10000, orcamentoId: orc } })).id;
+    const r = await plano("ENTRADA_PARCELAS", [["2027-01-10", 10000]]);
+    expect(r.status).toBe(409);
+    expect(semNbsp(r.json.erro)).toBe(`O orçamento ORC-${n} já foi faturado em R$ 10.000,00 (contas da obra OBR-${n}). Cancele essas contas para cobrar pela obra.`);
+    await prisma.contaReceber.updateMany({ data: { status: "CANCELADO" } });
+    expect((await plano("ENTRADA_PARCELAS", [["2027-01-10", 10000]])).status).toBe(200);
+  });
+
+  it("o orçamento que a obra cobra não é cancelado, e o contrato gerado dele não nasce com a mensalidade", async () => {
+    const mensalidade = async () => (await (await import("@/lib/contratos/do-orcamento-server")).orcamentoParaContrato("e1", orc, null)).valorMensal;
+    expect(await mensalidade()).toBe(10000);
+    await prisma.ordemServico.update({ where: { id: os }, data: { orcamentoOrigemId: null } });
+    await plano("ENTRADA_PARCELAS", [["2027-01-10", 4000]]);
+    expect(await mensalidade()).toBeNull();
+    const r = await chamar("orcamentos/[id]", "DELETE", orc);
+    expect(r.status).toBe(409);
+    expect(r.json.erro).toBe(`Este orçamento é cobrado pela obra OBR-${n}. Cancele a obra e as contas dela antes de cancelar o orçamento.`);
+    await prisma.contaReceber.updateMany({ data: { status: "CANCELADO" } });
+    expect((await chamar("orcamentos/[id]", "DELETE", orc)).status).toBe(200);
+  });
+
+  it("cancelar e inativar a obra avisam das contas em aberto, que continuam no Financeiro", async () => {
+    expect((await chamar("projetos/[id]/situacao", "GET", obra)).json).toEqual({ contas: 0 });
+    await plano("ENTRADA_PARCELAS", [["2027-01-10", 4000], ["2027-02-10", 6000]]);
+    expect((await chamar("projetos/[id]/situacao", "GET", obra)).json).toEqual({ contas: 2 });
+    expect((await chamar("projetos/[id]/impacto", "GET", obra)).json.avisos).toContain("2 contas a receber em aberto continuam no Financeiro. Cancele as contas lá se não vai cobrar.");
+    expect((await chamar("projetos/[id]/situacao", "POST", obra, { situacao: "CANCELADO", motivo: "Cliente desistiu" })).status).toBe(200);
+    expect(await contasVivas()).toBe(10000);
+  });
+
+  it("a fatura única do cliente leva só o orçamento que ninguém mais cobra", async () => {
+    const { montarFatura } = await import("@/lib/faturamento/medicao-contrato-server");
+    const cliente = await prisma.cliente.update({ where: { id: "c1" }, data: { tipoFaturamento: "FATURA_UNICA", agrupaAdicionais: true } });
+    const contrato = await prisma.contrato.create({ data: { empresaId: "e1", numero: `CT-${n}`, clienteId: "c1", tipo: "MANUTENCAO_PREVENTIVA", valorMensal: 500, diaVencimento: 10, dataInicio: new Date("2026-01-01"), status: "ATIVO", faturamentoAdicionais: "CONSOLIDADO" } });
+    const linhas = async () => {
+      const { partesBR } = await import("@/lib/fuso");
+      const p = partesBR(new Date());
+      return (await montarFatura({ empresaId: "e1", cliente, contratos: [contrato], ano: p.ano, mes: p.mes + 1 } as any)).itens.map((i: any) => i.valorTotal);
+    };
+    // A OS fora do contrato: entra o orçamento
+    expect(await linhas()).toEqual([500, 10000]);
+    // A OS do contrato já entra com os mesmos serviços: o orçamento não repete
+    await prisma.ordemServico.update({ where: { id: os }, data: { contratoId: contrato.id } });
+    expect(await linhas()).toEqual([500, 10000]);
+    await prisma.ordemServico.update({ where: { id: os }, data: { contratoId: null } });
+    // A proposta de contrato assinada é cobrada pelo contrato
+    await prisma.orcamento.update({ where: { id: orc }, data: { tipo: "PROPOSTA_CONTRATO" } });
+    expect(await linhas()).toEqual([500]);
+    await prisma.orcamento.update({ where: { id: orc }, data: { tipo: "COMUM" } });
+    await plano("ENTRADA_PARCELAS", [["2027-01-10", 4000]]);
+    expect(await linhas()).toEqual([500]);
+    // Nem pela OS do contrato que veio desse orçamento
+    await prisma.ordemServico.update({ where: { id: os }, data: { contratoId: contrato.id } });
+    expect(await linhas()).toEqual([500]);
+    await prisma.ordemServico.deleteMany({});
+    await prisma.contrato.deleteMany({});
   });
 });

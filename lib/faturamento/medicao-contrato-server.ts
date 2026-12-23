@@ -19,6 +19,7 @@ import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { materiaisConferidosDoContrato, travarMateriais } from "@/lib/contratos/materiais-campo-server";
 import { linhaDoMaterial } from "@/lib/contratos/materiais-campo";
+import { OBRA_QUE_COBRA } from "@/lib/projetos/obra-que-cobra-server";
 import { agrupaAdicionaisNaFatura } from "@/lib/faturamento/agrupa-adicionais";
 import { rotuloDaOs } from "@/lib/os/aceite";
 import { hojeDiaCivil, inicioDiaBR, partesBR } from "@/lib/fuso";
@@ -290,8 +291,12 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
     const ossDoMes = osLidas ? selecao!.osIds.map((id) => pre!.os.get(id)!)
       .filter((os) => os.contratoId === ct.id && !!os.dataConclusao && os.dataConclusao >= inicioMes && os.dataConclusao <= fimMes)
       .sort((a, b) => a.dataConclusao!.getTime() - b.dataConclusao!.getTime()) : await prisma.ordemServico.findMany({
-      // Lote 8: a OS de garantia fica fora da medição por serviço (a mensalidade não muda)
-      where: { empresaId, contratoId: ct.id, status: "CONCLUIDA", emGarantia: false, dataConclusao: { gte: inicioMes, lte: fimMes } },
+      // Lote 8: a OS de garantia fica fora da medição por serviço (a mensalidade não muda); a do orçamento que virou
+      // obra também: quem cobra é a obra
+      where: {
+        empresaId, contratoId: ct.id, status: "CONCLUIDA", emGarantia: false, dataConclusao: { gte: inicioMes, lte: fimMes },
+        NOT: { orcamentoOrigem: { is: { projetos: { some: OBRA_QUE_COBRA } } } },
+      },
       select: { id: true, numero: true },
       orderBy: { dataConclusao: "asc" },
     });
@@ -327,12 +332,18 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
   if (!selecao && faturaUnica && agrupaAdicionaisNaFatura(o.contratos, cliente)) {
     const orcamentos = await prisma.orcamento.findMany({
       where: {
-        empresaId, clienteId: cliente.id, status: "APROVADO",
+        // A proposta de contrato é cobrada pelo contrato, e o orçamento que virou obra, pela obra
+        empresaId, clienteId: cliente.id, status: "APROVADO", tipo: "COMUM", projetos: { none: OBRA_QUE_COBRA },
         // Medição CANCELADA não prende o orçamento: ele volta ao gerar-mes (F4)
         medicaoItens: { none: { medicao: { status: { not: "CANCELADA" } } } },
       },
     });
+    // A OS gerada dele que entrou acima, pelo contrato, já leva os mesmos serviços
+    const nestaFatura = new Set((await prisma.ordemServico.findMany({
+      where: { id: { in: itens.flatMap((i) => (i.ordemServicoId ? [i.ordemServicoId] : [])) }, orcamentoOrigemId: { not: null } }, select: { orcamentoOrigemId: true },
+    })).map((o) => o.orcamentoOrigemId));
     for (const orc of orcamentos) {
+      if (nestaFatura.has(orc.id)) continue;
       // a OS gerada deste orçamento já foi faturada (itens copiados): não cobra de novo
       if (await orcamentoJaFaturado(orc.id)) continue;
       const valor = Number(orc.totalGeral);

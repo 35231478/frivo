@@ -5,7 +5,8 @@
  *  - o "A faturar" desconta o que a obra já lançou (previsto, em aberto ou recebido): sem isso o mesmo dinheiro contava
  *    no A receber e de novo no A faturar;
  *  - o Faturar do orçamento, o da OS gerada dele e o Faturar o mês recusam, com o número da obra.
- * Só a obra ativa conta, e a conta cancelada ou excluída não vale.
+ * A conta cancelada ou excluída não vale. A obra inativa ou cancelada com conta viva continua contando: a conta dela segue
+ * no Contas a Receber até alguém cancelar.
  *
  * O caminho contrário também: o orçamento aprovado já costuma nascer faturado (Configurações › Orçamentos). O plano de
  * recebimento da obra dele só lança o que ainda falta faturar (recusaPlanoJaFaturado).
@@ -23,7 +24,7 @@ const CONTA_DA_OBRA = { status: { not: "CANCELADO" }, excluidaEm: null, lancamen
 
 /** O where da obra que já cobra (para as consultas que saem do orçamento: `projetos: { some: OBRA_QUE_COBRA }`) */
 export const OBRA_QUE_COBRA = {
-  ativo: true, OR: [{ planoRecebimento: { in: ["MEDICAO", "MISTO"] }, situacao: { not: "CANCELADO" } }, { contasReceber: { some: CONTA_DA_OBRA } }],
+  OR: [{ ativo: true, planoRecebimento: { in: ["MEDICAO", "MISTO"] }, situacao: { not: "CANCELADO" } }, { contasReceber: { some: CONTA_DA_OBRA } }],
 } satisfies Prisma.ProjetoWhereInput;
 
 export interface ObraQueCobra { id: string; numero: string; cobrado: number }
@@ -48,10 +49,12 @@ export async function obrasQueCobram(empresaId: string, orcamentoIds: readonly s
 }
 
 /**
- * Por que o plano da obra não pode ser gravado: o orçamento dela já tem fatura e o plano novo passaria do valor da obra.
+ * Por que o plano da obra não pode ser gravado: o orçamento dela já tem fatura, ou contas de outra obra (a anterior, que
+ * foi inativada), e o plano novo passaria do valor da obra.
  * Diminuir ou acertar datas de um plano que já existe continua livre. null = pode.
  */
 export async function recusaPlanoJaFaturado(db: Db, p: {
+  projetoId: string;
   orcamentoId: string | null;
   /** Valor fechado + aditivos aprovados; null = a obra sem valor (vale o total do orçamento) */
   vigente: number | null;
@@ -60,12 +63,17 @@ export async function recusaPlanoJaFaturado(db: Db, p: {
   if (!p.orcamentoId || (!p.planoMudou && p.depois <= p.antes + 0.005)) return null;
   const orc = await db.orcamento.findUnique({ where: { id: p.orcamentoId }, select: { codigo: true, totalGeral: true } });
   if (!orc) return null;
-  const { faturado, faturas, outra } = await faturamentoDaOrigem(db, { orcamentoId: p.orcamentoId }, Number(orc.totalGeral));
+  const { faturado: nasFaturas, faturas, outra } = await faturamentoDaOrigem(db, { orcamentoId: p.orcamentoId }, Number(orc.totalGeral));
+  const deOutraObra = await db.contaReceber.findMany({
+    where: { ...CONTA_DA_OBRA, projeto: { orcamentoId: p.orcamentoId, id: { not: p.projetoId } } }, orderBy: { numero: "asc" }, select: { valor: true, projeto: { select: { numero: true } } },
+  });
+  const faturado = round2(nasFaturas + deOutraObra.reduce((s, c) => s + Number(c.valor), 0));
   if (faturado <= 0) return null;
   const falta = round2(Math.max(0, (p.vigente ?? Number(orc.totalGeral)) - faturado));
   // Medição sem nada a faturar: cada medição aprovada viraria uma segunda cobrança
   if (p.depois <= falta + 0.005 && !(p.mede && falta <= 0)) return null;
-  const numeros = [...faturas.map((f) => f.numero), ...(outra ? [outra.numero] : [])].join(", ");
+  const obras = [...new Set(deOutraObra.map((c) => `contas da obra ${c.projeto!.numero}`))];
+  const numeros = [...faturas.map((f) => f.numero), ...(outra ? [outra.numero] : []), ...obras].join(", ");
   const inicio = `O orçamento ${orc.codigo} já foi faturado em ${formatarMoeda(faturado)} (${numeros}).`;
-  return falta > 0 ? `${inicio} O plano da obra pode lançar até ${formatarMoeda(falta)}.` : `${inicio} Cancele a fatura para cobrar pela obra.`;
+  return falta > 0 ? `${inicio} O plano da obra pode lançar até ${formatarMoeda(falta)}.` : `${inicio} Cancele ${nasFaturas > 0 ? "a fatura" : "essas contas"} para cobrar pela obra.`;
 }
