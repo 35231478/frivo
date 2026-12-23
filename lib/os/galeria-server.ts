@@ -3,6 +3,8 @@
  * rota de cada origem): leve para abrir junto com a OS. A empresa SEMPRE vem da sessão de quem chama.
  */
 import { prisma } from "@/lib/prisma";
+import { variosLocais } from "@/lib/listagem/em-lotes";
+import { comparaNatural } from "@/lib/utils";
 import { fotoNoRelatorio } from "@/lib/relatorio-os/fotos";
 import { apresentarEquipamento, SELECT_EQUIP_EXECUCAO, STATUS_BLOQUEADOS } from "@/lib/execucao/dados";
 import {
@@ -26,7 +28,11 @@ export async function equipamentosDaOs(empresaId: string, osId: string): Promise
   ]);
   const lista = [...vinculos.map((v) => v.equipamento), ...(os?.equipamento ? [os.equipamento] : [])];
   const vistos = new Set<string>();
-  return lista.filter((e) => (vistos.has(e.id) ? false : (vistos.add(e.id), true))).map(paraGaleria);
+  const unicos = lista.filter((e) => (vistos.has(e.id) ? false : (vistos.add(e.id), true)));
+  if (!variosLocais(unicos.map((e) => e.unidade?.nome))) return unicos.map(paraGaleria);
+  // OS em várias lojas: uma loja depois da outra, e cada equipamento diz a loja
+  return unicos.map((e) => ({ ...paraGaleria(e), unidade: e.unidade?.nome ?? null }))
+    .sort((a, b) => comparaNatural(a.unidade, b.unidade) || comparaNatural(a.titulo, b.titulo));
 }
 
 function paraGaleria(e: Parameters<typeof apresentarEquipamento>[0]): EquipamentoGaleria {

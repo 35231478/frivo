@@ -73,7 +73,8 @@ describe("DOC-03: as fotos carregam na impressão", () => {
   });
 
   it("o AutoPrint e o relatório interno da OS usam o mesmo carregamento", () => {
-    expect(ler("components/orcamento/auto-print.tsx")).toContain("carregarTodasAsFotos()");
+    expect(ler("components/orcamento/auto-print.tsx")).toContain("useImprimirComFotos()");
+    expect(ler("components/relatorio/barra-relatorio-os.tsx")).toContain("useImprimirComFotos()");
     expect(ler("app/(impressao)/ordens/[id]/relatorio/page.tsx")).toContain("<FotosNaImpressao />");
   });
 

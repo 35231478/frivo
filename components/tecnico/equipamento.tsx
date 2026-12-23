@@ -27,7 +27,7 @@ import {
 } from "@/lib/tecnico/situacao-equipamento";
 import { ConteudoProximo, FIM_SOBRE_O_RODAPE, ICONE_BARRA, ITEM_MENU_OS, LISTA_MENU_OS, PartesDoEquipamento, RODAPE_SOBRE_A_BARRA, useMedirRodape } from "@/components/tecnico/os-moldura";
 import { ROTULO_PROXIMO_EQUIPAMENTO, ROTULO_VOLTAR_PARA_ATIVIDADE } from "@/lib/tecnico/conferir-conclusao";
-import { destinoDoProximo, linhaDoEquipamento, ordemNoApp, textoDaLinha, textoPosicao } from "@/lib/tecnico/equipamento-na-lista";
+import { destinoDoProximo, linhaDoEquipamento, ordemNoApp, temVariosLocais, textoDaLinha, textoPosicao } from "@/lib/tecnico/equipamento-na-lista";
 import { etapaDasFotos, etapaInicial, etapasDoTipo, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
 import { antesDepoisAutomatico, perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { GruposAntesDepois } from "@/components/tecnico/fotos-antes-depois";
@@ -262,7 +262,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   // App de campo, item 1 (OS-4479, 19/12): dentro do equipamento, o botão nunca conclui a atividade. Sem próximo, ele
   // diz "Voltar para a atividade"; o Concluir atividade só existe na tela da atividade, com o resumo dos equipamentos
   // A18: a identidade do equipamento, a mesma da linha da lista (a sala em letra grande; o bloco, o tipo e a marca)
-  const linha = linhaDoEquipamento(e.equipamento);
+  const linha = linhaDoEquipamento(e.equipamento, { comLocal: temVariosLocais(x.equipamentos) });
   const pular = (id: string) => irPara({ ver: "os", a: atividadeId, e: id }, true);
 
   // T1: UMA conta do que falta (o topo "N de M", o banner e o "Faltam N" do rodapé dizem o mesmo número)

@@ -71,7 +71,7 @@ import { acaoPrincipalDaOs, faixaDaOs, rotuloConferir, type AcaoOs } from "@/lib
 import { origemDaConclusao } from "@/lib/tecnico/somente-leitura";
 import { AcoesDaBarraOs, FaixaDaOs, FIM_SOBRE_O_RODAPE, MenuOs, RodapeOs, TopoOs } from "@/components/tecnico/os-moldura";
 import { AtividadeConcluida } from "@/components/tecnico/atividade-concluida";
-import { destinoDoProximo, ordemNoApp, rotuloCurtoEquipamento } from "@/lib/tecnico/equipamento-na-lista";
+import { destinoDoProximo, ordemNoApp, rotuloCurtoEquipamento, temVariosLocais } from "@/lib/tecnico/equipamento-na-lista";
 import { OrcamentoNaConclusao, escolhaInicial, orcamentoDaConclusao } from "@/components/tecnico/precisa-orcamento";
 import type { PrecisaOrcamento } from "@/lib/tecnico/precisa-orcamento";
 import { guardarDesmarcouOrcamento } from "@/lib/tecnico/orcamento-situacao";
@@ -382,7 +382,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
             ADM · 2 de 6", a mesma conta do contador da aba); a sala como título, a linha curta embaixo ("Split 9.000 ·
             Consul · QR-1522") e o chip do estado à direita (components/tecnico/cartao-equipamento, um jeito só) */}
         {visiveis.length > 0 && (
-          <ListaPorBloco itens={visiveis} feitos={(itens) => contarAndamento(itens).completos}>
+          <ListaPorBloco itens={visiveis} feitos={(itens) => contarAndamento(itens).completos} comLocal={temVariosLocais(x.equipamentos)}
+            atual={proximo} aberta={!previa && !!busca.trim()}>
             {(e) => {
               const s = situacao(e);
               // COM-2B: a comissão dele no equipamento feito e completo (aguardando envio até o servidor confirmar)
