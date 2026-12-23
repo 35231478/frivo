@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ListTree } from "lucide-react";
+import { ListTree } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
-import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { URL_CENTROS } from "@/lib/financeiro/centros-analise";
 import {
   AJUDA_LANCAMENTOS_CENTROS, ROTULO_TIPO_LANCAMENTO, SEM_CATEGORIA, SEM_CENTRO, SUB_LANCAMENTOS_CENTROS, TIPOS_LANCAMENTO, TITULO_LANCAMENTOS_CENTROS,
@@ -16,6 +15,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { Paginacao } from "@/components/listagem/listagem-ui";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 
 /** A troca entre o resumo da Análise por centros de custo e a lista dos lançamentos (o período e o centro ficam) */
 export function VisoesCentros({ visao, navegar }: { visao: "resumo" | "lancamentos"; navegar: (m: Record<string, string | null>) => void }) {
@@ -50,7 +50,6 @@ const th = "font-semibold px-3 py-2 border-l border-surface-border whitespace-no
 export function CentrosLancamentosView(p: CentrosLancamentosViewProps) {
   const router = useRouter();
   const sp = useSearchParams();
-  const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
   const per = { mes: p.periodo.mes, de: p.periodo.de, ate: p.periodo.ate, periodo: p.periodo.tipo === "mes" || p.periodo.tipo === "intervalo" ? null : p.periodo.tipo, ref: p.periodo.ref ?? null };
   const params = { ...per, centro: p.filtros.centro?.id ?? null, categoria: p.filtros.categoria?.id ?? null, tipo: p.filtros.tipo };
   const navegar = (m: Record<string, string | null>, manterPagina = false) => {
@@ -65,20 +64,11 @@ export function CentrosLancamentosView(p: CentrosLancamentosViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-centros-lancamentos>
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><ListTree className="w-5 h-5 text-ink-muted" /></div>
-          <div>
-            <h1 className="page-title">{TITULO_LANCAMENTOS_CENTROS}</h1>
-            <p className="text-sm text-ink-muted">{SUB_LANCAMENTOS_CENTROS}</p>
-          </div>
-        </div>
-        <Link href={URL_RELATORIOS} className={botao} data-voltar-relatorios><ArrowLeft className="w-4 h-4" /> Relatórios</Link>
-      </div>
+      <CabecalhoRelatorio id="lancamentos-centros" icone={<ListTree className="w-5 h-5 text-ink-muted" />} titulo={TITULO_LANCAMENTOS_CENTROS} sub={SUB_LANCAMENTOS_CENTROS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-centros>
         <VisoesCentros visao="lancamentos" navegar={navegar} />
-        <BarraPeriodo periodo={p.periodo} navegar={navegar} rotulo="Competência" dica="As contas pela competência, como a DRE." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo="Competência" dica="As contas pela competência, como a DRE." />
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           Centro de custo
           <select className={cn(select, "w-52 max-w-full")} value={p.filtros.centro?.id ?? ""} onChange={(e) => navegar({ centro: e.target.value || null, categoria: null })} data-filtro-centro>

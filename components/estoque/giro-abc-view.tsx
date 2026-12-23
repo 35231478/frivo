@@ -38,10 +38,10 @@ export function GiroAbcView(p: GiroAbcViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-giro-abc>
-      <CabecalhoRelatorio icone={<RefreshCw className="w-5 h-5 text-ink-muted" />} titulo={TITULO_GIRO} sub={SUB_GIRO} />
+      <CabecalhoRelatorio id="giro-abc" icone={<RefreshCw className="w-5 h-5 text-ink-muted" />} titulo={TITULO_GIRO} sub={SUB_GIRO} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-giro>
-        <BarraPeriodo periodo={p.periodo} navegar={(m) => navegar({ ...m, classe: p.classe })} permitirTodos dica="Pela data de cada movimento do estoque. O estoque médio e a cobertura contam até hoje." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={(m) => navegar({ ...m, classe: p.classe })} permitirTodos dica="Pela data de cada movimento do estoque. O estoque médio e a cobertura contam até hoje." />
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           Classe
           <select className="h-9 w-44 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink" value={p.classe ?? ""} onChange={(e) => navegar({ classe: e.target.value || null })} data-filtro-classe>

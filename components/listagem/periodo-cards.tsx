@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { AtualizarRelatorio } from "@/components/relatorios/periodo-ano";
 import { Dica } from "@/components/ui/dica";
 import { InputData } from "@/components/ui/input-data";
 import { cn, formatarMoeda } from "@/lib/utils";
@@ -17,7 +18,7 @@ export type { PeriodoTela } from "@/lib/periodo";
  * Todo o período · Período personalizado) e as setas andam uma unidade do atalho escolhido. Tudo na
  * URL via `navegar` (compartilhável; o "voltar" do navegador funciona). O mês atual não vai para a URL.
  */
-export function BarraPeriodo({ periodo, navegar, permitirTodos, somenteMes, dica, className, rotulo = "Período" }: {
+export function BarraPeriodo({ periodo, navegar, permitirTodos, somenteMes, dica, className, rotulo = "Período", atualizar }: {
   periodo: PeriodoTela; navegar: Navegar;
   /** Mostra "Todo o período" (ex.: Contas a Receber — busca de uma conta antiga) */
   permitirTodos?: boolean;
@@ -28,6 +29,8 @@ export function BarraPeriodo({ periodo, navegar, permitirTodos, somenteMes, dica
   className?: string;
   /** O rótulo em cima (o que a data é nesta tela: "Vencimento", "Criação"…) */
   rotulo?: string;
+  /** Relatório: o ícone Atualizar ao lado do período */
+  atualizar?: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
   const [personalizado, setPersonalizado] = useState(false); // o efeito abaixo abre os campos quando o período já é um intervalo
@@ -123,6 +126,7 @@ export function BarraPeriodo({ periodo, navegar, permitirTodos, somenteMes, dica
         )}
       </div>
       {dica && <Dica texto={dica} rotulo="Período" />}
+      {atualizar && <AtualizarRelatorio />}
       </div>
     </div>
   );

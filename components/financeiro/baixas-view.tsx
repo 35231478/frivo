@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, HandCoins } from "lucide-react";
+import { HandCoins } from "lucide-react";
 import { PaginacaoRelatorio } from "@/components/relatorios/paginacao-relatorio";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
-import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import {
   AJUDA_BAIXAS, LADOS_BAIXAS, ROTULO_LADO_BAIXAS, SUB_BAIXAS, TITULO_BAIXAS, colunasBaixas, dataBaixa, hrefBaixas, nomeDaPessoa, rotuloForma,
   type BaixaAnalise, type ColunaBaixas, type ContaBaixas, type LadoBaixas, type ValoresBaixas,
@@ -15,7 +14,7 @@ import type { PeriodoTela } from "@/lib/periodo";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { Dica } from "@/components/ui/dica";
-import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
+import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 
 export interface BaixasViewProps {
   periodo: PeriodoTela;
@@ -43,7 +42,6 @@ export function BaixasView(p: BaixasViewProps) {
   const router = useRouter();
   const sp = useSearchParams();
   const cols = colunasBaixas(p.lado);
-  const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
   const params = {
     lado: p.lado, conta: p.conta,
     mes: p.periodo.mes, de: p.periodo.de, ate: p.periodo.ate, periodo: p.periodo.tipo === "mes" || p.periodo.tipo === "intervalo" ? null : p.periodo.tipo, ref: p.periodo.ref ?? null,
@@ -75,21 +73,10 @@ export function BaixasView(p: BaixasViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-baixas={p.lado}>
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><HandCoins className="w-5 h-5 text-ink-muted" /></div>
-          <div>
-            <TituloComEstrela id="baixas" nome={TITULO_BAIXAS}>
-              <h1 className="page-title">{TITULO_BAIXAS}</h1>
-            </TituloComEstrela>
-            <p className="text-sm text-ink-muted">{SUB_BAIXAS}</p>
-          </div>
-        </div>
-        <Link href={URL_RELATORIOS} className={botao} data-voltar-relatorios><ArrowLeft className="w-4 h-4" /> Relatórios</Link>
-      </div>
+      <CabecalhoRelatorio id="baixas" icone={<HandCoins className="w-5 h-5 text-ink-muted" />} titulo={TITULO_BAIXAS} sub={SUB_BAIXAS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-baixas>
-        <BarraPeriodo periodo={p.periodo} navegar={navegar} rotulo="Data da baixa" dica="O dia em que o dinheiro entrou ou saiu (o recebimento ou o pagamento informado). Estornos não entram." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo="Data da baixa" dica="O dia em que o dinheiro entrou ou saiu (o recebimento ou o pagamento informado). Estornos não entram." />
         {p.lados.length > 1 && (
           <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-alt border border-surface-border h-9" role="group" aria-label="Recebimentos ou pagamentos" data-lado-baixas>
             {LADOS_BAIXAS.filter((l) => p.lados.includes(l)).map((l) => (

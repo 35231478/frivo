@@ -51,10 +51,10 @@ export function RelacaoVendasView(p: RelacaoVendasViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-relacao-vendas>
-      <CabecalhoRelatorio icone={<ReceiptText className="w-5 h-5 text-ink-muted" />} titulo={TITULO_RELACAO_VENDAS} sub={SUB_RELACAO_VENDAS} />
+      <CabecalhoRelatorio id="vendas-relacao" icone={<ReceiptText className="w-5 h-5 text-ink-muted" />} titulo={TITULO_RELACAO_VENDAS} sub={SUB_RELACAO_VENDAS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-relacao-vendas>
-        <BarraPeriodo periodo={p.periodo} navegar={(m) => filtrar(m)} permitirTodos rotulo="Competência" dica="Pela competência da venda, como na DRE." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={(m) => filtrar(m)} permitirTodos rotulo="Competência" dica="Pela competência da venda, como na DRE." />
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           Vendedor
           <select className={cn(selectCls, "w-52")} value={p.vendedor ?? ""} onChange={(e) => filtrar({ vendedor: e.target.value || null })} data-filtro-vendedor>

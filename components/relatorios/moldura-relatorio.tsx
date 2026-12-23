@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft, ChevronsDownUp, ChevronsUpDown, Maximize2, Minimize2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CAMADA } from "@/lib/ui/camadas";
-import { abrirCamada, fecharCamada, noTopo, prenderFoco } from "@/components/ui/camadas";
+import { useTelaCheia } from "@/components/relatorios/usar-tela-cheia";
 import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 import { AcessarOutroRelatorio } from "@/components/relatorios/acessar-outro";
@@ -13,29 +13,6 @@ import { ChipLista } from "@/components/financeiro/relacao-contas-view";
 import { rotuloDoChip, type OpcaoChip } from "@/lib/financeiro/relacao-contas";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import type { FormatoTabela } from "@/lib/relatorios/tabela";
-
-/**
- * A tela cheia do relatório: uma camada da página, e não a do navegador (no iPhone ela só existe para vídeo, e no
- * computador a gaveta e os menus ficariam atrás dela). O Esc e o voltar do aparelho saem.
- */
-function useTelaCheia() {
-  const quadro = useRef<HTMLElement>(null);
-  const [cheia, setCheia] = useState(false);
-  const alternar = useCallback(() => setCheia((v) => !v), []);
-  useEffect(() => {
-    if (!cheia) return;
-    const sair = () => setCheia(false);
-    const id = abrirCamada({ fechar: sair });
-    const tecla = (e: KeyboardEvent) => {
-      if (!noTopo(id)) return;
-      if (e.key === "Escape" && !e.defaultPrevented) sair();
-      else prenderFoco(e, quadro.current);
-    };
-    window.addEventListener("keydown", tecla);
-    return () => { window.removeEventListener("keydown", tecla); fecharCamada(id); };
-  }, [cheia]);
-  return { quadro, cheia, alternar };
-}
 
 export interface MolduraRelatorioProps {
   /** O id no catálogo (lib/financeiro/relatorios): a estrela e o "Acessar outro relatório" */
@@ -83,7 +60,8 @@ export const TOTAL_PRESO = { "data-total-preso": "" } as const;
  * tabela que rola por dentro.
  */
 export function MolduraRelatorio({ id, titulo, grupo, sub, exportar, niveis, acoes, pilulas, grafico, carregando, children }: MolduraRelatorioProps) {
-  const { quadro, cheia, alternar } = useTelaCheia();
+  const quadro = useRef<HTMLElement>(null);
+  const { cheia, alternar } = useTelaCheia(() => quadro.current);
   const icone = "p-2 rounded-lg text-primary-700 hover:bg-surface-alt disabled:opacity-40 disabled:pointer-events-none";
   return (
     <section ref={quadro} className={cn("card flex flex-col", cheia && cn("fixed inset-0 !m-0 rounded-none border-0 bg-white pt-[var(--area-segura-topo)] pb-[var(--area-segura-baixo)]", CAMADA.painelPagina))}

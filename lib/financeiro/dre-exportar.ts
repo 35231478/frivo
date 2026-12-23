@@ -1,22 +1,24 @@
 /** O Exportar da DRE Gerencial e da Visão de caixa (lib/relatorios/tabela): a tabela e os filtros da tela. Regras PURAS. */
 import type { BaseDre, LinhaEstruturaDre } from "@/lib/financeiro/dre";
-import { PILULAS_DRE, ROTULO_PERIODICIDADE, TITULO_PILULA_DRE, type ColunaPeriodo, type ParamsDre, type PilulaDre } from "@/lib/financeiro/dre-filtros";
-import { ROTULO_FILTRO_PERIODO, type OpcaoChip } from "@/lib/financeiro/relacao-contas";
+import { ROTULO_PERIODICIDADE, TITULO_COLUNA_DRE, TITULO_PILULA_DRE, type ColunaDre, type ColunaPeriodo, type OpcoesFiltroDre, type ParamsDre, type PilulaDre } from "@/lib/financeiro/dre-filtros";
+import { ROTULO_FILTRO_PERIODO } from "@/lib/financeiro/relacao-contas";
 import type { LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 
 export const TITULO_DRE: Record<BaseDre, string> = { competencia: "DRE Gerencial", caixa: "Visão de caixa" };
 
-/** "Período: 2026, mensal", a data que vale e cada pílula com escolha, pelo nome */
-export function filtrosDaDreEmTexto(base: BaseDre, p: ParamsDre, opcoes: Record<PilulaDre, OpcaoChip[]>): string[] {
-  const nomes = (k: PilulaDre) => p[k]!.map((v) => opcoes[k].find((o) => o.valor === v)?.rotulo ?? v).join(", ");
+const TITULO_FILTRO: Record<PilulaDre | ColunaDre, string> = { ...TITULO_PILULA_DRE, ...TITULO_COLUNA_DRE, meses: "Só os períodos" };
+
+/** "Período: 2026, mensal", a data que vale e cada pílula ou engrenagem com escolha, pelo nome */
+export function filtrosDaDreEmTexto(base: BaseDre, p: ParamsDre, opcoes: OpcoesFiltroDre): string[] {
+  const nomes = (k: PilulaDre | ColunaDre) => p[k]!.map((v) => opcoes[k].find((o) => o.valor === v)?.rotulo ?? v).join(", ");
   return [
     `Período: ${p.ano}, ${ROTULO_PERIODICIDADE[p.periodicidade].toLowerCase()}`,
     `Filtrar período por: ${ROTULO_FILTRO_PERIODO[p.por]}`,
-    ...PILULAS_DRE.filter((k) => p[k]?.length).map((k) => `${TITULO_PILULA_DRE[k]}: ${nomes(k)}`),
+    ...(Object.keys(TITULO_FILTRO) as (PilulaDre | ColunaDre)[]).filter((k) => p[k]?.length).map((k) => `${TITULO_FILTRO[k]}: ${nomes(k)}`),
   ];
 }
 
-export function tabelaDoRelatorioDre(r: { base: BaseDre; params: ParamsDre; colunas: ColunaPeriodo[]; linhas: LinhaEstruturaDre[]; quantidade: number; opcoes: Record<PilulaDre, OpcaoChip[]> }): RelatorioTabela {
+export function tabelaDoRelatorioDre(r: { base: BaseDre; params: ParamsDre; colunas: ColunaPeriodo[]; linhas: LinhaEstruturaDre[]; quantidade: number; opcoes: OpcoesFiltroDre }): RelatorioTabela {
   const linhas: LinhaTabela[] = [];
   for (const l of r.linhas) {
     if (l.tipo === "resultado") { linhas.push({ celulas: [l.rotulo, ...l.valores], estilo: "total" }); continue; }

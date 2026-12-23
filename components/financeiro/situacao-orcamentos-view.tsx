@@ -42,10 +42,10 @@ export function SituacaoOrcamentosView(p: SituacaoOrcamentosViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-situacao-orcamentos>
-      <CabecalhoRelatorio icone={<ClipboardCheck className="w-5 h-5 text-ink-muted" />} titulo={TITULO_SITUACAO_ORCAMENTOS} sub={SUB_SITUACAO_ORCAMENTOS} />
+      <CabecalhoRelatorio id="situacao-orcamentos" icone={<ClipboardCheck className="w-5 h-5 text-ink-muted" />} titulo={TITULO_SITUACAO_ORCAMENTOS} sub={SUB_SITUACAO_ORCAMENTOS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-situacao-orcamentos>
-        <BarraPeriodo periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Criação" dica="Pela data em que o orçamento foi criado." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Criação" dica="Pela data em que o orçamento foi criado." />
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           Etapa
           <select value={p.etapa ?? ""} onChange={(e) => navegar({ etapa: e.target.value || null })} data-filtro-etapa

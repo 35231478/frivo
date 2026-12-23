@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, PieChart } from "lucide-react";
+import { PieChart } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { serieGrafico } from "@/lib/ui/tokens";
 import { LADOS_ANALISE, ROTULO_LADO, hrefCategoriaNoExtrato, type ItemCategoria, type LadoAnalise } from "@/lib/financeiro/analise-categorias";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { SeletorContas } from "@/components/financeiro/seletor-contas";
+import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 
 export interface AnaliseCategoriasViewProps {
   periodo: PeriodoTela;
@@ -22,8 +23,6 @@ export interface AnaliseCategoriasViewProps {
   contas: { id: string; nome: string }[];
   escolhidas: string[];
   contasParam: string;
-  /** Voltar ao diário do mesmo mês e contas */
-  hrefVoltar: string;
 }
 
 /**
@@ -45,16 +44,10 @@ export function AnaliseCategoriasView(p: AnaliseCategoriasViewProps) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <Link href={p.hrefVoltar} className="p-2 bg-surface-alt rounded-lg text-ink-muted hover:text-ink" aria-label="Voltar ao fluxo de caixa" data-voltar-fluxo><ArrowLeft className="w-5 h-5" /></Link>
-          <h1 className="page-title">Análise por categorias</h1>
-        </div>
-        <ExportarRelatorio href={exportar} />
-      </div>
+      <CabecalhoRelatorio id="analise-categorias" icone={<PieChart className="w-5 h-5 text-ink-muted" />} titulo="Análise por categorias" acoes={<ExportarRelatorio href={exportar} />} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-analise>
-        <BarraPeriodo periodo={p.periodo} navegar={navegar} />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} />
         <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />
         <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-alt border border-surface-border sm:ml-auto" role="group" aria-label="Previsto ou realizado" data-lado-analise>
           {LADOS_ANALISE.map((l) => (

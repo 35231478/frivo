@@ -1,5 +1,7 @@
 "use client";
 
+import { useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, RotateCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +27,13 @@ export function BotaoAtualizar({ atualizar, carregando }: { atualizar: () => voi
       <RotateCw className={cn("w-4 h-4", carregando && "animate-spin")} />
     </button>
   );
+}
+
+/** O Atualizar das telas que o servidor monta: pede a página de novo, com os mesmos filtros */
+export function AtualizarRelatorio() {
+  const router = useRouter();
+  const [carregando, comecar] = useTransition();
+  return <BotaoAtualizar carregando={carregando} atualizar={() => comecar(() => router.refresh())} />;
 }
 
 /** Uma escolha da barra do relatório, com o rótulo em cima; trocar já recarrega */

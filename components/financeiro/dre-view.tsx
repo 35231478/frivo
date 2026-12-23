@@ -1,26 +1,24 @@
 "use client";
 
 import { Fragment, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronRight, FolderTree, ListTree } from "lucide-react";
+import { ChevronDown, ChevronRight, Settings2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { analiseHorizontal, analiseVertical, type BaseDre, type LinhaEstruturaDre, type ValoresDre } from "@/lib/financeiro/dre";
 import {
-  PERIODICIDADES, PILULAS_DRE, ROTULO_PERIODICIDADE, TITULO_PILULA_DRE, hrefCelulaDre, hrefDreFiltrada, hrefExportarDre,
-  type ColunaPeriodo, type ParamsDre, type PilulaDre,
+  PERIODICIDADES, PILULAS_DRE, ROTULO_PERIODICIDADE, TITULO_COLUNA_DRE, TITULO_PILULA_DRE, hrefCelulaDre, hrefDreFiltrada, hrefExportarDre,
+  type ColunaDre, type ColunaPeriodo, type OpcoesFiltroDre, type ParamsDre,
 } from "@/lib/financeiro/dre-filtros";
 import { TITULO_DRE } from "@/lib/financeiro/dre-exportar";
-import { ROTULO_FILTRO_PERIODO, type FiltroPeriodo, type OpcaoChip } from "@/lib/financeiro/relacao-contas";
+import { TITULO_CONFIGURAR, URL_CONFIGURAR } from "@/lib/financeiro/dre-config";
+import { ROTULO_FILTRO_PERIODO, type FiltroPeriodo } from "@/lib/financeiro/relacao-contas";
+import { EngrenagemNivel } from "@/components/financeiro/relacao-contas-view";
 import { CABECALHO_PRESO, MolduraRelatorio, PRIMEIRA_PRESA, PilulaRelatorio, TOTAL_PRESO } from "@/components/relatorios/moldura-relatorio";
 import { AnoComSetas, BotaoAtualizar, EscolhaRelatorio } from "@/components/relatorios/periodo-ano";
 import { GavetaLancamentosDoValor, ValorClicavel } from "@/components/relatorios/lancamentos-valor";
 import { Dica } from "@/components/ui/dica";
-import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
-import { TITULO_LINHAS_DRE } from "@/lib/financeiro/linhas-dre";
-import { LinhasDreModal } from "@/components/financeiro/linhas-dre-modal";
-import { TITULO_GRUPOS_DRE, type GrupoDreProprio } from "@/lib/financeiro/grupos-dre";
-import { GruposDreModal } from "@/components/financeiro/grupos-dre-modal";
 
 export interface DreViewProps {
   base: BaseDre;
@@ -30,9 +28,9 @@ export interface DreViewProps {
   linhas: LinhaEstruturaDre[];
   receitaBruta: ValoresDre;
   quantidade: number;
-  opcoes: Record<PilulaDre, OpcaoChip[]>;
-  /** DRE configurável: o plano para a tela Linhas da DRE (só para quem edita o plano de categorias) */
-  configurar?: { categorias: CategoriaFinanceiraOpcao[]; gruposDre: GrupoDreProprio[] } | null;
+  opcoes: OpcoesFiltroDre;
+  /** Quem edita o plano de categorias abre Configurar DRE */
+  configurar?: boolean;
 }
 
 /** O que cada data mostra, numa linha */
@@ -42,12 +40,12 @@ const SUB: Record<FiltroPeriodo, string> = {
   baixa: "O resultado pelo que entrou e saiu das contas, na data da baixa.",
 };
 const AJUDA_SECOES =
-  "A seção de cada valor vem da linha escolhida em Linhas da DRE (na categoria ou no grupo). Sem escolha, vem do código do grupo no plano (3.01, 4.01…). Categoria sem grupo entra em Outras receitas ou Outras despesas não operacionais. A categoria num grupo de Grupos da DRE aparece nele, na linha do grupo.";
+  "A linha de cada valor é a escolhida em Configurar, na categoria ou no grupo. Sem escolha, vem do código do grupo no plano (3.01, 4.01…). Categoria sem grupo entra em Outras receitas ou Outras despesas não operacionais.";
 
 const pct = (v: number | null) => (v === null ? "—" : `${v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
 const POR: readonly FiltroPeriodo[] = ["competencia", "vencimento", "baixa"];
 /** A coluna `b` é o período logo depois da `a` (só os períodos com movimento aparecem) */
-const seguidas = (a: ColunaPeriodo | undefined, b: ColunaPeriodo) => !!a && new Date(`${a.ate}T00:00:00Z`).getTime() + 86_400_000 === new Date(`${b.de}T00:00:00Z`).getTime();
+const seguidas = (a: ColunaPeriodo, b: ColunaPeriodo) => new Date(`${a.ate}T00:00:00Z`).getTime() + 86_400_000 === new Date(`${b.de}T00:00:00Z`).getTime();
 
 /**
  * DRE Gerencial e Visão de caixa (lib/financeiro/dre.ts): o ano, a data e a periodicidade em cima; as pílulas de filtro; a
@@ -60,8 +58,6 @@ export function DreView(p: DreViewProps) {
   const [ah, setAh] = useState(false);
   const [fechados, setFechados] = useState<Set<string>>(new Set());
   const [celula, setCelula] = useState<string | null>(null);
-  const [linhasDre, setLinhasDre] = useState(false);
-  const [gruposDre, setGruposDre] = useState(false);
   const ir = (m: Partial<ParamsDre>) => iniciar(() => router.push(hrefDreFiltrada(p.base, { ...p.params, ...m })));
   const alternar = (k: string) => setFechados((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
 
@@ -71,6 +67,8 @@ export function DreView(p: DreViewProps) {
   const n = p.colunas.length;
   const colunas = [...p.colunas.map((c, i) => ({ i, rotulo: c.rotulo, periodo: c.de })), { i: n, rotulo: `Total ${p.params.ano}`, periodo: "total" }];
 
+  /** A coluna do período anterior: a da esquerda ou, do mais novo ao mais antigo, a da direita */
+  const antes = (i: number) => p.colunas.findIndex((c) => seguidas(c, p.colunas[i]));
   const celulas = (valores: ValoresDre, id: string, rotulo: string, destaque?: boolean) => colunas.map((c) => (
     <Fragment key={`${id}-${c.i}`}>
       <td className={cn("px-3 py-1.5 text-right tabular-nums whitespace-nowrap border-l border-surface-border", destaque && valores[c.i] < 0 && "text-atrasado", c.i === n && "bg-surface-alt")} {...(c.i === n && TOTAL_PRESO)}
@@ -80,7 +78,7 @@ export function DreView(p: DreViewProps) {
       {av && <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-xs text-ink-muted" data-av>{pct(analiseVertical(valores[c.i], p.receitaBruta[c.i]))}</td>}
       {ah && (
         <td className="px-2 py-1.5 text-right tabular-nums whitespace-nowrap text-xs text-ink-muted" data-ah>
-          {c.i < n && seguidas(p.colunas[c.i - 1], p.colunas[c.i]) ? pct(analiseHorizontal(valores[c.i], valores[c.i - 1])) : "—"}
+          {c.i < n && antes(c.i) >= 0 ? pct(analiseHorizontal(valores[c.i], valores[antes(c.i)])) : "—"}
         </td>
       )}
     </Fragment>
@@ -94,7 +92,18 @@ export function DreView(p: DreViewProps) {
       </button>
     );
   };
-  const botao = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium border border-surface-border bg-white text-ink-muted hover:bg-surface-alt";
+  /** A engrenagem do título: a ordem e a lista de valores, como na Relação de contas */
+  const engrenagem = (k: ColunaDre, textos: readonly [string, string] | null, ordem: "az" | "za", aoOrdenar: (o: "az" | "za") => Partial<ParamsDre>) => {
+    const marcados = p.params[k];
+    return (
+      <span className="inline-flex items-center gap-0.5 whitespace-nowrap" data-titulo-coluna={k}>
+        {TITULO_COLUNA_DRE[k]}
+        <EngrenagemNivel nivel={k} titulo={TITULO_COLUNA_DRE[k]} opcoes={p.opcoes[k]} ordem={ordem} textoOrdem={textos}
+          ocultos={marcados ? p.opcoes[k].map((o) => o.valor).filter((v) => !marcados.includes(v)) : []}
+          aoAplicar={(r) => ir({ [k]: r.ocultos.length ? p.opcoes[k].map((o) => o.valor).filter((v) => !r.ocultos.includes(v)) : null, ...aoOrdenar(r.ordem) })} />
+      </span>
+    );
+  };
 
   return (
     <div className="space-y-3" data-relatorio-dre={p.base}>
@@ -102,7 +111,7 @@ export function DreView(p: DreViewProps) {
         <EscolhaRelatorio rotulo="Filtrar período por" dado="por" valor={p.params.por} travado={p.base === "caixa"} aoEscolher={(por) => ir({ por })}
           opcoes={POR.map((valor) => ({ valor, rotulo: ROTULO_FILTRO_PERIODO[valor] }))} />
         <AnoComSetas ano={p.params.ano} ir={(ano) => ir({ ano })} />
-        <EscolhaRelatorio rotulo="Periodicidade" dado="periodicidade" valor={p.params.periodicidade} aoEscolher={(periodicidade) => ir({ periodicidade })}
+        <EscolhaRelatorio rotulo="Periodicidade" dado="periodicidade" valor={p.params.periodicidade} aoEscolher={(periodicidade) => ir({ periodicidade, meses: null })}
           opcoes={PERIODICIDADES.map((valor) => ({ valor, rotulo: ROTULO_PERIODICIDADE[valor] }))} />
         <BotaoAtualizar atualizar={() => iniciar(() => router.refresh())} carregando={carregando} />
         <label className="inline-flex items-center gap-2 text-sm text-ink h-9">
@@ -112,25 +121,29 @@ export function DreView(p: DreViewProps) {
           <input type="checkbox" checked={ah} onChange={(e) => setAh(e.target.checked)} data-analise-horizontal /> Análise horizontal
         </label>
       </div>
-      {p.configurar && <LinhasDreModal aberto={linhasDre} onFechar={() => setLinhasDre(false)} categorias={p.configurar.categorias} gruposDre={p.configurar.gruposDre} />}
-      {p.configurar && <GruposDreModal aberto={gruposDre} onFechar={() => setGruposDre(false)} categorias={p.configurar.categorias} grupos={p.configurar.gruposDre} />}
 
       <MolduraRelatorio id={p.base === "competencia" ? "dre" : "visao-de-caixa"} titulo={TITULO_DRE[p.base]} grupo={p.base === "competencia" ? "DRE" : "Fluxo de caixa"} carregando={carregando}
         sub={<span className="inline-flex items-center gap-1.5" data-legenda-dre>{SUB[p.params.por]} <Dica rotulo="De onde vem cada seção" texto={AJUDA_SECOES} /></span>}
         exportar={(formato) => hrefExportarDre(p.base, p.params, formato)}
         niveis={{ tudoAberto, alternar: () => setFechados(tudoAberto ? new Set(queAbrem) : new Set()), vazio: !queAbrem.length }}
         acoes={p.configurar && (
-          <>
-            <button type="button" onClick={() => setLinhasDre(true)} className={botao} data-abrir-linhas-dre><ListTree className="w-4 h-4" /> {TITULO_LINHAS_DRE}</button>
-            <button type="button" onClick={() => setGruposDre(true)} className={botao} data-abrir-grupos-dre><FolderTree className="w-4 h-4" /> {TITULO_GRUPOS_DRE}</button>
-          </>
+          <Link prefetch={false} href={URL_CONFIGURAR[p.base]} data-configurar-relatorio
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium border border-surface-border bg-white text-ink-muted hover:bg-surface-alt">
+            <Settings2 className="w-4 h-4" /> {TITULO_CONFIGURAR[p.base]}
+          </Link>
         )}
         pilulas={PILULAS_DRE.map((k) => <PilulaRelatorio key={k} id={k} titulo={TITULO_PILULA_DRE[k]} opcoes={p.opcoes[k]} marcados={p.params[k]} aoMudar={(v) => ir({ [k]: v })} />)}>
         {p.quantidade === 0 && <p className="sticky left-0 px-4 py-3 text-sm text-ink-muted" data-dre-vazia>Nenhum lançamento em {p.params.ano} com estes filtros.</p>}
         <table className="min-w-full text-sm" data-tabela-dre>
           <thead className={CABECALHO_PRESO}>
             <tr>
-              <th className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 max-sm:!min-w-40 sm:min-w-[260px]">Descrição</th>
+              <th className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 max-sm:!min-w-40 sm:min-w-[260px]">
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {engrenagem("linhas", null, "az", () => ({}))}
+                  {engrenagem("categorias", ["De A a Z", "Do maior ao menor valor"], p.params.ordemCategoria === "valor" ? "za" : "az", (o) => ({ ordemCategoria: o === "za" ? "valor" : "az" }))}
+                  {engrenagem("meses", ["Do mais antigo ao mais novo", "Do mais novo ao mais antigo"], p.params.ordemMes ?? "az", (ordemMes) => ({ ordemMes }))}
+                </span>
+              </th>
               {colunas.map((c) => (
                 <Fragment key={c.i}>
                   <th className={cn("text-right px-3 py-2 border-l border-surface-border whitespace-nowrap", c.i === n && "bg-surface-alt")} {...(c.i === n && TOTAL_PRESO)} data-coluna-periodo={c.periodo}>{c.rotulo}</th>

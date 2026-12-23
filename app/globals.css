@@ -632,6 +632,22 @@ html:has(.app-tecnico-rolagem) body {
   [data-lados="3"] [data-total-preso="previsto"] { right: 15rem; }
 }
 
+/* O quadro do relatório com o topo comum (components/relatorios/cabecalho-relatorio.tsx): cada tabela rola dentro do
+   cartão dela, com os títulos das colunas presos no alto; na tela cheia, o quadro inteiro cobre a página. */
+@media screen {
+  :has(> [data-cabecalho-relatorio]) :is(.overflow-x-auto, [data-rolagem-relatorio]):has(> table) { max-height: 72dvh; overflow-y: auto; }
+  :has(> [data-cabecalho-relatorio]) :is(.overflow-x-auto, [data-rolagem-relatorio]) > table > thead { @apply bg-surface-alt; position: sticky; top: 0; z-index: 20; }
+  :has(> [data-cabecalho-relatorio="tela-cheia"]) {
+    @apply bg-white; position: fixed; inset: 0; z-index: 50; margin: 0 !important; overflow: auto; overscroll-behavior: contain;
+    padding: calc(1rem + var(--area-segura-topo)) 1rem calc(1rem + var(--area-segura-baixo));
+  }
+  :has(> [data-cabecalho-relatorio="tela-cheia"]) :is(.overflow-x-auto, [data-rolagem-relatorio]):has(> table) { max-height: 88dvh; }
+}
+/* No celular, a tabela de vários meses já traz a Tela cheia dela (quadro-relatorio.tsx): um botão só */
+@media (max-width: 1023px) {
+  :has(> [data-cabecalho-relatorio]):has([data-barra-quadro]) > [data-cabecalho-relatorio] [data-tela-cheia] { display: none; }
+}
+
 /* A ⓘ (components/ui/dica.tsx): alvo de toque de 44 px em volta do ícone, só na tela de toque. Com mouse os 13 px a
    mais não servem e, perto da borda direita de uma faixa ou tabela, faziam a área rolar para o lado. */
 @media (pointer: coarse) { .alvo-dica::before { inset: -13px; } }

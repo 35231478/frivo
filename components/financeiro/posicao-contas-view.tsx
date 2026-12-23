@@ -53,10 +53,10 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-posicao={p.lado}>
-      <CabecalhoRelatorio icone={<Users className="w-5 h-5 text-ink-muted" />} titulo={TITULO_POSICAO} sub={SUB_POSICAO} />
+      <CabecalhoRelatorio id="posicao-contas" icone={<Users className="w-5 h-5 text-ink-muted" />} titulo={TITULO_POSICAO} sub={SUB_POSICAO} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-posicao>
-        <BarraPeriodo periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Vencimento" dica="Pela data de vencimento das contas." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Vencimento" dica="Pela data de vencimento das contas." />
         {p.lados.length > 1 && (
           <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-alt border border-surface-border h-9" role="group" aria-label="Clientes ou fornecedores" data-lado-posicao>
             {LADOS_POSICAO.filter((l) => p.lados.includes(l)).map((l) => (

@@ -45,10 +45,10 @@ export function SituacaoContratosView(p: SituacaoContratosViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-situacao-contratos>
-      <CabecalhoRelatorio icone={<FileCheck2 className="w-5 h-5 text-ink-muted" />} titulo={TITULO_SITUACAO_CONTRATOS} sub={SUB_SITUACAO_CONTRATOS} />
+      <CabecalhoRelatorio id="situacao-contratos" icone={<FileCheck2 className="w-5 h-5 text-ink-muted" />} titulo={TITULO_SITUACAO_CONTRATOS} sub={SUB_SITUACAO_CONTRATOS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-situacao-contratos>
-        <BarraPeriodo periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Vencimento" dica="Pela data de vencimento das cobranças." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Vencimento" dica="Pela data de vencimento das cobranças." />
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           Situação
           <select value={p.situacao ?? ""} onChange={(e) => navegar({ situacao: e.target.value || null })} data-filtro-situacao

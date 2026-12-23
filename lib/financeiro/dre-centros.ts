@@ -13,7 +13,7 @@
  *   (as duas leem a mesma fonte: dre-centros-server › dividirPelosRateios).
  */
 import {
-  montarDreColunas, type CategoriaDre, type LinhaEstruturaDre, type MovimentoDre, type ResultadoDre, type SecaoDre, type ValoresDre,
+  montarDreColunas, LINHA_FORA, type CategoriaDre, type ItemEstruturaDre, type LinhaEstruturaDre, type MovimentoDre, type ResultadoDre, type SecaoDre, type ValoresDre,
 } from "@/lib/financeiro/dre";
 import { distribuirRateio, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { reajustarValores } from "@/lib/financeiro/parcelas";
@@ -82,16 +82,20 @@ export interface DreCentros {
 
 const margem = (v: number, base: number) => (base > 0 ? Math.round((v / base) * 1000) / 10 : null);
 
-/** O resumo de uma coluna, tirado das linhas da DRE (os resultados e as seções de custos e despesas) */
+/**
+ * O resumo de uma coluna, tirado das linhas da DRE (os resultados e as seções de custos e despesas). O total que a empresa
+ * excluiu em Configurar DRE é a soma das linhas do sistema; o resultado líquido é sempre a soma de todas as linhas.
+ */
 export function resumoDaColuna(linhas: readonly LinhaEstruturaDre[], i: number): ResumoCentro {
-  const res = (r: ResultadoDre) => { const l = linhas.find((x) => x.tipo === "resultado" && x.resultado === r); return l && l.tipo === "resultado" ? l.valores[i] : 0; };
+  const res = (r: ResultadoDre) => { const l = linhas.find((x) => x.tipo === "resultado" && x.resultado === r); return l && l.tipo === "resultado" ? l.valores[i] : null; };
   const sec = (s: SecaoDre) => { const l = linhas.find((x) => x.tipo === "secao" && x.secao.secao === s); return l && l.tipo === "secao" ? l.secao.valores[i] : 0; };
-  const receitaLiquida = res("RECEITA_LIQUIDA");
-  const lucroBruto = res("LUCRO_BRUTO");
-  const resultadoLiquido = res("RESULTADO_LIQUIDO");
+  const soma = (...v: number[]) => Math.round(v.reduce((t, x) => t + x, 0) * 100) / 100;
+  const receitaLiquida = res("RECEITA_LIQUIDA") ?? soma(sec("RECEITA_BRUTA"), sec("DEDUCOES"));
+  const lucroBruto = res("LUCRO_BRUTO") ?? soma(receitaLiquida, sec("CUSTOS"));
+  const resultadoLiquido = soma(...linhas.flatMap((l) => (l.tipo === "secao" && l.secao.secao !== LINHA_FORA.id ? [l.secao.valores[i]] : [])));
   return {
     receitaBruta: sec("RECEITA_BRUTA"), receitaLiquida, custos: sec("CUSTOS"), lucroBruto,
-    despesasOperacionais: sec("DESPESAS_OPERACIONAIS"), resultadoOperacional: res("RESULTADO_OPERACIONAL"), resultadoLiquido,
+    despesasOperacionais: sec("DESPESAS_OPERACIONAIS"), resultadoOperacional: res("RESULTADO_OPERACIONAL") ?? soma(lucroBruto, sec("DESPESAS_OPERACIONAIS")), resultadoLiquido,
     margemBruta: margem(lucroBruto, receitaLiquida), margemLiquida: margem(resultadoLiquido, receitaLiquida),
   };
 }
@@ -100,7 +104,7 @@ export function resumoDaColuna(linhas: readonly LinhaEstruturaDre[], i: number):
  * A DRE por centro de custo dos movimentos do período (já divididos pelo rateio). `centros` são os da empresa (os
  * inativos também: a obra encerrada ainda tem o resultado dela); entram só os que têm valor.
  */
-export function montarDreCentros(p: { movimentos: readonly MovimentoDre[]; categorias: readonly CategoriaDre[]; centros: readonly ColunaCentro[] }): DreCentros {
+export function montarDreCentros(p: { movimentos: readonly MovimentoDre[]; categorias: readonly CategoriaDre[]; centros: readonly ColunaCentro[]; itens?: readonly ItemEstruturaDre[] }): DreCentros {
   const conhecidos = new Map(p.centros.map((c) => [c.id, c]));
   const usados = new Set<string>();
   let semCentro = false;
@@ -114,7 +118,7 @@ export function montarDreCentros(p: { movimentos: readonly MovimentoDre[]; categ
   ];
   const indice = new Map(colunas.map((c, i) => [c.id, i]));
   const dre = montarDreColunas({
-    colunas: colunas.length, movimentos: p.movimentos, categorias: p.categorias,
+    colunas: colunas.length, movimentos: p.movimentos, categorias: p.categorias, itens: p.itens,
     coluna: (m) => indice.get(m.centroCustoId && conhecidos.has(m.centroCustoId) ? m.centroCustoId : SEM_CENTRO_ID) ?? null,
   });
   return {

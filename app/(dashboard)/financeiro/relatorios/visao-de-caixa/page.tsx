@@ -5,7 +5,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { relatorioDreDaEmpresa } from "@/lib/financeiro/dre-relatorio-server";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import type { ParamsUrl } from "@/lib/listagem";
-import { podeConfigurarDre } from "@/lib/financeiro/linhas-dre-server";
+import { podeConfigurarDre } from "@/lib/financeiro/dre-config-server";
 import { DreView } from "@/components/financeiro/dre-view";
 
 export const metadata: Metadata = { title: "Visão de caixa" };
@@ -19,6 +19,6 @@ export default async function VisaoDeCaixaPage({ searchParams }: { searchParams:
   const session = await exigirModuloNaPagina("financeiro");
   const u = session.user;
   if (!pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)) redirect("/sem-permissao");
-  const { categorias, gruposDre, ...r } = await relatorioDreDaEmpresa(u.empresaId, "caixa", sp, { semFolha: semFolhaPara(u) });
-  return <DreView {...r} configurar={podeConfigurarDre(u) ? { categorias, gruposDre } : null} />;
+  const r = await relatorioDreDaEmpresa(u.empresaId, "caixa", sp, { semFolha: semFolhaPara(u) });
+  return <DreView {...r} configurar={podeConfigurarDre(u)} />;
 }

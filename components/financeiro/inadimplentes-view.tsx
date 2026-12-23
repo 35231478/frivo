@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, BarChart3, Bell, ChevronDown, ChevronRight, FileText, HandCoins, History, Mail, MessageCircle, Repeat, ScrollText, Search, Settings2, TrendingDown, X,
+  BarChart3, Bell, ChevronDown, ChevronRight, FileText, HandCoins, History, Mail, MessageCircle, Repeat, ScrollText, Search, Settings2, TrendingDown, UserX, X,
 } from "lucide-react";
 import { cn, formatarMoeda, whatsappLink } from "@/lib/utils";
 import { ROTULO_RELACAO_MENU, URL_RELATORIOS } from "@/lib/financeiro/relatorios";
@@ -27,7 +27,8 @@ import { toast } from "@/components/ui/avisos";
 import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { MarcarPerda, SEM_PERMISSAO_PERDAS } from "@/components/financeiro/conta-receber-acoes";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
-import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
+import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { AtualizarRelatorio } from "@/components/relatorios/periodo-ano";
 
 export interface InadimplentesViewProps {
   analise: AnaliseInadimplentes;
@@ -145,17 +146,9 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3 min-w-0">
-          <Link href={URL_RELATORIOS} className="p-2 bg-surface-alt rounded-lg text-ink-muted hover:text-ink" aria-label="Voltar aos relatórios" data-voltar-relatorios><ArrowLeft className="w-5 h-5" /></Link>
-          <div className="min-w-0">
-            <TituloComEstrela id="inadimplentes" nome={NOME_TELA}>
-              <h1 className="page-title">{NOME_TELA}</h1>
-            </TituloComEstrela>
-            <p className="text-sm text-ink-muted" data-posicao>Contas a receber vencidas em aberto em {dia(hoje)}, por cliente</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap" data-botoes-inadimplentes>
+      <CabecalhoRelatorio id="inadimplentes" icone={<UserX className="w-5 h-5 text-ink-muted" />} titulo={NOME_TELA}
+        sub={<span data-posicao>Contas a receber vencidas em aberto em {dia(hoje)}, por cliente</span>}
+        acoes={<><AtualizarRelatorio /><div className="flex items-center gap-2 flex-wrap" data-botoes-inadimplentes>
           {pode("financeiro", "fluxoCaixa") && <Link href="/financeiro/extrato" className={botao} data-abrir-extrato><ScrollText className="w-4 h-4" /> Extrato</Link>}
           <MenuAcoes rotulo="Relatórios" largura="min-w-64" dadosGatilho={{ "data-relatorios": "" }} classeGatilho={botao}
             gatilho={<><FileText className="w-4 h-4" /> Relatórios <ChevronDown className="w-3.5 h-3.5" /></>}>
@@ -168,8 +161,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
           </MenuAcoes>
           <ExportarRelatorio href={(formato) => hrefExportarInadimplentes({ aba, faixa, busca }, formato)} desabilitado={emResolvidas ? resolvidasNaTela.length === 0 : clientes.length === 0} />
           <button type="button" onClick={() => setCobrancas(true)} className={botao} data-configurar-cobrancas><Settings2 className="w-4 h-4" /> Configurar cobranças</button>
-        </div>
-      </div>
+          </div></>} />
       <GavetaCobrancas aberta={cobrancas} onFechar={() => setCobrancas(false)} />
 
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4" data-resumo-inadimplentes>

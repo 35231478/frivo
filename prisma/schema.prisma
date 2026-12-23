@@ -591,6 +591,7 @@ model Empresa {
   categoriasFinanceiras   CategoriaFinanceira[]
   /// Grupos próprios da DRE (DRE gerencial, lacunas do Conta Azul)
   gruposDre               DreGrupo[]
+  dreConfiguracoes        DreConfiguracao[]
   categoriasPadrao        CategoriaPadrao[]
   rateiosReceber          ContaReceberRateio[]
   recorrenciasReceber     ContaReceberRecorrencia[]
@@ -13007,6 +13008,24 @@ model DreGrupo {
 
   @@index([empresaId])
   @@map("dre_grupos")
+}
+
+/// Configurar DRE e Configurar Visão de caixa (lib/financeiro/dre-config.ts): uma configuração por empresa e base
+model DreConfiguracao {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  /// "competencia" (DRE) ou "caixa" (Visão de caixa)
+  base            String   @db.VarChar(20)
+  /// As linhas, os totais, os grupos próprios e o lugar das categorias (ConfigDre)
+  config          Json
+  atualizadoPorId String?  @map("atualizado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+  atualizadoEm    DateTime @default(now()) @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, base])
+  @@map("dre_configuracoes")
 }
 
 /// Acesso e contador, PR 5: o pacote mensal do contador (Configurações › Contador › Pacote mensal). Cada linha é um

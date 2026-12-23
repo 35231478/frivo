@@ -5,27 +5,22 @@
 import { prisma } from "@/lib/prisma";
 import { anoBR } from "@/lib/fuso";
 import { um, type ParamsUrl } from "@/lib/listagem";
-import { montarDreColunas, type BaseDre, type CategoriaDre, type LinhaEstruturaDre, type ValoresDre } from "@/lib/financeiro/dre";
+import { montarDreColunas, type BaseDre, type LinhaEstruturaDre, type ValoresDre } from "@/lib/financeiro/dre";
 import { lerAnoDre, movimentosDoAno } from "@/lib/financeiro/dre-server";
 import {
-  colunaDoDia, colunasDoAno, filtrarMovimentosDre, filtrosDreDaUrl, movimentosDaCelula, opcoesDaDre, periodicidadeDaUrl, porDaUrl,
-  type ColunaPeriodo, type ParamsDre, type PilulaDre,
+  colunaDoDia, colunasDoAno, filtrarMovimentosDre, filtrosDreDaUrl, movimentosDaCelula, opcoesDaDre, ordensDreDaUrl, periodicidadeDaUrl, porDaUrl,
+  type ColunaPeriodo, type OpcoesFiltroDre, type ParamsDre,
 } from "@/lib/financeiro/dre-filtros";
-import { hrefRelacaoContas, type OpcaoChip } from "@/lib/financeiro/relacao-contas";
+import { hrefRelacaoContas } from "@/lib/financeiro/relacao-contas";
 import type { MovimentoComOrigem } from "@/lib/financeiro/centros-lancamentos";
 import { categoriasDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
 import { dividirPelosRateios } from "@/lib/financeiro/dre-centros-server";
 import { contasPorVencimento } from "@/lib/financeiro/origem-contas-server";
-import { categoriasDeRetencao } from "@/lib/financeiro/relatorio-retencoes";
-import { categoriasDePerda } from "@/lib/financeiro/perdas-dre";
-import { categoriasDeEncargo } from "@/lib/financeiro/encargos-baixa";
-import { gruposDreDaEmpresa } from "@/lib/financeiro/grupos-dre-server";
-import { categoriasDosGruposDre, type GrupoDreProprio } from "@/lib/financeiro/grupos-dre";
+import { estruturaDaDre } from "@/lib/financeiro/dre-config-server";
 import { folhaOculta } from "@/lib/financeiro/sigilo-folha-server";
 import { juntarFolhaDosCentros } from "@/lib/financeiro/sigilo-folha";
 import { montarLancamentosDoValor, type LancamentosDoValor } from "@/lib/relatorios/lancamentos-valor";
 import { filtrosDaDreEmTexto } from "@/lib/financeiro/dre-exportar";
-import type { CategoriaFinanceiraOpcao } from "@/lib/financeiro/categoria";
 import type { Db } from "@/lib/financeiro/movimentos-server";
 
 export interface OpcoesDre {
@@ -40,30 +35,25 @@ export interface RelatorioDre {
   linhas: LinhaEstruturaDre[];
   receitaBruta: ValoresDre;
   quantidade: number;
-  opcoes: Record<PilulaDre, OpcaoChip[]>;
-  /** O plano da empresa e os grupos próprios (Linhas da DRE e Grupos da DRE) */
-  categorias: CategoriaFinanceiraOpcao[];
-  gruposDre: GrupoDreProprio[];
+  opcoes: OpcoesFiltroDre;
 }
 
 async function fonte(empresaId: string, base: BaseDre, sp: ParamsUrl, o: OpcoesDre, agora: Date, db: Db) {
   const params: ParamsDre = {
-    ano: lerAnoDre(um(sp.ano), anoBR(agora)), periodicidade: periodicidadeDaUrl(um(sp.periodicidade)), por: porDaUrl(base, um(sp.filtro)), ...filtrosDreDaUrl(sp),
+    ano: lerAnoDre(um(sp.ano), anoBR(agora)), periodicidade: periodicidadeDaUrl(um(sp.periodicidade)), por: porDaUrl(base, um(sp.filtro)), ...filtrosDreDaUrl(sp), ...ordensDreDaUrl(sp),
   };
   const { ano, por } = params;
-  const [doAno, plano, centros, gruposDre, folha] = await Promise.all([
+  const [doAno, estrutura, centros, folha] = await Promise.all([
     por === "vencimento"
       ? contasPorVencimento(empresaId, { de: `${ano}-01-01`, ate: `${ano}-12-31` }, db).then(async (itens) => (await dividirPelosRateios(empresaId, itens, db)).movimentos)
       : movimentosDoAno(empresaId, por === "baixa" ? "caixa" : "competencia", ano, agora, db),
-    categoriasDaEmpresa(empresaId, db),
+    categoriasDaEmpresa(empresaId, db).then((plano) => estruturaDaDre(empresaId, base, plano, db)),
     db.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
-    gruposDreDaEmpresa(empresaId, db),
     folhaOculta(empresaId, o.semFolha, db),
   ]);
   const movimentos = juntarFolhaPorColuna(doAno as MovimentoComOrigem[], folha, params);
-  // As retenções na fonte, as perdas e os encargos entram em grupos próprios
-  const categorias: (CategoriaDre & { id: string; nome: string })[] = [...plano, ...categoriasDosGruposDre(gruposDre), ...categoriasDeRetencao(), ...categoriasDePerda(), ...categoriasDeEncargo()];
-  return { params, plano, centros, gruposDre, categorias, movimentos, filtrados: filtrarMovimentosDre(movimentos, params, categorias) };
+  const { itens, categorias } = estrutura;
+  return { params, centros, itens, categorias, movimentos, filtrados: filtrarMovimentosDre(movimentos, params, categorias, itens) };
 }
 
 /** A folha somada dentro de cada coluna: somada no ano inteiro, cairia toda no último mês */
@@ -81,14 +71,25 @@ export async function relatorioDreDaEmpresa(empresaId: string, base: BaseDre, sp
   // Só os períodos com movimento, e o total no fim
   const comMovimento = new Set(f.filtrados.flatMap((m) => colunaDoDia(m.dia, ano, periodicidade) ?? []));
   const indices = todas.map((_, i) => i).filter((i) => comMovimento.has(i));
+  if (f.params.ordemMes === "za") indices.reverse();
   const posicao = new Map(indices.map((i, k) => [i, k]));
-  const dre = montarDreColunas({
-    colunas: indices.length, movimentos: f.filtrados, categorias: f.categorias,
+  const montar = (movimentos: MovimentoComOrigem[]) => montarDreColunas({
+    colunas: indices.length, movimentos, categorias: f.categorias, itens: f.itens,
     coluna: (m) => posicao.get(colunaDoDia(m.dia, ano, periodicidade) ?? -1) ?? null,
   });
+  const dre = montar(f.filtrados);
+  const { linhas, categorias } = f.params;
+  if (linhas || categorias) {
+    // A análise vertical continua sobre a receita bruta do período, mesmo com ela fora da tabela
+    dre.receitaBruta = montar(filtrarMovimentosDre(f.movimentos, { ...f.params, linhas: null, categorias: null }, f.categorias, f.itens)).receitaBruta;
+  }
+  if (linhas) dre.linhas = dre.linhas.filter((l) => l.tipo === "resultado" || linhas.includes(l.secao.secao));
+  if (f.params.ordemCategoria === "valor") {
+    for (const l of dre.linhas) if (l.tipo === "secao") for (const g of l.secao.grupos) g.categorias.sort((a, b) => Math.abs(b.valores.at(-1)!) - Math.abs(a.valores.at(-1)!));
+  }
   return {
     base, params: f.params, colunas: indices.map((i) => todas[i]), ...dre,
-    opcoes: opcoesDaDre(f.movimentos, f.categorias, f.centros), categorias: f.plano, gruposDre: f.gruposDre,
+    opcoes: opcoesDaDre(f.movimentos, f.categorias, f.centros, f.itens, f.params),
   };
 }
 
@@ -101,15 +102,15 @@ export async function lancamentosDaCelulaDre(
   const colunas = colunasDoAno(ano, periodicidade);
   const coluna = celula.periodo === "total" ? null : colunas.findIndex((c) => c.de === celula.periodo);
   if (coluna === -1) return null;
-  const dre = montarDreColunas({ colunas: 1, movimentos: f.filtrados, categorias: f.categorias, coluna: () => 0 });
+  const dre = montarDreColunas({ colunas: 1, movimentos: f.filtrados, categorias: f.categorias, itens: f.itens, coluna: () => 0 });
   const titulo = rotuloDaLinha(dre.linhas, celula.linha);
   if (!titulo) return null;
-  const movimentos = movimentosDaCelula(f.filtrados, f.categorias, { linha: celula.linha, coluna, ano, periodicidade });
+  const movimentos = movimentosDaCelula(f.filtrados, f.categorias, { linha: celula.linha, coluna, ano, periodicidade, itens: f.itens });
   const { linhas, total } = montarLancamentosDoValor(movimentos, { categorias: f.categorias, centros: f.centros });
   const dias = coluna === null ? { de: `${ano}-01-01`, ate: `${ano}-12-31` } : colunas[coluna];
   return {
     titulo, periodo: coluna === null ? `Total ${ano}` : colunas[coluna].rotulo, total, linhas,
-    filtros: filtrosDaDreEmTexto(base, f.params, opcoesDaDre(f.movimentos, f.categorias, f.centros)).slice(1),
+    filtros: filtrosDaDreEmTexto(base, f.params, opcoesDaDre(f.movimentos, f.categorias, f.centros, f.itens, f.params)).slice(1),
     links: linksDaCelula(base, f.params, dias),
   };
 }

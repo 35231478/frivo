@@ -1,12 +1,10 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Scale } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Scale } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
-import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import { analiseVertical, type LinhaEstruturaDre, type ValoresDre } from "@/lib/financeiro/dre";
 import {
   COLUNAS_RESUMO_CENTROS, SUB_DRE_CENTROS, TITULO_DRE_CENTROS, hrefDreCentros, type ColunaCentro, type ResumoCentro,
@@ -16,8 +14,8 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
 import { Dica } from "@/components/ui/dica";
-import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
+import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 
 export interface DreCentrosViewProps {
   periodo: PeriodoTela;
@@ -71,21 +69,10 @@ export function DreCentrosView(p: DreCentrosViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-dre-centros>
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><Scale className="w-5 h-5 text-ink-muted" /></div>
-          <div>
-            <TituloComEstrela id="dre-centro-custo" nome={TITULO_DRE_CENTROS}>
-              <h1 className="page-title">{TITULO_DRE_CENTROS}</h1>
-            </TituloComEstrela>
-            <p className="text-sm text-ink-muted">{SUB_DRE_CENTROS}</p>
-          </div>
-        </div>
-        <Link href={URL_RELATORIOS} className={botao} data-voltar-relatorios><ArrowLeft className="w-4 h-4" /> Relatórios</Link>
-      </div>
+      <CabecalhoRelatorio id="dre-centro-custo" icone={<Scale className="w-5 h-5 text-ink-muted" />} titulo={TITULO_DRE_CENTROS} sub={SUB_DRE_CENTROS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-dre-centros>
-        <BarraPeriodo periodo={p.periodo} navegar={navegar} rotulo="Competência" dica="Pela data de competência dos lançamentos, como a DRE." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo="Competência" dica="Pela data de competência dos lançamentos, como a DRE." />
         <label className="inline-flex items-center gap-2 text-sm text-ink h-9">
           <input type="checkbox" checked={av} onChange={(e) => setAv(e.target.checked)} data-analise-vertical /> Análise vertical
         </label>

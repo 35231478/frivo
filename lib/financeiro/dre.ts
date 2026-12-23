@@ -14,7 +14,8 @@ import { compararCodigo, rotuloGrupo } from "@/lib/financeiro/plano-categorias";
  * Categoria sem grupo (ou sem categoria) vai para Outras receitas / Outras despesas, pelo lado do lançamento.
  *
  * DRE configurável (Relatórios, item 3): a empresa pode escolher a linha de uma categoria ou de um grupo inteiro
- * (DRE › Linhas da DRE). Vale a da categoria; sem ela, a do grupo; sem as duas, o código do grupo, como acima.
+ * (Configurar DRE). Vale a da categoria; sem ela, a do grupo; sem as duas, o código do grupo, como acima. As linhas e os
+ * totais também são da empresa (lib/financeiro/dre-config): a lista `itens` diz quais existem, o nome e a ordem.
  */
 
 export type SecaoDre =
@@ -64,6 +65,42 @@ export const ESTRUTURA_DRE: readonly ({ secao: SecaoDre } | { resultado: Resulta
   { secao: "FORA" },
 ];
 
+/** Uma linha ou um total da DRE da empresa. As do sistema guardam o id fixo (RECEITA_BRUTA, LUCRO_BRUTO…), mesmo renomeadas */
+export interface ItemEstruturaDre { tipo: "linha" | "total"; id: string; nome: string }
+
+const semNumero = (rotulo: string) => rotulo.replace(/^\d{2}T?\s+/, "");
+/** As linhas e os totais do sistema, sem número no nome (o número sai da posição) */
+export const ESTRUTURA_PADRAO: readonly ItemEstruturaDre[] = ESTRUTURA_DRE.flatMap((x): ItemEstruturaDre[] =>
+  "resultado" in x ? [{ tipo: "total", id: x.resultado, nome: semNumero(ROTULO_RESULTADO_DRE[x.resultado]) }]
+    : x.secao === "FORA" ? [] : [{ tipo: "linha", id: x.secao, nome: semNumero(ROTULO_SECAO_DRE[x.secao]) }]);
+
+/** Fora do resultado: sempre a última, e só quando há valor */
+export const LINHA_FORA: ItemEstruturaDre = { tipo: "linha", id: "FORA", nome: ROTULO_SECAO_DRE.FORA };
+/** O valor que caía numa linha excluída: aparece antes do último total, para o resultado continuar fechando */
+export const LINHA_SOLTA: ItemEstruturaDre = { tipo: "linha", id: "NAO_CLASSIFICADOS", nome: "Não classificados" };
+
+/** O número de cada item: "01", "02"… nas linhas; "02T" no total, com o número da última linha de cima dele */
+export function numerosDosItens(itens: readonly ItemEstruturaDre[]): string[] {
+  let n = 0;
+  return itens.map((i) => (i.tipo === "linha" ? String(++n).padStart(2, "0") : `${String(n).padStart(2, "0")}T`));
+}
+
+/** A lista da empresa com o número de cada item e as duas linhas que só aparecem com valor: Não classificados e Fora */
+export function estruturaCompleta(itens: readonly ItemEstruturaDre[]): (ItemEstruturaDre & { numero: string | null })[] {
+  const numeros = numerosDosItens(itens);
+  const lista: (ItemEstruturaDre & { numero: string | null })[] = itens.map((i, k) => ({ ...i, numero: numeros[k] }));
+  const ultimoTotal = lista.map((i) => i.tipo).lastIndexOf("total");
+  lista.splice(ultimoTotal < 0 ? lista.length : ultimoTotal, 0, { ...LINHA_SOLTA, numero: null });
+  return [...lista, { ...LINHA_FORA, numero: null }];
+}
+
+/** As linhas que um total soma: as de cima dele (null = o id não é de um total) */
+export function linhasDoTotal(id: string, itens: readonly ItemEstruturaDre[] = ESTRUTURA_PADRAO): Set<string> | null {
+  const lista = estruturaCompleta(itens);
+  const i = lista.findIndex((x) => x.tipo === "total" && x.id === id);
+  return i < 0 ? null : new Set(lista.slice(0, i).flatMap((x) => (x.tipo === "linha" ? [x.id] : [])));
+}
+
 export function secaoDoGrupo(codigo: string | null | undefined, lado: "ENTRADA" | "SAIDA"): SecaoDre {
   const c = (codigo ?? "").trim();
   const [raiz, sub] = c.split(".");
@@ -101,6 +138,20 @@ export function secaoDaCategoria(
   return secaoDoGrupo(grupo?.codigo, lado);
 }
 
+/**
+ * A linha da empresa em que um valor entra: a mesma ordem de secaoDaCategoria, com as linhas criadas por ela. A linha
+ * excluída leva o valor para Não classificados.
+ */
+function linhaDaCategoria(
+  cat: Pick<CategoriaDre, "linhaDre"> | null | undefined, grupo: Pick<CategoriaDre, "linhaDre" | "codigo"> | null | undefined,
+  lado: "ENTRADA" | "SAIDA", itens: readonly ItemEstruturaDre[],
+): string {
+  const existe = (id: string) => id === LINHA_FORA.id || itens.some((i) => i.tipo === "linha" && i.id === id);
+  const escolhida = (v: string | null | undefined) => (v && (existe(v) || ehSecaoDre(v)) ? v : null);
+  const linha = escolhida(cat?.linhaDre) ?? escolhida(grupo?.linhaDre) ?? secaoDoGrupo(grupo?.codigo, lado);
+  return existe(linha) ? linha : LINHA_SOLTA.id;
+}
+
 /** Um valor do ano: receita positiva, despesa negativa ("AAAA-MM-DD") */
 export interface MovimentoDre {
   tipo: "ENTRADA" | "SAIDA";
@@ -122,7 +173,7 @@ export interface CategoriaDre {
   rotulo?: string;
   /** DRE gerencial: o grupo próprio da DRE em que a categoria aparece (vazio = o grupo do plano) */
   dreGrupoId?: string | null;
-  /** Só nos grupos próprios da DRE (lib/financeiro/grupos-dre › categoriasDosGruposDre): a posição na linha */
+  /** Só nos grupos próprios da DRE (lib/financeiro/dre-config › planoConfigurado): a posição na linha */
   ordemDre?: number;
 }
 
@@ -131,10 +182,11 @@ export type ValoresDre = number[];
 
 export interface NoDre { id: string; rotulo: string; valores: ValoresDre }
 export interface GrupoDre extends NoDre { categorias: NoDre[] }
-export interface SecaoDreMontada extends NoDre { secao: SecaoDre; grupos: GrupoDre[] }
+/** `secao`: o id da linha (o do sistema, o da linha criada pela empresa ou o de Não classificados) */
+export interface SecaoDreMontada extends NoDre { secao: string; grupos: GrupoDre[] }
 export type LinhaEstruturaDre =
   | { tipo: "secao"; secao: SecaoDreMontada }
-  | { tipo: "resultado"; resultado: ResultadoDre; id: string; rotulo: string; valores: ValoresDre };
+  | { tipo: "resultado"; resultado: string; id: string; rotulo: string; valores: ValoresDre };
 
 export interface Dre {
   ano: number;
@@ -164,28 +216,28 @@ export const SEM_CATEGORIA_DRE = "Sem categoria";
  * O rótulo do grupo na DRE: "02.1 Impostos sobre vendas" (o número da seção e a posição do grupo nela, no lugar do
  * código do plano). Fora do resultado, ou sem grupo, fica sem número; o grupo das retenções usa o rótulo próprio.
  */
-export function rotuloGrupoDre(secao: SecaoDre, posicao: number, grupo: CategoriaDre | null): string {
+export function rotuloGrupoDre(secao: string, posicao: number, grupo: CategoriaDre | null, numero: string | null = NUMERO_SECAO_DRE[secao as SecaoDre] ?? null): string {
   if (!grupo) return SEM_GRUPO_DRE;
   const nome = grupo.rotulo ?? grupo.nome;
-  const numero = NUMERO_SECAO_DRE[secao];
   return numero ? `${numero}.${posicao + 1} ${nome}` : rotuloGrupo({ codigo: grupo.codigo ?? null, nome: grupo.nome });
 }
 
 /** O id de cada linha da tabela: a seção, o grupo dentro dela e a categoria dentro do grupo */
-const idLinhaGrupo = (secao: SecaoDre, grupo: CategoriaDre | null) => `${secao}:${grupo?.id ?? "sem-grupo"}`;
-const idLinhaCategoria = (secao: SecaoDre, grupo: CategoriaDre | null, cat: CategoriaDre | null) => `${idLinhaGrupo(secao, grupo)}:${cat?.id ?? "sem-categoria"}`;
+const idLinhaGrupo = (secao: string, grupo: CategoriaDre | null) => `${secao}:${grupo?.id ?? "sem-grupo"}`;
+const idLinhaCategoria = (secao: string, grupo: CategoriaDre | null, cat: CategoriaDre | null) => `${idLinhaGrupo(secao, grupo)}:${cat?.id ?? "sem-categoria"}`;
 
 /**
  * Onde um valor entra: a seção, o grupo e a categoria, com o id de cada linha. Uma regra só para a tabela, as pílulas e
- * os lançamentos que formam o valor (lib/financeiro/dre-filtros). `porId`: as categorias e os grupos por id.
+ * os lançamentos que formam o valor (lib/financeiro/dre-filtros). `porId`: as categorias e os grupos por id; `itens`: as
+ * linhas e os totais da empresa (sem isso, os do sistema).
  */
-export function classificarMovimentoDre(m: Pick<MovimentoDre, "tipo" | "categoriaId">, porId: ReadonlyMap<string, CategoriaDre>) {
+export function classificarMovimentoDre(m: Pick<MovimentoDre, "tipo" | "categoriaId">, porId: ReadonlyMap<string, CategoriaDre>, itens: readonly ItemEstruturaDre[] = ESTRUTURA_PADRAO) {
   const cat = m.categoriaId ? porId.get(m.categoriaId) ?? null : null;
   // DRE gerencial: a categoria num grupo próprio da DRE aparece nele, na linha dele
   const grupoDre = cat?.dreGrupoId ? porId.get(idGrupoDre(cat.dreGrupoId)) ?? null : null;
-  const proprio = !!grupoDre && ehSecaoDre(grupoDre.linhaDre);
+  const proprio = !!grupoDre?.linhaDre && (ehSecaoDre(grupoDre.linhaDre) || itens.some((i) => i.tipo === "linha" && i.id === grupoDre.linhaDre));
   const grupo = proprio ? grupoDre : cat?.grupoId ? porId.get(cat.grupoId) ?? null : null;
-  const secao = proprio ? (grupoDre!.linhaDre as SecaoDre) : secaoDaCategoria(cat, grupo, m.tipo);
+  const secao = linhaDaCategoria(proprio ? null : cat, grupo, m.tipo, itens);
   return { cat, grupo, secao, idGrupo: idLinhaGrupo(secao, grupo), idCategoria: idLinhaCategoria(secao, grupo, cat) };
 }
 
@@ -198,17 +250,20 @@ export function montarDreColunas(p: {
   movimentos: readonly MovimentoDre[];
   categorias: readonly CategoriaDre[];
   coluna: (m: MovimentoDre) => number | null;
+  /** As linhas e os totais da empresa (lib/financeiro/dre-config); sem isso, os do sistema */
+  itens?: readonly ItemEstruturaDre[];
 }): Omit<Dre, "ano"> {
+  const itens = p.itens ?? ESTRUTURA_PADRAO;
   const n = p.colunas + 1;
   const zeros = (): number[] => Array.from({ length: n }, () => 0);
   const porId = new Map(p.categorias.map((c) => [c.id, c]));
   // secao → grupo → categoria → centavos[n]
-  const arvore = new Map<SecaoDre, Map<string, { grupo: CategoriaDre | null; cats: Map<string, { cat: CategoriaDre | null; v: number[] }> }>>();
+  const arvore = new Map<string, Map<string, { grupo: CategoriaDre | null; cats: Map<string, { cat: CategoriaDre | null; v: number[] }> }>>();
   let quantidade = 0;
   for (const m of p.movimentos) {
     const col = p.coluna(m);
     if (col === null || !(col >= 0 && col < p.colunas)) continue;
-    const { cat, grupo, secao } = classificarMovimentoDre(m, porId);
+    const { cat, grupo, secao } = classificarMovimentoDre(m, porId, itens);
     const centavos = Math.round(Number(m.valor) * 100) * (m.tipo === "ENTRADA" ? 1 : -1);
     if (!arvore.has(secao)) arvore.set(secao, new Map());
     const grupos = arvore.get(secao)!;
@@ -224,7 +279,7 @@ export function montarDreColunas(p: {
   }
 
   const somaCentavos = (listas: number[][]) => listas.reduce((t, l) => t.map((x, i) => x + l[i]), zeros());
-  const secaoMontada = (secao: SecaoDre): { montada: SecaoDreMontada; centavos: number[] } => {
+  const secaoMontada = ({ id: secao, nome, numero }: { id: string; nome: string; numero: string | null }): { montada: SecaoDreMontada; centavos: number[] } => {
     const grupos = [...(arvore.get(secao)?.values() ?? [])]
       .sort((a, b) => (!a.grupo ? 1 : !b.grupo ? -1 : compararGruposDre(a.grupo, b.grupo)))
       .map((g, k) => {
@@ -235,39 +290,38 @@ export function montarDreColunas(p: {
           centavos,
           grupo: {
             id: idLinhaGrupo(secao, g.grupo),
-            rotulo: rotuloGrupoDre(secao, k, g.grupo),
+            rotulo: rotuloGrupoDre(secao, k, g.grupo, numero),
             valores: reais(centavos),
             categorias: cats.map((c) => ({ id: idLinhaCategoria(secao, g.grupo, c.cat), rotulo: c.cat?.nome ?? SEM_CATEGORIA_DRE, valores: reais(c.v) })),
           } satisfies GrupoDre,
         };
       });
     const centavos = somaCentavos(grupos.map((g) => g.centavos));
-    return { centavos, montada: { id: secao, secao, rotulo: ROTULO_SECAO_DRE[secao], valores: reais(centavos), grupos: grupos.map((g) => g.grupo) } };
+    return { centavos, montada: { id: secao, secao, rotulo: numero ? `${numero} ${nome}` : nome, valores: reais(centavos), grupos: grupos.map((g) => g.grupo) } };
   };
 
   const linhas: LinhaEstruturaDre[] = [];
   let acumulado = zeros();
   let receitaBruta = zeros();
-  for (const item of ESTRUTURA_DRE) {
-    if ("secao" in item) {
-      const { montada, centavos } = secaoMontada(item.secao);
-      if (item.secao === "RECEITA_BRUTA") receitaBruta = centavos;
-      // Investimentos e financiamentos: só aparecem quando há valor, e não entram no resultado
-      if (item.secao === "FORA") { if (montada.grupos.length) linhas.push({ tipo: "secao", secao: montada }); continue; }
-      acumulado = acumulado.map((x, i) => x + centavos[i]);
-      linhas.push({ tipo: "secao", secao: montada });
+  for (const item of estruturaCompleta(itens)) {
+    if (item.tipo === "linha") {
+      const { montada, centavos } = secaoMontada(item);
+      if (item.id === "RECEITA_BRUTA") receitaBruta = centavos;
+      // Não classificados e Fora do resultado só aparecem quando há valor, e a de fora não entra no resultado
+      if (item.numero !== null || montada.grupos.length) linhas.push({ tipo: "secao", secao: montada });
+      if (item.id !== LINHA_FORA.id) acumulado = acumulado.map((x, i) => x + centavos[i]);
     } else {
-      linhas.push({ tipo: "resultado", resultado: item.resultado, id: item.resultado, rotulo: ROTULO_RESULTADO_DRE[item.resultado], valores: reais(acumulado) });
+      linhas.push({ tipo: "resultado", resultado: item.id, id: item.id, rotulo: `${item.numero} ${item.nome}`, valores: reais(acumulado) });
     }
   }
   return { linhas, receitaBruta: reais(receitaBruta), quantidade };
 }
 
 /** A DRE do ano: os 12 meses e o total (só o centro de custo pedido, quando há) */
-export function montarDre(p: { ano: number; movimentos: readonly MovimentoDre[]; categorias: readonly CategoriaDre[]; centro?: string | null }): Dre {
+export function montarDre(p: { ano: number; movimentos: readonly MovimentoDre[]; categorias: readonly CategoriaDre[]; centro?: string | null; itens?: readonly ItemEstruturaDre[] }): Dre {
   const prefixo = `${p.ano}-`;
   const dre = montarDreColunas({
-    colunas: 12, movimentos: p.movimentos, categorias: p.categorias,
+    colunas: 12, movimentos: p.movimentos, categorias: p.categorias, itens: p.itens,
     coluna: (m) => {
       if (!m.dia.startsWith(prefixo)) return null;
       if (p.centro && (m.centroCustoId ?? "") !== p.centro) return null;

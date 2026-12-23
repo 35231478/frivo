@@ -1,12 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { SalvarPersonalizado } from "@/components/financeiro/relatorios-personalizados";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Target } from "lucide-react";
+import { Target } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
-import { URL_RELATORIOS } from "@/lib/financeiro/relatorios";
 import {
   AJUDA_CENTROS, SUB_CENTROS, TITULO_CENTROS, hrefCentros, seriesCentros,
   type AnaliseCentros, type LinhaCentro, type MesCentros, type ValoresCentro,
@@ -17,6 +14,7 @@ import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { GraficoMensal } from "@/components/relatorios/grafico-mensal";
 import { Dica } from "@/components/ui/dica";
 import { VisoesCentros } from "@/components/financeiro/centros-lancamentos-view";
+import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 
 export interface CentrosAnaliseViewProps {
   periodo: PeriodoTela;
@@ -38,7 +36,6 @@ const valor = valorSemMoeda;
 export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
   const router = useRouter();
   const sp = useSearchParams();
-  const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
   const params = {
     centro: p.centro?.id ?? null,
     mes: p.periodo.mes, de: p.periodo.de, ate: p.periodo.ate, periodo: p.periodo.tipo === "mes" || p.periodo.tipo === "intervalo" ? null : p.periodo.tipo, ref: p.periodo.ref ?? null,
@@ -55,20 +52,11 @@ export function CentrosAnaliseView(p: CentrosAnaliseViewProps) {
 
   return (
     <div className="space-y-3" data-relatorio-centros>
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><Target className="w-5 h-5 text-ink-muted" /></div>
-          <div>
-            <h1 className="page-title">{TITULO_CENTROS}</h1>
-            <p className="text-sm text-ink-muted">{SUB_CENTROS}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2"><SalvarPersonalizado nome={TITULO_CENTROS} /><Link href={URL_RELATORIOS} className={botao} data-voltar-relatorios><ArrowLeft className="w-4 h-4" /> Relatórios</Link></div>
-      </div>
+      <CabecalhoRelatorio id="analise-centros" icone={<Target className="w-5 h-5 text-ink-muted" />} titulo={TITULO_CENTROS} sub={SUB_CENTROS} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-centros>
         <VisoesCentros visao="resumo" navegar={navegar} />
-        <BarraPeriodo periodo={p.periodo} navegar={navegar} rotulo="Competência" dica="As contas pela competência, como a DRE." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} rotulo="Competência" dica="As contas pela competência, como a DRE." />
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           Centro de custo
           <select className="h-9 min-w-[14rem] rounded-lg border border-surface-border bg-white px-2 text-sm text-ink" value={p.centro?.id ?? ""} onChange={(e) => navegar({ centro: e.target.value || null })} data-filtro-centro>

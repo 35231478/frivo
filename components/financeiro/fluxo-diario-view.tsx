@@ -19,6 +19,7 @@ import { TransferenciaGaveta, type ContaTransferencia } from "@/components/finan
 import { AlternarVisaoFluxo } from "@/components/financeiro/alternar-visao-fluxo";
 import { hrefFluxoMensal } from "@/lib/financeiro/fluxo-mensal";
 import { hrefAnalise } from "@/lib/financeiro/analise-categorias";
+import { CabecalhoRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 
 export interface FluxoDiarioViewProps {
   /** "AAAA-MM" */
@@ -83,23 +84,20 @@ export function FluxoDiarioView(p: FluxoDiarioViewProps) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><TrendingUp className="w-5 h-5 text-ink-muted" /></div>
-          <h1 className="page-title">Fluxo de caixa diário</h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <CabecalhoRelatorio id="fluxo-diario" icone={<TrendingUp className="w-5 h-5 text-ink-muted" />} titulo="Fluxo de caixa diário"
+        acoes={(
+          <>
         <MenuAcoes rotulo="Acessar relatório avançado" largura="min-w-56" dadosGatilho={{ "data-relatorio-avancado": "menu" }} classeGatilho={botao}
           gatilho={<><BarChart3 className="w-4 h-4" /> Acessar relatório avançado <ChevronDown className="w-4 h-4" /></>}>
           {() => <ItemMenu id="analise-categorias" icone={PieChart} href={hrefAnalise({ mes: p.mes, contas: p.contasParam || null })}>Análise por categorias</ItemMenu>}
         </MenuAcoes>
         <ExportarRelatorio href={(formato) => `/api/financeiro/fluxo-caixa/exportar${query()}&formato=${formato}`} />
-        </div>
-      </div>
+          </>
+        )} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-fluxo>
         {/* A ordem do Conta Azul: o mês, Diário|Mensal e a conta (docs/financeiro/auditoria-padrao-ca.md) */}
-        <BarraPeriodo rotulo="Mês" periodo={p.periodo} navegar={navegar} somenteMes />
+        <BarraPeriodo atualizar rotulo="Mês" periodo={p.periodo} navegar={navegar} somenteMes />
         <AlternarVisaoFluxo visao="diario" hrefDiario={hrefFluxoDiario(p.mes, p.contasParam || null)} hrefMensal={hrefFluxoMensal(Number(p.mes.slice(0, 4)), p.contasParam || null)} />
         <SeletorContas contas={p.contas} escolhidas={p.escolhidas} navegar={navegar} />
       </div>
