@@ -324,7 +324,7 @@ export function RenegociarCobrancas({ clienteId, clienteNome, iniciais, onPronto
       )}
 
       {passo === 1 && (
-        <section className={cn(CARTAO, "max-w-3xl mx-auto")} aria-label="Desconto e lembrete" data-passo-lembrete>
+        <section className={CARTAO} aria-label="Desconto e lembrete" data-passo-lembrete>
           {semAdiante && <p className="text-sm text-ink-muted" data-vence-hoje>{TEXTO.venceHoje}</p>}
           <label className="flex items-center gap-2 text-sm font-semibold text-ink">
             <input type="checkbox" className="w-4 h-4 accent-acento" checked={!!antecipadoVale} disabled={semAdiante} onChange={(e) => setAntecipado(e.target.checked ? { tipo: "PERCENTUAL", valor: 0 } : null)} data-ligar-desconto />

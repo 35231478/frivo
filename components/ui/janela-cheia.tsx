@@ -8,7 +8,7 @@ import { Stepper } from "@/components/ui/stepper";
 import { CAMADA } from "@/lib/ui/camadas";
 import { cn } from "@/lib/utils";
 
-const FAIXA = "mx-auto w-full max-w-[1360px] px-4 sm:px-6";
+const FAIXA = "mx-auto w-full max-w-[1360px] px-4 sm:px-6"; // largura-propria: diálogo: a janela na tela toda fica fora da largura do conteúdo
 
 /**
  * JANELA NA TELA TODA, em passos (como o Renegociar do Conta Azul): a barra com o título e o X, o andamento, o conteúdo
@@ -41,7 +41,7 @@ export function JanelaCheia({ titulo, passos, atual, onFechar, esquerda, direita
         </header>
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain scroll-pb-24" data-corpo-janela>
           <div className={cn(FAIXA, "py-5 space-y-5")}>
-            <Stepper passos={passos} atual={atual} rotulo="Etapas" className="max-w-3xl mx-auto w-full" data-passos-janela="" />
+            <Stepper passos={passos} atual={atual} rotulo="Etapas" className="max-w-3xl mx-auto w-full" data-passos-janela="" />{/* largura-propria: diálogo */}
             {children}
           </div>
         </div>
