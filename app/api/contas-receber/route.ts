@@ -16,6 +16,8 @@ import { criarRepeticao, motivoRepeticao, regraDaEntrada, repeticaoSchema } from
 import { criarReceita, dadosDaReceita, DETALHE_LANCAMENTO_MANUAL, type EntradaReceita } from "@/lib/financeiro/nova-receita-server";
 import { motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
 import { conferirRetencaoAvulsa, retencaoAvulsaSchema, type CamposRetencaoAvulsa } from "@/lib/financeiro/retencao-avulsa";
+import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
+import { exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 const schema = z.object({
   /** `semCliente`: a receita lançada pela conciliação bancária, onde o cliente é opcional (como no Conta Azul) */
@@ -57,6 +59,10 @@ const schema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  return comRecusaDaConta(() => lancar(req));
+}
+
+async function lancar(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "contasReceber");
   if (guard.erro) return guard.resposta;
   // Salvo a partir de um documento de Importações (documentoImportadoId): o arquivo vira o anexo da conta
@@ -188,6 +194,7 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
   if (!parcelado) {
     // Com rateio: a conta e as linhas na MESMA transação
     const conta = await prisma.$transaction(async (tx) => {
+      await exigirMesAberto(tx, empresaId, [dados.dataCompetencia ?? dados.dataVencimento]);
       const c = await tx.contaReceber.create({ data: dados });
       await gravarRateio(tx, { empresaId, contaId: c.id, linhas: rateio!.linhas });
       await registrarEventoCR({ empresaId, contaReceberId: c.id, tipo: "CRIADA", detalhe: DETALHE_LANCAMENTO_MANUAL, usuarioId: guard.session.user.id }, tx);
@@ -201,6 +208,7 @@ async function criarConta(req: NextRequest, guard: Extract<Awaited<ReturnType<ty
   // gravado no lançamento antes de parcelar, e cada parcela recebe o dela (parcelarConta)
   try {
     const r = await prisma.$transaction(async (tx) => {
+      await exigirMesAberto(tx, empresaId, [dados.dataCompetencia ?? dados.dataVencimento]);
       const conta = await tx.contaReceber.create({ data: dados });
       if (rateio) await gravarRateio(tx, { empresaId, contaId: conta.id, linhas: rateio.linhas });
       await registrarEventoCR({ empresaId, contaReceberId: conta.id, tipo: "CRIADA", detalhe: DETALHE_LANCAMENTO_MANUAL, usuarioId: guard.session.user.id }, tx);

@@ -270,6 +270,10 @@ const ordemLinha = (a: LinhaExtrato, b: LinhaExtrato) =>
 export function montarExtrato(p: {
   contas: ContaDoExtrato[]; realizados: Movimento[]; abertos: LinhaExtrato[];
   dias: { de: string | null; ate: string | null }; escolhidas: ReadonlySet<string>;
+  /**
+   * Os realizados de ANTES do período já somados por conta e dia (lib/financeiro/movimentos-server ›
+   * movimentosSomadosPorDia): só entram no saldo anterior, então não precisam vir um a um
+   */
   anteriores?: readonly Pick<Movimento, "tipo" | "valor" | "dia" | "contaBancariaId">[];
   /** O saldo do "(Em branco)" antes do primeiro movimento dele (lib/financeiro/movimentos › abrirContas) */
   aberturaEmBranco?: AberturaEmBranco | null;

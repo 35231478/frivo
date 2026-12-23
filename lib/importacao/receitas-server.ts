@@ -22,6 +22,7 @@ import { estornarRecebimento } from "@/lib/financeiro/perda-estorno-server";
 import { motivoNaoExcluir } from "@/lib/financeiro/conta-receber-gestao";
 import { excluirContaReceber } from "@/lib/financeiro/conta-receber-server";
 import { ehRenegociacao } from "@/lib/financeiro/renegociacao-server";
+import { recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
 
@@ -167,7 +168,12 @@ interface DadosLinhaReceita {
  * recebimento, registra o recebimento TOTAL pela função do "Informar recebimento" da linha. Não envia o e-mail de
  * confirmação.
  */
-export async function gravarReceita(tx: Tx, l: LinhaAnalisada, dados: Record<string, unknown>, p: PreparoReceitas) {
+export function gravarReceita(tx: Tx, l: LinhaAnalisada, dados: Record<string, unknown>, p: PreparoReceitas) {
+  // Mês fechado: a linha recusa com o motivo, e a planilha inteira volta
+  return recusaComo((m) => new ErroLinha(m), () => gravarReceitaSemTrava(tx, l, dados, p));
+}
+
+async function gravarReceitaSemTrava(tx: Tx, l: LinhaAnalisada, dados: Record<string, unknown>, p: PreparoReceitas) {
   const d = dados as unknown as DadosLinhaReceita;
   const { empresaId, autor, arquivo, marcar } = p;
   // Cadastro único, fase 2: quem é só Fornecedor ganha a etiqueta Cliente (com a linha no Histórico) antes da receita

@@ -8,6 +8,7 @@ import { recalcularContaPagar } from "@/lib/financeiro-server";
 import { exigirSemConciliacao } from "@/lib/financeiro/conciliacao-guarda";
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
 import { ajusteDoTotal, conferirEncargosPagamento, motivoNaoEstornarPagamento, motivoTextoInvalido } from "@/lib/financeiro/pagamento-pagar";
+import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
 
@@ -47,7 +48,11 @@ export interface NovoPagamentoPagar {
  * calcula): se o saldo mudou desde que a tela abriu, recusa em vez de lançar juros que ninguém viu. PR D: com desconto,
  * só na quitação; o desconto sai do total da conta (`conferirEncargosPagamento`).
  */
-export async function registrarPagamentoPagar(tx: Tx, p: { empresaId: string; contaId: string; pagamento: NovoPagamentoPagar }) {
+export function registrarPagamentoPagar(tx: Tx, p: { empresaId: string; contaId: string; pagamento: NovoPagamentoPagar }) {
+  return comMesAberto(tx, p.empresaId, { pagar: { id: p.contaId } }, () => registrarPagamentoPagarSemTrava(tx, p));
+}
+
+async function registrarPagamentoPagarSemTrava(tx: Tx, p: { empresaId: string; contaId: string; pagamento: NovoPagamentoPagar }) {
   const conta = await contaTravada(tx, p.empresaId, p.contaId);
   if (conta.status === "CANCELADO") throw new ErroConta(400, "Conta cancelada");
   const d = p.pagamento;
@@ -80,7 +85,11 @@ export async function registrarPagamentoPagar(tx: Tx, p: { empresaId: string; co
  * Estorna um pagamento (D10). O pagamento fica no histórico (estornado, com quem, quando e o motivo) e sai das somas;
  * os juros ou a multa que ele somou ao total saem junto, e o desconto que tirou volta (PR D). Saldo e status voltam pela regra de sempre.
  */
-export async function estornarPagamentoPagar(tx: Tx, p: { empresaId: string; contaId: string; pagamentoId: string; motivo: string; usuarioId?: string | null; desfazerConciliacao?: boolean; ofereceDesfazer?: boolean }) {
+export function estornarPagamentoPagar(tx: Tx, p: { empresaId: string; contaId: string; pagamentoId: string; motivo: string; usuarioId?: string | null; desfazerConciliacao?: boolean; ofereceDesfazer?: boolean }) {
+  return comMesAberto(tx, p.empresaId, { pagar: { id: p.contaId } }, () => estornarPagamentoPagarSemTrava(tx, p));
+}
+
+async function estornarPagamentoPagarSemTrava(tx: Tx, p: { empresaId: string; contaId: string; pagamentoId: string; motivo: string; usuarioId?: string | null; desfazerConciliacao?: boolean; ofereceDesfazer?: boolean }) {
   const invalido = motivoTextoInvalido(p.motivo, "o motivo do estorno");
   if (invalido) throw new ErroConta(400, invalido);
   const motivo = p.motivo.trim().slice(0, 500);

@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { faturamentoDaOrigem } from "@/lib/faturamento-os";
 import { cobrancasQueTravamMedicao, travarMedicaoComCobrancas } from "@/lib/financeiro/parcelas-server";
 import { desfazerContasDaMedicao } from "@/lib/financeiro-server";
+import { ErroMesFechado, comMesAberto, exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
 import { acertarVendaDaFatura } from "@/lib/estoque/venda-server";
 import { apagarItensOrcamento, gravarItensOrcamento } from "@/lib/orcamentos/materiais-server";
 import { comissoesDaVendaEditada, travarComissaoDaVenda } from "@/lib/comissoes/servidor";
@@ -140,13 +141,15 @@ export async function editarVendaAprovada(p: {
 
       const refazer = chaveDaCobranca(antes) !== chaveDaCobranca(depois) || mudou.itens;
       const virouVenda = !antes.dataVenda && !!depois.dataVenda;
+      // A cobrança nova nasce na data da venda: num mês fechado ela não sairia, e a venda ficaria sem cobrança
+      if ((refazer && faturas.length) || virouVenda) await exigirMesAberto(tx, empresaId, [depois.dataVenda]);
       if (refazer) {
         for (const f of faturas) {
           await tx.medicao.update({ where: { id: f.id }, data: { status: "CANCELADA" } });
           await desfazerContasDaMedicao({ id: f.id, numero: f.numero, empresaId }, usuarioId, tx);
           await acertarVendaDaFatura(tx, quem, f.id);
         }
-        await limparClassificacaoAnterior(tx, id, antes);
+        await comMesAberto(tx, empresaId, { receber: { orcamentoId: id } }, () => limparClassificacaoAnterior(tx, id, antes));
       }
       await registrarEvento({
         empresaId, orcamentoId: id, usuarioId, tipo: virouVenda ? "VENDA_CRIADA" : "VENDA_EDITADA",
@@ -155,7 +158,7 @@ export async function editarVendaAprovada(p: {
       return refazer && faturas.length > 0 || virouVenda;
     }, { timeout: 30_000 });
   } catch (e) {
-    if (e instanceof RecusaVenda) return { ok: false, status: 409, erro: e.message };
+    if (e instanceof RecusaVenda || e instanceof ErroMesFechado) return { ok: false, status: 409, erro: e.message };
     throw e;
   }
   if (!refaturar || !(await temModulo(empresaId, "financeiro"))) return { ok: true, aviso: null, fatura: null };

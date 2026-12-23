@@ -111,6 +111,19 @@ describe.skipIf(!URL_PG)("Editar a venda aprovada (PostgreSQL real)", () => {
     expect([e.status, Number(e.totalGeral)]).toEqual(["APROVADO", 2000]);
   });
 
+  it("mês fechado: a cobrança não é refeita, a venda não muda e a tela diz o mês", async () => {
+    const id = await vendaAprovada();
+    const antes = (await contas(id)).map((c: any) => [c.id, Number(c.valor)]);
+    const ato = await prisma.financeiroFechamento.create({ data: { empresaId: "e1", competencia: "2026-12", acao: "FECHAR", usuarioId: "uA", usuarioNome: "Ana" } });
+    try {
+      const r = await editar(id, { servicos: dobro, parcelasPlano: null });
+      expect([r.status, r.json.error ?? r.json.erro]).toEqual([409, expect.stringMatching(/dezembro.*fechado/i)]);
+      expect((await contas(id)).map((c: any) => [c.id, Number(c.valor)])).toEqual(antes);
+      expect(Number((await orc(id)).totalGeral)).toBe(1000);
+      expect((await editar(id, { descricao: "Entrega na portaria" })).status).toBe(200);
+    } finally { await prisma.financeiroFechamento.delete({ where: { id: ato.id } }); }
+  });
+
   it("salvar sem mudar a cobrança (só a descrição) não refaz a fatura", async () => {
     const id = await vendaAprovada();
     const antes = (await contas(id)).map((c: any) => c.id);

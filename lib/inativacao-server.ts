@@ -4,6 +4,7 @@ import { formatarData, formatarMoeda } from "@/lib/utils";
 import { orcamentoJaFaturado } from "@/lib/faturamento-os";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { avisosInativarCliente, avisosInativarContato, avisosInativarEndereco, bloqueioInativarEndereco } from "@/lib/cadastros/regras-arquivar";
+import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 /**
  * Regras de inativação (soft-delete) de Orçamentos, Colaboradores, Equipes e Veículos.
@@ -105,8 +106,16 @@ function previstaAntigaCancelavel(c: { status: string; medicaoId: string | null;
  * status CANCELADO com motivo e evento — nada é apagado. Confere de novo na própria escrita (só
  * cancela o que ainda é previsão pura). Devolve quantas cancelou.
  */
-export async function cancelarPrevistasDoOrcamento(
-  db: Prisma.TransactionClient | typeof prisma,
+export function cancelarPrevistasDoOrcamento(
+  db: Prisma.TransactionClient,
+  orc: { id: string; codigo: string; empresaId: string },
+  usuarioId?: string | null,
+) {
+  return comMesAberto(db, orc.empresaId, { receber: { orcamentoId: orc.id } }, () => cancelarPrevistasDoOrcamentoSemTrava(db, orc, usuarioId));
+}
+
+async function cancelarPrevistasDoOrcamentoSemTrava(
+  db: Prisma.TransactionClient,
   orc: { id: string; codigo: string; empresaId: string },
   usuarioId?: string | null,
 ) {

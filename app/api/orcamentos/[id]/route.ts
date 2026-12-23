@@ -29,6 +29,7 @@ import { reabrirPendenciasDoOrcamento, semDerrubarPendencia } from "@/lib/orcame
 import { cancelarOrcamento, reativarOrcamento, statusHttp } from "@/lib/acoes-massa/regras";
 import { apagarItensOrcamento, gravarItensOrcamento, validarMateriaisDoOrcamento } from "@/lib/orcamentos/materiais-server";
 import { idsNoEscopo, escopoBarra } from "@/lib/escopo/proprios-server";
+import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
 
 const MSG_ORCAMENTO_MUDOU = "O orçamento foi alterado por outra pessoa enquanto estava aberto. Recarregue para ver a versão atual.";
 
@@ -64,6 +65,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 }
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  return comRecusaDaConta(() => editar(req, { params }));
+}
+
+async function editar(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = await exigirPermissao("orcamentos", "editar");
   if (guard.erro) return guard.resposta;
   const { session } = guard;

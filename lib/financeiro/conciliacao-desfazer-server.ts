@@ -25,6 +25,7 @@ import {
   bloqueiosDoDesfazer, MSG_DESFAZER, msgOrigemProtegida, origemProtegidaDespesa, origemProtegidaReceita,
   type LancamentoDesfazer, type ModoDesfazer, type PreviaDesfazer,
 } from "@/lib/financeiro/conciliacao-desfazer";
+import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -220,7 +221,11 @@ async function excluirReceita(tx: Tx, empresaId: string, id: string, usuarioId: 
 }
 
 /** A despesa, já sem o pagamento: cancelada como no Excluir lançamento de sempre (o motivo fica na conta e no evento) */
-async function cancelarDespesa(tx: Tx, empresaId: string, id: string, usuarioId: string | null, motivo: string) {
+function cancelarDespesa(tx: Tx, empresaId: string, id: string, usuarioId: string | null, motivo: string) {
+  return comMesAberto(tx, empresaId, { pagar: { id } }, () => cancelarDespesaSemTrava(tx, empresaId, id, usuarioId, motivo));
+}
+
+async function cancelarDespesaSemTrava(tx: Tx, empresaId: string, id: string, usuarioId: string | null, motivo: string) {
   const conta = await tx.contaPagar.findFirst({ where: { id, empresaId }, select: { id: true, numero: true, status: true } });
   if (!conta) throw new ErroConta(404, MSG.parNaoEncontrado);
   const m = motivoNaoCancelarContaPagar(conta);

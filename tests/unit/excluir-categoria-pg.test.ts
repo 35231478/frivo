@@ -129,6 +129,20 @@ describe.skipIf(!URL_PG)("Alterar e excluir categoria; código do centro (Postgr
     expect((await prisma.contaReceber.findUnique({ where: { id: "solta" } })).categoriaId).toBe("presa");
   });
 
+  it("lançamento em mês fechado: recusa, diz o mês e nada muda; reaberto, troca", async () => {
+    await prisma.categoriaFinanceira.create({ data: { id: "fechada", empresaId: "e1", nome: "Cat fechada", tipo: "DESPESA" } });
+    await pagar("pf", 80, "fechada", { dataCompetencia: new Date("2026-02-10") });
+    await pagar("pa", 20, "fechada", { dataCompetencia: new Date("2027-01-10") });
+    const ato = (acao: string, criadoEm: string) => prisma.financeiroFechamento.create({ data: { empresaId: "e1", competencia: "2026-02", acao, usuarioId: "u1", usuarioNome: "Ana", criadoEm: new Date(criadoEm) } });
+    await ato("FECHAR", "2026-03-05");
+    const r = await excluir("fechada", "dx");
+    expect([r.status, r.json.erro]).toEqual([409, expect.stringMatching(/fevereiro.*fechado/i)]);
+    expect(await prisma.contaPagar.count({ where: { categoriaId: "fechada" } })).toBe(2);
+    await ato("REABRIR", "2026-03-06");
+    expect((await excluir("fechada", "dx")).status).toBe(200);
+    expect(await prisma.contaPagar.count({ where: { id: { in: ["pf", "pa"] }, categoriaId: "dx" } })).toBe(2);
+  });
+
   it("sem Configurações › gerenciar: 403", async () => {
     logar({ financeiro: { ver: true, contasReceber: true, fluxoCaixa: true } } as unknown as Permissoes);
     expect((await excluir("presa", "rx")).status).toBe(403);

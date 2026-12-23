@@ -24,6 +24,7 @@ import {
 } from "@/components/financeiro/conta-receber-acoes";
 import { NfeDaOrigem } from "@/components/fiscal/emitir-nfe";
 import { Bloco, Campo, PainelDetalhe, QuadroValores, Recolhivel, Subtitulo, TabelaMovimentos, ValorGrande, type LinhaMovimento } from "@/components/financeiro/detalhe/painel-detalhe";
+import { AvisoMesFechado } from "@/components/financeiro/detalhe/aviso-mes-fechado";
 import { EditorInline } from "@/components/financeiro/detalhe/editor-inline";
 import { TabelaCategorias } from "@/components/financeiro/detalhe/tabela-categorias";
 import { InformacoesDoLancamento, RateioDoLancamento, type DadosDoLancamento } from "@/components/financeiro/detalhe/blocos-informar";
@@ -100,6 +101,8 @@ export interface DetalheConta {
   boletoBanco?: string | null; descontoAntecipado?: number | null; lembreteDiasAntes?: number | null;
   valorPerda?: number | null; recorrenciaId?: string | null; recorrenciaProximas?: number; recorrente?: boolean;
   projetoId?: string | null; projetoMedicaoId?: string | null; projetoMedicaoNumero?: number | null; projetoRetencao?: boolean | null;
+  /** "AAAA-MM": o mês fechado em que a conta conta na competência */
+  mesFechado?: string | null;
   contexto?: { interAtivo: boolean; remetente: { empresa: string; pix: string | null; emailAtivo?: boolean } | null; contaPadraoId: string | null };
 }
 
@@ -247,6 +250,7 @@ export function DetalheContaReceber({ id, onFechar, onAbrirConta, contaDaLista, 
       )}>
       {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-detalhe>{erro}</p>}
       {!d && !erro && <p className="flex items-center gap-2 text-sm text-ink-muted" data-carregando-detalhe><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>}
+      {d && <AvisoMesFechado mes={d.mesFechado} />}
       {d && conta && (
         <Corpo d={d} conta={conta} acoes={acoes} podeEditar={podeEditar} temNfse={temNfse} categorias={listaCategorias}
           onAbrirConta={onAbrirConta} recarregar={() => { recarregar(); router.refresh(); onAlterada?.(); }} registrarAbrirSecao={(f) => { abrirSecaoRef.current = f; }} />

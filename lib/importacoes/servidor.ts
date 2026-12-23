@@ -49,6 +49,7 @@ import {
   type FiltroTipo, type TipoLancamentoFila,
 } from "@/lib/importacoes/lancamentos";
 import { parecidos, type LancamentoParecido } from "@/lib/importacoes/parecidos-server";
+import { recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 export class ErroFila extends Error {
   constructor(msg: string, public status = 400) { super(msg); }
@@ -497,9 +498,12 @@ export async function anexarArquivo(tx: Prisma.TransactionClient, p: { empresaId
  * Contas a receber (`podeReceber`). Fornecedor fora da transação (a chave única recusada lá dentro desfaria tudo); a
  * linha é "pega" e a conta nasce na mesma transação. `regra`: gravado sozinho por ela, e o nome fica na linha.
  */
-export async function lancarDocumento(
-  empresaId: string, usuarioId: string | null, id: string, ajuste: Partial<DadosLancamento> = {}, o: { podeReceber?: boolean; regra?: string; semFolha?: boolean } = {},
-): Promise<ResultadoLancar> {
+type OpcoesLancar = { podeReceber?: boolean; regra?: string; semFolha?: boolean };
+export function lancarDocumento(empresaId: string, usuarioId: string | null, id: string, ajuste: Partial<DadosLancamento> = {}, o: OpcoesLancar = {}): Promise<ResultadoLancar> {
+  return recusaComo((m) => new ErroFila(m, 409), () => lancarDocumentoSemTrava(empresaId, usuarioId, id, ajuste, o));
+}
+
+async function lancarDocumentoSemTrava(empresaId: string, usuarioId: string | null, id: string, ajuste: Partial<DadosLancamento> = {}, o: OpcoesLancar = {}): Promise<ResultadoLancar> {
   const det = await detalheDoDocumento(empresaId, id, { semFolha: o.semFolha });
   if (!det) throw new ErroFila("Documento não encontrado.", 404);
   const receita = det.tipoLancamento === "RECEITA", regra = det.regra;

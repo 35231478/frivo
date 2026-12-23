@@ -23,6 +23,8 @@ import { ErroConta, corpoErroConta, registrarRecebimento } from "@/lib/financeir
 import { distribuirRateio, motivoRateioInvalido, rotuloCategorias, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { ErroRateio, camposDoPrincipal, conferirRateio, gravarRateio, lerRateio, rateioSchema } from "@/lib/financeiro/rateio-receber-server";
 import { aplicarNasProximas, cancelarProximas, type MudancasDaOcorrencia } from "@/lib/financeiro/recorrencia-receber-server";
+import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
+import { comMesAberto, mesFechadoDasContas } from "@/lib/financeiro/mes-fechado-server";
 
 /**
  * O corpo da edição + o rateio (PR 3): uma lista troca as linhas; null tira o rateio (a categoria e o centro de custo
@@ -49,7 +51,8 @@ export async function GET(_req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
   const d = await detalhesDaConta(empresaId, id);
   if (!d) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
-  return NextResponse.json({ ...d, contexto: await contextoDasAcoes(empresaId) });
+  const [contexto, fechados] = await Promise.all([contextoDasAcoes(empresaId), mesFechadoDasContas(empresaId, "receber", [id])]);
+  return NextResponse.json({ ...d, contexto, mesFechado: fechados.get(id) ?? null });
 }
 
 /**
@@ -58,6 +61,10 @@ export async function GET(_req: NextRequest, { params }: Params) {
  * fica travado) são as mesmas da tela: lib/financeiro/conta-receber-gestao.
  */
 export async function PUT(req: NextRequest, { params }: Params) {
+  return comRecusaDaConta(() => editar(req, { params }));
+}
+
+async function editar(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "contasReceber");
   if (guard.erro) return guard.resposta;
   const { session } = guard;
@@ -217,20 +224,24 @@ export async function PUT(req: NextRequest, { params }: Params) {
       throw e;
     }
   }
-  // Corrida (dois cliques ao mesmo tempo): só UM pedido cancela
-  if (mudaStatus && d.status === "CANCELADO") {
-    const virou = await prisma.contaReceber.updateMany({
-      where: { id, empresaId, excluidaEm: null, status: { notIn: ["RECEBIDO", "CANCELADO", "PARCELADO", "PERDA", "RENEGOCIADO"] }, valorRecebido: 0 },
-      data: { status: d.status },
-    });
-    if (!virou.count) return NextResponse.json({ erro: "Esta conta já está cancelada (ou mudou). Atualize a tela." }, { status: 409 });
-  }
-
   // Repetir lançamento (PR 4): a ocorrência com alcance "proximas" leva a mesma mudança às seguintes em aberto
   const origemRepeticao = d.alcance === "proximas" && existente.recorrenciaId && existente.recorrenciaNumero != null
     ? { numero: existente.numero, recorrenciaId: existente.recorrenciaId, recorrenciaNumero: existente.recorrenciaNumero }
     : null;
   let proximas = 0;
+  // Corrida (dois cliques ao mesmo tempo): só UM pedido cancela. Com alcance, as seguintes em aberto saem na mesma transação
+  if (mudaStatus && d.status === "CANCELADO") {
+    const virou = await prisma.$transaction((tx) => comMesAberto(tx, empresaId, { receber: { id } }, async () => {
+      const r = await tx.contaReceber.updateMany({
+        where: { id, empresaId, excluidaEm: null, status: { notIn: ["RECEBIDO", "CANCELADO", "PARCELADO", "PERDA", "RENEGOCIADO"] }, valorRecebido: 0 },
+        data: { status: d.status },
+      });
+      if (r.count && origemRepeticao) proximas = await cancelarProximas(tx, { empresaId, usuarioId, origem: origemRepeticao, motivo: d.motivoCancelamento! });
+      return r;
+    }));
+    if (!virou.count) return NextResponse.json({ erro: "Esta conta já está cancelada (ou mudou). Atualize a tela." }, { status: 409 });
+  }
+
   /** Só o que mudou nesta conta vai junto (nunca as datas, o cliente ou o NSU) */
   const mudancas: MudancasDaOcorrencia = {};
   if (origemRepeticao && !mudaStatus) {
@@ -254,7 +265,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   // A conta e as linhas do rateio na MESMA transação (e, com alcance, as próximas em aberto)
-  const atualizada = await prisma.$transaction(async (tx) => {
+  const atualizada = await prisma.$transaction((tx) => comMesAberto(tx, empresaId, { receber: { id } }, async () => {
     const a = await tx.contaReceber.update({
       where: { id },
       data: {
@@ -289,16 +300,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (linhasNovas) await gravarRateio(tx, { empresaId, contaId: id, linhas: linhasNovas });
     if (origemRepeticao && !mudaStatus) proximas = (await aplicarNasProximas(tx, { empresaId, usuarioId, origem: origemRepeticao, mudancas })).length;
     return a;
-  }, { timeout: 60_000 });
+  }), { timeout: 60_000 });
 
   // Linha do tempo: cancelamento e o que mudou na edição (a baixa grava o dela)
   const evento = (tipo: string, detalhe: string | null) => registrarEventoCR({ empresaId, contaReceberId: id, tipo, detalhe, usuarioId });
   if (mudaStatus && d.status === "CANCELADO") {
     await evento("CANCELADA", d.motivoCancelamento!);
-  }
-  // Esta e as próximas em aberto: cancelar cancela as seguintes da regra que ainda estão em aberto
-  if (origemRepeticao && mudaStatus && d.status === "CANCELADO") {
-    proximas = await prisma.$transaction((tx) => cancelarProximas(tx, { empresaId, usuarioId, origem: origemRepeticao, motivo: d.motivoCancelamento! }));
   }
   const resumo = (c: typeof existente | typeof atualizada) => ({
     cliente: c.cliente ? nomeExibido(c.cliente) : null, descricao: c.descricao, valor: Number(c.valor), dataVencimento: c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null,
@@ -349,7 +356,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
   // Só exclui se ainda não foi excluída (dois cliques: o segundo não grava outro evento)
   try {
-    await excluirContaReceber(prisma, { empresaId, conta, justificativa, usuarioId: guard.session.user!.id });
+    await prisma.$transaction((tx) => excluirContaReceber(tx, { empresaId, conta, justificativa, usuarioId: guard.session.user!.id }));
   } catch (e) {
     if (e instanceof ErroConta) return NextResponse.json(corpoErroConta(e), { status: e.status });
     throw e;

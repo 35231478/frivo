@@ -12,6 +12,7 @@ import {
   type TipoCategoria, type UsoCategoria,
 } from "@/lib/financeiro/plano-categorias";
 import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { comMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 import { principalDoRateio, rateioEmPercentual, trocarCategoriaNoRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { gravarRateio, lerRateio } from "@/lib/financeiro/rateio-receber-server";
 import { gravarRateioPagar, lerRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
@@ -184,11 +185,12 @@ const LISTADAS = 5;
  * Alterar e excluir categoria, como no Conta Azul: tudo o que usa a categoria passa para a nova (lançamentos com o
  * rateio, repetições, contratos, notas de compra, fornecedores, despesas de campo e regras da conciliação) e a antiga
  * sai de vez. Tudo ou nada, numa transação. A que é padrão de uma operação recusa: antes se troca em Configurar
- * categorias financeiras padrão. Valor, data e baixa não mudam.
+ * categorias financeiras padrão. Valor, data e baixa não mudam. Com lançamento em mês fechado, recusa: a DRE dele mudaria.
  */
 export async function alterarEExcluirCategoria(empresaId: string, id: string, novaId: string, usuarioId?: string | null): Promise<{ movidos: UsoCategoria; nova: string }> {
   if (id === novaId) throw new ErroPlano("Escolha outra categoria: esta é a que vai sair.");
-  const r = await prisma.$transaction(async (tx) => {
+  const usam = { OR: [{ categoriaId: id }, { rateios: { some: { categoriaId: id } } }] };
+  const r = await recusaComo((m) => new ErroPlano(m, 409), () => prisma.$transaction((tx) => comMesAberto(tx, empresaId, { receber: usam, pagar: usam }, async () => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`categoria-nova:${empresaId}`}))`;
     const cats = await tx.categoriaFinanceira.findMany({ where: { empresaId, id: { in: [id, novaId] } }, select: { id: true, nome: true, tipo: true, grupo: true, ativo: true } });
     const velha = cats.find((c) => c.id === id), nova = cats.find((c) => c.id === novaId);
@@ -263,7 +265,7 @@ export async function alterarEExcluirCategoria(empresaId: string, id: string, no
     }
     await tx.categoriaFinanceira.delete({ where: { id } });
     return { movidos, nova: nova.nome, nome: velha.nome };
-  }, { timeout: 60_000, maxWait: 10_000 });
+  }), { timeout: 60_000, maxWait: 10_000 }));
   await registrarTrilha({ empresaId, usuarioId, grupo: "CADASTRO_FINANCEIRO", acao: "Alterou e excluiu a categoria financeira", nome: r.nome, mudancas: [`Lançamentos e contratos: ${r.nome} → ${r.nova}`] });
   return { movidos: r.movidos, nova: r.nova };
 }

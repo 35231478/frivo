@@ -578,6 +578,8 @@ model Empresa {
   colaboradoresFolha      ColaboradorFolha[]
   modelosEncargos         ModeloEncargos[]
   folhaSnapshots          FolhaSnapshot[]
+  folhasFinanceiro FolhaFinanceiro[]
+  folhaFinanceiroItens FolhaFinanceiroItem[]
   folhaLancamentos        FolhaLancamento[]
   issMunicipios           IssMunicipio[]
   servicoMunicipios       ServicoMunicipio[]
@@ -698,6 +700,7 @@ model Empresa {
   agendamentosRelatorio AgendamentoRelatorio[]
   relatorioEnvios RelatorioEnvio[]
   pacotesContador PacoteContadorEnvio[]
+  financeiroFechamentos FinanceiroFechamento[]
   relatoriosPersonalizados RelatorioPersonalizado[]
   manuaisEquipamento ManualEquipamento[]
   /// T5 (leva de campo 05/12): equipamentos desvinculados de OS com o que foi apagado (recuperável)
@@ -1160,6 +1163,9 @@ model Configuracao {
   faturarMesUltima       String?   @map("faturar_mes_ultima")
   faturarMesUltimaEm     DateTime? @map("faturar_mes_ultima_em")
   faturarMesUltimoResumo Json?     @map("faturar_mes_ultimo_resumo")
+  /// Folha no financeiro (prisma/sql/2027-07-07_folha_no_financeiro.sql): o que da folha vira conta a pagar, com categoria,
+  /// centro, fornecedor e vencimento de cada item (lib/folha/financeiro.ts, ConfigFolha). Vazio = o padrão do regime
+  folhaFinanceiro        Json?     @map("folha_financeiro")
   /// Frivo IA, Fase 3: o limite de gasto mensal da IA da empresa em US$ (nulo = o padrão, US$ 50 ou IA_LIMITE_MENSAL_USD)
   iaLimiteMensalUsd      Decimal?  @map("ia_limite_mensal_usd") @db.Decimal(10, 2)
 
@@ -1482,6 +1488,7 @@ model Usuario {
   conversaSetores      ConversaSetorAtendente[]
 
   folhaLancamentosCriados FolhaLancamento[] @relation("FolhaLancamentoCriadoPor")
+  financeiroFechamentos FinanceiroFechamento[] @relation("FinanceiroFechamentoUsuario")
 
   /// Atendimento WhatsApp (Fase 1)
   whatsappContasCriadas       WhatsappConta[]    @relation("WhatsappContaCriadaPor")
@@ -7016,6 +7023,8 @@ model ContaPagar {
   despesasReembolso   DespesaCampo[]              @relation("ReembolsoDespesas")
   /// COM-1 — a linha do fechamento do mês (bônus + comissão) que gerou esta conta
   fechamentoLinhas    DesempenhoFechamentoLinha[] @relation("FechamentoLinhaContaPagar")
+  /// O item da folha do mês que gerou esta conta (Lançar no financeiro)
+  folhaItem           FolhaFinanceiroItem?
 
   @@unique([numero, empresaId])
   /// Uma conta por competência da regra: é esta trava que impede a geração dobrada
@@ -8513,6 +8522,50 @@ model FolhaSnapshot {
   @@unique([empresaId, competencia, colaboradorId])
   @@index([empresaId, competencia])
   @@map("folha_snapshots")
+}
+
+/// Lançar a folha no financeiro (prisma/sql/2027-07-07_folha_no_financeiro.sql): uma linha por competência, a trava de quem
+/// lança e de quem reabre
+model FolhaFinanceiro {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  /// "AAAA-MM"
+  competencia     String    @db.VarChar(7)
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  reabertaEm      DateTime? @map("reaberta_em")
+  reabertaPorNome String?   @map("reaberta_por_nome")
+
+  empresa Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  itens   FolhaFinanceiroItem[]
+
+  @@unique([empresaId, competencia])
+  @@map("folha_financeiro")
+}
+
+/// Uma conta a pagar nascida da folha. A chave é única no mês: a mesma folha não vira conta duas vezes
+model FolhaFinanceiroItem {
+  id             String   @id @default(cuid())
+  empresaId      String   @map("empresa_id")
+  folhaId        String   @map("folha_id")
+  /// "SALARIO:<colaborador>", "FGTS", "VT"…
+  chave          String   @db.VarChar(80)
+  item           String   @db.VarChar(30)
+  contaPagarId   String?  @unique @map("conta_pagar_id")
+  /// O valor da folha quando foi lançada: refeita a folha, a prévia mostra a diferença
+  valorFolha     Decimal  @map("valor_folha") @db.Decimal(12, 2)
+  /// Segue o sigilo da folha (salário, FGTS, INSS); o benefício do conjunto, não
+  sigilosa       Boolean  @default(true)
+  lancadoPorId   String?  @map("lancado_por_id")
+  lancadoPorNome String   @map("lancado_por_nome")
+  lancadoEm      DateTime @default(now()) @map("lancado_em")
+
+  empresa    Empresa         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  folha      FolhaFinanceiro @relation(fields: [folhaId], references: [id], onDelete: Cascade)
+  contaPagar ContaPagar?     @relation(fields: [contaPagarId], references: [id], onDelete: SetNull)
+
+  @@unique([folhaId, chave])
+  @@index([empresaId])
+  @@map("folha_financeiro_itens")
 }
 
 /// Lançamentos do mês (anotação do dono, 30/11): hora extra, bônus e desconto de UM colaborador numa competência.
@@ -13161,6 +13214,29 @@ model PacoteContadorEnvio {
 
   @@index([empresaId, criadoEm])
   @@map("pacotes_contador_envios")
+}
+
+/// Fechamento do mês à mão: quem fechou e quem reabriu cada mês do financeiro (lib/financeiro/mes-fechado). Uma linha
+/// por ato, nunca alterada: o mês está fechado quando o ato mais recente é FECHAR
+/// (prisma/sql/2027-07-06_fechamento_do_mes.sql)
+model FinanceiroFechamento {
+  id          String   @id @default(cuid())
+  empresaId   String   @map("empresa_id")
+  /// "AAAA-MM"
+  competencia String   @db.VarChar(7)
+  /// FECHAR | REABRIR
+  acao        String
+  motivo      String?
+  usuarioId   String?  @map("usuario_id")
+  /// O nome fica gravado: apagar o usuário não apaga o registro
+  usuarioNome String   @map("usuario_nome")
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  usuario Usuario? @relation("FinanceiroFechamentoUsuario", fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId, competencia, criadoEm])
+  @@map("financeiro_fechamentos")
 }
 
 /// NF-e de produto (PR3): a nota de venda, remessa ou devolução de PRODUTO (modelo 55), emitida pelo PlugNotas (só o
