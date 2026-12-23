@@ -53,7 +53,12 @@ const estatico = (no: React.ReactElement) => { el.innerHTML = renderToStaticMark
 const montar = async (no: React.ReactElement) => { raiz = createRoot(el); await act(async () => raiz!.render(no)); };
 const $ = (s: string) => el.querySelector<HTMLElement>(s);
 const $$ = (s: string) => [...el.querySelectorAll<HTMLElement>(s)];
-const texto = () => (el.textContent ?? "").replace(/\s+/g, " ");
+/** O texto que se lê: sem a folha de estilo do pé da impressão */
+const texto = () => {
+  const visivel = el.cloneNode(true) as HTMLElement;
+  visivel.querySelectorAll("style").forEach((e) => e.remove());
+  return (visivel.textContent ?? "").replace(/\s+/g, " ");
+};
 
 function documento(x: Partial<EntradaConteudoAtividade> = {}) {
   const { blocos, ...conteudo } = montarConteudoAtividade(entrada(x));
