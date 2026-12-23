@@ -9,6 +9,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil, hojeDiaCivil, diasAteDiaCivil, partesBR } from "@/lib/fuso";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
+import { MAX_DIAS_LEMBRETE } from "@/lib/financeiro/renegociacao";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { emailConfigAtiva, enviarLembreteRegua, getEmailsCobranca } from "@/lib/email";
 import { empresasComModulo } from "@/lib/modulos/servidor";
@@ -142,6 +143,14 @@ const venc = (c: { dataVencimento: Date | null }) => chaveDiaCivil(c.dataVencime
  */
 export const ENVIANDO_PRESO_MS = 60 * 60 * 1000;
 
+/** As contas com lembrete programado cujo dia pode ser hoje (do vencimento de hoje em diante) */
+const ondeProgramado = (agora: Date) => ({
+  lembreteDiasAntes: { not: null }, status: { in: ["A_RECEBER", "ATRASADO"] }, excluidaEm: null, perdaEm: null,
+  AND: [{ OR: [{ boletoStatus: null }, { boletoStatus: { not: "PAGO" } }] }],
+  dataVencimento: { gte: hojeDiaCivil(agora, 0), lte: hojeDiaCivil(agora, MAX_DIAS_LEMBRETE) },
+  cliente: { reguaCobrancaAtiva: true },
+}) satisfies Prisma.ContaReceberWhereInput;
+
 const ehChaveRepetida = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
 /** Reserva a etapa (uma vez só, mesmo com duas rotinas ao mesmo tempo); a que falhou antes pode tentar de novo */
@@ -199,7 +208,12 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
   const ligadas = await prisma.configuracao.findMany({
     where: { reguaCobrancaAtiva: true, ...(o.empresaId ? { empresaId: o.empresaId } : {}) }, select: { empresaId: true },
   });
-  const comFinanceiro = await empresasComModulo(ligadas.map((c) => c.empresaId), "financeiro");
+  // O lembrete programado numa conta (renegociação) sai mesmo com a régua da empresa desligada
+  const programadas = await prisma.contaReceber.findMany({
+    where: { ...ondeProgramado(agora), ...(o.empresaId ? { empresaId: o.empresaId } : {}) }, distinct: ["empresaId"], select: { empresaId: true },
+  });
+  const comRegua = new Set(ligadas.map((c) => c.empresaId));
+  const comFinanceiro = await empresasComModulo([...new Set([...comRegua, ...programadas.map((c) => c.empresaId)])], "financeiro");
   const ultimoErro = new Map<string, string>();
   const resumo: ResumoRegua = { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0, outroEmailHoje: 0, whatsapp: { empresas: 0, enviados: 0, semDestinatario: 0, falhas: 0 } };
 
@@ -207,7 +221,8 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
   for (const empresaId of await soAtivas(comFinanceiro)) {
     const antes = { falhas: resumo.falhas + resumo.whatsapp.falhas, enviados: resumo.enviados + resumo.whatsapp.enviados };
     try {
-      await reguaDaEmpresa(empresaId);
+      if (comRegua.has(empresaId)) await reguaDaEmpresa(empresaId);
+      await programadosDaEmpresa(empresaId);
     } catch (e) {
       console.error("[regua-cobranca] empresa", empresaId, e);
       await falhaNaRotina(empresaId, e);
@@ -221,6 +236,50 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
   }
   return resumo;
 
+  /** Um lembrete por e-mail, reservado antes (uma vez só) e registrado no histórico da conta */
+  async function mandarEmail(empresaId: string, conta: { id: string; dataVencimento: Date | null }, etapa: number) {
+    try {
+      const outro = await prisma.emailLog.count({ where: { empresaId, referenciaId: conta.id, status: "ENVIADO", enviadoEm: { gte: inicioDoDia } } });
+      if (outro) { resumo.outroEmailHoje++; return; }
+      if (!(await reservar(empresaId, conta.id, "EMAIL", etapa, venc(conta)))) return;
+      const r = await enviarLembreteRegua(conta.id, etapa);
+      const fim = await concluir(empresaId, conta.id, "EMAIL", etapa, venc(conta), r.ok
+        ? { ok: true, para: [r.para, ...(r.cc ?? [])].filter(Boolean).join(", ") }
+        : { ok: false, erro: r.erro, semDestinatario: "semDestinatario" in r && !!r.semDestinatario });
+      if (fim === "enviado") resumo.enviados++; else if (fim === "semDestinatario") resumo.semDestinatario++; else { resumo.falhas++; if (!r.ok && r.erro) ultimoErro.set(empresaId, r.erro); }
+    } catch (e) {
+      console.error("[regua-cobranca]", empresaId, conta.id, e);
+      ultimoErro.set(empresaId, e instanceof Error ? e.message : String(e));
+      await liberar(conta.id, "EMAIL", etapa, venc(conta), e);
+      resumo.falhas++;
+    }
+  }
+
+  /**
+   * O lembrete combinado na renegociação (lembreteDiasAntes da conta), por e-mail e só até o vencimento. A chave é a
+   * mesma da régua: a etapa igual não sai duas vezes. O cliente fora da régua não recebe.
+   */
+  async function programadosDaEmpresa(empresaId: string) {
+    const contas = await prisma.contaReceber.findMany({
+      where: { ...ondeProgramado(agora), empresaId }, orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
+      select: {
+        id: true, valor: true, valorRecebido: true, status: true, dataVencimento: true, lembreteDiasAntes: true,
+        lembretesCobranca: { where: { canal: "EMAIL", status: "ENVIADO" }, select: { etapa: true, chave: true } },
+      },
+    });
+    const hoje = contas.flatMap((c) => {
+      if (!(saldoDaConta(c) > 0)) return [];
+      const vencAtual = chaveDiaCivil(c.dataVencimento!);
+      const enviadas = c.lembretesCobranca.filter((l) => lembreteDoVencimento(l.chave, vencAtual)).map((l) => l.etapa);
+      // -0 não é um dia da régua: a etapa do dia do vencimento é 0
+      const etapa = c.lembreteDiasAntes ? -c.lembreteDiasAntes : 0;
+      const d = decidirLembrete({ regua: [etapa], maxEnvios: enviadas.length + 1, atraso: -(diasAteDiaCivil(c.dataVencimento, agora) ?? 0) || 0, enviadas });
+      return "motivo" in d ? [] : [{ conta: c, etapa: d.etapa }];
+    });
+    if (!hoje.length || !(await emailConfigAtiva(empresaId))) return;
+    for (const { conta, etapa } of hoje) await mandarEmail(empresaId, conta, etapa);
+  }
+
   async function reguaDaEmpresa(empresaId: string) {
     const cfg = await configRegua(empresaId);
 
@@ -228,21 +287,7 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
       resumo.empresas++;
       for (const { conta, decisao } of await candidatas(empresaId, cfg, agora, "EMAIL")) {
         if ("motivo" in decisao) continue;
-        try {
-          const outro = await prisma.emailLog.count({ where: { empresaId, referenciaId: conta.id, status: "ENVIADO", enviadoEm: { gte: inicioDoDia } } });
-          if (outro) { resumo.outroEmailHoje++; continue; }
-          if (!(await reservar(empresaId, conta.id, "EMAIL", decisao.etapa, venc(conta)))) continue;
-          const r = await enviarLembreteRegua(conta.id, decisao.etapa);
-          const fim = await concluir(empresaId, conta.id, "EMAIL", decisao.etapa, venc(conta), r.ok
-            ? { ok: true, para: [r.para, ...(r.cc ?? [])].filter(Boolean).join(", ") }
-            : { ok: false, erro: r.erro, semDestinatario: "semDestinatario" in r && !!r.semDestinatario });
-          if (fim === "enviado") resumo.enviados++; else if (fim === "semDestinatario") resumo.semDestinatario++; else { resumo.falhas++; if (!r.ok && r.erro) ultimoErro.set(empresaId, r.erro); }
-        } catch (e) {
-          console.error("[regua-cobranca]", empresaId, conta.id, e);
-          ultimoErro.set(empresaId, e instanceof Error ? e.message : String(e));
-          await liberar(conta.id, "EMAIL", decisao.etapa, venc(conta), e);
-          resumo.falhas++;
-        }
+        await mandarEmail(empresaId, conta, decisao.etapa);
       }
     }
 

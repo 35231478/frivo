@@ -47,7 +47,7 @@ const BOTAO_SECAO = "inline-flex items-center px-2.5 py-1 rounded-md text-xs fon
  * Não sabe gravar: `onConfirmar` manda os dados e devolve o erro (ou null). As regras do valor (parcial, boleto) vêm
  * de quem usa (`motivoValor`), as mesmas do servidor. Cancelar, Esc e o X chamam `onCancelar`: um nível só.
  */
-export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inicial, motivoValor, motivoRecibo, anexos, encargos, rotuloAnexos = "Anexos", vencimento = null, encargosPadrao = null, onCancelar, onConfirmar }: {
+export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inicial, motivoValor, motivoRecibo, anexos, encargos, rotuloAnexos = "Anexos", vencimento = null, encargosPadrao = null, descontoAteVencer = null, onCancelar, onConfirmar }: {
   aberto: boolean; tipo: TipoLancamento;
   /** O número da conta, ao lado do título */
   numero: string;
@@ -73,6 +73,8 @@ export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inic
    * dois, a receita paga depois do vencimento por boleto ou Pix mostra o que o padrão cobra e o botão de aplicar */
   vencimento?: string | null;
   encargosPadrao?: EncargosPorMeio | null;
+  /** Desconto (R$) combinado para quem paga até o vencimento: já vem no campo e sai se a data passar dele */
+  descontoAteVencer?: number | null;
   onCancelar: () => void;
   /** Grava. `emitirRecibo`: o "Confirmar e emitir recibo". Devolve o erro, ou null quando deu certo */
   onConfirmar: (dados: DadosInformar, opcoes: { emitirRecibo: boolean }) => Promise<string | null>;
@@ -89,11 +91,17 @@ export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inic
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
+  const descontoNaData = (d: string) => (descontoAteVencer && vencimento && d <= vencimento ? descontoAteVencer : 0);
+  // O desconto combinado acompanha a data do recebimento, enquanto a pessoa não escreveu outro
+  const mudarData = (d: string) => {
+    setEnc((x) => (x.desconto === descontoNaData(data) ? { ...x, desconto: descontoNaData(d) } : x));
+    setData(d);
+  };
   // Abriu de novo (outra conta, ou depois de cancelar) ou o saldo mudou (o Editar acabou de gravar outro valor): começa do zero
   useEffect(() => {
     if (!aberto) return;
     setValor(saldo); setData(chaveHojeBR()); setForma(inicial.formaPagamento ?? ""); setContaId(inicial.contaBancariaId);
-    setEnc({ juros: 0, multa: 0, desconto: 0, tarifa: 0 }); setComentario(""); setObsAberta(false); setAnexosAbertos(false); setErro("");
+    setEnc({ juros: 0, multa: 0, desconto: descontoNaData(chaveHojeBR()), tarifa: 0 }); setComentario(""); setObsAberta(false); setAnexosAbertos(false); setErro("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto, numero, saldo]);
 
@@ -159,7 +167,7 @@ export function PainelInformar({ aberto, tipo, numero, valorParcela, saldo, inic
           <FormField label="Valor da parcela">
             <InputDinheiro valor={valorParcela} onChange={() => {}} disabled aria-label="Valor da parcela" data-valor-parcela />
           </FormField>
-          <FormField label={R.data} required error={dataFutura ?? undefined}><InputData value={data} onChange={setData} aria-label={R.data} /></FormField>
+          <FormField label={R.data} required error={dataFutura ?? undefined}><InputData value={data} onChange={mudarData} aria-label={R.data} /></FormField>
           <FormField label={R.forma}>
             <Select value={forma} onChange={(e) => setForma(e.target.value)} aria-label={R.forma} data-forma-informar>
               <option value="">Não informada</option>
