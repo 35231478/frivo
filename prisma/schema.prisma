@@ -2523,6 +2523,7 @@ model Contrato {
   historicoStatus      ContratoHistoricoStatus[]
   recorrenciasLocais   ContratoRecorrenciaLocal[]
   pmocs                Pmoc[]
+  pmocAssinaturas      PmocAssinatura[]
   /// O prazo de atendimento que este contrato promete, por prioridade do chamado
   prazosAtendimento    ContratoPrazoAtendimento[]
   contasReceber        ContaReceber[]
@@ -9077,6 +9078,7 @@ model Pmoc {
   historico          PmocHistorico[]
   avisos             PmocAviso[]
   ocorrencias        PmocOcorrencia[]
+  assinaturasCliente PmocAssinaturaPlano[]
   ambientes          PmocAmbiente[]
 
   /// Anotações 01/12 (D): a ART do cadastro único (artNumero e o arquivo acima viram espelho/legado)
@@ -9092,6 +9094,46 @@ model Pmoc {
   @@index([unidadeId])
   @@index([contratoId])
   @@map("pmocs")
+}
+
+/// PMOC do zero: o cliente assina os planos do contrato por um link só. O pedido nasce com o token; assinado, guarda quem
+/// assinou. Opcional; não substitui a assinatura no documento impresso.
+model PmocAssinatura {
+  id          String    @id @default(cuid())
+  empresaId   String    @map("empresa_id")
+  contratoId  String    @map("contrato_id")
+  token       String    @unique
+  criadoPorId String?   @map("criado_por_id")
+  /// O último envio do link (renova a validade de 180 dias)
+  enviadoEm   DateTime  @default(now()) @map("enviado_em")
+  assinadoEm  DateTime? @map("assinado_em")
+  nome        String?
+  cpf         String?
+  /// PNG do quadro de assinatura, em data URL
+  assinatura  String?
+  ip          String?
+  userAgent   String?   @map("user_agent")
+
+  contrato Contrato              @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+  planos   PmocAssinaturaPlano[]
+
+  @@index([empresaId, contratoId])
+  @@map("pmoc_assinaturas")
+}
+
+/// O plano que a assinatura cobre, com a impressão do conteúdo quando foi assinado
+model PmocAssinaturaPlano {
+  id           String @id @default(cuid())
+  assinaturaId String @map("assinatura_id")
+  pmocId       String @map("pmoc_id")
+  impressao    String
+
+  assinatura PmocAssinatura @relation(fields: [assinaturaId], references: [id], onDelete: Cascade)
+  pmoc       Pmoc           @relation(fields: [pmocId], references: [id], onDelete: Cascade)
+
+  @@unique([assinaturaId, pmocId])
+  @@index([pmocId])
+  @@map("pmoc_assinatura_planos")
 }
 
 /// Anotações 01/12 (D) — o cadastro único da ART, por cliente. Contrato (pelo item), PMOC e orçamento apontam
