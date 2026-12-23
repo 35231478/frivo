@@ -45,7 +45,7 @@ export default async function ClientesPage({
 }) {
   const sp = await searchParams;
   const { busca = "", status = "", segmento = "", inativos = "", inadimplentes = "", etiqueta = "", perfil = "" } = sp;
-  const { cidade = "", uf = "", pais = "", pessoa = "", ie = "", im = "", cadastroDe = "", cadastroAte = "" } = sp;
+  const { cidade = "", uf = "", pais = "", pessoa = "", ie = "", im = "", codigo = "", cadastroDe = "", cadastroAte = "" } = sp;
   const session = await exigirSessao();
   const empresaId = session.user.empresaId;
   const p = (m: string, a: Parameters<typeof pode>[2]) => pode(session.user.permissoes, m, a, session.user.role);
@@ -65,7 +65,7 @@ export default async function ClientesPage({
   // para calcular um por um. A situação (?inativos=) é a parte da faixa: Ativo (o padrão), Inativo ou Todos.
   // "clinica" também acha "Clínica" (lib/busca-sem-acento)
   const semAcento = busca ? await BUSCA_SEM_ACENTO.clientes(empresaId, busca) : [];
-  const filtroSp = { busca, status, segmento, inativos, inadimplentes, etiqueta, perfil, cidade, uf, pais, pessoa, ie, im, cadastroDe, cadastroAte };
+  const filtroSp = { busca, status, segmento, inativos, inadimplentes, etiqueta, perfil, cidade, uf, pais, pessoa, ie, im, codigo, cadastroDe, cadastroAte };
   const comFiltro = Object.entries(filtroSp).some(([k, v]) => k !== "perfil" && v);
   const { where } = whereClientes(empresaId, filtroSp, semAcento, ve);
   // A mesma busca e situação, sem a aba: a contagem de cada aba

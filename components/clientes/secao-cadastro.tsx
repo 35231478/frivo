@@ -33,7 +33,7 @@ export function SecaoCadastro({ id, titulo, icone, dica, selo, resumo, consulta,
     <section className="rounded-card border border-surface-border bg-white shadow-card scroll-mt-4" data-secao-cadastro={id}>
       <div className="flex items-center gap-1 px-4 sm:px-6">
         <h3 className="flex-1 min-w-0">
-        <button type="button" onClick={aoAlternar} aria-expanded={aberta} aria-controls={idPainel} data-aba={id}
+        <button type="button" onClick={aoAlternar} aria-expanded={aberta} aria-controls={idPainel} data-secao-recolhe data-aba={id}
           className="w-full min-w-0 flex items-center gap-2 min-h-[48px] text-left text-sm font-semibold text-ink">
           <span className="text-acento shrink-0">{icone}</span>
           <span className="shrink-0">{titulo}</span>

@@ -42,10 +42,11 @@ export function destinoDaTelaCheia(lista: string, veioDe: string | null, atual: 
 
 /**
  * O Esc pode fechar a tela cheia? Não quando outra janela, menu ou lista aberta está na tela (o Esc é dela). A própria
- * tela cheia é um diálogo e não conta (o `escPodeSair` das páginas veria ela).
+ * tela cheia é um diálogo e não conta (o `escPodeSair` das páginas veria ela), nem a seção aberta de um formulário
+ * (`data-secao-recolhe`): é conteúdo da tela, não uma janela.
  */
 export function escFechaTelaCheia(raiz: HTMLElement | null, doc: Pick<Document, "querySelectorAll"> = document): boolean {
-  const outras = [...doc.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [aria-expanded="true"]')]
+  const outras = [...doc.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [aria-expanded="true"]:not([data-secao-recolhe])')]
     .filter((el) => el !== raiz && el.getClientRects().length > 0);
   return outras.length === 0;
 }
@@ -66,8 +67,10 @@ export function primeiroCampo(corpo: HTMLElement, { comDesabilitado = false }: {
 /* ───────── O contexto: o voltar e o rodapé ───────── */
 
 interface Ctx {
-  /** O X, o Voltar e o Esc. `salvo`: depois de gravar, sem perguntar e com a lista atualizada */
-  voltar: (opcoes?: { salvo?: boolean }) => void;
+  /** O X, o Voltar e o Esc. `salvo`: depois de gravar, sem perguntar e com a lista atualizada. `recarregar`: quando o
+   *  destino é este endereço (a ficha que a camada da lista intercepta), carrega a página: pelo router a ida é cancelada
+   *  pelo refresh e o formulário salvo ficava na tela (como em abrirFichaCriada) */
+  voltar: (opcoes?: { salvo?: boolean; recarregar?: string }) => void;
   rodape: HTMLElement | null;
   registrarRodape: () => () => void;
   /** À direita na barra do título, antes do X (Ler documento da Nova despesa) */
@@ -135,7 +138,7 @@ export function TelaCheia({ titulo, dica, lista, aoLadoDoTitulo, acoes, children
     veioDe.current = origemDaTela(enderecoAtual());
   }, []);
 
-  const voltar = useCallback((opcoes?: { salvo?: boolean }) => {
+  const voltar = useCallback((opcoes?: { salvo?: boolean; recarregar?: string }) => {
     if (saindo.current) return;
     const ir = () => {
       saindo.current = true;
@@ -149,6 +152,7 @@ export function TelaCheia({ titulo, dica, lista, aoLadoDoTitulo, acoes, children
         window.history.go(-passos);
         return;
       }
+      if (opcoes?.recarregar && destino.split(/[?#]/)[0] === opcoes.recarregar) { window.location.assign(destino); return; }
       router.push(destino, { scroll: false });
       if (opcoes?.salvo) router.refresh();
     };

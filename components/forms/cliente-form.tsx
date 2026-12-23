@@ -492,7 +492,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       if (!isEditing && saved?.id) return abrirFichaCriada(`/clientes/${saved.id}?criado=1`);
       marcarFormularioSalvo();
       // Em tela cheia, volta para onde a pessoa estava (a lista com os filtros ou a ficha)
-      if (telaCheia) { toast("Cadastro salvo."); telaCheia.voltar({ salvo: true }); return; }
+      if (telaCheia) { toast("Cadastro salvo."); telaCheia.voltar({ salvo: true, recarregar: fichaHref }); return; }
       // Aberta por um link (fora do painel), /clientes/<id> é interceptado pela camada da lista: a ficha carrega de novo,
       // já no painel dela
       if (painel) { router.push(voltar.href); router.refresh(); } else window.location.assign(voltar.href);
