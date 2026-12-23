@@ -114,3 +114,18 @@ describe("relatórios: Tela cheia e textos inteiros no celular", () => {
     expect(ler(`${FIN}inadimplentes-view.tsx`)).toMatch(/data-percentual-cartao>\{c\.percentual/);
   });
 });
+
+describe("Salvar filtros no título do relatório (Retenções, DRE, Margem e outros)", () => {
+  it("no celular tem a própria linha e não quebra; o título e a estrela ficam juntos", async () => {
+    const { TituloComEstrela } = await import("@/components/financeiro/estrela-relatorio");
+    await montar(h(TituloComEstrela, { id: "retencoes", nome: "Retenções na fonte", children: h("h1", null, "Retenções na fonte") }));
+    const caixaTitulo = $("[data-titulo-relatorio=retencoes]")!;
+    const botao = $("[data-abrir-salvar-personalizado]")!;
+    expect(caixaTitulo.className).toContain("max-sm:flex-wrap");
+    expect(caixaTitulo.firstElementChild!.className).toContain("max-sm:basis-full");
+    expect(caixaTitulo.firstElementChild!.querySelector("h1, [data-favoritar-relatorio]")).not.toBeNull();
+    expect(caixaTitulo.firstElementChild!.contains(botao)).toBe(false);
+    expect(botao.className).toContain("whitespace-nowrap");
+    expect(botao.className).toContain("max-sm:min-h-11");
+  });
+});
