@@ -10,15 +10,11 @@
 import { prisma } from "@/lib/prisma";
 import { anoBR } from "@/lib/fuso";
 import { um, type ParamsUrl } from "@/lib/listagem";
-import { extratoDaEmpresa } from "@/lib/financeiro/extrato-server";
-import { foraDosTotais } from "@/lib/financeiro/extrato";
 import { categoriasDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
 import { anosDoSeletor } from "@/lib/financeiro/fluxo-mensal";
 import { montarDre, type BaseDre, type Dre, type MovimentoDre } from "@/lib/financeiro/dre";
 import type { Db } from "@/lib/financeiro/movimentos-server";
-import { dividirPelosRateios, movimentosCompetencia } from "@/lib/financeiro/dre-centros-server";
-import { contaDaLinha } from "@/lib/financeiro/extrato-acoes";
-import { origemDaLinhaDoExtrato, type MovimentoComOrigem } from "@/lib/financeiro/centros-lancamentos";
+import { movimentosCompetencia, movimentosDoCaixa } from "@/lib/financeiro/dre-centros-server";
 import { estruturaDaDre } from "@/lib/financeiro/dre-config-server";
 
 export interface DreDaEmpresa extends Dre {
@@ -39,13 +35,7 @@ export function lerAnoDre(v: string | undefined, anoAtual: number): number {
  */
 export async function movimentosDoAno(empresaId: string, base: BaseDre, ano: number, agora: Date, db: Db = prisma): Promise<MovimentoDre[]> {
   const faixa = { de: `${ano}-01-01`, ate: `${ano}-12-31` };
-  if (base === "competencia") return (await movimentosCompetencia(empresaId, faixa, agora, db)).movimentos;
-  // Todas as contas, também as inativadas depois: o recebido numa conta encerrada continua sendo receita daquele mês
-  // (como na DRE de competência e na Análise de pagamentos e recebimentos; caçada de relatórios RL2-1)
-  const e = await extratoDaEmpresa(empresaId, faixa, agora, db, { todasAsContas: true });
-  const itens = e.linhas.filter((l) => l.realizada && l.movimentaSaldo && !foraDosTotais(l))
-    .map((l) => ({ m: { tipo: l.tipo, dia: l.dia, valor: l.valor, categoriaId: l.categoriaId, centroCustoId: l.centroCustoId, origem: origemDaLinhaDoExtrato(l) } as MovimentoComOrigem, conta: contaDaLinha(l) }));
-  return (await dividirPelosRateios(empresaId, itens, db)).movimentos;
+  return (base === "competencia" ? await movimentosCompetencia(empresaId, faixa, agora, db) : await movimentosDoCaixa(empresaId, faixa, agora, db)).movimentos;
 }
 
 export async function dreDaEmpresa(empresaId: string, base: BaseDre, sp: ParamsUrl, agora: Date = new Date(), db: Db = prisma): Promise<DreDaEmpresa> {

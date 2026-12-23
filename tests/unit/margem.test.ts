@@ -99,8 +99,8 @@ describe("Exportar (relatório em tabela)", () => {
     expect(hrefMargem({ visao: "os", mes: "2026-03" })).toBe("/financeiro/relatorios/margem?mes=2026-03");
   });
 
-  it("no catálogo, em Análise financeira, com a permissão da DRE", () => {
-    const g = catalogoRelatorios(2026).find((x) => x.id === "analise-financeira")!;
+  it("no catálogo, em Vendas, com a permissão da DRE", () => {
+    const g = catalogoRelatorios(2026).find((x) => x.id === "vendas")!;
     const r = g.relatorios.find((x) => x.id === "margem")!;
     expect([r.nome, r.href, r.modo, r.exige.permissao]).toEqual(["Margem por OS, obra e contrato", "/financeiro/relatorios/margem", "pagina", ["financeiro", "fluxoCaixa"]]);
   });

@@ -102,7 +102,7 @@ export async function fontesDoRealizado(
   return {
     recebimentos: recebimentos.map((r) => ({
       // O dinheiro que entrou: boleto pago com atraso traz juros e multa; com desconto, menos
-      id: r.id, valor: dinheiroDoRecebimento(r), data: r.data, estornadoEm: r.estornadoEm, contaBancariaId: r.contaBancariaId,
+      id: r.id, valor: dinheiroDoRecebimento(r), tarifa: Number(r.tarifa ?? 0), data: r.data, estornadoEm: r.estornadoEm, contaBancariaId: r.contaBancariaId,
       conta: { ...r.contaReceber, nome: nomeCliente(r.contaReceber.cliente) },
     })),
     antigas: antigas.map((c) => ({ ...c, nome: nomeCliente(c.cliente) })),

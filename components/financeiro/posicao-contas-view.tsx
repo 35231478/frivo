@@ -6,14 +6,18 @@ import { Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
-  AJUDA_POSICAO, LADOS_POSICAO, ROTULO_LADO_POSICAO, SUB_POSICAO, TITULO_POSICAO, URL_POSICAO, dataCurta, hrefPosicao, rotuloBaixado, rotuloPessoa,
-  type LadoPosicao, type LinhaPosicao, type ValoresPosicao,
+  AJUDA_POSICAO, AJUDA_VALOR_POSICAO, LADOS_POSICAO, ROTULO_LADO_POSICAO, ROTULO_VALOR_POSICAO, VALORES_POSICAO, SUB_POSICAO, TITULO_POSICAO, URL_POSICAO, dataCurta, hrefPosicao, rotuloBaixado, rotuloPessoa,
+  type LadoPosicao, type LinhaPosicao, type ValoresPosicao, type ValorPosicao,
 } from "@/lib/financeiro/posicao-contas";
 import type { PeriodoTela } from "@/lib/periodo";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { useAosPoucos } from "@/components/listagem/mostrar-mais";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
+import { FaixaPilulas, FiltrarPeriodoPor } from "@/components/relatorios/pilulas-filtro";
+import type { Base } from "@/lib/relatorios/fontes";
+import { ROTULO_BASE } from "@/lib/relatorios/modelos";
+import { filtrosParaUrl, type FiltroMontado } from "@/lib/relatorios/montador";
 import { Dica } from "@/components/ui/dica";
 import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 
@@ -26,6 +30,9 @@ export interface PosicaoContasViewProps {
   /** A página da lista (lib/relatorios/pagina.ts): as linhas acima são só as dela; os totais são de todas */
   pagina?: { pagina: number; porPagina: number; total: number };
   total: ValoresPosicao;
+  base?: Base;
+  valor?: ValorPosicao;
+  filtros?: FiltroMontado[];
 }
 
 const valor = valorSemMoeda;
@@ -41,7 +48,8 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
   const [busca, setBusca] = useState(p.busca ?? "");
   const quadro = useQuadroRelatorio({ titulo: TITULO_POSICAO });
   const receber = p.lado === "receber";
-  const params = { lado: p.lado === p.lados[0] ? null : p.lado, busca: p.busca, ...paramsDoPeriodo(p.periodo) };
+  const base = p.base ?? "vencimento", filtros = p.filtros ?? [], escolha = p.valor ?? "liquido";
+  const params = { lado: p.lado === p.lados[0] ? null : p.lado, busca: p.busca, base, valor: escolha, filtros: filtrosParaUrl(filtros), ...paramsDoPeriodo(p.periodo) };
   const pessoa = rotuloPessoa(p.lado);
   const { visiveis, rodape } = useAosPoucos(p.linhas, `${p.lado}|${p.busca ?? ""}|${p.periodo.rotulo}`);
   const cards = [
@@ -56,7 +64,7 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
       <CabecalhoRelatorio id="posicao-contas" icone={<Users className="w-5 h-5 text-ink-muted" />} titulo={TITULO_POSICAO} sub={SUB_POSICAO} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-posicao>
-        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo="Vencimento" dica="Pela data de vencimento das contas." />
+        <BarraPeriodo atualizar periodo={p.periodo} navegar={navegar} permitirTodos rotulo={ROTULO_BASE[base]} />
         {p.lados.length > 1 && (
           <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-alt border border-surface-border h-9" role="group" aria-label="Clientes ou fornecedores" data-lado-posicao>
             {LADOS_POSICAO.filter((l) => p.lados.includes(l)).map((l) => (
@@ -72,8 +80,20 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
           <input id="busca-posicao" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar pelo nome" data-busca-posicao
             className="h-9 w-56 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink" />
         </form>
+        <FiltrarPeriodoPor base={base} padrao="vencimento" navegar={navegar} />
+        {receber && (
+          <label className="flex flex-col gap-1 text-xs text-ink-muted">
+            <span className="inline-flex items-center gap-1">Recebido <Dica rotulo="Valor líquido e valor bruto" texto={AJUDA_VALOR_POSICAO} /></span>
+            <select className="h-9 w-36 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink" value={escolha} data-valor-posicao aria-label="Recebido pelo valor líquido ou bruto"
+              onChange={(e) => navegar({ valor: e.target.value === "bruto" ? "bruto" : null })}>
+              {VALORES_POSICAO.map((v) => <option key={v} value={v}>{ROTULO_VALOR_POSICAO[v]}</option>)}
+            </select>
+          </label>
+        )}
         <div className="sm:ml-auto"><ExportarRelatorio href={(f) => hrefPosicao(params, f)} /></div>
       </div>
+
+      <FaixaPilulas filtros={filtros} navegar={navegar} />
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4" data-resumo-posicao>
         {cards.map((c) => <CartaoResumo key={c.k} rotulo={c.rotulo} valor={c.v} sub={c.sub} forte={c.forte} data-total-posicao={c.k} />)}

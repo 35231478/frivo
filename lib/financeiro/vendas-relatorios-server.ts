@@ -18,6 +18,7 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import {
   itensVendidos, relacaoVendas, repartir, situacaoDaUrl, tipoItemDaUrl, type ItemBruto, type ValoresSituacao,
 } from "@/lib/financeiro/vendas-detalhe";
+import { detalhesDasVendas } from "@/lib/financeiro/vendas-notas-server";
 import { lerPaginacao, paginaValida } from "@/lib/listagem";
 import {
   clientesSemComprar, faixaSemComprarDaUrl, vendasPorCliente, vendasPorVendedor, visaoClientesDaUrl, type Venda,
@@ -49,8 +50,16 @@ function situacaoDaConta(c: ContaSituacao, hoje: string) {
   const recebido = c.recebimentos.length ? c.recebimentos.reduce((s, r) => s + cent(dinheiroDoRecebimento(r)), 0) : cent(recebidoDaConta(c));
   const aberto = cent(saldoDaConta(c));
   const venc = c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null;
-  return { recebido, aberto, vencido: venc && venc < hoje ? aberto : 0, perda: c.status === "PERDA" ? cent(Number(c.valorPerda ?? 0)) : 0 };
+  const atrasada = !!venc && venc < hoje && aberto > 0;
+  return {
+    recebido, aberto, vencido: atrasada ? aberto : 0, perda: c.status === "PERDA" ? cent(Number(c.valorPerda ?? 0)) : 0,
+    // A previsão de contrato ainda não é cobrança: não entra na média de dias em atraso
+    diasAtraso: atrasada && c.status !== "PREVISTO" ? diasEntre(venc, hoje) : 0, parcelasAtraso: atrasada && c.status !== "PREVISTO" ? 1 : 0,
+  };
 }
+const diasEntre = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+type Situacao = ReturnType<typeof situacaoDaConta>;
+const SITUACAO_CENTAVOS_ZERO: Situacao = { recebido: 0, aberto: 0, vencido: 0, perda: 0, diasAtraso: 0, parcelasAtraso: 0 };
 
 /**
  * A situação de cada venda: a conta; a parcelada, as parcelas; a renegociada, a conta nova (e as parcelas dela). As
@@ -70,19 +79,20 @@ async function situacoes(empresaId: string, contas: ContaSituacao[], hoje: strin
   const partes = (c: ContaSituacao): ContaSituacao[] => (c.status === "PARCELADO" ? porLancamento.get(c.id) ?? [] : [c]);
 
   const somaDe = (lista: ContaSituacao[]) => {
-    const t = { recebido: 0, aberto: 0, vencido: 0, perda: 0 };
-    for (const x of lista) { const v = situacaoDaConta(x, hoje); t.recebido += v.recebido; t.aberto += v.aberto; t.vencido += v.vencido; t.perda += v.perda; }
+    const t = { ...SITUACAO_CENTAVOS_ZERO };
+    for (const x of lista) { const v = situacaoDaConta(x, hoje); for (const k of Object.keys(t) as (keyof Situacao)[]) t[k] += v[k]; }
     return t;
   };
   // A conta nova de uma renegociação que juntou várias se reparte entre elas pelo valor de cada uma
   const antigas = new Map<string, ContaSituacao[]>();
   for (const c of contas) if (c.status === "RENEGOCIADO" && c.renegociadaEmId && novaPorId.has(c.renegociadaEmId)) antigas.set(c.renegociadaEmId, [...(antigas.get(c.renegociadaEmId) ?? []), c]);
-  const parteDaNova = new Map<string, { recebido: number; aberto: number; vencido: number; perda: number }>();
+  const parteDaNova = new Map<string, Situacao>();
   for (const [novaId, olds] of antigas) {
     const t = somaDe(partes(novaPorId.get(novaId)!));
     const pesos = olds.map((o) => cent(Number(o.valor)));
     const [r, a, ve, pe] = [t.recebido, t.aberto, t.vencido, t.perda].map((x) => repartir(x, pesos));
-    olds.forEach((o, i) => parteDaNova.set(o.id, { recebido: r[i], aberto: a[i], vencido: ve[i], perda: pe[i] }));
+    // O atraso não se divide em dinheiro: fica na primeira, para a parcela contar uma vez na média
+    olds.forEach((o, i) => parteDaNova.set(o.id, { recebido: r[i], aberto: a[i], vencido: ve[i], perda: pe[i], diasAtraso: i ? 0 : t.diasAtraso, parcelasAtraso: i ? 0 : t.parcelasAtraso }));
   }
 
   const saida = new Map<string, ValoresSituacao>();
@@ -90,8 +100,11 @@ async function situacoes(empresaId: string, contas: ContaSituacao[], hoje: strin
     // A renegociada: o que entrou nela antes da renegociação, mais a parte dela na conta nova
     const t = somaDe(partes(c));
     const n = parteDaNova.get(c.id);
-    if (n) { t.recebido += n.recebido; t.aberto += n.aberto; t.vencido += n.vencido; t.perda += n.perda; }
-    saida.set(c.id, { recebido: t.recebido / 100, aberto: t.aberto / 100, vencido: t.vencido / 100, perda: t.perda / 100 });
+    if (n) for (const k of Object.keys(t) as (keyof Situacao)[]) t[k] += n[k];
+    saida.set(c.id, {
+      recebido: t.recebido / 100, aberto: t.aberto / 100, vencido: t.vencido / 100, perda: t.perda / 100,
+      ...(t.parcelasAtraso && { diasAtraso: t.diasAtraso, parcelasAtraso: t.parcelasAtraso }),
+    });
   }
   return saida;
 }
@@ -146,7 +159,7 @@ export async function vendasDaEmpresa(
 }
 
 /** Os dias do período para a busca (o "Todo o período" vai de sempre até o fim do ano que vem) */
-function diasDaBusca(dias: { de: string | null; ate: string | null } | null, agora: Date) {
+export function diasDaBusca(dias: { de: string | null; ate: string | null } | null, agora: Date) {
   return { de: dias?.de ?? DESDE_SEMPRE, ate: dias?.ate ?? `${Number(hojeBR(agora).slice(0, 4)) + 1}-12-31` };
 }
 
@@ -197,7 +210,7 @@ export async function relacaoVendasDaEmpresa(empresaId: string, sp: Sp, o: { exp
   const pedido = sp.vendedor ?? null;
   const vendedor = pedido === "sem" || vendedores.some((v) => v.id === pedido) ? pedido : null;
   const situacao = situacaoDaUrl(sp.situacao);
-  const r = relacaoVendas(vendas, dias, { situacao, vendedor });
+  const r = relacaoVendas(vendas, dias, { situacao, vendedor }, await detalhesDasVendas(empresaId, vendas.filter((v) => v.dia >= dias.de && v.dia <= dias.ate), db));
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
   const pagina = o.exportar ? 1 : paginaValida(pedida, porPagina, r.linhas.length);
   const linhas = o.exportar ? r.linhas : r.linhas.slice((pagina - 1) * porPagina, pagina * porPagina);
@@ -218,8 +231,14 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
   if (!vendas.length) return new Map();
   const contas = await db.contaReceber.findMany({
     where: { empresaId, id: { in: vendas.map((v) => v.contaId) } },
-    select: { id: true, medicaoId: true, orcamentoId: true, contratoId: true },
+    select: { id: true, medicaoId: true, orcamentoId: true, contratoId: true, orcamento: { select: { totalGeral: true } } },
   });
+  // O orçamento cobrado em mais de uma conta (a entrada e o saldo): cada uma leva a parte dela da quantidade
+  const valorDaVenda = new Map(vendas.map((v) => [v.contaId, v.valor]));
+  const parteDaQuantidade = (contaId: string, total: number, quantidade: number) => {
+    const parte = total > 0 ? (valorDaVenda.get(contaId) ?? total) / total : 1;
+    return parte >= 0.995 ? quantidade : Math.round(quantidade * parte * 1000) / 1000;
+  };
   const medicoes = [...new Set(contas.map((c) => c.medicaoId).filter((x): x is string => !!x))];
   const orcamentos = [...new Set(contas.filter((c) => !c.medicaoId).map((c) => c.orcamentoId).filter((x): x is string => !!x))];
   const contratos = [...new Set(contas.filter((c) => !c.medicaoId && !c.orcamentoId).map((c) => c.contratoId).filter((x): x is string => !!x))];
@@ -262,12 +281,13 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
         const produto = i.tipo === "PRODUTO";
         const id = produto ? i.produtoId : i.servicoId;
         const nome = (produto ? i.produto?.nome : i.servico?.nome) ?? i.descricao;
-        return { tipo: produto ? "produto" : "servico", chave: id ?? chaveDescricao(i.descricao), nome, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal) };
+        return { tipo: produto ? "produto" : "servico", chave: id ?? chaveDescricao(i.descricao), nome, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal), ...(produto && id && { produtoId: id }) };
       });
     } else if (c.orcamentoId) {
+      const total = Number(c.orcamento?.totalGeral ?? 0);
       itens = [
-        ...(porOrcServ.get(c.orcamentoId) ?? []).map((i): ItemBruto => ({ tipo: "servico", chave: i.servicoId ?? chaveDescricao(i.descricao), nome: i.servico?.nome ?? i.descricao, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal) })),
-        ...(porOrcProd.get(c.orcamentoId) ?? []).map((i): ItemBruto => ({ tipo: "produto", chave: i.produtoId ?? chaveDescricao(i.descricao), nome: i.produto?.nome ?? i.descricao, quantidade: Number(i.quantidade), valorTotal: Number(i.valorTotal) })),
+        ...(porOrcServ.get(c.orcamentoId) ?? []).map((i): ItemBruto => ({ tipo: "servico", chave: i.servicoId ?? chaveDescricao(i.descricao), nome: i.servico?.nome ?? i.descricao, quantidade: parteDaQuantidade(c.id, total, Number(i.quantidade)), valorTotal: Number(i.valorTotal) })),
+        ...(porOrcProd.get(c.orcamentoId) ?? []).map((i): ItemBruto => ({ tipo: "produto", chave: i.produtoId ?? chaveDescricao(i.descricao), nome: i.produto?.nome ?? i.descricao, quantidade: parteDaQuantidade(c.id, total, Number(i.quantidade)), valorTotal: Number(i.valorTotal), ...(i.produtoId && { produtoId: i.produtoId }) })),
       ];
     } else if (c.contratoId) {
       itens = (porContrato.get(c.contratoId) ?? []).map((i): ItemBruto => ({

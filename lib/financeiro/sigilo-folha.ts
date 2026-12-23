@@ -155,7 +155,7 @@ export const juntarFolhaDaCompetencia = <T extends LinhaDeCompetencia>(linhas: r
   (g, k) => ({ ...semNome(g, `${PREFIXO_FOLHA}${k || "sem"}`), dia: g.map((l) => l.dia).sort().at(-1)!, condicao: "", repeticao: false }),
 );
 
-interface ParcelaComData { id: string; lado: string; data: string; vencimento: string | null; aberto: number; baixado: number; perda: number; descricao: string; nome: string; pessoa?: string | null; href: string; origem?: string; categorias?: string[]; centros?: string[]; rateio?: LinhaRateio[] }
+interface ParcelaComData { id: string; lado: string; data: string; vencimento: string | null; aberto: number; baixado: number; perda: number; descricao: string; nome: string; pessoa?: string | null; href: string; origem?: string; categorias?: string[]; centros?: string[]; conta?: string | null; rateio?: LinhaRateio[] }
 
 /** A parcela de folha com rateio, dividida por categoria e centro (centavos): a linha juntada não guarda o rateio de ninguém */
 function dividirParcela<T extends ParcelaComData>(p: T): T[] {
@@ -177,21 +177,43 @@ const daFolha = (p: ParcelaComData, folha: ReadonlySet<string>) => p.lado === "p
 /** A Relação e a Posição de contas (valores em centavos): uma parcela por data, vencimento, categorias e centros */
 export const juntarFolhaDaRelacao = <T extends ParcelaComData>(parcelas: readonly T[], folha: ReadonlySet<string>): T[] => juntarFolha(
   parcelas.flatMap((p) => (daFolha(p, folha) ? dividirParcela(p) : [p])), (p) => daFolha(p, folha),
-  (p) => `${p.data}-${p.vencimento ?? ""}-${(p.categorias ?? []).join(",")}-${(p.centros ?? []).join(",")}`,
+  (p) => `${p.data}-${p.vencimento ?? ""}-${(p.categorias ?? []).join(",")}-${(p.centros ?? []).join(",")}-${p.conta ?? ""}`,
   (g, k) => ({
     ...g[0], id: `${PREFIXO_FOLHA}${k}`, descricao: ROTULO_FOLHA, nome: ROTULO_FOLHA, pessoa: "folha", href: "", origem: undefined,
     aberto: g.reduce((s, p) => s + p.aberto, 0), baixado: g.reduce((s, p) => s + p.baixado, 0), perda: 0,
   }),
 );
 
-interface BaixaDaFolha { id: string; dia: string; contaBancariaId: string | null; contaNome: string; nome: string; descricao: string; forma: string | null; principal: number; juros: number; multa: number; desconto: number; tarifa: number; liquido: number; href: string; agrupadas?: number }
-/** A Análise de pagamentos: uma baixa por dia e conta bancária */
+interface BaixaDaFolha { id: string; dia: string; contaBancariaId: string | null; contaNome: string; nome: string; descricao: string; forma: string | null; principal: number; juros: number; multa: number; desconto: number; tarifa: number; liquido: number; href: string; agrupadas?: number; contaId?: string; origem?: string | null; pessoa?: string | null; vencimento?: string | null; categorias?: string[]; centros?: string[]; rateio?: LinhaRateio[] }
+const VALORES_DA_BAIXA = ["principal", "juros", "multa", "desconto", "tarifa", "liquido"] as const;
+
+/** O pagamento de folha com rateio em uma linha por categoria e centro: só a primeira conta como baixa */
+function dividirBaixa<T extends BaixaDaFolha>(b: T): T[] {
+  if (!b.rateio || !temRateio(b.rateio)) return [{ ...b, rateio: undefined }];
+  const partes = new Map<string, T>();
+  for (const campo of VALORES_DA_BAIXA) {
+    if (!(b[campo] > 0)) continue;
+    for (const x of dividirPeloRateio({ tipo: "SAIDA", dia: "", valor: b[campo], categoriaId: null }, b.rateio)) {
+      const k = `${x.categoriaId ?? ""}|${x.centroCustoId ?? ""}`;
+      const parte = partes.get(k) ?? {
+        ...b, rateio: undefined, agrupadas: partes.size ? 0 : b.agrupadas, principal: 0, juros: 0, multa: 0, desconto: 0, tarifa: 0, liquido: 0,
+        categorias: x.categoriaId ? [x.categoriaId] : [], centros: x.centroCustoId ? [x.centroCustoId] : [],
+      };
+      parte[campo] = (cent(parte[campo]) + cent(x.valor)) / 100;
+      partes.set(k, parte);
+    }
+  }
+  return partes.size ? [...partes.values()] : [{ ...b, rateio: undefined }];
+}
+/** A Análise de pagamentos: uma baixa por dia, conta bancária, categoria e centro de custo */
 export const juntarFolhaDasBaixas = <T extends BaixaDaFolha>(baixas: readonly T[], daFolha: ReadonlySet<string>): T[] => juntarFolha(
-  baixas, (b) => daFolha.has(b.id), (b) => `${b.dia}-${b.contaBancariaId ?? ""}-${b.contaNome}`,
+  baixas.flatMap((b) => (daFolha.has(b.id) ? dividirBaixa(b) : [b])), (b) => daFolha.has(b.id),
+  (b) => [b.dia, b.contaBancariaId ?? "", b.contaNome, ...(b.categorias?.length || b.centros?.length ? [(b.categorias ?? []).join(","), (b.centros ?? []).join(",")] : [])].join("-"),
   (g, k) => {
     const soma = (c: "principal" | "juros" | "multa" | "desconto" | "tarifa" | "liquido") => g.reduce((s, b) => s + cent(b[c]), 0) / 100;
     return {
-      ...g[0], id: `${PREFIXO_FOLHA}${k}`, nome: ROTULO_FOLHA, descricao: "", href: "", forma: comum(g, (b) => b.forma), agrupadas: g.length,
+      ...g[0], id: `${PREFIXO_FOLHA}${k}`, nome: ROTULO_FOLHA, descricao: "", href: "", forma: comum(g, (b) => b.forma), agrupadas: g.reduce((n, b) => n + (b.agrupadas ?? 1), 0),
+      contaId: "", origem: undefined, pessoa: "folha", vencimento: null,
       principal: soma("principal"), juros: soma("juros"), multa: soma("multa"), desconto: soma("desconto"), tarifa: soma("tarifa"), liquido: soma("liquido"),
     };
   },

@@ -15,6 +15,7 @@ import type { LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import {
   diasDoPeriodo, ehPeriodo, periodoPadrao, type AlcanceRelatorio, type PeriodoEnvio, type PeriodoEscolhido,
 } from "@/lib/relatorios/agendador-periodos";
+import { modeloPorId } from "@/lib/relatorios/modelos";
 import { lerRecorrencia, regraDaRecorrencia, type Frequencia, type Quando } from "@/lib/relatorios/agendador-recorrencia";
 
 export type { PeriodoEnvio } from "@/lib/relatorios/agendador-periodos";
@@ -31,35 +32,53 @@ export interface RelatorioAgendavel {
 
 const DRE = "DRE", FLUXO = "Fluxo de caixa", ANALISE = "Análise financeira", VENDAS = "Vendas", COMPRAS = "Compras", ESTOQUE = "Estoque";
 export const GRUPO_PERSONALIZADOS = "Personalizados";
+/** Os relatórios prontos do montador entram com o nome e o grupo deles */
+const doModelo = (id: string): RelatorioAgendavel => { const m = modeloPorId(id)!; return { id, nome: m.nome, grupo: m.grupo, alcance: "periodo" }; };
+
 export const RELATORIOS_AGENDAVEIS: readonly RelatorioAgendavel[] = [
   { id: "dre", nome: "DRE Gerencial", grupo: DRE, alcance: "acumulado" },
   { id: "dre-centro-custo", nome: "DRE por centro de custo", grupo: DRE, alcance: "periodo" },
   { id: "fluxo-diario", nome: "Fluxo de caixa diário", grupo: FLUXO, alcance: "mes" },
   { id: "fluxo-mensal", nome: "Fluxo de caixa mensal", grupo: FLUXO, alcance: "ano" },
   { id: "visao-de-caixa", nome: "Visão de caixa", grupo: "Visão de caixa", alcance: "acumulado" },
+  { id: "visao-caixa-centro", nome: "Visão de caixa por centro de custo", grupo: "Visão de caixa", alcance: "periodo" },
   { id: "inadimplentes", nome: "Análise de inadimplentes", grupo: ANALISE, alcance: "dia" },
-  { id: "baixas", nome: "Análise de pagamentos e recebimentos", grupo: ANALISE, alcance: "periodo" },
+  { id: "baixas", nome: "Análise de recebimentos e pagamentos", grupo: ANALISE, alcance: "periodo" },
+  { id: "baixas-pagar", nome: "Análise de pagamentos", grupo: ANALISE, alcance: "periodo" },
   { id: "analise-categorias", nome: "Análise por categorias", grupo: ANALISE, alcance: "periodo" },
+  doModelo("categorias-situacao"),
   { id: "categorias-mensal", nome: "Gráfico de receitas e despesas por categoria", grupo: ANALISE, alcance: "periodo" },
   { id: "analise-centros", nome: "Análise por centros de custo", grupo: ANALISE, alcance: "periodo" },
   { id: "lancamentos-centros", nome: "Lançamentos por categoria e centro de custo", grupo: ANALISE, alcance: "periodo" },
+  doModelo("centros-situacao"),
   { id: "relacao-contas", nome: "Relação de contas a receber/pagar", grupo: ANALISE, alcance: "periodo" },
   { id: "posicao-contas", nome: "Posição de contas por cliente/fornecedor", grupo: ANALISE, alcance: "periodo" },
+  doModelo("vencimento-grafico"),
+  doModelo("vendedores-situacao"),
   { id: "retencoes", nome: "Retenções na fonte", grupo: ANALISE, alcance: "mesOuAno" },
-  { id: "impostos-notas", nome: "Impostos por nota fiscal", grupo: ANALISE, alcance: "periodo" },
-  { id: "margem", nome: "Margem por OS, obra e contrato", grupo: ANALISE, alcance: "periodo" },
+  doModelo("relacao-lancamentos"),
   { id: "vendas-clientes", nome: "Vendas por cliente", grupo: VENDAS, alcance: "periodo" },
   { id: "vendas-vendedores", nome: "Vendas por vendedor", grupo: VENDAS, alcance: "periodo" },
   { id: "vendas-relacao", nome: "Relação de vendas", grupo: VENDAS, alcance: "periodo" },
+  doModelo("vendas-mes"),
   { id: "servicos-prestados", nome: "Serviços prestados", grupo: VENDAS, alcance: "periodo" },
+  doModelo("servicos-detalhe"),
+  doModelo("cliente-servico"),
   { id: "produtos-vendidos", nome: "Produtos vendidos", grupo: VENDAS, alcance: "periodo" },
+  doModelo("produtos-detalhe"),
+  doModelo("produtos-vendedor"),
+  doModelo("cmv"),
   { id: "situacao-contratos", nome: "Situação dos contratos", grupo: VENDAS, alcance: "periodo" },
   { id: "situacao-orcamentos", nome: "Situação dos orçamentos", grupo: VENDAS, alcance: "periodo" },
+  { id: "impostos-notas", nome: "Impostos por nota fiscal", grupo: VENDAS, alcance: "periodo" },
+  { id: "margem", nome: "Margem por OS, obra e contrato", grupo: VENDAS, alcance: "periodo" },
   { id: "compras-categorias", nome: "Compras por categoria e por mês", grupo: COMPRAS, alcance: "periodo" },
   { id: "compras-produtos", nome: "Compras por produto", grupo: COMPRAS, alcance: "periodo" },
   { id: "compras-notas", nome: "Relação das compras", grupo: COMPRAS, alcance: "periodo" },
+  doModelo("compras-fornecedor"),
   { id: "compras-itens", nome: "Relação dos produtos comprados", grupo: COMPRAS, alcance: "periodo" },
-  { id: "giro-abc", nome: "Giro de estoque e curva ABC", grupo: ESTOQUE, alcance: "periodo" },
+  { id: "giro-abc", nome: "Giro de estoque", grupo: ESTOQUE, alcance: "periodo" },
+  { id: "curva-abc", nome: "Curva ABC", grupo: ESTOQUE, alcance: "periodo" },
   { id: "movimentacoes-estoque", nome: "Movimentações de estoque", grupo: ESTOQUE, alcance: "periodo" },
 ];
 const IDS = new Set(RELATORIOS_AGENDAVEIS.map((r) => r.id));

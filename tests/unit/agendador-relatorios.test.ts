@@ -145,7 +145,8 @@ describe("período de cada relatório", () => {
   it("os nomes e os grupos são os do catálogo, e cada um tem como ser gerado", () => {
     const catalogo = new Map(catalogoRelatorios(2026).flatMap((g) => g.relatorios.map((r) => [r.id, `${g.nome} › ${r.nome}`])));
     for (const r of RELATORIOS_AGENDAVEIS) {
-      expect(`${r.grupo} › ${r.nome}`).toBe(catalogo.get(r.id));
+      // O agendamento gravado como "baixas" envia os dois lados, cada um numa tabela; no catálogo são dois relatórios
+      expect(`${r.grupo} › ${r.nome}`).toBe(r.id === "baixas" ? "Análise financeira › Análise de recebimentos e pagamentos" : catalogo.get(r.id));
       expect(temGerador(r.id) || ["dre", "visao-de-caixa", "relacao-contas"].includes(r.id), r.id).toBe(true);
     }
   });
@@ -261,7 +262,11 @@ describe("e-mail e permissão", () => {
     ];
     for (const u of perfis) for (const ligado of [todos, (m: string) => m !== "financeiro"]) {
       const naPagina = new Set(relatoriosVisiveis(2026, u, ligado).flatMap((g) => g.relatorios.map((r) => r.id)));
-      for (const id of ids) expect(podeAbrirRelatorio(id, u, ligado), `${id}`).toBe(naPagina.has(id));
+      for (const id of ids) {
+        if (id !== "baixas") expect(podeAbrirRelatorio(id, u, ligado), `${id}`).toBe(naPagina.has(id));
+        // Quem só vê o pagar tem a Análise de pagamentos na lista e continua abrindo o que gravou antes, com o lado dele
+        else expect(podeAbrirRelatorio(id, u, ligado)).toBe(naPagina.has("baixas") || naPagina.has("baixas-pagar"));
+      }
     }
     expect(podeAbrirRelatorio("nao-existe", { permissoes: PRESETS.ADMINISTRADOR, role: "ADMIN" }, todos)).toBe(false);
   });

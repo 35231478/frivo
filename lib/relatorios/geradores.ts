@@ -8,7 +8,7 @@
 import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import type { QuemVe } from "@/lib/escopo/proprios";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
-import { arquivoEstoque, tabelaGiro, tabelaMovimentacoes } from "@/lib/estoque/relatorios-estoque";
+import { arquivoEstoque, BASE_ARQUIVO_GIRO, visaoGiroDaUrl, tabelaGiro, tabelaMovimentacoes } from "@/lib/estoque/relatorios-estoque";
 import { giroDaEmpresa, movimentacoesDaEmpresa } from "@/lib/estoque/relatorios-estoque-server";
 import { arquivoBaixas, tabelaBaixas } from "@/lib/financeiro/baixas";
 import { baixasDaEmpresa, ladosDasBaixas } from "@/lib/financeiro/baixas-server";
@@ -45,6 +45,9 @@ import { ROTULO_SITUACAO, tabelaItensVendidos, tabelaRelacaoVendas } from "@/lib
 import { arquivoVendas, tabelaMaioresClientes, tabelaSemComprar, tabelaVendedores } from "@/lib/financeiro/vendas-relatorios";
 import { itensVendidosDaEmpresa, relacaoVendasDaEmpresa, vendasClientesDaEmpresa, vendasVendedoresDaEmpresa } from "@/lib/financeiro/vendas-relatorios-server";
 import type { Permissoes } from "@/lib/permissoes";
+import { MODELOS } from "@/lib/relatorios/modelos";
+import { relatorioMontado, tabelaDoMontado } from "@/lib/relatorios/montado-server";
+import { filtrosEmTexto } from "@/lib/relatorios/montador";
 import type { RelatorioTabela } from "@/lib/relatorios/tabela";
 
 export interface QuemGera extends QuemVe { permissoes: Permissoes | null | undefined; role?: string }
@@ -55,8 +58,9 @@ type Gerador = (p: PedidoTabela) => Promise<RelatorioTabela[]>;
 const GERADORES: Record<string, Gerador> = {
   "dre-centro-custo": async ({ empresaId, sp, agora }) => {
     const d = await dreCentrosDaEmpresa(empresaId, sp, agora);
-    return [tabelaDreCentros(d, { rotuloPeriodo: d.periodo.rotulo, arquivo: arquivoDreCentros(d.periodo.dias ?? null, d.periodo.mes) })];
+    return [tabelaDreCentros(d, { rotuloPeriodo: d.periodo.rotulo, arquivo: arquivoDreCentros(d.periodo.dias ?? null, d.periodo.mes, d.base), base: d.base, filtros: filtrosEmTexto(d.filtros) })];
   },
+  "visao-caixa-centro": (p) => GERADORES["dre-centro-custo"]({ ...p, sp: { ...p.sp, regime: "caixa" } }),
   "fluxo-diario": async ({ empresaId, sp, agora }) => [tabelaFluxoDiario(await fluxoDiarioDaEmpresa(empresaId, sp, agora))],
   "fluxo-mensal": async ({ empresaId, sp, agora }) => [tabelaFluxoMensal(await fluxoMensalDaEmpresa(empresaId, { ...sp, visao: "mensal" }, agora))],
   "analise-categorias": async ({ empresaId, sp, agora }) => [tabelaAnaliseCategorias(await analiseCategoriasDaEmpresa(empresaId, sp, agora))],
@@ -73,12 +77,13 @@ const GERADORES: Record<string, Gerador> = {
     return [tabelaLancamentosCentros(l, { rotuloPeriodo: l.periodo.rotulo, arquivo: arquivoLancamentosCentros(l.periodo.dias, l.periodo.mes) })];
   },
   // Sem o lado no endereço, um arquivo por lado que a pessoa vê (os recebimentos e os pagamentos)
+  "baixas-pagar": (p) => GERADORES.baixas({ ...p, sp: { ...p.sp, lado: "pagar" } }),
   baixas: async ({ empresaId, sp, quem, agora }) => {
     const permitidos = ladosDasBaixas(quem);
     const saida: RelatorioTabela[] = [];
     for (const lado of permitidos.some((l) => l === sp.lado) ? permitidos.filter((l) => l === sp.lado) : permitidos) {
       const b = await baixasDaEmpresa(empresaId, { ...sp, lado }, [lado], agora, undefined, semFolhaPara(quem));
-      saida.push(tabelaBaixas(b, { rotuloPeriodo: b.periodo.rotulo, arquivo: arquivoBaixas(b.lado, b.periodo.dias, b.periodo.mes), nomeConta: b.nomeConta }));
+      saida.push(tabelaBaixas(b, { rotuloPeriodo: b.periodo.rotulo, arquivo: arquivoBaixas(b.lado, b.periodo.dias, b.periodo.mes), nomeConta: b.nomeConta, base: b.base, filtros: filtrosEmTexto(b.filtros) }));
     }
     return saida;
   },
@@ -87,7 +92,7 @@ const GERADORES: Record<string, Gerador> = {
     const saida: RelatorioTabela[] = [];
     for (const lado of permitidos.some((l) => l === sp.lado) ? permitidos.filter((l) => l === sp.lado) : permitidos) {
       const p = await posicaoDaEmpresa(empresaId, { ...sp, lado }, [lado], agora, semFolhaPara(quem));
-      saida.push(tabelaPosicao(p, { rotuloPeriodo: p.periodo.rotulo, busca: p.busca, arquivo: arquivoPosicao(p.lado, p.periodo.dias, p.periodo.mes) }));
+      saida.push(tabelaPosicao(p, { rotuloPeriodo: p.periodo.rotulo, busca: p.busca, base: p.base, valor: p.valor, filtros: filtrosEmTexto(p.filtros), arquivo: arquivoPosicao(p.lado, p.periodo.dias, p.periodo.mes) }));
     }
     return saida;
   },
@@ -140,9 +145,10 @@ const GERADORES: Record<string, Gerador> = {
   "compras-notas": (p) => comprasDetalhe(p, "notas"),
   "compras-itens": (p) => comprasDetalhe(p, "itens"),
   "giro-abc": async ({ empresaId, sp, agora }) => {
-    const r = await giroDaEmpresa(empresaId, sp, agora);
-    return [tabelaGiro(r, { rotuloPeriodo: r.periodo.rotulo, classe: r.classe, arquivo: arquivoEstoque("giro-e-curva-abc", r.periodo.dias, r.periodo.mes) })];
+    const r = await giroDaEmpresa(empresaId, sp, agora), visao = visaoGiroDaUrl(sp.visao);
+    return [tabelaGiro(r, { rotuloPeriodo: r.periodo.rotulo, classe: r.classe, visao, arquivo: arquivoEstoque(BASE_ARQUIVO_GIRO[visao], r.periodo.dias, r.periodo.mes) })];
   },
+  "curva-abc": (p) => GERADORES["giro-abc"]({ ...p, sp: { ...p.sp, visao: "abc" } }),
   "movimentacoes-estoque": async ({ empresaId, sp, quem, agora }) => {
     const comCusto = usuarioVeCustoDeCompra(quem);
     const r = await movimentacoesDaEmpresa(empresaId, sp, { comCusto, exportar: true }, agora);
@@ -153,6 +159,8 @@ const GERADORES: Record<string, Gerador> = {
     return [t];
   },
 };
+
+for (const m of MODELOS) GERADORES[m.id] = async ({ empresaId, sp, quem, agora }) => [tabelaDoMontado(await relatorioMontado(empresaId, m, sp, quem, agora))];
 
 async function itensVendidos({ empresaId, sp, agora }: PedidoTabela, tipo: "servico" | "produto"): Promise<RelatorioTabela[]> {
   const r = await itensVendidosDaEmpresa(empresaId, { ...sp, tipo }, agora);

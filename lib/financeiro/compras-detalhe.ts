@@ -62,7 +62,13 @@ export interface ItemCompra {
   nome: string;
   unidade: string;
   quantidade: number;
-  /** A parte do valor da nota que é deste item */
+  /** O valor do item na nota, antes do desconto e do frete */
+  bruto: number;
+  /** A parte do item no desconto da nota (o total da nota menor que a soma dos itens) */
+  desconto: number;
+  /** A parte do item no frete, nos impostos e nas outras despesas (o total maior que a soma dos itens) */
+  acrescimo: number;
+  /** A parte do valor da nota que é deste item: o bruto, menos o desconto, mais o acréscimo */
   valor: number;
 }
 
@@ -92,6 +98,7 @@ export function itensDaNota(n: NotaCompraDetalhe): ItemCompra[] {
     chave: i.produtoId ?? chaveDescricao(i.descricao), nome: i.produto ?? i.descricao,
     unidade: i.produtoId ? i.unidadeProduto ?? i.unidade : i.unidade,
     quantidade: Math.round((i.produtoId ? i.quantidade * (i.fator || 1) : i.quantidade) * 1000) / 1000,
+    bruto: cent(i.valorTotal) / 100, desconto: Math.max(0, cent(i.valorTotal) - partes[k]) / 100, acrescimo: Math.max(0, partes[k] - cent(i.valorTotal)) / 100,
     valor: partes[k] / 100,
   }));
 }
@@ -147,12 +154,16 @@ export function relacaoNotas(notas: readonly NotaCompraDetalhe[]) {
 }
 
 /** Cada item das notas, pela emissão e pela ordem na nota */
+/** O valor unitário do item: o bruto dividido pela quantidade */
+export const unitarioDaCompra = (i: { bruto: number; quantidade: number }) => (i.quantidade > 0 ? Math.round((i.bruto / i.quantidade) * 100) / 100 : null);
+const somaDe = (l: readonly ItemCompra[], k: "bruto" | "desconto" | "acrescimo") => l.reduce((s, i) => s + cent(i[k]), 0) / 100;
+
 export function relacaoItens(notas: readonly NotaCompraDetalhe[]) {
   const porId = new Map(notas.map((n) => [n.notaId, n]));
   const linhas = relacaoNotas(notas).linhas.flatMap((l) => itensDaNota(porId.get(l.notaId)!));
   const valor = linhas.reduce((s, i) => s + cent(i.valor), 0) / 100;
   const comprado = notas.reduce((s, n) => s + cent(n.valor), 0) / 100;
-  return { linhas, total: { itens: linhas.length, valor, notas: new Set(linhas.map((i) => i.notaId)).size }, comprado };
+  return { linhas, total: { itens: linhas.length, bruto: somaDe(linhas, "bruto"), desconto: somaDe(linhas, "desconto"), acrescimo: somaDe(linhas, "acrescimo"), valor, notas: new Set(linhas.map((i) => i.notaId)).size }, comprado };
 }
 
 /* ── Endereços ── */
@@ -245,11 +256,12 @@ export function tabelaRelacaoItens(r: ReturnType<typeof relacaoItens>, o: { rotu
       titulo: "Itens das notas",
       colunas: [
         { titulo: "Produto", largura: 32 }, { titulo: "Emissão", largura: 11 }, { titulo: "Nota", largura: 12 }, { titulo: "Fornecedor", largura: 26 },
-        { titulo: "Quantidade", largura: 14 }, { titulo: "Valor", tipo: "valor" },
+        { titulo: "Quantidade", largura: 14 }, { titulo: "Valor unitário", tipo: "valor" }, { titulo: "Valor bruto", tipo: "valor" }, { titulo: "Desconto", tipo: "valor" },
+        { titulo: "Frete e outros", tipo: "valor" }, { titulo: "Valor líquido", tipo: "valor" },
       ],
       linhas: [
-        ...r.linhas.map((l) => ({ celulas: [l.nome, dataBrCompra(l.dia), l.numero, l.fornecedor, qtdTexto(l.quantidade, l.unidade), l.valor] })),
-        ...(r.linhas.length ? [{ celulas: [`Total (${r.total.itens} ${r.total.itens === 1 ? "item" : "itens"})`, null, null, null, null, r.total.valor], estilo: "total" as const }] : []),
+        ...r.linhas.map((l) => ({ celulas: [l.nome, dataBrCompra(l.dia), l.numero, l.fornecedor, qtdTexto(l.quantidade, l.unidade), unitarioDaCompra(l), l.bruto, l.desconto, l.acrescimo, l.valor] })),
+        ...(r.linhas.length ? [{ celulas: [`Total (${r.total.itens} ${r.total.itens === 1 ? "item" : "itens"})`, null, null, null, null, null, r.total.bruto, r.total.desconto, r.total.acrescimo, r.total.valor], estilo: "total" as const }] : []),
       ],
       vazio: "Nenhum item no período.",
     }],

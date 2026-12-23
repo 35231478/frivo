@@ -6,6 +6,7 @@ import { arquivoBaixas, tabelaBaixas } from "@/lib/financeiro/baixas";
 import { baixasDaEmpresa, ladosDasBaixas } from "@/lib/financeiro/baixas-server";
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
+import { filtrosEmTexto } from "@/lib/relatorios/montador";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 /**
@@ -28,6 +29,6 @@ export async function GET(req: NextRequest) {
     baixasDaEmpresa(u.empresaId, sp, lados, agora, undefined, semFolhaPara(u)),
     prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, logo: true } }),
   ]);
-  const tabela = tabelaBaixas(b, { rotuloPeriodo: b.periodo.rotulo, arquivo: arquivoBaixas(b.lado, b.periodo.dias, b.periodo.mes), nomeConta: b.nomeConta });
+  const tabela = tabelaBaixas(b, { rotuloPeriodo: b.periodo.rotulo, arquivo: arquivoBaixas(b.lado, b.periodo.dias, b.periodo.mes), nomeConta: b.nomeConta, base: b.base, filtros: filtrosEmTexto(b.filtros) });
   return respostaTabela(formatoTabelaDaUrl(sp.formato), tabela, { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora, quem: u });
 }

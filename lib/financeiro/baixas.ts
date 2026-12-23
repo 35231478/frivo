@@ -7,10 +7,14 @@
  * Regras PURAS (sem Prisma). A busca fica em baixas-server.ts; a tela, em components/financeiro/baixas-view.tsx.
  */
 import type { ColunaTabela, LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
+import type { LinhaRateio } from "@/lib/financeiro/rateio";
+import type { Base } from "@/lib/relatorios/fontes";
+import { ROTULO_BASE } from "@/lib/relatorios/modelos";
 import { LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 
 export const TITULO_BAIXAS = "Análise de pagamentos e recebimentos";
 export const SUB_BAIXAS = "As baixas do período pela data em que o dinheiro entrou ou saiu: conta, juros, multa, desconto e tarifa.";
+export const TITULO_LADO_BAIXAS = { receber: "Análise de recebimentos", pagar: "Análise de pagamentos" } as const;
 export const URL_BAIXAS = "/financeiro/relatorios/baixas";
 export const API_BAIXAS = "/api/financeiro/relatorios/baixas";
 
@@ -43,6 +47,18 @@ export interface BaixaAnalise {
   /** O dinheiro que entrou (recebimento) ou saiu (pagamento) */
   liquido: number;
   href: string;
+  /** A conta a receber ou a pagar de onde a baixa veio, e o que as pílulas olham (lib/financeiro/pilulas-parcelas) */
+  contaId?: string;
+  origem?: string | null;
+  categorias?: string[];
+  centros?: string[];
+  rateio?: LinhaRateio[];
+  conta?: string | null;
+  pessoa?: string | null;
+  nomePessoa?: string | null;
+  /** Os nomes das categorias e dos centros, como a coluna mostra */
+  categoria?: string;
+  centro?: string;
   /** Quantas baixas a linha "Folha de pagamento" junta */
   agrupadas?: number;
 }
@@ -127,12 +143,14 @@ export function colunasBaixas(lado: LadoBaixas): ColunaBaixas[] {
 }
 export const nomeDaPessoa = (lado: LadoBaixas) => (lado === "receber" ? "Cliente" : "Fornecedor");
 
-export interface ParamsBaixas { lado?: LadoBaixas | null; conta?: string | null; mes?: string | null; de?: string | null; ate?: string | null; periodo?: string | null; ref?: string | null }
+export interface ParamsBaixas { lado?: LadoBaixas | null; conta?: string | null; mes?: string | null; de?: string | null; ate?: string | null; periodo?: string | null; ref?: string | null; base?: Base | null; filtros?: Record<string, string | null> }
 /** O endereço da tela, ou do Exportar com o formato */
 export function hrefBaixas(p: ParamsBaixas = {}, formato?: string): string {
   const q = new URLSearchParams();
   if (formato) q.set("formato", formato);
   for (const k of ["lado", "conta", "mes", "de", "ate", "periodo", "ref"] as const) { const v = p[k]; if (v) q.set(k, v); }
+  if (p.base && p.base !== "baixa") q.set("base", p.base);
+  for (const [k, v] of Object.entries(p.filtros ?? {})) if (v) q.set(k, v);
   const s = q.toString();
   return `${formato ? API_BAIXAS : URL_BAIXAS}${s ? `?${s}` : ""}`;
 }
@@ -151,7 +169,7 @@ export function arquivoBaixas(lado: LadoBaixas, dias: { de: string | null; ate: 
  * O relatório em tabela (lib/relatorios/tabela): o total de cada conta e as baixas, uma por linha. Para caber na folha
  * deitada do PDF, juros e multa vão numa coluna e a forma vai junto da conta.
  */
-export function tabelaBaixas(a: AnaliseBaixas, o: { rotuloPeriodo: string; arquivo: string; nomeConta?: string | null }): RelatorioTabela {
+export function tabelaBaixas(a: AnaliseBaixas, o: { rotuloPeriodo: string; arquivo: string; nomeConta?: string | null; base?: Base; filtros?: string[] }): RelatorioTabela {
   const receber = a.lado === "receber";
   const titulos = ["Valor da parcela", "Juros e multa", "Desconto", ...(receber ? ["Tarifa"] : []), receber ? "Recebido" : "Pago"];
   const soma = (x: number, y: number) => Math.round((x + y) * 100) / 100;
@@ -163,13 +181,13 @@ export function tabelaBaixas(a: AnaliseBaixas, o: { rotuloPeriodo: string; arqui
   ];
   const contaEForma = (b: BaixaAnalise) => [b.contaNome, rotuloForma(b.forma)].filter(Boolean).join(", ");
   const baixas: LinhaTabela[] = [
-    ...a.linhas.map((b) => ({ celulas: [dataBaixa(b.dia), b.nome, b.descricao, contaEForma(b), ...valores(b)] })),
-    { celulas: ["Total", `${a.total.quantidade} ${a.total.quantidade === 1 ? "baixa" : "baixas"}`, "", "", ...valores(a.total)], estilo: "total" as const },
+    ...a.linhas.map((b) => ({ celulas: [dataBaixa(b.dia), b.nome, b.descricao, b.categoria ?? "", b.centro ?? "", contaEForma(b), ...valores(b)] })),
+    { celulas: ["Total", `${a.total.quantidade} ${a.total.quantidade === 1 ? "baixa" : "baixas"}`, "", "", "", "", ...valores(a.total)], estilo: "total" as const },
   ];
   const vazio = `Nenhum ${receber ? "recebimento" : "pagamento"} neste período.`;
   return {
-    titulo: `${TITULO_BAIXAS}: ${ROTULO_LADO_BAIXAS[a.lado]}`,
-    filtros: [`Período: ${o.rotuloPeriodo}`, "Pela data da baixa", ...(o.nomeConta ? [`Conta: ${o.nomeConta}`] : [])],
+    titulo: TITULO_LADO_BAIXAS[a.lado],
+    filtros: [`Período: ${o.rotuloPeriodo}`, `Período por: ${ROTULO_BASE[o.base ?? "baixa"]}`, ...(o.nomeConta ? [`Conta: ${o.nomeConta}`] : []), ...(o.filtros ?? [])],
     arquivo: o.arquivo,
     secoes: [
       {
@@ -181,8 +199,8 @@ export function tabelaBaixas(a: AnaliseBaixas, o: { rotuloPeriodo: string; arqui
       {
         titulo: ROTULO_LADO_BAIXAS[a.lado],
         colunas: [
-          { titulo: "Data da baixa", largura: 12 }, { titulo: nomeDaPessoa(a.lado), largura: 26 }, { titulo: "Descrição", largura: 26 },
-          { titulo: "Conta e forma", largura: 22 }, ...titulos.map(valor),
+          { titulo: "Data da baixa", largura: 12 }, { titulo: nomeDaPessoa(a.lado), largura: 17 }, { titulo: "Descrição", largura: 16 },
+          { titulo: "Categoria", largura: 14 }, { titulo: "Centro de custo", largura: 13 }, { titulo: "Conta e forma", largura: 14 }, ...titulos.map(valor),
         ],
         linhas: a.linhas.length ? baixas : [],
         vazio,

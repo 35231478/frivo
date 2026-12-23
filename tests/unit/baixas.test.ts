@@ -65,11 +65,11 @@ describe("as regras", () => {
 
   it("a tabela do Exportar: por conta e as baixas, com o total; vazio com a frase", () => {
     const t = tabelaBaixas(montarBaixas({ baixas: BAIXAS, lado: "receber" }), { rotuloPeriodo: "novembro de 2026", arquivo: "recebimentos-2026-11", nomeConta: null });
-    expect(t.titulo).toBe("Análise de pagamentos e recebimentos: Recebimentos");
-    expect(t.filtros).toEqual(["Período: novembro de 2026", "Pela data da baixa"]);
+    expect(t.titulo).toBe("Análise de recebimentos");
+    expect(t.filtros).toEqual(["Período: novembro de 2026", "Período por: Baixa"]);
     expect(t.secoes[0].linhas.at(-1)).toEqual({ celulas: ["Total", 4, 1200.3, 32, 10, 2.5, 1219.8], estilo: "total" });
-    expect(t.secoes[1].colunas.map((c) => c.titulo)).toEqual(["Data da baixa", "Cliente", "Descrição", "Conta e forma", "Valor da parcela", "Juros e multa", "Desconto", "Tarifa", "Recebido"]);
-    expect(t.secoes[1].linhas[2].celulas).toEqual(["05/11/2026", "Cliente a", "Parcela a", "Conta A, PIX", 1000, 32, 0, 2.5, 1029.5]);
+    expect(t.secoes[1].colunas.map((c) => c.titulo)).toEqual(["Data da baixa", "Cliente", "Descrição", "Categoria", "Centro de custo", "Conta e forma", "Valor da parcela", "Juros e multa", "Desconto", "Tarifa", "Recebido"]);
+    expect(t.secoes[1].linhas[2].celulas).toEqual(["05/11/2026", "Cliente a", "Parcela a", "", "", "Conta A, PIX", 1000, 32, 0, 2.5, 1029.5]);
     // No PDF deitado (758 pt úteis), cada tabela cabe num bloco só; a tabela só de números quebra como antes
     for (const sec of t.secoes) expect(blocosPorLargura(largurasPdf(sec.colunas), 758, sec.larguraPrimeiraPdf ?? 170)).toHaveLength(1);
     expect(blocosPorLargura(Array(19).fill(74), 758)).toEqual(blocosDeColunas(20, 758));
@@ -100,21 +100,21 @@ describe("a tela", () => {
 
   it("os cartões, o total de cada conta e as baixas com o link da conta", async () => {
     await montar("receber", BAIXAS);
-    expect(txt($("h1"))).toBe("Análise de pagamentos e recebimentos");
+    expect(txt($("h1"))).toBe("Análise de recebimentos");
     expect($$("[data-total-baixas]").map((c) => [...c.querySelectorAll("p")].map(txt).join(" | "))).toEqual([
       "Valor das parcelas | 1.200,30 | 4 baixas", "Juros e multa | 32,00", "Descontos e tarifas | 12,50", "Recebido | 1.219,80",
     ]);
     expect($$("[data-conta-baixas]").map((e) => e.getAttribute("data-conta-baixas"))).toEqual(["A", "B", "sem", "total"]);
-    expect([...$('[data-baixa="a"]')!.children].map(txt)).toEqual(["05/11/2026", "Cliente aParcela a", "Conta A", "PIX", "1.000,00", "12,00", "20,00", "0,00", "2,50", "1.029,50"]);
+    expect([...$('[data-baixa="a"]')!.children].map(txt)).toEqual(["05/11/2026", "Cliente aParcela a", "–", "–", "Conta A", "PIX", "1.000,00", "12,00", "20,00", "0,00", "2,50", "1.029,50"]);
     expect($('[data-baixa="a"] [data-abrir-baixa]')?.getAttribute("href")).toBe("/x/a");
     expect(txt($('[data-baixa="total"]'))).toContain("4 baixas");
   });
 
   it("o lado e a conta vão para a URL; o pagar sem tarifa; só o lado permitido; vazio", async () => {
     await montar("pagar", [b("p", "2026-11-12", "A", { principal: 800, juros: 8, multa: 16, liquido: 824 })]);
-    expect($$("[data-tabela-baixas] thead th").map(txt)).toEqual(["Data", "Fornecedor e descrição", "Conta", "Forma", "Valor da parcela", "Juros", "Multa", "Desconto", "Pago"]);
+    expect($$("[data-tabela-baixas] thead th").map(txt)).toEqual(["Data", "Fornecedor e descrição", "Categoria", "Centro de custo", "Conta", "Forma", "Valor da parcela", "Juros", "Multa", "Desconto", "Pago"]);
     await act(async () => { $('[data-lado="receber"]')!.click(); });
-    expect(nav.push).toHaveBeenLastCalledWith("/financeiro/relatorios/baixas?mes=2026-11");
+    expect(nav.push).toHaveBeenLastCalledWith("/financeiro/relatorios/baixas?mes=2026-11&lado=receber");
     await act(async () => {
       const s = $("[data-filtro-conta]") as HTMLSelectElement;
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(s, "sem");

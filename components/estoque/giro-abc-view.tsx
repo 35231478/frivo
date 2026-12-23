@@ -5,8 +5,8 @@ import { RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
-  AJUDA_ABC, AJUDA_COBERTURA, AJUDA_GIRO, CLASSES_ABC, ROTULO_CLASSE, SUB_GIRO, TITULO_GIRO, URL_GIRO, hrefGiro,
-  type ClasseAbc, type giroEAbc,
+  AJUDA_ABC, AJUDA_COBERTURA, AJUDA_GIRO, CLASSES_ABC, ROTULO_CLASSE, SUB_VISAO_GIRO, TITULO_VISAO_GIRO, URL_GIRO, hrefGiro,
+  type ClasseAbc, type giroEAbc, type VisaoGiro,
 } from "@/lib/estoque/relatorios-estoque";
 import type { PeriodoTela } from "@/lib/periodo";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
@@ -17,6 +17,7 @@ import { Dica } from "@/components/ui/dica";
 
 type Giro = ReturnType<typeof giroEAbc>;
 export interface GiroAbcViewProps extends Giro {
+  visao: VisaoGiro;
   periodo: PeriodoTela;
   classe: ClasseAbc | null;
 }
@@ -31,14 +32,15 @@ const th = "text-right font-semibold px-3 py-2 border-l border-surface-border wh
 /** Giro de estoque e curva ABC (lib/estoque/relatorios-estoque.ts): o período (padrão: o ano), um produto por linha */
 export function GiroAbcView(p: GiroAbcViewProps) {
   const navegar = useNavegarRelatorio(URL_GIRO);
-  const params = { ...paramsDoPeriodo(p.periodo), classe: p.classe };
+  const abc = p.visao === "abc";
+  const params = { ...paramsDoPeriodo(p.periodo), classe: p.classe, visao: abc ? "abc" : null };
   const linhas = p.classe ? p.linhas.filter((l) => l.classe === p.classe) : p.linhas;
   const { visiveis, rodape } = useAosPoucos(linhas, `${p.classe ?? ""}|${p.periodo.rotulo}`);
   const filtrar = (c: ClasseAbc) => navegar({ classe: p.classe === c ? null : c });
 
   return (
     <div className="space-y-3" data-relatorio-giro-abc>
-      <CabecalhoRelatorio id="giro-abc" icone={<RefreshCw className="w-5 h-5 text-ink-muted" />} titulo={TITULO_GIRO} sub={SUB_GIRO} />
+      <CabecalhoRelatorio id={abc ? "curva-abc" : "giro-abc"} icone={<RefreshCw className="w-5 h-5 text-ink-muted" />} titulo={TITULO_VISAO_GIRO[p.visao]} sub={SUB_VISAO_GIRO[p.visao]} />
 
       <div className="card px-4 py-3 flex flex-wrap items-end gap-3" data-barra-giro>
         <BarraPeriodo atualizar periodo={p.periodo} navegar={(m) => navegar({ ...m, classe: p.classe })} permitirTodos dica="Pela data de cada movimento do estoque. O estoque médio e a cobertura contam até hoje." />
@@ -68,7 +70,7 @@ export function GiroAbcView(p: GiroAbcViewProps) {
         <section className="card overflow-hidden" data-tabela-giro>
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
-              {p.classe ? ROTULO_CLASSE[p.classe] : "Curva ABC"}
+              {p.classe ? ROTULO_CLASSE[p.classe] : "Produtos"}
               <Dica rotulo="Como a curva é feita" texto={AJUDA_ABC} />
             </h2>
             <span className="text-xs text-ink-muted">{linhas.length} {linhas.length === 1 ? "produto" : "produtos"}</span>
@@ -79,15 +81,16 @@ export function GiroAbcView(p: GiroAbcViewProps) {
                 <tr>
                   <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-40 sm:min-w-[15rem]">Produto</th>
                   <th className="text-center font-semibold px-3 py-2 border-l border-surface-border">Classe</th>
-                  <th className={th}>Saldo inicial</th>
-                  <th className={th}>Entradas</th>
+                  {!abc && <th className={th}>Saldo inicial</th>}
+                  {!abc && <th className={th}>Entradas</th>}
                   <th className={th}>Consumo</th>
-                  <th className={th}>Saldo final</th>
-                  <th className={th}><span className="inline-flex items-center gap-1">Giro <Dica rotulo="O giro" texto={AJUDA_GIRO} /></span></th>
-                  <th className={th}><span className="inline-flex items-center gap-1">Cobertura <Dica rotulo="A cobertura" texto={AJUDA_COBERTURA} /></span></th>
+                  {!abc && <th className={th}>Saldo final</th>}
+                  {!abc && <th className={th}><span className="inline-flex items-center gap-1">Giro <Dica rotulo="O giro" texto={AJUDA_GIRO} /></span></th>}
+                  {!abc && <th className={th}><span className="inline-flex items-center gap-1">Cobertura <Dica rotulo="A cobertura" texto={AJUDA_COBERTURA} /></span></th>}
                   <th className={th}>Custo médio</th>
                   <th className={th}>Valor consumido</th>
-                  <th className={th}>% acumulado</th>
+                  {abc && <th className={th}>% do consumo</th>}
+                  {abc && <th className={th}>% acumulado</th>}
                   <th className={th}>Valor em estoque</th>
                 </tr>
               </thead>
@@ -105,15 +108,16 @@ export function GiroAbcView(p: GiroAbcViewProps) {
                         {l.classe === "sem" ? "Sem saída" : l.classe}
                       </span>
                     </td>
-                    <td className={cn(celula, "text-ink-muted")}>{qtd(l.saldoInicial)}</td>
-                    <td className={cn(celula, "text-ink-muted")}>{qtd(l.entradas)}</td>
+                    {!abc && <td className={cn(celula, "text-ink-muted")}>{qtd(l.saldoInicial)}</td>}
+                    {!abc && <td className={cn(celula, "text-ink-muted")}>{qtd(l.entradas)}</td>}
                     <td className={cn(celula, "text-ink font-medium")}>{qtd(l.consumo)}</td>
-                    <td className={cn(celula, "text-ink-muted")}>{qtd(l.saldoFinal)}</td>
-                    <td className={cn(celula, "text-ink")}>{vezes(l.giro)}</td>
-                    <td className={cn(celula, "text-ink-muted")}>{l.cobertura == null ? "–" : `${l.cobertura.toLocaleString("pt-BR")} d`}</td>
+                    {!abc && <td className={cn(celula, "text-ink-muted")}>{qtd(l.saldoFinal)}</td>}
+                    {!abc && <td className={cn(celula, "text-ink")}>{vezes(l.giro)}</td>}
+                    {!abc && <td className={cn(celula, "text-ink-muted")}>{l.cobertura == null ? "–" : `${l.cobertura.toLocaleString("pt-BR")} d`}</td>}
                     <td className={cn(celula, "text-ink-muted")}>{l.custoMedio == null ? "–" : valorSemMoeda(l.custoMedio)}</td>
                     <td className={cn(celula, "text-ink font-medium")}>{valor(l.valorConsumo)}</td>
-                    <td className={cn(celula, "text-ink-muted")}>{l.classe === "sem" ? "–" : pct(l.acumulado)}</td>
+                    {abc && <td className={cn(celula, "text-ink-muted")}>{l.classe === "sem" ? "–" : pct(l.percentual)}</td>}
+                    {abc && <td className={cn(celula, "text-ink-muted")}>{l.classe === "sem" ? "–" : pct(l.acumulado)}</td>}
                     <td className={cn(celula, "text-ink-muted")}>{valor(l.valorEstoque)}</td>
                   </tr>
                 ))}

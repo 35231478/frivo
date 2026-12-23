@@ -5,6 +5,8 @@
  */
 import { prisma } from "@/lib/prisma";
 import { hojeBR, lerPeriodo, periodoTela } from "@/lib/periodo";
+import { chaveDiaCivil } from "@/lib/fuso";
+import { LABELS_PERIODICIDADE } from "@/lib/utils";
 import { parcelasPorData } from "@/lib/financeiro/relacao-contas-server";
 import { montarSituacaoContratos, situacaoContratoDaUrl, type CobrancaContrato } from "@/lib/financeiro/situacao-contratos";
 
@@ -40,12 +42,31 @@ export async function situacaoContratosDaEmpresa(empresaId: string, sp: Record<s
   const ids = [...new Set(cobrancas.map((c) => c.contratoId))];
   const contratos = ids.length ? await prisma.contrato.findMany({
     where: { empresaId, id: { in: ids } },
-    select: { id: true, numero: true, status: true, valorMensal: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+    select: { id: true, numero: true, status: true, valorMensal: true, periodicidade: true, dataInicio: true, dataFim: true, vendedor: { select: { nome: true } }, cliente: { select: { nome: true, nomeFantasia: true } } },
   }) : [];
+  // A última baixa de cada contrato, em qualquer período
+  const doContrato = { OR: [{ contratoId: { in: ids } }, { medicao: { contratoId: { in: ids } } }, { lancamento: { OR: [{ contratoId: { in: ids } }, { medicao: { contratoId: { in: ids } } }] } }] };
+  const pagas = ids.length ? await prisma.contaReceber.findMany({
+    where: { empresaId, excluidaEm: null, AND: [doContrato, { OR: [{ dataRecebimento: { not: null } }, { recebimentos: { some: { estornadoEm: null } } }] }] },
+    select: {
+      dataRecebimento: true, contratoId: true, medicao: { select: { contratoId: true } }, lancamento: { select: { contratoId: true, medicao: { select: { contratoId: true } } } },
+      recebimentos: { where: { estornadoEm: null }, select: { data: true }, orderBy: { data: "desc" }, take: 1 },
+    },
+  }) : [];
+  const ultimo = new Map<string, string>();
+  for (const c of pagas) {
+    const id = c.contratoId ?? c.medicao?.contratoId ?? c.lancamento?.contratoId ?? c.lancamento?.medicao?.contratoId;
+    const data = c.recebimentos[0]?.data ?? c.dataRecebimento;
+    if (!id || !data) continue;
+    const dia = chaveDiaCivil(data);
+    if (dia > (ultimo.get(id) ?? "")) ultimo.set(id, dia);
+  }
   const situacao = situacaoContratoDaUrl(sp.situacao);
   const s = montarSituacaoContratos({
     cobrancas, hoje: hojeBR(agora), situacao,
-    contratos: contratos.map((c) => ({ id: c.id, numero: c.numero, status: c.status, cliente: nomeCliente(c.cliente), valorMensal: c.valorMensal == null ? null : Number(c.valorMensal) })),
+    contratos: contratos.map((c) => ({ id: c.id, numero: c.numero, status: c.status, cliente: nomeCliente(c.cliente), valorMensal: c.valorMensal == null ? null : Number(c.valorMensal),
+      vendedor: c.vendedor?.nome ?? null, recorrencia: LABELS_PERIODICIDADE[c.periodicidade] ?? c.periodicidade, inicio: chaveDiaCivil(c.dataInicio),
+      termino: c.dataFim ? chaveDiaCivil(c.dataFim) : null, ultimoPagamento: ultimo.get(c.id) ?? null })),
   });
   return { ...s, periodo: periodoTela(periodo) };
 }

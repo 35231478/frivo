@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import {
   AJUDA_SITUACAO_CONTRATOS, ROTULO_SITUACAO_CONTRATO, ROTULO_STATUS_CONTRATO, SITUACOES_CONTRATO, SUB_SITUACAO_CONTRATOS, TITULO_SITUACAO_CONTRATOS,
-  URL_SITUACAO_CONTRATOS, hrefSituacaoContratos, rotuloContrato,
+  URL_SITUACAO_CONTRATOS, dataContrato, emAbertoDe, hrefSituacaoContratos, liquidoDe, rotuloContrato, vigenciaDoContrato,
   type LinhaSituacaoContrato, type SituacaoContrato, type SituacaoContratos, type ValoresContrato,
 } from "@/lib/financeiro/situacao-contratos";
 import type { PeriodoTela } from "@/lib/periodo";
@@ -90,8 +90,17 @@ export function SituacaoContratosView(p: SituacaoContratosViewProps) {
               <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                 <tr>
                   <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 w-36 sm:min-w-[260px]">Contrato</th>
-                  <th className="text-left font-semibold px-3 py-2">Situação</th>
-                  <th className="text-left font-semibold px-3 py-2">Situação</th>
+                  <th className="text-left font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">Situação do contrato</th>
+                  <th className="text-left font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">Cobranças</th>
+                  <th className="text-left font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">Vendedor</th>
+                  <th className="text-left font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">Recorrência</th>
+                  <th className="text-left font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">Vigência</th>
+                  <th className="text-left font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">Início</th>
+                  <th className="text-left font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">Término</th>
+                  <th className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">Parcelas</th>
+                  <th className="text-left font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">Último pagamento</th>
+                  <th className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">Valor líquido</th>
+                  <th className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">Em aberto</th>
                   <th className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">A faturar</th>
                   <th className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">A vencer</th>
                   <th className="text-right font-semibold px-3 py-2 border-l border-surface-border">Vencido</th>
@@ -110,6 +119,15 @@ export function SituacaoContratosView(p: SituacaoContratosViewProps) {
                     <td className="px-3 py-2 whitespace-nowrap">
                       <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", PILULA[l.situacao])}>{ROTULO_SITUACAO_CONTRATO[l.situacao]}</span>
                     </td>
+                    <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{l.vendedor ?? "Sem vendedor"}</td>
+                    <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{l.recorrencia || "–"}</td>
+                    <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{vigenciaDoContrato(l.inicio, l.termino) || "–"}</td>
+                    <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{dataContrato(l.inicio) || "–"}</td>
+                    <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{dataContrato(l.termino) || "–"}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{l.cobrancas}</td>
+                    <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted">{dataContrato(l.ultimoPagamento) || "–"}</td>
+                    <td className={cn(celula, "text-ink font-medium")}>{valor(liquidoDe(l))}</td>
+                    <td className={cn(celula, "text-ink-muted")}>{valor(emAbertoDe(l))}</td>
                     <td className={cn(celula, "text-ink-muted")}>{valor(l.aFaturar)}</td>
                     <td className={cn(celula, "text-ink-muted")}>{valor(l.aVencer)}</td>
                     <td className={cn(celula, l.vencido ? "text-atrasado font-medium" : "text-ink-muted")}>{valor(l.vencido)}</td>
@@ -119,7 +137,11 @@ export function SituacaoContratosView(p: SituacaoContratosViewProps) {
                 ))}
                 <tr className="bg-surface-alt/40 font-semibold" data-contrato-situacao="total">
                   <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 text-ink max-sm:text-xs">Total</th>
-                  <td className="px-3 py-2" colSpan={2} />
+                  <td className="px-3 py-2" colSpan={7} />
+                  <td className={celula}>{p.total.cobrancas}</td>
+                  <td className="px-3 py-2 border-l border-surface-border" />
+                  <td className={celula}>{valor(liquidoDe(p.total))}</td>
+                  <td className={celula}>{valor(emAbertoDe(p.total))}</td>
                   <td className={celula}>{valor(p.total.aFaturar)}</td>
                   <td className={celula}>{valor(p.total.aVencer)}</td>
                   <td className={celula}>{valor(p.total.vencido)}</td>

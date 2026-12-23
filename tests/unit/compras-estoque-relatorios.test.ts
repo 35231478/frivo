@@ -69,7 +69,13 @@ describe("Giro e curva ABC", () => {
   });
 
   it("o Exportar com o filtro da classe e o resumo da curva", () => {
-    const t = tabelaGiro(r, { rotuloPeriodo: "março de 2026", classe: "A", arquivo: "x" });
+    const t = tabelaGiro(r, { rotuloPeriodo: "março de 2026", classe: "A", visao: "abc", arquivo: "x" });
+    expect(t.titulo).toBe("Curva ABC");
+    const g = tabelaGiro(r, { rotuloPeriodo: "março de 2026", classe: null, visao: "giro", arquivo: "x" });
+    expect([g.titulo, g.secoes.length]).toEqual(["Giro de estoque", 1]);
+    // O total embaixo da coluna certa
+    const col = (n: string) => g.secoes[0].colunas.findIndex((c) => c.titulo === n), total = g.secoes[0].linhas.at(-1)!.celulas;
+    expect([total[col("Giro")], total[col("Valor consumido")], total[col("Valor em estoque")]]).toEqual([0.6, 560, 1184]);
     expect(t.filtros).toEqual(["Período: março de 2026", "Classe A"]);
     expect(t.secoes[0].linhas.map((l) => l.celulas[0])).toEqual(["P1", "P2", "Total (2 produtos)"]);
     expect(t.secoes[1].linhas.map((l) => l.celulas)).toEqual([["Classe A", 2, 500, 1000], ["Classe B", 1, 60, 120], ["Classe C", 1, 0, 0], ["Sem saída", 2, 0, 64]]);

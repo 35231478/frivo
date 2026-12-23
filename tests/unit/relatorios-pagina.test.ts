@@ -23,7 +23,10 @@ describe("O catálogo", () => {
       // 21/12, item 1: a DRE por centro de custo (o resultado por obra), no mesmo grupo
       ["dre-centro-custo", "/financeiro/relatorios/dre-centro-custo", "pagina"],
     ]);
-    expect(cat[2].relatorios.map((r) => [r.id, r.href, r.modo])).toEqual([["visao-de-caixa", "/financeiro/relatorios/visao-de-caixa?ano=2026", "pagina"]]);
+    expect(cat[2].relatorios.map((r) => [r.id, r.href, r.modo])).toEqual([
+      ["visao-de-caixa", "/financeiro/relatorios/visao-de-caixa?ano=2026", "pagina"],
+      ["visao-caixa-centro", "/financeiro/relatorios/dre-centro-custo?regime=caixa", "pagina"],
+    ]);
   });
 
   it("Manutenções de contratos abre o relatório do Contratos, vindo da página (a seta volta para ela), com a permissão do Contratos", () => {
@@ -61,7 +64,7 @@ describe("O catálogo", () => {
     }
   });
 
-  it("o Fluxo mensal abre no ano de hoje; a Relação de contas é uma tela só; a relação de lançamentos abre a impressão numa aba", () => {
+  it("o Fluxo mensal abre no ano de hoje; a Relação de contas é uma tela só; a relação de lançamentos no caixa abre na tela", () => {
     const todos = Object.fromEntries(cat.flatMap((g) => g.relatorios).map((r) => [r.id, r]));
     expect(todos["fluxo-mensal"].href).toBe("/financeiro/fluxo-caixa?visao=mensal&ano=2026");
     // Como o CA: um relatório só para o receber e o pagar (não mais os dois PDFs)
@@ -69,31 +72,36 @@ describe("O catálogo", () => {
     expect(todos.retencoes).toMatchObject({ nome: "Retenções na fonte", href: "/financeiro/relatorios/retencoes", modo: "pagina" });
     expect(todos["relacao-receber"]).toBeUndefined();
     expect(todos["relacao-pagar"]).toBeUndefined();
-    expect(todos["relacao-lancamentos"]).toMatchObject({ href: "/financeiro/extrato/imprimir", modo: "aba" });
+    expect(todos["relacao-lancamentos"]).toMatchObject({ nome: "Relação de lançamentos no caixa", href: "/financeiro/relatorios/consulta?modelo=relacao-lancamentos", modo: "pagina" });
     expect(todos["fluxo-diario"].modo).toBe("pagina");
   });
 });
 
 describe("Quem vê o quê", () => {
   it("o administrador vê todos", () => {
-    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(35);
+    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toHaveLength(49);
   });
 
   it("cada relatório segue a permissão da tela de destino; grupo vazio some", () => {
     const so = (p: Permissoes) => ids(relatoriosVisiveis(2026, { permissoes: p, role: "USUARIO" }, ligado));
     // A Relação de contas abre com o receber OU o pagar (a tela mostra só o lado que a pessoa pode ver)
-    expect(so({ financeiro: { contasReceber: true } })).toEqual(["inadimplentes", "baixas", "relacao-contas", "posicao-contas", "retencoes", "vendas-clientes", "vendas-vendedores", "vendas-relacao", "servicos-prestados", "produtos-vendidos", "situacao-contratos"]);
-    expect(so({ financeiro: { visualizar: true } })).toEqual(["baixas", "relacao-contas", "posicao-contas", "compras-categorias", "compras-produtos", "compras-notas", "compras-itens"]);
+    expect(so({ financeiro: { contasReceber: true } })).toEqual([
+      "inadimplentes", "baixas", "categorias-situacao", "centros-situacao", "relacao-contas", "posicao-contas", "vencimento-grafico", "vendedores-situacao", "retencoes", "vendas-clientes", "vendas-vendedores",
+      "vendas-relacao", "vendas-mes", "servicos-prestados", "servicos-detalhe", "cliente-servico", "produtos-vendidos", "produtos-detalhe", "produtos-vendedor", "situacao-contratos",
+    ]);
+    // O CMV mostra o custo de compra: só para quem vê custo
+    expect(ids(relatoriosVisiveis(2026, { permissoes: {}, role: "ADMIN" }, ligado))).toContain("cmv");
+    expect(so({ financeiro: { visualizar: true } })).toEqual(["baixas-pagar", "categorias-situacao", "centros-situacao", "relacao-contas", "posicao-contas", "vencimento-grafico", "compras-categorias", "compras-produtos", "compras-notas", "compras-fornecedor", "compras-itens"]);
     // A Situação dos orçamentos: Orçamentos › Visualizar e a porta do Financeiro (a tela fica em /financeiro)
-    expect(so({ orcamentos: { visualizar: true }, financeiro: { visualizar: true } })).toEqual(["baixas", "relacao-contas", "posicao-contas", "situacao-orcamentos", "compras-categorias", "compras-produtos", "compras-notas", "compras-itens"]);
+    expect(so({ orcamentos: { visualizar: true }, financeiro: { visualizar: true } })).toEqual(["baixas-pagar", "categorias-situacao", "centros-situacao", "relacao-contas", "posicao-contas", "vencimento-grafico", "situacao-orcamentos", "compras-categorias", "compras-produtos", "compras-notas", "compras-fornecedor", "compras-itens"]);
     expect(so({ orcamentos: { visualizar: true } })).toEqual([]);
-    expect(so({ financeiro: { fluxoCaixa: true } })).toEqual(["dre", "dre-centro-custo", "fluxo-diario", "fluxo-mensal", "visao-de-caixa", "analise-categorias", "categorias-mensal", "analise-centros", "lancamentos-centros", "margem", "relacao-lancamentos"]);
+    expect(so({ financeiro: { fluxoCaixa: true } })).toEqual(["dre", "dre-centro-custo", "fluxo-diario", "fluxo-mensal", "visao-de-caixa", "visao-caixa-centro", "analise-categorias", "categorias-mensal", "analise-centros", "lancamentos-centros", "relacao-lancamentos", "margem"]);
     expect(so({ financeiro: { medicoes: true } })).toEqual(["faturamento-contratos"]);
     // Frente E, item 8: os Impostos por nota seguem a central de notas (Financeiro › Fiscal, módulo Fiscal)
     expect(so({ financeiro: { fiscal: true } })).toEqual(["impostos-notas"]);
     // 16/12: o Custo de pessoal saiu do menu e abre daqui, com a mesma porta (Financeiro › Folha)
     expect(so({ financeiro: { folha: true } })).toEqual(["custo-pessoal"]);
-    expect(so({ estoque: { visualizar: true } })).toEqual(["posicao-estoque", "giro-abc", "movimentacoes-estoque"]);
+    expect(so({ estoque: { visualizar: true } })).toEqual(["posicao-estoque", "giro-abc", "curva-abc", "movimentacoes-estoque"]);
     expect(so({ contratos: { visualizar: true } })).toEqual(["manutencoes"]);
     // O Cumprimento de prazos fica em /ordens: precisa também entrar nas OS (a porta do middleware)
     expect(so({ relatorios: { visualizar: true }, ordens: { visualizar: true } })).toEqual(["cumprimento-prazos"]);

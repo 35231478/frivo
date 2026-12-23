@@ -70,10 +70,11 @@ describe("todo relatório do catálogo com o topo", () => {
 
   it("os relatórios da página têm o topo comum, a moldura ou o quadro da Relação de contas", () => {
     const fontes = telas.map(([, s]) => s).join("\n");
-    const ids = ["dre-centro-custo", "fluxo-diario", "inadimplentes", "baixas", "analise-categorias", "categorias-mensal", "analise-centros", "lancamentos-centros", "posicao-contas", "retencoes",
-      "impostos-notas", "margem", "vendas-clientes", "vendas-vendedores", "vendas-relacao", "situacao-contratos", "situacao-orcamentos", "compras-categorias", "giro-abc", "movimentacoes-estoque"];
+    const ids = ["fluxo-diario", "inadimplentes", "analise-categorias", "categorias-mensal", "analise-centros", "lancamentos-centros", "posicao-contas", "retencoes",
+      "impostos-notas", "margem", "vendas-clientes", "vendas-vendedores", "vendas-relacao", "situacao-contratos", "situacao-orcamentos", "compras-categorias", "movimentacoes-estoque"];
     for (const id of ids) expect(fontes, id).toContain(`<CabecalhoRelatorio id="${id}"`);
-    expect(fontes).toContain('"servicos-prestados" : "produtos-vendidos"');
+    // Uma tela, dois relatórios
+    for (const par of ['"servicos-prestados" : "produtos-vendidos"', '"baixas-pagar" : "baixas"', '"visao-caixa-centro" : "dre-centro-custo"', '"curva-abc" : "giro-abc"']) expect(fontes).toContain(par);
     expect(fontes).toContain("id={`compras-${p.visao}`}");
     expect(comTopo.length).toBe(22);
   });

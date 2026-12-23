@@ -52,7 +52,7 @@ Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relató
 | Análise financeira | Análise de inadimplentes | As contas a receber vencidas em aberto por cliente, com os dias e as faixas de atraso | `/financeiro/relatorios/inadimplentes` | Financeiro › Contas a receber |
 | Análise financeira | Análise por categorias | Quanto entrou e saiu em cada categoria no período | `/financeiro/fluxo-caixa/categorias` | Financeiro › Fluxo de caixa |
 | Análise financeira | Relação de contas a receber/pagar | As duas listas do mês em tabela dinâmica: data › descrição › cliente ou fornecedor, com em aberto, a vencer, vencendo hoje, vencido, baixado e perda | `/financeiro/relatorios/relacao-contas` | Financeiro › Contas a receber ou Visualizar (cada lado só para quem vê a lista dele) |
-| Análise financeira | Relação de lançamentos no caixa | Os lançamentos do mês em todas as contas, com o saldo | `/financeiro/extrato/imprimir` (aba nova) | Financeiro › Fluxo de caixa |
+| Análise financeira | Relação de lançamentos no caixa | Os lançamentos do mês em todas as contas, com o saldo | `/financeiro/relatorios/consulta?modelo=relacao-lancamentos` | Financeiro › Fluxo de caixa |
 | Vendas | Faturamento de contratos | Cada contrato com faturamento no mês: medição, nota, boleto e falhas | `/financeiro/faturamento-contratos` | Financeiro › Medições |
 | Estoque | Posição de estoque | O saldo de cada produto, com o custo médio e o mínimo | `/estoque` | Estoque › Visualizar (módulo Estoque ligado) |
 | Serviços | Manutenções de contratos | Cada contrato com manutenção no mês: a OS, o técnico, o progresso, o pendente e o atrasado | `/contratos/relatorio?voltar=relatorios` | Contratos › Visualizar (módulo Contratos ligado) |
@@ -245,6 +245,29 @@ provedor de e-mail não é alcançável do ambiente local, o histórico registra
 destinatário; Pausar, Ativar e Excluir gravam; o contador abre a tela sem nenhum botão e o POST dele volta 403. O
 histórico do print da lista é de demonstração.
 
+## Os relatórios prontos do montador (lote 3 das diferenças com o Conta Azul, 23/12)
+
+- **O que é:** uma tela só, `/financeiro/relatorios/consulta?modelo=<id>`, com o Exportar em
+  `/api/financeiro/relatorios/consulta`. Cada relatório é uma linha de `lib/relatorios/modelos.ts`: a fonte e a receita
+  (linhas, colunas, totais, gráfico e ordem). Relatório novo desse tipo não precisa de tela.
+- **As fontes** (`lib/relatorios/fontes.ts` e `fontes-server.ts`): vendas, itens vendidos, compras, itens comprados,
+  lançamentos e caixa. Leem pelas mesmas funções dos relatórios que já existiam, e o total bate com o deles.
+- **O motor** (`lib/relatorios/montador.ts`, puro): até três níveis, uma coluna por valor de um campo, filtros por
+  pílula, ordem, total e gráfico. Tudo vai no endereço; a receita que não vale cai na do modelo.
+- **Prontos:** receitas e despesas por vencimento, situação financeira por categoria, por centro de custo e por
+  vendedor, relação de lançamentos no caixa, relação detalhada de serviços e de produtos, CMV, total de vendas por mês,
+  situação por cliente e serviço, produtos por vendedor e compras por fornecedor.
+- **Nos que já existiam:**
+  - Análise de recebimentos e Análise de pagamentos são dois relatórios na lista, com categoria, centro de custo,
+    pílulas e o período pela baixa, pelo vencimento ou pela competência.
+  - Posição de contas: as mesmas pílulas e o valor bruto ou líquido (o líquido já sem a tarifa).
+  - DRE por centro de custo com as pílulas da DRE; a Visão de caixa por centro de custo é a mesma tela com `regime=caixa`.
+  - Relação de vendas com a nota, a negociação e os valores; compras com valor unitário, bruto, desconto e frete.
+  - Giro de estoque e Curva ABC são dois relatórios.
+- **O que cada pessoa vê:** só os lados que ela pode abrir, sem a folha para quem não tem a permissão, e o custo de
+  compra só para quem já o vê no Estoque ou no orçamento.
+- **O agendamento gravado como `baixas`** segue enviando recebimentos e pagamentos no mesmo arquivo.
+
 ## O que o Conta Azul tem e o Frivo não (para o Edione decidir)
 
 Nada disto aparece na página. Para cada um, o que seria preciso:
@@ -256,11 +279,11 @@ Nada disto aparece na página. Para cada um, o que seria preciso:
 | Aba Antigos | Não há relatórios antigos no Frivo | Nada (não se aplica) |
 | DRE Gerencial (a DRE com outro desenho de linhas) | A DRE do Frivo é uma só, com a estrutura do plano padrão | Decidir se faz falta |
 | Fluxo de caixa: os gráficos e os "(beta)" | O Frivo tem o diário e o mensal, cada um com o seu gráfico | Nada a mais |
-| Análise de pagamentos, de recebimentos, por centros de custo; Gráficos de despesas, receitas e saldo por centro de custo | Não existem | Relatórios novos sobre as mesmas contas |
-| Posição de contas por cliente/fornecedor, Relação de lançamentos por categorias e centros de custo, Relação detalhada de recebimentos e pagamentos, Situação financeira por vendedores | Não existem (não há vendedor no Frivo) | Relatórios novos |
-| Vendas: CMV, lucro bruto e margem, maiores clientes, impostos, relação de vendas, produtos vendidos, serviços prestados, por vendedor, Situação dos orçamentos | O Frivo não tem venda; tem contrato, OS, orçamento e medição | Decidir quais destes fazem sentido com OS e orçamentos |
-| Compras (por categoria e produto, por mês, relação, produtos comprados) | O Frivo tem Pedidos de compra, sem relatório | Relatórios sobre os pedidos e as notas de compra |
-| Estoque: giro, curva ABC, histórico de movimentações | O Frivo tem a posição e o extrato de cada produto, sem visão de todos | Relatórios novos sobre o razão do estoque |
+| ~~Análise de pagamentos, de recebimentos, por centros de custo; Gráficos de despesas, receitas e saldo por centro de custo~~ | Feito: ver "Os relatórios prontos do montador" acima | (já entrou) |
+| ~~Posição de contas por cliente/fornecedor, Relação de lançamentos por categorias e centros de custo, Relação detalhada de recebimentos e pagamentos, Situação financeira por vendedores~~ | Feito: ver "Os relatórios prontos do montador" acima | (já entrou) |
+| ~~Vendas: CMV, lucro bruto e margem, maiores clientes, impostos, relação de vendas, produtos vendidos, serviços prestados, por vendedor, Situação dos orçamentos~~ | Feito: ver "Os relatórios prontos do montador" acima | (já entrou) |
+| ~~Compras (por categoria e produto, por mês, relação, produtos comprados)~~ | Feito: ver "Os relatórios prontos do montador" acima | (já entrou) |
+| ~~Estoque: giro, curva ABC, histórico de movimentações~~ | Feito: ver "Os relatórios prontos do montador" acima | (já entrou) |
 
 **O que o Frivo tem e o CA não** (decisão 2, 12/12): entram num grupo "Serviços", depois dos grupos do CA, com a
 permissão de cada tela. Os dois já entraram: Contratos › Relatório de manutenções (`/contratos/relatorio`), como
