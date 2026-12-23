@@ -481,7 +481,7 @@ function ModalEnviarFoto({ osId, equipamentos, referenciaInicial, onFechar, onEn
               </ul>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-ink-muted">Mesma referência e legenda nas {imagens.length} fotos.</span>
-                <Button variant="secondary" size="sm" onClick={() => abrirEscolha(false)} disabled={!!enviando}>Mais fotos</Button>
+                <Button variant="secondary" size="sm" className="shrink-0 whitespace-nowrap" onClick={() => abrirEscolha(false)} disabled={!!enviando}>Mais fotos</Button>
               </div>
             </div>
           ) : (
