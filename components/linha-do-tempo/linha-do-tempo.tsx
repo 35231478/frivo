@@ -10,6 +10,7 @@ import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
 import { InputData } from "@/components/ui/input-data";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
+import { PontoPresenca } from "@/components/chat/situacao-tecnico";
 import { toast } from "@/components/ui/avisos";
 import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
 import { instanteBR } from "@/lib/fuso";
@@ -27,7 +28,7 @@ const ALTURA_FAIXA = 34;
 const CHAVE_PREFS = "frivo:linha-do-tempo:prefs";
 const INTERVALO_ATUALIZAR_MS = 60_000;
 
-const AJUDA = "Uma linha por técnico, as horas do dia no eixo. Cada barra é uma atividade, na cor da situação; a barra cinza antes dela é o deslocamento (do \"A caminho\" ao \"Cheguei\"). Clique para abrir a OS. Arraste para outro horário ou outro técnico: o sistema pede confirmação e confere a competência e o conflito de horário.";
+const AJUDA = "Uma linha por técnico, as horas do dia no eixo. Cada barra é uma atividade, na cor da situação; a barra cinza antes dela é o deslocamento (do \"A caminho\" ao \"Cheguei\"). Ponto verde: app do colaborador aberto nos últimos 2 minutos. Clique para abrir a OS. Arraste para outro horário ou outro técnico: o sistema pede confirmação e confere a competência e o conflito de horário.";
 
 interface Props {
   dia: string;
@@ -110,9 +111,9 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
   // As linhas: os técnicos (todos, com ou sem atividade) que passam no filtro de técnico e de equipe; a linha
   // "Sem técnico" só quando há atividade sem ninguém e nenhum desses dois filtros
   const linhas = useMemo(() => {
-    const lista: { id: string; nome: string; foto: string | null }[] = tecnicos
+    const lista: { id: string; nome: string; foto: string | null; contatoEm?: string | null }[] = tecnicos
       .filter((t) => (!filtros.tecnico || t.id === filtros.tecnico) && (!filtros.equipe || t.equipeIds.includes(filtros.equipe)))
-      .map((t) => ({ id: t.id, nome: t.nome, foto: t.foto }));
+      .map((t) => ({ id: t.id, nome: t.nome, foto: t.foto, contatoEm: t.contatoEm }));
     const semNinguem = visiveis.some((a) => a.tecnicoIds.length === 0);
     if (semNinguem && !filtros.tecnico && !filtros.equipe) lista.unshift({ id: SEM_TECNICO, nome: "Sem técnico", foto: null });
     return lista;
@@ -310,7 +311,12 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
                 <div className="group sticky left-0 z-10 bg-white border-b border-r border-surface-border px-3 py-1.5 flex items-center gap-2 min-w-0" style={{ minHeight: total * ALTURA_FAIXA + 10 }}>
                   {l.id === SEM_TECNICO
                     ? <span className="w-7 h-7 rounded-full border border-dashed border-ink-subtle shrink-0" aria-hidden />
-                    : <AvatarTecnico nome={l.nome} fotoUrl={l.foto} size={28} />}
+                    : (
+                      <span className="relative shrink-0">
+                        <AvatarTecnico nome={l.nome} fotoUrl={l.foto} size={28} />
+                        <PontoPresenca estado={{ contatoEm: l.contatoEm ?? null }} agora={agora} />
+                      </span>
+                    )}
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm text-ink truncate" title={l.nome} data-nome-tecnico>{l.nome}</span>
                     {semHora.length > 0 && (
