@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ConviteNotificacoes } from "@/components/push/convite-notificacoes";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
@@ -9,7 +10,7 @@ import {
 } from "@/lib/dashboard/blocos";
 import { carregarBlocos, type DadosBloco } from "@/lib/dashboard/visao-geral-server";
 import { NOVO_DO_PAINEL, type ItemNovo } from "@/lib/dashboard/visao-geral";
-import { lerDia } from "@/lib/operacao/atividades-do-dia-server";
+import { atividadesDoDia, lerDia } from "@/lib/operacao/atividades-do-dia-server";
 import { hojeBR } from "@/lib/periodo";
 import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
@@ -22,15 +23,20 @@ import { DestaqueImplantacao } from "@/components/dashboard/destaque-implantacao
 import { carregarImplantacao } from "@/lib/implantacao/servidor";
 import { destaqueNoPainel } from "@/lib/implantacao/etapas";
 import { SuaSemana } from "@/components/ia/sua-semana";
-import { MODULO_IA } from "@/lib/ia/ferramentas";
+import { iaNoTopo, MODULO_IA } from "@/lib/ia/ferramentas";
+import { CampoPerguntaIA } from "@/components/dashboard/campo-pergunta-ia";
+import { CartoesRecentes } from "@/components/recentes/cartoes-recentes";
+import { listarRecentes } from "@/lib/recentes/servidor";
+import { RECENTES_NO_INICIO } from "@/lib/recentes/regras";
+import { linhaDoInicio } from "@/lib/dashboard/operacao-dia";
 
-export const metadata: Metadata = { title: "Painel" };
+export const metadata: Metadata = { title: "Início" };
 
 /** A largura na grade de 6 colunas do computador (classes escritas por inteiro, para o Tailwind achá-las) */
 const SPAN = { 2: "lg:col-span-2", 3: "lg:col-span-3", 4: "lg:col-span-4", 6: "lg:col-span-6" } as const;
 
 /**
- * O PAINEL OPERACIONAL (correção do Edione, 18/12: o Início do Field, sem valor em dinheiro). No topo, "Precisa da sua
+ * O INÍCIO do operacional (correção do Edione, 18/12: o Início do Field, sem valor em dinheiro). No topo, "Precisa da sua
  * atenção"; depois "Operação do dia", "Equipe hoje" e "Vence nos próximos dias", no padrão visual do Painel financeiro
  * (a Visão geral do Conta Azul). O "Novo" cria OS e orçamento. Quem só tem o financeiro abre direto no Painel
  * financeiro (/financeiro).
@@ -55,10 +61,19 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const dia = lerDia(sp.dia) ?? hojeBR();
 
   // Só consulta o que vai aparecer; uma seção com erro não derruba a página
-  const [dados, implantacao] = await Promise.all([
+  const hoje = hojeBR();
+  const verOs = podeVer("ordens");
+  const operacaoDeHoje = dia === hoje && visiveis.some((b) => b.id === "operacao");
+  const [dados, implantacao, recentes, foraDoBloco] = await Promise.all([
     carregarBlocos(visiveis.map((b) => b.id), { empresaId: user.empresaId, podeVer, quem: user, fontesVencimento, dia }),
     implantacaoP,
+    listarRecentes(user, RECENTES_NO_INICIO).catch(() => []),
+    // O "N atividades para hoje" sai do bloco Operação do dia; em outro dia ou com ele oculto, conta à parte
+    verOs && !operacaoDeHoje ? atividadesDoDia(user.empresaId, user, hoje).catch(() => null) : Promise.resolve(null),
   ]);
+  const bloco = operacaoDeHoje ? dados.operacao : null;
+  const deHoje = bloco && !("erro" in bloco) ? (bloco as DadosBloco["operacao"]).atividades : foraDoBloco;
+  const comIA = iaNoTopo(!!process.env.ANTHROPIC_API_KEY, { empresaId: user.empresaId, usuarioId: user.id!, permissoes: permissoes ?? {}, role: user.role, desligados });
 
   // O que o perfil pode criar (as mesmas exigências das telas de cadastro)
   const podeCriar: Partial<Record<ItemNovo, boolean>> = {
@@ -95,7 +110,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-medium text-ink" data-painel-titulo>Painel operacional</h1>
+        <div className="min-w-0">
+          <h1 className="text-xl font-medium text-ink" data-painel-titulo>Início</h1>
+          <p className="text-sm text-ink-muted" data-linha-do-dia>{linhaDoInicio(hoje, deHoje ? deHoje.filter((a) => a.situacao !== "CANCELADA").length : null)}</p>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           {todos.length > 0 && (
             <PersonalizarDashboard painel="operacional"
@@ -106,6 +124,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <NovoRegistro itens={itensNovo} />
         </div>
       </div>
+
+      {comIA && <CampoPerguntaIA podeAnexar={temModulo("financeiro") && podeVer("financeiro", "fluxoCaixa")} />}
 
       {/* Frivo IA, Fase 6: Sua semana, só com o módulo ligado (cada cartão segue o perfil; sem nenhum, some) */}
       {temModulo(MODULO_IA) && <SuaSemana />}
@@ -122,6 +142,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <div key={b.id} className={`min-w-0 ${SPAN[largura.get(b.id) ?? 6]}`} data-secao={b.id}>{renderizar(b.id)}</div>
           ))}
         </div>
+      )}
+
+      {recentes.length > 0 && (
+        <section aria-labelledby="secao-recentes" data-secao-recentes>
+          <header className="flex items-center justify-between gap-3 mb-3">
+            <h2 id="secao-recentes" className="text-base font-medium text-ink">Acessados recentemente</h2>
+            <Link href="/recentes" className="text-[13px] text-acento hover:underline shrink-0" data-ver-recentes>Ver todas</Link>
+          </header>
+          <CartoesRecentes itens={recentes} />
+        </section>
       )}
     </div>
   );

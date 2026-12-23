@@ -15,7 +15,7 @@ const ESPERA_MS = 300;
 /**
  * Busca do topo (auditoria 05/12, D1): clientes, OS, equipamentos e orçamentos numa caixa só, agrupados.
  * O servidor (/api/busca) decide o que cada pessoa vê (permissão, módulo ligado, escopo "Ver só os próprios").
- * Teclado: setas sobem e descem, Enter abre o escolhido, Esc fecha. No celular, a lupa abre o campo por cima do topo.
+ * Teclado: setas sobem e descem, Enter abre o escolhido, Esc fecha, Ctrl+K abre. No celular, a lupa abre o campo por cima do topo.
  */
 export function BuscaGlobal() {
   const router = useRouter();
@@ -56,6 +56,21 @@ export function BuscaGlobal() {
     }
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  // Ctrl+K (⌘K no Mac), como no Field: o cursor na busca de qualquer tela, sem janela aberta por cima
+  useEffect(() => {
+    function onAtalho(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "k") return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      e.preventDefault();
+      setAberto(true);
+      if (window.matchMedia?.("(max-width: 767px)").matches) setNoCelular(true);
+      campo.current?.focus();
+      campo.current?.select();
+    }
+    window.addEventListener("keydown", onAtalho);
+    return () => window.removeEventListener("keydown", onAtalho);
   }, []);
 
   // A lupa do celular abre o campo já com o cursor

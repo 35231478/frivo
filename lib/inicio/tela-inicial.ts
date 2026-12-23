@@ -41,7 +41,7 @@ export interface OpcaoTelaInicial {
 export const OPCOES_TELA_INICIAL: Record<ContextoInicio, readonly OpcaoTelaInicial[]> = {
   escritorio: [
     { id: "calendario", rotulo: "Agenda", descricao: "As OS e visitas no tempo", rota: "/calendario", permissao: ["calendario", "visualizar"], juntoCom: ["ordens", "visualizar"], modulo: "calendario" },
-    { id: "dashboard", rotulo: "Painel", descricao: "Os números e os blocos do dia", rota: "/dashboard", modulo: "dashboard" },
+    { id: "dashboard", rotulo: "Início", descricao: "Os números e os blocos do dia", rota: "/dashboard", modulo: "dashboard" },
     { id: "pendencias", rotulo: "Pendências", descricao: "O que precisa de ação hoje", rota: "/pendencias" },
     { id: "ordens", rotulo: "Ordens de serviço", descricao: "A lista de OS", rota: "/ordens", permissao: ["ordens", "visualizar"], modulo: "ordens" },
     { id: "estoque", rotulo: "Estoque", descricao: "Saldos e extrato do material", rota: "/estoque", permissao: ["estoque", "visualizar"], modulo: "estoque" },

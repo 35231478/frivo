@@ -9,6 +9,7 @@ import { LarguraConteudo } from "@/components/layout/largura-conteudo";
 import { MobileShell } from "@/components/layout/mobile-shell";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { InstallBanner } from "@/components/pwa/install-banner";
+import { RegistrarAcesso } from "@/components/recentes/registrar-acesso";
 import { SplashScreen } from "@/components/pwa/splash-screen";
 import { PullToRefresh } from "@/components/ui/pull-to-refresh";
 import { PermissoesProvider } from "@/components/providers/permissoes-provider";
@@ -119,6 +120,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <SincronizarPush usuarioId={session.user.id} />
           {/* N + letra cria (o menu Novo) e "?" lista os atalhos: só no painel, não no app do técnico */}
           <AtalhosTeclado />
+          <RegistrarAcesso />
           <SplashScreen />
           <RecarregarAoVoltar />
           <Sidebar session={sessao} avatarUrl={avatarUrl} fixacaoInicial={fixacaoDoCookie((await cookies()).get(COOKIE_MENU_LATERAL)?.value, session.user.id)} />

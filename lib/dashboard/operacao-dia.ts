@@ -17,6 +17,8 @@ export interface AtividadePainel {
   numero: string;
   cliente: string;
   titulo: string;
+  /** O tipo de serviço ("Manutenção preventiva"); sem tipo, a lista mostra o título */
+  tipo?: string | null;
   /** Início agendado (ISO) */
   inicio: string | null;
   semHorario: boolean;
@@ -26,7 +28,7 @@ export interface AtividadePainel {
 }
 
 /** O endereço do painel num dia (hoje = sem o parâmetro) */
-export const hrefPainelDia = (dia: string, hoje: string) => (dia === hoje ? "/dashboard" : `/dashboard?dia=${dia}`);
+export const hrefPainelDia = (dia: string, hoje: string, base = "/dashboard") => (dia === hoje ? base : `${base}?dia=${dia}`);
 
 /** A Agenda na semana do dia ("Ver no calendário") */
 export function hrefCalendarioDia(dia: string): string {
@@ -48,10 +50,25 @@ export function rotuloDoDia(dia: string, hoje: string): { numero: string; mes: s
   return { numero: String(d), mes: a === Number(hoje.slice(0, 4)) ? MESES[m - 1] : `${MESES[m - 1]} de ${a}`, semana: perto ? `${perto}, ${semana}` : semana[0].toUpperCase() + semana.slice(1) };
 }
 
-/** Quantas de cada situação (todas as sete, na ordem da legenda, mesmo com zero) */
+/**
+ * Quantas de cada situação, na ordem da legenda, mesmo com zero. Como no Field, a pendente (sem executor) não tem linha
+ * própria: conta como agendada.
+ */
 export function contagemPorSituacao(atividades: readonly Pick<AtividadePainel, "situacao">[]): { situacao: Situacao; quantidade: number }[] {
-  return SITUACOES.map((s) => ({ situacao: s, quantidade: atividades.filter((a) => a.situacao === s).length }));
+  return SITUACOES.filter((s) => s !== "PENDENTE").map((s) => ({ situacao: s, quantidade: atividades.filter((a) => situacaoNoPainel(a.situacao) === s).length }));
 }
+
+/** A linha embaixo do título do Início: "Quarta-feira, 23 de dezembro de 2026 · 4 atividades para hoje" (`null` = sem o número) */
+export function linhaDoInicio(hoje: string, atividades: number | null): string {
+  const [a, m, d] = hoje.split("-").map(Number);
+  const semana = SEMANA[new Date(Date.UTC(a, m - 1, d)).getUTCDay()];
+  const data = `${semana[0].toUpperCase()}${semana.slice(1)}, ${d} de ${MESES[m - 1].toLowerCase()} de ${a}`;
+  if (atividades === null) return data;
+  return `${data} · ${atividades === 0 ? "nenhuma atividade para hoje" : `${atividades} ${atividades === 1 ? "atividade" : "atividades"} para hoje`}`;
+}
+
+/** A situação como o Início mostra: a pendente aparece como agendada */
+export const situacaoNoPainel = (s: Situacao): Situacao => (s === "PENDENTE" ? "AGENDADA" : s);
 
 /** "X de Y atividades concluídas": a cancelada não conta no total (não é mais para fazer) */
 export function concluidasDoDia(atividades: readonly Pick<AtividadePainel, "situacao">[]): { concluidas: number; total: number } {
