@@ -65,6 +65,27 @@ Cada atividade está em um cartão só, pela regra da Linha do tempo (`situacaoD
 - **Em risco** usa a mesma antecedência dos avisos de prazo. As cinco situações, a causa do cliente e o sem registro somam as OS com aquele prazo.
 - **Motivos de violação:** os prazos violados, pela justificativa da OS. O que ainda não tem justificativa aparece como tal.
 
+## Veículos
+
+- Só para quem tem Veículos › Visualizar, com o módulo ligado.
+- **Uso** é um dia de um veículo: atividade iniciada com ele, "A caminho", "Cheguei" ou o checklist diário. Cada dia conta uma vez.
+- **Em uso, Sem uso e Em manutenção** somam o total. O veículo inativo só entra se foi usado no período.
+- **Tempo percorrido:** do "A caminho" ao "Cheguei" do mesmo dia. Dois deslocamentos ao mesmo tempo no mesmo veículo contam uma vez.
+- **Quilômetros:** o Frivo não registra o hodômetro de cada uso, então o número do Field não aparece (decisão D-33).
+
+## Despesas
+
+- Só para quem tem Financeiro › Visualizar, como a tela Despesas de campo.
+- **Total do período** = reembolsado + pendente de reembolso + pago pela empresa, pelo dia da despesa. A recusada fica fora. A que espera aprovação entra em pendente.
+- **Reembolsado** pede a conta do reembolso paga (`lib/tecnico/despesas`).
+- **Total em orçamentos:** as despesas dos orçamentos aprovados no período. Pede acesso aos orçamentos, não entra no total e some com o filtro de Colaborador ou Tipo de despesa, que o orçamento não tem.
+
+## Climatização
+
+- **PMOC do mês:** os planos ativos e publicados, com a regra do documento do PMOC (`lib/pmoc-cumprimento`). Período de até 31 dias mostra o mês em que ele termina; maior, os meses que ele toca. Pede PMOC › Visualizar.
+- **Equipamentos com mais retorno:** a regra do Desempenho (`lib/desempenho/retornos-server`), com os dias de retorno e os tipos de OS da empresa. Mostra os dez primeiros; a lista tem todos.
+- **Retornos em garantia por técnico:** a OS de garantia conta para quem fez o serviço original. Com dois técnicos, conta para os dois, e a soma dos percentuais passa de 100%.
+
 ## Tempo em empresa grande
 
 Base local com 60 mil OS, 90 mil atividades e 24 mil avaliações em 24 meses, com o índice `2027-07-07_relatorios_operacional_indice.sql`. Leitura do servidor, sem a rede:
@@ -90,6 +111,14 @@ As três do PR 3, com mais 30 mil orçamentos e 30 mil OS com prazo. Não precis
 | Orçamentos | 0,12 s | 0,11 s | 0,3 s | 0,6 s |
 | Ordens de serviço | 0,17 s | 0,19 s | 0,9 s | 1,5 s |
 | Prazos | 0,21 s | 0,26 s | 1,9 s | 3,9 s |
+
+As três do PR 4, com 43 veículos, 172 mil avisos de deslocamento, 24 mil checklists diários, 45 mil despesas, 40 mil manutenções do PMOC e 2,4 mil OS de garantia. Não precisou de índice novo:
+
+| Aba | 7 dias | 30 dias | 12 meses | Todo o período |
+| --- | --- | --- | --- | --- |
+| Veículos | 0,14 s | 0,15 s | 0,5 s | 0,9 s |
+| Despesas | 0,10 s | 0,09 s | 0,2 s | 0,3 s |
+| Climatização | 0,20 s | 0,17 s | 1,4 s | 2,9 s |
 
 ## Sem segundo cálculo
 

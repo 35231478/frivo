@@ -7,12 +7,12 @@
  *
  * Só para quem vê o Financeiro (./acesso), como a tela Despesas de campo.
  */
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil } from "@/lib/fuso";
-import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { CATEGORIAS_DESPESA, NOME_CATEGORIA, situacaoDespesa, type CategoriaDespesa } from "@/lib/tecnico/despesas";
 import type { ListaDespesa, RecorteLista } from "./abas";
-import { diasDoPeriodo, type ContextoRelatorio } from "./contexto";
+import type { ContextoRelatorio } from "./contexto";
 import { despesasDosOrcamentos } from "./orcamentos-server";
 
 export interface SomaDespesas { quantas: number; valor: number }
@@ -32,17 +32,20 @@ const nomeDoTipo = (c: string) => NOME_CATEGORIA[c as CategoriaDespesa] ?? c;
 export const TIPOS_DE_DESPESA = CATEGORIAS_DESPESA.map((c) => ({ value: c.id as string, label: c.nome as string }));
 
 async function lerDespesas(ctx: ContextoRelatorio): Promise<DespesaLida[]> {
-  const { clienteId, tecnicoId, categoria } = ctx.filtros;
-  const dias = diasDoPeriodo(ctx);
-  const lidas = await lerListaInteira((j) => prisma.despesaCampo.findMany({
-    where: { empresaId: ctx.empresaId, status: { not: "RECUSADA" }, ...(dias && { data: dias }), ...(tecnicoId && { tecnicoId }), ...(categoria && { categoria }), ...(clienteId && { ordemServico: { clienteId } }) },
-    orderBy: [{ data: "desc" }, { id: "desc" }],
-    select: { id: true, tecnicoId: true, tecnico: { select: { nome: true } }, categoria: true, valor: true, pagamento: true, status: true, contaPagar: { select: { status: true } }, reembolsoConta: { select: { status: true } } }, ...j,
-  }), 5000);
+  const { empresaId, filtros: { clienteId, tecnicoId, categoria, periodo: { dias } } } = ctx;
+  const lidas = await prisma.$queryRaw<{ id: string; tecnicoId: string; tecnico: string; categoria: string; centavos: number; pagamento: string; status: string; conta: string | null }[]>`
+    SELECT d.id, d.tecnico_id AS "tecnicoId", t.nome AS tecnico, d.categoria, (d.valor * 100)::float8 AS centavos, d.pagamento, d.status, coalesce(r.status, c.status)::text AS conta
+    FROM despesas_campo d JOIN tecnicos t ON t.id = d.tecnico_id
+      LEFT JOIN contas_pagar r ON r.id = d.reembolso_conta_id LEFT JOIN contas_pagar c ON c.id = d.conta_pagar_id
+    WHERE d.empresa_id = ${empresaId} AND d.status <> 'RECUSADA'
+      ${dias?.de ? Prisma.sql`AND d.data >= ${dias.de}::date` : Prisma.empty} ${dias?.ate ? Prisma.sql`AND d.data <= ${dias.ate}::date` : Prisma.empty}
+      ${tecnicoId ? Prisma.sql`AND d.tecnico_id = ${tecnicoId}` : Prisma.empty} ${categoria ? Prisma.sql`AND d.categoria = ${categoria}` : Prisma.empty}
+      ${clienteId ? Prisma.sql`AND EXISTS (SELECT 1 FROM ordens_servico o WHERE o.id = d.ordem_servico_id AND o.cliente_id = ${clienteId})` : Prisma.empty}
+    ORDER BY d.data DESC, d.id DESC`;
   return lidas.map((d) => {
-    const situacao = situacaoDespesa({ status: d.status, pagamento: d.pagamento, contaPaga: (d.reembolsoConta ?? d.contaPagar)?.status === "PAGO_TOTAL" });
+    const situacao = situacaoDespesa({ status: d.status, pagamento: d.pagamento, contaPaga: d.conta === "PAGO_TOTAL" });
     return {
-      id: d.id, tecnicoId: d.tecnicoId, tecnico: d.tecnico.nome, categoria: d.categoria, centavos: Math.round(Number(d.valor) * 100), aguardando: situacao === "PENDENTE",
+      id: d.id, tecnicoId: d.tecnicoId, tecnico: d.tecnico, categoria: d.categoria, centavos: Math.round(d.centavos), aguardando: situacao === "PENDENTE",
       situacao: d.pagamento === "EMPRESA" ? "des-empresa" : situacao === "REEMBOLSADA" ? "des-reembolsadas" : "des-pendentes",
     };
   });

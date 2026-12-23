@@ -5,15 +5,14 @@
  * que o colaborador fez o checklist diário dele. O tempo percorrido vai do "A caminho" ao "Cheguei" do mesmo dia; dois
  * deslocamentos ao mesmo tempo no mesmo veículo não contam em dobro. O sistema não registra os quilômetros de cada uso.
  */
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
 import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
-import { filtroOrdens } from "@/lib/escopo/proprios";
+import { filtroOrdens, soProprios } from "@/lib/escopo/proprios";
 import type { ListaVeiculo, RecorteLista } from "./abas";
 import { whereColaborador } from "./atividades";
-import { diasDoPeriodo, faixaDoPeriodo, type ContextoRelatorio } from "./contexto";
+import { faixaDoPeriodo, type ContextoRelatorio } from "./contexto";
 import { serieDoPeriodo, type SerieGrafico } from "./grafico";
 
 export interface LinhaVeiculoRelatorio { id: string; placa: string; modelo: string; status: string; usado: boolean; dias: number; horas: number }
@@ -26,7 +25,7 @@ export interface PainelVeiculos {
   veiculos: LinhaVeiculoRelatorio[];
 }
 
-interface Uso { id: string; veiculoId: string; dia: string; atividadeIds: Set<string>; tecnicoIds: Set<string>; checklist: boolean; trajetos: [number, number][] }
+interface Uso { id: string; veiculoId: string; dia: string; trajetos: [number, number][] }
 
 /** A soma dos intervalos sem contar duas vezes o que se sobrepõe, em horas */
 export function horasDosTrajetos(trajetos: readonly [number, number][]): number {
@@ -37,45 +36,47 @@ export function horasDosTrajetos(trajetos: readonly [number, number][]): number 
   return ms / 3_600_000;
 }
 
-async function lerUsos(ctx: ContextoRelatorio): Promise<Uso[]> {
-  const { empresaId, filtros: f } = ctx;
-  const faixa = faixaDoPeriodo(f.periodo), dias = diasDoPeriodo(ctx);
-  const veiculo = f.veiculoId ?? { not: null };
-  const [atividades, checklists] = await Promise.all([
-    lerListaInteira((j) => prisma.atividadeOs.findMany({
-      where: {
-        empresaId, veiculoId: veiculo, status: { not: "CANCELADA" }, ordemServico: { AND: [{ status: { not: "CANCELADA" } }, filtroOrdens(ctx.quem)] },
-        AND: [
-          { OR: [{ iniciadaEm: faixa ?? { not: null } }, { avisosCliente: { some: { ...(dias && { dia: dias }) } } }] },
-          f.tecnicoId ? whereColaborador(f.tecnicoId) : {},
-        ],
-      },
-      orderBy: { id: "asc" },
-      select: { id: true, veiculoId: true, iniciadaEm: true, ...SELECT_QUEM_CONTA, avisosCliente: { where: { ...(dias && { dia: dias }) }, select: { evento: true, dia: true, registradoEm: true } } }, ...j,
-    }), 5000),
-    lerListaInteira((j) => prisma.checklistDiario.findMany({
-      where: { empresaId, situacao: "FEITO", veiculoId: veiculo, ...(dias && { dia: dias }), ...(f.tecnicoId && { tecnicoId: f.tecnicoId }) },
-      orderBy: { id: "asc" }, select: { veiculoId: true, dia: true, tecnicoId: true }, ...j,
-    }), 5000),
-  ]);
-  const usos = new Map<string, Uso>();
-  const usoDe = (veiculoId: string, dia: string): Uso => {
-    const id = `${veiculoId}|${dia}`;
-    const u = usos.get(id) ?? { id, veiculoId, dia, atividadeIds: new Set<string>(), tecnicoIds: new Set<string>(), checklist: false, trajetos: [] };
-    usos.set(id, u);
-    return u;
-  };
-  for (const a of atividades) {
-    const contar = (dia: string) => { const u = usoDe(a.veiculoId!, dia); u.atividadeIds.add(a.id); for (const t of quemConta(a)) u.tecnicoIds.add(t); return u; };
-    if (a.iniciadaEm && (!faixa?.gte || a.iniciadaEm >= faixa.gte) && (!faixa?.lt || a.iniciadaEm < faixa.lt)) contar(chaveDiaBR(a.iniciadaEm));
-    const saidas = new Map(a.avisosCliente.filter((x) => x.evento === "A_CAMINHO").map((x) => [chaveDiaCivil(x.dia), x.registradoEm.getTime()]));
-    for (const x of a.avisosCliente) {
-      const dia = chaveDiaCivil(x.dia), u = contar(dia), saida = saidas.get(dia), chegada = x.registradoEm.getTime();
-      if (x.evento === "CHEGOU" && saida !== undefined && chegada > saida) u.trajetos.push([saida, chegada]);
-    }
+/**
+ * O que faz o veículo contar como usado, como tabela: uma linha por atividade e dia (com a saída e a chegada, quando houver)
+ * e uma por checklist diário. Colunas: a = atividade, t = colaborador do checklist, v = veículo.
+ */
+async function sinaisDeUso(ctx: ContextoRelatorio): Promise<Prisma.Sql> {
+  const { empresaId, filtros: { periodo, veiculoId, tecnicoId } } = ctx;
+  const { gte = null, lt = null } = faixaDoPeriodo(periodo) ?? {}, de = periodo.dias?.de, ate = periodo.dias?.ate;
+  const nosDias = (dia: Prisma.Sql) => Prisma.sql`${de ? Prisma.sql`AND ${dia} >= ${de}::date` : Prisma.empty} ${ate ? Prisma.sql`AND ${dia} <= ${ate}::date` : Prisma.empty}`;
+  // Quem vê só o que é dele, e o filtro Colaborador: as atividades passam pelo mesmo filtro das outras abas
+  let so = Prisma.empty;
+  if (tecnicoId || soProprios(ctx.quem, "ordens")) {
+    const delas = await lerListaInteira((j) => prisma.atividadeOs.findMany({
+      where: { AND: [{ empresaId, veiculoId: veiculoId ?? { not: null }, ordemServico: filtroOrdens(ctx.quem) }, tecnicoId ? whereColaborador(tecnicoId) : {}] }, orderBy: { id: "asc" }, select: { id: true }, ...j,
+    }), 5000);
+    so = Prisma.sql`AND a.id = ANY(${delas.map((a) => a.id)}::text[])`;
   }
-  for (const c of checklists) { const u = usoDe(c.veiculoId!, chaveDiaCivil(c.dia)); u.checklist = true; u.tecnicoIds.add(c.tecnicoId); }
-  return [...usos.values()].sort((a, b) => b.dia.localeCompare(a.dia) || a.veiculoId.localeCompare(b.veiculoId));
+  const atividade = Prisma.sql`a.empresa_id = ${empresaId} AND a.status <> 'CANCELADA' AND o.status <> 'CANCELADA' AND ${veiculoId ? Prisma.sql`a.veiculo_id = ${veiculoId}` : Prisma.sql`a.veiculo_id IS NOT NULL`} ${so}`;
+  return Prisma.sql`(
+    SELECT a.id AS a, NULL AS t, a.veiculo_id AS v, (a.iniciada_em - interval '3 hours')::date AS dia, NULL::timestamp AS saida, NULL::timestamp AS chegada
+    FROM atividades_os a JOIN ordens_servico o ON o.id = a.ordem_servico_id
+    WHERE ${atividade} AND a.iniciada_em IS NOT NULL ${gte ? Prisma.sql`AND a.iniciada_em >= ${gte}` : Prisma.empty} ${lt ? Prisma.sql`AND a.iniciada_em < ${lt}` : Prisma.empty}
+    UNION ALL
+    SELECT a.id, NULL, a.veiculo_id, x.dia, min(x.registrado_em) FILTER (WHERE x.evento = 'A_CAMINHO'), min(x.registrado_em) FILTER (WHERE x.evento = 'CHEGOU')
+    FROM atividade_avisos x JOIN atividades_os a ON a.id = x.atividade_id JOIN ordens_servico o ON o.id = a.ordem_servico_id
+    WHERE ${atividade} AND x.empresa_id = ${empresaId} ${nosDias(Prisma.sql`x.dia`)}
+    GROUP BY a.id, a.veiculo_id, x.dia
+    UNION ALL
+    SELECT NULL, c.tecnico_id, c.veiculo_id, c.dia, NULL, NULL
+    FROM checklist_diario c
+    WHERE c.empresa_id = ${empresaId} AND c.situacao = 'FEITO' AND ${veiculoId ? Prisma.sql`c.veiculo_id = ${veiculoId}` : Prisma.sql`c.veiculo_id IS NOT NULL`}
+      ${tecnicoId ? Prisma.sql`AND c.tecnico_id = ${tecnicoId}` : Prisma.empty} ${nosDias(Prisma.sql`c.dia`)}
+  ) AS s`;
+}
+
+const EM_MS = (coluna: Prisma.Sql) => Prisma.sql`coalesce(array_agg((extract(epoch FROM ${coluna}) * 1000)::float8 ORDER BY s.saida, s.a) FILTER (WHERE s.chegada > s.saida), '{}')`;
+
+async function lerUsos(ctx: ContextoRelatorio): Promise<Uso[]> {
+  const usos = await prisma.$queryRaw<{ v: string; dia: string; saidas: number[]; chegadas: number[] }[]>`
+    SELECT s.v, s.dia::text AS dia, ${EM_MS(Prisma.sql`s.saida`)} AS saidas, ${EM_MS(Prisma.sql`s.chegada`)} AS chegadas
+    FROM ${await sinaisDeUso(ctx)} GROUP BY s.v, s.dia ORDER BY s.dia DESC, s.v`;
+  return usos.map((u) => ({ id: `${u.v}|${u.dia}`, veiculoId: u.v, dia: u.dia, trajetos: u.saidas.map((x, i) => [x, u.chegadas[i]]) }));
 }
 
 /** Os veículos da empresa ou, com um colaborador, os que ele usou, o padrão dele e os da equipe. O inativo só entra se foi usado. */
@@ -124,27 +125,40 @@ export interface LinhaUsoRelatorio { id: string; veiculoId: string; placa: strin
 /** Os dias de uso: de todos, de um veículo ou de um ponto do gráfico */
 export async function listaDeUsos(ctx: ContextoRelatorio, r: RecorteLista): Promise<{ todos: Uso[]; horas: number; detalhar: (l: Uso[]) => Promise<LinhaUsoRelatorio[]> }> {
   const todos = (await lerUsos(ctx)).filter((u) => (!r.veiculo || u.veiculoId === r.veiculo) && (!r.em || u.dia.startsWith(r.em)));
-  return { todos, horas: todos.reduce((s, u) => s + horasDosTrajetos(u.trajetos), 0), detalhar: (l) => detalharUsos(ctx.empresaId, l) };
+  return { todos, horas: todos.reduce((s, u) => s + horasDosTrajetos(u.trajetos), 0), detalhar: (l) => detalharUsos(ctx, l) };
 }
 
-async function detalharUsos(empresaId: string, usos: Uso[]): Promise<LinhaUsoRelatorio[]> {
-  const atividadeIds = [...new Set(usos.flatMap((u) => [...u.atividadeIds]))];
-  const numeros = new Map<string, string>();
+/** Quem usou, em que OS e se houve checklist: lido só para os usos que aparecem */
+async function detalharUsos(ctx: ContextoRelatorio, usos: Uso[]): Promise<LinhaUsoRelatorio[]> {
+  if (!usos.length) return [];
+  const { empresaId } = ctx;
+  const dias = usos.map((u) => u.dia).sort(), veiculoIds = [...new Set(usos.map((u) => u.veiculoId))], pedidos = new Set(usos.map((u) => u.id));
+  const sinais = (await prisma.$queryRaw<{ a: string | null; t: string | null; v: string; dia: string }[]>`
+    SELECT DISTINCT s.a, s.t, s.v, s.dia::text AS dia FROM ${await sinaisDeUso(ctx)}
+    WHERE s.v = ANY(${veiculoIds}::text[]) AND s.dia BETWEEN ${dias[0]}::date AND ${dias[dias.length - 1]}::date`).filter((x) => pedidos.has(`${x.v}|${x.dia}`));
+  const atividadeIds = [...new Set(sinais.flatMap((x) => x.a ?? []))];
+  const atividades = new Map<string, { quem: string[]; os: string }>();
+  for (let i = 0; i < atividadeIds.length; i += 5000) {
+    for (const a of await prisma.atividadeOs.findMany({ where: { empresaId, id: { in: atividadeIds.slice(i, i + 5000) } }, select: { id: true, ...SELECT_QUEM_CONTA, ordemServico: { select: { numero: true, chamadoNumero: true } } } })) {
+      atividades.set(a.id, { quem: quemConta(a), os: a.ordemServico.chamadoNumero ?? a.ordemServico.numero });
+    }
+  }
+  const doUso = new Map(usos.map((u) => [u.id, { quem: new Set<string>(), ordens: new Set<string>(), checklist: false }]));
+  for (const x of sinais) {
+    const u = doUso.get(`${x.v}|${x.dia}`)!, a = x.a ? atividades.get(x.a) : null;
+    if (x.t) { u.quem.add(x.t); u.checklist = true; }
+    if (a) { a.quem.forEach((t) => u.quem.add(t)); u.ordens.add(a.os); }
+  }
   const [veiculos, tecnicos] = await Promise.all([
-    prisma.veiculo.findMany({ where: { empresaId, id: { in: [...new Set(usos.map((u) => u.veiculoId))] } }, select: { id: true, placa: true, marca: true, modelo: true } }),
-    prisma.tecnico.findMany({ where: { empresaId, id: { in: [...new Set(usos.flatMap((u) => [...u.tecnicoIds]))] } }, select: { id: true, nome: true } }),
-    (async () => {
-      for (let i = 0; i < atividadeIds.length; i += 5000) {
-        for (const a of await prisma.atividadeOs.findMany({ where: { empresaId, id: { in: atividadeIds.slice(i, i + 5000) } }, select: { id: true, ordemServico: { select: { numero: true, chamadoNumero: true } } } })) numeros.set(a.id, a.ordemServico.chamadoNumero ?? a.ordemServico.numero);
-      }
-    })(),
+    prisma.veiculo.findMany({ where: { empresaId, id: { in: veiculoIds } }, select: { id: true, placa: true, marca: true, modelo: true } }),
+    prisma.tecnico.findMany({ where: { empresaId, id: { in: [...new Set([...doUso.values()].flatMap((u) => [...u.quem]))] } }, select: { id: true, nome: true } }),
   ]);
   const v = new Map(veiculos.map((x) => [x.id, x])), t = new Map(tecnicos.map((x) => [x.id, x.nome]));
   return usos.map((u) => {
-    const x = v.get(u.veiculoId);
+    const x = v.get(u.veiculoId), d = doUso.get(u.id)!;
     return {
-      id: u.id, veiculoId: u.veiculoId, placa: x?.placa ?? "", modelo: [x?.marca, x?.modelo].filter(Boolean).join(" "), dia: u.dia, checklist: u.checklist, horas: horasDosTrajetos(u.trajetos),
-      colaboradores: [...u.tecnicoIds].flatMap((id) => t.get(id) ?? []).sort((a, b) => a.localeCompare(b, "pt-BR")), ordens: [...new Set([...u.atividadeIds].flatMap((id) => numeros.get(id) ?? []))].sort(),
+      id: u.id, veiculoId: u.veiculoId, placa: x?.placa ?? "", modelo: [x?.marca, x?.modelo].filter(Boolean).join(" "), dia: u.dia, checklist: d.checklist, horas: horasDosTrajetos(u.trajetos),
+      colaboradores: [...d.quem].flatMap((id) => t.get(id) ?? []).sort((a, b) => a.localeCompare(b, "pt-BR")), ordens: [...d.ordens].sort(),
     };
   });
 }
