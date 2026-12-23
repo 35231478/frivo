@@ -5,7 +5,7 @@
  */
 
 import { whereOrigemOs } from "@/lib/solicitacoes";
-import { variantesDocumento } from "@/lib/listagem";
+import { literalNaBusca, variantesDocumento } from "@/lib/listagem";
 import { whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-regra";
 import { hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstanteBR } from "@/lib/fuso";
 import { AVISO_PENDENTE, DIAS_SEM_AVISO, STATUS_RECEBER_EM_ABERTO } from "@/lib/financeiro-status";
@@ -30,6 +30,8 @@ import { valorPesquisado } from "@/lib/financeiro/valor-pesquisado";
 export const WHERE_MATERIAL_A_CONFERIR = { itensOrcamento: { some: { conferirCampo: true, materialCampoId: { not: null } } } } as const;
 import { FILTRO_SEM_TECNICO, whereOsSemTecnico } from "@/lib/os/sem-tecnico";
 import { abaPerfil, whereClientesDaAba } from "@/lib/clientes/perfis";
+
+export { literalNaBusca };
 
 type SP = Record<string, string | undefined>;
 
@@ -331,12 +333,6 @@ export function condCardReceber(card: string, agora = new Date()) {
     default: return null;
   }
 }
-
-/**
- * O texto da busca como literal no LIKE (VF-29): o Prisma não escapa "%" nem "_", então buscar "%" trazia todas as contas
- * e "50%" achava "50" seguido de qualquer coisa. Com a barra na frente, o banco procura o próprio caractere.
- */
-export const literalNaBusca = (texto: string) => texto.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /**
  * Categoria e centro de custo juntos na conta com rateio: os dois na MESMA linha do rateio. A lista mostra só a parte

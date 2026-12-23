@@ -389,6 +389,8 @@ export async function aplicarSituacao(nota: NotaBanco, r: ResultadoConsulta, usu
     plugnotasId: nota.plugnotasId ?? r.id,
     status: novo,
     numero: r.numero ?? nota.numero,
+    rpsNumero: r.rpsNumero ?? nota.rpsNumero,
+    rpsSerie: r.rpsSerie ?? nota.rpsSerie,
     codigoVerificacao: r.codigoVerificacao ?? nota.codigoVerificacao,
     pdfUrl: r.pdf ?? nota.pdfUrl,
     xmlUrl: r.xml ?? nota.xmlUrl,
