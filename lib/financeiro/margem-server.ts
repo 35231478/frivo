@@ -15,6 +15,7 @@ import { chaveDiaBR, chaveDiaCivil } from "@/lib/fuso";
 import type { Db } from "@/lib/financeiro/movimentos-server";
 import { competenciaDaEmpresa } from "@/lib/financeiro/competencia-server";
 import { retencoesDoPeriodo } from "@/lib/financeiro/relatorio-retencoes-server";
+import { reajustarValores } from "@/lib/financeiro/parcelas";
 import { movimentosDasOs } from "@/lib/estoque/custo-os-server";
 import { custoDasHoras } from "@/lib/projetos/custo-real";
 import { contaAceitaObra, horasComCusto, SELECT_ATIVIDADE_CUSTO } from "@/lib/projetos/custo-real-server";
@@ -72,7 +73,7 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
           { AND: [{ dataCompetencia: null }, { dataVencimento: null }, { criadoEm: larga }] },
         ],
       },
-      select: { projetoId: true, valorTotal: true, dataCompetencia: true, dataVencimento: true, criadoEm: true, notaCompraId: true, reembolsoTipo: true, tecnicoId: true },
+      select: { projetoId: true, valorTotal: true, dataCompetencia: true, dataVencimento: true, criadoEm: true, notaCompraId: true, reembolsoTipo: true, tecnicoId: true, despesaCampo: { select: { id: true } } },
     }),
   ]);
   custos.catch(() => {}); // se a receita falhar antes, o erro dos custos não fica solto (o await abaixo ainda o lança)
@@ -157,7 +158,10 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
     if (c.medicaoId) {
       const lista = itensDaFatura.get(c.medicaoId) ?? [];
       const soma = lista.reduce((s, i) => s + i.valor, 0);
-      if (soma > 0) partes = lista.filter((i) => i.os && i.valor).map((i) => ({ os: i.os!, valor: (valor * i.valor) / soma }));
+      // A parte de cada OS em centavos que somam a conta (100,00 em 3 itens iguais = 33,34 + 33,33 + 33,33, e não 99,99)
+      const comOs = lista.filter((i) => i.os && i.valor);
+      const naConta = soma > 0 ? reajustarValores(lista.map((i) => i.valor), valor) : [];
+      if (soma > 0) partes = comOs.map((i) => ({ os: i.os!, valor: naConta[lista.indexOf(i)] }));
     } else if (c.orcamentoId && osDoOrcamento.has(c.orcamentoId)) {
       partes = [{ os: osDoOrcamento.get(c.orcamentoId)!, valor }];
     }

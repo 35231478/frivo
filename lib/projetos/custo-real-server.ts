@@ -20,10 +20,14 @@ import { juntarFolha, PREFIXO_FOLHA, ROTULO_FOLHA } from "@/lib/financeiro/sigil
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
-/** A conta a pagar que não leva obra: a da nota de compra, a do reembolso de despesa e a do colaborador (salário) */
+/**
+ * A conta a pagar que não leva obra: a da nota de compra, a do reembolso de despesa, a do colaborador (salário) e a da
+ * despesa de campo paga pela empresa (cartão, caixa): essa já entra no custo da obra pela despesa (varredura 22/12: com a
+ * obra gravada nela, a despesa contava duas vezes, em "Despesas de campo" e em "Terceiros").
+ */
 export const MSG_CONTA_SEM_OBRA = "Esta conta já entra no custo da obra pela nota de compra, pela despesa de campo ou pelas horas.";
-export const contaAceitaObra = (c: { notaCompraId?: string | null; reembolsoTipo?: string | null; tecnicoId?: string | null }) =>
-  !c.notaCompraId && !c.reembolsoTipo && !c.tecnicoId;
+export const contaAceitaObra = (c: { notaCompraId?: string | null; reembolsoTipo?: string | null; tecnicoId?: string | null; despesaCampo?: { id: string } | null }) =>
+  !c.notaCompraId && !c.reembolsoTipo && !c.tecnicoId && !c.despesaCampo;
 
 /** O custo por hora de cada colaborador (o mesmo cálculo do Custo de pessoal); 0 = sem salário e sem dados de folha */
 export async function custosPorHora(db: Db, empresaId: string, ids: string[]): Promise<Map<string, { nome: string; custoHora: number }>> {
@@ -104,7 +108,7 @@ export async function fontesDasObras(empresaId: string, ids: readonly string[], 
     osIds.length ? db.despesaCampo.findMany({ where: { empresaId, ordemServicoId: { in: osIds }, status: "APROVADA" }, select: { ordemServicoId: true, valor: true, categoria: true } }) : Promise.resolve([]),
     db.contaPagar.findMany({
       where: { empresaId, projetoId: { in: [...ids] }, status: { not: "CANCELADO" } },
-      select: { id: true, numero: true, descricao: true, valorTotal: true, projetoId: true, notaCompraId: true, reembolsoTipo: true, tecnicoId: true },
+      select: { id: true, numero: true, descricao: true, valorTotal: true, projetoId: true, notaCompraId: true, reembolsoTipo: true, tecnicoId: true, despesaCampo: { select: { id: true } } },
       orderBy: { criadoEm: "asc" },
     }),
   ]);
