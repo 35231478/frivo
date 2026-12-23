@@ -1,6 +1,7 @@
 /**
  * Caçada do financeiro, 5ª volta (docs/varredura/cacada-financeiro5.md): PostgreSQL real, rotas de verdade.
  *  - F5-1: "Esta e as próximas em aberto" na despesa que se repete não recua o vencimento das próximas.
+ *  - F5-2: devolver ao fornecedor abate a parcela e leva o rateio dela junto.
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/cacada-financeiro5-pg
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -117,5 +118,26 @@ describe.skipIf(!URL_PG)("Caçada do financeiro 5 (PostgreSQL real)", () => {
       expect(daConta.map((e: any) => liso(e.detalhe))).toEqual(["Valor: R$ 800,00 → R$ 950,00; Vencimento: 10/03/2027 → 15/03/2027"]);
       expect(await prisma.contaPagarEvento.count({ where: { contaPagarId: await id(regra, 1) } })).toBe(0);
     });
+  });
+
+  it("F5-2: a devolução ao fornecedor leva o rateio da parcela para o valor novo", async () => {
+    await prisma.produto.create({ data: { id: "p1", empresaId: "e1", codigo: 1, nome: "Capacitor", unidade: "un" } });
+    await prisma.fornecedor.create({ data: { id: "f1", empresaId: "e1", nome: "Peças do Vale" } });
+    for (const [id, nome] of [["catA", "Peças"], ["catB", "Ferramentas"]]) await prisma.categoriaFinanceira.create({ data: { id, empresaId: "e1", nome, tipo: "DESPESA" } });
+    const pedido = await prisma.pedidoCompraInterno.create({
+      data: { empresaId: "e1", numero: "PCI-1", solicitanteId: "uA", fornecedorId: "f1", status: "COTANDO", itens: { create: [{ produtoId: "p1", descricao: "Capacitor", quantidade: 10 }] } }, include: { itens: true },
+    });
+    const { receberPedido, devolverAoFornecedor } = await import("@/lib/compras/recebimento-server");
+    const { gravarRateioPagar, lerRateioPagar } = await import("@/lib/financeiro/rateio-pagar-server");
+    const rec = await receberPedido({ empresaId: "e1", usuarioId: "uA", pedidoId: pedido.id, corpo: { itens: [{ pedidoItemId: pedido.itens[0].id, quantidade: 10, valorUnitario: 100 }], parcelas: 1, primeiroVencimento: "2027-02-10", intervalo: "mensal" } as any });
+    const conta = await prisma.contaPagar.findFirstOrThrow({ where: { recebimentoCompraId: rec.recebimentoId } });
+    await gravarRateioPagar(prisma, { empresaId: "e1", contaId: conta.id, linhas: [
+      { categoriaId: "catA", valor: 700, percentual: 70, centros: [] }, { categoriaId: "catB", valor: 300, percentual: 30, centros: [] },
+    ] });
+    const item = await prisma.pedidoCompraRecebimentoItem.findFirstOrThrow({ where: { recebimentoId: rec.recebimentoId } });
+    await devolverAoFornecedor({ empresaId: "e1", usuarioId: "uA", pedidoId: pedido.id, recebimentoId: rec.recebimentoId, corpo: { itens: [{ itemId: item.id, quantidade: 2 }], motivo: "Veio com defeito" } });
+    const depois = await prisma.contaPagar.findUniqueOrThrow({ where: { id: conta.id } });
+    expect([Number(depois.valorTotal), Number(depois.saldoRestante)]).toEqual([800, 800]);
+    expect((await lerRateioPagar(prisma, conta.id)).map((l) => [l.categoriaId, l.valor])).toEqual([["catA", 560], ["catB", 240]]);
   });
 });
