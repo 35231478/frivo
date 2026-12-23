@@ -208,7 +208,7 @@ describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () =>
       await criar("m1");
       // c1 tem e-mail e não tem WhatsApp
       const r = await acao("m1", { acao: "ENVIAR", canal: "whatsapp" });
-      expect([r.status, r.json.erro]).toEqual([400, "Cliente sem WhatsApp de faturamento cadastrado. Nada foi enviado."]);
+      expect([r.status, r.json.erro]).toEqual([400, "Cliente sem WhatsApp de faturamento. Preencha no cadastro do cliente para enviar a medição."]);
       expect((await retrato("m1")).status).toBe("RASCUNHO");
       const e = await acao("m1", { acao: "ENVIAR", canal: "email" });
       expect(e.status).toBe(200);
@@ -231,7 +231,7 @@ describe.skipIf(!URL_PG)("Decisões D7 a D9: medição (PostgreSQL real)", () =>
       await prisma.cliente.update({ where: { id: "c1" }, data: { email: null } });
       try {
         const r = await acao("m2", { acao: "ENVIAR", canal: "email" });
-        expect([r.status, r.json.erro]).toEqual([400, "Cliente sem e-mail de faturamento cadastrado. Nada foi enviado."]);
+        expect([r.status, r.json.erro]).toEqual([400, "Cliente sem e-mail de faturamento. Preencha no cadastro do cliente para enviar a medição."]);
         expect((await retrato("m2")).status).toBe("RASCUNHO");
       } finally {
         await prisma.cliente.update({ where: { id: "c1" }, data: { email: "contas@hsc.com" } });

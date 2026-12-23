@@ -8,7 +8,7 @@
   "titleCase": 0,
   "textoLongo": 0,
   "termo": 25,
-  "tom": 23,
+  "tom": 22,
   "fraseLonga": 20,
   "orientacao": 14
  },
@@ -70,7 +70,6 @@
    "lib/importacao/motor.ts": 1,
    "lib/importacao/receitas-server.ts": 1,
    "lib/importacao/servidor.ts": 2,
-   "lib/orcamentos/aprovacao-equipe-server.ts": 1,
    "lib/os/ficha/os-grande.ts": 1,
    "lib/relatorio-os/situacao.ts": 1,
    "lib/ui/sair-sem-salvar.ts": 1

@@ -111,19 +111,62 @@ export function reajustarItens(itens: readonly ItemContrato[], d: DescontoContra
 }
 
 /**
- * FX-11: as linhas da fatura quando a parcela prevista tem um valor próprio (combinado só para ela): os itens do contrato na
- * proporção, com o líquido exatamente no valor da parcela. A sobra de centavos vai para o desconto, se houver, ou para a
- * última linha, que passa a quantidade 1.
+ * As linhas da mensalidade na fatura, somando o valor da parcela prevista. Previsão com outro valor (valor só daquela
+ * parcela, ou mês anterior ao reajuste): os itens vão na proporção, e a sobra de centavo fica no total da maior linha.
  */
-export function itensDaParcela(itens: readonly ItemContrato[], d: DescontoContrato, valor: number): { itens: ItemContrato[]; desconto: number } {
-  const atual = totaisDoContrato(itens, d);
-  if (atual.liquido <= 0 || round2(atual.liquido) === round2(valor)) return { itens: [...itens], desconto: atual.desconto };
-  const r = reajustarItens(itens, d, valor);
-  const soma = round2(r.itens.reduce((s, it) => s + subtotalDoItem(it), 0));
-  if (atual.desconto > 0 && soma >= valor) return { itens: r.itens, desconto: round2(soma - valor) };
-  const sobra = round2(valor - soma);
-  if (!sobra) return { itens: r.itens, desconto: 0 };
-  const u = r.itens.length - 1;
-  return { itens: r.itens.map((it, i) => (i === u ? { ...it, quantidade: 1, valorUnitario: round2(subtotalDoItem(it) + sobra) } : it)), desconto: 0 };
+export function mensalidadePrevista(itens: readonly ItemContrato[], d: DescontoContrato, previsto?: number | null): { linhas: (ItemContrato & { subtotal: number })[]; desconto: number } {
+  const muda = previsto != null && previsto > 0 && round2(previsto) !== totaisDoContrato(itens, d).liquido;
+  const r = muda ? reajustarItens(itens, d, previsto) : { itens: [...itens], desconto: d };
+  const t = totaisDoContrato(r.itens, r.desconto);
+  const linhas = r.itens.map((it) => ({ ...it, subtotal: subtotalDoItem(it) }));
+  const sobra = muda && t.liquido > 0 ? round2(previsto - t.liquido) : 0;
+  if (sobra) {
+    const maior = linhas.reduce((m, l) => (l.subtotal > m.subtotal ? l : m));
+    maior.subtotal = round2(maior.subtotal + sobra);
+  }
+  return { linhas, desconto: t.desconto };
 }
 
+export type ContratoDaFatura = {
+  id: string; numero: string; periodicidade?: string | null; nfseReferencia?: string | null; valorMensal: unknown; servicoId?: string | null;
+  descontoTipo: TipoDescontoContrato | null; desconto: unknown;
+  itens: readonly { servicoId: string | null; descricao: string; quantidade: unknown; valorUnitario: unknown }[];
+};
+
+/**
+ * De que contrato é cada linha de mensalidade da fatura com vários contratos (a linha não guarda o contrato): pelo texto
+ * "Contrato N — ..." ou pelo item do contrato (descrição, quantidade e, na dúvida entre dois, o valor). `ligados`: os que
+ * a fatura já cobra (pelas contas); outro contrato só entra quando todos os itens dele estão na fatura, com o valor.
+ * `desconto`: o desconto de cada contrato, na proporção do que ele cobra na fatura.
+ */
+export function mensalidadesDaFatura(
+  linhas: readonly { descricao: string; quantidade: number; valorTotal: number }[], contratos: readonly ContratoDaFatura[], ligados: readonly string[], ano: number, mes: number,
+): { contratoDa: (string | null)[]; desconto: Map<string, number> } {
+  const contratoDa: (string | null)[] = linhas.map((l) => {
+    const numero = /^Contrato (.+?) — /.exec(l.descricao)?.[1];
+    return contratos.find((c) => c.numero === numero)?.id ?? null;
+  });
+  const itensDe = new Map(contratos.map((c) => [c.id, itensDaCobranca(c).map((i) => ({ ...i, texto: descricaoDaLinha(c, i.descricao, ano, mes), subtotal: subtotalDoItem(i) })).filter((i) => i.subtotal > 0)]));
+  const ordem = [...ligados.map((id) => contratos.find((c) => c.id === id)).filter((c) => !!c), ...contratos.filter((c) => !ligados.includes(c.id))];
+  const jaTem = new Set(contratoDa);
+  for (const comValor of [true, false]) {
+    for (const c of ordem) {
+      if (jaTem.has(c.id) || (!comValor && !ligados.includes(c.id))) continue;
+      const achadas: number[] = [];
+      for (const i of itensDe.get(c.id)!) {
+        const k = linhas.findIndex((l, n) => !contratoDa[n] && !achadas.includes(n) && l.descricao === i.texto && l.quantidade === i.quantidade && (!comValor || round2(l.valorTotal) === i.subtotal));
+        if (k >= 0) achadas.push(k);
+      }
+      if (!achadas.length || (comValor && achadas.length < itensDe.get(c.id)!.length)) continue;
+      for (const k of achadas) contratoDa[k] = c.id;
+      jaTem.add(c.id);
+    }
+  }
+  const desconto = new Map<string, number>();
+  for (const c of contratos) {
+    const cobrado = round2(linhas.reduce((s, l, k) => (contratoDa[k] === c.id ? s + l.valorTotal : s), 0));
+    const t = totaisDoContrato(itensDe.get(c.id)!, { tipo: c.descontoTipo, valor: c.desconto != null ? num(c.desconto) : null });
+    if (cobrado > 0 && t.desconto > 0) desconto.set(c.id, round2((t.desconto * cobrado) / t.itens));
+  }
+  return { contratoDa, desconto };
+}

@@ -4,6 +4,8 @@
  * que vai ao PlugNotas); "Impostos que subtraem na nota" são as retenções (IR, PIS, COFINS, CSLL, INSS) e o ISS quando
  * retido pelo tomador; o líquido é o valor da nota menos eles.
  */
+import { round2 } from "@/lib/orcamentos/calculo";
+
 export interface RetencaoTotal { chave: string; rotulo: string; aliquota: number; valor: number }
 
 export interface TotaisNota {
@@ -25,7 +27,7 @@ export function totaisDaNota(n: {
   valorServicos: number; valorDesconto: number; aliquotaIss: number | null; issRetido: boolean; retencoes?: readonly RetencaoTotal[];
 }): TotaisNota {
   const base = (centavos(n.valorServicos) - centavos(n.valorDesconto)) / 100;
-  const iss = Math.round(centavos(base) * (n.aliquotaIss ?? 0) / 100) / 100;
+  const iss = round2((centavos(base) * (n.aliquotaIss ?? 0)) / 10_000);
   const ret = n.retencoes ?? [];
   const inss = ret.find((r) => r.chave === "inss")?.valor ?? 0;
   const subtraem = (ret.reduce((s, r) => s + centavos(r.valor), 0) + (n.issRetido ? centavos(iss) : 0)) / 100;
