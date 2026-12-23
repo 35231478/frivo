@@ -172,8 +172,8 @@ export function secoesOrdens(p: PainelOrdens): SecaoTabela[] {
 export const TITULO_PRAZO: Record<PrazoRelatado, string> = { comparecer: "Prazo de resposta", resolver: "Prazo de solução", execucao: "Prazo de execução" };
 
 const COLUNAS_PRAZO = [
-  { titulo: "OS", largura: 16 }, { titulo: "Cliente", largura: 34 }, { titulo: "Contrato", largura: 18 }, { titulo: "Abertura", largura: 14 },
-  ...PRAZOS.map((p) => ({ titulo: TITULO_PRAZO[p], largura: 24 })), { titulo: "Motivo", largura: 24 },
+  { titulo: "OS", largura: 16 }, { titulo: "Cliente", largura: 34 }, { titulo: "Contrato", largura: 14 }, { titulo: "Abertura", largura: 13 },
+  ...PRAZOS.map((p) => ({ titulo: TITULO_PRAZO[p], largura: 21 })), { titulo: "Motivo", largura: 26 },
 ];
 const linhaPrazo = (l: LinhaCumprimento) => ({
   celulas: [l.numero, l.clienteNome, l.contratoNumero ?? "", formatarData(l.abertura), ...PRAZOS.map((p) => { const s = l.situacoes[p]; return s ? ROTULO_SITUACAO_PRAZO[s] : ""; }), l.motivo],
