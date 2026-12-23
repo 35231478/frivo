@@ -59,6 +59,7 @@ describe("F12: o menu do Financeiro na ordem do Conta Azul", () => {
     expect(ordem()).toEqual([
       "Painel",
       "Contas a receber",
+      "Inadimplentes", // como no Conta Azul (23/12)
       "Contas a pagar", // Despesas de campo é aba de Contas a pagar (junção de 16/12)
       "Extrato de movimentações",
       "Fluxo de caixa",
@@ -74,7 +75,7 @@ describe("F12: o menu do Financeiro na ordem do Conta Azul", () => {
       "Cadastros",
     ]);
     const hrefs = [...nav().querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(hrefs.slice(0, 3)).toEqual(["/financeiro", "/financeiro/contas-receber", "/financeiro/contas-pagar"]);
+    expect(hrefs.slice(0, 4)).toEqual(["/financeiro", "/financeiro/contas-receber", "/financeiro/relatorios/inadimplentes", "/financeiro/contas-pagar"]);
     // Pedidos de compra fica só no Estoque; Custo de pessoal abre pela página Relatórios
     expect(hrefs).not.toContain("/compras/pedidos");
     expect(hrefs).not.toContain("/financeiro/custo-pessoal");

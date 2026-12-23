@@ -35,6 +35,7 @@ const NATUREZA_ATE_2: readonly Natureza[] = ["dinheiro", "nota", "boleto", "mens
 
 export const TIPOS_AUTONOMIA = [
   "gerar_os_pmoc", "abrir_os", "agendar_visita", "renovar_contrato", "criar_cobranca", "faturar_mes", "lembrete_cobranca",
+  "lancar_despesa", "dar_baixa", "mudar_vencimento",
 ] as const;
 export type TipoAutonomia = (typeof TIPOS_AUTONOMIA)[number];
 
@@ -55,6 +56,9 @@ export const AUTONOMIA: Record<TipoAutonomia, DefAutonomia> = {
   criar_cobranca: { rotulo: "Lançar cobrança", onde: "Chat", natureza: ["dinheiro"], temRotina: false },
   faturar_mes: { rotulo: "Gerar as faturas do mês", onde: "Sua semana: faturamento do mês", natureza: ["dinheiro", "nota", "boleto"], temRotina: false },
   lembrete_cobranca: { rotulo: "Lembrete de cobrança ao cliente", onde: "Sua semana: quem está devendo", natureza: ["mensagem"], temRotina: false },
+  lancar_despesa: { rotulo: "Lançar despesa", onde: "Chat", natureza: ["dinheiro"], temRotina: false },
+  dar_baixa: { rotulo: "Informar pagamento ou recebimento", onde: "Chat: baixa e estorno", natureza: ["dinheiro"], temRotina: false },
+  mudar_vencimento: { rotulo: "Alterar vencimento", onde: "Chat: contas a pagar e a receber", natureza: ["dinheiro"], temRotina: false },
 };
 
 export const ehTipoAutonomia = (v: unknown): v is TipoAutonomia => typeof v === "string" && (TIPOS_AUTONOMIA as readonly string[]).includes(v);
@@ -114,6 +118,13 @@ export const AUTONOMIA_DA_ACAO: Record<string, TipoAutonomia> = {
   renovar_contrato: "renovar_contrato",
   faturar_mes: "faturar_mes",
   lembrete_cobranca: "lembrete_cobranca",
+  criar_despesa: "lancar_despesa",
+  baixar_pagar: "dar_baixa",
+  baixar_receber: "dar_baixa",
+  estornar_pagar: "dar_baixa",
+  estornar_receber: "dar_baixa",
+  vencimento_pagar: "mudar_vencimento",
+  vencimento_receber: "mudar_vencimento",
 };
 
 export const MSG_NIVEL_SEM_PREPARO = "A empresa deixou esta ação só para mostrar. Faça pela tela de origem.";

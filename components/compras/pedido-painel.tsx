@@ -321,8 +321,10 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceb
               ) : total > 0 && (
                 <tfoot>
                   <tr className="border-t border-surface-border">
-                    <td colSpan={2} className="px-3 py-2 text-right text-xs font-semibold text-ink-muted">Total estimado</td>
-                    <td className="px-3 py-2 text-right font-bold text-ink tabular-nums" colSpan={2} data-total-estimado>{formatarMoeda(total)}</td>
+                    <td className="px-3 py-2 text-right text-xs font-semibold text-ink-muted">Total estimado</td>
+                    {/* No celular a tabela tem 2 colunas: célula a mais deixava o cabeçalho mais curto que o total */}
+                    <td className="hidden sm:table-cell" colSpan={2} />
+                    <td className="px-3 py-2 text-right font-bold text-ink tabular-nums" data-total-estimado>{formatarMoeda(total)}</td>
                   </tr>
                 </tfoot>
               )}

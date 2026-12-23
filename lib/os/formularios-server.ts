@@ -10,6 +10,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { carregarExecucao } from "@/lib/execucao/dados";
+import { variosLocais } from "@/lib/listagem/em-lotes";
 import { linhaDaVisita, type EquipamentoDaVisita } from "@/lib/os/ficha/atendimento";
 import {
   TIPO_CHECKLIST, chaveChecklist, chaveFormularioAtividade, chaveFormularioEquipamento, perguntaDoChecklist,
@@ -121,8 +122,9 @@ export async function formulariosDaOs(empresaId: string, osId: string, filtroAti
 
   for (const a of atividades) {
     const exec = await carregarExecucao(empresaId, osId, a.id);
+    const comLocal = variosLocais((exec?.equipamentos ?? []).map((e) => e.equipamento.unidade));
     for (const e of exec?.equipamentos ?? []) {
-      const v = linhaDaVisita(e as unknown as EquipamentoDaVisita);
+      const v = linhaDaVisita(e as unknown as EquipamentoDaVisita, null, comLocal);
       const eqId = e.equipamento.id;
       const perguntas: PerguntaDoFormulario[] = e.itens.map((item) =>
         ({ ...perguntaDoChecklist(item, e.respostas[item.id], e.fotos.filter((f) => f.itemId === item.id).map((f) => f.id)), editor: editorDoItem(item, e.respostas[item.id]) }));
@@ -151,7 +153,7 @@ export async function formulariosDaOs(empresaId: string, osId: string, filtroAti
         }));
         lista.push(cartao({
           chave: chaveFormularioEquipamento(a.id, eqId, fid), origem: "formulario_equipamento", tipo: nome, nome: v.sala,
-          detalhe: [nome, a.titulo].join(" · "), atividade: { id: a.id, titulo: a.titulo }, equipamentoId: eqId, ...quemForm, perguntas: perguntasForm,
+          detalhe: [comLocal ? e.equipamento.unidade : null, nome, a.titulo].filter(Boolean).join(" · "), atividade: { id: a.id, titulo: a.titulo }, equipamentoId: eqId, ...quemForm, perguntas: perguntasForm,
         }));
       };
       if (f && Object.keys(f.respostas).length) cartaoDoFormulario(f.id, f.nome, f.campos, f.respostas);

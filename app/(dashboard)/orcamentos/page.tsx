@@ -16,6 +16,7 @@ import { PainelTotaisOrcamentos } from "@/components/orcamento/painel-totais-orc
 import { cn, formatarData, formatarMoeda, LABELS_TIPO_ORCAMENTO, CLASSE_TIPO_ORCAMENTO } from "@/lib/utils";
 import { tiposDaListaOrcamentos } from "@/lib/orcamentos/tipos-lista-server";
 import { FILTRO_VENCENDO, dataDaEtapa, etapaCiclo } from "@/lib/orcamentos/ciclo";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
 import { pode } from "@/lib/permissoes";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
@@ -24,6 +25,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { PilulaEtapa } from "@/components/orcamento/ciclo-orcamento";
 import Link from "next/link";
 import { TopoListaOrcamentos } from "@/components/orcamento/topo-lista-orcamentos";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { BarraDaLista } from "@/components/listagem/filtros-lista";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { Dica } from "@/components/ui/dica";
@@ -205,6 +207,7 @@ export default async function OrcamentosPage({
         <BarraDaLista esquerda={faixa} />
         <QuadrosOrcamentos resumo={resumo} />
         {/* Celular: um cartão por orçamento */}
+        <LugarBarraCartoes tela="orcamentos" className="md:hidden" />
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
           {orcamentos.map((o) => (
             <li key={o.id} data-cartao={o.id} className="flex items-start gap-3 px-4 py-3">
@@ -212,7 +215,7 @@ export default async function OrcamentosPage({
               <Link prefetch={false} href={`/orcamentos/${o.id}`} className="min-w-0 flex-1">
                 <p className="text-sm font-mono font-semibold text-primary-600">{o.codigo}</p>
                 <p className="text-sm text-ink font-medium truncate" title={o.nome} data-nome-orcamento>{o.nome}</p>
-                <p className="text-xs text-ink-muted truncate" title={o.cliente.nomeFantasia ?? o.cliente.nome}>{o.dataVenda ? "Venda" : "Orçamento"} · {o.cliente.nomeFantasia ?? o.cliente.nome} · {formatarData(o.dataOrcamento ?? o.criadoEm)}{o.validadeEm && ` · válido até ${formatarData(o.validadeEm)}`}</p>
+                <p className="text-xs text-ink-muted truncate" title={nomeExibido(o.cliente)}>{o.dataVenda ? "Venda" : "Orçamento"} · {nomeExibido(o.cliente)} · {formatarData(o.dataOrcamento ?? o.criadoEm)}{o.validadeEm && ` · válido até ${formatarData(o.validadeEm)}`}</p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <PilulaEtapa etapa={etapaCiclo(o, agora)} desde={dataDaEtapa(o, agora)} />
                   <EtiquetaPedido situacao={pedidos.get(o.id)} alvo={{ orcamentoIds: [o.id] }} />
@@ -249,8 +252,8 @@ export default async function OrcamentosPage({
               { id: "acoes", titulo: "Ações", fixa: true, largura: 124, alinhar: "direita", classe: "py-0.5" },
             ]}
             linhas={orcamentos.map((o) => {
-              const cliente = o.cliente.nomeFantasia ?? o.cliente.nome;
-              const contratante = o.contratante ? o.contratante.nomeFantasia ?? o.contratante.nome : "";
+              const cliente = nomeExibido(o.cliente);
+              const contratante = o.contratante ? nomeExibido(o.contratante) : "";
               // A OS gerada pela aprovação primeiro; sem ela, as vinculadas
               const ordens = [...new Map([...(o.osGerada ? [o.osGerada] : []), ...o.ordensServico.map((v) => v.ordemServico)].map((os) => [os.id, os])).values()];
               return {

@@ -351,11 +351,24 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
       }
     });
 
-    it("clique duplo (duas emissões ao mesmo tempo): só uma leva de notas", async () => {
-      const [a, b] = await Promise.all([emitir(), emitir()]);
-      expect([a.status, b.status].sort()).toEqual([201, 409]);
+    it.each([2, 5, 20])("clique duplo e duas pessoas (%i emissões ao mesmo tempo): só uma leva de notas, e a outra recebe a frase", async (n) => {
+      const rs = await Promise.all(Array.from({ length: n }, () => emitir()));
+      expect(rs.map((r) => r.status).sort()).toEqual([201, ...Array(n - 1).fill(409)]);
+      for (const r of rs) if (r.status === 409) expect(r.json.erro).toMatch(/^[A-ZÀ-Ú].{10,}/);
       expect(await prisma.notaFiscal.count()).toBe(2);
       expect(pn.envios).toHaveLength(2);
+    });
+
+    it.each(["P2028", "P2024"])("sem vez no banco (%s): pede para tentar de novo, sem nota nem envio; depois, emite", async (code) => {
+      const deVerdade = prisma.$transaction.bind(prisma);
+      const vez = vi.fn().mockRejectedValue(Object.assign(new Error("Unable to start a transaction in the given time."), { code }));
+      prisma.$transaction = vez;
+      const r = await emitir().finally(() => { prisma.$transaction = deVerdade; });
+      expect(vez).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ maxWait: 10_000 }));
+      expect([r.status, r.json.erro]).toEqual([503, "Muitas emissões ao mesmo tempo. Nenhuma nota foi emitida. Tente de novo em instantes."]);
+      expect(await prisma.notaFiscal.count()).toBe(0);
+      expect(pn.envios).toHaveLength(0);
+      expect((await emitir()).status).toBe(201);
     });
 
     it("autorizada: nº + código de verificação; NF na medição; com TODAS autorizadas, medição 'NF emitida' e conta 'A receber'", async () => {

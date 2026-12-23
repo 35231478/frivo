@@ -3,7 +3,10 @@
  * passam a conhecer o status RENEGOCIADO (saldo, travas, rótulos, filtro, OS).
  */
 import { describe, expect, it } from "vitest";
+import { dividirEmParcelas, motivoPlanoInvalido } from "@/lib/financeiro/parcelas";
 import {
+  avisoMesFechado, descontoDaConta, encargosPeloTotal, motivoDescontoInvalido, motivoParcelasInvalidas, percentualDaParcela, redistribuirDepois,
+  somarEncargos, valorDaParcela, valorDoPercentual,
   composicaoDoRecebido, descricaoRenegociacao, motivoEncargosInvalidos, motivoNaoDesfazer, motivoNaoRenegociar, motivoPlanoRenegociacao,
   motivoSelecaoInvalida, motivoTextoDesfazer, totalRenegociacao,
 } from "@/lib/financeiro/renegociacao";
@@ -137,5 +140,49 @@ describe("os leitores conhecem a renegociação", () => {
     expect(situacaoPagamento(os("NF_EMITIDA", [{ status: "RENEGOCIADO", dataVencimento: "2020-01-10T00:00:00Z" }]) as any, 900)).toBe("A_RECEBER");
     expect(situacaoPagamento(os("PAGO", [{ status: "RENEGOCIADO", dataVencimento: "2020-01-10T00:00:00Z" }]) as any, 900)).toBe("PAGO");
     expect(situacaoPagamento(os("NF_EMITIDA", [{ status: "RENEGOCIADO", dataVencimento: null }, { status: "ATRASADO", dataVencimento: "2020-01-10T00:00:00Z" }]) as any, 900)).toBe("VENCIDO");
+  });
+});
+
+describe("Renegociar como no Conta Azul (linhas 72 a 77 da auditoria)", () => {
+  it("com o cancelamento do boleto pela tela, a conta com boleto emitido entra", () => {
+    expect(motivoNaoRenegociar({ ...aberta, boletoStatus: "EMITIDO" }, { cancelaBoleto: true })).toBeNull();
+    expect(motivoNaoRenegociar({ ...aberta, status: "PERDA", boletoStatus: "EMITIDO" }, { cancelaBoleto: true })).not.toBeNull();
+  });
+  it("o total digitado: subir tira o desconto e o resto é juros; baixar tira juros, depois multa, e o resto é desconto", () => {
+    const e = { juros: 50, multa: 20, desconto: 10 }; // 1000 + 60
+    expect(encargosPeloTotal(1000, e, 1060)).toEqual(e);
+    expect(encargosPeloTotal(1000, e, 1065)).toEqual({ juros: 50, multa: 20, desconto: 5 });
+    expect(encargosPeloTotal(1000, e, 1100)).toEqual({ juros: 80, multa: 20, desconto: 0 });
+    expect(encargosPeloTotal(1000, e, 1030.5)).toEqual({ juros: 20.5, multa: 20, desconto: 10 });
+    expect(encargosPeloTotal(1000, e, 900)).toEqual({ juros: 0, multa: 0, desconto: 100 });
+    for (const t of [900, 1000.01, 1059.99, 1234.56]) expect(totalRenegociacao([1000], encargosPeloTotal(1000, e, t)).total).toBe(t);
+  });
+  it("parcelas: líquido, percentual, redistribuição nas seguintes e os encargos somados", () => {
+    const plano = [{ vencimento: "2027-01-10", valor: 300, desconto: 10 }, { vencimento: "2027-02-10", valor: 300, juros: 5, multa: 2.5 }, { vencimento: "2027-03-10", valor: 300 }];
+    expect(plano.map(valorDaParcela)).toEqual([290, 307.5, 300]);
+    expect(redistribuirDepois(plano, 0, valorDoPercentual(10, 900), 900).map((p) => p.valor)).toEqual([90, 405, 405]);
+    expect(redistribuirDepois(plano, 1, 100.01, 900).map((p) => p.valor)).toEqual([300, 100.01, 499.99]);
+    expect(percentualDaParcela(300, 900)).toBe(33.33);
+    expect(somarEncargos({ juros: 1, multa: 0, desconto: 0 }, plano)).toEqual({ juros: 6, multa: 2.5, desconto: 10, aReceber: 897.5 });
+    expect(motivoParcelasInvalidas(plano)).toBeNull();
+    expect(motivoParcelasInvalidas([{ ...plano[0], desconto: 300 }])).toBe("Parcela 1: o desconto não pode zerar a parcela.");
+    expect(motivoParcelasInvalidas([{ ...plano[0], juros: -1 }])).toBe("Parcela 1: juros, multa e desconto não podem ser negativos.");
+  });
+  it("até 60 parcelas aqui; o parcelamento comum continua com 48", () => {
+    const n = (q: number) => dividirEmParcelas(6000, q, "2027-01-10");
+    expect(motivoPlanoRenegociacao(6000, n(60))).toBeNull();
+    expect(motivoPlanoRenegociacao(6000, n(61))).toBe("No máximo 60 parcelas.");
+    expect(motivoPlanoInvalido(6000, n(49))).toBe("No máximo 48 parcelas.");
+  });
+  it("desconto para pagamento antecipado por cobrança; não zera", () => {
+    expect(descontoDaConta({ tipo: "PERCENTUAL", valor: 5 }, 333.33)).toBe(16.67);
+    expect(descontoDaConta({ tipo: "VALOR", valor: 20 }, 300)).toBe(20);
+    expect(motivoDescontoInvalido({ tipo: "VALOR", valor: 300 }, [300, 900])).toBe("O desconto para pagamento antecipado não pode zerar a cobrança.");
+    expect(motivoDescontoInvalido({ tipo: "PERCENTUAL", valor: 0 }, [300])).not.toBeNull();
+    expect(motivoDescontoInvalido(null, [300])).toBeNull();
+  });
+  it("a linha do mês fechado só aparece quando o servidor informa", () => {
+    expect(avisoMesFechado([{ numero: "CR-1" }])).toBeNull();
+    expect(avisoMesFechado([{ numero: "CR-1", mesFechado: "2026-10" }, { numero: "CR-2", mesFechado: "2026-11" }])).toBe("Mês já fechado (10/2026, 11/2026): 2 contas mantêm a competência original.");
   });
 });

@@ -14,6 +14,7 @@ import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { ExportarRelatorio } from "@/components/relatorios/exportar-relatorio";
 import { CabecalhoRelatorio, CartaoResumo, paramsDoPeriodo, useNavegarRelatorio } from "@/components/relatorios/cabecalho-relatorio";
 import { Dica } from "@/components/ui/dica";
+import { useQuadroRelatorio } from "@/components/relatorios/quadro-relatorio";
 
 export interface SituacaoContratosViewProps {
   periodo: PeriodoTela;
@@ -39,6 +40,7 @@ const SUB_CARD: Record<SituacaoContrato, string> = { vencido: "vencido", aberto:
  * ano), os cartões de cada situação (filtram) e uma linha por contrato.
  */
 export function SituacaoContratosView(p: SituacaoContratosViewProps) {
+  const quadro = useQuadroRelatorio({ titulo: TITULO_SITUACAO_CONTRATOS });
   const navegar = useNavegarRelatorio(URL_SITUACAO_CONTRATOS);
   const params = { situacao: p.situacao, ...paramsDoPeriodo(p.periodo) };
   const nada = SITUACOES_CONTRATO.every((s) => p.porSituacao[s].contratos === 0);
@@ -77,7 +79,7 @@ export function SituacaoContratosView(p: SituacaoContratosViewProps) {
           {nada ? "Nenhum contrato com cobrança no período." : "Nenhum contrato nesta situação."}
         </div>
       ) : (
-        <div className="card overflow-hidden" data-tabela-situacao-contratos>
+        <div {...quadro.cartao} data-tabela-situacao-contratos>
           <div className="px-3 py-2 border-b border-surface-border flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
               Contratos
@@ -85,7 +87,8 @@ export function SituacaoContratosView(p: SituacaoContratosViewProps) {
             </h2>
             <span className="text-xs text-ink-muted">{p.linhas.length} {p.linhas.length === 1 ? "contrato" : "contratos"}</span>
           </div>
-          <div className="overflow-x-auto">
+          {quadro.barra}
+          <div {...quadro.rolagem}>
             <table className="min-w-full text-sm">
               <thead className="bg-surface-alt/60 text-xs text-ink-muted">
                 <tr>
@@ -104,7 +107,7 @@ export function SituacaoContratosView(p: SituacaoContratosViewProps) {
                   <tr key={l.id} className="hover:bg-surface-alt/40" data-contrato-situacao={l.id} data-situacao={l.situacao}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal max-sm:text-xs">
                       <Link href={`/contratos/${l.id}`} className="font-medium text-ink hover:text-acento hover:underline" data-abrir-contrato>{rotuloContrato(l.numero)}</Link>
-                      <span className="block text-xs text-ink-muted truncate max-w-[16rem]">{l.cliente}</span>
+                      <span className="block text-xs text-ink-muted sm:truncate max-w-[16rem]">{l.cliente}</span>
                     </th>
                     <td className="px-3 py-2 text-ink-muted whitespace-nowrap">{ROTULO_STATUS_CONTRATO[l.status] ?? l.status}</td>
                     <td className="px-3 py-2 whitespace-nowrap">

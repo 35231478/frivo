@@ -57,6 +57,8 @@ export interface NotaNfeTela {
   /** PR4: o cancelamento (PENDENTE, CONCLUIDO, REJEITADO) e as cartas de correção, a última primeiro */
   cancelamentoStatus?: string | null; cancelamentoJustificativa?: string | null; cancelamentoMotivo?: string | null; canceladaEm?: string | null;
   correcoes?: CceTela[];
+  /** O que aconteceu com a venda no "cancelar a nota e a venda" (o último registro) */
+  eventos?: { status: string | null; mensagem: string | null }[];
 }
 
 /** Algo da nota ainda está com a SEFAZ: a emissão, o cancelamento ou a carta de correção */

@@ -59,6 +59,8 @@ export function DreView(p: DreViewProps) {
   const mudouFiltro = rascunho.ano !== p.ano || rascunho.centro !== (p.centro ?? "");
   const alternar = (k: string) => setAbertos((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const secoes = p.linhas.flatMap((l) => (l.tipo === "secao" ? [l.secao] : []));
+  // Período sem lançamentos: nenhuma seção tem grupo para abrir, e o menu Expandir/Recolher não faria nada
+  const temOQueAbrir = secoes.some((s) => s.grupos.length > 0);
   const tudo = () => new Set<string>([...secoes.map((s) => s.id), ...secoes.flatMap((s) => s.grupos.map((g) => g.id))]);
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
   const campo = "h-9 rounded-lg border border-surface-border bg-white px-2 text-sm text-ink";
@@ -155,15 +157,17 @@ export function DreView(p: DreViewProps) {
             {p.quantidade === 0 ? "Nenhum lançamento neste ano." : "Seções pelo plano de categorias"}
             <Dica rotulo="De onde vem cada seção" texto="A seção de cada valor vem da linha escolhida em Linhas da DRE (na categoria ou no grupo); sem escolha, do código do grupo no plano (3.01, 4.01…). Categoria sem grupo entra em Outras receitas ou Outras despesas. A categoria num grupo de Grupos da DRE aparece nele, na linha do grupo." />
           </p>
-          <MenuAcoes rotulo="Expandir ou recolher" largura="min-w-48" dadosGatilho={{ "data-expandir": "menu" }} classeGatilho={cn(botao, "max-lg:hidden")}
-            gatilho={<><ChevronsUpDown className="w-4 h-4" /> Expandir/Recolher <ChevronDown className="w-4 h-4" /></>}>
-            {(fechar) => (
-              <>
-                <ItemMenu id="expandir-tudo" icone={ChevronsUpDown} onClick={() => { fechar(); setAbertos(tudo()); }}>Expandir tudo</ItemMenu>
-                <ItemMenu id="recolher-tudo" icone={ChevronsDownUp} onClick={() => { fechar(); setAbertos(new Set()); }}>Recolher tudo</ItemMenu>
-              </>
-            )}
-          </MenuAcoes>
+          {temOQueAbrir && (
+            <MenuAcoes rotulo="Expandir ou recolher" largura="min-w-48" dadosGatilho={{ "data-expandir": "menu" }} classeGatilho={cn(botao, "max-lg:hidden")}
+              gatilho={<><ChevronsUpDown className="w-4 h-4" /> Expandir/Recolher <ChevronDown className="w-4 h-4" /></>}>
+              {(fechar) => (
+                <>
+                  <ItemMenu id="expandir-tudo" icone={ChevronsUpDown} onClick={() => { fechar(); setAbertos(tudo()); }}>Expandir tudo</ItemMenu>
+                  <ItemMenu id="recolher-tudo" icone={ChevronsDownUp} onClick={() => { fechar(); setAbertos(new Set()); }}>Recolher tudo</ItemMenu>
+                </>
+              )}
+            </MenuAcoes>
+          )}
         </div>
         {/* Celular: a Descrição estreita e quebrando linha (como no DRE por centro de custo), para os meses aparecerem */}
         {quadro.barra}

@@ -39,6 +39,7 @@ import { cn } from "@/lib/utils";
 import type { TipoDesconto, TipoOrcamento } from "@prisma/client";
 import { Lock, Sparkles, RefreshCw, MessageCircle, ClipboardList, CalendarClock, Copy, Camera } from "lucide-react";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
+import { formaComParcelas, parcelasDaForma } from "@/lib/orcamentos/forma-pagamento";
 import { calcularOrcamento, DIAS_VALIDADE_PADRAO, totalDoItem, validadePadrao } from "@/lib/orcamentos/calculo";
 import { pecasDosMateriais, regraDeCobranca, valorDaLinha } from "@/lib/orcamentos/materiais";
 import { MateriaisLinha } from "@/components/orcamento/materiais-linha";
@@ -397,6 +398,15 @@ export function OrcamentoForm({
   const [descricao, setDescricao] = useState(inicial ? inicial.descricao ?? "" : descricaoInicial ?? "");
   const [prazoExecucao, setPrazoExecucao] = useState(inicial?.prazoExecucao ?? "");
   const [formaPagamento, setFormaPagamento] = useState(inicial?.formaPagamento ?? "");
+  // A forma "Parcelado no boleto em Nx" e a condição de pagamento dizem o mesmo número, no documento e na cobrança
+  const mudarForma = (t: string) => {
+    setFormaPagamento(t);
+    const n = tipo === "COMUM" ? parcelasDaForma(t) : null;
+    if (!n || n === parcelas) return false;
+    setParcelas(n);
+    return true;
+  };
+  const mudarParcelas = (n: number) => { setParcelas(n); if (tipo === "COMUM") setFormaPagamento((t) => formaComParcelas(t, n)); };
   const [observacao, setObservacao] = useState(inicial?.observacao ?? "");
   // Novo: garantias, não incluso e normas vêm dos padrões de Configurações; edição: os gravados
   const [garantiaServico, setGarantiaServico] = useState((inicial ? inicial.garantiaServico : padroes?.garantiaServico) ?? "");
@@ -951,10 +961,10 @@ export function OrcamentoForm({
             <Input value={prazoExecucao} onChange={(e) => setPrazoExecucao(e.target.value)} list="sugestoes-prazo-execucao" maxLength={200} placeholder="Ex.: 5 dias úteis após aprovação" data-prazo-execucao />
           </FormField>
           {embutido && <FormField label="Forma de pagamento">
-            <FormaPagamentoCampo id="forma-pagamento-orcamento" valor={formaPagamento} onChange={setFormaPagamento} />
+            <FormaPagamentoCampo id="forma-pagamento-orcamento" valor={formaPagamento} onChange={mudarForma} />
           </FormField>}
           {embutido && <FormField label="Condição de pagamento" name="parcelas" dica="Na aprovação, a cobrança sai à vista (uma conta) ou já dividida em parcelas mensais, cada uma com número próprio (ex.: 2/6) em Contas a receber.">
-            <Select value={String(parcelas)} onChange={(e) => setParcelas(Number(e.target.value))} data-parcelas-orcamento>
+            <Select value={String(parcelas)} onChange={(e) => mudarParcelas(Number(e.target.value))} data-parcelas-orcamento>
               <option value="1">À vista</option>
               {OPCOES_PARCELAS.map((n) => <option key={n} value={n}>{n} parcelas mensais</option>)}
             </Select>
@@ -1255,9 +1265,9 @@ export function OrcamentoForm({
 
       {!embutido && (
         <>
-          <VendaPagamento venda={venda} recorrente={ehRecorrente} comConta={dadosVenda?.financeiro !== false} forma={formaPagamento} onForma={setFormaPagamento} parcelas={parcelas} onParcelas={setParcelas}
+          <VendaPagamento venda={venda} recorrente={ehRecorrente} comConta={dadosVenda?.financeiro !== false} forma={formaPagamento} onForma={mudarForma} parcelas={parcelas} onParcelas={mudarParcelas}
             // No orçamento, a forma é o texto da proposta (aceita "50% na aprovação…"); na venda, a forma da cobrança
-            campoForma={modoVenda === "ORCAMENTO" ? <FormaPagamentoCampo id="forma-pagamento-orcamento" valor={formaPagamento} onChange={setFormaPagamento} /> : undefined}
+            campoForma={modoVenda === "ORCAMENTO" ? <FormaPagamentoCampo id="forma-pagamento-orcamento" valor={formaPagamento} onChange={(t) => { if (mudarForma(t)) venda.refazerParcelas(); }} /> : undefined}
             opcoesParcelas={OPCOES_PARCELAS} total={totais.totalGeral} erroPlano={erros.erroDe("parcelasPlano")} />
           <VendaObservacoes venda={venda} recorrente={ehRecorrente} naturezas={dadosVenda?.naturezas} perfilNfe={destinos.cliente?.perfilNfe}
             comProduto={produtos.length > 0 || pecasDerivadas.length > 0} />

@@ -13,7 +13,7 @@ const ler = (f: string) => fs.readFileSync(path.resolve(__dirname, "../..", f), 
 describe("resumo na linha do tempo", () => {
   it("diz o que nasceu e o que já existia", () => {
     expect(resumoAutomatico({ os: { feito: "criada", numero: "OS-1", id: "a" }, cobranca: { feito: "existente", numero: "MED-2", id: "b" } }))
-      .toBe("OS OS-1 gerada · Cobrança MED-2 já existia");
+      .toBe("OS-1 gerada · Fatura 2 já existia");
   });
   it("diz por que não gerou", () => {
     expect(resumoAutomatico({ os: { feito: "nao", motivo: "X." }, cobranca: { feito: "nao", motivo: "Y." } }))

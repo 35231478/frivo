@@ -67,6 +67,14 @@ describe("Notas de compra: o alto da lista", () => {
     await montar();
     expect($("[data-atualizar-recebidas]")).toBeNull();
     expect($("[data-importar-xml]")).toBeTruthy();
+    expect($("[data-cabecalho-lista] [aria-label='Mais ações']")).toBeNull();
+  });
+
+  it("quem gerencia as Configurações envia o pacote do mês ao contador, também com a busca desligada", async () => {
+    await montar({ podeContador: true });
+    await clicar($("[data-cabecalho-lista] [aria-label='Mais ações']"));
+    expect($("[data-enviar-contador]")!.getAttribute("href")).toContain("secao=contador");
+    expect($("[data-reprocessar-chave]")).toBeNull();
   });
 
   it("cada aba tem as suas situações; a Data do período é só da NF-e", async () => {

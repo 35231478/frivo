@@ -14,15 +14,19 @@ import { formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda, formata
 
 export const AVISO_DANFE_SIMPLIFICADA = "DANFE simplificada para consulta, gerada a partir do XML importado. Não substitui a DANFE do emitente.";
 
+export const AVISO_PREVIA_NFE = "Prévia para conferência, gerada pelo Frivo antes da autorização da SEFAZ. Não é um DANFE e não acompanha a mercadoria.";
+export const FAIXA_PREVIA_NFE = "PRÉVIA, SEM VALOR FISCAL";
+
 const ou = (v: string | null | undefined) => (v && v.trim() ? v : "—");
 const qtd = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
 const pct = (n: number) => (n ? `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%` : "—");
 const doc = (d: string) => (d ? formatarCpfCnpj(d) : "—");
 
-export async function gerarDanfePdf(d: DadosDanfe, geradoEm: string): Promise<Uint8Array> {
+/** `previa`: a NF-e que ainda não foi emitida (lib/nfe/previa-nfe-server): o título e os avisos dizem que não vale */
+export async function gerarDanfePdf(d: DadosDanfe, geradoEm: string, op: { previa?: boolean } = {}): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
-  const titulo = `DANFE simplificada · NF-e ${d.numero}/${d.serie}`;
-  pdf.setTitle(titulo); pdf.setAuthor(d.emitente.nome); pdf.setSubject("Nota fiscal de compra");
+  const titulo = op.previa ? `Prévia da NF-e ${d.numero}/${d.serie}` : `DANFE simplificada · NF-e ${d.numero}/${d.serie}`;
+  pdf.setTitle(titulo); pdf.setAuthor(d.emitente.nome); pdf.setSubject(op.previa ? "Prévia de nota fiscal de produto" : "Nota fiscal de compra");
   pdf.setCreator("Frivo"); pdf.setProducer("Frivo"); pdf.setLanguage("pt-BR");
   const t = new Desenho(pdf, await pdf.embedFont(StandardFonts.Helvetica), await pdf.embedFont(StandardFonts.HelveticaBold),
     { empresa: d.emitente.nome || "Emitente", titulo, geradoEm });
@@ -30,6 +34,7 @@ export async function gerarDanfePdf(d: DadosDanfe, geradoEm: string): Promise<Ui
   t.novaPagina();
   t.escrever(`NF-e ${d.numero} · Série ${d.serie}`, MARGEM, t.y, { tamanho: 16, fonte: t.negrito });
   t.y += 22;
+  if (op.previa) { t.escrever(FAIXA_PREVIA_NFE, MARGEM, t.y, { tamanho: 11, fonte: t.negrito, cor: C.apoio }); t.y += 18; }
   t.escrever(ou(d.naturezaOperacao), MARGEM, t.y, { tamanho: 9.5, cor: C.apoio });
   t.y += 22;
 
@@ -97,7 +102,7 @@ export async function gerarDanfePdf(d: DadosDanfe, geradoEm: string): Promise<Ui
     t.paragrafo(d.informacoes, { tamanho: 8.5 });
   }
   t.y += 6;
-  t.paragrafo(AVISO_DANFE_SIMPLIFICADA, { tamanho: 7.5, cor: C.apoio });
+  t.paragrafo(op.previa ? AVISO_PREVIA_NFE : AVISO_DANFE_SIMPLIFICADA, { tamanho: 7.5, cor: C.apoio });
   t.rodapes(t.paginas.length);
   return pdf.save();
 }

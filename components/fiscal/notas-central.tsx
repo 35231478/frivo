@@ -8,6 +8,8 @@ import {
   Loader2, RefreshCw, Repeat, RotateCcw, Send, Trash2, Undo2,
 } from "lucide-react";
 import { SeloAmbiente, useAcoesNota } from "@/components/fiscal/visualizar-nota";
+import { EmitirNfseModal } from "@/components/fiscal/nfse-notas";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { FiltroTexto } from "@/components/fiscal/filtro-texto";
 import { AcoesComBotao, ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
@@ -85,6 +87,8 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
   const router = useRouter();
   const { reconsultar, excluir, ocupado: consultando } = useAcoesNota();
   const [descartando, setDescartando] = useState<string | null>(null);
+  // "Emitir NFS-e" da linha em aberto: a janela de emissão da fatura, sem sair da lista
+  const [emitindo, setEmitindo] = useState<string | null>(null);
   // A linha em aberto com rascunho: apaga o texto e os e-mails guardados (a fatura continua por emitir)
   const descartar = async (n: NotaLinha) => {
     if (!(await confirmar({ titulo: MSG_DESCARTAR_RASCUNHO.titulo, mensagem: MSG_DESCARTAR_RASCUNHO.pergunta, confirmarTexto: MSG_DESCARTAR_RASCUNHO.confirmar, perigo: true }))) return;
@@ -101,7 +105,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
   const abreFatura = !somenteLeitura && pode("financeiro", "medicoes");
   const hrefLinha = (n: NotaLinha) => (n.status !== STATUS_EM_ABERTO ? hrefNota(n.id) : (abreFatura && acoesDaNota(n).emitir) || undefined);
   const acoesDe = (n: NotaLinha) => (
-    <AcoesNota n={n} onReconsultar={() => reconsultar(n.id)} onExcluir={() => excluir(n.id)} onDescartar={() => descartar(n)} consultando={consultando === n.id || descartando === n.id} />
+    <AcoesNota n={n} onReconsultar={() => reconsultar(n.id)} onExcluir={() => excluir(n.id)} onDescartar={() => descartar(n)} onEmitir={() => setEmitindo(n.medicaoId)} consultando={consultando === n.id || descartando === n.id} />
   );
 
   const totalPeriodo = useMemo(() => totalDoPeriodo(resumo), [resumo]);
@@ -147,8 +151,8 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
         {/* Os botões do topo do Conta Azul: Nova venda, Exportar, Imprimir e Mais ações */}
         <BotoesTopoNotas />
         {/* Frente F, item 2: Mais ações com o zip das NFS-e do período (PDF e XML) */}
-        {/* o zip leva as autorizadas e as canceladas do período inteiro: sem nenhuma, o item fica desligado */}
-        <LoteNotas vazio={resumo.emitidas.q + resumo.canceladas.q === 0 && !filtros.ambiente} />
+        {/* o zip leva as de produção, autorizadas e canceladas, do período inteiro: sem nenhuma, o item fica desligado */}
+        <LoteNotas vazio={!dados.temNoLote} />
       </div>
 
       {/* Lacunas do Conta Azul (linha 127): a situação da emissão onde as notas saem, com o que falta e o atalho */}
@@ -262,6 +266,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
             {/* Celular: a barra da seleção só com algo marcado */}
             {selecionados.size > 0 && <div className="md:hidden px-3 py-2 border-b border-surface-border">{barraSelecao(true)}</div>}
             {/* Celular: cartões (nada de tabela cortada) */}
+            <LugarBarraCartoes tela="notas-fiscais" className="md:hidden print:hidden" />
             <ul className="md:hidden print:hidden divide-y divide-surface-border" data-cartoes>
               {dados.notas.map((n) => (
                 <li key={n.id} className={cn("p-3 space-y-2", notaComFalha(n.status) && "border-l-4 border-l-atrasado", selecionados.has(n.id) && "bg-primary-50")} data-nota={n.id} data-status={n.status} data-selecionada={selecionados.has(n.id) ? "" : undefined}>
@@ -304,6 +309,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
         <BarraAcoesMassa pedido={emitirFaturas ? { acao: "emitir-nfse", ids: emitirFaturas } : null} onPedidoFechado={() => { setEmitirFaturas(null); limpar(); }}
           previa={() => <>{plural(selecionados.size, "nota selecionada", "notas selecionadas")}, {aEmitir} por emitir.{aEmitir < selecionados.size && " As outras ficam como estão."}</>} />
       </SelecaoMassaProvider>
+      {emitindo && <EmitirNfseModal medicaoId={emitindo} origem="MEDICAO" onFechar={() => setEmitindo(null)} onEmitido={() => { setEmitindo(null); router.refresh(); }} />}
       <CancelarNfse />
     </div>
   );
@@ -376,7 +382,7 @@ function Origem({ n }: { n: NotaLinha }) {
 }
 
 /* ───────── Ações por nota: o botão "Ações ▾" na tabela, com os itens do Conta Azul (⋮ nos cartões do celular) ───────── */
-function AcoesNota({ n, onReconsultar, onExcluir, onDescartar, consultando }: { n: NotaLinha; onReconsultar: () => void; onExcluir: () => void; onDescartar: () => void; consultando: boolean }) {
+function AcoesNota({ n, onReconsultar, onExcluir, onDescartar, onEmitir, consultando }: { n: NotaLinha; onReconsultar: () => void; onExcluir: () => void; onDescartar: () => void; onEmitir: () => void; consultando: boolean }) {
   const { somenteLeitura, pode } = usePermissoes();
   const modulos = useModulos();
   const a = somenteLeitura ? acoesDeLeitura(acoesDaNota(n)) : acoesDaNota(n);
@@ -389,7 +395,7 @@ function AcoesNota({ n, onReconsultar, onExcluir, onDescartar, consultando }: { 
       <MenuAcoes ocupado={consultando}>
         {(fechar) => (
           <>
-            {aberta ? a.emitir && <ItemMenu icone={Send} href={a.emitir} id="emitir">Emitir NFS-e</ItemMenu>
+            {aberta ? a.emitir && <ItemMenu icone={Send} onClick={() => { fechar(); onEmitir(); }} id="emitir">Emitir NFS-e</ItemMenu>
               : <ItemMenu icone={Eye} href={hrefNota(n.id)} id="detalhes">Visualizar NFS-e</ItemMenu>}
             {a.contrato && pode("contratos", "visualizar") && modulos.tem("contratos") && <ItemMenu icone={FileSignature} href={a.contrato} id="contrato">Visualizar contrato</ItemMenu>}
             {a.origem && <ItemMenu icone={ExternalLink} href={a.origem} id="origem">{n.origem === "OS" && n.osNumero ? `Abrir OS ${n.osNumero}` : `Abrir a ${(n.medicaoRotulo ?? (n.medicaoNumero ? rotuloMedicao({ numero: n.medicaoNumero }) : "fatura")).replace(/^\S/, (c) => c.toLowerCase())}`}</ItemMenu>}

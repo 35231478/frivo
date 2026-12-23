@@ -8,6 +8,7 @@ import type { Intervalo } from "@/lib/pausas/regras";
 import { AssinaturaRt, EquipamentosTabela, LinhasContratoRt, type EquipamentoInfo } from "@/components/relatorio/cabecalho-relatorio";
 import { rtDoRelatorio, type PmocDaOs } from "@/lib/pmoc-rt-relatorio";
 import { BlocosEquipamentos, SecaoAdicionais, SecaoFotosServico } from "@/components/relatorio/relatorio-os-documento";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import type { AdicionalRelatorio, BlocoEquipamento, FotoRelatorio } from "@/lib/relatorio-os/dados";
 import { nomesTecnicosAtividade, textoTecnicosAtividade } from "@/lib/atividade-equipe";
 import { FotosRelatorio, SEM_QUEBRA } from "@/components/relatorio/fotos-relatorio";
@@ -106,7 +107,7 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
           )}
           <div>
             <p className="text-xs uppercase tracking-wider text-ink-muted">Cliente</p>
-            <p className="font-semibold text-ink">{os.cliente.nomeFantasia ?? os.cliente.nome}</p>
+            <p className="font-semibold text-ink">{nomeExibido(os.cliente)}</p>
             {docCliente && <p className="text-sm text-ink-muted" data-documento-cliente>{docCliente.rotulo} {docCliente.valor}</p>}
             {enderecoStr(os.cliente) && <p className="text-sm text-ink-muted">{enderecoStr(os.cliente)}</p>}
           </div>

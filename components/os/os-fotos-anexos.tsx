@@ -24,6 +24,7 @@ import {
 } from "@/lib/os/galeria";
 import { LinhaDaGaleria } from "@/components/os/linha-da-galeria";
 import { Dica } from "@/components/ui/dica";
+import { useLotes, VerMaisLote } from "@/components/ui/em-lotes";
 import { RecolhidoFrivo } from "@/components/os/ficha/geral-field";
 import { ANEXOS_MAX, cartoesDeAnexos, filtrarAnexos, tituloAnexos, totalDeAnexos, type AceiteComAssinatura, type CartaoAnexo } from "@/lib/os/ficha/anexos-field";
 import { TITULO_APP } from "@/lib/colaborador/app";
@@ -85,6 +86,8 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
   const nomeSecao = useMemo(() => new Map(secoes.map((s) => [s.chave, s.titulo])), [secoes]);
   const total = galeria.fotos.length;
   const comFoto = secoes.filter((s) => !s.geral && s.fotos.length).length;
+  // OS grande: 25 equipamentos por vez (200 seções com fotos travavam a aba)
+  const lotesSecoes = useLotes(secoes.length);
   const secaoAberta = lightbox ? secoes.find((s) => s.chave === lightbox.secao) : null;
 
   /** Revisão do relatório ao cliente: a foto sai ou não no relatório do link (fica no histórico da OS) */
@@ -183,7 +186,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
   const corpo = (
     <>
       <div className="space-y-4">
-        {secoes.map((s) => (
+        {secoes.slice(0, lotesSecoes.mostrados).map((s) => (
           <SecaoFotos
             key={s.chave} secao={s} podeEditar={podeEditar}
             onAbrir={(indice) => setLightbox({ secao: s.chave, indice })}
@@ -193,6 +196,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
             onNoRelatorio={marcarNoRelatorio}
           />
         ))}
+        <VerMaisLote {...lotesSecoes} />
       </div>
 
       <section className="space-y-3" data-secao-documentos aria-labelledby="titulo-documentos">
@@ -500,7 +504,7 @@ function ModalEnviarFoto({ osId, equipamentos, referenciaInicial, onFechar, onEn
           <span className="text-sm font-medium text-ink">A que esta foto se refere? <span className="text-atrasado" aria-hidden="true">*</span></span>
           <Select value={referencia} onChange={(e) => setReferencia(e.target.value)} required aria-required="true" error={tentou && !referencia}
             placeholder="Escolha o equipamento ou “Geral da OS”" data-referencia-foto>
-            {equipamentos.map((e) => <option key={e.id} value={e.id}>{e.titulo}{e.detalhe ? ` — ${e.detalhe}` : ""}</option>)}
+            {equipamentos.map((e) => <option key={e.id} value={e.id}>{e.titulo}{e.unidade || e.detalhe ? ` — ${[e.unidade, e.detalhe].filter(Boolean).join(" · ")}` : ""}</option>)}
             <option value={REFERENCIA_GERAL}>Geral da OS (não é de um equipamento)</option>
           </Select>
           {!equipamentos.length && <span className="block text-xs text-ink-muted">Sem equipamento vinculado: use “Geral da OS” ou vincule um no painel de Atividades.</span>}
@@ -608,6 +612,7 @@ function ListaDeAnexos({ galeria, aceite, podeEditar, enviandoDoc, onFoto, onDoc
   const cartoes = useMemo(() => cartoesDeAnexos(galeria, aceite), [galeria, aceite]);
   const visiveis = filtrarAnexos(cartoes, busca);
   const n = totalDeAnexos(galeria, aceite);
+  const lotes = useLotes(visiveis.length, busca, { tamanho: LOTE_ANEXOS });
   return (
     <section className="bg-white rounded-card border border-surface-border shadow-card p-5 space-y-4" data-lista-anexos>
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -641,12 +646,16 @@ function ListaDeAnexos({ galeria, aceite, podeEditar, enviandoDoc, onFoto, onDoc
         </p>
       ) : (
         <ul className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4" data-grade-anexos>
-          {visiveis.map((c) => <li key={c.chave}><CartaoDeAnexo c={c} onAbrirFoto={onAbrirFoto} /></li>)}
+          {visiveis.slice(0, lotes.mostrados).map((c) => <li key={c.chave}><CartaoDeAnexo c={c} onAbrirFoto={onAbrirFoto} /></li>)}
         </ul>
       )}
+      <VerMaisLote {...lotes} />
     </section>
   );
 }
+
+/** Múltiplo de 2, 3 e 4 colunas: a última linha da grade fica completa */
+const LOTE_ANEXOS = 24;
 
 function CartaoDeAnexo({ c, onAbrirFoto }: { c: CartaoAnexo; onAbrirFoto: (f: FotoGaleria) => void }) {
   const miolo = (
@@ -659,6 +668,7 @@ function CartaoDeAnexo({ c, onAbrirFoto }: { c: CartaoAnexo; onAbrirFoto: (f: Fo
       </div>
       <div className="px-3 py-2.5 border-t border-surface-border text-left">
         <p className={cn("text-sm font-semibold truncate", c.titulo ? "text-ink" : "text-ink-subtle")} title={c.titulo || undefined}>{c.titulo || "Sem título"}</p>
+        {c.equipamento && <p className="text-xs text-ink truncate" title={c.equipamento} data-equipamento-anexo>{c.equipamento}</p>}
         <p className="text-xs text-ink-muted">{c.em ? formatarDataHora(c.em) : "—"}</p>
       </div>
     </>
@@ -666,7 +676,7 @@ function CartaoDeAnexo({ c, onAbrirFoto }: { c: CartaoAnexo; onAbrirFoto: (f: Fo
   const classe = "block w-full rounded-card border border-surface-border bg-white hover:border-acento/50 overflow-hidden";
   if (c.foto) {
     const foto = c.foto;
-    return <button type="button" onClick={() => onAbrirFoto(foto)} className={classe} data-cartao-anexo="foto" aria-label={`Abrir ${c.titulo || "a foto"}`}>{miolo}</button>;
+    return <button type="button" onClick={() => onAbrirFoto(foto)} className={classe} data-cartao-anexo="foto" aria-label={`Abrir ${[c.titulo || "a foto", c.equipamento].filter(Boolean).join(", ")}`}>{miolo}</button>;
   }
   if (c.documento) return <a href={c.src ?? undefined} target="_blank" rel="noreferrer" className={classe} data-cartao-anexo="documento">{miolo}</a>;
   return <div className={classe} data-cartao-anexo="assinatura">{miolo}</div>;

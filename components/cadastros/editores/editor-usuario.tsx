@@ -11,6 +11,7 @@ import { FormField } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { Drawer } from "@/components/ui/drawer";
 import { Modal } from "@/components/ui/modal";
+import { NotificacoesEmail } from "@/components/perfil/notificacoes-email";
 import { salvarCadastro, type EditorCadastroProps } from "@/components/cadastros/cadastro-padrao";
 import { PermissoesDoPerfil } from "@/components/cadastros/permissoes-do-perfil";
 import type { Permissoes } from "@/lib/permissoes";
@@ -189,6 +190,13 @@ export function criarEditorUsuario(usuarioAtualId: string) {
               )}
             </FormField>
             {perfilEscolhido && !admin && <PermissoesDoPerfil nome={perfilEscolhido.nome} permissoes={(perfilEscolhido.permissoes ?? {}) as Permissoes} />}
+            {/* Grava na hora, como em Gerenciar perfil: é a mesma escolha */}
+            {item && (
+              <section className="pt-2" data-avisos-email-usuario>
+                <h3 className="text-sm font-semibold text-ink">Avisos por e-mail</h3>
+                <NotificacoesEmail endpoint={`/api/usuarios/${item.id}/notificacoes-email`} vazio="Este perfil de acesso não recebe avisos por e-mail." />
+              </section>
+            )}
             {!item && <p className="text-xs text-ink-muted bg-surface-alt rounded-lg px-3 py-2">A senha não é definida aqui: a pessoa recebe um link (72 h, uso único) para criar a dela.</p>}
           </div>
           </ErrosDoFormulario>

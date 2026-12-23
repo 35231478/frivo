@@ -28,19 +28,20 @@ vi.mock("@/components/financeiro/seletor-categoria", () => ({
 
 const hoje = new Date().toISOString();
 const item = (o: Partial<ItemFila> = {}): ItemFila => ({
-  id: "d1", titulo: "NUVEMCONTA SISTEMAS LTDA", nome: "boleto-nuvem.pdf", criadoEm: hoje, origem: "UPLOAD", valor: 412.9,
+  id: "d1", titulo: "NUVEMCONTA SISTEMAS LTDA", nome: "boleto-nuvem.pdf", criadoEm: hoje, origem: "UPLOAD", tipoDocumento: "BOLETO", valor: 412.9,
   vencimento: "2026-12-16", lido: true, situacao: "PENDENTE", ...o,
 });
 const detalhe = (o: Partial<DetalheFila> = {}): DetalheFila => ({
   id: "d1", nome: "boleto-nuvem.pdf", tipo: "application/pdf", tamanho: 900, origem: "UPLOAD", remetente: null, criadoEm: hoje, situacao: "PENDENTE",
   leitura: { origem: "ia", tipo: "BOLETO", fornecedorDocumento: "11444777000161", fornecedorNome: "NUVEMCONTA SISTEMAS LTDA", numeroDocumento: "88231", dataEmissao: "2026-12-13", valor: 412.9, vencimento: "2026-12-16" } as never,
-  leituraErro: null, fornecedor: null, regra: { id: "r1", texto: "Nuvemconta Sistemas" },
+  leituraErro: null, fornecedor: null, regra: { id: "r1", texto: "Nuvemconta Sistemas" }, categoriaDe: "regra",
+  padroes: { competencia: "2026-12-13", centroCustoId: null, contaBancariaId: null },
   dados: { descricao: "Boleto 88231 · Nuvemconta", valor: 412.9, vencimento: "2026-12-16", categoriaId: "cat-sist" },
   duplicadas: [], avisos: [], conta: null, bloqueio: null, ...o,
 });
 const tela = (o: Partial<TelaFila> = {}): TelaFila => ({
   aba: "pendentes", contagem: { pendentes: 2, lancados: 0, descartados: 0 },
-  itens: [item(), item({ id: "d2", titulo: "cupom.png", nome: "cupom.png", valor: null, vencimento: null, lido: false })], selecionado: detalhe(), ...o,
+  itens: [item(), item({ id: "d2", titulo: "cupom.png", nome: "cupom.png", tipoDocumento: null, valor: null, vencimento: null, lido: false })], selecionado: detalhe(), ...o,
 });
 
 let caixa: HTMLDivElement;
@@ -129,6 +130,40 @@ describe("a tela da fila de importações", () => {
     expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ confirmarTexto: "Descartar", perigo: true }));
     expect(chamadas.at(-1)).toBe(`POST /api/contas-pagar/importacoes/lote {"acao":"descartar","ids":["d2"]}`);
     expect(avisos.toast).toHaveBeenLastCalledWith("1 documento descartado.");
+  });
+
+  it("filtra por tipo de documento; o lote marca só o que está à vista", async () => {
+    await montar(tela());
+    const filtro = q("[data-filtro-tipo]") as HTMLSelectElement;
+    expect([...filtro.options].map((o) => o.textContent)).toEqual(["Todos os tipos", "Boleto", "Não lidos"]);
+    await act(async () => { filtro.value = "BOLETO"; filtro.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect([...caixa.querySelectorAll("[data-item-fila]")].map((e) => e.getAttribute("data-item-fila"))).toEqual(["d1"]);
+    await act(async () => { (caixa.querySelector("[data-barra-lote] input[type=checkbox]") as HTMLInputElement).click(); });
+    expect(q("[data-barra-lote]")!.textContent).toContain("1 marcado");
+  });
+
+  it("categoria sugerida diz de onde veio; Mais campos só manda o que foi trocado", async () => {
+    await montar(tela());
+    expect(q("[data-categoria-sugerida]")!.textContent).toBe("Sugerida pela regra de automação.");
+    await clicar("[data-mais-campos]");
+    const forma = q("[data-campo-forma]") as HTMLSelectElement;
+    await act(async () => { forma.value = "PIX"; forma.dispatchEvent(new Event("change", { bubbles: true })); });
+    respostas["POST /api/contas-pagar/importacoes/d1/lancar"] = { status: 201, corpo: { contaId: "cp1", numero: "CP-0042" } };
+    await clicar("[data-criar-despesa]");
+    expect(chamadas.find((c) => c.includes("/lancar"))).toContain('"categoriaId":"cat-sist","formaPagamento":"PIX"}');
+  });
+
+  it("Anexar a uma conta: a parecida aparece primeiro e o documento sai da lista", async () => {
+    await montar(tela());
+    respostas["GET /api/contas-pagar/importacoes/d1/conta"] = { status: 200, corpo: { contas: [{ id: "cp9", numero: "CP-0009", descricao: "Sistema", fornecedor: "Nuvemconta", valor: 412.9, vencimento: "2026-12-16", paga: false, parecida: true }] } };
+    await clicar("[data-anexar-em-conta]");
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(document.querySelector("[data-conta-para-anexar=cp9]")!.getAttribute("data-parecida")).toBe("true");
+    respostas["POST /api/contas-pagar/importacoes/d1/conta"] = { status: 200, corpo: { contaId: "cp9", numero: "CP-0009" } };
+    await act(async () => { (document.querySelector("[data-anexar-aqui]") as HTMLElement).click(); await new Promise((r) => setTimeout(r, 0)); });
+    expect(chamadas.at(-1)).toBe('POST /api/contas-pagar/importacoes/d1/conta {"contaId":"cp9"}');
+    expect(avisos.toast).toHaveBeenLastCalledWith("Arquivo anexado à conta CP-0009.");
+    expect(nav.push).toHaveBeenCalledWith("/financeiro/importacoes?aba=pendentes");
   });
 
   it("o erro de leitura com Ler de novo", async () => {
