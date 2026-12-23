@@ -13,15 +13,13 @@ import { ROTAS_PAGINA_CONFIG, secoesVisiveis as secoesVisiveisConfig } from "@/l
 import { useModulos } from "@/components/providers/modulos-provider";
 import { veAreaDeEmpresas } from "@/lib/empresa/area-frivo";
 import type { Session } from "next-auth";
-import { Stamp,
-  LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
+import {
+  Stamp, LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
-  Truck, UsersRound, ClipboardCheck, Smartphone, Building2, RefreshCw, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
-  PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge, Tags,
-  CalendarClock, PackageOpen, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
-  History, ShieldCheck, FileInput, FolderArchive,
-  Target,
-  BarChart3,
+  Truck, UsersRound, ClipboardCheck, Smartphone, Building2, RefreshCw, FolderOutput, UserCog, Upload, Landmark,
+  Globe, Coins, Gavel, PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge, Tags, CalendarClock,
+  PackageOpen, Trophy, UserPlus, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange, History,
+  ShieldCheck, FileInput, FolderArchive, Target, BarChart3, MapPin, CalendarCheck, Route,
 } from "lucide-react";
 
 type Icone = React.ComponentType<{ className?: string }>;
@@ -82,7 +80,7 @@ const OPERACIONAL: Secao[] = [
   {
     titulo: "Início",
     entries: [
-      { href: "/dashboard", icone: LayoutDashboard, label: "Painel" },
+      { href: "/dashboard", icone: LayoutDashboard, label: "Início" },
       // O que precisa de ação hoje (os números do sino; cada item pela permissão): lib/alertas/pendencias. Junção de 16/12:
       // Pendências técnicas (A34: parados, atenção, reclamações e impedimentos; quem trata algum tipo; some desligado) é a
       // outra aba da mesma tela
@@ -95,7 +93,11 @@ const OPERACIONAL: Secao[] = [
       { href: "/atendimento", icone: MessagesSquare, label: "Atendimento", abas: [
         { href: "/conversas", qualquer: [["ordens", "visualizar"], ["conversas", "visualizar"]] },
       ] },
-      { href: "/clientes", icone: Users, label: "Clientes" },
+      // Como no Field: Clientes abre em Clientes e Localizações (os locais de todos os clientes)
+      { tipo: "grupo", label: "Clientes", icone: Users, itens: [
+        { href: "/clientes", icone: Users, label: "Clientes" },
+        { href: "/localizacoes", icone: MapPin, label: "Localizações" },
+      ] },
     ],
   },
   {
@@ -106,6 +108,7 @@ const OPERACIONAL: Secao[] = [
           { href: "/ordens", icone: ClipboardList, label: "Ordens de serviço" },
           // Atividades (Field op01): uma linha por atividade; o Editar abre a OS por cima da lista. OS › Visualizar
           { href: "/atividades", icone: ListTodo, label: "Atividades", modulo: "ordens", acao: "visualizar" },
+          { href: "/atividades-do-dia", icone: CalendarCheck, label: "Atividades do dia", modulo: "ordens", acao: "visualizar" },
           { href: "/calendario", icone: CalendarDays, label: "Agenda", juntoCom: ["ordens", "visualizar"] },
           // Linha do tempo (padrão Field): uma linha por técnico, as horas do dia no eixo. A permissão e o módulo da Agenda
           { href: "/linha-do-tempo", icone: GanttChartSquare, label: "Linha do tempo", modulo: "calendario", acao: "visualizar", juntoCom: ["ordens", "visualizar"] },
@@ -162,17 +165,15 @@ const OPERACIONAL: Secao[] = [
       {
         tipo: "grupo", label: "Frota", icone: Truck, itens: [
           { href: "/veiculos", icone: Truck, label: "Veículos" },
+          { href: "/veiculos/viagens", icone: Route, label: "Histórico de viagens", juntoCom: ["ordens", "visualizar"] },
         ],
       },
-      {
-        // Relatórios da operação (16/12): o SLA
-        tipo: "grupo", label: "Relatórios", icone: BarChart3, itens: [
-          // O relatório do SLA (prazo de atendimento e de execução): Relatórios › Visualizar
-          { href: "/ordens/cumprimento", icone: Timer, label: "Cumprimento de prazos", modulo: "relatorios", acao: "visualizar", somenteAcao: true },
-          // OP M2 (18/12, Edione): Conferir materiais saiu daqui; a conferência é feita dentro da OS, e o endereço antigo
-          // abre a lista de OS filtrada "OS a conferir"
-        ],
-      },
+      // Relatórios do operacional (lib/relatorios/operacional): a página reúne os relatórios, cada um pela permissão da
+      // tela dele. O Cumprimento de prazos (Relatórios › Visualizar) abre por ela e mantém o item aceso
+      { href: "/relatorios", icone: BarChart3, label: "Relatórios",
+        qualquer: [["ordens", "visualizar"], ["relatorios", "visualizar"], ["contratos", "visualizar"], ["desempenho", "visualizar"], ["estoque", "visualizar"]], abas: [
+          { href: "/ordens/cumprimento", modulo: "relatorios", acao: "visualizar", somenteAcao: true },
+        ] },
     ],
   },
 ];

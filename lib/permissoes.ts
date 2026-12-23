@@ -214,7 +214,7 @@ export const SECOES: SecaoDef[] = [
 
 /** Todos os módulos achatados (inclui "dashboard", sempre visualizável). */
 export const MODULOS: ModuloDef[] = [
-  { id: "dashboard", label: "Painel", icone: "LayoutDashboard", acoes: ["visualizar"] },
+  { id: "dashboard", label: "Início", icone: "LayoutDashboard", acoes: ["visualizar"] },
   ...SECOES.flatMap((s) => s.modulos),
 ];
 const MODULOS_POR_ID = new Set(MODULOS.map((m) => m.id));
@@ -386,6 +386,7 @@ export function permissoesExcedentes(
 const ROTA_MODULO: Record<string, string> = {
   dashboard: "dashboard",
   clientes: "clientes",
+  localizacoes: "clientes", // Clientes › Localizações: os locais de todos os clientes
   equipamentos: "equipamentos",
   pmoc: "pmoc",
   ocorrencias: "ocorrencias", // A34: sem "visualizar" — entra quem trata algum tipo

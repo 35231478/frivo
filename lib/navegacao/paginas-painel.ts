@@ -8,7 +8,7 @@
  * (ou entrada sem página) quebra o teste.
  */
 export const PAGINAS_DO_PAINEL: readonly string[] = [
-  "/admin/assinaturas", "/admin/empresas", "/admin/rotinas", "/admissoes", "/assinatura/simulacao/[id]", "/anotacoes", "/arts", "/atendimento", "/atividades", "/calendario",
+  "/admin/assinaturas", "/admin/empresas", "/admin/rotinas", "/admissoes", "/assinatura/simulacao/[id]", "/anotacoes", "/arts", "/atendimento", "/atividades", "/atividades-do-dia", "/calendario",
   "/clientes", "/clientes/[id]", "/clientes/[id]/editar", "/clientes/novo",
   "/colaboradores", "/colaboradores/[id]/editar", "/colaboradores/novo",
   "/compras/pedidos", "/compras/pedidos/[id]", "/compras/pedidos/novo", "/compras/recorrentes",
@@ -41,14 +41,14 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/financeiro/competencia", "/financeiro/competencia/imprimir", "/financeiro/despesas-campo", "/financeiro/extrato", "/financeiro/extrato/imprimir", "/financeiro/faturamento-contratos", "/financeiro/faturar", "/financeiro/faturas", "/financeiro/faturas/[id]", "/financeiro/faturas/[id]/editar", "/financeiro/faturas/nova", "/financeiro/relatorios/margem", "/financeiro/relatorios/analise-centros", "/financeiro/relatorios/categorias-mensal",
   "/financeiro/fiscal", "/financeiro/fluxo-caixa", "/financeiro/fluxo-caixa/categorias", "/financeiro/fluxo-caixa/imprimir", "/financeiro/fornecedores", "/financeiro/historico", "/financeiro/relatorios/dre", "/financeiro/relatorios/visao-de-caixa","/financeiro/medicoes",
   "/financeiro/agendador", "/financeiro/fechamento", "/financeiro/notas-fiscais", "/financeiro/notas-recebidas", "/financeiro/relatorios", "/financeiro/relatorios/dre-centro-custo", "/financeiro/relatorios/inadimplentes", "/financeiro/relatorios/relacao-contas", "/financeiro/relatorios/posicao-contas", "/financeiro/relatorios/situacao-contratos", "/financeiro/relatorios/situacao-orcamentos", "/financeiro/relatorios/retencoes",
-  "/frivo-ia", "/instalar", "/leads-site", "/licitacoes", "/licitacoes/[id]", "/linha-do-tempo", "/mapa",
+  "/frivo-ia", "/instalar", "/leads-site", "/licitacoes", "/licitacoes/[id]", "/linha-do-tempo", "/localizacoes", "/mapa",
   "/ocorrencias",
   "/orcamentos", "/orcamentos/[id]", "/orcamentos/[id]/editar", "/orcamentos/novo",
   "/ordens", "/ordens/[id]", "/ordens/[id]/atividades/[id]/executar", "/ordens/conferir-materiais", "/ordens/cumprimento", "/ordens/etapas", "/ordens/nova",
-  "/pendencias", "/perfil", "/perfis-acesso", "/pmoc", "/pmoc/[id]", "/pmoc/novo", "/prazos", "/projetos", "/projetos/[id]",
-  "/qrcodes", "/qrcodes/imprimir", "/retornos", "/retornos/confirmar","/sem-permissao",
+  "/notificacoes", "/pendencias", "/perfil", "/perfis-acesso", "/pmoc", "/pmoc/[id]", "/pmoc/novo", "/prazos", "/projetos", "/projetos/[id]",
+  "/qrcodes", "/qrcodes/imprimir", "/recentes", "/relatorios", "/retornos", "/retornos/confirmar","/sem-permissao",
   "/tecnicos", "/tecnicos/[id]/editar", "/tecnicos/novo",
-  "/veiculos", "/veiculos/[id]/editar", "/veiculos/checklist", "/veiculos/novo",
+  "/veiculos", "/veiculos/[id]/editar", "/veiculos/checklist", "/veiculos/novo", "/veiculos/viagens",
 ];
 
 const PAGINAS = new Set(PAGINAS_DO_PAINEL);

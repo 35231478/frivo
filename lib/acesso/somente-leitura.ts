@@ -25,7 +25,7 @@ const METODOS_DE_LEITURA = new Set(["GET", "HEAD", "OPTIONS"]);
  * duas etapas), os avisos que ela já leu, o push do aparelho dela e as preferências da tela dela.
  * Sair é /api/auth, que o middleware nem intercepta.
  */
-export const LIBERADOS_SOMENTE_LEITURA = ["/api/perfil", "/api/alertas/lidos", "/api/push", "/api/preferencias"] as const;
+export const LIBERADOS_SOMENTE_LEITURA = ["/api/perfil", "/api/alertas/lidos", "/api/notificacoes", "/api/recentes", "/api/push", "/api/preferencias"] as const;
 
 /** Telas de configuração: não abrem em somente leitura (a página manda para /sem-permissao). */
 export const CONFIGURACAO_FORA_DA_LEITURA = ["/configuracoes", "/perfis-acesso", "/financeiro/fiscal"] as const;

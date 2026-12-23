@@ -56,11 +56,11 @@ export function hrefGraficoDespesas(params: { get(k: string): string | null } | 
  * `voltar=relatorios`: a seta da tela volta para a página, e a troca de mês guarda a origem. `voltar`, o mesmo nome
  * do Cumprimento de prazos (lá o `de` é o começo do período).
  */
-export function hrefManutencoes(p: { mes?: number; ano?: number; deRelatorios?: boolean } = {}): string {
+export function hrefManutencoes(p: { mes?: number; ano?: number; deRelatorios?: boolean; voltar?: string } = {}): string {
   const q = new URLSearchParams();
   if (p.mes) q.set("mes", String(p.mes));
   if (p.ano) q.set("ano", String(p.ano));
-  if (p.deRelatorios) q.set("voltar", "relatorios");
+  if (p.voltar ?? p.deRelatorios) q.set("voltar", p.voltar ?? "relatorios");
   const s = q.toString();
   return `/contratos/relatorio${s ? `?${s}` : ""}`;
 }
@@ -88,7 +88,7 @@ export interface GrupoRelatorios {
  * de outro módulo, a porta dele no middleware (`entrar`: `podeEntrarNoModulo`, como o Cumprimento de prazos em /ordens)
  */
 interface Exige { modulo: string; permissao: [string, Acao]; ou?: [string, Acao]; entrar?: string }
-interface Definicao extends Relatorio { exige: Exige }
+export interface Definicao extends Relatorio { exige: Exige }
 
 const FLUXO: Exige = { modulo: "financeiro", permissao: ["financeiro", "fluxoCaixa"] };
 const RECEBER: Exige = { modulo: "financeiro", permissao: ["financeiro", "contasReceber"] };
@@ -228,10 +228,10 @@ export const URL_CUMPRIMENTO_DOS_RELATORIOS = "/ordens/cumprimento?voltar=relato
  * Os grupos que a pessoa vê: só o relatório cujo módulo está ligado e cuja tela ela pode abrir; grupo vazio sai.
  * `moduloLigado` vem do servidor (lib/modulos/servidor).
  */
-type QuemAbre = { permissoes: Permissoes | null | undefined; role?: string };
+export type QuemAbre = { permissoes: Permissoes | null | undefined; role?: string };
 
 /** A pessoa abre o relatório: o módulo ligado, a permissão da tela (ou a alternativa) e a porta do módulo da tela */
-function abre(exige: Exige, u: QuemAbre, moduloLigado: (modulo: string) => boolean): boolean {
+export function podeAbrir(exige: Exige, u: QuemAbre, moduloLigado: (modulo: string) => boolean): boolean {
   return moduloLigado(exige.modulo)
     && (pode(u.permissoes, exige.permissao[0], exige.permissao[1], u.role) || (!!exige.ou && pode(u.permissoes, exige.ou[0], exige.ou[1], u.role)))
     && (!exige.entrar || podeEntrarNoModulo(u.permissoes, exige.entrar, u.role));
@@ -245,7 +245,7 @@ export function relatoriosVisiveis(
   return catalogoRelatorios(ano)
     .map((g) => ({
       id: g.id, nome: g.nome,
-      relatorios: g.relatorios.filter((r) => abre(r.exige, u, moduloLigado)).map(({ exige: _exige, ...r }) => r),
+      relatorios: g.relatorios.filter((r) => podeAbrir(r.exige, u, moduloLigado)).map(({ exige: _exige, ...r }) => r),
     }))
     .filter((g) => g.relatorios.length > 0);
 }
@@ -264,7 +264,7 @@ export function modulosDoCatalogo(): string[] {
  */
 export function podeAbrirRelatorio(id: string, u: QuemAbre, moduloLigado: (modulo: string) => boolean): boolean {
   const r = catalogoRelatorios(2000).flatMap((g) => g.relatorios).find((x) => x.id === id);
-  return !!r && abre(r.exige, u, moduloLigado);
+  return !!r && podeAbrir(r.exige, u, moduloLigado);
 }
 
 /** Os favoritos na ordem em que foram marcados, só os que a pessoa ainda vê (id que sumiu do catálogo é ignorado) */
