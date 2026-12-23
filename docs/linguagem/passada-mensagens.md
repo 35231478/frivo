@@ -28,6 +28,10 @@ Ficam com travessão, porque identificam e não são frase: endereço ("Rua X, 1
 Também ficam os textos já gravados: descrição de conta, item de fatura e histórico.
 O modelo de e-mail que a empresa editou continua com o texto dela.
 
+### Separador dos assuntos
+
+A regra EML-08 pedia um separador só nos assuntos de e-mail, o "—". Com o pedido de tirar o travessão, o separador único passou a ser "·". O travessão que faz parte do nome gravado do plano ou do equipamento fica.
+
 ## Mensagens de erro
 
 Cada mensagem diz o que aconteceu e o que fazer.
