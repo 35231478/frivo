@@ -49,6 +49,8 @@ export interface DadosTopo {
   tokenPublico: string;
   /** Rascunho e com Orçamentos › Editar */
   podeEditar: boolean;
+  /** Quem costuma responder pelo cliente (o principal primeiro) */
+  contatos?: { nome: string; principal: boolean }[];
 }
 
 /**
@@ -146,6 +148,7 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: 
           ))}
         </nav>
         <div className="flex-1 overflow-y-auto overscroll-contain p-6 pb-[calc(1.5rem+var(--area-segura-baixo))]" data-conteudo-orcamento>{paineis[abaAtiva] ?? paineis.geral}</div>
+        <RodapeClienteAprovou topo={topo} />
         {vencido && (
           <div className="shrink-0 border-t border-surface-border bg-white px-6 py-3 flex items-center justify-center gap-2 text-sm text-ink-muted" data-aviso-vencido>
             <Info className="w-4 h-4" aria-hidden /> {AVISO_VENCIDO}
@@ -155,6 +158,23 @@ export function PainelOrcamento({ topo, abas, aba, compartilhar, ia, paineis }: 
       <Modal aberto={janela} onFechar={() => setJanela(false)} titulo="Compartilhar orçamento" tamanho="lg">
         <div data-janela-compartilhar>{compartilhar}</div>
       </Modal>
+    </div>
+  );
+}
+
+/** No celular, a resposta mais comum fica à vista; no computador continua em Mais ações */
+function RodapeClienteAprovou({ topo }: { topo: DadosTopo }) {
+  const { pode } = usePermissoes();
+  const [aberto, setAberto] = useState(false);
+  const aguardando = topo.etapa === "ENVIADO" || topo.etapa === "VISUALIZADO";
+  if (!aguardando || !respostaPorFora(topo.etapa, { aprova: pode("orcamentos", "aprovar"), edita: false }).aprovou) return null;
+  return (
+    <div className="sm:hidden shrink-0 border-t border-surface-border bg-white px-4 py-3 pb-[calc(0.75rem+var(--area-segura-baixo))]" data-rodape-aprovou>
+      <button type="button" onClick={() => setAberto(true)} data-cliente-aprovou-celular
+        className="flex w-full items-center justify-center gap-2 min-h-11 rounded-lg bg-acento text-white text-sm font-semibold">
+        <CheckCircle2 className="w-4 h-4" aria-hidden /> Cliente aprovou
+      </button>
+      <JanelaClienteAprovou orcamentoId={topo.id} aberto={aberto} onFechar={() => setAberto(false)} contatos={topo.contatos ?? []} />
     </div>
   );
 }

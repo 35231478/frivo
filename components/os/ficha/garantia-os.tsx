@@ -18,7 +18,7 @@ import { MOTIVO_CORTESIA_MAX, MOTIVO_CORTESIA_MIN, mostrarServicoAnterior, nomes
 import type { GarantiaNaOs } from "@/lib/garantia/servidor";
 import { Dica } from "@/components/ui/dica";
 
-const SELO = "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap";
+const SELO = "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full max-sm:rounded-lg sm:whitespace-nowrap";
 
 /** O selo ao lado do número da OS */
 export function SeloGarantiaOs({ garantia }: { garantia: GarantiaNaOs | null | undefined }) {

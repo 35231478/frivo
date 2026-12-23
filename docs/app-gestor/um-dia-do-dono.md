@@ -1,0 +1,60 @@
+# Um dia do dono, só pelo celular
+
+Onze tarefas de um dia, da Agenda até a confirmação, em 390 × 844. Empresa de demonstração, dados fictícios, internet
+lenta (300 ms de espera, 1,6 Mb/s para receber e 0,75 Mb/s para enviar). WhatsApp e leitura do documento simulados.
+
+| Tarefa | Toques antes | Toques depois | Segundos antes | Segundos depois |
+|---|---|---|---|---|
+| Ver o caixa da manhã | 3 + 1 rolagem | 3 | 2,7 | 2,7 |
+| Ver quem está em campo e quem atrasou | 2 + 6 rolagens | 2 | 5,2 | 2,1 |
+| Registrar a aprovação de um orçamento | 7 | 5 | 7,4 | 7,7 |
+| Aprovar uma despesa de campo | 4 + 1 rolagem | 4 + 1 rolagem | 5,7 ¹ | 5,7 ¹ |
+| Lançar uma conta por foto | 6 | 4 | 9,4 ¹ | 6,9 ¹ |
+| Dar baixa num recebimento | 5 | 4 + 1 rolagem | 6,5 | 6,6 |
+| Emitir a nota de uma OS | 6 | 6 | 9,8 | 9,8 |
+| Cobrar um cliente pelo WhatsApp | 5 | 4 + 1 rolagem | 5,7 | 5,5 |
+| Falar com o técnico | 4 | 4 | 2,0 ¹ | 2,0 ¹ |
+| Trocar uma visita de dia | 6 | 4 | 4,1 | 2,4 |
+| Fechar com o resumo | 4 + 3 rolagens | 3 | 3,0 | 3,0 |
+
+Os segundos são os do aparelho: carregar, abrir e gravar. O tempo de ler a tela e de tirar a foto não entra.
+
+¹ Até o último toque: no antes, a medição não esperou a gravação. No depois, gravar levou 0,3 s na despesa, 0,3 s na
+mensagem e 11,5 s na conta por foto, porque a foto sobe outra vez, para o Anexo.
+
+Foi uma medição
+de cada: diferença de poucos décimos não quer dizer nada. O que abre pelo sino leva cerca de 5 s na primeira vez, quase
+tudo do código da tela, que depois fica guardado no aparelho.
+
+## O que mudou
+
+| Tarefa | Antes | Agora | Componente |
+|---|---|---|---|
+| Caixa | O saldo ficava abaixo de A receber e A pagar | O saldo é o primeiro quadro do Painel financeiro | `app/(dashboard)/financeiro/page.tsx` |
+| Em campo | Equipe hoje ficava seis rolagens abaixo, depois de Sua semana e da lista do dia | Atenção, Equipe hoje, Operação do dia e, no fim, Sua semana | `app/(dashboard)/dashboard/page.tsx`, `components/dashboard/secoes.tsx` |
+| Orçamento | Cliente aprovou ficava escondido em Mais ações, e o nome era digitado | Botão à vista no rodapé, com o contato principal já escrito e os outros a um toque. O canal continua escolhido à mão | `components/orcamento/painel-orcamento.tsx`, `aprovacao-equipe.tsx` |
+| Despesa | Os três pontos e a caixa de marcar ocupavam uma linha vazia cada | Os dois na linha do texto. Recusar e Aprovar dividem a largura | `components/ui/page-header.tsx` (`acaoCurta`), `components/financeiro/despesas-campo-view.tsx` |
+| Foto | Abrir a Nova despesa, abrir Ler documento e só então escolher a foto. O painel saía cortado à esquerda | Conta por foto no Novo do menu: a despesa abre preenchida. O painel cabe na tela | `components/layout/novo-celular.tsx`, `components/financeiro/lancamento/ler-e-guardar.ts`, `ler-documento.tsx` |
+| Baixa e cobrança | Só pelos três pontos | Receber e Cobrar no cartão da conta vencida ou que vence hoje | `components/financeiro/conta-receber-acoes.tsx` |
+| Nota | Título da conferência espremido e botões de larguras diferentes | Título na largura toda e botões iguais | `components/os/conferir/painel-conferir.tsx` |
+| Visita | Abrir o calendário do aparelho, escolher o dia e confirmar | Hoje e Amanhã abaixo da data | `components/os/campos-agendamento.tsx`, `components/os/central/editar-os.tsx` |
+| Resumo | Escondido em Gerenciar perfil › Preferências | Botão Resumo de hoje no Painel | `components/dashboard/resumo-de-hoje.tsx` |
+
+Também saíam cortados e foram corrigidos: a borda do cartão da OS atrás da caixa de marcar, o selo de garantia atrás dos
+botões da OS e o aviso Status ajustado à mão, espremido numa coluna.
+
+O computador não muda: tudo vale abaixo de 640, 768 ou 1024 px, conforme a peça.
+
+## O que passa de quatro toques, e por quê
+
+- **Orçamento, 5 toques.** O registro fica no histórico com nome e canal. O canal não vem escolhido, para não gravar uma
+  informação errada. Sem contato principal no cadastro, são 6: falta escolher quem aprovou.
+- **Nota, 6 toques.** Dois deles são confirmações: criar a fatura e emitir a nota. Com uma só OS a conferir, o sino abre a
+  OS direto, e são 5. Tirar a confirmação da fatura é decisão do dono.
+
+## Como medir de novo
+
+Cada tarefa começa na Agenda, com a pessoa já dentro do Frivo. Conta como toque: tocar, escolher na lista, escolher a foto e
+tocar no campo para digitar. O calendário do aparelho conta três (abrir, dia, confirmar). A foto de teste tem 6,3 MB.
+O orçamento medido tem contato principal, e o fornecedor da foto já está cadastrado com categoria. Fornecedor novo pede a
+categoria: mais dois toques.

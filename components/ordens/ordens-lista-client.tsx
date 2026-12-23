@@ -467,9 +467,9 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
           <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 md:hidden" data-cartoes>
             {ordens.map((os) => (
               <div key={os.id} className="relative">
-              {massa && <CheckboxLinha id={os.id} rotulo={os.chamadoNumero ?? os.numero} className="absolute top-3 right-3 z-10 bg-white rounded" />}
+              {massa && <CheckboxLinha id={os.id} rotulo={os.chamadoNumero ?? os.numero} className="absolute top-3 right-3 z-10" />}
               <Link href={hrefOs(os.id)} prefetch={false} className="block h-full bg-white border border-surface-border rounded-card p-4 shadow-card hover:border-acento/40 hover:shadow-card-hover transition-shadow">
-                <div className="flex items-center justify-between gap-2">
+                <div className={cn("flex items-center justify-between gap-2", massa && "pr-8")}>
                   <span className="font-display font-semibold tabular-nums text-acento">{os.chamadoNumero ?? os.numero}</span>
                   {os.origem === "PORTAL_CLIENTE" && <span className="pill-acento text-[11px] px-2"><Headset className="w-3 h-3" aria-hidden="true" /> Portal</span>}
                   {os.origem === "WHATSAPP" && <span className="pill-ok text-[11px] px-2" data-origem-whatsapp><MessageCircle className="w-3 h-3" aria-hidden="true" /> WhatsApp</span>}

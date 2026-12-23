@@ -80,7 +80,7 @@ export function SecaoAtencao({ d, verSolicitacoes }: { d: DadosBloco["atencao"];
   return (
     <section aria-labelledby="secao-atencao" data-bloco="atencao">
       <TituloSecao id="atencao" titulo="Precisa da sua atenção" />
-      <div className={verSolicitacoes ? "grid grid-cols-1 sm:grid-cols-2 gap-3" : "grid grid-cols-1 gap-3"}>
+      <div className={verSolicitacoes ? "grid grid-cols-2 gap-3" : "grid grid-cols-1 gap-3"}>
         <CartaoNumero id="atrasadas" valor={d.atrasadas.toLocaleString("pt-BR")} href={HREF_ATIVIDADES_ATRASADAS}
           rotulo={d.atrasadas === 1 ? "Atividade atrasada" : "Atividades atrasadas"} tom={d.atrasadas > 0 ? "saida" : "neutro"}
           extra={d.atrasadas > 0 ? textoMaiorAtraso(d.maiorAtraso) : "Nenhuma atividade fora do prazo"} />

@@ -18,6 +18,7 @@ import { cn, formatarMoeda, formatarData, formatarCpfCnpj, LABELS_FORMA_PAGAMENT
 import { AVISO_PENDENTE, CARDS_EM_ABERTO, DIAS_SEM_AVISO, statusVisualReceber } from "@/lib/financeiro-status";
 import { BOLETO_PAGO, BOLETO_PROBLEMA, problemaDoBoleto, TEXTO_PROBLEMA } from "@/lib/financeiro/boleto-problema";
 import { ContaReceberAcoes } from "@/components/financeiro/conta-receber-acoes";
+import { venceuOuVenceHoje } from "@/lib/financeiro/vencimento-hoje";
 import { BotaoNovaReceita } from "@/components/financeiro/lancamento/botao-nova-receita";
 import { DetalheContaReceber } from "@/components/financeiro/detalhe/detalhe-conta-receber";
 import { useDetalheNaUrl } from "@/components/financeiro/detalhe/use-detalhe-na-url";
@@ -203,9 +204,9 @@ function ContasReceberCorpo({
   // O detalhe do lançamento (painel por cima da lista): abrir põe ?conta= na URL (pushState, sem ir ao servidor) e
   // fechar volta uma entrada do histórico; a lista por baixo (filtros, página, rolagem, seleção) não muda
   const { id: detalheId, abrir: abrirDetalhe, fechar: fecharDetalhe, painel, abrirPainel, abrirComPainel, fecharPainel } = useDetalheNaUrl({ inicial: filtros.conta || null, param: PARAM_DETALHE });
-  const acoes = (c: ContaView) => (
+  const acoes = (c: ContaView, noCartao = false) => (
     <ContaReceberAcoes conta={{ ...c, interAtivo, remetente, contaPadraoId }} categorias={categorias} onDetalhes={() => abrirDetalhe(c.id)} onAbrirConta={abrirDetalhe}
-      onPainel={(p) => abrirComPainel(c.id, p)} />
+      onPainel={(p) => abrirComPainel(c.id, p)} noCartao={noCartao} />
   );
   // Seleção de linhas (caixa em toda conta): pinta a linha, soma no painel do rodapé e vale para a faixa de cima da
   // tabela — "Renegociar" (quem tem Financeiro › Perdas) e "Ações em lote" (quem pode cobrar)
@@ -589,7 +590,7 @@ function ContasReceberCorpo({
             const origem = origemComLink(c);
             const v = naLista(c);
             return (
-              <li key={c.id} className={cn("flex items-start gap-3 px-4 py-3", sv.linhaVermelha && "bg-atrasado-claro", selecionados.has(c.id) && "bg-primary-50")} data-cartao-conta={c.id} data-selecionada={selecionados.has(c.id) ? "" : undefined}>
+              <li key={c.id} className={cn("flex flex-wrap items-start gap-3 px-4 py-3", sv.linhaVermelha && "bg-atrasado-claro", selecionados.has(c.id) && "bg-primary-50")} data-cartao-conta={c.id} data-selecionada={selecionados.has(c.id) ? "" : undefined}>
                 {comSelecao && <div className="pt-1 w-4 shrink-0">{caixa(c)}</div>}
                 <button type="button" onClick={() => abrirDetalhe(c.id)} className="flex-1 min-w-0 text-left" aria-label={`Ver detalhes de ${c.numero}`}>
                   <div className="flex items-start justify-between gap-2">
@@ -623,7 +624,8 @@ function ContasReceberCorpo({
                     <MarcaBoleto conta={c} />
                   </div>
                 </button>
-                <div className="shrink-0 -mr-1">{acoes(c)}</div>
+                {/* Vencida ou vencendo hoje: Receber e Cobrar num toque; o resto continua nos três pontos */}
+                {venceuOuVenceHoje(c.dataVencimento) ? acoes(c, true) : <div className="shrink-0 -mr-1">{acoes(c)}</div>}
               </li>
             );
           })}

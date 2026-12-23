@@ -8,10 +8,9 @@ import { toast } from "@/components/ui/avisos";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { corpoDaLeitura } from "@/components/financeiro/lancamento/ler-documento";
 import { enviarParaFila } from "@/components/financeiro/importacoes/fila-importacoes";
-import { guardarDocumento, hrefNovaDespesaComDocumento } from "@/components/financeiro/lancamento/documento-pendente";
+import { lerEGuardar } from "@/components/financeiro/lancamento/ler-e-guardar";
 import { guardarCompartilhados, lerCompartilhados } from "@/lib/compartilhar/guardados";
 import { motivoRecusa, tamanhoLegivel } from "@/lib/compartilhar/regras";
-import type { LeituraCompleta } from "@/lib/financeiro/documento-despesa-server";
 
 const SEM_CONEXAO = "Sem conexão. Os arquivos continuam aqui.";
 
@@ -35,17 +34,9 @@ export function ArquivosCompartilhados({ falhou }: { falhou?: boolean }) {
   async function lancar(a: File) {
     setOcupado("Lendo…");
     try {
-      const { corpo, arquivo } = await corpoDaLeitura(a);
-      let leitura: LeituraCompleta | null = null;
-      if (comLeitura) {
-        const r = await fetch("/api/contas-pagar/ler-documento", { method: "POST", body: corpo });
-        const d = await r.json().catch(() => ({}));
-        if (r.ok) leitura = d as LeituraCompleta;
-        else toast(typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento. O arquivo vai no Anexo.", "erro");
-      }
-      const id = guardarDocumento(leitura, arquivo);
+      const destino = await lerEGuardar(a, comLeitura);
       await guardarCompartilhados((arquivos ?? []).filter((x) => x !== a));
-      router.push(hrefNovaDespesaComDocumento(id));
+      router.push(destino);
     } catch { toast(SEM_CONEXAO, "erro"); } finally { setOcupado(null); }
   }
 
