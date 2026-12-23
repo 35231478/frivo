@@ -11,7 +11,7 @@ const ler = (f: string) => readFileSync(f, "utf8");
 describe("auditoria padrão CA, parte 2", () => {
   it("Centros de custo: coluna Situação e Excluir (só sem uso), como no CA", () => {
     const def = CADASTROS["centros-custo"];
-    expect(def.colunas.map((c) => c.label)).toEqual(["Centro de custo", "Situação", "Contas a pagar"]);
+    expect(def.colunas.map((c) => c.label)).toEqual(["Código", "Centro de custo", "Situação", "Contas a pagar"]);
     expect(def.excluivel).toBe(true);
     // a aba Todos não ganha uma segunda Situação
     expect(ler("components/cadastros/cadastro-padrao.tsx")).toMatch(/aba === "todos" && !def\.colunas\.some\(\(c\) => c\.label === "Situação"\)/);
