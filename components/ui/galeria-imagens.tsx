@@ -3,10 +3,10 @@
 import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { ImagePlus, ChevronLeft, ChevronRight, X, Star, Image as ImageIcon, Loader2 } from "lucide-react";
-import { reduzirImagem, FOTO_GALERIA } from "@/lib/imagem-cliente";
+import { ehFoto } from "@/lib/anexos-enviar";
+import { mensagemDaFoto, reduzirImagem, FOTO_GALERIA } from "@/lib/imagem-cliente";
 
 const MAX_IMAGENS = 5;
-const TIPOS_ACEITOS = ["image/jpeg", "image/png", "image/webp"];
 
 /**
  * Lê o arquivo já reduzido/recomprimido (JPEG, lado maior 1280px): a foto original do
@@ -44,14 +44,16 @@ export function GaleriaImagens({ fotos, onChange, srcDe }: Props) {
     const restante = MAX_IMAGENS - fotos.length;
     if (restante <= 0) { setErro(`Máximo de ${MAX_IMAGENS} imagens.`); return; }
 
-    const validos = arquivos.filter((f) => TIPOS_ACEITOS.includes(f.type));
-    if (validos.length < arquivos.length) setErro("Apenas JPG, PNG ou WEBP são aceitos.");
-
     setProcessando(true);
     try {
+      const saoFotos = await Promise.all(arquivos.map(ehFoto));
+      const validos = arquivos.filter((_, i) => saoFotos[i]), avisos: string[] = [];
+      if (validos.length < arquivos.length) avisos.push("Só entram imagens (JPG, PNG, WEBP ou HEIC).");
+      if (validos.length > restante) avisos.push(`Máximo de ${MAX_IMAGENS} imagens: ${validos.length - restante} de fora.`);
       const lidas = await Promise.allSettled(validos.slice(0, restante).map(lerArquivo));
       const novas = lidas.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
-      if (novas.length < lidas.length) setErro("Não foi possível ler uma das imagens. Tente outra foto.");
+      lidas.forEach((r, i) => { if (r.status === "rejected") avisos.push(`“${validos[i].name}”: ${mensagemDaFoto(r.reason)}`); });
+      if (avisos.length) setErro(avisos.join(" "));
       if (novas.length) onChange([...fotos, ...novas]);
     } finally {
       setProcessando(false);
@@ -79,7 +81,7 @@ export function GaleriaImagens({ fotos, onChange, srcDe }: Props) {
 
   return (
     <div className="space-y-3">
-      <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={adicionar} className="hidden" />
+      <input ref={inputRef} type="file" accept="image/*,.heic,.heif" multiple onChange={adicionar} className="hidden" />
 
       {/* Visualizador / carrossel */}
       <div className="relative bg-surface-alt border border-surface-border rounded-card overflow-hidden aspect-video flex items-center justify-center">

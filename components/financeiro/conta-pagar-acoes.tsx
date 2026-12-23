@@ -1,5 +1,7 @@
 "use client";
 
+import { TIPOS_IMAGEM } from "@/lib/anexos";
+import { prepararDataUrl } from "@/lib/anexos-enviar";
 import { AvisoConciliado, lerBloqueioConciliado, MSG_LINHA_VOLTOU, type BloqueioConciliado } from "@/components/financeiro/aviso-conciliado";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { useCallback, useEffect, useState, useRef } from "react";
@@ -361,15 +363,13 @@ function InformarPagamento({ conta, contaPadraoId, aberto, onCancelar, onPronto 
 function CampoComprovante({ valor, onChange }: { valor: { nome: string; dados: string } | null; onChange: (v: { nome: string; dados: string } | null) => void }) {
   const ref = useRef<HTMLInputElement>(null);
   const [erro, setErro] = useState("");
-  function escolher(e: React.ChangeEvent<HTMLInputElement>) {
+  async function escolher(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (ref.current) ref.current.value = "";
     if (!file) return;
-    if (file.size > 3 * 1024 * 1024) { setErro("Comprovante muito grande (máx 3 MB)."); return; }
-    setErro("");
-    const reader = new FileReader();
-    reader.onload = () => { if (typeof reader.result === "string") onChange({ nome: file.name, dados: reader.result }); };
-    reader.readAsDataURL(file);
+    const p = await prepararDataUrl(file, { tipos: ["application/pdf", ...TIPOS_IMAGEM], mensagemTipo: "Envie um PDF ou uma imagem." });
+    if (!p.ok) { setErro(p.erro); return; }
+    setErro(""); onChange({ nome: p.nome, dados: p.dataUrl });
   }
   return (
     <div className="space-y-2" data-comprovante-informar>

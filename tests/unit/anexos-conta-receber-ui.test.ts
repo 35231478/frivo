@@ -96,7 +96,13 @@ async function digitar(el: Element | null, v: string) {
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("input", { bubbles: true })); });
   await esperar();
 }
-const arquivo = (nome: string, tipo: string, tamanho = 2048) => new File([new Uint8Array(tamanho)], nome, { type: tipo });
+// Com a assinatura de verdade: a tela confere o conteúdo antes de enviar
+const ASSINATURA: Record<string, number[]> = { "application/pdf": [0x25, 0x50, 0x44, 0x46, 0x2d], "image/png": [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], "image/jpeg": [0xff, 0xd8, 0xff, 0xe0] };
+const arquivo = (nome: string, tipo: string, tamanho = 2048) => {
+  const bytes = new Uint8Array(tamanho);
+  bytes.set(ASSINATURA[tipo] ?? []);
+  return new File([bytes], nome, { type: tipo });
+};
 async function escolher(arquivos: File[], escopo = "") {
   const input = $<HTMLInputElement>(`${escopo} [data-input-anexos]`)!;
   expect(input).not.toBeNull();
@@ -132,7 +138,7 @@ describe("Nova receita: as abas Observações e Anexo", () => {
     await clicar($('[data-aba="anexo"]'));
     expect($('[data-aba-painel="anexo"]')!.className).not.toContain("hidden");
     expect($('[data-aba-painel="observacoes"]')!.className).toContain("hidden");
-    expect(txt($("[data-escolher-anexos]"))).toContain("PDF ou imagem, até 5 MB cada");
+    expect(txt($("[data-escolher-anexos]"))).toContain("PDF ou imagem, até 4 MB cada");
     expect($<HTMLInputElement>("[data-input-anexos]")!.multiple).toBe(true);
     expect($<HTMLInputElement>("[data-input-anexos]")!.accept).toContain(".pdf");
 
@@ -178,7 +184,7 @@ describe("Nova receita: as abas Observações e Anexo", () => {
     expect(nomesNaLista()).toHaveLength(3);
     expect(avisos.toast).not.toHaveBeenCalled();
     await escolher([arquivo("scan.pdf", "application/pdf", 5 * 1024 * 1024 + 1)]);
-    expect(txt($('[data-campo-nome="anexos"]'))).toContain("“scan.pdf”: Arquivo muito grande. Tamanho máximo: 5 MB.");
+    expect(txt($('[data-campo-nome="anexos"]'))).toContain("“scan.pdf”: Arquivo de 5,0 MB: o limite é 4 MB. Reduza o arquivo e envie de novo.");
 
     await clicar($('[data-remover-anexo="1"]'));
     expect(nomesNaLista()).toEqual(["pedido-4471.pdf", "nota.png"]);
@@ -308,7 +314,7 @@ describe("Editar: os anexos da conta", () => {
     expect(nomesNaLista(m)).toEqual(["pedido-4471.pdf", "foto.png"]);
 
     await clicar($(`${m} [data-remover-anexo="a1"]`));
-    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ mensagem: "“pedido-4471.pdf” sai desta conta. Esta ação não pode ser desfeita.", perigo: true }));
+    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ mensagem: "“pedido-4471.pdf” sai desta conta e pode ser recuperado por 30 dias.", perigo: true }));
     expect(chamadas.filter((c) => c.metodo === "DELETE").map((c) => c.url)).toEqual(["/api/contas-receber/cr1/anexos/a1"]);
     expect(nomesNaLista(m)).toEqual(["foto.png"]);
     expect(txt($(`${m} [data-aba="anexo"]`))).toBe("Anexo1");
