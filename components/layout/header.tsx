@@ -319,6 +319,8 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
       {doPainel("osAFaturar")}
       {/* Faturar o mês PR4: o que a geração automática fez (ou a falha dela), fora do número vermelho */}
       {doPainel("faturasAuto")}
+      {doPainel("contasPagarVencidas")}
+      {doPainel("contasReceberVencidas")}
       {doPainel("despesasDuplicadas")}
       {doPainel("receitasSemNfse")}
       {/* Rotinas: rotina automática com falha, com o que fazer (o administrador) */}

@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
     ]);
     const o = { rotuloPeriodo: d.periodo.rotulo, arquivo: arquivoComprasVisao(visao, d.periodo.dias, d.periodo.mes) };
     const t = d.produtos ? tabelaComprasProduto(d.produtos, o) : d.notas ? tabelaRelacaoNotas(d.notas, o) : tabelaRelacaoItens(d.itens!, o);
-    return respostaTabela(formatoTabelaDaUrl(sp.formato), t, { empresa: emp?.nome ?? "", logo: emp?.logo ?? null, agora });
+    return respostaTabela(formatoTabelaDaUrl(sp.formato), t, { empresa: emp?.nome ?? "", logo: emp?.logo ?? null, agora, quem: u });
   }
   const [r, empresa] = await Promise.all([
     comprasDaEmpresa(u.empresaId, sp, agora),
