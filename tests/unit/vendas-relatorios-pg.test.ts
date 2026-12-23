@@ -193,7 +193,10 @@ describe.skipIf(!URL_PG)("Vendas por cliente e por vendedor (PostgreSQL real)", 
     expect(r.total).toEqual({ vendas: 6, valor: 9200, recebido: 3610, aberto: 5500, vencido: 4500 });
     const { movimentosDoAno } = await import("@/lib/financeiro/dre-server");
     const dre = await movimentosDoAno("e1", "competencia", 2026, AGORA);
-    expect(Math.round(dre.filter((m) => m.tipo === "ENTRADA").reduce((t, m) => t + m.valor * 100, 0)) / 100).toBe(r.total.valor);
+    const entradas = (juros: boolean) => Math.round(dre.filter((m) => m.tipo === "ENTRADA" && String(m.categoriaId).startsWith("encargo:") === juros).reduce((t, m) => t + m.valor * 100, 0)) / 100;
+    expect(entradas(false)).toBe(r.total.valor);
+    // Os R$ 10 de juros entram na competência na data da baixa, em Receitas financeiras (decisão de 22/12): não são venda
+    expect(entradas(true)).toBe(10);
     expect(r.meses).toHaveLength(12);
     expect(r.meses.filter((m) => m.valor).map((m) => [m.mes, m.vendas, m.valor])).toEqual([
       ["2026-03", 1, 2000], ["2026-06", 1, 3000], ["2026-09", 1, 1500], ["2026-10", 1, 1200], ["2026-11", 1, 1000], ["2026-12", 1, 500],
