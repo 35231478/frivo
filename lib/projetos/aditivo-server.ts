@@ -137,7 +137,7 @@ interface LinhaResolvida {
  * preço e a quantidade de agora vêm do item) e nunca deixa o item abaixo do medido; a etapa do item novo é desta obra.
  * Os erros voltam cada um no seu campo (`linhas.N.campo`).
  */
-async function resolverLinhas(db: Db, empresaId: string, projetoId: string, linhas: AditivoInput["linhas"], verCusto: boolean, custoAntes: Map<number, number | null> = new Map()): Promise<LinhaResolvida[]> {
+async function resolverLinhas(db: Db, empresaId: string, projetoId: string, linhas: AditivoInput["linhas"], verCusto: boolean, custoAntes: (l: AditivoInput["linhas"][number], i: number) => number | null = () => null): Promise<LinhaResolvida[]> {
   if (linhas.length && (await medePorEtapas(db, projetoId))) throw new ErroProjeto("linhas", MSG_OBRA_POR_ETAPAS);
   const ids = [...new Set(linhas.filter((l) => l.tipo === "ALTERACAO" && l.itemId).map((l) => l.itemId!))];
   const [itens, etapas, medido] = await Promise.all([
@@ -150,7 +150,7 @@ async function resolverLinhas(db: Db, empresaId: string, projetoId: string, linh
   const erros: Record<string, string> = {};
   const r = linhas.map((l, i): LinhaResolvida => {
     // Sem Ver custo e margem, o custo que já estava gravado fica (a tela nem mostra a coluna)
-    const custoUnitario = verCusto ? l.custoUnitario : custoAntes.get(i) ?? null;
+    const custoUnitario = verCusto ? l.custoUnitario : custoAntes(l, i);
     if (l.tipo === "NOVO") {
       if (l.etapaId && !etapaOk.has(l.etapaId)) erros[`linhas.${i}.etapaId`] = "Etapa não encontrada.";
       const linha = { tipo: "NOVO" as const, itemId: null, capitulo: l.capitulo, codigo: l.codigo, descricao: l.descricao ?? "", unidade: l.unidade, quantidadeAnterior: 0, quantidade: l.quantidade, valorUnitario: l.valorUnitario, custoUnitario, etapaId: l.etapaId };
@@ -174,6 +174,26 @@ async function resolverLinhas(db: Db, empresaId: string, projetoId: string, linh
   const n = Object.keys(erros).length;
   if (n) throw new ErroLinhas(erros, n === 1 ? Object.values(erros)[0] : `${n} linhas do aditivo para corrigir.`);
   return r;
+}
+
+/**
+ * O custo gravado de cada linha para quem salva sem Ver custo e margem: pela linha (o item alterado; o item novo pelo
+ * código e a descrição), não pela posição. Caçada 28ª volta: tirar a primeira linha passava o custo dela para a segunda.
+ * Quando nenhuma linha saiu nem entrou, a que mudou de nome continua com o custo da mesma posição.
+ */
+function custosDeAntes(antes: { tipo: string; itemId: string | null; codigo: string | null; descricao: string; custoUnitario: Prisma.Decimal | null }[], agora: AditivoInput["linhas"]) {
+  const chave = (l: { tipo: string; itemId: string | null; codigo: string | null; descricao: string | null }) =>
+    (l.tipo === "ALTERACAO" ? `a:${l.itemId}` : `n:${l.codigo ?? ""}:${(l.descricao ?? "").trim().toLowerCase()}`);
+  const livres = new Set(antes.keys());
+  const custos = agora.map((l, i): number | null | undefined => {
+    // A mesma posição primeiro: duas linhas iguais não trocam de custo
+    const k = [i, ...livres].find((x) => livres.has(x) && chave(antes[x]) === chave(l));
+    if (k === undefined) return undefined;
+    livres.delete(k);
+    return num(antes[k].custoUnitario);
+  });
+  return (l: AditivoInput["linhas"][number], i: number) =>
+    custos[i] !== undefined ? custos[i]! : antes.length === agora.length && livres.has(i) && antes[i].tipo === l.tipo && l.tipo === "NOVO" ? num(antes[i].custoUnitario) : null;
 }
 
 function conferirPrazo(d: Pick<AditivoInput, "tipos" | "prazoNovo">, obra: { dataInicio: string | null; dataFim: string | null }) {
@@ -209,7 +229,8 @@ export async function carregarAditivos(empresaId: string, projetoId: string) {
   const aprovados = aditivos.filter((a) => a.situacao === "APROVADO");
   const somaAprovados = r2(aprovados.reduce((s, a) => s + Number(a.valor), 0));
   // O prazo original: o que valia antes do primeiro aditivo aprovado de prazo
-  const primeiroPrazo = [...aprovados].filter((a) => a.prazoNovo).sort((a, b) => a.numero - b.numero)[0];
+  // (pela ordem da aprovação: o Aditivo 2 pode ser aprovado antes do 1)
+  const primeiroPrazo = [...aprovados].filter((a) => a.prazoNovo).sort((a, b) => (a.aprovadoEm?.getTime() ?? 0) - (b.aprovadoEm?.getTime() ?? 0) || a.numero - b.numero)[0];
   return {
     resumo: {
       valorOriginal: obra.valorFechado, aditivos: somaAprovados, valorVigente: valorVigente(obra.valorFechado, somaAprovados),
@@ -310,13 +331,12 @@ export async function salvarAditivo(empresaId: string, projetoId: string, aditiv
     await travar(tx, projetoId);
     const obra = await obraDoAditivo(tx, empresaId, projetoId);
     if (!obra.ativo) throw new ErroProjeto(null, MSG_PROJETO_INATIVO);
-    const a = await tx.projetoAditivo.findFirst({ where: { id: aditivoId, projetoId, empresaId }, select: { id: true, numero: true, situacao: true, atualizadoEm: true, itens: { orderBy: { ordem: "asc" }, select: { custoUnitario: true } } } });
+    const a = await tx.projetoAditivo.findFirst({ where: { id: aditivoId, projetoId, empresaId }, select: { id: true, numero: true, situacao: true, atualizadoEm: true, itens: { orderBy: { ordem: "asc" }, select: { tipo: true, itemId: true, codigo: true, descricao: true, custoUnitario: true } } } });
     if (!a) throw new ErroProjeto(null, MSG_ADITIVO_NAO_ENCONTRADO, 404);
     if (!podeEditarAditivo(a.situacao)) throw new ErroProjeto(null, MSG_SO_RASCUNHO_ADITIVO, 409);
     if (versao && a.atualizadoEm.toISOString() !== versao) throw new ErroProjeto(null, MSG_ADITIVO_MUDOU, 409);
     conferirPrazo(d, obra);
-    const custoAntes = new Map(a.itens.map((l, i) => [i, num(l.custoUnitario)]));
-    const linhas = await resolverLinhas(tx, empresaId, projetoId, d.linhas, !!opcoes.verCusto, custoAntes);
+    const linhas = await resolverLinhas(tx, empresaId, projetoId, d.linhas, !!opcoes.verCusto, custosDeAntes(a.itens, d.linhas));
     const valor = valorDoAditivo(linhas);
     const prazoNovo = d.tipos.includes("PRAZO") ? d.prazoNovo : null;
     await tx.projetoAditivoItem.deleteMany({ where: { aditivoId: a.id } });
@@ -425,11 +445,12 @@ async function aplicar(tx: Tx, empresaId: string, projetoId: string, aditivoId: 
 }
 
 /** O motivo pelo qual o aditivo aprovado não pode ser desfeito (null = pode) */
-async function motivoNaoDesfaz(db: Db, empresaId: string, projetoId: string, a: { id: string; numero: number; prazoNovo: Date | null; itens: { tipo: string; itemId: string | null; quantidade: Prisma.Decimal; descricao: string }[] }): Promise<string | null> {
+async function motivoNaoDesfaz(db: Db, empresaId: string, projetoId: string, a: { id: string; aprovadoEm: Date | null; prazoNovo: Date | null; itens: { tipo: string; itemId: string | null; quantidade: Prisma.Decimal; descricao: string }[] }): Promise<string | null> {
   const ids = a.itens.filter((l) => l.itemId).map((l) => l.itemId!);
-  // Um aditivo aprovado DEPOIS que mexe no mesmo item ou no prazo: cancele aquele antes
+  // Um aditivo aprovado DEPOIS que mexe no mesmo item ou no prazo: cancele aquele antes. Caçada 28ª volta: "depois" é a
+  // data da aprovação, não o número (o Aditivo 2 aprovado antes do 1 era cancelado e levava junto o que o 1 mudou)
   const depois = await db.projetoAditivo.findMany({
-    where: { projetoId, empresaId, situacao: "APROVADO", numero: { gt: a.numero } }, orderBy: { numero: "desc" },
+    where: { projetoId, empresaId, situacao: "APROVADO", id: { not: a.id }, ...(a.aprovadoEm ? { aprovadoEm: { gt: a.aprovadoEm } } : {}) }, orderBy: { aprovadoEm: "desc" },
     select: { numero: true, prazoNovo: true, itens: { where: { itemId: { in: ids } }, select: { id: true } } },
   });
   const conflito = depois.find((x) => x.itens.length || (a.prazoNovo && x.prazoNovo));
@@ -453,7 +474,7 @@ async function motivoNaoDesfaz(db: Db, empresaId: string, projetoId: string, a: 
 async function desfazer(tx: Tx, empresaId: string, projetoId: string, aditivoId: string) {
   const a = await tx.projetoAditivo.findFirst({
     where: { id: aditivoId, projetoId, empresaId },
-    select: { id: true, numero: true, prazoNovo: true, prazoAnterior: true, itens: { select: { tipo: true, itemId: true, quantidade: true, descricao: true } } },
+    select: { id: true, aprovadoEm: true, prazoNovo: true, prazoAnterior: true, itens: { select: { tipo: true, itemId: true, quantidade: true, descricao: true } } },
   });
   if (!a) throw new ErroProjeto(null, MSG_ADITIVO_NAO_ENCONTRADO, 404);
   const motivo = await motivoNaoDesfaz(tx, empresaId, projetoId, a);
@@ -696,8 +717,9 @@ export async function carregarDocumentoAditivo(ref: ReferenciaAditivo, agora = n
     return { tipo: base.tipo, capitulo: l.capitulo, codigo: l.codigo, descricao: l.descricao, unidade: l.unidade, quantidadeAnterior: anterior, quantidade: base.quantidade, quantidadeNova: r4(anterior + base.quantidade), valorUnitario: base.valorUnitario, valor: rascunho ? valorLinhaAditivo(base) : Number(l.valor) };
   });
   const valor = rascunho ? valorDoAditivo(linhas) : Number(a.valor);
-  // O contrato antes deste aditivo: o valor fechado + os aprovados de número menor
-  const anteriores = await prisma.projetoAditivo.aggregate({ where: { projetoId: a.projetoId, situacao: "APROVADO", numero: { lt: a.numero } }, _sum: { valor: true } });
+  // O contrato antes deste aditivo: o valor fechado + os aprovados antes dele (o que ainda não foi aprovado: todos os
+  // aprovados até agora, seja qual for o número)
+  const anteriores = await prisma.projetoAditivo.aggregate({ where: { projetoId: a.projetoId, situacao: "APROVADO", id: { not: a.id }, ...(a.aprovadoEm ? { aprovadoEm: { lt: a.aprovadoEm } } : {}) }, _sum: { valor: true } });
   const valorFechado = num(a.projeto.valorFechado);
   const antes = valorVigente(valorFechado, r2(Number(anteriores._sum.valor ?? 0)));
   const e = a.projeto.empresa, u = a.projeto.unidade;

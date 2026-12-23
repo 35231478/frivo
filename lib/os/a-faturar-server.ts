@@ -12,6 +12,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { itensFaturaveisDasOs } from "@/lib/faturamento-os";
 import { filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { ALGO_A_COBRAR, configConferencia, idsDosRamos, osPendentesConferencia } from "@/lib/materiais/conferencia-server";
 import { materialPeloContrato } from "@/lib/contratos/materiais-campo";
@@ -48,10 +49,10 @@ export async function idsAFaturar(empresaId: string, quem: QuemVe): Promise<stri
 /**
  * PJ4.2: o material de campo das OS de contrato tem cobrança própria e a linha da fatura aponta para o item, não para a
  * OS. Sem olhar isso, a OS cujo material já foi faturado (ou vai na fatura do mês do contrato) ficava para sempre na
- * fila. Por OS com material de campo: quanto dos itens já não é para faturar por aqui, e se não sobra mais nada
- * (`nadaMais`). O material da cobrança à parte ainda não faturado continua na fila: é a OS que o fatura.
+ * fila. Por OS com material de campo: quanto falta faturar da cobrança à parte (é a OS que o fatura, por isso continua
+ * na fila) e se não sobra mais nada (`nadaMais`).
  */
-async function comMaterialJaResolvido(where: Prisma.OrdemServicoWhereInput): Promise<Map<string, { fora: number; nadaMais: boolean }>> {
+async function comMaterialJaResolvido(where: Prisma.OrdemServicoWhereInput): Promise<Map<string, { aParte: number; nadaMais: boolean }>> {
   const oss = await prisma.ordemServico.findMany({
     where: { ...where, itensOrcamento: { some: { materialCampoId: { not: null } } } },
     select: {
@@ -63,24 +64,24 @@ async function comMaterialJaResolvido(where: Prisma.OrdemServicoWhereInput): Pro
   return new Map(oss.map((os) => {
     const fora = os.itensOrcamento.filter((i) => i.faturadoEm.length > 0 || (os.contrato?.materiaisCampo === "JUNTO_FATURA" && materialPeloContrato(i, os.contrato)));
     return [os.id, {
-      fora: fora.filter((i) => i.executado).reduce((s, i) => s + Number(i.valorTotal), 0),
+      aParte: os.itensOrcamento.filter((i) => i.executado && !fora.includes(i) && !!os.contrato && materialPeloContrato(i, os.contrato)).reduce((s, i) => s + Number(i.valorTotal), 0),
       nadaMais: fora.length === os.itensOrcamento.length && !os.servicosAdicionais.length,
     }];
   }));
 }
 
-/** O valor a cobrar de cada OS: itens executados e adicionais a cobrar com preço */
+/**
+ * O valor a cobrar de cada OS: o mesmo do "Faturar" (itens executados, pelo preço aprovado no orçamento de origem, e
+ * adicionais a cobrar com preço), mais o material de campo da cobrança à parte
+ */
 async function valorAFaturar(osIds: string[]): Promise<Map<string, number>> {
   const valor = new Map<string, number>();
   if (!osIds.length) return valor;
-  const [itens, adicionais, resolvidas] = await Promise.all([
-    prisma.osItemOrcamento.groupBy({ by: ["ordemServicoId"], where: { ordemServicoId: { in: osIds }, executado: true }, _sum: { valorTotal: true } }),
-    prisma.servicoAdicional.groupBy({ by: ["ordemServicoId"], where: { ordemServicoId: { in: osIds }, statusCobranca: "COBRAR", valor: { gt: 0 } }, _sum: { valor: true } }),
-    comMaterialJaResolvido({ id: { in: osIds } }),
-  ]);
-  for (const i of itens) valor.set(i.ordemServicoId, (valor.get(i.ordemServicoId) ?? 0) + Number(i._sum.valorTotal ?? 0));
-  for (const a of adicionais) if (a.ordemServicoId) valor.set(a.ordemServicoId, (valor.get(a.ordemServicoId) ?? 0) + Number(a._sum.valor ?? 0));
-  for (const [id, r] of resolvidas) if (r.fora) valor.set(id, Math.max(0, (valor.get(id) ?? 0) - r.fora));
+  const [faturaveis, resolvidas] = await Promise.all([itensFaturaveisDasOs(osIds), comMaterialJaResolvido({ id: { in: osIds } })]);
+  for (const [id, f] of faturaveis) {
+    const v = f.itens.reduce((s, i) => s + Number(i.valorTotal), 0) + f.adicionais.reduce((s, a) => s + Number(a.valor), 0) + (resolvidas.get(id)?.aParte ?? 0);
+    if (v) valor.set(id, Math.round(v * 100) / 100);
+  }
   return valor;
 }
 

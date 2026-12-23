@@ -231,6 +231,21 @@ export interface PreCargaFatura {
 }
 
 /**
+ * As linhas da OS na fatura, dentro do contrato ou solta: a peça sai como produto e o serviço leva o cadastro dele (os
+ * dados da NFS-e e as retenções). Caçada 28ª volta: dentro do contrato tudo saía como serviço sem cadastro, e a peça
+ * pagava ISS.
+ */
+function linhasDaOs(os: { id: string; numero: string }, execucao: Faturaveis["itens"], adicionais: Faturaveis["adicionais"]): Omit<Item, "ordem">[] {
+  const f = faturaDaOs(os.id, execucao.map((i) => ({ ...i, servicoId: i.orcamentoServico?.servicoId ?? i.servicoId ?? null })), adicionais);
+  return f.linhas.map((l) => ({
+    tipo: l.tipo, descricao: `${rotuloDaOs(os.numero)} — ${l.descricao}`.slice(0, 500), quantidade: l.quantidade,
+    valorUnitario: l.valorUnitario, valorTotal: l.valorTotal, servicoId: l.servicoId ?? null, produtoId: l.produtoId ?? null,
+    ordemServicoId: os.id, grupo: `os:${os.id}`,
+  }));
+}
+type Faturaveis = Awaited<ReturnType<typeof itensFaturaveisDaOs>>;
+
+/**
  * As linhas da fatura, sem gravar nada: o "A faturar" mostra com elas o valor de cada origem (o mesmo cálculo
  * do "Gerar faturas"). `descontoPorGrupo`: o desconto do contrato e do orçamento, por origem.
  */
@@ -296,6 +311,9 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
       where: {
         empresaId, contratoId: ct.id, status: "CONCLUIDA", emGarantia: false, dataConclusao: { gte: inicioMes, lte: fimMes },
         NOT: { orcamentoOrigem: { is: { projetos: { some: OBRA_QUE_COBRA } } } },
+        // Caçada 28ª volta: com material de campo por conferir, a OS não entra (a mesma trava do "Faturar"); sai depois,
+        // solta, no "A faturar". No contrato que escolheu como cobrar o material, ele tem caminho próprio e não segura
+        ...(ct.materiaisCampo ? {} : { itensOrcamento: { none: { conferirCampo: true } } }),
       },
       select: { id: true, numero: true },
       orderBy: { dataConclusao: "asc" },
@@ -304,18 +322,7 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
       if (selecao && !selecao.osIds.includes(os.id)) continue; // desmarcada no "A faturar": fica para o próximo
       if (osLidas ? pre!.jaFaturadas.has(os.id) : await osJaFaturada(os.id)) continue;
       const { itens: execucao, adicionais } = osLidas ? pre!.itens.get(os.id)! : await itensFaturaveisDaOs(os.id);
-      for (const it of execucao) {
-        itens.push({
-          tipo: "SERVICO", descricao: `${rotuloDaOs(os.numero)} — ${it.descricao}`, quantidade: Number(it.quantidade),
-          valorUnitario: Number(it.valorUnitario), valorTotal: Number(it.valorTotal), ordemServicoId: os.id, ordem: ordem++, grupo: `os:${os.id}`,
-        });
-      }
-      for (const a of adicionais) {
-        itens.push({
-          tipo: "SERVICO", descricao: `${rotuloDaOs(os.numero)} — Serviço adicional: ${a.descricao}`, quantidade: 1,
-          valorUnitario: Number(a.valor), valorTotal: Number(a.valor), ordemServicoId: os.id, ordem: ordem++, grupo: `os:${os.id}`,
-        });
-      }
+      itens.push(...linhasDaOs(os, execucao, adicionais).map((l) => ({ ...l, ordem: ordem++ })));
     }
   }
 
@@ -368,14 +375,7 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
         });
       if (!os || (lida ? pre!.jaFaturadas.has(os.id) : await osJaFaturada(os.id))) continue;
       const { itens: execucao, adicionais } = lida ? pre!.itens.get(osId)! : await itensFaturaveisDaOs(os.id);
-      const f = faturaDaOs(os.id, execucao.map((i) => ({ ...i, servicoId: i.orcamentoServico?.servicoId ?? i.servicoId ?? null })), adicionais);
-      for (const l of f.linhas) {
-        itens.push({
-          tipo: l.tipo, descricao: `${rotuloDaOs(os.numero)} — ${l.descricao}`.slice(0, 500), quantidade: l.quantidade,
-          valorUnitario: l.valorUnitario, valorTotal: l.valorTotal, servicoId: l.servicoId ?? null, produtoId: l.produtoId ?? null,
-          ordemServicoId: os.id, ordem: ordem++, grupo: `os:${os.id}`,
-        });
-      }
+      itens.push(...linhasDaOs(os, execucao, adicionais).map((l) => ({ ...l, ordem: ordem++ })));
     }
     for (const orcamentoId of selecao.orcamentoIds) {
       const lido = pre?.orcamentos.get(orcamentoId);

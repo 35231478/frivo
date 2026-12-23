@@ -296,6 +296,44 @@ describe.skipIf(!URL_PG)("Projetos O-6 — os aditivos do contrato (PostgreSQL r
     expect((await chamar("medicao", "GET", { id: obra, medicaoId: med2 })).json.linhas[0]).toMatchObject({ quantidadeContratada: 120, limite: 72 });
   });
 
+  it("o Aditivo 2 aprovado antes do 1: o cancelamento, o prazo original e o contrato antes seguem a ordem da aprovação", async () => {
+    const id1 = await criar({ data: "2027-02-10", motivo: "Prazo e dutos (fictício)", tipos: ["VALOR", "PRAZO"], prazoNovo: "2027-07-31", linhas: [{ tipo: "ALTERACAO", itemId: A, quantidade: 10 }] });
+    const id2 = await criar({ data: "2027-02-12", motivo: "Prazo e splits (fictício)", tipos: ["VALOR", "PRAZO"], prazoNovo: "2027-05-31", linhas: [{ tipo: "ALTERACAO", itemId: C, quantidade: 1 }] });
+    await aprovarPeloLink(id2);
+    const { carregarDocumentoAditivo } = await import("@/lib/projetos/aditivo-server");
+    const doc = async (aditivoId: string) => (await carregarDocumentoAditivo({ empresaId: "e1", projetoId: obra, aditivoId }))!.valores;
+    // O cliente lê o Aditivo 1 com o 2 já aprovado: o contrato de hoje é 100.000 + 6.990
+    expect(await doc(id1)).toMatchObject({ contratoAntes: 106990, aditivo: 2500, contratoDepois: 109490 });
+    await aprovarPeloLink(id1);
+    expect(await doc(id1)).toMatchObject({ contratoAntes: 106990, contratoDepois: 109490 });
+    expect(await doc(id2)).toMatchObject({ contratoAntes: 100000, contratoDepois: 106990 });
+    expect((await chamar("aditivos", "GET", { id: obra })).json.resumo).toMatchObject({ prazoOriginal: "2027-04-30", prazoVigente: "2027-07-31" });
+    // Cancelar o 2 levaria junto o prazo que o 1 mudou depois; o 1, o último aprovado, cancela
+    const c2 = await chamar("cancelar", "POST", { id: obra, aditivoId: id2, corpo: { motivo: "Teste (fictício)" } });
+    expect([c2.status, c2.json.erro]).toEqual([409, "Cancele antes o Aditivo 1, aprovado depois e que altera o prazo."]);
+    expect((await chamar("cancelar", "POST", { id: obra, aditivoId: id1, corpo: { motivo: "Teste (fictício)" } })).status).toBe(200);
+    expect((await chamar("aditivos", "GET", { id: obra })).json.resumo).toMatchObject({ prazoOriginal: "2027-04-30", prazoVigente: "2027-05-31", valorVigente: 106990 });
+  });
+
+  it("quem salva sem Ver custo: o custo segue a linha, e não a posição", async () => {
+    const novo = (descricao: string, custoUnitario?: number) => ({ tipo: "NOVO", capitulo: "Dutos", descricao, unidade: "un", quantidade: 1, valorUnitario: 100, ...(custoUnitario === undefined ? {} : { custoUnitario }) });
+    const base = { data: "2027-02-10", motivo: "Três itens (fictício)", tipos: ["ESCOPO"], observacao: null };
+    const id = await criar({ ...base, linhas: [novo("Damper", 80), novo("Exaustor", 50), novo("Veneziana", 20)] });
+    const custos = async () => (await prisma.projetoAditivoItem.findMany({ where: { aditivoId: id }, orderBy: { ordem: "asc" } })).map((l: any) => [l.descricao, l.custoUnitario === null ? null : Number(l.custoUnitario)]);
+    const semCusto = async (linhas: unknown[]) => {
+      so({ projetos: ["visualizar", "editar"] });
+      const r = await chamar("aditivo", "PUT", { id: obra, aditivoId: id, corpo: { ...base, linhas } });
+      como();
+      expect(r.status, JSON.stringify(r.json)).toBe(200);
+    };
+    await semCusto([novo("Exaustor"), novo("Veneziana")]);
+    expect(await custos()).toEqual([["Exaustor", 50], ["Veneziana", 20]]);
+    await semCusto([novo("Exaustor axial"), novo("Veneziana")]);
+    expect(await custos()).toEqual([["Exaustor axial", 50], ["Veneziana", 20]]);
+    await semCusto([novo("Exaustor axial"), novo("Veneziana"), novo("Tela")]);
+    expect(await custos()).toEqual([["Exaustor axial", 50], ["Veneziana", 20], ["Tela", null]]);
+  });
+
   it("a supressão é conferida de novo na aprovação, contra o medido de agora", async () => {
     // C −4 (10 → 6) com 5 medidos: aceito no rascunho
     const id = await criar({ data: "2027-02-10", motivo: "Menos splits (fictício)", tipos: ["VALOR"], linhas: [{ tipo: "ALTERACAO", itemId: C, quantidade: -4 }] });

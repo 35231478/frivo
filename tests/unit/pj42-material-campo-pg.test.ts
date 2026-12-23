@@ -171,7 +171,7 @@ describe.skipIf(!URL_PG)("PJ4.2 — material de campo nas OS de contrato (Postgr
 
   /* ═════════════ (a) sem a opção: como antes ═════════════ */
 
-  it("(a) contrato sem a opção: segue a empresa; com a empresa cobrando à parte, a consolidação puxa o item como antes (serviço da OS, sem a ligação do material)", async () => {
+  it("(a) contrato sem a opção: segue a empresa; com a empresa cobrando à parte, a consolidação puxa o item pela OS (peça = produto, sem a ligação do material)", async () => {
     const ct = await criarContrato({ faturamentoAdicionais: "CONSOLIDADO" });
     const c = await prisma.contrato.findUnique({ where: { id: ct } });
     expect([c.materiaisCampo, c.materiaisCampoDesde]).toEqual([null, null]);
@@ -190,7 +190,8 @@ describe.skipIf(!URL_PG)("PJ4.2 — material de campo nas OS de contrato (Postgr
     expect(r.status).toBe("criada");
     const ls = await linhas((r as any).medicao.id);
     const doMaterial = ls.find((l: any) => l.descricao.includes("Capacitor"));
-    expect([doMaterial.tipo, doMaterial.ordemServicoId, doMaterial.osItemId]).toEqual(["SERVICO", os.osId, null]);
+    // 28ª volta: a mesma linha da OS solta (E3.3b); antes a peça saía como serviço dentro do contrato
+    expect([doMaterial.tipo, doMaterial.ordemServicoId, doMaterial.osItemId]).toEqual(["PRODUTO", os.osId, null]);
     expect(ls.some((l: any) => l.osItemId)).toBe(false);
   });
 
