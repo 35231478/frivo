@@ -19,7 +19,7 @@ const encargo = z.preprocess((v) => (v === "" || v == null ? undefined : Number(
 const schema = z.object({
   /** Sem valor = o que falta receber (baixa total) */
   valor: z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)), z.number().optional()),
-  data: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Informe a data do recebimento").refine(diaQueExiste, "Data do recebimento inválida")
+  data: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Informe a data do recebimento").refine(diaQueExiste, "Data do recebimento inválida. Confira o dia, o mês e o ano.")
     .refine((v) => !baixaFutura(v), msgBaixaFutura("Data do recebimento")),
   formaPagamento: z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).optional().nullable(),
   contaBancariaId: z.string().optional().nullable(),

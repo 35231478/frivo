@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
     if (!dia) return NextResponse.json({ erro: "Informe o novo dia." }, { status: 400 });
     if (hora) {
       const [hh, mm] = hora.split(":").map(Number);
-      if (hh > 23 || mm > 59) return NextResponse.json({ erro: "Hora inválida." }, { status: 400 });
+      if (hh > 23 || mm > 59) return NextResponse.json({ erro: "Hora inválida. Use o formato 00:00." }, { status: 400 });
     }
   } else {
     if (!de || !para) return NextResponse.json({ erro: "Escolha quem sai e quem entra." }, { status: 400 });

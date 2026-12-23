@@ -64,7 +64,7 @@ export function FormDataCritica({ licitacaoId, cartoes, inicial, pessoas, onSalv
   async function salvar() {
     const faltando: Record<string, string> = {};
     if (!cartao) faltando.licitacaoId = "Escolha a licitação.";
-    if (textoHora && !v.hora) faltando.hora = "Hora inválida.";
+    if (textoHora && !v.hora) faltando.hora = "Hora inválida. Use o formato 00:00.";
     if (Object.keys(faltando).length) { setErros(faltando); return; }
     setOcupado(true); setErros({});
     const url = inicial ? `/api/licitacoes/${cartao}/datas/${inicial.id}` : `/api/licitacoes/${cartao}/datas`;

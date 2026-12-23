@@ -39,7 +39,7 @@ import { comMesAberto, mesFechadoDasContas } from "@/lib/financeiro/mes-fechado-
  */
 const schemaEdicao = contaReceberUpdateSchema.extend({ rateio: rateioSchema.optional().nullable(), alcance: z.enum(ALCANCES).optional() });
 const MSG_VALOR_E_BAIXA = "Salve primeiro o novo valor da conta e depois informe o recebimento.";
-const MSG_DATA_RECEBIMENTO = "Data do recebimento inválida.";
+const MSG_DATA_RECEBIMENTO = "Data do recebimento inválida. Confira o dia, o mês e o ano.";
 const MSG_STATUS_PELA_ACAO = "Para marcar como perda, reabrir, renegociar ou parcelar, use a ação da conta.";
 const textoRateio = (ls: readonly LinhaRateio[]) => (temRateio(ls) ? rotuloCategorias(ls.length) : "sem rateio");
 

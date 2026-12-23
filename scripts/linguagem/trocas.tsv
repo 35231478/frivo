@@ -1643,14 +1643,14 @@ erros	Prazo do orçamento a fazer inválido	Prazo do orçamento a fazer inválid
 erros	Dias inválidos	Número de dias inválido. Informe um número inteiro.	app/api/configuracoes/route.ts
 erros	Descrição é obrigatória	Informe a descrição.	app/api/contas-receber/route.ts
 erros	Valor deve ser maior que zero	Informe um valor maior que zero.	app/api/contas-receber/route.ts
-erros	Data de vencimento inválida	Data de vencimento inválida. Confira o dia, o mês e o ano.	app/api/contas-receber/route.ts
-erros	Data de competência inválida	Data de competência inválida. Confira o dia, o mês e o ano.	app/api/contas-receber/route.ts
-erros	Data do recebimento inválida	Data do recebimento inválida. Confira o dia, o mês e o ano.	app/api/contas-receber/route.ts
+erros	Data de vencimento inválida	Data de vencimento inválida. Confira o dia, o mês e o ano.	*
+erros	Data de competência inválida	Data de competência inválida. Confira o dia, o mês e o ano.	*
+erros	Data do recebimento inválida	Data do recebimento inválida. Confira o dia, o mês e o ano.	*
 erros	Nome do remetente: texto muito longo.	Nome do remetente muito longo. Reduza o texto.	app/api/email/config/route.ts
 erros	Não foi possível calcular o preço com essa margem.	Não foi possível calcular o preço com essa margem. Informe outra margem.	app/api/estoque/[produtoId]/preco/route.ts
 erros	Classificação tributária fora da tabela oficial para a NFS-e.	Classificação tributária fora da tabela oficial da NFS-e. Escolha uma da lista.	app/api/fiscal/ibscbs-padrao/route.ts
 erros	Indicador da operação fora do Anexo VII da NFS-e.	Indicador da operação fora do Anexo VII da NFS-e. Escolha um da lista.	app/api/fiscal/ibscbs-padrao/route.ts
-erros	Hora inválida.	Hora inválida. Use o formato 00:00.	app/api/linha-do-tempo/mover/route.ts
+erros	Hora inválida.	Hora inválida. Use o formato 00:00.	*
 erros	Sem permissão para cancelar orçamentos	Sem permissão para cancelar orçamentos. Fale com o administrador.	app/api/orcamentos/[id]/route.ts
 erros	Uma ou mais ordens de serviço são inválidas ou não pertencem a este cliente	Há ordem de serviço que não é deste cliente. Escolha de novo.	app/api/orcamentos/[id]/route.ts
 erros	Item do cronograma não encontrado	Item do cronograma não encontrado. Atualize a página.	app/api/pmocs/[id]/cronograma/[itemId]/route.ts
@@ -1673,3 +1673,5 @@ erros	Erro no envio.	Não foi possível enviar o e-mail. Confira Configurações
 erros	Falha inesperada ao montar o envio.	Não foi possível montar o envio. Tente de novo.	lib/relatorios/agendador-server.ts
 erros	Revisão não encontrada	Revisão não encontrada. Atualize a página.	lib/comissoes/executor-server.ts
 erros	Não foi possível consultar esta informação agora.	Não foi possível consultar esta informação agora. Tente de novo em instantes.	lib/ia/ferramentas.ts
+erros	Data do pagamento inválida	Data do pagamento inválida. Confira o dia, o mês e o ano.	*
+erros	Data do recebimento inválida.	Data do recebimento inválida. Confira o dia, o mês e o ano.	*

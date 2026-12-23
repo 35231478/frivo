@@ -78,7 +78,7 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
   let hh: number; let mm: number;
   if (p.hora) {
     [hh, mm] = p.hora.split(":").map(Number);
-    if (hh > 23 || mm > 59) return falha(400, "Hora inválida.");
+    if (hh > 23 || mm > 59) return falha(400, "Hora inválida. Use o formato 00:00.");
   } else if (atual && !ativ.semHorario) {
     hh = atual.hora; mm = atual.minuto;
   } else {

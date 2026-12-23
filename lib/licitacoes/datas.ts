@@ -139,7 +139,7 @@ export const dataSchema = z.object({
 }).superRefine((d, ctx) => {
   if (d.tipo === "OUTRA" && !d.descricao) ctx.addIssue({ code: "custom", path: ["descricao"], message: "Diga que data é." });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.dia) || !quandoDe(d.dia)) ctx.addIssue({ code: "custom", path: ["dia"], message: "Data inválida." });
-  else if (d.hora && !quandoDe(d.dia, d.hora)) ctx.addIssue({ code: "custom", path: ["hora"], message: "Hora inválida." });
+  else if (d.hora && !quandoDe(d.dia, d.hora)) ctx.addIssue({ code: "custom", path: ["hora"], message: "Hora inválida. Use o formato 00:00." });
 }).transform((d) => {
   const q = quandoDe(d.dia, d.hora)!;
   return { tipo: d.tipo as TipoData, descricao: d.descricao, quando: q.quando, temHora: q.temHora, responsavelId: d.responsavelId };

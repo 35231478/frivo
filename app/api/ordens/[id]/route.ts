@@ -164,7 +164,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const horaTexto = body?.hora == null || body.hora === "" ? undefined : String(body.hora);
   const h = horaTexto === undefined ? null : /^(\d{2}):(\d{2})$/.exec(horaTexto);
   if (horaTexto !== undefined && (!h || Number(h[1]) > 23 || Number(h[2]) > 59)) {
-    return erroNoCampo("visitaHora", "Hora inválida.");
+    return erroNoCampo("visitaHora", "Hora inválida. Use o formato 00:00.");
   }
   const horaNova = h ? { hora: Number(h[1]), minuto: Number(h[2]) } : null;
 

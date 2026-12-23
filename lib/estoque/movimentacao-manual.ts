@@ -49,7 +49,7 @@ const MAX = 1_000_000_000;
 export const quantidadeEstoque = numeroBr("Informe a quantidade.").refine((n) => n >= 0, "A quantidade não pode ser negativa.").refine((n) => n < MAX, "Quantidade grande demais.").refine(temAteTresCasas, "A quantidade tem até 3 casas decimais.");
 export const custoEstoque = numeroBr("Custo inválido.").refine((n) => n >= 0, "O custo não pode ser negativo.").refine((n) => n < MAX, "Valor grande demais.");
 const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.");
-const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora inválida.");
+const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora inválida. Use o formato 00:00.");
 const id = z.string().min(1).max(64);
 const observacao = z.string().trim().max(500, "A observação tem até 500 caracteres.");
 
