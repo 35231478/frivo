@@ -272,6 +272,33 @@ Telas que apareciam só nos prints antigos. Mesma regra: nada de nome, número, 
 - Desenho antigo do Field: botões só com ícone (novo, QR, exportar, filtrar e atualizar) e "Instruções".
 - Colunas: Número de série (com ponto de situação), Nome do modelo, Tipo de equipamento, Cliente, Início da garantia, Fim da garantia, Status, Criado em e Ações (só o lápis). Todas ordenam.
 
+## Lista de diferenças: decisões de 23/12 e quem corrige
+
+A lista completa está em `docs/os-field/diferencas-field.csv` (121 linhas). Regra do Edione: operacional como o Field,
+financeiro e vendas como o Conta Azul; o que o Frivo tem a mais e é útil continua.
+
+- **20**: a lista de OS abre com todas, da mais nova para a mais antiga. **76**: Orçamentos e vendas abre no mês atual.
+- **14, 31, 61, 63, 72 e 85** ficam. **26**: territórios não entram. **92** fica (decidido no #778).
+- **49**: no escritório o comprovante é opcional, e a despesa sem ele ganha a etiqueta "Sem comprovante"; no app não muda.
+- **54**: uma lista só de anexos, com filtro e agrupamento por equipamento, sem a mesma foto em dois lugares.
+- **90**: Número de série, Modelo e Situação entram no menu Colunas; a coluna junta continua sendo o padrão.
+- **99**: QR Code no veículo, que leva ao checklist dele. **119**: ligado por padrão só para empresa nova.
+- **93 e 115** (campos personalizados): com o Edione, com a recomendação de deixar para depois da virada.
+
+Quem corrige: linhas 20 a 75 e 117 a 121, esta sessão; 1 a 19 e 90 a 116, a sessão Fluxos; 76 a 89, a sessão Orçamentos.
+
+### Lote F1 (linhas 20 a 24, 27, 28, 32 a 35, 53, 64 a 69, 71 e 73 a 75)
+
+- **Lista de OS**: abre com todas; Número, Tipo de OS, Cliente, Localização e Status primeiro; a tabela rola para o lado em
+  vez de sumir com colunas; Tipo e Localização ordenam; só o Número fica travado; setinha ao lado da caixa do cabeçalho.
+- **Filtros**: Tipo de OS com busca e várias escolhas; sem marcador cadastrado, o filtro não aparece; com um período
+  escolhido, o aviso de que as pendentes de outra data não aparecem.
+- **Atividades**: busca geral (cliente, técnico, título, número); Situação e Colaborador à vista, também no celular.
+- **Editar atividade**: cartão do responsável com Trocar, outros colaboradores em lista, competência só quando trava o
+  salvar, cor por situação, "Ajuste se necessário" só no horário que foge do previsto e Salvar fixo no rodapé.
+- **Anexos da OS**: vídeo e imagem até 50 MB, documento até 10 MB, em partes, com barra de progresso e "Tentar de novo".
+  Sem o armazenamento de arquivos ligado, só até 4 MB, com aviso.
+
 ## Falta print
 
 O que ainda não apareceu em nenhum print do Field. A comparação dessas telas usa só o padrão geral e fica para a volta

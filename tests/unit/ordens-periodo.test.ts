@@ -19,10 +19,12 @@ const faixaDe = (where: any) => {
 };
 
 describe("período da lista de OS", () => {
-  it("sem nada na URL: o MÊS ATUAL (o padrão pedido pelo Zé); 'todos' explícito: nenhuma condição de data", () => {
-    const p = periodoOrdens({}, AGORA);
+  it("sem nada na URL: TODAS, como no Field (linha 20, decisão do Edione); com o mês no endereço, só ele", () => {
+    expect(periodoOrdens({}, AGORA).tipo).toBe("todos");
+    expect(whereOrdens("e1", {}, AGORA).AND).toBeUndefined();
+    const p = periodoOrdens({ mes: "2026-11" }, AGORA);
     expect([p.tipo, p.mes]).toEqual(["mes", "2026-11"]);
-    expect(faixaDe(whereOrdens("e1", {}, AGORA))!.agenda).toEqual({ gte: new Date("2026-11-01T03:00:00.000Z"), lt: new Date("2026-12-01T03:00:00.000Z") });
+    expect(faixaDe(whereOrdens("e1", { mes: "2026-11" }, AGORA))!.agenda).toEqual({ gte: new Date("2026-11-01T03:00:00.000Z"), lt: new Date("2026-12-01T03:00:00.000Z") });
     expect(periodoOrdens({ periodo: "todos" }, AGORA).tipo).toBe("todos");
     expect(whereOrdens("e1", { periodo: "todos" }, AGORA).AND).toBeUndefined();
   });

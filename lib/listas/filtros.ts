@@ -64,8 +64,8 @@ export const numeroDaUrl = (valor: string | undefined) => {
 export const mostrarCancelados = (sp: SP) => sp.cancelados === "1" || sp.inativos === "1";
 
 /**
- * O período da lista de OS (seletor da tela): por padrão o MÊS ATUAL (o Zé pediu; antes era todo o período). Links antigos continuam
- * valendo: `?data=AAAA-MM-DD` (navegação por dia) vira "Hoje" navegado; `dataInicio`/`dataFim`
+ * O período da lista de OS (seletor da tela): por padrão TODAS as OS, da mais nova para a mais antiga, como no Field (decisão do
+ * Edione, 23/12; antes era o mês atual). Links antigos continuam valendo: `?data=AAAA-MM-DD` (navegação por dia) vira "Hoje" navegado; `dataInicio`/`dataFim`
  * viram o período personalizado.
  */
 /** Filtro rápido da lista de OS: as que não têm data agendada nenhuma (`?agenda=sem`) */
@@ -84,7 +84,7 @@ export function periodoOrdens(sp: SP, agora = new Date()) {
   const semPeriodo = !sp.periodo && !sp.de && !sp.ate && !sp.mes;
   return lerPeriodo(
     { ...sp, ...(sp.data && semPeriodo ? { periodo: "hoje", ref: sp.data } : {}), de: sp.de ?? sp.dataInicio, ate: sp.ate ?? sp.dataFim },
-    agora, { permitirTodos: true, padrao: "mes" },
+    agora, { permitirTodos: true, padrao: "todos" },
   );
 }
 
@@ -107,7 +107,8 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   if (sp.contratoId) where.contratoId = sp.contratoId;
   // Projetos (O-1, PR B): as OS de uma obra (geradas pelas etapas e ligadas à mão)
   if (sp.projetoId) where.projetoVinculo = { projetoId: sp.projetoId };
-  if (sp.tipoOsId) where.atividades = { some: { tipoOsId: sp.tipoOsId } };
+  // Um ou mais tipos, separados por vírgula: "qualquer um deles", como no Field
+  if (sp.tipoOsId) where.atividades = { some: { tipoOsId: { in: sp.tipoOsId.split(",").filter(Boolean) } } };
   if (sp.numero) where.numero = { contains: sp.numero, mode: "insensitive" };
   // Os filtros da gaveta que vieram do Field: descrição, marcador (etiqueta), data de abertura, estado, localização e CEP
   if (sp.descricao) where.descricao = { contains: sp.descricao, mode: "insensitive" };

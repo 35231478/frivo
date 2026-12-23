@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Camera, ChevronDown, Download, Eye, FileText, ImagePlus, Search, LayoutGrid, Loader2, Paperclip, Pencil, Trash2, Upload, Wrench, AlertTriangle,
+  Camera, ChevronDown, Download, Eye, FileText, ImagePlus, Search, LayoutGrid, Loader2, Paperclip, Pencil, RefreshCw, Trash2, Upload, Video, Wrench, AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -24,8 +24,11 @@ import { Dica } from "@/components/ui/dica";
 import { RecolhidoFrivo } from "@/components/os/ficha/geral-field";
 import { ANEXOS_MAX, cartoesDeAnexos, filtrarAnexos, tituloAnexos, totalDeAnexos, type AceiteComAssinatura, type CartaoAnexo } from "@/lib/os/ficha/anexos-field";
 import { TITULO_APP } from "@/lib/colaborador/app";
+import { MAX_IMAGEM_VIDEO, MSG_IMAGEM_GRANDE, problemaDoAnexo, TEXTO_LIMITES } from "@/lib/os/anexo-tamanho";
+import { enviarAnexoDaOs, novoEnvioDeAnexo, type EnvioDeAnexo } from "@/lib/os/enviar-anexo";
 
 const ACCEPT_DOCUMENTO = ".pdf,.doc,.docx,.xls,.xlsx";
+const ACCEPT_VIDEO = "video/*,.mp4,.m4v,.mov,.3gp,.webm";
 
 function tamanhoLegivel(b: number) {
   if (b < 1024) return `${b} B`;
@@ -71,8 +74,13 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
   const [enviarFoto, setEnviarFoto] = useState<{ referencia: string } | null>(null);
   const [legendaDe, setLegendaDe] = useState<FotoGaleria | null>(null);
   const [lightbox, setLightbox] = useState<{ secao: string; indice: number } | null>(null);
-  const [enviandoDoc, setEnviandoDoc] = useState(false);
+  // O envio do documento ou do vídeo: o andamento em %, e o que parou no meio (para continuar de onde estava)
+  const [porcento, setPorcento] = useState<number | null>(null);
+  const [erroEnvio, setErroEnvio] = useState<string | null>(null);
+  const envio = useRef<EnvioDeAnexo | null>(null);
+  const enviandoDoc = porcento !== null;
   const inputDoc = useRef<HTMLInputElement>(null);
+  const inputVideo = useRef<HTMLInputElement>(null);
 
   // A contagem da aba acompanha o que foi enviado/excluído aqui
   const primeira = useRef(true);
@@ -128,21 +136,51 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
     toast("Anexo excluído.");
   }
 
-  async function enviarDocumento(e: React.ChangeEvent<HTMLInputElement>) {
+  async function mandarAnexo() {
+    const e = envio.current;
+    if (!e || enviandoDoc) return;
+    setErroEnvio(null); setPorcento(0);
+    const r = await enviarAnexoDaOs(osId, e, setPorcento);
+    setPorcento(null);
+    if (!r.ok) { setErroEnvio(r.erro); return; }
+    envio.current = null;
+    setGaleria((g) => ({ ...g, documentos: [r.documento, ...g.documentos.filter((d) => d.id !== r.documento.id)] }));
+    toast(`“${e.arquivo.name}” adicionado.`);
+  }
+  async function escolherAnexo(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    setEnviandoDoc(true);
-    const fd = new FormData();
-    fd.append("arquivo", file);
-    try {
-      const res = await fetch(`/api/ordens/${osId}/anexos`, { method: "POST", body: fd });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(data.erro ?? "Não foi possível enviar o documento.", "erro"); return; }
-      if (data.tipo === "documento") setGaleria((g) => ({ ...g, documentos: [data.documento, ...g.documentos] }));
-      toast(`Documento “${file.name}” adicionado.`);
-    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviandoDoc(false); }
+    envio.current = null;
+    const problema = await problemaDoAnexo(file);
+    if (problema) { setErroEnvio(problema); return; }
+    envio.current = novoEnvioDeAnexo(file);
+    await mandarAnexo();
   }
+  // Os campos de arquivo e o andamento, nos dois desenhos da aba
+  const envioDeAnexo = (
+    <>
+      <input ref={inputDoc} type="file" accept={ACCEPT_DOCUMENTO} onChange={escolherAnexo} className="hidden" aria-label="Arquivo do documento" />
+      <input ref={inputVideo} type="file" accept={ACCEPT_VIDEO} onChange={escolherAnexo} className="hidden" aria-label="Arquivo do vídeo" />
+      {enviandoDoc && (
+        <div role="status" data-envio-anexo>
+          <p className="text-sm text-ink truncate">Enviando {envio.current?.arquivo.name}: {porcento}%</p>
+          <div className="mt-1 h-2 rounded-full bg-surface-page overflow-hidden" role="progressbar" aria-label="Envio do anexo" aria-valuemin={0} aria-valuemax={100} aria-valuenow={porcento ?? 0}>
+            <div className="h-full bg-acento transition-all" style={{ width: `${porcento}%` }} />
+          </div>
+        </div>
+      )}
+      {erroEnvio && !enviandoDoc && (
+        <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2" data-erro-anexo>
+          <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span className="flex-1 min-w-0">{erroEnvio}</span>
+          {envio.current && (
+            <Button variant="secondary" size="sm" onClick={() => void mandarAnexo()} data-tentar-anexo><RefreshCw className="w-4 h-4" aria-hidden="true" /> Tentar de novo</Button>
+          )}
+        </div>
+      )}
+    </>
+  );
 
   const cabecalho = (
     <>
@@ -164,11 +202,13 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
             <Button variant="secondary" onClick={() => inputDoc.current?.click()} loading={enviandoDoc} data-adicionar-documento>
               <Upload className="w-4 h-4" aria-hidden="true" /> Adicionar anexo
             </Button>
-            <input ref={inputDoc} type="file" accept={ACCEPT_DOCUMENTO} onChange={enviarDocumento} className="hidden" aria-label="Arquivo do documento" />
+            <Button variant="secondary" onClick={() => inputVideo.current?.click()} disabled={enviandoDoc} data-adicionar-video>
+              <Video className="w-4 h-4" aria-hidden="true" /> Adicionar vídeo
+            </Button>
           </div>
         )}
       </div>
-
+      {envioDeAnexo}
     </>
   );
   const corpo = (
@@ -201,7 +241,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
           <ul className="divide-y divide-surface-linha rounded-lg border border-surface-border bg-white">
             {galeria.documentos.map((d) => (
               <li key={d.id} className="flex items-center gap-3 px-3 py-2.5" data-documento={d.id}>
-                <FileText className="w-5 h-5 text-ink-subtle shrink-0" aria-hidden="true" />
+                {ehVideo(d.tipo) ? <Video className="w-5 h-5 text-ink-subtle shrink-0" aria-hidden="true" /> : <FileText className="w-5 h-5 text-ink-subtle shrink-0" aria-hidden="true" />}
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-ink truncate">{d.nome}</p>
                   <p className="text-xs text-ink-muted truncate">{[d.legenda, tamanhoLegivel(d.tamanho), quemQuando(d)].filter(Boolean).join(" · ")}</p>
@@ -268,9 +308,8 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou, field = false, 
   if (field) return (
     <div className="space-y-4" data-fotos-anexos data-anexos-field>
       <ListaDeAnexos galeria={galeria} aceite={aceite ?? null} podeEditar={podeEditar} enviandoDoc={enviandoDoc}
-        onFoto={() => setEnviarFoto({ referencia: "" })} onDocumento={() => inputDoc.current?.click()}
+        onFoto={() => setEnviarFoto({ referencia: "" })} onDocumento={() => inputDoc.current?.click()} onVideo={() => inputVideo.current?.click()} envio={envioDeAnexo}
         onAbrirFoto={(f) => { const s = secoes.find((x) => x.fotos.some((y) => y.chave === f.chave)); if (s) setLightbox({ secao: s.chave, indice: s.fotos.findIndex((y) => y.chave === f.chave) }); }} />
-      <input ref={inputDoc} type="file" accept={ACCEPT_DOCUMENTO} onChange={enviarDocumento} className="hidden" aria-label="Arquivo do documento" />
       <RecolhidoFrivo titulo="Fotos por equipamento e documentos" dados="anexos-por-equipamento"
         resumo={`${plural(total, "foto", "fotos")} · ${plural(galeria.documentos.length, "documento", "documentos")} · legenda e relatório do cliente`}>
         {corpo}
@@ -402,6 +441,7 @@ function ModalEnviarFoto({ osId, equipamentos, referenciaInicial, onFechar, onEn
     e.target.value = "";
     if (!f) return;
     if (!f.type.startsWith("image/")) { setErro("Escolha uma imagem (JPG, PNG, WEBP ou HEIC). Anexo vai em “Adicionar anexo”."); return; }
+    if (f.size > MAX_IMAGEM_VIDEO) { setErro(MSG_IMAGEM_GRANDE); return; }
     setLendo(true); setErro("");
     try {
       const { reduzirImagem, FOTO_GALERIA } = await import("@/lib/imagem-cliente");
@@ -554,9 +594,11 @@ function ModalLegenda({ osId, foto, onFechar, onSalva }: { osId: string; foto: F
  * e a legenda, ou documento); a faixa com o limite e os tamanhos; a grade de cartões com a imagem, o título ("Sem
  * título" quando não tem) e a data. O contador não trava.
  */
-function ListaDeAnexos({ galeria, aceite, podeEditar, enviandoDoc, onFoto, onDocumento, onAbrirFoto }: {
+function ListaDeAnexos({ galeria, aceite, podeEditar, enviandoDoc, onFoto, onDocumento, onVideo, onAbrirFoto, envio }: {
   galeria: Galeria; aceite: AceiteComAssinatura | null; podeEditar: boolean; enviandoDoc: boolean;
-  onFoto: () => void; onDocumento: () => void; onAbrirFoto: (f: FotoGaleria) => void;
+  onFoto: () => void; onDocumento: () => void; onVideo: () => void; onAbrirFoto: (f: FotoGaleria) => void;
+  /** O andamento e o erro do envio, no alto da lista */
+  envio: React.ReactNode;
 }) {
   const [busca, setBusca] = useState("");
   const [menu, setMenu] = useState(false);
@@ -582,14 +624,17 @@ function ListaDeAnexos({ galeria, aceite, podeEditar, enviandoDoc, onFoto, onDoc
                   className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-surface-page flex items-center gap-2"><Camera className="w-4 h-4 text-ink-subtle" aria-hidden /> Foto do serviço</button>
                 <button type="button" role="menuitem" onClick={() => { setMenu(false); onDocumento(); }} data-adicionar-documento
                   className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-surface-page flex items-center gap-2"><Upload className="w-4 h-4 text-ink-subtle" aria-hidden /> Documento (PDF, DOC, XLS)</button>
+                <button type="button" role="menuitem" onClick={() => { setMenu(false); onVideo(); }} data-adicionar-video
+                  className="w-full text-left px-3 py-2 text-sm text-ink hover:bg-surface-page flex items-center gap-2"><Video className="w-4 h-4 text-ink-subtle" aria-hidden /> Vídeo</button>
               </div>
             )}
           </div>
         )}
       </div>
       <p className="rounded-lg bg-acento-claro text-acento text-sm px-4 py-3" data-limite-anexos>
-        Até {ANEXOS_MAX} anexos por OS. Fotos até 3 MB (JPG, PNG, WEBP ou HEIC) e documentos até 5 MB (PDF, DOC ou XLS).
+        Até {ANEXOS_MAX} anexos por OS. {TEXTO_LIMITES}
       </p>
+      {envio}
       {visiveis.length === 0 ? (
         <p className="text-sm text-ink-muted rounded-lg border border-dashed border-surface-border px-4 py-6 text-center" data-anexos-vazio>
           {cartoes.length ? "Nenhum anexo com essa busca." : "Nenhum anexo nesta OS. As fotos da execução entram aqui sozinhas."}
@@ -610,7 +655,9 @@ function CartaoDeAnexo({ c, onAbrirFoto }: { c: CartaoAnexo; onAbrirFoto: (f: Fo
         {c.imagem
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={c.imagem} alt="" className={cn("w-full h-full", c.tipo === "assinatura" ? "object-contain p-3" : "object-cover")} loading="lazy" />
-          : <FileText className="w-10 h-10 text-ink-subtle" aria-hidden />}
+          : c.documento && ehVideo(c.documento.tipo)
+            ? <Video className="w-10 h-10 text-ink-subtle" aria-hidden data-cartao-video />
+            : <FileText className="w-10 h-10 text-ink-subtle" aria-hidden />}
       </div>
       <div className="px-3 py-2.5 border-t border-surface-border text-left">
         <p className={cn("text-sm font-semibold truncate", c.titulo ? "text-ink" : "text-ink-subtle")} title={c.titulo || undefined}>{c.titulo || "Sem título"}</p>

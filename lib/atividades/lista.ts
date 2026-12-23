@@ -7,7 +7,8 @@
  *
  * Os parâmetros do endereço (os mesmos da planilha exportada):
  *   hoje=1       só as agendadas para hoje (Brasília) — o "Ver hoje"
- *   numero       o número da OS (ou parte dele)
+ *   busca        a busca do alto: número da OS, cliente, localização, título, tipo de OS ou colaborador
+ *   numero       o número da OS (ou parte dele), dos links antigos
  *   clienteId    o cliente
  *   tecnicoId    o colaborador responsável pela atividade
  *   situacao     AGENDADA, EM_DESLOCAMENTO, EM_ANDAMENTO, CONCLUIDA, CANCELADA
@@ -45,7 +46,7 @@ export const ORDENS_ATIVIDADES = ["identificador", "agendamento", "cliente"] as 
 export type OrdemAtividades = (typeof ORDENS_ATIVIDADES)[number];
 
 /** Os parâmetros que a gaveta Filtros liga (o "Limpar filtros" tira todos) */
-export const PARAMS_FILTROS_ATIVIDADES = ["numero", "clienteId", "tecnicoId", "situacao", "de", "ate", "arquivadas"] as const;
+export const PARAMS_FILTROS_ATIVIDADES = ["busca", "numero", "clienteId", "tecnicoId", "situacao", "de", "ate", "arquivadas"] as const;
 
 export type ParamsAtividades = Partial<Record<string, string | string[] | undefined>>;
 const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() ?? "";
@@ -103,6 +104,24 @@ export function whereAtividades(empresaId: string, sp: ParamsAtividades, agora: 
     const de = diaBR(um(sp.de));
     const ate = diaBR(um(sp.ate));
     if (de || ate) w.dataAgendada = { ...(de && { gte: de }), ...(ate && { lt: new Date(ate.getTime() + MAIS_UM_DIA) }) };
+  }
+  // A busca geral, como no Field: acha pelo número, pelo cliente, pelo local, pelo serviço ou por quem executa
+  const busca = um(sp.busca);
+  if (busca) {
+    const contem = { contains: busca, mode: "insensitive" as const };
+    ands.push({
+      OR: [
+        { titulo: contem },
+        { tipoOs: { nome: contem } },
+        { tecnico: { nome: contem } },
+        { tecnicosEquipe: { some: { tecnico: { nome: contem } } } },
+        { ordemServico: { numero: contem } },
+        { ordemServico: { chamadoNumero: contem } },
+        { ordemServico: { cliente: { nome: contem } } },
+        { ordemServico: { cliente: { nomeFantasia: contem } } },
+        { ordemServico: { unidade: { nome: contem } } },
+      ],
+    });
   }
   if (ands.length) w.AND = ands;
   return w;

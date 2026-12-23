@@ -286,15 +286,20 @@ describe("adicionar foto", () => {
     expect(onMudou).toHaveBeenCalled();
   });
 
-  it("documento: o servidor recusa → toast de erro; aceita → entra em Documentos", async () => {
+  it("documento: o tipo errado nem sai do navegador; o servidor recusa → o motivo e Tentar de novo; aceita → entra em Documentos", async () => {
     await montar();
-    respostas["POST /api/ordens/os1/anexos"] = { status: 400, corpo: { erro: "Tipo de arquivo não permitido." } };
     await anexar($('input[aria-label="Arquivo do documento"]'), new File(["x"], "virus.exe", { type: "application/octet-stream" }));
-    expect(avisos.toast).toHaveBeenCalledWith("Tipo de arquivo não permitido.", "erro");
+    expect(txt($("[data-erro-anexo]"))).toContain("não permitido");
+    expect($("[data-tentar-anexo]")).toBeNull();
+    expect(chamadas.filter((c) => c.metodo === "POST")).toHaveLength(0);
+    respostas["POST /api/ordens/os1/anexos"] = { status: 503, corpo: { erro: "Não foi possível enviar o arquivo. Tente de novo." } };
+    const laudo = new File([Buffer.from("%PDF-1.4 laudo do teste")], "orcamento.pdf", { type: "application/pdf" });
+    await anexar($('input[aria-label="Arquivo do documento"]'), laudo);
+    expect(txt($("[data-erro-anexo]"))).toContain("Não foi possível enviar o arquivo.");
     respostas["POST /api/ordens/os1/anexos"] = { status: 201, corpo: { tipo: "documento", documento: { id: "d2", nome: "orcamento.xlsx", tipo: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", tamanho: 4096, legenda: null, enviadoPor: "Ana Souza", enviadoEm: "2026-10-26T12:00:00.000Z", src: "/doc/d2?inline=1", baixar: "/doc/d2" } } };
-    await anexar($('input[aria-label="Arquivo do documento"]'), new File(["x"], "orcamento.xlsx"));
+    await clicar($("[data-tentar-anexo]"));
     expect($$("[data-documento]").map((d) => d.getAttribute("data-documento"))).toEqual(["d2", "d1"]);
-    expect(avisos.toast).toHaveBeenCalledWith("Documento “orcamento.xlsx” adicionado.");
+    expect(avisos.toast).toHaveBeenCalledWith("“orcamento.pdf” adicionado.");
   });
 });
 

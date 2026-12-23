@@ -21,7 +21,7 @@ import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/componen
 import { BarraDaLista, BotaoFiltros, FiltrosAplicados, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
 import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
 import { LoteAtividades } from "@/components/atividades/lote-atividades";
-import { CheckboxSelecao, CheckboxSelecaoPagina, SelecaoLinhasProvider } from "@/components/listagem/selecao-linhas";
+import { CheckboxSelecao, CheckboxSelecaoPaginaComMenu, SelecaoLinhasProvider } from "@/components/listagem/selecao-linhas";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 import {
   PARAMS_FILTROS_ATIVIDADES, ROTULO_SITUACAO_ATIVIDADE, SITUACOES_ATIVIDADE, textoAgendamento,
@@ -54,12 +54,13 @@ const etiquetaPeriodo = (de: string, ate: string) =>
   de && ate ? `Agendada de ${dataCurta(de)} a ${dataCurta(ate)}` : de ? `Agendada a partir de ${dataCurta(de)}` : `Agendada até ${dataCurta(ate)}`;
 
 /**
- * A busca do cabeçalho: o número da OS (o mesmo parâmetro `numero` de antes, que era o filtro Identificador). Digitar
- * espera um instante e vai para a URL; com o campo em foco, a URL não sobrescreve o que está sendo digitado.
+ * A busca do cabeçalho, geral como no Field: número da OS, cliente, localização, serviço ou colaborador. Digitar espera um
+ * instante e vai para a URL; com o campo em foco, a URL não sobrescreve o que está sendo digitado. O `numero` dos links
+ * antigos aparece no campo e, ao digitar, dá lugar à busca.
  */
-function BuscaNumero({ navegar }: { navegar: (m: Record<string, string | null>) => void }) {
+function BuscaAtividades({ navegar }: { navegar: (m: Record<string, string | null>) => void }) {
   const sp = useSearchParams();
-  const naUrl = sp.get("numero") ?? "";
+  const naUrl = sp.get("busca") || sp.get("numero") || "";
   const [valor, setValor] = useState(naUrl);
   useEffect(() => {
     if (document.activeElement?.closest("[data-busca-lista]")) return;
@@ -67,11 +68,11 @@ function BuscaNumero({ navegar }: { navegar: (m: Record<string, string | null>) 
   }, [naUrl]);
   useEffect(() => {
     if (valor.trim() === naUrl) return;
-    const t = setTimeout(() => navegar({ numero: valor.trim() || null }), DEBOUNCE_BUSCA_MS);
+    const t = setTimeout(() => navegar({ busca: valor.trim() || null, numero: null }), DEBOUNCE_BUSCA_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [valor]);
-  return <CampoBusca valor={valor} onChange={setValor} placeholder="Pesquisar pelo número da OS" rotulo="Pesquisar pelo número da OS" />;
+  return <CampoBusca valor={valor} onChange={setValor} placeholder="Pesquisar atividades" rotulo="Pesquisar atividades" />;
 }
 
 /** "Ver hoje" na faixa da tabela: liga só as atividades agendadas para hoje (o mesmo `hoje=1` de antes) */
@@ -162,8 +163,8 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
   const atrasadas = get("atrasadas") === "1";
   const passouHorario = get("passouHorario") === "1";
   const ligados = PARAMS_FILTROS_ATIVIDADES.some((k) => get(k) !== "") || hoje || atrasadas || passouHorario;
-  // "Limpar filtros" tira tudo, menos a busca (o número da OS fica no campo)
-  const limparFiltros = () => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES.filter((k) => k !== "numero"), "hoje", "atrasadas", "passouHorario"].map((k) => [k, null])));
+  // "Limpar filtros" tira tudo, menos a busca (o texto fica no campo)
+  const limparFiltros = () => setParams(Object.fromEntries([...PARAMS_FILTROS_ATIVIDADES.filter((k) => k !== "numero" && k !== "busca"), "hoje", "atrasadas", "passouHorario"].map((k) => [k, null])));
   const etiquetasExtras: EtiquetaFiltro[] = [
     ...(hoje ? [{ id: "hoje", texto: "Agendadas hoje", remover: () => setParams({ hoje: null }) }] : []),
     ...(atrasadas ? [{ id: "atrasadas", texto: "Atrasadas", remover: () => setParams({ atrasadas: null }) }] : []),
@@ -206,7 +207,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
       {comLote && <LoteAtividades linhas={atividades} colaboradores={opcoes.colaboradores} tecnicoDoFiltro={get("tecnicoId")} />}
       <CabecalhoLista
         titulo="Atividades" ajuda={<Dica texto={AJUDA} rotulo="Atividades" lado="direita" />} total={total} carregando={pendente}
-        busca={<BuscaNumero navegar={(m) => setParams(m)} />}
+        busca={<BuscaAtividades navegar={(m) => setParams(m)} />}
         filtros={<>{botaoOtimizador}<BotaoFiltros tela="atividades" filtros={filtros} navegar={(m) => setParams(m)} paramsExtras={["hoje", "atrasadas", "passouHorario"]} /></>}
         maisAcoes={<MaisAcoes acoes={acoes} />}
         novo={pode("ordens", "criar") ? <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-nova-os-atividades": "" }} /> : null}
@@ -254,24 +255,33 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
                           {editar(a, "shrink-0")}
                         </div>
                       </div>
-                      <p className="text-xs text-ink-muted mt-2 tabular-nums">{textoAgendamento(a.agendada, a.semHorario, formatar)}</p>
+                      <div className="flex items-center gap-2 flex-wrap mt-2">
+                        <Situacao a={a} />
+                        <p className="text-xs text-ink-muted tabular-nums">{textoAgendamento(a.agendada, a.semHorario, formatar)}</p>
+                      </div>
+                      <div className="flex items-center gap-2 mt-2 min-w-0 text-xs text-ink-muted" data-colaborador-cartao>
+                        {a.colaborador
+                          ? <><AvatarStack tecnicos={[{ id: a.id, nome: a.colaborador, avatar: a.colaboradorAvatar }]} size={24} /><span className="truncate">{a.colaborador}</span></>
+                          : "Sem técnico"}
+                      </div>
                     </div>
                   ))}
                 </div>
               }
               colunas={[
-                ...(comLote ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
+                ...(comLote ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 56, cabecalho: <CheckboxSelecaoPaginaComMenu />, classe: "pl-3" }] : []),
                 { id: "identificador", titulo: "Identificador", largura: 150, ordenar: "identificador", obrigatoria: true },
                 { id: "agendamento", titulo: "Data do agendamento", largura: 190, ordenar: "agendamento" },
                 { id: "cliente", titulo: "Cliente", ordenar: "cliente", obrigatoria: true, classe: "truncate" },
-                { id: "localizacao", titulo: "Localização", largura: 220, classe: "truncate" },
-                // Só o Frivo: escondidas por padrão (o Field mostra as quatro acima); ligam em "Colunas"
+                { id: "localizacao", titulo: "Localização", largura: 190, classe: "truncate" },
+                // Quem distribui o dia precisa ver em que pé está e com quem: à vista (no Field, na rolagem para o lado)
+                { id: "situacao", titulo: "Situação", largura: 140 },
+                { id: "colaborador", titulo: "Colaborador", largura: 190, classe: "truncate" },
+                // Escondidas por padrão; ligam em "Colunas"
                 { id: "atividade", titulo: "Atividade", largura: 220, oculta: true, classe: "truncate" },
                 { id: "tipo", titulo: "Tipo de OS", largura: 160, oculta: true, classe: "truncate" },
-                { id: "situacao", titulo: "Situação", largura: 150, oculta: true },
-                { id: "colaborador", titulo: "Colaborador", largura: 180, oculta: true, classe: "truncate" },
                 { id: "endereco", titulo: "Endereço", largura: 260, oculta: true, classe: "truncate" },
-                { id: "editar", titulo: pode("ordens", "editar") ? "Editar" : "Abrir", fixa: true, largura: 76, alinhar: "direita", classe: "py-0.5" },
+                { id: "editar", titulo: pode("ordens", "editar") ? "Editar" : "Abrir", fixa: true, grudada: true, largura: 76, alinhar: "direita", classe: "py-0.5" },
               ]}
               linhas={atividades.map((a) => ({
                 id: a.id,

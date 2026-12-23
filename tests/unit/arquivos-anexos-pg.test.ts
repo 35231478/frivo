@@ -49,6 +49,15 @@ async function enviar(arquivo: { bytes: Uint8Array; nome: string; tipo: string }
   const res = await POST(new NextRequest("http://localhost/api/ordens/osA/anexos", { method: "POST", body: fd }), { params: Promise.resolve({ id: "osA" }) });
   return { status: res.status, json: await res.json() };
 }
+/** Linha 53: uma parte do vídeo ou do documento grande */
+async function enviarParte(bytes: Uint8Array, q: { envio?: string; parte: number; partes: number; nome: string }, osId = "osA") {
+  const { POST } = await import("@/app/api/ordens/[id]/anexos/partes/route");
+  const url = `http://localhost/api/ordens/${osId}/anexos/partes?${new URLSearchParams({ envio: q.envio ?? "envio-de-teste-0001", parte: String(q.parte), partes: String(q.partes), nome: q.nome })}`;
+  const res = await POST(new NextRequest(url, { method: "POST", body: Buffer.from(bytes) }), { params: Promise.resolve({ id: osId }) });
+  return { status: res.status, json: await res.json() };
+}
+const PARTE = 3 * 1024 * 1024;
+const videoDe = (n: number) => { const b = new Uint8Array(n); b.set([0, 0, 0, 24, ...Buffer.from("ftypisom")]); b[n - 1] = 7; return b; };
 const idDe = (r: { json: any }) => (r.json.foto ?? r.json.documento).id as string;
 
 async function baixar(anexoId: string, inline = false, osId = "osA") {
@@ -76,7 +85,7 @@ describe.skipIf(!URL_PG)("Arquivos fora do banco — anexos da OS (PostgreSQL re
     process.env.DATABASE_URL = url;
     (globalThis as any).prisma = undefined;
     ({ prisma } = await import("@/lib/prisma"));
-    await Promise.all(["ordens/[id]/anexos", "ordens/[id]/anexos/[anexoId]", "tecnico/sync"].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
+    await Promise.all(["ordens/[id]/anexos", "ordens/[id]/anexos/partes", "ordens/[id]/anexos/[anexoId]", "tecnico/sync"].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
 
     await prisma.empresa.createMany({ data: [
       { id: "e1", nome: "Clima Total", cnpj: "12.345.678/0001-90", email: "e@x.com" },
@@ -318,5 +327,41 @@ describe.skipIf(!URL_PG)("Arquivos fora do banco — anexos da OS (PostgreSQL re
     expect(await prisma.osAnexo.findUnique({ where: { id } })).toBeNull();
     expect(m.arquivos.has(chave)).toBe(true);
     expect(m.apagadas).toEqual([]);
+  });
+
+  it("linha 53: vídeo em partes: monta, confere pelo conteúdo, entra nos anexos e no histórico; repetir não duplica e as partes somem", async () => {
+    ligar(); comoEscritorio();
+    const v = videoDe(PARTE + 500);
+    const q = { envio: "video-de-teste-00001", partes: 2, nome: "vazamento.mp4" };
+    expect((await enviarParte(v.slice(0, PARTE), { ...q, parte: 0 })).json).toEqual({ recebida: 0 });
+    const fim = await enviarParte(v.slice(PARTE), { ...q, parte: 1 });
+    expect(fim.status).toBe(201);
+    expect(fim.json.documento).toMatchObject({ nome: "vazamento.mp4", tipo: "video/mp4", tamanho: v.length, enviadoPor: "Ana Souza" });
+    const a = await prisma.osAnexo.findUnique({ where: { id: fim.json.documento.id } });
+    expect([a.conteudo, a.sha256, a.chaveArquivo.startsWith("e1/os-anexo/")]).toEqual(["", sha256Hex(v), true]);
+    const repetido = await enviarParte(v.slice(PARTE), { ...q, parte: 1 });
+    expect([repetido.status, repetido.json.documento.id, repetido.json.repetido]).toEqual([200, a.id, true]);
+    expect(await prisma.osHistorico.count({ where: { ordemServicoId: "osA", acao: "Vídeo adicionado" } })).toBe(1);
+    expect((await baixar(a.id, true)).status).toBe(302); // o vídeo toca pelo endereço assinado
+    // sobrou só o arquivo montado
+    expect([...mem.arquivos.keys()].filter((k) => k.startsWith("e1/"))).toEqual([a.chaveArquivo]);
+  });
+
+  it("linha 53: recusa a foto, o documento acima de 10 MB, a outra empresa e quem não edita; sem armazenamento, avisa", async () => {
+    ligar(); comoEscritorio();
+    expect((await enviarParte(PNG, { parte: 0, partes: 1, nome: "foto.png" })).status).toBe(400);
+    const cheia = new Uint8Array(PARTE); cheia.set(PDF_BYTES);
+    expect((await enviarParte(cheia, { parte: 0, partes: 5, nome: "laudo.pdf" })).status).toBe(413);
+    expect((await enviarParte(videoDe(100), { parte: 0, partes: 18, nome: "v.mp4" })).status).toBe(413);
+    expect((await enviarParte(videoDe(PARTE + 1), { parte: 0, partes: 2, nome: "v.mp4" })).status).toBe(413);
+    expect((await enviarParte(videoDe(100), { parte: 0, partes: 1, nome: "v.mp4", envio: "curto" })).status).toBe(400);
+    // faltou a primeira parte: pede para recomeçar
+    expect((await enviarParte(videoDe(100), { envio: "sem-a-primeira-parte", parte: 1, partes: 2, nome: "v.mp4" })).json.recomecar).toBe(true);
+    comoEscritorio("uE2", "e2");
+    expect((await enviarParte(videoDe(100), { parte: 0, partes: 1, nome: "v.mp4" })).status).toBe(404);
+    comoEscritorio(); sessao.atual.user.permissoes = { ...permissoesTotais(), ordens: { visualizar: true } };
+    expect((await enviarParte(videoDe(100), { parte: 0, partes: 1, nome: "v.mp4" })).status).toBe(403);
+    comoEscritorio(); definirArmazenamento(null);
+    expect((await enviarParte(videoDe(100), { parte: 0, partes: 1, nome: "v.mp4" })).status).toBe(409);
   });
 });

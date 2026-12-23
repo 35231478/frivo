@@ -59,7 +59,7 @@ describe("lista de OS: barra enxuta", () => {
     expect($("table[data-tabela-planilha]")).not.toBeNull();
     expect(txt($('th[aria-sort="descending"]'))).toContain("Abertura");
     // Status logo depois do cliente (o estágio é o que se olha primeiro); Prazo não ordena e fica escondida por padrão
-    expect($$("[data-ordenar]").map((b) => b.getAttribute("data-ordenar"))).toEqual(["numero", "cliente", "status", "criadoEm", "previsaoConclusao", "prioridade"]);
+    expect($$("[data-ordenar]").map((b) => b.getAttribute("data-ordenar"))).toEqual(["numero", "tipo", "cliente", "localizacao", "status", "criadoEm", "previsaoConclusao", "prioridade"]);
     await clicar($('[data-ordenar="numero"]'));
     expect(ultimaUrl()).toBe("/ordens?sort=numero&dir=desc");
     const numero = $('tr[data-linha="os1"] td[data-celula="numero"] a')!;
@@ -211,8 +211,11 @@ describe("lista de OS: barra enxuta", () => {
     expect(ultimaUrl()).toBe("/ordens?");
   });
 
-  it("por padrão o mês atual (setas ligadas); T vai para hoje; ← › andam o dia; a barra tem a busca e 'Mais filtros' fechado", async () => {
-    await montar();
+  it("por padrão todas (linha 20, como no Field); com o mês, as setas ligadas; T vai para hoje; ← › andam o dia; a barra tem a busca e 'Mais filtros' fechado", async () => {
+    await montar("", [OS1]);
+    expect(txt($("[data-mes-rotulo]"))).toBe("Todo o período");
+    expect(txt($('th[aria-sort="descending"]'))).toContain("Abertura"); // da mais nova para a mais antiga
+    await montar("mes=2026-11");
     expect(txt($("[data-mes-rotulo]"))).toBe("Novembro de 2026");
     expect($<HTMLButtonElement>("[data-mes-anterior]")!.disabled).toBe(false);
     // a busca compacta no cabeçalho da lista; o período na faixa de cima da tabela

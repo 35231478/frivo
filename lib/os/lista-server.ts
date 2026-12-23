@@ -32,6 +32,7 @@ import { atrasoJustificado, prazoEfetivo, rotuloMotivoAtraso, situacaoPrazoExecu
 import { textoPrazo } from "@/lib/os/prazos";
 import { enderecoEmLinha } from "@/lib/tecnico/cartao";
 import { resumoStatus } from "@/lib/os/status";
+import { compararPorTipo, tiposDaOs } from "@/lib/os/ordem-por-tipo";
 import { pedidoDasOs, resumoOsAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { fotosDasEquipes } from "@/lib/equipes/foto";
@@ -46,15 +47,24 @@ export type SPOrdens = Record<string, string | undefined>;
 export const SORT_ORDENS: Record<string, (dir: "asc" | "desc") => Prisma.OrdemServicoOrderByWithRelationInput> = {
   numero: (dir) => ({ numero: dir }),
   cliente: (dir) => ({ cliente: { nome: dir } }),
+  localizacao: (dir) => ({ unidade: { nome: dir } }),
   criadoEm: (dir) => ({ criadoEm: dir }),
   previsaoConclusao: (dir) => ({ previsaoConclusao: dir }),
   status: (dir) => ({ status: dir }),
   prioridade: (dir) => ({ prioridade: dir }),
 };
 
+/** A ordenação pela coluna Tipo de OS não sai do banco (lib/os/ordem-por-tipo): os ids, já na ordem, de todas as OS do filtro */
+export const SORT_TIPO = "tipo";
+async function idsNaOrdemDoTipo(where: Prisma.OrdemServicoWhereInput, dir: "asc" | "desc"): Promise<string[]> {
+  const todas = await prisma.ordemServico.findMany({ where, select: { id: true, criadoEm: true, atividades: { select: { tipoOs: { select: { nome: true } } } } } });
+  return todas.map((o) => ({ id: o.id, criadoEm: o.criadoEm, tipos: tiposDaOs(o.atividades.map((a) => a.tipoOs?.nome)) })).sort(compararPorTipo(dir)).map((o) => o.id);
+}
+
 const porId = <T extends { id: string }>(xs: T[]) => new Map(xs.map((x) => [x.id, x]));
 
 export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Date = new Date(), quem?: QuemVe) {
+  const porTipo = sp.sort === SORT_TIPO;
   const sort = sp.sort && SORT_ORDENS[sp.sort] ? sp.sort : "criadoEm";
   const dir: "asc" | "desc" = sp.dir === "asc" ? "asc" : "desc";
   const where = await whereOrdensDaLista(empresaId, sp, agora, quem);
@@ -62,7 +72,13 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
   const { pagina: pedida, porPagina } = lerPaginacao(sp, TAMANHO_OPERACIONAL);
   // `id` no fim: desempate estável (a paginação não repete nem pula OS)
   const orderBy = [SORT_ORDENS[sort](dir), { id: "asc" as const }];
-  const daPagina = (p: number) => prisma.ordemServico.findMany({ where, orderBy, ...janela(p, porPagina) });
+  const daPagina = async (p: number) => {
+    if (!porTipo) return prisma.ordemServico.findMany({ where, orderBy, ...janela(p, porPagina) });
+    const { skip, take } = janela(p, porPagina);
+    const ids = (await idsNaOrdemDoTipo(where, dir)).slice(skip, skip + take);
+    const osDaPagina = porId(await prisma.ordemServico.findMany({ where: { id: { in: ids }, empresaId } }));
+    return ids.map((id) => osDaPagina.get(id)).filter((o): o is NonNullable<typeof o> => !!o);
+  };
 
   // 1ª onda: a contagem e a página pedida juntas (não esperam uma pela outra), e as opções dos filtros
   const [total, paginaPedida, clientes, usuarios, tiposOs, contratos, resumoPedido, semAgendamento, materialConferir, orcamentoAFazer, materiaisAConferir, osAFaturar, [ufsDaEmpresa, marcadoresAtivos, projetosAtivos]] = await Promise.all([
@@ -212,8 +228,8 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
       vendedor: (vendedorDa(o) && vendedores.get(vendedorDa(o)!)?.nome) || null,
       atividades: ats.length,
       tecnicos: tecnicosOs.map((t) => ({ id: t.id, nome: t.nome, avatar: fotos.get(t.id) ?? null })),
-      // Os tipos das atividades (sem repetir, na ordem das atividades) e as equipes cadastradas que atendem a OS
-      tipos: [...new Set(ats.map((a) => (a.tipoOsId && tipoOs.get(a.tipoOsId)?.nome) || null).filter((x): x is string => !!x))],
+      // Os tipos das atividades (sem repetir, em ordem alfabética: é por esse texto que a coluna ordena) e as equipes cadastradas que atendem a OS
+      tipos: tiposDaOs(ats.map((a) => a.tipoOsId && tipoOs.get(a.tipoOsId)?.nome)),
       equipes: [...new Set(ats.flatMap((a) => [...(equipesDa.get(a.id) ?? []), ...(a.equipeId ? [a.equipeId] : [])]))]
         .map((id) => equipeCadastrada.get(id)).filter((e): e is NonNullable<typeof e> => !!e),
       status: o.status,
