@@ -189,8 +189,11 @@ export interface Acoes {
   pdf: boolean;
   xml: boolean;
   reconsultar: boolean;
-  /** Cancelar: só para autorizada; o cancelamento pelo PlugNotas ainda não existe (fica desabilitado, "em breve") */
-  cancelar: "em-breve" | null;
+  /**
+   * Cancelar (lib/nfse/cancelamento): a nota autorizada sem pedido em andamento abre o "Cancelar nota fiscal"; com o
+   * pedido em andamento, a mesma janela mostra a situação. A permissão própria (Cancelar NFS-e) a tela confere
+   */
+  cancelar: boolean;
   /** Rejeitada/interrompida: abre a emissão da medição (onde a tela mostra o que corrigir) */
   reemitir: string | null;
   /**
@@ -230,7 +233,7 @@ export function acoesDaNota(n: NotaAcoes & { origem?: string }): Acoes {
     pdf: comArquivo && n.temPdf,
     xml: comArquivo && n.temXml,
     reconsultar: aguardandoResposta(n.status),
-    cancelar: autorizada ? "em-breve" : null,
+    cancelar: autorizada,
     reemitir: falhou && n.medicaoId ? hrefEmissao(n.medicaoId) : null,
     excluir: falhou,
     emitir: aberta && n.medicaoId ? hrefEmissao(n.medicaoId) : null,
@@ -243,7 +246,7 @@ export function acoesDaNota(n: NotaAcoes & { origem?: string }): Acoes {
  * Cancelar, Excluir) e a origem (a OS e a medição, que esse perfil não abre)
  */
 export function acoesDeLeitura(a: Acoes): Acoes {
-  return { ...a, origem: null, contrato: null, reconsultar: false, cancelar: null, reemitir: null, excluir: false, emitir: null, descartarRascunho: false };
+  return { ...a, origem: null, contrato: null, reconsultar: false, cancelar: false, reemitir: null, excluir: false, emitir: null, descartarRascunho: false };
 }
 
 /** Por que o PDF/XML não está disponível (dica do botão desabilitado) */

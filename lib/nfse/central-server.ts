@@ -18,7 +18,7 @@ import { rotuloMedicao } from "@/lib/faturamento/fatura";
 const SELECT_LINHA = {
   id: true, status: true, numero: true, autorizadaEm: true, criadoEm: true, tomadorNome: true, tomadorCpfCnpj: true,
   origem: true, medicaoId: true, ordemServicoId: true, valorServicos: true, ambiente: true, motivo: true,
-  plugnotasId: true, pdfUrl: true, xmlUrl: true, rpsNumero: true, rpsSerie: true,
+  plugnotasId: true, pdfUrl: true, xmlUrl: true, rpsNumero: true, rpsSerie: true, cancelamentoStatus: true,
   medicao: { select: { numero: true, avulsa: true, contratoId: true } },
   ordemServico: { select: { numero: true } },
 } as const;
@@ -75,6 +75,8 @@ function paraTela(n: Linha) {
     temPdf: !!n.plugnotasId && !!n.pdfUrl, temXml: !!n.plugnotasId && !!n.xmlUrl,
     /** Só na linha em aberto: a descrição da nota já foi guardada como rascunho */
     temRascunho: false,
+    /** O pedido de cancelamento (lib/nfse/cancelamento): "Cancelamento em análise" etc. abaixo da situação */
+    cancelamentoStatus: n.cancelamentoStatus,
   };
 }
 export type NotaLinha = ReturnType<typeof paraTela>;
@@ -94,7 +96,7 @@ function abertaParaTela(m: Awaited<ReturnType<typeof buscarAbertas>>[number]): N
     tomadorNome: m.cliente.nomeFantasia ?? m.cliente.nome, tomadorCpfCnpj: m.cliente.cpfCnpj ?? "", origem: "MEDICAO",
     medicaoId: m.id, medicaoNumero: m.numero, medicaoRotulo: rotuloMedicao(m), contratoId: m.contratoId,
     ordemServicoId: null, osNumero: null, valorServicos: Number(m.valorLiquido), ambiente: "", motivo: null,
-    temPdf: false, temXml: false, temRascunho: !!m.nfseRascunho,
+    temPdf: false, temXml: false, temRascunho: !!m.nfseRascunho, cancelamentoStatus: null,
   };
 }
 
@@ -194,7 +196,7 @@ export async function detalheNota(empresaId: string, id: string, agora = new Dat
     where: { id, empresaId },
     include: {
       itens: { select: { descricao: true, quantidade: true, valorTotal: true, valorDesconto: true } },
-      eventos: { orderBy: { criadoEm: "desc" }, take: 100, select: { tipo: true, status: true, mensagem: true, criadoEm: true, usuario: { select: { nome: true } } } },
+      eventos: { orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { tipo: true, status: true, mensagem: true, criadoEm: true, usuario: { select: { nome: true } } } },
       emitidaPor: { select: { nome: true } },
       medicao: { select: { id: true, numero: true, avulsa: true, contratoId: true } },
       ordemServico: { select: { id: true, numero: true } },

@@ -199,7 +199,7 @@ describe("o contrato novo pela sugestão", () => {
     expect($("[data-local-pendente]")).toBeNull();
     expect($<HTMLTextAreaElement>("[data-descricao-servicos]")!.value).toBe("Manutenção dos equipamentos da obra OBR-7");
     expect(pedidos.filter((p) => p.metodo === "POST")).toEqual([]);
-    await digitar($('input[aria-label="Início da vigência"]'), "01/04/2027");
+    await digitar($('input[aria-label="Data de início"]'), "01/04/2027");
     await clicar(botao("Salvar"));
     const post = pedidos.find((p) => p.metodo === "POST" && p.url === "/api/contratos")!;
     expect(post.corpo).toMatchObject({ clienteId: "c1", unidadeIds: ["u1"], descricaoServicos: "Manutenção dos equipamentos da obra OBR-7", tipo: "MANUTENCAO_PREVENTIVA" });

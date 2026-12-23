@@ -146,8 +146,10 @@ async function main() {
 
     // 5) Módulo desligado: menu, rota, API, painel, busca e avisos
     // um registro de cada (para a busca ter o que achar e o painel o que mostrar)
-    const cli = await chamar(adm, "POST", "/api/clientes", { nome: "Robô Busca Cliente", cpfCnpj: cnpjValido(55_444_333), unidades: [{ nome: "Matriz Robô Busca" }] });
+    const cli = await chamar(adm, "POST", "/api/clientes", { tipoPessoa: "JURIDICA", nome: "Robô Busca Cliente", cpfCnpj: cnpjValido(55_444_333), unidades: [{ nome: "Matriz Robô Busca" }] });
     const clienteId = cli.json?.id;
+    // sem o cliente, a busca com o módulo desligado não teria o que achar e passaria sem conferir nada
+    if (!clienteId) falha("cadastro", "um registro de cada para a busca", `POST /api/clientes → ${cli.status}: ${cli.corpo.slice(0, 160)}`);
     if (clienteId) {
       await chamar(adm, "POST", "/api/orcamentos", { clienteId, servicos: [{ descricao: "Robô Busca serviço", quantidade: 1, valorUnitario: 10 }] });
       await chamar(adm, "POST", "/api/contratos", { clienteId, numero: "CT-ROBO-BUSCA", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: new Date().toISOString().slice(0, 10), itens: [{ descricao: "Robô Busca contrato", quantidade: 1, valorUnitario: 10 }] });
