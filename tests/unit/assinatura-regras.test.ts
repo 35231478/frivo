@@ -222,6 +222,16 @@ describe("a assinatura cancelada", () => {
   });
 });
 
+describe("a recusa de gravar no middleware", () => {
+  it("cancelada diz \"Assinatura cancelada\"; em atraso, \"Assinatura pendente\"", async () => {
+    const { mensagemDoBloqueio, decisaoAssinatura } = await import("@/lib/assinatura/bloqueio");
+    expect(decisaoAssinatura("/api/clientes", "POST", { assinaturaBloqueada: true, assinaturaCancelada: true })).toMatchObject({ tipo: "grava" });
+    expect(mensagemDoBloqueio({ assinaturaBloqueada: true, assinaturaCancelada: true })).toMatch(/^Assinatura cancelada:/);
+    expect(mensagemDoBloqueio({ assinaturaBloqueada: true })).toMatch(/^Assinatura pendente:/);
+    expect(mensagemDoBloqueio(null)).toMatch(/^Assinatura pendente:/);
+  });
+});
+
 describe("a marca de somente leitura nas permissões da sessão", () => {
   it("nem o administrador grava; ver continua; sem a marca, nada muda", async () => {
     const { pode, comMarcaSomenteLeitura, temMarcaSomenteLeitura } = await import("@/lib/permissoes");

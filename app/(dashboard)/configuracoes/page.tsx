@@ -35,7 +35,7 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
     return null;
   };
   const moduloLigado = (i: (typeof ITENS_CONFIGURACOES)[number]) => moduloQueFecha(i) === null;
-  // Plano e assinatura: só com a cobrança ligada e para a empresa que o Frivo ligou (lib/assinatura/ligada)
+  // Plano e faturamento: só com a cobrança ligada e para a empresa que o Frivo ligou (lib/assinatura/ligada)
   const assinaturaAparece = empresaId ? await assinaturaDaEmpresaAparece(empresaId).catch(() => false) : false;
   const visiveis = ITENS_CONFIGURACOES
     .filter((i) => podeVerItemConfig(i, permissoes, role) && moduloLigado(i) && (i.id !== "assinatura" || assinaturaAparece))
