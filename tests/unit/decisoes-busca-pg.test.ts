@@ -167,8 +167,8 @@ describe.skipIf(!URL_PG)("D1 — busca do topo (PostgreSQL real)", () => {
     logar("uTec");
     expect(await sugestoes("ordens", "polar")).toEqual(["osTec"]);
     expect(await sugestoes("orcamentos", "polar")).toEqual(["oTec"]);
-    logar("uGestor"); // a lista de OS continua no mês corrente: a OS velha fica fora da sugestão da lista
-    expect(await sugestoes("ordens", "polar")).toEqual(["osGestor", "osTec"]);
+    logar("uGestor"); // a busca da lista de OS olha todas, sem o recorte de três meses (23/12): a sugestão também acha a OS velha
+    expect(await sugestoes("ordens", "polar")).toEqual(["osGestor", "osTec", "osVelha"]);
   });
 
   it("módulo desligado para a empresa: o grupo some, até para o administrador; religado, volta", async () => {
