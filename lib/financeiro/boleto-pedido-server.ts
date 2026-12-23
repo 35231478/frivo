@@ -23,7 +23,7 @@ import type { Encargos } from "@/lib/financeiro/boleto-encargos";
 import { motivoSemBoleto } from "@/lib/financeiro/boleto-motivo";
 import {
   CHAMADAS_POR_EMISSAO, CHAMADAS_POR_MINUTO, depoisDaBuscaVazia, doPedido, emDuvida, EMISSOES_POR_VEZ, FalhaDoBanco, mesmoPedido, PEDIDOS_DA_ROTINA, POSSE_MS,
-  passadaDaRotina, PRAZO_AVISO_MS, proximaProcura, proximaTentativa, quando, TEXTO_PEDIDO, textoContaFechada, textoDois, textoRespostaDoBanco, textoValorDiferente,
+  passadaDaRotina, pedidoConfirmadoNoAmbiente, PRAZO_AVISO_MS, proximaProcura, proximaTentativa, quando, TEXTO_PEDIDO, textoContaFechada, textoDois, textoRespostaDoBanco, textoValorDiferente,
   type CobrancaAchada, type Quem, type SituacaoPedido,
 } from "@/lib/financeiro/boleto-pedido";
 import {
@@ -361,6 +361,7 @@ export const empresasComPedidoConfirmado = async () =>
 /** Segue os pedidos da empresa cuja hora chegou: os em dúvida primeiro, depois a fila e as novas tentativas */
 export async function rodarPedidos(empresaId: string, prazo: number, dormir: (ms: number) => Promise<void> = (ms) => new Promise((ok) => setTimeout(ok, ms))): Promise<ResumoPedidos> {
   const resumo: ResumoPedidos = { vistos: 0, emitidos: 0, esperando: 0, recusados: 0, erros: 0 };
+  if (!pedidoConfirmadoNoAmbiente()) return resumo;
   const chaves = await prisma.integracaoInter.findUnique({ where: { empresaId }, select: { boletoConfirmar: true, boletoFila: true } });
   if (!chaves?.boletoConfirmar) return resumo;
   const agora = new Date();

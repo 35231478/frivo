@@ -1,7 +1,7 @@
 /**
  * O pedido de boleto ao Inter, regra PURA (docs/financeiro/boleto-inter-correcao.md, pontos 1, 2 e 5): em que pé está,
  * quando a rotina olha de novo, o que cada resposta do banco quer dizer e o que a busca encontrou. Sem rede e sem banco
- * de dados. Só vale com a chave da empresa ligada; com ela desligada, nada daqui é usado.
+ * de dados. Só vale com a chave geral do ambiente (BOLETO_INTER_CONFIRMAR=1) e a chave da empresa ligadas.
  *
  * A regra do banco (documentação da Cobrança v3): número, valor, vencimento e documento iguais em menos de 30 minutos
  * não geram outra cobrança. Por isso:
@@ -13,6 +13,12 @@
  */
 import { chaveDiaBR, horaBR, instanteBR, partesBR } from "@/lib/fuso";
 import { formatarData, formatarMoeda } from "@/lib/utils";
+
+/**
+ * A chave geral, antes das chaves de cada empresa. Sem ela, nada consulta o banco de dados: a rotina responde na hora e a
+ * emissão nem lê as chaves (a consulta de 15 em 15 minutos manteria o Neon acordado o dia todo).
+ */
+export const pedidoConfirmadoNoAmbiente = () => process.env.BOLETO_INTER_CONFIRMAR === "1";
 
 export const SITUACOES_PEDIDO = ["ENVIANDO", "A_CONFIRMAR", "DOIS", "DIVERGE", "FILA", "NOVA_TENTATIVA", "FALHOU", "RECUSADO"] as const;
 export type SituacaoPedido = (typeof SITUACOES_PEDIDO)[number];

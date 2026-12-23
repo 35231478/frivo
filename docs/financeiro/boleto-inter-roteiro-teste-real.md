@@ -105,6 +105,8 @@ Com menos de 25 minutos do primeiro pedido, repetir **o mesmo comando do teste 1
 
 ## Ligar, uma chave por vez
 
+Antes de tudo, a chave geral: criar `BOLETO_INTER_CONFIRMAR=1` na Vercel (Produção) e publicar de novo. Sem ela, as chaves abaixo não fazem nada.
+
 A chave 1 liga primeiro. A 2 e a 3 só fazem efeito com a 1 ligada: sem a procura, tentar de novo poderia criar outro boleto.
 Começar por uma empresa de teste ou de pouco movimento.
 
@@ -133,7 +135,7 @@ SELECT numero, boleto_pedido_situacao, boleto_pedido_em FROM contas_receber
 WHERE empresa_id = '<empresa>' AND boleto_pedido_situacao IN ('ENVIANDO', 'A_CONFIRMAR', 'DOIS', 'FILA', 'NOVA_TENTATIVA');
 ```
 
-Lista vazia: pode desligar.
+Lista vazia: pode desligar. A chave geral só sai depois desta conferência em todas as empresas.
 
 ```sql
 UPDATE integracoes_inter SET boleto_confirmar = false, boleto_nova_tentativa = false, boleto_fila = false WHERE empresa_id = '<empresa>';

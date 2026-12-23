@@ -3,7 +3,8 @@
  * código real; só a REDE é simulada: o módulo `https` vira um Inter falso que guarda as cobranças, respeita os 30
  * minutos do banco e erra do jeito que o teste pedir. Nenhuma chamada sai da máquina.
  *
- *  - chaves desligadas: o caminho é o de antes, com as mesmas chamadas, e nada novo é gravado;
+ *  - chaves desligadas (a da empresa ou a geral do ambiente): o caminho é o de antes, com as mesmas chamadas, e nada
+ *    novo é gravado; sem a geral, nenhuma consulta a mais;
  *  - ponto 1: cria e não responde, erro 500, duas rotinas juntas, queda no meio, resposta estranha à repetição, dois no
  *    banco (só avisa), nunca outro no mesmo dia sem clique;
  *  - ponto 2: falha passageira tenta de novo no mesmo dia; dado errado vira pendência na hora;
@@ -37,6 +38,16 @@ const banco = vi.hoisted(() => ({
   /** O que o banco responde a um pedido repetido em menos de 30 minutos (a documentação não diz) */
   repetido: "recusa" as "recusa" | "mesmo codigo",
   atraso: 0, juntas: 0, maximo: 0, soMinuto: [] as number[],
+}));
+/** Toda consulta feita pelo Prisma, na ordem */
+const consultas = vi.hoisted(() => [] as { op: string; args: any }[]);
+vi.mock("@/lib/prisma", async (original) => ({
+  prisma: (await original<{ prisma: any }>()).prisma.$extends({
+    query: { $allModels: { $allOperations: ({ model, operation, args, query }: any) => {
+      consultas.push({ op: `${model[0].toLowerCase()}${model.slice(1)}.${operation}`, args });
+      return query(args);
+    } } },
+  }),
 }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("@/lib/email", () => ({
@@ -164,6 +175,7 @@ describe.skipIf(!URL_PG)("Inter: pedido confirmado (PostgreSQL real, Inter falso
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     hora("08:20");
+    vi.stubEnv("BOLETO_INTER_CONFIRMAR", "1");
     vi.spyOn(console, "error").mockImplementation(() => {});
     Object.assign(banco, { cobrancas: [], chamadas: [], n: 0, jeitos: [], busca: [], token: [], demoraNaBusca: 0, repetido: "recusa", atraso: 0, juntas: 0, maximo: 0 });
     email.enviados = []; email.resposta = { ok: true };
@@ -171,14 +183,17 @@ describe.skipIf(!URL_PG)("Inter: pedido confirmado (PostgreSQL real, Inter falso
     await prisma.faturamentoContratoExecucao.deleteMany({});
     await prisma.contaReceber.deleteMany({});
   });
-  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllEnvs(); });
   afterAll(async () => {
     await prisma?.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
     await prisma?.$disconnect();
   });
 
-  describe("chaves desligadas: o caminho de antes", () => {
-    beforeEach(() => chaves(false));
+  describe.each([
+    ["as da empresa", "1", false],
+    ["a geral do ambiente, com as três da empresa ligadas", "", true],
+  ] as const)("chaves desligadas (%s): o caminho de antes", (_nome, geral, daEmpresa) => {
+    beforeEach(async () => { vi.stubEnv("BOLETO_INTER_CONFIRMAR", geral); await chaves(daEmpresa, daEmpresa, daEmpresa); });
 
     it("o código da emissão de sempre é o mesmo, letra por letra: só entrou o desvio marcado", () => {
       const fonte = readFileSync(path.join(RAIZ, "lib/financeiro/boleto-server.ts"), "utf8");
@@ -210,12 +225,29 @@ describe.skipIf(!URL_PG)("Inter: pedido confirmado (PostgreSQL real, Inter falso
     });
 
     it("as chaves 2 e 3 sozinhas não mudam nada", async () => {
-      await chaves(false, true, true);
+      await chaves(daEmpresa, true, true);
       const id = await criar();
       banco.jeitos = [{ status: 429 }];
       expect((await clicar(id)).status).toBe(502);
       expect(await conta(id)).toMatchObject({ boletoPedidoSituacao: null });
     });
+  });
+
+  it("sem a chave geral, a emissão nem lê as chaves da empresa: zero consulta a mais", async () => {
+    await chaves(false);
+    const consultasDaEmissao = async (geral: string) => {
+      vi.stubEnv("BOLETO_INTER_CONFIRMAR", geral);
+      const id = await criar();
+      consultas.length = 0;
+      expect((await clicar(id)).status).toBe(201);
+      return consultas.slice(0, consultas.findIndex((c) => c.op === "contaReceber.update") + 1);
+    };
+    const lerChaves = (c: (typeof consultas)[number]) => c.op === "integracaoInter.findUnique" && !!c.args?.select?.boletoConfirmar;
+    const sem = await consultasDaEmissao(""), com = await consultasDaEmissao("1");
+    expect(sem.filter(lerChaves)).toEqual([]);
+    // Com a geral ligada, a única diferença é ler as chaves (e o contador funciona)
+    expect(com.filter(lerChaves)).toHaveLength(1);
+    expect(com.filter((c) => !lerChaves(c)).map((c) => c.op)).toEqual(sem.map((c) => c.op));
   });
 
   describe("ponto 1: um boleto só", () => {

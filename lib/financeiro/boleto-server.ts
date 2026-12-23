@@ -19,7 +19,7 @@ import { mensagemBoletoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
 import { serieDaConta } from "@/lib/financeiro/serie";
 import { ENCARGOS_FABRICA, encargosDaEmissao, type Encargos } from "@/lib/financeiro/boleto-encargos";
 import { motivoSemBoleto } from "@/lib/financeiro/boleto-motivo";
-import { emDuvida, type SituacaoPedido } from "@/lib/financeiro/boleto-pedido";
+import { emDuvida, pedidoConfirmadoNoAmbiente, type SituacaoPedido } from "@/lib/financeiro/boleto-pedido";
 import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 
 export class ErroBoleto extends Error {
@@ -66,6 +66,7 @@ export interface ChavesInter { novaTentativa: boolean; fila: boolean }
  * dúvida no Inter não emite por outro banco antes da busca.
  */
 async function chavesDoPedido(empresaId: string, contaId: string, banco: AdaptadorBanco): Promise<ChavesInter | null> {
+  if (!pedidoConfirmadoNoAmbiente()) return null; // sem a chave geral, nenhuma consulta a mais
   const i = await prisma.integracaoInter.findUnique({ where: { empresaId }, select: { boletoConfirmar: true, boletoNovaTentativa: true, boletoFila: true } });
   if (!i?.boletoConfirmar) return null;
   if (banco.id !== "INTER") {

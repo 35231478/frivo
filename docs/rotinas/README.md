@@ -51,7 +51,7 @@ Legenda: **ok** = já estava certo; **novo** = mudou neste PR; **aberto** = fica
 | Lembretes do pedido (08:41) | ok | ok | novo trava | ok por cliente; novo aviso | ok | ok inativa | ok |
 | Orçamentos a fazer (08:47) | ok | ok (avisoEm) | novo trava | ok | ok | novo inativa; ok módulo | aberto dias em ms |
 | ARTs (08:53) | ok | ok (chave depois do envio) | novo trava (fecha o e-mail em dobro) | ok por empresa; novo aviso | ok | novo inativa | ok |
-| Boletos sem resposta do banco (de 15 em 15 min, 6h às 24h) | ok | ok (posse na conta) | trava; posse de 90 s por conta | novo por empresa; prazo de 240 s | ok (o pedido fica anotado) | só com a chave do Inter ligada | ok |
+| Boletos sem resposta do banco (de 15 em 15 min, 6h às 24h) | ok | ok (posse na conta) | trava; posse de 90 s por conta | novo por empresa; prazo de 240 s | ok (o pedido fica anotado) | só com `BOLETO_INTER_CONFIRMAR=1` e a chave do Inter ligada; sem a geral, nenhuma consulta | ok |
 | Conferir boletos (09:13) | ok | ok | Inter: só nota | Inter: só nota | ok | Inter: só nota | Inter: só nota |
 | Régua de cobrança (09:31) | ok | ok (chave) | novo trava; novo ENVIANDO preso volta em 30 min | novo por empresa; novo aviso | ok | novo inativa; ok módulo | aberto UTC-3 fixo |
 | Push esquecidas (agendador externo) | ok | ok (PushEnvio) | novo trava | novo por empresa | ok | ok inativa | ok |
