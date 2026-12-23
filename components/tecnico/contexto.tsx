@@ -21,6 +21,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { urlConversaApp } from "@/lib/chat/regras";
 import { lerChaveConversa, type ChaveConversa } from "@/lib/chat/canais";
 import type { IdentidadeConversa } from "@/lib/chat/identidade";
+import { TEXTO_DESCARTAR_EDICOES } from "@/lib/ui/sair-sem-salvar";
 import { posicaoDaRolagem, rolarAte } from "@/components/tecnico/rolagem";
 
 export interface UsuarioApp {
@@ -93,11 +94,14 @@ export function ProvedorTecnico({ usuario, config = CONFIG_APP_PADRAO, children,
     BancoTecnico.abrir(usuario.id)
       .then(async (banco) => {
         if (cancelado) { banco.fechar(); return; }
-        m = new MotorSync(banco);
+        m = new MotorSync(banco, { usuarioId: usuario.id });
         // Gravação que subiu com um aviso do servidor (ex.: série que já existia): mostra, sem travar nada
         m.aoAvisar = (texto) => toast(texto, "info");
         // Login bloqueado ou desligado: as cópias já saíram do aparelho; saem as páginas guardadas e a tela fecha
         m.aoEncerrar = () => { void limparCachesDaSessao().catch(() => undefined).then(() => window.location.assign("/sessao-encerrada")); };
+        // Entraram com outra conta neste aparelho e a página guardada ainda era a de antes: ela sai e abre a de quem está com
+        // a sessão. O que esta pessoa gravou e não subiu fica no banco dela. Com algo digitado na tela, não recarrega
+        m.aoTrocarDeDono = () => { if (!temRascunho()) void limparCachesDaSessao().catch(() => undefined).then(() => window.location.replace("/tecnico")); };
         // 7 dias sem contato com o servidor: pede nova entrada, menos com algo digitado e não gravado na tela
         m.podeTravar = () => !temRascunho();
         // A fila aparece já na abertura (o "Sair" pergunta); enviar, rastrear e ler foto esperam a conta dos 7 dias
@@ -259,7 +263,8 @@ export function useRestaurarRolagem(pronto: boolean) {
 /** Marca de "digitado e não salvo": o campo (ou o bloco dele) leva `data-rascunho` enquanto o texto não foi gravado */
 export const ATRIBUTO_RASCUNHO = "data-rascunho";
 export const temRascunho = () => typeof document !== "undefined" && !!document.querySelector(`[${ATRIBUTO_RASCUNHO}]`);
-export const PERGUNTA_RASCUNHO = { titulo: "Sair sem salvar?", mensagem: "O que foi digitado nesta tela ainda não foi gravado.", confirmarTexto: "Sair", cancelarTexto: "Continuar" };
+/** A mesma pergunta de todas as telas: "Descartar edições?" (lib/ui/sair-sem-salvar) */
+export const PERGUNTA_RASCUNHO = TEXTO_DESCARTAR_EDICOES;
 /** Com algo digitado e não salvo, pergunta antes de sair da tela (sem nada, segue direto) */
 async function podeSairDaTela(): Promise<boolean> {
   if (!temRascunho()) return true;

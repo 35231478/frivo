@@ -98,12 +98,12 @@ describe("4. sair sem salvar", () => {
     expect(avisos.confirmar).not.toHaveBeenCalled();
     expect(ev.defaultPrevented).toBe(false);
   });
-  it("com alteração: pergunta; \"Continuar editando\" fica; \"Sair sem salvar\" vai", async () => {
+  it("com alteração: pergunta; \"Voltar à edição\" fica; \"Descartar edições\" vai", async () => {
     await montarForm();
     await digitar($("[data-nome]"), "Hospital");
     avisos.confirmar.mockImplementationOnce(async () => false);
     await clicar($("[data-sair]"));
-    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: "Sair sem salvar?", confirmarTexto: "Sair sem salvar", cancelarTexto: "Continuar editando" }));
+    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: "Descartar edições?", confirmarTexto: "Descartar edições", cancelarTexto: "Voltar à edição" }));
     expect(nav.push).not.toHaveBeenCalled();
     await clicar($("[data-sair]"));
     expect(nav.push).toHaveBeenCalledWith("/clientes");

@@ -9,6 +9,7 @@ import type { FormaPagamento, Prisma } from "@prisma/client";
 import { proximoNumeroContaReceber } from "@/lib/financeiro-server";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import type { CamposRetencaoAvulsa } from "@/lib/financeiro/retencao-avulsa";
+import { exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 /** O detalhe do evento "Criada" da Nova receita */
 export const DETALHE_LANCAMENTO_MANUAL = "Lançamento manual";
@@ -49,6 +50,7 @@ export async function criarReceita(
   tx: Prisma.TransactionClient,
   p: { empresaId: string; usuarioId?: string | null; entrada: EntradaReceita; detalhe?: string; /** Já reservado por quem chama (importação por planilha) */ numero?: string },
 ) {
+  await exigirMesAberto(tx, p.empresaId, [p.entrada.dataCompetencia ?? p.entrada.dataVencimento]);
   const numero = p.numero ?? await proximoNumeroContaReceber(p.empresaId, tx);
   const conta = await tx.contaReceber.create({ data: dadosDaReceita(p.empresaId, numero, p.entrada) });
   await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: conta.id, tipo: "CRIADA", detalhe: p.detalhe ?? DETALHE_LANCAMENTO_MANUAL, usuarioId: p.usuarioId ?? null }, tx);

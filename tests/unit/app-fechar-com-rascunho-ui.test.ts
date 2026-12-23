@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Varredura do app (g3-01, g3-02, g3-03) — a folha com o que foi digitado e não salvo pergunta antes de fechar pelo X,
- * pelo toque fora e pelo Esc, com a MESMA pergunta do voltar do aparelho ("Sair sem salvar?"). O voltar do aparelho
+ * pelo toque fora e pelo Esc, com a MESMA pergunta do voltar do aparelho ("Descartar edições?"). O voltar do aparelho
  * continua perguntando uma vez só (não duas). Sem nada digitado, fecha direto. Histórico do navegador simulado como no
  * celular (o voltar do aparelho = history.back(), o popstate chega depois). Dados fictícios.
  */
@@ -99,14 +99,14 @@ describe("folha com rascunho: o X, o toque fora e o Esc perguntam como o voltar 
     expect([fechou, h.i]).toEqual([1, 0]);
   });
 
-  it("digitado: o X pergunta 'Sair sem salvar?'; 'Continuar editando' fica com o digitado; 'Sair sem salvar' fecha", async () => {
+  it("digitado: o X pergunta 'Descartar edições?'; 'Voltar à edição' fica com o digitado; 'Descartar edições' fecha", async () => {
     await montar(createElement(Tela));
     await clicar($("[data-abrir]"));
     await digitar($<HTMLInputElement>("[data-campo]"), "LG Electronics");
     await clicar(xDaFolha());
-    expect(texto($("[data-confirmacao]"))).toContain("Sair sem salvar?");
-    expect(texto($("[data-confirmar-sim]"))).toBe("Sair sem salvar");
-    expect(texto($("[data-confirmar-nao]"))).toBe("Continuar editando");
+    expect(texto($("[data-confirmacao]"))).toContain("Descartar edições?");
+    expect(texto($("[data-confirmar-sim]"))).toBe("Descartar edições");
+    expect(texto($("[data-confirmar-nao]"))).toBe("Voltar à edição");
     await clicar($("[data-confirmar-nao]"));
     expect($("[data-confirmacao]")).toBeNull();
     expect($<HTMLInputElement>("[data-campo]")!.value).toBe("LG Electronics");
@@ -123,20 +123,20 @@ describe("folha com rascunho: o X, o toque fora e o Esc perguntam como o voltar 
     await clicar($("[data-abrir]"));
     await digitar($<HTMLInputElement>("[data-campo]"), "LG Electronics");
     await clicar(fundoDaFolha());
-    expect(texto($("[data-confirmacao]"))).toContain("Sair sem salvar?");
+    expect(texto($("[data-confirmacao]"))).toContain("Descartar edições?");
     await clicar($("[data-confirmar-nao]"));
     expect($("[data-modal]")).toBeTruthy();
     // o Esc nasce no campo (o foco está nele)
     await act(async () => { $("[data-campo]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
     await esperar();
-    expect(texto($("[data-confirmacao]"))).toContain("Sair sem salvar?");
+    expect(texto($("[data-confirmacao]"))).toContain("Descartar edições?");
     await clicar($("[data-confirmar-sim]"));
     await esperar();
     expect($("[data-modal]")).toBeNull();
     expect([fechou, h.i]).toEqual([1, 0]);
   });
 
-  it("digitado: o voltar do aparelho pergunta UMA vez só e 'Sair sem salvar' fecha", async () => {
+  it("digitado: o voltar do aparelho pergunta UMA vez só e 'Descartar edições' fecha", async () => {
     await montar(createElement(Tela));
     await clicar($("[data-abrir]"));
     await digitar($<HTMLInputElement>("[data-campo]"), "LG Electronics");
@@ -161,7 +161,7 @@ describe("folha com rascunho: o X, o toque fora e o Esc perguntam como o voltar 
 });
 
 describe("podeDescartar (o 'Outro dado' do Corrigir)", () => {
-  it("sem rascunho: segue sem perguntar; com rascunho: pergunta e segue só com 'Sair sem salvar'", async () => {
+  it("sem rascunho: segue sem perguntar; com rascunho: pergunta e segue só com 'Descartar edições'", async () => {
     const respostas: boolean[] = [];
     function Botao() {
       const [sujo, setSujo] = useState(false);
@@ -176,7 +176,7 @@ describe("podeDescartar (o 'Outro dado' do Corrigir)", () => {
     expect(perguntas()).toBe(0);
     await clicar($("[data-sujar]"));
     await clicar($("[data-ir]"));
-    expect(texto($("[data-confirmacao]"))).toContain("Sair sem salvar?");
+    expect(texto($("[data-confirmacao]"))).toContain("Descartar edições?");
     await clicar($("[data-confirmar-nao]"));
     await clicar($("[data-ir]"));
     await clicar($("[data-confirmar-sim]"));

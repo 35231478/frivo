@@ -22,6 +22,7 @@ import { APLICAR_VALOR, motivoDoValor, valorMudou, type AplicarValor } from "@/l
 import { proximaParcelaPrevista, valorSoNaParcela } from "@/lib/contratos/valor-contrato-server";
 import { diferencas } from "@/lib/auditoria/trilha";
 import { LABELS_PERIODICIDADE } from "@/lib/utils";
+import { comRecusaDaConta } from "@/lib/financeiro/resposta-conta";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -47,6 +48,10 @@ export async function GET(_: NextRequest, { params }: Params) {
 }
 
 export async function PUT(req: NextRequest, { params }: Params) {
+  return comRecusaDaConta(() => editar(req, { params }));
+}
+
+async function editar(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("contratos", "editar");
   if (guard.erro) return guard.resposta;
   const { session } = guard;

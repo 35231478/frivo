@@ -23,13 +23,10 @@ export interface SaldoBancoDaConta {
   primeiroDiferente: string | null;
 }
 
-/**
- * O saldo do banco x Frivo da conta nos dias de `periodo` (o mês da tela), e o último saldo informado pelo banco.
- * null = a conta não é da empresa ou nenhum extrato importado trouxe saldo.
- */
-export async function saldoDoBancoDaConta(
-  empresaId: string, contaId: string, periodo: { de: string; ate: string }, agora = new Date(), db: Db = prisma,
-): Promise<SaldoBancoDaConta | null> {
+interface Calculo { ancoras: AncoraSaldoBanco[]; dias: SaldoDoDia[]; frivo: (dia: string) => number }
+
+/** O cálculo dos dois: null = a conta não é da empresa. Sem âncora (nenhum extrato trouxe saldo), o banco fica vazio */
+async function calcular(empresaId: string, contaId: string, periodo: { de: string; ate: string }, agora: Date, db: Db, soComSaldo: boolean): Promise<Calculo | null> {
   const conta = await db.contaBancaria.findFirst({ where: { id: contaId, empresaId }, select: { id: true, saldoInicial: true, saldoInicialEm: true } });
   if (!conta) return null;
   const imps = await db.extratoImportacao.findMany({
@@ -37,16 +34,15 @@ export async function saldoDoBancoDaConta(
     orderBy: { criadoEm: "desc" },
     select: { saldoBanco: true, saldoBancoEm: true, periodoInicio: true },
   });
-  if (!imps.length) return null;
+  if (!imps.length && soComSaldo) return null;
   const ancoras: AncoraSaldoBanco[] = imps.map((i) => {
     const dia = chaveDiaCivil(i.saldoBancoEm!);
     return { dia, saldo: Number(i.saldoBanco), inicio: i.periodoInicio ? chaveDiaCivil(i.periodoInicio) : dia };
   });
-  // O último saldo: o do dia mais recente (no empate, a importação mais nova, que vem primeiro)
-  const ultima = ancoras.reduce((m, a) => (a.dia > m.dia ? a : m), ancoras[0]);
   const ate = [periodo.ate, hojeBR(agora)].sort()[0];
-  const fim = [ate, ultima.dia].sort()[1];
-  const inicio = [periodo.de, ultima.dia].sort()[0];
+  const ultimo = ancoras.map((a) => a.dia).sort().at(-1) ?? ate;
+  const fim = [ate, ultimo].sort()[1];
+  const inicio = [periodo.de, ultimo].sort()[0];
 
   const [itens, realizado] = await Promise.all([
     db.extratoItem.findMany({
@@ -59,14 +55,32 @@ export async function saldoDoBancoDaConta(
   const linhas = itens.map((i) => ({ dia: chaveDiaCivil(i.data), valor: Number(i.valor) }));
   const movimentos = realizado.filter((m) => m.contaBancariaId === contaId);
   const frivo = (dia: string) => saldosNoDia([conta], movimentos, dia).porConta.get(contaId) ?? 0;
-
   const dias = saldosPorDia(ancoras, linhas, frivo, diasParaComparar(periodo.de, ate, [
     ...linhas.map((l) => l.dia), ...movimentos.map((m) => m.dia), ...ancoras.map((a) => a.dia),
   ]));
-  const frivoNoUltimo = frivo(ultima.dia);
+  return { ancoras, dias, frivo };
+}
+
+/** O saldo do Frivo e o do banco (quando algum extrato trouxe) no fim de cada dia do período com movimento, até hoje */
+export async function saldosPorDiaDaConta(empresaId: string, contaId: string, periodo: { de: string; ate: string }, agora = new Date(), db: Db = prisma): Promise<SaldoDoDia[]> {
+  return (await calcular(empresaId, contaId, periodo, agora, db, false))?.dias ?? [];
+}
+
+/**
+ * O saldo do banco x Frivo da conta nos dias de `periodo` (o mês da tela), e o último saldo informado pelo banco.
+ * null = a conta não é da empresa ou nenhum extrato importado trouxe saldo.
+ */
+export async function saldoDoBancoDaConta(
+  empresaId: string, contaId: string, periodo: { de: string; ate: string }, agora = new Date(), db: Db = prisma,
+): Promise<SaldoBancoDaConta | null> {
+  const c = await calcular(empresaId, contaId, periodo, agora, db, true);
+  if (!c) return null;
+  // O último saldo: o do dia mais recente (no empate, a importação mais nova, que vem primeiro)
+  const ultima = c.ancoras.reduce((m, a) => (a.dia > m.dia ? a : m), c.ancoras[0]);
+  const frivoNoUltimo = c.frivo(ultima.dia);
   return {
     ultimo: { dia: ultima.dia, banco: ultima.saldo, frivo: frivoNoUltimo, diferenca: (cent(ultima.saldo) - cent(frivoNoUltimo)) / 100 },
-    dias,
-    primeiroDiferente: primeiroDiaDiferente(dias),
+    dias: c.dias,
+    primeiroDiferente: primeiroDiaDiferente(c.dias),
   };
 }

@@ -47,6 +47,7 @@ describe.skipIf(!URL_PG)("Caça aos fluxos, rodada 2 (PostgreSQL real)", () => {
     await prisma.usuario.create({ data: { id: "uA", empresaId: "e1", nome: "Ana", email: "ana@x.com", senha: "x" } });
     await prisma.cliente.create({ data: { id: "c1", empresaId: "e1", nome: "Hospital", cpfCnpj: "11222333000181" } });
     await prisma.tecnico.create({ data: { id: "t1", empresaId: "e1", nome: "Rafael", cpf: "12345678909", telefone: "11999990000" } });
+    await prisma.tipoOs.create({ data: { id: "tp1", empresaId: "e1", nome: "Corretiva", colaboradoresCompetentes: { connect: [{ id: "t1" }] } } });
     sessao.atual = { user: { id: "uA", name: "Ana", email: "ana@x.com", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais(), tecnicoId: null } };
   }, 240_000);
   afterAll(async () => {
@@ -257,7 +258,7 @@ describe.skipIf(!URL_PG)("Caça aos fluxos, rodada 2 (PostgreSQL real)", () => {
 
   it("FX-18: duas pessoas confirmam o mesmo retorno: nasce uma OS só, ou um orçamento só", async () => {
     const novo = () => prisma.retornoProgramado.create({ data: { empresaId: "e1", clienteId: "c1", dataPrevista: diaCivilDeChave(HOJE)!, criadoPorNome: "Ana" } });
-    const os = (retornoId: string) => chamar("ordens", "POST", {}, { clienteId: "c1", descricao: "Retorno em dobro", retornoId, execucao: { tecnicoIds: ["t1"] } });
+    const os = (retornoId: string) => chamar("ordens", "POST", {}, { clienteId: "c1", descricao: "Retorno em dobro", retornoId, execucao: { tipoOsId: "tp1", tecnicoIds: ["t1"] } });
     const orc = (retornoId: string) => chamar("orcamentos", "POST", {}, { clienteId: "c1", nome: "Retorno em dobro", retornoId, servicos: [{ descricao: "Limpeza", quantidade: 1, valorUnitario: 100 }] });
     for (const [criar, contar] of [
       [os, () => prisma.ordemServico.count({ where: { descricao: "Retorno em dobro" } })], [orc, () => prisma.orcamento.count({ where: { nome: "Retorno em dobro" } })],

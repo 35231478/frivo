@@ -23,6 +23,7 @@ import { formatarMoeda, LABELS_STATUS_CONTA_RECEBER } from "@/lib/utils";
 import { contarProximasEmAberto } from "@/lib/financeiro/recorrencia-receber-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
+import { comMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 type Cliente = Prisma.TransactionClient | typeof prisma;
 
@@ -41,7 +42,17 @@ export async function registrarEventoCR(
  * chama confere antes a regra (motivoNaoExcluir). Usam o Excluir da linha e o desfazer do lote de receitas importadas.
  * Devolve se excluiu.
  */
-export async function excluirContaReceber(
+export function excluirContaReceber(
+  db: Prisma.TransactionClient,
+  p: {
+    empresaId: string; usuarioId?: string | null; justificativa?: string | null;
+    conta: { id: string; numero: string; valor: unknown; status: string; canceladaEm: Date | null; motivoCancelamento: string | null };
+  },
+): Promise<boolean> {
+  return comMesAberto(db, p.empresaId, { receber: { id: p.conta.id } }, () => excluirContaReceberSemTrava(db, p));
+}
+
+async function excluirContaReceberSemTrava(
   db: Cliente,
   p: {
     empresaId: string; usuarioId?: string | null; justificativa?: string | null;

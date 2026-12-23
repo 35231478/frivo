@@ -87,9 +87,11 @@ export const msgEnvioVencido = (status: string) => (status === "RASCUNHO" ? MSG_
 
 /**
  * Por que a proposta não pode ser enviada agora (null = pode): encerrado (aprovado, cancelado,
- * convertido) ou validade vencida. A rota de envio e os ícones da lista usam a mesma regra.
+ * convertido) ou validade vencida. A rota de envio e os ícones da lista usam a mesma regra. A venda aprovada
+ * (com a data da venda) vai ao cliente como pedido de venda, sem mudar de situação.
  */
-export function bloqueioEnvio(o: OrcamentoCiclo, agora: Date = new Date()): string | null {
+export function bloqueioEnvio(o: OrcamentoCiclo & { dataVenda?: Date | null }, agora: Date = new Date()): string | null {
+  if (o.status === "APROVADO" && o.dataVenda) return null;
   if (o.status === "APROVADO" || o.status === "CANCELADO" || o.status === "CONVERTIDA") return MSG_ENVIO_ENCERRADO;
   if (diaCivilPassou(o.validadeEm ?? null, agora)) return msgEnvioVencido(o.status);
   return null;
@@ -264,6 +266,9 @@ export const ROTULO_EVENTO: Record<string, string> = {
   // Leva G: preço que veio da tabela do cliente alterado por quem tem a permissão, com o motivo no detalhe
   PRECO_TABELA: "Preço de tabela alterado",
   VENDEDOR: "Vendedor trocado",
+  // Venda aprovada editada (sem nota e sem recebimento) e orçamento aprovado que virou venda
+  VENDA_EDITADA: "Venda editada",
+  VENDA_CRIADA: "Venda criada",
   // Parte 18e: marcadores e contratante, com o antes e o depois no detalhe
   MARCADORES: "Marcadores alterados",
   CONTRATANTE: "Contratante alterado",

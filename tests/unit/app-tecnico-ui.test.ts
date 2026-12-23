@@ -281,9 +281,9 @@ describe("Meu dia", () => {
 });
 
 describe("Um dia inteiro (23/12)", () => {
-  it("servidor lento: a lista de hoje guardada aparece em 1 s, sem aviso de falha; a nova entra quando chega", async () => {
+  it("servidor lento: a lista de hoje guardada aparece sem esperar por ele, sem aviso de falha; a nova entra quando chega", async () => {
     const { chaveDiaBR } = await import("@/lib/fuso");
-    const { MeuDia, ESPERA_LISTA_GUARDADA_MS } = await import("@/components/tecnico/meu-dia");
+    const { MeuDia } = await import("@/components/tecnico/meu-dia");
     const original = { dia: meuDia.dia, atividades: meuDia.atividades };
     let soltar = () => {};
     try {
@@ -292,8 +292,6 @@ describe("Um dia inteiro (23/12)", () => {
       meuDia.atividades = original.atividades.slice(0, 2); // o escritório tirou uma enquanto isso
       segurarMeuDia = new Promise<void>((r) => { soltar = r; });
       await montar(createElement(MeuDia));
-      expect($$("[data-cartao]").length).toBe(0);
-      await act(async () => { await new Promise((r) => setTimeout(r, ESPERA_LISTA_GUARDADA_MS)); });
       await esperarAte(() => $$("[data-cartao]").length === 3, "a lista guardada");
       expect($("[data-aviso-conexao]")).toBeNull();
       soltar();
@@ -924,18 +922,18 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     expect((await fila()).map((o) => [o.tipo, (o as any).dados?.status ?? null])).toEqual([["iniciar", null], ["tudoOk", null], ["resposta", "NAO_SE_APLICA"], ["resposta", "OK"]]);
   });
 
-  it("g3-04 · Atenção com o texto digitado: o X pergunta 'Sair sem salvar?' antes de perder o texto", async () => {
+  it("g3-04 · Atenção com o texto digitado: o X pergunta 'Descartar edições?' antes de perder o texto", async () => {
     await offline("eqA");
     await clicar($("[data-item=i2] [data-chip=ATENCAO]"));
     await digitar($("[data-modal-atencao] textarea"), "Bandeja com lodo");
     const xDaFolha = () => $("[data-modal-atencao]")!.closest("[role=dialog]")!.querySelector<HTMLElement>("button[aria-label='Fechar']");
-    // sem host de avisos, cai no confirm do navegador: "Continuar editando" fica com o texto
+    // sem host de avisos, cai no confirm do navegador: "Voltar à edição" fica com o texto
     const pergunta = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     await clicar(xDaFolha());
     expect(pergunta).toHaveBeenCalledTimes(1);
-    expect(pergunta).toHaveBeenCalledWith("As alterações deste formulário ainda não foram salvas.");
+    expect(pergunta).toHaveBeenCalledWith("Todas as edições feitas serão perdidas.");
     expect($<HTMLTextAreaElement>("[data-modal-atencao] textarea")!.value).toBe("Bandeja com lodo");
-    // "Sair sem salvar": fecha e o item não muda
+    // "Descartar edições": fecha e o item não muda
     await clicar(xDaFolha());
     await esperarAte(() => !$("[data-modal-atencao]"), "modal fechado");
     expect(pergunta).toHaveBeenCalledTimes(2);

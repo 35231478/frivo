@@ -93,6 +93,8 @@ export interface LinhaExtrato extends Omit<Movimento, "origem"> {
   movimentaSaldo?: boolean;
   /** Conciliada com uma linha do extrato do banco (Parte 7; o servidor marca) */
   conciliada?: boolean;
+  /** Se foi uma pessoa ou o Frivo, ao importar o extrato */
+  conciliacao?: "MANUAL" | "AUTOMATICA";
   /** O pagamento tem comprovante anexado (o servidor marca; "Ver comprovante" nas Ações da linha) */
   comprovante?: boolean;
   /** O que vem da conta a receber ou a pagar da linha (o servidor preenche; a transferência e o saldo inicial não têm) */
@@ -268,6 +270,10 @@ const ordemLinha = (a: LinhaExtrato, b: LinhaExtrato) =>
 export function montarExtrato(p: {
   contas: ContaDoExtrato[]; realizados: Movimento[]; abertos: LinhaExtrato[];
   dias: { de: string | null; ate: string | null }; escolhidas: ReadonlySet<string>;
+  /**
+   * Os realizados de ANTES do período já somados por conta e dia (lib/financeiro/movimentos-server ›
+   * movimentosSomadosPorDia): só entram no saldo anterior, então não precisam vir um a um
+   */
   anteriores?: readonly Pick<Movimento, "tipo" | "valor" | "dia" | "contaBancariaId">[];
   /** O saldo do "(Em branco)" antes do primeiro movimento dele (lib/financeiro/movimentos › abrirContas) */
   aberturaEmBranco?: AberturaEmBranco | null;

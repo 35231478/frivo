@@ -169,6 +169,8 @@ export function motivoRecusaEnvio(status: number, erroServidor?: string | null):
 }
 
 export interface OpcoesMotor {
+  /** O login dono deste banco: a lista que vier de outro (entraram com outra conta neste navegador) não é guardada nele */
+  usuarioId?: string;
   fetch?: typeof fetch;
   online?: () => boolean;
   agora?: () => number;
@@ -239,11 +241,14 @@ export class MotorSync {
   aoSincronizar: (() => void) | null = null;
   /** O acesso foi encerrado pela empresa e as cópias já saíram do aparelho: a tela fecha */
   aoEncerrar: (() => void) | null = null;
+  /** A sessão deste navegador já é de outro login: a tela sai da página guardada de antes */
+  aoTrocarDeDono: (() => void) | null = null;
   /** A tela diz se dá para fechar agora (há texto digitado e não gravado? espera a gravação) */
   podeTravar: (() => boolean) | null = null;
   private contato: Contato | null = null;
   /** 7 dias sem contato: nada sobe nem desce até a nova entrada (gravar continua valendo, e nada se apaga) */
   private travado = false;
+  private usuarioId: string | null;
   private prazoEnvioMs: number;
   private prazoLeituraMs: number;
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -256,6 +261,7 @@ export class MotorSync {
     this.fetch = op.fetch ?? ((...a) => globalThis.fetch(...a));
     this.online = op.online ?? (() => typeof navigator === "undefined" || navigator.onLine !== false);
     this.agora = op.agora ?? Date.now;
+    this.usuarioId = op.usuarioId ?? null;
     this.prazoEnvioMs = op.prazoEnvioMs ?? PRAZO_ENVIO_MS;
     this.prazoLeituraMs = op.prazoLeituraMs ?? PRAZO_LEITURA_MS;
     // N5/N6/N11: já deixa lida a lembrança dos envios sem resposta certa (a 1ª rodada não espera por ela)
@@ -612,6 +618,14 @@ export class MotorSync {
         if (sessaoAcabou(r)) { this.sessaoAcabouAgora(); }
         else if (r.ok) {
           let dados: T = await r.json();
+          // Troca de técnico no mesmo aparelho: a sessão do navegador já é de outra pessoa e esta tela ainda é a de antes.
+          // O dia do outro não entra neste banco nem nesta tela: o app abre a página de quem está com a sessão
+          const dono = (dados as { usuarioId?: unknown } | null)?.usuarioId;
+          if (this.usuarioId && typeof dono === "string" && dono !== this.usuarioId) {
+            this.sessaoAcabouAgora();
+            this.aoTrocarDeDono?.();
+            return { dados: guardada?.dados ?? null, baixadoEm: guardada?.baixadoEm ?? null, doAparelho: true };
+          }
           // A OS de ontem com gravação que ainda não subiu continua no Meu dia (lib/tecnico/saiu-do-dia)
           if (chave === "meuDia") dados = comGravacaoNaFila(dados, guardada?.dados, await this.banco.fila().catch(() => []));
           const baixadoEm = this.agora();

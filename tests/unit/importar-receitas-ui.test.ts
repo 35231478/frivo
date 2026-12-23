@@ -4,8 +4,8 @@
  *  - topo: Importar ▾ abre com "Com ajuda da IA" (com o módulo Frivo IA) e "Por planilha manualmente";
  *  - sem a permissão de lançar conta a receber, o Importar some (do topo e do "Mais opções");
  *  - no celular, "Importar por planilha" fica no "Mais opções";
- *  - a tela (página real): sem a permissão vai para /sem-permissao; com ela, o assistente de receitas mostra o modelo,
- *    a prévia (nada grava antes de confirmar) e o resultado, com o caminho de volta para a lista.
+ *  - a tela (página real): sem a permissão vai para /sem-permissao; com ela, a planilha única de receitas e despesas em
+ *    etapas (arquivo, o que não existe, conferência), com os arquivos já importados e o caminho de volta para a lista.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -20,6 +20,8 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/financeiro/contas-receber", useSearchParams: () => new URLSearchParams(), redirect: nav.redirect,
 }));
 const sessao = vi.hoisted(() => ({ atual: null as any }));
+const lotes = vi.hoisted(() => ({ atual: [] as any[] }));
+vi.mock("@/lib/importacao/lotes", () => ({ listarLotes: vi.fn(async () => lotes.atual) }));
 vi.mock("@/lib/modulos/pagina", () => ({ exigirModuloNaPagina: vi.fn(async () => sessao.atual) }));
 
 let root: Root;
@@ -130,88 +132,119 @@ async function escolherArquivo() {
   await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
   await esperar();
 }
-const ERRO_DUP = "Já lançada: CR-2026-0042 (mesmo cliente, código de referência e vencimento). A planilha só lança receitas novas: para mudar essa, use Editar na lista.";
-const PREVIA = {
-  podeAtualizar: true,
-  analise: {
-    linhas: [
-      { linha: 2, status: "criar", rotulo: "Manutenção preventiva — Clínica Alfa (fictícia) · R$ 1.250,00 · vence 10/01/2027", erros: [], valores: {} },
-      { linha: 3, status: "erro", rotulo: "Instalação — Mercado Beta (fictício)", erros: [ERRO_DUP], valores: {} },
-    ],
-    resumo: { total: 2, criar: 1, atualizar: 0, erros: 1, avisos: 0 }, colunasIgnoradas: [], colunas: { cabecalho: [], ligadas: {}, faltando: [] },
-  },
+const VAZIO = { quantidade: 0, valor: 0, baixados: 0 };
+const linha = (n: number, tipo: string, rotulo: string, erros: string[] = []) => ({ linha: n, status: erros.length ? "erro" : "criar", rotulo, erros, valores: {}, tipo });
+const previa = (o: Record<string, unknown> = {}) => ({
+  leitura: "SINAL", linhas: [linha(2, "RECEITA", "Manutenção preventiva"), linha(3, "DESPESA", "Combustível da equipe"), linha(4, "DESPESA", "Tarifa", ["vencimento: obrigatório."])],
+  resumo: { total: 3, criar: 2, atualizar: 0, erros: 1, avisos: 0 }, totais: { RECEITA: { quantidade: 1, valor: 1250.37, baixados: 0 }, DESPESA: { quantidade: 1, valor: 154.19, baixados: 1 } },
+  colunasIgnoradas: [], colunas: { cabecalho: [], ligadas: {}, faltando: [] }, faltam: { categorias: [], centros: [], pessoas: [] },
+  semCriar: { categorias: null, centros: null, clientes: null, fornecedores: null }, contas: [{ id: "cb1", nome: "Banco Fictício", padrao: true }, { id: "cb2", nome: "Caixa", padrao: false }], precisaDeConta: true, ...o,
+});
+const FALTAM = {
+  categorias: [{ chave: "DESPESA|combustivel", tipo: "DESPESA", nome: "Combustível", linhas: 1 }], centros: [{ chave: "obra sul", nome: "Obra Sul", linhas: 2 }],
+  pessoas: [{ chave: "RECEITA|clinica alfa", tipo: "RECEITA", nome: "Clínica Alfa", documento: null, linhas: 1 }, { chave: "DESPESA|posto beta", tipo: "DESPESA", nome: "Posto Beta", documento: null, linhas: 1 }],
 };
+const FEITO = { ok: true, receitas: 1, despesas: 1, baixados: 1, criados: { categorias: 1, centros: 1, clientes: 1, fornecedores: 1 }, loteId: "l1" };
+const etapa = () => $("[data-importar-lancamentos]")?.getAttribute("data-importar-lancamentos");
+async function digitar(el: HTMLInputElement | HTMLSelectElement, v: string) {
+  const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+  await act(async () => { Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, v); el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? "change" : "input", { bubbles: true })); });
+  await esperar();
+}
 
-const PREVIA_OK = { ...PREVIA, analise: { ...PREVIA.analise, linhas: [PREVIA.analise.linhas[0]], resumo: { total: 1, criar: 1, atualizar: 0, erros: 0, avisos: 0 } } };
-
-describe("tela: Importar receitas", () => {
-  it("sem a permissão de lançar conta a receber, a página manda para /sem-permissao", async () => {
+describe("tela: Importar receitas e despesas", () => {
+  it("sem lançar a receber nem a pagar, a página manda para /sem-permissao; quem lança um dos lados entra", async () => {
     logar(SO_VER);
     const { default: Pagina } = await import("@/app/(dashboard)/financeiro/contas-receber/importar/page");
     await expect(Pagina(params())).rejects.toThrow("REDIRECT /sem-permissao");
+    await pagina(montarPermissoes({ financeiro: ["visualizar", "fluxoCaixa"] }));
+    expect(txt($("h1"))).toMatch(/^Importar receitas e despesas/);
   });
 
-  it("modelo, prévia (nada grava antes de confirmar) e resultado, com o caminho de volta para a lista", async () => {
-    const enviados = rede([
-      { status: 200, json: PREVIA },
-      { status: 200, json: {} },
-      { status: 200, json: PREVIA_OK },
-      { status: 200, json: { ok: true, criados: 1, atualizados: 0, comErro: 0, erros: [], observacoes: ["1 receita entrou recebida, com o recebimento na data da planilha (sem e-mail de confirmação ao cliente)."], avisos: [] } },
-    ]);
+  it("nada falta: vai do arquivo direto à conferência; com erro nada entra, e sem erro a conta vale para a planilha inteira", async () => {
+    const certa = previa({ linhas: [linha(2, "RECEITA", "Manutenção preventiva"), linha(3, "DESPESA", "Combustível da equipe")], resumo: { total: 2, criar: 2, atualizar: 0, erros: 0, avisos: 0 } });
+    const enviados = rede([{ status: 200, json: previa() }, { status: 200, json: previa() }, { status: 200, json: {} }, { status: 200, json: certa }, { status: 200, json: FEITO }]);
     await pagina();
-    expect(txt($("h1"))).toBe("Importar receitas");
-    // 1. Modelo: os dois formatos, as obrigatórias e o "só lança"; sem "baixar cadastrados" (não é edição em massa)
-    expect($("[data-importacao=receitas]")).not.toBeNull();
-    expect($("[data-acao='baixar-modelo-xlsx']")!.getAttribute("href")).toBe("/api/importacao/receitas/modelo?formato=xlsx");
-    expect($("[data-acao='baixar-modelo-csv']")!.getAttribute("href")).toBe("/api/importacao/receitas/modelo?formato=csv");
-    expect(txt($("[data-importacao=receitas]"))).toMatch(/Obrigatórias: cnpj_cpf, descricao, valor, vencimento, categoria/);
-    expect(txt($("[data-so-cadastra]"))).toMatch(/A planilha só lança receitas novas/);
-    expect($("[data-acao='baixar-cadastrados']")).toBeNull();
-    expect($("[data-dica-exportar]")).toBeNull();
-
-    // 2. Prévia: só analisa
     await escolherArquivo();
-    expect(enviados.map((e) => [e.url, e.body.get("etapa")])).toEqual([["/api/importacao/receitas", "previa"]]);
-    expect($$("[data-linha-status]").map((l) => l.getAttribute("data-linha-status"))).toEqual(["criar", "erro"]);
-    expect(txt($("[data-linha-status=erro]"))).toContain(ERRO_DUP);
-    expect(txt($("[data-aviso-previa]"))).toMatch(/sem rateio, parcelamento ou repetição/);
-    // Só lança: sem o contador "serão atualizados" (seria sempre 0)
-    expect($$("[data-contador]").map((c) => c.getAttribute("data-contador"))).toEqual(["criar", "erro"]);
-    // O contador concorda com a planilha (receita é feminino) e com o número
-    expect(txt($("[data-contador=criar]"))).toMatch(/^1\s*será criada$/);
-    expect(document.body.textContent).not.toMatch(/atualizaç/);
-
-    // Tudo ou nada: com uma linha em erro, a confirmação fica fechada e a planilha com os erros traz TODAS as linhas
-    const confirmar = $("[data-acao='confirmar-importacao']") as HTMLButtonElement;
-    expect(confirmar.disabled).toBe(true);
+    expect(txt($("[data-contagem-lida]"))).toBe("1 receita e 2 despesas");
+    expect($$("[data-passo]").map((p) => p.getAttribute("data-passo"))).toEqual(["arquivo", "conferencia"]);
+    await clicar($("[data-acao=continuar]"));
+    expect(etapa()).toBe("conferencia");
+    expect(txt($("[data-total=receitas]"))).toMatch(/1\.250,37/);
+    expect(txt($("[data-total=despesas]"))).toMatch(/154,19.*1 já pagas/);
+    expect($$("[data-linha-status]").map((l) => l.getAttribute("data-linha-status"))).toEqual(["criar", "criar", "erro"]);
+    // Tudo ou nada: a confirmação fica fechada, e a planilha com os erros traz TODAS as linhas
+    expect(($("[data-acao=confirmar-importacao]") as HTMLButtonElement).disabled).toBe(true);
     expect(txt($("[data-bloqueada]"))).toBe("Nenhuma linha entra enquanto houver erro. Corrija a linha marcada e envie a planilha de novo.");
-    await clicar($("[data-acao='baixar-erros']"));
-    expect(JSON.parse(String(enviados[1].body)).erros.map((e: any) => e.linha)).toEqual([2, 3]);
-    await escolherArquivo();
-
-    // 3. Confirmação → resultado
-    await clicar($("[data-acao='confirmar-importacao']"));
-    expect(enviados.filter((e) => e.body instanceof FormData).map((e) => e.body.get("etapa"))).toEqual(["previa", "previa", "confirmar"]);
-    expect(txt($("[data-resumo-final]"))).toBe("1 criada.");
-    expect(txt($("[data-observacoes]"))).toMatch(/entrou recebida/);
-    expect($("[data-resultado] [data-acao='ver-contas-receber']")!.getAttribute("href")).toBe("/financeiro/contas-receber");
+    await clicar($("[data-acao=baixar-erros]"));
+    expect(JSON.parse(String(enviados[2].body)).erros.map((e: any) => e.linha)).toEqual([2, 3, 4]);
+    await digitar($("[data-campo=conta]") as HTMLSelectElement, "cb2");
+    expect(enviados[3].body.get("conta")).toBe("cb2");
+    await clicar($("[data-acao=confirmar-importacao]"));
+    expect(enviados.filter((e) => e.body instanceof FormData).map((e) => [e.url, e.body.get("etapa")])).toEqual([["/api/importacao/lancamentos", "previa"], ["/api/importacao/lancamentos", "previa"], ["/api/importacao/lancamentos", "previa"], ["/api/importacao/lancamentos", "confirmar"]]);
+    expect(enviados[4].body.get("conta")).toBe("cb2");
+    expect(txt($("[data-resumo-final]"))).toBe("1 receita e 1 despesa lançadas, 1 já baixada.");
+    expect(txt($("[data-nascidos]"))).toBe("Criados junto: 1 categoria, 1 centro de custo, 1 cliente, 1 fornecedor.");
+    expect($("[data-acao=ver-contas-receber]")!.getAttribute("href")).toBe("/financeiro/contas-receber");
   });
 
-  it("aberta pelo Importar ▾ do Extrato ou da Competência: o voltar e o botão do fim levam de volta para lá", async () => {
-    for (const [de, href, rotulo] of [["extrato", "/financeiro/extrato", "Ver extrato"], ["competencia", "/financeiro/competencia", "Ver competência"]]) {
-      rede([{ status: 200, json: PREVIA_OK }, { status: 200, json: { ok: true, criados: 1, atualizados: 0, comErro: 0, erros: [], observacoes: [], avisos: [] } }]);
+  it("o que não existe aparece em duas etapas, marcado; o cliente sem documento pede o CNPJ, e só o marcado vai", async () => {
+    const enviados = rede([{ status: 200, json: previa({ faltam: FALTAM }) }, { status: 200, json: previa({ faltam: FALTAM }) }]);
+    await pagina();
+    await escolherArquivo();
+    expect($$("[data-passo]").map((p) => p.getAttribute("data-passo"))).toEqual(["arquivo", "cadastros", "pessoas", "conferencia"]);
+    await clicar($("[data-acao=continuar]"));
+    expect($$("[data-novos]").map((x) => x.getAttribute("data-novos"))).toEqual(["categorias-despesa", "centros"]);
+    await clicar($("[data-novo='cen:obra sul'] input"));
+    await clicar($("[data-acao=continuar]"));
+    const cliente = $("[data-novo='pes:RECEITA|clinica alfa']")!;
+    expect((cliente.querySelector("input[type=checkbox]") as HTMLInputElement).checked).toBe(false);
+    expect(($("[data-novo='pes:DESPESA|posto beta'] input[type=checkbox]") as HTMLInputElement).checked).toBe(true);
+    // Marcado sem o documento: diz o que falta e não deixa seguir
+    await digitar(cliente.querySelector("[data-campo=documento-novo]") as HTMLInputElement, "123");
+    expect(txt($("[data-pendencia]"))).toBe("CNPJ ou CPF inválido.");
+    expect(($("[data-acao=continuar]") as HTMLButtonElement).disabled).toBe(true);
+    await digitar(cliente.querySelector("[data-campo=documento-novo]") as HTMLInputElement, "11.222.333/0001-81");
+    await clicar($("[data-acao=continuar]"));
+    expect(JSON.parse(enviados[1].body.get("criar") as string)).toEqual({
+      categorias: ["DESPESA|combustivel"], centros: [],
+      pessoas: [{ chave: "RECEITA|clinica alfa", nome: "", documento: "11.222.333/0001-81" }, { chave: "DESPESA|posto beta" }],
+    });
+    await clicar($("[data-acao=voltar-etapa]"));
+    expect(etapa()).toBe("pessoas");
+  });
+
+  it("sem a permissão de cadastrar, a lista diz o motivo e nada fica marcado", async () => {
+    rede([{ status: 200, json: previa({ faltam: FALTAM, semCriar: { categorias: "Seu perfil não cadastra categorias.", centros: null, clientes: null, fornecedores: null } }) }]);
+    await pagina();
+    await escolherArquivo();
+    await clicar($("[data-acao=continuar]"));
+    expect(txt($("[data-novos=categorias-despesa] [data-sem-criar]"))).toBe("Seu perfil não cadastra categorias.");
+    expect(($("[data-novo='cat:DESPESA|combustivel'] input") as HTMLInputElement).disabled).toBe(true);
+  });
+
+  it("trocar o que há na planilha confere de novo", async () => {
+    const enviados = rede([{ status: 200, json: previa() }, { status: 200, json: previa({ leitura: "DESPESAS" }) }]);
+    await pagina();
+    await escolherArquivo();
+    await digitar($("[data-campo=leitura]") as HTMLSelectElement, "DESPESAS");
+    expect(enviados.map((e) => e.body.get("leitura"))).toEqual([null, "DESPESAS"]);
+  });
+
+  it("os arquivos já importados: quem, quando e situação; o desfazer é de quem configura a empresa", async () => {
+    lotes.atual = [{ id: "l1", entidade: "lancamentos", arquivo: "janeiro.xlsx", criadoEm: "2027-01-05T12:00:00.000Z", quem: "Marina Prado", criados: 7, atualizados: 0, comErro: 2, avisos: 0, desfeitoEm: null, desfeitoPor: null, apagados: 0, pendentes: 7 }];
+    await pagina();
+    expect(txt($("[data-lote=l1]"))).toMatch(/janeiro\.xlsx\s*Receitas e despesas\s*Marina Prado.*Importada\s*7 criados · 2 com erro/);
+    expect($("[data-lote=l1] [data-acao=ver-lote]")).not.toBeNull();
+    await pagina(montarPermissoes({ financeiro: ["visualizar", "contasReceber"] }));
+    expect($("[data-lote=l1] [data-acao=ver-lote]")).toBeNull();
+    lotes.atual = [];
+  });
+
+  it("aberta pelo Importar ▾ do Extrato ou da Competência, o voltar leva de volta para lá; origem desconhecida, ao Contas a receber", async () => {
+    for (const [de, href] of [["extrato", "/financeiro/extrato"], ["competencia", "/financeiro/competencia"], ["qualquer-coisa", "/financeiro/contas-receber"]]) {
       await pagina(permissoesTotais(), de);
       expect($("[data-voltar]")!.getAttribute("href")).toBe(href);
-      await escolherArquivo();
-      await clicar($("[data-acao='confirmar-importacao']"));
-      const botao = $(`[data-resultado] [data-acao='ver-${de}']`);
-      expect(botao!.getAttribute("href")).toBe(href);
-      expect(txt(botao)).toBe(rotulo);
     }
-  });
-
-  it("origem desconhecida volta para o Contas a receber", async () => {
-    await pagina(permissoesTotais(), "qualquer-coisa");
-    expect($("[data-voltar]")!.getAttribute("href")).toBe("/financeiro/contas-receber");
   });
 });

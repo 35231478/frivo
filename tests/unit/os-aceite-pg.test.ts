@@ -536,7 +536,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect(await prisma.ordemServico.findUnique({ where: { id: r.json.id } })).toMatchObject({ origem: "PORTAL_CLIENTE", contatoOrigemId: "kPrincipal", status: "AGUARDANDO_ATENDIMENTO" });
     expect(await historico(r.json.id, "Chamado aberto em emergência")).toEqual([]);
     // Declarar emergência sem a empresa exigir nada: é um chamado comum
-    const e = await chamado({ emergencia: true });
+    const e = await chamado({ emergencia: true, descricao: "Split da sala 2 sem gelar" });
     expect(e.status).toBe(201);
     expect(await historico(e.json.id, "Chamado aberto em emergência")).toEqual([]);
     expect(await prisma.osAceite.count({ where: { situacao: "PENDENTE" } })).toBe(2);
@@ -571,7 +571,8 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     comoContato();
     expect((await chamado()).status).toBe(201);                // e1 não exige: livre
     await opcao({ portalAceiteObrigatorio: true });
-    expect((await chamado()).status).toBe(201);                // e1 exige, mas o hospital não tem pendência (a do shopping não conta)
+    // Outro pedido: o mesmo texto em seguida é reenvio do primeiro
+    expect((await chamado({ descricao: "Split da sala 2 sem gelar" })).status).toBe(201); // e1 exige, mas o hospital não tem pendência (a do shopping não conta)
     comoContato("kShopping", "c2");
     expect((await chamado()).status).toBe(409);                // o shopping, sim
   });

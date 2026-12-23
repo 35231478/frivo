@@ -59,7 +59,7 @@ async function escrever(el: Element | null, v: string) {
   await esperar();
 }
 const gravacoes = () => chamadas.filter((c) => c.metodo !== "GET");
-const toasts = () => [...document.querySelectorAll("[data-toast]")].map((t) => [txt(t), t.getAttribute("data-toast")]);
+const toasts = () => [...document.querySelectorAll("[data-toast]")].map((t) => [txt(t.querySelector("[data-toast-texto]")), t.getAttribute("data-toast")]);
 
 const URL_JUSTIFICAR = "/api/ordens/os1/atraso-justificado";
 const osAtrasada = (extra: Record<string, unknown> = {}) => ({

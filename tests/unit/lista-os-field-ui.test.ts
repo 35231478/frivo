@@ -179,7 +179,7 @@ describe("lista de OS igual ao Field", () => {
     await clicar($("[data-abrir-filtros]"));
     expect($("[data-aviso-filtros]")).toBeNull();
     const ordem = $$("[data-cartao-filtro]").map((c) => c.getAttribute("data-cartao-filtro"));
-    expect(ordem.slice(0, 9)).toEqual(["numero", "descricao", "tipoOsId", "marcadorId", "abertura", "uf", "clienteId", "localizacao", "cep"]);
+    expect(ordem.slice(0, 9)).toEqual(["numero", "descricao", "tipoOsId", "marcadorId", "abertura", "solicitacao", "status", "clienteId", "marcadorClienteId"]); // a ordem do Field (lote F3; o marcador do cliente é do F4)
     await digitar($<HTMLInputElement>("[data-pesquisar-filtros]"), "estado");
     expect($$("[data-cartao-filtro]").map((c) => c.getAttribute("data-cartao-filtro"))).toEqual(["uf"]);
     await digitar($<HTMLInputElement>("[data-pesquisar-filtros]"), "nada disso");

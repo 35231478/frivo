@@ -75,15 +75,16 @@ const erroDoCampo = (nome: string) => $(`[data-campo-nome="${nome}"]`)?.querySel
 const escritas = () => chamadas.filter((c) => c.metodo !== "GET");
 
 describe("Nova OS: cada erro no seu campo", () => {
-  it("sem cliente, sem quem executa e sem descrição: os três marcados, a faixa resume e o foco vai ao cliente; nada vai ao servidor", async () => {
+  it("sem cliente, sem tipo de OS, sem quem executa e sem descrição: os quatro marcados, a faixa resume e o foco vai ao cliente; nada vai ao servidor", async () => {
     const { default: NovaOrdemPage } = await import("@/app/(dashboard)/ordens/nova/page");
     await montar(createElement(NovaOrdemPage));
     await clicar(botao("Abrir ordem de serviço"));
     expect(escritas()).toEqual([]);
     expect(erroDoCampo("clienteId")).toBe("Selecione o cliente.");
+    expect(erroDoCampo("tipoOsId")).toBe("Selecione o tipo de OS."); // obrigatório, como no Field (23/12)
     expect(erroDoCampo("execucao")).toBe("Escolha quem executa: uma equipe ou um ou mais colaboradores.");
     expect(erroDoCampo("descricao")).toBe("Descreva o serviço ou problema.");
-    expect($("[data-resumo-erros]")!.textContent).toContain("3 campos para corrigir");
+    expect($("[data-resumo-erros]")!.textContent).toContain("4 campos para corrigir");
     const gatilho = $<HTMLElement>('[data-campo-nome="clienteId"] [aria-invalid="true"]')!;
     expect(gatilho).toBeTruthy();
     expect(document.activeElement).toBe(gatilho);
@@ -95,13 +96,13 @@ describe("Nova OS: cada erro no seu campo", () => {
     // digitou: o erro da descrição some na hora
     await digitar(desc, "Split pingando");
     expect(erroDoCampo("descricao")).toBeNull();
-    expect($("[data-resumo-erros]")!.textContent).toContain("2 campos para corrigir");
+    expect($("[data-resumo-erros]")!.textContent).toContain("3 campos para corrigir");
   });
 
   it("o erro do servidor cai no campo certo (cliente inválido → no cliente, com foco)", async () => {
     // o cliente vem pela URL (como o "Nova OS" da ficha do cliente): o servidor recusa mesmo assim
-    window.history.replaceState(null, "", "/ordens/nova?clienteId=c1");
-    respostas["GET /api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [] }] };
+    window.history.replaceState(null, "", "/ordens/nova?clienteId=c1&tipoOsId=tp1");
+    respostas["GET /api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [{ id: "tp1" }] }] };
     respostas["GET /api/equipes"] = { status: 200, corpo: [{ id: "eq1", nome: "Alfa", liderId: "t1", membroIds: ["t1"] }] };
     respostas["POST /api/ordens"] = { status: 400, corpo: { erro: "Cliente inválido.", campos: { clienteId: "Cliente inválido." } } };
     const { default: NovaOrdemPage } = await import("@/app/(dashboard)/ordens/nova/page");

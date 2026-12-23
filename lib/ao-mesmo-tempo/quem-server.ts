@@ -35,6 +35,6 @@ export async function quemEditouContrato(contratoId: string): Promise<{ quem: Qu
 export const DADOS_ALTERADOS = "Dados do contrato alterados";
 
 export async function quemEditouOrcamento(orcamentoId: string): Promise<{ quem: QuemMudou | null; oque: string[] }> {
-  const e = await prisma.orcamentoEvento.findFirst({ where: { orcamentoId, tipo: { in: ["EDITADO", "VALOR"] } }, orderBy: maisNova, select: { ...comNome, detalhe: true } });
+  const e = await prisma.orcamentoEvento.findFirst({ where: { orcamentoId, tipo: { in: ["EDITADO", "VALOR", "VENDA_EDITADA", "VENDA_CRIADA"] } }, orderBy: maisNova, select: { ...comNome, detalhe: true } });
   return { quem: lido(e), oque: e?.detalhe ? [e.detalhe] : [] };
 }

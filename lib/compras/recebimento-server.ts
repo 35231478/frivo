@@ -26,6 +26,7 @@ import { recebidoDoItem } from "@/lib/compras/recebimento-calc";
 export { recebidoDoItem };
 import { formatarMoeda } from "@/lib/utils";
 import { hojeDiaCivil } from "@/lib/fuso";
+import { comMesAberto, exigirMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
 export class ErroRecebimento extends Error { constructor(readonly status: number, msg: string, readonly repetida = false) { super(msg); } }
@@ -56,7 +57,11 @@ export interface ResultadoRecebimento {
   avisos: string[];
 }
 
-export async function receberPedido(p: { empresaId: string; usuarioId: string; pedidoId: string; corpo: CorpoRecebimento; confirmarRepetida?: boolean }): Promise<ResultadoRecebimento> {
+export function receberPedido(p: { empresaId: string; usuarioId: string; pedidoId: string; corpo: CorpoRecebimento; confirmarRepetida?: boolean }): Promise<ResultadoRecebimento> {
+  return recusaComo((m) => new ErroRecebimento(409, m), () => receberPedidoSemTrava(p));
+}
+
+async function receberPedidoSemTrava(p: { empresaId: string; usuarioId: string; pedidoId: string; corpo: CorpoRecebimento; confirmarRepetida?: boolean }): Promise<ResultadoRecebimento> {
   const { empresaId, usuarioId, pedidoId, corpo } = p;
   const [temFinanceiro, temEstoque] = await Promise.all([temModulo(empresaId, "financeiro"), temModulo(empresaId, "estoque")]);
   return prisma.$transaction(async (tx) => {
@@ -143,6 +148,7 @@ export async function receberPedido(p: { empresaId: string; usuarioId: string; p
     const contas: ResultadoRecebimento["contas"] = [];
     if (temFinanceiro && rateio.valorTotal > 0) {
       const parcelas = parcelasDoRecebimento(rateio.valorTotal, corpo.parcelas, corpo.primeiroVencimento, corpo.intervalo);
+      await exigirMesAberto(tx, empresaId, parcelas.map((x) => x.vencimento));
       const numeros = await reservarNumeros(tx, empresaId, "conta_pagar", parcelas.length);
       const contaBancariaId = await contaPadraoDaEmpresa(empresaId, tx);
       for (const [k, pa] of parcelas.entries()) {
@@ -178,10 +184,14 @@ export async function receberPedido(p: { empresaId: string; usuarioId: string; p
 
 export interface ResultadoDevolucao { valorDevolvido: number; status: string; abatimentos: { numero: string; valor: number }[] }
 
-export async function devolverAoFornecedor(p: { empresaId: string; usuarioId: string; pedidoId: string; recebimentoId: string; corpo: CorpoDevolucaoFornecedor }): Promise<ResultadoDevolucao> {
+export function devolverAoFornecedor(p: { empresaId: string; usuarioId: string; pedidoId: string; recebimentoId: string; corpo: CorpoDevolucaoFornecedor }): Promise<ResultadoDevolucao> {
+  return recusaComo((m) => new ErroRecebimento(409, m), () => devolverAoFornecedorSemTrava(p));
+}
+
+async function devolverAoFornecedorSemTrava(p: { empresaId: string; usuarioId: string; pedidoId: string; recebimentoId: string; corpo: CorpoDevolucaoFornecedor }): Promise<ResultadoDevolucao> {
   const { empresaId, usuarioId, pedidoId, recebimentoId, corpo } = p;
   const temFinanceiro = await temModulo(empresaId, "financeiro");
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction((tx) => comMesAberto(tx, empresaId, { pagar: { recebimentoCompraId: recebimentoId } }, async () => {
     await tx.$executeRaw`SELECT id FROM pedidos_compra_recebimentos WHERE id = ${recebimentoId} AND empresa_id = ${empresaId} FOR UPDATE`;
     const rec = await tx.pedidoCompraRecebimento.findFirst({
       where: { id: recebimentoId, empresaId, pedidoId },
@@ -244,5 +254,5 @@ export async function devolverAoFornecedor(p: { empresaId: string; usuarioId: st
       detalhe: `${pedidos.map((d) => `${doRec.get(d.itemId)!.pedidoItem.descricao}: ${qtd(d.quantidade)} ${doRec.get(d.itemId)!.pedidoItem.unidade}`).join("; ")} · ${formatarMoeda(valorDevolvido)} · ${corpo.motivo}`.slice(0, 1000),
     }, tx);
     return { valorDevolvido, status, abatimentos };
-  }, { timeout: 30_000 });
+  }), { timeout: 30_000 });
 }
