@@ -729,7 +729,6 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     { soCriar: ["formato", "quantidadeInicial", "custoInicial", "variacoes"] }),
   },
   servicos: {
-    clonavel: true, naoClonar: ["codigo"],
     entidade: "servicos", modelo: "servico", massa: true, singular: "serviço", plural: "serviços", perguntarAoFechar: true, criarOutro: true,
     // Como no Conta Azul: Ações na linha, cadastro em tela cheia, Clonar e Excluir (só sem uso)
     visualizarAoAbrir: true, clonavel: true, naoClonar: ["codigo", "descricao"], excluivel: true, padraoContaAzul: true, soComCusto: ["valorCusto"],
