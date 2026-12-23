@@ -142,7 +142,9 @@ export function pendenciasTomador(t: TomadorEmissao): Pendencia[] {
   const p: Pendencia[] = [];
   const add = (texto: string) => p.push({ area: "tomador", texto, link, rotuloLink: "Editar o cliente" });
   const doc = digitos(t.cpfCnpj ?? "");
-  if (!(doc.length === 11 ? cpfValido(doc) : doc.length === 14 ? cnpjValido(doc) : false)) add("CPF/CNPJ do cliente inválido.");
+  // CPF/CNPJ não é obrigatório no cadastro (tela única, 22/12): a nota pede na hora de emitir
+  if (!doc) add("CPF/CNPJ do cliente: informe para emitir a nota.");
+  else if (!(doc.length === 11 ? cpfValido(doc) : doc.length === 14 ? cnpjValido(doc) : false)) add("CPF/CNPJ do cliente inválido.");
   if (!t.nome?.trim()) add("Nome / razão social do cliente.");
   const falta = ([[t.endereco, "logradouro"], [t.numero, "número"], [t.bairro, "bairro"], [t.cidade, "cidade"]] as const)
     .filter(([v]) => !v?.toString().trim()).map(([, n]) => n as string);

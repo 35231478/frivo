@@ -93,7 +93,7 @@ describe.skipIf(!URL_PG)("estoque no PostgreSQL real: concorrência e atomicidad
 
   it("produto de outra empresa: recusado antes de tocar em qualquer coisa", async () => {
     await prisma.empresa.create({ data: { id: "e2", nome: "Outra", cnpj: `d-${process.pid}`, email: "o@x.com" } });
-    await expect(movimentar({ empresaId: "e2", produtoId: "p1", operacao: "ENTRADA", valor: 5 })).rejects.toThrow(/Produto inválido/);
+    await expect(movimentar({ empresaId: "e2", produtoId: "p1", operacao: "ENTRADA", valor: 5 })).rejects.toThrow(/Produto: opção inválida/);
     expect(await somaRazao("p1")).toBe(await saldo("p1"));
   });
 

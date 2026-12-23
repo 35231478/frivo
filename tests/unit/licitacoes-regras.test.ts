@@ -53,6 +53,8 @@ describe("sessão no cartão", () => {
     expect(sessaoNoCartao("2027-03-08T12:00:00.000Z", AGORA)).toMatchObject({ texto: "Passou 08/03", tom: "atrasado" });
     // 23:30 de Brasília ainda é o mesmo dia (em UTC já é o seguinte)
     expect(sessaoNoCartao("2027-03-11T02:30:00.000Z", AGORA)).toMatchObject({ texto: "Hoje 23:30" });
+    // 21h de Brasília é meia-noite UTC: continua sendo hoje
+    expect(sessaoNoCartao("2027-03-11T00:00:00.000Z", AGORA)).toMatchObject({ texto: "Hoje 21:00", dias: 0 });
   });
 });
 

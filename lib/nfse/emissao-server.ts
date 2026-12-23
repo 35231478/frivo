@@ -21,7 +21,7 @@ import { emailsSugeridos } from "@/lib/nfse/emails-server";
 import { digitos } from "@/lib/documento";
 import { LABELS_STATUS_MEDICAO } from "@/lib/utils";
 import { buscarMunicipio, normalizarNome } from "@/lib/nfse/municipio";
-import { rotuloMunicipio, servicoNaIncidencia } from "@/lib/fiscal/iss-municipio";
+import { rotuloMunicipio, SELECT_REGRA_SERVICO, servicoNaIncidencia } from "@/lib/fiscal/iss-municipio";
 import { locaisDasLinhas, municipioDoPrestador, municipiosDosLocais, regrasIss } from "@/lib/fiscal/iss-municipio-server";
 import { baseRetencoes, calcularRetencoes, retencoesDaMedicao } from "@/lib/financeiro/retencoes";
 import { ambienteDisponivel, baixarNfse, consultarEmpresa, consultarNfse, emiteNoPadraoNacional, emitirNfse, ErroPlugNotas, mensagemLimpa } from "@/lib/nfse/plugnotas";
@@ -51,6 +51,8 @@ const SELECT_SERVICO = {
   issRetido: true, issDevidoNoLocal: true, cnae: true, discriminacaoPadrao: true,
   // Reforma tributária: a classificação do IBS/CBS própria do serviço (vazio = o padrão da empresa)
   ibscbsClassTrib: true, ibscbsIndOp: true,
+  // Frente F, item 7: a regra do serviço por cidade de prestação (alíquota, ISS retido, código municipal)
+  municipios: { select: SELECT_REGRA_SERVICO },
 } as const;
 
 /* ───────── Código IBGE da cidade do cliente ───────── */
@@ -158,7 +160,7 @@ function nfManual(c: Carga): string | null {
 async function tomadorDe(c: Carga, codigoCidade: string | null): Promise<TomadorEmissao> {
   const cl = c.medicao.cliente;
   return {
-    id: cl.id, nome: cl.nome, cpfCnpj: cl.cpfCnpj, email: await emailCobranca(cl),
+    id: cl.id, nome: cl.nome, cpfCnpj: cl.cpfCnpj ?? "", email: await emailCobranca(cl),
     endereco: cl.endereco, numero: cl.numero, complemento: cl.complemento, bairro: cl.bairro,
     cidade: cl.cidade, estado: cl.estado, cep: cl.cep, codigoCidade,
   };

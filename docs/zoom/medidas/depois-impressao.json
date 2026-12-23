@@ -1,0 +1,91 @@
+[
+ {
+  "nome": "receber-padrao",
+  "colunas": 7,
+  "faltam": [],
+  "faltamValores": [],
+  "paginas": 2
+ },
+ {
+  "nome": "receber-todas-colunas",
+  "colunas": 12,
+  "faltam": [],
+  "faltamValores": [],
+  "paginas": 2
+ },
+ {
+  "nome": "pagar-todas-colunas",
+  "colunas": 14,
+  "faltam": [],
+  "faltamValores": [],
+  "paginas": 1
+ },
+ {
+  "nome": "extrato",
+  "colunas": 5,
+  "faltam": [],
+  "faltamValores": [],
+  "paginas": 2
+ },
+ {
+  "nome": "competencia",
+  "colunas": 5,
+  "faltam": [],
+  "faltamValores": [],
+  "paginas": 2
+ },
+ {
+  "nome": "fluxo-caixa",
+  "colunas": 6,
+  "faltam": [],
+  "faltamValores": [],
+  "paginas": 1
+ },
+ {
+  "nome": "recibo",
+  "colunas": 0,
+  "faltam": [],
+  "faltamValores": [],
+  "paginas": 1
+ },
+ {
+  "nome": "pdf-baixas",
+  "paginas": 1,
+  "info": "841.89 x 595.28 pts (A4)"
+ },
+ {
+  "nome": "pdf-categorias-mensal",
+  "paginas": 1,
+  "info": "841.89 x 595.28 pts (A4)"
+ },
+ {
+  "nome": "pdf-analise-centros",
+  "paginas": 1,
+  "info": "841.89 x 595.28 pts (A4)"
+ },
+ {
+  "nome": "pdf-dre-centro-custo",
+  "paginas": 1,
+  "info": "841.89 x 595.28 pts (A4)"
+ },
+ {
+  "nome": "pdf-posicao-contas",
+  "paginas": 1,
+  "info": "841.89 x 595.28 pts (A4)"
+ },
+ {
+  "nome": "pdf-relacao-contas",
+  "paginas": 2,
+  "info": "841.89 x 595.28 pts (A4)"
+ },
+ {
+  "nome": "pdf-vendas-clientes",
+  "paginas": 1,
+  "info": "841.89 x 595.28 pts (A4)"
+ },
+ {
+  "nome": "pdf-impostos-notas",
+  "paginas": 1,
+  "info": "841.89 x 595.28 pts (A4)"
+ }
+]

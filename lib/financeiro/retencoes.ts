@@ -1,4 +1,6 @@
 import { ratearDesconto } from "@/lib/nfse/nota";
+import { SELECT_REGRA_SERVICO } from "@/lib/fiscal/iss-municipio";
+import { round2 } from "@/lib/orcamentos/calculo";
 
 /**
  * Retenções na fonte do faturamento (medição): ISS retido + IR, PIS, COFINS, CSLL e INSS opcionais.
@@ -32,10 +34,33 @@ export function calcularRetencoes(base: number, r: Retencoes): Detalhamento {
   for (const def of RETENCOES) {
     const a = r[def.chave];
     if (a == null) continue;
-    linhas.push({ chave: def.chave, rotulo: def.rotulo, aliquota: a, valor: Math.round((b * a) / 100) / 100 });
+    linhas.push({ chave: def.chave, rotulo: def.rotulo, aliquota: a, valor: round2((b * a) / 10_000) });
   }
   const total = linhas.reduce((s, l) => s + centavos(l.valor), 0);
   return { bruto: b / 100, linhas, total: total / 100, liquido: (b - total) / 100 };
+}
+
+/** Quanto de um lançamento vale (22/12: a parcela cancelada leva a parte dela do imposto retido), em centavos */
+export interface Proporcao { parte: number; todo: number }
+export const naProporcao = (valor: number, p: Proporcao) =>
+  (p.parte >= p.todo || p.todo <= 0 ? valor : Math.round((centavos(valor) * p.parte) / p.todo) / 100);
+/** A nota e cada imposto na proporção do que vale (as alíquotas não mudam); inteira, volta como veio */
+export function retencoesNaProporcao(d: Detalhamento, p: Proporcao): Detalhamento {
+  if (p.parte >= p.todo || p.todo <= 0) return d;
+  const bruto = naProporcao(d.bruto, p);
+  const linhas = d.linhas.map((l) => ({ ...l, valor: naProporcao(l.valor, p) }));
+  const total = linhas.reduce((s, l) => s + centavos(l.valor), 0);
+  return { bruto, linhas, total: total / 100, liquido: (centavos(bruto) - total) / 100 };
+}
+
+/**
+ * A fatura para o cliente: o valor dela, os impostos retidos e o que ele paga, igual à conta e ao boleto. Pelo retido
+ * GRAVADO, que é o que gerou a conta. Sem retenção, null: o valor da fatura já é o que se paga.
+ */
+export interface APagarDaFatura { fatura: number; retido: number; aPagar: number }
+export function aPagarDaFatura(m: { valorLiquido: unknown; valorRetencoes?: unknown }): APagarDaFatura | null {
+  const fatura = centavos(Number(m.valorLiquido ?? 0)), retido = centavos(Number(m.valorRetencoes ?? 0));
+  return retido > 0 ? { fatura: fatura / 100, retido: retido / 100, aPagar: (fatura - retido) / 100 } : null;
 }
 
 /** O que está gravado na medição (Decimal/number/null) → alíquotas por chave */
@@ -102,6 +127,8 @@ export interface RetencoesDoServico {
 export const SELECT_RETENCOES_SERVICO = {
   id: true, issRetido: true, issDevidoNoLocal: true, aliquotaISS: true, retIr: true, aliquotaIR: true, retPis: true, aliquotaPIS: true,
   retCofins: true, aliquotaCOFINS: true, retCsll: true, aliquotaCSLL: true, retInss: true, aliquotaINSS: true,
+  // Frente F, item 7: a regra do serviço por cidade de prestação (servicoNaIncidencia)
+  municipios: { select: SELECT_REGRA_SERVICO },
 } as const;
 
 /** Retenção → caixinha e alíquota no cadastro do serviço */
@@ -170,4 +197,14 @@ export function baseRetencoes(m: { valorTotal: unknown; valorLiquido: unknown; i
   const descontos = ratearDesconto(valores, Number(m.valorTotal) - Number(m.valorLiquido));
   const c = m.itens.reduce((s, i, k) => ((i.tipo ?? "SERVICO") === "SERVICO" ? s + Math.round(valores[k] * 100) - Math.round(descontos[k] * 100) : s), 0);
   return Math.max(c, 0) / 100;
+}
+
+/**
+ * As retenções da fatura inteira: cada imposto sobre a base dele (só os serviços) e o líquido que o cliente paga, que é
+ * o valor da nota menos o retido. Com produto na fatura, a base é menor que o valor da nota.
+ */
+export function retencoesDaFatura(m: Parameters<typeof baseRetencoes>[0] & Partial<Record<CampoRetencao, unknown>>): Detalhamento {
+  const d = calcularRetencoes(baseRetencoes(m), retencoesDaMedicao(m));
+  const bruto = centavos(Number(m.valorLiquido));
+  return { ...d, bruto: bruto / 100, liquido: (bruto - centavos(d.total)) / 100 };
 }

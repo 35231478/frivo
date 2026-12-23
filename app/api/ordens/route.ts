@@ -1,6 +1,7 @@
 import { whereOrigemOs } from "@/lib/solicitacoes";
 import { servicoAnterior } from "@/lib/garantia/servidor";
 import { motivoNaoMarcarGarantia, rotuloDaOsDe } from "@/lib/garantia/regras";
+import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { contratoDaOs } from "@/lib/os/contrato-da-os-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
@@ -121,8 +122,13 @@ export async function POST(req: NextRequest) {
   // Quem executa é obrigatório ao abrir a OS: equipe OU colaboradores (+ veículo puxado/escolhido)
   const prep = await prepararExecucao(empresaId, body?.execucao);
   if ("erro" in prep) return erroNoCampo("execucao", prep.erro);
+  // Cadastro único, fase 2: quem ainda não é Cliente é conferido aqui (permissão no servidor, sem gravar); a etiqueta
+  // Cliente só é marcada logo antes de criar a OS. As conferências seguem com o cliente que já existe
+  const escolha = await prepararEscolha(session.user!, "cliente", parsed.data.clienteId, "clienteId");
+  if (!escolha.ok) return escolha.resposta;
+  parsed.data.clienteId = escolha.paraConferir ?? "";
   // Cliente/endereço/contrato da mesma empresa
-  if (!(await prisma.cliente.findFirst({ where: { id: parsed.data.clienteId, empresaId }, select: { id: true } })))
+  if (parsed.data.clienteId && !(await prisma.cliente.findFirst({ where: { id: parsed.data.clienteId, empresaId }, select: { id: true } })))
     return erroNoCampo("clienteId", "Cliente inválido.");
   // SEG-07: o local é do cliente da OS (e da empresa)
   const erroLocal = await erroDoLocalDaOs(empresaId, parsed.data.clienteId, parsed.data.unidadeId);
@@ -149,6 +155,11 @@ export async function POST(req: NextRequest) {
     const motivo = motivoNaoMarcarGarantia({ servico, temFatura: false, cancelada: false });
     if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
     garantiaDeOsId = servico!.osId;
+  }
+  if (escolha.marca) {
+    const g = await escolha.gravar();
+    if (!g.ok) return g.resposta;
+    parsed.data.clienteId = g.id ?? "";
   }
 
   let os;

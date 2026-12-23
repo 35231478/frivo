@@ -9,6 +9,7 @@ import { paramsDe } from "@/lib/listagem";
 import { situacaoPagar } from "@/lib/financeiro-status";
 import { categoriaDaConta } from "@/lib/financeiro/categoria";
 import { rotuloCategorias } from "@/lib/financeiro/rateio";
+import { parteDaContaPagar } from "@/lib/financeiro/rateio-parte";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { formatarData, formatarDataHora, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { protegerFormula } from "@/lib/exportacao/formula";
@@ -25,7 +26,7 @@ const MAX_LINHAS = 20000;
  * ganhou nos P1 a P7 entram no fim (P8), como no receber.
  */
 const COLUNAS_CSV_PAGAR = [
-  "Número", "Fornecedor", "CNPJ/CPF", "Descrição", "Categoria", "Centro de custo", "Vencimento", "Valor", "Situação", "Pago", "Em aberto",
+  "Número", "Fornecedor", "CPF/CNPJ", "Descrição", "Categoria", "Centro de custo", "Vencimento", "Valor", "Situação", "Pago", "Em aberto",
   "Previsão de pagamento", "Data do pagamento", "Forma de pagamento", "Conta de pagamento", "Competência", "Código de referência",
   "Parcela", "Rateio", "Origem", "Documento de origem", "Data do lançamento", "Agendado em",
 ] as const;
@@ -61,7 +62,7 @@ export async function GET(req: NextRequest) {
         _count: { select: { despesasReembolso: true, fechamentoLinhas: true } },
         rateios: {
           orderBy: [{ ordem: "asc" }, { id: "asc" }],
-          select: { valor: true, percentual: true, categoria: { select: { nome: true } }, centros: { orderBy: { id: "asc" }, select: { centroCusto: { select: { nome: true } } } } },
+          select: { categoriaId: true, valor: true, percentual: true, categoria: { select: { nome: true } }, centros: { orderBy: { id: "asc" }, select: { centroCustoId: true, valor: true, percentual: true, centroCusto: { select: { nome: true } } } } },
         },
       },
     }),
@@ -84,6 +85,8 @@ export async function GET(req: NextRequest) {
   for (const c of contas) {
     const fo = fornecedorDaConta(c);
     const temRateio = c.rateios.length >= 2;
+    // Com filtro de categoria ou centro, a parte filtrada da conta, como na tela (a coluna Rateio leva os valores cheios)
+    const v = parteDaContaPagar(c, c.rateios, f.parte) ?? c;
     const centros = temRateio
       ? [...new Set(c.rateios.flatMap((r) => r.centros.map((x) => x.centroCusto.nome)))].join(", ")
       : c.centroCusto?.nome ?? "";
@@ -101,10 +104,10 @@ export async function GET(req: NextRequest) {
       temRateio ? rotuloCategorias(c.rateios.length) : categoriaDaConta({ categoriaId: c.categoriaId, categoria: null }, categorias)?.nome ?? "",
       centros,
       data(c.dataVencimento),
-      reais(c.valorTotal),
+      reais(v.valorTotal),
       situacaoPagar(c.status, c.dataVencimento, c.agendadoEm).label,
-      reais(c.valorPago),
-      c.status === "CANCELADO" ? dinheiro(0) : reais(c.saldoRestante),
+      reais(v.valorPago),
+      c.status === "CANCELADO" ? dinheiro(0) : reais(v.saldoRestante),
       // P8: as colunas que a lista ganhou (P1 a P7)
       data(c.previsaoPagamento),
       data(c.dataPagamento),

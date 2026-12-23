@@ -11,12 +11,14 @@ import { lerConfigPreco, salvarConfigPreco } from "@/lib/ia/orcamento/preco-serv
  * custo de compra. A empresa vem da sessão, nunca do corpo.
  */
 
-const SEM_CUSTO = NextResponse.json({ erro: "Sem permissão para ver custo." }, { status: 403 });
+// Uma resposta nova a cada negativa: o corpo de uma Response só se lê uma vez (a constante do módulo, devolvida
+// de novo, quebrava da segunda negativa em diante)
+const semCusto = () => NextResponse.json({ erro: "Sem permissão para ver custo." }, { status: 403 });
 
 export async function GET() {
   const g = await exigirPermissao("configuracoes", "visualizar");
   if (g.erro) return g.resposta;
-  if (!usuarioVeCustoDeCompra(g.session.user)) return SEM_CUSTO;
+  if (!usuarioVeCustoDeCompra(g.session.user)) return semCusto();
   return NextResponse.json({ config: await lerConfigPreco(g.session.user.empresaId) });
 }
 
@@ -28,7 +30,7 @@ const corpoSchema = z.object({
 export async function PUT(req: NextRequest) {
   const g = await exigirPermissao("configuracoes", "gerenciar");
   if (g.erro) return g.resposta;
-  if (!usuarioVeCustoDeCompra(g.session.user)) return SEM_CUSTO;
+  if (!usuarioVeCustoDeCompra(g.session.user)) return semCusto();
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
   const erro = conferirConfigPreco(parsed.data);

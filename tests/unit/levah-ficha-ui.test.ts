@@ -129,10 +129,10 @@ describe("cabeçalho da ficha: só o que importa", () => {
     expect($("a[data-cancelar-cliente]", acoes)!.getAttribute("href")).toBe("/clientes/cl1?aba=enderecos");
   });
 
-  it("cliente novo: título \"Novo cliente\", sem Histórico/Atendimento/Portal/Comunicação (só existem depois de salvar)", async () => {
+  it("cadastro novo: título \"Novo cadastro\" (tela única), sem Histórico/Atendimento/Portal/Comunicação (só existem depois de salvar)", async () => {
     await montar({ abaInicial: "historico" }); // pedir uma aba que o novo não tem: abre em Dados
     expect($('[data-aba="geral"]')!.getAttribute("aria-selected")).toBe("true");
-    expect(txt($("[data-titulo-cliente]"))).toBe("Novo cliente");
+    expect(txt($("[data-titulo-cliente]"))).toBe("Novo cadastro");
     // IN-07: o Portal é por contato salvo; no novo a aba ficava vazia
     expect($$("[data-abas-cliente] button").map(txt)).toEqual(["Dados", "Locais", "Anexos"]);
     expect($("[data-voltar-cliente]")!.getAttribute("href")).toBe("/clientes");

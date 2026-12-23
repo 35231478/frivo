@@ -30,6 +30,8 @@ const respostas: Record<string, { status: number; corpo: unknown }> = {
   "GET /api/cadastros/contas-bancarias": { status: 200, corpo: [{ id: "cb1", nome: "Conta principal", ativo: true }] },
   "GET /api/cadastros/centros-custo": { status: 200, corpo: [] },
   "GET /api/cadastros/fornecedores": { status: 200, corpo: [{ id: "f1", nome: "Distribuidora Exemplo", ativo: true }] },
+  // Fase 2: o campo único de fornecedor busca em todos os cadastros
+  "GET /api/escolha-cadastro?papel=fornecedor": { status: 200, corpo: [{ valor: "f1", nome: "Distribuidora Exemplo", tipo: "Fornecedor", falta: false }] },
   "GET /api/cadastros/categorias-financeiras": { status: 200, corpo: [{ id: "cat1", nome: "Tarifas Bancárias", cor: "#0E7490", ativo: true }] },
   "POST /api/contas-pagar": { status: 201, corpo: { ok: true } },
   "GET /api/pedidos-compra": { status: 200, corpo: [{ id: "pc1", numero: "PC-0007" }] },
@@ -131,8 +133,10 @@ describe("Nova despesa: pedido de compra", () => {
   it("só aparece com o fornecedor escolhido que tem pedido, e o escolhido vai no corpo", async () => {
     await despesa();
     expect($("[data-pedido-compra]")).toBeNull();
-    await clicar($('[data-campo-nome="fornecedorId"] [data-busca-select]'));
-    await clicar($('[data-opcao="f1"]'));
+    // Fase 2: o fornecedor é o campo único (CampoCadastro); a busca abre no foco
+    await act(async () => { ($('[data-campo-nome="fornecedorId"] [data-campo-cadastro] input[role="combobox"]') as HTMLInputElement).focus(); });
+    await esperar();
+    await clicar($('[data-opcao-cadastro="f1"]'));
     expect(chamadas.some((c) => c.url === "/api/pedidos-compra?resumo=1&fornecedorId=f1")).toBe(true);
     await escolher($("[data-pedido-compra]") as HTMLSelectElement, "pc1");
     await preencherBasico();

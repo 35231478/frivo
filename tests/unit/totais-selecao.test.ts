@@ -29,14 +29,15 @@ describe("contas a receber — Vencidos · Vencem hoje · A vencer · Recebidos 
     expect(Object.keys(t)).toEqual([...CHAVES_RECEBER]);
   });
 
-  it("total = tudo menos canceladas, a renegociação (vale a original) e o lançamento parcelado; a renegociada original fica só no total", () => {
+  it("total = tudo menos canceladas e o lançamento parcelado; da renegociada, só o que já tinha entrado (valem as parcelas novas)", () => {
     const t = totaisReceber([
       { status: "CANCELADO", dataVencimento: D("2026-11-20"), valor: 999 },
       { status: "PARCELADO", dataVencimento: D("2026-11-20"), valor: 3000 },
-      { status: "A_RECEBER", dataVencimento: D("2026-11-20"), valor: 1000, renegociacao: true },
+      { status: "A_RECEBER", dataVencimento: D("2026-11-20"), valor: 1100 },
       { status: "RENEGOCIADO", dataVencimento: D("2026-10-20"), valor: 1000 },
+      { status: "RENEGOCIADO", dataVencimento: D("2026-10-20"), valor: 500, valorRecebido: 120 },
     ], AGORA);
-    expect(so(t)).toEqual({ VENCIDO: [0, 0], VENCE_HOJE: [0, 0], A_VENCER: [1000, 1], RECEBIDO: [0, 0], PERDA: [0, 0], TOTAL: [1000, 1] });
+    expect(so(t)).toEqual({ VENCIDO: [0, 0], VENCE_HOJE: [0, 0], A_VENCER: [1100, 1], RECEBIDO: [120, 1], PERDA: [0, 0], TOTAL: [1220, 2] });
   });
 
   it("soma em centavos sem erro de ponto flutuante e lista vazia zera tudo", () => {

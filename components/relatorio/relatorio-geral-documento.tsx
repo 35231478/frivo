@@ -107,7 +107,7 @@ export function RelatorioGeralDocumento({ relatorio, empresa, os, equipamentos, 
 
       {/* DOC-09: o rodapé único */}
       <RodapeDocumento empresa={empresa}>
-        Conclusão: {os.dataConclusao ? formatarData(os.dataConclusao, "dd/MM/yyyy 'às' HH:mm") : "—"} · Documento eletrônico · Frivo
+        Conclusão: {os.dataConclusao ? formatarData(os.dataConclusao, "dd/MM/yyyy 'às' HH:mm") : "—"} · Documento eletrônico
       </RodapeDocumento>
     </div>
   );

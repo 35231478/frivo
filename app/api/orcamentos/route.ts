@@ -1,4 +1,5 @@
 import { idsNoEscopo } from "@/lib/escopo/proprios-server";
+import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { NextRequest, NextResponse } from "next/server";
 import { issDoOrcamentoNoBanco } from "@/lib/orcamentos/iss-orcamento-server";
 import { vincularOrcamentoCriado } from "@/lib/whatsapp/os-server";
@@ -85,10 +86,16 @@ export async function POST(req: NextRequest) {
   }
   const data = parsed.data;
 
+  // Cadastro único, fase 2: quem ainda não é Cliente (prefixo no valor) é conferido aqui, sem gravar; as conferências
+  // seguem com o cliente que já existe (vazio quando ainda vai nascer) e a etiqueta só é marcada logo antes do INSERT
+  const escolha = await prepararEscolha(session.user!, "cliente", data.clienteId, "clienteId");
+  if (!escolha.ok) return escolha.resposta;
+  data.clienteId = escolha.paraConferir ?? "";
+
   // Cliente, responsável técnico e itens do catálogo precisam ser da mesma empresa
   try {
     await Promise.all([
-      validarRefEmpresa("cliente", data.clienteId, empresaId, "Cliente"),
+      validarRefEmpresa("cliente", data.clienteId || null, empresaId, "Cliente"),
       validarRefEmpresa("tecnico", data.responsavelTecnicoId, empresaId, "Responsável técnico"),
       validarRefsEmpresa("servico", data.servicos.map((s) => s.catalogoId), empresaId, "Serviço do catálogo"),
       validarRefsEmpresa("produto", data.produtos.map((p) => p.catalogoId), empresaId, "Produto do catálogo"),
@@ -173,6 +180,13 @@ export async function POST(req: NextRequest) {
   // ou com o módulo desligado, o retorno fica como estava)
   const retornoId = data.retornoId && pode(session.user!.permissoes as Permissoes, "retornos", "gerenciar", session.user!.role)
     && !(await exigirModuloNaApi(empresaId, "retornos")) ? data.retornoId : null;
+
+  // Cadastro único, fase 2: tudo conferido; agora o cadastro ganha a etiqueta Cliente (com a linha no Histórico)
+  if (escolha.marca) {
+    const g = await escolha.gravar();
+    if (!g.ok) return g.resposta;
+    data.clienteId = g.id ?? "";
+  }
 
   // Número pelo contador da empresa, sob trava, na mesma transação do INSERT (nunca duplica)
   let orcamento;
