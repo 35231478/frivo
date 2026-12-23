@@ -89,14 +89,14 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
       // A cobrança em aberto: o lançamento parcelado fica fora (as parcelas entram); excluída também
       where: { empresaId, excluidaEm: null, status: { in: [...RECEBER_EM_ABERTO] }, dataVencimento: { not: null } },
       select: {
-        id: true, numero: true, descricao: true, valor: true, valorRecebido: true, status: true, dataVencimento: true, excluidaEm: true,
+        id: true, numero: true, descricao: true, valor: true, valorRecebido: true, status: true, dataVencimento: true, previsaoRecebimento: true, excluidaEm: true,
         contaBancariaId: true, ...CLASSIFICACAO_RECEBER, cliente: { select: { nome: true, nomeFantasia: true } },
       },
     }),
     db.contaPagar.findMany({
       where: { empresaId, status: { in: [...PAGAR_EM_ABERTO] }, saldoRestante: { gt: 0 }, dataVencimento: { not: null } },
       select: {
-        id: true, numero: true, descricao: true, valorTotal: true, saldoRestante: true, status: true, dataVencimento: true,
+        id: true, numero: true, descricao: true, valorTotal: true, saldoRestante: true, status: true, dataVencimento: true, previsaoPagamento: true,
         categoriaId: true, centroCustoId: true, contaBancariaId: true, ...FORNECEDOR_DA_CONTA,
       },
     }),
