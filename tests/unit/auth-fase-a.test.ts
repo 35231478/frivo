@@ -12,6 +12,7 @@
  *    esta continua;
  *  - logout apaga a sessão.
  */
+import { cookieGravado, tokenDoCookie } from "../util/cookie-sessao";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import bcrypt from "bcryptjs";
@@ -104,17 +105,15 @@ async function entrar(emailLogin: string, senha: string, o: { lembrar?: boolean;
     headers: { "content-type": "application/x-www-form-urlencoded", "x-auth-return-redirect": "1", cookie: cookieCsrf, "x-forwarded-for": o.ip ?? "200.1.1.1" },
   }));
   const url = new URL((await res.json()).url);
-  const setCookie = res.headers.getSetCookie().find((x) => x.startsWith(`${COOKIE}=`)) ?? "";
-  return { ok: !url.searchParams.get("error"), code: url.searchParams.get("code"), cookie: setCookie.split(";")[0], setCookie };
+  return { ok: !url.searchParams.get("error"), code: url.searchParams.get("code"), ...cookieGravado(res) };
 }
 
 /** Uma "requisição" do usuário: lê a sessão como `auth()` faz (e devolve o cookie renovado). */
 async function lerSessao(cookie: string) {
   const res = await handlers.GET(new NextRequest("http://localhost/api/auth/session", { headers: { cookie } }));
-  const novo = res.headers.getSetCookie().find((x) => x.startsWith(`${COOKIE}=`)) ?? "";
-  return { sessao: await res.json(), cookie: novo.split(";")[0], setCookie: novo };
+  return { sessao: await res.json(), ...cookieGravado(res) };
 }
-const tokenDo = async (cookie: string) => decode({ token: cookie.slice(COOKIE.length + 1), secret: SEGREDO, salt: COOKIE });
+const tokenDo = (cookie: string) => tokenDoCookie(cookie, SEGREDO);
 const expiraEm = (setCookie: string) => new Date(/Expires=([^;]+)/i.exec(setCookie)![1]).getTime();
 
 // ═════════════════════════ 1. Manter conectado ═════════════════════════
@@ -146,7 +145,7 @@ describe("manter conectado", () => {
     avancar(2 * 60_000); // 24h01
     const fim = await lerSessao(meio.cookie);
     expect(fim.sessao).toBeNull();
-    expect(fim.setCookie).toMatch(new RegExp(`^${COOKIE.replace(".", "\\.")}=;`));
+    expect(fim.setCookie).toMatch(new RegExp(`^${COOKIE.replace(".", "\\.")}(\\.\\d+)?=;`));
   });
 
   it("a mesma regra vale no middleware: sessão curta vencida vai para o login", async () => {
@@ -534,7 +533,7 @@ describe("logout", () => {
       headers: { "content-type": "application/x-www-form-urlencoded", "x-auth-return-redirect": "1", cookie: `${cookieCsrf}; ${r.cookie}` },
     }));
     const apagado = res.headers.getSetCookie().find((x) => x.startsWith(`${COOKIE}=`))!;
-    expect(apagado).toMatch(new RegExp(`^${COOKIE.replace(".", "\\.")}=;`));
+    expect(apagado).toMatch(new RegExp(`^${COOKIE.replace(".", "\\.")}(\\.\\d+)?=;`));
     expect(apagado).toMatch(/Max-Age=0|Expires=Thu, 01 Jan 1970/i);
     expect((await res.json()).url).toBe("http://localhost/login");
 
