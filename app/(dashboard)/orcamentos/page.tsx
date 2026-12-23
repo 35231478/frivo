@@ -201,21 +201,22 @@ export default async function OrcamentosPage({
             tela="orcamentos" padrao="criado" barra={faixa}
             colunas={[
               ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
-              { id: "codigo", titulo: "Código", largura: 104, ordenar: "codigo", obrigatoria: true, classe: "truncate" },
+              { id: "codigo", titulo: "Código", largura: 92, ordenar: "codigo", obrigatoria: true, classe: "truncate" },
               // Na ordem do Field. Contratante e Marcadores: abertas só na empresa que usa (as duas seguem em "Colunas")
-              { id: "cliente", titulo: "Cliente", largura: 190, ordenar: "cliente", classe: "truncate" },
-              { id: "contratante", titulo: "Contratante", largura: 130, oculta: contratantes.length === 0, classe: "truncate" },
+              { id: "cliente", titulo: "Cliente", largura: 180, ordenar: "cliente", classe: "truncate" },
+              { id: "contratante", titulo: "Contratante", largura: 108, oculta: contratantes.length === 0, classe: "truncate" },
               { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, classe: "truncate" },
-              { id: "marcadores", titulo: "Marcadores", largura: 120, oculta: !marcadores.some((m) => m._count.vinculosOrcamento > 0), classe: "truncate" },
-              { id: "os", titulo: "OS", largura: 92, classe: "truncate" },
+              { id: "marcadores", titulo: "Marcadores", largura: 100, oculta: !marcadores.some((m) => m._count.vinculosOrcamento > 0), classe: "truncate" },
+              { id: "os", titulo: "OS", largura: 80, classe: "truncate" },
               ...(tipos.length ? [{ id: "tipo", titulo: "Tipo", largura: 128, oculta: true, classe: "truncate" }] : []),
               // COM-1: quem vendeu (escondida por padrão; liga em "Colunas")
               { id: "vendedor", titulo: "Vendedor", largura: 160, oculta: true, classe: "truncate" },
-              { id: "status", titulo: "Situação", largura: 196, ordenar: "status" },
-              { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, ordenar: "valor", obrigatoria: true },
-              ...(notas ? [{ id: "nota", titulo: "Nota fiscal", largura: 112, classe: "truncate" }] : []),
-              { id: "validade", titulo: "Validade", largura: 92 },
-              { id: "criado", titulo: "Criado", largura: 92, ordenar: "criado" },
+              // Mais larga só quando algum da página tem a etiqueta do pedido ao lado da situação
+              { id: "status", titulo: "Situação", largura: pedidos.size ? 196 : 124, ordenar: "status" },
+              { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 108, ordenar: "valor", obrigatoria: true },
+              ...(notas ? [{ id: "nota", titulo: "Nota fiscal", largura: 100, classe: "truncate" }] : []),
+              { id: "validade", titulo: "Validade", largura: 90 },
+              { id: "criado", titulo: "Criado", largura: 90, ordenar: "criado", saiSemEspaco: 1 },
               { id: "acoes", titulo: "Editar", fixa: true, largura: 52, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
             ]}
             linhas={orcamentos.map((o) => {

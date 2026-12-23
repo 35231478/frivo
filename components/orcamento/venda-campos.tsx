@@ -202,7 +202,7 @@ export function VendaPagamento({ venda: v, avulsa, forma, onForma, parcelas, onP
                 {aberto ? "Ocultar parcelas" : "Editar parcelas"}
               </Button>
             </div>
-            {(aberto || !!erroPlano) && <TabelaParcelas plano={v.plano} total={total} onMudar={v.mudarParcela} />}
+            {(aberto || !!erroPlano) && <div className="max-w-xl"><TabelaParcelas plano={v.plano} total={total} onMudar={v.mudarParcela} /></div>}
           </div>
         )}
       </FormSection>

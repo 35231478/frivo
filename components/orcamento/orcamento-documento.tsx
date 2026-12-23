@@ -5,6 +5,7 @@ import { EditarLinhaOrcamento } from "@/components/orcamento/editar-linha-orcame
 import { formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone, cn } from "@/lib/utils";
 import { calcularOrcamento, versaoCliente, type EntradaCalculo, type TipoDesconto } from "@/lib/orcamentos/calculo";
 import { PLANILHA } from "@/lib/planilha";
+import { lerPlano } from "@/lib/orcamentos/venda";
 import { CLASSE_ETAPA, LABELS_ETAPA, etapaCiclo } from "@/lib/orcamentos/ciclo";
 import { linhasDadosBancarios } from "@/lib/orcamentos/dados-bancarios";
 import {
@@ -85,6 +86,8 @@ export interface OrcamentoDocumentoProps {
     /** Nova venda (23/12): com a data, o documento é o da venda, e não o da proposta */
     dataVenda?: Date | string | null;
     observacaoPagamento?: string | null;
+    /** Os vencimentos da venda ([{ vencimento, valor }]) */
+    parcelasPlano?: unknown;
     /** Prazo de execução dos serviços e forma de pagamento (texto curto); vazios não aparecem */
     prazoExecucao?: string | null;
     formaPagamento?: string | null;
@@ -233,8 +236,9 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
     garantiaServico: orcamento.garantiaServico, garantiaPecas: orcamento.garantiaPecas,
     validadeEm: orcamento.validadeEm ? formatarData(orcamento.validadeEm) : null,
   });
+  const vencimentos = orcamento.dataVenda ? lerPlano(orcamento.parcelasPlano) ?? [] : [];
   // "Condições" só aparece com prazo/pagamento/garantia; a validade sozinha já está no cabeçalho
-  const temCondicoes = condicoes.some((c) => c.chave !== "validade");
+  const temCondicoes = vencimentos.length > 0 || condicoes.some((c) => c.chave !== "validade");
   const naoIncluso = linhasNaoIncluso(orcamento.naoIncluso);
   const normas = normasDoDocumento(orcamento.normas);
   const rt = orcamento.responsavelTecnico;
@@ -378,6 +382,12 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
                 <dd className="font-medium text-ink">{c.valor}</dd>
               </div>
             ))}
+            {vencimentos.length > 0 && (
+              <div data-vencimentos-documento={vencimentos.length}>
+                <dt className="text-ink-muted">{vencimentos.length > 1 ? "Vencimentos" : "Vencimento"}</dt>
+                {vencimentos.map((p, i) => <dd key={i} className="font-medium text-ink tabular-nums">{formatarData(p.vencimento)} · {formatarMoeda(p.valor)}</dd>)}
+              </div>
+            )}
           </dl>
         </section>
       )}
@@ -544,7 +554,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
       )}
 
       {/* DOC-09: o rodapé único */}
-      <RodapeDocumento empresa={empresa}>Orçamento Nº {numeroFormalOrcamento(orcamento.codigo)}</RodapeDocumento>
+      <RodapeDocumento empresa={empresa}>{orcamento.dataVenda ? "Venda" : "Orçamento"} Nº {numeroFormalOrcamento(orcamento.codigo)}</RodapeDocumento>
     </div>
   );
 }
