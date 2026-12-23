@@ -889,8 +889,8 @@ describe("D2: mudar o valor de um contrato Ativo pergunta onde vale (apenas a pa
     await act(async () => root.unmount()); caixa.remove(); chamadas.length = 0;
     await montarD2(contrato(), PROXIMA, "PROXIMA");
     expect($("[data-so-proxima]")).toBeTruthy();
-    expect($("[data-itens-do-contrato]") && $("[data-valor-do-contrato]")).toBeTruthy();
-    for (const fora of ["[data-recorrencia]", "[data-informacoes-pagamento]", "[data-bloco-recolhido]"]) expect($(fora)).toBeNull();
+    expect($("[data-itens-do-contrato]")).toBeTruthy();
+    for (const fora of ["[data-valor-do-contrato]", "[data-recorrencia]", "[data-informacoes-pagamento]", "[data-bloco-recolhido]"]) expect($(fora)).toBeNull();
     await clicar(botao("Salvar")); // nada mudou: diz o que falta, sem salvar
     expect(puts()).toHaveLength(0);
     expect(document.body.textContent).toContain("o valor desta cobrança continua o mesmo");
