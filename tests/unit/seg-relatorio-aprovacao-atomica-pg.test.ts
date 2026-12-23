@@ -46,8 +46,8 @@ describe.skipIf(!URL_PG)("SEG-25 — aprovação pública do relatório atômica
 
   it("dois envios ao mesmo tempo: só um aprova; o outro recebe \"já aprovado\" e não troca quem assinou", async () => {
     const rs = await Promise.all([aprovar("tok-rel-1", "Maria Primeira"), aprovar("tok-rel-1", "João Segundo")]);
-    expect(rs.map((r) => r.status).sort()).toEqual([200, 400]);
-    const perdedor = rs.find((r) => r.status === 400)!;
+    expect(rs.map((r) => r.status).sort()).toEqual([200, 409]);
+    const perdedor = rs.find((r) => r.status === 409)!;
     expect(perdedor.json.erro).toBe("Relatório já aprovado");
     const vencedor = rs[0].status === 200 ? "Maria Primeira" : "João Segundo";
     const r = await prisma.relatorioOs.findUnique({ where: { id: "r1" }, select: { status: true, assinadoPor: true } });
@@ -57,7 +57,7 @@ describe.skipIf(!URL_PG)("SEG-25 — aprovação pública do relatório atômica
   it("um envio só continua aprovando como antes; o segundo, depois, recebe \"já aprovado\"", async () => {
     expect((await aprovar("tok-rel-2", "Maria Souza")).status).toBe(200);
     const de_novo = await aprovar("tok-rel-2", "Outra Pessoa");
-    expect([de_novo.status, de_novo.json.erro]).toEqual([400, "Relatório já aprovado"]);
+    expect([de_novo.status, de_novo.json.erro]).toEqual([409, "Relatório já aprovado"]);
     expect((await prisma.relatorioOs.findUnique({ where: { id: "r2" }, select: { assinadoPor: true } })).assinadoPor).toBe("Maria Souza");
   });
 });

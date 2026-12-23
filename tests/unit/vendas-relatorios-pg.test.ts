@@ -6,7 +6,10 @@
  *  - o vendedor: o da fatura, o do orçamento, o do contrato (também o contrato da fatura); sem nenhum, "Sem vendedor";
  *  - sem comprar: a última compra em todo o histórico (a futura não conta), o cliente que nunca comprou, o inativo fora,
  *    a faixa "há mais de N dias";
- *  - as páginas e o Exportar (PDF, planilha, CSV); sem a permissão do Contas a receber, 403 e sem-permissão.
+ *  - as páginas e o Exportar (PDF, planilha, CSV); sem a permissão do Contas a receber, 403 e sem-permissão;
+ *  - a situação de cada venda (recebido com juros, em aberto, vencido; o parcelado pelas parcelas), a Relação de vendas
+ *    com o total por mês e os filtros, e os serviços e produtos vendidos: os itens da fatura, do orçamento (repartidos
+ *    na proporção, centavos exatos) e do contrato; a soma dos itens com as vendas sem itens é o valor vendido.
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/vendas-relatorios-pg
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -90,12 +93,26 @@ describe.skipIf(!URL_PG)("Vendas por cliente e por vendedor (PostgreSQL real)", 
     // Hotel: a venda do orçamento da Carla; o parcelado (1.200 em 2 x 600) conta uma vez; a venda de 2027
     await receber({ cliente: "c2", valor: 1500, comp: "2026-09-01", orcamentoId: "o1" });
     const lanc = await receber({ cliente: "c2", valor: 1200, comp: "2026-10-10", status: "PARCELADO" });
-    await receber({ cliente: "c2", valor: 600, comp: "2026-10-10", lancamentoId: lanc.id });
+    const p1 = await receber({ cliente: "c2", valor: 600, comp: "2026-10-10", lancamentoId: lanc.id, status: "RECEBIDO", valorRecebido: 600 });
+    await prisma.contaReceberRecebimento.create({ data: { empresaId: "e1", contaReceberId: p1.id, valor: 600, jurosMulta: 10, data: dia("2026-10-12") } });
     await receber({ cliente: "c2", valor: 600, comp: "2026-11-10", lancamentoId: lanc.id });
     await receber({ cliente: "c2", valor: 700, comp: "2027-01-10" });
     // Condomínio: a mensalidade do contrato da Ana; a fatura do contrato (sem vendedor na fatura) é da Ana também
-    await receber({ cliente: "c3", valor: 1000, comp: "2026-11-01", contratoId: "k1" });
+    await receber({ cliente: "c3", valor: 1000, comp: "2026-11-01", contratoId: "k1", dataVencimento: dia("2026-12-28") });
     await receber({ cliente: "c3", valor: 500, comp: "2026-12-01", medicaoId: "m2" });
+    // Os itens: a fatura do Bruno (serviço e produto), a do contrato (o serviço e um item sem cadastro), o orçamento da
+    // Carla (1.200 + 400 numa venda de 1.500: 1.125 e 375) e o contrato (1 x 1.000)
+    await prisma.servico.createMany({ data: [{ id: "s1", empresaId: "e1", nome: "Manutenção preventiva" }, { id: "s2", empresaId: "e1", nome: "Instalação de split" }] });
+    await prisma.produto.create({ data: { id: "p1", empresaId: "e1", nome: "Filtro de ar" } });
+    await prisma.medicaoItem.createMany({ data: [
+      { medicaoId: "m1", tipo: "SERVICO", servicoId: "s1", descricao: "Preventiva", quantidade: 2, valorUnitario: 1000, valorTotal: 2000 },
+      { medicaoId: "m1", tipo: "PRODUTO", produtoId: "p1", descricao: "Filtro", quantidade: 4, valorUnitario: 250, valorTotal: 1000 },
+      { medicaoId: "m2", tipo: "SERVICO", servicoId: "s1", descricao: "Preventiva", quantidade: 1, valorUnitario: 450, valorTotal: 450 },
+      { medicaoId: "m2", tipo: "SERVICO", descricao: "Deslocamento", quantidade: 1, valorUnitario: 50, valorTotal: 50 },
+    ] });
+    await prisma.orcamentoServico.create({ data: { orcamentoId: "o1", servicoId: "s2", descricao: "Instalação", quantidade: 1, valorUnitario: 1200, valorTotal: 1200 } });
+    await prisma.orcamentoProduto.create({ data: { orcamentoId: "o1", produtoId: "p1", descricao: "Filtro", quantidade: 2, valorUnitario: 200, valorTotal: 400 } });
+    await prisma.contratoItem.create({ data: { contratoId: "k1", servicoId: "s1", descricao: "Mensalidade", quantidade: 1, valorUnitario: 1000 } });
     // A outra empresa
     await prisma.contaReceber.create({ data: { empresaId: "e2", clienteId: "c9", numero: "X-1", descricao: "Outra", valor: 5555, status: "A_RECEBER", dataCompetencia: dia("2026-06-01"), dataVencimento: dia("2026-06-01") } });
   }, 180_000);
@@ -115,7 +132,14 @@ describe.skipIf(!URL_PG)("Vendas por cliente e por vendedor (PostgreSQL real)", 
       ["Hotel Fictício", 2, 2700, 1350, 29.3, 83.7, "2026-10-10"],
       ["Condomínio Exemplo", 2, 1500, 750, 16.3, 100, "2026-12-01"],
     ]);
-    expect(r.maiores!.total).toEqual({ vendas: 6, valor: 9200, clientes: 3, ticket: 1533.33 });
+    expect(r.maiores!.total).toEqual({ vendas: 6, valor: 9200, clientes: 3, ticket: 1533.33, recebido: 3610, aberto: 5500, vencido: 4500 });
+    // A situação por cliente: a Indústria recebeu a fatura e deve a avulsa (vencida); o Hotel recebeu uma parcela com
+    // R$ 10 de juros; o Condomínio tem a mensalidade a vencer (28/12) e a fatura vencida
+    expect(r.maiores!.linhas.map((l) => [l.nome, l.recebido, l.aberto, l.vencido])).toEqual([
+      ["Indústria Exemplo", 3000, 1900, 1900],
+      ["Hotel Fictício", 610, 2100, 2100],
+      ["Condomínio Exemplo", 0, 1500, 500],
+    ]);
     // O mês de junho: só a fatura do Bruno
     const junho = await vendasClientesDaEmpresa("e1", { mes: "2026-06" }, AGORA);
     expect(junho.maiores!.linhas.map((l) => [l.nome, l.valor])).toEqual([["Indústria Exemplo", 3000]]);
@@ -148,7 +172,68 @@ describe.skipIf(!URL_PG)("Vendas por cliente e por vendedor (PostgreSQL real)", 
       ["Carla Lima", 1, 1, 1500, 1500, 16.3],
       ["Sem vendedor", 2, 2, 3200, 1600, 34.8],
     ]);
-    expect(r.total).toEqual({ vendas: 6, valor: 9200, clientes: 3, ticket: 1533.33 });
+    expect(r.total).toEqual({ vendas: 6, valor: 9200, clientes: 3, ticket: 1533.33, recebido: 3610, aberto: 5500, vencido: 4500 });
+    expect(r.linhas.map((l) => [l.nome, l.recebido, l.aberto, l.vencido])).toEqual([
+      ["Bruno Vendas", 3000, 0, 0], ["Ana Souza", 0, 1500, 500], ["Carla Lima", 0, 1500, 1500], ["Sem vendedor", 610, 2500, 2500],
+    ]);
+  });
+
+  it("relação de vendas: cada venda com a origem e a situação, o total por mês e os filtros", async () => {
+    const { relacaoVendasDaEmpresa } = await import("@/lib/financeiro/vendas-relatorios-server");
+    const r = await relacaoVendasDaEmpresa("e1", {}, {}, AGORA);
+    expect(r.linhas.map((l) => [l.dia, l.cliente, l.origem, l.vendedor, l.valor, l.recebido, l.aberto, l.vencido, l.situacao])).toEqual([
+      ["2026-03-10", "Indústria Exemplo", "Lançamento", "Sem vendedor", 2000, 0, 1900, 1900, "vencida"],
+      ["2026-06-15", "Indústria Exemplo", "FAT-1", "Bruno Vendas", 3000, 3000, 0, 0, "recebida"],
+      ["2026-09-01", "Hotel Fictício", "ORC-001", "Carla Lima", 1500, 0, 1500, 1500, "vencida"],
+      ["2026-10-10", "Hotel Fictício", "Lançamento", "Sem vendedor", 1200, 610, 600, 600, "vencida"],
+      ["2026-11-01", "Condomínio Exemplo", "Contrato 101", "Ana Souza", 1000, 0, 1000, 0, "aberto"],
+      ["2026-12-01", "Condomínio Exemplo", "FAT-2", "Ana Souza", 500, 0, 500, 500, "vencida"],
+    ]);
+    // O mesmo total das Vendas por cliente e da receita bruta da DRE (as entradas da competência do ano)
+    expect(r.total).toEqual({ vendas: 6, valor: 9200, recebido: 3610, aberto: 5500, vencido: 4500 });
+    const { movimentosDoAno } = await import("@/lib/financeiro/dre-server");
+    const dre = await movimentosDoAno("e1", "competencia", 2026, AGORA);
+    const entradas = (juros: boolean) => Math.round(dre.filter((m) => m.tipo === "ENTRADA" && String(m.categoriaId).startsWith("encargo:") === juros).reduce((t, m) => t + m.valor * 100, 0)) / 100;
+    expect(entradas(false)).toBe(r.total.valor);
+    // Os R$ 10 de juros entram na competência na data da baixa, em Receitas financeiras (decisão de 22/12): não são venda
+    expect(entradas(true)).toBe(10);
+    expect(r.meses).toHaveLength(12);
+    expect(r.meses.filter((m) => m.valor).map((m) => [m.mes, m.vendas, m.valor])).toEqual([
+      ["2026-03", 1, 2000], ["2026-06", 1, 3000], ["2026-09", 1, 1500], ["2026-10", 1, 1200], ["2026-11", 1, 1000], ["2026-12", 1, 500],
+    ]);
+    expect(r.porSituacao).toEqual({ recebida: { vendas: 1, valor: 3000 }, aberto: { vendas: 1, valor: 1000 }, vencida: { vendas: 4, valor: 5200 }, perda: { vendas: 0, valor: 0 } });
+    expect(r.linhas[0].href).toMatch(/^\/financeiro\/contas-receber\?conta=/);
+    // Os filtros: as vencidas da Ana; as sem vendedor; a página
+    const ana = await relacaoVendasDaEmpresa("e1", { vendedor: "uA", situacao: "vencida" }, {}, AGORA);
+    expect(ana.linhas.map((l) => l.origem)).toEqual(["FAT-2"]);
+    expect(ana.nomeVendedor).toBe("Ana Souza");
+    expect(ana.porSituacao.aberto.vendas).toBe(1); // os cartões contam antes do filtro de situação
+    expect((await relacaoVendasDaEmpresa("e1", { vendedor: "sem" }, {}, AGORA)).total.valor).toBe(3200);
+    expect((await relacaoVendasDaEmpresa("e1", { vendedor: "uZ" }, {}, AGORA)).vendedor).toBeNull(); // o da outra empresa não vale
+    const p2 = await relacaoVendasDaEmpresa("e1", { por: "25", pagina: "9" }, {}, AGORA);
+    expect([p2.pagina, p2.linhas.length, p2.linhasTotal]).toEqual([1, 6, 6]);
+    // Todo o período: de 12/2025 a 01/2027
+    const todos = await relacaoVendasDaEmpresa("e1", { periodo: "todos" }, {}, AGORA);
+    expect([todos.meses[0].mes, todos.meses[todos.meses.length - 1].mes, todos.total.valor]).toEqual(["2025-12", "2027-01", 10700]);
+  });
+
+  it("serviços prestados e produtos vendidos: os itens de cada origem, a proporção e a soma com as vendas sem itens", async () => {
+    const { itensVendidosDaEmpresa } = await import("@/lib/financeiro/vendas-relatorios-server");
+    const s = await itensVendidosDaEmpresa("e1", {}, AGORA);
+    expect(s.tipo).toBe("servico");
+    expect(s.linhas.map((l) => [l.nome, l.quantidade, l.vendas, l.clientes, l.valor, l.recebido, l.aberto, l.vencido])).toEqual([
+      ["Manutenção preventiva", 4, 3, 2, 3450, 2000, 1450, 450],
+      ["Instalação de split", 1, 1, 1, 1125, 0, 1125, 1125],
+      ["Deslocamento", 1, 1, 1, 50, 0, 50, 50],
+    ]);
+    expect(s.total.valor).toBe(4625);
+    expect([s.outroTipo, s.semItens, s.vendido]).toEqual([1375, { vendas: 2, valor: 3200 }, 9200]);
+    expect(s.total.valor + s.outroTipo + s.semItens.valor).toBe(s.vendido);
+    const p = await itensVendidosDaEmpresa("e1", { tipo: "produto" }, AGORA);
+    expect(p.linhas.map((l) => [l.nome, l.quantidade, l.vendas, l.valor, l.recebido, l.aberto])).toEqual([["Filtro de ar", 6, 2, 1375, 1000, 375]]);
+    // Junho: só a fatura do Bruno
+    const junho = await itensVendidosDaEmpresa("e1", { mes: "2026-06", tipo: "produto" }, AGORA);
+    expect(junho.linhas.map((l) => [l.nome, l.valor])).toEqual([["Filtro de ar", 1000]]);
   });
 
   it("as páginas e o Exportar: PDF, planilha e CSV; sem o Contas a receber, 403 e sem-permissão", async () => {
@@ -185,13 +270,41 @@ describe.skipIf(!URL_PG)("Vendas por cliente e por vendedor (PostgreSQL real)", 
       expect((await getVendedores(req("vendas-vendedores", `formato=${f}`))).status).toBe(200);
     }
 
-    // Só o Contas a pagar: as duas fecham
+    const { default: PaginaRelacao } = await import("@/app/(dashboard)/financeiro/relatorios/vendas-relacao/page");
+    const { default: PaginaItens } = await import("@/app/(dashboard)/financeiro/relatorios/vendas-itens/page");
+    const hr = renderToStaticMarkup(await PaginaRelacao({ searchParams: Promise.resolve({}) }));
+    expect(hr).toContain("data-relatorio-relacao-vendas");
+    expect(hr).toContain("ORC-001");
+    expect(hr).not.toContain("Cliente da outra");
+    expect(renderToStaticMarkup(await PaginaItens({ searchParams: Promise.resolve({ tipo: "produto" }) }))).toContain("Filtro de ar");
+    const { GET: getRelacao } = await import("@/app/api/financeiro/relatorios/vendas-relacao/route");
+    const { GET: getItens } = await import("@/app/api/financeiro/relatorios/vendas-itens/route");
+    const csvR = await getRelacao(req("vendas-relacao", "formato=csv&situacao=vencida&vendedor=uA"));
+    expect(csvR.headers.get("content-disposition")).toContain("relacao-de-vendas-2026.csv");
+    const tR = await csvR.text();
+    expect(tR).toContain("FAT-2");
+    expect(tR).not.toContain("Contrato 101");
+    const csvS = await getItens(req("vendas-itens", "formato=csv&tipo=servico"));
+    expect(csvS.headers.get("content-disposition")).toContain("servicos-prestados-2026.csv");
+    expect(await csvS.text()).toContain("Manutenção preventiva");
+    expect((await getItens(req("vendas-itens", "formato=csv&tipo=produto&mes=2026-06"))).headers.get("content-disposition")).toContain("produtos-vendidos-2026-06.csv");
+    for (const f of ["pdf", "xlsx"]) {
+      expect((await getRelacao(req("vendas-relacao", `formato=${f}`))).status).toBe(200);
+      expect((await getItens(req("vendas-itens", `formato=${f}&tipo=produto`))).status).toBe(200);
+    }
+
+    // Só o Contas a pagar: as quatro fecham
     entrar(montarPermissoes({ financeiro: ["visualizar"] }));
     expect((await getClientes(req("vendas-clientes", "formato=csv"))).status).toBe(403);
     expect((await getVendedores(req("vendas-vendedores", "formato=csv"))).status).toBe(403);
     await expect(PaginaClientes({ searchParams: Promise.resolve({}) })).rejects.toThrow("redirect /sem-permissao");
     await expect(PaginaVendedores({ searchParams: Promise.resolve({}) })).rejects.toThrow("redirect /sem-permissao");
+    expect((await getRelacao(req("vendas-relacao", "formato=csv"))).status).toBe(403);
+    expect((await getItens(req("vendas-itens", "formato=csv"))).status).toBe(403);
+    await expect(PaginaRelacao({ searchParams: Promise.resolve({}) })).rejects.toThrow("redirect /sem-permissao");
+    await expect(PaginaItens({ searchParams: Promise.resolve({}) })).rejects.toThrow("redirect /sem-permissao");
     sessao.atual = null;
+    expect((await getRelacao(req("vendas-relacao", "formato=csv"))).status).toBe(401);
     expect((await getVendedores(req("vendas-vendedores", "formato=csv"))).status).toBe(401);
     entrar();
   });

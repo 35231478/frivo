@@ -228,7 +228,7 @@ describe.skipIf(!URL_PG)("PMOC pronto pra janeiro — PR A (PostgreSQL real)", (
     so({ pmoc: ["visualizar", "criar", "editar"] });
     const cli = await chamar("clientes", "GET");
     expect(cli.status).toBe(200);
-    expect(Object.keys(cli.json[0]).sort()).toEqual(["cidade", "cpfCnpj", "id", "nome", "nomeFantasia", "telefone"]);
+    expect(Object.keys(cli.json[0]).sort()).toEqual(["celular", "cidade", "cpfCnpj", "id", "nome", "nomeFantasia", "telefone"]); // lote 7: o celular, como o telefone
     expect((await chamar("unidades", "GET", { query: "clienteId=c1" })).status).toBe(200);
     const eqs = await chamar("equipamentos", "GET", { query: "clienteId=c1" });
     expect(eqs.status).toBe(200);

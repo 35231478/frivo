@@ -13,6 +13,9 @@ const VERSAO = 1;
 const req = <T>(r: IDBRequest<T>) => new Promise<T>((ok, falha) => { r.onsuccess = () => ok(r.result); r.onerror = () => falha(r.error); });
 const fim = (t: IDBTransaction) => new Promise<void>((ok, falha) => { t.oncomplete = () => ok(); t.onerror = () => falha(t.error); t.onabort = () => falha(t.error); });
 
+/** As chaves de `dados` que são cópia do servidor (ChaveLista do motor, a imagem das conversas e o "saiu do dia") */
+const COPIA_DO_SERVIDOR = /^(meuDia|agenda|catalogo|despesas|perfil|saiuDoDia|conversas|conversa-imagem)(:|$)/;
+
 export interface RetratoGuardado { atividadeId: string; retrato: RetratoAtividade; salvoEm: number }
 
 export class BancoTecnico {
@@ -95,6 +98,19 @@ export class BancoTecnico {
     const fila = t.objectStore("fila");
     const ops: OperacaoFila[] = await req(fila.index("atividadeId").getAll(atividadeId));
     for (const op of ops) if (op.estado === "enviada" && (op.enviadaEm ?? Infinity) <= ate && (!tipo || op.tipo === tipo)) fila.delete(op.seq!);
+    await fim(t);
+  }
+
+  /**
+   * Apaga as CÓPIAS do que está no servidor (atividades, Meu dia, Agenda, conversas, catálogo) e as gravações que ele já
+   * confirmou. O que ainda não subiu fica: a fila, as fotos da câmera rápida e as etiquetas guardadas.
+   */
+  async esquecerCopias(): Promise<void> {
+    const t = this.db.transaction(["retratos", "fila", "dados"], "readwrite");
+    t.objectStore("retratos").clear();
+    const fila = t.objectStore("fila"), dados = t.objectStore("dados");
+    for (const op of (await req(fila.getAll())) as OperacaoFila[]) if (op.estado === "enviada") fila.delete(op.seq!);
+    for (const c of await req(dados.getAllKeys())) if (COPIA_DO_SERVIDOR.test(String(c))) dados.delete(c);
     await fim(t);
   }
 

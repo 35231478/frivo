@@ -32,7 +32,7 @@ async function enviar(url: string, corpo: unknown): Promise<{ ok: true; nota: No
     const d = await res.json().catch(() => ({}));
     if (!res.ok || !d?.nota) return { ok: false, erro: d?.erro ?? "Não foi possível enviar. Tente de novo." };
     return { ok: true, nota: d.nota };
-  } catch { return { ok: false, erro: "Sem conexão. Tente novamente." }; }
+  } catch { return { ok: false, erro: "Sem conexão. Tente de novo." }; }
 }
 
 /** O que aconteceu com a nota depois de emitida */
@@ -184,7 +184,7 @@ export function CartaCorrecaoNfe({ nota, aberto, onFechar, onPronto }: { nota: N
         {pode.ok ? (
           <p className="text-sm text-ink-muted" data-prazo-cce>
             Até {ate ? formatarDataHora(ate) : "—"} · {registradas.length} de {MAXIMO_CCE} cartas usadas.
-            <Dica texto="A carta corrige dados como endereço, transportadora, volumes, CFOP e textos. Não corrige valores, impostos, quantidades, CNPJ ou nome do cliente nem a data. A nova carta substitui a anterior: deixe no texto todas as correções." />
+            <Dica texto="Corrige endereço, transportadora, volumes, CFOP e textos, nunca valores, impostos, quantidades, CNPJ, nome do cliente ou data. A nova carta substitui a anterior: deixe todas as correções no texto." />
           </p>
         ) : (
           <div role="alert" className="bg-atencao-claro text-atencao-texto text-sm rounded-lg px-3 py-2" data-cce-bloqueada>{pode.motivo}</div>

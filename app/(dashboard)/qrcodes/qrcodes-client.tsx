@@ -34,7 +34,7 @@ interface Props {
   proximoCodigo: string;
 }
 
-const AJUDA = "Etiquetas QR dos equipamentos. Inativa, a etiqueta deixa de abrir a página pública; pode ser reativada. Cancelada (perdida ou danificada) morre de vez e solta o equipamento para uma etiqueta nova. Desvincular solta a etiqueta para outro equipamento.";
+const AJUDA = "Inativa, a etiqueta deixa de abrir a página pública e pode ser reativada. Cancelada (perdida ou danificada) não volta e libera o equipamento para uma etiqueta nova.";
 
 const COLUNAS: ColunaPro[] = [
   { id: "sel", titulo: "Selecionar", fixa: true, largura: 36, semTitulo: true, classe: "pl-3" },

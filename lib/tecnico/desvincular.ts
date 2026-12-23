@@ -106,11 +106,11 @@ export const MSG_PREVISTO = "Equipamento previsto na OS: não sai pelo app. Marq
 export const MSG_SO_QUEM_VINCULOU = "Só quem vinculou ou o responsável pela OS desvincula este equipamento.";
 export const msgSoResponsavel = (colegas: readonly string[]) =>
   `${colegas.length ? `${juntar([...colegas])} ${colegas.length === 1 ? "lançou" : "lançaram"} neste equipamento: ` : ""}só o responsável pela OS desvincula.`;
-export const MSG_TEM_REGISTROS = "Este equipamento já tem fotos ou respostas no servidor: escolha mover ou apagar.";
+export const MSG_TEM_REGISTROS = "Este equipamento já tem fotos ou respostas no servidor: escolha mover ou excluir.";
 export const MSG_OS_CONCLUIDA = "OS concluída: o equipamento não sai mais dela.";
 export const MSG_JA_FORA = "Este equipamento já não está nesta OS.";
 export const MSG_DESTINO_FORA = "O equipamento escolhido não está nesta OS.";
-export const MSG_CONFLITO_MOVER = "O equipamento escolhido já tem respostas nos mesmos itens: escolha outro ou apague.";
+export const MSG_CONFLITO_MOVER = "O equipamento escolhido já tem respostas nos mesmos itens: escolha outro ou exclua.";
 
 export const MOTIVO_TEXTO: Record<MotivoSemDesvincular, string> = {
   bloqueada: MSG_OS_CONCLUIDA, desligado: MSG_DESVINCULAR_DESLIGADO, previsto: MSG_PREVISTO, outro: MSG_SO_QUEM_VINCULOU,

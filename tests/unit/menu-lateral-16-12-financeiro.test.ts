@@ -24,7 +24,7 @@ describe("menu lateral de 16/12: Financeiro", () => {
       [null, ["Painel"]], [null, ["Contas a receber"]], [null, ["Contas a pagar"]],
       [null, ["Extrato de movimentações"]], [null, ["Fluxo de caixa"]], [null, ["Visão de competência"]], [null, ["Contas financeiras"]],
       // Notas de compra com a aba Notas recebidas, como no Conta Azul (diferença 436)
-      [null, ["Notas fiscais"]], [null, ["Notas de compra"]], [null, ["Relatórios"]], [null, ["Fechamento do mês"]], [null, ["Histórico"]],
+      [null, ["Notas fiscais"]], [null, ["Notas de compra"]], [null, ["Importações"]], [null, ["Relatórios"]], [null, ["Fechamento do mês"]], [null, ["Histórico"]],
       ["Faturamento", ["Faturamento de contratos"]],
       ["Cadastros", ["Categorias", "Centros de custo", "Fornecedores", "Dados fiscais (NFS-e)"]],
     ]);

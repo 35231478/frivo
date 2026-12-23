@@ -31,6 +31,13 @@ export function registrarEvento(e: NovoEvento, db: Cliente = prisma) {
   });
 }
 
+/** O total mudou numa edição: a linha do tempo diz quem, quando, de quanto para quanto. Igual = nada. */
+export async function registrarMudancaDeTotal(o: { empresaId: string; orcamentoId: string; usuarioId?: string | null; antes: unknown; depois: unknown }, db: Cliente = prisma) {
+  const a = Math.round(Number(o.antes ?? 0) * 100), d = Math.round(Number(o.depois ?? 0) * 100);
+  if (a === d) return;
+  await registrarEvento({ empresaId: o.empresaId, orcamentoId: o.orcamentoId, tipo: "VALOR", usuarioId: o.usuarioId, detalhe: `Total: ${formatarMoeda(a / 100)} → ${formatarMoeda(d / 100)}` }, db);
+}
+
 /**
  * O cliente abriu o link: conta a visualização e, na primeira, grava "Visualizado" (data + evento).
  * Só conta orçamento ENVIADO (rascunho/aprovado/recusado não mudam de etapa) e nunca quem é da

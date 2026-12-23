@@ -9,7 +9,8 @@ import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 import { conferirAlarmesWhatsappPeloSino, conferirEsquecidasPeloSino } from "@/lib/push/eventos";
 import { pushLigado } from "@/lib/push/config";
 import { prisma } from "@/lib/prisma";
-import { CHAVE_SINO_LIDOS, avisosLidos, lerLidos, numeroDoSino, totalDoSino } from "@/lib/alertas/lidos";
+import { mudarLidos } from "@/lib/alertas/lidos-server";
+import { CHAVE_SINO_LIDOS, acompanharQueda, avisosLidos, lerLidos, numeroDoSino, totalDoSino } from "@/lib/alertas/lidos";
 import { chaveHojeBR } from "@/lib/fuso";
 
 export async function GET() {
@@ -43,14 +44,21 @@ export async function GET() {
     conferirAlarmesWhatsappPeloSino(empresaId);
   }
 
-  // A contagem é a mesma do painel de pendências (lib/alertas/sino-server); as contas do dia ficam só no painel
+  // A contagem é a mesma do painel de pendências (lib/alertas/sino-server); as contas do dia ficam só no painel;
+  // as vencidas vão na lista do sino (foraDoNumero), sem entrar no número
   // O que a pessoa já leu hoje (lib/alertas/lidos) vem junto, em paralelo: o número do sino é só o não lido
   const usuarioId = session.user!.id;
-  const [{ foraDoNumero: _soNoPainel, ...sino }, guardado] = await Promise.all([
+  const [{ foraDoNumero: soNoPainel, ...sino }, guardado] = await Promise.all([
     contarSino({ empresaId, usuarioId, escopo: e, filtroTecnico: filtroEscopo(escopoTecnico), quem: session.user }),
     prisma.preferenciaUsuario.findUnique({ where: { usuarioId_chave: { usuarioId, chave: CHAVE_SINO_LIDOS } }, select: { valor: true } }),
   ]);
   const hoje = chaveHojeBR();
   const lidos = lerLidos(guardado?.valor, hoje);
-  return NextResponse.json({ ...sino, total: numeroDoSino(sino, lidos, hoje), totalGeral: totalDoSino(sino), lidos: avisosLidos(sino, lidos, hoje) });
+  // O lido acompanha a contagem que caiu (o que chegar depois volta a contar); só grava quando mudou
+  if (acompanharQueda(lidos, sino, hoje)) {
+    await mudarLidos(usuarioId, hoje, (l) => acompanharQueda(l, sino, hoje)).catch((erro) => console.error("[sino] lidos", (erro as Error)?.name));
+  }
+  // As contas vencidas (lacunas do Conta Azul) aparecem na lista do sino, mas não entram no número vermelho
+  const foraDoNumero = { contasPagarVencidas: soNoPainel.contasPagarVencidas ?? 0, contasReceberVencidas: soNoPainel.contasReceberVencidas ?? 0 };
+  return NextResponse.json({ ...sino, foraDoNumero, total: numeroDoSino(sino, lidos, hoje), totalGeral: totalDoSino(sino), lidos: avisosLidos(sino, lidos, hoje) });
 }

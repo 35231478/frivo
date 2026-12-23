@@ -1,0 +1,80 @@
+# Caçada de defeitos: horário e data (22/12/2026)
+
+O alvo é o que muda conforme a hora: noite de Brasília (depois das 21h o servidor, em UTC, já está no dia seguinte),
+virada do mês e do ano, dias 29 a 31 em mês curto, feriado, fim de semana e aparelho em outro fuso (Manaus, UTC−4;
+Rio Branco, UTC−5). Tudo rodou em base local, com dados fictícios.
+
+- `tests/unit/virada-do-ano.test.ts`: as regras em quatro fusos (UTC, São Paulo, Manaus, Rio Branco). No código anterior, 11 dos 14 casos falhavam.
+- `tests/unit/virada-do-ano-pg.test.ts`: as rotas de verdade com PostgreSQL e o relógio de 31/12 às 23h50 até 02/01.
+- `tests/robo/rotinas.mjs`: ganhou 31/12 às 23h50, 1º/01 às 00h10 e 02/01 (sábado), e as seis rotinas do `vercel.json` que faltavam.
+
+## Corrigidos
+
+### DT-01. Visita das 21:00 aparecia no dia seguinte, à meia-noite
+- **Reproduzir:** marcar uma visita para 31/12/2026 às 21:00. O cartão da OS mostrava "01/01/2027 às 00:00", o aviso do celular saía no dia errado e sem hora, e o prazo sugerido contava a partir de 01/01.
+- **Causa:** 21:00 em Brasília é a meia-noite UTC, o mesmo valor com que o sistema grava um dia sem hora.
+- **Correção:** o instante das 21:00 é gravado com 1 milésimo de segundo a mais (`instanteBR`). As telas e o relatório da OS leem a visita antiga, já gravada, no dia e na hora certos (`formatarInstante`).
+- **Limite:** em visita antiga das 21:00 ainda não refeita, o aviso de reagendamento no celular segue saindo só com o dia. Reagendar a visita resolve.
+
+### DT-02. Pedido de compra recorrente do dia 31 virava dia 28 para sempre
+- **Reproduzir:** pedido mensal com a próxima data em 31/01. Depois de fevereiro ele passava a sair todo dia 28.
+- **Correção:** a regra guarda o dia escolhido (`dia_base`). Sai em 28/02 e volta a 31/03. A prévia do formulário segue a mesma conta.
+- **SQL:** `prisma/sql/2027-07-03_compras_recorrentes_dia_base.sql`, aditivo. Precisa estar aplicado antes da publicação.
+- **Limite:** a regra que já tinha caído no dia 28 continua no 28, porque o dia de origem não estava gravado. Basta corrigir a próxima data.
+
+### DT-03. Fechamento de comissões à noite vencia no dia seguinte
+- **Reproduzir:** fechar em 31/12 às 23h50 uma competência atrasada. A conta a pagar vencia em 01/01/2027.
+- **Correção:** o vencimento usa o dia de Brasília.
+
+### DT-04. Obras sugeria a data de amanhã depois das 21h
+- **Onde:** Financeiro da obra e liberação da retenção nas medições.
+- **Correção:** a data sugerida é a de Brasília.
+
+### DT-05. Arquivos do ZIP com 3 horas a mais
+- **Reproduzir:** baixar o pacote do contador ou de documentos em 31/12 às 23h50. Os arquivos saíam com data de 01/01/2027 às 02h50.
+- **Correção:** a data e a hora dentro do ZIP são as de Brasília.
+
+### DT-06. Hora do aparelho no lugar da hora de Brasília
+- **Onde:** "Rascunho salvo em…" da nota, "Relato das…" e o aviso de outro aparelho no app do técnico, e o filtro por data dos formulários.
+- **Correção:** tudo no horário de Brasília, igual ao resto do sistema.
+
+### DT-07. Visita de hoje sumia de "Próxima manutenção"
+- **Reproduzir:** visita de hoje sem horário marcado. Depois do meio-dia, a página do QR e o relatório mensal do contrato pulavam para a visita seguinte.
+- **Correção:** a visita agendada para hoje conta até o fim do dia.
+
+### DT-08. Conta do contrato e das recorrências dependia do fuso da máquina
+- **Situação:** no servidor de produção (UTC) o resultado já era certo. Em máquina no fuso do Brasil, o contrato que começa em 01/01 era lido como 31/12, e os testes locais divergiam do CI.
+- **Correção:** a conta é toda em dia civil, igual em qualquer fuso.
+
+### DT-09. Ano do rodapé e ano máximo do veículo
+- **Correção:** viram o ano à meia-noite de Brasília, e não às 21h de 31/12.
+
+### Robô das rotinas que aprovava sem conferir
+- **Situação:** a coluna da planilha de contas a receber passou de "Status" para "Situação", e a conferência de dias vencidos deixou de olhar qualquer linha. A tela `/agenda`, que não existe, respondia 404 e contava como certa.
+- **Correção:** o robô lê a coluna "Situação", acusa a falta dela, acusa a conta vencida que ainda aparece em aberto e só aceita tela que abre.
+- **Produto:** estava certo. A conta que vence em 24/12 mostra 7 dias às 23h50 e 8 dias às 00h10.
+
+## Ensaio da virada (servidor de produção local, relógio simulado)
+
+Resultado em `docs/varredura/robo/rotinas.md`: 168 verificações, nenhum achado. À base de demonstração foram somados um
+contrato sem data de fim, um com faturamento automático no dia 1º, um pedido recorrente do dia 31 e uma conta que vence em 31/12.
+
+| Instante (Brasília) | Contas vencidas | Fatura de janeiro do contrato | Pedido recorrente do dia 31 |
+|---|---|---|---|
+| 31/12 às 23h50 | 2 | não sai | sai 1 |
+| 1º/01 às 00h10 | 3 | sai 1 | não repete |
+| 1º/01 às 08h30 | 3 | não repete | não repete |
+| 02/01 às 08h30 | 3 | não repete | não repete |
+
+## Conferidos, sem defeito
+- Conta que vence em 31/12 só fica atrasada depois da meia-noite de Brasília.
+- "Este mês" é dezembro até a meia-noite e janeiro depois.
+- Contrato com vencimento no dia 31: 28/02, 29/02 em 2028, 30/04 e volta ao 31.
+- 1º/01/2027 (feriado, sexta): adiantar leva a 31/12/2026, e postergar leva a 04/01/2027.
+- Contas a pagar e a receber recorrentes, inclusive a semanal que atravessa o ano.
+- As rotinas do `vercel.json` rodam entre 6h e 10h de Brasília, longe da virada do dia.
+
+## Decisões em aberto
+- **Empresa em outro fuso.** O sistema inteiro usa o horário de Brasília. Em Manaus ou Rio Branco, o horário digitado volta igual em qualquer aparelho. O que o sistema carimba (chegada, início, fim, atraso) aparece 1 hora adiantado em Manaus e 2 em Rio Branco. Fuso por empresa é funcionalidade nova, com coluna própria e revisão das telas e das rotinas.
+- **Feriado.** Contratos e licitações consideram os feriados nacionais. Contas recorrentes consideram só o fim de semana (decisão FX-25). Feriado estadual e municipal não existe no sistema.
+- **Boleto.** `lib/bancos/itau.ts` usa o dia UTC quando a cobrança não tem vencimento. Não foi alterado: é código de emissão de boleto.

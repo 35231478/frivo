@@ -10,15 +10,19 @@ import { formatarData, formatarMoeda } from "@/lib/utils";
 import { hojeDiaCivil } from "@/lib/fuso";
 import { ehDiaUtil } from "@/lib/dias-uteis";
 
-export function addMonths(d: Date, n: number): Date { const x = new Date(d); x.setDate(1); x.setMonth(x.getMonth() + n); return x; }
-export function addDays(d: Date, n: number): Date { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+/*
+ * As datas do contrato são DIAS CIVIS (meia-noite UTC): a conta é toda em UTC. Com getMonth/getDate do relógio local, o
+ * contrato que começa em 01/01 era lido como 31/12 em qualquer máquina no fuso do Brasil.
+ */
+export function addMonths(d: Date, n: number): Date { const x = new Date(d); x.setUTCDate(1); x.setUTCMonth(x.getUTCMonth() + n); return x; }
+export function addDays(d: Date, n: number): Date { const x = new Date(d); x.setUTCDate(x.getUTCDate() + n); return x; }
 export function diaDoMes(ano: number, mes0: number, dia: number): Date {
-  const ultimo = new Date(ano, mes0 + 1, 0).getDate();
-  return new Date(ano, mes0, Math.min(dia, ultimo));
+  const ultimo = new Date(Date.UTC(ano, mes0 + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(ano, mes0, Math.min(dia, ultimo)));
 }
 /** Ajusta uma data que cai no fim de semana conforme o tratamento escolhido. */
 export function ajustarFimDeSemana(d: Date, modo: string | null | undefined): Date {
-  const wd = d.getDay(); // 0=dom, 6=sáb
+  const wd = d.getUTCDay(); // 0=dom, 6=sáb
   if (modo === "ADIANTAR") { if (wd === 6) return addDays(d, -1); if (wd === 0) return addDays(d, -2); }
   else if (modo === "POSTERGAR") { if (wd === 6) return addDays(d, 2); if (wd === 0) return addDays(d, 1); }
   return d;
@@ -31,7 +35,7 @@ export function ajustarFimDeSemana(d: Date, modo: string | null | undefined): Da
 export function ajustarDiaNaoUtil(d: Date, modo: string | null | undefined): Date {
   const passo = modo === "ADIANTAR" ? -1 : modo === "POSTERGAR" ? 1 : 0;
   if (!passo) return d;
-  const util = (x: Date) => ehDiaUtil(`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`);
+  const util = (x: Date) => ehDiaUtil(x.toISOString().slice(0, 10));
   let dia = d;
   while (!util(dia)) dia = addDays(dia, passo);
   return dia;
@@ -89,12 +93,12 @@ export function competenciasDoContrato(dataInicio: Date, dataFim: Date | null, h
   const out: { ano: number; mes: number }[] = [];
   // PR4: até o fim (ou a janela de ~12 meses), por mais antigo que seja o contrato (antes: no máximo 120
   // meses a partir do início — contrato indeterminado com mais de 10 anos parava de gerar previsão)
-  const limite = (fim.getFullYear() - inicio.getFullYear()) * 12 + (fim.getMonth() - inicio.getMonth()) + 1;
+  const limite = (fim.getUTCFullYear() - inicio.getUTCFullYear()) * 12 + (fim.getUTCMonth() - inicio.getUTCMonth()) + 1;
   for (let k = 0; k <= limite; k += Math.max(1, passo)) {
     const ref = addMonths(inicio, k); // dia 1 do mês de referência
-    const aniversario = diaDoMes(ref.getFullYear(), ref.getMonth(), inicio.getDate());
+    const aniversario = diaDoMes(ref.getUTCFullYear(), ref.getUTCMonth(), inicio.getUTCDate());
     if (aniversario >= fim) break;
-    out.push({ ano: ref.getFullYear(), mes: ref.getMonth() + 1 });
+    out.push({ ano: ref.getUTCFullYear(), mes: ref.getUTCMonth() + 1 });
   }
   return out;
 }
@@ -106,11 +110,11 @@ export function competenciasDoContrato(dataInicio: Date, dataFim: Date | null, h
  */
 export function contratoCobraNaCompetencia(dataInicio: Date, dataFim: Date | null, ano: number, mes: number, passo = 1): boolean {
   const inicio = new Date(dataInicio);
-  const k = (ano - inicio.getFullYear()) * 12 + (mes - 1 - inicio.getMonth());
+  const k = (ano - inicio.getUTCFullYear()) * 12 + (mes - 1 - inicio.getUTCMonth());
   if (k < 0) return false;
   if (k % Math.max(1, passo) !== 0) return false; // D1: só o 1º mês de cada período cobra
   if (!dataFim) return true;
-  return diaDoMes(ano, mes - 1, inicio.getDate()) < new Date(dataFim);
+  return diaDoMes(ano, mes - 1, inicio.getUTCDate()) < new Date(dataFim);
 }
 
 /** Os campos do contrato que formam a cobrança */
@@ -175,7 +179,7 @@ export function vencimentoDaCompetencia(
   // PR2: a 1ª cobrança (a competência do início) vence na data escolhida no contrato, sem ajuste de dia não útil
   if (c.primeiroVencimento && c.dataInicio) {
     const ini = new Date(c.dataInicio);
-    if (ini.getFullYear() === ano && ini.getMonth() === mes0) return new Date(c.primeiroVencimento);
+    if (ini.getUTCFullYear() === ano && ini.getUTCMonth() === mes0) return new Date(c.primeiroVencimento);
   }
   const diaFat = diaFaturamentoDe(c, diaCliente);
   const venc = c.tipoVencimento === "DIA_FIXO_MES" && c.diaFixoMes

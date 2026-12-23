@@ -12,7 +12,7 @@ export class ErroObraDaConta extends Error { constructor(readonly status: number
 /** `undefined` = não mexe; vazio = sem obra; senão confere a obra e a conta. Devolve o que gravar. */
 export async function obraParaGravar(
   projetoId: string | null | undefined, empresaId: string,
-  conta: { notaCompraId?: string | null; reembolsoTipo?: string | null; tecnicoId?: string | null; projetoId?: string | null } = {},
+  conta: { notaCompraId?: string | null; reembolsoTipo?: string | null; tecnicoId?: string | null; projetoId?: string | null; despesaCampo?: { id: string } | null } = {},
 ): Promise<{ projetoId?: string | null }> {
   if (projetoId === undefined) return {};
   if (!projetoId) return { projetoId: null };

@@ -424,6 +424,10 @@ export const contratoSchema = z.object({
   reajusteNotificar: z.boolean().default(false),
   reajusteNotificarDias: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).nullable()).default(null),
 
+  // D5: a multa de rescisão (só a sugestão do Encerrar a usa). Ausente = não mexe; vazio = sem multa
+  multaRescisaoTipo: z.preprocess((v) => (v === "" ? null : v), z.enum(["VALOR", "PERCENTUAL"]).nullable()).optional(),
+  multaRescisao: z.preprocess((v) => (v === "" ? null : v == null ? v : Number(v)), z.number().nonnegative("A multa não pode ser negativa.").max(99999999, "Multa muito alta.").nullable()).optional(),
+
   // Alertas e renovação
   alertaDias: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().min(0).nullable()).default(30),
   renovacaoAutomatica: z.boolean().default(false),
@@ -824,6 +828,13 @@ export const aprovacaoPublicaSchema = z.object({
 // MEDIÇÃO / FINANCEIRO
 // ─────────────────────────────────────────────
 
+/** O tamanho das colunas da fatura: valor Decimal(12,2) e quantidade Decimal(10,2) */
+export const MAX_VALOR_FATURA = 9_999_999_999;
+export const MAX_QTD_FATURA = 99_999_999;
+export const MSG_FATURA_ALTA_DEMAIS = "O total da fatura passa do limite: confira os valores.";
+/** Em centavos, com o meio para cima como o banco (1,125 → 1,13; sem o EPSILON, 1,125 × 100 vira 112,4999…) */
+const centavosDaFatura = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
+
 export const medicaoItemSchema = z.object({
   /** O id do item que já estava na fatura (na edição): o servidor guarda os vínculos dele (OS, orçamento, material) */
   id: z.string().max(64).optional(),
@@ -833,13 +844,15 @@ export const medicaoItemSchema = z.object({
   ordemServicoId: z.string().optional().nullable(),
   orcamentoId: z.string().optional().nullable(),
   descricao: z.string().min(1, "Descrição é obrigatória"),
+  // Caçada FA-5 e FA-6: em centavos, como a coluna guarda (antes 1,125 × 80,00 gravava 1,13 com total 90,00), e dentro
+  // do tamanho da coluna (antes um valor de bilhões, ou "1e400", derrubava a gravação com erro 500)
   quantidade: z.preprocess(
-    (v) => (v === "" || v == null ? 1 : Number(v)),
-    z.number().positive("Quantidade deve ser > 0")
+    (v) => (v === "" || v == null ? 1 : centavosDaFatura(Number(v))),
+    z.number().finite("Quantidade inválida.").positive("Quantidade deve ser > 0").max(MAX_QTD_FATURA, "Quantidade alta demais.")
   ),
   valorUnitario: z.preprocess(
-    (v) => (v === "" || v == null ? 0 : Number(v)),
-    z.number().nonnegative("Valor não pode ser negativo")
+    (v) => (v === "" || v == null ? 0 : centavosDaFatura(Number(v))),
+    z.number().finite("Valor inválido.").nonnegative("Valor não pode ser negativo").max(MAX_VALOR_FATURA, "Valor alto demais.")
   ),
   codigoMunicipal: z.string().optional().nullable(),
   aliquotaISS: decimalOpcional.optional(),
@@ -876,7 +889,9 @@ export const medicaoSchema = z.object({
     z.number().nonnegative().max(100)
   ).default(0),
   // VF-24: a fatura tem ao menos um item, como a tela já exige (antes a API gravava fatura de R$ 0,00 sem nada)
-  itens: z.array(medicaoItemSchema).min(1, MSG_FATURA_SEM_ITENS).default([]),
+  itens: z.array(medicaoItemSchema).min(1, MSG_FATURA_SEM_ITENS).default([])
+    // Caçada FA-5: a linha e a soma cabem na coluna do total
+    .refine((itens) => itens.reduce((s, i) => s + i.quantidade * i.valorUnitario, 0) <= MAX_VALOR_FATURA, MSG_FATURA_ALTA_DEMAIS),
   /** Preço de tabela alterado (lib/precos/trava-tabela): o motivo, exigido de quem tem a permissão */
   motivoPrecoTabela: z.string().trim().max(300).optional().nullable(),
 });

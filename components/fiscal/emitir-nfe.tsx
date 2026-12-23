@@ -113,7 +113,7 @@ export function useNotaNfe(inicial: NotaNfeTela | null, aoMudar?: (n: NotaNfeTel
       const d = await lerJson(res);
       if (!res.ok) { if (!silencioso) toast(d.erro ?? "Não foi possível consultar a nota.", "erro"); return; }
       atualizar(d.nota);
-    } catch { if (!silencioso) toast("Sem conexão. Tente novamente.", "erro"); } finally { setConsultando(false); }
+    } catch { if (!silencioso) toast("Sem conexão. Tente de novo.", "erro"); } finally { setConsultando(false); }
   }, [nota, atualizar]);
 
   useEffect(() => {
@@ -131,7 +131,7 @@ export function useNotaNfe(inicial: NotaNfeTela | null, aoMudar?: (n: NotaNfeTel
       if (!res.ok) { setPendencias(d.pendencias ?? []); toast(d.erro ?? "Não foi possível enviar de novo.", "erro"); return; }
       tentativas.current = 0;
       atualizar(d.nota);
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setReenviando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setReenviando(false); }
   }, [nota, atualizar]);
 
   // depois de cancelar ou corrigir: a nota nova e a contagem das consultas automáticas recomeça
@@ -261,7 +261,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
         setNaturezaId((v) => v ?? d.naturezaId);
         setSerieId((v) => v ?? d.serieId);
         setInfo((v) => (v === null ? d.informacoesComplementares ?? "" : v));
-      } catch { if (n === pedido.current) setErro("Sem conexão. Tente novamente."); } finally { if (n === pedido.current) setCarregando(false); }
+      } catch { if (n === pedido.current) setErro("Sem conexão. Tente de novo."); } finally { if (n === pedido.current) setCarregando(false); }
     }, proposta ? 450 : 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -279,7 +279,7 @@ export function EmitirNfe({ origem, aberto, onFechar, onEmitida }: {
       }
       setEnviada(d.nota);
       onEmitida?.(d.nota);
-    } catch { toast("Sem conexão. Tente novamente.", "erro"); } finally { setEmitindo(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEmitindo(false); }
   }
 
   const acompanhada = useMemo<NotaNfeTela | null>(() => {

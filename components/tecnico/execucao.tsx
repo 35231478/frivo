@@ -182,8 +182,8 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
         <Voltar />
         <div className="rounded-card bg-white border border-surface-border p-6 text-center space-y-2">
           <WifiOff className="w-8 h-8 text-ink-subtle mx-auto" />
-          <p className="font-semibold text-ink">Esta OS ainda não está no aparelho</p>
-          <p className="text-sm text-ink-muted">Abra-a uma vez com sinal (ou abra o Meu dia com internet: as OS do dia já ficam guardadas).</p>
+          <p className="font-semibold text-ink">OS fora do aparelho</p>
+          <p className="text-sm text-ink-muted">Abra uma vez com sinal. O Meu dia com sinal já guarda as OS do dia.</p>
         </div>
       </div>
     );
@@ -1222,7 +1222,9 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const resumoEquip = resumoDaVisita(x.equipamentos);
   const porEquipamento = !!conferencia && !x.dispensaEquipamento && !justificado && (x.equipamentos?.length ?? 0) > 0;
   const semRegistro = porEquipamento ? semRegistroNoLocal(conferencia!.idsDoLocal ?? null, x.equipamentos) : 0;
-  const menosQuePedido = motivoSegundaConfirmacao({ registrados, previsto: conferencia?.previsto, textos: conferencia?.textos, naUnidade: conferencia?.naUnidade, semRegistro });
+  // Menos toques (decisão do Edione, 22/12): só no tipo com "Avisar equipamentos não atendidos" (padrão: o que exige
+  // equipamento); no conserto e nos demais, conclui direto
+  const menosQuePedido = motivoSegundaConfirmacao({ avisar: x.atividade.tipoOs?.avisarNaoAtendidos !== false, registrados, previsto: conferencia?.previsto, textos: conferencia?.textos, naUnidade: conferencia?.naUnidade, semRegistro });
   const [confirmandoMenos, setConfirmandoMenos] = useState(false);
   const irAoEquipamento = (id: string, nasFotos?: boolean) => { onFechar(); irPara({ ver: "os", a: x.atividade.id, e: id, ...(nasFotos && { fotos: true }) }); };
   return (

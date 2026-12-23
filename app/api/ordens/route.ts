@@ -1,4 +1,6 @@
 import { whereOrigemOs } from "@/lib/solicitacoes";
+import { servicoAnterior } from "@/lib/garantia/servidor";
+import { motivoNaoMarcarGarantia, rotuloDaOsDe } from "@/lib/garantia/regras";
 import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { contratoDaOs } from "@/lib/os/contrato-da-os-server";
 import { NextRequest, NextResponse } from "next/server";
@@ -43,6 +45,8 @@ const osCreateSchema = z.object({
   equipamentoIds: z.array(z.string().min(1)).max(200).optional(),
   /** Retorno programado: a OS nasce do "Cliente confirmou" em Pendências (o retorno fica Confirmado) */
   retornoId: z.string().min(1).max(40).optional().nullable(),
+  /** Lote 8: "Abrir como garantia" — o servidor confere o último serviço no mesmo equipamento ou local */
+  emGarantia: z.boolean().optional(),
 });
 
 /** Teto da lista do GET e o cabeçalho que avisa o corte (lido pela aba Atendimento da ficha do cliente) */
@@ -144,6 +148,14 @@ export async function POST(req: NextRequest) {
   const retornoId = parsed.data.retornoId && pode(session.user!.permissoes as Permissoes, "retornos", "gerenciar", session.user!.role)
     && !(await exigirModuloNaApi(empresaId, "retornos")) ? parsed.data.retornoId : null;
 
+  // Lote 8: OS de garantia — só com o último serviço no mesmo equipamento (ou local) ainda em garantia, hoje
+  let garantiaDeOsId: string | null = null;
+  if (parsed.data.emGarantia) {
+    const servico = await servicoAnterior(empresaId, { equipamentoIds, unidadeId: parsed.data.unidadeId || null });
+    const motivo = motivoNaoMarcarGarantia({ servico, temFatura: false, cancelada: false });
+    if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
+    garantiaDeOsId = servico!.osId;
+  }
   if (escolha.marca) {
     const g = await escolha.gravar();
     if (!g.ok) return g.resposta;
@@ -175,6 +187,7 @@ export async function POST(req: NextRequest) {
       observacoes: parsed.data.observacoes || null,
       // OS igual ao Field (parte 7): o Tipo de OS da OS é o escolhido para a 1ª atividade
       tipoOsId: prep.execucao.tipoOsId ?? null,
+      ...(garantiaDeOsId && { emGarantia: true, garantiaDeOsId }),
     },
    });
    // Chamado de cliente em contrato: fixa os limites do prazo de atendimento (comparecer e resolver)
@@ -184,6 +197,12 @@ export async function POST(req: NextRequest) {
    await tx.osHistorico.create({
     data: { ordemServicoId: criada.id, usuarioId, acao: "OS criada", detalhes: `Ordem de serviço ${numero} criada.` },
    });
+   if (garantiaDeOsId) {
+    const original = await tx.ordemServico.findUnique({ where: { id: garantiaDeOsId }, select: { numero: true, chamadoNumero: true } });
+    await tx.osHistorico.create({
+     data: { ordemServicoId: criada.id, usuarioId, acao: "Marcada como garantia", detalhes: `Garantia do serviço da ${original ? rotuloDaOsDe(original) : "OS original"}. A OS não gera cobrança.` },
+    });
+   }
    if (retornoId) await confirmarRetorno(empresaId, retornoId, { osId: criada.id, clienteId: criada.clienteId }, session.user!.name ?? "Usuário", tx);
    return criada;
   });

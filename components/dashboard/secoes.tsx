@@ -188,7 +188,7 @@ export function SecaoEquipe({ d, className }: { d: DadosBloco["equipe"]; classNa
                     <td className="px-3 py-2.5 text-right tabular-nums text-ink">{l.concluidas}/{l.total}</td>
                     <td className="px-3 py-2.5 min-w-0 max-w-[9rem] sm:max-w-[16rem] max-sm:pr-5">
                       {l.atual
-                        ? <Link href={`/ordens/${l.atual.osId}`} className="block truncate text-ink hover:underline" data-atual-os={l.atual.numero}><span className="tabular-nums text-ink-muted mr-1.5">{l.atual.numero}</span>{l.atual.cliente}</Link>
+                        ? <Link href={`/ordens/${l.atual.osId}`} className="block truncate text-ink hover:underline" data-atual-os={l.atual.numero} title={`${l.atual.numero} ${l.atual.cliente}`}><span className="tabular-nums text-ink-muted mr-1.5">{l.atual.numero}</span>{l.atual.cliente}</Link>
                         : <span className="text-ink-muted">—</span>}
                       {l.atual && <span className="sm:hidden block text-xs text-ink-muted tabular-nums">{horario}</span>}
                     </td>

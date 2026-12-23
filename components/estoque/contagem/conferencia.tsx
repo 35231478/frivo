@@ -48,7 +48,7 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
     try {
       const res = await fetch(`/api/estoque/contagens/${dados.id}/decidir`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(j.erro ?? "Não foi possível concluir.", "erro"); return; }
+      if (!res.ok) { toast(j.erro ?? "Não foi possível concluir. Tente de novo.", "erro"); return; }
       toast(j.situacao === "APROVADA" ? "Contagem aprovada. Ajustes lançados no estoque." : j.situacao === "ABERTA" ? "Recontagem pedida." : `${j.aprovados} ${j.aprovados === 1 ? "item aprovado" : "itens aprovados"}.`);
       setMarcados(new Set());
       router.refresh();

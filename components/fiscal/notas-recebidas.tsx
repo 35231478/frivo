@@ -58,7 +58,7 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
       toast(d.motivo === "cedo" ? "A lista acabou de ser atualizada." : mensagemDaBusca(d.novas ?? 0, !!d.incompleta, d.importadas ?? 0));
       router.refresh();
     } catch {
-      toast("Sem conexão. Tente novamente.", "erro");
+      toast("Sem conexão. Tente de novo.", "erro");
     } finally {
       setAtualizando(false);
     }
@@ -125,7 +125,7 @@ export function PainelBusca({ busca, podeAtivar }: { busca: DadosRecebidas["busc
       toast(d.ok ? `Busca ligada. ${mensagemDaBusca(d.novas ?? 0, !!d.incompleta, d.importadas ?? 0)}` : `Busca ligada. ${d.erro ?? ""}`.trim(), d.ok ? "sucesso" : "info");
       router.refresh();
     } catch {
-      toast("Sem conexão. Tente novamente.", "erro");
+      toast("Sem conexão. Tente de novo.", "erro");
     } finally {
       setLigando(false);
     }

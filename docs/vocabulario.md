@@ -24,52 +24,9 @@ Quem escreve texto de tela lê este guia antes. Termo novo entra aqui antes de e
 - Texto que ensina a usar a tela ("Use esta tela para…", "Clique em…", "Aqui ficam…") não fica solto: vira ⓘ ou sai.
 - **Nunca se corta** aviso de dinheiro, fiscal, legal, de segurança ou de erro: encurta mantendo o sentido, e fica visível (fora da ⓘ).
 
-## Nomes
+## Termos
 
-| Use | No lugar de | Observação |
-|---|---|---|
-| Local | Endereço, Unidade, Local de atendimento | O lugar do cliente onde o serviço acontece. "Endereço" continua só como o campo de rua dentro do Local. |
-| Obra | Projeto | O trabalho com etapas, custo e entrega. |
-| Agenda | Calendário | A tela das atividades por dia, semana e mês. |
-| Painel | Dashboard | A tela inicial com os números. |
-| Fluido refrigerante | Gás, Gás refrigerante | Em campo, lista, relatório, PDF e mensagem. |
-| OS a conferir | Materiais a conferir | A fila das OS concluídas esperando a conferência do material e dos valores. |
-| OS a faturar | Faturamento pendente, OS para faturar | A fila das OS concluídas com algo a cobrar, ainda sem fatura nem medição. Com a conferência ligada, entram depois de conferidas. |
-| App do colaborador | App do técnico, App de campo | O app de quem trabalha em campo. No código: `lib/colaborador/app.ts`. Aprovado em 09/12/2026. |
-| Colaborador | Técnico (como cadastro) | A pessoa cadastrada. "Técnico" fica só como função da pessoa (e em "responsável técnico", "visita técnica", "laudo técnico"). Aprovado em 09/12/2026; substitui a regra da Onda 7, que usava "Técnico" para o papel em campo. |
-| Etiqueta | QR Code (quando é o adesivo) | O adesivo físico com o QR, colado no equipamento. "QR Code" continua como o código. Aprovado em 09/12/2026. |
-| Atendente | Dono (da conversa) | Quem está com a conversa do WhatsApp no Atendimento: "Sem atendente", "em atendimento por". Varredura 16/12/2026. |
-| Plano e faturamento | Plano e assinatura, Minha assinatura | A tela da empresa cliente com o plano do Frivo, a forma de pagamento e as faturas. Decisão do Edione em 22/12/2026. |
-| OS | Ordem de serviço | OS em rótulos, colunas e etiquetas; "Ordem de serviço" em título de página e na primeira menção em texto corrido. |
-
-## Ações
-
-| Use | Quando | Não use |
-|---|---|---|
-| Novo / Nova + entidade | Criar um registro: "Novo cliente", "Nova OS", "Novo local" | Adicionar, Criar, Cadastrar, Incluir |
-| Adicionar + o que | Incluir um item dentro de um formulário: "Adicionar item", "Adicionar foto", "Adicionar etapa" | Novo |
-| Salvar | Confirmar formulário ou diálogo de edição. "Confirmar" só em diálogo de confirmação; "Aplicar" só em reajuste | Gravar |
-| Editar | Mudar um registro. Senha: "Trocar senha"; situação: "Mudar situação". No financeiro, os nomes do Conta Azul ("Alterar vencimento") | Alterar, Modificar |
-| Pesquisar | Procurar em lista ou campo. Fonte externa (Receita, CEP, Serasa): "Consultar" | Buscar, Procurar |
-| Concluir | Terminar OS ou atividade. "Fechar" só fecha janela; "Fechar mês" encerra competência | Finalizar, Encerrar |
-| Excluir | Apagar de vez | Remover, Apagar, Deletar |
-| Inativar | Tirar das listas e dos seletores, com o histórico guardado (cliente, produto, perfil…) | Desativar, Arquivar, Excluir |
-| Remover | Desvincular uma coisa da outra (um equipamento da OS, um orçamento da OS, um colaborador da equipe). Aprovado em 07/12/2026; substitui a regra da Onda 7, que usava "Excluir" também para vínculo | Apagar o cadastro |
-| Cancelar | OS, orçamento, medição e cobrança que não vão seguir. Também a assinatura do Frivo; desfazer, com acesso ainda valendo, é "Reativar assinatura" | Inativar, Anular |
-| Conferir | Revisar o material e os valores da OS concluída antes de faturar (a etapa "A conferir"; a OS fica "Conferida") | Aceite do cliente, aprovação do orçamento, relatório ao cliente |
-| Revisar e enviar | Ler o relatório da visita (e corrigir o texto do colaborador) antes de mandar ao cliente | A conferência da OS para cobrar |
-| Desativar o link | Tirar do ar um link enviado (admissão, documentação da equipe, modo TV); o selo fica "Link desativado". Varredura 16/12/2026. "Desativar" também desliga um recurso da própria pessoa (verificação em duas etapas, notificações do aparelho) | Inativar um cadastro |
-| Arquivar | Só atividade da OS (some da lista e volta com "Com as arquivadas") | Cadastro |
-
-## Conceitos que ficam distintos
-
-| Par | Quando usar cada um |
-|---|---|
-| Faturar / Fatura × Medição | Fatura = cobrança de OS ou orçamento avulso. Medição = cobrança periódica de contrato ("Gerar medição") |
-| Cobrança × Boleto | Cobrança = a linha do Contas a receber. Boleto = o título bancário emitido para ela |
-| Inativar × Cancelar | Inativar = cadastro. Cancelar = documento ou OS |
-| Produto / Material / Peça | Produto = cadastro. Material = produto incluso no serviço (separado para a OS). Peça = produto cobrado à parte na OS |
-| Anexo × Documento | Anexo = arquivo que a pessoa sobe (foto, PDF, contrato assinado). Documento = o que o sistema emite (relatório, orçamento, medição, NF) ou documento legal datado (CNH, ASO, CRLV) |
+O termo certo de cada coisa, os termos proibidos e o que não muda estão em `docs/glossario.md`. Termo novo entra lá antes de entrar no código.
 
 ## Situações e mensagens
 
@@ -85,47 +42,9 @@ Quem escreve texto de tela lê este guia antes. Termo novo entra aqui antes de e
 - Sem emoji; ícone é `lucide-react`.
 - "Em branco, …" no lugar de "X = Y".
 
-## Termos proibidos na tela
-
-O teste `tests/unit/despoluicao-ratchet.test.ts` lê esta tabela (categoria `termo`) e reprova o termo em texto novo. O termo vale como escrito (maiúscula conta). A terceira coluna lista os trechos em que o termo é permitido, separados por ponto e vírgula.
-
-| Proibido | Use | Permitido só em |
-|---|---|---|
-| Dashboard | Painel | |
-| Calendário | Agenda | |
-| Projeto | Obra | "Projeto executivo"; "Projeto e ART"; "Projeto do ambiente" |
-| Projetos | Obras | |
-| Gás | Fluido refrigerante | |
-| gás | fluido refrigerante | "Energia elétrica e gás" |
-| App do técnico | App do colaborador | |
-| app do técnico | app do colaborador | |
-| App de campo | App do colaborador | |
-| app de campo | app do colaborador | |
-| Materiais a conferir | OS a conferir | |
-| Faturamento pendente | OS a faturar | |
-| OS para faturar | OS a faturar | |
-| Local de atendimento | Local | |
-| Unidade de atendimento | Local | |
-| Dono da conversa | Atendente | |
-| Deletar | Excluir | |
-| Apagar | Excluir | |
-| Gravar | Salvar | |
-| Buscar | Pesquisar | |
-| Procurar | Pesquisar | |
-| Finalizar | Concluir | |
-| Desativar | Inativar | "Desativar o link"; "Desativar a verificação em duas etapas"; "Desativar neste aparelho" |
-
-## O que não muda
-
-- **Unidade de medida:** "Unidade do estoque", "Unidade tributável", "Unidade da capacidade", "un" nas quantidades.
-- **Unidade externa e unidade interna:** as partes do equipamento (condensadora e evaporadora).
-- **Endereço como campo:** rua, número, bairro, cidade e CEP de um Local, de um cliente ou da empresa; o endereço IP no aceite.
-- **Nomes no banco e no código:** tabelas, colunas, rotas e endereços das páginas ficam como estão. A troca é só no texto que a pessoa lê. Nenhum dado muda.
-- **Nome que a empresa deu:** um Local chamado "Unidade Sousas" continua com esse nome.
-- **Histórico já gravado:** os registros da OS de antes de 09/12/2026 continuam dizendo "(app do técnico)". O resumo do histórico lê os dois.
-
 ## Guarda automática
 
+- `tests/unit/glossario.test.ts`: termo proibido do glossário em components/, app/ e lib/ reprova, sem contagem (a conta é zero).
 - `tests/unit/despoluicao-ratchet.test.ts` com `tests/unit/despoluicao-baseline.json`: emoji, cor crua, tom informal, "!", Title Case e texto longo (fechadas desde a Onda 7), e desde 22/12/2026 termo proibido, tom de assistente, frase longa e orientação solta na tela, contados em components/, app/ e lib/ e só podendo diminuir. Quem limpa um arquivo roda `npm run despoluicao:baseline` para encolher a contagem.
 - Testes de cada grupo de telas: `vocabulario-*.test.ts`, `despoluicao-*.test.ts`, `varredura-*-termos.test.ts`.
 

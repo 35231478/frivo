@@ -54,10 +54,10 @@ export function ContratoDocumentos({ contratoId, anexosIniciais, somenteLeitura 
     formData.append("categoria", categoria);
     try {
       const res = await fetch(`/api/contratos/${contratoId}/anexos`, { method: "POST", body: formData });
-      if (!res.ok) { const err = await res.json(); setErro(err.erro ?? "Erro ao enviar arquivo."); return; }
+      if (!res.ok) { const err = await res.json(); setErro(err.erro ?? "Não foi possível enviar o arquivo. Tente de novo."); return; }
       const novo = await res.json();
       setAnexos((prev) => [novo, ...prev]);
-    } catch { setErro("Erro de conexão ao enviar arquivo."); }
+    } catch { setErro("Sem conexão: o arquivo não foi enviado. Tente de novo."); }
     finally {
       setUploading(null);
       if (inputAssinado.current) inputAssinado.current.value = "";
@@ -66,12 +66,12 @@ export function ContratoDocumentos({ contratoId, anexosIniciais, somenteLeitura 
   }
 
   async function remover(id: string) {
-    if (!(await confirmar({ mensagem: "Excluir este anexo?", perigo: true, confirmarTexto: "Excluir" }))) return;
+    if (!(await confirmar({ titulo: "Excluir o anexo?", mensagem: "O arquivo sai do contrato. Esta ação não pode ser desfeita.", perigo: true, confirmarTexto: "Excluir" }))) return;
     try {
       const res = await fetch(`/api/contratos/${contratoId}/anexos/${id}`, { method: "DELETE" });
-      if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao remover."); return; }
+      if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Não foi possível remover. Tente de novo."); return; }
       setAnexos((prev) => prev.filter((a) => a.id !== id));
-    } catch { setErro("Erro de conexão."); }
+    } catch { setErro("Sem conexão. Tente de novo."); }
   }
 
   // A rota serve o binário com o tipo real (nosniff): imagem/PDF abrem no modal; o resto baixa direto.

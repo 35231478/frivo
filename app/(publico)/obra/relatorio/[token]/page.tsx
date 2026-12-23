@@ -9,6 +9,8 @@ import { caminhoFotoClienteDiario } from "@/lib/projetos/diario";
 import { lerOpcoesDiario } from "@/lib/projetos/opcoes-link";
 import { RelatorioObraCorpo } from "@/components/projetos/relatorio-obra";
 import { DiarioCliente } from "@/components/projetos/diario-cliente";
+import { LinkVencido } from "@/components/public/link-vencido";
+import { relatorioObraVencidoNoLink } from "@/lib/publico/validade-server";
 import { metadataDaEmpresa } from "@/lib/publico/previa-server";
 
 export const dynamic = "force-dynamic";
@@ -39,6 +41,7 @@ export default async function RelatorioObraPublicoPage({ params, searchParams }:
   const diario = op.diario && o ? { anotacoes: op.anotacoes, de: op.de, ate: op.ate, srcFoto: (f: { id: string }) => caminhoFotoClienteDiario(f.id, { relatorio: token }, o) } : null;
   const r = await carregarRelatorio({ token }, origem, periodo, new Date(), { diario });
   if (!r) notFound();
+  if (await relatorioObraVencidoNoLink(token)) return <LinkVencido />;
   const qs = new URLSearchParams([...Object.entries(periodo).filter(([, v]) => v), ...(diario && o ? [["o", o]] : [])] as [string, string][]).toString();
   return (
     <div className="min-h-screen flex flex-col bg-surface-alt">

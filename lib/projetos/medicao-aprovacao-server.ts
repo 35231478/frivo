@@ -8,6 +8,8 @@
  *  - o BOLETIM (os dados do PDF e da página do link): nunca custos, só o que foi vendido e medido.
  * A medição aprovada vira conta a receber no PR C.
  */
+import { MSG_LINK_VENCIDO } from "@/lib/publico/validade";
+import { medicaoObraVencidaNoLink } from "@/lib/publico/validade-server";
 import { documentoDoCliente, empresaDaObra, SELECT_EMPRESA_OBRA } from "@/lib/projetos/cabecalho-documento";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -157,6 +159,7 @@ async function medicaoDoLink(token: string) {
 export async function aprovarPeloLink(token: string, d: { nome: string; documento: string | null; assinaturaUrl: string | null; ip?: string | null }, agora = new Date()) {
   const m = await medicaoDoLink(token);
   if (!m || !m.projeto.ativo) throw new ErroProjeto(null, MSG_LINK_INDISPONIVEL, 404);
+  if (await medicaoObraVencidaNoLink(token)) throw new ErroProjeto(null, MSG_LINK_VENCIDO, 410);
   if (m.situacao !== "ENVIADA") throw new ErroProjeto(null, MSG_LINK_INDISPONIVEL, 409);
   if (m.projeto.medicaoAssinatura && !d.assinaturaUrl) throw new ErroProjeto("assinaturaUrl", "Assine no quadro.");
   // a empresa vem do próprio registro (rota pública)
@@ -180,6 +183,7 @@ export async function aprovarPeloLink(token: string, d: { nome: string; document
 export async function recusarPeloLink(token: string, d: { nome: string | null; motivo: string; ip?: string | null }, agora = new Date()) {
   const m = await medicaoDoLink(token);
   if (!m || !m.projeto.ativo) throw new ErroProjeto(null, MSG_LINK_INDISPONIVEL, 404);
+  if (await medicaoObraVencidaNoLink(token)) throw new ErroProjeto(null, MSG_LINK_VENCIDO, 410);
   return prisma.$transaction(async (tx) => {
     const n = await tx.projetoMedicao.updateMany({ where: { id: m.id, situacao: "ENVIADA" }, data: { situacao: "RASCUNHO", recusadaEm: agora, recusaMotivo: d.motivo } });
     if (!n.count) throw new ErroProjeto(null, MSG_LINK_INDISPONIVEL, 409);
@@ -224,6 +228,8 @@ export async function carregarBoletim(ref: ReferenciaMedicao, origem: string | n
     },
   });
   if (!m) return null;
+  // O link da medição de obra inativa não abre (como o aditivo, o termo e o relatório da obra)
+  if ("token" in ref && !m.projeto.ativo) return null;
   const inicio = dataISO(m.periodoInicio)!, fim = dataISO(m.periodoFim)!;
   // As OS concluídas no período, com o relatório (versão do cliente) de cada uma
   const ordens = await prisma.projetoOs.findMany({

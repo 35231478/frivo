@@ -85,7 +85,8 @@ export function PainelDetalhe({ aberto, onFechar, titulo, documento, rodape, chi
       <div ref={painelRef} role="dialog" aria-modal="true" aria-labelledby={idTitulo} tabIndex={-1}
         className="absolute inset-0 flex flex-col bg-surface-page overflow-hidden outline-none">
         {/* No celular, o documento (número e origem) passa para baixo do título: a barra cresce só o necessário */}
-        <header className={cn("shrink-0 min-h-16 sm:h-16 py-2 sm:py-0 flex items-center gap-3 bg-white border-b border-surface-border", BORDAS_TELA_CHEIA)}>
+        {/* No iPhone com o app instalado, o cabeçalho soma a área segura do topo (relógio); fora dele ela vale 0 */}
+        <header className={cn("shrink-0 min-h-[calc(4rem+var(--area-segura-topo))] sm:h-[calc(4rem+var(--area-segura-topo))] py-2 pt-[calc(0.5rem+var(--area-segura-topo))] sm:py-0 sm:pt-[var(--area-segura-topo)] flex items-center gap-3 bg-white border-b border-surface-border", BORDAS_TELA_CHEIA)}>
           <div className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center gap-x-3 gap-y-0.5 overflow-hidden">
             <h2 id={idTitulo} className="font-display text-lg sm:text-[22px] font-semibold text-ink truncate" data-titulo-detalhe>{titulo}</h2>
             {documento && <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted min-w-0" data-documento-detalhe>{documento}</div>}
@@ -97,7 +98,7 @@ export function PainelDetalhe({ aberto, onFechar, titulo, documento, rodape, chi
         </header>
         <div className={cn("flex-1 overflow-y-auto overscroll-contain py-4 space-y-4", BORDAS_MIOLO)} data-miolo-detalhe>{children}</div>
         {rodape && (
-          <footer className={cn("flex flex-wrap items-center justify-between gap-2 py-3 bg-white border-t border-surface-border pb-[max(0.75rem,env(safe-area-inset-bottom))]", BORDAS_TELA_CHEIA)} data-rodape-detalhe>
+          <footer className={cn("flex flex-wrap items-center justify-between gap-2 py-3 bg-white border-t border-surface-border pb-[max(0.75rem,var(--area-segura-baixo))]", BORDAS_TELA_CHEIA)} data-rodape-detalhe>
             {rodape}
           </footer>
         )}

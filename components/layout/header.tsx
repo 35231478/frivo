@@ -1,7 +1,7 @@
 "use client";
 
 import { useNomesDaTrilha } from "@/components/layout/nome-na-trilha";
-import { signOut } from "next-auth/react";
+import { sair } from "@/lib/sair";
 import { IconeConversas } from "@/components/chat/icone-conversas";
 import { FrivoIA } from "@/components/ia/frivo-ia";
 import { Bell, ShieldX, ChevronRight, LogOut, AlertTriangle, Clock, ShoppingCart, Headset, ClipboardCheck, FileWarning, Wrench, Menu, Barcode, MessageSquareReply, PackageCheck, FileCheck2, FileX2, Hourglass, CalendarX2, TrendingUp, PackageOpen, PackageMinus, Globe, BadgeCheck, MessageSquareWarning, StarOff, UserPlus, FileSignature } from "lucide-react";
@@ -72,6 +72,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   "contas-bancarias": "Contas bancárias",
   "contas-financeiras": "Contas financeiras",
   historico: "Histórico",
+  importacoes: "Importações",
   faturas: "Faturas",
   perfil: "Meu Perfil",
   configuracoes: "Configurações",
@@ -148,6 +149,8 @@ const ROTULOS_ROTA: Record<string, string> = {
   baixas: "Análise de pagamentos e recebimentos",
   "vendas-clientes": "Vendas por cliente",
   "vendas-vendedores": "Vendas por vendedor",
+  "vendas-relacao": "Relação de vendas",
+  "vendas-itens": "Serviços e produtos vendidos",
   dre: "DRE",
   "dre-centro-custo": "DRE por centro de custo",
   "visao-de-caixa": "Visão de caixa",
@@ -316,10 +319,13 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
       {doPainel("osAFaturar")}
       {/* Faturar o mês PR4: o que a geração automática fez (ou a falha dela), fora do número vermelho */}
       {doPainel("faturasAuto")}
+      {doPainel("contasPagarVencidas")}
+      {doPainel("contasReceberVencidas")}
       {doPainel("despesasDuplicadas")}
       {doPainel("receitasSemNfse")}
       {/* Rotinas: rotina automática com falha, com o que fazer (o administrador) */}
       {doPainel("rotinasComFalha")}
+      {podeVer("financeiro", "medicoes") && (alertas?.faturasAprovadas ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.faturasAprovadas, alertas?.faturaAprovadaId, (id) => `/financeiro/faturas/${id}`, "/financeiro/contas-receber?fatura=1")} icone={FileCheck2} cor="text-ok" label="Faturas aprovadas pelo cliente" valor={alertas?.faturasAprovadas ?? 0} {...toque("faturasAprovadas")} />}
       {podeVer("financeiro", "medicoes") && (alertas?.faturamentoContratos ?? 0) > 0 && <AlertaItem href="/financeiro/faturamento-contratos?atencao=1" icone={CalendarX2} cor="text-atrasado" label="Faturamento de contrato parado" valor={alertas?.faturamentoContratos ?? 0} {...toque("faturamentoContratos")} />}
       {podeVer("contratos", "editar") && (alertas?.reajustesContrato ?? 0) > 0 && <AlertaItem href="/contratos/reajustes" icone={TrendingUp} cor="text-atencao" label="Reajustes a aplicar" valor={alertas?.reajustesContrato ?? 0} {...toque("reajustesContrato")} />}
       {podeVer("pmoc") && (alertas?.pmocsExpirados ?? 0) > 0 && <AlertaItem href="/pmoc?status=EXPIRADO" icone={ShieldX} cor="text-atrasado" label="PMOC expirados" valor={alertas?.pmocsExpirados ?? 0} {...toque("pmocsExpirados")} />}
@@ -461,7 +467,7 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
           </div>
           <AvatarTecnico nome={usuario.name} fotoUrl={avatarUrl} size={36} title="" />
           <button
-            onClick={() => signOut({ callbackUrl: "/login" })}
+            onClick={() => void sair()}
             className="text-ink-muted hover:text-atrasado hover:bg-atrasado-claro transition-colors p-2 rounded-lg max-lg:min-w-11 max-lg:min-h-11 max-lg:inline-flex max-lg:items-center max-lg:justify-center"
             title="Sair" aria-label="Sair"
           >

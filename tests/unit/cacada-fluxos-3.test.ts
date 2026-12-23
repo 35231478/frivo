@@ -57,7 +57,7 @@ describe("FX-22: Faturar o mês sozinho com a rotina parada no dia", () => {
 });
 
 describe("FX-23: contrato que fatura no fim do mês com a rotina parada", () => {
-  const c = (extra = {}) => ({ dataInicio: new Date(2027, 0, 1), dataFim: null, periodicidade: "MENSAL", diaFaturamento: 31, diaFixoMes: null, diaVencimento: null, atualizadoEm: br("2027-01-04"), ...extra });
+  const c = (extra = {}) => ({ dataInicio: new Date(Date.UTC(2027, 0, 1)), dataFim: null, periodicidade: "MENSAL", diaFaturamento: 31, diaFixoMes: null, diaVencimento: null, atualizadoEm: br("2027-01-04"), ...extra });
   it("recupera nos primeiros dias do mês seguinte, também na virada do ano", () => {
     expect(competenciaAtrasada(c(), { ano: 2027, mes: 4, dia: 1 })).toEqual({ ano: 2027, mes: 3 });
     expect(competenciaAtrasada(c(), { ano: 2028, mes: 1, dia: 3 })).toEqual({ ano: 2027, mes: 12 });
@@ -67,7 +67,7 @@ describe("FX-23: contrato que fatura no fim do mês com a rotina parada", () => 
   it("salvo depois do dia (chave ligada agora), fora da vigência ou dia no meio do mês: nada", () => {
     expect(competenciaAtrasada(c({ atualizadoEm: br("2027-04-01", "00:10") }), { ano: 2027, mes: 4, dia: 1 })).toBeNull();
     expect(competenciaAtrasada(c({ atualizadoEm: br("2027-03-31", "23:50") }), { ano: 2027, mes: 4, dia: 1 })).toEqual({ ano: 2027, mes: 3 });
-    expect(competenciaAtrasada(c({ dataInicio: new Date(2027, 3, 1) }), { ano: 2027, mes: 4, dia: 1 })).toBeNull();
+    expect(competenciaAtrasada(c({ dataInicio: new Date(Date.UTC(2027, 3, 1)) }), { ano: 2027, mes: 4, dia: 1 })).toBeNull();
     expect(competenciaAtrasada(c({ diaFaturamento: 10 }), { ano: 2027, mes: 4, dia: 1 })).toBeNull();
   });
 });
@@ -75,7 +75,7 @@ describe("FX-23: contrato que fatura no fim do mês com a rotina parada", () => 
 describe("FX-25: vencimento do contrato em feriado nacional", () => {
   const venc = (dia: number, mes: number, modo: string) => {
     const d = vencimentoDaCompetencia({ diaFaturamento: 1, diaFixoMes: dia, diaVencimento: null, tipoVencimento: "DIA_FIXO_MES", diasAposVencimento: 0, ajusteFinsDeSemana: modo } as any, 2027, mes);
-    return [d.getDate(), d.getMonth() + 1];
+    return [d.getUTCDate(), d.getUTCMonth() + 1];
   };
   it("21/04 (quarta), 07/09 (terça) e Sexta-feira Santa emendada no fim de semana", () => {
     expect([venc(21, 4, "POSTERGAR"), venc(21, 4, "ADIANTAR"), venc(21, 4, "MANTER")]).toEqual([[22, 4], [20, 4], [21, 4]]);

@@ -706,7 +706,7 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
   }
 
   async function remover(id: string) {
-    if (!(await confirmar({ titulo: "Excluir esta manutenção?", mensagem: "O registro sai do histórico do veículo. Não dá para desfazer.", perigo: true, confirmarTexto: "Excluir" }))) return;
+    if (!(await confirmar({ titulo: "Excluir esta manutenção?", mensagem: "O registro sai do histórico do veículo. Esta ação não pode ser desfeita.", perigo: true, confirmarTexto: "Excluir" }))) return;
     try {
       const res = await fetch(`/api/veiculos/${veiculoId}/manutencoes?manutencaoId=${id}`, { method: "DELETE" });
       // Recusado (sem permissão…): a manutenção continua na lista

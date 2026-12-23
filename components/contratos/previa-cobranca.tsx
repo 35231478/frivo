@@ -53,7 +53,7 @@ export function PreviaCobrancaContrato({ servicoId, valor, clienteId, unidadeIds
       <div data-sem-servico className="flex items-start gap-2 rounded-lg border border-atencao/20 bg-atencao-claro px-3 py-2 text-xs text-atencao-texto">
         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
         <span>Sem serviço do catálogo nos itens, a nota da cobrança fica pendente até alguém escolher o serviço.</span>
-        <Dica rotulo="Serviço padrão" lado="esquerda" texto="Escolha nos itens o serviço do catálogo que vai na nota. Com ele, a NFS-e do contrato sai sem pendência e as retenções vêm do cadastro do serviço. É isso que libera a emissão automática." />
+        <Dica rotulo="Serviço padrão" lado="esquerda" texto="Escolha nos itens o serviço do catálogo que vai na nota. Com ele, a NFS-e sai sem pendência, com as retenções do serviço, e a emissão automática fica liberada." />
       </div>
     );
   }

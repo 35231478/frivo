@@ -29,7 +29,7 @@ async function enviar(osId: string, corpo: Record<string, unknown>, erroPadrao: 
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { toast(d.erro ?? erroPadrao, "erro"); return null; }
     return d;
-  } catch { toast("Erro de conexão.", "erro"); return null; }
+  } catch { toast("Sem conexão. Tente de novo.", "erro"); return null; }
 }
 
 export function AvisoStatusManual({ os, automatico, onAtualizado, podeEditar }: { os: any; automatico: EstagioOs; onAtualizado: (os: any) => void; podeEditar: boolean }) {

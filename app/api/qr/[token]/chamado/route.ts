@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { erroValidacaoPublica } from "@/lib/publico/erro-validacao";
 import { lerJsonLimitado } from "@/lib/publico/corpo-limitado";
+import type { OrdemServico } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { qrUtilizavel } from "@/lib/qrcode-server";
 import { proximoNumeroOs } from "@/lib/os-server";
@@ -14,6 +15,8 @@ import { z } from "zod";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { criarComArquivo, prepararAnexos } from "@/lib/arquivos/servidor";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
+import { ChamadoRepetido, chamadoReenviado, travarReenvio } from "@/lib/portal/reenvio-server";
+import { agendarPush, notificarSolicitacaoPortal } from "@/lib/push/eventos";
 import { ACAO_CHAMADO_QR, ACAO_ORCAMENTO_QR, contatoDigitadoNoQr } from "@/lib/os/quem-abriu";
 
 type Params = { params: Promise<{ token: string }> };
@@ -134,11 +137,21 @@ export async function POST(req: NextRequest, { params }: Params) {
   const marcador = d.tipo === "ORCAMENTO" ? "[Orçamento via QR Code]" : "[Chamado via QR Code]";
   const descricao = `${d.tipo === "ORCAMENTO" ? "Solicitação de orçamento. " : ""}${d.descricao}\n\n${marcador} ${contato}`;
 
+  // Internet ruim: a solicitação já entrou e só a resposta se perdeu. O segundo toque devolve o mesmo protocolo
+  const igual = { empresaId, equipamentoId: equip.id, canalAbertura: "QR_CODE", solicitanteNome: d.nome.trim(), contatoOrigemId: contatoId, descricao };
+  const jaAberto = await chamadoReenviado(prisma, igual, fotos);
+  if (jaAberto) return NextResponse.json({ chamadoNumero: jaAberto.chamadoNumero, repetido: true });
+
   // OS e chamado numerados pelo contador da empresa (sob trava, na mesma transação do INSERT):
   // nunca "total + 1", que repetia número depois de uma exclusão
   // As fotos vão ao armazenamento de arquivos (quando ligado) antes da OS; se a criação falhar, o que foi enviado é apagado
   const anexos = await prepararAnexos(empresaId, fotos);
-  const os = await criarComArquivo(anexos.guardados, () => prisma.$transaction(async (tx) => {
+  let os: OrdemServico;
+  try {
+  os = await criarComArquivo(anexos.guardados, () => prisma.$transaction(async (tx) => {
+  await travarReenvio(tx, `qr:${qrcode.id}`);
+  const gravadoAgora = await chamadoReenviado(tx, igual, fotos);
+  if (gravadoAgora) throw new ChamadoRepetido(gravadoAgora);
   const numero = await proximoNumeroOs(tx, empresaId);
   const chamadoNumero = await proximoNumero(tx, empresaId, "chamado");
   return tx.ordemServico.create({
@@ -167,7 +180,13 @@ export async function POST(req: NextRequest, { params }: Params) {
     },
   });
   }));
+  } catch (e) {
+    if (e instanceof ChamadoRepetido) return NextResponse.json({ chamadoNumero: e.chamado.chamadoNumero, repetido: true });
+    throw e;
+  }
 
+  // O escritório recebe o push, como no chamado do portal (depois da resposta)
+  agendarPush(() => notificarSolicitacaoPortal(empresaId, os.id));
   if (!logado) await registrarTentativa("CHAMADO_QR_ETIQUETA", etiqueta);
 
   await prisma.osHistorico.create({

@@ -20,7 +20,7 @@ export const TITULO_CENTROS = "Análise por centros de custo";
 export const SUB_CENTROS = "As receitas, as despesas e o saldo de cada centro de custo no período, e o saldo de cada um mês a mês.";
 export const URL_CENTROS = "/financeiro/relatorios/analise-centros";
 export const API_CENTROS = "/api/financeiro/relatorios/analise-centros";
-export const AJUDA_CENTROS = "Os valores da DRE por centro de custo: as contas pela competência e as retenções na fonte das faturas, com a conta dividida pelo rateio dela. Receitas são as entradas; despesas, as saídas (custos, despesas e deduções). O saldo é o resultado do centro.";
+export const AJUDA_CENTROS = "As contas pela competência, divididas pelo rateio de cada uma. O saldo é o resultado do centro.";
 
 export interface ValoresCentro { receitas: number; despesas: number; saldo: number; margem: number | null }
 
@@ -122,7 +122,8 @@ export function tabelaCentros(a: AnaliseCentros, o: { rotuloPeriodo: string; arq
   const valores: ColunaTabela[] = [
     { titulo: "Receitas", tipo: "valor" }, { titulo: "Despesas", tipo: "valor" }, { titulo: "Saldo", tipo: "valor" }, { titulo: "Margem", tipo: "percentual" },
   ];
-  const celulas = (v: ValoresCentro) => [v.receitas, v.despesas, v.saldo, v.margem];
+  // Despesas com o sinal de menos, como na tabela da tela: Receitas + Despesas = Saldo, na tela e no arquivo
+  const celulas = (v: ValoresCentro) => [v.receitas, v.despesas ? -v.despesas : 0, v.saldo, v.margem];
   const resumo: LinhaTabela[] = a.linhas.map((l) => ({ celulas: [l.ativo ? l.nome : `${l.nome} (inativo)`, ...celulas(l)] }));
   if (a.linhas.length > 1) resumo.push({ celulas: ["Total", ...celulas(a.total)], estilo: "total" });
   const mensal: LinhaTabela[] = a.linhas.map((l) => ({ celulas: [l.nome, ...l.saldoMes, l.saldo] }));

@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { useTecnico } from "@/components/tecnico/contexto";
-import { horaBR } from "@/lib/fuso";
+import { DICA_GRAVACOES_DE_OUTRO, gravacoesDeOutros, textoGravacoesDeOutro, type GravacoesDeOutro } from "@/lib/tecnico/offline/outros-no-aparelho";
+import { chaveDiaBR, chaveHojeBR, horaBR } from "@/lib/fuso";
 import {
   CHAVE_SAIDAS, dicaOutroAparelho, dispensarSaida, juntarSaidas, textoOutroAparelho, textoSaida, type FaixasSaida, type SaidaDoDia,
 } from "@/lib/tecnico/saiu-do-dia";
@@ -67,7 +68,7 @@ export function AvisoOutroAparelho({ outro }: { outro: { pendentes: number; em: 
     setVisto(outro!.em);
     await motor?.banco.gravar(CHAVE_VISTO, outro!.em).catch(() => {});
   }
-  const quando = (iso: string) => `${new Date(iso).toDateString() === new Date().toDateString() ? "hoje" : new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" })} às ${horaBR(iso)}`;
+  const quando = (iso: string) => `${chaveDiaBR(iso) === chaveHojeBR() ? "hoje" : new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" })} às ${horaBR(iso)}`;
   // Varredura g1-57: aviso neutro (é informação, não falha), sem ícone e curto; o resto no (i)
   return (
     <div role="alert" className="rounded-card bg-surface-alt border border-surface-border pl-4 pr-1 py-1 flex items-center gap-2" data-outro-aparelho={outro.pendentes}>
@@ -77,5 +78,32 @@ export function AvisoOutroAparelho({ outro }: { outro: { pendentes: number; em: 
       </p>
       <button type="button" onClick={() => void entendi()} data-entendi-outro-aparelho className="shrink-0 min-h-[44px] px-3 text-sm font-semibold text-ink inline-flex items-center gap-1"><X className="w-4 h-4" aria-hidden /> Entendi</button>
     </div>
+  );
+}
+
+/**
+ * Troca de técnico no mesmo celular (3ª rodada): este aparelho ainda guarda gravações de OUTRA pessoa, que só sobem
+ * com a sessão dela. Fica até elas subirem (sem "Entendi"): quem pegou o celular não refaz nem conclui por cima.
+ */
+export function AvisoGravacoesDeOutros() {
+  const { usuario } = useTecnico();
+  const [outros, setOutros] = useState<GravacoesDeOutro[]>([]);
+  useEffect(() => {
+    let vivo = true;
+    void gravacoesDeOutros(usuario.id).then((l) => { if (vivo) setOutros(l); });
+    return () => { vivo = false; };
+  }, [usuario.id]);
+  if (!outros.length) return null;
+  return (
+    <>
+      {outros.map((o) => (
+        <div key={o.usuarioId} role="alert" className="rounded-card bg-surface-alt border border-surface-border px-4 py-2.5" data-gravacoes-de-outro={o.pendentes}>
+          <p className="text-sm font-semibold text-ink">
+            {textoGravacoesDeOutro(o)}{" "}
+            <Dica rotulo="Gravações de outra pessoa" lado="esquerda" texto={DICA_GRAVACOES_DE_OUTRO} className="align-middle" />
+          </p>
+        </div>
+      ))}
+    </>
   );
 }

@@ -21,7 +21,8 @@ import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { passaClassificacao, type ClassificacaoRateio } from "@/lib/financeiro/rateio-filtro";
 import { hrefContaPagar, noPeriodo, type DiasPeriodo } from "@/lib/financeiro/movimentos";
 import { ladoDoEncargo, rotuloEncargo, type OperacaoEncargo } from "@/lib/financeiro/encargos-baixa";
-import { juntarFolhaDaCompetencia } from "@/lib/financeiro/sigilo-folha";
+import { juntarFolhaDaCompetencia, separarParteDaFolha } from "@/lib/financeiro/sigilo-folha";
+import type { LinhaRateio } from "@/lib/financeiro/rateio";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 const reais = (c: number) => c / 100;
@@ -114,11 +115,16 @@ export interface LinhaCompetencia {
 const ultimoDia = (ano: number, mes: number) => new Date(Date.UTC(ano, mes, 0)).getUTCDate();
 const doisDigitos = (n: number) => String(n).padStart(2, "0");
 
-export function diaDaReceita(c: Pick<ReceitaCompetencia, "dataCompetencia" | "dataVencimento" | "criadoEm">): string {
-  return chaveDiaCivil(c.dataCompetencia ?? c.dataVencimento ?? c.criadoEm);
-}
+type DatasDaCompetencia = {
+  dataCompetencia?: Date | string | null; dataVencimento?: Date | string | null; criadoEm: Date | string;
+  refAno?: number | null; refMes?: number | null;
+};
 
-export function diaDaDespesa(c: Pick<DespesaCompetencia, "dataCompetencia" | "dataVencimento" | "criadoEm" | "refAno" | "refMes">): string {
+/**
+ * O dia da competência: a data de competência; sem ela, o mês de referência (refAno/refMes: a mensalidade do contrato,
+ * a despesa recorrente) no dia do vencimento (limitado ao fim do mês); sem nenhum dos dois, o vencimento e a criação.
+ */
+function diaDaCompetencia(c: DatasDaCompetencia): string {
   if (c.dataCompetencia) return chaveDiaCivil(c.dataCompetencia);
   const venc = c.dataVencimento ? chaveDiaCivil(c.dataVencimento) : null;
   if (c.refAno && c.refMes && c.refMes >= 1 && c.refMes <= 12) {
@@ -126,6 +132,19 @@ export function diaDaDespesa(c: Pick<DespesaCompetencia, "dataCompetencia" | "da
     return `${c.refAno}-${doisDigitos(c.refMes)}-${doisDigitos(dia)}`;
   }
   return venc ?? chaveDiaCivil(c.criadoEm);
+}
+
+/**
+ * A receita pela competência. A cobrança do contrato vale pelo mês que ela cobra (refAno/refMes): a mensalidade de
+ * janeiro faturada em 03/02 é receita de janeiro (antes caía em fevereiro, pelo vencimento da fatura, e a DRE de cada
+ * mês trazia a mensalidade do mês anterior; o mês suspenso aparecia com receita e o seguinte sem).
+ */
+export function diaDaReceita(c: DatasDaCompetencia): string {
+  return diaDaCompetencia(c);
+}
+
+export function diaDaDespesa(c: Pick<DespesaCompetencia, "dataCompetencia" | "dataVencimento" | "criadoEm" | "refAno" | "refMes">): string {
+  return diaDaCompetencia(c);
 }
 
 /** Venda: a receita que veio de OS, orçamento, fatura, medição, contrato ou obra. O resto é lançamento financeiro */
@@ -256,13 +275,18 @@ export function montarCompetencia(p: {
   receitas: ReceitaCompetencia[]; despesas: DespesaCompetencia[]; encargos?: EncargoCompetencia[]; dias: DiasPeriodo;
   /** A parte da linha no filtro de categoria e centro (a conta com rateio); sem ela, o valor inteiro */
   parte?: (l: LinhaCompetencia) => number;
+  /** O rateio da conta da linha (para a folha juntada trazer só a parte do filtro) */
+  rateioDaLinha?: (l: LinhaCompetencia) => readonly LinhaRateio[] | undefined;
   filtros: FiltrosCompetencia; ordem?: OrdemCompetencia; dir?: "asc" | "desc";
   /** As contas de folha que a pessoa não pode ver: viram uma linha por categoria */
   folha?: ReadonlySet<string>;
 }): Competencia {
-  // A folha que a pessoa não pode ver vira uma linha por categoria; o encargo da baixa dela também (sem o nome)
-  const todas = juntarFolhaDaCompetencia([...p.receitas.map(linhaDaReceita), ...p.despesas.filter((d) => !ehParcelaDeOutroLancamento(d)).map(linhaDaDespesa),
-    ...(p.encargos ?? []).map(linhaDoEncargo)].filter((l) => noPeriodo(l.dia, p.dias)), p.folha ?? new Set());
+  // A folha que a pessoa não pode ver: a parte do filtro sai de cada conta antes de juntar (depois, não há mais a conta)
+  const folha = p.folha ?? new Set<string>();
+  const todas = juntarFolhaDaCompetencia(separarParteDaFolha([
+    ...p.receitas.map(linhaDaReceita), ...p.despesas.filter((d) => !ehParcelaDeOutroLancamento(d)).map(linhaDaDespesa),
+    ...(p.encargos ?? []).map(linhaDoEncargo),
+  ].filter((l) => noPeriodo(l.dia, p.dias)), (l) => l.lista === "pagar" && folha.has(l.contaId), (l) => p.rateioDaLinha?.(l), p.filtros), folha, !!p.filtros.centro);
   // A faixa soma o que passa nos filtros; a parte escolhida nela (card) só filtra a lista, como no Contas a receber
   const filtradas = todas.filter((l) => linhaPassaCompetencia(l, p.filtros)).flatMap((l) => {
     const valor = p.parte?.(l) ?? l.valor;

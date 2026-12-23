@@ -1,0 +1,119 @@
+# Glossário do Frivo
+
+O termo certo de cada coisa e os termos proibidos, num lugar só. Vale para tela, menu, janela, aviso, ajuda (ⓘ), e-mail, WhatsApp, PDF, planilha, app do colaborador, escritório no celular e portal do cliente.
+
+Termo novo entra aqui antes de entrar no código. O tom, o limite de texto por tela e a grafia ficam em `docs/vocabulario.md`.
+
+**Quando duas regras divergem:** vale o que o Edione aprovou por último. Dúvida de financeiro, contratos, vendas, estoque e compras segue o Conta Azul; dúvida de OS, atividades, equipamentos, formulários, equipes e frota segue o Field. Se os dois existirem na mesma tela, vale o do módulo. Mudança só no texto exibido: nunca em rota, enum, coluna, permissão nem dado gravado.
+
+## Nomes
+
+| Use | No lugar de | Observação |
+|---|---|---|
+| Local | Endereço, Unidade, Local de atendimento | O lugar do cliente onde o serviço acontece. "Endereço" continua só como o campo de rua dentro do Local. |
+| Obra | Projeto | O trabalho com etapas, custo e entrega. |
+| Agenda | Calendário | A tela das atividades por dia, semana e mês. |
+| Painel | Dashboard | A tela inicial com os números. |
+| Fluido refrigerante | Gás, Gás refrigerante | Em campo, lista, relatório, PDF e mensagem. |
+| OS a conferir | Materiais a conferir | A fila das OS concluídas esperando a conferência do material e dos valores. |
+| OS a faturar | Faturamento pendente, OS para faturar | A fila das OS concluídas com algo a cobrar, ainda sem fatura nem medição. Com a conferência ligada, entram depois de conferidas. |
+| App do colaborador | App do técnico, App de campo | O app de quem trabalha em campo. No código: `lib/colaborador/app.ts`. Aprovado em 09/12/2026. |
+| Colaborador | Técnico (como cadastro) | A pessoa cadastrada. "Técnico" fica só como função da pessoa (e em "responsável técnico", "visita técnica", "laudo técnico"). Aprovado em 09/12/2026; substitui a regra da Onda 7, que usava "Técnico" para o papel em campo. |
+| Etiqueta | QR Code (quando é o adesivo) | O adesivo físico com o QR, colado no equipamento. "QR Code" continua como o código. Aprovado em 09/12/2026. |
+| Atendente | Dono (da conversa) | Quem está com a conversa do WhatsApp no Atendimento: "Sem atendente", "em atendimento por". Varredura 16/12/2026. |
+| Plano e faturamento | Plano e assinatura, Minha assinatura | A tela da empresa cliente com o plano do Frivo, a forma de pagamento e as faturas. Decisão do Edione em 22/12/2026. |
+| OS | Ordem de serviço | OS em rótulos, colunas e etiquetas; "Ordem de serviço" em título de página e na primeira menção em texto corrido. |
+
+## Ações
+
+| Use | Quando | Não use |
+|---|---|---|
+| Novo / Nova + entidade | Criar um registro: "Novo cliente", "Nova OS", "Novo local" | Adicionar, Criar, Cadastrar, Incluir |
+| Adicionar + o que | Incluir um item dentro de um formulário: "Adicionar item", "Adicionar foto", "Adicionar etapa" | Novo |
+| Salvar | Confirmar formulário ou diálogo de edição. "Confirmar" só em diálogo de confirmação; "Aplicar" só em reajuste | Gravar |
+| Editar | Mudar um registro. Senha: "Trocar senha"; situação: "Mudar situação". No financeiro, os nomes do Conta Azul ("Alterar vencimento") | Alterar, Modificar |
+| Pesquisar | Procurar em lista ou campo. Fonte externa (Receita, CEP, Serasa): "Consultar" | Buscar, Procurar |
+| Concluir | Terminar OS ou atividade. "Fechar" só fecha janela; "Fechar mês" encerra competência | Finalizar, Encerrar |
+| Excluir | Apagar de vez | Remover, Apagar, Deletar |
+| Inativar | Tirar das listas e dos seletores, com o histórico guardado (cliente, produto, perfil…) | Desativar, Arquivar, Excluir |
+| Remover | Desvincular uma coisa da outra (um equipamento da OS, um orçamento da OS, um colaborador da equipe). Aprovado em 07/12/2026; substitui a regra da Onda 7, que usava "Excluir" também para vínculo | Apagar o cadastro |
+| Cancelar | OS, orçamento, medição e cobrança que não vão seguir. Também a assinatura do Frivo; desfazer, com acesso ainda valendo, é "Reativar assinatura" | Inativar, Anular |
+| Conferir | Revisar o material e os valores da OS concluída antes de faturar (a etapa "A conferir"; a OS fica "Conferida") | Aceite do cliente, aprovação do orçamento, relatório ao cliente |
+| Revisar e enviar | Ler o relatório da visita (e corrigir o texto do colaborador) antes de mandar ao cliente | A conferência da OS para cobrar |
+| Desativar o link | Tirar do ar um link enviado (admissão, documentação da equipe, modo TV); o selo fica "Link desativado". Varredura 16/12/2026. "Desativar" também desliga um recurso da própria pessoa (verificação em duas etapas, notificações do aparelho) | Inativar um cadastro |
+| Arquivar | Só atividade da OS (some da lista e volta com "Com as arquivadas") | Cadastro |
+
+## Conceitos que ficam distintos
+
+| Par | Quando usar cada um |
+|---|---|
+| Faturar / Fatura × Medição | Fatura = cobrança de OS ou orçamento avulso. Medição = cobrança periódica de contrato ("Gerar medição") |
+| Cobrança × Boleto | Cobrança = a linha do Contas a receber. Boleto = o título bancário emitido para ela |
+| Inativar × Cancelar | Inativar = cadastro. Cancelar = documento ou OS |
+| Produto / Material / Peça | Produto = cadastro. Material = produto incluso no serviço (separado para a OS). Peça = produto cobrado à parte na OS |
+| Anexo × Documento | Anexo = arquivo que a pessoa sobe (foto, PDF, contrato assinado). Documento = o que o sistema emite (relatório, orçamento, medição, NF) ou documento legal datado (CNH, ASO, CRLV) |
+
+## Em campo: app do colaborador e celular
+
+O app do colaborador e o escritório no celular usam o mesmo termo das telas do computador. A tabela lista os nomes próprios do trabalho em campo.
+
+| Use | O que é | No lugar de |
+|---|---|---|
+| Meu dia | A tela de abertura do app: as atividades de hoje | Home |
+| Atividade | O serviço de uma pessoa ou equipe dentro da OS | Tarefa, Serviço (quando é a atividade) |
+| A caminho / Cheguei | Os dois avisos ao cliente antes de começar | Saí, Estou indo |
+| Concluir atividade | Terminar a atividade no app. "Encerrar sem concluir" fecha a visita que não terminou, com o motivo | Finalizar |
+| Pausar atividade | Parar sem concluir, para voltar depois | Suspender |
+| Não atendido | O equipamento previsto que ficou sem serviço, com o motivo | Pulado, Ignorado |
+| Sincronização | A fila do que foi feito sem sinal e ainda não subiu | Upload, Fila de envio |
+| Sem sinal | O aparelho sem internet, no app. No escritório, "Sem conexão" | Offline |
+| Escritório | Quem trabalha no painel, do ponto de vista do app | Painel (como pessoa), Base, Central |
+| Despesa de campo | Combustível, pedágio, refeição lançados no app | Gasto, Reembolso (como o lançamento) |
+| Checklist do veículo | A conferência do veículo antes de sair | Vistoria do carro |
+| Etiqueta | O adesivo com o QR colado no equipamento | QR (quando é o adesivo) |
+
+- **Um toque por ação:** o botão diz a ação inteira ("Concluir atividade", "Salvar a série no cadastro"), sem pergunta de volta quando nada se perde.
+- **Sem frase explicativa no meio da tela:** o porquê vai na ⓘ. Fica visível só o aviso com o problema e a ação ("OS fora do aparelho. Abra uma vez com sinal.").
+- **Técnico** continua como a função da pessoa e nos avisos ao cliente ("Técnico a caminho"). O cadastro é **Colaborador**.
+
+## Termos proibidos na tela
+
+O teste `tests/unit/glossario.test.ts` lê esta tabela e reprova qualquer termo proibido em texto de tela, mensagem, PDF, e-mail e app (components/, app/ e lib/): não há contagem a manter, a conta é zero. A exceção é a lista de pendências do teste: arquivo preso em PR aberto, com o número exato e o motivo, que só diminui. O termo vale como escrito (maiúscula conta). A terceira coluna lista os trechos em que o termo é permitido, separados por ponto e vírgula.
+
+| Proibido | Use | Permitido só em |
+|---|---|---|
+| Dashboard | Painel | |
+| Calendário | Agenda | |
+| Projeto | Obra | "Projeto executivo"; "Projeto e ART"; "Projeto do ambiente" |
+| Projetos | Obras | |
+| Gás | Fluido refrigerante | |
+| gás | fluido refrigerante | "Energia elétrica e gás"; "Carga de gás refrigerante e verificação de vazamentos" |
+| App do técnico | App do colaborador | |
+| app do técnico | app do colaborador | |
+| App de campo | App do colaborador | |
+| app de campo | app do colaborador | |
+| Materiais a conferir | OS a conferir | |
+| Faturamento pendente | OS a faturar | |
+| OS para faturar | OS a faturar | |
+| Local de atendimento | Local | |
+| Unidade de atendimento | Local | |
+| Dono da conversa | Atendente | |
+| Deletar | Excluir | |
+| Apagar | Excluir | |
+| Gravar | Salvar | |
+| Buscar | Pesquisar | |
+| Procurar | Pesquisar | |
+| Finalizar | Concluir | |
+| Desativar | Inativar | "Desativar o link"; "Desativar a verificação"; "Desativar neste aparelho" |
+| Frivo Técnico | Frivo | |
+
+O item "Carga de gás refrigerante e verificação de vazamentos" é o nome gravado do item no checklist de fábrica das empresas que já usam: trocar o texto exige mudar dado gravado, o que fica para decisão.
+
+## O que não muda
+
+- **Unidade de medida:** "Unidade do estoque", "Unidade tributável", "Unidade da capacidade", "un" nas quantidades.
+- **Unidade externa e unidade interna:** as partes do equipamento (condensadora e evaporadora).
+- **Endereço como campo:** rua, número, bairro, cidade e CEP de um Local, de um cliente ou da empresa; o endereço IP no aceite.
+- **Nomes no banco e no código:** tabelas, colunas, rotas e endereços das páginas ficam como estão. A troca é só no texto que a pessoa lê. Nenhum dado muda.
+- **Nome que a empresa deu:** um Local chamado "Unidade Sousas" continua com esse nome.
+- **Histórico já gravado:** os registros da OS de antes de 09/12/2026 continuam dizendo "(app do técnico)". O resumo do histórico lê os dois.

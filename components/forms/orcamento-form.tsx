@@ -332,7 +332,8 @@ export function OrcamentoForm({
   // recorrente (vira contrato em Contratos ao salvar; ou, marcado, vai ao cliente como proposta antes). Abrir um
   // orçamento que já existe nunca aprova nada sozinho: abre como Orçamento ou como proposta aguardando o cliente.
   const [modoVenda, setModoVenda] = useState<ModoVenda>(vendaPedida ?? (tipo === "PROPOSTA_CONTRATO" ? "RECORRENTE" : "ORCAMENTO"));
-  const [aguardarCliente, setAguardarCliente] = useState(mode !== "novo" && tipo === "PROPOSTA_CONTRATO");
+  // A cópia de uma proposta de contrato ("Clonar orçamento") também abre aguardando o cliente: clonar não cria contrato
+  const [aguardarCliente, setAguardarCliente] = useState((mode !== "novo" || !!copiaDe) && tipo === "PROPOSTA_CONTRATO");
   // Venda avulsa: à vista (1) ou em N parcelas mensais na aprovação
   const [parcelas, setParcelas] = useState<number>(inicial?.parcelas && inicial.parcelas > 1 ? inicial.parcelas : 1);
   // Enviar ao cliente por e-mail logo depois de salvar (pede Orçamentos › editar, como o Compartilhar)
@@ -496,7 +497,10 @@ export function OrcamentoForm({
   // O servidor decide o que vem (lib/orcamentos/estoque-margem-server): sem a permissão, o custo nem chega aqui.
   // Enviar ao salvar: a API do envio pede "Orçamentos › editar" e o e-mail da empresa ligado (sem ele, o envio abriria o
   // e-mail do usuário, o que não combina com salvar e sair da tela: aí fica o Compartilhar). Dentro da OS não aparece
-  const podeEnviarAoSalvar = !embutido && emailAtivo && pode("orcamentos", "editar");
+  // Venda avulsa (prova de 22/12, como no Conta Azul): o envio ao salvar vai DEPOIS de registrar a venda e leva a
+  // cobrança da fatura gerada (Financeiro › Contas a receber), não a proposta, que o cliente já aprovou
+  const avulsaDireta = !embutido && modoVenda === "AVULSA" && podeAprovarVenda;
+  const podeEnviarAoSalvar = !embutido && emailAtivo && (avulsaDireta ? pode("financeiro", "contasReceber") : pode("orcamentos", "editar"));
   const produtoIds = useMemo(() => [
     ...produtos.map((p) => p.catalogoId), ...pecasDerivadas.map((p) => p.catalogoId),
     ...servicos.flatMap((s) => (s.materiais ?? []).map((m) => m.produtoId)),
@@ -541,7 +545,7 @@ export function OrcamentoForm({
       // Parte 3: o kit com comprimento traz os metros de linha (padrão = o comprimento do kit)
       const metros = d.metros ? { metrosLinha: d.metros.metrosPadrao, metrosPadrao: d.metros.metrosPadrao, valorMetroAdicional: d.metros.valorMetroAdicional } : { metrosLinha: null, metrosPadrao: null, valorMetroAdicional: null };
       setServicos((prev) => prev.map((s) => (s.id === item.id ? { ...s, materiais, ...metros } : s)));
-    } catch { toast("Erro de conexão ao carregar os materiais do serviço.", "erro"); }
+    } catch { toast("Sem conexão: os materiais do serviço não foram carregados. Tente de novo.", "erro"); }
   }
   // R5: o serviço sugerido pela OS que tem composição traz os materiais dele, como quando é escolhido na busca (uma vez)
   const materializouSugeridos = useRef(false);
@@ -585,7 +589,7 @@ export function OrcamentoForm({
         setSugestaoIa(d.descricao);
       }
     } catch {
-      toast("Erro de conexão ao gerar a descrição.", "erro");
+      toast("Sem conexão: a descrição não foi gerada. Tente de novo.", "erro");
     } finally {
       setGerandoIa(false);
     }
@@ -734,14 +738,14 @@ export function OrcamentoForm({
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        const e = lerErroDaApi(err, "Erro ao salvar.");
+        const e = lerErroDaApi(err, "Não foi possível salvar. Tente de novo.");
         const campos: ErrosDeCampo = {};
         for (const [k, v] of Object.entries(e.campos)) {
           const m = /^(servicos|produtos)\.(\d+)\.(.+)$/.exec(k);
           const i = m ? linhaDaTela[m[1] as "servicos" | "produtos"][Number(m[2])] : undefined;
           campos[m && i !== undefined ? `${m[1]}.${i}.${m[3]}` : k] = v;
         }
-        erros.erroDaApi({ erro: e.geral ?? "", campos }, "Erro ao salvar.");
+        erros.erroDaApi({ erro: e.geral ?? "", campos }, "Não foi possível salvar. Tente de novo.");
         if (err.precoTabela && res.status === 400) setServidorPediuMotivo(true);
         return;
       }
@@ -755,7 +759,7 @@ export function OrcamentoForm({
       }
       // "Enviar por e-mail ao salvar": o mesmo envio do Compartilhar (o servidor confere a permissão, marca Enviado e
       // registra na linha do tempo). Falhar no envio não desfaz o salvar: o aviso diz o que houve na tela do orçamento
-      if (podeEnviarAoSalvar && enviarAoSalvar && saved?.id) {
+      if (podeEnviarAoSalvar && enviarAoSalvar && saved?.id && !avulsaDireta) {
         try {
           const { ok, dados } = await pedirEnvio(saved.id, "EMAIL");
           const r = ok ? resultadoEmail(dados) : { tipo: "erro" as const, msg: dados.erro ?? "Não foi possível enviar o e-mail." };
@@ -773,6 +777,7 @@ export function OrcamentoForm({
       if (direta) {
         const destino = await registrarVendaDireta(saved.id, modoVenda, clienteSel ? (clienteSel.nomeFantasia || clienteSel.nome) : "Cliente");
         if (destino.aviso) guardarAvisoDoEnvio(saved.id, { tipo: "erro", msg: destino.aviso });
+        else if (avulsaDireta && podeEnviarAoSalvar && enviarAoSalvar) guardarAvisoDoEnvio(saved.id, await enviarCobrancaDaVenda(destino.faturaId));
         const ir = destino.contratoId ? `/contratos/${destino.contratoId}` : `/orcamentos/${saved.id}`;
         if (mode === "novo") abrirFichaCriada(ir, { substituir: true });
         else { router.replace(ir); router.refresh(); }
@@ -782,7 +787,7 @@ export function OrcamentoForm({
       if (mode === "novo") abrirFichaCriada(`/orcamentos/${saved.id}`, { substituir: true });
       else { router.replace(`/orcamentos/${saved.id}`); router.refresh(); }
     } catch {
-      erros.definirGeral("Erro de conexão.");
+      erros.definirGeral("Sem conexão. Tente de novo.");
       erros.focar();
     } finally {
       setSalvando(false);
@@ -796,10 +801,11 @@ export function OrcamentoForm({
     : rotuloSalvar(mode, modoVenda, aguardarCliente || !podeCriarContrato || !podeAprovarVenda);
   const enviarPorEmail = !embutido && (
     <label className={cn("mr-auto flex items-center gap-2 text-sm", podeEnviarAoSalvar ? "text-ink cursor-pointer" : "text-ink-muted cursor-not-allowed")}
-      title={podeEnviarAoSalvar ? undefined : motivoSemEnviarAoSalvar(emailAtivo, pode("orcamentos", "editar"))} data-enviar-ao-salvar-rotulo>
+      title={podeEnviarAoSalvar ? undefined : avulsaDireta ? motivoSemCobrarAoSalvar(emailAtivo, pode("financeiro", "contasReceber")) : motivoSemEnviarAoSalvar(emailAtivo, pode("orcamentos", "editar"))}
+      data-enviar-ao-salvar-rotulo>
       <input type="checkbox" className="h-4 w-4 accent-primary-600" checked={podeEnviarAoSalvar && enviarAoSalvar}
         disabled={!podeEnviarAoSalvar} onChange={(e) => setEnviarAoSalvar(e.target.checked)} data-enviar-ao-salvar />
-      Enviar ao cliente por e-mail ao salvar
+      {avulsaDireta ? ROTULO_COBRAR_AO_SALVAR : "Enviar ao cliente por e-mail ao salvar"}
     </label>
   );
   const formulario = (
@@ -1043,7 +1049,7 @@ export function OrcamentoForm({
               <FormField label="Forma de pagamento">
                 <FormaPagamentoCampo id="forma-pagamento-orcamento" valor={formaPagamento} onChange={setFormaPagamento} />
               </FormField>
-              <FormField label="Condição de pagamento" name="parcelas" dica="Na aprovação, a cobrança sai à vista (uma conta) ou já dividida em parcelas mensais, cada uma com o seu número (ex.: 2/6) em Contas a receber.">
+              <FormField label="Condição de pagamento" name="parcelas" dica="Na aprovação, a cobrança sai à vista (uma conta) ou já dividida em parcelas mensais, cada uma com número próprio (ex.: 2/6) em Contas a receber.">
                 <Select value={String(parcelas)} onChange={(e) => setParcelas(Number(e.target.value))} data-parcelas-orcamento>
                   <option value="1">À vista</option>
                   {OPCOES_PARCELAS.map((n) => <option key={n} value={n}>{n} parcelas mensais</option>)}
@@ -1066,7 +1072,7 @@ export function OrcamentoForm({
 
           <FormSection title="Responsável técnico e normas">
             <FormGrid cols={2}>
-              <FormField label="Responsável técnico" dica="Da lista de responsáveis técnicos da empresa; o orçamento novo já vem com o principal. Nome, formação e registro impressos no documento. Em branco, o bloco não é exibido.">
+              <FormField label="Responsável técnico" dica="O orçamento novo já vem com o principal, e nome, formação e registro saem no documento. Em branco, o bloco não aparece.">
                 <Select value={proposta.responsavelTecnicoId} onChange={(e) => patchProposta({ responsavelTecnicoId: e.target.value })} placeholder="Sem responsável técnico" data-rt-orcamento>
                   {tecnicos.map((t) => <option key={t.id} value={t.id}>{rotuloRt(t)}</option>)}
                 </Select>
@@ -1167,6 +1173,27 @@ export function motivoSemEnviarAoSalvar(emailAtivo: boolean, podeEditar: boolean
   return "";
 }
 
+export const ROTULO_COBRAR_AO_SALVAR = "Enviar a cobrança ao cliente por e-mail ao salvar";
+
+export function motivoSemCobrarAoSalvar(emailAtivo: boolean, podeCobrar: boolean): string {
+  if (!podeCobrar) return "Enviar a cobrança pede a permissão Financeiro › Contas a receber.";
+  if (!emailAtivo) return "Ligue o e-mail da empresa em Configurações › E-mail. Sem ele, use Enviar cobrança na conta a receber.";
+  return "";
+}
+
+/** Venda avulsa: a cobrança da parcela que vence primeiro, pelo e-mail da empresa (as outras parcelas seguem a régua) */
+async function enviarCobrancaDaVenda(faturaId: string | undefined): Promise<{ tipo: "sucesso" | "erro"; msg: string }> {
+  if (!faturaId) return { tipo: "erro", msg: "Venda registrada, mas a cobrança não foi enviada: a fatura não foi gerada. Use Faturar." };
+  try {
+    const r = await fetch(`/api/medicoes/${encodeURIComponent(faturaId)}/cobrar-email`, { method: "POST" });
+    const d = (await r.json().catch(() => ({}))) as { erro?: string; para?: string; numero?: string | null };
+    if (!r.ok) return { tipo: "erro", msg: `Venda registrada, mas a cobrança não foi enviada: ${d.erro ?? "tente Enviar cobrança na conta."}` };
+    return { tipo: "sucesso", msg: `Venda registrada. Cobrança${d.numero ? ` ${d.numero}` : ""} enviada para ${d.para}.` };
+  } catch {
+    return { tipo: "erro", msg: "Venda registrada, mas a cobrança não foi enviada: erro de conexão." };
+  }
+}
+
 type ModoVenda = "ORCAMENTO" | "AVULSA" | "RECORRENTE";
 
 /** O botão diz o que o salvar vai fazer */
@@ -1180,15 +1207,16 @@ export function rotuloSalvar(mode: "novo" | "editar", modo: ModoVenda, aguardarC
  * Depois de salvar: "Cliente aprovou" (canal Outro, registrado pela equipe) e, na recorrente, o contrato a partir da
  * proposta (o mesmo Gerar contrato da tela do orçamento; nunca cria um segundo). Devolve para onde ir e o aviso.
  */
-async function registrarVendaDireta(id: string, modo: ModoVenda, cliente: string): Promise<{ contratoId?: string; aviso?: string }> {
-  const ler = async (r: Response) => (await r.json().catch(() => ({}))) as { erro?: string; contratoId?: string };
+async function registrarVendaDireta(id: string, modo: ModoVenda, cliente: string): Promise<{ contratoId?: string; faturaId?: string; aviso?: string }> {
+  const ler = async (r: Response) => (await r.json().catch(() => ({}))) as { erro?: string; contratoId?: string; gerado?: { cobranca?: { id?: string } } };
   try {
     const a = await fetch(`/api/orcamentos/${id}/aprovacao-equipe`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ nome: cliente.slice(0, 120).padEnd(2, "."), canal: "OUTRO", observacao: modo === "AVULSA" ? "Venda avulsa registrada no formulário" : "Venda recorrente registrada no formulário" }),
     });
-    if (!a.ok) return { aviso: `Orçamento salvo, mas a venda não foi registrada: ${(await ler(a)).erro ?? "tente Cliente aprovou."}` };
-    if (modo !== "RECORRENTE") return {};
+    const aprovacao = await ler(a);
+    if (!a.ok) return { aviso: `Orçamento salvo, mas a venda não foi registrada: ${aprovacao.erro ?? "tente Cliente aprovou."}` };
+    if (modo !== "RECORRENTE") return { faturaId: aprovacao.gerado?.cobranca?.id };
     const c = await fetch(`/api/orcamentos/${id}/gerar-contrato`, { method: "POST" });
     const d = await ler(c);
     if (!c.ok || !d.contratoId) return { aviso: `Venda aprovada, mas o contrato não foi criado: ${d.erro ?? "use Gerar contrato."}` };

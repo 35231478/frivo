@@ -66,7 +66,7 @@ const LEITURA_CLIENTES: [string, Acao][] = [["clientes", "visualizar"], ["pmoc",
  * mínima (nome, nome fantasia e documento): sem telefone, sem cidade. O corte dos campos é aqui, no servidor.
  */
 const LEITURA_MINIMA_OS: [string, Acao] = ["ordens", "criar"];
-const CAMPOS_LISTA = { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, telefone: true, cidade: true } as const;
+const CAMPOS_LISTA = { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, telefone: true, celular: true, cidade: true } as const;
 const CAMPOS_LISTA_MINIMA = { id: true, nome: true, nomeFantasia: true, cpfCnpj: true } as const;
 
 export async function GET(req: NextRequest) {

@@ -24,9 +24,9 @@ export function PortalOrcamentoLocal({ clienteId, ativo }: { clienteId: string; 
     setSalvando(true); setErro(null);
     try {
       const r = await fetch(`/api/clientes/${clienteId}/portal-orcamento-local`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ligado: v }) });
-      if (!r.ok) { const e = await r.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { const e = await r.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       setLigado(v);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   if (ligado === null) return null;

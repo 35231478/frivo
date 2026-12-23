@@ -66,7 +66,7 @@ export function EnviarNfeEmail({ nota, aberto, onFechar }: { nota: { id: string;
         setSugestao(d);
         setTexto((d.sugeridos ?? []).join(", "));
       })
-      .catch(() => { if (vivo) setErro("Sem conexão. Tente novamente."); });
+      .catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [aberto, nota.id]);
 
@@ -85,7 +85,7 @@ export function EnviarNfeEmail({ nota, aberto, onFechar }: { nota: { id: string;
       if (!r.ok) { setErro(d.erro ?? "Não foi possível enviar. Tente de novo."); return; }
       toast(`NF-e enviada para ${d.para.length === 1 ? d.para[0] : `${d.para.length} e-mails`}.`);
       onFechar();
-    } catch { setErro("Sem conexão. Tente novamente."); } finally { setEnviando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
   }
 
   return (
