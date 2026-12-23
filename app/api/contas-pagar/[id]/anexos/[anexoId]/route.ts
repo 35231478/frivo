@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { CACHE_ARQUIVO_FIXO_SEGUNDOS, respostaDoArquivo } from "@/lib/arquivos/servidor";
 import { SELECT_ARQUIVO_ANEXO_PAGAR, contaPagarParaAnexos } from "@/lib/financeiro/anexos-pagar-server";
 import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { excluirAnexo } from "@/lib/anexos-excluidos-server";
 
 type Params = { params: Promise<{ id: string; anexoId: string }> };
 
@@ -35,7 +36,6 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const folha = await recusaFolha(guard.session.user!, id);
   if (folha) return folha;
   if (!(await contaPagarParaAnexos(empresaId, id))) return NAO_ENCONTRADO();
-  const r = await prisma.contaPagarAnexo.deleteMany({ where: { id: anexoId, contaPagarId: id, empresaId } });
-  if (!r.count) return NAO_ENCONTRADO();
+  if (!(await excluirAnexo({ origem: "CONTA_PAGAR", empresaId, donoId: id, anexoId, usuarioId: guard.session.user!.id }))) return NAO_ENCONTRADO();
   return NextResponse.json({ ok: true });
 }

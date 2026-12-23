@@ -593,6 +593,7 @@ model Empresa {
   anexosReceber           ContaReceberAnexo[]
   anexosPagar             ContaPagarAnexo[]
   anexosFornecedor        FornecedorAnexo[]
+  anexosExcluidos         AnexoExcluido[]
   centrosCusto            CentroCusto[]
   categoriasProduto       CategoriaProduto[]
   contasBancarias         ContaBancaria[]
@@ -1373,6 +1374,7 @@ model Usuario {
   contaReceberAnexos     ContaReceberAnexo[]         @relation("ContaReceberAnexoAutor")
   contaPagarAnexos       ContaPagarAnexo[]           @relation("ContaPagarAnexoAutor")
   fornecedorAnexos       FornecedorAnexo[]           @relation("FornecedorAnexoAutor")
+  anexosExcluidos        AnexoExcluido[]             @relation("AnexoExcluidoPor")
   orcamentoEventos       OrcamentoEvento[]           @relation("OrcamentoEventoAutor")
   contaReceberEventos    ContaReceberEvento[]        @relation("ContaReceberEventoUsuario")
   recebimentosReceber    ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoUsuario")
@@ -6632,6 +6634,35 @@ model FornecedorAnexo {
   @@index([empresaId])
   @@index([chaveArquivo])
   @@map("fornecedor_anexos")
+}
+
+/// Anexos excluídos (cliente, fornecedor, contrato, orçamento, OS e contas): a linha sai da tabela dela e fica aqui por
+/// 30 dias, para o "Recuperar" (lib/anexos-excluidos-server.ts)
+model AnexoExcluido {
+  /// O mesmo id que o anexo tinha: recuperado, os links de antes voltam a valer
+  id              String   @id
+  empresaId       String   @map("empresa_id")
+  /// CLIENTE | FORNECEDOR | CONTRATO | ORCAMENTO | OS | CONTA_PAGAR | CONTA_RECEBER
+  origem          String
+  /// O id do cadastro, da OS ou da conta de onde saiu
+  donoId          String   @map("dono_id")
+  nome            String
+  tipo            String
+  tamanho         Int
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  /// As demais colunas da linha (legenda, equipamento, categoria, ordem…)
+  dados           Json
+  excluidoPorId   String?  @map("excluido_por_id")
+  excluidoEm      DateTime @default(now()) @map("excluido_em")
+
+  empresa     Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  excluidoPor Usuario? @relation("AnexoExcluidoPor", fields: [excluidoPorId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId, origem, donoId])
+  @@index([chaveArquivo])
+  @@index([excluidoEm])
+  @@map("anexos_excluidos")
 }
 
 model ContaPagar {

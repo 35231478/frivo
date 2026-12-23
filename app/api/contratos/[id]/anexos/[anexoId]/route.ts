@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { CACHE_ARQUIVO_FIXO_SEGUNDOS, respostaDoArquivo } from "@/lib/arquivos/servidor";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { excluirAnexo } from "@/lib/anexos-excluidos-server";
 
 type Params = { params: Promise<{ id: string; anexoId: string }> };
 
@@ -29,9 +30,6 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const { id, anexoId } = await params;
   const empresaId = session.user!.empresaId;
 
-  const anexo = await prisma.anexoContrato.findFirst({ where: { id: anexoId, contratoId: id, empresaId } });
-  if (!anexo) return NextResponse.json({ erro: "Anexo não encontrado" }, { status: 404 });
-
-  await prisma.anexoContrato.delete({ where: { id: anexoId } });
+  if (!(await excluirAnexo({ origem: "CONTRATO", empresaId, donoId: id, anexoId, usuarioId: session.user!.id }))) return NextResponse.json({ erro: "Anexo não encontrado" }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

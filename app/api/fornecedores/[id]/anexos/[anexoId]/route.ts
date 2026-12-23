@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { CACHE_ARQUIVO_FIXO_SEGUNDOS, respostaDoArquivo } from "@/lib/arquivos/servidor";
 import { SELECT_ARQUIVO_ANEXO_FORNECEDOR, exigirAnexosFornecedor } from "@/lib/cadastros/fornecedor-anexos-server";
+import { excluirAnexo } from "@/lib/anexos-excluidos-server";
 
 type Params = { params: Promise<{ id: string; anexoId: string }> };
 
@@ -24,7 +25,6 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if ("resposta" in g) return g.resposta;
   const empresaId = g.sessao.user.empresaId;
   const { id, anexoId } = await params;
-  const r = await prisma.fornecedorAnexo.deleteMany({ where: { id: anexoId, fornecedorId: id, empresaId } });
-  if (!r.count) return NAO_ENCONTRADO();
+  if (!(await excluirAnexo({ origem: "FORNECEDOR", empresaId, donoId: id, anexoId, usuarioId: g.sessao.user.id }))) return NAO_ENCONTRADO();
   return NextResponse.json({ ok: true });
 }

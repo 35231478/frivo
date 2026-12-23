@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { validarArquivoUpload } from "@/lib/anexos-server";
+import { anexoRepetido } from "@/lib/anexos-excluidos-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const cliente = await prisma.cliente.findFirst({ where: { id, empresaId } });
   if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
 
-  const formData = await req.formData();
+  const formData = await req.formData().catch(() => new FormData());
   const file = formData.get("arquivo") as File | null;
 
   if (!file) {
@@ -48,6 +49,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   const v = await validarArquivoUpload(file);
   if (!v.ok) return NextResponse.json({ erro: v.erro }, { status: 400 });
   const { nome, tipo, tamanho, conteudo } = v.arquivo;
+  // O mesmo arquivo de novo (reenvio depois de uma queda, clique dobrado): devolve o que já está
+  const igual = await anexoRepetido("CLIENTE", empresaId, id, v.arquivo);
+  if (igual) return NextResponse.json({ ...(await prisma.anexoCliente.findUnique({ where: { id: igual }, select: { id: true, nome: true, tipo: true, tamanho: true, criadoEm: true } })), repetido: true });
 
   const anexo = await prisma.anexoCliente.create({
     data: {
