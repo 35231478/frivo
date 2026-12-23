@@ -79,7 +79,7 @@ const destino = (el: Element | null) => Object.fromEntries(new URLSearchParams((
 describe("Prazos: os quadros", () => {
   it("cada prazo com os cinco cartões do Field, na ordem, e o que ficou fora da conta à parte", async () => {
     await montar({ linhas: [...LINHAS, linha("CH-104", ["NO_PRAZO", "EM_RISCO", "VIOLADO"])] });
-    const li = [...quadro("comparecer").querySelectorAll("li")].map((l) => [l.getAttribute("data-situacao-prazo"), txt(l)]);
+    const li = [...quadro("comparecer").querySelectorAll("li[data-situacao-prazo]")].map((l) => [l.getAttribute("data-situacao-prazo"), txt(l)]);
     expect(li).toEqual([["NO_PRAZO", "Dentro do prazo1"], ["EM_RISCO", "Em risco0"], ["VIOLADO", "Violado0"], ["CONCLUIDO", "Concluído no prazo1"], ["CONCLUIDO_VIOLADO", "Concluído com violação1"]]);
     expect(valor("comparecer", "SEM_REGISTRO")).toBe("1");
     expect(quadro("resolver").querySelector("[data-situacao-prazo='SEM_REGISTRO']")).toBeNull();

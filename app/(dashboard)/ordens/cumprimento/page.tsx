@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Cumprimento de prazos" };
  *
  * Permissão: a da aba, Relatórios › Visualizar. Sem ela, volta para a lista de OS.
  */
-export default async function CumprimentoPage({ searchParams }: { searchParams: Promise<ParamsUrl> }) {
+export default async function CumprimentoPage({ searchParams }: { searchParams: Promise<ParamsUrl> }): Promise<null> {
   const sp = await searchParams;
   const u = (await exigirModuloNaPagina("relatorios")).user;
   if (!pode(u.permissoes, "relatorios", "visualizar", u.role)) redirect("/ordens");

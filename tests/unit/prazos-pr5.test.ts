@@ -186,6 +186,7 @@ describe("A regra inegociável — o 'sem registro' nunca é descumprido e nunca
 describe("O resumo do período — um quadro por prazo e o geral", () => {
   const linha = (comparecer: EstadoCumprimento | null, resolver: EstadoCumprimento | null, execucao: EstadoCumprimento | null, id = "x"): LinhaCumprimento => ({
     id, numero: id, clienteNome: "C", contratoNumero: null, abertura: AGORA, status: "CONCLUIDA", comparecer, resolver, execucao, justificativa: null, motivo: "",
+    situacoes: { comparecer: null, resolver: null, execucao: null }, // o resumo é dos estados
   });
 
   it("cada prazo tem a sua conta, e o geral é a soma dos três — com o 'sem registro' à parte em todos", () => {

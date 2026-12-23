@@ -28,8 +28,7 @@ export interface PainelPrazos {
   resumo: ResumoCumprimento;
   situacoes: Record<PrazoRelatado, Record<SituacaoPrazoRelatado, number>>;
   motivos: Record<PrazoRelatado, ReturnType<typeof motivosDeViolacao>>;
-  /** As OS do período com algum prazo, da mais nova para a mais antiga */
-  linhas: LinhaCumprimento[];
+  linhas: LinhaCumprimento[]; // as OS do período com algum prazo, da mais nova para a mais antiga
   /** As OS do período sem prazo nenhum */
   semPrazo: number;
 }

@@ -78,7 +78,7 @@ describe.skipIf(!URL_PG)("Relatórios: Orçamentos, Ordens de serviço e Prazos 
     // Os orçamentos
     let n = 0;
     const o = (id: string, status: string, servicos: number, produtos: number, extra: Record<string, unknown> = {}) => prisma.orcamento.create({ data: {
-      id, empresaId: "e1", codigo: `ORC-${String(++n).padStart(4, "0")}`, nome: `Proposta ${id}`, clienteId: "c1", criadoPorId: "uA", status, criadoEm: dia("01"),
+      id, empresaId: "e1", codigo: `ORC-${String(++n).padStart(4, "0")}`, nome: `Proposta ${id}`, clienteId: "c1", criadoPorId: "uA", status, criadoEm: dia("01"), tokenPublico: `tk-${id}`,
       totalServicos: servicos, totalProdutos: produtos, totalGeral: servicos + produtos, ...extra,
     } });
     await o("ap1", "APROVADO", 100.1, 200.2, { assinadoEm: dia("18"), vendedorId: "uV" });
@@ -88,7 +88,7 @@ describe.skipIf(!URL_PG)("Relatórios: Orçamentos, Ordens de serviço e Prazos 
     await o("apFora", "APROVADO", 5000, 0, { assinadoEm: dia("16", "23:59") });
     await o("rec1", "REPROVADO", 70, 7.77, { recusadoEm: dia("22"), vendedorId: "uV" });
     await o("env", "ENVIADO", 999, 0, { criadoEm: dia("20") }); await o("canc", "RASCUNHO", 999, 0, { criadoEm: dia("20") });
-    await prisma.orcamento.create({ data: { id: "orZ", empresaId: "e2", codigo: "ORC-0001", nome: "x", clienteId: "cZ", criadoPorId: "uZ", status: "APROVADO", assinadoEm: dia("20"), totalServicos: 1, totalGeral: 1 } });
+    await prisma.orcamento.create({ data: { id: "orZ", empresaId: "e2", codigo: "ORC-0001", nome: "x", clienteId: "cZ", criadoPorId: "uZ", tokenPublico: "tk-z", status: "APROVADO", assinadoEm: dia("20"), totalServicos: 1, totalGeral: 1 } });
 
     // As OS
     let k = 0;
@@ -215,7 +215,7 @@ describe.skipIf(!URL_PG)("Relatórios: Orçamentos, Ordens de serviço e Prazos 
   it("a outra empresa não aparece, nem com o id dela no endereço", async () => {
     const outra = ctx({ periodo: "todos" }, usuario({ empresaId: "e2" }));
     expect([await ids(outra, r("os-abertas")), await ids(outra, r("prazos")), await ids(outra, r("orc-aprovados"))]).toEqual([["oZ"], ["oZ"], ["orZ"]]);
-    for (const f of [{ clienteId: "cZ" }, { tecnicoId: "tZ" }]) {
+    for (const f of [{ clienteId: "cZ" }, { tecnicoId: "tZ" }] as Record<string, string>[]) {
       const c = ctx({ periodo: "todos", ...f });
       expect([await total(c, r("os-abertas")), await total(c, r("prazos"))], JSON.stringify(f)).toEqual([0, 0]);
     }
