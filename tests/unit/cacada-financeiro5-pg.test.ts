@@ -5,6 +5,7 @@
  *  - F5-3: renegociar leva o rateio (ou as categorias diferentes) das originais para a conta nova.
  *  - F5-4: o Editar avisa que o mês está fechado antes de a pessoa preencher.
  *  - F5-5: a conta da despesa de campo abre com o valor travado (o servidor já recusava).
+ *  - F5-6: a conta cancelada pela alteração da compra não reabre em dobro.
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/cacada-financeiro5-pg
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -211,5 +212,28 @@ describe.skipIf(!URL_PG)("Caçada do financeiro 5 (PostgreSQL real)", () => {
     await prisma.despesaCampo.create({ data: { empresaId: "e1", tecnicoId: "tec", usuarioId: "uA", clientId: "c1", categoria: "COMBUSTIVEL", pagamento: "EMPRESA", descricao: "Combustível", valor: 80, data: new Date("2027-01-20"), status: "APROVADA", contaPagarId: "CAMPO" } as any });
     expect(await trava("CAMPO")).toContain("O valor vem da despesa de campo");
     expect(await trava("COMUM")).toBeNull();
+  });
+
+  it("F5-6: a conta que a compra alterada cancelou não reabre (seria a mesma compra duas vezes); a cancelada à mão, sim", async () => {
+    const { receberPedido, desfazerRecebimentos } = await import("@/lib/compras/recebimento-server");
+    await prisma.produto.create({ data: { id: "p6", empresaId: "e1", codigo: 6, nome: "Contatora", unidade: "un" } });
+    await prisma.fornecedor.create({ data: { id: "f6", empresaId: "e1", nome: "Elétrica do Vale" } });
+    const pedido = await prisma.pedidoCompraInterno.create({
+      data: { empresaId: "e1", numero: "PCI-2", solicitanteId: "uA", fornecedorId: "f6", status: "COTANDO", itens: { create: [{ produtoId: "p6", descricao: "Contatora", quantidade: 10 }] } }, include: { itens: true },
+    });
+    const receber = (valorUnitario: number) => receberPedido({ empresaId: "e1", usuarioId: "uA", pedidoId: pedido.id, confirmarRepetida: true, corpo: { itens: [{ pedidoItemId: pedido.itens[0].id, quantidade: 10, valorUnitario }], parcelas: 1, primeiroVencimento: "2027-02-10", intervalo: "mensal" } as any });
+    const primeira = await receber(100);
+    await prisma.$transaction((tx: any) => desfazerRecebimentos(tx, { empresaId: "e1", usuarioId: "uA", pedidoId: pedido.id, motivo: "Compra PCI-2 alterada", refaz: true }));
+    await prisma.pedidoCompraInterno.update({ where: { id: pedido.id }, data: { status: "COTANDO" } });
+    const segunda = await receber(120);
+    const contaDe = (recebimentoCompraId: string) => prisma.contaPagar.findFirstOrThrow({ where: { recebimentoCompraId } });
+    const reabrir = async (id: string) => { const r = await chamar("contas-pagar/[id]/reabrir", "POST", {}, { id }); return [r.status, r.json?.erro]; };
+    expect(await reabrir((await contaDe(primeira.recebimentoId)).id)).toEqual([409, "A compra mudou depois desta conta. Lance pela compra."]);
+    const atual = await contaDe(segunda.recebimentoId);
+    await prisma.contaPagar.update({ where: { id: atual.id }, data: { status: "CANCELADO", motivoCancelamento: "Engano" } });
+    expect((await reabrir(atual.id))[0]).toBe(200);
+    // Excluída, a compra some e só o motivo fica na conta
+    await prisma.contaPagar.update({ where: { id: atual.id }, data: { status: "CANCELADO", motivoCancelamento: "Compra PCI-2 excluída", recebimentoCompraId: null } });
+    expect(await reabrir(atual.id)).toEqual([409, "A compra foi excluída. Lance a compra de novo."]);
   });
 });
