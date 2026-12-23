@@ -112,7 +112,7 @@ describe("Configurações › Dados da empresa e Preferências", () => {
     const { ConfiguracoesClient } = await import("@/components/forms/configuracoes-client");
     await montar(createElement(ConfiguracoesClient, { empresa: EMPRESA, config: CONFIG, parte: "empresa" }));
     expect(txt(caixa.querySelector("h2"))).toBe("Dados da empresa");
-    expect(dica("Inscrição estadual")).toBe("Impressa no cabeçalho do orçamento. Em branco, não é exibida. Informe “Isento” quando for o caso.");
+    expect(dica("Inscrição estadual")).toBe("Impressa no cabeçalho do orçamento. Em branco, não é exibida.");
     expect(dica("Dados bancários")).toBe("Exibidos no orçamento enviado ao cliente (link e impressão). Campos em branco não são exibidos.");
     // A seção do RT virou a lista de responsáveis técnicos (tests/unit/responsaveis-tecnicos-ui.test.ts)
     expect(dica("Responsáveis técnicos")).toContain("O principal já vem escolhido em todo orçamento, contrato, PMOC e ART novos");

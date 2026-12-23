@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { lerFiltros, montarOrderBy, pesoDaSituacao } from "@/lib/equipamento-listagem";
 import { equipamentosComDefeito, whereListaEquipamentos } from "@/lib/equipamento/situacao-atual";
 import { idsDoFiltroSituacao } from "@/lib/equipamento/situacao-filtro";
@@ -174,7 +175,7 @@ export default async function EquipamentosPage({
     // Miniatura servida sob demanda, nos dois formatos (o endereço muda quando a capa muda)
     foto: miniatura(e.id),
     clienteId: e.unidade.cliente.id,
-    cliente: e.unidade.cliente.nomeFantasia ?? e.unidade.cliente.nome,
+    cliente: nomeExibido(e.unidade.cliente),
     unidadeId: e.unidade.id,
     unidade: e.unidade.nome,
     ultimoAtendimento: ultimos.get(e.id)?.toISOString() ?? null,

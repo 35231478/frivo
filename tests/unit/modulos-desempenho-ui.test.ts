@@ -8,6 +8,8 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { itensAbertos } from "@/lib/navegacao/configuracoes-modulo";
+import { permissoesTotais } from "@/lib/permissoes";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const RAIZ = path.resolve(__dirname, "../..");
@@ -48,7 +50,11 @@ describe("as pontes do núcleo perguntam pelo módulo", () => {
     expect(src).toContain("sincronizarExecutor(empresaId"); // o cálculo não foi desligado
   });
   it("Configurações: o cartão com permissão própria some quando a permissão é de módulo desligado", () => {
-    expect(ler("app/(dashboard)/configuracoes/page.tsx")).toContain("permissaoDeModuloDesligado(desligados, i.modulo");
+    expect(ler("app/(dashboard)/configuracoes/page.tsx")).toContain("itensAbertos(permissoes, role, desligados)");
+    const ids = (desligados: string[]) => itensAbertos(permissoesTotais(), "ADMIN", new Set(desligados)).map((i) => i.id);
+    expect(ids([])).toContain("comissoes");
+    expect(ids(["desempenho"])).not.toContain("comissoes");
+    expect(ids(["desempenho"])).toEqual(ids([]).filter((id) => id !== "comissoes"));
   });
   it("o cálculo das comissões não consulta o módulo (é conta derivada do fato, como o material da OS)", () => {
     for (const f of ["lib/comissoes/servidor.ts", "lib/comissoes/executor-server.ts", "lib/comissoes/contrato-server.ts"]) {

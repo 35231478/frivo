@@ -108,6 +108,28 @@ async function montarExecucao() {
   const { AtividadeExecucao } = await import("@/components/os/atividade-execucao");
   await montar(createElement(AtividadeExecucao, { osId: "os1", atividadeId: "a1", titulo: "Preventiva", osNumero: "OS-2026-0001", tipoOs: null }));
 }
+
+describe("OS de 200 equipamentos em 12 lojas", () => {
+  it("25 cartões por vez, até o equipamento aberto; o cartão diz a loja; o que falta também vem em lotes", async () => {
+    const equips = Array.from({ length: 200 }, (_, i) => {
+      const e = eqTela(`e${i}`, "Sala 01", { feito: i < 180 });
+      e.equipamento.unidade = `Loja ${i % 12 + 1}`;
+      return e;
+    });
+    respostas[`${BASE}/execucao`] = { status: 200, corpo: execucao(equips, { conclusao: verificarConclusao(equips.map((e) => paraPendencia(e, true))) }) };
+    await montarExecucao();
+    const cartoes = $$("[data-equipamento-card]").length;
+    expect(cartoes).toBeGreaterThanOrEqual(25);
+    expect(cartoes).toBeLessThan(200);
+    expect(caixa.textContent).toContain("Loja 12 · Split Hi-Wall");
+    await clicar($$("button").find((b) => /Concluir/.test(b.textContent ?? "")) ?? null);
+    expect($$("[data-pendencias] li")).toHaveLength(25);
+    expect(txt("[data-pendencias] li")).toContain("Loja 1");
+    await clicar($("[data-pendencias] [data-ver-mais]"));
+    expect($$("[data-pendencias] li")).toHaveLength(50);
+    expect(escritas()).toEqual([]);
+  });
+});
 const card = (id: string) => $(`[data-equipamento-card="${id}"]`)!;
 const botaoResposta = (id: string, item: string, s: string) => card(id).querySelector(`[data-item="${item}"] [data-resposta="${s}"]`);
 
@@ -341,7 +363,7 @@ describe("detalhe da OS: equipamentos atendidos", () => {
 /* ───────── Nova OS ───────── */
 describe("nova OS: equipamentos atendidos (opcional)", () => {
   it("vincula pela gaveta (equipamentos do cliente); os escolhidos vão no corpo da criação (na 1ª atividade)", async () => {
-    window.history.replaceState(null, "", "/ordens/nova?clienteId=c1&unidadeId=un1&descricao=Preventiva%20mensal");
+    window.history.replaceState(null, "", "/ordens/nova?clienteId=c1&unidadeId=un1&tipoOsId=tp1&descricao=Preventiva%20mensal");
     respostas["/api/clientes"] = { status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Luzia" }] };
     respostas["/api/unidades"] = { status: 200, corpo: [{ id: "un1", nome: "Matriz" }, { id: "un2", nome: "Anexo" }] };
     respostas["/api/equipamentos"] = { status: 200, corpo: [
@@ -349,7 +371,7 @@ describe("nova OS: equipamentos atendidos (opcional)", () => {
       { id: "eqB", nome: "Split Sala 2", marca: "Daikin", modelo: "FTXS", ativo: true, unidadeId: "un1", unidade: { id: "un1", nome: "Matriz" }, tipoEquipamento: TIPO },
     ] };
     respostas["/api/contratos"] = { status: 200, corpo: [] };
-    respostas["/api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [] }] };
+    respostas["/api/tecnicos"] = { status: 200, corpo: [{ id: "t1", nome: "João Silva", competencias: [{ id: "tp1" }] }] };
     respostas["/api/equipes"] = { status: 200, corpo: [{ id: "eq1", nome: "Alfa", liderId: "t1", membroIds: ["t1"] }] };
     respostas["POST /api/ordens"] = { status: 201, corpo: { id: "osNova" } };
     const { default: NovaOrdemPage } = await import("@/app/(dashboard)/ordens/nova/page");

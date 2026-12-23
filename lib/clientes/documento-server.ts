@@ -7,6 +7,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { cnpjValido, cpfValido, digitos } from "@/lib/documento";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 /** A mensagem do documento inválido para o tipo de pessoa; null = válido */
 export function erroDocumentoCliente(tipoPessoa: string | null | undefined, doc: string | null | undefined): string | null {
@@ -35,4 +36,4 @@ export async function clienteComMesmoDocumento(empresaId: string, doc: string | 
 
 /** O aviso do repetido: diz QUEM já usa o documento, para escolher na lista em vez de cadastrar de novo */
 export const msgDocumentoRepetido = (c: { nome: string; nomeFantasia: string | null; ativo: boolean }) =>
-  `CPF/CNPJ já cadastrado: ${c.nomeFantasia ?? c.nome}${c.ativo ? "" : " (inativo)"}.`;
+  `CPF/CNPJ já cadastrado: ${nomeExibido(c)}${c.ativo ? "" : " (inativo)"}.`;

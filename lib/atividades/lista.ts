@@ -7,7 +7,8 @@
  *
  * Os parâmetros do endereço (os mesmos da planilha exportada):
  *   hoje=1       só as agendadas para hoje (Brasília) — o "Ver hoje"
- *   numero       o número da OS (ou parte dele)
+ *   busca        a busca do alto: número da OS, cliente, localização, título, tipo de OS ou colaborador
+ *   numero       o número da OS (ou parte dele), dos links antigos
  *   clienteId    o cliente
  *   tecnicoId    o colaborador responsável pela atividade
  *   situacao     AGENDADA, EM_DESLOCAMENTO, EM_ANDAMENTO, CONCLUIDA, CANCELADA
@@ -20,18 +21,21 @@
  */
 import type { Prisma } from "@prisma/client";
 import { hojeDiaCivil, inicioDiaBR, inicioHojeBR } from "@/lib/fuso";
+import { whereChegouSemIniciar } from "@/lib/os/comecou";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import { condPassouDoHorario } from "@/lib/despacho/regras";
 
 /**
- * A ATIVIDADE ATRASADA (o "Precisa da sua atenção" do Painel e o filtro `atrasadas=1` da lista): aberta (agendada ou
- * em andamento) e com o dia de referência já passado em Brasília — o prazo próprio ou, sem ele, o dia agendado. É a
+ * A ATIVIDADE ATRASADA (o "Precisa da sua atenção" do Painel e o filtro `atrasadas=1` da lista): a que não começou
+ * (lib/os/comecou) e com o dia de referência já passado em Brasília — o prazo próprio ou, sem ele, o dia agendado. É a
  * mesma referência do Desempenho (lib/desempenho/regras › diaDeReferencia). A OS inativada e a solicitação ainda
  * pendente ficam fora (como na Agenda).
  */
 export function condAtividadeAtrasada(agora: Date): Prisma.AtividadeOsWhereInput {
   return {
-    status: { in: ["AGENDADA", "EM_ANDAMENTO"] },
+    status: "AGENDADA",
+    // sem data (a "não concluída") não há chegada que valha: o prazo próprio continua contando
+    AND: [{ OR: [{ dataAgendada: null }, { NOT: whereChegouSemIniciar(agora) }] }],
     OR: [
       { prazo: { lt: hojeDiaCivil(agora) } },
       { prazo: null, dataAgendada: { lt: inicioHojeBR(agora) } },
@@ -45,7 +49,7 @@ export const ORDENS_ATIVIDADES = ["identificador", "agendamento", "cliente"] as 
 export type OrdemAtividades = (typeof ORDENS_ATIVIDADES)[number];
 
 /** Os parâmetros que a gaveta Filtros liga (o "Limpar filtros" tira todos) */
-export const PARAMS_FILTROS_ATIVIDADES = ["numero", "clienteId", "tecnicoId", "situacao", "de", "ate", "arquivadas"] as const;
+export const PARAMS_FILTROS_ATIVIDADES = ["busca", "numero", "clienteId", "tecnicoId", "situacao", "de", "ate", "arquivadas", "descricao", "tipoOsId"] as const;
 
 export type ParamsAtividades = Partial<Record<string, string | string[] | undefined>>;
 const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() ?? "";
@@ -72,6 +76,9 @@ export function whereAtividades(empresaId: string, sp: ParamsAtividades, agora: 
   if (numero) os.AND = [{ OR: [{ numero: { contains: numero, mode: "insensitive" } }, { chamadoNumero: { contains: numero, mode: "insensitive" } }] }];
   const clienteId = um(sp.clienteId);
   if (clienteId) os.clienteId = clienteId;
+  // Como no Field: a descrição da OS e o tipo de OS (o da visita; sem ele, o da OS)
+  const descricao = um(sp.descricao);
+  if (descricao) os.descricao = { contains: descricao, mode: "insensitive" };
 
   const w: Prisma.AtividadeOsWhereInput = { ordemServico: os };
   if (um(sp.arquivadas) !== "1") w.arquivadaEm = null;
@@ -79,6 +86,8 @@ export function whereAtividades(empresaId: string, sp: ParamsAtividades, agora: 
   // O responsável ou um dos outros técnicos da visita (o técnico que faltou aparece em todas as dele)
   const tecnicoId = um(sp.tecnicoId);
   if (tecnicoId) ands.push({ OR: [{ tecnicoId }, { tecnicosEquipe: { some: { tecnicoId } } }] });
+  const tipoOsId = um(sp.tipoOsId);
+  if (tipoOsId) ands.push({ OR: [{ tipoOsId }, { tipoOsId: null, ordemServico: { tipoOsId } }] });
   const situacao = um(sp.situacao);
   if ((SITUACOES_ATIVIDADE as readonly string[]).includes(situacao)) w.status = situacao as SituacaoAtividadeLista;
 
@@ -104,15 +113,41 @@ export function whereAtividades(empresaId: string, sp: ParamsAtividades, agora: 
     const ate = diaBR(um(sp.ate));
     if (de || ate) w.dataAgendada = { ...(de && { gte: de }), ...(ate && { lt: new Date(ate.getTime() + MAIS_UM_DIA) }) };
   }
+  // A busca geral, como no Field: acha pelo número, pelo cliente, pelo local, pelo serviço ou por quem executa
+  const busca = um(sp.busca);
+  if (busca) {
+    const contem = { contains: busca, mode: "insensitive" as const };
+    ands.push({
+      OR: [
+        { titulo: contem },
+        { tipoOs: { nome: contem } },
+        { tecnico: { nome: contem } },
+        { tecnicosEquipe: { some: { tecnico: { nome: contem } } } },
+        { ordemServico: { numero: contem } },
+        { ordemServico: { chamadoNumero: contem } },
+        { ordemServico: { cliente: { nome: contem } } },
+        { ordemServico: { cliente: { nomeFantasia: contem } } },
+        { ordemServico: { unidade: { nome: contem } } },
+      ],
+    });
+  }
   if (ands.length) w.AND = ands;
   return w;
 }
 
+/** A lista está em um dia só ("Ver hoje" ou De igual a Até)? O dia; "hoje" sem data vira o de `hojeChave` */
+export function diaDaLista(sp: ParamsAtividades, hojeChave: string): string | null {
+  if (um(sp.hoje) === "1") return hojeChave;
+  const de = um(sp.de);
+  return de && de === um(sp.ate) && diaBR(de) ? de : null;
+}
+
+/** Num dia só, da primeira visita para a última (o roteiro do dia, como no Field); no resto, a mais nova em cima */
 export function ordemAtividades(sp: ParamsAtividades): { sort: OrdemAtividades; dir: "asc" | "desc" } {
   const s = um(sp.sort);
   const sort = (ORDENS_ATIVIDADES as readonly string[]).includes(s) ? (s as OrdemAtividades) : "agendamento";
   const d = um(sp.dir);
-  return { sort, dir: d === "asc" || d === "desc" ? d : sort === "agendamento" ? "desc" : "asc" };
+  return { sort, dir: d === "asc" || d === "desc" ? d : sort === "agendamento" && !diaDaLista(sp, "hoje") ? "desc" : "asc" };
 }
 
 /** O orderBy do Prisma (o id no fim: a paginação não repete nem pula linha). Sem agendamento vai para o fim. */
@@ -132,12 +167,13 @@ export const ROTULO_SITUACAO_ATIVIDADE: Record<SituacaoAtividadeLista, string> =
 /** O que o banco traz de cada atividade para a lista e para a planilha */
 export interface AtividadeDoBanco {
   id: string; titulo: string; status: string; dataAgendada: Date | null; semHorario: boolean; arquivadaEm: Date | null;
+  duracaoMin?: number | null;
   /** O responsável (o "De" do "Trocar técnico" da lista) */
   tecnicoId?: string | null;
   tecnico: { nome: string; avatar?: string | null } | null;
   tipoOs: { nome: string } | null;
   ordemServico: {
-    id: string; numero: string; chamadoNumero: string | null;
+    id: string; numero: string; chamadoNumero: string | null; descricao?: string | null;
     cliente: { nome: string; nomeFantasia: string | null };
     unidade: { nome: string; logradouro?: string | null; numero?: string | null; cidade?: string | null; estado?: string | null } | null;
   };
@@ -150,6 +186,8 @@ export interface LinhaAtividade {
   identificador: string;
   /** ISO do agendamento (null = sem agendamento) */
   agendada: string | null; semHorario: boolean;
+  /** A duração estimada (o "até" ao lado da hora) e a descrição da OS */
+  duracaoMin?: number | null; descricao?: string | null;
   cliente: string;
   /** A Localização do Field: o local de atendimento (a unidade) */
   localizacao: string | null;
@@ -169,6 +207,7 @@ export function linhaAtividade(a: AtividadeDoBanco): LinhaAtividade {
     id: a.id, osId: a.ordemServico.id,
     identificador: a.ordemServico.chamadoNumero ?? a.ordemServico.numero,
     agendada: a.dataAgendada ? a.dataAgendada.toISOString() : null, semHorario: a.semHorario,
+    ...(a.duracaoMin && { duracaoMin: a.duracaoMin }), ...(a.ordemServico.descricao && { descricao: a.ordemServico.descricao }),
     cliente: a.ordemServico.cliente.nomeFantasia || a.ordemServico.cliente.nome,
     localizacao: u?.nome ?? null, endereco: endereco || null,
     titulo: a.titulo, tipo: a.tipoOs?.nome ?? null,
@@ -182,9 +221,11 @@ export function linhaAtividade(a: AtividadeDoBanco): LinhaAtividade {
  * A "Data do agendamento" como o Field mostra (dd/mm/aaaa hh:mm, no relógio de Brasília). A visita gravada sem
  * horário mostra só o dia (o meio-dia guardado não é hora de verdade); sem agendamento, "Sem agendamento".
  */
-export function textoAgendamento(iso: string | null, semHorario: boolean, formatar: (d: string, mascara: string) => string): string {
+export function textoAgendamento(iso: string | null, semHorario: boolean, formatar: (d: string, mascara: string) => string, duracaoMin?: number | null): string {
   if (!iso) return "Sem agendamento";
-  return semHorario ? `${formatar(iso, "dd/MM/yyyy")} (sem horário)` : formatar(iso, "dd/MM/yyyy HH:mm");
+  if (semHorario) return `${formatar(iso, "dd/MM/yyyy")} (sem horário)`;
+  const fim = duracaoMin ? ` até ${formatar(new Date(Date.parse(iso) + duracaoMin * 60_000).toISOString(), "HH:mm")}` : "";
+  return `${formatar(iso, "dd/MM/yyyy HH:mm")}${fim}`;
 }
 
 /** Quantos filtros da gaveta estão ligados (o número no botão Filtrar) */

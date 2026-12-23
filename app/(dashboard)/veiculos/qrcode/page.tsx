@@ -53,6 +53,8 @@ export default async function QrCodeVeiculosPage({ searchParams }: { searchParam
   })));
 
   return (
+    <>
+    {veiculos.length >= MAX_ETIQUETAS_VEICULO && <p className="text-sm text-atencao-texto print:hidden" data-limite-etiquetas>{`Etiquetas dos primeiros ${MAX_ETIQUETAS_VEICULO} veículos. Filtre a lista para imprimir os demais.`}</p>}
     <ImprimirClient
       etiquetas={etiquetas} voltar="/veiculos" rotuloVoltar="Voltar para Veículos"
       rotulos={{ nome: "Marca e modelo", local: "Equipe", codigo: "Placa" }}
@@ -61,5 +63,6 @@ export default async function QrCodeVeiculosPage({ searchParams }: { searchParam
         email: empresa?.email ?? "", site: empresa?.site ?? "", logo: empresa?.logo ?? null,
       }}
     />
+    </>
   );
 }

@@ -356,7 +356,7 @@ async function historicoCliente(termo: string, ctx: ContextoIA) {
 
   const notas = satisfacao?.get(id) ?? SEM_AVALIACAO;
   const listas = [
-    verOs ? lista("Ordens de serviço", `/ordens?clienteId=${cli.id}`, osTotal, os.map((o) => ({
+    verOs ? lista("Ordens de serviço", `/ordens?clienteId=${cli.id}&periodo=todos`, osTotal, os.map((o) => ({
       rotulo: o.numero, detalhe: [LABELS_STATUS_OS[o.status] ?? o.status, dataBR(o.criadoEm), t(o.descricao, 80)].filter(Boolean).join(" · "), href: `/ordens/${o.id}`,
     })), 10, undefined, ["OS", "OS"]) : null,
     verEquip ? lista("Equipamentos", `/clientes/${cli.id}`, equipTotal, equipamentos.map((e) => ({

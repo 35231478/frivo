@@ -4,6 +4,7 @@ import { CHAVE_MENU_ANTIGA, chaveMenuLateral, COOKIE_MENU_LATERAL, ESPERA_ABRIR_
 import { useState, useEffect, useRef } from "react";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { LinkMenu } from "@/components/layout/link-menu";
+import { NovoCelular } from "@/components/layout/novo-celular";
 import { usePathname, useRouter } from "next/navigation";
 import { sair } from "@/lib/sair";
 import { cn } from "@/lib/utils";
@@ -13,12 +14,12 @@ import { ROTAS_PAGINA_CONFIG, secoesVisiveis as secoesVisiveisConfig } from "@/l
 import { useModulos } from "@/components/providers/modulos-provider";
 import { veAreaDeEmpresas } from "@/lib/empresa/area-frivo";
 import type { Session } from "next-auth";
-import { Stamp,
+import { AlertTriangle, Stamp,
   LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
   Truck, UsersRound, ClipboardCheck, Smartphone, Building2, RefreshCw, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge, Tags,
-  CalendarClock, PackageOpen, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
+  CalendarClock, PackageOpen, Trophy, UserPlus, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
   History, ShieldCheck, FileInput, FolderArchive, Inbox,
   Target,
   BarChart3, MapPin, CalendarCheck, Route,
@@ -133,7 +134,10 @@ const OPERACIONAL: Secao[] = [
         tipo: "grupo", label: "Estoque", icone: Package, itens: [
           { href: "/estoque", icone: Package, label: "Saldos e extrato" },
           // "Estoque › Visualizar" escrito aqui: a rota não tem módulo no portão (o contador entra por "Financeiro › Fiscal")
-          { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "estoque" },
+          // Notas recebidas mora no Financeiro; aqui ela é aba de Notas de compra (o atalho em Compras, linha 436)
+          { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "estoque", abas: [
+            { href: "/financeiro/notas-recebidas", modulo: "financeiro" },
+          ] },
           // Junção 16/12: A separar e A devolver são as duas filas de OS de quem separa material, abas da mesma tela
           { href: "/estoque/separacao", icone: PackageOpen, label: "Separar e devolver", modulo: "estoque", acao: "separar", somenteAcao: true, abas: [
             { href: "/estoque/devolucao", modulo: "estoque", acao: "separar", somenteAcao: true },
@@ -171,15 +175,11 @@ const OPERACIONAL: Secao[] = [
           { href: "/veiculos/viagens", icone: Route, label: "Histórico de viagens", juntoCom: ["ordens", "visualizar"] },
         ],
       },
-      {
-        // Relatórios da operação (16/12): o SLA
-        tipo: "grupo", label: "Relatórios", icone: BarChart3, itens: [
-          // O relatório do SLA (prazo de atendimento e de execução): Relatórios › Visualizar
-          { href: "/ordens/cumprimento", icone: Timer, label: "Cumprimento de prazos", modulo: "relatorios", acao: "visualizar", somenteAcao: true },
-          // OP M2 (18/12, Edione): Conferir materiais saiu daqui; a conferência é feita dentro da OS, e o endereço antigo
-          // abre a lista de OS filtrada "OS a conferir"
-        ],
-      },
+      // Relatórios da operação, como no Field: as abas com os números do período. O Cumprimento de prazos (o SLA) é a aba
+      // Prazos, com a mesma permissão (Relatórios › Visualizar); o endereço dele continua e acende o item
+      { href: "/relatorios", icone: BarChart3, label: "Relatórios", modulo: "relatorios", acao: "visualizar", somenteAcao: true, abas: [
+        { href: "/ordens/cumprimento", modulo: "relatorios", acao: "visualizar", somenteAcao: true },
+      ] },
     ],
   },
 ];
@@ -196,6 +196,8 @@ const FINANCEIRO: Secao[] = [
       { href: "/financeiro", icone: Wallet, label: "Painel", modulo: "financeiro" },
       // auditoria 05/12, N3: a mesma ação que a página exige (contas-receber/page.tsx)
       { href: "/financeiro/contas-receber", icone: Receipt, label: "Contas a receber", modulo: "financeiro", acao: "contasReceber" },
+      // Inadimplentes (23/12): item do menu, como no Conta Azul. O endereço é o de sempre (os favoritos e os links valem)
+      { href: "/financeiro/relatorios/inadimplentes", icone: AlertTriangle, label: "Inadimplentes", modulo: "financeiro", acao: "contasReceber" },
       // "Perdas" saiu do menu: ver perdas = filtro de status "Perda" em Contas a receber; marcar/desmarcar
       // perda virou ação dentro de "Editar" a conta.
       // Despesas de campo é aba de Contas a pagar (junção de 16/12): a mesma regra que o item dela tinha
@@ -586,6 +588,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
 
       {/* Navegação principal */}
       <nav className="flex-1 px-3 py-4 overflow-y-auto overflow-x-hidden">
+        {variant === "mobile" && <NovoCelular />}
         {secoesVisiveis.map((sec, idx) => (
           <div key={sec.titulo} className={cn(idx > 0 && "mt-5")}>
             <div className="space-y-1">

@@ -21,6 +21,7 @@ import { materiaisAoConcluirPadrao } from "@/lib/tecnico/materiais-concluir";
 import { detalheNovaSenhaAdmin, diferencasEmpresa, TIPOS_EVENTO_EMPRESA, type DadosEmpresa, type TipoEventoEmpresa } from "@/lib/empresa/eventos";
 import { gerarSenhaProvisoria } from "@/lib/portal/gerar-senha";
 import { limparTentativas } from "@/lib/acesso/limite";
+import { CONFIG_RELATORIO_EMPRESA_NOVA } from "@/lib/relatorio-os/config";
 import { criarModeloPadrao } from "@/lib/projetos/servidor";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -29,6 +30,8 @@ type Db = Prisma.TransactionClient | typeof prisma;
 export { novaEmpresaSchema, type NovaEmpresa } from "@/lib/empresa/nova-empresa-regras";
 import { novaEmpresaSchema, type NovaEmpresa } from "@/lib/empresa/nova-empresa-regras";
 import { criarPlanoPadrao } from "@/lib/financeiro/plano-categorias-server";
+import { criarFinanceiroPadrao } from "@/lib/empresa/padroes-financeiros";
+import { criarFormulariosPadrao } from "@/lib/empresa/padroes-formularios";
 
 /** CNPJ gravado como no restante do sistema: 00.000.000/0000-00 */
 export const formatarCnpj = (s: string) => digitos(s).replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
@@ -85,7 +88,8 @@ export async function criarEmpresa(d: NovaEmpresa): Promise<ResultadoNovaEmpresa
         data: { nome: d.razaoSocial, nomeFantasia: d.nomeFantasia || null, cnpj, email: d.email, telefone: d.telefone || null },
         select: { id: true },
       });
-      await tx.configuracao.create({ data: { empresaId: empresa.id } });
+      // O relatório da OS já nasce com os horários de cada visita (só na empresa nova; as que existem não mudam)
+      await tx.configuracao.create({ data: { empresaId: empresa.id, relatorioOsConfig: { tempos: { ...CONFIG_RELATORIO_EMPRESA_NOVA.tempos } } } });
       const { perfis, tiposOs } = await completarPadroesDaEmpresa(tx, empresa.id);
       // Projetos (O-1): o modelo de etapas de exemplo (fornecer e instalar climatização). Só na empresa NOVA: as que já
       // existem não ganham nada, e "completar padrões" não o cria.
@@ -93,6 +97,10 @@ export async function criarEmpresa(d: NovaEmpresa): Promise<ResultadoNovaEmpresa
       // Plano de categorias (Contas a receber, PR 2): a empresa nova nasce com o plano padrão (grupos numerados de
       // receita e de despesa). As que já existem recebem pelo botão "Criar o plano padrão".
       await criarPlanoPadrao(tx, empresa.id);
+      // A conta "Caixa" e a categoria de cada operação: a primeira baixa e o primeiro DRE saem sem configurar nada
+      await criarFinanceiroPadrao(tx, empresa.id);
+      // Os formulários de split da biblioteca de climatização, já como cópias da empresa
+      await criarFormulariosPadrao(tx, empresa.id);
       const perfilAdmin = await tx.perfilAcesso.findFirst({ where: { empresaId: empresa.id, tipo: "ADMINISTRADOR" }, select: { id: true } });
       await tx.usuario.create({
         // trocarSenha: a senha inicial é do super admin; no 1º login o sistema só abre a tela de troca

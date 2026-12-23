@@ -39,8 +39,12 @@ export function inicioAoVivo(atividades: readonly AtividadeAoVivo[]): string | n
   return menor === null ? null : new Date(menor).toISOString();
 }
 
-/** "há 1h12", "há 45 min"; antes de completar um minuto (ou relógio adiantado), "há menos de 1 min". */
+/** "há 1h12", "há 45 min"; a partir de um dia, em dias ("há 12 dias", nunca "há 303h"); antes de completar um minuto (ou
+ *  relógio adiantado), "há menos de 1 min". */
 export function textoDecorrido(inicio: Date | string | number, agora: Date | string | number): string {
   const decorrido = ms(agora) - ms(inicio);
-  return decorrido < 60_000 ? "há menos de 1 min" : `há ${duracaoCurta(decorrido)}`;
+  if (decorrido < 60_000) return "há menos de 1 min";
+  const dias = Math.floor(decorrido / 86_400_000);
+  if (dias >= 1) return dias === 1 ? "há 1 dia" : `há ${dias} dias`;
+  return `há ${duracaoCurta(decorrido)}`;
 }

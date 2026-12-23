@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { CadastroRapidoModal, EditarNoContexto, usePodeCriar, type OpcaoCadastro } from "@/components/ui/select-cadastro-rapido";
 import { EQUIPAMENTO, UNIDADE } from "@/components/cadastro-rapido/definicoes";
-import { Plus, X, Check, Trash2, HardDrive, AlertTriangle, Camera, ListChecks } from "lucide-react";
+import { Plus, Search, X, Check, Trash2, HardDrive, AlertTriangle, Camera, ListChecks } from "lucide-react";
 import Link from "next/link";
 import { cn, formatarData } from "@/lib/utils";
 import { GarantiaSelo } from "@/components/equipamentos/selos";
@@ -14,6 +14,11 @@ import { situacaoEquipamento, type EquipamentoTela } from "@/components/os/execu
 import { SeletorEquipamentos, rotuloEquipLista } from "@/components/os/seletor-equipamentos";
 import { textoFaltas, type ResultadoConclusao } from "@/lib/execucao/pendencias";
 import { confirmar } from "@/components/ui/avisos";
+import { useLotes, VerMaisLote } from "@/components/ui/em-lotes";
+import { variosLocais } from "@/lib/listagem/em-lotes";
+import { LIMITE_LISTA } from "@/lib/os/ficha/os-grande";
+import { equipamentoBateBusca } from "@/lib/tecnico/abas-os";
+import { ordemNoApp } from "@/lib/tecnico/equipamento-na-lista";
 import { PerguntaDesvincularOs, RemovidosDaAtividade, oQueExisteNoEscritorio } from "@/components/os/desvincular-equipamento";
 import { nadaLancado, type OQueExiste } from "@/lib/tecnico/desvincular";
 import type { RemovidoNaTela } from "@/lib/execucao/desvincular-equipamento";
@@ -42,6 +47,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
   const [versaoLista, setVersaoLista] = useState(0);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  const [busca, setBusca] = useState("");
   const { pode } = usePermissoes();
   // Campo-ponte: sem o módulo Equipamentos some o vínculo (adicionar, lista da unidade, cadastro
   // rápido) — mas o que JÁ está vinculado continua aqui, com checklist e fotos. Razão é razão.
@@ -145,7 +151,15 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
     carregarRemovidos();
   }
 
-  const equipamentos = execucao?.equipamentos ?? [];
+  const equipamentos = useMemo(() => execucao?.equipamentos ?? [], [execucao]);
+  // Visita grande: pesquisa, 25 por vez e, em várias lojas, o local de cada um, uma loja depois da outra
+  const grande = equipamentos.length > LIMITE_LISTA;
+  const comLocal = useMemo(() => variosLocais(equipamentos.map((e) => e.equipamento.unidade)), [equipamentos]);
+  const filtrados = useMemo(() => {
+    const ordem = comLocal ? ordemNoApp(equipamentos) : equipamentos;
+    return grande && busca.trim() ? ordem.filter((e) => equipamentoBateBusca(e.equipamento, busca)) : ordem;
+  }, [equipamentos, comLocal, grande, busca]);
+  const lotes = useLotes(filtrados.length, busca);
   const bloqueada = !!execucao?.bloqueada;
   // Módulo desligado e nada vinculado: o bloco inteiro some (nada de título órfão)
   if (!temEquipamentos && equipamentos.length === 0) return null;
@@ -154,7 +168,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
     <div className="space-y-3" data-atividade-equipamentos>
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold text-ink-muted uppercase flex items-center gap-1.5">
-          <HardDrive className="w-3.5 h-3.5" /> Equipamentos atendidos
+          <HardDrive className="w-3.5 h-3.5" /> Equipamentos atendidos{grande && <span className="tabular-nums" data-total-equipamentos>({equipamentos.length})</span>}
         </p>
         {podeVincular && !bloqueada && !mostraAdd && clienteId && (
           <button onClick={() => setMostraAdd(true)} className="text-xs text-acento hover:text-acento-hover flex items-center gap-1" data-adicionar-equipamento>
@@ -182,8 +196,18 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
         </p>
       )}
 
+      {grande && (
+        <label className="relative block">
+          <span className="sr-only">Pesquisar equipamento da visita</span>
+          <Search className="w-3.5 h-3.5 text-ink-subtle absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden />
+          <input type="search" value={busca} onChange={(ev) => setBusca(ev.target.value)} placeholder={comLocal ? "Pesquisar local, sala ou TAG" : "Pesquisar sala ou TAG"} data-busca-vinculados
+            className="w-full rounded-lg border border-surface-border bg-white pl-8 pr-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-acento/30 focus:border-acento" />
+        </label>
+      )}
+      {grande && filtrados.length === 0 && <p className="text-xs text-ink-muted" data-vinculados-vazio>Nenhum equipamento encontrado.</p>}
+
       <div className="space-y-1.5">
-        {equipamentos.map((e) => {
+        {filtrados.slice(0, lotes.mostrados).map((e) => {
           const sit = situacaoEquipamento(e);
           const ativos = e.itens.filter((i) => i.ativo);
           const respondidos = ativos.filter((i) => e.respostas[i.id]?.status).length;
@@ -213,6 +237,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
                 )}
                 <span className="flex items-center gap-1"><Camera className="w-3 h-3" /> {e.fotos.length} foto{e.fotos.length === 1 ? "" : "s"}</span>
                 {e.equipamento.tag && <span>TAG {e.equipamento.tag}</span>}
+                {comLocal && e.equipamento.unidade && <span className="text-ink truncate" data-local-vinculado>{e.equipamento.unidade}</span>}
               </div>
               {/* Projetos O-5 (PR C): o equipamento instalado por uma obra mostra a obra e a garantia */}
               {e.equipamento.obra && (
@@ -226,6 +251,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
             </div>
           );
         })}
+        <VerMaisLote {...lotes} />
       </div>
 
       <RemovidosDaAtividade removidos={removidos} podeRecuperar={podeRemover && !bloqueada} onRecuperar={recuperar} />

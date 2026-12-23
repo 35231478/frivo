@@ -1,8 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import { dataAgendadaRecorrencia, ehOcorrencia, intervaloMeses } from "@/lib/recorrencia-helpers";
-import { diaCivilPassou } from "@/lib/fuso";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { periodoDaOs } from "@/lib/pmoc-cronograma";
-import { prazoEfetivo } from "@/lib/os/prazo-execucao";
+import { SELECT_COMECOU } from "@/lib/os/comecou";
+import { osAtrasada } from "@/lib/os/prazo-execucao";
 
 /**
  * Contratos › Relatório de manutenções: um item por contrato ATIVO com manutenção prevista no mês.
@@ -60,7 +61,7 @@ export async function manutencoesDoMes(empresaId: string, ano: number, mes: numb
             { contratoId: { in: ids }, OR: [{ periodoRecorrencia: { in: [periodo, periodoDaOs(periodo)] } }, { previsaoConclusao: { gte: inicioMes, lte: fimMes } }] },
           ],
         },
-        include: { responsavel: { select: { id: true, nome: true } } },
+        include: { responsavel: { select: { id: true, nome: true } }, atividades: { select: SELECT_COMECOU } },
         orderBy: [{ previsaoConclusao: "asc" }, { criadoEm: "asc" }],
       })
     : [];
@@ -92,13 +93,13 @@ export async function manutencoesDoMes(empresaId: string, ano: number, mes: numb
     if (os && os.status !== "CANCELADA") {
       if (os.status === "CONCLUIDA") { statusMes = "CONCLUIDO"; progresso = 100; }
       // atrasada pelo PRAZO de execução (o próprio ou, sem ele, o dia previsto)
-      else if (diaCivilPassou(prazoEfetivo(os), agora)) { statusMes = "ATRASADO"; progresso = 50; }
+      else if (osAtrasada(os, agora)) { statusMes = "ATRASADO"; progresso = 50; }
       else { statusMes = "EM_ANDAMENTO"; progresso = 50; }
     } else if (agendada < agora) { statusMes = "ATRASADO"; progresso = 0; }
     else { statusMes = "PENDENTE"; progresso = 0; }
     const ultima = ultimaPorContrato.get(c.id);
     return {
-      contratoId: c.id, numero: c.numero, cliente: c.cliente.nomeFantasia ?? c.cliente.nome, clienteId: c.cliente.id,
+      contratoId: c.id, numero: c.numero, cliente: nomeExibido(c.cliente), clienteId: c.cliente.id,
       periodicidade: c.periodicidade, valorMensal: c.valorMensal ? Number(c.valorMensal) : null,
       /** De onde vem a manutenção do mês: o plano ligado ou a recorrência antiga (que não gera mais OS) */
       origem: plano ? ("PLANO" as const) : ("RECORRENCIA_ANTIGA" as const),
@@ -108,6 +109,6 @@ export async function manutencoesDoMes(empresaId: string, ano: number, mes: numb
       ultimaManutencao: ultima ? ultima.toISOString() : null,
     };
   });
-  const clientes = [...new Map(doMes.map((c) => [c.cliente.id, { value: c.cliente.id, label: c.cliente.nomeFantasia ?? c.cliente.nome }])).values()];
+  const clientes = [...new Map(doMes.map((c) => [c.cliente.id, { value: c.cliente.id, label: nomeExibido(c.cliente) }])).values()];
   return { itens, clientes };
 }

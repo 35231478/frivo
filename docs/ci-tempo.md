@@ -69,3 +69,11 @@ Medido na rodada 51034462561 do PR 1245 (a segunda, com o cache de `node_modules
 
 - **GitHub Team** (US$ 4 por usuário por mês): sobe o limite de 20 para 60 jobs simultâneos. É o que mais ataca a fila com 11 sessões ao mesmo tempo.
 - **Runners maiores** (cobrados por minuto, mesmo em repositório público). Por exemplo, um Linux de 8 núcleos sai a cerca de US$ 0,03 por minuto; com ~60 min de runner por PR, são cerca de US$ 2 por PR. Os valores são aproximados: confira na página de preços do GitHub Actions antes de decidir.
+
+## Playwright no robô: de 1 a 32 minutos (23/12/2026)
+
+O passo leva 1 minuto quase sempre. Em 82 rodadas de 22 e 23/12, seis passaram de 6 minutos; a pior levou 32.
+
+- **Causa.** Os navegadores baixaram em 10 segundos. O tempo foi nos pacotes do Ubuntu que eles pedem: 140 MB a 80 kB/s no espelho da Azure, com uma parada de 6 minutos.
+- **Mudança** (`.github/actions/playwright`). Navegadores e pacotes ficam em cache, pela versão do Playwright. Cada tentativa tem limite de 5 minutos, e a segunda usa outro espelho e continua de onde a primeira parou.
+- **Quando vale.** O cache é guardado fora dos PRs (no push da master e de madrugada) e serve para todos. Até a primeira rodada da master, só o limite e a nova tentativa atuam.

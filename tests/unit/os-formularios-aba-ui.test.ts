@@ -249,7 +249,7 @@ describe("aba Anexos (igual ao Field)", () => {
     await esperar();
   }
 
-  it("Lista de anexos (n/20), a faixa, a grade com Sem título e a assinatura; a busca; as fotos por equipamento recolhidas", async () => {
+  it("Lista de anexos (n/20), a faixa, a grade com Sem título e a assinatura; a busca; os filtros e o agrupar por equipamento", async () => {
     await montarAnexos();
     expect(txt($("[data-titulo-anexos]"))).toBe("Lista de anexos (4/20)");
     expect(txt($("[data-limite-anexos]"))).toContain("Até 20 anexos por OS");
@@ -258,14 +258,24 @@ describe("aba Anexos (igual ao Field)", () => {
     expect(txt($("[data-cartao-anexo='assinatura']"))).toContain("Assinatura de Carla");
     await digitar($("[data-busca-anexos]"), "laudo");
     expect($$("[data-cartao-anexo]").map((c) => c.getAttribute("data-cartao-anexo"))).toEqual(["documento"]);
-    expect($("[data-recolhido='anexos-por-equipamento']")).not.toBeNull();
-    expect($("[data-secao-fotos]")?.closest("[hidden]")).not.toBeNull();
+    await digitar($("[data-busca-anexos]"), "");
+    // Uma lista só: cada foto num lugar, com a legenda, "No relatório" e excluir no próprio cartão
+    expect(new Set($$("[data-foto]").map((f) => f.getAttribute("data-foto"))).size).toBe($$("[data-foto]").length);
+    expect($$("[data-filtro-anexo]").map(txt)).toEqual(["Todos (4)", "Fotos (2)", "Documentos (2)"]);
+    await clicar($("[data-filtro-anexo='documentos']"));
+    expect($$("[data-cartao-anexo]").map((c) => c.getAttribute("data-cartao-anexo"))).toEqual(["documento", "assinatura"]);
+    expect($("[data-agrupar-anexos]")).toBeNull();
+    await clicar($("[data-filtro-anexo='todos']"));
+    await clicar($("[data-agrupar-anexos]"));
+    expect($$("[data-secao-fotos]").length).toBeGreaterThan(0);
+    expect($$("[data-foto]")).toHaveLength(2);
+    expect($$("[data-cartao-anexo='documento']")).toHaveLength(1);
   });
 
-  it("Adicionar anexo: foto do serviço (com o equipamento e a legenda) ou documento", async () => {
+  it("Adicionar anexo: foto do serviço (com o equipamento e a legenda), documento ou vídeo", async () => {
     await montarAnexos();
     await clicar($("[data-adicionar-anexo]"));
-    expect($$("[data-menu-adicionar-anexo] [role='menuitem']").map(txt)).toEqual(["Foto do serviço", "Documento (PDF, DOC, XLS)"]);
+    expect($$("[data-menu-adicionar-anexo] [role='menuitem']").map(txt)).toEqual(["Foto do serviço", "Documento (PDF, DOC, XLS)", "Vídeo"]);
     await clicar($("[data-menu-adicionar-anexo] [data-adicionar-foto]"));
     expect(document.body.textContent).toContain("Adicionar foto do serviço");
   });

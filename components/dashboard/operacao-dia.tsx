@@ -35,7 +35,7 @@ function LinhaAtividade({ a }: { a: AtividadePainel }) {
           <span className="block text-xs text-ink-muted sm:truncate">{a.cliente} · <span className="tabular-nums">{a.numero}</span></span>
         </span>
         {/* O selo da situação, com a bolinha na mesma cor da barra e da contagem (como no Início do Field) */}
-        <span className="self-start shrink-0 inline-flex items-center gap-1.5 rounded-full bg-surface-alt px-2 py-0.5 text-[11px] font-medium text-ink max-sm:hidden"
+        <span className="self-start shrink-0 inline-flex items-center gap-1.5 rounded-full bg-surface-alt px-2 py-0.5 text-[11px] font-medium text-ink"
           data-situacao={situacao}>
           <span aria-hidden className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: COR_SITUACAO[situacao].borda }} />
           {ROTULO_SITUACAO[situacao]}

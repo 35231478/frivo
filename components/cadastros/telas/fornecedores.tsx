@@ -6,6 +6,7 @@ import { ExcluirSemUso } from "@/components/cadastros/excluir-sem-uso";
 import { formatarCpfCnpj, formatarTelefone } from "@/lib/utils";
 import { plural } from "@/lib/texto/plural";
 import { AnexosFornecedor } from "@/components/cadastros/anexos-fornecedor";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 /** Com DDD (10 ou 11 números, DDD não começa com 0) sai "(62) 98888-7777"; outro (0800, +55…) fica como foi digitado */
 const telefone = (v: string) => (/^[1-9]\d{9,10}$/.test(v.replace(/\D/g, "")) ? formatarTelefone(v) : v);
@@ -27,7 +28,7 @@ export function FornecedoresTela() {
           return (
             <span className="flex items-center gap-2 min-w-0">
               <span className="truncate font-medium text-ink">{f.nome}</span>
-              <Link href={`/clientes/${f.cliente.id}`} onClick={(e) => e.stopPropagation()} title={`Também cliente: ${f.cliente.nomeFantasia ?? f.cliente.nome}`}
+              <Link href={`/clientes/${f.cliente.id}`} onClick={(e) => e.stopPropagation()} title={`Também cliente: ${nomeExibido(f.cliente)}`}
                 className="shrink-0 text-[10px] font-bold bg-primary-50 text-primary-700 px-2 py-0.5 rounded-full hover:underline" data-tambem-cliente={f.cliente.id}>
                 Também cliente
               </Link>

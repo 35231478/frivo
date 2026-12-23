@@ -14,6 +14,7 @@ import { chaveDiaBR } from "@/lib/fuso";
 import { empresasComModulo } from "@/lib/modulos/servidor";
 import { devolverMarca, reservarMarca, soAtivas } from "@/lib/rotinas/servidor";
 import { pode, permissoesDoUsuario } from "@/lib/permissoes";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { whereListaPagar, whereListaReceber } from "@/lib/listas/filtros";
 import { lerPeriodo } from "@/lib/periodo";
 import { filtrosPainel, linksPainel } from "@/lib/financeiro/painel-links";
@@ -86,7 +87,7 @@ export async function enviarResumosFinanceiros(agora = new Date()) {
         const ve = { pagar: pode(p, "financeiro", "visualizar", u.role), receber: pode(p, "financeiro", "contasReceber", u.role) };
         const corpo = corpoResumoDoDia(r, ve, baseUrl(), agora);
         if (!corpo) continue;
-        const html = montarEmailHtml({ empresa: { ...empresa, nome: empresa.nomeFantasia ?? empresa.nome }, corpoHtml: corpo, botaoLabel: "Abrir o financeiro", botaoUrl: `${baseUrl()}/financeiro` });
+        const html = montarEmailHtml({ empresa: { ...empresa, nome: nomeExibido(empresa) }, corpoHtml: corpo, botaoLabel: "Abrir o financeiro", botaoUrl: `${baseUrl()}/financeiro` });
         const marca = `${dia}:${u.id}`;
         if (!(await reservarMarca("resumo-financeiro", empresaId, marca))) continue;
         const res = await enviarEmailAoUsuario(empresaId, { id: u.id, email: u.email.trim() }, "RESUMO_FINANCEIRO", "Resumo financeiro do dia", html).catch(() => ({ ok: false }));
@@ -115,7 +116,7 @@ export async function avisarNotaRejeitada(notaId: string) {
   if (!empresa) return { ok: false as const, motivo: "sem-empresa" };
   const corpo = `<p>A prefeitura rejeitou a NFS-e de <strong>${escaparHtml(nota.tomadorNome)}</strong> (${escaparHtml(formatarMoeda(Number(nota.valorServicos)))}).</p>`
     + `<p><strong>Motivo:</strong> ${escaparHtml(nota.motivo ?? "não informado")}</p><p>Corrija e emita de novo.</p>`;
-  const html = montarEmailHtml({ empresa: { ...empresa, nome: empresa.nomeFantasia ?? empresa.nome }, corpoHtml: corpo, botaoLabel: "Abrir as notas com falha", botaoUrl: `${baseUrl()}/financeiro/notas-fiscais?situacao=falha` });
+  const html = montarEmailHtml({ empresa: { ...empresa, nome: nomeExibido(empresa) }, corpoHtml: corpo, botaoLabel: "Abrir as notas com falha", botaoUrl: `${baseUrl()}/financeiro/notas-fiscais?situacao=falha` });
   const r = await enviarEmailAoUsuario(nota.empresaId, { id: u.id, email: u.email.trim() }, "NFSE_REJEITADA", `NFS-e rejeitada: ${nota.tomadorNome}`, html);
   return r.ok ? { ok: true as const } : { ok: false as const, motivo: "desligado" in r && r.desligado ? "desligado" : "envio" };
 }

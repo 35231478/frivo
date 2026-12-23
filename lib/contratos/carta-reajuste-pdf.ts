@@ -9,6 +9,7 @@ import { enderecoEmLinha, type EnderecoPartes } from "@/lib/orcamentos/proposta"
 import { textoCompetencia, textoPercentual, type Competencia } from "@/lib/contratos/reajuste";
 import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
 import { formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda, formatarTelefone } from "@/lib/utils";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 export type CartaReajuste = {
   numero: string; cliente: string; documento: string | null; endereco: string | null;
@@ -58,7 +59,7 @@ function carta(d: Desenho, e: EmpresaDaCarta, c: CartaReajuste, agora: Date) {
   const contato = [e.telefone || e.celular ? formatarTelefone((e.telefone || e.celular)!) : null, e.email].filter(Boolean).join(" ou ");
   if (contato) d.paragrafo(`Dúvidas: ${contato}.`, { tamanho: 10.5, depois: 6 });
   d.paragrafo("Atenciosamente,", { tamanho: 10.5, depois: 10 });
-  const empresa = e.nomeFantasia ?? e.nome;
+  const empresa = nomeExibido(e);
   d.paragrafo(empresa, { tamanho: 10.5, fonte: d.negrito });
   d.paragrafo([e.cnpj ? `CNPJ ${formatarCpfCnpj(e.cnpj)}` : null, enderecoEmLinha(e)].filter(Boolean).join(" · "), { tamanho: 8.5, cor: C.apoio, depois: 18 });
   if (!c.pedeAceite) return;
@@ -80,7 +81,7 @@ export async function cartasDeReajustePdf(empresa: EmpresaDaCarta, cartas: reado
   const [normal, negrito] = [await pdf.embedFont(StandardFonts.Helvetica), await pdf.embedFont(StandardFonts.HelveticaBold)];
   const titulo = cartas.length === 1 ? `Reajuste do contrato ${cartas[0].numero}` : "Reajuste de contratos";
   pdf.setTitle(titulo);
-  const d = new Desenho(pdf, normal, negrito, { empresa: empresa.nomeFantasia ?? empresa.nome, titulo: "Carta de reajuste", geradoEm: formatarDataHora(agora) });
+  const d = new Desenho(pdf, normal, negrito, { empresa: nomeExibido(empresa), titulo: "Carta de reajuste", geradoEm: formatarDataHora(agora) });
   for (const c of cartas) carta(d, empresa, c, agora);
   d.rodapes(d.paginas.length);
   return pdf.save();

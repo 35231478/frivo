@@ -92,13 +92,14 @@ jobs:
         run: npm run build
       - name: O build está aqui
         run: test -f .next/BUILD_ID && echo "build $(cat .next/BUILD_ID)"
+      # o WebKit (motor do Safari) é da suíte do celular de verdade: app do técnico e portal; poppler-utils (pdftotext e
+      # pdfimages): a suíte de PDFs lê o texto e as imagens de cada página. Duas tentativas de até 5 min cada
       - name: Playwright (Chromium e WebKit)
-        run: |
-          npm i --no-save playwright@1.63.0
-          # o WebKit (motor do Safari) é da suíte do celular de verdade: app do técnico e portal
-          npx playwright install --with-deps chromium webkit
-          # pdftotext e pdfimages: a suíte de PDFs lê o texto e as imagens de cada página
-          sudo apt-get install -y --no-install-recommends poppler-utils
+        timeout-minutes: 12
+        uses: ./.github/actions/playwright
+        with:
+          navegadores: chromium webkit
+          pacotes: poppler-utils
       - name: Robô (${{ env.MODO }})
         timeout-minutes: ${{ env.MODO == 'rapido' && 8 || 200 }}
         run: node tests/robo/varredura.mjs --modo "$MODO"
@@ -200,9 +201,8 @@ jobs:
             next-${{ runner.os }}-
       - run: npm run build
       - name: Playwright (Chromium)
-        run: |
-          npm i --no-save playwright@1.63.0
-          npx playwright install --with-deps chromium
+        timeout-minutes: 12
+        uses: ./.github/actions/playwright
       - name: Robô (cenário ${{ matrix.cenario }})
         timeout-minutes: 200
         run: node tests/robo/varredura.mjs --modo completo --cenario "${{ matrix.cenario }}" --prazo 180

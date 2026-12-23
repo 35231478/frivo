@@ -127,7 +127,8 @@ Um relatório só para as duas listas (antes eram dois PDFs), em `lib/financeiro
 | Visão de caixa | Abre a Visão de caixa do ano de hoje; os filtros, as análises, as seções e o Exportar (`visao-de-caixa-<ano>.csv`) são os da DRE | ✅ |
 | Análise por categorias | Abre a análise do mês de hoje | ✅ |
 | Análise de inadimplentes | Abre a análise das vencidas de hoje | ✅ |
-| Inadimplentes › faixa de atraso (card) | Mostra só as contas da faixa (o total vira "Total do filtro"); de novo, tira o filtro | ✅ |
+| Financeiro › Inadimplentes (menu) | Abre a tela, como no Conta Azul (23/12) | ✅ |
+| Inadimplentes › Dias de atraso (filtro) | Mostra só as contas da faixa (o total vira "Total do filtro"); "Qualquer atraso" tira o filtro | ✅ |
 | Inadimplentes › Pesquisar | Filtra pelo cliente, número ou descrição da conta (sem acento) | ✅ |
 | Inadimplentes › Limpar filtro | Tira a faixa e a busca | ✅ |
 | Inadimplentes › seta do cliente / Recolher tudo | Os clientes já vêm abertos (a conta mais antiga primeiro); a seta fecha um, Recolher tudo fecha todos e Expandir tudo reabre | ✅ |

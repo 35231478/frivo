@@ -7,6 +7,7 @@ import { AREA_CAIXA_MARCAR, CAIXA_MARCAR } from "@/lib/listas/alvo-toque";
 import { ENTIDADE, MAX_SELECAO, podeAcao, podeExportar, type AcaoItem, type Entidade } from "@/lib/acoes-massa/acoes";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { SelecionadosProvider } from "@/components/listagem/selecao-linhas";
+import { MenuSelecao } from "@/components/listagem/menu-selecao";
 
 /** O perfil tem alguma ação em massa nesta lista? (sem nenhuma, a lista nem mostra os checkboxes) */
 export function useAcoesMassaDisponiveis(entidade: Entidade) {
@@ -145,6 +146,20 @@ export function CheckboxLinha({ id, rotulo, className }: { id: string; rotulo?: 
         onClick={(e) => e.stopPropagation()}
       />
     </label>
+  );
+}
+
+/** A caixa do cabeçalho com a setinha das opções, como no Field: esta página, todas do filtro (até o limite) e limpar */
+export function CheckboxPaginaComMenu() {
+  const { selecionados, idsPagina, total, alternarPagina, selecionarFiltro, limpar, carregandoFiltro } = useSelecaoMassa();
+  if (idsPagina.length === 0) return null;
+  const n = (v: number) => v.toLocaleString("pt-BR");
+  return (
+    <MenuSelecao caixa={<CheckboxPagina />} opcoes={[
+      { id: "pagina", rotulo: `Selecionar esta página (${n(idsPagina.length)})`, onClick: () => alternarPagina(true) },
+      { id: "todas", rotulo: total > MAX_SELECAO ? `Selecionar as primeiras ${n(MAX_SELECAO)} de ${n(total)}` : `Selecionar todas (${n(total)})`, onClick: () => void selecionarFiltro(), desligada: carregandoFiltro },
+      { id: "limpar", rotulo: "Limpar seleção", onClick: limpar, desligada: selecionados.size === 0 },
+    ]} />
   );
 }
 

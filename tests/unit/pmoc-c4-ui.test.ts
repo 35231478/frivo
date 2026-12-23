@@ -113,6 +113,24 @@ describe("C4: o relatório do mês no 'Enviar ao cliente'", () => {
     expect(pedidos.filter((p) => p.metodo === "POST").map((p) => p.corpo)).toEqual([{ canal: "LINK" }]); // como antes do C4
   });
 
+  it("D-29: o mês alterado depois da aprovação aparece no topo do plano e o RT aprova de novo em um clique", async () => {
+    const mudancas = Array.from({ length: 7 }, (_, i) => `OS-${i}, Split: Atrasada → Realizada`);
+    const A = { mes: "2027-02", texto: "Aprovado no sistema por Eng. Paula em 05/03/2027 às 12:00.", aprovadoEm: AGORA.toISOString(), alterado: { titulo: "Alterado depois da aprovação em 12/03.", mudancas } };
+    respostas["GET /api/pmocs/p1/aprovacao"] = { status: 200, corpo: { souRt: false, aprovaveis: ["2027-02"], aprovacoes: [A] } };
+    respostas["POST /api/pmocs/p1/aprovacao"] = { status: 200, corpo: { ...A, alterado: null } };
+    const { MesesAlterados } = await import("@/components/pmoc/pmoc-envio");
+    await montar(createElement(MesesAlterados, { pmocId: "p1" }));
+    expect(texto($("[data-mes-alterado='2027-02']"))).toContain("Fevereiro de 2027: alterado depois da aprovação em 12/03.");
+    expect(document.querySelectorAll("[data-o-que-mudou] li")).toHaveLength(6);
+    expect(texto($("[data-o-que-mudou]"))).toContain("E mais 2 alterações.");
+    expect($("[data-aprovar-de-novo]")).toBeNull(); // quem não é o RT só vê
+    respostas["GET /api/pmocs/p1/aprovacao"] = { status: 200, corpo: { souRt: true, aprovaveis: ["2027-02"], aprovacoes: [A] } };
+    await montar(createElement(MesesAlterados, { pmocId: "p1", key: "rt" }));
+    respostas["GET /api/pmocs/p1/aprovacao"] = { status: 200, corpo: { souRt: true, aprovaveis: ["2027-02"], aprovacoes: [{ ...A, alterado: null }] } };
+    await clicar($("[data-aprovar-de-novo='2027-02']"));
+    expect(pedidos.filter((p) => p.metodo === "POST" && p.url.endsWith("/aprovacao")).map((p) => p.corpo)).toEqual([{ mes: "2027-02" }]);
+    expect($("[data-meses-alterados]")).toBeNull();
+  });
   it("D-28: o RT aprova o mês encerrado e desfaz; quem não é o RT só vê; o mês aberto não aprova", async () => {
     const APROV = { mes: "2027-02", texto: "Aprovado no sistema por Eng. Paula · CREA-GO 1 em 15/03/2027 às 12:00.", aprovadoEm: AGORA.toISOString() };
     respostas["GET /api/pmocs/p1/aprovacao"] = { status: 200, corpo: { souRt: true, aprovaveis: ["2027-02", "2027-01", "2026-12", "2026-11"], aprovacoes: [] } };

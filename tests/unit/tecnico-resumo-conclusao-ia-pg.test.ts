@@ -23,12 +23,12 @@ const ia = vi.hoisted(() => ({ pedidos: [] as { instrucoes: string; texto: strin
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
 // A chamada à Anthropic é a do resumo da OS (lib/ia/texto); aqui ela devolve um texto fixo e guarda o que recebeu
-vi.mock("@/lib/ia/texto", async () => {
-  const { ErroIA } = await import("@/lib/ia/assistente");
+vi.mock("@/lib/ia/texto", () => {
   return {
     pedirTextoIA: vi.fn(async (o: { instrucoes: string; texto: string }) => {
       ia.pedidos.push({ instrucoes: o.instrucoes, texto: o.texto });
-      if (ia.resposta instanceof Error) throw new ErroIA(ia.resposta.message, 502);
+      // Importado na hora: assistente.ts usa lib/ia/texto, e buscar um dentro do outro travava os dois
+      if (ia.resposta instanceof Error) throw new (await import("@/lib/ia/assistente")).ErroIA(ia.resposta.message, 502);
       return { resposta: ia.resposta, ferramentas: [], uso: { entrada: 900, saida: 60, cacheLeitura: 0, cacheEscrita: 0 }, modelo: "claude-opus-5-5", custoUsd: 0.0048 };
     }),
   };

@@ -5,14 +5,18 @@ import { ArrowLeft } from "lucide-react";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { CabecalhoDocumento, RodapeDocumento } from "@/components/documento/timbre-empresa";
+import { CorpoTabela, Dado, DOC, EstiloFolha, LinhaAssinatura, LinhaTotal, ValorTotal } from "@/components/documento/estilo-documento";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { BotaoImprimir } from "@/components/compras/botao-imprimir";
-import { formatarCpfCnpj, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
+import { valorSemMoeda } from "@/lib/planilha";
+import { cn, formatarCpfCnpj, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { rotuloDocumento } from "@/lib/documento";
 import { valoresDoRecibo } from "@/lib/financeiro/recibo";
 import { descricaoSemPagador, hrefContaReceber, origemComLink, valorPorExtenso } from "@/lib/financeiro/conta-receber-gestao";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { auth } from "@/lib/auth";
 import { metadataImpressaoRecibo } from "@/lib/impressao/titulo-arquivo-server";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 export const dynamic = "force-dynamic";
 /** O título é o nome do arquivo ao salvar em PDF */
@@ -63,65 +67,79 @@ export default async function ReciboPage({ params }: { params: Promise<{ id: str
   const pago = valoresDoRecibo(conta);
   const valor = pago.total;
   const origem = origemComLink({ ...conta, medicaoNumero: conta.medicao?.numero, medicaoAvulsa: conta.medicao?.avulsa, orcamentoCodigo: conta.orcamento?.codigo, contratoNumero: conta.contrato?.numero, projetoNumero: conta.projeto?.numero, projetoMedicaoNumero: conta.projetoMedicao?.numero ?? null });
-  const pagador = conta.cliente.nomeFantasia ?? conta.cliente.nome;
-  const doc = conta.clienteCnpj ?? conta.cliente.cpfCnpj;
+  const pagador = conta.cliente ? nomeDoCliente(conta.cliente) : null;
+  const doc = conta.clienteCnpj ?? conta.cliente?.cpfCnpj;
   const recebidoEm = conta.dataRecebimento ?? conta.atualizadoEm;
   const cidade = empresa.cidade ? `${empresa.cidade}${empresa.estado ? `/${empresa.estado}` : ""}, ` : "";
 
+  // DOC-61: quem assina o recibo é a razão social. Sai na mesma folha do último recebimento, nunca sozinha na última
+  const assinatura = (
+    <div className={cn("mt-5 print:mt-4 space-y-3", DOC.texto)}>
+      <p>Para clareza, firmamos o presente recibo.</p>
+      <p>{cidade}{formatarData(recebidoEm, "dd 'de' MMMM 'de' yyyy")}.</p>
+      <LinhaAssinatura nome={empresa.nome} documento={empresa.cnpj} data-recibo-assinatura="" />
+    </div>
+  );
+
   return (
     <>
-      <style>{`
-        @page { size: A4; margin: 1.5cm; }
-        @media print { html, body { background: white !important; } .print-hide { display: none !important; } }
-      `}</style>
+      <EstiloFolha />
       <div className="min-h-screen bg-surface-page py-4 sm:py-6 print:min-h-0 print:bg-white print:py-0">
         <div className="print-hide max-w-3xl mx-auto mb-3 px-3 sm:px-0">{voltar}</div>
         <div className="max-w-3xl mx-auto bg-white p-4 sm:p-6 md:p-10 sm:rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" data-recibo={conta.numero}>
           {/* DOC-61/09: o cabeçalho único dos documentos (título em caixa alta, número com o rótulo e a data de emissão) */}
           <CabecalhoDocumento empresa={empresa} rotulo="Recibo" numero={conta.numero} titulo="Recibo" />
-          <div className="py-8 space-y-6 text-ink">
-            <p className="text-right text-2xl font-bold" data-recibo-valor>{formatarMoeda(valor)}</p>
-            <p className="text-base leading-relaxed" data-recibo-texto>
-              Recebemos de <strong>{pagador}</strong>{doc ? <>, <span className="whitespace-nowrap">{rotuloDocumento(doc)} {formatarCpfCnpj(doc)}</span>,</> : ","} a importância de{" "}
+          <div className="py-6 print:py-4 space-y-5 print:space-y-4 text-ink">
+            <div className="ml-auto w-full sm:w-80 space-y-1">
+              {pago.linhas.length > 0 && (
+                <div data-recibo-composicao>
+                  {pago.linhas.map((l) => (
+                    <LinhaTotal key={l.rotulo} rotulo={l.rotulo} desconto={l.valor < 0} valor={`${l.valor < 0 ? "− " : ""}${formatarMoeda(Math.abs(l.valor))}`} />
+                  ))}
+                </div>
+              )}
+              <ValorTotal rotulo="Valor recebido" valor={formatarMoeda(valor)} atributos={{ "data-recibo-valor": "" }} />
+            </div>
+            <p className="text-base print:text-sm leading-relaxed whitespace-pre-line [overflow-wrap:anywhere] [orphans:3] [widows:3]" data-recibo-texto>
+              Recebemos{pagador && <> de <strong>{pagador}</strong></>}{!pagador ? "" : doc ? <>, <span className="whitespace-nowrap">{rotuloDocumento(doc)} {formatarCpfCnpj(doc)}</span>,</> : ","} a importância de{" "}
               {/* DOC-62: "referente a: {descrição}", sem repetir o pagador no fim da descrição */}
-              <strong>{formatarMoeda(valor)}</strong> ({valorPorExtenso(valor)}), referente a: {descricaoSemPagador(conta.descricao, [pagador, conta.cliente.nome])}
+              <strong>{formatarMoeda(valor)}</strong> ({valorPorExtenso(valor)}), referente a: {descricaoSemPagador(conta.descricao, [pagador ?? "", conta.cliente?.nome ?? ""].filter(Boolean))}
               {origem ? ` (${origem.rotulo})` : ""}.
             </p>
-            {pago.linhas.length > 0 && (
-              <dl className="ml-auto w-full sm:w-80 text-sm space-y-1" data-recibo-composicao>
-                {pago.linhas.map((l) => (
-                  <div key={l.rotulo} className="flex justify-between gap-3"><dt className="text-ink-muted">{l.rotulo}</dt><dd className="tabular-nums">{l.valor < 0 ? "− " : ""}{formatarMoeda(Math.abs(l.valor))}</dd></div>
-                ))}
-                <div className="flex justify-between gap-3 border-t border-surface-border pt-1 font-semibold"><dt>Total recebido</dt><dd className="tabular-nums">{formatarMoeda(valor)}</dd></div>
-              </dl>
-            )}
             {pago.pagamentos.length > 1 ? (
-              <table className="w-full text-sm" data-recibo-pagamentos>
-                <thead><tr className="border-b border-surface-border text-left text-ink-muted"><th className="py-1.5 font-medium">Data do recebimento</th><th className="py-1.5 font-medium">Forma de pagamento</th><th className="py-1.5 font-medium text-right">Valor</th></tr></thead>
-                <tbody>
-                  {pago.pagamentos.map((p, i) => (
-                    <tr key={i} className="border-b border-surface-border break-inside-avoid"><td className="py-1.5">{formatarData(p.data)}</td><td className="py-1.5">{p.forma ? LABELS_FORMA_PAGAMENTO[p.forma] ?? p.forma : "Não informada"}</td><td className="py-1.5 text-right tabular-nums">{formatarMoeda(p.valor)}</td></tr>
-                  ))}
-                </tbody>
-              </table>
+              <section>
+                <h2 className={DOC.titulo}>Recebimentos</h2>
+                <table className={DOC.tabela} data-recibo-pagamentos>
+                  <thead className="[display:table-header-group]">
+                    <tr className={DOC.cabecalho}>
+                      <th scope="col" className={cn(DOC.th, "text-left")}>Data do recebimento</th>
+                      <th scope="col" className={cn(DOC.th, "text-left")}>Forma de pagamento</th>
+                      <th scope="col" className={cn(DOC.th, "text-right")}>Valor (R$)</th>
+                    </tr>
+                  </thead>
+                  <CorpoTabela colunas={3} fecho={<><div className="ml-auto w-full sm:w-80 py-1.5"><LinhaTotal rotulo="Total recebido" valor={formatarMoeda(valor)} forte /></div>{assinatura}</>}
+                    linhas={pago.pagamentos.map((p, i) => (
+                      <tr key={i} className={cn(DOC.linha, DOC.zebra(i), "break-inside-avoid")}>
+                        <td className={cn(DOC.td, "tabular-nums")}>{formatarData(p.data)}</td>
+                        <td className={DOC.td}>{p.forma ? LABELS_FORMA_PAGAMENTO[p.forma] ?? p.forma : "Não informada"}</td>
+                        <td className={cn(DOC.td, DOC.numero)}>{valorSemMoeda(p.valor)}</td>
+                      </tr>
+                    ))} />
+                </table>
+              </section>
             ) : (
-            /* DOC-60: sem a conta bancária (o nome é interno: "Conta principal") */
-            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-              <div><dt className="text-ink-muted">Data do recebimento</dt><dd className="font-medium">{formatarData(recebidoEm)}</dd></div>
-              <div><dt className="text-ink-muted">Forma de pagamento</dt><dd className="font-medium">{conta.formaPagamento ? LABELS_FORMA_PAGAMENTO[conta.formaPagamento] : "Não informada"}</dd></div>
-            </dl>
+              /* DOC-60: sem a conta bancária (o nome é interno: "Conta principal") */
+              <div className="break-inside-avoid">
+              <dl className={cn("grid grid-cols-2 gap-3", DOC.texto)}>
+                <Dado rotulo="Data do recebimento">{formatarData(recebidoEm)}</Dado>
+                <Dado rotulo="Forma de pagamento">{conta.formaPagamento ? LABELS_FORMA_PAGAMENTO[conta.formaPagamento] : "Não informada"}</Dado>
+              </dl>
+              {assinatura}
+              </div>
             )}
-            <p className="text-sm">Para clareza, firmamos o presente recibo.</p>
-            <p className="text-sm">{cidade}{formatarData(recebidoEm, "dd 'de' MMMM 'de' yyyy")}.</p>
-            {/* DOC-61: quem assina o recibo é a razão social */}
-            <div className="pt-12 flex flex-col items-center text-sm break-inside-avoid" data-recibo-assinatura>
-              <div className="w-72 max-w-full border-t border-ink" />
-              <p className="font-semibold mt-1">{empresa.nome}</p>
-              <p className="text-ink-muted">CNPJ {formatarCpfCnpj(empresa.cnpj)}</p>
-            </div>
           </div>
           {/* DOC-61/09: o rodapé único dos documentos */}
-          <div data-recibo-rodape><RodapeDocumento empresa={empresa}>Recibo Nº {conta.numero}</RodapeDocumento></div>
+          <div data-recibo-rodape><RodapeDocumento empresa={empresa} documento={`Recibo Nº ${conta.numero}`} /></div>
         </div>
         <BotaoImprimir />
       </div>

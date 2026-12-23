@@ -129,7 +129,7 @@ describe("Perda (dentro de Editar) e Estorno (⋮)", () => {
 
   it("em perda: Editar mostra 'Reverter perda' (apagado sem permissão); o ⋮ não tem mais perda nem reverter", async () => {
     await menu({ status: "PERDA", valorRecebido: 400, valorPerda: 600, whatsapp: "11999990000", email: "a@b.com" });
-    expect(ids()).toEqual(["cancelar", "editar", "detalhes", "excluir", "clonar", "estornar", "recibo", "emitir-nfe"]); // PR 6: a ordem do Conta Azul, depois os extras
+    expect(ids()).toEqual(["cancelar", "editar", "detalhes", "clonar-lancamento", "excluir", "estornar", "recibo", "emitir-nfe"]); // PR 6: a ordem do Conta Azul, depois os extras
     await clicar(itemMenu("editar"));
     expect(txt($("[data-perda-edicao]"))).toMatch(/Conta em perda · R\$\s?600,00/);
     expect($<HTMLButtonElement>("[data-reverter-perda-edicao]")!.disabled).toBe(false);

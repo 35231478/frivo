@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { BarraCartoes } from "@/components/listagem/barra-cartoes";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AlternarVisao, CampoBusca, sugerirPorUrl, Paginacao, SelectFiltro, type Opcao } from "@/components/listagem/listagem-ui";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
@@ -149,6 +150,8 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
             {/* Celular: lista compacta (sempre) */}
             <div className="md:hidden bg-white border border-surface-border rounded-card overflow-hidden">
               <BarraDaLista esquerda={contadoresUi} />
+              <BarraCartoes colunas={[...(massa ? [{ id: "sel", titulo: "Selecionar a página", cabecalho: <CheckboxPagina /> }] : []), ...COLUNAS]}
+                ordenacao={{ ativa: f.ordem, dir: f.dir, onOrdenar: (k) => ordenar(k as OrdemVeiculos) }} />
               <div className="divide-y divide-surface-border" data-visao="mobile">
                 {itens.map((v) => (
                   <div key={v.id} className="flex items-stretch">

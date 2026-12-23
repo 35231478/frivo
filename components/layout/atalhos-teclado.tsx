@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/modal";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
-import { ATALHOS_NOVO, ESPERA_ATALHO_MS, focoEmCampoDeTexto, itensNovoPermitidos, lerTecla, TECLA_NOVO } from "@/lib/atalhos/novo";
+import { ATALHOS_NOVO, ESPERA_ATALHO_MS, itensNovoPermitidos, lerTecla, TECLA_NOVO, teclaDaTela } from "@/lib/atalhos/novo";
 
 const Tecla = ({ children }: { children: React.ReactNode }) => (
   <kbd className="inline-flex items-center justify-center min-w-6 h-6 px-1.5 text-xs font-semibold text-ink bg-surface-alt border border-surface-border rounded">{children}</kbd>
@@ -27,9 +27,8 @@ export function AtalhosTeclado() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     function aoTeclar(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.repeat || focoEmCampoDeTexto(document.activeElement as HTMLElement | null)) return;
-      // Com uma janela aberta (modal, gaveta, confirmação) a tecla é dela
-      if (document.querySelector('[aria-modal="true"]')) return;
+      // Num campo de texto ou com uma janela aberta (modal, gaveta, confirmação), a tecla é deles
+      if (teclaDaTela(e, document)) return;
       const r = lerTecla(e, esperando.current, Date.now(), permitidos);
       esperando.current = r.esperando;
       clearTimeout(timer);

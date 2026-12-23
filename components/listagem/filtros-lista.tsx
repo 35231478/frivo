@@ -17,15 +17,17 @@ type Navegar = (m: Record<string, string | null>) => void;
  *   e "Limpar filtros". A linha só existe quando há filtro aplicado.
  * Os filtros continuam na URL (os mesmos parâmetros de antes: links antigos e filtros lembrados valem).
  */
-export function BotaoFiltros({ tela, filtros, navegar, paramsExtras = [] }: {
+export function BotaoFiltros({ tela, filtros, navegar, paramsExtras = [], rotulo = "Filtros" }: {
   /** A lista (a chave dos favoritos) */
   tela: string;
   filtros: FiltroDef[];
   navegar: Navegar;
   /** Outros parâmetros que "Limpar filtros" do painel também tira (atalhos dos contadores, por exemplo) */
   paramsExtras?: string[];
+  /** "Mais filtros" nas telas em que a faixa de situação já filtra (o nome do Conta Azul) */
+  rotulo?: string;
 }) {
-  return <GavetaFiltros tela={tela} filtros={filtros} navegar={navegar} paramsExtras={paramsExtras} rotulo="Filtros" />;
+  return <GavetaFiltros tela={tela} filtros={filtros} navegar={navegar} paramsExtras={paramsExtras} rotulo={rotulo} />;
 }
 
 /** Uma etiqueta fora das FiltroDef (ex.: o atalho de um contador que não tem par no painel) */
