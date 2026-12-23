@@ -50,7 +50,7 @@ export interface PedidoAcaoMassa { acao: AcaoItem; ids: string[] }
 export interface ItemLote { id: string; rotulo: string; icone: React.ComponentType<{ className?: string }>; aoEscolher: (ids: string[], limpar: () => void) => void }
 
 /** `aoConcluir`: listas carregadas no cliente recarregam por aqui (padrão: router.refresh()). */
-export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFechado, lugar = "flutuante", esconder, antes }: {
+export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFechado, lugar = "flutuante", esconder, antes, fixa, itensLote = [] }: {
   aoConcluir?: () => void;
   /**
    * Onde a barra fica. "flutuante": embaixo da tela, só com seleção (o padrão). "tabela": no topo da tabela, sempre à
@@ -62,8 +62,6 @@ export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFec
   esconder?: readonly AcaoItem[];
   /** Uma ação própria da lista que vem ANTES das outras (ex.: "Atualizar contratos") */
   antes?: React.ReactNode;
-export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFechado, fixa, itensLote = [] }: {
-  aoConcluir?: () => void;
   /**
    * Como no Conta Azul: a barra fica na página, acima da tabela, sempre à vista ("0 registros selecionados"), com um botão
    * Ações em lote no lugar dos botões soltos. As ações próprias da lista entram no menu por `itensLote`.

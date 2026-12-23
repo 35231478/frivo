@@ -102,8 +102,8 @@ export interface CadastroPadraoProps {
   menuLinha?: (item: Item, fechar: () => void) => { antes?: ReactNode; depois?: ReactNode };
   /** As ações próprias da lista no menu Ações em lote da barra fixa */
   itensLote?: ItemLote[];
-  /** Mais botões de criar ao lado do Novo (ex.: Novo kit de produtos), com o que o formulário já traz preenchido */
-  outrosNovos?: { id: string; rotulo: string; /** No celular, ao lado do Novo */ curto?: string; valores: Record<string, string> }[];
+  /** Outros jeitos de criar, na setinha do Novo (ex.: Novo kit de produtos), com o que o formulário já traz preenchido */
+  outrosNovos?: { id: string; rotulo: string; icone: AcaoLista["icone"]; valores: Record<string, string> }[];
   /** O que o formulário de um novo registro já traz, além dos campos (ex.: ao clonar um kit, os itens dele) */
   valoresDoNovo?: (origem: Item) => Record<string, string>;
   /** Seção ou campo que não vale para o que está sendo preenchido (ex.: Estoque, num kit) */
@@ -507,10 +507,11 @@ function Conteudo({ entidade, Editor, Detalhe, celula, acoesLinha, ajuda, aviso,
             // Baixar e Importar planilha ficam no Mais ações (o topo cabe numa linha, como nas listas do operacional)
             planilhas={podeCad("criar") && ehEntidadeImportacao(entidade) ? { entidade, onConcluido: () => void carregar() } : undefined}
             novo={podeCad("criar") && (
-              <>
-                {outrosNovos?.map((o) => <BotaoNovo key={o.id} rotulo={o.rotulo} curto={filtroFixo ? undefined : o.curto} onClick={() => abrirNovo(o.valores)} dados={{ "data-acao": `novo-${o.id}` }} />)}
-                {!filtroFixo && <BotaoNovo rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo()} dados={{ "data-acao": "novo-cadastro" }} />}
-              </>
+              // Um botão cheio só no alto: os outros jeitos de criar ficam na setinha dele
+              filtroFixo && outrosNovos?.length
+                ? outrosNovos.map((o) => <BotaoNovo key={o.id} rotulo={o.rotulo} onClick={() => abrirNovo(o.valores)} dados={{ "data-acao": `novo-${o.id}` }} />)
+                : <BotaoNovo rotulo={`Nov${def.feminino ? "a" : "o"} ${def.singular}`} onClick={() => abrirNovo()} dados={{ "data-acao": "novo-cadastro" }}
+                    opcoes={outrosNovos?.map((o) => ({ id: `novo-${o.id}`, rotulo: o.rotulo, icone: o.icone, onClick: () => abrirNovo(o.valores), dados: { "data-acao": `novo-${o.id}` } }))} />
             )}
             abas={<AbasSituacao abas={abas} valor={aba} contagem={contagem ?? null} onChange={(id) => mudarUrl({ aba: id === abaPadrao ? null : id })} className={def.faixas && "overflow-x-auto"} />}
           />
