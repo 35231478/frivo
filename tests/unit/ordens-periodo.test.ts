@@ -1,5 +1,5 @@
 /**
- * Lista de OS × período do seletor (lib/listas/filtros.ts, puro): por padrão o mês atual; o atalho vale sobre a data
+ * Lista de OS × período do seletor (lib/listas/filtros.ts, puro): por padrão as criadas nos últimos 3 meses; o atalho vale sobre a data
  * AGENDADA / DE EXECUÇÃO das atividades (agendada, iniciada, concluída) e a previsão da OS (dia civil e com hora) —
  * Leva I: a abertura e o prazo não contam mais; os links antigos
  * (`?data=` da navegação por dia e `dataInicio`/`dataFim`) continuam funcionando.
@@ -19,14 +19,24 @@ const faixaDe = (where: any) => {
 };
 
 describe("período da lista de OS", () => {
-  it("sem nada na URL: TODAS, como no Field (linha 20, decisão do Edione); com o mês no endereço, só ele", () => {
-    expect(periodoOrdens({}, AGORA).tipo).toBe("todos");
-    expect(whereOrdens("e1", {}, AGORA).AND).toBeUndefined();
+  it("sem nada na URL: as criadas nos últimos 3 meses, como no Field (linha 20, decisão do Edione); com o mês no endereço, só ele", () => {
+    const criadas = [{ criadoEm: { gte: new Date("2026-08-03T03:00:00.000Z") } }];
+    expect(periodoOrdens({}, AGORA)).toMatchObject({ tipo: "criadas", rotulo: "Criadas nos últimos 3 meses", dias: { de: "2026-08-03", ate: null } });
+    expect(whereOrdens("e1", {}, AGORA)).toMatchObject({ status: { not: "CANCELADA" }, AND: criadas });
+    // Filtro comum convive com o recorte
+    expect(whereOrdens("e1", { clienteId: "c1", status: "ABERTA" }, AGORA).AND).toEqual(criadas);
     const p = periodoOrdens({ mes: "2026-11" }, AGORA);
     expect([p.tipo, p.mes]).toEqual(["mes", "2026-11"]);
     expect(faixaDe(whereOrdens("e1", { mes: "2026-11" }, AGORA))!.agenda).toEqual({ gte: new Date("2026-11-01T03:00:00.000Z"), lt: new Date("2026-12-01T03:00:00.000Z") });
     expect(periodoOrdens({ periodo: "todos" }, AGORA).tipo).toBe("todos");
     expect(whereOrdens("e1", { periodo: "todos" }, AGORA).AND).toBeUndefined();
+  });
+  it("a busca, a data de abertura e as filas de trabalho olham todas: a OS antiga não some", () => {
+    for (const sp of [{ busca: "split" }, { numero: "12" }, { criadoDe: "2026-01-01" }, { conferencia: "materiais" }, { faturar: "os" }, { tecnico: "sem" }, { prazo: "atrasadas" }, { agenda: "sem" }] as Record<string, string>[]) {
+      expect(periodoOrdens(sp, AGORA).tipo, JSON.stringify(sp)).toBe("todos");
+    }
+    // Escolhido na mão, vale também com a busca
+    expect(periodoOrdens({ busca: "split", periodo: "criadas" }, AGORA).tipo).toBe("criadas");
   });
   it("hoje: dia de Brasília nos instantes (agendada, iniciada, concluída, previsão com hora) e dia civil na previsão; sem abertura nem prazo", () => {
     const f = faixaDe(whereOrdens("e1", { periodo: "hoje" }, AGORA))!;

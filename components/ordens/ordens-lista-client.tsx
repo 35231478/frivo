@@ -130,7 +130,7 @@ const PARAMS_RAPIDOS_OS = ["pedido", "material", "conferencia", "faturar", "orca
 
 /** Princípio 7: o que a lista mostra fica no ⓘ do título, não num parágrafo acima da tabela. É o único lugar
  * com essa explicação (17/12, OP M8: a gaveta Filtros e o ⓘ do período a repetiam). */
-const AJUDA = "Todas as OS, da mais nova para a mais antiga. O período filtra pela data agendada ou de execução e pela prevista. Canceladas ficam fora até o filtro de status pedir.";
+const AJUDA = "Abre com as OS criadas nos últimos 3 meses, da mais nova para a mais antiga. Os outros períodos olham a data agendada, de execução ou prevista. A busca e as filas olham todas. Canceladas ficam fora até o filtro de status pedir.";
 /** Com um período escolhido, o aviso no alto da gaveta Filtros, como no Field: a OS sem data não entra em período nenhum */
 const AVISO_PERIODO = "Com um período escolhido, a OS sem data aparece só em “Sem agendamento”.";
 
@@ -289,6 +289,8 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
   const rotuloDe = (ops: OpcaoBusca[] | undefined, v: string) => ops?.find((o) => o.value === v)?.label ?? v;
   const rotulosDe = (param: string, rotulos: Record<string, string>) => get(param).split(",").filter(Boolean).map((v) => rotulos[v] ?? v).join(", ");
   const dataCurta = (v: string) => (v ? formatarDiaCivil(v) : "");
+  // Como no Field, a gaveta mostra a data do recorte com que a lista abriu; apagar a data mostra todas
+  const abertaDe = get("criadoDe") || (periodo.tipo === "criadas" ? periodo.dias?.de ?? "" : "");
   const filtrosOs: FiltroDef[] = [
           { id: "numero", label: "Número da OS", params: ["numero"], etiqueta: () => `Número: ${get("numero")}`, render: () => <FiltroTextoUrl param="numero" navegar={(m) => setParams(m)} placeholder="Número ou parte dele" rotulo="Número da OS" /> },
           { id: "descricao", label: "Descrição", params: ["descricao"], etiqueta: () => `Descrição: ${get("descricao")}`, render: () => <FiltroTextoUrl param="descricao" navegar={(m) => setParams(m)} placeholder="Uma palavra da descrição" rotulo="Descrição" /> },
@@ -309,8 +311,8 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
           ) }] : []),
           { id: "abertura", label: "Data de abertura", params: ["criadoDe", "criadoAte"], etiqueta: () => `Abertura: ${[get("criadoDe") && `de ${dataCurta(get("criadoDe"))}`, get("criadoAte") && `até ${dataCurta(get("criadoAte"))}`].filter(Boolean).join(" ")}`, render: () => (
             <div className="grid grid-cols-2 gap-2">
-              <label className="flex flex-col gap-1 text-xs text-ink-muted">De<InputData value={get("criadoDe")} onChange={(v) => setParams({ criadoDe: v || null })} aria-label="Aberta de" /></label>
-              <label className="flex flex-col gap-1 text-xs text-ink-muted">Até<InputData value={get("criadoAte")} onChange={(v) => setParams({ criadoAte: v || null })} aria-label="Aberta até" /></label>
+              <label className="flex flex-col gap-1 text-xs text-ink-muted">De<InputData value={abertaDe} onChange={(v) => setParams(v ? { criadoDe: v } : { criadoDe: null, ...(!get("criadoAte") && urlDoAtalho("todos")) })} aria-label="Aberta de" /></label>
+              <label className="flex flex-col gap-1 text-xs text-ink-muted">Até<InputData value={get("criadoAte")} onChange={(v) => setParams({ criadoAte: v || null, ...(v && abertaDe && { criadoDe: abertaDe }) })} aria-label="Aberta até" /></label>
             </div>
           ) },
           { id: "uf", label: "Estado", params: ["uf"], largo: true, etiqueta: () => `Estado: ${get("uf").split(",").filter(Boolean).join(", ")}`, render: () => (
@@ -408,8 +410,11 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
   const faixa = (
     <div className="flex items-center gap-3 min-w-0 flex-wrap py-0.5">
       {!semAgenda && (
-        <BarraPeriodo periodo={periodo} navegar={(m) => setParams(m)} permitirTodos className="[&>[data-periodo-rotulo-tela]]:sr-only"
+        <BarraPeriodo periodo={periodo} navegar={(m) => setParams(m)} permitirTodos comCriadas className="[&>[data-periodo-rotulo-tela]]:sr-only"
           dica="Atalhos: ← → mudam o período, T volta para hoje." />
+      )}
+      {!semAgenda && periodo.tipo !== "todos" && (
+        <button type="button" onClick={() => setParams(urlDoAtalho("todos"))} className="text-sm font-medium text-acento hover:underline whitespace-nowrap" data-ver-todo-periodo>Todo o período</button>
       )}
       <ContadoresLista contadores={contadores} />
     </div>
@@ -429,7 +434,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
             sugerir={sugerir} onEscolher={(s) => s.href && router.push(s.href)} carregando={pendente}
           />
         }
-        filtros={<GavetaFiltros tela="ordens" filtros={filtrosOs} aviso={periodo.tipo !== "todos" && !semAgenda ? AVISO_PERIODO : undefined} navegar={(m) => setParams(m)} paramsExtras={["busca", ...PARAMS_RAPIDOS_OS, "agenda"]} rotulo="Filtros" />}
+        filtros={<GavetaFiltros tela="ordens" filtros={filtrosOs} aviso={periodo.tipo !== "todos" && periodo.tipo !== "criadas" && !semAgenda ? AVISO_PERIODO : undefined} navegar={(m) => setParams(m)} paramsExtras={["busca", ...PARAMS_RAPIDOS_OS, "agenda"]} rotulo="Filtros" />}
         maisAcoes={<MaisAcoes acoes={maisAcoes} />}
         novo={pode("ordens", "criar") ? <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-nova-os": "" }} /> : null}
       />
@@ -448,7 +453,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
               <p className="text-xs text-ink-muted">{buscaLocal ? `Nada combina com “${buscaLocal}”.` : "Ajuste a busca ou os filtros."}</p>
               <button type="button" onClick={() => limparFiltros(true)} className="text-sm font-medium text-acento hover:underline" data-limpar-vazio>Limpar filtros</button>
             </>) : (<>
-              <p className="text-xs text-ink-muted">{semAgenda ? "Toda OS tem data agendada ou prevista." : periodo.tipo === "todos" ? "Nenhuma OS cadastrada." : `Nenhuma OS no período (${periodo.rotulo}).`}</p>
+              <p className="text-xs text-ink-muted">{semAgenda ? "Toda OS tem data agendada ou prevista." : periodo.tipo === "todos" ? "Nenhuma OS cadastrada." : periodo.tipo === "criadas" ? "Nenhuma OS criada nos últimos 3 meses." : `Nenhuma OS no período (${periodo.rotulo}).`}</p>
               {/* A OS aberta sem data não está em período nenhum: a lista vazia diz onde ela está */}
               {!semAgenda && semAgendamento > 0 && (
                 <button type="button" onClick={() => setParams({ agenda: FILTRO_SEM_AGENDAMENTO })} className="text-sm font-medium text-acento hover:underline" data-ver-sem-agendamento>

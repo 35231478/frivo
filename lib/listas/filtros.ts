@@ -81,11 +81,18 @@ export const whereSemAgendamento = () => ({
   atividades: { none: { OR: [{ dataAgendada: { not: null } }, { iniciadaEm: { not: null } }, { concluidaEm: { not: null } }] } },
 });
 
+/**
+ * A busca, o número, a data de abertura da gaveta e as filas de trabalho (a conferir, a faturar, sem técnico, atrasadas…)
+ * olham TODAS as OS: o recorte de 3 meses esconderia justo a antiga que falta resolver ou que a pessoa procura.
+ */
+const SEM_RECORTE_OS = ["busca", "numero", "criadoDe", "criadoAte", "agenda", "pedido", "material", "conferencia", "faturar", "orcamento", "tecnico", "prazo", "atendimento"];
+
+/** Sem período no endereço, a lista de OS abre como a do Field: as criadas nos últimos 3 meses (linha 20, decisão do Edione) */
 export function periodoOrdens(sp: SP, agora = new Date()) {
   const semPeriodo = !sp.periodo && !sp.de && !sp.ate && !sp.mes;
   return lerPeriodo(
     { ...sp, ...(sp.data && semPeriodo ? { periodo: "hoje", ref: sp.data } : {}), de: sp.de ?? sp.dataInicio, ate: sp.ate ?? sp.dataFim },
-    agora, { permitirTodos: true, padrao: "todos" },
+    agora, { permitirTodos: true, permitirCriadas: true, padrao: SEM_RECORTE_OS.some((k) => sp[k]) ? "todos" : "criadas" },
   );
 }
 
@@ -130,7 +137,8 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   // previsão da OS. A data de abertura não conta (a OS aberta em outubro e agendada para novembro é de novembro).
   // Instantes no fuso de Brasília; a previsão gravada como DIA CIVIL pela faixa de dia.
   const periodo = periodoOrdens(sp, agora);
-  if (!semAgenda && (periodo.gte || periodo.lt)) {
+  if (periodo.tipo === "criadas") e.push({ criadoEm: { gte: periodo.gte! } });
+  else if (!semAgenda && (periodo.gte || periodo.lt)) {
     const instante = { ...(periodo.gte && { gte: periodo.gte }), ...(periodo.lt && { lt: periodo.lt }) };
     // A previsão é gravada como DIA CIVIL (só a data) ou com hora (OS do calendário): faixas que não deixam a última
     // noite do mês anterior nem o dia civil seguinte entrarem no período (lib/periodo › faixasDiaOuInstante)
