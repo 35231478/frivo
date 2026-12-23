@@ -8558,6 +8558,8 @@ model NotaCompra {
   formaPagamento FormaPagamento?  @map("forma_pagamento")
   /// Parcelas editadas: [{ numero, vencimento: "AAAA-MM-DD", valor, boleto }]; null = as duplicatas da NF
   parcelas       Json?
+  /// Lançar cria as contas a pagar (padrão). Desmarcado, só a entrada no estoque
+  gerarFinanceiro Boolean         @default(true) @map("gerar_financeiro")
   usuarioId      String?          @map("usuario_id")
   lancadaEm      DateTime?        @map("lancada_em")
   criadoEm       DateTime         @default(now()) @map("criado_em")

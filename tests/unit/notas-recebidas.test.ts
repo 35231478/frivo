@@ -8,7 +8,7 @@ import {
   serieNumero, TAMANHO_MAX_XML_RECEBIDO,
 } from "@/lib/notas-recebidas/regras";
 import { CONFIG_BUSCA_RECEBIDAS, corpoEmpresaPlugNotas, type DadosFiscais } from "@/lib/nfse/regras";
-import { mensagemDaBusca } from "@/components/fiscal/notas-recebidas";
+import { mensagemDaBusca } from "@/components/fiscal/atualizar-recebidas";
 import { CHAVE_EXEMPLO, xmlNfseNacional } from "./helpers/nfse-nacional";
 
 describe("lerNfseNacional", () => {

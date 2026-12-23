@@ -133,8 +133,8 @@ describe("as duas listas na tabela da casa", () => {
 describe("prioridade 1: botão sensível só com permissão", () => {
   it("importar NF só aparece para quem lança estoque", () => {
     const src = ler(NOTAS);
-    expect(src).toContain('const podeImportar = pode(u.permissoes, "estoque", "gerenciar", u.role);');
-    expect(src).toContain("<TopoListaNotas total={total} podeImportar={podeImportar}");
+    expect(src).toContain('const podeImportar = grava && pode(u.permissoes, "estoque", "gerenciar", u.role);');
+    expect(src).toContain("<TopoListaNotas total={lista.total} podeImportar={podeImportar}");
     const topo = ler("components/compras/topo-lista-notas.tsx");
     // Com as opções (Importar automaticamente), o botão abre em parênteses: a regra é a mesma, só quem lança estoque
     expect(topo).toMatch(/novo=\{podeImportar \? \(?\s*<BotaoNovo rotulo="Importar NF de compra"/);

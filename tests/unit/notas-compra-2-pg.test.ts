@@ -91,7 +91,13 @@ describe.skipIf(!URL_PG)("notas de compra 2 (PostgreSQL real)", () => {
     execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
 
-  const lista = async (sp: Record<string, string> = {}) => (await lib.listarNotas("e1", { pagina: 1, porPagina: 50 }, sp)).notas;
+  // Sem período na URL a lista abre no mês atual (linha 662): aqui, todo o período quando o teste não escolhe
+  const daEmpresa = async (empresaId: string, sp: Record<string, string> = {}) => {
+    const { carregarListaNotas } = await import("@/lib/compras/notas-lista-server");
+    const periodo = sp.mes || sp.de || sp.periodo ? {} : { periodo: "todos" };
+    return (await carregarListaNotas(empresaId, { por: "50", ...periodo, ...sp }, { comRecebidas: false })).linhas.flatMap((l) => (l.nota ? [l.nota] : []));
+  };
+  const lista = (sp: Record<string, string> = {}) => daEmpresa("e1", sp);
   const porNumero = async (sp: Record<string, string> = {}) => Object.fromEntries((await lista(sp)).map((n) => [n.numero, n]));
 
   it("a lista: valores do XML, pedido, quem lançou, entrada; nota sem XML sem valores; só a empresa da sessão", async () => {
@@ -105,12 +111,12 @@ describe.skipIf(!URL_PG)("notas de compra 2 (PostgreSQL real)", () => {
     expect(n["4610"]).toMatchObject({ entrada: null, lancadoPor: null }); // não lançada: sem entrada, sem quem lançou
     expect(n["9999"].valores).toBeNull();
     // a outra empresa tem a mesma 4521, mas não aparece
-    expect((await lib.listarNotas("e2", {}, {})).notas.map((x) => x.id)).toEqual([ids.outra]);
+    expect((await daEmpresa("e2")).map((x) => x.id)).toEqual([ids.outra]);
   });
 
   it("período pela emissão (padrão) e pela entrada, com o dia de Brasília", async () => {
     const nums = async (sp: Record<string, string>) => (await lista(sp)).map((x) => x.numero).sort();
-    // todo o período por padrão
+    // o padrão do teste (todo o período)
     expect(await nums({})).toEqual(["4521", "4610", "4800", "9999"]);
     // emissão em outubro/2026: só a 4521 (15/10)
     expect(await nums({ mes: "2026-10" })).toEqual(["4521"]);
