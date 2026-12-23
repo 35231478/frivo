@@ -399,7 +399,7 @@ function Tabela({
             modelo: e.modelo ? <span className="text-ink" title={e.modelo}>{e.modelo}</span> : <span className="text-ink-subtle">—</span>,
             // Uma situação por equipamento: a última registrada em campo (Parado, Atenção) ou Ativo e Inativo
             situacao: e.ativo && (e.situacao === "PARADO" || e.situacao === "COM_RESTRICAO") ? <SituacaoSelo situacao={e.situacao} /> : <StatusSelo ativo={e.ativo} />,
-            tipo: e.tipo || <span className="text-ink-subtle">—</span>,
+            tipo: e.tipoLabel || <span className="text-ink-subtle">—</span>,
             garantiaInicio: e.garantiaInicio ? <span className={PLANILHA.data}>{formatarData(e.garantiaInicio)}</span> : <span className="text-ink-subtle">—</span>,
             criadoEm: e.criadoEm ? <span className={PLANILHA.data}>{formatarData(e.criadoEm)}</span> : <span className="text-ink-subtle">—</span>,
             acoes: <AcoesLinha e={e} podeEditar={podeEditar} />,

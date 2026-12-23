@@ -80,4 +80,11 @@ describe("lista de equipamentos: filtro de situação", () => {
     expect(opcoesNaTela()).not.toContain("Situação: todas");
     expect(c.querySelector("[data-situacao-equipamento]")).toBeNull();
   });
+
+  it("a coluna Tipo (menu Colunas) mostra o nome do tipo, não o código gravado", async () => {
+    const { readFileSync } = await import("node:fs");
+    const tela = readFileSync("app/(dashboard)/equipamentos/equipamentos-lista-client.tsx", "utf8");
+    expect(tela).toContain("tipo: e.tipoLabel ||");
+    expect(tela).not.toMatch(/\btipo: e\.tipo \|\|/);
+  });
 });
