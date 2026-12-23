@@ -11,10 +11,10 @@ import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { ABAS_PERFIL, hrefNovoCadastro, type AbaPerfil } from "@/lib/clientes/perfis";
 import { cn } from "@/lib/utils";
 import { BuscaUrl, useListaUrl } from "@/components/listagem/lista-url";
-import { GavetaImportacao } from "@/components/importacao/importar-planilha";
+import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
-import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/entidades";
+import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/permissoes-exportacao";
 import type { MapaDeClientes } from "@/lib/clientes/mapa";
 
 const MapaClientesLeaflet = dynamic(() => import("@/components/clientes/mapa-clientes-leaflet").then((m) => m.MapaClientesLeaflet), {

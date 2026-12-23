@@ -152,13 +152,15 @@ export function ImportarPlanilha() {
           </ul>
           <div className="px-4 sm:px-5 py-4 border-t border-surface-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <p className="text-sm text-ink">
-              {gravaveis > 0
-                ? <>Serão gravados <strong>{plural(analise.resumo.novos, "colaborador novo", "colaboradores novos")}</strong> e <strong>{plural(analise.resumo.atualizar, "atualização", "atualizações")}</strong>.{analise.resumo.erros > 0 && <> {plural(analise.resumo.erros, "linha com erro fica", "linhas com erro ficam")} de fora.</>}</>
-                : "Nada a gravar: corrija a planilha e envie de novo."}
+              {analise.resumo.erros > 0
+                ? <span className="text-atrasado-texto" data-bloqueada>Nenhuma linha entra enquanto houver erro. Corrija {analise.resumo.erros === 1 ? "a linha marcada" : `as ${analise.resumo.erros} linhas marcadas`} e envie a planilha de novo.</span>
+                : gravaveis > 0
+                ? <>Serão gravados <strong>{plural(analise.resumo.novos, "colaborador novo", "colaboradores novos")}</strong> e <strong>{plural(analise.resumo.atualizar, "atualização", "atualizações")}</strong>.</>
+                : "Nenhuma linha para gravar."}
             </p>
             <div className="flex gap-2">
               <Button type="button" variant="secondary" onClick={recomecar}>Cancelar</Button>
-              <Button type="button" onClick={() => enviar(true)} disabled={gravaveis === 0} loading={etapa === "gravando"} data-acao="confirmar-importacao">
+              <Button type="button" onClick={() => enviar(true)} disabled={gravaveis === 0 || analise.resumo.erros > 0} loading={etapa === "gravando"} data-acao="confirmar-importacao">
                 Confirmar importação
               </Button>
             </div>

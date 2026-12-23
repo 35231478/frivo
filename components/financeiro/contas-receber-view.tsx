@@ -1,6 +1,7 @@
 "use client";
 
 import { Tabs } from "@/components/ui/tabs";
+import { baixarPeloLink } from "@/lib/baixar-cliente";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
@@ -246,7 +247,7 @@ function ContasReceberCorpo({
   }
   /** Exporta o FILTRO inteiro (o servidor monta o CSV com o mesmo where da tela). */
   function exportar() {
-    window.location.href = `/api/contas-receber/exportar${window.location.search}`;
+    baixarPeloLink(`/api/contas-receber/exportar${window.location.search}`);
   }
   // Relatórios ▾ › Relação de contas a receber/pagar: a tela da relação (a do CA), só do receber, no mês da lista
   const hrefRelacao = hrefRelacaoDaTela({ lado: "receber", periodo });
@@ -485,7 +486,7 @@ function ContasReceberCorpo({
       <BarraFiltros
         compacto
         periodo={<BarraPeriodo rotulo="Vencimento" periodo={periodo} navegar={navegar} permitirTodos dica="Pela data de vencimento." />}
-        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar" rotulo="Pesquisar contas a receber" carregando={pendente} />}
+        busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar no período selecionado" rotulo="Pesquisar no período selecionado" carregando={pendente} />}
         campos={<SeletorContas contas={opcoesConta} escolhidas={escolhidasConta} navegar={navegar} />}
         paramBusca="q" navegar={navegar}
         filtros={maisFiltros}

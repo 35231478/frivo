@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Fan, ImageOff, Loader2, Pencil, QrCode, ScanLine, Tag } from "lucide-react";
+import { BookOpen, Fan, ImageOff, Loader2, Pencil, QrCode, ScanLine, Tag } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
@@ -16,6 +16,7 @@ import { FolhaCorrigirEquipamento } from "@/components/tecnico/corrigir-equipame
 import { LeitorEtiqueta } from "@/components/tecnico/leitor-etiqueta";
 import { LinhaAtendimento } from "@/components/tecnico/qr-equipamento";
 import { ScannerQR } from "@/components/os/scanner-qr";
+import { ManuaisDoEquipamento } from "@/components/tecnico/manuais-equipamento";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useTecnico } from "@/components/tecnico/contexto";
 import { cadastroNoAparelho } from "@/lib/tecnico/permissao-equipamento";
@@ -103,6 +104,7 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
 
   const [corrigir, setCorrigir] = useState<false | "folha" | "conversa">(false);
   const [qrGrande, setQrGrande] = useState(false);
+  const [manual, setManual] = useState(false);
   const [leitor, setLeitor] = useState(false);
   const [leitorQr, setLeitorQr] = useState(false);
   const [colandoQr, setColandoQr] = useState(false);
@@ -110,7 +112,7 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
   // A24 (item 11): a correção feita neste aparelho (com conferência, os dados novos já estão na tela) e a sugestão ainda
   // à espera do escritório (deste aparelho, ou a que o retrato trouxe de equipamento_alteracoes_campo)
   const corr = atual.correcaoLocal ?? null;
-  const situacaoCorrecao = corr?.modo === "CONFERENCIA" && corr.campos.length ? { tipo: "corrigida", texto: `Corrigido neste aparelho: ${corr.campos.join(", ")}` }
+  const situacaoCorrecao = corr?.modo === "CONFERENCIA" && corr.campos.length ? { tipo: "corrigida", texto: `Corrigido neste celular: ${corr.campos.join(", ")}` }
     : corr?.modo === "SUGERE" || (ficha?.sugestoesPendentes ?? 0) > 0 ? { tipo: "sugerida", texto: "Correção sugerida, aguardando o escritório" } : null;
   const alvoQr = alvoDoQrGrande(qrAtual, atual.tag, typeof window === "undefined" ? "" : window.location.origin);
 
@@ -144,8 +146,15 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
     } finally { setColandoQr(false); }
   };
 
+  // Frivo IA › manuais: a consulta ao manual da marca e do modelo (sem o módulo, some; precisa de sinal)
+  const temManual = r?.modulos?.frivoIa !== false;
   const rodape = (
     <div className={BARRA_DIVIDIDA} data-rodape-ficha>
+      {temManual && (
+        <button type="button" onClick={() => setManual(true)} className={BOTAO_RODAPE} data-ficha-manual>
+          <BookOpen className="w-5 h-5" aria-hidden /> Manual
+        </button>
+      )}
       {podeCorrigir && (
         <button type="button" onClick={() => setCorrigir(folhaCorrigir ? "folha" : "conversa")} className={BOTAO_RODAPE} data-ficha-corrigir>
           <Pencil className="w-5 h-5" aria-hidden /> Corrigir
@@ -164,7 +173,7 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
       )}
     </div>
   );
-  const temRodape = podeCorrigir || (!!externa.condensadora && externa.condensadora !== atual.id) || !!alvoQr;
+  const temRodape = temManual || podeCorrigir || (!!externa.condensadora && externa.condensadora !== atual.id) || !!alvoQr;
 
   return (
     <>
@@ -292,6 +301,12 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
             aoEnviar={() => { setCorrigir(false); toast("Enviado ao escritório."); }} />
         </Modal>
       )}
+      {manual && (
+        <Modal aberto folha titulo="Manual do equipamento" onFechar={() => setManual(false)}>
+          <ManuaisDoEquipamento key={atual.id} equipamentoId={atual.id} marca={atual.marca ?? atual.fabricante ?? null} modelo={atual.modelo ?? null}
+            podeEnviar={pode("equipamentos", "editar")} semTitulo />
+        </Modal>
+      )}
       {qrGrande && alvoQr && (
         <Modal aberto titulo={alvoQr.tipo === "qr" ? "QR do equipamento" : "TAG do equipamento"} onFechar={() => setQrGrande(false)}>
           <QrGrande alvo={alvoQr} sala={linha.sala} />
@@ -319,14 +334,14 @@ function FotoDoCadastro({ servidor, conhecida, local, sala, podeAdicionar, onFot
       <figure className="relative" data-ficha-foto={servidor && !falhou ? "cadastro" : "aparelho"}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a foto vem da rota do app (cache do aparelho, sem sinal) */}
         <img src={src} alt={`Foto do cadastro: ${sala}`} onError={() => setFalhou(true)} className="w-full aspect-[4/3] object-cover rounded-card border border-surface-border bg-surface-alt" />
-        {!(servidor && !falhou) && <figcaption className={cn("pt-1", LEGENDA)} data-foto-no-aparelho>No aparelho, sem envio</figcaption>}
+        {!(servidor && !falhou) && <figcaption className={cn("pt-1", LEGENDA)} data-foto-no-aparelho>No celular, sem envio</figcaption>}
       </figure>
     );
   }
   return (
     // g3-31: sem foto, uma linha (o quadro 4:3 só com foto): o nome do equipamento fica na primeira dobra
     <div className={cn(CARTAO, "min-h-[56px] flex items-center justify-between gap-3 px-3 py-2")} data-ficha-sem-foto={falhou ? "nao-baixada" : "sem-foto"}>
-      <p className="flex items-center gap-2 text-sm text-ink-muted min-w-0"><ImageOff className="w-5 h-5 shrink-0 text-ink-subtle" aria-hidden />{falhou ? "Foto não baixada neste aparelho" : "Sem foto no cadastro"}</p>
+      <p className="flex items-center gap-2 text-sm text-ink-muted min-w-0"><ImageOff className="w-5 h-5 shrink-0 text-ink-subtle" aria-hidden />{falhou ? "Foto não baixada neste celular" : "Sem foto no cadastro"}</p>
       {podeAdicionar && !falhou && <BotaoFoto onde="ficha" rotulo="Adicionar foto" marca={marca} onFoto={onFoto} />}
     </div>
   );

@@ -104,7 +104,7 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
       if (!res.ok) { toast(d?.erro ?? "Não foi possível mudar a situação.", "erro"); setAlvo(null); return; }
       setStatus(alvo);
       router.refresh();
-      toast(d?.multa ? `Contrato encerrado. Multa lançada: ${d.multa.numero}.` : `Status alterado para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”.`);
+      toast(d?.multa ? `Contrato encerrado. Multa lançada: ${d.multa.numero}.` : `Situação alterada para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”.`);
       setAlvo(null);
     } catch { toast("Erro de conexão: a situação não mudou.", "erro"); } finally { setSalvando(false); }
   }
@@ -168,7 +168,7 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
 
       {/* Confirmação da mudança de status (Modal da casa: Esc, X, foco e voltar do aparelho; gravando, não fecha) */}
       <Modal aberto={!!alvo} onFechar={() => { if (!salvando) setAlvo(null); }} tamanho="sm"
-        titulo={alvo ? `Mudar status para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”?` : ""}>
+        titulo={alvo ? `Mudar a situação para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”?` : ""}>
         {alvo && (
           <div className="space-y-4" data-confirmar-status-contrato={alvo}>
             <p className="text-sm text-ink-muted">{STATUS_OPCOES.find((o) => o.valor === alvo)?.descricao}</p>

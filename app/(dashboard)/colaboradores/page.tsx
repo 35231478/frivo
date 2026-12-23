@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Colaboradores" };
 
 const selectLinha = {
   id: true, nome: true, tipo: true, telefone: true, email: true, crea: true, ativo: true, statusColaborador: true, dataDemissao: true,
-  especialidades: true, dataAdmissao: true, atualizadoEm: true, cpf: true,
+  especialidades: true, dataAdmissao: true, atualizadoEm: true, cpf: true, endereco: true, numero: true, bairro: true, cidade: true, estado: true,
   cargo: { select: { nome: true } },
   equipesMembro: { where: { status: "ATIVA" as const }, select: { id: true, nome: true, cor: true }, orderBy: { nome: "asc" as const } },
   equipesLideradas: { where: { status: "ATIVA" as const }, select: { id: true, nome: true, cor: true } },
@@ -95,6 +95,8 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
       // Colunas opcionais do Field (Colunas › CPF, Admissão, Demissão). O CPF só sai para quem gerencia a equipe,
       // a mesma regra da ficha (a linha dos outros vem sem ele)
       cpf: verCpf ? c.cpf || null : null,
+      // O endereço é dado pessoal: só para quem vê o CPF
+      endereco: verCpf ? [[c.endereco, c.numero].filter(Boolean).join(", "), c.bairro, [c.cidade, c.estado].filter(Boolean).join("/")].filter(Boolean).join(" · ") || null : null,
       admitidoEm: c.dataAdmissao ? c.dataAdmissao.toISOString() : null,
       especialidades: c.especialidades,
       // Foto servida sob demanda: a da ficha ou a de perfil do login (lib/colaborador/foto-server)

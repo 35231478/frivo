@@ -203,8 +203,6 @@ export interface DetalheEquipamentoPortal {
   ocorrencias: OcorrenciaPortal[] | null;
 }
 
-export const LIMITE_ATENDIMENTOS_PORTAL = 50;
-
 /** O equipamento no portal (null: não é do cliente, está inativo ou num local inativo) */
 export async function equipamentoDoPortal(c: ContatoPortal, id: string, op: { verAtendimentos: boolean; verOcorrencias: boolean; escopo?: { contatoOrigemId?: string } }, agora = new Date()): Promise<DetalheEquipamentoPortal | null> {
   const linhas = await buscar(c, id);
@@ -223,13 +221,11 @@ export async function equipamentoDoPortal(c: ContatoPortal, id: string, op: { ve
         relatorios: { where: { escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, take: 1, select: { tokenPublico: true } },
       },
       orderBy: { criadoEm: "desc" },
-      take: LIMITE_ATENDIMENTOS_PORTAL,
     }) : Promise.resolve(null),
     op.verOcorrencias && (await temModulo(c.empresaId, "pmoc")) ? prisma.pmocOcorrencia.findMany({
       where: { empresaId: c.empresaId, ativo: true, equipamentoId: id, pmoc: planoDoCliente(c) },
       select: { id: true, data: true, gravidade: true, descricao: true, situacao: true, resolvidaEm: true, resolucao: true },
       orderBy: [{ data: "desc" }, { criadoEm: "desc" }],
-      take: 50,
     }) : Promise.resolve(null),
   ]);
   const quando = (o: { status: string; dataConclusao: Date | null; previsaoConclusao: Date | null; criadoEm: Date }) =>

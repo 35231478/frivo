@@ -51,6 +51,14 @@ describe("chips da lista de orçamentos", () => {
     expect(pedeCancelados("APROVADO,CANCELADO")).toBe(true);
   });
 
+  it("Tipo de negociação: Vendas ou Orçamentos; valor desconhecido não filtra", () => {
+    expect(whereOrcamentos("e1", { negociacao: "VENDA" }, hoje).AND).toContainEqual({ dataVenda: { not: null } });
+    expect(whereOrcamentos("e1", { negociacao: "ORCAMENTO" }, hoje).AND).toContainEqual({ dataVenda: null });
+    expect(whereOrcamentos("e1", { negociacao: "X" }, hoje).AND).toBeUndefined();
+    expect(whereOrcamentos("e1", { item: "PRODUTO" }, hoje).AND).toContainEqual({ produtos: { some: {} } });
+    expect(whereOrcamentos("e1", { item: "SERVICO" }, hoje).AND).toContainEqual({ servicos: { some: {} } });
+  });
+
   it("o link antigo ?clienteId= (um cliente só) continua valendo", () => {
     expect(whereOrcamentos("e1", { clienteId: "c9" }, hoje).AND).toContainEqual({ clienteId: { in: ["c9"] } });
   });

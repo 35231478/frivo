@@ -585,7 +585,7 @@ export async function marcarRespondidas(empresaId: string, onde: Prisma.OsComent
   const primeira = await prisma.osComentario.findFirst({ where: { AND: [where, { lidaEm: null }] }, orderBy: { criadoEm: "asc" }, select: { criadoEm: true } });
   if (!primeira) return;
   const msgs = await prisma.osComentario.findMany({
-    where: { AND: [where, { criadoEm: { gte: primeira.criadoEm } }] }, orderBy: { criadoEm: "asc" }, take: 2000,
+    where: { AND: [where, { criadoEm: { gte: primeira.criadoEm } }] }, orderBy: { criadoEm: "asc" },
     select: { id: true, origem: true, usuarioId: true, criadoEm: true, lidaEm: true },
   });
   for (const g of lidasPelaResposta(msgs)) {

@@ -28,7 +28,7 @@ export function NovaLocalizacao() {
   }, [clienteId]);
 
   return (
-    <div className="max-w-3xl mx-auto space-y-4" data-nova-localizacao>
+    <div className="space-y-4" data-nova-localizacao>
       <header className="flex items-center gap-2">
         <Link href="/localizacoes" aria-label="Voltar às localizações" className="p-2 -ml-2 rounded-lg text-ink-muted hover:text-ink hover:bg-white"><ChevronLeft className="w-5 h-5" aria-hidden /></Link>
         <h1 className="page-title">Nova localização</h1>

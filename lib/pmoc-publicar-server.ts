@@ -1,0 +1,73 @@
+/**
+ * PMOC do zero (servidor): publicar os planos do contrato sem abrir um por um. As travas são as de sempre (RT, registro,
+ * ART, equipamento e um plano vigente por equipamento): o plano que não passa fica em rascunho, com o motivo.
+ */
+import type { Session } from "next-auth";
+import { prisma } from "@/lib/prisma";
+import { cobertoPeloPlano, contarCobertos, pendenciasPublicacao } from "@/lib/pmoc";
+import { conflitosVigentes, mensagemConflito, outrosPlanosNoLocal } from "@/lib/pmoc-vigente-server";
+import { registrarHistorico } from "@/lib/pmoc-documento-server";
+import { atorDoCronograma, gerarAoSalvar } from "@/lib/pmoc-cronograma-rotas";
+import { rtEArtDoContrato } from "@/lib/pmoc-rt-art-do-contrato-server";
+import { definirArtDoContrato } from "@/lib/arts/art-server";
+
+export class ErroPublicar extends Error {
+  constructor(message: string, public status = 400, public campo?: string) { super(message); }
+}
+
+/**
+ * A ART e o RT informados UMA vez para o contrato: vão para o contrato (quando a pessoa pode editá-lo) e para os planos
+ * em rascunho que ainda estão sem. Sem nada informado, os rascunhos herdam o que o contrato passou a ter depois que eles
+ * foram criados. O que o plano já tem não é trocado.
+ */
+export async function completarRascunhos(empresaId: string, contratoId: string, d: { artId?: string | null; responsavelTecnicoId?: string | null }, op: { podeEditarContrato: boolean }): Promise<{ atualizados: number }> {
+  const contrato = await prisma.contrato.findFirst({ where: { id: contratoId, empresaId }, select: { clienteId: true, responsavelTecnicoId: true } });
+  if (!contrato) throw new ErroPublicar("Contrato não encontrado.", 404);
+  const [art, rt] = await Promise.all([
+    d.artId ? prisma.art.findFirst({ where: { id: d.artId, empresaId, clienteId: contrato.clienteId }, select: { id: true, numero: true } }) : null,
+    d.responsavelTecnicoId ? prisma.tecnico.findFirst({ where: { id: d.responsavelTecnicoId, empresaId }, select: { id: true, nome: true, crea: true } }) : null,
+  ]);
+  if (d.artId && !art) throw new ErroPublicar("ART não encontrada neste cliente.", 404, "artId");
+  if (d.responsavelTecnicoId && !rt) throw new ErroPublicar("Responsável técnico não encontrado.", 404, "responsavelTecnicoId");
+
+  return prisma.$transaction(async (tx) => {
+    const doContrato = await rtEArtDoContrato(empresaId, contratoId);
+    if (op.podeEditarContrato) {
+      if (art && !doContrato?.artId) await definirArtDoContrato(tx, empresaId, contratoId, contrato.clienteId, art.id);
+      if (rt && !contrato.responsavelTecnicoId) await tx.contrato.updateMany({ where: { id: contratoId, empresaId }, data: { responsavelTecnicoId: rt.id } });
+    }
+    const dadosArt = art ? { artId: art.id, artNumero: art.numero } : doContrato?.artNumero ? { artId: doContrato.artId, artNumero: doContrato.artNumero } : null;
+    const dadosRt = rt ? { responsavelTecnicoId: rt.id, rtNome: rt.nome, rtCrea: rt.crea }
+      : doContrato?.rtNome ? { responsavelTecnicoId: doContrato.responsavelTecnicoId, rtNome: doContrato.rtNome, rtCrea: doContrato.rtCrea } : null;
+    const rascunhos = { empresaId, contratoId, clienteId: contrato.clienteId, ativo: true, status: "RASCUNHO" as const };
+    let atualizados = 0;
+    if (dadosArt) atualizados += (await tx.pmoc.updateMany({ where: { ...rascunhos, OR: [{ artNumero: null }, { artNumero: "" }] }, data: dadosArt })).count;
+    if (dadosRt) atualizados += (await tx.pmoc.updateMany({ where: { ...rascunhos, OR: [{ rtNome: null }, { rtNome: "" }] }, data: dadosRt })).count;
+    return { atualizados };
+  });
+}
+
+/** Publica um rascunho como está gravado e gera as OS do cronograma. Já publicado: responde igual, sem repetir nada */
+export async function publicarPlano(session: Session, id: string): Promise<{ osGeradas: number; jaPublicado: boolean; avisos: string[] }> {
+  const empresaId = session.user!.empresaId, usuarioId = session.user!.id;
+  const p = await prisma.pmoc.findFirst({
+    where: { id, empresaId },
+    select: { ativo: true, status: true, clienteId: true, unidadeId: true, rtNome: true, rtCrea: true, artNumero: true, dataInicio: true, dataExpiracao: true,
+      equipamentos: { select: { equipamentoId: true, equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } } },
+  });
+  if (!p) throw new ErroPublicar("PMOC não encontrado", 404);
+  if (!p.ativo) throw new ErroPublicar("PMOC inativo: reative antes de publicar.", 409);
+  if (p.status === "PUBLICADO") return { osGeradas: 0, jaPublicado: true, avisos: [] };
+  const faltam = pendenciasPublicacao(p, contarCobertos(p.equipamentos.map((v) => v.equipamento), p.clienteId));
+  if (faltam.length) throw new ErroPublicar(`Falta: ${faltam.join(", ")}.`, 422);
+  const vigencia = { dataInicio: p.dataInicio, dataExpiracao: p.dataExpiracao };
+  const conflitos = await conflitosVigentes(empresaId, id, p.equipamentos.filter((v) => cobertoPeloPlano(v.equipamento, p.clienteId)).map((v) => v.equipamentoId), vigencia);
+  if (conflitos.length) throw new ErroPublicar(mensagemConflito(conflitos), 409);
+  // Quem chega primeiro publica: o segundo clique não repete o histórico
+  const mudou = (await prisma.pmoc.updateMany({ where: { id, empresaId, status: "RASCUNHO" }, data: { status: "PUBLICADO" } })).count === 1;
+  if (mudou) await registrarHistorico(prisma, { pmocId: id, usuarioId, acao: "Plano publicado" });
+  const gerado = await gerarAoSalvar(id, atorDoCronograma(session));
+  const avisos = await outrosPlanosNoLocal(empresaId, id, p.unidadeId, vigencia);
+  if (avisos.length && mudou) await registrarHistorico(prisma, { pmocId: id, usuarioId, acao: "Publicado com outro plano vigente no mesmo local", detalhes: avisos.join(" ") });
+  return { osGeradas: gerado?.criadas.length ?? 0, jaPublicado: !mudou, avisos };
+}

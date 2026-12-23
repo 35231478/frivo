@@ -12,6 +12,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { permissoesVazias, type Permissoes } from "@/lib/permissoes";
+import { MENSAGEM_PADRAO } from "@/lib/relatorio-envio/regras";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {}, replace: () => {} }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...r }: any) => createElement("a", { href, ...r }, children) }));
@@ -70,7 +71,11 @@ describe("Configurações › Envio do relatório", () => {
     await tela();
     expect(($('[data-modo="CONFERIR"] input') as HTMLInputElement).checked).toBe(true);
     expect($('[data-modo="CONFERIR"]')!.textContent).toContain("(padrão)");
-    expect($$("[data-campo]").map((b) => b.textContent)).toEqual(["Contato", "Serviço", "Equipamentos", "Local", "OS", "Link", "Empresa"]);
+    await clicar($("[data-ver-variaveis]"));
+    expect([...document.querySelectorAll("[data-variavel]")].map((l) => l.getAttribute("data-variavel"))).toEqual(["{{contato_nome}}", "{{servico}}", "{{quantidade_equipamentos}}", "{{localizacao}}", "{{numero_os}}", "{{link_relatorio}}", "{{empresa_nome}}"]);
+    await clicar(document.querySelector('[data-inserir-variavel="{{servico}}"]'));
+    expect(area().value.endsWith("{{link_relatorio}}{{servico}}")).toBe(true);
+    await digitar(MENSAGEM_PADRAO);
     expect($("[data-previa-mensagem]")!.textContent).toContain("Olá, Mariana.");
     expect($("[data-previa-mensagem]")!.textContent).toContain("https://exemplo.com.br/r/aB3dE5fG7hJ9");
     await clicar($('[data-modo="AUTOMATICO"] input'));

@@ -116,7 +116,11 @@ describe("o alto da lista (cabeçalho padrão das listas)", () => {
     expect([...document.querySelectorAll("[data-menu-acoes] [data-item]")].map((b) => b.getAttribute("data-item"))).toEqual(["importar", "exportar", "equipes"]);
     expect($<HTMLAnchorElement>("[data-menu-acoes] [data-exportar-colaboradores]")!.getAttribute("href")).toBe("/api/importacao/colaboradores/exportar");
     await clicar($('[data-menu-acoes] [data-item="importar"]'));
-    expect($("[data-gaveta-importacao]")).toBeTruthy();
+    // A gaveta só baixa quando abre
+    await vi.waitFor(async () => {
+      await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+      expect($("[data-gaveta-importacao]")).toBeTruthy();
+    }, { timeout: 30_000 });
   });
 
   it("quem só visualiza: o menu tem só Equipes, sem planilha e sem Novo", async () => {
@@ -135,12 +139,12 @@ describe("o alto da lista (cabeçalho padrão das listas)", () => {
 
   it("filtros aplicados viram etiquetas com X (o endereço antigo ?inativos=1 também)", async () => {
     await abrirLista("status=demitido&cargo=c1&aviso=doc_vencido", { status: "demitido", cargo: "c1", aviso: "doc_vencido" });
-    expect([...document.querySelectorAll("[data-etiqueta-filtro]")].map((e) => txt(e))).toEqual(["Status: Demitidos", "Cargo: Eletricista", "Situação: Documento vencido"]);
+    expect([...document.querySelectorAll("[data-etiqueta-filtro]")].map((e) => txt(e))).toEqual(["Situação: Demitidos", "Cargo: Eletricista", "Avisos: Documento vencido"]);
     await clicar($('[data-tirar-etiqueta="cargo"]'));
     expect(nav.replace).toHaveBeenLastCalledWith("/colaboradores?status=demitido&aviso=doc_vencido", expect.anything());
     act(() => root?.unmount()); caixa?.remove();
     await abrirLista("inativos=1", { status: "todos" });
-    expect(txt($('[data-etiqueta-filtro="status"]'))).toBe("Status: Todos");
+    expect(txt($('[data-etiqueta-filtro="status"]'))).toBe("Situação: Todos");
     await clicar($('[data-tirar-etiqueta="status"]'));
     expect(nav.replace).toHaveBeenLastCalledWith("/colaboradores", expect.anything());
   });

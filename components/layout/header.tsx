@@ -160,7 +160,7 @@ const ROTULOS_ROTA: Record<string, string> = {
   "dre-centro-custo": "DRE por centro de custo",
   "visao-de-caixa": "Visão de caixa",
   "impostos-notas": "Impostos por nota fiscal",
-  inadimplentes: "Análise de inadimplentes",
+  inadimplentes: "Inadimplentes",
   "relacao-contas": "Relação de contas a receber/pagar",
   "posicao-contas": "Posição de contas por cliente/fornecedor",
   "situacao-contratos": "Situação dos contratos",
@@ -319,9 +319,9 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
       {podeVer("ordens") && (alertas?.aceitesConfirmados ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.aceiteConfirmadoOsId)} icone={BadgeCheck} cor="text-ok" label="Serviços confirmados pelo cliente" valor={alertas?.aceitesConfirmados ?? 0} {...toque("aceitesConfirmados")} />}
       {podeVer("admissao", "gerenciar") && (alertas?.admissoesAssinadas ?? 0) > 0 && <AlertaItem href="/admissoes?situacao=ASSINADO" icone={UserPlus} cor="text-ok" label="Admissões assinadas" valor={alertas?.admissoesAssinadas ?? 0} {...toque("admissoesAssinadas")} />}
       {/* NFS-e: só aparece quando há o que ver (resultado não visto ou nota parada) */}
-      {podeVer("financeiro", "fiscal") && (alertas?.nfseRejeitadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseRejeitadaMedicaoId, "falha")} icone={FileX2} cor="text-atrasado" label="NFS-e não aceitas" valor={alertas?.nfseRejeitadas ?? 0} {...toque("nfseRejeitadas")} />}
-      {podeVer("financeiro", "fiscal") && (alertas?.nfseAguardando ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAguardandoMedicaoId, "transmissao")} icone={Hourglass} cor="text-atencao" label="NFS-e aguardando a prefeitura" valor={alertas?.nfseAguardando ?? 0} {...toque("nfseAguardando")} />}
-      {podeVer("financeiro", "fiscal") && (alertas?.nfseAutorizadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAutorizadaMedicaoId, "emitidas")} icone={FileCheck2} cor="text-ok" label="NFS-e autorizadas" valor={alertas?.nfseAutorizadas ?? 0} {...toque("nfseAutorizadas")} />}
+      {podeVer("financeiro", "fiscal") && (alertas?.nfseRejeitadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseRejeitadaMedicaoId, "falha")} icone={FileX2} cor="text-atrasado" label="NFS-e com falha" valor={alertas?.nfseRejeitadas ?? 0} {...toque("nfseRejeitadas")} />}
+      {podeVer("financeiro", "fiscal") && (alertas?.nfseAguardando ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAguardandoMedicaoId, "transmissao")} icone={Hourglass} cor="text-atencao" label="NFS-e em transmissão" valor={alertas?.nfseAguardando ?? 0} {...toque("nfseAguardando")} />}
+      {podeVer("financeiro", "fiscal") && (alertas?.nfseAutorizadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAutorizadaMedicaoId, "emitidas")} icone={FileCheck2} cor="text-ok" label="NFS-e emitidas" valor={alertas?.nfseAutorizadas ?? 0} {...toque("nfseAutorizadas")} />}
       {/* Partes 5c e 5b: a fila de quem confere e a de quem fatura, com o valor (fora do número vermelho) */}
       {doPainel("conferenciaMateriais")}
       {doPainel("osAFaturar")}
@@ -334,6 +334,7 @@ export function Header({ session, avatarUrl, frivoIA = false }: HeaderProps) {
       {/* Rotinas: rotina automática com falha, com o que fazer (o administrador) */}
       {doPainel("rotinasComFalha")}
       {podeVer("financeiro", "medicoes") && (alertas?.faturasAprovadas ?? 0) > 0 && <AlertaItem href={umOuLista(alertas?.faturasAprovadas, alertas?.faturaAprovadaId, (id) => `/financeiro/faturas/${id}`, "/financeiro/contas-receber?fatura=1")} icone={FileCheck2} cor="text-ok" label="Faturas aprovadas pelo cliente" valor={alertas?.faturasAprovadas ?? 0} {...toque("faturasAprovadas")} />}
+      {doPainel("exportacoesCompletas")}
       {podeVer("financeiro", "medicoes") && (alertas?.faturamentoContratos ?? 0) > 0 && <AlertaItem href="/financeiro/faturamento-contratos?atencao=1" icone={CalendarX2} cor="text-atrasado" label="Faturamento de contrato parado" valor={alertas?.faturamentoContratos ?? 0} {...toque("faturamentoContratos")} />}
       {podeVer("contratos", "editar") && (alertas?.reajustesContrato ?? 0) > 0 && <AlertaItem href="/contratos/reajustes" icone={TrendingUp} cor="text-atencao" label="Reajustes a aplicar" valor={alertas?.reajustesContrato ?? 0} {...toque("reajustesContrato")} />}
       {podeVer("pmoc") && (alertas?.pmocsExpirados ?? 0) > 0 && <AlertaItem href="/pmoc?status=EXPIRADO" icone={ShieldX} cor="text-atrasado" label="PMOC expirados" valor={alertas?.pmocsExpirados ?? 0} {...toque("pmocsExpirados")} />}

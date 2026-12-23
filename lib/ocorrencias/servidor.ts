@@ -454,7 +454,6 @@ export async function listarOcorrencias(empresaId: string, f: FiltroPainel, agor
       ] } : {}),
     },
     orderBy: [{ criadoEm: "asc" }],
-    take: 500,
     select: {
       id: true, tipo: true, origem: true, gravidade: true, descricao: true, criadoEm: true, etapa: true, etapaEm: true, resolvidaEm: true, dispensaMotivo: true,
       responsaveis: true, reincidenteDeId: true, clienteId: true, unidadeId: true, equipamentoId: true, atividadeId: true,
@@ -507,7 +506,7 @@ export async function detalheOcorrencia(empresaId: string, id: string, tipos: Ti
   });
   if (!o) return null;
   const onde = ondeFotosDoProblema(empresaId, o);
-  const fotos = onde ? await prisma.fotoAtendimento.findMany({ where: onde, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 12, select: { id: true, legenda: true, criadoEm: true } }) : [];
+  const fotos = onde ? await prisma.fotoAtendimento.findMany({ where: onde, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true, legenda: true, criadoEm: true } }) : [];
   const usuarios = new Map((await prisma.usuario.findMany({ where: { id: { in: o.eventos.map((e) => e.usuarioId).filter((x): x is string => !!x) } }, select: { id: true, nome: true } })).map((u) => [u.id, u.nome]));
   return {
     reincidenteDe: o.reincidenteDe ? { id: o.reincidenteDe.id, resolvidaEm: o.reincidenteDe.resolvidaEm?.toISOString() ?? null } : null,
