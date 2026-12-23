@@ -182,7 +182,8 @@ async function jornada(nav, base, o) {
   await e.passo("Primeiro cliente e orçamento", async () => {
     const p = e.p;
     await e.menu(p, "/orcamentos/novo", "orcamento-novo", p.locator("[data-salvar-orcamento]"));
-    await e.clicar(p.getByText("Cadastrar agora"));
+    if (await e.tem(p.getByText("Cadastrar agora"))) await e.clicar(p.getByText("Cadastrar agora"));
+    else { await e.clicar(p.locator('[data-campo-cadastro="cliente"] input')); await e.clicar(p.locator("[data-novo-cliente]")); }
     const j = p.getByRole("dialog", { name: /Novo cliente/ }).last();
     await e.tela(p, "cliente-rapido", j);
     await e.digitar(j.getByPlaceholder("Somente números"), d.cliente);
@@ -340,7 +341,7 @@ async function jornada(nav, base, o) {
     const p = e.p;
     await e.menu(p, "/financeiro/contas-receber", "contas-a-receber");
     if (!(await e.tem(p.locator("tbody tr [data-abrir-detalhes]"), 1500))) {
-      e.trava("Contas a receber mostra o mês vazio: a conta criada vence no mês seguinte");
+      if (!(await e.tem(p.locator("[data-noutro-periodo]:visible")))) e.trava("Contas a receber mostra o mês vazio: a conta criada vence no mês seguinte");
       await e.clicar(p.locator("[data-ver-todo-periodo]:visible"));
     }
     await e.clicar(p.locator("[data-abrir-detalhes]"));
