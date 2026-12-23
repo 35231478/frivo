@@ -958,7 +958,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     colunas: [
       { key: "nome", label: "Tabela", ordenar: "nome" }, { key: "vigenciaFim", label: "Término", ordenar: "vigenciaFim", largura: 96 },
       { key: "regraPercentual", label: "Método de ajuste de preços", ordenar: "regraPercentual", largura: 232 }, { key: "situacaoTabela", label: "Situação", largura: 96 },
-      { key: "itens", label: "Itens", ordenar: (dir) => ({ itens: { _count: dir } }), largura: 64 }, { key: "uso", label: "Clientes", ordenar: (dir) => ({ clientes: { _count: dir } }) },
+      { key: "itens", label: "Itens", ordenar: (dir) => ({ itens: { _count: dir } }), largura: 84 }, { key: "uso", label: "Clientes", ordenar: (dir) => ({ clientes: { _count: dir } }) },
     ],
     faixas: [
       { id: "todas", rotulo: "Todas", ativo: "todos" },
