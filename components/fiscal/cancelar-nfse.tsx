@@ -133,7 +133,7 @@ export function CancelarNfse({ onMudou }: { onMudou?: () => void }) {
 
             {emAndamento && (
               <div className="space-y-2" data-cancelamento-andamento={c!.status}>
-                <p className="flex items-center gap-2 text-ink"><Loader2 className="w-4 h-4 animate-spin" />{ROTULO_CANCELAMENTO[c!.status as StatusCancelamento]}{c!.pedidoEm ? ` em ${formatarDataHora(c!.pedidoEm)}` : ""}.</p>
+                <p className="flex items-center gap-2 text-ink"><Loader2 className="w-4 h-4 animate-spin" />{ROTULO_CANCELAMENTO[c!.status as StatusCancelamento]}{c!.pedidoEm ? `${c!.status === "EM_ANALISE" ? ", pedido" : ""} em ${formatarDataHora(c!.pedidoEm)}` : ""}.</p>
                 {c!.status === "EM_ANALISE" && <p className="text-ink-muted">{MSG_CANCELAR.emAnalise}</p>}
                 <p className="text-ink-muted">{rotuloMotivo(c!.codigo)}: {c!.motivo}</p>
                 <div className="flex justify-end gap-2">
@@ -183,7 +183,7 @@ export function CancelarNfse({ onMudou }: { onMudou?: () => void }) {
                 <FormField label={MSG_CANCELAR.descricao} required>
                   <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={MOTIVO_MAX} rows={3} placeholder="Ex.: nota emitida com o valor errado" data-campo="motivo-cancelamento" />
                 </FormField>
-                <p className={`text-xs ${tamanho && tamanho < MOTIVO_MIN ? "text-atencao-texto" : "text-ink-muted"}`} data-contador>{tamanho} de {MOTIVO_MIN} a {MOTIVO_MAX} caracteres</p>
+                <p className={`text-xs ${tamanho && tamanho < MOTIVO_MIN ? "text-atencao-texto" : "text-ink-muted"}`} data-contador>{tamanho} caracteres (de {MOTIVO_MIN} a {MOTIVO_MAX})</p>
 
                 {modo === "prefeitura" && (
                   <FormField label={MSG_CANCELAR.protocoloPrefeitura}>

@@ -42,7 +42,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { LoteNotas } from "@/components/fiscal/lote-notas";
 import { SituacaoEmissao } from "@/components/fiscal/situacao-emissao";
 import { abrirCancelamentoNfse, CancelarNfse } from "@/components/fiscal/cancelar-nfse";
-import { MSG_CANCELAR, rotuloDoPedido } from "@/lib/nfse/cancelamento";
+import { MSG_CANCELAR, pedidoEmAndamento, rotuloDoPedido } from "@/lib/nfse/cancelamento";
 import type { SituacaoEmissaoTela } from "@/lib/nfse/situacao-emissao-server";
 
 /**
@@ -337,7 +337,7 @@ function AcoesNota({ n, onDetalhes, onReconsultar, onExcluir, consultando }: { n
             <ItemMenu icone={Download} href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} desabilitado={!a.xml} motivo={motivoSemArquivo(n.status, "xml")} id="xml">Baixar XML</ItemMenu>
             {a.reconsultar && <ItemMenu icone={RefreshCw} onClick={() => { fechar(); onReconsultar(); }} id="reconsultar">Reconsultar status</ItemMenu>}
             {a.reemitir && <ItemMenu icone={RotateCcw} href={a.reemitir} id="reemitir">Corrigir e reemitir</ItemMenu>}
-            {a.cancelar && <ItemMenu icone={Ban} onClick={() => { fechar(); abrirCancelamentoNfse(n.id); }} desabilitado={!podeCancelar} motivo={MSG_CANCELAR.semPermissao} perigo id="cancelar">{MSG_CANCELAR.menu}</ItemMenu>}
+            {a.cancelar && <ItemMenu icone={Ban} onClick={() => { fechar(); abrirCancelamentoNfse(n.id); }} desabilitado={!podeCancelar} motivo={MSG_CANCELAR.semPermissao} perigo={!pedidoEmAndamento(n.cancelamentoStatus)} id="cancelar">{pedidoEmAndamento(n.cancelamentoStatus) ? MSG_CANCELAR.ver : MSG_CANCELAR.menu}</ItemMenu>}
             {a.excluir && <ItemMenu icone={Trash2} onClick={() => { fechar(); onExcluir(); }} perigo id="excluir">{MSG_EXCLUIR_NOTA.item}</ItemMenu>}
           </>
         )}
@@ -478,7 +478,7 @@ function GavetaNota({ id, versao, onFechar, onReconsultar, onExcluir, consultand
                 {a.xml && <a href={`/api/fiscal/notas/${n.id}/arquivo?tipo=xml`} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="xml"><Download className="w-4 h-4" /> XML</a>}
                 {a.origem && <Link prefetch={false} href={a.origem} className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-gaveta="origem"><ExternalLink className="w-4 h-4" /> Abrir origem</Link>}
                 {a.excluir && <button type="button" onClick={() => onExcluir(n.id)} disabled={consultando} className="btn-danger inline-flex items-center gap-1.5 text-sm" data-gaveta="excluir"><Trash2 className="w-4 h-4" /> Excluir</button>}
-                {a.cancelar && pode("financeiro", "cancelarNfse") && <button type="button" onClick={() => abrirCancelamentoNfse(n.id)} className="btn-danger inline-flex items-center gap-1.5 text-sm" data-gaveta="cancelar"><Ban className="w-4 h-4" /> {MSG_CANCELAR.menu}</button>}
+                {a.cancelar && pode("financeiro", "cancelarNfse") && <button type="button" onClick={() => abrirCancelamentoNfse(n.id)} className={cn(pedidoEmAndamento(n.cancelamentoStatus) ? "btn-secondary" : "btn-danger", "inline-flex items-center gap-1.5 text-sm")} data-gaveta="cancelar"><Ban className="w-4 h-4" /> {pedidoEmAndamento(n.cancelamentoStatus) ? MSG_CANCELAR.ver : MSG_CANCELAR.menu}</button>}
               </div>
             )}
           </div>

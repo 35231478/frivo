@@ -202,6 +202,7 @@ export function opcoesDeEfeito(ctx: ContextoEfeitos): OpcaoEfeito[] {
 export const MSG_CANCELAR = {
   titulo: "Cancelar nota fiscal",
   menu: "Cancelar nota",
+  ver: "Ver cancelamento",
   motivo: "Motivo do cancelamento",
   descricao: "Descreva o motivo",
   regra: "Regra da prefeitura",
