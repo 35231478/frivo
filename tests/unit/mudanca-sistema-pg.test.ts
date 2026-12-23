@@ -116,6 +116,22 @@ describe.skipIf(!URL_PG)("mudança de sistema (PostgreSQL real)", () => {
     expect(await prisma.centroCusto.count({ where: { empresaId: "e1" } })).toBe(0);
   });
 
+  it("Caçada U3: a planilha não marca como padrão a conta que a tela recusa (cartão, inativa); a caixinha que já é a padrão passa", async () => {
+    await prisma.contaBancaria.createMany({ data: [
+      { id: "cbCartao", empresaId: "e1", nome: "Cartão da empresa", tipo: "CARTAO_CREDITO" },
+      { id: "cbVelha", empresaId: "e1", nome: "Conta encerrada", tipo: "CORRENTE", ativo: false },
+      { id: "cbCaixa", empresaId: "e1", nome: "Caixa", tipo: "CAIXINHA", padrao: true },
+    ] });
+    const cab = ["Nome da conta", "Padrão"];
+    for (const nome of ["Cartão da empresa", "Conta encerrada"]) {
+      const r = await importar("contas-bancarias", csv([cab, [nome, "Sim"]]));
+      expect(r.json, nome).toMatchObject({ criados: 0, atualizados: 0 });
+    }
+    expect((await prisma.contaBancaria.findMany({ where: { padrao: true } })).map((c: any) => c.id)).toEqual(["cbCaixa"]);
+    expect((await importar("contas-bancarias", csv([cab, ["Caixa", "Sim"], ["Cartão da empresa", "Não"]]))).json).toMatchObject({ atualizados: 2, comErro: 0 });
+    expect((await prisma.contaBancaria.findMany({ where: { padrao: true } })).map((c: any) => c.id)).toEqual(["cbCaixa"]);
+  });
+
   it("planilha de pessoas: só fornecedor não vira cliente; só cliente não vira fornecedor; os dois entram nas duas", async () => {
     const pessoas = () => csv([
       ["Nome", "CPF/CNPJ", "Tipo de pessoa", "Perfil"],

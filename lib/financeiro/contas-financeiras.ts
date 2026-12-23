@@ -191,6 +191,13 @@ export function limparParaTipo<T extends Record<string, unknown>>(tipo: TipoCont
   return out as T;
 }
 
+/** Por que esta conta não pode ser a padrão da empresa (null = pode). A mesma regra na tela, na API e na planilha */
+export function motivoSemPadrao(c: { tipo?: unknown; ativo?: unknown }): string | null {
+  if (c.ativo === false) return "Conta inativa não pode ser a padrão: reative antes.";
+  if (ehTipoConta(c.tipo) && c.tipo !== "CORRENTE") return "Só a conta corrente pode ser a padrão.";
+  return null;
+}
+
 /** O resumo do passo feito (o passo fecha e mostra o que foi escolhido, com "Editar") */
 export function resumoDosDados(d: DadosConta & { bancoNome?: string; contaPagamentoNome?: string }): string {
   if (!ehTipoConta(d.tipo)) return "";

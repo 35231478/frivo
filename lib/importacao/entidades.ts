@@ -1777,6 +1777,9 @@ const contasBancarias: DefImportacao = {
     if (dataSaldo && dataSaldo > chaveHojeBR()) erros.push("data_do_saldo: não pode ser uma data futura.");
     const padrao = opcao(v.padrao, SIM_NAO, "padrao");
     if (padrao.erro) erros.push(padrao.erro);
+    // Caçada U3: a conta que já existe segue a regra da tela (inativa, cartão e caixinha não são a padrão)
+    const semPadrao = padrao.valor === "sim" && nome ? ctx.mapas?.contaSemPadrao?.get(ctx.existentes.get(`nome:${chaveNome(nome)}`) ?? "") : undefined;
+    if (semPadrao) erros.push(`padrao: ${semPadrao}`);
     if (erros.length) return { ok: false, erros, rotulo };
     const avisos = dataSaldo && saldo !== undefined ? avisoSaldoAntigo(dataSaldo, chaveHojeBR()) : null;
     return {
