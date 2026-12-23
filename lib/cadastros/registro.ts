@@ -1451,7 +1451,7 @@ export function camposValidacao(e: z.ZodError, def: DefCadastro): Record<string,
 /** Mensagem legível do erro de validação (campo desconhecido incluso). */
 export function mensagemValidacao(e: z.ZodError, def: DefCadastro): string {
   const i = e.issues[0];
-  if (!i) return "Dados inválidos.";
+  if (!i) return "Dados inválidos. Confira os campos e tente de novo.";
   if (i.code === "unrecognized_keys") return `Campo não permitido: ${i.keys.join(", ")}.`;
   const campo = def.campos.find((c) => c.key === i.path[0])?.label;
   return campo ? `${campo}: ${i.message}` : i.message;

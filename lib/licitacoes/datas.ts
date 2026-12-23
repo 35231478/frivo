@@ -146,4 +146,4 @@ export const dataSchema = z.object({
 });
 export type DataInput = z.infer<typeof dataSchema>;
 
-export const concluirSchema = z.object({ concluida: z.boolean({ required_error: "Dados inválidos.", invalid_type_error: "Dados inválidos." }) });
+export const concluirSchema = z.object({ concluida: z.boolean({ required_error: "Dados inválidos. Confira os campos e tente de novo.", invalid_type_error: "Dados inválidos." }) });
