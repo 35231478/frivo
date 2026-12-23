@@ -161,8 +161,8 @@ describe.skipIf(!URL_PG)("NFS-e: dados fiscais do serviço (PostgreSQL real)", (
     const cab = ["nome", "codigo_lc116", "aliquota_iss"];
     logar(GESTOR);
     const r = await importar([cab, ["Pintura", "1401", "3"], ["Sem fiscal", "", ""]]);
-    expect(r.status).toBe(200);
-    expect(r.json).toMatchObject({ criados: 1, comErro: 1 });
+    expect(r.status).toBe(400); // tudo ou nada (#1418)
+    expect(await prisma.servico.findFirst({ where: { nome: "Sem fiscal" } })).toBeNull();
     expect(await prisma.servico.findFirst({ where: { nome: "Pintura" } })).toBeNull();
     logar(GESTOR_FISCAL);
     expect((await importar([cab, ["Pintura", "1401", "3"]])).json).toMatchObject({ criados: 1, comErro: 0 });

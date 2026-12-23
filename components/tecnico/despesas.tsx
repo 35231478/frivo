@@ -260,10 +260,10 @@ export function VistaDespesas() {
                   {d.descricao && <span className="min-w-0 break-words">{d.descricao}</span>}
                 </p>
                 <p className="flex flex-wrap gap-x-3 text-sm">
-                  <PontoEstado tom={TOM_SITUACAO[sit]} rotulo={d.erroEnvio ? "Não enviada" : d.pendente ? "No aparelho" : ROTULO_SITUACAO[d.situacao]} data-situacao-despesa={sit} />
+                  <PontoEstado tom={TOM_SITUACAO[sit]} rotulo={d.erroEnvio ? "Não enviada" : d.pendente ? "No celular" : ROTULO_SITUACAO[d.situacao]} data-situacao-despesa={sit} />
                   {d.doEscritorio && <span className="text-ink-muted" data-despesa-do-escritorio>Lançada pelo escritório</span>}
-                  {d.corrigidaNoAparelho && !d.erroCorrecao && <span className="text-ink-muted" data-correcao-no-aparelho>Correção no aparelho</span>}
-                  {d.reenviadaNoAparelho && !d.erroCorrecao && <span className="text-ink-muted" data-reenvio-no-aparelho>Reenvio no aparelho</span>}
+                  {d.corrigidaNoAparelho && !d.erroCorrecao && <span className="text-ink-muted" data-correcao-no-aparelho>Correção no celular</span>}
+                  {d.reenviadaNoAparelho && !d.erroCorrecao && <span className="text-ink-muted" data-reenvio-no-aparelho>Reenvio no celular</span>}
                 </p>
                 {d.erroEnvio && <p className="text-sm text-atrasado-texto" data-erro-envio>{d.erroEnvio}</p>}
                 {d.situacao === "RECUSADA" && d.motivoRecusa && <p className="text-sm text-atrasado-texto" data-motivo-recusa>Motivo: {d.motivoRecusa}</p>}
@@ -492,9 +492,12 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, reenviar, onFech
             ) : <BotaoCamera grande sobreModal onde="despesa" rotulo={politica.exigeFoto ? "Foto do cupom" : "Foto do cupom (opcional)"} titulo="Despesa" passos={passosCupom} />}
         </div>
         {avisoLimite && <p className="rounded-card bg-surface-alt p-3 text-sm text-ink" role="status" data-aviso-limite>{avisoLimite}</p>}
-        <button type="button" disabled={!pronta || gravando} onClick={lancar} data-salvar-despesa
-          className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold disabled:opacity-40 touch-target">{reenviar ? "Reenviar" : corrigir ? "Salvar correção" : "Lançar"}</button>
-        {!pronta && falta.length > 0 && <p className="text-sm text-ink-muted text-center" data-falta-despesa>{textoFaltaDespesa(falta)}</p>}
+        {/* O botão e o que falta presos na base da folha, como no Pausar: antes, o "Lançar" nascia abaixo da tela */}
+        <div className="sticky bottom-0 -mx-1 px-1 pt-2 pb-1 bg-white space-y-1 after:absolute after:inset-x-0 after:top-full after:h-5 after:bg-white after:content-['']" data-rodape-despesa>
+          <button type="button" disabled={!pronta || gravando} onClick={lancar} data-salvar-despesa
+            className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold disabled:opacity-40 touch-target">{reenviar ? "Reenviar" : corrigir ? "Salvar correção" : "Lançar"}</button>
+          {!pronta && falta.length > 0 && <p className="text-sm text-ink-muted text-center" data-falta-despesa>{textoFaltaDespesa(falta)}</p>}
+        </div>
       </div>
     </Modal>
   );

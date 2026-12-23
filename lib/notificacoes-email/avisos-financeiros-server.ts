@@ -65,7 +65,7 @@ export async function enviarResumosFinanceiros(agora = new Date()) {
   const ligados = prefs.filter((p) => emailLigado(lerPreferenciaEmail(p.valor), "RESUMO_FINANCEIRO")).map((p) => p.usuarioId);
   if (!ligados.length) return { empresas: 0, enviados: 0 };
   const usuarios = await prisma.usuario.findMany({
-    where: { id: { in: ligados }, ativo: true },
+    where: { id: { in: ligados }, ativo: true, empresa: { ativo: true } },
     select: { id: true, email: true, empresaId: true, role: true, perfilAcesso: { select: { ativo: true, permissoes: true } } },
   });
   const porEmpresa = new Map<string, typeof usuarios>();

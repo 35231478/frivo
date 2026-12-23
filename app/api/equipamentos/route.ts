@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
     const resumo = await prisma.equipamento.findMany({
       where,
       select: {
-        id: true, nome: true, marca: true, modelo: true, capacidade: true, potencia: true, patrimonio: true,
+        id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, potencia: true, patrimonio: true, numeroSerie: true,
         setor: true, localizacao: true, ativo: true, unidadeId: true,
         unidade: { select: { id: true, nome: true } },
         tipoEquipamento: { select: { id: true, nome: true } },
