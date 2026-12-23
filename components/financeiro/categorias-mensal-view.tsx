@@ -121,7 +121,7 @@ export function CategoriasMensalView(p: CategoriasMensalViewProps) {
                   <tr>
                     <th className="sticky left-0 z-10 bg-surface-alt text-left font-semibold px-3 py-2 min-w-[11rem]">Categoria</th>
                     {p.meses.map((m) => <th key={m.mes} className="text-right font-semibold px-3 py-2 border-l border-surface-border whitespace-nowrap">{m.rotulo}</th>)}
-                    <th className="text-right font-semibold px-3 py-2 border-l border-surface-border">Total</th>
+                    <th className="text-right font-semibold px-3 py-2 border-l border-surface-border" data-total-preso="">Total</th>
                     <th className="text-right font-semibold px-3 py-2 border-l border-surface-border">%</th>
                   </tr>
                 </thead>
@@ -130,7 +130,7 @@ export function CategoriasMensalView(p: CategoriasMensalViewProps) {
                     <tr key={l.nome} className="hover:bg-surface-alt/40" data-categoria-mes={l.nome}>
                       <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-medium text-ink whitespace-nowrap">{l.nome}</th>
                       {l.valores.map((v, i) => <td key={i} className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border">{valor(v)}</td>)}
-                      <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border font-semibold" data-valor="total">{valor(l.total)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border font-semibold" data-valor="total" data-total-preso="">{valor(l.total)}</td>
                       <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border text-ink-muted">{pct(l.percentual)}</td>
                     </tr>
                   ))}
@@ -138,7 +138,7 @@ export function CategoriasMensalView(p: CategoriasMensalViewProps) {
                     <tr className="bg-surface-alt/60 font-semibold" data-categoria-total>
                       <th scope="row" className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2">Total</th>
                       {p.meses.map((m) => <td key={m.mes} className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border">{valor(m.total)}</td>)}
-                      <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border">{valor(p.total)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border" data-total-preso="">{valor(p.total)}</td>
                       <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap border-l border-surface-border">100,0%</td>
                     </tr>
                   )}

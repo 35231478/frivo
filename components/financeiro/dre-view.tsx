@@ -73,7 +73,7 @@ export function DreView(p: DreViewProps) {
 
   const celulas = (valores: ValoresDre, id: string, rotulo: string, destaque?: boolean) => colunas.map((c) => (
     <Fragment key={`${id}-${c.i}`}>
-      <td className={cn("px-3 py-1.5 text-right tabular-nums whitespace-nowrap border-l border-surface-border", destaque && valores[c.i] < 0 && "text-atrasado", c.i === n && TOTAL_PRESO)}
+      <td className={cn("px-3 py-1.5 text-right tabular-nums whitespace-nowrap border-l border-surface-border", destaque && valores[c.i] < 0 && "text-atrasado", c.i === n && "bg-surface-alt")} {...(c.i === n && TOTAL_PRESO)}
         data-periodo={c.periodo} data-valor-dre>
         <ValorClicavel valor={valores[c.i]} texto={valorSemMoeda(valores[c.i])} rotulo={`${rotulo}, ${c.rotulo}`} onAbrir={() => setCelula(hrefCelulaDre(p.base, p.params, id, c.periodo))} />
       </td>
@@ -133,7 +133,7 @@ export function DreView(p: DreViewProps) {
               <th className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 max-sm:w-40 sm:min-w-[260px]">Descrição</th>
               {colunas.map((c) => (
                 <Fragment key={c.i}>
-                  <th className={cn("text-right px-3 py-2 border-l border-surface-border whitespace-nowrap", c.i === n && TOTAL_PRESO)} data-coluna-periodo={c.periodo}>{c.rotulo}</th>
+                  <th className={cn("text-right px-3 py-2 border-l border-surface-border whitespace-nowrap", c.i === n && "bg-surface-alt")} {...(c.i === n && TOTAL_PRESO)} data-coluna-periodo={c.periodo}>{c.rotulo}</th>
                   {av && <th className="text-right font-medium px-2 py-2 whitespace-nowrap">AV%</th>}
                   {ah && <th className="text-right font-medium px-2 py-2 whitespace-nowrap">AH%</th>}
                 </Fragment>

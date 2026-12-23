@@ -25,7 +25,7 @@ export async function sugestoesDaOsDeOrigem(empresaId: string, os: { id: string;
     }),
     prisma.checklistResposta.findMany({
       where: { empresaId, atividade: { ordemServicoId: os.id, status: { not: "CANCELADA" } }, status: "ATENCAO" },
-      orderBy: { respondidoEm: "asc" }, take: 60,
+      orderBy: { respondidoEm: "asc" },
       select: { textoItem: true, observacao: true, equipamentoId: true },
     }),
     equipamentosDaOs(empresaId, os.id),

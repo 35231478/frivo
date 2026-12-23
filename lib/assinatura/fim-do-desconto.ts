@@ -24,7 +24,7 @@ export function emailDoFimDoDesconto(empresa: string, codigo: string, ultimoDia:
   const html = [
     `<p>O desconto do cupom ${escaparHtml(codigo)} da ${escaparHtml(empresa)} no Frivo vale até ${dataBR(ultimoDia)}.</p>`,
     `<p>A fatura que vence em ${dataBR(primeiraCheia)} vem com o valor cheio do plano: ${reais(valorCheio)} por mês.</p>`,
-    link ? `<p><a href="${escaparHtml(link)}">Abrir Plano e assinatura</a></p>` : "",
+    link ? `<p><a href="${escaparHtml(link)}">Abrir Plano e faturamento</a></p>` : "",
   ].join("");
   return { assunto, html };
 }

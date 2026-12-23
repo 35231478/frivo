@@ -75,7 +75,7 @@ export const CABECALHO_PRESO = "sticky top-0 z-20 bg-surface-alt text-xs font-se
 /** A primeira coluna presa à esquerda (o fundo é o da linha) */
 export const PRIMEIRA_PRESA = "sticky left-0 z-10";
 /** A coluna do total presa à direita. No celular só a primeira fica presa: as duas cobririam a tabela */
-export const TOTAL_PRESO = "md:sticky md:right-0 md:z-[5] bg-surface-alt md:shadow-[inset_1px_0_0_theme(colors.surface.border)]";
+export const TOTAL_PRESO = { "data-total-preso": "" } as const;
 
 /**
  * A moldura de todo relatório aberto (diferenças do Conta Azul, linhas 116 a 123 e 132): o título com a estrela, a volta e

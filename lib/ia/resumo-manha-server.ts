@@ -5,6 +5,8 @@
  *  - Só consulta e regra: nada chama o modelo nem entra em ia_uso (não gasta o limite do teste).
  *  - O contexto é o da pessoa: as permissões do perfil dela, o escopo de OS dela, os módulos da empresa. Sem a
  *    permissão do financeiro, nem o dinheiro nem o valor recebido aparecem. Técnico não recebe resumo.
+ *  - Cada número pede a permissão da tela dele, como no Painel: OS, contratos, PMOC, orçamentos (só os próprios, para
+ *    quem tem a marca) e contas a receber (o recebido, o vencido e o devedor). Sem ela, o número é null e não aparece.
  *  - A entrega é injetável (`Entregador`). Nos testes (NODE_ENV=test) ou com FRIVO_MENSAGEM_SIMULADA=1, a entrega
  *    padrão não chama a Meta nem o Resend: grava SIMULADO. Nenhuma mensagem real sai de um teste.
  *  - Um por pessoa e dia: a chave única (usuario_id, dia) segura a rotina que roda mais de uma vez.
@@ -13,9 +15,9 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { permissoesDoUsuario } from "@/lib/permissoes";
 import { modulosDesligados } from "@/lib/modulos/servidor";
-import { ehTecnico, escopoOs, verFinanceiro, type ContextoIA } from "@/lib/ia/base";
+import { ehTecnico, escopoOs, podeCtx, verFinanceiro, type ContextoIA } from "@/lib/ia/base";
 import { iaLigada } from "@/lib/ia/ferramentas";
-import { comEscopo } from "@/lib/escopo/proprios";
+import { comEscopo, filtroOrcamentos, soProprios } from "@/lib/escopo/proprios";
 import { chaveDiaBR, hojeDiaCivil, inicioHojeBR } from "@/lib/fuso";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import { rotuloDaOs } from "@/lib/os/rotulo";
@@ -71,40 +73,48 @@ export async function dadosDoResumo(p: Pessoa, agora: Date): Promise<DadosResumo
   const eo = escopoOs(ctx) as Prisma.OrdemServicoWhereInput;
   const os = (w: Prisma.OrdemServicoWhereInput) => comEscopo({ empresaId, ...w } as Prisma.OrdemServicoWhereInput, eo);
   const fin = verFinanceiro(ctx);
+  const receber = fin && podeCtx(ctx, "financeiro", "contasReceber");
+  const verOs = podeCtx(ctx, "ordens"), verContratos = podeCtx(ctx, "contratos"), verPmoc = podeCtx(ctx, "pmoc"), verOrcamentos = podeCtx(ctx, "orcamentos");
+  const quem = { id: ctx.usuarioId, role: ctx.role, permissoes: ctx.permissoes };
+  const nada = Promise.resolve(null);
   const ontem = { gte: inicioHojeBR(agora, -1), lt: inicioHojeBR(agora) };
   const hoje = { gte: inicioHojeBR(agora), lt: inicioHojeBR(agora, 1) };
 
   const [concluidas, abertas, recebido, visitas, tecnicosAtivos, atrasadas, maisAtrasada, contratos, pmoc, orcamentos, rp, devedores] = await Promise.all([
-    prisma.ordemServico.count({ where: os({ status: "CONCLUIDA", dataConclusao: ontem }) }),
-    prisma.ordemServico.count({ where: os({ criadoEm: ontem }) }),
-    fin ? recebidoNoPeriodo(empresaId, { gte: hojeDiaCivil(agora, -1), lt: hojeDiaCivil(agora) }).then((r) => r.valor) : Promise.resolve(null),
-    prisma.atividadeOs.groupBy({
+    verOs ? prisma.ordemServico.count({ where: os({ status: "CONCLUIDA", dataConclusao: ontem }) }) : nada,
+    verOs ? prisma.ordemServico.count({ where: os({ criadoEm: ontem }) }) : nada,
+    receber ? recebidoNoPeriodo(empresaId, { gte: hojeDiaCivil(agora, -1), lt: hojeDiaCivil(agora) }).then((r) => r.valor) : Promise.resolve(null),
+    verOs ? prisma.atividadeOs.groupBy({
       by: ["tecnicoId"],
       where: { empresaId, dataAgendada: hoje, status: { not: "CANCELADA" }, ordemServico: comEscopo({ status: { not: "CANCELADA" } } as Prisma.OrdemServicoWhereInput, eo) },
       _count: { _all: true },
-    }),
-    prisma.tecnico.findMany({ where: { empresaId, ativo: true }, select: { id: true } }),
-    prisma.ordemServico.count({ where: os(whereOsAtrasada(agora) as Prisma.OrdemServicoWhereInput) }),
-    prisma.ordemServico.findFirst({
+    }) : nada,
+    verOs ? prisma.tecnico.findMany({ where: { empresaId, ativo: true }, select: { id: true } }) : nada,
+    verOs ? prisma.ordemServico.count({ where: os(whereOsAtrasada(agora) as Prisma.OrdemServicoWhereInput) }) : nada,
+    verOs ? prisma.ordemServico.findFirst({
       where: os(whereOsAtrasada(agora) as Prisma.OrdemServicoWhereInput),
       orderBy: [{ prazoExecucao: "asc" }, { previsaoConclusao: "asc" }],
       select: { numero: true, prazoExecucao: true, previsaoConclusao: true, cliente: { select: { nome: true, nomeFantasia: true } } },
-    }),
-    contarContratosVencendo(empresaId, agora).catch(() => ({ contratosVencendo: 0 })),
-    contarAvisosPmoc(empresaId, agora).catch(() => ({ pmocsVencendo: 0, pmocsExpirados: 0 })),
-    diasOrcamentoVencendo(empresaId).then((dias) => prisma.orcamento.count({ where: whereOrcamentos(empresaId, { validade: FILTRO_VENCENDO }, agora, dias) })).catch(() => 0),
-    fin ? dadosReceberPagar(empresaId, { receber: true }, agora) : Promise.resolve(null),
-    fin ? inadimplentesDaEmpresa(empresaId, agora) : Promise.resolve(null),
+    }) : nada,
+    verContratos ? contarContratosVencendo(empresaId, agora).catch(() => ({ contratosVencendo: 0 })) : nada,
+    verPmoc ? contarAvisosPmoc(empresaId, agora).catch(() => ({ pmocsVencendo: 0, pmocsExpirados: 0 })) : nada,
+    verOrcamentos ? diasOrcamentoVencendo(empresaId).then((dias) => prisma.orcamento.count({
+      where: comEscopo(whereOrcamentos(empresaId, { validade: FILTRO_VENCENDO }, agora, dias) as Prisma.OrcamentoWhereInput, filtroOrcamentos(quem)),
+    })).catch(() => 0) : nada,
+    fin ? dadosReceberPagar(empresaId, { receber }, agora) : Promise.resolve(null),
+    receber ? inadimplentesDaEmpresa(empresaId, agora) : Promise.resolve(null),
   ]);
 
-  const comVisita = new Set(visitas.map((v) => v.tecnicoId).filter((x): x is string => !!x));
-  const totalVisitas = visitas.reduce((s, v) => s + v._count._all, 0);
-  const semVisita = tecnicosAtivos.filter((t) => !comVisita.has(t.id)).length;
-  const dinheiro = rp ? { receberHoje: rp.receber?.hoje.valor ?? 0, vencido: rp.receber?.vencidos.valor ?? 0, pagarHoje: rp.pagar.hoje.valor } : null;
+  const comVisita = new Set((visitas ?? []).map((v) => v.tecnicoId).filter((x): x is string => !!x));
+  const totalVisitas = (visitas ?? []).reduce((s, v) => s + v._count._all, 0);
+  // Quem só vê as próprias OS não sabe a agenda dos outros: o técnico com visita de outra OS pareceria livre
+  const tecnicos = soProprios(quem, "ordens") ? [] : tecnicosAtivos ?? [];
+  const semVisita = tecnicos.filter((t) => !comVisita.has(t.id)).length;
+  const dinheiro = rp ? { receberHoje: rp.receber?.hoje.valor ?? null, vencido: rp.receber?.vencidos.valor ?? null, pagarHoje: rp.pagar.hoje.valor } : null;
   const risco = {
     osAtrasadas: atrasadas,
-    contratosVencendo: contratos.contratosVencendo ?? 0,
-    pmocVencendo: (pmoc.pmocsVencendo ?? 0) + (pmoc.pmocsExpirados ?? 0),
+    contratosVencendo: contratos ? contratos.contratosVencendo ?? 0 : null,
+    pmocVencendo: pmoc ? (pmoc.pmocsVencendo ?? 0) + (pmoc.pmocsExpirados ?? 0) : null,
     orcamentosVencendo: orcamentos,
   };
 
@@ -123,13 +133,13 @@ export async function dadosDoResumo(p: Pessoa, agora: Date): Promise<DadosResumo
   if (risco.contratosVencendo) acoes.push({ tipo: "contrato", peso: 40, texto: `Renovar ${plural(risco.contratosVencendo, "contrato vencendo", "contratos vencendo")}.` });
   if (risco.pmocVencendo) acoes.push({ tipo: "pmoc", peso: 35, texto: `Ver ${plural(risco.pmocVencendo, "PMOC vencendo", "PMOCs vencendo")}.` });
   if (risco.orcamentosVencendo) acoes.push({ tipo: "orcamento", peso: 30, texto: `Retomar ${plural(risco.orcamentosVencendo, "orçamento que vence", "orçamentos que vencem")} em breve.` });
-  if (semVisita && totalVisitas < tecnicosAtivos.length * 2) acoes.push({ tipo: "agenda", peso: 25, texto: `Encaixar visitas para ${plural(semVisita, "técnico livre", "técnicos livres")} hoje.` });
+  if (semVisita && totalVisitas < tecnicos.length * 2) acoes.push({ tipo: "agenda", peso: 25, texto: `Encaixar visitas para ${plural(semVisita, "técnico livre", "técnicos livres")} hoje.` });
 
   return {
     empresa: p.empresa,
     dia: chaveDiaBR(agora),
     ontem: { concluidas, abertas, recebido },
-    hoje: { visitas: totalVisitas, tecnicos: comVisita.size, semVisita },
+    hoje: verOs ? { visitas: totalVisitas, tecnicos: comVisita.size, semVisita } : null,
     dinheiro,
     risco,
     acoes,
@@ -204,7 +214,7 @@ export async function enviarResumosDaHora(agora = new Date(), entregar: Entregad
   const conta = { enviados: 0, simulados: 0, falhas: 0, pulados: 0 };
   if (!(await tabelaPronta())) return conta;
   const dia = hojeDiaCivil(agora);
-  const ligados = await prisma.resumoManhaConfig.findMany({ where: { ativo: true }, take: 2000 });
+  const ligados = await prisma.resumoManhaConfig.findMany({ where: { ativo: true } });
   const ja = new Set((await prisma.resumoManhaEnvio.findMany({ where: { dia, usuarioId: { in: ligados.map((l) => l.usuarioId) } }, select: { usuarioId: true } })).map((e) => e.usuarioId));
   for (const c of ligados) {
     if (ja.has(c.usuarioId) || !deveSair(c.hora, agora)) { conta.pulados++; continue; }

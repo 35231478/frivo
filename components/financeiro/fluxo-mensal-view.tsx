@@ -64,12 +64,14 @@ export function FluxoMensalView(p: FluxoMensalViewProps) {
     ...p.meses.map((m) => ({ chave: m.mes, rotulo: rotuloMesCurto(m.mes), dados: m })),
     { chave: "total", rotulo: `Total ${p.ano}`, dados: p.total },
   ];
+  // O Total fica preso à direita (globals.css): as colunas dele, uma ao lado da outra
+  const ladoPreso = (chave: string, lado: (typeof lados)[number]) => (chave !== "total" ? undefined : lados.length > 1 ? lado : "");
   /** `abre`: a linha tem lançamentos (o saldo e a diferença são conta de outras linhas) */
   const celulas = (par: Par, chave: string, l: { rotulo: string; saida?: boolean; destaque?: boolean }, abre?: Omit<CelulaMensal, "lado" | "mes">) => lados.map((lado) => {
     const v = valorDoLado(par, lado, l.saida), texto = valorSemMoeda(v);
     return (
       <td key={`${chave}-${lado}`} className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap", lado === "previsto" && lados.length > 1 ? "text-ink-muted" : "text-ink",
-        l.destaque && v < 0 && "text-atrasado", lado === lados[0] && "border-l border-surface-border", chave === "total" && (lados.length === 1 ? TOTAL_PRESO : "bg-surface-alt"))} data-mes={chave} data-lado={lado}>
+        l.destaque && v < 0 && "text-atrasado", lado === lados[0] && "border-l border-surface-border", chave === "total" && "bg-surface-alt")} data-mes={chave} data-lado={lado} data-total-preso={ladoPreso(chave, lado)}>
         {abre && lado !== "diferenca"
           ? <ValorClicavel valor={v} texto={texto} rotulo={`${l.rotulo}, ${chave === "total" ? `total ${p.ano}` : rotuloMesCurto(chave)}, ${ROTULO_LADO_MENSAL[lado]}`} onAbrir={() => setCelula(hrefCelulaMensal({ ano: p.ano, contas, centros: p.centros }, { ...abre, lado, mes: chave }))} />
           : texto}
@@ -98,18 +100,18 @@ export function FluxoMensalView(p: FluxoMensalViewProps) {
         grafico={<GraficoFluxoMensal meses={p.meses} ver={p.ver} contasParam={p.contasParam} semSaldo={!!p.centros} />}
         niveis={{ tudoAberto, alternar: () => setAbertos(tudoAberto ? new Set() : new Set(queAbrem)), vazio: !queAbrem.length }}
         pilulas={<PilulaRelatorio id="centros" titulo="Centro de custo" opcoes={p.opcoesCentro} marcados={p.centros} aoMudar={(centros) => ir({ centros })} />}>
-        <table className="min-w-full text-sm" data-tabela-mensal>
+        <table className="min-w-full text-sm" data-tabela-mensal data-lados={lados.length}>
           <thead className={CABECALHO_PRESO}>
             <tr>
               <th rowSpan={lados.length > 1 ? 2 : 1} className="sticky left-0 z-10 bg-surface-alt text-left px-3 py-2 max-sm:w-40 sm:min-w-[220px]">Categoria</th>
               {colunas.map((c) => (
-                <th key={c.chave} colSpan={lados.length} className={cn("px-3 py-2 border-l border-surface-border whitespace-nowrap", lados.length > 1 ? "text-center" : "text-right", c.chave === "total" && lados.length === 1 && TOTAL_PRESO)} data-coluna-mes={c.chave}>{c.rotulo}</th>
+                <th key={c.chave} colSpan={lados.length} className={cn("px-3 py-2 border-l border-surface-border whitespace-nowrap", lados.length > 1 ? "text-center" : "text-right")} data-coluna-mes={c.chave} {...(c.chave === "total" && TOTAL_PRESO)}>{c.rotulo}</th>
               ))}
             </tr>
             {lados.length > 1 && (
               <tr>
                 {colunas.map((c) => lados.map((lado) => (
-                  <th key={`${c.chave}-${lado}`} className={cn("text-right font-medium px-3 py-1.5 whitespace-nowrap", lado === "previsto" && "border-l border-surface-border")}>{ROTULO_LADO_MENSAL[lado]}</th>
+                  <th key={`${c.chave}-${lado}`} className={cn("text-right font-medium px-3 py-1.5 whitespace-nowrap", lado === "previsto" && "border-l border-surface-border")} data-total-preso={ladoPreso(c.chave, lado)}>{ROTULO_LADO_MENSAL[lado]}</th>
                 )))}
               </tr>
             )}

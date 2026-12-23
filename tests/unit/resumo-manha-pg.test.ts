@@ -13,8 +13,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
-import { PRESETS, permissoesTotais } from "@/lib/permissoes";
-import { MAX_LINHAS } from "@/lib/ia/resumo-manha";
+import { montarPermissoes, PRESETS, permissoesTotais, type Permissoes } from "@/lib/permissoes";
+import { MAX_LINHAS, montarResumo } from "@/lib/ia/resumo-manha";
 import type { Entregador } from "@/lib/ia/resumo-manha-server";
 
 const URL_PG = process.env.PG_TESTE_URL;
@@ -130,6 +130,56 @@ describe.skipIf(!URL_PG)("Resumo da manhã (PostgreSQL real)", () => {
     expect(e.linhas.join("\n")).not.toMatch(/R\$|Dinheiro:|Cobrar/);
     expect(e.variaveis.join(" ")).not.toMatch(/R\$/);
     expect(e.variaveis[3]).toBe("sem acesso ao financeiro");
+  });
+
+  describe("cada número pede a permissão da tela dele", () => {
+    const resumoDe = async (permissoes: Permissoes, extra: { desligados?: Set<string> } = {}) => {
+      const p = (await srv.pessoaDoResumo("uG", "e1", AGORA))!;
+      return montarResumo(await srv.dadosDoResumo({ ...p, ctx: { ...p.ctx, permissoes, desligados: extra.desligados ?? p.ctx.desligados } as any }, AGORA)).linhas.join("\n");
+    };
+    beforeAll(async () => {
+      const vence = new Date("2026-12-24T00:00:00Z");
+      await prisma.contrato.create({ data: { id: "ct1", empresaId: "e1", clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", dataInicio: new Date("2026-01-01T00:00:00Z"), dataFim: vence } });
+      for (const [id, vendedorId] of [["o1", "uG"], ["o2", "uA"]]) {
+        await prisma.orcamento.create({ data: { id, empresaId: "e1", clienteId: "c1", codigo: `ORC-${id}`, nome: "Split", status: "ENVIADO", vendedorId, criadoPorId: vendedorId, validadeEm: vence, tokenPublico: `tk-${id}` } });
+      }
+    });
+    const OS = /OS concluída|OS aberta|OS atrasada|OS-100|visita/;
+
+    it("o administrador vê os cinco assuntos", async () => {
+      const t = await resumoDe(permissoesTotais());
+      expect(t).toMatch(OS);
+      expect(t).toMatch(/1 contrato vencendo/);
+      expect(t).toMatch(/2 orçamentos vencendo/);
+      expect(t).toMatch(/500,00 recebidos/);
+    });
+    it("Contador: só o financeiro, sem OS, contrato, PMOC nem orçamento", async () => {
+      const t = await resumoDe(PRESETS.CONTADOR);
+      expect(t).toMatch(/Dinheiro:.*vencidos/);
+      expect(t).not.toMatch(OS);
+      expect(t).not.toMatch(/contrato|PMOC|orçamento|Risco:|Hoje:/i);
+    });
+    it("Supervisor: as OS, sem contrato, orçamento nem dinheiro", async () => {
+      const t = await resumoDe(PRESETS.SUPERVISOR);
+      expect(t).toMatch(OS);
+      expect(t).not.toMatch(/contrato|orçamento|R\$/i);
+    });
+    it("financeiro sem Contas a receber: nem o recebido, nem o vencido, nem o devedor", async () => {
+      const t = await resumoDe(montarPermissoes({ financeiro: ["visualizar"] }));
+      expect(t).toMatch(/Dinheiro: nada a pagar hoje/);
+      expect(t).not.toMatch(/receb|vencidos|Cobrar|Padaria/);
+    });
+    it("Ver só os próprios: conta só os orçamentos da pessoa e não chama de livre o técnico dos outros", async () => {
+      const t = await resumoDe(montarPermissoes({ orcamentos: ["visualizar", "verSoProprios"], ordens: ["visualizar", "verSoProprios"] }));
+      expect(t).toMatch(/1 orçamento vencendo/);
+      expect(t).not.toMatch(/OS-100|livre|sem visita/);
+    });
+    it("módulo desligado na empresa: o número some até para o administrador", async () => {
+      expect(await resumoDe(permissoesTotais(), { desligados: new Set(["contratos"]) })).not.toMatch(/contrato/);
+    });
+    it("sem permissão nenhuma: só o título e o aviso de nada urgente", async () => {
+      expect((await resumoDe(montarPermissoes({}))).split("\n")).toHaveLength(2);
+    });
   });
 
   it("outra empresa: só os números dela", () => {

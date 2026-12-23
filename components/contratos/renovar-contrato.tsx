@@ -11,7 +11,7 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { toast } from "@/components/ui/avisos";
 import { formatarMoeda, cn } from "@/lib/utils";
 import { limparAcaoDaUrl } from "@/lib/contratos/acoes-linha";
-import { RENOVAR_MESES_MAX, dataDaChave, erroDoFimNovo, maisMeses, mesesAteOFimNovo, numeracaoNaRenovacao, textoNumeracaoNaRenovacao } from "@/lib/contratos/renovacao";
+import { RENOVAR_MESES_MAX, dataDaChave, erroDoFimNovo, fimMaisMeses, mesesAteOFimNovo, numeracaoNaRenovacao, textoNumeracaoNaRenovacao } from "@/lib/contratos/renovacao";
 
 /** O reajuste que a renovação mostra: o que já chegou (pode ir junto) ou o próximo (só informação) */
 export interface ReajusteDaRenovacao {
@@ -104,7 +104,7 @@ function DialogoRenovacao({ dados, aberto, onFechar }: { dados: DadosRenovacao; 
   const mudarMeses = (t: string) => {
     setMesesDigitados(t);
     const n = Number(t);
-    if (Number.isInteger(n) && n >= 1 && n <= RENOVAR_MESES_MAX) setFimNovo(maisMeses(dados.fimAtual, n));
+    if (Number.isInteger(n) && n >= 1 && n <= RENOVAR_MESES_MAX) setFimNovo(fimMaisMeses(dados.fimAtual, n));
   };
   const numeracao = dados.inicio ? numeracaoNaRenovacao({ inicio: dados.inicio, fimAtual: dados.fimAtual, fimNovo, periodicidade: dados.periodicidade }) : null;
 

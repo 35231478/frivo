@@ -41,6 +41,20 @@ describe("relatórios do financeiro no espaço apertado", () => {
     // Os valores e as datas (tabular-nums) nunca quebram
     expect(css).toMatch(/\[data-pagina-relatorio\] table td:not\(\.tabular-nums\) \{ white-space: normal; \}/);
   });
+  it("12 meses na mesma tabela: a 1ª coluna presa à esquerda e o Total preso à direita, como no Conta Azul", () => {
+    expect(css).toMatch(/@media screen and \(min-width: 768px\) \{\s*\[data-total-preso\] \{ @apply bg-surface-alt; position: sticky; right: 0;/);
+    // Previsto e Realizado: as duas colunas do Total, lado a lado
+    expect(css).toMatch(/\[data-total-preso="realizado"\] \{ min-width: 7\.5rem; \}\s*\[data-total-preso="previsto"\] \{ right: 7\.5rem; \}/);
+    for (const v of ["dre", "dre-centros", "fluxo-mensal", "categorias-mensal", "centros-analise"]) {
+      // A DRE e o Fluxo mensal usam a moldura do relatório: a rolagem da tabela é dela
+      const daMoldura = ["dre", "fluxo-mensal"].includes(v);
+      const tela = ler(`components/financeiro/${v}-view.tsx`) + (daMoldura ? ler("components/relatorios/moldura-relatorio.tsx") : "");
+      // O título e as células do Total
+      expect(tela.match(/data-total-preso|\.\.\.\([^\n]*TOTAL_PRESO\)/g)?.length, v).toBeGreaterThanOrEqual(2);
+      expect(tela, v).toMatch(/<th [^\n]*sticky left-0/);
+      expect(tela, v).toMatch(/overflow(-x)?-auto/);
+    }
+  });
   it("o menu lateral expõe o estado que a regra do menu fixo lê", () => {
     expect(ler("components/layout/sidebar.tsx")).toMatch(/data-menu-lateral=\{variant === "desktop" \? \(flutuando \? "hover" : colapsada \? "recolhido" : "aberto"\)/);
   });
