@@ -112,14 +112,15 @@ describe("o CSV", () => {
 });
 
 describe("o catálogo do pacote", () => {
-  it("21 arquivos numerados em ordem, nomes únicos, cada um numa parte", () => {
-    expect(ARQUIVOS).toHaveLength(21);
+  it("24 arquivos numerados em ordem, nomes únicos, cada um numa parte", () => {
+    // 22 a 24 (#1356): contas financeiras, categorias e centros de custo, as planilhas do financeiro da Implantação
+    expect(ARQUIVOS).toHaveLength(24);
     ARQUIVOS.forEach((a, i) => expect(a.nome).toMatch(new RegExp(`^${String(i + 1).padStart(2, "0")}-[a-z-]+\\.csv$`)));
-    expect(new Set(ARQUIVOS.map((a) => a.id)).size).toBe(21);
+    expect(new Set(ARQUIVOS.map((a) => a.id)).size).toBe(24);
     expect(PARTES).toEqual(["tudo", "cadastros", "operacao", "financeiro"]);
     expect(arquivosDaParte("tudo")).toEqual(ARQUIVOS);
     const soma = (["cadastros", "operacao", "financeiro"] as const).reduce((s, p) => s + arquivosDaParte(p).length, 0);
-    expect(soma).toBe(21);
+    expect(soma).toBe(24);
     expect(arquivosDaParte("financeiro").map((a) => a.id)).toEqual(["contas_receber", "contas_pagar", "medicoes", "nfse"]);
     expect(arquivosDaParte("operacao").map((a) => a.id)).toEqual(["os", "os_itens", "os_atividades", "orcamentos", "orcamentos_itens"]);
     expect(ehParte("cadastros")).toBe(true);

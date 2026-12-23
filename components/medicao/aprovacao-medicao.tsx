@@ -38,7 +38,7 @@ export function AprovacaoMedicao({ token, documento = "medicao" }: { token: stri
 
   async function confirmar() {
     setErro("");
-    if (nome.trim().length < 3) return setErro("Informe seu nome completo.");
+    if (nome.trim().length < 3) return setErro("Informe o nome completo.");
     if (cpf.replace(/\D/g, "").length !== 11) return setErro("CPF inválido.");
     if (!sigRef.current || sigRef.current.isEmpty()) return setErro("Assine no quadro para confirmar.");
     const dataUrl = sigRef.current.getCanvas().toDataURL("image/png");
@@ -71,7 +71,7 @@ export function AprovacaoMedicao({ token, documento = "medicao" }: { token: stri
         <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" aria-hidden />
         <div className="space-y-0.5">
           <p className="text-sm font-semibold">Fatura aprovada</p>
-          <p className="text-sm">A aprovação foi registrada com o seu nome, CPF e assinatura.</p>
+          <p className="text-sm">A aprovação foi registrada com nome, CPF e assinatura.</p>
         </div>
       </div>
     );
@@ -81,7 +81,7 @@ export function AprovacaoMedicao({ token, documento = "medicao" }: { token: stri
     return (
       <div className="bg-white border border-surface-border rounded-card p-6 text-center shadow-card">
         <h3 className="font-display text-ink text-xl font-bold mb-2">Aprovar esta {nomeDoc}</h3>
-        <p className="text-ink-muted text-sm mb-4">A aprovação leva o seu nome, CPF e assinatura.</p>
+        <p className="text-ink-muted text-sm mb-4">A aprovação leva nome, CPF e assinatura de quem aprova.</p>
         <button
           type="button"
           onClick={() => setAberto(true)}
@@ -115,7 +115,7 @@ export function AprovacaoMedicao({ token, documento = "medicao" }: { token: stri
           <input id={`${campoId}-nome`} autoComplete="name"
             value={nome}
             onChange={(e) => setNome(e.target.value)}
-            placeholder="Como aparece no seu documento"
+            placeholder="Como no documento de identidade"
             className="mt-1 w-full bg-white border border-surface-border rounded-lg px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 transition-all"
             disabled={enviando}
           />

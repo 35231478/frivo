@@ -1,5 +1,6 @@
 import { erroVigencia } from "@/lib/precos/tabela-vigente";
 import { prisma } from "@/lib/prisma";
+import { conferirVaga } from "@/lib/assinatura/plano-da-empresa";
 import { espelharChecklistDaEmpresa, espelharChecklistDoTipo } from "@/lib/formularios/checklist-novo";
 import { erroDosMetrosDoKit } from "@/lib/orcamentos/metros-linha";
 import { erroUnidadeUso, type ProdutoComUso } from "@/lib/estoque/unidade-uso";
@@ -239,6 +240,12 @@ const usuarios: RegrasCadastro = {
     if (await emailDeLoginEmUso(d.email)) return falha(409, MSG_EMAIL_LOGIN_EM_USO, "email");
     const erroPerfil = await conferirPerfil(d.perfilAcessoId, ator);
     if (erroPerfil) return erroPerfil;
+    // Assinatura do Frivo: o usuário de escritório novo precisa de vaga no plano (o contador tem as vagas próprias)
+    const tipoPerfil = d.perfilAcessoId ? (await prisma.perfilAcesso.findUnique({ where: { id: d.perfilAcessoId }, select: { tipo: true } }))?.tipo : null;
+    if (tipoPerfil !== "CONTADOR") {
+      const semVaga = await conferirVaga(ator.empresaId, "usuarios");
+      if (semVaga) return falha(409, semVaga);
+    }
     // Nunca ADMIN por aqui: o acesso vem do perfil. Senha aleatória até o convidado definir a dele.
     const criado = await prisma.usuario.create({
       data: { empresaId: ator.empresaId, nome: d.nome, email: d.email, perfilAcessoId: d.perfilAcessoId, role: "OPERADOR", ativo: true, senha: await senhaInicialAleatoria() },
@@ -274,6 +281,11 @@ const usuarios: RegrasCadastro = {
     // Acesso e contador, PR 4: reativar um contador só com vaga (no máximo 2 com acesso)
     if (ativo && !u.ativo && await ehContador(String(u.id)) && !(await haVagaDeContador(ator.empresaId, prisma, String(u.id))))
       return MSG_LIMITE_CONTADORES;
+    // Assinatura do Frivo: reativar um usuário de escritório ocupa vaga do plano
+    if (ativo && !u.ativo && !["TECNICO", "SUPER_ADMIN"].includes(String(u.role)) && !(await ehContador(String(u.id)))) {
+      const semVaga = await conferirVaga(ator.empresaId, "usuarios", 1, prisma, String(u.id));
+      if (semVaga) return semVaga;
+    }
     return null;
   },
   async impacto(u, empresaId) {
@@ -750,6 +762,9 @@ const contasBancarias: RegrasCadastro = {
       if (dup) return falha(409, msgContaBancaria(dup), "nome");
     }
     if (dados.padrao === true && existente.ativo === false) return falha(400, "Conta inativa não pode ser a padrão: reative antes.", "padrao");
+    // Caçada FI4-3: sem o tipo no pedido (PATCH pela API), o padrão só vale na conta corrente; com o tipo, limparParaTipo grava "não"
+    if (dados.padrao === true && dados.tipo === undefined && ehTipoConta(existente.tipo) && existente.tipo !== "CORRENTE")
+      return falha(400, "Só a conta corrente pode ser a padrão.", "padrao");
     const conf = await conferirContaFinanceira(dados, ator.empresaId, existente as { id: string; tipo?: unknown; contaPagamentoId?: unknown });
     if (!("dados" in conf)) return conf;
     const item = await gravarContaBancaria(ator.empresaId, existente.id, dadosContaBancaria(conf.dados));

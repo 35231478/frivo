@@ -208,8 +208,8 @@ export async function conferenciaDoMes(empresaId: string, mes: string, agora: Da
       where: { empresaId, estornadoEm: null, data: instante },
       select: { contaReceberId: true, contaReceber: { select: { categoriaId: true, categoria: true } } },
     }),
-    prisma.notaFiscal.count({ where: { empresaId, status: { in: STATUS_NFSE_SEM_FIM }, criadoEm: instante } }),
-    prisma.notaRecebida.count({ where: { empresaId, dataEmissao: instante, xml: null } }),
+    prisma.notaFiscal.count({ where: { empresaId, ambiente: "PRODUCAO", status: { in: STATUS_NFSE_SEM_FIM }, criadoEm: instante } }),
+    prisma.notaRecebida.count({ where: { empresaId, ambiente: "PRODUCAO", dataEmissao: instante, xml: null } }),
     prisma.contaBancaria.findMany({ where: { empresaId, ativo: true, OR: SEM_CARTAO }, select: { id: true, nome: true, saldoInicialEm: true } }),
     prisma.extratoImportacao.findMany({ where: { empresaId }, select: { contaBancariaId: true }, distinct: ["contaBancariaId"] }),
   ]);

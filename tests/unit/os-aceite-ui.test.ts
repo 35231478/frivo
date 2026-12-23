@@ -495,7 +495,7 @@ describe("Confirmação pelo link público", () => {
     // jornada 20/12: o número da OS não quebra no hífen no iPhone
     expect(texto($("[data-aceite-rotulo-numero]"))).toBe("OS-123");
     expect($("[data-aceite-rotulo-numero]")?.className).toContain("whitespace-nowrap");
-    expect(texto($("[data-aviso-registro]"))).toBe("Ao confirmar, registramos seu nome, a data e a hora e o endereço IP desta confirmação.");
+    expect(texto($("[data-aviso-registro]"))).toBe("A confirmação registra nome, data, hora e endereço IP.");
     expect(texto($("[data-confirmar-aceite-publico]"))).toBe("Confirmo o recebimento do serviço");
     expect(texto($("[data-tenho-ressalva]"))).toBe("Tenho uma ressalva");
     expect($("[data-aceite-publico]")?.getAttribute("data-aceite-publico")).toBe("CONFIRMAR");

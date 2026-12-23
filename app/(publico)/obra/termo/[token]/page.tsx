@@ -113,7 +113,7 @@ export default async function TermoObraPublicoPage({ params }: { params: Promise
       </main>
       <footer className="bg-white border-t border-surface-border py-5 text-center text-xs text-ink-subtle">
         <p>{t.empresa.nome}{t.empresa.email && ` · ${t.empresa.email}`}</p>
-        <p className="mt-1">Documento eletrônico — Frivo</p>
+        <p className="mt-1">Documento eletrônico</p>
       </footer>
     </div>
   );

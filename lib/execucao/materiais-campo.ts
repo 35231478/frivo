@@ -31,6 +31,7 @@ import {
 } from "@/lib/tecnico/materiais";
 import { temModulo } from "@/lib/modulos/servidor";
 import { controlaEstoqueDoVeiculo } from "@/lib/estoque/estoque-veiculo";
+import { travarMateriais } from "@/lib/estoque/separacao-server";
 // N10: a regra única de quem mexe no que lançou — no material, SEM o líder (só quem lançou: a regra conferida na auditoria)
 import { podeMexerNoQueLancou } from "@/lib/tecnico/autoria";
 import { rotuloDaOs } from "@/lib/os/rotulo";
@@ -81,6 +82,7 @@ async function acertarEstoque(tx: Prisma.TransactionClient, l: Linha, novaQtd: n
   };
 
   if (l.osMaterialId) {
+    await travarMateriais(tx, l.ordemServicoId);
     const m = await tx.osMaterial.findFirst({ where: { id: l.osMaterialId, ordemServicoId: l.ordemServicoId }, select: { id: true, estadoSeparacao: true, quantidadeSeparada: true, quantidadeConsumida: true } });
     if (m) {
       if (m.estadoSeparacao === "DEVOLVIDO") throw new ErroMaterial(409, MSG_SOBRA_DEVOLVIDA);
@@ -113,6 +115,12 @@ async function acertarEstoque(tx: Prisma.TransactionClient, l: Linha, novaQtd: n
     if (r?.movimentacao) await tx.atividadeMaterial.update({ where: { id: l.id }, data: { baixado: novaQtd } });
   }
   return acerto;
+}
+
+/** A linha travada e relida: dois cliques (ou o reenvio do app) não lançam a mesma diferença duas vezes no estoque */
+async function travarLinha(tx: Prisma.TransactionClient, id: string): Promise<Linha> {
+  await tx.$queryRaw`SELECT id FROM atividade_materiais WHERE id = ${id} FOR NO KEY UPDATE`;
+  return tx.atividadeMaterial.findUniqueOrThrow({ where: { id }, select: SELECT_LINHA });
 }
 
 /** De onde o material sai: o veículo da atividade; sem ele, o veículo padrão do técnico (ou do responsável). */
@@ -163,7 +171,7 @@ export async function gravarMaterial(ctx: ContextoExecucao, d: DadosMaterial): P
     const v = await prisma.atividadeEquipamento.findFirst({ where: { atividadeId, equipamentoId: d.equipamentoId }, select: { id: true } });
     if (!v) return erro(404, MSG_EQUIP_FORA);
   }
-  const existe = await prisma.atividadeMaterial.findUnique({ where: { empresaId_clientId: { empresaId, clientId: d.clientId } }, select: SELECT_LINHA });
+  let existe = await prisma.atividadeMaterial.findUnique({ where: { empresaId_clientId: { empresaId, clientId: d.clientId } }, select: SELECT_LINHA });
   if (existe) {
     if (existe.atividadeId !== atividadeId) return erro(409, "Identificador de material já usado em outra atividade.");
     if (existe.removidoEm) return erro(409, MSG_MATERIAL_REMOVIDO);
@@ -182,6 +190,8 @@ export async function gravarMaterial(ctx: ContextoExecucao, d: DadosMaterial): P
     const osNumero = await numeroDaOs(tx, osId);
     const qtd = arred(d.quantidade);
     if (existe) {
+      existe = await travarLinha(tx, existe.id);
+      if (existe.removidoEm) throw new ErroMaterial(409, MSG_MATERIAL_REMOVIDO);
       const mesmo = Number(existe.quantidade) === qtd && (d.equipamentoId === undefined || (d.equipamentoId ?? null) === existe.equipamentoId) && doCliente === existe.doCliente;
       if (mesmo) return { material: apresentar(existe, usuarioId), avisos: [] as string[] };
       const acerto = await acertarEstoque(tx, existe, qtdNoEstoque(doCliente, qtd), usuarioId, osNumero);
@@ -245,9 +255,11 @@ export async function removerMaterial(ctx: ContextoExecucao, ref: { id?: string;
   return retirar(l, usuarioId, null);
 }
 
-async function retirar(l: Linha, usuarioId: string, historico: string | null): Promise<Resultado<{ removido: boolean }>> {
+async function retirar(lida: Linha, usuarioId: string, historico: string | null): Promise<Resultado<{ removido: boolean }>> {
   let mexeu = false;
   const r = await executar(async (tx) => {
+    const l = await travarLinha(tx, lida.id);
+    if (l.removidoEm) return { removido: true };
     const osNumero = await numeroDaOs(tx, l.ordemServicoId);
     const acerto = await acertarEstoque(tx, l, 0, usuarioId, osNumero);
     mexeu = acerto.mexeuNaSeparacao;
@@ -257,7 +269,7 @@ async function retirar(l: Linha, usuarioId: string, historico: string | null): P
     return { removido: true };
   });
   if (ehErro(r)) return r;
-  if (mexeu) await sincronizarStatusOs(l.ordemServicoId, l.empresaId, usuarioId).catch(() => null);
+  if (mexeu) await sincronizarStatusOs(lida.ordemServicoId, lida.empresaId, usuarioId).catch(() => null);
   return ok(r);
 }
 
@@ -347,15 +359,18 @@ async function linhaDaOs(empresaId: string, osId: string, linhaId: string) {
 
 /** Escritório corrige a quantidade de uma linha do campo (registra quem e quando, e no histórico da OS). */
 export async function corrigirMaterialEscritorio(empresaId: string, osId: string, linhaId: string, usuarioId: string, quantidade: number): Promise<Resultado<{ avisos: string[] }>> {
-  const l = await linhaDaOs(empresaId, osId, linhaId);
-  if (!l) return erro(404, "Material não encontrado nesta OS.");
-  if (l.removidoEm) return erro(409, MSG_MATERIAL_REMOVIDO);
+  const lida = await linhaDaOs(empresaId, osId, linhaId);
+  if (!lida) return erro(404, "Material não encontrado nesta OS.");
+  if (lida.removidoEm) return erro(409, MSG_MATERIAL_REMOVIDO);
   const trava = await travadaPeloFaturamento(osId);
   if (trava) return erro(409, trava);
   const qtd = arred(quantidade);
-  if (qtd === Number(l.quantidade)) return ok({ avisos: [] });
+  if (qtd === Number(lida.quantidade)) return ok({ avisos: [] });
   let mexeu = false;
   const r = await executar(async (tx) => {
+    const l = await travarLinha(tx, lida.id);
+    if (l.removidoEm) throw new ErroMaterial(409, MSG_MATERIAL_REMOVIDO);
+    if (qtd === Number(l.quantidade)) return { avisos: [] };
     const acerto = await acertarEstoque(tx, l, qtdNoEstoque(l.doCliente, qtd), usuarioId, await numeroDaOs(tx, osId));
     mexeu = acerto.mexeuNaSeparacao;
     await tx.atividadeMaterial.update({ where: { id: l.id }, data: { quantidade: qtd, corrigidoEm: new Date(), corrigidoPorId: usuarioId } });

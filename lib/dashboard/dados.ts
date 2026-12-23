@@ -7,8 +7,9 @@
 import { filtroStatusPmoc } from "@/lib/pmoc";
 import { avisosAtivos } from "@/lib/pmoc-avisos-server";
 import { configPmoc } from "@/lib/pmoc-documento-server";
-import { NAO_E_RENEGOCIACAO } from "@/lib/listas/filtros";
 import { recebidoNoPeriodo, saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
+import { vendasNoPeriodo } from "@/lib/financeiro/vendas-periodo-server";
+import { lerPeriodo, mesAtual } from "@/lib/periodo";
 import { prisma } from "@/lib/prisma";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import { contarPrazosDoPainel } from "@/lib/prazo-server";
@@ -196,12 +197,9 @@ export async function dadosFinanceiro(empresaId: string, agora = new Date()) {
   const mesFim = inicioMesDiaCivil(agora, 1);
   const EM_ABERTO = ["A_RECEBER", "ATRASADO"] as const;
   const [faturado, recebido, aReceber, vencidos, inadimplentes, prox7] = await Promise.all([
-    prisma.contaReceber.aggregate({
-      // Faturado: a perda conta (a receita original não é estornada — a perda é despesa à parte); a
-      // renegociada também (a receita é dela) e a renegociação não (seria o mesmo dinheiro de novo)
-      where: { empresaId, status: { in: ["A_RECEBER", "ATRASADO", "RECEBIDO", "PERDA", "RENEGOCIADO"] }, dataVencimento: { gte: mesIni, lt: mesFim }, ...NAO_E_RENEGOCIACAO },
-      _sum: { valor: true },
-    }),
+    // Faturado: as vendas do mês pela competência, a conta do Gráfico de vendas da Visão geral (antes, pelo mês do
+    // vencimento). A perda conta (é despesa à parte) e a renegociada também; a renegociação não (o mesmo dinheiro)
+    vendasNoPeriodo(empresaId, lerPeriodo({ mes: mesAtual(agora) }, agora), { previstas: false }),
     // Recebido pela data de cada recebimento (parcial ou total) + as recebidas antigas
     recebidoNoPeriodo(empresaId, { gte: mesIni, lt: mesFim }),
     // Em aberto pelo SALDO (a baixa parcial já entrou)
@@ -211,7 +209,7 @@ export async function dadosFinanceiro(empresaId: string, agora = new Date()) {
     prisma.contaReceber.aggregate({ where: { empresaId, status: { in: [...EM_ABERTO] }, dataVencimento: { gte: hoje, lt: em7 } }, _sum: { valor: true, valorRecebido: true }, _count: { _all: true } }),
   ]);
   return {
-    faturadoMes: num(faturado._sum.valor),
+    faturadoMes: faturado,
     recebidoMes: recebido.valor,
     aReceber: { valor: saldoDoAgregado(aReceber), quantidade: aReceber._count._all },
     vencidos: { valor: saldoDoAgregado(vencidos), quantidade: vencidos._count._all, clientes: inadimplentes.length },

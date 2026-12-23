@@ -130,8 +130,8 @@ describe.skipIf(!URL_PG)("contador e saída dos dados (PostgreSQL real)", () => 
     await prisma.contaReceberRecebimento.create({ data: { empresaId: "e1", contaReceberId: "CR-1", valor: 500, data: dia("2026-11-10"), origem: "MANUAL", contaBancariaId: "cb1" } });
     await prisma.contaReceberAnexo.create({ data: { empresaId: "e1", contaReceberId: "CR-1", nome: "recibo.png", tipo: "image/png", tamanho: 70, conteudo: `data:image/png;base64,${PNG}` } });
     // NFS-e rejeitada e nota recebida sem XML, em novembro
-    await prisma.notaFiscal.create({ data: { id: "nRej", empresaId: "e1", clienteId: "c1", numero: null, status: "REJEITADO", origem: "AVULSA", ambiente: "HOMOLOGACAO", grupo: "g", discriminacao: "Serviço", valorServicos: 100, tomadorCpfCnpj: "1", tomadorNome: "Padaria", criadoEm: dia("2026-11-15") } });
-    await prisma.notaRecebida.create({ data: { id: "rSemXml", empresaId: "e1", tipo: "NFE", numero: "9", chave: "9".repeat(44), emitenteCnpj: "1", emitenteNome: "Fornecedor", dataEmissao: dia("2026-11-12"), valor: 10, ambiente: "HOMOLOGACAO" } });
+    await prisma.notaFiscal.create({ data: { id: "nRej", empresaId: "e1", clienteId: "c1", numero: null, status: "REJEITADO", origem: "AVULSA", ambiente: "PRODUCAO", grupo: "g", discriminacao: "Serviço", valorServicos: 100, tomadorCpfCnpj: "1", tomadorNome: "Padaria", criadoEm: dia("2026-11-15") } });
+    await prisma.notaRecebida.create({ data: { id: "rSemXml", empresaId: "e1", tipo: "NFE", numero: "9", chave: "9".repeat(44), emitenteCnpj: "1", emitenteNome: "Fornecedor", dataEmissao: dia("2026-11-12"), valor: 10, ambiente: "PRODUCAO" } });
 
     // Operação com fotos: OS, atividade, foto do atendimento, anexo de imagem e foto do equipamento; a outra empresa também
     await prisma.unidade.createMany({ data: [{ id: "un1", empresaId: "e1", clienteId: "c1", nome: "Sede" }, { id: "un2", empresaId: "e2", clienteId: "c2", nome: "Sede" }] });

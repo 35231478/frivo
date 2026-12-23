@@ -165,10 +165,29 @@ export const PREFIXO_COLABORADOR = "colaborador:";
 export const SECAO_COLABORADORES = "Colaboradores";
 export const valorDoColaborador = (tecnicoId: string) => `${PREFIXO_COLABORADOR}${tecnicoId}`;
 
+/**
+ * Cadastro único, fase 2 (22/12): quem é só Cliente aparece no seletor de Fornecedor da Nova despesa, no grupo
+ * "Outros cadastros". O valor leva este prefixo; ao salvar, o cadastro ganha a etiqueta Fornecedor (POST da conta).
+ */
+export const PREFIXO_CADASTRO_CLIENTE = "cadastro:";
+export const SECAO_OUTROS_CADASTROS = "Outros cadastros (só Cliente)";
+export const valorDoCadastroCliente = (clienteId: string) => `${PREFIXO_CADASTRO_CLIENTE}${clienteId}`;
+
+/** As opções do grupo "Outros cadastros", depois dos fornecedores */
+export function opcoesOutrosCadastros(cadastros: readonly { id: string; nome: string; documento?: string | null }[]) {
+  return cadastros.map((c) => ({
+    value: valorDoCadastroCliente(c.id),
+    label: `${c.nome} (Cliente)`,
+    secao: SECAO_OUTROS_CADASTROS,
+    atributos: { "data-outro-cadastro": c.id },
+  }));
+}
+
 /** O que a contraparte da despesa grava: o fornecedor, o colaborador ou nenhum dos dois (fornecedor opcional) */
-export function contraparteDaDespesa(valor: string | null | undefined): { fornecedorId: string | null; tecnicoId: string | null } {
+export function contraparteDaDespesa(valor: string | null | undefined): { fornecedorId: string | null; tecnicoId: string | null; cadastroClienteId?: string } {
   const v = (valor ?? "").trim();
   if (v.startsWith(PREFIXO_COLABORADOR)) return { fornecedorId: null, tecnicoId: v.slice(PREFIXO_COLABORADOR.length) || null };
+  if (v.startsWith(PREFIXO_CADASTRO_CLIENTE)) return { fornecedorId: null, tecnicoId: null, cadastroClienteId: v.slice(PREFIXO_CADASTRO_CLIENTE.length) };
   return { fornecedorId: v || null, tecnicoId: null };
 }
 

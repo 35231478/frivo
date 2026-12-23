@@ -81,6 +81,7 @@ describe("Resolvidas", () => {
     const csv = csvResolvidas(r).split("\n");
     expect(csv[0]).toBe("Cliente;Número;Descrição;Vencimento;Resolvida em;Como;Dias de atraso;Valor");
     expect(csv[1]).toBe("Alfa;RENEG;Serviço;01/11/2026;08/12/2026;Renegociada;37;800,00");
+    expect(csv.at(-1)).toBe(`Total;;${r.length} contas;;;;;${(r.reduce((t, c) => t + Math.round(c.valor * 100), 0) / 100).toFixed(2).replace(".", ",")}`);
   });
 });
 

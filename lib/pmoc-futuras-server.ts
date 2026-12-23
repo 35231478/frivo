@@ -5,6 +5,8 @@
  *    iniciada ou concluída; nunca a que já está numa medição (a mesma trava de inativar a OS à mão);
  *  - `retirarEquipamentoDasFuturas`: o equipamento inativado ou que mudou de cliente sai sozinho das OS futuras dos planos;
  *    a OS que fica sem equipamento é cancelada (quando quem age pode cancelar OS), e o plano registra o aviso.
+ *  - D-18 `futurasParaRecolocar` / `recolocarEquipamentoNasFuturas`: o reativado volta às OS futuras (a pergunta do
+ *    Reativar, com a quantidade, e a gravação; só o que falta para ele, nada mais do plano muda).
  * Tudo sob a mesma trava por plano do cronograma (`pg_advisory_xact_lock`): não corre junto com um "Reagendar".
  */
 import type { Prisma } from "@prisma/client";
@@ -13,8 +15,8 @@ import { agendarLote, notificarOsCancelada } from "@/lib/push/eventos";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
 import { plural } from "@/lib/texto/plural";
 import { hojeISO } from "@/lib/pmoc";
-import { carregarCronograma } from "@/lib/pmoc-cronograma-server";
-import { execucaoPendente } from "@/lib/pmoc-cronograma";
+import { carregarCronograma, executarCronograma } from "@/lib/pmoc-cronograma-server";
+import { execucaoPendente, osTocadas, planejarCronograma, soCriar, soDoEquipamento } from "@/lib/pmoc-cronograma";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
 import { osFuturasNaoIniciadas, type OsFutura } from "@/lib/pmoc-futuras";
 
@@ -135,4 +137,50 @@ export async function retirarEquipamentoDasFuturas(equipamentoId: string, ator: 
 export function textoRetirada(r: RetiradaPlano[]): string | null {
   if (!r.length) return null;
   return r.map((p) => `Saiu de ${plural(p.retiradas + p.canceladas, "OS futura", "OS futuras")} do ${p.nome}${p.canceladas ? ` (${plural(p.canceladas, "cancelada", "canceladas")} por ficar sem equipamento)` : ""}${p.mantidas ? `; ${plural(p.mantidas, "ficou", "ficaram")} sem equipamento: cancele pela OS` : ""}.`).join(" ");
+}
+
+export interface RecolocacaoPlano { pmocId: string; nome: string; n: number }
+
+/** Os planos ativos do equipamento cujo cliente é o do equipamento (o que mudou de cliente não volta) */
+async function planosDoEquipamento(equipamentoId: string, empresaId: string): Promise<string[] | null> {
+  const eq = await prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId }, select: { unidade: { select: { clienteId: true } } } });
+  if (!eq) return null;
+  const planos = await prisma.pmocEquipamento.findMany({
+    where: { equipamentoId, pmoc: { empresaId, ativo: true, clienteId: eq.unidade?.clienteId ?? "" } }, select: { pmocId: true },
+  });
+  return planos.map((p) => p.pmocId);
+}
+
+/** D-18, a pergunta do Reativar: em quantas OS futuras de cada plano o equipamento voltaria (como se já estivesse ativo) */
+export async function futurasParaRecolocar(equipamentoId: string, empresaId: string, agora: Date = new Date()): Promise<RecolocacaoPlano[]> {
+  const r: RecolocacaoPlano[] = [];
+  for (const pmocId of (await planosDoEquipamento(equipamentoId, empresaId)) ?? []) {
+    const c = await carregarCronograma(prisma, pmocId, empresaId);
+    if (!c) continue;
+    const estado = { ...c.estado, equipamentos: c.estado.equipamentos.map((e) => (e.id === equipamentoId ? { ...e, ativo: true } : e)) };
+    const n = osTocadas(soDoEquipamento(soCriar(planejarCronograma(estado, agora)), equipamentoId));
+    if (n) r.push({ pmocId, nome: c.nome, n });
+  }
+  return r;
+}
+
+/** D-18, a gravação: o equipamento (já reativado) entra nas OS futuras abertas do plano, ou ganha a OS que falta */
+export async function recolocarEquipamentoNasFuturas(equipamentoId: string, ator: Ator, agora: Date = new Date()): Promise<RecolocacaoPlano[]> {
+  const r: RecolocacaoPlano[] = [];
+  for (const pmocId of (await planosDoEquipamento(equipamentoId, ator.empresaId)) ?? []) {
+    const feito = await executarCronograma(pmocId, ator, "criar", agora, equipamentoId);
+    const n = feito ? feito.criadas.length + feito.incluidos : 0;
+    if (n) {
+      const nome = (await prisma.pmoc.findUnique({ where: { id: pmocId }, select: { nome: true } }))?.nome ?? "plano";
+      await registrarHistorico(prisma, { pmocId, usuarioId: ator.usuarioId, acao: "Equipamento reativado: voltou às OS futuras", detalhes: `${plural(n, "OS futura", "OS futuras")}${feito!.criadas.length ? ` (${plural(feito!.criadas.length, "OS nova", "OS novas")})` : ""}.` });
+      r.push({ pmocId, nome, n });
+    }
+  }
+  return r;
+}
+
+/** "Voltou para 9 OS futuras do PMOC X." */
+export function textoRecolocacao(r: RecolocacaoPlano[]): string | null {
+  if (!r.length) return null;
+  return r.map((p) => `Voltou para ${plural(p.n, "OS futura", "OS futuras")} do ${p.nome}.`).join(" ");
 }

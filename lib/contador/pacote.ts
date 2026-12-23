@@ -20,6 +20,12 @@ export const HISTORICO_MAX = 12;
 export const RE_MES_PACOTE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export type SituacaoPacote = "ENVIANDO" | "ENVIADO" | "PARCIAL" | "FALHOU";
+
+/** Um envio que passou disso em "Enviando" caiu (a rota desiste em 5 min): não segura mais o mês */
+export const JANELA_ENVIANDO_MIN = 10;
+
+export const msgEnvioRepetido = (mes: string, hora: string) =>
+  `O pacote de ${rotuloMes(mes)} já está sendo enviado (começou às ${hora}). Espere terminar e confira o histórico antes de enviar de novo.`;
 export const ROTULO_SITUACAO_PACOTE: Record<SituacaoPacote, string> = {
   ENVIANDO: "Enviando",
   ENVIADO: "Enviado",

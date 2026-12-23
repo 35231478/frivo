@@ -10,7 +10,7 @@ import { BotaoVoltar } from "@/components/erro/acoes-erro";
  */
 export default function NaoEncontradoNoPortal() {
   return (
-    <TelaErro icone={SearchX} titulo="Página não encontrada" texto="O endereço não existe ou não está disponível para o seu acesso." data-pagina-erro="404-portal">
+    <TelaErro icone={SearchX} titulo="Página não encontrada" texto="O endereço não existe ou não está disponível para este acesso." data-pagina-erro="404-portal">
       <BotaoVoltar />
       <LinkErro href="/portal/dashboard" data-acao-erro="portal">Ir para o início</LinkErro>
     </TelaErro>

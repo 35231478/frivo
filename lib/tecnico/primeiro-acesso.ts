@@ -96,7 +96,7 @@ export const TITULO_PASSO: Record<ItemPrimeiroAcesso, string> = {
 export const PORQUE_PASSO: Record<ItemPrimeiroAcesso, string> = {
   dados: "Dados do cadastro na empresa. A correção é feita pelo escritório.",
   senha: "A senha recebida do escritório é trocada no primeiro login.",
-  assinatura: "Desenhada uma vez, vai no relatório ao cliente, em “Executado por”. Dá para refazer em Minha assinatura, no Perfil.",
+  assinatura: "Desenhada uma vez, vai no relatório ao cliente, em “Executado por”. Pode ser refeita em Minha assinatura, no Perfil.",
   localizacao: "Usada para registrar a chegada no local e, se a empresa usar, no mapa da equipe e nas fotos. O que é guardado está em Privacidade.",
   camera: "As fotos dos equipamentos, o leitor de QR Code e a leitura da etiqueta usam a câmera dentro do app.",
   lgpd: "A empresa informa quais dados pessoais o app usa e para quê. A ciência fica registrada com a data e o texto lido.",

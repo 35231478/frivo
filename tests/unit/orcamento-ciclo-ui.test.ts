@@ -86,7 +86,7 @@ describe("resposta no link público", () => {
     expect($("[data-abrir-aprovacao]")?.textContent).toContain("Aprovar proposta");
     expect($("[data-abrir-recusa]")?.textContent).toContain("Recusar");
     await clicar($("[data-abrir-aprovacao]"));
-    expect($("[data-aviso-registro]")?.textContent).toContain("nome, CPF, a data e a hora e o endereço IP");
+    expect($("[data-aviso-registro]")?.textContent).toContain("nome, CPF, data, hora e endereço IP");
     const [nome, cpf] = $$<HTMLInputElement>("input");
     await digitar(nome, "Juliana Ramos");
     await digitar(cpf, "12345678909");

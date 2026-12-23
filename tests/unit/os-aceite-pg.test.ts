@@ -524,7 +524,9 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect(await pendenciasDoCliente("e1", "cE2")).toEqual([]);
   });
 
-  const chamado = (extra: Record<string, unknown> = {}) => chamar("portal/chamados", "POST", {}, { descricao: "Split da recepção pingando água", urgencia: "NORMAL", fotos: [], ...extra });
+  // Cada chamado com o seu texto: o mesmo pedido de novo, em seguida, é reenvio e devolve o chamado já aberto (#1395)
+  let pedido = 0;
+  const chamado = (extra: Record<string, unknown> = {}) => chamar("portal/chamados", "POST", {}, { descricao: `Split da recepção pingando água (${++pedido})`, urgencia: "NORMAL", fotos: [], ...extra });
 
   it("SOFT GATE (padrão): com confirmações pendentes o cliente ABRE o chamado normalmente — nada bloqueia", async () => {
     await concluida(); await concluida();

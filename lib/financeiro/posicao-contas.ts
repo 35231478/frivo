@@ -90,7 +90,8 @@ export function montarPosicao(o: { parcelas: readonly ParcelaRelacao[]; lado: La
     g.v.baixado += Math.abs(val.baixado);
     g.v.perda += Math.abs(val.perda);
     if (vencido && p.vencimento && (!g.maisAntigo || p.vencimento < g.maisAntigo)) g.maisAntigo = p.vencimento;
-    if (aVencer && p.vencimento && (!g.proximo || p.vencimento < g.proximo)) g.proximo = p.vencimento;
+    // O próximo vencimento é de hoje em diante (a previsão de contrato vencida fica a vencer, mas não é "próximo")
+    if (aVencer && p.vencimento && p.vencimento >= o.hoje && (!g.proximo || p.vencimento < g.proximo)) g.proximo = p.vencimento;
     grupos.set(chave, g);
   }
   const total = zerado();

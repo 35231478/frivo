@@ -596,7 +596,7 @@ describe("COM sinal", () => {
     await fotografar(secao("Etiqueta do equipamento"), "etiqueta.jpg");
     await esperarAte(() => !!$("[data-leitura]"), "leitura");
     expect($("[data-leitura]")!.getAttribute("data-leitura")).toBe("aviso");
-    expect(texto($("[data-leitura]"))).toBe("Não deu para ler a etiqueta: digite os dados.");
+    expect(texto($("[data-leitura]"))).toBe("Não foi possível ler a etiqueta. Digite os dados.");
     await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
     await salvar();
     expect((await cadastrosNaFila())[0].dados.fotos).toEqual(["data:image/jpeg;base64,/9j/etiqueta.jpg"]);
