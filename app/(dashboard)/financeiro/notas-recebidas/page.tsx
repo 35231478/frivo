@@ -7,6 +7,8 @@ import { carregarRecebidas } from "@/lib/notas-recebidas/servidor";
 import { LimparBuscaUrl, ListaUrl, PaginacaoUrl } from "@/components/listagem/lista-url";
 import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { Dica } from "@/components/ui/dica";
+import { AbasDaTela } from "@/components/layout/abas-da-tela";
+import { abasNotasDeCompra } from "@/lib/navegacao/abas-notas-compra";
 import { PainelBusca, RecebidasLista, TopoRecebidas } from "@/components/fiscal/notas-recebidas";
 
 export const metadata: Metadata = { title: "Notas recebidas" };
@@ -14,7 +16,7 @@ export const metadata: Metadata = { title: "Notas recebidas" };
 const AJUDA = "As NFS-e e as NF-e emitidas contra o CNPJ da empresa, trazidas todo dia. A NF-e pede a manifestação.";
 
 /**
- * Financeiro › Notas recebidas (paridade com o Conta Azul): as notas de serviço que os fornecedores emitiram contra a
+ * Notas de compra › Notas recebidas (paridade com o Conta Azul; o endereço continua no Financeiro): as notas de serviço que os fornecedores emitiram contra a
  * empresa, buscadas no PlugNotas (rotina diária e "Atualizar lista"), por período de emissão, com o XML e o PDF.
  * Módulo NFS-e (o certificado e o emitente moram lá); ver = Financeiro › visualizar; ligar e atualizar a busca = Financeiro › Fiscal.
  */
@@ -28,15 +30,17 @@ export default async function NotasRecebidasPage({ searchParams }: { searchParam
   // PR2: Gerar e Vincular criam ou ligam conta a pagar (o mesmo da Nova despesa) e pedem o módulo Financeiro
   const podeLancar = grava && pode(u.permissoes, "financeiro", "fluxoCaixa", u.role) && await temModulo(u.empresaId, "financeiro");
   // PR4: a NF-e vira nota de compra (o mesmo do Importar NF de compra: Estoque › gerenciar e o módulo Estoque)
-  const podeGerarCompra = grava && pode(u.permissoes, "estoque", "gerenciar", u.role) && await temModulo(u.empresaId, "estoque");
+  const temEstoque = await temModulo(u.empresaId, "estoque");
+  const podeGerarCompra = grava && pode(u.permissoes, "estoque", "gerenciar", u.role) && temEstoque;
   const dados = await carregarRecebidas(u.empresaId, sp);
   const filtrando = !!(dados.filtros.q || dados.filtros.situacao);
 
   return (
     <ListaUrl chave="notas-recebidas" paramBusca="q" qAtual={dados.filtros.q}>
       <div className="space-y-3" data-notas-recebidas>
+        <AbasDaTela abas={abasNotasDeCompra(u, { estoque: temEstoque, fiscal: true })} />
         <TopoRecebidas total={dados.total} podeAtualizar={podeAtivar && dados.busca.ativa} ajuda={<Dica texto={AJUDA} rotulo="Notas recebidas" lado="direita" />}
-          podeReprocessar={podeAtivar && dados.busca.ativa && dados.nfeLigada} />
+          podeReprocessar={podeAtivar && dados.busca.ativa && dados.nfeLigada} podeChave={podeAtivar} podeXml={podeGerarCompra} />
         <PainelBusca busca={dados.busca} podeAtivar={podeAtivar} />
         <RecebidasLista
           notas={dados.notas} periodo={dados.filtros.periodo} podeLancar={podeLancar} podeManifestar={podeAtivar} podeGerarCompra={podeGerarCompra}

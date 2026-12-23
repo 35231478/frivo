@@ -19,7 +19,7 @@ import { Stamp,
   Truck, UsersRound, ClipboardCheck, Smartphone, Building2, RefreshCw, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
   PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge, Tags,
   CalendarClock, PackageOpen, Trophy, UserPlus, Timer, ListChecks, ListTodo, MessagesSquare, ScrollText, CalendarRange,
-  History, ShieldCheck, FileInput, FolderArchive,
+  History, ShieldCheck, FolderArchive,
   Target,
   BarChart3,
 } from "lucide-react";
@@ -40,8 +40,6 @@ interface Item {
   qualquer?: [string, Acao][];
   /** Pede TAMBÉM esta permissão, de outro módulo (a Agenda mostra as OS: OS › Visualizar) */
   juntoCom?: [string, Acao];
-  /** Some para quem TEM esta permissão (o item já aparece em outro grupo do menu para essa pessoa) */
-  exceto?: [string, Acao];
   /** Tela de configuração: some em SOMENTE LEITURA (o contador; lib/acesso/somente-leitura) */
   foraDaLeitura?: boolean;
   /**
@@ -128,7 +126,10 @@ const OPERACIONAL: Secao[] = [
         tipo: "grupo", label: "Estoque", icone: Package, itens: [
           { href: "/estoque", icone: Package, label: "Saldos e extrato" },
           // "Estoque › Visualizar" escrito aqui: a rota não tem módulo no portão (o contador entra por "Financeiro › Fiscal")
-          { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "estoque" },
+          // Notas recebidas é aba de Notas de compra (como no Conta Azul), aqui e no Financeiro
+          { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "estoque", abas: [
+            { href: "/financeiro/notas-recebidas", modulo: "financeiro" },
+          ] },
           // Junção 16/12: A separar e A devolver são as duas filas de OS de quem separa material, abas da mesma tela
           { href: "/estoque/separacao", icone: PackageOpen, label: "Separar e devolver", modulo: "estoque", acao: "separar", somenteAcao: true, abas: [
             { href: "/estoque/devolucao", modulo: "estoque", acao: "separar", somenteAcao: true },
@@ -202,12 +203,11 @@ const FINANCEIRO: Secao[] = [
       { href: "/financeiro/competencia", icone: CalendarRange, label: "Visão de competência", modulo: "financeiro", acao: "fluxoCaixa" },
       { href: "/financeiro/contas-financeiras", icone: Landmark, label: "Contas financeiras", modulo: "financeiro" },
       { href: "/financeiro/notas-fiscais", icone: FileText, label: "Notas fiscais", modulo: "financeiro", acao: "fiscal" },
-      // Notas recebidas (21/12, paridade com o Conta Azul): as NFS-e emitidas contra a empresa, trazidas do PlugNotas
-      { href: "/financeiro/notas-recebidas", icone: FileInput, label: "Notas recebidas", modulo: "financeiro" },
-      // Acesso e contador, PR 3: as notas de compra (NF-e) para quem tem o fiscal sem ver o estoque (o contador);
-      // quem vê o estoque já as tem em Estoque › Notas de compra. Mesmo nome da tela que abre (o "Notas recebidas"
-      // acima é a busca automática das NFS-e)
-      { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "financeiro", acao: "fiscal", exceto: ["estoque", "visualizar"] },
+      // Notas de compra: a mesma tela do Estoque, para quem cuida do fiscal (o contador também). Notas recebidas (a busca
+      // automática das NFS-e e NF-e) é aba dela, como no Conta Azul (linha 436 das diferenças)
+      { href: "/estoque/notas", icone: FileText, label: "Notas de compra", modulo: "financeiro", acao: "fiscal", abas: [
+        { href: "/financeiro/notas-recebidas", modulo: "financeiro" },
+      ] },
       // Relatórios (docs/financeiro/relatorios.md): a página única dos relatórios, como no Conta Azul. Entra quem entra no
       // financeiro; a página mostra só os relatórios que a pessoa pode abrir (o Custo de pessoal também, desde 16/12)
       { href: "/financeiro/relatorios", icone: BarChart3, label: "Relatórios", modulo: "financeiro" },
@@ -362,12 +362,11 @@ export function Sidebar({ session, variant = "desktop", avatarUrl, fixacaoInicia
   // quem tem todas as permissões, porque a empresa não tem o módulo (lib/modulos/catalogo).
   const { rotaDesligada, contador } = useModulos();
   const somenteLeitura = (usuario as any).somenteLeitura === true;
-  const podeVer = (i: Pick<Item, "href" | "modulo" | "acao" | "somenteAcao" | "qualquer" | "juntoCom" | "exceto" | "foraDaLeitura">) => {
+  const podeVer = (i: Pick<Item, "href" | "modulo" | "acao" | "somenteAcao" | "qualquer" | "juntoCom" | "foraDaLeitura">) => {
     const href = i.href.split("#")[0];
     if (rotaDesligada(href)) return false;
     if (i.foraDaLeitura && somenteLeitura) return false;
     if (i.juntoCom && !pode(permissoes, i.juntoCom[0], i.juntoCom[1], role)) return false;
-    if (i.exceto && pode(permissoes, i.exceto[0], i.exceto[1], role)) return false;
     if (i.qualquer) return i.qualquer.some(([mod, a]) => pode(permissoes, mod, a, role));
     const m = i.modulo ?? moduloDaRota(href);
     if (!m) return true;

@@ -3,13 +3,16 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, FileBadge, KeyRound, Loader2, Power, RefreshCw } from "lucide-react";
+import { AlertTriangle, ChevronDown, FileBadge, FileUp, KeyRound, Loader2, Power, RefreshCw } from "lucide-react";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
-import { CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
+import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { BarraDaLista, BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { BuscaUrl, ConteudoUrl, FiltroSelectUrl, TabelaProUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import type { ColunaPro } from "@/components/listagem/tabela-pro";
+import { ImportarNota } from "@/components/compras/importar-nota";
+import { Drawer } from "@/components/ui/drawer";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { StatusPill } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/avisos";
 import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
@@ -26,17 +29,20 @@ const TOM_PILL = { atencao: "atencao", ok: "ok", info: "acento" } as const;
 
 /**
  * O ALTO DE NOTAS RECEBIDAS (o cabeçalho padrão das listas): título com o ⓘ, total, busca e Filtros (Situação); à
- * direita "Atualizar lista", que busca agora no PlugNotas (só com a busca ligada), e em Mais ações o "Reprocessar
- * pela chave" das NF-e (PR4, quem cuida do fiscal, com a busca das NF-e ligada).
+ * direita "Atualizar lista", que busca agora no PlugNotas (só com a busca ligada), e "Importar nota" pelo arquivo XML (a
+ * mesma gaveta de Notas de compra) ou pela chave (quem cuida do fiscal; pede a busca das NF-e ligada).
  */
-export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = false }: {
+export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = false, podeChave = false, podeXml = false }: {
   total: number; ajuda?: ReactNode; podeAtualizar: boolean; podeReprocessar?: boolean;
+  /** Mostra o "Pela chave" (sem a busca das NF-e, desabilitado com o porquê) e o "Pelo arquivo XML" */
+  podeChave?: boolean; podeXml?: boolean;
 }) {
   const { navegar, pendente } = useListaUrl();
   const sp = useSearchParams();
   const router = useRouter();
   const [atualizando, setAtualizando] = useState(false);
   const [reprocessando, setReprocessando] = useState(false);
+  const [importando, setImportando] = useState(false);
   const filtros: FiltroDef[] = [{
     id: "situacao", label: "Situação", params: ["situacao"],
     etiqueta: () => `Situação: ${SITUACOES.find((o) => o.value === sp.get("situacao"))?.label ?? ""}`,
@@ -64,8 +70,18 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
         titulo="Notas recebidas" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaUrl lista="notas-recebidas" placeholder="Pesquisar notas" rotulo="Pesquisar fornecedor, CNPJ ou número" />}
         filtros={<BotaoFiltros tela="notas-recebidas" filtros={filtros} navegar={navegar} />}
-        maisAcoes={podeReprocessar ? (
-          <MaisAcoes acoes={[{ id: "reprocessar", rotulo: "Reprocessar pela chave", icone: KeyRound, onClick: () => setReprocessando(true), dados: { "data-reprocessar-chave": "" } }]} />
+        maisAcoes={podeXml || podeChave ? (
+          <MenuAcoes rotulo="Importar nota" largura="min-w-52" dadosGatilho={{ "data-importar-nota": "" }}
+            classeGatilho="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt"
+            gatilho={<><FileUp className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">Importar nota</span><ChevronDown className="w-4 h-4" aria-hidden /></>}>
+            {(fechar) => (
+              <>
+                {podeXml && <ItemMenu id="importar-xml" icone={FileUp} onClick={() => { fechar(); setImportando(true); }}>Pelo arquivo XML</ItemMenu>}
+                {podeChave && <ItemMenu id="importar-chave" icone={KeyRound} onClick={() => { fechar(); setReprocessando(true); }}
+                  desabilitado={!podeReprocessar} motivo={podeReprocessar ? null : "Ligue a busca das notas recebidas para importar pela chave."} dados={{ "data-reprocessar-chave": "" }}>Pela chave</ItemMenu>}
+              </>
+            )}
+          </MenuAcoes>
         ) : null}
         novo={podeAtualizar ? (
           <button type="button" onClick={atualizar} disabled={atualizando} className="btn-primary shrink-0 h-9 py-0" data-atualizar-recebidas>
@@ -75,6 +91,11 @@ export function TopoRecebidas({ total, ajuda, podeAtualizar, podeReprocessar = f
         ) : null}
       />
       <FiltrosAplicados filtros={filtros} navegar={navegar} />
+      {podeXml && (
+        <Drawer aberto={importando} onFechar={() => setImportando(false)} titulo="Importar NF de compra">
+          <ImportarNota />
+        </Drawer>
+      )}
       {reprocessando && <ReprocessarChaves onFechar={() => setReprocessando(false)} />}
     </>
   );

@@ -4,7 +4,8 @@
  * NF-e de produto (PR4): cancelar com justificativa e carta de correção, só homologação (sandbox do PlugNotas).
  *  - SituacaoEventosNfe: o que aconteceu depois da emissão (cancelada, cancelamento pedido ou recusado, a última carta).
  *  - CancelarNfe: justificativa de 15 a 255 caracteres, dentro de 24 h da autorização (o prazo aparece; depois dele,
- *    a saída é a NF-e de devolução).
+ *    a saída é a NF-e de devolução). Pergunta se cancela só a nota ou a nota e a venda com o financeiro, mostra o que
+ *    sai junto e pede a confirmação; venda com recebimento ou boleto ativo não entra na escolha, com o motivo.
  *  - CartaCorrecaoNfe: texto de 15 a 1.000 caracteres, até 30 dias e 20 cartas; a nova substitui a anterior, então o
  *    texto da última vem preenchido para completar. O que a carta não corrige fica na dica.
  */
@@ -15,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { Dica } from "@/components/ui/dica";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { formatarDataHora } from "@/lib/utils";
 import {
   cancelaAte, CORRECAO_MAX, CORRECAO_MIN, corrigeAte, JUSTIFICATIVA_MAX, JUSTIFICATIVA_MIN, MAXIMO_CCE, podeCancelarNfe, podeCorrigirNfe,
@@ -44,6 +45,9 @@ export function SituacaoEventosNfe({ nota }: { nota: NotaNfeTela }) {
           Cancelada{nota.canceladaEm ? ` em ${formatarDataHora(nota.canceladaEm)}` : ""}{nota.cancelamentoJustificativa ? `: ${nota.cancelamentoJustificativa}` : "."}
         </p>
       )}
+      {nota.status === "CANCELADO" && nota.eventos?.[0] && (
+        <p className={`text-sm ${nota.eventos[0].status === "MANTIDA" ? "text-atrasado-texto" : "text-ink-muted"}`} data-nfe-venda={nota.eventos[0].status ?? ""}>{nota.eventos[0].mensagem}</p>
+      )}
       {nota.cancelamentoStatus === "PENDENTE" && (
         <p className="text-sm text-ink-muted flex items-center gap-2" data-cancelamento-pendente><Loader2 className="w-4 h-4 animate-spin" />Cancelamento pedido. Aguardando a SEFAZ.</p>
       )}
@@ -69,7 +73,18 @@ export function CancelarNfe({ nota, aberto, onFechar, onPronto }: { nota: NotaNf
   const [texto, setTexto] = useState("");
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
-  useEffect(() => { if (aberto) { setTexto(""); setErro(""); } }, [aberto]);
+  // null = ainda não respondeu; { venda: null } = nota sem venda (a devolução)
+  const [opcoes, setOpcoes] = useState<{ venda: { itens: string[]; bloqueio: string | null } | null } | null>(null);
+  const [comVenda, setComVenda] = useState(false);
+  const [semResposta, setSemResposta] = useState(false);
+  useEffect(() => {
+    if (!aberto) return;
+    setTexto(""); setErro(""); setComVenda(false); setOpcoes(null); setSemResposta(false);
+    let vivo = true;
+    // Sem resposta, o cancelar segue só com a nota, e a janela avisa
+    fetch(`/api/fiscal/nfe/${nota.id}/cancelar`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => { if (!vivo) return; if (d) setOpcoes(d); else setSemResposta(true); });
+    return () => { vivo = false; };
+  }, [aberto, nota.id]);
   const pode = podeCancelarNfe(nota);
   const ate = cancelaAte(nota);
   const tamanho = textoDoEvento(texto).length;
@@ -77,12 +92,19 @@ export function CancelarNfe({ nota, aberto, onFechar, onPronto }: { nota: NotaNf
 
   async function cancelar() {
     if (!valido) { setErro(`Escreva a justificativa com pelo menos ${JUSTIFICATIVA_MIN} caracteres.`); return; }
+    if (comVenda && !(await confirmar({
+      titulo: "Cancelar a nota e a venda",
+      mensagem: `Quando a SEFAZ confirmar, também são cancelados: ${(opcoes?.venda?.itens ?? []).join("; ")}.`,
+      confirmarTexto: "Cancelar tudo", cancelarTexto: "Voltar", perigo: true,
+    }))) return;
     setEnviando(true); setErro("");
-    const r = await enviar(`/api/fiscal/nfe/${nota.id}/cancelar`, { justificativa: texto });
+    const r = await enviar(`/api/fiscal/nfe/${nota.id}/cancelar`, { justificativa: texto, ...(comVenda ? { venda: true } : {}) });
     setEnviando(false);
     if (!r.ok) { setErro(r.erro); return; }
     if (r.nota.cancelamentoStatus === "REJEITADO") { setErro(r.nota.cancelamentoMotivo ?? "O cancelamento foi recusado."); onPronto(r.nota, false); return; }
-    toast(r.nota.status === "CANCELADO" ? "NF-e cancelada." : "Cancelamento pedido. Aguardando a SEFAZ.");
+    const venda = r.nota.eventos?.[0];
+    if (r.nota.status === "CANCELADO" && venda?.status === "MANTIDA") toast(venda.mensagem ?? "A nota foi cancelada, mas a venda não.", "erro");
+    else toast(r.nota.status !== "CANCELADO" ? "Cancelamento pedido. Aguardando a SEFAZ." : venda?.status === "CANCELADA" ? "NF-e e venda canceladas." : "NF-e cancelada.");
     onPronto(r.nota, true);
   }
 
@@ -103,10 +125,27 @@ export function CancelarNfe({ nota, aberto, onFechar, onPronto }: { nota: NotaNf
             disabled={!pode.ok} placeholder="Ex.: nota emitida com o cliente errado" data-campo="justificativa" />
         </FormField>
         <p className={`text-xs ${tamanho && !valido ? "text-atencao-texto" : "text-ink-muted"}`} data-contador>{tamanho} de {JUSTIFICATIVA_MIN} a {JUSTIFICATIVA_MAX} caracteres</p>
+        {pode.ok && semResposta && <p className="text-xs text-ink-muted">Não deu para conferir a venda. Aqui sai só a nota.</p>}
+        {pode.ok && opcoes?.venda && (
+          <fieldset className="space-y-2" data-escolha-venda>
+            <legend className="text-sm font-medium text-ink mb-1">O que cancelar</legend>
+            <label className="flex items-start gap-2 text-sm text-ink">
+              <input type="radio" name={`cancelar-${nota.id}`} checked={!comVenda} onChange={() => setComVenda(false)} className="mt-0.5" data-opcao="nota" />Só a nota
+            </label>
+            <label className={`flex items-start gap-2 text-sm ${opcoes.venda.bloqueio ? "text-ink-subtle" : "text-ink"}`}>
+              <input type="radio" name={`cancelar-${nota.id}`} checked={comVenda} onChange={() => setComVenda(true)} disabled={!!opcoes.venda.bloqueio} className="mt-0.5" data-opcao="venda" />
+              <span>
+                A nota e a venda, com o financeiro
+                {opcoes.venda.bloqueio && <span className="block text-xs text-atencao-texto" data-venda-bloqueada>{opcoes.venda.bloqueio}</span>}
+              </span>
+            </label>
+            {comVenda && <ul className="ml-6 text-xs text-ink-muted space-y-0.5" data-venda-itens>{opcoes.venda.itens.map((i) => <li key={i}>{i}</li>)}</ul>}
+          </fieldset>
+        )}
         {erro && <div role="alert" className="bg-atrasado-claro text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-evento>{erro}</div>}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="outline" onClick={onFechar}>Voltar</Button>
-          <Button variant="danger" onClick={cancelar} loading={enviando} disabled={!pode.ok || !valido} data-acao="cancelar-nfe">Cancelar NF-e</Button>
+          <Button variant="danger" onClick={cancelar} loading={enviando} disabled={!pode.ok || !valido} data-acao="cancelar-nfe">{comVenda ? "Cancelar NF-e e venda" : "Cancelar NF-e"}</Button>
         </div>
       </div>
     </Modal>
