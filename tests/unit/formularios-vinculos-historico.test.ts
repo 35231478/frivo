@@ -12,6 +12,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { montarPermissoes, type Permissoes } from "@/lib/permissoes";
 import { linhasDasPerguntas, mudancaDasPerguntas, mudancaDoVinculo, mudancasGerais } from "@/lib/formularios/historico";
 import { dentroDoPeriodo } from "@/lib/formularios/filtros";
+import { instanteBR } from "@/lib/fuso";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.setConfig({ testTimeout: 30_000 });
@@ -57,14 +58,14 @@ describe("histórico: o que vira entrada", () => {
 });
 
 describe("filtro por data", () => {
-  const agora = new Date(2026, 11, 22, 15, 0);
+  const agora = instanteBR(2026, 11, 22, 15, 0);
   it("hoje, 7 dias, ano; sem período tudo entra; sem data só sem período", () => {
-    expect(dentroDoPeriodo(new Date(2026, 11, 22, 8, 0).toISOString(), "hoje", agora)).toBe(true);
-    expect(dentroDoPeriodo(new Date(2026, 11, 21, 23, 0).toISOString(), "hoje", agora)).toBe(false);
-    expect(dentroDoPeriodo(new Date(2026, 11, 16, 0, 1).toISOString(), "7d", agora)).toBe(true);
-    expect(dentroDoPeriodo(new Date(2026, 11, 15, 23, 0).toISOString(), "7d", agora)).toBe(false);
-    expect(dentroDoPeriodo(new Date(2026, 0, 1, 0, 0).toISOString(), "ano", agora)).toBe(true);
-    expect(dentroDoPeriodo(new Date(2025, 11, 31).toISOString(), "ano", agora)).toBe(false);
+    expect(dentroDoPeriodo(instanteBR(2026, 11, 22, 8, 0).toISOString(), "hoje", agora)).toBe(true);
+    expect(dentroDoPeriodo(instanteBR(2026, 11, 21, 23, 0).toISOString(), "hoje", agora)).toBe(false);
+    expect(dentroDoPeriodo(instanteBR(2026, 11, 16, 0, 1).toISOString(), "7d", agora)).toBe(true);
+    expect(dentroDoPeriodo(instanteBR(2026, 11, 15, 23, 0).toISOString(), "7d", agora)).toBe(false);
+    expect(dentroDoPeriodo(instanteBR(2026, 0, 1, 0, 0).toISOString(), "ano", agora)).toBe(true);
+    expect(dentroDoPeriodo(instanteBR(2025, 11, 31).toISOString(), "ano", agora)).toBe(false);
     expect(dentroDoPeriodo(undefined, "", agora)).toBe(true);
     expect(dentroDoPeriodo(undefined, "30d", agora)).toBe(false);
   });

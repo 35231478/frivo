@@ -17,7 +17,7 @@ import { empresasComModulo } from "@/lib/modulos/servidor";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { vencimentoOriginalAoTrocar } from "@/lib/financeiro/vencimento-original";
-import { partesBR } from "@/lib/fuso";
+import { hojeDiaCivil, partesBR } from "@/lib/fuso";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { distribuirRateio, motivoRateioInvalido, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
@@ -651,8 +651,8 @@ export async function tornarContaRecorrente(empresaId: string, contaId: string, 
   if (conta.recorrenciaId) throw new ErroRecorrencia(MSG_JA_RECORRENTE, 409);
   if (conta.status === "CANCELADO") throw new ErroRecorrencia("Conta cancelada não vira despesa recorrente.", 409);
 
-  const base = conta.dataVencimento ?? new Date();
-  const inicio = { ano: d.inicioAno ?? base.getFullYear(), mes: d.inicioMes ?? base.getMonth() + 1 };
+  const base = conta.dataVencimento ?? hojeDiaCivil();
+  const inicio = { ano: d.inicioAno ?? base.getUTCFullYear(), mes: d.inicioMes ?? base.getUTCMonth() + 1 };
   const { regra } = await criarRecorrencia(empresaId, {
     ...d,
     descricao: d.descricao ?? conta.descricao,

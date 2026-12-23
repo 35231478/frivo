@@ -21,7 +21,7 @@ import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { emailConfigAtiva, enviarEmail } from "@/lib/email";
 import { emailContatoPrincipal, whatsappContatoPrincipal } from "@/lib/cliente/cobranca-destino";
 import { whatsappLink } from "@/lib/utils";
-import { chaveDiaBR } from "@/lib/fuso";
+import { chaveDiaBR, deLocalBR } from "@/lib/fuso";
 import { situacaoGarantia } from "@/lib/equipamento-garantia";
 import { prazosAvisoDaEmpresa } from "@/lib/prazos-aviso-server";
 import { dataBR, dataISO, hojeISO, labelSituacao, paraData, podeIrPara, type Situacao } from "@/lib/projetos/regras";
@@ -270,7 +270,7 @@ export async function gerarOsStartup(empresaId: string, projetoId: string, d: { 
   if (equipamentos.length !== ids.length) throw new ErroProjeto("equipamentoIds", MSG_EQUIPAMENTO_NAO_ENCONTRADO, 404);
   const prep = await prepararExecucao(empresaId, {
     // o dia escolhido na hora padrão da agenda da empresa (antes, 12:00 fixo)
-    tipoOsId: tipo.id, dataAgendada: d.dataAgendada ? `${d.dataAgendada}T${await horaPadraoDaEmpresa(empresaId)}:00-03:00` : null,
+    tipoOsId: tipo.id, dataAgendada: d.dataAgendada ? deLocalBR(`${d.dataAgendada}T${await horaPadraoDaEmpresa(empresaId)}`)?.toISOString() ?? null : null,
     tecnicoIds: d.tecnicoId ? [d.tecnicoId] : [], responsavelId: d.tecnicoId,
   });
   if ("erro" in prep) throw new ErroProjeto("tecnicoId", prep.erro);

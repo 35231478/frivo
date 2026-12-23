@@ -56,8 +56,10 @@ export function EditorRecorrencia({ regra, hoje, onSalvo, onCancelar }: {
   }
 
   const n = Math.min(12, Math.max(1, Math.floor(Number(intervalo) || 1)));
+  // Sem trocar a data, vale o dia guardado na regra (31 → 28/02 → 31/03)
+  const diaBase = regra?.proximaEm === proximaEm ? regra.diaBase : null;
   const proximas = /^\d{4}-\d{2}-\d{2}$/.test(proximaEm)
-    ? [proximaEm, somarPeriodo(proximaEm, frequencia, n), somarPeriodo(proximaEm, frequencia, n * 2)].filter((d) => !fimEm || d <= fimEm)
+    ? [proximaEm, somarPeriodo(proximaEm, frequencia, n, diaBase), somarPeriodo(proximaEm, frequencia, n * 2, diaBase)].filter((d) => !fimEm || d <= fimEm)
     : [];
   const br = (d: string) => d.split("-").reverse().join("/");
 

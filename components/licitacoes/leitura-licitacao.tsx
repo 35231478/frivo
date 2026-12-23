@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ExternalLink, FileText, FolderOpen, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { formatarDataHora, formatarData, formatarMoeda } from "@/lib/utils";
+import { formatarData, formatarInstante, formatarMoeda } from "@/lib/utils";
 import { ROTULO_ETAPA, ROTULO_MODALIDADE, ROTULO_MOTIVO, ROTULO_REGULAMENTO } from "@/lib/licitacoes/regras";
 import type { LicitacaoLinha } from "@/lib/licitacoes/servidor";
 
@@ -39,7 +39,7 @@ export function LeituraLicitacao({ l, podeEditar, onEditar, onFechar, semRodape 
         <Linha titulo="Objeto" dado="objeto" largo>{l.objeto}</Linha>
         <Linha titulo="Modalidade" dado="modalidade">{rotulo(ROTULO_MODALIDADE, l.modalidade)}</Linha>
         <Linha titulo="Regulamento" dado="regulamento">{rotulo(ROTULO_REGULAMENTO, l.regulamento)}</Linha>
-        <Linha titulo="Sessão" dado="sessao">{l.sessaoEm ? formatarDataHora(l.sessaoEm) : null}</Linha>
+        <Linha titulo="Sessão" dado="sessao">{l.sessaoEm ? formatarInstante(l.sessaoEm, "dd/MM/yyyy 'às' HH:mm") : null}</Linha>
         <Linha titulo="Responsável" dado="responsavel">{l.responsavelNome}</Linha>
         <Linha titulo="Valor estimado" dado="valor-estimado">{l.valorEstimado != null ? formatarMoeda(l.valorEstimado) : null}</Linha>
         <Linha titulo="Valor da proposta" dado="valor-proposta">{l.valorProposta != null ? formatarMoeda(l.valorProposta) : null}</Linha>

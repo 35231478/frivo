@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { inicioHojeBR } from "@/lib/fuso";
 
 /**
  * D1 — Relatório mensal consolidado do contrato: a medição mensal leva junto, para o
@@ -74,7 +75,7 @@ export async function dadosRelatorioMensalContrato(medicaoId: string): Promise<R
       where: {
         ordemServico: { empresaId: med.empresaId, contratoId: med.contratoId, status: { in: ["AGENDADA", "EM_ANDAMENTO"] } },
         status: "AGENDADA",
-        dataAgendada: { gte: new Date() },
+        dataAgendada: { gte: inicioHojeBR() }, // a visita de hoje continua sendo a próxima, mesmo depois da hora
       },
       orderBy: { dataAgendada: "asc" },
       select: { dataAgendada: true, tipoOs: { select: { nome: true } } },

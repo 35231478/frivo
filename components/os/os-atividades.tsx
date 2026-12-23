@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
-import { cn, formatarData, formatarDataHora } from "@/lib/utils";
+import { cn, formatarData, formatarInstante } from "@/lib/utils";
 import { AtividadeEquipamentos } from "@/components/os/atividade-equipamentos";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { MSG_SEM_EXECUTOR_TELA, atividadeSemExecutor } from "@/lib/atividade-equipe";
@@ -534,7 +534,7 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
                     {a.veiculo && <span className="flex items-center gap-1 shrink-0" data-veiculo-atividade><Car className="w-3 h-3" />{a.veiculo.placa}</span>}
                     {a.dataAgendada && (
                       // Anotações 01/12 (E): a visita só com o dia (cronograma do PMOC, obra) não mostra o meio-dia gravado
-                      <span className="whitespace-nowrap" data-agendada-atividade>{a.semHorario ? `${formatarData(a.dataAgendada)} · sem horário` : formatarDataHora(a.dataAgendada)}</span>
+                      <span className="whitespace-nowrap" data-agendada-atividade>{a.semHorario ? `${formatarData(a.dataAgendada)} · sem horário` : formatarInstante(a.dataAgendada, "dd/MM/yyyy 'às' HH:mm")}</span>
                     )}
                     {a.duracaoMin && <span className="whitespace-nowrap">{a.duracaoMin} min</span>}
                   </div>
@@ -730,7 +730,7 @@ function CartaoField({ a, estado, aberto, onAbrir, visita, onEditar, onCompartil
   const responsavel = a.tecnico?.nome ?? a.tecnicosEquipe?.[0]?.tecnico?.nome ?? null;
   const equipe = (a.equipes ?? []).map((x: any) => x.equipe?.nome).filter(Boolean).join(" + ") || a.equipe?.nome || null;
   const nome = responsavel ?? equipe;
-  const agendada = a.dataAgendada ? (a.semHorario ? formatarData(a.dataAgendada) : agendamentoDoCartao(formatarDataHora(a.dataAgendada))) : null;
+  const agendada = a.dataAgendada ? (a.semHorario ? formatarData(a.dataAgendada) : agendamentoDoCartao(formatarInstante(a.dataAgendada, "dd/MM/yyyy 'às' HH:mm"))) : null;
   return (
     <div className="bg-white border border-surface-border rounded-card overflow-hidden" data-atividade={a.id} data-status-atividade={a.status} data-estado-atividade={estado} data-cartao-atividade>
       <div className="p-3 sm:p-4">
