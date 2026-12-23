@@ -619,8 +619,8 @@ model Empresa {
   formTypeMappings        FormTypeMapping[]
 
   configuracao    Configuracao?
-  assinaturaFrivo AssinaturaFrivo?
-  cuponsFrivoUsados CupomFrivoUso[]
+  assinaturaFrivo        AssinaturaFrivo?
+  cuponsFrivoUsados      CupomFrivoUso[]
   eventosAssinaturaFrivo AssinaturaFrivoEvento[]
   /// Frivo IA, Fase 6: os níveis de autonomia por tipo de ação (lib/ia/autonomia)
   iaAutonomias    IaAutonomia[]
@@ -13285,4 +13285,51 @@ model ManualCodigo {
   @@index([empresaId, codigo])
   @@index([manualId])
   @@map("manuais_codigos")
+/// Fase 8 (quanto custa cada empresa): o preço de cada item de custo, editável no painel do dono do Frivo
+/// (Admin › Assinaturas › Custos). `valor` null = "A definir": sem fonte, nada de valor inventado. `fonte` diz de onde
+/// veio o preço (a conta do fornecedor, o contrato, a tabela pública com a data). A lista de itens mora em
+/// lib/custos/itens.ts; uma linha só existe depois que o dono salva o item.
+model CustoFrivoPreco {
+  item          String   @id
+  valor         Decimal? @db.Decimal(14, 6)
+  moeda         String   @default("BRL")
+  fonte         String?
+  atualizadoEm  DateTime @updatedAt @map("atualizado_em")
+  atualizadoPor String?  @map("atualizado_por")
+
+  @@map("custos_frivo_precos")
+}
+
+/// Fase 8: a configuração dos custos, uma linha só (id = 1). `cotacaoDolar` converte o custo da IA (gravado em
+/// dólar) para reais; `limiteParte` é a parte da mensalidade (0 a 1) a partir da qual o painel avisa. Os dois
+/// nascem vazios ("A definir").
+model CustoFrivoConfig {
+  id            Int      @id @default(1)
+  cotacaoDolar  Decimal? @map("cotacao_dolar") @db.Decimal(10, 4)
+  limiteParte   Decimal? @map("limite_parte") @db.Decimal(5, 4)
+  atualizadoEm  DateTime @updatedAt @map("atualizado_em")
+  atualizadoPor String?  @map("atualizado_por")
+
+  @@map("custos_frivo_config")
+}
+
+/// Fase 8: o uso de serviço pago que antes não ficava gravado em lugar nenhum (leitura de foto por IA fora da Frivo IA,
+/// e-mail do Frivo). Uma linha por chamada que deu certo, com a quantidade na unidade do item
+/// (lib/custos/itens.ts). Sem FK de propósito, como ia_uso: gravar o uso nunca pode derrubar o que o usuário fez.
+model UsoServicoFrivo {
+  id                 String   @id @default(cuid())
+  empresaId          String   @map("empresa_id")
+  item               String
+  quantidade         Decimal  @default(1) @db.Decimal(14, 4)
+  /// Tokens da leitura de foto por IA (etiqueta, placa, CRLV): o custo sai do preço do token cadastrado no painel.
+  /// 0 nos outros itens.
+  tokensEntrada      Int      @default(0) @map("tokens_entrada")
+  tokensSaida        Int      @default(0) @map("tokens_saida")
+  tokensCacheLeitura Int      @default(0) @map("tokens_cache_leitura")
+  tokensCacheEscrita Int      @default(0) @map("tokens_cache_escrita")
+  criadoEm           DateTime @default(now()) @map("criado_em")
+
+  @@index([empresaId, criadoEm])
+  @@index([item, criadoEm])
+  @@map("uso_servicos_frivo")
 }
