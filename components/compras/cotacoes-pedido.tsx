@@ -144,8 +144,8 @@ export function CotacoesPedido({ pedidoId, numero, empresa, prazo, inicial, pode
         <>
           <ul className="divide-y divide-surface-border border border-surface-border rounded-lg" data-lista-cotacoes>
             {lista.map((c) => (
-              <li key={c.id} className={cn("px-3 py-3 flex flex-col lg:flex-row lg:items-center gap-2", c.situacao === "DESCARTADA" && "opacity-60")} data-cotacao={c.id} data-situacao-cotacao={c.situacao}>
-                <div className="min-w-0 flex-1">
+              <li key={c.id} className="px-3 py-3 flex flex-col lg:flex-row lg:items-center gap-2" data-cotacao={c.id} data-situacao-cotacao={c.situacao}>
+                <div className={cn("min-w-0 flex-1", c.situacao === "DESCARTADA" && "opacity-60")}>
                   <p className="text-sm font-medium text-ink flex flex-wrap items-center gap-2">
                     {c.fornecedor.nome}
                     <StatusPill tom={TOM[c.situacao]} tamanho="sm">{LABEL_SITUACAO_COTACAO[c.situacao]}</StatusPill>
