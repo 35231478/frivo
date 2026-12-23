@@ -412,7 +412,7 @@ export async function cancelarContagem(ator: AtorContagem, id: string, motivo: s
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`contagem-estoque-item:${id}`}))`;
     const c = await contagemDaEmpresa(tx, ator.empresaId, id);
-    if (c.situacao === "APROVADA" || c.situacao === "CANCELADA") throw new ErroContagem("A contagem já foi encerrada.", 409);
+    if (c.situacao === "APROVADA" || c.situacao === "CANCELADA") throw new ErroContagem("A contagem já foi encerrada. Atualize a página.", 409);
     await tx.contagemEstoque.update({ where: { id }, data: { situacao: "CANCELADA", canceladaEm: agora, canceladoPorId: ator.usuarioId, cancelamentoMotivo: motivo.trim() } });
     return { ok: true };
   });

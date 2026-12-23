@@ -580,7 +580,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     // A ordem e as seções do Conta Azul: Informações do produto, Estoque, dados fiscais e variações
     campos: [
       { key: "nome", secao: SECAO_PRODUTO, label: "Nome", obrigatorio: true, placeholder: "Ex.: Fluido R410A cilindro 11 kg", caixa: "nome" },
-      { key: "valorPadrao", secao: SECAO_PRODUTO, label: "Valor padrão (R$)", tipo: "moeda", placeholder: "0,00" },
+      { key: "valorPadrao", secao: SECAO_PRODUTO, label: "Preço de venda (R$)", tipo: "moeda", placeholder: "0,00" },
       { key: "unidade", secao: SECAO_PRODUTO, label: "Unidade", tipo: "select", opcoes: UNIDADES_PRODUTO },
       {
         key: "categoriaProdutoId", secao: SECAO_PRODUTO, label: "Categoria", tipo: "cadastro", cadastro: "categorias-produto", relacao: "categoriaProduto",
@@ -637,7 +637,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "formato", label: "Formato" },
       { key: "uso", label: "Uso", rotulos: LABEL_USO, ordenar: "uso" },
       { key: "categoriaProduto", label: "Categoria", ordenar: (dir) => ({ categoriaProduto: { nome: dir } }) },
-      { key: "valorPadrao", label: "Valor padrão", formato: "moeda", ordenar: "valorPadrao" },
+      { key: "valorPadrao", label: "Preço de venda", formato: "moeda", ordenar: "valorPadrao" },
       // Como no Conta Azul: o disponível (saldo) na lista, com a unidade; a unidade sozinha e os limites, no menu Colunas
       { key: "saldo", label: "Disponível", ordenar: "saldo", largura: 104, aDireita: true },
       { key: "unidade", label: "Unidade", ordenar: "unidade", oculta: true },
@@ -929,7 +929,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "email", label: "E-mail", tipo: "email", placeholder: "contato@fornecedor.com.br" },
       { key: "observacoes", label: "Observações", tipo: "textarea" },
     ],
-    colunas: [{ key: "nome", label: "Nome", ordenar: "nome" }, { key: "documento", label: "CNPJ / CPF", ordenar: "documento" }, { key: "contato", label: "Contato" }, { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) }],
+    colunas: [{ key: "nome", label: "Nome", ordenar: "nome" }, { key: "documento", label: "CPF/CNPJ", ordenar: "documento" }, { key: "contato", label: "Contato" }, { key: "uso", label: "Contas a pagar", ordenar: (dir) => ({ contasPagar: { _count: dir } }) }],
     ...schemas({
       nome: nome.transform(padronizarNome), documento: documentoSchema, telefone: textoOpcional(30), email: emailOpcional, observacoes: textoOpcional(2000),
     }, { documento: null, telefone: null, email: null, observacoes: null }),

@@ -106,7 +106,7 @@ export function DetalheContaPagar({ id, onFechar, onAbrirConta, onAlterada, fund
         const j = await r.json().catch(() => ({}));
         if (!vivo) return;
         if (r.ok) { setD({ ...j, pagamentos: j.pagamentos ?? [], eventos: j.eventos ?? [], parcelas: j.parcelas ?? [], rateio: j.rateio ?? [], anexos: j.anexos ?? [] }); carregado.current = id; }
-        else setErro(j.erro === "Registro não encontrado. Atualize a página." ? "Conta não encontrada. Atualize a página." : j.erro ?? "Não foi possível carregar. Tente de novo.");
+        else setErro(r.status === 404 ? "Conta não encontrada. Atualize a página." : j.erro ?? "Não foi possível carregar. Tente de novo.");
       })
       .catch(() => vivo && setErro("Sem conexão. Tente de novo."));
     return () => { vivo = false; };

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * D1 — PAUSAR / IMPEDIMENTO nas telas (componentes de verdade): o botão só na atividade em andamento; o modal com os
- * motivos da empresa (motivo obrigatório; "Outro" pede o texto); a faixa "Pausada — motivo — há X" com Retomar e,
+ * motivos da empresa (motivo obrigatório; "Outro" pede o texto); a faixa "Pausada: motivo, há X" com Retomar e,
  * no impedimento, "Encerrar a visita: não concluída" (com confirmação). E o escritório: OS, lista, Pendências,
  * relatório interno (o cliente nunca vê).
  */

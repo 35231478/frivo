@@ -379,7 +379,7 @@ export const hrefDaOs = (d: Pick<DadosDocumento, "linksOs">, osId: string | null
 
 /* ───────── o laudo da qualidade do ar ───────── */
 
-/** A situação na data de emissão: "Vigente — vence em 40 dias", "Vencido — venceu há 3 dias"; sem laudo, diz isso */
+/** A situação na data de emissão: "Vigente · vence em 40 dias", "Vencido · venceu há 3 dias"; sem laudo, diz isso */
 export function linhasDosLaudos(d: Pick<DadosDocumento, "laudos" | "diasAvisoLaudo" | "geradoEm">): LinhaLaudoDoc[] {
   return (d.laudos ?? []).map(({ local, laudo }) => {
     if (!laudo) return { local, coleta: "—", laboratorio: "—", validade: "—", resultado: "—", situacao: "Nenhum laudo registrado", observacao: "" };
@@ -387,7 +387,7 @@ export function linhasDosLaudos(d: Pick<DadosDocumento, "laudos" | "diasAvisoLau
     return {
       local, coleta: dataBR(laudo.dataColeta), laboratorio: txt(laudo.laboratorio) || "—", validade: dataBR(laudo.validade),
       resultado: LABEL_RESULTADO[laudo.resultado as ResultadoLaudo] ?? laudo.resultado,
-      situacao: `${LABEL_SITUACAO_LAUDO[s.situacao]} — ${textoSituacaoLaudo(s).replace(/^V/, "v")}`, observacao: txt(laudo.observacao),
+      situacao: `${LABEL_SITUACAO_LAUDO[s.situacao]} · ${textoSituacaoLaudo(s).replace(/^V/, "v")}`, observacao: txt(laudo.observacao),
       valores: linhasDosParametros(laudo.parametros).map((p) => `${p.rotulo}: ${p.valor} (${p.fora ? "fora do limite: " : ""}${p.limite})`).join("\n") || undefined,
     };
   });

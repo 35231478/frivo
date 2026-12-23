@@ -259,7 +259,7 @@ export function RelatorioOsDocumento({ dados: d, config, executadoPor = [], idio
         <section className="mt-5" data-secao="naoAtendidos">
           <Titulo>{t.naoAtendidos} ({d.naoAtendidos.length})</Titulo>
           <ul className="text-sm list-disc pl-5 space-y-0.5">
-            {d.naoAtendidos.map((e) => <li key={e.id}>{e.titulo}{e.local && <span className="text-ink-muted"> — {e.local}</span>}</li>)}
+            {d.naoAtendidos.map((e) => <li key={e.id}>{e.titulo}{e.local && <span className="text-ink-muted">, {e.local}</span>}</li>)}
           </ul>
         </section>
       )}
@@ -578,7 +578,7 @@ export function ChecklistTipo({ grupos, parte, idioma = "pt" }: { grupos: Checkl
     <div className="space-y-2">
       {ps.map(({ g, i, de }) => (
         <div key={i} data-checklist-tipo={parte ?? ""}>
-          {grupos.length > 1 && !de && <p className="text-[11px] font-semibold text-ink-muted" style={PRESO_AO_SEGUINTE}>{t.checklist} — {g.atividade}</p>}
+          {grupos.length > 1 && !de && <p className="text-[11px] font-semibold text-ink-muted" style={PRESO_AO_SEGUINTE}>{t.checklist}: {g.atividade}</p>}
           <ul className={cn("divide-y divide-dashed divide-surface-border/80", de > 0 && "border-t border-dashed border-surface-border/80")}>
             {g.itens.map((it, j) => (
               <li key={j} className="py-1" style={SEM_QUEBRA} data-item-relatorio data-status={it.status ?? ""}>

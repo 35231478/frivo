@@ -29,7 +29,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       manutencoes: { orderBy: { dataRealizacao: "desc" } },
     },
   });
-  if (!veiculo) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!veiculo) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
   return NextResponse.json(veiculo);
 }
 
@@ -42,7 +42,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const { id } = await params;
 
   const existente = await prisma.veiculo.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  if (!existente) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: 404 });
 
   const body = await req.json();
   const parsed = veiculoSchema.safeParse(body);
@@ -149,6 +149,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if ((await req.json().catch(() => ({})))?.ativo !== true) return NextResponse.json({ erro: "Ação inválida. Atualize a página e tente de novo." }, { status: 400 });
 
   const r = await reativarVeiculo(id, { empresaId, usuarioId: guard.session.user!.id, usuarioNome: guard.session.user!.name ?? "usuário" });
-  if (!r.ok) return NextResponse.json({ erro: "Não encontrado" }, { status: statusHttp(r) });
+  if (!r.ok) return NextResponse.json({ erro: "Registro não encontrado. Atualize a página." }, { status: statusHttp(r) });
   return NextResponse.json({ ok: true });
 }

@@ -130,7 +130,7 @@ export async function trocarPerfil(
       where: { id: alvo.id, empresaId },
       select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, tipoPessoa: true, telefone: true, celular: true, email: true, perfilCliente: true, fornecedor: { select: { id: true, perfilFornecedor: true } } },
     });
-    if (!c) return { status: "recusado", nome: "Cadastro", motivo: "Cadastro não encontrado." };
+    if (!c) return { status: "recusado", nome: "Cadastro", motivo: "Cadastro não encontrado. Atualize a página." };
     const nome = c.nomeFantasia || c.nome;
     const temFornecedor = !!c.fornecedor?.perfilFornecedor;
     const antes = { perfilCliente: c.perfilCliente, perfilFornecedor: temFornecedor };
@@ -168,7 +168,7 @@ export async function trocarPerfil(
     where: { id: alvo.id, empresaId, clienteId: null },
     select: { id: true, nome: true, documento: true, telefone: true, email: true, perfilFornecedor: true },
   });
-  if (!f) return { status: "recusado", nome: "Cadastro", motivo: "Cadastro não encontrado." };
+  if (!f) return { status: "recusado", nome: "Cadastro", motivo: "Cadastro não encontrado. Atualize a página." };
   const nome = f.nome;
   if (perfil === "fornecedor") {
     if (!permite.fornecedor) return { status: "recusado", nome, motivo: SEM_PERMISSAO_FORNECEDOR };

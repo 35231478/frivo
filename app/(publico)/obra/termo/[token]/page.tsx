@@ -67,7 +67,7 @@ export default async function TermoObraPublicoPage({ params }: { params: Promise
           <section className="bg-white rounded-card shadow-card p-4 md:p-6 space-y-4">
             <h1 className="text-xl font-bold text-ink">Termo de entrega</h1>
             <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
-              <div><dt className="text-xs text-ink-muted">Obra</dt><dd className="text-ink">{t.obra.numero} — {t.obra.titulo}</dd></div>
+              <div><dt className="text-xs text-ink-muted">Obra</dt><dd className="text-ink">{t.obra.numero} · {t.obra.titulo}</dd></div>
               <div><dt className="text-xs text-ink-muted">Cliente</dt><dd className="text-ink">{t.obra.cliente}</dd></div>
               {t.obra.local && <div><dt className="text-xs text-ink-muted">Local</dt><dd className="text-ink">{t.obra.local}</dd></div>}
               <div><dt className="text-xs text-ink-muted">Data da entrega</dt><dd className="text-ink" data-data-entrega>{t.obra.dataEntrega ? dataBR(t.obra.dataEntrega) : "Na assinatura deste termo"}</dd></div>

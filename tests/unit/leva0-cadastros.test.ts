@@ -107,7 +107,7 @@ async function chamar(carregar: () => Promise<any>, metodo: string, params: Para
 const linha = (m: string, id: string) => db.t[m].find((r) => r.id === id)!;
 const criou = (m: string) => db.escritas.some((e) => e.startsWith(`${m}.create`));
 
-const REF = /: opção inválida\. Escolha de novo\./; // mensagem do validarRefEmpresa (não confundir com "Dados inválidos" do schema)
+const REF = /: opção inválida\. Escolha de novo\./; // mensagem do validarRefEmpresa (não confundir com "Dados inválidos. Confira os campos e tente de novo." do schema)
 const atividade = () => import("@/app/api/ordens/[id]/atividades/[atividadeId]/route");
 const atividades = () => import("@/app/api/ordens/[id]/atividades/route");
 const execucao = () => import("@/app/api/ordens/[id]/atividades/[atividadeId]/execucao/route");

@@ -118,7 +118,7 @@ describe("(9) lembrete do cliente sem portal", () => {
     ];
     const v = variaveisLembreteSemPortal({ contatoNome: " ", clienteNome: "Loja S", itens, base: "https://app.exemplo.test" });
     expect(v.link_portal).toBeUndefined();
-    expect(v).toMatchObject({ contato_nome: "comprador(a)", quantidade_pendente: "3", total_pendente: "R$ 800,00" });
+    expect(v).toMatchObject({ contato_nome: "Loja S", quantidade_pendente: "3", total_pendente: "R$ 800,00" });
     expect(v.lista_pendencias).toBe('<ul><li>OS-1&lt;2 · concluída em 05/11/2026 · R$ 700,00 · há 8 dias: <a href="https://app.exemplo.test/relatorio/os/tk&quot;1">Relatório da OS</a></li><li>OS-2 · há 3 dias</li><li>Orçamento Nº 9 · R$ 100,00 · há 9 dias: <a href="https://app.exemplo.test/orcamento/tk-o">Orçamento</a></li></ul>');
   });
   it("o template: editável como o atual, formal, pede a resposta por e-mail, sem botão nem link do portal", () => {
@@ -145,7 +145,7 @@ describe("(10) e-mail da recusa", () => {
   it("as variáveis: os itens escapados; o motivo, puro (a montagem do e-mail escapa)", () => {
     const v = variaveisRecusa({ contatoNome: null, clienteNome: "Indústria P", numero: "PC-90", motivo: "Valor <errado> & sem assinatura", itens: ["OS-0203", "Orçamento ORC-1"], link: "https://x.test/portal" });
     expect(v).toEqual({
-      contato_nome: "comprador(a)", cliente_nome: "Indústria P", numero_pedido: "PC-90", motivo_recusa: "Valor <errado> & sem assinatura",
+      contato_nome: "Indústria P", cliente_nome: "Indústria P", numero_pedido: "PC-90", motivo_recusa: "Valor <errado> & sem assinatura",
       lista_pendencias: "<ul><li>OS-0203</li><li>Orçamento ORC-1</li></ul>", link_portal: "https://x.test/portal",
     });
   });

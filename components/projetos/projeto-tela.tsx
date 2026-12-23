@@ -415,7 +415,7 @@ function MudarSituacao({ projeto, para, onFechar, aoMudar }: { projeto: Projeto;
     try {
       const res = await fetch(`/api/projetos/${projeto.id}/situacao`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ situacao: para, motivo: motivo.trim() || null }) });
       const d = await res.json().catch(() => null);
-      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível mudar a situação."); return; }
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível mudar a situação. Tente de novo."); return; }
       if (encerra && nFuturas && cancelarOs) {
         const rotulo = para === "CANCELADO" ? "cancelada" : "entregue";
         const r = await cancelarFuturasDaObra(projeto.id, `Obra ${projeto.numero} ${rotulo}${motivo.trim() ? `: ${motivo.trim()}` : "."}`);

@@ -74,7 +74,7 @@ export default async function AditivoObraPublicoPage({ params }: { params: Promi
           <section className="bg-white rounded-card shadow-card p-4 md:p-6 space-y-4">
             <h1 className="text-xl font-bold text-ink">{a.aditivo.titulo} ao contrato</h1>
             <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
-              <div><dt className="text-xs text-ink-muted">Obra</dt><dd className="text-ink">{a.obra.numero} — {a.obra.titulo}</dd></div>
+              <div><dt className="text-xs text-ink-muted">Obra</dt><dd className="text-ink">{a.obra.numero} · {a.obra.titulo}</dd></div>
               <div><dt className="text-xs text-ink-muted">Cliente</dt><dd className="text-ink">{a.obra.cliente}</dd></div>
               <div><dt className="text-xs text-ink-muted">Data</dt><dd className="text-ink">{dataBR(a.aditivo.data)}</dd></div>
               <div><dt className="text-xs text-ink-muted">Tipo</dt><dd className="text-ink">{textoTipos(a.aditivo.tipos)}</dd></div>

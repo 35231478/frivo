@@ -84,7 +84,7 @@ export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoL
       if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar a movimentação. Tente de novo."); return; }
       setFeito({ saldo: j.saldo, aviso: j.aviso ?? null });
       // Confirmação no lugar de sempre (toast da casa); o aviso de saldo negativo fica no modal,
-      // que não some sozinho e ainda oferece "Lançar outro".
+      // que não some sozinho e ainda oferece "Nova movimentação".
       toast(op === "CUSTO_MEDIO" ? `${FEITO[op]}: R$ ${valor.trim()} por ${un}.` : `${FEITO[op]}. Saldo agora: ${formatarQtd(j.saldo)} ${un}.`);
       router.refresh();
     } catch {
@@ -97,7 +97,7 @@ export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoL
   return (
     <>
       <Button type="button" size="sm" variant={compacto ? "secondary" : "primary"} onClick={abrir} data-lancar={produto.id}>
-        <PackagePlus className="w-3.5 h-3.5" /> Lançar
+        <PackagePlus className="w-3.5 h-3.5" /> Movimentar
       </Button>
       <Modal aberto={aberto} onFechar={fechar} titulo={`Nova movimentação · ${produto.nome}`} tamanho="sm">
         {feito ? (
@@ -153,7 +153,7 @@ export function LancarEstoque({ produto, compacto = false }: { produto: ProdutoL
             {erro && <p role="alert" className="text-sm text-atrasado font-medium">{erro}</p>}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="secondary" onClick={fechar}>Cancelar</Button>
-              <Button type="submit" loading={enviando}>Lançar</Button>
+              <Button type="submit" loading={enviando}>Salvar</Button>
             </div>
           </form>
         )}
