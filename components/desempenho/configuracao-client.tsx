@@ -20,6 +20,7 @@ import {
 import type { RegraDoMes } from "@/lib/desempenho/painel";
 import type { ConfiguracaoDoDesempenho, PerfilNaConfiguracao } from "@/lib/desempenho/servidor";
 import { CabecalhoDesempenho, Erro, JSON_HEADERS, type PodeDesempenho } from "./comum";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 // CF-10: um valor só para o prazo do retorno (o mesmo das Comissões)
 const HINT_PRAZO_RETORNO = "OS corretiva no mesmo equipamento dentro deste prazo, depois de um serviço do colaborador. É o mesmo prazo das Comissões.";
@@ -278,7 +279,7 @@ function FormularioPerfil({ perfil, aoFechar, aoSalvar }: PropsDialogo & { perfi
 
 /* ───────── a regra do perfil ───────── */
 
-const numeroDe = (texto: string) => (texto.trim() === "" ? NaN : Number(texto.trim().replace(/\./g, "").replace(",", ".")));
+const numeroDe = (texto: string) => numeroDigitado(texto) ?? NaN;
 const textoDe = (n: number) => String(n).replace(".", ",");
 
 function FormularioRegra({ perfil, cfg, aoFechar, aoSalvar }: PropsDialogo & { perfil: PerfilNaConfiguracao; cfg: Cfg }) {

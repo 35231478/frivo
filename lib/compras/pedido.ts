@@ -11,6 +11,7 @@ import { pode, type Permissoes } from "@/lib/permissoes";
 import { saudacao } from "@/lib/mensagens/saudacao";
 import type { CustosCompra, MovimentoTela, TipoCompra } from "@/lib/compras/movimento";
 import type { ParcelaPlano } from "@/lib/financeiro/parcelas";
+import { numeroDigitado } from "@/lib/forms/erros";
 export type StatusPedido = "SOLICITADO" | "COTANDO" | "PARCIAL" | "CONCLUIDO" | "CANCELADO" | "COMPRADO" | "ENTREGUE";
 
 /** O ciclo, na ordem (filtro da lista e trilha da tela) */
@@ -202,15 +203,7 @@ export const numeroParaCampo = (n: number): string => String(Math.round(n * 1000
  * inválido = null (quem salva recusa com mensagem, em vez de gravar NaN).
  */
 export function lerNumeroCampo(v: string): number | null {
-  const t = v.trim().replace(/\s/g, "");
-  if (!t) return null;
-  let normal: string;
-  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) normal = t.replace(/\./g, "").replace(",", ".");
-  else if (t.includes(",")) normal = t.replace(/\./g, "").replace(",", ".");
-  else normal = t;
-  if (!/^-?\d+(\.\d+)?$/.test(normal)) return null;
-  const n = Number(normal);
-  return Number.isFinite(n) ? n : null;
+  return numeroDigitado(v);
 }
 
 // ───────────────────────── Envio ao fornecedor ─────────────────────────

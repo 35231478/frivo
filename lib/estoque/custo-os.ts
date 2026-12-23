@@ -8,11 +8,11 @@
  *    voltou, custo zero. Vale a última saída ainda não estornada com a mesma quantidade (desfazer é sempre de um
  *    material inteiro); sem ela, das últimas saídas para trás.
  */
+import { round2 as r2 } from "@/lib/arredondar";
 export interface MovimentoOs { osId: string; produtoId: string; data: Date; /** < 0 saída, > 0 estorno */ quantidade: number; /** O custo de compra na data; null = nenhuma compra */ custo: number | null }
 /** O movimento com o custo em reais: positivo na saída, negativo no estorno; null = produto sem custo de compra */
 export interface MovimentoOsComCusto extends MovimentoOs { valor: number | null }
 
-const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /** `movimentos`: todos os da OS, na ordem em que aconteceram */

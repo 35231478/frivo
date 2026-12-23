@@ -32,6 +32,7 @@ import { formatarMoeda } from "@/lib/utils";
 import { CANCELAVEL } from "@/lib/cadastros/regras-arquivar";
 import { acompanharValorNoRateioPagar } from "@/lib/financeiro/rateio-pagar-server";
 import { comMesAberto, exigirMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
+import { totalDaConta } from "@/lib/arredondar";
 
 type Tx = Prisma.TransactionClient;
 export class ErroRecebimento extends Error { constructor(readonly status: number, msg: string, readonly repetida = false) { super(msg); } }
@@ -149,7 +150,7 @@ export async function receberNaTransacao(tx: Tx, p: { empresaId: string; usuario
       }
     }
 
-    const valorProdutosBruto = pedidos.reduce((s, i) => s + i.quantidade * i.valorUnitario, 0);
+    const valorProdutosBruto = pedidos.reduce((s, i) => s + totalDaConta(i.quantidade, i.valorUnitario), 0);
     const desconto = descontoEmReais(valorProdutosBruto, { valor: corpo.desconto, percentual: corpo.descontoPercentual });
     const rateio = ratearRecebimento(pedidos.map((i) => ({ quantidade: i.quantidade, valorUnitario: i.valorUnitario })), {
       frete: corpo.frete ?? 0, seguro: corpo.seguro ?? 0, impostos: corpo.impostos ?? 0, outrasDespesas: corpo.outrasDespesas ?? 0, desconto,

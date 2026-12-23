@@ -25,6 +25,7 @@ import {
   clientesSemComprar, faixaSemComprarDaUrl, vendasPorCliente, vendasPorVendedor, visaoClientesDaUrl, type Venda,
 } from "@/lib/financeiro/vendas-relatorios";
 import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
+import { totalDaConta } from "@/lib/arredondar";
 
 type Sp = Record<string, string | undefined>;
 const nomeCliente = nomeDoCliente;
@@ -294,7 +295,7 @@ export async function itensDasVendas(empresaId: string, vendas: readonly Venda[]
     } else if (c.contratoId) {
       itens = (porContrato.get(c.contratoId) ?? []).map((i): ItemBruto => ({
         tipo: "servico", chave: i.servicoId ?? chaveDescricao(i.descricao), nome: i.servico?.nome ?? i.descricao,
-        quantidade: Number(i.quantidade), valorTotal: Math.round(Number(i.quantidade) * Number(i.valorUnitario) * 100) / 100,
+        quantidade: Number(i.quantidade), valorTotal: totalDaConta(Number(i.quantidade), Number(i.valorUnitario)),
       }));
     }
     saida.set(c.id, itens);

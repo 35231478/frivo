@@ -9,6 +9,7 @@ import { Dica } from "@/components/ui/dica";
 import { CampoNumero } from "@/components/orcamento/itens-tabela";
 import { formatarMoeda } from "@/lib/utils";
 import { DICA_A_CONFERIR, lerConferencia, ROTULO_A_CONFERIR } from "@/lib/os/material-campo-cobranca";
+import { totalDaConta } from "@/lib/arredondar";
 
 export interface ItemCampoConferir { id: string; descricao: string; quantidade: unknown; valorUnitario: unknown }
 
@@ -87,7 +88,7 @@ function Linha({ osId, item, podeConferir, onConferido }: { osId: string; item: 
         ) : (
           <span className="text-ink-muted tabular-nums">{num(item.quantidade)} × {formatarMoeda(num(item.valorUnitario))}</span>
         )}
-        <span className="font-medium text-ink tabular-nums" data-campo-total>{formatarMoeda(Math.round(quantidade * valorUnitario * 100) / 100)}</span>
+        <span className="font-medium text-ink tabular-nums" data-campo-total>{formatarMoeda(totalDaConta(quantidade, valorUnitario))}</span>
       </div>
       {!(num(item.valorUnitario) > 0) && <p className="text-xs text-atencao-texto" data-campo-sem-preco>Sem preço de venda no catálogo: informe o preço.</p>}
       {podeConferir && pedeMotivo && (

@@ -10,6 +10,7 @@
  * A situação de sempre (Solicitado, Em cotação, Parcial, Concluído, Cancelado) continua gravada: o movimento é a escolha
  * da pessoa, e a situação sai dele e do que já chegou. Pedido antigo não tem movimento gravado: ele é deduzido.
  */
+import { round2 as cent } from "@/lib/arredondar";
 import { z } from "zod";
 import { MAX_PARCELAS, diaValido, reajustarValores, somaParcelas, type ParcelaPlano } from "@/lib/financeiro/parcelas";
 import { LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
@@ -38,7 +39,6 @@ export function movimentoDoPedido(p: { status: string; movimento?: string | null
 export const statusDoMovimento = (movimento: string | null | undefined, padrao: "SOLICITADO" | "COTANDO") =>
   (movimento === "COTACAO" ? "COTANDO" : movimento === "PEDIDO" ? "SOLICITADO" : padrao);
 
-const cent = (n: number) => Math.round(n * 100) / 100;
 
 export interface CustosCompra { frete: number; seguro: number; impostos: number; outrasDespesas: number; desconto: number }
 export const SEM_CUSTOS: CustosCompra = { frete: 0, seguro: 0, impostos: 0, outrasDespesas: 0, desconto: 0 };

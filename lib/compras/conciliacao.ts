@@ -19,6 +19,7 @@
  * pelo produto + quantidades iguais + nenhum item da NF sobrando + pedido ainda sem NF — e só se
  * houver UM pedido idêntico (dois = ambíguo, só sugere).
  */
+import { round2 as arredondar } from "@/lib/arredondar";
 import { LABEL_STATUS_PEDIDO } from "@/lib/compras/pedido";
 import { statusDoMovimento } from "@/lib/compras/movimento";
 
@@ -29,7 +30,7 @@ export const MAX_SUGESTOES = 3;
 const EPS = 1e-6;
 const DIA = 86_400_000;
 
-export const arred2 = (n: number) => Math.round(n * 100) / 100;
+export const arred2 = arredondar;
 export const arred4 = (n: number) => Math.round(n * 10_000) / 10_000;
 
 // ───────────────────────── Semelhança da descrição ─────────────────────────

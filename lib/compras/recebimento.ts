@@ -11,12 +11,12 @@
  *  - A devolução ao fornecedor sai do estoque pelo custo da compra e abate o valor dela nas parcelas em aberto. Compra que
  *    não gerou conta a pagar é devolvida sem abater nada.
  */
+import { round2 as centavos } from "@/lib/arredondar";
 import { z } from "zod";
 import { parcelasSchema, FORMAS_PAGAMENTO } from "@/lib/compras/movimento";
 import { dividir, somarDias, somarMeses, type Intervalo } from "@/lib/compras/parcelas";
 
 export const MAX_PARCELAS_RECEBIMENTO = 48;
-const centavos = (n: number) => Math.round(n * 100) / 100;
 const quatro = (n: number) => Math.round(n * 10_000) / 10_000;
 
 export interface ItemRecebimento { quantidade: number; valorUnitario: number }

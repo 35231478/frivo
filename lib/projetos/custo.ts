@@ -4,12 +4,12 @@
  * composição (aplicados com multiplicador) e o RESULTADO PREVISTO (custo por grupo, lucro e margem). O banco e as
  * permissões ficam em lib/projetos/custo-server.ts.
  */
+import { round2 as r2 } from "@/lib/arredondar";
 import { z } from "zod";
 import { diaPermitido, type DiasDaObra } from "@/lib/projetos/geracao";
 import { somarDias } from "@/lib/projetos/regras";
 import { GRUPOS_CUSTO, LABEL_GRUPO, lerNumero, totalItem, type GrupoCusto, type ItemGrade } from "@/lib/projetos/planilha";
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
 const r4 = (n: number) => Math.round(n * 10000) / 10000;
 
 /* ───────── capítulos padrão ───────── */

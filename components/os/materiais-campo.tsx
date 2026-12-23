@@ -9,9 +9,10 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { horaBR } from "@/lib/fuso";
 import { textoQuantidade } from "@/lib/tecnico/materiais";
 import type { LinhaEscritorio } from "@/lib/execucao/materiais-campo";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 const quando = (iso: string) => `${formatarData(iso)} ${horaBR(iso)}`;
-const lerQtd = (t: string) => { const s = t.trim().replace(/\./g, "").replace(",", "."); return /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN; };
+const lerQtd = (t: string) => { const n = numeroDigitado(t); return n != null && n >= 0 ? n : NaN; };
 
 /**
  * OS › Materiais & Compras: o que os técnicos lançaram pelo app ("Materiais usados em campo"). O escritório corrige

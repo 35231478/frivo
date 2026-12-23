@@ -15,6 +15,7 @@ import type { MaterialSeparacaoTela, SeparacaoDaOs } from "@/lib/estoque/separac
 import { TOM_SITUACAO_MATERIAL, TOM_SITUACAO_SEPARACAO } from "@/components/os/os-separacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { ProdutosForaSeparacao } from "@/components/estoque/produtos-fora-separacao";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 /**
  * Estoque E4.1 — a tela de separação de UMA OS: os materiais (inclusos e peças: tudo que é físico), a quantidade
@@ -23,7 +24,7 @@ import { ProdutosForaSeparacao } from "@/components/estoque/produtos-fora-separa
  * "Desfazer" estorna. Funciona no celular (cartões) e no desktop (tabela).
  */
 
-const paraNumero = (v: string) => { const t = v.trim().replace(/\./g, "").replace(",", "."); return t === "" ? NaN : Number(t); };
+const paraNumero = (v: string) => numeroDigitado(v) ?? NaN;
 const texto = (n: number) => formatarQtd(n);
 
 /** A planilha da separação (TabelaPro: largura, mostrar/esconder e ordem por usuário); no celular, cartões */

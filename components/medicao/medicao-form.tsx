@@ -6,6 +6,7 @@ import { useIdDoForm } from "@/components/ui/use-id-do-form";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InputNumero } from "@/components/ui/input-numero";
 import { Select } from "@/components/ui/select";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,6 +22,7 @@ import { MotivoPrecoTabela, SeloTabelaCliente } from "@/components/orcamento/pre
 import { anoBR, mesBR } from "@/lib/fuso";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { numeroFatura } from "@/lib/faturamento/fatura";
+import { calcularTotaisMedicao } from "@/lib/medicao-helpers";
 
 interface ClienteOpt {
   id: string;
@@ -158,17 +160,11 @@ export function MedicaoForm({
     return () => { vivo = false; };
   }, [mode, tipo, contratoId, mes, ano]);
 
-  const valorTotal = useMemo(() => {
-    const all = [...servicos, ...produtos];
-    return all.reduce((acc, it) => acc + (Number(it.quantidade) || 0) * (Number(it.valorUnitario) || 0), 0);
-  }, [servicos, produtos]);
-
-  const desconto = useMemo(() => {
-    const d = (Number(descontoValor) || 0) + valorTotal * ((Number(descontoPercent) || 0) / 100);
-    return Math.min(valorTotal, d);
-  }, [descontoValor, descontoPercent, valorTotal]);
-
-  const valorLiquido = Math.max(0, valorTotal - desconto);
+  // A mesma conta do servidor: cada linha em centavos, e a soma das linhas é o total
+  const { valorTotal, desconto, valorLiquido } = useMemo(
+    () => calcularTotaisMedicao([...servicos, ...produtos], Number(descontoValor) || 0, Number(descontoPercent) || 0),
+    [servicos, produtos, descontoValor, descontoPercent],
+  );
 
   async function salvar(e: React.FormEvent) {
     e.preventDefault();
@@ -322,10 +318,10 @@ export function MedicaoForm({
         <FormSection title="Totais">
           <FormGrid cols={2}>
             <FormField label="Desconto (R$)">
-              <Input type="number" step="0.01" min="0" value={descontoValor} onChange={(e) => setDescontoValor(Number(e.target.value) || 0)} />
+              <InputNumero valor={descontoValor || null} onChange={(v) => setDescontoValor(v ?? 0)} placeholder="0,00" aria-label="Desconto em reais" data-desconto-valor />
             </FormField>
             <FormField label="Desconto (%)">
-              <Input type="number" step="0.01" min="0" max="100" value={descontoPercent} onChange={(e) => setDescontoPercent(Number(e.target.value) || 0)} />
+              <InputNumero valor={descontoPercent || null} onChange={(v) => setDescontoPercent(v ?? 0)} placeholder="0" aria-label="Desconto em percentual" data-desconto-percentual />
             </FormField>
           </FormGrid>
           <div className="border-t border-surface-border pt-4 space-y-2 max-w-sm ml-auto">

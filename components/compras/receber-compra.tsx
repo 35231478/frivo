@@ -31,14 +31,12 @@ import { chaveHojeBR, horaBR } from "@/lib/fuso";
 import { descontoEmReais, ratearRecebimento, valorDaDevolucao } from "@/lib/compras/recebimento";
 import { SEM_CUSTOS, type CustosCompra } from "@/lib/compras/movimento";
 import type { PedidoTela, RecebimentoDoPedidoTela } from "@/lib/compras/pedido";
+import { numeroDigitado } from "@/lib/forms/erros";
 
 const qtd = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 4 });
-/** "1.234,56" / "12,5" → número; vazio = 0 */
+/** "1.234,56", "1.500" e "12,5" → número; vazio = 0 */
 const num = (s: string) => {
-  const t = s.trim();
-  if (!t) return 0;
-  const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
-  return Number.isFinite(n) ? n : NaN;
+  return s.trim() ? numeroDigitado(s) ?? NaN : 0;
 };
 const txt = (n: number | null | undefined) => (n == null ? "" : String(Math.round(n * 10_000) / 10_000).replace(".", ","));
 
