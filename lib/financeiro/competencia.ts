@@ -21,6 +21,7 @@ import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { passaClassificacao, type ClassificacaoRateio } from "@/lib/financeiro/rateio-filtro";
 import { hrefContaPagar, noPeriodo, type DiasPeriodo } from "@/lib/financeiro/movimentos";
 import { ladoDoEncargo, rotuloEncargo, type OperacaoEncargo } from "@/lib/financeiro/encargos-baixa";
+import type { MudancaDeCompetencia } from "@/lib/financeiro/renegociacao-competencia";
 import { juntarFolhaDaCompetencia } from "@/lib/financeiro/sigilo-folha";
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
@@ -107,6 +108,8 @@ export interface LinhaCompetencia {
   rateio?: ClassificacaoRateio;
   href: string;
   origemFrivo: { rotulo: string; href: string } | null;
+  /** O saldo de uma cobrança renegociada, na data da renegociação (renegociacao-competencia.ts) */
+  renegociada?: true;
   /** Quantos lançamentos a linha "Folha de pagamento" junta */
   agrupadas?: number;
 }
@@ -198,6 +201,20 @@ export function linhaDoEncargo(e: EncargoCompetencia): LinhaCompetencia {
   };
 }
 
+/**
+ * A receita renegociada em mais de uma linha: no dia original fica o que não mudou (o que já tinha entrado, a parcela que
+ * não foi renegociada); o saldo renegociado vai para o dia da renegociação. As linhas somam o valor do lançamento.
+ */
+export function linhasDaReceita(c: ReceitaCompetencia, m: MudancaDeCompetencia | undefined): LinhaCompetencia[] {
+  const l = linhaDaReceita(c);
+  if (!m) return [l];
+  const fica = reais(cent(l.valor) - cent(m.sai));
+  return [
+    ...(fica > 0 ? [{ ...l, valor: fica }] : []),
+    ...m.partes.map((p) => ({ ...l, id: `${l.id}~RENEGOCIADA~${p.dia}`, dia: p.dia, valor: p.valor, descricao: `Renegociada: ${l.descricao}`, renegociada: true as const })),
+  ];
+}
+
 export interface FiltrosCompetencia {
   busca?: string; categoria?: string; centro?: string; pessoa?: string; origem?: string;
   /** A parte da faixa de resumo escolhida (como no Conta Azul): só as receitas ou só as despesas. Não muda a faixa */
@@ -271,7 +288,7 @@ export interface Competencia {
 }
 
 export function montarCompetencia(p: {
-  receitas: ReceitaCompetencia[]; despesas: DespesaCompetencia[]; encargos?: EncargoCompetencia[]; dias: DiasPeriodo;
+  receitas: ReceitaCompetencia[]; mudancas?: ReadonlyMap<string, MudancaDeCompetencia>; despesas: DespesaCompetencia[]; encargos?: EncargoCompetencia[]; dias: DiasPeriodo;
   /** A parte da linha no filtro de categoria e centro (a conta com rateio); sem ela, o valor inteiro */
   parte?: (l: LinhaCompetencia) => number;
   filtros: FiltrosCompetencia; ordem?: OrdemCompetencia; dir?: "asc" | "desc";
@@ -279,7 +296,7 @@ export function montarCompetencia(p: {
   folha?: ReadonlySet<string>;
 }): Competencia {
   // A folha que a pessoa não pode ver vira uma linha por categoria; o encargo da baixa dela também (sem o nome)
-  const todas = juntarFolhaDaCompetencia([...p.receitas.map(linhaDaReceita), ...p.despesas.filter((d) => !ehParcelaDeOutroLancamento(d)).map(linhaDaDespesa),
+  const todas = juntarFolhaDaCompetencia([...p.receitas.flatMap((r) => linhasDaReceita(r, p.mudancas?.get(r.id))), ...p.despesas.filter((d) => !ehParcelaDeOutroLancamento(d)).map(linhaDaDespesa),
     ...(p.encargos ?? []).map(linhaDoEncargo)].filter((l) => noPeriodo(l.dia, p.dias)), p.folha ?? new Set());
   // A faixa soma o que passa nos filtros; a parte escolhida nela (card) só filtra a lista, como no Contas a receber
   const filtradas = todas.filter((l) => linhaPassaCompetencia(l, p.filtros)).flatMap((l) => {

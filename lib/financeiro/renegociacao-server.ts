@@ -6,6 +6,7 @@
  */
 import type { FormaPagamento, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { chaveDiaCivil, diaCivilDeChave, hojeDiaCivil } from "@/lib/fuso";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { proximoNumeroContaReceber } from "@/lib/financeiro-server";
 import { ErroConta, parcelarConta, travarConta } from "@/lib/financeiro/parcelas-server";
@@ -15,6 +16,8 @@ import {
   composicaoDoRecebido, descricaoRenegociacao, motivoEncargosInvalidos, motivoNaoDesfazer, motivoNaoRenegociar, motivoPlanoRenegociacao,
   motivoSelecaoInvalida, motivoTextoDesfazer, totalRenegociacao,
 } from "@/lib/financeiro/renegociacao";
+import { avisoCompetenciaMantida, mesPorExtenso, type CompetenciaDaRenegociacao } from "@/lib/financeiro/renegociacao-competencia";
+import { diasDaCompetencia, mesesFechados } from "@/lib/financeiro/renegociacao-competencia-server";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -43,7 +46,8 @@ const dia = (v: string) => new Date(`${v}T00:00:00.000Z`);
 
 /**
  * Renegocia: nasce a conta nova (o saldo de cada + juros + multa − desconto), à vista ou já parcelada; as
- * originais ficam RENEGOCIADO apontando para ela. O que já foi recebido nas originais fica onde está.
+ * originais ficam RENEGOCIADO apontando para ela. O que já foi recebido nas originais fica onde está. O saldo passa a
+ * contar na competência de hoje, menos o da cobrança de um mês já fechado (renegociacao-competencia.ts).
  */
 export async function renegociar(tx: Tx, p: PedidoRenegociar) {
   const ids = [...new Set(p.contaIds)].sort();
@@ -70,11 +74,26 @@ export async function renegociar(tx: Tx, p: PedidoRenegociar) {
   const comum = <K extends "categoriaId" | "categoria" | "centroCustoId" | "contaBancariaId" | "formaPagamento" | "banco" | "clienteCnpj">(k: K) =>
     contas.every((c) => c[k] === base[k]) ? base[k] : null;
   const numero = await proximoNumeroContaReceber(p.empresaId, tx);
+  // A competência: hoje; a cobrança de um mês já fechado fica onde estava (o mês fechado não muda)
+  const hoje = hojeDiaCivil();
+  const fechados = await mesesFechados(p.empresaId, tx);
+  const mantidas: CompetenciaDaRenegociacao["mantidas"] = [];
+  const diasOriginais = new Set<string>();
+  const diasDe = await diasDaCompetencia(tx, p.empresaId, contas);
+  for (const c of contas) {
+    const dias = diasDe.get(c.id) ?? [];
+    dias.forEach((d) => diasOriginais.add(d));
+    const mes = dias.map((d) => d.slice(0, 7)).find((m) => fechados.has(m));
+    if (mes) mantidas.push({ id: c.id, numero: c.numero, mes });
+  }
+  const mesFechadoDe = new Map(mantidas.map((m) => [m.id, m.mes]));
+  const competenciaDaNova = !mantidas.length ? hoje
+    : mantidas.length === contas.length && diasOriginais.size === 1 ? diaCivilDeChave([...diasOriginais][0]) : null;
   const nova = await tx.contaReceber.create({
     data: {
       empresaId: p.empresaId, clienteId: base.clienteId, clienteCnpj: comum("clienteCnpj"),
       numero, descricao: descricaoRenegociacao(contas.map((c) => c.numero)),
-      valor: total, status: "A_RECEBER", dataVencimento: dia(p.plano[0].vencimento),
+      valor: total, status: "A_RECEBER", dataVencimento: dia(p.plano[0].vencimento), dataCompetencia: competenciaDaNova,
       formaPagamento: p.formaPagamento ?? comum("formaPagamento"),
       contaBancariaId: p.contaBancariaId !== undefined ? p.contaBancariaId : comum("contaBancariaId"),
       banco: p.contaBancariaId !== undefined ? null : comum("banco"),
@@ -88,14 +107,15 @@ export async function renegociar(tx: Tx, p: PedidoRenegociar) {
     // Guardado: só renegocia se ainda está como lemos (sem boleto emitido nem baixa no meio)
     const r = await tx.contaReceber.updateMany({
       where: { id: c.id, status: c.status, valorRecebido: c.valorRecebido, OR: [{ boletoStatus: null }, { boletoStatus: { not: "EMITIDO" } }] },
-      data: { status: "RENEGOCIADO", renegociadaEmId: nova.id },
+      data: { status: "RENEGOCIADO", renegociadaEmId: nova.id, competenciaRenegociacao: mesFechadoDe.has(c.id) ? null : hoje },
     });
     if (r.count !== 1) throw new ErroConta(409, "A conta mudou enquanto você renegociava. Atualize a tela.");
     const rec = Number(c.valorRecebido);
+    const mesFechado = mesFechadoDe.get(c.id);
     await tx.contaReceberEvento.create({
       data: {
         empresaId: p.empresaId, contaReceberId: c.id, tipo: "RENEGOCIADA", usuarioId: p.usuarioId ?? null,
-        detalhe: [`Saldo de ${formatarMoeda(saldos[k])} renegociado em ${numero}`, rec > 0 ? `já recebido ${formatarMoeda(rec)} continua recebido` : null].filter(Boolean).join(" · "),
+        detalhe: [`Saldo de ${formatarMoeda(saldos[k])} renegociado em ${numero}`, rec > 0 ? `já recebido ${formatarMoeda(rec)} continua recebido` : null, mesFechado ? `mês ${mesPorExtenso(mesFechado)} já fechado: competência original mantida` : null].filter(Boolean).join(" · "),
       },
     });
   }
@@ -115,8 +135,9 @@ export async function renegociar(tx: Tx, p: PedidoRenegociar) {
       ].filter(Boolean).join(" · "),
     },
   });
+  const competencia: CompetenciaDaRenegociacao = { data: chaveDiaCivil(hoje), mantidas, aviso: avisoCompetenciaMantida(mantidas) };
   const parcelas = n > 1 ? await parcelarConta(tx, { empresaId: p.empresaId, contaId: nova.id, parcelas: p.plano, usuarioId: p.usuarioId }) : [];
-  return { id: nova.id, numero, saldo, total, parcelas: parcelas.map((x) => ({ id: x.id, numero: x.numero })) };
+  return { id: nova.id, numero, saldo, total, parcelas: parcelas.map((x) => ({ id: x.id, numero: x.numero })), competencia };
 }
 
 /** A conta da renegociação (à vista ou o lançamento) a partir de qualquer cobrança dela */
@@ -158,7 +179,7 @@ export async function desfazerRenegociacao(tx: Tx, p: { empresaId: string; conta
   }
   for (const o of originais) {
     // A_RECEBER: a regra única de vencidos (marcarContasReceberVencidas) faz voltar a ATRASADO se já venceu
-    const r = await tx.contaReceber.updateMany({ where: { id: o.id, status: "RENEGOCIADO" }, data: { status: "A_RECEBER", renegociadaEmId: null } });
+    const r = await tx.contaReceber.updateMany({ where: { id: o.id, status: "RENEGOCIADO" }, data: { status: "A_RECEBER", renegociadaEmId: null, competenciaRenegociacao: null } });
     if (r.count !== 1) throw new ErroConta(409, "A conta mudou enquanto você desfazia. Atualize a tela.");
     await tx.contaReceberEvento.create({
       data: { empresaId: p.empresaId, contaReceberId: o.id, tipo: "RENEGOCIACAO_DESFEITA", usuarioId: p.usuarioId ?? null, detalhe: `Volta a receber ${formatarMoeda(saldoDaConta({ ...o, status: "A_RECEBER" }))}: ${raiz.numero} foi desfeita · ${motivo}` },
@@ -176,15 +197,26 @@ export async function renegociaveisDoCliente(empresaId: string, clienteId: strin
     where: { empresaId, clienteId, excluidaEm: null, status: { in: ["A_RECEBER", "ATRASADO", "PERDA", "PREVISTO"] } },
     select: {
       id: true, numero: true, descricao: true, valor: true, valorRecebido: true, status: true, boletoStatus: true,
-      dataVencimento: true, parcelaNumero: true, parcelaTotal: true, clienteId: true,
+      dataVencimento: true, parcelaNumero: true, parcelaTotal: true, clienteId: true, lancamentoId: true,
     },
     orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
     take: 200,
   });
+  const fechados = await mesesFechados(empresaId, db);
+  const mesFechado = new Map<string, string>();
+  if (fechados.size) {
+    const diasDe = await diasDaCompetencia(db, empresaId, contas.filter((c) => !motivoNaoRenegociar(c)));
+    for (const [id, dias] of diasDe) {
+      const mes = dias.map((d) => d.slice(0, 7)).find((m) => fechados.has(m));
+      if (mes) mesFechado.set(id, mes);
+    }
+  }
   return contas.map((c) => ({
     id: c.id, numero: c.numero, descricao: c.descricao, status: c.status, dataVencimento: c.dataVencimento?.toISOString() ?? null,
     valor: Number(c.valor), recebido: Number(c.valorRecebido), saldo: saldoDaConta(c), parcelaNumero: c.parcelaNumero, parcelaTotal: c.parcelaTotal,
     motivo: motivoNaoRenegociar(c),
+    /** O mês da competência já está fechado ("AAAA-MM"): ao renegociar, a competência original fica (avisoCompetenciaMantida) */
+    mesFechado: mesFechado.get(c.id) ?? null,
   }));
 }
 
@@ -192,7 +224,7 @@ export async function renegociaveisDoCliente(empresaId: string, clienteId: strin
 export async function detalheDaRenegociacao(db: Db, conta: { id: string; lancamentoId: string | null; renegociadaEmId: string | null }) {
   const raizId = conta.lancamentoId ?? conta.id;
   const originais = await db.contaReceber.findMany({
-    where: { renegociadaEmId: raizId }, select: { id: true, numero: true, valor: true, valorRecebido: true, status: true }, orderBy: { numero: "asc" },
+    where: { renegociadaEmId: raizId }, select: { id: true, numero: true, valor: true, valorRecebido: true, status: true, competenciaRenegociacao: true }, orderBy: { numero: "asc" },
   });
   const renegociadaEm = conta.renegociadaEmId
     ? await db.contaReceber.findUnique({ where: { id: conta.renegociadaEmId }, select: { id: true, numero: true, status: true, valor: true } })
@@ -212,7 +244,7 @@ export async function detalheDaRenegociacao(db: Db, conta: { id: string; lancame
     renegociacao: {
       id: raiz.id, numero: raiz.numero, status: raiz.status, total, saldo, juros, multa, desconto, recebido,
       composicao: composicaoDoRecebido({ saldo, juros, multa, desconto }, recebido),
-      originais: originais.map((o) => ({ id: o.id, numero: o.numero, saldo: Math.round((Number(o.valor) - Number(o.valorRecebido)) * 100) / 100, recebido: Number(o.valorRecebido) })),
+      originais: originais.map((o) => ({ id: o.id, numero: o.numero, saldo: Math.round((Number(o.valor) - Number(o.valorRecebido)) * 100) / 100, recebido: Number(o.valorRecebido), competencia: o.competenciaRenegociacao ? chaveDiaCivil(o.competenciaRenegociacao) : null })),
       motivoNaoDesfazer: motivoNaoDesfazer(raiz, cobrancas),
     },
   };
