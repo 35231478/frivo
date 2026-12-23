@@ -26,7 +26,7 @@ import {
   baixaFutura, chaveReceita, dataBR, lerValorReceita, MAX_CODIGO_REFERENCIA, MAX_DESCRICAO_RECEITA, MAX_NSU_RECEITA, MAX_OBSERVACAO_RECEITA, msgBaixaFutura,
   OPCOES_FORMA_RECEITA,
 } from "@/lib/importacao/receitas";
-import { chaveHojeBR } from "@/lib/fuso";
+import { anoBR, chaveHojeBR } from "@/lib/fuso";
 import { chaveDespesa, MAX_DESCRICAO_DESPESA, MAX_OBSERVACAO_DESPESA, tipoDoFornecedor } from "@/lib/importacao/despesas";
 
 /** Padroniza um texto opcional da planilha; mantém undefined quando ausente. */
@@ -563,7 +563,7 @@ const equipamentos: DefImportacao = {
     if (!id)
       for (const [k, valor] of digitado) {
         const n = ctx.mapas?.ambiguas?.get(k);
-        if (n) erros.push(`${k.startsWith("serie:") ? "numero_serie" : "patrimonio"}: “${valor}” já está em ${n} equipamentos desta empresa — não dá para saber qual atualizar. Baixe a planilha de equipamentos e use o id_sistema.`);
+        if (n) erros.push(`${k.startsWith("serie:") ? "numero_serie" : "patrimonio"}: “${valor}” já está em ${n} equipamentos desta empresa — não é possível saber qual atualizar. Baixe a planilha de equipamentos e use o id_sistema.`);
       }
     // Casou com um equipamento de OUTRO cliente: um equipamento não muda de cliente pela planilha
     if (clienteId)
@@ -1014,7 +1014,7 @@ const OPCOES_TIPO_VEICULO: OpcaoRef[] = [
 export const chavePlaca = (t: string) => t.replace(/[\s\-.]+/g, "").toUpperCase();
 /** Antiga (ABC1234) ou Mercosul (ABC1D23) */
 export const placaValida = (p: string) => /^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(p);
-const anoMaximo = () => new Date().getFullYear() + 1;
+const anoMaximo = () => anoBR() + 1;
 function lerAno(v: Celula, campo: string, erros: string[]) {
   const t = texto(v);
   if (!t) return undefined;

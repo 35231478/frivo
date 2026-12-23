@@ -26,7 +26,7 @@ export function EsqueciSenhaForm() {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { erros.erroDaApi(d, "Não foi possível enviar agora. Tente de novo."); return; }
       setMensagem(d.mensagem);
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setEnviando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setEnviando(false); }
   }
 
   const voltar = (

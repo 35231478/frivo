@@ -11,7 +11,7 @@ import { COOKIE_PAINEL, prefPadrao, serializarPreferencia, type BlocoId, type Pa
 
 interface Item { id: BlocoId; titulo: string; descricao: string }
 
-const AJUDA = "Escolha as seções e a ordem. Vale para este navegador. Só aparecem as seções que o seu perfil pode ver.";
+const AJUDA = "Seções e ordem valem para este navegador. Só aparecem as seções que o perfil pode ver.";
 
 /**
  * Liga/desliga e reordena os blocos. A preferência fica num cookie deste navegador

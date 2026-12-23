@@ -112,7 +112,7 @@ describe("Os destinos e a planilha", () => {
     expect(hrefVencidasDoCliente("c 1")).toBe("/financeiro/contas-receber?clienteId=c%201&card=VENCIDO&periodo=todos");
   });
 
-  it("uma linha por conta, com ';' entre aspas e a vírgula decimal", () => {
+  it("uma linha por conta, com ';' entre aspas e a vírgula decimal; o total no fim", () => {
     const linhas = csvInadimplentes(analisarInadimplentes(CONTAS, AGORA).clientes).split("\n");
     expect(linhas[0]).toBe("Cliente;Número;Descrição;Vencimento;Dias de atraso;Faixa;Saldo em aberto");
     expect(linhas.slice(1)).toEqual([
@@ -120,6 +120,12 @@ describe("Os destinos e a planilha", () => {
       "Alfa Hospital;CR-2;Serviço cr-2;01/10/2026;71;61 a 90 dias;300,00",
       "Alfa Hospital;CR-1;Serviço cr-1;01/12/2026;10;1 a 30 dias;1000,00",
       "Délta Ômega;CR-7;Serviço cr-7;10/11/2026;31;31 a 60 dias;700,00",
+      // Os totais da tela também no arquivo: o geral e o de cada faixa, na ordem dos cartões
+      "Total;;4 parcelas;;;;4000,00",
+      "Total 1 a 30 dias;;1 parcela;;;1 a 30 dias;1000,00",
+      "Total 31 a 60 dias;;1 parcela;;;31 a 60 dias;700,00",
+      "Total 61 a 90 dias;;1 parcela;;;61 a 90 dias;300,00",
+      "Total Mais de 90 dias;;1 parcela;;;Mais de 90 dias;2000,00",
     ]);
   });
 });

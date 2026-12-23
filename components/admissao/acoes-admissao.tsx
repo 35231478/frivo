@@ -81,7 +81,7 @@ export function AcoesAdmissao({ admissao, variante = "menu", abreFicha = true }:
       router.refresh();
       return data;
     } catch {
-      toast("Erro de conexão. Tente de novo.", "erro");
+      toast("Sem conexão. Tente de novo.", "erro");
       return null;
     } finally { setOcupado(null); }
   };
@@ -157,7 +157,7 @@ export function AcoesAdmissao({ admissao, variante = "menu", abreFicha = true }:
       const data = await res.json().catch(() => ({}));
       if (!res.ok) { toast(data?.erro ?? "Não foi possível abrir o progresso.", "erro"); return; }
       setProgresso(data as ProgressoAdmissao);
-    } catch { toast("Erro de conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
   }
 
   const temLink = podeReenviar(s);

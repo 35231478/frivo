@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const user = guard.session.user!;
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: "Requisição inválida" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: "Pedido inválido. Atualize a página e tente de novo." }, { status: 400 });
   const { medicaoId, ...opcoes } = parsed.data;
   try {
     const resultado = await emitirNotas({ id: user.id, empresaId: user.empresaId }, medicaoId, opcoes);

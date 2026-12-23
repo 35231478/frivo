@@ -108,7 +108,7 @@ describe("OS › visitas: o convite para planejar", () => {
     await abrir({ ...BASE, origem: null, bloqueio: "Para planejar visitas, a OS precisa de uma atividade agendada, ainda não iniciada, com 2 equipamentos ou mais." });
     expect(texto()).toBe("");
     // OS cancelada: ainda há atividade com equipamentos, mas o bloqueio impede o convite
-    await abrir({ ...BASE, bloqueio: "OS cancelada: não dá para planejar visitas." });
+    await abrir({ ...BASE, bloqueio: "OS cancelada: visitas não podem ser planejadas." });
     expect(texto()).toBe("");
     respostas[`GET ${URL_V}`] = { status: 403, corpo: { erro: "O planejamento das visitas é feito pelo escritório." } };
     await abrir(null);

@@ -65,7 +65,7 @@ export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, aoMudar 
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErroCarga(d.erro ?? "Não foi possível carregar os lançamentos."); return; }
       setEstado(d); setErroCarga("");
-    } catch { setErroCarga("Erro de conexão. Tente novamente."); }
+    } catch { setErroCarga("Sem conexão. Tente de novo."); }
   }, [colaboradorId]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -103,7 +103,7 @@ export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, aoMudar 
       toast(editando ? "Lançamento alterado." : LANCADO[r.tipo]);
       setEditando(null); setR(novo()); erros.limparTudo();
       await carregar(); aoMudar?.();
-    } catch { erros.definirGeral("Erro de conexão. Tente novamente."); erros.focar(); } finally { setEnviando(false); }
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setEnviando(false); }
   }
 
   function editar(l: Lancamento) {
@@ -122,11 +122,11 @@ export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, aoMudar 
     try {
       const res = await fetch(`/api/folha/lancamentos/${l.id}/excluir`, { method: "POST" });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.erro ?? "Não foi possível excluir.", "erro"); void carregar(); return; }
+      if (!res.ok) { toast(d.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); void carregar(); return; }
       toast("Lançamento excluído da folha do mês.");
       if (editando === l.id) cancelarEdicao();
       await carregar(); aoMudar?.();
-    } catch { toast("Erro de conexão. Tente novamente.", "erro"); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); }
   }
 
   if (erroCarga) return <p className="text-sm text-atrasado" role="alert">{erroCarga}</p>;

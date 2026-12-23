@@ -2,7 +2,7 @@
 
 import { confirmar } from "@/components/ui/avisos";
 import { useEffect, useState } from "react";
-import { signOut } from "next-auth/react";
+import { sair } from "@/lib/sair";
 import { MSG_ENTRAR_DE_NOVO, URL_ENTRAR_DE_NOVO } from "@/lib/acesso/sem-sessao";
 import { AlertTriangle, Bell, ChevronDown, ClipboardCheck, Landmark, ListChecks, LogIn, LogOut, MapPin, MapPinOff, Navigation, PenLine, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
 import { DetalhesLocalizacao } from "@/components/tecnico/indicador-localizacao";
@@ -455,7 +455,7 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
         {estado.situacao === "sessao" ? (
           <>
             <p className={LEGENDA} data-explica-entrar>{MSG_ENTRAR_DE_NOVO}</p>
-            <button type="button" data-entrar-de-novo onClick={() => void signOut({ callbackUrl: URL_ENTRAR_DE_NOVO })}
+            <button type="button" data-entrar-de-novo onClick={() => void sair(URL_ENTRAR_DE_NOVO)}
               className="w-full rounded-card bg-primary-600 text-white py-3 font-semibold inline-flex items-center justify-center gap-2 touch-target">
               <LogIn className="w-4 h-4" aria-hidden /> Entrar de novo
             </button>
@@ -494,7 +494,7 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
                     ? <p className={LEGENDA} data-recusada-sem-os>Não é de nenhuma OS: o resto sobe normalmente.</p>
                     : NAO_TRAVAM.has(o.tipo)
                     ? <p className={LEGENDA}>O resto do serviço desta OS sobe normalmente.</p>
-                    : <p className={LEGENDA}>As próximas gravações desta OS esperam esta. Reaberta pelo escritório? Toque em “Sincronizar agora”.</p>}
+                    : <p className={LEGENDA}>O resto desta OS espera esta. OS reaberta pelo escritório: Sincronizar agora.</p>}
                   <div className="flex flex-wrap gap-x-3">
                     {/* Item 15 (A26): o equipamento já conta em outra atividade da OS — entra de novo de propósito */}
                     {conflitosDaFila(o) && (

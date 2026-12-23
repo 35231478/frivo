@@ -7,6 +7,7 @@ import { ArrowLeft, Check, CheckCircle2, Loader2 } from "lucide-react";
 import { REQUISITOS_SENHA, problemaSenha } from "@/lib/acesso/senha";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { MSG_SEM_CONEXAO } from "@/lib/publico/ja-respondido";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 
 /** Define a nova senha do portal pelo link do e-mail (assinado, 1 hora, uso único). */
@@ -31,7 +32,7 @@ export function PortalDefinirSenhaForm({ erroDoLink, convite }: { erroDoLink?: s
       if (!r.ok) { erros.erroDaApi(d, "Não foi possível salvar a nova senha."); return; }
       setOk(true);
       setTimeout(() => router.push("/portal/login"), 2500);
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setSalvando(false); }
+    } catch { erros.definirGeral(MSG_SEM_CONEXAO); erros.focar(); } finally { setSalvando(false); }
   }
 
   // Sem token, ou o link conferido ao abrir não vale (PC-21): o motivo e o caminho para um link novo, sem o formulário

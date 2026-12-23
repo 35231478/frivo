@@ -133,7 +133,7 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
       if (Array.isArray(d.modelos)) setModelos(d.modelos);
       setMsg({ tipo: "ok", texto: "Checklist salvo. Vale para as próximas respostas das OS." });
     } catch {
-      setMsg({ tipo: "erro", texto: "Erro de conexão." });
+      setMsg({ tipo: "erro", texto: "Sem conexão. Tente de novo." });
     } finally {
       setSalvando(false);
     }
@@ -307,7 +307,7 @@ function BarraModelos({ modelos, tiposOs, modeloId, podeEditar, onEscolher, onNo
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
           <Layers className="w-3.5 h-3.5" /> Modelos
-          <Dica rotulo="Checklist por tipo de OS" texto="O Geral vale para todos os tipos de OS. Um modelo extra (ex.: Corretiva curto) vale só para os tipos de OS dele. A OS que já começou não troca de checklist no meio." />
+          <Dica rotulo="Checklist por tipo de OS" texto="O Geral vale para todos os tipos de OS; um modelo extra (ex.: Corretiva curto) vale só para os tipos dele. A OS já iniciada não troca de checklist." />
         </span>
         <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Modelo do checklist">
           {modelos.map((m) => (
@@ -361,7 +361,7 @@ function ModalModelo({ tipoId, tiposOs, modelo, temGeral, modelos, onFechar, onS
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar o modelo."); return null; }
       return d as { id?: string };
-    } catch { setErro("Erro de conexão."); return null; } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); return null; } finally { setSalvando(false); }
   }
   async function salvar() {
     if (nome.trim().length < 2) { setErro("Dê um nome ao modelo (ex.: Corretiva curto)."); return; }
@@ -443,7 +443,7 @@ function ModalFaixas({ itens, onFechar, onAplicar }: { itens: ItemTela[]; onFech
       <div className="space-y-4" data-modal-faixas>
         <div className="space-y-1.5">
           <p className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">Gás do equipamento
-            <Dica rotulo="Faixas sugeridas" texto="Referências típicas em condição nominal. Confira com o fabricante; dá para ajustar item a item. Corrente fica sem faixa (depende da placa)." />
+            <Dica rotulo="Faixas sugeridas" texto="Referências em condição nominal: confira com o fabricante e ajuste item a item. Corrente fica sem faixa, porque depende da placa." />
           </p>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Gás">
             {GASES.map((g) => (

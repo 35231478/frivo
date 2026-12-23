@@ -76,12 +76,12 @@ export function OsRelatorios({ osId, nadaACobrar }: { osId: string; /** QA-04: c
     setGerando(true); setErro("");
     try {
       const res = await fetch(`/api/ordens/${osId}/gerar-medicao-completa`, { method: "POST" });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Erro ao gerar medição."); return; }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível gerar a medição. Tente de novo."); return; }
       const data = await res.json();
       if (data.medicaoToken) window.open(`/medicao/${data.medicaoToken}`, "_blank", "noopener");
       router.refresh();
       carregar();
-    } catch { setErro("Erro de conexão."); } finally { setGerando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setGerando(false); }
   }
 
   if (loading) return <p className="text-sm text-ink-subtle text-center py-8">Carregando…</p>;

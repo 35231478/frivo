@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { errosDoZod } from "@/lib/licitacoes/regras";
-import { responderLicitacao, veContratos, veDocumentos } from "@/lib/licitacoes/rotas";
+import { responderLicitacao, veContratos, veDocumentos, veObras } from "@/lib/licitacoes/rotas";
 import { ErroLicitacao } from "@/lib/licitacoes/servidor";
 import { ataSchema, bdiSchema, itemSchema, lanceSchema, numeroDe, pedidoSchema, precoFinalSchema, propostaSchema, type Bdi } from "@/lib/licitacoes/planilha";
 import { exigenciaSchema } from "@/lib/licitacoes/habilitacao";
@@ -11,7 +11,7 @@ import {
   aceitarAchado, aceitarGrupo, aplicarValorFinal, conferirExigencia, criarExigencia, criarItem, criarLance, criarPedido,
   descartarAchado, desfazerAchado, editarExigencia, editarItem, excluirExigencia, excluirItem, excluirLance, excluirPedido,
   fichaDaLicitacao, salvarAta, salvarBdi, salvarPrecoFinal, salvarProposta, salvarResumo, usarTotalComoProposta,
-  vincularCliente, vincularContrato,
+  vincularCliente, vincularContrato, vincularObra,
 } from "@/lib/licitacoes/ficha-servidor";
 
 type Params = { params: Promise<{ id: string }> };
@@ -26,11 +26,11 @@ export async function GET(_req: NextRequest, { params }: Params) {
   const u = guard.session.user!;
   const { id } = await params;
   return responderLicitacao(async () => {
-    const [documentos, contratos] = await Promise.all([veDocumentos(u), veContratos(u)]);
+    const [documentos, contratos, obras] = await Promise.all([veDocumentos(u), veContratos(u), veObras(u)]);
     const f = await fichaDaLicitacao(u.empresaId, id, { documentos });
     if (!f) throw new ErroLicitacao("Licitação não encontrada.", 404);
-    // sem Contratos (módulo ou permissão), o número do contrato não aparece
-    return { ...f, contrato: contratos ? f.contrato : null, veContratos: contratos, veDocumentos: documentos };
+    // sem Contratos (ou Obras), o número do contrato (ou da obra) não aparece
+    return { ...f, contrato: contratos ? f.contrato : null, obra: obras ? f.obra : null, veContratos: contratos, veObras: obras, veDocumentos: documentos };
   });
 }
 
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       case "exigencia.conferir": await conferirExigencia(empresaId, u.id, id, idDe(b), b.conferida === true); break;
       case "exigencia.excluir": await excluirExigencia(empresaId, id, idDe(b)); break;
       case "lance.criar": return criarLance(empresaId, u.id, id, validar(lanceSchema, b));
-      case "lance.excluir": await excluirLance(empresaId, id, idDe(b)); break;
+      case "lance.excluir": await excluirLance(empresaId, u.id, id, idDe(b)); break;
       case "achado.aceitar": await aceitarAchado(empresaId, u.id, id, idDe(b)); break;
       case "achado.descartar": await descartarAchado(empresaId, u.id, id, idDe(b)); break;
       case "achado.desfazer": await desfazerAchado(empresaId, id, idDe(b)); break;
@@ -87,11 +87,14 @@ export async function POST(req: NextRequest, { params }: Params) {
         await aplicarValorFinal(empresaId, id, v); break;
       }
       case "pedido.criar": return criarPedido(empresaId, u.id, id, validar(pedidoSchema, b));
-      case "pedido.excluir": await excluirPedido(empresaId, id, idDe(b)); break;
+      case "pedido.excluir": await excluirPedido(empresaId, u.id, id, idDe(b)); break;
       case "cliente": await vincularCliente(empresaId, id, typeof b.clienteId === "string" && b.clienteId ? b.clienteId : null); break;
       case "contrato":
         if (!(await veContratos(u))) throw new ErroLicitacao("Sem permissão para ver contratos.", 403);
         await vincularContrato(empresaId, id, typeof b.contratoId === "string" && b.contratoId ? b.contratoId : null); break;
+      case "obra":
+        if (!(await veObras(u))) throw new ErroLicitacao("Sem permissão para ver obras.", 403);
+        await vincularObra(empresaId, id, typeof b.projetoId === "string" && b.projetoId ? b.projetoId : null); break;
       case "resumo": await salvarResumo(empresaId, id, validar(textoOpcional, b.resumo)); break;
       default: throw new ErroLicitacao("Ação inválida.", 400);
     }

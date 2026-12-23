@@ -10,7 +10,7 @@ import {
   LIMITE_ANEXOS_BYTES, RELATORIOS_AGENDAVEIS, chaveAutomatica, lerAgendamento, listaDoEmail, periodoDoEnvio, proximoEnvio, saiNoDia,
   situacaoDosEnvios, tabelaDre, textoDoPeriodo, textoFrequencia,
 } from "@/lib/relatorios/agendador";
-import { catalogoRelatorios, podeAbrirRelatorio, relatoriosVisiveis } from "@/lib/financeiro/relatorios";
+import { catalogoRelatorios, modulosDoCatalogo, podeAbrirRelatorio, relatoriosVisiveis } from "@/lib/financeiro/relatorios";
 import { PRESETS, montarPermissoes } from "@/lib/permissoes";
 import { TEMPLATES_PADRAO, VARIAVEIS_DISPONIVEIS, VARIAVEIS_HTML } from "@/lib/email-templates";
 import type { Dre } from "@/lib/financeiro/dre";
@@ -144,6 +144,25 @@ describe("e-mail e permissão", () => {
       for (const id of ids) expect(podeAbrirRelatorio(id, u, ligado), `${id}`).toBe(naPagina.has(id));
     }
     expect(podeAbrirRelatorio("nao-existe", { permissoes: PRESETS.ADMINISTRADOR, role: "ADMIN" }, todos)).toBe(false);
+  });
+});
+
+describe("os módulos consultados", () => {
+  // Um módulo fora da consulta vira undefined, e `!== false` o trataria como ligado
+  it("a consulta traz todo módulo que o catálogo exige, tirado do próprio catálogo", () => {
+    expect(modulosDoCatalogo().sort()).toEqual(["contratos", "estoque", "financeiro", "fiscal", "folha", "orcamentos", "relatorios"]);
+    const src = readFileSync(path.join(RAIZ, "lib/relatorios/agendador-server.ts"), "utf8");
+    expect(src).toMatch(/mapaDeModulos\(empresaId, modulosDoCatalogo\(\)\)/);
+    expect(src).not.toMatch(/const MODULOS = \[/);
+  });
+
+  it("com o módulo desligado na consulta, o relatório dele não abre", () => {
+    const mapa = Object.fromEntries(modulosDoCatalogo().map((m) => [m, m !== "orcamentos" && m !== "fiscal"]));
+    const ligado = (m: string) => mapa[m] !== false;
+    const admin = { permissoes: {}, role: "ADMIN" };
+    expect(podeAbrirRelatorio("situacao-orcamentos", admin, ligado)).toBe(false);
+    expect(podeAbrirRelatorio("impostos-notas", admin, ligado)).toBe(false);
+    expect(podeAbrirRelatorio("dre", admin, ligado)).toBe(true);
   });
 });
 

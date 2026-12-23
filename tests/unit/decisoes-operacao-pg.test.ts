@@ -122,13 +122,14 @@ describe.skipIf(!URL_PG)("Decisões D16 e D17 (PostgreSQL real)", () => {
       } finally { logar(); }
     });
 
-    it("quem vê clientes continua com a lista de antes (telefone e cidade); criar OS junto não corta nada", async () => {
+    it("quem vê clientes continua com a lista de antes (telefone, celular e cidade); criar OS junto não corta nada", async () => {
       for (const p of [so(["clientes", "visualizar"]), so(["clientes", "visualizar"], ["ordens", "criar"]), so(["pmoc", "criar"])]) {
         logar(p);
         const r = await listarClientes();
         expect(r.status).toBe(200);
         expect(r.json.find((c: any) => c.id === "c1")).toEqual({
-          id: "c1", nome: "Hospital Fictício", nomeFantasia: "HF", cpfCnpj: "11222333000181", telefone: "1133334444", cidade: "Recife",
+          // Lote 7 (auditoria Field): o celular, para a Nova OS achar o cliente pelo número (mesma permissão do telefone)
+          id: "c1", nome: "Hospital Fictício", nomeFantasia: "HF", cpfCnpj: "11222333000181", telefone: "1133334444", celular: null, cidade: "Recife",
         });
       }
       logar();

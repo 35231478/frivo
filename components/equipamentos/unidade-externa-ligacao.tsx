@@ -63,7 +63,7 @@ export function UnidadeExternaLigacao({ equipamentoId, externo, interno, ligadaA
     try {
       const r = await fetch(`/api/equipamentos/${equipamentoId}/ligacao`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível gravar.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       toast(sucesso);
       setEscolhendo(false);
       router.refresh();

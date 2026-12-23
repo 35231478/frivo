@@ -24,12 +24,13 @@ import {
 } from "@/lib/projetos/recebimento";
 import type { PlanoTela } from "@/lib/projetos/recebimento-server";
 import type { ProjetoTela } from "@/lib/projetos/servidor";
+import { chaveHojeBR } from "@/lib/fuso";
 
 interface LinhaEd { chave: string; id: string | null; tipo: TipoLinha; vencimento: string; valor: string; contas: PlanoTela["linhas"][number]["contas"]; travada: string | null }
 let seq = 0;
 const chave = () => `l${++seq}`;
 const textoValor = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const hoje = () => new Date().toISOString().slice(0, 10);
+const hoje = () => chaveHojeBR();
 /** A forma de recebimento da O-1 (texto) sugere o plano na primeira vez */
 const SUGESTAO_ANTIGA: Record<string, Plano> = { MEDICAO: "MEDICAO", PARCELAS: "ENTRADA_PARCELAS", ENTRADA_ENTREGA: "ENTRADA_PARCELAS", A_VISTA: "ENTREGA" };
 

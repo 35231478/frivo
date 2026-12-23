@@ -94,7 +94,7 @@ export function MovimentacoesView(p: MovimentacoesViewProps) {
                 {p.linhas.map((l) => (
                   <tr key={l.id} className="hover:bg-surface-alt/40" data-movimentacao={l.id}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal">
-                      <Link href={`/estoque/${l.produtoId}`} className="block font-medium text-ink hover:underline truncate max-w-[9rem] sm:max-w-[18rem] max-sm:text-xs">{l.produto}</Link>
+                      <Link href={`/estoque/${l.produtoId}`} title={l.produto} className="block font-medium text-ink hover:underline truncate max-w-[9rem] sm:max-w-[18rem] max-sm:text-xs">{l.produto}</Link>
                     </th>
                     <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink-muted tabular-nums">{dataHoraBr(l.data)}</td>
                     <td className="px-3 py-2 border-l border-surface-border whitespace-nowrap text-ink">{LABEL_TIPO[l.tipo]}</td>

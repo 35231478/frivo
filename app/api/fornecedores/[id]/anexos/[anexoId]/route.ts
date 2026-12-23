@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { CACHE_ARQUIVO_FIXO_SEGUNDOS, respostaDoArquivo } from "@/lib/arquivos/servidor";
 import { SELECT_ARQUIVO_ANEXO_FORNECEDOR, exigirAnexosFornecedor } from "@/lib/cadastros/fornecedor-anexos-server";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 type Params = { params: Promise<{ id: string; anexoId: string }> };
 
@@ -24,7 +25,9 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if ("resposta" in g) return g.resposta;
   const empresaId = g.sessao.user.empresaId;
   const { id, anexoId } = await params;
+  const era = await prisma.fornecedorAnexo.findFirst({ where: { id: anexoId, fornecedorId: id, empresaId }, select: { nome: true } });
   const r = await prisma.fornecedorAnexo.deleteMany({ where: { id: anexoId, fornecedorId: id, empresaId } });
   if (!r.count) return NAO_ENCONTRADO();
+  await registrarTrilha({ empresaId, usuarioId: g.sessao.user.id, grupo: "CADASTRO", acao: "Excluiu o anexo do fornecedor", nome: era?.nome });
   return NextResponse.json({ ok: true });
 }

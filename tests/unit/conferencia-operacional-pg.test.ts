@@ -258,7 +258,7 @@ describe.skipIf(!URL_PG)("conferência da operação (PostgreSQL real)", () => {
     expect(ls.find((l) => l["Descrição"] === "'-5 graus")).toMatchObject({ Data: "31/12/2026", Valor: "20,20" });
   });
 
-  it("estoque (.xlsx): saldo negativo continua número com vírgula e a coluna de custo só sai com a permissão", async () => {
+  it("estoque (.xlsx): saldo negativo continua número com vírgula e o técnico não baixa a planilha com custo", async () => {
     const { lerXlsx } = await import("@/lib/folha/planilha");
     const { GET } = await import("@/app/api/importacao/[entidade]/exportar/route");
     const baixar = async () => {
@@ -285,7 +285,7 @@ describe.skipIf(!URL_PG)("conferência da operação (PostgreSQL real)", () => {
     const ls = await planilha("ordens/export", "periodo=todos");
     expect(ls).toHaveLength((await carregarListaOs("e1", { periodo: "todos" }, AGORA_CONFERENCIA)).total);
     const p2 = await prisma.ordemServico.findUnique({ where: { id: "p2" }, select: { numero: true } });
-    expect(ls.find((l) => l["Número"] === p2.numero)).toMatchObject({ "Conclusão": "10/12/2026", Prazo: "10/12/2026" });
+    expect(ls.find((l) => l["Número"] === p2.numero)).toMatchObject({ "Data de conclusão": "10/12/2026", Prazo: "10/12/2026" });
   });
 
   it("nenhuma planilha corta em 5.000 linhas nem repete linha", async () => {

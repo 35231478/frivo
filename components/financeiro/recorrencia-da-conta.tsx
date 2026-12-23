@@ -50,7 +50,7 @@ export function TornarRecorrente({ conta, onPronto, onCancelar }: {
       if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível repetir o lançamento."); return; }
       toast(`Conta ${conta.numero} agora se repete. As próximas já estão abertas.`);
       onPronto();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (
@@ -120,7 +120,7 @@ export function CancelarComAlcance({ conta, onPronto, onCancelar }: {
         ? `Conta ${conta.numero} cancelada e repetição encerrada.`
         : `Conta ${conta.numero} cancelada. A repetição continua.`);
       onPronto();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (

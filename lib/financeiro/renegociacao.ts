@@ -111,7 +111,7 @@ export interface CobrancaDaRenegociacao { numero: string; status: string; valorR
 export function motivoNaoDesfazer(r: { status: string }, cobrancas: CobrancaDaRenegociacao[]): string | null {
   if (r.status === "CANCELADO") return "Esta renegociação já foi desfeita.";
   for (const c of cobrancas) {
-    if (c.status === "RECEBIDO" || Number(c.valorRecebido ?? 0) > 0) return `Já entrou dinheiro em ${c.numero}: não dá para desfazer.`;
+    if (c.status === "RECEBIDO" || Number(c.valorRecebido ?? 0) > 0) return `Já entrou dinheiro em ${c.numero}: a renegociação não pode ser desfeita.`;
     if (c.boletoStatus === "EMITIDO") return `Boleto emitido em ${c.numero}: cancele o boleto antes.`;
     if (c.status === "PERDA") return `${c.numero} está em perda: reverta a perda antes.`;
     if (c.status === "RENEGOCIADO") return `${c.numero} foi renegociada de novo: desfaça aquela renegociação antes.`;

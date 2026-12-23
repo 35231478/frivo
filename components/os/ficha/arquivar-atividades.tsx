@@ -34,12 +34,12 @@ export function ArquivarAtividades({ osId, atividades, onFechar }: { osId: strin
       for (const m of mudancas) {
         const r = await fetch(`/api/ordens/${osId}/atividades/${m.id}/arquivar`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ arquivar: m.arquivar }) });
         const d = await r.json().catch(() => ({}));
-        if (!r.ok) { toast(d.erro ?? "Não foi possível arquivar.", "erro"); break; }
+        if (!r.ok) { toast(d.erro ?? "Não foi possível arquivar. Tente de novo.", "erro"); break; }
         window.dispatchEvent(new CustomEvent(EVENTO_ATIVIDADE_ARQUIVADA, { detail: { osId, id: m.id, arquivadaEm: d.arquivadaEm ?? null } }));
         feitas++;
       }
       if (feitas === mudancas.length) { toast(feitas === 1 ? "Atividade atualizada." : `${feitas} atividades atualizadas.`); onFechar(); }
-    } catch { toast("Erro de conexão.", "erro"); } finally { setSalvando(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }
 
   return (

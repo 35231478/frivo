@@ -108,7 +108,7 @@ export const ROTULO_ESTADO: Record<Exclude<EstadoAceite, "NAO_SE_APLICA">, strin
 /** O que falta na OS aguardando o aceite: sempre a confirmação do cliente */
 export const FALTA_CONFIRMAR = "Falta o cliente confirmar o recebimento.";
 /** A OS concluída antes de existir o aceite (sem pedido registrado) */
-export const TEXTO_SEM_REGISTRO = "OS concluída antes do aceite existir. Dá para pedir a confirmação agora.";
+export const TEXTO_SEM_REGISTRO = "OS concluída antes do aceite existir. A confirmação pode ser pedida agora.";
 
 /**
  * QA-67: a frase do cartão "Aguardando confirmação do cliente" acompanha o financeiro da OS.

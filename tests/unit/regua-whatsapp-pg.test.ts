@@ -41,7 +41,7 @@ async function chamar(rota: string, metodo: string, corpo?: unknown) {
 }
 
 /* ───────── a Meta simulada: só o envio de modelo ───────── */
-const meta = vi.hoisted(() => ({ envios: [] as { para: string; nome: string; idioma: string; variaveis: string[] }[], falhar: false, seq: 0 }));
+const meta = vi.hoisted(() => ({ envios: [] as { para: string; nome: string; idioma: string; variaveis: string[] }[], falhar: false, semResposta: false, seq: 0 }));
 async function fetchFalso(entrada: string | URL | Request, init?: RequestInit) {
   const url = new URL(String(entrada));
   const resp = (status: number, corpo: unknown) => new Response(JSON.stringify(corpo), { status, headers: { "Content-Type": "application/json" } });
@@ -54,6 +54,7 @@ async function fetchFalso(entrada: string | URL | Request, init?: RequestInit) {
       para: corpo.to, nome: corpo.template.name, idioma: corpo.template.language.code,
       variaveis: (corpo.template.components?.[0]?.parameters ?? []).map((p: any) => p.text),
     });
+    if (meta.semResposta) throw new TypeError("fetch failed");
     return resp(200, { messages: [{ id: `wamid.teste${++meta.seq}` }] });
   }
   return resp(400, { error: { message: "inesperado" } });
@@ -225,6 +226,18 @@ describe.skipIf(!URL_PG)("Cobrança C3: régua de cobrança por WhatsApp (Postgr
     expect(await lembretes("crN")).toEqual(["3 ENVIADO"]);
   });
 
+  it("a Meta não respondeu (pode ter saído): conta como enviado, sem confirmação, e não sai de novo", async () => {
+    await prisma.contaReceber.create({ data: { id: "crSR", empresaId: "e1", clienteId: "kDed", numero: "R-SR", descricao: "Sem resposta", valor: 90, status: "ATRASADO", dataVencimento: venc(3) } });
+    const antes = meta.envios.length;
+    meta.semResposta = true;
+    await srv.processarReguaCobranca();
+    meta.semResposta = false;
+    await srv.processarReguaCobranca({ agora: new Date(Date.now() + DIA_MS) });
+    expect(meta.envios.slice(antes).filter((e) => e.variaveis.join().includes("R$") && e.para === "5562999990001")).toHaveLength(1);
+    expect(await lembretes("crSR")).toEqual(["3 ENVIADO"]);
+    expect((await eventos("crSR")).at(-1).detalhe).toMatch(/Entrega não confirmada$/);
+  });
+
   it("WhatsApp da régua desligado: só o e-mail; empresa sem o módulo: nada por WhatsApp", async () => {
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { reguaWhatsappAtivo: false } });
     await prisma.contaReceber.create({ data: { id: "crM", empresaId: "e1", clienteId: "kDed", numero: "R-M", descricao: "Mais", valor: 70, status: "A_RECEBER", dataVencimento: venc(-3) } });
@@ -236,6 +249,18 @@ describe.skipIf(!URL_PG)("Cobrança C3: régua de cobrança por WhatsApp (Postgr
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { reguaWhatsappAtivo: true } });
     // e3 tem o WhatsApp da régua ligado, mas não tem o módulo (nem número): a prévia diz por quê
     expect((await srv.previaDoDia("e3")).find((i) => i.canal === "WHATSAPP")?.motivo).toBe("O Atendimento pelo WhatsApp não está contratado nesta empresa: a régua manda só por e-mail.");
+  });
+
+  it("cada canal liga sozinho: com o e-mail da régua desligado, o WhatsApp sai assim mesmo e a prévia diz que o e-mail não sai", async () => {
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { reguaCobrancaAtiva: false } });
+    await prisma.contaReceber.create({ data: { id: "crW", empresaId: "e1", clienteId: "kDed", numero: "R-W", descricao: "Só WhatsApp", valor: 80, status: "A_RECEBER", dataVencimento: venc(-3) } });
+    const previa = (await srv.previaDoDia("e1")).filter((i) => i.contaId === "crW");
+    expect(previa.map((i) => [i.canal, i.motivo])).toEqual([["EMAIL", "O e-mail da régua está desligado"], ["WHATSAPP", null]]);
+    const r = await srv.processarReguaCobranca();
+    expect(r.whatsapp.enviados).toBeGreaterThanOrEqual(1);
+    expect(await lembretes("crW")).toEqual(["-3 ENVIADO"]);
+    expect(await lembretes("crW", "EMAIL")).toEqual([]);
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { reguaCobrancaAtiva: true } });
   });
 
   it("rotas: lê a situação do WhatsApp; salva só modelo ativo do número da empresa, com até 4 variáveis", async () => {

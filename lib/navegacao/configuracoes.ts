@@ -4,7 +4,7 @@ import { ANCORA_IBSCBS } from "@/lib/nfse/ibscbs";
 import {
   Boxes, Building2, CalendarCheck, CalendarClock, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ShieldCheck, Tags,
   Target, Thermometer, UserCog, Wallet, Wrench, type LucideIcon,
-  BadgePercent, BellRing, Calculator, Hash, UserPlus, Blocks, ListTodo, DatabaseBackup, HardHat, Percent, House, MessageCircle, Send, ClipboardCheck,
+  BadgePercent, BellRing, History, Calculator, Hash, UserPlus, Blocks, ListTodo, DatabaseBackup, HardHat, Percent, House, MessageCircle, Send, ClipboardCheck,
 } from "lucide-react";
 import { moduloDaRota, pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
 
@@ -109,6 +109,8 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "perfis", href: "/configuracoes/perfis", icone: ShieldCheck, label: "Perfis de acesso", dica: "Permissões de cada perfil", termos: ["permissão", "permissões", "papel"] },
           // Acesso e contador, PR 4: o convite do contador (no máximo 2), com a mesma exigência de Usuários
           { id: "contador", href: "/configuracoes/contador", modulo: "configuracoes", acao: "gerenciar", icone: Calculator, label: "Contador", dica: "Acesso do contador ao financeiro e ao fiscal, somente leitura", termos: ["contabilidade", "contábil", "convite", "escritório de contabilidade"] },
+          // 22/12 (Edione): quem mudou acesso e cadastros e o que foi exportado. A página confere o papel no banco
+          { id: "historico", href: "/configuracoes/historico", pagina: true, soAdmin: true, icone: History, label: "Histórico", dica: "Quem mudou usuários, perfis e cadastros, e o que foi exportado", termos: ["auditoria", "log", "registro", "exportação"] },
         ],
       },
     ],

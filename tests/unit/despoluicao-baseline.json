@@ -1,5 +1,5 @@
 {
- "geradoEm": "2026-12-22",
+ "geradoEm": "2026-12-23",
  "totais": {
   "emoji": 0,
   "hex": 0,
@@ -7,10 +7,10 @@
   "exclamacao": 0,
   "titleCase": 0,
   "textoLongo": 0,
-  "termo": 28,
-  "tom": 22,
-  "fraseLonga": 20,
-  "orientacao": 14
+  "termo": 9,
+  "tom": 19,
+  "fraseLonga": 14,
+  "orientacao": 13
  },
  "totaisExcecoes": {
   "emoji": 0,
@@ -32,32 +32,12 @@
   "titleCase": {},
   "textoLongo": {},
   "termo": {
-   "app/(auth)/login/page.tsx": 1,
    "app/api/tecnico/atividades/[atividadeId]/etiqueta/route.ts": 1,
    "app/api/tecnico/atividades/[atividadeId]/tipo-pela-foto/route.ts": 1,
-   "components/admissao/campos-admissao.tsx": 1,
-   "components/auth/login-form.tsx": 1,
    "components/cadastros/editores/checklist-tipo.tsx": 2,
-   "components/cadastros/editores/editor-perfil.tsx": 1,
-   "components/estoque/contagem/contar.tsx": 1,
-   "components/os/os-financeiro.tsx": 1,
-   "components/perfil/dois-fatores.tsx": 1,
-   "components/projetos/obra-da-nota.tsx": 1,
-   "components/tecnico/captura.tsx": 1,
-   "components/tecnico/leitor-etiqueta.tsx": 1,
-   "lib/cadastros/registro.ts": 1,
-   "lib/checklist/padrao.ts": 1,
-   "lib/empresa/padroes.ts": 1,
-   "lib/formularios/modelos.ts": 1,
-   "lib/importacao/entidades.ts": 5,
-   "lib/orcamentos/ciclo.ts": 1,
-   "lib/os/ficha/vinculos-field.ts": 1,
-   "lib/tecnico/painel.ts": 1,
-   "lib/tecnico/zoom-camera.ts": 1,
-   "lib/utils.ts": 1
+   "lib/importacao/entidades.ts": 5
   },
   "tom": {
-   "components/comissoes/relatorio-comissoes.tsx": 1,
    "lib/acesso/recuperacao.ts": 1,
    "lib/acesso/sem-sessao.ts": 2,
    "lib/admissao/admissao-server.ts": 1,
@@ -65,12 +45,10 @@
    "lib/comissoes/frase.ts": 1,
    "lib/desempenho/fechamento-server.ts": 1,
    "lib/financeiro/cobranca-encargos.ts": 1,
-   "lib/financeiro/conciliacao-permissao.ts": 1,
    "lib/financeiro/parcelas-server.ts": 1,
    "lib/financeiro/renegociacao-server.ts": 2,
    "lib/importacao/despesas-server.ts": 1,
    "lib/importacao/fotos-equipamentos-server.ts": 1,
-   "lib/importacao/motor.ts": 1,
    "lib/importacao/receitas-server.ts": 1,
    "lib/importacao/servidor.ts": 2,
    "lib/os/ficha/os-grande.ts": 1,
@@ -78,16 +56,10 @@
    "lib/ui/sair-sem-salvar.ts": 1
   },
   "fraseLonga": {
-   "components/admissao/painel-admissao.tsx": 1,
-   "components/cadastros/telas/tipos-os.tsx": 1,
    "components/financeiro/campos-recorrencia.tsx": 1,
-   "components/financeiro/despesas-campo-view.tsx": 1,
-   "components/financeiro/margem-view.tsx": 1,
-   "components/financeiro/retencoes-view.tsx": 1,
    "components/fiscal/iss-municipios.tsx": 1,
    "components/forms/configuracoes-client.tsx": 4,
    "components/implantacao/importar-fotos-equipamentos.tsx": 1,
-   "components/pmoc/planos-da-proposta.tsx": 1,
    "components/pmoc/pmoc-config-botao.tsx": 1,
    "lib/cadastros/registro.ts": 1,
    "lib/email-templates.ts": 1,
@@ -108,8 +80,7 @@
    "components/os/conferir-enviar-relatorio.tsx": 1,
    "components/os/ficha/formularios-aba.tsx": 1,
    "components/perfil/perfil-client.tsx": 1,
-   "components/pmoc/pmoc-futuras.tsx": 1,
-   "components/tecnico/perfil.tsx": 1
+   "components/pmoc/pmoc-futuras.tsx": 1
   }
  },
  "excecoes": {

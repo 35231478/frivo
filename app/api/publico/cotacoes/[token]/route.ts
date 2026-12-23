@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { respostaCotacaoSchema } from "@/lib/compras/cotacao";
+import { cotacaoVencidaNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
 import { ErroCotacao, responderPeloLink } from "@/lib/compras/cotacao-server";
 
 type Params = { params: Promise<{ token: string }> };
@@ -12,6 +13,7 @@ type Params = { params: Promise<{ token: string }> };
 export async function POST(req: NextRequest, { params }: Params) {
   const { token } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(token)) return NextResponse.json({ erro: "Cotação não encontrada." }, { status: 404 });
+  if (await cotacaoVencidaNoLink(token)) return respostaLinkVencido();
   const p = respostaCotacaoSchema.safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ erro: p.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
   try {

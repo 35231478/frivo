@@ -221,7 +221,7 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
       className="text-sm font-medium text-primary-600 hover:underline">Importar</Link>
   );
   const saldoCls = (v: number) => (v < 0 ? "text-atrasado" : "text-ink");
-  const vazio = busca.trim() ? "Nenhuma conta encontrada" : aba === "ativas" ? "Nenhuma conta cadastrada." : "Nenhuma conta inativa.";
+  const vazio = busca.trim() ? "Nenhuma conta encontrada" : aba === "ativas" ? "Nenhuma conta cadastrada. Use Nova conta financeira para incluir." : "Nenhuma conta inativa.";
 
   return (
     <div className="space-y-4" data-contas-financeiras>
@@ -268,9 +268,10 @@ export function ContasFinanceirasView({ contas, emBranco, total, podeEditar, pod
             colunas={[
               { id: "banco", titulo: "Banco", largura: 190, ordenar: "banco", obrigatoria: true },
               { id: "nome", titulo: "Nome da conta", ordenar: "nome", obrigatoria: true },
-              { id: "tipo", titulo: "Tipo de conta", largura: 130 },
+              // Sem espaço (zoom de 110 e 125%), depois de as colunas de texto encolherem: sai o Tipo, depois as Conciliações
+              { id: "tipo", titulo: "Tipo de conta", largura: 130, saiSemEspaco: 1 },
               { id: "situacao", titulo: "Situação", largura: 160 },
-              { id: "conciliacoes", titulo: "Conciliações", largura: 130 },
+              { id: "conciliacoes", titulo: "Conciliações", largura: 130, saiSemEspaco: 2 },
               // À vista, como no Conta Azul (docs/financeiro/auditoria-padrao-ca.md): o Importar do extrato em cada conta
               { id: "extrato", titulo: "Extrato bancário", largura: 130 },
               { id: "saldo", titulo: "Saldo atual", alinhar: "direita", largura: 150, dica: "O saldo de hoje: o saldo inicial mais o que entrou, menos o que saiu." },

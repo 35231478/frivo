@@ -418,6 +418,14 @@ export function linhasAssinaturaRt(m: Pick<ModeloDocumento, "rt" | "art">): stri
   ];
 }
 
+/** Fiscalização: o que fazer em falha do equipamento e em emergência (Portaria 3.523, Anexo I) */
+function recomendacoes(d: Desenho, m: ModeloDocumento, numero: number) {
+  d.y += 14;
+  d.garantir(200); // a seção inteira na mesma página: é a que se imprime e se cola perto do equipamento
+  d.secao(numero, "Recomendações em falha e emergência");
+  for (const r of m.recomendacoes) d.paragrafo(`•  ${r}`, { tamanho: 9.5, entrelinha: 13.5, depois: 4 });
+}
+
 function assinaturas(d: Desenho, m: ModeloDocumento) {
   const largura = (d.util - 40) / 2;
   const rt = linhasAssinaturaRt(m);
@@ -491,7 +499,8 @@ async function desenhar(m: ModeloDocumento, art: ArquivoArt | null, semArt: "GRA
   cumprimento(d, m, numero++);
   planejamento(d, m, numero++);
   ocorrencias(d, m, numero++);
-  laudos(d, m, numero);
+  laudos(d, m, numero++);
+  recomendacoes(d, m, numero);
   assinaturas(d, m);
 
   // ART: a imagem vira uma página do documento; o PDF entra depois, com as páginas como são

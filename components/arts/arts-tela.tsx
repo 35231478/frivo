@@ -65,7 +65,7 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
     setErroLista(null);
     const r = await fetch(`/api/arts?${q}`).catch(() => null);
     const d = r ? await r.json().catch(() => null) : null;
-    if (!r) { setLista(null); setErroLista("Erro de conexão: as ARTs não foram carregadas."); return; }
+    if (!r) { setLista(null); setErroLista("Sem conexão: as ARTs não foram carregadas. Tente de novo."); return; }
     if (!r.ok || !Array.isArray(d)) { setLista(null); setErroLista(d?.erro ?? "Não foi possível carregar as ARTs."); return; }
     setLista(d);
   }, [clienteId, encerradas]);
@@ -87,7 +87,7 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
   }
   async function salvarConfig() {
     const r = await fetch("/api/arts/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(config) }).catch(() => null);
-    if (!r?.ok) { setErroConfig((await r?.json().catch(() => null))?.erro ?? "Não foi possível salvar."); return; }
+    if (!r?.ok) { setErroConfig((await r?.json().catch(() => null))?.erro ?? "Não foi possível salvar. Tente de novo."); return; }
     setConfig(null); toast("Renovação da ART salva."); await carregar();
   }
 

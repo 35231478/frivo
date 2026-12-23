@@ -7,6 +7,8 @@
  *  - venda avulsa: "Condição de pagamento" à vista ou em N parcelas; vai no POST (à vista = vazio); na recorrente não vai;
  *  - "Enviar ao cliente por e-mail ao salvar": depois do POST, o MESMO envio do Compartilhar (POST .../enviar EMAIL);
  *    desligado sem o e-mail da empresa ou sem "Orçamentos › Editar"; o salvar não depende do envio;
+ *  - venda avulsa com o envio marcado (prova de 22/12, linha 20): não manda a proposta; depois do Cliente aprovou, manda a
+ *    cobrança da fatura gerada (POST /api/medicoes/{fatura}/cobrar-email), com Financeiro › Contas a receber;
  *  - dentro da OS (gaveta) não há escolha de tipo nem envio.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -374,5 +376,56 @@ describe("Venda recorrente: configurações de recorrência (como no Conta Azul)
     expect($<HTMLSelectElement>("[data-termino]")!.value).toBe("");
     expect($<HTMLSelectElement>("[data-dia-geracao]")!.value).toBe("31");
     expect($<HTMLSelectElement>("[data-vencer-no-dia]")!.value).toBe("15");
+  });
+});
+
+describe("Venda avulsa: enviar a cobrança ao salvar", () => {
+  const cobrancas = () => chamadas.filter((c) => c.metodo === "POST" && c.url.endsWith("/cobrar-email"));
+  const aviso = () => JSON.parse(sessionStorage.getItem("frivo:orcamento-enviado:o1")!);
+
+  it("marcado: não manda a proposta; depois de aprovar, cobra a fatura gerada e guarda o aviso", async () => {
+    respostas["POST /api/orcamentos/o1/aprovacao-equipe"] = { status: 200, corpo: { ok: true, gerado: { os: { feito: "criada", id: "os9" }, cobranca: { feito: "criada", numero: "211", id: "f211" } } } };
+    respostas["POST /api/medicoes/f211/cobrar-email"] = { status: 200, corpo: { ok: true, para: "compras@hospital.exemplo", cc: [], numero: "CR-977" } };
+    await montar({ emailAtivo: true });
+    await clicar($("[data-tipo-venda-opcao=AVULSA]"));
+    expect($("[data-enviar-ao-salvar-rotulo]")!.textContent).toBe("Enviar a cobrança ao cliente por e-mail ao salvar");
+    await clicar($("[data-enviar-ao-salvar]"));
+    await adicionarServico();
+    await salvar();
+    const ordem = chamadas.filter((c) => c.metodo === "POST").map((c) => c.url);
+    expect(ordem).toEqual(["/api/orcamentos", "/api/orcamentos/o1/aprovacao-equipe", "/api/medicoes/f211/cobrar-email"]);
+    expect(envios()).toHaveLength(0);
+    expect(aviso()).toEqual({ tipo: "sucesso", msg: "Venda registrada. Cobrança CR-977 enviada para compras@hospital.exemplo." });
+    expect(foiPara).toEqual(["/orcamentos/o1"]);
+  });
+
+  it("a cobrança falhou ou a fatura não saiu: a venda fica registrada e o aviso diz o que faltou", async () => {
+    respostas["POST /api/orcamentos/o1/aprovacao-equipe"] = { status: 200, corpo: { ok: true, gerado: { cobranca: { feito: "criada", id: "f211" } } } };
+    respostas["POST /api/medicoes/f211/cobrar-email"] = { status: 400, corpo: { erro: "O cliente não tem e-mail de cobrança." } };
+    await montar({ emailAtivo: true });
+    await clicar($("[data-tipo-venda-opcao=AVULSA]"));
+    await clicar($("[data-enviar-ao-salvar]"));
+    await adicionarServico();
+    await salvar();
+    expect(aviso()).toEqual({ tipo: "erro", msg: "Venda registrada, mas a cobrança não foi enviada: O cliente não tem e-mail de cobrança." });
+
+    act(() => root.unmount()); caixa.remove(); sessionStorage.clear(); chamadas.length = 0;
+    respostas["POST /api/orcamentos/o1/aprovacao-equipe"] = { status: 200, corpo: { ok: true, gerado: { cobranca: { feito: "nao", motivo: "Desligado em Configurações. Use Faturar." } } } };
+    await montar({ emailAtivo: true });
+    await clicar($("[data-tipo-venda-opcao=AVULSA]"));
+    await clicar($("[data-enviar-ao-salvar]"));
+    await adicionarServico();
+    await salvar();
+    expect(cobrancas()).toHaveLength(0);
+    expect(aviso().msg).toBe("Venda registrada, mas a cobrança não foi enviada: a fatura não foi gerada. Use Faturar.");
+  });
+
+  it("sem Financeiro › Contas a receber: a caixa fica desligada na venda avulsa, com o motivo", async () => {
+    const { montarPermissoes } = await import("@/lib/permissoes");
+    await montar({ emailAtivo: true }, montarPermissoes({ orcamentos: ["visualizar", "criar", "editar", "aprovar"] }));
+    expect($<HTMLInputElement>("[data-enviar-ao-salvar]")!.disabled).toBe(false);
+    await clicar($("[data-tipo-venda-opcao=AVULSA]"));
+    expect($<HTMLInputElement>("[data-enviar-ao-salvar]")!.disabled).toBe(true);
+    expect($("[data-enviar-ao-salvar-rotulo]")!.getAttribute("title")).toBe("Enviar a cobrança pede a permissão Financeiro › Contas a receber.");
   });
 });

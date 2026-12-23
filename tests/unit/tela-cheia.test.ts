@@ -59,7 +59,9 @@ describe("a casca", () => {
     expect(titulo.textContent).toContain("Nova receita");
     expect(titulo.querySelector("button, [role=button]")).not.toBeNull(); // o (i)
     const barra = $("[data-tela-cheia-barra]")!;
-    expect(barra.className.split(/\s+/)).toContain("h-16");
+    // 64 px de barra mais a área segura do topo (0 fora do app instalado no iPhone)
+    expect(barra.className.split(/\s+/)).toContain("h-[calc(4rem+var(--area-segura-topo))]");
+    expect(barra.className.split(/\s+/)).toContain("pt-[var(--area-segura-topo)]");
     expect(barra.querySelector("[data-fechar-tela-cheia]")!.getAttribute("aria-label")).toBe("Fechar");
     // Barra, corpo e rodapé na mesma faixa: 1606px do conteúdo + o respiro dos lados
     const { LARGURA_MAXIMA } = await import("@/lib/layout/largura-conteudo");
@@ -127,7 +129,7 @@ describe("as telas do financeiro que abrem em tela cheia (como no Conta Azul)", 
 
   it("o detalhe da receita e da despesa: a mesma casca (barra de 64px, bordas de 1606px, sem fundo escuro nem margem)", () => {
     const s = ler("components/financeiro/detalhe/painel-detalhe.tsx");
-    expect(s).toContain("sm:h-16");
+    expect(s).toContain("sm:h-[calc(4rem+var(--area-segura-topo))]");
     expect(s).toContain("calc((100%_-_1606px)/2)");
     expect(s).not.toContain("md:inset-4");
     expect(s).not.toContain("bg-ink/40");

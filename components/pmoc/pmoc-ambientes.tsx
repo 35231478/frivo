@@ -42,7 +42,7 @@ export function PmocAmbientes({ pmocId, equipamentos, somenteLeitura }: {
       if (!vivo) return;
       if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar os ambientes."); return; }
       setLista(Array.isArray(d.ambientes) ? d.ambientes : []);
-    }).catch(() => { if (vivo) setErro("Erro de conexão."); });
+    }).catch(() => { if (vivo) setErro("Sem conexão. Tente de novo."); });
     return () => { vivo = false; };
   }, [pmocId]);
 
@@ -59,7 +59,7 @@ export function PmocAmbientes({ pmocId, equipamentos, somenteLeitura }: {
       if (!res.ok) { setErro(d.erro ?? "Não foi possível incluir os ambientes."); return; }
       setLista(d.ambientes);
       toast(d.incluidos === 1 ? "1 ambiente incluído." : `${d.incluidos} ambientes incluídos.`);
-    } catch { setErro("Erro de conexão."); } finally { setOcupado(null); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupado(null); }
   }
 
   async function excluir(a: LinhaAmbiente) {
@@ -74,7 +74,7 @@ export function PmocAmbientes({ pmocId, equipamentos, somenteLeitura }: {
       if (!res.ok) { setErro(d.erro ?? "Não foi possível excluir o ambiente."); return; }
       setLista((l) => (l ?? []).filter((x) => x.id !== a.id));
       toast("Ambiente excluído.");
-    } catch { setErro("Erro de conexão."); } finally { setOcupado(null); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setOcupado(null); }
   }
 
   const salvo = (a: AmbienteDados) => {
@@ -253,7 +253,7 @@ function FormularioAmbiente({ pmocId, inicial, aoFechar, aoSalvar }: {
       if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar o ambiente."); return; }
       toast(editando ? "Ambiente salvo." : "Ambiente incluído.");
       aoSalvar(d);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (

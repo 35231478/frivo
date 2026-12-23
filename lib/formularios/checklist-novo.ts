@@ -98,6 +98,22 @@ export async function itensDoChecklist(empresaId: string, mapa: ModelosDaAtivida
   return campos.map(itemDoCampo).filter((i) => !filtro.tipoResposta || i.tipoResposta === filtro.tipoResposta).sort(porOrdem);
 }
 
+/**
+ * Atividade concluída: os itens como estavam ao concluir. Editar o checklist depois não muda a OS concluída: o item
+ * criado depois da conclusão não entra, e o item respondido mantém o texto da resposta. O item respondido que saiu do
+ * checklist continua à mostra, no fim e sem ser exigido, como já era (lib/execucao/dados.ts, "antigos").
+ */
+export function itensNaConclusao(
+  itens: readonly ItemChecklist[], respostas: readonly Pick<RespostaChecklistLida, "itemId" | "textoItem">[], concluidaEm: Date | null,
+): ItemChecklist[] {
+  if (!concluidaEm) return [...itens];
+  const texto = new Map<string, string>();
+  for (const r of respostas) if (!texto.has(r.itemId)) texto.set(r.itemId, r.textoItem);
+  return itens
+    .filter((i) => texto.has(i.id) || i.criadoEm.getTime() <= concluidaEm.getTime())
+    .map((i) => (texto.has(i.id) ? { ...i, texto: texto.get(i.id)! } : i));
+}
+
 /** Um item pelo id (ativo ou não), da empresa */
 export async function itemDoChecklist(empresaId: string, itemId: string, db: Db = prisma): Promise<ItemChecklist | null> {
   if (!(await modeloNovoAtivo(empresaId, db))) return db.checklistTipoItem.findFirst({ where: { id: itemId, empresaId }, select: SELECT_ITEM });

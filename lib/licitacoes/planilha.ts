@@ -222,15 +222,17 @@ export function saldoDasLinhas(linhas: { id: string; quantidade: number; precoFi
 export const SALDO_BAIXO = 0.8;
 
 /**
- * O valor final da disputa repartido pelas linhas na mesma proporção da proposta (o fator), em centavos. A pessoa
- * confere e ajusta linha a linha.
+ * O valor final da disputa repartido pelas linhas na mesma proporção da proposta (o fator), em centavos. Cada preço
+ * é arredondado PARA BAIXO: a proposta readequada nunca passa do lance ganho (arredondar ao mais próximo somava
+ * centavos a mais em cada unidade e o total passava do lance). A pessoa confere e ajusta linha a linha.
  */
 export function repartirValorFinal(valorFinal: number, linhas: { id: string; quantidade: number; preco: number | null }[]): Map<string, number> {
   const total = linhas.reduce((s, l) => s + (l.preco == null ? 0 : l.preco * l.quantidade), 0);
   const r = new Map<string, number>();
   if (!total || valorFinal <= 0) return r;
   const fator = valorFinal / total;
-  for (const l of linhas) if (l.preco != null) r.set(l.id, Math.round(l.preco * fator * 100) / 100);
+  // o 1e-6 evita que 60.99 vire 60.98 por erro de ponto flutuante (60.99 * 100 = 6098.999…)
+  for (const l of linhas) if (l.preco != null) r.set(l.id, Math.floor(l.preco * fator * 100 + 1e-6) / 100);
   return r;
 }
 
@@ -257,3 +259,19 @@ export const lanceSchema = z.object({
   licitante: texto(200),
   observacao: texto(300),
 });
+
+/**
+ * O valor com que a disputa terminou para nós: o nosso menor lance. Sem lance nosso, null (vale a proposta gravada).
+ * É o que o "Encerrar" sugere na licitação ganha e o que se reparte nas linhas para o saldo da ata.
+ */
+export function valorFinalDosLances(lances: { valor: number; nosso: boolean }[]): number | null {
+  const nossos = lances.filter((x) => x.nosso && Number.isFinite(x.valor) && x.valor > 0).map((x) => x.valor);
+  return nossos.length ? Math.min(...nossos) : null;
+}
+
+/** O valor final ganho ainda não foi repartido nas linhas: o saldo da ata segue com os preços da planilha */
+export function valorFinalPorRepartir(d: { etapa: string; valorProposta: number | null; totalProposta: number; itens: { precoFinal: number | null }[] }): boolean {
+  if (d.etapa !== "GANHA" || d.valorProposta == null || !d.itens.length || d.totalProposta <= 0) return false;
+  if (d.itens.some((i) => i.precoFinal != null)) return false;
+  return Math.abs(d.valorProposta - d.totalProposta) >= 0.01;
+}

@@ -30,6 +30,7 @@ import {
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { desligaramEmail } from "@/lib/notificacoes-email/servidor";
 import { soAtivas } from "@/lib/rotinas/servidor";
+import { URL_ORCAMENTOS_A_FAZER } from "@/lib/alertas/pendencias";
 
 const DIA_MS = 86_400_000;
 /** O aviso da pendência nova sai até estes dias depois de nascer (a rotina diária não manda aviso velho) */
@@ -335,6 +336,38 @@ export async function avisarPendencia(pendenciaId: string, etapa: "NOVA" | "VENC
   return { enviados };
 }
 
+type EtapaAviso = "NOVA" | "VENCIDA";
+/** Quantas OS o e-mail de resumo lista (o resto vai na contagem, e a lista abre pelo botão) */
+const MAX_NO_RESUMO = 20;
+
+/** Várias pendências da mesma etapa num e-mail só por pessoa. Mesma marca do aviso individual. Devolve quantas saíram. */
+async function avisarPendenciasJuntas(empresaId: string, ids: string[], etapa: EtapaAviso, agora: Date): Promise<number> {
+  const campo = etapa === "NOVA" ? "avisoEm" as const : "avisoVencidaEm" as const;
+  const minhas: string[] = [];
+  for (const id of ids) {
+    if ((await prisma.osPendenciaOrcamento.updateMany({ where: { id, empresaId, situacao: "ABERTA", [campo]: null }, data: { [campo]: agora } })).count) minhas.push(id);
+  }
+  if (!minhas.length) return 0;
+  const pendencias = await prisma.osPendenciaOrcamento.findMany({
+    where: { id: { in: minhas } }, orderBy: { prazoEm: "asc" },
+    select: { prazoEm: true, ordemServico: { select: { id: true, numero: true, chamadoNumero: true, cliente: { select: { nome: true, nomeFantasia: true } }, unidade: { select: { nome: true } }, empresa: { select: SELECT_EMPRESA_EMAIL } } } },
+  });
+  const todos = await quemFazOrcamento(empresaId);
+  const desligados = await desligaramEmail(todos.map((d) => d.id), "ORCAMENTO_A_FAZER");
+  const destinos = todos.filter((d) => !desligados.has(d.id));
+  if (todos.length && !destinos.length) return 0; // todos desligaram: fica marcada, como no aviso individual
+  const linhas = pendencias.slice(0, MAX_NO_RESUMO).map(({ prazoEm, ordemServico: os }) =>
+    `<li><a href="${baseUrl()}/ordens/${os.id}">${esc(rotuloDaOs(os.chamadoNumero ?? os.numero))}</a>: ${esc(os.cliente.nomeFantasia ?? os.cliente.nome)}${os.unidade?.nome ? ` · ${esc(os.unidade.nome)}` : ""} (prazo ${esc(textoDoPrazo(prazoEm).replace("até ", ""))})</li>`);
+  const faltam = pendencias.length - linhas.length;
+  const assunto = etapa === "NOVA" ? `${pendencias.length} orçamentos a fazer` : `${pendencias.length} orçamentos com prazo vencido`;
+  const corpo = `<p><strong>${assunto}</strong>:</p><ul>${linhas.join("")}</ul>${faltam > 0 ? `<p>E mais ${faltam}.</p>` : ""}`;
+  const html = montarEmailHtml({ empresa: empresaDoEmail(pendencias[0].ordemServico.empresa), corpoHtml: corpo, botaoLabel: "Abrir a lista", botaoUrl: `${baseUrl()}${URL_ORCAMENTOS_A_FAZER}` });
+  let enviados = 0;
+  for (const d of destinos) if ((await enviarEmailInterno(empresaId, d.email, assunto, html).catch(() => ({ ok: false }))).ok) enviados++;
+  if (!enviados) await prisma.osPendenciaOrcamento.updateMany({ where: { id: { in: minhas }, [campo]: agora }, data: { [campo]: null } });
+  return enviados ? minhas.length : 0;
+}
+
 /**
  * A rotina diária (/api/cron/orcamentos-a-fazer): o aviso da nova que não saiu ao nascer (até DIAS_AVISO_NOVA dias) e o
  * aviso de vencida (até DIAS_AVISO_VENCIDA dias depois do prazo). Só empresas com Orçamentos ligado. Idempotente.
@@ -354,14 +387,22 @@ export async function processarAvisosPendencias(agora = new Date()) {
   // Rotinas: empresa inativa fica de fora
   const comModulo = new Set(await empresasComModulo(await soAtivas(abertas.map((a) => a.empresaId)), "orcamentos"));
   const r = { novas: 0, vencidas: 0 };
+  // Por empresa e etapa: uma pendência, o e-mail dela; mais de uma, um resumo por pessoa (50 prazos vencidos = 1 e-mail)
+  const grupos = new Map<string, { empresaId: string; etapa: EtapaAviso; ids: string[] }>();
+  const juntar = (empresaId: string, etapa: EtapaAviso, id: string) => {
+    const g = grupos.get(`${empresaId}|${etapa}`) ?? { empresaId, etapa, ids: [] };
+    g.ids.push(id);
+    grupos.set(`${empresaId}|${etapa}`, g);
+  };
   for (const a of abertas) {
     if (!comModulo.has(a.empresaId)) continue;
-    if (!a.avisoEm && a.criadoEm.getTime() >= agora.getTime() - DIAS_AVISO_NOVA * DIA_MS && a.prazoEm.getTime() >= agora.getTime()) {
-      if ((await semDerrubarPendencia(() => avisarPendencia(a.id, "NOVA", agora)))?.enviados) r.novas++;
-    }
-    if (!a.avisoVencidaEm && a.prazoEm.getTime() < agora.getTime()) {
-      if ((await semDerrubarPendencia(() => avisarPendencia(a.id, "VENCIDA", agora)))?.enviados) r.vencidas++;
-    }
+    if (!a.avisoEm && a.criadoEm.getTime() >= agora.getTime() - DIAS_AVISO_NOVA * DIA_MS && a.prazoEm.getTime() >= agora.getTime()) juntar(a.empresaId, "NOVA", a.id);
+    if (!a.avisoVencidaEm && a.prazoEm.getTime() < agora.getTime()) juntar(a.empresaId, "VENCIDA", a.id);
+  }
+  for (const g of grupos.values()) {
+    const campo = g.etapa === "NOVA" ? "novas" : "vencidas";
+    if (g.ids.length === 1) { if ((await semDerrubarPendencia(() => avisarPendencia(g.ids[0], g.etapa, agora)))?.enviados) r[campo]++; }
+    else r[campo] += (await semDerrubarPendencia(() => avisarPendenciasJuntas(g.empresaId, g.ids, g.etapa, agora))) ?? 0;
   }
   return r;
 }

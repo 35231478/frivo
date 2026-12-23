@@ -47,8 +47,11 @@ describe.skipIf(!URL_PG)("Arquivos fora do banco — fotos dos chamados do clien
     const { POST } = await import("@/app/api/qr/[token]/chamado/route");
     return POST(req("http://localhost/api/qr/tok-arq/chamado"), { params: Promise.resolve({ token: "tok-arq" }) });
   };
-  const doPortal = (descricao = "Split da recepção pingando água") => post("portal", { descricao, urgencia: "NORMAL", fotos: FOTOS });
-  const doQr = () => post("qr", { tipo: "CHAMADO", nome: "Visitante", descricao: "Equipamento pingando na recepção", fotos: FOTOS });
+  // Cada chamado com o seu texto: o mesmo texto em minutos é um reenvio, e não abre outro (caçada do cliente)
+  let n = 0;
+  const texto = () => `Equipamento pingando na recepção ${++n}`;
+  const doPortal = (descricao = texto()) => post("portal", { descricao, urgencia: "NORMAL", fotos: FOTOS });
+  const doQr = () => post("qr", { tipo: "CHAMADO", nome: "Visitante", descricao: texto(), fotos: FOTOS });
   const anexosDa = (osId: string) => prisma.osAnexo.findMany({ where: { ordemServicoId: osId }, orderBy: { nome: "desc" } });
   const osDoChamado = async (r: Response) => {
     const j = await r.json();

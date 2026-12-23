@@ -77,7 +77,7 @@ describe("os avisos do número", () => {
   it("só campos conhecidos; as contas do dia e a revisão chegando ficam fora", () => {
     expect(ehAvisoDoNumero("osSemTecnico")).toBe(true);
     for (const c of ["contasPagarHoje", "contasReceberHoje", "revisaoChegando", "total", "toString", "__proto__"]) expect(ehAvisoDoNumero(c)).toBe(false);
-    expect(Object.keys(AVISOS_DO_NUMERO)).toHaveLength(50); // Licitações PR C: licitacaoDatasAtrasadas e licitacaoDatasProximas; A34: ocorrenciasComigo; R5: orcamentosAFazer e orcamentosAFazerVencidos; WhatsApp PR 5: whatsappSemResposta e whatsappSemOs; PC-2: pedidosConferir; D1: impedimentosAbertos e visitasNaoConcluidas; PJ4.2: materiaisConferir; PMOC PR C: laudosVencendo e laudosVencidos; PMOC: ocorrenciasNovas
+    expect(Object.keys(AVISOS_DO_NUMERO)).toHaveLength(51); // faturasAprovadas (caçada do cliente); Licitações PR C: licitacaoDatasAtrasadas e licitacaoDatasProximas; A34: ocorrenciasComigo; R5: orcamentosAFazer e orcamentosAFazerVencidos; WhatsApp PR 5: whatsappSemResposta e whatsappSemOs; PC-2: pedidosConferir; D1: impedimentosAbertos e visitasNaoConcluidas; PJ4.2: materiaisConferir; PMOC PR C: laudosVencendo e laudosVencidos; PMOC: ocorrenciasNovas
   });
   it("cada item do painel que está no número tem o seu aviso (OS atrasadas = atendimentosAtraso); as contas do dia não", () => {
     const m = Object.fromEntries((Object.keys(PENDENCIAS) as IdPendencia[]).map((id) => [id, avisoDoItem(id)]));
