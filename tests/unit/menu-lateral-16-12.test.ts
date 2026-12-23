@@ -27,7 +27,7 @@ describe("menu lateral de 16/12: Operacional", () => {
       [null, ["Início"]],
       [null, ["Pendências"]],
       [null, ["Atendimento"]],
-      // Comparação com o Field (23/12): Clientes com Localizações; Atividades do dia; Histórico de viagens; Relatórios com página
+      // Comparação com o Field (23/12): Clientes com Localizações; Atividades do dia; Histórico de viagens
       ["Clientes", ["Clientes e fornecedores", "Localizações"]],
       ["Operações", ["Ordens de serviço", "Atividades", "Atividades do dia", "Agenda", "Linha do tempo", "Mapa", "Obras"]],
       ["Equipamentos", ["Equipamentos", "PMOC", "ARTs", "QR Codes"]],
@@ -36,7 +36,7 @@ describe("menu lateral de 16/12: Operacional", () => {
       ["Equipes", ["Colaboradores", "Admissões", "Documentação da equipe", "Desempenho"]],
       ["Frota", ["Veículos", "Histórico de viagens"]],
       // OP M2 (18/12): Conferir materiais saiu; a conferência é feita dentro da OS
-      [null, ["Relatórios"]],
+      ["Relatórios", ["Cumprimento de prazos"]],
     ]);
   });
 
