@@ -174,4 +174,49 @@ describe.skipIf(!URL_PG)("acessos por local: papel, locais e limite pelo escrit�
     expect(rui).toMatchObject({ papelPortal: "LOCAL", locaisPortal: [{ unidadeId: "uS", padrao: true }], temAcesso: true });
     expect(rui.senha).toBeUndefined();
   });
+
+  it("caçada P4-2: reativar o contato só devolve o acesso ao portal se couber (Administrador único, limite e e-mail)", async () => {
+    await prisma.cliente.createMany({ data: [
+      { id: "cP1", empresaId: "e1", nome: "Cliente P4 adm", cpfCnpj: "11222333000424", portalAtivo: true },
+      { id: "cP2", empresaId: "e1", nome: "Cliente P4 limite", cpfCnpj: "11222333000505", portalAtivo: true, portalLimiteAcessos: 1 },
+      { id: "cP3", empresaId: "e1", nome: "Cliente P4 livre", cpfCnpj: "11222333000696", portalAtivo: true },
+    ] });
+    await prisma.contatoCliente.createMany({ data: [
+      // cP1: Ana era a Administradora, foi inativada, e Bruno virou o Administrador
+      { id: "ctAna", empresaId: "e1", clienteId: "cP1", nome: "Ana P4", email: "ana.p4@x.test", senha: "$2a$04$hash", papelPortal: "ADMINISTRADOR", ativo: false },
+      { id: "ctBruno", empresaId: "e1", clienteId: "cP1", nome: "Bruno P4", email: "bruno.p4@x.test", senha: "$2a$04$hash", papelPortal: "ADMINISTRADOR" },
+      // cP2: limite 1, ocupado por Dora; Caio foi inativado com acesso
+      { id: "ctCaio", empresaId: "e1", clienteId: "cP2", nome: "Caio P4", email: "caio.p4@x.test", senha: "$2a$04$hash", ativo: false },
+      { id: "ctDora", empresaId: "e1", clienteId: "cP2", nome: "Dora P4", email: "dora.p4@x.test", senha: "$2a$04$hash" },
+      // cP3: Edu inativado com acesso, sem nada no caminho; Fábio inativado e o e-mail dele virou o acesso de outro contato
+      { id: "ctEdu", empresaId: "e1", clienteId: "cP3", nome: "Edu P4", email: "edu.p4@x.test", senha: "$2a$04$hash", ativo: false },
+      { id: "ctFabio", empresaId: "e1", clienteId: "cP3", nome: "Fábio P4", email: "fabio.p4@x.test", senha: "$2a$04$hash", ativo: false },
+      { id: "ctFabio2", empresaId: "e1", clienteId: "c2", nome: "Fábio na loja", email: "FABIO.P4@x.test", senha: "$2a$04$hash" },
+    ] });
+    const { PATCH } = await import("@/app/api/clientes/[id]/contatos/[contatoId]/route");
+    const reativar = async (clienteId: string, contatoId: string) => {
+      const res = await PATCH(new NextRequest("http://localhost/x", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ativo: true }) }),
+        { params: Promise.resolve({ id: clienteId, contatoId }) });
+      return { status: res.status, json: await res.json() };
+    };
+    const situacao = (id: string) => prisma.contatoCliente.findUnique({ where: { id }, select: { ativo: true, senha: true } });
+
+    const ana = await reativar("cP1", "ctAna");
+    expect(ana.status).toBe(200);
+    expect(ana.json.aviso).toContain("Bruno P4 é o Administrador deste cliente");
+    expect(await situacao("ctAna")).toEqual({ ativo: true, senha: null });
+
+    const caio = await reativar("cP2", "ctCaio");
+    expect(caio.json.aviso).toContain("o limite de acessos do cliente está cheio");
+    expect(await situacao("ctCaio")).toEqual({ ativo: true, senha: null });
+
+    const fabio = await reativar("cP3", "ctFabio");
+    expect(fabio.json.aviso).toContain("o e-mail dele já é o acesso de outro contato");
+    expect(await situacao("ctFabio")).toEqual({ ativo: true, senha: null });
+
+    // sem nada no caminho, o acesso volta como estava
+    const edu = await reativar("cP3", "ctEdu");
+    expect(edu.json.aviso).toBeUndefined();
+    expect(await situacao("ctEdu")).toEqual({ ativo: true, senha: "$2a$04$hash" });
+  });
 });

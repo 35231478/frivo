@@ -68,12 +68,13 @@ export async function POST(req: NextRequest) {
   let unidadeId = d.unidadeId || (meusLocais && !d.equipamentoId ? sessao.user.localPadrao ?? null : null);
   if (meusLocais && !unidadeId && !d.equipamentoId) return erroNoCampo("unidadeId", "Escolha o local.");
   if (unidadeId) {
-    const u = await prisma.unidade.findFirst({ where: { id: unidadeId, clienteId, empresaId }, select: { id: true } });
+    // Caçada do portal P4-4: só local ativo (a tela já lista só os ativos; o local padrão do Usuário de local pode ter sido inativado)
+    const u = await prisma.unidade.findFirst({ where: { id: unidadeId, clienteId, empresaId, ativo: true }, select: { id: true } });
     if (!u || (meusLocais && !meusLocais.includes(u.id))) return erroNoCampo("unidadeId", "Local inválido.");
   }
   if (d.equipamentoId) {
     const e = await prisma.equipamento.findFirst({
-      where: { id: d.equipamentoId, empresaId, ativo: true, unidade: { clienteId, ...(meusLocais ? { id: { in: meusLocais } } : {}) } }, select: { id: true, unidadeId: true },
+      where: { id: d.equipamentoId, empresaId, ativo: true, unidade: { clienteId, ativo: true, ...(meusLocais ? { id: { in: meusLocais } } : {}) } }, select: { id: true, unidadeId: true },
     });
     if (!e) return erroNoCampo("equipamentoId", "Equipamento inválido.");
     // PC-01/PC-02: o local do chamado é o do equipamento. Escolheu só o equipamento, o local vem dele; local e

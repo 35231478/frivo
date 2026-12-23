@@ -7,6 +7,7 @@ import { erroValidacaoPublica } from "@/lib/publico/erro-validacao";
 import { corpoJaRespondido } from "@/lib/publico/ja-respondido";
 import { agendarPush, notificarFaturaAprovada } from "@/lib/push/eventos";
 import { medicaoVencidaNoLink, respostaLinkVencido } from "@/lib/publico/validade-server";
+import { recusaPeloPortal } from "@/lib/portal/aprovar-pelo-portal-server";
 
 const JA_APROVADA = "Esta fatura já foi aprovada.";
 
@@ -20,6 +21,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     include: { cliente: true },
   });
   if (!medicao) return NextResponse.json({ erro: "Medição não encontrada" }, { status: 404 });
+  // Caçada do portal P4-1: aberto pelo portal, vale a permissão "Aprovar faturas" do contato
+  const semPermissao = await recusaPeloPortal(medicao.empresaId, medicao.clienteId);
+  if (semPermissao) return semPermissao;
   if (await medicaoVencidaNoLink(medicao)) return respostaLinkVencido();
   if (medicao.status !== "AGUARDANDO_APROVACAO") {
     // A resposta do primeiro envio pode ter se perdido na internet do cliente: a tela recarrega e mostra a aprovação

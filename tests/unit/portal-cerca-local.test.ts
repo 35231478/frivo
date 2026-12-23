@@ -45,6 +45,7 @@ const CERCA: Record<string, { usa: string[]; por: string }> = {
   "app/(portal)/portal/login/page.tsx": { usa: [], por: "entrada, sem dados do cliente" },
   "app/(portal)/portal/page.tsx": { usa: [], por: "só redireciona" },
   "app/(portal)/portal/trocar-senha/page.tsx": { usa: [], por: "a senha do próprio contato" },
+  "app/(portal)/portal/indisponivel/page.tsx": { usa: [], por: "o aviso do portal desligado, sem dados do cliente (caçada P4-3)" },
   "app/(portal)/portal/(protegido)/pessoas/page.tsx": { usa: ["podeGerirPessoas(sessao.user)", "pessoasDoCliente(sessao.user)"], por: "só o Administrador do cliente, com a autogestão ligada" },
   // ── APIs e arquivos ──
   "app/api/portal/chamados/route.ts": { usa: ["locaisDoContato(sessao.user)", "escopoDasOs(sessao.user)", "sessao.user.localPadrao"], por: "abre só nos locais do contato" },
