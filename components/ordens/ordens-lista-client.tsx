@@ -137,9 +137,8 @@ const PARAMS_RAPIDOS_OS = ["pedido", "material", "conferencia", "faturar", "orca
 
 /** Princípio 7: o que a lista mostra fica no ⓘ do título, não num parágrafo acima da tabela. É o único lugar
  * com essa explicação (17/12, OP M8: a gaveta Filtros e o ⓘ do período a repetiam). */
-const AJUDA = "Abre com as OS criadas nos últimos 3 meses, da mais nova para a mais antiga. Os outros períodos olham a data agendada, de execução ou prevista. A busca e as filas olham todas. Canceladas ficam fora até o filtro de status pedir.";
+const AJUDA = "Abre com as OS criadas nos últimos 3 meses, da mais nova para a mais antiga. Os outros períodos olham a data agendada ou de execução e a prevista; sem data, só em “Sem agendamento”. A busca e as filas olham todas. Canceladas ficam fora até o filtro de status pedir.";
 /** Com um período escolhido, o aviso no alto da gaveta Filtros, como no Field: a OS sem data não entra em período nenhum */
-const AVISO_PERIODO = "Com um período escolhido, a OS sem data aparece só em “Sem agendamento”.";
 
 
 /** A situação do prazo que merece destaque na lista: só o que pede ação (o resto não ganha selo) */
@@ -441,7 +440,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
             sugerir={sugerir} onEscolher={(s) => s.href && router.push(s.href)} carregando={pendente}
           />
         }
-        filtros={<GavetaFiltros tela="ordens" filtros={filtrosOs} aviso={periodo.tipo !== "todos" && periodo.tipo !== "criadas" && !semAgenda ? AVISO_PERIODO : undefined} navegar={(m) => setParams(m)} paramsExtras={["busca", ...PARAMS_RAPIDOS_OS, "agenda"]} rotulo="Filtros" />}
+        filtros={<GavetaFiltros tela="ordens" filtros={filtrosOs} navegar={(m) => setParams(m)} paramsExtras={["busca", ...PARAMS_RAPIDOS_OS, "agenda"]} rotulo="Filtros" />}
         maisAcoes={<MaisAcoes acoes={maisAcoes} />}
         novo={pode("ordens", "criar") ? <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-nova-os": "" }} /> : null}
       />
