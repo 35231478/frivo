@@ -45,7 +45,6 @@
    "lib/desempenho/fechamento-server.ts": 1,
    "lib/financeiro/parcelas-server.ts": 1,
    "lib/financeiro/renegociacao-server.ts": 2,
-   "lib/importacao/despesas-server.ts": 1,
    "lib/importacao/fotos-equipamentos-server.ts": 1,
    "lib/importacao/receitas-server.ts": 1,
    "lib/importacao/servidor.ts": 2,

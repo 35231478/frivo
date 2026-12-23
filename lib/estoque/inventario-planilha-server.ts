@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { custosMedios } from "@/lib/estoque/custo";
 import { controlaEstoqueVeiculo, saldosDoVeiculo } from "@/lib/estoque/veiculo";
 import { arred } from "@/lib/estoque/regras";
+import { textoComErros } from "@/lib/importacao/erro-linha";
 import type { Tabela } from "@/lib/folha/planilha";
 import { ErroContagem, podeAprovarContagem, saldoEm, type AtorContagem } from "@/lib/estoque/contagem-server";
 import { lerInventario, type LeituraInventario, type ProdutoDoInventario } from "@/lib/estoque/inventario-planilha";
@@ -50,13 +51,15 @@ export async function previaInventario(ator: AtorContagem, e: EscopoInventario, 
 
 /**
  * Cria a contagem a partir da planilha: todos os produtos do inventário entram; os que vieram com quantidade ficam
- * contados (com o saldo do sistema e o custo médio de agora); o resto fica "não contado". As linhas com erro não
- * entram (a prévia mostrou quais). Sem nenhuma linha válida: 400.
+ * contados (com o saldo do sistema e o custo médio de agora); o resto fica "não contado". Com uma linha
+ * em erro, nada é criado (a prévia mostrou quais). Sem nenhuma linha válida: 400.
  */
 export async function criarInventarioPorPlanilha(ator: AtorContagem, e: EscopoInventario & { observacao?: string | null }, tabela: Tabela, agora = new Date()) {
   const { produtos } = await produtosDoInventario(ator, e);
   if (!produtos.length) throw new ErroContagem("Nenhum produto ativo que controla estoque neste inventário.", 400);
   const leitura = lerInventario(tabela, produtos);
+  // Tudo ou nada, como as outras planilhas
+  if (leitura.erros.length) throw new ErroContagem(textoComErros(leitura.erros.length), 400);
   if (!leitura.contadas.length) throw new ErroContagem("Nenhuma linha com quantidade válida: preencha a coluna quantidade_contada e envie de novo.", 400);
   const esc = await conferirEscopo(ator.empresaId, e);
   const { empresaId } = ator;

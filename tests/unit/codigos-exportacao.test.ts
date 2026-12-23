@@ -129,9 +129,9 @@ describe("motor: chave que precisa existir, conflito e mensagens", () => {
   });
   it("repetida na planilha e sem permissão de editar: a mensagem diz QUAL chave", () => {
     const a = analisar(tab(linhaP({ codigo: "1", nome: "A" }), linhaP({ codigo: "1", nome: "B" })), IMPORTACOES.produtos, ctx({ "cod:1": ID_P }));
-    expect(a.linhas[1].erros).toEqual(["Repete a linha 2 (mesmo código)."]);
+    expect(a.linhas[1].erros).toEqual(["Repete a linha 2 (mesmo código). Apague uma das duas ou corrija a chave."]);
     const b = analisar(tab(linhaP({ codigo: "1", nome: "A" })), IMPORTACOES.produtos, ctx({ "cod:1": ID_P }, {}, false));
-    expect(b.linhas[0].erros).toEqual(["Já existe produto com este código e o perfil não tem permissão para editar: a atualização não é possível. Peça a permissão ou importe só os novos."]);
+    expect(b.linhas[0].erros).toEqual(["Já existe produto com este código e falta a permissão de editar. Retire a linha da planilha."]);
     expect(tipoChave("doc:1")).toBe("CNPJ/CPF");
     expect(tipoChave("nome:x")).toBe("nome");
     expect(tipoChave("zz:1")).toBe("identificador");
