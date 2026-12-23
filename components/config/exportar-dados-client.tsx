@@ -91,8 +91,8 @@ export function ExportarDadosClient({ inicial, usuarioId, confirmarCom }: { inic
             <DatabaseBackup className="w-5 h-5" aria-hidden />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-ink">Todos os dados da empresa</p>
-            <p className="text-xs text-ink-muted mt-0.5">Clientes, equipamentos, OS com fotos, contratos e financeiro. Gerado em segundo plano.</p>
+            <p className="text-sm font-semibold text-ink">Cadastros, operação e financeiro</p>
+            <p className="text-xs text-ink-muted mt-0.5">Planilhas de clientes, equipamentos, OS, contratos e contas, sem salários nem documentos pessoais.</p>
           </div>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" role="radiogroup" aria-label="O que exportar">
