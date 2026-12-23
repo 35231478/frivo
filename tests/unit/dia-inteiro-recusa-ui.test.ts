@@ -113,3 +113,20 @@ describe("iPhone que não abre a câmera ao vivo", () => {
     expect($("button")!.getAttribute("aria-label")).toBe("Câmera: fotos antes");
   });
 });
+
+describe("largar uma OS para atender outra", () => {
+  it("o motivo Outro já vem com a OS que vai começar; o que foi escrito fica; motivo pronto não leva o texto", async () => {
+    const { ModalPausar } = await import("@/components/tecnico/pausa");
+    const gravadas: any[] = [];
+    const abrir = () => montar(createElement(ModalPausar, { r: {}, x: { atividade: { id: "a1" } }, registrar: async (o: any[]) => { gravadas.push(...o); }, onFechar: () => {}, textoSugerido: "Atender a OS-0012" } as any));
+    const campo = () => $("[data-observacao-pausar]") as HTMLTextAreaElement;
+    await abrir();
+    await clicar('[data-motivo-pausa="Outro"]');
+    expect(campo().value).toBe("Atender a OS-0012");
+    await clicar('[data-motivo-pausa="Cliente ausente"]');
+    expect(campo().value).toBe("");
+    await clicar('[data-motivo-pausa="Outro"]');
+    await clicar("[data-confirmar-pausa]");
+    expect(gravadas[0].dados).toMatchObject({ motivo: "Outro", observacao: "Atender a OS-0012" });
+  });
+});

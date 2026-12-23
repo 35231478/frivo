@@ -185,7 +185,7 @@ as(9.5, "Ivo", 26, "começa a corretiva", async () => { await chegarEm("Ivo", 26
 as(11, "escritório", 27, "abre a emergência para o Ivo", abrirEmergencia);
 as(11.25, "Ivo", 27, "larga a 26, atende a emergência", async () => {
   await cel.Ivo.page.reload(); await cel.Ivo.esperar(2500); await cel.Ivo.print("emergencia");
-  await irPara("Ivo", 27); await P.irAoDia(cel.Ivo); await P.chegar(cel.Ivo, OS.get(27), { pausarOutra: "Outro", texto: "Emergência em outro cliente" }); reg(26).pausas.push("Outro");
+  await irPara("Ivo", 27); await P.irAoDia(cel.Ivo); await P.chegar(cel.Ivo, OS.get(27), { pausarOutra: "Outro" }); reg(26).pausas.push("Outro");
   await lote("Ivo", 27, 1, 1); await fechar("Ivo", 27, { usado: 1 });
 });
 as(12, "Ivo", 26, "volta, lança a despesa com cupom e conclui", async () => {

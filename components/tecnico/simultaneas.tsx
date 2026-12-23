@@ -7,6 +7,7 @@
  * "Pausar e iniciar" abre a pausa de sempre (pede o motivo) para a OUTRA OS; pausada, o toque segue. O servidor confere
  * de novo ao sincronizar (lib/execucao/simultaneas-server).
  */
+import { rotuloDaOs } from "@/lib/os/rotulo";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { useTecnico } from "@/components/tecnico/contexto";
@@ -17,7 +18,7 @@ import { localNoAparelho, ocupadasNoAparelho, type RetratoGuardado } from "@/lib
 import type { MotorSync } from "@/lib/tecnico/offline/motor";
 import type { CartaoTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
-interface PedidoPausa { atividadeId: string; motivos: Pick<RetratoAtividade, "motivosPausa">; resolver: (pausou: boolean) => void }
+interface PedidoPausa { atividadeId: string; /** O número da OS que vai começar */ para?: string | null; motivos: Pick<RetratoAtividade, "motivosPausa">; resolver: (pausou: boolean) => void }
 
 /** O host da pausa (um só, ao lado dos avisos do app): quem pede espera a resposta */
 let pedirPausa: ((p: Omit<PedidoPausa, "resolver">) => Promise<boolean>) | null = null;
@@ -58,7 +59,7 @@ export async function liberarParaIniciar(motor: MotorSync, modo: ModoSimultaneas
   const ok = await confirmar({ titulo: "Outra OS em andamento", mensagem: textoConflito(conflito), confirmarTexto: "Pausar e iniciar", cancelarTexto: "Voltar" });
   if (!ok || !pedirPausa) return false;
   const motivos = guardados.get(conflito.atividadeId)?.retrato ?? guardados.get(atividadeId)?.retrato ?? {};
-  return pedirPausa({ atividadeId: conflito.atividadeId, motivos });
+  return pedirPausa({ atividadeId: conflito.atividadeId, motivos, para: alvo?.osNumero ?? null });
 }
 
 /**
@@ -93,6 +94,7 @@ export function HostSimultaneas() {
   };
   return (
     <ModalPausar r={pedido.motivos} x={{ atividade: { id: pedido.atividadeId } }} registrar={registrar}
+      textoSugerido={pedido.para ? `Atender a ${rotuloDaOs(pedido.para)}` : undefined}
       aoPausar={() => { pausou.current = true; }}
       onFechar={() => { pedido.resolver(pausou.current); pausou.current = false; setPedido(null); }} />
   );

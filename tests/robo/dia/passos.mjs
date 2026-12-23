@@ -57,12 +57,12 @@ export async function fotografar(cel, alvo, { quantas = 1, semFechar = false } =
 export async function abrirOs(cel, os) {
   const { page } = cel;
   await irAoDia(cel);
-  await ate(async () => (await cel.texto()).includes(os.numero), 10_000);
+  await ate(async () => (await page.locator(`[data-cartao="${os.a2 ?? os.a}"]`).count()) > 0, 10_000);
   if (new URL(page.url()).searchParams.get("a") === os.a) return;
-  const cartao = page.locator(`[data-cartao]:has-text("${os.numero}"), [data-proxima-parada]:has-text("${os.numero}")`).first();
-  const continuar = cartao.getByRole("button", { name: /^Continuar/ });
-  if (await visivel(continuar)) await tocar(cel, continuar, 1000);
-  else await tocar(cel, (await cartao.count()) ? cartao.locator("[data-corpo-cartao], a, button").first() : page.getByText(os.numero).last(), 1000);
+  const cartao = page.locator(`[data-cartao="${os.a2 ?? os.a}"]`).first();
+  const continuar = cartao.getByRole("button", { name: /^(Continuar|Retomar)/ });
+  if (await visivel(continuar)) await tocar(cel, continuar, 1200);
+  else await tocar(cel, cartao.locator("[data-corpo-cartao], a, button").first(), 1000);
   await ate(async () => /ver=os/.test(page.url()), 6000);
 }
 /** "Cheguei": pela pergunta do local ou pelo cartão da próxima; a OS já aberta por um colega só se continua. */
@@ -72,7 +72,7 @@ export async function chegar(cel, os, { pausarOutra = null, texto = "" } = {}) {
   if (!(await ate(async () => (await cel.texto()).includes(os.numero), 10_000))) throw new Error(`${os.numero} não está no Meu dia`);
   const pergunta = page.getByRole("dialog").filter({ hasText: "Chegou em" }).getByRole("button", { name: "Cheguei" });
   await ate(async () => visivel(pergunta), 1200);
-  const destaque = page.locator(`[data-cartao]:has-text("${os.numero}"), section:has-text("${os.numero}")`).locator("[data-cheguei]:visible");
+  const destaque = page.locator(`[data-cartao="${os.a2 ?? os.a}"]`).locator("[data-cheguei]:visible");
   if (await visivel(pergunta)) await tocar(cel, pergunta, 900);
   else if (await visivel(destaque)) await tocar(cel, destaque, 900);
   else {
@@ -80,12 +80,14 @@ export async function chegar(cel, os, { pausarOutra = null, texto = "" } = {}) {
     const c = page.locator("[data-cheguei]:visible").or(botao(cel, /^Cheguei/));
     if (await visivel(c)) await tocar(cel, c, 900);
   }
-  const longe = botao(cel, "Registrar chegada");
-  if (await visivel(longe)) await tocar(cel, longe, 900);
-  // OS ao mesmo tempo: pausa a outra, com o motivo
-  if (pausarOutra) {
-    const p = botao(cel, /^Pausar/);
-    if (await visivel(p)) { await tocar(cel, p.last(), 700); await escolherMotivo(cel, pausarOutra, texto); }
+  // as perguntas que o app pode fazer, na ordem em que aparecem: longe do endereço e outra OS em andamento
+  for (let i = 0; i < 4; i++) {
+    const longe = botao(cel, "Registrar chegada"), outra = botao(cel, "Pausar e iniciar");
+    if (await visivel(longe)) await tocar(cel, longe, 900);
+    else if (await visivel(outra)) {
+      if (!pausarOutra) throw new Error("o app pediu para pausar outra OS em andamento");
+      await tocar(cel, outra, 700); await escolherMotivo(cel, pausarOutra, texto);
+    } else break;
   }
   await ate(async () => /ver=os/.test(page.url()), 6000);
   const a = new URL(page.url()).searchParams.get("a");
@@ -220,7 +222,7 @@ export async function recusarAssinatura(cel, motivo) {
   await tocar(cel, folha(cel).locator("textarea"), 50); await cel.page.keyboard.type(motivo);
   await tocar(cel, "[data-confirmar-recusa]", 1200);
 }
-export async function retomar(cel) { await tocar(cel, botao(cel, "Retomar"), 1000); }
+export async function retomar(cel) { const b = botao(cel, "Retomar"); if (await visivel(b)) await tocar(cel, b, 1000); }
 export async function encerrarSemConcluir(cel, recado = "") {
   await tocar(cel, "[data-encerrar-nao-concluida]", 700);
   if (recado) { await tocar(cel, folha(cel).locator("textarea"), 50); await cel.page.keyboard.type(recado); }
