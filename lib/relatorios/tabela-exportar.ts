@@ -6,6 +6,7 @@
  */
 import { PDFDocument } from "pdf-lib";
 import { C, type Desenho } from "@/lib/pdf/desenho";
+import { comUltimaFolhaCheia } from "@/lib/pdf/folhas";
 import { documentoPadrao, timbre, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { empresaDoTimbre } from "@/lib/pdf/timbre-server";
 import { respostaArquivo } from "@/lib/pdf/resposta";
@@ -56,57 +57,59 @@ export interface ModeloTabelaPdf { relatorio: RelatorioTabela; empresa: EmpresaD
 
 export async function desenharTabela(m: ModeloTabelaPdf): Promise<{ pdf: Uint8Array; folhas: number }> {
   const r = m.relatorio;
-  const pdf = await PDFDocument.create();
-  pdf.setTitle(r.titulo);
-  pdf.setCreator("Frivo");
-  const doc = await documentoPadrao(pdf, m.empresa, r.titulo, m.geradoEm), { d } = doc;
-  d.novaPagina(true);
-  timbre(doc, r.titulo);
-  filtrosDoRelatorio(d, r.filtros);
+  return comUltimaFolhaCheia(async (ajustes) => {
+    const pdf = await PDFDocument.create();
+    pdf.setTitle(r.titulo);
+    pdf.setCreator("Frivo");
+    const doc = await documentoPadrao(pdf, m.empresa, r.titulo, m.geradoEm, ajustes), { d } = doc;
+    d.novaPagina(true);
+    timbre(doc, r.titulo);
+    filtrosDoRelatorio(d, r.filtros);
 
-  const semLinhas = (s: SecaoTabela) => {
-    if (s.titulo !== r.titulo) d.titulo(s.titulo, 14);
-    d.paragrafo(s.vazio ?? "Nada neste período.", { tamanho: 9, cor: C.apoio, depois: 12 });
-  };
-  r.secoes.forEach((s, n) => {
-    // A seção sem linha saiu junto da tabela de antes: não abre uma folha só para o aviso
-    if (!s.linhas.length) { if (!r.secoes[n - 1]?.linhas.length) semLinhas(s); return; }
-    const seguinte = r.secoes[n + 1]?.linhas.length === 0 ? r.secoes[n + 1] : null;
-    const larguras = largurasPdf(s.colunas);
-    const ehTexto = (c: number) => !s.colunas[c].tipo || s.colunas[c].tipo === "texto";
-    const blocos = blocosPorLargura(larguras, d.util, s.larguraPrimeiraPdf ?? LARG_TEXTO_MIN);
-    blocos.forEach((bloco, b) => {
-      // A seção com o nome do relatório já tem o título do documento
-      const titulo = blocos.length > 1 ? `${s.titulo} (colunas ${b + 1} de ${blocos.length})` : s.titulo;
-      if (titulo !== r.titulo) d.titulo(titulo);
-      const largTexto = d.util - bloco.reduce((t, c) => t + larguras[c - 1], 0), indices = [0, ...bloco];
-      d.tabela(
-        indices.map((c) => ({ titulo: s.colunas[c]?.titulo ?? "", largura: c ? larguras[c - 1] : largTexto, direita: c > 0 && !ehTexto(c) })),
-        s.linhas.map((l) => indices.map((c) => (c ? textoDaCelula(l.celulas[c], s.colunas[c].tipo) : textoDaCelula(l.celulas[0])))),
-        {
-          folga: 5,
-          ...(seguinte && b === blocos.length - 1 ? { fecho: { altura: 60, desenhar: () => { d.y += 10; semLinhas(seguinte); } } } : {}),
-          estilo: (i) => {
-            const l = s.linhas[i];
-            return {
-              recuo: (l.nivel ?? 0) * RECUO_NIVEL, negrito: l.estilo === "secao" || l.estilo === "total",
-              fundo: l.estilo === "secao" ? C.acentoClaro : l.estilo === "total" ? C.fundo : undefined,
-              tinta: (i2) => {
-                const c = indices[i2], v = l.celulas[c], tipo = s.colunas[c]?.tipo;
-                return c && typeof v === "number" && v < 0 && (tipo === "valor" || tipo === "percentual") ? C.atrasado : undefined;
-              },
-            };
+    const semLinhas = (s: SecaoTabela) => {
+      if (s.titulo !== r.titulo) d.titulo(s.titulo, 14);
+      d.paragrafo(s.vazio ?? "Nada neste período.", { tamanho: 9, cor: C.apoio, depois: 12 });
+    };
+    r.secoes.forEach((s, n) => {
+      // A seção sem linha saiu junto da tabela de antes: não abre uma folha só para o aviso
+      if (!s.linhas.length) { if (!r.secoes[n - 1]?.linhas.length) semLinhas(s); return; }
+      const seguinte = r.secoes[n + 1]?.linhas.length === 0 ? r.secoes[n + 1] : null;
+      const larguras = largurasPdf(s.colunas);
+      const ehTexto = (c: number) => !s.colunas[c].tipo || s.colunas[c].tipo === "texto";
+      const blocos = blocosPorLargura(larguras, d.util, s.larguraPrimeiraPdf ?? LARG_TEXTO_MIN);
+      blocos.forEach((bloco, b) => {
+        // A seção com o nome do relatório já tem o título do documento
+        const titulo = blocos.length > 1 ? `${s.titulo} (colunas ${b + 1} de ${blocos.length})` : s.titulo;
+        if (titulo !== r.titulo) d.titulo(titulo);
+        const largTexto = d.util - bloco.reduce((t, c) => t + larguras[c - 1], 0), indices = [0, ...bloco];
+        d.tabela(
+          indices.map((c) => ({ titulo: s.colunas[c]?.titulo ?? "", largura: c ? larguras[c - 1] : largTexto, direita: c > 0 && !ehTexto(c) })),
+          s.linhas.map((l) => indices.map((c) => (c ? textoDaCelula(l.celulas[c], s.colunas[c].tipo) : textoDaCelula(l.celulas[0])))),
+          {
+            folga: 5,
+            ...(seguinte && b === blocos.length - 1 ? { fecho: { altura: 60, desenhar: () => { d.espaco(10); semLinhas(seguinte); } } } : {}),
+            estilo: (i) => {
+              const l = s.linhas[i];
+              return {
+                recuo: (l.nivel ?? 0) * RECUO_NIVEL, negrito: l.estilo === "secao" || l.estilo === "total",
+                fundo: l.estilo === "secao" ? C.acentoClaro : l.estilo === "total" ? C.fundo : undefined,
+                tinta: (i2) => {
+                  const c = indices[i2], v = l.celulas[c], tipo = s.colunas[c]?.tipo;
+                  return c && typeof v === "number" && v < 0 && (tipo === "valor" || tipo === "percentual") ? C.atrasado : undefined;
+                },
+              };
+            },
+            // O título do grupo com a primeira linha dele, e o total com a última
+            junto: (i) => s.linhas[i].estilo === "secao" || s.linhas[i + 1]?.estilo === "total",
           },
-          // O título do grupo com a primeira linha dele, e o total com a última
-          junto: (i) => s.linhas[i].estilo === "secao" || s.linhas[i + 1]?.estilo === "total",
-        },
-      );
-      d.y += 6;
+        );
+        d.espaco(6);
+      });
     });
-  });
 
-  d.rodapes(d.paginas.length);
-  return { pdf: await pdf.save(), folhas: d.paginas.length };
+    d.rodapes(d.paginas.length);
+    return { d, salvar: async () => ({ pdf: await pdf.save(), folhas: d.paginas.length }) };
+  });
 }
 
 /** Os filtros do relatório, embaixo do título: o que está na tabela e o que ficou de fora */
@@ -114,7 +117,7 @@ export function filtrosDoRelatorio(d: Desenho, filtros: readonly string[]) {
   if (!filtros.length) return;
   // Cada filtro inteiro na linha; o comprido demais quebra como texto
   d.linhasDePartes(filtros.join(" · "), d.util, 8.25).forEach((l) => d.paragrafo(l, { tamanho: 8.25, cor: C.apoio }));
-  d.y += 8;
+  d.espaco(8);
 }
 
 /** A planilha: uma aba por seção e a aba Filtros no fim */

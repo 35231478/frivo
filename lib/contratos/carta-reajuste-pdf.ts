@@ -5,6 +5,7 @@
  */
 import { PDFDocument } from "pdf-lib";
 import { C, MARGEM } from "@/lib/pdf/desenho";
+import { comUltimaFolhaCheia } from "@/lib/pdf/folhas";
 import { documentoPadrao, nomeECnpj, semCifrao, timbre, type DocumentoPadrao, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { textoCompetencia, textoPercentual, type Competencia } from "@/lib/contratos/reajuste";
 import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
@@ -32,7 +33,7 @@ function carta(doc: DocumentoPadrao, c: CartaReajuste, agora: Date) {
     { rotulo: "Cliente", valor: c.cliente }, { rotulo: c.documento ? rotuloDocumento(c.documento) : "CPF ou CNPJ", valor: c.documento ? formatarCpfCnpj(c.documento) : "Não informado" },
     { rotulo: "Início do contrato", valor: formatarData(c.inicioContrato) }, { rotulo: "Endereço", valor: c.endereco || "Não informado" },
   ]);
-  d.y += 6;
+  d.espaco(6);
   const cobranca = passoCobranca(c.periodicidade) > 1 ? "de cada cobrança" : "mensal";
   d.paragrafo("Prezado cliente,", { tamanho: 9.5, depois: 6 });
   d.paragrafo(
@@ -46,7 +47,7 @@ function carta(doc: DocumentoPadrao, c: CartaReajuste, agora: Date) {
       c.itens.map((i) => [i.descricao, semCifrao(formatarMoeda(i.de)), semCifrao(formatarMoeda(i.para))]),
       { fecho: d.totais({ linhas: [["Valor atual", formatarMoeda(c.valorAtual)]], total: ["Valor novo", formatarMoeda(c.valorNovo)] }) },
     );
-    d.y += 4;
+    d.espaco(4);
   }
   // A despedida inteira na mesma folha: o nome da empresa não fica sozinho na seguinte
   d.manterJunto(96);
@@ -68,14 +69,16 @@ function carta(doc: DocumentoPadrao, c: CartaReajuste, agora: Date) {
     d.reta(x, linha, x + col, linha, C.texto, 0.75);
     d.escrever(t, x, linha + 5, { tamanho: 8.25, cor: C.apoio });
   });
-  d.y += altura + 12;
+  d.y += altura; d.espaco(12);
 }
 
 export async function cartasDeReajustePdf(empresa: EmpresaDaCarta, cartas: readonly CartaReajuste[], agora = new Date()): Promise<Uint8Array> {
-  const pdf = await PDFDocument.create();
-  pdf.setTitle(cartas.length === 1 ? `Reajuste do contrato ${cartas[0].numero}` : "Reajuste de contratos");
-  const doc = await documentoPadrao(pdf, empresa, "Reajuste do contrato", formatarDataHora(agora));
-  for (const c of cartas) carta(doc, c, agora);
-  doc.d.rodapes(doc.d.paginas.length);
-  return pdf.save();
+  return comUltimaFolhaCheia(async (ajustes) => {
+    const pdf = await PDFDocument.create();
+    pdf.setTitle(cartas.length === 1 ? `Reajuste do contrato ${cartas[0].numero}` : "Reajuste de contratos");
+    const doc = await documentoPadrao(pdf, empresa, "Reajuste do contrato", formatarDataHora(agora), ajustes);
+    for (const c of cartas) carta(doc, c, agora);
+    doc.d.rodapes(doc.d.paginas.length);
+    return { d: doc.d, salvar: () => pdf.save() };
+  });
 }

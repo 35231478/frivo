@@ -11,6 +11,7 @@
  */
 import { PDFDocument } from "pdf-lib";
 import { C, type Desenho } from "@/lib/pdf/desenho";
+import { comUltimaFolhaCheia } from "@/lib/pdf/folhas";
 import { documentoPadrao, timbre, type DocumentoPadrao, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { rotuloDocumento } from "@/lib/documento";
 import type { ArquivoGerado } from "@/lib/pdf/resposta";
@@ -58,7 +59,7 @@ function capa(doc: DocumentoPadrao, dados: DadosCumprimentoPdf) {
 
 /** O número que resume tudo, com o que entrou e o que ficou de fora ao lado (não escondido no rodapé) */
 function destaque(d: Desenho, c: Contagem) {
-  d.y += 4;
+  d.espaco(4);
   d.resumo([
     ["Cumprimento no período", textoPercentual(c)], ["Prazos medidos", textoMedidos(c)],
     ["Fora do prazo", `${c.descumpridos} ${c.descumpridos === 1 ? "descumprido" : "descumpridos"}`],
@@ -146,18 +147,20 @@ function legenda(d: Desenho, resumo: ResumoCumprimento) {
 
 /** O relatório de cumprimento de prazos em PDF. */
 export async function gerarCumprimentoPdf(dados: DadosCumprimentoPdf): Promise<ArquivoGerado> {
-  const pdf = await PDFDocument.create();
-  pdf.setTitle(`Cumprimento de prazos — ${dados.cliente?.nome ?? (dados.empresa.nomeFantasia?.trim() || dados.empresa.nome)}`);
-  pdf.setProducer("Frivo");
-  const doc = await documentoPadrao(pdf, dados.empresa, "Cumprimento de prazos", dados.geradoEm), { d } = doc;
+  return comUltimaFolhaCheia(async (ajustes) => {
+    const pdf = await PDFDocument.create();
+    pdf.setTitle(`Cumprimento de prazos — ${dados.cliente?.nome ?? (dados.empresa.nomeFantasia?.trim() || dados.empresa.nome)}`);
+    pdf.setProducer("Frivo");
+    const doc = await documentoPadrao(pdf, dados.empresa, "Cumprimento de prazos", dados.geradoEm, ajustes), { d } = doc;
 
-  capa(doc, dados);
-  destaque(d, dados.resumo.geral);
-  porPrazo(d, dados.resumo);
-  detalhe(d, dados);
-  legenda(d, dados.resumo);
-  d.rodapes(d.paginas.length);
+    capa(doc, dados);
+    destaque(d, dados.resumo.geral);
+    porPrazo(d, dados.resumo);
+    detalhe(d, dados);
+    legenda(d, dados.resumo);
+    d.rodapes(d.paginas.length);
 
-  const alvo = dados.cliente?.nome ?? (dados.empresa.nomeFantasia?.trim() || dados.empresa.nome);
-  return { bytes: await pdf.save(), nomeArquivo: `Cumprimento de prazos — ${alvo} — ${dados.periodo}.pdf` };
+    const alvo = dados.cliente?.nome ?? (dados.empresa.nomeFantasia?.trim() || dados.empresa.nome);
+    return { d, salvar: async () => ({ bytes: await pdf.save(), nomeArquivo: `Cumprimento de prazos — ${alvo} — ${dados.periodo}.pdf` }) };
+  });
 }

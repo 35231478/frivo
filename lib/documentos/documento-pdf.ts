@@ -16,6 +16,7 @@
 
 import { PDFDocument } from "pdf-lib";
 import { C, MARGEM, type Desenho } from "@/lib/pdf/desenho";
+import { comUltimaFolhaCheia } from "@/lib/pdf/folhas";
 import { documentoPadrao, timbre, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { embutirFoto } from "@/lib/pdf/imagem";
 import type { ArquivoGerado } from "@/lib/pdf/resposta";
@@ -107,89 +108,91 @@ export async function gerarDocumentoPdf(dados: DadosDocumentoPdf): Promise<Arqui
   const assinado = !!dados.assinatura?.em;
   const titulo = `${dados.titulo} — ${dados.colaborador.nome}`;
 
-  const doc = await PDFDocument.create();
-  doc.setTitle(titulo);
-  doc.setAuthor(dados.empresa.nome);
-  doc.setSubject(dados.titulo);
-  doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
+  return comUltimaFolhaCheia(async (ajustes) => {
+    const doc = await PDFDocument.create();
+    doc.setTitle(titulo);
+    doc.setAuthor(dados.empresa.nome);
+    doc.setSubject(dados.titulo);
+    doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
 
-  const padrao = await documentoPadrao(doc, { ...dados.empresa, cnpj: dados.empresa.cnpj ?? "" }, dados.titulo, dados.geradoEm);
-  const { d } = padrao;
+    const padrao = await documentoPadrao(doc, { ...dados.empresa, cnpj: dados.empresa.cnpj ?? "" }, dados.titulo, dados.geradoEm, ajustes);
+    const { d } = padrao;
 
-  d.novaPagina();
-  timbre(padrao, dados.titulo);
-  d.campos([{ rotulo: "Colaborador", valor: dados.colaborador.nome }, { rotulo: "CPF", valor: ou(dados.colaborador.cpf) }]);
-  d.y += 4;
+    d.novaPagina();
+    timbre(padrao, dados.titulo);
+    d.campos([{ rotulo: "Colaborador", valor: dados.colaborador.nome }, { rotulo: "CPF", valor: ou(dados.colaborador.cpf) }]);
+    d.espaco(4);
 
-  // Enquanto não está assinado, o papel diz isso em cima — não embaixo, onde ninguém lê.
-  if (dados.exigeAssinatura && !assinado) {
-    d.escrever("PRÉVIA — AINDA NÃO ASSINADO", MARGEM, d.y, { tamanho: 9, fonte: d.negrito, cor: C.atrasado });
-    d.y += 20;
-  }
-
-  // O texto da empresa, parágrafo a parágrafo, preservando as linhas em branco
-  for (const paragrafo of String(dados.texto ?? "").split(/\n{2,}/)) {
-    // Uma linha curta sem ponto no fim é um título ("CLÁUSULA 3"): vai com o começo do texto dela
-    if (paragrafo.length < 90 && !/[\n.;,!?]\s*$/.test(paragrafo)) d.garantir(56);
-    d.paragrafo(paragrafo, { tamanho: 9.5, entrelinha: 14, depois: 8 });
-  }
-
-  let secao = 0;
-  const campos = camposPreenchidos(dados.tipo, dados.valores);
-  if (campos.length) {
-    d.y += 6;
-    quadroDoTipo(d, ++secao, campos);
-  }
-  if (dados.itens.length) {
-    d.y += 6;
-    // O termo de responsabilidade também lista o que está sob guarda — mas lá não é "entrega de EPI"
-    tabelaDeItens(d, ++secao, dados.tipo === "TERMO" ? "Material sob guarda" : "Itens entregues", dados.itens);
-  }
-
-  if (dados.exigeAssinatura) {
-    const prova = assinado ? [
-      { rotulo: "Assinado por", valor: ou(dados.assinatura?.nome) },
-      { rotulo: "Data e hora", valor: ou(dados.assinatura?.em) },
-      { rotulo: "Endereço de IP", valor: ou(dados.assinatura?.ip) },
-      { rotulo: "Navegador", valor: ou(dados.assinatura?.navegador) },
-    ] : [];
-    d.y += 6;
-    // A prova inteira na mesma folha, com o título
-    d.manterJunto(d.alturaCampos(prova) + 40);
-    d.secao(++secao, assinado ? "Prova da assinatura" : "Assinatura");
-    if (assinado) {
-      d.campos(prova);
-
-      const foto = await embutirFoto(doc, dados.selfie);
-      if (foto) {
-        // nunca esticar: uma foto pequena (ou um ícone mandado no lugar dela) viraria um bloco
-        // gigante no papel assinado
-        const largura = Math.min(190, d.util, foto.width);
-        const altura = (foto.height / foto.width) * largura;
-        d.garantir(altura + 26);
-        d.escrever("Foto tirada na assinatura", MARGEM, d.y, { tamanho: 8.25, cor: C.apoio });
-        d.y += 14;
-        d.pagina.drawImage(foto, { x: MARGEM, y: d.altura - d.y - altura, width: largura, height: altura });
-        d.y += altura + 12;
-      }
-
-      d.paragrafo(
-        "Documento assinado eletronicamente pelo colaborador, com registro de data, hora e endereço de IP.",
-        { tamanho: 8, cor: C.apoio },
-      );
-    } else {
-      d.paragrafo(
-        "Este documento ainda não foi assinado. A assinatura é registrada no sistema, com data, hora, "
-        + "endereço de IP e a foto tirada na entrega.",
-        { tamanho: 9, cor: C.apoio },
-      );
+    // Enquanto não está assinado, o papel diz isso em cima — não embaixo, onde ninguém lê.
+    if (dados.exigeAssinatura && !assinado) {
+      d.escrever("PRÉVIA — AINDA NÃO ASSINADO", MARGEM, d.y, { tamanho: 9, fonte: d.negrito, cor: C.atrasado });
+      d.y += 20;
     }
-  }
 
-  d.rodapes(d.paginas.length);
-  return {
-    bytes: await doc.save(),
-    paginas: doc.getPageCount(),
-    nomeArquivo: `${dados.titulo} - ${dados.colaborador.nome}.pdf`.replace(/\s+/g, " "),
-  };
+    // O texto da empresa, parágrafo a parágrafo, preservando as linhas em branco
+    for (const paragrafo of String(dados.texto ?? "").split(/\n{2,}/)) {
+      // Uma linha curta sem ponto no fim é um título ("CLÁUSULA 3"): vai com o começo do texto dela
+      if (paragrafo.length < 90 && !/[\n.;,!?]\s*$/.test(paragrafo)) d.garantir(56);
+      d.paragrafo(paragrafo, { tamanho: 9.5, entrelinha: 14, depois: 8 });
+    }
+
+    let secao = 0;
+    const campos = camposPreenchidos(dados.tipo, dados.valores);
+    if (campos.length) {
+      d.espaco(6);
+      quadroDoTipo(d, ++secao, campos);
+    }
+    if (dados.itens.length) {
+      d.espaco(6);
+      // O termo de responsabilidade também lista o que está sob guarda — mas lá não é "entrega de EPI"
+      tabelaDeItens(d, ++secao, dados.tipo === "TERMO" ? "Material sob guarda" : "Itens entregues", dados.itens);
+    }
+
+    if (dados.exigeAssinatura) {
+      const prova = assinado ? [
+        { rotulo: "Assinado por", valor: ou(dados.assinatura?.nome) },
+        { rotulo: "Data e hora", valor: ou(dados.assinatura?.em) },
+        { rotulo: "Endereço de IP", valor: ou(dados.assinatura?.ip) },
+        { rotulo: "Navegador", valor: ou(dados.assinatura?.navegador) },
+      ] : [];
+      d.espaco(6);
+      // A prova inteira na mesma folha, com o título
+      d.manterJunto(d.alturaCampos(prova) + 40);
+      d.secao(++secao, assinado ? "Prova da assinatura" : "Assinatura");
+      if (assinado) {
+        d.campos(prova);
+
+        const foto = await embutirFoto(doc, dados.selfie);
+        if (foto) {
+          // nunca esticar: uma foto pequena (ou um ícone mandado no lugar dela) viraria um bloco
+          // gigante no papel assinado
+          const largura = Math.min(190, d.util, foto.width);
+          const altura = (foto.height / foto.width) * largura;
+          d.garantir(altura + 26);
+          d.escrever("Foto tirada na assinatura", MARGEM, d.y, { tamanho: 8.25, cor: C.apoio });
+          d.y += 14;
+          d.pagina.drawImage(foto, { x: MARGEM, y: d.altura - d.y - altura, width: largura, height: altura });
+          d.y += altura; d.espaco(12);
+        }
+
+        d.paragrafo(
+          "Documento assinado eletronicamente pelo colaborador, com registro de data, hora e endereço de IP.",
+          { tamanho: 8, cor: C.apoio },
+        );
+      } else {
+        d.paragrafo(
+          "Este documento ainda não foi assinado. A assinatura é registrada no sistema, com data, hora, "
+          + "endereço de IP e a foto tirada na entrega.",
+          { tamanho: 9, cor: C.apoio },
+        );
+      }
+    }
+
+    d.rodapes(d.paginas.length);
+    return { d, salvar: async () => ({
+      bytes: await doc.save(),
+      paginas: doc.getPageCount(),
+      nomeArquivo: `${dados.titulo} - ${dados.colaborador.nome}.pdf`.replace(/\s+/g, " "),
+    }) };
+  });
 }

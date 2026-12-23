@@ -6,6 +6,7 @@
 import { agruparPendencias } from "@/lib/pmoc-documento";
 import { PDFDocument } from "pdf-lib";
 import { C, MARGEM, type Desenho, type FechoTabela } from "@/lib/pdf/desenho";
+import { comUltimaFolhaCheia } from "@/lib/pdf/folhas";
 import { documentoPadrao, timbre, type DocumentoPadrao } from "@/lib/pdf/timbre";
 import { nomeComPmoc } from "@/lib/pmoc-cronograma";
 import { listaDeMudancas } from "@/lib/pmoc-aprovacao-conteudo";
@@ -105,14 +106,16 @@ function assinaturas(d: Desenho, r: RelatorioMensal): FechoTabela {
 }
 
 export async function gerarPdfRelatorioMensal(r: RelatorioMensal): Promise<RelatorioMensalPdf> {
-  const doc = await PDFDocument.create();
-  doc.setTitle(`${nomeComPmoc(r.nome)} — relatório de ${r.mesTitulo}`); doc.setAuthor(r.empresa.nome); doc.setSubject("Relatório mensal do PMOC");
-  doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
-  const padrao = await documentoPadrao(doc, { ...r.empresa.timbre, logo: r.empresa.logo }, `${nomeComPmoc(r.nome)} · ${r.mesTitulo}`, r.geradoEm), { d } = padrao;
-  rosto(padrao, r);
-  manutencoes(d, r);
-  ocorrencias(d, r);
-  pendencias(d, r);
-  d.rodapes(d.paginas.length);
-  return { bytes: await doc.save(), paginas: doc.getPageCount(), nomeArquivo: r.nomeArquivo };
+  return comUltimaFolhaCheia(async (ajustes) => {
+    const doc = await PDFDocument.create();
+    doc.setTitle(`${nomeComPmoc(r.nome)} — relatório de ${r.mesTitulo}`); doc.setAuthor(r.empresa.nome); doc.setSubject("Relatório mensal do PMOC");
+    doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
+    const padrao = await documentoPadrao(doc, { ...r.empresa.timbre, logo: r.empresa.logo }, `${nomeComPmoc(r.nome)} · ${r.mesTitulo}`, r.geradoEm, ajustes), { d } = padrao;
+    rosto(padrao, r);
+    manutencoes(d, r);
+    ocorrencias(d, r);
+    pendencias(d, r);
+    d.rodapes(d.paginas.length);
+    return { d, salvar: async () => ({ bytes: await doc.save(), paginas: doc.getPageCount(), nomeArquivo: r.nomeArquivo }) };
+  });
 }

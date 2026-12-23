@@ -5,6 +5,7 @@
  * Com o diário escolhido no envio, a seção "Diário de obra" no fim (lib/projetos/diario-pdf).
  */
 import { C, type Desenho } from "@/lib/pdf/desenho";
+import { comUltimaFolhaCheia } from "@/lib/pdf/folhas";
 import { semCifrao } from "@/lib/pdf/timbre";
 import { abrirPdfDaObra, dataBR } from "@/lib/projetos/pdf-comum";
 import { reais, textoNumero } from "@/lib/projetos/planilha";
@@ -42,7 +43,7 @@ function financeiro(d: Desenho, r: RelatorioObra) {
     d.tabela(
       [{ titulo: "Medição", largura: 90 }, { titulo: "Período", largura: d.util - 290 }, { titulo: "Valor (R$)", largura: 90, direita: true }, { titulo: "Situação", largura: 110 }],
       f.medicoes.map((m) => [m.titulo, m.periodo, semCifrao(reais(m.valor)), m.situacao]),
-      { links: f.medicoes.map((m) => [m.href]), fecho: { altura: d.alturaCampos(totais) + 8, desenhar: () => { d.y += 8; d.campos(totais); } } },
+      { links: f.medicoes.map((m) => [m.href]), fecho: { altura: d.alturaCampos(totais) + 8, desenhar: () => { d.espaco(8); d.campos(totais); } } },
     );
   } else { d.paragrafo("Nenhuma medição no período.", { tamanho: 9, cor: C.apoio, depois: 8 }); d.campos(totais); }
 }
@@ -58,20 +59,23 @@ function ordens(d: Desenho, r: RelatorioObra) {
 }
 
 export async function gerarPdfRelatorio(r: RelatorioObra, op: { lerFoto?: LerFotoDiario } = {}): Promise<RelatorioPdf> {
-  const { doc, d } = await abrirPdfDaObra({
-    empresa: r.empresa, obra: r.obra, nome: "Relatório", titulo: "Relatório da obra", emitidoEm: r.emitidoEm, direita: [["Período", r.periodoTexto]],
-    campos: [
-      ...(r.obra.responsavel ? [{ rotulo: "Responsável", valor: r.obra.responsavel }] : []),
-      ...(r.obra.dataInicio && r.obra.dataFim ? [{ rotulo: "Período previsto", valor: `${dataBR(r.obra.dataInicio)} a ${dataBR(r.obra.dataFim)}` }]
-        : r.obra.dataInicio ? [{ rotulo: "Início previsto", valor: dataBR(r.obra.dataInicio) }] : r.obra.dataFim ? [{ rotulo: "Fim previsto", valor: dataBR(r.obra.dataFim) }] : []),
-      { rotulo: "Situação", valor: r.obra.situacao + (r.obra.dataEntrega ? ` em ${dataBR(r.obra.dataEntrega)}` : "") },
-    ],
+  return comUltimaFolhaCheia(async (ajustes) => {
+    const { doc, d } = await abrirPdfDaObra({
+      ajustes,
+      empresa: r.empresa, obra: r.obra, nome: "Relatório", titulo: "Relatório da obra", emitidoEm: r.emitidoEm, direita: [["Período", r.periodoTexto]],
+      campos: [
+        ...(r.obra.responsavel ? [{ rotulo: "Responsável", valor: r.obra.responsavel }] : []),
+        ...(r.obra.dataInicio && r.obra.dataFim ? [{ rotulo: "Período previsto", valor: `${dataBR(r.obra.dataInicio)} a ${dataBR(r.obra.dataFim)}` }]
+          : r.obra.dataInicio ? [{ rotulo: "Início previsto", valor: dataBR(r.obra.dataInicio) }] : r.obra.dataFim ? [{ rotulo: "Fim previsto", valor: dataBR(r.obra.dataFim) }] : []),
+        { rotulo: "Situação", valor: r.obra.situacao + (r.obra.dataEntrega ? ` em ${dataBR(r.obra.dataEntrega)}` : "") },
+      ],
+    });
+    resumo(d, r);
+    etapas(d, r);
+    if (r.financeiro) financeiro(d, r);
+    ordens(d, r);
+    if (r.diario) await secaoDiarioPdf(d, 5, r.diario, op.lerFoto ?? ((id) => imagemFotoDiario(r.empresaId, id)));
+    d.rodapes(d.paginas.length);
+    return { d, salvar: async () => ({ bytes: await doc.save(), paginas: doc.getPageCount(), nomeArquivo: r.nomeArquivo }) };
   });
-  resumo(d, r);
-  etapas(d, r);
-  if (r.financeiro) financeiro(d, r);
-  ordens(d, r);
-  if (r.diario) await secaoDiarioPdf(d, 5, r.diario, op.lerFoto ?? ((id) => imagemFotoDiario(r.empresaId, id)));
-  d.rodapes(d.paginas.length);
-  return { bytes: await doc.save(), paginas: doc.getPageCount(), nomeArquivo: r.nomeArquivo };
 }

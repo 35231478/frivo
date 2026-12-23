@@ -17,7 +17,7 @@ export function FolhaImpressao({ titulo, empresa, dados, children, ...atributos 
   titulo: string; empresa: EmpresaDocumento | null; dados: readonly (readonly [string, string])[]; children: ReactNode;
 } & Record<`data-${string}`, boolean | string>) {
   return (
-    <div /* largura-propria: impressão: a largura da folha (lib/layout/largura-conteudo.ts) */ className="bg-white p-4 sm:p-6 print:p-0 text-ink max-w-4xl mx-auto" {...atributos}>
+    <div /* largura-propria: impressão: a largura da folha (lib/layout/largura-conteudo.ts) */ className="bg-white p-4 sm:p-6 print:p-0 text-ink max-w-4xl mx-auto" data-folhas {...atributos}>
       <EstiloFolha />
       {empresa && (
         <TimbreEmpresa empresa={empresa}>

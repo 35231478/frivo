@@ -15,6 +15,7 @@
 
 import { PDFDocument } from "pdf-lib";
 import { C, MARGEM, type Desenho } from "@/lib/pdf/desenho";
+import { comUltimaFolhaCheia } from "@/lib/pdf/folhas";
 import { documentoPadrao, timbre, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { embutirFoto } from "@/lib/pdf/imagem";
 import type { ArquivoGerado } from "@/lib/pdf/resposta";
@@ -93,34 +94,36 @@ function blocoDependentes(d: Desenho, dependentes: DependenteFicha[]) {
 }
 
 async function desenharFicha(dados: DadosFicha): Promise<{ bytes: Uint8Array; paginas: number }> {
-  const doc = await PDFDocument.create();
-  doc.setTitle(`Ficha de Admissão — ${dados.colaborador.nome}`);
-  doc.setAuthor(dados.empresa.nome);
-  doc.setSubject("Ficha de Admissão (eSocial S-2200)");
-  doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
+  return comUltimaFolhaCheia(async (ajustes) => {
+    const doc = await PDFDocument.create();
+    doc.setTitle(`Ficha de Admissão — ${dados.colaborador.nome}`);
+    doc.setAuthor(dados.empresa.nome);
+    doc.setSubject("Ficha de Admissão (eSocial S-2200)");
+    doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
 
-  const padrao = await documentoPadrao(doc, dados.empresa, `Ficha de admissão de ${dados.colaborador.nome}`, dados.geradoEm), { d } = padrao;
-  d.novaPagina();
-  timbre(padrao, "Ficha de admissão", { linhas: [["eSocial", "Evento S-2200"]] });
-  d.campos([{ rotulo: "Colaborador", valor: dados.colaborador.nome }, { rotulo: "CPF", valor: ou(dados.colaborador.cpf) }]);
-  bloco(d, "Identificação", dados.identificacao);
-  bloco(d, "Documentos", dados.documentos);
-  bloco(d, "Endereço", dados.endereco);
-  bloco(d, "Contrato de trabalho", dados.contrato);
-  blocoDependentes(d, dados.dependentes);
-  bloco(d, "Dados bancários", dados.bancarios);
+    const padrao = await documentoPadrao(doc, dados.empresa, `Ficha de admissão de ${dados.colaborador.nome}`, dados.geradoEm, ajustes), { d } = padrao;
+    d.novaPagina();
+    timbre(padrao, "Ficha de admissão", { linhas: [["eSocial", "Evento S-2200"]] });
+    d.campos([{ rotulo: "Colaborador", valor: dados.colaborador.nome }, { rotulo: "CPF", valor: ou(dados.colaborador.cpf) }]);
+    bloco(d, "Identificação", dados.identificacao);
+    bloco(d, "Documentos", dados.documentos);
+    bloco(d, "Endereço", dados.endereco);
+    bloco(d, "Contrato de trabalho", dados.contrato);
+    blocoDependentes(d, dados.dependentes);
+    bloco(d, "Dados bancários", dados.bancarios);
 
-  // Os campos sem resposta vão com a assinatura: a folha final nunca tem só o aviso
-  const aviso = dados.pendencias.length ? `O colaborador não preencheu: ${dados.pendencias.join(", ")}. Estes campos aparecem como ${VAZIO} na ficha.` : "";
-  d.manterJunto(23 + d.alturaCampos(dados.prova) + (aviso ? 23 + d.linhas(aviso, d.util, 9).length * 13.05 : 0));
-  bloco(d, "Assinatura do colaborador", dados.prova);
-  if (aviso) {
-    d.titulo("Campos sem resposta", 0);
-    d.paragrafo(aviso, { tamanho: 9, cor: C.apoio });
-  }
+    // Os campos sem resposta vão com a assinatura: a folha final nunca tem só o aviso
+    const aviso = dados.pendencias.length ? `O colaborador não preencheu: ${dados.pendencias.join(", ")}. Estes campos aparecem como ${VAZIO} na ficha.` : "";
+    d.manterJunto(23 + d.alturaCampos(dados.prova) + (aviso ? 23 + d.linhas(aviso, d.util, 9).length * 13.05 : 0));
+    bloco(d, "Assinatura do colaborador", dados.prova);
+    if (aviso) {
+      d.titulo("Campos sem resposta", 0);
+      d.paragrafo(aviso, { tamanho: 9, cor: C.apoio });
+    }
 
-  d.rodapes(d.paginas.length);
-  return { bytes: await doc.save(), paginas: doc.getPageCount() };
+    d.rodapes(d.paginas.length);
+    return { d, salvar: async () => ({ bytes: await doc.save(), paginas: doc.getPageCount() }) };
+  });
 }
 
 /** O nome do arquivo que o RH recebe — o contador arquiva por nome, então ele diz o que é. */
@@ -156,47 +159,49 @@ export interface DadosContratoPdf {
  * a foto tirada na hora. É este arquivo que responde "o que foi assinado?" dois anos depois.
  */
 export async function gerarContratoPdf(dados: DadosContratoPdf): Promise<ArquivoGerado & { paginas: number }> {
-  const doc = await PDFDocument.create();
-  doc.setTitle(`Contrato assinado — ${dados.colaborador.nome}`);
-  doc.setAuthor(dados.empresa.nome);
-  doc.setSubject("Contrato de trabalho assinado eletronicamente");
-  doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
+  return comUltimaFolhaCheia(async (ajustes) => {
+    const doc = await PDFDocument.create();
+    doc.setTitle(`Contrato assinado — ${dados.colaborador.nome}`);
+    doc.setAuthor(dados.empresa.nome);
+    doc.setSubject("Contrato de trabalho assinado eletronicamente");
+    doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
 
-  const padrao = await documentoPadrao(doc, dados.empresa, `Contrato de trabalho de ${dados.colaborador.nome}`, dados.geradoEm), { d } = padrao;
-  d.novaPagina();
-  timbre(padrao, "Contrato de trabalho", { linhas: [["Situação", "Assinado"]] });
-  d.campos([{ rotulo: "Colaborador", valor: dados.colaborador.nome }, { rotulo: "CPF", valor: ou(dados.colaborador.cpf) }]);
+    const padrao = await documentoPadrao(doc, dados.empresa, `Contrato de trabalho de ${dados.colaborador.nome}`, dados.geradoEm, ajustes), { d } = padrao;
+    d.novaPagina();
+    timbre(padrao, "Contrato de trabalho", { linhas: [["Situação", "Assinado"]] });
+    d.campos([{ rotulo: "Colaborador", valor: dados.colaborador.nome }, { rotulo: "CPF", valor: ou(dados.colaborador.cpf) }]);
 
-  // O texto congelado, como foi aceito, com as linhas em branco
-  d.paragrafo(String(dados.texto ?? "").trim(), { tamanho: 9.5, depois: 8 });
+    // O texto congelado, como foi aceito, com as linhas em branco
+    d.paragrafo(String(dados.texto ?? "").trim(), { tamanho: 9.5, depois: 8 });
 
-  // A prova inteira na mesma folha: os dados da assinatura, a foto e a nota
-  const prova = [
-    { rotulo: "Assinado por", valor: ou(dados.assinatura.nome) },
-    { rotulo: "Data e hora", valor: ou(dados.assinatura.em) },
-    { rotulo: "Endereço de IP", valor: ou(dados.assinatura.ip) },
-    { rotulo: "Navegador", valor: ou(dados.assinatura.navegador) },
-  ];
-  const selfie = await embutirFoto(doc, dados.selfie);
-  const escala = selfie ? Math.min(190 / selfie.width, 250 / selfie.height) : 0, larguraFoto = (selfie?.width ?? 0) * escala, alturaFoto = (selfie?.height ?? 0) * escala;
-  d.manterJunto(23 + d.alturaCampos(prova) + (selfie ? alturaFoto + 26 : 0) + 30);
-  d.titulo("Prova da assinatura");
-  d.campos(prova);
-  if (selfie) {
-    d.escrever("Foto tirada na assinatura", MARGEM, d.y, { tamanho: 8.25, cor: C.apoio });
-    d.y += 14;
-    d.pagina.drawImage(selfie, { x: MARGEM, y: d.altura - d.y - alturaFoto, width: larguraFoto, height: alturaFoto });
-    d.y += alturaFoto + 12;
-  }
-  d.paragrafo(
-    "Documento assinado eletronicamente pelo colaborador, por link próprio, com registro de data, hora e endereço de IP.",
-    { tamanho: 8.25, cor: C.apoio },
-  );
+    // A prova inteira na mesma folha: os dados da assinatura, a foto e a nota
+    const prova = [
+      { rotulo: "Assinado por", valor: ou(dados.assinatura.nome) },
+      { rotulo: "Data e hora", valor: ou(dados.assinatura.em) },
+      { rotulo: "Endereço de IP", valor: ou(dados.assinatura.ip) },
+      { rotulo: "Navegador", valor: ou(dados.assinatura.navegador) },
+    ];
+    const selfie = await embutirFoto(doc, dados.selfie);
+    const escala = selfie ? Math.min(190 / selfie.width, 250 / selfie.height) : 0, larguraFoto = (selfie?.width ?? 0) * escala, alturaFoto = (selfie?.height ?? 0) * escala;
+    d.manterJunto(23 + d.alturaCampos(prova) + (selfie ? alturaFoto + 26 : 0) + 30);
+    d.titulo("Prova da assinatura");
+    d.campos(prova);
+    if (selfie) {
+      d.escrever("Foto tirada na assinatura", MARGEM, d.y, { tamanho: 8.25, cor: C.apoio });
+      d.y += 14;
+      d.pagina.drawImage(selfie, { x: MARGEM, y: d.altura - d.y - alturaFoto, width: larguraFoto, height: alturaFoto });
+      d.y += alturaFoto; d.espaco(12);
+    }
+    d.paragrafo(
+      "Documento assinado eletronicamente pelo colaborador, por link próprio, com registro de data, hora e endereço de IP.",
+      { tamanho: 8.25, cor: C.apoio },
+    );
 
-  d.rodapes(d.paginas.length);
-  return {
-    bytes: await doc.save(),
-    paginas: doc.getPageCount(),
-    nomeArquivo: `Contrato assinado - ${dados.colaborador.nome}.pdf`.replace(/\s+/g, " "),
-  };
+    d.rodapes(d.paginas.length);
+    return { d, salvar: async () => ({
+      bytes: await doc.save(),
+      paginas: doc.getPageCount(),
+      nomeArquivo: `Contrato assinado - ${dados.colaborador.nome}.pdf`.replace(/\s+/g, " "),
+    }) };
+  });
 }

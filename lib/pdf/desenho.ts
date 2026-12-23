@@ -12,6 +12,7 @@
  * anexo fica em dezenas de KB.
  */
 
+import type { AjustesFolhas, MedidaDaParte } from "@/lib/pdf/folhas";
 import { PDFString, rgb, type PDFDocument, type PDFFont, type PDFImage, type PDFPage, type RGB } from "pdf-lib";
 import { acento, neutro, status } from "@/lib/ui/tokens";
 
@@ -66,6 +67,8 @@ export interface Cabecalho {
    * letra, tabela e título também são as de lá. Sem ele, o documento segue o desenho antigo.
    */
   pe?: string;
+  /** O ajuste para a última folha não ficar quase vazia (lib/pdf/folhas) */
+  ajustes?: AjustesFolhas;
 }
 
 /** Os totais no fim da tabela, na folha da última linha: as parcelas e o total em destaque */
@@ -107,9 +110,46 @@ export class Desenho {
   }
 
   /** Começa outra parte do arquivo, com a numeração e o pé dela */
-  novaParte(pe: string) { this.partes.push({ inicio: this.paginas.length, pe }); }
+  novaParte(pe: string) {
+    this.partes.push({ inicio: this.paginas.length, pe });
+    this.chamadas = 0; this.reservado = 0; this.junto = 0;
+  }
+
+  /** Até onde cada folha tem conteúdo desenhado (o espaço depois do último bloco não conta) */
+  private fins: number[] = [];
+  private fechado = false;
+  marcar(y: number) { if (this.fechado) return; const i = this.paginas.length - 1; this.fins[i] = Math.max(this.fins[i] ?? 0, y); }
+  /** Os pontos em que a folha poderia acabar antes: começo de bloco ou de linha de tabela, sem separar o que anda junto */
+  private pontos: { folha: number; n: number; y: number }[] = [];
+  private chamadas = 0;
+  /** Até onde vai o que o último `garantir` prometeu manter na mesma folha */
+  private reservado = 0;
+  /** O mesmo, do `manterJunto`: nem um título no meio dele pode começar outra folha */
+  private junto = 0;
+
+  private get ajuste() { return this.m.ajustes?.get(Math.max(0, this.partes.length - 1)); }
+  /** O espaço de `pt` entre dois blocos, já com o aperto do documento. A letra e a entrelinha não passam por aqui */
+  vao(pt: number) { return pt * (this.ajuste?.aperto ?? 1); }
+  /** Desce o espaço entre dois blocos */
+  espaco(pt: number) { this.y += this.vao(pt); }
+
+  /** Quanto cada parte ocupa das folhas dela: o que lib/pdf/folhas usa para decidir o ajuste */
+  medidas(): MedidaDaParte[] {
+    const inicios = this.partes.length ? this.partes.map((p) => p.inicio) : [0];
+    return inicios.map((inicio, i) => {
+      const ultima = (inicios[i + 1] ?? this.paginas.length) - 1, cheio = (folha: number, y: number) => {
+        const altura = this.paginas[folha].getHeight() - MARGEM - 4 - this.topo;
+        return Math.max(0, Math.min(1, (y - this.topo) / altura));
+      };
+      return {
+        folhas: ultima - inicio + 1, ultima: cheio(ultima, this.fins[ultima] ?? 0), penultima: ultima > inicio ? cheio(ultima - 1, this.fins[ultima - 1] ?? 0) : 0,
+        pontos: this.pontos.filter((p) => p.folha === ultima - 1 && p.folha >= inicio).map((p) => ({ n: p.n, ate: cheio(p.folha, p.y) })),
+      };
+    });
+  }
 
   novaPagina(paisagem = false) {
+    this.reservado = 0; this.junto = 0;
     this.paisagem = paisagem;
     [this.largura, this.altura] = paisagem ? [A4[1], A4[0]] : A4;
     this.pagina = this.doc.addPage([this.largura, this.altura]);
@@ -131,11 +171,17 @@ export class Desenho {
   /** Onde o conteúdo começa numa folha nova */
   get topo() { return this.padrao ? MARGEM : TOPO_CONTEUDO; }
 
-  /** Garante `altura` livre na folha; se não couber, abre outra (na mesma orientação) */
-  garantir(altura: number) {
-    if (this.y + altura <= this.fim) return;
+  /** Garante `altura` livre na folha; se não couber, abre outra (na mesma orientação). `titulo`: começa uma seção */
+  garantir(altura: number, titulo = false) {
+    const n = ++this.chamadas, solto = this.y >= (titulo ? this.junto : Math.max(this.junto, this.reservado)) - 0.5;
+    if (this.y + altura <= this.fim && !(this.ajuste?.quebraEm === n)) {
+      if (solto && this.y > this.topo + 1) this.pontos.push({ folha: this.paginas.length - 1, n, y: this.y });
+      this.reservado = Math.max(this.reservado, this.y + altura);
+      return;
+    }
     this.novaPagina(this.paisagem);
     this.aoQuebrar?.();
+    this.reservado = this.y + altura;
   }
 
   /**
@@ -143,13 +189,15 @@ export class Desenho {
    * resto da folha, mas cabe numa folha nova, começa na próxima. Maior que uma folha: segue o fluxo normal.
    */
   manterJunto(altura: number) {
-    if (altura <= this.fim - this.topo) this.garantir(altura);
+    if (altura > this.fim - this.topo) return;
+    this.garantir(altura);
+    this.junto = this.y + altura;
   }
 
   /** A altura que `campos` vai ocupar (para manter junto o que vem depois) */
   alturaCampos(linhas: { rotulo: string; valor: string }[], op: { colunas?: number } = {}): number {
     const colunas = op.colunas ?? 2, largura = (this.util - 16 * (colunas - 1)) / colunas, valor = this.padrao ? 9 : 9.5, rotulo = this.padrao ? 8.25 : 7;
-    let total = 8;
+    let total = this.vao(8);
     for (let i = 0; i < linhas.length; i += colunas) {
       const faixa = linhas.slice(i, i + colunas);
       total += Math.max(...faixa.map((l) => this.linhas(l.valor, this.padrao && faixa.length === 1 ? this.util : largura, valor).length * (valor * 1.35))) + rotulo + 9;
@@ -161,9 +209,11 @@ export class Desenho {
     const tamanho = op.tamanho ?? 10;
     const t = this.limpo(texto).replace(/\n/g, " ");
     if (!t) return;
+    this.marcar(yTopo + tamanho);
     this.pagina.drawText(t, { x, y: this.altura - yTopo - tamanho * 0.78, size: tamanho, font: op.fonte ?? this.normal, color: op.cor ?? C.texto });
   }
   reta(x1: number, y1: number, x2: number, y2: number, c: RGB = C.borda, espessura = 0.6) {
+    this.marcar(y2);
     this.pagina.drawLine({ start: { x: x1, y: this.altura - y1 }, end: { x: x2, y: this.altura - y2 }, thickness: espessura, color: c });
   }
   /**
@@ -180,6 +230,7 @@ export class Desenho {
     this.pagina.node.addAnnot(anotacao);
   }
   caixa(x: number, yTopo: number, largura: number, altura: number, fundo?: RGB, borda?: RGB) {
+    this.marcar(yTopo + altura);
     this.pagina.drawRectangle({ x, y: this.altura - yTopo - altura, width: largura, height: altura, color: fundo, borderColor: borda, borderWidth: borda ? 0.6 : 0 });
   }
 
@@ -240,7 +291,7 @@ export class Desenho {
       this.escrever(linha, x, this.y, op);
       this.y += entrelinha;
     });
-    this.y += op.depois ?? 0;
+    this.espaco(op.depois ?? 0);
   }
 
   /** O título grande do documento: quebra em linhas em vez de sair pela margem. `depois`: da última linha ao que vem */
@@ -264,11 +315,11 @@ export class Desenho {
 
   /** O título de seção do padrão. `junto`: a altura do que vem embaixo e não pode ficar na folha seguinte */
   titulo(texto: string, junto = 52) {
-    if (this.y > this.topo + 1) this.y += 6;
+    if (this.y > this.topo + 1) this.espaco(6);
     const linhas = this.linhas(texto, this.util, 10, this.negrito);
-    this.garantir(linhas.length * 13 + 4 + junto);
+    this.garantir(linhas.length * 13 + 4 + junto, true);
     for (const l of linhas) { this.escrever(l, MARGEM, this.y, { tamanho: 10, fonte: this.negrito }); this.y += 13; }
-    this.y += 4;
+    this.espaco(4);
   }
 
   /** Os números do período, lado a lado (o `QuadroResumo` da impressão do navegador) */
@@ -286,15 +337,15 @@ export class Desenho {
       });
       this.y += altura + vao;
     }
-    this.y += 6;
+    this.espaco(6);
   }
 
   /** O quadro de totais à direita, para o `fecho` da tabela: as parcelas e a faixa clara com o total */
   totais({ linhas = [], total }: TotaisDoDocumento): FechoTabela {
-    const altura = 8 + linhas.length * 13 + 24;
+    const altura = this.vao(8) + linhas.length * 13 + 24;
     return { altura, desenhar: () => {
       const w = Math.min(this.util, 250), x = this.largura - MARGEM - w;
-      this.y += 8;
+      this.espaco(8);
       for (const [r, v] of linhas) {
         const valor = this.limpo(v), lv = this.normal.widthOfTextAtSize(valor, 8.25);
         this.escrever(this.caber(r, w - 28 - lv, 8.25), x + 9, this.y + 1, { tamanho: 8.25, cor: C.apoio });
@@ -316,7 +367,7 @@ export class Desenho {
   assinaturas(quem: readonly { nome: string; apoio?: string | null; imagem?: PDFImage | null }[]) {
     if (!quem.length) return;
     const colunas = Math.min(quem.length, 3), vao = 24, w = Math.min(240, (this.util - vao * (colunas - 1)) / colunas);
-    const linha = quem.some((q) => q.imagem) ? 50 : 36;
+    const linha = quem.some((q) => q.imagem) ? 50 : Math.max(28, this.vao(36));
     for (let i = 0; i < quem.length; i += colunas) {
       const faixa = quem.slice(i, i + colunas).map((q) => ({ imagem: q.imagem, nome: this.linhas(q.nome, w, 9, this.negrito), apoio: q.apoio ? this.linhas(q.apoio, w, 9) : [] }));
       const altura = linha + 4 + Math.max(...faixa.map((f) => (f.nome.length + f.apoio.length) * 12)) + 6;
@@ -440,7 +491,7 @@ export class Desenho {
     });
     this.aoQuebrar = anterior;
     op.fecho?.desenhar();
-    this.y += 10;
+    this.espaco(10);
   }
 
   /**
@@ -476,7 +527,7 @@ export class Desenho {
       }
       this.reta(MARGEM, this.y - 3, MARGEM + this.util, this.y - 3, C.linha);
     }
-    this.y += 8;
+    this.espaco(8);
   }
 
   /**
@@ -488,6 +539,7 @@ export class Desenho {
    * quem é o papel, e isso o começo do nome já diz.
    */
   rodapes(total: number) {
+    this.fechado = true;
     const TAM = 7.5, VAO = 10;
     this.paginas.forEach((p, i) => {
       this.pagina = p;
