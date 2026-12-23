@@ -345,7 +345,7 @@ function CartaoFornecedor({ f, perfis, massa }: { f: Avulso; perfis: Perfis; mas
     <li data-cartao={`f:${f.id}`} data-fornecedor-avulso={f.id} className={cn("flex items-start gap-3 px-4 py-3", !f.ativo && "opacity-60")}>
       {massa && <span className="pt-0.5"><CheckboxLinha id={`f:${f.id}`} rotulo={f.nome} /></span>}
       <div className="min-w-0 flex-1">
-        <Link prefetch={false} href={href} className="font-semibold text-ink hover:text-primary-600 block truncate">{f.nome}</Link>
+        <Link prefetch={false} href={href} className="font-semibold text-ink hover:text-primary-600 block truncate" title={f.nome}>{f.nome}</Link>
         <p className="text-xs text-ink-muted truncate" data-tipo-cadastro>{textoDoTipo(perfis)}</p>
         {f.documento && <p className="text-xs text-ink-muted truncate">{formatarCpfCnpj(f.documento)}</p>}
         {f.telefone && <p className="mt-0.5 text-xs text-ink-muted tabular-nums">{formatarTelefone(f.telefone)}</p>}
