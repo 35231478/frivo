@@ -5,13 +5,15 @@ import { prisma } from "@/lib/prisma";
 import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { diaDoCalendario, temCentavo } from "@/lib/validations";
 import { proximoNumeroContaReceber } from "@/lib/financeiro-server";
-import { ErroConta, corpoErroConta, parcelarConta, planoSchema } from "@/lib/financeiro/parcelas-server";
+import { ErroConta, corpoErroConta, parcelarConta, planoSchema, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
 import { ErroRateio, conferirRateio, gravarRateio, rateioSchema, type RateioConferido } from "@/lib/financeiro/rateio-receber-server";
 import { criarRepeticao, motivoRepeticao, regraDaEntrada, repeticaoSchema } from "@/lib/financeiro/recorrencia-receber-server";
 import { criarReceita, dadosDaReceita, DETALHE_LANCAMENTO_MANUAL, type EntradaReceita } from "@/lib/financeiro/nova-receita-server";
+import { motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
 import { conferirRetencaoAvulsa, retencaoAvulsaSchema, type CamposRetencaoAvulsa } from "@/lib/financeiro/retencao-avulsa";
 
 const schema = z.object({
@@ -47,6 +49,8 @@ const schema = z.object({
    * conta cobra), conferido no centavo. Não se combina com a repetição.
    */
   retencao: retencaoAvulsaSchema.optional().nullable(),
+  /** "Recebido", como no Conta Azul: o dia do recebimento do valor inteiro, gravado junto com a conta (só à vista) */
+  baixaEm: z.string().refine(diaDoCalendario, "Data do recebimento inválida").optional().nullable(),
 });
 
 export async function POST(req: NextRequest) {
@@ -107,6 +111,22 @@ export async function POST(req: NextRequest) {
     if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
   }
 
+  if (d.baixaEm) {
+    const m = motivoBaixaAoLancar("receber", { dia: d.baixaEm, contaBancariaId: contaBancaria.contaBancariaId, parcelado: (d.parcelas?.length ?? 0) > 1, repetindo: !!regra });
+    if (m) return erroNoCampo(m.campo, m.erro);
+  }
+  /** "Recebido": o recebimento do valor inteiro, na mesma transação da conta */
+  const receberAoLancar = (tx: Prisma.TransactionClient, contaId: string) => registrarRecebimento(tx, {
+    empresaId, contaId, valor: d.valor, data: new Date(d.baixaEm!.slice(0, 10)), formaPagamento: d.formaPagamento ?? null,
+    contaBancariaId: contaBancaria.contaBancariaId ?? null, origem: "MANUAL", usuarioId: guard.session.user.id,
+  });
+  /** O mesmo aviso ao cliente do Informar recebimento */
+  const avisarRecebida = async (contaId: string) => {
+    if (!d.baixaEm) return;
+    const { enviarConfirmacaoPagamento } = await import("@/lib/email");
+    await enviarConfirmacaoPagamento(contaId).catch(() => {});
+  };
+
   if (regra) {
     // Repetir: a regra e TODAS as ocorrências de uma vez, na mesma transação (ou tudo, ou nada)
     const r = await prisma.$transaction((tx) => criarRepeticao(tx, {
@@ -146,7 +166,12 @@ export async function POST(req: NextRequest) {
   };
   if (!parcelado && !rateio) {
     // À vista, sem rateio: o caminho único da Nova receita (o mesmo da importação por planilha)
-    const conta = await prisma.$transaction((tx) => criarReceita(tx, { empresaId, usuarioId: guard.session.user.id, entrada }));
+    const conta = await prisma.$transaction(async (tx) => {
+      const c = await criarReceita(tx, { empresaId, usuarioId: guard.session.user.id, entrada });
+      if (d.baixaEm) await receberAoLancar(tx, c.id);
+      return c;
+    }, { timeout: 20_000 });
+    await avisarRecebida(conta.id);
     return NextResponse.json(conta, { status: 201 });
   }
   const numero = await proximoNumeroContaReceber(empresaId);
@@ -157,8 +182,10 @@ export async function POST(req: NextRequest) {
       const c = await tx.contaReceber.create({ data: dados });
       await gravarRateio(tx, { empresaId, contaId: c.id, linhas: rateio!.linhas });
       await registrarEventoCR({ empresaId, contaReceberId: c.id, tipo: "CRIADA", detalhe: DETALHE_LANCAMENTO_MANUAL, usuarioId: guard.session.user.id }, tx);
+      if (d.baixaEm) await receberAoLancar(tx, c.id);
       return c;
-    });
+    }, { timeout: 20_000 });
+    await avisarRecebida(conta.id);
     return NextResponse.json(conta, { status: 201 });
   }
   // Nasce parcelada: a conta (o lançamento) e as parcelas na MESMA transação — ou tudo, ou nada. Com rateio, ele é

@@ -30,6 +30,7 @@ import {
   type ConfigRepeticao, type RegraComFim,
 } from "@/lib/financeiro/recorrencia";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
+import { ROTULO_BAIXA, diaDaBaixa, motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { GradeRetencoes, alvoDasLinhas, detalheDasLinhas, linhasCompletas, linhasIniciais, type LinhasRetencao } from "@/components/medicao/medicao-retencoes";
 import { motivoRetencaoInvalida } from "@/lib/financeiro/retencoes";
@@ -351,6 +352,15 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
   const intervalo: IntervaloParcelas = f.intervalo === "DIAS" ? { tipo: "DIAS", dias: Number(f.dias) } : { tipo: "MENSAL" };
   const motivoIntervalo = parcelado ? motivoIntervaloInvalido(intervalo) : null;
 
+  // "Pago" (despesa) e "Recebido" (receita), como no Conta Azul: só à vista, sem repetir. A data segue o vencimento (até
+  // hoje) enquanto a pessoa não escolher outra
+  const lado = tipo === "receita" ? "receber" : "pagar";
+  const aceitaBaixa = !edicao && !repetir && !parcelado;
+  const [baixado, setBaixado] = useState(false);
+  const [diaBaixa, setDiaBaixa] = useState<string | null>(null);
+  const comBaixa = aceitaBaixa && baixado;
+  const baixaEm = diaBaixa ?? diaDaBaixa(vencimento, chaveHojeBR());
+
   // Retenções na fonte (Nova receita): o "Valor" é o da nota; a conta, as parcelas e o rateio vão pelo líquido
   // Com a regra automática da empresa (Dados fiscais), a grade vem marcada pelo regime do cliente e pelo valor, até o
   // usuário mexer nela ("Aplicar a regra de novo" volta à sugestão)
@@ -452,6 +462,10 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
       if (motivo) c.retencao = motivo;
     }
     if (cfg.temNsu && f.informarNsu && !f.nsu.trim()) c.nsu = "Informe o NSU ou desmarque a opção.";
+    if (comBaixa) {
+      const m = motivoBaixaAoLancar(lado, { dia: baixaEm, contaBancariaId: f.contaBancariaId, parcelado, repetindo: repetir });
+      if (m) c[m.campo] = m.erro;
+    }
     // A regra só se confere com o resto em ordem (a descrição, o valor e as datas já têm o erro no campo deles)
     if (regra && f.competencia && !c.descricao && !c.valor) {
       const motivo = motivoRegraComFim({ ...regra, descricao: f.descricao, valor: f.valor }, "Informe a descrição.");
@@ -516,10 +530,12 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
           ...dados,
           ...(repetir && { repeticao: { ...f.repeticao, ...(diaCobranca && { diaVencimento: diaCobranca }) } }),
         }, typeof extras === "function" ? extras(estado) : extras),
+        ...(comBaixa && { baixaEm }),
         ...(comRetencao && { retencao: { valorBruto: f.valor, aliquotas: alvoDasLinhas(linhasRet) } }),
       };
       const res = await fetch(cfg.rota, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), cfg.avisoErro); return; }
+      const avisoUma = comBaixa ? ROTULO_BAIXA[lado].aviso : cfg.avisoUma;
       // Os anexos vão para a conta que o POST devolveu (no parcelado, o lançamento; na repetição, a 1ª ocorrência).
       // Arquivo que falhar não desfaz a conta: o aviso diz qual não foi
       const criada = await res.json().catch(() => null);
@@ -534,15 +550,15 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
         const lista = guardarUltima(ultimas, f.repeticao);
         setUltimas(lista);
         try { window.localStorage.setItem(chaveUltimasRepeticoes(tipo), JSON.stringify(lista)); } catch { /* navegador sem armazenamento */ }
-      } else if (falhas.length) toast(avisoAnexosNaoEnviados(parcelado ? avisoParcelas(plano.length) : cfg.avisoUma, falhas), "erro");
-      else toast(parcelado ? avisoParcelas(plano.length) : cfg.avisoUma);
+      } else if (falhas.length) toast(avisoAnexosNaoEnviados(parcelado ? avisoParcelas(plano.length) : avisoUma, falhas), "erro");
+      else toast(parcelado ? avisoParcelas(plano.length) : avisoUma);
       marcarFormularioSalvo();
       aoSalvar?.();
       if (depois === "voltar") return sairDepoisDeSalvar();
       // Clonar: tudo continua preenchido, menos os anexos. Nova em branco: competência hoje e a conta padrão.
       setAnexos([]);
       setComDocumento(false);
-      if (depois === "nova") { setF(vazio(contaPadraoId, categoriaInicial)); setAjuste(null); setReter(false); setGradeMexida(false); setLinhasRet(sugestaoRetencao()); setVersao((v) => v + 1); }
+      if (depois === "nova") { setF(vazio(contaPadraoId, categoriaInicial)); setAjuste(null); setBaixado(false); setDiaBaixa(null); setReter(false); setGradeMexida(false); setLinhasRet(sugestaoRetencao()); setVersao((v) => v + 1); }
       erros.limparTudo();
       window.scrollTo?.({ top: 0, behavior: "smooth" });
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -756,13 +772,28 @@ export function FormLancamento({ tipo, contaPadraoId = null, categoriaInicial = 
                 {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </Select>
             </FormField>
-            <FormField label={cfg.rotuloConta} className="col-span-2 lg:col-span-1"
+            <FormField label={cfg.rotuloConta} name="contaBancariaId" valor={f.contaBancariaId} required={comBaixa} className="col-span-2 lg:col-span-1"
               hint={contaPadraoId && f.contaBancariaId === contaPadraoId ? "Conta padrão da empresa" : undefined}>
               <SeletorCadastro entidade="contas-bancarias" valor={f.contaBancariaId} vazio="Não definida" editavel onChange={(v) => upd("contaBancariaId", v)} nome="contaBancariaId" />
             </FormField>
           </div>
           {repetir && mostrar(encaixes.naRepeticao, estado) && <div data-encaixe="repeticao">{mostrar(encaixes.naRepeticao, estado)}</div>}
           {mostrar(encaixes.abaixoDaForma, estado) && <div data-encaixe="forma">{mostrar(encaixes.abaixoDaForma, estado)}</div>}
+          {aceitaBaixa && (
+            <div className="flex flex-wrap items-start gap-x-8 gap-y-2">
+              <div className="w-fit" data-baixa-ao-lancar>
+                <label className="inline-flex h-[38px] items-center gap-2 text-sm text-ink cursor-pointer select-none">
+                  <input type="checkbox" checked={baixado} onChange={(e) => setBaixado(e.target.checked)} data-pago />
+                  {ROTULO_BAIXA[lado].chave}
+                </label>
+              </div>
+              {comBaixa && (
+                <FormField label={ROTULO_BAIXA[lado].data} name="baixaEm" valor={baixaEm} required className="w-[190px]">
+                  <InputData value={baixaEm} onChange={setDiaBaixa} aria-label={ROTULO_BAIXA[lado].data} />
+                </FormField>
+              )}
+            </div>
+          )}
           {cfg.temNsu && <div className="space-y-3">
             <label className="inline-flex items-center gap-2 text-sm text-ink cursor-pointer" data-informar-nsu>
               <input type="checkbox" checked={f.informarNsu} onChange={(e) => upd("informarNsu", e.target.checked)} />
