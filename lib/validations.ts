@@ -811,6 +811,10 @@ export const orcamentoSchema = z.object({
 
   // Nova venda (lib/orcamentos/venda): ausente = mantém o gravado; null = limpa
   dataVenda: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data da venda inválida").nullable()).optional(),
+  /** A data do orçamento (a venda usa a dataVenda); ausente ou vazia = mantém, e no novo o dia de hoje */
+  dataOrcamento: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data do orçamento inválida").optional()),
+  /** Natureza de operação da NF-e; vazia = a sugerida pelo cadastro do cliente */
+  naturezaId: z.string().max(40).nullable().optional(),
   categoriaId: z.string().max(40).nullable().optional(),
   centroCustoId: z.string().max(40).nullable().optional(),
   contaBancariaId: z.string().max(40).nullable().optional(),
@@ -818,11 +822,18 @@ export const orcamentoSchema = z.object({
   parcelasPlano: z.array(z.object({
     vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Vencimento inválido"),
     valor: z.coerce.number().nonnegative("Valor da parcela não pode ser negativo"),
+    /** Vazia = a forma da venda */
+    forma: z.enum(["BOLETO", "PIX", "TRANSFERENCIA", "DINHEIRO", "CARTAO", "CHEQUE"]).nullish(),
   })).min(1).max(48, "No máximo 48 parcelas").nullable().optional(),
   observacaoPagamento: z.string().max(1000, "Observações de pagamento: no máximo 1000 caracteres.").nullable().optional(),
   observacaoNota: z.string().max(500, "Observação da nota: no máximo 500 caracteres.").nullable().optional(),
   /** Só ao criar, com Orçamentos › Trocar vendedor; sem ele, o vendedor é quem cria */
   vendedorId: z.string().max(40).nullable().optional(),
+  /** Frete da venda: ausente = mantém o gravado; vazio ou zero = tira */
+  frete: z.preprocess((v) => (v === "" ? null : v), z.coerce.number().nonnegative("Frete não pode ser negativo.").max(9_999_999.99, "Frete muito alto.").nullable()).optional(),
+  /** O número trocado à mão (só no novo e no rascunho); ausente = o automático ou o gravado */
+  codigo: z.preprocess((v) => (typeof v === "string" && !v.trim() ? undefined : v),
+    z.string().trim().max(50, "Número: até 50 caracteres.").regex(/^[\p{L}\d][\p{L}\d./-]*$/u, "Número: letras, números, ponto, barra e hífen.").optional()),
 });
 
 export const termoTemplateSchema = z.object({

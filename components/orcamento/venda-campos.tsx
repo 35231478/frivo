@@ -2,8 +2,10 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
+import { TipoDaVenda } from "@/components/orcamento/tipo-da-venda";
 import { Button } from "@/components/ui/button";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,18 +14,23 @@ import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { TabelaParcelas, mudarParcela } from "@/components/financeiro/editor-parcelas";
 import { somaParcelas, type ParcelaPlano } from "@/lib/financeiro/parcelas";
 import {
-  MAX_OBSERVACAO_NOTA, MAX_OBSERVACAO_PAGAMENTO, motivoPlanoDaVenda, planoDaVenda, planoNoTotal, vencimentoSugerido,
+  MAX_OBSERVACAO_NOTA, MAX_OBSERVACAO_PAGAMENTO, motivoPlanoDaVenda, planoDaVenda, planoNoTotal, situacaoPadrao, vencimentoSugerido,
   type ModoVenda, type SituacaoVenda,
+  LIMITES_CAMPOS, contador,
 } from "@/lib/orcamentos/venda";
+import { naturezaDoPerfil, type PerfilNfe } from "@/lib/nfe/natureza-sugerida";
 import { chaveHojeBR } from "@/lib/fuso";
-import { LABELS_FORMA_PAGAMENTO, formatarData, formatarMoeda } from "@/lib/utils";
+import { LABELS_FORMA_PAGAMENTO, cn, formatarData, formatarMoeda } from "@/lib/utils";
 
 /**
- * NOVA VENDA (23/12, comparada com o Conta Azul): os campos que o formulário do orçamento ganha quando o tipo é Venda
- * avulsa (e a classificação e o pagamento, também na recorrente). As regras puras estão em lib/orcamentos/venda.ts.
+ * NOVA VENDA (23/12, comparada com o Conta Azul): os campos do formulário de orçamento, venda avulsa e venda
+ * recorrente, em partes separadas (o Novo contrato pode usar as mesmas). As regras puras estão em lib/orcamentos/venda.ts.
  */
 export interface VendaInicial {
   dataVenda?: string | null;
+  /** A data do orçamento (a da lista); na venda, é a dataVenda */
+  dataOrcamento?: string | null;
+  naturezaId?: string | null;
   categoriaId?: string | null;
   centroCustoId?: string | null;
   contaBancariaId?: string | null;
@@ -38,20 +45,34 @@ export interface DadosDaVenda {
   vendedorId: string | null;
   vendedores: { id: string; nome: string }[];
   podeTrocar: boolean;
+  /** As naturezas de operação da NF-e de produto (vazio = o campo não aparece) */
+  naturezas?: { id: string; nome: string; tipo: string; destinatario: string | null }[];
+  /** O módulo Financeiro ligado: sem ele, categoria, centro de custo e conta não aparecem */
+  financeiro?: boolean;
 }
 
-export function useVenda({ inicial, dados, podeAprovar, retomar, total, parcelas, diaFaturamento }: {
+export function useVenda({ modo = "AVULSA", inicial, dados, podeAprovar, retomar, aprovada = false, criarVenda = false, total, parcelas, diaFaturamento }: {
+  /** O tipo da venda escolhido agora: decide a situação com que abre e se o vencimento é obrigatório */
+  modo?: ModoVenda;
   inicial?: VendaInicial;
   dados?: DadosDaVenda;
   podeAprovar: boolean;
   /** Registro que já existe (ou cópia): abre Em andamento, abrir nunca aprova nada sozinho */
   retomar: boolean;
+  /** Editando a venda já aprovada: a situação não muda aqui */
+  aprovada?: boolean;
+  /** "Criar venda" a partir do orçamento: a data da venda é a de hoje, não a do orçamento */
+  criarVenda?: boolean;
   total: number;
   parcelas: number;
   diaFaturamento?: number | null;
 }) {
-  const [situacao, setSituacao] = useState<SituacaoVenda>(podeAprovar && !retomar ? "APROVADA" : "EM_ANDAMENTO");
-  const [dataVenda, setDataVenda] = useState(inicial?.dataVenda || chaveHojeBR());
+  // Sem escolha, a situação é a do tipo (e volta a ser quando o tipo muda); sem a permissão de aprovar, sempre em andamento
+  const [situacaoEscolhida, setSituacao] = useState<SituacaoVenda | null>(null);
+  const situacao: SituacaoVenda = aprovada ? "APROVADA" : !podeAprovar ? "EM_ANDAMENTO" : situacaoEscolhida ?? situacaoPadrao(modo, podeAprovar, retomar);
+  const [codigo, setCodigo] = useState(dados?.codigo ?? "");
+  const [dataVenda, setDataVenda] = useState(inicial?.dataVenda || (!criarVenda && inicial?.dataOrcamento) || chaveHojeBR());
+  const [naturezaId, setNaturezaId] = useState(inicial?.naturezaId ?? "");
   const [categoriaId, setCategoriaId] = useState(inicial?.categoriaId ?? "");
   const [centroCustoId, setCentroCustoId] = useState(inicial?.centroCustoId ?? "");
   const [contaBancariaId, setContaBancariaId] = useState(inicial?.contaBancariaId ?? "");
@@ -60,20 +81,32 @@ export function useVenda({ inicial, dados, podeAprovar, retomar, total, parcelas
   const [vendedorId, setVendedorId] = useState(dados?.vendedorId ?? "");
   // O vencimento sugerido acompanha a data, a condição e o cliente até a pessoa escolher outro
   const [vencimentoEscolhido, setVencimentoEscolhido] = useState<string | null>(inicial?.parcelasPlano?.[0]?.vencimento ?? null);
-  const vencimento = vencimentoEscolhido ?? vencimentoSugerido(dataVenda, parcelas, diaFaturamento);
   // Parcelas mexidas uma a uma: valem como estão; se o total da venda muda depois, seguem na proporção
   const [edicao, setEdicao] = useState<{ plano: ParcelaPlano[]; total: number } | null>(
     inicial?.parcelasPlano && inicial.parcelasPlano.length > 1 ? { plano: inicial.parcelasPlano, total: somaParcelas(inicial.parcelasPlano) } : null,
   );
+  // No orçamento em andamento o vencimento é opcional: em branco, a cobrança conta da aprovação
+  const semVencimento = modo === "ORCAMENTO" && situacao === "EM_ANDAMENTO" && !vencimentoEscolhido && !edicao;
+  const vencimento = semVencimento ? "" : vencimentoEscolhido ?? vencimentoSugerido(dataVenda, parcelas, diaFaturamento);
   const plano = useMemo(() => {
+    if (semVencimento) return [];
     if (edicao && edicao.plano.length === parcelas) return Math.abs(edicao.total - total) < 0.005 ? edicao.plano : planoNoTotal(edicao.plano, total);
     return planoDaVenda(total, parcelas, vencimento);
-  }, [edicao, total, parcelas, vencimento]);
+  }, [edicao, total, parcelas, vencimento, semVencimento]);
   return {
+    aprovada, naturezaId, setNaturezaId, codigo, setCodigo,
+    /** O número trocado à mão; igual ao sugerido, o servidor usa o próximo da sequência */
+    codigoDigitado: codigo.trim() && codigo.trim() !== (dados?.codigo ?? "") ? codigo.trim() : undefined,
+    /** O tipo mudou: a situação volta à do tipo */
+    voltarSituacao: () => setSituacao(null), vencimentoOpcional: modo === "ORCAMENTO" && situacao === "EM_ANDAMENTO",
     situacao, setSituacao, dataVenda, setDataVenda, categoriaId, setCategoriaId, centroCustoId, setCentroCustoId, contaBancariaId, setContaBancariaId,
     observacaoPagamento, setObservacaoPagamento, observacaoNota, setObservacaoNota, vendedorId, setVendedorId,
-    vencimento, plano, motivoPlano: motivoPlanoDaVenda(total, plano),
-    mudarVencimento: (v: string) => { setVencimentoEscolhido(v); setEdicao(null); },
+    vencimento, plano, motivoPlano: semVencimento ? null : motivoPlanoDaVenda(total, plano),
+    // As datas e os valores voltam a ser os do plano; a forma escolhida em cada parcela continua
+    mudarVencimento: (v: string) => {
+      setVencimentoEscolhido(v || (modo === "ORCAMENTO" ? null : v));
+      setEdicao(v && plano.some((p) => p.forma) ? { plano: planoDaVenda(total, parcelas, v).map((p, i) => ({ ...p, forma: plano[i]?.forma ?? null })), total } : null);
+    },
     mudarParcela: (i: number, campo: keyof ParcelaPlano, v: string) => setEdicao({ plano: mudarParcela(plano, i, campo, v), total }),
     /** A quantidade mudou: as parcelas voltam a ser iguais */
     refazerParcelas: () => setEdicao(null),
@@ -81,39 +114,72 @@ export function useVenda({ inicial, dados, podeAprovar, retomar, total, parcelas
 }
 export type VendaNaTela = ReturnType<typeof useVenda>;
 
-/** O que vai no corpo do salvar. Orçamento: tudo vazio (a troca de tipo não deixa dado escondido) */
+/** O que vai no corpo do salvar. A data da venda só na venda avulsa (é ela que faz do registro uma venda) */
 export function corpoDaVenda(v: VendaNaTela, modo: ModoVenda) {
-  const venda = modo !== "ORCAMENTO";
   return {
     dataVenda: modo === "AVULSA" ? v.dataVenda || null : null,
-    parcelasPlano: modo === "AVULSA" && v.plano.length ? v.plano : null,
-    categoriaId: (venda && v.categoriaId) || null,
-    centroCustoId: (venda && v.centroCustoId) || null,
-    contaBancariaId: (venda && v.contaBancariaId) || null,
-    observacaoPagamento: (venda && v.observacaoPagamento.trim()) || null,
-    observacaoNota: (venda && v.observacaoNota.trim()) || null,
+    // Orçamento e recorrente: a data do registro (a lista filtra e ordena por ela)
+    ...(modo !== "AVULSA" && v.dataVenda && { dataOrcamento: v.dataVenda }),
+    ...(v.codigoDigitado && !v.aprovada && { codigo: v.codigoDigitado }),
+    naturezaId: v.naturezaId || null,
+    parcelasPlano: modo !== "RECORRENTE" && v.plano.length ? v.plano : null,
+    categoriaId: v.categoriaId || null,
+    centroCustoId: v.centroCustoId || null,
+    contaBancariaId: v.contaBancariaId || null,
+    observacaoPagamento: v.observacaoPagamento.trim() || null,
+    observacaoNota: v.observacaoNota.trim() || null,
   };
 }
 
-/** Situação da negociação, Número da venda e Data da venda: a primeira linha das Informações */
-export function VendaInformacoes({ venda: v, codigo, podeAprovar }: { venda: VendaNaTela; codigo?: string | null; podeAprovar: boolean }) {
+const DICA_SITUACAO: Record<ModoVenda, string> = {
+  ORCAMENTO: "Em andamento: vai ao cliente e aguarda a aprovação. Aprovado: ao salvar, registra a aprovação e gera a OS e a cobrança.",
+  AVULSA: "Aprovada: ao salvar, gera a OS e a cobrança. Em andamento: só grava a venda, sem OS e sem cobrança, até a aprovação.",
+  RECORRENTE: "Aprovada: ao salvar, cria o contrato em Contratos. Em andamento: vai ao cliente como proposta antes de virar contrato.",
+};
+
+/**
+ * As Informações, na ordem do Conta Azul: tipo, situação, número, cliente e data; depois validade, vendedor, categoria e
+ * centro de custo. O cliente (`cliente`) e o que vier no fim da grade (`children`) são de quem usa: o Novo contrato pode
+ * passar os dele.
+ */
+export function VendaInformacoes({ venda: v, modo, onModo, tipoTravado = false, podeVender, podeContrato, dados, novo, cliente, validade, children }: {
+  venda: VendaNaTela; modo: ModoVenda; onModo: (m: ModoVenda) => void; tipoTravado?: boolean;
+  /** Orçamentos › Aprovar: sem ela, nada nasce aprovado e a Venda avulsa fica travada */
+  podeVender: boolean;
+  /** Contratos › Criar: a recorrente aprovada cria o contrato ao salvar */
+  podeContrato: boolean;
+  dados?: DadosDaVenda; novo: boolean;
+  cliente: ReactNode; validade?: ReactNode; children?: ReactNode;
+}) {
+  const orcamento = modo === "ORCAMENTO";
+  const daVenda = orcamento ? "do orçamento" : "da venda";
+  const nomeData = modo === "AVULSA" ? "dataVenda" : "dataOrcamento";
+  const comFinanceiro = dados?.financeiro !== false;
+  const podeAprovar = podeVender && (modo !== "RECORRENTE" || podeContrato);
+  const motivo = podeAprovar ? "" : modo === "RECORRENTE" ? " Criar o contrato direto pede Orçamentos › Aprovar e Contratos › Criar." : " Aprovar pede a permissão Orçamentos › Aprovar.";
   return (
     <FormGrid cols={3}>
-      <FormField label="Situação da negociação" required name="situacaoVenda" valor={v.situacao}
-        dica="Aprovada: ao salvar, gera a OS e a cobrança. Em andamento: só grava a venda, sem OS e sem cobrança, até a aprovação.">
-        <Select value={v.situacao} onChange={(e) => v.setSituacao(e.target.value as SituacaoVenda)} data-situacao-venda>
-          <option value="APROVADA" disabled={!podeAprovar}>Aprovada</option>
+      <div className="sm:col-span-2"><TipoDaVenda valor={modo} onChange={(m) => { onModo(m); v.voltarSituacao(); }} podeAprovar={podeVender} travado={tipoTravado} /></div>
+      <FormField label="Situação da negociação" required name="situacaoVenda" valor={v.situacao} dica={DICA_SITUACAO[modo] + motivo}>
+        <Select value={v.situacao} onChange={(e) => v.setSituacao(e.target.value as SituacaoVenda)} disabled={v.aprovada} data-situacao-venda>
+          <option value="APROVADA" disabled={!podeAprovar}>{orcamento ? "Aprovado" : "Aprovada"}</option>
           <option value="EM_ANDAMENTO">Em andamento</option>
         </Select>
       </FormField>
-      <FormField label="Número da venda" dica="Automático, na mesma sequência dos orçamentos. Confirmado ao salvar.">
-        <div className="flex h-10 items-center rounded-lg border border-surface-border bg-surface-alt/60 px-3 text-sm font-mono font-medium text-ink" data-numero-venda>
-          {codigo || "Automático"}
-        </div>
+      <FormField label={`Número ${daVenda}`} required name="codigo" valor={v.codigo} hint={v.aprovada ? undefined : contador(v.codigo, LIMITES_CAMPOS.numero)}
+        dica="Segue a sequência dos orçamentos. Pode ser trocado enquanto o registro é rascunho. Sem o prefixo, ele entra ao salvar.">
+        <Input value={v.codigo} onChange={(e) => v.setCodigo(e.target.value)} readOnly={v.aprovada} maxLength={LIMITES_CAMPOS.numero} placeholder="Automático"
+          className={cn("font-mono", v.aprovada && "bg-surface-alt/60")} data-numero-venda />
       </FormField>
-      <FormField label="Data da venda" required name="dataVenda" valor={v.dataVenda} dica="Vira a competência da conta a receber.">
-        <InputData value={v.dataVenda} onChange={v.setDataVenda} aria-label="Data da venda" />
+      {cliente}
+      <FormField label={`Data ${daVenda}`} required name={nomeData} valor={v.dataVenda}
+        dica={modo === "AVULSA" ? "Vira a competência da conta a receber." : "A lista filtra e ordena por esta data."}>
+        <InputData value={v.dataVenda} onChange={v.setDataVenda} aria-label={`Data ${daVenda}`} />
       </FormField>
+      {validade}
+      {dados && <CampoVendedor venda={v} dados={dados} novo={novo} />}
+      {comFinanceiro && <CamposClassificacao venda={v} />}
+      {children}
     </FormGrid>
   );
 }
@@ -132,27 +198,26 @@ export function CampoVendedor({ venda: v, dados, novo }: { venda: VendaNaTela; d
   );
 }
 
-export function VendaClassificacao({ venda: v, dados, novo }: { venda: VendaNaTela; dados?: DadosDaVenda; novo: boolean }) {
+/** Categoria financeira e centro de custo: duas células da grade das Informações */
+export function CamposClassificacao({ venda: v }: { venda: VendaNaTela }) {
   return (
-    <div className="card-padded" data-classificacao-venda>
-      <FormSection title="Classificação">
-        <FormGrid cols={3}>
-          <FormField label="Categoria financeira" name="categoriaId" valor={v.categoriaId} dica="A categoria da conta a receber. Em branco, vale a categoria padrão de Categorias financeiras.">
-            <SeletorCategoria tipo="RECEITA" valor={v.categoriaId} onChange={v.setCategoriaId} vazio="Categoria padrão" nome="categoriaId" />
-          </FormField>
-          {dados && <CampoVendedor venda={v} dados={dados} novo={novo} />}
-          <FormField label="Centro de custo" name="centroCustoId" valor={v.centroCustoId}>
-            <SeletorCadastro entidade="centros-custo" valor={v.centroCustoId} vazio="Sem centro de custo" onChange={(id) => v.setCentroCustoId(id)} nome="centroCustoId" />
-          </FormField>
-        </FormGrid>
-      </FormSection>
-    </div>
+    <>
+      <FormField label="Categoria financeira" name="categoriaId" valor={v.categoriaId} dica="A categoria da conta a receber. Em branco, vale a categoria padrão de Categorias financeiras.">
+        <SeletorCategoria tipo="RECEITA" valor={v.categoriaId} onChange={v.setCategoriaId} vazio="Categoria padrão" nome="categoriaId" />
+      </FormField>
+      <FormField label="Centro de custo" name="centroCustoId" valor={v.centroCustoId}>
+        <SeletorCadastro entidade="centros-custo" valor={v.centroCustoId} vazio="Sem centro de custo" onChange={(id) => v.setCentroCustoId(id)} nome="centroCustoId" />
+      </FormField>
+    </>
   );
 }
 
-/** Forma, conta, condição, vencimento e parcelas. Na recorrente, só a forma e a conta: a condição é a do contrato */
-export function VendaPagamento({ venda: v, avulsa, forma, onForma, parcelas, onParcelas, opcoesParcelas, total, erroPlano }: {
-  venda: VendaNaTela; avulsa: boolean;
+/** Forma, conta, condição e vencimento numa linha, e as parcelas. Na recorrente, só a forma e a conta: a condição é a do contrato */
+export function VendaPagamento({ venda: v, recorrente = false, campoForma, comConta = true, forma, onForma, parcelas, onParcelas, opcoesParcelas, total, erroPlano }: {
+  venda: VendaNaTela; recorrente?: boolean;
+  /** No orçamento, a forma é o texto do documento (ex.: 50% na aprovação): o campo vem de quem usa */
+  campoForma?: ReactNode;
+  comConta?: boolean;
   /** O texto gravado (o do documento); fora da lista, continua como opção */
   forma: string; onForma: (texto: string) => void;
   parcelas: number; onParcelas: (n: number) => void; opcoesParcelas: number[];
@@ -166,18 +231,22 @@ export function VendaPagamento({ venda: v, avulsa, forma, onForma, parcelas, onP
   return (
     <div className="card-padded" data-pagamento-venda>
       <FormSection title="Informações de pagamento">
-        <FormGrid cols={avulsa ? 2 : 3}>
+        <div className={cn("grid grid-cols-1 gap-4 sm:grid-cols-2", !recorrente && "lg:grid-cols-4")}>
           <FormField label="Forma de pagamento" name="formaPagamento" valor={forma}>
-            <Select value={forma} onChange={(e) => onForma(e.target.value)} data-forma-venda>
-              <option value="">Não definida</option>
-              {forma && !formas.includes(forma) && <option value={forma}>{forma}</option>}
-              {formas.map((f) => <option key={f} value={f}>{f}</option>)}
-            </Select>
+            {campoForma ?? (
+              <Select value={forma} onChange={(e) => onForma(e.target.value)} data-forma-venda>
+                <option value="">Não definida</option>
+                {forma && !formas.includes(forma) && <option value={forma}>{forma}</option>}
+                {formas.map((f) => <option key={f} value={f}>{f}</option>)}
+              </Select>
+            )}
           </FormField>
-          <FormField label="Conta de recebimento" name="contaBancariaId" valor={v.contaBancariaId}>
-            <SeletorCadastro entidade="contas-bancarias" valor={v.contaBancariaId} vazio="Não definida" onChange={(id) => v.setContaBancariaId(id)} nome="contaBancariaId" />
-          </FormField>
-          {avulsa && (
+          {comConta && (
+            <FormField label="Conta de recebimento" name="contaBancariaId" valor={v.contaBancariaId}>
+              <SeletorCadastro entidade="contas-bancarias" valor={v.contaBancariaId} vazio="Não definida" onChange={(id) => v.setContaBancariaId(id)} nome="contaBancariaId" />
+            </FormField>
+          )}
+          {!recorrente && (
             <FormField label="Condição de pagamento" required name="parcelas" valor={parcelas}>
               <Select value={String(parcelas)} onChange={(e) => { onParcelas(Number(e.target.value)); v.refazerParcelas(); }} data-parcelas-orcamento>
                 <option value="1">À vista</option>
@@ -185,24 +254,28 @@ export function VendaPagamento({ venda: v, avulsa, forma, onForma, parcelas, onP
               </Select>
             </FormField>
           )}
-          {avulsa && (
-            <FormField label={parcelas > 1 ? "Primeiro vencimento" : "Vencimento"} required name="parcelasPlano" valor={v.vencimento} error={erroPlano ?? undefined}
-              dica="Sugerido pelo dia de faturamento do cliente. Sem o dia no cadastro: a data da venda à vista, ou 30 dias depois na parcelada.">
+          {!recorrente && (
+            <FormField label={parcelas > 1 ? "Primeiro vencimento" : "Vencimento"} required={!v.vencimentoOpcional} name="parcelasPlano" valor={v.vencimento} error={erroPlano ?? undefined}
+              dica={v.vencimentoOpcional ? "Em branco, a cobrança conta da data da aprovação."
+                : "Sugerido pelo dia de faturamento do cliente ou, sem ele, pela data da venda."}>
               <InputData value={v.vencimento} onChange={v.mudarVencimento} aria-label={parcelas > 1 ? "Primeiro vencimento" : "Vencimento"} />
             </FormField>
           )}
-        </FormGrid>
-        {avulsa && n > 1 && (
+        </div>
+        {!recorrente && n > 0 && total > 0 && (
           <div className="space-y-2" data-parcelas-da-venda={n}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm text-ink-muted" data-resumo-parcelas>
-                {n} parcelas, de {formatarData(v.plano[0].vencimento)} a {formatarData(v.plano[n - 1].vencimento)}. Última: {formatarMoeda(v.plano[n - 1].valor)}
+                {n === 1 ? `À vista: ${formatarMoeda(v.plano[0].valor)} (100%), em ${formatarData(v.plano[0].vencimento)}`
+                  : `${n} parcelas, de ${formatarData(v.plano[0].vencimento)} a ${formatarData(v.plano[n - 1].vencimento)}. Última: ${formatarMoeda(v.plano[n - 1].valor)}`}
               </p>
-              <Button type="button" variant="secondary" size="sm" aria-expanded={aberto} onClick={() => setAberto((a) => !a)} data-editar-parcelas>
-                {aberto ? "Ocultar parcelas" : "Editar parcelas"}
-              </Button>
+              {n > 1 && (
+                <Button type="button" variant="secondary" size="sm" aria-expanded={aberto} onClick={() => setAberto((a) => !a)} data-editar-parcelas>
+                  {aberto ? "Ocultar parcelas" : "Editar parcelas"}
+                </Button>
+              )}
             </div>
-            {(aberto || !!erroPlano) && <div className="max-w-xl"><TabelaParcelas plano={v.plano} total={total} onMudar={v.mudarParcela} /></div>}
+            {n > 1 && (aberto || !!erroPlano) && <div className="max-w-3xl"><TabelaParcelas plano={v.plano} total={total} onMudar={v.mudarParcela} comForma comPercentual /></div>}
           </div>
         )}
       </FormSection>
@@ -215,17 +288,24 @@ export function BlocoRecolhido({ titulo, aberto = false, dado, children }: { tit
   const [abriu, setAbriu] = useState(aberto);
   return (
     <details className="card group" open={abriu} onToggle={(e) => setAbriu(e.currentTarget.open)} data-bloco-recolhido={dado}>
-      <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-ink sm:px-5 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-ink sm:px-6 [&::-webkit-details-marker]:hidden">
         {titulo}
         <ChevronDown className="h-4 w-4 shrink-0 text-ink-muted transition-transform group-open:rotate-180" aria-hidden />
       </summary>
-      <div className="space-y-6 px-4 pb-4 sm:px-5 sm:pb-5">{children}</div>
+      <div className="space-y-6 px-4 pb-4 pt-2 sm:px-6 sm:pb-6">{children}</div>
     </details>
   );
 }
 
-/** Observações de pagamento e informações fiscais da venda */
-export function VendaObservacoes({ venda: v, recorrente }: { venda: VendaNaTela; recorrente: boolean }) {
+/**
+ * Observações de pagamento e informações fiscais da venda. A natureza de operação (só com produto) vem preenchida com a
+ * que combina com o cliente, a mesma que a emissão sugere; escolher outra grava na venda.
+ */
+export function VendaObservacoes({ venda: v, recorrente, naturezas = [], perfilNfe, comProduto = false }: {
+  venda: VendaNaTela; recorrente: boolean; naturezas?: DadosDaVenda["naturezas"]; perfilNfe?: PerfilNfe | null; comProduto?: boolean;
+}) {
+  const sugerida = naturezaDoPerfil(naturezas, perfilNfe ?? "NAO_CONTRIBUINTE");
+  const comNatureza = comProduto && !!sugerida;
   return (
     <>
       <BlocoRecolhido titulo="Observações de pagamento" aberto={!!v.observacaoPagamento} dado="observacoes-pagamento">
@@ -233,7 +313,15 @@ export function VendaObservacoes({ venda: v, recorrente }: { venda: VendaNaTela;
           <Textarea value={v.observacaoPagamento} onChange={(e) => v.setObservacaoPagamento(e.target.value)} rows={3} maxLength={MAX_OBSERVACAO_PAGAMENTO} data-observacao-pagamento />
         </FormField>
       </BlocoRecolhido>
-      <BlocoRecolhido titulo="Informações fiscais" aberto={!!v.observacaoNota} dado="informacoes-fiscais">
+      <BlocoRecolhido titulo="Informações fiscais" aberto={!!v.observacaoNota || !!v.naturezaId} dado="informacoes-fiscais">
+        {comNatureza && (
+          <FormField label="Natureza de operação" name="naturezaId" valor={v.naturezaId || sugerida.id} dica="Da NF-e de produto. Vem do perfil fiscal do cliente e pode ser trocada aqui ou na emissão.">
+            <Select value={v.naturezaId || sugerida.id} onChange={(e) => v.setNaturezaId(e.target.value === sugerida.id ? "" : e.target.value)} data-natureza-venda>
+              {v.naturezaId && !naturezas.some((n) => n.id === v.naturezaId) && <option value={v.naturezaId}>Natureza atual (inativa)</option>}
+              {naturezas.map((n) => <option key={n.id} value={n.id}>{n.nome}</option>)}
+            </Select>
+          </FormField>
+        )}
         <FormField label="Observações complementares da nota fiscal" dica="Vai no fim da discriminação da NFS-e e nas informações complementares da NF-e.">
           <Textarea value={v.observacaoNota} onChange={(e) => v.setObservacaoNota(e.target.value)} rows={3} maxLength={MAX_OBSERVACAO_NOTA} data-observacao-nota />
         </FormField>

@@ -3,7 +3,7 @@
  * VENDA AVULSA E RECORRENTE NO MESMO FORMULÁRIO (22/12, como no Conta Azul) — components/forms/orcamento-form, num DOM de
  * verdade, com o fetch falso (nada sai da máquina):
  *  - "Tipo da venda": Orçamento (aguarda o cliente), Venda avulsa (aprovada ao salvar: o mesmo "Cliente aprovou") ou Venda
- *    recorrente (contrato: aprovada e convertida pelo mesmo Gerar contrato; ou proposta ao cliente, se marcado);
+ *    recorrente (contrato: aprovada e convertida pelo mesmo Gerar contrato; ou proposta ao cliente, com a situação Em andamento);
  *  - venda avulsa: "Condição de pagamento" à vista ou em N parcelas; vai no POST (à vista = vazio); na recorrente não vai;
  *  - "Enviar ao cliente por e-mail ao salvar": depois do POST, o MESMO envio do Compartilhar (POST .../enviar EMAIL);
  *    desligado sem o e-mail da empresa ou sem "Orçamentos › Editar"; o salvar não depende do envio;
@@ -92,18 +92,22 @@ async function escolher(el: HTMLSelectElement | null, v: string) {
   await esperar();
 }
 async function adicionarServico() {
-  await digitar($("input[placeholder='Pesquisar serviço por nome ou código...']"), "Limpe");
+  // A venda nova abre só com descrição e valor: os itens aparecem ao ligar Detalhar itens
+  if (!$("[data-itens-da-venda]")) await clicar($("[data-detalhar-itens] [role=switch]"));
+  await digitar($("input[placeholder='Pesquisar serviço ou produto por nome ou código...']"), "Limpe");
   await clicar($$("button").find((b) => b.textContent?.includes("Limpeza de split")));
 }
 const salvar = async () => { await act(async () => { $("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); }); await esperar(); await esperar(); };
 const postOrcamento = () => chamadas.find((c) => c.metodo === "POST" && c.url === "/api/orcamentos")?.corpo;
+/** Situação da negociação: Aprovada registra ao salvar; Em andamento espera o cliente */
+const situacao = () => $<HTMLSelectElement>("[data-situacao-venda]")!;
 const envios = () => chamadas.filter((c) => c.metodo === "POST" && c.url.endsWith("/enviar"));
 
 describe("Tipo de venda", () => {
   it("abre em Orçamento; Venda recorrente mostra os dados do contrato e vai como proposta; voltar esconde", async () => {
     await montar();
     expect($("[data-tipo-venda]")!.getAttribute("data-tipo-venda")).toBe("ORCAMENTO");
-    expect($$("[data-tipo-venda-opcao]").map((r) => r.closest("label")!.querySelector(".font-semibold")!.textContent)).toEqual(["Orçamento", "Venda avulsa", "Venda recorrente (contrato)"]);
+    expect($$("[data-tipo-venda-opcao]").map((r) => r.closest("label")!.textContent)).toEqual(["Orçamento", "Venda avulsa", "Venda recorrente"]);
     expect($("[data-condicoes-comerciais]")).not.toBeNull();
     expect(document.body.textContent).not.toContain("Dados do contrato proposto");
 
@@ -146,7 +150,7 @@ describe("Venda avulsa e venda recorrente direto do formulário", () => {
   it("Orçamento: salva e não aprova nada", async () => {
     await montar();
     await adicionarServico();
-    expect($("[data-salvar-orcamento]")!.textContent).toBe("Criar orçamento");
+    expect($("[data-salvar-orcamento]")!.textContent).toBe("Salvar");
     await salvar();
     expect(postOrcamento()?.tipo).toBe("COMUM");
     expect(aprovacoes()).toHaveLength(0);
@@ -155,7 +159,7 @@ describe("Venda avulsa e venda recorrente direto do formulário", () => {
   it("Venda avulsa: depois do POST, o mesmo Cliente aprovou (gera a OS e a conta); abre o orçamento", async () => {
     await montar();
     await clicar($("[data-tipo-venda-opcao=AVULSA]"));
-    expect($("[data-salvar-orcamento]")!.textContent).toBe("Salvar venda");
+    expect($("[data-salvar-orcamento]")!.textContent).toBe("Salvar");
     await adicionarServico();
     await salvar();
     expect(postOrcamento()?.tipo).toBe("COMUM");
@@ -168,8 +172,8 @@ describe("Venda avulsa e venda recorrente direto do formulário", () => {
     respostas["POST /api/orcamentos/o1/gerar-contrato"] = { status: 201, corpo: { contratoId: "k1", numero: "CT-0007" } };
     await montar();
     await clicar($("[data-tipo-venda-opcao=RECORRENTE]"));
-    expect($<HTMLInputElement>("[data-aguardar-cliente]")!.checked).toBe(false);
-    expect($("[data-salvar-orcamento]")!.textContent).toBe("Salvar e criar contrato");
+    expect(situacao().value).toBe("APROVADA");
+    expect($("[data-salvar-orcamento]")!.textContent).toBe("Salvar");
     await adicionarServico();
     await digitar($$<HTMLInputElement>("[data-campo-nome=valorMensal] input")[0], "1200");
     await salvar();
@@ -182,8 +186,8 @@ describe("Venda avulsa e venda recorrente direto do formulário", () => {
   it("Venda recorrente marcada para ir ao cliente: só salva a proposta", async () => {
     await montar();
     await clicar($("[data-tipo-venda-opcao=RECORRENTE]"));
-    await clicar($("[data-aguardar-cliente]"));
-    expect($("[data-salvar-orcamento]")!.textContent).toBe("Criar orçamento");
+    await escolher(situacao(), "EM_ANDAMENTO");
+    expect($("[data-salvar-orcamento]")!.textContent).toBe("Salvar");
     await adicionarServico();
     await digitar($$<HTMLInputElement>("[data-campo-nome=valorMensal] input")[0], "1200");
     await salvar();
@@ -208,21 +212,20 @@ describe("Venda avulsa e venda recorrente direto do formulário", () => {
     expect(avulsa.disabled).toBe(true);
     expect(avulsa.closest("label")!.getAttribute("title")).toBe("Registrar a venda pede a permissão Orçamentos › Aprovar.");
     await clicar($("[data-tipo-venda-opcao=RECORRENTE]"));
-    const aguardar = $<HTMLInputElement>("[data-aguardar-cliente]")!;
-    expect([aguardar.checked, aguardar.disabled]).toEqual([true, true]);
+    expect([situacao().value, situacao().querySelector<HTMLOptionElement>("[value=APROVADA]")!.disabled]).toEqual(["EM_ANDAMENTO", true]);
   });
 
   it("editar uma proposta que já existe: abre como recorrente aguardando o cliente e não aprova ao salvar", async () => {
     respostas["PUT /api/orcamentos/o9"] = { status: 200, corpo: { id: "o9" } };
     await montar({ mode: "editar", inicial: { id: "o9", nome: "Contrato PMOC", clienteId: "c1", tipo: "PROPOSTA_CONTRATO", status: "RASCUNHO", servicos: [], produtos: [], valorMensal: 900 } });
     expect($("[data-tipo-venda]")!.getAttribute("data-tipo-venda")).toBe("RECORRENTE");
-    expect($<HTMLInputElement>("[data-aguardar-cliente]")!.checked).toBe(true);
+    expect(situacao().value).toBe("EM_ANDAMENTO");
   });
 
   it("Clonar uma proposta de contrato: a cópia abre aguardando o cliente (clonar não cria contrato)", async () => {
     await montar({ mode: "novo", copiaDe: { id: "o9", codigo: "ORC-9" }, inicial: { id: "", nome: "Contrato PMOC", clienteId: "c1", tipo: "PROPOSTA_CONTRATO", status: "RASCUNHO", servicos: [], produtos: [], proposta: { valorMensal: 900 } } });
     expect($("[data-tipo-venda]")!.getAttribute("data-tipo-venda")).toBe("RECORRENTE");
-    expect($<HTMLInputElement>("[data-aguardar-cliente]")!.checked).toBe(true);
+    expect(situacao().value).toBe("EM_ANDAMENTO");
   });
 });
 
@@ -338,7 +341,7 @@ describe("Venda recorrente: configurações de recorrência (como no Conta Azul)
   it("?venda=avulsa abre com Venda avulsa marcada; ?venda=recorrente com a recorrente; sem Aprovar, a avulsa abre como Orçamento", async () => {
     await montar({ vendaInicial: "AVULSA" });
     expect($("[data-tipo-venda]")!.getAttribute("data-tipo-venda")).toBe("AVULSA");
-    expect($("[data-salvar-orcamento]")!.textContent).toBe("Salvar venda");
+    expect($("[data-salvar-orcamento]")!.textContent).toBe("Salvar");
     act(() => root.unmount()); document.body.innerHTML = "";
     await montar({ vendaInicial: "RECORRENTE" });
     expect($("[data-tipo-venda]")!.getAttribute("data-tipo-venda")).toBe("RECORRENTE");

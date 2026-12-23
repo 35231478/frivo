@@ -202,6 +202,14 @@ export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], 
 /** Status gravado antigo na URL → etapa do ciclo (links antigos continuam funcionando) */
 const ETAPA_DO_STATUS: Record<string, string> = { REPROVADO: "RECUSADO", CONVERTIDA: "CONVERTIDO" };
 
+/** Tipo de negociação e Tipo de item (como no Conta Azul): valem na lista e nos totais do período. A venda é o registro com a data da venda */
+export function condNegociacao(sp: SP): object[] {
+  return [
+    ...(sp.negociacao === "VENDA" ? [{ dataVenda: { not: null } }] : sp.negociacao === "ORCAMENTO" ? [{ dataVenda: null }] : []),
+    ...(sp.item === "SERVICO" ? [{ servicos: { some: {} } }] : sp.item === "PRODUTO" ? [{ produtos: { some: {} } }] : []),
+  ];
+}
+
 export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), diasVencendo = DIAS_ORCAMENTO_VENCENDO_PADRAO) {
   const where: any = { empresaId };
   const e: any[] = [];
@@ -210,8 +218,8 @@ export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), d
   const porEtapa = etapa ? whereEtapa(etapa, hojeDiaCivil(agora)) : null;
   // Cancelado = orçamento inativado: fica fora da lista padrão (filtre o status ou marque "Mostrar cancelados")
   if (porEtapa) e.push(porEtapa);
-  // Com o chip Situações ligado, ele decide (escolher "Cancelado" traz os cancelados)
-  else if (!mostrarCancelados(sp) && !lerLista(sp.situacoes).length) where.status = { not: "CANCELADO" };
+  // Com o chip Situações ou o quadro Cancelados ligado, ele decide (escolher "Cancelado" traz os cancelados)
+  else if (!mostrarCancelados(sp) && sp.card !== "CANCELADO" && !lerLista(sp.situacoes).length) where.status = { not: "CANCELADO" };
   // Os chips da lista (Field, op04): Situações, Moeda, Cliente e Criado por (lib/orcamentos/filtros-chips.ts)
   e.push(...condicoesChips(sp, hojeDiaCivil(agora)));
   // Sino: respostas do cliente (aprovou/recusou) que ninguém abriu ainda
@@ -219,11 +227,7 @@ export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), d
   // Painel de pendências: enviados que vencem até o prazo do aviso da empresa (lib/orcamentos/ciclo.ts)
   if (sp.validade === FILTRO_VENCENDO) e.push(whereOrcamentoVencendo(hojeDiaCivil(agora), diasVencendo));
   if (sp.pedido === FILTRO_AGUARDANDO_PEDIDO) e.push(whereOrcamentoAguardando());
-  // Tipo de negociação (como no Conta Azul): a venda é o registro com a data da venda
-  if (sp.negociacao === "VENDA") e.push({ dataVenda: { not: null } });
-  if (sp.negociacao === "ORCAMENTO") e.push({ dataVenda: null });
-  if (sp.item === "SERVICO") e.push({ servicos: { some: {} } });
-  if (sp.item === "PRODUTO") e.push({ produtos: { some: {} } });
+  e.push(...condNegociacao(sp));
   if (e.length) where.AND = e;
   const tipoOrcamento = doEnum(sp.tipo, ENUMS_DA_URL.tipoOrcamento);
   if (tipoOrcamento) where.tipo = tipoOrcamento;
@@ -530,13 +534,14 @@ export function whereListaReceber(empresaId: string, sp: SP, periodo: Periodo, a
 /* ───────── Orçamentos: período + cards de funil (o mesmo padrão das telas financeiras) ───────── */
 
 /** Os cards de funil do período de Orçamentos, na ordem da tela */
-export const CARDS_PERIODO_ORCAMENTOS = ["EM_ABERTO", "APROVADO", "RECUSADO", "VENCIDO", "TOTAL"] as const;
+export const CARDS_PERIODO_ORCAMENTOS = ["CANCELADO", "PREVISTO", "APROVADO", "TOTAL"] as const;
 export type CardPeriodoOrcamentos = (typeof CARDS_PERIODO_ORCAMENTOS)[number];
 
 /**
  * where de um card de funil (a validade é dia civil de Brasília, como no ciclo):
- * Em aberto = enviado ainda na validade (visto ou não); Aprovados inclui os que já viraram contrato;
- * Vencidos = enviado com a validade vencida sem resposta; Total = todos menos os cancelados.
+ * Previstos = ainda sem resposta (rascunho e enviado, na validade ou não); Aprovados inclui os que já viraram contrato;
+ * Cancelados = cancelados e recusados; Total = previstos e aprovados, como no Conta Azul. Em aberto, Recusado e
+ * Vencido não têm mais quadro: continuam valendo nos links que já existem.
  */
 export function condCardPeriodoOrcamentos(card: string, agora = new Date()) {
   const hoje = hojeDiaCivil(agora);
@@ -545,7 +550,9 @@ export function condCardPeriodoOrcamentos(card: string, agora = new Date()) {
     case "APROVADO": return { status: { in: ["APROVADO", "CONVERTIDA"] } };
     case "RECUSADO": return { status: "REPROVADO" };
     case "VENCIDO": return { status: "ENVIADO", validadeEm: { lt: hoje } };
-    case "TOTAL": return { status: { not: "CANCELADO" } };
+    case "CANCELADO": return { status: { in: ["CANCELADO", "REPROVADO"] } };
+    case "PREVISTO": return { status: { in: ["RASCUNHO", "ENVIADO"] } };
+    case "TOTAL": return { status: { notIn: ["CANCELADO", "REPROVADO"] } };
     default: return null;
   }
 }
@@ -557,13 +564,22 @@ export function condPeriodoCriacao(p: Periodo) {
 }
 
 /**
+ * O período de Orçamentos e vendas pela DATA do registro (dia civil): a da venda ou a do orçamento. O registro de antes
+ * da coluna tem a data vazia: vale a da criação, a mesma que a lista mostra.
+ */
+export function condPeriodoOrcamentos(p: Periodo) {
+  const faixa = faixaDiaCivil(p);
+  return faixa ? { OR: [{ dataOrcamento: faixa }, { dataOrcamento: null, ...condPeriodoCriacao(p) }] } : null;
+}
+
+/**
  * where da LISTA de Orçamentos: os filtros da URL (whereOrcamentos, sem as datas antigas do painel —
- * o período faz esse papel) + o período pela data de criação + o card de funil clicado.
+ * o período faz esse papel) + o período pela data do orçamento ou da venda + o card de funil clicado.
  */
 export function whereListaOrcamentos(empresaId: string, sp: SP, periodo: Periodo, agora = new Date(), diasVencendo = DIAS_ORCAMENTO_VENCENDO_PADRAO) {
   const base = whereOrcamentos(empresaId, { ...sp, dataInicio: undefined, dataFim: undefined }, agora, diasVencendo);
   const and: object[] = [...(base.AND ?? [])];
-  const per = condPeriodoCriacao(periodo);
+  const per = condPeriodoOrcamentos(periodo);
   if (per) and.push(per);
   const card = condCardPeriodoOrcamentos(sp.card ?? "", agora);
   if (card) and.push(card);

@@ -76,8 +76,8 @@ const esperar = () => act(async () => { for (let i = 0; i < 6; i++) await new Pr
 const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelector(sel) as T | null;
 const $$ = <T extends Element = HTMLElement>(sel: string) => [...document.querySelectorAll(sel)] as T[];
 const txt = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
-const linhasServico = () => $$("[aria-label='Serviços'] [data-item-linha]");
-const linhasProduto = () => $$("[aria-label='Produtos'] [data-item-linha]");
+const linhasServico = () => $$("[data-item-linha][data-grupo=SERVICO]");
+const linhasProduto = () => $$("[data-item-linha][data-grupo=PRODUTO]");
 const nomes = (linhas: HTMLElement[]) => linhas.map((l) => l.querySelector<HTMLInputElement>("input[aria-label='Descrição do item']")?.value ?? "");
 async function montarForm(props: Record<string, unknown> = {}) {
   const { OrcamentoForm } = await import("@/components/forms/orcamento-form");

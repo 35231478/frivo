@@ -164,6 +164,15 @@ async function criarFatura(o: Origem): Promise<ResultadoFaturar> {
 
 
 /**
+ * Os vencimentos escolhidos no formulário. No orçamento, o cliente pode aprovar depois do primeiro vencimento: aí valem a
+ * condição de pagamento e a regra de sempre, contadas da aprovação, para a cobrança não nascer vencida.
+ */
+function planoNaAprovacao(o: { dataVenda: Date | null; parcelasPlano: unknown }) {
+  const plano = lerPlano(o.parcelasPlano);
+  return plano && !o.dataVenda && plano[0].vencimento < chaveHojeBR() ? null : plano;
+}
+
+/**
  * Faturar o orçamento aprovado (com ou sem OS): os itens como o cliente aprovou. `parcial`: só a parte pedida.
  * `usarPlano` (a aprovação): os vencimentos escolhidos na venda. No Faturar manual, quem fatura escolhe as parcelas.
  */
@@ -190,7 +199,7 @@ export async function faturarOrcamento(p: { empresaId: string; usuarioId: string
   return criarFatura({
     empresaId: p.empresaId, usuarioId: p.usuarioId, clienteId: orc.clienteId, vendedorId: orc.vendedorId, diaFaturamento: orc.cliente.diaFaturamento,
     descricao: `${orc.dataVenda ? "Venda" : "Orçamento"} ${orc.codigo} — ${orc.nome}`.slice(0, 300), fatura, origem: { orcamentoId: orc.id }, pcNumero: orc.pedidoCliente?.numero ?? null,
-    parcelamento: p.parcelamento, parcial: p.parcial, classificacao: classificacaoDaConta(orc), plano: p.usarPlano && !p.parcial ? lerPlano(orc.parcelasPlano) : null,
+    parcelamento: p.parcelamento, parcial: p.parcial, classificacao: classificacaoDaConta(orc), plano: p.usarPlano && !p.parcial ? planoNaAprovacao(orc) : null,
     registrar: (tx, _numero, detalhe) => registrarEvento({ empresaId: p.empresaId, orcamentoId: orc.id, tipo: "FATURADO", detalhe, usuarioId: p.usuarioId }, tx),
   });
 }

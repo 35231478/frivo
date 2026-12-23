@@ -179,7 +179,7 @@ describe("Editar orçamento — estoque e margem", () => {
     await esperar(320);
     expect($("[data-info-produto]")).toBeNull();
     expect($("[data-resumo-margem]")).toBeNull();
-    expect($("[role='table'][aria-label='Produtos']")).toBeTruthy();
+    expect($("[role='table'][aria-label='Itens']")).toBeTruthy();
   });
 });
 
@@ -190,7 +190,7 @@ describe("despoluição: o porquê vai para o ⓘ", () => {
     caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
     const totais = calcularOrcamento({ servicos: [{ quantidade: 1, valorUnitario: 100 }], produtos: [], issAliquota: 0 } as any);
     const d = { valor: 0, tipo: "VALOR" } as any;
-    await act(async () => { root.render(createElement(TotaisBloco, { totais, descontoServicos: d, descontoProdutos: d, onDescontoServicos: () => {}, onDescontoProdutos: () => {} })); });
+    await act(async () => { root.render(createElement(TotaisBloco, { totais, desconto: d, onDesconto: () => {} })); });
     const semIss = $("[data-sem-iss]")!;
     expect(semIss.textContent!.trim()).toBe("Sem ISS");
     expect(semIss.querySelector("button, [role='button'], [aria-label]")).toBeTruthy();

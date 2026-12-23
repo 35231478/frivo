@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { gravarFrete, linhaDoFrete, NumeroEmUso, numeroEscolhido } from "@/lib/orcamentos/frete-e-numero-server";
+import { registrarCampos, retratoDoOrcamento } from "@/lib/orcamentos/historico-campos-server";
 import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { issDoOrcamentoNoBanco } from "@/lib/orcamentos/iss-orcamento-server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { artDoCliente, ErroArt } from "@/lib/arts/art-server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { editarVendaAprovada } from "@/lib/orcamentos/editar-venda-server";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { conferirCatalogoDoCliente } from "@/lib/precos/catalogo-cliente-server";
 import { orcamentoSchema } from "@/lib/validations";
@@ -123,12 +127,14 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json(atualizado);
   }
 
-  // Edição completa só em RASCUNHO
-  if (existente.status !== "RASCUNHO") {
-    return NextResponse.json(
-      { erro: "Apenas orçamentos em rascunho podem ser editados" },
-      { status: 400 }
-    );
+  // Edição completa: o rascunho e a venda aprovada sem nota e sem recebimento (lib/orcamentos/editar-venda-server)
+  const aprovada = existente.status === "APROVADO";
+  if (existente.status !== "RASCUNHO" && !aprovada) {
+    return NextResponse.json({ erro: "Só o rascunho ou a venda aprovada se edita." }, { status: 400 });
+  }
+  // Refaz a cobrança: pede também a permissão de quem registra a venda
+  if (aprovada && !pode(session.user!.permissoes, "orcamentos", "aprovar", session.user!.role)) {
+    return NextResponse.json({ erro: "Editar a venda aprovada pede a permissão Orçamentos › Aprovar." }, { status: 403 });
   }
 
   const parsed = orcamentoSchema.safeParse(body);
@@ -136,6 +142,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     return erroDeValidacao(parsed.error);
   }
   const data = parsed.data;
+  // Orçamento aprovado só muda virando venda (Criar venda)
+  if (aprovada && !(data.dataVenda || (data.dataVenda === undefined && existente.dataVenda))) {
+    return NextResponse.json({ erro: "Orçamento aprovado não se edita. Use Criar venda ou Clonar." }, { status: 400 });
+  }
   // Cadastro único, fase 2: trocar para quem ainda não é Cliente confere aqui e marca logo antes de gravar
   const escolha = await prepararEscolha(session.user!, "cliente", data.clienteId, "clienteId");
   if (!escolha.ok) return escolha.resposta;
@@ -194,8 +204,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     ? (await issDoOrcamentoNoBanco(empresaId, { clienteId: data.clienteId, unidadeId: destino(data.unidadeId, existente.unidadeId) })).aliquota
     : Number(existente.issAliquota);
   // "Orçamento E2": a regra de cobrança dos materiais é a congelada no orçamento (não a da configuração de hoje)
-  // Parte 18c: o formulário não traz as despesas (ficam como estão), mas elas entram no total geral
-  const despesas = await prisma.orcamentoDespesa.findMany({ where: { orcamentoId: id }, select: { quantidade: true, valorUnitario: true, valorTotal: true } });
+  // Parte 18c: do formulário só vem o frete; as outras despesas ficam como estão, e todas entram no total geral
+  const gravadas = await prisma.orcamentoDespesa.findMany({ where: { orcamentoId: id }, select: { quantidade: true, valorUnitario: true, valorTotal: true, frete: true } });
+  const frete = data.tipo === "PROPOSTA_CONTRATO" ? undefined : data.frete === null ? 0 : data.frete;
+  const despesas = frete === undefined ? gravadas : [...gravadas.filter((d) => !d.frete), ...(frete > 0 ? [linhaDoFrete(frete)] : [])];
   const valores = montarValoresOrcamento(data, issAliquota, existente.cobrancaMateriais, despesas);
   // O custo dos materiais é decidido aqui (o gravado ou o custo médio), nunca o que veio do navegador
   await fixarCustosDosMateriais(empresaId, id, valores.servicos);
@@ -225,45 +237,65 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   // FX-12: a situação e a versão que a tela abriu, conferidas com o orçamento trancado (o envio, a aprovação pelo link
   // ou outra edição podem ter chegado no meio). Sem a versão (integração, tela antiga), só a situação
   const versao = typeof body.versao === "string" ? body.versao : null;
+  const dados = {
+    nome,
+    // Garantias/não incluso/normas que não vieram: mantém o que o orçamento já tem
+    ...camposCondicoes(data, existente),
+    descricao: data.descricao ?? null,
+    observacao: data.observacao ?? null,
+    validadeEm: data.validadeEm === undefined ? existente.validadeEm : data.validadeEm ? new Date(data.validadeEm) : null,
+    ...valores.campos,
+    ...camposDaVenda(data, valores.totais.totalGeral),
+    ...proposta,
+  };
+  const precoAlterado = trava.alteracoes.length && trava.veredito.ok && trava.veredito.motivo ? textoDaTrilha(trava.alteracoes, trava.veredito.motivo) : null;
+  const registrarPreco = async (tx: Prisma.TransactionClient) => {
+    if (frete !== undefined) await gravarFrete(tx, id, frete);
+    if (precoAlterado) await registrarEvento({ empresaId, orcamentoId: id, tipo: "PRECO_TABELA", usuarioId: session.user!.id, detalhe: precoAlterado }, tx);
+  };
   if (escolha.marca) {
     const g = await escolha.gravar();
     if (!g.ok) return g.resposta;
     data.clienteId = g.id ?? "";
   }
+  if (aprovada) {
+    const r = await editarVendaAprovada({
+      empresaId, usuarioId: session.user!.id, id, versao, dados, valores, clienteId: data.clienteId,
+      unidadeId: destino(data.unidadeId, existente.unidadeId), registrar: registrarPreco,
+    });
+    if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
+    const salvo = await prisma.orcamento.findUniqueOrThrow({ where: { id } });
+    return NextResponse.json({ ...salvo, vendaEditada: { aviso: r.aviso, fatura: r.fatura } });
+  }
   const atualizado = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM orcamentos WHERE id = ${id} FOR UPDATE`;
     const agora = await tx.orcamento.findUniqueOrThrow({ where: { id }, select: { status: true, atualizadoEm: true } });
     if (agora.status !== "RASCUNHO" || (versao && versao !== agora.atualizadoEm.toISOString())) return null;
+    const codigo = await numeroEscolhido(tx, empresaId, data.codigo, existente.codigo, id);
+    const antes = await retratoDoOrcamento(tx, id);
     await apagarItensOrcamento(tx, id);
     await tx.orcamentoOs.deleteMany({ where: { orcamentoId: id } });
 
     const o = await tx.orcamento.update({
       where: { id },
       data: {
-        nome,
-        // Garantias/não incluso/normas que não vieram: mantém o que o orçamento já tem
-        ...camposCondicoes(data, existente),
+        ...dados,
+        codigo,
         clienteId: data.clienteId,
         unidadeId: destino(data.unidadeId, existente.unidadeId),
         contatoClienteId: destino(data.contatoClienteId, existente.contatoClienteId),
-        descricao: data.descricao ?? null,
-        observacao: data.observacao ?? null,
-        validadeEm: data.validadeEm === undefined ? existente.validadeEm : data.validadeEm ? new Date(data.validadeEm) : null,
-        ...valores.campos,
-        ...camposDaVenda(data, valores.totais.totalGeral),
-        ...proposta,
         ordensServico: {
           create: data.ordensServicoIds.map((osId) => ({ ordemServicoId: osId })),
         },
       },
     });
     await gravarItensOrcamento(tx, id, valores);
-    if (trava.alteracoes.length && trava.veredito.ok && trava.veredito.motivo) {
-      await registrarEvento({ empresaId, orcamentoId: id, tipo: "PRECO_TABELA", usuarioId: session.user!.id, detalhe: textoDaTrilha(trava.alteracoes, trava.veredito.motivo) }, tx);
-    }
+    await registrarPreco(tx);
     await registrarMudancaDeTotal({ empresaId, orcamentoId: id, usuarioId: session.user!.id, antes: existente.totalGeral, depois: o.totalGeral }, tx);
+    await registrarCampos(tx, { empresaId, orcamentoId: id, usuarioId: session.user!.id, antes });
     return o;
-  });
+  }).catch((e) => { if (e instanceof NumeroEmUso) return e; throw e; });
+  if (atualizado instanceof NumeroEmUso) return erroNoCampo("codigo", atualizado.message, 409);
   if (!atualizado) return NextResponse.json({ erro: MSG_ORCAMENTO_MUDOU }, { status: 409 });
 
   return NextResponse.json(atualizado);

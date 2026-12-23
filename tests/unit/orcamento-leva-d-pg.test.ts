@@ -193,6 +193,12 @@ describe.skipIf(!URL_PG)("Orçamento, leva D — impressão do orçamento (Postg
     expect(await impressao()).not.toContain("data-materiais-servico");
     expect((await opcoes({ mostrarMateriais: true, mostrarValoresMateriais: true })).status).toBe(200);
     expect(await gravado()).toEqual({ mostrarMateriais: true, mostrarValoresMateriais: false });
+    // O histórico diz quem trocou o modelo; escolher o que já estava não grava
+    expect((await opcoes({ mostrarMateriais: true })).status).toBe(200);
+    const ev = await prisma.orcamentoEvento.findMany({ where: { orcamentoId: orc, tipo: "CAMPOS" }, orderBy: { criadoEm: "asc" } });
+    expect(ev.map((e: any) => [e.usuarioId, e.detalhe])).toEqual([
+      ["u1", "Modelo\tPadrão do sistema\tSem a lista de materiais"], ["u1", "Modelo\tSem a lista de materiais\tPadrão do sistema"],
+    ]);
   });
 
   it("registro antigo com 'valores' ligado no banco: o valor do material não aparece mais; o custo em lugar nenhum; ISS e total intactos", async () => {
