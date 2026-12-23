@@ -9037,6 +9037,8 @@ model PmocAprovacaoMes {
   aprovadoEm    DateTime  @default(now()) @map("aprovado_em")
   ativo         Boolean   @default(true)
   desfeitoEm    DateTime? @map("desfeito_em")
+  /// D-29: o registro do mês como foi aprovado (lib/pmoc-aprovacao-conteudo); compara com o de agora. Vazio = não compara
+  conteudo      Json?
 
   pmoc Pmoc @relation(fields: [pmocId], references: [id], onDelete: Cascade)
 
