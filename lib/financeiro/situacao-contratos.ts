@@ -186,20 +186,20 @@ export const rotuloContrato = (numero: string) => rotuloNumero("Contrato", numer
 export function tabelaSituacaoContratos(s: SituacaoContratos, o: { rotuloPeriodo: string; arquivo: string }): RelatorioTabela {
   return {
     titulo: TITULO_SITUACAO_CONTRATOS,
-    filtros: [`Vencimento: ${o.rotuloPeriodo}`, ...(s.situacao ? [`Situação: ${ROTULO_SITUACAO_CONTRATO[s.situacao]}`] : [])],
+    filtros: [`Vencimento: ${o.rotuloPeriodo}`, ...(s.situacao ? [`Cobranças: ${ROTULO_SITUACAO_CONTRATO[s.situacao]}`] : [])],
     secoes: [{
       titulo: "Contratos",
       larguraPrimeiraPdf: 90,
       colunas: [
-        { titulo: "Contrato", largura: 14 },
+        { titulo: "Número", largura: 14 },
         { titulo: "Cliente", largura: 30 },
         { titulo: "Vendedor", largura: 16 },
         { titulo: "Recorrência", largura: 11 },
         { titulo: "Vigência", largura: 11 },
         { titulo: "Início", largura: 10 },
         { titulo: "Término", largura: 10 },
-        { titulo: "Situação do contrato", largura: 12 },
-        { titulo: "Situação das cobranças", largura: 12 },
+        { titulo: "Contrato", largura: 12 },
+        { titulo: "Cobranças", largura: 12 },
         { titulo: "Parcelas", tipo: "numero" },
         { titulo: "Último pagamento", largura: 11 },
         { titulo: "Valor líquido", tipo: "valor" },
