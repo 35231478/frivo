@@ -143,7 +143,7 @@ const OPERACIONAL: Secao[] = [
             { href: "/estoque/devolucao", modulo: "estoque", acao: "separar", somenteAcao: true },
           ] },
           { href: "/estoque/movimentacoes", icone: ArrowLeftRight, label: "Movimentações manuais", modulo: "estoque" },
-          { href: "/estoque/contagens", icone: ClipboardCheck, label: "Contagens", modulo: "estoque", qualquer: [["estoque", "contar"], ["estoque", "aprovarContagem"]] },
+          { href: "/estoque/contagens", icone: ClipboardCheck, label: "Inventários", modulo: "estoque", qualquer: [["estoque", "contar"], ["estoque", "aprovarContagem"]] },
           { href: "/compras/pedidos", icone: ShoppingCart, label: "Pedidos de compra", modulo: "compras" },
           // Como no Conta Azul, o cadastro de Fornecedores junto das compras: a mesma lista única, já na aba Fornecedores
           { href: "/clientes?perfil=fornecedores", icone: Truck, label: "Fornecedores", modulo: "compras" },

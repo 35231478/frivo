@@ -12,7 +12,7 @@ export const PADRAO_REGRAS_OS = {
 
 export const PADRAO_MATERIAIS_CAMPO = {
   conferirMateriais: true, conferenciaQuais: "TODAS", faturarEsperaConferencia: true, materiaisToleranciaPct: 50, controlarEstoqueVeiculo: false,
-  bloquearEstoqueNegativo: false,
+  bloquearEstoqueNegativo: false, aprovarInventario: false,
 } as const;
 
 /** O portal: a cor, a logo e a mensagem nascem vazias (a cor do Frivo, a logo da empresa, sem mensagem) */

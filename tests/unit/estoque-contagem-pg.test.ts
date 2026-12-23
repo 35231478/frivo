@@ -239,7 +239,7 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
     expect((await chamar("estoque/contagens/[id]/cancelar", "POST", { id }, { motivo: "" })).status).toBe(400);
     expect((await chamar("estoque/contagens/[id]/cancelar", "POST", { id }, { motivo: "Contagem errada" })).status).toBe(200);
     expect(await prisma.contagemEstoque.findUnique({ where: { id } })).toMatchObject({ situacao: "CANCELADA", canceladoPorId: "u-gestor", cancelamentoMotivo: "Contagem errada" });
-    expect((await contar(id, [{ produtoId: "p-tubo", quantidade: 2 }])).json.erro).toBe("A contagem foi cancelada.");
+    expect((await contar(id, [{ produtoId: "p-tubo", quantidade: 2 }])).json.erro).toBe("O inventário foi cancelado.");
     expect(await saldo("p-tubo")).toBe(10);
   });
 
@@ -302,7 +302,7 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
     expect((await chamar("estoque/contagens/[id]/concluir", "POST", { id })).status).toBe(200);
     // Em conferência (ou encerrada) não troca mais
     gestor();
-    expect(await trocar("u-conta")).toMatchObject({ status: 409, json: { erro: "Só a contagem aberta troca quem conta." } });
+    expect(await trocar("u-conta")).toMatchObject({ status: 409, json: { erro: "Só o inventário em andamento troca quem conta." } });
     expect((await prisma.contagemEstoque.findUnique({ where: { id } })).responsavelId).toBe("u-conta2");
   });
 

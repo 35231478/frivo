@@ -29,7 +29,7 @@ export const PAGINAS_DO_PAINEL: readonly string[] = [
   "/documentacao-equipe", "/documentacao-equipe/novo", "/documentos-empresa",
   "/equipamentos", "/equipamentos/[id]", "/equipamentos/conferir", "/equipamentos/manuais", "/equipamentos/[id]/editar", "/equipamentos/novo", "/equipamentos/novo/foto",
   "/equipes", "/equipes/[id]/editar", "/equipes/app-colaborador", "/equipes/app-colaborador/metricas", "/equipes/montador", "/equipes/novo",
-  "/estoque", "/estoque/[id]", "/estoque/contagens", "/estoque/contagens/[id]", "/estoque/contagens/[id]/contar",
+  "/estoque", "/estoque/[id]", "/estoque/contagens", "/estoque/contagens/nova", "/estoque/contagens/[id]", "/estoque/contagens/[id]/contar",
   "/estoque/categorias-produto", "/estoque/devolucao", "/estoque/devolucao/[id]", "/estoque/marcas", "/estoque/unidades", "/estoque/locais", "/estoque/notas", "/estoque/notas/[id]", "/estoque/produtos", "/estoque/separacao", "/estoque/tabelas-preco",
   "/estoque/separacao/[id]", "/estoque/veiculos", "/estoque/movimentacoes", "/estoque/movimentacoes/nova", "/estoque/movimentacoes/[id]/editar",
   "/estoque/relatorios/giro-abc", "/estoque/relatorios/movimentacoes", "/financeiro/relatorios/compras-categorias",

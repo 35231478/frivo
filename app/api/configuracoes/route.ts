@@ -180,6 +180,8 @@ const configuracaoSchema = z.object({
   controlarEstoqueVeiculo: z.boolean().optional(),
   // Lacunas de Compras e Estoque: recusar a saída que deixaria o saldo negativo (separação e saída manual)
   bloquearEstoqueNegativo: z.boolean().optional(),
+  // Inventário: concluir espera a aprovação de outra pessoa (desligado: concluir já ajusta o saldo)
+  aprovarInventario: z.boolean().optional(),
   // Ficha da OS, parte 5 (etapa A conferir, lib/os/conferencia): quais OS passam pela conferência e se Faturar espera
   conferenciaQuais: z.enum(["TODAS", "DESTAQUE"], { errorMap: () => ({ message: "Escolha quais OS passam pela conferência." }) }).optional(),
   faturarEsperaConferencia: z.boolean().optional(),

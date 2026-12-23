@@ -53,7 +53,7 @@ export function TopoListaEstoque({ total, podeLancar, veCusto, podeExportar = fa
   ];
   const planilha = "/api/importacao/estoque/exportar";
   const botoes: BotaoDoTopo[] = [
-    ...(podeInventario ? [{ id: "inventario", rotulo: "Novo inventário", icone: ClipboardCheck, href: "/estoque/contagens?nova=1", dados: { "data-novo-inventario": "" } } satisfies BotaoDoTopo] : []),
+    ...(podeInventario ? [{ id: "inventario", rotulo: "Novo inventário", icone: ClipboardCheck, href: "/estoque/contagens/nova", dados: { "data-novo-inventario": "" } } satisfies BotaoDoTopo] : []),
     ...(podeCadastrar ? [{ id: "produto", rotulo: "Cadastro de produto", icone: PackagePlus, href: "/estoque/produtos?novo=1", dados: { "data-cadastro-produto": "" } } satisfies BotaoDoTopo] : []),
     ...(podeExportar ? [{
       id: "exportar", rotulo: "Exportar", icone: Sheet, opcoes: [

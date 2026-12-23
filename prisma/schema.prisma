@@ -1123,6 +1123,10 @@ model Configuracao {
   /// manual (o técnico em campo não trava). Desligado (padrão): o negativo passa com aviso, como sempre.
   bloquearEstoqueNegativo Boolean @default(false) @map("bloquear_estoque_negativo")
 
+  /// Inventário (padrão Conta Azul): desligado (padrão), concluir já ajusta o saldo. Ligado, o inventário concluído espera
+  /// a aprovação de quem tem Estoque › Aprovar contagem
+  aprovarInventario Boolean @default(false) @map("aprovar_inventario")
+
   /// A34 (ocorrências): a abertura automática, o painel "Ocorrências" e os avisos ligados. Desligado, o menu, o painel,
   /// o contador e a seção do portal somem e nada abre sozinho (as ocorrências que já existem ficam guardadas)
   ocorrenciasLigadas              Boolean  @default(true) @map("ocorrencias_ligadas")
@@ -3100,9 +3104,13 @@ model ContagemEstoque {
   empresaId          String    @map("empresa_id")
   /// Número sequencial por empresa (CNT-1, CNT-2…)
   numero             Int
-  /// "ALMOXARIFADO" | "VEICULO"
+  /// O nome do inventário, obrigatório na tela; vazio nos de antes (mostra "Inventário CNT-n")
+  descricao          String?
+  /// O dia do inventário. Antes do dia em que foi criado: as quantidades valem para o fim daquele dia
+  dataInventario     DateTime? @map("data_inventario") @db.Date
+  /// "ALMOXARIFADO" (o local principal) | "LOCAL" (outro local de estoque) | "VEICULO"
   localTipo          String    @default("ALMOXARIFADO") @map("local_tipo")
-  /// O veículo contado (local VEICULO) — sem FK, como o local_id do razão
+  /// O veículo ou o outro local contado (locais VEICULO e LOCAL) — sem FK, como o local_id do razão
   veiculoId          String?   @map("veiculo_id")
   /// Só os produtos desta categoria (opcional) — sem FK: a categoria inativada não some da contagem
   categoriaProdutoId String?   @map("categoria_produto_id")
