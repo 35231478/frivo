@@ -667,15 +667,15 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     campos: [
       { key: "nome", secao: SECAO_SERVICO, label: "Nome", obrigatorio: true, placeholder: "Ex: Manutenção Preventiva", caixa: "nome" },
       { key: "codigo", secao: SECAO_SERVICO, label: "Código", placeholder: "Vazio = gerado pelo nome (ex.: MANU01)" },
+      { key: "valorPadrao", secao: SECAO_SERVICO, label: "Valor padrão (R$)", tipo: "moeda", placeholder: "0,00" },
       { key: "unidade", secao: SECAO_SERVICO, label: "Unidade", tipo: "select", opcoes: UNIDADES_SERVICO },
+      // COM-1: categoria livre (ex.: "Instalação") — as regras de comissão podem valer para uma categoria inteira
+      { key: "categoria", secao: SECAO_SERVICO, label: "Categoria", placeholder: "Ex.: Instalação, Manutenção", ajuda: "Agrupa serviços parecidos. As regras de comissão podem valer para uma categoria inteira." },
       // Anotações 03/12: "Disponível para" — vazio = todos os clientes; uma tabela = só os clientes dela (lib/precos/catalogo-cliente)
       {
         key: "tabelaExclusivaId", secao: SECAO_SERVICO, label: "Disponível para", tipo: "cadastro", cadastro: "tabelas-preco", relacao: "tabelaExclusiva", vazio: "Todos os clientes",
         ajuda: "“Todos os clientes” = catálogo geral. Escolha uma tabela de preço para o item ser exclusivo dela: nos orçamentos, OS, contratos e medições ele só aparece para os clientes ligados a essa tabela (e nunca para cliente sem tabela).",
       },
-      { key: "valorPadrao", secao: SECAO_SERVICO, label: "Valor padrão (R$)", tipo: "moeda", placeholder: "0,00" },
-      // COM-1: categoria livre (ex.: "Instalação") — as regras de comissão podem valer para uma categoria inteira
-      { key: "categoria", secao: SECAO_SERVICO, label: "Categoria", placeholder: "Ex.: Instalação, Manutenção", ajuda: "Agrupa serviços parecidos. As regras de comissão podem valer para uma categoria inteira." },
       { key: "descricao", secao: SECAO_SERVICO, label: "Descrição", tipo: "textarea" },
       // E3.2: composição (produto solto ou kit + quantidade; override opcional). Viaja como JSON; serviço sem composição = como sempre
       { key: "materiais", label: "Materiais padrão", tipo: "estruturado", grupo: GRUPO_MATERIAIS,

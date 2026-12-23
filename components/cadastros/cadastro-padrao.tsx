@@ -874,7 +874,7 @@ export function GrupoDuasColunas({ campos, valores, mudar, bloqueado }: GrupoFor
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3" data-grupo-colunas>
       {campos.map((c) => (
-        <CampoCadastroForm key={c.key} campo={c} valores={valores} mudar={mudar} bloqueado={bloqueado(c)} className={c.tipo === "textarea" || c.key === "nome" ? "sm:col-span-2" : undefined} />
+        <CampoCadastroForm key={c.key} campo={c} valores={valores} mudar={mudar} bloqueado={bloqueado(c)} className={c.tipo === "textarea" || c.tipo === "booleano" || c.key === "nome" ? "sm:col-span-2" : undefined} />
       ))}
     </div>
   );

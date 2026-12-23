@@ -1,0 +1,53 @@
+﻿número;tela;onde;como é na referência;como está no Frivo;peso;situação
+1;Dados da empresa;formulário, CNPJ;CNPJ no começo, com botão que traz os dados da Receita;"CNPJ na segunda linha, sem consulta; tudo digitado à mão";muda o trabalho da pessoa;"corrigido em este PR: botão Consultar traz razão social, CNAE, fundação, contato e endereço; nada grava antes do Salvar"
+2;Dados da empresa;CNPJ depois da primeira nota;Edição do CNPJ bloqueada, com o motivo;CNPJ sempre editável, mesmo com nota autorizada;muda o trabalho da pessoa;corrigido em este PR: bloqueado na tela e no servidor depois da primeira nota autorizada em produção
+3;Dados da empresa;data de fundação;Campo Data de fundação;Não existia;incomoda;corrigido em este PR: coluna nova empresas.data_fundacao
+4;Dados da empresa;regime de tributação;Regime no mesmo formulário;Só em Dados fiscais;incomoda;corrigido em este PR: aparece só para leitura, com link para Dados fiscais, onde vale para as notas
+5;Dados da empresa;rodapé;Cancelar à esquerda e Salvar à direita;Só Salvar;incomoda;corrigido em este PR
+6;Dados da empresa;tipo de pessoa;Escolha entre Jurídica e Física;"Só pessoa jurídica; o CNPJ é obrigatório no banco";incomoda;falta decisão do Edione: atender empresa sem CNPJ (pessoa física)? Mexe em cadastro, notas e assinatura
+7;Dados da empresa;inscrição municipal;Junto dos dados da empresa;Só em Dados fiscais, com link;detalhe;fica por decisão do Edione: CF-08, a inscrição municipal se edita só em Dados fiscais
+8;Usuários;novo usuário;Mostra as permissões do perfil escolhido, por seção;"Só o nome do perfil; para saber o que libera, era preciso abrir Perfis de acesso";muda o trabalho da pessoa;corrigido em este PR: seções que abrem e fecham, só leitura, sem os módulos desligados
+9;Usuários;lista;Usuários agrupados por perfil, em cartões;Tabela com busca, abas de situação e coluna Perfil;detalhe;fica: a tabela é o padrão das listas do Frivo (#1347 e #1435) e mostra também o último acesso e o convite
+10;Usuários;cartão Parceiros;Atalho para o contador na mesma tela;Contador é um item próprio de Configurações;detalhe;fica: o item está no mesmo grupo do menu
+11;Perfis de acesso;botão Atualizar;A lista se atualiza sozinha;Tem o botão Atualizar;detalhe;"fica: não atrapalha o trabalho; a retirada cabe à sessão que cuida das palavras e dos topos"
+12;Parceiros (contador);lista;Duas vagas fixas, com Conectar em cada uma;Contagem 0 de 2 e botão de convite, mais o pacote mensal do contador;detalhe;fica: mesmo limite de dois e o mesmo passo a passo
+13;Meu acesso;dados pessoais;Cada linha com o próprio Editar;Campos abertos com um Salvar;detalhe;fica por decisão do Edione: 16/12, topo compacto e abas do Meu perfil
+14;Meu acesso;duas etapas;Aviso e botão Verificar na seção Segurança;Ativar na aba Segurança, com as sessões abertas;detalhe;"fica: mesma função; o Frivo mostra ainda as sessões"
+15;Produto;formulário;Seções que abrem e fecham: Informações do produto e Estoque;Lista única de campos, uma coluna;muda o trabalho da pessoa;corrigido em este PR: seções e duas colunas, com o nome na largura toda
+16;Produto;quantidades no cadastro;Disponível, reservada, total e custo médio;Só na tela Estoque;muda o trabalho da pessoa;"corrigido em este PR: só leitura; o custo médio segue a permissão de ver custo"
+17;Produto;estoque máximo;Campo Estoque máximo;Só o mínimo;muda o trabalho da pessoa;"corrigido em este PR: coluna nova produtos.estoque_maximo; a sugestão de compra completa até o máximo"
+18;Produto;colunas da lista;Produto, SKU, formato, valor, estoque disponível, situação;"Sem o disponível; Unidade e Est. mín. cortavam o nome";incomoda;"corrigido em este PR: coluna Disponível; Unidade, Est. mín. e Est. máx. no menu Colunas"
+19;Produto;planilha;Traz mínimo e máximo;Só o mínimo;incomoda;corrigido em este PR: coluna estoque_maximo no modelo, na importação e na exportação
+20;Produto;excluir em lote;Excluir vários de uma vez;"Só um por vez, quando não há uso; em lote, inativar";incomoda;falta decisão do Edione: excluir em lote? O projeto deixou de fora de propósito, sem decisão registrada
+21;Produto;centro de custo;Campo no cadastro;Não existe;incomoda;falta decisão do Edione: levar o centro de custo do produto para a conta a pagar da compra? Sem isso o campo não teria efeito
+22;Produto;conversão na compra;Unidade de compra e fator;Unidade de uso e fator, e o fator da nota no de-para do fornecedor;detalhe;fica: a conversão já existe na nota de compra
+23;Produto;ações da linha;Menu com Editar, etiqueta, Inativar, Clonar e Excluir;"Só Editar na linha; o resto no produto aberto";detalhe;fica por decisão do Edione: #1347, decisão 1
+24;Serviço;formulário;Seção Informações do serviço que abre e fecha;Campos soltos, uma coluna, antes das seções fiscais;incomoda;corrigido em este PR
+25;Serviço;salvar;Salvar e criar outro;Só Salvar;muda o trabalho da pessoa;corrigido em este PR
+26;Serviço;clonar;Clonar o serviço;Não há;muda o trabalho da pessoa;em PR: #1375
+27;Serviço;valor de custo e centro de custo;Campos no cadastro;O custo vem dos materiais e da mão de obra da OS;incomoda;falta decisão do Edione: usar um custo fixo por serviço na margem? Hoje o campo não teria efeito
+28;Tabela de preço;regra de ajuste;Em percentual ou em reais;Só percentual;muda o trabalho da pessoa;"corrigido em este PR: coluna nova tabelas_preco.regra_valor; vale em orçamento, OS e medição"
+29;Tabela de preço;formulário;Seções que abrem e fecham: identificação, regra, vigência e itens;Tudo aberto, em sequência;incomoda;corrigido em este PR
+30;Tabela de preço;vigência;Diz que sem término vale por tempo indefinido;Não dizia;detalhe;corrigido em este PR
+31;Tabela de preço;arredondamento;Escolha do arredondamento do preço ajustado;Arredonda no centavo;incomoda;falta decisão do Edione: quais arredondamentos oferecer? Muda o preço que o cliente vê
+32;Tabela de preço;tipo;Produtos, serviços ou ambos na tabela;O alcance é da regra (todos, só serviços ou só produtos);detalhe;fica por decisão do Edione: D4, tabela sem Tipo
+33;Tabela de preço;clonar;Clonar a tabela;Não há;muda o trabalho da pessoa;em PR: #1375
+34;Contas financeiras;configurar conciliação;Botão no topo;Não há;incomoda;em PR: #1284
+35;Contas financeiras;lista;Tabela de contas;Tabela com cartões de saldo em cima e coluna Saldo;detalhe;fica: o saldo é informação a mais do Frivo
+36;Categorias;topo e árvore;Cadastrar, Configurar categorias padrão, abas e árvore;Igual;detalhe;igual: nada a corrigir
+37;Centros de custo;código;Campo e coluna Código;Só o nome;muda o trabalho da pessoa;corrigido em este PR: coluna nova centros_custo.codigo, opcional, sem repetir na empresa, na busca e na planilha
+38;Centros de custo;situação;Coluna Situação;A situação só aparecia nas abas;incomoda;"corrigido em este PR; o #1284 traz a mesma coluna"
+39;Centros de custo;salvar;Cadastro em sequência;Só Salvar;incomoda;corrigido em este PR: Salvar e criar outro
+40;Cargos, categorias de produto, tipos de problema e motivos;salvar;Salvar e criar outro;Só Salvar;incomoda;corrigido em este PR
+41;Equipamentos;colunas;Número de série, modelo e tipo;Juntos em Identificação, sem ordenar;incomoda;corrigido em este PR: três colunas no menu Colunas
+42;Equipamentos;campos personalizados;Aba Campos personalizados;Não há;muda o trabalho da pessoa;falta decisão do Edione: A9, campos personalizados do equipamento, segue em aberto com ele
+43;Equipamentos;excluir;Excluir na gaveta;Só Inativar;incomoda;em PR: #1375
+44;Veículos;colunas;Placa, marca, modelo, registro e data de criação em colunas;Placa, marca e modelo numa coluna só;incomoda;corrigido em este PR: Placa, Marca, Modelo, Quilometragem e Cadastrado em no menu Colunas
+45;Veículos;QR Code;Gerar QR Code no topo;Não há;incomoda;falta decisão do Edione: QR Code de veículo abre o quê: o checklist ou a ficha?
+46;Veículos;linha;Só Editar;Checklist e Editar, colunas Responsável e Avisos;detalhe;fica por decisão do Edione: #1267
+47;Colaboradores;colunas;Endereço;Não havia;detalhe;corrigido em este PR: no menu Colunas, só para quem vê dados pessoais
+48;Colaboradores;localização;Coluna Geolocalização e e-mail verificado;"Não há coluna; a posição fica no mapa da equipe";detalhe;fica: a informação está no mapa e no Acesso ao app
+49;Colaboradores;formulário;Abas na ficha;Sete abas em duas linhas;detalhe;fica por decisão do Edione: Leva J
+50;Equipes;onde fica;Tela própria;Dentro de Colaboradores;detalhe;fica por decisão do Edione: D19
+51;Tipos de OS e de equipamento;clonar;Clonar o tipo;Não há;incomoda;em PR: #1375 (tipos de OS)
+52;Todas as listas;botão Atualizar;Atualizar no topo (Field);A lista se atualiza sozinha;detalhe;fica por decisão do Edione: #1347, decisão 1

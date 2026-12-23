@@ -239,7 +239,7 @@ const COLUNAS: ColunaPro[] = [
   { id: "avisos", titulo: "Avisos", largura: 190 },
   { id: "status", titulo: "Status", largura: 124 },
   // As colunas do Field que o Frivo mostra sob pedido (Colunas): escondidas por padrão
-  { id: "placa", titulo: "Placa", largura: 96, oculta: true },
+  { id: "placa", titulo: "Placa", largura: 96, classe: "truncate", oculta: true },
   { id: "marca", titulo: "Marca", largura: 120, classe: "truncate", oculta: true },
   { id: "modelo", titulo: "Modelo", largura: 150, classe: "truncate", oculta: true },
   { id: "km", titulo: "Quilometragem", largura: 120, alinhar: "direita", oculta: true },
