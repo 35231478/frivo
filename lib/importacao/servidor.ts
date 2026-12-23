@@ -821,7 +821,7 @@ async function gravarLinha(entidade: EntidadeImportacao, l: LinhaAnalisada, empr
 
 /**
  * Categorias, centros de custo e contas financeiras (mudança de sistema). A categoria que já existe só muda de grupo
- * (quando a planilha traz um grupo do plano); o centro que já existe fica como está; a conta que já existe recebe banco,
+ * (quando a planilha traz um grupo do plano); o centro que já existe só recebe o código; a conta que já existe recebe banco,
  * agência, conta e saldo inicial. Conta padrão: uma por empresa (marcar esta desmarca a outra, na mesma transação).
  */
 async function gravarFinanceiroDaImplantacao(
@@ -837,10 +837,10 @@ async function gravarFinanceiroDaImplantacao(
   }
   if (entidade === "centros-custo") {
     if (l.status === "criar") {
-      const c = await prisma.centroCusto.create({ data: { empresaId, nome: String(dados.nome), ativo: true }, select: { id: true } });
+      const c = await prisma.centroCusto.create({ data: { empresaId, nome: String(dados.nome), codigo: (dados.codigo as string | undefined) ?? null, ativo: true }, select: { id: true } });
       return { r: "criado", id: c.id };
     }
-    await atualizar(tabela(entidade), { id: l.existenteId, empresaId }, {});
+    await atualizar(tabela(entidade), { id: l.existenteId, empresaId }, dados.codigo ? { codigo: dados.codigo } : {});
     return { r: "atualizado", id: l.existenteId };
   }
   const { nome, saldoInicialEm, ...resto } = dados;

@@ -1,6 +1,7 @@
 import { semDecimal } from "@/lib/decimal";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { cnpjTravado } from "@/lib/empresa/cnpj-travado";
 import { ConfiguracoesClient } from "@/components/forms/configuracoes-client";
 import { responsaveisTecnicos } from "@/lib/rt/responsaveis-server";
 
@@ -18,5 +19,7 @@ export async function TelaEmpresa({ parte }: { parte: "empresa" | "preferencias"
   const tecnicosRt = parte === "empresa" ? await responsaveisTecnicos(empresaId) : [];
 
   // Decimal não atravessa para o cliente: todos (ISS, multa e juros do boleto, e os que vierem) vão como número
-  return <ConfiguracoesClient empresa={empresa!} config={semDecimal(config)} parte={parte} tecnicosRt={tecnicosRt} />;
+  const [fiscal, travado] = parte === "empresa"
+    ? await Promise.all([prisma.empresaFiscal.findUnique({ where: { empresaId }, select: { regimeTributario: true } }), cnpjTravado(empresaId)]) : [null, false];
+  return <ConfiguracoesClient regimeTributario={fiscal?.regimeTributario ?? null} cnpjTravado={travado} empresa={empresa!} config={semDecimal(config)} parte={parte} tecnicosRt={tecnicosRt} />;
 }

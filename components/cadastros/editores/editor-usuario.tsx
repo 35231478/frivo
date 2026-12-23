@@ -12,6 +12,8 @@ import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/compon
 import { Drawer } from "@/components/ui/drawer";
 import { Modal } from "@/components/ui/modal";
 import { salvarCadastro, type EditorCadastroProps } from "@/components/cadastros/cadastro-padrao";
+import { PermissoesDoPerfil } from "@/components/cadastros/permissoes-do-perfil";
+import type { Permissoes } from "@/lib/permissoes";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 
 /**
@@ -133,6 +135,7 @@ export function criarEditorUsuario(usuarioAtualId: string) {
 
     const proprio = item?.id === usuarioAtualId;
     const admin = item?.role === "ADMIN";
+    const perfilEscolhido = perfis.find((p) => p.id === perfilAcessoId);
 
     async function salvar() {
       const faltando: Record<string, string> = {};
@@ -185,6 +188,7 @@ export function criarEditorUsuario(usuarioAtualId: string) {
                   {...(item ? { vazio: "Sem perfil (sem acesso)" } : { placeholder: "Escolha o perfil" })} />
               )}
             </FormField>
+            {perfilEscolhido && !admin && <PermissoesDoPerfil nome={perfilEscolhido.nome} permissoes={(perfilEscolhido.permissoes ?? {}) as Permissoes} />}
             {!item && <p className="text-xs text-ink-muted bg-surface-alt rounded-lg px-3 py-2">A senha não é definida aqui: a pessoa recebe um link (72 h, uso único) para criar a dela.</p>}
           </div>
           </ErrosDoFormulario>

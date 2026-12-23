@@ -713,6 +713,7 @@ const produtos: DefImportacao = {
     { chave: "valor_padrao", titulo: "valor_padrao", ajuda: "Valor em R$ (ex.: 1.250,00)", exemplo: "890,00", apelidos: ["valor", "preco", "preco_padrao", ...APELIDOS_PRECO_VENDA] },
     // "Estoque" sozinho, na planilha do sistema anterior, é o SALDO (vai na planilha de estoque), não o mínimo
     { chave: "estoque_minimo", titulo: "estoque_minimo", ajuda: "Estoque mínimo (número inteiro)", exemplo: "5", apelidos: ["minimo", "estoque_min", "qtd_minima", "quantidade_minima"] },
+    { chave: "estoque_maximo", titulo: "estoque_maximo", ajuda: "Estoque máximo (número inteiro): a sugestão de compra completa até ele. Vazio = não muda.", exemplo: "20", apelidos: ["maximo", "estoque_max", "qtd_maxima", "quantidade_maxima"] },
     { chave: "uso", titulo: "uso", ajuda: "Material (consumo do serviço; a cobrança segue Configurações › Orçamento) ou Peça (vendida à parte). Vazio: produto novo vira Material; o que já existe não muda.", exemplo: "Material", opcoes: OPCOES_USO_PRODUTO.map((o) => o.rotulo), apelidos: ["tipo_uso", "uso_produto", "classificacao"] },
     // ANOTAÇÕES 02/12 (Estoque): texto livre; vazio = não muda o que já está no cadastro
     { chave: "local_estoque", titulo: "local_estoque", ajuda: "Onde o produto fica guardado (ex.: Almoxarifado · prateleira B3). Vazio = não muda.", exemplo: "Almoxarifado · prateleira B3", apelidos: ["local", "local_no_estoque", "localizacao", "localizacao_estoque", "endereco_estoque"] },
@@ -727,7 +728,7 @@ const produtos: DefImportacao = {
   }],
   exportar: (p) => ({
     codigo: txt(p.codigo), nome: txt(p.nome), descricao: txt(p.descricao), unidade: rotuloDe(UNIDADES_PRODUTO, p.unidade),
-    valor_padrao: num(p.valorPadrao, 2), estoque_minimo: num(p.estoqueMinimo), uso: rotuloDe(OPCOES_USO_PRODUTO, p.uso),
+    valor_padrao: num(p.valorPadrao, 2), estoque_minimo: num(p.estoqueMinimo), estoque_maximo: num(p.estoqueMaximo), uso: rotuloDe(OPCOES_USO_PRODUTO, p.uso),
     local_estoque: txt(p.localEstoque), codigo_origem: txt(p.codigoOrigem),
     ncm: txt(formatarNcm(p.ncm as string | null)), cest: txt(formatarCest(p.cest as string | null)), origem: txt(p.origemMercadoria),
     unidade_tributavel: txt(p.unidadeTributavel), ean: txt(p.gtin), id_sistema: txt(p.id),
@@ -749,6 +750,8 @@ const produtos: DefImportacao = {
     if (un.erro) erros.push(un.erro);
     const valor = lerNumero(v.valor_padrao, "valor_padrao", erros);
     const estoque = lerNumero(v.estoque_minimo, "estoque_minimo", erros, { inteiro: true });
+    const maximo = lerNumero(v.estoque_maximo, "estoque_maximo", erros, { inteiro: true });
+    if (typeof estoque === "number" && typeof maximo === "number" && maximo < estoque) erros.push("estoque_maximo: precisa ser igual ou maior que o estoque_minimo.");
     const uso = opcao(v.uso, OPCOES_USO_PRODUTO, "uso");
     if (uso.erro) erros.push(uso.erro);
     const origemMerc = lerOrigemMercadoria(v.origem);
@@ -757,7 +760,7 @@ const produtos: DefImportacao = {
     const chaves = chavesItem(id, cod.codigo, rotulo);
     if (origem && !id && cod.codigo == null) chaves.unshift(`orig:${chaveNome(origem)}`);
     const r = validarPeloCadastro(CADASTROS.produtos, {
-      nome: rotulo || undefined, descricao: texto(v.descricao), unidade: un.valor, valorPadrao: valor, estoqueMinimo: estoque, uso: uso.valor,
+      nome: rotulo || undefined, descricao: texto(v.descricao), unidade: un.valor, valorPadrao: valor, estoqueMinimo: estoque, estoqueMaximo: maximo, uso: uso.valor,
       localEstoque: texto(v.local_estoque), codigoOrigem: origem,
       ncm: texto(v.ncm), cest: texto(v.cest), origemMercadoria: origemMerc.valor, unidadeTributavel: texto(v.unidade_tributavel), gtin: texto(v.ean),
     }, erros, rotulo, chaves, ctx);
@@ -1571,9 +1574,10 @@ const centrosCusto: DefImportacao = {
   entidade: "centros-custo", singular: "centro de custo", plural: "centros de custo", chaveDescricao: "nome",
   colunas: [
     { chave: "nome", titulo: "nome", obrig: true, ajuda: "Nome do centro de custo (até 120 caracteres)", exemplo: "Manutenção", apelidos: ["centro_de_custo", "centro_custo", "centro", "nome_do_centro_de_custo", "descricao"] },
+    { chave: "codigo", titulo: "codigo", ajuda: "Código do centro (até 20 caracteres, opcional). Vazio = não muda", exemplo: "10.01", apelidos: ["cod", "codigo_do_centro", "codigo_centro_de_custo"] },
     { chave: "ativo", titulo: "ativo", ajuda: "Sim ou Não (vazio = Sim). Não = fica de fora", exemplo: "Sim", opcoes: ["Sim", "Não"], apelidos: ["situacao", "status", "esta_ativo"] },
   ],
-  exportar: (c) => ({ nome: txt(c.nome), ativo: c.ativo === false ? "Não" : "Sim" }),
+  exportar: (c) => ({ nome: txt(c.nome), codigo: txt(c.codigo), ativo: c.ativo === false ? "Não" : "Sim" }),
   validar(v, ctx) {
     const erros: string[] = [];
     const nome = texto(v.nome);
@@ -1583,9 +1587,11 @@ const centrosCusto: DefImportacao = {
     if (ativo.erro) erros.push(ativo.erro);
     if (!nome) erros.push("nome: obrigatório.");
     else if (nome.length > 120) erros.push("nome: no máximo 120 caracteres.");
+    const codigo = texto(v.codigo);
+    if (codigo && codigo.length > 20) erros.push("codigo: no máximo 20 caracteres.");
     if (erros.length) return { ok: false, erros, rotulo };
     void ctx;
-    return { ok: true, rotulo, chaves: [`nome:${chaveNome(nome!)}`], dados: { nome } };
+    return { ok: true, rotulo, chaves: [`nome:${chaveNome(nome!)}`], dados: { nome, ...(codigo && { codigo }) } };
   },
 };
 

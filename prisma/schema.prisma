@@ -493,6 +493,8 @@ model Empresa {
   inscricaoMunicipal   String?  @map("inscricao_municipal")
   /// CNAE principal (subclasse, 7 dígitos). Serviço sem CNAE próprio usa este na NFS-e (lib/nfse/servico.ts)
   cnaePrincipal        String?  @map("cnae_principal") @db.VarChar(7)
+  /// Data de fundação (início da atividade na Receita), informada ou trazida pelo "Buscar dados" do CNPJ
+  dataFundacao         DateTime? @map("data_fundacao") @db.Date
   /// Responsável técnico padrão (Tecnico RESPONSAVEL_TECNICO com CREA): o orçamento novo nasce com ele
   responsavelTecnicoId String?  @map("responsavel_tecnico_id")
   plano                Plano    @default(BASICO)
@@ -2791,6 +2793,8 @@ model Produto {
   /// Nula = preço fixo. O preço nunca muda sozinho quando o custo muda (só há aviso).
   margemVenda        Decimal?   @map("margem_venda") @db.Decimal(5, 2)
   estoqueMinimo      Int?       @map("estoque_minimo")
+  /// Estoque máximo (opcional): a sugestão de compra completa até ele; vazio = completa até o mínimo
+  estoqueMaximo      Int?       @map("estoque_maximo")
   /// Dados fiscais (para o faturamento): vêm do XML da NF de compra quando o produto é criado ou
   /// vinculado por ela; valor já preenchido não é sobrescrito.
   ncm                String?
@@ -6545,6 +6549,8 @@ model CentroCusto {
   id           String   @id @default(cuid())
   empresaId    String   @map("empresa_id")
   nome         String
+  /// Código do centro (opcional), como no Conta Azul; único na empresa
+  codigo       String?
   ativo        Boolean  @default(true)
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
@@ -6564,6 +6570,7 @@ model CentroCusto {
   notasCompra        NotaCompra[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
 
+  @@unique([empresaId, codigo])
   @@index([empresaId, ativo])
   @@map("centros_custo")
 }
@@ -7352,6 +7359,8 @@ model TabelaPreco {
   /// Frente F (item 1): REGRA AUTOMÁTICA. Percentual sobre o preço do catálogo para todo item SEM linha própria nesta
   /// tabela (−20 = 20% de desconto; 10 = 10% acima). Nula = sem regra (só as linhas valem, como sempre).
   regraPercentual  Decimal?        @map("regra_percentual") @db.Decimal(6, 2)
+  /// A mesma regra em REAIS (−10 = R$ 10,00 a menos). Uma ou outra: com valor, o percentual fica nulo
+  regraValor       Decimal?        @map("regra_valor") @db.Decimal(10, 2)
   /// Onde a regra vale: "TODOS" (ou vazio) | "SERVICOS" | "PRODUTOS"
   regraAplicaEm    String?         @map("regra_aplica_em")
   /// Vigência (datas inclusivas, opcionais). Fora dela a tabela não vale: o cliente fica com o catálogo.

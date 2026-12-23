@@ -1,13 +1,15 @@
 "use client";
 
-import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
+import { CadastroPadrao, GrupoDuasColunas } from "@/components/cadastros/cadastro-padrao";
 import { CategoriaDoProduto } from "@/components/estoque/categoria-produto";
 import { EtiquetaDaLinha, EtiquetaDoLote, HistoricoReajustes, ReajustePrecoDoLote } from "@/components/produtos/acoes-produtos";
 import { VariacoesDoProdutoSecao } from "@/components/produtos/variacoes-produto";
+import { EstoqueDoProdutoSecao, QuantidadesDoProduto } from "@/components/produtos/estoque-produto";
+import { formatarQtd } from "@/lib/estoque/regras";
 import { FormatoDoProduto } from "@/components/produtos/formato-produto";
-import { GRUPO_VARIACOES } from "@/lib/cadastros/registro";
+import { GRUPO_VARIACOES, SECAO_ESTOQUE, SECAO_PRODUTO } from "@/lib/cadastros/registro";
 
-const GRUPOS = { [GRUPO_VARIACOES]: VariacoesDoProdutoSecao };
+const GRUPOS = { [SECAO_PRODUTO]: GrupoDuasColunas, [SECAO_ESTOQUE]: EstoqueDoProdutoSecao, [GRUPO_VARIACOES]: VariacoesDoProdutoSecao };
 
 /**
  * Cadastro padronizado: campos, colunas, validação e permissões em lib/cadastros/registro.ts.
@@ -23,7 +25,9 @@ export function TelaProdutos() {
       <CadastroPadrao
         entidade="produtos" titulo="Produtos" ajuda="Peças e materiais usados nos serviços."
         grupos={GRUPOS}
-        celula={(col, p) => (col === "categoriaProduto" ? <CategoriaDoProduto produto={{ categoriaProduto: p.categoriaProduto }} /> : col === "formato" ? <FormatoDoProduto produto={p} /> : undefined)}
+        celula={(col, p) => (col === "categoriaProduto" ? <CategoriaDoProduto produto={{ categoriaProduto: p.categoriaProduto }} /> : col === "formato" ? <FormatoDoProduto produto={p} />
+          : col === "saldo" ? (p.controlaEstoque ? <span className="tabular-nums">{formatarQtd(Number(p.saldo))} {p.unidade}</span> : <span className="text-ink-subtle">—</span>) : undefined)}
+        secaoRegistro={(p, modo) => (modo === "visualizar" ? <QuantidadesDoProduto produtoId={p.id} /> : null)}
         acoesLinha={(p) => <EtiquetaDaLinha id={p.id} nome={p.nome} />}
         aviso={(recarregar) => <HistoricoReajustes recarregar={recarregar} />}
         extraMassa={(recarregar) => <><EtiquetaDoLote /><ReajustePrecoDoLote recarregar={recarregar} /></>}

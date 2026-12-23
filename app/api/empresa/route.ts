@@ -8,6 +8,8 @@ import { Prisma } from "@prisma/client";
 import { normalizarCnae } from "@/lib/nfse/servico";
 import { cnpjValido, digitos } from "@/lib/documento";
 import { formatarCnpj, MSG_CNPJ_EM_USO } from "@/lib/empresa/criar-empresa";
+import { cnpjTravado, MSG_CNPJ_TRAVADO } from "@/lib/empresa/cnpj-travado";
+import { hojeBrasilia } from "@/lib/precos/tabela-vigente";
 import { comCodigoIbge } from "@/lib/municipios/municipios-server";
 
 const textoBanco = (max: number) =>
@@ -50,6 +52,15 @@ const empresaUpdateSchema = z.object({
     if (r.erro) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: r.erro }); return z.NEVER; }
     return r.cnae;
   }),
+  // Data de fundação (vazio = sem): um dia que existe e não futuro
+  dataFundacao: z.string().trim().nullable().optional().transform((v, ctx) => {
+    if (v === undefined) return undefined;
+    if (!v) return null;
+    const d = new Date(`${v}T00:00:00.000Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Data inválida." }); return z.NEVER; }
+    if (v > hojeBrasilia()) { ctx.addIssue({ code: z.ZodIssueCode.custom, message: "A data de fundação não pode ser futura." }); return z.NEVER; }
+    return d;
+  }),
   responsavelTecnicoId: z.string().trim().transform((v) => v || null).optional().nullable(),
 });
 
@@ -70,7 +81,7 @@ export async function GET() {
       cidade: true, estado: true, cep: true, latitude: true, longitude: true,
       ...(gerencia && {
         bancoNome: true, bancoAgencia: true, bancoConta: true, bancoTipoConta: true, bancoTitular: true, pixChave: true,
-        inscricaoEstadual: true, inscricaoMunicipal: true, cnaePrincipal: true, responsavelTecnicoId: true,
+        inscricaoEstadual: true, inscricaoMunicipal: true, cnaePrincipal: true, dataFundacao: true, responsavelTecnicoId: true,
         plano: true,
       }),
     },
@@ -122,6 +133,8 @@ export async function PUT(req: NextRequest) {
     const atual = await prisma.empresa.findUnique({ where: { id: session.user!.empresaId }, select: { cnpj: true } });
     if (digitos(data.cnpj) === digitos(atual?.cnpj ?? "")) delete data.cnpj;
     else if (!cnpjValido(data.cnpj)) return erroNoCampo("cnpj", "CNPJ inválido.");
+    // Como no Conta Azul: com nota autorizada, o CNPJ não muda (os outros dados continuam salvando)
+    else if (await cnpjTravado(session.user!.empresaId)) return erroNoCampo("cnpj", MSG_CNPJ_TRAVADO, 409);
     else data.cnpj = formatarCnpj(data.cnpj);
   }
 
