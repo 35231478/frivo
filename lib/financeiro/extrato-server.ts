@@ -2,6 +2,7 @@
  * Extrato de movimentações no servidor: busca só da empresa e passa pelas regras puras de lib/financeiro/extrato.
  * Uma função para a tela, o Exportar e o Imprimir (a mesma lista, os mesmos filtros, o mesmo saldo).
  */
+import { emLotesDeIds } from "@/lib/lotes-ids";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { hojeBR, lerPeriodo, type Periodo } from "@/lib/periodo";
@@ -117,9 +118,9 @@ export async function extratoDaEmpresa(empresaId: string, sp: ParamsUrl, agora: 
   // "Ver comprovante" (paridade, Parte 1): o pagamento com comprovante anexado. Só o id: o arquivo vem pela rota
   const idsPagamento = extrato.linhas.filter((l) => l.id.startsWith("p-")).map((l) => l.id.slice(2));
   if (idsPagamento.length) {
-    const comComprovante = await db.pagamentoContaPagar.findMany({
-      where: { id: { in: idsPagamento }, comprovante: { not: null }, contaPagar: { empresaId } }, select: { id: true },
-    });
+    const comComprovante = await emLotesDeIds(idsPagamento, (lote) => db.pagamentoContaPagar.findMany({
+      where: { id: { in: lote }, comprovante: { not: null }, contaPagar: { empresaId } }, select: { id: true },
+    }));
     const ids = new Set(comComprovante.map((p) => `p-${p.id}`));
     for (const l of extrato.linhas) if (ids.has(l.id)) l.comprovante = true;
   }
@@ -176,9 +177,9 @@ async function faturasPrevistas(empresaId: string, agora: Date, db: Db): Promise
 async function numerarDespesas(empresaId: string, linhas: { origem: string; contaId: string; parcela?: string | null }[], db: Db) {
   const ids = [...new Set(linhas.filter((l) => l.origem === "PAGAR" && !l.parcela && l.contaId).map((l) => l.contaId))];
   if (!ids.length) return;
-  const contas = await db.contaPagar.findMany({
-    where: { id: { in: ids }, empresaId }, select: { id: true, parcelaNumero: true, parcelaTotal: true, recorrenciaId: true },
-  });
+  const contas = await emLotesDeIds(ids, (lote) => db.contaPagar.findMany({
+    where: { id: { in: lote }, empresaId }, select: { id: true, parcelaNumero: true, parcelaTotal: true, recorrenciaId: true },
+  }));
   const repeticao = await numerosDaRepeticao(empresaId, contas, db);
   const porId = new Map(contas.map((c) => [c.id, numeroNoConjunto({
     parcelaNumero: c.parcelaNumero, parcelaTotal: c.parcelaTotal,

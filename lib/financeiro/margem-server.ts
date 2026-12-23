@@ -6,6 +6,7 @@
  *  - Os custos: as saídas do estoque para as OS, as atividades concluídas, as despesas de campo aprovadas e, na obra, as
  *    notas de compra e as contas a pagar ligadas a ela (as regras do custo real, lib/projetos/custo-real-server.ts).
  */
+import { emLotesDeIds } from "@/lib/lotes-ids";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hojeBR, lerPeriodo, periodoTela, type PeriodoTela } from "@/lib/periodo";
@@ -48,21 +49,22 @@ export async function fontesDaMargem(empresaId: string, dias: { de: string; ate:
   const receitas = competencia.todas.filter((l) => l.lista === "receber");
   const retido = new Map<string, number>();
   for (const r of retencoes) retido.set(r.contaId, r2((retido.get(r.contaId) ?? 0) + r.total));
-  const contas = receitas.length ? await db.contaReceber.findMany({
-    where: { empresaId, id: { in: receitas.map((l) => l.contaId) } },
+  // Em lotes (lib/lotes-ids): 3 anos de receitas passam de 27 mil ids, perto do limite de parâmetros do PostgreSQL
+  const contas = await emLotesDeIds(receitas.map((l) => l.contaId), (lote) => db.contaReceber.findMany({
+    where: { empresaId, id: { in: lote } },
     select: { id: true, medicaoId: true, orcamentoId: true, contratoId: true, projetoId: true, medicao: { select: { contratoId: true } } },
-  }) : [];
+  }));
   const origem = new Map(contas.map((c) => [c.id, c]));
   const medicaoIds = [...new Set(contas.flatMap((c) => (c.medicaoId ? [c.medicaoId] : [])))];
-  const itens = medicaoIds.length ? await db.medicaoItem.findMany({
-    where: { medicaoId: { in: medicaoIds }, medicao: { empresaId } },
+  const itens = await emLotesDeIds(medicaoIds, (lote) => db.medicaoItem.findMany({
+    where: { medicaoId: { in: lote }, medicao: { empresaId } },
     select: { medicaoId: true, ordemServicoId: true, orcamentoId: true, valorTotal: true },
-  }) : [];
+  }));
   // A OS do orçamento (a que ele gerou): o item da fatura e a conta do orçamento apontam para o orçamento
   const orcamentos = [...new Set([...itens.flatMap((i) => (i.orcamentoId && !i.ordemServicoId ? [i.orcamentoId] : [])), ...contas.flatMap((c) => (c.orcamentoId && !c.medicaoId ? [c.orcamentoId] : []))])];
-  const osDoOrcamento = new Map((orcamentos.length ? await db.ordemServico.findMany({
-    where: { empresaId, orcamentoOrigemId: { in: orcamentos } }, select: { id: true, orcamentoOrigemId: true },
-  }) : []).map((o) => [o.orcamentoOrigemId!, o.id]));
+  const osDoOrcamento = new Map((await emLotesDeIds(orcamentos, (lote) => db.ordemServico.findMany({
+    where: { empresaId, orcamentoOrigemId: { in: lote } }, select: { id: true, orcamentoOrigemId: true },
+  }))).map((o) => [o.orcamentoOrigemId!, o.id]));
   const itensDaFatura = new Map<string, { os: string | null; valor: number }[]>();
   for (const i of itens) {
     const os = i.ordemServicoId ?? (i.orcamentoId ? osDoOrcamento.get(i.orcamentoId) ?? null : null);

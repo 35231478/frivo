@@ -122,7 +122,8 @@ export function tabelaCentros(a: AnaliseCentros, o: { rotuloPeriodo: string; arq
   const valores: ColunaTabela[] = [
     { titulo: "Receitas", tipo: "valor" }, { titulo: "Despesas", tipo: "valor" }, { titulo: "Saldo", tipo: "valor" }, { titulo: "Margem", tipo: "percentual" },
   ];
-  const celulas = (v: ValoresCentro) => [v.receitas, v.despesas, v.saldo, v.margem];
+  // Despesas com o sinal de menos, como na tabela da tela: Receitas + Despesas = Saldo, na tela e no arquivo
+  const celulas = (v: ValoresCentro) => [v.receitas, v.despesas ? -v.despesas : 0, v.saldo, v.margem];
   const resumo: LinhaTabela[] = a.linhas.map((l) => ({ celulas: [l.ativo ? l.nome : `${l.nome} (inativo)`, ...celulas(l)] }));
   if (a.linhas.length > 1) resumo.push({ celulas: ["Total", ...celulas(a.total)], estilo: "total" });
   const mensal: LinhaTabela[] = a.linhas.map((l) => ({ celulas: [l.nome, ...l.saldoMes, l.saldo] }));
