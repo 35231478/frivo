@@ -38,6 +38,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     if (!os.emGarantia) return NextResponse.json({ emGarantia: false, garantiaDeOsId: os.garantiaDeOsId });
     await prisma.$transaction([
       prisma.ordemServico.update({ where: { id }, data: { emGarantia: false, garantiaCortesiaMotivo: null } }),
+      // O retorno que só existia pela garantia sai da revisão do Desempenho; o já revisado fica
+      prisma.desempenhoPenalidade.deleteMany({ where: { empresaId, osRetornoId: id, situacao: "A_REVISAR", chave: { startsWith: `RETORNO:${id}:garantia:` } } }),
       prisma.osHistorico.create({
         data: { ordemServicoId: id, usuarioId, acao: "Garantia retirada", detalhes: "A OS volta a ser cobrada.", alteracoes: { mudancas: [{ campo: "Garantia", antes: "Sim", depois: "Não" }] } },
       }),

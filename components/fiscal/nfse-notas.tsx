@@ -75,7 +75,7 @@ const MAX_RODADAS = 30;
 const codigoNota = (n: Pick<Nota, "codigoTributacao" | "codigoLc116">) =>
   `Código ${n.codigoTributacao ?? n.codigoLc116 ?? "—"}${n.codigoTributacao && n.codigoLc116 && n.codigoTributacao !== n.codigoLc116 ? ` (LC 116 ${n.codigoLc116})` : ""}`;
 
-export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, onAbriu, secundario, motivoTravado }: {
+export function NotasFiscais({ medicaoId, osId, origem, avulsa, semCobranca, abrirEmissao, onAbriu, secundario, motivoTravado }: {
   medicaoId?: string; osId?: string; origem: "OS" | "MEDICAO";
   /** OS avulsa (sem contrato): a nota sai da fatura ("Faturar"), não de uma medição */
   avulsa?: boolean;
@@ -83,6 +83,8 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
   abrirEmissao?: boolean; onAbriu?: () => void;
   /** No detalhe da fatura o destaque é do próximo passo (lib/faturamento/fatura-detalhe): o "Emitir NFS-e" fica secundário */
   secundario?: boolean;
+  /** OS de garantia: não gera cobrança, então o quadro só mostra as notas que já existem */
+  semCobranca?: boolean;
   /** Fatura que ainda espera a aprovação ou o pedido (motivoNaoEmitirNota): o "Emitir NFS-e" fica travado, com o motivo */
   motivoTravado?: string | null;
 }) {
@@ -168,7 +170,7 @@ export function NotasFiscais({ medicaoId, osId, origem, avulsa, abrirEmissao, on
       )}
       {erro && <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro rounded-lg px-3 py-2">{erro}</p>}
 
-      {!dados.medicaoId && (
+      {!dados.medicaoId && !semCobranca && (
         <p className="text-sm text-ink-muted bg-surface-page rounded-lg px-3 py-2.5" data-sem-medicao>
           {avulsa
             ? "A NFS-e sai da fatura. Use “Faturar” para emitir a nota."

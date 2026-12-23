@@ -132,7 +132,7 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
             </button>
           )}
         </p>
-      ) : medicoes.length === 0 && jaTemFatura ? null : medicoes.length === 0 ? (
+      ) : medicoes.length === 0 && (jaTemFatura || emGarantia) ? null : medicoes.length === 0 ? (
         <p className="text-sm text-ink-muted text-center py-6">{temContrato ? "Esta OS ainda não entrou em nenhuma medição." : "Esta OS ainda não foi faturada."}</p>
       ) : (
         <div className="space-y-3">
@@ -164,7 +164,7 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
           Quem não vê medições nem o fiscal não vê as notas */}
       {(pode("financeiro", "fiscal") || pode("financeiro", "medicoes")) && (
         <div className="border-t border-surface-linha pt-5">
-          <NotasFiscais osId={osId} origem="OS" avulsa={!temContrato} abrirEmissao={abrirNfse} onAbriu={onAbriuNfse} />
+          <NotasFiscais osId={osId} origem="OS" avulsa={!temContrato} semCobranca={emGarantia} abrirEmissao={abrirNfse} onAbriu={onAbriuNfse} />
         </div>
       )}
 

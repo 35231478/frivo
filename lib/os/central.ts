@@ -39,6 +39,8 @@ export interface OsCentralEntrada {
   }[];
   /** `executado` ausente = desconhecido (o "que falta" não muda); false em todos = nada a faturar ainda */
   itensOrcamento: { valorTotal: unknown; executado?: boolean; tipo?: string }[];
+  /** OS de garantia: não gera cobrança, então faturar e comissão não são passos a fazer */
+  emGarantia?: boolean;
   /** A empresa paga comissão de técnico (regra de Executor ativa, Desempenho ligado): a OS sem serviço não gera nada */
   comissaoExecutor?: boolean;
   /** OS de contrato fatura pela medição do contrato; a avulsa, pelo "Faturar" da própria OS */
@@ -167,11 +169,11 @@ export function centralDaOs(os: OsCentralEntrada, agora: Date = new Date()) {
     });
     // Comissão do técnico: ela nasce das linhas de serviço da OS. Sem nenhuma, ninguém ficava sabendo que o técnico não
     // ganha nada por esta OS — um lembrete discreto (não trava nada), até a OS ser faturada
-    if (os.comissaoExecutor && status.exibido !== "FATURADA" && !os.itensOrcamento.some((i) => i.tipo !== "PRODUTO"))
+    if (os.comissaoExecutor && !os.emGarantia && status.exibido !== "FATURADA" && !os.itensOrcamento.some((i) => i.tipo !== "PRODUTO"))
       falta.push({ chave: "sem-servico-comissao", texto: "Sem serviço lançado, esta OS não gera comissão para o técnico", aba: "comercial", nivel: "acao" });
     const aConferir = os.conferencia?.situacao === "A_CONFERIR";
     if (aConferir) falta.push({ chave: "conferir", texto: "Conferir o material e os valores antes de faturar", aba: "materiais", nivel: "acao" });
-    if (status.exibido === "CONCLUIDA" && !os.semFinanceiro && !(aConferir && os.conferencia?.espera)) falta.push(pendenciaFaturar(os));
+    if (status.exibido === "CONCLUIDA" && !os.semFinanceiro && !os.emGarantia && !(aConferir && os.conferencia?.espera)) falta.push(pendenciaFaturar(os));
     // Aceite do cliente: fica "a fazer" enquanto a OS está concluída (ou já faturada) sem a confirmação — não trava nada
     if (estadoDoAceite(os.status, os.aceite) === "AGUARDANDO") falta.push({ chave: "aceite", texto: "Aguardando a confirmação do cliente (aceite do serviço)", aba: "resumo", nivel: "acao" });
     if (pagamento === "VENCIDO" && !os.semFinanceiro) falta.push({ chave: "cobranca-vencida", texto: "Cobrança vencida — acompanhar o recebimento", aba: "financeiro", nivel: "alerta" });

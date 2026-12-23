@@ -201,7 +201,12 @@ describe.skipIf(!URL_PG)("Lote 8: garantia e retorno (PostgreSQL real)", () => {
     const marcar = await chamar("ordens/[id]/garantia", "PUT", { id }, { emGarantia: true });
     expect(marcar.status, JSON.stringify(marcar.json)).toBe(200);
     expect(marcar.json).toEqual({ emGarantia: true, garantiaDeOsId: "osA" });
+    // O Desempenho já trouxe os retornos; um foi revisado. "Cobrar normalmente" tira o pendente e mantém o revisado
+    const retorno = (chave: string, tecnicoId: string, situacao: string) => ({ empresaId: "e1", tecnicoId, tipo: "RETORNO", situacao, chave: `RETORNO:${id}:garantia:${chave}`, osRetornoId: id, ordemServicoId: "osA", descricao: "Teste", dataFato: new Date(), competencia: "2026-01" });
+    await prisma.desempenhoPenalidade.createMany({ data: [retorno("t1", "t1", "A_REVISAR"), retorno("t2", "t2", "DESCONSIDERADA")] });
     const cobrar = await chamar("ordens/[id]/garantia", "PUT", { id }, { emGarantia: false });
+    expect((await prisma.desempenhoPenalidade.findMany({ where: { osRetornoId: id } })).map((p: any) => p.tecnicoId)).toEqual(["t2"]);
+    await prisma.desempenhoPenalidade.deleteMany({ where: { osRetornoId: id } });
     expect(cobrar.json.emGarantia).toBe(false);
     const hist = await prisma.osHistorico.findMany({ where: { ordemServicoId: id }, select: { acao: true }, orderBy: { criadoEm: "asc" } });
     expect(hist.map((h: any) => h.acao)).toEqual(expect.arrayContaining(["Marcada como garantia", "Garantia retirada"]));

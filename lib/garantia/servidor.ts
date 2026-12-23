@@ -152,7 +152,9 @@ export async function garantiaNaOs(
     os.emGarantia && opts.verCusto ? custoDaGarantia(empresaId, os.id) : null,
   ]);
   return {
-    emGarantia: os.emGarantia, servico, equipamentos, custo,
+    // A OS já faturada (a que nasceu do orçamento aprovado, por exemplo) não vira garantia: o aviso do serviço anterior só
+    // mostrava um botão travado
+    emGarantia: os.emGarantia, servico: !os.emGarantia && opts.temFatura ? null : servico, equipamentos, custo,
     motivoNaoMarcar: os.emGarantia ? null : motivoNaoMarcarGarantia({ servico, temFatura: opts.temFatura, cancelada: os.status === "CANCELADA" }),
     // A cortesia só vale para o serviço vencido, sem fatura e com a OS não cancelada (o motivo a tela pede)
     podeCortesia: !os.emGarantia && !!opts.podeCortesia && servico?.situacao === "vencida" && !opts.temFatura && os.status !== "CANCELADA",

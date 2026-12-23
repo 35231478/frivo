@@ -163,6 +163,12 @@ describe("central da OS (números-chave, pagamento, o que falta)", () => {
     expect(c.prazoOs.situacao).toBe("ATRASADO");
   });
 
+  it("OS de garantia concluída não pede fatura nem serviço para a comissão: ela não gera cobrança", () => {
+    const os = base({ status: "CONCLUIDA", comissaoExecutor: true, atividades: [at("CONCLUIDA")] });
+    expect(centralDaOs(os, AGORA).falta.map((p) => p.chave)).toContain("faturar");
+    expect(centralDaOs({ ...os, emGarantia: true }, AGORA).falta.map((p) => p.chave)).toEqual([]);
+  });
+
   it("concluída pede a medição; cobrança vencida avisa; cancelada não tem pendência", () => {
     const concl = centralDaOs(base({ status: "CONCLUIDA", atividades: [at("CONCLUIDA")], previsaoConclusao: "2026-10-01T00:00:00Z" }), AGORA);
     expect(concl.falta.map((p) => [p.chave, p.aba])).toEqual([["faturar", "financeiro"]]); // concluída não atrasa
