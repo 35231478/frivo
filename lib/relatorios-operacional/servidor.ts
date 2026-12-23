@@ -17,15 +17,24 @@ import { agruparPorTecnico, osAvaliadas, type OsAvaliada } from "@/lib/os/aceite
 import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
 import { horasSemDobra } from "@/lib/projetos/horas-simultaneas-server";
 import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
+import type { LinhaCumprimento, PrazoRelatado, ResumoCumprimento } from "@/lib/prazos/cumprimento";
 import { tempoDeExecucaoMs } from "@/lib/pausas/regras";
-import { CARTOES_ATIVIDADES, pontosDoPeriodo, SEM_TIPO, type CartaoAtividades, type RecorteLista } from "./abas";
+import { CARTOES_ATIVIDADES, ehListaDespesa, ehListaOrcamento, ehListaOs, ehListaVeiculo, SEM_TIPO, type CartaoAtividades, type RecorteLista } from "./abas";
 import { faixaCortada, situacaoNoRelatorio, whereCartao, whereColaborador, wherePeriodo, type Faixa, type SituacaoRelatorio } from "./atividades";
-import { faixaDoPeriodo, whereOs, whereTipo, type ContextoRelatorio } from "./contexto";
+import { listaDeRetornos, listaDoPmoc, type LinhaPmocRelatorio, type LinhaRetornoRelatorio } from "./climatizacao-server";
+import { faixaDoPeriodo, whereLocal, whereOs, whereTipo, type ContextoRelatorio } from "./contexto";
+import { listaDeDespesas, type LinhaDespesaRelatorio } from "./despesas-server";
+import { listaDeFormularios, type LinhaFormulario } from "./formularios-server";
+import { serieDoPeriodo, type SerieGrafico } from "./grafico";
+import { listaDeOrcamentos, type LinhaOrcamentoRelatorio, type ValoresOrcamento } from "./orcamentos-server";
+import { listaDeOrdens, type LinhaOsRelatorio } from "./ordens-server";
+import { listaDePrazos } from "./prazos-server";
+import { listaDeUsos, listaDeVeiculos, type LinhaUsoRelatorio, type LinhaVeiculoRelatorio } from "./veiculos-server";
 
 /* ───────── os filtros da tela ───────── */
 
 /** Uma lista de atividades com todos os filtros da tela: o que o cartão conta é o que a lista mostra */
-export function whereAtividadesRelatorio(ctx: ContextoRelatorio, r: Pick<RecorteLista, "lista" | "em" | "tipo" | "colab">): Prisma.AtividadeOsWhereInput {
+export function whereAtividadesRelatorio(ctx: ContextoRelatorio, r: Pick<RecorteLista, "lista" | "em" | "tipo" | "colab" | "local">): Prisma.AtividadeOsWhereInput {
   const faixa = faixaCortada(r.em, faixaDoPeriodo(ctx.filtros.periodo));
   return {
     AND: [
@@ -33,6 +42,7 @@ export function whereAtividadesRelatorio(ctx: ContextoRelatorio, r: Pick<Recorte
       whereTipo(ctx.filtros.tipoOsId), whereTipo(r.tipo),
       ctx.filtros.tecnicoId ? whereColaborador(ctx.filtros.tecnicoId) : {},
       r.colab ? whereColaborador(r.colab) : {},
+      whereLocal(r.local ?? null),
       r.lista === "periodo" ? wherePeriodo(faixa, ctx.agora) : whereCartao(r.lista as CartaoAtividades, faixa, ctx.agora),
     ],
   };
@@ -52,17 +62,9 @@ export async function avaliadasDaTela(ctx: ContextoRelatorio): Promise<OsAvaliad
 
 /* ───────── os gráficos ───────── */
 
-export interface PontoGrafico { chave: string; valor: number | null }
-export interface SerieGrafico { porMes: boolean; pontos: PontoGrafico[] }
+export type { PontoGrafico, SerieGrafico } from "./grafico";
 
-const doPonto = (dia: string, porMes: boolean) => (porMes ? dia.slice(0, 7) : dia);
-
-function serie(ctx: ContextoRelatorio, dias: string[], valorDe: (indices: number[]) => number | null): SerieGrafico {
-  const { porMes, chaves } = pontosDoPeriodo(ctx.filtros.periodo.dias, dias);
-  const grupos = new Map<string, number[]>();
-  dias.forEach((d, i) => { const k = doPonto(d, porMes); const g = grupos.get(k); if (g) g.push(i); else grupos.set(k, [i]); });
-  return { porMes, pontos: chaves.map((chave) => ({ chave, valor: valorDe(grupos.get(chave) ?? []) })) };
-}
+const serie = (ctx: ContextoRelatorio, dias: string[], valorDe: (indices: number[]) => number | null): SerieGrafico => serieDoPeriodo(ctx.filtros.periodo.dias, dias, valorDe);
 
 /** 4,666… → 4,67 (as duas casas do Desempenho) */
 export const media = (notas: readonly number[]): number | null => (notas.length ? Math.round((notas.reduce((s, n) => s + n, 0) / notas.length) * 100) / 100 : null);
@@ -227,6 +229,16 @@ export interface LinhaAtividadeRelatorio {
 export type ListaDoNumero = { pagina: number; total: number } & (
   | { tipo: "atividades"; linhas: LinhaAtividadeRelatorio[]; horas: number | null }
   | { tipo: "avaliacoes"; linhas: LinhaAvaliacao[]; media: number | null }
+  | { tipo: "formularios"; linhas: LinhaFormulario[]; /** A pergunta da lista: a coluna Resposta */ pergunta: string | null; pontos: number | null; maximo: number | null }
+  | { tipo: "ordens"; linhas: LinhaOsRelatorio[] }
+  | { tipo: "orcamentos"; linhas: LinhaOrcamentoRelatorio[]; valores: ValoresOrcamento }
+  | { tipo: "prazos"; linhas: LinhaCumprimento[]; prazo: PrazoRelatado | null; resumo: ResumoCumprimento }
+  | { tipo: "veiculos"; linhas: LinhaVeiculoRelatorio[] }
+  | { tipo: "usos"; linhas: LinhaUsoRelatorio[]; horas: number }
+  | { tipo: "despesas"; linhas: LinhaDespesaRelatorio[]; valor: number }
+  | { tipo: "pmoc"; linhas: LinhaPmocRelatorio[] }
+  | { tipo: "retornos"; linhas: LinhaRetornoRelatorio[] }
+  | { tipo: "garantias"; linhas: LinhaRetornoRelatorio[] }
 );
 
 const selectLinha = (agora: Date) => ({
@@ -280,6 +292,54 @@ export async function listaDoNumero(ctx: ContextoRelatorio, r: RecorteLista, pag
       && (!faixa || (!!a.confirmadoEm && a.confirmadoEm >= faixa.gte! && a.confirmadoEm < faixa.lt!))).sort(maisNova);
     const { linhas, ...resto } = cortar(todas);
     return { tipo: "avaliacoes", ...resto, linhas: await detalharAvaliacoes(ctx.empresaId, linhas), media: media(todas.map((a) => a.avaliacao)) };
+  }
+
+  if (r.lista === "formularios" || r.lista === "pontuados") {
+    const { todas, detalhar, ...resumo } = await listaDeFormularios(ctx, r);
+    const { linhas, ...resto } = cortar(todas);
+    return { tipo: "formularios", ...resto, ...resumo, linhas: await detalhar(linhas) };
+  }
+
+  if (ehListaOs(r.lista)) {
+    const { ids, detalhar } = await listaDeOrdens(ctx, r);
+    const { linhas, ...resto } = cortar(ids);
+    return { tipo: "ordens", ...resto, linhas: await detalhar(linhas) };
+  }
+
+  if (ehListaOrcamento(r.lista)) {
+    const { todos, valores, detalhar } = await listaDeOrcamentos(ctx, r);
+    const { linhas, ...resto } = cortar(todos);
+    return { tipo: "orcamentos", ...resto, valores, linhas: await detalhar(linhas) };
+  }
+
+  if (r.lista === "prazos") {
+    const { todas, ...resto } = await listaDePrazos(ctx, r);
+    return { tipo: "prazos", ...cortar(todas), ...resto };
+  }
+
+  if (r.lista === "vei-usos") {
+    const { todos, horas, detalhar } = await listaDeUsos(ctx, r);
+    const { linhas, ...resto } = cortar(todos);
+    return { tipo: "usos", ...resto, horas, linhas: await detalhar(linhas) };
+  }
+  if (ehListaVeiculo(r.lista)) return { tipo: "veiculos", ...cortar(await listaDeVeiculos(ctx, r)) };
+
+  if (ehListaDespesa(r.lista)) {
+    const { todas, valor, detalhar } = await listaDeDespesas(ctx, r);
+    const { linhas, ...resto } = cortar(todas);
+    return { tipo: "despesas", ...resto, valor, linhas: await detalhar(linhas) };
+  }
+
+  if (r.lista === "pmoc") {
+    const { todas, detalhar } = await listaDoPmoc(ctx, r);
+    const { linhas, ...resto } = cortar(todas);
+    return { tipo: "pmoc", ...resto, linhas: await detalhar(linhas) };
+  }
+
+  if (r.lista === "retornos" || r.lista === "garantias") {
+    const { todos, detalhar } = await listaDeRetornos(ctx, r);
+    const { linhas, ...resto } = cortar(todos);
+    return { tipo: r.lista, ...resto, linhas: await detalhar(linhas) };
   }
 
   const select = selectLinha(ctx.agora);

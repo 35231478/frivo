@@ -96,7 +96,7 @@ const escolher = async (sel: string, valor: string) => {
   });
   await esperar();
 };
-const toasts = (tipo: string) => $$(`[data-toast='${tipo}']`).map(txt);
+const toasts = (tipo: string) => $$(`[data-toast='${tipo}'] [data-toast-texto]`).map(txt);
 const feitas = (trecho: string, metodo = "POST") => chamadas.filter((c) => c.url.includes(trecho) && c.metodo === metodo);
 
 /* ───────── fixtures ───────── */
@@ -472,7 +472,7 @@ describe("o atalho \"Enviar documentação da equipe\" (ficha do cliente e do co
     expect(itensDoNovo("c1", true, so([]))).toEqual([]);
     const fonte = (arquivo: string) => readFileSync(path.resolve(__dirname, "../..", arquivo), "utf8");
     expect(fonte("components/forms/cliente-form.tsx")).not.toContain("<AtalhoDocumentacao");
-    expect(fonte("components/forms/contrato-form.tsx")).toContain('<AtalhoDocumentacao clienteId={initialData?.clienteId} contratoId={statusVal === "ATIVO" ? initialData?.id : null} compact={compact} />');
+    expect(fonte("components/forms/contrato-form.tsx")).toContain('<AtalhoDocumentacao clienteId={initialData?.clienteId} contratoId={statusVal === "ATIVO" ? initialData?.id : null} compact />');
   });
 });
 

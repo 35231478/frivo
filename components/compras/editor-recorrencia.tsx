@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { InputData } from "@/components/ui/input-data";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
+import { semKits } from "@/lib/produtos/formato";
 import { CampoCadastro } from "@/components/cadastros/campo-cadastro";
 import { PLANILHA } from "@/lib/planilha";
 import { lerNumeroCampo, numeroParaCampo } from "@/lib/compras/pedido";
@@ -102,7 +103,7 @@ export function EditorRecorrencia({ regra, hoje, onSalvo, onCancelar }: {
           <div key={it._k} className="grid grid-cols-12 gap-2 items-end bg-white border border-surface-border rounded-lg p-2" data-item-recorrencia>
             <div className="col-span-12 md:col-span-4 min-w-0">
               <label className="text-[11px] text-ink-muted">Produto</label>
-              <SeletorCadastro entidade="produtos" itens={carregandoProdutos ? undefined : produtos} valor={it.produtoId} vazio="Manual / digitar" editavel onChange={(v) => escolherProduto(it._k, v)} />
+              <SeletorCadastro entidade="produtos" itens={carregandoProdutos ? undefined : produtos} filtrar={semKits} valor={it.produtoId} vazio="Manual / digitar" editavel onChange={(v) => escolherProduto(it._k, v)} />
             </div>
             <div className="col-span-12 md:col-span-3 min-w-0">
               <label htmlFor={`rec-${it._k}-descricao`} className="text-[11px] text-ink-muted">Descrição</label>

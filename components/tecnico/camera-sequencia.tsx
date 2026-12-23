@@ -472,7 +472,7 @@ export function BotaoCamera({ rotulo, titulo, passos, marca, className, aoComple
   const anfitriao = useContext(AnfitriaoCamera);
   useEffect(() => { setAoVivo(cameraAoVivoDisponivel()); }, []);
   const completou = aoPronto ? () => { aoCompletar?.(); aoPronto(); } : aoCompletar;
-  if (!aoVivo) return <BotaoFoto onde={onde} rotulo={rotulo} marca={marca} grande={grande} onFoto={async (d, o) => { await passos()[0]?.onFoto(d, o); aoCompletar?.(); }} className={className} />;
+  if (!aoVivo) return <BotaoFoto onde={onde} rotulo={rotulo} rotuloAcessivel={rotuloAcessivel} marca={marca} grande={grande} onFoto={async (d, o) => { await passos()[0]?.onFoto(d, o); aoCompletar?.(); }} className={className} />;
   return (
     <>
       <button type="button" onClick={() => {

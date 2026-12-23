@@ -145,7 +145,7 @@ describe.skipIf(!URL_PG)("Estoque — lista com uma informação por coluna (Pos
     expect(Object.fromEntries(await custosMedios("e2", ["pB"]))).toEqual({ pB: 999 });
     // sem N+1: uma consulta para a página inteira
     let consultas = 0;
-    const contando = { movimentacaoEstoque: { findMany: (a: unknown) => { consultas++; return prisma.movimentacaoEstoque.findMany(a); } } };
+    const contando = { movimentacaoEstoque: { findMany: (a: unknown) => { consultas++; return prisma.movimentacaoEstoque.findMany(a); } }, kitMaterial: prisma.kitMaterial };
     expect((await custosMedios("e1", ["p1", "p2", "p3", "p4"], contando as any)).size).toBe(3);
     expect(consultas).toBe(1);
   });

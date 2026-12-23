@@ -20,14 +20,16 @@ Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relató
   `components/financeiro/relatorios-view.tsx` e o catálogo em `lib/financeiro/relatorios.ts`.
 - **Abas:** Favoritos, Padrão e Personalizados, nesta ordem, e a página abre em Padrão, como no CA (a Antigos do CA
   não existe aqui: o Frivo não tem relatórios antigos).
-- **Grupos:** os do CA, na ordem dele, só com o que o Frivo tem: DRE, Fluxo de caixa, Visão de caixa, Análise
-  financeira, Vendas e Estoque. Depois, o Serviços, com os do operacional, que o CA não tem. Abrem fechados; o número
-  ao lado do nome é quantos relatórios há no grupo.
+- **Grupos:** os do CA, na ordem dele: DRE, Fluxo de caixa, Visão de caixa, Análise financeira, Vendas, Compras e
+  Estoque. Depois, o Pessoal e o Serviços, que o CA não tem. Abrem fechados e sem contador. DRE e Visão de caixa têm o
+  selo Configurável e a engrenagem, que abre o Configurar DRE (só para quem pode configurar).
 - **Quem vê o quê:** cada relatório só aparece para quem pode abrir a tela dele (a mesma permissão da tela) e com o
   módulo dele ligado na empresa. Grupo sem relatório some. Quem não vê nenhum vai para "sem permissão".
 - **A estrela:** guarda o favorito para a pessoa (no navegador e no servidor, pela rota das preferências, chave
-  `filtros:relatorios`). Nenhuma tabela nova, nenhum SQL.
-- **Personalizados:** um só jeito de criar, o do CA: "Salvar filtros", ao lado do título do relatório aberto,
+  `filtros:relatorios`). Nenhuma tabela nova, nenhum SQL. Vale também no personalizado, e a aba Favoritos mostra os
+  marcados dentro dos grupos.
+- **Personalizados:** dois jeitos de criar. "Novo relatório personalizado" escolhe os campos (ver "O relatório
+  personalizado com campos próprios" abaixo). "Salvar filtros", ao lado do título do relatório aberto,
   guarda a tela com os filtros de agora (o endereço, sem a página da lista nem o formato do Exportar) com um nome e
   a escolha "Abrir sempre no período atual" (marcada, o período sai do endereço). A aba Personalizados lista os da
   empresa, com o relatório de base, o período e quem criou; abrir leva ao relatório com os filtros; Editar troca o
@@ -35,8 +37,7 @@ Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relató
   administrador. Salvar com um nome que já existe pergunta e troca os filtros dele (só para quem pode mudá-lo).
   Fica na tabela `relatorios_personalizados` (SQL `prisma/sql/2027-06-30_relatorios_personalizados.sql`, do #1326).
   A permissão é a do relatório de base: o servidor acha o relatório pelo endereço no catálogo de quem salva, a aba só
-  mostra os de relatório que a pessoa abre, e a tela confere de novo. O CA abre um construtor para montar colunas;
-  aqui o personalizado é o relatório pronto com os filtros, sem escolher colunas.
+  mostra os de relatório que a pessoa abre, e a tela confere de novo.
 - **Menu lateral:** "Relatórios" depois de Histórico, para quem entra no financeiro.
 - **Relatórios ▾ › Relatórios financeiros:** no Extrato, na Competência, no Contas a receber e no Contas a pagar
   (também no menu "Mais opções" do celular, nas duas listas).
@@ -52,7 +53,7 @@ Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relató
 | Análise financeira | Análise de inadimplentes | As contas a receber vencidas em aberto por cliente, com os dias e as faixas de atraso | `/financeiro/relatorios/inadimplentes` | Financeiro › Contas a receber |
 | Análise financeira | Análise por categorias | Quanto entrou e saiu em cada categoria no período | `/financeiro/fluxo-caixa/categorias` | Financeiro › Fluxo de caixa |
 | Análise financeira | Relação de contas a receber/pagar | As duas listas do mês em tabela dinâmica: data › descrição › cliente ou fornecedor, com em aberto, a vencer, vencendo hoje, vencido, baixado e perda | `/financeiro/relatorios/relacao-contas` | Financeiro › Contas a receber ou Visualizar (cada lado só para quem vê a lista dele) |
-| Análise financeira | Relação de lançamentos no caixa | Os lançamentos do mês em todas as contas, com o saldo | `/financeiro/extrato/imprimir` (aba nova) | Financeiro › Fluxo de caixa |
+| Análise financeira | Relação de lançamentos no caixa | Os lançamentos do mês em todas as contas, com o saldo | `/financeiro/relatorios/consulta?modelo=relacao-lancamentos` | Financeiro › Fluxo de caixa |
 | Vendas | Faturamento de contratos | Cada contrato com faturamento no mês: medição, nota, boleto e falhas | `/financeiro/faturamento-contratos` | Financeiro › Medições |
 | Estoque | Posição de estoque | O saldo de cada produto, com o custo médio e o mínimo | `/estoque` | Estoque › Visualizar (módulo Estoque ligado) |
 | Serviços | Manutenções de contratos | Cada contrato com manutenção no mês: a OS, o técnico, o progresso, o pendente e o atrasado | `/contratos/relatorio?voltar=relatorios` | Contratos › Visualizar (módulo Contratos ligado) |
@@ -143,7 +144,12 @@ Um relatório só para as duas listas (antes eram dois PDFs), em `lib/financeiro
 | Inadimplentes › ← | Volta à página Relatórios | ✅ |
 | Contas a receber › Relatórios ▾ › Análise de inadimplentes | Abre a análise (o primeiro item, como no CA; também no "Mais opções" do celular) | ✅ |
 | Relação de contas a receber/pagar | Abre a tabela dinâmica do mês de hoje, pelo vencimento, das duas listas | ✅ |
-| Relação de lançamentos no caixa | Abre a impressão do extrato do mês numa aba nova, com a janela de imprimir | ✅ |
+| Relação de lançamentos no caixa | Abre a relação na tela, com período, filtros e Exportar | ✅ |
+| Novo relatório personalizado | Abre os tipos de relatório em tela cheia; Continuar abre a edição dos campos | ✅ |
+| Montar com a IA | Com o Frivo IA ligado, monta os campos a partir da descrição e abre a edição | ✅ |
+| Editar (no relatório aberto) | Abre a escolha de linhas, colunas, gráfico e total | ✅ |
+| Salvar, Excluir e Fechar edição | Gravam o personalizado, tiram da lista ou voltam ao relatório | ✅ |
+| Engrenagem do grupo DRE e do Visão de caixa | Abre o Configurar DRE | ✅ |
 | Faturamento de contratos | Abre o faturamento do mês de hoje | ✅ |
 | Posição de estoque | Abre Estoque (saldos) | ✅ |
 | Manutenções de contratos | Abre o relatório de manutenções do mês de hoje; a seta ‹ volta para a página Relatórios, e trocar o mês guarda isso (aberto pelo Contratos, a seta volta para os contratos, como antes) | ✅ |
@@ -169,19 +175,35 @@ Conferido com um script do Playwright contra o servidor local (a demonstração)
 dois PDFs baixaram (começam com `%PDF`), a aba nova abriu a impressão e a estrela continuou marcada depois de
 recarregar. Os quatro Relatórios ▾ levaram à página.
 
+## Configurar DRE e Configurar visão de caixa
+
+`/financeiro/relatorios/dre/configurar` e `/financeiro/relatorios/visao-de-caixa/configurar`, em tela cheia. À esquerda,
+as linhas (criar, renomear, mover, excluir as próprias); à direita, as categorias e a linha de cada uma. Cada relatório
+tem a sua configuração (`dre_configuracoes`, `prisma/sql/2027-07-06_dre_configuracoes.sql`, só aditivo). Enquanto a
+empresa não salva a tela nova, vale o que já estava gravado antes.
+
 ## Agendador de relatórios
 
 Como o do Conta Azul (prints da sessão, só de referência): o botão "Agendador de relatórios" no topo da página abre
 `/financeiro/agendador`. Vazio, a tela convida ("Programe o envio automático de relatórios") com "Novo
 agendamento". Cada agendamento tem os relatórios, a frequência e quem recebe.
 
-- **Relatórios que dá para agendar:** DRE, DRE por centro de custo, Visão de caixa, Análise de pagamentos e
-  recebimentos, Relação de contas a receber/pagar e Margem por OS, obra e contrato (lib/relatorios/agendador,
-  `RELATORIOS_AGENDAVEIS`). São os que já têm Exportar em PDF e planilha; cada um sai com o mesmo montador do
-  Exportar da tela dele.
-- **Frequência:** todo dia (leva o dia anterior), toda semana no dia escolhido (a semana anterior, de segunda a
-  domingo) ou todo mês no dia escolhido, de 1 a 28 (o mês anterior). A DRE e a Visão de caixa vão de janeiro até o
-  mês do fim do período, com o acumulado. A Relação de contas vai o mês do fim do período, pelo vencimento.
+- **Lista:** tabela com Nome, Relatórios, Recorrência, Próximo envio em, Último envio e Criado em, com ordem pelo
+  título, pesquisa e Excluir em lote. O menu da linha tem Editar, Clonar, Pausar, Enviar agora, Histórico e Excluir.
+- **Formulário:** tela cheia em `/financeiro/agendador/novo` (`?copiar=<id>` no Clonar) e `/financeiro/agendador/<id>`,
+  com três blocos: Relatórios, Recorrência e Envio recorrente. Uma faixa mostra a recorrência por extenso e a data do
+  próximo envio antes de ativar.
+- **Relatórios que dá para agendar:** todos os que têm Exportar em PDF e planilha (`RELATORIOS_AGENDAVEIS`, em
+  lib/relatorios/agendador) e os personalizados que a pessoa abre. Cada um sai com o mesmo montador do Exportar da tela
+  dele (lib/relatorios/geradores).
+- **Período:** cada relatório tem tipo e período próprios, 17 opções (lib/relatorios/agendador-periodos), contados a
+  partir do dia do envio. O relatório que só trabalha por mês ou por ano usa o mês ou o ano do fim do período, e a tela
+  diz isso na linha. O de posição (Inadimplentes, por exemplo) sai sempre com o dia do envio.
+- **Recorrência** (lib/relatorios/agendador-recorrencia): a cada N dias, semanas, meses ou anos; na semana, vários dias;
+  no mês e no ano, dia 1 a 31 (no mês mais curto, o último) ou da primeira à última semana. O intervalo conta do
+  primeiro envio.
+- **Mensagem:** texto opcional no corpo do e-mail, antes da lista dos arquivos.
+- **Agendamento de antes:** sem período gravado, segue levando o dia, a semana ou o mês anterior, pela frequência.
 - **Formato:** PDF ou planilha (Excel). **Destinatários:** até 10 e-mails; cada um recebe o próprio e-mail, sem ver os
   outros. Anexos até 10 MB por e-mail; acima disso o envio não sai e o histórico diz quanto deu.
 - **Quando sai:** a rotina diária `/api/cron/relatorios-agendados` às 6h51 de Brasília (vercel.json `51 9 * * *`, com
@@ -197,7 +219,8 @@ agendamento". Cada agendamento tem os relatórios, a frequência e quem recebe.
 - **E-mail:** o modelo "Relatórios agendados" (`RELATORIO_AGENDADO`), editável em Configurações › E-mail como os outros.
   Sem o e-mail da empresa configurado, a tela avisa, "Enviar agora" recusa e o automático fica no histórico como não
   enviado.
-- **Banco:** `prisma/sql/2027-06-30_agendador_relatorios.sql`, só aditivo (duas tabelas novas).
+- **Banco:** `prisma/sql/2027-06-30_agendador_relatorios.sql` (duas tabelas novas) e
+  `prisma/sql/2027-07-07_agendador_periodo_recorrencia.sql` (colunas novas em `agendamentos_relatorio`), só aditivos.
 
 ### Igual e diferente do Conta Azul
 
@@ -205,9 +228,9 @@ agendamento". Cada agendamento tem os relatórios, a frequência e quem recebe.
 |---|---|---|
 | Onde fica | Botão "Agendador de relatórios" no topo dos Relatórios | Igual |
 | Tela vazia | Ilustração, "Programe o envio automático de relatórios" e "Novo agendamento" | Igual, com o ícone da casa no lugar da ilustração |
-| O que se escolhe | Relatório, frequência e destinatários | Igual, mais um nome e o formato (PDF ou planilha) |
-| Vários relatórios num agendamento | Um relatório por agendamento | Vários num mesmo e-mail (um anexo por relatório) |
-| Período | Definido no relatório | O que acabou de fechar: o dia, a semana ou o mês anterior |
+| O que se escolhe | Relatórios, recorrência, nome, destinatários e mensagem | Igual, mais o formato (PDF ou planilha) |
+| Vários relatórios num agendamento | Sim, cada um com tipo de período e período | Igual |
+| Período | 17 opções por relatório | Igual |
 | Enviar agora | Não vimos nos prints | Tem, com pergunta antes |
 | Pausar sem excluir | Não vimos nos prints | Tem |
 | Histórico de envios | Não vimos nos prints | Tem, com o motivo do que ficou de fora |
@@ -229,22 +252,61 @@ provedor de e-mail não é alcançável do ambiente local, o histórico registra
 destinatário; Pausar, Ativar e Excluir gravam; o contador abre a tela sem nenhum botão e o POST dele volta 403. O
 histórico do print da lista é de demonstração.
 
+## Os relatórios prontos do montador (lote 3 das diferenças com o Conta Azul, 23/12)
+
+- **O que é:** uma tela só, `/financeiro/relatorios/consulta?modelo=<id>`, com o Exportar em
+  `/api/financeiro/relatorios/consulta`. Cada relatório é uma linha de `lib/relatorios/modelos.ts`: a fonte e a receita
+  (linhas, colunas, totais, gráfico e ordem). Relatório novo desse tipo não precisa de tela.
+- **As fontes** (`lib/relatorios/fontes.ts` e `fontes-server.ts`): vendas, itens vendidos, compras, itens comprados,
+  lançamentos e caixa. Leem pelas mesmas funções dos relatórios que já existiam, e o total bate com o deles.
+- **O motor** (`lib/relatorios/montador.ts`, puro): até três níveis, uma coluna por valor de um campo, filtros por
+  pílula, ordem, total e gráfico. Tudo vai no endereço; a receita que não vale cai na do modelo.
+- **Prontos:** receitas e despesas por vencimento, situação financeira por categoria, por centro de custo e por
+  vendedor, relação de lançamentos no caixa, relação detalhada de serviços e de produtos, CMV, total de vendas por mês,
+  situação por cliente e serviço, produtos por vendedor e compras por fornecedor.
+- **Nos que já existiam:**
+  - Análise de recebimentos e Análise de pagamentos são dois relatórios na lista, com categoria, centro de custo,
+    pílulas e o período pela baixa, pelo vencimento ou pela competência.
+  - Posição de contas: as mesmas pílulas e o valor bruto ou líquido (o líquido já sem a tarifa).
+  - DRE por centro de custo com as pílulas da DRE; a Visão de caixa por centro de custo é a mesma tela com `regime=caixa`.
+  - Relação de vendas com a nota, a negociação e os valores; compras com valor unitário, bruto, desconto e frete.
+  - Giro de estoque e Curva ABC são dois relatórios.
+- **O que cada pessoa vê:** só os lados que ela pode abrir, sem a folha para quem não tem a permissão, e o custo de
+  compra só para quem já o vê no Estoque ou no orçamento.
+- **O agendamento gravado como `baixas`** segue enviando recebimentos e pagamentos no mesmo arquivo.
+
+## O relatório personalizado com campos próprios (lote 4 das diferenças com o Conta Azul, 23/12)
+
+- **Tipos** (`lib/relatorios/tipos-personalizado.ts`): vendas, itens vendidos, contas a pagar e a receber, movimentação
+  do caixa, compras e itens comprados (modelos `livre-*`, que não aparecem na lista da página). A DRE e a Visão de caixa
+  abrem o relatório delas, com Configurar DRE e Salvar filtros.
+- **Edição** (`components/relatorios/editor-relatorio.tsx`): linhas em até três níveis, colunas arrastáveis, uma coluna
+  por mês (ou outro campo), gráfico, linha de total e abrir cada registro. Cada mudança vai para o endereço, e a tabela
+  muda na hora. Salvar grava o endereço em `relatorios_personalizados`: nenhum SQL.
+- **Editar um relatório pronto** (`lib/relatorios/editar.ts`): os do montador e os que têm uma fonte igual (vendas, itens,
+  compras, posição, relação e baixas) abrem com os campos parecidos e o mesmo período. O relatório pronto não muda.
+- **A IA** (`lib/ia/sugestao-relatorio.ts`): recebe a descrição e a lista de campos, nunca os números. A resposta só
+  entra com campo que existe e que a pessoa pode ver. Pede o módulo Frivo IA e conta no limite por hora.
+- **Agendador e Exportar:** o personalizado sai com os mesmos campos, em PDF, Excel e CSV.
+- **Exportar em menu nas telas de trabalho** (`lib/relatorios/operacionais-server.ts`): Faturamento de contratos,
+  Posição de estoque, Custo de pessoal, Manutenções de contratos e Cumprimento de prazos.
+
 ## O que o Conta Azul tem e o Frivo não (para o Edione decidir)
 
 Nada disto aparece na página. Para cada um, o que seria preciso:
 
 | No Conta Azul | Por que não está | O que seria preciso |
 |---|---|---|
-| O construtor do "Novo relatório personalizado" e o "Sentiu falta de algum relatório?" de cada grupo | O personalizado do Frivo é o relatório pronto com os filtros salvos (Salvar filtros), sem escolher colunas | Um construtor de relatórios (colunas, filtros, agrupamento) |
+| "Sentiu falta de algum relatório?" no fim de cada grupo | O botão Novo relatório personalizado já fica no topo da página | Nada (escolha de tela) |
 | ~~Agendador de relatórios~~ | Feito: ver "Agendador de relatórios" abaixo | (já entrou) |
 | Aba Antigos | Não há relatórios antigos no Frivo | Nada (não se aplica) |
 | DRE Gerencial (a DRE com outro desenho de linhas) | A DRE do Frivo é uma só, com a estrutura do plano padrão | Decidir se faz falta |
 | Fluxo de caixa: os gráficos e os "(beta)" | O Frivo tem o diário e o mensal, cada um com o seu gráfico | Nada a mais |
-| Análise de pagamentos, de recebimentos, por centros de custo; Gráficos de despesas, receitas e saldo por centro de custo | Não existem | Relatórios novos sobre as mesmas contas |
-| Posição de contas por cliente/fornecedor, Relação de lançamentos por categorias e centros de custo, Relação detalhada de recebimentos e pagamentos, Situação financeira por vendedores | Não existem (não há vendedor no Frivo) | Relatórios novos |
-| Vendas: CMV, lucro bruto e margem, maiores clientes, impostos, relação de vendas, produtos vendidos, serviços prestados, por vendedor, Situação dos orçamentos | O Frivo não tem venda; tem contrato, OS, orçamento e medição | Decidir quais destes fazem sentido com OS e orçamentos |
-| Compras (por categoria e produto, por mês, relação, produtos comprados) | O Frivo tem Pedidos de compra, sem relatório | Relatórios sobre os pedidos e as notas de compra |
-| Estoque: giro, curva ABC, histórico de movimentações | O Frivo tem a posição e o extrato de cada produto, sem visão de todos | Relatórios novos sobre o razão do estoque |
+| ~~Análise de pagamentos, de recebimentos, por centros de custo; Gráficos de despesas, receitas e saldo por centro de custo~~ | Feito: ver "Os relatórios prontos do montador" acima | (já entrou) |
+| ~~Posição de contas por cliente/fornecedor, Relação de lançamentos por categorias e centros de custo, Relação detalhada de recebimentos e pagamentos, Situação financeira por vendedores~~ | Feito: ver "Os relatórios prontos do montador" acima | (já entrou) |
+| ~~Vendas: CMV, lucro bruto e margem, maiores clientes, impostos, relação de vendas, produtos vendidos, serviços prestados, por vendedor, Situação dos orçamentos~~ | Feito: ver "Os relatórios prontos do montador" acima | (já entrou) |
+| ~~Compras (por categoria e produto, por mês, relação, produtos comprados)~~ | Feito: ver "Os relatórios prontos do montador" acima | (já entrou) |
+| ~~Estoque: giro, curva ABC, histórico de movimentações~~ | Feito: ver "Os relatórios prontos do montador" acima | (já entrou) |
 
 **O que o Frivo tem e o CA não** (decisão 2, 12/12): entram num grupo "Serviços", depois dos grupos do CA, com a
 permissão de cada tela. Os dois já entraram: Contratos › Relatório de manutenções (`/contratos/relatorio`), como

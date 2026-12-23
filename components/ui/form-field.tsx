@@ -24,7 +24,7 @@ interface FormFieldProps {
   /** O valor de um controle sem evento de digitação (seletor com busca, cliente…): mudou, o erro some */
   valor?: unknown;
   required?: boolean;
-  hint?: string;
+  hint?: ReactNode;
   /** Explicação longa do campo: vai para o ⓘ ao lado do rótulo (Princípio 7) */
   dica?: ReactNode;
   /** Rótulo só para leitor de tela (célula de tabela editável) */

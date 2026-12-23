@@ -1,5 +1,6 @@
 "use client";
 
+import { gravarConferindoMudanca } from "@/lib/ao-mesmo-tempo/gravar";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,6 +19,7 @@ import { AnexosDaConta, ListaAnexos } from "@/components/financeiro/lancamento/b
 import { CopiarCodigo } from "@/components/financeiro/copiar-codigo";
 import { baixarComprovante, useAcoesContaPagar, type ContaPagarAcao } from "@/components/financeiro/conta-pagar-acoes";
 import { Bloco, Campo, PainelDetalhe, QuadroValores, Recolhivel, Subtitulo, TabelaMovimentos, ValorGrande, type LinhaMovimento } from "@/components/financeiro/detalhe/painel-detalhe";
+import { AvisoMesFechado } from "@/components/financeiro/detalhe/aviso-mes-fechado";
 import { EditorInline } from "@/components/financeiro/detalhe/editor-inline";
 import { TabelaCategorias } from "@/components/financeiro/detalhe/tabela-categorias";
 import { InformacoesDoLancamento, RateioDoLancamento, type DadosDoLancamento } from "@/components/financeiro/detalhe/blocos-informar";
@@ -53,6 +55,7 @@ export function acoesDoDetalhePagar(d: DetalhePagar): ContaPagarAcao {
     id: d.id, numero: d.numero, fornecedor: d.fornecedor.nome, valorTotal: d.valorTotal, valorPago: d.valorPago, saldoRestante: d.saldo,
     status: d.status, recorrenciaId: d.recorrenciaId, descricao: d.descricao, dataVencimento: d.dataVencimento,
     semBoleto: !d.linhaDigitavel && !d.naoEditar, contaBancariaId: d.contaBancariaId, agendadoEm: d.agendadoEm, formaPagamento: d.formaPagamento,
+    ehParcela: !!d.lancamentoId && (d.parcelaTotal ?? 0) > 1,
   };
 }
 
@@ -133,6 +136,7 @@ export function DetalheContaPagar({ id, onFechar, onAbrirConta, onAlterada, fund
       )}>
       {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-detalhe>{erro}</p>}
       {!d && !erro && <p className="flex items-center gap-2 text-sm text-ink-muted" data-carregando-detalhe><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>}
+      {d && <AvisoMesFechado mes={d.mesFechado} />}
       {d && conta && (
         <Corpo d={d} acoes={acoes} podeEditar={podeEditar} onAbrirConta={onAbrirConta}
           recarregar={() => { recarregar(); router.refresh(); onAlterada?.(); }} registrarAbrirSecao={(f) => { abrirSecaoRef.current = f; }} />
@@ -222,7 +226,8 @@ function Corpo({ d, acoes, podeEditar, onAbrirConta, recarregar, registrarAbrirS
   const podeLapis = podeEditar && !d.naoEditar;
   async function gravar(campos: Record<string, unknown>, aviso: string): Promise<string | null> {
     try {
-      const res = await fetch(`/api/contas-pagar/${d.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(campos) });
+      const antes = { descricao: d.descricao, observacao: d.observacao ?? "", categoriaId: d.categoriaId, centroCustoId: d.centroCustoId };
+      const res = await gravarConferindoMudanca(`/api/contas-pagar/${d.id}`, { ...campos, antes });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) return j.erro ?? "Não foi possível salvar. Tente de novo.";
       toast(aviso, "sucesso");

@@ -3,6 +3,8 @@
 import { Tags } from "lucide-react";
 import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
 import { EditorTabelaPreco } from "@/components/cadastros/editores/editor-tabela-preco";
+import { DetalheTabelaPreco } from "@/components/cadastros/telas/detalhe-tabela-preco";
+import { LABEL_ARREDONDAMENTO } from "@/lib/produtos/reajuste";
 import { plural } from "@/lib/texto/plural";
 import { cn } from "@/lib/utils";
 import {
@@ -18,14 +20,15 @@ const dataBR = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.sl
 /**
  * Tabelas de preço no padrão: inativar/reativar, impacto (clientes que voltam aos preços do catálogo).
  * D4 (05/12): sem a coluna Tipo (não tinha efeito em regra nenhuma).
- * Frente F (item 1): colunas Término, Ajuste (Manual ou a regra) e Situação (vigente, agendada, rascunho, vencida),
- * filtro por situação; o uso conta os contratos.
+ * Como no Conta Azul: faixas Todas, Ativas, Agendadas, Rascunhos, Vencidas e Inativas, filtro Tipo, Ações na linha e em
+ * lote, e o clique abre os detalhes. Colunas Término, Método de ajuste (com o arredondamento) e Situação.
  */
 export function TabelasPrecoTela() {
   return (
     <CadastroPadrao
       entidade="tabelas-preco"
-      Editor={EditorTabelaPreco}
+      titulo="Tabelas de preços"
+      Editor={EditorTabelaPreco} Detalhe={DetalheTabelaPreco}
       ajuda="Preços por serviço e produto, ou uma regra sobre o catálogo, para clientes e contratos. Sem tabela valendo (sem tabela, inativa, em rascunho ou fora da vigência), valem os preços do catálogo."
       celula={(col, t) => {
         const vig = { ativo: t.ativo !== false, rascunho: t.rascunho === true, vigenciaInicio: t.vigenciaInicio as string | null, vigenciaFim: t.vigenciaFim as string | null };
@@ -42,10 +45,12 @@ export function TabelasPrecoTela() {
           return fim ? <span className="tabular-nums">{dataBR(fim)}</span> : <span className="text-ink-muted">Indefinida</span>;
         }
         if (col === "regraPercentual") {
-          const regra = regraDaTabela({ regraPercentual: t.regraPercentual, regraValor: t.regraValor, regraAplicaEm: t.regraAplicaEm as string | null });
+          const regra = regraDaTabela({ regraPercentual: t.regraPercentual, regraValor: t.regraValor, regraAplicaEm: t.regraAplicaEm as string | null, regraArredondamento: t.regraArredondamento as string | null });
           if (!regra) return <span className="text-ink-muted" data-regra-tabela>Manual</span>;
           const [pct, onde] = metodoDeAjuste(regra).split(" em ");
-          return <span className="inline-flex flex-col" data-regra-tabela title={metodoDeAjuste(regra)}><span className="tabular-nums">{pct}</span><span className="text-xs text-ink-subtle truncate">{onde}</span></span>;
+          return <span className="inline-flex flex-col" data-regra-tabela title={metodoDeAjuste(regra)}><span className="tabular-nums">{pct}</span><span className="text-xs text-ink-subtle truncate">{onde}</span>
+            {regra?.arredondar && <span className="self-start mt-0.5 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted whitespace-nowrap" data-selo-arredondamento>{LABEL_ARREDONDAMENTO[regra.arredondar]}</span>}
+          </span>;
         }
         if (col === "situacaoTabela") {
           const s = situacaoCurtaDaTabela(vig, hojeBrasilia());

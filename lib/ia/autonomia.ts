@@ -35,7 +35,8 @@ const NATUREZA_ATE_2: readonly Natureza[] = ["dinheiro", "nota", "boleto", "mens
 
 export const TIPOS_AUTONOMIA = [
   "gerar_os_pmoc", "abrir_os", "agendar_visita", "renovar_contrato", "criar_cobranca", "faturar_mes", "lembrete_cobranca",
-  "lancar_despesa", "dar_baixa", "mudar_vencimento",
+  "lancar_despesa", "dar_baixa", "mudar_vencimento", "mudar_os", "fazer_orcamento", "cadastrar",
+  "transferir", "conciliar", "emitir_boleto", "emitir_nota", "renegociar", "mudar_conta", "enviar_contador",
 ] as const;
 export type TipoAutonomia = (typeof TIPOS_AUTONOMIA)[number];
 
@@ -51,14 +52,24 @@ export interface DefAutonomia {
 export const AUTONOMIA: Record<TipoAutonomia, DefAutonomia> = {
   gerar_os_pmoc: { rotulo: "Gerar as OS do PMOC", onde: "Sua semana: OS do PMOC a gerar", natureza: ["operacao"], temRotina: true },
   abrir_os: { rotulo: "Abrir OS", onde: "Chat e Sua semana: equipamento com problema repetido", natureza: ["operacao"], temRotina: false },
-  agendar_visita: { rotulo: "Agendar visita", onde: "Chat e Sua semana: técnico com agenda vazia", natureza: ["operacao"], temRotina: false },
-  renovar_contrato: { rotulo: "Renovar contrato", onde: "Sua semana: contratos vencendo", natureza: ["operacao", "dinheiro"], temRotina: false },
+  agendar_visita: { rotulo: "Agendar visita", onde: "Chat (visita nova, dia e técnico) e Sua semana: técnico com agenda vazia", natureza: ["operacao"], temRotina: false },
+  renovar_contrato: { rotulo: "Renovar contrato", onde: "Chat e Sua semana: contratos vencendo", natureza: ["operacao", "dinheiro"], temRotina: false },
   criar_cobranca: { rotulo: "Lançar cobrança", onde: "Chat", natureza: ["dinheiro"], temRotina: false },
-  faturar_mes: { rotulo: "Gerar as faturas do mês", onde: "Sua semana: faturamento do mês", natureza: ["dinheiro", "nota", "boleto"], temRotina: false },
+  faturar_mes: { rotulo: "Gerar fatura", onde: "Chat: faturar a OS. Sua semana: faturamento do mês", natureza: ["dinheiro", "nota", "boleto"], temRotina: false },
   lembrete_cobranca: { rotulo: "Lembrete de cobrança ao cliente", onde: "Sua semana: quem está devendo", natureza: ["mensagem"], temRotina: false },
-  lancar_despesa: { rotulo: "Lançar despesa", onde: "Chat", natureza: ["dinheiro"], temRotina: false },
+  lancar_despesa: { rotulo: "Lançar despesa", onde: "Chat: conta a pagar e despesa da OS", natureza: ["dinheiro"], temRotina: false },
   dar_baixa: { rotulo: "Informar pagamento ou recebimento", onde: "Chat: baixa e estorno", natureza: ["dinheiro"], temRotina: false },
   mudar_vencimento: { rotulo: "Alterar vencimento", onde: "Chat: contas a pagar e a receber", natureza: ["dinheiro"], temRotina: false },
+  mudar_os: { rotulo: "Editar OS", onde: "Chat: cancelar visita, prioridade, prazo e comentário", natureza: ["operacao"], temRotina: false },
+  fazer_orcamento: { rotulo: "Orçamento", onde: "Chat: novo orçamento e aprovação do cliente", natureza: ["dinheiro"], temRotina: false },
+  cadastrar: { rotulo: "Cadastrar", onde: "Chat: cliente, local e equipamento", natureza: ["operacao"], temRotina: false },
+  transferir: { rotulo: "Transferir entre contas", onde: "Chat", natureza: ["dinheiro"], temRotina: false },
+  conciliar: { rotulo: "Conciliar extrato", onde: "Chat: importar, conciliar, lançar e desfazer", natureza: ["dinheiro"], temRotina: false },
+  emitir_boleto: { rotulo: "Emitir boleto", onde: "Chat: emissão e envio por e-mail", natureza: ["boleto", "mensagem"], temRotina: false },
+  emitir_nota: { rotulo: "Emitir NFS-e", onde: "Chat", natureza: ["nota"], temRotina: false },
+  renegociar: { rotulo: "Renegociar", onde: "Chat: contas vencidas do cliente", natureza: ["dinheiro"], temRotina: false },
+  mudar_conta: { rotulo: "Editar conta a pagar ou a receber", onde: "Chat: conta bancária, exclusão e anexo", natureza: ["dinheiro"], temRotina: false },
+  enviar_contador: { rotulo: "Enviar o mês ao contador", onde: "Chat", natureza: ["mensagem"], temRotina: false },
 };
 
 export const ehTipoAutonomia = (v: unknown): v is TipoAutonomia => typeof v === "string" && (TIPOS_AUTONOMIA as readonly string[]).includes(v);
@@ -125,6 +136,35 @@ export const AUTONOMIA_DA_ACAO: Record<string, TipoAutonomia> = {
   estornar_receber: "dar_baixa",
   vencimento_pagar: "mudar_vencimento",
   vencimento_receber: "mudar_vencimento",
+  trocar_tecnico: "agendar_visita",
+  nova_visita: "agendar_visita",
+  cancelar_visita: "mudar_os",
+  ajustar_os: "mudar_os",
+  comentar_os: "mudar_os",
+  despesa_os: "lancar_despesa",
+  novo_orcamento: "fazer_orcamento",
+  aprovar_orcamento: "fazer_orcamento",
+  os_do_orcamento: "abrir_os",
+  faturar_os: "faturar_mes",
+  novo_cliente: "cadastrar",
+  novo_local: "cadastrar",
+  novo_equipamento: "cadastrar",
+  transferir: "transferir",
+  importar_extrato: "conciliar",
+  conciliar: "conciliar",
+  lancar_extrato: "conciliar",
+  desfazer_conciliacao: "conciliar",
+  gerar_boleto: "emitir_boleto",
+  enviar_boleto: "emitir_boleto",
+  emitir_nota: "emitir_nota",
+  renegociar: "renegociar",
+  trocar_conta_pagar: "mudar_conta",
+  trocar_conta_receber: "mudar_conta",
+  excluir_pagar: "mudar_conta",
+  excluir_receber: "mudar_conta",
+  anexar_pagar: "mudar_conta",
+  anexar_receber: "mudar_conta",
+  enviar_contador: "enviar_contador",
 };
 
 export const MSG_NIVEL_SEM_PREPARO = "A empresa deixou esta ação só para mostrar. Faça pela tela de origem.";

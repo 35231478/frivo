@@ -114,8 +114,8 @@ async function adicionar(busca: string, nome: string) {
   await digitar($(`input[placeholder='${busca}']`), nome.slice(0, 5));
   await clicar($$("button").find((b) => b.textContent?.includes(nome)));
 }
-const linhasServico = () => $$("[aria-label='Serviços'] [data-item-linha]");
-const linhasProduto = () => $$("[aria-label='Produtos'] [data-item-linha]");
+const linhasServico = () => $$("[data-item-linha][data-grupo=SERVICO]");
+const linhasProduto = () => $$("[data-item-linha][data-grupo=PRODUTO]");
 const campo = (linha: Element, c: string) => linha.querySelector<HTMLInputElement>(`[data-campo='${c}']`)!;
 const materialQtd = (produtoId: string) => $(`[data-material='${produtoId}'] [data-qtd-material]`);
 async function salvar() {
@@ -135,7 +135,7 @@ async function abrirMateriais() {
 describe("Anotações 01/12: o painel de materiais só recebe material", () => {
   it("sem o botão Material/Peça; a peça da composição fica marcada 'em Produtos' e vira linha de produto; o avulso só oferece material", async () => {
     await montarForm({ catalogoProdutos: [...BASE.catalogoProdutos.map((p) => ({ ...p, uso: p.id === "cap" ? "PECA" : "MATERIAL" }))] });
-    await adicionar("Pesquisar serviço por nome ou código...", "Instalação split");
+    await adicionar("Pesquisar serviço ou produto por nome ou código...", "Instalação split");
     await abrirMateriais();
     expect($("[data-trocar-uso]")).toBeNull();
     expect(comportamento("cap")).toBe("VENDA_A_PARTE");
@@ -157,7 +157,7 @@ describe("Anotações 01/12: o painel de materiais só recebe material", () => {
 
   it("peça com quantidade acima do padrão continua peça (à parte), e o serviço fica na base", async () => {
     await montarForm();
-    await adicionar("Pesquisar serviço por nome ou código...", "Instalação split");
+    await adicionar("Pesquisar serviço ou produto por nome ou código...", "Instalação split");
     await abrirMateriais();
     await digitar(materialQtd("cap"), "2"); // peça 2 × 80 = 160 à parte
     expect(campo(linhasServico()[0], "total").value).toBe("800,00");
@@ -181,8 +181,8 @@ describe("Anotações 01/12: o painel de materiais só recebe material", () => {
 describe("observação do item: logo abaixo da descrição", () => {
   it("sem a coluna 'Observação' no meio; o campo fica na mesma célula, depois da descrição; o texto vai no payload", async () => {
     await montarForm();
-    await adicionar("Pesquisar serviço por nome ou código...", "Instalação split");
-    expect($$("[aria-label='Serviços'] [role=columnheader]").map(txt)).toEqual(["Descrição", "Qtd", "Unitário", "Total", "Ações"]);
+    await adicionar("Pesquisar serviço ou produto por nome ou código...", "Instalação split");
+    expect($$("[aria-label='Itens'] [role=columnheader]").map(txt)).toEqual(["Descrição", "Qtd", "Unitário", "Total", "Ações"]);
     const linha = linhasServico()[0];
     expect(linha.querySelectorAll(":scope > [role=cell], :scope > label[role=cell]")).toHaveLength(5);
     const descricao = linha.querySelector("input[aria-label='Descrição do item']")!;
@@ -200,7 +200,7 @@ describe("observação do item: logo abaixo da descrição", () => {
 
   it("a linha derivada da peça não tem observação (edita-se nos materiais)", async () => {
     await montarForm();
-    await adicionar("Pesquisar serviço por nome ou código...", "Instalação split");
+    await adicionar("Pesquisar serviço ou produto por nome ou código...", "Instalação split");
     expect(linhasProduto()[0].getAttribute("data-linha-derivada")).toBe("true");
     expect(linhasProduto()[0].querySelector("[data-abrir-observacao], [data-observacao-item]")).toBeNull();
   });

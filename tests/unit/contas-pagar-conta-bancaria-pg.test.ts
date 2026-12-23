@@ -196,6 +196,6 @@ describe.skipIf(!URL_PG)("Conta de pagamento nas contas a pagar (PostgreSQL real
 
     const r = await chamar("contas-bancarias/[id]", "DELETE", undefined, { id: "itau" });
     expect(r.status).toBe(409);
-    expect(r.json.erro).toMatch(/^Excluir bloqueado: \d+ recorrências? usam? esta conta\. Inative para tirá-la dos lançamentos novos, ou troque a conta neles antes de excluir\.$/);
+    expect(r.json.erro).toMatch(/^Excluir bloqueado: .+\. Inative para tirá-la dos lançamentos novos\.$/);
   });
 });

@@ -114,7 +114,7 @@ async function escolher(sel: HTMLSelectElement | null, v: string) {
   await esperar();
 }
 async function adicionarServico() {
-  await digitar($("input[placeholder='Pesquisar serviço por nome ou código...']"), "Limpe");
+  await digitar($("input[placeholder='Pesquisar serviço ou produto por nome ou código...']"), "Limpe");
   await clicar($$("button").find((b) => b.textContent?.includes("Limpeza de split")));
 }
 async function salvar() {
@@ -253,7 +253,7 @@ describe("Configurações › Orçamentos e propostas", () => {
       issAliquota: "0", aprovacaoGeraOs: true, aprovacaoGeraCobranca: true,
     });
     // Leva 3 da padronização: a confirmação do salvar é o toast (não mais a caixa verde na tela)
-    expect([...document.querySelectorAll("[data-toast='sucesso']")].map((t) => t.textContent?.trim())).toEqual(["Padrões salvos. Valem para os próximos orçamentos."]);
+    expect([...document.querySelectorAll("[data-toast='sucesso'] [data-toast-texto]")].map((t) => t.textContent?.trim())).toEqual(["Padrões salvos. Valem para os próximos orçamentos."]);
     expect(document.querySelector("[data-erro-padroes-orcamento]")).toBeNull();
   });
   it("erro do servidor aparece; sem permissão de gerenciar = só leitura (sem botão salvar)", async () => {

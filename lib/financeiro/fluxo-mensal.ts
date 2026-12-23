@@ -18,11 +18,22 @@ import { compararCodigo, rotuloGrupo } from "@/lib/financeiro/plano-categorias";
 
 export const SEM_CATEGORIA = "Sem categoria";
 
-/** O que mostrar: os dois lado a lado (o padrão do Conta Azul), só o previsto ou só o realizado */
-export const VER_MENSAL = ["ambos", "previsto", "realizado"] as const;
+/** O que mostrar: os dois lado a lado (o padrão), com a diferença entre eles, só o previsto ou só o realizado */
+export const VER_MENSAL = ["ambos", "diferenca", "previsto", "realizado"] as const;
 export type VerMensal = (typeof VER_MENSAL)[number];
-export const ROTULO_VER: Record<VerMensal, string> = { ambos: "Previsto e Realizado", previsto: "Previsto", realizado: "Realizado" };
+export const ROTULO_VER: Record<VerMensal, string> = { ambos: "Previsto e Realizado", diferenca: "Previsto, Realizado e Diferença", previsto: "Previsto", realizado: "Realizado" };
 export const lerVer = (v: string | undefined): VerMensal => (VER_MENSAL as readonly string[]).includes(v ?? "") ? (v as VerMensal) : "ambos";
+
+/** As colunas de cada mês */
+export type LadoMensal = keyof Par | "diferenca";
+export const ROTULO_LADO_MENSAL: Record<LadoMensal, string> = { previsto: "Previsto", realizado: "Realizado", diferenca: "Diferença" };
+export const ladosDoVer = (ver: VerMensal): LadoMensal[] =>
+  ver === "ambos" ? ["previsto", "realizado"] : ver === "diferenca" ? ["previsto", "realizado", "diferenca"] : [ver];
+/** O valor da coluna, com o sinal da tela (a saída, negativa). A diferença: o realizado menos o previsto */
+export function valorDoLado(p: Par, lado: LadoMensal, saida?: boolean): number {
+  const c = lado === "diferenca" ? cent(p.realizado) - cent(p.previsto) : cent(p[lado]);
+  return c ? reais(saida ? -c : c) : 0;
+}
 
 /** Uma linha que entra no mensal: o mês ("AAAA-MM"), de que lado, quanto e de que categoria */
 export interface LancamentoMensal {
@@ -219,11 +230,32 @@ export function anosDoSeletor(anoAtual: number, escolhido: number): number[] {
   return [...anos].sort((a, b) => a - b);
 }
 
-export function hrefFluxoMensal(ano: number, contas?: string | null, ver?: VerMensal) {
+const parametrosMensal = (ano: number, contas?: string | null, ver?: VerMensal, centros?: string[] | null) => {
   const q = new URLSearchParams({ visao: "mensal", ano: String(ano) });
   if (contas) q.set("contas", contas);
   if (ver && ver !== "ambos") q.set("ver", ver);
-  return `/financeiro/fluxo-caixa?${q}`;
+  if (centros?.length) q.set("centro", centros.join(","));
+  return q;
+};
+export const hrefFluxoMensal = (ano: number, contas?: string | null, ver?: VerMensal, centros?: string[] | null) =>
+  `/financeiro/fluxo-caixa?${parametrosMensal(ano, contas, ver, centros)}`;
+
+/** O que uma célula soma: o total do lado, um grupo do plano ou uma categoria */
+export interface CelulaMensal {
+  lado: keyof Par;
+  tipo: "recebimentos" | "pagamentos";
+  /** O rótulo do grupo do plano */
+  grupo?: string;
+  /** O nome da categoria */
+  categoria?: string;
+  /** "AAAA-MM", ou "total" (o ano) */
+  mes: string;
+}
+/** Os lançamentos que formam a célula */
+export function hrefCelulaMensal(p: { ano: number; contas?: string | null; centros?: string[] | null }, c: CelulaMensal): string {
+  const q = parametrosMensal(p.ano, p.contas, undefined, p.centros);
+  for (const [k, v] of Object.entries(c)) if (v) q.set(k, v);
+  return `/api/financeiro/fluxo-caixa/lancamentos?${q}`;
 }
 
 /**
@@ -231,8 +263,9 @@ export function hrefFluxoMensal(ano: number, contas?: string | null, ver?: VerMe
  * transferências e o saldo final, para o saldo bater com o diário). Cada linha diz como tirar o par de um mês.
  */
 export type ChaveLinhaMensal =
-  | "saldoAnterior" | "recebimentos" | "saldoInicial" | "pagamentos" | "transferenciasEntrada" | "transferenciasSaida" | "saldoFinal";
-export const LINHAS_MENSAL: { chave: ChaveLinhaMensal; rotulo: string; grupo?: "recebimentos" | "pagamentos"; saida?: boolean; destaque?: boolean }[] = [
+  | "saldoAnterior" | "recebimentos" | "saldoInicial" | "pagamentos" | "transferenciasEntrada" | "transferenciasSaida" | "saldoFinal" | "resultado";
+export interface LinhaMensal { chave: ChaveLinhaMensal; rotulo: string; grupo?: "recebimentos" | "pagamentos"; saida?: boolean; destaque?: boolean }
+export const LINHAS_MENSAL: LinhaMensal[] = [
   { chave: "saldoAnterior", rotulo: "Saldo do mês anterior", destaque: true },
   { chave: "recebimentos", rotulo: "Total de recebimentos", grupo: "recebimentos" },
   { chave: "saldoInicial", rotulo: "Saldo inicial" },
@@ -242,7 +275,16 @@ export const LINHAS_MENSAL: { chave: ChaveLinhaMensal; rotulo: string; grupo?: "
   { chave: "saldoFinal", rotulo: "Saldo final do mês", destaque: true },
 ];
 
+/** Com filtro de centro de custo não há saldo (a conta bancária não tem centro): os totais e o resultado do filtro */
+export const linhasDoMensal = (comCentro: boolean): LinhaMensal[] => (comCentro
+  ? [...LINHAS_MENSAL.filter((l) => l.grupo), { chave: "resultado", rotulo: "Resultado do mês", destaque: true }]
+  : LINHAS_MENSAL);
+
 export function parDaLinha(m: Omit<MesFluxo, "mes">, chave: ChaveLinhaMensal): Par {
+  if (chave === "resultado") {
+    const de = (l: keyof Par) => reais(cent(m.recebimentos[l]) - cent(m.pagamentos[l]));
+    return { previsto: de("previsto"), realizado: de("realizado") };
+  }
   const v = m[chave];
   return typeof v === "number" ? { previsto: v, realizado: v } : v;
 }

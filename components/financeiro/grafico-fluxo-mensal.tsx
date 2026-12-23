@@ -35,10 +35,14 @@ const LINHAS: { lado: Lado; rotulo: string; tracejada: boolean }[] = [
  * Varredura 16/12 (item 2.6): cada mês era um botão que não levava a lugar nenhum; agora abre o fluxo diário daquele
  * mês, com o mesmo filtro de conta (e lá cada dia abre o extrato).
  */
-export function GraficoFluxoMensal({ meses, ver, contasParam }: { meses: MesFluxo[]; ver: VerMensal; contasParam?: string | null }) {
-  const lados: Lado[] = ver === "ambos" ? ["previsto", "realizado"] : [ver];
+export function GraficoFluxoMensal({ meses, ver, contasParam, semSaldo }: {
+  meses: MesFluxo[]; ver: VerMensal; contasParam?: string | null;
+  /** Com filtro de centro de custo: só as barras (a conta bancária não tem centro) */
+  semSaldo?: boolean;
+}) {
+  const lados: Lado[] = ver === "ambos" || ver === "diferenca" ? ["previsto", "realizado"] : [ver];
   const barras = BARRAS.filter((b) => lados.includes(b.lado));
-  const linhas = LINHAS.filter((l) => lados.includes(l.lado));
+  const linhas = LINHAS.filter((l) => !semSaldo && lados.includes(l.lado));
   const valores = meses.flatMap((m) => [...barras.map((b) => m[b.campo][b.lado]), ...linhas.map((l) => m.saldoFinal[l.lado])]);
   const { piso, topo, marcas } = escalaComSinal(Math.min(0, ...valores), Math.max(0, ...valores));
   const faixa = topo - piso || 1;

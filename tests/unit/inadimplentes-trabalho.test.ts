@@ -3,12 +3,15 @@
  * promessa que ainda não passou), as Resolvidas (recebida com atraso, perda, renegociada, só nos últimos 90 dias), o
  * lembrete do cliente e as planilhas.
  */
+import { gerarCsv } from "@/lib/folha/planilha";
+import { linhasDoCsv, type RelatorioTabela } from "@/lib/relatorios/tabela";
 import { describe, expect, it } from "vitest";
 import {
-  analisarInadimplentes, analisarResolvidas, andamentoDaParcela, contarAbas, csvResolvidas, ehAbaInadimplentes, filtrarInadimplentes,
+  analisarInadimplentes, analisarResolvidas, andamentoDaParcela, contarAbas, tabelaResolvidas, ehAbaInadimplentes, filtrarInadimplentes,
   filtrarResolvidas, hrefInformarRecebimento, mensagemLembreteCliente, type ContaInadimplencia, type ContaResolvidaBruta,
 } from "@/lib/financeiro/inadimplentes";
 
+const csvDe = (r: RelatorioTabela) => gerarCsv(linhasDoCsv(r)).slice(1).trimEnd().split("\r\n");
 /** 11/12/2026, meio-dia em Brasília */
 const AGORA = new Date("2026-12-11T15:00:00.000Z");
 const d = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
@@ -78,7 +81,7 @@ describe("Resolvidas", () => {
     ]);
     expect(filtrarResolvidas(r, "pérda").map((c) => c.id)).toEqual(["perda"]);
     expect(filtrarResolvidas(r, "alfa")).toHaveLength(4);
-    const csv = csvResolvidas(r).split("\n");
+    const csv = csvDe(tabelaResolvidas(r, [], "2026-12-11"));
     expect(csv[0]).toBe("Cliente;Número;Descrição;Vencimento;Resolvida em;Como;Dias de atraso;Valor");
     expect(csv[1]).toBe("Alfa;RENEG;Serviço;01/11/2026;08/12/2026;Renegociada;37;800,00");
     expect(csv.at(-1)).toBe(`Total;;${r.length} contas;;;;;${(r.reduce((t, c) => t + Math.round(c.valor * 100), 0) / 100).toFixed(2).replace(".", ",")}`);

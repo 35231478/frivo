@@ -1,13 +1,11 @@
 // @vitest-environment happy-dom
 /**
- * Diferenças do Conta Azul 436 e 437: Notas recebidas continua no Financeiro e é aba de Notas de compra, e o alto dela
+ * Diferenças do Conta Azul 436 e 437: Notas recebidas continua no Financeiro (sem o Estoque) e faz parte de Notas de compra, e o alto dela
  * importa a nota pelo arquivo XML (a mesma gaveta de Notas de compra) ou pela chave, cada um com a permissão dele.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { montarPermissoes, permissoesTotais } from "@/lib/permissoes";
-import { abasNotasDeCompra } from "@/lib/navegacao/abas-notas-compra";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("next/navigation", () => ({
@@ -56,16 +54,8 @@ describe("Notas recebidas: importar pelo XML ou pela chave", () => {
   });
 });
 
-describe("abas de Notas de compra", () => {
-  it("cada aba segue a permissão e o módulo da tela dela", () => {
-    const hrefs = (p: any, tem: any, role?: string) => abasNotasDeCompra({ permissoes: p, role }, tem).map((a) => a.href);
-    expect(hrefs(permissoesTotais(), { estoque: true, fiscal: true }, "ADMIN")).toEqual(["/estoque/notas", "/financeiro/notas-recebidas"]);
-    expect(hrefs(permissoesTotais(), { estoque: true, fiscal: false }, "ADMIN")).toEqual(["/estoque/notas"]);
-    expect(hrefs(montarPermissoes({ estoque: ["visualizar"] }), { estoque: true, fiscal: true })).toEqual(["/estoque/notas"]);
-    expect(hrefs(montarPermissoes({ financeiro: ["visualizar"] }), { estoque: true, fiscal: true })).toEqual(["/financeiro/notas-recebidas"]);
-  });
-
-  it("no menu, Notas recebidas continua no Financeiro e é aba de Notas de compra no Estoque", async () => {
+describe("no menu", () => {
+  it("Notas recebidas continua no Financeiro e é aba de Notas de compra no Estoque", async () => {
     const { VISTAS } = await import("@/components/layout/sidebar");
     const itens = (v: "operacional" | "financeiro") => VISTAS[v].flatMap((s) => s.entries).flatMap((e) => ("tipo" in e ? e.itens : [e]));
     expect(itens("financeiro").some((i) => i.href === "/financeiro/notas-recebidas")).toBe(true);

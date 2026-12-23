@@ -61,6 +61,8 @@ export const financeiroSchema = z.object({
   centroCustoId: idOpcional,
   formaPagamento: z.preprocess((v) => (v === "" ? null : v), z.enum(FORMAS).nullable()).optional(),
   parcelas: z.array(parcelaSchema).min(1, "A nota precisa de ao menos uma parcela.").max(MAX_PARCELAS, `No máximo ${MAX_PARCELAS} parcelas.`).nullable().optional(),
+  /** Desmarcado: lançar dá entrada no estoque sem criar conta a pagar */
+  gerarFinanceiro: z.boolean().optional(),
 }).strict();
 export type FinanceiroRascunho = z.infer<typeof financeiroSchema>;
 

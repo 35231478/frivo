@@ -33,7 +33,9 @@ describe.skipIf(!URL_PG)("conferência dos números (PostgreSQL real)", () => {
     const { GET } = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
     const res: Response = await GET(new NextRequest(`http://localhost/api/${rota}?${query}`));
     expect(res.status, `${rota}?${query}`).toBe(200);
-    return (await res.text()).replace(/^\uFEFF/, "").trim().split(/\r?\n/).map((l) => l.split(";").map((c) => c.replace(/^"|"$/g, "")));
+    const linhas = (await res.text()).replace(/^\uFEFF/, "").trim().split(/\r?\n/).map((l) => l.split(";").map((c) => c.replace(/^"|"$/g, "")));
+    // O período e os filtros vêm no fim, depois de uma linha em branco: aqui interessam os números
+    return linhas.at(-1)![0].startsWith("Gerado em") ? linhas.slice(0, linhas.findLastIndex((l) => l.length === 1 && l[0] === "")) : linhas;
   };
   const num = (t: string) => Number(t.replace(/\./g, "").replace(",", "."));
   const coluna = (linhas: string[][], titulo: string) => { const i = linhas[0].indexOf(titulo); expect(i, titulo).toBeGreaterThanOrEqual(0); return linhas.slice(1).map((l) => l[i]); };
@@ -324,7 +326,7 @@ describe.skipIf(!URL_PG)("conferência dos números (PostgreSQL real)", () => {
     const ultima = async (rota: string, q: string) => (await csv(rota, q)).at(-1)!;
     expect((await ultima("financeiro/fluxo-caixa/exportar", "mes=2026-11")).slice(1).map(num)).toEqual([933.33, -2845.5, 1000, -1000, 10367.67]);
     expect((await ultima("financeiro/fluxo-caixa/exportar", "visao=mensal&ano=2026&ver=ambos")).slice(-2).map(num)).toEqual([19375.21, 10105.72]);
-    expect((await ultima("financeiro/fluxo-caixa/exportar", "visao=categorias&mes=2026-12&lado=previsto"))[2]).toBe("8087,38");
+    expect((await ultima("financeiro/fluxo-caixa/exportar", "visao=categorias&mes=2026-12&lado=previsto"))[1]).toBe("8087,38");
     const tot = async (rota: string, q: string) => (await ultima(`financeiro/relatorios/${rota}`, `formato=csv&${q}`)).slice(1).filter((x) => /^-?[\d.]+,\d+$/.test(x)).map(num);
     expect(await tot("baixas", "lado=receber&mes=2026-10")).toEqual([3000, 32.34, 50, 2.5, 2979.84]);
     expect(await tot("baixas", "lado=pagar&mes=2026-11")).toEqual([2870.5, 15, 40, 2845.5]);

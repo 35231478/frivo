@@ -1,3 +1,4 @@
+import { SERVICO_VENDIDO } from "@/lib/servicos/tipo";
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { redirect } from "next/navigation";
@@ -27,7 +28,7 @@ export default async function NovaMedicaoPage({
       orderBy: { nome: "asc" },
     }),
     prisma.servico.findMany({
-      where: { empresaId, ativo: true },
+      where: { empresaId, ativo: true, ...SERVICO_VENDIDO },
       select: { id: true, codigo: true, nome: true, descricao: true, unidade: true, valorPadrao: true, tabelaExclusivaId: true },
       orderBy: { nome: "asc" },
     }),

@@ -6,6 +6,7 @@
  * Segurança: o automático gera com a permissão do RESPONSÁVEL como ela está agora (login ativo, perfil atual). O
  * relatório que ele não vê mais fica de fora e o histórico diz por quê; responsável inativo ou removido: nada sai.
  */
+import { SELECT_EMPRESA_TIMBRE, type EmpresaDoTimbre } from "@/lib/pdf/timbre";
 import { acertoNaRotina, falhaNaRotina, soAtivas } from "@/lib/rotinas/servidor";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -19,19 +20,22 @@ import { gerarXlsx } from "@/lib/folha/planilha";
 import { desenharTabela, geradoEmTabela, planilhaDaTabela } from "@/lib/relatorios/tabela-exportar";
 import type { RelatorioTabela } from "@/lib/relatorios/tabela";
 import { dreDaEmpresa } from "@/lib/financeiro/dre-server";
-import { arquivoDreCentros, tabelaDreCentros } from "@/lib/financeiro/dre-centros";
-import { dreCentrosDaEmpresa } from "@/lib/financeiro/dre-centros-server";
-import { arquivoBaixas, tabelaBaixas } from "@/lib/financeiro/baixas";
-import { baixasDaEmpresa, ladosDasBaixas } from "@/lib/financeiro/baixas-server";
-import { arquivoMargem, tabelaMargem } from "@/lib/financeiro/margem";
-import { margemDaEmpresa } from "@/lib/financeiro/margem-server";
-import { chipsDaUrl, niveisDaUrl, type ParamsRelacao } from "@/lib/financeiro/relacao-contas";
-import { ladosPermitidos, relacaoContasDaEmpresa } from "@/lib/financeiro/relacao-contas-server";
+import { tabelaDoRelatorioDre } from "@/lib/financeiro/dre-exportar";
+import { paramsComListas } from "@/lib/financeiro/dre-filtros";
+import { relatorioDreDaEmpresa } from "@/lib/financeiro/dre-relatorio-server";
+import { chipsDaUrl, filtroPeriodoDaUrl, niveisDaUrl, type ParamsRelacao } from "@/lib/financeiro/relacao-contas";
+import { ladosDoPedido, ladosPermitidos, relacaoContasDaEmpresa } from "@/lib/financeiro/relacao-contas-server";
 import { desenharRelacaoContas, FORMATOS_PLANILHA, linhasPlanilha, nomeDoArquivo, titulosPlanilha } from "@/lib/financeiro/relacao-contas-exportar";
+import { PARAMS_FORA_DO_FILTRO, PARAMS_PERIODO_RELATORIO } from "@/lib/financeiro/relatorios-personalizados";
+import { tabelasDoRelatorio, temGerador } from "@/lib/relatorios/geradores";
+import { diasDoPeriodo, paramsDoPeriodo, periodoDoConjunto } from "@/lib/relatorios/agendador-periodos";
+import type { Quando } from "@/lib/relatorios/agendador-recorrencia";
 import {
-  HISTORICO_POR_AGENDAMENTO, LIMITE_ANEXOS_BYTES, MAX_AGENDAMENTOS, MSG_LIMITE, MSG_SEM_EMAIL, MSG_SEM_PERMISSAO, RELATORIOS_AGENDAVEIS,
-  chaveAutomatica, lerAgendamento, listaDoEmail, nomeDoRelatorio, periodoDoEnvio, proximoEnvio, diasDeEnvio, situacaoDosEnvios, tabelaDre,
-  tamanhoLegivel, type AgendamentoTela, type EnvioAgendadoTela, type FormatoAgendamento, type PeriodoEnvio, type SituacaoEnvioAgendado,
+  BASES_DE_PERSONALIZADO, GRUPO_PERSONALIZADOS, HISTORICO_POR_AGENDAMENTO, LIMITE_ANEXOS_BYTES, MAX_AGENDAMENTOS, MSG_LIMITE, MSG_SEM_EMAIL, MSG_SEM_PERMISSAO, RELATORIOS_AGENDAVEIS,
+  alcanceDoRelatorio, chaveAutomatica, chavePersonalizado, diasDeEnvio, idDoPersonalizado, itensDoAgendamento, lerAgendamento, listaDoEmail, mensagemDoEmail,
+  nomeDoRelatorio, proximaRotina, proximoEnvio, relatoriosDosItens, situacaoDosEnvios, tabelaDre, tamanhoLegivel,
+  type AgendamentoTela, type DadosAgendamento, type EnvioAgendadoTela, type FormatoAgendamento, type ItemAgendado, type PeriodoEnvio, type RelatorioAgendavel,
+  type SituacaoEnvioAgendado,
 } from "@/lib/relatorios/agendador";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
@@ -41,7 +45,7 @@ export class ErroAgendador extends Error {
 
 /** Quem age: a permissão de agora (sessão) */
 export interface AtorAgendador { id: string; nome: string; empresaId: string; permissoes: Permissoes | null | undefined; role?: string }
-type Quem = { permissoes: Permissoes | null | undefined; role?: string };
+type Quem = { id?: string; permissoes: Permissoes | null | undefined; role?: string };
 
 /**
  * Os módulos que os relatórios do catálogo pedem, tirados do próprio catálogo: uma lista à mão esquecia fiscal e
@@ -55,6 +59,26 @@ export async function moduloLigadoDe(empresaId: string): Promise<(m: string) => 
 /** Os relatórios agendáveis que a pessoa vê (vazio: o agendador não abre para ela) */
 export function agendaveisDe(quem: Quem, ligado: (m: string) => boolean) {
   return RELATORIOS_AGENDAVEIS.filter((r) => podeAbrirRelatorio(r.id, quem, ligado));
+}
+
+/** Os relatórios personalizados da empresa: o de base decide quem abre e como é gerado */
+export type Personalizados = Map<string, { nome: string; url: string; relatorioId: string }>;
+async function personalizadosDaEmpresa(empresaId: string): Promise<Personalizados> {
+  const linhas = await prisma.relatorioPersonalizado.findMany({ where: { empresaId }, orderBy: { nome: "asc" }, select: { id: true, nome: true, url: true, relatorioId: true } });
+  return new Map(linhas.map((l) => [l.id, l]));
+}
+/** O relatório do catálogo de um item: o próprio ou o de base do personalizado (null: o personalizado foi excluído) */
+const baseDoItem = (relatorio: string, ps: Personalizados): string | null => {
+  const id = idDoPersonalizado(relatorio);
+  return id ? ps.get(id)?.relatorioId ?? null : relatorio;
+};
+const nomeDoItem = (relatorio: string, ps: Personalizados) => ps.get(idDoPersonalizado(relatorio) ?? "")?.nome ?? nomeDoRelatorio(relatorio);
+
+/** Os personalizados que a pessoa pode agendar: o relatório de base é agendável e ela o abre */
+export async function personalizadosAgendaveis(empresaId: string, quem: Quem, ligado: (m: string) => boolean): Promise<RelatorioAgendavel[]> {
+  const podem = new Set([...agendaveisDe(quem, ligado).map((r) => r.id), ...BASES_DE_PERSONALIZADO.filter((id) => podeAbrirRelatorio(id, quem, ligado))]);
+  return [...(await personalizadosDaEmpresa(empresaId))].filter(([, p]) => podem.has(p.relatorioId))
+    .map(([id, p]) => ({ id: chavePersonalizado(id), nome: p.nome, grupo: GRUPO_PERSONALIZADOS, alcance: alcanceDoRelatorio(p.relatorioId) }));
 }
 
 /* ───────────────────────── Tela ───────────────────────── */
@@ -71,20 +95,35 @@ const envioTela = (e: LinhaEnvio): EnvioAgendadoTela => ({
   criadoEm: e.criadoEm.toISOString(),
 });
 
+const diaCivil = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
+type LinhaAgendamento = Prisma.AgendamentoRelatorioGetPayload<object>;
+const SELECT_QUANDO = {
+  frequencia: true, intervalo: true, diaSemana: true, diasSemana: true, diaMes: true, modoMes: true, semanaMes: true, mesAno: true, inicio: true,
+} as const;
+const quandoDe = (a: Pick<LinhaAgendamento, keyof typeof SELECT_QUANDO>): Quando => ({
+  frequencia: a.frequencia, intervalo: a.intervalo, diaSemana: a.diaSemana, diasSemana: a.diasSemana, diaMes: a.diaMes, modoMes: a.modoMes,
+  semanaMes: a.semanaMes, mesAno: a.mesAno, inicio: diaCivil(a.inicio),
+});
+
 export async function listarAgendamentos(empresaId: string, quem: Quem, ligado: (m: string) => boolean, agora = new Date()): Promise<AgendamentoTela[]> {
-  const hoje = hojeBR(agora);
-  const linhas = await prisma.agendamentoRelatorio.findMany({
+  const hoje = hojeBR(agora), passou = proximaRotina(agora, hoje) > hoje;
+  const [ps, linhas] = await Promise.all([personalizadosDaEmpresa(empresaId), prisma.agendamentoRelatorio.findMany({
     where: { empresaId },
     orderBy: { criadoEm: "asc" },
     include: { envios: { select: SELECT_ENVIO, orderBy: { criadoEm: "desc" }, take: HISTORICO_POR_AGENDAMENTO } },
+  })]);
+  return linhas.map((a) => {
+    const quando = quandoDe(a), itens = itensDoAgendamento(a);
+    return {
+      id: a.id, nome: a.nome, itens, formato: a.formato as FormatoAgendamento, ...(quando as Omit<DadosAgendamento, "nome" | "itens" | "formato" | "mensagem" | "destinatarios">),
+      mensagem: a.mensagem, destinatarios: a.destinatarios, ativo: a.ativo, responsavel: a.responsavelNome, criadoEm: a.criadoEm.toISOString(),
+      nomes: Object.fromEntries(relatoriosDosItens(itens).map((r) => [r, nomeDoItem(r, ps)])),
+      // Depois da rotina da manhã, o envio de hoje já passou
+      proximo: a.ativo ? proximoEnvio(quando, hoje, passou || a.envios.some((e) => e.chaveAutomatica === chaveAutomatica(a.id, hoje))) : null,
+      podeEditar: podeMexer(a.relatorios, quem, ligado, ps),
+      envios: a.envios.map(envioTela),
+    };
   });
-  return linhas.map((a) => ({
-    id: a.id, nome: a.nome, relatorios: a.relatorios, formato: a.formato as FormatoAgendamento, frequencia: a.frequencia as AgendamentoTela["frequencia"],
-    diaSemana: a.diaSemana, diaMes: a.diaMes, destinatarios: a.destinatarios, ativo: a.ativo, responsavel: a.responsavelNome,
-    proximo: a.ativo ? proximoEnvio(a, hoje, a.envios.some((e) => e.chaveAutomatica === chaveAutomatica(a.id, hoje))) : null,
-    podeEditar: a.relatorios.every((r) => podeAbrirRelatorio(r, quem, ligado)),
-    envios: a.envios.map(envioTela),
-  }));
 }
 
 async function agendamentoDaEmpresa(empresaId: string, id: string) {
@@ -106,17 +145,24 @@ async function quemSaiu(empresaId: string, emails: string[]): Promise<Set<string
   return new Set([...usuarios, ...tecnicos].map(chave).filter((e) => !ativos.has(e)));
 }
 
-/** Só mexe quem vê todos os relatórios do agendamento (ninguém altera o que não pode abrir) */
-function conferirQuemMexe(relatorios: string[], ator: Quem, ligado: (m: string) => boolean) {
-  if (!relatorios.every((r) => podeAbrirRelatorio(r, ator, ligado))) throw new ErroAgendador(MSG_SEM_PERMISSAO, 403);
+/** Só mexe quem vê todos os relatórios do agendamento (o personalizado excluído não impede: não há o que ver) */
+const podeMexer = (relatorios: string[], ator: Quem, ligado: (m: string) => boolean, ps: Personalizados) =>
+  relatorios.every((r) => { const base = baseDoItem(r, ps); return base === null || podeAbrirRelatorio(base, ator, ligado); });
+function conferirQuemMexe(relatorios: string[], ator: Quem, ligado: (m: string) => boolean, ps: Personalizados) {
+  if (!podeMexer(relatorios, ator, ligado, ps)) throw new ErroAgendador(MSG_SEM_PERMISSAO, 403);
 }
 
 export async function salvarAgendamento(ator: AtorAgendador, id: string | null, corpo: unknown, agora = new Date()): Promise<AgendamentoTela> {
-  const ligado = await moduloLigadoDe(ator.empresaId);
-  if (id) conferirQuemMexe((await agendamentoDaEmpresa(ator.empresaId, id)).relatorios, ator, ligado);
-  const lido = lerAgendamento(corpo, (r) => podeAbrirRelatorio(r, ator, ligado));
+  const [ligado, ps] = await Promise.all([moduloLigadoDe(ator.empresaId), personalizadosDaEmpresa(ator.empresaId)]);
+  if (id) conferirQuemMexe((await agendamentoDaEmpresa(ator.empresaId, id)).relatorios, ator, ligado, ps);
+  const podem = new Set(agendaveisDe(ator, ligado).map((r) => r.id));
+  const lido = lerAgendamento(corpo, (r) => podem.has(baseDoItem(r, ps) ?? ""), hojeBR(agora));
   if (!lido.ok) throw new ErroAgendador("Confira os campos.", 400, lido.campos);
-  const dados = { ...lido.dados, responsavelId: ator.id, responsavelNome: ator.nome };
+  const { itens, inicio, ...resto } = lido.dados;
+  const dados = {
+    ...resto, relatorios: relatoriosDosItens(itens), itens: itens as unknown as Prisma.InputJsonValue, inicio: inicio ? new Date(`${inicio}T00:00:00Z`) : null,
+    responsavelId: ator.id, responsavelNome: ator.nome,
+  };
   let salvoId: string;
   if (id) {
     salvoId = (await prisma.agendamentoRelatorio.update({ where: { id }, data: dados, select: { id: true } })).id;
@@ -128,17 +174,23 @@ export async function salvarAgendamento(ator: AtorAgendador, id: string | null, 
 }
 
 export async function alterarAtivo(ator: AtorAgendador, id: string, ativo: boolean, agora = new Date()): Promise<AgendamentoTela> {
-  const ligado = await moduloLigadoDe(ator.empresaId);
-  conferirQuemMexe((await agendamentoDaEmpresa(ator.empresaId, id)).relatorios, ator, ligado);
+  const [ligado, ps] = await Promise.all([moduloLigadoDe(ator.empresaId), personalizadosDaEmpresa(ator.empresaId)]);
+  conferirQuemMexe((await agendamentoDaEmpresa(ator.empresaId, id)).relatorios, ator, ligado, ps);
   await prisma.agendamentoRelatorio.update({ where: { id }, data: { ativo } });
   return (await listarAgendamentos(ator.empresaId, ator, ligado, agora)).find((a) => a.id === id)!;
 }
 
-export async function excluirAgendamento(ator: AtorAgendador, id: string): Promise<void> {
-  const ligado = await moduloLigadoDe(ator.empresaId);
-  conferirQuemMexe((await agendamentoDaEmpresa(ator.empresaId, id)).relatorios, ator, ligado);
-  await prisma.agendamentoRelatorio.delete({ where: { id } });
+/** Exclui um ou vários de uma vez: ou todos, ou nenhum (basta um de outra empresa ou fora das permissões para recusar) */
+export async function excluirAgendamentos(ator: AtorAgendador, ids: string[]): Promise<number> {
+  const unicos = [...new Set(ids)];
+  if (!unicos.length) throw new ErroAgendador("Escolha ao menos um agendamento.");
+  const [ligado, ps] = await Promise.all([moduloLigadoDe(ator.empresaId), personalizadosDaEmpresa(ator.empresaId)]);
+  const achados = await prisma.agendamentoRelatorio.findMany({ where: { id: { in: unicos }, empresaId: ator.empresaId }, select: { relatorios: true } });
+  if (achados.length !== unicos.length) throw new ErroAgendador("Agendamento não encontrado.", 404);
+  for (const a of achados) conferirQuemMexe(a.relatorios, ator, ligado, ps);
+  return (await prisma.agendamentoRelatorio.deleteMany({ where: { id: { in: unicos }, empresaId: ator.empresaId } })).count;
 }
+export const excluirAgendamento = (ator: AtorAgendador, id: string) => excluirAgendamentos(ator, [id]);
 
 /* ───────────────────────── Geração ───────────────────────── */
 
@@ -146,9 +198,10 @@ export interface ArquivoAgendado { nome: string; bytes: Uint8Array }
 
 interface Contexto {
   empresaId: string;
-  periodo: PeriodoEnvio;
+  /** O dia do envio ("AAAA-MM-DD"): os períodos contam a partir dele */
+  hoje: string;
   formato: FormatoAgendamento;
-  empresa: { nome: string; logo: string | null };
+  empresa: EmpresaDoTimbre;
   agora: Date;
   quem: Quem;
 }
@@ -156,55 +209,82 @@ interface Contexto {
 async function daTabela(t: RelatorioTabela, c: Contexto): Promise<ArquivoAgendado> {
   const geradoEm = geradoEmTabela(c.agora);
   if (c.formato === "XLSX") return { nome: `${t.arquivo}.xlsx`, bytes: new Uint8Array(planilhaDaTabela(t, geradoEm)) };
-  const { pdf } = await desenharTabela({ relatorio: t, empresa: c.empresa.nome, logo: c.empresa.logo, geradoEm });
+  const { pdf } = await desenharTabela({ relatorio: t, empresa: c.empresa, geradoEm });
   return { nome: `${t.arquivo}.pdf`, bytes: pdf };
 }
 
-/** O período como os relatórios em tabela leem da URL: o mês inteiro ou o intervalo */
-const paramsDoPeriodo = (p: PeriodoEnvio): Record<string, string> => (p.mes ? { mes: p.mes } : { de: p.de, ate: p.ate });
+/** Os filtros guardados no endereço de um personalizado, sem o período (o do agendamento vale) nem a página */
+function filtrosDoEndereco(url: string): URLSearchParams {
+  const q = new URLSearchParams(url.split("?")[1] ?? "");
+  for (const k of [...PARAMS_PERIODO_RELATORIO, ...PARAMS_FORA_DO_FILTRO, "voltar"]) q.delete(k);
+  return q;
+}
+const paraArquivo = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "relatorio";
 
-/** Os arquivos de um relatório (a Análise de pagamentos e recebimentos sai em um arquivo por lado que a pessoa vê) */
-export async function gerarRelatorio(id: string, c: Contexto): Promise<ArquivoAgendado[]> {
-  const sp = paramsDoPeriodo(c.periodo);
-  switch (id) {
-    case "dre":
-    case "visao-de-caixa": {
-      const base = id === "dre" ? "competencia" : "caixa";
-      const dre = await dreDaEmpresa(c.empresaId, base, { ano: c.periodo.ate.slice(0, 4) }, c.agora);
-      return [await daTabela(tabelaDre(dre, base, c.periodo.ate), c)];
+/** O período que um item leva num envio feito em `hoje` */
+const periodoDoItem = (item: ItemAgendado, base: string, hoje: string): PeriodoEnvio =>
+  diasDoPeriodo(alcanceDoRelatorio(base) === "dia" ? "dia-atual" : item.periodo, hoje);
+
+/** O período do envio inteiro (o assunto e o histórico); a "situação no dia" só conta quando não há outro */
+export function periodoDoAgendamento(itens: ItemAgendado[], hoje: string, ps: Personalizados = new Map()): PeriodoEnvio {
+  const todos = itens.map((i) => ({ i, base: baseDoItem(i.relatorio, ps) ?? "" }));
+  const comPeriodo = todos.filter((x) => alcanceDoRelatorio(x.base) !== "dia");
+  return periodoDoConjunto((comPeriodo.length ? comPeriodo : todos).map((x) => periodoDoItem(x.i, x.base, hoje)));
+}
+
+/** Os arquivos de um item (a Análise de pagamentos e recebimentos e a Posição de contas saem em um arquivo por lado que a pessoa vê) */
+export async function gerarRelatorio(item: ItemAgendado, c: Contexto, ps: Personalizados = new Map()): Promise<ArquivoAgendado[]> {
+  const personalizado = ps.get(idDoPersonalizado(item.relatorio) ?? "") ?? null;
+  const id = personalizado?.relatorioId ?? item.relatorio;
+  const periodo = periodoDoItem(item, id, c.hoje);
+  const filtros = personalizado ? filtrosDoEndereco(personalizado.url) : new URLSearchParams();
+  const doPeriodo = paramsDoPeriodo(alcanceDoRelatorio(id), periodo);
+  // O personalizado sai com o nome dele, no título e no arquivo
+  const arquivo = personalizado ? `${paraArquivo(personalizado.nome)}-${periodo.chave}` : null;
+  const comNome = (t: RelatorioTabela): RelatorioTabela => (personalizado
+    ? { ...t, titulo: personalizado.nome, filtros: [`Relatório: ${nomeDoRelatorio(id)}`, ...t.filtros], arquivo: arquivo! } : t);
+
+  if (id === "dre" || id === "visao-de-caixa") {
+    const base = id === "dre" ? "competencia" : "caixa";
+    if (personalizado) {
+      const r = await relatorioDreDaEmpresa(c.empresaId, base, { ...paramsComListas(filtros), ...doPeriodo }, { semFolha: semFolhaPara(c.quem) }, c.agora);
+      return [await daTabela(comNome(tabelaDoRelatorioDre(r)), c)];
     }
-    case "dre-centro-custo": {
-      const d = await dreCentrosDaEmpresa(c.empresaId, sp, c.agora);
-      return [await daTabela(tabelaDreCentros(d, { rotuloPeriodo: d.periodo.rotulo, arquivo: arquivoDreCentros(d.periodo.dias ?? null, d.periodo.mes) }), c)];
-    }
-    case "baixas": {
-      const saida: ArquivoAgendado[] = [];
-      for (const lado of ladosDasBaixas(c.quem)) {
-        const b = await baixasDaEmpresa(c.empresaId, { ...sp, lado }, [lado], c.agora, undefined, semFolhaPara(c.quem));
-        saida.push(await daTabela(tabelaBaixas(b, { rotuloPeriodo: b.periodo.rotulo, arquivo: arquivoBaixas(b.lado, b.periodo.dias, b.periodo.mes), nomeConta: b.nomeConta }), c));
-      }
-      return saida;
-    }
-    case "margem": {
-      const m = await margemDaEmpresa(c.empresaId, sp, c.agora);
-      return [await daTabela(tabelaMargem(m, { rotuloPeriodo: m.periodo.rotulo, arquivo: arquivoMargem(m.visao, m.periodo.dias, m.periodo.mes) }), c)];
-    }
-    case "relacao-contas": {
-      // A relação é mensal: o mês do fim do período, pelo vencimento (o padrão da tela), os lados que a pessoa vê
-      const params: ParamsRelacao = {
-        mes: c.periodo.ate.slice(0, 7), filtro: "vencimento", lados: ladosPermitidos(c.quem), ...chipsDaUrl({}), ...niveisDaUrl({}),
-      };
-      const relacao = await relacaoContasDaEmpresa(c.empresaId, params, c.agora, semFolhaPara(c.quem));
-      if (c.formato === "XLSX") {
-        const linhas = [titulosPlanilha(params), ...linhasPlanilha(relacao)];
-        return [{ nome: nomeDoArquivo("xlsx", params), bytes: new Uint8Array(gerarXlsx([{ nome: "Relação", linhas, larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16], formatos: FORMATOS_PLANILHA }])) }];
-      }
-      const { pdf } = await desenharRelacaoContas({ relacao, params, empresa: c.empresa.nome, logo: c.empresa.logo, geradoEm: geradoEmTabela(c.agora) });
-      return [{ nome: nomeDoArquivo("pdf", params), bytes: pdf }];
-    }
-    default:
-      return [];
+    const dre = await dreDaEmpresa(c.empresaId, base, { ano: periodo.ate.slice(0, 4) }, c.agora);
+    return [await daTabela(tabelaDre(dre, base, periodo.ate), c)];
   }
+  if (id === "relacao-contas") {
+    // Sem filtros: pelo vencimento (o padrão da tela), os lados que a pessoa vê
+    const sp = paramsComListas(filtros), um = (k: string) => { const v = sp[k]; return Array.isArray(v) ? v[0] : v; };
+    const params: ParamsRelacao = {
+      mes: periodo.ate.slice(0, 7), ...(!periodo.mes && { dias: { de: periodo.de, ate: periodo.ate } }), filtro: filtroPeriodoDaUrl(um("filtro")),
+      lados: ladosDoPedido(um("lados"), ladosPermitidos(c.quem)), ...chipsDaUrl(Object.fromEntries(filtros)), ...niveisDaUrl(sp),
+    };
+    const nome = (f: "xlsx" | "pdf") => (arquivo ? `${arquivo}.${f}` : nomeDoArquivo(f, params));
+    const relacao = await relacaoContasDaEmpresa(c.empresaId, params, c.agora, semFolhaPara(c.quem));
+    if (c.formato === "XLSX") {
+      const linhas = [titulosPlanilha(params), ...linhasPlanilha(relacao)];
+      return [{ nome: nome("xlsx"), bytes: new Uint8Array(gerarXlsx([{ nome: "Relação", linhas, larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16], formatos: FORMATOS_PLANILHA }])) }];
+    }
+    const { pdf } = await desenharRelacaoContas({ relacao, params, empresa: c.empresa, geradoEm: geradoEmTabela(c.agora) });
+    return [{ nome: nome("pdf"), bytes: pdf }];
+  }
+  if (!temGerador(id)) return [];
+  const saida: ArquivoAgendado[] = [];
+  const tabelas = await tabelasDoRelatorio(id, { empresaId: c.empresaId, sp: { ...Object.fromEntries(filtros), ...doPeriodo }, quem: c.quem, agora: c.agora });
+  for (const t of tabelas) saida.push(await daTabela(comNome(t), c));
+  return saida;
+}
+
+/** Dois arquivos com o mesmo nome no mesmo e-mail: o segundo ganha "-2" */
+export function semNomeRepetido(arquivos: ArquivoAgendado[]): ArquivoAgendado[] {
+  const vistos = new Set<string>();
+  return arquivos.map((f) => {
+    let nome = f.nome;
+    for (let n = 2; vistos.has(nome); n++) nome = f.nome.replace(/(\.[^.]+)$/, `-${n}$1`);
+    vistos.add(nome);
+    return { ...f, nome };
+  });
 }
 
 /* ───────────────────────── Envio ───────────────────────── */
@@ -228,12 +308,13 @@ export async function enviarAgendamento(p: PedidoEnvio): Promise<EnvioAgendadoTe
   const agora = p.agora ?? new Date();
   const hoje = p.dia ?? hojeBR(agora);
   const a = await agendamentoDaEmpresa(p.empresaId, p.agendamentoId);
-  const ligado = await moduloLigadoDe(p.empresaId);
-  if (p.ator) conferirQuemMexe(a.relatorios, p.ator, ligado);
+  const [ligado, ps] = await Promise.all([moduloLigadoDe(p.empresaId), personalizadosDaEmpresa(p.empresaId)]);
+  if (p.ator) conferirQuemMexe(a.relatorios, p.ator, ligado, ps);
   const emailOk = await emailConfigAtiva(p.empresaId);
   if (p.ator && !emailOk) throw new ErroAgendador(MSG_SEM_EMAIL, 409);
 
-  const periodo = periodoDoEnvio(a.frequencia, hoje);
+  const itens = itensDoAgendamento(a);
+  const periodo = periodoDoAgendamento(itens, hoje, ps);
   let envio: { id: string };
   try {
     envio = await prisma.envioRelatorioAgendado.create({
@@ -267,26 +348,33 @@ export async function enviarAgendamento(p: PedidoEnvio): Promise<EnvioAgendadoTe
         select: { nome: true, role: true, perfilAcesso: { select: { nome: true, ativo: true, tipo: true, permissoes: true } } },
       });
       if (!u) return await concluir("FALHOU", { erro: `${a.responsavelNome} não tem mais acesso ao sistema. Abra o agendamento e salve de novo para ficar como responsável.` });
-      quem = acessoAtual(u);
+      quem = { ...acessoAtual(u), id: a.responsavelId };
       nomeQuem = u.nome;
     }
 
-    const empresa = await prisma.empresa.findUnique({ where: { id: p.empresaId }, select: { nome: true, nomeFantasia: true, logo: true } });
+    const empresa = await prisma.empresa.findUnique({ where: { id: p.empresaId }, select: SELECT_EMPRESA_TIMBRE });
     const c: Contexto = {
-      empresaId: p.empresaId, periodo, formato: a.formato as FormatoAgendamento, agora, quem,
-      empresa: { nome: empresa?.nome ?? "", logo: empresa?.logo ?? null },
+      empresaId: p.empresaId, hoje, formato: a.formato as FormatoAgendamento, agora, quem,
+      empresa: empresa ?? { nome: "", cnpj: "" },
     };
-    const arquivos: ArquivoAgendado[] = [];
+    const gerados: ArquivoAgendado[] = [];
     const pendencias: string[] = [];
-    for (const id of a.relatorios) {
-      if (!podeAbrirRelatorio(id, quem, ligado)) { pendencias.push(`${nomeDoRelatorio(id)}: ${nomeQuem} não tem acesso a este relatório`); continue; }
+    for (const item of itens) {
+      const base = baseDoItem(item.relatorio, ps), nome = nomeDoItem(item.relatorio, ps);
+      if (base === null) { pendencias.push(`${nome}: foi excluído de Relatórios › Personalizados`); continue; }
+      if (!podeAbrirRelatorio(base, quem, ligado)) {
+        const falta = `${nome}: ${nomeQuem} não tem acesso a este relatório`;
+        if (!pendencias.includes(falta)) pendencias.push(falta);
+        continue;
+      }
       try {
-        arquivos.push(...(await gerarRelatorio(id, c)));
+        gerados.push(...(await gerarRelatorio(item, c, ps)));
       } catch (e) {
-        console.error("[agendador] falha ao gerar", id, e);
-        pendencias.push(`${nomeDoRelatorio(id)}: não foi possível gerar`);
+        console.error("[agendador] falha ao gerar", item.relatorio, e);
+        pendencias.push(`${nome}: não foi possível gerar`);
       }
     }
+    const arquivos = semNomeRepetido(gerados);
     if (!arquivos.length) return await concluir("FALHOU", { pendencias, erro: "Nenhum relatório pôde ser gerado." });
     const tamanho = arquivos.reduce((s, f) => s + f.bytes.length, 0);
     const nomes = arquivos.map((f) => f.nome);
@@ -305,7 +393,7 @@ export async function enviarAgendamento(p: PedidoEnvio): Promise<EnvioAgendadoTe
     for (const para of destinatarios) {
       const r = await enviarEmail(p.empresaId, {
         tipo: "RELATORIO_AGENDADO", para,
-        variaveis: { agendamento_nome: a.nome, periodo: periodo.rotulo, mensagem_relatorio: listaDoEmail(nomes, pendencias) },
+        variaveis: { agendamento_nome: a.nome, periodo: periodo.rotulo, mensagem_relatorio: mensagemDoEmail(a.mensagem) + listaDoEmail(nomes, pendencias) },
         referenciaId: envio.id, referenciaTipo: "RELATORIO_AGENDADO",
         anexos: arquivos.map((f) => ({ nome: f.nome, conteudo: f.bytes })),
       });
@@ -342,13 +430,13 @@ export async function enviarAgendadosDoDia(agora = new Date(), opcoes: OpcoesDaP
   const ativos = await prisma.agendamentoRelatorio.findMany({
     // Caçada FI2-1: empresa desativada (login bloqueado) não manda mais relatório a ninguém
     where: { ativo: true, empresa: { ativo: true } },
-    select: { id: true, empresaId: true, frequencia: true, diaSemana: true, diaMes: true, atualizadoEm: true },
+    select: { id: true, empresaId: true, ...SELECT_QUANDO, atualizadoEm: true },
     orderBy: { criadoEm: "asc" },
   });
   // Rotinas: empresa inativa fica de fora
   const ativas = new Set(await soAtivas(ativos.map((a) => a.empresaId)));
   const candidatos = ativos.filter((a) => ativas.has(a.empresaId))
-    .flatMap((a) => diasDeEnvio(a, dia, hojeBR(a.atualizadoEm)).map((d) => ({ ...a, dia: d })));
+    .flatMap((a) => diasDeEnvio(quandoDe(a), dia, hojeBR(a.atualizadoEm)).map((d) => ({ ...a, dia: d })));
   const chaves = candidatos.map((a) => chaveAutomatica(a.id, a.dia));
   // O preso em ENVIANDO: a chave é solta (o histórico guarda a tentativa interrompida) e o agendamento sai de novo
   const presos = await prisma.envioRelatorioAgendado.updateMany({

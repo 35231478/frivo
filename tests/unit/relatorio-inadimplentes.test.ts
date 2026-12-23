@@ -2,12 +2,15 @@
  * Análise de inadimplentes (docs/financeiro/relatorios.md): as vencidas em aberto por cliente, com os dias de atraso,
  * as faixas, o filtro da tela e a planilha. A régua de "vencida" é a do card "Vencidos" do Contas a receber.
  */
+import { gerarCsv } from "@/lib/folha/planilha";
+import { linhasDoCsv, type RelatorioTabela } from "@/lib/relatorios/tabela";
 import { describe, expect, it } from "vitest";
 import {
-  analisarInadimplentes, csvInadimplentes, ehFaixaAtraso, faixaDoAtraso, filtrarInadimplentes, hrefVencidasDoCliente,
+  analisarInadimplentes, tabelaInadimplentes, ehFaixaAtraso, faixaDoAtraso, filtrarInadimplentes, hrefVencidasDoCliente,
   type ContaInadimplencia,
 } from "@/lib/financeiro/inadimplentes";
 
+const csvDe = (r: RelatorioTabela) => gerarCsv(linhasDoCsv(r)).slice(1).trimEnd().split("\r\n");
 /** "Agora": 11/12/2026, meio-dia em Brasília */
 const AGORA = new Date("2026-12-11T15:00:00.000Z");
 const d = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
@@ -113,7 +116,7 @@ describe("Os destinos e a planilha", () => {
   });
 
   it("uma linha por conta, com ';' entre aspas e a vírgula decimal; o total no fim", () => {
-    const linhas = csvInadimplentes(analisarInadimplentes(CONTAS, AGORA).clientes).split("\n");
+    const linhas = csvDe(tabelaInadimplentes(analisarInadimplentes(CONTAS, AGORA).clientes, [], "2026-12-11"));
     expect(linhas[0]).toBe("Cliente;Número;Descrição;Vencimento;Dias de atraso;Faixa;Saldo em aberto");
     expect(linhas.slice(1)).toEqual([
       '"Beta; Shopping";CR-3;"Manutenção; agosto";01/08/2026;132;Mais de 90 dias;2000,00',

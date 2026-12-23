@@ -26,10 +26,12 @@ export async function movimentacoesDaOs(empresaId: string, osId: string): Promis
   // O veículo e quem carregou não têm FK (o registro fica mesmo sem eles): busca pelos ids
   const veiculoIds = [...new Set([...carregado.map((t) => t.veiculoId), ...razao.map((m) => m.localId).filter((x): x is string => !!x)])];
   const pessoaIds = [...new Set(carregado.map((t) => t.criadoPorId).filter((x): x is string => !!x))];
-  const [veiculos, pessoas] = await Promise.all([
+  const [veiculos, pessoas, locais] = await Promise.all([
     veiculoIds.length ? prisma.veiculo.findMany({ where: { empresaId, id: { in: veiculoIds } }, select: { id: true, placa: true, modelo: true } }) : [],
     pessoaIds.length ? prisma.usuario.findMany({ where: { empresaId, id: { in: pessoaIds } }, select: { id: true, nome: true } }) : [],
+    razao.some((m) => m.localId) ? prisma.localEstoque.findMany({ where: { empresaId, id: { in: razao.map((m) => m.localId).filter((x): x is string => !!x) } }, select: { id: true, nome: true } }) : [],
   ]);
+  const local = new Map(locais.map((l) => [l.id, l.nome]));
   const veiculo = new Map(veiculos.map((v) => [v.id, v]));
   const pessoa = new Map(pessoas.map((p) => [p.id, p.nome]));
 
@@ -39,7 +41,7 @@ export async function movimentacoesDaOs(empresaId: string, osId: string): Promis
       id: m.id, onde: "deposito", data: m.data.toISOString(), produto: m.produto.nome, codigo: m.produto.codigo ?? null, unidade: m.produto.unidade,
       quantidade: q, acao: acaoDoMovimento(m.tipo as TipoMov, q),
       // o uso em campo com o veículo guarda a placa no local_id: diz de onde saiu
-      local: m.localId ? `Estoque da empresa · ${rotuloDoVeiculo(veiculo.get(m.localId))}` : "Estoque da empresa",
+      local: m.localId ? `Estoque da empresa · ${local.get(m.localId) ?? rotuloDoVeiculo(veiculo.get(m.localId))}` : "Estoque da empresa",
       usuario: m.usuario?.nome ?? null, observacao: m.observacao,
     };
   });

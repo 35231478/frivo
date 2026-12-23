@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { conjuntoCsv, dinheiro, documentoCsv } from "@/lib/exportacao/arquivos";
-import { csvInadimplentes } from "@/lib/financeiro/inadimplentes";
+import { gerarCsv } from "@/lib/folha/planilha";
+import { linhasDoCsv } from "@/lib/relatorios/tabela";
+import { tabelaInadimplentes } from "@/lib/financeiro/inadimplentes";
 import { folhaDeEtiquetas } from "@/lib/qrcode-folha";
 
 const ler = (p: string) => readFileSync(p, "utf8");
@@ -39,7 +41,7 @@ describe("planilhas exportadas", () => {
   });
 
   it("nome que começa com = não vira fórmula nos inadimplentes", () => {
-    const csv = csvInadimplentes([{ nome: "=SOMA(A1)", parcelas: [{ numero: "CR-1", descricao: "Serviço; \"extra\"", vencimento: "2026-12-01", dias: 21, faixa: "ate30", saldo: 10 }] }] as unknown as Parameters<typeof csvInadimplentes>[0]);
+    const csv = gerarCsv(linhasDoCsv(tabelaInadimplentes([{ nome: "=SOMA(A1)", parcelas: [{ numero: "CR-1", descricao: "Serviço; \"extra\"", vencimento: "2026-12-01", dias: 21, faixa: "ate30", saldo: 10 }] }] as unknown as Parameters<typeof tabelaInadimplentes>[0], [], "2026-12-11")));
     expect(csv).toContain("'=SOMA(A1);CR-1;\"Serviço; \"\"extra\"\"\";01/12/2026;21;");
   });
 });

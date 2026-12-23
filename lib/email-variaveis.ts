@@ -17,6 +17,7 @@ const TAMBEM_ENVIADAS: Readonly<Record<string, readonly VariavelEmail[]>> = {
   COBRANCA_ATRASO: ["dias_em_atraso"],
   DOCUMENTACAO_EQUIPE: ["quantidade_colaboradores"],
   ORCAMENTO_ENVIADO: ["cliente_cnpj"],
+  VENDA_ENVIADA: ["cliente_cnpj"],
   ORCAMENTO_NAO_RESPONDIDO: ["dias_para_vencer", "prazo_vencimento"],
   ORCAMENTO_VENCENDO: ["valor", "dias_para_vencer"],
   ORCAMENTO_VENCIDO: ["valor"],

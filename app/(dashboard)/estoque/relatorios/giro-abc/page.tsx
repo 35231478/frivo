@@ -3,11 +3,13 @@ import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
-import { TITULO_GIRO } from "@/lib/estoque/relatorios-estoque";
+import { TITULO_VISAO_GIRO, visaoGiroDaUrl } from "@/lib/estoque/relatorios-estoque";
 import { giroDaEmpresa } from "@/lib/estoque/relatorios-estoque-server";
 import { GiroAbcView } from "@/components/estoque/giro-abc-view";
 
-export const metadata: Metadata = { title: TITULO_GIRO };
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ visao?: string }> }): Promise<Metadata> {
+  return { title: TITULO_VISAO_GIRO[visaoGiroDaUrl((await searchParams).visao)] };
+}
 
 /**
  * Giro de estoque e curva ABC (Relatórios › Estoque; Frente E, item 12): o consumo, o giro, a cobertura e a classe de
@@ -19,5 +21,5 @@ export default async function GiroAbcPage({ searchParams }: { searchParams: Prom
   const u = session.user;
   if (!pode(u.permissoes, "estoque", "visualizar", u.role) || !usuarioVeCustoDeCompra(u)) redirect("/sem-permissao");
   const r = await giroDaEmpresa(u.empresaId, sp);
-  return <GiroAbcView periodo={r.periodo} classe={r.classe} linhas={r.linhas} dias={r.dias} total={r.total} classes={r.classes} />;
+  return <GiroAbcView visao={visaoGiroDaUrl(sp.visao)} periodo={r.periodo} classe={r.classe} linhas={r.linhas} dias={r.dias} total={r.total} classes={r.classes} />;
 }

@@ -15,7 +15,7 @@
 import { z } from "zod";
 import { STATUS_CONTRATO_ATIVO } from "@/lib/contratos/vigencia";
 import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
-import type { SugestaoReajuste } from "@/lib/contratos/reajuste";
+import { PERCENTUAL_MAXIMO, type SugestaoReajuste } from "@/lib/contratos/reajuste";
 
 /** Padrão de fábrica dos dias de aviso do fim da vigência (Configurações › contratoAvisoDias) */
 export const CONTRATO_AVISO_DIAS_PADRAO = 60;
@@ -110,13 +110,21 @@ export function valorTotalDaVigencia(valor: number | null, inicio: string, fim: 
   return Math.round(valor * Math.ceil(meses / passoCobranca(periodicidade)) * 100) / 100;
 }
 
+/** O percentual que a pessoa digitou ao renovar (ou ao só reajustar); `valorEsperado`: o valor do contrato que ela viu */
+export const percentualAvulsoSchema = z.object({
+  indice: z.enum(["IPCA", "IGPM", "INPC", "PERCENTUAL_FIXO"]),
+  percentual: z.number().positive("Informe um percentual maior que zero.").max(PERCENTUAL_MAXIMO, "O percentual vai até 99,99%."),
+  valorEsperado: z.number().positive(),
+}).strict();
+export type PercentualAvulso = z.infer<typeof percentualAvulsoSchema>;
+
 /** O que a tela manda para renovar */
 export const renovacaoSchema = z.object({
   fimNovo: z.string().refine(chaveValida, "Informe o novo fim da vigência."),
   /** O fim que a pessoa viu (outra aba ou outra pessoa pode ter renovado antes) */
   fimEsperado: z.string().refine(chaveValida, "Atualize a tela e tente de novo."),
-  /** Aplicar junto o reajuste cujo aniversário já chegou (o ano e o valor que a pessoa viu) */
-  reajuste: z.object({ ano: z.number().int(), valorEsperado: z.number() }).strict().nullable().optional(),
+  /** Reajustar junto: o do aniversário que já chegou (o ano e o valor que a pessoa viu) ou o percentual que ela digitou */
+  reajuste: z.union([z.object({ ano: z.number().int(), valorEsperado: z.number() }).strict(), percentualAvulsoSchema]).nullable().optional(),
 }).strict();
 export type EntradaRenovacao = z.infer<typeof renovacaoSchema>;
 

@@ -31,8 +31,8 @@ describe("menu lateral de 16/12: Operacional", () => {
       ["Clientes", ["Clientes e fornecedores", "Localizações"]],
       ["Operações", ["Ordens de serviço", "Atividades", "Atividades do dia", "Agenda", "Linha do tempo", "Mapa", "Obras"]],
       ["Equipamentos", ["Equipamentos", "PMOC", "ARTs", "QR Codes"]],
-      ["Estoque", ["Saldos e extrato", "Notas de compra", "Separar e devolver", "Contagens", "Pedidos de compra"]],
-      ["Comercial", ["Orçamentos", "Contratos", "Reajustes", "Leads do site", "Licitações"]],
+      ["Estoque", ["Saldos e extrato", "Produtos", "Tabelas de preços", "Categorias de produto", "Marcas", "Unidades de medida", "Locais de estoque", "Notas de compra", "Separar e devolver", "Movimentações manuais", "Contagens", "Pedidos de compra", "Fornecedores"]],
+      ["Comercial", ["Orçamentos", "Serviços", "Contratos", "Reajustes", "Leads do site", "Licitações"]],
       ["Equipes", ["Colaboradores", "Equipes", "Admissões", "Documentação da equipe", "Desempenho"]],
       ["Frota", ["Veículos", "Histórico de viagens"]],
       // OP M2 (18/12): Conferir materiais saiu; a conferência é feita dentro da OS

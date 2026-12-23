@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { empresaDaListaImpressa } from "@/lib/financeiro/lista-impressa-server";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
@@ -116,6 +117,7 @@ export default async function ContasPagarPage({
 
   return (
     <ContasPagarView
+      empresaImpressao={await empresaDaListaImpressa(empresaId)}
       contas={contas.map((c) => ({
         id: c.id, numero: c.numero, descricao: c.descricao,
         valorTotal: Number(c.valorTotal), valorPago: Number(c.valorPago), saldoRestante: Number(c.saldoRestante),
@@ -142,6 +144,7 @@ export default async function ContasPagarPage({
         agendadoEm: c.agendadoEm ? c.agendadoEm.toISOString() : null,
         // Parcela, duplicata ou ocorrência da repetição: o mesmo "N/M" no resumo
         parcelaNumero: c.parcelaNumero ?? repeticao.get(c.id)?.numero ?? null,
+        ehParcela: !!c.lancamentoId && !!c.parcelaNumero,
         parcelaTotal: c.parcelaNumero ? c.parcelaTotal ?? null : repeticao.get(c.id)?.total ?? null,
         rateio: c.rateios.length ? c.rateios.map((r) => ({
           categoriaId: r.categoriaId, valor: Number(r.valor), percentual: Number(r.percentual), categoriaNome: r.categoria.nome, categoriaCor: r.categoria.cor,

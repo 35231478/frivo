@@ -10,7 +10,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { montarRelatorioOs, type OsParaRelatorio, type RelatorioOsDados } from "@/lib/relatorio-os/dados";
 import { CONFIG_RELATORIO_PADRAO } from "@/lib/relatorio-os/config";
-import { RelatorioOsDocumento } from "@/components/relatorio/relatorio-os-documento";
+import { RelatorioOsDocumento, assinaturaDoCliente } from "@/components/relatorio/relatorio-os-documento";
 
 const equip = { id: "eqA", tipo: "AR_CONDICIONADO_SPLIT", marca: "LG", modelo: "S4", numeroSerie: null, patrimonio: null, nome: "Split da recepção", capacidade: null, setor: null, localizacao: null, tipoEquipamento: null };
 const os = (): OsParaRelatorio => ({
@@ -76,6 +76,55 @@ describe("DOC-20: linhas de assinatura só de quem existe e ainda não assinou",
     expect(s).toContain("data-assinatura");
     expect(s).toContain("Dra. Paula");
     expect(s).not.toContain("data-assinatura-cliente-linha");
+  });
+});
+
+describe("23/12: um bloco só de Assinaturas, todas lado a lado", () => {
+  const ass = (rotulo: string, url: string) => ({ rotulo, url, nome: null, data: null });
+  const exec = { tecnicoId: "t1", nome: "Rafael Teste", funcao: "Técnico", registro: "CFT 1", concluidoEm: new Date("2026-11-02T13:00:00Z"), assinatura: "data:image/png;base64,TEC" };
+  const com = (rotulos: string[], x: Partial<RelatorioOsDados> = {}, executadoPor = [exec]) => {
+    const d = montarRelatorioOs(os(), null);
+    const coletadas = rotulos.map((r, i) => ass(r, `data:image/png;base64,F${i}`));
+    d.assinaturas = { ...d.assinaturas, coletadas };
+    d.secoes = d.secoes.map((s) => ({ ...s, assinaturas: coletadas }));
+    return renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados: { ...d, ...x }, config: CONFIG_RELATORIO_PADRAO, executadoPor }));
+  };
+  const titulos = (h: string) => h.split(">Assinaturas<").length - 1;
+
+  it("a do formulário e a de quem executou saem no mesmo bloco, com um título só; o cliente assinou, então sem a linha vazia", () => {
+    const h = com(["Assinatura do cliente no recebimento"]);
+    expect(titulos(h)).toBe(1);
+    expect(h).not.toContain("assinaturas-visita");
+    const bloco = h.slice(h.indexOf("data-lista-assinaturas"));
+    expect(bloco).toContain("base64,F0");
+    expect(bloco).toContain("base64,TEC");
+    expect(h.split("base64,F0").length - 1).toBe(1);
+    expect(h).not.toContain("data-assinatura-cliente-linha");
+  });
+
+  it("só o técnico assinou no formulário: a linha do cliente aparece", () => {
+    const h = com(["Assinatura do técnico"]);
+    expect(titulos(h)).toBe(1);
+    expect(h).toContain("data-assinatura-cliente-linha");
+  });
+
+  it("a assinatura do aceite entra no bloco (uma vez) e tira a linha vazia", () => {
+    const h = com([], { aceite: { ...ACEITE, assinatura: "data:image/png;base64,ACE" } });
+    expect(h.slice(h.indexOf("data-lista-assinaturas"))).toContain("base64,ACE");
+    expect(h.split("base64,ACE").length - 1).toBe(1);
+    expect(h).not.toContain("data-assinatura-cliente-linha");
+  });
+
+  it("o RT que executou e assinou não ganha uma segunda linha, vazia", () => {
+    const d = montarRelatorioOs(os(), null);
+    const rt = (nome: string) => ({ ...d.assinaturas, responsavel: { nome, registro: "CREA 1", art: null, origem: "CONTRATO" } as any });
+    expect(com([], { assinaturas: rt("Rafael Teste") })).not.toContain("data-assinatura-rt");
+    expect(com([], { assinaturas: rt("Outro RT") })).toContain("data-assinatura-rt");
+  });
+
+  it("de quem é o campo: do cliente, menos quando o nome diz que é da equipe", () => {
+    for (const r of ["Assinatura do cliente", "Assinatura do responsável no local", "Assinatura", "Assinatura do cliente ou técnico do cliente"]) expect(assinaturaDoCliente(r), r).toBe(true);
+    for (const r of ["Assinatura do técnico", "ASSINATURA DA TÉCNICA", "Responsável técnico", "Assinatura do executor", "Assinatura da empresa"]) expect(assinaturaDoCliente(r), r).toBe(false);
   });
 });
 

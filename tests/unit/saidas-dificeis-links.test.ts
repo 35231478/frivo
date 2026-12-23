@@ -12,7 +12,6 @@ import {
 import { corpoDoArquivo } from "@/lib/pdf/fluxo";
 import { respostaArquivo } from "@/lib/pdf/resposta";
 import { C, Desenho } from "@/lib/pdf/desenho";
-import { escreverEmpresa } from "@/lib/projetos/cabecalho-documento";
 import { paginaIndisponivel } from "@/lib/publico/indisponivel";
 import { timbreEmpresa } from "@/lib/orcamentos/proposta";
 import { textoRodape } from "@/components/documento/timbre-empresa";
@@ -91,31 +90,6 @@ describe("parágrafo entre duas folhas", () => {
 });
 
 describe("empresa nos documentos", () => {
-  const nova = async () => {
-    const doc = await PDFDocument.create();
-    const d = new Desenho(doc, await doc.embedFont(StandardFonts.Helvetica), await doc.embedFont(StandardFonts.HelveticaBold), { empresa: "E", titulo: "T", geradoEm: "" });
-    d.novaPagina();
-    const escritas: { t: string; y: number }[] = [];
-    d.escrever = ((t: string, _x: number, y: number) => { escritas.push({ t, y }); }) as never;
-    return { d, escritas };
-  };
-  const contato = { cnpj: "90.341.722/0001-01", telefone: "(62) 90000-1001", email: "contato@polarclima.exemplo", endereco: "Av. das Acácias, 1200 — Setor Bueno — Goiânia/GO" };
-  const op = { x: 150, y: 26, largura: 170, tamanho: 11, apoio: 7.5, cor: C.branco, faixa: 104 };
-
-  it("nome comprido sai em linhas, sem corte, e nada passa da faixa do topo", async () => {
-    const { d, escritas } = await nova();
-    const nome = "Araguaia & Conceição Refrigeração, Climatização e Automação Predial Ltda.";
-    escreverEmpresa(d, { ...contato, nome }, op);
-    const texto = escritas.map((e) => e.t).join(" ");
-    expect(texto).toContain(nome);
-    expect(texto).toContain(contato.cnpj);
-    expect(Math.max(...escritas.map((e) => e.y))).toBeLessThan(op.faixa - 6);
-  });
-  it("nome curto continua no lugar de sempre", async () => {
-    const { d, escritas } = await nova();
-    escreverEmpresa(d, { ...contato, nome: "Polar" }, op);
-    expect(escritas.slice(0, 2)).toEqual([{ t: "Polar", y: 26 }, { t: `CNPJ ${contato.cnpj}`, y: 42 }]);
-  });
   it("empresa sem CNPJ: o rótulo não fica sozinho", () => {
     expect(timbreEmpresa({ nome: "Polar", cnpj: "" } as never).documentos).toBe("");
     expect(textoRodape({ nome: "Polar", nomeFantasia: null, cnpj: "" })).toBe("Polar");

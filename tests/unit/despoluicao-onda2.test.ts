@@ -47,7 +47,7 @@ describe("contrato-form", () => {
   it("toast da casa, sem toast local e sem exclamação", () => {
     expect(src).toContain('import { toast } from "@/components/ui/avisos";');
     expect(src).not.toMatch(/setToast|mostrarToast|fixed top-5 right-5/);
-    expect(src).toContain('toast(isEditing ? "Contrato salvo." : "Contrato criado.")');
+    expect(src).toContain('isEditing ? "Contrato salvo." : "Contrato criado."');
     expect(src).not.toMatch(/toast\([^)]*!["'`]/);
   });
   it("reajuste: descrição e dica impessoais, sem 'você' nem 'pra'; a dica guarda as regras", () => {
@@ -73,14 +73,14 @@ describe("lista de contratos", () => {
     const valor = (id: string) => $(`[data-card="${id}"] [data-card-valor]`)!;
     expect(valor("ativos").textContent).toContain("1.000,00");
     expect(valor("vencendo").getAttribute("class")).not.toMatch(/atencao|atrasado/);
-    expect(valor("vencidos").getAttribute("class")).not.toMatch(/atencao|atrasado/);
+    expect($("[data-ver-vencidos]")).toBeNull();
     expect(caixa.textContent).toContain("Novo contrato");
     expect(caixa.textContent).not.toContain("Novo Contrato");
     act(() => root.unmount()); caixa.remove();
     await montar(createElement(ContratosListaClient, { ...base, resumo: { ativos: 3, valorMensalTotal: 1000, valorAnualTotal: 12000, vencendo: 2, vencidos: 1, diasAviso: 30 } } as any));
-    expect($('[data-card="vencendo"]')!.textContent).toContain("Vencendo");
+    expect($('[data-card="vencendo"]')!.textContent).toContain("Próximos do término (2)");
     expect(valor("vencendo").getAttribute("class")).toContain("atencao");
-    expect(valor("vencidos").getAttribute("class")).toContain("atrasado");
+    expect($("[data-ver-vencidos]")!.getAttribute("class")).toContain("atrasado");
   });
 });
 

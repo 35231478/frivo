@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Sparkles } from "lucide-react";
+import Link from "next/link";
+import { Info, RotateCcw, X, Zap } from "lucide-react";
+import { Dica } from "@/components/ui/dica";
 import { Drawer } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/avisos";
@@ -10,15 +12,15 @@ import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { categoriaSugerida, OPERACOES_PADRAO, type CategoriaPlano, type SecaoOperacao } from "@/lib/financeiro/plano-categorias";
 
 const SECOES: { id: SecaoOperacao; titulo: string; texto: string }[] = [
+  { id: "FINANCEIRA", titulo: "Operações financeiras", texto: "A categoria de cada operação, quando ela for registrada no recebimento ou no pagamento." },
   { id: "FRIVO", titulo: "Receitas automáticas", texto: "A conta a receber que o Frivo cria sozinho já nasce com esta categoria." },
   { id: "FRIVO_DESPESA", titulo: "Despesas automáticas", texto: "A conta a pagar que o Frivo cria sozinho já nasce com esta categoria." },
-  { id: "FINANCEIRA", titulo: "Operações financeiras", texto: "A categoria de cada operação, quando ela for registrada no recebimento ou no pagamento." },
 ];
 
 /**
- * Configurar categorias padrão (Categorias financeiras): para cada operação, a categoria que entra sozinha. Sem
- * nada gravado, a operação vem com a sugestão do plano padrão (a categoria de mesmo nome), marcada, para revisar;
- * Salvar grava o que está na tela. Vazio = a conta nasce sem categoria, como antes.
+ * Configurar categorias financeiras padrão: para cada operação, a categoria que entra sozinha. Sem
+ * nada gravado, a operação vem com a sugestão do plano padrão (a categoria de mesmo nome), com o raio dentro do campo,
+ * para revisar; trocada ou limpa, a seta traz a sugestão de volta. As operações do Conta Azul vêm primeiro. Salvar grava o que está na tela. Vazio = a conta nasce sem categoria, como antes.
  */
 export function ConfigurarCategoriasPadrao({ aberto, onFechar, itens, podeEditar }: {
   aberto: boolean; onFechar: () => void; itens: CategoriaPlano[]; podeEditar: boolean;
@@ -26,6 +28,7 @@ export function ConfigurarCategoriasPadrao({ aberto, onFechar, itens, podeEditar
   const [gravados, setGravados] = useState<Record<string, string> | null>(null);
   const [valores, setValores] = useState<Record<string, string>>({});
   const [salvando, setSalvando] = useState(false);
+  const [avisoDre, setAvisoDre] = useState(true);
 
   useEffect(() => {
     if (!aberto) return;
@@ -59,7 +62,7 @@ export function ConfigurarCategoriasPadrao({ aberto, onFechar, itens, podeEditar
 
   return (
     <Drawer
-      aberto={aberto} onFechar={onFechar} titulo="Configurar categorias padrão" largura="w-full sm:max-w-2xl" alteracoesNaoSalvas={mudou}
+      aberto={aberto} onFechar={onFechar} titulo="Configurar categorias financeiras padrão" largura="w-full sm:max-w-2xl" alteracoesNaoSalvas={mudou}
       rodape={
         <div className="flex justify-between gap-2 w-full">
           <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
@@ -71,6 +74,16 @@ export function ConfigurarCategoriasPadrao({ aberto, onFechar, itens, podeEditar
         <p className="text-sm text-ink-muted p-4">Carregando…</p>
       ) : (
         <div className="space-y-6" data-categorias-padrao>
+          {avisoDre && (
+            <div className="flex items-start gap-2 rounded-lg border border-acento/30 bg-acento-claro px-3 py-2.5 text-sm text-ink" data-aviso-dre>
+              <Info className="w-4 h-4 mt-0.5 shrink-0 text-acento" aria-hidden />
+              <p className="min-w-0 flex-1">
+                <strong className="block">A categoria só aparece na DRE pela linha a que está vinculada</strong>
+                Confira o vínculo de cada uma em <Link href="/financeiro/relatorios/dre/configurar" className="font-medium text-acento underline">DRE Gerencial › Configurar DRE</Link>.
+              </p>
+              <button type="button" onClick={() => setAvisoDre(false)} aria-label="Fechar aviso" className="p-1 -m-1 text-ink-muted hover:text-ink"><X className="w-4 h-4" /></button>
+            </div>
+          )}
           {SECOES.map((s) => (
             <section key={s.id} className="space-y-2">
               <div>
@@ -82,16 +95,21 @@ export function ConfigurarCategoriasPadrao({ aberto, onFechar, itens, podeEditar
                   <span>Operação</span><span>Vincular à categoria</span>
                 </div>
                 {OPERACOES_PADRAO.filter((o) => o.secao === s.id).map((o) => {
-                  const sugerida = !gravados[o.id] && !!valores[o.id] && valores[o.id] === categoriaSugerida(o, itens)?.id;
+                  const sugestao = categoriaSugerida(o, itens);
+                  const sugerida = !!sugestao && valores[o.id] === sugestao.id;
+                  const usar = (v: string) => setValores((x) => ({ ...x, [o.id]: v }));
                   return (
                     <div key={o.id} data-operacao={o.id} className="grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-1.5 sm:gap-3 sm:items-center px-3 py-2.5 border-t border-surface-border first:border-t-0">
-                      <span className="text-sm text-ink flex items-center gap-1.5">
-                        {o.rotulo}
-                        {sugerida && <Sparkles className="w-3.5 h-3.5 text-acento" aria-label="Sugerida pelo plano padrão" data-sugerida />}
-                      </span>
+                      <span className="text-sm text-ink flex items-center gap-1.5">{o.rotulo} <Dica rotulo={o.rotulo} texto={o.ajuda} /></span>
                       <SeletorCategoria
-                        tipo={o.tipo} valor={valores[o.id] || null} itens={itens as ItemCadastro[]} vazio="Sem categoria" semCriar disabled={!podeEditar}
-                        onChange={(v) => setValores((x) => ({ ...x, [o.id]: v }))}
+                        tipo={o.tipo} valor={valores[o.id] || null} itens={itens as ItemCadastro[]} vazio="Sem categoria" semCriar disabled={!podeEditar} onChange={usar}
+                        selo={sugerida ? <Zap className="w-3.5 h-3.5 text-acento" aria-label="Categoria sugerida" data-sugerida />
+                          : sugestao && podeEditar ? (
+                            <span role="button" tabIndex={-1} title={`Voltar à sugestão: ${sugestao.nome}`} aria-label={`Voltar à sugestão: ${sugestao.nome}`} data-voltar-sugestao={o.id}
+                              className="p-0.5 -m-0.5 rounded text-acento hover:text-acento-hover" onClick={(e) => { e.stopPropagation(); usar(sugestao.id); }}>
+                              <RotateCcw className="w-3.5 h-3.5" />
+                            </span>
+                          ) : undefined}
                       />
                     </div>
                   );

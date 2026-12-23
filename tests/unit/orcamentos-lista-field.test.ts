@@ -43,6 +43,12 @@ describe("chips da lista de orçamentos", () => {
     ]);
   });
 
+  it("Marcadores do cliente: qualquer um dos escolhidos", () => {
+    const doCliente = { cliente: { marcadores: { some: { marcadorId: { in: ["m1", "m2"] } } } } };
+    expect(condicoesChips({ marcadorClienteId: "m1,m2" }, hoje)).toEqual([doCliente]);
+    expect(whereOrcamentos("e1", { marcadorClienteId: "m1,m2" }, hoje).AND).toContainEqual(doCliente);
+  });
+
   it("sem Situações, o cancelado fica fora; com Situações, elas decidem", () => {
     expect(whereOrcamentos("e1", {}, hoje).status).toEqual({ not: "CANCELADO" });
     const w = whereOrcamentos("e1", { situacoes: "CANCELADO" }, hoje);
@@ -72,11 +78,12 @@ describe("alto da lista", () => {
     expect(f).toContain("/api/orcamentos/exportar");
   });
 
-  it("Colunas, período e contadores na faixa da tabela; os seis filtros do Field no painel, na mesma ordem", () => {
+  it("período e contadores na faixa de cima, a barra da seleção na tabela; os sete filtros do Field no painel, na mesma ordem", () => {
     const p = ler("app/(dashboard)/orcamentos/page.tsx");
-    expect(p).toContain("barra={faixa}");
+    expect(p).toContain("<BarraDaLista esquerda={faixa} />");
+    expect(p).toContain("barra={barraSelecao}");
     expect(p).not.toContain("slotColunas");
-    const ordem = ["situacoes", "moeda", "clienteId", "marcadorId", "contratanteId", "criadoPorId"].map((param) => p.indexOf(`param: "${param}"`));
+    const ordem = ["situacoes", "moeda", "clienteId", "marcadorId", "marcadorClienteId", "contratanteId", "criadoPorId"].map((param) => p.indexOf(`param: "${param}"`));
     expect(ordem.every((i) => i > 0)).toBe(true);
     expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
   });

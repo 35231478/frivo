@@ -103,7 +103,8 @@ Botão **Enviar ao cliente** no plano (só plano publicado e ativo):
 
 | Ação | Permissão |
 |---|---|
-| Baixar o documento, enviar ao cliente, ver o histórico | `pmoc.visualizar` |
+| Ver e baixar o documento e o relatório do mês, ver o histórico | `pmoc.visualizar` |
+| Enviar ao cliente (WhatsApp, e-mail ou link) | `pmoc.editar` |
 | Anexar, trocar ou excluir a ART | `pmoc.editar` |
 | Dar ciência do aviso | `pmoc.editar` |
 | Ver as configurações do PMOC | `pmoc.visualizar` |

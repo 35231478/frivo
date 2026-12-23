@@ -83,7 +83,7 @@ describe("o rodapé não escreve por cima de si mesmo", () => {
       .toBeLessThanOrEqual(xMeio - VAO);
   });
 
-  it("o que o rodapé REALMENTE escreve na folha já vem cortado", async () => {
+  it("no padrão dos documentos, o rodapé leva o nome inteiro da empresa e a página, e a emissão fica no timbre", async () => {
     const { textoDoPdf } = await import("./pmoc-pdf-util");
     const { gerarDocumentoPdf } = await import("@/lib/documentos/documento-pdf");
     const empresa = "Clima Total Refrigeração, Climatização e Serviços de Engenharia LTDA";
@@ -98,9 +98,10 @@ describe("o rodapé não escreve por cima de si mesmo", () => {
     });
     const escrito = await textoDoPdf(pdf.bytes);
 
-    expect(escrito, "a linha inteira não cabe antes do meio").not.toContain(`${empresa} · Documento eletrônico — Frivo`);
-    expect(escrito, "sai cortada, com reticências").toMatch(/Clima Total Refrigeração[^\n]*…/);
-    expect(escrito, "o meio continua lá").toContain("Emitido em 17/11/2026 09:12");
+    expect(escrito.replace(/\n/g, " ")).toContain(`Ficha de entrega de EPI · ${empresa}`);
+    expect(escrito, "nada sai com reticências").not.toMatch(/…|\.\.\./);
+    expect(escrito).toContain("Página 1 de 1");
+    expect(escrito).toContain("Emitido em 17/11/2026 09:12");
   });
 
   it("empresa de nome curto sai inteira, sem reticências", async () => {

@@ -48,7 +48,9 @@ describe.skipIf(!URL_PG)("prova dos relatórios: março de 2027 (PostgreSQL real
     const { GET } = await import(/* @vite-ignore */ `@/app/api/${rota}/route`);
     const res: Response = await GET(new NextRequest(`http://localhost/api/${rota}?${query}`));
     expect(res.status, `${rota}?${query}`).toBe(200);
-    return (await res.text()).replace(/^\uFEFF/, "").trim().split(/\r?\n/).map((l) => l.split(";").map((c) => c.replace(/^"|"$/g, "")));
+    const linhas = (await res.text()).replace(/^\uFEFF/, "").trim().split(/\r?\n/).map((l) => l.split(";").map((c) => c.replace(/^"|"$/g, "")));
+    // O período e os filtros vêm no fim, depois de uma linha em branco: aqui interessam os números
+    return linhas.at(-1)![0].startsWith("Gerado em") ? linhas.slice(0, linhas.findLastIndex((l) => l.length === 1 && l[0] === "")) : linhas;
   };
 
   beforeAll(async () => {
@@ -114,9 +116,14 @@ describe.skipIf(!URL_PG)("prova dos relatórios: março de 2027 (PostgreSQL real
     for (const [base, coluna] of [["competencia", "Competência"], ["caixa", "Caixa"]] as const) {
       const t: any = tabelaDre(await dreDaEmpresa("e1", base, { ano: "2027" }, agora) as any, base, "2027-03-31");
       // jan, fev, mar e o total: março é a 4ª célula
-      const doFrivo = (t.secoes.flatMap((x: any) => x.linhas) as { celulas: unknown[] }[]).map((l) => [String(l.celulas[0]), r2(Number(l.celulas[3]))]);
-      const esperado = linhas("DRE").map((l) => [String(l.Linha), valor(l[coluna])]).filter(([rotulo, v]) => v !== 0 || doFrivo.some(([r]) => r === rotulo));
-      expect(doFrivo, base).toEqual(esperado);
+      // Seções e resultados pelo número (02, 02T): o nome na planilha ainda é o antigo, com o sinal
+      const chave = (r: unknown) => /^\d\dT?(?= )/.exec(String(r))?.[0] ?? String(r);
+      const doFrivo = (t.secoes.flatMap((x: any) => x.linhas) as { celulas: unknown[] }[]).map((l) => [chave(l.celulas[0]), r2(Number(l.celulas[3]))] as const);
+      const da = (k: string) => doFrivo.find(([r]) => r === k)![1];
+      // Os dois totais novos: a receita bruta e o resultado antes das não operacionais
+      expect([da("01T"), da("06T")], base).toEqual([da("01"), r2(da("04T") + da("05") + da("06"))]);
+      const esperado = linhas("DRE").map((l) => [chave(l.Linha), valor(l[coluna])]).filter(([rotulo, v]) => v !== 0 || doFrivo.some(([r]) => r === rotulo));
+      expect(doFrivo.filter(([r]) => r !== "01T" && r !== "06T"), base).toEqual(esperado);
     }
   });
 
@@ -172,7 +179,7 @@ describe.skipIf(!URL_PG)("prova dos relatórios: março de 2027 (PostgreSQL real
     expect(m.saldoFinal).toEqual(par("Saldo final do mês"));
     // O arquivo do fluxo mensal: a linha final de março
     const arq = await csv("financeiro/fluxo-caixa/exportar", "visao=mensal&ano=2027&ver=ambos");
-    const i = arq[1].indexOf("mar/2027 Previsto");
+    const i = arq[0].indexOf("mar/2027 Previsto");
     expect(arq.find((l) => l[0] === "Saldo final do mês")!.slice(i, i + 2).map(num)).toEqual([par("Saldo final do mês").previsto, par("Saldo final do mês").realizado]);
   });
 

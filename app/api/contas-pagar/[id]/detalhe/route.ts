@@ -3,6 +3,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { detalheContaPagar } from "@/lib/financeiro/conta-pagar-detalhe-server";
 import type { Permissoes } from "@/lib/permissoes";
 import { recusaFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { mesFechadoDasContas } from "@/lib/financeiro/mes-fechado-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -20,5 +21,5 @@ export async function GET(_: NextRequest, { params }: Params) {
   const u = guard.session.user;
   const d = await detalheContaPagar(u.empresaId, id, { permissoes: u.permissoes as Permissoes, role: u.role });
   if (!d) return NextResponse.json({ erro: "Não encontrada" }, { status: 404 });
-  return NextResponse.json(d);
+  return NextResponse.json({ ...d, mesFechado: (await mesFechadoDasContas(u.empresaId, "pagar", [id])).get(id) ?? null });
 }

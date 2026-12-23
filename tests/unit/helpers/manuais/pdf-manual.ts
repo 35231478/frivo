@@ -1,16 +1,21 @@
 /**
  * Manuais de teste: PDFs fictícios gerados na hora (pdf-lib, Helvetica). Nenhum manual real de fabricante.
  */
+import { randomBytes } from "node:crypto";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 
-/** Um PDF com uma página por item da lista (cada página: as linhas de texto, de cima para baixo) */
-export async function pdfDeTexto(paginas: string[][]): Promise<Uint8Array> {
+/**
+ * Um PDF com uma página por item da lista (cada página: as linhas de texto, de cima para baixo). `enchimento`: bytes de
+ * um anexo dentro do PDF, para chegar ao tamanho de um manual com figuras.
+ */
+export async function pdfDeTexto(paginas: string[][], enchimento = 0): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const fonte = await doc.embedFont(StandardFonts.Helvetica);
   for (const linhas of paginas) {
     const p = doc.addPage([595, 842]);
     linhas.forEach((l, i) => p.drawText(l, { x: 40, y: 800 - i * 16, size: 10, font: fonte }));
   }
+  if (enchimento) await doc.attach(new Uint8Array(randomBytes(enchimento)), "figuras.bin");
   return doc.save();
 }
 

@@ -1,7 +1,6 @@
 /**
  * Os filtros em chips da lista de Orçamentos (Field, op04): Situações, Moeda, Cliente, Marcadores, Marcadores do
- * cliente, Contratante e Criado por. Cada chip
- * escolhe um ou mais valores, que vão para a URL separados por vírgula (`?situacoes=APROVADO,VISUALIZADO`), e o
+ * cliente, Contratante e Criado por. Cada chip escolhe um ou mais valores, que vão para a URL separados por vírgula (`?situacoes=APROVADO,VISUALIZADO`), e o
  * servidor monta o `where` com a mesma regra. Regra pura: a lista, a planilha e os testes usam a mesma.
  */
 import { ETAPAS_CICLO, LABELS_ETAPA, whereEtapa, type EtapaCiclo } from "@/lib/orcamentos/ciclo";

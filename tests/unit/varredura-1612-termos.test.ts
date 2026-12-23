@@ -26,9 +26,9 @@ describe("Início: clientes, atendimento e painel", () => {
     expect(fonte("lib/clientes/cabecalho.ts")).not.toContain("★");
   });
 
-  it("IN-13: sem \"em breve\" e com a aba certa na consulta (Geral) e na edição (Dados)", () => {
+  it("IN-13: sem \"em breve\" e com a aba certa na consulta (Geral) e na edição (Contatos)", () => {
     expect(fonte("components/forms/comunicacao-preferencias.tsx")).not.toMatch(/em breve/i);
-    expect(fonte("components/forms/cliente-form.tsx")).toContain('Os contatos ficam na aba ${consulta ? "Geral" : "Dados"}.');
+    expect(fonte("components/forms/cliente-form.tsx")).toContain('Os contatos ficam em ${consulta ? "Geral" : "Contatos"}.');
   });
 
   it("IN-16: a aba Locais fala em local", () => {

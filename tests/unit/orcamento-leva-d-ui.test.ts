@@ -2,8 +2,8 @@
 /**
  * Orçamento, leva D (revista no "Orçamento E — Material × Peça") — a opção do documento do cliente, num DOM de
  * verdade (API simulada):
- *  - tela do orçamento: só "Mostrar materiais ao cliente", LIGADO por padrão (o botão de valores saiu); mudar grava
- *    (PUT) e recarrega o documento; erro do servidor volta o switch e avisa; sem Orçamentos › editar ou aprovado: travado;
+ *  - tela do orçamento: o campo Modelo (Field), "Padrão do sistema" ou "Sem a lista de materiais"; mudar grava (PUT) e
+ *    recarrega o documento; erro do servidor volta o campo e avisa; sem Orçamentos › editar ou aprovado: só leitura;
  *  - o documento: materiais recuados DENTRO do serviço, SEM valor nem custo (nem em registro antigo com "valores"
  *    ligado); o número da OS como link público;
  *  - Configurações › Orçamentos: o padrão da empresa (ligado) vai no PUT, sem o campo antigo.
@@ -47,52 +47,53 @@ async function montar(el: any) {
   await act(async () => { root.render(el); });
   await esperar();
 }
-async function opcoes(props: Partial<{ inicial: any; podeEditar: boolean; travado: string | null }> = {}) {
-  const { OpcoesDocumento } = await import("@/components/orcamento/opcoes-documento");
-  await montar(createElement(OpcoesDocumento, { orcamentoId: "o1", inicial: { mostrarMateriais: true }, podeEditar: true, travado: null, ...props }));
+async function modelo(props: Partial<{ inicial: any; podeEditar: boolean; travado: string | null }> = {}) {
+  const { ModeloDocumentoCampo } = await import("@/components/orcamento/modelo-documento");
+  await montar(createElement(ModeloDocumentoCampo, { orcamentoId: "o1", inicial: { mostrarMateriais: true }, podeEditar: true, travado: null, ...props }));
 }
+const campo = () => $("select[data-modelo-documento]") as HTMLSelectElement | null;
+const escolher = async (v: string) => {
+  await act(async () => { const s = campo()!; s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); });
+  await esperar();
+};
 const clicar = async (onde: string) => { await act(async () => { sw(onde).click(); }); await esperar(); };
 
-describe("Documento do cliente — a opção na tela do orçamento", () => {
-  it("só a opção de materiais (o botão de valores saiu); desligar grava, avisa e recarrega o documento", async () => {
-    await opcoes();
-    expect(ligado("[data-opcao-mostrar-materiais]")).toBe(true);
-    expect($("[data-opcao-mostrar-valores]")).toBeNull();
-    expect(document.querySelectorAll("[data-opcoes-documento] [role=switch]")).toHaveLength(1);
-    expect($("[data-opcoes-documento]")!.textContent).not.toMatch(/valores? dos/i);
-    await clicar("[data-opcao-mostrar-materiais]");
+describe("Modelo do documento na tela do orçamento", () => {
+  it("abre no gravado; mudar grava, avisa e recarrega o documento", async () => {
+    await modelo();
+    expect(campo()!.value).toBe("PADRAO");
+    expect([...campo()!.options].map((o) => o.textContent)).toEqual(["Padrão do sistema", "Sem a lista de materiais"]);
+    await escolher("SEM_MATERIAIS");
     expect(puts).toEqual([{ url: "/api/orcamentos/o1/opcoes-documento", corpo: { mostrarMateriais: false } }]);
-    expect(avisos.toast).toHaveBeenCalledWith("Documento do cliente atualizado.");
+    expect(avisos.toast).toHaveBeenCalledWith("Modelo do documento atualizado.");
     expect(nav.refresh).toHaveBeenCalledTimes(1);
-    expect(ligado("[data-opcao-mostrar-materiais]")).toBe(false);
-    await clicar("[data-opcao-mostrar-materiais]");
+    expect(campo()!.value).toBe("SEM_MATERIAIS");
+    await escolher("PADRAO");
     expect(puts[1].corpo).toEqual({ mostrarMateriais: true });
   });
 
-  it("orçamento antigo gravado desligado aparece desligado", async () => {
-    await opcoes({ inicial: { mostrarMateriais: false } });
-    expect(ligado("[data-opcao-mostrar-materiais]")).toBe(false);
+  it("orçamento antigo gravado sem os materiais aparece no modelo certo", async () => {
+    await modelo({ inicial: { mostrarMateriais: false } });
+    expect(campo()!.value).toBe("SEM_MATERIAIS");
   });
 
-  it("erro do servidor: o switch volta e a mensagem aparece; nada recarrega", async () => {
+  it("erro do servidor: o campo volta e a mensagem aparece; nada recarrega", async () => {
     resposta = { status: 409, corpo: { erro: "Orçamento aprovado: o documento fica como o cliente aprovou." } };
-    await opcoes();
-    await clicar("[data-opcao-mostrar-materiais]");
-    expect(ligado("[data-opcao-mostrar-materiais]")).toBe(true);
+    await modelo();
+    await escolher("SEM_MATERIAIS");
+    expect(campo()!.value).toBe("PADRAO");
     expect(avisos.toast).toHaveBeenCalledWith("Orçamento aprovado: o documento fica como o cliente aprovou.", "erro");
     expect(nav.refresh).not.toHaveBeenCalled();
   });
 
-  it("aprovado/cancelado ou sem permissão de editar: travado, com o motivo, sem PUT", async () => {
-    await opcoes({ travado: "Orçamento aprovado: o documento fica como o cliente aprovou.", inicial: { mostrarMateriais: true } });
-    expect(sw("[data-opcao-mostrar-materiais]").disabled).toBe(true);
-    expect($("[data-opcoes-travadas]")!.textContent).toContain("Orçamento aprovado");
-    await clicar("[data-opcao-mostrar-materiais]");
-    expect(puts).toHaveLength(0);
+  it("vencido, aprovado, cancelado ou sem permissão de editar: só leitura, com o motivo no hover", async () => {
+    await modelo({ travado: "Orçamento aprovado: o documento fica como o cliente aprovou." });
+    expect(campo()).toBeNull();
+    expect($("[data-modelo-documento=leitura]")!.textContent).toBe("Padrão do sistema");
+    expect($("[data-modelo-documento=leitura]")!.title).toContain("Orçamento aprovado");
     act(() => root.unmount()); caixa.remove();
-    await opcoes({ podeEditar: false });
-    expect(sw("[data-opcao-mostrar-materiais]").disabled).toBe(true);
-    expect($("[data-opcoes-travadas]")!.textContent).toContain("Só quem edita orçamentos");
+    await modelo({ podeEditar: false });
+    expect(campo()).toBeNull();
   });
 });
 

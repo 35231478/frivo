@@ -15,7 +15,7 @@ type Db = PrismaClient | Prisma.TransactionClient;
 
 const SELECT_TABELA = {
   id: true, nome: true, tipo: true, precosBloqueados: true, ativo: true, rascunho: true,
-  vigenciaInicio: true, vigenciaFim: true, regraPercentual: true, regraValor: true, regraAplicaEm: true,
+  vigenciaInicio: true, vigenciaFim: true, regraPercentual: true, regraValor: true, regraAplicaEm: true, regraArredondamento: true,
 } as const;
 
 /** A linha da tabela com o preço de hoje do catálogo (a base do desconto %) */

@@ -19,6 +19,7 @@ const GRAVA = [
 
 /** Os que gravam sem a guarda, e por quê */
 const SEM_GUARDA: Record<string, string> = {
+  "lib/compras/recebimento-server.ts": "desfazer a compra recusa antes a conta com pagamento (valorPago > 0); a devolução só cancela a parcela zerada sem pagamento",
   "lib/desempenho/fechamento-server.ts": "reabrir o fechamento cancela só as contas sem pagamento (valorPago: 0)",
   "lib/execucao/desfazer-despesa-server.ts": "estorna pelo estornarPagamentoPagar (com a guarda) antes de cancelar; o ErroConta volta para a tela",
   "lib/financeiro-server.ts": "cancela só previsões (PREVISTO, sem medição) e as contas da medição que o chamador já conferiu sem dinheiro",

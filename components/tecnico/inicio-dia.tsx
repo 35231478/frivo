@@ -45,7 +45,7 @@ import { SEM_OS } from "@/lib/tecnico/despesas";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import type { EstadoSync } from "@/lib/tecnico/offline/motor";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
-import { horaBR } from "@/lib/fuso";
+import { chaveDiaBR, horaBR } from "@/lib/fuso";
 
 /** Prioridades que merecem destaque no cartão (texto simples, sem cor de alerta) */
 const PRIORIDADE: Record<string, string> = { ALTA: "Prioridade alta", URGENTE: "Urgente", CRITICO: "Crítica" };
@@ -174,7 +174,18 @@ export function IndicadorPuxar({ puxado, atualizando }: { puxado: number; atuali
 
 /* ───────── aviso de conexão ───────── */
 
-export interface ListaDoAparelho { baixadoEm: number | null; doAparelho: boolean; erro?: string; dados: unknown }
+export interface ListaDoAparelho {
+  baixadoEm: number | null; doAparelho: boolean; erro?: string; dados: unknown;
+  /** A guardada está na tela e a nova ainda está vindo: ainda não se sabe se a lista está velha */ conferindo?: boolean;
+}
+
+const diaMes = (ms: number) => chaveDiaBR(new Date(ms)).split("-").slice(1).reverse().join("/");
+const mesmoDia = (a: number, b: number) => chaveDiaBR(new Date(a)) === chaveDiaBR(new Date(b));
+/** "às 10:45"; a lista de outro dia diz o dia: "em 22/12 às 18:02" */
+const quandoFoi = (em: number, agora: number) => `${mesmoDia(em, agora) ? "" : `em ${diaMes(em)} `}às ${horaBR(em)}`;
+/** "Lista das 10:45."; a de outro dia: "Lista de 22/12, 18:02." */
+const listaDe = (em: number, agora: number) => (mesmoDia(em, agora) ? `Lista das ${horaBR(em)}.` : `Lista de ${diaMes(em)}, ${horaBR(em)}.`);
+
 export type AvisoConexao = { causa: "sem-internet" | "nao-enviada" | "sessao" | "recusado" | "nao-atualizou" | "lista-velha"; texto: string; acao: "sincronizacao" | "tentar" | null };
 
 /**
@@ -183,19 +194,19 @@ export type AvisoConexao = { causa: "sem-internet" | "nao-enviada" | "sessao" | 
  * nada: o "Atualizado às" saiu (puxar a tela atualiza).
  */
 export function avisoDaConexao(e: Pick<EstadoSync, "situacao" | "pendentes" | "erros" | "recusaEnvio">, lista: ListaDoAparelho | null, agora: number = Date.now()): AvisoConexao | null {
-  const hora = lista?.baixadoEm ? horaBR(lista.baixadoEm) : null;
+  const em = lista?.baixadoEm ?? null;
   if (e.situacao === "offline") {
     const fila = e.pendentes === 1 ? "1 gravação" : `${e.pendentes} gravações`;
-    return { causa: "sem-internet", texto: `Sem internet.${hora && lista?.dados ? ` Lista guardada às ${hora}.` : ""}${e.pendentes ? ` ${fila} no celular, sobe quando voltar.` : ""}`, acao: null };
+    return { causa: "sem-internet", texto: `Sem internet.${em && lista?.dados ? ` Lista guardada ${quandoFoi(em, agora)}.` : ""}${e.pendentes ? ` ${fila} no celular, sobe quando voltar.` : ""}`, acao: null };
   }
   if (e.situacao === "erro" || e.situacao === "sessao" || e.situacao === "recusado") {
     const r = rotuloSync(e as EstadoSync);
     const texto = e.situacao === "erro" ? `${r.texto}.` : `${r.texto}. ${r.detalhe}.`;
     return { causa: e.situacao === "erro" ? "nao-enviada" : e.situacao, texto, acao: "sincronizacao" };
   }
-  if (!lista?.dados || !hora) return null;
-  if (lista.doAparelho) return { causa: "nao-atualizou", texto: `Não foi possível atualizar. Lista das ${hora}.`, acao: "tentar" };
-  if (listaVelha(lista.baixadoEm, agora)) return { causa: "lista-velha", texto: `Lista das ${hora}.`, acao: "tentar" };
+  if (!lista?.dados || !em || lista.conferindo) return null;
+  if (lista.doAparelho) return { causa: "nao-atualizou", texto: `Não foi possível atualizar. ${listaDe(em, agora)}`, acao: "tentar" };
+  if (listaVelha(lista.baixadoEm, agora)) return { causa: "lista-velha", texto: listaDe(em, agora), acao: "tentar" };
   return null;
 }
 
@@ -382,6 +393,8 @@ export function CartaoParado({ c, fila, guardado, listaEm, comentariosNovos = 0 
         <span className="min-w-0 flex-1 leading-snug">
           <span className="block font-semibold text-ink break-words" data-tipo-os-texto>{id.tipo}</span>
           <LocalDoCartao onde={onde} />
+          {/* 23/12 (um dia inteiro): o número, como nos outros cartões: duas OS do mesmo tipo e cliente ficavam iguais */}
+          <span className="block text-xs text-ink-subtle whitespace-nowrap" data-os-linha>{c.osNumero}</span>
           <span className={cn("block text-sm font-semibold", pausa ? "text-atencao-texto" : "text-ink-muted")} data-linha-parado data-pausa-linha={pausa?.motivo}>{linha.texto}</span>
           {comentariosNovos > 0 && <span className="block text-sm font-semibold text-ink" data-cartao-comentarios={comentariosNovos}>{textoComentarios(comentariosNovos)}</span>}
         </span>

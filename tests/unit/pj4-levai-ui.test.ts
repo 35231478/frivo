@@ -2,7 +2,7 @@
 /**
  * pj4 — pontas da Leva I / I.2, as telas num DOM de verdade (dados fictícios):
  *  F04 contrato: Cancelar/Voltar são links (o aviso de sair sem salvar pergunta);
- *  F05 os painéis que gravam sozinhos não armam o "Sair sem salvar?" (data-sem-aviso);
+ *  F05 os painéis que gravam sozinhos não armam o "Descartar edições?" (data-sem-aviso);
  *  F07 conferir o material de campo: o servidor pede o motivo do preço de tabela → o campo aparece e vai junto;
  *  F11 a reserva das colunas no navegador é do usuário (a de outro usuário no mesmo navegador não vale nem sobe);
  *  F12 "Excluir da cobrança" pergunta antes;
@@ -68,7 +68,7 @@ async function digitar(el: Element | null, v: string) {
   });
   await esperar();
 }
-const perguntouSair = () => avisos.confirmar.mock.calls.some((c) => (c[0] as { titulo?: string } | undefined)?.titulo === "Sair sem salvar?");
+const perguntouSair = () => avisos.confirmar.mock.calls.some((c) => (c[0] as { titulo?: string } | undefined)?.titulo === "Descartar edições?");
 
 /* ═════════ F18 — sair sem salvar ═════════ */
 describe("F18 sair sem salvar: o envio recusado pela validação não segura o aviso", () => {
@@ -120,14 +120,14 @@ describe("F18 sair sem salvar: o envio recusado pela validação não segura o a
 
 /* ═════════ F04 — contrato: Cancelar e Voltar são links ═════════ */
 describe("F04 contrato: Cancelar passa pelo aviso de sair sem salvar", () => {
-  it("com alteração, Cancelar pergunta (é um link para /contratos)", async () => {
+  it("com alteração, Cancelar pergunta antes de voltar para a lista", async () => {
     (window as any).happyDOM?.setURL("http://localhost:3000/contratos/novo");
     nav.caminho = "/contratos/novo";
     const [{ ProtegerSaida }, { ContratoForm }] = await Promise.all([import("@/components/ui/proteger-saida"), import("@/components/forms/contrato-form")]);
     await montar(createElement(ProtegerSaida, null, createElement(ContratoForm as any, { clientes: [], tecnicos: [] })));
-    const cancelar = $$<HTMLAnchorElement>('a[href="/contratos"]').find((a) => txt(a) === "Cancelar");
-    expect(cancelar, "Cancelar é link").toBeTruthy();
-    await digitar($("[data-proteger-saida] input:not([type=hidden]):not([type=checkbox])"), "CT-99");
+    const cancelar = $$("button").find((b) => txt(b) === "Cancelar");
+    expect(cancelar).toBeTruthy();
+    await digitar($("[data-proteger-saida] input[name=numero]"), "CT-99");
     avisos.confirmar.mockImplementation(async () => false);
     await clicar(cancelar);
     expect(perguntouSair()).toBe(true);

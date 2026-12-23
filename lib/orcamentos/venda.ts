@@ -2,15 +2,23 @@
  * NOVA VENDA (23/12, comparada com o Conta Azul): as regras puras da venda registrada no formulário do orçamento. A tela
  * e o servidor usam as mesmas. A venda é um orçamento com `dataVenda`: o resto (itens, aprovação, OS, fatura) é igual.
  */
-import { dividirEmParcelas, MAX_PARCELAS, motivoPlanoInvalido, reajustarValores, somaParcelas, vencimentoPadrao, type ParcelaPlano } from "@/lib/financeiro/parcelas";
+import { dividirEmParcelas, FORMAS_DA_PARCELA, MAX_PARCELAS, motivoPlanoInvalido, reajustarValores, somaParcelas, vencimentoPadrao, type ParcelaPlano } from "@/lib/financeiro/parcelas";
 import { vencimentoAvulso } from "@/lib/faturamento/fatura";
 
 export const MAX_OBSERVACAO_PAGAMENTO = 1000;
 export const MAX_OBSERVACAO_NOTA = 500;
 
+/** Até quantos caracteres se digita em cada campo (os do Field), com o contador embaixo. O texto antigo mais longo continua valendo */
+export const LIMITES_CAMPOS = { numero: 50, nome: 150, descricao: 5000 } as const;
+export const contador = (texto: string | null | undefined, limite: number) => `${(texto ?? "").length}/${limite}`;
+
 export type ModoVenda = "ORCAMENTO" | "AVULSA" | "RECORRENTE";
-/** Situação da negociação (só na venda avulsa): aprovada gera a OS e a cobrança ao salvar; em andamento só grava */
+/** Situação da negociação: aprovada gera a OS e a cobrança (ou o contrato, na recorrente) ao salvar; em andamento só grava */
 export type SituacaoVenda = "APROVADA" | "EM_ANDAMENTO";
+
+/** A situação com que o formulário abre: a venda nova já aprovada; o orçamento (e tudo que já existe) em andamento */
+export const situacaoPadrao = (modo: ModoVenda, podeAprovar: boolean, retomar: boolean): SituacaoVenda =>
+  (modo !== "ORCAMENTO" && podeAprovar && !retomar ? "APROVADA" : "EM_ANDAMENTO");
 
 /** O título da tela muda com o tipo, como no Conta Azul */
 export function tituloDoFormulario(mode: "novo" | "editar", modo: ModoVenda, codigo?: string | null): string {
@@ -22,11 +30,12 @@ const DIA = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * O 1º vencimento que a tela sugere: o próximo dia de faturamento do cliente a partir da data da venda (a regra de sempre
- * da fatura); sem o dia no cadastro, a regra do Conta Azul (à vista = a data da venda; parcelada = 30 dias depois).
+ * da fatura); sem o dia no cadastro, ou com o 1 (o de fábrica), a regra do Conta Azul (à vista = a
+ * data da venda; parcelada = 30 dias depois). Os 30 dias do dia 1 à vista são só da fatura avulsa (vencimentoAvulso).
  */
 export function vencimentoSugerido(dataVenda: string, parcelas: number, diaFaturamento?: number | null): string {
   if (!DIA.test(dataVenda)) return "";
-  if (!diaFaturamento) return vencimentoPadrao(dataVenda, parcelas > 1 ? parcelas : "AVISTA");
+  if ((diaFaturamento ?? 1) <= 1) return vencimentoPadrao(dataVenda, parcelas > 1 ? parcelas : "AVISTA");
   const [ano, mes, dia] = dataVenda.split("-").map(Number);
   return vencimentoAvulso(diaFaturamento, { ano, mes0: mes - 1, dia }).toISOString().slice(0, 10);
 }
@@ -53,6 +62,8 @@ export function motivoPlanoDaVenda(total: number, plano: ParcelaPlano[]): string
 /** O plano gravado no orçamento (JSON): só o que tem o formato certo; senão, null (vale a regra de sempre) */
 export function lerPlano(json: unknown): ParcelaPlano[] | null {
   if (!Array.isArray(json) || !json.length || json.length > MAX_PARCELAS) return null;
-  const plano = json.map((p) => ({ vencimento: String((p as ParcelaPlano)?.vencimento ?? ""), valor: Number((p as ParcelaPlano)?.valor) }));
+  const plano = (json as ParcelaPlano[]).map((p): ParcelaPlano => ({
+    vencimento: String(p?.vencimento ?? ""), valor: Number(p?.valor), ...(p?.forma && FORMAS_DA_PARCELA.includes(p.forma) && { forma: p.forma }),
+  }));
   return plano.every((p) => DIA.test(p.vencimento) && Number.isFinite(p.valor) && p.valor >= 0) ? plano : null;
 }

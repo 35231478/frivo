@@ -274,7 +274,7 @@ export async function aFaturarDoMes(empresaId: string, comp: Competencia): Promi
 
 const ROTULO_TIPO: Record<string, string> = { contrato: "Contrato", os: "OS", orcamento: "Orçamento" };
 
-const MOTIVO: Record<Exclude<ResultadoMedicaoContrato["status"], "criada">, string> = {
+const MOTIVO: Record<Exclude<ResultadoMedicaoContrato["status"], "criada" | "mes-fechado">, string> = {
   "sem-itens": "Sem valor a cobrar.",
   "ja-cobrado": "Já cobrado em outra fatura.",
   "conta-lancada": "A mensalidade já foi lançada numa conta a receber.",
@@ -396,7 +396,7 @@ export async function gerarFaturasDoMes(p: {
         empresaId, cliente: lev.cliente, contratos: ped.contratos, ano, mes, porContrato: ped.porContrato,
         selecao: { osIds: ped.osIds, orcamentoIds: ped.orcamentoIds },
       });
-      if (r.status !== "criada") { fora.push({ cliente: tela.nome, item: ped.rotulo, motivo: MOTIVO[r.status] }); continue; }
+      if (r.status !== "criada") { fora.push({ cliente: tela.nome, item: ped.rotulo, motivo: r.status === "mes-fechado" ? r.erro : MOTIVO[r.status] }); continue; }
       await registrarNasOrigens(empresaId, p.usuarioId, r.medicao);
       faturas.push(await seguirFatura(p, lev, r.medicao));
     }

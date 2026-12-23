@@ -81,7 +81,7 @@ describe("Situação dos contratos", () => {
     ]);
     expect(s.porSituacao).toEqual({ vencido: { contratos: 1, valor: 0.01 }, aberto: { contratos: 1, valor: 50 }, perda: { contratos: 0, valor: 0 }, pago: { contratos: 1, valor: 300 } });
     const t = tabelaSituacaoContratos(montarSituacaoContratos({ contratos, hoje: HOJE, cobrancas: [], situacao: "pago" }), { rotuloPeriodo: "2026", arquivo: "x" });
-    expect(t.filtros).toEqual(["Vencimento: 2026", "Situação: Pago"]);
+    expect(t.filtros).toEqual(["Vencimento: 2026", "Cobranças: Pago"]);
     expect(t.secoes[0].linhas).toEqual([]);
   });
 });

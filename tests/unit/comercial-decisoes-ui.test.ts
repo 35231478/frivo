@@ -193,24 +193,23 @@ async function contrato(props: Record<string, unknown> = {}, reajustes: unknown[
 const renovares = () => $$("button").filter((b) => txt(b) === "Renovar contrato");
 
 describe("CO-08: um Renovar só na visualização do contrato", () => {
-  it("fora dos dias de aviso: só o Renovar das ações, e ele abre o diálogo", async () => {
+  it("fora dos dias de aviso: só o Renovar do rodapé, e ele abre a gaveta", async () => {
     await contrato();
     expect($("[data-faixa-renovacao]")).toBeNull();
     expect(renovares()).toHaveLength(1);
     expect(renovares()[0].hasAttribute("data-renovar-contrato")).toBe(true);
     await clicar(renovares()[0]);
-    expect(txt($("[data-modal]"))).toContain("CT-15");
+    expect(txt($("[data-gaveta]"))).toContain("CT-15");
   });
 
-  it("vencendo ou vencido: só o Renovar da faixa (o das ações some), e ele abre o diálogo", async () => {
+  it("vencendo ou vencido: a faixa avisa e o Renovar continua um só, no rodapé", async () => {
     for (const situacao of ["vencendo", "vencido"] as const) {
       await contrato({ renovacao: { ...RENOVACAO, situacao, dias: situacao === "vencido" ? -3 : 20 } });
       expect($(`[data-faixa-renovacao="${situacao}"]`)).toBeTruthy();
       expect(renovares(), situacao).toHaveLength(1);
-      expect(renovares()[0].hasAttribute("data-renovar-faixa")).toBe(true);
-      expect($("[data-renovar-contrato]")).toBeNull();
+      expect(renovares()[0].closest("[data-rodape-tela-cheia]")).toBeTruthy();
       await clicar(renovares()[0]);
-      expect(txt($("[data-modal]"))).toContain("CT-15");
+      expect(txt($("[data-gaveta]"))).toContain("CT-15");
       await act(async () => root?.unmount());
       caixa?.remove();
       document.body.innerHTML = "";
@@ -224,14 +223,11 @@ describe("CO-08: um Renovar só na visualização do contrato", () => {
 });
 
 describe("CO-06: Desfazer o reajuste aplicado", () => {
-  const abrirHistorico = async () => clicar($$("[role=tab], button").find((b) => txt(b) === "Histórico"));
-
   it("com o reajuste liberado pelo servidor: o Desfazer na linha dele; confirma, manda DESFAZER e recarrega", async () => {
     resposta = (url, metodo) => (metodo === "POST" && url === "/api/contratos/ct1/reajuste"
       ? { status: 200, corpo: { ok: true, situacao: "DESFEITO", texto: "Reajuste de 2026 desfeito: o contrato volta a R$ 900,00." } }
       : { status: 200, corpo: [] });
-    await contrato({ anoReajusteDesfazivel: 2026 }, [REAJ("r2"), REAJ("r1", { data: "2025-12-01T12:00:00.000Z", anoReferencia: 2025, valorAnterior: 850, valorNovo: 900 })]);
-    await abrirHistorico();
+    await contrato({ reajusteDesfazivel: { id: "r2", ano: 2026 } }, [REAJ("r2"), REAJ("r1", { data: "2025-12-01T12:00:00.000Z", anoReferencia: 2025, valorAnterior: 850, valorNovo: 900 })]);
     const botoes = $$("[data-desfazer-reajuste]");
     expect(botoes).toHaveLength(1);
     expect(botoes[0].closest("tr")!.textContent).toContain("945,00");
@@ -246,28 +242,24 @@ describe("CO-06: Desfazer o reajuste aplicado", () => {
     resposta = (url, metodo) => (metodo === "POST"
       ? { status: 409, corpo: { erro: "Já saiu cobrança com o valor reajustado: o reajuste não se desfaz mais." } }
       : { status: 200, corpo: [] });
-    await contrato({ anoReajusteDesfazivel: 2026 }, [REAJ("r2")]);
-    await abrirHistorico();
+    await contrato({ reajusteDesfazivel: { id: "r2", ano: 2026 } }, [REAJ("r2")]);
     await clicar($("[data-desfazer-reajuste]"));
     expect(chamadas.filter((c) => c.metodo === "POST")).toHaveLength(1);
     expect(nav.refresh).toBe(0);
   });
 
   it("sem o reajuste liberado (já cobrado) ou sem Contratos › Editar: nenhum Desfazer", async () => {
-    await contrato({ anoReajusteDesfazivel: null }, [REAJ("r2")]);
-    await abrirHistorico();
+    await contrato({ reajusteDesfazivel: null }, [REAJ("r2")]);
     expect($("[data-desfazer-reajuste]")).toBeNull();
     await act(async () => root?.unmount());
     caixa?.remove();
     document.body.innerHTML = "";
-    await contrato({ anoReajusteDesfazivel: 2026, podeEditar: false, renovacao: null }, [REAJ("r2")]);
-    await abrirHistorico();
+    await contrato({ reajusteDesfazivel: { id: "r2", ano: 2026 }, podeEditar: false, renovacao: null }, [REAJ("r2")]);
     expect($("[data-desfazer-reajuste]")).toBeNull();
   });
 
   it("o desfeito fica no histórico: o ano, quando e quem desfez", async () => {
     await contrato({}, [REAJ("r2", { anoReferencia: null, anoDesfeito: 2026, desfeitoEm: "2026-12-10T15:00:00.000Z", desfeitoPorNome: "Beto Lima" })]);
-    await abrirHistorico();
     const linha = $('[data-reajuste-historico="DESFEITO"]')!;
     expect(linha).toBeTruthy();
     expect(txt(linha)).toContain("2026");

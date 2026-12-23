@@ -181,6 +181,32 @@ describe.skipIf(!URL_PG)("Análise de pagamentos e recebimentos (PostgreSQL real
     expect((await baixasDaEmpresa("e1", { mes: "2026-10" }, TODOS, AGORA)).linhas).toEqual([]);
   });
 
+  it("cada baixa com a categoria e o centro, divididos pelo rateio; as pílulas; o período pelo vencimento", async () => {
+    const { baixasDaEmpresa } = await import("@/lib/financeiro/baixas-server");
+    await prisma.categoriaFinanceira.createMany({ data: [{ id: "kA", empresaId: "e1", nome: "Manutenção", tipo: "RECEITA" }, { id: "kB", empresaId: "e1", nome: "Instalação", tipo: "RECEITA" }] });
+    await prisma.centroCusto.create({ data: { id: "zA", empresaId: "e1", nome: "Obra Alfa" } });
+    const conta = await prisma.contaReceber.findFirst({ where: { empresaId: "e1", numero: "CR-1" } });
+    await prisma.contaReceber.update({ where: { id: conta.id }, data: { categoriaId: "kA", centroCustoId: "zA" } });
+    const { normalizarRateio } = await import("@/lib/financeiro/rateio");
+    const { gravarRateio } = await import("@/lib/financeiro/rateio-receber-server");
+    const segunda = await prisma.contaReceber.findFirst({ where: { empresaId: "e1", numero: "CR-2" } });
+    await gravarRateio(prisma, { empresaId: "e1", contaId: segunda.id, linhas: normalizarRateio([
+      { categoriaId: "kA", valor: 600, percentual: 60, centros: [{ centroCustoId: "zA", valor: 600, percentual: 100 }] },
+      { categoriaId: "kB", valor: 400, percentual: 40, centros: [] },
+    ], 1000) });
+    const r = await baixasDaEmpresa("e1", NOV, TODOS, AGORA);
+    const da = (dia: string) => r.linhas.find((l) => l.dia === dia)! as any;
+    expect([da("2026-11-05").categoria, da("2026-11-05").centro]).toEqual(["Manutenção", "Obra Alfa"]);
+    expect(da("2026-11-30").categoria).toMatch(/Manutenção.*Instalação|Instalação.*Manutenção/);
+    expect(r.total.liquido).toBe(2679.5); // a classificação não muda o total
+    const so = await baixasDaEmpresa("e1", { ...NOV, f_centro: "zA" } as any, TODOS, AGORA);
+    expect(so.linhas.map((l) => l.dia)).toContain("2026-11-05");
+    expect(so.linhas.map((l) => l.dia)).not.toContain("2026-11-01");
+    // Pelo vencimento: a conta que venceu em novembro e foi baixada em dezembro entra
+    const venc = await baixasDaEmpresa("e1", { ...NOV, base: "vencimento" } as any, TODOS, AGORA);
+    expect(venc.linhas.map((l) => l.dia)).toContain("2026-12-01");
+  });
+
   it("a página e o Exportar: os lados pela permissão; PDF, planilha e CSV; 403 sem nenhuma", async () => {
     const { default: Pagina } = await import("@/app/(dashboard)/financeiro/relatorios/baixas/page");
     const h = renderToStaticMarkup(await Pagina({ searchParams: Promise.resolve(NOV) }));

@@ -7,6 +7,7 @@
  * permissão, módulo e escopo); toda leitura é filtrada pelos dois. O produto ou serviço escolhido é sempre conferido
  * na empresa, ativo e disponível para o cliente do orçamento (os exclusivos da tabela de outro cliente não valem).
  */
+import { SERVICO_VENDIDO } from "@/lib/servicos/tipo";
 import Anthropic from "@anthropic-ai/sdk";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -49,7 +50,7 @@ export async function cadastroDoOrcamento(empresaId: string, orcamentoId: string
   const select = { id: true, codigo: true, nome: true, unidade: true, valorPadrao: true, tabelaExclusivaId: true } as const;
   const [produtos, servicos] = await Promise.all([
     prisma.produto.findMany({ where: { empresaId, ativo: true }, select }),
-    prisma.servico.findMany({ where: { empresaId, ativo: true }, select }),
+    prisma.servico.findMany({ where: { empresaId, ativo: true, ...SERVICO_VENDIDO }, select }),
   ]);
   type Linha = { id: string; codigo: string | number | null; nome: string; unidade: string; valorPadrao: Prisma.Decimal | null; tabelaExclusivaId: string | null };
   const paraCasar = (l: Linha[]) => l

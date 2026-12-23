@@ -5,6 +5,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { ORIGENS_ANEXO, type OrigemAnexo } from "@/lib/anexos-excluidos";
 import { anexosExcluidos, recuperarAnexo } from "@/lib/anexos-excluidos-server";
 import { exigirAnexosFornecedor, fornecedorDaEmpresa } from "@/lib/cadastros/fornecedor-anexos-server";
+import { exigirAnexosPedido } from "@/lib/compras/anexos-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { contaPagarParaAnexos } from "@/lib/financeiro/anexos-pagar-server";
 import { contaParaAnexos } from "@/lib/financeiro/anexos-receber-server";
@@ -25,6 +26,10 @@ async function autorizar(origem: OrigemAnexo, dono: string, gravar: boolean): Pr
     if ("resposta" in g) return { resposta: g.resposta as NextResponse };
     if (!(await fornecedorDaEmpresa(g.sessao.user.empresaId, dono))) return { resposta: NAO_ENCONTRADO() };
     return { empresaId: g.sessao.user.empresaId, usuarioId: g.sessao.user.id };
+  }
+  if (origem === "PEDIDO_COMPRA") {
+    const g = await exigirAnexosPedido(dono, "gravar");
+    return "resposta" in g ? { resposta: g.resposta } : { empresaId: g.empresaId, usuarioId: g.usuarioId };
   }
   const [modulo, acao] = ({
     CLIENTE: ["clientes", "editar"], UNIDADE: ["clientes", "editar"], CONTRATO: ["contratos", "editar"], ORCAMENTO: ["orcamentos", "editar"], OS: ["ordens", "editar"],

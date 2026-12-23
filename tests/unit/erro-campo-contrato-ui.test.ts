@@ -26,7 +26,7 @@ beforeAll(async () => { await import("@/components/forms/contrato-form"); }, 120
 const flush = async () => { for (let i = 0; i < 8; i++) await act(async () => { await new Promise((r) => setTimeout(r, 40)); }); };
 const $ = <T extends Element = HTMLElement>(sel: string) => caixa.querySelector(sel) as T | null;
 const txt = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
-const visivel = (id: string) => !$(`[data-painel-contrato="${id}"]`)!.hasAttribute("hidden");
+const atendimento = () => $<HTMLDetailsElement>('[data-bloco-recolhido="atendimento"]')!;
 const salvar = () => [...caixa.querySelectorAll("button")].filter((b) => txt(b) === "Salvar").at(-1)!;
 const mensagemDe = (el: Element) => txt(document.getElementById(el.getAttribute("aria-describedby")!.split(" ").find((id) => id.endsWith("-erro"))!));
 async function clicar(el: Element | null) { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await flush(); }
@@ -69,29 +69,26 @@ const inicio = () => $<HTMLInputElement>('[data-campo-nome="dataInicio"] [data-i
 const gravou = () => chamadas.some((c) => c.metodo === "POST" && c.url === "/api/contratos");
 
 describe("contrato: erro no campo", () => {
-  it("sem o início da vigência: a data fica marcada com a mensagem abaixo e recebe o foco", async () => {
+  it("sem a data de início (já vem de hoje; apagada): a data fica marcada com a mensagem abaixo e recebe o foco", async () => {
     await montar();
+    await digitar(inicio(), "");
     await clicar(salvar());
     expect(gravou()).toBe(false);
     expect(inicio().getAttribute("aria-invalid")).toBe("true");
     expect(mensagemDe(inicio())).toBe("Data de início é obrigatória");
     expect(document.activeElement).toBe(inicio());
-    expect(txt($('[data-aba-contrato="contrato"] [data-erro-aba]'))).toBe("1 erro");
     // a faixa repete o texto (um erro só) — sem o antigo "Verifique os campos obrigatórios na aba…"
     expect(txt($("[data-resumo-erros]"))).toBe("Data de início é obrigatória");
     expect(caixa.textContent).not.toContain("Verifique os campos obrigatórios");
   });
 
-  it("salvando de outra aba: a aba Contrato abre sozinha e o campo recebe o foco; corrigir tira o erro", async () => {
+  it("corrigir a data tira o erro", async () => {
     await montar();
-    await clicar($('[data-aba-contrato="gestao"]'));
-    expect(visivel("contrato")).toBe(false);
+    await digitar(inicio(), "");
     await clicar(salvar());
-    expect(visivel("contrato")).toBe(true);
     expect(document.activeElement).toBe(inicio());
     await digitar(inicio(), "01/02/2027");
     expect(inicio().getAttribute("aria-invalid")).toBeNull();
-    expect($('[data-aba-contrato="contrato"] [data-erro-aba]')).toBeNull();
   });
 
   it("número repetido (servidor): cai no Número do contrato, com foco", async () => {
@@ -108,14 +105,14 @@ describe("contrato: erro no campo", () => {
     expect(numero.getAttribute("aria-invalid")).toBeNull();
   });
 
-  it("prazo de atendimento recusado (servidor, caminho do zod): abre Escopo e locais e mostra a mensagem lá", async () => {
+  it("prazo de atendimento recusado (servidor, caminho do zod): abre o Atendimento e mostra a mensagem lá", async () => {
     rotas["POST /api/contratos"] = { status: 400, corpo: { erro: "Dados inválidos", campos: { "prazosAtendimento.0.horas": "Informe as horas do prazo." } } };
     await montar();
     await digitar(inicio(), "01/02/2027");
+    expect(atendimento().open).toBe(false);
     await clicar(salvar());
-    expect(visivel("escopo")).toBe(true);
+    expect(atendimento().open).toBe(true);
     expect($('[data-campo-nome="prazosAtendimento"]')!.hasAttribute("data-campo-com-erro")).toBe(true);
     expect(txt($('[data-campo-nome="prazosAtendimento"]'))).toContain("Informe as horas do prazo.");
-    expect(txt($('[data-aba-contrato="escopo"] [data-erro-aba]'))).toBe("1 erro");
   });
 });

@@ -1,4 +1,4 @@
-import { AlertTriangle, ClipboardList, Truck, UserSquare2, Bookmark, Bot, PackageCheck, PauseCircle, Receipt, Shapes, Smartphone } from "lucide-react";
+import { AlertTriangle, ClipboardList, Truck, UserSquare2, Bookmark, Bot, PackageCheck, PauseCircle, Receipt, Ruler, Shapes, Smartphone, Warehouse, BadgeCheck } from "lucide-react";
 import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import { ANCORA_IBSCBS } from "@/lib/nfse/ibscbs";
 import {
@@ -169,6 +169,8 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "servicos", href: "/configuracoes/servicos", icone: Wrench, label: "Serviços", dica: "Serviços prestados, usados em OS e orçamentos", termos: ["serviço", "preço", "ISS por serviço"] },
           { id: "produtos", href: "/configuracoes/produtos", icone: Package, label: "Produtos", dica: "Peças e materiais usados nos serviços", termos: ["peça", "material"] },
           { id: "tabelas-preco", href: "/configuracoes/tabelas-preco", icone: Tags, label: "Tabelas de preços", dica: "Preços por serviço/produto, vinculados a clientes", termos: ["preço", "desconto"] },
+          { id: "unidades-medida", href: "/configuracoes/unidades-medida", icone: Ruler, label: "Unidades de medida", dica: "As unidades que o produto usa no estoque, na compra e na venda", termos: ["sigla", "metro", "caixa", "quilo"] },
+          { id: "locais-estoque", href: "/configuracoes/locais-estoque", icone: Warehouse, label: "Locais de estoque", dica: "Onde os produtos ficam guardados e qual é o local padrão", termos: ["almoxarifado", "depósito", "local padrão"] },
         ],
       },
       {
@@ -190,8 +192,9 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "classificacoes", juntoDe: "marcadores", href: "/configuracoes/classificacoes", icone: Shapes, label: "Classificações da atividade", dica: "O que a atividade é para a empresa (Dados da atividade › Classificação)", termos: ["classificação", "atividade"] },
           { id: "motivos-pausa", href: "/configuracoes/motivos-pausa", icone: PauseCircle, label: "Motivos de pausa", dica: "O que o técnico escolhe ao pausar uma atividade no app (impedimento ou intervalo)", termos: ["impedimento", "intervalo", "pausa"] },
           { id: "prazos", href: "/configuracoes/prazos", icone: Clock, label: "Etapas com prazo", dica: "Modelos de etapas (compra de peça, aprovação…) com responsável e prazo, para usar nas OS", termos: ["etapa", "responsável", "compra de peça"] },
-          { id: "kits-material", href: "/configuracoes/kits-material", icone: Boxes, label: "Kits de material", dica: "Conjuntos de produtos com quantidade (ex.: kit de instalação), reutilizados nos materiais padrão dos serviços", termos: ["kit", "instalação"] },
+          { id: "kits-material", href: "/configuracoes/kits-material", icone: Boxes, label: "Kits de produtos", dica: "Conjuntos de produtos com quantidade (ex.: kit de instalação), reutilizados nos materiais padrão dos serviços", termos: ["kit", "instalação"] },
           { id: "categorias-produto", href: "/configuracoes/categorias-produto", icone: Tags, label: "Categorias de produto", dica: "Grupos de produtos para listas, filtros e contagens", termos: ["grupo de produto"] },
+          { id: "marcas", href: "/configuracoes/marcas", icone: BadgeCheck, label: "Marcas", dica: "Marcas dos produtos, usadas nos filtros da lista", termos: ["fabricante"] },
         ],
       },
     ],

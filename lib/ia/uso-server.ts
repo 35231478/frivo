@@ -7,8 +7,11 @@ const MESES_NA_TELA = 6;
 /** Últimas perguntas listadas */
 const ULTIMAS = 20;
 
-/** O que não é pergunta: a leitura de Sua semana e as mudanças de autonomia (Fase 6) ficam no registro, fora da conta */
-export const ORIGENS_SEM_PERGUNTA = ["sua_semana", "ia_autonomia", "ia_automatica"];
+/**
+ * O que não é pergunta: a leitura de Sua semana, as mudanças de autonomia (Fase 6) e a leitura de um manual ficam no
+ * registro, fora da conta. O custo da leitura do manual aparece só no painel do dono do Frivo, nunca para a empresa.
+ */
+export const ORIGENS_SEM_PERGUNTA = ["sua_semana", "ia_autonomia", "ia_automatica", "manual"];
 const soPerguntas = { origem: { notIn: ORIGENS_SEM_PERGUNTA } };
 
 /**

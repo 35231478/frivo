@@ -9,11 +9,12 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { Acao } from "@/lib/permissoes";
 import {
-  CADASTROS_DO_LOTE, motivoVinculo, ordemDeApagar, podeDesfazerCadastro, pontoFixo, semPermissao, TOLERANCIA_ALTERADO_MS,
+  CADASTROS_DO_LOTE, LOTE_LANCAMENTOS, motivoVinculo, ordemDeApagar, podeDesfazerCadastro, pontoFixo, semPermissao, TOLERANCIA_ALTERADO_MS,
 } from "@/lib/importacao/lotes-regras";
 import { ENTIDADE_FOTOS } from "@/lib/importacao/fotos-equipamentos-regras";
 import { desfazerLoteFotos, previaDesfazerFotos } from "@/lib/importacao/fotos-equipamentos-server";
 import { motivosDaReceitaImportada, NOTA_DESFAZER_RECEITAS } from "@/lib/importacao/receitas";
+import { NOTA_DESFAZER_LANCAMENTOS } from "@/lib/importacao/lancamentos";
 import { excluirReceitaImportada, recebimentoDaImportacao } from "@/lib/importacao/receitas-server";
 import { motivosDaDespesaImportada, NOTA_DESFAZER_DESPESAS } from "@/lib/importacao/despesas";
 import { excluirDespesaImportada, pagamentoDaImportacao } from "@/lib/importacao/despesas-server";
@@ -155,8 +156,8 @@ export const msgDesfazerConciliado = (numeros: string[]) => {
 };
 
 /** As contas (receitas ou despesas) do lote, ainda vivas, com baixa conciliada: os números, para a mensagem */
-async function contasConciliadasDoLote(db: Db, empresaId: string, entidade: string, ids: string[]): Promise<string[]> {
-  if (!ids.length || (entidade !== "receitas" && entidade !== "despesas")) return [];
+async function contasConciliadasDoLote(db: Db, empresaId: string, entidade: "receitas" | "despesas", ids: string[]): Promise<string[]> {
+  if (!ids.length) return [];
   const receber = entidade === "receitas";
   const conc = [...(await contasConciliadas(db, empresaId, receber ? "receber" : "pagar", ids))];
   if (!conc.length) return [];
@@ -215,7 +216,10 @@ export async function previaDesfazer(loteId: string, ctx: Ctx, db: Db = prisma):
   for (const [k, ms] of emUso) ficam.push({ ...item(porChave.get(k)!), motivos: ms });
   const porLinha = (a: ItemDesfazer, b: ItemDesfazer) => (a.linha ?? 0) - (b.linha ?? 0);
   const vivos = criados.filter((i) => nomes.has(`${i.entidade}:${i.registroId}`));
-  const conciliadas = await contasConciliadasDoLote(db, ctx.empresaId, lote.entidade, vivos.filter((i) => i.entidade === lote.entidade).map((i) => i.registroId));
+  // Pelo item, e não pela planilha: a única traz receitas e despesas no mesmo lote
+  const conciliadas: string[] = [];
+  for (const e of ["receitas", "despesas"] as const)
+    conciliadas.push(...await contasConciliadasDoLote(db, ctx.empresaId, e, vivos.filter((i) => i.entidade === e).map((i) => i.registroId)));
   return {
     lote: {
       id: lote.id, entidade: lote.entidade, arquivo: lote.arquivo, criadoEm: lote.criadoEm.toISOString(), criados: lote.criados,
@@ -228,6 +232,7 @@ export async function previaDesfazer(loteId: string, ctx: Ctx, db: Db = prisma):
     ...(lote.entidade === "estoque" && { nota: NOTA_ESTOQUE }),
     ...(lote.entidade === "receitas" && { nota: NOTA_DESFAZER_RECEITAS }),
     ...(lote.entidade === "despesas" && { nota: NOTA_DESFAZER_DESPESAS }),
+    ...(lote.entidade === LOTE_LANCAMENTOS && { nota: NOTA_DESFAZER_LANCAMENTOS }),
     ...(conciliadas.length && { bloqueio: msgDesfazerConciliado(conciliadas) }),
   };
 }
@@ -308,9 +313,9 @@ export interface LoteLista {
 }
 
 /** As importações da empresa, da mais nova para a mais antiga */
-export async function listarLotes(empresaId: string, limite = 30): Promise<LoteLista[]> {
+export async function listarLotes(empresaId: string, limite = 30, entidades?: string[]): Promise<LoteLista[]> {
   const ls = await prisma.importacaoLote.findMany({
-    where: { empresaId }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: limite,
+    where: { empresaId, ...(entidades && { entidade: { in: entidades } }) }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: limite,
     select: {
       id: true, entidade: true, arquivo: true, criadoEm: true, criados: true, atualizados: true, comErro: true, avisos: true,
       desfeitoEm: true, apagados: true, usuario: { select: { nome: true } }, desfeitoPor: { select: { nome: true } },

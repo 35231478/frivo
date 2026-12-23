@@ -2,33 +2,53 @@
 
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { cn, formatarData } from "@/lib/utils";
+import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
-import type { ParamsUrl } from "@/lib/listagem";
+import { um, type ParamsUrl } from "@/lib/listagem";
 import { StatusPill } from "@/components/ui/status-pill";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PaginacaoUrl } from "@/components/listagem/lista-url";
-import { avaliacoesTexto } from "@/lib/clientes/satisfacao";
-import { ABAS, hrefAba, textoHorasMin, textoMedia, type AbaRelatorio } from "@/lib/relatorios-operacional/abas";
+import { TabelaCumprimento } from "@/components/prazos/tabela-cumprimento";
+import { medidos, textoDaContagem } from "@/lib/prazos/cumprimento";
+import { ABAS, hrefAba, textoHorasMin, textoMedia, type AbaRelatorio, type ListaRelatorio } from "@/lib/relatorios-operacional/abas";
 import { ROTULO_SITUACAO_RELATORIO, type SituacaoRelatorio } from "@/lib/relatorios-operacional/atividades";
 import type { LinhaAtividadeRelatorio, ListaDoNumero } from "@/lib/relatorios-operacional/servidor";
+import { percentualDosPontos, textoPercentual } from "@/lib/relatorios-operacional/formularios";
 import { ItemAvaliacao } from "./aba-avaliacoes";
+import { TabelaFormularios } from "./tabela-formularios";
+import { TabelaDespesas, TabelaPmoc, TabelaRetornos, TabelaUsos, TabelaVeiculos } from "./tabelas-lista-frota";
+import { TabelaOrcamentos, TabelaOrdens } from "./tabelas-lista";
 
 const TOM: Record<SituacaoRelatorio, "previsto" | "acento" | "deslocamento" | "atencao" | "ok" | "atrasado"> = {
   PENDENTE: "previsto", AGENDADA: "acento", EM_DESLOCAMENTO: "deslocamento", EM_ANDAMENTO: "atencao", PAUSADA: "atencao", IMPEDIDA: "atrasado", CONCLUIDA: "ok", CANCELADA: "previsto",
 };
 const quando = (l: LinhaAtividadeRelatorio) => (!l.quando ? "Sem data" : formatarData(l.quando, l.semHora ? "dd/MM/yyyy" : "dd/MM/yyyy HH:mm"));
 
+const NOMES: Record<ListaDoNumero["tipo"], [string, string]> = {
+  atividades: ["atividade", "atividades"], avaliacoes: ["avaliação", "avaliações"], formularios: ["formulário", "formulários"], ordens: ["OS", "OS"], orcamentos: ["orçamento", "orçamentos"], prazos: ["OS", "OS"],
+  veiculos: ["veículo", "veículos"], usos: ["dia de uso", "dias de uso"], despesas: ["despesa", "despesas"], pmoc: ["manutenção", "manutenções"], retornos: ["retorno", "retornos"], garantias: ["OS", "OS"],
+};
+const quantos = ({ tipo, total }: ListaDoNumero) => `${total.toLocaleString("pt-BR")} ${NOMES[tipo][total === 1 ? 0 : 1]}`;
+
+/** O que vem depois do total: a média, os pontos, os valores ou a conta dos prazos da própria lista */
+function detalheDoResumo(l: ListaDoNumero, qual: ListaRelatorio): string[] {
+  if (l.tipo === "avaliacoes") return l.media === null ? [] : [`média ${textoMedia(l.media)}`];
+  if (l.tipo === "formularios") return l.pontos === null || l.maximo === null ? [] : [`${l.pontos.toLocaleString("pt-BR")} de ${l.maximo.toLocaleString("pt-BR")} pontos`, textoPercentual(percentualDosPontos(l.pontos, l.maximo))];
+  if (l.tipo === "atividades") return l.horas === null ? [] : [textoHorasMin(l.horas)];
+  if (l.tipo === "orcamentos") return [qual === "orc-produtos" ? `${formatarMoeda(l.valores.produtos)} em produtos` : qual === "orc-servicos" ? `${formatarMoeda(l.valores.servicos)} em serviços` : qual === "orc-despesas" ? `${formatarMoeda(l.valores.despesas)} em despesas` : formatarMoeda(l.valores.total)];
+  if (l.tipo === "usos") return l.horas > 0 ? [`${textoHorasMin(l.horas)} de deslocamento`] : [];
+  if (l.tipo === "despesas") return [formatarMoeda(l.valor)];
+  return l.tipo === "prazos" && medidos(l.resumo[l.prazo ?? "geral"]) > 0 ? [textoDaContagem(l.resumo[l.prazo ?? "geral"])] : [];
+}
+
 /** A lista que formou o número: o total do alto é o número clicado; cada linha abre a OS */
-export function ListaNumero({ aba, sp, titulo, lista, porPagina, abreOs }: { aba: AbaRelatorio; sp: ParamsUrl; titulo: string; lista: ListaDoNumero; porPagina: number; abreOs: boolean }) {
+export function ListaNumero({ aba, sp, qual, titulo, lista, porPagina, abreOs }: { aba: AbaRelatorio; sp: ParamsUrl; qual: ListaRelatorio; titulo: string; lista: ListaDoNumero; porPagina: number; abreOs: boolean }) {
   const { total, pagina } = lista;
-  const resumo = lista.tipo === "avaliacoes"
-    ? `${avaliacoesTexto(total)}${lista.media === null ? "" : ` · média ${textoMedia(lista.media)}`}`
-    : `${total.toLocaleString("pt-BR")} ${total === 1 ? "atividade" : "atividades"}${lista.horas === null ? "" : ` · ${textoHorasMin(lista.horas)}`}`;
+  const resumo = [quantos(lista), ...detalheDoResumo(lista, qual)].join(" · ");
   return (
     <div className="space-y-3" data-lista-numero>
       <div>
-        <Link href={hrefAba(aba, sp)} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink" data-voltar-aba>
+        <Link href={hrefAba(aba, sp, aba === "formularios" ? um(sp.form) : null)} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink" data-voltar-aba>
           <ArrowLeft className="w-4 h-4" aria-hidden /> {ABAS.find((a) => a.id === aba)!.label}
         </Link>
         <h2 className="text-base font-semibold text-ink mt-1" data-titulo-lista>{titulo}</h2>
@@ -37,7 +57,15 @@ export function ListaNumero({ aba, sp, titulo, lista, porPagina, abreOs }: { aba
       <div className="card overflow-hidden">
         {total === 0 ? <p className="py-12 text-center text-sm text-ink-muted" data-lista-vazia>Nenhum dado no período.</p>
           : lista.tipo === "avaliacoes" ? <div className="divide-y divide-surface-linha">{lista.linhas.map((l) => <ItemAvaliacao key={l.osId} l={l} abreOs={abreOs} />)}</div>
-            : (
+            : lista.tipo === "formularios" ? <TabelaFormularios lista={lista} abreOs={abreOs} />
+              : lista.tipo === "ordens" ? <TabelaOrdens linhas={lista.linhas} abreOs={abreOs} />
+                : lista.tipo === "orcamentos" ? <TabelaOrcamentos linhas={lista.linhas} />
+                  : lista.tipo === "prazos" ? <TabelaCumprimento linhas={lista.linhas} abreOs={abreOs} />
+                    : lista.tipo === "veiculos" ? <TabelaVeiculos linhas={lista.linhas} />
+                      : lista.tipo === "usos" ? <TabelaUsos linhas={lista.linhas} />
+                        : lista.tipo === "despesas" ? <TabelaDespesas linhas={lista.linhas} />
+                          : lista.tipo === "pmoc" ? <TabelaPmoc linhas={lista.linhas} abreOs={abreOs} />
+                            : lista.tipo === "retornos" || lista.tipo === "garantias" ? <TabelaRetornos linhas={lista.linhas} abreOs={abreOs} porEquipamento={lista.tipo === "retornos"} /> : (
               <TabelaPro
                 tela="relatorio-lista-atividades"
                 colunas={[
@@ -89,7 +117,7 @@ export function ListaNumero({ aba, sp, titulo, lista, porPagina, abreOs }: { aba
             )}
         {total > 0 && (
           <div className="px-4 sm:px-5 py-3 border-t border-surface-border">
-            <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo={lista.tipo === "avaliacoes" ? "avaliações" : "atividades"} estilo="field" padrao={porPagina} />
+            <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo={NOMES[lista.tipo][1]} estilo="field" padrao={porPagina} />
           </div>
         )}
       </div>

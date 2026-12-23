@@ -12,8 +12,8 @@ import path from "node:path";
 
 const URL = process.env.PG_TESTE_URL;
 const RAIZ = path.resolve(__dirname, "../..");
-// PR4 da conciliação: o saldo do banco na importação (2 colunas a mais em extrato_importacoes)
-const ARQUIVOS = ["2027-05-21_conciliacao_bancaria.sql", "2027-05-21_conciliacao_preferencias.sql", "2027-06-24_conciliacao_saldo_banco.sql"].map((f) => path.join(RAIZ, "prisma/sql", f));
+// PR4 da conciliação: o saldo do banco na importação (2 colunas a mais em extrato_importacoes); lote 2: as colunas da automática
+const ARQUIVOS = ["2027-05-21_conciliacao_bancaria.sql", "2027-05-21_conciliacao_preferencias.sql", "2027-06-24_conciliacao_saldo_banco.sql", "2027-07-06_conciliacao_automatica.sql"].map((f) => path.join(RAIZ, "prisma/sql", f));
 const SCHEMA = `teste_conc_sql_${process.pid}`;
 const PRISMA = `teste_conc_sql_prisma_${process.pid}`;
 const TABELAS = ["extrato_importacoes", "extrato_itens", "conciliacoes", "conciliacao_preferencias"];
@@ -63,7 +63,7 @@ describe.skipIf(!URL)("SQL de produção: conciliação bancária (PostgreSQL re
   });
 
   it("a mais, uma vez só mesmo rodando 3×: os CHECKs e os dois índices únicos parciais", () => {
-    expect(checks(SCHEMA).split("\n")).toEqual(["conciliacoes_um_movimento_check", "extrato_itens_situacao_check"]);
+    expect(checks(SCHEMA).split("\n")).toEqual(["conciliacoes_criou_check", "conciliacoes_um_movimento_check", "extrato_itens_situacao_check"]);
     expect(indices(SCHEMA, true).split("\n").filter((i) => /_ativa_key/.test(i))).toHaveLength(2);
     expect(() => sql(`UPDATE "extrato_itens" SET "situacao" = 'OUTRA' WHERE "id" = 'l1'`)).toThrow(/extrato_itens_situacao_check/);
     // nenhum movimento, ou dois: recusa

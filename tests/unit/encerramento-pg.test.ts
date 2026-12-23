@@ -9,6 +9,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { encode } from "next-auth/jwt";
 import { bancoDeTeste, chamarRota, logarComo, URL_PG } from "@/tests/util/modulos-pg";
+import { cookieGravado } from "../util/cookie-sessao";
 
 process.env.AUTH_SECRET = "segredo-de-teste-encerramento-32-chars!!";
 process.env.AUTH_URL = "http://localhost/api/auth";
@@ -61,7 +62,7 @@ async function entrar(email: string) {
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", cookie: csrf.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ") },
     body: new URLSearchParams({ csrfToken, email, senha: SENHA, json: "true" }),
   }));
-  return res.headers.getSetCookie().find((c) => c.startsWith(`${COOKIE}=`))?.split(";")[0] ?? null;
+  return cookieGravado(res).cookie || null;
 }
 
 describe.skipIf(!URL_PG)("encerramento da conta", () => {
@@ -175,7 +176,7 @@ describe.skipIf(!URL_PG)("encerramento da conta", () => {
       method: "POST", headers: { "Content-Type": "application/json", cookie: await cookieDe(ANA, A) }, body: JSON.stringify({ nomeEmpresa: nomeA, confirmacao: SENHA }),
     }));
     expect(res.status).toBe(200);
-    const novo = res.headers.getSetCookie().find((c) => c.startsWith(`${COOKIE}=`) && !c.startsWith(`${COOKIE}=;`))!.split(";")[0];
+    const novo = cookieGravado(res).cookie;
     expect((await lerSessao(novo)).user.contaEncerrando).toBe(true);
   });
 

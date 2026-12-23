@@ -125,10 +125,10 @@ describe.skipIf(!URL_PG)("F7: a análise por categorias (PostgreSQL real)", () =
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Disposition")).toContain("analise-por-categorias-2026-12-01-a-2026-12-31.csv");
     const csv = await res.text();
-    expect(csv).toContain('"Receita";"Serviços";"600,00";"100,00";"1"');
-    expect(csv).toContain('"Despesa";"Aluguel";"-250,00";"100,00";"1"');
-    expect(csv).toContain('"Resultado";"";"350,00";"";""');
-    expect(csv).toContain('"Total de receitas";"";"600,00";"100,00";"1"');
+    expect(csv).toContain("Serviços;600,00;100,0;1");
+    expect(csv).toContain("Aluguel;-250,00;100,0;1");
+    expect(csv).toContain("Receitas menos despesas;350,00");
+    expect(csv).toContain("Total;600,00;100,0;1");
     expect(csv).not.toContain("7777");
   });
 

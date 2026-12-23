@@ -12,7 +12,7 @@ export const grupoDoCadastro = (entidade: EntidadeCadastro): GrupoTrilha => GRUP
 
 /** O preço do produto e do serviço vai para a ficha dele; o resto, para o histórico do cadastro */
 export function separarPreco(entidade: EntidadeCadastro, mudancas: readonly string[]): { preco: string[]; resto: string[] } {
-  const ehPreco = (m: string) => (entidade === "produtos" || entidade === "servicos") && m.startsWith("Valor padrão:");
+  const ehPreco = (m: string) => (entidade === "produtos" || entidade === "servicos") && (m.startsWith("Valor de venda:") || m.startsWith("Valor padrão:"));
   return { preco: mudancas.filter(ehPreco), resto: mudancas.filter((m) => !ehPreco(m)) };
 }
 
@@ -60,7 +60,7 @@ export function mudancasDoCadastro(def: DefCadastro, antes: Record<string, unkno
       por(mudou(c.label, rot(antes[c.key]), rot(depois[c.key])));
       continue;
     }
-    // "Valor padrão (R$)" já sai com o R$ no valor
+    // "Valor de venda (R$)" já sai com o R$ no valor
     por(mudou(c.label.replace(" (R$)", ""), antes[c.key], depois[c.key], c.tipo === "moeda" ? "moeda" : c.tipo === "booleano" ? "simnao" : "texto"));
   }
   for (const c of EXTRAS) {

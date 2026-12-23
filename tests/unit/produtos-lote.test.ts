@@ -6,7 +6,7 @@
  *  - EAN-13: dígito verificador, UPC-A com 0 na frente, barras (95 módulos) e código inválido.
  */
 import { describe, expect, it } from "vitest";
-import { itensDoReajuste, precoReajustado, reajusteSchema, textoDoReajuste } from "@/lib/produtos/reajuste";
+import { arredondarPreco, itensDoReajuste, precoReajustado, reajusteSchema, textoDoReajuste } from "@/lib/produtos/reajuste";
 import { barrasEan13, digitoEan13, ean13DoGtin, retangulosEan13 } from "@/lib/produtos/ean";
 import { hrefEtiquetasProduto, MAX_ETIQUETAS_PRODUTO } from "@/lib/produtos/etiqueta";
 import { tipoEValor } from "@/components/produtos/acoes-produtos";
@@ -25,6 +25,26 @@ describe("preço reajustado", () => {
     expect(precoReajustado(null, "PERCENTUAL", 10)).toBeNull();
     expect(precoReajustado(null, "VALOR", 10)).toBeNull();
     expect(precoReajustado(null, "DEFINIR", 12.5)).toBe(12.5);
+  });
+});
+
+describe("margem, arredondamento e preço digitado", () => {
+  it("margem sobre a venda a partir do custo; sem custo não muda", () => {
+    expect(precoReajustado(90, "MARGEM", 30, { custo: 70 })).toBe(100);
+    expect(precoReajustado(90, "MARGEM", 30, { custo: 70, arredondar: "NOVENTA_E_NOVE" })).toBe(100.99);
+    expect(precoReajustado(90, "MARGEM", 30, { custo: null })).toBeNull();
+    expect(precoReajustado(90, "INDIVIDUAL", 0)).toBe(90);
+  });
+  it("arredonda sempre para cima, no final escolhido; zero e sem arredondamento ficam", () => {
+    expect([12.3, 12.9, 12.95, 0.01].map((v) => arredondarPreco(v, "NOVENTA"))).toEqual([12.9, 12.9, 13.9, 0.9]);
+    expect([12, 12.01].map((v) => arredondarPreco(v, "INTEIRO"))).toEqual([12, 13]);
+    expect(arredondarPreco(0, "NOVENTA")).toBe(0);
+    expect(arredondarPreco(10.005)).toBe(10.01);
+  });
+  it("margem fora de 0 a 99,99 e preço digitado negativo são recusados", () => {
+    expect(reajusteSchema.safeParse({ ids: ["a"], tipo: "MARGEM", valor: 100 }).success).toBe(false);
+    expect(reajusteSchema.safeParse({ ids: ["a"], tipo: "INDIVIDUAL", valor: 0, precos: { a: -1 } }).success).toBe(false);
+    expect(tipoEValor("MARGEM", "35,5")).toEqual({ tipo: "MARGEM", valor: 35.5 });
   });
 });
 

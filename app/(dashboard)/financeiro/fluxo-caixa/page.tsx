@@ -4,7 +4,6 @@ import { pode } from "@/lib/permissoes";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { mesAtual, periodoTela } from "@/lib/periodo";
 import { fluxoDiarioDaEmpresa, fluxoMensalDaEmpresa, visaoDoFluxo } from "@/lib/financeiro/fluxo-caixa-server";
-import { anosDoSeletor } from "@/lib/financeiro/fluxo-mensal";
 import { saldosDaEmpresa } from "@/lib/financeiro/movimentos-server";
 import { FluxoDiarioView } from "@/components/financeiro/fluxo-diario-view";
 import { FluxoMensalView } from "@/components/financeiro/fluxo-mensal-view";
@@ -30,8 +29,7 @@ export default async function FluxoCaixaPage({ searchParams }: { searchParams: P
     const m = await fluxoMensalDaEmpresa(empresaId, sp, agora);
     return (
       <FluxoMensalView
-        ano={m.ano} anos={anosDoSeletor(m.anoAtual, m.ano)} ver={m.ver} meses={m.meses} total={m.total}
-        categoriasRecebimento={m.categoriasRecebimento} categoriasPagamento={m.categoriasPagamento}
+        ano={m.ano} ver={m.ver} meses={m.meses} total={m.total} centros={m.centros} opcoesCentro={m.opcoesCentro}
         gruposRecebimento={m.gruposRecebimento} gruposPagamento={m.gruposPagamento}
         contas={m.contas.filter((c) => c.ativo).map((c) => ({ id: c.id, nome: c.nome }))}
         escolhidas={[...m.escolhidas]} contasParam={m.contasParam}
@@ -49,7 +47,7 @@ export default async function FluxoCaixaPage({ searchParams }: { searchParams: P
       escolhidas={[...f.escolhidas]} contasParam={f.contasParam}
       podeReceber={pode(u.permissoes, "financeiro", "contasReceber", u.role)}
       contasTransferencia={f.contas.map((c) => ({ id: c.id, nome: c.nome, ativo: c.ativo, saldo: saldos.porConta.get(c.id) ?? 0 }))}
-      hoje={f.hoje}
+      hoje={f.hoje} comprasPrevistas={f.comprasPrevistas}
     />
   );
 }

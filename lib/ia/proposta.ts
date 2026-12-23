@@ -11,6 +11,10 @@ import { hrefInterno } from "@/lib/ia/lista";
 const TIPOS = [
   "criar_os", "agendar_visita", "criar_cobranca", "gerar_os_pmoc", "renovar_contrato", "lembrete_cobranca", "faturar_mes",
   "criar_despesa", "baixar_pagar", "baixar_receber", "estornar_pagar", "estornar_receber", "vencimento_pagar", "vencimento_receber",
+  "trocar_tecnico", "nova_visita", "cancelar_visita", "ajustar_os", "comentar_os",
+  "despesa_os", "novo_orcamento", "aprovar_orcamento", "os_do_orcamento", "faturar_os", "novo_cliente", "novo_local", "novo_equipamento",
+  "transferir", "importar_extrato", "conciliar", "lancar_extrato", "desfazer_conciliacao", "gerar_boleto", "enviar_boleto", "emitir_nota", "renegociar",
+  "trocar_conta_pagar", "trocar_conta_receber", "excluir_pagar", "excluir_receber", "anexar_pagar", "anexar_receber", "enviar_contador",
 ] as const;
 export type TipoAcaoTela = (typeof TIPOS)[number];
 
@@ -24,6 +28,10 @@ export interface PropostaIA {
   avisos: string[];
   /** Os registros citados, com o link da tela de cada um (tarefas pelo chat: todo número traz o link) */
   registros?: { rotulo: string; href: string }[];
+  /** O cartão aceita um arquivo (a foto do cupom na despesa da OS); obrigatório quando sem ele nada se grava */
+  comprovante?: "opcional" | "obrigatorio";
+  /** O que é o arquivo: sem isto, a foto do cupom; `documento` = PDF ou imagem; `ofx` = o extrato do banco */
+  arquivo?: "documento" | "ofx";
   /** O selo do servidor: só com ele o Confirmar grava */
   token: string;
 }
@@ -51,7 +59,8 @@ export function propostaValida(v: unknown): PropostaIA | null {
     .filter((r) => typeof r?.rotulo === "string" && !!r.rotulo && hrefInterno(r.href)).slice(0, 6).map((r) => ({ rotulo: String(r.rotulo).slice(0, 60), href: String(r.href) }));
   if (typeof p.tipo !== "string" || !(TIPOS as readonly string[]).includes(p.tipo) || typeof p.titulo !== "string" || !p.titulo.trim()
     || typeof p.token !== "string" || !p.token || !linhas?.length || !avisos) return null;
-  return { tipo: p.tipo as TipoAcaoTela, titulo: p.titulo.slice(0, 80), linhas, avisos, token: p.token, ...(registros.length && { registros }) };
+  const comprovante = p.comprovante === "opcional" || p.comprovante === "obrigatorio" ? p.comprovante : null;
+  return { tipo: p.tipo as TipoAcaoTela, titulo: p.titulo.slice(0, 80), linhas, avisos, token: p.token, ...(registros.length && { registros }), ...(comprovante && { comprovante }), ...(comprovante && (p.arquivo === "documento" || p.arquivo === "ofx") && { arquivo: p.arquivo }) };
 }
 
 /** As propostas dos resultados das ferramentas (a última de cada tipo; no máximo 2 por resposta). Aceita a proposta no

@@ -220,6 +220,37 @@ describe.skipIf(!URL_PG)("Posição de contas e situação dos contratos e orça
     expect(todos.linhas.map((l) => [l.numero, l.situacao, l.aVencer])).toEqual([["101", "vencido", 0], ["103", "aberto", 500], ["102", "aberto", 300]]);
   });
 
+  it("situação dos contratos: a recorrência, o início, o último pagamento, o líquido e o em aberto de cada um", async () => {
+    const { situacaoContratosDaEmpresa } = await import("@/lib/financeiro/situacao-contratos-server");
+    const { liquidoDe, emAbertoDe } = await import("@/lib/financeiro/situacao-contratos");
+    const s = await situacaoContratosDaEmpresa("e1", {}, AGORA);
+    expect(s.linhas.map((l) => [l.numero, l.inicio, l.termino, l.ultimoPagamento, liquidoDe(l), emAbertoDe(l)])).toEqual([
+      ["101", "2026-01-01", null, "2026-10-10", 3000, 2000], ["103", "2026-01-01", null, null, 500, 500], ["102", "2026-01-01", null, "2026-11-05", 300, 0],
+    ]);
+  });
+
+  it("situação por categoria, por centro e o gráfico por vencimento somam as parcelas da Relação de contas, com o a pagar negativo", async () => {
+    const { relatorioMontado } = await import("@/lib/relatorios/montado-server");
+    const { modeloPorId } = await import("@/lib/relatorios/modelos");
+    const { parcelasDaRelacao } = await import("@/lib/financeiro/relacao-contas-server");
+    const quem = { id: "uA", permissoes: permissoesTotais(), role: "ADMIN" };
+    const rel = await parcelasDaRelacao("e1", { mes: "2026-12", filtro: "vencimento", lados: ["receber", "pagar"] } as any, AGORA);
+    const soma = (k: "aberto" | "baixado") => rel.reduce((t, x) => t + (x.lado === "pagar" ? -x[k] : x[k]), 0) / 100;
+    for (const id of ["categorias-situacao", "centros-situacao"]) {
+      const r = await relatorioMontado("e1", modeloPorId(id)!, { mes: "2026-12" }, quem, AGORA);
+      const t = (c: string) => r.quadro.total![r.quadro.colunas.findIndex((x) => x.id === c)];
+      expect([t("aberto"), t("baixado")], id).toEqual([soma("aberto"), soma("baixado")]);
+    }
+    const g = await relatorioMontado("e1", modeloPorId("vencimento-grafico")!, { mes: "2026-12" }, quem, AGORA);
+    const t = (c: string) => g.quadro.total![g.quadro.colunas.findIndex((x) => x.id === c)];
+    expect([t("receitas"), t("despesas"), t("resultado")]).toEqual([4000, 950, 3050]);
+    expect(g.quadro.grafico!.pontos.length).toBe(g.quadro.linhas.length);
+    // Quem só vê o receber não recebe o a pagar
+    const so = await relatorioMontado("e1", modeloPorId("vencimento-grafico")!, { mes: "2026-12" }, { id: "uB", permissoes: montarPermissoes({ financeiro: ["contasReceber"] }), role: "OPERADOR" }, AGORA);
+    expect(JSON.stringify(so.quadro)).not.toContain("Distribuidora");
+    expect(so.quadro.total![so.quadro.colunas.findIndex((x) => x.id === "despesas")]).toBe(0);
+  });
+
   it("situação dos orçamentos: cada etapa, a taxa de aprovação, o período e o Ver só os próprios", async () => {
     const { situacaoOrcamentosDaEmpresa } = await import("@/lib/financeiro/situacao-orcamentos-server");
     const s = await situacaoOrcamentosDaEmpresa("e1", { id: "uA", role: "ADMIN" }, {}, AGORA);

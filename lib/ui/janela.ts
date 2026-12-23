@@ -25,6 +25,10 @@ export const CLASSE_GAVETA: Record<TamanhoJanela, string> = {
   grande: "w-full sm:w-[1120px] sm:max-w-[calc(100vw-2rem)]",
 };
 
+/** Formulário em tela cheia (cadastros que seguem o Conta Azul): o painel na tela toda e o corpo na largura da gaveta grande */
+export const CLASSE_TELA_CHEIA = "w-full";
+export const CLASSE_CORPO_TELA_CHEIA = "mx-auto w-full max-w-[1120px]";
+
 /** Os nomes antigos do Modal (sm a 2xl) nos três tamanhos */
 export type TamanhoModalAntigo = "sm" | "md" | "lg" | "xl" | "2xl";
 const DO_MODAL: Record<TamanhoModalAntigo, TamanhoJanela> = { sm: "pequena", md: "pequena", lg: "media", xl: "grande", "2xl": "grande" };

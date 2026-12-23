@@ -52,11 +52,16 @@ export interface EntradaPainel {
   lancados: readonly LancadoDaOs[];
   /** Os destaques da OS na fila (lib/materiais/conferencia-server); os com produto marcam a linha dele */
   destaques: readonly Destaque[];
+  /** O preço que a fatura usa, por item: o aprovado no orçamento de origem (lib/faturamento-os › itensFaturaveisDaOs) */
+  precosAprovados?: Readonly<Record<string, PrecoAprovado>>;
+  /** Quanto da OS já está em fatura (a gerada na aprovação do orçamento, ou uma parcial) */
+  faturado?: number;
 }
+export interface PrecoAprovado { valorUnitario: number; valorTotal: number }
 
 export interface ResumoPainel {
   linhas: LinhaConferir[];
-  /** Quanto vai para a fatura: itens executados, material de campo (como está agora) e adicionais a cobrar com preço */
+  /** Quanto vai para a fatura: itens executados, material de campo (como está agora) e adicionais a cobrar com preço, menos o já faturado */
   aCobrar: number;
   /** Quantas linhas pedem um clique antes de aprovar */
   paraOlhar: number;
@@ -79,7 +84,10 @@ export function painelConferir(e: EntradaPainel): ResumoPainel {
 
   for (const i of e.itens) {
     const quantidade = num(i.quantidade);
-    const valorUnitario = num(i.valorUnitario);
+    // O material de campo a conferir segue pelo preço lançado: é ele que a linha corrige
+    const aprovado = i.executado && !i.conferirCampo ? e.precosAprovados?.[i.id] : undefined;
+    const valorUnitario = aprovado?.valorUnitario ?? num(i.valorUnitario);
+    const valorTotal = aprovado?.valorTotal ?? num(i.valorTotal);
     const lancado = i.materialCampoId ? lancadoPorId.get(i.materialCampoId) ?? null : null;
     if (lancado) usados.add(lancado.id);
     const base = {
@@ -90,13 +98,13 @@ export function painelConferir(e: EntradaPainel): ResumoPainel {
       const quem = lancado?.tecnico ? ` · lançado por ${lancado.tecnico}` : "";
       linhas.push(i.conferirCampo
         ? { ...base, origem: "campo", detalhe: `Material de campo${quem} · confira o preço e a quantidade`, total: round2(quantidade * valorUnitario), estado: "olhar", acoes: { aprovar: true, corrigirPreco: true } }
-        : { ...base, origem: "campo", detalhe: `Material de campo${quem} · conferido`, total: num(i.valorTotal), estado: "aprovado", acoes: {} });
+        : { ...base, origem: "campo", detalhe: `Material de campo${quem} · conferido`, total: valorTotal, estado: "aprovado", acoes: {} });
       continue;
     }
     const origem: OrigemLinha = i.tipo === "PRODUTO" ? "produto" : "servico";
     const nome = origem === "produto" ? "Peça da OS" : "Serviço da OS";
     linhas.push(i.executado
-      ? { ...base, origem, detalhe: `${nome} · executado`, total: num(i.valorTotal), estado: "aprovado", acoes: {} }
+      ? { ...base, origem, detalhe: `${nome} · executado`, total: valorTotal, estado: "aprovado", acoes: {} }
       : { ...base, origem, detalhe: `${nome} · não marcado como executado: fica fora da cobrança`, total: num(i.valorTotal), estado: "fora", acoes: {} });
   }
 
@@ -127,7 +135,7 @@ export function painelConferir(e: EntradaPainel): ResumoPainel {
   }
 
   // O adicional a decidir não tem total; o item fora da cobrança (não executado, não cobrar) não soma
-  const aCobrar = round2(linhas.reduce((s, l) => s + (l.estado !== "fora" && l.total != null ? l.total : 0), 0));
+  const aCobrar = Math.max(0, round2(linhas.reduce((s, l) => s + (l.estado !== "fora" && l.total != null ? l.total : 0), 0) - num(e.faturado)));
   return {
     linhas,
     aCobrar,
@@ -174,6 +182,10 @@ export const rotuloParaOlhar = (n: number) => (n === 0 ? "Tudo como lançado" : 
 export function conferirEFaturar(c: { conferir?: boolean; faturar: boolean; concluir: boolean }, os: { contrato: boolean; nadaACobrar: boolean; jaFaturada?: boolean }): boolean {
   return !!c.conferir && c.faturar && c.concluir && !os.contrato && !os.nadaACobrar && !os.jaFaturada;
 }
+
+/** A OS avulsa já está em fatura por inteiro (a faturada em parte ainda tem saldo) */
+export const faturadaPorInteiro = (os: { fatura?: unknown; faturamento?: { saldo?: number | null } | null }): boolean =>
+  !!os.fatura && !(Number(os.faturamento?.saldo ?? 0) > 0);
 
 export const ROTULO_CONFERIR_E_FATURAR = "Conferir e faturar";
 export const ROTULO_CONFERIR = "Conferir materiais";
