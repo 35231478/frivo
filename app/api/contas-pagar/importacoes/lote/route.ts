@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { ErroFila, descartar, lancarEmLote, restaurar } from "@/lib/importacoes/servidor";
 import { MAX_LOTE } from "@/lib/importacoes/fila";
 
@@ -23,7 +24,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return erroDeValidacao(parsed.error);
   const { acao, ids } = parsed.data;
   try {
-    if (acao === "lancar") return NextResponse.json({ resultados: await lancarEmLote(u.empresaId, u.id ?? null, ids) });
+    if (acao === "lancar") return NextResponse.json({ resultados: await lancarEmLote(u.empresaId, u.id ?? null, ids, semFolhaPara(u)) });
     if (acao === "descartar") return NextResponse.json({ alterados: await descartar(u.empresaId, u.id ?? null, ids) });
     return NextResponse.json({ alterados: await restaurar(u.empresaId, ids) });
   } catch (e) {

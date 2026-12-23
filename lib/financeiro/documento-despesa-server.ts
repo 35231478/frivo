@@ -10,6 +10,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatarCpfCnpj } from "@/lib/utils";
+import { condicoesDaFolha } from "@/lib/financeiro/sigilo-folha-server";
 import { nomeSeguro } from "@/lib/anexos";
 import { sha256Hex } from "@/lib/arquivos/chave";
 import type { ArquivoValidado } from "@/lib/anexos-server";
@@ -98,8 +99,9 @@ const dia = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
  * chave da NF-e, o mesmo boleto (linha digitável ou código de barras) ou o mesmo fornecedor + valor + vencimento (o
  * total, ou a 1ª parcela quando o documento é parcelado). As parcelas de um lançamento contam uma vez. A NF-e que já
  * está em Notas de compra também entra (o lançamento pode ter saído de lá). Só avisa: quem decide é a pessoa.
+ * `semFolha`: quem lê não tem a permissão Folha, e a conta de folha não aparece no aviso.
  */
-export async function duplicidadesDaLeitura(empresaId: string, leitura: LeituraDocumento, fornecedorId: string | null): Promise<Duplicidade[]> {
+export async function duplicidadesDaLeitura(empresaId: string, leitura: LeituraDocumento, fornecedorId: string | null, semFolha = false): Promise<Duplicidade[]> {
   const pares: { valor: number; vencimento: string }[] = [];
   if (leitura.valor != null && leitura.vencimento) pares.push({ valor: leitura.valor, vencimento: leitura.vencimento });
   const p1 = leitura.parcelas.length > 1 ? leitura.parcelas[0] : null;
@@ -115,9 +117,10 @@ export async function duplicidadesDaLeitura(empresaId: string, leitura: LeituraD
       ou.push({ fornecedorId, valorTotal: p.valor, dataVencimento: { gte: inicio, lt: new Date(inicio.getTime() + 86_400_000) } });
     }
   }
+  const fora = ou.length && semFolha ? [(await condicoesDaFolha(empresaId)).semFolha] : [];
   const [contas, nota] = await Promise.all([
     ou.length ? prisma.contaPagar.findMany({
-      where: { empresaId, status: { not: "CANCELADO" }, OR: ou },
+      where: { empresaId, status: { not: "CANCELADO" }, OR: ou, AND: fora },
       select: {
         id: true, numero: true, descricao: true, lancamentoId: true, chaveNfe: true, linhaDigitavel: true,
         codigoBarrasBoleto: true, valorTotal: true, dataVencimento: true,
@@ -168,7 +171,7 @@ export interface LeituraCompleta {
   avisos: string[];
 }
 
-export async function completarLeitura(empresaId: string, leitura: LeituraDocumento): Promise<LeituraCompleta> {
+export async function completarLeitura(empresaId: string, leitura: LeituraDocumento, semFolha = false): Promise<LeituraCompleta> {
   const doc = leitura.fornecedorDocumento;
   const [fornecedor, empresa] = await Promise.all([
     doc ? prisma.fornecedor.findFirst({
@@ -185,7 +188,7 @@ export async function completarLeitura(empresaId: string, leitura: LeituraDocume
   if (fornecedor && !fornecedor.ativo) avisos.push(`O fornecedor ${fornecedor.nome} está inativo no cadastro.`);
   const [categoria, duplicadas] = await Promise.all([
     fornecedor ? categoriaDoHistorico(empresaId, fornecedor.id) : null,
-    duplicidadesDaLeitura(empresaId, leitura, fornecedor?.id ?? null),
+    duplicidadesDaLeitura(empresaId, leitura, fornecedor?.id ?? null, semFolha),
   ]);
   const { lidos, naoLidos } = camposDaLeitura(leitura);
   // Valor e vencimento sempre; o que a IA leu com dúvida, também

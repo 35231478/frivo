@@ -10,6 +10,8 @@
  *    fornecedor, e o arquivo como anexo da conta. A linha é "pega" (Pendente → Lançado) na mesma transação: duas
  *    chamadas ao mesmo tempo geram UMA conta só.
  *  - Descartar e restaurar.
+ * `semFolha` = quem pede não tem a permissão Folha: o documento ligado a uma conta de folha não aparece nem baixa, e nada
+ * é lançado numa categoria de folha (lib/financeiro/sigilo-folha).
  * Empresa SEMPRE a da sessão (quem chama passa); documento, categoria e fornecedor de outra empresa nunca entram.
  */
 import { Prisma } from "@prisma/client";
@@ -23,6 +25,8 @@ import { criarDespesa } from "@/lib/financeiro/nova-despesa-server";
 import { automacoesDaEmpresa } from "@/lib/financeiro/conciliacao-server";
 import { ErroDocumento, lerDocumentoSemIa, tipoDoArquivo, type LeituraDocumento } from "@/lib/financeiro/documento-despesa";
 import { TAMANHO_MAX_FOTO, lerDocumentoComIa } from "@/lib/financeiro/documento-despesa-ia";
+import { categoriasDeFolha, condicoesDaFolha } from "@/lib/financeiro/sigilo-folha-server";
+import { MSG_FOLHA } from "@/lib/financeiro/sigilo-folha";
 import { completarLeitura, type Duplicidade } from "@/lib/financeiro/documento-despesa-server";
 import { ErroOcr } from "@/lib/ocr-ia";
 import { LIMITE_POR_HORA, custoUsd, perguntasNaUltimaHora, registrarUso } from "@/lib/ia/assistente";
@@ -217,15 +221,20 @@ async function regrasDespesa(empresaId: string): Promise<RegraFila[]> {
   }));
 }
 
+/** Sem a permissão Folha: só os documentos que não estão ligados a uma conta de folha */
+const foraDaFolha = async (empresaId: string, semFolha: boolean): Promise<Prisma.DocumentoImportadoWhereInput> =>
+  semFolha ? { OR: [{ contaPagarId: null }, { contaPagar: (await condicoesDaFolha(empresaId)).semFolha }] } : {};
+
 /** A fila da aba (os mais novos primeiro, até 200) e o documento aberto (`doc`, ou o primeiro da aba) */
-export async function carregarFila(empresaId: string, o: { aba: AbaFila; doc?: string | null }): Promise<TelaFila> {
+export async function carregarFila(empresaId: string, o: { aba: AbaFila; doc?: string | null; semFolha?: boolean }): Promise<TelaFila> {
+  const semFolha = !!o.semFolha, visiveis = await foraDaFolha(empresaId, semFolha);
   const situacao = situacaoDaAba(o.aba);
   const [linhas, porSituacao] = await Promise.all([
     prisma.documentoImportado.findMany({
-      where: { empresaId, situacao }, orderBy: { criadoEm: "desc" }, take: 200,
+      where: { empresaId, situacao, ...visiveis }, orderBy: { criadoEm: "desc" }, take: 200,
       select: { id: true, nome: true, criadoEm: true, origem: true, leitura: true, situacao: true },
     }),
-    prisma.documentoImportado.groupBy({ by: ["situacao"], where: { empresaId }, _count: { _all: true } }),
+    prisma.documentoImportado.groupBy({ by: ["situacao"], where: { empresaId, ...visiveis }, _count: { _all: true } }),
   ]);
   const conta = (s: SituacaoFila) => porSituacao.find((p) => p.situacao === s)?._count._all ?? 0;
   const contagem = Object.fromEntries(ABAS_FILA.map((a) => [a.id, conta(a.situacao)])) as Record<AbaFila, number>;
@@ -237,14 +246,14 @@ export async function carregarFila(empresaId: string, o: { aba: AbaFila; doc?: s
     };
   });
   const alvo = (o.doc && itens.find((i) => i.id === o.doc)?.id) || o.doc || itens[0]?.id;
-  const selecionado = alvo ? await detalheDoDocumento(empresaId, alvo) : null;
+  const selecionado = alvo ? await detalheDoDocumento(empresaId, alvo, semFolha) : null;
   return { aba: o.aba, contagem, itens, selecionado };
 }
 
 /** Um documento da empresa, com a leitura completa (fornecedor do cadastro, regra, duplicadas) e o que vai para a conta */
-export async function detalheDoDocumento(empresaId: string, id: string): Promise<DetalheFila | null> {
+export async function detalheDoDocumento(empresaId: string, id: string, semFolha = false): Promise<DetalheFila | null> {
   const d = await prisma.documentoImportado.findFirst({
-    where: { id, empresaId },
+    where: { id, empresaId, ...(await foraDaFolha(empresaId, semFolha)) },
     select: {
       id: true, nome: true, tipo: true, tamanho: true, origem: true, remetente: true, criadoEm: true, situacao: true,
       leitura: true, leituraErro: true, contaPagar: { select: { id: true, numero: true } },
@@ -252,7 +261,7 @@ export async function detalheDoDocumento(empresaId: string, id: string): Promise
   });
   if (!d) return null;
   const leitura = leituraDe(d.leitura);
-  const [completa, regras, contaPadrao] = await Promise.all([leitura ? completarLeitura(empresaId, leitura) : null, regrasDespesa(empresaId), contaPadraoDaEmpresa(empresaId)]);
+  const [completa, regras, contaPadrao] = await Promise.all([leitura ? completarLeitura(empresaId, leitura, semFolha) : null, regrasDespesa(empresaId), contaPadraoDaEmpresa(empresaId)]);
   const regra = regraQueCasa(regras, leitura);
   const dados = dadosIniciais(leitura, { nomeFornecedor: completa?.fornecedor?.nome, regra, categoriaHistorico: completa?.categoria?.id ?? null });
   const situacao = d.situacao as SituacaoFila;
@@ -308,8 +317,8 @@ export interface ResultadoLancar { id: string; ok: boolean; contaId?: string; nu
  * está Pendente e o que falta valor, vencimento ou descrição. Fornecedor fora da transação (a chave única recusada lá
  * dentro desfaria tudo); a linha é "pega" e a conta nasce na mesma transação.
  */
-export async function lancarDocumento(empresaId: string, usuarioId: string | null, id: string, ajuste: Partial<DadosLancamento> & MaisCamposLancamento = {}): Promise<ResultadoLancar> {
-  const det = await detalheDoDocumento(empresaId, id);
+export async function lancarDocumento(empresaId: string, usuarioId: string | null, id: string, ajuste: Partial<DadosLancamento> & MaisCamposLancamento = {}, semFolha = false): Promise<ResultadoLancar> {
+  const det = await detalheDoDocumento(empresaId, id, semFolha);
   if (!det) throw new ErroFila("Documento não encontrado.", 404);
   const dados: DadosLancamento = {
     descricao: (ajuste.descricao ?? det.dados.descricao).trim().slice(0, 500),
@@ -333,6 +342,8 @@ export async function lancarDocumento(empresaId: string, usuarioId: string | nul
   const f = (await fornecedorDoDocumento(empresaId, det.leitura))
     ?? (regra?.fornecedorId ? await prisma.fornecedor.findFirst({ where: { id: regra.fornecedorId, empresaId }, select: { id: true, nome: true, documento: true, ...PADROES } }) : null);
   if (!categoriaId && f?.categoriaPadrao?.ativo) categoriaId = f.categoriaPadrao.id;
+  // A categoria da pessoa, da regra, do histórico ou a padrão do fornecedor: folha só com a permissão
+  if (semFolha && categoriaId && (await categoriasDeFolha(empresaId)).includes(categoriaId)) throw new ErroFila(MSG_FOLHA, 403);
   const arquivo = await prisma.documentoImportado.findFirst({ where: { id, empresaId }, select: { nome: true, tipo: true, tamanho: true, conteudo: true, chaveArquivo: true, sha256: true, arquivoPendente: true } });
   if (!arquivo) throw new ErroFila("Documento não encontrado.", 404);
   return prisma.$transaction(async (tx) => {
@@ -357,14 +368,14 @@ export async function lancarDocumento(empresaId: string, usuarioId: string | nul
 }
 
 /** Lança vários (a revisão em lote): cada um com o que a leitura e a regra trouxeram; o que falha não para os outros */
-export async function lancarEmLote(empresaId: string, usuarioId: string | null, ids: string[]): Promise<ResultadoLancar[]> {
+export async function lancarEmLote(empresaId: string, usuarioId: string | null, ids: string[], semFolha = false): Promise<ResultadoLancar[]> {
   const unicos = [...new Set(ids)];
   if (!unicos.length) throw new ErroFila("Escolha pelo menos um documento.");
   if (unicos.length > MAX_LOTE) throw new ErroFila(`Escolha até ${MAX_LOTE} documentos por vez.`);
   const r: ResultadoLancar[] = [];
   for (const id of unicos) {
     try {
-      r.push(await lancarDocumento(empresaId, usuarioId, id));
+      r.push(await lancarDocumento(empresaId, usuarioId, id, {}, semFolha));
     } catch (e) {
       if (!(e instanceof ErroFila)) console.error("[importacoes] lançar em lote", e instanceof Error ? e.message : e);
       r.push({ id, ok: false, erro: e instanceof ErroFila ? e.message : "Não foi possível lançar agora." });
@@ -392,6 +403,6 @@ export async function restaurar(empresaId: string, ids: string[]): Promise<numbe
 }
 
 /** O arquivo do documento (para ver na tela e baixar): só da empresa */
-export async function arquivoDoDocumento(empresaId: string, id: string) {
-  return prisma.documentoImportado.findFirst({ where: { id, empresaId }, select: { nome: true, tipo: true, tamanho: true, conteudo: true, chaveArquivo: true } });
+export async function arquivoDoDocumento(empresaId: string, id: string, semFolha = false) {
+  return prisma.documentoImportado.findFirst({ where: { id, empresaId, ...(await foraDaFolha(empresaId, semFolha)) }, select: { nome: true, tipo: true, tamanho: true, conteudo: true, chaveArquivo: true } });
 }
