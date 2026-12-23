@@ -38,6 +38,9 @@ export interface DocumentoPdf {
   nomeArquivo: string;
 }
 
+/** O desenho da assinatura do cliente (PNG), já embutido no documento */
+type ComAssinatura = Desenho & { assinaturaCliente?: PDFImage | null };
+
 /** Fundo e letra de cada serviço na tabela do cronograma (repete depois do 5º) */
 const TONS: { fundo: RGB; letra: RGB }[] = [
   { fundo: C.acentoClaro, letra: cor(acento.hover) },
@@ -418,10 +421,7 @@ export function linhasAssinaturaRt(m: Pick<ModeloDocumento, "rt" | "art">): stri
   ];
 }
 
-/** O desenho da assinatura do cliente (PNG), já embutido no documento */
-type ComAssinatura = Desenho & { assinaturaCliente?: PDFImage | null };
-
-function assinaturas(d: ComAssinatura, m: ModeloDocumento) {
+function assinaturas(d: Desenho, m: ModeloDocumento) {
   const largura = (d.util - 40) / 2;
   const rt = linhasAssinaturaRt(m);
   const cliente = m.identificacao[0]?.campos[0]?.valor ?? "";
@@ -439,8 +439,9 @@ function assinaturas(d: ComAssinatura, m: ModeloDocumento) {
     demais.forEach((l, i) => d.escrever(l, x, d.y + 8 + nome.length * 12 + i * 12, { tamanho: 8.5, cor: C.apoio }));
   };
   // A assinatura do cliente no sistema fica em cima da linha dele; sem ela, a linha em branco para assinar no papel
-  if (d.assinaturaCliente) {
-    const i = d.assinaturaCliente, escala = Math.min(150 / i.width, 44 / i.height, 1), w = i.width * escala, h = i.height * escala;
+  const i = (d as ComAssinatura).assinaturaCliente;
+  if (i) {
+    const escala = Math.min(150 / i.width, 44 / i.height, 1), w = i.width * escala, h = i.height * escala;
     d.pagina.drawImage(i, { x: MARGEM + largura + 40 + (largura - w) / 2, y: d.altura - d.y + 2, width: w, height: h });
   }
   bloco(MARGEM, nomeRt, demaisRt);
