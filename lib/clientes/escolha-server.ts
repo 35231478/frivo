@@ -136,7 +136,15 @@ export async function resolverEscolhaNaRota(u: { empresaId: string; id?: string 
   if (l.tipo === "vazio") return { ok: true, id: null, marcou: false };
   if (l.tipo === "direto") return { ok: true, id: l.id, marcou: false };
   const quem: QuemAlterou = { empresaId: u.empresaId, usuarioId: u.id ?? null, usuarioNome: u.name || "Usuário" };
-  return prisma.$transaction((tx) => resolverEscolha(tx, quem, papel, valor, permiteDoUsuario(u)));
+  return comNovaTentativa(() => prisma.$transaction((tx) => resolverEscolha(tx, quem, papel, valor, permiteDoUsuario(u))));
+}
+
+/** Dois lançamentos no mesmo instante criam a mesma etiqueta: o que chegou depois tenta de novo e usa a já criada */
+async function comNovaTentativa<T>(fazer: () => Promise<T>): Promise<T> {
+  try { return await fazer(); } catch (e) {
+    if ((e as { code?: string })?.code !== "P2002") throw e;
+    return fazer();
+  }
 }
 
 /** Desfaz a transação da conferência (nada fica gravado) levando o resultado junto */
@@ -159,7 +167,7 @@ export async function conferirEscolhaSemGravar(db: typeof prisma, quem: QuemAlte
   if (l.tipo === "vazio") return { ok: true, id: null, marcou: false };
   if (l.tipo === "direto") return { ok: true, id: l.id, marcou: false };
   try {
-    await db.$transaction(async (tx) => { throw new DesfazerConferencia(await resolverEscolha(tx, quem, papel, valor, permite)); });
+    await comNovaTentativa(() => db.$transaction(async (tx) => { throw new DesfazerConferencia(await resolverEscolha(tx, quem, papel, valor, permite)); }));
   } catch (e) {
     if (e instanceof DesfazerConferencia) return e.resultado;
     throw e;
