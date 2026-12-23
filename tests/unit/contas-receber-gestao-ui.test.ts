@@ -146,6 +146,27 @@ describe("Enviar cobrança por e-mail (prova 22/12)", () => {
   });
 });
 
+describe("Cobrança sem forma de pagamento (empresa nova)", () => {
+  const boleto = { boletoStatus: "EMITIDO", boletoLinhaDigitavel: "07790.00116 12345.678901" };
+  for (const canal of ["cobrar-whatsapp", "cobrar-email"]) {
+    it(`${canal}: sem chave PIX nem boleto, avisa e leva a Dados da empresa`, async () => {
+      await menu({ remetente: { empresa: "Clima Total", pix: null } });
+      await clicar(itemMenu(canal));
+      expect(txt($("[data-sem-forma-de-pagar]"))).toBe("Mensagem sem forma de pagamento. Informar chave PIX");
+      expect($("[data-sem-forma-de-pagar] a")!.getAttribute("href")).toBe("/configuracoes?aba=empresa&secao=empresa");
+    });
+  }
+  it("com a chave PIX, ou com o boleto emitido, nada de aviso", async () => {
+    await menu({ remetente: { empresa: "Clima Total", pix: "contato@clima.com" } });
+    await clicar(itemMenu("cobrar-whatsapp"));
+    expect(txt($('[role="dialog"]'))).toContain("Chave PIX: contato@clima.com");
+    expect($("[data-sem-forma-de-pagar]")).toBeNull();
+    await menu({ remetente: { empresa: "Clima Total", pix: null }, ...boleto });
+    await clicar(itemMenu("cobrar-whatsapp"));
+    expect($("[data-sem-forma-de-pagar]")).toBeNull();
+  });
+});
+
 describe("menu ⋮ por situação", () => {
   it("conta manual em aberto: tudo à mão; recibo apagado com o motivo; excluir liberado", async () => {
     await menu();

@@ -68,6 +68,7 @@ class Pessoa {
     await ctx.grantPermissions(["camera", "geolocation", "notifications", "clipboard-read", "clipboard-write"]).catch(() => {});
     await ctx.setGeolocation({ latitude: -16.68, longitude: -49.25 });
     // O CEP é consultado pelo navegador: responde com as empresas fictícias (as mesmas do servidor), sem sair da máquina
+    await ctx.route(/wa\.me|whatsapp\.com/, (r) => r.abort()); // o WhatsApp não é aberto de verdade
     await ctx.route(/viacep\.com\.br|brasilapi\.com\.br/, (r) => {
       const cep = r.request().url().match(/\d{8}/)?.[0];
       return r.fulfill({ json: CEPS[cep] ?? { erro: true }, headers: { "access-control-allow-origin": "*" } });
@@ -337,6 +338,36 @@ async function jornada(nav, base, o) {
     e.acoesDaFatura = await p.getByRole("menuitem").allInnerTexts();
   });
 
+  // Envio: a prévia da mensagem sai com a forma de pagar. Sem a chave PIX, a tela avisa e leva ao campo
+  await e.passo("Envio da cobrança", async () => {
+    const p = e.p;
+    const previa = async (nome) => {
+      await e.menu(p, "/financeiro/contas-receber", nome);
+      const verTudo = p.locator("[data-ver-todo-periodo]:visible");
+      if (await e.tem(verTudo, 1500)) await e.clicar(verTudo);
+      const cartao = p.locator("[data-cartao-conta]:visible");
+      const linha = (await e.tem(cartao, 1500)) ? cartao : p.locator("tr:visible").filter({ has: p.locator("[data-abrir-detalhes]") });
+      await e.clicar(linha.first().getByRole("button", { name: /Ações|Mais/ }));
+      await e.clicar(p.getByRole("menuitem", { name: /Enviar cobrança por WhatsApp/ }));
+      await p.waitForTimeout(500);
+    };
+    await previa("cobranca-lista");
+    await e.foto(p, "cobranca-previa");
+    const semPagar = p.locator("[data-sem-forma-de-pagar] a:visible");
+    if (await e.tem(semPagar, 1500)) {
+      await e.clicar(semPagar);
+      const pix = p.getByLabel("Chave PIX");
+      await e.tela(p, "chave-pix", pix);
+      await e.digitar(pix, d.cnpj);
+      await e.clicar(p.locator("[data-salvar-empresa]")); await p.waitForTimeout(1500);
+      await previa("cobranca-lista-2");
+      await e.foto(p, "cobranca-previa-com-pix");
+    }
+    if (!/PIX: \S+/.test(await dlg().innerText())) e.trava("a cobrança sai sem dizer como pagar");
+    const gravou = p.waitForResponse((r) => /\/notificar$/.test(r.url()) && r.ok(), { timeout: 12000 });
+    await e.clicar(p.getByRole("button", { name: /Abrir WhatsApp/ }));
+    await gravou;
+  });
   await e.passo("Baixa do recebimento", async () => {
     const p = e.p;
     await e.menu(p, "/financeiro/contas-receber", "contas-a-receber");
@@ -344,8 +375,15 @@ async function jornada(nav, base, o) {
       if (!(await e.tem(p.locator("[data-noutro-periodo]:visible")))) e.trava("Contas a receber mostra o mês vazio: a conta criada vence no mês seguinte");
       await e.clicar(p.locator("[data-ver-todo-periodo]:visible"));
     }
-    await e.clicar(p.locator("[data-abrir-detalhes]:visible"));
-    await e.clicar(p.locator("[data-detalhes-receber]:visible"));
+    // No celular a lista é de cartões, e a baixa está nas ações do cartão
+    const cartao = p.locator("[data-cartao-conta]:visible");
+    if (await e.tem(cartao, 1500)) {
+      await e.clicar(cartao.getByRole("button", { name: /Ações|Mais/ }));
+      await e.clicar(p.getByRole("menuitem", { name: /Informar recebimento/ }));
+    } else {
+      await e.clicar(p.locator("[data-abrir-detalhes]:visible"));
+      await e.clicar(p.locator("[data-detalhes-receber]:visible"));
+    }
     await e.tela(p, "baixa", p.locator("[data-confirmar-informar]"));
     if (!(await p.locator("[name=contaBancariaId]").first().innerText().catch(() => "")).match(/Caixa|Banco|Conta /)) {
       e.trava("a baixa pede uma conta financeira, e não há nenhuma");

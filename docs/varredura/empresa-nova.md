@@ -1,6 +1,6 @@
 # Empresa nova: do cadastro ao primeiro recebimento, sem tutorial
 
-Três empresas fictícias, com a base zerada, fizeram o caminho completo no navegador (escritório em 1440, app em 390): um MEI sozinho, uma empresa com 5 técnicos no Simples e uma com 15 técnicos no Lucro Presumido. Só base e servidor locais; a entrada pública (#1431) foi ligada só no teste.
+Três empresas fictícias, com a base zerada, fizeram o caminho completo no navegador (escritório em 1440, app em 390; o MEI também com o escritório em 390): um MEI sozinho, uma empresa com 5 técnicos no Simples e uma com 15 técnicos no Lucro Presumido. Só base e servidor locais; a entrada pública (#1431) foi ligada só no teste.
 
 Prints: `prints/empresa-nova/`. O alvo era a primeira OS concluída e a primeira cobrança feita em até 20 minutos.
 
@@ -9,15 +9,17 @@ Prints: `prints/empresa-nova/`. O alvo era a primeira OS concluída e a primeira
 <!-- resultado -->
 | Antes → depois | MEI sozinho | 5 técnicos, Simples | 15 técnicos, Presumido |
 |---|---|---|---|
-| Primeira OS concluída | 6 min 53 s → 6 min 26 s | 8 min 10 s → 8 min 00 s | 8 min 12 s → 8 min 01 s |
-| **Primeira cobrança feita** | 7 min 47 s → 7 min 22 s | 9 min 04 s → 8 min 56 s | 9 min 05 s → 8 min 57 s |
-| Até o primeiro relatório | 9 min 18 s → 8 min 21 s | 10 min 35 s → 9 min 55 s | 10 min 36 s → 9 min 56 s |
+| Primeira OS concluída | 6 min 53 s → 6 min 28 s | 8 min 10 s → 8 min 03 s | 8 min 12 s → 8 min 04 s |
+| **Primeira cobrança feita** | 7 min 47 s → 7 min 24 s | 9 min 04 s → 9 min 00 s | 9 min 05 s → 9 min 01 s |
+| Até o primeiro relatório | 9 min 18 s → 8 min 23 s | 10 min 35 s → 9 min 59 s | 10 min 36 s → 9 min 59 s |
 | Telas | 36 → 36 | 40 → 40 | 40 → 40 |
 | Cliques | 76 → 61 | 87 → 74 | 87 → 74 |
 | Teclas | 229 → 168 | 282 → 261 | 284 → 263 |
 | Pontos em que travava | 9 → 1 | 9 → 2 | 9 → 2 |
-| Cobrança feita, com o dobro do tempo | 14 min 44 s | 17 min 52 s | 17 min 54 s |
+| Cobrança feita, com o dobro do tempo | 14 min 49 s | 18 min 00 s | 18 min 01 s |
 <!-- fim -->
+
+No celular, o MEI leva 8 min 19 s até o primeiro relatório, com os mesmos 61 cliques.
 
 **Como o tempo é contado.** O robô aplica o modelo de tecla e clique (KLM): 0,3 s por tecla, 2,5 s por clique e 8 s para ler cada tela nova, mais a espera real do sistema. É o tempo de quem vai direto ao botão certo. Não houve teste com pessoas: quem nunca viu o sistema para, volta e lê mais. A última linha dobra o tempo como margem; é uma estimativa, não uma medida. O tempo do serviço em campo não entra.
 
@@ -28,20 +30,20 @@ Em segundos, antes → depois.
 
 | Etapa | MEI | 5 técnicos | 15 técnicos |
 |---|---|---|---|
-| Cadastro | 82 → 82 | 80 → 80 | 80 → 81 |
+| Cadastro | 82 → 83 | 80 → 81 | 80 → 82 |
 | Dados da empresa | 21 → 16 | 22 → 16 | 22 → 16 |
-| Primeiro usuário e perfil | não faz | 52 → 52 | 51 → 51 |
-| Primeiro cliente e orçamento | 62 → 64 | 63 → 66 | 64 → 66 |
+| Primeiro usuário e perfil | não faz | 52 → 52 | 51 → 52 |
+| Primeiro cliente e orçamento | 62 → 65 | 63 → 66 | 64 → 67 |
 | Aprovação do orçamento | 30 → 28 | 30 → 28 | 30 → 28 |
 | Quem atende em campo | 53 → 36 | 54 → 54 | 54 → 54 |
-| Primeira OS: agendar | 54 → 49 | 54 → 49 | 54 → 49 |
-| Técnico entra no app | 76 → 76 | 101 → 101 | 102 → 101 |
+| Primeira OS: agendar | 54 → 49 | 54 → 50 | 54 → 49 |
+| Técnico entra no app | 76 → 77 | 101 → 102 | 102 → 102 |
 | Técnico atende e conclui a OS | 34 → 34 | 34 → 34 | 34 → 34 |
 | Relatório do cliente | 22 → 22 | 22 → 22 | 22 → 22 |
 | Cobrança | 32 → 35 | 32 → 35 | 32 → 35 |
-| Baixa do recebimento | 69 → 38 | 69 → 37 | 69 → 37 |
+| Baixa do recebimento | 69 → 37 | 69 → 38 | 69 → 37 |
 | Primeiro relatório | 22 → 22 | 21 → 22 | 22 → 22 |
-| Resto da equipe (4 e 14 técnicos) | não faz | 211 → 212 | 743 → 739 |
+| Resto da equipe (4 e 14 técnicos) | não faz | 211 → 212 | 743 → 740 |
 <!-- fim -->
 
 ## 3. Onde travava e o que mudou
@@ -51,7 +53,7 @@ Em segundos, antes → depois.
 | Primeira tela | Implantação com 11 etapas, várias só para quem vem de outro sistema | Início com **Primeiros passos**: até 6 itens, some ao terminar ou ao fechar |
 | Dados da empresa | Endereço vazio, embora a consulta do CNPJ já o trouxesse | Botão "Consultar CNPJ" preenche só o que está vazio |
 | Primeiro cliente | Cadastro rápido sem endereço: a OS e o app ficavam sem saber onde é a visita | A consulta do CNPJ ou do CEP traz o endereço e cria o local principal |
-| Aprovação | O botão estava em Mais ações; as abas OS e Cobrança só diziam "Nenhuma" | "Cliente aprovou" no topo e "Registrar aprovação" nas abas vazias |
+| Aprovação | O botão estava em Mais ações; as abas OS e Cobrança só diziam "Nenhuma" | "Cliente aprovou" no topo e "Registrar aprovação" nas abas vazias; no celular, também na aba Geral |
 | Quem trabalha sozinho | Nada avisava que o e-mail do colaborador precisa ser o do login | "Eu atendo em campo" abre o cadastro com nome e e-mail preenchidos |
 | App sem colaborador | Lista vazia, sem dizer o motivo | O aviso diz o motivo e tem o botão "Cadastrar como colaborador" |
 | Agendar | Escolher o colaborador mesmo havendo um só | O único colaborador já vem escolhido |
@@ -67,7 +69,7 @@ A primeira conta corrente cadastrada passa a ser a padrão no lugar do "Caixa".
 | Item | Situação |
 |---|---|
 | Categorias financeiras | Pronto (150), agora com a categoria de cada operação |
-| Conta "Caixa" | Pronto, novo neste PR |
+| Conta "Caixa" | Pronta, nova neste PR |
 | Formas de pagamento | Pronto |
 | Tipos de OS | Pronto (6) |
 | Perfis de acesso | Pronto (6) |
@@ -90,6 +92,8 @@ Registrado, sem correção neste PR:
 - Dados fiscais é uma tela densa para quem só quer começar.
 - Resto da equipe: cadastrar um a um leva cerca de 50 s por técnico. Com 15 técnicos, a planilha de colaboradores é o caminho mais curto.
 - Fluxo de caixa em 1440: o rótulo do topo do eixo aparece cortado.
+- Cadastro rápido do cliente em 390: com o endereço, a janela ganhou rolagem até o Salvar. O endereço é opcional.
+- Depois do cadastro público, o endereço da consulta do CNPJ não é gravado; hoje um clique em "Consultar CNPJ" resolve. Cabe no #1431.
 - App com login de administrador: a consulta de novidades das conversas responde 403, sem efeito na tela.
 
 ## 6. Comparação com o primeiro acesso do Conta Azul
