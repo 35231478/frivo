@@ -584,6 +584,9 @@ export async function criarMedicaoDeRelatorio(relatorioId: string) {
       return { medicao: null, nova: false };
     }
 
+    // OS de garantia não gera cobrança (lib/garantia/regras): marcada depois que o link saiu, a aprovação do cliente vale e não fatura
+    if ((await tx.ordemServico.findUnique({ where: { id: relatorio.ordemServicoId }, select: { emGarantia: true } }))?.emGarantia) return { medicao: null, nova: false };
+
     // Pedido do cliente (lib/pedido-cliente): a OS que ainda espera o pedido não deixa a fatura seguir para a nota —
     // ela nasce "Aguardando pedido" (a NFS-e só sai de fatura liberada) e segue sozinha quando o pedido chegar
     const semPedido = await travaFaturarOs(relatorio.empresaId, relatorio.ordemServicoId);

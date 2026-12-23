@@ -60,4 +60,17 @@ describe.skipIf(!URL_PG)("SEG-25 — aprovação pública do relatório atômica
     expect([de_novo.status, de_novo.json.erro]).toEqual([409, "Relatório já aprovado"]);
     expect((await prisma.relatorioOs.findUnique({ where: { id: "r2" }, select: { assinadoPor: true } })).assinadoPor).toBe("Maria Souza");
   });
+
+  it("P6-4: OS marcada como garantia depois que o link saiu: a aprovação vale e não gera fatura nem conta", async () => {
+    await prisma.ordemServico.createMany({ data: [
+      { id: "osG", empresaId: "e1", numero: "OS-2", clienteId: "c1", criadoPorId: "u1", descricao: "Retorno", status: "CONCLUIDA", emGarantia: true },
+      { id: "osN", empresaId: "e1", numero: "OS-3", clienteId: "c1", criadoPorId: "u1", descricao: "Conserto", status: "CONCLUIDA" },
+    ] });
+    const rel = (id: string, ordemServicoId: string) => ({ id, empresaId: "e1", ordemServicoId, numero: id, mesReferencia: 12, anoReferencia: 2026, tokenPublico: `tok-${id}`, escopo: "MEDICAO_COMPLETA" as const, valorFinanceiro: 350, status: "ENVIADO" as const });
+    await prisma.relatorioOs.createMany({ data: [rel("rG", "osG"), rel("rN", "osN")] });
+    expect([(await aprovar("tok-rG", "Maria Souza")).status, (await aprovar("tok-rN", "Maria Souza")).status]).toEqual([200, 200]);
+    const rs = await prisma.relatorioOs.findMany({ where: { id: { in: ["rG", "rN"] } }, orderBy: { id: "asc" }, select: { status: true, medicaoId: true } });
+    expect(rs.map((r: any) => [r.status, !!r.medicaoId])).toEqual([["APROVADO", false], ["APROVADO", true]]);
+    expect(await prisma.contaReceber.count({ where: { empresaId: "e1" } })).toBe(1);
+  });
 });
