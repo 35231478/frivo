@@ -5,6 +5,7 @@ import { exigirConciliar } from "@/lib/financeiro/conciliacao-permissao-server";
 import { movimentoDoExtrato, MSG_CONCILIACAO_F11 } from "@/lib/financeiro/conciliacao";
 import { MODOS_DESFAZER, podeReceberDe } from "@/lib/financeiro/conciliacao-desfazer";
 import { desfazerComModo, itemDoMovimento, previaDesfazer } from "@/lib/financeiro/conciliacao-desfazer-server";
+import { recusaFolhaDoExtrato } from "@/lib/financeiro/sigilo-folha-server";
 
 const schema = z.object({ movimento: z.string().min(3).max(80), modo: z.enum(MODOS_DESFAZER).optional(), motivo: z.string().max(500).nullish() });
 
@@ -22,6 +23,8 @@ export async function GET(req: NextRequest) {
   if (movimento.length > 80 || !movimentoDoExtrato(movimento)) return NextResponse.json({ erro: MSG_CONCILIACAO_F11.naoConciliado }, { status: 400 });
   const itemId = await itemDoMovimento(u.empresaId, movimento);
   if (!itemId) return NextResponse.json({ erro: MSG_CONCILIACAO_F11.naoConciliado }, { status: 409 });
+  const folha = await recusaFolhaDoExtrato(u, itemId);
+  if (folha) return folha;
   const r = await previaDesfazer({ empresaId: u.empresaId, itemId, podeReceber: podeReceberDe(u) });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   return NextResponse.json(r.previa);
@@ -41,6 +44,8 @@ export async function POST(req: NextRequest) {
   if (!movimentoDoExtrato(parsed.data.movimento)) return NextResponse.json({ erro: MSG_CONCILIACAO_F11.naoConciliado }, { status: 400 });
   const itemId = await itemDoMovimento(u.empresaId, parsed.data.movimento);
   if (!itemId) return NextResponse.json({ erro: MSG_CONCILIACAO_F11.naoConciliado }, { status: 409 });
+  const folha = await recusaFolhaDoExtrato(u, itemId);
+  if (folha) return folha;
   const r = await desfazerComModo({
     empresaId: u.empresaId, usuarioId: u.id ?? null, itemId, modo: parsed.data.modo ?? "MANTER", motivo: parsed.data.motivo, podeReceber: podeReceberDe(u),
   });

@@ -4,6 +4,8 @@ import { ErroArt } from "@/lib/arts/art-server";
 import { abrirLinkRenovacao, receberRenovacao } from "@/lib/arts/renovacao-server";
 import { arquivoDoForm, responderPublicoArt, textosDoForm } from "@/lib/arts/rotas";
 
+const MSG_SEM_ARQUIVO = "Anexe o PDF da ART nova.";
+
 type Params = { params: Promise<{ token: string }> };
 
 /**
@@ -22,9 +24,14 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!form) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
   return responderPublicoArt(req, async () => {
     const parsed = renovacaoSchema.safeParse(textosDoForm(form));
-    if (!parsed.success) { const e = errosDoZod(parsed.error.issues); throw new ErroArt(e.erro, 400, e.campos); }
+    if (!parsed.success) { 
+      const e = errosDoZod(parsed.error.issues);
+      // A falta do arquivo aparece junto com a dos outros campos, e não só na tentativa seguinte
+      const anexo = form.get("arquivo");
+      throw new ErroArt(e.erro, 400, { ...(anexo instanceof File && anexo.size ? {} : { arquivo: MSG_SEM_ARQUIVO }), ...e.campos });
+    }
     const arquivo = await arquivoDoForm(form);
-    if (!arquivo) throw new ErroArt("Anexe o PDF da ART nova.", 400, { arquivo: "Anexe o PDF da ART nova." });
+    if (!arquivo) throw new ErroArt(MSG_SEM_ARQUIVO, 400, { arquivo: MSG_SEM_ARQUIVO });
     return receberRenovacao(token, parsed.data, arquivo);
   }, 201);
 }

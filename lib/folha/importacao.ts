@@ -352,9 +352,9 @@ export function linhasModelo() {
       [],
       ["Dicas"],
       ["• Uma linha por colaborador. A primeira linha da aba “Colaboradores” é o cabeçalho: não mude os títulos."],
-      ["• O CPF é a chave: se ele já estiver cadastrado, a linha é ignorada — ou atualizada, se você marcar “atualizar existentes”."],
+      ["• O CPF é a chave: se ele já estiver cadastrado, a linha é ignorada, ou atualizada com “atualizar existentes” marcado."],
       ["• Valores em reais aceitam 3200,00 ou 3.200,00. Datas: dd/mm/aaaa."],
-      ["• Nada é gravado antes de você conferir a prévia e confirmar."],
+      ["• Nada é salvo antes da conferência da prévia e da confirmação."],
       ["• Ferramenta de gestão: não substitui a folha oficial nem o contador."],
     ],
   };

@@ -39,3 +39,8 @@ export async function editalDoForm(form: FormData, campo = "arquivo"): Promise<A
 export async function veDocumentos(u: { empresaId: string; permissoes: unknown; role?: string | null }): Promise<boolean> {
   return pode(u.permissoes as Permissoes, "documentosEmpresa", "visualizar", u.role ?? undefined) && temModulo(u.empresaId, "documentosEmpresa");
 }
+
+/** O contrato da licitação ganha aparece e se vincula só com o módulo Contratos ligado e a permissão de ver contratos */
+export async function veContratos(u: { empresaId: string; permissoes: unknown; role?: string | null }): Promise<boolean> {
+  return pode(u.permissoes as Permissoes, "contratos", "visualizar", u.role ?? undefined) && temModulo(u.empresaId, "contratos");
+}

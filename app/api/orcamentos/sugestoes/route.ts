@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { comEscopo, filtroOrcamentos } from "@/lib/escopo/proprios";
 import {
   inicioDaJanela,
   sugestoesDoHistorico,
@@ -27,13 +28,14 @@ export async function GET(req: NextRequest) {
   const excluirId = url.searchParams.get("excluir");
 
   const onde = {
-    orcamento: {
+    // COM-1: "Ver só os próprios" (o preço praticado por outro vendedor não é sugerido)
+    orcamento: comEscopo({
       empresaId,
       clienteId,
       status: { not: "CANCELADO" as const },
       criadoEm: { gte: inicioDaJanela() },
       ...(excluirId ? { id: { not: excluirId } } : {}),
-    },
+    }, filtroOrcamentos(guard.session.user)),
   };
   const selecao = {
     orcamentoId: true,

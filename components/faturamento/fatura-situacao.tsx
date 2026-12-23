@@ -39,7 +39,8 @@ export function FaturaSituacao({ status, rotuloSituacao, total, aReceber, vencim
           <dd className="mt-1 text-sm tabular-nums" data-total-fatura>{formatarMoeda(total)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-ink-muted">A receber</dt>
+          {/* O líquido cobrado (total − retenções): na fatura paga ele já entrou, não está "a receber" */}
+          <dt className="text-xs text-ink-muted">{status === "PAGO" ? "Recebido" : "A receber"}</dt>
           <dd className="mt-1 text-sm font-semibold tabular-nums" data-a-receber-fatura>{formatarMoeda(aReceber)}</dd>
         </div>
         <div>
@@ -55,12 +56,13 @@ export function FaturaSituacao({ status, rotuloSituacao, total, aReceber, vencim
   );
 }
 
-/** Os passos em linha: feito (marcado, com a data) e o que falta (apagado) */
+/**
+ * Os passos: feito (marcado, com a data) e o que falta (apagado). No celular (390 px) os seis não cabem lado a lado:
+ * a linha fica em pé, uma etapa por linha, sem rolar; da largura sm para cima, dividem a linha.
+ */
 export function LinhaDoTempo({ passos }: { passos: PassoDoTempo[] }) {
-  // 390: seis etapas lado a lado não cabem (o rótulo e a data se sobrepunham); no celular a linha fica em pé,
-  // uma etapa por linha (bolinha, rótulo e data); do sm para cima, lado a lado como antes
   return (
-    <ol className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-0" data-linha-do-tempo>
+    <ol className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-0" aria-label="Andamento" data-linha-do-tempo>
       {passos.map((p, i) => (
         <li key={p.chave} className="flex items-center gap-2 sm:block sm:flex-1 sm:min-w-0" data-passo={p.chave} data-feito={p.feito ? "" : undefined}>
           <div className="flex items-center">

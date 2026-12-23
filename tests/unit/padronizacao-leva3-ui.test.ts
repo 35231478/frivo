@@ -239,7 +239,8 @@ describe("Formulários", () => {
     const src = fonte("components/config/telas/formularios.tsx");
     expect(src).not.toContain("<SelectCadastroRapido");
     expect(src).not.toContain('label="Tipo de OS vinculado"');
-    expect(src).toContain('hrefSecaoConfig("tipos-equipamento")');
+    // o vínculo por tipo de equipamento e de OS é feito na aba Vínculos do próprio formulário (passo 4)
+    expect(fonte("components/config/formularios/vinculos-historico.tsx")).toContain("/api/tipos-equipamento/");
     expect(src).toContain('<TelaCadastroApoio titulo="Formulários"');
     expect(src).not.toMatch(/<table\b/);
   });
@@ -495,7 +496,7 @@ describe("Banco Inter (gaveta de Integrações bancárias)", () => {
     await abrir(GERENCIA);
     expect($("[data-testar-inter]")).not.toBeNull();
     expect(txt($("[data-gerar-webhook]"))).toBe("Gerar novo");
-    expect(dica("Client ID")).toContain("crie uma aplicação com os escopos de Cobrança");
+    expect(dica("Client ID")).toContain("crie uma aplicação com Cobrança (boleto e Pix) e Webhook");
     expect($$("[data-gaveta-inter] ol")).toEqual([]);
     // nada mudou: Salvar travado
     expect($<HTMLButtonElement>("[data-salvar-inter]")!.disabled).toBe(true);

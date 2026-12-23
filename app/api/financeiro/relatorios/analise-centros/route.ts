@@ -6,6 +6,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { arquivoCentros, tabelaCentros } from "@/lib/financeiro/centros-analise";
 import { analiseCentrosDaEmpresa, lancamentosCentrosDaEmpresa } from "@/lib/financeiro/centros-analise-server";
 import { arquivoLancamentosCentros, tabelaLancamentosCentros } from "@/lib/financeiro/centros-lancamentos";
+import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 import { formatoTabelaDaUrl } from "@/lib/relatorios/tabela";
 import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
 
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
   const agora = new Date();
   if (sp.visao === "lancamentos") {
     const [l, emp] = await Promise.all([
-      lancamentosCentrosDaEmpresa(u.empresaId, sp, { exportar: true }, agora),
+      lancamentosCentrosDaEmpresa(u.empresaId, sp, { exportar: true, semFolha: semFolhaPara(u) }, agora),
       prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, logo: true } }),
     ]);
     const t = tabelaLancamentosCentros(l, { rotuloPeriodo: l.periodo.rotulo, arquivo: arquivoLancamentosCentros(l.periodo.dias, l.periodo.mes) });
