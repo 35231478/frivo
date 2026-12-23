@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
 import { ExcluirSemUso } from "@/components/cadastros/excluir-sem-uso";
 import { formatarCpfCnpj, formatarTelefone } from "@/lib/utils";
@@ -21,6 +22,18 @@ export function FornecedoresTela() {
       ajuda="Fornecedores das contas a pagar. Inativar um fornecedor o retira das contas novas; as existentes permanecem vinculadas. O CNPJ/CPF é único na empresa."
       celula={(col, f) => {
         if (col === "documento") return f.documento ? <span className="tabular-nums">{formatarCpfCnpj(f.documento)}</span> : "—";
+        // Frente F, item 5: ligado a um cliente (cadastro único), o nome leva à ficha dele com o perfil Fornecedor
+        if (col === "nome" && f.cliente) {
+          return (
+            <span className="flex items-center gap-2 min-w-0">
+              <span className="truncate font-medium text-ink">{f.nome}</span>
+              <Link href={`/clientes/${f.cliente.id}`} onClick={(e) => e.stopPropagation()} title={`Também cliente: ${f.cliente.nomeFantasia ?? f.cliente.nome}`}
+                className="shrink-0 text-[10px] font-bold bg-primary-50 text-primary-700 px-2 py-0.5 rounded-full hover:underline" data-tambem-cliente={f.cliente.id}>
+                Também cliente
+              </Link>
+            </span>
+          );
+        }
         if (col === "contato") {
           // O telefone com DDD formatado, como o CNPJ ao lado (o cadastro grava só os números)
           const partes = [f.telefone ? telefone(f.telefone) : null, f.email].filter(Boolean);

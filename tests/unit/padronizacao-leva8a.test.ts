@@ -181,7 +181,8 @@ describe("cadastro inline e editar no contexto", () => {
   it("fornecedor e centro de custo abrem o cadastro rápido e o lápis; a categoria é a de despesa, com cadastro rápido", () => {
     // Nova e Editar despesa são o formulário comum (P1 e P9): o fornecedor tem o lápis fora da conta travada
     const src = ler(COBRANCA_FORM);
-    const fornecedor = src.match(/<SeletorCadastro entidade="fornecedores"[\s\S]*?\/>/)?.[0] ?? "";
+    // Cadastro único, fase 2: o fornecedor é o campo único, com o mesmo lápis
+    const fornecedor = src.match(/<CampoCadastro papel="fornecedor"[\s\S]*?\/>/)?.[0] ?? "";
     expect(fornecedor).toContain("editavel={!edicao?.contraparteTravada}");
     expect(src.match(/<SeletorCadastro entidade="centros-custo"[^>]*>/)?.[0]).toContain(" editavel ");
     expect(src).not.toMatch(/<SeletorCadastro entidade="categorias-financeiras"/);
