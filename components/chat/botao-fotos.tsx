@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, Images, Loader2 } from "lucide-react";
+import { Camera, Images, Loader2, Paperclip } from "lucide-react";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 
 /** A câmera em sequência do app (a das fotos gerais), aberta pelo chat: cada foto tirada entra na fila na hora */
@@ -35,7 +35,9 @@ const BOTAO = "shrink-0 rounded-full w-11 h-11 inline-flex items-center justify-
  * só câmera, abre a câmera direto; sem câmera do app (escritório), a galeria com várias. `vagas`: quantas ainda cabem.
  * P-20 (app): com `galeriaNaCamera` e a câmera ao vivo, abre a câmera direto e a galeria fica dentro dela.
  */
-export function BotaoFotosChat({ origem, vagas, preparando, desabilitado, onArquivos, onFotoDaCamera, onAviso }: {
+export function BotaoFotosChat({ origem, vagas, preparando, desabilitado, onArquivos, onFotoDaCamera, onAviso, rotulo }: {
+  /** Escritório, na aba Comentários da OS: o botão com o texto ("Adicionar anexo"), como no Field */
+  rotulo?: string;
   origem?: OrigemFotosChat;
   vagas: number;
   preparando: boolean;
@@ -72,7 +74,12 @@ export function BotaoFotosChat({ origem, vagas, preparando, desabilitado, onArqu
   const icone = preparando ? <Loader2 className="w-5 h-5 animate-spin" /> : <Camera className="w-5 h-5" />;
   return (
     <>
-      {!origem ? (
+      {!origem && rotulo ? (
+        <button type="button" onClick={abrirGaleria} disabled={bloqueado} data-anexar-foto
+          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-surface-border bg-white px-3 text-sm font-medium text-ink hover:bg-surface-page disabled:opacity-40">
+          {preparando ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <Paperclip className="w-4 h-4 text-ink-muted" aria-hidden />} {rotulo}
+        </button>
+      ) : !origem ? (
         <button type="button" onClick={abrirGaleria} disabled={bloqueado} aria-label="Enviar fotos" title="Fotos" className={BOTAO} data-anexar-foto>{icone}</button>
       ) : origem.galeria && !bloqueado && !(origem.galeriaNaCamera && origem.camera) ? (
         <MenuAcoes rotulo="Enviar fotos" largura="min-w-48" gatilho={icone} classeGatilho={BOTAO} dadosGatilho={{ "data-anexar-foto": "" }}>

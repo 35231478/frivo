@@ -22,14 +22,15 @@ export async function GET(req: NextRequest) {
   if (bloqueio) return bloqueio;
   const linhas = await atividadesParaPlanilha(session.user!.empresaId, Object.fromEntries(req.nextUrl.searchParams), new Date(), session.user);
 
-  const cabecalho = ["Identificador", "Data do agendamento", "Cliente", "Localização", "Endereço", "Atividade", "Tipo de OS", "Situação", "Colaborador", "Arquivada"];
+  const cabecalho = ["Identificador", "Data do agendamento", "Cliente", "Localização", "Endereço", "Atividade", "Descrição da OS", "Tipo de OS", "Situação", "Colaborador", "Arquivada"];
   const corpo = linhas.map((a) => [
     a.identificador,
-    textoAgendamento(a.agendada, a.semHorario, formatarData),
+    textoAgendamento(a.agendada, a.semHorario, formatarData, a.duracaoMin),
     a.cliente,
     a.localizacao ?? "—",
     a.endereco ?? "—",
     a.titulo,
+    a.descricao ?? "—",
     a.tipo ?? "—",
     ROTULO_SITUACAO_ATIVIDADE[a.situacao as SituacaoAtividadeLista] ?? a.situacao,
     a.colaborador ?? "—",
