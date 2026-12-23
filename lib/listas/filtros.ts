@@ -85,7 +85,7 @@ export const whereSemAgendamento = () => ({
  * A busca, o número, a data de abertura da gaveta e as filas de trabalho (a conferir, a faturar, sem técnico, atrasadas…)
  * olham TODAS as OS: o recorte de 3 meses esconderia justo a antiga que falta resolver ou que a pessoa procura.
  */
-const SEM_RECORTE_OS = ["busca", "numero", "criadoDe", "criadoAte", "agenda", "pedido", "material", "conferencia", "faturar", "orcamento", "tecnico", "prazo", "atendimento"];
+const SEM_RECORTE_OS = ["busca", "numero", "criadoDe", "criadoAte", "chamadoDe", "chamadoAte", "prazoDe", "prazoAte", "agenda", "pedido", "material", "conferencia", "faturar", "orcamento", "tecnico", "prazo", "atendimento"];
 
 /** Sem período no endereço, a lista de OS abre como a do Field: as criadas nos últimos 3 meses (linha 20, decisão do Edione) */
 export function periodoOrdens(sp: SP, agora = new Date()) {
@@ -128,8 +128,26 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   if (sp.localizacao) unidade.nome = { contains: sp.localizacao, mode: "insensitive" };
   const cep = (sp.cep ?? "").replace(/\D/g, "");
   if (cep) unidade.OR = [{ cep: { contains: cep } }, { cep: { contains: cep.length > 5 ? `${cep.slice(0, 5)}-${cep.slice(5)}` : cep } }];
+  if (sp.bairro) unidade.bairro = { contains: sp.bairro, mode: "insensitive" };
+  if (sp.cidade) unidade.cidade = { contains: sp.cidade, mode: "insensitive" };
   if (Object.keys(unidade).length) where.unidade = unidade;
+  if (sp.criadorId) where.criadoPorId = { in: sp.criadorId.split(",").filter(Boolean) };
+  const chamado = periodoInstanteBR(sp.chamadoDe, sp.chamadoAte);
+  if (chamado) where.chamadoAbertoEm = chamado;
   const e: any[] = [];
+  // Quem executa: o responsável ou um dos outros técnicos de qualquer visita da OS (não o responsável do escritório)
+  const colaboradores = (sp.colaboradorId ?? "").split(",").filter(Boolean);
+  if (colaboradores.length) {
+    e.push({ atividades: { some: { OR: [{ tecnicoId: { in: colaboradores } }, { tecnicosEquipe: { some: { tecnicoId: { in: colaboradores } } } }] } } });
+  }
+  // O prazo que vale: o próprio (dia civil) ou, sem ele, o dia previsto (a mesma regra da coluna Prazo)
+  if (sp.prazoDe || sp.prazoAte) {
+    const p = lerPeriodo({ de: sp.prazoDe, ate: sp.prazoAte }, agora, { permitirTodos: true, padrao: "todos" });
+    if (p.dias) {
+      const dia = { ...(p.dias.de && { gte: new Date(`${p.dias.de}T00:00:00.000Z`) }), ...(p.dias.ate && { lte: new Date(`${p.dias.ate}T00:00:00.000Z`) }) };
+      e.push({ OR: [{ prazoExecucao: dia }, ...(faixasDiaOuInstante(p) ?? []).map((f) => ({ prazoExecucao: null, previsaoConclusao: f }))] });
+    }
+  }
   const semAgenda = sp.agenda === FILTRO_SEM_AGENDAMENTO;
   // "Sem agendamento" (filtro rápido): as OS sem data nenhuma — não cabem em período, então ele não se aplica
   if (semAgenda) e.push(whereSemAgendamento());

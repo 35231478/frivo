@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Filter, GanttChartSquare, Minus, Plus, RefreshCw, TriangleAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight, Filter, GanttChartSquare, Minus, Plus, RefreshCw, Route, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -11,6 +11,7 @@ import { Dica } from "@/components/ui/dica";
 import { InputData } from "@/components/ui/input-data";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { toast } from "@/components/ui/avisos";
+import { OtimizadorRotas } from "@/components/atividades/otimizador-rotas";
 import { instanteBR } from "@/lib/fuso";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 import { ROTULO_SITUACAO, SITUACOES, estiloSituacao, type Situacao } from "@/lib/operacao/situacao";
@@ -72,6 +73,7 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
   const [periodico, setPeriodico] = useState(false);
   const [filtros, setFiltros] = useState<Filtros>(SEM_FILTRO);
   const [verFiltros, setVerFiltros] = useState(false);
+  const [otimizador, setOtimizador] = useState(false);
   const [arrasto, setArrasto] = useState<Arrasto | null>(null);
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -234,12 +236,15 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
           <Link href={`?dia=${hoje}`} className="inline-flex items-center px-3 py-1 rounded-lg border border-primary-500 text-primary-600 text-xs font-semibold hover:bg-primary-50" data-hoje>Hoje</Link>
           <span className="hidden lg:inline text-sm text-ink-muted" data-dia-semana>{diaDaSemana(dia)}</span>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <div className="flex items-center rounded-lg border border-surface-border" role="group" aria-label="Zoom">
             <button type="button" className="p-1.5 hover:bg-surface-alt disabled:opacity-40" onClick={() => trocarZoom(-1)} disabled={zoom === 0} aria-label="Diminuir zoom" data-zoom-menos><Minus className="w-4 h-4" aria-hidden /></button>
             <span className="px-2 text-xs tabular-nums text-ink-muted" data-zoom>{zoom + 1}</span>
             <button type="button" className="p-1.5 hover:bg-surface-alt disabled:opacity-40" onClick={() => trocarZoom(1)} disabled={zoom === NIVEIS_ZOOM.length - 1} aria-label="Aumentar zoom" data-zoom-mais><Plus className="w-4 h-4" aria-hidden /></button>
           </div>
+          <Button variant="outline" size="sm" onClick={() => setOtimizador(true)} aria-label="Otimizador de rotas" title="Otimizador de rotas" data-otimizador>
+            <Route className="w-4 h-4" aria-hidden /> <span className="hidden xl:inline">Otimizador</span>
+          </Button>
           <Button variant="outline" size="sm" onClick={() => setVerFiltros((v) => !v)} aria-expanded={verFiltros} data-abrir-filtros>
             <Filter className="w-4 h-4" /> Filtros{filtrosAtivos ? ` (${filtrosAtivos})` : ""}
           </Button>
@@ -253,6 +258,8 @@ export function LinhaDoTempo({ dia, hoje, agoraIso, atividades, tecnicos, equipe
           )}
         </div>
       </div>
+
+      <OtimizadorRotas colaboradores={tecnicos.map((t) => ({ value: t.id, label: t.nome }))} aberto={otimizador} onFechar={() => setOtimizador(false)} diaInicial={dia} />
 
       {/* Opções e filtros */}
       <div className="px-3 sm:px-4 py-2 border-b border-surface-border flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">

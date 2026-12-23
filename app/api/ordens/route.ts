@@ -15,7 +15,8 @@ import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { equipamentosDoCliente } from "@/lib/execucao/vinculos";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
-import { criarPrimeiraAtividade, prepararExecucao, proximoNumeroOs } from "@/lib/os/abertura";
+import { criarPrimeiraAtividade, prepararExecucao, proximoNumeroOs, type ExecucaoPreparada } from "@/lib/os/abertura";
+import { MAX_ATIVIDADES_ABERTURA } from "@/lib/os/nova-os";
 import { lerPrazoDigitado, prazoAoCriar } from "@/lib/os/prazo-execucao";
 import { fixarLimitesDaOs } from "@/lib/atendimento/prazo-server";
 
@@ -49,6 +50,9 @@ const osCreateSchema = z.object({
   emGarantia: z.boolean().optional(),
   /** Garantia por cortesia (fora do prazo): o motivo; pede a permissão "Dar garantia fora do prazo" */
   garantiaCortesiaMotivo: z.string().max(2000).optional(),
+  /** Nova OS (como no Field): os marcadores da empresa e as outras atividades, gravados junto com a OS */
+  marcadorIds: z.array(z.string().min(1)).max(50).optional(),
+  outrasAtividades: z.array(z.unknown()).max(MAX_ATIVIDADES_ABERTURA - 1, `A OS abre com até ${MAX_ATIVIDADES_ABERTURA} atividades.`).optional(),
 });
 
 /** Teto da lista do GET e o cabeçalho que avisa o corte (lido pela aba Atendimento da ficha do cliente) */
@@ -124,6 +128,16 @@ export async function POST(req: NextRequest) {
   // Quem executa é obrigatório ao abrir a OS: equipe OU colaboradores (+ veículo puxado/escolhido)
   const prep = await prepararExecucao(empresaId, body?.execucao);
   if ("erro" in prep) return erroNoCampo("execucao", prep.erro);
+  // As outras atividades: a mesma conferência da primeira (quem executa, competência, data e veículo), da mesma empresa
+  const outras: ExecucaoPreparada[] = [];
+  for (const [i, corpo] of (parsed.data.outrasAtividades ?? []).entries()) {
+    const p = await prepararExecucao(empresaId, corpo);
+    if ("erro" in p) return NextResponse.json({ erro: `Atividade ${i + 2}: ${p.erro}` }, { status: 400 });
+    outras.push(p.execucao);
+  }
+  const marcadorIds = [...new Set(parsed.data.marcadorIds ?? [])];
+  if (marcadorIds.length && (await prisma.osMarcador.count({ where: { empresaId, id: { in: marcadorIds }, ativo: true } })) !== marcadorIds.length)
+    return NextResponse.json({ erro: "Marcador inválido." }, { status: 400 });
   // Cadastro único, fase 2: quem ainda não é Cliente é conferido aqui (permissão no servidor, sem gravar); a etiqueta
   // Cliente só é marcada logo antes de criar a OS. As conferências seguem com o cliente que já existe
   const escolha = await prepararEscolha(session.user!, "cliente", parsed.data.clienteId, "clienteId");
@@ -206,6 +220,8 @@ export async function POST(req: NextRequest) {
    // Chamado de cliente em contrato: fixa os limites do prazo de atendimento (comparecer e resolver)
    if (chamadoAbertoEm) await fixarLimitesDaOs(tx, criada.id);
    const atividadeId = await criarPrimeiraAtividade(tx, empresaId, criada.id, prep.execucao);
+   for (const o of outras) await criarPrimeiraAtividade(tx, empresaId, criada.id, o);
+   if (marcadorIds.length) await tx.osMarcadorVinculo.createMany({ data: marcadorIds.map((marcadorId) => ({ ordemServicoId: criada.id, marcadorId, empresaId })) });
    if (equipamentoIds.length) await tx.atividadeEquipamento.createMany({ data: equipamentoIds.map((equipamentoId) => ({ atividadeId, equipamentoId })) });
    await tx.osHistorico.create({
     data: { ordemServicoId: criada.id, usuarioId, acao: "OS criada", detalhes: `Ordem de serviço ${numero} criada.` },

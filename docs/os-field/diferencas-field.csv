@@ -120,3 +120,32 @@
 119,Relatório da OS para o cliente,Informações de atendimento,"O cliente vê Data, Início, Fim e Duração de cada visita","Os quadros existem, mas vêm desligados para o cliente em Configurações do relatório",incomoda,em PR #1514
 120,Telas carregando,Todas,A conferir (falta print),"Só OS, Veículos, Pendências e Mapa mostram o esqueleto da tela; Atividades, Orçamentos, Equipamentos, Colaboradores e Clientes ficam parados na tela anterior",incomoda,"volta seguinte: com o esqueleto, parte dos cliques de ordenar se perdia"
 121,Telas com erro,Registro que não existe,A conferir (falta print),"""Página não encontrada""; o caminho no alto mostra o código do endereço como nome",detalhe,em PR #1514
+122,Nova OS,Anexos,"A gaveta tem a aba Anexos, com a contagem","Só depois de criar, na aba Anexos da OS",muda o trabalho,em PR #1526
+123,Nova OS,Primeira atividade,Já nasce uma atividade Agendada para hoje,O dia nascia vazio; sem ele a OS não ia para o app,muda o trabalho,em PR #1526
+124,Nova OS,Outras atividades,Até 20 atividades na mesma abertura (1/20),"Só uma; as outras, depois de criar",muda o trabalho,em PR #1526
+125,Nova OS,Detalhes da atividade,"Classificação, duração estimada e observação já na abertura","Só depois, em Editar atividade",incomoda,em PR #1526
+126,Nova OS,Etiquetas,Escolhe as etiquetas ao criar,"Só depois, na OS aberta",incomoda,em PR #1526
+127,Nova OS,Colunas,Dados da OS à esquerda e Atividades à direita,"Tudo numa coluna só, com rolagem longa",incomoda,em PR #1526
+128,Nova OS,Descrição,Mostra o contador de caracteres,Sem contador,detalhe,em PR #1526
+129,Nova OS,Tipo de OS,Obrigatório,Opcional,incomoda,levar ao Edione: exigir muda o trabalho de quem abre sem tipo
+130,Nova OS,Hora da atividade,A hora pode ficar vazia,Toda visita tem hora; vem a padrão da empresa,detalhe,"fica: decisão de 17/12, não há OS sem horário"
+131,"Ordens de serviço, filtros",Colaborador da atividade,Filtra por quem executa qualquer visita,Só por responsável do escritório ou sem técnico,muda o trabalho,em PR #1526
+132,"Ordens de serviço, filtros",Bairro e cidade,Dois filtros próprios,"Não tinha; só UF, CEP e localização",incomoda,em PR #1526
+133,"Ordens de serviço, filtros",Prazo,"Filtra pela data do prazo, de e até",Só a situação do prazo,incomoda,em PR #1526
+134,"Ordens de serviço, filtros",Criador e abertura da solicitação,Filtra por quem criou e pela data da solicitação,Não tinha,incomoda,em PR #1526
+135,"Ordens de serviço, filtros",Situação do prazo,Várias situações de uma vez,Uma por vez,incomoda,em PR #1526
+136,"Ordens de serviço, filtros",Ordem dos filtros,"Identificador, descrição, tipo, etiqueta, datas, estado, cliente",Outra ordem,detalhe,em PR #1526
+137,"Ordens de serviço, filtros",Etiqueta do cliente,Filtra pela etiqueta do cliente,O cliente não tem etiqueta,detalhe,levar ao Edione: depende de criar etiqueta no cliente
+138,"Ordens de serviço, colunas",Última atividade e tempos,"Situação da última atividade, tempo total e tempo pausado",Não tinha,incomoda,em PR #1526
+139,"Ordens de serviço, colunas",Totais,"Total de produtos, de serviços e geral",Só dentro da OS,incomoda,em PR #1526
+140,Filtros das listas,Filtros salvos,Aba Salvos ao lado de Todos: guarda a combinação com um nome,Só a estrela de favorito,incomoda,em PR #1526
+141,Atividades do dia,Andar pelos dias,Data no centro com dia anterior e próximo,Só Ver hoje; outro dia pedia a gaveta,muda o trabalho,em PR #1526
+142,Atividades do dia,Ordem,Da primeira visita para a última,Da última para a primeira,incomoda,em PR #1526
+143,Atividades do dia,Hora e descrição,Mostra a hora de início e de fim e a descrição,Só a hora de início,incomoda,em PR #1526
+144,"Atividades, filtros","Identificador, descrição e tipo de OS",Três filtros próprios,Só a busca geral,incomoda,em PR #1526
+145,Linha do tempo,Otimizador de rotas,"Botão no alto, já no dia da tela",Só na lista de Atividades,incomoda,em PR #1526
+146,Linha do tempo,Atividade sem hora marcada,Escolhe se o arrasto aplica a hora,O arrasto sempre marca a hora,detalhe,"fica: decisão de 17/12, não há OS sem horário"
+147,Linha do tempo,Colaborador conectado,Bolinha ao lado da foto de quem está com o app aberto,A última posição fica no Mapa,detalhe,volta seguinte
+148,Mapa,Otimizador de rotas,"Botão no alto, já no dia da tela",Só na lista de Atividades,incomoda,em PR #1526
+149,Mapa,Endereço da empresa,"Pino da empresa, com a legenda",Só técnicos e clientes,incomoda,em PR #1526
+150,Mapa,Camadas,Troca o fundo do mapa (ruas ou satélite),Só ruas,detalhe,volta seguinte: escolher de onde vem a imagem de satélite
