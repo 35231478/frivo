@@ -246,12 +246,16 @@ describe("respostas do PlugNotas", () => {
 
   const nota = { id: "pn1", idIntegracao: "n1", situacao: "CONCLUIDO", numero: "77", numeroNfse: "1001", codigoVerificacao: "AB-12", mensagem: "Nota autorizada", pdf: "https://api/pdf/pn1", xml: "https://api/xml/pn1", emissao: "29/10/2026" };
   it("consulta: lista, { data: [...] }, { data: {...} } ou objeto; o número é o da NFS-e (não o do RPS)", () => {
-    const esperado = { id: "pn1", situacao: "CONCLUIDO", status: "CONCLUIDO", numero: "1001", codigoVerificacao: "AB-12", mensagem: "Nota autorizada", pdf: "https://api/pdf/pn1", xml: "https://api/xml/pn1", autorizadaEm: new Date("2026-10-29T03:00:00Z") };
+    const esperado = { id: "pn1", situacao: "CONCLUIDO", status: "CONCLUIDO", numero: "1001", rpsNumero: "77", rpsSerie: null, codigoVerificacao: "AB-12", mensagem: "Nota autorizada", pdf: "https://api/pdf/pn1", xml: "https://api/xml/pn1", autorizadaEm: new Date("2026-10-29T03:00:00Z") };
     expect(lerConsulta([nota])).toEqual(esperado);
     expect(lerConsulta({ data: [nota] })).toEqual(esperado);
     expect(lerConsulta({ data: nota })).toEqual(esperado);
     expect(lerConsulta(nota)).toEqual(esperado);
     expect(lerConsulta({ ...nota, numeroNfse: undefined })!.numero).toBeNull();
+    // RPS: `numero` e `serie` do resumo, ou o grupo `rps` da consulta completa; no padrão INFISC, `numero` é o da nota
+    expect(lerConsulta({ ...nota, numero: 12571, serie: "7" })).toMatchObject({ numero: "1001", rpsNumero: "12571", rpsSerie: "7" });
+    expect(lerConsulta({ ...nota, numero: undefined, rps: { numero: 5, serie: "1" } })).toMatchObject({ rpsNumero: "5", rpsSerie: "1" });
+    expect(lerConsulta({ ...nota, padrao: "INFISC", numero: "1001", serie: "S" })).toMatchObject({ numero: "1001", rpsNumero: null, rpsSerie: null });
     expect(lerConsulta({ ...nota, numeroNfse: undefined, numeroNFSe: 55 })!.numero).toBe("55");
     expect(lerConsulta({ ...nota, numeroNfse: undefined, nfse: { numero: "66", codigoVerificacao: "ZZ" }, codigoVerificacao: undefined })).toMatchObject({ numero: "66", codigoVerificacao: "ZZ" });
   });

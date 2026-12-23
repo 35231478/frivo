@@ -122,9 +122,52 @@ function ItensAcoes({ acoes, fechar }: { acoes: AcaoLista[]; fechar: () => void 
 
 const BOTAO_SECUNDARIO = "inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-semibold border bg-white border-surface-border text-ink hover:bg-surface-alt";
 
-/** O botão Mais ações (Importar planilha, Exportar para o Excel, QR Codes…). Sem ação, não aparece. */
-export function MaisAcoes({ acoes }: { acoes: AcaoLista[] }) {
-  if (!acoes.length) return null;
+/** Um botão do topo da lista; com `opcoes`, abre um menu ("Importar ▾") */
+export interface BotaoDoTopo extends AcaoLista { opcoes?: AcaoLista[] }
+
+/** As ações dos botões do topo em lista plana: no celular, onde os botões não cabem, elas vão para o Mais ações */
+export const acoesDosBotoes = (botoes: BotaoDoTopo[]): AcaoLista[] => botoes.flatMap((b) => b.opcoes ?? [b]);
+
+/**
+ * Os botões do topo como no Conta Azul (Importar, Imprimir, Exportar): à vista no computador, na linha do título. No
+ * celular somem e as mesmas ações entram no Mais ações (`soCelular`).
+ */
+export function BotoesTopo({ botoes }: { botoes: BotaoDoTopo[] }) {
+  if (!botoes.length) return null;
+  return (
+    <div className="hidden md:flex items-center gap-2 print:hidden" data-botoes-topo>
+      {botoes.map(({ icone: Icone, ...b }) => {
+        const conteudo = <><Icone className="w-4 h-4" aria-hidden /> {b.rotulo}</>;
+        if (b.opcoes) {
+          return b.opcoes.length ? (
+            <MenuAcoes key={b.id} rotulo={b.rotulo} largura="min-w-56" classeGatilho={BOTAO_SECUNDARIO} dadosGatilho={{ "data-botao-topo": b.id }}
+              gatilho={<>{conteudo}<ChevronDown className="w-3.5 h-3.5" aria-hidden /></>}>
+              {(fechar) => <ItensAcoes acoes={b.opcoes!} fechar={fechar} />}
+            </MenuAcoes>
+          ) : null;
+        }
+        return b.href
+          ? <a key={b.id} href={b.href} download={b.download || undefined} className={BOTAO_SECUNDARIO} data-botao-topo={b.id} {...b.dados}>{conteudo}</a>
+          : <button key={b.id} type="button" onClick={b.onClick} disabled={!!b.desabilitado} title={b.desabilitado ?? undefined} className={cn(BOTAO_SECUNDARIO, "disabled:opacity-60")} data-botao-topo={b.id} {...b.dados}>{conteudo}</button>;
+      })}
+    </div>
+  );
+}
+
+/**
+ * O botão Mais ações (Importar planilha, Exportar para o Excel, QR Codes…). Sem ação, não aparece. `soCelular`: as ações
+ * que no computador já são botões do topo (BotoesTopo).
+ */
+export function MaisAcoes({ acoes, soCelular = [] }: { acoes: AcaoLista[]; soCelular?: AcaoLista[] }) {
+  if (!acoes.length && !soCelular.length) return null;
+  if (soCelular.length) {
+    return (
+      <>
+        <div className="md:hidden"><MaisAcoes acoes={[...soCelular, ...acoes]} /></div>
+        {acoes.length > 0 && <div className="hidden md:block"><MaisAcoes acoes={acoes} /></div>}
+      </>
+    );
+  }
   return (
     <MenuAcoes
       rotulo="Mais ações" largura="min-w-56"

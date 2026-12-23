@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  acoesDaNota, AMBIENTES_FILTRO, dataDaNota, GRUPOS_SITUACAO, hrefOrigem, lerFiltros, lerPeriodo, mesAtual, mesVizinho,
+  acoesDaNota, AMBIENTES_FILTRO, faturasParaEmitir, whereAbertas, dataDaNota, GRUPOS_SITUACAO, hrefOrigem, lerFiltros, lerPeriodo, mesAtual, mesVizinho,
   motivoSemArquivo, rotuloMes, TOM_STATUS_NOTA, whereBusca, whereNotas, wherePeriodo,
 } from "@/lib/nfse/central";
 
@@ -111,6 +111,16 @@ describe("where", () => {
     expect(whereNotas("e1", lerFiltros({ situacao: "canceladas" }, agora)).AND.slice(1)).toEqual([{}, { status: { in: ["CANCELADO"] } }, {}, {}]);
     expect(whereNotas("e1", lerFiltros({ cancelados: "1" }, agora)).AND.slice(1)).toEqual([{}, {}, {}, {}]);
   });
+
+  it("faturas em aberto: só na lista padrão ou na situação delas; ambiente, nº da NFS-e e RPS tiram", () => {
+    const abertas = (sp: Record<string, string>) => whereAbertas("e1", lerFiltros(sp, agora));
+    expect(abertas({})).toMatchObject({ empresaId: "e1", status: "PC_RECEBIDO" });
+    expect(abertas({ situacao: "aberto", ambiente: "PRODUCAO" })).not.toBeNull(); // a nota ainda não existe: o ambiente não vale
+    for (const sp of [{ situacao: "falha" }, { ambiente: "PRODUCAO" }, { numero: "10" }, { rps: "7" }]) expect(abertas(sp as Record<string, string>)).toBeNull();
+    expect(abertas({ negociacao: "contrato" })!.AND).toContainEqual({ contratoId: { not: null } });
+    expect(abertas({ negociacao: "avulsa" })!.AND).toContainEqual({ contratoId: null });
+    expect(lerFiltros({ situacao: "inventada", negociacao: "outra" }, agora)).toMatchObject({ situacao: null, negociacao: null });
+  });
 });
 
 describe("ações por nota", () => {
@@ -118,7 +128,7 @@ describe("ações por nota", () => {
 
   it("autorizada: PDF/XML (se o PlugNotas disponibilizou), cancelar 'em breve'; sem reconsultar nem reemitir", () => {
     expect(acoesDaNota({ ...base, status: "CONCLUIDO" })).toEqual({
-      origem: "/financeiro/faturas/m1", pdf: true, xml: true, reconsultar: false, cancelar: "em-breve", reemitir: null, excluir: false,
+      origem: "/financeiro/faturas/m1", contrato: null, pdf: true, xml: true, reconsultar: false, cancelar: "em-breve", reemitir: null, excluir: false, emitir: null, descartarRascunho: false,
     });
     expect(acoesDaNota({ ...base, status: "CONCLUIDO", temPdf: false, temXml: false })).toMatchObject({ pdf: false, xml: false });
   });
@@ -136,8 +146,18 @@ describe("ações por nota", () => {
     expect(acoesDaNota({ ...base, medicaoId: null, status: "REJEITADO" }).reemitir).toBeNull();
   });
 
-  it("cancelada: nada além de ver e abrir a origem", () => {
-    expect(acoesDaNota({ ...base, status: "CANCELADO" })).toEqual({ origem: "/financeiro/faturas/m1", pdf: false, xml: false, reconsultar: false, cancelar: null, reemitir: null, excluir: false });
+  it("cancelada: o PDF e o XML continuam para baixar; de resto, só ver e abrir a origem", () => {
+    expect(acoesDaNota({ ...base, status: "CANCELADO" })).toEqual({ origem: "/financeiro/faturas/m1", contrato: null, pdf: true, xml: true, reconsultar: false, cancelar: null, reemitir: null, excluir: false, emitir: null, descartarRascunho: false });
+  });
+
+  it("em aberto: emitir pela fatura; com rascunho, descartar; a seleção emite as em aberto e as com falha, uma vez por fatura", () => {
+    const aberta = { ...base, status: "EM_ABERTO", temPdf: false, temXml: false };
+    expect(acoesDaNota(aberta)).toMatchObject({ emitir: "/financeiro/faturas/m1?nfse=emitir#nfse", descartarRascunho: false, excluir: false, reemitir: null, pdf: false });
+    expect(acoesDaNota({ ...aberta, temRascunho: true }).descartarRascunho).toBe(true);
+    expect(faturasParaEmitir([
+      { status: "EM_ABERTO", medicaoId: "m1" }, { status: "REJEITADO", medicaoId: "m1" }, { status: "INTERROMPIDO", medicaoId: "m2" },
+      { status: "CONCLUIDO", medicaoId: "m3" }, { status: "CANCELADO", medicaoId: "m4" }, { status: "REJEITADO", medicaoId: null },
+    ])).toEqual(["m1", "m2"]);
   });
 
   it("origem: a OS quando a nota partiu dela; senão a medição; sem nada, null", () => {
@@ -151,6 +171,6 @@ describe("ações por nota", () => {
     expect(motivoSemArquivo("PROCESSANDO", "pdf")).toBe("Disponível após a autorização da nota.");
     expect(motivoSemArquivo("CONCLUIDO", "pdf")).toBe("O PlugNotas ainda não disponibilizou o PDF desta nota.");
     expect(motivoSemArquivo("CONCLUIDO", "xml")).toBe("O PlugNotas ainda não disponibilizou o XML desta nota.");
-    expect(TOM_STATUS_NOTA).toEqual({ ENVIANDO: "atencao", PROCESSANDO: "atencao", CONCLUIDO: "ok", REJEITADO: "atrasado", INTERROMPIDO: "atrasado", CANCELADO: "previsto" });
+    expect(TOM_STATUS_NOTA).toEqual({ EM_ABERTO: "previsto", ENVIANDO: "atencao", PROCESSANDO: "atencao", CONCLUIDO: "ok", REJEITADO: "atrasado", INTERROMPIDO: "atrasado", CANCELADO: "previsto" });
   });
 });

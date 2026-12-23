@@ -8695,6 +8695,10 @@ model NotaFiscal {
   plugnotasId       String?   @unique @map("plugnotas_id")
   protocolo         String?
   numero            String?
+  /// O recibo provisório (RPS) que virou a nota, como o PlugNotas informa na consulta. Vazio nas notas de antes.
+  /// SQL: prisma/sql/2027-07-06_nfse_rps.sql
+  rpsNumero         String?   @map("rps_numero")
+  rpsSerie          String?   @map("rps_serie")
   codigoVerificacao String?   @map("codigo_verificacao")
   autorizadaEm      DateTime? @map("autorizada_em")
   /// Endereços do PDF/XML no PlugNotas (exigem o token: a tela baixa pelo nosso servidor)
