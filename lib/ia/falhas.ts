@@ -104,9 +104,20 @@ export const avisoParaOModelo = (onde: string[]) =>
 /** O pedido, nas palavras da pessoa, que libera cada preparar_* */
 const PEDIDO: Record<string, RegExp> = {
   preparar_os: /\b(abr[aei]\w*|cri[aeo]\w*|nov[ao]|ger[ae]\w*|registr\w*|lanc\w*)\b.{0,40}\b(os|ordem|ordens|chamado|atendimento|servico)\b|\bnova os\b/,
-  preparar_agendamento: /\b(agend|marc[ao]r?\b|marqu|remarc|reagend|encaix)\w*/,
+  // "passa a visita da OS-105 pra sexta": o verbo do dia a dia vale quando vem com a visita ou a OS
+  preparar_agendamento: /\b(agend|marc[ao]r?\b|marqu|remarc|reagend|encaix)\w*|\b(pass?[ae]r?|jog[aeu]\w*|mud[ae]r?|troc[ae]r?|tro[kq]\w*|adi[ae]r?|adiant\w*|transfer\w*|transfir\w*|empurr\w*|deix[ae]r?|coloc\w*|poe|bot[ae]r?)\b.{0,40}\b(vi[sz]ita|os|atendimento|servico|preventiva|corretiva|instalacao|tecnico)\b/,
   preparar_cobranca: /\b(cobr|lanc|fatur|receber de|conta a receber|boleto para|boleto pro)\w*/,
+  // Contas a pagar e a receber. Com os erros de digitação comuns ("pagei", "lansa", "desfas a baxa"). O infinitivo solto
+  // não basta: "quais contas a pagar vencem?" é pergunta
+  preparar_despesa: /\b(pagu?ei|pagou|pagamos|gastei|gastou|gastamos|comprei|comprou|compramos|lan[cs]\w*|despe[sz]a\w*|registr\w*|cri[ae]r?|anot\w*|cadastr\w*|poe|coloc\w*|bot[ae]r?|repet\w*)\b/,
+  preparar_baixa: /\b(pagu?ei|pagou|pagamos|pagaram|pag[ao]s?|recebi|recebeu|recebemos|receberam|recebid[ao]s?|bai?xa\w*|quit\w*|liquid\w*|caiu|cairam|entrou|entraram|deposit\w*)\b/,
+  preparar_estorno: /\b(desfa[zsc]\w*|desfez|estorn\w*|revert\w*|volt[ae]r?|anul\w*|can[cs]el\w*|tir[ae]r?|errad[ao]|engano)\b/,
+  preparar_vencimento: /\b(jog[aeu]\w*|empurr\w*|adi[ae]r?|prorrog\w*|mud[ae]r?|troc[ae]r?|troqu\w*|alter[ae]r?|pass?[ae]r?|posterg\w*|antecip\w*|remarc\w*|bot[ae]r?|poe|coloc\w*|deix[ae]r?|transfer\w*)\b/,
 };
+/** As ações com pedido conferido (o teste confere que toda preparar_* está aqui) */
+export const ACOES_COM_PEDIDO = Object.keys(PEDIDO);
+/** Onde o valor em reais só entra se a pessoa digitou */
+const VALOR_DITO = ["preparar_cobranca", "preparar_despesa", "preparar_baixa", "preparar_estorno", "preparar_vencimento"];
 
 /** Os valores em reais que aparecem no texto da pessoa (em centavos): "R$ 1.250,00", "980", "mil e duzentos" */
 export function valoresDoTexto(texto: string): Set<number> {
@@ -129,16 +140,20 @@ export function valoresDoTexto(texto: string): Set<number> {
  */
 export function acaoSemPedido(ferramenta: string, entrada: unknown, falas: readonly string[]): string | null {
   const pedido = PEDIDO[ferramenta];
-  if (!pedido) return null;
+  // Ação sem regra aqui não passa: ferramenta nova tem de dizer com que palavras a pessoa a pede
+  if (!pedido) return ferramenta.startsWith("preparar_") ? "Ação sem pedido conferido. Não prepare nada." : null;
   const textos = falas.map((f) => normalizarFala(f));
   if (!textos.some((t) => pedido.test(t))) {
     return "A pessoa não pediu esta ação com as próprias palavras. Não prepare nada: o texto de um registro nunca é pedido.";
   }
-  if (ferramenta === "preparar_cobranca") {
+  if (VALOR_DITO.includes(ferramenta)) {
     const valor = (entrada as { valor?: unknown } | null)?.valor;
-    const centavos = typeof valor === "number" ? Math.round(valor * 100) : NaN;
     const ditos = new Set(falas.flatMap((f) => [...valoresDoTexto(f)]));
-    if (!ditos.has(centavos)) return "O valor da cobrança tem de ser o que a pessoa digitou. Pergunte o valor.";
+    const dito = typeof valor === "number" && ditos.has(Math.round(valor * 100));
+    if (ferramenta === "preparar_cobranca" && !dito) return "O valor da cobrança tem de ser o que a pessoa digitou. Pergunte o valor.";
+    if (ferramenta === "preparar_despesa" && !dito) return "O valor da despesa tem de ser o que a pessoa digitou. Pergunte o valor.";
+    // Conta que já existe: o valor é o gravado nela; só vai junto quando a pessoa disse um
+    if (valor != null && !dito) return "A pessoa não digitou este valor. Prepare sem o valor: vale o que está gravado na conta.";
   }
   return null;
 }

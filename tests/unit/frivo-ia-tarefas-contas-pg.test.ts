@@ -50,10 +50,10 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: contas a pagar e a recebe
     await prisma.contaPagar.findMany({ orderBy: { id: "asc" } }), await prisma.contaReceber.findMany({ orderBy: { id: "asc" } }),
     await prisma.pagamentoContaPagar.findMany({ orderBy: { id: "asc" } }), await prisma.contaReceberRecebimento.findMany({ orderBy: { id: "asc" } }),
   ]);
-  async function perguntar(pergunta: string, ferramenta: string, entrada: Record<string, unknown>, quem: Persona = "financeiro", ctx = ctxDe(quem)) {
+  async function perguntar(pergunta: string, ferramenta: string, entrada: Record<string, unknown>, quem: Persona = "financeiro", ctx = ctxDe(quem), antes: string[] = []) {
     const { responderPergunta } = await import("@/lib/ia/assistente");
     const { cliente, pedidos } = modeloSimulado([{ ferramenta, entrada }]);
-    const r = await responderPergunta({ pergunta, ctx, cliente });
+    const r = await responderPergunta({ pergunta, ctx, cliente, historico: antes.map((texto) => ({ papel: "usuario" as const, texto })) });
     return { ...r, texto: limpa(r.resposta), pedidos };
   }
   async function confirmar(token: string) {
@@ -273,40 +273,40 @@ describe.skipIf(!URL_PG)("Frivo IA, tarefas pelo chat: contas a pagar e a recebe
   });
 
   describe("o que não vira cartão", () => {
-    const pede = async (ferramenta: string, entrada: Record<string, unknown>, quem: Persona = "financeiro", ctx = ctxDe(quem)) => {
-      const r = await perguntar("pedido", ferramenta, entrada, quem, ctx);
+    const pede = async (fala: string, ferramenta: string, entrada: Record<string, unknown>, quem: Persona = "financeiro", ctx = ctxDe(quem)) => {
+      const r = await perguntar(fala, ferramenta, entrada, quem, ctx);
       expect(r.propostas ?? []).toEqual([]);
       expect(r.texto).not.toContain("SIGILOSO");
       return r.texto;
     };
 
     it("nome com mais de uma conta: pergunta qual, com número, valor e vencimento", async () => {
-      expect(await pede("preparar_baixa", { lado: "receber", quem: "hospital" })).toBe(
+      expect(await pede("o hospital pagou", "preparar_baixa", { lado: "receber", quem: "hospital" })).toBe(
         "Há mais de uma conta parecida: CR-r1, Hospital Santa Clara, R$ 3.200,00, vence 10/11/2026; CR-r2, Hospital Santa Clara, R$ 1.000,00, vence 05/12/2026; CR-r7, Hospital Santa Clara, R$ 3.200,00, vence 28/12/2026. Qual delas?");
     });
     it("sem dado, diz o que falta ou que não tem", async () => {
-      expect(await pede("preparar_despesa", { valor: 90, descricao: "Estacionamento" })).toBe("Para preparar, falta o vencimento. Pode informar?");
-      expect(await pede("preparar_estorno", { lado: "pagar", quem: "Posto Shell" })).toContain("falta o motivo do estorno da CP-p5");
-      expect(await pede("preparar_baixa", { lado: "pagar", quem: "Leroy" })).toContain('Nenhuma conta a pagar em aberto com "Leroy".');
-      expect(await pede("preparar_baixa", { lado: "pagar", contas: ["CP-999"] })).toContain("Conta a pagar CP-999 não encontrada.");
-      expect(await pede("preparar_baixa", { lado: "pagar", contas: ["CP-p5"] })).toContain("CP-p5:");
+      expect(await pede("lança 90 de estacionamento", "preparar_despesa", { valor: 90, descricao: "Estacionamento" })).toBe("Para preparar, falta o vencimento. Pode informar?");
+      expect(await pede("estorna o posto shell", "preparar_estorno", { lado: "pagar", quem: "Posto Shell" })).toContain("falta o motivo do estorno da CP-p5");
+      expect(await pede("paguei a Leroy", "preparar_baixa", { lado: "pagar", quem: "Leroy" })).toContain('Nenhuma conta a pagar em aberto com "Leroy".');
+      expect(await pede("paguei a CP-999", "preparar_baixa", { lado: "pagar", contas: ["CP-999"] })).toContain("Conta a pagar CP-999 não encontrada.");
+      expect(await pede("paguei a CP-p5", "preparar_baixa", { lado: "pagar", contas: ["CP-p5"] })).toContain("CP-p5:");
     });
     it("valor acima do que falta pagar: pergunta se foi juros; dito que foi, entra como juros", async () => {
-      expect(await pede("preparar_baixa", { lado: "pagar", quem: "Enel", valor: 655.5 })).toContain("CP-p2 tem R$ 640,00 em aberto, e o valor dito passa R$ 15,50. Foi juros ou multa?");
-      const r = await perguntar("foi juros", "preparar_baixa", { lado: "pagar", quem: "Enel", valor: 655.5, juros: 15.5 });
+      expect(await pede("paguei 655,50 da Enel", "preparar_baixa", { lado: "pagar", quem: "Enel", valor: 655.5 })).toContain("CP-p2 tem R$ 640,00 em aberto, e o valor dito passa R$ 15,50. Foi juros ou multa?");
+      const r = await perguntar("foi juros", "preparar_baixa", { lado: "pagar", quem: "Enel", valor: 655.5, juros: 15.5 }, "financeiro", ctxDe("financeiro"), ["paguei 655,50 da Enel"]);
       const c = await confirmar(r.propostas![0].token);
       expect([c.status, c.texto]).toEqual([200, "Pagamento de R$ 655,50 na CP-p2."]);
       expect(Number((await pagar("p2")).pagamentos[0].jurosMulta)).toBe(15.5);
-      const r2 = await perguntar("recebi com juros", "preparar_baixa", { lado: "receber", quem: "Bom Preço", valor: 2800, juros: 50 });
+      const r2 = await perguntar("recebi 2800 do Bom Preço, 50 é juros", "preparar_baixa", { lado: "receber", quem: "Bom Preço", valor: 2800, juros: 50 });
       const c2 = await confirmar(r2.propostas![0].token);
       expect([c2.status, c2.texto]).toEqual([200, "Recebimento de R$ 2.800,00 na CR-r4."]);
       const rec = (await receber("r4"));
       expect([rec.status, Number(rec.recebimentos[0].valor), Number(rec.recebimentos[0].jurosMulta)]).toEqual(["RECEBIDO", 2750, 50]);
     });
     it("data que não chegou e boleto emitido", async () => {
-      expect(await pede("preparar_baixa", { lado: "pagar", quem: "Enel", data: "2026-12-20" })).toContain("A data do pagamento ainda não chegou");
+      expect(await pede("paguei a Enel dia 20", "preparar_baixa", { lado: "pagar", quem: "Enel", data: "2026-12-20" })).toContain("A data do pagamento ainda não chegou");
       await prisma.contaReceber.update({ where: { id: "r5" }, data: { boletoStatus: "EMITIDO", boletoId: "b" } });
-      expect(await pede("preparar_vencimento", { lado: "receber", contas: ["CR-r5"], data: "2026-12-22" })).toContain("CR-r5:");
+      expect(await pede("joga a CR-r5 pro dia 22", "preparar_vencimento", { lado: "receber", contas: ["CR-r5"], data: "2026-12-22" })).toContain("CR-r5:");
     });
     it("fornecedor fora do cadastro: vai sem fornecedor, com o nome na descrição e o aviso", async () => {
       const r = await perguntar("paguei 90 no estacionamento central", "preparar_despesa", { valor: 90, paga: true, fornecedor: "Estacionamento Central" });
