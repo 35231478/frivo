@@ -11,6 +11,7 @@
  *    cancelada e não há conta parecida; senão fica "A informar" para a pessoa decidir.
  *  - Vincular: uma conta da empresa, não cancelada, que não esteja ligada a outra nota recebida.
  */
+import { fornecedorDoClienteComDocumento, type MarcarSemCampo } from "@/lib/clientes/escolha-server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatarCpfCnpj } from "@/lib/utils";
@@ -45,11 +46,17 @@ async function notaDaEmpresa(db: Db, empresaId: string, id: string): Promise<Not
 const PADROES = { categoriaPadrao: { select: { id: true, ativo: true } } } as const;
 
 /** O fornecedor da empresa com o CNPJ da nota (gravado com ou sem máscara); sem ele, cria (como em Notas de compra) */
-async function fornecedorDaNota(db: Db, empresaId: string, cnpj: string, nome: string) {
+async function fornecedorDaNota(db: Db, empresaId: string, cnpj: string, nome: string, marcar?: MarcarSemCampo | null) {
   const docs = [...new Set([cnpj, formatarCpfCnpj(cnpj)])];
   const achar = () => db.fornecedor.findFirst({ where: { empresaId, documento: { in: docs } }, select: { id: true, nome: true, documento: true, ...PADROES } });
   const existente = await achar();
   if (existente) return existente;
+  // Cadastro único, fase 2: o cliente com o mesmo CNPJ ganha a etiqueta Fornecedor (quem gera precisa poder marcar)
+  const doCliente = await fornecedorDoClienteComDocumento(empresaId, cnpj, marcar);
+  if (doCliente) {
+    const f = await db.fornecedor.findFirst({ where: { id: doCliente.fornecedorId, empresaId }, select: { id: true, nome: true, documento: true, ...PADROES } });
+    if (f) return f;
+  }
   try {
     return await db.fornecedor.create({
       data: { empresaId, nome: nome.trim() || formatarCpfCnpj(cnpj), documento: cnpj },
@@ -142,7 +149,7 @@ export interface ResultadoGerar { contaId: string; numero: string; fornecedorCri
  * Gera a conta a pagar da nota. `usuarioId` null = a rotina (sozinha). Recusa nota cancelada ou que já tem conta. A
  * nota é "pega" (A informar → Importada) na mesma transação que cria a conta: ou as duas coisas, ou nenhuma.
  */
-export async function gerarConta(empresaId: string, notaId: string, usuarioId: string | null): Promise<ResultadoGerar> {
+export async function gerarConta(empresaId: string, notaId: string, usuarioId: string | null, marcar?: MarcarSemCampo | null): Promise<ResultadoGerar> {
   await soltarContaCancelada(prisma, empresaId, notaId);
   const n = await notaDaEmpresa(prisma, empresaId, notaId);
   if (n.tipo !== "NFSE") throw new ErroRecebidas("Por enquanto só a NFS-e gera a conta por aqui.", 409);
@@ -150,7 +157,7 @@ export async function gerarConta(empresaId: string, notaId: string, usuarioId: s
   if (motivo) throw new ErroRecebidas(motivo, 409);
   // O fornecedor fora da transação: a chave única recusada lá dentro desfaria a transação inteira
   const antes = await prisma.fornecedor.count({ where: { empresaId, documento: { in: [n.emitenteCnpj, formatarCpfCnpj(n.emitenteCnpj)] } } });
-  const f = await fornecedorDaNota(prisma, empresaId, n.emitenteCnpj, n.emitenteNome);
+  const f = await fornecedorDaNota(prisma, empresaId, n.emitenteCnpj, n.emitenteNome, marcar);
   return prisma.$transaction(async (tx) => {
     const pegou = await tx.notaRecebida.updateMany({ where: { id: n.id, empresaId, contaPagarId: null }, data: { situacao: "IMPORTADA" } });
     if (pegou.count !== 1) throw new ErroRecebidas("Esta nota já tem conta a pagar.", 409);

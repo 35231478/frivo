@@ -11,6 +11,9 @@
  * - Valor e vencimento da cobrança são só os que a pessoa disse: a ferramenta não calcula nem sugere valor.
  * - Boleto não sai daqui: a cobrança nasce sem forma "boleto"; emitir continua na tela do contas a receber.
  */
+import { avisoMarcarTipo, clienteDaEscolha, PREFIXO_CADASTRO_CLIENTE, PREFIXO_SO_FORNECEDOR } from "@/lib/clientes/escolha";
+import { textoDoTipo } from "@/lib/clientes/perfis";
+import { pode } from "@/lib/permissoes";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { acharClientesIA, acharTecnicosIA } from "@/lib/ia/nomes-server";
@@ -54,16 +57,46 @@ function selar(ctx: ContextoIA, tipo: TipoAcao, dados: Record<string, unknown>, 
   return { proposta: { tipo, titulo, linhas, avisos, token } };
 }
 
-/** Cliente ativo da empresa pelo nome, nome fantasia ou documento. Um só, ou o igual ao digitado entre vários. */
+/**
+ * Cliente ativo da empresa pelo nome, nome fantasia ou documento. Um só, ou o igual ao digitado entre vários.
+ * Cadastro único, fase 2: busca em todos os cadastros. Quem ainda não é Cliente vem com o valor de prefixo (o mesmo
+ * do campo de escolher) e o cartão avisa que, ao confirmar, ganha a etiqueta Cliente (a rota confere a permissão).
+ */
 async function acharCliente(termo: string, ctx: ContextoIA) {
-  // Fase 7: a busca tolerante (sem acento, com erro de digitação); entre parecidos, a pessoa escolhe
-  const lista = await acharClientesIA(termo, ctx.empresaId, { take: 6, ativos: true });
+  const podeEditar = pode(ctx.permissoes, "clientes", "editar", ctx.role);
+  const podeCriar = pode(ctx.permissoes, "clientes", "criar", ctx.role);
+  // Fase 7 da Frivo IA: a busca tolerante (sem acento, com erro de digitação); entre parecidos, a pessoa escolhe
+  const [achados, soFornecedor] = await Promise.all([
+    acharClientesIA(termo, ctx.empresaId, { take: 6, ativos: true, soClientes: !podeEditar }),
+    podeCriar ? prisma.fornecedor.findMany({
+      where: { empresaId: ctx.empresaId, ativo: true, clienteId: null, OR: [{ nome: { contains: termo.trim(), mode: "insensitive" } }, { documento: { contains: termo.trim() } }] },
+      take: 6, orderBy: { nome: "asc" }, select: { id: true, nome: true },
+    }) : Promise.resolve([]),
+  ]);
+  const tipos = new Map((achados.length ? await prisma.cliente.findMany({
+    where: { empresaId: ctx.empresaId, id: { in: achados.map((c) => c.id) } },
+    select: { id: true, perfilCliente: true, fornecedor: { select: { perfilFornecedor: true } } },
+  }) : []).map((c) => [c.id, c]));
+  const lista = [
+    ...achados.map((c) => {
+      const cliente = tipos.get(c.id)?.perfilCliente ?? true;
+      return {
+        id: cliente ? c.id : `${PREFIXO_CADASTRO_CLIENTE}${c.id}`, nome: c.nome, nomeFantasia: c.nomeFantasia,
+        tipo: textoDoTipo({ cliente, fornecedor: !!tipos.get(c.id)?.fornecedor?.perfilFornecedor }), falta: !cliente,
+      };
+    }),
+    ...soFornecedor.map((f) => ({ id: `${PREFIXO_SO_FORNECEDOR}${f.id}`, nome: f.nome, nomeFantasia: null, tipo: "Fornecedor", falta: true })),
+  ].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).slice(0, 6);
   const mesmo = (n: string | null) => !!n && semAcento(n.trim().toLowerCase()) === semAcento(termo.trim().toLowerCase());
   const igual = lista.filter((c) => mesmo(c.nome) || mesmo(c.nomeFantasia));
   if (lista.length === 1 || igual.length === 1) return { cliente: igual.length === 1 ? igual[0] : lista[0] };
   if (!lista.length) return { erro: `Nenhum cliente ativo encontrado com "${t(termo, 60)}".` };
-  return { escolher: "cliente", opcoes: lista.slice(0, 5).map((c) => nomeCli(c) ?? c.nome) };
+  return { escolher: "cliente", opcoes: lista.slice(0, 5).map((c) => `${nomeCli(c) ?? c.nome} (${c.tipo})`) };
 }
+
+/** O aviso do cartão quando o cadastro ainda não é Cliente (o mesmo do campo de escolher) */
+const avisoDoCliente = (c: { nome: string; nomeFantasia: string | null; falta: boolean }) =>
+  c.falta ? [avisoMarcarTipo(nomeCli(c) ?? c.nome, "cliente").mensagem] : [];
 
 /** Técnico ativo da empresa pelo nome */
 async function acharTecnico(termo: string, ctx: ContextoIA) {
@@ -121,7 +154,7 @@ async function prepararOs(i: z.infer<typeof entradaOs>, ctx: ContextoIA): Promis
   const tecnico = tc.tecnico!;
 
   const locais = await prisma.unidade.findMany({
-    where: { empresaId: ctx.empresaId, clienteId: cliente.id, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true },
+    where: { empresaId: ctx.empresaId, clienteId: clienteDaEscolha(cliente.id) || "-", ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true },
   });
   let local: { id: string; nome: string } | null = null;
   if (i.local) {
@@ -143,7 +176,7 @@ async function prepararOs(i: z.infer<typeof entradaOs>, ctx: ContextoIA): Promis
   if ("erro" in prep) return { erro: prep.erro };
 
   const prioridade = i.prioridade ?? "NORMAL";
-  const avisos = dataAgendada ? await agendaDoDia(tecnico, dataAgendada, ctx) : [];
+  const avisos = [...avisoDoCliente(cliente), ...(dataAgendada ? await agendaDoDia(tecnico, dataAgendada, ctx) : [])];
   if (!local && locais.length > 1) avisos.push(`O cliente tem ${locais.length} locais: o local fica em branco.`);
   return selar(ctx, "criar_os", {
     clienteId: cliente.id, ...(local && { unidadeId: local.id }), descricao: i.descricao, prioridade, execucao,
@@ -229,7 +262,7 @@ async function prepararCobranca(i: z.infer<typeof entradaCobranca>, ctx: Context
   if (!("cliente" in c)) return c as Pendencia;
   const cliente = c.cliente!;
   const hoje = chaveDiaBR(ctx.agora ?? new Date());
-  const avisos = i.vencimento < hoje ? ["O vencimento já passou: a conta nasce vencida."] : [];
+  const avisos = [...avisoDoCliente(cliente), ...(i.vencimento < hoje ? ["O vencimento já passou: a conta nasce vencida."] : [])];
   return selar(ctx, "criar_cobranca", {
     clienteId: cliente.id, descricao: i.descricao, valor, dataVencimento: i.vencimento, ...(i.forma && { formaPagamento: i.forma }),
   }, "Nova cobrança", [

@@ -13,10 +13,10 @@ const CNPJ = "11.222.333/0001-81";
 const base = { tipoPessoa: "JURIDICA", nome: "Padaria Pão Quente" };
 
 describe("cliente sem CPF/CNPJ (22/12, como no Conta Azul)", () => {
-  it("vazio, só espaços ou ausente vira nulo; o curto é recusado", () => {
+  it("vazio, só espaços ou ausente vira nulo; o curto é recusado na conferência do documento", () => {
     for (const v of ["", "   ", null, undefined]) expect(clienteSchema.parse({ ...base, cpfCnpj: v }).cpfCnpj).toBeNull();
     expect(clienteSchema.parse({ ...base, cpfCnpj: CNPJ }).cpfCnpj).toBe(CNPJ);
-    expect(clienteSchema.safeParse({ ...base, cpfCnpj: "123" }).success).toBe(false);
+    expect(erroDocumentoCliente("JURIDICA", "123")).toMatch(/CNPJ inválido/); // o esquema aceita o documento estrangeiro (#1447)
   });
   it("a edição no contexto que não fala do documento não o apaga", () => {
     expect("cpfCnpj" in clienteContextoSchema.parse({ telefone: "3133334444" })).toBe(false);
@@ -29,7 +29,7 @@ describe("cliente sem CPF/CNPJ (22/12, como no Conta Azul)", () => {
   it("o boleto e a nota pedem o documento", () => {
     expect(faltasDoPagador({ nome: "Ana", cpfCnpj: null, cep: "30140000", endereco: "Rua A", cidade: "BH", uf: "MG" })).toEqual(["CPF ou CNPJ"]);
     const p = pendenciasTomador({ id: "c1", nome: "Ana", cpfCnpj: null, codigoCidade: null });
-    expect(p[0]).toMatchObject({ area: "tomador", texto: "CPF ou CNPJ do cliente." });
+    expect(p[0]).toMatchObject({ area: "tomador", texto: "CPF/CNPJ do cliente: informe para emitir a nota." });
   });
   it("os documentos não mostram um CPF vazio", () => {
     expect(formatarCpfCnpj(null)).toBe("");

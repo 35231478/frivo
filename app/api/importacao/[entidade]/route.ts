@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { podePerfilFornecedor } from "@/lib/clientes/perfis";
 import { ErroPlanilha, lerPlanilha } from "@/lib/folha/planilha";
 import { defPara } from "@/lib/importacao/entidades";
 import { analisar, colunasDaLeitura, ErroColunas, ErroImportacao, lerLigacoes, MAX_BYTES_IMPORTACAO } from "@/lib/importacao/motor";
@@ -89,6 +90,8 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   // Toda importação confirmada vira um lote (Implantação › Importações), com o nome do arquivo
   const analiseOk = analise;
   const nomeLote = xml ? (arquivos.length === 1 ? arquivo.name || "nota.xml" : `${arquivos.length} XML de NF-e`) : arquivo.name ?? "planilha";
-  const r = await gravarImportacao(g.entidade, analiseOk, g.empresaId, { usuarioId: g.usuarioId, arquivo: nomeLote, inicio });
+  // Cadastro único, fase 2: quem só tem o outro tipo ganha a etiqueta que falta ao gravar (permissão da sessão)
+  const marcar = { usuarioId: g.usuarioId, usuarioNome: g.usuarioNome, podeFornecedor: podePerfilFornecedor(g.permitido), podeCliente: g.permitido("clientes", "criar") };
+  const r = await gravarImportacao(g.entidade, analiseOk, g.empresaId, { usuarioId: g.usuarioId, arquivo: nomeLote, inicio, marcar });
   return NextResponse.json({ ok: true, criados: r.criados, atualizados: r.atualizados, comErro: r.erros.length, erros: r.erros, fora: r.fora, pendentes: r.pendentes, observacoes: r.observacoes, avisos: r.avisos, loteId: r.loteId });
 }

@@ -581,7 +581,7 @@ function ModalRegistrar({ tipos, aoFechar, aoMudar, aoRegistrar }: {
           </Select>
         </FormField>
         <FormField label="Cliente" required error={erros.clienteId}>
-          <ClienteCombobox value={clienteId} onChange={(id) => setClienteId(id)} error={!!erros.clienteId} />
+          <ClienteCombobox soDoTipo value={clienteId} onChange={(id) => setClienteId(id)} error={!!erros.clienteId} />
         </FormField>
         <FormField label="Equipamento">
           <Select aria-label="Equipamento" value={equipamentoId} onChange={(e) => setEquipamentoId(e.target.value)} disabled={!clienteId}>

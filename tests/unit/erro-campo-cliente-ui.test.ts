@@ -101,7 +101,12 @@ describe("salvar com erro", () => {
     await montar({ abaInicial: "enderecos" });
     const dados = $('[data-aba-painel="geral"]')!;
     expect(dados.className).toContain("hidden");
-    await digitar(campo("cpfCnpj"), "11.222.333/0001"); // 22/12: vazio passa; incompleto, não
+    // CPF/CNPJ não é obrigatório (22/12): vazio não é erro; incompleto continua sendo
+    await clicar($("[data-salvar-cliente]"));
+    expect(txt($("[data-resumo-erros]"))).toBe("Nome deve ter pelo menos 2 caracteres");
+    expect(campo("cpfCnpj").getAttribute("aria-invalid")).toBeNull();
+    await digitar(campo("cpfCnpj"), "11.222.333/0001");
+    await clicar($('[data-aba="enderecos"]'));
     await clicar($("[data-salvar-cliente]"));
     const faixa = $("[data-resumo-erros]")!;
     expect(txt(faixa)).toContain("2 campos para corrigir");

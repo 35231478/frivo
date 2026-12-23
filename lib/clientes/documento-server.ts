@@ -10,7 +10,9 @@ import { cnpjValido, cpfValido, digitos } from "@/lib/documento";
 
 /** A mensagem do documento inválido para o tipo de pessoa; null = válido */
 export function erroDocumentoCliente(tipoPessoa: string | null | undefined, doc: string | null | undefined): string | null {
-  if (!doc?.trim()) return null;
+  if (!doc?.trim()) return null; // cliente sem documento (22/12): vazio passa; o informado é conferido
+  // Frente F, item 5: cadastro estrangeiro (passaporte ou identificação fiscal do país): só o tamanho
+  if (tipoPessoa === "ESTRANGEIRA") return doc.trim().length >= 3 ? null : "Informe o documento do cadastro estrangeiro.";
   if (tipoPessoa === "FISICA") return cpfValido(doc) ? null : "CPF inválido: confira os 11 dígitos.";
   return cnpjValido(doc) ? null : "CNPJ inválido: confira os 14 dígitos.";
 }
@@ -21,7 +23,8 @@ export const mesmoDocumento = (a: string | null | undefined, b: string | null | 
 /** Outro cliente da empresa com o mesmo documento, gravado com ou sem pontuação (`excetoId`: o próprio, na edição) */
 export async function clienteComMesmoDocumento(empresaId: string, doc: string | null | undefined, excetoId?: string) {
   const d = digitos(doc ?? "");
-  if (!d) return null;
+  // Só CPF (11) e CNPJ (14) se repetem por dígitos; o documento estrangeiro não entra nessa conta
+  if (d.length !== 11 && d.length !== 14) return null;
   // Os dois últimos dígitos ficam juntos em qualquer formato ("…-81" ou "…81"): estreita a busca; o resto compara aqui
   const candidatos = await prisma.cliente.findMany({
     where: { empresaId, cpfCnpj: { contains: d.slice(-2) }, ...(excetoId ? { id: { not: excetoId } } : {}) },

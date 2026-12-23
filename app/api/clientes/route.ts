@@ -5,13 +5,16 @@ import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server"
 import { erroDeValidacao, erroNoCampo, errosNosCampos } from "@/lib/forms/erros-server";
 import { faltandoNoCliente, resumoFaltando, SELECT_PREFERENCIAS_CLIENTE } from "@/lib/clientes/campos-obrigatorios";
 import { locaisDoClienteNovo } from "@/lib/clientes/endereco-principal";
-import { clienteComMesmoDocumento, erroDocumentoCliente, msgDocumentoRepetido } from "@/lib/clientes/documento-server";
+import { erroDocumentoCliente } from "@/lib/clientes/documento-server";
 import { auth } from "@/lib/auth";
 import { pode, type Acao } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { validarDataUrl, type ArquivoValidado } from "@/lib/anexos-server";
 import { clienteSchema } from "@/lib/validations";
+import { avisoDoPerfil, MSG_UM_PERFIL, podePerfilFornecedor } from "@/lib/clientes/perfis";
+import { cadastroComMesmoDocumento, msgCadastroExistente } from "@/lib/clientes/cadastro-existente-server";
+import { aplicarPerfilFornecedor } from "@/lib/clientes/perfis-server";
 import { caixaNome, caixaEndereco, caixaEmail, caixaLivre } from "@/lib/texto/zod";
 import { comCodigoIbge } from "@/lib/municipios/municipios-server";
 import { z } from "zod";
@@ -107,18 +110,32 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
 
   const empresaId = session.user!.empresaId;
-  const body = await req.json();
+  const bruto = await req.json();
+  // Frente F, item 5: o perfil Fornecedor não é coluna do cliente (é o fornecedor ligado): sai do corpo antes do schema
+  // Tela única (22/12): a etiqueta Cliente e o `fornecedorId` (o cadastro só de fornecedor que ganhou a etiqueta Cliente
+  // no formulário: o cliente nasce ligado a ele) também vêm à parte
+  const { perfilFornecedor, perfilCliente, fornecedorId, ...body } = bruto && typeof bruto === "object" ? bruto : {} as Record<string, unknown>;
+  const idFornecedor = typeof fornecedorId === "string" && fornecedorId ? fornecedorId : null;
+  if (perfilCliente === false && perfilFornecedor !== true && !idFornecedor) return erroNoCampo("perfis", MSG_UM_PERFIL);
+  if (idFornecedor && !(await prisma.fornecedor.findFirst({ where: { id: idFornecedor, empresaId, clienteId: null }, select: { id: true } })))
+    return NextResponse.json({ erro: "Fornecedor não encontrado." }, { status: 404 });
+  if (perfilFornecedor === true && !podePerfilFornecedor((m, a) => pode(session.user!.permissoes, m, a, session.user!.role)))
+    return NextResponse.json({ erro: "Sem permissão para o perfil Fornecedor (Financeiro › Fluxo de caixa ou Configurações)." }, { status: 403 });
   const parsed = clienteComUnidadesSchema.safeParse(body);
 
   if (!parsed.success) {
-    return erroDeValidacao(parsed.error);
+    // o documento é conferido fora do zod (aceita o estrangeiro): o aviso dele vem junto com os outros
+    const b = body as { tipoPessoa?: string; cpfCnpj?: unknown };
+    return erroDeValidacao(parsed.error, undefined, undefined, { cpfCnpj: typeof b.cpfCnpj === "string" && b.cpfCnpj.trim() ? erroDocumentoCliente(b.tipoPessoa, b.cpfCnpj) : null });
   }
 
   // Documento válido de verdade; repetido = os mesmos dígitos, com ou sem pontuação (lib/clientes/documento-server)
-  const erroDoc = erroDocumentoCliente(parsed.data.tipoPessoa, parsed.data.cpfCnpj);
+  // CPF/CNPJ não é obrigatório: só confere (e procura repetido) quando informado
+  const erroDoc = parsed.data.cpfCnpj ? erroDocumentoCliente(parsed.data.tipoPessoa, parsed.data.cpfCnpj) : null;
   if (erroDoc) return erroNoCampo("cpfCnpj", erroDoc);
-  const existente = await clienteComMesmoDocumento(empresaId, parsed.data.cpfCnpj);
-  if (existente) return erroNoCampo("cpfCnpj", msgDocumentoRepetido(existente), 409);
+  // Tela única: mesmo CPF/CNPJ abre o cadastro que já existe (cliente ou só fornecedor), nunca cria outro
+  const existente = parsed.data.cpfCnpj && await cadastroComMesmoDocumento(empresaId, parsed.data.cpfCnpj, idFornecedor ? { tipo: "fornecedor", id: idFornecedor } : undefined);
+  if (existente) return NextResponse.json({ erro: msgCadastroExistente(existente), campos: { cpfCnpj: msgCadastroExistente(existente) }, existente }, { status: 409 });
 
   // CF-01: os campos que a empresa exige (Configurações › Cadastro de clientes) e o "exigir endereço" — a regra é esta, a tela só antecipa
   const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { clienteExigirUnidade: true, ...SELECT_PREFERENCIAS_CLIENTE } });
@@ -159,6 +176,7 @@ export async function POST(req: NextRequest) {
       ...dadosCliente,
       ...perfilDaAprovacao(faturaComAprovacao, null),
       empresaId,
+      ...(perfilCliente === false && { perfilCliente: false }),
       responsavelTecnicoId: responsavelTecnicoId || null,
       unidades: locaisComCodigo.length > 0
         ? {
@@ -190,5 +208,9 @@ export async function POST(req: NextRequest) {
 
   // Histórico do cadastro (como no Field): "Cliente criado por ..."
   await registrarAlteracaoClienteFora(cliente.id, "CRIADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name }, null, cliente);
-  return NextResponse.json(cliente, { status: 201 });
+  // Frente F, item 5: perfil Fornecedor marcado = liga ao fornecedor de mesmo CPF/CNPJ (sem criar repetido) ou cria
+  let perfil = idFornecedor || perfilFornecedor === true ? await aplicarPerfilFornecedor(empresaId, cliente, true, prisma, idFornecedor ?? undefined) : null;
+  // Veio de um cadastro só de fornecedor e a etiqueta Fornecedor foi desmarcada no formulário: liga e tira a etiqueta
+  if (idFornecedor && perfilFornecedor === false && perfil?.acao !== "recusado") perfil = await aplicarPerfilFornecedor(empresaId, cliente, false);
+  return NextResponse.json({ ...cliente, ...(perfil ? { perfilFornecedor: perfil, avisoPerfil: avisoDoPerfil(perfil) } : {}) }, { status: 201 });
 }

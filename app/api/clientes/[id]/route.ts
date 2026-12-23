@@ -1,3 +1,7 @@
+import { avisoContasEmAberto, MSG_UM_PERFIL } from "@/lib/clientes/perfis";
+import { cadastroComMesmoDocumento, msgCadastroExistente } from "@/lib/clientes/cadastro-existente-server";
+import { STATUS_RECEBER_EM_ABERTO } from "@/lib/financeiro-status";
+import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
 import { NextRequest, NextResponse } from "next/server";
 import { perfilDaAprovacao } from "@/lib/faturamento/faturar-mes";
 import { registrarAlteracaoClienteFora } from "@/lib/clientes/alteracoes-server";
@@ -9,9 +13,11 @@ import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { clienteContextoSchema, clienteSchema, dadosParciais } from "@/lib/validations";
+import { avisoDoPerfil, podePerfilFornecedor } from "@/lib/clientes/perfis";
+import { aplicarPerfilFornecedor } from "@/lib/clientes/perfis-server";
 import { contatoSeguro } from "@/lib/contato-cliente";
 import { definirAtivoCliente } from "@/lib/acoes-massa/regras";
-import { clienteComMesmoDocumento, erroDocumentoCliente, mesmoDocumento, msgDocumentoRepetido } from "@/lib/clientes/documento-server";
+import { erroDocumentoCliente, mesmoDocumento } from "@/lib/clientes/documento-server";
 import { comCodigoIbge } from "@/lib/municipios/municipios-server";
 
 type Params = { params: Promise<{ id: string }> };
@@ -43,6 +49,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       anexos: { select: { id: true, nome: true, tipo: true, tamanho: true, criadoEm: true }, orderBy: { criadoEm: "desc" } },
       contatosCliente: { where: { ativo: true }, orderBy: [{ principal: "desc" }, { nome: "asc" }] },
       _count: { select: { contratos: true } },
+      fornecedor: { select: { id: true, nome: true, perfilFornecedor: true } },
     },
   });
   if (!cliente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
@@ -62,10 +69,33 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   const bruto = await req.json();
   // PJ4.2 (decisão 12): "Atualizar também o local Principal?" — só com o "sim" (a tela pergunta)
-  const { atualizarLocalPrincipal, ...body } = bruto && typeof bruto === "object" ? bruto : {} as Record<string, unknown>;
+  // Frente F, item 5: o perfil Fornecedor (o fornecedor ligado) vem à parte; sem o campo, fica como está
+  // Tela única (22/12): a etiqueta Cliente (perfilCliente) também vem à parte; tirar uma etiqueta com conta em aberto
+  // pede `confirmarPerfil` (a tela pergunta antes)
+  const { atualizarLocalPrincipal, perfilFornecedor, perfilCliente, confirmarPerfil, ...body } = bruto && typeof bruto === "object" ? bruto : {} as Record<string, unknown>;
   const parsed = clienteSchema.safeParse(body);
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
+  }
+  const fornecedorLigado = await prisma.fornecedor.findFirst({ where: { empresaId, clienteId: id }, select: { id: true, perfilFornecedor: true } });
+  const ligadoAntes = !!fornecedorLigado?.perfilFornecedor;
+  const mudaPerfil = typeof perfilFornecedor === "boolean" && perfilFornecedor !== ligadoAntes;
+  if (mudaPerfil && !podePerfilFornecedor((m, a) => pode(session.user!.permissoes, m, a, session.user!.role)))
+    return NextResponse.json({ erro: "Sem permissão para o perfil Fornecedor (Financeiro › Fluxo de caixa ou Configurações)." }, { status: 403 });
+  const clienteDepois = typeof perfilCliente === "boolean" ? perfilCliente : existente.perfilCliente !== false;
+  const fornecedorDepois = typeof perfilFornecedor === "boolean" ? perfilFornecedor : ligadoAntes;
+  if (!clienteDepois && !fornecedorDepois) return erroNoCampo("perfis", MSG_UM_PERFIL);
+  // Tirar uma etiqueta com conta em aberto: a tela pergunta antes (409 com o aviso; com `confirmarPerfil`, segue)
+  if (confirmarPerfil !== true) {
+    const [aReceber, aPagar] = await Promise.all([
+      existente.perfilCliente !== false && !clienteDepois ? prisma.contaReceber.count({ where: { empresaId, clienteId: id, status: { in: [...STATUS_RECEBER_EM_ABERTO] } } }) : 0,
+      ligadoAntes && !fornecedorDepois && fornecedorLigado ? prisma.contaPagar.count({ where: { empresaId, fornecedorId: fornecedorLigado.id, status: { in: [...STATUS_PAGAR_EM_ABERTO] } } }) : 0,
+    ]);
+    const avisos = [
+      aReceber ? avisoContasEmAberto("cliente", aReceber) : null,
+      aPagar ? avisoContasEmAberto("fornecedor", aPagar) : null,
+    ].filter(Boolean);
+    if (avisos.length) return NextResponse.json({ precisaConfirmar: true, erro: avisos.join(" "), avisos }, { status: 409 });
   }
 
   // Inativar pela edição completa exige "excluir", como no DELETE e no PATCH.
@@ -74,11 +104,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
 
   // Documento trocado (os dígitos mudaram): válido de verdade e sem outro cliente com os mesmos dígitos
-  if (!mesmoDocumento(parsed.data.cpfCnpj, existente.cpfCnpj)) {
+  // CPF/CNPJ não é obrigatório: apagar é aceito; novo ou trocado é conferido
+  if (parsed.data.cpfCnpj && !mesmoDocumento(parsed.data.cpfCnpj, existente.cpfCnpj)) {
     const erroDoc = erroDocumentoCliente(parsed.data.tipoPessoa, parsed.data.cpfCnpj);
     if (erroDoc) return erroNoCampo("cpfCnpj", erroDoc);
-    const dup = await clienteComMesmoDocumento(empresaId, parsed.data.cpfCnpj, id);
-    if (dup) return erroNoCampo("cpfCnpj", msgDocumentoRepetido(dup), 409);
+    // Tela única: o repetido pode ser cliente ou só fornecedor (o fornecedor ligado a este não conta)
+    const dup = await cadastroComMesmoDocumento(empresaId, parsed.data.cpfCnpj, { tipo: "cliente", id });
+    if (dup) return NextResponse.json({ erro: msgCadastroExistente(dup), campos: { cpfCnpj: msgCadastroExistente(dup) }, existente: dup }, { status: 409 });
   }
   // CF-01: a edição completa cobra os campos exigidos (o cliente antigo sem o campo é cobrado aqui, ao salvar)
   const recusa = await recusaCamposExigidos(empresaId, parsed.data);
@@ -108,6 +140,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
         // O campo manual de satisfação saiu da tela (a satisfação é a média do aceite das OS): só grava se
         // vier explícito — a edição do cadastro não apaga o que já estava no banco
         ...(satisfacao !== undefined && { satisfacao }),
+        ...(typeof perfilCliente === "boolean" && { perfilCliente }),
       },
     });
     // PJ4.2 (decisão 12): com o "sim", o local Principal acompanha — e só se ele tinha EXATAMENTE o endereço de
@@ -120,8 +153,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
   });
   // Histórico do cadastro (como no Field): quem mudou o quê, de e para (só se algum campo do histórico mudou)
   const quem = { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name };
-  await registrarAlteracaoClienteFora(id, existente.ativo && !atualizado.ativo ? "ARQUIVADO" : !existente.ativo && atualizado.ativo ? "DESARQUIVADO" : "ATUALIZADO", quem, existente, atualizado);
-  return NextResponse.json(atualizado);
+  const perfil = mudaPerfil ? await aplicarPerfilFornecedor(empresaId, atualizado, perfilFornecedor as boolean) : null;
+  const fornecedorFinal = perfil && perfil.acao !== "recusado" && perfil.acao !== "nada" ? fornecedorDepois : ligadoAntes;
+  await registrarAlteracaoClienteFora(id, existente.ativo && !atualizado.ativo ? "ARQUIVADO" : !existente.ativo && atualizado.ativo ? "DESARQUIVADO" : "ATUALIZADO", quem,
+    { ...existente, perfilFornecedor: ligadoAntes }, { ...atualizado, perfilFornecedor: fornecedorFinal });
+  return NextResponse.json({ ...atualizado, ...(perfil ? { perfilFornecedor: perfil, avisoPerfil: avisoDoPerfil(perfil) } : {}) });
 }
 
 // PATCH { telefone?, celular?, email? }: edição no contexto (parcial). PATCH { ativo }: como sempre —
@@ -154,8 +190,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (dados.cpfCnpj !== undefined && !mesmoDocumento(dados.cpfCnpj, existente.cpfCnpj)) {
       const erroDoc = erroDocumentoCliente(dados.tipoPessoa ?? existente.tipoPessoa, dados.cpfCnpj);
       if (erroDoc) return erroNoCampo("cpfCnpj", erroDoc);
-      const dup = await clienteComMesmoDocumento(empresaId, dados.cpfCnpj, id);
-      if (dup) return erroNoCampo("cpfCnpj", msgDocumentoRepetido(dup), 409);
+      const dup = dados.cpfCnpj ? await cadastroComMesmoDocumento(empresaId, dados.cpfCnpj, { tipo: "cliente", id }) : null;
+      if (dup) return NextResponse.json({ erro: msgCadastroExistente(dup), campos: { cpfCnpj: msgCadastroExistente(dup) }, existente: dup }, { status: 409 });
     }
     const atualizado = await prisma.cliente.update({
       where: { id }, data: await comCodigoIbge(dados, existente), select: { id: true, nome: true, nomeFantasia: true, telefone: true, celular: true, email: true },
