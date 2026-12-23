@@ -10,7 +10,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatarCpfCnpj } from "@/lib/utils";
 import { condicoesDaFolha } from "@/lib/financeiro/sigilo-folha-server";
-import { ErroFila, anexoDoDocumento, detalheDoDocumento } from "@/lib/importacoes/servidor";
+import { ErroFila, detalheDoDocumento, ligarContaAoLancamento, type RefLancamento } from "@/lib/importacoes/servidor";
 
 export interface ContaDoDocumento {
   id: string; numero: string; descricao: string; fornecedor: string; valor: number;
@@ -25,8 +25,8 @@ const SELECT = { id: true, numero: true, descricao: true, fornecedor: true, valo
 const MAX_CONTAS = 20;
 const soFora = async (empresaId: string, semFolha: boolean): Promise<Prisma.ContaPagarWhereInput[]> => (semFolha ? [(await condicoesDaFolha(empresaId)).semFolha] : []);
 
-export async function contasParaDocumento(empresaId: string, docId: string, q: string, semFolha: boolean): Promise<ContaDoDocumento[]> {
-  const d = await detalheDoDocumento(empresaId, docId);
+export async function contasParaDocumento(empresaId: string, ref: RefLancamento, q: string, semFolha: boolean): Promise<ContaDoDocumento[]> {
+  const d = await detalheDoDocumento(empresaId, ref.documentoId, ref.lancamentoId);
   if (!d) throw new ErroFila("Documento não encontrado.", 404);
   const texto = q.trim().slice(0, 100);
   const cnpj = d.leitura?.fornecedorDocumento?.replace(/\D/g, "") || null;
@@ -57,24 +57,14 @@ export async function contasParaDocumento(empresaId: string, docId: string, q: s
   return [...parecidas.map((c) => tela(c, true)), ...outras.filter((c) => !ids.has(c.id)).map((c) => tela(c, false))].slice(0, MAX_CONTAS);
 }
 
-export async function anexarNaConta(empresaId: string, usuarioId: string | null, docId: string, contaId: string, semFolha: boolean) {
+export async function anexarNaConta(empresaId: string, usuarioId: string | null, ref: RefLancamento, contaId: string, semFolha: boolean) {
   const fora = await soFora(empresaId, semFolha);
   return prisma.$transaction(async (tx) => {
     const conta = await tx.contaPagar.findFirst({ where: { id: contaId, empresaId, AND: fora }, select: { id: true, numero: true, status: true } });
     if (!conta) throw new ErroFila("Conta a pagar não encontrada.", 404);
     if (conta.status === "CANCELADO") throw new ErroFila("Esta conta foi cancelada. Escolha outra.", 409);
-    // Pega a linha: dois pedidos ao mesmo tempo (ou um Criar despesa junto) nunca usam o mesmo documento duas vezes
-    const pegou = await tx.documentoImportado.updateMany({
-      where: { id: docId, empresaId, situacao: "PENDENTE" }, data: { situacao: "LANCADO", contaPagarId: conta.id, resolvidoEm: new Date(), resolvidoPorId: usuarioId },
-    });
-    if (pegou.count !== 1) {
-      const existe = await tx.documentoImportado.count({ where: { id: docId, empresaId } });
-      throw existe ? new ErroFila("Este documento já saiu da fila.", 409) : new ErroFila("Documento não encontrado.", 404);
-    }
-    const a = await tx.documentoImportado.findUniqueOrThrow({
-      where: { id: docId }, select: { nome: true, tipo: true, tamanho: true, conteudo: true, chaveArquivo: true, sha256: true, arquivoPendente: true },
-    });
-    await tx.contaPagarAnexo.create({ data: anexoDoDocumento(empresaId, conta.id, usuarioId, a) });
+    // Dois pedidos ao mesmo tempo (ou um Criar despesa junto) nunca usam o mesmo lançamento duas vezes
+    await ligarContaAoLancamento(tx, { empresaId, usuarioId, ref, lado: "DESPESA", contaId: conta.id });
     return { contaId: conta.id, numero: conta.numero };
   }, { timeout: 20_000, maxWait: 10_000 });
 }

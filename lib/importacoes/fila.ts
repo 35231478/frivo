@@ -1,15 +1,18 @@
 /**
- * IMPORTAÇÕES (21/12, paridade com o Conta Azul) — as regras puras da fila única dos documentos de despesa.
+ * IMPORTAÇÕES (21/12, paridade com o Conta Azul) — as regras puras da fila única dos documentos de despesa e de receita.
  *
- * Cada arquivo que chega (enviado na tela; depois, pelo e-mail de entrada e pelo WhatsApp) fica Pendente até virar
- * conta a pagar (Lançado) ou ser descartado. A tela agrupa por quando chegou ("Hoje", "Esta semana", "Semana passada",
+ * Cada arquivo que chega (enviado na tela, pelo e-mail de entrada ou pelo WhatsApp) fica Pendente até os lançamentos
+ * dele virarem conta (Lançado) ou serem descartados (lib/importacoes/lancamentos.ts). A tela agrupa por quando chegou ("Hoje", "Esta semana", "Semana passada",
  * "Mais antigos"), como a fila do Conta Azul. A categoria, o fornecedor e o centro de custo sugeridos vêm das regras de
- * automação da conciliação (as de despesa), que casam pelo nome ou pelo CNPJ do fornecedor lido.
+ * automação da conciliação, que casam pelo nome ou pelo CNPJ de quem está no documento (fornecedor ou cliente).
  */
 import type { FormaPagamento } from "@prisma/client";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { descricaoDaLeitura, type LeituraDocumento } from "@/lib/financeiro/documento-despesa";
 import type { Duplicidade } from "@/lib/financeiro/documento-despesa-server";
+import { descricaoDaLeituraReceita, type LeituraReceita } from "@/lib/financeiro/documento-receita";
+import type { ContaJaLancada } from "@/lib/financeiro/documento-receita-server";
+import { contraparteLida, type LadoLancamento, type LeiturasDoLancamento } from "@/lib/importacoes/lancamentos";
 import { mimeBase } from "@/lib/whatsapp/midia";
 
 export const SITUACOES_FILA = ["PENDENTE", "LANCADO", "DESCARTADO"] as const;
@@ -86,14 +89,14 @@ export function agruparPorData<T extends { criadoEm: string | Date }>(itens: rea
 
 /* ───────── As regras de automação ───────── */
 
-/** A regra de automação da conciliação, como a fila usa (só as de despesa) */
+/** A regra de automação da conciliação, como a fila usa: a de despesa tem fornecedor; a de receita, cliente */
 export interface RegraFila {
   id: string;
   tipo: string;
   texto: string;
   ativo: boolean;
   categoriaId: string | null;
-  fornecedorId: string | null;
+  contraparteId: string | null;
   centroCustoId: string | null;
   descricao: string | null;
 }
@@ -103,16 +106,16 @@ export const normalizar = (s: string | null | undefined) =>
   (s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 /**
- * A regra que casa com o documento: de despesa, ligada, e o texto dela está no nome do fornecedor lido (sem acento nem
- * maiúsculas) ou é o CNPJ/CPF dele (com ou sem máscara). Mais de uma: a de texto mais longo (a mais específica).
+ * A regra que casa com o lançamento: do mesmo lado, ligada, e o texto dela está no nome lido (o fornecedor na despesa, o
+ * cliente na receita; sem acento nem maiúsculas) ou é o CNPJ/CPF dele. Mais de uma: a de texto mais longo.
  */
-export function regraQueCasa(regras: readonly RegraFila[], l: Pick<LeituraDocumento, "fornecedorNome" | "fornecedorDocumento"> | null): RegraFila | null {
-  if (!l) return null;
-  const nome = normalizar(l.fornecedorNome);
-  const doc = (l.fornecedorDocumento ?? "").replace(/\D/g, "");
+export function regraQueCasa(regras: readonly RegraFila[], quem: { nome: string | null; documento: string | null } | null, lado: LadoLancamento = "DESPESA"): RegraFila | null {
+  if (!quem) return null;
+  const nome = normalizar(quem.nome);
+  const doc = (quem.documento ?? "").replace(/\D/g, "");
   let melhor: RegraFila | null = null;
   for (const r of regras) {
-    if (r.tipo !== "DESPESA" || !r.ativo) continue;
+    if (r.tipo !== lado || !r.ativo) continue;
     const texto = normalizar(r.texto);
     if (!texto) continue;
     const digitos = texto.replace(/\D/g, "");
@@ -124,12 +127,14 @@ export function regraQueCasa(regras: readonly RegraFila[], l: Pick<LeituraDocume
 
 /* ───────── Lançar ───────── */
 
-/** O que vai para a conta a pagar (a pessoa pode trocar na tela antes de lançar) */
+/** O que vai para a conta (a pessoa pode trocar na tela antes de lançar) */
 export interface DadosLancamento {
   descricao: string;
   valor: number | null;
   vencimento: string | null;
   categoriaId: string | null;
+  /** Só na receita: a conta a receber sempre tem cliente do cadastro */
+  clienteId?: string | null;
 }
 
 /** "Mais campos": só vão quando a pessoa troca; ausente = o padrão (emissão, centro da regra e conta padrão da empresa) */
@@ -148,6 +153,17 @@ export const TIPOS_FILTRO_FILA = [
 ] as const;
 export const tipoParaFiltro = (tipo: string | null | undefined) => (!tipo ? "NAO_LIDO" : TIPOS_FILTRO_FILA.some((t) => t.id === tipo) ? tipo : "OUTRO");
 
+/** Os campos que a receita abre já preenchidos: a leitura e, por cima, a regra (a descrição e o cliente dela, se tiver) */
+export function dadosIniciaisReceita(l: LeituraReceita | null, o: { cliente?: { id: string; nome: string } | null; regra?: RegraFila | null; categoriaHistorico?: string | null } = {}): DadosLancamento {
+  return {
+    descricao: (o.regra?.descricao?.trim() || (l ? descricaoDaLeituraReceita(l, o.cliente?.nome) : "")).slice(0, 500),
+    valor: l?.valor ?? null,
+    vencimento: l?.vencimento ?? null,
+    categoriaId: o.regra?.categoriaId ?? o.categoriaHistorico ?? null,
+    clienteId: o.cliente?.id ?? o.regra?.contraparteId ?? null,
+  };
+}
+
 /** Os campos que a tela abre já preenchidos: a leitura e, por cima, a regra (a descrição dela, se tiver) */
 export function dadosIniciais(l: LeituraDocumento | null, o: { nomeFornecedor?: string | null; regra?: RegraFila | null; categoriaHistorico?: string | null } = {}): DadosLancamento {
   return {
@@ -159,11 +175,14 @@ export function dadosIniciais(l: LeituraDocumento | null, o: { nomeFornecedor?: 
 }
 
 /** Por que o documento não vira conta agora (null = pode). A situação primeiro; depois o que falta preencher. */
-export function motivoNaoLancar(d: { situacao: string; valor: number | null | undefined; vencimento: string | null | undefined; descricao?: string | null }): string | null {
-  if (d.situacao === "LANCADO") return "Este documento já virou conta a pagar.";
+export function motivoNaoLancar(d: {
+  situacao: string; valor: number | null | undefined; vencimento: string | null | undefined; descricao?: string | null; lado?: LadoLancamento; clienteId?: string | null;
+}): string | null {
+  if (d.situacao === "LANCADO") return `Este documento já virou conta a ${d.lado === "RECEITA" ? "receber" : "pagar"}.`;
   if (d.situacao === "DESCARTADO") return "Este documento foi descartado. Restaure antes de lançar.";
   if (d.valor == null || !(d.valor > 0)) return "Falta o valor.";
   if (!d.vencimento || !/^\d{4}-\d{2}-\d{2}$/.test(d.vencimento)) return "Falta o vencimento.";
+  if (d.lado === "RECEITA" && !d.clienteId) return "Falta o cliente.";
   if (d.descricao != null && !d.descricao.trim()) return "Falta a descrição.";
   return null;
 }
@@ -175,8 +194,25 @@ export function textoDuplicada(x: Pick<Duplicidade, "tipo" | "numero" | "valor" 
   return `${quem} ${porque}.`;
 }
 
-/** O título do documento na lista: o fornecedor lido, ou o nome do arquivo quando não deu para ler */
-export function tituloDoDocumento(nomeArquivo: string, l: LeituraDocumento | null): string {
-  const quem = l?.fornecedorNome?.trim();
-  return quem || nomeArquivo;
+/** O aviso da conta a receber que parece ser o mesmo documento */
+export const textoReceitaDuplicada = (x: Pick<ContaJaLancada, "numero" | "motivo">): string =>
+  `A conta a receber ${x.numero} ${x.motivo === "nota" ? "já é desta nota" : "tem o mesmo cliente e o mesmo número de documento"}.`;
+
+/**
+ * O título na lista: com um lançamento, quem está no documento (o fornecedor ou o cliente); com vários, ou sem
+ * leitura, o nome do arquivo.
+ */
+export function tituloDoDocumento(nomeArquivo: string, itens: readonly { lado: LadoLancamento; leituras: LeiturasDoLancamento | null }[]): string {
+  return (itens.length === 1 ? contraparteLida(itens[0].leituras, itens[0].lado).nome : null) || nomeArquivo;
+}
+
+/** "2 contas a pagar criadas e 1 conta a receber criada." (o aviso depois de criar em lote; sem nenhuma, "Nenhuma conta criada.") */
+export function textoCriadas(resultados: readonly { ok: boolean; lado?: LadoLancamento; erro?: string }[]): string {
+  const parte = (n: number, lado: string) => (n ? `${n} ${n === 1 ? `conta a ${lado} criada` : `contas a ${lado} criadas`}` : "");
+  const certos = resultados.filter((r) => r.ok);
+  const receitas = certos.filter((r) => r.lado === "RECEITA").length;
+  const errados = resultados.filter((r) => !r.ok);
+  const criadas = [parte(certos.length - receitas, "pagar"), parte(receitas, "receber")].filter(Boolean).join(" e ") || "Nenhuma conta criada";
+  const motivos = [...new Set(errados.map((r) => r.erro).filter(Boolean))].join(" ");
+  return `${criadas}.${errados.length ? ` ${errados.length} ${errados.length === 1 ? "ficou" : "ficaram"} na fila: ${motivos}` : ""}`;
 }

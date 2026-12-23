@@ -7,8 +7,8 @@ import { MODULO_IA } from "@/lib/ia/ferramentas";
 import { ErroFila } from "@/lib/importacoes/servidor";
 import { mandarMensagemParaFila } from "@/lib/importacoes/whatsapp-server";
 
-// A leitura de PDF e foto: até 2 tentativas de 25 s
-export const maxDuration = 60;
+// A leitura de PDF e foto: até 2 tentativas de 50 s
+export const maxDuration = 120;
 
 /**
  * POST /api/atendimento/mensagens/[id]/importacoes — manda a foto ou o PDF recebido nesta conversa para a fila de

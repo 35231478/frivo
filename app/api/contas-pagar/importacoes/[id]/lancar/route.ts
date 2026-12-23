@@ -3,6 +3,7 @@ import { FormaPagamento } from "@prisma/client";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
+import { pode } from "@/lib/permissoes";
 import { ErroFila, lancarDocumento } from "@/lib/importacoes/servidor";
 
 type Params = { params: Promise<{ id: string }> };
@@ -16,12 +17,17 @@ const schema = z.object({
   centroCustoId: z.string().max(50).nullable().optional(),
   contaBancariaId: z.string().max(50).nullable().optional(),
   formaPagamento: z.nativeEnum(FormaPagamento).nullable().optional(),
+  /** Só na receita: o cliente do cadastro */
+  clienteId: z.string().max(50).nullable().optional(),
+  /** Qual lançamento do arquivo; sem ele, o único */
+  lancamentoId: z.string().max(50).nullable().optional(),
 });
 
 /**
- * POST /api/contas-pagar/importacoes/[id]/lancar — o "Criar despesa" do documento: vira conta a pagar com o que a
- * pessoa conferiu na tela (descrição, valor, vencimento e categoria por cima da leitura e da regra), e o arquivo vira
- * o anexo da conta. Financeiro › fluxo de caixa; documento de outra empresa: 404; já lançado ou descartado: 409.
+ * POST /api/contas-pagar/importacoes/[id]/lancar — o "Criar despesa" e o "Criar receita" de um lançamento do arquivo: vira conta com
+ * o que a pessoa conferiu na tela (descrição, valor, vencimento e categoria por cima da leitura e da regra), e o arquivo
+ * vira o anexo da conta. Financeiro › fluxo de caixa e, na receita, também contas a receber; documento de outra empresa:
+ * 404; já lançado ou descartado: 409.
  */
 export async function POST(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
@@ -30,8 +36,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return erroDeValidacao(parsed.error);
+  const { lancamentoId, ...ajuste } = parsed.data;
   try {
-    return NextResponse.json(await lancarDocumento(u.empresaId, u.id ?? null, id, parsed.data), { status: 201 });
+    return NextResponse.json(await lancarDocumento(u.empresaId, u.id ?? null, id, ajuste, { lancamentoId, podeReceita: pode(u.permissoes, "financeiro", "contasReceber", u.role) }), { status: 201 });
   } catch (e) {
     if (e instanceof ErroFila) return NextResponse.json({ erro: e.message }, { status: e.status });
     throw e;

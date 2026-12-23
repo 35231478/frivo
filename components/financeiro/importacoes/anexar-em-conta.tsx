@@ -9,7 +9,7 @@ import { formatarData, formatarMoeda } from "@/lib/utils";
 import type { ContaDoDocumento } from "@/lib/importacoes/anexar-server";
 
 /** Importações: escolher a conta a pagar que já existe para receber o arquivo. As parecidas vêm primeiro. */
-export function AnexarEmConta({ docId, aoFechar, aoAnexar }: { docId: string; aoFechar: () => void; aoAnexar: (numero: string) => void }) {
+export function AnexarEmConta({ docId, lancamentoId = null, aoFechar, aoAnexar }: { docId: string; lancamentoId?: string | null; aoFechar: () => void; aoAnexar: (numero: string) => void }) {
   const [q, setQ] = useState("");
   const [contas, setContas] = useState<ContaDoDocumento[] | null>(null);
   const [erro, setErro] = useState("");
@@ -20,19 +20,19 @@ export function AnexarEmConta({ docId, aoFechar, aoAnexar }: { docId: string; ao
     let vale = true;
     const espera = setTimeout(async () => {
       try {
-        const r = await fetch(`${url}?q=${encodeURIComponent(q.trim())}`);
+        const r = await fetch(`${url}?q=${encodeURIComponent(q.trim())}${lancamentoId ? `&lancamento=${encodeURIComponent(lancamentoId)}` : ""}`);
         const d = await r.json();
         if (!vale) return;
         if (r.ok) { setContas(d.contas); setErro(""); } else setErro(d.erro ?? "Não foi possível pesquisar.");
       } catch { if (vale) setErro("Sem conexão. Tente de novo."); }
     }, q ? 300 : 0);
     return () => { vale = false; clearTimeout(espera); };
-  }, [q, url]);
+  }, [q, url, lancamentoId]);
 
   async function anexar(c: ContaDoDocumento) {
     setGravando(c.id);
     try {
-      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contaId: c.id }) });
+      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contaId: c.id, ...(lancamentoId && { lancamentoId }) }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível anexar.", "erro"); return; }
       aoAnexar(d.numero);

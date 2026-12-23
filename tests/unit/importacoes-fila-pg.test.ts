@@ -23,15 +23,16 @@ const PDF = (marca: string) => new TextEncoder().encode(`%PDF-1.4\n% ${marca}\n1
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 
 const ia = vi.hoisted(() => ({ chamadas: 0, falha: null as null | { msg: string; status: number }, leitura: null as any }));
-vi.mock("@/lib/financeiro/documento-despesa-ia", async (original) => {
-  const mod = await original<typeof import("@/lib/financeiro/documento-despesa-ia")>();
+vi.mock("@/lib/importacoes/ler-lancamentos-ia", async (original) => {
+  const mod = await original<typeof import("@/lib/importacoes/ler-lancamentos-ia")>();
+  const { receitaDaDespesa } = await import("@/lib/importacoes/lancamentos");
   const { ErroDocumento } = await import("@/lib/financeiro/documento-despesa");
   return {
     ...mod,
-    lerDocumentoComIa: vi.fn(async () => {
+    lerLancamentosComIa: vi.fn(async () => {
       ia.chamadas++;
       if (ia.falha) throw new ErroDocumento(ia.falha.msg, ia.falha.status);
-      return { leitura: ia.leitura, uso: { entrada: 10, saida: 5, cacheLeitura: 0, cacheEscrita: 0 }, modelo: "modelo-teste" };
+      return { lancamentos: [{ lado: "DESPESA", pagina: 1, leituras: { despesa: ia.leitura, receita: receitaDaDespesa(ia.leitura) } }], uso: { entrada: 10, saida: 5, cacheLeitura: 0, cacheEscrita: 0 }, modelo: "modelo-teste" };
     }),
   };
 });
@@ -115,8 +116,8 @@ describe.skipIf(!URL_PG)("Importações: a fila única (PostgreSQL real)", () =>
     expect(r.status).toBe(201);
     expect(r.json.recebidos.map((x: any) => x.nome)).toEqual(["nfe-4800.xml", "boleto-nuvem.pdf", "cupom.png"]);
     expect(r.json.recusados).toEqual([
-      { nome: "planilha.xlsx", erro: "Envie o XML da NF-e, o PDF ou a foto do documento." },
-      { nome: "outro.xml", erro: "Este XML não é de uma NF-e." },
+      { nome: "planilha.xlsx", erro: "Envie o XML da nota, o PDF ou a foto do documento." },
+      { nome: "outro.xml", erro: "Este XML não é de uma NF-e nem de uma NFS-e." },
     ]);
     const [xml, pdf, png] = await Promise.all(r.json.recebidos.map((x: any) => doc(x.id)));
     expect([xml.tipo, pdf.tipo, png.tipo]).toEqual(["application/xml", "application/pdf", "image/png"]);

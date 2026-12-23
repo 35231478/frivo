@@ -16,6 +16,8 @@ import { AvisoLeitura, BotaoLerDocumento, CampoChaveNfe, cadastroDoFornecedor, p
 import { confirmar } from "@/components/ui/avisos";
 import { documentoPendente } from "@/components/financeiro/lancamento/documento-pendente";
 import { itemDaFila, marcarLancado } from "@/components/financeiro/lancamento/fila-importacao";
+import { AvisoImportado, comOsDadosDaFila, hrefDeVolta, refDoImportado } from "@/components/financeiro/lancamento/importado";
+import type { ImportadoNoFormulario } from "@/lib/importacoes/servidor";
 import { URL_IMPORTAR_IA } from "@/lib/financeiro/importacao-ia";
 import type { LeituraCompleta } from "@/lib/financeiro/documento-despesa-server";
 import { TAMANHO_MAX_ANEXO_RECEBER } from "@/lib/financeiro/anexos-receber";
@@ -72,13 +74,15 @@ export function CampoObra({ valor, onChange, incluir }: { valor: string; onChang
  * linha digitável abaixo da forma (Boleto, à vista, sem repetir). Repetir lançamento é o bloco comum (P4,
  * lib/financeiro/recorrencia.ts: sempre com fim, com o rateio e o código), o mesmo da receita.
  */
-export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, importacaoId = null }: {
+export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, importacaoId = null, importado: importadoInicial = null }: {
   contaPadraoId?: string | null;
   copia?: CamposDaConta;
   /** O documento lido no chat da Frivo IA (?documento=): a tela abre preenchida com ele (documento-pendente) */
   documentoId?: string | null;
   /** O documento da fila do Importar com ajuda da IA (?importacao=): abre preenchida e o Salvar volta para a fila */
   importacaoId?: string | null;
+  /** O lançamento da fila de Importações (?importado=): abre preenchida e o Salvar tira o lançamento da fila */
+  importado?: ImportadoNoFormulario | null;
   /** O cabeçalho da página (título, ⓘ e voltar): aqui, para levar o botão Ler documento ao lado do título */
   cabecalho?: { titulo: string; dica?: string; voltar: string };
 }) {
@@ -86,8 +90,10 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, impo
   const modulos = useModulos();
   const comObra = modulos.tem("projetos") && pode("projetos", "visualizar");
   // Ler documento (Frivo IA, Fase 2): só na Nova em branco (não no Clonar) e com o módulo Frivo IA ligado
-  const comLeitura = !copia && modulos.tem(MODULO_IA);
-  const [leitura, setLeitura] = useState<LeituraCompleta | null>(null);
+  // Aberta pela fila de Importações: o documento já está lido lá
+  const [importado, setImportado] = useState(importadoInicial);
+  const comLeitura = !copia && !importadoInicial && modulos.tem(MODULO_IA);
+  const [leitura, setLeitura] = useState<LeituraCompleta | null>(importadoInicial?.despesa ?? null);
   // O arquivo lido vai para a aba Anexo (o PDF acima do limite dos anexos fica de fora, com o aviso)
   const [arquivoLido, setArquivoLido] = useState<File | null>(null);
   const [versaoLeitura, setVersaoLeitura] = useState(0);
@@ -111,7 +117,7 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, impo
   const chaveNfe = leitura?.leitura.chaveNfe ?? null;
   const [pedidoCompraId, setPedidoCompraId] = useState("");
   const [projetoId, setProjetoId] = useState("");
-  const [boleto, setBoleto] = useState("");
+  const [boleto, setBoleto] = useState(leitura?.leitura.tipo === "BOLETO" ? leitura.leitura.linhaDigitavel ?? "" : "");
   // Valor a confirmar (energia, água, cartão): só na repetição, como antes (proposta, tabela 1.3)
   const [valorEstimado, setValorEstimado] = useState(false);
 
@@ -119,15 +125,21 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, impo
   const comBoleto = (e: EstadoDoLancamento) => e.forma === "BOLETO" && !e.parcelado && !e.repetindo;
 
   const telaCheia = useTelaCheia();
+  const lido = leitura ? preenchimentoDaLeitura(leitura, anexoGrande ? null : arquivoLido) : null;
   const formulario = (
     // A leitura troca a tela inteira pelo que foi lido (key): os campos entram preenchidos e marcados
     <FormLancamento key={versaoLeitura} tipo="despesa" contaPadraoId={contaPadraoId} copia={copia}
-      documento={leitura ? preenchimentoDaLeitura(leitura, anexoGrande ? null : arquivoLido) : undefined}
+      documento={importado ? comOsDadosDaFila(lido, importado) : lido ?? undefined}
       cadastroContraparte={leitura ? cadastroDoFornecedor(leitura) : null}
-      aoSalvar={() => { setLeitura(null); setArquivoLido(null); if (daFila) marcarLancado(daFila.id); }}
-      voltarPara={daFila ? URL_IMPORTAR_IA.despesa : undefined}
+      aoSalvar={() => { setLeitura(null); setArquivoLido(null); setImportado(null); if (daFila) marcarLancado(daFila.id); }}
+      voltarPara={daFila ? URL_IMPORTAR_IA.despesa : importado ? hrefDeVolta(importado) : undefined}
       encaixes={{
-        antesDasInformacoes: leitura ? <AvisoLeitura leitura={leitura} extras={avisoAnexo ? [avisoAnexo] : undefined} /> : null,
+        antesDasInformacoes: leitura || importado ? (
+          <div className="space-y-2">
+            {leitura && <AvisoLeitura leitura={leitura} extras={avisoAnexo ? [avisoAnexo] : undefined} />}
+            {importado && <AvisoImportado i={importado} />}
+          </div>
+        ) : null,
         // Pedido de compra é do fornecedor: com um colaborador escolhido, não há o que buscar
         aoLadoDaContraparte: (e) => <CampoPedidoCompra fornecedorId={contraparteDaDespesa(e.contraparteId).fornecedorId ?? ""} valor={pedidoCompraId} onChange={setPedidoCompraId} />,
         // Obra e, quando a conta vem de uma NF-e lida, a chave dela no campo dela
@@ -168,6 +180,7 @@ export function NovaDespesa({ contaPadraoId, copia, cabecalho, documentoId, impo
         ...(e.repetindo && valorEstimado && { valorEstimado: true }),
         // A chave da NF-e lida vai junto (gravada em cada conta; a repetição não a leva)
         ...(!e.repetindo && chaveNfe && { chaveNfe }),
+        ...(importado && refDoImportado(importado)),
       })}
     />
   );

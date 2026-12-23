@@ -7,6 +7,8 @@ import {
   abaValida, agruparPorData, mensagemVaiParaFila, dadosIniciais, grupoDaData, motivoNaoLancar, regraQueCasa, situacaoDaAba, textoDuplicada, tituloDoDocumento,
   type RegraFila,
 } from "@/lib/importacoes/fila";
+import { textoCriadas } from "@/lib/importacoes/fila";
+import { ladoDoDocumento, observacaoDaConta, paginaDoLancamento, receitaDaDespesa, semRepetidos, situacaoDoDocumento } from "@/lib/importacoes/lancamentos";
 import type { LeituraDocumento } from "@/lib/financeiro/documento-despesa";
 
 const leitura = (o: Partial<LeituraDocumento> = {}) => ({
@@ -14,7 +16,9 @@ const leitura = (o: Partial<LeituraDocumento> = {}) => ({
   dataEmissao: "2026-12-13", valor: 412.9, vencimento: "2026-12-16", parcelas: [], linhaDigitavel: null, codigoBarras: null, chaveNfe: null,
   destinatarioDocumento: null, fornecedorTelefone: null, fornecedorEmail: null, fornecedorEndereco: null, duvidosos: [], ...o,
 }) as LeituraDocumento;
-const regra = (o: Partial<RegraFila>): RegraFila => ({ id: "r", tipo: "DESPESA", texto: "", descricao: null, categoriaId: "cat", fornecedorId: null, centroCustoId: null, ativo: true, ...o });
+const quem = (o: Partial<LeituraDocumento> = {}) => { const l = leitura(o); return { nome: l.fornecedorNome, documento: l.fornecedorDocumento }; };
+const doisLados = (o: Partial<LeituraDocumento> = {}) => { const despesa = leitura(o); return { despesa, receita: receitaDaDespesa(despesa) }; };
+const regra = (o: Partial<RegraFila>): RegraFila => ({ id: "r", tipo: "DESPESA", texto: "", descricao: null, categoriaId: "cat", contraparteId: null, centroCustoId: null, ativo: true, ...o });
 
 describe("Importações: as regras da fila", () => {
   it("as abas: só as conhecidas; o resto cai em Pendentes", () => {
@@ -44,11 +48,13 @@ describe("Importações: as regras da fila", () => {
       regra({ id: "receita", tipo: "RECEITA", texto: "NUVEMCONTA Sistemas Ltda" }),
       regra({ id: "inativa", ativo: false, texto: "NUVEMCONTA Sistemas Ltda" }),
     ];
-    expect(regraQueCasa(regras, leitura())?.id).toBe("longa");
-    expect(regraQueCasa([regra({ id: "cnpj", texto: "11.444.777/0001-61" })], leitura({ fornecedorNome: null }))?.id).toBe("cnpj");
+    expect(regraQueCasa(regras, quem())?.id).toBe("longa");
+    // Na receita, só a regra de receita (o texto procurado no cliente)
+    expect(regraQueCasa(regras, quem(), "RECEITA")?.id).toBe("receita");
+    expect(regraQueCasa([regra({ id: "cnpj", texto: "11.444.777/0001-61" })], quem({ fornecedorNome: null }))?.id).toBe("cnpj");
     // Só os dígitos do CNPJ não bastam se o texto tem letras; o CNPJ diferente não casa
-    expect(regraQueCasa([regra({ texto: "11444777000199" })], leitura())).toBeNull();
-    expect(regraQueCasa([regra({ texto: "Refrigas" })], leitura())).toBeNull();
+    expect(regraQueCasa([regra({ texto: "11444777000199" })], quem())).toBeNull();
+    expect(regraQueCasa([regra({ texto: "Refrigas" })], quem())).toBeNull();
     expect(regraQueCasa(regras, null)).toBeNull();
   });
 
@@ -71,10 +77,46 @@ describe("Importações: as regras da fila", () => {
   });
 
   it("o título na lista e o aviso de possível duplicada", () => {
-    expect(tituloDoDocumento("boleto.pdf", leitura())).toBe("NUVEMCONTA Sistemas Ltda");
-    expect(tituloDoDocumento("boleto.pdf", null)).toBe("boleto.pdf");
+    const um = { lado: "DESPESA" as const, leituras: doisLados() };
+    expect(tituloDoDocumento("boleto.pdf", [um])).toBe("NUVEMCONTA Sistemas Ltda");
+    expect(tituloDoDocumento("boleto.pdf", [{ ...um, leituras: null }])).toBe("boleto.pdf");
+    expect(tituloDoDocumento("notas.pdf", [um, um])).toBe("notas.pdf");
     expect(textoDuplicada({ tipo: "conta", numero: "CP-0042", valor: 10, vencimento: null, motivo: "boleto" })).toBe("A conta CP-0042 tem o mesmo boleto.");
     expect(textoDuplicada({ tipo: "nota", numero: "4800", valor: 10, vencimento: null, motivo: "chave" })).toBe("A NF-e 4800 de Notas de compra tem a mesma chave da NF-e.");
+  });
+
+  it("o lado pelo CNPJ: a empresa emitiu é receita, recebeu é despesa; sem nenhum dos dois, a sugestão", () => {
+    const empresa = "12.345.678/0001-95";
+    const lado = (emitente: string | null, destinatario: string | null, sugestao: "DESPESA" | "RECEITA" | null = null) => ladoDoDocumento({ emitente, destinatario, empresa, sugestao });
+    expect(lado("12345678000195", "11444777000161", "DESPESA")).toBe("RECEITA");
+    expect(lado("12345678000276", null)).toBe("RECEITA"); // a filial é a mesma empresa
+    expect(lado("11444777000161", "12345678000195", "RECEITA")).toBe("DESPESA");
+    expect([lado(null, null, "RECEITA"), lado(null, null), lado("11444777000161", null)]).toEqual(["RECEITA", "DESPESA", "DESPESA"]);
+    expect(ladoDoDocumento({ emitente: "11444777000161", destinatario: null, empresa: null, sugestao: "RECEITA" })).toBe("RECEITA");
+  });
+
+  it("a página: a do texto do PDF vence a informada; sem texto, só a que existe no arquivo", () => {
+    const chave = "35261233444555000162550010000048001000048005";
+    const textos = ["capa", `DANFE ${chave.replace(/(\d{4})/g, "$1 ")}`, "11.444.777/0001-61 total R$ 412,90", "11.444.777/0001-61 total R$ 412,90"];
+    expect(paginaDoLancamento(doisLados({ chaveNfe: chave }), 1, textos, 4)).toBe(2);
+    expect(paginaDoLancamento(doisLados(), 1, textos, 4)).toBe(3);
+    expect(paginaDoLancamento(doisLados(), 4, textos, 4)).toBe(4); // duas iguais: a informada desempata
+    expect(paginaDoLancamento(doisLados(), 2, ["", ""], 2)).toBe(2);
+    expect([paginaDoLancamento(doisLados(), 9, ["", ""], 2), paginaDoLancamento(doisLados(), 0, [], 2), paginaDoLancamento(doisLados(), 1, [], 0)]).toEqual([null, null, null]);
+    // A 2ª via da mesma nota não vira outro lançamento; duas notas parecidas, sim
+    expect(semRepetidos([{ leituras: doisLados({ chaveNfe: chave }) }, { leituras: doisLados({ chaveNfe: chave }) }, { leituras: doisLados() }, { leituras: doisLados() }])).toHaveLength(3);
+  });
+
+  it("a situação do arquivo, a observação da conta e o aviso do lote", () => {
+    const s = (...x: string[]) => situacaoDoDocumento(x.map((situacao) => ({ situacao })));
+    expect([s(), s("LANCADO", "PENDENTE"), s("LANCADO", "DESCARTADO"), s("DESCARTADO")]).toEqual(["PENDENTE", "PENDENTE", "LANCADO", "DESCARTADO"]);
+    expect([observacaoDaConta("notas.pdf", 3, true), observacaoDaConta("nota.pdf", 1, false), observacaoDaConta("nota.xml", null, true)])
+      .toEqual(["Importado de notas.pdf, página 3.", "Importado de nota.pdf.", "Importado de nota.xml."]);
+    expect(textoCriadas([{ ok: true, lado: "DESPESA" }, { ok: true, lado: "DESPESA" }, { ok: true, lado: "RECEITA" }])).toBe("2 contas a pagar criadas e 1 conta a receber criada.");
+    expect(textoCriadas([{ ok: true, lado: "RECEITA" }, { ok: false, erro: "Falta o valor." }, { ok: false, erro: "Falta o valor." }])).toBe("1 conta a receber criada. 2 ficaram na fila: Falta o valor.");
+    expect(textoCriadas([{ ok: false, erro: "Falta o cliente." }])).toBe("Nenhuma conta criada. 1 ficou na fila: Falta o cliente.");
+    expect(motivoNaoLancar({ situacao: "PENDENTE", valor: 1, vencimento: "2026-12-30", descricao: "x", lado: "RECEITA" })).toBe("Falta o cliente.");
+    expect(motivoNaoLancar({ situacao: "LANCADO", valor: 1, vencimento: null, lado: "RECEITA" })).toBe("Este documento já virou conta a receber.");
   });
 
   it("WhatsApp: só a foto ou o documento recebido, já baixado, de um tipo que a fila aceita", () => {

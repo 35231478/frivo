@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prepararEscolha } from "@/lib/clientes/escolha-server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { categoriaParaGravar, centroCustoParaGravar, contaBancariaParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
@@ -12,6 +13,7 @@ import { ErroConta, corpoErroConta, parcelarConta, planoSchema } from "@/lib/fin
 import { ErroRateio, conferirRateio, gravarRateio, rateioSchema, type RateioConferido } from "@/lib/financeiro/rateio-receber-server";
 import { criarRepeticao, motivoRepeticao, regraDaEntrada, repeticaoSchema } from "@/lib/financeiro/recorrencia-receber-server";
 import { criarReceita, dadosDaReceita, DETALHE_LANCAMENTO_MANUAL, type EntradaReceita } from "@/lib/financeiro/nova-receita-server";
+import { comRecusaDaFila, refImportadoSchema, usarImportado } from "@/lib/importacoes/formulario-server";
 import { conferirRetencaoAvulsa, retencaoAvulsaSchema, type CamposRetencaoAvulsa } from "@/lib/financeiro/retencao-avulsa";
 
 const schema = z.object({
@@ -47,9 +49,15 @@ const schema = z.object({
    * conta cobra), conferido no centavo. Não se combina com a repetição.
    */
   retencao: retencaoAvulsaSchema.optional().nullable(),
+  /** Aberta pela fila de Importações: o lançamento do arquivo sai da fila junto com a conta */
+  importado: refImportadoSchema.optional().nullable(),
 });
 
 export async function POST(req: NextRequest) {
+  return comRecusaDaFila(() => criar(req));
+}
+
+async function criar(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "contasReceber");
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user.empresaId;
@@ -57,6 +65,13 @@ export async function POST(req: NextRequest) {
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success) return erroDeValidacao(parsed.error);
   const d = parsed.data;
+  if (d.importado) {
+    // A fila de Importações é do fluxo de caixa: quem não abre a fila não tira nada dela
+    const fila = await exigirPermissao("financeiro", "fluxoCaixa");
+    if (fila.erro) return fila.resposta;
+  }
+  const sairDaFila = (tx: Prisma.TransactionClient, contaId: string) =>
+    usarImportado(tx, { empresaId, usuarioId: guard.session.user.id ?? null, importado: d.importado, lado: "RECEITA", contaId });
   if (d.repeticao && (d.parcelas?.length ?? 0) > 1) return erroNoCampo("repeticao", "Repetir lançamento e parcelamento não se combinam: escolha um dos dois.");
   if (d.repeticao && d.retencao) return erroNoCampo("retencao", "Repetir lançamento e retenção na fonte não se combinam: para cobrança recorrente, use o contrato.");
   let retencao: CamposRetencaoAvulsa | null = null;
@@ -109,7 +124,8 @@ export async function POST(req: NextRequest) {
 
   if (regra) {
     // Repetir: a regra e TODAS as ocorrências de uma vez, na mesma transação (ou tudo, ou nada)
-    const r = await prisma.$transaction((tx) => criarRepeticao(tx, {
+    const r = await prisma.$transaction(async (tx) => {
+      const criada = await criarRepeticao(tx, {
       empresaId, usuarioId: guard.session.user.id, regra, rateio: rateio?.linhas ?? null,
       dados: {
         clienteId: d.clienteId, clienteCnpj: cliente.cpfCnpj, descricao: d.descricao, valor: d.valor,
@@ -117,7 +133,10 @@ export async function POST(req: NextRequest) {
         contaBancariaId: contaBancaria.contaBancariaId ?? null, banco: contaBancaria.banco ?? (d.banco || null),
         formaPagamento: d.formaPagamento || null, codigoReferencia: d.codigoReferencia || null, observacao: d.observacao || null, nsu: d.nsu || null,
       },
-    }), { timeout: 60_000 });
+      });
+      await sairDaFila(tx, criada.contas[0].id);
+      return criada;
+    }, { timeout: 60_000 });
     return NextResponse.json({
       recorrenciaId: r.recorrencia.id, ocorrencias: r.contas.length,
       contas: r.contas.map((c) => ({ id: c.id, numero: c.numero, recorrenciaNumero: c.recorrenciaNumero })),
@@ -146,7 +165,11 @@ export async function POST(req: NextRequest) {
   };
   if (!parcelado && !rateio) {
     // À vista, sem rateio: o caminho único da Nova receita (o mesmo da importação por planilha)
-    const conta = await prisma.$transaction((tx) => criarReceita(tx, { empresaId, usuarioId: guard.session.user.id, entrada }));
+    const conta = await prisma.$transaction(async (tx) => {
+      const c = await criarReceita(tx, { empresaId, usuarioId: guard.session.user.id, entrada });
+      await sairDaFila(tx, c.id);
+      return c;
+    });
     return NextResponse.json(conta, { status: 201 });
   }
   const numero = await proximoNumeroContaReceber(empresaId);
@@ -157,6 +180,7 @@ export async function POST(req: NextRequest) {
       const c = await tx.contaReceber.create({ data: dados });
       await gravarRateio(tx, { empresaId, contaId: c.id, linhas: rateio!.linhas });
       await registrarEventoCR({ empresaId, contaReceberId: c.id, tipo: "CRIADA", detalhe: DETALHE_LANCAMENTO_MANUAL, usuarioId: guard.session.user.id }, tx);
+      await sairDaFila(tx, c.id);
       return c;
     });
     return NextResponse.json(conta, { status: 201 });
@@ -169,6 +193,7 @@ export async function POST(req: NextRequest) {
       if (rateio) await gravarRateio(tx, { empresaId, contaId: conta.id, linhas: rateio.linhas });
       await registrarEventoCR({ empresaId, contaReceberId: conta.id, tipo: "CRIADA", detalhe: DETALHE_LANCAMENTO_MANUAL, usuarioId: guard.session.user.id }, tx);
       const parcelas = await parcelarConta(tx, { empresaId, contaId: conta.id, parcelas: d.parcelas!, usuarioId: guard.session.user.id });
+      await sairDaFila(tx, conta.id);
       return { ...conta, parcelas: parcelas.map((x) => ({ id: x.id, numero: x.numero })) };
     }, { timeout: 20_000 });
     return NextResponse.json(r, { status: 201 });

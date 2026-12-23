@@ -117,7 +117,7 @@ function daConta(c: CamposDaConta): Form {
 export type DestaqueCampo = "lido" | "conferir" | "naoLido" | "sugerido";
 export type CampoDestacavel = "contraparte" | "dataCompetencia" | "descricao" | "valor" | "codigoReferencia" | "dataVencimento" | "forma" | "categoria";
 export interface PreenchimentoDocumento {
-  campos: { contraparteId?: string; competencia?: string; descricao?: string; valor?: number | null; codigoReferencia?: string; vencimento?: string | null; forma?: string; categoriaId?: string };
+  campos: { contraparteId?: string; competencia?: string; descricao?: string; valor?: number | null; codigoReferencia?: string; vencimento?: string | null; forma?: string; categoriaId?: string; centroCustoId?: string; contaBancariaId?: string };
   /** As duplicatas da nota (duas ou mais): a conta abre parcelada com estes vencimentos e valores */
   parcelas?: ParcelaPlano[];
   destaques: Partial<Record<CampoDestacavel, DestaqueCampo>>;
@@ -150,7 +150,7 @@ function doDocumento(d: PreenchimentoDocumento, contaPadraoId: string | null, ca
     ...base,
     contraparteId: c.contraparteId ?? "", competencia: c.competencia ?? base.competencia, descricao: c.descricao ?? "",
     valor: c.valor ?? null, codigoReferencia: c.codigoReferencia ?? "", forma: c.forma ?? "",
-    categoriaId: c.categoriaId || base.categoriaId,
+    categoriaId: c.categoriaId || base.categoriaId, centroCustoId: c.centroCustoId ?? "", contaBancariaId: c.contaBancariaId ?? base.contaBancariaId,
     // Sem vencimento lido, fica vazio para a pessoa informar (nunca o padrão calculado, que pareceria lido)
     vencimento: c.vencimento ?? "",
     parcelamento: n >= 2 && OPCOES_PARCELAMENTO.includes(n) ? n : "AVISTA",

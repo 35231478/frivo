@@ -537,6 +537,7 @@ model Empresa {
   notasCompraDescartes    NotaCompraDescarte[]
   notasRecebidas          NotaRecebida[]
   documentosImportados    DocumentoImportado[]
+  documentosLancamentos   DocumentoImportadoLancamento[]
   caixaEmailImportacao    CaixaEmailImportacao?
   pushEnvios              PushEnvio[]
   deParasProduto          DeParaProdutoFornecedor[]
@@ -1385,6 +1386,7 @@ model Usuario {
   fornecedorAnexos       FornecedorAnexo[]           @relation("FornecedorAnexoAutor")
   documentosImportados   DocumentoImportado[]        @relation("DocumentoImportadoPor")
   documentosResolvidos   DocumentoImportado[]        @relation("DocumentoResolvidoPor")
+  lancamentosResolvidos  DocumentoImportadoLancamento[]
   orcamentoEventos       OrcamentoEvento[]           @relation("OrcamentoEventoAutor")
   contaReceberEventos    ContaReceberEvento[]        @relation("ContaReceberEventoUsuario")
   recebimentosReceber    ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoUsuario")
@@ -5795,6 +5797,7 @@ model ContaReceber {
   rateios      ContaReceberRateio[]
   /// Anexos (PR 5): PDF e imagens da conta, com o arquivo fora do banco
   anexos       ContaReceberAnexo[]
+  documentosLancamentos DocumentoImportadoLancamento[]
   /// Repetir lançamento (PR 4): a regra que gerou a conta e o número dela no conjunto ("5/12"; o total é o número de
   /// ocorrências da regra). O índice único (regra, número) é a trava contra conta em dobro; nulos não conflitam
   recorrenciaId     String?                  @map("recorrencia_id")
@@ -6802,6 +6805,7 @@ model ContaPagar {
   anexos              ContaPagarAnexo[]
   notasRecebidas      NotaRecebida[]
   documentosImportados DocumentoImportado[]
+  documentosLancamentos DocumentoImportadoLancamento[]
   pagamentos          PagamentoContaPagar[]
   /// Reembolso de despesa de campo que gerou esta conta
   despesaCampo        DespesaCampo?
@@ -8475,11 +8479,46 @@ model DocumentoImportado {
   contaPagar   ContaPagar? @relation(fields: [contaPagarId], references: [id], onDelete: SetNull)
   criadoPor    Usuario?    @relation("DocumentoImportadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
   resolvidoPor Usuario?    @relation("DocumentoResolvidoPor", fields: [resolvidoPorId], references: [id], onDelete: SetNull)
+  lancamentos  DocumentoImportadoLancamento[]
 
   @@unique([empresaId, sha256])
   @@index([empresaId, situacao, criadoEm])
   @@index([contaPagarId])
   @@map("documentos_importados")
+}
+
+/// Importações (23/12): os lançamentos de cada arquivo da fila. Um PDF com cinco notas tem cinco linhas, cada uma com a
+/// página de onde saiu. O documento sem linha aqui (o que já estava na fila) conta como uma despesa só.
+model DocumentoImportadoLancamento {
+  id             String    @id @default(cuid())
+  empresaId      String    @map("empresa_id")
+  documentoId    String    @map("documento_id")
+  ordem          Int
+  /// A página do PDF de onde saiu; vazia no XML e quando não deu para saber
+  pagina         Int?
+  /// DESPESA | RECEITA (texto + CHECK no banco)
+  lado           String    @default("DESPESA")
+  /// A leitura dos dois lados (LeiturasDoLancamento de lib/importacoes/lancamentos)
+  leitura        Json?
+  /// PENDENTE | LANCADO | DESCARTADO (texto + CHECK no banco)
+  situacao       String    @default("PENDENTE")
+  contaPagarId   String?   @map("conta_pagar_id")
+  contaReceberId String?   @map("conta_receber_id")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+  resolvidoEm    DateTime? @map("resolvido_em")
+  resolvidoPorId String?   @map("resolvido_por_id")
+
+  empresa      Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  documento    DocumentoImportado @relation(fields: [documentoId], references: [id], onDelete: Cascade)
+  contaPagar   ContaPagar?        @relation(fields: [contaPagarId], references: [id], onDelete: SetNull)
+  contaReceber ContaReceber?      @relation(fields: [contaReceberId], references: [id], onDelete: SetNull)
+  resolvidoPor Usuario?           @relation(fields: [resolvidoPorId], references: [id], onDelete: SetNull)
+
+  @@unique([documentoId, ordem])
+  @@index([empresaId, situacao])
+  @@index([contaPagarId])
+  @@index([contaReceberId])
+  @@map("documentos_importados_lancamentos")
 }
 
 /// IMPORTAÇÕES › e-mail de entrada: a caixa de cada empresa. O endereço é `<endereco>@<RESEND_RECEBIMENTO_DOMINIO>`; só

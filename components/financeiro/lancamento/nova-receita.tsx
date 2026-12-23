@@ -14,6 +14,8 @@ import type { ContaJaLancada, LeituraReceitaCompleta } from "@/lib/financeiro/do
 import type { RegraRetencao } from "@/lib/financeiro/regra-retencao";
 import { TAMANHO_MAX_ANEXO_RECEBER, motivoAnexoRecusado } from "@/lib/financeiro/anexos-receber";
 import { itemDaFila, marcarLancado } from "@/components/financeiro/lancamento/fila-importacao";
+import { AvisoImportado, comOsDadosDaFila, hrefDeVolta, refDoImportado } from "@/components/financeiro/lancamento/importado";
+import type { ImportadoNoFormulario } from "@/lib/importacoes/servidor";
 import { URL_IMPORTAR_IA } from "@/lib/financeiro/importacao-ia";
 
 /** O módulo Frivo IA (lib/modulos/catalogo.ts; o mesmo de MODULO_IA, que mora num arquivo do servidor) */
@@ -102,7 +104,7 @@ export function AvisoLeituraReceita({ leitura, extras = [] }: { leitura: Leitura
  * nota emitida pela empresa é lido sem IA; a foto ou o PDF (nota, contrato, pedido) pela IA. A leitura troca a tela pelo
  * que foi lido (key); quem grava é o Salvar de sempre. Sem o módulo Frivo IA, ou no Clonar, o botão não aparece.
  */
-export function NovaReceita({ contaPadraoId, categoriaInicial, copia, retencao, cabecalho, abrirLeitura = false, importacaoId = null }: {
+export function NovaReceita({ contaPadraoId, categoriaInicial, copia, retencao, cabecalho, abrirLeitura = false, importacaoId = null, importado: importadoInicial = null }: {
   contaPadraoId: string | null;
   categoriaInicial: string;
   copia?: CamposDaConta;
@@ -112,10 +114,14 @@ export function NovaReceita({ contaPadraoId, categoriaInicial, copia, retencao, 
   abrirLeitura?: boolean;
   /** Veio do Importar com ajuda da IA (?importacao=): abre com o documento da fila e o Salvar volta para ela */
   importacaoId?: string | null;
+  /** O lançamento da fila de Importações (?importado=): abre preenchida e o Salvar tira o lançamento da fila */
+  importado?: ImportadoNoFormulario | null;
 }) {
   const modulos = useModulos();
-  const comLeitura = !copia && modulos.tem(MODULO_IA);
-  const [leitura, setLeitura] = useState<LeituraReceitaCompleta | null>(null);
+  // Aberta pela fila de Importações: o documento já está lido lá
+  const [importado, setImportado] = useState(importadoInicial);
+  const comLeitura = !copia && !importadoInicial && modulos.tem(MODULO_IA);
+  const [leitura, setLeitura] = useState<LeituraReceitaCompleta | null>(importadoInicial?.receita ?? null);
   const [arquivoLido, setArquivoLido] = useState<File | null>(null);
   const [versao, setVersao] = useState(0);
   const aoLer = (l: LeituraReceitaCompleta, arquivo: File | null) => { setLeitura(l); setArquivoLido(arquivo); setVersao((v) => v + 1); };
@@ -130,6 +136,7 @@ export function NovaReceita({ contaPadraoId, categoriaInicial, copia, retencao, 
   const avisoAnexo = anexoGrande ? `O arquivo tem mais de ${Math.round(TAMANHO_MAX_ANEXO_RECEBER / 1024 / 1024)} MB e não vai anexado na conta.` : null;
   const titulo = leitura ? tituloJaLancada(leitura.duplicadas) : null;
   const telaCheia = useTelaCheia();
+  const lido = leitura ? preenchimentoDaLeituraReceita(leitura, anexavel) : null;
   const botaoLer = comLeitura ? <BotaoLerDocumento<LeituraReceitaCompleta> onLido={aoLer} rota={ROTA_LER_RECEITA}
     rotuloXml="Enviar XML da nota (NF-e ou NFS-e)" comBoleto={false} abrirAoCarregar={abrirLeitura} /> : undefined;
 
@@ -140,10 +147,16 @@ export function NovaReceita({ contaPadraoId, categoriaInicial, copia, retencao, 
         ? botaoLer && <AcoesTelaCheia>{botaoLer}</AcoesTelaCheia>
         : <PageHeader title={cabecalho.titulo} dica={cabecalho.dica} backHref={cabecalho.voltar} actions={botaoLer} />}
       <FormLancamento key={versao} tipo="receita" contaPadraoId={contaPadraoId} categoriaInicial={categoriaInicial} copia={copia} retencao={retencao}
-        documento={leitura ? preenchimentoDaLeituraReceita(leitura, anexavel) : undefined}
-        aoSalvar={() => { setLeitura(null); setArquivoLido(null); if (daFila) marcarLancado(daFila.id); }}
-        voltarPara={daFila ? URL_IMPORTAR_IA.receita : undefined}
-        encaixes={{ antesDasInformacoes: leitura ? <AvisoLeituraReceita leitura={leitura} extras={avisoAnexo ? [avisoAnexo] : undefined} /> : null }}
+        documento={importado ? comOsDadosDaFila(lido, importado) : lido ?? undefined}
+        extras={importado ? refDoImportado(importado) : undefined}
+        aoSalvar={() => { setLeitura(null); setArquivoLido(null); setImportado(null); if (daFila) marcarLancado(daFila.id); }}
+        voltarPara={daFila ? URL_IMPORTAR_IA.receita : importado ? hrefDeVolta(importado) : undefined}
+        encaixes={{ antesDasInformacoes: leitura || importado ? (
+          <div className="space-y-2">
+            {leitura && <AvisoLeituraReceita leitura={leitura} extras={avisoAnexo ? [avisoAnexo] : undefined} />}
+            {importado && <AvisoImportado i={importado} />}
+          </div>
+        ) : null }}
         confirmarAntesDeSalvar={titulo ? () => confirmar({
           titulo: "Possível duplicidade", mensagem: `${titulo} Salvar mesmo assim?`,
           confirmarTexto: "Salvar mesmo assim", cancelarTexto: "Voltar e conferir",

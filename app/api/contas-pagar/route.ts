@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { podeVerDadosPagamento, semDestinoDePagamento } from "@/lib/reembolso/pagamento";
 import { modulosDesligados } from "@/lib/modulos/servidor";
@@ -23,6 +24,7 @@ import { ErroRateio, rateioSchema, type RateioConferido } from "@/lib/financeiro
 import { conferirRateioDespesa, gravarRateioPagar, rateioDasParcelas } from "@/lib/financeiro/rateio-pagar-server";
 import { motivoRepeticao, regraDaEntrada, repeticaoSchema } from "@/lib/financeiro/recorrencia-receber-server";
 import { criarRepeticaoPagar } from "@/lib/financeiro/conta-pagar-recorrencia-server";
+import { comRecusaDaFila, refImportadoSchema, usarImportado } from "@/lib/importacoes/formulario-server";
 import { condicoesDaFolha, recusaVirarFolha, semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
 
 /**
@@ -49,6 +51,8 @@ const schema = contaPagarSchema.extend({
    * salvar, o cadastro ganha a etiqueta Fornecedor (com a linha no Histórico) e a conta grava o fornecedor dele.
    */
   cadastroClienteId: z.string().trim().optional().nullable(),
+  /** Aberta pela fila de Importações: o lançamento do arquivo sai da fila junto com a conta */
+  importado: refImportadoSchema.optional().nullable(),
 });
 
 export async function GET() {
@@ -73,6 +77,10 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  return comRecusaDaFila(() => criar(req));
+}
+
+async function criar(req: NextRequest) {
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user.empresaId;
@@ -140,6 +148,9 @@ export async function POST(req: NextRequest) {
   try { obra = await obraParaGravar(d.projetoId, empresaId); }
   catch (e) { if (e instanceof ErroObraDaConta) return erroNoCampo("projetoId", e.message, e.status); throw e; }
 
+  const sairDaFila = (tx: Prisma.TransactionClient, contaId: string) =>
+    usarImportado(tx, { empresaId, usuarioId: guard.session.user.id ?? null, importado: d.importado, lado: "DESPESA", contaId });
+
   const quem = { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" };
   // Fase 2: quem é só Cliente ganha a etiqueta Fornecedor depois de todas as conferências, logo antes da conta. Lançar
   // despesa já exige Financeiro › Fluxo de caixa, a mesma permissão de marcar a etiqueta Fornecedor
@@ -155,7 +166,8 @@ export async function POST(req: NextRequest) {
   const tecnicoId = colaborador.tecnicoId ?? null;
   if (regra) {
     // Repetir: a regra e TODAS as ocorrências de uma vez, na mesma transação (ou tudo, ou nada)
-    const r = await prisma.$transaction((tx) => criarRepeticaoPagar(tx, {
+    const r = await prisma.$transaction(async (tx) => {
+      const criada = await criarRepeticaoPagar(tx, {
       empresaId, usuarioId: guard.session.user.id ?? null, regra, rateio: rateio?.linhas ?? null,
       dados: {
         descricao: d.descricao, valor: d.valorTotal,
@@ -165,7 +177,11 @@ export async function POST(req: NextRequest) {
         contaBancariaId: contaPagamento.contaBancariaId ?? null, formaPagamento: d.formaPagamento || null,
         codigoReferencia: d.codigoReferencia || null, observacao: d.observacao || null, projetoId: obra.projetoId ?? null,
       },
-    }), { timeout: 60_000, maxWait: 10_000 });
+      });
+      // O arquivo da fila vai para a 1ª ocorrência
+      await sairDaFila(tx, criada.contas[0].id);
+      return criada;
+    }, { timeout: 60_000, maxWait: 10_000 });
     if (obra.projetoId) {
       for (const c of r.contas) await registrarContaNaObra(empresaId, quem, null, obra.projetoId, { numero: c.numero, descricao: d.descricao, valorTotal: d.valorTotal });
     }
@@ -190,6 +206,7 @@ export async function POST(req: NextRequest) {
     const conta = await prisma.$transaction(async (tx) => {
       const c = await tx.contaPagar.create({ data: { ...dados, ...boleto.dados } });
       if (rateios[0]) await gravarRateioPagar(tx, { empresaId, contaId: c.id, linhas: rateios[0] });
+      await sairDaFila(tx, c.id);
       return c;
     });
     if (conta.projetoId) await registrarContaNaObra(empresaId, quem, null, conta.projetoId, conta);
@@ -214,6 +231,7 @@ export async function POST(req: NextRequest) {
       // A 1ª parcela é o lançamento: aponta para ela mesma
       criadas.push(lancamentoId ? c : await tx.contaPagar.update({ where: { id: c.id }, data: { lancamentoId: c.id } }));
     }
+    await sairDaFila(tx, criadas[0].id);
     return criadas;
   }, { timeout: 20_000 });
   for (const c of contas) if (c.projetoId) await registrarContaNaObra(empresaId, quem, null, c.projetoId, c);

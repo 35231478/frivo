@@ -1,15 +1,17 @@
 "use client";
 
 /**
- * IMPORTAÇÕES (21/12, paridade com o Conta Azul) — a fila única dos documentos de despesa: a lista à esquerda (agrupada
- * por quando chegou), o arquivo no centro e, embaixo, o lançamento a confirmar (o que foi lido, a regra que casou e os
- * campos para conferir antes de virar conta a pagar). Seleção em lote: Criar despesas e Descartar (Restaurar, nos
- * descartados). No celular: a lista; o documento abre por cima, com Voltar.
+ * IMPORTAÇÕES (21/12, paridade com o Conta Azul) — a fila única dos documentos de despesa e de receita: a lista à
+ * esquerda (agrupada por quando chegou), o arquivo no centro e, ao lado, o lançamento a confirmar (o que foi lido, a
+ * regra que casou e os campos para conferir antes de virar conta). O arquivo com vários lançamentos (um PDF com cinco
+ * notas) lista cada um com a página dele, e a prévia abre nela. "Transformar em" troca o lado: receita ou despesa.
+ * Seleção em lote: Criar lançamentos e Descartar (Restaurar, nos descartados). No celular: a lista; o documento abre
+ * por cima, com Voltar.
  */
 import { useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, Ban, ChevronDown, Download, FileText, Loader2, Paperclip, RotateCcw, ScanText, CheckCircle2, Upload, Wand2 } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowLeftRight, ArrowUp, Ban, ChevronDown, Download, FileText, Loader2, Paperclip, RotateCcw, ScanText, SquareSplitHorizontal, CheckCircle2, Upload, Wand2 } from "lucide-react";
 import { CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { FormField } from "@/components/ui/form-field";
@@ -21,8 +23,12 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { SeletorCategoria } from "@/components/financeiro/seletor-categoria";
 import { cn, formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
-import { ABAS_FILA, LABEL_ORIGEM_FILA, MAX_ARQUIVOS_POR_ENVIO, TIPOS_FILTRO_FILA, agruparPorData, motivoNaoLancar, textoDuplicada, tipoParaFiltro, type AbaFila, type MaisCamposLancamento, type OrigemFila } from "@/lib/importacoes/fila";
-import type { DetalheFila, ItemFila, TelaFila } from "@/lib/importacoes/servidor";
+import { ABAS_FILA, LABEL_ORIGEM_FILA, MAX_ARQUIVOS_POR_ENVIO, TIPOS_FILTRO_FILA, agruparPorData, motivoNaoLancar, textoCriadas, textoDuplicada, tipoParaFiltro, type AbaFila, type MaisCamposLancamento, type OrigemFila } from "@/lib/importacoes/fila";
+import { LABEL_LADO, MSG_SEM_RECEITA, outroLado, type LadoLancamento } from "@/lib/importacoes/lancamentos";
+import { guardarRascunho, hrefFormularioCompleto } from "@/components/financeiro/lancamento/importado";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
+import { ClienteCombobox } from "@/components/ui/cliente-combobox";
+import type { DetalheFila, ItemFila, LancamentoFila, TelaFila } from "@/lib/importacoes/servidor";
 import type { TelaCaixaEmail } from "@/lib/importacoes/email-server";
 import { BotaoCaixaEmail } from "@/components/financeiro/importacoes/caixa-email";
 import { AnexarEmConta } from "@/components/financeiro/importacoes/anexar-em-conta";
@@ -33,8 +39,18 @@ import { LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 
 /** O rótulo dos botões do documento: escondido no celular e na coluna estreita (tela larga, documento ao lado do lançamento) */
 const SO_TEXTO_LARGO = "hidden sm:inline xl:hidden 2xl:inline";
-const hrefDoc = (aba: AbaFila, id?: string | null) => `/financeiro/importacoes?aba=${aba}${id ? `&doc=${id}` : ""}`;
+const hrefDoc = (aba: AbaFila, id?: string | null, item?: string | null) => `/financeiro/importacoes?aba=${aba}${id ? `&doc=${id}` : ""}${item ? `&item=${item}` : ""}`;
 const plural = (n: number, um: string, varios: string) => (n === 1 ? `1 ${um}` : `${n} ${varios}`);
+
+/** O valor com a seta do lado (como na lista do Conta Azul): para cima entra, para baixo sai */
+function Valor({ valor, lado }: { valor: number; lado: LadoLancamento | null }) {
+  const Seta = lado === "RECEITA" ? ArrowUp : ArrowDown;
+  return (
+    <span className="inline-flex items-center gap-0.5 tabular-nums">
+      {lado && <Seta className={cn("w-3.5 h-3.5", lado === "RECEITA" ? "text-ok" : "text-atrasado")} aria-label={LABEL_LADO[lado]} />}{formatarMoeda(valor)}
+    </span>
+  );
+}
 
 async function postar(url: string, corpo?: unknown) {
   const r = await fetch(url, { method: "POST", ...(corpo !== undefined ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : {}) });
@@ -126,7 +142,7 @@ function Soltar({ aba, grande }: { aba: AbaFila; grande?: boolean }) {
         {progresso ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <Upload className="w-4 h-4" aria-hidden />}
         {progresso ?? "Escolha ou arraste os arquivos"}
       </button>
-      {grande && <p className="mt-1 text-xs text-ink-muted">XML da NF-e, PDF ou foto do documento, até {MAX_ARQUIVOS_POR_ENVIO} por vez.</p>}
+      {grande && <p className="mt-1 text-xs text-ink-muted">XML da nota, PDF ou foto do documento, até {MAX_ARQUIVOS_POR_ENVIO} por vez.</p>}
       <input ref={campo} type="file" multiple hidden accept=".xml,.pdf,image/jpeg,image/png,image/webp,application/pdf,text/xml,application/xml"
         onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; void enviar(fs); }} />
     </div>
@@ -135,8 +151,13 @@ function Soltar({ aba, grande }: { aba: AbaFila; grande?: boolean }) {
 
 /* ───────── A tela ───────── */
 
-export function FilaImportacoes({ tela, podeLancar, abertoNoCelular, ajuda, caixaEmail }: {
-  tela: TelaFila; podeLancar: boolean; abertoNoCelular: boolean; ajuda?: ReactNode;
+type Resultados = { ok: boolean; lado?: LadoLancamento; erro?: string }[];
+
+export function FilaImportacoes({ tela, podeLancar, podeReceita = false, abertoNoCelular, ajuda, caixaEmail }: {
+  tela: TelaFila; podeLancar: boolean;
+  /** Também pode criar conta a receber */
+  podeReceita?: boolean;
+  abertoNoCelular: boolean; ajuda?: ReactNode;
   /** A caixa de e-mail de entrada (só quando o servidor tem o recebimento configurado) */
   caixaEmail?: TelaCaixaEmail | null;
 }) {
@@ -163,10 +184,8 @@ export function FilaImportacoes({ tela, podeLancar, abertoNoCelular, ajuda, caix
       const { ok, d } = await postar("/api/contas-pagar/importacoes/lote", { acao, ids: marcados });
       if (!ok) { toast(d.erro ?? "Não foi possível agora.", "erro"); return; }
       if (acao === "lancar") {
-        const res = (d.resultados ?? []) as { ok: boolean; erro?: string }[];
-        const certos = res.filter((x) => x.ok).length;
-        const errados = res.filter((x) => !x.ok);
-        toast(`${plural(certos, "conta a pagar criada", "contas a pagar criadas")}.${errados.length ? ` ${plural(errados.length, "ficou", "ficaram")} na fila: ${[...new Set(errados.map((x) => x.erro))].join(" ")}` : ""}`, errados.length && !certos ? "erro" : undefined);
+        const res = (d.resultados ?? []) as Resultados;
+        toast(textoCriadas(res), res.some((x) => x.ok) ? undefined : "erro");
       } else {
         toast(acao === "descartar" ? `${plural(d.alterados ?? 0, "documento descartado", "documentos descartados")}.` : `${plural(d.alterados ?? 0, "documento voltou", "documentos voltaram")} para Pendentes.`);
       }
@@ -187,7 +206,7 @@ export function FilaImportacoes({ tela, podeLancar, abertoNoCelular, ajuda, caix
       {!itens.length ? (
         <div className="card p-6 space-y-4" data-fila-vazia>
           <p className="text-sm text-ink-muted text-center">
-            {aba === "pendentes" ? "Nenhum documento pendente. Envie o PDF, a foto ou o XML da despesa e confira antes de lançar." : aba === "lancados" ? "Nenhum documento lançado ainda." : "Nenhum documento descartado."}
+            {aba === "pendentes" ? "Nenhum documento pendente. Envie o PDF, a foto ou o XML e confira antes de lançar." : aba === "lancados" ? "Nenhum documento lançado ainda." : "Nenhum documento descartado."}
           </p>
           {podeLancar && aba === "pendentes" && <Soltar aba={aba} grande />}
         </div>
@@ -202,7 +221,7 @@ export function FilaImportacoes({ tela, podeLancar, abertoNoCelular, ajuda, caix
                 <span className="text-ink-muted flex-1 whitespace-nowrap">{marcados.length ? `${marcados.length} marcado${marcados.length > 1 ? "s" : ""}` : "Todos"}</span>
                 {aba === "pendentes" ? (
                   <>
-                    <button type="button" className="btn-secondary h-8 py-0 px-2.5 text-xs whitespace-nowrap" disabled={!marcados.length || ocupado} onClick={() => emLote("lancar")} data-lote-lancar>Criar despesas</button>
+                    <button type="button" className="btn-secondary h-8 py-0 px-2.5 text-xs whitespace-nowrap" disabled={!marcados.length || ocupado} onClick={() => emLote("lancar")} data-lote-lancar>Criar lançamentos</button>
                     <button type="button" className="btn-ghost h-8 py-0 px-2 text-xs whitespace-nowrap" disabled={!marcados.length || ocupado} onClick={() => emLote("descartar")} data-lote-descartar>Descartar</button>
                   </>
                 ) : (
@@ -227,7 +246,7 @@ export function FilaImportacoes({ tela, podeLancar, abertoNoCelular, ajuda, caix
           {selecionado ? (
             <div className={cn("grid gap-4 min-w-0 items-start xl:grid-cols-2", !abertoNoCelular && "hidden lg:grid")}>
               <Link href={hrefDoc(aba)} className="lg:hidden inline-flex items-center gap-1 text-sm text-brand-700" data-voltar-fila><ArrowLeft className="w-4 h-4" aria-hidden />Voltar à lista</Link>
-              <DocumentoAberto key={selecionado.id} d={selecionado} aba={aba} podeLancar={podeLancar} />
+              <DocumentoAberto key={`${selecionado.id}/${selecionado.lancamentoId}/${selecionado.lado}`} d={selecionado} aba={aba} podeLancar={podeLancar} podeReceita={podeReceita} />
             </div>
           ) : null}
         </div>
@@ -249,7 +268,8 @@ function LinhaFila({ i, aba, aberto, marcado, onMarcar }: { i: ItemFila; aba: Ab
         <span className="block truncate text-sm font-medium text-ink">{i.titulo}</span>
         <span className="flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
           <span>{formatarData(i.criadoEm)}</span>
-          {i.valor != null && <span className="tabular-nums">{formatarMoeda(i.valor)}</span>}
+          {i.valor != null && <Valor valor={i.valor} lado={i.lado} />}
+          {i.lancamentos > 1 && <span data-qtd-lancamentos>{i.lancamentos} lançamentos{i.situacao === "PENDENTE" && i.pendentes < i.lancamentos ? `, ${plural(i.pendentes, "pendente", "pendentes")}` : ""}</span>}
           {!i.lido && i.situacao === "PENDENTE" && <span className="text-atencao-texto">Preencher à mão</span>}
         </span>
       </Link>
@@ -261,42 +281,154 @@ function LinhaFila({ i, aba, aberto, marcado, onMarcar }: { i: ItemFila; aba: Ab
 
 function Previa({ d }: { d: DetalheFila }) {
   const url = `/api/contas-pagar/importacoes/${d.id}/arquivo`;
-  if (d.tipo === "application/pdf") return <iframe src={url} title={d.nome} className="h-[480px] xl:h-[620px] w-full rounded-md border border-surface-border bg-white" data-previa-pdf />;
+  // A prévia abre na página do lançamento (a chave remonta o visor: só trocar o #page não o move)
+  if (d.tipo === "application/pdf") return <iframe key={d.pagina ?? 0} src={d.pagina ? `${url}#page=${d.pagina}` : url} title={d.nome} className="h-[480px] xl:h-[620px] w-full rounded-md border border-surface-border bg-white" data-previa-pdf />;
   if (d.tipo.startsWith("image/")) return <img src={url} alt={d.nome} className="max-h-[480px] w-full rounded-md border border-surface-border bg-white object-contain" data-previa-imagem />;
   const l = d.leitura;
   return (
     <div className="rounded-md border border-surface-border bg-surface-alt p-4 text-sm space-y-1" data-previa-xml>
-      <p className="font-medium text-ink">XML da NF-e{l?.numeroDocumento ? ` ${l.numeroDocumento}` : ""}</p>
+      <p className="font-medium text-ink">XML da {l?.tipo === "NFSE" ? "NFS-e" : "NF-e"}{l?.numeroDocumento ? ` ${l.numeroDocumento}` : ""}</p>
       {l?.fornecedorNome && <p>{l.fornecedorNome}{l.fornecedorDocumento ? ` · ${formatarCpfCnpj(l.fornecedorDocumento)}` : ""}</p>}
       {l?.chaveNfe && <p className="font-mono text-xs break-all text-ink-muted">Chave {l.chaveNfe.replace(/(\d{4})/g, "$1 ").trim()}</p>}
     </div>
   );
 }
 
-function DocumentoAberto({ d, aba, podeLancar }: { d: DetalheFila; aba: AbaFila; podeLancar: boolean }) {
+/**
+ * Os lançamentos de um arquivo com mais de um: cada linha abre o dela (e a página na prévia). Os marcados viram contas de
+ * uma vez, trocam de lado ou são descartados.
+ */
+function LancamentosDoArquivo({ d, aba, podeLancar, podeReceita }: { d: DetalheFila; aba: AbaFila; podeLancar: boolean; podeReceita: boolean }) {
+  const router = useRouter();
+  const ids = (s: LancamentoFila["situacao"]) => d.lancamentos.flatMap((l) => (l.id && l.situacao === s ? [l.id] : []));
+  const pendentes = ids("PENDENTE");
+  // Pendentes primeiro; num arquivo sem nenhum, os descartados podem voltar
+  const marcaveis = pendentes.length ? pendentes : ids("DESCARTADO");
+  const [marcados, setMarcados] = useState<string[]>([]);
+  const [ocupado, setOcupado] = useState(false);
+  const vale = marcados.filter((id) => marcaveis.includes(id));
+  const todos = marcaveis.length > 0 && vale.length === marcaveis.length;
+
+  async function acao(corpo: { acao: "lancar" | "descartar" | "restaurar" } | { acao: "transformar"; lado: LadoLancamento }) {
+    if (corpo.acao === "descartar" && !(await confirmar({ titulo: "Descartar lançamentos", mensagem: `Descartar ${plural(vale.length, "lançamento", "lançamentos")} deste arquivo?`, confirmarTexto: "Descartar", perigo: true }))) return;
+    if (corpo.acao === "lancar" && !(await confirmar({ titulo: "Criar lançamentos", mensagem: `Criar ${plural(vale.length, "conta", "contas")} com os dados lidos do arquivo?`, confirmarTexto: "Criar lançamentos" }))) return;
+    setOcupado(true);
+    try {
+      const { ok, d: r } = await postar(`/api/contas-pagar/importacoes/${d.id}/lancamentos`, { ...corpo, ids: vale });
+      if (!ok) { toast(r.erro ?? "Não foi possível agora.", "erro"); return; }
+      if (corpo.acao === "lancar") {
+        const res = (r.resultados ?? []) as Resultados;
+        toast(textoCriadas(res), res.some((x) => x.ok) ? undefined : "erro");
+        // Saiu tudo: a fila; sobrou algum: o mesmo arquivo, no próximo
+        router.push(res.every((x) => x.ok) && vale.length === pendentes.length ? hrefDoc(aba) : hrefDoc(aba, d.id));
+      } else {
+        const n = r.alterados ?? 0;
+        toast(corpo.acao === "transformar" ? `${plural(n, "lançamento virou", "lançamentos viraram")} ${LABEL_LADO[corpo.lado].toLowerCase()}.`
+          : corpo.acao === "descartar" ? `${plural(n, "lançamento descartado", "lançamentos descartados")}.` : `${plural(n, "lançamento voltou", "lançamentos voltaram")} para Pendentes.`);
+        if (corpo.acao === "descartar" && vale.length === pendentes.length) router.push(hrefDoc(aba));
+      }
+      setMarcados([]);
+      router.refresh();
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(false); }
+  }
+
+  return (
+    <div className="space-y-2" data-lancamentos-do-arquivo>
+      <h2 className="font-semibold text-ink">{d.lancamentos.length} lançamentos neste arquivo</h2>
+      {podeLancar && marcaveis.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm" data-barra-lancamentos>
+          <label className="inline-flex min-h-[36px] flex-1 items-center gap-2 whitespace-nowrap text-ink-muted">
+            <input type="checkbox" checked={todos} onChange={() => setMarcados(todos ? [] : marcaveis)} />{vale.length ? plural(vale.length, "selecionado", "selecionados") : "Todos"}
+          </label>
+          {pendentes.length ? (
+            <>
+              {!vale.length ? <button type="button" className="btn-ghost h-9 px-2 py-0 text-xs" disabled data-transformar-em>Transformar em <ChevronDown className="w-4 h-4" aria-hidden /></button> : <MenuAcoes rotulo="Transformar em" ocupado={ocupado} dadosGatilho={{ "data-transformar-em": "" }}
+                classeGatilho="btn-ghost h-9 px-2 py-0 text-xs" gatilho={<>Transformar em <ChevronDown className="w-4 h-4" aria-hidden /></>}>
+                {(fechar) => (
+                  <>
+                    <ItemMenu id="em-receita" icone={ArrowUp} desabilitado={!podeReceita} motivo={podeReceita ? null : MSG_SEM_RECEITA} onClick={() => { fechar(); void acao({ acao: "transformar", lado: "RECEITA" }); }}>Receita</ItemMenu>
+                    <ItemMenu id="em-despesa" icone={ArrowDown} onClick={() => { fechar(); void acao({ acao: "transformar", lado: "DESPESA" }); }}>Despesa</ItemMenu>
+                  </>
+                )}
+              </MenuAcoes>}
+              <button type="button" className="btn-ghost h-9 px-2 py-0 text-xs" disabled={!vale.length || ocupado} onClick={() => acao({ acao: "descartar" })} data-descartar-lancamentos>Descartar</button>
+              <button type="button" className="btn-secondary h-9 px-3 py-0 text-xs" disabled={!vale.length || ocupado} onClick={() => acao({ acao: "lancar" })} data-criar-lancamentos>Criar lançamentos</button>
+            </>
+          ) : (
+            <button type="button" className="btn-secondary h-9 px-3 py-0 text-xs" disabled={!vale.length || ocupado} onClick={() => acao({ acao: "restaurar" })} data-restaurar-lancamentos>Restaurar</button>
+          )}
+        </div>
+      )}
+      <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+        {d.lancamentos.map((l, k) => (
+          <li key={l.id ?? k} className={cn("flex items-start gap-2 px-2.5 py-2", l.id === d.lancamentoId ? "bg-brand-50" : "hover:bg-surface-alt")} data-lancamento={l.id ?? ""}>
+            {podeLancar && l.id && marcaveis.includes(l.id) && (
+              <input type="checkbox" className="mt-1" aria-label={`Marcar ${l.titulo}`} checked={vale.includes(l.id)} onChange={() => setMarcados(vale.includes(l.id!) ? vale.filter((x) => x !== l.id) : [...vale, l.id!])} />
+            )}
+            <Link href={hrefDoc(aba, d.id, l.id)} scroll={false} className="flex min-w-0 flex-1 items-start gap-3" aria-current={l.id === d.lancamentoId ? "true" : undefined}>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-ink">{l.titulo}</span>
+                <span className="block text-xs text-ink-muted">{[l.pagina && `Página ${l.pagina}`, l.numero && `Nº ${l.numero}`, l.vencimento && `vence em ${formatarData(l.vencimento)}`].filter(Boolean).join(" · ") || "Sem página"}</span>
+              </span>
+              <span className="flex shrink-0 flex-col items-end gap-0.5 text-sm font-medium text-ink">
+                {l.valor != null ? <Valor valor={l.valor} lado={l.lado} /> : <span className="text-xs text-atencao-texto">Sem valor</span>}
+                {l.situacao === "LANCADO" && <StatusPill tom="ok" tamanho="sm">{l.conta?.numero ?? "Lançado"}</StatusPill>}
+                {l.situacao === "DESCARTADO" && <StatusPill tom="previsto" tamanho="sm">Descartado</StatusPill>}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function DocumentoAberto({ d, aba, podeLancar, podeReceita }: { d: DetalheFila; aba: AbaFila; podeLancar: boolean; podeReceita: boolean }) {
   const router = useRouter();
   const [f, setF] = useState(d.dados);
   const [mais, setMais] = useState<MaisCamposLancamento>({});
   const [maisAberto, setMaisAberto] = useState(false);
   const [anexando, setAnexando] = useState(false);
-  const [ocupado, setOcupado] = useState<null | "lancar" | "ler" | "descartar" | "restaurar">(null);
+  const [ocupado, setOcupado] = useState<null | "lancar" | "ler" | "descartar" | "restaurar" | "transformar">(null);
   const pendente = d.situacao === "PENDENTE";
-  const bloqueio = motivoNaoLancar({ situacao: d.situacao, ...f });
+  const receita = d.lado === "RECEITA";
+  const nomeDoLado = LABEL_LADO[d.lado].toLowerCase();
+  const varios = d.lancamentos.length > 1;
+  const bloqueio = (receita && !podeReceita ? MSG_SEM_RECEITA : null) ?? motivoNaoLancar({ situacao: d.situacao, lado: d.lado, ...f });
+  // Depois de criar ou descartar: o próximo pendente do mesmo arquivo; sem nenhum, a fila
+  const seguinte = hrefDoc(aba, d.lancamentos.some((x) => x.situacao === "PENDENTE" && x.id !== d.lancamentoId) ? d.id : null);
   const upd = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
-  const l = d.leitura;
 
   async function lancar() {
-    if (d.duplicadas.length && !(await confirmar({ titulo: "Criar despesa", mensagem: `${textoDuplicada(d.duplicadas[0])} Criar a despesa mesmo assim?`, confirmarTexto: "Criar despesa" }))) return;
+    const duplicada = d.duplicadas.length ? textoDuplicada(d.duplicadas[0]) : d.receitasDuplicadas[0];
+    if (duplicada && !(await confirmar({ titulo: `Criar ${nomeDoLado}`, mensagem: `${duplicada} Criar a ${nomeDoLado} mesmo assim?`, confirmarTexto: `Criar ${nomeDoLado}` }))) return;
     setOcupado("lancar");
     try {
-      const { ok, d: r } = await postar(`/api/contas-pagar/importacoes/${d.id}/lancar`, { descricao: f.descricao, valor: f.valor, vencimento: f.vencimento, categoriaId: f.categoriaId || null, ...mais });
-      if (!ok) { toast(r.erro ?? "Não foi possível criar a despesa.", "erro"); return; }
+      const { ok, d: r } = await postar(`/api/contas-pagar/importacoes/${d.id}/lancar`, { descricao: f.descricao, valor: f.valor, vencimento: f.vencimento, categoriaId: f.categoriaId || null, ...mais, ...(receita && { clienteId: f.clienteId ?? null }), ...(d.lancamentoId && { lancamentoId: d.lancamentoId }) });
+      if (!ok) { toast(r.erro ?? `Não foi possível criar a ${nomeDoLado}.`, "erro"); return; }
       toast(`Conta ${r.numero} criada, com o arquivo anexado.`);
-      router.push(hrefDoc(aba));
+      router.push(seguinte);
       router.refresh();
     } finally {
       setOcupado(null);
     }
+  }
+  async function transformar() {
+    const lado = outroLado(d.lado);
+    setOcupado("transformar");
+    try {
+      const { ok, d: r } = await postar(`/api/contas-pagar/importacoes/${d.id}/lancamentos`, { acao: "transformar", lado, ids: d.lancamentoId ? [d.lancamentoId] : [] });
+      if (!ok) { toast(r.erro ?? "Não foi possível agora.", "erro"); return; }
+      toast(`O lançamento virou ${LABEL_LADO[lado].toLowerCase()}.`);
+      router.refresh();
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally {
+      setOcupado(null);
+    }
+  }
+  /** Parcelar, ratear ou repetir: o formulário completo, com o que já está na tela */
+  function abrirCompleto() {
+    guardarRascunho(d.id, d.lancamentoId, { ...f, ...mais });
+    router.push(hrefFormularioCompleto(d.lado, d.id, d.lancamentoId));
   }
   async function simples(acao: "ler" | "descartar" | "restaurar") {
     setOcupado(acao);
@@ -334,11 +466,17 @@ function DocumentoAberto({ d, aba, podeLancar }: { d: DetalheFila; aba: AbaFila;
         <Previa d={d} />
       </section>
 
-      <section className="card p-4 space-y-4" data-confirmar-lancamento>
+      <section className="card p-4 space-y-4" data-confirmar-lancamento={d.lado}>
+        {varios && <LancamentosDoArquivo d={d} aba={aba} podeLancar={podeLancar} podeReceita={podeReceita} />}
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="font-semibold text-ink flex-1">{pendente ? "Confira o lançamento" : "Lançamento"}</h2>
+          <h2 className="font-semibold text-ink flex-1">{pendente ? `Confira a ${nomeDoLado}` : LABEL_LADO[d.lado]}{varios && d.pagina ? ` da página ${d.pagina}` : ""}</h2>
+          {pendente && podeLancar && (receita || podeReceita) && (
+            <button type="button" className="btn-ghost h-9 px-2 py-0 text-xs" disabled={!!ocupado} onClick={transformar} data-transformar={outroLado(d.lado)}>
+              {ocupado === "transformar" ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <ArrowLeftRight className="w-4 h-4" aria-hidden />}Transformar em {LABEL_LADO[outroLado(d.lado)].toLowerCase()}
+            </button>
+          )}
           {d.situacao === "LANCADO" && d.conta && (
-            <Link href={`/financeiro/contas-pagar/${d.conta.id}`} className="text-sm text-brand-700 hover:underline" data-conta-lancada>Conta {d.conta.numero}</Link>
+            <Link href={d.conta.lado === "RECEITA" ? `/financeiro/contas-receber?conta=${d.conta.id}` : `/financeiro/contas-pagar/${d.conta.id}`} className="text-sm text-brand-700 hover:underline" data-conta-lancada>Conta {d.conta.numero}</Link>
           )}
           {d.situacao === "DESCARTADO" && <StatusPill tom="previsto">Descartado</StatusPill>}
         </div>
@@ -356,11 +494,11 @@ function DocumentoAberto({ d, aba, podeLancar }: { d: DetalheFila; aba: AbaFila;
         )}
 
         <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
-          <div><dt className="text-xs text-ink-muted">Fornecedor</dt><dd className="text-ink" data-fornecedor-lido>
-            {d.fornecedor ? d.fornecedor.nome : l?.fornecedorNome ? `${l.fornecedorNome}${l.fornecedorDocumento ? ` (${formatarCpfCnpj(l.fornecedorDocumento)})` : ""} · novo no cadastro` : "Não lido"}
+          <div><dt className="text-xs text-ink-muted">{receita ? "Cliente no documento" : "Fornecedor"}</dt><dd className="text-ink" data-fornecedor-lido>
+            {d.fornecedor ? d.fornecedor.nome : d.contraparte.nome ? `${d.contraparte.nome}${d.contraparte.documento ? ` (${formatarCpfCnpj(d.contraparte.documento)})` : ""}${receita ? "" : " · novo no cadastro"}` : "Não lido"}
           </dd></div>
           <div><dt className="text-xs text-ink-muted">Documento</dt><dd className="text-ink">
-            {l ? [l.numeroDocumento ? `Nº ${l.numeroDocumento}` : null, l.dataEmissao ? `emitido em ${formatarData(l.dataEmissao)}` : null].filter(Boolean).join(", ") || "Sem número" : "Não lido"}
+            {d.leitura ? [d.documento.numero ? `Nº ${d.documento.numero}` : null, d.documento.emissao ? `emitido em ${formatarData(d.documento.emissao)}` : null].filter(Boolean).join(", ") || "Sem número" : "Não lido"}
           </dd></div>
         </dl>
 
@@ -369,12 +507,17 @@ function DocumentoAberto({ d, aba, podeLancar }: { d: DetalheFila; aba: AbaFila;
             <Wand2 className="w-3.5 h-3.5" aria-hidden />Regra de automação: {d.regra.texto}
           </p>
         )}
-        {pendente && d.duplicadas.map((x, k) => (
-          <p key={k} className="flex items-start gap-2 text-sm text-atencao-texto" data-duplicada><AlertTriangle className="mt-0.5 w-4 h-4 shrink-0" aria-hidden />{textoDuplicada(x)}</p>
+        {pendente && [...d.duplicadas.map(textoDuplicada), ...d.receitasDuplicadas].map((x, k) => (
+          <p key={k} className="flex items-start gap-2 text-sm text-atencao-texto" data-duplicada><AlertTriangle className="mt-0.5 w-4 h-4 shrink-0" aria-hidden />{x}</p>
         ))}
         {d.avisos.map((a, k) => <p key={k} className="flex items-start gap-2 text-sm text-atencao-texto"><AlertTriangle className="mt-0.5 w-4 h-4 shrink-0" aria-hidden />{a}</p>)}
 
         <div className="grid gap-3 sm:grid-cols-2">
+          {receita && (
+            <FormField label="Cliente" className="sm:col-span-2">
+              <ClienteCombobox value={f.clienteId ?? ""} onChange={(v) => upd("clienteId", v || null)} disabled={!pendente || !podeLancar} soDoTipo nome="clienteId" />
+            </FormField>
+          )}
           <FormField label="Descrição" className="sm:col-span-2">
             <Input value={f.descricao} onChange={(e) => upd("descricao", e.target.value)} disabled={!pendente || !podeLancar} maxLength={500} data-campo-descricao />
           </FormField>
@@ -385,18 +528,25 @@ function DocumentoAberto({ d, aba, podeLancar }: { d: DetalheFila; aba: AbaFila;
             <InputData value={f.vencimento ?? ""} onChange={(v) => upd("vencimento", v || null)} disabled={!pendente || !podeLancar} aria-label="Vencimento" />
           </FormField>
           <FormField label="Categoria" className="sm:col-span-2">
-            <SeletorCategoria tipo="DESPESA" valor={f.categoriaId} onChange={(v) => upd("categoriaId", v || null)} placeholder="Selecione…" vazio="Sem categoria" disabled={!pendente || !podeLancar} nome="categoriaId" />
+            <SeletorCategoria tipo={d.lado} valor={f.categoriaId} onChange={(v) => upd("categoriaId", v || null)} placeholder="Selecione…" vazio="Sem categoria" disabled={!pendente || !podeLancar} nome="categoriaId" />
             {pendente && d.categoriaDe && f.categoriaId === d.dados.categoriaId && (
-              <p className="mt-1 text-xs text-ink-muted" data-categoria-sugerida>{d.categoriaDe === "regra" ? "Sugerida pela regra de automação." : "Sugerida pela última despesa do fornecedor."}</p>
+              <p className="mt-1 text-xs text-ink-muted" data-categoria-sugerida>{d.categoriaDe === "regra" ? "Sugerida pela regra de automação." : receita ? "Sugerida pela última receita do cliente." : "Sugerida pela última despesa do fornecedor."}</p>
             )}
           </FormField>
         </div>
 
         {pendente && podeLancar && (
           <div>
-            <button type="button" onClick={() => setMaisAberto((v) => !v)} aria-expanded={maisAberto} className="inline-flex min-h-[36px] items-center gap-1 text-sm font-medium text-brand-700" data-mais-campos>
-              <ChevronDown className={cn("w-4 h-4 transition-transform", maisAberto && "rotate-180")} aria-hidden />Mais campos
-            </button>
+            <div className="flex flex-wrap items-center justify-between gap-x-4">
+              <button type="button" onClick={() => setMaisAberto((v) => !v)} aria-expanded={maisAberto} className="inline-flex min-h-[36px] items-center gap-1 text-sm font-medium text-brand-700" data-mais-campos>
+                <ChevronDown className={cn("w-4 h-4 transition-transform", maisAberto && "rotate-180")} aria-hidden />Mais campos
+              </button>
+              {(!receita || podeReceita) && (
+                <button type="button" onClick={abrirCompleto} className="inline-flex min-h-[36px] items-center gap-1 text-sm font-medium text-brand-700" data-formulario-completo>
+                  <SquareSplitHorizontal className="w-4 h-4" aria-hidden />Parcelar, ratear ou repetir
+                </button>
+              )}
+            </div>
             {maisAberto && (
               <div className="mt-2 grid gap-3 sm:grid-cols-2" data-campos-extras>
                 <FormField label="Competência">
@@ -422,16 +572,16 @@ function DocumentoAberto({ d, aba, podeLancar }: { d: DetalheFila; aba: AbaFila;
         {pendente && podeLancar && (
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-surface-border pt-3">
             {bloqueio && <span className="text-sm text-ink-muted flex-1" data-motivo-lancar>{bloqueio}</span>}
-            <button type="button" className="btn-secondary max-sm:w-full" disabled={!!ocupado} onClick={() => setAnexando(true)} data-anexar-em-conta><Paperclip className="w-4 h-4" aria-hidden />Anexar a uma conta</button>
+            {!receita && <button type="button" className="btn-secondary max-sm:w-full" disabled={!!ocupado} onClick={() => setAnexando(true)} data-anexar-em-conta><Paperclip className="w-4 h-4" aria-hidden />Anexar a uma conta</button>}
             <button type="button" className="btn-primary max-sm:w-full" disabled={!!bloqueio || !!ocupado} onClick={lancar} title={bloqueio ?? undefined} data-criar-despesa>
-              {ocupado === "lancar" ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <CheckCircle2 className="w-4 h-4" aria-hidden />}Criar despesa
+              {ocupado === "lancar" ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <CheckCircle2 className="w-4 h-4" aria-hidden />}Criar {nomeDoLado}
             </button>
           </div>
         )}
       </section>
       {anexando && (
-        <AnexarEmConta docId={d.id} aoFechar={() => setAnexando(false)}
-          aoAnexar={(numero) => { setAnexando(false); toast(`Arquivo anexado à conta ${numero}.`); router.push(hrefDoc(aba)); router.refresh(); }} />
+        <AnexarEmConta docId={d.id} lancamentoId={d.lancamentoId} aoFechar={() => setAnexando(false)}
+          aoAnexar={(numero) => { setAnexando(false); toast(`Arquivo anexado à conta ${numero}.`); router.push(seguinte); router.refresh(); }} />
       )}
     </>
   );
