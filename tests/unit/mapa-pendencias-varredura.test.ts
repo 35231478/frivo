@@ -77,7 +77,9 @@ describe("PEN-02: o (i) de Pendências curto", () => {
 });
 
 describe("GER-04: telas com carregamento", () => {
-  it.each(["pendencias", "mapa", "projetos", "projetos/[id]"])("%s tem loading.tsx", (rota) => {
+  // A lista de Obras saiu (VO-31, 22/12): com loading.tsx o clique que só muda a URL (ordenar) se perdia no build de
+  // produção — ver navegacao-sem-loading.test.ts. A ficha da obra mantém o dela.
+  it.each(["pendencias", "mapa", "projetos/[id]"])("%s tem loading.tsx", (rota) => {
     const arq = `app/(dashboard)/${rota}/loading.tsx`;
     expect(existsSync(path.join(RAIZ, arq))).toBe(true);
     expect(fonte(arq)).toMatch(/from "@\/components\/ui\/skeleton"/);

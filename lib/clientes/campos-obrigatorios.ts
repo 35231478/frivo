@@ -5,7 +5,7 @@
  *  - E-mail, Celular (WhatsApp), Telefone e CEP do endereço principal: os campos do próprio cadastro.
  *  - "Responsável técnico" e "Número ART": o cadastro do cliente não tem esses campos (o RT é escolhido em cada
  *    documento, da lista da empresa; a ART mora no cadastro de ARTs do cliente). Não entram aqui.
- *  - "Exigir CPF/CNPJ": o documento já é sempre exigido (a coluna é obrigatória e única por empresa).
+ *  - "Exigir CPF/CNPJ": o documento só é exigido na nota fiscal e no boleto (22/12).
  * Cliente que já existe sem o campo só é cobrado quando alguém edita e salva o cadastro.
  */
 import type { ErrosDeCampo } from "@/lib/forms/erros";

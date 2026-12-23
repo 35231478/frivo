@@ -43,9 +43,10 @@ export function motivoNaoFaturarOrcamento(o: { status: string; tipo: string }): 
 
 /** Por que a OS não pode ser faturada pelo botão (null = pode) */
 export function motivoNaoFaturarOs(os: { status: string; contratoId?: string | null; emGarantia?: boolean }): string | null {
-  if (os.contratoId) return "OS de contrato: fature pela medição do contrato.";
-  // Lote 8: a OS de garantia não gera cobrança (lib/garantia/regras)
+  // Lote 8: a OS de garantia não gera cobrança (lib/garantia/regras), nem a de contrato: a mensalidade não muda e os
+  // itens dela não entram na medição por serviço
   if (os.emGarantia) return MSG_OS_GARANTIA_NAO_COBRA;
+  if (os.contratoId) return "OS de contrato: fature pela medição do contrato.";
   if (os.status !== "CONCLUIDA") return "Conclua a OS antes de faturar.";
   return null;
 }

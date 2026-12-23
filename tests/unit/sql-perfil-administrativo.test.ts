@@ -31,6 +31,13 @@ function psql(args: string[], schema = SCHEMA) {
 const sql = (q: string, schema = SCHEMA) => psql(["-c", q], schema);
 const valoresDoEnum = (schema = SCHEMA) => sql(`SELECT string_agg(e.enumlabel, ',' ORDER BY e.enumsortorder) FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid JOIN pg_namespace n ON n.oid = t.typnamespace WHERE t.typname = 'TipoPerfilAcesso' AND n.nspname = '${schema}'`, schema);
 
+/** A garantia de cortesia (23/12) nasce desligada: no perfil gravado pelo SQL, de antes dela, a ausência vale desligada */
+function semGarantia() {
+  const { garantiaCortesia, ...ordens } = administrativo().permissoes.ordens as Record<string, boolean>;
+  expect(garantiaCortesia).toBe(false);
+  return { ...administrativo().permissoes, ordens };
+}
+
 describe("SQL do perfil Administrativo: o que cada arquivo faz (leitura)", () => {
   it("o de produção só acrescenta o valor do enum, dentro de BEGIN/COMMIT", () => {
     const corpo = semComentarios(ENUM);
@@ -44,7 +51,7 @@ describe("SQL do perfil Administrativo: o que cada arquivo faz (leitura)", () =>
     expect(corpo).not.toMatch(/\b(UPDATE|DELETE|DROP|TRUNCATE|ALTER)\b/i);
     expect(corpo.match(/INSERT INTO/g)).toHaveLength(1);
     const json = corpo.match(/'(\{"dashboard".*\})'::jsonb/)?.[1];
-    expect(JSON.parse(json!)).toEqual(administrativo().permissoes);
+    expect(JSON.parse(json!)).toEqual(semGarantia());
     expect(corpo).toContain(`'${DESCRICAO_ADMINISTRATIVO}'`);
     expect(corpo).toContain(`'${CORES_PERFIL.ADMINISTRATIVO}'`);
   });
@@ -104,6 +111,6 @@ describe.skipIf(!URL)("SQL do perfil Administrativo (PostgreSQL real)", () => {
       .toBe("e1=Administrativo,e1=Financeiro,e2=  ADMINISTRATIVO ,e3=Auxiliar de escritório");
     const criado = JSON.parse(sql(`SELECT json_build_object('nome', nome, 'descricao', descricao, 'tipo', tipo, 'cor', cor, 'ativo', ativo, 'padraoSistema', padrao_sistema, 'permissoes', permissoes) FROM perfis_acesso WHERE empresa_id = 'e1' AND tipo = 'ADMINISTRATIVO'`, s));
     const p = administrativo();
-    expect(criado).toEqual({ nome: p.nome, descricao: p.descricao, tipo: "ADMINISTRATIVO", cor: p.cor, ativo: true, padraoSistema: true, permissoes: p.permissoes });
+    expect(criado).toEqual({ nome: p.nome, descricao: p.descricao, tipo: "ADMINISTRATIVO", cor: p.cor, ativo: true, padraoSistema: true, permissoes: semGarantia() });
   });
 });

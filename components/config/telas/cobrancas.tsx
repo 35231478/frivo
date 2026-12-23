@@ -2,7 +2,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { CobrancasConfig } from "@/components/config/cobrancas-config";
 import { MSG_COBRANCAS } from "@/lib/financeiro/cobranca-encargos";
 
-/** Configurações › Comercial e financeiro › Configurar cobranças: a multa e os juros padrão do boleto e do Pix */
+/** Configurações › Comercial e financeiro › Multa e juros: a multa e os juros padrão do boleto e do Pix */
 export function TelaCobrancas() {
   return (
     <div >

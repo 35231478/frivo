@@ -77,7 +77,7 @@ export interface RelatorioMensal {
   /** Manutenções de meses anteriores atrasadas ou não realizadas */
   pendenciasAnteriores: LinhaPendenciaAnterior[];
   /** Fiscalização (22/12): o registro do mês sai pronto para assinar — o RT (nome, registro, ART) e o estabelecimento */
-  assinaturas: { rt: string[]; estabelecimento: string };
+  assinaturas: { rt: string[]; estabelecimento: string; /** D-28: "Aprovado no sistema por … em …" (null = sem aprovação) */ aprovacao: string | null };
   geradoEm: string;
   nomeArquivo: string;
 }
@@ -117,7 +117,7 @@ export function nomeArquivoRelatorio(nomePlano: string, mes: string): string {
   return `${/^pmoc\b/i.test(limpo) ? limpo : `PMOC ${limpo}`} - relatorio ${mes}.pdf`;
 }
 
-export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendimentos: AtendimentoDoMes[] = []): RelatorioMensal {
+export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendimentos: AtendimentoDoMes[] = [], aprovacao: string | null = null): RelatorioMensal {
   const hoje = chaveDiaBR(d.geradoEm);
   const fim = fimDoMes(mes);
   const vigencia = { dataInicio: d.pmoc.dataInicio, dataExpiracao: d.pmoc.dataExpiracao };
@@ -201,6 +201,7 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
         ...(txt(d.pmoc.artNumero) ? [/^art\b/i.test(txt(d.pmoc.artNumero)) ? txt(d.pmoc.artNumero) : `ART nº ${txt(d.pmoc.artNumero)}`] : []),
       ],
       estabelecimento: cliente,
+      aprovacao,
     },
     geradoEm: dataBR(hoje),
     nomeArquivo: nomeArquivoRelatorio(d.pmoc.nome, mes),

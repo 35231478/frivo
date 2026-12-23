@@ -65,6 +65,7 @@ export const AMOSTRA_EMAIL: Record<VariavelEmail, string> = {
   agendamento_nome: "Fechamento do mês", mensagem_pacote: "<p>O pacote tem 12 notas e 3 extratos.</p>", link_pacote: "#",
   numero_nota: "1234", referencia: "Junho/2026",
   valor_atual: "R$ 1.250,00", valor_novo: "R$ 1.305,75", indice_reajuste: "IPCA", percentual_reajuste: "4,46%",
+  data_visita: "terça-feira, 23/12/2026 às 14:00",
 };
 
 /** Os dados da prévia só com o que o modelo recebe: a prévia mostra o branco que o e-mail teria */

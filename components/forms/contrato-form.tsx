@@ -1,5 +1,6 @@
 "use client";
 
+import { comManter, nomeComSituacao } from "@/lib/cadastros/manter";
 import { AVISO_SEM_CATEGORIA_CONTRATO, HREF_CATEGORIAS_PADRAO, vazioCategoriaDoContrato } from "@/lib/contratos/categoria";
 import { DICA_PRAZO_ATENDIMENTO, PrazosAtendimento } from "@/components/contratos/prazos-atendimento";
 import { JORNADA_PADRAO, regrasAtendimentoSchema, rotuloDaJornada, type RegraAtendimento } from "@/lib/atendimento/prazo";
@@ -21,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { ContratoDoOrcamento } from "@/lib/contratos/do-orcamento-server";
+import type { ContratoDaLicitacao } from "@/lib/licitacoes/contrato";
 import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
@@ -53,7 +55,7 @@ import { mesesDaVigencia, valorTotalDaVigencia } from "@/lib/contratos/renovacao
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { AtalhoDocumentacao } from "@/components/documentacao/atalho-documentacao";
-import { PERIODICIDADES_COBRANCA, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
+import { PERIODICIDADES_COBRANCA, PRAZO_PADRAO_DIAS, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import Link from "next/link";
 import { DICA_MODO, DICA_SEM_MODO, MODOS_MATERIAIS_CAMPO, ROTULO_CAMPO_CONTRATO, ROTULO_MODO, ROTULO_SEM_MODO, modoPadraoDoContrato, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
 import { CONTRATO_OPCOES_ATIVAS, semCamposSemRotina } from "@/lib/contratos/opcoes-sem-rotina";
@@ -137,6 +139,8 @@ interface ContratoFormProps {
   regraMateriaisEmpresa?: "INCLUSO" | "A_PARTE";
   /** OR-07: o contrato novo preenchido com o orçamento aprovado (Gerar contrato no orçamento) */
   doOrcamento?: ContratoDoOrcamento | null;
+  /** Licitações › Gerar contrato: o contrato novo preenchido com a licitação ganha (lib/licitacoes/contrato) */
+  daLicitacao?: ContratoDaLicitacao | null;
   /**
    * Item 5 (Duplicar, como no Field): o contrato novo preenchido com outro (cliente, locais, itens, faturamento, prazos e
    * reajuste). Não vêm o número, as datas, a ART, os anexos nem o histórico: é outro contrato (lib/contratos/duplicar-server).
@@ -156,7 +160,7 @@ interface ContratoFormProps {
  * Anotações 02/12 — o formulário é só de quem EDITA (ou cria): quem só tem "Contratos › visualizar" abre a
  * visualização (/contratos/[id]); a página de editar manda para lá. A troca de status é ação da visualização.
  */
-export function ContratoForm({ initialData, versao, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, novo, naVenda, aplicar = null, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null }: ContratoFormProps) {
+export function ContratoForm({ initialData, versao, catalogoServicos = [], horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, novo, naVenda, aplicar = null, planosManutencao, regraMateriaisEmpresa = "INCLUSO", doOrcamento: doOrcamentoProp, modelo: modeloProp, categoriaPadrao = null, proximaParcela = null, daLicitacao: daLicitacaoProp }: ContratoFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const idForm = useId();
@@ -166,10 +170,11 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const versaoAberta = useRef(versao);
   const doOrcamento = isEditing ? null : doOrcamentoProp ?? null;
   // Duplicar: o modelo preenche o novo como a edição preenche o gravado (sem o que é só do contrato de origem)
-  const modelo = isEditing || doOrcamento ? null : modeloProp ?? null;
+  const daLicitacao = isEditing || doOrcamento ? null : daLicitacaoProp ?? null;
+  const modelo = isEditing || doOrcamento || daLicitacao ? null : modeloProp ?? null;
   const base = initialData ?? modelo ?? undefined;
   // OR-07: o orçamento aprovado traz o cliente e o local (como a sugestão da obra, pelo mesmo caminho)
-  const clienteIdParam = doOrcamento?.clienteId ?? searchParams.get("clienteId") ?? "";
+  const clienteIdParam = doOrcamento?.clienteId ?? daLicitacao?.clienteId ?? searchParams.get("clienteId") ?? "";
   // O-5 (PR D): a sugestão da obra entregue abre o contrato novo com os locais dos equipamentos e a obra de origem
   const unidadeIdsParam = isEditing || !clienteIdParam ? [] : doOrcamento ? doOrcamento.unidadeIds : idsDaUrl(searchParams.get("unidadeIds"));
   const origemObra = isEditing ? null : origemObraDaUrl(searchParams.get("origemObra"));
@@ -201,6 +206,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
     }
     // Duplicar: os mesmos itens, como linhas novas (sem o id do outro contrato)
     if (modelo) return itensDaCobranca({ ...modelo, itens: modelo.itens ?? [] }).map((it, i) => linhaDoItem(it, i));
+    // Licitação ganha: as linhas da planilha, com o preço final (ou o da proposta)
+    if (daLicitacao?.itens.length) return daLicitacao.itens.map((it, i) => linhaDoItem(it, i));
     if (doOrcamento?.valorMensal) return [linhaDoItem({ servicoId: null, descricao: `Orçamento ${doOrcamento.codigo}`, quantidade: 1, valorUnitario: doOrcamento.valorMensal }, 0)];
     return [];
   });
@@ -247,6 +254,10 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const [vendedorId, setVendedorId] = useState(naVenda?.venda.vendedorId || novo?.vendedorId || "");
   // Término: período (em meses; vazio = indeterminado) ou uma data exata (o gravado que não fecha um período)
   const [termino, setTermino] = useState<{ emData: boolean; meses: string }>(() => {
+    if (daLicitacao?.dataFim) {
+      const m = mesesDoPeriodo(daLicitacao.dataInicio ?? hoje, daLicitacao.dataFim);
+      return m ? { emData: false, meses: String(m) } : { emData: true, meses: "" };
+    }
     if (!base) return { emData: false, meses: "12" };
     const [ini, fim] = [toDateInput(base.dataInicio), toDateInput(base.dataFim)];
     if (!fim) return { emData: false, meses: "" };
@@ -309,7 +320,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           primeiroVencimento: toDateInput((base as any).primeiroVencimento),
           observacoesPagamento: (base as any).observacoesPagamento ?? "",
           observacaoNota: (base as any).observacaoNota ?? "",
-          diasAposVencimento: base.diasAposVencimento ?? undefined,
+          // Sem prazo gravado, o contrato que fatura no dia 1 vence 30 dias depois (diasDoPrazo): o campo mostra o que vale
+          diasAposVencimento: base.diasAposVencimento ?? (Number(base.diaFaturamento) === 1 && base.tipoVencimento !== "DIA_FIXO_MES" ? PRAZO_PADRAO_DIAS : undefined),
           diaFixoMes: base.diaFixoMes ?? undefined,
           ajusteFinsDeSemana: base.ajusteFinsDeSemana ?? undefined,
           // Escopo
@@ -344,13 +356,14 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           } : {}),
           ...(origemObra ? { descricaoServicos: descricaoContratoDaObra(origemObra) } : {}),
           ...(doOrcamento ? { descricaoServicos: doOrcamento.descricaoServicos || undefined, valorMensal: doOrcamento.valorMensal ?? undefined } : {}),
+          ...(daLicitacao ? { descricaoServicos: daLicitacao.descricaoServicos, dataFim: daLicitacao.dataFim ?? undefined } : {}),
           status: "ATIVO",
           // Tipo continua obrigatório no banco: o padrão evita que a seção recolhida trave o cadastro
           tipo: "MANUTENCAO_PREVENTIVA",
           periodicidade: "MENSAL",
           unidadeIds: [],
           numero: numeroSugerido,
-          dataInicio: hoje,
+          dataInicio: daLicitacao?.dataInicio ?? hoje,
           recorrencia: false,
           faturamentoAdicionais: "SEPARADO",
           // PJ4.2 (item 17): o contrato novo já traz a opção da regra da empresa (o cliente ajusta ao ser escolhido)
@@ -364,6 +377,8 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           nfseReferencia: "CORRENTE",
           diaFaturamento: Number(hoje.slice(8)),
           tipoVencimento: "DIAS_APOS_FATURAMENTO",
+          // O prazo que o campo mostrava só como exemplo agora vem preenchido (vazio também vale 30: PRAZO_PADRAO_DIAS)
+          diasAposVencimento: 30,
           ajusteFinsDeSemana: "MANTER",
           exibirRTPDF: false,
           reajusteAtivo: false,
@@ -425,7 +440,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const [unidadesDe, setUnidadesDe] = useState<string | null>(null);
   useEffect(() => {
     if (!clienteIdSelecionado) { setUnidades([]); setUnidadesDe(null); return; }
-    fetch(`/api/unidades?clienteId=${clienteIdSelecionado}`).then((r) => r.json())
+    fetch(comManter(`/api/unidades?clienteId=${clienteIdSelecionado}`, unidadeIdsIniciais)).then((r) => r.json())
       .then((d) => { setUnidades(Array.isArray(d) ? d : []); setUnidadesDe(clienteIdSelecionado); }).catch(() => {});
     // Endereço do cadastro do cliente (para o 1º local coberto)
     fetch(`/api/clientes/${clienteIdSelecionado}`).then((r) => (r.ok ? r.json() : null))
@@ -498,14 +513,14 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   // "Vencer sempre no": no dia da geração, N dias depois dela ou num dia fixo do mês; a tela mostra as datas
   const diasAposVal = watch("diasAposVencimento");
   const diaFixoVal = watch("diaFixoMes");
-  const [emDias, setEmDias] = useState(() => Number(base?.diasAposVencimento ?? 0) > 0);
+  const [emDias, setEmDias] = useState(() => Number(getValues("diasAposVencimento") ?? 0) > 0);
   const vencerNo = tipoVencimentoVal === "DIA_FIXO_MES" && diaFixoVal ? String(diaFixoVal) : tipoVencimentoVal !== "DIA_FIXO_MES" && emDias ? "DIAS" : "GERACAO";
   function mudarVencerNo(v: string) {
     setEmDias(v === "DIAS");
     const fixo = v !== "DIAS" && v !== "GERACAO";
     setValue("tipoVencimento", fixo ? "DIA_FIXO_MES" : "DIAS_APOS_FATURAMENTO", mudou);
     setValue("diaFixoMes", fixo ? Number(v) : null, mudou);
-    setValue("diasAposVencimento", v === "DIAS" ? (diasAposVal || 30) : null, mudou);
+    setValue("diasAposVencimento", v === "DIAS" ? (diasAposVal || PRAZO_PADRAO_DIAS) : fixo ? null : 0, mudou);
   }
   const vencimentos = vencimentosPrevistos({
     inicio: dataInicioVal, fim: dataFimVal, periodicidade: periodicidadeVal, diaFaturamento: diaFaturamentoVal, tipoVencimento: tipoVencimentoVal,
@@ -575,6 +590,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
       // Contrato novo: o vendedor escolhido e se o número é o sugerido (ocupado enquanto a tela estava aberta = o próximo)
       ...(!isEditing && vendedorId && vendedorId !== novo?.vendedorId ? { vendedorId } : {}),
       ...(numeroAutomatico ? { numeroAutomatico: true } : {}),
+      origemLicitacaoId: daLicitacao?.licitacaoId ?? null,
       // D2: onde vale o valor novo (só quando a pergunta apareceu)
       ...(aplicarValor ? { aplicarValor } : {}),
       ...(isEditing && versaoAberta.current ? { versao: versaoAberta.current } : {}),
@@ -687,6 +703,14 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const observacaoDaOrigem = doOrcamento ? (
     <p className="text-sm text-ink bg-primary-50 border border-primary-200 rounded-card px-4 py-2.5" data-contrato-do-orcamento={doOrcamento.orcamentoId}>
       Preenchido com o orçamento <strong className="font-mono">{doOrcamento.codigo}</strong>. Confira valor e periodicidade antes de salvar.
+    </p>
+  ) : daLicitacao ? (
+    <p className="text-sm text-ink bg-primary-50 border border-primary-200 rounded-card px-4 py-2.5" data-contrato-da-licitacao={daLicitacao.licitacaoId}>
+      Preenchido com a licitação <strong className="font-mono">{daLicitacao.numeroLicitacao}</strong>
+      {daLicitacao.porMes ? ` (quantidades por mês, ${daLicitacao.meses} meses de ata)` : ""}.{" "}
+      {!daLicitacao.porMes ? "Quantidades totais da planilha: ajuste para a cobrança. " : ""}
+      {!daLicitacao.precoFinal ? "Preços da proposta: o valor final ainda não foi repartido. " : ""}
+      Confira antes de salvar.
     </p>
   ) : modelo ? (
     <p className="text-sm text-ink bg-primary-50 border border-primary-200 rounded-card px-4 py-2.5" data-contrato-duplicado={modelo.id}>
@@ -974,7 +998,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                   <div key={u.id} className="flex items-start gap-3 p-3 border border-surface-border rounded-lg" data-local={u.id}>
                     <Building2 className="w-4 h-4 text-ink-muted shrink-0 mt-0.5" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-ink">{u.nome}</p>
+                      <p className="text-sm font-medium text-ink">{nomeComSituacao(u)}</p>
                       <p className="text-xs text-ink-subtle">{textoEndereco(u) || "Sem endereço"}</p>
                     </div>
                     <button
@@ -1001,7 +1025,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
                     >
                       <Plus className="w-4 h-4 text-primary-500 shrink-0 mt-0.5" />
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-ink">{u.nome}</p>
+                        <p className="text-sm font-medium text-ink">{nomeComSituacao(u)}</p>
                         <p className="text-xs text-ink-subtle">{textoEndereco(u) || "Sem endereço"}</p>
                       </div>
                     </button>
