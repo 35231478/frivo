@@ -17,23 +17,23 @@
  * Cada ação só pega as ELEGÍVEIS; as outras entram no resumo com o motivo. A tela usa estas regras
  * para o resumo antes de confirmar e o servidor usa as MESMAS para decidir item a item.
  */
-import { motivoNaoCancelar, motivoNaoReceber, travasDaConta, type ContaGestao } from "@/lib/financeiro/conta-receber-gestao";
+import { motivoNaoCancelar, motivoNaoExcluir, motivoNaoReceber, travasDaConta, type ContaGestao } from "@/lib/financeiro/conta-receber-gestao";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { CONTA_OBRIGATORIA, SEM_CONTA_NO_LOTE } from "@/lib/financeiro/conta-obrigatoria";
-import { motivoNaoEstornar, motivoTextoInvalido, temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
+import { MOTIVO_MINIMO, motivoNaoEstornar, temBaixaAntiga } from "@/lib/financeiro/perda-estorno";
 import { distribuirRateio, motivoRateioInvalido, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { MSG_CANCELAR_DESPESA_CAMPO, MSG_VALOR_DESPESA_CAMPO, motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar, temDespesaDeCampo } from "@/lib/cadastros/regras-arquivar";
 import { motivoSemBoleto } from "@/lib/financeiro/boleto-motivo";
 import { baixaFutura, msgBaixaFutura } from "@/lib/financeiro/baixa-futura";
 
 /** Todas as ações, na ordem dos menus (a do Conta Azul). "agendar" e "desagendar" só existem no pagar */
-export const ACOES_LOTE = ["cobranca", "boletos", "baixar", "emAberto", "agendar", "desagendar", "vencimento", "valor", "conta", "cancelar"] as const;
+export const ACOES_LOTE = ["cobranca", "boletos", "baixar", "emAberto", "agendar", "desagendar", "vencimento", "valor", "conta", "cancelar", "excluir"] as const;
 export type AcaoLote = (typeof ACOES_LOTE)[number];
 export type TipoLista = "receber" | "pagar";
 
 /** As ações de cada lista, na ordem do menu do Conta Azul (a peça é comum; o tipo diz quais entram) */
 export const ACOES_DA_LISTA: Record<TipoLista, readonly AcaoLote[]> = {
-  receber: ["cobranca", "boletos", "baixar", "emAberto", "vencimento", "valor", "conta", "cancelar"],
+  receber: ["cobranca", "boletos", "baixar", "emAberto", "vencimento", "valor", "conta", "cancelar", "excluir"],
   pagar: ["baixar", "emAberto", "agendar", "desagendar", "vencimento", "valor", "conta", "cancelar"],
 };
 
@@ -49,10 +49,17 @@ export const ROTULO_CAMPO_DATA: Record<CampoData, string> = { vencimento: "Venci
 export const rotuloCampoData = (tipo: TipoLista, c: CampoData) => (tipo === "pagar" && c === "previsao" ? "Previsão de pagamento" : ROTULO_CAMPO_DATA[c]);
 
 /**
- * Como mudar a data: uma data única (dia civil "AAAA-MM-DD") ou empurrar N dias (pode ser negativo). `campo`: a previsão
- * em vez do vencimento, ou os dois (vazio = vencimento).
+ * Como mudar a data. "datas" é a janela do Conta Azul: o vencimento e a previsão lado a lado, um ou os dois preenchidos
+ * (dia civil "AAAA-MM-DD"). "dias" empurra N dias (pode ser negativo); "data" é uma data só. Nestes dois, `campo`: a
+ * previsão em vez do vencimento, ou os dois (vazio = vencimento).
  */
-export type ParamsVencimento = ({ modo: "data"; data: string } | { modo: "dias"; dias: number }) & { campo?: CampoData };
+export type ParamsVencimento =
+  | (({ modo: "data"; data: string } | { modo: "dias"; dias: number }) & { campo?: CampoData })
+  | { modo: "datas"; vencimento?: string | null; previsao?: string | null; campo?: undefined };
+
+/** Definir como em aberto só confirma (como no Conta Azul): sem texto, o estorno guarda este motivo */
+export const MOTIVO_EM_ABERTO_LOTE = "Definido como em aberto nas ações em lote";
+export const motivoEmAberto = (m: string | null | undefined) => ((m ?? "").trim().length >= MOTIVO_MINIMO ? m!.trim() : MOTIVO_EM_ABERTO_LOTE);
 
 /** O que mais as ações novas do receber levam: o valor novo (Alterar valor) */
 export interface ExtraLote { valor?: number | null }
@@ -77,6 +84,7 @@ export const ROTULOS: { receber: Partial<Record<AcaoLote, RotuloLote>>; pagar: P
     valor: { rotulo: "Alterar valor", feito: ["alterada", "alteradas"] },
     conta: { rotulo: "Alterar conta", feito: ["alterada", "alteradas"] },
     cancelar: { rotulo: "Cancelar", feito: ["cancelada", "canceladas"] },
+    excluir: { rotulo: "Excluir", feito: ["excluída", "excluídas"] },
   },
   // P7: os nomes do Conta Azul (proposta, Parte 3); "Excluir" é o Cancelar, com motivo
   pagar: {
@@ -144,6 +152,15 @@ export function motivoNaoDefinirEmAberto(c: ContaReceberLote): string | null {
   return JA_EM_ABERTO;
 }
 
+/** Alterar vencimento: a trava do vencimento no Editar da linha */
+export function motivoNaoMudarVencimento(c: ContaReceberLote, params?: ParamsVencimento): string | null {
+  if (c.status === "RECEBIDO") return "Conta recebida.";
+  if (c.status === "CANCELADO") return "Conta cancelada.";
+  const trava = travasDaConta(c).vencimento;
+  if (trava) return trava;
+  if (params?.modo === "dias" && !c.dataVencimento) return "Sem vencimento: escolha uma data única.";
+  return null;
+}
 /** A previsão de recebimento só vale para a conta em aberto (não mexe no vencimento, no status nem no boleto) */
 export function motivoNaoMudarPrevisao(c: ContaReceberLote, params?: ParamsVencimento): string | null {
   if (c.excluidaEm) return "Esta conta foi excluída.";
@@ -194,13 +211,15 @@ export function motivoLoteReceber(acao: AcaoLote, c: ContaReceberLote, params?: 
   if (acao === "emAberto") return motivoNaoDefinirEmAberto(c);
   if (acao === "valor") return motivoNaoMudarValor(c, extra?.valor);
   if (acao === "conta") return motivoNaoTrocarConta(c, contaDoLote);
+  if (acao === "excluir") return motivoNaoExcluir(c);
+  if (params?.modo === "datas") {
+    const vencimento = motivoNaoMudarVencimento(c), previsao = motivoNaoMudarPrevisao(c);
+    // Nada preenchido ainda: fica de fora só a que não aceita nenhuma das duas
+    if (!params.vencimento && !params.previsao) return vencimento && previsao ? vencimento : null;
+    return (params.vencimento ? vencimento : null) ?? (params.previsao ? previsao : null);
+  }
   if (params?.campo === "previsao") return motivoNaoMudarPrevisao(c, params);
-  if (c.status === "RECEBIDO") return "Conta recebida.";
-  if (c.status === "CANCELADO") return "Conta cancelada.";
-  const trava = travasDaConta(c).vencimento;
-  if (trava) return trava;
-  if (params?.modo === "dias" && !c.dataVencimento) return "Sem vencimento: escolha uma data única.";
-  return null;
+  return motivoNaoMudarVencimento(c, params);
 }
 
 /* ───────── Contas a Pagar: as regras da linha (pagar, estornar, editar e cancelar) ───────── */
@@ -319,10 +338,41 @@ export function resumoLote(itens: { id: string; numero: string; motivo: string |
   };
 }
 
+/** "1 já foi recebida · 2 cancelada": quantas por motivo, sem repetir "conta" */
+export const textoIgnoradas = (porMotivo: { motivo: string; n: number }[]) =>
+  porMotivo.map((m) => `${m.n} ${m.motivo.replace(/\.$/, "").replace(/^(Esta conta|Conta) /, "").toLowerCase()}`).join(" · ");
+
+/**
+ * O aviso do canto depois do lote (como no Conta Azul, sem janela para fechar): o que foi feito, com a soma quando há, e
+ * quantas ficaram de fora, com o motivo.
+ */
+export function avisoDoLote(tipo: TipoLista, acao: AcaoLote, r: { feitas: unknown[]; ignoradas: { motivo: string }[]; total?: string | null }): { texto: string; tipo: "sucesso" | "info"; temIgnoradas: boolean } {
+  const { feito } = rotuloLote(tipo, acao);
+  const f = r.feitas.length, i = r.ignoradas.length;
+  const feitas = f ? `${f} ${f === 1 ? feito[0] : feito[1]}${r.total ? ` · ${r.total}` : ""}.` : `Nenhuma conta ${feito[0]}.`;
+  const { porMotivo } = resumoLote(r.ignoradas.map((x) => ({ id: "", numero: "", motivo: x.motivo, saldo: 0 })));
+  return { texto: i ? `${feitas}\n${i} ${i === 1 ? "ignorada" : "ignoradas"}: ${textoIgnoradas(porMotivo)}.` : feitas, tipo: f ? "sucesso" : "info", temIgnoradas: i > 0 };
+}
+
 export const resumoReceber = (acao: AcaoLote, contas: (ContaReceberLote & { id: string; numero: string })[], params?: ParamsVencimento, contaDoLote?: string | null, extra?: ExtraLote) =>
   resumoLote(contas.map((c) => ({ id: c.id, numero: c.numero, motivo: motivoLoteReceber(acao, c, params, contaDoLote, extra), saldo: saldoDaConta(c) })));
 export const resumoPagar = (acao: AcaoLote, contas: (ContaPagarLote & { id: string; numero: string })[], params?: ParamsVencimento, contaDoLote?: string | null, extra?: ExtraLote) =>
   resumoLote(contas.map((c) => ({ id: c.id, numero: c.numero, motivo: motivoLotePagar(acao, c, params, contaDoLote, extra), saldo: Number(c.saldoRestante) })));
+
+/**
+ * No menu do Conta Azul, a ação que não serve para nenhuma das marcadas fica apagada, com o motivo ao passar o mouse.
+ * Null = serve para pelo menos uma (a janela mostra quais ficam de fora). A baixa sem conta não apaga: escolhe-se lá.
+ */
+export function motivoAcaoApagada(
+  lista: { tipo: "receber"; contas: (ContaReceberLote & { id: string; numero: string })[] } | { tipo: "pagar"; contas: (ContaPagarLote & { id: string; numero: string })[] },
+  acao: AcaoLote,
+): string | null {
+  if (!lista.contas.length) return null;
+  const params: ParamsVencimento | undefined = acao === "vencimento" ? { modo: "datas" } : undefined;
+  const conta = acao === "baixar" ? "escolhida-na-janela" : null;
+  const r = lista.tipo === "receber" ? resumoReceber(acao, lista.contas, params, conta) : resumoPagar(acao, lista.contas, params, conta);
+  return r.elegiveis.length ? null : r.porMotivo.map((m) => m.motivo).join(" ");
+}
 
 /* ───────── Vencimento novo ───────── */
 const dois = (n: number) => String(n).padStart(2, "0");
@@ -342,9 +392,16 @@ export function empurrarDiaCivil(chave: string, dias: number): string {
 }
 /** O vencimento que a conta vai ter (null = não dá: sem vencimento e modo "dias") */
 export function novoVencimento(atual: Date | string | null | undefined, p: ParamsVencimento): string | null {
+  if (p.modo === "datas") return p.vencimento?.slice(0, 10) || null;
   if (p.modo === "data") return p.data.slice(0, 10);
   const chave = chaveDoVencimento(atual);
   return chave ? empurrarDiaCivil(chave, p.dias) : null;
+}
+/** O vencimento e a previsão que a conta vai ter (null = essa data não muda) */
+export function datasNovas(p: ParamsVencimento, atual: { vencimento: Date | string | null | undefined; previsao: Date | string | null | undefined }): { vencimento: string | null; previsao: string | null } {
+  if (p.modo === "datas") return { vencimento: p.vencimento?.slice(0, 10) || null, previsao: p.previsao?.slice(0, 10) || null };
+  const campo = p.campo ?? "vencimento";
+  return { vencimento: campo === "previsao" ? null : novoVencimento(atual.vencimento, p), previsao: campo === "vencimento" ? null : novoVencimento(atual.previsao, p) };
 }
 
 /** Validação do pedido (tela e rota): o que está errado no formulário, antes de tocar em qualquer conta */
@@ -361,13 +418,16 @@ export function motivoPedidoInvalido(acao: AcaoLote, dados: {
   if (acao === "vencimento") {
     const v = dados.vencimento;
     if (!v) return "Escolha como alterar o vencimento.";
+    if (v.modo === "datas") {
+      const datas = [v.vencimento, v.previsao].filter((x): x is string => !!x);
+      if (!datas.length) return `Informe o novo vencimento ou a nova previsão de ${tipo === "pagar" ? "pagamento" : "recebimento"}.`;
+      return datas.every((x) => dia.test(x) && !Number.isNaN(new Date(`${x}T00:00:00Z`).getTime())) ? null : "Data inválida.";
+    }
     const nome = v.campo === "previsao" ? `a nova previsão de ${tipo === "pagar" ? "pagamento" : "recebimento"}` : v.campo === "ambos" ? "a nova data" : "a nova data de vencimento";
     if (v.modo === "data" && (!dia.test(v.data) || Number.isNaN(new Date(`${v.data}T00:00:00Z`).getTime()))) return `Informe ${nome}.`;
     if (v.modo === "dias" && (!Number.isInteger(v.dias) || v.dias === 0 || Math.abs(v.dias) > MAX_DIAS)) return `Informe quantos dias empurrar (até ${MAX_DIAS}, diferente de zero).`;
   }
   if (acao === "cancelar" && (dados.motivo ?? "").trim().length < 3) return "Informe o motivo do cancelamento.";
-  // O mesmo mínimo do "Estornar recebimento" da linha
-  if (acao === "emAberto") return motivoTextoInvalido(dados.motivo, "o motivo do estorno");
   if (acao === "valor") {
     const v = Number(dados.valor);
     if (!dados.valor || !Number.isFinite(v) || v <= 0) return "Informe o novo valor, maior que zero.";

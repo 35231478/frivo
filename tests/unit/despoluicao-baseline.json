@@ -8,7 +8,7 @@
   "titleCase": 0,
   "textoLongo": 0,
   "termo": 9,
-  "tom": 23,
+  "tom": 22,
   "fraseLonga": 14,
   "orientacao": 13
  },
@@ -56,8 +56,7 @@
    "lib/os/ficha/os-grande.ts": 1,
    "lib/relatorio-os/situacao.ts": 1,
    "lib/tecnico/primeiro-acesso.ts": 1,
-   "lib/tecnico/primeiros-dias.ts": 1,
-   "lib/ui/sair-sem-salvar.ts": 1
+   "lib/tecnico/primeiros-dias.ts": 1
   },
   "fraseLonga": {
    "components/financeiro/campos-recorrencia.tsx": 1,

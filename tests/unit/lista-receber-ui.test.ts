@@ -180,7 +180,7 @@ describe("seleção, colunas e ordem", () => {
     expect($(".fixed [data-barra-contagem]")).toBeNull();
     await clicar(barra.querySelector("[data-acoes-lote]"));
     // As ações do Conta Azul, na ordem dele, com o Renegociar em 2º (o link da faixa continua)
-    expect($$("[data-menu-lote] [data-acao-lote]").map((b) => b.getAttribute("data-acao-lote"))).toEqual(["cobranca", "renegociar", "boletos", "baixar", "emAberto", "vencimento", "valor", "conta", "editar", "cancelar"]);
+    expect($$("[data-menu-lote] [data-acao-lote]").map((b) => b.getAttribute("data-acao-lote"))).toEqual(["cobranca", "renegociar", "boletos", "baixar", "emAberto", "vencimento", "valor", "conta", "editar", "cancelar", "excluir"]);
   });
 
   it("colunas do Conta Azul, todas ordenáveis; as do Frivo no 'Colunas' (desligadas); a Previsão ligada mostra a data", async () => {
@@ -267,14 +267,16 @@ describe("barra e Mais filtros", () => {
     expect([...origem.options].map((o) => o.textContent)).toEqual(["Todas", "Lançamento manual", "Contrato", "Fatura", "OS ou orçamento", "Renegociação", "Repetição", "Obra"]);
     await escolher(origem, "CONTRATO");
     expect(ultimaUrl()).toBe("/financeiro/contas-receber?origem=CONTRATO");
-    nav.qs = "prevDe=2026-11-25"; // o filtro aberto vem da URL
+    nav.qs = "prevDe=2026-11-25"; // o filtro ativo vem da URL como etiqueta; clicar nela abre o campo
     await tela({ filtros: { origem: "", prevDe: "2026-11-25" } });
+    expect(txt($("[data-etiqueta-filtro=previsao]"))).toBe("Previsão de recebimento: a partir de 25/11/2026");
+    await clicar($("[data-etiqueta-filtro=previsao] button"));
     expect($<HTMLInputElement>('[data-filtro-datas="prevDe"] input[aria-label="Previsão de recebimento: de"]')!.value).toBe("25/11/2026");
     await digitar($('[data-filtro-datas="prevDe"] input[aria-label="Previsão de recebimento: até"]'), "30/11/2026");
     expect(ultimaUrl()).toBe("/financeiro/contas-receber?prevDe=2026-11-25&prevAte=2026-11-30");
     nav.qs = "lancDe=2026-11-01";
     await tela({ filtros: { lancDe: "2026-11-01" } });
-    expect($('[data-filtro-datas="lancDe"]')).not.toBeNull();
+    expect(txt($("[data-etiqueta-filtro=lancamento]"))).toBe("Data do lançamento: a partir de 01/11/2026");
   });
 });
 

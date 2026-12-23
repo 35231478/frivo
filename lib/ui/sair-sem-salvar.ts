@@ -1,5 +1,5 @@
 /**
- * "Sair sem salvar" — as decisões puras do aviso (a tela só liga os eventos: components/ui/proteger-saida).
+ * Sair com alterações não salvas ("Descartar edições?") — as decisões puras do aviso (a tela só liga os eventos: components/ui/proteger-saida).
  *
  * O formulário fica "com alterações" quando a pessoa digita ou muda um campo DENTRO dele (campos marcados com
  * `data-sem-aviso`, como uma busca, não contam). Com alterações, sair pede confirmação:
@@ -9,26 +9,21 @@
  * Depois de salvar não pergunta: o envio do formulário segura o aviso enquanto o salvar navega para a próxima tela,
  * e quem salva e fica na mesma tela chama `marcarFormularioSalvo()`.
  */
-export const TEXTO_SAIR_SEM_SALVAR = {
-  titulo: "Sair sem salvar?",
-  mensagem: "As alterações deste formulário ainda não foram salvas.",
-  confirmarTexto: "Sair sem salvar",
-  cancelarTexto: "Continuar editando",
-} as const;
-
 export type TextoSairSemSalvar = { titulo: string; mensagem: string; confirmarTexto: string; cancelarTexto: string };
 
 /**
- * O texto do Conta Azul no lançamento (Nova receita/despesa e Editar, print de 11/12, com as palavras dele): o Esc e o
- * Voltar com alteração perguntam "Descartar edições?" ("Voltar à edição" / "Descartar edições"). Também no Editar
- * empilhado no detalhe (components/financeiro/detalhe/use-descartar-edicoes)
+ * A pergunta do Conta Azul: "Descartar edições?" ("Voltar à edição" / "Descartar edições"). Uma só para todas as telas:
+ * o lançamento, o Editar empilhado no detalhe, os cadastros, o operacional e o app do colaborador.
  */
 export const TEXTO_DESCARTAR_EDICOES: TextoSairSemSalvar = {
   titulo: "Descartar edições?",
-  mensagem: "Você perderá todas as edições feitas.",
+  mensagem: "Todas as edições feitas serão perdidas.",
   confirmarTexto: "Descartar edições",
   cancelarTexto: "Voltar à edição",
 };
+
+/** O texto de quem não escolhe outro (o mesmo de TEXTO_DESCARTAR_EDICOES) */
+export const TEXTO_SAIR_SEM_SALVAR: TextoSairSemSalvar = TEXTO_DESCARTAR_EDICOES;
 
 /** O Esc pode sair da tela? Não quando há uma janela, um menu ou uma lista aberta: o Esc é deles */
 export const escPodeSair = (doc: Pick<Document, "querySelector">) =>

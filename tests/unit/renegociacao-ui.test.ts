@@ -122,7 +122,7 @@ describe("⋮ Renegociar / Desfazer", () => {
     await menu({ boletoStatus: "EMITIDO" });
     expect(motivo("renegociar")).toBe("Cancele o boleto antes: o cliente ainda consegue pagá-lo.");
     await menu({ status: "RENEGOCIADO", valorRecebido: 400, renegociadaEmNumero: "CR-2026-0050" });
-    expect(ids()).toEqual(["cancelar", "editar", "detalhes", "clonar-lancamento", "excluir", "estornar", "recibo", "emitir-nfe"]); // PR 6: a ordem do Conta Azul, depois os extras
+    expect(ids()).toEqual(["boleto-pdf", "cancelar", "editar", "detalhes", "clonar-lancamento", "excluir", "estornar", "recibo", "emitir-nfe"]); // PR 6: a ordem do Conta Azul, depois os extras
     expect(motivo("estornar")).toBe("Conta renegociada: desfaça a renegociação antes de estornar.");
     expect(motivo("cancelar")).toBe("Conta renegociada: desfaça a renegociação antes.");
   });

@@ -60,15 +60,15 @@ const ouvintes = new Set<() => void>();
 let hosts = 0;
 const avisar = () => ouvintes.forEach((f) => f());
 
-/** Mostra um toast no canto da tela (some sozinho; "erro" fica mais tempo). */
-export function toast(mensagem: string, tipo: TipoToast = "sucesso") {
+/** Mostra um toast no canto da tela (some sozinho; "erro" fica mais tempo; `tempoMs` para o texto maior). */
+export function toast(mensagem: string, tipo: TipoToast = "sucesso", tempoMs = tipo === "erro" ? 7000 : 4000) {
   const id = proximoId++;
   estado.toasts = [...estado.toasts, { id, mensagem, tipo }];
   avisar();
   setTimeout(() => {
     estado.toasts = estado.toasts.filter((t) => t.id !== id);
     avisar();
-  }, tipo === "erro" ? 7000 : 4000);
+  }, tempoMs);
 }
 
 /** Confirmação no padrão da casa. Resolve true (confirmou) ou false (cancelou/fechou). */

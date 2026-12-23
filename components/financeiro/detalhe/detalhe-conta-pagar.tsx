@@ -53,6 +53,7 @@ export function acoesDoDetalhePagar(d: DetalhePagar): ContaPagarAcao {
     id: d.id, numero: d.numero, fornecedor: d.fornecedor.nome, valorTotal: d.valorTotal, valorPago: d.valorPago, saldoRestante: d.saldo,
     status: d.status, recorrenciaId: d.recorrenciaId, descricao: d.descricao, dataVencimento: d.dataVencimento,
     semBoleto: !d.linhaDigitavel && !d.naoEditar, contaBancariaId: d.contaBancariaId, agendadoEm: d.agendadoEm, formaPagamento: d.formaPagamento,
+    ehParcela: !!d.lancamentoId && (d.parcelaTotal ?? 0) > 1,
   };
 }
 

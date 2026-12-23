@@ -200,7 +200,7 @@ describe("a folha do Corrigir", () => {
     expect($("[data-folha-corrigir] [aria-label*='Corrigir o cadastro']")).toBeTruthy();
   });
 
-  it("g3-02: sem mudança, o X fecha direto; com mudança, o X e o toque fora perguntam 'Sair sem salvar?' antes de descartar", async () => {
+  it("g3-02: sem mudança, o X fecha direto; com mudança, o X e o toque fora perguntam 'Descartar edições?' antes de descartar", async () => {
     const pergunta = vi.fn(() => false);
     vi.stubGlobal("confirm", pergunta);
     await abrirCorrigir();
@@ -213,12 +213,12 @@ describe("a folha do Corrigir", () => {
     await digitar($("[data-corrigir-marca]"), "Marca Fria Pro");
     await clicar(xDaFolha());
     expect(pergunta).toHaveBeenCalledTimes(1);
-    expect(pergunta).toHaveBeenCalledWith("As alterações deste formulário ainda não foram salvas.");
+    expect(pergunta).toHaveBeenCalledWith("Todas as edições feitas serão perdidas.");
     expect($<HTMLInputElement>("[data-corrigir-marca]")!.value).toBe("Marca Fria Pro");
     await clicar($("[data-folha-corrigir]")!.closest("[data-modal]")!.querySelector(":scope > div.absolute"));
     expect(pergunta).toHaveBeenCalledTimes(2);
     expect($<HTMLInputElement>("[data-corrigir-marca]")!.value).toBe("Marca Fria Pro");
-    // "Sair sem salvar": fecha, nada vai para a fila e a folha reabre com o cadastro
+    // "Descartar edições": fecha, nada vai para a fila e a folha reabre com o cadastro
     pergunta.mockReturnValue(true);
     await clicar(xDaFolha());
     expect($("[data-folha-corrigir]")).toBeNull();
@@ -332,17 +332,17 @@ describe("desligado, retrato antigo e outro dado", () => {
     expect($<HTMLTextAreaElement>("[data-novo-comentario]")!.value).toBe("Corrigir o cadastro de Sala 1 (QR-1): ");
   });
 
-  it("g3-03: 'Outro dado' com correção digitada pergunta antes; 'Continuar editando' fica com o digitado", async () => {
+  it("g3-03: 'Outro dado' com correção digitada pergunta antes; 'Voltar à edição' fica com o digitado", async () => {
     const pergunta = vi.fn(() => false);
     vi.stubGlobal("confirm", pergunta);
     await abrirCorrigir();
     await digitar($("[data-corrigir-marca]"), "Marca Fria Pro");
     await clicar($("[data-corrigir-outro-dado]"));
     expect(pergunta).toHaveBeenCalledTimes(1);
-    expect(pergunta).toHaveBeenCalledWith("As alterações deste formulário ainda não foram salvas.");
+    expect(pergunta).toHaveBeenCalledWith("Todas as edições feitas serão perdidas.");
     expect($("[data-novo-comentario]")).toBeNull();
     expect($<HTMLInputElement>("[data-corrigir-marca]")!.value).toBe("Marca Fria Pro");
-    // "Sair sem salvar": segue para a conversa
+    // "Descartar edições": segue para a conversa
     pergunta.mockReturnValue(true);
     await clicar($("[data-corrigir-outro-dado]"));
     expect(pergunta).toHaveBeenCalledTimes(2);

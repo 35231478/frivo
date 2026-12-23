@@ -99,7 +99,7 @@ export function EditarDespesa({ conta, noPainel, focoBoleto = false }: {
   return (
     <FormLancamento tipo="despesa"
       edicao={{
-        id: conta.id, conta: campos, semRateio: daRecorrencia, contraparteTravada: conta.contraparteTravada,
+        id: conta.id, conta: campos, semRateio: daRecorrencia, recorrente: daRecorrencia, contraparteTravada: conta.contraparteTravada,
         colaborador: conta.colaborador, aviso: (r) => avisoDoEditar(r, conta.numero), noPainel,
       }}
       encaixes={{

@@ -106,40 +106,37 @@ const ids = () => $$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute(
 
 const abrirEditar = async (conta: Record<string, unknown> = {}, permissoes?: Permissoes) => { await menu(conta, permissoes); await clicar(itemMenu("editar")); };
 
-describe("Perda (dentro de Editar) e Estorno (⋮)", () => {
-  // PR 6: "Marcar como perda" volta ao ⋮, no lugar do Conta Azul (depois de Editar); dentro de Editar continua
-  it("Marcar como perda no ⋮ (depois de Editar) e dentro de Editar: aparece na conta em aberto; some sem permissão, com boleto ou já quitada", async () => {
+describe("Perda e Estorno (⋮)", () => {
+  // PR 6: "Marcar como perda" volta ao ⋮, no lugar do Conta Azul (depois de Editar), e só nele (o Editar não repete)
+  it("Marcar como perda no ⋮ (depois de Editar), e só lá: aparece na conta em aberto; apagada sem permissão ou com boleto; some já quitada", async () => {
     await menu({ valorRecebido: 400 });
     expect(ids().slice(ids().indexOf("editar"), ids().indexOf("editar") + 2)).toEqual(["editar", "perda"]);
     expect(desabilitado("perda")).toBe(false);
     await clicar(itemMenu("perda"));
     expect(txt($('[role="dialog"] h3'))).toMatch(/como perda$/);
     expect($("[data-voltar-perda]") ?? true).toBeTruthy();
-    await menu({ valorRecebido: 400 });
-    await clicar(itemMenu("editar"));
-    expect($("[data-marcar-perda-edicao]")).not.toBeNull();
-    // Sem a permissão Financeiro › Perdas: a seção de perda não aparece na edição
-    await abrirEditar({ valorRecebido: 400 }, semPerdas());
-    expect($("[data-perda-edicao]")).toBeNull();
-    // Com boleto emitido (regra), e já quitada: o botão não aparece
-    await abrirEditar({ boletoStatus: "EMITIDO" });
-    expect($("[data-marcar-perda-edicao]")).toBeNull();
-    for (const status of ["RECEBIDO", "CANCELADO"]) { await abrirEditar({ status }); expect($("[data-marcar-perda-edicao]")).toBeNull(); }
-  });
-
-  it("em perda: Editar mostra 'Desmarcar perda' (apagado sem permissão); o ⋮ não tem mais perda nem reverter", async () => {
-    await menu({ status: "PERDA", valorRecebido: 400, valorPerda: 600, whatsapp: "11999990000", email: "a@b.com" });
-    expect(ids()).toEqual(["cancelar", "editar", "detalhes", "clonar-lancamento", "excluir", "estornar", "recibo", "emitir-nfe"]); // PR 6: a ordem do Conta Azul, depois os extras
-    await clicar(itemMenu("editar"));
-    expect(txt($("[data-perda-edicao]"))).toMatch(/Conta em perda · R\$\s?600,00/);
-    expect($<HTMLButtonElement>("[data-reverter-perda-edicao]")!.disabled).toBe(false);
-    await abrirEditar({ status: "PERDA", valorPerda: 1000 }, semPerdas());
-    expect($<HTMLButtonElement>("[data-reverter-perda-edicao]")!.disabled).toBe(true);
-  });
-
-  it("Marcar como perda: do Editar abre o modal; motivo é OPCIONAL (envia mesmo vazio); com motivo, vai o motivo", async () => {
+    // Sem a permissão Financeiro › Perdas e com boleto emitido: apagado, com o motivo; quitada: não aparece
+    await menu({ valorRecebido: 400 }, semPerdas());
+    expect(desabilitado("perda")).toBe(true);
+    await menu({ boletoStatus: "EMITIDO" });
+    expect(desabilitado("perda")).toBe(true);
+    for (const status of ["RECEBIDO", "CANCELADO"]) { await menu({ status }); expect(itemMenu("perda")).toBeNull(); }
+    // Dentro de Editar a perda não se repete
     await abrirEditar({ valorRecebido: 400 });
-    await clicar($("[data-marcar-perda-edicao]"));
+    expect($("[data-painel-editar]")!.textContent).not.toMatch(/perda/i);
+  });
+
+  it("em perda: o ⋮ tem 'Reverter perda' no lugar de Marcar como perda (apagado sem permissão)", async () => {
+    await menu({ status: "PERDA", valorRecebido: 400, valorPerda: 600, whatsapp: "11999990000", email: "a@b.com" });
+    expect(ids()).toEqual(["boleto-pdf", "cancelar", "editar", "reverter-perda", "detalhes", "clonar-lancamento", "excluir", "estornar", "recibo", "emitir-nfe"]); // PR 6: a ordem do Conta Azul, depois os extras
+    expect(desabilitado("reverter-perda")).toBe(false);
+    await menu({ status: "PERDA", valorPerda: 1000 }, semPerdas());
+    expect(desabilitado("reverter-perda")).toBe(true);
+  });
+
+  it("Marcar como perda: do ⋮ abre o modal; motivo é OPCIONAL (envia mesmo vazio); com motivo, vai o motivo", async () => {
+    await menu({ valorRecebido: 400 });
+    await clicar(itemMenu("perda"));
     const dds = $$("[data-marcar-perda] dd").map(txt);
     expect(dds).toEqual([expect.stringMatching(/600,00/), expect.stringMatching(/400,00/)]);
     // Sem motivo: ENVIA (opcional) — sem corpo de motivo
@@ -149,16 +146,16 @@ describe("Perda (dentro de Editar) e Estorno (⋮)", () => {
     expect(nav.refresh).toHaveBeenCalled();
     // Com motivo: vai o motivo (aparado)
     chamadas.length = 0;
-    await abrirEditar({ valorRecebido: 400 });
-    await clicar($("[data-marcar-perda-edicao]"));
+    await menu({ valorRecebido: 400 });
+    await clicar(itemMenu("perda"));
     await digitar($('textarea[aria-label="Motivo da perda"]'), "  Cliente faliu ");
     await clicar($("[data-confirmar-perda]"));
     expect(enviados("POST")).toEqual([{ url: "/api/contas-receber/cr1/perda", metodo: "POST", corpo: { motivo: "Cliente faliu" } }]);
   });
 
-  it("Desmarcar perda: do Editar abre o Reverter (o cliente pagou — valor = o perdido, mais trava, menos avisa — ou voltar a cobrar)", async () => {
-    await abrirEditar({ status: "PERDA", valorRecebido: 400, valorPerda: 600 });
-    await clicar($("[data-reverter-perda-edicao]"));
+  it("Reverter perda: do ⋮ abre o Reverter (o cliente pagou — valor = o perdido, mais trava, menos avisa — ou voltar a cobrar)", async () => {
+    await menu({ status: "PERDA", valorRecebido: 400, valorPerda: 600 });
+    await clicar(itemMenu("reverter-perda"));
     expect($<HTMLInputElement>('[data-modo-reverter="RECUPERAR"]')!.checked).toBe(true);
     expect($<HTMLInputElement>("[data-valor-recuperado]")!.value).toBe("600,00"); // com a máscara de moeda
     await digitar($("[data-valor-recuperado]"), "600,01");
@@ -170,8 +167,8 @@ describe("Perda (dentro de Editar) e Estorno (⋮)", () => {
     expect(enviados("POST")).toEqual([{ url: "/api/contas-receber/cr1/perda/reverter", metodo: "POST", corpo: { modo: "RECUPERAR", motivo: null, valor: 250, data: "2026-11-15", formaPagamento: "PIX", contaBancariaId: "cbPadrao" } }]); // pergunta 7: a padrão da empresa vem marcada
 
     chamadas.length = 0;
-    await abrirEditar({ status: "PERDA", valorPerda: 1000 });
-    await clicar($("[data-reverter-perda-edicao]"));
+    await menu({ status: "PERDA", valorPerda: 1000 });
+    await clicar(itemMenu("reverter-perda"));
     await clicar($('[data-modo-reverter="REABRIR"]'));
     expect($("[data-valor-recuperado]")).toBeNull();
     expect(txt($("[data-confirmar-reverter]"))).toBe("Voltar a cobrar");

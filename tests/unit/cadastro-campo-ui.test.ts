@@ -711,7 +711,7 @@ describe("T1 (19): o cadastro aberto pela OS é tela cheia com a barra fina", ()
     expect($("[data-vista]")).toBeTruthy();
   });
 
-  it("g3-01: com campo digitado ou foto, a seta voltar pergunta 'Sair sem salvar?' antes de descartar", async () => {
+  it("g3-01: com campo digitado ou foto, a seta voltar pergunta 'Descartar edições?' antes de descartar", async () => {
     const pergunta = vi.fn(() => false);
     vi.stubGlobal("confirm", pergunta);
     // sem nada preenchido: fecha direto (o teste de cima); com a marca digitada, pergunta
@@ -719,11 +719,11 @@ describe("T1 (19): o cadastro aberto pela OS é tela cheia com a barra fina", ()
     await digitar(modal()!.querySelector("[aria-label='Marca']"), "Marca Fria");
     await clicar($("[data-voltar-tela-interna]"));
     expect(pergunta).toHaveBeenCalledTimes(1);
-    expect(pergunta).toHaveBeenCalledWith("As alterações deste formulário ainda não foram salvas.");
-    // "Continuar editando": a tela fica com o digitado
+    expect(pergunta).toHaveBeenCalledWith("Todas as edições feitas serão perdidas.");
+    // "Voltar à edição": a tela fica com o digitado
     expect(modal()).toBeTruthy();
     expect(modal()!.querySelector<HTMLInputElement>("[aria-label='Marca']")!.value).toBe("Marca Fria");
-    // "Sair sem salvar": volta à OS e nada vai para a fila
+    // "Descartar edições": volta à OS e nada vai para a fila
     pergunta.mockReturnValue(true);
     await clicar($("[data-voltar-tela-interna]"));
     expect(pergunta).toHaveBeenCalledTimes(2);
@@ -786,7 +786,7 @@ describe("app-06: 'Cadastrar outro igual' e o nome repetido no mesmo local", () 
     expect(valor("[data-tipo]")).toBe("AR_CONDICIONADO_SPLIT");
     expect([valor("[data-marca]"), valor("[data-modelo]"), valor("[data-capacidade]"), valor("[data-setor]")]).toEqual(["LG", "S4-W12JA3AA", "12000", "Pátio"]);
     expect([valor("[data-serie]"), valor("[data-ambiente]")]).toEqual(["", ""]);
-    // o que veio do anterior não conta como rascunho: só a sala digitada faz o voltar perguntar "Sair sem salvar?"
+    // o que veio do anterior não conta como rascunho: só a sala digitada faz o voltar perguntar "Descartar edições?"
     const pergunta = vi.fn(() => false);
     vi.stubGlobal("confirm", pergunta);
     await digitar($("[data-ambiente]"), "Contêiner 03 fundo");

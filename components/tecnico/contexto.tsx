@@ -21,6 +21,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { urlConversaApp } from "@/lib/chat/regras";
 import { lerChaveConversa, type ChaveConversa } from "@/lib/chat/canais";
 import type { IdentidadeConversa } from "@/lib/chat/identidade";
+import { TEXTO_DESCARTAR_EDICOES } from "@/lib/ui/sair-sem-salvar";
 import { posicaoDaRolagem, rolarAte } from "@/components/tecnico/rolagem";
 
 export interface UsuarioApp {
@@ -259,7 +260,8 @@ export function useRestaurarRolagem(pronto: boolean) {
 /** Marca de "digitado e não salvo": o campo (ou o bloco dele) leva `data-rascunho` enquanto o texto não foi gravado */
 export const ATRIBUTO_RASCUNHO = "data-rascunho";
 export const temRascunho = () => typeof document !== "undefined" && !!document.querySelector(`[${ATRIBUTO_RASCUNHO}]`);
-export const PERGUNTA_RASCUNHO = { titulo: "Sair sem salvar?", mensagem: "O que foi digitado nesta tela ainda não foi gravado.", confirmarTexto: "Sair", cancelarTexto: "Continuar" };
+/** A mesma pergunta de todas as telas: "Descartar edições?" (lib/ui/sair-sem-salvar) */
+export const PERGUNTA_RASCUNHO = TEXTO_DESCARTAR_EDICOES;
 /** Com algo digitado e não salvo, pergunta antes de sair da tela (sem nada, segue direto) */
 async function podeSairDaTela(): Promise<boolean> {
   if (!temRascunho()) return true;

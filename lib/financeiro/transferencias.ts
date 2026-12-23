@@ -15,6 +15,10 @@ import { diaIsoExiste } from "@/lib/datas/dia-existe";
 export const MSG_ORIGEM = "Escolha a conta de origem.";
 export const MSG_DESTINO = "Escolha a conta de destino.";
 export const MSG_MESMA_CONTA = "A conta de destino precisa ser outra.";
+/** Como no Conta Azul, a descrição já vem com a origem e o destino (até a pessoa escrever a dela) */
+export const descricaoDaTransferencia = (origem?: string | null, destino?: string | null) =>
+  origem && destino ? `Transferência de ${origem} para ${destino}`.slice(0, 200) : "";
+
 export const MSG_DESCRICAO = "Informe a descrição.";
 export const MSG_DATA = "Informe a data da transferência.";
 export const MSG_DATA_FUTURA = "A data vai até hoje.";

@@ -8,7 +8,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Tabs } from "@/components/ui/tabs";
 import { tamanhoEmPalavras } from "@/lib/colaborador/documentos";
 import {
-  ACCEPT_ANEXO_RECEBER, ROTA_RECEBER, TAMANHO_MAX_ANEXO_RECEBER, erroDoArquivo, hrefAnexo, motivoAnexoRecusado, type AnexoReceberView,
+  ACCEPT_ANEXO_RECEBER, ROTA_RECEBER, ROTA_TRANSFERENCIA, TAMANHO_MAX_ANEXO_RECEBER, erroDoArquivo, hrefAnexo, motivoAnexoRecusado, type AnexoReceberView,
   type RotaContas,
 } from "@/lib/financeiro/anexos-receber";
 
@@ -173,6 +173,7 @@ export function AnexosDaConta({ contaId, onQuantidade, rota = ROTA_RECEBER }: { 
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [removendo, setRemovendo] = useState<string | null>(null);
+  const deOnde = rota === ROTA_TRANSFERENCIA ? "da transferência" : "desta conta";
 
   useEffect(() => {
     let vivo = true;
@@ -195,7 +196,7 @@ export function AnexosDaConta({ contaId, onQuantidade, rota = ROTA_RECEBER }: { 
 
   async function remover(id: string) {
     const a = anexos?.find((x) => x.id === id);
-    if (!a || !(await confirmar({ titulo: "Remover o anexo?", mensagem: `“${a.nome}” sai desta conta. Esta ação não pode ser desfeita.`, confirmarTexto: "Remover", perigo: true }))) return;
+    if (!a || !(await confirmar({ titulo: "Remover o anexo?", mensagem: `“${a.nome}” sai ${deOnde}. Esta ação não pode ser desfeita.`, confirmarTexto: "Remover", perigo: true }))) return;
     setRemovendo(id);
     try {
       const res = await fetch(hrefAnexo(rota, contaId, id), { method: "DELETE" });

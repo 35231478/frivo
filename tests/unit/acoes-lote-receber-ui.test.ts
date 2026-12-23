@@ -62,6 +62,8 @@ async function digitar(el: Element | null, v: string) {
   await act(async () => { Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("input", { bubbles: true })); });
   await esperar();
 }
+/** O aviso do canto depois do lote (sem janela para fechar): o texto e o tipo do último */
+const avisoDoCanto = async () => { const { toast } = await import("@/components/ui/avisos"); const [m, tipo] = (toast as any).mock.calls.at(-1) ?? []; return [String(m).replace(/\u00a0/g, " "), tipo]; };
 const posts = () => chamadas.filter((c) => c.metodo === "POST");
 const marcar = async (ids: string[]) => { for (const id of ids) await clicar($(`[data-tabela-receber] [data-selecao-linha=${id}]`)); };
 const abrirAcao = async (acao: string) => { await clicar($("[data-acoes-lote]")); await clicar($(`[data-acao-lote=${acao}]`)); };
@@ -110,8 +112,13 @@ describe("Ações em lote do receber (PR 7)", () => {
     await marcar(["cr1"]);
     await clicar($("[data-acoes-lote]"));
     expect($$("[data-menu-lote] [data-acao-lote]").map(txt)).toEqual([
-      "Download de cobrança", "Renegociar", "Emitir boletos", "Definir como recebido", "Definir como em aberto", "Alterar vencimento e/ou previsão", "Alterar valor", "Alterar conta", "Editar", "Cancelar",
+      "Download de cobrança", "Renegociar", "Emitir boletos", "Definir como recebido", "Definir como em aberto", "Alterar vencimento e/ou previsão", "Alterar valor", "Alterar conta", "Editar", "Cancelar", "Excluir",
     ]);
+    // Como no Conta Azul, o que não serve para as marcadas fica apagado, com o motivo
+    expect($("[data-acao-lote=cobranca]")!.hasAttribute("data-desabilitado")).toBe(true);
+    expect($("[data-acao-lote=cobranca]")!.getAttribute("title")).toBe("Sem boleto emitido.");
+    expect($("[data-acao-lote=emAberto]")!.hasAttribute("data-desabilitado")).toBe(true);
+    expect($("[data-acao-lote=baixar]")!.hasAttribute("data-desabilitado")).toBe(false);
     expect($("[data-barra-selecao] [data-abrir-renegociar]")).not.toBeNull();
     await clicar($("[data-acao-lote=cancelar]"));
     expect(txt($('[role="dialog"] h3'))).toBe("Cancelar — 1 conta");
@@ -133,9 +140,8 @@ describe("Ações em lote do receber (PR 7)", () => {
     expect(chamadas.filter((c) => c.metodo === "PUT" && c.url.startsWith("/api/contas-receber/")).map((c) => [c.url, c.corpo])).toEqual([
       ["/api/contas-receber/cr1", { observacao: "Conferida" }], ["/api/contas-receber/cr4", { observacao: "Conferida" }],
     ]);
-    expect(txt($("[data-feitas]"))).toBe("1 editada");
-    expect($$("[data-ignorada]").map(txt)).toEqual(["CR-4 Cancele o boleto antes."]);
-    await clicar($("[data-fechar-lote]"));
+    expect(await avisoDoCanto()).toEqual(["1 conta editada.\n1 com aviso: Cancele o boleto antes.", "sucesso"]);
+    expect($('[role="dialog"]')).toBeNull();
     await marcar(["cr1"]); // a seleção foi limpa: marca só a CR-1
     await clicar($("[data-acoes-lote]"));
     const so1 = $<HTMLButtonElement>("[data-acao-lote=editar]")!;
@@ -160,9 +166,8 @@ describe("Ações em lote do receber (PR 7)", () => {
     await clicar($("[data-confirmar-lote]"));
     expect(posts()).toEqual([{ url: "/api/contas-receber/lote/cobranca", metodo: "POST", corpo: { ids: ["cr1", "cr3", "cr4"] } }]);
     expect(criar).toHaveBeenCalledTimes(1);
-    expect(txt($("[data-resultado-lote] [data-feitas]"))).toBe("1 incluída no PDF");
-    expect(txt($("[data-resultado-lote] [data-ignoradas-n]"))).toBe("2 ignoradas");
-    await clicar($("[data-fechar-lote]"));
+    expect(await avisoDoCanto()).toEqual(["1 incluída no PDF.\n2 ignoradas: 2 sem boleto emitido.", "sucesso"]);
+    expect($('[role="dialog"]')).toBeNull();
     expect(nav.refresh).not.toHaveBeenCalled();
   });
 
@@ -210,22 +215,17 @@ describe("Ações em lote do receber (PR 7)", () => {
     expect(posts()[0].corpo).toEqual({ acao: "baixar", ids: ["cr1", "cr2", "cr6"], data: "2026-11-15", formaPagamento: null, contaBancariaId: "cb1" });
   });
 
-  it("Definir como em aberto: recebidas à mão entram; o pago pelo boleto e a sem recebimento ficam, com o motivo; motivo no campo; o pedido", async () => {
+  it("Definir como em aberto: recebidas à mão entram; o pago pelo boleto e a sem recebimento ficam, com o motivo; só confirmar (como no Conta Azul); o aviso no canto", async () => {
     respostas["POST /api/contas-receber/lote"] = { status: 200, corpo: { ok: true, total: 1300, feitas: [{ id: "cr2", numero: "CR-2", detalhe: "Estorno de R$ 1.000,00: volta a faltar" }, { id: "cr5", numero: "CR-5", detalhe: "Estorno de R$ 300,00: volta a faltar" }], ignoradas: [] } };
     await tela();
     await marcar(["cr1", "cr2", "cr3", "cr5"]);
     await abrirAcao("emAberto");
     expect(resumo()).toBe("2 serão reabertas, 2 ignoradas (1 já está em aberto: não tem recebimento · 1 pago pelo boleto no banco: o estorno é com o banco, não aqui)");
     expect(ignoradas()).toEqual(["CR-1 Já está em aberto: não tem recebimento.", "CR-3 Pago pelo boleto no banco: o estorno é com o banco, não aqui."]);
+    expect($("[data-motivo-lote]")).toBeNull();
     await clicar($("[data-confirmar-lote]"));
-    expect(erroNoCampo()).toBe("Informe o motivo do estorno.");
-    expect($("[data-erro-lote]")).toBeNull();
-    expect(posts()).toHaveLength(0);
-    await digitar($("[data-motivo-lote]"), "Baixa na conta errada");
-    expect($("[data-form-lote] [data-erro-campo]")).toBeNull();
-    await clicar($("[data-confirmar-lote]"));
-    expect(posts()[0].corpo).toEqual({ acao: "emAberto", ids: ["cr1", "cr2", "cr3", "cr5"], motivo: "Baixa na conta errada" });
-    expect(txt($("[data-resultado-lote] [data-feitas]"))).toBe("2 reabertas · R$ 1.300,00");
+    expect(posts()[0].corpo).toEqual({ acao: "emAberto", ids: ["cr1", "cr2", "cr3", "cr5"] });
+    expect(await avisoDoCanto()).toEqual(["2 reabertas · R$ 1.300,00.", "sucesso"]);
   });
 
   it("Alterar vencimento ou previsão: uma janela só; a previsão muda quem entra (o boleto entra; recebida não; ±dias sem previsão fica) e vai no pedido", async () => {
@@ -234,20 +234,20 @@ describe("Ações em lote do receber (PR 7)", () => {
     await marcar(["cr1", "cr2", "cr4", "cr5"]);
     await abrirAcao("vencimento");
     expect(txt($('[role="dialog"] h3'))).toBe("Alterar vencimento e/ou previsão — 4 contas");
-    expect($$("[data-campo-venc]").map((r) => [r.getAttribute("data-campo-venc"), (r as HTMLInputElement).checked, txt(r.closest("label"))])).toEqual([
-      ["vencimento", true, "Vencimento"], ["previsao", false, "Previsão de recebimento"],
-    ]);
-    expect(resumo()).toBe("2 serão alteradas, 2 ignoradas (1 recebida · 1 boleto emitido: mude o vencimento na janela do boleto)");
+    // Como no Conta Azul: as duas datas lado a lado
+    expect($$("[data-form-lote] input[aria-label]").map((i) => i.getAttribute("aria-label"))).toEqual(["Novo vencimento", "Nova previsão de recebimento"]);
+    expect(resumo()).toBe("3 serão alteradas, 1 ignorada (1 recebida)");
     // No receber o aviso fala de recebidas (o "Pagas" é do Contas a pagar)
     expect(txt($('[role="dialog"]'))).toContain("Recebidas e canceladas ficam como estão.");
     expect(txt($('[role="dialog"]'))).not.toContain("Pagas e canceladas");
-    await clicar($("[data-campo-venc=previsao]"));
-    expect(resumo()).toBe("3 serão alteradas, 1 ignorada (1 recebida)");
-    expect($('[data-form-lote] input[aria-label="Nova previsão de recebimento"]')).not.toBeNull();
     await clicar($("[data-confirmar-lote]"));
-    expect(erroNoCampo()).toBe("Informe a nova previsão de recebimento.");
+    expect(erroNoCampo()).toBe("Informe o novo vencimento ou a nova previsão de recebimento.");
+    // Só o vencimento: a com boleto emitido fica de fora
+    await digitar($('[data-form-lote] input[aria-label="Novo vencimento"]'), "10/12/2026");
+    expect(resumo()).toBe("2 serão alteradas, 2 ignoradas (1 recebida · 1 boleto emitido: mude o vencimento na janela do boleto)");
+    // Somar dias: um campo por vez, a partir da data de cada conta
     await clicar($("[data-modo-venc=dias]"));
-    expect(txt($("[data-form-lote]"))).toContain("Empurrar a partir da previsão de cada uma");
+    await clicar($("[data-campo-venc=previsao]"));
     expect(resumo()).toBe("1 será alterada, 3 ignoradas (2 sem previsão: escolha uma data única · 1 recebida)");
     await digitar($("[data-dias-lote]"), "15");
     await clicar($("[data-confirmar-lote]"));
@@ -287,15 +287,14 @@ describe("Ações em lote do receber (PR 7)", () => {
     expect($("[data-form-lote] [data-erro-campo]")).toBeNull();
     await clicar($("[data-confirmar-lote]"));
     expect(posts()[0].corpo).toEqual({ acao: "conta", ids: ["cr1", "cr4", "cr6"], contaBancariaId: "cb1" });
-    expect(txt($("[data-resultado-lote] [data-feitas]"))).toBe("1 alterada");
-    await clicar($("[data-fechar-lote]"));
+    expect((await avisoDoCanto())[0]).toMatch(/^1 alterada\.\n2 ignoradas: /);
     expect(nav.refresh).toHaveBeenCalledTimes(1);
   });
 
   it("celular: as janelas não têm colunas fixas (toda grade começa com uma coluna)", async () => {
     await tela();
-    await marcar(["cr1"]);
-    for (const acao of ["cobranca", "boletos", "baixar", "emAberto", "vencimento", "valor", "conta", "cancelar"]) {
+    await marcar(["cr1", "cr2", "cr4"]); // uma de cada, para nenhuma ação ficar apagada
+    for (const acao of ["cobranca", "boletos", "baixar", "emAberto", "vencimento", "valor", "conta", "cancelar", "excluir"]) {
       await abrirAcao(acao);
       const grades = $$('[data-form-lote] [class*="grid-cols-"]');
       for (const g of grades) expect(g.className, acao).toMatch(/(^|\s)grid-cols-1(\s|$)/);
