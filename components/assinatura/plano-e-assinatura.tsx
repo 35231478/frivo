@@ -547,12 +547,12 @@ export function PlanoEAssinatura({ inicial, cupomInicial, abaInicial = "resumo" 
               </div>
             )}
             {!desligada && (
-              <button type="button" className="btn-secondary sm:ml-auto" disabled={enviando} onClick={() => { setForma(assinatura.formaPagamento!); setAlterandoForma(true); }} data-alterar-forma>Alterar</button>
+              <button type="button" className="btn-secondary sm:ml-auto" disabled={enviando} onClick={() => { setForma(assinatura.formaPagamento!); setAlterandoForma(true); }} data-alterar-forma>Editar</button>
             )}
           </div>
         </section>
       )}
-      <Modal aberto={alterandoForma} onFechar={() => setAlterandoForma(false)} titulo="Alterar a forma de pagamento">
+      <Modal aberto={alterandoForma} onFechar={() => setAlterandoForma(false)} titulo="Editar a forma de pagamento">
         <div className="space-y-4" data-janela-forma>
           <EscolhaDaForma nome="atual" forma={forma} onForma={setForma} />
           {forma === "CARTAO" && assinatura?.formaPagamento === "CARTAO" && (

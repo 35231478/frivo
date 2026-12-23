@@ -270,7 +270,7 @@ describe("Plano e faturamento em quatro abas", () => {
     expect(nb(div.querySelector("[data-pagar-agora]")?.textContent)).toContain("Pagar R$ 149,90");
   });
 
-  it("Alterar a forma: o mesmo cartão leva à página do Asaas; outra forma salva no plano atual", async () => {
+  it("Editar a forma: o mesmo cartão leva à página do Asaas; outra forma salva no plano atual", async () => {
     const div = await abrir();
     await clicar(div.querySelector("[data-alterar-forma]"));
     const j = () => document.querySelector("[data-janela-forma]")!;

@@ -230,7 +230,7 @@ Configurações › Plano e faturamento, só para o administrador da empresa. Qu
   - cartão Plano atual com plano, recorrência, período, valor pago, valor original e o cupom com a validade;
   - no mesmo cartão, o uso (técnicos, usuários de escritório e Frivo IA no teste), "Mudar de plano" e, discreto,
     "Cancelar assinatura";
-  - embaixo, Próxima renovação e Forma de pagamento, com "Alterar";
+  - embaixo, Próxima renovação e Forma de pagamento, com "Editar";
   - no teste grátis, os dias que faltam e "Escolher plano".
 - **Histórico de pagamento** (as 60 últimas faturas): cada fatura guarda o plano e o valor cheio do dia em que foi
   gerada. Em Ações: ver, baixar a nota e 2ª via.
