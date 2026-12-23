@@ -132,7 +132,16 @@ describe("Clonar e Salvar e criar outro", () => {
     await clicar(editar);
     expect($("[data-salvar-dividido]")).toBeNull();
     expect($("[data-salvar-criar-outro]")).toBeNull();
+  });  it("o índice do cadastro leva à seção e abre a que está recolhida", async () => {
+    await tela();
+    const editar = document.querySelector('button[aria-label="Editar Gás R410A"]');
+    await clicar(editar);
+    const secao = document.querySelector<HTMLDetailsElement>('[data-secao-formulario="Estoque"]')!;
+    secao.open = false;
+    await act(async () => { document.querySelector<HTMLButtonElement>('[data-ir-para="Estoque"]')!.click(); });
+    expect(secao.open).toBe(true);
   });
+
 });
 
 describe("Etiqueta e preço em lote", () => {

@@ -966,8 +966,9 @@ function FormularioCadastro({
   const secoes = secoesDoFormulario(def.campos.filter((c) => !escondido(c)));
   // Como no Conta Azul, o índice ao lado leva à seção (e a abre, se estiver recolhida)
   const indice = telaCheia ? secoes.flatMap((x) => (x.titulo ? [x.titulo] : [])) : [];
+  const corpoRef = useRef<HTMLDivElement>(null);
   const irParaSecao = (t: string) => {
-    const alvo = [...(erros.ref.current?.querySelectorAll<HTMLDetailsElement>("[data-secao-formulario]") ?? [])].find((d) => d.dataset.secaoFormulario === t);
+    const alvo = [...(corpoRef.current?.querySelectorAll<HTMLDetailsElement>("[data-secao-formulario]") ?? [])].find((d) => d.dataset.secaoFormulario === t);
     if (!alvo) return;
     alvo.open = true;
     alvo.scrollIntoView?.({ block: "start", behavior: "smooth" });
@@ -1018,7 +1019,7 @@ function FormularioCadastro({
           {titulo} inativ{def.feminino ? "a" : "o"}: não aparece para novas escolhas até ser reativad{def.feminino ? "a" : "o"}.
         </div>
       )}
-      <div className={cn(indice.length > 2 && "lg:grid lg:grid-cols-[176px_minmax(0,1fr)] lg:gap-8")}>
+      <div ref={corpoRef} className={cn(indice.length > 2 && "lg:grid lg:grid-cols-[176px_minmax(0,1fr)] lg:gap-8")}>
       {indice.length > 2 && (
         <nav aria-label="Seções do cadastro" className="hidden lg:block" data-indice-secoes>
           <ul className="sticky top-0 space-y-0.5 pt-1">
