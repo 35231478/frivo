@@ -8846,7 +8846,7 @@ model Pmoc {
   historico          PmocHistorico[]
   avisos             PmocAviso[]
   ocorrencias        PmocOcorrencia[]
-  assinaturas        PmocAssinaturaPlano[]
+  assinaturasCliente PmocAssinaturaPlano[]
   ambientes          PmocAmbiente[]
 
   /// Anotações 01/12 (D): a ART do cadastro único (artNumero e o arquivo acima viram espelho/legado)

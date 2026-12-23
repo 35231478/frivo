@@ -30,7 +30,7 @@ const como = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1") => 
 const so = (m: Record<string, Acao[]>) => como(montarPermissoes(m));
 
 const ROTAS = {
-  doContrato: "pmocs/do-contrato", completar: "pmocs/do-contrato/completar", assinatura: "pmocs/do-contrato/assinatura", publicar: "pmocs/[id]/publicar",
+  doContrato: "pmocs/do-contrato", completar: "pmocs/do-contrato/completar", assinatura: "pmocs/do-contrato/assinatura", publicar: "pmocs/do-contrato/publicar",
   gerarContrato: "orcamentos/[id]/gerar-contrato", quantidade: "equipamentos/em-quantidade", assinar: "publico/pmoc-assinatura/[token]",
 } as const;
 async function chamar(rota: keyof typeof ROTAS, op: { id?: string; corpo?: unknown } = {}) {
@@ -97,7 +97,7 @@ describe.skipIf(!URL_PG)("PMOC do zero: do orçamento ao plano assinado (Postgre
   }
   async function publicados() {
     const c = await comRascunhos({ responsavelTecnicoId: "tRT", artId: "art1", artNumero: "ART-0000-FICT" });
-    for (const id of c.ids) expect((await chamar("publicar", { id })).status).toBe(200);
+    for (const id of c.ids) expect((await chamar("publicar", { corpo: { pmocId: id } })).status).toBe(200);
     return c;
   }
   async function linkDe(k: string) {
@@ -145,7 +145,7 @@ describe.skipIf(!URL_PG)("PMOC do zero: do orçamento ao plano assinado (Postgre
     const { k, ids } = await comRascunhos();
     expect(ids).toHaveLength(2);
     expect((await locais(k)).map((l) => l.plano?.falta)).toEqual([expect.arrayContaining(["número da ART"]), expect.arrayContaining(["número da ART"])]);
-    const sem = await chamar("publicar", { id: ids[0] });
+    const sem = await chamar("publicar", { corpo: { pmocId: ids[0] } });
     expect([sem.status, sem.json.erro]).toEqual([422, expect.stringContaining("ART")]);
 
     expect((await chamar("completar", { corpo: { contratoId: k, artId: "artOutro" } })).status).toBe(404); // a ART é de outro cliente
@@ -155,11 +155,11 @@ describe.skipIf(!URL_PG)("PMOC do zero: do orçamento ao plano assinado (Postgre
     expect(await prisma.contrato.findUnique({ where: { id: k } })).toMatchObject({ responsavelTecnicoId: "tRT" });
     expect(await prisma.artItem.count({ where: { contratoId: k, artId: "art1", encerradoEm: null } })).toBe(1);
 
-    const r = await Promise.all([chamar("publicar", { id: ids[0] }), chamar("publicar", { id: ids[0] }), chamar("publicar", { id: ids[1] })]);
+    const r = await Promise.all([chamar("publicar", { corpo: { pmocId: ids[0] } }), chamar("publicar", { corpo: { pmocId: ids[0] } }), chamar("publicar", { corpo: { pmocId: ids[1] } })]);
     expect(r.map((x) => x.status)).toEqual([200, 200, 200]);
     const os = await prisma.ordemServico.count();
     expect(os).toBeGreaterThan(0);
-    expect((await chamar("publicar", { id: ids[0] })).json).toMatchObject({ jaPublicado: true, osGeradas: 0 });
+    expect((await chamar("publicar", { corpo: { pmocId: ids[0] } })).json).toMatchObject({ jaPublicado: true, osGeradas: 0 });
     expect(await prisma.ordemServico.count()).toBe(os);
     expect(await prisma.pmocHistorico.count({ where: { pmocId: ids[0], acao: "Plano publicado" } })).toBe(1);
     expect((await locais(k)).map((l) => [l.plano?.status, l.plano?.falta])).toEqual([["PUBLICADO", []], ["PUBLICADO", []]]);
@@ -168,7 +168,7 @@ describe.skipIf(!URL_PG)("PMOC do zero: do orçamento ao plano assinado (Postgre
   it("sem permissão ou de outra empresa, nada publica nem pede assinatura", async () => {
     const { k, ids } = await comRascunhos({ responsavelTecnicoId: "tRT", artId: "art1", artNumero: "ART-0000-FICT" });
     expect((await chamar("assinatura", { corpo: { contratoId: k } })).status).toBe(409); // nenhum publicado ainda
-    const tudo = async () => [(await chamar("publicar", { id: ids[0] })).status, (await chamar("completar", { corpo: { contratoId: k } })).status, (await chamar("assinatura", { corpo: { contratoId: k } })).status];
+    const tudo = async () => [(await chamar("publicar", { corpo: { pmocId: ids[0] } })).status, (await chamar("completar", { corpo: { contratoId: k } })).status, (await chamar("assinatura", { corpo: { contratoId: k } })).status];
     so({ pmoc: ["visualizar"] });
     expect(await tudo()).toEqual([403, 403, 403]);
     como(permissoesTotais(), "e2");

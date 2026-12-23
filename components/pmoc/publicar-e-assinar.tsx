@@ -50,7 +50,7 @@ export function PublicarEAssinar({ contratoId, clienteId, locais }: { contratoId
       // Um de cada vez: 50 locais não estouram o tempo do pedido, e o que falhar não segura os outros
       let ok = 0, os = 0; const ruins: { nome: string; erro: string }[] = [];
       for (const [i, p] of rascunhos.entries()) {
-        const r = await fetch(`/api/pmocs/${p.id}/publicar`, { method: "POST" }).catch(() => null);
+        const r = await fetch("/api/pmocs/do-contrato/publicar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pmocId: p.id }) }).catch(() => null);
         const d = await r?.json().catch(() => ({})) ?? {};
         if (r?.ok) { ok++; os += d.osGeradas ?? 0; } else ruins.push({ nome: p.nome, erro: d.erro ?? "Erro de conexão." });
         setFeitos(i + 1);

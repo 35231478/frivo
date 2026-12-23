@@ -86,7 +86,7 @@ describe("PublicarEAssinar", () => {
   const tela = (locais: LocalDoContrato[]) => act(async () => raiz.render(createElement(PublicarEAssinar, { contratoId: "k", clienteId: "c1", locais })));
 
   it("pede a ART uma vez, publica todos e mostra o motivo do que não passou", async () => {
-    const f = vi.fn(async (url: string) => (url.includes("/b/") ? { ok: false, json: async () => ({ erro: "Equipamento em outro plano." }) } : { ok: true, json: async () => ({ osGeradas: 12 }) }));
+    const f = vi.fn(async (url: string, o?: any) => (String(o?.body).includes(`"pmocId":"b"`) ? { ok: false, json: async () => ({ erro: "Equipamento em outro plano." }) } : { ok: true, json: async () => ({ osGeradas: 12 }) }));
     vi.stubGlobal("fetch", f);
     await tela([rascunho("a", ["número da ART"]), rascunho("b", ["número da ART"])]);
     expect(el("[data-publicar-todos]")!.textContent).toContain("Publicar os 2 planos");
@@ -94,7 +94,7 @@ describe("PublicarEAssinar", () => {
     expect([el("[data-erro-publicar]")!.textContent, f.mock.calls.length]).toEqual(["Informe a ART para publicar.", 0]);
     await clicar("[data-escolher-art]");
     await clicar("[data-publicar-todos]");
-    expect(f.mock.calls.map(([u]) => u)).toEqual(["/api/pmocs/do-contrato/completar", "/api/pmocs/a/publicar", "/api/pmocs/b/publicar"]);
+    expect(f.mock.calls.map(([u, o]) => [u, JSON.parse(o.body).pmocId])).toEqual([["/api/pmocs/do-contrato/completar", undefined], ["/api/pmocs/do-contrato/publicar", "a"], ["/api/pmocs/do-contrato/publicar", "b"]]);
     expect(el("[data-falhas-publicar]")!.textContent).toBe("PMOC b: Equipamento em outro plano.");
     expect(h.toast).toHaveBeenCalledWith("1 plano publicado, 12 OS geradas.");
     expect(h.refresh).toHaveBeenCalled();
