@@ -140,7 +140,7 @@ grava o motivo no campo próprio, e a observação fica.
 
 ## Decisão para o Edione
 
-**D-33. Em que mês entram a comissão, a medição de obra e o documento do veículo na DRE por competência?**
+**D-36. Em que mês entram a comissão, a medição de obra e o documento do veículo na DRE por competência?**
 - Hoje a conta nasce sem data de competência, e vale o mês do vencimento. A comissão de novembro que vence em 05/12 entra em dezembro.
 - A folha, a compra, a despesa e a receita comuns já entram no mês em que aconteceram.
 - **Recomendação:** a comissão no mês do fechamento, a medição na data em que foi aprovada e o documento do veículo no mês

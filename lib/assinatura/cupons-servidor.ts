@@ -286,7 +286,7 @@ export async function usarCupom(
       if (P2002(e)) throw new ErroAssinatura(msgCupomJaUsadoCnpj(cupom.codigo), 409);
       throw e;
     }
-    const dadosTeste = teste ? { situacao: "TESTE", testeDesde: diaCivilDeChave(teste.desde), testeAte: diaCivilDeChave(teste.ate) } : {};
+    const dadosTeste = teste ? { situacao: "TESTE", testeDesde: diaCivilDeChave(teste.desde), testeAte: diaCivilDeChave(teste.ate), avisosTeste: [] } : {};
     if (a) {
       // Um cupom por empresa, conferido de novo aqui (dois cupons ao mesmo tempo: só um liga)
       const ligou = await tx.assinaturaFrivo.updateMany({
