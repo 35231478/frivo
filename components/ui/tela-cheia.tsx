@@ -200,7 +200,7 @@ export function TelaCheia({ titulo, dica, lista, aoLadoDoTitulo, acoes, children
         return;
       }
       if (e.key !== "Escape" || e.defaultPrevented || !escFechaTelaCheia(raizRef.current)) return;
-      e.preventDefault();
+      e.preventDefault(); e.stopPropagation(); // sem parar aqui, a pergunta que se abre recebe o mesmo Esc e já se fecha
       voltar();
     };
     window.addEventListener("keydown", tecla, true);

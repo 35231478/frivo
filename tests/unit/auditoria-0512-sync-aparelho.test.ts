@@ -114,7 +114,7 @@ describe("A8: o Perfil conta o checklist do veículo", () => {
     expect(texto($("[data-faixa-perfil]"))).not.toMatch(/Sincronizado|a enviar/);
     await clicar($("[data-sair]"));
     expect(conf).toHaveBeenCalledTimes(1);
-    expect((conf.mock.calls[0][0] as any).mensagem).toContain("Há 1 gravação no aparelho");
+    expect((conf.mock.calls[0][0] as any).mensagem).toContain("Há 1 gravação no celular");
     expect(signOut).not.toHaveBeenCalled();
     await clicar($("[data-linha-perfil='sincronizacao']"));
     expect($("[data-estado-sync-painel]")!.getAttribute("data-estado-sync-painel")).toBe("pendente");

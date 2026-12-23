@@ -7,7 +7,7 @@ import {
   ErroIA, LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso, responderPergunta,
 } from "@/lib/ia/assistente";
 import { ferramentasDisponiveis, iaLigada, MODULO_IA, type ContextoIA } from "@/lib/ia/ferramentas";
-import { conferirIaNoTeste } from "@/lib/assinatura/plano-da-empresa";
+import { avisoIaNoTeste, conferirIaNoTeste } from "@/lib/assinatura/plano-da-empresa";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { MSG_FALHA } from "@/lib/ia/falhas";
@@ -78,9 +78,11 @@ export async function POST(req: NextRequest) {
     if (resultado.semFonte?.length) console.warn("[frivo-ia] resposta com número sem fonte:", resultado.semFonte.join(", "));
     await registrarUso({ ctx, pergunta, resultado, duracaoMs: Date.now() - inicio });
     if (resultado.acoesRecusadas?.length) console.warn("[frivo-ia] preparar sem pedido da pessoa, recusado:", resultado.acoesRecusadas.join(", "));
+    // No teste grátis, a partir de 80% dos pedidos: o aviso vai junto da resposta (contado já com este pedido)
+    const avisoTeste = await avisoIaNoTeste(ctx.empresaId);
     return NextResponse.json({
       resposta: resultado.resposta, ferramentas: resultado.ferramentas, listas: resultado.listas ?? [], propostas: resultado.propostas ?? [],
-      avisos: resultado.avisos ?? [], ...(resultado.falha && { falha: resultado.falha }),
+      avisos: resultado.avisos ?? [], ...(resultado.falha && { falha: resultado.falha }), ...(avisoTeste && { avisoTeste }),
     });
   } catch (e) {
     const erro = e instanceof ErroIA ? e : new ErroIA(MSG_FALHA.fora_do_ar, 502);

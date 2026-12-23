@@ -168,7 +168,7 @@ describe("Exportar dados — tela", () => {
   it("a completa de outro administrador aparece na lista, sem o botão de baixar", async () => {
     await montar([linha("minha", { parte: "completa", usuarioId: "ana" }), linha("dela", { parte: "completa", usuarioId: "bia" }), linha("comum", { usuarioId: "bia" })]);
     expect($$("[data-baixar-exportacao]").map((b) => b.dataset.baixarExportacao)).toEqual(["minha", "comum"]);
-    expect($('[data-exportacao="dela"]')!.textContent).toContain("só pode ser baixada por quem a gerou");
-    expect($('[data-exportacao="dela"] [data-exportacao-detalhe]')!.textContent).toContain("Exportação completa");
+    expect($('[data-exportacao="dela"]')!.textContent).toContain("só pode ser baixado por quem o gerou");
+    expect($('[data-exportacao="dela"] [data-exportacao-detalhe]')!.textContent).toContain("Backup da conta");
   });
 });

@@ -11,7 +11,7 @@ import { Modal } from "@/components/ui/modal";
 import { DICA_COMPLETA, PARTE_COMPLETA, ROTULO_COMPLETA, VALIDADE_COMPLETA_HORAS } from "@/lib/exportacao/segundo-plano-regras";
 
 /**
- * Configurações › Exportar dados › Exportação completa (LGPD): o que a exportação comum deixa de fora (salário, folha,
+ * Configurações › Exportar dados › Backup da conta (LGPD; no código, a exportação completa): o que a exportação comum deixa de fora (salário, folha,
  * documentos, anexos e notas). Pede a senha de novo, ou o código da verificação em duas etapas, a cada pedido.
  */
 export function ExportacaoCompleta({ confirmarCom, ocupado, aoPedir }: { confirmarCom: "senha" | "codigo"; ocupado: boolean; aoPedir: () => Promise<unknown> }) {
@@ -57,11 +57,11 @@ export function ExportacaoCompleta({ confirmarCom, ocupado, aoPedir }: { confirm
         type="button" onClick={() => setAberto(true)} disabled={ocupado}
         className="btn-secondary inline-flex items-center justify-center gap-1.5 min-h-[44px] w-full sm:w-auto" data-abrir-completa
       >
-        Gerar exportação completa
+        Gerar Backup da conta
       </button>
       <p className="text-xs text-ink-muted">O link vale {VALIDADE_COMPLETA_HORAS} horas. Os outros administradores são avisados.</p>
 
-      <Modal aberto={aberto} onFechar={fechar} titulo="Gerar exportação completa" tamanho="sm">
+      <Modal aberto={aberto} onFechar={fechar} titulo="Gerar Backup da conta" tamanho="sm">
         <ErrosDoFormulario valor={erros}>
           <form ref={erros.ref} noValidate onSubmit={(e) => { e.preventDefault(); void pedir(); }} className="space-y-4" data-form-completa>
             <ResumoDeErros className="py-2.5 px-3" />

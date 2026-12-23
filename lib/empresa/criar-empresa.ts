@@ -11,6 +11,8 @@ import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { cancelarEmAndamento } from "@/lib/encerramento/servidor";
+import { EM_ANDAMENTO } from "@/lib/encerramento/regras";
 import { cnpjValido, digitos } from "@/lib/documento";
 import { problemaSenha } from "@/lib/acesso/senha";
 import { emailDeLoginEmUso, MSG_EMAIL_LOGIN_EM_USO } from "@/lib/acesso/email-unico";
@@ -109,9 +111,9 @@ export async function criarEmpresa(d: NovaEmpresa): Promise<ResultadoNovaEmpresa
 export async function listarEmpresas() {
   const empresas = await prisma.empresa.findMany({
     orderBy: { criadoEm: "desc" },
-    select: { id: true, nome: true, nomeFantasia: true, cnpj: true, ativo: true, criadoEm: true, _count: { select: { usuarios: true } } },
+    select: { id: true, nome: true, nomeFantasia: true, cnpj: true, ativo: true, criadoEm: true, _count: { select: { usuarios: true } }, encerramentos: { where: { situacao: EM_ANDAMENTO }, select: { reativarAte: true }, take: 1 } },
   });
-  return empresas.map((e) => ({ id: e.id, nome: e.nome, nomeFantasia: e.nomeFantasia, cnpj: e.cnpj, ativo: e.ativo, criadoEm: e.criadoEm.toISOString(), usuarios: e._count.usuarios }));
+  return empresas.map((e) => ({ id: e.id, nome: e.nome, nomeFantasia: e.nomeFantasia, cnpj: e.cnpj, ativo: e.ativo, criadoEm: e.criadoEm.toISOString(), usuarios: e._count.usuarios, encerraEm: e.encerramentos[0]?.reativarAte.toISOString() ?? null }));
 }
 
 export const MSG_NAO_INATIVA_PROPRIA = "A empresa do administrador do Frivo não pode ser inativada por aqui.";
@@ -123,9 +125,15 @@ export const MSG_NAO_INATIVA_PROPRIA = "A empresa do administrador do Frivo não
 export async function alterarSituacaoEmpresa(p: { id: string; ativo: boolean; empresaDoDono: string; autorId?: string | null }):
   Promise<{ ok: true; ativo: boolean } | { ok: false; status: number; erro: string }> {
   if (!p.ativo && p.id === p.empresaDoDono) return { ok: false, status: 409, erro: MSG_NAO_INATIVA_PROPRIA };
-  const r = await prisma.empresa.updateMany({ where: { id: p.id }, data: { ativo: p.ativo } });
-  if (!r.count) return { ok: false, status: 404, erro: "Empresa não encontrada." };
-  await registrarEvento(prisma, { empresaId: p.id, usuarioId: p.autorId, tipo: p.ativo ? "REATIVADA" : "INATIVADA" });
+  const achou = await prisma.$transaction(async (tx) => {
+    const r = await tx.empresa.updateMany({ where: { id: p.id }, data: { ativo: p.ativo } });
+    if (!r.count) return false;
+    await registrarEvento(tx, { empresaId: p.id, usuarioId: p.autorId, tipo: p.ativo ? "REATIVADA" : "INATIVADA" });
+    // Reativar por aqui também encerra o pedido de encerramento da conta, mesmo depois do prazo (lib/encerramento)
+    if (p.ativo) await cancelarEmAndamento(tx, { empresaId: p.id, porId: null, porNome: "Frivo" });
+    return true;
+  });
+  if (!achou) return { ok: false, status: 404, erro: "Empresa não encontrada." };
   return { ok: true, ativo: p.ativo };
 }
 

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { executarFerramenta, ferramentasDisponiveis, type ContextoIA } from "@/lib/ia/ferramentas";
 import { listasDosResultados, type ListaIA } from "@/lib/ia/base";
+import { PRECOS_MODELO_IA } from "@/lib/ia/precos";
 import { propostasDosResultados, semSelo, type PropostaIA } from "@/lib/ia/proposta";
 import { pistasDaPergunta, textoDasPistas, type Pistas } from "@/lib/ia/pistas-server";
 import { numerosSemFonte } from "@/lib/ia/conferir";
@@ -28,7 +29,7 @@ export const LIMITE_POR_HORA = Number(process.env.IA_LIMITE_HORA) || 40;
 
 /** US$ por milhão de tokens (tabela pública da Anthropic). Modelos de fallback caem no padrão. */
 const PRECOS: Record<string, { entrada: number; saida: number; cacheLeitura: number; cacheEscrita: number }> = {
-  "claude-opus-5-5": { entrada: 4, saida: 20, cacheLeitura: 0.2, cacheEscrita: 5 },
+  "claude-opus-5-5": { ...PRECOS_MODELO_IA },
 };
 const PRECO_PADRAO = PRECOS["claude-opus-5-5"];
 

@@ -273,7 +273,7 @@ describe("a foto do cadastro: 'Adicionar foto' quando não há", () => {
     const fila = (await banco.fila()).filter((o: any) => o.tipo === "fotoCadastroEquipamento");
     expect(fila).toHaveLength(1);
     expect(fila[0]).toMatchObject({ atividadeId: "aA", equipamentoId: "eqA", dados: { dataUrl: "data:image/jpeg;base64,/9j/cadastro.jpg" } });
-    expect(texto($("[data-foto-no-aparelho]"))).toBe("No aparelho, sem envio");
+    expect(texto($("[data-foto-no-aparelho]"))).toBe("No celular, sem envio");
   });
 
   it("P-06: a foto da ficha segue 'Foto somente pela câmera' — desligada (padrão), galeria; ligada, só a câmera", async () => {
@@ -321,7 +321,7 @@ describe("multiempresa: permissão e configuração", () => {
     await abrirFicha();
     expect(linhas('[data-ficha-leitura="eqA"]')).toEqual([["tipo", "Split"], ["marca", "Marca Fria"], ["modelo", "MF-12"], ["capacidade", "12.000 BTU/h"], ["serie", "SER-A"], ["tag", "AC-01"], ["qr", "QR-1"], ["ambiente", "Sala 1"], ["unidade", "Matriz"]]);
     // sem a ficha do servidor, o aparelho não sabe se o cadastro tem foto: não afirma "sem foto" e não pede foto nova
-    expect(texto($("[data-ficha-sem-foto]"))).toBe("Foto não baixada neste aparelho");
+    expect(texto($("[data-ficha-sem-foto]"))).toBe("Foto não baixada neste celular");
     expect($("[data-ficha-sem-foto]")?.getAttribute("data-ficha-sem-foto")).toBe("nao-baixada");
     expect($("[data-ficha-sem-foto] button")).toBeNull();
   });

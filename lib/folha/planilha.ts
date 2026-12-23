@@ -17,12 +17,18 @@ const MAX_DESCOMPACTADO = 30 * 1024 * 1024;
 
 // ───────────────────────── CSV ─────────────────────────
 
-/** CSV com `;`, `,` ou TAB (detecta pelo cabeçalho), aspas, BOM e CRLF. */
+/** CSV com `;`, `,` ou TAB, aspas, BOM e CRLF. O separador é o que mais aparece numa das 20 primeiras linhas (o relatório traz título antes do cabeçalho). */
 export function lerCsv(texto: string): Tabela {
-  const t = texto.replace(/^﻿/, "");
-  const primeira = t.split(/\r?\n/, 1)[0] ?? "";
-  const cont = (c: string) => primeira.split(c).length - 1;
-  const sep = [";", ",", "\t"].sort((a, b) => cont(b) - cont(a))[0];
+  // "sep=;" na 1ª linha é aviso para o Excel, não dado: vira linha vazia (a numeração das linhas não muda)
+  const semBom = texto.replace(/^﻿/, "");
+  const declarado = /^sep=([;,\t])(?=\r?\n)/i.exec(semBom);
+  const t = declarado ? semBom.slice(declarado[0].length) : semBom;
+  const primeiras = t.split(/\r?\n/, 20).map((l) => l.replace(/"[^"]*"/g, ""));
+  const cont = (c: string) => Math.max(...primeiras.map((l) => l.split(c).length - 1));
+  const daPrimeira = (c: string) => (primeiras[0] ?? "").split(c).length - 1;
+  const sep = declarado?.[1] ?? ([";", ",", "\t"].some((c) => daPrimeira(c) > 0)
+    ? [";", ",", "\t"].sort((a, b) => daPrimeira(b) - daPrimeira(a))[0]
+    : [";", ",", "\t"].sort((a, b) => cont(b) - cont(a))[0]);
 
   const linhas: Tabela = [];
   let linha: Celula[] = [];

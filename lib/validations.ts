@@ -19,7 +19,7 @@ import {
   StatusColaborador, TipoVeiculo, StatusVeiculo, StatusEquipe,
   TipoManutencaoVeiculo, TipoDocumentoVeiculo, FrequenciaChecklist, TipoItemChecklist,
   TipoComunicacao, CanalComunicacao,
-} from "@prisma/client";
+} from "@/lib/prisma/enums"; // os mesmos do Prisma, sem o cliente inteiro no navegador (lib/prisma/enums.ts)
 import { anoBR, mesBR } from "@/lib/fuso";
 import { hojeBR } from "@/lib/periodo";
 import { assinaturaPngNoTeto, ehAssinaturaPng, MSG_ASSINATURA_GRANDE_PUBLICA } from "@/lib/assinatura-png";
@@ -828,6 +828,21 @@ export const orcamentoSchema = z.object({
   prazoEmergencial: intOpcional(0, 100000),
   prazoNormal: intOpcional(0, 100000),
   horarioAtendimento: z.string().optional().nullable(),
+
+  // Nova venda (lib/orcamentos/venda): ausente = mantém o gravado; null = limpa
+  dataVenda: z.preprocess((v) => (v === "" ? null : v), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data da venda inválida").nullable()).optional(),
+  categoriaId: z.string().max(40).nullable().optional(),
+  centroCustoId: z.string().max(40).nullable().optional(),
+  contaBancariaId: z.string().max(40).nullable().optional(),
+  /** Os vencimentos e valores escolhidos (1 = à vista); a soma é acertada para o total do servidor */
+  parcelasPlano: z.array(z.object({
+    vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Vencimento inválido"),
+    valor: z.coerce.number().nonnegative("Valor da parcela não pode ser negativo"),
+  })).min(1).max(48, "No máximo 48 parcelas").nullable().optional(),
+  observacaoPagamento: z.string().max(1000, "Observações de pagamento: no máximo 1000 caracteres.").nullable().optional(),
+  observacaoNota: z.string().max(500, "Observação da nota: no máximo 500 caracteres.").nullable().optional(),
+  /** Só ao criar, com Orçamentos › Trocar vendedor; sem ele, o vendedor é quem cria */
+  vendedorId: z.string().max(40).nullable().optional(),
 });
 
 export const termoTemplateSchema = z.object({

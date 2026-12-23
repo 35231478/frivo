@@ -495,6 +495,8 @@ model Empresa {
   inscricaoMunicipal   String?  @map("inscricao_municipal")
   /// CNAE principal (subclasse, 7 dígitos). Serviço sem CNAE próprio usa este na NFS-e (lib/nfse/servico.ts)
   cnaePrincipal        String?  @map("cnae_principal") @db.VarChar(7)
+  /// Data de fundação (início da atividade na Receita), informada ou trazida pelo "Buscar dados" do CNPJ
+  dataFundacao         DateTime? @map("data_fundacao") @db.Date
   /// Responsável técnico padrão (Tecnico RESPONSAVEL_TECNICO com CREA): o orçamento novo nasce com ele
   responsavelTecnicoId String?  @map("responsavel_tecnico_id")
   plano                Plano    @default(BASICO)
@@ -619,8 +621,8 @@ model Empresa {
   formTypeMappings        FormTypeMapping[]
 
   configuracao    Configuracao?
-  assinaturaFrivo AssinaturaFrivo?
-  cuponsFrivoUsados CupomFrivoUso[]
+  assinaturaFrivo        AssinaturaFrivo?
+  cuponsFrivoUsados      CupomFrivoUso[]
   eventosAssinaturaFrivo AssinaturaFrivoEvento[]
   /// Frivo IA, Fase 6: os níveis de autonomia por tipo de ação (lib/ia/autonomia)
   iaAutonomias    IaAutonomia[]
@@ -665,6 +667,7 @@ model Empresa {
   exportacoesDados       ExportacaoDados[]
   exportacoesDadosPartes    ExportacaoDadosParte[]
   exportacoesDadosDownloads ExportacaoDadosDownload[]
+  encerramentos          EmpresaEncerramento[]
   eventosEmpresa         EmpresaEvento[]
   reajustesTabela        TabelaPrecoReajuste[]
   /// Compras e estoque (Frente F): cotação, pedido recorrente e o reajuste de preço em lote dos produtos
@@ -1290,8 +1293,13 @@ model EmailTemplate {
   tipo         String
   nome         String
   assunto      String
+  /// O HTML que o envio usa; a tela mostra e grava em texto comum (lib/email-texto)
   corpo        String   @db.Text
   ativo        Boolean  @default(true)
+  /// O remetente fixo deste modelo; null = o de Configurações › E-mail
+  remetenteEmail String? @map("remetente_email")
+  /// O corpo de antes de uma troca que perderia formatação (lib/email-modelo-gravar): "Recuperar o texto anterior"
+  corpoAnterior  String? @map("corpo_anterior") @db.Text
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
@@ -2522,6 +2530,7 @@ model Contrato {
   historicoStatus      ContratoHistoricoStatus[]
   recorrenciasLocais   ContratoRecorrenciaLocal[]
   pmocs                Pmoc[]
+  pmocAssinaturas      PmocAssinatura[]
   /// O prazo de atendimento que este contrato promete, por prioridade do chamado
   prazosAtendimento    ContratoPrazoAtendimento[]
   contasReceber        ContaReceber[]
@@ -2864,6 +2873,8 @@ model Produto {
   estoqueMinimo      Int?       @map("estoque_minimo")
   /// Lote 8: garantia do FABRICANTE da peça, em meses contados da conclusão da OS em que foi usada. Vazio = sem garantia
   garantiaFabricanteMeses Int? @map("garantia_fabricante_meses")
+  /// Estoque máximo (opcional): a sugestão de compra completa até ele; vazio = completa até o mínimo
+  estoqueMaximo      Int?       @map("estoque_maximo")
   /// Dados fiscais (para o faturamento): vêm do XML da NF de compra quando o produto é criado ou
   /// vinculado por ela; valor já preenchido não é sobrescrito.
   ncm                String?
@@ -4249,6 +4260,8 @@ model ChecklistResposta {
   /// Observação em áudio (data URL), quando o técnico não pôde ditar nem digitar
   audioUrl        String?            @map("audio_url") @db.Text
   respondidoPorId String?            @map("respondido_por_id")
+  /// Quem respondeu primeiro: só preenchido quando outra pessoa corrige a resposta (vazio = respondidoPorId)
+  primeiroPorId   String?            @map("primeiro_por_id")
   respondidoEm    DateTime           @default(now()) @map("respondido_em")
   criadoEm        DateTime           @default(now()) @map("criado_em")
   atualizadoEm    DateTime           @updatedAt @map("atualizado_em")
@@ -5065,6 +5078,16 @@ model Orcamento {
   /// à vista (uma conta só, como sempre). A venda recorrente (proposta de contrato) não usa: cobra pelo contrato.
   /// SQL: prisma/sql/2027-06-29_orcamento_parcelas.sql
   parcelas                Int?
+  /// Nova venda (23/12, como no Conta Azul): preenchida = nasceu como venda; vira a competência da conta a receber.
+  /// Classificação, conta de recebimento, vencimentos escolhidos ([{vencimento, valor}]) e observações da venda.
+  /// SQL: prisma/sql/2027-07-05_orcamento_venda.sql
+  dataVenda               DateTime?         @map("data_venda") @db.Date
+  categoriaId             String?           @map("categoria_id")
+  centroCustoId           String?           @map("centro_custo_id")
+  contaBancariaId         String?           @map("conta_bancaria_id")
+  parcelasPlano           Json?             @map("parcelas_plano")
+  observacaoPagamento     String?           @map("observacao_pagamento") @db.Text
+  observacaoNota          String?           @map("observacao_nota") @db.Text
   /// Garantias (texto curto: "90 dias", "Conforme fabricante"); saem nas Condições do documento
   garantiaServico         String?           @map("garantia_servico")
   garantiaPecas           String?           @map("garantia_pecas")
@@ -5179,6 +5202,13 @@ model Orcamento {
 
   /// Retorno programado: o que este orçamento atendeu (Cliente confirmou)
   retornosAtendidos RetornoProgramado[]
+
+  categoria     CategoriaFinanceira? @relation("OrcamentoCategoria", fields: [categoriaId], references: [id], onDelete: SetNull)
+  centroCusto   CentroCusto?         @relation("OrcamentoCentroCusto", fields: [centroCustoId], references: [id], onDelete: SetNull)
+  contaBancaria ContaBancaria?       @relation("OrcamentoContaBancaria", fields: [contaBancariaId], references: [id], onDelete: SetNull)
+  @@index([categoriaId])
+  @@index([centroCustoId])
+  @@index([contaBancariaId])
 
   @@unique([codigo, empresaId])
   @@index([empresaId, status])
@@ -6001,6 +6031,7 @@ model ContaBancaria {
   empresa         Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   contasReceber   ContaReceber[]
   contratos          Contrato[]              @relation("ContratoContaBancaria")
+  orcamentos         Orcamento[]             @relation("OrcamentoContaBancaria")
   recebimentos    ContaReceberRecebimento[]
   /// Contas a pagar: a conta de pagamento, os pagamentos que saíram dela e as despesas recorrentes
   contasPagar       ContaPagar[]
@@ -6233,6 +6264,7 @@ model CategoriaFinanceira {
   padroes            CategoriaPadrao[]
   contasReceber      ContaReceber[]
   contratos          Contrato[]              @relation("ContratoCategoria")
+  orcamentos         Orcamento[]             @relation("OrcamentoCategoria")
   contasPagar        ContaPagar[]
   /// Linhas de rateio das contas a receber (PR 3): em uso, a categoria não é excluída (RESTRICT)
   rateiosReceber     ContaReceberRateio[]
@@ -6642,6 +6674,8 @@ model CentroCusto {
   id           String   @id @default(cuid())
   empresaId    String   @map("empresa_id")
   nome         String
+  /// Código do centro (opcional), como no Conta Azul; único na empresa
+  codigo       String?
   ativo        Boolean  @default(true)
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
@@ -6651,6 +6685,7 @@ model CentroCusto {
   recorrenciasPagar  ContaPagarRecorrencia[]
   contasReceber      ContaReceber[]
   contratos          Contrato[]              @relation("ContratoCentroCusto")
+  orcamentos         Orcamento[]             @relation("OrcamentoCentroCusto")
   /// Repetir lançamento (PR 4): as regras que levam este centro
   recorrenciasReceber ContaReceberRecorrencia[]
   /// Centros dentro das linhas de rateio das contas a receber (PR 3)
@@ -6661,6 +6696,7 @@ model CentroCusto {
   notasCompra        NotaCompra[]
   conciliacaoAutomacoes ConciliacaoAutomacao[]
 
+  @@unique([empresaId, codigo])
   @@index([empresaId, ativo])
   @@map("centros_custo")
 }
@@ -7505,6 +7541,8 @@ model TabelaPreco {
   /// Frente F (item 1): REGRA AUTOMÁTICA. Percentual sobre o preço do catálogo para todo item SEM linha própria nesta
   /// tabela (−20 = 20% de desconto; 10 = 10% acima). Nula = sem regra (só as linhas valem, como sempre).
   regraPercentual  Decimal?        @map("regra_percentual") @db.Decimal(6, 2)
+  /// A mesma regra em REAIS (−10 = R$ 10,00 a menos). Uma ou outra: com valor, o percentual fica nulo
+  regraValor       Decimal?        @map("regra_valor") @db.Decimal(10, 2)
   /// Onde a regra vale: "TODOS" (ou vazio) | "SERVICOS" | "PRODUTOS"
   regraAplicaEm    String?         @map("regra_aplica_em")
   /// Vigência (datas inclusivas, opcionais). Fora dela a tabela não vale: o cliente fica com o catálogo.
@@ -9098,6 +9136,7 @@ model Pmoc {
   historico          PmocHistorico[]
   avisos             PmocAviso[]
   ocorrencias        PmocOcorrencia[]
+  assinaturasCliente PmocAssinaturaPlano[]
   ambientes          PmocAmbiente[]
 
   /// Anotações 01/12 (D): a ART do cadastro único (artNumero e o arquivo acima viram espelho/legado)
@@ -9113,6 +9152,46 @@ model Pmoc {
   @@index([unidadeId])
   @@index([contratoId])
   @@map("pmocs")
+}
+
+/// PMOC do zero: o cliente assina os planos do contrato por um link só. O pedido nasce com o token; assinado, guarda quem
+/// assinou. Opcional; não substitui a assinatura no documento impresso.
+model PmocAssinatura {
+  id          String    @id @default(cuid())
+  empresaId   String    @map("empresa_id")
+  contratoId  String    @map("contrato_id")
+  token       String    @unique
+  criadoPorId String?   @map("criado_por_id")
+  /// O último envio do link (renova a validade de 180 dias)
+  enviadoEm   DateTime  @default(now()) @map("enviado_em")
+  assinadoEm  DateTime? @map("assinado_em")
+  nome        String?
+  cpf         String?
+  /// PNG do quadro de assinatura, em data URL
+  assinatura  String?
+  ip          String?
+  userAgent   String?   @map("user_agent")
+
+  contrato Contrato              @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+  planos   PmocAssinaturaPlano[]
+
+  @@index([empresaId, contratoId])
+  @@map("pmoc_assinaturas")
+}
+
+/// O plano que a assinatura cobre, com a impressão do conteúdo quando foi assinado
+model PmocAssinaturaPlano {
+  id           String @id @default(cuid())
+  assinaturaId String @map("assinatura_id")
+  pmocId       String @map("pmoc_id")
+  impressao    String
+
+  assinatura PmocAssinatura @relation(fields: [assinaturaId], references: [id], onDelete: Cascade)
+  pmoc       Pmoc           @relation(fields: [pmocId], references: [id], onDelete: Cascade)
+
+  @@unique([assinaturaId, pmocId])
+  @@index([pmocId])
+  @@map("pmoc_assinatura_planos")
 }
 
 /// Anotações 01/12 (D) — o cadastro único da ART, por cliente. Contrato (pelo item), PMOC e orçamento apontam
@@ -10766,6 +10845,46 @@ model PedidoClienteLembrete {
   @@index([empresaId, ordemServicoId])
   @@index([empresaId, orcamentoId])
   @@map("pedidos_cliente_lembretes")
+}
+
+/// LGPD: o encerramento da conta (lib/encerramento). Um registro por pedido; no máximo um EM_ANDAMENTO por empresa.
+/// Nada é apagado por aqui: no fim do prazo a rotina só grava em `lista` o que apagaria.
+model EmpresaEncerramento {
+  id                String    @id @default(cuid())
+  empresaId         String    @map("empresa_id")
+  /// EM_ANDAMENTO | CANCELADO (reativada)
+  situacao          String    @default("EM_ANDAMENTO") @db.VarChar(20)
+  solicitadoEm      DateTime  @default(now()) @map("solicitado_em")
+  solicitadoPorId   String?   @map("solicitado_por_id")
+  solicitadoPorNome String    @map("solicitado_por_nome")
+  /// O prazo que valia no pedido: mudar o padrão depois não encurta nem estica quem já pediu
+  prazoDias         Int       @map("prazo_dias")
+  /// O último dia para reativar (dia civil de Brasília)
+  reativarAte       DateTime  @map("reativar_ate") @db.Date
+  /// Os avisos por e-mail que já saíram (30, 7 e 1 dia antes)
+  avisos            Int[]     @default([])
+  canceladoEm       DateTime? @map("cancelado_em")
+  canceladoPorId    String?   @map("cancelado_por_id")
+  canceladoPorNome  String?   @map("cancelado_por_nome")
+  /// Quando a rotina gravou a lista do que apagaria, e a lista (só contagem por tabela, sem nenhum dado)
+  listadoEm         DateTime? @map("listado_em")
+  lista             Json?
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, situacao])
+  @@index([situacao, reativarAte])
+  @@map("empresa_encerramentos")
+}
+
+/// Configuração do Frivo (não de uma empresa): uma linha só, id "frivo". Quem muda é o dono do Frivo.
+model PlataformaConfig {
+  id                    String   @id @default("frivo") @db.VarChar(20)
+  prazoEncerramentoDias Int      @default(90) @map("prazo_encerramento_dias")
+  atualizadoPorId       String?  @map("atualizado_por_id")
+  atualizadoEm          DateTime @default(now()) @updatedAt @map("atualizado_em")
+
+  @@map("plataforma_config")
 }
 
 /// Leva I.2 — a trilha da empresa na área do dono do Frivo (dados editados, nova senha do 1º administrador)
@@ -13311,4 +13430,53 @@ model ManualCodigo {
   @@index([empresaId, codigo])
   @@index([manualId])
   @@map("manuais_codigos")
+}
+
+/// Fase 8 (quanto custa cada empresa): o preço de cada item de custo, editável no painel do dono do Frivo
+/// (Admin › Assinaturas › Custos). `valor` null = "A definir": sem fonte, nada de valor inventado. `fonte` diz de onde
+/// veio o preço (a conta do fornecedor, o contrato, a tabela pública com a data). A lista de itens mora em
+/// lib/custos/itens.ts; uma linha só existe depois que o dono salva o item.
+model CustoFrivoPreco {
+  item          String   @id
+  valor         Decimal? @db.Decimal(14, 6)
+  moeda         String   @default("BRL")
+  fonte         String?
+  atualizadoEm  DateTime @updatedAt @map("atualizado_em")
+  atualizadoPor String?  @map("atualizado_por")
+
+  @@map("custos_frivo_precos")
+}
+
+/// Fase 8: a configuração dos custos, uma linha só (id = 1). `cotacaoDolar` converte o custo da IA (gravado em
+/// dólar) para reais; `limiteParte` é a parte da mensalidade (0 a 1) a partir da qual o painel avisa. Os dois
+/// nascem vazios ("A definir").
+model CustoFrivoConfig {
+  id            Int      @id @default(1)
+  cotacaoDolar  Decimal? @map("cotacao_dolar") @db.Decimal(10, 4)
+  limiteParte   Decimal? @map("limite_parte") @db.Decimal(5, 4)
+  atualizadoEm  DateTime @updatedAt @map("atualizado_em")
+  atualizadoPor String?  @map("atualizado_por")
+
+  @@map("custos_frivo_config")
+}
+
+/// Fase 8: o uso de serviço pago que antes não ficava gravado em lugar nenhum (leitura de foto por IA fora da Frivo IA,
+/// e-mail do Frivo). Uma linha por chamada que deu certo, com a quantidade na unidade do item
+/// (lib/custos/itens.ts). Sem FK de propósito, como ia_uso: gravar o uso nunca pode derrubar o que o usuário fez.
+model UsoServicoFrivo {
+  id                 String   @id @default(cuid())
+  empresaId          String   @map("empresa_id")
+  item               String
+  quantidade         Decimal  @default(1) @db.Decimal(14, 4)
+  /// Tokens da leitura de foto por IA (etiqueta, placa, CRLV): o custo sai do preço do token cadastrado no painel.
+  /// 0 nos outros itens.
+  tokensEntrada      Int      @default(0) @map("tokens_entrada")
+  tokensSaida        Int      @default(0) @map("tokens_saida")
+  tokensCacheLeitura Int      @default(0) @map("tokens_cache_leitura")
+  tokensCacheEscrita Int      @default(0) @map("tokens_cache_escrita")
+  criadoEm           DateTime @default(now()) @map("criado_em")
+
+  @@index([empresaId, criadoEm])
+  @@index([item, criadoEm])
+  @@map("uso_servicos_frivo")
 }
