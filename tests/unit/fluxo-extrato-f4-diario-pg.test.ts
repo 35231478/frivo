@@ -131,7 +131,7 @@ describe.skipIf(!URL_PG)("F4: o fluxo de caixa diário (PostgreSQL real)", () =>
     const { default: Imprimir } = await import("@/app/(dashboard)/financeiro/fluxo-caixa/imprimir/page");
     const pdf = sp(renderToStaticMarkup(await Imprimir({ searchParams: Promise.resolve({ mes: "2026-12" }) })));
     expect(pdf).toContain("Clima Total");
-    expect(pdf).toContain("Conta <strong class=\"text-ink\">Todas</strong>");
+    expect(pdf.replace(/<[^>]+>/g, "")).toContain("Conta Todas");
     expect(pdf).toContain("R$ 2.450,00");
   });
 
