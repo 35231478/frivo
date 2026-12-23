@@ -23,19 +23,22 @@ import { gerarDanfePdf } from "@/lib/compras/danfe-pdf";
 import { dreDaEmpresa } from "@/lib/financeiro/dre-server";
 import { relacaoContasDaEmpresa } from "@/lib/financeiro/relacao-contas-server";
 import { chipsDaUrl, diasDoMes, niveisDaUrl, rotuloMes, type ParamsRelacao } from "@/lib/financeiro/relacao-contas";
-import { desenharRelacaoContas, linhasPlanilha, titulosPlanilha } from "@/lib/financeiro/relacao-contas-exportar";
+import { desenharRelacaoContas, FORMATOS_PLANILHA, linhasPlanilha, titulosPlanilha } from "@/lib/financeiro/relacao-contas-exportar";
 import { desenharTabela, planilhaDaTabela } from "@/lib/relatorios/tabela-exportar";
 import type { LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
 import { gerarXlsx } from "@/lib/folha/planilha";
 import { chaveHojeBR, dataHoraMarca, periodoInstanteBR } from "@/lib/fuso";
 import { formatarData } from "@/lib/utils";
 import { listarContadores } from "@/lib/contador/acessos-server";
+import { mapaDeModulos } from "@/lib/modulos/servidor";
+import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { arquivosDoFechamento, conferenciaDoMes } from "@/lib/contador/fechamento-server";
 import { avisosDoFechamento } from "@/lib/contador/fechamento";
 import { conferirTokenDoPacote, lerTokenDoPacote, tokenDoPacote } from "@/lib/contador/pacote-link";
 import {
   HISTORICO_MAX, MSG_LINK_INDISPONIVEL, MSG_SEM_CONTADOR, MSG_SEM_EMAIL, VALIDADE_LINK_DIAS, conferirMes, leiaMe,
-  mensagemDoPacote, nomeDoZip, situacaoDosEnvios, tamanhoLegivel, vaiComoLink,
+  mensagemDoPacote, msgEnvioRepetido, nomeDoZip, situacaoDosEnvios, tamanhoLegivel, vaiComoLink,
+  JANELA_ENVIANDO_MIN,
   type EnvioPacoteTela, type ResumoPacote, type SituacaoPacote,
 } from "@/lib/contador/pacote";
 import { semFolhaPara } from "@/lib/financeiro/sigilo-folha-server";
@@ -88,6 +91,16 @@ function tabelaDreDoMes(dre: Awaited<ReturnType<typeof dreDaEmpresa>>, mes: stri
 
 export interface PacoteMontado { zip: Uint8Array; resumo: ResumoPacote }
 
+/**
+ * O pacote é do Financeiro (a NFS-e depende dele): com o Financeiro desligado não há pacote, nem pela tela nem pelo
+ * link do e-mail. Com só a NFS-e desligada, o pacote sai sem as notas emitidas.
+ */
+export async function exigirFinanceiroDoPacote(empresaId: string): Promise<{ fiscal: boolean }> {
+  const m = await mapaDeModulos(empresaId, ["financeiro", "fiscal"]);
+  if (!m.financeiro) throw new ErroPacote(MSG_MODULO_DESLIGADO("financeiro"), 403);
+  return { fiscal: m.fiscal };
+}
+
 /** O ZIP do mês. Só a empresa pedida; o que não vier entra em `resumo.pendencias`. */
 export async function montarPacote(empresaId: string, mes: string, agora: Date = new Date(), semFolha = true): Promise<PacoteMontado> {
   const dias = diasDoMes(mes);
@@ -97,10 +110,11 @@ export async function montarPacote(empresaId: string, mes: string, agora: Date =
   const empresa = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, logo: true } });
   const nomeEmpresa = empresa?.nomeFantasia || empresa?.nome || "Empresa";
   const geradoEm = dataHoraMarca(agora);
+  const { fiscal } = await exigirFinanceiroDoPacote(empresaId);
 
-  // NFS-e emitidas (autorizadas ou canceladas), do PlugNotas
-  const emitidas = await prisma.notaFiscal.findMany({
-    where: { empresaId, status: { in: ["CONCLUIDO", "CANCELADO"] }, plugnotasId: { not: null }, ...wherePeriodo({ gte: instante.gte ?? null, lt: instante.lt ?? null }) },
+  // NFS-e emitidas (autorizadas ou canceladas), do PlugNotas. Só as de produção: as de homologação são teste
+  const emitidas = !fiscal ? [] : await prisma.notaFiscal.findMany({
+    where: { empresaId, ambiente: "PRODUCAO", status: { in: ["CONCLUIDO", "CANCELADO"] }, plugnotasId: { not: null }, ...wherePeriodo({ gte: instante.gte ?? null, lt: instante.lt ?? null }) },
     select: { id: true, numero: true, status: true, ambiente: true, plugnotasId: true },
     orderBy: [{ autorizadaEm: "asc" }, { criadoEm: "asc" }],
   });
@@ -133,7 +147,7 @@ export async function montarPacote(empresaId: string, mes: string, agora: Date =
 
   // Notas recebidas pela busca automática (NFS-e: XML guardado + PDF do PlugNotas; NF-e: o XML)
   const recebidas = await prisma.notaRecebida.findMany({
-    where: { empresaId, dataEmissao: instante },
+    where: { empresaId, ambiente: "PRODUCAO", dataEmissao: instante },
     select: { id: true, tipo: true, numero: true, serie: true, chave: true, xml: true, plugnotasId: true, ambiente: true },
     orderBy: { dataEmissao: "asc" },
   });
@@ -165,7 +179,7 @@ export async function montarPacote(empresaId: string, mes: string, agora: Date =
   const relacao = await relacaoContasDaEmpresa(empresaId, params, agora, semFolha);
   const { pdf: relPdf } = await desenharRelacaoContas({ relacao, params, empresa: empresa?.nome ?? nomeEmpresa, logo: empresa?.logo ?? null, geradoEm });
   arquivos.push({ nome: `relatorios/contas-a-receber-e-a-pagar-${mes}.pdf`, bytes: relPdf });
-  const planilha = gerarXlsx([{ nome: "Relação", linhas: [titulosPlanilha(params), ...linhasPlanilha(relacao)], larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16] }]);
+  const planilha = gerarXlsx([{ nome: "Relação", linhas: [titulosPlanilha(params), ...linhasPlanilha(relacao)], larguras: [18, 40, 32, 16, 16, 18, 16, 20, 16], formatos: FORMATOS_PLANILHA }]);
   arquivos.push({ nome: `relatorios/contas-a-receber-e-a-pagar-${mes}.xlsx`, bytes: new Uint8Array(planilha) });
 
   // O fechamento: contas pagas e recebidas no mês, o extrato de cada conta, os comprovantes e o que falta conferir
@@ -245,14 +259,26 @@ export async function enviarPacote(p: EnviarPacote): Promise<{ envio: EnvioPacot
   const contadores = await listarContadores(empresaId);
   if (!contadores.length) throw new ErroPacote(MSG_SEM_CONTADOR, 409);
   if (!(await emailConfigAtiva(empresaId))) throw new ErroPacote(MSG_SEM_EMAIL, 409);
+  await exigirFinanceiroDoPacote(empresaId);
 
-  const envio = await prisma.pacoteContadorEnvio.create({
-    data: {
-      empresaId, competencia: p.mes, destinatarios: contadores.map((c) => c.email), situacao: "ENVIANDO",
-      automatico: !!p.automatico, chaveAutomatica: p.chaveAutomatica ?? null,
-      enviadoPorId: p.automatico ? null : p.ator.id, enviadoPorNome: p.automatico ? null : p.ator.nome, criadoEm: agora,
-    },
-    select: { id: true },
+  // Um envio do mês por vez: enquanto o mesmo mês está sendo enviado, não sai outro (a conexão que caiu e o segundo
+  // clique mandariam dois e-mails a cada contador). A trava segura dois cliques ao mesmo tempo. Terminado, reenviar vale.
+  const envio = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`pacote-contador:${empresaId}:${p.mes}`}))`;
+    const enviando = await tx.pacoteContadorEnvio.findFirst({
+      where: { empresaId, competencia: p.mes, situacao: "ENVIANDO", criadoEm: { gte: new Date(agora.getTime() - JANELA_ENVIANDO_MIN * 60_000) } },
+      orderBy: { criadoEm: "desc" },
+      select: { criadoEm: true },
+    });
+    if (enviando) throw new ErroPacote(msgEnvioRepetido(p.mes, formatarData(enviando.criadoEm, "HH:mm")), 409);
+    return tx.pacoteContadorEnvio.create({
+      data: {
+        empresaId, competencia: p.mes, destinatarios: contadores.map((c) => c.email), situacao: "ENVIANDO",
+        automatico: !!p.automatico, chaveAutomatica: p.chaveAutomatica ?? null,
+        enviadoPorId: p.automatico ? null : p.ator.id, enviadoPorNome: p.automatico ? null : p.ator.nome, criadoEm: agora,
+      },
+      select: { id: true },
+    });
   });
 
   try {

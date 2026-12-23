@@ -10,6 +10,8 @@
  * relacao-contas-server.ts; a tela, em components/financeiro/relacao-contas-view.tsx.
  */
 
+import { parteFiltrada, temFiltroDeClassificacao } from "@/lib/financeiro/rateio-parte";
+import { temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { ORIGENS_EXTRATO, ROTULO_ORIGEM_EXTRATO } from "@/lib/financeiro/extrato";
 
 export const URL_RELACAO_CONTAS = "/financeiro/relatorios/relacao-contas";
@@ -177,12 +179,19 @@ export interface ParcelaRelacao {
   perda: number;
   /** A tela da conta (o nome no último nível abre a conta quando a linha é uma parcela só) */
   href: string;
+  /**
+   * A previsão de contrato ainda não faturada (status PREVISTO): não é cobrança, então não fica vencida nem entra no
+   * maior atraso; o em aberto dela é a vencer (como nos Inadimplentes e no card Vencidos, regra C6/F5)
+   */
+  previsto?: boolean;
   /** A origem do lançamento (as chaves do filtro do Extrato: as do receber e as do pagar); sem ela, lançamento manual */
   origem?: string;
   /** As categorias da conta (a principal e as do rateio, por id); vazio = sem categoria */
   categorias?: string[];
   /** Os centros de custo da conta (o principal e os do rateio, por id); vazio = sem centro de custo */
   centros?: string[];
+  /** O rateio da conta: com o chip de categoria ou centro, a parcela entra só com a parte marcada */
+  rateio?: LinhaRateio[];
 }
 
 /** Os valores da parcela num chip: a origem, as categorias ou os centros ("sem" quando não tem) */
@@ -194,12 +203,19 @@ export function valoresNoChip(p: ParcelaRelacao, chip: ChaveChip): string[] {
 
 /**
  * Os chips aplicados: a parcela fica quando, em cada chip com seleção, um valor dela está marcado (a conta com rateio
- * entra inteira se uma das categorias ou um dos centros dela estiver marcado, como o filtro das listas).
+ * entra com a parte das categorias e dos centros marcados, como o filtro das listas: lib/financeiro/rateio-parte).
  */
 export function filtrarParcelas(parcelas: ParcelaRelacao[], f: FiltrosChips): ParcelaRelacao[] {
   const ativos = CHIPS.filter((c) => f[c]?.length).map((c) => [c, new Set(f[c])] as const);
   if (!ativos.length) return parcelas;
-  return parcelas.filter((p) => ativos.every(([c, marcados]) => valoresNoChip(p, c).some((v) => marcados.has(v))));
+  const filtro = { categoria: f.categorias, centro: f.centros };
+  return parcelas.filter((p) => ativos.every(([c, marcados]) => valoresNoChip(p, c).some((v) => marcados.has(v)))).flatMap((p) => {
+    if (!p.rateio || !temRateio(p.rateio) || !temFiltroDeClassificacao(filtro)) return [p];
+    // Em centavos, como o relatório
+    const parte = (v: number) => Math.round(parteFiltrada(v / 100, p.rateio, filtro) * 100);
+    const nova = { ...p, aberto: parte(p.aberto), baixado: parte(p.baixado), perda: parte(p.perda) };
+    return nova.aberto || nova.baixado || nova.perda || !(p.aberto || p.baixado || p.perda) ? [nova] : [];
+  });
 }
 
 /**
@@ -254,7 +270,8 @@ export function valoresDaParcela(p: ParcelaRelacao, hoje: string): ValoresRelaca
   const v = zerados();
   const aberto = Math.max(0, p.aberto);
   v.emAberto = s * aberto;
-  if (!p.vencimento || p.vencimento > hoje) v.aVencer = s * aberto;
+  // Caçada de relatórios RL2-2: a previsão de contrato vencida não é "Vencido" (ainda não é cobrança)
+  if (p.previsto || !p.vencimento || p.vencimento > hoje) v.aVencer = s * aberto;
   else if (p.vencimento === hoje) v.vencendoHoje = s * aberto;
   else v.vencido = s * aberto;
   v.baixado = s * p.baixado;

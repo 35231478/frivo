@@ -235,12 +235,14 @@ export default async function CustoPessoalPage({ searchParams }: { searchParams?
               { id: "nome", titulo: "Colaborador", minimo: 180, obrigatoria: true, classe: "truncate" },
               { id: "contrato", titulo: "Contrato", largura: 84 },
               { id: "base", titulo: "Base", alinhar: "direita", largura: 108 },
-              { id: "adicionais", titulo: "Adicionais", dica: "Adicionais, horas extras e bônus do mês", alinhar: "direita", largura: 112 },
-              { id: "encargos", titulo: "Encargos", alinhar: "direita", largura: 108 },
-              { id: "beneficios", titulo: "Benefícios", alinhar: "direita", largura: 108 },
+              // Sem espaço (zoom de 110 e 125%): saem o Custo-hora, os Benefícios, os Adicionais e os Encargos, nesta ordem; o
+              // Custo total fica (o menu "Colunas" mostra o que saiu)
+              { id: "adicionais", titulo: "Adicionais", dica: "Adicionais, horas extras e bônus do mês", alinhar: "direita", largura: 112, saiSemEspaco: 3 },
+              { id: "encargos", titulo: "Encargos", alinhar: "direita", largura: 108, saiSemEspaco: 4 },
+              { id: "beneficios", titulo: "Benefícios", alinhar: "direita", largura: 108, saiSemEspaco: 2 },
               { id: "descontos", titulo: "Descontos", alinhar: "direita", largura: 104, oculta: true },
               { id: "total", titulo: "Custo total", alinhar: "direita", largura: 120, obrigatoria: true },
-              { id: "hora", titulo: "Custo-hora", alinhar: "direita", largura: 100 },
+              { id: "hora", titulo: "Custo-hora", alinhar: "direita", largura: 100, saiSemEspaco: 1 },
               { id: "lancamentos", titulo: "Lançamentos", dica: "Lançamentos do mês: hora extra, bônus e desconto", largura: 120 },
             ]}
             linhas={naLista.map((l, i) => ({

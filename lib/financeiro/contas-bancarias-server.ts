@@ -65,6 +65,24 @@ export { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 
 /** O motivo que impede excluir a conta (null = pode): movimento ou boleto ligado */
 export async function motivoNaoExcluirConta(empresaId: string, id: string): Promise<string | null> {
+  // Caçada FI4-5: contrato, recorrência e despesa de campo guardam a conta (no banco, excluir a deixa em branco neles, sem
+  // aviso: a próxima fatura do contrato e a próxima ocorrência da recorrência nasciam sem conta)
+  const [contratos, recReceber, recPagar, despesasCampo] = await Promise.all([
+    prisma.contrato.count({ where: { empresaId, contaBancariaId: id } }),
+    prisma.contaReceberRecorrencia.count({ where: { empresaId, contaBancariaId: id } }),
+    prisma.contaPagarRecorrencia.count({ where: { empresaId, contaBancariaId: id } }),
+    prisma.despesaCampo.count({ where: { empresaId, contaBancariaId: id } }),
+  ]);
+  const recorrencias = recReceber + recPagar;
+  if (contratos || recorrencias || despesasCampo) {
+    const partes = [
+      contratos && `${contratos} ${contratos === 1 ? "contrato recebe" : "contratos recebem"} nela`,
+      recorrencias && `${recorrencias} ${recorrencias === 1 ? "recorrência usa" : "recorrências usam"} esta conta`,
+      despesasCampo && `${despesasCampo} ${despesasCampo === 1 ? "despesa de campo foi paga" : "despesas de campo foram pagas"} por ela`,
+    ].filter(Boolean) as string[];
+    const lista = partes.length > 1 ? `${partes.slice(0, -1).join(", ")} e ${partes.at(-1)}` : partes[0];
+    return `Excluir bloqueado: ${lista}. Inative para tirá-la dos lançamentos novos, ou troque a conta neles antes de excluir.`;
+  }
   const [cobrancas, recebimentos, despesas, pagamentos, integ, transferencias, cartoes, extratos] = await Promise.all([
     prisma.contaReceber.count({ where: { empresaId, contaBancariaId: id } }),
     prisma.contaReceberRecebimento.count({ where: { empresaId, contaBancariaId: id } }),

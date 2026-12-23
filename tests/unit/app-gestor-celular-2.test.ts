@@ -90,10 +90,10 @@ describe("topo de Contas a pagar e Contas a receber no celular deitado", () => {
       const c = ler(f);
       // antes: sm:truncate cortava em "Contas a…" com o aparelho deitado (844 px, botões do computador ao lado)
       expect(c).toContain(`<h1 className="page-title min-w-0 lg:truncate">${titulo}</h1>`);
-      expect(c).toMatch(/<div className="flex items-center justify-between gap-3 max-lg:flex-wrap" data-topo-lista>/);
+      expect(c).toMatch(/<div className="flex flex-wrap items-center justify-between gap-3" data-topo-lista>/);
       // os botões do computador (que aparecem a partir de 768 px) também quebram linha em vez de passar da tela
-      expect(c).toContain('<div className="flex items-center gap-2 shrink-0 print:hidden max-lg:flex-wrap max-lg:shrink" data-topo-botoes>');
-      expect(c).toContain('<div className="hidden md:flex items-center gap-2 max-lg:flex-wrap" data-botoes-topo>');
+      expect(c).toContain('<div className="flex flex-wrap items-center justify-end gap-2 min-w-0 ml-auto print:hidden" data-topo-botoes>');
+      expect(c).toContain('<div className="hidden md:flex flex-wrap items-center justify-end gap-2" data-botoes-topo>');
     });
   }
 

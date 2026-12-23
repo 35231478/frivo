@@ -6,6 +6,9 @@ import { podeVerDadosPagamento, semDestinoDePagamento } from "@/lib/reembolso/pa
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { contaPagarSchema } from "@/lib/validations";
 import { exigirPermissao } from "@/lib/permissoes-server";
+import { marcarFornecedorAoLancar } from "@/lib/clientes/perfis-server";
+import { podePerfilFornecedor } from "@/lib/clientes/perfis";
+import { pode } from "@/lib/permissoes";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
 import { erroNoCampo } from "@/lib/forms/erros-server";
 import { ErroObraDaConta, obraParaGravar, registrarContaNaObra } from "@/lib/projetos/conta-obra-server";
@@ -41,6 +44,11 @@ const schema = contaPagarSchema.extend({
    * em todas as parcelas). Conferida pelo dígito verificador; não vai na repetição (uma nota não se repete).
    */
   chaveNfe: z.string().trim().optional().nullable(),
+  /**
+   * Cadastro único, fase 2 (22/12): a despesa para quem é só Cliente (o grupo "Outros cadastros" do seletor). Ao
+   * salvar, o cadastro ganha a etiqueta Fornecedor (com a linha no Histórico) e a conta grava o fornecedor dele.
+   */
+  cadastroClienteId: z.string().trim().optional().nullable(),
 });
 
 export async function GET() {
@@ -77,6 +85,7 @@ export async function POST(req: NextRequest) {
 
   // Fornecedor opcional, como no Conta Azul (pergunta 4): tarifa de banco, imposto. Ou o colaborador, nunca os dois
   if (d.fornecedorId && d.tecnicoId) return erroNoCampo("fornecedorId", "Escolha o fornecedor ou o colaborador, não os dois.");
+  if (d.cadastroClienteId && (d.fornecedorId || d.tecnicoId)) return erroNoCampo("fornecedorId", "Escolha um cadastro só.");
   const chaveNfe = d.chaveNfe?.replace(/\D/g, "") || null;
   if (chaveNfe && !chaveValida(chaveNfe)) return erroNoCampo("chaveNfe", "Chave da NF-e inválida (44 dígitos com dígito verificador).");
   const parcelado = ehParcelado(d.parcelas);
@@ -132,6 +141,15 @@ export async function POST(req: NextRequest) {
   catch (e) { if (e instanceof ErroObraDaConta) return erroNoCampo("projetoId", e.message, e.status); throw e; }
 
   const quem = { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" };
+  // Fase 2: quem é só Cliente ganha a etiqueta Fornecedor depois de todas as conferências, logo antes da conta. Lançar
+  // despesa já exige Financeiro › Fluxo de caixa, a mesma permissão de marcar a etiqueta Fornecedor
+  if (d.cadastroClienteId) {
+    const u = guard.session.user;
+    const podeFornecedor = podePerfilFornecedor((m, a) => pode(u.permissoes, m, a as never, u.role));
+    const r = await prisma.$transaction((tx) => marcarFornecedorAoLancar(tx, { empresaId, ...quem }, d.cadastroClienteId!, podeFornecedor));
+    if (!r.ok) return erroNoCampo("fornecedorId", r.motivo);
+    fornecedor = { fornecedorId: r.fornecedorId, nome: r.nome, documento: r.documento };
+  }
   // O nome do favorecido (texto da conta): o do fornecedor ou o do colaborador
   const favorecido = fornecedor.nome ?? colaborador.nome ?? "";
   const tecnicoId = colaborador.tecnicoId ?? null;

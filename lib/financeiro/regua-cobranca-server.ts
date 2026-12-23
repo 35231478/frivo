@@ -14,6 +14,7 @@ import { emailConfigAtiva, enviarLembreteRegua, getEmailsCobranca } from "@/lib/
 import { empresasComModulo } from "@/lib/modulos/servidor";
 import {
   chaveLembrete, decidirLembrete, detalheDoLembrete, lembreteDoVencimento, faixaDeVencimentos, lerMaxEnvios, lerRegua, type CanalRegua, type ConfigReguaWhatsapp,
+  MSG_REGUA,
 } from "@/lib/financeiro/regua-cobranca";
 import { canalWhatsapp, destinatariosWhatsapp, enviarLembreteWhatsapp, modeloDaEtapaNoCanal } from "@/lib/financeiro/regua-whatsapp-server";
 import { formatarTelefone } from "@/lib/whatsapp/telefone";
@@ -110,7 +111,8 @@ export async function previaDoDia(empresaId: string, agora = new Date()): Promis
     const para = c.cliente.emailReceberLembretes ? await getEmailsCobranca(c.cliente) : [];
     itens.push({
       ...base(c, decisao.etapa, "EMAIL"), para,
-      motivo: !c.cliente.emailReceberLembretes ? "O cliente não recebe lembretes por e-mail" : para.length ? null : "Sem e-mail de cobrança no cliente",
+      // A prévia mostra o que sairia; com o e-mail da régua desligado, diz por que não sai (o WhatsApp liga à parte)
+      motivo: !cfg.ativa ? MSG_REGUA.emailDesligado : !c.cliente.emailReceberLembretes ? "O cliente não recebe lembretes por e-mail" : para.length ? null : "Sem e-mail de cobrança no cliente",
     });
   }
   if (cfg.whatsapp.ativo) {
@@ -210,7 +212,8 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
   const p = partesBR(agora);
   const inicioDoDia = new Date(Date.UTC(p.ano, p.mes, p.dia, 3)); // meia-noite em Brasília
   const ligadas = await prisma.configuracao.findMany({
-    where: { reguaCobrancaAtiva: true, ...(o.empresaId ? { empresaId: o.empresaId } : {}) }, select: { empresaId: true },
+    // E-mail e WhatsApp ligam cada um sozinho (como no Conta Azul): a empresa entra se um dos dois estiver ligado
+    where: { OR: [{ reguaCobrancaAtiva: true }, { reguaWhatsappAtivo: true }], ...(o.empresaId ? { empresaId: o.empresaId } : {}) }, select: { empresaId: true },
   });
   const comFinanceiro = await empresasComModulo(ligadas.map((c) => c.empresaId), "financeiro");
   const ultimoErro = new Map<string, string>();
@@ -237,7 +240,7 @@ export async function processarReguaCobranca(o: { agora?: Date; empresaId?: stri
   async function reguaDaEmpresa(empresaId: string) {
     const cfg = await configRegua(empresaId);
 
-    if (await emailConfigAtiva(empresaId)) {
+    if (cfg.ativa && (await emailConfigAtiva(empresaId))) {
       resumo.empresas++;
       for (const { conta, decisao } of await candidatas(empresaId, cfg, agora, "EMAIL")) {
         if ("motivo" in decisao) continue;

@@ -116,8 +116,19 @@ export function cadastroDoFornecedor(lc: LeituraCompleta): { rotulo: string; val
  * Enviar XML da NF-e e Colar linha do boleto (lidos sem IA) e Foto ou PDF do documento (lido pela IA, com os dígitos
  * conferidos no servidor). Lê e preenche a tela; quem grava é o Salvar de sempre.
  */
-export function BotaoLerDocumento({ onLido, abertoAoEntrar = false }: { onLido: (l: LeituraCompleta, arquivo: File | null) => void; abertoAoEntrar?: boolean }) {
-  const [aberto, setAberto] = useState(abertoAoEntrar);
+export function BotaoLerDocumento<T = LeituraCompleta>({
+  onLido, rota = "/api/contas-pagar/ler-documento", rotuloXml = "Enviar XML da NF-e", comBoleto = true, abrirAoCarregar = false,
+}: {
+  onLido: (l: T, arquivo: File | null) => void;
+  /** A rota da leitura: a da Nova despesa (padrão) ou a da Nova receita (/api/contas-receber/ler-documento) */
+  rota?: string;
+  rotuloXml?: string;
+  /** Colar linha do boleto: só na despesa (a receita não paga boleto) */
+  comBoleto?: boolean;
+  /** Abre o painel ao carregar a tela (o "Preencher com a ajuda da IA" do botão Nova receita) */
+  abrirAoCarregar?: boolean;
+}) {
+  const [aberto, setAberto] = useState(abrirAoCarregar);
   const [colando, setColando] = useState(false);
   const [linha, setLinha] = useState("");
   const [lendo, setLendo] = useState(false);
@@ -141,11 +152,11 @@ export function BotaoLerDocumento({ onLido, abertoAoEntrar = false }: { onLido: 
   async function ler(corpo: FormData, arquivo: File | null = null) {
     setLendo(true); setErro(null);
     try {
-      const r = await fetch("/api/contas-pagar/ler-documento", { method: "POST", body: corpo });
+      const r = await fetch(rota, { method: "POST", body: corpo });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(typeof d?.erro === "string" ? d.erro : "Não foi possível ler o documento."); return; }
       setLinha(""); setColando(false); setAberto(false);
-      onLido(d as LeituraCompleta, arquivo);
+      onLido(d as T, arquivo);
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setLendo(false); }
   }
   const lerArquivo = (f: File | undefined) => { if (!f) return; const fd = new FormData(); fd.append("arquivo", f); void ler(fd, f); };
@@ -165,7 +176,7 @@ export function BotaoLerDocumento({ onLido, abertoAoEntrar = false }: { onLido: 
         title="Ler documento" aria-expanded={aberto} aria-haspopup="dialog" data-botao-ler-documento>
         <ScanLine className="w-4 h-4" /><span className="sr-only sm:not-sr-only">Ler documento</span>
       </Button>
-      <input ref={arquivoRef} type="file" accept=".xml,text/xml,application/xml" className="sr-only" tabIndex={-1} aria-label="Arquivo XML da NF-e"
+      <input ref={arquivoRef} type="file" accept=".xml,text/xml,application/xml" className="sr-only" tabIndex={-1} aria-label={rotuloXml.replace(/^Enviar /, "Arquivo ")}
         data-arquivo-documento onChange={(e) => { lerArquivo(e.target.files?.[0]); e.target.value = ""; }} />
       <input ref={fotoRef} type="file" accept="image/*,application/pdf" className="sr-only" tabIndex={-1} aria-label="Foto ou PDF do documento"
         data-arquivo-foto onChange={(e) => { void lerFoto(e.target.files?.[0]); e.target.value = ""; }} />
@@ -173,15 +184,15 @@ export function BotaoLerDocumento({ onLido, abertoAoEntrar = false }: { onLido: 
         <div role="dialog" aria-label="Ler documento" data-painel-ler-documento
           className="absolute right-0 top-full z-30 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-card border border-surface-border bg-white p-2 shadow-card">
           <button type="button" className={OPCAO} onClick={() => arquivoRef.current?.click()} disabled={lendo} data-enviar-xml>
-            <FileText className="w-4 h-4 text-acento" aria-hidden /> Enviar XML da NF-e
+            <FileText className="w-4 h-4 text-acento" aria-hidden /> {rotuloXml}
           </button>
           <button type="button" className={OPCAO} onClick={() => fotoRef.current?.click()} disabled={lendo} data-enviar-foto>
             <Camera className="w-4 h-4 text-acento" aria-hidden /> Foto ou PDF do documento
           </button>
-          <button type="button" className={OPCAO} onClick={() => setColando((c) => !c)} disabled={lendo} aria-expanded={colando} data-colar-linha>
+          {comBoleto && <button type="button" className={OPCAO} onClick={() => setColando((c) => !c)} disabled={lendo} aria-expanded={colando} data-colar-linha>
             <Barcode className="w-4 h-4 text-acento" aria-hidden /> Colar linha do boleto
-          </button>
-          {colando && (
+          </button>}
+          {comBoleto && colando && (
             <div className="flex gap-2 px-1 pb-1 pt-1">
               <Input ref={linhaRef} value={linha} onChange={(e) => setLinha(e.target.value)} inputMode="numeric" autoComplete="off" spellCheck={false}
                 placeholder="Linha digitável ou código de barras" maxLength={200} aria-label="Linha digitável do boleto" data-linha-documento

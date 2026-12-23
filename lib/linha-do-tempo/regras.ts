@@ -138,6 +138,18 @@ export function somarDia(dia: string, delta: number): string {
  * O técnico que entra no lugar de quem estava na linha de origem. A atividade com equipe: só aquela pessoa troca
  * (os demais ficam); era o responsável, o novo vira o responsável. Da linha "Sem técnico": o novo é o único.
  */
+/** VO-44: a visita mudou depois que a tela de quem arrastou abriu (outra pessoa a passou para outro dia ou técnico) */
+export const MSG_LINHA_MUDOU = "Esta atividade foi alterada por outra pessoa. A Linha do tempo foi atualizada; arraste de novo.";
+
+/**
+ * VO-44: a tela estava velha? A Linha do tempo só move dentro do dia; a barra saiu da linha `de` (null = "Sem técnico").
+ * Se a visita já está noutro dia, ou `de` não é mais de quem executa (ou a "Sem técnico" já tem alguém), a tela mudou.
+ */
+export function telaVelha(atual: { diaAtual: string | null; executores: readonly string[] }, pedido: { dia: string; de: string | null }): boolean {
+  if (atual.diaAtual && atual.diaAtual !== pedido.dia) return true;
+  return pedido.de ? !atual.executores.includes(pedido.de) : atual.executores.length > 0;
+}
+
 export function trocaDeTecnico(atual: { tecnicoIds: string[]; responsavelId: string | null }, de: string | null, para: string): { tecnicoIds: string[]; responsavelId: string } {
   if (!de || !atual.tecnicoIds.includes(de)) {
     const ids = atual.tecnicoIds.includes(para) ? atual.tecnicoIds : [para, ...atual.tecnicoIds];

@@ -320,7 +320,7 @@ export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adici
       )}
 
       {/* DOC-09: o rodapé único */}
-      <RodapeDocumento empresa={empresa}>Documento eletrônico · Frivo</RodapeDocumento>
+      <RodapeDocumento empresa={empresa}>Documento eletrônico</RodapeDocumento>
     </div>
   );
 }

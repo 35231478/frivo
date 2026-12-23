@@ -138,7 +138,7 @@ describe("f) trilha do topo: o nome do registro", () => {
     nav.pathname = `/clientes/${ID}/editar`;
     const { NomeNaTrilha } = await import("@/components/layout/nome-na-trilha");
     await header(permissoesTotais(), createElement(NomeNaTrilha, { id: ID, nome: "Clínica Vida Plena" }));
-    expect(itensDaTrilha()).toEqual(["Clima Total", "Clientes", "Clínica Vida Plena", "Editar"]);
+    expect(itensDaTrilha()).toEqual(["Clima Total", "Clientes e fornecedores", "Clínica Vida Plena", "Editar"]);
     expect([...caixa.querySelectorAll("header nav a")].map((a) => a.getAttribute("href"))).toContain(`/clientes/${ID}`);
   });
 

@@ -11,9 +11,9 @@ import { conversasDoCliente } from "@/lib/whatsapp/os-server";
 
 export const metadata: Metadata = { title: "Editar cliente" };
 
-export default async function EditarClientePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string }> }) {
+export default async function EditarClientePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; perfil?: string }> }) {
   const { id } = await params;
-  const { aba } = await searchParams;
+  const { aba, perfil } = await searchParams;
   const session = await exigirSessao();
   const ficha = await carregarFichaCliente(id, session.user.empresaId, session.user);
   if (!ficha) notFound();
@@ -24,5 +24,5 @@ export default async function EditarClientePage({ params, searchParams }: { para
   // A aba Atendimento igual à da ficha: as conversas do WhatsApp do cliente, com a mesma conferência
   // (módulo ligado e quem atende ou vê todas, dentro de conversasDoCliente)
   const conversasWhatsapp = await conversasDoCliente(u, u.empresaId, id).catch(() => []);
-  return <ProtegerSaida><ClienteForm abaInicial={aba} initialData={ficha.dados} {...valores} perdas12m={perdasParaTela(ficha.perdas12m, veFinanceiro)} satisfacaoAceite={ficha.satisfacao} conversasWhatsapp={conversasWhatsapp} /></ProtegerSaida>;
+  return <ProtegerSaida><ClienteForm abaInicial={aba} perfilInicial={perfil === "fornecedor" || perfil === "cliente" ? perfil : undefined} initialData={ficha.dados} {...valores} perdas12m={perdasParaTela(ficha.perdas12m, veFinanceiro)} satisfacaoAceite={ficha.satisfacao} conversasWhatsapp={conversasWhatsapp} /></ProtegerSaida>;
 }

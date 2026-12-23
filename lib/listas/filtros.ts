@@ -28,6 +28,7 @@ import { CONTA_EM_BRANCO } from "@/lib/financeiro/extrato";
 /** As OS com material de campo esperando a conferência do escritório (PJ4.2, item 17) */
 export const WHERE_MATERIAL_A_CONFERIR = { itensOrcamento: { some: { conferirCampo: true, materialCampoId: { not: null } } } } as const;
 import { FILTRO_SEM_TECNICO, whereOsSemTecnico } from "@/lib/os/sem-tecnico";
+import { abaPerfil, whereClientesDaAba } from "@/lib/clientes/perfis";
 
 type SP = Record<string, string | undefined>;
 
@@ -173,7 +174,7 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
  * "Só inadimplentes" (anotação do Edione: o status aparece só como aviso de inadimplente); ?status= dos links antigos
  * continua valendo.
  */
-export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = []) {
+export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = [], ve: { clientes: boolean; fornecedores: boolean } = { clientes: true, fornecedores: true }) {
   const statusFiltro = sp.inadimplentes === "1" ? "INADIMPLENTE" as const
     : (["SEM_HISTORICO", "ADIMPLENTE", "INADIMPLENTE"] as const).find((s) => s === sp.status);
   // Por padrão lista só os ativos; "Mostrar inativos" mostra só os inativos (anotação do Edione)
@@ -193,6 +194,8 @@ export function whereClientes(empresaId: string, sp: SP, semAcento: any[] = []) 
   if (sp.segmento) where.segmento = sp.segmento;
   // Etiqueta do cliente (Geral › Adicionar etiquetas): a grafia é a da empresa (a rota de gravar unifica)
   if (sp.etiqueta?.trim()) where.etiquetas = { has: sp.etiqueta.trim() };
+  // Tela única (22/12): a aba Todos, Clientes (o padrão) ou Fornecedores, dentro do que a pessoa vê (lib/clientes/perfis)
+  where.AND = [...(where.AND ?? []), whereClientesDaAba(abaPerfil(sp.perfil, ve), ve)];
   return { where };
 }
 
@@ -308,6 +311,13 @@ export function condCardReceber(card: string, agora = new Date()) {
  */
 export const literalNaBusca = (texto: string) => texto.replace(/[\\%_]/g, (c) => `\\${c}`);
 
+/**
+ * Categoria e centro de custo juntos na conta com rateio: os dois na MESMA linha do rateio. A lista mostra só a parte
+ * filtrada da conta (lib/financeiro/rateio-parte), e em linhas diferentes não há parte que seja dos dois.
+ */
+export const condMesmaLinhaDoRateio = (categoriaId: string, centroCustoId: string) =>
+  ({ OR: [{ rateios: { none: {} } }, { rateios: { some: { categoriaId, centros: { some: { centroCustoId } } } } }] });
+
 /** where de Contas a Receber a partir da URL (busca, painel de filtros, chips de status e cartão). */
 export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()) {
   // Excluída (exclusão lógica) não aparece em lugar nenhum da lista/exportação; a conta PARCELADA
@@ -333,6 +343,7 @@ export function whereContasReceber(empresaId: string, sp: SP, agora = new Date()
   // categoria (e pelo centro) da maior linha, que é o que a conta guarda nos campos de sempre
   if (sp.categoria) and.push({ OR: [{ categoriaId: sp.categoria }, { rateios: { some: { categoriaId: sp.categoria } } }] });
   if (sp.centro) and.push({ OR: [{ centroCustoId: sp.centro }, { rateios: { some: { centros: { some: { centroCustoId: sp.centro } } } } }] });
+  if (sp.categoria && sp.centro) and.push(condMesmaLinhaDoRateio(sp.categoria, sp.centro));
   const forma = doEnum(sp.forma, ENUMS_DA_URL.formaPagamento);
   if (forma) where.formaPagamento = forma;
   // PR 6: a Conta (de recebimento), pelo cadastro: "contas=id1,id2,branco" ("branco" = sem conta; sem o parâmetro =
@@ -411,8 +422,9 @@ export type CardPeriodoReceber = (typeof CARDS_PERIODO_RECEBER)[number];
 
 /**
  * Condição de cada card (o período já limita o vencimento): Vencidos · Vencem hoje · A vencer
- * (previsões + a vencer, como o antigo "A receber") · Recebidos · Total (tudo menos as canceladas e
- * sem contar duas vezes a renegociação).
+ * (previsões + a vencer, como o antigo "A receber") · Recebidos · Total (tudo menos as canceladas e as
+ * renegociadas: no lugar delas entram as cobranças da renegociação; o que já tinha entrado antes de renegociar continua
+ * em Recebidos e no Total).
  * "A_RECEBER" (links antigos) = A vencer. Parcela é uma cobrança como outra: a vencida conta em
  * "Vencidos"; o lançamento parcelado fica de fora (CARD_SO_COBRANCAS).
  * Varredura 16/12 (itens 6 e 8): a regra de lib/financeiro-status › cardEmAbertoReceber, no banco. Cada conta em aberto
@@ -433,8 +445,8 @@ export function condCardPeriodoReceber(card: string, agora = new Date()) {
     case "EM_ABERTO": return { status: { in: [...STATUS_RECEBER_EM_ABERTO] } };
     case "RECEBIDO": return RECEBIDA_OU_PARCIAL;
     case "PERDA": return { status: "PERDA" };
-    // A renegociação não soma de novo: no total vale a cobrança original (RENEGOCIADO), não a nova
-    case "TOTAL": return { status: { not: "CANCELADO" }, ...NAO_E_RENEGOCIACAO };
+    // A renegociada sai e as cobranças novas entram (22/12, como no Conta Azul); dela fica só o que já tinha entrado
+    case "TOTAL": return { OR: [{ status: { notIn: ["CANCELADO", "RENEGOCIADO"] } }, { status: "RENEGOCIADO", valorRecebido: { gt: 0 } }] };
     default: return null;
   }
 }
@@ -449,9 +461,13 @@ const RECEBIDA_OU_PARCIAL = { OR: [{ status: "RECEBIDO" }, COM_PARTE_RECEBIDA] }
 export const valorCardRecebidos = (porStatus: readonly { status: string; _sum: { valor: unknown; valorRecebido: unknown } }[]) =>
   porStatus.reduce((c, g) => c + Math.round(Number((g.status === "RECEBIDO" ? g._sum.valor : g._sum.valorRecebido) ?? 0) * 100), 0) / 100;
 
+/** O valor do card "Total": as contas pelo valor; da renegociada, só o que já tinha entrado (o saldo foi para as novas) */
+export const valorCardTotal = (porStatus: readonly { status: string; _sum: { valor: unknown; valorRecebido: unknown } }[]) =>
+  porStatus.reduce((c, g) => c + Math.round(Number((g.status === "RENEGOCIADO" ? g._sum.valorRecebido : g._sum.valor) ?? 0) * 100), 0) / 100;
+
 /**
  * As cobranças que NÃO são renegociação (nem a conta nova à vista, nem parcela do lançamento dela). No
- * faturamento e no "Total do período" vale a cobrança original: o mesmo dinheiro não conta duas vezes,
+ * faturamento e na competência vale a cobrança original: o mesmo dinheiro não conta duas vezes,
  * e juros/multa da renegociação (receita financeira) não inflam o faturamento.
  */
 export const NAO_E_RENEGOCIACAO = {
@@ -465,10 +481,10 @@ export const CARD_SO_COBRANCAS = { status: { not: "PARCELADO" } } as const;
 /**
  * O que cada card soma: os abertos pelo SALDO (a baixa parcial conta pelo que falta: valor −
  * valorRecebido); "Perdas" pelo valor perdido (o saldo na hora da marcação); "Recebidos" pelo que
- * entrou (valorCardRecebidos); "Total" pelo valor das contas.
+ * entrou (valorCardRecebidos); "Total" pelo valor das contas (valorCardTotal).
  */
-export const CAMPO_CARD_RECEBER: Record<CardPeriodoReceber, "saldo" | "valorPerda" | "recebido" | "valor"> = {
-  VENCIDO: "saldo", VENCE_HOJE: "saldo", A_VENCER: "saldo", RECEBIDO: "recebido", PERDA: "valorPerda", TOTAL: "valor",
+export const CAMPO_CARD_RECEBER: Record<CardPeriodoReceber, "saldo" | "valorPerda" | "recebido" | "total"> = {
+  VENCIDO: "saldo", VENCE_HOJE: "saldo", A_VENCER: "saldo", RECEBIDO: "recebido", PERDA: "valorPerda", TOTAL: "total",
 };
 
 /** Condição do período sobre o VENCIMENTO (dia civil); todo o período = sem condição */
@@ -615,6 +631,7 @@ export function whereContasPagar(empresaId: string, sp: SP, extras: ExtrasPagar 
   const porRateio: any[] = [];
   if (sp.categoria) porRateio.push({ OR: [{ categoriaId: sp.categoria }, { rateios: { some: { categoriaId: sp.categoria } } }] });
   if (sp.centro) porRateio.push({ OR: [{ centroCustoId: sp.centro }, { rateios: { some: { centros: { some: { centroCustoId: sp.centro } } } } }] });
+  if (sp.categoria && sp.centro) porRateio.push(condMesmaLinhaDoRateio(sp.categoria, sp.centro));
   // P6: a Conta da barra ("contas=id1,id2,branco"; sem o parâmetro = todas): pela conta da despesa e, nas pagas, pela
   // conta do pagamento. "branco" = sem conta
   const contas = contasDoFiltro(sp.contas);

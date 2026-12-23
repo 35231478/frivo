@@ -90,24 +90,17 @@ describe.skipIf(!URL_PG)("Acabamento: ações da lista, forma de pagamento e doc
     const { default: P } = await import("@/app/(dashboard)/orcamentos/page");
     return renderToStaticMarkup(await P({ searchParams: Promise.resolve({}) }));
   };
-  /** O trecho de HTML das ações de um orçamento (na tabela do desktop) */
-  const acoesDe = (h: string, id: string) => {
-    const blocos = h.split(`data-acoes-linha="${id}"`);
-    expect(blocos.length, id).toBeGreaterThan(1);
-    return blocos.at(-1)!.split("</div>")[0];
-  };
-
-  it("cada linha tem baixar PDF, e-mail e WhatsApp; encerrado e vencido ficam desabilitados com o motivo", async () => {
+  it("como no Field, a linha tem só o Editar (PDF, e-mail e WhatsApp ficam no orçamento aberto)", async () => {
+    // Auditoria de padrão Field, lote 3 (docs/os-field/auditoria/lote3.md): o bloqueio do envio (encerrado e vencido)
+    // continua na rota de envio, testado abaixo com o mesmo motivo
     const h = await lista();
     for (const id of ["oRasc", "oEnv", "oApr", "oVenc"]) {
-      const a = acoesDe(h, id);
-      expect(a).toContain(`href="/orcamento/tok-${id}/imprimir"`);
-      expect(a).toContain("data-enviar-email-linha");
-      expect(a).toContain("data-enviar-whatsapp-linha");
+      expect(h).toContain(`href="/orcamentos/${id}"`);
+      expect(h).toContain(`data-editar-orcamento="${id}"`);
     }
-    for (const id of ["oRasc", "oEnv"]) expect(acoesDe(h, id), id).not.toContain('disabled=""');
-    expect(acoesDe(h, "oApr")).toMatch(/disabled=""[^>]*title="Orçamento já encerrado, não é possível reenviar"/);
-    expect(acoesDe(h, "oVenc")).toContain("title=\"A validade deste orçamento já venceu.");
+    expect(h).not.toContain("data-enviar-email-linha");
+    expect(h).not.toContain("data-enviar-whatsapp-linha");
+    expect(h).not.toContain("/imprimir\"");
     // Só os orçamentos da empresa da sessão
     expect(h).not.toContain("oOutra");
     expect(h).not.toContain("Da outra empresa");
@@ -120,11 +113,10 @@ describe.skipIf(!URL_PG)("Acabamento: ações da lista, forma de pagamento e doc
     expect((await prisma.orcamento.findUnique({ where: { id: "oRasc" } })).nome).toBe(NOME_LONGO);
   });
 
-  it("sem permissão de editar: só o PDF (a rota de envio também recusa)", async () => {
+  it("sem permissão de editar: nada de envio na lista (a rota de envio também recusa)", async () => {
     logar(montarPermissoes({ orcamentos: ["visualizar"] }));
     try {
       const h = await lista();
-      expect(h).toContain("data-baixar-pdf");
       expect(h).not.toContain("data-enviar-email-linha");
       expect(h).not.toContain("data-enviar-whatsapp-linha");
       expect((await chamar("orcamentos/[id]/enviar", "POST", { canal: "EMAIL" }, { id: "oEnv" })).status).toBe(403);

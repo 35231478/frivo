@@ -34,6 +34,7 @@ export function useNavegarRelatorio(base: string) {
   return (m: Record<string, string | null>) => {
     const q = new URLSearchParams(sp.toString());
     for (const [k, v] of Object.entries(m)) { if (v === null || v === "") q.delete(k); else q.set(k, v); }
+    q.delete("pagina"); // outro filtro: volta para a primeira página da lista
     const s = q.toString();
     router.push(`${base}${s ? `?${s}` : ""}`);
   };

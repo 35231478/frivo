@@ -97,7 +97,7 @@ export interface DetalheConta {
   boletoBanco?: string | null;
   valorPerda?: number | null; recorrenciaId?: string | null; recorrenciaProximas?: number; recorrente?: boolean;
   projetoId?: string | null; projetoMedicaoId?: string | null; projetoMedicaoNumero?: number | null; projetoRetencao?: boolean | null;
-  contexto?: { interAtivo: boolean; remetente: { empresa: string; pix: string | null } | null; contaPadraoId: string | null };
+  contexto?: { interAtivo: boolean; remetente: { empresa: string; pix: string | null; emailAtivo?: boolean } | null; contaPadraoId: string | null };
 }
 
 /** As ações da conta montadas pelo detalhe (a conta aberta fora da página da lista: link direto, aba Cobrança da OS) */

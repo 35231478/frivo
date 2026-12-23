@@ -64,8 +64,8 @@ const STATUS_ATIVOS = "ATIVOS";
 // Os dias de aviso da empresa aparecem no atalho "Vencendo" do resumo (resumo.diasAviso); aqui o texto é fixo
 const AJUDA = "O valor é o de cada cobrança; ativos são os contratos com situação Ativo ou Em renovação. Vencido é o ativo com a vigência já passada: continua ativo e não encerra sozinho.";
 
-export function ContratosListaClient({ contratos, total, pagina, porPagina, somaMensalFiltrada, resumo, opcoesClientes, hoje: hojeProp, veCobrancas = true }: {
-  contratos: ContratoView[]; total: number; pagina: number; porPagina: number; somaMensalFiltrada: number; resumo: Resumo; opcoesClientes: OpcaoBusca[];
+export function ContratosListaClient({ contratos, total, pagina, porPagina, somaMensalFiltrada, somaAnualFiltrada, resumo, opcoesClientes, hoje: hojeProp, veCobrancas = true }: {
+  contratos: ContratoView[]; total: number; pagina: number; porPagina: number; somaMensalFiltrada: number; somaAnualFiltrada: number; resumo: Resumo; opcoesClientes: OpcaoBusca[];
   /** Hoje (dia civil, "AAAA-MM-DD"), do servidor: o "Restam X meses" e o progresso saem dele */
   hoje?: string;
   /** Quem não vê o financeiro não recebe a cobrança do contrato: sem a coluna "Próximo vencimento" */
@@ -199,7 +199,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
               <span className="flex items-center gap-3 shrink-0" data-somas-filtradas>
                 <span>{total === 1 ? "1 filtrado" : `${total} filtrados`}</span>
                 <span className="tabular-nums" title="O que a lista mostra, equivalente por mês">{formatarMoeda(somaMensalFiltrada)}<span className="text-ink-muted">/mês</span></span>
-                <span className="tabular-nums" title="O que a lista mostra, equivalente por ano">{formatarMoeda(somaMensalFiltrada * 12)}<span className="text-ink-muted">/ano</span></span>
+                <span className="tabular-nums" title="O que a lista mostra, equivalente por ano">{formatarMoeda(somaAnualFiltrada)}<span className="text-ink-muted">/ano</span></span>
               </span>
             </span>
           }
