@@ -11,6 +11,7 @@ import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { SORT_ORDENS } from "@/lib/os/lista-server";
 import { protegerFormula } from "@/lib/exportacao/formula";
 import { registrarExportacao } from "@/lib/auditoria/trilha-server";
+import { SELECT_COMECOU } from "@/lib/os/comecou";
 
 function csvCampo(v: string | null | undefined): string {
   // Texto que começa com = + - @ sai com apóstrofo (contra fórmula; números não) — lib/exportacao/formula
@@ -40,7 +41,7 @@ export async function GET(req: NextRequest) {
     include: {
       cliente: { select: { nome: true, nomeFantasia: true } },
       responsavel: { select: { nome: true } },
-      atividades: { select: { tipoOs: { select: { nome: true } } } },
+      atividades: { select: { ...SELECT_COMECOU, tipoOs: { select: { nome: true } } } },
     },
     // a mesma ordem da lista, com o mesmo desempate
     orderBy: [SORT_ORDENS[sort](dir), { id: "asc" }],
