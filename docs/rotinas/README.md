@@ -42,6 +42,7 @@ Legenda: **ok** = já estava certo; **novo** = mudou neste PR; **aberto** = fica
 | Notas recebidas (07:07) | ok CRON_SECRET | ok (chave da nota) | novo trava | ok erro na empresa; novo aviso | aberto conta a pagar | novo inativa; ok busca ligada | ok |
 | Reconciliar NFS-e (07:17) | ok | ok | novo trava | novo um erro não para a rodada | novo efeitos retomados | ok módulo na emissão | ok |
 | Lembretes de orçamento (06:00) | ok | ok (chave por etapa) | novo trava | novo por empresa | ok | ok módulo | novo dia civil |
+| Assinatura do Frivo (07:43) | ok CRON_SECRET | ok (avisos marcados; conferência relê o Asaas) | novo trava | ok uma falha do Asaas não para as outras | ok | ok só empresa com assinatura | ok dia civil |
 | Relatórios agendados (06:51) | ok | ok (chave do dia) | novo trava | ok por agendamento; novo aviso | aberto envio parado | novo inativa | ok |
 | Faturar contratos (08:23) | ok | ok (execução com lease) | ok lease + novo trava | novo um passo não para os outros | ok | aberto inativa (emite pelo Inter: só nota); ok módulo | ok |
 | Municípios (08:29) | ok | ok | novo trava | ok | ok | não se aplica | ok |
