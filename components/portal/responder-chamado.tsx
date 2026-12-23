@@ -53,7 +53,7 @@ export function ResponderChamado({ osId }: { osId: string }) {
         onChange={(e) => { setTexto(e.target.value); setEnviado(false); setErro(null); }}
         rows={3}
         maxLength={TEXTO_MAX_COMENTARIO}
-        placeholder="Escreva a sua resposta para a equipe"
+        placeholder="Escreva a resposta para a equipe"
         data-resposta-texto
       />
       {arquivos.length > 0 && (

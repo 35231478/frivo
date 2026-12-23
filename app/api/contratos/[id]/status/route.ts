@@ -28,7 +28,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const motivo = typeof body?.motivo === "string" && body.motivo.trim() ? body.motivo.trim() : null;
 
   if (!novoStatus || !STATUS_VALIDOS.includes(novoStatus)) {
-    return NextResponse.json({ erro: "Status inválido." }, { status: 400 });
+    return NextResponse.json({ erro: "Situação inválida." }, { status: 400 });
   }
   if (acaoDoStatusContrato(novoStatus) === "excluir" && !pode(session.user!.permissoes, "contratos", "excluir", session.user!.role)) {
     return NextResponse.json({ erro: "Sem permissão para cancelar contratos (Contratos › Excluir)." }, { status: 403 });

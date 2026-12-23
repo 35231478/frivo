@@ -160,7 +160,7 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
 
   /* ───────── Ligar colunas (planilha de outro sistema) ───────── */
   const OUTRO: Planilha = [
-    ["Nome do Cliente", "CPF/CNPJ", "Logradouro", "Cidade", "UF", "Telefone principal"],
+    ["Denominação", "CPF/CNPJ", "Logradouro", "Cidade", "UF", "Telefone principal"],
     ["Hospital Vale Verde", fmt(CNPJ_NOVO1), "Rua das Acácias", "Belo Horizonte", "MG", "(31) 3222-1000"],
     ["Supermercado Bom Preço", fmt(CNPJ_NOVO2), "Av. Amazonas", "Contagem", "MG", "(31) 3333-2000"],
   ];
@@ -174,11 +174,11 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
     // o que o motor já ligou sozinho vem junto (CPF/CNPJ, Logradouro, Cidade, UF)
     expect(sem.json.ligar.ligadas).toMatchObject({ nome: null, cnpj_cpf: "CPF/CNPJ", endereco: "Logradouro", cidade: "Cidade", estado: "UF", telefone: null });
 
-    const lig = { nome: "Nome do Cliente", telefone: "Telefone principal" };
+    const lig = { nome: "Denominação", telefone: "Telefone principal" };
     const p = await previa("clientes", csv(OUTRO), lig);
     expect(p.status).toBe(200);
     expect(p.json.analise.resumo).toMatchObject({ criar: 2, erros: 0 });
-    expect(p.json.analise.colunas.ligadas).toMatchObject({ nome: "Nome do Cliente", telefone: "Telefone principal", cnpj_cpf: "CPF/CNPJ" });
+    expect(p.json.analise.colunas.ligadas).toMatchObject({ nome: "Denominação", telefone: "Telefone principal", cnpj_cpf: "CPF/CNPJ" });
     expect(p.json.analise.colunasIgnoradas).toEqual([]);
     expect(await prisma.cliente.count({ where: { empresaId: "e1" } })).toBe(2);
 
@@ -188,12 +188,12 @@ describe.skipIf(!URL_PG)("Implantação, leva 1 — clientes completos (PostgreS
   });
 
   it("'não importar' desliga uma coluna que o motor reconheceria; ligação inválida → 400 sem gravar", async () => {
-    const r = await confirmar("clientes", csv(OUTRO), { nome: "Nome do Cliente", cidade: null });
+    const r = await confirmar("clientes", csv(OUTRO), { nome: "Denominação", cidade: null });
     expect(r.json.criados).toBe(2);
     expect((await clientePorDoc(CNPJ_NOVO1)).cidade).toBeNull();
     expect((await clientePorDoc(CNPJ_NOVO1)).estado).toBe("MG");
 
-    for (const ruim of [{ empresa_id: "Nome do Cliente" }, { nome: 12 }, ["nome"], "{x", { nome: "a".repeat(201) }]) {
+    for (const ruim of [{ empresa_id: "Denominação" }, { nome: 12 }, ["nome"], "{x", { nome: "a".repeat(201) }]) {
       const x = await previa("clientes", csv(OUTRO), ruim);
       expect(x.status).toBe(400);
       expect(x.json.erro).toMatch(/Ligação de colunas inválida/);

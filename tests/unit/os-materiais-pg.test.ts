@@ -155,9 +155,9 @@ describe.skipIf(!URL_PG)("Materiais e peças na OS sem orçamento (PostgreSQL re
     expect((await itens(ids.os).editar(livre.json.id, { executado: true })).json).toMatchObject({ executado: true });
     expect((await itens(ids.os).editar(livre.json.id, { quantidade: 3 })).status).toBe(400); // executado não muda
     // Multiempresa
-    expect((await itens(ids.os).criar({ tipo: "SERVICO", servicoId: "sOutra", descricao: "x", quantidade: 1, valorUnitario: 1 })).json).toEqual({ erro: "Serviço do catálogo inválido(a)." });
-    expect((await itens(ids.os).criar({ tipo: "PRODUTO", produtoId: "outro", descricao: "x", quantidade: 1, valorUnitario: 1 })).json).toEqual({ erro: "Produto do catálogo inválido(a)." });
-    expect((await itens(ids.os).criar({ descricao: "x", quantidade: 1, valorUnitario: 1, materiais: [{ produtoId: "outro", descricao: "x", comportamento: "INCLUSO_NO_SERVICO", quantidade: 1, quantidadePadrao: 0, valorVendaUnit: 1, origem: "AVULSO" }] })).json).toEqual({ erro: "Produto do material inválido(a)." });
+    expect((await itens(ids.os).criar({ tipo: "SERVICO", servicoId: "sOutra", descricao: "x", quantidade: 1, valorUnitario: 1 })).json).toEqual({ erro: "Serviço do catálogo: opção inválida. Escolha de novo." });
+    expect((await itens(ids.os).criar({ tipo: "PRODUTO", produtoId: "outro", descricao: "x", quantidade: 1, valorUnitario: 1 })).json).toEqual({ erro: "Produto do catálogo: opção inválida. Escolha de novo." });
+    expect((await itens(ids.os).criar({ descricao: "x", quantidade: 1, valorUnitario: 1, materiais: [{ produtoId: "outro", descricao: "x", comportamento: "INCLUSO_NO_SERVICO", quantidade: 1, quantidadePadrao: 0, valorVendaUnit: 1, origem: "AVULSO" }] })).json).toEqual({ erro: "Produto do material: opção inválida. Escolha de novo." });
     expect((await itens(ids.os).criar({ descricao: "x", quantidade: 1, valorUnitario: 1, materiais: [{ produtoId: "tubo", descricao: "x", comportamento: "GRATIS", quantidade: 1, quantidadePadrao: 0, valorVendaUnit: 1, origem: "AVULSO" }] })).status).toBe(400);
     expect((await itens(ids.os).criar({ descricao: "x", quantidade: 1, valorUnitario: 1, empresaId: "e2" })).status).toBe(400);
     expect((await itens(ids.osOutra).criar({ descricao: "x", quantidade: 1, valorUnitario: 1 })).status).toBe(404);

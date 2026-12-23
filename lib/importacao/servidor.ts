@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { CADASTROS, type Requisito } from "@/lib/cadastros/registro";
 import { ErroRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
-import { chaveNome, type Analise, type ContextoImportacao, type LinhaAnalisada, type OpcaoRef } from "@/lib/importacao/motor";
+import { chaveNome, resumoDasLinhas, type Analise, type ContextoImportacao, type LinhaAnalisada, type OpcaoRef } from "@/lib/importacao/motor";
 import { APELIDOS_TIPO_EQUIPAMENTO, chaveCodigo, chaveParecido, chavePlaca, IMPORTACOES, PERMISSOES_IMPORTACAO, statusImportado, type EntidadeImportacao } from "@/lib/importacao/entidades";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
@@ -27,6 +27,7 @@ import { camposExigidos, faltandoNoCliente, SELECT_PREFERENCIAS_CLIENTE } from "
 import { ErroConta } from "@/lib/financeiro/parcelas-server";
 import { carregarContextoReceitas, gravarReceita } from "@/lib/importacao/receitas-server";
 import { carregarContextoDespesas, gravarDespesa } from "@/lib/importacao/despesas-server";
+import { BANCOS } from "@/lib/financeiro/bancos";
 
 export { PERMISSOES_IMPORTACAO };
 export { PERMISSOES_EXPORTACAO } from "@/lib/importacao/entidades";
@@ -44,8 +45,13 @@ export async function carregarContexto(
   const mapas: Record<string, Map<string, string>> = {};
   /** Clientes da empresa: documento (só dígitos) → id */
   const clientesPorDoc = async () => {
-    const cs = await prisma.cliente.findMany({ where: { empresaId }, select: { id: true, cpfCnpj: true } });
+    const [cs, fs] = await Promise.all([
+      prisma.cliente.findMany({ where: { empresaId }, select: { id: true, cpfCnpj: true } }),
+      prisma.fornecedor.findMany({ where: { empresaId, documento: { not: null } }, select: { nome: true, documento: true } }),
+    ]);
     mapas.clientes = new Map(cs.map((c) => [c.cpfCnpj.replace(/\D/g, ""), c.id]));
+    // Para a linha com o documento de quem é só fornecedor dizer isso (e não "cliente não encontrado")
+    mapas.fornecedoresPorDoc = new Map(fs.map((f) => [String(f.documento).replace(/\D/g, ""), f.nome]));
   };
   // id_sistema da planilha exportada: só os ids DESTA empresa casam
   const porId = (rs: { id: string }[]) => { for (const r of rs) existentes.set(`id:${r.id}`, r.id); };
@@ -63,10 +69,13 @@ export async function carregarContexto(
   };
   switch (entidade) {
     case "clientes": {
-      const [cs, tabelas] = await Promise.all([
+      const [cs, tabelas, fs] = await Promise.all([
         prisma.cliente.findMany({ where: { empresaId }, select: { id: true, cpfCnpj: true } }),
         prisma.tabelaPreco.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+        prisma.fornecedor.findMany({ where: { empresaId, documento: { not: null } }, select: { nome: true, documento: true } }),
       ]);
+      // Quem é só fornecedor não vira cliente pela planilha sem a coluna perfil dizer "Cliente e fornecedor"
+      mapas.fornecedoresPorDoc = new Map(fs.map((f) => [String(f.documento).replace(/\D/g, ""), f.nome]));
       porId(cs);
       // O cadastro guarda o documento formatado: a dedup compara só os dígitos
       for (const c of cs) existentes.set(`doc:${c.cpfCnpj.replace(/\D/g, "")}`, c.id);
@@ -149,7 +158,13 @@ export async function carregarContexto(
       break;
     }
     case "servicos": { const ss = await prisma.servico.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true } }); porId(ss); porCodigo(ss); porNome(ss); break; }
-    case "produtos": { const ps = await prisma.produto.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true } }); porId(ps); porCodigo(ps); porNome(ps); break; }
+    case "produtos": {
+      const ps = await prisma.produto.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true, codigoOrigem: true } });
+      porId(ps); porCodigo(ps); porNome(ps);
+      // O código do sistema anterior (codigo_origem): a 2ª importação da mesma planilha acha o produto por ele
+      for (const p of ps) if (p.codigoOrigem) { const k = `orig:${chaveNome(p.codigoOrigem)}`; if (!existentes.has(k)) existentes.set(k, p.id); }
+      break;
+    }
     case "estoque": {
       const [ps, movs] = await Promise.all([
         prisma.produto.findMany({ where: { empresaId }, select: { id: true, nome: true, codigo: true, saldo: true, controlaEstoque: true, ativo: true } }),
@@ -216,6 +231,30 @@ export async function carregarContexto(
     }
     case "receitas": {
       await carregarContextoReceitas(empresaId, existentes, refs, mapas);
+      break;
+    }
+    // Mudança de sistema: o plano de categorias, os centros de custo e as contas financeiras com o saldo inicial
+    case "categorias-financeiras": {
+      const cs = await prisma.categoriaFinanceira.findMany({ where: { empresaId }, select: { id: true, nome: true, tipo: true, grupo: true } });
+      mapas.gruposCategoria = new Map();
+      mapas.categoriasPorNome = new Map();
+      for (const c of cs) {
+        const k = chaveNome(c.nome);
+        if (c.grupo) { if (c.tipo) mapas.gruposCategoria.set(`${c.tipo}|${k}`, c.id); continue; }
+        // "A classificar" (sem tipo) casa dos dois lados, como no seletor
+        for (const t of c.tipo ? [c.tipo] : ["RECEITA", "DESPESA"]) if (!existentes.has(`cat:${t}|${k}`)) existentes.set(`cat:${t}|${k}`, c.id);
+        if (c.tipo && !mapas.categoriasPorNome.has(k)) mapas.categoriasPorNome.set(k, c.tipo);
+      }
+      break;
+    }
+    case "centros-custo": {
+      porNome(await prisma.centroCusto.findMany({ where: { empresaId }, select: { id: true, nome: true } }));
+      break;
+    }
+    case "contas-bancarias": {
+      porNome(await prisma.contaBancaria.findMany({ where: { empresaId }, select: { id: true, nome: true } }));
+      mapas.bancos = new Map(BANCOS.map((b) => [b.codigo, b.nome]));
+      mapas.bancosPorNome = new Map(BANCOS.map((b) => [chaveNome(b.nome), b.codigo]));
       break;
     }
     case "despesas": {
@@ -302,6 +341,11 @@ export async function carregarExportacao(entidade: EntidadeImportacao, empresaId
     case "receitas":
     // Despesas: idem (a lista de Contas a pagar tem o Exportar dela)
     case "despesas": return [];
+    case "categorias-financeiras": return prisma.categoriaFinanceira.findMany({
+      where: { ...onde(), grupo: false }, orderBy: pg ? porId : [{ tipo: "asc" }, { nome: "asc" }, { id: "asc" }], take, select: { id: true, nome: true, tipo: true, grupoPai: { select: { nome: true } } },
+    }) as unknown as Promise<Record<string, unknown>[]>;
+    case "centros-custo": return prisma.centroCusto.findMany({ where: onde(), orderBy: pg ? porId : [{ nome: "asc" }, { id: "asc" }], take });
+    case "contas-bancarias": return prisma.contaBancaria.findMany({ where: { ...onde(), NOT: { tipo: "CARTAO_CREDITO" } }, orderBy: pg ? porId : [{ nome: "asc" }, { id: "asc" }], take });
     case "veiculos": return prisma.veiculo.findMany({
       where: onde(), orderBy: pg ? porId : [{ placa: "asc" }, { id: "asc" }], take,
       select: { id: true, placa: true, modelo: true, marca: true, ano: true, anoModelo: true, tipo: true, combustivel: true, cor: true, chassi: true, renavam: true, quilometragemAtual: true, observacoes: true, ...(!o.semCpf && { responsavel: { select: { cpf: true } } }) },
@@ -317,6 +361,7 @@ type Delegate = {
 const MODELO: Record<EntidadeImportacao, string> = {
   clientes: "cliente", unidades: "unidade", contatos: "contatoCliente", equipamentos: "equipamento", fornecedores: "fornecedor", servicos: "servico", produtos: "produto",
   estoque: "produto", colaboradores: "tecnico", veiculos: "veiculo", contratos: "contrato", pmocs: "pmoc", receitas: "contaReceber", despesas: "contaPagar",
+  "categorias-financeiras": "categoriaFinanceira", "centros-custo": "centroCusto", "contas-bancarias": "contaBancaria",
 };
 const tabela = (e: EntidadeImportacao) => (prisma as unknown as Record<string, Delegate>)[MODELO[e]];
 const semIndefinidos = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
@@ -380,10 +425,7 @@ export async function conferirEmailsUnicos(entidade: EntidadeImportacao, analise
     if (e) Object.assign(l, { status: "erro" as const, erros: [e], dados: undefined, existenteId: undefined, chave: undefined, avisos: undefined });
   });
   const ls = analise.linhas;
-  analise.resumo = {
-    total: ls.length, criar: ls.filter((l) => l.status === "criar").length, atualizar: ls.filter((l) => l.status === "atualizar").length,
-    erros: ls.filter((l) => l.status === "erro").length, avisos: ls.filter((l) => l.status !== "erro" && l.avisos?.length).length,
-  };
+  analise.resumo = resumoDasLinhas(ls);
   return analise;
 }
 
@@ -404,14 +446,10 @@ export async function conferirObrigatoriosCliente(entidade: EntidadeImportacao, 
     Object.assign(l, { status: "erro" as const, erros: faltando.map((c) => `${c}: obrigatório nas preferências da empresa.`), dados: undefined, existenteId: undefined, chave: undefined, avisos: undefined });
     mudou = true;
   }
-  if (mudou) analise.resumo = resumoDe(analise.linhas);
+  if (mudou) analise.resumo = resumoDasLinhas(analise.linhas);
   return analise;
 }
 
-const resumoDe = (ls: LinhaAnalisada[]): Analise["resumo"] => ({
-  total: ls.length, criar: ls.filter((l) => l.status === "criar").length, atualizar: ls.filter((l) => l.status === "atualizar").length,
-  erros: ls.filter((l) => l.status === "erro").length, avisos: ls.filter((l) => l.status !== "erro" && l.avisos?.length).length,
-});
 
 /**
  * Colaboradores: os avisos de e-mail na prévia, como na ficha — o e-mail que já é de outro colaborador do cadastro e o
@@ -760,6 +798,7 @@ async function gravarLinha(entidade: EntidadeImportacao, l: LinhaAnalisada, empr
     if (r.paga) ef.despesasPagas++;
     return { r: "criado", id: r.id };
   }
+  if (entidade === "categorias-financeiras" || entidade === "centros-custo" || entidade === "contas-bancarias") return gravarFinanceiroDaImplantacao(entidade, l, dados, empresaId);
   if (entidade === "contratos" || entidade === "pmocs") {
     if (l.status !== "criar") throw new ErroLinha(`A planilha só cadastra ${entidade === "contratos" ? "contratos" : "planos PMOC"} novos.`);
     return entidade === "contratos" ? gravarContrato(dados, empresaId, usuarioId, ef) : gravarPmoc(dados, empresaId, usuarioId);
@@ -780,7 +819,52 @@ async function gravarLinha(entidade: EntidadeImportacao, l: LinhaAnalisada, empr
   return { r: "atualizado", id: l.existenteId };
 }
 
+/**
+ * Categorias, centros de custo e contas financeiras (mudança de sistema). A categoria que já existe só muda de grupo
+ * (quando a planilha traz um grupo do plano); o centro que já existe fica como está; a conta que já existe recebe banco,
+ * agência, conta e saldo inicial. Conta padrão: uma por empresa (marcar esta desmarca a outra, na mesma transação).
+ */
+async function gravarFinanceiroDaImplantacao(
+  entidade: "categorias-financeiras" | "centros-custo" | "contas-bancarias", l: LinhaAnalisada, dados: Record<string, unknown>, empresaId: string,
+): Promise<Feito> {
+  if (entidade === "categorias-financeiras") {
+    if (l.status === "criar") {
+      const c = await prisma.categoriaFinanceira.create({ data: { empresaId, nome: String(dados.nome), tipo: String(dados.tipo), grupo: false, grupoId: (dados.grupoId as string | undefined) ?? null }, select: { id: true } });
+      return { r: "criado", id: c.id };
+    }
+    await atualizar(tabela(entidade), { id: l.existenteId, empresaId, grupo: false }, dados.grupoId ? { grupoId: dados.grupoId } : {});
+    return { r: "atualizado", id: l.existenteId };
+  }
+  if (entidade === "centros-custo") {
+    if (l.status === "criar") {
+      const c = await prisma.centroCusto.create({ data: { empresaId, nome: String(dados.nome), ativo: true }, select: { id: true } });
+      return { r: "criado", id: c.id };
+    }
+    await atualizar(tabela(entidade), { id: l.existenteId, empresaId }, {});
+    return { r: "atualizado", id: l.existenteId };
+  }
+  const { nome, saldoInicialEm, ...resto } = dados;
+  const data: Record<string, unknown> = { ...resto, ...(typeof saldoInicialEm === "string" && { saldoInicialEm: new Date(`${saldoInicialEm}T00:00:00.000Z`) }) };
+  return prisma.$transaction(async (tx) => {
+    let id = l.existenteId;
+    if (l.status === "criar") id = (await tx.contaBancaria.create({ data: { ...data, nome: String(nome), empresaId, ativo: true } as Prisma.ContaBancariaUncheckedCreateInput, select: { id: true } })).id;
+    else if (Object.keys(data).length) {
+      const n = (await tx.contaBancaria.updateMany({ where: { id, empresaId }, data })).count;
+      if (n !== 1) throw new Error("O registro a atualizar não foi encontrado na sua empresa.");
+    }
+    if (data.padrao === true) await tx.contaBancaria.updateMany({ where: { empresaId, padrao: true, id: { not: id } }, data: { padrao: false } });
+    return { r: l.status === "criar" ? "criado" as const : "atualizado" as const, id };
+  });
+}
+
 export const TAMANHO_LOTE = 50;
+/**
+ * Quanto tempo a confirmação grava, contado desde a chegada do pedido (a rota tem 60 s; a leitura, a análise e o registro do lote estão dentro). A
+ * planilha grande (ex.: 3.000 contas do sistema anterior) não cabe numa ida: o que não deu tempo fica PENDENTE, o lote
+ * registra o que entrou (e pode ser desfeito) e enviar o mesmo arquivo de novo grava o resto — o que já entrou é
+ * reconhecido pela chave e não duplica.
+ */
+export const ORCAMENTO_GRAVACAO_MS = 35_000;
 
 export interface ResultadoImportacao {
   criados: number;
@@ -791,6 +875,10 @@ export interface ResultadoImportacao {
   avisos: (Pick<LinhaAnalisada, "linha" | "rotulo" | "valores"> & { avisos: string[] })[];
   /** Linhas com erro (da análise e da gravação), com os valores originais para a planilha de erros */
   erros: Pick<LinhaAnalisada, "linha" | "rotulo" | "erros" | "valores">[];
+  /** Linhas que ficaram de fora de propósito (o motivo em `erros`): não são erro e não vão para a planilha de erros */
+  fora: Pick<LinhaAnalisada, "linha" | "rotulo" | "erros">[];
+  /** Linhas válidas que não deu tempo de gravar nesta ida (ORCAMENTO_GRAVACAO_MS): enviar o mesmo arquivo de novo grava */
+  pendentes: number;
   /** O lote desta importação (Implantação › Importações), quando registrado */
   loteId?: string;
 }
@@ -800,6 +888,7 @@ export const ENTIDADE_DO_ITEM: Record<EntidadeImportacao, string> = {
   clientes: "clientes", unidades: "unidades", contatos: "contatos", equipamentos: "equipamentos", fornecedores: "fornecedores",
   servicos: "servicos", produtos: "produtos", estoque: "produtos", colaboradores: "colaboradores", veiculos: "veiculos",
   contratos: "contratos", pmocs: "pmocs", receitas: "receitas", despesas: "despesas",
+  "categorias-financeiras": "categorias-financeiras", "centros-custo": "centros-custo", "contas-bancarias": "contas-bancarias",
 };
 
 type ItemLote = { entidade: string; registroId: string; acao: "CRIADO" | "ATUALIZADO"; linha: number | null };
@@ -834,11 +923,14 @@ async function reservarCodigos(entidade: EntidadeImportacao, linhas: LinhaAnalis
 export async function gravarImportacao(
   entidade: EntidadeImportacao, analise: Analise, empresaId: string,
   /** arquivo: o nome do arquivo enviado — com ele, a importação vira um LOTE (leva 5) */
-  o: { usuarioId?: string | null; arquivo?: string } = {},
+  o: { usuarioId?: string | null; arquivo?: string; orcamentoMs?: number; /** Quando o pedido chegou (a leitura e a análise contam) */ inicio?: number } = {},
 ): Promise<ResultadoImportacao> {
-  const res: ResultadoImportacao = { criados: 0, atualizados: 0, observacoes: [], avisos: [], erros: analise.linhas.filter((l) => l.status === "erro") };
+  const inicio = o.inicio ?? Date.now();
+  const res: ResultadoImportacao = { criados: 0, atualizados: 0, observacoes: [], avisos: [], erros: analise.linhas.filter((l) => l.status === "erro"),
+    fora: analise.linhas.filter((l) => l.status === "fora").map(({ linha, rotulo, erros }) => ({ linha, rotulo, erros })), pendentes: 0 };
   const ef: Efeitos = { unidadesPrincipais: 0, principaisTrocados: 0, saldosIguais: 0, contratosSuspensos: 0, receitasRecebidas: 0, despesasPagas: 0 };
-  const gravar = analise.linhas.filter((l) => l.status !== "erro");
+  // Só o que entra: a linha com erro e a que fica de fora de propósito (status "fora") nunca são gravadas
+  const gravar = analise.linhas.filter((l) => l.status === "criar" || l.status === "atualizar");
   await reservarCodigos(entidade, gravar, empresaId);
   const itens: ItemLote[] = [];
   const tiposCriados: string[] = [];
@@ -847,7 +939,50 @@ export async function gravarImportacao(
   const cargosCriados = entidade === "colaboradores" ? await resolverCargos(gravar, empresaId, cargosCriadosIds) : [];
   for (const id of tiposCriados) itens.push({ entidade: "tiposEquipamento", registroId: id, acao: "CRIADO", linha: null });
   for (const id of cargosCriadosIds) itens.push({ entidade: "cargos", registroId: id, acao: "CRIADO", linha: null });
+
+  // O lote: quem, quando, o arquivo, as contagens e cada registro criado/atualizado (para "Desfazer lote"). Nasce
+  // antes de gravar e recebe os registros a cada bloco: se o pedido morrer no meio (limite de tempo, conexão), o que
+  // já entrou está no lote e pode ser desfeito. A data do lote acompanha o último bloco (o desfazer só conta como
+  // "movimento depois da importação" o que veio depois dela). Registrar o lote nunca derruba a importação.
+  let loteId: string | null = null;
+  let loteFalhou = false;
+  let ultimaFalhou = false;
+  if (o.arquivo !== undefined) {
+    try {
+      const usuarioId = o.usuarioId && (await prisma.usuario.count({ where: { id: o.usuarioId } })) ? o.usuarioId : null;
+      loteId = (await prisma.importacaoLote.create({
+        data: { empresaId, usuarioId, entidade, arquivo: o.arquivo.slice(0, 200) || "planilha", criados: 0, atualizados: 0, comErro: res.erros.length, avisos: 0 },
+        select: { id: true },
+      })).id;
+    } catch (e) {
+      console.error("[importacao] lote não registrado", e);
+      loteFalhou = true;
+    }
+  }
+  const registrarNoLote = async () => {
+    if (!loteId) return;
+    const novos = itens.splice(0);
+    try {
+      await prisma.$transaction([
+        ...(novos.length ? [prisma.importacaoLoteItem.createMany({ data: novos.map((x) => ({ ...x, empresaId, loteId: loteId! })) })] : []),
+        prisma.importacaoLote.update({
+          where: { id: loteId },
+          data: { criados: res.criados, atualizados: res.atualizados, comErro: res.erros.length, avisos: res.avisos.length, criadoEm: new Date() },
+        }),
+      ]);
+      ultimaFalhou = false;
+    } catch (e) {
+      // Os registros voltam para a fila: o próximo bloco (ou o fim) tenta de novo
+      console.error("[importacao] lote não atualizado", e);
+      itens.unshift(...novos);
+      ultimaFalhou = true;
+    }
+  };
+
   for (let i = 0; i < gravar.length; i += TAMANHO_LOTE) {
+    // Sem tempo para mais um bloco: o resto fica pendente (o lote abaixo registra o que entrou)
+    // (o 1º bloco sempre grava: cada ida anda)
+    if (i > 0 && Date.now() - inicio > (o.orcamentoMs ?? ORCAMENTO_GRAVACAO_MS)) { res.pendentes = gravar.length - i; break; }
     const lote = gravar.slice(i, i + TAMANHO_LOTE);
     // Unidades e contatos: uma linha por vez (o "principal" de um cliente não pode correr em paralelo); contratos
     // também (o número automático e o número digitado não podem disputar o mesmo valor); receitas também (cada uma
@@ -874,6 +1009,7 @@ export async function gravarImportacao(
         : "Não foi possível gravar esta linha.";
       res.erros.push({ ...lote[k], erros: [motivo] });
     });
+    await registrarNoLote();
   }
   res.erros.sort((a, b) => a.linha - b.linha);
   res.avisos.sort((a, b) => a.linha - b.linha);
@@ -891,24 +1027,11 @@ export async function gravarImportacao(
     res.observacoes.push(`${ef.saldosIguais} ${ef.saldosIguais === 1 ? "produto já estava" : "produtos já estavam"} com esse saldo: nada foi lançado.`);
   if (ef.principaisTrocados)
     res.observacoes.push(`${ef.principaisTrocados} ${entidade === "contatos" ? (ef.principaisTrocados === 1 ? "contato deixou" : "contatos deixaram") : (ef.principaisTrocados === 1 ? "unidade deixou" : "unidades deixaram")} de ser ${entidade === "contatos" ? "o principal" : "a principal"}: a planilha marcou outro.`);
-  // O lote: quem, quando, o arquivo, as contagens e cada registro criado/atualizado (para "Desfazer lote")
-  // Os dados já estão gravados: registrar o lote nunca derruba a importação (falhou = aviso no resultado)
-  if (o.arquivo !== undefined) {
-    try {
-      const usuarioId = o.usuarioId && (await prisma.usuario.count({ where: { id: o.usuarioId } })) ? o.usuarioId : null;
-      const lote = await prisma.importacaoLote.create({
-        data: {
-          empresaId, usuarioId, entidade, arquivo: o.arquivo.slice(0, 200) || "planilha",
-          criados: res.criados, atualizados: res.atualizados, comErro: res.erros.length, avisos: res.avisos.length,
-          itens: { createMany: { data: itens.map((x) => ({ ...x, empresaId })) } },
-        },
-        select: { id: true },
-      });
-      res.loteId = lote.id;
-    } catch (e) {
-      console.error("[importacao] lote não registrado", e);
-      res.observacoes.push("Os dados foram gravados, mas o lote desta importação não foi registrado: ela não aparece em Implantação › Importações e não pode ser desfeita por lá.");
-    }
-  }
+  // As contagens finais (os erros da gravação já estão em res.erros)
+  await registrarNoLote();
+  if (ultimaFalhou) loteFalhou = true;
+  if (loteId && !loteFalhou) res.loteId = loteId;
+  if (loteFalhou)
+    res.observacoes.push("Os dados foram gravados, mas o lote desta importação não foi registrado: ela não aparece em Implantação › Importações e não pode ser desfeita por lá.");
   return res;
 }
