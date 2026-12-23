@@ -44,29 +44,29 @@ Gera um arquivo por quantidade de itens e acha a quebra ruim que só aparece num
 | Medição | Navegador | 1 | Pronto |
 | Fatura | Navegador | 1 | Pronto |
 | Pedido de compra | Navegador | 1 | Pronto |
-| Recibo de conta a receber | Navegador | 2 | A fazer |
-| Recibo de conta a pagar | Navegador | 2 | A fazer |
-| Proposta de licitação | Navegador | 2 | A fazer |
-| Extrato, fluxo de caixa e competência | Navegador | 2 | A fazer |
-| Contas a pagar e a receber (impressão da lista) | Navegador | 2 | A fazer |
-| Contrato, laudo e outros modelos de documento | Servidor | 3 | A fazer |
-| Carta de reajuste | Servidor | 3 | A fazer |
-| Relatório mensal do contrato | Servidor | 3 | A fazer |
-| Relação de contas e relatórios em tabela | Servidor | 3 | A fazer |
-| Cumprimento de prazos | Servidor | 3 | A fazer |
-| Obra: termo de entrega | Servidor | 4 | A fazer |
-| Obra: aditivo | Servidor | 4 | A fazer |
-| Obra: boletim de medição | Servidor | 4 | A fazer |
-| Obra: relatório | Servidor | 4 | A fazer |
-| Obra: diário | Servidor | 4 | A fazer |
-| PMOC | Servidor | 5 | A fazer |
-| Relatório mensal do PMOC | Servidor | 5 | A fazer |
-| Ficha de admissão | Servidor | 5 | A fazer |
-| Ficha do cliente | Navegador | 5 | A fazer |
-| Etiquetas de equipamento e de produto | Navegador | 5 | A fazer |
-| Relatório da OS | Navegador e servidor | 6 | Depois do #1352 e do #1462 |
-| Relatório da atividade | Navegador e servidor | 6 | Depois do #1352 e do #1462 |
-| Relatórios anexos à medição | Navegador | 6 | Depois do #1352 e do #1462 |
+| Recibo de conta a receber | Navegador | 2 | Pronto |
+| Recibo de conta a pagar | Navegador | 2 | Pronto |
+| Proposta de licitação | Navegador | 2 | Pronto |
+| Extrato, fluxo de caixa e competência | Navegador | 3 | A fazer |
+| Contas a pagar e a receber (impressão da lista) | Navegador | 3 | A fazer |
+| Contrato, laudo e outros modelos de documento | Servidor | 4 | A fazer |
+| Carta de reajuste | Servidor | 4 | A fazer |
+| Relatório mensal do contrato | Servidor | 4 | A fazer |
+| Relação de contas e relatórios em tabela | Servidor | 4 | A fazer |
+| Cumprimento de prazos | Servidor | 4 | A fazer |
+| Obra: termo de entrega | Servidor | 5 | A fazer |
+| Obra: aditivo | Servidor | 5 | A fazer |
+| Obra: boletim de medição | Servidor | 5 | A fazer |
+| Obra: relatório | Servidor | 5 | A fazer |
+| Obra: diário | Servidor | 5 | A fazer |
+| PMOC | Servidor | 6 | A fazer |
+| Relatório mensal do PMOC | Servidor | 6 | A fazer |
+| Ficha de admissão | Servidor | 6 | A fazer |
+| Ficha do cliente | Navegador | 6 | A fazer |
+| Etiquetas de equipamento e de produto | Navegador | 6 | A fazer |
+| Relatório da OS | Navegador e servidor | 7 | Depois do #1352 e do #1462 |
+| Relatório da atividade | Navegador e servidor | 7 | Depois do #1352 e do #1462 |
+| Relatórios anexos à medição | Navegador | 7 | Depois do #1352 e do #1462 |
 | Boleto | Servidor | Fora | Formato do banco |
 | DANFE | Servidor | Fora | Formato da Receita |
 
@@ -85,7 +85,18 @@ Gera um arquivo por quantidade de itens e acha a quebra ruim que só aparece num
 | Pedido de compra | "Referente a:" partido e colunas em duas linhas | Uma linha |
 | CEP e CNPJ do rodapé | Partiam no fim da linha | Inteiros |
 
-Imagens das páginas em `docs/varredura/pdfs/lote1`, com o nome do documento, o grupo de casos (`itens`, `longo`, `logo`) e `antes` ou `depois`.
+Imagens das páginas em `docs/varredura/pdfs`, uma pasta por lote, com o nome do documento, o grupo de casos (`itens`, `longo`, `logo`) e `antes` ou `depois`.
+
+## Lote 2
+
+| Defeito | Antes | Depois |
+|---|---|---|
+| Última folha só com a assinatura, no recibo (1 a 75 recebimentos) | 21 de 75 | 0 |
+| Última folha só com a assinatura, na proposta de licitação (1 a 75 itens) | 14 de 75 | 0 |
+| Última folha só com uma linha | Recibo 6 de 75, licitação 5 de 75 | 0 |
+| Colunas da licitação | "Un.", "Qtd.", "Preço unitário", "Total" | Unidade, Quantidade, Valor unitário (R$), Valor total (R$) |
+| Documento de quem assina o recibo de pagamento | "CPF/CNPJ" | CPF ou CNPJ |
+| BDI | Dez linhas numa coluna estreita | Duas colunas |
 
 ## Espera decisão do Edione
 

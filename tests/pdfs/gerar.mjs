@@ -67,8 +67,8 @@ const folhas = (pdf) => execFileSync("pdftotext", ["-bbox-layout", pdf, "-"], { 
   return { w, h, linhas };
 });
 /** Os títulos de seção e o cabeçalho das tabelas: nunca a última coisa da folha */
-const TITULO = /^(Serviços|Produtos|Despesas|Itens|Itens para cotação|Condições.*|Não incluso|Dados para pagamento|Observaç.*|Serviços incluídos|Equipamentos cobertos.*|Termo de referência|Prazo de atendimento|Aprovação|Cliente|Contratante|Fornecedor|CAPÍTULO \d+|# Descrição.*|Descrição.*)$/;
-const TOTAL = /^(Subtotal |Total geral|Valor bruto|Valor líquido|Valor a pagar|Total$)/, LINHA = /^\d+$|^\d+ \S|^(# )?descrição/i;
+const TITULO = /^(Serviços|Produtos|Despesas|Itens|Itens para cotação|Condições.*|Não incluso|Dados para pagamento|Observaç.*|Serviços incluídos|Equipamentos cobertos.*|Termo de referência|Prazo de atendimento|Aprovação|Cliente|Contratante|Fornecedor|CAPÍTULO \d+|Composição do BDI|Recebimentos|Objeto|Órgão|# Descrição.*|Descrição.*)$/;
+const TOTAL = /^(Subtotal |Total geral|Valor bruto|Valor líquido|Valor a pagar|Valor global|Total recebido|Total$)/, LINHA = /^\d+$|^\d+ \S|^(# |Item )?descrição|^Lote \d+ · |^\d{2}\/\d{2}\/\d{4}$/i;
 let achados = 0;
 for (const f of daVez(".pdf")) {
   const pgs = folhas(path.join(SAIDA, f)), avisos = [];
@@ -80,6 +80,7 @@ for (const f of daVez(".pdf")) {
     else if (i < pgs.length - 1 && fim < p.h * 0.6) avisos.push(`folha ${i + 1} para em ${Math.round((fim / p.h) * 100)}%`);
     const ordem = [...corpo].sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0), ultima = ordem.at(-1);
     if (ultima && i < pgs.length - 1) { const mesma = ordem.filter((l) => Math.abs(l.y0 - ultima.y0) < 3); if (TITULO.test(mesma[0].texto)) avisos.push(`folha ${i + 1} termina no título "${mesma[0].texto}"`); }
+    if (i > 0 && i === pgs.length - 1 && /^[^\d]+\/[A-Z]{2}, \d+ de |^Para clareza/.test(ordem[0]?.texto ?? "")) avisos.push(`folha ${i + 1} só com a assinatura`);
     const total = ordem.findIndex((l) => TOTAL.test(l.texto));
     if (i > 0 && total >= 0 && !ordem.slice(0, total).some((l) => LINHA.test(l.texto) && l.x0 < 90)) avisos.push(`folha ${i + 1} com o total separado da última linha`);
     if (!p.linhas.some((l) => new RegExp(`Página ${i + 1} de ${pgs.length}`).test(l.texto))) avisos.push(`folha ${i + 1} sem "Página ${i + 1} de ${pgs.length}"`);
