@@ -50,8 +50,7 @@ describe("Relatório de manutenções: de onde veio", () => {
   it("vindo do Contratos (sem a origem), a seta volta para os contratos e o mês não leva a origem", async () => {
     await montar();
     expect($("[data-voltar-manutencoes]")!.getAttribute("href")).toBe("/contratos");
-    const botoes = [...($("select")!.closest("div")!.querySelectorAll(":scope > button"))];
-    await clicar(botoes[0]);
+    await clicar($('[aria-label="Mês anterior"]')!);
     expect(nav.push).toHaveBeenLastCalledWith("/contratos/relatorio?mes=2&ano=2026");
   });
 });

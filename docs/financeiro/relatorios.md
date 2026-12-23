@@ -20,14 +20,16 @@ Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relató
   `components/financeiro/relatorios-view.tsx` e o catálogo em `lib/financeiro/relatorios.ts`.
 - **Abas:** Favoritos, Padrão e Personalizados, nesta ordem, e a página abre em Padrão, como no CA (a Antigos do CA
   não existe aqui: o Frivo não tem relatórios antigos).
-- **Grupos:** os do CA, na ordem dele, só com o que o Frivo tem: DRE, Fluxo de caixa, Visão de caixa, Análise
-  financeira, Vendas e Estoque. Depois, o Serviços, com os do operacional, que o CA não tem. Abrem fechados; o número
-  ao lado do nome é quantos relatórios há no grupo.
+- **Grupos:** os do CA, na ordem dele: DRE, Fluxo de caixa, Visão de caixa, Análise financeira, Vendas, Compras e
+  Estoque. Depois, o Pessoal e o Serviços, que o CA não tem. Abrem fechados e sem contador. DRE e Visão de caixa têm o
+  selo Configurável e a engrenagem, que abre o Configurar DRE (só para quem pode configurar).
 - **Quem vê o quê:** cada relatório só aparece para quem pode abrir a tela dele (a mesma permissão da tela) e com o
   módulo dele ligado na empresa. Grupo sem relatório some. Quem não vê nenhum vai para "sem permissão".
 - **A estrela:** guarda o favorito para a pessoa (no navegador e no servidor, pela rota das preferências, chave
-  `filtros:relatorios`). Nenhuma tabela nova, nenhum SQL.
-- **Personalizados:** um só jeito de criar, o do CA: "Salvar filtros", ao lado do título do relatório aberto,
+  `filtros:relatorios`). Nenhuma tabela nova, nenhum SQL. Vale também no personalizado, e a aba Favoritos mostra os
+  marcados dentro dos grupos.
+- **Personalizados:** dois jeitos de criar. "Novo relatório personalizado" escolhe os campos (ver "O relatório
+  personalizado com campos próprios" abaixo). "Salvar filtros", ao lado do título do relatório aberto,
   guarda a tela com os filtros de agora (o endereço, sem a página da lista nem o formato do Exportar) com um nome e
   a escolha "Abrir sempre no período atual" (marcada, o período sai do endereço). A aba Personalizados lista os da
   empresa, com o relatório de base, o período e quem criou; abrir leva ao relatório com os filtros; Editar troca o
@@ -35,8 +37,7 @@ Item 15 da `docs/financeiro/paridade-passagem.md` (e os itens 4 e 10: o "Relató
   administrador. Salvar com um nome que já existe pergunta e troca os filtros dele (só para quem pode mudá-lo).
   Fica na tabela `relatorios_personalizados` (SQL `prisma/sql/2027-06-30_relatorios_personalizados.sql`, do #1326).
   A permissão é a do relatório de base: o servidor acha o relatório pelo endereço no catálogo de quem salva, a aba só
-  mostra os de relatório que a pessoa abre, e a tela confere de novo. O CA abre um construtor para montar colunas;
-  aqui o personalizado é o relatório pronto com os filtros, sem escolher colunas.
+  mostra os de relatório que a pessoa abre, e a tela confere de novo.
 - **Menu lateral:** "Relatórios" depois de Histórico, para quem entra no financeiro.
 - **Relatórios ▾ › Relatórios financeiros:** no Extrato, na Competência, no Contas a receber e no Contas a pagar
   (também no menu "Mais opções" do celular, nas duas listas).
@@ -142,7 +143,12 @@ Um relatório só para as duas listas (antes eram dois PDFs), em `lib/financeiro
 | Inadimplentes › ← | Volta à página Relatórios | ✅ |
 | Contas a receber › Relatórios ▾ › Análise de inadimplentes | Abre a análise (o primeiro item, como no CA; também no "Mais opções" do celular) | ✅ |
 | Relação de contas a receber/pagar | Abre a tabela dinâmica do mês de hoje, pelo vencimento, das duas listas | ✅ |
-| Relação de lançamentos no caixa | Abre a impressão do extrato do mês numa aba nova, com a janela de imprimir | ✅ |
+| Relação de lançamentos no caixa | Abre a relação na tela, com período, filtros e Exportar | ✅ |
+| Novo relatório personalizado | Abre os tipos de relatório em tela cheia; Continuar abre a edição dos campos | ✅ |
+| Montar com a IA | Com o Frivo IA ligado, monta os campos a partir da descrição e abre a edição | ✅ |
+| Editar (no relatório aberto) | Abre a escolha de linhas, colunas, gráfico e total | ✅ |
+| Salvar, Excluir e Fechar edição | Gravam o personalizado, tiram da lista ou voltam ao relatório | ✅ |
+| Engrenagem do grupo DRE e do Visão de caixa | Abre o Configurar DRE | ✅ |
 | Faturamento de contratos | Abre o faturamento do mês de hoje | ✅ |
 | Posição de estoque | Abre Estoque (saldos) | ✅ |
 | Manutenções de contratos | Abre o relatório de manutenções do mês de hoje; a seta ‹ volta para a página Relatórios, e trocar o mês guarda isso (aberto pelo Contratos, a seta volta para os contratos, como antes) | ✅ |
@@ -268,13 +274,29 @@ histórico do print da lista é de demonstração.
   compra só para quem já o vê no Estoque ou no orçamento.
 - **O agendamento gravado como `baixas`** segue enviando recebimentos e pagamentos no mesmo arquivo.
 
+## O relatório personalizado com campos próprios (lote 4 das diferenças com o Conta Azul, 23/12)
+
+- **Tipos** (`lib/relatorios/tipos-personalizado.ts`): vendas, itens vendidos, contas a pagar e a receber, movimentação
+  do caixa, compras e itens comprados (modelos `livre-*`, que não aparecem na lista da página). A DRE e a Visão de caixa
+  abrem o relatório delas, com Configurar DRE e Salvar filtros.
+- **Edição** (`components/relatorios/editor-relatorio.tsx`): linhas em até três níveis, colunas arrastáveis, uma coluna
+  por mês (ou outro campo), gráfico, linha de total e abrir cada registro. Cada mudança vai para o endereço, e a tabela
+  muda na hora. Salvar grava o endereço em `relatorios_personalizados`: nenhum SQL.
+- **Editar um relatório pronto** (`lib/relatorios/editar.ts`): os do montador e os que têm uma fonte igual (vendas, itens,
+  compras, posição, relação e baixas) abrem com os campos parecidos e o mesmo período. O relatório pronto não muda.
+- **A IA** (`lib/ia/sugestao-relatorio.ts`): recebe a descrição e a lista de campos, nunca os números. A resposta só
+  entra com campo que existe e que a pessoa pode ver. Pede o módulo Frivo IA e conta no limite por hora.
+- **Agendador e Exportar:** o personalizado sai com os mesmos campos, em PDF, Excel e CSV.
+- **Exportar em menu nas telas de trabalho** (`lib/relatorios/operacionais-server.ts`): Faturamento de contratos,
+  Posição de estoque, Custo de pessoal, Manutenções de contratos e Cumprimento de prazos.
+
 ## O que o Conta Azul tem e o Frivo não (para o Edione decidir)
 
 Nada disto aparece na página. Para cada um, o que seria preciso:
 
 | No Conta Azul | Por que não está | O que seria preciso |
 |---|---|---|
-| O construtor do "Novo relatório personalizado" e o "Sentiu falta de algum relatório?" de cada grupo | O personalizado do Frivo é o relatório pronto com os filtros salvos (Salvar filtros), sem escolher colunas | Um construtor de relatórios (colunas, filtros, agrupamento) |
+| "Sentiu falta de algum relatório?" no fim de cada grupo | O botão Novo relatório personalizado já fica no topo da página | Nada (escolha de tela) |
 | ~~Agendador de relatórios~~ | Feito: ver "Agendador de relatórios" abaixo | (já entrou) |
 | Aba Antigos | Não há relatórios antigos no Frivo | Nada (não se aplica) |
 | DRE Gerencial (a DRE com outro desenho de linhas) | A DRE do Frivo é uma só, com a estrutura do plano padrão | Decidir se faz falta |

@@ -23,8 +23,9 @@ describe("trilha dos Relatórios do Financeiro", () => {
     for (const seg of relatorios) {
       const ultimo = gerarBreadcrumb(`/financeiro/relatorios/${seg}`).at(-1)!;
       const cru = seg.charAt(0).toUpperCase() + seg.slice(1);
-      // "Inadimplentes" é o nome da tela e "Consulta" é a dos relatórios prontos: iguais ao segmento, sem acento a perder
-      if (seg !== "inadimplentes" && seg !== "consulta") expect(ultimo.label, seg).not.toBe(cru);
+      // "Inadimplentes" é o nome da tela e "Consulta" é a dos relatórios prontos: iguais ao segmento, sem acento a perder;
+      // "Novo" é a criação do personalizado, como nos outros cadastros
+      if (seg !== "inadimplentes" && seg !== "consulta" && seg !== "novo") expect(ultimo.label, seg).not.toBe(cru);
       expect(ultimo.label, seg).not.toMatch(/-/);
     }
   });

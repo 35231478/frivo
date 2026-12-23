@@ -13,7 +13,7 @@ import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { Dica } from "@/components/ui/dica";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { toast } from "@/components/ui/avisos";
-import { ROTULO_ETAPA, ROTULO_SITUACAO } from "@/lib/faturamento/rotina-contratos";
+import { retentavel, ROTULO_ETAPA, ROTULO_SITUACAO } from "@/lib/faturamento/rotina-contratos";
 import type { ContratoManualDoMes, LinhaFaturamentoContrato, ResumoFaturamentoContratos } from "@/lib/faturamento/painel-contratos-server";
 import { chaveCompetencia } from "@/lib/faturamento/faturar-mes";
 import { numeroFatura } from "@/lib/faturamento/fatura";
@@ -53,7 +53,6 @@ function Boletos({ e }: { e: Exec }) {
     </span>
   );
 }
-const retentavel = (s: string) => ["FALHA", "PENDENCIA"].includes(s);
 
 /** As colunas da planilha (TabelaPro: largura, mostrar/esconder e ordem por usuário) */
 const COLUNAS: ColunaPro[] = [

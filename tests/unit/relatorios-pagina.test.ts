@@ -17,7 +17,7 @@ describe("O catálogo", () => {
   const cat = catalogoRelatorios(2026);
 
   it("os grupos na ordem do Conta Azul, só os que o Frivo tem (a DRE pela competência, no ano de hoje), e o Serviços do operacional no fim", () => {
-    expect(cat.map((g) => g.nome)).toEqual(["DRE", "Fluxo de caixa", "Visão de caixa", "Análise financeira", "Vendas", "Pessoal", "Compras", "Estoque", "Serviços"]);
+    expect(cat.map((g) => g.nome)).toEqual(["DRE", "Fluxo de caixa", "Visão de caixa", "Análise financeira", "Vendas", "Compras", "Estoque", "Pessoal", "Serviços"]);
     expect(cat[0].relatorios.map((r) => [r.id, r.href, r.modo])).toEqual([
       ["dre", "/financeiro/relatorios/dre?ano=2026", "pagina"],
       // 21/12, item 1: a DRE por centro de custo (o resultado por obra), no mesmo grupo
@@ -176,6 +176,7 @@ describe("Onde a página aparece", () => {
     const src = ler("components/financeiro/relatorios-view.tsx");
     expect(src).toMatch(/useFiltrosFavoritos\(TELA_FAVORITOS\)/);
     expect(src).toMatch(/aria-expanded=\{aberto\}/);
-    expect(src).toMatch(/data-favoritar-relatorio=\{r\.id\}/);
+    expect(src).toMatch(/<EstrelaDaLista id=\{r\.id\}/);
+    expect(ler("components/financeiro/estrela-da-lista.tsx")).toMatch(/data-favoritar-relatorio=\{id\}/);
   });
 });

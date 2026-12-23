@@ -176,6 +176,27 @@ describe.skipIf(!URL_PG)("relatório personalizado pelas rotas (PostgreSQL real)
     expect(await listar()).toEqual([]);
   });
 
+  it("o relatório montado: abre com o nome e quem pode alterar, só na empresa dele; salva de novo e é agendável", async () => {
+    const { personalizadoAberto } = await import("@/lib/financeiro/relatorios-personalizados-server");
+    const { personalizadosAgendaveis } = await import("@/lib/relatorios/agendador-server");
+    const montado = "/financeiro/relatorios/consulta?modelo=livre-lancamentos";
+    logar("uA", SO_RECEBER);
+    const r = await criar({ nome: "A receber por cliente", url: `${montado}&linhas=pessoa&colunas=aberto`, periodoAtual: true });
+    expect(r.status).toBe(201);
+    const [l] = await listar();
+    expect([l.relatorioId, l.href, l.resumo]).toEqual(["livre-lancamentos", `${montado}&linhas=pessoa&colunas=aberto&personalizado=${r.corpo.id}`, "Período: o atual · campos próprios"]);
+    const abrir = (id: string, empresaId = "e1", base = "livre-lancamentos", role = "OPERADOR") => personalizadoAberto({ id, empresaId, role }, r.corpo.id, base);
+    expect(await abrir("uA")).toEqual({ id: r.corpo.id, nome: "A receber por cliente", periodoAtual: true, podeAlterar: true });
+    expect((await abrir("uB"))!.podeAlterar).toBe(false);
+    expect(await abrir("uX", "e2")).toBeNull();
+    expect(await abrir("uA", "e1", "livre-vendas")).toBeNull();
+    expect((await alterar(r.corpo.id, { url: `${montado}&linhas=categoria`, periodoAtual: true })).status).toBe(200);
+    const quem = (permissoes: Permissoes) => ({ id: "uA", permissoes, role: "OPERADOR" });
+    expect((await personalizadosAgendaveis("e1", quem(SO_RECEBER), () => true)).map((x) => x.nome)).toEqual(["A receber por cliente"]);
+    expect(await personalizadosAgendaveis("e1", quem(montarPermissoes({ estoque: ["visualizar"] })), () => true)).toEqual([]);
+    expect((await excluir(r.corpo.id)).status).toBe(200);
+  });
+
   it("sem sessão: 401", async () => {
     sessao.atual = null;
     expect((await lista.GET()).status).toBe(401);
