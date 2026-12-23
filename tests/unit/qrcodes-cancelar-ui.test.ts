@@ -202,8 +202,8 @@ describe("QR Codes — ações em massa na tela", () => {
     expect($$("tr[data-qr]").map((l) => l.getAttribute("data-qr"))).toEqual(["q1", "q2", "q3", "q5"]);
     expect(txt($("[data-cabecalho-lista] [data-total-lista]"))).toBe("4");
     expect(txt($('tr[data-qr="q3"] [data-motivo-qr]'))).toBe("Etiqueta riscada · Ana Gestora em 20/11/2026");
-    await clicar($("[data-abrir-filtros]"));
-    await escolher($("[data-filtro-status]"), "cancelado");
+    act(() => root.unmount()); caixa.remove(); nav.sp = new URLSearchParams("status=cancelado");
+    await abrir(GERENCIA);
     expect($$("tr[data-qr]").map((l) => l.getAttribute("data-qr"))).toEqual(["q4"]);
     expect(txt($("[data-contagem-qr]"))).toBe("1 de 1");
     const q4 = $('tr[data-qr="q4"]')!;

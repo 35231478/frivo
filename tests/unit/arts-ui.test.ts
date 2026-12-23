@@ -139,6 +139,7 @@ describe("tela de ARTs", () => {
     expect(txt($("[data-cabecalho-lista] [data-total-lista]"))).toBe("2");
     await clicar($("[data-abrir-filtros]"));
     await clicar($("[data-cartao-filtro='encerradas'] input[type=checkbox]"));
+    await clicar($("[data-aplicar-filtros]"));
     expect(nav.replace).toHaveBeenLastCalledWith("/arts?encerradas=1", { scroll: false });
     act(() => root?.unmount()); caixa?.remove(); root = null; chamadas.length = 0;
 

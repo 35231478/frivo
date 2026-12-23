@@ -17,6 +17,7 @@ import { BarraAcoesMassa, type PedidoAcaoMassa } from "@/components/acoes-massa/
 import { Printer, Link2, Unlink, Ban, RotateCcw } from "lucide-react";
 import { BotaoNovo, CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { useLeituraUrl, type MontarFiltros } from "@/components/listagem/painel-filtros";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { PLANILHA } from "@/lib/planilha";
@@ -188,12 +189,12 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
   );
   const caixa = (x: QrItem) => <CheckboxLinha id={x.id} rotulo={x.codigo} />;
 
-  // Vínculo e Status no painel Filtros, com etiquetas (os mesmos parâmetros da URL de antes)
-  const filtros: FiltroDef[] = [
+  // Vínculo e Status no painel Mais filtros, com etiquetas (os mesmos parâmetros da URL de antes)
+  const montarFiltros: MontarFiltros = ({ get, navegar }) => [
     {
-      id: "vinculo", label: "Vínculo", params: ["vinculo"], etiqueta: () => `Vínculo: ${ROTULO_VINCULO[filtroVinculo] ?? filtroVinculo}`,
+      id: "vinculo", label: "Vínculo", params: ["vinculo"], etiqueta: () => `Vínculo: ${ROTULO_VINCULO[get("vinculo")] ?? get("vinculo")}`,
       render: () => (
-        <Select value={filtroVinculo} onChange={(e) => setFiltroVinculo(e.target.value)} aria-label="Vínculo" className="w-full" data-filtro-vinculo>
+        <Select value={get("vinculo")} onChange={(e) => navegar({ vinculo: e.target.value || null })} aria-label="Vínculo" className="w-full" data-filtro-vinculo>
           <option value="">Todos</option>
           <option value="vinculado">{ROTULO_VINCULO.vinculado}</option>
           <option value="nao">{ROTULO_VINCULO.nao}</option>
@@ -201,21 +202,22 @@ function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, b
       ),
     },
     {
-      id: "status", label: "Status", params: ["status"], etiqueta: () => `Status: ${FILTROS_STATUS_QR.find((f) => f.valor === filtroStatus)?.rotulo ?? filtroStatus}`,
+      id: "status", label: "Status", params: ["status"], etiqueta: () => `Status: ${FILTROS_STATUS_QR.find((f) => f.valor === get("status"))?.rotulo ?? get("status")}`,
       render: () => (
-        <Select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)} aria-label="Status" className="w-full" data-filtro-status>
+        <Select value={get("status")} onChange={(e) => navegar({ status: e.target.value || null })} aria-label="Status" className="w-full" data-filtro-status>
           {FILTROS_STATUS_QR.map((f) => <option key={f.valor} value={f.valor}>{f.rotulo}</option>)}
         </Select>
       ),
     },
   ];
+  const filtros = montarFiltros(useLeituraUrl(navegar));
 
   return (
     <div className="space-y-4" data-qrcodes>
       <CabecalhoLista
         titulo="QR Codes" total={filtrada.length} ajuda={<Dica texto={AJUDA} rotulo="QR Codes" lado="direita" />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar etiquetas" rotulo="Pesquisar por código ou equipamento" atalho={false} />}
-        filtros={<BotaoFiltros tela="qrcodes" filtros={filtros} navegar={navegar} />}
+        filtros={<BotaoFiltros filtros={montarFiltros} navegar={navegar} />}
         novo={podeGerenciar ? <BotaoNovo rotulo="Gerar QR Codes" onClick={() => setModalGerar(true)} dados={{ "data-gerar-qr": "" }} /> : null}
       />
       <FiltrosAplicados filtros={filtros} navegar={navegar} />

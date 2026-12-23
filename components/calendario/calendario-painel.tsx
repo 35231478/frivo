@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { cn, LABELS_STATUS_OS, LABELS_PRIORIDADE } from "@/lib/utils";
+import { BotaoMaisFiltros, PainelFiltrosLocal } from "@/components/listagem/painel-filtros";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { CalendarioGrid, type CelulaDia, type CardOs } from "@/components/calendario/calendario-grid";
@@ -10,7 +11,7 @@ import {
   CHAVES_FILTRO, FILTROS_VAZIOS, cardCasa, contarAtivos, gravarFiltrosNaUrl, lerFiltrosDaUrl,
   type FiltrosCalendario,
 } from "@/lib/calendario/filtros";
-import { SlidersHorizontal, Filter, X, ChevronDown, Check } from "lucide-react";
+import { Filter, X, ChevronDown, Check } from "lucide-react";
 
 interface TecnicoOpc extends OpcaoBusca { avatar?: string | null }
 /** A unidade sabe de que cliente é: o seletor só oferece as do cliente escolhido. */
@@ -35,6 +36,7 @@ export function CalendarioPainel({
   // No celular os filtros ficam recolhidos para a grade subir (no computador a faixa está sempre à vista).
   // Quem chega com filtro na URL já vê os campos abertos.
   const [aberto, setAberto] = useState(() => [...CHAVES_FILTRO, "unidade"].some((k) => (sp.get(k) ?? "") !== ""));
+  const extrasLigados = [filtros.status.length, filtros.prioridade.length, filtros.projetoId].filter(Boolean).length;
   const montou = useRef(false);
 
   function set<K extends keyof FiltrosCalendario>(chave: K, valor: FiltrosCalendario[K]) {
@@ -128,19 +130,10 @@ export function CalendarioPainel({
                 </button>
               )}
             </div>
-            <button
-              type="button"
-              onClick={() => setAberto((v) => !v)}
-              aria-expanded={aberto} aria-controls="filtros-calendario" data-abrir-filtros
-              className={cn("md:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors shrink-0",
-                aberto ? "bg-primary-50 border-primary-200 text-primary-700" : "bg-white border-surface-border text-ink-muted")}
-            >
-              <Filter className="w-4 h-4" aria-hidden /> Filtros
-              <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", aberto && "rotate-180")} aria-hidden />
-            </button>
+            <span className="md:hidden"><BotaoMaisFiltros aberto={aberto} ativos={ativos} onClick={() => setAberto((v) => !v)} controla="filtros-calendario" /></span>
           </div>
 
-          {/* Os campos: uma linha no computador; no celular aparecem ao tocar em "Filtros" */}
+          {/* Os campos: uma linha no computador; no celular aparecem ao tocar em "Mais filtros" */}
           <div
             id="filtros-calendario"
             className={cn("order-2 md:order-1 w-full md:w-auto md:flex-1 grid-cols-1 sm:grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center",
@@ -161,28 +154,27 @@ export function CalendarioPainel({
             <div className="md:flex-1 md:min-w-[128px]">
               <SelectTecnico options={opcoes.tecnicos} value={filtros.tecnicoId} onChange={(v) => set("tecnicoId", v)} placeholder="Técnico" />
             </div>
-            <button
-              type="button"
-              onClick={() => setMostrarMais((v) => !v)}
-              aria-expanded={mostrarMais} data-mais-filtros
-              className={cn("inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium border transition-colors whitespace-nowrap",
-                mostrarMais ? "bg-primary-50 border-primary-200 text-primary-700" : "bg-white border-surface-border text-ink-muted hover:bg-surface-alt")}
-            >
-              <SlidersHorizontal className="w-4 h-4" aria-hidden /> Mais filtros
-              <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", mostrarMais && "rotate-180")} aria-hidden />
-            </button>
+            <span className="hidden md:inline-flex"><BotaoMaisFiltros aberto={mostrarMais} ativos={extrasLigados} onClick={() => setMostrarMais((v) => !v)} controla="filtros-extras-calendario" /></span>
           </div>
         </div>
 
-        {mostrarMais && (
-          <div className={cn("grid-cols-1 sm:grid-cols-2 gap-2 mt-2 anim-data md:grid md:max-w-xl", aberto ? "grid" : "hidden")} data-filtros-extras>
-            <MultiSelect rotulo="Status" options={statusOpts} selected={filtros.status} onChange={(v) => set("status", v)} placeholder="Status" />
-            <MultiSelect rotulo="Prioridade" options={prioridadeOpts} selected={filtros.prioridade} onChange={(v) => set("prioridade", v)} placeholder="Prioridade" />
-            {/* Projetos (O-1, PR B): as OS de uma obra (só aparece quando há OS de obra no período) */}
-            {(opcoes.projetos?.length ?? 0) > 0 && (
-              <BuscaSelect rotulo="Obra" value={filtros.projetoId} onChange={(v) => set("projetoId", v)} options={opcoes.projetos!} placeholder="Obra" />
+        {/* No celular o botão é um só: abre os campos e este painel juntos */}
+        {(mostrarMais || aberto) && (
+          <PainelFiltrosLocal key={String(aberto)} id="filtros-extras-calendario"
+            valores={{ status: filtros.status, prioridade: filtros.prioridade, projetoId: filtros.projetoId }} vazio={{ status: [], prioridade: [], projetoId: "" }}
+            onAplicar={(v) => setFiltros((f) => ({ ...f, ...v }))} onFechar={() => { setMostrarMais(false); setAberto(false); }}
+            className={cn("mt-2 px-0 pb-0 anim-data", !aberto && "hidden md:block", !mostrarMais && "md:hidden")}>
+            {(f, mudar) => (
+              <>
+                <MultiSelect rotulo="Status" options={statusOpts} selected={f.status} onChange={(v) => mudar({ status: v })} placeholder="Status" />
+                <MultiSelect rotulo="Prioridade" options={prioridadeOpts} selected={f.prioridade} onChange={(v) => mudar({ prioridade: v })} placeholder="Prioridade" />
+                {/* Projetos (O-1, PR B): as OS de uma obra (só aparece quando há OS de obra no período) */}
+                {(opcoes.projetos?.length ?? 0) > 0 && (
+                  <BuscaSelect rotulo="Obra" value={f.projetoId} onChange={(v) => mudar({ projetoId: v })} options={opcoes.projetos!} placeholder="Obra" />
+                )}
+              </>
             )}
-          </div>
+          </PainelFiltrosLocal>
         )}
       </div>
 

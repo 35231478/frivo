@@ -143,8 +143,8 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes, 
           {Object.entries(LABEL_STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         {/* Colaboradores e clientes crescem: filtro com busca (digitar filtra) */}
-        <FiltroBusca valor={fTecnico} onChange={setFTecnico} opcoes={tecnicos} param="tecnico" rotulo="Colaborador" vazio="Todos técnicos" />
-        <FiltroBusca valor={fCliente} onChange={setFCliente} opcoes={clientes} param="cliente" rotulo="Cliente" vazio="Todos clientes" />
+        <FiltroBusca valor={fTecnico} onChange={setFTecnico} opcoes={tecnicos} param="tecnico" rotulo="Colaborador" vazio="Todos os colaboradores" />
+        <FiltroBusca valor={fCliente} onChange={setFCliente} opcoes={clientes} param="cliente" rotulo="Cliente" vazio="Todos os clientes" />
         <span className="ml-auto self-center text-sm text-ink-muted">{filtrados.length} de {total === 1 ? "1 contrato" : `${total} contratos`}</span>
       </div>
 

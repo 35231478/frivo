@@ -35,7 +35,7 @@ export function TopoListaPmoc({ total, ajuda, podeCriar, podeEditar, status }: {
       <CabecalhoLista
         titulo="PMOC" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaUrl lista="pmoc" placeholder="Pesquisar PMOC" rotulo="Pesquisar por nome, cliente ou local" />}
-        filtros={<BotaoFiltros tela="pmoc" filtros={filtros} navegar={navegar} />}
+        filtros={<BotaoFiltros filtros={filtros} navegar={navegar} />}
         maisAcoes={podeEditar ? <MaisAcoes acoes={[{ id: "config", rotulo: "Configurações do PMOC", icone: Settings, onClick: () => setConfigurando(true), dados: { "data-config-pmoc": "" } }]} /> : null}
         novo={podeCriar ? <BotaoNovo rotulo="Novo PMOC" href="/pmoc/novo" dados={{ "data-novo-pmoc": "" }} /> : null}
       />

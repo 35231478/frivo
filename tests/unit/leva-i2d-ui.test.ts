@@ -136,11 +136,11 @@ describe("14. os filtros vão para a URL", () => {
     nav.pathname = "/qrcodes";
     const { QrcodesClient } = await import("@/app/(dashboard)/qrcodes/qrcodes-client");
     await montar(createElement(QrcodesClient, { lista: QR, equipamentosLivres: [], proximoCodigo: "QR-3" }));
-    // Vínculo e Status ficam no painel Filtros
+    // Vínculo e Status ficam no painel Mais filtros
     await clicar($("[data-abrir-filtros]"));
     await escolher($("[data-filtro-vinculo]"), "nao");
+    await clicar($("[data-aplicar-filtros]"));
     expect(ultimaUrl()).toBe("/qrcodes?vinculo=nao");
-    expect($$("[data-tabela-qrcodes] [data-qr]").map((l) => l.getAttribute("data-qr"))).toEqual(["q2"]);
     act(() => raiz!.unmount()); raiz = null;
     nav.sp = new URLSearchParams("status=ativo");
     await montar(createElement(QrcodesClient, { lista: QR, equipamentosLivres: [], proximoCodigo: "QR-3" }));

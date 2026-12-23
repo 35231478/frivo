@@ -30,7 +30,7 @@ export function TopoListaEnvios({ total, ajuda, situacoes, campoSituacao }: {
         titulo="Documentação da equipe" total={total} carregando={pendente}
         ajuda={<Dica rotulo="Documentação da equipe" lado="direita" texto={ajuda} />}
         busca={<BuscaSimplesUrl placeholder="Pesquisar pelo cliente" rotulo="Pesquisar envios" />}
-        filtros={<BotaoFiltros tela="documentacao-equipe" filtros={filtros} navegar={navegar} />}
+        filtros={<BotaoFiltros filtros={filtros} navegar={navegar} />}
         novo={<BotaoNovo rotulo="Novo envio" href="/documentacao-equipe/novo" dados={{ "data-novo-envio": "" }} />}
       />
       <FiltrosAplicados filtros={filtros} navegar={navegar} />

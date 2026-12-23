@@ -19,6 +19,7 @@ import { AvatarCliente } from "@/components/ui/avatar-cliente";
 import { BarChart3, TrendingUp } from "lucide-react";
 import { InputData } from "@/components/ui/input-data";
 import { FiltroBusca, FiltroCanceladosUrl, FiltroTextoUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
+import type { MontarFiltros } from "@/components/listagem/painel-filtros";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
@@ -105,7 +106,8 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
   }
   function limpar() { setBuscaLocal(""); router.replace(get("por") ? `${pathname}?por=${get("por")}` : pathname, { scroll: false }); }
 
-  const filtros = filtrosContratos({ get, navegar: setParams, diasAviso: resumo.diasAviso, opcoesClientes });
+  const montarFiltros: MontarFiltros = (l) => filtrosContratos({ ...l, diasAviso: resumo.diasAviso, opcoesClientes });
+  const filtros = montarFiltros({ get, navegar: setParams });
 
   // Os cartões do alto (item 4, como no CA): contagem e soma por mês de cada situação; o clique filtra a lista pelo
   // status (clicar de novo volta para Todos). A cor só aparece quando há o que alertar
@@ -152,7 +154,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             sugerir={sugerir} onEscolher={(s) => s.href && router.push(s.href)} carregando={pendente}
           />
         }
-        filtros={<BotaoFiltros tela="contratos" filtros={filtros} navegar={setParams} />}
+        filtros={<BotaoFiltros filtros={montarFiltros} navegar={setParams} />}
         maisAcoes={<MaisAcoes acoes={maisAcoes} />}
         novo={podeCriar ? <BotaoNovo rotulo="Novo contrato" href="/contratos/novo" dados={{ "data-novo-contrato": "" }} /> : null}
       />
@@ -326,7 +328,7 @@ function faixa(de: string, ate: string, fmt: (v: string) => string) {
 }
 
 /**
- * Os filtros do painel Filtros (os de antes, com os mesmos parâmetros na URL): Status, Frequência, Cliente, Início da
+ * Os filtros do painel Mais filtros (os de antes, com os mesmos parâmetros na URL): Status, Frequência, Cliente, Início da
  * vigência, Valor da cobrança e Cancelados. Aplicados, viram etiquetas (FiltrosAplicados).
  */
 function filtrosContratos({ get, navegar, diasAviso, opcoesClientes }: {
@@ -345,7 +347,7 @@ function filtrosContratos({ get, navegar, diasAviso, opcoesClientes }: {
     },
     {
       id: "frequencia", label: "Frequência", params: ["frequencia"], etiqueta: () => `Frequência: ${rotuloDe(frequencias, get("frequencia"))}`,
-      render: () => <SelectFiltro valor={get("frequencia")} onChange={(v) => navegar({ frequencia: v || null })} vazio="Toda frequência" rotulo="Frequência" className={largo} opcoes={frequencias} />,
+      render: () => <SelectFiltro valor={get("frequencia")} onChange={(v) => navegar({ frequencia: v || null })} vazio="Todas as frequências" rotulo="Frequência" className={largo} opcoes={frequencias} />,
     },
     {
       id: "cliente", label: "Cliente", params: ["clienteId"], etiqueta: () => `Cliente: ${rotuloDe(opcoesClientes, get("clienteId"))}`,

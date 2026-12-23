@@ -9,7 +9,8 @@ import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
 import { AbasDaTela, type AbaDaTela } from "@/components/layout/abas-da-tela";
 import { MenuAcoes, ItemMenu } from "@/components/ui/menu-acoes";
-import { BarraFiltros, FiltroBusca, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { BarraFiltros, FiltroBusca, FiltroTextoUrl, inputFiltro } from "@/components/listagem/barra-filtros";
+import { type MontarFiltros } from "@/components/listagem/painel-filtros";
 import { BarraPeriodo, CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
 import { Paginacao } from "@/components/listagem/listagem-ui";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
@@ -147,20 +148,20 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
 
   const filtrosAtivos = !!(colaborador || sp.get("os") || categoria || sinal || periodo.tipo !== "todos");
   // FIN-90: a barra das outras listas (período, número da OS, Mais filtros) e as situações como cards
-  const filtrosMenu: FiltroDef[] = [
+  const filtrosMenu: MontarFiltros = ({ get, navegar }) => [
     { id: "colaborador", label: "Colaborador", params: ["colaborador"], render: () => (
-      <FiltroBusca valor={colaborador} onChange={(v) => navegar({ colaborador: v || null })} rotulo="Colaborador" vazio="Todos" param="colaborador"
+      <FiltroBusca valor={get("colaborador")} onChange={(v) => navegar({ colaborador: v || null })} rotulo="Colaborador" vazio="Todos" param="colaborador"
         opcoes={colaboradores.map((c) => ({ value: c.id, label: c.nome }))} />
     ) },
     { id: "categoria", label: "Categoria", params: ["categoria"], render: () => (
-      <select value={categoria} onChange={(e) => navegar({ categoria: e.target.value || null })} aria-label="Categoria" className={inputFiltro(categoria)} data-filtro="categoria">
+      <select value={get("categoria")} onChange={(e) => navegar({ categoria: e.target.value || null })} aria-label="Categoria" className={inputFiltro(get("categoria"))} data-filtro="categoria">
         <option value="">Todas</option>
         {CATEGORIAS_DESPESA.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
       </select>
     ) },
     // FIN-93: "Todas / Com alerta / Sem alerta"
     { id: "sinal", label: "Alerta", params: ["sinal"], render: () => (
-      <select value={sinal} onChange={(e) => navegar({ sinal: e.target.value || null })} aria-label="Alerta" className={inputFiltro(sinal)} data-filtro="sinal">
+      <select value={get("sinal")} onChange={(e) => navegar({ sinal: e.target.value || null })} aria-label="Alerta" className={inputFiltro(get("sinal"))} data-filtro="sinal">
         <option value="">Todas</option>
         <option value="com">Com alerta</option>
         <option value="sem">Sem alerta</option>

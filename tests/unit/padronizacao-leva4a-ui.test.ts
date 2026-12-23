@@ -27,10 +27,10 @@ import { aplicarSugestao, cnpjCompleto, digitosDoDocumento, notaDaSugestao, suge
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.setConfig({ testTimeout: 30_000 });
 
-const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), qs: "" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: nav.push, refresh: nav.refresh, replace: () => {}, back: () => {} }),
-  usePathname: () => "/qrcodes", useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/qrcodes", useSearchParams: () => new URLSearchParams(nav.qs),
 }));
 vi.mock("@/components/ui/avisos", async (original) => {
   const real = await original<typeof import("@/components/ui/avisos")>();
@@ -165,14 +165,15 @@ describe("QR Codes (lista)", () => {
     expect(txt($("[data-cabecalho-lista] [data-total-lista]"))).toBe("1");
     await digitar($("[data-busca]"), "qr-10");
     expect(linhas()).toEqual(["q1", "q2", "q3"]);
-    await clicar($("[data-abrir-filtros]"));
-    await escolher($("[data-filtro-vinculo]"), "nao");
-    expect(linhas()).toEqual(["q2", "q3"]);
-    await escolher($("[data-filtro-status]"), "inativo");
-    expect(linhas()).toEqual(["q3"]);
-    await escolher($("[data-filtro-vinculo]"), "vinculado");
-    expect(linhas()).toEqual([]);
-    expect(txt($("[data-lista-vazia]"))).toContain("Nenhum QR Code encontrado");
+    // os filtros do painel valem pelo endereço (Aplicar filtros o muda: tests/unit/leva-i2d-ui)
+    try {
+      for (const [qs, esperadas] of [["vinculo=nao", ["q2", "q3"]], ["vinculo=nao&status=inativo", ["q3"]], ["vinculo=vinculado&status=inativo", []]] as const) {
+        act(() => root.unmount()); caixa.remove(); nav.qs = qs;
+        await abrir(GERENCIA);
+        expect(linhas(), qs).toEqual(esperadas);
+      }
+      expect(txt($("[data-lista-vazia]"))).toContain("Nenhum QR Code encontrado");
+    } finally { nav.qs = ""; }
   });
 
   it("desvincular: confirma, grava { equipamentoId: null }, avisa e atualiza a lista", async () => {

@@ -39,7 +39,7 @@ export function TopoListaObras({ total, podeCriar, usuarios, situacoes }: {
       <CabecalhoLista
         titulo="Obras" total={total}
         busca={<BuscaUrl lista="projetos" placeholder="Pesquisar obras" rotulo="Pesquisar obras" />}
-        filtros={<BotaoFiltros tela="projetos" filtros={filtros} navegar={navegar} paramsExtras={RAPIDOS.map((r) => r.param)} />}
+        filtros={<BotaoFiltros filtros={filtros} navegar={navegar} paramsExtras={RAPIDOS.map((r) => r.param)} />}
         novo={podeCriar ? <BotaoNovo rotulo="Nova obra" onClick={() => setNovaAberta(true)} dados={{ "data-novo-projeto": "" }} /> : null}
       />
       {podeCriar && <ProjetoGaveta aberto={novaAberta} onFechar={() => setNovaAberta(false)} usuarios={usuarios} />}

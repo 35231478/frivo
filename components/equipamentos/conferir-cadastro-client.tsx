@@ -127,7 +127,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
       <CabecalhoLista
         titulo="Conferir cadastro" total={aba === "alterados" ? alteracoes.length : grupos.length}
         ajuda={<span className="inline-flex" data-modo-correcao={modo}><Dica rotulo="Conferir cadastro" lado="direita" texto={aba === "alterados" ? TEXTO_MODO[modo] : AJUDA_MODELOS} /></span>}
-        filtros={aba === "alterados" ? <BotaoFiltros tela="equipamentos-conferir" filtros={filtros} navegar={navegar} paramsExtras={["equipamentoId"]} /> : null}
+        filtros={aba === "alterados" ? <BotaoFiltros filtros={filtros} navegar={navegar} paramsExtras={["equipamentoId"]} /> : null}
         maisAcoes={podeConfigurar ? <MaisAcoes acoes={[{ id: "app", rotulo: "App do colaborador", icone: Smartphone, href: "/equipes/app-colaborador", dados: { "data-ir-app-colaborador": "" } }]} /> : null}
       />
 

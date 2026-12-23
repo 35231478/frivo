@@ -220,13 +220,13 @@ describe("Os filtros: período pela abertura, cliente e contrato", () => {
     expect(ultimaUrl()).toBe("/ordens/cumprimento?periodo=todos");
   });
 
-  it("cliente e contrato entram na URL sem derrubar o período (no painel de Filtros do cabeçalho, com etiquetas)", async () => {
+  it("cliente e contrato entram na URL sem derrubar o período (no painel Mais filtros do cabeçalho, com etiquetas)", async () => {
     nav.qs = "mes=2026-10";
     await montar();
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt(topo.querySelector("h1"))).toBe("Cumprimento de prazos");
     expect(txt(topo.querySelector("[data-total-lista]"))).toBe("3");
-    // cliente e contrato não poluem a tela: ficam no painel de Filtros
+    // cliente e contrato não poluem a tela: ficam no painel Mais filtros
     expect($("select[aria-label='Cliente']")).toBeNull();
     await clicar($("[data-abrir-filtros]"));
     expect($$("[data-cartao-filtro]").map((o) => o.getAttribute("data-cartao-filtro"))).toEqual(["clienteId", "contratoId"]);
@@ -237,6 +237,7 @@ describe("Os filtros: período pela abertura, cliente e contrato", () => {
       cliente!.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await esperar();
+    await clicar($("[data-aplicar-filtros]"));
     expect(ultimaUrl()).toContain("mes=2026-10");
     expect(ultimaUrl()).toContain("clienteId=c1");
   });

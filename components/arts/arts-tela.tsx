@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/select";
 import { Dica } from "@/components/ui/dica";
 import { BotaoNovo, CabecalhoLista, MaisAcoes } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { useLeituraUrl, type MontarFiltros } from "@/components/listagem/painel-filtros";
 import { FiltroCanceladosUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { TabelaPro, type ColunaPro, type LinhaPro } from "@/components/listagem/tabela-pro";
@@ -96,17 +97,18 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
     for (const [k, v] of Object.entries(m)) { if (v) q.set(k, v); else q.delete(k); }
     roteador.replace(q.size ? `${caminho}?${q}` : caminho, { scroll: false });
   };
-  const filtros: FiltroDef[] = [
+  const montarFiltros: MontarFiltros = ({ get, navegar }) => [
     {
-      id: "cliente", label: "Cliente", params: ["cliente"], etiqueta: () => `Cliente: ${clientes.find((c) => c.id === clienteId)?.nome ?? "um só"}`,
+      id: "cliente", label: "Cliente", params: ["cliente"], etiqueta: () => `Cliente: ${clientes.find((c) => c.id === get("cliente"))?.nome ?? "um só"}`,
       render: () => (
-        <Select value={clienteId} onChange={(e) => navegar({ cliente: e.target.value || null })} placeholder="Todos os clientes" className="w-full" aria-label="Cliente" data-filtro-cliente-art>
+        <Select value={get("cliente")} onChange={(e) => navegar({ cliente: e.target.value || null })} placeholder="Todos os clientes" className="w-full" aria-label="Cliente" data-filtro-cliente-art>
           {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
         </Select>
       ),
     },
     { id: "encerradas", label: "Encerradas", params: ["encerradas"], etiqueta: () => "Com as encerradas", render: () => <FiltroCanceladosUrl navegar={navegar} param="encerradas" rotulo="Mostrar encerradas" /> },
   ];
+  const filtros = montarFiltros(useLeituraUrl(navegar));
 
   const filtradas = useMemo(() => {
     const t = texto.trim().toLowerCase();
@@ -118,7 +120,7 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
       <CabecalhoLista
         titulo="ARTs" total={lista ? filtradas.length : undefined} ajuda={<Dica texto={AJUDA} rotulo="ARTs" lado="direita" />}
         busca={<CampoBusca valor={texto} onChange={setTexto} placeholder="Pesquisar ARTs" rotulo="Pesquisar número, cliente ou RT" atalho={false} />}
-        filtros={<BotaoFiltros tela="arts" filtros={filtros} navegar={navegar} />}
+        filtros={<BotaoFiltros filtros={montarFiltros} navegar={navegar} />}
         maisAcoes={podeEditar ? <MaisAcoes acoes={[{ id: "renovacao", rotulo: "Renovação da ART", icone: Settings2, onClick: () => void abrirConfig(), dados: { "data-config-art": "" } }]} /> : null}
         novo={podeCriar ? <BotaoNovo rotulo="Nova ART" onClick={() => setNova(true)} dados={{ "data-nova-art": "" }} /> : null}
       />

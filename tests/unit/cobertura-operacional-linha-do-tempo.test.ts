@@ -40,12 +40,14 @@ async function montar() {
       tiposOs: [{ id: "tp1", nome: "Preventiva" }, { id: "tp2", nome: "Corretiva" }], podeMover: true, podeCriar: true,
     } as any));
   });
-  await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-abrir-filtros]")!.click(); });
 }
 const total = () => caixa.querySelector("[data-total-atividades]")!.textContent;
+/** Abre o Mais filtros, escolhe e aplica */
 async function escolher(rotulo: string, valor: string) {
+  if (!caixa.querySelector<HTMLButtonElement>("[data-painel-filtros]")) await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-mais-filtros]")!.click(); });
   const s = caixa.querySelector<HTMLSelectElement>(`[data-filtro="${rotulo}"]`)!;
   await act(async () => { s.value = valor; s.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-aplicar-filtros]")!.click(); });
 }
 
 beforeEach(() => { caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa); window.localStorage.clear(); });

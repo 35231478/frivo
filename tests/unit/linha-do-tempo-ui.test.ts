@@ -49,9 +49,12 @@ async function montar(props: Partial<Record<string, unknown>> = {}) {
 }
 const nomes = () => [...caixa.querySelectorAll("[data-nome-tecnico]")].map((e) => e.textContent);
 const barras = () => [...caixa.querySelectorAll("[data-atividade][data-situacao]")].map((e) => e.getAttribute("data-atividade"));
+/** Abre o Mais filtros, escolhe e aplica */
 async function escolher(rotulo: string, valor: string) {
+  if (!caixa.querySelector<HTMLButtonElement>("[data-painel-filtros]")) await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-mais-filtros]")!.click(); });
   const s = caixa.querySelector<HTMLSelectElement>(`[data-filtro="${rotulo}"]`)!;
   await act(async () => { s.value = valor; s.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-aplicar-filtros]")!.click(); });
 }
 
 beforeEach(() => { caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa); push.mockClear(); window.localStorage.clear(); });
@@ -78,7 +81,6 @@ describe("Linha do tempo — a tela", () => {
 
   it("filtros: equipe tira as linhas de fora; tipo e situação tiram as barras; Limpar volta tudo", async () => {
     await montar();
-    await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-abrir-filtros]")!.click(); });
     await escolher("Equipe", "eq1");
     expect(nomes()).toEqual(["Ana Campo"]);
     await escolher("Equipe", "");
@@ -88,7 +90,8 @@ describe("Linha do tempo — a tela", () => {
     await escolher("Tipo de OS", "");
     await escolher("Situação", "PENDENTE");
     expect(barras()).toEqual(["4"]);
-    await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-limpar-filtros]")!.click(); });
+    await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-mais-filtros]")!.click(); });
+    await act(async () => { caixa.querySelector<HTMLButtonElement>("[data-limpar-painel]")!.click(); });
     expect(barras().sort()).toEqual(["1", "2", "4"]);
   });
 

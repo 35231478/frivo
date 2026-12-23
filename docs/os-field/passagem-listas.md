@@ -24,7 +24,7 @@ tela. Gestão é só desktop: prints em 1366; no celular basta não quebrar (sem
 | Arquivo | O que tem |
 |---|---|
 | `components/listagem/cabecalho-lista.tsx` | `CabecalhoLista` (`ajuda`: o ⓘ ao lado do título, PR 4), `BotaoNovo` (dividido, `opcoes`), `MaisAcoes` (`AcaoLista[]`), `useAtualizarSozinha` (60 s com a aba à vista e ao voltar para a aba) |
-| `components/listagem/filtros-lista.tsx` | `BotaoFiltros` (GavetaFiltros com o rótulo "Filtros"), `FiltrosAplicados` (etiquetas pelas `FiltroDef`; `etiqueta()` dá o texto), `ContadoresLista`, `BarraDaLista` (a faixa de cima nos cartões e no celular) |
+| `components/listagem/filtros-lista.tsx` | `BotaoFiltros` (o botão "Mais filtros" e o painel único de `painel-filtros.tsx`; um filtro só fica à vista, sem botão), `FiltrosAplicados` (etiquetas pelas `FiltroDef`; `etiqueta()` dá o texto), `ContadoresLista`, `BarraDaLista` (a faixa de cima nos cartões e no celular) |
 | `components/listagem/tabela-pro.tsx` | `barraDireita` (a troca lista/cartões antes do Colunas) |
 | `components/importacao/importar-planilha.tsx` | `GavetaImportacao` (a gaveta sem o botão, para abrir pelo Mais ações) |
 | `components/ui/menu-acoes.tsx` | `ItemMenu` com `download` e `dados` |

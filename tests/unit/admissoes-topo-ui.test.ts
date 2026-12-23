@@ -83,11 +83,12 @@ describe("Admissões: o alto da lista", () => {
     expect(txt($("[data-cartao-filtro='concluidas']"))).toContain("Mostrar admitidas e canceladas");
   });
 
-  it("com situação escolhida: etiqueta da situação; a de concluídas some, mesmo vinda no endereço", async () => {
+  it("com situação escolhida: etiqueta da situação; a de concluídas não vale, mesmo vinda no endereço", async () => {
     nav.qs = "situacao=ADMITIDO&concluidas=1";
     await montar();
     expect($$("[data-etiqueta-filtro]").map(txt)).toEqual(["Situação: Admitido"]);
     await clicar($("[data-abrir-filtros]"));
-    expect($("[data-cartao-filtro='concluidas']")).toBeNull();
+    expect($("[data-cartao-filtro='concluidas'] input")).toBeNull();
+    expect(txt($("[data-cartao-filtro='concluidas']"))).toContain("Só vale sem situação escolhida.");
   });
 });

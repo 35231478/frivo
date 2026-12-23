@@ -111,7 +111,7 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
       <CabecalhoLista
         titulo="Documentos da empresa" total={dados ? filtrados.length : undefined}
         busca={<CampoBusca valor={texto} onChange={setTexto} placeholder="Pesquisar documentos" rotulo="Nome, número ou responsável" atalho={false} />}
-        filtros={<BotaoFiltros tela="documentos-empresa" filtros={filtros} navegar={navegar} />}
+        filtros={<BotaoFiltros filtros={filtros} navegar={navegar} />}
         maisAcoes={podeEditar ? <MaisAcoes acoes={[{ id: "sites", rotulo: "Sites de emissão", icone: Settings2, onClick: abrirSites, desabilitado: dados ? null : "Carregando os documentos", dados: { "data-sites-emissao": "" } }]} /> : null}
         novo={podeCriar ? <BotaoNovo rotulo="Novo documento" onClick={() => novo()} dados={{ "data-novo-documento": "" }} /> : null}
       />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Loader2, MoreHorizontal, Plus } from "lucide-react";
@@ -35,10 +35,16 @@ export function useAtualizarSozinha(ligado = true, intervalo = ATUALIZAR_LISTA_M
   }, [ligado, intervalo, roteador]);
 }
 
+/** Onde o painel "Mais filtros" abre: embaixo da linha do cabeçalho, na largura toda */
+const LugarDoPainel = createContext<HTMLElement | null>(null);
+export const useLugarDoPainel = () => useContext(LugarDoPainel);
+
 /**
  * O CABEÇALHO PADRÃO DAS LISTAS (uma linha só, como no Field):
- *   Título  [total]  [Pesquisar…]                       [Filtros] [Mais ações] [Novo X | ⌄]
- * A busca é compacta e fica na mesma linha; no celular ela desce para a linha de baixo, com a largura toda.
+ *   Título  [total]  [Pesquisar…] [Mais filtros ⌄]                 [Mais ações] [Novo X | ⌄]
+ *   [o painel de Mais filtros, quando aberto]
+ * A busca é compacta e fica na mesma linha, com o Mais filtros ao lado; no celular os dois descem juntos para a linha
+ * de baixo.
  * Os filtros aplicados (FiltrosAplicados) e os contadores (ContadoresLista) ficam fora daqui: a lista começa logo
  * abaixo. Sem botão Atualizar: a lista se atualiza sozinha (useAtualizarSozinha).
  */
@@ -52,7 +58,7 @@ export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtro
   carregando?: boolean;
   /** O campo de busca (CampoBusca) */
   busca?: ReactNode;
-  /** O botão Filtros (BotaoFiltros, components/listagem/filtros-lista) */
+  /** O botão Mais filtros (BotaoFiltros, components/listagem/filtros-lista) */
   filtros?: ReactNode;
   /** O menu Mais ações (MaisAcoes) */
   maisAcoes?: ReactNode;
@@ -62,6 +68,7 @@ export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtro
   className?: string;
 }) {
   useAtualizarSozinha(atualizarSozinha);
+  const [lugar, setLugar] = useState<HTMLElement | null>(null);
   return (
     <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", className)} data-cabecalho-lista>
       <div className="flex items-center gap-2 min-w-0">
@@ -74,12 +81,17 @@ export function CabecalhoLista({ titulo, ajuda, total, carregando, busca, filtro
         )}
         {carregando && <Loader2 className="w-4 h-4 text-primary-500 animate-spin" aria-label="Carregando" />}
       </div>
-      {busca && <div className="order-last basis-full sm:order-none sm:basis-auto sm:w-64 xl:w-80 min-w-0" data-busca-lista>{busca}</div>}
+      {(busca || filtros) && (
+        <div className="order-1 basis-full sm:order-none sm:basis-auto flex items-center gap-2 min-w-0">
+          {busca && <div className="flex-1 sm:flex-none sm:w-64 xl:w-80 min-w-0" data-busca-lista>{busca}</div>}
+          <LugarDoPainel.Provider value={lugar}>{filtros}</LugarDoPainel.Provider>
+        </div>
+      )}
       <div className="ml-auto flex items-center gap-2">
-        {filtros}
         {maisAcoes}
         {novo}
       </div>
+      <div ref={setLugar} className="order-2 basis-full empty:hidden" data-lugar-painel />
     </div>
   );
 }

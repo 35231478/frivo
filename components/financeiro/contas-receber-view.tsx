@@ -33,7 +33,8 @@ import { InputData } from "@/components/ui/input-data";
 import { AlertTriangle, Barcode, BarChart3, ChevronDown, Download, FileSpreadsheet, FileText, FileUp, Layers, Printer, Receipt, RefreshCw, X } from "lucide-react";
 import { URL_IMPORTAR_RECEITAS } from "@/lib/importacao/receitas";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
-import { BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { BarraFiltros, FiltroBusca, filtroCancelados, FiltroTextoUrl, inputFiltro } from "@/components/listagem/barra-filtros";
+import { valoresDe, type MontarFiltros } from "@/components/listagem/painel-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
@@ -224,16 +225,10 @@ function ContasReceberCorpo({
   const caixa = (c: ContaView) => <CheckboxSelecao id={c.id} rotulo={c.numero} data-escolher-conta={c.id} />;
   // Painel do rodapé: totais do período (a faixa) ou só das marcadas (lib/listagem/totais-selecao)
   const totaisSelecao = useMemo(() => totaisReceber(selecionadas), [selecionadas]);
-  const statusChips = useMemo(() => new Set(filtros.status.split(",").filter(Boolean)), [filtros.status]);
   const card = filtros.card as CardKey | "";
   const centroPorId = useMemo(() => new Map(centros.map((c) => [c.id, c.nome])), [centros]);
 
   const comStatus = useMemo(() => contas.map((c) => ({ c, sv: statusVisualReceber(c.status, c.dataVencimento) })), [contas]);
-  function toggleStatus(chave: string) {
-    const s = new Set(statusChips);
-    s.has(chave) ? s.delete(chave) : s.add(chave);
-    navegar({ status: [...s].join(",") || null });
-  }
   /** Exporta o FILTRO inteiro (o servidor monta o CSV com o mesmo where da tela). */
   function exportar() {
     window.location.href = `/api/contas-receber/exportar${window.location.search}`;
@@ -275,83 +270,92 @@ function ContasReceberCorpo({
     </div>
   );
 
-  // Data de / até (data do lançamento, previsão): dois campos de data, na URL
-  const deAte = (de: "lancDe" | "prevDe" | "recDe" | "cadDe", ate: "lancAte" | "prevAte" | "recAte" | "cadAte", rotulo: string) => (
-    <div className="flex gap-2" data-filtro-datas={de}>
-      <InputData value={filtros[de] ?? ""} onChange={(v) => navegar({ [de]: v || null })} aria-label={`${rotulo}: de`} className="min-w-0 flex-1" />
-      <InputData value={filtros[ate] ?? ""} onChange={(v) => navegar({ [ate]: v || null })} aria-label={`${rotulo}: até`} className="min-w-0 flex-1" />
-    </div>
-  );
-  // Mais filtros: os 12 do Conta Azul, com os nomes e na ordem dele (prints de 11/12); depois os que só o Frivo tem
-  // (Aviso ao cliente e as canceladas)
-  const maisFiltros: FiltroDef[] = [
-    { id: "clienteId", label: "Cliente", params: ["clienteId"], render: () => (
-      <FiltroBusca param="clienteId" rotulo="Cliente" valor={filtros.clienteId} onChange={(v) => navegar({ clienteId: v || null })}
-        opcoes={clientes.map((c) => ({ value: c.id, label: c.nome }))} />
-    ) },
-    { id: "categoria", label: "Categoria", params: ["categoria"], render: () => (
-      /* Filtro: inclui as inativas (contas antigas continuam filtráveis) */
-      <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
-        opcoes={categorias.filter((c) => !c.grupo && (!c.tipo || c.tipo === "RECEITA" || c.id === filtros.categoria)).map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativa)` }))} />
-    ) },
-    { id: "centro", label: "Centro de custo", params: ["centro"], render: () => (
-      <FiltroBusca param="centro" rotulo="Centro de custo" vazio="Todos" valor={filtros.centro ?? ""} onChange={(v) => navegar({ centro: v || null })}
-        opcoes={centros.map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativo)` }))} />
-    ) },
-    { id: "lancamento", label: "Data do lançamento", params: ["lancDe", "lancAte"], render: () => deAte("lancDe", "lancAte", "Data do lançamento") },
-    { id: "forma", label: "Forma de recebimento", params: ["forma"], render: () => (
-      <select value={filtros.forma} onChange={(e) => navegar({ forma: e.target.value || null })} className={inputFiltro(filtros.forma)} aria-label="Forma de recebimento" data-filtro="forma">
-        <option value="">Todas</option>
-        {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-      </select>
-    ) },
-    { id: "origem", label: "Origem do lançamento", params: ["origem"], render: () => (
-      <select value={filtros.origem ?? ""} onChange={(e) => navegar({ origem: e.target.value || null })} className={inputFiltro(filtros.origem)} aria-label="Origem do lançamento" data-filtro="origem">
-        <option value="">Todas</option>
-        {ORIGENS_RECEBER.map((o) => <option key={o} value={o}>{ROTULO_ORIGEM_FILTRO[o]}</option>)}
-      </select>
-    ) },
-    { id: "previsao", label: "Previsão de recebimento", params: ["prevDe", "prevAte"], render: () => deAte("prevDe", "prevAte", "Previsão de recebimento") },
-    { id: "recebimento", label: "Recebimento", params: ["recDe", "recAte"], render: () => deAte("recDe", "recAte", "Recebimento") },
-    { id: "recorrencia", label: "Recorrência", params: ["recorrencia"], render: () => (
-      <select value={filtros.recorrencia ?? ""} onChange={(e) => navegar({ recorrencia: e.target.value || null })} className={inputFiltro(filtros.recorrencia ?? "")} aria-label="Recorrência" data-filtro="recorrencia">
-        <option value="">Todas</option>
-        <option value="SIM">Sim</option>
-        <option value="NAO">Não</option>
-      </select>
-    ) },
-    { id: "status", label: "Situação", params: ["status"], largo: true, render: () => (
-      <div className="flex flex-wrap gap-1.5">
-        {SITUACOES_FILTRO_RECEBER.map((s) => (
-          <button key={s} type="button" data-chip-status={s} onClick={() => toggleStatus(s)} aria-pressed={statusChips.has(s)}
-            className={cn("text-xs px-2.5 py-1 rounded-full border transition-colors", statusChips.has(s) ? "bg-primary-500 border-primary-500 text-white" : "bg-white border-surface-border text-ink-muted hover:border-primary-300")}>
-            {ROTULO_SITUACAO_FILTRO[s]}
-          </button>
-        ))}
+  // Os filtros do painel leem e gravam no RASCUNHO dele: só o "Aplicar filtros" muda a URL
+  const filtrosDaTela = filtros;
+  const maisFiltros: MontarFiltros = (l) => {
+    const { navegar } = l;
+    const filtros = valoresDe(filtrosDaTela, l);
+    const statusChips = new Set(filtros.status.split(",").filter(Boolean));
+    const toggleStatus = (chave: string) =>
+      navegar({ status: (statusChips.has(chave) ? [...statusChips].filter((x) => x !== chave) : [...statusChips, chave]).join(",") || null });
+    // Data de / até (data do lançamento, previsão): dois campos de data
+    const deAte = (de: "lancDe" | "prevDe" | "recDe" | "cadDe", ate: "lancAte" | "prevAte" | "recAte" | "cadAte", rotulo: string) => (
+      <div className="flex gap-2" data-filtro-datas={de}>
+        <InputData value={filtros[de] ?? ""} onChange={(v) => navegar({ [de]: v || null })} aria-label={`${rotulo}: de`} className="min-w-0 flex-1" />
+        <InputData value={filtros[ate] ?? ""} onChange={(v) => navegar({ [ate]: v || null })} aria-label={`${rotulo}: até`} className="min-w-0 flex-1" />
       </div>
-    ) },
-    { id: "valor", label: "Valor da parcela", params: ["valorMin", "valorMax"], render: () => (
-      <div className="flex gap-2">
-        <FiltroTextoUrl param="valorMin" navegar={navegar} tipo="number" placeholder="0,00" rotulo="Valor de" />
-        <FiltroTextoUrl param="valorMax" navegar={navegar} tipo="number" placeholder="0,00" rotulo="Valor até" />
-      </div>
-    ) },
-    { id: "cadastro", label: "Data de cadastro", params: ["cadDe", "cadAte"], render: () => deAte("cadDe", "cadAte", "Data de cadastro") },
-    { id: "aviso", label: "Aviso ao cliente", params: ["aviso"], render: () => (
-      <select value={filtros.aviso ?? ""} onChange={(e) => navegar({ aviso: e.target.value || null })} className={inputFiltro(filtros.aviso ?? "")} aria-label="Aviso ao cliente" data-filtro="aviso">
-        <option value="">Todas</option>
-        <option value={AVISO_PENDENTE}>Vencidas há mais de {DIAS_SEM_AVISO} dias, sem aviso</option>
-      </select>
-    ) },
-    { id: "boleto", label: "Boleto", params: ["boleto"], render: () => (
-      <select value={filtros.boleto ?? ""} onChange={(e) => navegar({ boleto: e.target.value || null })} className={inputFiltro(filtros.boleto ?? "")} aria-label="Boleto" data-filtro="boleto">
-        <option value="">Todos</option>
-        <option value={BOLETO_PROBLEMA}>Com problema</option>
-        <option value={BOLETO_PAGO}>Pago no banco</option>
-      </select>
-    ) },
-    filtroCancelados(navegar),
-  ];
+    );
+    // Mais filtros: os 12 do Conta Azul, com os nomes e na ordem dele (prints de 11/12); depois os que só o Frivo tem
+    // (Aviso ao cliente e as canceladas)
+    return [
+      { id: "clienteId", label: "Cliente", params: ["clienteId"], render: () => (
+        <FiltroBusca param="clienteId" rotulo="Cliente" valor={filtros.clienteId} onChange={(v) => navegar({ clienteId: v || null })}
+          opcoes={clientes.map((c) => ({ value: c.id, label: c.nome }))} />
+      ) },
+      { id: "categoria", label: "Categoria", params: ["categoria"], render: () => (
+        /* Filtro: inclui as inativas (contas antigas continuam filtráveis) */
+        <FiltroBusca param="categoria" rotulo="Categoria" vazio="Todas" valor={filtros.categoria} onChange={(v) => navegar({ categoria: v || null })}
+          opcoes={categorias.filter((c) => !c.grupo && (!c.tipo || c.tipo === "RECEITA" || c.id === filtros.categoria)).map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativa)` }))} />
+      ) },
+      { id: "centro", label: "Centro de custo", params: ["centro"], render: () => (
+        <FiltroBusca param="centro" rotulo="Centro de custo" vazio="Todos" valor={filtros.centro ?? ""} onChange={(v) => navegar({ centro: v || null })}
+          opcoes={centros.map((c) => ({ value: c.id, label: c.ativo ? c.nome : `${c.nome} (inativo)` }))} />
+      ) },
+      { id: "lancamento", label: "Data do lançamento", params: ["lancDe", "lancAte"], render: () => deAte("lancDe", "lancAte", "Data do lançamento") },
+      { id: "forma", label: "Forma de recebimento", params: ["forma"], render: () => (
+        <select value={filtros.forma} onChange={(e) => navegar({ forma: e.target.value || null })} className={inputFiltro(filtros.forma)} aria-label="Forma de recebimento" data-filtro="forma">
+          <option value="">Todas</option>
+          {Object.entries(LABELS_FORMA_PAGAMENTO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+      ) },
+      { id: "origem", label: "Origem do lançamento", params: ["origem"], render: () => (
+        <select value={filtros.origem ?? ""} onChange={(e) => navegar({ origem: e.target.value || null })} className={inputFiltro(filtros.origem)} aria-label="Origem do lançamento" data-filtro="origem">
+          <option value="">Todas</option>
+          {ORIGENS_RECEBER.map((o) => <option key={o} value={o}>{ROTULO_ORIGEM_FILTRO[o]}</option>)}
+        </select>
+      ) },
+      { id: "previsao", label: "Previsão de recebimento", params: ["prevDe", "prevAte"], render: () => deAte("prevDe", "prevAte", "Previsão de recebimento") },
+      { id: "recebimento", label: "Recebimento", params: ["recDe", "recAte"], render: () => deAte("recDe", "recAte", "Recebimento") },
+      { id: "recorrencia", label: "Recorrência", params: ["recorrencia"], render: () => (
+        <select value={filtros.recorrencia ?? ""} onChange={(e) => navegar({ recorrencia: e.target.value || null })} className={inputFiltro(filtros.recorrencia ?? "")} aria-label="Recorrência" data-filtro="recorrencia">
+          <option value="">Todas</option>
+          <option value="SIM">Sim</option>
+          <option value="NAO">Não</option>
+        </select>
+      ) },
+      { id: "status", label: "Situação", params: ["status"], largo: true, render: () => (
+        <div className="flex flex-wrap gap-1.5">
+          {SITUACOES_FILTRO_RECEBER.map((s) => (
+            <button key={s} type="button" data-chip-status={s} onClick={() => toggleStatus(s)} aria-pressed={statusChips.has(s)}
+              className={cn("text-xs px-2.5 py-1 rounded-full border transition-colors", statusChips.has(s) ? "bg-primary-500 border-primary-500 text-white" : "bg-white border-surface-border text-ink-muted hover:border-primary-300")}>
+              {ROTULO_SITUACAO_FILTRO[s]}
+            </button>
+          ))}
+        </div>
+      ) },
+      { id: "valor", label: "Valor da parcela", params: ["valorMin", "valorMax"], render: () => (
+        <div className="flex gap-2">
+          <FiltroTextoUrl param="valorMin" navegar={navegar} tipo="number" placeholder="0,00" rotulo="Valor de" />
+          <FiltroTextoUrl param="valorMax" navegar={navegar} tipo="number" placeholder="0,00" rotulo="Valor até" />
+        </div>
+      ) },
+      { id: "cadastro", label: "Data de cadastro", params: ["cadDe", "cadAte"], render: () => deAte("cadDe", "cadAte", "Data de cadastro") },
+      { id: "aviso", label: "Aviso ao cliente", params: ["aviso"], render: () => (
+        <select value={filtros.aviso ?? ""} onChange={(e) => navegar({ aviso: e.target.value || null })} className={inputFiltro(filtros.aviso ?? "")} aria-label="Aviso ao cliente" data-filtro="aviso">
+          <option value="">Todas</option>
+          <option value={AVISO_PENDENTE}>Vencidas há mais de {DIAS_SEM_AVISO} dias, sem aviso</option>
+        </select>
+      ) },
+      { id: "boleto", label: "Boleto", params: ["boleto"], render: () => (
+        <select value={filtros.boleto ?? ""} onChange={(e) => navegar({ boleto: e.target.value || null })} className={inputFiltro(filtros.boleto ?? "")} aria-label="Boleto" data-filtro="boleto">
+          <option value="">Todos</option>
+          <option value={BOLETO_PROBLEMA}>Com problema</option>
+          <option value={BOLETO_PAGO}>Pago no banco</option>
+        </select>
+      ) },
+      filtroCancelados(navegar),
+    ];
+  };
 
   const faixa: ItemFaixa[] = CARDS.map((c) => ({ id: c.key, rotulo: c.rotulo, cor: c.cor, dica: c.dica, v: resumo[c.key].v, q: resumo[c.key].q }));
 

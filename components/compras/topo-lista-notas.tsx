@@ -51,7 +51,7 @@ export function TopoListaNotas({ total, ajuda, podeImportar, doFinanceiro, verRe
       <CabecalhoLista
         titulo="Notas de compra" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaUrl lista="notas-compra" placeholder="Pesquisar notas" rotulo="Pesquisar nº, fornecedor, CNPJ ou chave" />}
-        filtros={<BotaoFiltros tela="notas-compra" filtros={filtros} navegar={navegar} paramsExtras={["semObra"]} />}
+        filtros={<BotaoFiltros filtros={filtros} navegar={navegar} paramsExtras={["semObra"]} />}
         novo={podeImportar ? (
           <BotaoNovo rotulo="Importar NF de compra" onClick={() => setImportando(true)} dados={{ "data-importar-xml": "" }}
             opcoes={verRecebidas ? [{ id: "automatico", rotulo: "Importar automaticamente", icone: Inbox, href: "/financeiro/notas-recebidas?tipo=nfe", dados: { "data-importar-automatico": "" } }] : []} />

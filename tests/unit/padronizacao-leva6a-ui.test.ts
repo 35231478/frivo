@@ -136,9 +136,10 @@ describe("Leva 6A — /contratos: lista no padrão e permissão no botão", () =
     expect(topo.querySelector("[data-busca-lista] input")).toBeTruthy();
     expect(topo.querySelector("[data-abrir-filtros]")).toBeTruthy();
     expect(topo.querySelector("[data-novo-contrato]")!.getAttribute("href")).toBe("/contratos/novo");
-    // os cartões de resumo e a faixa "Mais filtros" saíram do alto
+    // os cartões de resumo saíram do alto; Mais filtros ao lado da busca, com o painel fechado
     expect($("[data-card-resumo]")).toBeNull();
-    expect(caixa.textContent).not.toContain("Mais filtros");
+    expect(txt(topo.querySelector("[data-mais-filtros]"))).toBe("Mais filtros");
+    expect($("[data-painel-filtros]")).toBeNull();
     await clicar(topo.querySelector("[data-mais-acoes]"));
     expect($("[data-ir-relatorio]")!.getAttribute("href")).toBe("/contratos/relatorio");
     expect($("[data-ir-reajustes]")!.getAttribute("href")).toBe("/contratos/reajustes");

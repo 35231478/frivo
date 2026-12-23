@@ -526,11 +526,11 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
   it("\"Mais filtros\" tem \"Mostrar cancelados\" (padrão da casa): marca liga ?cancelados=1, desmarca tira", async () => {
     await montarTela();
     await clicar($("[data-mais-filtros]"));
-    expect($$("[data-filtro-opcao]").map((o) => o.getAttribute("data-filtro-opcao"))).toContain("cancelados");
-    await clicar($("[data-filtro-opcao=cancelados]"));
+    expect($$("[data-filtro-caixa]").map((o) => o.getAttribute("data-filtro-caixa"))).toContain("cancelados");
     const check = $<HTMLInputElement>("[data-check-cancelados]")!;
     expect(check.checked).toBe(false);
     await clicar(check);
+    await clicar($("[data-aplicar-filtros]"));
     expect(ultimaUrl()).toBe("/financeiro/contas-receber?cancelados=1");
   });
 

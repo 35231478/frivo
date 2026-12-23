@@ -93,7 +93,7 @@ describe("lista de OS igual ao Field", () => {
     const topo = $("[data-cabecalho-lista]")!;
     expect(txt(topo.querySelector("h1"))).toBe("Ordens de serviço");
     expect(topo.querySelector("[data-busca-lista] [data-busca]")).not.toBeNull();
-    expect(txt(topo.querySelector("[data-abrir-filtros]"))).toContain("Filtros");
+    expect(txt(topo.querySelector("[data-abrir-filtros]"))).toMatch(/^Mais filtros/);
     expect(topo.querySelector("[data-nova-os]")!.getAttribute("href")).toBe("/ordens/nova");
     expect(topo.querySelector("[data-colunas-menu]")).toBeNull(); // o "Colunas" mora na barra da própria tabela
     expect($("[data-colunas-menu]")).not.toBeNull();
@@ -102,7 +102,8 @@ describe("lista de OS igual ao Field", () => {
     expect($("[data-menu-acoes] [data-exportar-lista]")!.getAttribute("href")).toBe("/api/ordens/export?status=ABERTA");
     // o filtro aplicado vira etiqueta com X
     expect(txt($('[data-etiqueta-filtro="status"]'))).toBe("Status: Aberta");
-    expect($("[data-mais-filtros]")).toBeNull();
+    // o botão fica ao lado da busca, na mesma linha
+    expect(topo.querySelector("[data-busca-lista]")!.parentElement!.contains(topo.querySelector("[data-mais-filtros]"))).toBe(true);
   });
 
   it("os filtros rápidos viram contadores na barra da tabela (só os que têm contagem), com o período ao lado; ligados, viram etiqueta", async () => {
@@ -174,56 +175,32 @@ describe("lista de OS igual ao Field", () => {
     } finally { papel = "ADMIN"; perms = null; }
   });
 
-  it("gaveta Filtros: sem aviso fixo (17/12, OP M8: a explicação fica no ⓘ do título), Pesquisar filtros, os filtros do Field primeiro, cada um vale na hora e sai pelo X", async () => {
+  it("painel Mais filtros: sem aviso fixo (17/12, OP M8: a explicação fica no ⓘ do título), os filtros do Field primeiro; as escolhas vão juntas no Aplicar", async () => {
     await montar();
     await clicar($("[data-abrir-filtros]"));
     expect($("[data-aviso-filtros]")).toBeNull();
     const ordem = $$("[data-cartao-filtro]").map((c) => c.getAttribute("data-cartao-filtro"));
     expect(ordem.slice(0, 9)).toEqual(["numero", "descricao", "tipoOsId", "marcadorId", "abertura", "uf", "clienteId", "localizacao", "cep"]);
-    await digitar($<HTMLInputElement>("[data-pesquisar-filtros]"), "estado");
-    expect($$("[data-cartao-filtro]").map((c) => c.getAttribute("data-cartao-filtro"))).toEqual(["uf"]);
-    await digitar($<HTMLInputElement>("[data-pesquisar-filtros]"), "nada disso");
-    expect(txt($("[data-sem-filtro]"))).toContain("Nenhum filtro");
-    await digitar($<HTMLInputElement>("[data-pesquisar-filtros]"), "");
     await clicar($("[data-filtro-uf=GO]"));
-    expect(ultimaUrl()).toBe("/ordens?uf=GO");
     await clicar($("[data-filtro-marcador=Garantia]"));
-    expect(ultimaUrl()).toBe("/ordens?marcadorId=m1");
-    // recolher e abrir o cartão
-    await clicar($("[data-recolher-filtro=cep]"));
-    expect($("[data-corpo-filtro=cep]")).toBeNull();
-    await clicar($("[data-recolher-filtro=cep]"));
-    expect($("[data-corpo-filtro=cep]")).not.toBeNull();
-    // com filtro ligado: o X tira só ele; "Limpar filtros" do rodapé tira todos e a busca
+    expect($("[data-filtro-uf=GO]")!.getAttribute("aria-pressed")).toBe("true");
+    await clicar($("[data-aplicar-filtros]"));
+    expect(ultimaUrl()).toBe("/ordens?uf=GO&marcadorId=m1");
+    expect($("[data-painel-filtros]")).toBeNull();
+    // com filtro ligado: o X da etiqueta tira só ele; Limpar tira todos e a busca
     await montar("uf=GO&cep=74000&busca=x");
     expect(txt($("[data-filtros-ativos]"))).toBe("2");
-    await clicar($("[data-abrir-filtros]"));
-    await clicar($("[data-tirar-filtro=uf]"));
+    await clicar($("[data-tirar-etiqueta=uf]"));
     expect(ultimaUrl()).toBe("/ordens?cep=74000&busca=x");
-    await clicar($("[data-limpar-gaveta]"));
+    await clicar($("[data-abrir-filtros]"));
+    await clicar($("[data-limpar-painel]"));
     expect(ultimaUrl()).toBe("/ordens?");
-    // sem nada ligado, "Limpar filtros" fica apagado e diz por quê
+    // sem nada ligado, Limpar fica apagado e diz por quê
     await montar();
     await clicar($("[data-abrir-filtros]"));
-    const limpar = $<HTMLButtonElement>("[data-limpar-gaveta]")!;
+    const limpar = $<HTMLButtonElement>("[data-limpar-painel]")!;
     expect(limpar.disabled).toBe(true);
     expect(limpar.title).toBe("Nenhum filtro aplicado");
-  });
-
-  it("a estrela guarda o favorito da pessoa (navegador e servidor) e abre a aba Favoritos", async () => {
-    await montar();
-    await clicar($("[data-abrir-filtros]"));
-    expect($$("button").some((b) => txt(b) === "Favoritos")).toBe(false);
-    await clicar($("[data-favoritar-filtro=cep]"));
-    expect($("[data-favoritar-filtro=cep]")!.getAttribute("aria-pressed")).toBe("true");
-    const put = chamadas.find((c) => c.init?.method === "PUT")!;
-    expect(put.url).toBe("/api/preferencias/filtros:ordens");
-    expect(JSON.parse(String(put.init!.body))).toEqual({ favoritos: ["cep"] });
-    await clicar($$("button").find((b) => txt(b) === "Favoritos")!);
-    expect($$("[data-cartao-filtro]").map((c) => c.getAttribute("data-cartao-filtro"))).toEqual(["cep"]);
-    // tirar a última estrela volta para Todos
-    await clicar($("[data-favoritar-filtro=cep]"));
-    expect($$("[data-cartao-filtro]").length).toBeGreaterThan(9);
   });
 });
 

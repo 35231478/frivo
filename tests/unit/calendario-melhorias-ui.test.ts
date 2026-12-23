@@ -331,29 +331,31 @@ describe("Calendário — cabeçalho compacto, sem perder filtro", () => {
     await montar(createElement(CalendarioPainel, { celulas: CELULAS, eventosPorDia: EVENTOS, opcoes: OPCOES, totalMes: 5 } as any));
   };
   const campos = () => $("#filtros-calendario")!;
+  // Dois botões iguais: o do celular, no alto, e o do computador, no fim da faixa
+  const maisDoComputador = () => $("#filtros-calendario [data-mais-filtros]");
 
   it("os 5 filtros estão numa faixa só (sem rótulo em cima: o nome está no campo e no leitor de tela) e \"Mais filtros\" traz os outros 2", async () => {
     await abrir();
-    const nomes = () => $$("#filtros-calendario [aria-label], [data-filtros-extras] [aria-label]").map((e) => e.getAttribute("aria-label"));
+    const nomes = () => $$("#filtros-calendario [aria-label], [data-painel-filtros] [aria-label]").map((e) => e.getAttribute("aria-label"));
     expect(nomes()).toEqual(["Cliente", "Tipo de OS", "Número da OS", "Local", "Técnico"]);
     expect($$("[data-filtros-calendario] label")).toEqual([]);
     expect(txt($("[data-resumo-calendario]"))).toBe("5 ordens de serviço");
-    expect($("[data-mais-filtros]")!.getAttribute("aria-expanded")).toBe("false");
-    await clicar($("[data-mais-filtros]"));
-    expect($("[data-mais-filtros]")!.getAttribute("aria-expanded")).toBe("true");
+    expect(maisDoComputador()!.getAttribute("aria-expanded")).toBe("false");
+    await clicar(maisDoComputador());
+    expect(maisDoComputador()!.getAttribute("aria-expanded")).toBe("true");
     expect(nomes()).toEqual(["Cliente", "Tipo de OS", "Número da OS", "Local", "Técnico", "Status", "Prioridade"]);
   });
 
-  it("no celular a faixa começa recolhida e \"Filtros\" abre; no computador os campos estão sempre à vista", async () => {
+  it("no celular a faixa começa recolhida e \"Mais filtros\" abre; no computador os campos estão sempre à vista", async () => {
     await abrir();
     const b = $("[data-abrir-filtros]")!;
-    expect(b.className).toContain("md:hidden"); // o botão só existe no celular
+    expect(b.parentElement!.className).toContain("md:hidden"); // o botão só existe no celular
     expect(b.getAttribute("aria-expanded")).toBe("false");
-    expect(b.getAttribute("aria-controls")).toBe("filtros-calendario");
     // recolhida no celular (hidden) e sempre visível a partir do md (md:flex)
     expect(campos().className.split(" ")).toEqual(expect.arrayContaining(["hidden", "md:flex"]));
     await clicar(b);
     expect(b.getAttribute("aria-expanded")).toBe("true");
+    expect(b.getAttribute("aria-controls")).toBe("filtros-calendario");
     expect(campos().className.split(" ")).toContain("grid");
     expect(campos().className.split(" ")).not.toContain("hidden");
   });

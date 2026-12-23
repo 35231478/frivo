@@ -120,12 +120,12 @@ describe("lista de OS: filtro 'Atribuição › Sem técnico'", () => {
 
   it("escolher 'Sem técnico' vai para a URL; chegando pelo painel, o filtro já está ligado e 'Limpar filtros' o tira", async () => {
     await lista();
-    // a gaveta Filtros (como no Field): cada filtro é um cartão aberto
+    // o painel Mais filtros: cada filtro é um campo
     await clicar($("[data-abrir-filtros]"));
-    const sel = $<HTMLSelectElement>("[data-corpo-filtro=tecnico] select[aria-label='Atribuição']")!;
+    const sel = $<HTMLSelectElement>("[data-cartao-filtro=tecnico] select[aria-label='Atribuição']")!;
     expect([...sel.options].map((o) => [o.value, o.textContent])).toEqual([["", "Todas"], ["sem", "Sem técnico"]]);
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(sel, "sem"); sel.dispatchEvent(new Event("change", { bubbles: true })); });
-    await esperar();
+    await clicar($("[data-aplicar-filtros]"));
     expect(ultimaUrl()).toBe("/ordens?tecnico=sem");
     await lista("tecnico=sem");
     expect(txt($("[data-filtros-ativos]"))).toBe("1");

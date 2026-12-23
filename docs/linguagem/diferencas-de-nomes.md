@@ -92,7 +92,7 @@ Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (C
 | Novo contrato (print) | Categoria financeira, Centro de custo, Classificação, Informações de pagamento | Os mesmos | Igual |
 | Novo contrato (print) | Vendedor responsável | Vendedor, no alto da tela | Fica: decisão COM-1.2 |
 | Contratos, faixa (doc) | Encerrados, Vencidos, Vencendo, Ativos, Todos | Os mesmos | Igual |
-| Orçamentos, contratos, estoque e compras, botão dos filtros (doc) | Mais filtros | Filtros | Decidir: em 12/12 ficou Filtros em todas as listas; a regra de 22/12 pede a palavra do CA nestes módulos |
+| Todas as listas, botão dos filtros (print) | Mais filtros, com a seta, na linha da busca | Filtros | **Corrigido** em 23/12: Mais filtros em todas as listas, Mapa, Linha do tempo e Agenda; com um filtro só, ele fica à vista e o botão não existe |
 | Nova tabela de preços (print) | Nome da tabela de preços | Nome | **Corrigido** |
 | Nova tabela de preços (print) | Regra de ajuste de preços, Operação | Regra automática, Sobre o catálogo | **Corrigido** |
 | Nova tabela de preços (print) | Somar, Subtrair | Acréscimo, Desconto | Fica: no Frivo a regra é só percentual |
@@ -110,7 +110,7 @@ Financeiro, contratos, vendas, estoque e compras usam a palavra do Conta Azul (C
 | Menu (print) | Localizações | Locais | Fica: Local é o nome do guia |
 | Menu (print) | Estoques, Ativos, Cadastros | Estoque, Equipamentos e Frota, Configurações | Fica: menu aprovado em 16/12 |
 | Listas, topo (print) | Colunas | Colunas | Igual |
-| Listas, topo (print) | Filtrar, Atualizar | Filtros, sem Atualizar | Fica: decisão de 12/12 (`docs/os-field/passagem-listas.md`); a lista se atualiza sozinha |
+| Listas, topo (print) | Filtrar, Atualizar | Filtros, sem Atualizar | **Corrigido** para Mais filtros (decisão de 23/12, um nome em todo o sistema). Sem Atualizar: a lista se atualiza sozinha |
 | Listas, exportar (print) | Exportar, Exportar Excel | Exportar para o Excel, no Mais ações | Fica: decisão de 12/12 |
 | Listas, rodapé (print) | Itens por página, Exibindo 1-25 de N | Itens por página, 1–25 de N | Igual no nome |
 | OS, lista, coluna e filtro (print) | Identificador | Número | **Corrigido**. A OS aberta e as Atividades já diziam Identificador |
@@ -164,5 +164,5 @@ Com estes prints, a comparação fecha.
 
 ## Para decidir
 
-1. **Botão dos filtros** em orçamentos, contratos, estoque e compras: Filtros (decisão de 12/12) ou Mais filtros (regra de 22/12)? Sugestão: Mais filtros.
+1. **Botão dos filtros**: decidido em 23/12, Mais filtros em todas as listas.
 2. **Conta vencida:** Vencido N dias (hoje) ou Em aberto com a barra vermelha, como no CA? Sugestão: Vencido N dias, que informa mais.

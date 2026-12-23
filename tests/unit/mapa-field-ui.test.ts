@@ -69,9 +69,12 @@ async function abrir(props: Record<string, unknown> = {}, inicial = resposta([te
     } as any));
   });
 }
+/** Abre o Mais filtros, escolhe e aplica */
 async function escolher(rotulo: string, valor: string) {
+  if (!$("[data-painel-filtros]")) await act(async () => { $("[data-mais-filtros]")!.click(); });
   const s = $(`[data-filtro="${rotulo}"]`) as HTMLSelectElement;
   await act(async () => { s.value = valor; s.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => { $("[data-aplicar-filtros]")!.click(); });
 }
 
 beforeEach(() => {
@@ -117,7 +120,6 @@ describe("Mapa no padrão do Field", () => {
 
   it("filtro: técnico, equipe, tipo e situação valem para pinos, técnicos e listas; Limpar volta tudo", async () => {
     await abrir();
-    await act(async () => { $("[data-abrir-filtros]")!.click(); });
     await escolher("Equipe", "eq1");
     expect(mapa().getAttribute("data-pinos")).toBe("1:AGENDADA");
     expect(mapa().getAttribute("data-marcadores")).toBe("tAna");
@@ -128,7 +130,8 @@ describe("Mapa no padrão do Field", () => {
     await escolher("Situação", "");
     await escolher("Tipo de OS", "tp1");
     expect(mapa().getAttribute("data-pinos")).toBe("1:AGENDADA");
-    await act(async () => { $("[data-limpar-filtros]")!.click(); });
+    await act(async () => { $("[data-mais-filtros]")!.click(); });
+    await act(async () => { $("[data-limpar-painel]")!.click(); });
     expect(mapa().getAttribute("data-pinos")).toBe("1:AGENDADA,2:IMPEDIDA");
   });
 

@@ -28,6 +28,7 @@ import { GavetaImportacao } from "@/components/importacao/importar-planilha";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
+import { valoresDe, type MontarFiltros } from "@/components/listagem/painel-filtros";
 import { FiltroBusca, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { TAMANHO_OPERACIONAL } from "@/lib/listagem";
 
@@ -103,7 +104,12 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
     navegar({ ordem: k === "nome" ? null : k, dir: dir === "asc" ? null : "desc" });
   }
 
-  const filtros = filtrosEquipamentos({ f, opcoes, navegar, usaSituacao, temQr });
+  const montarFiltros: MontarFiltros = (l) => filtrosEquipamentos({
+    // Os três liga/desliga têm outro nome na URL
+    f: Object.assign(Object.create(valoresDe(f, l)), { semExterna: l.get("semExterna") === "1", etiquetaAConfirmar: l.get("etiqueta") === "1", medicaoFora: l.get("medicao") === "fora" }),
+    clienteDaLista: f.cliente, opcoes, navegar: l.navegar, usaSituacao, temQr,
+  });
+  const filtros = filtrosEquipamentos({ f, clienteDaLista: f.cliente, opcoes, navegar, usaSituacao, temQr });
   const filtrosAtivos = !!f.q || filtros.some((d) => d.params.some((k) => valorNaUrl(f, k)));
 
   // Os atalhos do parque (só os que têm contagem; Ativos sempre). Ativos volta ao padrão: ativos, sem atalho
@@ -134,7 +140,7 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
       <CabecalhoLista
         titulo="Equipamentos" total={total} carregando={pendente}
         busca={<CampoBusca valor={busca} onChange={setBusca} carregando={pendente} sugerir={sugerir} onEscolher={(s) => s.href && roteador.push(s.href)} placeholder="Pesquisar equipamentos" rotulo="Pesquisar nome, modelo, marca, nº série, TAG, cliente, setor" />}
-        filtros={<BotaoFiltros tela="equipamentos" filtros={filtros} navegar={navegar} />}
+        filtros={<BotaoFiltros filtros={montarFiltros} navegar={navegar} />}
         maisAcoes={<MaisAcoes acoes={maisAcoes} />}
         novo={podeCriar ? (
           <BotaoNovo
@@ -220,11 +226,11 @@ const ROTULO_STATUS: Record<string, string> = { inativo: "Inativos", todos: "Tod
 const ROTULO_QR: Record<string, string> = { com: "Com QR", sem: "Sem QR" };
 
 /**
- * Os filtros do painel Filtros (os mesmos parâmetros da URL de antes). A unidade só aparece depois do cliente; o
+ * Os filtros do painel Mais filtros (os mesmos parâmetros da URL de antes). A unidade só aparece depois do cliente; o
  * status padrão (ativos) não conta como filtro: o contador Ativos já diz isso.
  */
-function filtrosEquipamentos({ f, opcoes, navegar, usaSituacao, temQr }: {
-  f: FiltrosListagem; opcoes: Props["opcoes"]; navegar: (m: Record<string, string | null>) => void; usaSituacao: boolean; temQr: boolean;
+function filtrosEquipamentos({ f, clienteDaLista, opcoes, navegar, usaSituacao, temQr }: {
+  f: FiltrosListagem; clienteDaLista: string; opcoes: Props["opcoes"]; navegar: (m: Record<string, string | null>) => void; usaSituacao: boolean; temQr: boolean;
 }): FiltroDef[] {
   const garantias = [
     { value: "vigente", label: "Em garantia" }, { value: "vencendo", label: `Vencendo (≤${f.avisoGarantiaDias ?? DIAS_AVISO_GARANTIA}d)` },
@@ -242,8 +248,8 @@ function filtrosEquipamentos({ f, opcoes, navegar, usaSituacao, temQr }: {
         <FiltroBusca valor={f.cliente} onChange={(v) => navegar({ cliente: v || null, unidade: null, setor: null })} opcoes={opcoes.clientes} rotulo="Cliente" vazio="Todos os clientes" param="cliente" />
       ),
     },
-    // A unidade depende do cliente: o filtro só aparece depois de escolher um
-    ...(f.cliente || f.unidade ? [{
+    // O local depende do cliente: as opções vêm do servidor, então o filtro só aparece com o cliente já aplicado
+    ...((f.cliente || f.unidade) && f.cliente === clienteDaLista ? [{
       id: "unidade", label: "Local", params: ["unidade"],
       etiqueta: () => `Unidade: ${rotuloDe(opcoes.unidades, f.unidade)}`,
       render: () => (

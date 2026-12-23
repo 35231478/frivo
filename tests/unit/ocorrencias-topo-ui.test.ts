@@ -85,6 +85,7 @@ describe("Pendências técnicas: o alto da lista", () => {
       sel.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await esperar();
+    await clicar($("[data-aplicar-filtros]"));
     expect(ultimaUrl()).toContain("situacao=encerradas");
     expect(ultimaUrl()).not.toContain("etapa");
   });

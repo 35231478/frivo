@@ -22,8 +22,9 @@ import { StatusPill, TOM_ESTAGIO_OS } from "@/components/ui/status-pill";
 import { ROTULO_ESTAGIO, type EstagioOs } from "@/lib/os/status";
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { FiltroTextoUrl, inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
+import type { MontarFiltros } from "@/components/listagem/painel-filtros";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
-import { BarraDaLista, ContadoresLista, FiltrosAplicados, type Contador, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
+import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador, type EtiquetaFiltro } from "@/components/listagem/filtros-lista";
 import { urlDoAtalho, urlVizinho, type Periodo } from "@/lib/periodo";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
@@ -32,7 +33,6 @@ import { formatarDiaCivil } from "@/lib/os/prazos";
 import { FILTROS_PRAZO, ROTULO_FILTRO_PRAZO } from "@/lib/os/prazo-execucao";
 import { Plus, Headset, MessageCircle, Pencil, Eye, Sheet } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
-import { GavetaFiltros } from "@/components/listagem/gaveta-filtros";
 import { InputData } from "@/components/ui/input-data";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { EtiquetaPedido, type PedidoDaLinha } from "@/components/pedido-cliente/etiqueta-pedido";
@@ -256,13 +256,6 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [periodo, semAgenda, daLista]);
 
-  function toggleLista(param: string, valor: string) {
-    const atual = get(param).split(",").filter(Boolean);
-    const novo = atual.includes(valor) ? atual.filter((x) => x !== valor) : [...atual, valor];
-    setParams({ [param]: novo.join(",") || null });
-  }
-  const naLista = (param: string, valor: string) => get(param).split(",").includes(valor);
-
   function ordenarPor(campo: string) {
     if (sortAtual === campo) setParams({ dir: dirAtual === "asc" ? "desc" : "asc" });
     else setParams({ sort: campo, dir: "desc" });
@@ -280,13 +273,20 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
   const chip = (ligado: boolean) => cn("text-xs px-2.5 py-1 rounded-full border transition-colors",
     ligado ? "bg-acento-claro border-acento/40 text-acento font-semibold" : "bg-white border-surface-border text-ink-muted hover:border-acento/40 hover:text-ink");
 
-  // Os filtros da gaveta Filtros (como no Field): primeiro os que o Field tem, depois os do Frivo
+  // Os filtros do painel Mais filtros (como no Field): primeiro os que o Field tem, depois os do Frivo
   const rotuloDe = (ops: OpcaoBusca[] | undefined, v: string) => ops?.find((o) => o.value === v)?.label ?? v;
-  const rotulosDe = (param: string, rotulos: Record<string, string>) => get(param).split(",").filter(Boolean).map((v) => rotulos[v] ?? v).join(", ");
   const dataCurta = (v: string) => (v ? formatarDiaCivil(v) : "");
-  const filtrosOs: FiltroDef[] = [
-          { id: "numero", label: "Identificador", params: ["numero"], etiqueta: () => `Identificador: ${get("numero")}`, render: () => <FiltroTextoUrl param="numero" navegar={(m) => setParams(m)} placeholder="Número ou parte dele" rotulo="Número da OS" /> },
-          { id: "descricao", label: "Descrição", params: ["descricao"], etiqueta: () => `Descrição: ${get("descricao")}`, render: () => <FiltroTextoUrl param="descricao" navegar={(m) => setParams(m)} placeholder="Uma palavra da descrição" rotulo="Descrição" /> },
+  const montarFiltros: MontarFiltros = ({ get, navegar: setParams }) => {
+    function toggleLista(param: string, valor: string) {
+      const atual = get(param).split(",").filter(Boolean);
+      const novo = atual.includes(valor) ? atual.filter((x) => x !== valor) : [...atual, valor];
+      setParams({ [param]: novo.join(",") || null });
+    }
+    const naLista = (param: string, valor: string) => get(param).split(",").includes(valor);
+    const rotulosDe = (param: string, rotulos: Record<string, string>) => get(param).split(",").filter(Boolean).map((v) => rotulos[v] ?? v).join(", ");
+    return [
+          { id: "numero", label: "Identificador", params: ["numero"], etiqueta: () => `Identificador: ${get("numero")}`, render: () => <FiltroTextoUrl param="numero" navegar={setParams} placeholder="Número ou parte dele" rotulo="Número da OS" /> },
+          { id: "descricao", label: "Descrição", params: ["descricao"], etiqueta: () => `Descrição: ${get("descricao")}`, render: () => <FiltroTextoUrl param="descricao" navegar={setParams} placeholder="Uma palavra da descrição" rotulo="Descrição" /> },
           { id: "tipoOsId", label: "Tipo de OS", params: ["tipoOsId"], etiqueta: () => `Tipo de OS: ${rotuloDe(opcoes.tiposOs, get("tipoOsId"))}`, render: () => (
             <select value={get("tipoOsId")} onChange={(e) => setParams({ tipoOsId: e.target.value || null })} className={inputFiltro(get("tipoOsId"))} aria-label="Tipo de OS">
               <option value="">Todos</option>
@@ -322,8 +322,8 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
             ) : <p className="text-xs text-ink-muted">Nenhum local com o estado preenchido.</p>
           ) },
           { id: "clienteId", label: "Cliente", params: ["clienteId"], etiqueta: () => `Cliente: ${rotuloDe(opcoes.clientes, get("clienteId"))}`, render: () => <BuscaSelect value={get("clienteId")} onChange={(v) => setParams({ clienteId: v || null })} options={opcoes.clientes} placeholder="Todos" /> },
-          { id: "localizacao", label: "Localização", params: ["localizacao"], etiqueta: () => `Localização: ${get("localizacao")}`, render: () => <FiltroTextoUrl param="localizacao" navegar={(m) => setParams(m)} placeholder="O nome do local" rotulo="Localização" /> },
-          { id: "cep", label: "CEP", params: ["cep"], etiqueta: () => `CEP: ${get("cep")}`, render: () => <FiltroTextoUrl param="cep" navegar={(m) => setParams(m)} placeholder="O CEP ou o começo dele" rotulo="CEP" /> },
+          { id: "localizacao", label: "Localização", params: ["localizacao"], etiqueta: () => `Localização: ${get("localizacao")}`, render: () => <FiltroTextoUrl param="localizacao" navegar={setParams} placeholder="O nome do local" rotulo="Localização" /> },
+          { id: "cep", label: "CEP", params: ["cep"], etiqueta: () => `CEP: ${get("cep")}`, render: () => <FiltroTextoUrl param="cep" navegar={setParams} placeholder="O CEP ou o começo dele" rotulo="CEP" /> },
           { id: "status", label: "Status", params: ["status"], largo: true, etiqueta: () => `Status: ${rotulosDe("status", LABELS_STATUS_OS)}`, render: () => (
             <div className="flex flex-wrap items-center gap-1.5">
               {Object.entries(LABELS_STATUS_OS).map(([v, l]) => (
@@ -376,6 +376,8 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
           // Projetos (O-1, PR B): as OS de uma obra
           ...(opcoes.projetos?.length ? [{ id: "projetoId", label: "Obra", params: ["projetoId"], etiqueta: () => `Obra: ${rotuloDe(opcoes.projetos, get("projetoId"))}`, render: () => <BuscaSelect value={get("projetoId")} onChange={(v) => setParams({ projetoId: v || null })} options={opcoes.projetos!} placeholder="Todas" rotulo="Obra" /> }] : []),
   ];
+  };
+  const filtrosOs = montarFiltros({ get, navegar: (m) => setParams(m) });
 
   // Os filtros rápidos (Aguardando pedido, Sem agendamento, as filas das Pendências): contadores na barra da tabela,
   // só os que têm contagem (ou o ligado, para poder desligar); ligados, também viram etiqueta com X
@@ -428,7 +430,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
             sugerir={sugerir} onEscolher={(s) => s.href && router.push(s.href)} carregando={pendente}
           />
         }
-        filtros={<GavetaFiltros tela="ordens" filtros={filtrosOs} navegar={(m) => setParams(m)} paramsExtras={["busca", ...PARAMS_RAPIDOS_OS, "agenda"]} rotulo="Filtros" />}
+        filtros={<BotaoFiltros filtros={montarFiltros} navegar={(m) => setParams(m)} paramsExtras={["busca", ...PARAMS_RAPIDOS_OS, "agenda"]} />}
         maisAcoes={<MaisAcoes acoes={maisAcoes} />}
         novo={pode("ordens", "criar") ? <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-nova-os": "" }} /> : null}
       />

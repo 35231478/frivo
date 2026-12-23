@@ -112,7 +112,7 @@ export function CumprimentoClient({ periodo, resumo, linhas, semPrazo, opcoes, p
     <>
       <CabecalhoLista
         titulo="Cumprimento de prazos" ajuda={ajuda ? <Dica texto={ajuda} rotulo="Cumprimento de prazos" lado="direita" /> : null} total={linhas.length}
-        filtros={<BotaoFiltros tela="cumprimento-prazos" filtros={filtros} navegar={navegar} />}
+        filtros={<BotaoFiltros filtros={filtros} navegar={navegar} />}
         maisAcoes={exportar ? <MaisAcoes acoes={[{ id: "pdf", rotulo: "PDF do cliente", icone: Download, href: urlPdf, dados: { "data-baixar-pdf": "" } }]} /> : null}
       />
       <FiltrosAplicados filtros={filtros} navegar={navegar} />

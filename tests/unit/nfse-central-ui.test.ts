@@ -193,18 +193,18 @@ describe("período, busca e filtros (na URL)", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(400); });
     expect(ultimaUrl()).toBe("/financeiro/notas-fiscais?q=Hospital");
     vi.useRealTimers();
-    await clicar($("[data-mais-filtros]")); await clicar($("[data-filtro-opcao=situacao]")); // o select aparece ao escolher no menu
+    await clicar($("[data-mais-filtros]"));
     const sel = async (s: string, v: string) => act(async () => {
       const el = $(s) as HTMLSelectElement;
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(el, v);
       el.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await sel("[data-filtro-situacao]", "transmissao");
-    expect(ultimaUrl()).toContain("situacao=transmissao");
-    await clicar($("[data-mais-filtros]")); await clicar($("[data-filtro-opcao=ambiente]"));
     await sel("[data-filtro-ambiente]", "PRODUCAO");
-    expect(ultimaUrl()).toContain("ambiente=PRODUCAO");
     expect($$("[data-filtro-situacao] option").map(txt)).toEqual(["Todas as situações", "Em transmissão", "Emitidas", "Com falha", "Canceladas"]);
+    await clicar($("[data-aplicar-filtros]"));
+    expect(ultimaUrl()).toContain("situacao=transmissao");
+    expect(ultimaUrl()).toContain("ambiente=PRODUCAO");
   });
 
   it("vazio: mensagem do período e 'Limpar busca'", async () => {

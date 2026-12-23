@@ -15,6 +15,7 @@ import { AlternarVisao, CampoBusca, sugerirPorUrl, Paginacao, SelectFiltro, type
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
+import { valoresDe, type MontarFiltros } from "@/components/listagem/painel-filtros";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
@@ -78,6 +79,7 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
   }
   const filtrosAtivos = [f.q, f.tipos.length, f.status !== "ativo", f.aviso].filter(Boolean).length;
   const alternarAviso = (a: FiltrosVeiculos["aviso"]) => navegar({ aviso: f.aviso === a ? null : a, ...(f.status === "inativo" ? { status: null } : {}) });
+  const montarFiltros: MontarFiltros = (l) => filtrosVeiculos({ f: valoresDe(f, l), tipos, navegar: l.navegar, diasAviso: resumo.diasAviso, usaChecklist: resumo.semChecklist != null });
   const filtros = filtrosVeiculos({ f, tipos, navegar, diasAviso: resumo.diasAviso, usaChecklist: resumo.semChecklist != null });
 
   // Os indicadores da frota (só os que têm contagem; Em uso sempre). Em uso volta ao padrão: em uso, sem atalho
@@ -109,7 +111,7 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
       <CabecalhoLista
         titulo="Veículos" total={total} carregando={pendente}
         busca={<CampoBusca valor={busca} onChange={setBusca} carregando={pendente} sugerir={sugerir} onEscolher={(s) => s.href && roteador.push(s.href)} rotulo="Pesquisar veículo" placeholder="Pesquisar veículos" />}
-        filtros={<BotaoFiltros tela="veiculos" filtros={filtros} navegar={navegar} />}
+        filtros={<BotaoFiltros filtros={montarFiltros} navegar={navegar} />}
         maisAcoes={<MaisAcoes acoes={maisAcoes} />}
         novo={podeGerenciar ? <BotaoNovo rotulo="Novo veículo" href="/veiculos/novo" dados={{ "data-novo-veiculo": "" }} /> : null}
       />
@@ -166,7 +168,7 @@ export function VeiculosListaClient({ itens, total, filtros: f, tipos, resumo }:
   );
 }
 
-/* ───────── Filtros (o painel do botão Filtros e as etiquetas) ───────── */
+/* ───────── Filtros (o painel do botão Mais filtros e as etiquetas) ───────── */
 const ROTULO_STATUS: Record<string, string> = { manutencao: "Em manutenção", inativo: "Inativos", todos: "Todos" };
 
 function filtrosVeiculos({ f, tipos, navegar, diasAviso, usaChecklist }: {

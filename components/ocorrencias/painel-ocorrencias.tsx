@@ -22,6 +22,7 @@ import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import { cn } from "@/lib/utils";
 import { BotaoNovo, CabecalhoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { useLeituraUrl, type MontarFiltros } from "@/components/listagem/painel-filtros";
 import { FiltroCanceladosUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { TabelaPro, type ColunaPro, type LinhaPro } from "@/components/listagem/tabela-pro";
@@ -132,41 +133,42 @@ export function PainelOcorrencias({ tipos, abaInicial, idInicial, aviso, podeOrc
     router.refresh();
   }
 
-  const etapasDaSituacao = ETAPAS.filter((e) => (situacao === "abertas" ? etapaAberta(e) : !etapaAberta(e)));
+  const etapasDe = (qual: string) => ETAPAS.filter((e) => (qual === "abertas" ? etapaAberta(e) : !etapaAberta(e)));
 
   const navegar = (m: Record<string, string | null>) => {
     const q = new URLSearchParams(sp.toString());
     for (const [k, v] of Object.entries(m)) { if (v) q.set(k, v); else q.delete(k); }
     router.replace(q.size ? `${caminho}?${q}` : caminho, { scroll: false });
   };
-  const filtros: FiltroDef[] = [
+  const montarFiltros: MontarFiltros = ({ get, navegar }) => [
     {
       id: "situacao", label: "Situação", params: ["situacao"], etiqueta: () => "Situação: Encerradas",
       render: () => (
-        <Select aria-label="Situação" value={situacao} onChange={(e) => navegar({ situacao: e.target.value === "encerradas" ? "encerradas" : null, etapa: null })} data-filtro-situacao>
+        <Select aria-label="Situação" value={get("situacao") || "abertas"} onChange={(e) => navegar({ situacao: e.target.value === "encerradas" ? "encerradas" : null, etapa: null })} data-filtro-situacao>
           <option value="abertas">Abertas</option>
           <option value="encerradas">Encerradas</option>
         </Select>
       ),
     },
     {
-      id: "etapa", label: "Etapa", params: ["etapa"], etiqueta: () => `Etapa: ${ROTULO_ETAPA[etapa as keyof typeof ROTULO_ETAPA] ?? etapa}`,
+      id: "etapa", label: "Etapa", params: ["etapa"], etiqueta: () => `Etapa: ${ROTULO_ETAPA[get("etapa") as keyof typeof ROTULO_ETAPA] ?? get("etapa")}`,
       render: () => (
-        <Select aria-label="Etapa" value={etapa} onChange={(e) => navegar({ etapa: e.target.value || null })} data-filtro-etapa>
+        <Select aria-label="Etapa" value={get("etapa")} onChange={(e) => navegar({ etapa: e.target.value || null })} data-filtro-etapa>
           <option value="">Todas as etapas</option>
-          {etapasDaSituacao.map((e) => <option key={e} value={e}>{ROTULO_ETAPA[e]}</option>)}
+          {etapasDe(get("situacao") || "abertas").map((e) => <option key={e} value={e}>{ROTULO_ETAPA[e]}</option>)}
         </Select>
       ),
     },
     { id: "minhas", label: "Só as minhas", params: ["minhas"], etiqueta: () => "Só as minhas", render: () => <FiltroCanceladosUrl navegar={navegar} param="minhas" rotulo="Só as minhas" /> },
   ];
+  const filtros = montarFiltros(useLeituraUrl(navegar));
 
   return (
     <div className="space-y-3" data-painel-ocorrencias>
       <CabecalhoLista
         titulo="Pendências técnicas" total={linhas ? lista.length : undefined} ajuda={<Dica texto={AJUDA} rotulo="Pendências técnicas" lado="direita" />}
         busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Pesquisar pendências" rotulo="Cliente, equipamento ou descrição" atalho={false} />}
-        filtros={<BotaoFiltros tela="ocorrencias" filtros={filtros} navegar={navegar} />}
+        filtros={<BotaoFiltros filtros={montarFiltros} navegar={navegar} />}
         novo={<BotaoNovo rotulo="Registrar pendência" onClick={() => setModal("registrar")} dados={{ "data-registrar-ocorrencia": "" }} />}
       />
       <FiltrosAplicados filtros={filtros} navegar={navegar} />

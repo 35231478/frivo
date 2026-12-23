@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Filter, Maximize, Maximize2, MapPinOff, Minimize, Plus, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Maximize, Maximize2, MapPinOff, Minimize, Plus, RefreshCw } from "lucide-react";
+import { BotaoMaisFiltros, PainelFiltrosLocal } from "@/components/listagem/painel-filtros";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
@@ -166,9 +167,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
         </div>
         <div className="flex flex-wrap items-center gap-2 whitespace-nowrap">
           <span className="text-xs text-ink-muted w-full sm:w-auto" data-atualizado-as>{falhou ? "Sem conexão · " : ""}Atualizado às {horaBR(dados.geradoEm)}</span>
-          <Button variant="outline" size="sm" onClick={() => setVerFiltros((v) => !v)} aria-expanded={verFiltros} data-abrir-filtros>
-            <Filter className="w-4 h-4" /> Filtros{filtrosAtivos ? ` (${filtrosAtivos})` : ""}
-          </Button>
+          <BotaoMaisFiltros aberto={verFiltros} ativos={filtrosAtivos} onClick={() => setVerFiltros((v) => !v)} controla="painel-filtros" />
           {(noMapa.length > 0 || pinos.length > 0) && <Button variant="outline" size="sm" onClick={() => { setSelecionado(null); setEnquadrar((n) => n + 1); }} data-enquadrar><Maximize2 className="w-4 h-4" /> Enquadrar todos</Button>}
           <Button variant="outline" size="sm" onClick={atualizar} disabled={atualizando} data-atualizar-mapa><RefreshCw className={cn("w-4 h-4", atualizando && "animate-spin")} /> Atualizar</Button>
           {podeCriar && (
@@ -211,13 +210,16 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
             </div>
           )}
           {verFiltros && (
-            <div className="px-3 py-2 border-b border-surface-border flex flex-wrap items-center gap-2" data-filtros>
-              <FiltroSelect rotulo="Técnico" valor={filtros.tecnico} onChange={(v) => setFiltros((f) => ({ ...f, tecnico: v }))} opcoes={tecnicos.map((t) => ({ value: t.id, label: t.nome }))} />
-              <FiltroSelect rotulo="Equipe" valor={filtros.equipe} onChange={(v) => setFiltros((f) => ({ ...f, equipe: v }))} opcoes={equipes.map((e) => ({ value: e.id, label: e.nome }))} />
-              <FiltroSelect rotulo="Tipo de OS" valor={filtros.tipo} onChange={(v) => setFiltros((f) => ({ ...f, tipo: v }))} opcoes={tiposOs.map((t) => ({ value: t.id, label: t.nome }))} />
-              <FiltroSelect rotulo="Situação" valor={filtros.situacao} onChange={(v) => setFiltros((f) => ({ ...f, situacao: v }))} opcoes={SITUACOES.map((s) => ({ value: s, label: ROTULO_SITUACAO[s] }))} />
-              {filtrosAtivos > 0 && <button type="button" className="text-sm font-semibold text-acento-hover hover:underline" onClick={() => setFiltros(SEM_FILTRO)} data-limpar-filtros>Limpar filtros</button>}
-            </div>
+            <PainelFiltrosLocal id="painel-filtros" valores={filtros} vazio={SEM_FILTRO} onAplicar={setFiltros} onFechar={() => setVerFiltros(false)} className="border-b border-surface-border">
+              {(f, mudar) => (
+                <>
+                  <FiltroSelect rotulo="Técnico" valor={f.tecnico} onChange={(v) => mudar({ tecnico: v })} opcoes={tecnicos.map((t) => ({ value: t.id, label: t.nome }))} />
+                  <FiltroSelect rotulo="Equipe" valor={f.equipe} onChange={(v) => mudar({ equipe: v })} opcoes={equipes.map((e) => ({ value: e.id, label: e.nome }))} />
+                  <FiltroSelect rotulo="Tipo de OS" valor={f.tipo} onChange={(v) => mudar({ tipo: v })} opcoes={tiposOs.map((t) => ({ value: t.id, label: t.nome }))} />
+                  <FiltroSelect rotulo="Situação" valor={f.situacao} onChange={(v) => mudar({ situacao: v })} opcoes={SITUACOES.map((s) => ({ value: s, label: ROTULO_SITUACAO[s] }))} />
+                </>
+              )}
+            </PainelFiltrosLocal>
           )}
           {/* `isolate`: as camadas do Leaflet (z-index alto) não passam por cima do menu e dos avisos do sistema */}
           <div ref={areaMapa} className={cn("relative isolate min-w-0 scroll-mt-4 bg-white", telaCheia ? "h-screen" : "h-[55vh] min-h-[20rem] max-h-[34rem] lg:max-h-none lg:h-[calc(100vh-17rem)]")} data-area-mapa>
@@ -324,7 +326,7 @@ export function MapaClient({ inicial, podeConfigurar, podeCriar = false, dia, ho
 function FiltroSelect({ rotulo, valor, onChange, opcoes }: { rotulo: string; valor: string; onChange: (v: string) => void; opcoes: { value: string; label: string }[] }) {
   return (
     <select aria-label={rotulo} value={valor} onChange={(e) => onChange(e.target.value)} data-filtro={rotulo}
-      className={cn("h-8 rounded-lg border border-surface-border bg-white px-2 text-sm max-w-[13rem]", valor ? "text-ink font-medium" : "text-ink-muted")}>
+      className={cn("h-9 w-full rounded-lg border border-surface-border bg-white px-2 text-sm", valor ? "text-ink font-medium" : "text-ink-muted")}>
       <option value="">{rotulo}</option>
       {opcoes.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>

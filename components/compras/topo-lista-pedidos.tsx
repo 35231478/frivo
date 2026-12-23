@@ -30,11 +30,11 @@ export function TopoListaPedidos({ total, ajuda, podeCriar, compradores }: {
     },
     {
       id: "origem", label: "Origem", params: ["origem"], etiqueta: () => `Origem: ${rotuloDe(ORIGENS, sp.get("origem"))}`,
-      render: () => <FiltroSelectUrl param="origem" vazio="Toda origem" rotulo="Origem" className="w-full" opcoes={ORIGENS} />,
+      render: () => <FiltroSelectUrl param="origem" vazio="Todas" rotulo="Origem" className="w-full" opcoes={ORIGENS} />,
     },
     ...(COMPRADORES.length > 0 ? [{
       id: "compradorId", label: "Comprador", params: ["compradorId"], etiqueta: () => `Comprador: ${rotuloDe(COMPRADORES, sp.get("compradorId"))}`,
-      render: () => <FiltroSelectUrl param="compradorId" vazio="Todos compradores" rotulo="Comprador" className="w-full" opcoes={COMPRADORES} />,
+      render: () => <FiltroSelectUrl param="compradorId" vazio="Todos" rotulo="Comprador" className="w-full" opcoes={COMPRADORES} />,
     } satisfies FiltroDef] : []),
     { id: "abertos", label: "Só abertos", params: ["abertos"], etiqueta: () => "Só abertos", render: () => <FiltroCanceladosUrl navegar={navegar} param="abertos" rotulo="Só abertos" /> },
     { id: "cancelados", label: "Cancelados", params: ["cancelados"], etiqueta: () => "Com os cancelados", render: () => <FiltroCanceladosUrl navegar={navegar} /> },
@@ -44,7 +44,7 @@ export function TopoListaPedidos({ total, ajuda, podeCriar, compradores }: {
       <CabecalhoLista
         titulo="Pedidos de compra" ajuda={ajuda} total={total} carregando={pendente}
         busca={<BuscaUrl lista="pedidos-compra" placeholder="Pesquisar pedidos" rotulo="Pesquisar nº, item, fornecedor, OS…" />}
-        filtros={<BotaoFiltros tela="pedidos-compra" filtros={filtros} navegar={navegar} />}
+        filtros={<BotaoFiltros filtros={filtros} navegar={navegar} />}
         novo={podeCriar ? <BotaoNovo rotulo="Novo pedido avulso" href="/compras/pedidos/novo" dados={{ "data-novo-avulso": "" }} /> : null}
       />
       <FiltrosAplicados filtros={filtros} navegar={navegar} />

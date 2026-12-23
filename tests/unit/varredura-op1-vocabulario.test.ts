@@ -22,9 +22,9 @@ describe("vocabulário nas telas do Operacional", () => {
     expect(ler("components/atividades/otimizador-rotas.tsx")).toContain("Reagendar é na Agenda ou na OS.");
     expect(ler("components/dashboard/secoes.tsx")).toContain("na agenda</Link>");
   });
-  it("Mapa: o botão dos filtros se chama Filtros, como na Linha do tempo e nas listas", () => {
+  it("Mapa: o botão dos filtros é o Mais filtros de todas as listas", () => {
     expect(ler("components/mapa/mapa-client.tsx")).not.toMatch(/\/>\s*Filtrar\{/);
-    expect(ler("components/mapa/mapa-client.tsx")).toMatch(/\/> Filtros\{filtrosAtivos/);
+    expect(ler("components/mapa/mapa-client.tsx")).toMatch(/<BotaoMaisFiltros /);
   });
   it("o histórico gravado segue o mesmo (o portal compara o texto)", () => {
     expect(readFileSync("lib/portal/linha-do-tempo.ts", "utf8")).toContain('ACAO_INATIVADA = "OS inativada (cancelada)"');

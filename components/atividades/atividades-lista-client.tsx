@@ -14,6 +14,7 @@ import { AvatarStack } from "@/components/ui/avatar-stack";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { inputFiltro, type FiltroDef } from "@/components/listagem/barra-filtros";
+import { type MontarFiltros } from "@/components/listagem/painel-filtros";
 import { CampoBusca, Paginacao } from "@/components/listagem/listagem-ui";
 import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
@@ -116,13 +117,13 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
   const chip = (ligado: boolean) => cn("text-xs px-2.5 py-1 rounded-full border transition-colors",
     ligado ? "bg-acento-claro border-acento/40 text-acento font-semibold" : "bg-white border-surface-border text-ink-muted hover:border-acento/40 hover:text-ink");
 
-  const filtros: FiltroDef[] = [
+  const montarFiltros: MontarFiltros = ({ get, navegar: setParams }) => [
     { id: "clienteId", label: "Cliente", params: ["clienteId"], etiqueta: () => `Cliente: ${rotuloDe(opcoes.clientes, get("clienteId"))}`, render: () => <BuscaSelect value={get("clienteId")} onChange={(v) => setParams({ clienteId: v || null })} options={opcoes.clientes} placeholder="Todos" /> },
     { id: "tecnicoId", label: "Colaborador", params: ["tecnicoId"], etiqueta: () => `Colaborador: ${rotuloDe(opcoes.colaboradores, get("tecnicoId"))}`, render: () => <BuscaSelect value={get("tecnicoId")} onChange={(v) => setParams({ tecnicoId: v || null })} options={opcoes.colaboradores} placeholder="Todos" rotulo="Colaborador" /> },
-    { id: "situacao", label: "Situação", params: ["situacao"], largo: true, etiqueta: () => `Situação: ${ROTULO_SITUACAO_ATIVIDADE[situacoes as SituacaoAtividadeLista] ?? situacoes}`, render: () => (
+    { id: "situacao", label: "Situação", params: ["situacao"], largo: true, etiqueta: () => `Situação: ${ROTULO_SITUACAO_ATIVIDADE[get("situacao") as SituacaoAtividadeLista] ?? get("situacao")}`, render: () => (
       <div className="flex flex-wrap items-center gap-1.5">
         {SITUACOES_ATIVIDADE.map((s) => (
-          <button key={s} type="button" onClick={() => setParams({ situacao: situacoes === s ? null : s })} aria-pressed={situacoes === s} className={chip(situacoes === s)} data-filtro-situacao={s}>
+          <button key={s} type="button" onClick={() => setParams({ situacao: get("situacao") === s ? null : s })} aria-pressed={get("situacao") === s} className={chip(get("situacao") === s)} data-filtro-situacao={s}>
             {ROTULO_SITUACAO_ATIVIDADE[s]}
           </button>
         ))}
@@ -141,6 +142,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
       </select>
     ) },
   ];
+  const filtros = montarFiltros({ get, navegar: (m) => setParams(m) });
   // "Atrasadas": chega pelo "Precisa da sua atenção" do Painel (lib/atividades/lista › condAtividadeAtrasada)
   const atrasadas = get("atrasadas") === "1";
   const ligados = PARAMS_FILTROS_ATIVIDADES.some((k) => get(k) !== "") || hoje || atrasadas;
@@ -179,7 +181,7 @@ export function AtividadesListaClient({ atividades, total, pagina, porPagina, op
       <CabecalhoLista
         titulo="Atividades" ajuda={<Dica texto={AJUDA} rotulo="Atividades" lado="direita" />} total={total} carregando={pendente}
         busca={<BuscaNumero navegar={(m) => setParams(m)} />}
-        filtros={<>{botaoOtimizador}<BotaoFiltros tela="atividades" filtros={filtros} navegar={(m) => setParams(m)} paramsExtras={["hoje", "atrasadas"]} /></>}
+        filtros={<>{botaoOtimizador}<BotaoFiltros filtros={montarFiltros} navegar={(m) => setParams(m)} paramsExtras={["hoje", "atrasadas"]} /></>}
         maisAcoes={<MaisAcoes acoes={acoes} />}
         novo={pode("ordens", "criar") ? <BotaoNovo rotulo="Nova OS" href="/ordens/nova" dados={{ "data-nova-os-atividades": "" }} /> : null}
       />

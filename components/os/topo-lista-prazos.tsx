@@ -27,7 +27,7 @@ export function TopoListaPrazos({ total, ajuda, status, modelos, campoStatus, ca
     <>
       <CabecalhoLista
         titulo="Etapas com prazo" ajuda={ajuda} total={total} carregando={pendente}
-        filtros={<BotaoFiltros tela="prazos" filtros={filtros} navegar={navegar} />}
+        filtros={<BotaoFiltros filtros={filtros} navegar={navegar} />}
       />
       <FiltrosAplicados filtros={filtros} navegar={navegar} />
     </>

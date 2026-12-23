@@ -21,6 +21,7 @@ import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AlternarVisao, CampoBusca, sugerirPorUrl, Paginacao, SelectFiltro, type Opcao } from "@/components/listagem/listagem-ui";
 import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BarraDaLista, BotaoFiltros, ContadoresLista, FiltrosAplicados, type Contador } from "@/components/listagem/filtros-lista";
+import { valoresDe, type MontarFiltros } from "@/components/listagem/painel-filtros";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
@@ -104,6 +105,7 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
   }
   const filtrosAtivos = [f.q, f.funcoes.length, f.cargo, f.equipe, f.status !== "ativo", f.aviso].filter(Boolean).length;
   const alternarAviso = (a: FiltrosColaboradores["aviso"]) => navegar({ aviso: f.aviso === a ? null : a, ...(f.status === "inativo" ? { status: null } : {}) });
+  const montarFiltros: MontarFiltros = (l) => filtrosColaboradores({ f: valoresDe(f, l), opcoes, navegar: l.navegar });
   const filtros = filtrosColaboradores({ f, opcoes, navegar });
 
   // Os contadores da equipe (só os que têm contagem; Ativos sempre). Ativos volta ao padrão: ativos, sem atalho
@@ -145,7 +147,7 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
       <CabecalhoLista
         titulo="Colaboradores" total={total} carregando={pendente}
         busca={<CampoBusca valor={busca} onChange={setBusca} carregando={pendente} sugerir={sugerir} onEscolher={(s) => (s.href ? roteador.push(s.href) : setBusca(s.rotulo))} rotulo="Pesquisar colaborador" placeholder="Pesquisar colaboradores" />}
-        filtros={<BotaoFiltros tela="colaboradores" filtros={filtros} navegar={navegar} />}
+        filtros={<BotaoFiltros filtros={montarFiltros} navegar={navegar} />}
         maisAcoes={<MaisAcoes acoes={maisAcoes} />}
         novo={podeGerenciar ? <BotaoNovo rotulo="Novo colaborador" onClick={() => setNovoAberto(true)} dados={{ "data-novo-colaborador": "" }} /> : null}
       />
@@ -232,7 +234,7 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
   );
 }
 
-/* ───────── Filtros (o painel do botão Filtros e as etiquetas) ───────── */
+/* ───────── Filtros (o painel do botão Mais filtros e as etiquetas) ───────── */
 const ROTULO_STATUS: Record<string, string> = { inativo: "Inativos", demitido: "Demitidos", todos: "Todos" };
 const AVISOS: { value: Exclude<FiltrosColaboradores["aviso"], "">; label: string }[] = [
   { value: "sem_equipe", label: "Sem equipe" }, { value: "ausente", label: "Férias / afastados" },

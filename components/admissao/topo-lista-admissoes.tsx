@@ -24,11 +24,11 @@ export function TopoListaAdmissoes({ total, ajuda, situacoes, campoSituacao, cam
   const rotuloSituacao = situacoes.find((o) => o.value === situacao)?.label ?? situacao ?? "";
   const filtros: FiltroDef[] = [
     { id: "situacao", label: "Situação", params: ["situacao"], etiqueta: () => `Situação: ${rotuloSituacao}`, render: () => campoSituacao },
-    // Com a situação escolhida, a caixa de concluídas não faz sentido (a fila mostra exatamente aquela situação)
-    ...(situacao ? [] : [{
-      id: "concluidas", label: "Admitidas e canceladas", params: ["concluidas"],
-      etiqueta: () => "Com admitidas e canceladas", render: () => campoConcluidas,
-    }]),
+    // Com a situação escolhida, a caixa de concluídas não vale (a fila mostra exatamente aquela situação)
+    {
+      id: "concluidas", label: "Admitidas e canceladas", params: situacao ? [] : ["concluidas"], etiqueta: () => "Com admitidas e canceladas",
+      render: () => (situacao ? <p className="text-xs text-ink-muted py-1.5">Só vale sem situação escolhida.</p> : campoConcluidas),
+    },
   ];
   return (
     <>
@@ -36,7 +36,7 @@ export function TopoListaAdmissoes({ total, ajuda, situacoes, campoSituacao, cam
         titulo="Admissões" total={total} carregando={pendente}
         ajuda={<Dica rotulo="Admissão digital" lado="direita" texto={ajuda} />}
         busca={<BuscaSimplesUrl placeholder="Pesquisar por nome ou CPF" rotulo="Pesquisar admissões" />}
-        filtros={<BotaoFiltros tela="admissoes" filtros={filtros} navegar={navegar} />}
+        filtros={<BotaoFiltros filtros={filtros} navegar={navegar} />}
         novo={novo}
       />
       <FiltrosAplicados filtros={filtros} navegar={navegar} />
