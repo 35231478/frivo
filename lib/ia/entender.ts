@@ -333,3 +333,16 @@ export function melhores<T>(achados: { item: T; batida: Batida }[]) {
   const topo = achados[0].batida;
   return achados.filter((a) => a.batida.todas === topo.todas && topo.pontos - a.batida.pontos < 0.05);
 }
+
+/* ───────── o nome pelo som ───────── */
+
+/** Como a palavra soa: "presso" e "preço", "orizonte" e "horizonte", "wilson" e "vilson" ficam iguais */
+const somDe = (p: string) => p.replace(/ch/g, "x").replace(/ph/g, "f").replace(/[cçsz]+/g, "s").replace(/h/g, "").replace(/y/g, "i").replace(/w/g, "v").replace(/(.)\1+/g, "$1");
+const bate = (fala: string, nome: string) => baterPalavra(fala, nome) || (fala.length >= 4 && nome.length >= 4 && somDe(fala) === somDe(nome) ? 0.75 : 0);
+
+/** Todas as palavras que a pessoa disse estão no nome (com erro de digitação ou de som) */
+export function falaNoNome(fala: string, nome: string): boolean {
+  const ditas = palavrasDoNome(fala);
+  const doNome = normalizarFala(nome).split(" ").filter((p) => p.length > 1);
+  return ditas.length > 0 && ditas.every((d) => doNome.some((n) => bate(d, n) > 0));
+}

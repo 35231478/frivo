@@ -116,6 +116,8 @@ const EXEMPLO: Record<string, unknown> = {
   formularios_repeticoes: { equipamento: "LG" },
   // Tarefas pelo chat, grupo 2
   tecnicos_livres: { dia: "2026-10-21" }, historico_equipamento: { equipamento: "LG" }, chamados_do_cliente: {},
+  // Tarefas pelo chat, grupo 3
+  orcamentos_aguardando: {}, estoque_peca: { peca: "capacitor de 35" },
 };
 
 describe("ferramentas oferecidas conforme a permissão do perfil", () => {

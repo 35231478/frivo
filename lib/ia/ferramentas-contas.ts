@@ -51,9 +51,9 @@ const registros = (contas: ContaAchada[]) => contas.slice(0, MAX_NO_CARTAO).map(
 
 /* ───────── a conta bancária ───────── */
 
-const contasBancarias = (ctx: ContextoIA) => prisma.contaBancaria.findMany({ where: { empresaId: ctx.empresaId, ativo: true }, orderBy: [{ padrao: "desc" }, { nome: "asc" }], select: { id: true, nome: true, banco: true } });
+export const contasBancarias = (ctx: ContextoIA) => prisma.contaBancaria.findMany({ where: { empresaId: ctx.empresaId, ativo: true }, orderBy: [{ padrao: "desc" }, { nome: "asc" }], select: { id: true, nome: true, banco: true } });
 
-async function acharBanco(dita: string, ctx: ContextoIA): Promise<{ banco: { id: string; nome: string } } | Pendencia> {
+export async function acharBanco(dita: string, ctx: ContextoIA): Promise<{ banco: { id: string; nome: string } } | Pendencia> {
   const todas = await contasBancarias(ctx);
   const achadas = citados(dita, todas, (c) => [c.nome, c.banco ?? ""].filter(Boolean));
   if (achadas.length === 1) return { banco: achadas[0] };
@@ -383,7 +383,7 @@ const SITUACAO: Record<string, string> = {
 
 /* ───────── o que a IA recebe ───────── */
 
-const PREPARA = "Só PREPARA: nada é gravado. A tela mostra o cartão e a pessoa confirma lá.";
+const PREPARA = "Só PREPARA: a pessoa confirma no cartão.";
 const LADO = { type: "string", enum: [...LADOS], description: "pagar = despesa, fornecedor; receber = cliente" };
 const BUSCA = {
   lado: LADO,

@@ -15,6 +15,8 @@ export const TIPOS_ACAO = [
   "criar_despesa", "baixar_pagar", "baixar_receber", "estornar_pagar", "estornar_receber", "vencimento_pagar", "vencimento_receber",
   // Tarefas pelo chat, grupo 2: OS e agenda
   "trocar_tecnico", "nova_visita", "cancelar_visita", "ajustar_os", "comentar_os",
+  // Tarefas pelo chat, grupo 3: orçamento, faturamento e cadastro
+  "despesa_os", "novo_orcamento", "aprovar_orcamento", "os_do_orcamento", "faturar_os", "novo_cliente", "novo_local", "novo_equipamento",
 ] as const;
 export type TipoAcao = (typeof TIPOS_ACAO)[number];
 

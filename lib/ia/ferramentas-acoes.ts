@@ -309,7 +309,7 @@ export async function nivelBloqueia(ctx: ContextoIA, tipo: TipoAcao): Promise<Pe
   if (n >= 2) return null;
   return { erro: n === 0 ? "A empresa desligou esta ação no Frivo IA." : MSG_NIVEL_SEM_PREPARO };
 }
-const proposta = "Só PREPARA: nada é gravado. A tela mostra a proposta e a pessoa confirma ou cancela lá.";
+const proposta = "Só PREPARA: a pessoa confirma no cartão.";
 
 export const FERRAMENTAS_ACOES: Ferramenta[] = [
   {

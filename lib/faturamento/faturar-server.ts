@@ -103,7 +103,10 @@ async function criarFatura(o: Origem): Promise<ResultadoFaturar> {
         mes: agora.mes + 1, ano: agora.ano, descricao,
         // D3: o avulso vai direto para a nota (a aprovação do cliente é só da medição de contrato)
         status: "PC_RECEBIDO", dataAprovacao: new Date(), pcNumero: o.pcNumero ?? null, pcRecebidoEm: o.pcNumero ? new Date() : null,
-        dataVencimento: vencimentoAvulso(o.diaFaturamento, { ano: agora.ano, mes0: agora.mes, dia: agora.dia }),
+        // À vista com o vencimento escolhido (hoje só o chat manda); sem ele, o do cliente
+        dataVencimento: o.parcelamento?.quantidade === 1 && o.parcelamento.primeiroVencimento
+          ? new Date(`${o.parcelamento.primeiroVencimento}T00:00:00.000Z`)
+          : vencimentoAvulso(o.diaFaturamento, { ano: agora.ano, mes0: agora.mes, dia: agora.dia }),
         valorTotal: fatura.valorTotal, descontoValor: fatura.descontoValor, valorLiquido: fatura.valorLiquido,
         // Retenções herdadas dos serviços: a conta a receber/boleto sai pelo líquido
         ...ret.campos, valorRetencoes: ret.total,

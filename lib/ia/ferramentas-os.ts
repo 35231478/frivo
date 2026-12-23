@@ -219,7 +219,7 @@ async function prepararComentario(i: z.infer<typeof entradaComentario>, ctx: Con
 
 /* ───────── as ferramentas ───────── */
 
-const PROPOSTA = "Só PREPARA: nada é gravado. A tela mostra o cartão e a pessoa confirma ou cancela lá.";
+const PROPOSTA = "Só PREPARA: a pessoa confirma no cartão.";
 const OS = { type: "string", description: "Número da OS (ex.: OS-107 ou 107)" };
 const DIA_DA_VISITA = { type: "string", description: "Dia em que a visita está marcada hoje, AAAA-MM-DD, só se a pessoa disse" };
 const objeto = (properties: Record<string, unknown>, required: string[]) => ({ type: "object", properties, required, additionalProperties: false });

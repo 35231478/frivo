@@ -32,6 +32,8 @@ import { FERRAMENTAS_CONTAS } from "@/lib/ia/ferramentas-contas";
 import { FERRAMENTAS_SEMANA } from "@/lib/ia/ferramentas-semana";
 import { FERRAMENTAS_FORMULARIOS } from "@/lib/ia/ferramentas-formularios";
 import { FERRAMENTAS_OS } from "@/lib/ia/ferramentas-os";
+import { FERRAMENTAS_COMERCIAL } from "@/lib/ia/ferramentas-comercial";
+import { FERRAMENTAS_CADASTRO } from "@/lib/ia/ferramentas-cadastro";
 import { FERRAMENTAS_OPERACAO } from "@/lib/ia/ferramentas-operacao";
 
 export type { ContextoIA, Ferramenta, ItemListaIA, ListaIA } from "@/lib/ia/base";
@@ -341,7 +343,7 @@ export const FERRAMENTAS: Ferramenta[] = [
         take: 5, orderBy: { nome: "asc" },
         // select explícito: nunca dados de acesso ao portal (senhas)
         select: {
-          id: true, nome: true, nomeFantasia: true, cpfCnpj: true, email: true, telefone: true, ativo: true,
+          id: true, nome: true, nomeFantasia: true, cpfCnpj: true, email: true, telefone: true, celular: true, ativo: true,
           unidades: { where: { ativo: true }, take: 3, select: { nome: true, cidade: true, estado: true } },
           _count: { select: { contratos: { where: { status: "ATIVO" } }, ordensServico: { where: comEscopo({ status: { in: [...ABERTAS] } }, escopoOs(ctx)) } } },
         },
@@ -349,11 +351,15 @@ export const FERRAMENTAS: Ferramenta[] = [
       return {
         encontrados: lista.length,
         clientes: lista.map((c) => ({
-          nome: c.nome, nomeFantasia: c.nomeFantasia, documento: c.cpfCnpj, email: c.email, telefone: c.telefone, ativo: c.ativo,
+          nome: c.nome, nomeFantasia: c.nomeFantasia, documento: c.cpfCnpj, email: c.email, telefone: c.telefone, celular: c.celular, ativo: c.ativo,
           locais: c.unidades.map((u) => [u.nome, u.cidade, u.estado].filter(Boolean).join(" - ")),
           ...(podeCtx(ctx, "contratos", "visualizar") && { contratosAtivos: c._count.contratos }),
           ...(podeCtx(ctx, "ordens", "visualizar") && { osAbertas: c._count.ordensServico }),
         })),
+        // O cadastro com o link, abaixo da resposta
+        listas: [listaIA("Clientes", lista.length === 1 ? `/clientes/${lista[0].id}` : "/clientes", lista.length, lista.map((c) => ({
+          rotulo: nomeCli(c) ?? c.nome, detalhe: [c.celular, c.telefone, c.email].filter(Boolean).join(" · ") || "Sem telefone no cadastro", href: `/clientes/${c.id}`,
+        })), 5, undefined, ["cliente", "clientes"])],
       };
     },
   },
@@ -436,6 +442,9 @@ export const FERRAMENTAS: Ferramenta[] = [
   ...FERRAMENTAS_CONTAS,
   // Tarefas pelo chat, grupo 2: OS e agenda (lib/ia/ferramentas-os prepara; lib/ia/ferramentas-operacao só lê)
   ...FERRAMENTAS_OS,
+  // Orçamento, faturamento, contrato, cadastro e estoque (grupo 3 das tarefas pelo chat)
+  ...FERRAMENTAS_COMERCIAL,
+  ...FERRAMENTAS_CADASTRO,
   ...FERRAMENTAS_OPERACAO,
 ];
 

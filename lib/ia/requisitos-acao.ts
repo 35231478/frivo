@@ -25,4 +25,12 @@ export const REQUISITOS_ACAO: Record<TipoAcao, { exige: Requisito[]; mostraValor
   cancelar_visita: { exige: [["ordens", "editar"]] },
   ajustar_os: { exige: [["ordens", "editar"]] },
   comentar_os: { exige: [["ordens", "editar"]] },
+  despesa_os: { exige: [["ordens", "editar"]] },
+  novo_orcamento: { exige: [["orcamentos", "criar"]], mostraValores: true },
+  aprovar_orcamento: { exige: [["orcamentos", "aprovar"]], mostraValores: true },
+  os_do_orcamento: { exige: [["orcamentos", "visualizar"], ["ordens", "criar"]] },
+  faturar_os: { exige: [["financeiro", "medicoes"]], mostraValores: true },
+  novo_cliente: { exige: [["clientes", "criar"]] },
+  novo_local: { exige: [["clientes", "editar"]] },
+  novo_equipamento: { exige: [["equipamentos", "criar"]] },
 };
