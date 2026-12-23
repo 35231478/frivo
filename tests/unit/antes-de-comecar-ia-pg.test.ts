@@ -25,12 +25,12 @@ const sessao = vi.hoisted(() => ({ atual: null as any }));
 const ia = vi.hoisted(() => ({ pedidos: [] as { instrucoes: string; texto: string }[], resposta: "" as string | Error }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
-vi.mock("@/lib/ia/texto", async () => {
-  const { ErroIA } = await import("@/lib/ia/assistente");
+vi.mock("@/lib/ia/texto", () => {
   return {
     pedirTextoIA: vi.fn(async (o: { instrucoes: string; texto: string }) => {
       ia.pedidos.push({ instrucoes: o.instrucoes, texto: o.texto });
-      if (ia.resposta instanceof Error) throw new ErroIA(ia.resposta.message, 502);
+      // Importado na hora: assistente.ts usa lib/ia/texto, e buscar um dentro do outro travava os dois
+      if (ia.resposta instanceof Error) throw new (await import("@/lib/ia/assistente")).ErroIA(ia.resposta.message, 502);
       return { resposta: ia.resposta, ferramentas: [], uso: { entrada: 700, saida: 40, cacheLeitura: 0, cacheEscrita: 0 }, modelo: "claude-opus-5-5", custoUsd: 0.0031 };
     }),
   };
