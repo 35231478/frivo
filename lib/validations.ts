@@ -26,6 +26,7 @@ import { regrasAtendimentoSchema } from "@/lib/atendimento/prazo";
 import { caixaNome, caixaEndereco, caixaEmail, caixaLivre } from "@/lib/texto/zod";
 import { cnpjValido, formatarDocumento } from "@/lib/documento";
 import { registroUfSchema, rnpSchema } from "@/lib/rt/registro";
+import { quantidadeDaLinha } from "@/lib/orcamentos/calculo";
 
 const valorOpcional = z.preprocess(
   (v) =>
@@ -369,7 +370,7 @@ export const contratoSchema = z.object({
   itens: z.array(z.object({
     servicoId: z.preprocess((v) => (v === "" ? null : v), z.string().min(1).nullable().optional()).transform((v) => v ?? null),
     descricao: z.string().trim().min(1, "Informe a descrição do item.").max(500, "Descrição do item muito longa."),
-    quantidade: z.preprocess((v) => (v === "" || v == null ? 1 : Number(v)), z.number().positive("A quantidade tem de ser maior que zero.")),
+    quantidade: z.preprocess((v) => (v === "" || v == null ? 1 : quantidadeDaLinha(Number(v))), z.number().positive("A quantidade tem de ser maior que zero.")),
     valorUnitario: z.preprocess((v) => (v === "" || v == null ? 0 : Number(v)), z.number().nonnegative("O valor não pode ser negativo.")),
   })).max(100, "No máximo 100 itens.").optional(),
   descontoTipo: z.preprocess((v) => (v === "" ? null : v), z.enum(["VALOR", "PERCENTUAL"]).nullable().optional()),
@@ -676,7 +677,7 @@ export const itemOsSchema = z.object({
   servicoId: z.string().max(40).optional().nullable(),
   produtoId: z.string().max(40).optional().nullable(),
   descricao: z.string().trim().min(1, "Informe a descrição do item.").max(500),
-  quantidade: z.preprocess((v) => (v === "" || v == null ? 1 : typeof v === "string" ? Number(v.replace(",", ".")) : Number(v)), z.number({ invalid_type_error: "Quantidade inválida." }).positive("Quantidade deve ser > 0")),
+  quantidade: z.preprocess((v) => (v === "" || v == null ? 1 : quantidadeDaLinha(typeof v === "string" ? Number(v.replace(",", ".")) : Number(v))), z.number({ invalid_type_error: "Quantidade inválida." }).positive("Quantidade deve ser > 0")),
   valorUnitario: z.preprocess((v) => (v === "" || v == null ? 0 : typeof v === "string" ? Number(v.replace(",", ".")) : Number(v)), z.number({ invalid_type_error: "Valor inválido." }).nonnegative("Valor não pode ser negativo")),
   valorTotal: z.preprocess((v) => (v === "" || v == null ? undefined : typeof v === "string" ? Number(v.replace(",", ".")) : Number(v)), z.number().nonnegative("Valor não pode ser negativo").optional()),
   valorManual: z.boolean().default(false),
@@ -690,7 +691,7 @@ export const orcamentoItemSchema = z.object({
   catalogoId: z.string().optional().nullable(),
   descricao: z.string().min(1, "Descrição é obrigatória"),
   quantidade: z.preprocess(
-    (v) => (v === "" || v == null ? 1 : Number(v)),
+    (v) => (v === "" || v == null ? 1 : quantidadeDaLinha(Number(v))),
     z.number().positive("Quantidade deve ser > 0")
   ),
   valorUnitario: z.preprocess(
@@ -1225,7 +1226,7 @@ export const linhaOrcamentoContextoSchema = linhaOsContextoSchema.extend({ obser
 /** Parte 18c: a despesa do orçamento (deslocamento, estadia...). Valor em R$, quantidade maior que zero. */
 export const despesaOrcamentoSchema = z.object({
   descricao: z.string().trim().min(1, "Informe a descrição da despesa.").max(500, "Descrição longa demais (até 500 letras)."),
-  quantidade: z.number({ invalid_type_error: "Informe a quantidade." }).positive("A quantidade precisa ser maior que zero.").max(99_999_999),
+  quantidade: z.preprocess((v) => (typeof v === "number" ? quantidadeDaLinha(v) : v), z.number({ required_error: "Informe a quantidade.", invalid_type_error: "Informe a quantidade." }).positive("A quantidade precisa ser maior que zero.").max(99_999_999)),
   valorUnitario: z.number({ invalid_type_error: "Informe o valor." }).min(0, "O valor não pode ser negativo.").max(9_999_999_999),
   observacao: z.string().trim().max(2000).nullable().optional(),
 }).strict();

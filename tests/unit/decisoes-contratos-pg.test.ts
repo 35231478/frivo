@@ -28,7 +28,7 @@ async function abrirLista(sp: Record<string, string> = {}) {
   if (!lista) throw new Error("A página não entregou a lista de contratos");
   return lista.props as {
     contratos: { id: string; status: string; vencido: boolean; vencendo: boolean }[];
-    total: number;
+    total: number; somaMensalFiltrada: number; somaAnualFiltrada: number;
     resumo: { ativos: number; valorMensalTotal: number; valorAnualTotal: number; vencendo: number; vencidos: number };
   };
 }
@@ -83,6 +83,17 @@ describe.skipIf(!URL_PG)("D14: contratos vencidos e ativos (PostgreSQL real)", (
     // 1000 + 600 + 500 + 300 (trimestral 900/3) + 200 = 2600 por mês
     expect(resumo.valorMensalTotal).toBe(2600);
     expect(resumo.valorAnualTotal).toBe(31200);
+  });
+
+  it("total por ano da lista: dos valores cheios, e não do mês arredondado vezes 12", async () => {
+    logarComo(sessao);
+    await prisma.contrato.update({ where: { id: "ct-ativo-sem-fim" }, data: { valorMensal: 1000 } });
+    const p = await abrirLista({ status: "ATIVO" });
+    await prisma.contrato.update({ where: { id: "ct-ativo-sem-fim" }, data: { valorMensal: 900 } });
+    // Ativos: 1.000 + 500 + 200 por mês, e 1.000 por trimestre: 2.033,33 por mês; 1.700 × 12 + 4.000 = 24.400,00 por ano (e não 24.399,96)
+    expect([p.somaMensalFiltrada, p.somaAnualFiltrada]).toEqual([2033.33, 24400]);
+    // Com o Em renovação (600 por mês): 24.400 + 7.200
+    expect(p.resumo.valorAnualTotal).toBe(31600);
   });
 
   it("card Vencidos: só Ativo e Em renovação com o fim antes de hoje; o último dia ainda não conta", async () => {

@@ -163,6 +163,8 @@ describe.skipIf(!URL_PG)("Faturar (avulso) + retenções herdadas do serviço (P
     expect(contas).toHaveLength(1);
     expect(contas[0]).toMatchObject({ id: prevista!.id, medicaoId: m.id });
     expect(Number(contas[0].valor)).toBe(Number(orc.totalGeral));
+    // A venda conta no mês da fatura, e não no do vencimento
+    expect(contas[0].dataCompetencia.toISOString().slice(0, 7)).toBe(`${m.ano}-${String(m.mes).padStart(2, "0")}`);
     // Linha do tempo do orçamento
     const ev = await prisma.orcamentoEvento.findFirst({ where: { orcamentoId: orc.id, tipo: "FATURADO" } });
     expect(ev.detalhe).toBe(`Fatura ${m.numero.replace(/^MED-/, "")}`);

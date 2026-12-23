@@ -21,12 +21,14 @@ interface PedidoLinha {
  * Compras dentro da OS / do orçamento: solicitar material e, na lista, abrir cada pedido ALI MESMO
  * (editar, baixar/enviar o PC ao fornecedor, histórico) — sem trocar de tela.
  */
-export function ComprasSecao({ ordemServicoId, orcamentoId, projetoId, versaoExterna = 0, onMudou, abrirNovo = 0 }: {
+export function ComprasSecao({ ordemServicoId, orcamentoId, projetoId, versaoExterna = 0, onMudou, abrirNovo = 0, semVazio = false }: {
   ordemServicoId?: string; orcamentoId?: string;
   /** Projetos O-3: os pedidos da obra (aba Materiais); `versaoExterna` recarrega a lista e `onMudou` avisa a aba */
   projetoId?: string; versaoExterna?: number; onMudou?: () => void;
   /** OS › Movimentações: o "Solicitar compra" do alto da aba abre o pedido novo aqui (cada clique soma 1) */
   abrirNovo?: number;
+  /** Sem pedidos, só o título e o "Solicitar compra" numa linha (sem o cartão vazio com "Nenhum pedido…") */
+  semVazio?: boolean;
 }) {
   const [pedidos, setPedidos] = useState<PedidoLinha[]>([]);
   const [novo, setNovo] = useState(false);
@@ -117,7 +119,7 @@ export function ComprasSecao({ ordemServicoId, orcamentoId, projetoId, versaoExt
           <Button type="button" variant="secondary" size="sm" onClick={() => void carregar()}><RefreshCw className="w-4 h-4" /> Tentar de novo</Button>
         </div>
       ) : pedidos.length === 0 ? (
-        <p className="text-sm text-ink-subtle text-center py-6">Nenhum pedido de compra para este registro.</p>
+        semVazio ? null : <p className="text-sm text-ink-subtle text-center py-6">Nenhum pedido de compra para este registro.</p>
       ) : (
         <div className="divide-y divide-surface-border border border-surface-border rounded-lg">
           {pedidos.map((p) => (

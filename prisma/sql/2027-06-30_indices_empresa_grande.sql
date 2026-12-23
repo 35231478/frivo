@@ -1,0 +1,11 @@
+-- Velocidade com empresa grande (5 anos de uso): índices novos.
+--
+-- ADITIVO e IDEMPOTENTE: só CREATE INDEX CONCURRENTLY IF NOT EXISTS (não trava a tabela para escrita enquanto cria e
+-- pode rodar mais de uma vez). CONCURRENTLY não roda dentro de transação: rode cada linha sozinha (psql sem -1, ou o
+-- editor SQL do Neon linha a linha). Se uma criação for interrompida, o índice fica INVALID: apague com
+-- DROP INDEX CONCURRENTLY "<nome>"; e rode a linha de novo.
+--
+-- atividades_os (empresa_id, status): a situação dos técnicos no chat do escritório (lib/chat/presenca-servidor) pede
+-- as atividades em andamento ou agendadas da empresa a cada resposta do tempo real; sem o índice, o banco lia todas
+-- as atividades da empresa (43 mil na base de teste) para ficar com ~600.
+CREATE INDEX CONCURRENTLY IF NOT EXISTS "atividades_os_empresa_id_status_idx" ON "atividades_os"("empresa_id", "status");
