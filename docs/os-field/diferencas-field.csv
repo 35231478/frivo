@@ -23,11 +23,11 @@
 22,"Ordens de serviço, lista",Coluna Localização,À vista logo depois do Cliente,"Some sozinha a 1440 por falta de espaço, sem aviso",muda o trabalho,"aprovado no #1509, entra pelo pacote"
 23,"Ordens de serviço, lista",Coluna Responsável,Rolagem para o lado mostra as colunas que não cabem,"Colunas ligadas saem da tabela quando falta espaço (Responsável, Localização, Prevista e Abertura)",incomoda,"aprovado no #1509, entra pelo pacote"
 24,"Ordens de serviço, lista",Ordenar,Ordena pelas primeiras colunas,Tipo de OS e Localização não ordenam,incomoda,"aprovado no #1509, entra pelo pacote"
-25,"Ordens de serviço, lista",Nome da coluna,"""Identificador"" em OS e Atividades","""Número"" em OS e ""Identificador"" em Atividades",detalhe,"em PR #1454, entra pelo Pacote L (#1511)"
+25,"Ordens de serviço, lista",Nome da coluna,"""Identificador"" em OS e Atividades","""Número"" em OS e ""Identificador"" em Atividades",detalhe,"no master desde 23/12: #1454, pelo Pacote L (#1511)"
 26,"Ordens de serviço, lista",Menu Colunas,Territórios e Subterritórios,Não existem no Frivo,detalhe,"fica por decisão do Edione: territórios não entram, de 23/12"
 27,"Ordens de serviço, lista",Menu Colunas,Só o Identificador fica travado,Número e Cliente travados,detalhe,"aprovado no #1509, entra pelo pacote"
 28,"Ordens de serviço, lista",Caixa do cabeçalho,Setinha ao lado com opções de seleção,"Só marca a página; ""Selecionar todos"" aparece depois, na barra de baixo",detalhe,"aprovado no #1509, entra pelo pacote"
-29,"Ordens de serviço, lista",Seleção em lote,A conferir (falta print),"O botão dizia ""Cancelar (inativar)"", dois nomes para a mesma ação",incomoda,"aprovado no #1450, entra pelo Pacote K (#1493)"
+29,"Ordens de serviço, lista",Seleção em lote,A conferir (falta print),"O botão dizia ""Cancelar (inativar)"", dois nomes para a mesma ação",incomoda,"aprovado no #1450; o Pacote K levou só a primeira parte, e o resto entra com o #1509"
 30,"Ordens de serviço, lista",Botões do topo,"Colunas, Filtrar, Atualizar e planilha soltos","Filtros e Mais ações no topo, Colunas na barra da tabela, sem Atualizar",detalhe,fica por decisão do Edione: listas de 12/12
 31,"Ordens de serviço, lista",Contadores,Não tem,"""Sem agendamento"" e ""OS a conferir"" na faixa do período",detalhe,"fica por decisão do Edione: a mais que o Field e ajuda, de 23/12"
 32,"Ordens de serviço, filtros",Aviso,Frase azul diz que as atividades pendentes aparecem com qualquer data,Sem aviso; e o período do mês esconde as pendentes antigas,incomoda,"aprovado no #1509, entra pelo pacote"
@@ -56,11 +56,11 @@
 55,"OS aberta, Comentários",Comunicação interna,"Mesmo campo da externa: ""Digite aqui"", ""Comentar para"", ""Adicionar anexo"" e ""Responder""","Conversa em balões, com câmera e avião; sem escolher para quem",incomoda,"aprovado no #1514, entra pelo pacote"
 56,"OS aberta, Comentários",Terceira conversa,Só interna e externa,"A mais: ""Entre as equipes""",detalhe,fica por decisão do Edione: extras da OS de 10/12
 57,"OS aberta, Comentários",Largura,Ocupa a largura da janela,Ocupa dois terços; a direita fica vazia,detalhe,"aprovado no #1514, entra pelo pacote"
-58,"OS aberta, Histórico",Texto da linha,Frase pronta: quem fez e o que mudou,"Mostrava códigos internos, como ""EM_ANDAMENTO → CONCLUIDA""",muda o trabalho,"aprovado no #1450, entra pelo Pacote K (#1493)"
+58,"OS aberta, Histórico",Texto da linha,Frase pronta: quem fez e o que mudou,"Mostrava códigos internos, como ""EM_ANDAMENTO → CONCLUIDA""",muda o trabalho,"aprovado no #1450; o Pacote K levou só a primeira parte, e o resto entra com o #1509"
 59,"OS aberta, Histórico",Quem fez,Foto da pessoa e ícone da ação,"Só o nome, sem foto nem ícone",incomoda,"aprovado no #1514, entra pelo pacote"
 60,"OS aberta, Histórico",Dados técnicos,"Botão ""<>"" em cada linha",Não tem,detalhe,"aprovado no #1514, entra pelo pacote"
 61,"OS aberta, Histórico",Filtros,Só a escolha do registro,"A mais: Por dia, Resumo e Tudo, Atendimento, Valores, Sistema",detalhe,"fica por decisão do Edione: a mais que o Field e ajuda, de 23/12"
-62,"OS aberta, Compartilhar",Enquanto carrega,Abre com os botões prontos,"Dizia por um instante ""O pedido de assinatura sai quando a OS é concluída"", mesmo na OS concluída",incomoda,"aprovado no #1450, entra pelo Pacote K (#1493)"
+62,"OS aberta, Compartilhar",Enquanto carrega,Abre com os botões prontos,"Dizia por um instante ""O pedido de assinatura sai quando a OS é concluída"", mesmo na OS concluída",incomoda,"aprovado no #1450; o Pacote K levou só a primeira parte, e o resto entra com o #1509"
 63,"OS aberta, Compartilhar",Opções a mais,Dois blocos: OS e assinatura,"A mais: ""Colher a assinatura na hora"" e ""Relatórios de cada atividade""",detalhe,"fica por decisão do Edione: a mais que o Field e ajuda, de 23/12"
 64,Editar atividade,Responsável,"Cartão próprio com foto, nome, e-mail e botão de trocar","Etiqueta pequena com ""Responsável""; para mudar, ""Tornar responsável"" na outra pessoa",muda o trabalho,"aprovado no #1509, entra pelo pacote"
 65,Editar atividade,Outros colaboradores,"Bloco separado com contagem (0/10) e ""Adicionar colaboradores""","Mesmo campo da equipe, sem contagem nem limite à vista",incomoda,"aprovado no #1509, entra pelo pacote"
@@ -103,7 +103,7 @@
 102,"Colaboradores, lista",Geolocalização,Coluna diz se a localização está ativa,Não tem; só dá para ver no Mapa,muda o trabalho,"pronto na branch claude/dif-field-lote-1 (sessão Fluxos), falta o PR"
 103,"Colaboradores, lista",E-mail,Sinal de e-mail confirmado,Não tem,detalhe,"pronto na branch claude/dif-field-lote-2 (sessão Fluxos), falta o PR"
 104,"Colaboradores, lista",Licenças,"""N de N colaboradores habilitados"" e faixa vermelha no limite",Não mostra o limite do plano,incomoda,"pronto na branch claude/dif-field-lote-2 (sessão Fluxos), falta o PR"
-105,"Colaboradores, lista",Nome da coluna,"""Situação""","""Status""",detalhe,"em PR #1454, entra pelo Pacote L (#1511)"
+105,"Colaboradores, lista",Nome da coluna,"""Situação""","""Status""",detalhe,"no master desde 23/12: #1454, pelo Pacote L (#1511)"
 106,Colaborador aberto,Botões de salvar,Um Salvar,"Salvar alterações no meio da página, com Assinatura e Dados de pagamento depois dele, cada um com o próprio botão",incomoda,"pronto na branch claude/dif-field-lote-2 (sessão Fluxos), falta o PR"
 107,Equipes,Onde fica,Item próprio no menu,"Gaveta aberta por Mais ações em Colaboradores; é um quadro de arrastar, sem lista",incomoda,"pronto na branch claude/dif-field-lote-2 (sessão Fluxos), falta o PR"
 108,"Clientes, lista",Itens por página,"25, com ""Exibindo 1-25 de N""","50, com o rodapé antigo; as outras listas do operacional já abrem com 25",incomoda,corrigir
@@ -115,7 +115,7 @@
 114,Cliente aberto,Atendimento,Aba própria,Dentro do Histórico,detalhe,"fica por decisão do Edione: IN-20, de 17/12"
 115,Cliente aberto,Modelos e Campos customizados,Duas abas,Não tem,incomoda,com o Edione: a recomendação é deixar para depois da virada
 116,Ocorrências,Topo,Uma linha só,Duas fileiras de abas,detalhe,fica por decisão do Edione: 16/12
-117,Mapa,Iniciais no marcador,Foto ou iniciais certas,"Nome com apelido entre parênteses virava ""C(""; no resto do sistema sai certo",detalhe,"aprovado no #1450, entra pelo Pacote K (#1493)"
+117,Mapa,Iniciais no marcador,Foto ou iniciais certas,"Nome com apelido entre parênteses virava ""C(""; no resto do sistema sai certo",detalhe,"aprovado no #1450; o Pacote K levou só a primeira parte, e o resto entra com o #1509"
 118,Mapa,Tempo parado,A conferir (falta print),"Mostra ""há 303h"" em vez de dias",detalhe,"aprovado no #1514, entra pelo pacote"
 119,Relatório da OS para o cliente,Informações de atendimento,"O cliente vê Data, Início, Fim e Duração de cada visita","Os quadros existem, mas vêm desligados para o cliente em Configurações do relatório",incomoda,"aprovado no #1514, entra pelo pacote"
 120,Telas carregando,Todas,A conferir (falta print),"Só OS, Veículos, Pendências e Mapa mostram o esqueleto da tela; Atividades, Orçamentos, Equipamentos, Colaboradores e Clientes ficam parados na tela anterior",incomoda,em PR #1553

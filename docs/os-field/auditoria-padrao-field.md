@@ -3,12 +3,13 @@
 <!-- placar -->
 ## Placar (23/12/2026)
 
-**119 das 153 diferenças do Field já estão corrigidas.** Nenhuma está publicada ainda: entram quando os pacotes entrarem.
+**119 das 153 diferenças do Field já estão corrigidas.** 2 já entraram no master; as outras entram com os próximos pacotes.
 
 | Situação | Linhas |
 |---|---:|
+| Corrigidas, já no master | 2 |
 | Corrigidas, aprovadas, esperando a publicação dos pacotes | 69 |
-| Corrigidas, em PR esperando aprovação | 20 |
+| Corrigidas, em PR esperando aprovação | 18 |
 | Corrigidas, prontas na branch da sessão Fluxos, falta abrir o PR | 30 |
 | Falta corrigir | 6 |
 | Ficam diferentes por decisão do Edione | 25 |
