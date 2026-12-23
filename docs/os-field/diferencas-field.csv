@@ -75,8 +75,8 @@
 74,"Atividades, lista",Busca,Busca geral,Só acha pelo número da OS; não acha por cliente,muda o trabalho,"aprovado no #1509, entra pelo Pacote S"
 75,"Atividades, 390",Cartão,Falta print do celular,O cartão não mostra a situação nem o técnico,muda o trabalho,"aprovado no #1509, entra pelo Pacote S"
 76,"Orçamentos, lista",Período,Abre com todos,Abre só com o mês atual,muda o trabalho,"fica por decisão do Edione: Orçamentos e vendas segue o Conta Azul e abre no mês atual, de 23/12"
-77,"Orçamentos, lista",Colunas,"Identificador, Cliente, Contratante, Nome, Etiquetas, Ordem de serviço","Sem Contratante nem Marcadores, nem no menu Colunas; OS escondida e só com a quantidade",incomoda,"em PR #1472, entra pelo Pacote M (#1530)"
-78,"Orçamentos, lista",Cliente,Logo ao lado do nome,Só o nome,detalhe,"em PR #1472, entra pelo Pacote M (#1530)"
+77,"Orçamentos, lista",Colunas,"Identificador, Cliente, Contratante, Nome, Etiquetas, Ordem de serviço","Sem Contratante nem Marcadores, nem no menu Colunas; OS escondida e só com a quantidade",incomoda,"em PR #1472, entra pelo Pacote P (#1557)"
+78,"Orçamentos, lista",Cliente,Logo ao lado do nome,Só o nome,detalhe,"em PR #1472, entra pelo Pacote P (#1557)"
 79,"Orçamentos, lista",Filtros,"Faixa ""Filtrar por:"" sempre à vista",Filtros na gaveta,detalhe,fica por decisão do Edione: listas de 12/12
 80,"Orçamentos, lista",Filtros,"""Etiquetas do cliente"" e ""Etiquetas do orçamento""",Só Marcadores do orçamento,incomoda,"aprovado no #1553, entra pelo Pacote S; o #1538 traz o mesmo filtro com a etiqueta antiga, e na junção vale o dos marcadores"
 81,"Orçamentos, lista",Abaixo da lista,Nada,"""Totais do período"" e ""Vistorias e orçamentos""; os totais já estão na faixa de cima",incomoda,em PR #1538 (sessão Orçamentos)
