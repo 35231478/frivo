@@ -6,6 +6,8 @@
 import { textoPedidoNaNota } from "@/lib/pedido-cliente/regra";
 import { round2, versaoCliente, type EntradaCalculo } from "@/lib/orcamentos/calculo";
 import { medicaoJaAprovada } from "@/lib/faturamento/rotina-contratos";
+import { PRAZO_PADRAO_DIAS } from "@/lib/financeiro/contrato-previsao";
+import { partesBR } from "@/lib/fuso";
 
 /** "MED-21" → "21" (formato novo); "MED-2026-0012" → "2026-0012" (antigo) */
 export const numeroFatura = (numero: string) => numero.replace(/^MED-/, "");
@@ -80,15 +82,29 @@ export function motivoNaoEnviar(m: { itens: number; valorLiquido: number }, doc 
 }
 
 /**
- * Vencimento da fatura avulsa: o próximo dia de faturamento do cliente a partir de hoje (nunca
- * nasce vencida). `hoje` e o resultado são dias civis (meia-noite UTC).
+ * Vencimento da fatura avulsa: o próximo dia de faturamento do cliente a partir de hoje (nunca nasce vencida). O dia 1
+ * (o de fábrica no cadastro) não é prazo: 30 dias depois, como no contrato (PRAZO_PADRAO_DIAS), e não o 1º dia do mês
+ * seguinte. `hoje` e o resultado são dias civis (meia-noite UTC).
  */
 export function vencimentoAvulso(diaFaturamento: number | null | undefined, hoje: { ano: number; mes0: number; dia: number }): Date {
-  const dia = Math.min(Math.max(diaFaturamento || 1, 1), 28);
+  if ((diaFaturamento ?? 1) <= 1) return new Date(Date.UTC(hoje.ano, hoje.mes0, hoje.dia + PRAZO_PADRAO_DIAS));
+  const dia = Math.min(diaFaturamento!, 28);
   const proximoMes = dia < hoje.dia;
   const mes0 = proximoMes ? (hoje.mes0 + 1) % 12 : hoje.mes0;
   const ano = proximoMes && hoje.mes0 === 11 ? hoje.ano + 1 : hoje.ano;
   return new Date(Date.UTC(ano, mes0, dia));
+}
+
+/**
+ * A data de competência da conta da fatura sem contrato: o dia da fatura; faturada depois do mês a que se refere, o
+ * último dia dele. Sem ela, a DRE, a Competência e as Vendas contavam a venda no mês do vencimento. A cobrança de
+ * contrato não usa: vale o mês de referência dela.
+ */
+export function competenciaDaFatura(m: { mes: number | null; ano: number | null; criadoEm: Date }): Date | null {
+  if (!m.mes || !m.ano) return null;
+  const d = partesBR(m.criadoEm);
+  const doMes = d.ano === m.ano && d.mes + 1 === m.mes;
+  return new Date(Date.UTC(m.ano, doMes ? m.mes - 1 : m.mes, doMes ? d.dia : 0));
 }
 
 export interface LinhaFatura {

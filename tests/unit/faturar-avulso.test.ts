@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import {
   faturaDaOs, faturaDoOrcamento, motivoNaoFaturarOrcamento, motivoNaoFaturarOs, numeroFatura, referenciaNota, rotuloMedicao, rotuloDocumentoMedicao,
-  rotuloStatusMedicao, vencimentoAvulso,
+  rotuloStatusMedicao, vencimentoAvulso, competenciaDaFatura,
 } from "@/lib/faturamento/fatura";
 import { baseRetencoes } from "@/lib/financeiro/retencoes";
 import { calcularOrcamento } from "@/lib/orcamentos/calculo";
@@ -62,11 +62,25 @@ describe("vencimentoAvulso (nunca nasce vencida)", () => {
     expect(d(vencimentoAvulso(10, { ano: 2026, mes0: 10, dia: 5 }))).toBe("2026-11-10");
     expect(d(vencimentoAvulso(5, { ano: 2026, mes0: 10, dia: 5 }))).toBe("2026-11-05");
   });
-  it("virada de ano; sem dia → dia 1; dia acima de 28 vira 28 (cabe em fevereiro)", () => {
+  it("virada de ano; dia acima de 28 vira 28 (cabe em fevereiro)", () => {
     expect(d(vencimentoAvulso(10, { ano: 2026, mes0: 11, dia: 20 }))).toBe("2027-01-10");
-    expect(d(vencimentoAvulso(null, { ano: 2026, mes0: 9, dia: 30 }))).toBe("2026-11-01");
     expect(d(vencimentoAvulso(31, { ano: 2027, mes0: 0, dia: 30 }))).toBe("2027-02-28");
-    expect(d(vencimentoAvulso(0, { ano: 2026, mes0: 9, dia: 1 }))).toBe("2026-10-01");
+  });
+  it("cliente sem dia próprio (nulo ou o 1 de fábrica): 30 dias depois, nunca o 1º dia do mês seguinte", () => {
+    for (const dia of [null, undefined, 0, 1]) {
+      expect(d(vencimentoAvulso(dia, { ano: 2026, mes0: 11, dia: 23 }))).toBe("2027-01-22");
+      expect(d(vencimentoAvulso(dia, { ano: 2026, mes0: 11, dia: 31 }))).toBe("2027-01-30");
+    }
+  });
+});
+
+describe("competenciaDaFatura (a venda conta no mês dela, não no do vencimento)", () => {
+  const c = (mes: number | null, ano: number | null, iso: string) => competenciaDaFatura({ mes, ano, criadoEm: new Date(iso) })?.toISOString().slice(0, 10) ?? null;
+  it("o dia da fatura, em Brasília; faturada depois do mês, o último dia dele; sem mês, nada", () => {
+    expect(c(12, 2026, "2026-12-23T15:00:00Z")).toBe("2026-12-23");
+    expect(c(12, 2026, "2027-01-01T01:00:00Z")).toBe("2026-12-31");
+    expect(c(2, 2027, "2027-03-05T15:00:00Z")).toBe("2027-02-28");
+    expect(c(null, null, "2026-12-23T15:00:00Z")).toBeNull();
   });
 });
 

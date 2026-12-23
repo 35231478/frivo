@@ -12,7 +12,7 @@ import { filtrosPainel } from "@/lib/financeiro/painel-links";
 import { lerPeriodo } from "@/lib/periodo";
 import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
 import { saldoPrevisto } from "@/lib/financeiro/fluxo-caixa";
-import { linhasMedicaoCompleta, rotuloMedicao } from "@/lib/faturamento/fatura";
+import { competenciaDaFatura, linhasMedicaoCompleta, rotuloMedicao } from "@/lib/faturamento/fatura";
 import { contratoDasLinhas } from "@/lib/faturamento/partes-por-contrato";
 import { cancelarParcelas, faixasDeDias, reajustarParcelas, recebidoNoPeriodo, saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { redistribuirRateioDaConta } from "@/lib/financeiro/rateio-receber-server";
@@ -351,6 +351,7 @@ async function contaDaMedicao(tx: Prisma.TransactionClient, medicaoId: string) {
       valor,
       status,
       dataVencimento: medicao.dataVencimento,
+      dataCompetencia: ocupaMes ? null : competenciaDaFatura(medicao),
       clienteCnpj: medicao.cliente?.cpfCnpj ?? null,
       categoriaId: await categoriaPadraoId(tx, medicao.empresaId, "MEDICAO"),
     },
