@@ -3424,6 +3424,8 @@ model OrdemServico {
   emGarantia               Boolean   @default(false) @map("em_garantia")
   /// Lote 8: a OS do serviço original de que esta volta (garantia ou retorno). Apagar a original deixa vazio.
   garantiaDeOsId           String?   @map("garantia_de_os_id")
+  /// Lote 8: garantia por CORTESIA (fora do prazo, com a permissão "Dar garantia fora do prazo"): o motivo. Vazio = no prazo
+  garantiaCortesiaMotivo   String?   @map("garantia_cortesia_motivo")
   observacoes              String?
   /// A17: a conferência dos materiais do campo pelo escritório (fila "Conferir materiais"): quando e quem
   materiaisConferidosEm    DateTime?          @map("materiais_conferidos_em")
