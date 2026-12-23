@@ -7,7 +7,7 @@ import { filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import type { Prisma } from "@prisma/client";
 import type { ParamsUrl } from "@/lib/listagem";
-import { lerFiltros, SEM_TIPO, type FiltrosRelatorio } from "./abas";
+import { COM_LOCAL, lerFiltros, SEM_LOCAL, SEM_TIPO, type FiltrosRelatorio } from "./abas";
 
 export interface UsuarioRelatorio extends QuemVe { empresaId: string; tecnicoId?: string | null }
 
@@ -53,6 +53,17 @@ export function whereOs(ctx: ContextoRelatorio): Prisma.OrdemServicoWhereInput {
 
 /** `tipo` = o id do tipo de OS, ou SEM_TIPO */
 export const whereTipo = (tipo: string | null): Prisma.AtividadeOsWhereInput => (!tipo ? {} : { tipoOsId: tipo === SEM_TIPO ? null : tipo });
+
+/** O endereço que o mapa consegue mostrar (a regra do Mapa: 0,0 não é endereço) */
+export const LOCAL_NO_MAPA = { latitude: { not: null }, longitude: { not: null }, NOT: { latitude: 0, longitude: 0 } } satisfies Prisma.UnidadeWhereInput;
+
+/** `local` = o id do local, COM_LOCAL ou SEM_LOCAL */
+export function whereLocal(local: string | null): Prisma.AtividadeOsWhereInput {
+  if (!local) return {};
+  if (local === COM_LOCAL) return { ordemServico: { unidade: LOCAL_NO_MAPA } };
+  if (local === SEM_LOCAL) return { NOT: { ordemServico: { unidade: LOCAL_NO_MAPA } } };
+  return { ordemServico: { unidadeId: local } };
+}
 
 /** Os instantes do período; "Todo o período" não limita */
 export function faixaDoPeriodo(p: { gte: Date | null; lt: Date | null }): { gte?: Date; lt?: Date } | null {

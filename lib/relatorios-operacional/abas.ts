@@ -14,6 +14,9 @@ export const ABAS = [
   { id: "atividades", label: "Atividades" },
   { id: "avaliacoes", label: "Avaliações" },
   { id: "colaboradores", label: "Colaboradores" },
+  { id: "formularios", label: "Formulários" },
+  { id: "pontuacao", label: "Pontuação de formulários" },
+  { id: "mapa", label: "Mapa de calor" },
 ] as const;
 export type AbaRelatorio = (typeof ABAS)[number]["id"];
 
@@ -55,8 +58,9 @@ export function paramsDaTela(sp: ParamsUrl): Record<string, string> {
   return saida;
 }
 
-export function hrefAba(aba: AbaRelatorio, sp: ParamsUrl = {}): string {
-  return `${URL_RELATORIOS_OPERACIONAIS}?${new URLSearchParams({ aba, ...paramsDaTela(sp) })}`;
+/** `form`: o formulário escolhido na aba Formulários (só ela o guarda) */
+export function hrefAba(aba: AbaRelatorio, sp: ParamsUrl = {}, form?: string | null): string {
+  return `${URL_RELATORIOS_OPERACIONAIS}?${new URLSearchParams({ aba, ...paramsDaTela(sp), ...(form && { form }) })}`;
 }
 
 /* ───────── as listas (o que cada número abre) ───────── */
@@ -70,8 +74,11 @@ export const ROTULO_CARTAO: Record<CartaoAtividades, string> = {
   pausadas: "Pausadas", impedidas: "Impedidas", concluidas: "Concluídas", canceladas: "Canceladas",
 };
 
-/** `periodo`: todas as atividades do período (a distribuição por tipo de OS) · `avaliacoes`: as OS avaliadas */
-export const LISTAS = [...CARTOES_ATIVIDADES, "periodo", "avaliacoes"] as const;
+/**
+ * `periodo`: todas as atividades do período (a distribuição por tipo de OS e o mapa) · `avaliacoes`: as OS avaliadas ·
+ * `formularios`: os formulários respondidos · `pontuados`: os respondidos que valem pontos
+ */
+export const LISTAS = [...CARTOES_ATIVIDADES, "periodo", "avaliacoes", "formularios", "pontuados"] as const;
 export type ListaRelatorio = (typeof LISTAS)[number];
 
 /** O recorte de uma lista além dos filtros da tela */
@@ -85,7 +92,19 @@ export interface RecorteLista {
   colab: string | null;
   /** O tipo de OS da fatia da distribuição (id ou SEM_TIPO) */
   tipo: string | null;
+  /** O formulário (lib/relatorios-operacional/formularios › chaveForm) */
+  form?: string | null;
+  /** A pergunta do formulário e, nela, a resposta marcada */
+  campo?: string | null;
+  valor?: string | null;
+  /** O mapa: o id do local, COM_LOCAL (as que estão no mapa) ou SEM_LOCAL (as que não têm o endereço no mapa) */
+  local?: string | null;
 }
+export const COM_LOCAL = "com";
+export const SEM_LOCAL = "sem";
+
+/** O recorte que vai no endereço, além de `lista` */
+const RECORTES = ["em", "nota", "colab", "tipo", "form", "campo", "valor", "local"] as const;
 
 const RE_EM = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
 
@@ -97,17 +116,18 @@ export function lerLista(sp: ParamsUrl): RecorteLista | null {
   return {
     lista, em: RE_EM.test(um(sp.em)) ? um(sp.em) : null, nota: Number.isInteger(nota) && nota >= 1 && nota <= 5 ? nota : null,
     colab: um(sp.colab).slice(0, 64) || null, tipo: um(sp.tipo).slice(0, 64) || null,
+    ...Object.fromEntries((["form", "campo", "valor", "local"] as const).flatMap((k) => { const v = um(sp[k]).slice(0, 300); return v ? [[k, v]] : []; })),
   };
 }
 
 /** O endereço da lista que formou o número */
-export function hrefLista(aba: AbaRelatorio, sp: ParamsUrl, r: { lista: ListaRelatorio } & Partial<Record<"em" | "nota" | "colab" | "tipo", string | number | null>>): string {
+export function hrefLista(aba: AbaRelatorio, sp: ParamsUrl, r: { lista: ListaRelatorio } & Partial<Record<(typeof RECORTES)[number], string | number | null>>): string {
   const q = new URLSearchParams({ aba, ...paramsDaTela(sp), lista: r.lista });
-  for (const k of ["em", "nota", "colab", "tipo"] as const) if (r[k] !== null && r[k] !== undefined && r[k] !== "") q.set(k, String(r[k]));
+  for (const k of RECORTES) if (r[k] !== null && r[k] !== undefined && r[k] !== "") q.set(k, String(r[k]));
   return `${URL_RELATORIOS_OPERACIONAIS}?${q}`;
 }
 
-export const PARAMS_LISTA = ["lista", "em", "nota", "colab", "tipo", "pagina"] as const;
+export const PARAMS_LISTA = ["lista", ...RECORTES, "pagina"] as const;
 
 /** O Exportar: a aba (ou a lista aberta) com os filtros da tela */
 export function hrefExportar(aba: AbaRelatorio, sp: ParamsUrl, formato: "pdf" | "xlsx" | "csv"): string {

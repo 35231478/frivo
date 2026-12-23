@@ -30,6 +30,20 @@ Item **Relatórios** no menu do Operacional (`/relatorios`), com as abas do Fiel
 
 Cada atividade está em um cartão só, pela regra da Linha do tempo (`situacaoDaAtividade`). A soma dos cartões, menos Pendentes, é o total da Distribuição por tipo de OS.
 
+## Formulários e Pontuação
+
+- **Formulário respondido** é um cartão da aba Formulários da OS com ao menos uma resposta: o formulário de um equipamento, o da atividade ou o checklist do equipamento.
+- **Data:** o dia da última resposta. O formulário da atividade não guarda data nem autor: valem o dia e o responsável da atividade.
+- **Colaborador:** quem deu a última resposta. O checklist guarda o login; ele se liga ao colaborador pelo e-mail, como no app. Sem colaborador, vale o responsável da atividade.
+- A atividade cancelada não conta. A pergunta que saiu do formulário continua, marcada "versão anterior", se tiver resposta.
+- **Pontuação:** só os formulários marcados "Formulário avaliado", com ao menos uma pergunta com pontos respondida. Os pontos são os da OS (`somaDosPontos`). A nota é a soma dos pontos sobre o máximo das perguntas respondidas: a pergunta escondida por uma condição não derruba a nota.
+- O Excel leva as respostas, com uma coluna por pergunta. O PDF leva o resumo.
+
+## Mapa de calor
+
+- São as mesmas atividades da Distribuição por tipo de OS. As do mapa e as sem endereço somam o total do período.
+- O endereço é a posição do local da OS. Local sem posição entra em "sem endereço no mapa", com a lista para completar o cadastro.
+
 ## Tempo em empresa grande
 
 Base local com 60 mil OS, 90 mil atividades e 24 mil avaliações em 24 meses, com o índice `2027-07-07_relatorios_operacional_indice.sql`. Leitura do servidor, sem a rede:

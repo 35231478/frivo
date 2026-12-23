@@ -7,9 +7,11 @@ import { formatoTabelaDaUrl, type SecaoTabela } from "@/lib/relatorios/tabela";
 import { respostaTabela } from "@/lib/relatorios/tabela-exportar";
 import { lerAba, lerLista } from "@/lib/relatorios-operacional/abas";
 import { contextoRelatorio } from "@/lib/relatorios-operacional/contexto";
+import { painelFormularios, painelPontuacao, respostasParaExportar } from "@/lib/relatorios-operacional/formularios-server";
+import { painelMapa } from "@/lib/relatorios-operacional/mapa-server";
 import { nomesDoRelatorio } from "@/lib/relatorios-operacional/opcoes-server";
 import { listaDoNumero, painelAtividades, painelAvaliacoes, painelColaboradores } from "@/lib/relatorios-operacional/servidor";
-import { relatorioTabela, secoesAtividades, secoesAvaliacoes, secoesColaboradores, secoesLista, tituloDaLista } from "@/lib/relatorios-operacional/tabelas";
+import { relatorioTabela, secaoRespostas, secoesAtividades, secoesAvaliacoes, secoesColaboradores, secoesFormularios, secoesLista, secoesMapa, secoesPontuacao, tituloDaLista } from "@/lib/relatorios-operacional/tabelas";
 
 /**
  * O Exportar dos Relatórios do Operacional: a aba (ou a lista de um número) com os filtros da tela, em PDF, planilha ou
@@ -31,6 +33,7 @@ export async function GET(req: NextRequest) {
   const ctx = contextoRelatorio(u, sp, agora);
   const aba = lerAba(sp.aba);
   const lista = lerLista(sp);
+  const formato = formatoTabelaDaUrl(sp.formato);
   const [nomes, empresa] = await Promise.all([
     nomesDoRelatorio(ctx, lista),
     prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, logo: true } }),
@@ -39,15 +42,25 @@ export async function GET(req: NextRequest) {
   let secoes: SecaoTabela[];
   let titulo: string | null = null;
   if (lista) {
-    titulo = tituloDaLista(lista, { colab: nomes.listaColab, tipo: nomes.listaTipo });
+    titulo = tituloDaLista(lista, { ...nomes, colab: nomes.listaColab, tipo: nomes.listaTipo });
     secoes = secoesLista(titulo, await listaDoNumero(ctx, lista, null));
   } else if (aba === "avaliacoes") secoes = secoesAvaliacoes(await painelAvaliacoes(ctx));
   else if (aba === "colaboradores") secoes = secoesColaboradores(await painelColaboradores(ctx));
+  else if (aba === "formularios") {
+    const painel = await painelFormularios(ctx, sp.form ?? null);
+    secoes = secoesFormularios(painel);
+    // A planilha leva as respostas, uma coluna por pergunta; no PDF não caberiam: vai o resumo
+    if (formato !== "pdf" && painel.aberto) {
+      const respostas = secaoRespostas(await respostasParaExportar(ctx, painel.aberto.chave));
+      secoes = formato === "csv" ? [respostas] : [...secoes, respostas];
+    }
+  } else if (aba === "pontuacao") secoes = secoesPontuacao(await painelPontuacao(ctx));
+  else if (aba === "mapa") secoes = secoesMapa(await painelMapa(ctx));
   else secoes = secoesAtividades(await painelAtividades(ctx));
 
   const filtros = [
     `Período: ${ctx.filtros.periodo.rotulo}`,
     ...(nomes.cliente ? [`Cliente: ${nomes.cliente}`] : []), ...(nomes.colaborador ? [`Colaborador: ${nomes.colaborador}`] : []), ...(nomes.tipo ? [`Tipo de OS: ${nomes.tipo}`] : []),
   ];
-  return respostaTabela(formatoTabelaDaUrl(sp.formato), relatorioTabela(aba, titulo, secoes, filtros, hojeBR(agora)), { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora, quem: u });
+  return respostaTabela(formato, relatorioTabela(aba, titulo, secoes, filtros, hojeBR(agora)), { empresa: empresa?.nome ?? "", logo: empresa?.logo ?? null, agora, quem: u });
 }

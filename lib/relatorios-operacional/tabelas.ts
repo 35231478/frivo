@@ -6,6 +6,8 @@ import type { RelatorioTabela, SecaoTabela } from "@/lib/relatorios/tabela";
 import { formatarData } from "@/lib/utils";
 import { CARTOES_ATIVIDADES, ROTULO_CARTAO, textoHorasMin, type AbaRelatorio, type RecorteLista } from "./abas";
 import { ROTULO_SITUACAO_RELATORIO } from "./atividades";
+import type { LinhaFormulario, PainelFormularios, PainelPontuacao } from "./formularios-server";
+import type { PainelMapa } from "./mapa-server";
 import type { LinhaAvaliacao, ListaDoNumero, PainelAtividades, PainelAvaliacoes, PainelColaboradores, SerieGrafico } from "./servidor";
 
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -74,7 +76,66 @@ export function secoesColaboradores(p: PainelColaboradores): SecaoTabela[] {
   }];
 }
 
+/** O resumo das respostas de um formulário (o PDF): uma linha por opção, ou a média, o menor e o maior */
+export function secoesFormularios(p: PainelFormularios): SecaoTabela[] {
+  const a = p.aberto;
+  return [
+    {
+      titulo: "Formulários", vazio: VAZIO, colunas: [{ titulo: "Formulário" }, { titulo: "Respondidos", tipo: "numero" }],
+      linhas: p.forms.length ? [...p.forms.map((f) => ({ celulas: [f.nome, f.respondidos] })), { celulas: ["Total", p.total], estilo: "total" as const }] : [],
+    },
+    ...(a ? [{
+      titulo: `Respostas: ${a.nome}`, vazio: VAZIO, colunas: [{ titulo: "Pergunta", largura: 60 }, { titulo: "Quantidade", tipo: "numero" as const }, { titulo: "% das respostas", tipo: "percentual" as const }],
+      linhas: a.perguntas.flatMap((q) => [
+        { celulas: [q.ativa ? q.texto : `${q.texto} (versão anterior)`, q.respostas, null], estilo: "secao" as const },
+        ...q.opcoes.map((o) => ({ celulas: [o.valor, o.quantas, q.respostas ? Math.round((o.quantas / q.respostas) * 1000) / 10 : 0], nivel: 1 })),
+        ...(q.numeros ? ([["Média", q.numeros.media], ["Menor", q.numeros.menor], ["Maior", q.numeros.maior]] as const).map(([r, v]) => ({ celulas: [r, duas(v), null], nivel: 1 })) : []),
+      ]),
+    }] : []),
+  ];
+}
+
+const COLUNAS_FORMULARIO = [
+  { titulo: "OS", largura: 16 }, { titulo: "Cliente", largura: 34 }, { titulo: "Equipamento", largura: 34 }, { titulo: "Colaborador", largura: 28 }, { titulo: "Data", largura: 18 },
+];
+const celulasFormulario = (l: LinhaFormulario) => [l.numero, l.cliente, l.equipamento ?? "", l.colaborador ?? "", formatarData(l.em, "dd/MM/yyyy HH:mm")];
+
+/** As respostas na planilha: uma linha por formulário respondido e uma coluna por pergunta */
+export const secaoRespostas = (r: { perguntas: string[]; linhas: { base: LinhaFormulario; respostas: string[] }[] }): SecaoTabela => ({
+  titulo: "Respostas", vazio: VAZIO, colunas: [...COLUNAS_FORMULARIO, ...r.perguntas.map((titulo) => ({ titulo, largura: 28 }))],
+  linhas: r.linhas.map((l) => ({ celulas: [...celulasFormulario(l.base), ...l.respostas] })),
+});
+
+export function secoesPontuacao(p: PainelPontuacao): SecaoTabela[] {
+  return [{
+    titulo: "Classificação geral", vazio: VAZIO, larguraPrimeiraPdf: 60,
+    colunas: [{ titulo: "Posição", largura: 10 }, { titulo: "Colaborador", largura: 34 }, { titulo: "Formulários", tipo: "numero" }, { titulo: "Pontos", tipo: "numero" }, { titulo: "Máximo", tipo: "numero" }, { titulo: "Pontuação", tipo: "percentual" }],
+    linhas: p.linhas.map((l) => ({ celulas: [`${l.posicao}º`, l.nome, l.formularios, l.pontos, l.maximo, l.percentual] })),
+  }];
+}
+
+export function secoesMapa(p: PainelMapa): SecaoTabela[] {
+  return [{
+    titulo: "Atividades por local", vazio: VAZIO, colunas: [{ titulo: "Cliente", largura: 34 }, { titulo: "Local", largura: 34 }, { titulo: "Cidade", largura: 22 }, { titulo: "Atividades", tipo: "numero" }],
+    linhas: p.total ? [
+      ...p.locais.map((l) => ({ celulas: [l.cliente, l.local, l.cidade ?? "", l.quantas] })),
+      ...(p.semEndereco ? [{ celulas: ["Sem endereço no mapa", "", "", p.semEndereco] }] : []),
+      { celulas: ["Total", "", "", p.total], estilo: "total" as const },
+    ] : [],
+  }];
+}
+
 export function secoesLista(titulo: string, l: ListaDoNumero): SecaoTabela[] {
+  if (l.tipo === "formularios") {
+    return [{
+      titulo, vazio: VAZIO, larguraPrimeiraPdf: 80,
+      colunas: [
+        ...COLUNAS_FORMULARIO, { titulo: "Formulário", largura: 34 }, ...(l.pergunta ? [{ titulo: "Resposta", largura: 40 }] : []),
+        ...(l.pontos === null ? [] : [{ titulo: "Pontos", tipo: "numero" as const }, { titulo: "Máximo", tipo: "numero" as const }]),
+      ],
+      linhas: l.linhas.map((x) => ({ celulas: [...celulasFormulario(x), x.formulario, ...(l.pergunta ? [x.resposta] : []), ...(l.pontos === null ? [] : [x.pontos, x.maximo])] })),
+    }];
+  }
   if (l.tipo === "avaliacoes") return [{ titulo, vazio: VAZIO, larguraPrimeiraPdf: 80, colunas: COLUNAS_AVALIACAO, linhas: l.linhas.map(linhaAvaliacao) }];
   return [{
     titulo, vazio: VAZIO, larguraPrimeiraPdf: 80,
@@ -92,12 +153,18 @@ export function secoesLista(titulo: string, l: ListaDoNumero): SecaoTabela[] {
 }
 
 /** O nome da lista aberta: "Concluídas · 20/12/2026", "Avaliações · Nota 5", "Concluídas · Marcos Silva" */
-export function tituloDaLista(r: RecorteLista, nomes: { colab?: string | null; tipo?: string | null }): string {
+export function tituloDaLista(r: RecorteLista, nomes: { colab?: string | null; tipo?: string | null; form?: string | null; pergunta?: string | null; local?: string | null }): string {
+  if (r.lista === "formularios" || r.lista === "pontuados") {
+    return [r.lista === "pontuados" ? "Formulários avaliados" : "Formulários respondidos", nomes.form, nomes.pergunta, r.valor, nomes.colab].filter(Boolean).join(" · ");
+  }
   const base = r.lista === "avaliacoes" ? "Avaliações" : r.lista === "periodo" ? "Atividades do período" : `Atividades ${ROTULO_CARTAO[r.lista].toLowerCase()}`;
-  return [base, r.nota && `Nota ${r.nota}`, nomes.tipo, nomes.colab, r.em && textoPonto(r.em)].filter(Boolean).join(" · ");
+  return [base, r.nota && `Nota ${r.nota}`, nomes.tipo, nomes.local, nomes.colab, r.em && textoPonto(r.em)].filter(Boolean).join(" · ");
 }
 
-export const TITULO_ABA: Record<AbaRelatorio, string> = { atividades: "Relatório de atividades", avaliacoes: "Relatório de avaliações", colaboradores: "Relatório de colaboradores" };
+export const TITULO_ABA: Record<AbaRelatorio, string> = {
+  atividades: "Relatório de atividades", avaliacoes: "Relatório de avaliações", colaboradores: "Relatório de colaboradores",
+  formularios: "Relatório de formulários", pontuacao: "Pontuação de formulários", mapa: "Mapa de calor das atividades",
+};
 
 export function relatorioTabela(aba: AbaRelatorio, titulo: string | null, secoes: SecaoTabela[], filtros: string[], dia: string): RelatorioTabela {
   return { titulo: titulo ?? TITULO_ABA[aba], filtros, secoes, arquivo: `relatorio-${aba}${titulo ? "-lista" : ""}-${dia}` };

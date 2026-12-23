@@ -12,17 +12,25 @@ import { ConteudoUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem
 import { AbasLink } from "@/components/ui/tabs";
 import { Dica } from "@/components/ui/dica";
 import { ABAS, hrefAba, hrefExportar, type AbaRelatorio } from "@/lib/relatorios-operacional/abas";
+import type { PainelFormularios, PainelPontuacao } from "@/lib/relatorios-operacional/formularios-server";
+import type { PainelMapa } from "@/lib/relatorios-operacional/mapa-server";
 import type { OpcoesRelatorio } from "@/lib/relatorios-operacional/opcoes-server";
 import type { ListaDoNumero, PainelAtividades, PainelAvaliacoes, PainelColaboradores } from "@/lib/relatorios-operacional/servidor";
 import { AbaAtividades } from "./aba-atividades";
 import { AbaAvaliacoes } from "./aba-avaliacoes";
 import { AbaColaboradores } from "./aba-colaboradores";
+import { AbaFormularios } from "./aba-formularios";
+import { AbaMapa } from "./aba-mapa";
+import { AbaPontuacao } from "./aba-pontuacao";
 import { ListaNumero } from "./lista-numero";
 
 export type ConteudoRelatorio =
   | { tipo: "atividades"; painel: PainelAtividades }
   | { tipo: "avaliacoes"; painel: PainelAvaliacoes }
   | { tipo: "colaboradores"; painel: PainelColaboradores }
+  | { tipo: "formularios"; painel: PainelFormularios }
+  | { tipo: "pontuacao"; painel: PainelPontuacao }
+  | { tipo: "mapa"; painel: PainelMapa }
   | { tipo: "lista"; titulo: string; lista: ListaDoNumero; porPagina: number };
 
 /** O Cumprimento de prazos, na tela dele até virar a aba Prazos */
@@ -83,7 +91,10 @@ export function RelatoriosClient({ aba, periodo, opcoes, conteudo, podeExportar,
         {conteudo.tipo === "lista" ? <ListaNumero aba={aba} sp={sp} titulo={conteudo.titulo} lista={conteudo.lista} porPagina={conteudo.porPagina} abreOs={abreOs} />
           : conteudo.tipo === "atividades" ? <AbaAtividades painel={conteudo.painel} sp={sp} />
             : conteudo.tipo === "avaliacoes" ? <AbaAvaliacoes painel={conteudo.painel} sp={sp} abreOs={abreOs} />
-              : <AbaColaboradores painel={conteudo.painel} sp={sp} />}
+              : conteudo.tipo === "colaboradores" ? <AbaColaboradores painel={conteudo.painel} sp={sp} />
+                : conteudo.tipo === "formularios" ? <AbaFormularios painel={conteudo.painel} sp={sp} abreOs={abreOs} />
+                  : conteudo.tipo === "pontuacao" ? <AbaPontuacao painel={conteudo.painel} sp={sp} />
+                    : <AbaMapa painel={conteudo.painel} sp={sp} />}
       </ConteudoUrl>
     </div>
   );

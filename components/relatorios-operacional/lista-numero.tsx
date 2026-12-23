@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
-import type { ParamsUrl } from "@/lib/listagem";
+import { um, type ParamsUrl } from "@/lib/listagem";
 import { StatusPill } from "@/components/ui/status-pill";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PaginacaoUrl } from "@/components/listagem/lista-url";
@@ -12,7 +12,9 @@ import { avaliacoesTexto } from "@/lib/clientes/satisfacao";
 import { ABAS, hrefAba, textoHorasMin, textoMedia, type AbaRelatorio } from "@/lib/relatorios-operacional/abas";
 import { ROTULO_SITUACAO_RELATORIO, type SituacaoRelatorio } from "@/lib/relatorios-operacional/atividades";
 import type { LinhaAtividadeRelatorio, ListaDoNumero } from "@/lib/relatorios-operacional/servidor";
+import { percentualDosPontos, textoPercentual } from "@/lib/relatorios-operacional/formularios";
 import { ItemAvaliacao } from "./aba-avaliacoes";
+import { TabelaFormularios } from "./tabela-formularios";
 
 const TOM: Record<SituacaoRelatorio, "previsto" | "acento" | "deslocamento" | "atencao" | "ok" | "atrasado"> = {
   PENDENTE: "previsto", AGENDADA: "acento", EM_DESLOCAMENTO: "deslocamento", EM_ANDAMENTO: "atencao", PAUSADA: "atencao", IMPEDIDA: "atrasado", CONCLUIDA: "ok", CANCELADA: "previsto",
@@ -24,11 +26,13 @@ export function ListaNumero({ aba, sp, titulo, lista, porPagina, abreOs }: { aba
   const { total, pagina } = lista;
   const resumo = lista.tipo === "avaliacoes"
     ? `${avaliacoesTexto(total)}${lista.media === null ? "" : ` · média ${textoMedia(lista.media)}`}`
+    : lista.tipo === "formularios"
+      ? `${total.toLocaleString("pt-BR")} ${total === 1 ? "formulário" : "formulários"}${lista.pontos === null || lista.maximo === null ? "" : ` · ${lista.pontos.toLocaleString("pt-BR")} de ${lista.maximo.toLocaleString("pt-BR")} pontos · ${textoPercentual(percentualDosPontos(lista.pontos, lista.maximo))}`}`
     : `${total.toLocaleString("pt-BR")} ${total === 1 ? "atividade" : "atividades"}${lista.horas === null ? "" : ` · ${textoHorasMin(lista.horas)}`}`;
   return (
     <div className="space-y-3" data-lista-numero>
       <div>
-        <Link href={hrefAba(aba, sp)} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink" data-voltar-aba>
+        <Link href={hrefAba(aba, sp, aba === "formularios" ? um(sp.form) : null)} className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink" data-voltar-aba>
           <ArrowLeft className="w-4 h-4" aria-hidden /> {ABAS.find((a) => a.id === aba)!.label}
         </Link>
         <h2 className="text-base font-semibold text-ink mt-1" data-titulo-lista>{titulo}</h2>
@@ -37,7 +41,7 @@ export function ListaNumero({ aba, sp, titulo, lista, porPagina, abreOs }: { aba
       <div className="card overflow-hidden">
         {total === 0 ? <p className="py-12 text-center text-sm text-ink-muted" data-lista-vazia>Nenhum dado no período.</p>
           : lista.tipo === "avaliacoes" ? <div className="divide-y divide-surface-linha">{lista.linhas.map((l) => <ItemAvaliacao key={l.osId} l={l} abreOs={abreOs} />)}</div>
-            : (
+            : lista.tipo === "formularios" ? <TabelaFormularios lista={lista} abreOs={abreOs} /> : (
               <TabelaPro
                 tela="relatorio-lista-atividades"
                 colunas={[
@@ -89,7 +93,7 @@ export function ListaNumero({ aba, sp, titulo, lista, porPagina, abreOs }: { aba
             )}
         {total > 0 && (
           <div className="px-4 sm:px-5 py-3 border-t border-surface-border">
-            <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo={lista.tipo === "avaliacoes" ? "avaliações" : "atividades"} estilo="field" padrao={porPagina} />
+            <PaginacaoUrl total={total} pagina={pagina} porPagina={porPagina} rotulo={lista.tipo === "avaliacoes" ? "avaliações" : lista.tipo === "formularios" ? "formulários" : "atividades"} estilo="field" padrao={porPagina} />
           </div>
         )}
       </div>

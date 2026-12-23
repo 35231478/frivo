@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
-import { lerPaginacao, TAMANHO_OPERACIONAL, type ParamsUrl } from "@/lib/listagem";
+import { lerPaginacao, TAMANHO_OPERACIONAL, um, type ParamsUrl } from "@/lib/listagem";
 import { periodoTela } from "@/lib/periodo";
 import { ListaUrl } from "@/components/listagem/lista-url";
 import { RelatoriosClient, type ConteudoRelatorio } from "@/components/relatorios-operacional/relatorios-client";
 import { lerAba, lerLista, type RecorteLista } from "@/lib/relatorios-operacional/abas";
 import { contextoRelatorio, type ContextoRelatorio } from "@/lib/relatorios-operacional/contexto";
+import { painelFormularios, painelPontuacao } from "@/lib/relatorios-operacional/formularios-server";
+import { painelMapa } from "@/lib/relatorios-operacional/mapa-server";
 import { nomesDoRelatorio, opcoesDoRelatorio } from "@/lib/relatorios-operacional/opcoes-server";
 import { listaDoNumero, painelAtividades, painelAvaliacoes, painelColaboradores } from "@/lib/relatorios-operacional/servidor";
 import { tituloDaLista } from "@/lib/relatorios-operacional/tabelas";
@@ -17,7 +19,7 @@ export const metadata: Metadata = { title: "Relatórios" };
 async function lista(ctx: ContextoRelatorio, r: RecorteLista, sp: ParamsUrl): Promise<ConteudoRelatorio> {
   const pag = lerPaginacao(sp, TAMANHO_OPERACIONAL);
   const [dados, nomes] = await Promise.all([listaDoNumero(ctx, r, pag), nomesDoRelatorio(ctx, r)]);
-  return { tipo: "lista", titulo: tituloDaLista(r, { colab: nomes.listaColab, tipo: nomes.listaTipo }), lista: dados, porPagina: pag.porPagina };
+  return { tipo: "lista", titulo: tituloDaLista(r, { ...nomes, colab: nomes.listaColab, tipo: nomes.listaTipo }), lista: dados, porPagina: pag.porPagina };
 }
 
 /**
@@ -38,7 +40,10 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
     r ? lista(ctx, r, sp)
       : aba === "avaliacoes" ? painelAvaliacoes(ctx).then((painel) => ({ tipo: "avaliacoes" as const, painel }))
         : aba === "colaboradores" ? painelColaboradores(ctx).then((painel) => ({ tipo: "colaboradores" as const, painel }))
-          : painelAtividades(ctx).then((painel) => ({ tipo: "atividades" as const, painel })),
+          : aba === "formularios" ? painelFormularios(ctx, um(sp.form) || null).then((painel) => ({ tipo: "formularios" as const, painel }))
+            : aba === "pontuacao" ? painelPontuacao(ctx).then((painel) => ({ tipo: "pontuacao" as const, painel }))
+              : aba === "mapa" ? painelMapa(ctx).then((painel) => ({ tipo: "mapa" as const, painel }))
+                : painelAtividades(ctx).then((painel) => ({ tipo: "atividades" as const, painel })),
   ]);
   // O padrão aparece pelo nome, como no Field; as datas estão nos gráficos e no Exportar
   const periodo = periodoTela(ctx.filtros.periodo);

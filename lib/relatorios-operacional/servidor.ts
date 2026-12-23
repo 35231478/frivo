@@ -20,12 +20,13 @@ import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
 import { tempoDeExecucaoMs } from "@/lib/pausas/regras";
 import { CARTOES_ATIVIDADES, pontosDoPeriodo, SEM_TIPO, type CartaoAtividades, type RecorteLista } from "./abas";
 import { faixaCortada, situacaoNoRelatorio, whereCartao, whereColaborador, wherePeriodo, type Faixa, type SituacaoRelatorio } from "./atividades";
-import { faixaDoPeriodo, whereOs, whereTipo, type ContextoRelatorio } from "./contexto";
+import { faixaDoPeriodo, whereLocal, whereOs, whereTipo, type ContextoRelatorio } from "./contexto";
+import { listaDeFormularios, type LinhaFormulario } from "./formularios-server";
 
 /* ───────── os filtros da tela ───────── */
 
 /** Uma lista de atividades com todos os filtros da tela: o que o cartão conta é o que a lista mostra */
-export function whereAtividadesRelatorio(ctx: ContextoRelatorio, r: Pick<RecorteLista, "lista" | "em" | "tipo" | "colab">): Prisma.AtividadeOsWhereInput {
+export function whereAtividadesRelatorio(ctx: ContextoRelatorio, r: Pick<RecorteLista, "lista" | "em" | "tipo" | "colab" | "local">): Prisma.AtividadeOsWhereInput {
   const faixa = faixaCortada(r.em, faixaDoPeriodo(ctx.filtros.periodo));
   return {
     AND: [
@@ -33,6 +34,7 @@ export function whereAtividadesRelatorio(ctx: ContextoRelatorio, r: Pick<Recorte
       whereTipo(ctx.filtros.tipoOsId), whereTipo(r.tipo),
       ctx.filtros.tecnicoId ? whereColaborador(ctx.filtros.tecnicoId) : {},
       r.colab ? whereColaborador(r.colab) : {},
+      whereLocal(r.local ?? null),
       r.lista === "periodo" ? wherePeriodo(faixa, ctx.agora) : whereCartao(r.lista as CartaoAtividades, faixa, ctx.agora),
     ],
   };
@@ -227,6 +229,7 @@ export interface LinhaAtividadeRelatorio {
 export type ListaDoNumero = { pagina: number; total: number } & (
   | { tipo: "atividades"; linhas: LinhaAtividadeRelatorio[]; horas: number | null }
   | { tipo: "avaliacoes"; linhas: LinhaAvaliacao[]; media: number | null }
+  | { tipo: "formularios"; linhas: LinhaFormulario[]; /** A pergunta da lista: a coluna Resposta */ pergunta: string | null; pontos: number | null; maximo: number | null }
 );
 
 const selectLinha = (agora: Date) => ({
@@ -280,6 +283,12 @@ export async function listaDoNumero(ctx: ContextoRelatorio, r: RecorteLista, pag
       && (!faixa || (!!a.confirmadoEm && a.confirmadoEm >= faixa.gte! && a.confirmadoEm < faixa.lt!))).sort(maisNova);
     const { linhas, ...resto } = cortar(todas);
     return { tipo: "avaliacoes", ...resto, linhas: await detalharAvaliacoes(ctx.empresaId, linhas), media: media(todas.map((a) => a.avaliacao)) };
+  }
+
+  if (r.lista === "formularios" || r.lista === "pontuados") {
+    const { todas, detalhar, ...resumo } = await listaDeFormularios(ctx, r);
+    const { linhas, ...resto } = cortar(todas);
+    return { tipo: "formularios", ...resto, ...resumo, linhas: await detalhar(linhas) };
   }
 
   const select = selectLinha(ctx.agora);
