@@ -638,7 +638,7 @@ describe("lista de veículos", () => {
     status: "ATIVO", km: 1000, foto: null, responsavel: "João", equipe: { nome: "Alfa", cor: "#0EA5E9" }, documento: null, revisao: null, checklistHoje: null, ...extra,
   });
   const FILTROS = { q: "", tipos: [], status: "todos", aviso: "", ordem: "placa", dir: "asc", pagina: 1, porPagina: 50 };
-  const RESUMO = { ativos: 1, manutencao: 0, inativos: 1, docVencido: 0, docVencendo: 0, revisaoVencida: 0, revisaoProxima: 0, semChecklist: 1 };
+  const RESUMO = { ativos: 1, disponiveis: 1, manutencao: 0, inativos: 1, docVencido: 0, docVencendo: 0, revisaoVencida: 0, revisaoProxima: 0, semChecklist: 1 };
   async function abrir(permissoes: Permissoes) {
     const { VeiculosListaClient } = await import("@/app/(dashboard)/veiculos/veiculos-lista-client");
     const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
