@@ -82,7 +82,7 @@ export default async function OrcamentoPublicoPage({
   const ajuste = orcamento.status === "RASCUNHO"
     ? ajusteEmAberto(orcamento.status, await prisma.orcamentoEvento.findMany({
         where: { orcamentoId: orcamento.id, empresaId: orcamento.empresaId },
-        orderBy: { criadoEm: "desc" }, take: 20, select: { tipo: true, detalhe: true, criadoEm: true },
+        orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take: 20, select: { tipo: true, detalhe: true, criadoEm: true },
       }))
     : null;
 
