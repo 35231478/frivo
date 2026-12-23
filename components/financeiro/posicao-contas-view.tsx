@@ -75,7 +75,7 @@ export function PosicaoContasView(p: PosicaoContasViewProps) {
       {p.linhas.length === 0 ? (
         <div className="card" data-vazio>
           {p.busca
-            ? <SemResultado busca={p.busca} rotulo="Limpar pesquisa" onLimpar={() => { setBusca(""); navegar({ busca: null }); }} />
+            ? <SemResultado periodo busca={p.busca} rotulo="Limpar pesquisa" onLimpar={() => { setBusca(""); navegar({ busca: null }); }} />
             : <SemResultado periodo frase={`Nenhuma conta a ${receber ? "receber" : "pagar"} no período.`} />}
         </div>
       ) : (

@@ -8,6 +8,6 @@ import { Plus } from "lucide-react";
 export function AcaoVazio({ rotulo, href, onClick, ...marcas }: { rotulo: string; href?: string; onClick?: () => void } & { [marca: `data-${string}`]: string | boolean | undefined }) {
   const conteudo = <><Plus className="w-4 h-4" aria-hidden /> {rotulo}</>;
   return href
-    ? <Link href={href} className="btn-primary mt-1" data-acao-vazio {...marcas}>{conteudo}</Link>
-    : <button type="button" onClick={onClick} className="btn-primary mt-1" data-acao-vazio {...marcas}>{conteudo}</button>;
+    ? <Link href={href} className="btn-primary" data-acao-vazio {...marcas}>{conteudo}</Link>
+    : <button type="button" onClick={onClick} className="btn-primary" data-acao-vazio {...marcas}>{conteudo}</button>;
 }

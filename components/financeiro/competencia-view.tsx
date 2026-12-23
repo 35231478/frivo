@@ -235,7 +235,7 @@ function CompetenciaTela(p: CompetenciaViewProps) {
 
       <div className="card overflow-hidden">
         {linhas.length === 0 ? (
-          comFiltro ? <SemResultado frase="Nenhum lançamento com estes filtros." /> : <SemResultado periodo frase="Nenhum lançamento no período." />
+          comFiltro ? <SemResultado periodo frase="Nenhum lançamento com estes filtros." /> : <SemResultado periodo frase="Nenhum lançamento no período." />
         ) : (
           <TabelaPro
             tela="competencia"

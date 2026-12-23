@@ -40,7 +40,7 @@ export function PainelDesempenho({ mesAtual, pode }: { mesAtual: string; pode: P
     <div className="space-y-4" data-painel-desempenho data-mes={mes}>
       <CabecalhoDesempenho ativa="painel" pode={pode} aRevisar={ativo?.aRevisar} acoes={<SeletorDeMes mes={mes} aoMudar={setMes} max={mesAtual} />} />
       {dados && <Erro texto={erro} data-erro-painel="" />}
-      {!dados ? (erro ? <div className="bg-white border border-surface-border rounded-xl"><ErroAoCarregar oque="o painel" motivo={erro} onTentar={() => setTentativa((n) => n + 1)} data-erro-painel="" /></div> : <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>)
+      {!dados ? (erro ? <div className="bg-white border border-surface-border rounded-xl"><ErroAoCarregar oque="o desempenho" motivo={erro} onTentar={() => setTentativa((n) => n + 1)} data-erro-painel="" /></div> : <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>)
         : !ativo ? <SemConfiguracao gerenciar={pode.gerenciar} />
         : (
           <>

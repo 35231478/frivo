@@ -183,7 +183,7 @@ function NotasCentralCorpo({ dados, emissao }: { dados: DadosCentral; emissao: S
 
       <div className="card overflow-hidden">
         {dados.notas.length === 0 ? (
-          filtros.q ? <SemResultado busca={filtros.q} rotulo="Limpar pesquisa" onLimpar={() => { setBusca(""); navegar({ q: null }); }} /> : <SemResultado periodo frase={`Nenhuma nota em ${filtros.periodo.tipo === "mes" ? filtros.periodo.rotulo.toLowerCase() : "o período"}.`} />
+          filtros.q ? <SemResultado periodo={filtros.periodo.tipo !== "todos"} busca={filtros.q} rotulo="Limpar pesquisa" onLimpar={() => { setBusca(""); navegar({ q: null }); }} /> : <SemResultado periodo frase={`Nenhuma nota em ${filtros.periodo.tipo === "mes" ? filtros.periodo.rotulo.toLowerCase() : "o período"}.`} />
         ) : (
           <>
             {/* Desktop: a tabela profissional (components/listagem/tabela-pro — colunas redimensionáveis, menu "Colunas", preferência por usuário) */}

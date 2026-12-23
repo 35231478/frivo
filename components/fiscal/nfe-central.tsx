@@ -134,7 +134,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
 
       <div className="card overflow-hidden">
         {emAberto ? <ListaEmAberto dados={dados} onVoltar={() => navegar({ situacao: null })} /> : dados.notas.length === 0 ? (
-          filtros.q ? <SemResultado busca={filtros.q} onLimpar={() => { setBusca(""); navegar({ q: null }); }} /> : <SemResultado periodo frase={`Nenhuma NF-e em ${filtros.periodo.tipo === "mes" ? filtros.periodo.rotulo.toLowerCase() : "o período"}.`} />
+          filtros.q ? <SemResultado periodo={filtros.periodo.tipo !== "todos"} busca={filtros.q} rotulo="Limpar pesquisa" onLimpar={() => { setBusca(""); navegar({ q: null }); }} /> : <SemResultado periodo frase={`Nenhuma NF-e em ${filtros.periodo.tipo === "mes" ? filtros.periodo.rotulo.toLowerCase() : "o período"}.`} />
         ) : (
           <>
             <div data-tabela-rolagem>

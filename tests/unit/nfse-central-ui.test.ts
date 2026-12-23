@@ -209,7 +209,7 @@ describe("período, busca e filtros (na URL)", () => {
 
   it("pesquisa sem resultado: diz o texto pesquisado e oferece 'Limpar pesquisa'", async () => {
     await tela(DADOS({ notas: [], total: 0, filtros: { ...DADOS().filtros, q: "xyz" } }));
-    expect(txt($("[data-lista-vazia]"))).toContain("Nenhum resultado para “xyz”.Limpar pesquisa");
+    expect(txt($("[data-lista-vazia]"))).toContain("Nenhum resultado para “xyz”.Escolha outro período.Limpar pesquisa");
     await clicar([...caixa.querySelectorAll("button")].find((b) => txt(b) === "Limpar pesquisa")!);
     expect(ultimaUrl()).toBe("/financeiro/notas-fiscais");
   });

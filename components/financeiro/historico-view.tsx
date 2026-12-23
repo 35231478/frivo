@@ -62,7 +62,7 @@ export function HistoricoView(p: HistoricoViewProps) {
 
       <div className="card overflow-hidden">
         {linhas.length === 0 ? (
-          p.q ? <SemResultado busca={p.q} onLimpar={() => setBusca("")} /> : <SemResultado periodo frase="Nenhuma ação no período." />
+          p.q ? <SemResultado periodo busca={p.q} onLimpar={() => setBusca("")} /> : <SemResultado periodo frase="Nenhuma ação no período." />
         ) : (
           <TabelaPro
             tela="historico-financeiro"

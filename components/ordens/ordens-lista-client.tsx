@@ -270,6 +270,23 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
     else setParams({ sort: campo, dir: "desc" });
   }
 
+  // A pesquisa e a lista olham só o período escolhido: sem nada nele, a tela oferece o resto
+  const verTodoPeriodo = periodo.tipo !== "todos" && (
+    <button type="button" onClick={() => setParams(urlDoAtalho("todos"))} className="btn-secondary" data-ver-todo-periodo>Ver todo o período</button>
+  );
+  const acoesDoVazio = (
+    <span className="flex flex-wrap items-center justify-center gap-2">
+      {/* A OS aberta sem data não está em período nenhum: a lista vazia diz onde ela está */}
+      {semAgendamento > 0 && (
+        <button type="button" onClick={() => setParams({ agenda: FILTRO_SEM_AGENDAMENTO })} className="btn-secondary" data-ver-sem-agendamento>
+          Ver {semAgendamento} OS sem agendamento
+        </button>
+      )}
+      {verTodoPeriodo}
+      {pode("ordens", "criar") && <AcaoVazio rotulo="Nova OS" href="/ordens/nova" data-nova-os-vazio />}
+    </span>
+  );
+
   /** Zera os filtros do painel e a busca (o período fica: é navegação) */
   function limparFiltros(comRapidos = false) {
     setBuscaLocal("");
@@ -443,23 +460,12 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
         {ordens.length === 0 ? (<>
           <BarraDaLista esquerda={faixa} />
           {filtrosAtivos + rapidosAtivos > 0
-            ? <SemResultado busca={buscaLocal} onLimpar={() => limparFiltros(true)} data-vazio-os />
+            ? <SemResultado busca={buscaLocal} onLimpar={() => limparFiltros(true)} acao={verTodoPeriodo} data-vazio-os />
             : semAgenda
               ? <SemResultado frase="Toda OS tem data agendada ou prevista." onLimpar={() => limparFiltros(true)} rotulo="Ver todas as OS" />
-              : (
-                <PrimeiraVez
-                  frase={periodo.tipo === "todos" ? "Nenhuma OS cadastrada." : `Nenhuma OS no período (${periodo.rotulo}).`}
-                  acao={<span className="flex flex-wrap items-center justify-center gap-2">
-                    {/* A OS aberta sem data não está em período nenhum: a lista vazia diz onde ela está */}
-                    {semAgendamento > 0 && (
-                      <button type="button" onClick={() => setParams({ agenda: FILTRO_SEM_AGENDAMENTO })} className="btn-secondary" data-ver-sem-agendamento>
-                        Ver {semAgendamento} OS sem agendamento
-                      </button>
-                    )}
-                    {pode("ordens", "criar") && <AcaoVazio rotulo="Nova OS" href="/ordens/nova" data-nova-os-vazio />}
-                  </span>}
-                />
-              )}
+              : periodo.tipo === "todos"
+                ? <PrimeiraVez frase="Nenhuma OS cadastrada." acao={acoesDoVazio} />
+                : <SemResultado frase={`Nenhuma OS no período (${periodo.rotulo}).`} acao={acoesDoVazio} />}
         </>) : (<>
           <BarraDaLista esquerda={faixa} className="md:hidden" />
           {/* Celular: a lista vira cartões (não há tabela na tela pequena). No desktop, só a tabela (a visão em cartões saiu) */}
