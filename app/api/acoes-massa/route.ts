@@ -13,6 +13,7 @@ import type { ResultadoItem } from "@/lib/acoes-massa/regras";
 import { chaveHojeBR } from "@/lib/fuso";
 import { camposParaAplicar } from "@/lib/nfse/aplicar-fiscal";
 import { prepararDefinirCategoria } from "@/lib/acoes-massa/categoria-produtos";
+import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
 /**
  * Ações em massa — endpoint ÚNICO (a tela não faz uma chamada por registro).
@@ -80,6 +81,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ erro: "Sem permissão para exportar (precisa ver a lista e de “Relatórios › Exportar”)" }, { status: 403 });
     const linhas = await linhasExportacao(entidade, ids, empresaId); // só registros da empresa da sessão
     registrar({ ...quem, entidade, acao, total: ids.length, exportados: linhas.length - 1 });
+    await registrarExportacao(user, `Lista selecionada (${entidade})`, { linhas: linhas.length - 1, formato: "csv" });
     return new NextResponse(gerarCsvExportacao(linhas), {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",

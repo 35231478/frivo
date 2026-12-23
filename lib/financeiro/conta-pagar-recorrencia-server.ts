@@ -29,6 +29,9 @@ import {
   ocorrenciasDoEscopo, regraDoEscopo, vencimentoDaOcorrencia,
   type Competencia, type EscopoEdicao, type RegraRecorrencia,
 } from "./conta-pagar-recorrencia";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
+import { diferencas, mudou } from "@/lib/auditoria/trilha";
+import { ehRepeticaoDeFolha } from "@/lib/financeiro/sigilo-folha-server";
 
 /** Meses à frente que uma regra sem término mantém gerados */
 export const HORIZONTE_MESES = 12;
@@ -399,7 +402,7 @@ export async function criarRepeticaoPagar(tx: Prisma.TransactionClient, p: {
 }
 
 /** Pausar: para de gerar e tira da frente as contas futuras ainda em aberto. */
-export async function pausarRecorrencia(empresaId: string, id: string) {
+export async function pausarRecorrencia(empresaId: string, id: string, usuarioId?: string | null) {
   const regra = await buscarRegra(empresaId, id);
   if (regra.situacao === "ENCERRADA") throw new ErroRecorrencia(MSG_ENCERRADA, 409);
   const canceladas = await cancelarContas(
@@ -407,14 +410,16 @@ export async function pausarRecorrencia(empresaId: string, id: string) {
     "Despesa recorrente pausada: esta ocorrência não será cobrada.",
   );
   await prisma.contaPagarRecorrencia.update({ where: { id }, data: { situacao: "PAUSADA", pausadaEm: new Date() } });
+  await naTrilha(regra, usuarioId, "Pausou a despesa recorrente", [`Contas futuras canceladas: ${canceladas}`]);
   return { canceladas };
 }
 
 /** Retomar: volta a valer e regera do mês corrente em diante. */
-export async function retomarRecorrencia(empresaId: string, id: string) {
+export async function retomarRecorrencia(empresaId: string, id: string, usuarioId?: string | null) {
   const regra = await buscarRegra(empresaId, id);
   if (regra.situacao === "ENCERRADA") throw new ErroRecorrencia(MSG_ENCERRADA, 409);
   await prisma.contaPagarRecorrencia.update({ where: { id }, data: { situacao: "ATIVA", pausadaEm: null } });
+  await naTrilha(regra, usuarioId, "Retomou a despesa recorrente");
   return { contas: await gerarContasDaRecorrencia(id) };
 }
 
@@ -423,7 +428,7 @@ export async function retomarRecorrencia(empresaId: string, id: string) {
  * canceladas — sem conta fantasma no fluxo de caixa. O histórico fica inteiro: nada é apagado, e as
  * contas pagas (ou do mês corrente) continuam como estão.
  */
-export async function encerrarRecorrencia(empresaId: string, id: string, motivo?: string | null) {
+export async function encerrarRecorrencia(empresaId: string, id: string, motivo?: string | null, usuarioId?: string | null) {
   const regra = await buscarRegra(empresaId, id);
   if (regra.situacao === "ENCERRADA") return { canceladas: 0, jaEncerrada: true };
   const canceladas = await cancelarContas(
@@ -434,8 +439,21 @@ export async function encerrarRecorrencia(empresaId: string, id: string, motivo?
     where: { id },
     data: { situacao: "ENCERRADA", encerradaEm: new Date(), encerramentoMotivo: motivo?.trim() || null },
   });
+  await naTrilha(regra, usuarioId, "Encerrou a despesa recorrente", [`Contas futuras canceladas: ${canceladas}`, motivo?.trim() ? `Motivo: ${motivo.trim()}` : ""]);
   return { canceladas, jaEncerrada: false };
 }
+
+/** Quem mexeu na repetição: a de folha vai para o grupo da folha, que pede a permissão Folha para ler */
+async function naTrilha(
+  regra: Awaited<ReturnType<typeof buscarRegra>>, usuarioId: string | null | undefined, acao: string, mudancas: string[] = [], antes = regra,
+) {
+  const ehFolha = await ehRepeticaoDeFolha(regra.empresaId);
+  const folha = ehFolha(regra) || ehFolha(antes);
+  await registrarTrilha({ empresaId: regra.empresaId, usuarioId, grupo: folha ? "FOLHA" : "DESPESA", acao, nome: regra.descricao, mudancas });
+}
+
+const termino = (r: { fimAno: number | null; fimMes: number | null; ocorrencias: number | null }) =>
+  r.ocorrencias ? `${r.ocorrencias} vezes` : r.fimAno && r.fimMes ? `até ${String(r.fimMes).padStart(2, "0")}/${r.fimAno}` : "sem fim";
 
 async function buscarRegra(empresaId: string, id: string) {
   const regra = await prisma.contaPagarRecorrencia.findFirst({ where: { id, empresaId } });
@@ -444,7 +462,7 @@ async function buscarRegra(empresaId: string, id: string) {
 }
 
 /** Edita a REGRA (sem escopo: vale para as ocorrências futuras em aberto, que são regeradas). */
-export async function atualizarRecorrencia(empresaId: string, id: string, d: Partial<DadosRecorrencia>) {
+export async function atualizarRecorrencia(empresaId: string, id: string, d: Partial<DadosRecorrencia>, usuarioId?: string | null) {
   const regra = await buscarRegra(empresaId, id);
   if (regra.situacao === "ENCERRADA") throw new ErroRecorrencia(MSG_ENCERRADA, 409);
 
@@ -474,6 +492,18 @@ export async function atualizarRecorrencia(empresaId: string, id: string, d: Par
 
   // As futuras em aberto acompanham a regra nova; as pagas e as passadas ficam como estão
   const atualizada = await buscarRegra(empresaId, id);
+  const mudancas = [
+    ...diferencas([
+      { key: "descricao", label: "Descrição" }, { key: "favorecidoNome", label: "Favorecido" }, { key: "valor", label: "Valor", formato: "moeda" },
+      { key: "diaVencimento", label: "Dia do vencimento" }, { key: "passoMeses", label: "Repete a cada (meses)" },
+    ], regra, atualizada),
+    mudou("Término", termino(regra), termino(atualizada)) ?? "",
+    regra.categoriaId !== atualizada.categoriaId ? "Categoria alterada" : "",
+    regra.centroCustoId !== atualizada.centroCustoId ? "Centro de custo alterado" : "",
+    regra.contaBancariaId !== atualizada.contaBancariaId ? "Conta bancária alterada" : "",
+  ].filter(Boolean);
+  // Folha antes OU depois: fica no grupo da folha
+  if (mudancas.length) await naTrilha(atualizada, usuarioId, "Alterou a despesa recorrente", mudancas, regra);
   const contas = await contasDaRecorrencia(id);
   const alvo = competenciaCorrente();
   const futuras = futurasEmAberto(contas, alvo);

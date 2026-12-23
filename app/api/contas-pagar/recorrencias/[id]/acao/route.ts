@@ -25,16 +25,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   const folha = await recusaRepeticaoDeFolha(guard.session.user!, id);
   if (folha) return folha;
-  const empresaId = guard.session.user.empresaId;
+  const { empresaId, id: usuarioId } = guard.session.user;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: "Ação inválida" }, { status: 400 });
 
   try {
     switch (parsed.data.acao) {
-      case "PAUSAR": return NextResponse.json({ ok: true, ...(await pausarRecorrencia(empresaId, id)) });
-      case "RETOMAR": return NextResponse.json({ ok: true, ...(await retomarRecorrencia(empresaId, id)) });
-      case "ENCERRAR": return NextResponse.json({ ok: true, ...(await encerrarRecorrencia(empresaId, id, parsed.data.motivo)) });
+      case "PAUSAR": return NextResponse.json({ ok: true, ...(await pausarRecorrencia(empresaId, id, usuarioId)) });
+      case "RETOMAR": return NextResponse.json({ ok: true, ...(await retomarRecorrencia(empresaId, id, usuarioId)) });
+      case "ENCERRAR": return NextResponse.json({ ok: true, ...(await encerrarRecorrencia(empresaId, id, parsed.data.motivo, usuarioId)) });
       case "GERAR": return NextResponse.json({ ok: true, contas: await gerarContasDaRecorrencia(id, { empresaId }) });
     }
   } catch (e) {

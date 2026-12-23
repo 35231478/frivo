@@ -72,7 +72,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       case "exigencia.conferir": await conferirExigencia(empresaId, u.id, id, idDe(b), b.conferida === true); break;
       case "exigencia.excluir": await excluirExigencia(empresaId, id, idDe(b)); break;
       case "lance.criar": return criarLance(empresaId, u.id, id, validar(lanceSchema, b));
-      case "lance.excluir": await excluirLance(empresaId, id, idDe(b)); break;
+      case "lance.excluir": await excluirLance(empresaId, u.id, id, idDe(b)); break;
       case "achado.aceitar": await aceitarAchado(empresaId, u.id, id, idDe(b)); break;
       case "achado.descartar": await descartarAchado(empresaId, u.id, id, idDe(b)); break;
       case "achado.desfazer": await desfazerAchado(empresaId, id, idDe(b)); break;
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         await aplicarValorFinal(empresaId, id, v); break;
       }
       case "pedido.criar": return criarPedido(empresaId, u.id, id, validar(pedidoSchema, b));
-      case "pedido.excluir": await excluirPedido(empresaId, id, idDe(b)); break;
+      case "pedido.excluir": await excluirPedido(empresaId, u.id, id, idDe(b)); break;
       case "cliente": await vincularCliente(empresaId, id, typeof b.clienteId === "string" && b.clienteId ? b.clienteId : null); break;
       case "contrato":
         if (!(await veContratos(u))) throw new ErroLicitacao("Sem permissão para ver contratos.", 403);

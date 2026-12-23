@@ -8,6 +8,7 @@ import { whereOrdensDaLista } from "@/lib/listas/filtros-server";
 import { atrasoJustificado, prazoEfetivo, rotuloMotivoAtraso, rotuloResponsabilidadeAtraso, situacaoPrazoExecucao } from "@/lib/os/prazo-execucao";
 import { formatarDiaCivil, textoPrazo } from "@/lib/os/prazos";
 import { protegerFormula } from "@/lib/exportacao/formula";
+import { registrarExportacao } from "@/lib/auditoria/trilha-server";
 
 const SORT_MAP: Record<string, (dir: "asc" | "desc") => any> = {
   numero: (dir) => ({ numero: dir }),
@@ -78,6 +79,7 @@ export async function GET(req: NextRequest) {
   const csv = "﻿" + [cabecalho.map(csvCampo).join(";"), ...linhas].join("\r\n");
   const dataArquivo = chaveHojeBR();
 
+  await registrarExportacao(session.user!, "Ordens de serviço", { linhas: linhas.length, formato: "csv" });
   return new Response(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

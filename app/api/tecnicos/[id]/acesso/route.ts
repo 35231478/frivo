@@ -13,6 +13,7 @@ import type { Permissoes } from "@/lib/permissoes";
 import {
   SELECT_LOGIN_CONVITE, cancelarConviteLogin, convidarLogin, encerrarConvitesAbertos, estadoDoConvite, type LoginConvite,
 } from "@/lib/acesso/convite-acesso";
+import { registrarTrilha } from "@/lib/auditoria/trilha-server";
 
 /**
  * Acesso ao app do colaborador (Equipes › Colaboradores › Acesso ao app).
@@ -106,6 +107,10 @@ export async function GET(_: NextRequest, { params }: Params) {
   return NextResponse.json(await estado(tecnico.email, await usuarioLigado(empresaId, tecnico.email)));
 }
 
+/** Quem mexeu no acesso ao app, na trilha da empresa (Financeiro › Histórico); a senha nunca entra */
+const trilha = (u: { id: string; empresaId: string }, nome: string, acao: string, mudancas: string[] = []) =>
+  registrarTrilha({ empresaId: u.empresaId, usuarioId: u.id, grupo: "ACESSO", acao, nome, mudancas });
+
 export async function PUT(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("configuracoes", "gerenciar");
   if (guard.erro) return guard.resposta;
@@ -132,6 +137,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (usuario?.ativo) await prisma.usuario.update({ where: { id: usuario.id, role: PAPEL_LOGIN_DO_APP }, data: { ativo: false } });
     // Bloqueado: um convite que ainda estivesse valendo não abre mais
     if (usuario) await encerrarConvitesAbertos(usuario.id, "BLOQUEADO");
+    if (usuario?.ativo) await trilha(guard.session.user!, tecnico.nome, "Bloqueou o acesso ao app de", ["Situação: Ativo → Inativo"]);
     return NextResponse.json(await estado(email, await usuarioLigado(empresaId, email)));
   }
 
@@ -155,6 +161,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
     });
     // Senha definida à mão (Avançado): o convite que estivesse valendo perde o sentido
     if (senha) await encerrarConvitesAbertos(usuario.id, "SENHA_MANUAL");
+    if (senha || !usuario.ativo) await trilha(guard.session.user!, tecnico.nome, usuario.ativo ? "Definiu nova senha do app para" : "Reativou o acesso ao app de",
+      [usuario.ativo ? "" : "Situação: Inativo → Ativo", senha && !usuario.ativo ? "Nova senha definida" : ""]);
     return NextResponse.json(await estado(email, await usuarioLigado(empresaId, email)));
   }
 
@@ -167,6 +175,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     // Senha inicial definida pelo gestor: o técnico troca no 1º login
     data: { empresaId, nome: tecnico.nome, email, role: "TECNICO", perfilAcessoId: perfilId, ativo: true, senha: await bcrypt.hash(senha, 12), trocarSenha: true },
   });
+  await trilha(guard.session.user!, tecnico.nome, "Liberou o acesso ao app de", [`E-mail de login: ${email}`]);
   return NextResponse.json(await estado(email, await usuarioLigado(empresaId, email)));
 }
 
@@ -196,6 +205,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (trava) return NextResponse.json({ erro: trava }, { status: 403 });
     const r = await cancelarConviteLogin(usuario);
     if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
+    await trilha(eu, tecnico.nome, "Cancelou o convite do app de");
     return NextResponse.json(await estado(email, await usuarioLigado(empresaId, email)));
   }
   if (acao !== "convidar") return NextResponse.json({ erro: "Ação inválida." }, { status: 400 });
@@ -220,5 +230,6 @@ export async function POST(req: NextRequest, { params }: Params) {
   const r = await convidarLogin(usuario, { enviadoPorId: eu.id, baseUrl: urlBasePublica(req.nextUrl.origin), porEmail: body?.canal !== "link" });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   const { ok: _ok, ...convite } = r;
+  await trilha(eu, tecnico.nome, "Enviou o convite do app de", [`E-mail de login: ${email}`]);
   return NextResponse.json({ ...(await estado(email, await usuarioLigado(empresaId, email))), ...convite });
 }
