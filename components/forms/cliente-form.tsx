@@ -720,7 +720,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
                 {tipoPessoa === "JURIDICA" && (
                   <Button type="button" variant="secondary" loading={buscandoCnpj} onClick={buscarCnpj} className="shrink-0" data-consultar-cnpj>
                     {!buscandoCnpj && <Search className="w-4 h-4" />}
-                    <span className="ml-1">Consultar dados</span>
+                    <span className="ml-1">Consultar<span className="max-sm:sr-only"> dados</span></span>
                   </Button>
                 )}
               </div>
