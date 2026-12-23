@@ -189,6 +189,14 @@ export async function separarMateriais(empresaId: string, osId: string, usuarioI
 }
 
 /**
+ * Trava os materiais da OS até o fim da transação, ANTES de ler o que já foi separado, consumido ou devolvido: dois
+ * cliques ao mesmo tempo não lançam a mesma quantidade duas vezes no razão (o segundo lê o que o primeiro gravou).
+ */
+export async function travarMateriais(tx: Prisma.TransactionClient, osId: string) {
+  await tx.$queryRaw`SELECT id FROM os_materiais WHERE ordem_servico_id = ${osId} ORDER BY id FOR NO KEY UPDATE`;
+}
+
+/**
  * A separação dentro da transação de quem chama (Projetos O-3: a reserva para a obra cria o material na OS e separa na
  * MESMA transação). As mesmas regras de `separarMateriais`. null = OS não é da empresa.
  */
@@ -198,6 +206,7 @@ export async function separarNaTransacao(tx: Prisma.TransactionClient, empresaId
   {
     const os = await tx.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, numero: true, chamadoNumero: true } });
     if (!os) return null;
+    await travarMateriais(tx, osId);
     const materiais = await tx.osMaterial.findMany({ where: { id: { in: ids }, ordemServicoId: osId }, select: SELECT_MATERIAL });
     if (materiais.length !== ids.length) throw new ErroSeparacao("Material não pertence a esta OS.");
     const alvoDe = new Map(alvos.map((a) => [a.id, a.quantidade]));

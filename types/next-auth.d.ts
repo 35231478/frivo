@@ -24,6 +24,8 @@ declare module "next-auth" {
       ativarDoisFatores?: boolean;
       /** Perfil somente leitura (o Contador): nada grava (lib/acesso/somente-leitura) */
       somenteLeitura?: boolean;
+      /** Assinatura do Frivo em atraso depois da carência: nada grava, menos a conta e a assinatura (lib/assinatura/bloqueio) */
+      assinaturaBloqueada?: boolean;
     };
   }
 
@@ -50,6 +52,8 @@ declare module "next-auth" {
     ativarDoisFatores?: boolean;
     /** Perfil somente leitura (o Contador) */
     somenteLeitura?: boolean;
+    /** Assinatura do Frivo em atraso depois da carência */
+    assinaturaBloqueada?: boolean;
   }
 }
 
@@ -76,6 +80,8 @@ declare module "next-auth/jwt" {
     ativarDoisFatores?: boolean;
     /** Perfil somente leitura (o Contador): o middleware recusa as gravações (lib/acesso/somente-leitura) */
     somenteLeitura?: boolean;
+    /** Assinatura do Frivo em atraso depois da carência (lib/assinatura/bloqueio) */
+    assinaturaBloqueada?: boolean;
     /** Só no PORTAL do cliente: o papel e os locais do contato (lib/portal/escopo-local) */
     papel?: "ADMINISTRADOR" | "LOCAL" | null;
     locais?: string[];

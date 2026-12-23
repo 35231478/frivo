@@ -130,10 +130,10 @@ describe.skipIf(!URL_PG)("avisos: uma vez, para a pessoa certa (PostgreSQL real,
   });
 
   describe("push: uma vez", () => {
-    it("mover a visita trocando colaborador e data: quem entrou recebe um aviso só", async () => {
+    it("mover a visita trocando o colaborador e a hora: quem entrou recebe um aviso só", async () => {
       logarAna();
       const os = await novaOs(["tCarlos"]);
-      const r = await rota("api/linha-do-tempo/mover", "POST", { atividadeId: os.atividades[0], de: "tCarlos", para: "tRosa", dia: "2027-01-15", hora: "09:00", confirmarConflito: true });
+      const r = await rota("api/linha-do-tempo/mover", "POST", { atividadeId: os.atividades[0], de: "tCarlos", para: "tRosa", dia: "2027-01-10", hora: "09:00", confirmarConflito: true });
       expect(r.status).toBe(200);
       await depoisDaResposta();
       expect(para("rosa").map((m) => m.titulo)).toHaveLength(1);

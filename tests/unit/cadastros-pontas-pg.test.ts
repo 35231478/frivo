@@ -137,8 +137,8 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro (PostgreSQL real)", () => {
   it("veículo: responsável ou equipe de outra empresa → 400, nada gravado; os da empresa passam (criar e editar)", async () => {
     como();
     const base = { placa: "ABC1D23", modelo: "Fiorino", documentos: [] };
-    expect(await rota("api/veiculos", "POST", { ...base, responsavelId: "tE2" })).toEqual({ status: 400, json: { erro: "Responsável inválido(a)." } });
-    expect(await rota("api/veiculos", "POST", { ...base, equipeId: "eqE2" })).toEqual({ status: 400, json: { erro: "Equipe inválido(a)." } });
+    expect(await rota("api/veiculos", "POST", { ...base, responsavelId: "tE2" })).toEqual({ status: 400, json: { erro: "Responsável: opção inválida. Escolha de novo." } });
+    expect(await rota("api/veiculos", "POST", { ...base, equipeId: "eqE2" })).toEqual({ status: 400, json: { erro: "Equipe: opção inválida. Escolha de novo." } });
     expect(await prisma.veiculo.count({ where: { empresaId: "e1" } })).toBe(0);
 
     const ok = await rota("api/veiculos", "POST", { ...base, responsavelId: "t1", equipeId: "eq1" });

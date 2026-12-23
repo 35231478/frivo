@@ -137,7 +137,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return NextResponse.json(atualizado);
   }
   if (typeof body.ativo !== "boolean") {
-    return NextResponse.json({ erro: "Campo 'ativo' (boolean) é obrigatório." }, { status: 400 });
+    return NextResponse.json({ erro: "Informe se o cadastro fica ativo." }, { status: 400 });
   }
   if (body.ativo === false && !pode(session.user!.permissoes, "equipamentos", "excluir", session.user!.role))
     return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });

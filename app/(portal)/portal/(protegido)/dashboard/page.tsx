@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { partesSemRepetir } from "@/lib/publico/local";
+import { aPagarDaFatura } from "@/lib/financeiro/retencoes";
 import { prisma } from "@/lib/prisma";
 import { requirePortalSession, getPortalBranding, STATUS_CONTA_PORTAL, escopoDasOs, locaisDoPortal } from "@/lib/portal-server";
 import { escopoDoContrato, locaisDoContato } from "@/lib/portal/escopo-local";
@@ -73,7 +74,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
       where: { empresaId, clienteId, unidadeId: local, status: { in: [...ABERTOS] }, ...escopo }, select: SELECT_OS_PORTAL, orderBy: { criadoEm: "desc" }, take: 500,
     }) : Promise.resolve([]),
     verChamados ? tiposDeVisitaProgramada(empresaId) : Promise.resolve(new Set<string>()),
-    permissoes.verFinanceiro ? prisma.medicao.findMany({ where: { empresaId, clienteId, status: "AGUARDANDO_APROVACAO" }, select: { id: true, mes: true, ano: true, valorLiquido: true } }) : Promise.resolve([]),
+    permissoes.verFinanceiro ? prisma.medicao.findMany({ where: { empresaId, clienteId, status: "AGUARDANDO_APROVACAO" }, select: { id: true, mes: true, ano: true, valorLiquido: true, valorRetencoes: true } }) : Promise.resolve([]),
     // Caçada do portal P-4: o cartão leva às Faturas, que pedem "Ver financeiro"; só "Ver boletos" dava um link para "Sem acesso"
     permissoes.verFinanceiro && permissoes.verBoletos ? prisma.contaReceber.findMany({
       where: { empresaId, clienteId, status: { in: [...STATUS_CONTA_PORTAL] } },
@@ -109,7 +110,7 @@ export default async function PortalDashboard(props: { searchParams?: Promise<Re
       id: o.id, codigo: o.codigo, nome: o.nome, proposta: o.tipo === "PROPOSTA_CONTRATO", total: Number(o.totalGeral),
       validade: o.validadeEm ? chaveDiaCivil(o.validadeEm) : null, href: linkDoOrcamentoNoPortal(o.tokenPublico),
     })),
-    faturasAprovar: medicoesPend.map((m) => ({ id: m.id, mes: m.mes, ano: m.ano, valor: Number(m.valorLiquido) })),
+    faturasAprovar: medicoesPend.map((m) => ({ id: m.id, mes: m.mes, ano: m.ano, valor: Number(m.valorLiquido), pagar: aPagarDaFatura(m) })),
     podeAprovarFaturas: !!permissoes.aprovarMedicoes,
     faturasAbertas: boletos.map((b) => ({ vencimento: b.dataVencimento ? chaveDiaCivil(b.dataVencimento) : null, vencida: diaCivilPassou(b.dataVencimento), saldo: Number(saldoDaConta(b)) })),
     confirmar: pendencias.map((p) => ({

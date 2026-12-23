@@ -56,7 +56,7 @@ describe("PC2-08 e PC2-09: títulos e textos da entrada", () => {
     expect(fonte("app/(portal)/portal/(protegido)/chamados/novo/page.tsx")).toContain('title: "Portal — Abrir chamado"');
     const login = fonte("app/(portal)/portal/login/page.tsx");
     expect(login).not.toContain("fornecidos pela empresa");
-    expect(login).toContain("Entre com o seu e-mail de acesso e a sua senha.");
+    expect(login).toContain("Entre com o e-mail de acesso e a senha.");
   });
 });
 
@@ -65,7 +65,7 @@ describe("PC2-10: convite e recuperação de senha", () => {
     const { PortalDefinirSenhaForm } = await import("@/components/portal/portal-definir-senha-form");
     await montar(createElement(PortalDefinirSenhaForm as React.FC<{ convite?: { nome: string } }>, { convite: { nome: "Vera Lúcia Prado" } }));
     expect(caixa.querySelector("[data-titulo-senha]")?.getAttribute("data-titulo-senha")).toBe("convite");
-    expect(texto()).toContain("Criar sua senha");
+    expect(texto()).toContain("Criar a senha");
     expect(texto()).toContain("Primeiro acesso de Vera. Escolha a senha de entrada no portal.");
     expect(texto()).toContain("Salvar senha");
     expect(texto()).not.toMatch(/nova senha/i);
