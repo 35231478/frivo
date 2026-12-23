@@ -7,6 +7,7 @@ import { formatarMoeda } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { PAGAMENTO_ESCRITORIO, type StatusDespesa } from "@/lib/tecnico/despesas";
+import { SEM_COMPROVANTE } from "@/lib/execucao/despesa-escritorio";
 import type { DespesaEscritorio } from "@/lib/execucao/despesas";
 import { AdicionarDespesa, type AtividadeDaDespesa } from "@/components/os/ficha/adicionar-despesa";
 
@@ -115,8 +116,10 @@ export function DespesasCampoOs({ osId, osNumero, atividades = [], podeEditar = 
             <span className="font-medium text-ink">{d.categoriaNome}</span>
             <span className="text-ink-muted">{d.colaborador} · {d.data.split("-").reverse().join("/")} · {PAGAMENTO_ESCRITORIO[d.pagamento]}</span>
             <StatusPill tom={TOM[d.status]} tamanho="sm">{ROTULO[d.status]}</StatusPill>
+            {d.temFoto === false && <span className="rounded-full border border-surface-border bg-surface-page px-2 py-0.5 text-xs text-ink-muted" data-sem-comprovante>{SEM_COMPROVANTE}</span>}
             <span className="ml-auto font-semibold text-ink tabular-nums">{formatarMoeda(d.valor)}</span>
             <span className="basis-full text-xs text-ink-muted" data-despesa-financeiro>{noFinanceiro(d)}</span>
+            {d.descricao && <span className="basis-full text-xs text-ink whitespace-pre-line break-words line-clamp-3" title={d.descricao} data-despesa-observacao>{d.descricao}</span>}
           </li>
         ))}
       </ul>

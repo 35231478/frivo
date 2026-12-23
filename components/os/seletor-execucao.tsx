@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Car } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BuscaSelect } from "@/components/ui/busca-select";
@@ -9,7 +9,7 @@ import { rotuloVeiculo, sufixoStatusVeiculo, sugerirVeiculo, type VeiculoResumo 
 import { useModulos } from "@/components/providers/modulos-provider";
 import {
   SeletorTecnicos, VALOR_TECNICOS_VAZIO, corpoTecnicos, valorDaAtividade, valorDaEquipe,
-  type EquipeOpcao, type TecnicoOpcao, type ValorTecnicos,
+  type Conhecidos, type EquipeOpcao, type TecnicoOpcao, type ValorTecnicos,
 } from "@/components/os/seletor-tecnicos";
 
 /** Quem executa (equipe e/ou colaboradores) + o veículo desta atividade. */
@@ -86,17 +86,38 @@ export function aplicarExecutor(
 }
 
 /**
+ * A empresa com UM colaborador só (quem trabalha sozinho): a visita sem ninguém já vem com ele. Com dois ou mais, ou
+ * com alguém já escolhido, nada muda.
+ */
+export function useExecutorUnico(ligado: boolean, opcoes: OpcoesExecucao, tipoOsId: string, valor: ValorExecucao, aplicar: (v: ValorExecucao) => void) {
+  const vazio = !temExecutor(valor);
+  const feito = useRef(false);
+  useEffect(() => {
+    if (!ligado) { feito.current = false; return; }
+    if (opcoes.carregando || feito.current) return;
+    feito.current = true;
+    if (!vazio || opcoes.tecnicos.length !== 1) return;
+    const unico = aplicarExecutor({ tipo: "tecnico", id: opcoes.tecnicos[0].id }, opcoes, tipoOsId);
+    if (unico) aplicar(unico);
+  }, [ligado, opcoes, tipoOsId, vazio, aplicar]);
+}
+
+/**
  * Seleção OBRIGATÓRIA de quem executa (reaproveita o SeletorTecnicos: equipe, colaboradores,
  * cadastro rápido e competências) + veículo puxado automaticamente e editável só nesta OS:
  * equipe → veículo da equipe; colaborador(es) → veículo padrão do responsável; sem vínculo → vazio.
  */
-export function SeletorExecucao({ opcoes, tipoOsId, valor, onChange, erro }: {
+export function SeletorExecucao({ opcoes, tipoOsId, valor, onChange, erro, conhecidos, cartoes }: {
   opcoes: OpcoesExecucao;
   tipoOsId: string;
   valor: ValorExecucao;
   onChange: (v: ValorExecucao) => void;
   /** Destaca a falta de executor (ao tentar salvar sem escolher). */
   erro?: boolean;
+  /** Os nomes que a atividade já traz (conhecidosDaAtividade): nada de nome provisório enquanto a lista carrega */
+  conhecidos?: Conhecidos;
+  /** Editar atividade: cartão do responsável e lista dos outros colaboradores */
+  cartoes?: boolean;
 }) {
   // CAMPO-PONTE (Loja de Módulos): quem executa é do núcleo; o veículo é da Frota. Frota
   // desligada: o campo some da OS (e nada é sugerido). O veículo já gravado na atividade fica.
@@ -127,6 +148,7 @@ export function SeletorExecucao({ opcoes, tipoOsId, valor, onChange, erro }: {
         <SeletorTecnicos
           tecnicos={opcoes.tecnicos} equipes={opcoes.equipes} tipoOsId={tipoOsId} valor={valor} onChange={mudarTecnicos}
           carregando={opcoes.carregando} onTecnicoCriado={opcoes.adicionarTecnico} onCompetencia={(id) => opcoes.marcarCompetencia(id, tipoOsId)}
+          conhecidos={conhecidos} cartoes={cartoes}
         />
       </div>
       {temFrota && (

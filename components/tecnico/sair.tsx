@@ -13,9 +13,9 @@ export const MSG_SAIR_SEM_SINAL = "Sem sinal: tente sair de novo quando o sinal 
 export const semSinalParaSair = (situacao: string) => situacao === "offline" || (typeof navigator !== "undefined" && navigator.onLine === false);
 
 /** Varredura g1-38 e g4-32: a pergunta do Sair com gravações no aparelho, com o plural certo */
-export const TITULO_SAIR_COM_GRAVACOES = "Sair com gravações no aparelho?";
+export const TITULO_SAIR_COM_GRAVACOES = "Sair com gravações no celular?";
 export function textoSairComGravacoes(n: number): string {
-  return `Há ${n === 1 ? "1 gravação" : `${n} gravações`} no aparelho. Ficam guardadas e sobem na próxima entrada neste celular.`;
+  return `Há ${n === 1 ? "1 gravação" : `${n} gravações`} no celular. Ficam guardadas e sobem na próxima entrada neste celular.`;
 }
 
 /**

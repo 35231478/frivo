@@ -24,6 +24,10 @@ const PARAMS_ATALHOS = ["card", "pedido", "resposta", "validade", "faturar"];
 
 /** Quantas opções a lista desenha de uma vez */
 const TETO_LISTA = 60;
+/** Orçamento ou venda registrada com data (lib/orcamentos/venda) */
+const NEGOCIACOES: Opcao[] = [{ value: "VENDA", label: "Vendas" }, { value: "ORCAMENTO", label: "Orçamentos" }];
+const TIPOS_DE_ITEM: Opcao[] = [{ value: "SERVICO", label: "Com serviço" }, { value: "PRODUTO", label: "Com produto" }];
+
 const semAcento = (t: string) => t.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/\p{M}/gu, "");
 
 /** As opções de um filtro de várias escolhas, no painel Filtros: marcar e desmarcar valem na hora */
@@ -91,6 +95,7 @@ export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, dia
   const { navegar, pendente } = useListaUrl();
   const exportar = `/api/orcamentos/exportar${sp.toString() ? `?${sp.toString()}` : ""}`;
 
+  const escolhido = (opcoes: Opcao[], param: string) => opcoes.find((o) => o.value === sp.get(param))?.label ?? sp.get(param);
   const filtros: FiltroDef[] = [
     ...chips.map((c): FiltroDef => ({
       id: c.param, label: c.rotulo, params: [c.param], largo: true,
@@ -100,6 +105,12 @@ export function TopoListaOrcamentos({ total, podeCriar, chips, tipos, ajuda, dia
       },
       render: () => <ListaMarcar def={c} escolhidos={lerLista(sp.get(c.param))} aoMudar={(v) => navegar({ [c.param]: escreverLista(v) })} />,
     })),
+    { id: "negociacao", label: "Tipo de negociação", params: ["negociacao"],
+      etiqueta: () => `Tipo de negociação: ${escolhido(NEGOCIACOES, "negociacao")}`,
+      render: () => <FiltroSelectUrl param="negociacao" vazio="Todos" opcoes={NEGOCIACOES} rotulo="Tipo de negociação" className="w-full" /> },
+    { id: "item", label: "Tipo de item", params: ["item"],
+      etiqueta: () => `Tipo de item: ${escolhido(TIPOS_DE_ITEM, "item")}`,
+      render: () => <FiltroSelectUrl param="item" vazio="Todos" opcoes={TIPOS_DE_ITEM} rotulo="Tipo de item" className="w-full" /> },
     // CO-21: sem proposta de contrato na empresa, não há o que escolher (fica só se já veio no endereço, para tirar)
     ...(tipos.length || sp.get("tipo") ? [{ id: "tipo", label: "Tipo", params: ["tipo"], etiqueta: () => `Tipo: ${tipos.find((t) => t.value === sp.get("tipo"))?.label ?? sp.get("tipo")}`,
       render: () => <FiltroSelectUrl param="tipo" vazio="Todos os tipos" opcoes={tipos} rotulo="Tipo" className="w-full" /> } satisfies FiltroDef] : []),

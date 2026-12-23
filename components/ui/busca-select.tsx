@@ -8,6 +8,8 @@ import { Search, X, ChevronDown, Plus } from "lucide-react";
 export interface OpcaoBusca {
   value: string;
   label: string;
+  /** Outro texto que acha a opção e não aparece (ex.: o CNAE só com os números) */
+  busca?: string;
   /** Marcado como inativo (fica na lista porque é o valor atual do registro) */
   inativo?: boolean;
   /** Texto do `title` (o rótulo inteiro quando a linha é cortada) */
@@ -91,9 +93,9 @@ export function BuscaSelect({
 
   const selecionada = options.find((o) => o.value === value);
   const q = semAcento(query.trim());
-  // Cadastro de milhares: o rótulo sem acento é feito uma vez, ao pesquisar, e não a cada letra
+  // Cadastro de milhares: o texto sem acento é feito uma vez, ao pesquisar, e não a cada letra
   const pesquisando = aberto && !!q;
-  const semAcentos = useMemo(() => (pesquisando ? options.map((o) => semAcento(o.label)) : null), [options, pesquisando]);
+  const semAcentos = useMemo(() => (pesquisando ? options.map((o) => semAcento(o.busca ? `${o.label} ${o.busca}` : o.label)) : null), [options, pesquisando]);
   const filtradas = useMemo(() => (q && semAcentos ? options.filter((_, i) => semAcentos[i].includes(q)) : options), [options, semAcentos, q]);
   const visiveis = filtradas.slice(0, TETO);
   const escondidas = filtradas.length - visiveis.length;

@@ -199,7 +199,11 @@ describe("consultas do dashboard", () => {
     expect(listas.length).toBeGreaterThan(0);
     // Sem take ficam as leituras com recorte de datas (atrasadas de hoje e o que vence nos próximos dias): o painel mostra a
     // quantidade, e com teto a contagem parava em 50 ou 200 sem avisar (volume, 22/12)
-    expect(listas.filter((l) => !(l.args?.take > 0)).map((l) => l.alvo).sort()).toEqual([
+    // A visita em curso de outro dia (lib/os/em-curso-server) também fica sem teto: só o EM ANDAMENTO e o "Cheguei" sem
+    // início, com recorte de data. Com teto, a contagem do dia sairia menor sem avisar
+    const emCurso = (l: (typeof listas)[number]) => l.alvo === "atividadeOs.findMany" && (l.args?.where?.status === "EM_ANDAMENTO" && !!l.args.where.pausas
+      || !!l.args?.where?.AND?.some?.((w: any) => w?.avisosCliente?.some?.evento === "CHEGOU" && w.dataAgendada?.lt));
+    expect(listas.filter((l) => !(l.args?.take > 0) && !emCurso(l)).map((l) => l.alvo).sort()).toEqual([
       "atividadeOs.findMany", "contrato.findMany", "documentoEmpresa.findMany", "equipamento.findMany", "pmoc.findMany", "veiculo.findMany", "veiculoDocumento.findMany",
     ]);
   });

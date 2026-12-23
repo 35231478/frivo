@@ -55,6 +55,8 @@ export function CompartilharOs({ osId, aberto, onFechar, podeEnviar, pedidoAceit
   const aceite = pedidoAceite;
   const assinatura = aceite?.pedir
     ? null
+    // Antes de a situação do aceite chegar, nada de motivo: na OS concluída ele seria falso
+    : aceite && !aceite.dados ? "Carregando…"
     : aceite?.estado === "CONFIRMADO" ? "O cliente já confirmou o serviço." : "O pedido de assinatura sai quando a OS é concluída.";
 
   return (

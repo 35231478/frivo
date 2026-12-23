@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { MSG_FORA_DO_ESCOPO, pedidoForaDoEscopo, pedidoVisivel } from "@/lib/escopo/proprios-server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { editarPedido, totalLigado } from "@/lib/pedido-cliente/server";
 import { alertaValorPedido } from "@/lib/pedido-cliente/regra";
 import { MSG_SEM_PERMISSAO_PEDIDO, podeInformarPedido } from "@/lib/pedido-cliente/acesso";
@@ -49,7 +50,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const podeEditar = visivel.tudo || !(await pedidoForaDoEscopo(session.user, id));
   return NextResponse.json({
     ...resto, ordens, orcamentos, valor, data: p.data.toISOString().slice(0, 10), temAnexo: !!p.anexoNome, total,
-    cliente: p.cliente.nomeFantasia ?? p.cliente.nome, alerta: alertaValorPedido(valor, total),
+    cliente: nomeExibido(p.cliente), alerta: alertaValorPedido(valor, total),
     enviadoPor: contato ? [contato.nome, contato.email].filter(Boolean).join(" · ") : null,
     // A mesma regra do POST …/conferir: quem não pode conferir não vê Confirmar/Recusar (compartilhado + marca: não pode)
     podeConferir: podeEditar && podeInformarPedido(session, { os: p.osPropostas.length > 0, orcamentos: p.orcamentosPropostos.length > 0 }),

@@ -247,7 +247,7 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
   // A8 (auditoria 05/12): a faixa e o "Sair com gravações" contam também o checklist do veículo
   const estado = comChecklistDoVeiculo(estadoMotor, checklist);
   const podeContar = usePermissoes().pode("estoque", "contar");
-  const comissao = useTotaisComissao();
+  const comissao = useTotaisComissao({ sempre: true });
   // N2 (decisão do Edione): com o lançamento desligado, a linha Despesas fica (a lista é só leitura: aprovação e reembolso)
   const despesas = useDespesasConhecidas({ baixar: true });
   const push = useEstadoPush();
@@ -423,7 +423,7 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
       )}
       <section className={cn(CARTAO, "p-4 space-y-3")} data-painel-sync>
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-ink">Este aparelho</h2>
+          <h2 className="text-base font-semibold text-ink">Este celular</h2>
           {/* A18: o mesmo ponto e rótulo da faixa do Perfil, sem pílula */}
           <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink" data-estado-sync-painel={doAparelho.situacao}>
             <span className={cn("w-2 h-2 shrink-0 rounded-full", PONTO_SYNC[doAparelho.situacao])} aria-hidden />{textoDoPainel(doAparelho.situacao, r.texto, doAparelho.ultimoSync)}

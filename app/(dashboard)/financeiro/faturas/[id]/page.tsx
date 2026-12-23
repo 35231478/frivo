@@ -11,6 +11,7 @@ import { MedicaoAcoes } from "@/components/medicao/medicao-acoes";
 import { NotasFiscais } from "@/components/fiscal/nfse-notas";
 import { PageHeader } from "@/components/ui/page-header";
 import { ContasReceberVinculadas } from "@/components/financeiro/contas-receber-vinculadas";
+import { cobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/conta-padrao";
 import { pode } from "@/lib/permissoes";
 import { LABELS_STATUS_MEDICAO } from "@/lib/utils";
@@ -27,7 +28,7 @@ import { FaturasDaVenda } from "@/components/faturamento/faturas-da-venda";
 import Link from "next/link";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { exclusaoDaMedicao, motivoNaoExcluirMedicao, SELECT_EXCLUSAO_MEDICAO } from "@/lib/cadastros/regras-arquivar";
-import { conteudoDaFatura, faturaSemAprovacao, linhaDoTempo, proximoPasso, rotuloFatura, subtituloDaFatura } from "@/lib/faturamento/fatura-detalhe";
+import { conteudoDaFatura, faturaSemAprovacao, linhaDoTempo, proximoPasso, recebidoDaFatura, rotuloFatura, subtituloDaFatura } from "@/lib/faturamento/fatura-detalhe";
 import { motivoNaoEmitirNota, rotuloStatusMedicao } from "@/lib/faturamento/fatura";
 import { FaturaConteudo, FaturaSituacao } from "@/components/faturamento/fatura-situacao";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -93,7 +94,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
 
   // O resto depende só da medição: tudo em paralelo (antes, cerca de 8 consultas em fila)
   const fimDoMes = medicao.mes && medicao.ano ? new Date(medicao.ano, medicao.mes, 0, 23, 59, 59, 999) : null;
-  const [regrasIss, faturamento, obras, materiaisCampo, aConferirCampo, contas, formaSugerida, contaPadraoId] = await Promise.all([
+  const [regrasIss, faturamento, obras, materiaisCampo, aConferirCampo, contas, formaSugerida, contaPadraoId, cobrancas] = await Promise.all([
     // ISS por município: o serviço de cada item pela regra do município de incidência (cidade fora da tabela = o cadastro)
     municipiosDasLinhas(empresaId, medicao.itens, { clienteId: medicao.clienteId, contratoId: medicao.contratoId }),
     // P5 — "Faturas desta venda": quando a origem foi faturada em partes, as faturas irmãs (valor, parte,
@@ -110,6 +111,11 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     // QA-65: o "Informar recebimento" já vem com a forma da conta, senão a do orçamento aprovado
     medicao.status === "PAGO" || medicao.status === "CANCELADA" ? null : formaRecebimentoDaMedicao(medicao.id, empresaId),
     contaPadraoDaEmpresa(empresaId),
+    // As cobranças de verdade: na conta parcelada, o boleto e o dinheiro estão nas parcelas, ligadas ao lançamento
+    prisma.contaReceber.findMany({
+      where: { AND: [{ empresaId, excluidaEm: null, status: { not: "CANCELADO" } }, cobrancasDaMedicao(medicao.id)] },
+      select: { status: true, boletoStatus: true, boletoEmitidoEm: true, dataRecebimento: true, valor: true, valorRecebido: true },
+    }),
   ]);
   // FX-20: a conta de recebimento das cobranças, quando é uma só; senão, a padrão da empresa
   const contasDasCobrancas = new Set(vivas.map((c) => c.contaBancariaId));
@@ -127,7 +133,9 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   });
   // Ajustes (ponto 1): o cliente que não exige aprovação não tem envio nem aprovação; a situação é "Liberada"
   const semAprovacao = faturaSemAprovacao({ ...medicao, tipoFaturamento: medicao.cliente.tipoFaturamento });
-  const passos = linhaDoTempo({ ...medicao, notas: medicao.notasFiscais, contas: medicao.contasReceber, semAprovacao });
+  const passos = linhaDoTempo({ ...medicao, notas: medicao.notasFiscais, contas: cobrancas, semAprovacao });
+  const liquido = Number(medicao.valorLiquido) - Number(medicao.valorRetencoes);
+  const { recebido, falta } = recebidoDaFatura(liquido, cobrancas);
   const conteudo = conteudoDaFatura({ contrato: medicao.contrato, contas: medicao.contasReceber, itens: medicao.itens, relatorios: medicao.relatorios });
 
   const obra = obras.get(medicao.id) ?? null;
@@ -170,7 +178,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
       )}
 
       {/* PR2: situação, linha do tempo e as ações, com o próximo passo em destaque (um botão só) */}
-      <FaturaSituacao status={medicao.status} rotuloSituacao={rotuloStatusMedicao({ ...medicao, semAprovacao }, LABELS_STATUS_MEDICAO)} total={Number(medicao.valorLiquido)} aReceber={Number(medicao.valorLiquido) - Number(medicao.valorRetencoes)} vencimento={medicao.dataVencimento}
+      <FaturaSituacao status={medicao.status} rotuloSituacao={rotuloStatusMedicao({ ...medicao, semAprovacao }, LABELS_STATUS_MEDICAO)} total={Number(medicao.valorLiquido)} aReceber={medicao.status === "PAGO" ? liquido : falta} recebido={medicao.status === "PAGO" ? 0 : recebido} vencimento={medicao.dataVencimento}
         cliente={{ id: medicao.cliente.id, nome: medicao.cliente.nome }} passos={passos}>
         <MedicaoAcoes
           medicaoId={medicao.id}
@@ -181,6 +189,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           avulsa={medicao.avulsa}
           motivoNaoExcluir={motivoNaoExcluir}
           bancoAtivo={bancoBoletoLigado}
+          boletosEmAberto={cobrancas.filter((c) => c.boletoStatus === "EMITIDO").length}
           formaSugerida={formaSugerida}
           contaSugerida={contaSugerida}
           proximo={proximo?.chave ?? null}

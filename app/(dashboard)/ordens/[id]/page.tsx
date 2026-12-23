@@ -7,6 +7,8 @@ import { regraDeCobranca } from "@/lib/orcamentos/materiais";
 import { regraDoContrato } from "@/lib/contratos/materiais-campo";
 import { contratoDaOs, materiaisConferidosDaOs } from "@/lib/contratos/materiais-campo-server";
 import { notFound } from "next/navigation";
+import { fotosDosColaboradores } from "@/lib/colaborador/foto-server";
+import { fotosDosUsuarios } from "@/lib/usuario/foto-server";
 import { exigirSessao } from "@/lib/acesso/exigir-sessao";
 import { prisma } from "@/lib/prisma";
 import { mostrarEspecialidades } from "@/lib/relatorio-os/dados";
@@ -21,7 +23,6 @@ import { garantiaNaOs } from "@/lib/garantia/servidor";
 import { osTemNotaEmitida } from "@/lib/os/trava-edicao-server";
 import { faturamentoDaOs } from "@/lib/faturamento/faturar-server";
 import { competenciasDosAtrasos } from "@/lib/os/prazo-execucao";
-import { hojeDiaCivil } from "@/lib/fuso";
 import { mesesFechadosEntre } from "@/lib/desempenho/fechamento-estado";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { semCustoNosItensOs } from "@/lib/os/custo";
@@ -35,6 +36,7 @@ import { contarFormulariosDaOs } from "@/lib/os/formularios-server";
 import { faturaSemValor, orcamentosVisiveis, veCobrancaDaOs } from "@/lib/os/valores-visiveis";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 import { osPronta } from "@/lib/os/os-antes-da-lista";
+import { whereToquesDaVisita } from "@/lib/os/comecou";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
 
@@ -83,7 +85,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
           tipoOs: { select: { id: true, nome: true, cor: true } },
           // Parte 7: a Classificação (Editar atividade)
           classificacao: { select: { id: true, nome: true } },
-          tecnico: { select: { id: true, nome: true, especialidades: true, avatar: true } },
+          tecnico: { select: { id: true, nome: true, especialidades: true } },
           equipe: { select: { id: true, nome: true, cor: true } },
           tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
           // A9: todas as equipes escolhidas e quem estava (informado pelo app)
@@ -94,7 +96,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
           // equipamentoId: o cabeçalho conta equipamento DISTINTO (igual ao card e ao relatório); o nome vai para a gaveta "Editar OS"
           equipamentos: { select: { feito: true, equipamentoId: true, equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true } } } },
           // Os toques "A caminho"/"Cheguei" de HOJE: o painel deriva "Em deslocamento" deles (lib/os/estado-atividade)
-          avisosCliente: { where: { dia: hojeDiaCivil() }, select: { evento: true, registradoEm: true } },
+          avisosCliente: { where: whereToquesDaVisita(), select: { evento: true, registradoEm: true } },
           // D1: as pausas (a aberta vira "Pausada — motivo — há X h"; todas descontam do tempo de execução)
           pausas: { orderBy: { inicio: "asc" }, select: { id: true, motivo: true, impedimento: true, inicio: true, fim: true, observacao: true, naoConcluida: true } },
         },
@@ -126,7 +128,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
           fotos: { orderBy: [{ criadoEm: "asc" }, { id: "asc" }], select: { id: true } },
         },
       },
-      historico: { include: { usuario: { select: { nome: true } } }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }] },
+      historico: { include: { usuario: { select: { id: true, nome: true } } }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }] },
       // Etapas com prazo (modelos de etapas): o Resumo conta as atrasadas e traz a gestão (cartão "Etapas com prazo")
       prazos: { select: { id: true, status: true } },
       orcamentos: {
@@ -166,6 +168,7 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
   const [
     [galeria, pedidos], contasReceber, despesasQtd, formulariosQtd, cobranca, cfg, comissaoExecutor, conferencia, pmoc,
     foraDoPlano, obra, vinculosQtd, mesesFechadosDoAtraso, materiaisAFaturar, conversasWhatsapp, avisosChegada, podeFaturarMateriais, garantia,
+    fotosTecnicos, fotosUsuarios,
   ] = await Promise.all([
     // Fotos & anexos do serviço (só metadados; as imagens são servidas à parte)
     Promise.all([carregarGaleria(empresaId, os.id), pedidoDasOs(empresaId, [os.id])]),
@@ -237,8 +240,13 @@ async function paginaDaOs({ params, searchParams }: PropsOs) {
     pode(u.permissoes, "financeiro", "medicoes", u.role) ? temModulo(empresaId, "financeiro") : false,
     // Lote 8: a garantia no topo da OS (OS de garantia, serviço anterior em garantia, equipamento e peças). Tolerante
     osJaFaturada(os.id).then((f) => garantiaNaOs(empresaId, os, { verCusto: usuarioVeCustoDeCompra(u), temFatura: !!f, podeCortesia: pode(u.permissoes, "ordens", "garantiaCortesia", u.role) })).catch(() => null),
+    // As fotos de quem executa e de quem fez cada registro do Histórico, por endereço (nunca o base64 dentro da página)
+    fotosDosColaboradores(os.atividades.flatMap((a) => [a.tecnico?.id, ...a.tecnicosEquipe.map((t) => t.tecnico.id)]).filter((x): x is string => !!x)).catch(() => new Map<string, string>()),
+    fotosDosUsuarios(empresaId, os.historico.map((h) => h.usuarioId)).catch(() => new Map<string, string>()),
   ]);
   const { fatura, notaEmitida, faturamento, nadaACobrar } = cobranca;
+  for (const a of os.atividades) for (const t of [a.tecnico, ...a.tecnicosEquipe.map((x) => x.tecnico)]) if (t) Object.assign(t, { avatar: fotosTecnicos.get(t.id) ?? null });
+  for (const h of os.historico) if (h.usuario) Object.assign(h.usuario, { avatar: fotosUsuarios.get(h.usuario.id) ?? null });
   // A19: o "Em andamento" ao vivo no cabeçalho (a atividade correndo sem pausa; chave da empresa, padrão ligada)
   const aoVivoDesde = (cfg?.osAndamentoAoVivo ?? true)
     ? inicioAoVivo(os.atividades.map((a) => ({ status: a.status, iniciadaEm: a.iniciadaEm, dataAgendada: a.dataAgendada, pausada: a.pausas.some((p) => !p.fim) })))

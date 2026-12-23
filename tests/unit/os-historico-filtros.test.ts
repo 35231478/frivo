@@ -5,8 +5,17 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  categoriaDaLinha, categoriaDoEvento, contarPorFiltro, filtrar, FILTROS_HISTORICO, resumirHistorico, type EventoHistorico,
+  categoriaDaLinha, categoriaDoEvento, contarPorFiltro, filtrar, FILTROS_HISTORICO, resumirHistorico, semCodigoDeStatus, type EventoHistorico,
 } from "@/lib/os/historico";
+
+describe("semCodigoDeStatus: o Por dia não mostra código interno", () => {
+  it("troca o código dos dois lados da seta e deixa o resto do texto como foi escrito", () => {
+    expect(semCodigoDeStatus("EM_ANDAMENTO → CONCLUIDA")).toBe("Em execução → Concluída");
+    expect(semCodigoDeStatus('"Limpeza ABERTA": AGENDADA → EM_ANDAMENTO (app do colaborador)')).toBe('"Limpeza ABERTA": Agendada → Em execução (app do colaborador)');
+    expect(semCodigoDeStatus("R$ 100,00 → R$ 120,00")).toBe("R$ 100,00 → R$ 120,00");
+    expect(semCodigoDeStatus("ALTA → URGENTE")).toBe("ALTA → URGENTE");
+  });
+});
 
 describe("categoriaDoEvento: as ações gravadas hoje", () => {
   const casos: [string, "atendimento" | "valores" | "sistema"][] = [

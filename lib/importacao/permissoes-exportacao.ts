@@ -27,8 +27,8 @@ export const PERMISSOES_EXPORTACAO: Record<EntidadeImportacao, Requisito> = {
   receitas: [["financeiro", "contasReceber"]],
   // Despesas: só lança; a mesma permissão de criar conta a pagar (o botão Nova despesa)
   despesas: [["financeiro", "fluxoCaixa"]],
-  // Plano de categorias e centros de custo: quem lê o cadastro (Configurações); contas financeiras: a lista do Financeiro
-  // (os mesmos "listar" do registro; escritos aqui para o alto das listas não trazer o registro inteiro. Teste: velocidade-telas-ui)
+  // Plano de categorias, centros de custo e contas financeiras: quem lista o cadastro. Os valores são os de
+  // CADASTROS (lib/cadastros/registro), escritos aqui para não trazer o registro inteiro; o teste confere que são iguais
   "categorias-financeiras": null,
   "centros-custo": null,
   "contas-bancarias": [["financeiro", "visualizar"], ["configuracoes", "visualizar"]],

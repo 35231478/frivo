@@ -5,6 +5,7 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { aFaturarDoMes } from "@/lib/faturamento/faturar-mes-server";
 import { compactarAFaturar, lerCompetencia } from "@/lib/faturamento/faturar-mes";
 import { competenciaPadraoDaEmpresa } from "@/lib/faturamento/faturar-mes-auto-server";
+import { temModulo } from "@/lib/modulos/servidor";
 import { FaturarMesTela } from "@/components/financeiro/faturar-mes-view";
 
 export const metadata: Metadata = { title: "Faturar o mês" };
@@ -15,6 +16,6 @@ export default async function AFaturarPage({ searchParams }: { searchParams: Pro
   const session = await exigirModuloNaPagina("financeiro");
   if (!pode(session.user.permissoes, "financeiro", "medicoes", session.user.role)) redirect("/sem-permissao");
   const comp = lerCompetencia(sp.competencia) ?? await competenciaPadraoDaEmpresa(session.user.empresaId);
-  const dados = await aFaturarDoMes(session.user.empresaId, comp);
-  return <FaturarMesTela compacto={compactarAFaturar(dados)} />;
+  const [dados, fiscal] = await Promise.all([aFaturarDoMes(session.user.empresaId, comp), temModulo(session.user.empresaId, "fiscal")]);
+  return <FaturarMesTela compacto={compactarAFaturar(dados)} notaJunto={fiscal && pode(session.user.permissoes, "financeiro", "fiscal", session.user.role)} />;
 }

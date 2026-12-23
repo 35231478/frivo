@@ -183,7 +183,7 @@ const abrirMeuDia = async (usuario: Record<string, unknown> = {}) => {
 };
 async function lerQr(valor: string) {
   leitura.valor = valor;
-  // Nova tela inicial (direção A): o leitor fica na gaveta do "+" acima da barra de baixo
+  // Nova tela inicial (direção A): o leitor fica na gaveta do "+" da linha do "Hoje"
   await clicar($("[data-botao-mais]"));
   await clicar($("[data-ler-qr-dia]"));
   await clicar($("[data-ler-falso]"));
@@ -196,7 +196,10 @@ describe("Ler QR do equipamento (Meu dia)", () => {
     await abrirMeuDia();
     expect($("[data-atalhos-dia]")).toBeNull(); // a fileira do topo saiu
     const mais = $("[data-botao-mais]")!;
-    expect(mais.className).toMatch(/\bw-14\b/); // 56 px
+    expect(mais.className).toMatch(/\bw-12\b/); // 48 px
+    // 23/12: na linha do "Hoje"; não flutua sobre os botões da lista
+    expect(mais.closest("[data-cabecalho-inicio]")).toBeTruthy();
+    expect(mais.className).not.toMatch(/\b(fixed|absolute|sticky)\b/);
     await clicar(mais);
     const b = $("[data-gaveta-mais] [data-ler-qr-dia]")!;
     expect(texto(b)).toBe("Escanear etiquetaAbre o equipamento pelo QR"); // o nome e, embaixo, o detalhe

@@ -7,6 +7,7 @@ import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import type { Metadata } from "next";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { equivalenteEmMeses } from "@/lib/financeiro/contrato-previsao";
 import { saldoDaConta } from "@/lib/financeiro/parcelas";
 import { whereContratos } from "@/lib/listas/filtros";
@@ -16,6 +17,7 @@ import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { condContratoAtivo, condContratoVencendo, condContratoVencido, contratoVencido } from "@/lib/contratos/vigencia";
 import { situacaoDaVigencia } from "@/lib/contratos/renovacao";
 import { diasAvisoContratoDaEmpresa } from "@/lib/contratos/renovacao-server";
+import { AtualizarSelecionados } from "@/components/contratos/atualizar-contratos";
 import { opcoesDosClientesEscolhidos } from "@/lib/clientes/opcoes-server";
 
 export const metadata: Metadata = { title: "Contratos" };
@@ -110,7 +112,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
     return {
       id: c.id,
       numero: c.numero,
-      cliente: c.cliente.nomeFantasia ?? c.cliente.nome,
+      cliente: nomeExibido(c.cliente),
       clienteLogo: c.cliente.logo ?? null,
       periodicidade: c.periodicidade,
       valorMensal: c.valorMensal ? Number(c.valorMensal) : null,
@@ -144,7 +146,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       veCobrancas={veCobrancas}
       opcoesClientes={clientes}
     />
-    <BarraAcoesMassa />
+    <BarraAcoesMassa lugar="celular" extra={<AtualizarSelecionados contratos={view.map((c) => ({ id: c.id, numero: c.numero, cliente: c.cliente }))} />} />
     </SelecaoMassaProvider>
   );
 }

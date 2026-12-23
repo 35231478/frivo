@@ -42,6 +42,13 @@ export const modeloSchema = z.object({
 });
 export type ModeloEntrada = z.infer<typeof modeloSchema>;
 
+/**
+ * Depois de cadastrado, o texto aprovado pela Meta só pode ser visto (22/12/2026): mudar a cópia daqui não muda o que a
+ * Meta aprovou, e o envio falharia. Só a situação muda; cópia errada se exclui e se cadastra de novo.
+ */
+export const situacaoModeloSchema = z.object({ ativo: z.boolean() }).strict();
+export const MSG_TEXTO_APROVADO = "O texto aprovado pela Meta não muda por aqui. Para trocar, exclua o modelo e cadastre o novo.";
+
 /** Os valores que a pessoa preencheu: um por variável, sem quebra de linha nem tabulação (a Meta recusa) */
 export function conferirValores(corpo: string, valores: string[]): { ok: true; valores: string[] } | { ok: false; erro: string } {
   const qtd = variaveisDoCorpo(corpo).length;

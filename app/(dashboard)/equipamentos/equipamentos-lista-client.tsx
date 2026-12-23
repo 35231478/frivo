@@ -20,6 +20,7 @@ import type { FiltrosListagem, OrdemListagem } from "@/lib/equipamento-listagem"
 import { FILTROS_SITUACAO, ROTULO_FILTRO_SITUACAO } from "@/lib/equipamento/situacao-filtro";
 import { DIAS_FORA_DA_FAIXA } from "@/lib/checklist/faixas";
 import type { SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
+import { BarraCartoes } from "@/components/listagem/barra-cartoes";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AlternarVisao, CampoBusca, sugerirPorUrl, Paginacao, SelectFiltro } from "@/components/listagem/listagem-ui";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
@@ -167,6 +168,8 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
             {/* Celular: lista compacta (sempre) */}
             <div className="md:hidden bg-white border border-surface-border rounded-card overflow-hidden">
               <BarraDaLista esquerda={contadoresUi} />
+              <BarraCartoes colunas={[...(massa ? [{ id: "sel", titulo: "Selecionar a página", cabecalho: <CheckboxPagina /> }] : []), ...COLUNAS]}
+                ordenacao={{ ativa: f.ordem, dir: f.dir, onOrdenar: (k) => ordenar(k as OrdemListagem) }} />
               <div className="divide-y divide-surface-border">
                 {itens.map((e) => (
                   <div key={e.id} className="flex items-stretch">
@@ -331,6 +334,9 @@ const COLUNAS: ColunaPro[] = [
   { id: "garantia", titulo: "Garantia", largura: 96, ordenar: "garantia" },
   { id: "ultimo", titulo: "Últ. atend.", largura: 96, ordenar: "ultimo" },
   // As colunas do Field que o Frivo mostra sob pedido (Colunas): escondidas por padrão
+  { id: "serie", titulo: "Nº de série", largura: 130, classe: "truncate", oculta: true },
+  { id: "modelo", titulo: "Modelo", largura: 140, classe: "truncate", oculta: true },
+  { id: "tipo", titulo: "Tipo", largura: 130, classe: "truncate", oculta: true },
   { id: "garantiaInicio", titulo: "Início da garantia", largura: 110, oculta: true },
   { id: "criadoEm", titulo: "Criado em", largura: 104, oculta: true },
   // 4 ícones de 28px + respiro: abaixo disso a célula estoura e a tabela ganha rolagem lateral
@@ -388,6 +394,9 @@ function Tabela({
             ultimo: e.ultimoAtendimento
               ? <span className={PLANILHA.data} title={haQuanto(e.ultimoAtendimento) ?? undefined}>{formatarData(e.ultimoAtendimento)}</span>
               : <span className="text-ink-subtle">—</span>,
+            serie: e.numeroSerie ? <span className={PLANILHA.codigo}>{e.numeroSerie}</span> : <span className="text-ink-subtle">—</span>,
+            modelo: e.modelo || <span className="text-ink-subtle">—</span>,
+            tipo: e.tipo || <span className="text-ink-subtle">—</span>,
             garantiaInicio: e.garantiaInicio ? <span className={PLANILHA.data}>{formatarData(e.garantiaInicio)}</span> : <span className="text-ink-subtle">—</span>,
             criadoEm: e.criadoEm ? <span className={PLANILHA.data}>{formatarData(e.criadoEm)}</span> : <span className="text-ink-subtle">—</span>,
             acoes: <AcoesLinha e={e} podeEditar={podeEditar} />,

@@ -200,8 +200,8 @@ export function limparNomeArquivo(v: string, max = 150): string {
  * Título da página do documento = nome sugerido ao salvar em PDF:
  * "Orçamento 2026-0015 - CENTRO DE ATIVIDADES SESI RIO VERDE" (sem cliente: só "Orçamento 2026-0015").
  */
-export function tituloArquivoOrcamento(codigo: string, cliente?: string | null): string {
-  const base = `Orçamento ${numeroFormalOrcamento(codigo)}`;
+export function tituloArquivoOrcamento(codigo: string, cliente?: string | null, venda = false): string {
+  const base = `${venda ? "Venda" : "Orçamento"} ${numeroFormalOrcamento(codigo)}`;
   const c = t(cliente);
   return limparNomeArquivo(c ? `${base} - ${c}` : base);
 }

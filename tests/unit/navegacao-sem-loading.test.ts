@@ -1,6 +1,7 @@
 /**
  * 23/12: OS, Contratos e Financeiro também (OS perdia 1 clique em 10, e o esqueleto atrasava a abertura no celular,
- * docs/varredura/velocidade.md). Pelo menu, o esqueleto deles vem de components/layout/esqueleto-do-menu.tsx.
+ * docs/varredura/velocidade.md). Pelo menu, a linha de andamento avisa que a tela está vindo
+ * (components/layout/link-menu.tsx).
  *
  * VO-07 (cobertura do operacional): no build de produção, parte dos cliques que só trocam parâmetros da URL não
  * fazia nada. Isso valia para o cabeçalho ordenável, os filtros, a página e o mês da Agenda. Medido na base de QA,

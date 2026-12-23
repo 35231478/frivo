@@ -11,6 +11,7 @@ import { lerListaInteira } from "@/lib/exportacao/lista-inteira";
 import { comEscopo, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import type { Prisma } from "@prisma/client";
 import { linhaDoCumprimento, linhaRelata, resumoCumprimento, type LinhaCumprimento, type ResumoCumprimento } from "./cumprimento";
+import { SELECT_COMECOU } from "@/lib/os/comecou";
 
 /** Os campos que as duas libs de prazo leem, mais os que a tela e o papel mostram. */
 const SELECT_CUMPRIMENTO = {
@@ -21,6 +22,8 @@ const SELECT_CUMPRIMENTO = {
   atrasoJustificadoMotivo: true, atrasoJustificadoObs: true, atrasoResponsavel: true,
   cliente: { select: { id: true, nome: true, nomeFantasia: true } },
   contrato: { select: { id: true, numero: true } },
+  // a visita que já começou não está atrasada (lib/os/comecou)
+  atividades: { select: SELECT_COMECOU },
 } as const;
 
 export interface FiltroCumprimento {

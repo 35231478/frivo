@@ -109,7 +109,7 @@ describe("POR-10 e 15: a marca do produto não aparece no lugar da empresa", () 
 
   it("sem nome cadastrado, o nome da empresa fica vazio", () => {
     const s = ler("lib/portal-server.ts");
-    expect(s).toContain('empresaNome: empresa?.nomeFantasia ?? empresa?.nome ?? "",');
+    expect(s).toContain('empresaNome: empresa ? nomeExibido(empresa) : "",');
     expect(s).toContain("export const getPortalBranding = cache(");
   });
 });

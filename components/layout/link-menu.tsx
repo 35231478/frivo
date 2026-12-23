@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { useRouter } from "next/navigation";
-import type { ComponentProps, FocusEvent, MouseEvent, TouchEvent } from "react";
-import { chegou, navegarPara } from "@/lib/ui/navegando";
+import { useEffect, useState, type ComponentProps, type FocusEvent, type MouseEvent, type TouchEvent } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * O link do menu (lateral e barra de baixo do celular). Não pré-carrega a tela só por aparecer: o menu fica à vista em
@@ -25,20 +24,32 @@ export function LinkMenu({ href, onMouseEnter, onFocus, onTouchStart, children, 
       {...resto}
     >
       {children}
-      <AvisaIndo href={href} />
+      <AndamentoDaTela />
     </Link>
   );
 }
 
-/** Enquanto a tela tocada não chega, o conteúdo mostra o esqueleto dela (components/layout/esqueleto-do-menu.tsx) */
-function AvisaIndo({ href }: { href: string }) {
+/** Quanto a tela demora antes de a linha aparecer: a troca rápida não pisca */
+const ESPERA_ANDAMENTO_MS = 150;
+
+/**
+ * A linha fina no alto enquanto a tela escolhida no menu não chega: sem ela, a anterior ficava parada e parecia que o
+ * clique não valeu. Não é `loading.tsx` nem Suspense de propósito: nas listas que leem a URL no servidor, os dois fazem
+ * cliques de ordem e de filtro se perderem (VO-07, tests/unit/navegacao-sem-loading).
+ */
+function AndamentoDaTela() {
   const { pending } = useLinkStatus();
+  const [visivel, setVisivel] = useState(false);
   useEffect(() => {
-    if (!pending) return;
-    navegarPara(href);
-    return () => chegou(href);
-  }, [pending, href]);
-  return null;
+    if (!pending) { setVisivel(false); return; }
+    const t = setTimeout(() => setVisivel(true), ESPERA_ANDAMENTO_MS);
+    return () => clearTimeout(t);
+  }, [pending]);
+  if (!visivel) return null;
+  return createPortal(
+    <span className="andamento-tela text-primary-500" role="progressbar" aria-label="Carregando" data-andamento-tela />,
+    document.body,
+  );
 }
 
 /** O roteador do App Router, ou nada fora dele (testes de componente sem o Next em volta) */

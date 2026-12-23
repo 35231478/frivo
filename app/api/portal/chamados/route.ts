@@ -106,7 +106,7 @@ export async function POST(req: NextRequest) {
   // Rodada 2 (B+C): o tipo do problema é o do cadastro da empresa (ativo); o motivo da urgência, da lista da empresa e da
   // urgência escolhida. Nada disso trava: o que não confere é ignorado (o chamado abre do mesmo jeito)
   const tipo = d.tipoProblemaId
-    ? await prisma.tipoProblema.findFirst({ where: { id: d.tipoProblemaId, empresaId, ativo: true }, select: { id: true, nome: true } })
+    ? await prisma.tipoProblema.findFirst({ where: { id: d.tipoProblemaId, empresaId, ativo: true }, select: { id: true, nome: true, tipoOs: { select: { id: true, ativo: true } } } })
     : null;
   const nomeTipo = tipo?.nome ?? (d.tipoProblemaId ? null : d.tipoProblema) ?? null;
   const motivo = pedeMotivo(d.urgencia) && d.motivoUrgenciaId
@@ -154,6 +154,8 @@ export async function POST(req: NextRequest) {
       chamadoAbertoEm: new Date(),
       prioridade: PRIORIDADE_DA_URGENCIA[d.urgencia] ?? "NORMAL",
       tipoProblemaId: tipo?.id ?? null,
+      // O chamado já nasce com o tipo de OS do problema escolhido (quem aceita pode trocar)
+      tipoOsId: tipo?.tipoOs?.ativo ? tipo.tipoOs.id : null,
       urgenciaCliente: d.urgencia,
       motivoUrgenciaCliente: motivo?.nome ?? null,
       descricao,

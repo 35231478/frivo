@@ -102,7 +102,8 @@ describe.skipIf(!URL_PG)("Frivo IA, Fase 6: Sua semana e níveis de autonomia (P
         await prisma.checklistResposta.create({ data: { empresaId: e, atividadeId: `at-${e}-${k}`, equipamentoId: `eq-${e}`, itemId: `it-${e}`, textoItem: "Dreno e bandeja: limpeza", status: "ATENCAO", respondidoEm: new Date(AGORA.getTime() + dias * DIA) } });
       }
       // PMOC publicado com um item de cronograma que ainda não gerou as OS
-      await prisma.tipoOs.create({ data: { id: `to-${e}`, empresaId: e, nome: "PMOC mensal" } });
+      await prisma.tipoOs.create({ data: { id: `to-${e}`, empresaId: e, nome: "PMOC mensal", colaboradoresCompetentes: { connect: { id: `t-${e}` } } } });
+      await prisma.atividadeOs.updateMany({ where: { empresaId: e }, data: { tipoOsId: `to-${e}` } });
       await prisma.pmoc.create({ data: {
         id: `p-${e}`, empresaId: e, clienteId: `c-${e}`, unidadeId: `un-${e}`, nome: `PMOC Loja Centro${sufixo}`, status: "PUBLICADO",
         dataInicio: meiaNoite(hoje), dataExpiracao: meiaNoite(diaDaqui(365)),
@@ -148,7 +149,7 @@ describe.skipIf(!URL_PG)("Frivo IA, Fase 6: Sua semana e níveis de autonomia (P
       for (const c of cs) expect(c.acao!.token, c.id).toMatch(/\./);
       expect(cartao(cs, "contratos").acao.avisos[0]).toMatch(/reajuste/);
       expect(cartao(cs, "agenda").acao.linhas).toEqual(expect.arrayContaining(["OS: OS-300, Padaria Pão Quente", "Quem executa: Rafael Souza"]));
-      expect(cartao(cs, "repetido").acao.linhas).toEqual(expect.arrayContaining(["Equipamento: Split da recepção", "Quem executa: Rafael Souza (a última visita)"]));
+      expect(cartao(cs, "repetido").acao.linhas).toEqual(expect.arrayContaining(["Equipamento: Split da recepção", "Tipo de OS: PMOC mensal", "Quem executa: Rafael Souza (a última visita)"]));
       expect(await prisma.ordemServico.count()).toBe(antes.os);
       expect(await prisma.iaUso.count()).toBe(antes.uso);
     });

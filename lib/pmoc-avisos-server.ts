@@ -9,6 +9,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { dataISO, hojeISO } from "@/lib/pmoc";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { ACAO_AVISO, avisoDoPlano, detalheAviso, textoAviso, type TipoAviso } from "@/lib/pmoc-avisos";
 import { configPmoc, registrarHistorico } from "@/lib/pmoc-documento-server";
 
@@ -47,7 +48,7 @@ export async function avisosAtivos(empresaId: string, agora: Date = new Date(), 
     const expira = dataISO(p.dataExpiracao)!;
     const gravado = p.avisos.find((x) => x.tipo === a.tipo && dataISO(x.dataExpiracao) === expira);
     if (gravado?.vistoEm) continue; // alguém já deu ciência deste aviso
-    out.push({ pmocId: p.id, nome: p.nome, cliente: p.cliente.nomeFantasia ?? p.cliente.nome, tipo: a.tipo, dias: a.dias, dataExpiracao: expira, texto: textoAviso(a, expira), registrado: !!gravado });
+    out.push({ pmocId: p.id, nome: p.nome, cliente: nomeExibido(p.cliente), tipo: a.tipo, dias: a.dias, dataExpiracao: expira, texto: textoAviso(a, expira), registrado: !!gravado });
   }
   return out;
 }

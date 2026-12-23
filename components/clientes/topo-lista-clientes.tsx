@@ -3,17 +3,19 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { FileCode, FileUp, Map as IconeMapa, Sheet } from "lucide-react";
+import { FileCode, FileUp, Map as IconeMapa, Printer, Sheet, Upload } from "lucide-react";
 import { LABELS_SEGMENTO } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import type { FiltroDef } from "@/components/listagem/barra-filtros";
-import { ABAS_PERFIL, hrefNovoCadastro, type AbaPerfil } from "@/lib/clientes/perfis";
+import { ABAS_PERFIL, PARAM_SITUACAO, hrefNovoCadastro, situacaoDaLista, type AbaPerfil, type SituacaoCadastro } from "@/lib/clientes/perfis";
 import { cn } from "@/lib/utils";
 import { BuscaUrl, useListaUrl } from "@/components/listagem/lista-url";
 import { GavetaImportacao } from "@/components/importacao/gaveta-importacao";
-import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
+import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, acoesDosBotoes, type AcaoLista, type BotaoDoTopo } from "@/components/listagem/cabecalho-lista";
+import { FaixaQuantidade } from "@/components/listagem/faixa-quantidade";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
+import { FiltroMarcadores, nomesEscolhidos } from "@/components/listagem/marcadores-lista";
 import { PERMISSOES_EXPORTACAO } from "@/lib/importacao/permissoes-exportacao";
 import type { MapaDeClientes } from "@/lib/clientes/mapa";
 
@@ -24,19 +26,24 @@ const MapaClientesLeaflet = dynamic(() => import("@/components/clientes/mapa-cli
 /** ?status= dos links antigos (status financeiro): o filtro Situação financeira mostra e tira junto */
 const ROTULO_STATUS_FINANCEIRO: Record<string, string> = { INADIMPLENTE: "Só inadimplentes", ADIMPLENTE: "Adimplentes", SEM_HISTORICO: "Sem histórico" };
 
+const DICA_SITUACAO = "Ativo aparece nos campos de escolher. Inativo sai deles, com o histórico guardado.";
+
 /**
- * O alto da lista de clientes no cabeçalho padrão das listas (components/listagem/cabecalho-lista): título, total e
- * busca; Filtros, Mais ações (Importar planilha, Exportar para o Excel, Mapa) e Novo cliente. Embaixo, os filtros
- * aplicados em etiquetas. Colunas fica na barra da tabela; sem Atualizar (a lista se relê sozinha).
+ * O alto da lista de clientes e fornecedores, na ordem do Conta Azul (pedido do Edione, 23/12): Importar, Imprimir,
+ * Exportar e Novo cadastro na linha do título (no celular vão para o Mais ações, com o Mapa); as abas do tipo com
+ * Pesquisar e Mais filtros; os filtros aplicados e a faixa Ativo, Inativo e Todos com a contagem. Colunas fica na barra
+ * da tabela; sem Atualizar (a lista se relê sozinha).
  * "Customizados" do Field não tem par no Frivo (não há cadastro de campos customizados): fica escrito em
  * docs/os-field/cliques-cadastros.md.
  */
-export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "clientes", abas = [], podeNovoCadastro = podeCriar }: {
-  podeCriar: boolean; etiquetas?: string[]; total: number;
+export function TopoListaClientes({ podeCriar, marcadores = [], total, aba = "clientes", abas = [], podeNovoCadastro = podeCriar, situacoes }: {
+  podeCriar: boolean; marcadores?: { value: string; label: string; cor: string }[]; total: number;
   /** Tela única (22/12): a aba aberta e as que a pessoa vê, com a contagem de cada uma */
   aba?: AbaPerfil; abas?: { id: AbaPerfil; n: number }[];
   /** "Novo cadastro" aparece para quem cria cliente ou grava fornecedor */
   podeNovoCadastro?: boolean;
+  /** A contagem de cada situação, com a aba e os filtros de agora */
+  situacoes: { ativo: number; inativo: number };
 }) {
   const { navegar, limpar, pendente } = useListaUrl();
   const sp = useSearchParams();
@@ -53,7 +60,7 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "cli
     </label>
   );
   const segmento = sp.get("segmento") ?? "";
-  const etiqueta = sp.get("etiqueta") ?? "";
+  const marcadorId = sp.get("marcadorId") ?? "";
   const filtros: FiltroDef[] = [
     {
       id: "segmento", label: "Segmento", params: ["segmento"], etiqueta: () => `Segmento: ${LABELS_SEGMENTO[segmento] ?? segmento}`,
@@ -65,45 +72,58 @@ export function TopoListaClientes({ podeCriar, etiquetas = [], total, aba = "cli
         </select>
       ),
     },
-    // Etiquetas do cliente (Geral › Adicionar etiquetas): as que a empresa usa; sem nenhuma, o filtro não aparece
-    ...(etiquetas.length || etiqueta ? [{
-      id: "etiqueta", label: "Etiqueta", params: ["etiqueta"], etiqueta: () => `Etiqueta: ${etiqueta}`,
-      render: () => (
-        <select value={etiqueta} onChange={(e) => navegar({ etiqueta: e.target.value || null })} aria-label="Etiqueta" data-filtro-etiqueta
-          className="w-full h-9 rounded-lg border border-surface-border bg-white px-2 text-sm">
-          <option value="">Todas as etiquetas</option>
-          {[...new Set([...etiquetas, ...(etiqueta ? [etiqueta] : [])])].map((e) => <option key={e} value={e}>{e}</option>)}
-        </select>
-      ),
+    // Os marcadores do cliente (a mesma lista da OS e do orçamento); sem nenhum cadastrado, o filtro não aparece
+    ...(marcadores.length || marcadorId ? [{
+      id: "marcadorId", label: "Marcador", params: ["marcadorId"], largo: true, etiqueta: () => `Marcador: ${nomesEscolhidos(marcadores, marcadorId)}`,
+      render: () => <FiltroMarcadores opcoes={marcadores} valor={marcadorId} onChange={(v) => navegar({ marcadorId: v })} />,
     } satisfies FiltroDef] : []),
+    // O link antigo por nome (?etiqueta=): aparece só para dar para tirar
+    ...(sp.get("etiqueta") ? [{ id: "etiqueta", label: "Marcador", params: ["etiqueta"], etiqueta: () => `Marcador: ${sp.get("etiqueta")}`, render: () => <span className="text-sm text-ink-muted">{sp.get("etiqueta")}</span> } satisfies FiltroDef] : []),
     {
       id: "inadimplentes", label: "Situação financeira", params: ["inadimplentes", "status"],
       etiqueta: () => (sp.get("inadimplentes") === "1" ? "Só inadimplentes" : ROTULO_STATUS_FINANCEIRO[sp.get("status") ?? ""] ?? "Situação financeira"),
       render: () => opcao("inadimplentes", "1", "Só inadimplentes (parcela vencida em aberto)"),
     },
-    { id: "inativos", label: "Inativos", params: ["inativos"], etiqueta: () => "Inativos", render: () => opcao("inativos", "1", "Mostrar só os inativos") },
   ];
 
-  const maisAcoes: AcaoLista[] = [
+  const importar: AcaoLista[] = [
     ...(podeCriar ? [{ id: "importar", rotulo: "Importar planilha", icone: FileUp, onClick: () => setImportando(true), dados: { "data-importar": "clientes" } } satisfies AcaoLista] : []),
     // Como o "Importar ▾ Por nota fiscal de venda" do Conta Azul: os destinatários das NF-e de venda viram clientes
     // (a mesma importação, com prévia e desfazer)
     ...(podeCriar ? [{ id: "importar-xml", rotulo: "Importar por nota fiscal de venda", icone: FileCode, onClick: () => setImportandoNota(true), dados: { "data-importar-xml": "clientes" } } satisfies AcaoLista] : []),
-    ...(podeExportar ? [{ id: "exportar", rotulo: "Exportar para o Excel", icone: Sheet, href: "/api/importacao/clientes/exportar", download: true, dados: { "data-exportar-clientes": "" } } satisfies AcaoLista] : []),
-    { id: "mapa", rotulo: "Ver no mapa", icone: IconeMapa, onClick: () => setMapaAberto(true), separar: true, dados: { "data-mapa-clientes": "" } },
+  ];
+  const botoes: BotaoDoTopo[] = [
+    ...(importar.length ? [{ id: "importar", rotulo: "Importar", icone: Upload, opcoes: importar } satisfies BotaoDoTopo] : []),
+    { id: "imprimir", rotulo: "Imprimir", icone: Printer, onClick: () => window.setTimeout(() => window.print(), 0) },
+    ...(podeExportar ? [{ id: "exportar", rotulo: "Exportar", icone: Sheet, href: "/api/importacao/clientes/exportar", download: true, dados: { "data-exportar-clientes": "" } } satisfies BotaoDoTopo] : []),
+  ];
+  const maisAcoes: AcaoLista[] = [
+    { id: "mapa", rotulo: "Ver no mapa", icone: IconeMapa, onClick: () => setMapaAberto(true), dados: { "data-mapa-clientes": "" } },
   ];
 
   return (
     <>
       <CabecalhoLista
         titulo="Clientes e fornecedores" total={total} carregando={pendente}
-        busca={<BuscaUrl lista="clientes" placeholder="Pesquisar cadastros" rotulo="Pesquisar por nome, fantasia ou CPF/CNPJ" />}
-        filtros={<BotaoFiltros tela="clientes" filtros={filtros} navegar={navegar} />}
-        maisAcoes={<MaisAcoes acoes={maisAcoes} />}
+        filtros={<BotoesTopo botoes={botoes} />}
+        maisAcoes={<MaisAcoes acoes={maisAcoes} soCelular={acoesDosBotoes(botoes)} />}
         novo={podeNovoCadastro ? <BotaoNovo rotulo="Novo cadastro" href={hrefNovoCadastro(aba)} dados={{ "data-novo-cliente": "" }} /> : null}
       />
-      {abas.length > 1 && <AbasPerfil aba={aba} abas={abas} onTrocar={(id) => navegar({ perfil: id === "clientes" ? null : id, pagina: null })} />}
+      <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between md:gap-4 print:hidden">
+        {abas.length > 1 ? <AbasPerfil aba={aba} abas={abas} onTrocar={(id) => navegar({ perfil: id === "clientes" ? null : id, pagina: null })} /> : <span />}
+        <div className="flex items-center gap-2 md:pb-1" data-linha-pesquisa>
+          <div className="flex-1 min-w-0 md:w-72 md:flex-none"><BuscaUrl lista="clientes" placeholder="Pesquisar cadastros" rotulo="Pesquisar por nome, fantasia ou CPF/CNPJ" /></div>
+          <BotaoFiltros tela="clientes" filtros={filtros} navegar={navegar} rotulo="Mais filtros" />
+        </div>
+      </div>
       <FiltrosAplicados filtros={filtros} navegar={navegar} onLimpar={limpar} />
+      <FaixaQuantidade rotuloAcessivel="Situação dos cadastros" ativa={situacaoDaLista(sp.get("inativos"))}
+        onEscolher={(id) => navegar({ inativos: PARAM_SITUACAO[id as SituacaoCadastro], pagina: null })}
+        partes={[
+          { id: "ativo", rotulo: "Ativo", q: situacoes.ativo, cor: "text-ok-texto", dica: DICA_SITUACAO },
+          { id: "inativo", rotulo: "Inativo", q: situacoes.inativo, cor: "text-ink-muted" },
+          { id: "todos", rotulo: "Todos", q: situacoes.ativo + situacoes.inativo, cor: "text-ink" },
+        ]} />
       {podeCriar && <GavetaImportacao entidade="clientes" aberto={importando} onFechar={() => setImportando(false)} />}
       {podeCriar && <GavetaImportacao entidade="clientes" pelaNota aberto={importandoNota} onFechar={() => setImportandoNota(false)} />}
       <MapaClientes aberto={mapaAberto} onFechar={() => setMapaAberto(false)} consulta={sp.toString()} />

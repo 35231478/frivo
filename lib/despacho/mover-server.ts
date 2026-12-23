@@ -4,9 +4,8 @@
  *  - "Ver só os próprios" (fora do escopo, a resposta do escopo);
  *  - OS concluída ou cancelada não move; só a visita AGENDADA move (a que já começou abre pela OS);
  *  - troca de técnico: competência no tipo de OS e técnico ativo (lib/atividade-tecnicos › resolverTecnicos);
- *  - conflito com outra visita marcada de quem executa no dia (409 com a lista; só move com `confirmarConflito`);
- *  - VO-44: a tela velha na Linha do tempo (`telaDaLinha`): outra pessoa já mudou o dia ou o técnico (409, `mudou`);
- *  - VO-45: conferir e gravar numa transação só, com a visita e o dia de cada executor travados.
+ *  - tela velha (outra pessoa mudou o dia ou o técnico): 409 com o código MUDOU, sem gravar;
+ *  - conflito com outra visita marcada de quem executa no dia (409 com a lista; só move com `confirmarConflito`).
  * Depois: a data prevista da OS, o push "OS reagendada", o histórico e o status (lib/os/reagendar-server).
  * Quem chama confere a permissão ("ordens › editar") e o painel do técnico antes.
  */
@@ -19,7 +18,7 @@ import { chaveDiaBR, instanteBR, partesBR } from "@/lib/fuso";
 import { lerDia, limitesDoDia } from "@/lib/operacao/atividades-do-dia-server";
 import { aposReagendarVisita } from "@/lib/os/reagendar-server";
 import { MSG_JA_COMECOU, MSG_LINHA_MUDOU, MSG_OS_FECHADA, conflitosNoHorario, telaVelha, textoDoConflito, trocaDeTecnico } from "@/lib/linha-do-tempo/regras";
-import { MSG_ATIVIDADE_MUDOU, MSG_NAO_E_DO_TECNICO, MSG_SEM_AGENDAMENTO, MSG_SEM_HORARIO } from "@/lib/despacho/regras";
+import { MSG_NAO_E_DO_TECNICO, MSG_SEM_AGENDAMENTO, MSG_SEM_HORARIO, MSG_VISITA_MUDOU } from "@/lib/despacho/regras";
 import { rotuloDaOs } from "@/lib/os/rotulo";
 
 export interface PedidoMover {
@@ -32,13 +31,15 @@ export interface PedidoMover {
   troca?: { de: string | null; para: string };
   /** Na troca em lote, a visita sem `de` entre os técnicos é recusada (na Linha do tempo, `de` é a linha de origem) */
   exigirDe?: boolean;
-  /** Veio da Linha do tempo, que só move dentro do dia: confere se a tela estava velha (VO-44) */
-  telaDaLinha?: boolean;
   confirmarConflito?: boolean;
+  /** Linha do tempo: o dia e o `de` são o que estava na tela; se a visita já mudou, recusa (VO-44) */
+  conferirTela?: boolean;
   /** Fim da frase do histórico: "na Linha do tempo", "pela lista de Atividades" */
   origem: string;
   /** A ação do histórico quando só o técnico mudou (padrão: "OS reagendada", como sempre foi na Linha do tempo) */
   acaoSoTroca?: string;
+  /** `false`: quem chama junta num aviso só as visitas de que o técnico saiu (a troca em lote) */
+  avisarSaida?: boolean;
 }
 
 export interface VisitaMovida {
@@ -48,9 +49,9 @@ export interface VisitaMovida {
 
 export type ResultadoMover =
   | { ok: true; visita: VisitaMovida }
-  | { ok: false; status: number; erro: string; conflitos?: string[]; mudou?: true; resposta?: NextResponse };
+  | { ok: false; status: number; erro: string; conflitos?: string[]; codigo?: string; resposta?: NextResponse };
 
-const falha = (status: number, erro: string, extra: { conflitos?: string[]; mudou?: true; resposta?: NextResponse } = {}): ResultadoMover => ({ ok: false, status, erro, ...extra });
+const falha = (status: number, erro: string, extra: { conflitos?: string[]; codigo?: string; resposta?: NextResponse } = {}): ResultadoMover => ({ ok: false, status, erro, ...extra });
 
 export async function moverAtividade(ctx: { empresaId: string; usuarioId: string }, p: PedidoMover): Promise<ResultadoMover> {
   const { empresaId, usuarioId } = ctx;
@@ -88,10 +89,11 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
   // Quem executa depois de mover: troca só quem saiu
   const atuais = [ativ.tecnicoId, ...ativ.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x);
   const de = p.troca?.de ?? null;
-  // VO-44: a tela de quem arrastou estava velha (outra pessoa mudou o dia ou o técnico da visita). Antes, o técnico novo
-  // entrava junto com o que já estava lá e a resposta era "ok"
-  if (p.telaDaLinha && telaVelha({ diaAtual: ativ.dataAgendada ? chaveDiaBR(ativ.dataAgendada) : null, executores: atuais }, { dia, de })) return falha(409, MSG_LINHA_MUDOU, { mudou: true });
   const para = p.troca?.para ?? null;
+  // VO-44: a tela de quem arrastou estava velha. Antes, o técnico novo entrava junto com o que já estava lá
+  if (p.conferirTela && telaVelha({ diaAtual: ativ.dataAgendada ? chaveDiaBR(ativ.dataAgendada) : null, executores: atuais }, { dia, de })) {
+    return falha(409, MSG_LINHA_MUDOU, { codigo: "MUDOU" });
+  }
   const trocaTecnico = !!p.troca && de !== para;
   if (trocaTecnico && p.exigirDe && (!de || !atuais.includes(de))) return falha(422, MSG_NAO_E_DO_TECNICO);
   const nova = trocaTecnico && para ? trocaDeTecnico({ tecnicoIds: atuais, responsavelId: ativ.tecnicoId }, de, para) : { tecnicoIds: atuais, responsavelId: ativ.tecnicoId };
@@ -112,8 +114,8 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
   const [a, m, d] = dia.split("-").map(Number);
   const quando = instanteBR(a, m - 1, d, hh, mm);
   const executores = tecnicos ? [tecnicos.responsavel, ...tecnicos.outros].filter((x): x is string => !!x) : nova.tecnicoIds;
-  // VO-45: conferir e gravar numa transação só, com a visita e o dia de cada executor travados. Antes, dois gestores
-  // pondo visitas no mesmo horário do mesmo técnico ao mesmo tempo passavam os dois pela conferência, sem aviso.
+  // VO-45: conferir e gravar numa transação só, com a visita e o dia de cada executor travados. Dois gestores pondo
+  // visitas no mesmo horário do mesmo técnico ao mesmo tempo não passam os dois pela conferência
   const res = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM atividades_os WHERE id = ${ativ.id} FOR UPDATE`;
     for (const t of [...executores].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`agenda-dia:${t}:${dia}`}))`;
@@ -128,15 +130,12 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
     );
     if (conflitos.length && !p.confirmarConflito) return { conflitos };
     await tx.atividadeOs.update({ where: { id: ativ.id }, data: { dataAgendada: quando, semHorario: false } });
-    const novos = tecnicos ? await gravarTecnicos(tx, ativ.id, tecnicos) : [];
+    const novos = tecnicos ? await gravarTecnicos(tx, ativ.id, tecnicos, { avisarSaida: p.avisarSaida }) : [];
     return { conflitos, novos, gravou: true as const };
   });
-  if ("mudou" in res) return falha(409, p.telaDaLinha ? MSG_LINHA_MUDOU : MSG_ATIVIDADE_MUDOU, { mudou: true });
+  if ("mudou" in res) return falha(409, p.conferirTela ? MSG_LINHA_MUDOU : MSG_VISITA_MUDOU, { codigo: "MUDOU" });
   const { conflitos } = res;
-  if (!("gravou" in res)) {
-    return falha(409, `Conflito de horário: ${conflitos.map(textoDoConflito).join(", ")}.`, { conflitos: conflitos.map(textoDoConflito) });
-  }
-  const { novos } = res;
+  if (!("gravou" in res)) return falha(409, `Conflito de horário: ${conflitos.map(textoDoConflito).join(", ")}.`, { conflitos: conflitos.map(textoDoConflito) });
   const nomes = trocaTecnico ? await prisma.tecnico.findMany({ where: { id: { in: [de, para].filter((x): x is string => !!x) }, empresaId }, select: { id: true, nome: true } }) : [];
   const nome = (id: string | null) => nomes.find((t) => t.id === id)?.nome ?? "sem técnico";
   const detalhes = `Movida para ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${a} às ${hora} ${p.origem}`
@@ -144,6 +143,6 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
     + (conflitos.length ? `, com conflito confirmado: ${conflitos.map(textoDoConflito).join(", ")}` : "");
   const mudouHorario = ativ.semHorario || ativ.dataAgendada?.getTime() !== quando.getTime();
   const acao = trocaTecnico && !mudouHorario ? p.acaoSoTroca : undefined;
-  await aposReagendarVisita({ empresaId, usuarioId, osId: os.id, atividadeId: ativ.id, dataAnterior: ativ.dataAgendada, previsaoAtual: os.previsaoConclusao, detalhes, novos, ...(acao && { acao }) });
+  await aposReagendarVisita({ empresaId, usuarioId, osId: os.id, atividadeId: ativ.id, dataAnterior: ativ.dataAgendada, previsaoAtual: os.previsaoConclusao, detalhes, novos: res.novos, ...(acao && { acao }) });
   return { ok: true, visita: { osId: os.id, osNumero: os.numero, atividadeId: ativ.id, dataAnterior: ativ.dataAgendada, quando, trocouTecnico: trocaTecnico } };
 }

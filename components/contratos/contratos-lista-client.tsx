@@ -3,6 +3,7 @@
 import { FiltroCliente } from "@/components/clientes/filtro-cliente";
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { LugarBarraCartoes } from "@/components/listagem/barra-cartoes";
 import { AcaoVazio } from "@/components/listagem/acao-vazio";
 import { CampoBusca, ListaVazia, Paginacao, SelectFiltro, sugerirPorUrl } from "@/components/listagem/listagem-ui";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
@@ -17,12 +18,14 @@ import { PERIODICIDADES_COBRANCA, passoCobranca, textoFrequencia } from "@/lib/f
 import { cn, formatarData, formatarMoeda, LABELS_PERIODICIDADE } from "@/lib/utils";
 import type { OpcaoBusca } from "@/components/ui/busca-select";
 import { AvatarCliente } from "@/components/ui/avatar-cliente";
-import { BarChart3, FileCheck, Pencil, RefreshCw, TrendingUp } from "lucide-react";
+import { BarChart3, FileCheck, Pencil, Printer, RefreshCw, TrendingUp } from "lucide-react";
 import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { acoesDaLinhaContrato, type IdAcaoContrato } from "@/lib/contratos/acoes-linha";
+import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
+import { AtualizarSelecionados } from "@/components/contratos/atualizar-contratos";
 import { InputData } from "@/components/ui/input-data";
 import { FiltroCanceladosUrl, FiltroTextoUrl, type FiltroDef } from "@/components/listagem/barra-filtros";
-import { BotaoNovo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
+import { BotaoNovo, BotoesTopo, CabecalhoLista, MaisAcoes, type AcaoLista } from "@/components/listagem/cabecalho-lista";
 import { BotaoFiltros, FiltrosAplicados } from "@/components/listagem/filtros-lista";
 import { FaixaResumo, type ItemFaixa } from "@/components/listagem/faixa-resumo";
 import { chaveDiaCivil } from "@/lib/fuso";
@@ -147,6 +150,9 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
     ...(pode("contratos", "editar") ? [{ id: "reajustes", rotulo: "Reajustes a aplicar", icone: TrendingUp, href: "/contratos/reajustes", dados: { "data-ir-reajustes": "" } } satisfies AcaoLista] : []),
   ];
 
+  const imprimir: AcaoLista = { id: "imprimir", rotulo: "Imprimir", icone: Printer, onClick: () => window.setTimeout(() => window.print(), 0) };
+  const escolhidos = contratos.map((ct) => ({ id: ct.id, numero: ct.numero, cliente: ct.cliente }));
+
   return (
     <div className="space-y-3">
       <CabecalhoLista
@@ -157,8 +163,8 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
             sugerir={sugerir} onEscolher={(s) => s.href && router.push(s.href)} carregando={pendente}
           />
         }
-        filtros={<BotaoFiltros tela="contratos" filtros={filtros} navegar={setParams} />}
-        maisAcoes={<MaisAcoes acoes={maisAcoes} />}
+        filtros={<><BotaoFiltros tela="contratos" filtros={filtros} navegar={setParams} rotulo="Mais filtros" /><BotoesTopo botoes={[imprimir]} /></>}
+        maisAcoes={<MaisAcoes acoes={maisAcoes} soCelular={[imprimir]} />}
         novo={podeCriar ? <BotaoNovo rotulo="Novo contrato" href="/contratos/novo" dados={{ "data-novo-contrato": "" }} /> : null}
       />
       <FiltrosAplicados filtros={filtros} navegar={setParams} />
@@ -176,6 +182,7 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
           </div>
         ) : (<>
         {/* Celular: os contadores e um cartão por contrato */}
+        <LugarBarraCartoes tela="contratos" className="md:hidden" />
         <ul className="md:hidden divide-y divide-surface-border" data-cartoes>
           {contratos.map((ct) => (
             <li key={ct.id} data-cartao={ct.id} className={cn("flex items-start gap-3 px-4 py-3", ct.vencido && "bg-atrasado-claro/60", (ct.status === "ENCERRADO" || ct.status === "CANCELADO") && "opacity-60")}>
@@ -197,10 +204,11 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
         <TabelaPro
           tela="contratos" atributos={{ "data-tabela-contratos": true }}
           ordenacao={{ ativa: sortAtual, dir: dirAtual, onOrdenar: ordenarPor }}
-          barra={
+          barra={massa ? <BarraAcoesMassa lugar="tabela" antes={<AtualizarSelecionados contratos={escolhidos} />} /> : undefined}
+          barraDireita={
             <span className="flex items-center gap-3 min-w-0">
               {/* O que a lista mostra agora (com os filtros), em R$ por mês e por ano */}
-              <span className="flex items-center gap-3 shrink-0" data-somas-filtradas>
+              <span className="flex items-center gap-3 shrink-0 text-[13px]" data-somas-filtradas>
                 <span>{total === 1 ? "1 filtrado" : `${total} filtrados`}</span>
                 <span className="tabular-nums" title="O que a lista mostra, equivalente por mês">{formatarMoeda(somaMensalFiltrada)}<span className="text-ink-muted">/mês</span></span>
                 <span className="tabular-nums" title="O que a lista mostra, equivalente por ano">{formatarMoeda(somaAnualFiltrada)}<span className="text-ink-muted">/ano</span></span>
@@ -209,17 +217,17 @@ export function ContratosListaClient({ contratos, total, pagina, porPagina, soma
           }
           colunas={[
             ...(massa ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxPagina />, classe: "pl-3" }] : []),
+            { id: "inicio", titulo: "Data de início", ordenar: "dataInicio", largura: 124 },
             { id: "numero", titulo: "Número", ordenar: "numero", obrigatoria: true, largura: 120 },
             { id: "cliente", titulo: "Cliente", ordenar: "cliente", minimo: 200, classe: "truncate" },
-            // 1366: as colunas do dia a dia à vista; Frequência, Valor/ano, Início e Próxima OS ligam no menu Colunas
+            // 1366: as colunas do dia a dia à vista; Frequência, Valor/ano e Próxima OS ligam no menu Colunas
             { id: "frequencia", titulo: "Frequência", largura: 128, oculta: true },
-            { id: "valor", titulo: "Valor da cobrança", ordenar: "valorMensal", largura: 156, alinhar: "direita" },
+            { id: "valor", titulo: "Valor da cobrança", ordenar: "valorMensal", largura: 172, alinhar: "direita" },
             { id: "ano", titulo: "Valor/ano", largura: 124, alinhar: "direita", oculta: true },
-            ...(veCobrancas ? [{ id: "proximoVencimento", titulo: "Próximo vencimento", dica: "A cobrança em aberto mais antiga do contrato (a previsão ou a conta já liberada).", largura: 136 }] : []),
-            { id: "inicio", titulo: "Início", ordenar: "dataInicio", largura: 104, oculta: true },
-            { id: "fim", titulo: "Término", ordenar: "dataFim", largura: 150 },
-            { id: "progresso", titulo: "Progresso", dica: "Quanto da vigência já passou, do início ao término.", largura: 120 },
-            { id: "status", titulo: "Situação", ordenar: "status", largura: 140 },
+            ...(veCobrancas ? [{ id: "proximoVencimento", titulo: "Próximo vencimento", dica: "A cobrança em aberto mais antiga do contrato (a previsão ou a conta já liberada).", largura: 172 }] : []),
+            { id: "fim", titulo: "Data de término", ordenar: "dataFim", largura: 150 },
+            { id: "progresso", titulo: "Progresso", dica: "Quanto da vigência já passou, do início ao término.", largura: 120, oculta: true },
+            { id: "status", titulo: "Situação", ordenar: "status", largura: 176 },
             { id: "proximaOs", titulo: "Próxima OS", largura: 160, classe: "truncate", oculta: true },
             ...(podeEditar ? [{ id: "acoes", titulo: "Ações", fixa: true, grudada: true, largura: 56, semTitulo: true, alinhar: "direita" as const, classe: "py-0.5" }] : []),
           ]}

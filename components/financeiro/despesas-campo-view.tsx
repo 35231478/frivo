@@ -195,7 +195,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
           <MenuAcoes rotulo="Mais ações" dadosGatilho={{ "data-menu-despesas": "" }}>
             {() => (
               <>
-                {filtro !== "EXCLUIDAS" && <ItemMenu id="exportar" icone={FileSpreadsheet} href={`/api/despesas-campo/exportar?${consulta}`}>Exportar planilha</ItemMenu>}
+                {filtro !== "EXCLUIDAS" && <ItemMenu id="exportar" icone={FileSpreadsheet} href={`/api/despesas-campo/exportar?${consulta}`} download>Exportar planilha</ItemMenu>}
                 {podeDecidir && <ItemMenu id="politica" icone={ScrollText} href="/configuracoes?aba=financeiras&secao=despesas-reembolso">Política e reembolso</ItemMenu>}
                 {podeDecidir && <ItemMenu id="categorias" icone={Tags} onClick={() => setMapaAberto(true)}>Categorias</ItemMenu>}
               </>
@@ -273,7 +273,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false,
               <li key={d.id} className={cn("rounded-card bg-white border p-4 flex flex-col sm:flex-row sm:items-start gap-3", comSinal(d) && d.status === "PENDENTE" ? "border-atencao/50" : "border-surface-border")}
                 data-despesa-campo={d.id} data-status={d.status} data-com-sinal={comSinal(d) ? "sim" : "nao"}>
                 {podeDecidir && d.status === "PENDENTE" && (
-                  <label className="-m-2.5 flex min-h-[44px] min-w-[44px] shrink-0 items-start justify-center pt-2.5" data-alvo-marcar>
+                  <label className="-m-2.5 flex min-h-[44px] min-w-[44px] shrink-0 self-start items-start justify-center pt-2.5" data-alvo-marcar>
                     <input type="checkbox" className="w-5 h-5" disabled={!elegivel} checked={marcadas.has(d.id)} onChange={(e) => marcar(d.id, e.target.checked)}
                       aria-label={elegivel ? `Marcar a despesa de ${d.colaborador}` : "Com alerta: decida esta sozinha"} title={elegivel ? undefined : "Com alerta: decida esta sozinha"} data-marcar={d.id} />
                   </label>
@@ -534,7 +534,9 @@ function ModalAprovar({ d, cats, podeAntecipar, onFechar, onFeito }: { d: Despes
         {doBolso ? (
           <>
             <div className="rounded-lg border border-surface-border px-3 py-2 text-sm space-y-1" data-previa-reembolso>
-              {previa ? (
+              {previa && antecipar ? (
+                <p className="text-ink">Reembolso antecipado{dia ? <> para <strong>{dataBR(dia)}</strong></> : null}.</p>
+              ) : previa ? (
                 <>
                   <p className="text-ink">{ROTULO_QUANDO[previa.quando]}: reembolso em <strong>{dataBR(previa.dia)}</strong>
                     {previa.agrupa && (previa.grupo

@@ -24,6 +24,7 @@ import { CADASTROS } from "@/lib/cadastros/registro";
 import { alvoDoCadastro, camposRapidos, permissaoCriarCadastro, permissaoEditarCadastro, valoresDoItem } from "@/components/cadastros/seletor-cadastro";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { avisoMarcarTipo, lembreteMarcarTipo, telefonesDoCadastro, type OpcaoEscolha, type PapelEscolha } from "@/lib/clientes/escolha";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 
 /** Busca sem acento e sem caixa: "clinica" acha "Clínica", "hotel ipe" acha "Hotel Ipê" (anotação do Edione, 16/12) */
 export const semAcento = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -48,7 +49,7 @@ function textosDe(c: OpcaoBuscavel) {
   let t = TEXTOS.get(c);
   if (!t) {
     const nome = semAcento(c.nome), fantasia = semAcento(c.nomeFantasia ?? "");
-    t = { nome, fantasia, rotulo: c.nomeFantasia == null ? nome : fantasia, doc: (c.cpfCnpj ?? "").replace(/\D/g, ""), fones: (c.telefones ?? []).map((f) => f.replace(/\D/g, "")) };
+    t = { nome, fantasia, rotulo: semAcento(nomeExibido(c)), doc: (c.cpfCnpj ?? "").replace(/\D/g, ""), fones: (c.telefones ?? []).map((f) => f.replace(/\D/g, "")) };
     TEXTOS.set(c, t);
   }
   return t;
