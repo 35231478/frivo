@@ -134,6 +134,46 @@ Ensaiado na base local, com o relógio adiantado, na mesma empresa fictícia. NF
 - **Juros recebidos** de boletos pagos com atraso (R$ 93,61 em 3 boletos): estão no caixa, não na DRE (decisão D-03).
 - **NFS-e em homologação** não vão no pacote do contador; em produção vão.
 
+## A manhã de 02/02: o boleto do Inter
+
+Ensaiado em 23/12/2026 com um Inter falso no lugar do sandbox: mTLS, token, emissão que demora a trazer o Pix, PDF e aviso de pagamento. Base local, 37 contratos fictícios todos no dia 1 (o pior caso: a manhã inteira de uma vez). Nenhuma chamada saiu da máquina, e o código de emissão não mudou.
+
+| Situação provocada | O que o Frivo fez |
+|---|---|
+| Banco normal | 37 boletos com linha digitável e Pix, 37 e-mails com o PDF, em 50 s. Rotina respondeu em 14 s; os boletos saem no aviso de cada nota. |
+| Sem o aviso do PlugNotas | Igual, no mesmo dia. |
+| Pix chega depois de 12 s | Boletos e e-mails saem **sem o Pix**. A conferência das 09:13 completa o Pix na conta, mas o e-mail já foi. |
+| Banco recusa (CEP), erro 500, limite de chamadas (429) | A cobrança fica "Pendente no boleto" e **só tenta de novo na manhã seguinte**, às 08:23. |
+| Banco cria o boleto e não responde em 20 s | O Frivo registra "O banco não respondeu" e, no dia seguinte, **emite outro**: o cliente fica com dois boletos. Pago o que o Frivo não conhece, a conta continua em aberto. |
+| PDF recusado (429) | "Boleto emitido, mas o e-mail não saiu". |
+| Pago com aviso, por Pix, com multa | Baixa na hora, com a data do pagamento; a multa vai para juros e multa, na conta do Inter. |
+| Pago sem aviso | Baixa na conferência do dia seguinte, com a data certa. |
+
+**O que fazer na manhã de 02/02**
+
+| Hora | O quê |
+|---|---|
+| 08:30 | Painel de contratos: cobrança "Pendente no boleto" com **"O banco não respondeu"**: procurar no Internet Banking do Inter um boleto com os dígitos do número da conta (CT-105/202702 vai ao banco como 105202702). Se existir, cancelar lá e só então "Tentar de novo". |
+| 08:30 | Os outros "Pendente no boleto": "Tentar de novo" na hora. Sem isso, só saem amanhã. |
+| 08:30 | "Boleto emitido, mas o e-mail não saiu": mandar pela conta a receber. |
+| 09:15 | Depois da conferência: abrir 3 contas e ver o Pix preenchido. |
+
+**O que só o boleto real prova**
+
+1. O certificado e as credenciais de produção do Inter: a conexão com certificado, o token e a conta corrente.
+2. Quanto o Inter demora para devolver a linha digitável e o Pix. Se passar de 9,5 s, o e-mail sai sem Pix.
+3. O limite real de chamadas por minuto. A manhã de 37 boletos faz cerca de 220 chamadas.
+4. Se o Inter recusa um segundo boleto com o mesmo número da conta. Se recusar, o boleto em dobro não acontece.
+5. Os nomes dos campos da consulta: situação, data e valor recebido, com multa ou desconto.
+6. O aviso de pagamento: o formato, se chega para boleto e para Pix, e quanto demora.
+7. O PDF que o cliente recebe e a leitura do código de barras e do QR no banco do cliente.
+8. O dinheiro: em quantos dias cai, a tarifa por boleto (o Frivo registra zero) e o extrato batendo com a baixa.
+9. Cancelar e mudar o vencimento no banco.
+
+O teste que cobre de 1 a 9: antes de 01/02, emitir pelo Frivo dois boletos reais de R$ 2,50 para a própria Termofrio, pagar um por Pix e cancelar o outro.
+
+Não é do boleto, mas só se vê na Vercel: se vários avisos ao mesmo tempo dividem a mesma função (Fluid compute) e quantas conexões ao banco de dados ela abre. No ensaio, com poucas conexões, os boletos que não acharam conexão ficaram para o dia seguinte.
+
 ## Se der errado: como voltar atrás em cada passo
 
 A rotina de contratos roda às **08:23**. Os contratos ativados no dia 01/02 só são cobrados na manhã de **02/02**. Até lá, tudo volta pela tela sem que nada chegue ao cliente.
@@ -157,7 +197,7 @@ A rotina de contratos roda às **08:23**. Os contratos ativados no dia 01/02 só
 
 O que os ensaios não cobriram, ou cobriram só em parte:
 
-- **Boleto do Inter.** O ensaio usou um banco simulado. A primeira emissão de boleto real dos contratos é em 02/02, às 08:23.
+- **Boleto do Inter.** Ensaiado só com um Inter falso (seção "A manhã de 02/02"). O que só o boleto real prova está no fim dela; a primeira emissão real é em 02/02, às 08:23.
 - **NFS-e em Produção.** Certificado, município e alíquotas só foram ensaiados em homologação, e nota autorizada não se cancela pelo Frivo.
 - **E-mail ao cliente.** Sai sozinho, com o boleto, na mesma rotina. Um e-mail errado no cadastro deixa o cliente sem o boleto.
 - **Planilhas reais.** O ensaio usou planilhas fictícias no formato do Conta Azul e do Field. Uma coluna diferente na exportação da Termofrio aparece na prévia de mesa da semana de 25/01, e é para isso que ela existe.
