@@ -92,7 +92,7 @@ export async function POST(_: NextRequest, { params }: Params) {
   }
 
   const medicao = await criarMedicaoDeRelatorio(relatorioId);
-  if (!medicao) return NextResponse.json({ erro: "Falha ao gerar medição" }, { status: 500 });
+  if (!medicao) return NextResponse.json({ erro: "Não foi possível gerar a medição. Tente de novo." }, { status: 500 });
 
   return NextResponse.json({ ok: true, medicaoToken: medicao.tokenPublico, jaExistia: false }, { status: 201 });
 }

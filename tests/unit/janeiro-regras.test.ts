@@ -77,7 +77,7 @@ describe("checklist do veículo: item de opção sem opções não prende o téc
     expect(t).toContain("min-h-[44px] min-w-[44px]");
     const e = ler("components/config/checklist-templates-client.tsx");
     expect(e).toContain('<Dica texto={DICA_OPCOES} rotulo="Itens" />'); // no ⓘ dos itens (padrão da leva 3: não repete embaixo de cada item)
-    expect(e).toContain('export const DICA_OPCOES = "Nas opções, a primeira é o estado saudável; as demais geram alerta. Ex.: “Cheio, Médio, Baixo” (e não “Baixo, Médio, Cheio”). Sem opções, vale “OK, NOK”. A ordem daqui é a ordem do preenchimento.";');
+    expect(e).toContain('export const DICA_OPCOES = "A primeira opção é o estado saudável e as demais geram alerta (ex.: “Cheio, Médio, Baixo”). Sem opções, vale “OK, NOK”.";');
   });
 });
 

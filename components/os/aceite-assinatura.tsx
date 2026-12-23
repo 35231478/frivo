@@ -22,7 +22,7 @@ export const TEXTO_REGISTRO_ACEITE = "Ficam registrados o nome, a assinatura, a 
  * `telaCheia` (D6, app do técnico): "Assinar em tela cheia" — o quadro do tamanho da tela, em paisagem; a assinatura
  * volta para o quadro daqui em escala (sem distorcer) e sai na mesma imagem de sempre.
  */
-export function AssinaturaDoCliente({ resumo, aoConfirmar, aoCancelar, pedirAvaliacao = false, telaCheia = false, nomeInicial = "" }: {
+export function AssinaturaDoCliente({ resumo, aoConfirmar, aoCancelar, pedirAvaliacao = false, telaCheia = false, nomeInicial = "", sugestaoNome = null }: {
   /** De qual serviço se trata, para quem assina ler antes ("OS-123 · Hospital Santa Clara") */
   resumo: string;
   aoConfirmar: (dados: AceiteLocal) => Promise<string | null>;
@@ -31,6 +31,8 @@ export function AssinaturaDoCliente({ resumo, aoConfirmar, aoCancelar, pedirAval
   telaCheia?: boolean;
   /** Item 4 do app (2ª rodada): o nome já confirmado em "Acompanhado por" (um campo só; quem assina pode corrigir) */
   nomeInicial?: string;
+  /** Sem nome confirmado: a sugestão para usar num toque (nunca preenche sozinha) */
+  sugestaoNome?: { nome: string; origem: string | null } | null;
 }) {
   const quadro = useRef<SignatureCanvas | null>(null);
   // Girar o celular, abrir o teclado ou a janela mudar de tamanho não apaga nem distorce o traço
@@ -91,6 +93,16 @@ export function AssinaturaDoCliente({ resumo, aoConfirmar, aoCancelar, pedirAval
           placeholder="Nome completo" autoComplete="off"
           className="mt-1 w-full bg-white border border-surface-border rounded-lg px-3 py-3 text-base text-ink placeholder:text-ink-subtle focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10" />
       </label>
+      {sugestaoNome && !nome.trim() && (
+        <button type="button" onClick={() => { setNome(sugestaoNome.nome); setErro(""); }} disabled={enviando} data-usar-sugestao-nome aria-label={`Usar ${sugestaoNome.nome}`}
+          className="-mt-2 w-full min-h-[44px] flex items-center justify-between gap-3 text-left rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 text-sm">
+          <span className="min-w-0">
+            <span className="block font-semibold text-ink truncate">{sugestaoNome.nome}</span>
+            {sugestaoNome.origem && <span className="block text-xs text-ink-muted">{sugestaoNome.origem}</span>}
+          </span>
+          <span className="shrink-0 font-semibold text-primary-700">Usar</span>
+        </button>
+      )}
       <div>
         {/* flex-wrap: em 390 px, com o (i), os botões descem inteiros para a linha de baixo em vez de quebrar o texto */}
         <div className="flex flex-wrap items-center justify-between gap-x-3 mb-1">

@@ -48,7 +48,7 @@ export function PmocConfigModal({ aberto, onFechar }: { aberto: boolean; onFecha
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível carregar."); return; }
       setDias(String(d.diasAviso)); setDiasLaudo(String(d.diasAvisoLaudo ?? 30)); setTextoDoSistema(d.textoDoSistema ?? ""); setTexto(d.textoPadrao ?? d.textoDoSistema ?? "");
-    } catch { setErro("Erro de conexão."); } finally { setCarregando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setCarregando(false); }
   }
   async function salvar() {
     setErro(""); setSalvando(true);
@@ -58,11 +58,11 @@ export function PmocConfigModal({ aberto, onFechar }: { aberto: boolean; onFecha
         body: JSON.stringify({ diasAviso: dias === "" ? NaN : Number(dias), diasAvisoLaudo: diasLaudo === "" ? NaN : Number(diasLaudo), textoPadrao: texto }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar."); return; }
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       toast("Configurações do PMOC salvas.");
       onFechar();
       router.refresh();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (

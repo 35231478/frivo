@@ -19,7 +19,7 @@ export function FornecedoresTela() {
     <CadastroPadrao
       entidade="fornecedores"
       acoesLinha={(item, recarregar) => <ExcluirSemUso entidade="fornecedores" item={item} recarregar={recarregar} />}
-      ajuda="Fornecedores das contas a pagar. Inativar um fornecedor o retira das contas novas; as existentes permanecem vinculadas. O CNPJ/CPF é único na empresa."
+      ajuda="Inativar retira o fornecedor das contas novas; as existentes continuam vinculadas. O CNPJ/CPF é único na empresa."
       celula={(col, f) => {
         if (col === "documento") return f.documento ? <span className="tabular-nums">{formatarCpfCnpj(f.documento)}</span> : "—";
         // Frente F, item 5: ligado a um cliente (cadastro único), o nome leva à ficha dele com o perfil Fornecedor

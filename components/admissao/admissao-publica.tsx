@@ -263,7 +263,7 @@ export function AdmissaoPublicaCliente({ token, inicial }: { token: string; inic
                 <div className="max-h-72 overflow-y-auto rounded-lg border border-surface-border bg-surface-alt/40 p-3" data-contrato-texto>
                   <pre className="text-xs text-ink whitespace-pre-wrap break-words font-sans">{dados.contrato}</pre>
                 </div>
-                <FormField label="Escreva o seu nome completo" required hint="É a sua assinatura. Ela fica registrada com data, hora, IP e navegador.">
+                <FormField label="Escreva o seu nome completo" required hint="O nome vale como assinatura e fica registrado com data, hora, IP e navegador.">
                   <Input value={nomeAssinatura} onChange={(e) => setNomeAssinatura(e.target.value)} caixa="nome" data-assinatura-nome autoComplete="name" />
                 </FormField>
 

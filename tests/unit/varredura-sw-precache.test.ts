@@ -41,6 +41,14 @@ describe("o precache do service worker (VO-35)", () => {
     }
   });
 
+  it("celular ruim: os pedaços vazios das rotas /api e as imagens de vendas e do login ficam fora", () => {
+    expect(fora("static/chunks/app/api/tecnico/sync/route-877ed73b2d38f75b.js")).toBe(true);
+    expect(fora("static/chunks/app/api/admin/empresas/%5Bid%5D/route-877ed73b2d38f75b.js")).toBe(true);
+    expect(config).toMatch(/publicExcludes: PUBLICO_FORA_DO_PRECACHE/);
+    const publico = config.match(/const PUBLICO_FORA_DO_PRECACHE = (\[.*\]);/);
+    expect(new Function(`return ${publico![1]}`)()).toEqual(["!noprecache/**/*", "!marketing/**/*", "!login/**/*.webp"]);
+  });
+
   it("no build local, quando existe, nenhuma URL do precache é de @camada", () => {
     const sw = path.join(RAIZ, "public/sw.js");
     if (!fs.existsSync(sw)) return;
@@ -49,5 +57,9 @@ describe("o precache do service worker (VO-35)", () => {
     const urls = [...src.matchAll(/url:"([^"]+)"/g)].map((m) => m[1]);
     expect(urls.length).toBeGreaterThan(0);
     expect(urls.filter((u) => u.includes("@camada"))).toEqual([]);
+    // celular ruim: só quando o build já é desta versão (o sw.js de um build antigo ainda pode estar na pasta)
+    if (config.includes("PUBLICO_FORA_DO_PRECACHE") && !urls.some((u) => u.includes("/app/api/"))) {
+      expect(urls.filter((u) => u.startsWith("/marketing/") || /^\/login\/.*\.webp$/.test(u))).toEqual([]);
+    }
   });
 });

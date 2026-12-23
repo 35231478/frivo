@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ExternalLink, MapPinOff } from "lucide-react";
+import { ExternalLink, MapPinOff, Printer } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { Dica } from "@/components/ui/dica";
 import { InputData } from "@/components/ui/input-data";
 import { BuscaSelect, type OpcaoBusca } from "@/components/ui/busca-select";
 import { chaveHojeBR, horaBR } from "@/lib/fuso";
 import type { RotaColaborador } from "@/lib/atividades/otimizador";
+import { htmlDaRotaImpressa } from "@/lib/atividades/rota-impressa";
 
 const COMO_FUNCIONA = "As visitas do dia ainda por fazer (agendadas ou em andamento). A primeira do dia fica onde está, porque é onde o colaborador começa; as outras vão na ordem que anda menos, em linha reta. A rota no Google Maps segue as ruas. Reagendar é na Agenda ou na OS.";
 
@@ -43,6 +44,17 @@ export function OtimizadorRotas({ colaboradores, aberto, onFechar }: { colaborad
 
   useEffect(() => { if (aberto) void carregar(); }, [aberto, carregar]);
 
+  // Lote 7 (auditoria Field): a folha da rota do dia, na ordem sugerida, num clique
+  const imprimir = () => {
+    if (!rotas?.length) return;
+    const janela = window.open("", "_blank");
+    if (!janela) { setErro("O navegador bloqueou a janela da impressão. Libere as janelas deste site e tente de novo."); return; }
+    janela.document.write(htmlDaRotaImpressa(rotas, dia));
+    janela.document.close();
+    janela.focus();
+    janela.print();
+  };
+
   return (
     <>
       <Drawer aberto={aberto} onFechar={onFechar} titulo="Otimizador de rotas" largura="w-full sm:max-w-xl">
@@ -53,7 +65,13 @@ export function OtimizadorRotas({ colaboradores, aberto, onFechar }: { colaborad
               <BuscaSelect value={tecnicoId} onChange={(v) => setTecnicoId(v || "")} options={colaboradores} placeholder="Todos" rotulo="Colaborador" />
             </div>
           </div>
-          <p className="text-xs text-ink-muted flex items-center gap-1.5">Só sugere: os horários não mudam por aqui. <Dica texto={COMO_FUNCIONA} rotulo="Otimizador de rotas" /></p>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <p className="text-xs text-ink-muted flex items-center gap-1.5">Só sugere: os horários não mudam por aqui. <Dica texto={COMO_FUNCIONA} rotulo="Otimizador de rotas" /></p>
+            <button type="button" onClick={imprimir} disabled={carregando || !rotas?.length} data-imprimir-rotas
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-acento hover:underline disabled:opacity-50 disabled:no-underline">
+              <Printer className="w-4 h-4" aria-hidden /> Imprimir
+            </button>
+          </div>
 
           {carregando && <p className="text-sm text-ink-muted" aria-live="polite">Montando as rotas…</p>}
           {erro && <p className="text-sm text-atrasado-texto" role="alert">{erro}</p>}

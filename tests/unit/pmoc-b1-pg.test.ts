@@ -22,6 +22,13 @@ const AGORA = new Date("2026-11-12T15:00:00.000Z");
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+/** Quem o cronograma manda avisar (o envio em si está em avisos-uma-vez-pg) */
+const avisos = vi.hoisted(() => ({ lista: [] as string[] }));
+vi.mock("@/lib/push/eventos", async (orig) => ({
+  ...(await orig<typeof import("@/lib/push/eventos")>()),
+  notificarOsCancelada: vi.fn(async (_e: string, os: string) => { avisos.lista.push(`cancelada ${os}`); }),
+  notificarReagendamento: vi.fn(async (_e: string, a: string) => { avisos.lista.push(`reagendada ${a}`); }),
+}));
 const como = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1") => {
   sessao.atual = { user: { id: empresaId === "e1" ? "uA" : "uB", name: "Gabriela", email: "g@x.exemplo", empresaId, role: "OPERADOR", permissoes, tecnicoId: null } };
 };
@@ -248,8 +255,10 @@ describe.skipIf(!URL_PG)("PMOC B-1 (PostgreSQL real)", () => {
     expect(await chamar("futuras", "POST", { id, corpo: { motivo: "Cliente encerrou o contrato" } })).toMatchObject({ status: 403 });
     como();
     expect(await chamar("futuras", "POST", { id, corpo: { motivo: "ok" } })).toMatchObject({ status: 400, json: { campos: { motivo: "Informe o motivo do cancelamento (mín. 3 caracteres)." } } });
+    avisos.lista = [];
     const r = await chamar("futuras", "POST", { id, corpo: { motivo: "Cliente encerrou o contrato" } });
     expect(r.json.canceladas).toHaveLength(2);
+    await vi.waitFor(() => expect(avisos.lista.filter((a) => a.startsWith("cancelada "))).toHaveLength(2)); // os colaboradores escalados são avisados
     expect((await executores(id)).map((a) => a.status)).toEqual(["EM_ANDAMENTO", "AGENDADA", "AGENDADA", "AGENDADA"]);
     const status = await prisma.ordemServico.findMany({ where: { pmocExecucoes: { some: { pmocId: id } } }, orderBy: { previsaoConclusao: "asc" }, select: { status: true } });
     expect(status.map((s: any) => s.status)).toEqual(["AGENDADA", "AGENDADA", "CANCELADA", "CANCELADA"]);

@@ -121,7 +121,7 @@ export function ReajustePrecoDoLote({ recarregar }: { recarregar: () => void }) 
       if (!r.ok) { setErro(d?.erro ?? "Não foi possível atualizar os preços."); return; }
       setFeito({ id: d.reajusteId, n: d.mudam.length });
       recarregar();
-    } catch { setErro("Erro de conexão: nada foi alterado."); } finally { setOcupado(false); }
+    } catch { setErro("Sem conexão: nada foi alterado. Tente de novo."); } finally { setOcupado(false); }
   }
 
   async function desfazer() {

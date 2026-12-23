@@ -5,7 +5,7 @@ import { LABELS_PRIORIDADE } from "@/lib/utils";
 import { PRIORIDADES, type PrioridadeOs } from "@/lib/atendimento/prazo";
 import { abrirPorPrioridade, voltarAoPrazoUnico, type HorasDigitadas, type PrazosDoFormulario } from "@/lib/atendimento/formulario";
 
-export const DICA_PRAZO_ATENDIMENTO = "O que este contrato promete ao cliente quando ele abre um chamado: em quantas horas o técnico comparece e em quantas o chamado é resolvido. Conta da hora em que o cliente abriu o chamado. Deixe em branco o que o contrato não promete. É diferente do prazo de execução da OS, que é o compromisso interno com a equipe.";
+export const DICA_PRAZO_ATENDIMENTO = "Em quantas horas, desde a abertura do chamado, o técnico comparece e o chamado é resolvido. Deixe em branco o que o contrato não promete.";
 
 /**
  * PRAZO DE ATENDIMENTO do contrato. Começa simples — um prazo para todo chamado — e abre "por

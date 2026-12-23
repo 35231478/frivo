@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
   if (guard.erro) return guard.resposta;
   const parsed = tetoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.errors[0]?.message ?? "Dados inválidos" }, { status: 400 });
-  const r = await salvarTeto(guard.session.user!.empresaId, parsed.data);
+  const r = await salvarTeto(guard.session.user!.empresaId, parsed.data, undefined, guard.session.user!.id);
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
   return NextResponse.json({ id: r.id }, { status: 201 });
 }

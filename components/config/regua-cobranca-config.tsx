@@ -100,12 +100,12 @@ export function ReguaCobrancaConfig() {
     setErro(""); setSalvando(true);
     try {
       const r = await fetch("/api/configuracoes/regua-cobranca", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-      if (!r.ok) { setErro(await erroDaResposta(r, "Não foi possível salvar.")); return; }
+      if (!r.ok) { setErro(await erroDaResposta(r, "Não foi possível salvar. Tente de novo.")); return; }
       const d = await r.json();
       setDias(d.dias); setMaxEnvios(String(d.maxEnvios)); setAtiva(d.ativa); if (d.whatsapp) setWa(d.whatsapp);
       toast(MSG_REGUA.salvo);
       void carregarPrevia();
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   async function mudarCliente(id: string, ficaNaRegua: boolean) {
@@ -117,7 +117,7 @@ export function ReguaCobrancaConfig() {
       setClienteId("");
       toast(ficaNaRegua ? MSG_REGUA.clienteVolta : MSG_REGUA.clienteFora);
       void carregarPrevia();
-    } catch { toast("Erro de conexão.", "erro"); } finally { setMexendo(""); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setMexendo(""); }
   }
 
   const modeloAntes = situacao.modelos.find((m) => m.id === wa.modeloAntesId) ?? null;
@@ -256,7 +256,8 @@ export function ReguaCobrancaConfig() {
           </div>
           <Button type="button" size="sm" variant="outline" onClick={carregarPrevia} loading={lendoPrevia} data-atualizar-previa><RefreshCw className="w-4 h-4" />Atualizar</Button>
         </div>
-        {!ativa && leitura === "ok" && <p className="text-xs text-ink-muted" data-previa-desligada>A régua está desligada: nada sai até ligar e salvar.</p>}
+        {!ativa && !wa.ativo && leitura === "ok" && <p className="text-xs text-ink-muted" data-previa-desligada>A régua está desligada: nada sai até ligar e salvar.</p>}
+        {!ativa && wa.ativo && leitura === "ok" && <p className="text-xs text-ink-muted" data-previa-so-whatsapp>O e-mail da régua está desligado: sai só o WhatsApp.</p>}
         {previa === null ? <p className="text-sm text-ink-muted">Carregando...</p> : previa.length === 0 ? <p className="text-sm text-ink-muted" data-previa-vazia>{MSG_REGUA.vazioPrevia}</p> : (
           <>
             <table className="hidden sm:table w-full text-sm">

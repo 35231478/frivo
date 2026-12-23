@@ -56,8 +56,10 @@ export function EditorRecorrencia({ regra, hoje, onSalvo, onCancelar }: {
   }
 
   const n = Math.min(12, Math.max(1, Math.floor(Number(intervalo) || 1)));
+  // Sem trocar a data, vale o dia guardado na regra (31 → 28/02 → 31/03)
+  const diaBase = regra?.proximaEm === proximaEm ? regra.diaBase : null;
   const proximas = /^\d{4}-\d{2}-\d{2}$/.test(proximaEm)
-    ? [proximaEm, somarPeriodo(proximaEm, frequencia, n), somarPeriodo(proximaEm, frequencia, n * 2)].filter((d) => !fimEm || d <= fimEm)
+    ? [proximaEm, somarPeriodo(proximaEm, frequencia, n, diaBase), somarPeriodo(proximaEm, frequencia, n * 2, diaBase)].filter((d) => !fimEm || d <= fimEm)
     : [];
   const br = (d: string) => d.split("-").reverse().join("/");
 
@@ -81,9 +83,9 @@ export function EditorRecorrencia({ regra, hoje, onSalvo, onCancelar }: {
     try {
       const r = await fetch(regra ? `/api/compras/recorrentes/${regra.id}` : "/api/compras/recorrentes", { method: regra ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar."); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar. Tente de novo."); return; }
       onSalvo(d);
-    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
 
   return (

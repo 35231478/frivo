@@ -103,8 +103,8 @@ describe("a op na fila", () => {
   it("o rótulo na Sincronização: \"Minha assinatura — sem OS\" com o motivo", async () => {
     const { gravacaoRecusada, ROTULO_OPERACAO } = await import("@/components/tecnico/perfil");
     expect(ROTULO_OPERACAO.minhaAssinatura).toBe("Minha assinatura");
-    const o = { tipo: "minhaAssinatura", atividadeId: "sem-os", estado: "erro", erro: "Seu usuário não está ligado a um técnico ativo. Fale com o escritório.", dados: { assinatura: NOVA } } as unknown as OperacaoFila;
-    expect(gravacaoRecusada(o, {})).toEqual({ titulo: "Minha assinatura — sem OS", motivo: "Seu usuário não está ligado a um técnico ativo. Fale com o escritório." });
+    const o = { tipo: "minhaAssinatura", atividadeId: "sem-os", estado: "erro", erro: "Seu usuário não está ligado a um colaborador ativo. Fale com o escritório.", dados: { assinatura: NOVA } } as unknown as OperacaoFila;
+    expect(gravacaoRecusada(o, {})).toEqual({ titulo: "Minha assinatura — sem OS", motivo: "Seu usuário não está ligado a um colaborador ativo. Fale com o escritório." });
   });
 });
 
@@ -220,7 +220,7 @@ describe("Minha assinatura pela fila do aparelho", () => {
   });
 
   it("recusada pelo servidor: \"Não enviada\" e o motivo; Refazer troca a recusada (ela sai da fila)", async () => {
-    const MOTIVO = "Seu usuário não está ligado a um técnico ativo. Fale com o escritório.";
+    const MOTIVO = "Seu usuário não está ligado a um colaborador ativo. Fale com o escritório.";
     respostaSync = (o) => ({ id: o.id, ok: false, status: 404, erro: MOTIVO });
     await montar();
     await assinarNoQuadro();

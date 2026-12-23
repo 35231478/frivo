@@ -93,3 +93,16 @@ export const exigenciaSchema = z.object({
   documentoId: z.string().trim().optional().nullable().transform((v) => v || null),
 });
 export type ExigenciaInput = z.infer<typeof exigenciaSchema>;
+
+/** O módulo desligado: o caminho para ligar (Configurações › Empresa › Módulos) */
+export const LINK_LIGAR_DOCUMENTOS = "/configuracoes?aba=empresa&secao=modulos";
+
+/**
+ * A ação que resolve a exigência em Documentos da empresa: a certidão vencida (ou que vence antes da sessão) se
+ * renova; a que falta se cadastra, já no tipo. Sem tipo de documento (atestado, declaração) ou em dia: nenhuma.
+ */
+export function acaoDoDocumento(e: { situacao: SituacaoExigencia; tipoDocumento: string | null; documento: { id: string } | null }): { rotulo: string; href: string } | null {
+  if (!pedeAcao(e.situacao) || !e.tipoDocumento) return null;
+  if (e.documento && e.situacao !== "FALTA") return { rotulo: "Renovar", href: `/documentos-empresa?renovar=${encodeURIComponent(e.documento.id)}` };
+  return { rotulo: "Cadastrar", href: `/documentos-empresa?novo=${encodeURIComponent(e.tipoDocumento)}` };
+}

@@ -16,8 +16,8 @@ export interface DefRotina {
   origem: OrigemRotina;
   /** A rota que roda (ou que recebe o aviso) */
   caminho: string;
-  /** Expressão do vercel.json (UTC). Vazio: sem agendador no vercel.json */
-  cron?: string;
+  /** Expressão do vercel.json (UTC); a rotina que roda em mais de um horário tem a lista. Vazio: sem agendador no vercel.json */
+  cron?: string | readonly string[];
   /** O que o administrador faz quando falha (frase curta, com o caminho no Frivo) */
   acao: string;
   href: string;
@@ -98,6 +98,12 @@ export const ROTINAS = {
     nome: "Frivo IA: ações no nível 3", origem: "AGENDADA", caminho: "/api/cron/ia-autonomia", cron: "19 10 * * *",
     acao: "Confira os níveis de autonomia em Configurações › Frivo IA.", href: "/configuracoes/frivo-ia",
   },
+  "resumo-manha": {
+    nome: "Frivo IA: resumo da manhã do gestor", origem: "AGENDADA", caminho: "/api/cron/resumo-manha",
+    // Uma rodada por hora escolhível (5h a 9h de Brasília): sai para quem já passou da hora e ainda não recebeu hoje
+    cron: ["2 8 * * *", "2 9 * * *", "2 10 * * *", "2 11 * * *", "2 12 * * *"],
+    acao: "Confira o resumo da manhã em Meu perfil.", href: "/perfil",
+  },
   "aviso-plugnotas": {
     nome: "Aviso do PlugNotas (NFS-e)", origem: "AVISO", caminho: "/api/webhooks/plugnotas",
     acao: "Confira a ligação com o PlugNotas em Dados fiscais.", href: "/configuracoes/dados-fiscais",
@@ -119,6 +125,15 @@ export const ROTINAS = {
 
 export type IdRotina = keyof typeof ROTINAS;
 export const defRotina = (id: string): DefRotina | null => (ROTINAS as Record<string, DefRotina>)[id] ?? null;
+
+/** Os horários da rotina no vercel.json (um ou vários) */
+export const cronsDaRotina = (d: Pick<DefRotina, "cron">): string[] => (d.cron === undefined ? [] : typeof d.cron === "string" ? [d.cron] : [...d.cron]);
+
+/** O horário da rotina em Brasília, para a tela do dono ("05:02, 06:02, …" quando roda em mais de um) */
+export function horarioDaRotina(d: Pick<DefRotina, "cron">): string | null {
+  const h = cronsDaRotina(d).map((c) => horarioBrasilia(c)).filter((x): x is string => !!x);
+  return h.length ? h.join(", ") : null;
+}
 
 /** "7 10 * * *" (UTC) → "07:07" em Brasília (UTC-3, sem horário de verão desde 2019) */
 export function horarioBrasilia(cron?: string): string | null {

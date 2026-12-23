@@ -38,7 +38,7 @@ export function TextoTecnicoConferir({ osId, atividadeId, onSalvo }: { osId: str
     try {
       const r = await fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ relatorioTexto: texto }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar.", "erro"); return; }
+      if (!r.ok) { toast(d.erro ?? "Não foi possível salvar. Tente de novo.", "erro"); return; }
       setDados(d);
       setEditando(false);
       toast(d.relatorioTexto ? "Texto corrigido. O original fica guardado." : "Voltou ao texto original do técnico.", "sucesso");

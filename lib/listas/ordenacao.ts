@@ -30,7 +30,8 @@ export const ORDEM_PADRAO_ORCAMENTOS = [{ criadoEm: "desc" }];
 
 /** Faturas (lista de medições): a referência é o mês da fatura (ano e mês juntos) */
 export const ORDEM_FATURAS: MapaOrdem = {
-  numero: (d) => ({ numero: d }),
+  // Caçada FA-4: MED-9, MED-10 é texto sem zeros à esquerda; a ordem de criação é a do número (como nos projetos)
+  numero: (d) => ({ criadoEm: d }),
   cliente: (d) => ({ cliente: { nome: d } }),
   tipo: (d) => ({ tipo: d }),
   referencia: (d) => [{ ano: { sort: d, nulls: "last" } }, { mes: { sort: d, nulls: "last" } }],

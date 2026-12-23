@@ -43,7 +43,7 @@ export async function rotaLote(req: NextRequest, tipo: TipoLista) {
   const usuarioId = guard.session.user!.id;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Requisição inválida", detalhes: parsed.error.flatten() }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Pedido inválido. Atualize a página e tente de novo.", detalhes: parsed.error.flatten() }, { status: 400 });
   const d = parsed.data;
   const folha = tipo === "pagar" ? await recusaFolha(guard.session.user!, d.ids) : null;
   if (folha) return folha;

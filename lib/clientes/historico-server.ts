@@ -14,7 +14,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { comEscopo } from "@/lib/escopo/proprios";
-import { formatarDataHora, formatarMoeda, LABELS_STATUS_CONTRATO } from "@/lib/utils";
+import { formatarInstante, formatarMoeda, LABELS_STATUS_CONTRATO } from "@/lib/utils";
 import { ROTULO_SITUACAO_PORTAL } from "@/lib/pedido-cliente/lembretes";
 import { LIMITE_HISTORICO, paginaDoHistorico, ROTULO_NOTA, type EventoCliente } from "./historico";
 import { rotuloDaOs } from "@/lib/os/rotulo";
@@ -47,7 +47,7 @@ export function juntarFaixas(a: { gte?: Date; lt?: Date; equals?: Date } | null,
 /** "Agendada para 10/12/2026 às 08:00": a data da OS ou a primeira atividade não cancelada; sem data, nada */
 const agendadaPara = (x: { dataInicio: Date | null; atividades: { dataAgendada: Date | null }[] }) => {
   const d = x.atividades[0]?.dataAgendada ?? x.dataInicio;
-  return d ? `Agendada para ${formatarDataHora(d)}` : null;
+  return d ? `Agendada para ${formatarInstante(d, "dd/MM/yyyy 'às' HH:mm")}` : null;
 };
 
 const ROTULO_ORCAMENTO: Record<string, string> = {

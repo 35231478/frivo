@@ -152,7 +152,7 @@ describe("a barra em cápsula: o desenho", () => {
     expect(marca.textContent!.trim()).toBe("Frivo");
     expect(marca.className).toMatch(/\bshrink-0\b/);
     expect(marca.className).toMatch(/\bwhitespace-nowrap\b/);
-    expect(marca.getAttribute("aria-label")).toBe("Frivo Técnico, Meu dia");
+    expect(marca.getAttribute("aria-label")).toBe("Frivo, Meu dia");
     // nada no topo do Meu dia corta com reticências
     expect(topo.querySelectorAll(".truncate, [class*='line-clamp']").length).toBe(0);
     expect(topo.querySelector("[data-sync]")).not.toBeNull();

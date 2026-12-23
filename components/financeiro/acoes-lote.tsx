@@ -65,6 +65,14 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
   const [aberto, setAberto] = useState(false);
   const [acao, setAcao] = useState<AcaoLote | null>(null);
   const caixa = useRef<HTMLDivElement>(null);
+  // O lote aberto já mudou contas? (o resultado chegou com alguma feita)
+  const mudouRef = useRef(false);
+  function fecharExecucao(mudou: boolean) {
+    const atualizar = mudou || mudouRef.current;
+    mudouRef.current = false;
+    setAcao(null);
+    if (atualizar) onConcluido();
+  }
   useEffect(() => {
     if (!aberto) return;
     const fora = (e: MouseEvent) => { if (!caixa.current?.contains(e.target as Node)) setAberto(false); };
@@ -112,8 +120,10 @@ export function AcoesLote({ lista, onConcluido, emCima = false, contaPadraoId = 
           })}
         </div>
       )}
-      <Modal aberto={!!acao} onFechar={() => setAcao(null)} titulo={acao ? `${rotuloLote(lista.tipo, acao).rotulo} — ${n} ${unidade(lista.tipo, n)}` : ""}>
-        {acao && <ExecucaoLote lista={lista} acao={acao} contaPadraoId={contaPadraoId} onFechar={(mudou) => { setAcao(null); if (mudou) onConcluido(); }} />}
+      {/* Fechar pelo X ou pelo Esc depois de um lote que mudou contas também atualiza a lista (prova 22/12: só o
+          botão Fechar atualizava, e as contas baixadas seguiam como vencidas) */}
+      <Modal aberto={!!acao} onFechar={() => fecharExecucao(false)} titulo={acao ? `${rotuloLote(lista.tipo, acao).rotulo} — ${n} ${unidade(lista.tipo, n)}` : ""}>
+        {acao && <ExecucaoLote lista={lista} acao={acao} contaPadraoId={contaPadraoId} onMudou={() => { mudouRef.current = true; }} onFechar={fecharExecucao} />}
       </Modal>
     </div>
   );
@@ -131,7 +141,11 @@ function baixarArquivo(blob: Blob, nome: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; acao: AcaoLote; contaPadraoId: string | null; onFechar: (mudou: boolean) => void }) {
+function ExecucaoLote({ lista, acao, contaPadraoId, onFechar, onMudou }: {
+  lista: Lista; acao: AcaoLote; contaPadraoId: string | null; onFechar: (mudou: boolean) => void;
+  /** Avisa assim que o resultado tem conta alterada, para o X e o Esc do modal também atualizarem a lista */
+  onMudou: () => void;
+}) {
   const { tipo } = lista;
   const rot = rotuloLote(tipo, acao);
   const [etapa, setEtapa] = useState<"form" | "enviando" | "resultado">("form");
@@ -149,6 +163,8 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
   // Erro de validação no campo (some quando a pessoa corrige)
   const [tentou, setTentou] = useState(false);
   const [resultado, setResultado] = useState<Resultado | null>(null);
+  // Baixar os boletos ("cobranca") não muda as contas: não conta como mudança
+  useEffect(() => { if (resultado && resultado.feitas.length > 0 && acao !== "cobranca") onMudou(); }, [resultado, acao, onMudou]);
   const idModo = useId();
 
   // O campo de data que muda: o vencimento (padrão), a previsão ou, no pagar, os dois
@@ -203,10 +219,10 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErro(d.erro ?? "Não foi possível concluir."); setEtapa("form"); return; }
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível concluir. Tente de novo."); setEtapa("form"); return; }
       setResultado(d as Resultado); setEtapa("resultado");
     } catch {
-      setErro("Erro de conexão: nada foi alterado."); setEtapa("form");
+      setErro("Sem conexão: nada foi alterado. Tente de novo."); setEtapa("form");
     }
   }
 
@@ -253,7 +269,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
       {acao === "boletos" && (
         <p className="text-sm text-ink-muted">
           Um boleto por conta, no banco ligado.{" "}
-          <Dica rotulo="Emitir boletos" texto="Vale o vencimento de cada conta e a multa e os juros da empresa. O cliente recebe o boleto por e-mail, se tiver. A conta já com boleto, recebida, cancelada ou parcelada fica de fora, com o motivo." />
+          <Dica rotulo="Emitir boletos" texto="Vale o vencimento de cada conta, com a multa e os juros da empresa, e o cliente com e-mail recebe o boleto. Conta já com boleto, recebida, cancelada ou parcelada fica de fora, com o motivo." />
         </p>
       )}
 
@@ -307,7 +323,7 @@ function ExecucaoLote({ lista, acao, contaPadraoId, onFechar }: { lista: Lista; 
       {acao === "agendar" && (
         <p className="text-sm text-ink-muted">
           A situação mostra <strong className="text-ink">Agendado</strong> até o pagamento.{" "}
-          <Dica rotulo="Marcar como agendado" texto="Para o pagamento já agendado no banco. Guarda quando e quem marcou. Não mexe no saldo nem nos cards; pagas e canceladas ficam de fora." />
+          <Dica rotulo="Marcar como agendado" texto="Para o pagamento já agendado no banco; guarda quando e quem marcou. Não mexe no saldo nem nos cards." />
         </p>
       )}
       {acao === "desagendar" && (

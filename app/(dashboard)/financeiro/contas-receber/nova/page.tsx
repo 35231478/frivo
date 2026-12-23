@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { TelaCheia } from "@/components/ui/tela-cheia";
-import { FormLancamento } from "@/components/financeiro/lancamento/form-lancamento";
+import { NovaReceita } from "@/components/financeiro/lancamento/nova-receita";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { contaPadraoDaEmpresa } from "@/lib/financeiro/contas-bancarias-server";
 import { PARAM_RECEITA_PRODUTO, categoriaDeProduto } from "@/lib/financeiro/lancamento";
@@ -14,18 +14,18 @@ import { lerRegra } from "@/lib/financeiro/regra-retencao";
 
 export const metadata: Metadata = { title: "Nova receita" };
 
-const AJUDA = "Receita avulsa: o que não nasce de fatura de OS, orçamento ou contrato. Em parcelas, cada uma vira uma conta a receber com o seu vencimento. O boleto é emitido depois, na lista de Contas a receber.";
+const AJUDA = "Receita que não nasce de fatura de OS, orçamento ou contrato. O boleto é emitido depois, na lista de Contas a receber.";
 
 /**
  * Nova receita: a "Receita diversa" do botão Nova receita ▾ (pergunta 9). A "Receita de produto" abre aqui também,
  * com `?receita=produto`: a categoria de venda de produtos já vem escolhida (o Frivo não emite nota de produto).
  * Criar cobrança é mexer em dinheiro: Financeiro › contas a receber (a mesma permissão da rota).
  */
-export default async function NovaCobrancaPage({ searchParams }: { searchParams: Promise<{ receita?: string; clonar?: string }> }) {
+export default async function NovaCobrancaPage({ searchParams }: { searchParams: Promise<{ receita?: string; clonar?: string; ler?: string; importacao?: string }> }) {
   const u = (await exigirModuloNaPagina("financeiro"))!.user!;
   if (!pode(u.permissoes, "financeiro", "contasReceber", u.role)) redirect("/sem-permissao");
 
-  const { receita, clonar } = await searchParams;
+  const { receita, clonar, ler, importacao } = await searchParams;
   // Clonar lançamento (Extrato › Ações): abre preenchida com a receita da empresa; de outra empresa, abre em branco
   const copia = clonar ? await camposParaClonar(u.empresaId, "receber", clonar) : null;
   const categoriaInicial = receita === PARAM_RECEITA_PRODUTO
@@ -38,9 +38,11 @@ export default async function NovaCobrancaPage({ searchParams }: { searchParams:
   const regra = lerRegra(cfg?.regraRetencao);
 
   return (
-    // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx): o X, o Voltar e o Esc voltam para a lista
+    // Em tela cheia, como no Conta Azul (components/ui/tela-cheia.tsx): o X, o Voltar e o Esc voltam para a lista.
+    // O Ler documento (Preencher com a ajuda da IA) vai para a barra do título: o NovaReceita monta o botão
     <TelaCheia titulo="Nova receita" dica={AJUDA} lista="/financeiro/contas-receber">
-      <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><FormLancamento tipo="receita" contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} categoriaInicial={categoriaInicial} copia={copia ?? undefined}
+      <ProtegerSaida texto={TEXTO_DESCARTAR_EDICOES}><NovaReceita cabecalho={{ titulo: "Nova receita", dica: AJUDA, voltar: "/financeiro/contas-receber" }}
+        contaPadraoId={await contaPadraoDaEmpresa(u.empresaId)} categoriaInicial={categoriaInicial} copia={copia ?? undefined} abrirLeitura={ler === "1"} importacaoId={importacao ?? null}
         retencao={{ aliquotaIss: cfg?.issAliquota == null ? null : Number(cfg.issAliquota), regra: regra.ativa ? regra : null }} /></ProtegerSaida>
     </TelaCheia>
   );
