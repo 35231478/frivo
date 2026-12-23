@@ -57,7 +57,7 @@ describe.skipIf(!URL_PG)("SEG-06: medição só aceita cliente da própria empre
   it("cliente de outra empresa: 400 e a medição continua do cliente dela", async () => {
     const r = await editar("m1", corpo("cE2"));
     expect(r.status).toBe(400);
-    expect(r.json?.erro).toMatch(/Cliente inv/);
+    expect(r.json?.erro).toMatch(/Cliente: opção inválida/);
     expect((await prisma.medicao.findUnique({ where: { id: "m1" } })).clienteId).toBe("c1");
   });
 
