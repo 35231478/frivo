@@ -192,7 +192,7 @@ describe("editor da tabela de preço — sem bloqueio, adicionar em massa", () =
     const post = chamadas.find((c) => c.url.startsWith("/api/cadastros/tabelas-preco") && c.init?.method === "POST")!;
     const corpo = JSON.parse(String(post.init!.body));
     expect(corpo.precosBloqueados).toBe(false);
-    expect(corpo.itens.map((i: any) => [i.servicoId ?? i.produtoId, i.bloqueado, i.valorFixo])).toEqual([["p1", false, "35"], ["s1", false, "200"]]);
+    expect(corpo.itens.map((i: any) => [i.servicoId ?? i.produtoId, i.bloqueado, i.valorFixo])).toEqual([["p1", false, "35,00"], ["s1", false, "200,00"]]);
   });
 });
 
