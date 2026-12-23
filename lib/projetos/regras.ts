@@ -184,7 +184,7 @@ export const reordenarSchema = z.object({ ordem: z.array(z.string().min(1)).min(
 
 export const MSG_TITULO = "Informe o título.";
 export const MSG_CLIENTE = "Escolha o cliente.";
-export const MSG_VALOR = "Valor inválido. Confira o campo.";
+export const MSG_VALOR = "Valor inválido.";
 /** PRJ-09: a obra que nasce do orçamento aprovado (Gerar obra) */
 export const MSG_ORCAMENTO_NAO_ENCONTRADO = "Orçamento não encontrado. Atualize a página.";
 export const MSG_ORCAMENTO_NAO_APROVADO = "Só orçamento aprovado gera obra.";

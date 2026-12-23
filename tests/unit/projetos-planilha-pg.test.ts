@@ -159,7 +159,7 @@ describe.skipIf(!URL_PG)("Projetos O-2, PR A — a planilha do contrato (Postgre
       expect(ruim.status).toBe(400);
       expect(ruim.json.campos).toMatchObject({
         "capitulos.0.nome": "Informe o nome do capítulo.", "capitulos.0.itens.0.descricao": "Informe a descrição.",
-        "capitulos.0.itens.1.quantidade": "Quantidade inválida. Confira o campo.", "capitulos.0.itens.1.valorUnitario": "Valor inválido.",
+        "capitulos.0.itens.1.quantidade": "Quantidade inválida.", "capitulos.0.itens.1.valorUnitario": "Valor inválido.",
       });
       const outra = await novaObra("Galpão (fictício)");
       const eOutra = await etapa(outra, "Instalação");

@@ -80,7 +80,7 @@ export const percentualDe = (q: number, contratada: number) => (contratada > 0 ?
 /** A quantidade de um % do contratado (4 casas) */
 export const quantidadeDoPercentual = (pct: number, contratada: number) => r4((pct / 100) * contratada);
 
-export const MSG_QUANTIDADE_MEDICAO = "Quantidade inválida. Confira o campo.";
+export const MSG_QUANTIDADE_MEDICAO = "Quantidade inválida.";
 export const msgPassaDe100 = (l: Pick<LinhaMedicao, "quantidadeContratada" | "quantidadeAnterior">, unidade?: string | null) =>
   `Passa de 100% do item: o saldo é ${textoNumero(Math.max(0, r4(l.quantidadeContratada - l.quantidadeAnterior)))}${unidade ? ` ${unidade}` : ""}.`;
 

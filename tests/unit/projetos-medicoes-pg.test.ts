@@ -156,7 +156,7 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR B — as medições da obra (PostgreS
     // nada foi gravado
     expect(linhas(await ler(id))[0]).toEqual(["Duto galvanizado", 0, 48, 12000]);
     // quantidade negativa e fim antes do início: erro no campo
-    expect((await salvar(id, m, { "Duto galvanizado": "-1" })).json.campos).toEqual({ "linhas.0.quantidadePeriodo": "Quantidade inválida. Confira o campo." });
+    expect((await salvar(id, m, { "Duto galvanizado": "-1" })).json.campos).toEqual({ "linhas.0.quantidadePeriodo": "Quantidade inválida." });
     expect((await salvar(id, m, {}, { periodoFim: "2026-12-31" })).json.campos).toEqual({ periodoFim: "O fim não pode ser antes do início." });
   });
 

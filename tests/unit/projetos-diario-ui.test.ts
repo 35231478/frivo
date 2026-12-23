@@ -121,11 +121,11 @@ describe("o diário de obra", () => {
     respostas[`GET ${URL_D}`] = { status: 200, corpo: { dias: [] } };
     await abrir(PROJETO(), permissoesTotais(), "diario", false);
     expect(texto($("[data-diario-vazio]"))).toBe("Nenhum registro no período.");
-    respostas["GET /api/projetos/p1/diario?de=2026-12-01&ate=2026-11-01"] = { status: 400, corpo: { erro: "Período inválido. Confira o campo.", campos: { ate: "Período inválido. Confira o campo." } } };
+    respostas["GET /api/projetos/p1/diario?de=2026-12-01&ate=2026-11-01"] = { status: 400, corpo: { erro: "Período inválido.", campos: { ate: "Período inválido." } } };
     await digitar($("[data-periodo-diario] input[aria-label='Fim do período']"), "01/11/2026");
     expect(pedidos.map((p) => p.url)).toContain("/api/projetos/p1/diario?de=2026-12-01&ate=2026-11-01");
     expect($("[data-periodo-diario] [aria-invalid='true']")).toBeTruthy();
-    expect(texto($("[data-periodo-diario]"))).toContain("Período inválido. Confira o campo.");
+    expect(texto($("[data-periodo-diario]"))).toContain("Período inválido.");
   });
 
   it("anotar o dia: o que vai ao servidor, a lista relida; a recusa no campo; sem Editar não há o botão", async () => {

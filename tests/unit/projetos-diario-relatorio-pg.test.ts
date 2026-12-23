@@ -160,7 +160,7 @@ describe.skipIf(!URL_PG)("Projetos O-5, PR A — o diário e o relatório geral 
       await cenario();
       expect((await chamar(DIARIO, "GET", { id: obra })).json.dias).toEqual([]);
       const r = await chamar(DIARIO, "GET", { id: obra }, undefined, "de=2027-01-10&ate=2027-01-01");
-      expect([r.status, r.json.campos]).toEqual([400, { ate: "Período inválido. Confira o campo." }]);
+      expect([r.status, r.json.campos]).toEqual([400, { ate: "Período inválido." }]);
     });
 
     it("a anotação do dia: grava com a trilha, edita só o que mudou, vazia apaga; dia futuro e sem Editar recusados", async () => {
