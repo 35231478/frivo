@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { signOut } from "next-auth/react";
+import { sair } from "@/lib/sair";
 import { LogIn } from "lucide-react";
 import { Avisos, toast } from "@/components/ui/avisos";
 import { BOTAO_PRINCIPAL } from "@/components/tecnico/grade";
@@ -28,7 +28,8 @@ export function EntradaNecessaria({ motor, pendentes }: { motor: MotorSync; pend
   async function entrar() {
     if (typeof navigator !== "undefined" && navigator.onLine === false) { toast(MSG_ENTRADA_SEM_INTERNET, "info"); return; }
     setEntrando(true);
-    try { await signOut({ callbackUrl: URL_ENTRAR_DE_NOVO }); }
+    // O Sair único (lib/sair): solta o aparelho das notificações antes da nova entrada, como o resto do app
+    try { await sair(URL_ENTRAR_DE_NOVO); }
     catch { toast(MSG_ENTRADA_SEM_INTERNET, "info"); setEntrando(false); }
   }
   return (

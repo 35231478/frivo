@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { segredoDoCronConfere } from "@/lib/cron/segredo";
 import { enviarResumosDaHora } from "@/lib/ia/resumo-manha-server";
+import { responderRotina } from "@/lib/rotinas/servidor";
 
 /**
  * Frivo IA, Fase 9: a rotina do RESUMO DA MANHÃ (vercel.json, uma por hora escolhível: 5h, 6h, 7h, 8h e 9h de
@@ -18,6 +19,6 @@ function autorizado(req: NextRequest): boolean {
 
 export async function GET(req: NextRequest) {
   if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  const conta = await enviarResumosDaHora();
-  return NextResponse.json({ ok: true, ...conta });
+  // Rotinas: a rodada fica registrada na tela do dono do Frivo, como as demais rotinas agendadas
+  return responderRotina("resumo-manha", () => enviarResumosDaHora());
 }

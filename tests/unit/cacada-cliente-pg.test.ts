@@ -86,6 +86,8 @@ describe.skipIf(!URL_PG)("O cliente com a resposta perdida (PostgreSQL real)", (
   });
 
   it("fatura: a empresa recebe o aviso com cliente, valor e quem aprovou; o segundo envio diz que já foi aprovada; o sino mostra", async () => {
+    // O link do e-mail, sem a sessão do portal (com a sessão de um contato sem "Aprovar faturas", o link recusa: P4-1)
+    portal.sessao = null;
     const m = await prisma.medicao.create({ data: { empresaId: "e1", clienteId: "c1", numero: "MED-0007", tipo: "FATURA_UNICA", status: "AGUARDANDO_APROVACAO", valorTotal: 360, valorLiquido: 360, tokenPublico: "tokmed", linkEnviadoEm: new Date() } });
     const { contarSino } = await import("@/lib/alertas/sino-server");
     const quem = { id: "uGestor", empresaId: "e1", role: "ADMIN", permissoes: permissoesTotais() };
