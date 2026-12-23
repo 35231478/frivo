@@ -7,7 +7,8 @@ import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { valorSemMoeda } from "@/lib/planilha";
 import { fluxoDiarioDaEmpresa } from "@/lib/financeiro/fluxo-caixa-server";
 import { nomesDasContas } from "@/lib/financeiro/fluxo-diario";
-import { FolhaImpressao } from "@/components/financeiro/folha-impressao";
+import { FolhaImpressao, SELECT_EMPRESA_FOLHA } from "@/components/financeiro/folha-impressao";
+import { CorpoTabela, DOC } from "@/components/documento/estilo-documento";
 
 export const metadata: Metadata = { title: { absolute: "Fluxo de caixa diário" } };
 
@@ -21,46 +22,51 @@ export default async function ImprimirFluxoPage({ searchParams }: { searchParams
 
   const [f, empresa] = await Promise.all([
     fluxoDiarioDaEmpresa(empresaId, sp),
-    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, cnpj: true } }),
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: SELECT_EMPRESA_FOLHA }),
   ]);
-  const th = "px-2 py-1.5 text-right text-[10px] font-semibold uppercase tracking-wide text-ink-muted border-b border-surface-border";
-  const td = "px-2 py-1 text-right tabular-nums border-b border-surface-border";
   const num = (v: number, saida = false) => (v ? (saida ? "-" : "") + valorSemMoeda(v) : "");
+
+  // Linha mais baixa: o mês inteiro, com 31 dias, cabe numa folha
+  const td = cn(DOC.td, "print:py-0.5");
+  const thNumero = cn(DOC.th, "text-right");
 
   return (
     <FolhaImpressao titulo="Fluxo de caixa diário" empresa={empresa} dados={[["Mês", f.periodo.rotulo], ["Conta", nomesDasContas(f.contas, f.escolhidas)]]} data-imprimir-fluxo>
-      <table className="w-full border-collapse">
-        <thead>
-          <tr>
-            <th className={cn(th, "text-left")}>Data</th><th className={th}>Recebimentos (R$)</th><th className={th}>Pagamentos (R$)</th>
-            <th className={th}>Transferências (entrada) (R$)</th><th className={th}>Transferências (saída) (R$)</th><th className={th}>Saldo final (R$)</th>
+      <div className="overflow-x-auto print:overflow-visible">
+      <table className={cn(DOC.tabela, "mt-5 print:mt-3.5")}>
+        <thead className="[display:table-header-group]">
+          <tr className={DOC.cabecalho}>
+            <th scope="col" className={cn(DOC.th, "text-left")}>Data</th><th scope="col" className={thNumero}>Recebimentos (R$)</th><th scope="col" className={thNumero}>Pagamentos (R$)</th>
+            <th scope="col" className={thNumero}>Transferências, entrada (R$)</th><th scope="col" className={thNumero}>Transferências, saída (R$)</th><th scope="col" className={thNumero}>Saldo final (R$)</th>
           </tr>
         </thead>
-        <tbody>
-          <tr>
-            <td className={cn(td, "text-left text-ink-muted")} colSpan={5}>Saldo do mês anterior</td>
-            <td className={td}>{valorSemMoeda(f.saldoAnterior)}</td>
-          </tr>
-          {f.dias.map((d) => (
-            <tr key={d.dia} className={cn("break-inside-avoid", d.ehHoje && "font-semibold", d.futuro && "text-ink-subtle")}>
-              <td className={cn(td, "text-left")}>{formatarData(d.dia)}</td>
-              <td className={td}>{num(d.recebimentos)}</td>
-              <td className={td}>{num(d.pagamentos, true)}</td>
-              <td className={td}>{num(d.transferenciasEntrada)}</td>
-              <td className={td}>{num(d.transferenciasSaida, true)}</td>
-              <td className={td}>{valorSemMoeda(d.saldoFinal)}</td>
+        <CorpoTabela colunas={6} linhas={[
+          <tr key="anterior" className={DOC.linha}>
+            <td className={cn(td, "text-ink-muted")} colSpan={5}>Saldo do mês anterior</td>
+            <td className={cn(td, DOC.numero)}>{valorSemMoeda(f.saldoAnterior)}</td>
+          </tr>,
+          ...f.dias.map((d, i) => (
+            <tr key={d.dia} className={cn(DOC.linha, DOC.zebra(i + 1), "break-inside-avoid", d.ehHoje && "font-semibold", d.futuro && "text-ink-subtle")}>
+              <td className={cn(td, "tabular-nums whitespace-nowrap")}>{formatarData(d.dia)}</td>
+              <td className={cn(td, DOC.numero)}>{num(d.recebimentos)}</td>
+              <td className={cn(td, DOC.numero)}>{num(d.pagamentos, true)}</td>
+              <td className={cn(td, DOC.numero)}>{num(d.transferenciasEntrada)}</td>
+              <td className={cn(td, DOC.numero)}>{num(d.transferenciasSaida, true)}</td>
+              <td className={cn(td, DOC.numero)}>{valorSemMoeda(d.saldoFinal)}</td>
             </tr>
-          ))}
-          <tr className="font-semibold">
-            <td className={cn(td, "text-left")}>Total</td>
-            <td className={td}>{formatarMoeda(f.totais.recebimentos)}</td>
-            <td className={td}>{formatarMoeda(-f.totais.pagamentos)}</td>
-            <td className={td}>{formatarMoeda(f.totais.transferenciasEntrada)}</td>
-            <td className={td}>{formatarMoeda(-f.totais.transferenciasSaida)}</td>
-            <td className={td}>{formatarMoeda(f.saldoFinal)}</td>
+          )),
+        ]} linhaTotal={(
+          <tr className="bg-primary-50 font-bold text-primary-700 print:[print-color-adjust:exact]">
+            <td className={td}>Total</td>
+            <td className={cn(td, DOC.numero)}>{formatarMoeda(f.totais.recebimentos)}</td>
+            <td className={cn(td, DOC.numero)}>{formatarMoeda(-f.totais.pagamentos)}</td>
+            <td className={cn(td, DOC.numero)}>{formatarMoeda(f.totais.transferenciasEntrada)}</td>
+            <td className={cn(td, DOC.numero)}>{formatarMoeda(-f.totais.transferenciasSaida)}</td>
+            <td className={cn(td, DOC.numero)}>{formatarMoeda(f.saldoFinal)}</td>
           </tr>
-        </tbody>
+        )} />
       </table>
+      </div>
     </FolhaImpressao>
   );
 }

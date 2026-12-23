@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
-import { PRESETS, permissoesExcedentes, type Permissoes } from "@/lib/permissoes";
+import { PRESETS, permissoesExcedentes, pode, type Permissoes } from "@/lib/permissoes";
 import { PageHeader } from "@/components/ui/page-header";
 import { FechamentoMes } from "@/components/contador/fechamento-mes";
 import { conferenciaDoMes } from "@/lib/contador/fechamento-server";
 import { avisosDoFechamento } from "@/lib/contador/fechamento";
 import { conferirMes, mesAnterior, mesesDoPacote } from "@/lib/contador/pacote";
+import { situacaoDoMesDaEmpresa } from "@/lib/financeiro/mes-fechado-server";
 import { chaveHojeBR } from "@/lib/fuso";
 
 export const metadata: Metadata = { title: "Fechamento do mês" };
@@ -23,11 +24,13 @@ export default async function FechamentoPage({ searchParams }: { searchParams: P
   if (permissoesExcedentes(u.permissoes as Permissoes, PRESETS.CONTADOR, u.role).length) redirect("/sem-permissao");
   const hoje = chaveHojeBR();
   const mes = sp.mes && !conferirMes(sp.mes, hoje) ? sp.mes : mesAnterior(hoje);
-  const avisos = avisosDoFechamento(await conferenciaDoMes(u.empresaId, mes), mes);
+  const [conferencia, situacao] = await Promise.all([conferenciaDoMes(u.empresaId, mes), situacaoDoMesDaEmpresa(u.empresaId, mes)]);
+  const avisos = avisosDoFechamento(conferencia, mes);
+  const podeFechar = pode(u.permissoes as Permissoes, "financeiro", "fecharMes", u.role);
   return (
     <div>
       <PageHeader title="Fechamento do mês" description="Um arquivo com o mês inteiro para o contador" backHref="/financeiro" />
-      <FechamentoMes meses={mesesDoPacote(hoje)} padrao={mes} inicial={{ mes, avisos }} />
+      <FechamentoMes meses={mesesDoPacote(hoje)} padrao={mes} inicial={{ mes, avisos, situacao }} podeFechar={podeFechar} mesDeHoje={hoje.slice(0, 7)} />
     </div>
   );
 }

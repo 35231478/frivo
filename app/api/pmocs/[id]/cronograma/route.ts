@@ -1,3 +1,4 @@
+import { quemEQuando } from "@/lib/ao-mesmo-tempo/repetida";
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
@@ -34,7 +35,15 @@ export async function POST(req: NextRequest, { params }: Params) {
   const executorInvalido = await validarExecutorDoItem(empresaId, parsed.data, pmoc);
   if (executorInvalido) return executorInvalido;
 
-  await prisma.pmocCronograma.create({ data: { pmocId: id, ...dadosDoItem(parsed.data) } });
+  const { fimSemana, ...igual } = dadosDoItem(parsed.data);
+  // Dois cliques ou duas pessoas: com o plano travado, o item igual entra uma vez (em dobro, cada OS nasceria duas vezes)
+  const jaTem = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT id FROM pmocs WHERE id = ${id} FOR UPDATE`;
+    const outro = await tx.pmocCronograma.findFirst({ where: { pmocId: id, ativo: true, ...igual }, select: { criadoEm: true } });
+    if (!outro) await tx.pmocCronograma.create({ data: { pmocId: id, fimSemana, ...igual } });
+    return outro;
+  });
+  if (jaTem) return NextResponse.json({ erro: `Item igual já está no cronograma, incluído ${quemEQuando(null, jaTem.criadoEm)}.` }, { status: 409 });
   const gerado = await gerarAoSalvar(id, atorDoCronograma(guard.session));
   return NextResponse.json({ cronograma: await lerCronograma(id, empresaId), gerado }, { status: 201 });
 }

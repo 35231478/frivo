@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { empresaDoTimbre } from "@/lib/pdf/timbre-server";
 import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { pode } from "@/lib/permissoes";
-import { prisma } from "@/lib/prisma";
 import { respostaPdfArquivo } from "@/lib/pdf/resposta";
 import { formatarCpfCnpj, formatarData, formatarDataHora } from "@/lib/utils";
 import { gerarCumprimentoPdf } from "@/lib/prazos/cumprimento-pdf";
@@ -40,15 +40,14 @@ export async function GET(req: NextRequest) {
     prazosDaTela(ctx),
     alvoDoRelatorio(empresaId, { clienteId, contratoId }),
     nomesDoRelatorio(ctx, null),
-    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, cnpj: true } }),
+    empresaDoTimbre(empresaId),
   ]);
 
   const arquivo = await gerarCumprimentoPdf({
-    empresa: { nome: empresa?.nomeFantasia || empresa?.nome || "", cnpj: formatarCpfCnpj(empresa?.cnpj ?? "") },
+    empresa: empresa ?? { nome: "", cnpj: "" },
     cliente: cliente ? { nome: cliente.nomeFantasia || cliente.nome, documento: formatarCpfCnpj(cliente.cpfCnpj ?? "") } : null,
     contratoNumero: contrato?.numero ?? null,
-    // O recorte por colaborador ou tipo de OS vai escrito: sem isso o papel pareceria o período inteiro
-    periodo: [periodo.rotulo, nomes.colaborador && `Colaborador: ${nomes.colaborador}`, nomes.tipo && `Tipo de OS: ${nomes.tipo}`].filter(Boolean).join(" · "),
+    periodo: periodo.rotulo, colaborador: nomes.colaborador, tipoOs: nomes.tipo,
     geradoEm: formatarDataHora(agora),
     resumo, linhas,
     aberturaDe: (l) => formatarData(l.abertura),

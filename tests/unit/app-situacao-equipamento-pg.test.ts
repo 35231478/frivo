@@ -25,6 +25,15 @@ vi.setConfig({ testTimeout: 60_000 });
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
+/** 23/12: quantas vezes a gravação da situação cai (erro do servidor) antes de voltar a gravar */
+const falhaNaSituacao = vi.hoisted(() => ({ vezes: 0 }));
+vi.mock("@/lib/execucao/situacao-equipamento", async (orig) => {
+  const m = await orig<typeof import("@/lib/execucao/situacao-equipamento")>();
+  return { ...m, gravarSituacaoEquipamento: (async (...a: Parameters<typeof m.gravarSituacaoEquipamento>) => {
+    if (falhaNaSituacao.vezes > 0) { falhaNaSituacao.vezes -= 1; throw new Error("sem conexão livre no banco"); }
+    return m.gravarSituacaoEquipamento(...a);
+  }) as typeof m.gravarSituacaoEquipamento };
+});
 const comoTecnico = (empresaId = "e1", id = "uT", tecnicoId = "t1", permissoes: unknown = PRESETS.TECNICO) => {
   sessao.atual = { user: { id, name: "João Demo", email: `${id}@demo.test`, empresaId, role: "TECNICO", permissoes, tecnicoId } };
 };
@@ -191,5 +200,20 @@ describe.skipIf(!URL_PG)("Situação do equipamento pelo app (PostgreSQL real)",
     // a mesma recusa da observação do equipamento
     const [obs] = await sync([op("equipamento", "aFim", { equipamentoId: "eq1", dados: { observacao: "x" } })]);
     expect(obs.status).toBe(410);
+  });
+
+  it("23/12: o servidor falhou por um instante na situação: o Concluir e a assinatura do mesmo envio esperam; na volta, nada se perde", async () => {
+    comoTecnico();
+    const envio = [
+      sit("aA", "eq2", { situacao: "FUNCIONANDO", antes: { situacao: "COM_RESTRICAO", necessidade: null } }), op("concluir", "aA", { dados: { resumo: "Feito" } }),
+      op("aceite", "aA", { dados: { nome: "Maria Souza", assinatura: `data:image/png;base64,${"QUJD".repeat(60)}` } }),
+    ];
+    falhaNaSituacao.vezes = 1;
+    const res = await sync(envio);
+    expect(res.map((r) => [r.ok, r.status, !!r.adiada])).toEqual([[false, 500, false], [false, 0, true], [false, 0, true]]);
+    expect((await prisma.atividadeOs.findUnique({ where: { id: "aA" } })).status).not.toBe("CONCLUIDA");
+    const [de] = await sync(envio);
+    expect([de.ok, de.status]).toEqual([true, 200]);
+    expect((await vinculo("aA", "eq2"))!.situacao).toBe("FUNCIONANDO");
   });
 });

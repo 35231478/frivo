@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { STATUS_BLOQUEADOS } from "@/lib/execucao/dados";
 import { MSG_FORA_DO_ESCOPO, escopoDaSessao, filtroEscopo, type EscopoTecnico } from "@/lib/tecnico/escopo";
 import { ehDiaFuturo, msgDiaFuturo } from "@/lib/tecnico/aviso-cliente";
-import { STATUS_JA_CONCLUIDA } from "@/lib/tecnico/offline/trava";
+import { STATUS_JA_CONCLUIDA, STATUS_TECNICO_TROCADO } from "@/lib/tecnico/offline/trava";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
 
 export const MSG_BLOQUEADA = "Atividade concluída: reabra a atividade para alterar a execução.";
@@ -35,7 +35,26 @@ export interface ContextoExecucao {
   vinculo: { id: string; feito: boolean; equipamento: { id: string; tipoEquipamentoId: string | null } } | null;
   /** Quem preenche: o app do técnico (a fila de sincronização) ou o escritório (as rotas de execução da OS) */
   canal: "app" | "escritorio";
+  /** 23/12: quem grava saiu desta atividade (o escritório trocou o técnico); o que ele fez antes, sem sinal, entra */
+  saiu?: boolean;
 }
+
+/** 23/12: por quantos dias a gravação guardada no celular do técnico trocado ainda entra */
+export const DIAS_DEPOIS_DA_TROCA = 3;
+export const textoTecnicoTrocado = (oque: string) => `OS com outro técnico: ${oque} não entra mais. Fotos, respostas e medições entram.`;
+
+/** A marca da operação reservada pela sincronização (lib/tecnico/sync), antes de ser aplicada */
+export const EM_GRAVACAO = { emGravacao: true };
+
+/**
+ * 23/12: o técnico trocado já tinha gravado nesta atividade (o servidor só aceita de quem está nela: a gravação aceita é
+ * a prova de que ela era dele)? Quem nunca esteve continua recusado, como sempre. A reserva da operação que está sendo
+ * gravada agora não conta: ela existe antes de o servidor aceitar.
+ */
+const estavaNaAtividade = async (ator: Ator, atividadeId: string) => !!(await prisma.syncOperacao.findFirst({
+  where: { empresaId: ator.empresaId, usuarioId: ator.usuarioId, atividadeId, resultado: { not: EM_GRAVACAO }, processadoEm: { gte: new Date(Date.now() - DIAS_DEPOIS_DA_TROCA * 86_400_000) } },
+  select: { id: true },
+}));
 
 export const falha = (status: number, erro: string): Falha => ({ ok: false, status, erro, resposta: NextResponse.json({ erro }, { status }) });
 
@@ -85,6 +104,8 @@ export async function carregarContexto(
   op: {
     osId?: string; equipamentoId?: string; permitirBloqueada?: boolean; permitirOsCancelada?: boolean; canal?: "app" | "escritorio";
     depoisDeConcluida?: { entra: boolean; oque: string };
+    /** 23/12 (só o app): a gravação do técnico que saiu da atividade; ausente = recusada, como nas rotas do escritório */
+    depoisDaTroca?: { entra: boolean; oque: string };
   } = {},
 ): Promise<ContextoExecucao | Falha> {
   const select = {
@@ -94,9 +115,14 @@ export async function carregarContexto(
   const where = { id: atividadeId, empresaId: ator.empresaId, ...(op.osId && { ordemServicoId: op.osId }) };
   const achada = await prisma.atividadeOs.findFirst({ where, select });
   if (!achada) return falha(404, "Atividade não encontrada");
+  let saiu = false;
   if (ator.escopo.restrito) {
     const minha = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, ...filtroEscopo(ator.escopo) }, select: { id: true } });
-    if (!minha) return falha(403, MSG_FORA_DO_ESCOPO);
+    if (!minha) {
+      if (!op.depoisDaTroca || !(await estavaNaAtividade(ator, atividadeId))) return falha(403, MSG_FORA_DO_ESCOPO);
+      if (!op.depoisDaTroca.entra) return falha(STATUS_TECNICO_TROCADO, textoTecnicoTrocado(op.depoisDaTroca.oque));
+      saiu = true;
+    }
   }
   const { ordemServico: { status: statusOs, ...ordemServico }, ...resto } = achada;
   if (statusOs === "CANCELADA" && !op.permitirOsCancelada) return falha(409, MSG_OS_CANCELADA);
@@ -113,7 +139,7 @@ export async function carregarContexto(
     });
     if (!vinculo) return falha(404, "Este equipamento não está vinculado a esta atividade.");
   }
-  return { ok: true, ...ator, atividade, vinculo, canal: op.canal ?? "app" };
+  return { ok: true, ...ator, atividade, vinculo, canal: op.canal ?? "app", ...(saiu && { saiu }) };
 }
 
 /**

@@ -29,6 +29,8 @@ export async function dadosDoEditarPagar(empresaId: string, id: string, quem: { 
     where: { id, empresaId },
     include: {
       tecnico: { select: { id: true, nome: true } },
+      categoriaFinanceira: { select: { nome: true } },
+      centroCusto: { select: { nome: true } },
       despesaCampo: { select: { id: true, pagamento: true } },
       _count: { select: { despesasReembolso: true, fechamentoLinhas: true } },
     },
@@ -65,7 +67,8 @@ export async function dadosDoEditarPagar(empresaId: string, id: string, quem: { 
       valorTotal: Number(conta.valorTotal), valorPago: Number(conta.valorPago),
       dataVencimento: dia(conta.dataVencimento), dataCompetencia: dia(conta.dataCompetencia), previsaoPagamento: dia(conta.previsaoPagamento),
       formaPagamento: conta.formaPagamento, contaBancariaId: conta.contaBancariaId,
-      categoriaId: conta.categoriaId, centroCustoId: conta.centroCustoId, codigoReferencia: conta.codigoReferencia,
+      categoriaId: conta.categoriaId, categoriaNome: conta.categoriaFinanceira?.nome ?? null,
+      centroCustoId: conta.centroCustoId, centroCustoNome: conta.centroCusto?.nome ?? null, codigoReferencia: conta.codigoReferencia,
       observacao: conta.observacao, linhaDigitavel: conta.linhaDigitavel, projetoId: conta.projetoId,
       rateio,
       recorrenciaId: conta.recorrenciaId,

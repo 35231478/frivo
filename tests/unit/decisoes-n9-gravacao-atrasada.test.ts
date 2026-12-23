@@ -11,7 +11,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it } from "vitest";
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MotorSync, queEsperam } from "@/lib/tecnico/offline/motor";
-import { ENTRAM_DEPOIS_DE_CONCLUIDA, STATUS_JA_CONCLUIDA, esperaRecusada } from "@/lib/tecnico/offline/trava";
+import { ENTRAM_DEPOIS_DE_CONCLUIDA, STATUS_JA_CONCLUIDA, STATUS_TECNICO_TROCADO, esperaRecusada } from "@/lib/tecnico/offline/trava";
 import { MSG_ENTRAM_DEPOIS, textoConcluidaAntes } from "@/lib/execucao/contexto";
 import type { NovaOperacao, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 
@@ -105,6 +105,20 @@ describe("N9 — a fila do aparelho: a recusa por 'já concluída' não segura f
   const resposta: NovaOperacao = { tipo: "resposta", atividadeId: "aA", equipamentoId: "eqB", itemId: "i1", dados: { status: "OK" } };
   const marcar: NovaOperacao = { tipo: "equipamento", atividadeId: "aA", equipamentoId: "eqB", dados: { feito: true } } as NovaOperacao;
   const extra: NovaOperacao = { tipo: "adicional", atividadeId: "aA", dados: { clientId: "extra-0001", descricao: "Troca do controle", equipamentoId: null } } as NovaOperacao;
+
+  it("técnico trocado (23/12): a chegada recusada não segura o que ele registrou no equipamento", async () => {
+    const daTroca: NovaOperacao[] = [foto("foto-n9-0009"), { tipo: "tudoOk", atividadeId: "aA", equipamentoId: "eqB" } as NovaOperacao, resposta,
+      { tipo: "situacaoEquipamento", atividadeId: "aA", equipamentoId: "eqB", dados: { situacao: "FUNCIONANDO" } } as NovaOperacao];
+    s.online = false;
+    await motor.registrar([marcar, ...daTroca, extra]);
+    const [primeira] = await fila();
+    await banco.atualizar([{ ...primeira, estado: "erro", status: STATUS_TECNICO_TROCADO, erro: MSG }]);
+    s.online = true;
+    // a primeira volta a pendente só no envio forçado; aqui, a rodada comum
+    await motor.sincronizar();
+    expect(s.aplicadas).toEqual(["foto", "tudoOk", "resposta", "situacaoEquipamento"]);
+    expect((await fila()).filter((o) => o.estado !== "enviada").map((o) => [o.tipo, o.estado])).toEqual([["equipamento", "erro"], ["adicional", "pendente"]]);
+  });
 
   it("rodada seguinte: a foto e a resposta gravadas DEPOIS da recusada sobem; o resto segue esperando", async () => {
     s.atrasadas = new Set(["equipamento", "adicional"]);

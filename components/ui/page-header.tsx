@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
 
 interface PageHeaderProps {
@@ -10,13 +11,15 @@ interface PageHeaderProps {
   dica?: ReactNode;
   backHref: string;
   actions?: ReactNode;
+  /** As ações são só um botão de ícone (o ⋮): no celular ficam na linha do título, sem abrir uma linha vazia */
+  acaoCurta?: boolean;
 }
 
-export function PageHeader({ title, description, dica, backHref, actions }: PageHeaderProps) {
+export function PageHeader({ title, description, dica, backHref, actions, acaoCurta }: PageHeaderProps) {
   return (
     // No celular as ações descem para a linha de baixo, à direita, em vez de passar da borda (o título leva a linha
     // inteira); no computador, quando cabem, ficam na mesma linha como antes
-    <div className="flex flex-wrap items-start justify-between mb-6 gap-x-4 gap-y-3">
+    <div className={cn("flex items-start justify-between mb-6 gap-x-4 gap-y-3", acaoCurta ? "flex-nowrap sm:flex-wrap" : "flex-wrap")}>
       <div className="flex items-start gap-3 min-w-0">
         <Link
           href={backHref}
@@ -34,7 +37,7 @@ export function PageHeader({ title, description, dica, backHref, actions }: Page
           {description && <p className="text-sm text-ink-muted mt-1">{description}</p>}
         </div>
       </div>
-      {actions && <div data-acoes-cabecalho className="flex flex-wrap items-center justify-end gap-2 max-sm:w-full sm:shrink-0">{actions}</div>}
+      {actions && <div data-acoes-cabecalho className={cn("flex flex-wrap items-center justify-end gap-2 sm:shrink-0", acaoCurta ? "max-sm:shrink-0" : "max-sm:w-full")}>{actions}</div>}
     </div>
   );
 }

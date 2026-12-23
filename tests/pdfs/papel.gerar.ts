@@ -13,6 +13,9 @@ vi.mock("@/lib/prisma", async () => ({ prisma: (await import("./simulado")).pris
 vi.mock("@/lib/auth", async () => ({ auth: async () => (await import("./simulado")).sessao }));
 vi.mock("@/lib/modulos/pagina", async () => ({ exigirModuloNaPagina: async () => (await import("./simulado")).sessao }));
 vi.mock("@/lib/licitacoes/ficha-servidor", async (orig) => ({ ...(await orig<object>()), fichaDaLicitacao: async () => (await import("./simulado")).tabela("ficha") }));
+vi.mock("@/lib/financeiro/extrato-server", async (orig) => ({ ...(await orig<object>()), extratoDaEmpresa: async () => (await import("./simulado")).tabela("extrato") }));
+vi.mock("@/lib/financeiro/competencia-server", async (orig) => ({ ...(await orig<object>()), competenciaDaEmpresa: async () => (await import("./simulado")).tabela("competencia") }));
+vi.mock("@/lib/financeiro/fluxo-caixa-server", async (orig) => ({ ...(await orig<object>()), fluxoDiarioDaEmpresa: async () => (await import("./simulado")).tabela("fluxo") }));
 vi.mock("@/lib/publico/validade-server", async (orig) => ({ ...(await orig<object>()), linkVencidoParaQuemAbre: async () => false, medicaoVencidaNoLink: async () => false }));
 
 const SAIDA = process.env.PDFS_SAIDA!, SO = (process.env.PDFS_SO ?? "").split(",").filter(Boolean);
@@ -42,6 +45,12 @@ const licitacao = (c: Caso) => {
     itens, totais: { semCusto: 0, proposta: somaDe(itens), bdi: 0.2845 }, bdi: { administracao: 4, seguro: 0.8, risco: 1.27, garantia: 0, despesasFinanceiras: 0.59, lucro: 7.4, pis: 0.65, cofins: 3, iss: 5, cprb: 0 },
     proposta: { validadeDias: 60, prazo: "12 meses, a contar da ordem de início", condicoes: c.texto || "Pagamento em 30 dias após a liquidação da nota fiscal." } };
 };
+/** Lançamentos do extrato e da competência: uma entrada a cada duas saídas */
+const lancamentos = (c: Caso) => itensDo(c).map((i, n) => ({
+  id: i.id, dia: new Date(Date.UTC(2026, 11, 1 + (n % 28), 12)), descricao: c.texto && n === 0 ? c.texto.slice(0, 1500) : i.descricao, parcela: n % 4 === 2 ? "2/3" : null, tipo: n % 3 ? "SAIDA" : "ENTRADA", nome: n % 2 ? clienteDo(c).nome : "Distribuidora Exemplo",
+  situacao: n % 3 ? "PAGO" : "RECEBIDO", realizada: true, valor: i.valorTotal, saldo: 250000 - i.valorTotal, categoriaId: "k1", rateios: [], origem: n % 3 ? "COMPRA" : "VENDA", condicao: "À vista", repeticao: n % 5 === 0, origemFrivo: null,
+}));
+const CATEGORIAS = [{ id: "k1", nome: "Serviços de climatização", cor: "#0e586e", ativo: true }];
 const recebida = D("2026-12-18T15:00:00Z");
 const servico = (c: Caso) => c.texto ? c.texto : c.longo ? itensDo(c)[0].descricao : "Troca do compressor";
 
@@ -72,11 +81,22 @@ const DOCS: Record<string, { pagina: string; props?: object; tabelas: (c: Caso) 
     pagina: "@/app/(impressao)/financeiro/contas-pagar/[id]/recibo/page",
     tabelas: (c) => ({ empresa: empresaDo(c), contaPagar: { id: "p1", empresaId: "e1", numero: "CP-2026-0107", descricao: servico(c), status: "PAGO_TOTAL", valorPago: 154320.77, valorTotal: 154320.77, dataPagamento: recebida, formaPagamento: "PIX", atualizadoEm: recebida, fornecedor: clienteDo(c).nome, fornecedorCnpj: "12345678000195", fornecedorCadastro: null } }),
   },
+  extrato: { pagina: "@/app/(dashboard)/financeiro/extrato/imprimir/page", tabelas: (c) => ({ empresa: empresaDo(c), categoriaFinanceira: CATEGORIAS, extrato: {
+    contas: [{ id: "b1", nome: "Conta corrente", ativo: true }], escolhidas: new Set(["b1", "branco"]), periodo: { rotulo: "Dezembro de 2026" }, visiveis: lancamentos(c),
+    totais: { receitasEmAberto: { v: 12890 }, receitasRealizadas: { v: 1186135.37 }, despesasEmAberto: { v: 735 }, despesasRealizadas: { v: 38670 }, total: { v: 1159620.37 } } } }) },
+  competencia: { pagina: "@/app/(dashboard)/financeiro/competencia/imprimir/page", tabelas: (c) => ({ empresa: empresaDo(c), categoriaFinanceira: CATEGORIAS, competencia: {
+    periodo: { rotulo: "Dezembro de 2026" }, visiveis: lancamentos(c), totais: { receitas: { v: 1186135.37 }, despesas: { v: 38670 }, total: { v: 1147465.37 } } } }) },
+  // Um dia por linha: o mês tem de 28 a 31
+  "fluxo-caixa": { pagina: "@/app/(dashboard)/financeiro/fluxo-caixa/imprimir/page", tabelas: (c) => ({ empresa: empresaDo(c), fluxo: {
+    periodo: { rotulo: "Dezembro de 2026" }, contas: [{ id: "b1", nome: "Conta corrente", ativo: true }], escolhidas: new Set(["b1"]), saldoAnterior: 250000, saldoFinal: 1409620.37,
+    dias: Array.from({ length: c.itens === 40 ? 31 : 28 }, (_, n) => ({ dia: new Date(Date.UTC(2026, 11, 1 + n, 12)), ehHoje: n === 22, futuro: n > 22, recebimentos: n % 3 ? 0 : 154320.77, pagamentos: n % 2 ? 2501 : 0, transferenciasEntrada: n === 4 ? 12890 : 0, transferenciasSaida: n === 4 ? 12890 : 0, saldoFinal: 250000 + n * 1250.5 })),
+    totais: { recebimentos: 1186135.37, pagamentos: 38670, transferenciasEntrada: 12890, transferenciasSaida: 12890 } } }) },
   "licitacao-proposta": { pagina: "@/app/(impressao)/licitacoes/[id]/proposta/page", tabelas: (c) => ({ empresa: empresaDo(c), ficha: licitacao(c) }) },
 };
 
 describe("gera o papel", () => {
   mkdirSync(SAIDA, { recursive: true });
+  if (SO.length && !SO.some((d) => DOCS[d])) it.skip("nenhum destes foi pedido");
   for (const [doc, d] of Object.entries(DOCS)) for (const c of CASOS) {
     if (SO.length && !SO.includes(doc)) continue;
     it(`${doc} ${c.id}`, async () => {

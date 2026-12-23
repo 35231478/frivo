@@ -11,12 +11,15 @@ export interface PagarReabrir {
   reembolsoTipo?: string | null;
   temDespesaCampo?: boolean;
   temFechamento?: boolean;
+  /** Nasceu da folha do mês (Lançar no financeiro) */
+  daFolha?: boolean;
   notaStatus?: string | null;
 }
 export function motivoNaoReabrirPagar(c: PagarReabrir): string | null {
   if (c.status !== "CANCELADO") return NAO_CANCELADA;
   if (c.reembolsoTipo || c.temDespesaCampo) return "A conta vem de despesa de campo. Aprove a despesa de novo na OS.";
   if (c.temFechamento) return "A conta vem do fechamento do desempenho. Feche o mês de novo.";
+  if (c.daFolha) return "A conta vem da folha. Lance o mês de novo em Custo de pessoal.";
   if (c.motivoCancelamento?.startsWith("Importação desfeita")) return "A importação foi desfeita. Importe a planilha de novo.";
   if (c.notaStatus && c.notaStatus !== "LANCADA") return "A nota de compra não está lançada. Lance a nota de novo.";
   if (Number(c.valorTotal) <= 0) return "Conta sem valor.";

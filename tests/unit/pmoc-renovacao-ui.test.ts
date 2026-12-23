@@ -275,7 +275,7 @@ describe("PMOC › Renovar: confirmar", () => {
 describe("PMOC › Renovar: depois de renovar", () => {
   it("o plano novo abre com o aviso do que falta: anexar a nova ART, conferir e publicar", async () => {
     await abrirEditor({ inicial: plano({ id: "p2", status: "RASCUNHO", artNumero: null }), renovadoRecente: true });
-    expect(texto($("[data-toast='sucesso']"))).toBe("Renovação criada como Rascunho, com o cronograma. Anexe a nova ART, confira e publique.");
+    expect(texto($("[data-toast='sucesso'] [data-toast-texto]"))).toBe("Renovação criada como Rascunho, com o cronograma. Anexe a nova ART, confira e publique.");
   });
 
   it("a faixa de vencimento do plano aponta para 'Renovar' (e não mais para a cópia)", async () => {

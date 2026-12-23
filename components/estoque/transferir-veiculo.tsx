@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeftRight } from "lucide-react";
+import { enviarConferindoRepetida } from "@/lib/ao-mesmo-tempo/enviar";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,9 +61,8 @@ export function TransferirVeiculo({ veiculoId, rotuloVeiculo, produtosIda, produ
     if (acimaDoVeiculo) { setErro(`O veículo tem ${formatarQtd(produto.saldoVeiculo!)} ${produto.unidade} deste produto.`); return; }
     setEnviando(true); setErro(null);
     try {
-      const r = await fetch(`/api/estoque/veiculos/${veiculoId}/transferencias`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ produtoId: produto.id, quantidade: n, sentido, observacao: obs.trim() || null }),
+      const r = await enviarConferindoRepetida(`/api/estoque/veiculos/${veiculoId}/transferencias`, {
+        produtoId: produto.id, quantidade: n, sentido, observacao: obs.trim() || null,
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(j.erro ?? "Não foi possível transferir."); return; }

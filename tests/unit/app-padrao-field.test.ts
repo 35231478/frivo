@@ -29,8 +29,6 @@ describe("nomes do app", () => {
       "lib/tecnico/tipo-sugestao.ts", // "Pela foto do aparelho": o de ar
       "lib/tecnico/chegada-gps.ts", // texto gravado no histórico
       "lib/tecnico/primeiro-acesso.ts", // o texto da Privacidade tem versão: mudar pede a ciência de todos outra vez
-      // Estes três mudam no 35231478/frivo#1408: a troca vem depois que ele entrar, para não dar conflito
-      "components/tecnico/indicador-sync.tsx", "lib/tecnico/offline/armazenamento.ts", "lib/tecnico/offline/outros-no-aparelho.ts",
     ])).toEqual([]);
   });
 

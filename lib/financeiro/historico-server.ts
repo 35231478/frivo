@@ -176,14 +176,14 @@ export async function historicoDaEmpresa(
   }
   for (const r of recebimentos) linhas.push({
     id: `recebimento:${r.id}`, fonte: "recebimento", quando: iso(r.criadoEm), usuario: r.usuario?.nome ?? null,
-    acao: `Informou o recebimento da receita ${entreAspas(r.contaReceber.descricao)}`,
+    acao: `Baixou o recebimento ${entreAspas(r.contaReceber.descricao)}`,
     detalhe: r.origem === "BOLETO" ? "Boleto pago, baixa automática pelo banco" : null,
     // O que entrou de fato: o valor da baixa, mais juros e multa, menos o desconto do boleto
     valor: num(dinheiroDoRecebimento(r)), sentido: "ENTRADA", ...receber(r.contaReceber.id),
   });
   for (const r of estornosReceb) linhas.push({
     id: `recebimento-estorno:${r.id}`, fonte: "recebimento-estorno", quando: iso(r.estornadoEm!), usuario: r.estornadoPor?.nome ?? null,
-    acao: `Estornou o recebimento da receita ${entreAspas(r.contaReceber.descricao)}`, detalhe: r.motivoEstorno,
+    acao: `Estornou o recebimento ${entreAspas(r.contaReceber.descricao)}`, detalhe: r.motivoEstorno,
     valor: num(r.valor), sentido: "ENTRADA", ...receber(r.contaReceber.id),
   });
   for (const d of despesas) linhas.push({
@@ -199,12 +199,12 @@ export async function historicoDaEmpresa(
   }
   for (const p of pagamentos) linhas.push({
     id: `pagamento:${p.id}`, fonte: "pagamento", quando: iso(p.criadoEm), usuario: p.usuario?.nome ?? null,
-    acao: `Informou o pagamento da despesa ${entreAspas(p.contaPagar.descricao)}`, detalhe: null,
+    acao: `Adicionou o pagamento ${entreAspas(p.contaPagar.descricao)}`, detalhe: null,
     valor: num(p.valor), sentido: "SAIDA", ...pagar(p.contaPagar.id),
   });
   for (const p of estornosPag) linhas.push({
     id: `pagamento-estorno:${p.id}`, fonte: "pagamento-estorno", quando: iso(p.estornadoEm!), usuario: p.estornadoPor?.nome ?? null,
-    acao: `Estornou o pagamento da despesa ${entreAspas(p.contaPagar.descricao)}`, detalhe: p.motivoEstorno,
+    acao: `Estornou o pagamento ${entreAspas(p.contaPagar.descricao)}`, detalhe: p.motivoEstorno,
     valor: num(p.valor), sentido: "SAIDA", ...pagar(p.contaPagar.id),
   });
   for (const c of conciliacoes) linhas.push({

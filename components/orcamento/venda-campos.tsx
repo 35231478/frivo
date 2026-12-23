@@ -15,6 +15,7 @@ import {
   MAX_OBSERVACAO_NOTA, MAX_OBSERVACAO_PAGAMENTO, motivoPlanoDaVenda, planoDaVenda, planoNoTotal, vencimentoSugerido,
   type ModoVenda, type SituacaoVenda,
 } from "@/lib/orcamentos/venda";
+import { naturezaDoPerfil, type PerfilNfe } from "@/lib/nfe/natureza-sugerida";
 import { chaveHojeBR } from "@/lib/fuso";
 import { LABELS_FORMA_PAGAMENTO, formatarData, formatarMoeda } from "@/lib/utils";
 
@@ -24,6 +25,9 @@ import { LABELS_FORMA_PAGAMENTO, formatarData, formatarMoeda } from "@/lib/utils
  */
 export interface VendaInicial {
   dataVenda?: string | null;
+  /** A data do orçamento (a da lista); na venda, é a dataVenda */
+  dataOrcamento?: string | null;
+  naturezaId?: string | null;
   categoriaId?: string | null;
   centroCustoId?: string | null;
   contaBancariaId?: string | null;
@@ -38,20 +42,27 @@ export interface DadosDaVenda {
   vendedorId: string | null;
   vendedores: { id: string; nome: string }[];
   podeTrocar: boolean;
+  /** As naturezas de operação da NF-e de produto (vazio = o campo não aparece) */
+  naturezas?: { id: string; nome: string; tipo: string; destinatario: string | null }[];
 }
 
-export function useVenda({ inicial, dados, podeAprovar, retomar, total, parcelas, diaFaturamento }: {
+export function useVenda({ inicial, dados, podeAprovar, retomar, aprovada = false, criarVenda = false, total, parcelas, diaFaturamento }: {
   inicial?: VendaInicial;
   dados?: DadosDaVenda;
   podeAprovar: boolean;
   /** Registro que já existe (ou cópia): abre Em andamento, abrir nunca aprova nada sozinho */
   retomar: boolean;
+  /** Editando a venda já aprovada: a situação não muda aqui */
+  aprovada?: boolean;
+  /** "Criar venda" a partir do orçamento: a data da venda é a de hoje, não a do orçamento */
+  criarVenda?: boolean;
   total: number;
   parcelas: number;
   diaFaturamento?: number | null;
 }) {
-  const [situacao, setSituacao] = useState<SituacaoVenda>(podeAprovar && !retomar ? "APROVADA" : "EM_ANDAMENTO");
-  const [dataVenda, setDataVenda] = useState(inicial?.dataVenda || chaveHojeBR());
+  const [situacao, setSituacao] = useState<SituacaoVenda>(aprovada || (podeAprovar && !retomar) ? "APROVADA" : "EM_ANDAMENTO");
+  const [dataVenda, setDataVenda] = useState(inicial?.dataVenda || (!criarVenda && inicial?.dataOrcamento) || chaveHojeBR());
+  const [naturezaId, setNaturezaId] = useState(inicial?.naturezaId ?? "");
   const [categoriaId, setCategoriaId] = useState(inicial?.categoriaId ?? "");
   const [centroCustoId, setCentroCustoId] = useState(inicial?.centroCustoId ?? "");
   const [contaBancariaId, setContaBancariaId] = useState(inicial?.contaBancariaId ?? "");
@@ -70,10 +81,15 @@ export function useVenda({ inicial, dados, podeAprovar, retomar, total, parcelas
     return planoDaVenda(total, parcelas, vencimento);
   }, [edicao, total, parcelas, vencimento]);
   return {
+    aprovada, naturezaId, setNaturezaId,
     situacao, setSituacao, dataVenda, setDataVenda, categoriaId, setCategoriaId, centroCustoId, setCentroCustoId, contaBancariaId, setContaBancariaId,
     observacaoPagamento, setObservacaoPagamento, observacaoNota, setObservacaoNota, vendedorId, setVendedorId,
     vencimento, plano, motivoPlano: motivoPlanoDaVenda(total, plano),
-    mudarVencimento: (v: string) => { setVencimentoEscolhido(v); setEdicao(null); },
+    // As datas e os valores voltam a ser os do plano; a forma escolhida em cada parcela continua
+    mudarVencimento: (v: string) => {
+      setVencimentoEscolhido(v);
+      setEdicao(plano.some((p) => p.forma) ? { plano: planoDaVenda(total, parcelas, v).map((p, i) => ({ ...p, forma: plano[i]?.forma ?? null })), total } : null);
+    },
     mudarParcela: (i: number, campo: keyof ParcelaPlano, v: string) => setEdicao({ plano: mudarParcela(plano, i, campo, v), total }),
     /** A quantidade mudou: as parcelas voltam a ser iguais */
     refazerParcelas: () => setEdicao(null),
@@ -86,6 +102,9 @@ export function corpoDaVenda(v: VendaNaTela, modo: ModoVenda) {
   const venda = modo !== "ORCAMENTO";
   return {
     dataVenda: modo === "AVULSA" ? v.dataVenda || null : null,
+    // Orçamento e recorrente: a data do registro (a lista filtra e ordena por ela)
+    ...(modo !== "AVULSA" && v.dataVenda && { dataOrcamento: v.dataVenda }),
+    naturezaId: (venda && v.naturezaId) || null,
     parcelasPlano: modo === "AVULSA" && v.plano.length ? v.plano : null,
     categoriaId: (venda && v.categoriaId) || null,
     centroCustoId: (venda && v.centroCustoId) || null,
@@ -101,7 +120,7 @@ export function VendaInformacoes({ venda: v, codigo, podeAprovar }: { venda: Ven
     <FormGrid cols={3}>
       <FormField label="Situação da negociação" required name="situacaoVenda" valor={v.situacao}
         dica="Aprovada: ao salvar, gera a OS e a cobrança. Em andamento: só grava a venda, sem OS e sem cobrança, até a aprovação.">
-        <Select value={v.situacao} onChange={(e) => v.setSituacao(e.target.value as SituacaoVenda)} data-situacao-venda>
+        <Select value={v.situacao} onChange={(e) => v.setSituacao(e.target.value as SituacaoVenda)} disabled={v.aprovada} data-situacao-venda>
           <option value="APROVADA" disabled={!podeAprovar}>Aprovada</option>
           <option value="EM_ANDAMENTO">Em andamento</option>
         </Select>
@@ -202,7 +221,7 @@ export function VendaPagamento({ venda: v, avulsa, forma, onForma, parcelas, onP
                 {aberto ? "Ocultar parcelas" : "Editar parcelas"}
               </Button>
             </div>
-            {(aberto || !!erroPlano) && <div className="max-w-xl"><TabelaParcelas plano={v.plano} total={total} onMudar={v.mudarParcela} /></div>}
+            {(aberto || !!erroPlano) && <div className="max-w-2xl"><TabelaParcelas plano={v.plano} total={total} onMudar={v.mudarParcela} comForma /></div>}
           </div>
         )}
       </FormSection>
@@ -224,8 +243,15 @@ export function BlocoRecolhido({ titulo, aberto = false, dado, children }: { tit
   );
 }
 
-/** Observações de pagamento e informações fiscais da venda */
-export function VendaObservacoes({ venda: v, recorrente }: { venda: VendaNaTela; recorrente: boolean }) {
+/**
+ * Observações de pagamento e informações fiscais da venda. A natureza de operação (só com produto) vem preenchida com a
+ * que combina com o cliente, a mesma que a emissão sugere; escolher outra grava na venda.
+ */
+export function VendaObservacoes({ venda: v, recorrente, naturezas = [], perfilNfe, comProduto = false }: {
+  venda: VendaNaTela; recorrente: boolean; naturezas?: DadosDaVenda["naturezas"]; perfilNfe?: PerfilNfe | null; comProduto?: boolean;
+}) {
+  const sugerida = naturezaDoPerfil(naturezas, perfilNfe ?? "NAO_CONTRIBUINTE");
+  const comNatureza = comProduto && !!sugerida;
   return (
     <>
       <BlocoRecolhido titulo="Observações de pagamento" aberto={!!v.observacaoPagamento} dado="observacoes-pagamento">
@@ -233,7 +259,15 @@ export function VendaObservacoes({ venda: v, recorrente }: { venda: VendaNaTela;
           <Textarea value={v.observacaoPagamento} onChange={(e) => v.setObservacaoPagamento(e.target.value)} rows={3} maxLength={MAX_OBSERVACAO_PAGAMENTO} data-observacao-pagamento />
         </FormField>
       </BlocoRecolhido>
-      <BlocoRecolhido titulo="Informações fiscais" aberto={!!v.observacaoNota} dado="informacoes-fiscais">
+      <BlocoRecolhido titulo="Informações fiscais" aberto={!!v.observacaoNota || !!v.naturezaId} dado="informacoes-fiscais">
+        {comNatureza && (
+          <FormField label="Natureza de operação" name="naturezaId" valor={v.naturezaId || sugerida.id} dica="Da NF-e de produto. Vem do perfil fiscal do cliente e pode ser trocada aqui ou na emissão.">
+            <Select value={v.naturezaId || sugerida.id} onChange={(e) => v.setNaturezaId(e.target.value === sugerida.id ? "" : e.target.value)} data-natureza-venda>
+              {v.naturezaId && !naturezas.some((n) => n.id === v.naturezaId) && <option value={v.naturezaId}>Natureza atual (inativa)</option>}
+              {naturezas.map((n) => <option key={n.id} value={n.id}>{n.nome}</option>)}
+            </Select>
+          </FormField>
+        )}
         <FormField label="Observações complementares da nota fiscal" dica="Vai no fim da discriminação da NFS-e e nas informações complementares da NF-e.">
           <Textarea value={v.observacaoNota} onChange={(e) => v.setObservacaoNota(e.target.value)} rows={3} maxLength={MAX_OBSERVACAO_NOTA} data-observacao-nota />
         </FormField>

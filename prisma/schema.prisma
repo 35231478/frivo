@@ -578,6 +578,8 @@ model Empresa {
   colaboradoresFolha      ColaboradorFolha[]
   modelosEncargos         ModeloEncargos[]
   folhaSnapshots          FolhaSnapshot[]
+  folhasFinanceiro FolhaFinanceiro[]
+  folhaFinanceiroItens FolhaFinanceiroItem[]
   folhaLancamentos        FolhaLancamento[]
   issMunicipios           IssMunicipio[]
   servicoMunicipios       ServicoMunicipio[]
@@ -599,6 +601,7 @@ model Empresa {
   rateiosPagarCentros     ContaPagarRateioCentro[]
   anexosReceber           ContaReceberAnexo[]
   anexosPagar             ContaPagarAnexo[]
+  anexosTransferencia     TransferenciaContaAnexo[]
   anexosFornecedor        FornecedorAnexo[]
   anexosExcluidos         AnexoExcluido[]
   centrosCusto            CentroCusto[]
@@ -697,6 +700,7 @@ model Empresa {
   agendamentosRelatorio AgendamentoRelatorio[]
   relatorioEnvios RelatorioEnvio[]
   pacotesContador PacoteContadorEnvio[]
+  financeiroFechamentos FinanceiroFechamento[]
   relatoriosPersonalizados RelatorioPersonalizado[]
   manuaisEquipamento ManualEquipamento[]
   /// T5 (leva de campo 05/12): equipamentos desvinculados de OS com o que foi apagado (recuperável)
@@ -726,6 +730,8 @@ model Empresa {
   formulariosVinculos     FormularioVinculo[]
   formulariosHistorico    FormularioHistorico[]
   formulariosPreenchimentos FormularioPreenchimento[]
+  portalVideoEnvios       PortalVideoEnvio[]
+
   @@map("empresas")
 }
 
@@ -985,6 +991,9 @@ model Configuracao {
   /// Portal, rodada 3 (PR 3): dias depois do fim do mês de competência em que a preventiva do PMOC ainda conta como
   /// em dia (no portal e no relatório mensal do contrato). 0 = só dentro do mês de competência (padrão)
   preventivaToleranciaDias Int    @default(0) @map("preventiva_tolerancia_dias")
+  /// Portal: quantos vídeos o cliente envia em cada chamado e por dia, somando os chamados dele (lib/portal/limite-video)
+  portalVideosPorChamado  Int     @default(5) @map("portal_videos_por_chamado")
+  portalVideosPorDia      Int     @default(10) @map("portal_videos_por_dia")
   /// Leva 05/12 (R2): o envio do relatório ao cliente. CONFERIR (padrão) = o escritório confere e envia na OS;
   /// AUTOMATICO = sai por e-mail aos contatos marcados quando a OS conclui (lib/relatorio-envio)
   relatorioEnvioModo       String  @default("CONFERIR") @map("relatorio_envio_modo")
@@ -1155,6 +1164,9 @@ model Configuracao {
   faturarMesUltima       String?   @map("faturar_mes_ultima")
   faturarMesUltimaEm     DateTime? @map("faturar_mes_ultima_em")
   faturarMesUltimoResumo Json?     @map("faturar_mes_ultimo_resumo")
+  /// Folha no financeiro (prisma/sql/2027-07-07_folha_no_financeiro.sql): o que da folha vira conta a pagar, com categoria,
+  /// centro, fornecedor e vencimento de cada item (lib/folha/financeiro.ts, ConfigFolha). Vazio = o padrão do regime
+  folhaFinanceiro        Json?     @map("folha_financeiro")
   /// Frivo IA, Fase 3: o limite de gasto mensal da IA da empresa em US$ (nulo = o padrão, US$ 50 ou IA_LIMITE_MENSAL_USD)
   iaLimiteMensalUsd      Decimal?  @map("ia_limite_mensal_usd") @db.Decimal(10, 2)
 
@@ -1394,6 +1406,7 @@ model Usuario {
   orcamentoAnexos        OrcamentoAnexo[]            @relation("OrcamentoAnexoAutor")
   contaReceberAnexos     ContaReceberAnexo[]         @relation("ContaReceberAnexoAutor")
   contaPagarAnexos       ContaPagarAnexo[]           @relation("ContaPagarAnexoAutor")
+  transferenciaAnexos    TransferenciaContaAnexo[]   @relation("TransferenciaAnexoAutor")
   fornecedorAnexos       FornecedorAnexo[]           @relation("FornecedorAnexoAutor")
   documentosImportados   DocumentoImportado[]        @relation("DocumentoImportadoPor")
   documentosResolvidos   DocumentoImportado[]        @relation("DocumentoResolvidoPor")
@@ -1476,6 +1489,7 @@ model Usuario {
   conversaSetores      ConversaSetorAtendente[]
 
   folhaLancamentosCriados FolhaLancamento[] @relation("FolhaLancamentoCriadoPor")
+  financeiroFechamentos FinanceiroFechamento[] @relation("FinanceiroFechamentoUsuario")
 
   /// Atendimento WhatsApp (Fase 1)
   whatsappContasCriadas       WhatsappConta[]    @relation("WhatsappContaCriadaPor")
@@ -3600,6 +3614,8 @@ model OrdemServico {
   /// Retorno programado: os combinados ao concluir esta OS e o que esta OS atendeu (Cliente confirmou)
   retornosCombinados       RetornoProgramado[] @relation("RetornoOsOrigem")
   retornosAtendidos        RetornoProgramado[] @relation("RetornoOsGerada")
+  portalVideoEnvios       PortalVideoEnvio[]
+
   @@unique([numero, empresaId])
   @@index([empresaId, status])
   @@index([empresaId, criadoEm])
@@ -4944,6 +4960,27 @@ enum StatusMedicao {
   APROVADA
 }
 
+/// Portal: a vaga de cada vídeo do chamado, aberta antes da primeira parte. Conta também o envio que nunca termina.
+model PortalVideoEnvio {
+  id               String    @id @default(cuid())
+  empresaId        String    @map("empresa_id")
+  clienteId        String    @map("cliente_id")
+  contatoClienteId String    @map("contato_cliente_id")
+  ordemServicoId   String    @map("ordem_servico_id")
+  /// O mesmo de os_anexos.client_id
+  clientId         String    @unique @map("client_id")
+  partes           Int
+  criadoEm         DateTime  @default(now()) @map("criado_em")
+  concluidoEm      DateTime? @map("concluido_em")
+
+  empresa      Empresa      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  ordemServico OrdemServico @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, clienteId, criadoEm])
+  @@index([ordemServicoId])
+  @@map("portal_video_envios")
+}
+
 // ─────────────────────────────────────────────
 // ANEXOS DA OS
 // ─────────────────────────────────────────────
@@ -5093,6 +5130,10 @@ model Orcamento {
   parcelasPlano           Json?             @map("parcelas_plano")
   observacaoPagamento     String?           @map("observacao_pagamento") @db.Text
   observacaoNota          String?           @map("observacao_nota") @db.Text
+  /// A data do orçamento ou da venda: a que a lista mostra e o período usa (na venda, igual a dataVenda). A natureza de
+  /// operação da venda vai para a NF-e (vazio = a sugerida). SQL: prisma/sql/2027-07-07_venda_data_natureza.sql
+  dataOrcamento           DateTime?         @default(dbgenerated("((now() AT TIME ZONE 'America/Sao_Paulo'::text))::date")) @map("data_orcamento") @db.Date
+  naturezaId              String?           @map("natureza_id")
   /// Garantias (texto curto: "90 dias", "Conforme fabricante"); saem nas Condições do documento
   garantiaServico         String?           @map("garantia_servico")
   garantiaPecas           String?           @map("garantia_pecas")
@@ -5214,6 +5255,9 @@ model Orcamento {
   @@index([categoriaId])
   @@index([centroCustoId])
   @@index([contaBancariaId])
+  natureza      NaturezaOperacao?    @relation("OrcamentoNatureza", fields: [naturezaId], references: [id], onDelete: SetNull)
+  @@index([naturezaId])
+  @@index([empresaId, dataOrcamento])
 
   @@unique([codigo, empresaId])
   @@index([empresaId, status])
@@ -5895,6 +5939,7 @@ model ContaReceber {
   recorrenciaId     String?                  @map("recorrencia_id")
   recorrenciaNumero Int?                     @map("recorrencia_numero")
   recorrencia       ContaReceberRecorrencia? @relation(fields: [recorrenciaId], references: [id], onDelete: SetNull)
+  documentosImportados DocumentoImportado[]
 
   @@unique([contratoId, refAno, refMes])
   @@unique([recorrenciaId, recorrenciaNumero])
@@ -6101,11 +6146,40 @@ model TransferenciaConta {
   excluidaPor  Usuario?      @relation("TransferenciaExcluidaPor", fields: [excluidaPorId], references: [id], onDelete: SetNull)
   /// As linhas do extrato do banco ligadas a ela (uma por lado, cada uma na sua conta)
   conciliacoes Conciliacao[]
+  anexos       TransferenciaContaAnexo[]
 
   @@index([empresaId, data])
   @@index([contaOrigemId])
   @@index([contaDestinoId])
   @@map("transferencias_contas")
+}
+
+/// O comprovante da transferência entre contas (PDF ou imagem), com o arquivo fora do banco, como o da despesa
+model TransferenciaContaAnexo {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  transferenciaId String   @map("transferencia_id")
+  nome            String
+  /// MIME decidido pelos BYTES (application/pdf ou imagem)
+  tipo            String
+  tamanho         Int
+  /// O arquivo no banco só quando o armazenamento falhou ou está desligado (arquivoPendente); senão, vazio
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  /// sha256 (hex) do arquivo gravado no armazenamento — conferido ao gravar
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  criadoPorId     String?  @map("criado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+
+  empresa       Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  transferencia TransferenciaConta @relation(fields: [transferenciaId], references: [id], onDelete: Cascade)
+  criadoPor     Usuario?           @relation("TransferenciaAnexoAutor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([transferenciaId])
+  @@index([empresaId])
+  @@index([chaveArquivo])
+  @@map("transferencia_conta_anexos")
 }
 
 /// Conciliação bancária (docs/fluxo-extrato/proposta.md, Parte 7): um arquivo OFX importado numa conta. O arquivo
@@ -6154,6 +6228,9 @@ model ExtratoItem {
   situacao        String    @default("PENDENTE")
   arquivadoPorId  String?   @map("arquivado_por_id")
   arquivadoEm     DateTime? @map("arquivado_em")
+  /// REPETIDA: arquivada sozinha na importação (mesma data, descrição e valor de uma linha que a conta já tinha, com
+  /// outro identificador do banco). Nulo = arquivada por uma pessoa
+  arquivadoMotivo String?   @map("arquivado_motivo")
   criadoEm        DateTime  @default(now()) @map("criado_em")
 
   empresa       Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
@@ -6183,6 +6260,11 @@ model Conciliacao {
   criadoEm        DateTime  @default(now()) @map("criado_em")
   desfeitaEm      DateTime? @map("desfeita_em")
   desfeitaPorId   String?   @map("desfeita_por_id")
+  /// Feita sozinha ao importar o extrato (o par de mesmo valor e data, ou a regra que cria o lançamento)
+  automatica      Boolean   @default(false)
+  /// O que a conciliação fez no Frivo: BAIXA (deu a baixa da conta em aberto) ou LANCAMENTO (criou o lançamento).
+  /// Nulo = só ligou. É por ele que o Desfazer das automáticas devolve cada lançamento a como estava
+  criou           String?
 
   empresa       Empresa                  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   extratoItem   ExtratoItem              @relation(fields: [extratoItemId], references: [id], onDelete: Cascade)
@@ -6206,6 +6288,9 @@ model ConciliacaoPreferencia {
   empresaId       String   @id @map("empresa_id")
   exata           Boolean  @default(true)
   aproximada      Boolean  @default(true)
+  /// Conciliar sozinho ao importar: o par exato e o aproximado. Desligado até a empresa ligar
+  conciliarExata      Boolean @default(false) @map("conciliar_exata")
+  conciliarAproximada Boolean @default(false) @map("conciliar_aproximada")
   atualizadoPorId String?  @map("atualizado_por_id")
   atualizadoEm    DateTime @updatedAt @map("atualizado_em")
 
@@ -6217,7 +6302,9 @@ model ConciliacaoPreferencia {
 
 /// Configurar conciliação › Automações (docs/fluxo-extrato/proposta.md, Parte 7, F11): quando a descrição da linha do
 /// banco contém o texto, o Novo lançamento já vem com a descrição, a categoria, o cliente/fornecedor e o centro de custo
-/// da regra. Por empresa; RECEITA vale para a linha de entrada, DESPESA para a de saída.
+/// da regra. Por empresa; RECEITA vale para a linha de entrada, DESPESA para a de saída. `condicoes` são até 10 (campo,
+/// operador e valor), todas precisam valer; sem elas (regra antiga), vale o `texto`. `ordem`: a menor vale primeiro.
+/// `conciliar`: ao importar, cria o lançamento e concilia sozinha.
 model ConciliacaoAutomacao {
   id            String   @id @default(cuid())
   empresaId     String   @map("empresa_id")
@@ -6229,6 +6316,12 @@ model ConciliacaoAutomacao {
   fornecedorId  String?  @map("fornecedor_id")
   centroCustoId String?  @map("centro_custo_id")
   ativo         Boolean  @default(true)
+  nome          String?
+  ordem         Int      @default(0)
+  condicoes     Json?
+  conciliar     Boolean  @default(false)
+  /// EXTRATO (a conciliação bancária) | DOCUMENTO (Importações): onde a regra vale. Texto + CHECK no banco
+  escopo        String   @default("EXTRATO")
   criadoPorId   String?  @map("criado_por_id")
   criadoEm      DateTime @default(now()) @map("criado_em")
   atualizadoEm  DateTime @updatedAt @map("atualizado_em")
@@ -6939,6 +7032,8 @@ model ContaPagar {
   despesasReembolso   DespesaCampo[]              @relation("ReembolsoDespesas")
   /// COM-1 — a linha do fechamento do mês (bônus + comissão) que gerou esta conta
   fechamentoLinhas    DesempenhoFechamentoLinha[] @relation("FechamentoLinhaContaPagar")
+  /// O item da folha do mês que gerou esta conta (Lançar no financeiro)
+  folhaItem           FolhaFinanceiroItem?
 
   @@unique([numero, empresaId])
   /// Uma conta por competência da regra: é esta trava que impede a geração dobrada
@@ -8438,6 +8533,50 @@ model FolhaSnapshot {
   @@map("folha_snapshots")
 }
 
+/// Lançar a folha no financeiro (prisma/sql/2027-07-07_folha_no_financeiro.sql): uma linha por competência, a trava de quem
+/// lança e de quem reabre
+model FolhaFinanceiro {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  /// "AAAA-MM"
+  competencia     String    @db.VarChar(7)
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  reabertaEm      DateTime? @map("reaberta_em")
+  reabertaPorNome String?   @map("reaberta_por_nome")
+
+  empresa Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  itens   FolhaFinanceiroItem[]
+
+  @@unique([empresaId, competencia])
+  @@map("folha_financeiro")
+}
+
+/// Uma conta a pagar nascida da folha. A chave é única no mês: a mesma folha não vira conta duas vezes
+model FolhaFinanceiroItem {
+  id             String   @id @default(cuid())
+  empresaId      String   @map("empresa_id")
+  folhaId        String   @map("folha_id")
+  /// "SALARIO:<colaborador>", "FGTS", "VT"…
+  chave          String   @db.VarChar(80)
+  item           String   @db.VarChar(30)
+  contaPagarId   String?  @unique @map("conta_pagar_id")
+  /// O valor da folha quando foi lançada: refeita a folha, a prévia mostra a diferença
+  valorFolha     Decimal  @map("valor_folha") @db.Decimal(12, 2)
+  /// Segue o sigilo da folha (salário, FGTS, INSS); o benefício do conjunto, não
+  sigilosa       Boolean  @default(true)
+  lancadoPorId   String?  @map("lancado_por_id")
+  lancadoPorNome String   @map("lancado_por_nome")
+  lancadoEm      DateTime @default(now()) @map("lancado_em")
+
+  empresa    Empresa         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  folha      FolhaFinanceiro @relation(fields: [folhaId], references: [id], onDelete: Cascade)
+  contaPagar ContaPagar?     @relation(fields: [contaPagarId], references: [id], onDelete: SetNull)
+
+  @@unique([folhaId, chave])
+  @@index([empresaId])
+  @@map("folha_financeiro_itens")
+}
+
 /// Lançamentos do mês (anotação do dono, 30/11): hora extra, bônus e desconto de UM colaborador numa competência.
 /// Entram no custo do mês (lib/folha/server › folhaAtual) e na foto do "Fechar mês". Editáveis enquanto a competência
 /// não foi fechada; "excluir" só marca (excluido_em/por): a folha é razão, a linha fica.
@@ -8599,6 +8738,16 @@ model DocumentoImportado {
   leituraErro     String?   @map("leitura_erro")
   lidoEm          DateTime? @map("lido_em")
   contaPagarId    String?   @map("conta_pagar_id")
+  /// DESPESA | RECEITA (texto + CHECK no banco): o Transformar em troca um pelo outro
+  tipoLancamento  String    @default("DESPESA") @map("tipo_lancamento")
+  contaReceberId  String?   @map("conta_receber_id")
+  /// Um arquivo com vários lançamentos: as outras linhas apontam para a primeira, que guarda o arquivo
+  documentoOrigemId String? @map("documento_origem_id")
+  parte           Int       @default(1)
+  /// O arquivo foi para uma conta que já existia (Buscar lançamento), em vez de criar outra
+  anexado         Boolean   @default(false)
+  /// O nome da automação que criou a conta sozinha
+  gravadoPorRegra String?   @map("gravado_por_regra")
   criadoPorId     String?   @map("criado_por_id")
   criadoEm        DateTime  @default(now()) @map("criado_em")
   resolvidoEm     DateTime? @map("resolvido_em")
@@ -8606,12 +8755,17 @@ model DocumentoImportado {
 
   empresa      Empresa     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   contaPagar   ContaPagar? @relation(fields: [contaPagarId], references: [id], onDelete: SetNull)
+  contaReceber ContaReceber? @relation(fields: [contaReceberId], references: [id], onDelete: SetNull)
+  documentoOrigem DocumentoImportado? @relation("PartesDoDocumento", fields: [documentoOrigemId], references: [id], onDelete: Cascade)
+  partes       DocumentoImportado[] @relation("PartesDoDocumento")
   criadoPor    Usuario?    @relation("DocumentoImportadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
   resolvidoPor Usuario?    @relation("DocumentoResolvidoPor", fields: [resolvidoPorId], references: [id], onDelete: SetNull)
 
   @@unique([empresaId, sha256])
   @@index([empresaId, situacao, criadoEm])
   @@index([contaPagarId])
+  @@index([contaReceberId])
+  @@index([documentoOrigemId])
   @@map("documentos_importados")
 }
 
@@ -8930,6 +9084,10 @@ model NotaFiscal {
   plugnotasId       String?   @unique @map("plugnotas_id")
   protocolo         String?
   numero            String?
+  /// O recibo provisório (RPS) que virou a nota, como o PlugNotas informa na consulta. Vazio nas notas de antes.
+  /// SQL: prisma/sql/2027-07-06_nfse_rps.sql
+  rpsNumero         String?   @map("rps_numero")
+  rpsSerie          String?   @map("rps_serie")
   codigoVerificacao String?   @map("codigo_verificacao")
   autorizadaEm      DateTime? @map("autorizada_em")
   /// Endereços do PDF/XML no PlugNotas (exigem o token: a tela baixa pelo nosso servidor)
@@ -12961,6 +13119,7 @@ model NaturezaOperacao {
 
   empresa Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   regras  RegraFiscalProduto[]
+  orcamentos Orcamento[] @relation("OrcamentoNatureza")
 
   @@unique([empresaId, nome])
   @@map("naturezas_operacao")
@@ -13083,6 +13242,29 @@ model PacoteContadorEnvio {
 
   @@index([empresaId, criadoEm])
   @@map("pacotes_contador_envios")
+}
+
+/// Fechamento do mês à mão: quem fechou e quem reabriu cada mês do financeiro (lib/financeiro/mes-fechado). Uma linha
+/// por ato, nunca alterada: o mês está fechado quando o ato mais recente é FECHAR
+/// (prisma/sql/2027-07-06_fechamento_do_mes.sql)
+model FinanceiroFechamento {
+  id          String   @id @default(cuid())
+  empresaId   String   @map("empresa_id")
+  /// "AAAA-MM"
+  competencia String   @db.VarChar(7)
+  /// FECHAR | REABRIR
+  acao        String
+  motivo      String?
+  usuarioId   String?  @map("usuario_id")
+  /// O nome fica gravado: apagar o usuário não apaga o registro
+  usuarioNome String   @map("usuario_nome")
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  usuario Usuario? @relation("FinanceiroFechamentoUsuario", fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId, competencia, criadoEm])
+  @@map("financeiro_fechamentos")
 }
 
 /// NF-e de produto (PR3): a nota de venda, remessa ou devolução de PRODUTO (modelo 55), emitida pelo PlugNotas (só o

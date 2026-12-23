@@ -202,7 +202,7 @@ export const TAMANHO_MAX_FOTO = 5 * 1024 * 1024;
 export const TAMANHO_MAX_PDF = 10 * 1024 * 1024;
 
 /** Os primeiros bytes → o tipo de imagem para a API (JPG, PNG ou WEBP) */
-function tipoImagem(b: Uint8Array): "image/jpeg" | "image/png" | "image/webp" {
+export function tipoImagem(b: Uint8Array): "image/jpeg" | "image/png" | "image/webp" {
   if (b[0] === 0x89 && b[1] === 0x50) return "image/png";
   if (b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57) return "image/webp";
   return "image/jpeg";

@@ -196,10 +196,16 @@ describe("folha e NFS-e são razão: nada se apaga", () => {
       const src = ler(arq);
       // A nota com falha (rejeitada ou interrompida) nunca foi emitida: o "Excluir nota com falha" (#1317) é a exceção
       expect(src, arq).not.toMatch(/\bExcluir (foto|fechamento|folha|lançamento|nota(?! com falha))\b/i);
-      // Na central, o único DELETE é o da nota com falha (a rota recusa a emitida; ver o teste abaixo)
-      const semExcluirComFalha = arq === CENTRAL ? src.replace('fetch(`/api/fiscal/notas/${id}`, { method: "DELETE" })', "") : src;
-      expect(semExcluirComFalha, arq).not.toMatch(/method: "DELETE"/);
+      // Na central, o único DELETE é o do rascunho da fatura em aberto (texto e e-mails guardados, sem nota emitida)
+      const semDescartar = arq === CENTRAL ? src.replace('fetch(`/api/fiscal/notas/rascunho?medicaoId=${encodeURIComponent(n.medicaoId!)}`, { method: "DELETE" })', "") : src;
+      expect(semDescartar, arq).not.toMatch(/method: "DELETE"/);
     }
+  });
+
+  it("na tela da nota, o único DELETE é o da nota com falha (a rota recusa a emitida)", () => {
+    const src = ler("components/fiscal/visualizar-nota.tsx");
+    expect(src.replace('fetch(`/api/fiscal/notas/${id}`, { method: "DELETE" })', "")).not.toMatch(/method: "DELETE"/);
+    expect(src).toContain("MSG_EXCLUIR_NOTA.titulo");
   });
 
   it("as rotas de folha e da nota não expõem DELETE (refazer o mês substitui a foto)", () => {
@@ -287,7 +293,7 @@ describe("a leva não tocou no cálculo, na emissão nem nos vínculos", () => {
     // a foto é montada e gravada do mesmo jeito (o teste de PostgreSQL confere o conteúdo)
     expect(src).toContain("const { linhas } = await folhaAtual(empresaId, competencia);");
     expect(src).toContain("deleteMany({ where: { empresaId, competencia } })");
-    expect(src).toContain("prisma.folhaSnapshot.createMany({ data })");
+    expect(src).toContain("tx.folhaSnapshot.createMany({ data })");
     // o acréscimo é só contagem devolvida para o aviso da tela
     expect(src).toContain("comDados: linhas.filter((l) => !l.semDados).length,");
   });

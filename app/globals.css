@@ -562,6 +562,10 @@ html:has(.app-tecnico-rolagem) body {
   [data-tabela-planilha] th .truncate,
   [data-tabela-planilha] td .truncate,
   [data-tabela-planilha] td.truncate { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+  /* O título que ordena é um botão, e o Chrome não repete botão no cabeçalho da 2ª folha em diante (saía em branco):
+     no papel ele vai como texto */
+  [data-tabela-planilha] th[data-titulo-papel] > button { display: none !important; }
+  [data-tabela-planilha] th[data-titulo-papel]::before { content: attr(data-titulo-papel); }
   /* O título que na tela quebra em até duas linhas, no papel mostra tudo */
   [data-tabela-planilha] th .line-clamp-2 { -webkit-line-clamp: unset !important; overflow: visible !important; }
   [data-tabela-planilha] td .line-clamp-2 { -webkit-line-clamp: unset !important; overflow: visible !important; }

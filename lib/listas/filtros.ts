@@ -5,7 +5,7 @@
  */
 
 import { whereOrigemOs } from "@/lib/solicitacoes";
-import { variantesDocumento } from "@/lib/listagem";
+import { literalNaBusca, variantesDocumento } from "@/lib/listagem";
 import { whereStatusFinanceiroCliente } from "@/lib/clientes/status-financeiro-regra";
 import { hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstanteBR } from "@/lib/fuso";
 import { AVISO_PENDENTE, DIAS_SEM_AVISO, STATUS_RECEBER_EM_ABERTO } from "@/lib/financeiro-status";
@@ -30,6 +30,8 @@ import { valorPesquisado } from "@/lib/financeiro/valor-pesquisado";
 export const WHERE_MATERIAL_A_CONFERIR = { itensOrcamento: { some: { conferirCampo: true, materialCampoId: { not: null } } } } as const;
 import { FILTRO_SEM_TECNICO, whereOsSemTecnico } from "@/lib/os/sem-tecnico";
 import { abaPerfil, whereClientesDaAba } from "@/lib/clientes/perfis";
+
+export { literalNaBusca };
 
 type SP = Record<string, string | undefined>;
 
@@ -256,6 +258,14 @@ export function whereFornecedoresAvulsos(empresaId: string, sp: SP) {
 /** Status gravado antigo na URL → etapa do ciclo (links antigos continuam funcionando) */
 const ETAPA_DO_STATUS: Record<string, string> = { REPROVADO: "RECUSADO", CONVERTIDA: "CONVERTIDO" };
 
+/** Tipo de negociação e Tipo de item (como no Conta Azul): valem na lista e nos totais do período. A venda é o registro com a data da venda */
+export function condNegociacao(sp: SP): object[] {
+  return [
+    ...(sp.negociacao === "VENDA" ? [{ dataVenda: { not: null } }] : sp.negociacao === "ORCAMENTO" ? [{ dataVenda: null }] : []),
+    ...(sp.item === "SERVICO" ? [{ servicos: { some: {} } }] : sp.item === "PRODUTO" ? [{ produtos: { some: {} } }] : []),
+  ];
+}
+
 export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), diasVencendo = DIAS_ORCAMENTO_VENCENDO_PADRAO) {
   const where: any = { empresaId };
   const e: any[] = [];
@@ -273,11 +283,7 @@ export function whereOrcamentos(empresaId: string, sp: SP, agora = new Date(), d
   // Painel de pendências: enviados que vencem até o prazo do aviso da empresa (lib/orcamentos/ciclo.ts)
   if (sp.validade === FILTRO_VENCENDO) e.push(whereOrcamentoVencendo(hojeDiaCivil(agora), diasVencendo));
   if (sp.pedido === FILTRO_AGUARDANDO_PEDIDO) e.push(whereOrcamentoAguardando());
-  // Tipo de negociação (como no Conta Azul): a venda é o registro com a data da venda
-  if (sp.negociacao === "VENDA") e.push({ dataVenda: { not: null } });
-  if (sp.negociacao === "ORCAMENTO") e.push({ dataVenda: null });
-  if (sp.item === "SERVICO") e.push({ servicos: { some: {} } });
-  if (sp.item === "PRODUTO") e.push({ produtos: { some: {} } });
+  e.push(...condNegociacao(sp));
   if (e.length) where.AND = e;
   const tipoOrcamento = doEnum(sp.tipo, ENUMS_DA_URL.tipoOrcamento);
   if (tipoOrcamento) where.tipo = tipoOrcamento;
@@ -363,12 +369,6 @@ export function condCardReceber(card: string, agora = new Date()) {
     default: return null;
   }
 }
-
-/**
- * O texto da busca como literal no LIKE (VF-29): o Prisma não escapa "%" nem "_", então buscar "%" trazia todas as contas
- * e "50%" achava "50" seguido de qualquer coisa. Com a barra na frente, o banco procura o próprio caractere.
- */
-export const literalNaBusca = (texto: string) => texto.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /**
  * Categoria e centro de custo juntos na conta com rateio: os dois na MESMA linha do rateio. A lista mostra só a parte
@@ -615,13 +615,22 @@ export function condPeriodoCriacao(p: Periodo) {
 }
 
 /**
+ * O período de Orçamentos e vendas pela DATA do registro (dia civil): a da venda ou a do orçamento. O registro de antes
+ * da coluna tem a data vazia: vale a da criação, a mesma que a lista mostra.
+ */
+export function condPeriodoOrcamentos(p: Periodo) {
+  const faixa = faixaDiaCivil(p);
+  return faixa ? { OR: [{ dataOrcamento: faixa }, { dataOrcamento: null, ...condPeriodoCriacao(p) }] } : null;
+}
+
+/**
  * where da LISTA de Orçamentos: os filtros da URL (whereOrcamentos, sem as datas antigas do painel —
- * o período faz esse papel) + o período pela data de criação + o card de funil clicado.
+ * o período faz esse papel) + o período pela data do orçamento ou da venda + o card de funil clicado.
  */
 export function whereListaOrcamentos(empresaId: string, sp: SP, periodo: Periodo, agora = new Date(), diasVencendo = DIAS_ORCAMENTO_VENCENDO_PADRAO) {
   const base = whereOrcamentos(empresaId, { ...sp, dataInicio: undefined, dataFim: undefined }, agora, diasVencendo);
   const and: object[] = [...(base.AND ?? [])];
-  const per = condPeriodoCriacao(periodo);
+  const per = condPeriodoOrcamentos(periodo);
   if (per) and.push(per);
   const card = condCardPeriodoOrcamentos(sp.card ?? "", agora);
   if (card) and.push(card);

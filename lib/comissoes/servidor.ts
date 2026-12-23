@@ -821,6 +821,50 @@ export const MSG_MESMO_VENDEDOR = "Este já é o vendedor do orçamento.";
 export const msgComissaoPaga = (competencia: string) =>
   `A comissão desta venda já foi paga no fechamento de ${competencia.slice(5, 7)}/${competencia.slice(0, 4)}: a troca de vendedor não pode mudar o que já foi pago. Fale com o financeiro.`;
 
+/** A competência do fechamento FECHADO que já pagou comissão desta venda (null = nada pago) */
+async function competenciaPaga(tx: Tx, empresaId: string, orcamentoId: string): Promise<string | null> {
+  const pago = await tx.comissaoLancamento.findFirst({
+    where: { empresaId, comissao: { orcamentoId, ...valendo }, fechamento: { situacao: "FECHADO" } },
+    select: { fechamento: { select: { competencia: true } } },
+  });
+  return pago?.fechamento?.competencia ?? null;
+}
+
+/**
+ * Refaz as comissões da venda (outro vendedor ou outro valor): o que nunca foi liberado some; o que já foi é ESTORNADO
+ * e fica no histórico; as novas nascem com o "quando" que a venda já tinha. Dentro da transação de quem chama, com a
+ * trava da empresa (travarEmpresa) e a conferência do que já foi pago feitas antes.
+ */
+async function refazerComissoes(tx: Tx, empresaId: string, orcamentoId: string, motivo: string): Promise<void> {
+  const antigas = await tx.comissao.findMany({
+    where: { empresaId, orcamentoId, ...valendo },
+    select: { id: true, usuarioId: true, quando: true, liquidaImpostos: true, lancamentos: { select: { valor: true } } },
+  });
+  if (!antigas.length) return;
+  const agora = new Date();
+  const comMovimento = antigas.filter((c) => c.lancamentos.length);
+  await tx.comissao.deleteMany({ where: { id: { in: antigas.filter((c) => !c.lancamentos.length).map((c) => c.id) } } });
+  const estornos = comMovimento
+    .map((c) => ({ c, saldo: round2(c.lancamentos.reduce((s, l) => s + num(l.valor), 0)) }))
+    .filter((x) => Math.abs(x.saldo) >= 0.01)
+    .map((x) => ({ empresaId, comissaoId: x.c.id, usuarioId: x.c.usuarioId, tipo: x.saldo > 0 ? "ESTORNO" : "LIBERACAO", valor: -x.saldo, data: agora, motivo }));
+  if (estornos.length) await tx.comissaoLancamento.createMany({ data: estornos });
+  if (comMovimento.length) await tx.comissao.updateMany({ where: { id: { in: comMovimento.map((c) => c.id) } }, data: { papel: PAPEL_SUBSTITUIDO } });
+  await gerarComissoesDoOrcamento(empresaId, orcamentoId, agora, { tx, quando: antigas[0].quando as Quando, liquidaImpostos: antigas[0].liquidaImpostos });
+}
+
+const MOTIVO_VENDA_EDITADA = "Venda editada";
+
+/** Antes de mudar o valor da venda aprovada (transação de quem chama): tranca o recálculo e recusa se já houve pagamento */
+export async function travarComissaoDaVenda(tx: Tx, empresaId: string, orcamentoId: string): Promise<string | null> {
+  await travarEmpresa(tx, empresaId);
+  const paga = await competenciaPaga(tx, empresaId, orcamentoId);
+  return paga ? `A comissão desta venda já foi paga no fechamento de ${paga.slice(5, 7)}/${paga.slice(0, 4)}: o valor não muda mais.` : null;
+}
+
+/** Depois de gravar os itens novos da venda aprovada: a comissão acompanha o valor */
+export const comissoesDaVendaEditada = (tx: Tx, empresaId: string, orcamentoId: string) => refazerComissoes(tx, empresaId, orcamentoId, MOTIVO_VENDA_EDITADA);
+
 /**
  * TROCA o vendedor do orçamento (só quem tem "Trocar vendedor": a rota confere): o novo segue para a OS gerada e
  * para as faturas da venda; a trilha registra quem, de quem para quem e o motivo.
@@ -839,11 +883,8 @@ export async function trocarVendedor(o: { empresaId: string; orcamentoId: string
   const recusa = await prisma.$transaction(async (tx) => {
     // A mesma trava do recálculo e do fechamento: ninguém libera nem fecha no meio da troca
     await travarEmpresa(tx, o.empresaId);
-    const pago = await tx.comissaoLancamento.findFirst({
-      where: { empresaId: o.empresaId, comissao: { orcamentoId: orc.id, ...valendo }, fechamento: { situacao: "FECHADO" } },
-      select: { fechamento: { select: { competencia: true } } },
-    });
-    if (pago?.fechamento) return msgComissaoPaga(pago.fechamento.competencia);
+    const paga = await competenciaPaga(tx, o.empresaId, orc.id);
+    if (paga) return msgComissaoPaga(paga);
     await tx.orcamento.update({ where: { id: orc.id }, data: { vendedorId: novo.id } });
     await tx.ordemServico.updateMany({ where: { empresaId: o.empresaId, orcamentoOrigemId: orc.id }, data: { vendedorId: novo.id } });
     await tx.medicao.updateMany({ where: { empresaId: o.empresaId, itens: { some: { orcamentoId: orc.id } } }, data: { vendedorId: novo.id } });
@@ -853,23 +894,8 @@ export async function trocarVendedor(o: { empresaId: string; orcamentoId: string
         detalhe: `Vendedor: ${orc.vendedor?.nome ?? "sem vendedor"} → ${novo.nome}. Motivo: ${o.motivo.trim()}`.slice(0, 500),
       },
     });
-    const antigas = await tx.comissao.findMany({
-      where: { empresaId: o.empresaId, orcamentoId: orc.id, ...valendo },
-      select: { id: true, usuarioId: true, quando: true, liquidaImpostos: true, lancamentos: { select: { valor: true } } },
-    });
-    if (!antigas.length) return null;
-    // O que nunca foi liberado some (nasce de novo para o novo); o que já foi liberado é estornado e fica no histórico
-    const agora = new Date();
-    const comMovimento = antigas.filter((c) => c.lancamentos.length);
-    await tx.comissao.deleteMany({ where: { id: { in: antigas.filter((c) => !c.lancamentos.length).map((c) => c.id) } } });
-    const estornos = comMovimento
-      .map((c) => ({ c, saldo: round2(c.lancamentos.reduce((s, l) => s + num(l.valor), 0)) }))
-      .filter((x) => Math.abs(x.saldo) >= 0.01)
-      .map((x) => ({ empresaId: o.empresaId, comissaoId: x.c.id, usuarioId: x.c.usuarioId, tipo: x.saldo > 0 ? "ESTORNO" : "LIBERACAO", valor: -x.saldo, data: agora, motivo: MOTIVO_TROCA }));
-    if (estornos.length) await tx.comissaoLancamento.createMany({ data: estornos });
-    if (comMovimento.length) await tx.comissao.updateMany({ where: { id: { in: comMovimento.map((c) => c.id) } }, data: { papel: PAPEL_SUBSTITUIDO } });
     // A do novo vendedor nasce aqui mesmo, com o "quando" que a venda já tinha, e libera o que for devido
-    await gerarComissoesDoOrcamento(o.empresaId, orc.id, agora, { tx, quando: antigas[0].quando as Quando, liquidaImpostos: antigas[0].liquidaImpostos });
+    await refazerComissoes(tx, o.empresaId, orc.id, MOTIVO_TROCA);
     return null;
   }, { timeout: 60_000 });
   if (recusa) return { ok: false, status: 409, erro: recusa };

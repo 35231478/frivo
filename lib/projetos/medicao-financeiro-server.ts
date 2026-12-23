@@ -22,6 +22,7 @@ import {
 } from "@/lib/projetos/medicao";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO } from "@/lib/projetos/servidor";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
+import { exigirMesAberto, recusaComo } from "@/lib/financeiro/mes-fechado-server";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -49,7 +50,11 @@ const forma = (o: { faturamento: string; divisaoTipo: string | null; divisaoMate
  * A medição APROVADA vira conta(s) a receber e fica FATURADA (na mesma transação de quem aprovou). As contas levam a
  * obra, a medição e o documento (materiais ou serviços); o vencimento é o dia da aprovação mais os dias da obra.
  */
-export async function faturarMedicao(tx: Tx, empresaId: string, medicaoId: string, quem: Quem, agora = new Date()) {
+export function faturarMedicao(tx: Tx, empresaId: string, medicaoId: string, quem: Quem, agora = new Date()) {
+  return recusaComo((m) => new ErroProjeto(null, m, 409), () => faturarMedicaoSemTrava(tx, empresaId, medicaoId, quem, agora));
+}
+
+async function faturarMedicaoSemTrava(tx: Tx, empresaId: string, medicaoId: string, quem: Quem, agora = new Date()) {
   const m = await tx.projetoMedicao.findFirst({
     where: { id: medicaoId, empresaId },
     select: {
@@ -71,6 +76,7 @@ export async function faturarMedicao(tx: Tx, empresaId: string, medicaoId: strin
   }
   const vencimento = vencimentoDaMedicao(chaveDiaBR(m.aprovadaEm ?? agora), o.medicaoDiasVencimento);
   const docs = documentosDaCobranca(valor, forma(o), o.valorFechado === null ? null : Number(o.valorFechado));
+  await exigirMesAberto(tx, empresaId, [vencimento]);
   const contas: { id: string; numero: string; valor: number; documento: string | null }[] = [];
   for (const d of docs) {
     const numero = await proximoNumeroContaReceber(empresaId, tx);
@@ -110,7 +116,11 @@ export async function faturarAprovada(empresaId: string, projetoId: string, medi
  * recebimento parcial, boleto vivo, nota fiscal, parcelada, renegociada, em perda) recusa o cancelamento. A retenção
  * dela que já foi liberada em conta também recusa (o liberado passaria do retido).
  */
-export async function desfazerContasDaMedicao(tx: Tx, empresaId: string, medicaoId: string, motivo: string, quem: Quem) {
+export function desfazerContasDaMedicao(tx: Tx, empresaId: string, medicaoId: string, motivo: string, quem: Quem) {
+  return recusaComo((m) => new ErroProjeto(null, m, 409), () => desfazerContasDaMedicaoSemTrava(tx, empresaId, medicaoId, motivo, quem));
+}
+
+async function desfazerContasDaMedicaoSemTrava(tx: Tx, empresaId: string, medicaoId: string, motivo: string, quem: Quem) {
   const m = await tx.projetoMedicao.findFirst({
     where: { id: medicaoId, empresaId },
     select: { numero: true, projetoId: true, retencaoValor: true, situacao: true, contas: { where: { empresaId }, select: SELECT_CONTA } },
@@ -143,7 +153,11 @@ export async function retencaoDaObra(db: Db, empresaId: string, projetoId: strin
 }
 
 /** Libera o retido que ainda não virou conta: conta(s) a receber da retenção, na divisão da obra, no vencimento escolhido */
-export async function liberarRetencao(empresaId: string, projetoId: string, vencimento: string, quem: Quem) {
+export function liberarRetencao(empresaId: string, projetoId: string, vencimento: string, quem: Quem) {
+  return recusaComo((m) => new ErroProjeto(null, m, 409), () => liberarRetencaoSemTrava(empresaId, projetoId, vencimento, quem));
+}
+
+async function liberarRetencaoSemTrava(empresaId: string, projetoId: string, vencimento: string, quem: Quem) {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`projeto-medicao:${projetoId}`}))`;
     const o = await tx.projeto.findFirst({
@@ -156,6 +170,7 @@ export async function liberarRetencao(empresaId: string, projetoId: string, venc
     const valor = retencaoALiberar(retido, liberado);
     if (valor <= 0) throw new ErroProjeto(null, MSG_SEM_RETENCAO, 409);
     const docs = documentosDaCobranca(valor, forma(o), o.valorFechado === null ? null : Number(o.valorFechado));
+    await exigirMesAberto(tx, empresaId, [vencimento]);
     const numeros: string[] = [];
     for (const d of docs) {
       const numero = await proximoNumeroContaReceber(empresaId, tx);

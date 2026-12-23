@@ -24,6 +24,7 @@ import { rotuloDaOs } from "@/lib/os/aceite";
 import { hojeDiaCivil, inicioDiaBR, partesBR } from "@/lib/fuso";
 import { categoriaPadraoId } from "@/lib/financeiro/plano-categorias-server";
 import { faturaDaOs, faturaDoOrcamento, SELECT_ORC, vencimentoAvulso } from "@/lib/faturamento/fatura";
+import { ErroMesFechado, exigirMesAberto } from "@/lib/financeiro/mes-fechado-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 export type ContratoComCliente = Contrato & { cliente: Cliente };
@@ -170,7 +171,9 @@ export type ResultadoMedicaoContrato =
   | { status: "ja-cobrado"; medicao: { id: string; numero: string; status: string; contratoId: string | null } }
   /** QA-32: a mensalidade já está numa conta lançada sem medição (previsão recebida direto ou conta à mão) */
   | { status: "conta-lancada"; conta: { id: string; numero: string; status: string; contratoId: string | null } }
-  | { status: "item-faturado" };
+  | { status: "item-faturado" }
+  /** A conta nova cairia num mês fechado */
+  | { status: "mes-fechado"; erro: string };
 
 /**
  * Faturar o mês (docs/faturar-o-mes.md): o que o usuário deixou marcado no "A faturar". Com a seleção, a fatura
@@ -358,7 +361,11 @@ export async function montarFatura(o: EntradaFatura, pre?: PreCargaFatura) {
  * `selecao` (Faturar o mês): as OS e os orçamentos marcados (ver SelecaoFatura).
  * Liga a previsão (PREVISTO) de cada contrato à medição (C6); sem previsão, cria uma já ligada.
  */
-export async function gerarMedicaoDeContratos(o: EntradaFatura): Promise<ResultadoMedicaoContrato> {
+export function gerarMedicaoDeContratos(o: EntradaFatura): Promise<ResultadoMedicaoContrato> {
+  return gerarMedicaoDeContratosSemTrava(o).catch((e) => { if (e instanceof ErroMesFechado) return { status: "mes-fechado", erro: e.message }; throw e; });
+}
+
+async function gerarMedicaoDeContratosSemTrava(o: EntradaFatura): Promise<ResultadoMedicaoContrato> {
   const { empresaId, cliente, ano, mes, selecao } = o;
   const faturaUnica = !o.porContrato && cliente.tipoFaturamento === "FATURA_UNICA";
   const { itens, contratoDaLinha, descontoContratos, descontoOrigens } = await montarFatura(o);
@@ -439,6 +446,7 @@ export async function gerarMedicaoDeContratos(o: EntradaFatura): Promise<Resulta
           });
         }
       } else if (!(await tx.contaReceber.findFirst({ where: { contratoId: ct.id, refAno: ano, refMes: mes }, select: { id: true } }))) {
+        await exigirMesAberto(tx, empresaId, [vencimento]);
         await tx.contaReceber.create({
           data: {
             empresaId, clienteId: cliente.id, contratoId: ct.id, refAno: ano, refMes: mes, medicaoId: medicao.id,

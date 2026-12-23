@@ -955,7 +955,7 @@ async function reservarCodigos(tx: Tx, entidade: EntidadeImportacao, linhas: Lin
 }
 
 /** Por que a linha não gravou, para quem importa ler */
-function motivoDaFalha(e: unknown, entidade: EntidadeImportacao): string {
+export function motivoDaFalha(e: unknown, entidade: EntidadeImportacao): string {
   const x = e as { code?: string; message?: string; meta?: { target?: unknown } };
   if (e instanceof ErroRefEmpresa || e instanceof ErroLinha || e instanceof ErroEstoque || e instanceof ErroConta) return e.message;
   if (x?.code === "P2002" && String(x.meta?.target ?? "").includes("codigo")) return "Este código já é de outro cadastro (ou foi usado enquanto a planilha era gravada). Gere a prévia de novo.";
@@ -965,7 +965,7 @@ function motivoDaFalha(e: unknown, entidade: EntidadeImportacao): string {
   return "Não foi possível gravar esta linha. Gere a prévia de novo.";
 }
 /** A transação acabou antes da gravação (tempo ou conexão): a culpa não é da linha */
-const transacaoEncerrada = (e: unknown) => ["P2028", "P1001", "P1002", "P1008", "P1017", "P2024"].includes((e as { code?: string })?.code ?? "");
+export const transacaoEncerrada = (e: unknown) => ["P2028", "P1001", "P1002", "P1008", "P1017", "P2024"].includes((e as { code?: string })?.code ?? "");
 
 /**
  * Grava a planilha inteira ou nada. Com UMA linha em erro na análise, recusa antes de começar; se uma linha falhar ao

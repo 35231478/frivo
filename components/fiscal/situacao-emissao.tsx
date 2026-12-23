@@ -6,7 +6,7 @@ import { ROTULO_ESTADO_LINHA, type EstadoLinha } from "@/lib/nfse/cidade";
 import type { SituacaoEmissaoTela } from "@/lib/nfse/situacao-emissao-server";
 
 const TOM: Record<EstadoLinha, TomStatus> = {
-  CONFIGURADO: "ok", DESCONFIGURADO: "previsto", RECUSADO: "atrasado", VENCIDO: "atrasado", VENCENDO: "atencao", EM_BREVE: "acento",
+  CONFIGURADO: "ok", DESCONFIGURADO: "previsto", RECUSADO: "atrasado", VENCIDO: "atrasado", VENCENDO: "atencao", EM_TESTE: "acento",
 };
 
 /**
