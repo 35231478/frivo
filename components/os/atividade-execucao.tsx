@@ -13,6 +13,8 @@ import { SeletorEquipamentos } from "@/components/os/seletor-equipamentos";
 import { ScannerQR } from "@/components/os/scanner-qr";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { EquipamentoExecucaoCard, type AcoesEquipamento, type CampoTela, type EquipamentoTela } from "@/components/os/execucao-equipamento";
+import { useLotes, VerMaisLote } from "@/components/ui/em-lotes";
+import { variosLocais } from "@/lib/listagem/em-lotes";
 import { ConcluirSemEquipamento } from "@/components/os/concluir-sem-equipamento";
 import { ModalConcluirComRetorno, buscarOfertaRetorno, textoRetornoCombinado } from "@/components/retornos/concluir-com-retorno";
 import type { OfertaRetorno } from "@/lib/retornos/ao-concluir";
@@ -43,11 +45,12 @@ const RESPOSTA_VAZIA = { status: null, observacao: null, valor: null, unidade: n
 
 /** Recalcula, na tela, o que falta (as MESMAS regras do servidor) depois de cada resposta. */
 function recalcular(x: ExecucaoTela): ExecucaoTela {
+  const comLocal = variosLocais(x.equipamentos.map((e) => e.equipamento.unidade));
   const equipamentos = x.equipamentos.map((e) => {
     const faltas = faltasEquipamento(paraPendencia(e));
     return { ...e, faltas, completo: completo(faltas) };
   });
-  return { ...x, equipamentos, conclusao: verificarConclusao(equipamentos.map((e) => paraPendencia(e)), x.dispensaEquipamento ?? null) };
+  return { ...x, equipamentos, conclusao: verificarConclusao(equipamentos.map((e) => paraPendencia(e, comLocal)), x.dispensaEquipamento ?? null) };
 }
 
 /**
@@ -70,6 +73,11 @@ export function AtividadeExecucao({ osId, atividadeId, titulo, osNumero, tipoOs 
   const [concluindo, setConcluindo] = useState(false);
   const [ofertaRetorno, setOfertaRetorno] = useState<OfertaRetorno | null>(null);
   const primeiraCarga = useRef(true);
+  // OS grande: 25 cartões por vez, sempre até o aberto (o próximo a atender, o lido pelo QR Code)
+  const equips = exec?.equipamentos ?? [];
+  const lotes = useLotes(equips.length, "", { garantir: equips.reduce((n, e, i) => (abertos.has(e.equipamento.id) ? i : n), -1) });
+  const lotesPendencias = useLotes(exec?.conclusao.pendencias.length ?? 0);
+  const comLocal = variosLocais(equips.map((e) => e.equipamento.unidade));
 
   const carregar = useCallback(async () => {
     const r = await fetch(`${base}/execucao`);
@@ -302,12 +310,13 @@ export function AtividadeExecucao({ osId, atividadeId, titulo, osNumero, tipoOs 
             </p>
           ) : (
             <div className="space-y-3">
-              {exec.equipamentos.map((e) => (
-                <EquipamentoExecucaoCard key={e.equipamento.id} e={e} somenteLeitura={somenteLeitura}
+              {exec.equipamentos.slice(0, lotes.mostrados).map((e) => (
+                <EquipamentoExecucaoCard key={e.equipamento.id} e={e} comLocal={comLocal} somenteLeitura={somenteLeitura}
                   aberto={abertos.has(e.equipamento.id)}
                   onAlternar={() => setAbertos((a) => { const n = new Set(a); if (n.has(e.equipamento.id)) n.delete(e.equipamento.id); else n.add(e.equipamento.id); return n; })}
                   acoes={acoesDe(e)} />
               ))}
+              <VerMaisLote {...lotes} />
             </div>
           )}
 
@@ -322,9 +331,10 @@ export function AtividadeExecucao({ osId, atividadeId, titulo, osNumero, tipoOs 
                 </>
               ) : (
                 <ul className="space-y-1.5 list-disc pl-5">
-                  {exec.conclusao.pendencias.map((p) => <li key={p.equipamentoId}><strong>{p.titulo}</strong>: {textoFaltas(p)}.</li>)}
+                  {exec.conclusao.pendencias.slice(0, lotesPendencias.mostrados).map((p) => <li key={p.equipamentoId}><strong>{p.titulo}</strong>: {textoFaltas(p)}.</li>)}
                 </ul>
               )}
+              {!exec.conclusao.semEquipamento && <VerMaisLote {...lotesPendencias} />}
               {exec.conclusao.ok && <p>{pendencias.erro}</p>}
             </div>
           )}

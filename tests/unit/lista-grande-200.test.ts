@@ -2,7 +2,10 @@
  * Cliente com 12 locais e 200 equipamentos: as listas grandes vão em lotes de 25 e a "Sala 01", que existe em todas as
  * lojas, diz de qual loja é (app do colaborador, ficha da OS, anexos e portal). OS pequena ou de um local só não muda.
  */
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { paraPendencia, verificarConclusao } from "@/lib/execucao/pendencias";
 import { cortarGrupos, LOTE, quantosMostrar, textoDoLote, textoVerMais, variosLocais } from "@/lib/listagem/em-lotes";
 import { cabecalhoDoBloco, destinoDoProximo, gruposPorBloco, linhaDoEquipamento, ordemNoApp, partesCurtas } from "@/lib/tecnico/equipamento-na-lista";
 import { equipamentoBateBusca } from "@/lib/tecnico/abas-os";
@@ -87,5 +90,39 @@ describe("ficha da OS", () => {
   });
   it("a seção de fotos diz a loja", () => {
     expect(agruparGaleria(galeria).map((s) => s.detalhe)).toEqual(["Loja 1 · Marca QA", "Loja 2 · Marca QA", "Fotos que não são de um equipamento específico"]);
+  });
+});
+
+describe("aviso do que falta para concluir", () => {
+  const equip = (i: number) => paraPendencia({
+    feito: true, equipamento: { id: `e${i}`, titulo: "Sala 01", tag: null, local: null, unidade: `Loja ${i}` }, respostas: {}, fotos: [], formulario: null,
+    itens: Array.from({ length: 17 }, (_, k) => ({ id: `i${k}`, texto: `Limpeza ${k}`, pedirFoto: false, pedirObservacao: false, ativo: true, ordem: k, tipoResposta: "OK_ATENCAO_NA" })) as never,
+  }, true);
+  it("detalha 4 equipamentos, conta o resto e diz a loja; a lista inteira segue em `pendencias`", () => {
+    const r = verificarConclusao(Array.from({ length: 180 }, (_, i) => equip(i + 1)));
+    expect(r.pendencias).toHaveLength(180);
+    expect(r.mensagem!.length).toBeLessThan(1000);
+    expect(r.mensagem).toContain("Sala 01 · Loja 4 — ");
+    expect(r.mensagem).not.toContain("Loja 5");
+    expect(r.mensagem).toMatch(/ \| e mais 176 equipamentos\.$/);
+    expect(verificarConclusao([1, 2, 3, 4].map(equip)).mensagem).not.toContain("| e mais");
+    expect(verificarConclusao([1, 2, 3, 4, 5].map(equip)).mensagem).toMatch(/ \| e mais 1 equipamento\.$/);
+  });
+});
+
+describe("plano vigente de cada equipamento", () => {
+  it("uma consulta para os 200, e não uma por equipamento", async () => {
+    const ligacao = (id: string, plano: string, fim: string, ativo = true, cliente = "c1") => ({ equipamentoId: id, pmoc: { id: plano, clienteId: "c1", dataExpiracao: new Date(fim) }, equipamento: { ativo, unidade: { clienteId: cliente } } });
+    const findMany = vi.fn(async () => [ligacao("e1", "antigo", "2027-01-31"), ligacao("e1", "novo", "2027-12-31"), ligacao("e2", "p", "2027-12-31", false), ligacao("e3", "p", "2027-12-31", true, "outro")]);
+    const { planosVigentesDosEquipamentos } = await import("@/lib/pmoc-ocorrencias-auto-server");
+    const r = await planosVigentesDosEquipamentos({ pmocEquipamento: { findMany } } as never, "emp", Array.from({ length: 200 }, (_, i) => `e${i}`), "2026-12-23");
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect([...r]).toEqual([["e1", { id: "novo", clienteId: "c1" }]]); // vence por último; inativo e de outro cliente não contam
+  });
+  it("a tela da OS e a sincronização não consultam o plano equipamento por equipamento", () => {
+    const ler = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+    expect(ler("lib/pmoc-fora-do-plano-server.ts")).not.toContain("planoVigenteDoEquipamento(");
+    const sincronizar = ler("lib/pmoc-ocorrencias-auto-server.ts").split("export async function sincronizarOcorrenciasDaOs")[1].split("/* ───")[0];
+    expect(sincronizar).not.toContain("planoVigenteDoEquipamento(");
   });
 });

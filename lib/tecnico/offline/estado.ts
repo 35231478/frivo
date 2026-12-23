@@ -4,6 +4,7 @@
  * testável: sem sinal, o técnico vê exatamente o que vai ficar gravado quando sincronizar — e o que
  * falta para concluir é calculado com as regras da trava (lib/execucao/pendencias).
  */
+import { variosLocais } from "@/lib/listagem/em-lotes";
 import { completo, faltasEquipamento, paraPendencia, verificarConclusao, type StatusItem } from "@/lib/execucao/pendencias";
 import { apresentarCadastro } from "@/lib/tecnico/cadastro-equipamento";
 import { podeGravarSerie } from "@/lib/tecnico/leitor-etiqueta";
@@ -70,9 +71,10 @@ export function comCalculadas(itens: ItemTela[], respostas: Record<string, Respo
  */
 export function recalcular(x: ExecucaoTela): ExecucaoTela {
   const regras = x.regrasSituacao;
+  const comLocal = variosLocais(x.equipamentos.map((e) => e.equipamento.unidade));
   const entradas = x.equipamentos.map((e) => {
     const situacao = regras ? faltasDaSituacao(e, regras, x.bloqueada) : undefined;
-    return { ...paraPendencia(e), ...(situacao && { situacao }) };
+    return { ...paraPendencia(e, comLocal), ...(situacao && { situacao }) };
   });
   // Item 16 (2ª rodada): as fotos mínimas do tipo de OS (retrato + fila), à parte da trava do checklist (não mexe no
   // `completo`): o contador, o chip e o Próximo leem `fotosFaltam`

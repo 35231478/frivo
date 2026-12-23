@@ -5,6 +5,7 @@
  * tipo (tipo de OS × tipo de equipamento), com o que falta para concluir.
  * A empresa SEMPRE vem da sessão de quem chama.
  */
+import { variosLocais } from "@/lib/listagem/em-lotes";
 import { avisaNaoAtendidosDoTipo } from "@/lib/tecnico/conferir-conclusao";
 import type { Prisma } from "@prisma/client";
 import { SELECT_CONDICOES } from "@/lib/formularios/condicoes-server";
@@ -262,6 +263,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     .map((m) => [m.tipoEquipamentoId, m]));
 
   const paraConclusao: EquipamentoParaPendencia[] = [];
+  const comLocal = variosLocais(vinculos.map((v) => v.equipamento.unidade?.nome));
   const equipamentos: EquipamentoExecucao[] = vinculos.map((v) => {
     const e = v.equipamento;
     const minhas = respostas.filter((r) => r.equipamentoId === e.id);
@@ -292,7 +294,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     } : null;
 
     const equipamento = apresentarEquipamento(e);
-    const entrada = paraPendencia({ feito: v.feito, equipamento, itens, respostas: resp, fotos: minhasFotos, formulario });
+    const entrada = paraPendencia({ feito: v.feito, equipamento, itens, respostas: resp, fotos: minhasFotos, formulario }, comLocal);
     paraConclusao.push(entrada);
     const faltas = faltasEquipamento(entrada);
     // A situação e o que precisa (o relatório lê daqui): só quando informados (o retrato não cresce à toa)
