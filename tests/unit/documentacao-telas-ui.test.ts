@@ -132,6 +132,8 @@ const CLIENTES = [
   { id: "c1", nome: "Shopping Ibirapuera S.A.", nomeFantasia: "Shopping Ibirapuera", cpfCnpj: "11111111000111" },
   { id: "c2", nome: "Hospital Santa Clara", nomeFantasia: null, cpfCnpj: "22222222000122" },
 ];
+/** Fase 2 do cadastro único: o campo de cliente lê /api/escolha-cadastro (uma opção por cadastro, com o tipo) */
+const escolha = () => CLIENTES.map((c) => ({ valor: c.id, nome: c.nome, nomeFantasia: c.nomeFantasia, cpfCnpj: c.cpfCnpj, tipo: "Cliente", falta: false }));
 const SUGESTAO: Record<string, any> = {
   c1: { colaboradores: [{ id: "t1", nome: "Marina Alves", ativo: true, motivo: "CONTRATO" }, { id: "t2", nome: "João Lima", ativo: true, motivo: "ATENDEU" }], email: { para: ["seguranca@shopping.com"], cc: ["manutencao@shopping.com"] }, contratos: [{ id: "k1", numero: "CT-1" }, { id: "k2", numero: "CT-2" }] },
   c2: { colaboradores: [{ id: "t3", nome: "Carla Reis", ativo: true, motivo: "ATENDEU" }], email: { para: ["compras@hospital.com"], cc: [] }, contratos: [] },
@@ -148,6 +150,7 @@ const CRIADO = (via: string, extra: object = {}) => ({
 function servidor(over: { previa?: (corpo: any) => Resposta; envio?: (corpo: any) => Resposta; lote?: (corpo: any) => Resposta; zip?: () => Resposta } = {}) {
   resposta = (url, corpo, metodo) => {
     if (url === "/api/clientes") return { status: 200, dados: CLIENTES };
+    if (url.startsWith("/api/escolha-cadastro")) return { status: 200, dados: escolha() };
     if (url.includes("/api/documentacao/sugestoes")) {
       const q = new URLSearchParams(url.split("?")[1]);
       if (q.get("equipeId")) return { status: 200, dados: { colaboradores: [{ id: "t3", nome: "Carla Reis", ativo: true, motivo: "EQUIPE" }], email: { para: [], cc: [] }, contratos: [] } };
@@ -426,7 +429,7 @@ describe("novo envio: cliente e colaboradores", () => {
   });
 
   it("a sugestão recusada pelo servidor aparece com a razão e trava o passo", async () => {
-    resposta = (url) => url === "/api/clientes" ? { status: 200, dados: CLIENTES } : { status: 403, dados: { erro: "Sem permissão para enviar documentos ao cliente." } };
+    resposta = (url) => url === "/api/clientes" ? { status: 200, dados: CLIENTES } : url.startsWith("/api/escolha-cadastro") ? { status: 200, dados: escolha() } : { status: 403, dados: { erro: "Sem permissão para enviar documentos ao cliente." } };
     await novo();
     await escolherCliente("Shopping Ibirapuera");
     expect(txt($("[data-erro-sugestao]"))).toBe("Sem permissão para enviar documentos ao cliente.");

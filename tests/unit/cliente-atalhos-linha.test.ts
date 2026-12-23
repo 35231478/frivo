@@ -34,14 +34,14 @@ describe("atalhos da linha do cliente", () => {
     expect(atalhosDaLinha("c1", true, todos, (m) => m !== "financeiro").map((a) => a.id)).toEqual(["orcar"]);
   });
 
-  it("a linha da lista: um '+' antes do lápis abre Orçar e Vender; sem atalho, sem o '+'", () => {
+  // Tela única (22/12, decisão do Edione): na linha fica só Editar; Orçar e Vender vão para Mais ações do cadastro aberto
+  it("Orçar e Vender ficam em Mais ações do cadastro aberto; a linha da lista tem só Editar", () => {
+    const mais = readFileSync("components/clientes/mais-acoes-cliente.tsx", "utf8");
+    expect(mais).toContain("atalhosDaLinha(id, ativo, pode, tem)");
+    expect(mais).toContain('"data-atalho-cliente": a.id');
     const linha = readFileSync("components/clientes/cliente-acoes.tsx", "utf8");
-    expect(linha).toContain("atalhosDaLinha(id, ativo, pode, tem)");
-    expect(linha).toContain("{atalhos.length > 0 && (");
-    expect(linha).toContain('"data-atalho-cliente": a.id');
-    expect(linha).toContain("rotulo={`Orçar ou vender para ${alvo}`}");
-    expect(linha.indexOf("data-atalhos-cliente")).toBeLessThan(linha.indexOf("data-abrir-cliente"));
-    // A coluna de ações da tabela cresce um ícone (o lápis e o inativar não saem da tela)
-    expect(readFileSync("app/(dashboard)/clientes/page.tsx", "utf8")).toContain('id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 152,');
+    expect(linha).not.toContain("atalhosDaLinha");
+    expect(linha).not.toContain("MenuAcoes");
+    expect(readFileSync("app/(dashboard)/clientes/page.tsx", "utf8")).toContain('id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 56,');
   });
 });

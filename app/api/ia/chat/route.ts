@@ -7,6 +7,7 @@ import {
   ErroIA, LIMITE_POR_HORA, perguntasNaUltimaHora, registrarUso, responderPergunta,
 } from "@/lib/ia/assistente";
 import { ferramentasDisponiveis, iaLigada, MODULO_IA, type ContextoIA } from "@/lib/ia/ferramentas";
+import { conferirIaNoTeste } from "@/lib/assinatura/plano-da-empresa";
 import { bloqueioPainelTecnico } from "@/lib/tecnico/painel";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 
@@ -62,6 +63,9 @@ export async function POST(req: NextRequest) {
   if (!process.env.ANTHROPIC_API_KEY) {
     return NextResponse.json({ erro: "O Frivo IA está indisponível: a chave da Anthropic não está configurada." }, { status: 503 });
   }
+  // Teste grátis da assinatura do Frivo: o limite de uso da IA do plano (configurável no painel do dono)
+  const limiteDoTeste = await conferirIaNoTeste(ctx.empresaId);
+  if (limiteDoTeste) return NextResponse.json({ erro: limiteDoTeste }, { status: 429 });
   if ((await perguntasNaUltimaHora(ctx.usuarioId)) >= LIMITE_POR_HORA) {
     return NextResponse.json({ erro: `Limite de ${LIMITE_POR_HORA} perguntas por hora atingido. Tente mais tarde.` }, { status: 429 });
   }
@@ -69,6 +73,8 @@ export async function POST(req: NextRequest) {
   const inicio = Date.now();
   try {
     const resultado = await responderPergunta({ pergunta, historico, ctx });
+    // sem inventar (Fase 7): o número que a resposta cita e as ferramentas não trouxeram fica no log do servidor
+    if (resultado.semFonte?.length) console.warn("[frivo-ia] resposta com número sem fonte:", resultado.semFonte.join(", "));
     await registrarUso({ ctx, pergunta, resultado, duracaoMs: Date.now() - inicio });
     return NextResponse.json({ resposta: resultado.resposta, ferramentas: resultado.ferramentas, listas: resultado.listas ?? [], propostas: resultado.propostas ?? [] });
   } catch (e) {

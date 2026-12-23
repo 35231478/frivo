@@ -494,7 +494,7 @@ export function CadastroPorFoto() {
           <div className="space-y-4">
             <h2 className="font-semibold text-ink">Onde ele está instalado?</h2>
             <FormField label="Cliente" required dica="Digite ao menos 2 letras para pesquisar.">
-              <ClienteCombobox value={clienteId} onChange={(id) => { setClienteId(id); setUnidadeId(""); }} />
+              <ClienteCombobox soDoTipo value={clienteId} onChange={(id) => { setClienteId(id); setUnidadeId(""); }} />
             </FormField>
             <FormField label="Local" required>
               <SelectCadastroRapido

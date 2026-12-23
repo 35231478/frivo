@@ -69,6 +69,20 @@ export const CADASTROS_DO_LOTE: Record<string, CadastroDoLote> = {
     delegate: "contaPagar", model: "ContaPagar", singular: "despesa", plural: "despesas", ordem: 1, permissao: [["financeiro", "fluxoCaixa"]],
     modulo: "financeiro", falta: "lançar contas a pagar", ignorar: ["eventos", "pagamentos"], exclusaoLogica: true,
   },
+  // Mudança de sistema: o plano de categorias, os centros de custo e as contas financeiras. Saem depois das contas (que
+  // apontam para eles); com qualquer lançamento, extrato ou regra ligada, ficam (o motivo diz qual)
+  "categorias-financeiras": {
+    delegate: "categoriaFinanceira", model: "CategoriaFinanceira", singular: "categoria", plural: "categorias", ordem: 4,
+    permissao: CADASTROS["categorias-financeiras"].permissoes.inativar, falta: "gerenciar as configurações",
+  },
+  "centros-custo": {
+    delegate: "centroCusto", model: "CentroCusto", singular: "centro de custo", plural: "centros de custo", ordem: 4,
+    permissao: CADASTROS["centros-custo"].permissoes.inativar, falta: "gerenciar as configurações",
+  },
+  "contas-bancarias": {
+    delegate: "contaBancaria", model: "ContaBancaria", singular: "conta financeira", plural: "contas financeiras", ordem: 4,
+    permissao: CADASTROS["contas-bancarias"].permissoes.inativar, modulo: "financeiro", falta: "inativar contas financeiras",
+  },
 };
 
 /** Tolerância entre o fim da gravação e o registro do lote (o lote é criado logo depois de gravar tudo) */
@@ -76,6 +90,9 @@ export const TOLERANCIA_ALTERADO_MS = 2000;
 
 /** Nome de cada vínculo, no motivo do "fica". O que não está aqui vira o nome do campo em palavras. */
 export const NOMES_VINCULO: Record<string, string> = {
+  // Frente F, itens 5 e 7: o fornecedor ligado ao cadastro (etiqueta Fornecedor) e as regras do serviço por cidade
+  fornecedor: "fornecedor ligado",
+  municipios: "regras por cidade do serviço",
   // Conciliação bancária (F11): regra de "Configurar conciliação › Automações" que sugere o cliente ou fornecedor
   conciliacaoAutomacoes: "automações da conciliação bancária",
   // Acessos por local (#607): o local de um Usuário de local do portal (Unidade.contatosPortal, ContatoCliente.locaisPortal)
@@ -169,6 +186,20 @@ export const NOMES_VINCULO: Record<string, string> = {
   // Contas a pagar (importação de despesas): o pagamento de fora, o reembolso e o fechamento de desempenho
   pagamentos: "pagamentos", despesaCampo: "despesa de campo", despesasReembolso: "despesas de campo reembolsadas",
   fechamentoLinhas: "fechamentos de desempenho",
+  // Mudança de sistema: categorias, centros de custo e contas financeiras importados (o desfazer só apaga o que não tem uso)
+  categoriasDoGrupo: "categorias do grupo",
+  padroes: "padrões de lançamento",
+  rateiosReceber: "rateios de contas a receber",
+  rateiosPagar: "rateios de contas a pagar",
+  fornecedoresPadrao: "fornecedores com esse padrão",
+  pagamentosPagar: "pagamentos de contas a pagar",
+  integracaoInter: "integração com o Inter",
+  integracaoBancaria: "integração bancária",
+  transferenciasSaida: "transferências de saída",
+  transferenciasEntrada: "transferências de entrada",
+  cartoesPagos: "cartões pagos por ela",
+  extratoImportacoes: "extratos importados",
+  extratoItens: "linhas de extrato",
 };
 
 export const nomeVinculo = (campo: string) =>

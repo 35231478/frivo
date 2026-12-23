@@ -79,6 +79,8 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "tela-inicial", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: House, label: "Tela inicial", dica: "O que abre primeiro ao entrar: no escritório e no app do colaborador", termos: ["início", "abre primeiro"] },
           // Implantação: o passo a passo de quem está começando (sempre aqui; no painel, em destaque até 100%).
           // Mesma permissão dos Módulos: quem configura a empresa
+          // Assinatura do Frivo: o plano, a forma de pagamento e as faturas (só o administrador da empresa)
+          { id: "assinatura", href: "/configuracoes/assinatura", pagina: true, soAdmin: true, icone: Receipt, label: "Plano e faturamento", dica: "O plano do Frivo, a forma de pagamento e as faturas", termos: ["assinatura", "fatura", "plano", "pagamento", "cartão", "Pix", "boleto", "teste grátis"] },
           { id: "implantacao", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: ListTodo, label: "Implantação", dica: "Passo a passo para começar: o que já está cadastrado e as planilhas de importação", termos: ["primeiros passos", "importar", "planilha"] },
         ],
       },
