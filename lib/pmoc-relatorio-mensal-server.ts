@@ -34,7 +34,7 @@ async function atendimentosDasOs(osIds: string[]): Promise<AtendimentoDoMes[]> {
 }
 
 /** Muda quando o layout do PDF do relatório mensal muda (a versão guardada deixa de valer) */
-const GERADOR_RELATORIO_MENSAL = "pmoc-relatorio-mensal-2"; // 2: as assinaturas e a aprovação do RT (fiscalização)
+const GERADOR_RELATORIO_MENSAL = "pmoc-relatorio-mensal-3"; // 3: o padrão dos documentos (docs/varredura/pdfs.md)
 
 export type ResultadoRelatorio =
   | { ok: true; pdf: RelatorioMensalPdf & { versao: string }; modelo: RelatorioMensal; carregado: DocumentoCarregado }

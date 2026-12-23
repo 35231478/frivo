@@ -6,6 +6,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import { describe, it } from "vitest";
+import { gerarContratoPdf, gerarFichaPdf } from "@/lib/admissao/admissao-pdf";
+import { gerarPdfDocumento } from "@/lib/pmoc-documento-pdf";
+import { gerarPdfRelatorioMensal } from "@/lib/pmoc-relatorio-mensal-pdf";
 import { cartasDeReajustePdf } from "@/lib/contratos/carta-reajuste-pdf";
 import { montarRelatorioMensal } from "@/lib/contratos/relatorio-mensal";
 import { gerarPdfRelatorioMensalContrato } from "@/lib/contratos/relatorio-mensal-pdf";
@@ -76,6 +79,62 @@ const diarioDo = (c: Caso): DiaCliente[] => itensDo(c).slice(0, 12).map((i, n) =
 let foto: Promise<string> | null = null;
 const lerFoto = () => (foto ??= sharp({ create: { width: 640, height: 480, channels: 3, background: "#9fb7c1" } }).jpeg().toBuffer().then((b) => `data:image/jpeg;base64,${b.toString("base64")}`));
 
+/* ── PMOC, relatório mensal do PMOC e admissão ── */
+const empresaPmoc = (c: Caso) => {
+  const { logo, ...e } = empresaDo(c);
+  return { nome: e.nomeFantasia, linhas: ["CNPJ 11.222.333/0001-81", `${e.endereco}, ${e.numero} — ${e.bairro} — ${e.cidade}/${e.estado}`, `(65) 3333-4444 · ${e.email} · ${e.site}`], logo, timbre: e };
+};
+const equipamentosDe = (c: Caso) => Array.from({ length: c.itens }, (_, n) => ({
+  tag: `AC-${String(n + 1).padStart(3, "0")}`, descricao: c.longo && n % 2 === 0 ? "Evaporadora cassete quatro vias Marca Exemplo XR-60 com condensadora no telhado técnico do bloco administrativo" : `Marca Exemplo XR-${12 + n}`,
+  tipo: "Split hi-wall", capacidade: "12.000 BTU/h", local: c.longo ? "Bloco administrativo · Auditório principal do segundo pavimento" : `Térreo · Sala ${101 + n}`,
+}));
+const MESES_PMOC = ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06"];
+const SITUACOES_PMOC = [["REALIZADA", "OK"], ["REALIZADA", "OK"], ["ATRASADA", "ATR"], ["NAO_REALIZADA", "NÃO"], ["CANCELADA", "CANC"], ["PREVISTA", "PREV"]] as const;
+const ddmm = (m: string, n: number) => `${String(1 + (n % 28)).padStart(2, "0")}/${m.slice(5)}`;
+const RT = { nome: "Paula Exemplo Fictícia", crea: "CREA MT-012345", registroUf: "MT", rnp: "1234567890" };
+const TEXTO_PMOC = "Este Plano de Manutenção, Operação e Controle atende à Lei 13.589/2018 e à Portaria GM/MS 3.523/1998.\n\nOs serviços seguem a ABNT NBR 13971 e a Resolução RE nº 09/2003 da Anvisa.";
+const pmocDe = (c: Caso) => {
+  const equipamentos = equipamentosDe(c), cliente = clienteDo(c), n = equipamentos.length;
+  const ocorrencias = equipamentos.slice(0, 12).map((e, i) => ({ data: `${String(i + 1).padStart(2, "0")}/12/2026`, equipamento: `${e.tag} · ${e.descricao}`, descricao: "Dreno obstruído, com água na bandeja.", resolucao: i % 2 ? "Dreno desobstruído e testado." : "", gravidade: "Média", situacao: i % 2 ? "Resolvida em 15/12/2026" : "Aberta", os: `OS-${4200 + i}`, osHref: "https://ficticia.example.com/os" }));
+  return {
+    nome: c.longo ? "PMOC do complexo administrativo, hospitalar e de distribuição do Centro-Oeste" : "PMOC Mercado Exemplo", status: "VIGENTE", statusRotulo: "Vigente", vigencia: "01/07/2026 a 30/06/2027", empresa: empresaPmoc(c),
+    identificacao: [
+      { grupo: "Estabelecimento", campos: [{ rotulo: "Cliente", valor: cliente.nome }, { rotulo: "CNPJ/CPF", valor: "12.345.678/0001-95" }, { rotulo: "Local", valor: "Matriz" }, { rotulo: "Endereço", valor: enderecoDe(c) }] },
+      { grupo: "Plano", campos: [{ rotulo: "Vigência", valor: "01/07/2026 a 30/06/2027" }, { rotulo: "Equipamentos cobertos", valor: String(n) }, { rotulo: "Empresa responsável", valor: empresaDo(c).nomeFantasia }] },
+      { grupo: "Responsabilidade técnica", campos: [{ rotulo: "Responsável Técnico", valor: RT.nome }, { rotulo: "Registro", valor: "CREA MT-012345 · RNP 1234567890" }, { rotulo: "Contato", valor: "(65) 3333-4444" }, { rotulo: "ART nº", valor: "1020260012345" }] },
+    ],
+    rt: RT, art: { numero: "1020260012345", arquivo: null }, texto: (c.texto || TEXTO_PMOC).split("\n\n"),
+    recomendacoes: ["Em parada, ruído anormal, vazamento de água ou de fluido refrigerante, ou gelo no equipamento: desligar no controle ou no disjuntor e chamar a empresa responsável.", "Não abrir o equipamento nem tentar religar mais de uma vez.", "Toda falha vira ocorrência no plano: pelo portal do cliente ou pelo contato da empresa responsável.", "Contato da empresa responsável: (65) 3333-4444."],
+    equipamentos, inativos: n > 5 ? 1 : 0, servicos: [{ tipoOsId: "a", codigo: "MP", nome: "Manutenção preventiva" }, { tipoOsId: "b", codigo: "LQ", nome: "Limpeza química" }],
+    itens: [{ codigo: "MP", servico: "Manutenção preventiva", aplicaSe: "Todos os equipamentos", equipamentos: n, frequencia: "Mensal", dia: 5, fimSemana: "Próximo dia útil", inicio: "05/07/2026" }, { codigo: "LQ", servico: "Limpeza química", aplicaSe: "Split hi-wall", equipamentos: n, frequencia: "Semestral", dia: 5, fimSemana: "Próximo dia útil", inicio: "05/12/2026" }],
+    meses: MESES_PMOC, cronograma: equipamentos.map((e, i) => ({ equipamentoId: `q${i}`, ...e, celulas: MESES_PMOC.map((m, k) => (k === 3 ? null : { codigo: k % 6 === 5 ? "LQ" : "MP", data: ddmm(m, i), iso: `${m}-05` })) })), totalExecucoes: n * 11, observacoes: [],
+    planejamento: ["Split hi-wall", "Cassete"].slice(0, n > 1 ? 2 : 1).map((tipo) => ({ tipo, equipamentos: n, atividades: Array.from({ length: Math.min(4 + n, 22) }, (_, i) => ["Limpar os filtros de ar", "Verificar a drenagem da bandeja e desobstruir quando necessário", "Medir a corrente do compressor e comparar com a placa do equipamento", "Reapertar os contatos elétricos"][i % 4]), formularios: [{ servico: "Manutenção preventiva", nome: "Preventiva mensal", campos: ["Temperatura de insuflamento", "Pressão de sucção", "Corrente"] }] })),
+    ocorrencias, resumoOcorrencias: `${ocorrencias.length} registradas`,
+    laudos: [{ local: "Matriz", coleta: "10/08/2026", laboratorio: "Laboratório Exemplo", validade: "10/02/2027", resultado: "Conforme", situacao: "Válido até 10/02/2027", observacao: "", valores: "CO2 780 ppm (limite 1.000) · Temperatura 23 °C · Umidade 52%" }],
+    ambientes: { linhas: equipamentos.slice(0, 15).map((e, i) => ({ ambiente: `Sala ${101 + i}\nTérreo`, equipamentos: e.tag, capacidade: "12.000", area: `${20 + i}*`, fixos: "4", flutuantes: "6", carga: "11.400" })), total: { area: "300", fixos: "60", flutuantes: "90" }, estimada: true },
+    cumprimento: {
+      ate: "23/12/2026", resumo: "Até 23/12/2026: 83% das manutenções que já venceram foram realizadas.", percentual: "83%", meses: MESES_PMOC.slice(0, 6), totalMes: ["100%", "90%", "80%", "—", "75%", "70%"],
+      linhas: equipamentos.map((e, i) => ({ tag: e.tag, descricao: e.descricao, percentual: "83%", celulas: MESES_PMOC.slice(0, 6).map((m, k) => { if (k === 3) return null; const [situacao, sigla] = SITUACOES_PMOC[(i + k) % 6]; return { situacao, sigla, data: ddmm(m, i), href: sigla === "OK" ? "https://ficticia.example.com/os" : null }; }) })),
+      pendencias: equipamentos.slice(0, 10).map((e, i) => ({ data: `${String(i + 1).padStart(2, "0")}/11/2026`, equipamento: `${e.tag} · ${e.descricao}`, servico: "Manutenção preventiva", os: `OS-${4100 + i}`, situacao: "Atrasada", osHref: null })),
+    },
+    geradoEm: "23/12/2026", nomeArquivo: "x.pdf",
+  };
+};
+const relatorioPmocDe = (c: Caso) => {
+  const p = pmocDe(c);
+  return {
+    nome: p.nome, mes: "2026-12", mesTitulo: "Dezembro de 2026", empresa: p.empresa, vigenciaEncerrada: null, numeros: { previstas: c.itens, realizadas: Math.floor(c.itens / 2), atrasadas: 1, naoRealizadas: 0, aVencer: 0, percentual: "83%" }, resumoMes: "",
+    identificacao: [...p.identificacao[0].campos, { rotulo: "Plano", valor: p.nome }, { rotulo: "Vigência", valor: p.vigencia }, { rotulo: "Responsável Técnico", valor: `${RT.nome} · ${RT.crea}` }, { rotulo: "ART nº", valor: p.art.numero }],
+    resumoAcumulado: "No plano, até 23/12/2026: 83% das manutenções que já venceram foram realizadas.",
+    manutencoes: p.equipamentos.map((e, i) => ({ data: `${String(1 + (i % 28)).padStart(2, "0")}/12/2026`, equipamento: `${e.tag} · ${e.descricao}`, servico: "Manutenção preventiva", os: `OS-${4200 + i}`, osHref: i % 2 ? null : "https://ficticia.example.com/os", situacao: i % 2 ? "Prevista" : "Realizada", atendimento: c.texto && !i ? c.texto : i % 2 ? "" : "Carlos Exemplo. Filtros limpos e dreno testado." })),
+    ocorrencias: p.ocorrencias.map((o) => ({ ...o, descricao: [o.descricao, o.resolucao && `Resolução: ${o.resolucao}`].filter(Boolean).join("\n") })), ocorrenciasAbertas: p.ocorrencias.slice(0, 2),
+    pendenciasAnteriores: p.cumprimento.pendencias, assinaturas: { rt: [RT.nome, `Responsável Técnico · ${RT.crea}`, `ART nº ${p.art.numero}`], estabelecimento: clienteDo(c).nome, aprovacao: null }, geradoEm: "23/12/2026", nomeArquivo: "x.pdf",
+  };
+};
+const PESSOA = (c: Caso) => ({ nome: c.longo ? "Maximiliano Alexandrino de Albuquerque Cavalcanti Figueiredo da Conceição" : "Carlos Exemplo", cpf: "123.456.789-09" });
+const provaDe = (c: Caso) => ({ nome: PESSOA(c).nome, em: "22/12/2026 15:40", ip: "203.0.113.10", navegador: "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36" });
+const linhasFicha = (o: Record<string, string>) => Object.entries(o).map(([rotulo, valor]) => ({ rotulo, valor }));
+
 const DOCS: Record<string, (c: Caso) => Promise<Uint8Array>> = {
   "documento-modelo": async (c) => (await gerarDocumentoPdf({
     empresa: empresaDo(c), colaborador: { nome: c.longo ? "Maximiliano Alexandrino de Albuquerque Cavalcanti Figueiredo da Silva" : "João Exemplo", cpf: "123.456.789-09" }, titulo: "Ficha de entrega de EPI", geradoEm: GERADO, tipo: "EPI",
@@ -122,6 +181,20 @@ const DOCS: Record<string, (c: Caso) => Promise<Uint8Array>> = {
     financeiro: { medicoes: itensDo(c).slice(0, 8).map((i, n) => ({ titulo: `Medição ${n + 1}`, periodo: "01/12/2026 a 23/12/2026", valor: i.valorTotal, situacao: "Aprovada", href: "https://ficticia.example.com/m" })), medido: somaDe(itensDo(c).slice(0, 8)), recebido: 1200 },
     os: itensDo(c).map((i, n) => ({ numero: `OS-${4200 + n}`, data: dia(n), etapa: "Instalação", quantidade: i.quantidade, unidade: i.unidade, situacao: n % 2 ? "Concluída" : "Agendada", href: "https://ficticia.example.com/os" })), diario: diarioDo(c),
   } as any, { lerFoto })).bytes,
+  "pmoc": async (c) => (await gerarPdfDocumento(pmocDe(c) as any)).bytes,
+  "pmoc-relatorio-mensal": async (c) => (await gerarPdfRelatorioMensal(relatorioPmocDe(c) as any)).bytes,
+  "ficha-admissao": async (c) => (await gerarFichaPdf({
+    empresa: { ...empresaDo(c), nome: empresaDo(c).nomeFantasia }, colaborador: PESSOA(c), geradoEm: "23/12/2026 14:30",
+    identificacao: linhasFicha({ "Nome completo": PESSOA(c).nome, "Nome social": "—", "Data de nascimento": "10/05/1990", "Sexo": "Masculino", "Estado civil": "Casado(a)", "Nacionalidade": "Brasileira", "Nome da mãe": "Ana Exemplo", "Nome do pai": "—", "Telefone": "(65) 99999-0000", "E-mail": "carlos@exemplo.example.com" }),
+    documentos: linhasFicha({ "CPF": "123.456.789-09", "RG": "1234567-8 SSP/MT", "PIS": "123.45678.90-1", "CTPS": "12345 série 001", "Título de eleitor": "—", "CNH": "—" }),
+    endereco: linhasFicha({ "Logradouro": enderecoDe(c), "CEP": "78000-000", "Cidade": "Cuiabá/MT" }), contrato: linhasFicha({ "Cargo": "Técnico de refrigeração", "CBO": "9112-05", "Salário": "R$ 3.200,00", "Data de admissão": "04/01/2027", "Jornada": c.texto || "Segunda a sexta, das 8h às 17h48", "Empregador": empresaDo(c).nomeFantasia }),
+    dependentes: Array.from({ length: c.itens }, (_, n) => ({ nome: c.longo ? `Maria Eduarda Alexandrina de Albuquerque Cavalcanti ${n + 1}` : `Dependente ${n + 1}`, parentesco: "Filho(a) ou enteado(a)", nascimento: "10/05/2018", cpf: "123.456.789-09", irrf: true, salarioFamilia: n % 2 === 0 })),
+    bancarios: linhasFicha({ "Banco": "Banco Fictício", "Agência": "0001", "Conta": "12345-6", "Tipo de conta": "Corrente", "Chave PIX": "—" }), prova: linhasFicha({ "Assinado por": provaDe(c).nome, "Data e hora": provaDe(c).em, "Endereço de IP": provaDe(c).ip, "Consentimento (LGPD)": provaDe(c).em }), pendencias: ["Título de eleitor", "Nome do pai"],
+  } as any)).bytes,
+  "contrato-trabalho": async (c) => (await gerarContratoPdf({
+    empresa: { ...empresaDo(c), nome: empresaDo(c).nomeFantasia }, colaborador: PESSOA(c), geradoEm: "23/12/2026 14:30", assinatura: provaDe(c), selfie: c.itens % 2 ? null : await lerFoto(),
+    texto: c.texto || itensDo(c).map((_, n) => `CLÁUSULA ${n + 1}\n\nO empregado executará a manutenção preventiva e corretiva dos equipamentos de climatização, com o registro de cada visita no sistema da empresa.`).join("\n\n"),
+  } as any)).bytes,
 };
 
 describe("gera os PDFs do servidor", () => {

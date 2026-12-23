@@ -19,7 +19,7 @@ Regra do Edione: aparência profissional, sem cara de IA nem de modelo pronto, s
 
 O que a norma exige no PMOC e no laudo não muda.
 
-Os documentos que saem pela impressão do navegador usam `components/documento/estilo-documento.tsx` e `timbre-empresa.tsx`. Os que o servidor monta usam `lib/pdf/timbre.ts` e `lib/pdf/desenho.ts`. Os do lote 6 seguem no desenho antigo até a vez deles.
+Os documentos que saem pela impressão do navegador usam `components/documento/estilo-documento.tsx` e `timbre-empresa.tsx`. Os que o servidor monta usam `lib/pdf/timbre.ts` e `lib/pdf/desenho.ts`.
 
 ## Como conferir
 
@@ -59,11 +59,11 @@ Gera um arquivo por quantidade de itens e acha a quebra ruim que só aparece num
 | Obra: boletim de medição | Servidor | 5 | Pronto |
 | Obra: relatório | Servidor | 5 | Pronto |
 | Obra: diário (parte do relatório e do boletim) | Servidor | 5 | Pronto |
-| PMOC, com o laudo | Servidor | 6 | A fazer |
-| Relatório mensal do PMOC | Servidor | 6 | A fazer |
-| Ficha de admissão, com o contrato de trabalho | Servidor | 6 | A fazer |
-| Ficha do cliente | Navegador | 6 | A fazer |
-| Etiquetas de equipamento e de produto | Navegador | 6 | A fazer |
+| PMOC, com o laudo | Servidor | 6 | Pronto |
+| Relatório mensal do PMOC | Servidor | 6 | Pronto |
+| Ficha de admissão, com o contrato de trabalho | Servidor | 6 | Pronto |
+| Ficha do cliente | Navegador | 8 | A fazer |
+| Etiquetas de equipamento e de produto | Navegador | 8 | A fazer |
 | Relatório da OS | Navegador e servidor | 7 | Depois do #1352 e do #1462 |
 | Relatório da atividade | Navegador e servidor | 7 | Depois do #1352 e do #1462 |
 | Relatórios anexos à medição | Navegador | 7 | Depois do #1352 e do #1462 |
@@ -147,6 +147,27 @@ De 1 a 60 itens, nos seis geradores: 0 avisos.
 A situação ("Aguardando aprovação", "Para assinatura") continua no topo, à direita.
 
 De 1 a 60 itens, nos quatro documentos: nenhuma folha vazia, título no pé ou total separado. O aviso que resta é no relatório: quando o último dia do diário não cabe na folha, ele vai inteiro, com as fotos, para a seguinte.
+
+## Lote 6
+
+| Defeito | Antes | Depois |
+|---|---|---|
+| Cabeçalho | PMOC, relatório mensal, ficha e contrato de trabalho com um desenho cada; a ficha e o contrato sem a logo | O cabeçalho dos outros documentos |
+| Folhas do PMOC | Em pé e deitadas, com folhas paradas no meio | Todas em pé, uma seção depois da outra. Com 6 equipamentos, 5 folhas no lugar de 6; com 40, 9 no lugar de 13 |
+| Primeira folha do relatório mensal | Parava na metade | As manutenções começam nela |
+| Nome e local do equipamento no cronograma | Cortados com reticências | Inteiros |
+| Coluna abreviada | "Cód.", "Equip.", "OS", "Sal. família", "IRRF" | Por extenso |
+| Assinaturas do PMOC e do relatório mensal | Podiam ficar sozinhas na última folha | Com as recomendações, ou com a última pendência |
+| Prova da assinatura no contrato de trabalho | Partia entre folhas | Inteira |
+
+O que a norma pede no PMOC e no laudo não mudou: as seções, a ordem delas, os textos, o responsável técnico, a ART e os limites da RE 9 são os mesmos. Por isso o PMOC e o relatório mensal continuam com as seções numeradas.
+
+De 1 a 60 itens, nos quatro documentos: 0 avisos. Antes eram 17, só nos seis casos.
+
+## Depois
+
+- Última folha com menos de um terço de conteúdo: apertar os espaços entre os blocos, nunca a letra, para caber numa folha a menos. Se não couber, o bloco que desce leva outro junto. Vale para todos os documentos, a começar pelo orçamento de 1 item.
+- Ficha do cliente e etiquetas.
 
 ## Espera decisão do Edione
 

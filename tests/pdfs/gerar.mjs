@@ -68,7 +68,7 @@ const folhas = (pdf) => execFileSync("pdftotext", ["-bbox-layout", pdf, "-"], { 
 });
 /** Os títulos de seção e o cabeçalho das tabelas: nunca a última coisa da folha */
 const TITULO = /^(Serviços|Produtos|Despesas|Itens|Itens para cotação|Condições.*|Não incluso|Dados para pagamento|Observaç.*|Serviços incluídos|Equipamentos cobertos.*|Termo de referência|Prazo de atendimento|Aprovação|Cliente|Contratante|Fornecedor|CAPÍTULO \d+|Composição do BDI|Recebimentos|Objeto|Órgão|# Descrição.*|Descrição.*)$/;
-const TOTAL = /^(Subtotal |Total geral|Valor bruto|Valor líquido|Valor a pagar|Valor global|Total recebido|Total do período|Totais do período|Resultado do período|Total$)/, LINHA = /^\d+$|^\d+ \S|^(# |Item )?descrição|^Lote \d+ · |^Medição \d+$|^\d{2}\/\d{2}\/\d{4}$/i;
+const TOTAL = /^(Subtotal |Total geral|Valor bruto|Valor líquido|Valor a pagar|Valor global|Total recebido|Total do período|Totais do período|Resultado do período|Total$)/, LINHA = /^\d+$|^\d+ \S|^(# |Item )?descrição|^Lote \d+ · |^Medição \d+$|^Sala \d+|^\d{2}\/\d{2}\/\d{4}$/i;
 let achados = 0;
 for (const f of daVez(".pdf")) {
   const pgs = folhas(path.join(SAIDA, f)), avisos = [];

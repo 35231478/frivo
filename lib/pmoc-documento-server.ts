@@ -12,6 +12,7 @@ import { cobertoPeloPlano, dataISO } from "@/lib/pmoc";
 import { carregarCronograma } from "@/lib/pmoc-cronograma-server";
 import { descricaoEquipamento, linkRelatorioCliente, montarDocumento, type AtividadesDoTipo, type DadosDocumento } from "@/lib/pmoc-documento";
 import { externaDoCadastro, textoExterna } from "@/lib/equipamento-externa";
+import { SELECT_EMPRESA_TIMBRE } from "@/lib/pdf/timbre";
 import { gerarPdfDocumento, type ArquivoArt, type DocumentoPdf } from "@/lib/pmoc-documento-pdf";
 import { CONFIG_PMOC_PADRAO, type ConfigPmoc } from "@/lib/pmoc-avisos";
 import { lerReferencia } from "@/lib/pmoc-renovacao";
@@ -102,7 +103,7 @@ const SELECT_DOCUMENTO = {
   responsavelTecnico: { select: { registroUf: true, rnp: true, telefone: true, email: true } },
   cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } },
   unidade: { select: { nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
-  empresa: { select: { nome: true, nomeFantasia: true, cnpj: true, telefone: true, celular: true, email: true, site: true, endereco: true, numero: true, complemento: true, bairro: true, cep: true, cidade: true, estado: true, logo: true } },
+  empresa: { select: SELECT_EMPRESA_TIMBRE },
   equipamentos: {
     orderBy: { criadoEm: "asc" as const },
     select: { equipamento: { select: {
@@ -199,10 +200,11 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
   const doCadastro = p.artId ? await arquivoDaArtDoPlano(p.empresaId, p.artId, p.contratoId) : null;
   const bytesArt = doCadastro ? await lerBytes(doCadastro) : p.artArquivo ? decodificarDataUrl(p.artArquivo) : null;
   const nomeArt = doCadastro ? doCadastro.nome : p.artArquivoNome;
+  const { logo: _logo, ...cadastro } = p.empresa; // a logo já vai em `empresa.logo`
   return {
     pmocId: p.id, empresaId: p.empresaId, status: p.status, ativo: p.ativo,
     dados: {
-      empresa: { nome: p.empresa.nomeFantasia ?? p.empresa.nome, cnpj: p.empresa.cnpj, telefone: p.empresa.telefone ?? p.empresa.celular, email: p.empresa.email, site: p.empresa.site, endereco: enderecoEmLinha(p.empresa), logo: p.empresa.logo },
+      empresa: { nome: p.empresa.nomeFantasia ?? p.empresa.nome, cnpj: p.empresa.cnpj, telefone: p.empresa.telefone ?? p.empresa.celular, email: p.empresa.email, site: p.empresa.site, endereco: enderecoEmLinha(p.empresa), logo: p.empresa.logo, cadastro },
       pmoc: { nome: p.nome, descricao: p.descricao, status: p.status, ativo: p.ativo, contrato: p.contrato, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!, rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, artArquivoNome: nomeArt,
         rtRegistroUf: p.responsavelTecnico?.registroUf ?? null, rtRnp: p.responsavelTecnico?.rnp ?? null,
         rtContato: [p.responsavelTecnico?.telefone, p.responsavelTecnico?.email].map((v) => (v ?? "").trim()).filter(Boolean).join(" · ") || null },
@@ -228,7 +230,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
 }
 
 /** Muda quando o layout do PDF do documento muda (a versão guardada deixa de valer) */
-const GERADOR_DOCUMENTO = "pmoc-documento-2"; // 2: a capa com o timbre dos outros documentos (DOC-09)
+const GERADOR_DOCUMENTO = "pmoc-documento-3"; // 3: o padrão dos documentos (docs/varredura/pdfs.md)
 
 /**
  * O PDF do documento do plano (null = plano não existe para esta referência). DOC-83: guardado pelo conteúdo

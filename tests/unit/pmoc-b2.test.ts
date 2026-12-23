@@ -185,15 +185,15 @@ describe("o documento: planejado × executado", () => {
     const texto = await textoDoPdf((await gerarPdfDocumento(montarDocumento(dados(EXECUCOES)))).bytes);
     for (const t of [
       "4. Planejado × executado", "Até 15/03/2027: 3 de 6 manutenções devidas realizadas (50%); 1 atrasada e 2 não realizadas.",
-      "CUMPRIDO", "Cumprido no mês", "NOV/26", "MAR/27", "66%", "33%", "OK", "ATR", "NÃO", "PREV",
+      "Cumprido", "Cumprido no mês", "nov/26", "mar/27", "66%", "33%", "OK", "ATR", "NÃO", "PREV",
       "Realizada", "Atrasada (OS aberta, data passou)", "Não realizada", "Cancelada antes da data",
-      "Pendências", "DATA PREVISTA", "OS-102", "Não realizada: OS cancelada", "Não realizada: OS excluída", "5. Planejamento das atividades",
-    ]) expect(texto, t).toContain(t);
+      "Pendências", "Data prevista", "OS-102", "Não realizada: OS cancelada", "Não realizada: OS excluída", "5. Planejamento das atividades",
+    ]) expect(texto.replace(/\n/g, " "), t).toContain(t);
     expect(texto.indexOf("3. Cronograma de manutenção")).toBeLessThan(texto.indexOf("4. Planejado × executado"));
     expect(texto.indexOf("4. Planejado × executado")).toBeLessThan(texto.indexOf("5. Planejamento das atividades"));
     // abril é depois da emissão: está no cronograma (seção 3), mas não na tabela do executado (seção 4)
-    expect(texto.slice(texto.indexOf("4. Planejado × executado"), texto.indexOf("5. Planejamento das atividades"))).not.toContain("ABR/27");
-    expect(texto.slice(0, texto.indexOf("4. Planejado × executado"))).toContain("ABR/27");
+    expect(texto.slice(texto.indexOf("4. Planejado × executado"), texto.indexOf("5. Planejamento das atividades"))).not.toContain("abr/27");
+    expect(texto.slice(0, texto.indexOf("4. Planejado × executado"))).toContain("abr/27");
   });
 
   it("PDF: tudo em dia diz que não há pendência; sem OS geradas, o aviso no lugar da tabela", async () => {
