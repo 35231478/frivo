@@ -4,13 +4,14 @@
  *  - Sem documento, a coluna fica NULA, nunca "": o único por empresa aceita vários nulos.
  *  - Nas planilhas, a coluna cnpj_cpf liga a linha ao cliente. Quem não tem documento é ligado pelo NOME, na ida e na volta.
  */
-import { digitos } from "@/lib/documento";
+import { digitos, formatarDocumento } from "@/lib/documento";
 import { chaveNome } from "@/lib/importacao/motor";
 
 type ClienteDaChave = { id: string; nome: string; cpfCnpj: string | null };
 
-/** O que a planilha exportada escreve em cnpj_cpf para achar o cliente na volta: o documento ou, sem ele, o nome */
-export const chaveDoClienteNaPlanilha = (c: { nome?: string | null; cpfCnpj?: string | null } | null | undefined): string => c?.cpfCnpj || c?.nome || "";
+/** O que a planilha exportada escreve em cnpj_cpf para achar o cliente na volta: o documento (com a pontuação: só com os
+ * dígitos, o Excel lê um número e corta) ou, sem ele, o nome */
+export const chaveDoClienteNaPlanilha = (c: { nome?: string | null; cpfCnpj?: string | null } | null | undefined): string => (c?.cpfCnpj ? formatarDocumento(c.cpfCnpj) : c?.nome) || "";
 
 /** documento (só dígitos) → id; sem documento, `nome:…` → id (nome repetido entre eles não identifica ninguém) */
 export function mapaDeClientes(clientes: readonly ClienteDaChave[]): Map<string, string> {
