@@ -762,6 +762,9 @@ const contasBancarias: RegrasCadastro = {
       if (dup) return falha(409, msgContaBancaria(dup), "nome");
     }
     if (dados.padrao === true && existente.ativo === false) return falha(400, "Conta inativa não pode ser a padrão: reative antes.", "padrao");
+    // Caçada FI4-3: sem o tipo no pedido (PATCH pela API), o padrão só vale na conta corrente; com o tipo, limparParaTipo grava "não"
+    if (dados.padrao === true && dados.tipo === undefined && ehTipoConta(existente.tipo) && existente.tipo !== "CORRENTE")
+      return falha(400, "Só a conta corrente pode ser a padrão.", "padrao");
     const conf = await conferirContaFinanceira(dados, ator.empresaId, existente as { id: string; tipo?: unknown; contaPagamentoId?: unknown });
     if (!("dados" in conf)) return conf;
     const item = await gravarContaBancaria(ator.empresaId, existente.id, dadosContaBancaria(conf.dados));

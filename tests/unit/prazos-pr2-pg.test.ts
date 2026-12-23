@@ -169,7 +169,7 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 2: prazo de execução nas telas (
       const r = await chamar("ordens/export", "GET", {}, undefined, "periodo=todos&prazo=atrasadas&sort=numero&dir=asc");
       expect(r.status).toBe(200);
       const linhas = r.texto.replace(/^﻿/, "").split("\r\n").map((l) => l.split(";").map((c) => c.replace(/^"|"$/g, "")));
-      expect(linhas[0]).toEqual(["Número", "Cliente", "Tipo", "Status", "Prioridade", "Técnico", "Data abertura", "Data prevista", "Prazo", "Situação do prazo", "Atraso justificado", "Causa do atraso", "Conclusão"]);
+      expect(linhas[0]).toEqual(["Número", "Cliente", "Tipo de OS", "Status", "Prioridade", "Responsável", "Data de abertura", "Data prevista", "Prazo", "Situação do prazo", "Atraso justificado", "Causa do atraso", "Data de conclusão"]);
       const todas = await prisma.ordemServico.findMany({ where: { id: { in: dos("ATRASADO") } }, orderBy: { numero: "asc" } });
       expect(linhas.slice(1).map((l) => l[0])).toEqual(todas.map((o: any) => o.numero));
       const justificada = linhas.find((l) => l[0] === todas.find((o: any) => o.atrasoJustificadoMotivo).numero)!;

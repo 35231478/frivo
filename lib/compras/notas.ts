@@ -105,7 +105,7 @@ export async function importarNota({ empresaId, usuarioId, xml }: { empresaId: s
   const avisos: string[] = [];
   const somaDup = arred(nfe.duplicatas.reduce((t, d) => t + d.valor, 0));
   if (nfe.duplicatas.length && Math.abs(somaDup - nfe.totais.nota) > 0.01)
-    avisos.push(`As duplicatas somam ${somaDup.toFixed(2)} e a nota ${nfe.totais.nota.toFixed(2)}: as contas a pagar seguem as duplicatas.`);
+    avisos.push(`As duplicatas somam R$ ${somaDup.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} e a nota R$ ${nfe.totais.nota.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}: as contas a pagar seguem as duplicatas.`);
   if (!nfe.status) avisos.push("XML sem protocolo de autorização da SEFAZ (veio só a NF-e).");
 
   try {
