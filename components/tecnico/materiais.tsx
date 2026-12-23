@@ -191,7 +191,7 @@ export function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: 
                 className="w-full rounded-card border border-surface-border pl-10 pr-3 py-3.5 text-base" />
             </div>
             {catalogo === null && <p className="text-sm text-ink-muted">Carregando o catálogo…</p>}
-            {catalogo !== null && !catalogo.length && <p className="text-sm text-ink-muted" data-catalogo-vazio>Catálogo indisponível no aparelho. Abra com sinal uma vez ou descreva o material.</p>}
+            {catalogo !== null && !catalogo.length && <p className="text-sm text-ink-muted" data-catalogo-vazio>Catálogo indisponível no celular. Abra com sinal uma vez ou descreva o material.</p>}
             {busca.trim() && catalogo !== null && !achados.length && <p className="text-sm text-ink-muted">Nada encontrado.</p>}
             {noVeiculo.length > 0 && <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted" data-titulo-no-veiculo>No veículo</p>}
             <ul className="divide-y divide-surface-border max-h-[45vh] overflow-y-auto" data-resultados-material>

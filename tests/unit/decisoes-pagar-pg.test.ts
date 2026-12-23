@@ -12,6 +12,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
+import { hojeDiaCivil } from "@/lib/fuso";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 
@@ -323,7 +324,7 @@ describe.skipIf(!URL_PG)("D10 e D11: estorno e pagamento acima do saldo (Postgre
 
     it("o estornado sai das saídas do mês do painel financeiro", async () => {
       const { resumoFinanceiro } = await import("@/lib/financeiro-server");
-      const hoje = new Date();
+      const hoje = hojeDiaCivil(); // o mês de Brasília: na última noite do mês, o universal já é o seguinte
       const dia = `${hoje.getUTCFullYear()}-${String(hoje.getUTCMonth() + 1).padStart(2, "0")}-01`;
       await pagar("cp1", { valor: 400, dataPagamento: dia });
       await pagar("cp1", { valor: 250, dataPagamento: dia });

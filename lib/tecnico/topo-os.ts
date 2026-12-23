@@ -4,6 +4,7 @@
  * OS chegou, prioridade, orientação…) vai para "Detalhes", recolhido.
  */
 import { LABELS_PRIORIDADE } from "@/lib/utils";
+import { duracaoTexto } from "@/lib/tecnico/andamento";
 import type { CartaoTela } from "@/lib/tecnico/offline/tipos";
 
 /** tel: com só dígitos e "+"; vazio/curto = sem link */
@@ -30,8 +31,8 @@ export function detalhesDaOs(c: CartaoTela, op: { titulo?: string | null; verDad
     // Projetos (O-1, PR B): a obra e a etapa da OS
     ["Obra", c.obra ? `${c.obra.numero} ${c.obra.titulo}` : null],
     ["Etapa", c.obra?.etapa ?? null],
-    ["Horário", c.hora ? `${c.hora}${c.duracaoMin ? ` · ${c.duracaoMin} min` : ""}` : null],
-    ["Unidade", op.verDados ? c.unidade : null],
+    ["Horário", c.hora ? `${c.hora}${c.duracaoMin ? ` · ${duracaoTexto(c.duracaoMin)}` : ""}` : null],
+    ["Local", op.verDados ? c.unidade : null],
     ["Prioridade", LABELS_PRIORIDADE[c.prioridade] ?? c.prioridade],
     ["Origem", c.origem ? ORIGEM[c.origem] ?? c.origem : null],
     ["Aberta por", c.criadoPor],

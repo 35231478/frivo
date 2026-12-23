@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { executarFerramenta, ferramentasDisponiveis, type ContextoIA } from "@/lib/ia/ferramentas";
 import { listasDosResultados, type ListaIA } from "@/lib/ia/base";
+import { PRECOS_MODELO_IA } from "@/lib/ia/precos";
 import { propostasDosResultados, semSelo, type PropostaIA } from "@/lib/ia/proposta";
 import { pistasDaPergunta, textoDasPistas, type Pistas } from "@/lib/ia/pistas-server";
 import { numerosSemFonte } from "@/lib/ia/conferir";
@@ -28,7 +29,7 @@ export const LIMITE_POR_HORA = Number(process.env.IA_LIMITE_HORA) || 40;
 
 /** US$ por milhão de tokens (tabela pública da Anthropic). Modelos de fallback caem no padrão. */
 const PRECOS: Record<string, { entrada: number; saida: number; cacheLeitura: number; cacheEscrita: number }> = {
-  "claude-opus-5-5": { entrada: 4, saida: 20, cacheLeitura: 0.2, cacheEscrita: 5 },
+  "claude-opus-5-5": { ...PRECOS_MODELO_IA },
 };
 const PRECO_PADRAO = PRECOS["claude-opus-5-5"];
 
@@ -128,11 +129,12 @@ export async function responderPergunta(opts: {
     return undefined;
   });
   const linhaPistas = pistas ? textoDasPistas(pistas) : "";
+  // Sem `strict`: até o Opus 5.5 a API aceita no máximo 20 ferramentas e 24 parâmetros opcionais strict por pedido
+  // (acima disso, erro 400 em toda pergunta). Quem confere a entrada é o zod de cada ferramenta (executarFerramenta).
   const tools: Anthropic.Beta.BetaTool[] = disponiveis.map((f) => ({
     name: f.nome,
     description: f.descricao,
     input_schema: f.schema as Anthropic.Beta.BetaTool.InputSchema,
-    strict: true,
   }));
 
   // Histórico só em texto (sem blocos de ferramenta/pensamento de turnos antigos), últimos 10 turnos
@@ -186,6 +188,8 @@ export async function responderPergunta(opts: {
         messages: mensagens,
       });
     } catch (e) {
+      // O pedido recusado (400) é defeito nosso: o motivo da API fica no log, sem a pergunta
+      if (e instanceof Anthropic.APIError) console.error("[frivo-ia] a API recusou o pedido:", e.status, e.message);
       // Fora do ar, lento, limite, chave: mensagem curta. Se as ferramentas já acharam algo, a lista segue.
       const tipo = e instanceof Anthropic.APIConnectionTimeoutError ? "lento"
         : e instanceof Anthropic.APIConnectionError ? "fora_do_ar"

@@ -394,8 +394,8 @@ describe("sem etiqueta legível: a identificar — o técnico resolve, o app nã
     // Item 17: o seletor reusável, com as duas seções e os cartões por bloco (a sala como título)
     const daSecao = (rotulo: string) => $$(`[data-secao-seletor="${rotulo}"] [data-opcao-equipamento]`).map((o) => o.getAttribute("data-opcao-equipamento"));
     expect(daSecao("Nesta OS")).toEqual(["eqA"]);
-    expect(daSecao("Outros da unidade")).toEqual(["eqN", "eqS"]);
-    expect(texto($("[data-escolha-equipamento]"))).toMatch(/Nesta OS.*Sala 1.*Outros da unidade/);
+    expect(daSecao("Outros do local")).toEqual(["eqN", "eqS"]);
+    expect(texto($("[data-escolha-equipamento]"))).toMatch(/Nesta OS.*Sala 1.*Outros do local/);
     for (const o of $$("[data-opcao-equipamento]")) expect(o.className).toContain("touch-target");
     await clicar($("[data-opcao-equipamento='eqS']"));
     await esperarAte(() => organizadas().length === 1, "grupo organizado");

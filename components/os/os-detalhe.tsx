@@ -263,7 +263,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, conferirInicial = false, 
 
   const conteudo: Record<Exclude<AbaOs, "geral">, () => React.ReactNode> = {
     formularios: () => (
-      <FormulariosAba osId={os.id} fotos={os.galeria?.fotos ?? []} podeEditar={pode("ordens", "editar")} onContagem={setFormulariosQtd}
+      <FormulariosAba osId={os.id} fotos={os.galeria?.fotos ?? []} podeEditar={pode("ordens", "editar")} onContagem={setFormulariosQtd} onMudou={() => router.refresh()}
         onVerVisita={(atividadeId) => {
           trocarAba("geral");
           setAbrirVisita((v) => ({ id: atividadeId, vez: (v?.vez ?? 0) + 1 }));

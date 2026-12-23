@@ -65,7 +65,7 @@ export function dadosDaNovaDespesa(empresaId: string, numero: string, e: Entrada
 }
 
 /** Cria UMA despesa à vista (sem rateio, parcela, repetição nem boleto), dentro da transação de quem chama */
-export async function criarDespesa(tx: Tx, p: { empresaId: string; entrada: EntradaNovaDespesa }) {
-  const numero = await proximoNumeroContaPagar(p.empresaId, tx);
+export async function criarDespesa(tx: Tx, p: { empresaId: string; entrada: EntradaNovaDespesa; /** Já reservado por quem chama (importação por planilha) */ numero?: string }) {
+  const numero = p.numero ?? await proximoNumeroContaPagar(p.empresaId, tx);
   return tx.contaPagar.create({ data: dadosDaNovaDespesa(p.empresaId, numero, p.entrada) });
 }

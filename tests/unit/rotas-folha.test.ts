@@ -281,6 +281,7 @@ describe("importação por planilha", () => {
     "Bia Outra Empresa;111.444.777-35;Técnico;PJ;7000;Equipe Alfa;",         // CPF existe só na e2 → novo na e1
     "Linha ruim;123;;estagio;;;",
   ].join("\n");
+  const csvSemErro = csv.split("\n").slice(0, 3).join("\n");
 
   it("prévia não grava nada e mostra novos/existentes/erros (CPF de outra empresa não conta como duplicado)", async () => {
     const res = await (await rotas.importar()).POST(formImport(csv, "previa"));
@@ -293,9 +294,14 @@ describe("importação por planilha", () => {
   });
 
   it("confirmar: cria só o novo (na empresa da sessão), ignora o existente e a linha com erro", async () => {
-    const res = await (await rotas.importar()).POST(formImport(csv, "confirmar"));
+    // Tudo ou nada: com a linha ruim, nada entra
+    const recusada = await (await rotas.importar()).POST(formImport(csv, "confirmar"));
+    expect(recusada.status).toBe(400);
+    expect((await recusada.json()).erro).toMatch(/1 linha está com erro\. Nada foi gravado/);
+    expect(db.escritas).toEqual([]);
+    const res = await (await rotas.importar()).POST(formImport(csvSemErro, "confirmar"));
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ criados: 1, atualizados: 0, ignorados: 1, comErro: 1, cargosCriados: ["Técnico"] });
+    expect(await res.json()).toMatchObject({ criados: 1, atualizados: 0, ignorados: 1, comErro: 0, cargosCriados: ["Técnico"] });
     const nova = db.tabelas.tecnico.find((t) => t.nome === "Bia Outra Empresa")!;
     expect(nova).toMatchObject({ empresaId: "e1", cpf: "111.444.777-35", salario: 7000, tipo: "TECNICO_CAMPO" });
     expect(db.tabelas.colaboradorFolha.find((f) => f.colaboradorId === nova.id)).toMatchObject({ empresaId: "e1", regime: "PJ" });
@@ -307,7 +313,7 @@ describe("importação por planilha", () => {
   });
 
   it("confirmar com 'atualizar existentes': atualiza o colaborador da própria empresa (e só ele)", async () => {
-    const res = await (await rotas.importar()).POST(formImport(csv, "confirmar", true));
+    const res = await (await rotas.importar()).POST(formImport(csvSemErro, "confirmar", true));
     expect(await res.json()).toMatchObject({ criados: 1, atualizados: 1 });
     const ana = db.tabelas.tecnico.find((t) => t.id === "t1")!;
     expect(ana.salario).toBe(3500);

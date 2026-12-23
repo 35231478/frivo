@@ -260,7 +260,7 @@ describe("uma regra só: ninguém recalcula o 'no prazo' por fora", () => {
     expect(quemTem("entradaDoColaborador(")).toEqual([P, R]);
     expect(quemTem("entradaDaGestao(")).toEqual([P, R]);
     expect(quemTem("atrasoDaAtividade(")).toEqual([M, R]);
-    expect(quemTem("medirMes(")).toEqual([M, S]);
+    expect(quemTem("medirMes(").filter((f) => f !== "lib/custos/servidor.ts")).toEqual([M, S]); // o de lib/custos mede custo da empresa, não prazo
     expect(quemTem("montarPainel(")).toEqual([P, S]);
     // O painel ao vivo é o mesmo para quem mostra e para quem fecha o mês
     expect(quemTem("painelAoVivo(")).toEqual(["lib/desempenho/fechamento-server.ts", S]);
