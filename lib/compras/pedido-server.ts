@@ -278,7 +278,7 @@ export function pedidoParaTela(p: PedidoCompleto, u: UsuarioPedido, acesso: Pedi
     podeDesvincular: podeVincularNf(u),
     podeReabrir: podeEditarPedido(u, acesso) && !pedidoEditavel(p.status),
     naoReabrir: impedimentoReabrir({ status: p.status, temNf: pedidoTemNf(p), recebida: temRecebimentoValendo(p) }),
-    podeExcluir: podeEditarPedido(u, acesso),
+    podeExcluir: podeEditarPedido(u, acesso) && (podeVincularNf(u) || !temRecebimentoValendo(p)),
     podeDuplicar: podeVincularNf(u),
     podeConcluirSemNf: podeEditarPedido(u, acesso) && !impedimentoConcluirSemNf({ status: p.status, temNf: pedidoTemNf(p) }),
   };

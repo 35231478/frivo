@@ -168,3 +168,20 @@ export function faltaNaCompra(d: {
   if (d.repetir?.fimEm && d.repetir.fimEm < d.repetir.proximaEm) e.fimEm = "O fim não pode ser antes da próxima data.";
   return e;
 }
+
+/** A faixa do alto da lista de Compras, na ordem do Conta Azul */
+export const FAIXAS_COMPRA = ["COTACAO", "RECORRENTE", "PEDIDO", "COMPRA", "CANCELADA", "TODOS"] as const;
+export type FaixaCompra = (typeof FAIXAS_COMPRA)[number];
+export const LABEL_FAIXA: Record<FaixaCompra, string> = {
+  COTACAO: "Cotação de compra", RECORRENTE: "Pedido recorrente", PEDIDO: "Pedido de compra", COMPRA: "Compra", CANCELADA: "Cancelada", TODOS: "Todos",
+};
+/** `?mov=compra` na URL; fora da lista, Todos */
+export const faixaDaUrl = (v: string | null | undefined): FaixaCompra => FAIXAS_COMPRA.find((f) => f === v?.toUpperCase()) ?? "TODOS";
+
+/** O valor em reais digitado na busca ("489,80", "R$ 1.250,00", "1250"); null quando o texto não é um valor */
+export function valorDigitado(q: string | null | undefined): number | null {
+  const t = (q ?? "").replace(/^\s*r\$\s*/i, "").trim();
+  if (!/^(\d{1,3}(\.\d{3})+|\d{1,9})(,\d{1,2})?$/.test(t)) return null;
+  const n = Number(t.replace(/\./g, "").replace(",", "."));
+  return n > 0 ? cent(n) : null;
+}

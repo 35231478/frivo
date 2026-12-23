@@ -10,8 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/ui/form-field";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { abaPendente } from "@/components/orcamento/envio-proposta";
 import { EditorPedido } from "@/components/compras/editor-pedido";
+import { naoEnviaPor, useEnviarPedido } from "@/components/compras/enviar-pedido";
 import { ReceberCompra, RecebimentosDoPedido } from "@/components/compras/receber-compra";
 import { VincularNota } from "@/components/compras/vincular-nota";
 import { AnexosDaConta, ListaAnexos } from "@/components/financeiro/lancamento/bloco-anexos";
@@ -20,7 +20,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { cn, formatarData, formatarDataHora, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import {
-  CLASSE_STATUS_PEDIDO, LABEL_STATUS_PEDIDO, MOTIVO_SEM_NF_MAX, MOTIVO_SEM_NF_MIN, ROTULO_EVENTO_PEDIDO, faltaParaEnviar,
+  CLASSE_STATUS_PEDIDO, LABEL_STATUS_PEDIDO, MOTIVO_SEM_NF_MAX, MOTIVO_SEM_NF_MIN, ROTULO_EVENTO_PEDIDO,
   motivoSemNfValido, pedidoEncerrado, totalEstimadoPedido,
   type CanalEnvioPedido, type PedidoTela,
 } from "@/lib/compras/pedido";
@@ -61,8 +61,10 @@ export function StatusPedidoBadge({ status, desde }: { status: PedidoTela["statu
  * Baixar PDF / E-mail / WhatsApp ao fornecedor (cada um no histórico; o envio passa "Solicitado" a "Em cotação"),
  * edição inline até concluir/cancelar, itens e histórico.
  */
-export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
+export function PedidoPainel({ inicial, onMudou, compacto, semNumero, abrirReceber }: {
   inicial: PedidoTela;
+  /** Aberto pelo Receber da lista de Compras */
+  abrirReceber?: boolean;
   /** Avisa quem lista os pedidos (status/itens mudaram) */
   onMudou?: (p: PedidoTela) => void;
   /** Dentro da OS/orçamento: sem repetir número/origem no topo */
@@ -73,7 +75,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
   const [pedido, setPedido] = useState(inicial);
   const [editando, setEditando] = useState(false);
   const [ocupado, setOcupado] = useState<string | null>(null);
-  const [recebendo, setRecebendo] = useState(false);
+  const [recebendo, setRecebendo] = useState(!!abrirReceber && !!inicial.podeReceber && !!inicial.fornecedor);
   const encerrado = pedidoEncerrado(pedido.status);
   // A NF vira link só para quem abre a nota (Estoque › Visualizar, com o Estoque ligado); os outros veem o número
   // em texto (varredura 16/12, ES-06)
@@ -93,27 +95,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
     onMudou?.(p);
   }
 
-  async function enviar(canal: CanalEnvioPedido) {
-    const aba = canal === "WHATSAPP" ? abaPendente() : null;
-    // O PDF abre já no clique (o navegador não bloqueia); o servidor só registra
-    if (canal === "BAIXAR") {
-      try { window.open(`/pedido-compra/${pedido.tokenPublico}?imprimir=1`, "_blank", "noopener"); } catch { /* sem janela */ }
-    }
-    setOcupado(canal);
-    try {
-      const res = await fetch(`/api/pedidos-compra/${pedido.id}/enviar`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canal }),
-      });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) { aba?.fechar(); toast(d.erro ?? "Não foi possível enviar. Tente de novo.", "erro"); return; }
-      if (canal === "WHATSAPP" && d.whatsappUrl) aba?.ir(d.whatsappUrl);
-      if (canal === "EMAIL") {
-        if (d.emailEnviado) toast(`Pedido enviado por e-mail para ${pedido.fornecedor?.email}.`);
-        else if (d.mailtoUrl) { toast("E-mail da empresa não configurado: abrimos o seu e-mail com o pedido.", "info"); window.location.href = d.mailtoUrl; }
-      }
-      await recarregar();
-    } catch { aba?.fechar(); toast("Sem conexão. Tente de novo.", "erro"); } finally { setOcupado(null); }
-  }
+  const { enviar, ocupado: enviando } = useEnviarPedido(recarregar);
 
   async function desvincular(nota: PedidoTela["notas"][number]) {
     if (!(await confirmar({
@@ -186,10 +168,10 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
   }
 
   const botaoEnvio = (canal: CanalEnvioPedido, rotulo: string, Icone: typeof Mail, attr: string) => {
-    const falta = canal !== "BAIXAR" && encerrado ? "Pedido encerrado: não dá mais para enviar." : faltaParaEnviar(canal, pedido.fornecedor);
+    const falta = naoEnviaPor(canal, pedido);
     return (
-      <Button variant={canal === "BAIXAR" ? "outline" : "secondary"} size="sm" onClick={() => enviar(canal)} disabled={!!falta || !!ocupado}
-        loading={ocupado === canal} title={falta ?? undefined} {...{ [attr]: "" }}>
+      <Button variant={canal === "BAIXAR" ? "outline" : "secondary"} size="sm" onClick={() => enviar(pedido, canal)} disabled={!!falta || !!ocupado || !!enviando}
+        loading={enviando === canal} title={falta ?? undefined} {...{ [attr]: "" }}>
         <Icone className="w-4 h-4" /> {rotulo}
       </Button>
     );
@@ -238,7 +220,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
           )}
           {pedido.podeDuplicar && !editando && (
             <Link href={`/compras/pedidos/novo?duplicar=${pedido.id}`} data-duplicar-pedido
-              className="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-1.5 bg-white text-ink hover:bg-surface-alt"><Copy className="w-4 h-4" aria-hidden /> Duplicar</Link>
+              className="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-1.5 bg-white text-ink hover:bg-surface-alt"><Copy className="w-4 h-4" aria-hidden /> Clonar</Link>
           )}
           {!editando && !compacto && <ExcluirRegistro tipo="pedido-compra" id={pedido.id} nome={pedido.numero} permitido={!!pedido.podeExcluir} variante="botao" voltarPara="/compras/pedidos" className="min-h-0 py-1.5" />}
         </div>
@@ -283,7 +265,7 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
                 {c.centroCusto && <div><dt className="text-ink-muted inline">Centro de custo:</dt> <dd className="inline text-ink">{c.centroCusto.nome}</dd></div>}
                 {c.formaPagamento && <div><dt className="text-ink-muted inline">Forma de pagamento:</dt> <dd className="inline text-ink">{LABELS_FORMA_PAGAMENTO[c.formaPagamento] ?? c.formaPagamento}</dd></div>}
                 {c.conta && <div><dt className="text-ink-muted inline">Conta de pagamento:</dt> <dd className="inline text-ink">{c.conta.nome}</dd></div>}
-                {c.recorrencia && <div><dt className="text-ink-muted inline">Pedido recorrente:</dt> <dd className="inline"><Link href="/compras/recorrentes" className="text-acento hover:underline">{c.recorrencia.nome}</Link></dd></div>}
+                {c.recorrencia && <div><dt className="text-ink-muted inline">Pedido recorrente:</dt> <dd className="inline"><Link href="/compras/pedidos?mov=recorrente" className="text-acento hover:underline">{c.recorrencia.nome}</Link></dd></div>}
                 <div className="sm:col-span-2 lg:col-span-3" data-natureza-operacao><dt className="text-ink-muted inline">Natureza da operação:</dt> <dd className="inline text-ink">
                   Atualiza o estoque: {c.tipoCompra === "PRODUTO" && modulos.tem("estoque") ? "sim" : "não"} · Gera financeiro: {c.gerarFinanceiro && modulos.tem("financeiro") ? "sim" : "não"}
                 </dd></div>

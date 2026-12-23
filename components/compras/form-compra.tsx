@@ -313,7 +313,7 @@ export function FormCompra({ pedido, modelo, movimentoInicial = "PEDIDO", temFin
                 )}
               </div>
               {jaRepete ? (
-                <p className="text-sm text-ink-muted" data-ja-repete>Compra do pedido recorrente <Link href="/compras/recorrentes" className="text-acento hover:underline">{jaRepete.nome}</Link>.</p>
+                <p className="text-sm text-ink-muted" data-ja-repete>Compra do pedido recorrente <Link href="/compras/pedidos?mov=recorrente" className="text-acento hover:underline">{jaRepete.nome}</Link>.</p>
               ) : (
                 <div className="space-y-3">
                   <div className="w-fit" data-repetir-compra><ToggleSwitch checked={repetir} onChange={setRepetir} label="Repetir compra" dica="Cria o pedido recorrente com estes itens, a categoria, os custos e o pagamento. Cada repetição nasce como pedido de compra." /></div>

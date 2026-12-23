@@ -704,7 +704,8 @@ const STATUS_PEDIDO_FILTRO: Record<string, string[]> = {
  * orçamento, avulso), "abertos" (nem concluído nem cancelado), "Mostrar cancelados" (oculto por
  * padrão) e a busca no número, nos itens, no fornecedor, na OS/orçamento de origem e no motivo.
  */
-export function wherePedidosCompra(empresaId: string, sp: SP) {
+/** `ids`: as compras achadas pelo valor digitado na busca (lib/compras/lista-server) */
+export function wherePedidosCompra(empresaId: string, sp: SP, { ids = [] }: { ids?: string[] } = {}) {
   const where: any = { empresaId };
   const and: any[] = [];
   if (sp.status && STATUS_PEDIDO_FILTRO[sp.status]) where.status = { in: STATUS_PEDIDO_FILTRO[sp.status] };
@@ -712,6 +713,7 @@ export function wherePedidosCompra(empresaId: string, sp: SP) {
   // Cancelado fora da lista padrão: o status "Cancelado" ou "Mostrar cancelados" traz de volta
   else if (!mostrarCancelados(sp)) where.status = { not: "CANCELADO" };
   if (sp.compradorId) where.compradorId = sp.compradorId;
+  if (sp.tipo === "PRODUTO" || sp.tipo === "SERVICO") where.tipoCompra = sp.tipo;
   if (sp.origem === "OS") and.push({ OR: [{ ordemServicoId: { not: null } }, { orcamento: { ordensServico: { some: {} } } }] });
   else if (sp.origem === "ORCAMENTO") and.push({ ordemServicoId: null, orcamentoId: { not: null }, orcamento: { ordensServico: { none: {} } } });
   else if (sp.origem === "OBRA") and.push({ ordemServicoId: null, orcamentoId: null, projetoId: { not: null } });
@@ -726,6 +728,9 @@ export function wherePedidosCompra(empresaId: string, sp: SP) {
       { ordemServico: { numero: c } },
       { orcamento: { codigo: c } },
       { projeto: { numero: c } },
+      { codigoReferencia: c },
+      { vinculos: { some: { nota: { numero: c } } } }, { notasCompra: { some: { numero: c } } },
+      ...(ids.length ? [{ id: { in: ids } }] : []),
     ] });
   }
   if (and.length) where.AND = and;

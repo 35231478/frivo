@@ -151,6 +151,8 @@ export interface TabelaProProps {
   /** Quebra entre cartões e tabela: "md" (listas) ou "sm" (cadastros) */
   quebra?: "sm" | "md";
   className?: string;
+  /** Sem linhas, o cabeçalho continua e isto entra no lugar delas, na largura toda (como no Conta Azul) */
+  vazia?: ReactNode;
   /** Atributos extras do <table> (data-* que os testes de cada tela já usam) */
   atributos?: Record<string, string | boolean | undefined>;
   /**
@@ -275,7 +277,7 @@ export function abrirRegistro(href: string, destino: "mesma-aba" | "nova-aba", r
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, barraDireita, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga, slotColunas }: TabelaProProps) {
+export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, barraDireita, quebra = "md", className, atributos, preferencia = "usuario", preferenciaAntiga, slotColunas, vazia }: TabelaProProps) {
   const { pref, gravar } = usePreferenciaTabela(tela, colunas, preferencia === "usuario", preferenciaAntiga);
   // O botão "Colunas" no alto da tela (o elemento com o id `slotColunas`), quando a tela pede
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -642,6 +644,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, ba
               </tr>
             </thead>
             <tbody>
+              {linhas.length === 0 && vazia !== undefined && <tr data-tabela-vazia=""><td colSpan={visiveis.length}>{vazia}</td></tr>}
               {linhas.map((l, i) => {
                 const abre = !!(l.href || l.aoAbrir);
                 const abreGrupo = l.grupo && l.grupo.chave !== linhas[i - 1]?.grupo?.chave;
