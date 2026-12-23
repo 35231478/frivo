@@ -6,6 +6,7 @@ import { gerarQrDataUrl } from "@/lib/portal-server";
 import { BUSCA_SEM_ACENTO } from "@/lib/busca-sem-acento";
 import { lerFiltrosVeiculos, montarOrderByVeiculos, montarWhereVeiculos } from "@/lib/veiculo-listagem";
 import { diasAvisoVeiculoDaEmpresa } from "@/lib/veiculos/despesas-server";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { MAX_ETIQUETAS_VEICULO, urlQrDoVeiculo } from "@/lib/veiculos/qrcode";
 import { ImprimirClient } from "../../qrcodes/imprimir/imprimir-client";
 
@@ -59,7 +60,7 @@ export default async function QrCodeVeiculosPage({ searchParams }: { searchParam
       etiquetas={etiquetas} voltar="/veiculos" rotuloVoltar="Voltar para Veículos"
       rotulos={{ nome: "Marca e modelo", local: "Equipe", codigo: "Placa" }}
       empresa={{
-        nome: empresa?.nomeFantasia ?? empresa?.nome ?? "", telefone: empresa?.telefone ?? empresa?.celular ?? "",
+        nome: empresa ? nomeExibido(empresa) : "", telefone: empresa?.telefone ?? empresa?.celular ?? "",
         email: empresa?.email ?? "", site: empresa?.site ?? "", logo: empresa?.logo ?? null,
       }}
     />
