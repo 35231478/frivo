@@ -117,7 +117,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: travas.vencimento }, { status: 409 });
 
   // Cliente: só na conta manual sem boleto/nota; precisa ser da empresa
-  let novoCliente: { id: string; cpfCnpj: string } | null = null;
+  let novoCliente: { id: string; cpfCnpj: string | null } | null = null;
   if (d.clienteId && d.clienteId !== existente.clienteId) {
     const m = motivoNaoTrocarCliente(regra);
     if (m) return NextResponse.json({ erro: m }, { status: 409 });

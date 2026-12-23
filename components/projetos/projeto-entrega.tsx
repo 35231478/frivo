@@ -1,5 +1,6 @@
 "use client";
 
+import { paraEscolher } from "@/lib/cadastros/manter";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -411,12 +412,12 @@ function StartupModal({ projetoId, opcoes, equipamentos, onFechar, onGerada }: {
           {erros.temErros && <ResumoDeErros />}
           <FormField label="Tipo de OS" required name="tipoOsId">
             <Select value={tipoOsId} onChange={(e) => { setTipoOsId(e.target.value); erros.limpar("tipoOsId"); }} placeholder="Escolha" data-tipo-os-startup>
-              {opcoes.tiposOs.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+              {paraEscolher(opcoes.tiposOs, null).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
             </Select>
           </FormField>
           <FormField label="Técnico" required name="tecnicoId">
             <Select value={tecnicoId} onChange={(e) => { setTecnicoId(e.target.value); erros.limpar("tecnicoId"); }} placeholder="Escolha" data-tecnico-startup>
-              {opcoes.tecnicos.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+              {paraEscolher(opcoes.tecnicos, null).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
             </Select>
           </FormField>
           <FormField label="Data" name="dataAgendada" valor={dia}><InputData value={dia} onChange={setDia} aria-label="Data da OS" /></FormField>
@@ -472,7 +473,7 @@ function PendenciaModal({ projetoId, opcoes, pendencia, onFechar, onSalva }: { p
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label="Responsável" name="responsavelId">
               <Select value={responsavelId} onChange={(e) => setResponsavelId(e.target.value)} placeholder="Ninguém" data-campo-responsavel-pendencia>
-                {opcoes.usuarios.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
+                {paraEscolher(opcoes.usuarios, null).map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
               </Select>
             </FormField>
             <FormField label="Prazo" name="prazo" valor={prazo}><InputData value={prazo} onChange={(v) => { setPrazo(v); erros.limpar("prazo"); }} aria-label="Prazo" /></FormField>

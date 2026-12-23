@@ -92,7 +92,7 @@ export async function emitirBoletoDaConta(empresaId: string, contaId: string, o:
         jurosPercentualMes: enc.encargos.jurosPercentualMes,
         pagador: {
           nome: cli.nomeFantasia ?? cli.nome,
-          cpfCnpj: conta.clienteCnpj ?? cli.cpfCnpj,
+          cpfCnpj: conta.clienteCnpj ?? cli.cpfCnpj ?? "",
           tipoPessoa: cli.tipoPessoa === "FISICA" ? "FISICA" : "JURIDICA",
           cep: cli.cep ?? undefined,
           endereco: cli.endereco ?? undefined,

@@ -621,6 +621,11 @@ html:has(.app-tecnico-rolagem) body {
    mais não servem e, perto da borda direita de uma faixa ou tabela, faziam a área rolar para o lado. */
 @media (pointer: coarse) { .alvo-dica::before { inset: -13px; } }
 
+/* Configurações: a opção achada na busca fica marcada por um instante ao abrir a tela */
+@layer components {
+  [data-opcao-achada] { @apply -mx-3 rounded-lg px-3 bg-acento-claro ring-2 ring-acento/40 transition-colors; }
+}
+
 /*
  * O rodapé das janelas e gavetas, como no Conta Azul (lib/ui/janela.ts e components/ui/padrao-janela.ts): a fileira de
  * botões no fim do conteúdo, numa linha só, com o Cancelar à esquerda e a ação à direita. Dentro do conteúdo que rola,

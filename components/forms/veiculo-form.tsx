@@ -1,5 +1,6 @@
 "use client";
 
+import { comManter, nomeComSituacao } from "@/lib/cadastros/manter";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { SelectCadastroRapido, usePodeCriar } from "@/components/ui/select-cadastro-rapido";
 import { COLABORADOR, EQUIPE } from "@/components/cadastro-rapido/definicoes";
@@ -54,7 +55,7 @@ const TIPOS_MANUT = [
   { v: "PREVENTIVA", l: "Preventiva" }, { v: "CORRETIVA", l: "Corretiva" }, { v: "REVISAO", l: "Revisão" },
 ];
 
-interface Opt { id: string; nome: string }
+interface Opt { id: string; nome: string; ativo?: boolean }
 /** `valor` e `contaPagarId`: a despesa do documento (seguro, IPVA, licenciamento) e a conta a pagar já gerada (PR 6) */
 interface DocItem { tipo: string; nome: string; arquivoUrl: string | null; dataVencimento: string | null; valor: string; contaPagarId: string | null }
 const DOC_NOVO = { arquivoUrl: null, dataVencimento: null, valor: "", contaPagarId: null };
@@ -139,7 +140,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   const [manutencoes, setManutencoes] = useState<any[]>(initialData?.manutencoes ?? []);
 
   useEffect(() => {
-    fetch("/api/tecnicos").then((r) => r.json()).then((d) => setColaboradores(Array.isArray(d) ? d : [])).catch(() => {});
+    fetch(comManter("/api/tecnicos", [initialData?.responsavelId])).then((r) => r.json()).then((d) => setColaboradores(Array.isArray(d) ? d : [])).catch(() => {});
     // As equipes ativas com líder e membros: a Equipe do veículo é a do motorista (só leitura)
     fetch("/api/equipes?resumo=1").then((r) => r.json()).then((d) => setEquipes(Array.isArray(d) ? d : [])).catch(() => {});
   }, []);
@@ -241,7 +242,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
       <SelectCadastroRapido
         value={form.responsavelId} onChange={(v) => upd("responsavelId", v)} placeholder="Sem responsável" disabled={somenteLeitura}
         textoDesabilitado={colaboradores.find((c) => c.id === form.responsavelId)?.nome ?? "Sem responsável"}
-        opcoes={colaboradores.length ? [{ value: "", label: "Sem responsável" }, ...colaboradores.map((c) => ({ value: c.id, label: c.nome }))] : []}
+        opcoes={colaboradores.length ? [{ value: "", label: "Sem responsável" }, ...colaboradores.map((c) => ({ value: c.id, label: nomeComSituacao(c) }))] : []}
         entidade={COLABORADOR.entidade} campos={COLABORADOR.campos} campoBusca="nome" permissao={COLABORADOR.permissao} linkCadastroCompleto={COLABORADOR.link}
         criar={async (v) => {
           const c = await COLABORADOR.criar(v);

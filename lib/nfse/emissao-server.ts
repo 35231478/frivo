@@ -160,7 +160,7 @@ async function tomadorDe(c: Carga, codigoCidade: string | null): Promise<Tomador
   return {
     id: cl.id, nome: cl.nome, cpfCnpj: cl.cpfCnpj, email: await emailCobranca(cl),
     endereco: cl.endereco, numero: cl.numero, complemento: cl.complemento, bairro: cl.bairro,
-    cidade: cl.cidade, estado: cl.estado, cep: cl.cep, codigoCidade,
+    cidade: cl.cidade, estado: cl.estado, cep: cl.cep, codigoCidade, tipoPessoa: cl.tipoPessoa,
   };
 }
 
@@ -216,7 +216,7 @@ export async function previaEmissao(empresaId: string, medicaoId: string) {
     ambienteLabel: LABEL_AMBIENTE[p.ambiente],
     // Para o bloco "Informações do Cliente" da emissão (o que vai como tomador na nota)
     tomador: {
-      nome: p.tomador.nome, cpfCnpj: p.tomador.cpfCnpj, email: p.tomador.email ?? null, cep: p.tomador.cep ?? null, endereco: p.tomador.endereco ?? null,
+      id: p.tomador.id, nome: p.tomador.nome, cpfCnpj: p.tomador.cpfCnpj, tipoPessoa: p.tomador.tipoPessoa ?? null, email: p.tomador.email ?? null, cep: p.tomador.cep ?? null, endereco: p.tomador.endereco ?? null,
       numero: p.tomador.numero ?? null, complemento: p.tomador.complemento ?? null, bairro: p.tomador.bairro ?? null,
       cidade: p.tomador.cidade ?? null, estado: p.tomador.estado ?? null,
       // Frente F, item 3b: os e-mails que vão receber a nota (não vão ao PlugNotas; o tomador leva só o `email`)
@@ -307,7 +307,7 @@ export async function emitirNotas(ator: Ator, medicaoId: string, o: OpcoesEmitir
           // a classificação do IBS/CBS que vai na nota (só no Padrão Nacional)
           ...(levaIbsCbs({ padraoNacional, ibscbs: g.ibscbs }) ? { ibscbsClassTrib: g.ibscbs!.classTrib, ibscbsIndOp: g.ibscbs!.indOp } : {}),
           valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, discriminacao: g.discriminacao,
-          tomadorCpfCnpj: digitos(p.tomador.cpfCnpj), tomadorNome: p.tomador.nome.trim(), emitidaPorId: ator.id,
+          tomadorCpfCnpj: digitos(p.tomador.cpfCnpj ?? ""), tomadorNome: p.tomador.nome.trim(), emitidaPorId: ator.id,
           emailsEnvio: normalizarEmails(o.emails),
           itens: {
             create: g.itens.map(({ item, desconto }) => ({

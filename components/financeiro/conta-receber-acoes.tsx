@@ -29,6 +29,7 @@ import {
   MessageCircle, MessageSquare, Mail, FileText, CheckCircle2, Eye, Settings, Download, Ban, Pencil, Trash2, Receipt, ExternalLink, Split,
   TrendingDown, RotateCcw, Undo2, Handshake, Unlink, RefreshCw, CalendarClock, Copy, ChevronDown, Send,
 } from "lucide-react";
+import { CompletarCliente } from "@/components/clientes/completar-cliente";
 import { ROTULO_BOLETO, PREFIXO_FALTAS_PAGADOR } from "@/lib/financeiro/boleto-situacao";
 import { ENCARGOS_FABRICA, textoEncargos, type Encargos } from "@/lib/financeiro/boleto-encargos";
 import { PainelInformar, type DadosInformar } from "@/components/financeiro/detalhe/painel-informar";
@@ -181,7 +182,7 @@ export function useAcoesContaReceber({ conta, categorias = [], onAlterada, paine
   const [enviandoEmail, setEnviandoEmail] = useState(false);
   const [erroEmail, setErroEmail] = useState<string | null>(null);
   const fechar = () => { setModal(null); setErroEmail(null); };
-  // Cobrança C1: a multa e os juros padrão de cada meio (Configurar cobranças), lidos quando o Informar recebimento abre
+  // Cobrança C1: a multa e os juros padrão de cada meio (Multa e juros), lidos quando o Informar recebimento abre
   const [encargosPadrao, setEncargosPadrao] = useState<EncargosPorMeio | null>(null);
   // O painel de cima: o do endereço (detalhe) ou um local (quem não guarda no endereço)
   const [painelLocal, setPainelLocal] = useState<PainelEmpilhado | null>(null);
@@ -1199,7 +1200,7 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
     <div className="space-y-4">
       <Erro texto={erro} />
       {erro.startsWith(PREFIXO_FALTAS_PAGADOR) && (
-        <Link href={`/clientes/${conta.clienteId}/editar`} className="inline-flex text-sm font-medium text-acento hover:text-acento-hover" data-completar-cadastro>Completar cadastro do cliente</Link>
+        <CompletarCliente clienteId={conta.clienteId} aoSalvar={() => setErro("")} />
       )}
       <div className="bg-surface-alt rounded-lg p-3 text-sm">
         {segundaVia && <p className="text-xs text-ink-muted" data-segunda-via>Boleto anterior: {conta.boletoStatus === "VENCIDO" ? "vencido no banco" : "cancelado"}</p>}

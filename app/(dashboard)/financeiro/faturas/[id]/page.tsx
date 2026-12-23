@@ -174,6 +174,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
         cliente={{ id: medicao.cliente.id, nome: medicao.cliente.nome }} passos={passos}>
         <MedicaoAcoes
           medicaoId={medicao.id}
+          clienteId={medicao.cliente.id}
           numero={medicao.numero}
           tokenPublico={medicao.tokenPublico}
           status={medicao.status}

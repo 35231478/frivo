@@ -1776,7 +1776,7 @@ model Cliente {
   tipoPessoa                 TipoPessoa       @default(JURIDICA) @map("tipo_pessoa")
   nome                       String
   nomeFantasia               String?          @map("nome_fantasia")
-  cpfCnpj                    String           @map("cpf_cnpj")
+  cpfCnpj                    String?          @map("cpf_cnpj")
   inscricaoEstadual          String?          @map("inscricao_estadual")
   // Informações fiscais (alimentam o tomador da NFS-e e, no futuro, o destinatário da NF de produto)
   optanteSimples             Boolean?         @map("optante_simples")

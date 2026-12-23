@@ -152,7 +152,8 @@ export const clienteSchema = z.object({
   // VO-30: sem teto, a lista e os PDFs recebiam o texto inteiro (o robô cadastrou 5.000 letras)
   nome: z.string().min(2, "Nome deve ter pelo menos 2 caracteres").max(NOME_CLIENTE_MAX, `Use até ${NOME_CLIENTE_MAX} caracteres`).transform(caixaNome),
   nomeFantasia: z.string().max(NOME_CLIENTE_MAX, `Use até ${NOME_CLIENTE_MAX} caracteres`).optional().transform(caixaNome),
-  cpfCnpj: z.string().min(11, "CPF/CNPJ inválido"),
+  // 22/12: opcional (como no Conta Azul); vazio = nulo. O informado é conferido em lib/clientes/documento-server
+  cpfCnpj: z.string().trim().refine((v) => !v || v.length >= 11, "CPF/CNPJ inválido").nullish().transform((v) => v || null),
   inscricaoEstadual: z.string().optional(),
   // Informações fiscais (todas opcionais/nulas; alimentam a NFS-e). Salvas no create e no edit.
   optanteSimples: z.boolean().optional().nullable(),
@@ -1227,7 +1228,11 @@ export type OsPrazoInput = z.infer<typeof osPrazoSchema>;
  * Só os campos que se corrigem de dentro da OS e do orçamento, sem abrir o cadastro. Parciais (só o que
  * mudou vem no corpo) e estritos (campo fora da lista = 400): a edição completa continua no cadastro.
  */
-export const clienteContextoSchema = clienteSchema.pick({ telefone: true, celular: true, email: true }).partial().strict();
+export const clienteContextoSchema = clienteSchema.pick({
+  telefone: true, celular: true, email: true,
+  // 22/12: o que a nota fiscal e o boleto exigem, completado de dentro da emissão (components/clientes/completar-cliente)
+  tipoPessoa: true, cpfCnpj: true, cep: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true,
+}).partial().strict();
 export const contatoContextoSchema = contatoClienteSchema.pick({ nome: true, cargo: true, telefone: true, email: true }).partial().strict();
 export const unidadeContextoSchema = unidadeSchema
   .pick({ nome: true, cep: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true }).partial().strict();

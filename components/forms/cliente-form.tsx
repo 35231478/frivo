@@ -222,7 +222,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     defaultValues: initialData
       ? {
           tipoPessoa: initialData.tipoPessoa, nome: initialData.nome,
-          nomeFantasia: initialData.nomeFantasia ?? "", cpfCnpj: initialData.cpfCnpj,
+          nomeFantasia: initialData.nomeFantasia ?? "", cpfCnpj: initialData.cpfCnpj ?? "",
           inscricaoEstadual: initialData.inscricaoEstadual ?? "",
           optanteSimples: initialData.optanteSimples ?? false,
           orgaoPublico: initialData.orgaoPublico ?? false,

@@ -11,7 +11,7 @@ import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { clienteContextoSchema, clienteSchema, dadosParciais } from "@/lib/validations";
 import { contatoSeguro } from "@/lib/contato-cliente";
 import { definirAtivoCliente } from "@/lib/acoes-massa/regras";
-import { clienteComMesmoDocumento, erroDocumentoCliente, mesmoDocumento } from "@/lib/clientes/documento-server";
+import { clienteComMesmoDocumento, erroDocumentoCliente, mesmoDocumento, msgDocumentoRepetido } from "@/lib/clientes/documento-server";
 import { comCodigoIbge } from "@/lib/municipios/municipios-server";
 
 type Params = { params: Promise<{ id: string }> };
@@ -78,7 +78,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const erroDoc = erroDocumentoCliente(parsed.data.tipoPessoa, parsed.data.cpfCnpj);
     if (erroDoc) return erroNoCampo("cpfCnpj", erroDoc);
     const dup = await clienteComMesmoDocumento(empresaId, parsed.data.cpfCnpj, id);
-    if (dup) return erroNoCampo("cpfCnpj", "CPF/CNPJ já cadastrado", 409);
+    if (dup) return erroNoCampo("cpfCnpj", msgDocumentoRepetido(dup), 409);
   }
   // CF-01: a edição completa cobra os campos exigidos (o cliente antigo sem o campo é cobrado aqui, ao salvar)
   const recusa = await recusaCamposExigidos(empresaId, parsed.data);
@@ -150,8 +150,15 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     // CF-01: apagar um campo que a empresa exige é recusado (o que não veio no corpo não é cobrado)
     const recusa = await recusaCamposExigidos(empresaId, dados, true);
     if (recusa) return recusa;
+    // O documento completado na emissão segue a regra do cadastro: válido e sem outro cliente com ele
+    if (dados.cpfCnpj !== undefined && !mesmoDocumento(dados.cpfCnpj, existente.cpfCnpj)) {
+      const erroDoc = erroDocumentoCliente(dados.tipoPessoa ?? existente.tipoPessoa, dados.cpfCnpj);
+      if (erroDoc) return erroNoCampo("cpfCnpj", erroDoc);
+      const dup = await clienteComMesmoDocumento(empresaId, dados.cpfCnpj, id);
+      if (dup) return erroNoCampo("cpfCnpj", msgDocumentoRepetido(dup), 409);
+    }
     const atualizado = await prisma.cliente.update({
-      where: { id }, data: dados, select: { id: true, nome: true, nomeFantasia: true, telefone: true, celular: true, email: true },
+      where: { id }, data: await comCodigoIbge(dados, existente), select: { id: true, nome: true, nomeFantasia: true, telefone: true, celular: true, email: true },
     });
     await registrarAlteracaoClienteFora(id, "ATUALIZADO", { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name }, existente, dados);
     return NextResponse.json(atualizado);

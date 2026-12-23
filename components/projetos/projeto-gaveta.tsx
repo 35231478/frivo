@@ -1,5 +1,6 @@
 "use client";
 
+import { comManter, nomeComSituacao, paraEscolher } from "@/lib/cadastros/manter";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
@@ -35,13 +36,13 @@ const valorParaTexto = (v: number | null) => (v === null ? "" : v.toLocaleString
  * A forma de recebimento fica na aba Financeiro; sábado e domingo, ao programar as OS.
  */
 export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
-  aberto: boolean; onFechar: () => void; inicial?: ProjetoFormDados | null; usuarios: { id: string; nome: string }[];
+  aberto: boolean; onFechar: () => void; inicial?: ProjetoFormDados | null; usuarios: { id: string; nome: string; ativo?: boolean }[];
 }) {
   const router = useRouter();
   const editando = !!inicial?.id;
   const [f, setF] = useState<ProjetoFormDados>(inicial ?? VAZIO);
   const [valorTexto, setValorTexto] = useState(valorParaTexto(inicial?.valorFechado ?? null));
-  const [unidades, setUnidades] = useState<{ id: string; nome: string }[]>([]);
+  const [unidades, setUnidades] = useState<{ id: string; nome: string; ativo?: boolean }[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [alterado, setAlterado] = useState(false);
   const erros = useErrosDoFormulario();
@@ -54,7 +55,7 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
 
   useEffect(() => {
     if (!aberto || !f.clienteId) { setUnidades([]); return; }
-    fetch(`/api/unidades?clienteId=${encodeURIComponent(f.clienteId)}`).then((r) => (r.ok ? r.json() : [])).then((l) => setUnidades(Array.isArray(l) ? l : [])).catch(() => setUnidades([]));
+    fetch(comManter(`/api/unidades?clienteId=${encodeURIComponent(f.clienteId)}`, [inicial?.unidadeId])).then((r) => (r.ok ? r.json() : [])).then((l) => setUnidades(Array.isArray(l) ? l : [])).catch(() => setUnidades([]));
   }, [aberto, f.clienteId]);
 
   const mudar = <K extends keyof ProjetoFormDados>(k: K, v: ProjetoFormDados[K]) => { setF((a) => ({ ...a, [k]: v })); setAlterado(true); };
@@ -108,13 +109,13 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
           <FormField label="Local" name="unidadeId">
             <Select value={f.unidadeId ?? ""} onChange={(e) => mudar("unidadeId", e.target.value || null)} disabled={!f.clienteId} aria-label="Local da obra" data-campo-local>
               <option value="">{f.clienteId ? (unidades.length ? "Escolha o local" : "Cliente sem locais cadastrados") : "Selecione um cliente primeiro"}</option>
-              {unidades.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
+              {unidades.map((u) => <option key={u.id} value={u.id}>{nomeComSituacao(u)}</option>)}
             </Select>
           </FormField>
           <FormField label="Responsável" name="responsavelId">
             <Select value={f.responsavelId ?? ""} onChange={(e) => mudar("responsavelId", e.target.value || null)} aria-label="Responsável pela obra" data-campo-responsavel>
               <option value="">Sem responsável</option>
-              {usuarios.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
+              {paraEscolher(usuarios, inicial?.responsavelId).map((u) => <option key={u.id} value={u.id}>{nomeComSituacao(u)}</option>)}
             </Select>
           </FormField>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

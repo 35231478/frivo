@@ -1,5 +1,6 @@
 "use client";
 
+import { nomeComSituacao, paraEscolher } from "@/lib/cadastros/manter";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, BookCopy, ChevronDown, Layers, Pencil, Plus, Save, Trash2 } from "lucide-react";
@@ -149,6 +150,8 @@ function EtapaGaveta({ projetoId, etapa, opcoes, onFechar }: { projetoId: string
   const aberto = etapa !== null;
   const existente = etapa && etapa !== "nova" ? etapa : null;
   const [f, setF] = useState<EtapaForm>(formDe(existente));
+  const equipes = paraEscolher(opcoes.equipes, existente?.equipeId);
+  const tecnicos = paraEscolher(opcoes.tecnicos, existente?.tecnicoId);
   const [alterado, setAlterado] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const erros = useErrosDoFormulario();
@@ -226,8 +229,8 @@ function EtapaGaveta({ projetoId, etapa, opcoes, onFechar }: { projetoId: string
           <FormField label="Quem executa" name="executor">
             <Select value={f.executor} onChange={(e) => mudar("executor", e.target.value)} aria-label="Técnico ou equipe" data-campo-executor>
               <option value="">Ninguém definido</option>
-              {opcoes.equipes.length > 0 && <optgroup label="Equipes">{opcoes.equipes.map((x) => <option key={x.id} value={`e:${x.id}`}>{x.nome}</option>)}</optgroup>}
-              {opcoes.tecnicos.length > 0 && <optgroup label="Técnicos">{opcoes.tecnicos.map((x) => <option key={x.id} value={`t:${x.id}`}>{x.nome}</option>)}</optgroup>}
+              {equipes.length > 0 && <optgroup label="Equipes">{equipes.map((x) => <option key={x.id} value={`e:${x.id}`}>{nomeComSituacao(x, true)}</option>)}</optgroup>}
+              {tecnicos.length > 0 && <optgroup label="Técnicos">{tecnicos.map((x) => <option key={x.id} value={`t:${x.id}`}>{nomeComSituacao(x)}</option>)}</optgroup>}
             </Select>
             <CaixaOsFuturas id="executor-etapa" n={nFuturas} marcado={aplicarFuturas} onChange={setAplicarFuturas} texto={textoAplicarExecutor}
               detalhe="Só as que estão com o executor anterior ou sem ninguém." />
@@ -235,7 +238,7 @@ function EtapaGaveta({ projetoId, etapa, opcoes, onFechar }: { projetoId: string
           <FormField label="Tipo de OS" name="tipoOsId">
             <Select value={f.tipoOsId} onChange={(e) => mudar("tipoOsId", e.target.value)} aria-label="Tipo de OS" data-campo-tipo-os>
               <option value="">Não definido</option>
-              {opcoes.tiposOs.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+              {paraEscolher(opcoes.tiposOs, existente?.tipoOsId).map((t) => <option key={t.id} value={t.id}>{nomeComSituacao(t)}</option>)}
             </Select>
           </FormField>
           <div className="grid grid-cols-2 gap-4">

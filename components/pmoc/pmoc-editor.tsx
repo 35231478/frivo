@@ -1,6 +1,7 @@
 "use client";
 
 import { ItemExcluirRegistro } from "@/components/exclusao/excluir-registro";
+import { comManter } from "@/lib/cadastros/manter";
 import { avisoDaHeranca, comRtEArtDoContrato, type RtEArt } from "@/lib/pmoc-rt-art-do-contrato";
 import { CampoArt } from "@/components/arts/campo-art";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -261,7 +262,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   useEffect(() => {
     if (!form.clienteId) { setUnidades([]); return; }
     setCarregandoUnidades(true);
-    fetch(`/api/unidades?clienteId=${form.clienteId}`).then((r) => (r.ok ? r.json() : [])).then((l) => {
+    fetch(comManter(`/api/unidades?clienteId=${form.clienteId}`, [inicial?.unidadeId])).then((r) => (r.ok ? r.json() : [])).then((l) => {
       const lista = Array.isArray(l) ? l : [];
       if (lista.length) setUnidades(lista);
       if (lista.length === 1 && !form.unidadeId) set("unidadeId", lista[0].id);

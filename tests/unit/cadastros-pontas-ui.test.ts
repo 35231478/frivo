@@ -153,7 +153,8 @@ describe("endereço e contato: Inativar, com o texto padrão", () => {
     const u = (id: string, nome: string, principal: boolean) => ({ id, nome, principal, logradouro: null, numero: null, complemento: null, bairro: null, cidade: "Osasco", estado: "SP", cep: null, telefone: null, observacoes: null, latitude: null, longitude: null });
     await montar(createElement(UnidadesManager, { clienteId: "cl1", unidadesIniciais: [u("u1", "Loja Centro", true), u("u2", "Depósito", false)] } as any), permissoesTotais());
     // Leva H: lista enxuta — as ações ficam na própria linha (sem abrir a sanfona)
-    expect(botao("Excluir")).toBeNull();
+    // Excluir é outro botão (só apaga o local sem uso): o de inativar continua dizendo Inativar
+    expect($("[data-excluir-local]")?.getAttribute("data-excluir-local")).toBe("u2");
     // Leva 5: o botão padrão dos cadastros, e o texto voltou a prometer a reativação (agora existe pela tela)
     expect(txt($('[data-inativar-registro="inativar"]'))).toBe("Inativar");
     await clicar($('[data-inativar-registro="inativar"]'));
