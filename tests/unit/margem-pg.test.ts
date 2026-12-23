@@ -9,7 +9,7 @@
  *  - o Exportar (PDF, planilha e CSV) sai pela rota com a permissão do Fluxo de caixa; sem ela, 403.
  *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/margem-pg
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { NextRequest } from "next/server";
@@ -220,6 +220,9 @@ describe.skipIf(!URL_PG)("Margem por OS, obra e contrato (PostgreSQL real)", () 
   });
 
   it("Exportar pela rota: PDF, planilha e CSV; sem a permissão do Fluxo de caixa, 403", async () => {
+    // "Este ano" é o ano dos dados do teste (2026): com o relógio real, falharia a partir de janeiro
+    vi.useFakeTimers({ toFake: ["Date"], now: AGORA });
+    onTestFinished(() => { vi.useRealTimers(); });
     const { GET } = await import("@/app/api/financeiro/relatorios/margem/route");
     const url = (q: string) => new NextRequest(`http://localhost/api/financeiro/relatorios/margem?${q}`);
     const pdf = await GET(url("formato=pdf&mes=2026-03"));
