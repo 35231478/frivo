@@ -98,7 +98,7 @@ function Filtros({ periodo, compradores }: Pick<ListaComprasProps, "periodo" | "
   });
   return (
     <BarraFiltros
-      periodo={<BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos dica="Pela data da compra. O pedido recorrente aparece em qualquer período." />}
+      periodo={<BarraPeriodo periodo={periodo} navegar={navegar} permitirTodos dica="Pela data da compra. O pedido recorrente aparece enquanto a repetição vale." />}
       busca={<BuscaSimplesUrl placeholder="Pesquisar no período selecionado" rotulo="Pesquisar nº, item, fornecedor, valor ou nota no período selecionado" />}
       paramBusca="q" navegar={navegar}
       filtros={[
@@ -122,7 +122,7 @@ function useExcluirMarcadas(linhas: LinhaCompra[]) {
     const varias = alvo.length > 1;
     if (!(await confirmar({
       titulo: varias ? `Excluir ${alvo.length} compras?` : `Excluir ${alvo[0].numero}?`,
-      mensagem: "A entrada no estoque e as contas a pagar da compra são desfeitas. Não dá para desfazer a exclusão.",
+      mensagem: "Na compra já recebida, a entrada no estoque e as contas a pagar saem junto. Não dá para desfazer.",
       confirmarTexto: "Excluir", cancelarTexto: "Voltar", perigo: true,
     }))) return;
     setOcupado(true);
@@ -246,7 +246,7 @@ function Corpo(props: ListaComprasProps) {
             tela="compras" quebra="md" atributos={{ "data-tabela-pedidos": true }} vazia={vazia} barra={comSelecao ? barra() : null}
             colunas={[
               ...(comSelecao ? [{ id: "sel", titulo: "Selecionar a página", fixa: true, largura: 36, cabecalho: <CheckboxSelecaoPagina />, classe: "pl-3" }] : []),
-              { id: "numero", titulo: "Nº do pedido", largura: 130, obrigatoria: true, classe: "truncate" },
+              { id: "numero", titulo: "Nº do pedido", largura: 160, obrigatoria: true, classe: "truncate" },
               { id: "data", titulo: "Compra", largura: 100, dica: "A data da compra. No pedido antigo, o dia em que foi criado." },
               { id: "previsao", titulo: "Previsão", largura: 100 },
               { id: "nf", titulo: "Nº da NF", largura: 110, classe: "truncate" },

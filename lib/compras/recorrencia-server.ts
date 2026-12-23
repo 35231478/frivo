@@ -37,6 +37,7 @@ export interface RecorrenciaTela {
   id: string; nome: string; fornecedor: { id: string; nome: string } | null; compradorId: string | null; motivo: string | null; observacao: string | null;
   frequencia: Frequencia; intervalo: number; proximaEm: string; /** O dia do mês da regra (31 continua 31 depois de fevereiro) */ diaBase: number | null; fimEm: string | null; ativo: boolean; ultimaGeradaEm: string | null;
   itens: { produtoId: string | null; descricao: string; quantidade: number; unidade: string; valorEstimado: number | null }[];
+  /** O dia em que a regra foi criada */ desde: string;
   pedidos: number; ultimoPedido: { id: string; numero: string; criadoEm: string } | null;
 }
 
@@ -45,7 +46,7 @@ const paraTela = (r: RegraDb): RecorrenciaTela => ({
   frequencia: r.frequencia as Frequencia, intervalo: r.intervalo, proximaEm: dia(r.proximaEm)!, diaBase: r.diaBase, fimEm: dia(r.fimEm), ativo: r.ativo,
   ultimaGeradaEm: r.ultimaGeradaEm?.toISOString() ?? null,
   itens: r.itens.map((i) => ({ produtoId: i.produtoId, descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade, valorEstimado: i.valorEstimado == null ? null : Number(i.valorEstimado) })),
-  pedidos: r._count.pedidos, ultimoPedido: r.pedidos[0] ? { id: r.pedidos[0].id, numero: r.pedidos[0].numero, criadoEm: r.pedidos[0].criadoEm.toISOString() } : null,
+  desde: chaveDiaBR(r.criadoEm), pedidos: r._count.pedidos, ultimoPedido: r.pedidos[0] ? { id: r.pedidos[0].id, numero: r.pedidos[0].numero, criadoEm: r.pedidos[0].criadoEm.toISOString() } : null,
 });
 
 export async function listarRecorrencias(empresaId: string): Promise<RecorrenciaTela[]> {

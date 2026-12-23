@@ -130,6 +130,9 @@ describe.skipIf(!URL_PG)("Lista de compras (PostgreSQL real)", () => {
     const so = await lista({ mov: "recorrente" });
     expect([so.regras.length, so.linhas.length, so.total]).toEqual([2, 0, 2]);
     expect((await lista({}, usuario(permissoesTotais(), "uOutra", "e2"))).total).toBe(0);
+    // Antes de a regra existir, ela não aparece
+    expect((await lista({ mes: "2025-01" })).faixas.RECORRENTE).toBe(0);
+    expect((await lista({ periodo: "todos" })).faixas.RECORRENTE).toBe(2);
   });
 
   it("excluir a compra recebida: o estoque volta, as contas saem canceladas e a pergunta avisa antes", async () => {

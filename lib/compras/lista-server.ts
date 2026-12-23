@@ -80,10 +80,10 @@ export const valorDaRegra = (r: Pick<RecorrenciaTela, "itens">) => totaisDaCompr
 function regrasDaLista(regras: RecorrenciaTela[], sp: SP, periodo: Periodo): RecorrenciaTela[] {
   if (sp.status || sp.origem || sp.abertos === "1" || sp.tipo === "SERVICO") return [];
   const q = semAcento(sp.q?.trim() ?? ""), valor = valorDigitado(sp.q);
-  const de = periodo.dias?.de;
-  // A regra vale até ser encerrada: aparece em qualquer período, menos nos que começam depois do fim dela
+  const { de, ate } = periodo.dias ?? {};
+  // A regra aparece nos períodos em que valeu: da criação (ou da próxima data, se antes) até o fim
   return regras.filter((r) =>
-    (!sp.compradorId || r.compradorId === sp.compradorId) && (!de || !r.fimEm || r.fimEm >= de)
+    (!sp.compradorId || r.compradorId === sp.compradorId) && (!de || !r.fimEm || r.fimEm >= de) && (!ate || r.desde <= ate || r.proximaEm <= ate)
     && (!q || (valor != null && valorDaRegra(r) === valor) || semAcento([r.nome, r.fornecedor?.nome, r.motivo, ...r.itens.map((i) => i.descricao)].join(" ")).includes(q)));
 }
 
@@ -121,7 +121,7 @@ export async function carregarCompras(u: UsuarioPedido & { empresaId: string }, 
   const antes = faixa === "TODOS" ? regras.length : 0;
   const pedidos = faixa === "RECORRENTE" || take === daPagina.length ? [] : await prisma.pedidoCompraInterno.findMany({
     where: faixa === "TODOS" ? filtro : { AND: [filtro, WHERE_FAIXA[faixa]] },
-    include: { ...INCLUDE_PEDIDO, notasCompra: { select: { id: true, numero: true } } }, orderBy: [{ criadoEm: "desc" }, { id: "asc" }], skip: Math.max(0, skip - antes), take: take - daPagina.length,
+    include: { ...INCLUDE_PEDIDO, notasCompra: { select: { id: true, numero: true } } }, orderBy: [{ dataCompra: { sort: "desc", nulls: "last" } }, { criadoEm: "desc" }, { id: "asc" }], skip: Math.max(0, skip - antes), take: take - daPagina.length,
   });
   const linhas: LinhaCompra[] = pedidos.map((p) => {
     const t = pedidoParaTela(p, u);
