@@ -75,7 +75,9 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(acao === "remarcar"
           ? { acao, ids, dia, ...(hora && { hora }), avisarClientes: avisar, confirmarConflito }
-          : { acao, ids, de, para, confirmarConflito }),
+          : { acao, ids, de, para, confirmarConflito,
+              // As que já trocaram na primeira vez entram no mesmo aviso a quem saiu
+              ...(confirmarConflito && { jaTrocadas: (itens ?? []).filter((i) => i.ok).map((i) => i.id) }) }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErro(j.erro ?? "Não foi possível concluir."); return; }
@@ -143,7 +145,7 @@ export function LoteAtividades({ linhas, colaboradores, tecnicoDoFiltro }: {
                 <label className="flex flex-col gap-1 text-xs text-ink-muted">Entra
                   <BuscaSelect value={para} onChange={(v) => setPara(v || "")} options={colaboradores.filter((c) => c.value !== de)} placeholder="Escolha" rotulo="Entra" />
                 </label>
-                <p className="col-span-2 text-xs text-ink-muted">O dia e a hora não mudam. Quem entra recebe a OS no app; a visita que já começou fica.</p>
+                <p className="col-span-2 text-xs text-ink-muted">O dia e a hora não mudam. Quem sai e quem entra recebem aviso no app; a visita que já começou fica.</p>
               </div>
             )}
             {!itens && acao === "remarcar" && (

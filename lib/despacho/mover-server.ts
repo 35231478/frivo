@@ -35,6 +35,8 @@ export interface PedidoMover {
   origem: string;
   /** A ação do histórico quando só o técnico mudou (padrão: "OS reagendada", como sempre foi na Linha do tempo) */
   acaoSoTroca?: string;
+  /** `false`: quem chama junta num aviso só as visitas de que o técnico saiu (a troca em lote) */
+  avisarSaida?: boolean;
 }
 
 export interface VisitaMovida {
@@ -116,7 +118,7 @@ export async function moverAtividade(ctx: { empresaId: string; usuarioId: string
 
   await prisma.$transaction(async (tx) => {
     await tx.atividadeOs.update({ where: { id: ativ.id }, data: { dataAgendada: quando, semHorario: false } });
-    if (tecnicos) await gravarTecnicos(tx, ativ.id, tecnicos);
+    if (tecnicos) await gravarTecnicos(tx, ativ.id, tecnicos, { avisarSaida: p.avisarSaida });
   });
   const nomes = trocaTecnico ? await prisma.tecnico.findMany({ where: { id: { in: [de, para].filter((x): x is string => !!x) }, empresaId }, select: { id: true, nome: true } }) : [];
   const nome = (id: string | null) => nomes.find((t) => t.id === id)?.nome ?? "sem técnico";

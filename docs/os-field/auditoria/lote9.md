@@ -34,6 +34,9 @@ Na chuva, marcar a página inteira no lugar de cinco visitas reduz para 5 clique
 - Conflito de horário não é gravado sem confirmação. O botão "Mover mesmo assim" reenvia só as visitas em conflito.
 - **Aviso ao cliente**: e-mail "Visita remarcada", com o novo dia e a hora. O modelo pode ser editado em Configurações.
 - O resultado diz visita por visita o que foi feito e quem ficou sem aviso, com o motivo. O histórico da OS também guarda.
+- **Aviso a quem saiu da visita** (decisão do Edione): um só, com todas as visitas trocadas ("5 visitas de hoje passaram
+  para outro técnico"). O toque abre o Meu dia, que se atualiza ao abrir. Sem internet, o aviso fica guardado até o fim
+  do dia da visita e chega quando o sinal volta. Vale também para a troca feita na atividade e na Linha do tempo.
 - **Passou do horário**: visita de hoje, ainda agendada, com a hora vencida.
 
 A Agenda não mudou. Não há SQL neste lote.
@@ -47,14 +50,12 @@ A Agenda não mudou. Não há SQL neste lote.
 ## Achados que ficaram
 
 - "Editar atividade" não confere conflito de horário nem atualiza a previsão da OS.
-- O técnico que sai da visita não recebe aviso; só quem entra.
 - Na Agenda, arrastar muda o dia, mas não o técnico (a Agenda ficou fora deste lote).
 - A urgência não sugere qual técnico está livre ou mais perto.
 - Veículo em manutenção não aparece como aviso nas visitas do dia.
 
 ## Para decidir
 
-- Avisar também o técnico que saiu da visita?
 - Sugerir o técnico livre na OS urgente?
 - Aviso ao cliente por WhatsApp: hoje o Frivo só envia por e-mail.
 

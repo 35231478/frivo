@@ -22,7 +22,15 @@ const RAIZ = path.resolve(__dirname, "../..");
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 const emails = vi.hoisted(() => ({ enviados: [] as any[], resposta: { ok: true } as { ok: boolean; erro?: string } }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
-vi.mock("@/lib/push/eventos", async (o) => ({ ...(await o<object>()), agendarPush: vi.fn() }));
+const push = vi.hoisted(() => ({ agendados: [] as (() => Promise<unknown>)[], pedidos: [] as any[] }));
+vi.mock("@/lib/push/eventos", async (o) => ({ ...(await o<object>()), agendarPush: vi.fn((fn: () => Promise<unknown>) => { push.agendados.push(fn); }) }));
+vi.mock("@/lib/push/servidor", async (o) => ({ ...(await o<object>()), enviarPush: vi.fn(async (p: unknown) => { push.pedidos.push(p); return { enviados: [], pulados: 0 }; }) }));
+/** Roda os avisos que ficaram para depois da resposta e devolve só os de quem SAIU da visita */
+async function avisosDeSaida() {
+  while (push.agendados.length) await push.agendados.shift()!();
+  return push.pedidos.splice(0).filter((p) => String(p.chave).startsWith("saiu-da-visita:"))
+    .map((p) => ({ usuarios: p.usuarios, ...p.mensagem({ restrito: true }), corpo: p.mensagem({ restrito: true }).corpo.replace(/\s/g, " ") }));
+}
 vi.mock("@/lib/email", async (o) => ({
   ...(await o<object>()),
   enviarEmail: vi.fn(async (_empresaId: string, p: unknown) => { emails.enviados.push(p); return emails.resposta; }),
@@ -60,6 +68,8 @@ describe.skipIf(!URL_PG)("Dia do despachante — ação em lote da lista de Ativ
     ] });
     await prisma.usuario.createMany({ data: [
       { id: "uA", empresaId: "e1", nome: "Ana Souza", email: "ana@x.com", senha: "x" },
+      { id: "uAnaCampo", empresaId: "e1", nome: "Ana Campo", email: "tana@exemplo.test", senha: "x", role: "TECNICO" },
+      { id: "uAnaE2", empresaId: "e2", nome: "Ana de outra", email: "tAna@exemplo.test ", senha: "x", role: "TECNICO" },
       { id: "uB", empresaId: "e2", nome: "Beto", email: "beto@x.com", senha: "x" },
     ] });
     await prisma.tipoOs.createMany({ data: [{ id: "tPrev", empresaId: "e1", nome: "Preventiva" }, { id: "tOut", empresaId: "e2", nome: "Preventiva" }] });
@@ -105,6 +115,7 @@ describe.skipIf(!URL_PG)("Dia do despachante — ação em lote da lista de Ativ
   beforeEach(async () => {
     como();
     emails.enviados = []; emails.resposta = { ok: true };
+    push.agendados.length = 0; push.pedidos.length = 0;
     await prisma.osHistorico.deleteMany({});
     await prisma.atividadeTecnico.deleteMany({});
     await prisma.atividadeOs.deleteMany({});
@@ -136,6 +147,47 @@ describe.skipIf(!URL_PG)("Dia do despachante — ação em lote da lista de Ativ
     expect(h.find((x: any) => x.acao === "Técnico trocado").detalhes).toBe("Movida para 15/03/2027 às 09:00 pela lista de Atividades (de Ana Campo para Bia Campo)");
     // Trocar técnico não muda a data: o cliente não recebe e-mail
     expect(emails.enviados).toHaveLength(0);
+  });
+
+  it("quem saiu recebe UM aviso com as visitas do lote; Mover mesmo assim atualiza o mesmo aviso; visita que não trocou não conta", async () => {
+    vi.useFakeTimers({ now: br("07:00"), toFake: ["Date"] });
+    try {
+      const v9 = await visita({ tecnicoId: "tAna", dataAgendada: br("09:00"), duracaoMin: 60 });
+      const v11 = await visita({ tecnicoId: "tAna", dataAgendada: br("11:00"), duracaoMin: 60 });
+      const v14 = await visita({ tecnicoId: "tAna", dataAgendada: br("14:00"), duracaoMin: 60 });
+      await visita({ tecnicoId: "tBia", dataAgendada: br("14:00"), duracaoMin: 60 });
+      const corpo = { acao: "trocar-tecnico", de: "tAna", para: "tBia" };
+      expect((await lote({ ...corpo, ids: [v9, v11, v14] })).json.itens.map((i: any) => i.ok)).toEqual([true, true, false]);
+      const [um, ...resto] = await avisosDeSaida();
+      expect(resto).toEqual([]);
+      expect(um).toMatchObject({ usuarios: ["uAnaCampo"], titulo: "2 visitas de hoje passaram para outro técnico", url: "/tecnico" });
+      expect(um.corpo).toMatch(/^seg\. 15\/03 · OS-\d+, OS-\d+ · Não precisa mais ir\.$/);
+      await lote({ ...corpo, ids: [v14], confirmarConflito: true, jaTrocadas: [v9, v11] });
+      const [dois, ...mais] = await avisosDeSaida();
+      expect(mais).toEqual([]);
+      expect(dois).toMatchObject({ titulo: "3 visitas de hoje passaram para outro técnico", tag: um.tag });
+      // Remarcar não tira ninguém da visita
+      await lote({ acao: "remarcar", ids: [v9], dia: AMANHA });
+      expect(await avisosDeSaida()).toEqual([]);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("fora do lote (Linha do tempo) quem saiu também é avisado; visita de dia passado, não", async () => {
+    const { moverAtividade } = await import("@/lib/despacho/mover-server");
+    vi.useFakeTimers({ now: br("07:00"), toFake: ["Date"] });
+    try {
+      const mover = async (dia: string) => {
+        const v = await visita({ tecnicoId: "tAna", dataAgendada: br("09:00", dia), duracaoMin: 60 });
+        const r = await moverAtividade({ empresaId: "e1", usuarioId: "uA" }, { atividadeId: v, dia: null, hora: null, troca: { de: "tAna", para: "tBia" }, origem: "na Linha do tempo" });
+        expect(r.ok).toBe(true);
+        return avisosDeSaida();
+      };
+      const [um, ...resto] = await mover(DIA);
+      expect(resto).toEqual([]);
+      expect(um.titulo).toMatch(/^Visita passou para outro técnico: OS-/);
+      expect(um.corpo).toBe("Santa Clara · seg. 15/03 às 09:00 · Não precisa mais ir.");
+      expect(await mover("2027-03-14")).toEqual([]);
+    } finally { vi.useRealTimers(); }
   });
 
   it("a competência no tipo de OS vale; quem entra de outra empresa não existe; o mesmo técnico nos dois lados é recusado", async () => {
