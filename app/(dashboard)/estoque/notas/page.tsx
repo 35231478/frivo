@@ -61,7 +61,8 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
             // Quem chega pelo fiscal, sem o Estoque (o contador): o Voltar leva ao Financeiro
             : <Link href="/financeiro" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink" data-voltar="financeiro"><ArrowLeft className="w-4 h-4" /> Financeiro</Link>}
         <TopoListaNotas total={lista.total} podeImportar={podeImportar} doFinanceiro={doFinanceiro} tipo={lista.tipo} ajuda={<Dica texto={AJUDA} rotulo="Notas de compra" lado="direita" />}
-          podeAtualizar={cuidaDoFiscal && !!automatica?.busca.ativa} podeReprocessar={cuidaDoFiscal && !!automatica?.busca.ativa && automatica.nfeLigada} />
+          podeAtualizar={cuidaDoFiscal && !!automatica?.busca.ativa} podeReprocessar={cuidaDoFiscal && !!automatica?.busca.ativa && automatica.nfeLigada}
+          podeContador={grava && comRecebidas && pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />
         {automatica && !doFinanceiro && <PainelBusca busca={automatica.busca} podeAtivar={cuidaDoFiscal} />}
 
         <NotasLista

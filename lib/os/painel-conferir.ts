@@ -168,10 +168,11 @@ export const rotuloParaOlhar = (n: number) => (n === 0 ? "Tudo como lançado" : 
 /**
  * A mesma pessoa confere, fatura e opera a OS (a empresa pequena; o administrador): o botão do topo vira "Conferir e
  * faturar" e o painel termina em "Aprovar e faturar". Quem só confere e fatura (o perfil Administrativo) confere aqui e
- * fatura no botão do topo, depois. A OS de contrato fatura pela medição: o painel só aprova.
+ * fatura no botão do topo, depois. A OS de contrato fatura pela medição: o painel só aprova. Com o valor já faturado (o
+ * orçamento aprovado gerou a fatura), também só aprova: "Aprovar e faturar R$ 250,00" parecia cobrar de novo.
  */
-export function conferirEFaturar(c: { conferir?: boolean; faturar: boolean; concluir: boolean }, os: { contrato: boolean; nadaACobrar: boolean }): boolean {
-  return !!c.conferir && c.faturar && c.concluir && !os.contrato && !os.nadaACobrar;
+export function conferirEFaturar(c: { conferir?: boolean; faturar: boolean; concluir: boolean }, os: { contrato: boolean; nadaACobrar: boolean; jaFaturada?: boolean }): boolean {
+  return !!c.conferir && c.faturar && c.concluir && !os.contrato && !os.nadaACobrar && !os.jaFaturada;
 }
 
 export const ROTULO_CONFERIR_E_FATURAR = "Conferir e faturar";

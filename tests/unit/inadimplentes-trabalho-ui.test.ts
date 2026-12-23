@@ -57,6 +57,10 @@ async function montar(extra: Record<string, unknown> = {}, permissoes = permisso
   });
 }
 const clientes = () => $$("[data-cliente-inadimplente]").map((tr) => tr.getAttribute("data-cliente-inadimplente"));
+async function escolher(el: Element | null, v: string) {
+  expect(el).not.toBeNull();
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("change", { bubbles: true })); });
+}
 const menuCliente = (id: string) => clicar($(`[data-acoes-cliente="${id}"]`));
 const menuParcela = async (cliente: string, id: string) => {
   if (!$(`[data-parcela-vencida="${id}"]`)) await clicar($(`[data-cliente-inadimplente="${cliente}"] [data-abrir-cliente]`));
@@ -66,11 +70,11 @@ const menuParcela = async (cliente: string, id: string) => {
 describe("Inadimplentes: as abas", () => {
   it("Atrasadas (padrão), Em andamento com o porquê e Resolvidas; o número de cada uma e a aba no endereço", async () => {
     await montar();
-    expect($$("[data-aba]").map((b) => txt(b))).toEqual(["Atrasadas (2)", "Em andamento (1)", "Resolvidas (1)"]);
+    expect($$("[data-aba]").map((b) => txt(b))).toEqual(["Atrasadas 2", "Em andamento 1", "Resolvidas 1"]);
     expect($("[data-aba=atrasadas]")!.getAttribute("aria-selected")).toBe("true");
     expect(clientes()).toEqual(["a"]);
     // o resumo continua com todas as vencidas
-    expect(txt($("[data-numero=contas]"))).toContain("3");
+    expect(txt($("[data-resumo-atraso]"))).toContain("3 contas vencidas");
     await clicar($("[data-aba=andamento]"));
     expect(window.location.search).toBe("?aba=andamento");
     expect(clientes()).toEqual(["b"]);
@@ -80,9 +84,10 @@ describe("Inadimplentes: as abas", () => {
     expect(txt($("[data-resolvida=cr-9]"))).toContain("Recebida em 21/11/2026");
     expect(txt($("[data-resolvida=cr-9]"))).toContain("20 dias");
     expect($("[data-expandir-todos]")).toBeNull();
-    // A faixa não vale nas Resolvidas: clicar numa faixa volta para as Atrasadas com o filtro
-    await clicar($("[data-faixa=ate30]"));
-    expect($("[data-aba=atrasadas]")!.getAttribute("aria-selected")).toBe("true");
+    // A faixa não vale nas Resolvidas: o filtro some e volta com as outras abas
+    expect($("[data-filtro-atraso]")).toBeNull();
+    await clicar($("[data-aba=atrasadas]"));
+    await escolher($("[data-filtro-atraso]"), "ate30");
     expect(window.location.search).toBe("?faixa=ate30");
   });
 
@@ -135,6 +140,24 @@ describe("Inadimplentes: as ações", () => {
     expect(semPreferencias(chamadas)).toEqual([["/api/financeiro/inadimplentes/lembrete", "POST", { clienteId: "a", contas: ["cr-2"], canal: "whatsapp" }]]);
     expect(refresh).toHaveBeenCalled();
     expect($("[data-modal-lembrete]")).toBeNull();
+  });
+
+  it("Enviar lembrete por e-mail: com o e-mail da empresa ativo o Frivo envia; a falha aparece e não fecha", async () => {
+    const chamadas: any[] = [];
+    let resposta = new Response(JSON.stringify({ erro: "O e-mail não saiu." }), { status: 422 });
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => { chamadas.push([url, init?.method, init?.body && JSON.parse(String(init.body))]); return resposta; }));
+    await montar({ analise: analisarInadimplentes([conta("cr-1", { clienteEmail: "financeiro@a.exemplo" })], AGORA), remetente: { empresa: "Polar", pix: null, emailAtivo: true } });
+    await menuCliente("a");
+    await clicar($("[data-enviar-lembrete=a]"));
+    expect(txt($("[data-lembrete-email]"))).toBe("Enviar por e-mail");
+    await clicar($("[data-lembrete-email]"));
+    await esperar();
+    expect(txt($("[data-erro-lembrete]"))).toBe("O e-mail não saiu.");
+    resposta = new Response(JSON.stringify({ registradas: 1, para: "financeiro@a.exemplo" }), { status: 200 });
+    await clicar($("[data-lembrete-email]"));
+    await esperar();
+    expect($("[data-modal-lembrete]")).toBeNull();
+    expect(semPreferencias(chamadas)[1]).toEqual(["/api/financeiro/inadimplentes/lembrete", "POST", { clienteId: "a", contas: ["cr-1"], canal: "email", enviar: true }]);
   });
 
   it("caçada K-1: duplo clique no WhatsApp abre uma janela e registra uma vez; o erro destrava", async () => {
@@ -294,7 +317,7 @@ describe("Inadimplentes: as ações", () => {
   it("a conta escondida pela faixa não entra na seleção", async () => {
     await montar();
     await clicar($("[data-marcar-cliente=a]"));
-    await clicar($("[data-faixa=ate30]"));
+    await escolher($("[data-filtro-atraso]"), "ate30");
     expect(txt($('[data-barra-selecao="a"] span'))).toBe("1 registro selecionado");
   });
 

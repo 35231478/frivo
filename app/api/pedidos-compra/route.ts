@@ -7,6 +7,7 @@ import { pode, type Permissoes } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { pedidoCompraSchema } from "@/lib/validations";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { formatarData, whatsappLink } from "@/lib/utils";
 import { diaCivilDeChave } from "@/lib/fuso";
 import { MOTIVO_AVULSO_PADRAO } from "@/lib/compras/pedido";
@@ -219,7 +220,7 @@ export async function POST(req: NextRequest) {
   // Aviso ao comprador designado (WhatsApp com o link do pedido)
   const link = `${req.nextUrl.origin}/compras/pedidos/${pedido.id}`;
   const origemTxt = pedido.ordemServico
-    ? `OS: ${pedido.ordemServico.numero} — ${pedido.ordemServico.cliente.nomeFantasia ?? pedido.ordemServico.cliente.nome}`
+    ? `OS: ${pedido.ordemServico.numero} — ${nomeExibido(pedido.ordemServico.cliente)}`
     : pedido.orcamento ? `Orçamento: ${pedido.orcamento.codigo}`
       : pedido.projeto ? `Obra: ${pedido.projeto.numero} — ${pedido.projeto.titulo}` : `Avulso: ${pedido.motivo}`;
   const mensagem =

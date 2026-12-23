@@ -58,8 +58,8 @@ export function RenovarContrato({ dados, variante, abrirAoCarregar = false }: {
   if (variante === "botao") {
     return (
       <>
-        <Button type="button" variant="secondary" className="min-h-[44px]" onClick={abrir} data-renovar-contrato>
-          <RefreshCw className="w-4 h-4" aria-hidden /> Renovar
+        <Button type="button" variant="primary" className="min-h-[44px]" onClick={abrir} data-renovar-contrato>
+          <RefreshCw className="w-4 h-4" aria-hidden /> Renovar contrato
         </Button>
         {dialogo}
       </>
@@ -83,7 +83,7 @@ export function RenovarContrato({ dados, variante, abrirAoCarregar = false }: {
         <p className="text-xs text-ink-muted">A renovação não é automática: renove ou mude a situação do contrato.</p>
       </div>
       <Button type="button" variant="primary" className="min-h-[44px]" onClick={abrir} data-renovar-faixa>
-        <RefreshCw className="w-4 h-4" aria-hidden /> Renovar
+        <RefreshCw className="w-4 h-4" aria-hidden /> Renovar contrato
       </Button>
       {dialogo}
     </div>

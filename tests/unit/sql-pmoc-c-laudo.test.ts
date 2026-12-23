@@ -151,6 +151,8 @@ describe.skipIf(!URL)("SQL de produção: PMOC PR C — laudo da qualidade do ar
   });
 
   it("o resultado é EXATAMENTE o que o Prisma espera: a tabela nova e a coluna da configuração", () => {
+    sql(`CREATE TABLE "pmocs" ("id" TEXT PRIMARY KEY)`); // a aprovação do mês, no mesmo arquivo, aponta para o plano
+    psql(["-f", VALORES]);
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
     psql(["-f", VALORES]);

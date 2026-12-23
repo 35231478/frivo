@@ -43,6 +43,8 @@ export function DreCentrosView(p: DreCentrosViewProps) {
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const alternar = (k: string) => setAbertos((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const secoes = p.linhas.flatMap((l) => (l.tipo === "secao" ? [l.secao] : []));
+  // Período sem lançamentos: nenhuma seção tem grupo para abrir, e o menu Expandir/Recolher não faria nada
+  const temOQueAbrir = secoes.some((s) => s.grupos.length > 0);
   const tudo = () => new Set<string>([...secoes.map((s) => s.id), ...secoes.flatMap((s) => s.grupos.map((g) => g.id))]);
   const botao = "inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors";
   const colunas = [...p.colunas.map((c, i) => ({ i, rotulo: c.nome, inativo: !c.ativo })), { i: p.colunas.length, rotulo: "Total", inativo: false }];
@@ -145,15 +147,17 @@ export function DreCentrosView(p: DreCentrosViewProps) {
             DRE por centro de custo
             <Dica rotulo="De onde vem cada seção" texto="A seção de cada valor vem do grupo da categoria no plano (3.01, 4.01…), como na DRE. O total fecha com a DRE do mesmo período." />
           </h2>
-          <MenuAcoes rotulo="Expandir ou recolher" largura="min-w-48" dadosGatilho={{ "data-expandir": "menu" }} classeGatilho={cn(botao, "max-lg:hidden")}
-            gatilho={<><ChevronsUpDown className="w-4 h-4" /> Expandir/Recolher <ChevronDown className="w-4 h-4" /></>}>
-            {(fechar) => (
-              <>
-                <ItemMenu id="expandir-tudo" icone={ChevronsUpDown} onClick={() => { fechar(); setAbertos(tudo()); }}>Expandir tudo</ItemMenu>
-                <ItemMenu id="recolher-tudo" icone={ChevronsDownUp} onClick={() => { fechar(); setAbertos(new Set()); }}>Recolher tudo</ItemMenu>
-              </>
-            )}
-          </MenuAcoes>
+          {temOQueAbrir && (
+            <MenuAcoes rotulo="Expandir ou recolher" largura="min-w-48" dadosGatilho={{ "data-expandir": "menu" }} classeGatilho={cn(botao, "max-lg:hidden")}
+              gatilho={<><ChevronsUpDown className="w-4 h-4" /> Expandir/Recolher <ChevronDown className="w-4 h-4" /></>}>
+              {(fechar) => (
+                <>
+                  <ItemMenu id="expandir-tudo" icone={ChevronsUpDown} onClick={() => { fechar(); setAbertos(tudo()); }}>Expandir tudo</ItemMenu>
+                  <ItemMenu id="recolher-tudo" icone={ChevronsDownUp} onClick={() => { fechar(); setAbertos(new Set()); }}>Recolher tudo</ItemMenu>
+                </>
+              )}
+            </MenuAcoes>
+          )}
         </div>
         {quadro.barra}
         <div {...quadro.rolagem}>

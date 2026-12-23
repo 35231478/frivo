@@ -5,16 +5,16 @@
  * URL (filtro no servidor); a lista (tabela no desktop, cartões no celular) com o motivo da falha legível e o atalho
  * para corrigir; por nota, os arquivos e o envio por e-mail. Só homologação (sandbox do PlugNotas).
  *
- * PR7, conferida com a referência de mercado: "Nova ▾" (venda, remessa, compra, outras naturezas), a configuração em
- * 3 passos com o aviso da SEFAZ, "Ações ▾" (enviar ao contador, exportar planilha), cartões Canceladas, Pendentes,
+ * PR7, conferida com a referência de mercado: "Nova ▾" (venda, outras naturezas), a configuração em
+ * 3 passos com o aviso da SEFAZ, "Ações ▾" (enviar as notas do período ao contador, exportar planilha), cartões Canceladas, Pendentes,
  * Emitidas e Total do período, colunas Série - NF, Emissão, Cliente/Fornecedor, Tipo, Situação e Valor e, por nota,
- * DANFE, XML, carta de correção e cancelar. Os orçamentos aprovados sem NF-e ficam em "Em aberto" (Nova › Venda).
+ * DANFE (ou a prévia, antes de emitir), XML, carta de correção, devolução e cancelar. Os orçamentos aprovados sem NF-e ficam em "Em aberto" (Nova › Venda).
  */
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle, ArrowLeft, Ban, Calculator, CheckCircle2, ChevronDown, Download, ExternalLink, FilePenLine, FileSpreadsheet, FileText,
-  Mail, Package, Plus, RefreshCw, Settings2, Sigma, Truck, Clock3, ShoppingCart, Wallet,
+  Eye, Mail, Package, Plus, RefreshCw, Send, Settings2, Sigma, Clock3, ShoppingCart, Undo2, Wallet,
 } from "lucide-react";
 import { useState } from "react";
 import { BarraPeriodo, CardResumo, GradeCards } from "@/components/listagem/periodo-cards";
@@ -28,6 +28,8 @@ import { Dica } from "@/components/ui/dica";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { EnviarNfeEmail, hrefArquivoNfe } from "@/components/fiscal/arquivos-nfe-ui";
 import { CancelarNfe, CartaCorrecaoNfe } from "@/components/fiscal/eventos-nfe";
+import { DevolverNfe } from "@/components/fiscal/devolver-nfe";
+import { EnviarNfeContador } from "@/components/fiscal/enviar-nfe-contador";
 import type { NotaNfeTela } from "@/components/fiscal/emitir-nfe";
 
 import { formatarDocumento } from "@/lib/documento";
@@ -37,6 +39,7 @@ import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { aguardandoNfe, LINK_NFE_PRODUTO, podeCancelarNfe, podeCorrigirNfe, rotuloNumeroNfe, rotuloSerieNf } from "@/lib/nfe/nota-nfe";
 import { toast } from "@/components/ui/avisos";
 import { arquivoDisponivel, TIPOS_ARQUIVO_NFE, type TipoArquivoNfe } from "@/lib/nfe/arquivos-nfe";
+import { ORIGEM_DEVOLUCAO, podeDevolverNfe } from "@/lib/nfe/devolucao-nfe";
 import { AVISO_SEFAZ, DICA_SEFAZ, type PassoConfigNfe } from "@/lib/nfe/passos-config-nfe";
 import type { DadosCentralNfe, GrupoNfe, NfeLinha } from "@/lib/nfe/central-nfe-server";
 
@@ -55,6 +58,8 @@ const notaDaLinha = (n: NfeLinha): NotaNfeTela => ({
   canceladaEm: n.canceladaEm, correcoes: n.correcoes,
 });
 
+const natureza = (n: NfeLinha) => (n.devolve ? `${n.naturezaNome} ${n.devolve}` : n.naturezaNome);
+
 const TOM: Record<string, "ok" | "atencao" | "atrasado" | "previsto"> = {
   CONCLUIDO: "ok", ENVIANDO: "atencao", PROCESSANDO: "atencao", REJEITADO: "atrasado", DENEGADO: "atrasado", CANCELADO: "previsto",
 };
@@ -66,6 +71,7 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
   const { pode, somenteLeitura } = usePermissoes();
   const podeEnviar = pode("financeiro", "emitirNfe") && !somenteLeitura;
   const [email, setEmail] = useState<NfeLinha | null>(null);
+  const [devolver, setDevolver] = useState<NfeLinha | null>(null);
   const [evento, setEvento] = useState<{ tipo: "cancelar" | "corrigir"; nota: NotaNfeTela } | null>(null);
   const cartao = (g: GrupoNfe) => ({ ativo: filtros.situacao === g, onClick: () => navegar({ situacao: filtros.situacao === g ? null : g }) });
   const emAberto = filtros.situacao === "aberto";
@@ -84,6 +90,22 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
       router.refresh();
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setAtualizando(null); }
   }
+  /** A devolução não tem venda onde abrir o "Enviar de novo": vai de novo daqui, com o mesmo número */
+  async function reenviar(n: NfeLinha) {
+    if (atualizando) return;
+    setAtualizando(n.id);
+    try {
+      const r = await fetch(`/api/fiscal/nfe/${encodeURIComponent(n.id)}/devolucao`, { method: "PUT" });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) { toast([d?.erro ?? "Não foi possível enviar de novo.", ...(d?.pendencias ?? []).slice(0, 2).map((p: { texto: string }) => p.texto)].join(" "), "erro"); return; }
+      toast("Devolução enviada de novo. Aguardando a SEFAZ.");
+      router.refresh();
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setAtualizando(null); }
+  }
+  const acoesDa = (n: NfeLinha) => (
+    <AcoesNfe n={n} podeEnviar={podeEnviar} onEmail={() => setEmail(n)} onEvento={(tipo) => setEvento({ tipo, nota: notaDaLinha(n) })}
+      onAtualizar={() => atualizar(n)} onDevolver={() => setDevolver(n)} onReenviar={() => reenviar(n)} atualizando={atualizando === n.id} />
+  );
 
   return (
     <div className="space-y-3" data-nfe-central>
@@ -146,8 +168,8 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
                   { id: "destinatario", titulo: "Cliente/Fornecedor", obrigatoria: true },
                   { id: "tipo", titulo: "Tipo", largura: 150 },
                   { id: "situacao", titulo: "Situação", largura: 240, obrigatoria: true },
-                  { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true },
                   { id: "origem", titulo: "Venda", largura: 120 },
+                  { id: "valor", titulo: "Valor (R$)", alinhar: "direita", largura: 120, obrigatoria: true },
                   { id: "acoes", titulo: "Ações", fixa: true, largura: 56, semTitulo: true, alinhar: "direita", classe: "py-0.5" },
                 ]}
                 linhas={dados.notas.map((n) => ({
@@ -165,13 +187,13 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
                     tipo: (
                       <>
                         <p className="text-sm text-ink" data-tipo-nfe>{n.tipo}</p>
-                        <p className="text-[11px] text-ink-subtle truncate" title={n.naturezaNome}>{n.naturezaNome}</p>
+                        <p className="text-[11px] text-ink-subtle truncate" title={natureza(n)}>{natureza(n)}</p>
                       </>
                     ),
                     situacao: <Situacao n={n} />,
                     valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")}>{valorSemMoeda(n.valorTotal)}</span>,
                     origem: n.origem ? <Link href={n.origem.link} className="text-acento hover:underline whitespace-nowrap">{n.origem.rotulo}</Link> : <span className="text-ink-subtle">—</span>,
-                    acoes: <AcoesNfe n={n} podeEnviar={podeEnviar} onEmail={() => setEmail(n)} onEvento={(tipo) => setEvento({ tipo, nota: notaDaLinha(n) })} onAtualizar={() => atualizar(n)} atualizando={atualizando === n.id} />,
+                    acoes: acoesDa(n),
                   },
                 }))}
               />
@@ -185,10 +207,10 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
                       <p className="font-medium text-ink truncate">{n.destNome}</p>
                       <p className="text-xs text-ink-subtle">{formatarDocumento(n.destCpfCnpj)}</p>
                     </div>
-                    <AcoesNfe n={n} podeEnviar={podeEnviar} onEmail={() => setEmail(n)} onEvento={(tipo) => setEvento({ tipo, nota: notaDaLinha(n) })} onAtualizar={() => atualizar(n)} atualizando={atualizando === n.id} />
+                    {acoesDa(n)}
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-ink-muted">
-                    <span>{rotuloSerieNf(n.serie, n.numero)} · {formatarData(n.autorizadaEm ?? n.criadoEm)} · {n.tipo}</span>
+                    <span>{rotuloSerieNf(n.serie, n.numero)} · {formatarData(n.autorizadaEm ?? n.criadoEm)} · {n.tipo}{n.devolve ? ` · ${natureza(n)}` : ""}</span>
                     <span className="font-semibold text-sm text-ink tabular-nums">{formatarMoeda(n.valorTotal)}</span>
                   </div>
                   {n.origem && <Link href={n.origem.link} className="text-xs text-acento hover:underline">{n.origem.rotulo}</Link>}
@@ -202,14 +224,21 @@ export function NfeCentralView({ dados }: { dados: DadosCentralNfe }) {
             rotulo={emAberto ? (dados.total === 1 ? "orçamento" : "orçamentos") : dados.total === 1 ? "nota" : "notas"} />
         </div>
       </div>
+      {/* Fora do espaço entre os blocos: a margem dele descia o fundo da janela e deixava uma faixa clara no alto */}
+      <div className="contents">
+      {devolver && <DevolverNfe notaId={devolver.id} rotulo={rotuloSerieNf(devolver.serie, devolver.numero)} onFechar={() => setDevolver(null)} onPronto={() => { setDevolver(null); router.refresh(); }} />}
       {email && <EnviarNfeEmail nota={email} aberto onFechar={() => setEmail(null)} />}
       {evento && <CancelarNfe nota={evento.nota} aberto={evento.tipo === "cancelar"} onFechar={() => setEvento(null)} onPronto={aoEvento} />}
       {evento && <CartaCorrecaoNfe nota={evento.nota} aberto={evento.tipo === "corrigir"} onFechar={() => setEvento(null)} onPronto={aoEvento} />}
+      </div>
     </div>
   );
 }
 
-/** "Nova ▾": de onde a NF-e sai no Frivo, nas naturezas da referência; o que ainda não sai fica desabilitado com o porquê */
+/**
+ * "Nova ▾": de onde a NF-e sai no Frivo. A remessa e a compra (entrada) avulsas ainda não saem daqui e por isso não
+ * aparecem: entram no menu quando funcionarem de verdade em homologação.
+ */
 function NovaNfe({ aberto, onVenda }: { aberto: number; onVenda: () => void }) {
   return (
     <MenuAcoes rotulo="Nova NF-e" largura="min-w-64" dadosGatilho={{ "data-nova-nfe": "" }}
@@ -221,12 +250,6 @@ function NovaNfe({ aberto, onVenda }: { aberto: number; onVenda: () => void }) {
             Venda: orçamento aprovado{aberto ? ` (${aberto})` : ""}
           </ItemMenu>
           <ItemMenu id="nova-venda-receita" icone={Wallet} href="/financeiro/contas-receber" onClick={fechar}>Venda: pela receita</ItemMenu>
-          <ItemMenu id="nova-remessa" icone={Truck} desabilitado motivo="A remessa sai pelo orçamento ou pela receita, com a natureza de remessa escolhida na emissão.">
-            Remessa: conserto, brinde, doação
-          </ItemMenu>
-          <ItemMenu id="nova-compra" icone={Download} desabilitado motivo="A NF-e de entrada (compra de pessoa física, importação) ainda não sai pelo Frivo. A nota do fornecedor entra em Notas recebidas.">
-            Compra: NF-e de entrada
-          </ItemMenu>
           <SeparadorMenu />
           <ItemMenu id="nova-naturezas" icone={Settings2} href={LINK_NFE_PRODUTO} onClick={fechar}>Outras naturezas</ItemMenu>
         </>
@@ -235,30 +258,34 @@ function NovaNfe({ aberto, onVenda }: { aberto: number; onVenda: () => void }) {
   );
 }
 
-/** "Ações ▾" da lista: o pacote do contador (Configurações › Contador) e a planilha com os filtros da tela */
+/** "Ações ▾" da lista: enviar as notas do período ao contador e a planilha, com os filtros da tela */
 function AcoesCentral() {
   const sp = useSearchParams();
-  const { pode } = usePermissoes();
+  const { pode, somenteLeitura } = usePermissoes();
   const params = new URLSearchParams(sp?.toString() ?? "");
   params.delete("tipo"); params.delete("pagina");
   const href = (formato: "xlsx" | "csv") => { const p = new URLSearchParams(params); p.set("formato", formato); return `/api/fiscal/nfe/exportar?${p.toString()}`; };
-  const contador = pode("configuracoes", "gerenciar");
+  const contador = pode("configuracoes", "gerenciar") && !somenteLeitura;
+  const [enviando, setEnviando] = useState(false);
   // Caçada FC3-8: "Em aberto" lista orçamentos sem nota; a planilha saía com todas as notas do período
   const emAberto = params.get("situacao") === "aberto";
   const semPlanilha = emAberto ? "Em aberto lista orçamentos, não notas: escolha outra situação para exportar as notas." : null;
   return (
+    <>
     <MenuAcoes rotulo="Ações" largura="min-w-60" dadosGatilho={{ "data-acoes-nfe": "" }}
       classeGatilho="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-sm font-medium bg-white border border-surface-border text-ink-muted hover:bg-surface-alt transition-colors"
       gatilho={<>Ações<ChevronDown className="w-3.5 h-3.5" aria-hidden /></>}>
       {(fechar) => (
         <>
-          <ItemMenu id="contador" icone={Calculator} href={hrefSecaoConfig("contador")} onClick={fechar}
-            desabilitado={!contador} motivo={contador ? null : "Só quem gerencia as configurações envia o pacote ao contador."}>Enviar NF-e ao contador</ItemMenu>
+          <ItemMenu id="contador" icone={Calculator} onClick={() => { fechar(); setEnviando(true); }}
+            desabilitado={!contador} motivo={contador ? null : "Só quem gerencia as configurações envia notas ao contador."}>Enviar NF-e ao contador</ItemMenu>
           <ItemMenu id="exportar-xlsx" icone={FileSpreadsheet} href={href("xlsx")} download onClick={fechar} desabilitado={emAberto} motivo={semPlanilha} dados={{ "data-exportar": "xlsx" }}>Exportar planilha</ItemMenu>
           <ItemMenu id="exportar-csv" icone={FileText} href={href("csv")} download onClick={fechar} desabilitado={emAberto} motivo={semPlanilha} dados={{ "data-exportar": "csv" }}>Exportar CSV</ItemMenu>
         </>
       )}
     </MenuAcoes>
+    {enviando && <EnviarNfeContador filtros={params.toString()} onFechar={() => setEnviando(false)} />}
+    </>
   );
 }
 
@@ -306,13 +333,17 @@ function Situacao({ n }: { n: NfeLinha }) {
       {n.atalho && <Link href={n.atalho.link} className="text-xs text-acento hover:underline" data-atalho>{n.atalho.rotulo}</Link>}
       {n.cancelamentoStatus === "PENDENTE" && <p className="text-xs text-atencao-texto">Cancelamento aguardando a SEFAZ</p>}
       {n.status === "CONCLUIDO" && n.cancelamentoStatus === "REJEITADO" && <p className="text-xs text-atrasado-texto line-clamp-2" title={n.cancelamentoMotivo ?? ""}>Cancelamento recusado</p>}
+      {n.vendaMantida && <p className="text-xs text-atrasado-texto line-clamp-3" title={n.vendaMantida} data-venda-mantida>{n.vendaMantida}</p>}
+      {n.vendaPendente && <p className="text-xs text-atencao-texto">A venda ainda não foi cancelada</p>}
+      {n.devolucoes.length > 0 && <p className="text-xs text-ink-muted" data-devolucoes>Devolução {n.devolucoes.join(", ")}</p>}
       {n.ultimaCorrecao && n.status !== "CANCELADO" && <p className="text-xs text-ink-muted">Carta de correção {n.ultimaCorrecao.sequencia}{n.ultimaCorrecao.status === "PENDENTE" ? " aguardando a SEFAZ" : n.ultimaCorrecao.status === "REJEITADO" ? " recusada" : ""}</p>}
     </div>
   );
 }
 
-function AcoesNfe({ n, podeEnviar, onEmail, onEvento, onAtualizar, atualizando }: {
-  n: NfeLinha; podeEnviar: boolean; onEmail: () => void; onEvento: (t: "cancelar" | "corrigir") => void; onAtualizar: () => void; atualizando: boolean;
+function AcoesNfe({ n, podeEnviar, onEmail, onEvento, onAtualizar, onDevolver, onReenviar, atualizando }: {
+  n: NfeLinha; podeEnviar: boolean; onEmail: () => void; onEvento: (t: "cancelar" | "corrigir") => void; onAtualizar: () => void;
+  onDevolver: () => void; onReenviar: () => void; atualizando: boolean;
 }) {
   const base = { status: n.status, plugnotasId: n.temArquivos ? n.id : null, correcoes: n.correcoes };
   const pdf = arquivoDisponivel(base, "pdf");
@@ -321,7 +352,9 @@ function AcoesNfe({ n, podeEnviar, onEmail, onEvento, onAtualizar, atualizando }
   const nota = notaDaLinha(n);
   const corrigir = podeCorrigirNfe(nota);
   const cancelar = podeCancelarNfe(nota);
-  const pendente = aguardandoNfe(n.status) || n.cancelamentoStatus === "PENDENTE" || n.ultimaCorrecao?.status === "PENDENTE";
+  const devolver = podeDevolverNfe(n);
+  const emitida = n.status === "CONCLUIDO" || n.status === "CANCELADO";
+  const pendente = aguardandoNfe(n.status) || n.vendaPendente || n.cancelamentoStatus === "PENDENTE" || n.ultimaCorrecao?.status === "PENDENTE";
   return (
     <MenuAcoes rotulo={`Ações da NF-e ${rotuloSerieNf(n.serie, n.numero)}`}>
       {(fechar) => (
@@ -329,7 +362,12 @@ function AcoesNfe({ n, podeEnviar, onEmail, onEvento, onAtualizar, atualizando }
           {podeEnviar && pendente && (
             <ItemMenu icone={RefreshCw} onClick={() => { fechar(); onAtualizar(); }} desabilitado={atualizando} motivo={atualizando ? "Atualizando…" : null} id="atualizar">Atualizar situação</ItemMenu>
           )}
-          <ItemMenu icone={Download} href={hrefArquivoNfe(n.id, "pdf")} novaAba desabilitado={!pdf.ok} motivo={pdf.ok ? null : pdf.motivo} id="arquivo-pdf">DANFE</ItemMenu>
+          {podeEnviar && n.origemTipo === ORIGEM_DEVOLUCAO && n.status === "REJEITADO" && (
+            <ItemMenu icone={Send} onClick={() => { fechar(); onReenviar(); }} desabilitado={atualizando} motivo={atualizando ? "Enviando…" : null} id="reenviar">Enviar de novo</ItemMenu>
+          )}
+          {emitida
+            ? <ItemMenu icone={Download} href={hrefArquivoNfe(n.id, "pdf")} novaAba desabilitado={!pdf.ok} motivo={pdf.ok ? null : pdf.motivo} id="arquivo-pdf">DANFE</ItemMenu>
+            : <ItemMenu icone={Eye} href={`/api/fiscal/nfe/${encodeURIComponent(n.id)}/previa`} novaAba onClick={fechar} id="previa">Pré-visualizar DANFE</ItemMenu>}
           <ItemMenu icone={Download} href={hrefArquivoNfe(n.id, "xml")} desabilitado={!xml.ok} motivo={xml.ok ? null : xml.motivo} id="arquivo-xml">XML</ItemMenu>
           {extras.map((t) => (
             <ItemMenu key={t} icone={Download} href={hrefArquivoNfe(n.id, t)} novaAba={TIPOS_ARQUIVO_NFE[t].ext === "pdf"} id={`arquivo-${t}`}>{TIPOS_ARQUIVO_NFE[t].rotulo}</ItemMenu>
@@ -337,6 +375,7 @@ function AcoesNfe({ n, podeEnviar, onEmail, onEvento, onAtualizar, atualizando }
           {podeEnviar && n.status !== "CANCELADO" && (
             <>
               <ItemMenu icone={FilePenLine} onClick={() => { fechar(); onEvento("corrigir"); }} desabilitado={!corrigir.ok} motivo={corrigir.ok ? null : corrigir.motivo} id="cce">Carta de correção</ItemMenu>
+              {!n.entrada && <ItemMenu icone={Undo2} onClick={() => { fechar(); onDevolver(); }} desabilitado={!devolver.ok} motivo={devolver.ok ? null : devolver.motivo} id="devolver">Gerar NF-e de devolução</ItemMenu>}
               <ItemMenu icone={Ban} perigo onClick={() => { fechar(); onEvento("cancelar"); }} desabilitado={!cancelar.ok} motivo={cancelar.ok ? null : cancelar.motivo} id="cancelar">Cancelar</ItemMenu>
             </>
           )}
@@ -369,6 +408,7 @@ function ListaEmAberto({ dados, onVoltar }: { dados: DadosCentralNfe; onVoltar: 
               </div>
               <div className="flex items-center gap-3">
                 <span className="text-sm font-semibold text-ink tabular-nums">{formatarMoeda(o.valorProdutos)}</span>
+                <a href={`/api/fiscal/nfe/previa?orcamento=${encodeURIComponent(o.id)}`} target="_blank" rel="noopener" className="text-sm text-acento hover:underline" data-previa-pendente>Pré-visualizar</a>
                 <Link href={o.link} className="text-sm text-acento hover:underline" data-emitir-pendente>Emitir NF-e</Link>
               </div>
             </li>

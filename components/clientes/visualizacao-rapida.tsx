@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PanelRightOpen, Phone, MessageCircle, Mail, MapPin, ClipboardList, FileCheck, AlertTriangle } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { CopiarDocumento } from "@/components/clientes/copiar-documento";
 import { telefoneDaLista } from "@/lib/clientes/lista";
 import { hrefOsDoCliente } from "@/lib/navegacao/links-os";
@@ -56,7 +57,7 @@ export function VisualizacaoRapidaCliente({ id, nome }: { id: string; nome: stri
         <PanelRightOpen className="w-4 h-4" aria-hidden />
       </button>
       <Drawer
-        aberto={aberto} onFechar={() => setAberto(false)} titulo={resumo ? (resumo.nomeFantasia ?? resumo.nome) : nome}
+        aberto={aberto} onFechar={() => setAberto(false)} titulo={resumo ? (nomeExibido(resumo)) : nome}
         largura="w-full sm:max-w-md"
         rodape={
           <div className="flex items-center justify-end gap-2 w-full">

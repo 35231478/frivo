@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { emailConfigAtiva } from "@/lib/email";
 import { pode } from "@/lib/permissoes";
+import { nomeExibido } from "@/lib/clientes/nome-exibido";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { chaveDiaCivil, hojeDiaCivil } from "@/lib/fuso";
 import { inadimplentesDaEmpresa, resolvidasDaEmpresa } from "@/lib/financeiro/inadimplentes-server";
@@ -21,14 +23,15 @@ export default async function InadimplentesPage({ searchParams }: { searchParams
   const u = session.user;
   if (!pode(u.permissoes, "financeiro", "contasReceber", u.role)) redirect("/sem-permissao");
   const agora = new Date();
-  const [a, resolvidas, empresa] = await Promise.all([
+  const [a, resolvidas, empresa, emailAtivo] = await Promise.all([
     inadimplentesDaEmpresa(u.empresaId, agora),
     resolvidasDaEmpresa(u.empresaId, agora),
     prisma.empresa.findUnique({ where: { id: u.empresaId }, select: { nome: true, nomeFantasia: true, pixChave: true } }),
+    emailConfigAtiva(u.empresaId),
   ]);
   return (
     <InadimplentesView analise={a} resolvidas={resolvidas} hoje={chaveDiaCivil(hojeDiaCivil(agora))}
-      remetente={empresa ? { empresa: empresa.nomeFantasia ?? empresa.nome, pix: empresa.pixChave } : null}
+      remetente={empresa ? { empresa: nomeExibido(empresa), pix: empresa.pixChave, emailAtivo } : null}
       abaInicial={ehAbaInadimplentes(sp.aba) ? sp.aba : "atrasadas"}
       faixaInicial={ehFaixaAtraso(sp.faixa) ? sp.faixa : null} buscaInicial={sp.busca ?? ""} />
   );

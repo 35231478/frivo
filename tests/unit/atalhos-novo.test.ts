@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { ATALHOS_NOVO, ESPERA_ATALHO_MS, focoEmCampoDeTexto, itensNovoPermitidos, lerTecla, textoAtalho, textoAtalhoDoisToques } from "@/lib/atalhos/novo";
+import { ATALHOS_NOVO, ESPERA_ATALHO_MS, focoEmCampoDeTexto, itensNovoPermitidos, lerTecla, letraComAlt, teclaDaTela, textoAtalho, textoAtalhoDoisToques } from "@/lib/atalhos/novo";
 import { HREF_NOVO } from "@/lib/dashboard/visao-geral";
 
 const TODOS = ATALHOS_NOVO.map((a) => a.item);
@@ -25,16 +25,17 @@ describe("atalhos do Novo", () => {
     }
     expect(lerTecla({ key: "®", code: "KeyR", altKey: true }, null, 1000, TODOS).acao).toMatchObject({ item: "receber" });
     expect(Object.fromEntries(ATALHOS_NOVO.map((a) => [a.item, textoAtalho(a.item)]))).toEqual({
-      os: "Alt+S", orcamento: "Alt+O", venda: "Alt+V", cliente: "Alt+L", fornecedor: "Alt+F", contrato: "Alt+B", receber: "Alt+R", pagar: "Alt+D",
+      os: "Alt+S", orcamento: "Alt+O", venda: "Alt+V", cliente: "Alt+L", contrato: "Alt+B", receber: "Alt+R", pagar: "Alt+D",
+      fornecedor: "Alt+F", produto: "Alt+X", servico: "Alt+Q", compra: "Alt+P",
     });
     // Alt + letra sem atalho, ou sem permissão, não faz nada (e não segura a tecla do navegador)
-    expect(lerTecla({ key: "g", code: "KeyG", altKey: true }, null, 1000, TODOS).acao).toBeNull();
+    expect(lerTecla({ key: "z", code: "KeyZ", altKey: true }, null, 1000, TODOS).acao).toBeNull();
     expect(lerTecla({ key: "d", code: "KeyD", altKey: true }, null, 1000, ["os"]).acao).toBeNull();
   });
 
   it("a segunda tecla depois do tempo, ou uma letra sem atalho, não faz nada", () => {
     expect(lerTecla({ key: "s" }, 1000, 1000 + ESPERA_ATALHO_MS + 1, TODOS).acao).toBeNull();
-    expect(lerTecla({ key: "x" }, 1000, 1200, TODOS)).toEqual({ esperando: null, acao: null });
+    expect(lerTecla({ key: "z" }, 1000, 1200, TODOS)).toEqual({ esperando: null, acao: null });
     expect(lerTecla({ key: "s" }, null, 1200, TODOS).acao).toBeNull(); // S sozinho é só uma letra
   });
 
@@ -73,7 +74,18 @@ describe("atalhos do Novo", () => {
     expect(itensNovoPermitidos(pode(["clientes.criar", "contratos.criar"]), (m) => m !== "contratos")).toEqual(["cliente"]);
     expect(itensNovoPermitidos(pode(["ordens.criar", "orcamentos.criar"]), (m) => m !== "orcamentos")).toEqual(["os"]);
     expect(itensNovoPermitidos(pode(["financeiro.contasReceber", "financeiro.fluxoCaixa"]), () => true)).toEqual(["fornecedor", "receber", "pagar"]);
+    // produto e serviço são de Configurações; a compra pede o módulo; o fornecedor, quem grava fornecedores
+    expect(itensNovoPermitidos(pode(["configuracoes.gerenciar"]), () => true)).toEqual(["fornecedor", "produto", "servico"]);
+    expect(itensNovoPermitidos(pode(["compras.gerenciar"]), () => true)).toEqual(["compra"]);
+    expect(itensNovoPermitidos(pode(["compras.gerenciar"]), (m) => m !== "compras")).toEqual([]);
     expect(itensNovoPermitidos(pode([]), () => true)).toEqual([]);
+  });
+
+  it("cada item abre o cadastro dele, já em branco", () => {
+    expect(HREF_NOVO).toMatchObject({
+      produto: "/configuracoes?aba=operacao&secao=produtos&novo=1", servico: expect.stringMatching(/secao=servicos&novo=1$/),
+      compra: "/compras/pedidos/novo", fornecedor: "/clientes/novo?perfil=fornecedor",
+    });
   });
 
   it("letras distintas, e o menu Novo e o layout do painel usam os atalhos", () => {
@@ -82,5 +94,21 @@ describe("atalhos do Novo", () => {
     expect(textoAtalhoDoisToques("os")).toBe("N S");
     expect(readFileSync("components/dashboard/novo-registro.tsx", "utf8")).toMatch(/textoAtalho\(id\)/);
     expect(readFileSync("app/(dashboard)/layout.tsx", "utf8")).toMatch(/<AtalhosTeclado \/>/);
+  });
+
+  it("o Nova ▾ do extrato segue as mesmas travas (prova de 22/12: Alt+R na busca abria a Nova receita)", () => {
+    const doc = (activeElement: unknown, modal = false) => ({ activeElement, querySelector: () => (modal ? {} : null) }) as unknown as Pick<Document, "activeElement" | "querySelector">;
+    const busca = { tagName: "INPUT", type: "search" };
+    expect(teclaDaTela({}, doc(busca))).toBe(true);
+    expect(teclaDaTela({}, doc({ tagName: "BUTTON" }))).toBe(false);
+    expect(teclaDaTela({}, doc({ tagName: "BODY" }, true))).toBe(true);
+    expect(teclaDaTela({ repeat: true }, doc({ tagName: "BODY" }))).toBe(true);
+    // Pela tecla física: Option+R no Mac digita ®
+    expect(letraComAlt({ key: "®", code: "KeyR", altKey: true })).toBe("r");
+    expect(letraComAlt({ key: "r", code: "KeyR", altKey: true, ctrlKey: true })).toBe("");
+    expect(letraComAlt({ key: "r", code: "KeyR" })).toBe("");
+    const menu = readFileSync("components/financeiro/menu-novo-lancamento.tsx", "utf8");
+    expect(menu).toMatch(/const k = letraComAlt\(e\);\s*if \(!k \|\| teclaDaTela\(e, document\)\) return;/);
+    expect(readFileSync("components/layout/atalhos-teclado.tsx", "utf8")).toMatch(/if \(teclaDaTela\(e, document\)\) return;/);
   });
 });

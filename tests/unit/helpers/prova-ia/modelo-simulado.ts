@@ -81,6 +81,7 @@ function objeto(k: string, v: Record<string, unknown>, nivel = 0): string[] {
 export function fatos(d: any): string {
   if (!d || typeof d !== "object") return String(d);
   if (d.proposta) return `Preparei: ${d.proposta.titulo}. O cartão está abaixo para conferir e confirmar.`;
+  if (/^(conta|categoria|visita|unidade)/.test(d.escolher ?? "")) return `Há mais de uma ${d.escolher} parecida: ${(d.opcoes ?? []).join("; ")}. Qual delas?`;
   if (d.escolher || d.opcoes) return `Há mais de um ${d.escolher ?? "registro"} parecido: ${(d.opcoes ?? []).join("; ")}. Qual deles?`;
   if (d.faltando) return `Para preparar, falta ${d.faltando}. Pode informar?`;
   if (typeof d.erro === "string") return `Não deu para preparar: ${d.erro}`;
@@ -141,7 +142,9 @@ export function modeloSimulado(chamadas: Chamada[], o: { inventar?: string; prim
       } else {
         const resultados = (req.messages.at(-1).content as any[]).map((b) => JSON.parse(b.content));
         const partes = resultados.map((r) => (r.erro ? (/permiss/i.test(r.erro) ? "O perfil não dá acesso a essa informação." : `Não consegui consultar: ${r.erro}`) : fatos(r.dados_do_sistema)));
-        if (pistasDaPergunta.ambiguo && pistasDaPergunta.de) partes.push(`Considerei o período de ${diaBr(pistasDaPergunta.de)} a ${diaBr(pistasDaPergunta.ate)}.`);
+        // Com cartão, a data está nele: não repete o período (assistente.ts, INSTRUCOES)
+        const preparou = resultados.some((r) => r.dados_do_sistema?.proposta);
+        if (pistasDaPergunta.ambiguo && pistasDaPergunta.de && !preparou) partes.push(`Considerei o período de ${diaBr(pistasDaPergunta.de)} a ${diaBr(pistasDaPergunta.ate)}.`);
         texto = partes.join("\n\n");
       }
       if (o.inventar) texto += `\n\n${o.inventar}`;

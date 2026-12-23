@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { whereChegouSemIniciar } from "@/lib/os/comecou";
 import {
   condAtividadeAtrasada, filtrosLigados, linhaAtividade, orderByAtividades, ordemAtividades, textoAgendamento, whereAtividades,
   type AtividadeDoBanco,
@@ -29,11 +30,12 @@ describe("whereAtividades", () => {
   });
 
   // 18/12 ("Precisa da sua atenção" do Painel operacional): o número das atrasadas abre esta lista com atrasadas=1
-  it("atrasadas=1: abertas com o prazo vencido (ou, sem prazo, o dia agendado passado), sem OS cancelada nem solicitação pendente", () => {
+  it("atrasadas=1: por começar com o prazo vencido (ou, sem prazo, o dia agendado passado), sem OS cancelada nem solicitação pendente", () => {
     const w = whereAtividades("emp", { atrasadas: "1" }, AGORA);
     expect(w.AND).toEqual([condAtividadeAtrasada(AGORA)]);
     expect(condAtividadeAtrasada(AGORA)).toEqual({
-      status: { in: ["AGENDADA", "EM_ANDAMENTO"] },
+      status: "AGENDADA",
+      AND: [{ OR: [{ dataAgendada: null }, { NOT: whereChegouSemIniciar(AGORA) }] }],
       OR: [{ prazo: { lt: new Date("2026-12-11T00:00:00Z") } }, { prazo: null, dataAgendada: { lt: new Date("2026-12-11T03:00:00Z") } }],
     });
     expect(w.ordemServico).toMatchObject({ empresaId: "emp", status: { not: "CANCELADA" }, NOT: { origem: { in: ["PORTAL_CLIENTE", "WHATSAPP"] } } });

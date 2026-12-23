@@ -97,9 +97,9 @@ describe("upload do XML", () => {
 const SEM_FISCAL = { ncm: null, cest: null, gtin: null, origemMercadoria: null, unidadeTributavel: null };
 const produto = (id: string, nome: string, unidade: string) => ({ id, nome, unidade, preco: null, margemVenda: null, custo: null, fiscal: SEM_FISCAL });
 const ITENS = [
-  { id: "i1", numeroItem: 1, codigoFornecedor: "R410A-11", descricaoFornecedor: "GAS R410A 11,35KG", unidade: "UN", quantidade: 2, valorUnitario: 689.9, valorTotal: 1379.8, fiscal: { ...SEM_FISCAL, ncm: "29037990" }, fator: 1, fatorAprendido: { unidade: "UN", fator: 1 }, produto: produto("pGas", "Gás R410A", "un"), aprendido: true },
-  { id: "i2", numeroItem: 2, codigoFornecedor: "CAP-35UF", descricaoFornecedor: "CAPACITOR 35UF 440V", unidade: "PC", quantidade: 10, valorUnitario: 18.45, valorTotal: 184.5, fiscal: SEM_FISCAL, fator: 1, fatorAprendido: null, produto: null, aprendido: false },
-  { id: "i3", numeroItem: 3, codigoFornecedor: "TUB-14-15", descricaoFornecedor: "TUBO COBRE 1/4", unidade: "M", quantidade: 15, valorUnitario: 12.3333, valorTotal: 185, fiscal: SEM_FISCAL, fator: 1, fatorAprendido: null, produto: null, aprendido: false },
+  { id: "i1", numeroItem: 1, codigoFornecedor: "R410A-11", descricaoFornecedor: "GAS R410A 11,35KG", unidade: "UN", quantidade: 2, valorUnitario: 689.9, valorTotal: 1379.8, custoUnitario: 689.9, fiscal: { ...SEM_FISCAL, ncm: "29037990" }, fator: 1, fatorAprendido: { unidade: "UN", fator: 1 }, produto: produto("pGas", "Gás R410A", "un"), aprendido: true },
+  { id: "i2", numeroItem: 2, codigoFornecedor: "CAP-35UF", descricaoFornecedor: "CAPACITOR 35UF 440V", unidade: "PC", quantidade: 10, valorUnitario: 18.45, valorTotal: 184.5, custoUnitario: 18.45, fiscal: SEM_FISCAL, fator: 1, fatorAprendido: null, produto: null, aprendido: false },
+  { id: "i3", numeroItem: 3, codigoFornecedor: "TUB-14-15", descricaoFornecedor: "TUBO COBRE 1/4", unidade: "M", quantidade: 15, valorUnitario: 12.3333, valorTotal: 185, custoUnitario: 12.3333, fiscal: SEM_FISCAL, fator: 1, fatorAprendido: null, produto: null, aprendido: false },
 ];
 // E2.1: a parte financeira da central (as 3 duplicatas da NF 4521, boleto no pag/tPag)
 const DUPS = [["001", "2026-11-14"], ["002", "2026-12-14"], ["003", "2027-01-13"]].map(([d, v]) => ({ duplicata: d, vencimento: v, valor: 583.1, boleto: null }));

@@ -1055,7 +1055,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       {(consulta || perfis.cliente) && (
         <SecaoCadastro {...secao("documentos")} titulo="Anexos" icone={<Paperclip className="w-4 h-4" />} selo={consulta ? undefined : qtdAnexos}>
           {isEditing
-            ? <AnexosManager clienteId={initialData!.id} anexosIniciais={initialData!.anexos ?? []} somenteLeitura={consulta} />
+            ? <AnexosManager clienteId={initialData!.id} anexosIniciais={initialData!.anexos ?? []} somenteLeitura={consulta || !podeCliente} />
             : <AnexosLocal anexos={anexosNovos} onChange={setAnexosNovos} />}
         </SecaoCadastro>
       )}
@@ -1103,7 +1103,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       {isEditing && (consulta || perfis.cliente) && (
         <SecaoCadastro {...secao("comunicacao")} titulo="Preferências de comunicação" icone={<Send className="w-4 h-4" />}
           dica={`Quais contatos recebem cada tipo de comunicação e por qual canal. Os contatos ficam em ${consulta ? "Geral" : "Contatos"}.`}>
-          <fieldset disabled={consulta} className="min-w-0"><ComunicacaoPreferencias clienteId={initialData!.id} ativo={naTela("comunicacao")} onGerenciar={irParaContatos} linkContatos={linkContatos} /></fieldset>
+          <fieldset disabled={consulta || !podeCliente} className="min-w-0"><ComunicacaoPreferencias clienteId={initialData!.id} ativo={naTela("comunicacao")} onGerenciar={irParaContatos} linkContatos={linkContatos} /></fieldset>
         </SecaoCadastro>
       )}
           </fieldset>
