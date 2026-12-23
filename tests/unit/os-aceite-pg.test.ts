@@ -449,7 +449,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
   it("o que o link NÃO confirma: token errado, nome faltando, OS reaberta, OS cancelada; IP forjado não é gravado", async () => {
     const x = await concluida();
     const { token } = await aceite(x.id);
-    expect(await erro(chamar(R_PUBLICO, "POST", { token: "token-que-nao-existe" }, { nome: "Roberto Almeida" }))).toBe("404 Link de confirmação não encontrado");
+    expect(await erro(chamar(R_PUBLICO, "POST", { token: "token-que-nao-existe" }, { nome: "Roberto Almeida" }))).toBe("404 Link de confirmação não encontrado. Atualize a página.");
     expect(await erro(chamar(R_PUBLICO, "POST", { token: x.id }, { nome: "Roberto Almeida" }))).toMatch(/^404/); // o id da OS não é o token
     expect(await erro(chamar(R_PUBLICO, "POST", { token }, { nome: "Ro" }))).toBe("400 Informe o nome completo de quem confirma.");
     expect(await erro(chamar(R_PUBLICO, "POST", { token }, {}))).toBe("400 Informe o nome completo de quem confirma.");

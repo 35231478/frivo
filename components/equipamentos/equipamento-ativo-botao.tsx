@@ -79,7 +79,8 @@ export function EquipamentoAtivoBotao({
       if (recolocarNasFuturas) {
         // Reativado; a volta às OS futuras é um segundo passo: se falhar, o aviso diz e o equipamento fica ativo
         const r = await fetch(`/api/equipamentos/${id}/recolocar`, { method: "POST" }).then(async (x) => ({ ok: x.ok, d: await x.json().catch(() => ({})) })).catch(() => ({ ok: false, d: {} as { erro?: string } }));
-        if (!r.ok) { toast(`Equipamento reativado. Não voltou para as OS futuras: ${String(r.d.erro ?? "sem conexão").replace(/\.$/, "")}. Use Reagendar no plano.`, "erro"); router.refresh(); return; }
+        const motivo = String(r.d.erro ?? "sem conexão").replace(/\.$/, "");
+        if (!r.ok) { toast(`Equipamento reativado. Não voltou para as OS futuras: ${motivo}. Use Reagendar no plano.`, "erro"); router.refresh(); return; }
         if (r.d.pmoc) extra = ` ${r.d.pmoc}`;
       }
       toast((ativo ? "Equipamento inativado." : "Equipamento reativado.") + extra);

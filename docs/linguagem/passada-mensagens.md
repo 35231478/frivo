@@ -45,7 +45,7 @@ Cada mensagem diz o que aconteceu e o que fazer.
 | Arquivo grande | Arquivo maior que 10 MB. | Arquivo maior que 10 MB. Envie um arquivo menor. |
 | Leitura de foto | Não deu para ler a etiqueta | Não foi possível ler a etiqueta |
 
-Cerca de 1.930 pontos em 1010 arquivos.
+Cerca de 1.930 pontos em 1.010 arquivos.
 
 Embaixo do próprio campo a frase fica curta ("Data inválida."): o lugar já diz o que corrigir.
 

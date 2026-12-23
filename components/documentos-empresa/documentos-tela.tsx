@@ -37,7 +37,7 @@ export function DocumentosEmpresaTela({ podeCriar, podeEditar, podeExcluir }: { 
   const router = useRouter();
   const caminho = usePathname();
   const sp = useSearchParams();
-  // "Mostrar anteriores" fica na URL (?anteriores=1): vira etiqueta no alto da lista
+  // "Mostrar anteriores" fica na URL (?anteriores=1): filtro único, à vista no alto da lista
   const anteriores = sp.get("anteriores") === "1";
   const navegar = (m: Record<string, string | null>) => {
     const q = new URLSearchParams(sp.toString());
