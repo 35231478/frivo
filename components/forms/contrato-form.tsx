@@ -330,6 +330,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           reajusteIndice: base.reajusteIndice ?? undefined,
           reajustePercentual: base.reajustePercentual ? Number(base.reajustePercentual) : undefined,
           reajusteMesAniversario: base.reajusteMesAniversario ?? undefined,
+          reajusteExigeAceite: base.reajusteExigeAceite ?? false,
           reajusteNotificar: base.reajusteNotificar ?? false,
           reajusteNotificarDias: base.reajusteNotificarDias ?? undefined,
           // D5: a multa de rescisão (o Encerrar sugere)
@@ -372,6 +373,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           ajusteFinsDeSemana: "MANTER",
           exibirRTPDF: false,
           reajusteAtivo: false,
+          reajusteExigeAceite: false,
           reajusteNotificar: false,
         },
   });
@@ -385,6 +387,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   const reajusteIndiceVal = watch("reajusteIndice");
   const reajusteNotificarVal = watch("reajusteNotificar");
   const multaTipoVal = watch("multaRescisaoTipo");
+  const reajusteExigeAceiteVal = watch("reajusteExigeAceite");
   const reajustePercentualVal = watch("reajustePercentual");
   const reajusteMesVal = watch("reajusteMesAniversario");
   const reajusteNotificarDiasVal = watch("reajusteNotificarDias");
@@ -645,7 +648,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
   // PR4 (D8): o próximo reajuste (ou o que está esperando decisão) — o mesmo da visualização
   const proximoReajuste = (
     <ProximoReajuste
-      c={{ status: statusVal, dataInicio: dataInicioVal, valorMensal: valorMensalNum, reajusteIndice: reajusteIndiceVal, reajustePercentual: reajustePercentualVal, reajusteMesAniversario: reajusteMesVal ? Number(reajusteMesVal) : null, reajusteAdiadoAte: initialData?.reajusteAdiadoAte ?? null }}
+      c={{ itens: itensContrato, desconto, status: statusVal, dataInicio: dataInicioVal, valorMensal: valorMensalNum, reajusteIndice: reajusteIndiceVal, reajustePercentual: reajustePercentualVal, reajusteMesAniversario: reajusteMesVal ? Number(reajusteMesVal) : null, reajusteAdiadoAte: initialData?.reajusteAdiadoAte ?? null }}
       decididos={(initialData?.reajustes ?? []).map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number")}
       comSugestao={isEditing} podeDecidir={podePerm("contratos", "editar")}
     />
@@ -1265,7 +1268,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
           {reajusteAtivo && (
             <div className="space-y-4 border-l-2 border-surface-border pl-4 mt-2">
               <FormGrid cols={3}>
-                <FormField label="Índice" hint={reajusteIndiceVal && reajusteIndiceVal !== "PERCENTUAL_FIXO" ? "Só o percentual fixo gera a sugestão." : undefined}>
+                <FormField label="Índice" hint={reajusteIndiceVal && reajusteIndiceVal !== "PERCENTUAL_FIXO" ? "O percentual é informado em Contratos › Reajustes." : undefined}>
                   <Select {...register("reajusteIndice")} placeholder="Selecione">
                     {Object.entries(LABELS_INDICE_REAJUSTE).map(([v, l]) => (<option key={v} value={v}>{l}</option>))}
                   </Select>
@@ -1283,6 +1286,7 @@ export function ContratoForm({ initialData, versao, catalogoServicos = [], horar
               </FormGrid>
               {proximoReajuste}
               <div className="border-t border-surface-linha pt-1 divide-y divide-surface-linha">
+                <ToggleSwitch label="Pede o aceite do cliente" description="O reajuste só é aplicado com o aceite registrado." checked={!!reajusteExigeAceiteVal} onChange={(v) => setValue("reajusteExigeAceite", v, { shouldDirty: true })} />
                 <ToggleSwitch label="Avisar antes do aniversário" description="Aparece em Reajustes uns dias antes (sem sino)." checked={!!reajusteNotificarVal} onChange={(v) => setValue("reajusteNotificar", v, { shouldDirty: true })} />
               </div>
               {reajusteNotificarVal && (

@@ -18,6 +18,7 @@ import type { Cliente, Contrato } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { inicioDiaBR } from "@/lib/fuso";
 import { enviarMedicao } from "@/lib/email";
+import { valoresVigentes } from "@/lib/contratos/valor-parcela-server";
 import { contratoCobraNaCompetencia, passoCobranca, rotuloReferencia, valorMensalDe } from "@/lib/financeiro/contrato-previsao";
 import { cobrancaDoContrato, contaLancadaDoContrato, contratosQueCobram, gerarMedicaoDeContratos, montarFatura, valoresPrevistos, type PreCargaFatura, type ResultadoMedicaoContrato } from "@/lib/faturamento/medicao-contrato-server";
 import { faturaDaOs, faturaDoOrcamento, numeroFatura, SELECT_ORC } from "@/lib/faturamento/fatura";
@@ -86,13 +87,14 @@ async function levantar(empresaId: string, comp: Competencia): Promise<Map<strin
   // Já cobrados (fatura viva) ou com a mensalidade lançada à mão, antes do laço
   const jaCobrados = new Set((await emParalelo(devidos, async (ct) =>
     (await cobrancaDoContrato(prisma, ct.id, ano, mes)) || (await contaLancadaDoContrato(prisma, ct.id, ano, mes)) ? ct.id : null)).filter(Boolean));
+  const vigente = await valoresVigentes(prisma, devidos);
   for (const ct of devidos) {
     if (ct.faturamentoAutomatico && ct.faturamentoAdicionais === "CONSOLIDADO") consolidadoAuto.add(ct.id);
     if (jaCobrados.has(ct.id)) continue;
     const linha: LinhaAFaturar = {
       chave: `contrato:${ct.id}`, tipo: "contrato", id: ct.id, titulo: `Contrato ${ct.numero}`,
       detalhe: `Mensalidade ${rotuloReferencia(ano, mes, passoCobranca(ct.periodicidade))}`,
-      valor: valorMensalDe(ct) > 0 ? previstos.get(ct.id) ?? valorMensalDe(ct) : 0, retencoes: 0, bloqueio: null, href: `/contratos/${ct.id}`,
+      valor: valorMensalDe(ct) > 0 ? previstos.get(ct.id) ?? vigente(ct.id, ano, mes) : 0, retencoes: 0, bloqueio: null, href: `/contratos/${ct.id}`,
     };
     clientesIds.add(ct.clienteId);
     const atual = doCliente(ct.clienteId);

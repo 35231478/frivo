@@ -99,11 +99,12 @@ describe("fim novo, valor total e histórico", () => {
 });
 
 describe("o reajuste que vai junto", () => {
-  const sug = (situacao: string) => ({ situacao } as any);
-  it("só o aniversário que já chegou (pendente ou adiado); o que vem chegando fica para o mês dele", () => {
+  const sug = (situacao: string, aplicavel = true) => ({ situacao, percentual: 5, aplicavel } as any);
+  it("o que já pode ser aplicado; o que ainda está longe, sem percentual ou sem aceite fica para Reajustes", () => {
     expect(reajusteNaRenovacao(null)).toBeNull();
     expect(reajusteNaRenovacao(sug("PENDENTE"))!.aplicavel).toBe(true);
     expect(reajusteNaRenovacao(sug("ADIADO"))!.aplicavel).toBe(true);
-    expect(reajusteNaRenovacao(sug("EM_BREVE"))!.aplicavel).toBe(false);
+    expect(reajusteNaRenovacao(sug("EM_BREVE", false))!.aplicavel).toBe(false);
+    expect(reajusteNaRenovacao({ ...sug("PENDENTE"), percentual: 0 })).toBeNull();
   });
 });
