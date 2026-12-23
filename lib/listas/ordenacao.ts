@@ -25,7 +25,8 @@ export const ORDEM_ORCAMENTOS: MapaOrdem = {
   valor: (d) => ({ totalGeral: d }),
   status: (d) => ({ status: d }),
   criado: (d) => ({ criadoEm: d }),
-  data: (d) => ({ dataOrcamento: d }),
+  // Data vazia = registro de antes da coluna: fica do lado dos mais antigos, na ordem da criação
+  data: (d) => [{ dataOrcamento: { sort: d, nulls: d === "asc" ? "first" : "last" } }, { criadoEm: d }],
 };
 /** A data primeiro (a que a lista mostra); no mesmo dia, o criado por último em cima */
 export const ORDEM_PADRAO_ORCAMENTOS = [{ dataOrcamento: { sort: "desc", nulls: "last" } }, { criadoEm: "desc" }];
