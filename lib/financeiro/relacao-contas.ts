@@ -114,7 +114,11 @@ function porNaUrl(q: URLSearchParams, p: NiveisRelacao) {
   }
 }
 
-export interface ParamsRelacao extends FiltrosChips, NiveisRelacao { mes: string; filtro: FiltroPeriodo; lados: Lado[] }
+export interface ParamsRelacao extends FiltrosChips, NiveisRelacao {
+  mes: string; filtro: FiltroPeriodo; lados: Lado[];
+  /** Só no Agendador: um período que não é um mês inteiro (a tela é sempre de um mês) */
+  dias?: { de: string; ate: string };
+}
 /** O endereço da tela (os padrões ficam fora: mês de hoje, vencimento, os dois lados, os chips em Todos) */
 export function hrefRelacaoContas(p: Partial<ParamsRelacao> = {}, hoje?: string): string {
   const q = new URLSearchParams();

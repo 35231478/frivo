@@ -198,7 +198,7 @@ export async function parcelasDaPosicao(empresaId: string, dias: { de: string | 
 
 /** As parcelas do mês, já com a data do relatório */
 export async function parcelasDaRelacao(empresaId: string, p: ParamsRelacao, agora = new Date(), semFolha = false): Promise<ParcelaRelacao[]> {
-  const { de, ate } = diasDoMes(p.mes);
+  const { de, ate } = p.dias ?? diasDoMes(p.mes);
   const lados = new Set<Lado>(p.lados);
 
   if (p.filtro !== "baixa") return parcelasPorData(empresaId, { dias: { de, ate }, filtro: p.filtro, lados: p.lados, semFolha });

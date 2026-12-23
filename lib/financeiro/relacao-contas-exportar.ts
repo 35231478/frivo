@@ -18,14 +18,15 @@ import {
 export { FORMATOS_EXPORTAR, type FormatoExportar } from "@/lib/financeiro/relacao-contas";
 
 /** "relacao-contas-2026-12-vencimento.csv" */
-export const nomeDoArquivo = (formato: FormatoExportar, p: ParamsRelacao) => `relacao-contas-${p.mes}-${p.filtro}.${formato}`;
+export const nomeDoArquivo = (formato: FormatoExportar, p: ParamsRelacao) => 
+  `relacao-contas-${p.dias ? `${p.dias.de}-a-${p.dias.ate}` : p.mes}-${p.filtro}.${formato}`;
 
 /** O filtro em texto, como o cabeçalho do CA: o período e cada chip (os chips em Todos não aparecem, menos o dos lados) */
 export function textoDoFiltro(p: ParamsRelacao, opcoes?: OpcoesChips): string[] {
   const todos = LADOS.every((l) => p.lados.includes(l));
   return [
     `Filtrar período por: ${ROTULO_FILTRO_PERIODO[p.filtro]}`,
-    `Período: ${rotuloMes(p.mes)}`,
+    `Período: ${p.dias ? `${dataBr(p.dias.de)} a ${dataBr(p.dias.ate)}` : rotuloMes(p.mes)}`,
     `A pagar ou a receber: ${todos ? "Todos" : p.lados.map((l) => ROTULO_LADO[l]).join(", ")}`,
     ...CHIPS.filter((c) => p[c]?.length).map((c) => {
       const nomes = (opcoes?.[c] ?? []).filter((o) => p[c]!.includes(o.valor)).map((o) => o.rotulo);

@@ -168,19 +168,35 @@ Conferido com um script do Playwright contra o servidor local (a demonstração)
 dois PDFs baixaram (começam com `%PDF`), a aba nova abriu a impressão e a estrela continuou marcada depois de
 recarregar. Os quatro Relatórios ▾ levaram à página.
 
+## Configurar DRE e Configurar visão de caixa
+
+`/financeiro/relatorios/dre/configurar` e `/financeiro/relatorios/visao-de-caixa/configurar`, em tela cheia. À esquerda,
+as linhas (criar, renomear, mover, excluir as próprias); à direita, as categorias e a linha de cada uma. Cada relatório
+tem a sua configuração (`dre_configuracoes`, `prisma/sql/2027-07-06_dre_configuracoes.sql`, só aditivo). Enquanto a
+empresa não salva a tela nova, vale o que já estava gravado antes.
+
 ## Agendador de relatórios
 
 Como o do Conta Azul (prints da sessão, só de referência): o botão "Agendador de relatórios" no topo da página abre
 `/financeiro/agendador`. Vazio, a tela convida ("Programe o envio automático de relatórios") com "Novo
 agendamento". Cada agendamento tem os relatórios, a frequência e quem recebe.
 
-- **Relatórios que dá para agendar:** DRE, DRE por centro de custo, Visão de caixa, Análise de pagamentos e
-  recebimentos, Relação de contas a receber/pagar e Margem por OS, obra e contrato (lib/relatorios/agendador,
-  `RELATORIOS_AGENDAVEIS`). São os que já têm Exportar em PDF e planilha; cada um sai com o mesmo montador do
-  Exportar da tela dele.
-- **Frequência:** todo dia (leva o dia anterior), toda semana no dia escolhido (a semana anterior, de segunda a
-  domingo) ou todo mês no dia escolhido, de 1 a 28 (o mês anterior). A DRE e a Visão de caixa vão de janeiro até o
-  mês do fim do período, com o acumulado. A Relação de contas vai o mês do fim do período, pelo vencimento.
+- **Lista:** tabela com Nome, Relatórios, Recorrência, Próximo envio em, Último envio e Criado em, com ordem pelo
+  título, pesquisa e Excluir em lote. O menu da linha tem Editar, Clonar, Pausar, Enviar agora, Histórico e Excluir.
+- **Formulário:** tela cheia em `/financeiro/agendador/novo` (`?copiar=<id>` no Clonar) e `/financeiro/agendador/<id>`,
+  com três blocos: Relatórios, Recorrência e Envio recorrente. Uma faixa mostra a recorrência por extenso e a data do
+  próximo envio antes de ativar.
+- **Relatórios que dá para agendar:** todos os que têm Exportar em PDF e planilha (`RELATORIOS_AGENDAVEIS`, em
+  lib/relatorios/agendador) e os personalizados que a pessoa abre. Cada um sai com o mesmo montador do Exportar da tela
+  dele (lib/relatorios/geradores).
+- **Período:** cada relatório tem tipo e período próprios, 17 opções (lib/relatorios/agendador-periodos), contados a
+  partir do dia do envio. O relatório que só trabalha por mês ou por ano usa o mês ou o ano do fim do período, e a tela
+  diz isso na linha. O de posição (Inadimplentes, por exemplo) sai sempre com o dia do envio.
+- **Recorrência** (lib/relatorios/agendador-recorrencia): a cada N dias, semanas, meses ou anos; na semana, vários dias;
+  no mês e no ano, dia 1 a 31 (no mês mais curto, o último) ou da primeira à última semana. O intervalo conta do
+  primeiro envio.
+- **Mensagem:** texto opcional no corpo do e-mail, antes da lista dos arquivos.
+- **Agendamento de antes:** sem período gravado, segue levando o dia, a semana ou o mês anterior, pela frequência.
 - **Formato:** PDF ou planilha (Excel). **Destinatários:** até 10 e-mails; cada um recebe o próprio e-mail, sem ver os
   outros. Anexos até 10 MB por e-mail; acima disso o envio não sai e o histórico diz quanto deu.
 - **Quando sai:** a rotina diária `/api/cron/relatorios-agendados` às 6h51 de Brasília (vercel.json `51 9 * * *`, com
@@ -196,7 +212,8 @@ agendamento". Cada agendamento tem os relatórios, a frequência e quem recebe.
 - **E-mail:** o modelo "Relatórios agendados" (`RELATORIO_AGENDADO`), editável em Configurações › E-mail como os outros.
   Sem o e-mail da empresa configurado, a tela avisa, "Enviar agora" recusa e o automático fica no histórico como não
   enviado.
-- **Banco:** `prisma/sql/2027-06-30_agendador_relatorios.sql`, só aditivo (duas tabelas novas).
+- **Banco:** `prisma/sql/2027-06-30_agendador_relatorios.sql` (duas tabelas novas) e
+  `prisma/sql/2027-07-07_agendador_periodo_recorrencia.sql` (colunas novas em `agendamentos_relatorio`), só aditivos.
 
 ### Igual e diferente do Conta Azul
 
@@ -204,9 +221,9 @@ agendamento". Cada agendamento tem os relatórios, a frequência e quem recebe.
 |---|---|---|
 | Onde fica | Botão "Agendador de relatórios" no topo dos Relatórios | Igual |
 | Tela vazia | Ilustração, "Programe o envio automático de relatórios" e "Novo agendamento" | Igual, com o ícone da casa no lugar da ilustração |
-| O que se escolhe | Relatório, frequência e destinatários | Igual, mais um nome e o formato (PDF ou planilha) |
-| Vários relatórios num agendamento | Um relatório por agendamento | Vários num mesmo e-mail (um anexo por relatório) |
-| Período | Definido no relatório | O que acabou de fechar: o dia, a semana ou o mês anterior |
+| O que se escolhe | Relatórios, recorrência, nome, destinatários e mensagem | Igual, mais o formato (PDF ou planilha) |
+| Vários relatórios num agendamento | Sim, cada um com tipo de período e período | Igual |
+| Período | 17 opções por relatório | Igual |
 | Enviar agora | Não vimos nos prints | Tem, com pergunta antes |
 | Pausar sem excluir | Não vimos nos prints | Tem |
 | Histórico de envios | Não vimos nos prints | Tem, com o motivo do que ficou de fora |

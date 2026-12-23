@@ -1,52 +1,88 @@
 /**
- * Agendador de relatórios (Relatórios › Agendador de relatórios), a regra pura. Como o do Conta Azul: escolher os
- * relatórios, a frequência e quem recebe por e-mail. Os relatórios são gerados na hora do envio, com o período que
- * acabou de fechar, e saem com a permissão de quem salvou o agendamento (o responsável).
+ * Agendador de relatórios (Relatórios › Agendador de relatórios), a regra pura: os relatórios, cada um com o seu
+ * período (lib/relatorios/agendador-periodos), a recorrência (lib/relatorios/agendador-recorrencia) e quem recebe por
+ * e-mail. Os relatórios são gerados na hora do envio e saem com a permissão de quem salvou o agendamento (o responsável).
  *
- *  - Todo dia: o dia anterior.
- *  - Toda semana, no dia escolhido: a semana anterior, de segunda a domingo.
- *  - Todo mês, no dia escolhido (1 a 28, para existir em todo mês): o mês anterior.
- * A DRE e a Visão de caixa são anuais: vão de janeiro até o mês do fim do período, com o acumulado. A Relação de contas
- * é mensal: vai o mês do fim do período.
+ * O agendamento de antes, sem período por relatório, leva o que acabou de fechar: o dia, a semana (de segunda a
+ * domingo) ou o mês anterior. A DRE e a Visão de caixa vão de janeiro até o mês do fim do período, com o acumulado.
  *
  * O envio automático sai de manhã (cron diário, vercel.json) e uma chave por agendamento e dia não deixa repetir.
  */
 import { z } from "zod";
-import { diaMais, inicioSemana, mesVizinho, rotuloMes } from "@/lib/periodo";
+import { diaMais, rotuloMes } from "@/lib/periodo";
 import type { Dre } from "@/lib/financeiro/dre";
 import type { LinhaTabela, RelatorioTabela } from "@/lib/relatorios/tabela";
+import {
+  diasDoPeriodo, ehPeriodo, periodoPadrao, type AlcanceRelatorio, type PeriodoEnvio, type PeriodoEscolhido,
+} from "@/lib/relatorios/agendador-periodos";
+import { lerRecorrencia, regraDaRecorrencia, type Frequencia, type Quando } from "@/lib/relatorios/agendador-recorrencia";
+
+export type { PeriodoEnvio } from "@/lib/relatorios/agendador-periodos";
+export { DIAS_DA_SEMANA, FREQUENCIAS, proximoEnvio, saiNoDia, textoFrequencia, type Frequencia } from "@/lib/relatorios/agendador-recorrencia";
 
 /** O relatório que o agendador sabe gerar (o id é o do catálogo da página Relatórios: a mesma permissão da tela) */
 export interface RelatorioAgendavel {
   id: string;
   nome: string;
   grupo: string;
+  /** Como o relatório usa o período escolhido */
+  alcance: AlcanceRelatorio;
 }
 
+const DRE = "DRE", FLUXO = "Fluxo de caixa", ANALISE = "Análise financeira", VENDAS = "Vendas", COMPRAS = "Compras", ESTOQUE = "Estoque";
+export const GRUPO_PERSONALIZADOS = "Personalizados";
 export const RELATORIOS_AGENDAVEIS: readonly RelatorioAgendavel[] = [
-  { id: "dre", nome: "DRE Gerencial", grupo: "DRE" },
-  { id: "dre-centro-custo", nome: "DRE por centro de custo", grupo: "DRE" },
-  { id: "visao-de-caixa", nome: "Visão de caixa", grupo: "Visão de caixa" },
-  { id: "baixas", nome: "Análise de pagamentos e recebimentos", grupo: "Análise financeira" },
-  { id: "relacao-contas", nome: "Relação de contas a receber/pagar", grupo: "Análise financeira" },
-  { id: "margem", nome: "Margem por OS, obra e contrato", grupo: "Análise financeira" },
+  { id: "dre", nome: "DRE Gerencial", grupo: DRE, alcance: "acumulado" },
+  { id: "dre-centro-custo", nome: "DRE por centro de custo", grupo: DRE, alcance: "periodo" },
+  { id: "fluxo-diario", nome: "Fluxo de caixa diário", grupo: FLUXO, alcance: "mes" },
+  { id: "fluxo-mensal", nome: "Fluxo de caixa mensal", grupo: FLUXO, alcance: "ano" },
+  { id: "visao-de-caixa", nome: "Visão de caixa", grupo: "Visão de caixa", alcance: "acumulado" },
+  { id: "inadimplentes", nome: "Análise de inadimplentes", grupo: ANALISE, alcance: "dia" },
+  { id: "baixas", nome: "Análise de pagamentos e recebimentos", grupo: ANALISE, alcance: "periodo" },
+  { id: "analise-categorias", nome: "Análise por categorias", grupo: ANALISE, alcance: "periodo" },
+  { id: "categorias-mensal", nome: "Gráfico de receitas e despesas por categoria", grupo: ANALISE, alcance: "periodo" },
+  { id: "analise-centros", nome: "Análise por centros de custo", grupo: ANALISE, alcance: "periodo" },
+  { id: "lancamentos-centros", nome: "Lançamentos por categoria e centro de custo", grupo: ANALISE, alcance: "periodo" },
+  { id: "relacao-contas", nome: "Relação de contas a receber/pagar", grupo: ANALISE, alcance: "periodo" },
+  { id: "posicao-contas", nome: "Posição de contas por cliente/fornecedor", grupo: ANALISE, alcance: "periodo" },
+  { id: "retencoes", nome: "Retenções na fonte", grupo: ANALISE, alcance: "mesOuAno" },
+  { id: "impostos-notas", nome: "Impostos por nota fiscal", grupo: ANALISE, alcance: "periodo" },
+  { id: "margem", nome: "Margem por OS, obra e contrato", grupo: ANALISE, alcance: "periodo" },
+  { id: "vendas-clientes", nome: "Vendas por cliente", grupo: VENDAS, alcance: "periodo" },
+  { id: "vendas-vendedores", nome: "Vendas por vendedor", grupo: VENDAS, alcance: "periodo" },
+  { id: "vendas-relacao", nome: "Relação de vendas", grupo: VENDAS, alcance: "periodo" },
+  { id: "servicos-prestados", nome: "Serviços prestados", grupo: VENDAS, alcance: "periodo" },
+  { id: "produtos-vendidos", nome: "Produtos vendidos", grupo: VENDAS, alcance: "periodo" },
+  { id: "situacao-contratos", nome: "Situação dos contratos", grupo: VENDAS, alcance: "periodo" },
+  { id: "situacao-orcamentos", nome: "Situação dos orçamentos", grupo: VENDAS, alcance: "periodo" },
+  { id: "compras-categorias", nome: "Compras por categoria e por mês", grupo: COMPRAS, alcance: "periodo" },
+  { id: "compras-produtos", nome: "Compras por produto", grupo: COMPRAS, alcance: "periodo" },
+  { id: "compras-notas", nome: "Relação das compras", grupo: COMPRAS, alcance: "periodo" },
+  { id: "compras-itens", nome: "Relação dos produtos comprados", grupo: COMPRAS, alcance: "periodo" },
+  { id: "giro-abc", nome: "Giro de estoque e curva ABC", grupo: ESTOQUE, alcance: "periodo" },
+  { id: "movimentacoes-estoque", nome: "Movimentações de estoque", grupo: ESTOQUE, alcance: "periodo" },
 ];
 const IDS = new Set(RELATORIOS_AGENDAVEIS.map((r) => r.id));
-export const nomeDoRelatorio = (id: string) => RELATORIOS_AGENDAVEIS.find((r) => r.id === id)?.nome ?? id;
+export const alcanceDoRelatorio = (id: string): AlcanceRelatorio => RELATORIOS_AGENDAVEIS.find((r) => r.id === id)?.alcance ?? "periodo";
+export const nomeDoRelatorio = (id: string) => RELATORIOS_AGENDAVEIS.find((r) => r.id === id)?.nome ?? (idDoPersonalizado(id) ? "Relatório personalizado" : id);
 
-export const FREQUENCIAS = ["DIARIA", "SEMANAL", "MENSAL"] as const;
-export type Frequencia = (typeof FREQUENCIAS)[number];
-export const ROTULO_FREQUENCIA: Record<Frequencia, string> = { DIARIA: "Todo dia", SEMANAL: "Toda semana", MENSAL: "Todo mês" };
+/** O relatório personalizado (Relatórios › Personalizados) entra com o id dele: "personalizado:<id>" */
+const PREFIXO = "personalizado:";
+export const chavePersonalizado = (id: string) => `${PREFIXO}${id}`;
+export const idDoPersonalizado = (id: string): string | null => (id.startsWith(PREFIXO) && /^[\w-]{1,60}$/.test(id.slice(PREFIXO.length)) ? id.slice(PREFIXO.length) : null);
+
+/** Um relatório do agendamento com o período dele */
+export interface ItemAgendado { relatorio: string; periodo: PeriodoEscolhido }
 
 export const FORMATOS_AGENDAMENTO = ["PDF", "XLSX"] as const;
 export type FormatoAgendamento = (typeof FORMATOS_AGENDAMENTO)[number];
 export const ROTULO_FORMATO_AGENDAMENTO: Record<FormatoAgendamento, string> = { PDF: "PDF", XLSX: "Planilha (Excel)" };
 
-export const DIAS_DA_SEMANA = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"] as const;
-
 /** Até 10 destinatários e 20 agendamentos por empresa; anexos até 10 MB por e-mail */
 export const MAX_DESTINATARIOS = 10;
 export const MAX_AGENDAMENTOS = 20;
+export const MAX_ITENS = 20;
+export const MAX_MENSAGEM = 1000;
 export const LIMITE_ANEXOS_BYTES = 10 * 1024 * 1024;
 /** O histórico de cada agendamento na tela */
 export const HISTORICO_POR_AGENDAMENTO = 10;
@@ -62,12 +98,32 @@ export const MSG_LIMITE = `No máximo ${MAX_AGENDAMENTOS} agendamentos por empre
 
 export interface DadosAgendamento {
   nome: string;
-  relatorios: string[];
+  itens: ItemAgendado[];
   formato: FormatoAgendamento;
   frequencia: Frequencia;
+  intervalo: number;
   diaSemana: number | null;
+  diasSemana: number[];
   diaMes: number | null;
+  modoMes: string | null;
+  semanaMes: number | null;
+  mesAno: number | null;
+  /** "AAAA-MM-DD": nada sai antes dele */
+  inicio: string | null;
+  mensagem: string | null;
   destinatarios: string[];
+}
+
+/** Os relatórios do agendamento, sem repetir (a permissão é por relatório, não por período) */
+export const relatoriosDosItens = (itens: readonly ItemAgendado[]) => [...new Set(itens.map((i) => i.relatorio))];
+
+/** Os itens gravados; o agendamento de antes só tem os relatórios e leva o período da frequência */
+export function itensDoAgendamento(a: { itens?: unknown; relatorios: string[]; frequencia: string }): ItemAgendado[] {
+  const lidos = Array.isArray(a.itens)
+    ? a.itens.filter((i): i is ItemAgendado => !!i && typeof i === "object" && typeof (i as ItemAgendado).relatorio === "string" && ehPeriodo((i as ItemAgendado).periodo))
+      .map((i) => ({ relatorio: i.relatorio, periodo: i.periodo }))
+    : [];
+  return lidos.length ? lidos : a.relatorios.map((relatorio) => ({ relatorio, periodo: periodoPadrao(a.frequencia) }));
 }
 
 const email = z.string().trim().toLowerCase().email();
@@ -76,7 +132,7 @@ const email = z.string().trim().toLowerCase().email();
  * Confere e normaliza o que veio da tela. Devolve os dados ou os erros por campo (o texto que a tela mostra).
  * `podeVer(id)`: a pessoa vê o relatório (a mesma permissão da tela dele).
  */
-export function lerAgendamento(corpo: unknown, podeVer: (id: string) => boolean):
+export function lerAgendamento(corpo: unknown, podeVer: (id: string) => boolean, hoje: string | null = null):
   { ok: true; dados: DadosAgendamento } | { ok: false; campos: Record<string, string> } {
   const c = (corpo && typeof corpo === "object" ? corpo : {}) as Record<string, unknown>;
   const campos: Record<string, string> = {};
@@ -84,19 +140,26 @@ export function lerAgendamento(corpo: unknown, podeVer: (id: string) => boolean)
   if (!nome) campos.nome = "Dê um nome ao agendamento.";
   else if (nome.length > 80) campos.nome = "Até 80 caracteres.";
 
-  const relatorios = [...new Set(Array.isArray(c.relatorios) ? c.relatorios.filter((r): r is string => typeof r === "string" && IDS.has(r)) : [])];
-  if (!relatorios.length) campos.relatorios = "Escolha ao menos um relatório.";
-  else if (relatorios.some((r) => !podeVer(r))) campos.relatorios = "Há relatório fora das permissões do usuário.";
-  // na ordem do catálogo
-  relatorios.sort((a, b) => RELATORIOS_AGENDAVEIS.findIndex((r) => r.id === a) - RELATORIOS_AGENDAVEIS.findIndex((r) => r.id === b));
+  const quando = lerRecorrencia(c, campos, hoje);
+  // Quem manda só a lista de relatórios leva o período da frequência
+  const pedidos: unknown[] = Array.isArray(c.itens) ? c.itens : Array.isArray(c.relatorios) ? c.relatorios.map((relatorio) => ({ relatorio, periodo: periodoPadrao(quando.frequencia) })) : [];
+  const itens: ItemAgendado[] = [];
+  for (const p of pedidos) {
+    const { relatorio, periodo } = (p && typeof p === "object" ? p : {}) as Record<string, unknown>;
+    if (typeof relatorio !== "string" || !(IDS.has(relatorio) || idDoPersonalizado(relatorio))) continue;
+    if (!ehPeriodo(periodo)) { campos.relatorios = "Escolha o período de cada relatório."; continue; }
+    if (!itens.some((i) => i.relatorio === relatorio && i.periodo === periodo)) itens.push({ relatorio, periodo });
+  }
+  if (!itens.length) campos.relatorios ??= "Escolha ao menos um relatório.";
+  else if (itens.length > MAX_ITENS) campos.relatorios = `No máximo ${MAX_ITENS} relatórios.`;
+  else if (itens.some((i) => !podeVer(i.relatorio))) campos.relatorios = "Há relatório fora das permissões do usuário.";
+  // na ordem do catálogo, os personalizados no fim; o mesmo relatório, na ordem em que foi posto
+  const ordem = (id: string) => { const i = RELATORIOS_AGENDAVEIS.findIndex((r) => r.id === id); return i < 0 ? RELATORIOS_AGENDAVEIS.length : i; };
+  itens.sort((a, b) => ordem(a.relatorio) - ordem(b.relatorio));
 
   const formato = (FORMATOS_AGENDAMENTO as readonly unknown[]).includes(c.formato) ? (c.formato as FormatoAgendamento) : "PDF";
-  const frequencia = (FREQUENCIAS as readonly unknown[]).includes(c.frequencia) ? (c.frequencia as Frequencia) : null;
-  if (!frequencia) campos.frequencia = "Escolha a frequência.";
-  const diaSemana = frequencia === "SEMANAL" ? Number(c.diaSemana) : null;
-  if (frequencia === "SEMANAL" && !(Number.isInteger(diaSemana) && diaSemana! >= 0 && diaSemana! <= 6)) campos.diaSemana = "Escolha o dia da semana.";
-  const diaMes = frequencia === "MENSAL" ? Number(c.diaMes) : null;
-  if (frequencia === "MENSAL" && !(Number.isInteger(diaMes) && diaMes! >= 1 && diaMes! <= 28)) campos.diaMes = "Escolha um dia de 1 a 28.";
+  const mensagem = typeof c.mensagem === "string" ? c.mensagem.replace(/\r\n?/g, "\n").trim() : "";
+  if (mensagem.length > MAX_MENSAGEM) campos.mensagem = `Até ${MAX_MENSAGEM} caracteres.`;
 
   const brutos = Array.isArray(c.destinatarios) ? c.destinatarios.filter((d): d is string => typeof d === "string" && d.trim() !== "") : [];
   const destinatarios: string[] = [];
@@ -109,35 +172,7 @@ export function lerAgendamento(corpo: unknown, podeVer: (id: string) => boolean)
   if (!campos.destinatarios && destinatarios.length > MAX_DESTINATARIOS) campos.destinatarios = `No máximo ${MAX_DESTINATARIOS} e-mails.`;
 
   if (Object.keys(campos).length) return { ok: false, campos };
-  return { ok: true, dados: { nome, relatorios, formato, frequencia: frequencia!, diaSemana, diaMes, destinatarios } };
-}
-
-type Quando = { frequencia: string; diaSemana: number | null; diaMes: number | null };
-
-/** "Todo dia", "Toda segunda-feira", "Todo mês, no dia 5" */
-export function textoFrequencia(a: Quando): string {
-  if (a.frequencia === "SEMANAL" && a.diaSemana != null) {
-    const d = DIAS_DA_SEMANA[a.diaSemana];
-    return `${a.diaSemana === 0 || a.diaSemana === 6 ? "Todo" : "Toda"} ${d}`;
-  }
-  if (a.frequencia === "MENSAL" && a.diaMes != null) return `Todo mês, no dia ${a.diaMes}`;
-  return "Todo dia";
-}
-
-/** O que vai em cada envio: "o dia anterior", "a semana anterior"… */
-export function textoDoPeriodo(frequencia: string): string {
-  return frequencia === "SEMANAL" ? "a semana anterior (segunda a domingo)" : frequencia === "MENSAL" ? "o mês anterior" : "o dia anterior";
-}
-
-const dow = (dia: string) => new Date(`${dia}T12:00:00Z`).getUTCDay();
-const dom = (dia: string) => Number(dia.slice(8, 10));
-const br = (dia: string) => dia.split("-").reverse().join("/");
-
-/** O automático sai hoje ("AAAA-MM-DD" de Brasília)? */
-export function saiNoDia(a: Quando, dia: string): boolean {
-  if (a.frequencia === "SEMANAL") return a.diaSemana === dow(dia);
-  if (a.frequencia === "MENSAL") return a.diaMes === dom(dia);
-  return a.frequencia === "DIARIA";
+  return { ok: true, dados: { nome, itens, formato, ...quando, mensagem: mensagem || null, destinatarios } };
 }
 
 /** FX-26: até quantos dias depois o envio que a rotina não fez ainda sai */
@@ -147,46 +182,25 @@ export const DIAS_ATRASO_ENVIO = 3;
  * para o mais novo. `salvoEm`: o dia em que o agendamento foi salvo; antes dele, inclusive, nada é recuperado.
  */
 export function diasDeEnvio(a: Quando, hoje: string, salvoEm: string): string[] {
-  const dias: string[] = [];
+  const dias: string[] = [], sai = regraDaRecorrencia(a);
   for (let i = DIAS_ATRASO_ENVIO; i >= 0; i--) {
     const dia = diaMais(hoje, -i);
-    if (saiNoDia(a, dia) && (i === 0 || dia > salvoEm)) dias.push(dia);
+    if (sai(dia) && (i === 0 || dia > salvoEm)) dias.push(dia);
   }
   return dias;
 }
 
-/** O próximo dia de envio a partir de `hoje` (hoje mesmo, se ainda não saiu) */
-export function proximoEnvio(a: Quando, hoje: string, jaSaiuHoje: boolean): string {
-  let dia = jaSaiuHoje ? diaMais(hoje, 1) : hoje;
-  for (let i = 0; i < 62; i++, dia = diaMais(dia, 1)) if (saiNoDia(a, dia)) return dia;
-  return dia;
+/** A hora em que a rotina diária roda, em UTC (vercel.json): depois dela, o envio de hoje já passou */
+export const HORA_DA_ROTINA_UTC = { hora: 9, minuto: 51 } as const;
+/** O primeiro dia em que um agendamento salvo agora pode sair: hoje, se a rotina ainda não rodou; senão, amanhã */
+export function proximaRotina(agora: Date, hoje: string): string {
+  const passou = agora.getUTCHours() * 60 + agora.getUTCMinutes() >= HORA_DA_ROTINA_UTC.hora * 60 + HORA_DA_ROTINA_UTC.minuto;
+  // De 21h a meia-noite de Brasília, o dia em UTC já é o seguinte: a rotina de hoje passou de manhã
+  return passou || agora.toISOString().slice(0, 10) > hoje ? diaMais(hoje, 1) : hoje;
 }
 
-export interface PeriodoEnvio {
-  de: string;
-  ate: string;
-  /** Só no mensal: "AAAA-MM" */
-  mes: string | null;
-  /** "21/12/2026", "15/12/2026 a 21/12/2026", "Novembro de 2026" */
-  rotulo: string;
-  /** Para o nome dos arquivos: "2026-12-21", "2026-12-15-a-2026-12-21", "2026-11" */
-  chave: string;
-}
-
-/** O período que um envio feito em `hoje` leva: o que acabou de fechar */
-export function periodoDoEnvio(frequencia: string, hoje: string): PeriodoEnvio {
-  if (frequencia === "MENSAL") {
-    const mes = mesVizinho(hoje.slice(0, 7), -1);
-    const ultimo = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).getUTCDate();
-    return { de: `${mes}-01`, ate: `${mes}-${String(ultimo).padStart(2, "0")}`, mes, rotulo: rotuloMes(mes), chave: mes };
-  }
-  if (frequencia === "SEMANAL") {
-    const de = diaMais(inicioSemana(hoje), -7), ate = diaMais(de, 6);
-    return { de, ate, mes: null, rotulo: `${br(de)} a ${br(ate)}`, chave: `${de}-a-${ate}` };
-  }
-  const ontem = diaMais(hoje, -1);
-  return { de: ontem, ate: ontem, mes: null, rotulo: br(ontem), chave: ontem };
-}
+/** O período de antes, pela frequência: o que acabou de fechar no dia do envio */
+export const periodoDoEnvio = (frequencia: string, hoje: string): PeriodoEnvio => diasDoPeriodo(periodoPadrao(frequencia), hoje);
 
 /** A chave do automático: um por agendamento e dia */
 export const chaveAutomatica = (agendamentoId: string, dia: string) => `${agendamentoId}:${dia}`;
@@ -199,6 +213,10 @@ export function tamanhoLegivel(bytes: number): string {
 }
 
 const escapar = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** A mensagem de quem agendou, no corpo do e-mail: texto puro, uma linha em branco separa os parágrafos */
+export const mensagemDoEmail = (texto: string | null | undefined): string =>
+  (texto ?? "").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${escapar(p).replace(/\n/g, "<br>")}</p>`).join("");
 
 /** A lista do e-mail (HTML montado aqui; o nome do arquivo escapado) */
 export function listaDoEmail(arquivos: string[], pendencias: string[]): string {
@@ -228,6 +246,9 @@ export interface AgendamentoTela extends DadosAgendamento {
   id: string;
   ativo: boolean;
   responsavel: string;
+  /** O nome de cada relatório do agendamento, com o dos personalizados */
+  nomes: Record<string, string>;
+  criadoEm: string;
   /** "AAAA-MM-DD" do próximo automático (null quando pausado) */
   proximo: string | null;
   /** Quem está vendo pode editar (vê todos os relatórios dele) */

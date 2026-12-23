@@ -192,12 +192,11 @@ describe.skipIf(!URL_PG)("os números do resultado e do caixa em toda saída (Po
   /** O arquivo que o agendador anexa ao e-mail (o mensal, enviado no dia 1º do mês seguinte a `mes`) */
   const anexo = async (e: Empresa, id: string, mes: string, formato: "XLSX" | "PDF") => {
     const { gerarRelatorio } = await import("@/lib/relatorios/agendador-server");
-    const { periodoDoEnvio } = await import("@/lib/relatorios/agendador");
+    const { diasDoPeriodo } = await import("@/lib/relatorios/agendador-periodos");
     const seguinte = mes === "2026-12" ? "2027-01-01" : `2026-${String(Number(mes.slice(5)) + 1).padStart(2, "0")}-01`;
-    const periodo = periodoDoEnvio("MENSAL", seguinte);
-    expect(periodo.mes).toBe(mes);
+    expect(diasDoPeriodo("mes-anterior", seguinte).mes).toBe(mes);
     const quem = { empresaId: e, usuarioId: `u-${e}`, id: `u-${e}`, role: "ADMIN", permissoes: permissoesTotais() };
-    return gerarRelatorio(id, { empresaId: e, periodo, formato, empresa: { nome: "Clima", logo: null }, agora: HOJE[e], quem } as any);
+    return gerarRelatorio({ relatorio: id, periodo: "mes-anterior" }, { empresaId: e, hoje: seguinte, formato, empresa: { nome: "Clima", logo: null }, agora: HOJE[e], quem } as any);
   };
   /** A linha da planilha pelo rótulo (sem o recuo do nível) */
   const linhaDe = (t: unknown[][], rotulo: string) => {
