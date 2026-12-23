@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { ErroPlanilha, lerPlanilha } from "@/lib/folha/planilha";
 import { MAX_BYTES_IMPORTACAO } from "@/lib/importacao/motor";
 import { criarInventarioPorPlanilha, previaInventario } from "@/lib/estoque/inventario-planilha-server";
+import { podeAprovarContagem } from "@/lib/estoque/contagem-server";
 import { ErroInventarioPlanilha } from "@/lib/estoque/inventario-planilha";
 import { dadosDaPlanilhaSchema, localDoParametro } from "@/lib/estoque/contagem";
 import { respostaDeErro, respostaDeValidacao, sessaoDaContagem } from "@/lib/estoque/contagem-api";
@@ -14,6 +15,7 @@ import { respostaDeErro, respostaDeValidacao, sessaoDaContagem } from "@/lib/est
 export async function POST(req: NextRequest) {
   const s = await sessaoDaContagem();
   if (s.erro) return s.resposta;
+  if (!podeAprovarContagem(s.ator)) return NextResponse.json({ erro: "Sem permissão para criar inventário." }, { status: 403 });
   const form = await req.formData().catch(() => null);
   const arquivo = form?.get("arquivo");
   if (!form || !(arquivo instanceof Blob)) return NextResponse.json({ erro: "Envie a planilha do inventário (.xlsx ou .csv)." }, { status: 400 });

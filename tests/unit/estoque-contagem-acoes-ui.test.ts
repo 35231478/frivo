@@ -24,6 +24,7 @@ let resposta: { status: number; corpo: unknown } | null;
 
 beforeEach(() => {
   localStorage.clear();
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })); // celular
   avisos.toasts = []; avisos.confirmar.mockClear(); avisos.confirmar.mockImplementation(async () => true);
   navegacao.push.mockClear(); navegacao.refresh.mockClear();
   pedidos = []; resposta = null;
@@ -58,14 +59,14 @@ describe("Cancelar contagem", () => {
     const { CancelarContagem } = await import("@/components/estoque/contagem/acoes-contagem");
     await montar(createElement(CancelarContagem, { id: "c1", numero: "CNT-7", depois: "/estoque/contagens" }));
     await clicar($('[data-cancelar="c1"]'));
-    expect(texto(document.body)).toContain("Cancelar a contagem CNT-7");
+    expect(texto(document.body)).toContain("Cancelar o inventário CNT-7");
     await clicar($("[data-confirmar-cancelamento]"));
     expect(texto($('[role="alert"]'))).toBe("Informe o motivo.");
     expect(pedidos.filter((p) => p.metodo === "POST")).toEqual([]);
     await digitar($("[data-motivo-cancelamento]"), "Abri no local errado");
     await clicar($("[data-confirmar-cancelamento]"));
     expect(pedidos.find((p) => p.metodo === "POST")).toMatchObject({ url: "/api/estoque/contagens/c1/cancelar", corpo: { motivo: "Abri no local errado" } });
-    expect(avisos.toasts).toContain("Contagem cancelada.");
+    expect(avisos.toasts).toContain("Inventário cancelado.");
     expect(navegacao.push).toHaveBeenCalledWith("/estoque/contagens");
   });
 
@@ -81,25 +82,29 @@ describe("Cancelar contagem", () => {
   });
 });
 
-describe("Excluir contagem", () => {
+describe("Excluir inventário", () => {
+  /** A exclusão mora no menu Ações da lista: aqui, um botão ligado a ela */
+  async function botaoExcluir() {
+    const { useExcluirInventario } = await import("@/components/estoque/contagem/acoes-contagem");
+    return function Botao() { const { excluir } = useExcluirInventario({ id: "c1", numero: "CNT-7" }); return createElement("button", { type: "button", onClick: excluir, "data-excluir": "c1" }, "Excluir"); };
+  }
+
   it("confirma, exclui pelo DELETE e recarrega a lista; o 409 vira aviso", async () => {
-    const { ExcluirContagem } = await import("@/components/estoque/contagem/acoes-contagem");
-    await montar(createElement(ExcluirContagem, { id: "c1", numero: "CNT-7" }));
+    await montar(createElement(await botaoExcluir()));
     await clicar($('[data-excluir="c1"]'));
-    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: "Excluir a contagem CNT-7?", perigo: true }));
+    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: "Excluir o inventário CNT-7?", perigo: true }));
     expect(pedidos.find((p) => p.metodo === "DELETE")?.url).toBe("/api/estoque/contagens/c1");
     expect(navegacao.refresh).toHaveBeenCalled();
     resposta = { status: 409, corpo: { erro: "Este inventário já tem produtos contados: usar \"Cancelar inventário\", com o motivo." } };
     navegacao.refresh.mockClear();
     await clicar($('[data-excluir="c1"]'));
-    expect(avisos.toasts.at(-1)).toMatch(/Cancelar contagem/);
+    expect(avisos.toasts.at(-1)).toMatch(/Cancelar inventário/);
     expect(navegacao.refresh).not.toHaveBeenCalled();
   });
 
   it("quem desiste na confirmação não exclui", async () => {
     avisos.confirmar.mockImplementation(async () => false);
-    const { ExcluirContagem } = await import("@/components/estoque/contagem/acoes-contagem");
-    await montar(createElement(ExcluirContagem, { id: "c1", numero: "CNT-7" }));
+    await montar(createElement(await botaoExcluir()));
     await clicar($('[data-excluir="c1"]'));
     expect(pedidos.some((p) => p.metodo === "DELETE")).toBe(false);
   });
@@ -118,7 +123,7 @@ describe("Trocar quem conta (ES-09)", () => {
     const { TrocarQuemConta } = await import("@/components/estoque/contagem/acoes-contagem");
     await montar(createElement(TrocarQuemConta, { id: "c1", numero: "CNT-7", responsavelId: "u1", pessoas: PESSOAS }));
     await clicar($('[data-trocar-quem-conta="c1"]'));
-    expect(texto(document.body)).toContain("Trocar quem conta a CNT-7");
+    expect(texto(document.body)).toContain("Trocar quem conta o CNT-7");
     const sel = $<HTMLSelectElement>("[data-form-trocar-quem-conta] select");
     expect(sel!.value).toBe("u1");
     await clicar($("[data-confirmar-troca]"));
@@ -146,8 +151,8 @@ describe("Trocar quem conta (ES-09)", () => {
 
   it("aparece na lista e na conferência só com a contagem aberta", async () => {
     const { readFileSync } = await import("node:fs");
-    expect(readFileSync("app/(dashboard)/estoque/contagens/page.tsx", "utf8")).toMatch(/c\.situacao === "ABERTA" && <TrocarQuemConta/);
-    expect(readFileSync("components/estoque/contagem/conferencia.tsx", "utf8")).toMatch(/dados\.situacao === "ABERTA" && <TrocarQuemConta/);
+    expect(readFileSync("components/estoque/contagem/lista-inventarios.tsx", "utf8")).toMatch(/gestor && aberto && <ItemMenu id="trocar"/);
+    expect(readFileSync("components/estoque/contagem/conferencia.tsx", "utf8")).toMatch(/aberta && <TrocarQuemConta/);
   });
 });
 

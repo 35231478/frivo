@@ -66,7 +66,7 @@ export function FormInventario({ planilha, locais, categorias, pessoas, usuarioI
   async function criar() {
     erros.limparTudo();
     if (planilha ? !previa?.contadas.length || previa.erros.length > 0 : !produtos.size) {
-      erros.definirGeral(planilha ? "Envie a planilha com as quantidades." : "Adicione ao menos um produto.");
+      erros.definirGeral(!planilha ? "Adicione ao menos um produto." : previa?.erros.length ? "Corrija as linhas com erro e envie a planilha de novo." : "Envie a planilha com as quantidades.");
       return;
     }
     setSalvando(true);

@@ -120,7 +120,7 @@ describe("regras", () => {
     // ES-03: só o lançamento MANUAL troca a origem da entrada; a da NF (e o padrão do razão) segue COMPRA
     expect([origemManual("ENTRADA"), origemManual("SAIDA"), origemManual("AJUSTE")]).toEqual(["ENTRADA_MANUAL", "AJUSTE", undefined]);
     expect(LABEL_ORIGEM.ENTRADA_MANUAL).toBe("Entrada manual");
-    expect(Object.values(LABEL_ORIGEM)).toEqual(["Compra", "Entrada manual", "Ordem de serviço", "Ajuste manual", "Contagem"]);
+    expect(Object.values(LABEL_ORIGEM)).toEqual(["Compra", "Entrada manual", "Ordem de serviço", "Ajuste manual", "Inventário"]);
     expect(calcularMovimento("DEVOLUCAO", 3, 2)).toEqual({ tipo: "DEVOLUCAO", origem: "OS", delta: 2 });
     expect(calcularMovimento("SAIDA", 3, 2)).toEqual({ tipo: "SAIDA", origem: "OS", delta: -2 });
     expect(calcularMovimento("AJUSTE", 3, 10)).toEqual({ tipo: "AJUSTE", origem: "AJUSTE", delta: 7 });

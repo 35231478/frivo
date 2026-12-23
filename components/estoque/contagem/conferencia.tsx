@@ -94,8 +94,9 @@ export function Conferencia({ dados, souQuemConta, pessoas = [] }: { dados: Dado
   const sel = [...marcados];
   const concluirAgora = emConferencia && !dados.comAprovacao;
   const marcadasSaoDiferencas = sel.every((id) => pendentes.some((p) => p.id === id));
+  const verbo = concluirAgora ? "Concluir e ajustar" : "Aprovar";
   const aprovarTudo = () => decidir({ aprovar: "todos" }, pendentes.length
-    ? `${concluirAgora ? "Concluir e ajustar" : "Aprovar"} ${q1(pendentes.length, "diferença", "diferenças")}? O saldo é ajustado.`
+    ? `${verbo} ${q1(pendentes.length, "diferença", "diferenças")}? O saldo é ajustado.`
     : "Concluir sem ajuste? Não há diferença a lançar.");
   const botoes = () => (
     <>

@@ -12,6 +12,7 @@ import path from "node:path";
 const URL = process.env.PG_TESTE_URL;
 const RAIZ = path.resolve(__dirname, "../..");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-03-26_estoque_contagem.sql");
+const INVENTARIO = path.join(RAIZ, "prisma/sql/2027-07-11_inventario_descricao_data.sql");
 const SCHEMA = `teste_sql_contagem_${process.pid}`;
 const PRISMA = `teste_sql_contagem_prisma_${process.pid}`;
 const TABELAS = ["contagens_estoque", "contagem_estoque_itens"];
@@ -41,6 +42,9 @@ describe.skipIf(!URL)("SQL de produção: contagem de estoque (PostgreSQL real)"
       .split("\n").filter((l) => l.startsWith('ALTER TABLE "contagens_estoque" ADD COLUMN IF NOT EXISTS'));
     expect(frenteF).toEqual(['ALTER TABLE "contagens_estoque" ADD COLUMN IF NOT EXISTS "origem" TEXT;']);
     sql(frenteF.join("\n"));
+    // Descrição, data e aprovação (2027-07-11), duas vezes: idempotente
+    sql(`CREATE TABLE "configuracoes" ("id" TEXT PRIMARY KEY); INSERT INTO "configuracoes" VALUES ('k1');`);
+    psql(["-f", INVENTARIO]); psql(["-f", INVENTARIO]);
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);
@@ -52,7 +56,7 @@ describe.skipIf(!URL)("SQL de produção: contagem de estoque (PostgreSQL real)"
       expect(indices(SCHEMA, t), t).toBe(indices(PRISMA, t));
       expect(chaves(SCHEMA, t), t).toBe(chaves(PRISMA, t));
     }
-    expect(colunas(SCHEMA, "contagens_estoque").split("\n")).toHaveLength(20);
+    expect(colunas(SCHEMA, "contagens_estoque").split("\n")).toHaveLength(22);
     expect(colunas(SCHEMA, "contagem_estoque_itens").split("\n")).toHaveLength(17);
   });
 
@@ -75,5 +79,13 @@ describe.skipIf(!URL)("SQL de produção: contagem de estoque (PostgreSQL real)"
     expect(fonte).toMatch(/BEGIN;[\s\S]*COMMIT;/);
     expect(fonte.replace(/ON DELETE (CASCADE|RESTRICT) ON UPDATE CASCADE/g, "")).not.toMatch(/\b(DROP|DELETE|UPDATE|TRUNCATE|ALTER COLUMN)\b/i);
     expect([...new Set([...fonte.matchAll(/ALTER TABLE "([a-z_]+)"/g)].map((m) => m[1]))].sort()).toEqual([...TABELAS].sort());
+  });
+
+  it("descrição, data e aprovação do inventário: só colunas novas; a aprovação nasce desligada nas empresas que já existem", () => {
+    expect(sql(`SELECT "aprovar_inventario" FROM "configuracoes" WHERE "id" = 'k1'`)).toBe("f");
+    const fonte = fs.readFileSync(INVENTARIO, "utf8").split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+    expect(fonte.match(/ADD COLUMN IF NOT EXISTS/g)).toHaveLength(3);
+    expect(fonte).toMatch(/BEGIN;[\s\S]*COMMIT;/);
+    expect(fonte).not.toMatch(/\b(DROP|DELETE|UPDATE|INSERT|TRUNCATE|ALTER COLUMN|RENAME)\b/i);
   });
 });

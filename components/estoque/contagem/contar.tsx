@@ -35,6 +35,8 @@ function useContagem(contagemId: string) {
   const [falhaCarga, setFalhaCarga] = useState("");
   const filaRef = useRef(fila);
   filaRef.current = fila;
+  const itensRef = useRef<ItemParaContar[]>([]);
+  itensRef.current = dados?.itens ?? [];
 
   // Abre: a fila do aparelho primeiro; os dados do servidor (ou a cópia guardada, sem sinal)
   useEffect(() => {
@@ -118,9 +120,12 @@ function useContagem(contagemId: string) {
   /** Pergunta e conclui. Sem a aprovação de outra pessoa, o saldo é ajustado na hora */
   async function concluir(aoConcluir: () => void) {
     if (!(await enviarTudo())) return;
-    const faltam = prog.faltam === 1 ? "1 produto não contado fica" : `${prog.faltam} produtos não contados ficam`;
+    // O que acabou de ser digitado e enviado já conta: o número vem do estado de agora, não do da hora do clique
+    await new Promise((r) => setTimeout(r, 0));
+    const { faltam: q } = progresso(itensRef.current, filaRef.current);
+    const faltam = q === 1 ? "1 produto não contado fica" : `${q} produtos não contados ficam`;
     const pergunta = dados?.comAprovacao ? "Concluir?" : "Concluir e ajustar o saldo?";
-    if (!(await confirmarCasa({ titulo: "Concluir o inventário?", mensagem: prog.faltam ? `${faltam} fora do ajuste. ${pergunta}` : pergunta, confirmarTexto: "Concluir" }))) return;
+    if (!(await confirmarCasa({ titulo: "Concluir o inventário?", mensagem: q ? `${faltam} fora do ajuste. ${pergunta}` : pergunta, confirmarTexto: "Concluir" }))) return;
     const r = await fetch(`/api/estoque/contagens/${contagemId}/concluir`, { method: "POST" }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     if (!r?.ok) { toast(j.erro ?? "Sem sinal. Tente de novo.", "erro"); return; }

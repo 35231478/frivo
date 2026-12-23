@@ -120,7 +120,7 @@ async function saldosCorrigidos(
   return saldos;
 }
 
-/* ───────── Quem pode contar (o seletor do "Nova contagem") ───────── */
+/* ───────── Quem pode contar (o seletor do Novo inventário) ───────── */
 export async function pessoasQueContam(empresaId: string) {
   const us = await prisma.usuario.findMany({
     where: { empresaId, ativo: true },
@@ -194,7 +194,7 @@ export async function produtosParaInventario(ator: AtorContagem, f: { q?: string
   const pagina = Math.min(Math.max(1, f.pagina ?? 1), Math.max(1, Math.ceil(total / POR_PAGINA_PRODUTOS)));
   const itens = await prisma.produto.findMany({
     where, orderBy: [{ nome: "asc" }, { id: "asc" }], select: { id: true, nome: true, codigo: true, sku: true, unidade: true, categoriaProduto: { select: { nome: true } } },
-    ...(f.todos ? { take: MAX_PRODUTOS_INVENTARIO } : { skip: (pagina - 1) * POR_PAGINA_PRODUTOS, take: POR_PAGINA_PRODUTOS }),
+    skip: f.todos ? 0 : (pagina - 1) * POR_PAGINA_PRODUTOS, take: f.todos ? MAX_PRODUTOS_INVENTARIO : POR_PAGINA_PRODUTOS,
   });
   return { total, pagina, porPagina: POR_PAGINA_PRODUTOS, itens: itens.map(({ categoriaProduto, ...p }) => ({ ...p, categoria: categoriaProduto?.nome ?? null })) };
 }
