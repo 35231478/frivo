@@ -34,6 +34,33 @@ Formato:
 
 **Além da lista pedida:** fornecedores e serviços entram no pacote porque a importação de produtos, contas e contratos depende deles na hora de restaurar (pergunta 2 abaixo).
 
+## Exportação completa (LGPD, 23/12/2026)
+
+O segundo cartão da tela. Leva o que o pacote acima deixa de fora: salário, folha, dados bancários, documentos dos colaboradores, anexos, notas e históricos. Sai em segundo plano, pela mesma fila (`lib/exportacao/segundo-plano.ts`), com `parte = "completa"`. **Sem SQL novo.**
+
+- **Confirmação:** a cada pedido, a senha de novo. Com a verificação em duas etapas ligada, o código (`lib/acesso/confirmar-identidade.ts`). Cinco erros em 15 minutos bloqueiam até o prazo passar.
+- **Link:** 24 horas, e só quem gerou baixa. Outro administrador gera a dele, com a senha dele.
+- **Limpeza:** o arquivo vencido sai do armazenamento ao abrir a tela ou na rotina diária (`/api/cron/arts`). O registro fica.
+- **Histórico:** o pedido e cada download ficam em `empresa_eventos`, tipo `TRILHA_EXPORTACAO`.
+- **Aviso:** os outros administradores ativos recebem no sino (3 dias) e por e-mail, se a empresa configurou o envio.
+
+O conteúdo sai do próprio schema (`lib/exportacao/completa.ts`): tabela nova entra sozinha.
+
+| Pasta | O que tem |
+|---|---|
+| `planilhas/` | as planilhas do pacote comum |
+| `dados/` | uma planilha por tabela da empresa, com todas as colunas, inclusive o que foi excluído e ficou guardado |
+| `colaboradores/<nome>/` | documentos, admissão e assinatura de cada colaborador |
+| `anexos/<tabela>/` | os outros arquivos; a coluna da planilha traz o caminho |
+| `notas/` | XML e PDF das NFS-e emitidas, buscados no emissor na hora |
+| `nao-incluidos.txt` | o arquivo que estava indisponível, quando há |
+
+**Nunca sai:** senha, token, chave de integração, certificado digital e código de link público, decididos pelo nome da coluna (`colunaSecreta`), e as tabelas técnicas de `TABELAS_FORA`, listadas no LEIA-ME com o motivo.
+
+**Limites:** 5 minutos de geração, 65 mil arquivos e 4 GB. A busca das notas no emissor para em 2 minutos; o que faltar vai para `nao-incluidos.txt`. A NF-e de produto sai com os dados da nota; o XML dela não é guardado no banco.
+
+Testes: `tests/unit/exportacao-completa.test.ts` (schema e segredos) e `tests/unit/exportacao-completa-pg.test.ts` (rotas e banco reais, com um registro em cada tabela de duas empresas).
+
 ## Restaurar em outra empresa
 
 Os 12 arquivos de cadastro sobem pela **Implantação** de outra empresa, nesta ordem: clientes, unidades, contatos, equipamentos, fornecedores, serviços, produtos, estoque, colaboradores, veículos, contratos, PMOC. A Implantação lê CSV com `;` e BOM.

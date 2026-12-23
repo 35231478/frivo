@@ -3,6 +3,7 @@ import { carregarImplantacao } from "@/lib/implantacao/servidor";
 import { PageHeader } from "@/components/ui/page-header";
 import { PainelImplantacao } from "@/components/implantacao/painel-implantacao";
 import { listarLotes } from "@/lib/importacao/lotes";
+import { pode, type Permissoes } from "@/lib/permissoes";
 
 /**
  * Configurações › Conta › Implantação — sempre disponível (para novas importações depois de pronto).
@@ -12,7 +13,9 @@ import { listarLotes } from "@/lib/importacao/lotes";
 export async function TelaImplantacao() {
   const session = await auth();
   const empresaId = session!.user!.empresaId;
-  const [{ etapas, progresso }, lotes] = await Promise.all([carregarImplantacao(empresaId), listarLotes(empresaId).catch((e) => {
+  // Virada: os totais em R$ para conferir com o sistema anterior, só para quem vê o financeiro
+  const conferencia = pode(session!.user!.permissoes as Permissoes, "financeiro", "visualizar", session!.user!.role);
+  const [{ etapas, progresso }, lotes] = await Promise.all([carregarImplantacao(empresaId, { conferencia }), listarLotes(empresaId).catch((e) => {
     // Sem as tabelas dos lotes (SQL ainda não aplicado) a Implantação continua abrindo, só sem a lista
     console.error("[implantacao] lotes", e);
     return [];

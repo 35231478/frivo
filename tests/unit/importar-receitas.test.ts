@@ -54,7 +54,7 @@ describe("receitas: a entidade no motor", () => {
   });
 
   it("colunas na ordem do modelo; obrigatórias: cliente, descrição, valor, vencimento e categoria", () => {
-    expect(COLS).toEqual(["cnpj_cpf", "descricao", "valor", "vencimento", "data_de_competencia", "categoria", "centro_de_custo", "conta_de_recebimento", "forma_de_pagamento", "codigo_de_referencia", "nsu", "observacao", "data_do_recebimento"]);
+    expect(COLS).toEqual(["cnpj_cpf", "descricao", "valor", "vencimento", "data_de_competencia", "categoria", "centro_de_custo", "conta_de_recebimento", "forma_de_pagamento", "codigo_de_referencia", "nsu", "observacao", "data_do_recebimento", "contrato"]);
     expect(R.colunas.filter((c) => c.obrig).map((c) => c.chave)).toEqual(["cnpj_cpf", "descricao", "valor", "vencimento", "categoria"]);
   });
 

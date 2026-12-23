@@ -3,7 +3,8 @@ import { User } from "lucide-react";
 import { COR_STATUS_CONTRATO, LABELS_INDICE_REAJUSTE, LABELS_STATUS_CONTRATO, cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { partesBR } from "@/lib/fuso";
-import { percentualDe, proximoAniversario, sugestaoReajuste, textoCompetencia, valorReajustado } from "@/lib/contratos/reajuste";
+import { percentualDe, proximoAniversario, sugestaoReajuste, textoCompetencia, textoIndice, valorNovoDe } from "@/lib/contratos/reajuste";
+import type { DescontoContrato, ItemContrato } from "@/lib/contratos/itens";
 import type { HistoricoStatusItem } from "@/components/contratos/status-contrato";
 import { DesfazerReajuste } from "@/components/contratos/desfazer-reajuste";
 import { tituloDoHistoricoSemTroca } from "@/lib/contratos/valor-contrato";
@@ -120,24 +121,25 @@ export function HistoricoStatusContrato({ historico }: { historico: HistoricoSta
  * `podeDecidir`: Contratos › Editar, o que a tela Reajustes exige; sem ela, o caminho fica em texto, sem link.
  */
 export function ProximoReajuste({ c, decididos, comSugestao, podeDecidir }: {
-  c: { status: string | null | undefined; dataInicio: Date | string | null | undefined; valorMensal: number | null; reajusteIndice: string | null | undefined; reajustePercentual: unknown; reajusteMesAniversario: number | null | undefined; reajusteAdiadoAte?: Date | string | null };
+  c: { status: string | null | undefined; dataInicio: Date | string | null | undefined; valorMensal: number | null; reajusteIndice: string | null | undefined; reajustePercentual: unknown; reajusteMesAniversario: number | null | undefined; reajusteAdiadoAte?: Date | string | null; itens?: readonly ItemContrato[]; desconto?: DescontoContrato };
   decididos: number[];
   comSugestao: boolean;
   podeDecidir: boolean;
 }) {
+  // O índice (IPCA, IGP-M, INPC) não tem percentual no cadastro: mostra o mês; o valor novo sai em Contratos › Reajustes
   const pct = percentualDe({ reajusteIndice: c.reajusteIndice ?? null, reajustePercentual: c.reajustePercentual });
-  if (!c.dataInicio || pct == null || !c.valorMensal) return null;
+  if (!c.dataInicio || !c.valorMensal || !c.reajusteIndice || (c.reajusteIndice === "PERCENTUAL_FIXO" && pct == null)) return null;
   const p = partesBR();
   const hoje = { ano: p.ano, mes: p.mes + 1, dia: p.dia };
   const base = {
-    status: c.status ?? "ATIVO", dataInicio: c.dataInicio, valorMensal: c.valorMensal, reajusteAtivo: true, reajusteIndice: "PERCENTUAL_FIXO",
-    reajustePercentual: pct, reajusteMesAniversario: c.reajusteMesAniversario ? Number(c.reajusteMesAniversario) : null, reajusteAdiadoAte: c.reajusteAdiadoAte ?? null,
+    status: c.status ?? "ATIVO", dataInicio: c.dataInicio, valorMensal: c.valorMensal, reajusteAtivo: true, reajusteIndice: c.reajusteIndice,
+    reajustePercentual: pct, reajusteMesAniversario: c.reajusteMesAniversario ? Number(c.reajusteMesAniversario) : null, reajusteAdiadoAte: c.reajusteAdiadoAte ?? null, itens: c.itens, desconto: c.desconto,
   };
   const s = comSugestao ? sugestaoReajuste(base, decididos, hoje) : null;
   if (s && s.situacao !== "EM_BREVE") {
     return (
       <p className="text-sm text-atencao-texto" data-proximo-reajuste="pendente">
-        Aniversário de {textoCompetencia(s.aniversario)}: {formatarMoeda(s.valorAtual)} → {formatarMoeda(s.valorNovo)}.{" "}
+        Aniversário de {textoCompetencia(s.aniversario)}{pct == null ? ` (${textoIndice(c.reajusteIndice)})` : `: ${formatarMoeda(s.valorAtual)} → ${formatarMoeda(s.valorNovo)}`}.{" "}
         {podeDecidir
           ? <Link href="/contratos/reajustes" className="font-medium text-acento hover:underline" data-link-reajustes>Decidir em Contratos › Reajustes</Link>
           : <span className="font-medium">Decidir em Contratos › Reajustes</span>}
@@ -147,7 +149,7 @@ export function ProximoReajuste({ c, decididos, comSugestao, podeDecidir }: {
   const prox = proximoAniversario(base, hoje); // sempre depois de hoje: nunca um ano já decidido
   return (
     <p className="text-sm text-ink-muted" data-proximo-reajuste="futuro">
-      Próximo reajuste: {textoCompetencia(prox)} · {formatarMoeda(c.valorMensal)} → {formatarMoeda(valorReajustado(c.valorMensal, pct))}
+      Próximo reajuste: {textoCompetencia(prox)} · {pct == null ? textoIndice(c.reajusteIndice) : `${formatarMoeda(c.valorMensal)} → ${formatarMoeda(valorNovoDe({ ...c, valorMensal: c.valorMensal }, pct))}`}
     </p>
   );
 }
