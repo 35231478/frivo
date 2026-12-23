@@ -9,7 +9,7 @@ import { abaPendente } from "@/components/orcamento/envio-proposta";
 import { AssinaturaDoCliente } from "@/components/os/aceite-assinatura";
 import { useTecnico } from "@/components/tecnico/contexto";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
-import { nomeParaAceite } from "@/lib/tecnico/acompanhante";
+import { nomeParaAceite, sugestaoParaAceite } from "@/lib/tecnico/acompanhante";
 import { aceiteNoApp, aceitesParaRefazer, MSG_ASSINATURA_JA_SUBIU, recadoDoPedido, rotuloDaOs, textoDoAceite, type AceiteLocal } from "@/lib/os/aceite";
 import type { ExecucaoTela, NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import type { PedidoDeAceite } from "@/lib/os/aceite-server";
@@ -74,7 +74,7 @@ export function AceiteNaOs({ r, x, aEnviar, registrar, fila = [] }: {
   const quadro = (
     <Modal aberto={assinando} onFechar={() => setAssinando(false)} titulo="Confirmação do cliente">
       {assinando && <AssinaturaDoCliente resumo={`${rotuloDaOs(r.cartao.osNumero)} · ${cliente}`} aoConfirmar={assinar} aoCancelar={() => setAssinando(false)}
-        pedirAvaliacao={!!r.aceite?.pedirAvaliacao} telaCheia nomeInicial={nomeParaAceite(x.acompanhante)} />}
+        pedirAvaliacao={!!r.aceite?.pedirAvaliacao} telaCheia nomeInicial={nomeParaAceite(x.acompanhante)} sugestaoNome={sugestaoParaAceite(x.acompanhante)} />}
     </Modal>
   );
 

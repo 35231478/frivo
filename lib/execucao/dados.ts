@@ -5,6 +5,7 @@
  * tipo (tipo de OS × tipo de equipamento), com o que falta para concluir.
  * A empresa SEMPRE vem da sessão de quem chama.
  */
+import { avisaNaoAtendidosDoTipo } from "@/lib/tecnico/conferir-conclusao";
 import type { Prisma } from "@prisma/client";
 import { SELECT_CONDICOES } from "@/lib/formularios/condicoes-server";
 import { condicaoDoCampo, type CondicaoPergunta } from "@/lib/formularios/perguntas";
@@ -147,7 +148,7 @@ export interface Execucao {
    * o modelo do relatório (a palavra da linha de totais do resumo do Concluir: "vistoriados"), como o relatório lê
    */
   atividade: {
-    id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string; modeloRelatorio?: string | null; materiaisAoConcluir?: string | null; /** Item 16 (2ª rodada) */ fotosMinimas?: FotosMinimas } & PerfilTipoOs) | null;
+    id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string; modeloRelatorio?: string | null; materiaisAoConcluir?: string | null; /** Item 16 (2ª rodada) */ fotosMinimas?: FotosMinimas; /** Menos toques (22/12) */ avisarNaoAtendidos?: boolean } & PerfilTipoOs) | null;
     /** G12 (teste de campo de 19/12): a concluída diz no topo do app quando terminou e o resumo. Só na CONCLUIDA */
     concluidaEm?: Date | string | null; resumo?: string | null;
   };
@@ -201,7 +202,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     where: { id: atividadeId, ordemServicoId: osId, empresaId },
     select: {
       id: true, titulo: true, status: true, tipoOsId: true,
-      tipoOs: { select: { id: true, nome: true, cor: true, exigeEquipamento: true, etapasEquipamento: true, abaMateriais: true, checklistGeral: true, modeloRelatorio: true, materiaisAoConcluir: true, ...SELECT_FOTOS_MINIMAS } },
+      tipoOs: { select: { id: true, nome: true, cor: true, exigeEquipamento: true, etapasEquipamento: true, abaMateriais: true, checklistGeral: true, modeloRelatorio: true, materiaisAoConcluir: true, avisarNaoAtendidos: true, ...SELECT_FOTOS_MINIMAS } },
       empresaId: true, iniciadaEm: true, criadoEm: true, concluidaEm: true, resumo: true,
       ordemServico: { select: { id: true, numero: true, status: true, clienteId: true, unidadeId: true, origem: true, semEquipamentoMotivo: true } },
     },
@@ -312,6 +313,8 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     ...(atividade.tipoOs.materiaisAoConcluir && { materiaisAoConcluir: atividade.tipoOs.materiaisAoConcluir }),
     // Item 16 (2ª rodada): as fotos mínimas por equipamento (o app conta e avisa sem sinal; a fila confere de novo)
     fotosMinimas: fotosMinimasDoTipo(atividade.tipoOs),
+    // Menos toques (22/12): a pergunta "Concluir com menos equipamentos?" (a escolha do tipo, ou o padrão pelo "exige equipamento")
+    avisarNaoAtendidos: avisaNaoAtendidosDoTipo(atividade.tipoOs),
   } : null;
 
   return {

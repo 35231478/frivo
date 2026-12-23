@@ -79,7 +79,20 @@ export function semRegistroNoLocal(idsDoLocal: readonly string[] | null | undefi
   return new Set(idsDoLocal.filter((id) => !naVisita.has(id))).size;
 }
 
+/**
+ * Menos toques (decisão do Edione, 22/12): o tipo de OS pede a pergunta "Concluir com menos equipamentos?"? A escolha
+ * do tipo ("Avisar equipamentos não atendidos") vale; sem escolha, avisa quando o tipo exige equipamento (manutenção
+ * preventiva, PMOC, higienização: o serviço é no conjunto de equipamentos) e conclui direto quando não exige (conserto,
+ * visita, orçamento). Nunca pelo nome do tipo: cada empresa tem os seus. Sem tipo: avisa, como antes.
+ */
+export function avisaNaoAtendidosDoTipo(tipo: { avisarNaoAtendidos?: boolean | null; exigeEquipamento?: boolean | null } | null | undefined): boolean {
+  if (typeof tipo?.avisarNaoAtendidos === "boolean") return tipo.avisarNaoAtendidos;
+  return tipo?.exigeEquipamento !== false;
+}
+
 export interface EntradaConferencia {
+  /** O tipo de OS pede a pergunta (avisaNaoAtendidosDoTipo); false = conclui direto. Ausente = avisa, como antes */
+  avisar?: boolean;
   registrados: number;
   /** "Equipamentos previstos" da OS (null/ausente = não informado) */
   previsto?: number | null;
@@ -93,6 +106,9 @@ export interface EntradaConferencia {
 
 /** Por que pedir a segunda confirmação (null = conclui direto, como antes) */
 export function motivoSegundaConfirmacao(e: EntradaConferencia): string | null {
+  // Conserto e os demais tipos sem o aviso: conclui direto. Os equipamentos DA OS ainda a fazer continuam na folha
+  // "Antes de concluir" (pendentesAoConcluir), em qualquer tipo
+  if (e.avisar === false) return null;
   const { registrados, previsto } = e;
   if (previsto != null && previsto > registrados) {
     return `A OS prevê ${equip(previsto)} e ${registrados === 1 ? "só 1 foi registrado" : registrados === 0 ? "nenhum foi registrado" : `só ${registrados} foram registrados`} nesta visita.`;

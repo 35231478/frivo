@@ -170,6 +170,15 @@ export function acompanhanteDaConclusao(a: AcompanhanteTela | null | undefined, 
 /** O nome que a confirmação do cliente (assinatura) já abre preenchido: o mesmo de "Acompanhado por" */
 export const nomeParaAceite = (a: AcompanhanteTela | null | undefined): string => (mostraAcompanhante(a) ? a.atual?.nome ?? "" : "");
 
+/**
+ * Menos toques (auditoria de toques, 22/12): sem nome confirmado, a sugestão fica à vista na assinatura para usar num
+ * toque. Nunca entra sozinha no campo: o nome errado sairia no relatório do cliente.
+ */
+export function sugestaoParaAceite(a: AcompanhanteTela | null | undefined): { nome: string; origem: string | null } | null {
+  if (!mostraAcompanhante(a) || a.atual?.nome || !a.sugestao?.nome?.trim()) return null;
+  return { nome: a.sugestao.nome.trim(), origem: textoOrigem(a.sugestao) };
+}
+
 /** O "concluir" na fila deste aparelho leva o acompanhante: vale já na tela (e na assinatura), sem sinal também */
 export function acompanhanteNaTela(a: AcompanhanteTela | null | undefined, d: DadosAcompanhante | null | undefined): AcompanhanteTela | null | undefined {
   if (!a || !d) return a;

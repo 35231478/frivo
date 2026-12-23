@@ -3052,6 +3052,11 @@ model TipoOs {
   /// Item 4: no Concluir do app, "Precisa de orçamento" já vem marcado quando algum equipamento ficou em Atenção ou
   /// Parado (o técnico pode desmarcar). false = vem desmarcado, como antes
   orcamentoPelaSituacao  Boolean @default(true) @map("orcamento_pela_situacao")
+  /// Menos toques (decisão do Edione, 22/12): "Avisar equipamentos não atendidos" — no Concluir do app, a pergunta
+  /// "Concluir com menos equipamentos?" (equipamentos do local sem registro, previsto da OS, "todos os aparelhos").
+  /// Vazio = o padrão: avisa quando o tipo exige equipamento (preventiva, PMOC, higienização); conserto e visita
+  /// concluem direto. A regra é lib/tecnico/conferir-conclusao › avisaNaoAtendidosDoTipo (nunca pelo nome do tipo)
+  avisarNaoAtendidos     Boolean? @map("avisar_nao_atendidos")
   /// Relatório ao cliente (revisão do REL-4453): o limite de fotos POR EQUIPAMENTO no relatório da atividade deste tipo
   /// (Configurações › Impressão da OS). Vazio = todas (o padrão). Com limite, a divisão justa leva antes e depois
   /// (lib/relatorio-os/fotos › limitarFotosPorEquipamento)
