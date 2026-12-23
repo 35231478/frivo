@@ -230,7 +230,7 @@ describe.skipIf(!URL_PG)("tela inicial (PostgreSQL real)", () => {
           { id: "dashboard", rotulo: "Painel", descricao: expect.any(String) },
           { id: "pendencias", rotulo: "Pendências", descricao: expect.any(String) },
           { id: "ordens", rotulo: "Ordens de serviço", descricao: expect.any(String) },
-          { id: "estoque", rotulo: "Estoque", descricao: expect.any(String) },
+          { id: "estoque", rotulo: "Situação de estoque", descricao: expect.any(String) },
         ],
         padraoEmpresa: { id: "calendario", rotulo: "Agenda" },
       });
