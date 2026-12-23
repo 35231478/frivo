@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { useSelectedLayoutSegments } from "next/navigation";
 import { larguraDoConteudo } from "@/lib/layout/largura-conteudo";
 import { MemoriaDaOrigem } from "@/components/ui/memoria-da-origem";
@@ -17,5 +17,7 @@ import { MemoriaDaOrigem } from "@/components/ui/memoria-da-origem";
 export function LarguraConteudo({ children }: { children: ReactNode }) {
   const largura = larguraDoConteudo(useSelectedLayoutSegments());
   // A memória da origem: o X da tela cheia (components/ui/tela-cheia.tsx) volta para a tela de onde a pessoa veio
-  return <div data-largura-conteudo={largura}><MemoriaDaOrigem />{children}</div>;
+  // O Fragment não é enfeite: a tela pode ainda estar a caminho quando o React chega aqui e, solta dentro do <div>, ele
+  // relê o <div> do ponto errado, acha que o servidor mandou outra coisa (erro 418) e refaz a página inteira
+  return <div data-largura-conteudo={largura}><MemoriaDaOrigem /><Fragment>{children}</Fragment></div>;
 }

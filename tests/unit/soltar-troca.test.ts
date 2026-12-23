@@ -40,3 +40,9 @@ describe("soltar a troca de tela", () => {
     expect(readFileSync("app/layout.tsx", "utf8")).toContain("<SoltarTrocaDeTela />");
   });
 });
+
+describe("a página não é refeita ao abrir", () => {
+  it("a tela entra num fragmento próprio dentro do div da largura (sem ele, o React refaz a página: erro 418)", () => {
+    expect(readFileSync("components/layout/largura-conteudo.tsx", "utf8")).toContain("<Fragment>{children}</Fragment>");
+  });
+});
