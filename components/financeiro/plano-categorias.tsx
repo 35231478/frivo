@@ -1,26 +1,28 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Ban, ChevronDown, ChevronRight, FolderPlus, Pencil, Plus, RotateCcw, Settings2, Sparkles, Tag, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Pencil, Plus, RotateCcw, Settings2, Sparkles, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { FormField } from "@/components/ui/form-field";
 import { Drawer } from "@/components/ui/drawer";
-import { Tabs } from "@/components/ui/tabs";
+import { BuscaSelect } from "@/components/ui/busca-select";
+import { AbasEmBloco } from "@/components/listagem/abas-em-bloco";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { Dica } from "@/components/ui/dica";
-import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
+import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { usePodeCriar } from "@/components/ui/select-cadastro-rapido";
+import { CadastroRapidoModal, usePodeCriar } from "@/components/ui/select-cadastro-rapido";
 import { permissaoCriarCadastro, permissaoEditarCadastro } from "@/components/cadastros/seletor-cadastro";
 import { ConfigurarCategoriasPadrao } from "@/components/financeiro/categorias-padrao";
+import { ExcluirCategoriaEmUso } from "@/components/financeiro/excluir-categoria";
 import { CADASTROS } from "@/lib/cadastros/registro";
 import { corDado } from "@/lib/ui/tokens";
 import { cn } from "@/lib/utils";
 import {
-  aClassificar, arvoreDoTipo, contagemSituacao, deTipo, grupoPadraoDoNome, ROTULO_SUGESTAO, ROTULO_TIPO, rotuloGrupo, sugestaoDeUso,
+  aClassificar, arvoreDoTipo, contagemSituacao, deTipo, grupoPadraoDoNome, partesDoUso, ROTULO_SUGESTAO, ROTULO_TIPO, rotuloGrupo, sugestaoDeUso,
   type CategoriaPlano, type SituacaoCategoria, type TipoCategoria, type UsoCategoria,
 } from "@/lib/financeiro/plano-categorias";
 
@@ -45,42 +47,29 @@ const SITUACOES: readonly { id: SituacaoCategoria; label: string }[] = [
 ];
 
 const pl = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
-function textoUso(u?: UsoCategoria) {
-  if (!u) return "Sem uso";
-  const partes = [
-    u.contasReceber && pl(u.contasReceber, "conta a receber", "contas a receber"),
-    u.contasPagar && pl(u.contasPagar, "conta a pagar", "contas a pagar"),
-    u.recorrenciasPagar && pl(u.recorrenciasPagar, "recorrência", "recorrências"),
-    u.notasCompra && pl(u.notasCompra, "nota de compra", "notas de compra"),
-    u.fornecedores && pl(u.fornecedores, "fornecedor", "fornecedores"),
-    u.despesasCampo && "despesas de campo",
-    u.contratos && pl(u.contratos, "contrato", "contratos"),
-    u.recorrenciasReceber && pl(u.recorrenciasReceber, "recorrência a receber", "recorrências a receber"),
-    u.padroes && "categoria padrão",
-    u.automacoes && pl(u.automacoes, "regra da conciliação", "regras da conciliação"),
-  ].filter(Boolean);
-  return partes.length ? partes.join(" · ") : "Sem uso";
-}
+const textoUso = (u?: UsoCategoria) => (u && partesDoUso(u).join(" · ")) || "Sem uso";
 
 /**
  * Categorias financeiras (Contas a receber, PR 2; proposta 1.5): o plano de receita e o de despesa, com grupos
  * numerados e categorias dentro, com as ações da tela de lá (Cadastrar ▾, Configurar categorias padrão, [+] e
- * editar no grupo, editar e excluir na categoria). A barra segue a das outras listas de Configurações: abas
+ * editar no grupo, editar e excluir na categoria). Os grupos abrem fechados. Excluir a categoria em uso pede a nova e
+ * leva os lançamentos para ela (components/financeiro/excluir-categoria.tsx). A barra segue a das outras listas de Configurações: abas
  * Ativas / Inativas / Todas com o número, a busca (atalho "/") e os botões à direita, com o principal por último;
- * embaixo, as abas de receita e de despesa. A aba "A classificar" é do Frivo: as categorias de antes do plano
+ * embaixo, coladas na tabela, as abas de receita e de despesa. A aba "A classificar" é do Frivo: as categorias de antes do plano
  * esperam ali, com a sugestão pelo uso, até alguém aplicar.
  */
 export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean } = {}) {
   const [itens, setItens] = useState<Item[]>([]);
   const [uso, setUso] = useState<Record<string, UsoCategoria>>({});
-  // As categorias já usadas: o DELETE as inativa em vez de excluir, e a tela diz isso no botão
+  // As categorias já usadas: o Excluir pede a nova categoria
   const [usadas, setUsadas] = useState<Set<string>>(new Set());
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
   const [aba, setAba] = useState<Aba>("RECEITA");
   const [busca, setBusca] = useState("");
   const [situacao, setSituacao] = useState<SituacaoCategoria>("ativas");
-  const [fechados, setFechados] = useState<Set<string>>(new Set());
+  const [abertos, setAbertos] = useState<Set<string>>(new Set());
+  const [emUso, setEmUso] = useState<Item | null>(null);
   const [form, setForm] = useState<Formulario | null>(null);
   const [padraoAberto, setPadraoAberto] = useState(abrirPadrao);
   const [criandoPlano, setCriandoPlano] = useState(false);
@@ -117,18 +106,14 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
     } finally { setCriandoPlano(false); }
   };
 
-  const abrirNovo = (tipo: TipoCategoria, grupo: boolean, grupoId = "") =>
-    setForm({ tipo, grupo, nome: "", codigo: "", grupoId, cor: corDado.cinza });
+  const abrirNovo = (tipo: TipoCategoria, grupoId = "") =>
+    setForm({ tipo, grupo: false, nome: "", codigo: "", grupoId, cor: corDado.cinza });
   const abrirEditar = (c: Item) =>
     setForm({ id: c.id, tipo: (c.tipo as TipoCategoria) ?? "RECEITA", grupo: !!c.grupo, nome: c.nome, codigo: c.codigo ?? "", grupoId: c.grupoId ?? "", cor: c.cor || corDado.cinza });
 
   const excluir = async (c: Item) => {
-    const inativa = !c.grupo && usadas.has(c.id);
-    const ok = await confirmar(inativa ? {
-      titulo: "Inativar categoria",
-      mensagem: `Inativar a categoria "${c.nome}"? Ela já foi usada: sai dos seletores e os lançamentos continuam com ela.`,
-      confirmarTexto: "Inativar", perigo: true,
-    } : {
+    if (!c.grupo && usadas.has(c.id)) { setEmUso(c); return; }
+    const ok = await confirmar({
       titulo: c.grupo ? "Excluir grupo" : "Excluir categoria",
       mensagem: c.grupo
         ? `Excluir o grupo "${rotuloGrupo(c)}"? Só sai se não tiver categoria dentro.`
@@ -138,7 +123,7 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
     if (!ok) return;
     const r = await fetch(`/api/categorias-financeiras/plano/${c.id}`, { method: "DELETE" });
     const d = await r.json().catch(() => null);
-    if (!r.ok) { toast(d?.erro ?? (inativa ? "Não foi possível inativar." : "Não foi possível excluir. Tente de novo."), "erro"); return; }
+    if (!r.ok) { toast(d?.erro ?? "Não foi possível excluir. Tente de novo.", "erro"); return; }
     toast(d.resultado === "inativada" ? "Categoria inativada: ela já tinha uso." : c.grupo ? "Grupo excluído." : "Categoria excluída.");
     await carregar();
   };
@@ -151,12 +136,12 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
     await carregar();
   };
 
-  const alternar = (id: string) => setFechados((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const alternar = (id: string) => setAbertos((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
-  const abas: { id: Aba; label: string; badge?: number }[] = [
+  const abas: { id: Aba; label: string }[] = [
     { id: "RECEITA", label: "Categorias de receita" },
     { id: "DESPESA", label: "Categorias de despesa" },
-    ...(pendentes.length ? [{ id: "CLASSIFICAR" as const, label: "A classificar", badge: pendentes.length }] : []),
+    ...(pendentes.length ? [{ id: "CLASSIFICAR" as const, label: `A classificar (${pendentes.length})` }] : []),
   ];
   const contagem = useMemo(() => (aba === "CLASSIFICAR" || carregando ? null : contagemSituacao(itens, aba)), [itens, aba, carregando]);
 
@@ -167,8 +152,6 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
         {aba !== "CLASSIFICAR" && (
           <div className="flex items-center gap-1.5 w-full sm:w-auto">
             <AbasSituacao abas={SITUACOES} valor={situacao} contagem={contagem} onChange={setSituacao} rotulo="Situação das categorias" />
-            <Dica rotulo="Sobre categorias financeiras" lado="direita"
-              texto="Os grupos numerados (3.01, 4.01…) organizam as categorias e não são escolhidos nas contas. A categoria já usada é inativada em vez de excluída: sai dos seletores e os lançamentos continuam com ela." />
           </div>
         )}
         <div className="flex-1 sm:min-w-[240px] sm:max-w-sm" data-busca-categorias>
@@ -184,13 +167,8 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
               gatilho={<>Cadastrar <ChevronDown className="w-4 h-4" /></>}>
               {(fechar) => (
                 <>
-                  <ItemMenu id="categoria-receita" icone={Tag} onClick={() => { fechar(); abrirNovo("RECEITA", false); }}>Categoria de receita</ItemMenu>
-                  <ItemMenu id="categoria-despesa" icone={Tag} onClick={() => { fechar(); abrirNovo("DESPESA", false); }}>Categoria de despesa</ItemMenu>
-                  <SeparadorMenu />
-                  <ItemMenu id="grupo-receita" icone={FolderPlus} onClick={() => { fechar(); abrirNovo("RECEITA", true); }}>Grupo de receita</ItemMenu>
-                  <ItemMenu id="grupo-despesa" icone={FolderPlus} onClick={() => { fechar(); abrirNovo("DESPESA", true); }}>Grupo de despesa</ItemMenu>
-                  <SeparadorMenu />
-                  <ItemMenu id="plano-padrao" icone={Sparkles} onClick={() => { fechar(); void criarPlano(); }}>Completar com o plano padrão</ItemMenu>
+                  <ItemMenu id="categoria-receita" icone={Tag} onClick={() => { fechar(); abrirNovo("RECEITA"); }}>Categoria de receita</ItemMenu>
+                  <ItemMenu id="categoria-despesa" icone={Tag} onClick={() => { fechar(); abrirNovo("DESPESA"); }}>Categoria de despesa</ItemMenu>
                 </>
               )}
             </MenuAcoes>
@@ -198,25 +176,31 @@ export function PlanoCategorias({ abrirPadrao = false }: { abrirPadrao?: boolean
         </div>
       </div>
 
-      {/* Receita / Despesa / A classificar: as abas da casa (sublinhadas), como nas outras telas com seções */}
-      <Tabs tabs={abas} active={aba} onChange={(id) => setAba(id as Aba)}>
-        {() => carregando ? (
+      {/* Receita / Despesa / A classificar: em blocos da mesma largura, colados na tabela */}
+      <div>
+        <AbasEmBloco abas={abas} valor={aba} onChange={setAba} rotulo="Receita ou despesa" />
+        {carregando ? (
           <p className="text-sm text-ink-muted py-6 text-center">Carregando…</p>
         ) : erro ? (
           <p className="text-sm text-atrasado py-6 text-center">{erro}</p>
         ) : aba === "CLASSIFICAR" ? (
-          <AbaClassificar itens={itens} pendentes={pendentes} uso={uso} busca={busca} podeEditar={podeEditar} aoAplicar={carregar} />
+          <div className="pt-3"><AbaClassificar itens={itens} pendentes={pendentes} uso={uso} busca={busca} podeEditar={podeEditar} aoAplicar={carregar} /></div>
         ) : (
           <Arvore
-            tipo={aba} itens={itens} busca={busca} situacao={situacao} fechados={fechados} alternar={alternar}
+            tipo={aba} itens={itens} busca={busca} situacao={situacao} abertos={abertos} alternar={alternar}
             podeCriar={podeCriar} podeEditar={podeEditar} semGrupos={!temGrupo} criandoPlano={criandoPlano} criarPlano={criarPlano}
-            novo={(grupoId) => abrirNovo(aba, false, grupoId)} editar={abrirEditar} excluir={excluir} reativar={reativar} usadas={usadas}
+            novo={(grupoId) => abrirNovo(aba, grupoId)} editar={abrirEditar} excluir={excluir} reativar={reativar}
           />
         )}
-      </Tabs>
+      </div>
 
       {form && (
-        <FormCategoria form={form} itens={itens} onFechar={() => setForm(null)} aoSalvar={async () => { setForm(null); await carregar(); }} />
+        <FormCategoria form={form} itens={itens} onFechar={() => setForm(null)} aoCriarGrupo={(g) => setItens((s) => [...s, g])}
+          aoSalvar={async (grupoId) => { setForm(null); if (grupoId) setAbertos((s) => new Set(s).add(grupoId)); await carregar(); }} />
+      )}
+      {emUso && (
+        <ExcluirCategoriaEmUso categoria={emUso} itens={itens} onFechar={() => setEmUso(null)}
+          abrirPadrao={() => { setEmUso(null); setPadraoAberto(true); }} aoConcluir={async () => { setEmUso(null); await carregar(); }} />
       )}
       <ConfigurarCategoriasPadrao aberto={padraoAberto} onFechar={() => setPadraoAberto(false)} itens={itens} podeEditar={podeEditar} />
     </div>
@@ -234,12 +218,10 @@ function BotaoIcone({ rotulo, onClick, children, perigo, dados }: { rotulo: stri
   );
 }
 
-function Arvore({ tipo, itens, busca, situacao, fechados, alternar, podeCriar, podeEditar, semGrupos, criandoPlano, criarPlano, novo, editar, excluir, reativar, usadas }: {
-  tipo: TipoCategoria; itens: Item[]; busca: string; situacao: SituacaoCategoria; fechados: Set<string>; alternar: (id: string) => void;
+function Arvore({ tipo, itens, busca, situacao, abertos, alternar, podeCriar, podeEditar, semGrupos, criandoPlano, criarPlano, novo, editar, excluir, reativar }: {
+  tipo: TipoCategoria; itens: Item[]; busca: string; situacao: SituacaoCategoria; abertos: Set<string>; alternar: (id: string) => void;
   podeCriar: boolean; podeEditar: boolean; semGrupos: boolean; criandoPlano: boolean; criarPlano: () => void;
   novo: (grupoId: string) => void; editar: (c: Item) => void; excluir: (c: Item) => void; reativar: (c: Item) => void;
-  /** Categorias já usadas: o botão é "Inativar" (o DELETE inativa), não "Excluir" */
-  usadas: Set<string>;
 }) {
   const arvore = useMemo(() => arvoreDoTipo(itens, tipo, { busca, situacao }), [itens, tipo, busca, situacao]);
   const vazio = !arvore.grupos.length && !arvore.semGrupo.length;
@@ -258,24 +240,20 @@ function Arvore({ tipo, itens, busca, situacao, fechados, alternar, podeCriar, p
       <span className={cn("flex-1 min-w-0 text-sm truncate", c.ativo === false ? "text-ink-subtle" : "text-ink")}>
         {c.nome}{c.ativo === false && " (inativa)"}
       </span>
-      {podeEditar && (c.ativo === false ? (
-        <BotaoIcone rotulo={`Reativar ${c.nome}`} onClick={() => reativar(c)} dados={{ "data-reativar": c.id }}><RotateCcw className="w-4 h-4" /></BotaoIcone>
-      ) : (
+      {podeEditar && (
         <>
-          <BotaoIcone rotulo={`Editar ${c.nome}`} onClick={() => editar(c)} dados={{ "data-editar": c.id }}><Pencil className="w-4 h-4" /></BotaoIcone>
-          {usadas.has(c.id) ? (
-            <BotaoIcone rotulo={`Inativar ${c.nome}`} onClick={() => excluir(c)} perigo dados={{ "data-excluir": c.id, "data-inativar": c.id }}><Ban className="w-4 h-4" /></BotaoIcone>
-          ) : (
-            <BotaoIcone rotulo={`Excluir ${c.nome}`} onClick={() => excluir(c)} perigo dados={{ "data-excluir": c.id }}><Trash2 className="w-4 h-4" /></BotaoIcone>
-          )}
+          {c.ativo === false
+            ? <BotaoIcone rotulo={`Reativar ${c.nome}`} onClick={() => reativar(c)} dados={{ "data-reativar": c.id }}><RotateCcw className="w-4 h-4" /></BotaoIcone>
+            : <BotaoIcone rotulo={`Editar ${c.nome}`} onClick={() => editar(c)} dados={{ "data-editar": c.id }}><Pencil className="w-4 h-4" /></BotaoIcone>}
+          <BotaoIcone rotulo={`Excluir ${c.nome}`} onClick={() => excluir(c)} perigo dados={{ "data-excluir": c.id }}><Trash2 className="w-4 h-4" /></BotaoIcone>
         </>
-      ))}
+      )}
     </li>
   );
 
   if (vazio) {
     return (
-      <div className="border border-dashed border-surface-border rounded-lg p-6 text-center space-y-3" data-plano-vazio>
+      <div className="border border-t-0 border-surface-border rounded-b-lg p-6 text-center space-y-3" data-plano-vazio>
         <p className="text-sm text-ink-muted">
           {busca ? `Nenhuma categoria ${deTipo(tipo)}${situacao === "inativas" ? " inativa" : ""} com “${busca}”.`
             : situacao === "inativas" ? `Nenhuma categoria ${deTipo(tipo)} inativa.` : `Nenhuma categoria ${deTipo(tipo)} ainda.`}
@@ -290,11 +268,15 @@ function Arvore({ tipo, itens, busca, situacao, fechados, alternar, podeCriar, p
   }
 
   return (
-    <div className="border border-surface-border rounded-lg overflow-hidden" data-arvore={tipo}>
-      <div className="px-3 py-2.5 bg-surface-alt text-xs font-medium text-ink-muted border-b border-surface-border">Nome da categoria</div>
+    <div className="border border-t-0 border-surface-border rounded-b-lg overflow-hidden" data-arvore={tipo}>
+      <div className="flex items-center gap-1.5 px-3 py-2.5 bg-surface-alt text-xs font-medium text-ink-muted border-b border-surface-border">
+        Nome da categoria
+        <Dica rotulo="Sobre categorias financeiras" lado="direita"
+          texto="Os grupos numerados (3.01, 4.01…) organizam as categorias e não são escolhidos nas contas. Excluir uma categoria em uso leva os lançamentos dela para outra." />
+      </div>
       <ul>
         {arvore.grupos.map(({ grupo, categorias }) => {
-          const aberto = !!busca || !fechados.has(grupo.id);
+          const aberto = !!busca || abertos.has(grupo.id);
           return (
             <li key={grupo.id} data-grupo={grupo.id} className="border-b border-surface-border last:border-b-0">
               <div className="flex items-center gap-1 py-2 pr-2 pl-1 bg-surface-alt/40">
@@ -327,6 +309,13 @@ function Arvore({ tipo, itens, busca, situacao, fechados, alternar, podeCriar, p
           </li>
         )}
       </ul>
+      {podeCriar && !busca && situacao !== "inativas" && (
+        <div className="border-t border-surface-border px-3 py-2">
+          <button type="button" onClick={criarPlano} disabled={criandoPlano} data-completar-plano className="inline-flex items-center gap-1.5 text-xs font-medium text-acento hover:underline disabled:opacity-60">
+            <Sparkles className="w-3.5 h-3.5" aria-hidden /> Completar com o plano padrão
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -434,13 +423,19 @@ function AbaClassificar({ itens, pendentes, uso, busca, podeEditar, aoAplicar }:
 
 /* ───────────────────────── Cadastrar / editar ───────────────────────── */
 
-function FormCategoria({ form: inicial, itens, onFechar, aoSalvar }: { form: Formulario; itens: Item[]; onFechar: () => void; aoSalvar: () => Promise<void> }) {
+function FormCategoria({ form: inicial, itens, onFechar, aoSalvar, aoCriarGrupo }: {
+  form: Formulario; itens: Item[]; onFechar: () => void;
+  /** O grupo onde a categoria ficou: a árvore abre nele */
+  aoSalvar: (grupoId: string | null) => Promise<void>;
+  aoCriarGrupo: (g: Item) => void;
+}) {
   const [f, setF] = useState(inicial);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [salvando, setSalvando] = useState(false);
+  const [novoGrupo, setNovoGrupo] = useState(false);
   const grupos = itens.filter((c) => c.grupo && c.tipo === f.tipo && (c.ativo !== false || c.id === f.grupoId))
     .sort((a, b) => (a.codigo ?? "").localeCompare(b.codigo ?? "", "pt-BR", { numeric: true }));
-  const titulo = `${f.id ? "Editar" : "Novo"} ${f.grupo ? "grupo" : "categoria"} ${deTipo(f.tipo)}`.replace("Novo categoria", "Nova categoria");
+  const titulo = `${f.id ? "Editar" : "Nova"} ${f.grupo ? "grupo" : "categoria"} ${deTipo(f.tipo)}`;
 
   // O Enter do formulário não passa pelo `loading` do botão: sem esta trava, Enter repetido gravava várias (caçada C-4)
   const gravando = useRef(false);
@@ -455,7 +450,7 @@ function FormCategoria({ form: inicial, itens, onFechar, aoSalvar }: { form: For
     try {
       const corpo = f.id
         ? { nome: f.nome.trim(), cor: f.cor, ...(f.grupo ? { codigo: f.codigo.trim() || null } : { grupoId: f.grupoId || null }) }
-        : { nome: f.nome.trim(), tipo: f.tipo, grupo: f.grupo, cor: f.cor, ...(f.grupo ? { codigo: f.codigo.trim() || null } : { grupoId: f.grupoId || null }) };
+        : { nome: f.nome.trim(), tipo: f.tipo, grupo: false, cor: f.cor, grupoId: f.grupoId || null };
       const r = await fetch(f.id ? `/api/categorias-financeiras/plano/${f.id}` : "/api/categorias-financeiras/plano", {
         method: f.id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
@@ -465,10 +460,27 @@ function FormCategoria({ form: inicial, itens, onFechar, aoSalvar }: { form: For
         toast(d?.erro ?? "Não foi possível salvar. Tente de novo.", "erro");
         return;
       }
-      toast(f.id ? "Alterações salvas." : f.grupo ? "Grupo criado." : "Categoria criada.");
-      await aoSalvar();
+      toast(f.id ? "Alterações salvas." : "Categoria criada.");
+      await aoSalvar(f.grupo ? null : f.grupoId || null);
     } finally { gravando.current = false; setSalvando(false); }
   };
+
+  // O grupo nasce daqui (o Cadastrar só tem as duas categorias, como no Conta Azul) e já fica escolhido
+  const criarGrupo = async (v: Record<string, string>) => {
+    const r = await fetch("/api/categorias-financeiras/plano", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nome: v.nome, codigo: v.codigo || null, tipo: f.tipo, grupo: true }),
+    });
+    const d = await r.json().catch(() => null);
+    if (!r.ok || !d?.id) throw new Error(d?.erro ?? "Não foi possível criar o grupo.");
+    aoCriarGrupo(d);
+    return { value: d.id as string, label: rotuloGrupo(d) };
+  };
+  // A cor da etiqueta fica dentro do campo do nome: a gaveta tem só os dois campos
+  const cor = (
+    <input type="color" value={f.cor} onChange={(e) => setF({ ...f, cor: e.target.value })} aria-label="Cor da etiqueta" title="Cor da etiqueta" data-campo="cor"
+      className="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6 rounded border border-surface-border bg-white p-0.5 cursor-pointer" />
+  );
 
   return (
     // Gaveta lateral, como no Conta Azul (docs/financeiro/paridade-demais-telas.md, Parte 4); guarda o rascunho
@@ -489,30 +501,39 @@ function FormCategoria({ form: inicial, itens, onFechar, aoSalvar }: { form: For
               <Input value={f.codigo} maxLength={20} onChange={(e) => setF({ ...f, codigo: e.target.value })} data-campo="codigo" inputMode="decimal" />
             </FormField>
             <FormField label="Nome do grupo" required error={erros.nome}>
-              <Input value={f.nome} maxLength={120} autoFocus onChange={(e) => setF({ ...f, nome: e.target.value })} data-campo="nome" />
+              <div className="relative">
+                <Input value={f.nome} maxLength={120} autoFocus onChange={(e) => setF({ ...f, nome: e.target.value })} data-campo="nome" className="pr-10" />
+                {cor}
+              </div>
             </FormField>
           </div>
         ) : (
           <>
-            <FormField label="Nome da categoria" required error={erros.nome}>
-              <Input value={f.nome} maxLength={120} autoFocus onChange={(e) => setF({ ...f, nome: e.target.value })} data-campo="nome" />
+            <FormField label="Descrição" required error={erros.nome}>
+              <div className="relative">
+                <Input value={f.nome} maxLength={120} autoFocus onChange={(e) => setF({ ...f, nome: e.target.value })} data-campo="nome" className="pr-10" />
+                {cor}
+              </div>
             </FormField>
-            <FormField label="Grupo" error={erros.grupoId}>
-              <Select value={f.grupoId} onChange={(e) => setF({ ...f, grupoId: e.target.value })} data-campo="grupoId">
-                <option value="">Sem grupo</option>
-                {grupos.map((g) => <option key={g.id} value={g.id}>{rotuloGrupo(g)}</option>)}
-              </Select>
+            <FormField label="Aparecer dentro da categoria" error={erros.grupoId} dica="O grupo em que ela fica na lista e nos relatórios. Mudar de grupo não muda os lançamentos.">
+              <BuscaSelect
+                value={f.grupoId} onChange={(v) => setF((x) => ({ ...x, grupoId: v }))} placeholder="Sem grupo" rotulo="Aparecer dentro da categoria"
+                options={grupos.map((g) => ({ value: g.id, label: rotuloGrupo(g) }))} atributos={{ "data-campo": "grupoId" }}
+                acao={{ rotulo: "Novo grupo…", onClick: () => setNovoGrupo(true) }}
+              />
             </FormField>
           </>
         )}
-        <FormField label="Cor" hint="Aparece na etiqueta da categoria nas listas.">
-          <span className="flex items-center gap-2">
-            <input type="color" value={f.cor} onChange={(e) => setF({ ...f, cor: e.target.value })} className="h-10 w-16 rounded-lg border border-surface-border bg-white p-1 cursor-pointer" aria-label="Cor" />
-            <span className="text-xs font-mono text-ink-muted">{f.cor}</span>
-          </span>
-        </FormField>
         <button type="submit" hidden aria-hidden tabIndex={-1} />
       </form>
+      <CadastroRapidoModal
+        aberto={novoGrupo} onFechar={() => setNovoGrupo(false)} titulo={`Novo grupo ${deTipo(f.tipo)}`} criar={criarGrupo}
+        campos={[
+          { nome: "codigo", label: "Número", placeholder: f.tipo === "DESPESA" ? "Ex.: 4.01" : "Ex.: 3.01", maxLength: 20 },
+          { nome: "nome", label: "Nome do grupo", obrigatorio: true, maxLength: 120 },
+        ]}
+        onCriado={(o) => { setNovoGrupo(false); setF((x) => ({ ...x, grupoId: o.value })); }}
+      />
     </Drawer>
   );
 }

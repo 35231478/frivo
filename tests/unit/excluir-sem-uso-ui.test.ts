@@ -68,8 +68,11 @@ describe("D-09: Excluir sem uso", () => {
     expect(el.querySelector("[data-excluir-sem-uso]")).toBeNull();
   });
 
-  it("as três telas ligam o botão pelo acoesLinha", () => {
-    for (const [t, e] of [["fornecedores", "fornecedores"], ["centros-custo", "centros-custo"], ["modelos-encargos", "modelos-encargos"]])
+  it("fornecedores e modelos de encargos ligam o botão pelo acoesLinha; nos centros o Excluir fica no menu Ações", () => {
+    const cadastro = readFileSync(path.resolve(__dirname, "../../components/cadastros/cadastro-padrao.tsx"), "utf8");
+    expect(cadastro).toContain("excluirSemUso(entidade, item, () => void carregar())");
+    expect(readFileSync(path.resolve(__dirname, "../../components/cadastros/telas/centros-custo.tsx"), "utf8")).toMatch(/entidade="centros-custo" padraoCa/);
+    for (const [t, e] of [["fornecedores", "fornecedores"], ["modelos-encargos", "modelos-encargos"]])
       expect(readFileSync(path.resolve(__dirname, `../../components/cadastros/telas/${t}.tsx`), "utf8")).toContain(`<ExcluirSemUso entidade="${e}" item={item} recarregar={recarregar} />`);
   });
 });

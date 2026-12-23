@@ -6576,6 +6576,8 @@ model ServicoMaterialEquipamento {
 model CentroCusto {
   id           String   @id @default(cuid())
   empresaId    String   @map("empresa_id")
+  /// Código do centro (opcional), como no Conta Azul: aparece antes do nome nas listas e nos seletores
+  codigo       String?  @db.VarChar(20)
   nome         String
   ativo        Boolean  @default(true)
   criadoEm     DateTime @default(now()) @map("criado_em")

@@ -18,7 +18,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { reservarNumeros } from "@/lib/numeracao-server";
 import { UNIDADES, motivoRegraComFim, ocorrenciasDaRegra, type RegraComFim } from "@/lib/financeiro/recorrencia";
-import { distribuirRateio, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
+import { distribuirRateio, rateioEmPercentual, temRateio, type LinhaRateio } from "@/lib/financeiro/rateio";
 import { ocorrenciaEmAberto } from "@/lib/financeiro/conta-receber-gestao";
 import { camposDoPrincipal, gravarRateio, lerRateio } from "@/lib/financeiro/rateio-receber-server";
 
@@ -51,12 +51,6 @@ export function regraDaEntrada(e: RepeticaoEntrada, competencia?: string | null)
 /** A regra não vale: o motivo (o mesmo da tela) ou null */
 export const motivoRepeticao = (r: RegraComFim, descricao: string, valor: number) =>
   motivoRegraComFim({ ...r, descricao, valor }, "Informe a descrição.");
-
-/** O rateio guardado na regra: só os %, da linha sobre o valor e do centro sobre a linha */
-export const rateioEmPercentual = (linhas: readonly LinhaRateio[]) => linhas.map((l) => ({
-  categoriaId: l.categoriaId, percentual: l.percentual,
-  centros: l.centros.map((c) => ({ centroCustoId: c.centroCustoId, percentual: c.percentual })),
-}));
 
 /** "Repetição 5/12": o evento de criação de cada ocorrência */
 export const detalheDaOcorrencia = (n: number, total: number) => `Repetição ${n}/${total}`;

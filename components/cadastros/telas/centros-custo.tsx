@@ -1,18 +1,39 @@
 "use client";
 
-import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
-import { ExcluirSemUso } from "@/components/cadastros/excluir-sem-uso";
+import { CadastroPadrao, CampoCadastroForm, type GrupoFormProps } from "@/components/cadastros/cadastro-padrao";
 import { plural } from "@/lib/texto/plural";
 
-/** Centros de custo no padrão: criar/editar/inativar/reativar, nome único na empresa, impacto antes de inativar. */
+/** Código e Nome lado a lado, como no Conta Azul */
+function InformacoesGerais({ campos, valores, mudar, bloqueado }: GrupoFormProps) {
+  return (
+    <div className="grid sm:grid-cols-[180px_minmax(0,1fr)] gap-x-4 gap-y-3">
+      {campos.map((c) => <CampoCadastroForm key={c.key} campo={c} valores={valores} mudar={mudar} bloqueado={bloqueado(c)} />)}
+    </div>
+  );
+}
+
+interface Uso { receitas: number; despesas: number; contratos: number }
+/** "3 receitas, 12 despesas e 1 contrato": tudo o que usa o centro (antes, só as contas a pagar) */
+export function textoDoUso(u?: Uso): string {
+  const partes = u ? [
+    u.receitas && plural(u.receitas, "receita", "receitas"), u.despesas && plural(u.despesas, "despesa", "despesas"), u.contratos && plural(u.contratos, "contrato", "contratos"),
+  ].filter(Boolean) : [];
+  return partes.length > 1 ? `${partes.slice(0, -1).join(", ")} e ${partes.at(-1)}` : String(partes[0] ?? "—");
+}
+
+/**
+ * Centros de custo no desenho do Conta Azul: Código, Nome e Situação, os três blocos de situação colados na tabela,
+ * "Ações ▾" na linha e o cadastro em tela cheia. Nome único na empresa; em uso, inativa em vez de excluir.
+ */
 export function CentrosCustoTela() {
   return (
     <CadastroPadrao
-      entidade="centros-custo"
-      acoesLinha={(item, recarregar) => <ExcluirSemUso entidade="centros-custo" item={item} recarregar={recarregar} />}
-      ajuda="Alocação das despesas (ex.: obra, frota, administrativo). Disponível em toda conta a pagar; na nota de compra, vem sugerido o último centro usado com o fornecedor."
+      entidade="centros-custo" padraoCa grupos={{ "Informações gerais": InformacoesGerais }}
       celula={(col, c) => {
-        if (col === "uso") return c._count?.contasPagar ? plural(c._count.contasPagar, "conta", "contas") : "—";
+        if (col === "uso") return textoDoUso(c.uso);
+        if (col === "codigo") return c.codigo ? <span className="tabular-nums">{c.codigo}</span> : <span className="text-ink-subtle max-sm:hidden">—</span>;
+        if (col === "nome") return <span className="font-medium">{c.nome}</span>;
+        if (col === "situacao") return <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${c.ativo ? "bg-ok-claro text-ok-texto" : "bg-surface-alt text-ink-muted"}`}>{c.ativo ? "Ativo" : "Inativo"}</span>;
         return undefined;
       }}
     />
