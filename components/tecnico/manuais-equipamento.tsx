@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { AlertTriangle, BookOpen, FileText, Loader2, Search, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/avisos";
+import { AndamentoDoManual, useEnvioDeManual } from "@/components/equipamentos/envio-manual";
 import { CARTAO, LEGENDA, TITULO_GRUPO } from "@/components/tecnico/grade";
 import { MSG, rotuloDaFonte, type Fonte, type RespostaManual } from "@/lib/manuais/regras";
 
@@ -23,10 +24,15 @@ export function ManuaisDoEquipamento({ equipamentoId, marca, modelo, podeEnviar,
 }) {
   const [pergunta, setPergunta] = useState("");
   const [carregando, setCarregando] = useState(false);
-  const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [resp, setResp] = useState<RespostaManual | null>(null);
   const entrada = useRef<HTMLInputElement>(null);
+  const envio = useEnvioDeManual(async () => {
+    toast("Manual enviado.");
+    if (pergunta.trim()) await perguntar();
+    else setResp(null);
+  });
+  const { enviando } = envio;
 
   async function perguntar(texto = pergunta) {
     const p = texto.trim();
@@ -43,24 +49,10 @@ export function ManuaisDoEquipamento({ equipamentoId, marca, modelo, podeEnviar,
     } finally { setCarregando(false); }
   }
 
-  async function enviar(arquivo: File) {
+  function enviar(arquivo: File) {
     if (!marca) { setErro(MSG.semMarca); return; }
-    setEnviando(true); setErro(null);
-    const form = new FormData();
-    form.set("marca", marca); form.set("modelo", modelo ?? ""); form.set("arquivo", arquivo);
-    try {
-      const r = await fetch("/api/manuais", { method: "POST", body: form });
-      const d = await r.json().catch(() => null);
-      if (!r.ok) { setErro(d?.erro ?? "Manual não gravado. Tente de novo."); return; }
-      toast("Manual enviado.");
-      if (pergunta.trim()) await perguntar();
-      else setResp(null);
-    } catch {
-      setErro(MSG_SEM_SINAL_MANUAL);
-    } finally {
-      setEnviando(false);
-      if (entrada.current) entrada.current.value = "";
-    }
+    setErro(null);
+    void envio.enviar(arquivo, marca, modelo ?? "");
   }
 
   const semManual = resp?.tipo === "sem_manual";
@@ -109,13 +101,14 @@ export function ManuaisDoEquipamento({ equipamentoId, marca, modelo, podeEnviar,
               )}
               {semManual && resp.mensagem !== MSG.semMarca && (podeEnviar ? (
                 <>
-                  <input ref={entrada} type="file" accept=".pdf,.csv,application/pdf,text/csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void enviar(f); }} data-manual-arquivo />
+                  <input ref={entrada} type="file" accept=".pdf,.csv,application/pdf,text/csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) enviar(f); }} data-manual-arquivo />
                   <button type="button" onClick={() => entrada.current?.click()} disabled={enviando} data-manual-enviar
                     className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-card border border-primary-300 bg-white text-primary-700 font-semibold touch-target active:bg-primary-50 disabled:opacity-60">
                     {enviando ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden /> : <Upload className="w-5 h-5" aria-hidden />}
-                    {enviando ? "Lendo o manual" : `Enviar manual${marca ? ` ${marca}` : ""}`}
+                    {`Enviar manual${marca ? ` ${marca}` : ""}`}
                   </button>
-                  <p className={cn("text-center", LEGENDA)}>PDF até 4 MB ou tabela CSV</p>
+                  <AndamentoDoManual envio={envio} />
+                  <p className={cn("text-center", LEGENDA)}>PDF até 50 MB ou tabela em CSV</p>
                 </>
               ) : <p className={cn("pl-7", LEGENDA)} data-manual-pedir>{MSG_PECA_ESCRITORIO}</p>)}
             </div>

@@ -8,7 +8,7 @@ import { propostasDosResultados, semSelo, type PropostaIA } from "@/lib/ia/propo
 import { pistasDaPergunta, textoDasPistas, type Pistas } from "@/lib/ia/pistas-server";
 import { numerosSemFonte } from "@/lib/ia/conferir";
 import {
-  AVISO_SEM_FONTE, AVISO_TEXTO_SUSPEITO, MSG_FALHA, PAROU_NO_MEIO, STATUS_FALHA, acaoSemPedido, pedeAlgumaAcao, avisoParaOModelo, instrucoesNosDados,
+  AVISO_SEM_FONTE, AVISO_TEXTO_SUSPEITO, AVISO_TEXTO_SUSPEITO_CADASTRO, MSG_FALHA, PAROU_NO_MEIO, STATUS_FALHA, acaoSemPedido, pedeAlgumaAcao, avisoParaOModelo, instrucoesNosDados,
   respostaCortada, tipoDaFalha, type TipoFalha,
 } from "@/lib/ia/falhas";
 
@@ -166,11 +166,11 @@ export async function responderPergunta(opts: {
   const dados: unknown[] = [];
   let modelo = MODELO_IA;
   /** Texto com cara de instrução nos dados consultados (aviso fixo na tela) */
-  let textoSuspeito = false;
+  let textoSuspeito: string | null = null;
   const acoesRecusadas: string[] = [];
   const base = () => ({
     ferramentas: usadas, uso, modelo, custoUsd: custoUsd(uso, modelo), pistas,
-    ...(textoSuspeito && { avisos: [AVISO_TEXTO_SUSPEITO] }),
+    ...(textoSuspeito && { avisos: [textoSuspeito] }),
     ...(acoesRecusadas.length && { acoesRecusadas }),
   });
   /** O que as ferramentas já acharam, quando o modelo falha no meio: a lista com os links segue, sem a frase do modelo */
@@ -266,7 +266,11 @@ export async function responderPergunta(opts: {
     }));
     // na ordem em que a IA pediu (não na em que terminaram), para a ordem das listas não variar
     for (const { r } of executadas) if (r.ok) dados.push(r.dados);
-    if (executadas.some((x) => x.suspeitos.length)) textoSuspeito = true;
+    for (const { c, suspeitos } of executadas) {
+      if (!suspeitos.length) continue;
+      if (/_os$/.test(c.name)) textoSuspeito = AVISO_TEXTO_SUSPEITO;
+      else textoSuspeito ??= AVISO_TEXTO_SUSPEITO_CADASTRO;
+    }
     const resultados = executadas.map(({ c, r, suspeitos }) => ({
       type: "tool_result" as const,
       tool_use_id: c.id,
