@@ -16,7 +16,7 @@ describe("unidades do produto", () => {
     expect(DA_PLANILHA.map((u) => u.valor)).toEqual(codigos);
   });
   it("a nota escreve de vários jeitos; o código do cadastro é um só", () => {
-    expect(["UN", "Und.", "PÇ", "PC", "ROLO", "rl", "CX", "Caixa", "MT", "M²", "KG", "Galão"].map(unidadeDaNota)).toEqual(["un", "un", "un", "un", "rl", "rl", "cx", "cx", "m", "m2", "kg", "gl"]);
+    expect(["UN", "Und.", "PÇ", "PC", "ROLO", "rl", "CX", "Caixa", "MT", "M²", "KG", "Galão"].map(unidadeDaNota)).toEqual(["un", "un", "pc", "pc", "rl", "rl", "cx", "cx", "m", "m2", "kg", "gl"]);
   });
   it("sem correspondência certa, fica como veio", () => {
     expect(unidadeDaNota("LT")).toBe("LT"); // lata ou litro

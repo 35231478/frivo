@@ -9,12 +9,12 @@ export const UNIDADES_PRODUTO: { value: string; label: string }[] = [
   { value: "cj", label: "Conjunto (cj)" }, { value: "gl", label: "Galão (gl)" }, { value: "g", label: "Grama (g)" },
   { value: "kit", label: "Kit (kit)" }, { value: "lt", label: "Lata (lt)" }, { value: "l", label: "Litro (l)" },
   { value: "m3", label: "Metro cúbico (m³)" }, { value: "ml", label: "Mililitro (ml)" }, { value: "pct", label: "Pacote (pct)" },
-  { value: "par", label: "Par (par)" }, { value: "rl", label: "Rolo (rl)" }, { value: "sc", label: "Saco (sc)" }, { value: "tb", label: "Tubo (tb)" },
+  { value: "par", label: "Par (par)" }, { value: "pc", label: "Peça (pc)" }, { value: "rl", label: "Rolo (rl)" }, { value: "sc", label: "Saco (sc)" }, { value: "tb", label: "Tubo (tb)" },
 ];
 
 /** Como a nota do fornecedor escreve cada unidade. "LT" fica de fora: serve para lata e para litro */
 const DA_NOTA: Record<string, string> = {
-  un: "un", und: "un", unid: "un", unidade: "un", pc: "un", pca: "un", peca: "un", kg: "kg", quilo: "kg", g: "g", gr: "g",
+  un: "un", und: "un", unid: "un", unidade: "un", pc: "pc", pca: "pc", peca: "pc", kg: "kg", quilo: "kg", g: "g", gr: "g",
   m: "m", mt: "m", mts: "m", metro: "m", metros: "m", m2: "m2", m3: "m3", br: "br", barra: "br", cx: "cx", caixa: "cx", cil: "cil", cilindro: "cil",
   cj: "cj", conj: "cj", conjunto: "cj", gl: "gl", galao: "gl", kit: "kit", lata: "lt", l: "l", litro: "l", litros: "l", ml: "ml",
   pct: "pct", pacote: "pct", par: "par", pr: "par", rl: "rl", rolo: "rl", sc: "sc", saco: "sc", tb: "tb", tubo: "tb",
