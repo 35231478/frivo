@@ -359,6 +359,18 @@ describe.skipIf(!URL_PG)("NFS-e: emissão pelo PlugNotas (PostgreSQL real)", () 
       expect(pn.envios).toHaveLength(2);
     });
 
+    it.each(["P2028", "P2024"])("sem vez no banco (%s): pede para tentar de novo, sem nota nem envio; depois, emite", async (code) => {
+      const deVerdade = prisma.$transaction.bind(prisma);
+      const vez = vi.fn().mockRejectedValue(Object.assign(new Error("Unable to start a transaction in the given time."), { code }));
+      prisma.$transaction = vez;
+      const r = await emitir().finally(() => { prisma.$transaction = deVerdade; });
+      expect(vez).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ maxWait: 10_000 }));
+      expect([r.status, r.json.erro]).toEqual([503, "Muitas emissões ao mesmo tempo. Nenhuma nota foi emitida. Tente de novo em instantes."]);
+      expect(await prisma.notaFiscal.count()).toBe(0);
+      expect(pn.envios).toHaveLength(0);
+      expect((await emitir()).status).toBe(201);
+    });
+
     it("autorizada: nº + código de verificação; NF na medição; com TODAS autorizadas, medição 'NF emitida' e conta 'A receber'", async () => {
       await emitir();
       let [n1, n2] = await notasDb();
