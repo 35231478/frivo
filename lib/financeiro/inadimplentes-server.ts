@@ -11,6 +11,7 @@ import {
   analisarInadimplentes, analisarResolvidas, JANELA_RESOLVIDAS_DIAS, TIPOS_HISTORICO_COBRANCA,
   type AnaliseInadimplentes, type ContaResolvida, type EventoCobranca,
 } from "@/lib/financeiro/inadimplentes";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 type Db = Pick<typeof prisma, "contaReceber" | "contaReceberEvento">;
 
@@ -47,8 +48,8 @@ export async function inadimplentesDaEmpresa(empresaId: string, agora: Date = ne
   const ultimaDe = new Map(ultimas.map((u) => [u.contaReceberId, u._max.criadoEm]));
   return analisarInadimplentes(contas.map((c) => ({
     id: c.id, numero: c.numero, descricao: resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) }), status: c.status, valor: Number(c.valor), valorRecebido: Number(c.valorRecebido),
-    dataVencimento: c.dataVencimento, clienteId: c.clienteId, clienteNome: nomeExibido(c.cliente),
-    clienteWhatsapp: whatsappDe(c.cliente), clienteEmail: emailDe(c.cliente),
+    dataVencimento: c.dataVencimento, clienteId: c.clienteId ?? "", clienteNome: nomeDoCliente(c.cliente),
+    clienteWhatsapp: c.cliente && whatsappDe(c.cliente), clienteEmail: c.cliente && emailDe(c.cliente),
     ultimaCobrancaEm: ultimaDe.get(c.id) ?? null, previsaoRecebimento: c.previsaoRecebimento, boletoStatus: c.boletoStatus,
   })), agora);
 }
@@ -78,7 +79,7 @@ export async function resolvidasDaEmpresa(empresaId: string, agora: Date = new D
   });
   return analisarResolvidas(contas.map((c) => ({
     id: c.id, numero: c.numero, descricao: resumoDoLancamento({ descricao: c.descricao, ...serieDaConta(c) }), status: c.status,
-    clienteId: c.clienteId, clienteNome: nomeExibido(c.cliente),
+    clienteId: c.clienteId ?? "", clienteNome: nomeDoCliente(c.cliente),
     valor: Number(c.valor), valorRecebido: Number(c.valorRecebido), valorPerda: c.valorPerda === null ? null : Number(c.valorPerda),
     dataVencimento: c.dataVencimento, dataRecebimento: c.dataRecebimento, perdaEm: c.perdaEm, renegociadaEm: c.renegociadaEm?.criadoEm ?? null,
   })), agora);

@@ -27,6 +27,7 @@ import { toast } from "@/components/ui/avisos";
 import { RenegociarCobrancas } from "@/components/financeiro/renegociar-modal";
 import { MarcarPerda, SEM_PERMISSAO_PERDAS } from "@/components/financeiro/conta-receber-acoes";
 import { TituloComEstrela } from "@/components/financeiro/estrela-relatorio";
+import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 
 export interface InadimplentesViewProps {
   analise: AnaliseInadimplentes;
@@ -110,7 +111,7 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
   );
   const itemRenegociar = (c: ClienteInadimplente, fechar: () => void, dados: Record<`data-${string}`, string>, contas?: string[]) => (
     <ItemMenu id="renegociar" icone={Repeat} onClick={() => { fechar(); setAcao({ tipo: "renegociar", cliente: c, contas }); }}
-      desabilitado={!podePerdas} motivo={podePerdas ? null : SEM_PERMISSAO_PERDAS} dados={dados}>Renegociar</ItemMenu>
+      desabilitado={!podePerdas || !c.clienteId} motivo={!podePerdas ? SEM_PERMISSAO_PERDAS : c.clienteId ? null : MSG_SEM_CLIENTE} dados={dados}>Renegociar</ItemMenu>
   );
   const itensCliente = (c: ClienteInadimplente) => (fechar: () => void) => (
     <>

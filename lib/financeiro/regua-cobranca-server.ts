@@ -82,6 +82,8 @@ async function candidatas(empresaId: string, cfg: ConfigRegua, agora: Date, cana
     },
   });
   return contas
+    // O filtro já exige o cliente na régua; o flatMap só diz isso para o tipo
+    .flatMap((c) => (c.cliente ? [{ ...c, cliente: c.cliente }] : []))
     .filter((c) => saldoDaConta(c) > 0)
     .map((c) => {
       const atraso = -(diasAteDiaCivil(c.dataVencimento, agora) ?? 0);

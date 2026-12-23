@@ -20,6 +20,7 @@ import { emailDaEmpresaPronto } from "@/lib/financeiro/cobranca-email-server";
 import { contasDoFiltro } from "@/lib/listas/filtros";
 import { consultaNaOrdemReceber, filtroListaReceber, naOrdemDaConsulta, somaDoFiltroReceber } from "@/lib/financeiro/lista-receber-server";
 import { parteDaContaReceber } from "@/lib/financeiro/rateio-parte";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 export const metadata: Metadata = { title: "Contas a receber" };
 
@@ -163,12 +164,12 @@ export default async function ContasReceberPage({
     dataVencimento: c.dataVencimento ? c.dataVencimento.toISOString() : null,
     dataRecebimento: c.dataRecebimento ? c.dataRecebimento.toISOString() : null,
     status: c.status, banco: c.banco, formaPagamento: c.formaPagamento,
-    clienteId: c.cliente.id,
-    clienteNome: nomeExibido(c.cliente),
-    clienteCnpj: c.clienteCnpj ?? c.cliente.cpfCnpj,
-    clienteLogo: c.cliente.logo,
-    whatsapp: c.cliente.whatsappFaturamento ?? c.cliente.celular ?? c.cliente.telefone ?? null,
-    email: c.cliente.emailsFaturamento?.[0] ?? c.cliente.email ?? null,
+    clienteId: c.cliente?.id ?? "",
+    clienteNome: nomeDoCliente(c.cliente),
+    clienteCnpj: c.clienteCnpj ?? c.cliente?.cpfCnpj ?? null,
+    clienteLogo: c.cliente?.logo ?? null,
+    whatsapp: c.cliente?.whatsappFaturamento ?? c.cliente?.celular ?? c.cliente?.telefone ?? null,
+    email: c.cliente?.emailsFaturamento?.[0] ?? c.cliente?.email ?? null,
     notificacaoEnviadaEm: c.notificacaoEnviadaEm ? c.notificacaoEnviadaEm.toISOString() : null,
     boletoStatus: c.boletoStatus,
     descontoAntecipado: c.descontoAntecipado == null ? null : Number(c.descontoAntecipado),

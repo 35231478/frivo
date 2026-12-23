@@ -17,7 +17,9 @@ import { motivoBaixaAoLancar } from "@/lib/financeiro/baixa-ao-lancar";
 import { conferirRetencaoAvulsa, retencaoAvulsaSchema, type CamposRetencaoAvulsa } from "@/lib/financeiro/retencao-avulsa";
 
 const schema = z.object({
-  clienteId: z.string().min(1, "Cliente é obrigatório"),
+  /** `semCliente`: a receita lançada pela conciliação bancária, onde o cliente é opcional (como no Conta Azul) */
+  clienteId: z.string().optional().nullable(),
+  semCliente: z.boolean().optional(),
   descricao: z.string().min(1, "Descrição é obrigatória"),
   // Categoria financeira pelo ID (o nome não é mais aceito: renomear a categoria desligava as contas)
   categoriaId: z.string().optional().nullable(),
@@ -75,14 +77,16 @@ export async function POST(req: NextRequest) {
     if (motivo) return erroNoCampo("repeticao", motivo);
   }
 
+  if (!d.clienteId && (!d.semCliente || regra)) return erroNoCampo("clienteId", "Cliente é obrigatório");
   // Cadastro único, fase 2: quem ainda não é Cliente é conferido aqui (permissão no servidor, sem gravar); a etiqueta
   // Cliente só é marcada depois das demais conferências, logo antes de gravar a conta
   const escolha = await prepararEscolha(guard.session.user, "cliente", d.clienteId, "clienteId");
   if (!escolha.ok) return escolha.resposta;
-  let cliente = escolha.paraConferir || !escolha.marca
-    ? await prisma.cliente.findFirst({ where: { id: escolha.paraConferir ?? d.clienteId, empresaId }, select: { cpfCnpj: true } })
-    : { cpfCnpj: null };
-  if (!cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
+  let cliente = !d.clienteId ? null
+    : escolha.paraConferir || !escolha.marca
+      ? await prisma.cliente.findFirst({ where: { id: escolha.paraConferir ?? d.clienteId, empresaId }, select: { cpfCnpj: true } })
+      : { cpfCnpj: null };
+  if (d.clienteId && !cliente) return NextResponse.json({ erro: "Cliente não encontrado" }, { status: 404 });
 
   let categoria: Awaited<ReturnType<typeof categoriaParaGravar>>;
   let centro: Awaited<ReturnType<typeof centroCustoParaGravar>>;
@@ -132,7 +136,7 @@ export async function POST(req: NextRequest) {
     const r = await prisma.$transaction((tx) => criarRepeticao(tx, {
       empresaId, usuarioId: guard.session.user.id, regra, rateio: rateio?.linhas ?? null,
       dados: {
-        clienteId: d.clienteId, clienteCnpj: cliente.cpfCnpj, descricao: d.descricao, valor: d.valor,
+        clienteId: d.clienteId!, clienteCnpj: cliente?.cpfCnpj ?? null, descricao: d.descricao, valor: d.valor,
         categoriaId: categoria.categoriaId ?? null, categoria: categoria.nome ?? null, centroCustoId: centro.centroCustoId ?? null,
         contaBancariaId: contaBancaria.contaBancariaId ?? null, banco: contaBancaria.banco ?? (d.banco || null),
         formaPagamento: d.formaPagamento || null, codigoReferencia: d.codigoReferencia || null, observacao: d.observacao || null, nsu: d.nsu || null,
@@ -146,8 +150,8 @@ export async function POST(req: NextRequest) {
 
   const parcelado = (d.parcelas?.length ?? 0) > 1;
   const entrada: EntradaReceita = {
-    clienteId: d.clienteId,
-    clienteCnpj: cliente.cpfCnpj,
+    clienteId: d.clienteId || null,
+    clienteCnpj: cliente?.cpfCnpj ?? null,
     descricao: d.descricao,
     categoriaId: categoria.categoriaId ?? null,
     categoria: categoria.nome ?? null,

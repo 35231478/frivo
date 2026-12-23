@@ -14,6 +14,7 @@ import { descricaoSemPagador, hrefContaReceber, origemComLink, valorPorExtenso }
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { auth } from "@/lib/auth";
 import { metadataImpressaoRecibo } from "@/lib/impressao/titulo-arquivo-server";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 export const dynamic = "force-dynamic";
 /** O título é o nome do arquivo ao salvar em PDF */
@@ -64,8 +65,8 @@ export default async function ReciboPage({ params }: { params: Promise<{ id: str
   const pago = valoresDoRecibo(conta);
   const valor = pago.total;
   const origem = origemComLink({ ...conta, medicaoNumero: conta.medicao?.numero, medicaoAvulsa: conta.medicao?.avulsa, orcamentoCodigo: conta.orcamento?.codigo, contratoNumero: conta.contrato?.numero, projetoNumero: conta.projeto?.numero, projetoMedicaoNumero: conta.projetoMedicao?.numero ?? null });
-  const pagador = nomeExibido(conta.cliente);
-  const doc = conta.clienteCnpj ?? conta.cliente.cpfCnpj;
+  const pagador = conta.cliente ? nomeDoCliente(conta.cliente) : null;
+  const doc = conta.clienteCnpj ?? conta.cliente?.cpfCnpj;
   const recebidoEm = conta.dataRecebimento ?? conta.atualizadoEm;
   const cidade = empresa.cidade ? `${empresa.cidade}${empresa.estado ? `/${empresa.estado}` : ""}, ` : "";
 
@@ -83,9 +84,9 @@ export default async function ReciboPage({ params }: { params: Promise<{ id: str
           <div className="py-8 space-y-6 text-ink">
             <p className="text-right text-2xl font-bold" data-recibo-valor>{formatarMoeda(valor)}</p>
             <p className="text-base leading-relaxed" data-recibo-texto>
-              Recebemos de <strong>{pagador}</strong>{doc ? <>, <span className="whitespace-nowrap">{rotuloDocumento(doc)} {formatarCpfCnpj(doc)}</span>,</> : ","} a importância de{" "}
+              Recebemos{pagador && <> de <strong>{pagador}</strong></>}{!pagador ? "" : doc ? <>, <span className="whitespace-nowrap">{rotuloDocumento(doc)} {formatarCpfCnpj(doc)}</span>,</> : ","} a importância de{" "}
               {/* DOC-62: "referente a: {descrição}", sem repetir o pagador no fim da descrição */}
-              <strong>{formatarMoeda(valor)}</strong> ({valorPorExtenso(valor)}), referente a: {descricaoSemPagador(conta.descricao, [pagador, conta.cliente.nome])}
+              <strong>{formatarMoeda(valor)}</strong> ({valorPorExtenso(valor)}), referente a: {descricaoSemPagador(conta.descricao, [pagador ?? "", conta.cliente?.nome ?? ""].filter(Boolean))}
               {origem ? ` (${origem.rotulo})` : ""}.
             </p>
             {pago.linhas.length > 0 && (

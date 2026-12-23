@@ -121,7 +121,7 @@ function Maiores({ linhas, total, maiorPct: maiorDeTodas, pagina }: NonNullable<
                   <tr key={l.clienteId} className="hover:bg-surface-alt/40" data-cliente-vendas={l.clienteId}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal max-sm:text-xs">
                       <span className="text-ink-muted tabular-nums mr-1.5">{l.posicao}.</span>
-                      <Link href={`/clientes/${l.clienteId}`} className="font-medium text-ink hover:text-acento hover:underline">{l.nome}</Link>
+                      {l.clienteId ? <Link href={`/clientes/${l.clienteId}`} className="font-medium text-ink hover:text-acento hover:underline">{l.nome}</Link> : l.nome}
                     </th>
                     <td className={cn(celula, "text-ink-muted")}>{l.vendas}</td>
                     <td className={cn(celula, "text-ink font-medium")}>{valor(l.valor)}</td>
@@ -200,7 +200,7 @@ function SemComprar({ linhas, resumo, minimo, pagina }: NonNullable<VendasClient
                 {linhas.map((l) => (
                   <tr key={l.clienteId} className="hover:bg-surface-alt/40" data-cliente-sem-comprar={l.clienteId}>
                     <th scope="row" className="sticky left-0 z-10 bg-white text-left px-3 py-2 font-normal max-sm:text-xs">
-                      <Link href={`/clientes/${l.clienteId}`} className="font-medium text-ink hover:text-acento hover:underline">{l.nome}</Link>
+                      {l.clienteId ? <Link href={`/clientes/${l.clienteId}`} className="font-medium text-ink hover:text-acento hover:underline">{l.nome}</Link> : l.nome}
                     </th>
                     <td className={cn(celula, "text-ink-muted")}>{l.ultima ? dataBr(l.ultima) : "Nunca comprou"}</td>
                     <td className={cn(celula, l.dias != null && l.dias > 90 ? "text-atrasado font-medium" : "text-ink")}>{l.dias == null ? "–" : l.dias}</td>

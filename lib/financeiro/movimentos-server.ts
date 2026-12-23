@@ -16,11 +16,12 @@ import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
 import { dinheiroDoRecebimento } from "@/lib/financeiro/boleto-situacao";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { saldosNoDia, somaSaldos, type DiasPeriodo, type FontesRealizado, type Movimento } from "@/lib/financeiro/movimentos";
+import { nomeDoCliente } from "@/lib/financeiro/sem-cliente";
 
 export type Db = Prisma.TransactionClient | typeof prisma;
 export type PeriodoDias = Pick<Periodo, "dias" | "gte" | "lt">;
 
-const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => nomeExibido(c);
+const nomeCliente = nomeDoCliente;
 
 /** A condição do período numa coluna que guarda dia civil ou instante (o dia de Brasília); todo o período = nenhuma */
 export function faixaDaColuna(periodo: PeriodoDias) {

@@ -415,7 +415,7 @@ function Corpo({ d, conta, acoes, podeEditar, temNfse, categorias, onAbrirConta,
       onSalvar={podeLapis ? () => gravar({ descricao: descRascunho.trim() }, "Descrição alterada.") : undefined}
       campo={<Input value={descRascunho} onChange={(e) => setDescRascunho(e.target.value)} maxLength={500} aria-label="Descrição" autoFocus data-input-descricao />} />
   );
-  const cliente = <Link href={`/clientes/${d.cliente.id}`} className="text-acento hover:underline" data-link-cliente>{d.cliente.nome}</Link>;
+  const cliente = d.cliente.id ? <Link href={`/clientes/${d.cliente.id}`} className="text-acento hover:underline" data-link-cliente>{d.cliente.nome}</Link> : d.cliente.nome;
 
   const quadro = useMemo(() => {
     if (d.status === "PARCELADO") {

@@ -10,6 +10,7 @@
  * das cobranças originais). Desfazer: só enquanto nenhum dinheiro se mexeu nas cobranças novas.
  */
 import { diaValido, MIN_PARCELAS, motivoPlanoInvalido, saldoDaConta, somaParcelas, type ParcelaPlano } from "@/lib/financeiro/parcelas";
+import { MSG_SEM_CLIENTE } from "@/lib/financeiro/sem-cliente";
 
 const cent = (v: number) => Math.round(v * 100);
 const reais = (c: number) => Math.round(c) / 100;
@@ -44,8 +45,9 @@ export function motivoNaoRenegociar(c: ContaRenegociavel, o: OpcoesRenegociavel 
 }
 
 /** A escolha como um todo: pelo menos uma, todas do mesmo cliente, cada uma renegociável */
-export function motivoSelecaoInvalida(contas: (ContaRenegociavel & { numero: string; clienteId: string })[], o: OpcoesRenegociavel = {}): string | null {
+export function motivoSelecaoInvalida(contas: (ContaRenegociavel & { numero: string; clienteId: string | null })[], o: OpcoesRenegociavel = {}): string | null {
   if (!contas.length) return "Escolha pelo menos uma conta.";
+  if (contas.some((c) => !c.clienteId)) return MSG_SEM_CLIENTE;
   if (new Set(contas.map((c) => c.clienteId)).size > 1) return "Escolha contas do mesmo cliente.";
   for (const c of contas) {
     const m = motivoNaoRenegociar(c, o);

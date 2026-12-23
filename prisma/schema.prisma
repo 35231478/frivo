@@ -5744,7 +5744,7 @@ model MedicaoNf {
 model ContaReceber {
   id          String             @id @default(cuid())
   empresaId   String             @map("empresa_id")
-  clienteId   String             @map("cliente_id")
+  clienteId   String?            @map("cliente_id")
   medicaoId   String?            @map("medicao_id")
   orcamentoId String?            @map("orcamento_id")
   // C6: previsão de contrato ligada ao contrato e à competência (uma por contrato/mês)
@@ -5859,7 +5859,7 @@ model ContaReceber {
   renegociadas        ContaReceber[]            @relation("Renegociacao")
   parcelas            ContaReceber[]            @relation("ParcelasDoLancamento")
   recebimentos        ContaReceberRecebimento[]
-  cliente             Cliente                   @relation(fields: [clienteId], references: [id])
+  cliente             Cliente?                   @relation(fields: [clienteId], references: [id], onDelete: Restrict)
   centroCusto         CentroCusto?              @relation(fields: [centroCustoId], references: [id], onDelete: SetNull)
   contaBancaria       ContaBancaria?            @relation(fields: [contaBancariaId], references: [id], onDelete: SetNull)
   eventos             ContaReceberEvento[]

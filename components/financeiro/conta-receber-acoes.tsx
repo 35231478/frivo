@@ -580,7 +580,7 @@ function EditarCobranca({ conta, categorias, onPronto, onCancelar, emPerda, naoP
   /** "Renegociar saldo em aberto" (como no Editar parcela do Conta Azul): o motivo de não poder (ou null) e o gatilho */
   naoRenegociar: string | null; onRenegociar: () => void;
 }) {
-  const regra = { ...conta, notas: conta.notas ?? [] };
+  const regra = { ...conta, notas: conta.notas ?? [], semCliente: !conta.clienteId };
   const travas = travasDaConta(regra);
   const naoTrocarCliente = motivoNaoTrocarCliente(regra);
   const origem = origemComLink(conta);
