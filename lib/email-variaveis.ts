@@ -1,4 +1,4 @@
-import { TEMPLATES_PADRAO, VARIAVEIS_DISPONIVEIS, blocoPixDoBoleto } from "@/lib/email-templates";
+import { TEMPLATES_PADRAO, VARIAVEIS_DISPONIVEIS, blocoPixDaEmpresa, blocoPixDoBoleto } from "@/lib/email-templates";
 
 /**
  * As variáveis que CADA modelo de e-mail recebe no envio. A lista do editor era a mesma para todos os modelos e a prévia
@@ -63,7 +63,7 @@ export const AMOSTRA_EMAIL: Record<VariavelEmail, string> = {
   obra: "Obra Edifício Exemplo", medicao: "Medição 2", periodo: "01/06/2026 a 30/06/2026", aditivo: "Aditivo 1",
   autor_comentario: "Maria Souza", mensagem_comentario: "A visita ficou para quinta-feira.", anexos_comentario: "",
   agendamento_nome: "Fechamento do mês", mensagem_pacote: "<p>O pacote tem 12 notas e 3 extratos.</p>", link_pacote: "#",
-  numero_nota: "1234", referencia: "Junho/2026",
+  numero_nota: "1234", referencia: "Junho/2026", pix_empresa: blocoPixDaEmpresa("financeiro@empresa.com.br"),
 };
 
 /** Os dados da prévia só com o que o modelo recebe: a prévia mostra o branco que o e-mail teria */

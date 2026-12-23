@@ -39,6 +39,8 @@ export const VARIAVEIS_DISPONIVEIS = [
   "mensagem_pacote", "link_pacote",
   // NFS-e "Enviar por e-mail" (Frente F, item 3b): o número da nota e a referência
   "numero_nota", "referencia",
+  // Enviar lembrete dos Inadimplentes: como pagar pela chave PIX da empresa (já em HTML)
+  "pix_empresa",
 ] as const;
 
 /** Cores dos modelos (os tokens do sistema; nada de hex solto no texto) */
@@ -71,6 +73,9 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "COBRANCA_ATRASO", nome: "Cobrança em Atraso", assunto: "Cobrança em atraso — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A cobrança de <strong>{{descricao}}</strong> (<strong>{{valor}}</strong>), com vencimento em {{vencimento}}, está em aberto.</p><p style="${APOIO}">Se o pagamento já foi feito, desconsidere esta mensagem.</p>`,
     botaoLabel: "Ver cobrança", botaoVar: "link_boleto" },
+  // Prova das funções (68): o "Enviar por e-mail" dos Inadimplentes, uma mensagem só com as vencidas escolhidas
+  { tipo: "LEMBRETE_CONTAS_VENCIDAS", nome: "Lembrete de contas vencidas (Inadimplentes)", assunto: "Cobranças em aberto — {{empresa_nome}}",
+    corpo: `${SAUDACAO("cliente_nome")}<p>Consta em aberto, com vencimento já passado:</p>{{lista_pendencias}}<p>Total em aberto: <strong>{{total_pendente}}</strong></p>{{pix_empresa}}<p style="${APOIO}">Se o pagamento já foi feito, desconsidere esta mensagem.</p>` },
   // Varredura POR-20: para o cliente, a cobrança do mês é a "fatura" (no portal, no e-mail e no WhatsApp)
   { tipo: "MEDICAO_DISPONIVEL", nome: "Medição/Relatório Disponível", assunto: "Fatura de {{mes_referencia}} — {{empresa_nome}}",
     corpo: `${SAUDACAO("cliente_nome")}<p>A fatura de <strong>{{mes_referencia}}</strong>, no valor de <strong>{{valor}}</strong>, está disponível para conferência e aprovação.</p>`,
@@ -206,7 +211,7 @@ export const TIPOS_SEM_ENVIO: ReadonlySet<string> = new Set(["CONTRATO_ASSINATUR
 export const TEMPLATES_PARA_CARREGAR: DefTemplate[] = TEMPLATES_PADRAO.filter((t) => !TIPOS_SEM_ENVIO.has(t.tipo));
 
 /** Os campos que já chegam em HTML (montados pelo sistema); todo o resto é texto e entra escapado no corpo */
-export const VARIAVEIS_HTML: ReadonlySet<string> = new Set(["dados_art", "lista_pendencias", "mensagem_relatorio", "pix_boleto", "mensagem_pacote"]);
+export const VARIAVEIS_HTML: ReadonlySet<string> = new Set(["dados_art", "lista_pendencias", "mensagem_relatorio", "pix_boleto", "pix_empresa", "mensagem_pacote"]);
 
 export const escaparHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
@@ -215,6 +220,17 @@ export function blocoPixDoBoleto(copiaECola: string | null | undefined): string 
   const c = copiaECola?.trim();
   if (!c) return "";
   return `<p>Ou pague por Pix, com o código copia e cola:</p><p style="font-family:monospace;font-size:12px;word-break:break-all">${escaparHtml(c)}</p>`;
+}
+
+/** As cobranças vencidas do lembrete, uma por linha, escapadas */
+export function listaDeCobrancas(itens: readonly { descricao: string; numero: string; valor: string; vencimento: string }[]): string {
+  return `<ul>${itens.map((i) => `<li>${escaparHtml(`${i.descricao.trim()} (${i.numero}): ${i.valor}, venceu em ${i.vencimento}`)}</li>`).join("")}</ul>`;
+}
+
+/** A chave PIX da empresa no lembrete; sem chave cadastrada: nada */
+export function blocoPixDaEmpresa(chave: string | null | undefined): string {
+  const c = chave?.trim();
+  return c ? `<p>Chave PIX: <strong>${escaparHtml(c)}</strong></p>` : "";
 }
 
 /** O prazo pronto para a frase: "hoje", "amanhã", "em 3 dias" (nunca "em 0 dias" ou "em 1 dias") */

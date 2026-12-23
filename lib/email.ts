@@ -7,7 +7,7 @@ import { TipoContato, TipoComunicacao, CanalComunicacao } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { descriptografar } from "@/lib/crypto";
 import { emailContatoPrincipal } from "@/lib/cliente/cobranca-destino";
-import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, textoPrazo, blocoPixDoBoleto, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
+import { TEMPLATES_PADRAO, substituirVariaveis, substituirVariaveisHtml, montarEmailHtml, textoPrazo, blocoPixDoBoleto, blocoPixDaEmpresa, listaDeCobrancas, CID_LOGO, type DadosEmpresaEmail } from "@/lib/email-templates";
 import { SELECT_EMPRESA_EMAIL, empresaDoEmail } from "@/lib/email-empresa";
 import { formatarCpfCnpj, formatarMoeda, formatarData, nomeMes } from "@/lib/utils";
 import { valoresDoRecibo } from "@/lib/financeiro/recibo";
@@ -369,6 +369,37 @@ export async function enviarLembreteRegua(contaReceberId: string, etapa: number)
     },
   });
   // Para quem foi (o histórico da parcela mostra)
+  return r.ok ? { ...r, para: dest.para, cc: dest.cc } : r;
+}
+
+/**
+ * Enviar lembrete dos Inadimplentes (à mão): uma mensagem com as contas vencidas escolhidas, o total e a chave PIX da
+ * empresa. Destinatários e preferência "receber lembretes" iguais aos da régua. `contas`: já conferidas por quem chama.
+ */
+export async function enviarLembreteContasVencidas(empresaId: string, clienteId: string, contas: string[]): Promise<ResultadoEmail> {
+  const [cliente, empresa, abertas] = await Promise.all([
+    prisma.cliente.findFirst({ where: { id: clienteId, empresaId } }),
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: { pixChave: true } }),
+    prisma.contaReceber.findMany({
+      where: { id: { in: contas }, empresaId, clienteId, excluidaEm: null }, orderBy: [{ dataVencimento: "asc" }, { numero: "asc" }],
+      include: { recorrencia: { select: { ocorrencias: true } }, contrato: { select: { dataInicio: true, dataFim: true, periodicidade: true } } },
+    }),
+  ]);
+  if (!cliente || !abertas.length) return { ok: false, erro: "Conta não encontrada." };
+  if (!cliente.emailReceberLembretes) return { ok: false, erro: "O cliente não recebe lembretes por e-mail (cadastro do cliente)." };
+  const dest = montarDestinatarios(await getEmailsCobranca(cliente), cliente);
+  if (!dest) return { ok: false, erro: "O cliente não tem e-mail de cobrança." };
+  const total = abertas.reduce((s, c) => s + Math.round(saldoDaConta(c) * 100), 0) / 100;
+  const r = await enviarEmail(empresaId, {
+    tipo: "LEMBRETE_CONTAS_VENCIDAS", para: dest.para, cc: dest.cc, referenciaId: abertas[0].id, referenciaTipo: "ContaReceber",
+    variaveis: {
+      cliente_nome: cliente.nomeFantasia ?? cliente.nome, total_pendente: formatarMoeda(total), pix_empresa: blocoPixDaEmpresa(empresa?.pixChave),
+      lista_pendencias: listaDeCobrancas(abertas.map((c) => ({
+        descricao: descricaoParaCobranca({ descricao: c.descricao, ...serieDaConta(c) }), numero: c.numero,
+        valor: formatarMoeda(saldoDaConta(c)), vencimento: c.dataVencimento ? formatarData(c.dataVencimento) : "—",
+      }))),
+    },
+  });
   return r.ok ? { ...r, para: dest.para, cc: dest.cc } : r;
 }
 

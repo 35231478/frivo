@@ -29,7 +29,7 @@ export interface InadimplentesViewProps {
   /** C4: a aba Resolvidas (as vencidas resolvidas nos últimos dias) */
   resolvidas?: ContaResolvida[];
   /** Quem cobra e a chave PIX: vão no lembrete */
-  remetente?: { empresa: string; pix: string | null } | null;
+  remetente?: RemetenteLembrete | null;
   abaInicial?: AbaInadimplentes;
   /** Hoje (AAAA-MM-DD, Brasília): a data da posição e o nome da planilha */
   hoje: string;
@@ -344,6 +344,9 @@ export function InadimplentesView({ analise, resolvidas = [], remetente = null, 
   );
 }
 
+/** Quem cobra: o nome, a chave PIX e se o e-mail da empresa está ativo (o Frivo envia; sem ele, abre o programa de e-mail) */
+type RemetenteLembrete = { empresa: string; pix: string | null; emailAtivo?: boolean };
+
 type Acao =
   | { tipo: "lembrete" | "renegociar" | "historico"; cliente: ClienteInadimplente }
   | { tipo: "perda"; cliente: ClienteInadimplente; parcela: ParcelaVencida };
@@ -353,11 +356,12 @@ const motivoNaoPerdaDaParcela = (p: ParcelaVencida) =>
   motivoNaoMarcarPerda({ status: "ATRASADO", valor: p.saldo, valorRecebido: 0, boletoStatus: p.boletoStatus ?? null, excluidaEm: null });
 
 /**
- * Enviar lembrete: as vencidas do cliente (todas marcadas; dá para tirar), a prévia da mensagem e o canal. Abre o
- * WhatsApp ou o e-mail com a mensagem, como a cobrança da conta, e registra a cobrança no histórico de cada conta.
+ * Enviar lembrete: as vencidas do cliente (todas marcadas; dá para tirar), a prévia da mensagem e o canal. O WhatsApp
+ * abre com a mensagem; o e-mail sai pelo Frivo (sem o e-mail da empresa ativo, abre o programa de e-mail). A cobrança
+ * fica no histórico de cada conta.
  */
 function EnviarLembrete({ cliente, remetente, onPronto, onCancelar }: {
-  cliente: ClienteInadimplente; remetente: { empresa: string; pix: string | null } | null; onPronto: () => void; onCancelar: () => void;
+  cliente: ClienteInadimplente; remetente: RemetenteLembrete | null; onPronto: () => void; onCancelar: () => void;
 }) {
   const [marcadas, setMarcadas] = useState<Set<string>>(() => new Set(cliente.parcelas.map((p) => p.id)));
   const [erro, setErro] = useState("");
@@ -366,6 +370,7 @@ function EnviarLembrete({ cliente, remetente, onPronto, onCancelar }: {
   const enviando = useRef(false);
   const [ocupado, setOcupado] = useState(false);
   const escolhidas = cliente.parcelas.filter((p) => marcadas.has(p.id));
+  const pelaEmpresa = !!remetente?.emailAtivo;
   const msg = mensagemLembreteCliente({ parcelas: escolhidas, formatar: formatarMoeda, pix: remetente?.pix, empresa: remetente?.empresa });
   const alternar = (id: string) => setMarcadas((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
@@ -377,14 +382,14 @@ function EnviarLembrete({ cliente, remetente, onPronto, onCancelar }: {
     setErro("");
     // Abre primeiro (o navegador só deixa abrir a janela no clique) e registra em seguida
     if (canal === "whatsapp") window.open(whatsappLink(cliente.whatsapp!, msg), "_blank");
-    else window.location.href = `mailto:${cliente.email}?subject=${encodeURIComponent(escolhidas.length === 1 ? `Pendência financeira — ${escolhidas[0].numero}` : "Pendências financeiras")}&body=${encodeURIComponent(msg)}`;
+    else if (!pelaEmpresa) window.location.href = `mailto:${cliente.email}?subject=${encodeURIComponent(escolhidas.length === 1 ? `Pendência financeira — ${escolhidas[0].numero}` : "Pendências financeiras")}&body=${encodeURIComponent(msg)}`;
     fetch(`${API_INADIMPLENTES}/lembrete`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ clienteId: cliente.clienteId, contas: escolhidas.map((p) => p.id), canal }),
+      body: JSON.stringify({ clienteId: cliente.clienteId, contas: escolhidas.map((p) => p.id), canal, ...(canal === "email" && pelaEmpresa && { enviar: true }) }),
     }).then(async (r) => {
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { destravar(); setErro(d.erro ?? "Não foi possível registrar o lembrete."); return; }
-      toast(MSG_INADIMPLENTES.lembreteRegistrado(d.registradas ?? escolhidas.length), "sucesso");
+      toast(d.para ? MSG_INADIMPLENTES.lembreteEnviado(d.para) : MSG_INADIMPLENTES.lembreteRegistrado(d.registradas ?? escolhidas.length), "sucesso");
       onPronto();
     }).catch(() => { destravar(); setErro("Sem conexão: o lembrete não ficou no histórico. Tente de novo."); });
   }
@@ -410,7 +415,7 @@ function EnviarLembrete({ cliente, remetente, onPronto, onCancelar }: {
       <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar}>Cancelar</Button>
         <Button variant="secondary" onClick={() => enviar("email")} disabled={!cliente.email || ocupado} title={cliente.email ? cliente.email : MSG_INADIMPLENTES.semEmail} data-lembrete-email>
-          <Mail className="w-4 h-4" /> Abrir e-mail
+          <Mail className="w-4 h-4" /> {pelaEmpresa ? "Enviar por e-mail" : "Abrir e-mail"}
         </Button>
         <Button onClick={() => enviar("whatsapp")} disabled={!cliente.whatsapp || ocupado} title={cliente.whatsapp ? undefined : MSG_INADIMPLENTES.semWhatsapp} data-lembrete-whatsapp>
           <MessageCircle className="w-4 h-4" /> Abrir WhatsApp
