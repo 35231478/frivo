@@ -13,7 +13,7 @@ import { ROTAS_PAGINA_CONFIG, secoesVisiveis as secoesVisiveisConfig } from "@/l
 import { useModulos } from "@/components/providers/modulos-provider";
 import { veAreaDeEmpresas } from "@/lib/empresa/area-frivo";
 import type { Session } from "next-auth";
-import { Stamp,
+import { AlertTriangle, Stamp,
   LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, ShoppingCart, CalendarDays, GanttChartSquare, QrCode, MapPinned,
   Truck, UsersRound, ClipboardCheck, Smartphone, Building2, RefreshCw, FolderOutput, UserCog, Upload, Landmark, Globe, Coins, Gavel,
@@ -189,6 +189,8 @@ const FINANCEIRO: Secao[] = [
       { href: "/financeiro", icone: Wallet, label: "Painel", modulo: "financeiro" },
       // auditoria 05/12, N3: a mesma ação que a página exige (contas-receber/page.tsx)
       { href: "/financeiro/contas-receber", icone: Receipt, label: "Contas a receber", modulo: "financeiro", acao: "contasReceber" },
+      // Inadimplentes (23/12): item do menu, como no Conta Azul. O endereço é o de sempre (os favoritos e os links valem)
+      { href: "/financeiro/relatorios/inadimplentes", icone: AlertTriangle, label: "Inadimplentes", modulo: "financeiro", acao: "contasReceber" },
       // "Perdas" saiu do menu: ver perdas = filtro de status "Perda" em Contas a receber; marcar/desmarcar
       // perda virou ação dentro de "Editar" a conta.
       // Despesas de campo é aba de Contas a pagar (junção de 16/12): a mesma regra que o item dela tinha
